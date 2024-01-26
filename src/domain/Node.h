@@ -9,8 +9,8 @@
 #include <span>
 
 
-#include "DoF.h"
-#include "../geometry/Point.h"
+#include "DoF.hh"
+#include "../geometry/Point.hh"
 
 typedef unsigned short ushort;
 typedef unsigned int   uint  ;
