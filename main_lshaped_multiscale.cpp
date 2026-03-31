@@ -145,8 +145,8 @@ static constexpr int SUB_NY = 4;
 static constexpr int SUB_NZ = 8;
 
 // ── Sub-model evolution ────────────────────────────────────────────────────────
-static constexpr int EVOL_VTK_INTERVAL   = 50;    // VTK every 50 steps (= 1.0 s)
-static constexpr int EVOL_PRINT_INTERVAL = 500;   // progress every 500 steps (= 10.0 s)
+static constexpr int EVOL_VTK_INTERVAL   = 10;    // VTK every 10 steps (= 0.2 s)
+static constexpr int EVOL_PRINT_INTERVAL = 100;   // progress every 100 steps (= 2.0 s)
 
 // ── FE² two-way coupling ─────────────────────────────────────────────────────
 static constexpr int    MAX_STAGGERED_ITER  = 4;      // max coupling iterations per step
