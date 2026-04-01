@@ -152,7 +152,7 @@ static constexpr double EQ_SCALE = 5.0;      // amplified for lab-scale demonstr
 // ── Sub-model mesh ───────────────────────────────────────────────────────────
 static constexpr int SUB_NX = 2;
 static constexpr int SUB_NY = 2;
-static constexpr int SUB_NZ = 4;   // refined longitudinally for convergence
+static constexpr int SUB_NZ = 8;   // refined longitudinally for convergence
 
 // ── Sub-model evolution ──────────────────────────────────────────────────────
 static constexpr int EVOL_VTK_INTERVAL   = 5;     // Sub-model VTK every 5 steps
@@ -617,6 +617,25 @@ int main(int argc, char* argv[]) {
             if (!model.elements()[eid].as<BeamElemT>()) continue;
             coord.add_critical_element(extract_beam_kinematics(eid));
         }
+
+        // Build rebar bar layout mirroring the structural fiber section.
+        // 8 bars: 4 corner + 4 mid-face, matching make_rc_column_section.
+        const double cvr = COL_CVR;
+        const double bar_d = COL_BAR;
+        const double bar_area = std::numbers::pi / 4.0 * bar_d * bar_d;
+        const double b = COL_B[range], h = COL_H[range];
+        const double y0 = -b / 2.0 + cvr + bar_d / 2.0;
+        const double y1 =  b / 2.0 - cvr - bar_d / 2.0;
+        const double z0 = -h / 2.0 + cvr + bar_d / 2.0;
+        const double z1 =  h / 2.0 - cvr - bar_d / 2.0;
+
+        std::vector<SubModelSpec::RebarBar> bars = {
+            {y0, z0, bar_area, bar_d}, {y1, z0, bar_area, bar_d},
+            {y0, z1, bar_area, bar_d}, {y1, z1, bar_area, bar_d},
+            {0.0, z0, bar_area, bar_d}, {0.0, z1, bar_area, bar_d},
+            {y0, 0.0, bar_area, bar_d}, {y1, 0.0, bar_area, bar_d},
+        };
+
         coord.build_sub_models(SubModelSpec{
             .section_width  = COL_B[range],
             .section_height = COL_H[range],
@@ -624,6 +643,10 @@ int main(int argc, char* argv[]) {
             .ny = SUB_NY,
             .nz = SUB_NZ,
             .hex_order = HexOrder::Quadratic,
+            .rebar_bars = std::move(bars),
+            .rebar_E  = STEEL_E,
+            .rebar_fy = STEEL_FY,
+            .rebar_b  = STEEL_B,
         });
         const auto rpt = coord.report();
         std::println("  Range {} ({}) : {} sub-models, {} nodes, {} hex elements",
@@ -766,6 +789,10 @@ int main(int argc, char* argv[]) {
         // ── FE² staggered coupling ──────────────────────────────────
         analysis.step(t, evol_step);
         const int staggered_iters = analysis.last_staggered_iterations();
+
+        // ── End-of-step: crack collection + VTK (once per global step) ─
+        for (auto& ev : analysis.model().local_models())
+            ev.end_of_step(t);
 
         // ── Collect crack summaries ─────────────────────────────────
         int    step_cracked_gps      = 0;
