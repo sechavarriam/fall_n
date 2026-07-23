@@ -74,8 +74,9 @@ configuration
 :maxdepth: 2
 :caption: Modules
 
-solvers
+elements
 materials
+solvers
 multiscale
 ```
 

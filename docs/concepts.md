@@ -129,13 +129,14 @@ arc-length continuation without corrupting the material history.
 
 ## Where to look next
 
-- Solver families and continuation: {doc}`solvers`
+- Element families and kinematic policies: {doc}`elements`
 - Constitutive models and their state chains: {doc}`materials`
+- Solver families and continuation: {doc}`solvers`
 - FE² coupling: {doc}`multiscale`
 - Kinematic policies and strain/stress carriers: `src/continuum/`
-- Elements: `src/elements/`
 
 ```{todo}
-Add dedicated pages for the element families (beam, shell, truss, continuum)
-and the kinematic-policy layer as the public surface stabilises.
+Add a mesh-import page (Gmsh preconditions) and a post-processing page (nodal
+vs Gauss-point invariant fields, projection strategies) — see the maintainer
+audit catalog in AUDITORIA_EJECUCION.md, Bucket C.
 ```
