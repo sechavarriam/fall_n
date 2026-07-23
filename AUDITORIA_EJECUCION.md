@@ -13,11 +13,14 @@ todos los commits son locales.
 
 Un workflow de agentes lectores barrió los headers y produjo **34 hallazgos
 SAFE verificados adversarialmente** (de 106; 33 risky y 39 rechazados). Se
-aplicaron **33/34** en serie, cada uno con build + tests del módulo tocado;
-`[30]` (extraer una expresión de deformación infinitesimal diagnóstica en
-`ConstitutiveKinematics.hh`) se **omitió** por marginal (d-3) y porque el
-lambda dispararía `-Wunused-variable` bajo `-Werror` en las instanciaciones
-que no lo usan. Commits:
+aplicaron **los 34** en serie, cada uno con build + tests del módulo tocado.
+`[30]` (extraer la expresión de deformación infinitesimal diagnóstica en
+`ConstitutiveKinematics.hh`) se aplicó al final con el lambda marcado
+`[[maybe_unused]]` y la decisión documentada localmente en el propio header
+(así el lambda compartido no dispara `-Wunused-variable` bajo `-Werror` en las
+instanciaciones SmallStrain/Corotational que no lo usan). **PENDIENTE:** ese
+último cambio quedó sin compilar/validar por build a petición del autor
+(edición de tesis en curso); el resto sí está validado. Commits:
 
 | Categoría | Hallazgos | Commit | Δlíneas |
 |---|---|---|---|
