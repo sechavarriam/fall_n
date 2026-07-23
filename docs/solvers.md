@@ -85,6 +85,18 @@ and Sherman–Morrison deflation for reversal spikes.
 incremental energy $\Pi$ with a trust-region method — useful where the
 response is $C^1$ enough for a Hessian-based method.
 
+### The bordered load column
+
+The arc-length / bordered corrector needs the load column $\partial R /
+\partial\lambda$, computed by finite differences. `control_column_order`
+selects the stencil — $1$ (forward, $O(h)$), $2$ (central, $O(h^2)$) or $4$
+(5-point central, $O(h^4)$) — at a cost of $1$, $2$ or $4$ extra residual
+assemblies per evaluation; the column is rebuilt every corrector evaluation.
+`minimum_control_column_step` is the absolute floor on the perturbation. A
+higher order gives a more faithful column (and a better tangent predictor) at
+proportionally more residual work. See `KOBATHE_ARCLEN_FD_ORDER` in
+{doc}`configuration`.
+
 :::{note}
 The reduced RC-column driver additionally implements a Newton↔LM state
 machine and a cultural-algorithm tuner over the continuation trait vector.
