@@ -1,0 +1,17 @@
+# Documentation toolchain for fall_n (Sphinx + Breathe + Doxygen).
+#
+#   py -3 -m pip install -r docs/requirements.txt
+#
+# Doxygen itself is a native binary and is NOT installed by pip:
+#   Windows (MSYS2): pacman -S mingw-w64-ucrt-x86_64-doxygen
+#   Debian/Ubuntu:   apt install doxygen graphviz
+
+sphinx>=7.2
+furo>=2024.1.29                 # modern, accessible theme (light/dark)
+myst-parser>=2.0                # Markdown (CommonMark + directives + math)
+linkify-it-py>=2.0              # MyST "linkify": bare URLs become links
+breathe>=4.35                   # bridges Doxygen XML into Sphinx
+sphinxcontrib-bibtex>=2.6       # .bib bibliography, shared with the thesis
+sphinxcontrib-mermaid>=0.9      # text-versionable class/sequence diagrams
+sphinx-copybutton>=0.5          # copy button on code blocks
+sphinx-design>=0.5              # cards, grids, tabs

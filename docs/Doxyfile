@@ -1,0 +1,74 @@
+# Doxygen configuration for fall_n.
+#
+# Doxygen is used ONLY as an XML extractor; Breathe renders that XML inside
+# Sphinx (see docs/conf.py). No Doxygen HTML is generated.
+#
+#   doxygen docs/Doxyfile
+#
+# Paths are relative to this file's directory (docs/).
+
+PROJECT_NAME           = "fall_n"
+PROJECT_BRIEF          = "C++23 finite-element library for nonlinear structural analysis and FE2 multiscale coupling"
+OUTPUT_DIRECTORY       = _doxygen
+
+# --- Input ------------------------------------------------------------------
+
+INPUT                  = ../src
+RECURSIVE              = YES
+FILE_PATTERNS          = *.hh *.h *.cpp *.cc
+EXCLUDE_PATTERNS       = */build*/* */_build/*
+
+# The validation/ tree is a campaign appendix (thesis drivers), not part of the
+# public library surface. Exclude it from the API reference for now.
+EXCLUDE                = ../src/validation
+
+# --- What to extract --------------------------------------------------------
+
+EXTRACT_ALL            = YES
+EXTRACT_STATIC         = YES
+EXTRACT_PRIVATE        = NO
+EXTRACT_LOCAL_CLASSES  = NO
+HIDE_UNDOC_MEMBERS     = NO
+INTERNAL_DOCS          = NO
+
+# fall_n documents with plain // banners rather than /** */; let Doxygen pick
+# up the leading comment block of a declaration.
+JAVADOC_AUTOBRIEF      = YES
+QT_AUTOBRIEF           = YES
+MULTILINE_CPP_IS_BRIEF = NO
+
+# --- C++ specifics ----------------------------------------------------------
+
+BUILTIN_STL_SUPPORT    = YES
+CPP_CLI_SUPPORT        = NO
+# Concepts / templates: keep the declarations readable in the XML.
+INLINE_INHERITED_MEMB  = NO
+TEMPLATE_RELATIONS     = YES
+
+# Macros that would otherwise confuse the parser.
+ENABLE_PREPROCESSING   = YES
+MACRO_EXPANSION        = YES
+EXPAND_ONLY_PREDEF     = YES
+PREDEFINED             = __cplusplus=202302L \
+                         FALL_N_PETSC_CHECK(x)=x \
+                         DOXYGEN_SHOULD_SKIP_THIS
+
+# --- Output -----------------------------------------------------------------
+# XML only: Breathe consumes it. No HTML/LaTeX from Doxygen.
+
+GENERATE_XML           = YES
+XML_OUTPUT             = xml
+XML_PROGRAMLISTING     = NO
+
+GENERATE_HTML          = NO
+GENERATE_LATEX         = NO
+GENERATE_MAN           = NO
+GENERATE_RTF           = NO
+
+# --- Diagnostics ------------------------------------------------------------
+
+QUIET                  = YES
+WARNINGS               = YES
+WARN_IF_UNDOCUMENTED   = NO
+WARN_IF_DOC_ERROR      = YES
+WARN_NO_PARAMDOC       = NO

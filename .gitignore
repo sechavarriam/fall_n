@@ -16,6 +16,12 @@ __pycache__/
 !.vscode/settings.json
 tasks.json
 Makefile
+# el helper de build de la documentacion si se versiona
+!docs/Makefile
+
+# artefactos generados del sitio de documentacion (Sphinx + Doxygen)
+docs/_build/
+docs/_doxygen/
 output/
 CMakeFiles/
 CMakeCache.txt
