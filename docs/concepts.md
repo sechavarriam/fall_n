@@ -129,12 +129,13 @@ arc-length continuation without corrupting the material history.
 
 ## Where to look next
 
-- Constitutive models and their state chains: `src/materials/`
+- Solver families and continuation: {doc}`solvers`
+- Constitutive models and their state chains: {doc}`materials`
+- FE² coupling: {doc}`multiscale`
 - Kinematic policies and strain/stress carriers: `src/continuum/`
-- Solver families: `src/analysis/`
-- FE² coupling: `src/analysis/MultiscaleAPI.hh` and `src/reconstruction/`
+- Elements: `src/elements/`
 
 ```{todo}
-Expand into dedicated pages per module (elements, materials, solvers,
-multiscale) as the public surface stabilises.
+Add dedicated pages for the element families (beam, shell, truss, continuum)
+and the kinematic-policy layer as the public surface stabilises.
 ```

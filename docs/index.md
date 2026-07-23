@@ -72,6 +72,15 @@ configuration
 
 ```{toctree}
 :maxdepth: 2
+:caption: Modules
+
+solvers
+materials
+multiscale
+```
+
+```{toctree}
+:maxdepth: 2
 :caption: Reference
 
 api
