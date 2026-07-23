@@ -1,0 +1,43 @@
+# Architecture Decision Records
+
+An **Architecture Decision Record (ADR)** captures one significant design
+decision: the context that forced it, the decision taken, its consequences, and
+the alternatives that were considered and rejected. ADRs are immutable once
+accepted — a decision that changes gets a *new* ADR that supersedes the old one,
+so the history of the architecture is legible.
+
+## Format
+
+Each ADR follows the same short structure:
+
+- **Status** — proposed / accepted / superseded.
+- **Context** — the forces and constraints in play.
+- **Decision** — what was chosen, stated in the active voice.
+- **Consequences** — what becomes easier and what becomes harder.
+- **Alternatives considered** — and why they were not taken.
+
+## Writing a new ADR
+
+Copy the next number, keep it short, and be honest about the trade-offs — an
+ADR whose "Consequences" lists only benefits is not doing its job. Add the file
+to the toctree below.
+
+## Records
+
+```{toctree}
+:maxdepth: 1
+
+0001-concepts-over-inheritance
+0002-semantics-as-compile-time-metadata
+0003-state-discipline
+0004-header-first-self-contained
+0005-type-erasure-boundaries
+0006-petsc-raii
+0007-local-solver-configuration
+0008-reference-cell-quadrature
+0009-materials-factory-seam
+0010-validation-is-appendix
+0011-three-written-records
+0012-warnings-as-errors
+0013-curated-api-reference
+```
