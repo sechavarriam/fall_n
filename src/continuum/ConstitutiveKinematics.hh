@@ -227,6 +227,21 @@ template <typename Policy, std::size_t dim>
     kin.corotational_rotation = gp.corotational_rotation;
     kin.detF = gp.detF;
 
+    // Linearized diagnostic strain  sym(F) − sym(I): a companion measure the
+    // finite-strain branches (UL/TL) expose alongside the exact strains.
+    // Defined once here and shared by both branches.  Marked [[maybe_unused]]
+    // on purpose: the SmallStrain and Corotational instantiations of this
+    // template never reference it, and the build treats unused-variable
+    // warnings as errors (-Werror), so an unattributed local would break those
+    // instantiations.  The literal  sym(F) − sym(I)  form is kept deliberately
+    // (not strain::infinitesimal, which subtracts I inside the symmetrization)
+    // so the floating-point sequence is byte-for-byte unchanged.
+    [[maybe_unused]] auto diagnostic_infinitesimal_strain = [&gp] {
+        return SymmetricTensor2<dim>{
+            gp.F.symmetric_part() - Tensor2<dim>::identity().symmetric_part()
+        };
+    };
+
     if constexpr (std::same_as<Policy, SmallStrain>) {
         kin.infinitesimal_strain = engineering_voigt_to_tensor<dim>(gp.strain_voigt);
         kin.green_lagrange_strain = kin.infinitesimal_strain;
@@ -236,18 +251,12 @@ template <typename Policy, std::size_t dim>
         kin.green_lagrange_strain = strain::green_lagrange(gp.F);
         kin.almansi_strain = strain::almansi(gp.F);
         kin.engineering_strain = kin.almansi_strain.voigt_engineering();
-        kin.infinitesimal_strain = SymmetricTensor2<dim>{
-            gp.F.symmetric_part() - Tensor2<dim>::identity().symmetric_part()
-        };
+        kin.infinitesimal_strain = diagnostic_infinitesimal_strain();
     }
     else if constexpr (std::same_as<Policy, TotalLagrangian>) {
         kin.green_lagrange_strain = strain::green_lagrange(gp.F);
         kin.almansi_strain = strain::almansi(gp.F);
-        // For finite-strain formulations the infinitesimal strain is still
-        // useful as a diagnostic / linearized companion.
-        kin.infinitesimal_strain = SymmetricTensor2<dim>{
-            gp.F.symmetric_part() - Tensor2<dim>::identity().symmetric_part()
-        };
+        kin.infinitesimal_strain = diagnostic_infinitesimal_strain();
     }
     else if constexpr (std::same_as<Policy, Corotational>) {
         kin.has_corotational_frame = true;
