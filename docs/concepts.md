@@ -1,7 +1,9 @@
 # Concepts and architecture
 
 This page explains the ideas the code is organised around. It is the page to
-read before extending the library.
+read before extending the library. It describes *how* the pieces fit; for the
+deliberate *decisions* behind them and their trade-offs, see {doc}`architecture`
+and the {doc}`Architecture Decision Records <adr/index>`.
 
 ## Design principles
 

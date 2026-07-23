@@ -67,6 +67,7 @@ Declarations extracted from the source by Doxygen.
 installation
 getting-started
 concepts
+architecture
 configuration
 ```
 
