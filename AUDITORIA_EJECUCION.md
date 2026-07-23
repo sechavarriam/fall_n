@@ -35,6 +35,97 @@ Todos los cambios de código son behaviour-preserving (mismas operaciones,
 mismo orden FP); los de documentación son comment-only. Reducción neta de
 código ~380 líneas + 157 de documentación de semántica física/numérica.
 
+## Fase 6 — Repasada de optimización (workflow read-only, 2026-07-24)
+
+Segunda pasada del workflow (13 agentes lectores, **sin compilar**, 0 errores)
+enfocada en hot-path/optimización y huecos de documentación: **80 hallazgos**
+en 12 subsistemas. **Nada de esto se aplicó** (requiere build + benchmark, y el
+autor pidió no compilar). Catálogo priorizado por Valor = Beneficio / (Riesgo ×
+Esfuerzo), con la cadencia de bucle interno (por-GP × por-iteración-Newton ×
+por-paso) pesando más.
+
+### ⚠️ Bug latente encontrado (NO es optimización — corregir con build)
+
+`reconstruction/NonlinearSubModelEvolver.hh:1130–1299` — el **move ctor y move
+assignment escritos a mano** (enumeran ~55 miembros) **omiten**
+`U_work_`/`imp_work_`/`U_checkpoint_`/`imp_checkpoint_` y **descartan**
+`rebar_E_/rebar_fy_/rebar_b_`. Un move DESPUÉS de `setup_snes()` deja el destino
+con `model_`/`snes_`/`U_` vivos pero los Vec de checkpoint en null → un
+`VecCopy(U_, U_checkpoint_)` posterior (`:683`) opera sobre un Vec null, y
+cualquier `set_rebar_material()` previo al move se pierde en silencio. La clase
+se declara Movable y los evolvers viven en contenedores, así que el move
+post-setup es alcanzable. **Prioridad alta**; arreglo sugerido: agrupar el
+estado POD/no-propietario en un struct defaulteable y dejar solo los handles
+PETSc en un wrapper RAII. Requiere build para validar.
+
+### Bucket A — Optimización / hot-path (aplicar luego, build + bench cada uno)
+
+Temas transversales: **T1** fuerza+tangente fusionados (hoy dos pasadas que
+rehacen cinemática/constitutiva), **T2** precómputo solo-geometría (Jacobianos/
+gradientes de referencia recalculados cada iteración Newton aunque no dependen
+del desplazamiento), **T3** churn PETSc/heap por iteración
+(VecDuplicate/Destroy, reallocs de triplets/índices, reconfig KSP/SNES),
+**T4** eigendescomposición densa redundante (mismo tensor descompuesto 2–3×).
+
+Do-first (riesgo bajo, bit-idéntico, bucles más calientes):
+1. `KoBatheConcrete3D.hh:1491` — borrar `pd = principal_strains_3d(...)`
+   **muerto** (eig 3×3 con vectores, ~25×/GP/iter en modos FD). *Verificado.*
+2. `KoBatheConcrete3D.hh:755` (+`KoBatheConcrete.hh:707`) — cachear
+   `tension_softening()` en construcción (fn pura de `params_` congelado,
+   cientos de llamadas/GP/iter). *Verificado dentro del loop.*
+3. `MultiscaleTypes.hh:461`, `MultiscaleAnalysis.hh:126,317,377` — `6×6`
+   `SelfAdjointEigenSolver` → `EigenvaluesOnly` y quitar el
+   `refresh_section_operator_diagnostics` duplicado.
+4. `FixedCrackBandConcrete3D.hh:493` — pasar la base de fisura `R` ya calculada
+   a `rotate_stress_to_global` (se reconstruye 6×/tangente).
+5. `PetscBorderedMixedControlNewton.hh:552` — sacar `configure_bordered_ksp`
+   del loop de Newton (hoy re-hace KSPSetType/PCSetType/SetFromOptions/iter).
+
+Ganancias estructurales (riesgo bajo, esfuerzo medio, mayor ahorro absoluto):
+`grad_X`/`J` una vez por GP en continuum (`KinematicPolicy.hh:477`,
+`ContinuumElement.hh:327` — "el mayor win de bucle interno"); cachear
+`crack_surface_points_` por plano congelado (xfem `ShiftedHeavisideSolidElement.hh:516`);
+fuerza+tangente fusionados en la ruta de fibras (`FiberSection.hh:266`,
+`MenegottoPintoSteel.hh:209`, `KentParkConcrete.hh:274`); precómputo de filas B
+en los puntos de tying MITC (`MITCShellPolicy.hh:264`); tabla de estaciones de
+cortante reducido Timoshenko en el ctor (`TimoshenkoBeamN.hh:232`).
+
+Micro-alloc (riesgo bajo, esfuerzo pequeño, en lote): `noalias()` en
+`spectral_map` (`SymmetricTensor2.hh:448`); `reserve()` de triplets
+(`BoundaryReactionHomogenizer.hh:458`); pasada única del MSHReader sobre 26
+keywords (`ReadGmsh.hh:168`, hoy ~26×tamaño-archivo); `reserve()`+`std::move`
+en import Gmsh (`GmshDomainBuilder.hh:84`); `std::copy`/`SetArray` VTK en vez de
+`SetTuple` por tupla (`VTKModelExporter.hh:594`).
+
+Sensibles a FP / riesgo medio (requieren build + bench + regresión numérica,
+diff contra golden): `integrate()` único que alimente fuerza+tangente+commit en
+el return-map continuo (`ConstitutiveIntegrator.hh:412`, 3 Newton locales→1);
+strength-reduce `push_forward_tangent` (`TensorOperations.hh:205`, reasocia
+multiplicaciones → cambio de último ulp); Gmsh connectivity `map`→`vector`
+(`ElementInfo.hh:85`, **cambia el orden de ensamblaje** para archivos no
+ordenados por tag → round-off).
+
+### Bucket B — Reducción/simplificación segura (aplicar ahora, sin bench)
+
+Además del bug latente de arriba: quitar el escaneo de resumen de fisura
+atacada en cada `solve_step` (`NonlinearSubModelEvolver.hh:1709` — la
+optimización de colección diferida se aplicó a las fisuras retenidas pero se
+saltó el resumen atacado); guardar el `sync_model_state_from_solution_`
+pre-restore tras `if (failed_attempt_callback_)` (`NLAnalysis.hh:1514`); borrar
+`make_trial_unknowns` sin callers (`PetscBorderedMixedControlNewton.hh:360`);
+extraer `reset_per_site_residual_report_` duplicado
+(`MultiscaleAnalysis.hh:1165,1513`); extraer `to_natural_array` copiado en 6
+métodos (`ContinuumElement.hh:233…`); reemplazar 6 loops de copia DOF por
+`u_e.head<>()`/`Eigen::Map` (`BeamElement.hh:395…`).
+
+### Bucket C — Documentación (en curso, ver Fase 6-docs abajo)
+
+14 temas mapeados a páginas del sitio. Se escriben ahora (no requieren build).
+Estado en la sección de documentación más abajo.
+
+El detalle completo de los 80 hallazgos vive en el journal del workflow
+(`subagents/workflows/wf_2c6802a5-2f2/journal.jsonl`) y puede regenerarse.
+
 ## Bloque 1 — P0 no destructivos
 
 | Ítem | Estado | Commit / nota |

@@ -82,6 +82,29 @@ integration of the fiber stresses. `RCSectionBuilder` and
 `FiberSectionFactory` assemble reinforced-concrete sections (patches and
 rebar layers) from geometric parameters.
 
+:::{important}
+Only the **axial–flexural** response goes through the fibers. For a 6-component
+section, the shear ($V = k\,GA\,\gamma$) and torsion ($T = GJ\,\theta'$)
+contributions are **linear-elastic and uncoupled** from fiber yielding — they
+are added from constant $k\,GA$ / $GJ$ terms, not from the fiber integration.
+Consequently `FiberSection::young_modulus()` returns `0` as a
+concept-satisfying sentinel (a section has no single modulus), not a physical
+value; use `shear_modulus()` / `torsional_constant()` for the elastic terms.
+:::
+
+## Local return map
+
+Continuum constitutive laws that need a local nonlinear solve (plastic return
+mapping, damage consistency) use `NewtonLocalSolver` over a
+`LocalNonlinearProblem`. Two contract details matter for callers:
+
+- Its convergence test is an **absolute** residual-norm tolerance
+  (`tolerance_ = 1e-12`), so it is unit-dependent — a model posed in Pa and one
+  in MPa are not judged on the same scale.
+- The solve advances committed state only after the surrounding integrator
+  accepts the step (the commit/rollback chain above); a non-converged local
+  solve is surfaced through the integrator, not by throwing.
+
 ## Voigt conventions
 
 Symmetric tensors are carried in Voigt form (`VoigtVector<N>`). The component
