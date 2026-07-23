@@ -78,6 +78,8 @@ elements
 materials
 solvers
 multiscale
+mesh
+postprocessing
 ```
 
 ```{toctree}
