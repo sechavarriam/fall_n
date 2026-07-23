@@ -1,5 +1,10 @@
 # Contributing
 
+For step-by-step instructions on *adding* a component (a material, an element,
+a quadrature, a loading protocol, an FE² local model), see the
+{doc}`how-to guides <guides/index>`. This page covers the conventions that apply
+to any change.
+
 ## Style and architecture
 
 The library has a small number of binding conventions. Follow them; they are
