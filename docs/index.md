@@ -85,6 +85,13 @@ postprocessing
 
 ```{toctree}
 :maxdepth: 2
+:caption: Extending fall_n
+
+guides/index
+```
+
+```{toctree}
+:maxdepth: 2
 :caption: Reference
 
 api
