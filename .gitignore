@@ -28,6 +28,10 @@ CMakeCache.txt
 .ninja_log
 .ninja_deps
 Testing/
+# ...but the docs/testing/ tree is documentation, not CMake's CTest output
+# (core.ignorecase makes 'Testing/' match 'testing/' on Windows).
+!docs/testing/
+!docs/testing/**
 *.cmake
 *.tcl
 *.msh
