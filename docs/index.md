@@ -66,6 +66,7 @@ Declarations extracted from the source by Doxygen.
 
 installation
 getting-started
+tutorials/index
 concepts
 architecture
 configuration
