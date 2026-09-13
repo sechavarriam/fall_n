@@ -502,14 +502,16 @@ void test_sym_tensor2_inverse_closed_form() {
     // ── Full tensor with shear: T · T⁻¹ = I ──
     SymmetricTensor2<3> S(6.0, 3.0, 5.0, 0.4, 0.7, 1.2);
     auto Sinv = S.inverse();
-    auto product_mat = S.matrix() * Sinv.matrix();
+    // Evaluate into a concrete matrix: S.matrix()/Sinv.matrix() are temporaries,
+    // so an `auto` Eigen product would hold dangling references to them.
+    Eigen::Matrix3d product_mat = S.matrix() * Sinv.matrix();
     auto I3 = Eigen::Matrix3d::Identity();
     report("ST2 S·S⁻¹ ≈ I (full)", (product_mat - I3).norm() < 1e-10);
 
     // ── 2D: T·T⁻¹ = I ──
     SymmetricTensor2<2> T2(3.0, 7.0, 1.5);
     auto T2inv = T2.inverse();
-    auto prod2 = T2.matrix() * T2inv.matrix();
+    Eigen::Matrix2d prod2 = T2.matrix() * T2inv.matrix();
     auto I2 = Eigen::Matrix2d::Identity();
     report("ST2 2D T·T⁻¹ ≈ I", (prod2 - I2).norm() < 1e-10);
 

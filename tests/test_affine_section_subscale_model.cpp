@@ -230,7 +230,7 @@ struct AffineBridge {
 
 void test_affine_subscale_model_exposes_generic_requested_operator_contract()
 {
-    const auto tangent =
+    const Eigen::Matrix<double, 6, 6> tangent =
         (Eigen::Vector<double, 6>() << 10.0, 20.0, 30.0, 40.0, 50.0, 60.0)
             .finished()
             .asDiagonal();
@@ -265,7 +265,7 @@ void test_affine_subscale_model_exposes_generic_requested_operator_contract()
 
 void test_affine_subscale_model_checkpoint_restores_response_state()
 {
-    const auto tangent =
+    const Eigen::Matrix<double, 6, 6> tangent =
         (Eigen::Vector<double, 6>() << 11.0, 12.0, 13.0, 14.0, 15.0, 16.0)
             .finished()
             .asDiagonal();
@@ -303,7 +303,7 @@ void test_multiscale_analysis_runs_with_affine_operator_subscale_model()
         MultiscaleAnalysis<HarnessSolver, BridgeT, AffineSectionSubscaleModel>;
 
     HarnessSolver solver;
-    const auto tangent =
+    const Eigen::Matrix<double, 6, 6> tangent =
         (Eigen::Vector<double, 6>() << 100.0, 90.0, 80.0, 70.0, 60.0, 50.0)
             .finished()
             .asDiagonal();
