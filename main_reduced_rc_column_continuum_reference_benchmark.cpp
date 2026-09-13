@@ -1,6 +1,8 @@
 #include "src/validation/ReducedRCColumnContinuumBaseline.hh"
 #include "src/validation/ReducedRCColumnBenchmarkSurface.hh"
 #include "src/validation/ReducedRCColumnBenchmarkManifestSupport.hh"
+#include "src/validation/ReducedRCColumnProtocolCsv.hh"
+#include "src/validation/ReducedRCColumnSpecimenPresets.hh"
 
 #include <petsc.h>
 
@@ -111,6 +113,11 @@ struct CliOptions {
     double vtk_visible_crack_opening_threshold_m{5.0e-4};
     double abort_base_shear_threshold_mn{0.0};
     bool print_progress{false};
+    std::string specimen{"thesis"};
+    bool axial_compression_given{false};
+    std::string protocol_csv{};
+    std::string protocol_units{"mm"};
+    int protocol_stride{1};
     std::vector<
         fall_n::validation_reboot::ReducedRCColumnContinuumRunSpec::HostProbeSpec>
         host_probe_specs{};
@@ -836,6 +843,9 @@ parse_predictor_policy_kind(std::string value)
             "[--monotonic-tip-mm value] [--monotonic-steps N] "
             "[--amplitudes-mm comma,separated] [--steps-per-segment N] "
             "[--max-bisections N] [--disable-equilibrated-axial-preload-stage] "
+            "[--specimen thesis|tana90u6|tana90u7|saatu6] "
+            "[--protocol-csv <path>] [--protocol-units mm|m] "
+            "[--protocol-stride N] "
             "[--disable-crack-summary-csv] [--write-vtk] [--vtk-stride N] "
             "[--abort-base-shear-threshold-kn value] "
             "[--print-progress]");
@@ -916,9 +926,29 @@ parse_predictor_policy_kind(std::string value)
     }
     if (const auto value = value_of("--axial-compression-mn"); !value.empty()) {
         options.axial_compression_mn = std::stod(value);
+        options.axial_compression_given = true;
     }
     if (const auto value = value_of("--axial-preload-steps"); !value.empty()) {
         options.axial_preload_steps = std::stoi(value);
+    }
+    if (const auto value = value_of("--specimen"); !value.empty()) {
+        (void)fall_n::validation_reboot::
+            parse_reduced_rc_column_specimen_preset(to_lower_copy(value));
+        options.specimen = to_lower_copy(value);
+    }
+    if (const auto value = value_of("--protocol-csv"); !value.empty()) {
+        options.protocol_csv = value;
+    }
+    if (const auto value = value_of("--protocol-units"); !value.empty()) {
+        const auto lowered = to_lower_copy(value);
+        if (lowered != "mm" && lowered != "m") {
+            throw std::invalid_argument(
+                "--protocol-units must be 'mm' or 'm'.");
+        }
+        options.protocol_units = lowered;
+    }
+    if (const auto value = value_of("--protocol-stride"); !value.empty()) {
+        options.protocol_stride = std::max(std::stoi(value), 1);
     }
     if (const auto value = value_of("--continuation"); !value.empty()) {
         options.continuation = value;
@@ -1150,6 +1180,20 @@ parse_predictor_policy_kind(std::string value)
         cfg.amplitudes_m = {options.monotonic_tip_mm * 1.0e-3};
         cfg.steps_per_segment = std::max(options.monotonic_steps, 1);
         cfg.max_bisections = std::max(options.max_bisections, 0);
+        return cfg;
+    }
+
+    if (!options.protocol_csv.empty()) {
+        CyclicValidationRunConfig cfg{};
+        cfg.protocol_name = "prescribed_history";
+        cfg.execution_profile_name = "reduced_rc_continuum";
+        cfg.steps_per_segment = 1;
+        cfg.max_bisections = std::max(options.max_bisections, 0);
+        cfg.prescribed_displacement_history_m =
+            fall_n::validation_reboot::read_prescribed_displacement_history(
+                options.protocol_csv,
+                options.protocol_units == "m" ? 1.0 : 1.0e-3,
+                options.protocol_stride);
         return cfg;
     }
 
@@ -1915,13 +1959,25 @@ int main(int argc, char** argv)
     std::filesystem::path attempted_output_dir{};
     bool should_write_exception_manifest = false;
     try {
-        const auto options = parse_args(argc, argv);
+        auto options = parse_args(argc, argv);
         attempted_output_dir = std::filesystem::path{options.output_dir};
         should_write_exception_manifest = !options.output_dir.empty();
         PetscInitializeNoArguments();
         petsc_initialized = true;
         const auto cfg = make_run_config(options);
         const auto output_dir = attempted_output_dir;
+
+        const auto specimen_preset =
+            fall_n::validation_reboot::parse_reduced_rc_column_specimen_preset(
+                options.specimen);
+        const auto reference_spec =
+            fall_n::validation_reboot::make_reduced_rc_column_reference_spec(
+                specimen_preset);
+        if (!options.axial_compression_given) {
+            options.axial_compression_mn =
+                fall_n::validation_reboot::default_axial_compression_mn(
+                    specimen_preset);
+        }
 
         const ReducedRCColumnContinuumRunSpec spec{
             .kinematic_policy_kind =
@@ -2042,6 +2098,7 @@ int main(int argc, char** argv)
             .abort_base_shear_threshold_mn =
                 options.abort_base_shear_threshold_mn,
             .print_progress = options.print_progress,
+            .reference_spec = reference_spec,
             .host_probe_specs = options.host_probe_specs,
         };
 

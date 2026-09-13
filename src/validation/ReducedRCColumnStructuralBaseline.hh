@@ -77,6 +77,13 @@ struct ReducedRCColumnStructuralRunSpec {
     bool write_section_fiber_history_csv{true};
     bool write_element_tangent_audit_csv{false};
     bool print_progress{true};
+    //  VTK observability. When non-empty, the run writes a .vtm snapshot of
+    //  the beam (axis polyline with sectional resultants, prismatic surface,
+    //  section contours, material sites, fiber cloud) every vtk_stride
+    //  accepted lateral steps under <vtk_output_directory>/vtk/, plus the
+    //  matching .pvd time series.
+    std::string vtk_output_directory{};
+    int vtk_stride{1};
     ReducedRCColumnReferenceSpec reference_spec{};
 
     [[nodiscard]] bool has_axial_compression() const noexcept

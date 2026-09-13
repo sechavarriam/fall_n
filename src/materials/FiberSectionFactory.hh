@@ -89,6 +89,21 @@ void add_rebar_fibers(
     }
 }
 
+//  Runtime-sized overload: bar layouts whose count is a specimen parameter
+//  (8-bar canonical, 12-bar PEER patterns) arrive as vectors.
+template <typename Factory>
+void add_rebar_fibers(
+    std::vector<Fiber>& fibers,
+    const std::vector<std::pair<double, double>>& positions,
+    double area,
+    FiberSectionMaterialRole material_role,
+    Factory&& material_factory)
+{
+    for (const auto& [y, z] : positions) {
+        fibers.emplace_back(y, z, area, material_factory(), material_role);
+    }
+}
+
 template <std::size_t N, typename Factory>
 void add_rebar_fibers(
     std::vector<Fiber>& fibers,

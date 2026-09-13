@@ -1,7 +1,9 @@
 #include "src/validation/ReducedRCColumnStructuralBaseline.hh"
 #include "src/validation/ReducedRCColumnBenchmarkSurface.hh"
 #include "src/validation/ReducedRCColumnBenchmarkManifestSupport.hh"
+#include "src/validation/ReducedRCColumnProtocolCsv.hh"
 #include "src/validation/ReducedRCColumnReferenceSpec.hh"
+#include "src/validation/ReducedRCColumnSpecimenPresets.hh"
 
 #include <petsc.h>
 
@@ -56,6 +58,13 @@ struct CliOptions {
     double small_residual_atol_multiplier{-1.0};
     bool write_element_tangent_audit_csv{false};
     bool print_progress{false};
+    std::string specimen{"thesis"};
+    bool axial_compression_given{false};
+    std::string protocol_csv{};
+    std::string protocol_units{"mm"};
+    int protocol_stride{1};
+    bool write_vtk{false};
+    int vtk_stride{1};
 };
 
 struct ProtocolPoint {
@@ -311,6 +320,10 @@ parse_solver_policy_kind(std::string value)
             "[--max-bisections N] "
             "[--small-residual-atol-multiplier value] "
             "[--section-fiber-profile coarse|canonical|fine|ultra] "
+            "[--specimen thesis|tana90u6|tana90u7|saatu6] "
+            "[--protocol-csv <path>] [--protocol-units mm|m] "
+            "[--protocol-stride N] "
+            "[--write-vtk] [--vtk-stride N] "
             "[--write-element-tangent-audit-csv] "
             "[--print-progress]");
         std::exit(0);
@@ -358,6 +371,7 @@ parse_solver_policy_kind(std::string value)
     }
     if (const auto value = value_of("--axial-compression-mn"); !value.empty()) {
         opts.axial_compression_mn = std::stod(value);
+        opts.axial_compression_given = true;
     }
     if (const auto value = value_of("--axial-preload-steps"); !value.empty()) {
         opts.axial_preload_steps = std::stoi(value);
@@ -406,6 +420,31 @@ parse_solver_policy_kind(std::string value)
     }
     if (has_flag("--disable-equilibrated-axial-preload-stage")) {
         opts.use_equilibrated_axial_preload_stage = false;
+    }
+    if (const auto value = value_of("--specimen"); !value.empty()) {
+        (void)fall_n::validation_reboot::
+            parse_reduced_rc_column_specimen_preset(to_lower_copy(value));
+        opts.specimen = to_lower_copy(value);
+    }
+    if (const auto value = value_of("--protocol-csv"); !value.empty()) {
+        opts.protocol_csv = value;
+    }
+    if (const auto value = value_of("--protocol-units"); !value.empty()) {
+        const auto lowered = to_lower_copy(value);
+        if (lowered != "mm" && lowered != "m") {
+            throw std::invalid_argument(
+                "--protocol-units must be 'mm' or 'm'.");
+        }
+        opts.protocol_units = lowered;
+    }
+    if (const auto value = value_of("--protocol-stride"); !value.empty()) {
+        opts.protocol_stride = std::max(std::stoi(value), 1);
+    }
+    if (has_flag("--write-vtk")) {
+        opts.write_vtk = true;
+    }
+    if (const auto value = value_of("--vtk-stride"); !value.empty()) {
+        opts.vtk_stride = std::max(std::stoi(value), 1);
     }
 
     return opts;
@@ -465,6 +504,22 @@ make_protocol(const CliOptions& options)
             .max_steps = 0,
             .max_bisections = std::max(options.max_bisections, 0),
         };
+    }
+
+    if (!options.protocol_csv.empty()) {
+        const double unit_scale =
+            options.protocol_units == "m" ? 1.0 : 1.0e-3;
+        CyclicValidationRunConfig cfg{
+            .protocol_name = "prescribed_history",
+            .execution_profile_name = "benchmark_reference",
+            .steps_per_segment = 1,
+            .max_steps = 0,
+            .max_bisections = std::max(options.max_bisections, 0),
+        };
+        cfg.prescribed_displacement_history_m =
+            fall_n::validation_reboot::read_prescribed_displacement_history(
+                options.protocol_csv, unit_scale, options.protocol_stride);
+        return cfg;
     }
 
     std::vector<double> amplitudes_m;
@@ -1185,17 +1240,26 @@ int main(int argc, char** argv)
     try {
         PetscInitializeNoArguments();
         petsc_initialized = true;
-        const auto options = parse_args(argc, argv);
+        auto options = parse_args(argc, argv);
         if (options.material_mode != "nonlinear" &&
             options.material_mode != "elasticized") {
             throw std::invalid_argument(
                 "--material-mode must be either 'nonlinear' or 'elasticized'.");
         }
         const auto protocol = make_protocol(options);
+        const auto specimen_preset =
+            fall_n::validation_reboot::parse_reduced_rc_column_specimen_preset(
+                options.specimen);
         auto reference_spec =
-            fall_n::validation_reboot::default_reduced_rc_column_reference_spec_v;
+            fall_n::validation_reboot::make_reduced_rc_column_reference_spec(
+                specimen_preset);
         reference_spec.section_mesh =
             parse_section_fiber_profile(options.section_fiber_profile);
+        if (!options.axial_compression_given) {
+            options.axial_compression_mn =
+                fall_n::validation_reboot::default_axial_compression_mn(
+                    specimen_preset);
+        }
         auto spec = ReducedRCColumnStructuralRunSpec{
             .material_mode =
                 options.material_mode == "elasticized"
@@ -1226,6 +1290,9 @@ int main(int argc, char** argv)
             .write_element_tangent_audit_csv =
                 options.write_element_tangent_audit_csv,
             .print_progress = options.print_progress,
+            .vtk_output_directory =
+                options.write_vtk ? options.output_dir : std::string{},
+            .vtk_stride = options.vtk_stride,
             .reference_spec = reference_spec,
         };
 

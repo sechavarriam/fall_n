@@ -75,17 +75,41 @@ struct CyclicValidationRunConfig {
     int submodel_output_interval{10};
     int global_output_interval{1};
     double min_crack_opening{1.0e-4};
+    //  Optional prescribed displacement history [m], sampled uniformly in
+    //  protocol time. When present it replaces the triangular generator, so
+    //  digitized experimental protocols (PEER SPD) drive the run directly.
+    std::vector<double> prescribed_displacement_history_m{};
+
+    [[nodiscard]] bool has_prescribed_history() const noexcept {
+        return prescribed_displacement_history_m.size() >= 2;
+    }
 
     [[nodiscard]] int total_steps() const noexcept {
+        if (has_prescribed_history()) {
+            return static_cast<int>(
+                prescribed_displacement_history_m.size()) - 1;
+        }
         return fall_n::cyclic_step_count(amplitudes_m.size(), steps_per_segment);
     }
 
     [[nodiscard]] double displacement(double p) const {
+        if (has_prescribed_history()) {
+            return fall_n::sampled_displacement(
+                p,
+                std::span<const double>{prescribed_displacement_history_m});
+        }
         return fall_n::cyclic_displacement(
             p, std::span<const double>{amplitudes_m});
     }
 
     [[nodiscard]] double max_amplitude_m() const noexcept {
+        if (has_prescribed_history()) {
+            double peak = 0.0;
+            for (const double u : prescribed_displacement_history_m) {
+                peak = std::max(peak, std::abs(u));
+            }
+            return peak;
+        }
         return amplitudes_m.empty() ? 0.0 : amplitudes_m.back();
     }
 
