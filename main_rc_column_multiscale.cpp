@@ -33,8 +33,12 @@
 // =============================================================================
 
 #include "header_files.hh"
+#include "src/materials/SubmodelMaterialFactoryDefaults.hh"
+#include "src/materials/constitutive_models/non_lineal/CyclicCrackBandConcrete3D.hh"
+#include "src/validation/ReducedRCColumnProtocolCsv.hh"
 #include "src/validation/ReducedRCColumnReferenceSpec.hh"
 #include "src/validation/ReducedRCColumnSolveControl.hh"
+#include "src/validation/ReducedRCColumnSpecimenPresets.hh"
 
 #include <Eigen/Dense>
 
@@ -58,21 +62,48 @@ using namespace fall_n;
 // =============================================================================
 namespace {
 
-// ── Column geometry / materials ──────────────────────────────────────────────
-//  Identical to ReducedRCColumnReferenceSpec (reference monolithic column).
-static constexpr double COL_HEIGHT = 3.2;     // column height [m]
-static constexpr double COL_B      = 0.25;    // section width  [m]
-static constexpr double COL_H      = 0.25;    // section height [m]
-static constexpr double COL_CVR    = 0.03;    // cover [m]
-static constexpr double COL_BAR    = 0.016;   // longitudinal bar ∅ [m]
-static constexpr double COL_FPC    = 30.0;    // f'c [MPa]
-static constexpr double STEEL_E    = 200000.0;
-static constexpr double STEEL_FY   = 420.0;
-static constexpr double STEEL_B    = 0.01;
-static constexpr double NU_RC      = 0.20;
+//  Capacidad lateral de referencia del miembro [MN], la meseta del modelo de
+//  fibras Timoshenko de la misma columna. Solo se usa para decidir si la
+//  tolerancia absoluta local es tan grande que el test no puede fallar.
+constexpr double kMemberCapacityGuardMn = 0.0237;
 
-static const double EC_COL = 4700.0 * std::sqrt(COL_FPC);
-static const double GC_COL = EC_COL / (2.0 * (1.0 + NU_RC));
+// ── Column geometry / materials ──────────────────────────────────────────────
+//  Sourced from a runtime ReducedRCColumnReferenceSpec so the FE² probe can
+//  run specimen presets (--specimen thesis|tana90u6|tana90u7|saatu6). The
+//  default reproduces the reference monolithic column bit for bit.
+static fall_n::validation_reboot::ReducedRCColumnReferenceSpec
+    REFERENCE_SPEC{};
+static double COL_HEIGHT = 3.2;     // column height [m]
+static double COL_B      = 0.25;    // section width  [m]
+static double COL_H      = 0.25;    // section height [m]
+static double COL_CVR    = 0.03;    // cover [m]
+static double COL_BAR    = 0.016;   // longitudinal bar ∅ [m]
+static double COL_FPC    = 30.0;    // f'c [MPa]
+static double STEEL_E    = 200000.0;
+static double STEEL_FY   = 420.0;
+static double STEEL_B    = 0.01;
+static double NU_RC      = 0.20;
+
+static double EC_COL = 4700.0 * std::sqrt(30.0);
+static double GC_COL = EC_COL / (2.0 * (1.0 + 0.20));
+
+static void apply_reference_spec(
+    const fall_n::validation_reboot::ReducedRCColumnReferenceSpec& spec)
+{
+    REFERENCE_SPEC = spec;
+    COL_HEIGHT = spec.column_height_m;
+    COL_B      = spec.section_b_m;
+    COL_H      = spec.section_h_m;
+    COL_CVR    = spec.cover_m;
+    COL_BAR    = spec.longitudinal_bar_diameter_m;
+    COL_FPC    = spec.concrete_fpc_mpa;
+    STEEL_E    = spec.steel_E_mpa;
+    STEEL_FY   = spec.steel_fy_mpa;
+    STEEL_B    = spec.steel_b;
+    NU_RC      = spec.concrete_nu;
+    EC_COL     = 4700.0 * std::sqrt(COL_FPC);
+    GC_COL     = EC_COL / (2.0 * (1.0 + NU_RC));
+}
 
 // ── Cyclic protocol (monolithic reduced-column driver defaults) ─────────────
 //  STEPS_PER_SEGMENT y la malla del RVE son configurables por CLI
@@ -83,8 +114,12 @@ static constexpr std::array<double, 4> AMPLITUDES_M{0.050, 0.100, 0.150, 0.200};
 static int              STEPS_PER_SEGMENT      = 8;
 static constexpr int    SEGMENT_SUBSTEP_FACTOR = 2;   // monolithic default
 static constexpr int    AXIAL_PRELOAD_STEPS    = 4;   // monolithic default
-static constexpr double AXIAL_COMPRESSION_MN   = 0.02;
+static double           AXIAL_COMPRESSION_MN   = 0.02;
 static constexpr int    MAX_BISECTIONS         = 8;
+
+//  Optional prescribed displacement history [m] (PEER digitized protocols).
+//  When non-empty it replaces the triangular generator sample for sample.
+static std::vector<double> PRESCRIBED_HISTORY_M{};
 
 //  12 segments × 8 steps × 2 = 192 lateral targets (+4 preload = 196 total)
 static int LATERAL_STEPS = 0;
@@ -92,9 +127,14 @@ static int TOTAL_STEPS = 0;
 
 static void recompute_protocol_counts()
 {
-    LATERAL_STEPS =
-        fall_n::cyclic_step_count(AMPLITUDES_M.size(), STEPS_PER_SEGMENT)
-        * SEGMENT_SUBSTEP_FACTOR;
+    if (PRESCRIBED_HISTORY_M.size() >= 2u) {
+        LATERAL_STEPS =
+            static_cast<int>(PRESCRIBED_HISTORY_M.size()) - 1;
+    } else {
+        LATERAL_STEPS =
+            fall_n::cyclic_step_count(AMPLITUDES_M.size(), STEPS_PER_SEGMENT)
+            * SEGMENT_SUBSTEP_FACTOR;
+    }
     TOTAL_STEPS = AXIAL_PRELOAD_STEPS + LATERAL_STEPS;
 }
 
@@ -130,6 +170,77 @@ using MacroBridge  = BeamMacroBridge<StructModel, BeamElemT>;
 using ColumnFE2Analysis = MultiscaleAnalysis<
     MacroSolver, MacroBridge, NonlinearSubModelEvolver, SerialExecutor>;
 
+// ── Local concrete law of the RVE ────────────────────────────────────────────
+//  kobathe : stabilized Ko-Bathe (historical default of this driver);
+//  ccb     : cyclic crack-band damage law with the Kent-Park confinement of
+//            the specimen (the variant promoted on the PEER continuum runs),
+//            single material for the whole local section using the confined
+//            core descriptor (declared simplification: the RVE factory has no
+//            per-role material assignment).
+enum class LocalMaterialChoice { KoBathe, CyclicCrackBand };
+
+//  Kent-Park confinement descriptor, replicated verbatim from
+//  describe_reduced_rc_column_concrete_confinement (validation continuum
+//  baseline) because this driver links only the header-only multiscale API.
+struct LocalConfinement {
+    double factor{1.0};
+    double effective_fpc_mpa{30.0};
+    double peak_compressive_strain{-0.002};
+    double kent_park_z_slope{0.0};
+};
+
+[[nodiscard]] static LocalConfinement
+kent_park_confinement(const fall_n::validation_reboot::ReducedRCColumnReferenceSpec& spec,
+                      bool confined) noexcept
+{
+    const double core_x = 0.5 * spec.section_b_m - spec.cover_m;
+    const double core_y = 0.5 * spec.section_h_m - spec.cover_m;
+    const double h_prime = 2.0 * std::min(core_x, core_y);
+    const double K = confined
+        ? 1.0 + spec.rho_s * spec.tie_fy_mpa / std::max(spec.concrete_fpc_mpa, 1.0e-12)
+        : 1.0;
+    const double eps50_u = std::max(
+        (3.0 + 0.29 * spec.concrete_fpc_mpa) / (145.0 * spec.concrete_fpc_mpa - 1000.0),
+        1.0e-6);
+    const double eps50_h = confined
+        ? 0.75 * spec.rho_s * std::sqrt(std::max(h_prime / std::max(spec.tie_spacing_m, 1.0e-12), 0.0))
+        : 0.0;
+    const double eps0 = -0.002 * K;
+    const double denom_z = std::max(eps50_u + eps50_h + eps0, 1.0e-6);
+    return {K, K * spec.concrete_fpc_mpa, eps0, 0.5 / denom_z};
+}
+
+class CyclicCrackBandSubmodelConcreteFactory final : public ConcreteMaterialFactory {
+    double fpc_, ec_, nu_, ft_, gf_, lc_, eps0_, z_slope_;
+public:
+    CyclicCrackBandSubmodelConcreteFactory(double fpc_eff_mpa, double ec_mpa,
+                                           double nu, double ft_mpa,
+                                           double gf_nmm, double lc_mm,
+                                           double eps0, double z_slope)
+        : fpc_{fpc_eff_mpa}, ec_{ec_mpa}, nu_{nu}, ft_{ft_mpa}, gf_{gf_nmm},
+          lc_{lc_mm}, eps0_{eps0}, z_slope_{z_slope} {}
+
+    Material<ThreeDimensionalMaterial> create() const override
+    {
+        //  Parameter set of the promoted PEER continuum runs
+        //  (material_mode cyclic_crack_band_concrete): residual tension 1e-6,
+        //  residual shear 0.20, open-crack compression transfer 0.05, residual
+        //  compressive strength 0.20, large-opening shear 0.20, decay strain 1,
+        //  opening-exponential shear transfer, closure shear gain 1.
+        CyclicCrackBandConcrete3D impl{
+            fpc_, ec_, nu_, ft_, gf_, lc_,
+            1.0e-6, 0.20, 0.05, eps0_, 0.20, z_slope_, 0.20, 1.0,
+            fall_n::fracture::CrackShearTransferLawKind::opening_exponential,
+            1.0};
+        InelasticMaterial<CyclicCrackBandConcrete3D> mat_inst{std::move(impl)};
+        return Material<ThreeDimensionalMaterial>{mat_inst, InelasticUpdate{}};
+    }
+    std::unique_ptr<ConcreteMaterialFactory> clone() const override
+    {
+        return std::make_unique<CyclicCrackBandSubmodelConcreteFactory>(*this);
+    }
+};
+
 // ── CLI ──────────────────────────────────────────────────────────────────────
 enum class CouplingChoice { MacroOnly, OneWay, TwoWay };
 enum class HomogChoice { Boundary, Volume };
@@ -160,12 +271,58 @@ struct CliOptions {
         TwoWayTangentRegularizationMode::BlendSpectral};
     int    macro_cutback_attempts{3};
     double macro_cutback_factor{0.5};
+    //  Local (RVE) SNES tolerances for the per-step solves.  The historical
+    //  defaults (max_it 100, atol 2.0, rtol 1e-3) are kept; the flags exist so
+    //  a tolerance-robustness audit can tighten them without rebuilding.
+    //
+    //  El atol de 2.0 MN esta MEDIDO como inactivo (ver la guarda mas abajo,
+    //  junto al println del RVE). Desde el 2026-09-12 el default es 1e-6
+    //  y el historico se pide con --legacy-local-tolerance; el driver lo
+    //  sigue denunciando al arrancar cuando se usa.
+    int    local_snes_max_it{100};
+    //  Default CERTIFICADO desde el 2026-09-12 (1 N sobre el balance local,
+    //  unas 4e-5 veces la capacidad lateral del miembro). El historico
+    //  2.0 MN se pide con --legacy-local-tolerance y solo sirve para
+    //  reproducir las campanas de acople de F1, F3 y F6.
+    double local_snes_atol{1.0e-6};
+    double local_snes_rtol{1.0e-3};
+    //  Local robustness / observability knobs for the certified-tolerance
+    //  parameter search (all off by default = historical behaviour):
+    //   --local-adaptive-substeps : retry a diverged full-step local solve
+    //                               with adaptive sub-stepping of the imposed
+    //                               kinematics (as the building driver does),
+    //   --vtk-stride N            : write the sub-model VTK snapshots every N
+    //                               committed steps (0 = off),
+    //   --sites N                 : couple the first N macro elements from the
+    //                               base as independent local domains.
+    bool   local_adaptive_substeps{false};
+    int    local_adaptive_max_substeps{30};
+    int    local_adaptive_max_bisections{10};
+    double local_adaptive_growth{2.0};
+    int    local_tail_rescue_attempts{0};
+    int    local_tail_rescue_substep_bonus{12};
+    //   --local-arc-length        : local arc-length continuation from the
+    //                               start (otherwise auto-switch only after
+    //                               three consecutive divergences).
+    bool   local_arc_length{false};
+    //   --local-material kobathe|ccb : concrete law of the local domain.
+    LocalMaterialChoice local_material{LocalMaterialChoice::KoBathe};
+    //   --local-gf F : fracture energy of the local concrete [N/mm]
+    //                  (historical RVE default 0.06; the monolithic PEER
+    //                  continuum runs used 0.14).
+    double local_gf_nmm{0.06};
+    int    vtk_stride{0};
+    int    coupled_sites{1};
     int    macro_backtrack_attempts{3};
     double macro_backtrack_factor{0.5};
     //  B1: macro-guided interior kinematics of the RVE (element-layer planes)
     bool interior_kinematics{false};
     //  D: local nonlinear engine for the RVE ramp sub-increments
     LocalSolveEngine local_engine{LocalSolveEngine::Snes};
+    //  PEER specimen protocol (digitized displacement history)
+    std::string protocol_csv{};
+    std::string protocol_units{"mm"};
+    int protocol_stride{1};
 };
 
 [[nodiscard]] TwoWayTangentRegularizationMode
@@ -294,8 +451,60 @@ void print_usage(const char* prog)
             }
         } else if (arg == "--macro-cutback-attempts") {
             opts.macro_cutback_attempts = std::stoi(next());
+        } else if (arg == "--local-adaptive-substeps") {
+            opts.local_adaptive_substeps = true;
+        } else if (arg == "--local-arc-length") {
+            opts.local_arc_length = true;
+        } else if (arg == "--local-material") {
+            const auto value = next();
+            if (value == "kobathe") opts.local_material = LocalMaterialChoice::KoBathe;
+            else if (value == "ccb" || value == "cyclic-crack-band")
+                opts.local_material = LocalMaterialChoice::CyclicCrackBand;
+            else throw std::invalid_argument(
+                "unknown --local-material: " + value + " (use kobathe|ccb)");
+        } else if (arg == "--local-gf") {
+            opts.local_gf_nmm = std::stod(next());
+        } else if (arg == "--local-adaptive-max-substeps") {
+            opts.local_adaptive_max_substeps = std::max(1, std::stoi(next()));
+        } else if (arg == "--local-adaptive-max-bisections") {
+            opts.local_adaptive_max_bisections = std::max(1, std::stoi(next()));
+        } else if (arg == "--local-adaptive-growth") {
+            opts.local_adaptive_growth = std::stod(next());
+        } else if (arg == "--local-tail-rescue-attempts") {
+            opts.local_tail_rescue_attempts = std::max(0, std::stoi(next()));
+        } else if (arg == "--local-tail-rescue-substep-bonus") {
+            opts.local_tail_rescue_substep_bonus = std::max(0, std::stoi(next()));
+        } else if (arg == "--vtk-stride") {
+            opts.vtk_stride = std::max(0, std::stoi(next()));
+        } else if (arg == "--sites") {
+            opts.coupled_sites = std::max(1, std::stoi(next()));
+        } else if (arg == "--local-snes-max-it") {
+            opts.local_snes_max_it = std::stoi(next());
+        } else if (arg == "--local-snes-atol") {
+            opts.local_snes_atol = std::stod(next());
+        } else if (arg == "--legacy-local-tolerance") {
+            //  Valor historico de las campanas de acople de F1, F3 y F6
+            //  (ca_fe2_*, ca_v3_*, postfix_fe2_*, postfix_casoD). Solo
+            //  para reproducirlas: con 2.0 MN el test local no puede fallar.
+            opts.local_snes_atol = 2.0;
+        } else if (arg == "--local-snes-rtol") {
+            opts.local_snes_rtol = std::stod(next());
         } else if (arg == "--macro-backtrack-attempts") {
             opts.macro_backtrack_attempts = std::stoi(next());
+        } else if (arg == "--specimen") {
+            const auto preset = fall_n::validation_reboot::
+                parse_reduced_rc_column_specimen_preset(next());
+            apply_reference_spec(
+                fall_n::validation_reboot::
+                    make_reduced_rc_column_reference_spec(preset));
+            AXIAL_COMPRESSION_MN = fall_n::validation_reboot::
+                default_axial_compression_mn(preset);
+        } else if (arg == "--protocol-csv") {
+            opts.protocol_csv = next();
+        } else if (arg == "--protocol-units") {
+            opts.protocol_units = next();
+        } else if (arg == "--protocol-stride") {
+            opts.protocol_stride = std::max(std::stoi(next()), 1);
         } else if (arg == "--help" || arg == "-h") {
             print_usage(argv[0]);
             std::exit(0);
@@ -344,6 +553,11 @@ void print_usage(const char* prog)
 
 [[nodiscard]] double target_drift(double runtime_p) noexcept
 {
+    if (PRESCRIBED_HISTORY_M.size() >= 2u) {
+        return fall_n::sampled_displacement(
+            lateral_progress(runtime_p),
+            std::span<const double>{PRESCRIBED_HISTORY_M});
+    }
     return fall_n::cyclic_displacement(
         lateral_progress(runtime_p),
         std::span<const double>{AMPLITUDES_M});
@@ -415,8 +629,8 @@ static int run_column_fe2(const CliOptions& opts)
     // ─────────────────────────────────────────────────────────────────────
     //  2. Macro fiber-section material (reduced-column reference spec)
     // ─────────────────────────────────────────────────────────────────────
-    const auto col_mat =
-        validation_reboot::make_default_reduced_rc_column_section_material();
+    const auto col_mat = fall_n::make_rc_column_section(
+        validation_reboot::to_rc_column_section_spec(REFERENCE_SPEC));
 
     auto builder = StructuralModelBuilder<
         BeamElemT, ShellElemT,
@@ -494,21 +708,26 @@ static int run_column_fe2(const CliOptions& opts)
             return ek;
         };
 
-        coordinator.add_critical_element(extract_beam_kinematics(HINGE_ELEMENT));
+        {
+            const std::size_t n_sites = std::min<std::size_t>(
+                static_cast<std::size_t>(opts.coupled_sites),
+                model.elements().size());
+            for (std::size_t e = 0; e < n_sites; ++e) {
+                coordinator.add_critical_element(extract_beam_kinematics(e));
+            }
+        }
 
-        //  8-bar rebar layout matching the fiber section (4 corners + 4 mid-face)
+        //  Count-aware rebar layout matching the fiber section (8-bar
+        //  canonical or 12-bar PEER pattern, from the specimen preset).
         const double bar_a = std::numbers::pi / 4.0 * COL_BAR * COL_BAR;
-        const double y0 = -COL_B / 2.0 + COL_CVR + COL_BAR / 2.0;
-        const double y1 =  COL_B / 2.0 - COL_CVR - COL_BAR / 2.0;
-        const double z0 = -COL_H / 2.0 + COL_CVR + COL_BAR / 2.0;
-        const double z1 =  COL_H / 2.0 - COL_CVR - COL_BAR / 2.0;
+        const auto bar_positions = fall_n::rc_column_longitudinal_bar_layout(
+            validation_reboot::to_rc_column_section_spec(REFERENCE_SPEC));
 
-        std::vector<SubModelSpec::RebarBar> bars = {
-            {y0, z0, bar_a, COL_BAR}, {y1, z0, bar_a, COL_BAR},
-            {y0, z1, bar_a, COL_BAR}, {y1, z1, bar_a, COL_BAR},
-            {0.0, z0, bar_a, COL_BAR}, {0.0, z1, bar_a, COL_BAR},
-            {y0, 0.0, bar_a, COL_BAR}, {y1, 0.0, bar_a, COL_BAR},
-        };
+        std::vector<SubModelSpec::RebarBar> bars;
+        bars.reserve(bar_positions.size());
+        for (const auto& [by, bz] : bar_positions) {
+            bars.push_back({by, bz, bar_a, COL_BAR});
+        }
 
         coordinator.build_sub_models(SubModelSpec{
             .section_width  = COL_B,
@@ -538,10 +757,51 @@ static int run_column_fe2(const CliOptions& opts)
 
         for (auto& sub : coordinator.sub_models()) {
             //  vtk_interval = 0 disables all sub-model VTK output.
-            nl_evolvers.emplace_back(sub, COL_FPC, evol_dir, 0);
+            //  Explicit factories: the specimen steel (fy of the preset, not
+            //  the 420 MPa default of the evolver) and the chosen concrete law.
+            const double lb_mm =
+                1.0e3 * std::max({sub.grid.dx, sub.grid.dy, sub.grid.dz});
+            std::unique_ptr<ConcreteMaterialFactory> concrete_factory;
+            if (opts.local_material == LocalMaterialChoice::CyclicCrackBand) {
+                const auto conf = kent_park_confinement(REFERENCE_SPEC, true);
+                const double ec_kp =
+                    2.0 * conf.effective_fpc_mpa /
+                    std::abs(conf.peak_compressive_strain);
+                concrete_factory =
+                    std::make_unique<CyclicCrackBandSubmodelConcreteFactory>(
+                        conf.effective_fpc_mpa, ec_kp, NU_RC,
+                        0.02 * COL_FPC, opts.local_gf_nmm, lb_mm,
+                        conf.peak_compressive_strain, conf.kent_park_z_slope);
+            } else {
+                concrete_factory =
+                    std::make_unique<KoBatheConcreteMaterialFactory>(
+                        COL_FPC, lb_mm, opts.local_gf_nmm, 0.0,
+                        KoBathe3DCrackStabilization::stabilized_default(),
+                        false);
+            }
+            nl_evolvers.emplace_back(
+                sub, COL_FPC, std::move(concrete_factory),
+                make_default_submodel_rebar_factory(STEEL_E, STEEL_FY, STEEL_B),
+                evol_dir, opts.vtk_stride);
             nl_evolvers.back().set_incremental_params(60, 8);
+            if (opts.local_adaptive_substeps) {
+                nl_evolvers.back().enable_adaptive_subsequent_steps(true);
+                nl_evolvers.back().set_adaptive_substepping_limits(
+                    opts.local_adaptive_max_substeps,
+                    opts.local_adaptive_max_bisections);
+                nl_evolvers.back().set_adaptive_growth_factor(
+                    opts.local_adaptive_growth);
+                nl_evolvers.back().set_adaptive_tail_rescue_policy(
+                    opts.local_tail_rescue_attempts, 0.75,
+                    opts.local_tail_rescue_substep_bonus, 4, 0.5);
+            }
+            if (opts.local_arc_length) {
+                nl_evolvers.back().enable_arc_length(true);
+            }
             nl_evolvers.back().set_penalty_alpha(EC_COL * 10.0);
-            nl_evolvers.back().set_snes_params(100, 2.0, 1e-3);
+            nl_evolvers.back().set_snes_params(
+                opts.local_snes_max_it, opts.local_snes_atol,
+                opts.local_snes_rtol);
             if (opts.homog == HomogChoice::Volume) {
                 nl_evolvers.back().set_homogenization_operator(
                     HomogenizationOperator::VolumeAverage);
@@ -557,6 +817,50 @@ static int run_column_fe2(const CliOptions& opts)
                      opts.interior_kinematics ? "layers" : "faces",
                      opts.local_engine == LocalSolveEngine::EnergyLM
                          ? "energy-lm" : "snes");
+        std::println("  RVE:   local SNES max_it={} atol={:.2e} rtol={:.2e}",
+                     opts.local_snes_max_it, opts.local_snes_atol,
+                     opts.local_snes_rtol);
+        //  Guarda de tolerancia local INACTIVA.
+        //
+        //  El atol historico de este driver es 2.0 MN sobre el balance de
+        //  fuerzas del subescala, y la capacidad lateral del miembro es de
+        //  0.0237 MN. Son 84 veces. Instrumentando el driver se comprueba lo
+        //  que eso implica: los 224 solves locales de una corrida de 48 pasos
+        //  terminan por el test ABSOLUTO en la iteracion CERO, el test
+        //  relativo no dispara nunca y la norma del residuo al salir es la de
+        //  entrar, con mediana de 0.128 MN. El subescala nunca llega al
+        //  equilibrio.
+        //
+        //  El defecto NO se corrige cambiando el defecto en silencio. Apretar
+        //  la tolerancia mueve el pico de cortante basal un 20 % y vuelve
+        //  dificil el intercambio macro, asi que no es sustitucion directa y
+        //  ademas rompe la reproducibilidad de todas las campanas del
+        //  registro. Lo que si se puede hacer sin romper nada es que sea
+        //  imposible no verlo.
+        if (opts.local_snes_atol > 0.01 * kMemberCapacityGuardMn) {
+            std::println(
+                "  RVE:   AVISO -- atol local {:.2e} MN es {:.0f} veces la "
+                "capacidad lateral de referencia ({:.4f} MN). El test "
+                "absoluto local NO puede fallar y el subescala puede salir "
+                "en la iteracion cero. Toda cuenta de pasos convergidos de "
+                "esta corrida es una cuenta MACRO. Sin --legacy-local-tolerance "
+                "el default es 1e-6, que si certifica.",
+                opts.local_snes_atol,
+                opts.local_snes_atol / kMemberCapacityGuardMn,
+                kMemberCapacityGuardMn);
+        }
+        std::println("  RVE:   adaptive_substeps={} (max_substeps={} max_bisections={} growth={} tail_rescue={}+{}) vtk_stride={} sites={}",
+                     opts.local_adaptive_substeps ? "on" : "off",
+                     opts.local_adaptive_max_substeps,
+                     opts.local_adaptive_max_bisections,
+                     opts.local_adaptive_growth,
+                     opts.local_tail_rescue_attempts,
+                     opts.local_tail_rescue_substep_bonus,
+                     opts.vtk_stride, opts.coupled_sites);
+        std::println("  RVE:   local_material={} Gf={:.3f} N/mm  rebar fy={:.0f} MPa (E={:.0f}, b={})",
+                     opts.local_material == LocalMaterialChoice::CyclicCrackBand
+                         ? "cyclic-crack-band" : "kobathe-stabilized",
+                     opts.local_gf_nmm, STEEL_FY, STEEL_E, STEEL_B);
     }
 
     // ─────────────────────────────────────────────────────────────────────
@@ -872,6 +1176,13 @@ int main(int argc, char* argv[])
     } catch (const std::exception& ex) {
         std::println(stderr, "[fe2-column] CLI error: {}", ex.what());
         return 2;
+    }
+    if (!opts.protocol_csv.empty()) {
+        PRESCRIBED_HISTORY_M =
+            fall_n::validation_reboot::read_prescribed_displacement_history(
+                opts.protocol_csv,
+                opts.protocol_units == "m" ? 1.0 : 1.0e-3,
+                opts.protocol_stride);
     }
     recompute_protocol_counts();   // tras el parseo (--steps-per-segment)
 
