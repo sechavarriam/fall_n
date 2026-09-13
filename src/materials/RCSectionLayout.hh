@@ -82,6 +82,9 @@ struct RCColumnSpec {
     double h;
     double cover;
     double bar_diameter;
+    //  Longitudinal bar count. 8 keeps the canonical corner+midside pattern;
+    //  12 places four bars per face (Tanaka-Park PEER specimens).
+    int longitudinal_bar_count = 8;
     double tie_spacing;
 
     double fpc;
@@ -260,6 +263,36 @@ rc_column_longitudinal_bar_area(const RCColumnSpec& s) noexcept
     return bar_area(s.bar_diameter);
 }
 
+//  Count-aware bar layout. The 8-bar branch reproduces the canonical
+//  pattern above exactly; the 12-bar branch places four bars per face
+//  (shared corners, intermediates at the thirds of the core width), the
+//  arrangement of the Tanaka-Park PEER specimens.
+[[nodiscard]] inline std::vector<std::pair<double, double>>
+rc_column_longitudinal_bar_layout(const RCColumnSpec& s)
+{
+    const double y_bar = 0.5 * s.b - s.cover;
+    const double z_bar = 0.5 * s.h - s.cover;
+
+    if (s.longitudinal_bar_count == 8) {
+        const auto canonical = rc_column_longitudinal_bar_positions(s);
+        return {canonical.begin(), canonical.end()};
+    }
+    if (s.longitudinal_bar_count == 12) {
+        const double y_mid = y_bar / 3.0;
+        const double z_mid = z_bar / 3.0;
+        return {
+            {-y_bar, -z_bar}, { y_bar, -z_bar},
+            {-y_bar,  z_bar}, { y_bar,  z_bar},
+            {-y_mid, -z_bar}, { y_mid, -z_bar},
+            {-y_mid,  z_bar}, { y_mid,  z_bar},
+            {-y_bar, -z_mid}, {-y_bar,  z_mid},
+            { y_bar, -z_mid}, { y_bar,  z_mid},
+        };
+    }
+    throw std::invalid_argument(
+        "RC column longitudinal bar layout supports 8 or 12 bars.");
+}
+
 [[nodiscard]] constexpr std::size_t
 canonical_rc_column_fiber_count() noexcept
 {
@@ -279,14 +312,15 @@ rc_column_concrete_fiber_count(const RCColumnSectionMeshSpec& mesh) noexcept
 [[nodiscard]] constexpr std::size_t
 rc_column_fiber_count(const RCColumnSpec& s) noexcept
 {
-    return rc_column_concrete_fiber_count(s.section_mesh) + 8u;
+    return rc_column_concrete_fiber_count(s.section_mesh) +
+           static_cast<std::size_t>(s.longitudinal_bar_count);
 }
 
 [[nodiscard]] inline std::vector<RCSectionFiberLayoutRecord>
 build_rc_column_fiber_layout(const RCColumnSpec& s)
 {
     const auto patches = rc_column_patch_layout(s);
-    const auto bars = rc_column_longitudinal_bar_positions(s);
+    const auto bars = rc_column_longitudinal_bar_layout(s);
     const auto area_bar = rc_column_longitudinal_bar_area(s);
 
     std::vector<RCSectionFiberLayoutRecord> layout;

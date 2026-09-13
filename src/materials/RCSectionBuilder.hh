@@ -63,7 +63,7 @@ build_rc_column_fibers(const RCColumnSpec& s,
 
     add_rebar_fibers(
         fibers,
-        rc_column_longitudinal_bar_positions(s),
+        rc_column_longitudinal_bar_layout(s),
         rc_column_longitudinal_bar_area(s),
         FiberSectionMaterialRole::reinforcing_steel,
         make_steel);

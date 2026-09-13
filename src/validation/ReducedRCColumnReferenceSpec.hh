@@ -27,6 +27,7 @@ struct ReducedRCColumnReferenceSpec {
     double section_h_m{0.25};
     double cover_m{0.03};
     double longitudinal_bar_diameter_m{0.016};
+    int longitudinal_bar_count{8};
     double tie_spacing_m{0.08};
 
     double concrete_fpc_mpa{30.0};
@@ -68,6 +69,7 @@ to_rc_column_section_spec(const ReducedRCColumnReferenceSpec& spec) noexcept
         .h = spec.section_h_m,
         .cover = spec.cover_m,
         .bar_diameter = spec.longitudinal_bar_diameter_m,
+        .longitudinal_bar_count = spec.longitudinal_bar_count,
         .tie_spacing = spec.tie_spacing_m,
         .fpc = spec.concrete_fpc_mpa,
         .nu = spec.concrete_nu,
@@ -92,10 +94,10 @@ to_rc_column_section_spec(const ReducedRCColumnReferenceSpec& spec) noexcept
 [[nodiscard]] inline ReducedRCColumnSteelAreaSummary
 describe_reduced_rc_column_structural_steel_area(
     const ReducedRCColumnReferenceSpec& spec =
-        default_reduced_rc_column_reference_spec_v) noexcept
+        default_reduced_rc_column_reference_spec_v)
 {
     const auto section_spec = to_rc_column_section_spec(spec);
-    const auto positions = rc_column_longitudinal_bar_positions(section_spec);
+    const auto positions = rc_column_longitudinal_bar_layout(section_spec);
     const double single_bar_area =
         rc_column_longitudinal_bar_area(section_spec);
     const double total_steel_area =

@@ -8,14 +8,19 @@
 #include "src/elements/element_geometry/LagrangeElement.hh"
 #include "src/model/Model.hh"
 #include "src/post-processing/StateQuery.hh"
+#include "src/post-processing/VTK/PVDWriter.hh"
+#include "src/post-processing/VTK/StructuralVTMExporter.hh"
+#include "src/reconstruction/SectionProfile.hh"
 #include "src/utils/Benchmark.hh"
 
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <iomanip>
 #include <limits>
+#include <memory>
 #include <print>
 #include <stdexcept>
 
@@ -318,7 +323,11 @@ make_structural_section_material(const ReducedRCColumnStructuralRunSpec& spec)
             "continuation wrapper.");
     }
 
-    if (is_monotonic_protocol(cfg)) {
+    if (is_monotonic_protocol(cfg) || cfg.has_prescribed_history()) {
+        //  Both paths advance uniformly in lateral pseudo-time. For a
+        //  prescribed history the uniform grid lands exactly on the
+        //  digitized samples when the substep factor is one, and on their
+        //  linear interpolants otherwise.
         const int total_runtime_steps = control_path.total_runtime_steps();
         targets.reserve(static_cast<std::size_t>(total_runtime_steps));
         append_uniform_targets(
@@ -1473,6 +1482,36 @@ run_reduced_rc_column_small_strain_beam_case_impl(
 
     const std::vector<std::size_t> base_nodes = {0};
 
+    const bool vtk_enabled = !spec.vtk_output_directory.empty();
+    const int vtk_stride = std::max(spec.vtk_stride, 1);
+    const double vtk_yield_strain =
+        reference_spec.steel_E_mpa > 0.0
+            ? reference_spec.steel_fy_mpa / reference_spec.steel_E_mpa
+            : 0.0;
+    auto vtk_beam_profile = fall_n::reconstruction::RectangularSectionProfile<2>{
+        reference_spec.section_b_m, reference_spec.section_h_m};
+    auto vtk_shell_profile = fall_n::reconstruction::ShellThicknessProfile<3>{};
+    std::unique_ptr<PVDWriter> vtk_pvd;
+    if (vtk_enabled) {
+        std::filesystem::create_directories(
+            spec.vtk_output_directory + "/vtk");
+        vtk_pvd = std::make_unique<PVDWriter>(
+            spec.vtk_output_directory + "/vtk/column");
+    }
+    const auto write_vtk_snapshot = [&](const BeamModel& m,
+                                        int runtime_step,
+                                        double runtime_p) {
+        fall_n::vtk::StructuralVTMExporter vtm{
+            const_cast<BeamModel&>(m), vtk_beam_profile, vtk_shell_profile};
+        vtm.set_displacement(m.state_vector());
+        vtm.set_yield_strain(vtk_yield_strain);
+        const auto file = std::format(
+            "{}/vtk/column_{:06d}.vtm", spec.vtk_output_directory,
+            runtime_step);
+        vtm.write(file);
+        vtk_pvd->add_timestep(runtime_p, file);
+    };
+
     nl.set_step_callback([&](
                              int runtime_step,
                              double runtime_p,
@@ -1480,6 +1519,13 @@ run_reduced_rc_column_small_strain_beam_case_impl(
         if (control_path.is_preload_runtime_step(runtime_step) &&
             !control_path.is_preload_completion_runtime_step(runtime_step)) {
             return;
+        }
+
+        if (vtk_enabled &&
+            (runtime_step % vtk_stride == 0 ||
+             runtime_step == control_path.total_runtime_steps() ||
+             control_path.is_preload_completion_runtime_step(runtime_step))) {
+            write_vtk_snapshot(m, runtime_step, runtime_p);
         }
 
         const double logical_p = control_path.lateral_progress(runtime_p);
@@ -1756,6 +1802,10 @@ run_reduced_rc_column_small_strain_beam_case_impl(
         }
     }
     result.timing.solve_wall_seconds = analysis_timer.stop();
+
+    if (vtk_enabled) {
+        vtk_pvd->write();
+    }
 
     if (spec.print_progress) {
         std::println(

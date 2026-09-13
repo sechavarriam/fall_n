@@ -80,4 +80,29 @@ inline double cyclic_displacement(double p)
     return cyclic_displacement(p, std::span<const double>{kLegacyCyclicAmplitudesM});
 }
 
+/// Prescribed displacement history sampled uniformly in protocol time.
+/// Linear interpolation between consecutive samples, so p = i/(n-1) hits
+/// sample i exactly and every sample is a runtime target when the caller
+/// uses (n-1) protocol steps.
+/// @param p          Normalised pseudo-time in [0,1].
+/// @param samples_m  Displacement samples in metres (n >= 2).
+/// @return           Prescribed displacement in metres.
+inline double sampled_displacement(double p, std::span<const double> samples_m)
+{
+    if (samples_m.empty()) {
+        return 0.0;
+    }
+    if (samples_m.size() == 1u) {
+        return samples_m.front();
+    }
+
+    const double n_seg = static_cast<double>(samples_m.size()) - 1.0;
+    const double t = std::clamp(p, 0.0, 1.0) * n_seg;
+    const auto seg = std::clamp<std::size_t>(
+        static_cast<std::size_t>(t), 0u, samples_m.size() - 2u);
+    const double f = t - static_cast<double>(seg);
+
+    return samples_m[seg] + f * (samples_m[seg + 1u] - samples_m[seg]);
+}
+
 } // namespace fall_n
