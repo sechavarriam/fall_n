@@ -950,7 +950,10 @@ make_section_tangent_audit_records(
                 const auto response_minus =
                     evaluate_section_response_from_frozen_state(
                         beam.sections()[gp], strain_minus);
-                const auto fd_column =
+                // Evaluate into a concrete vector: .components() returns an
+                // Eigen::Ref view by value, so an `auto` expression would hold
+                // dangling references to those temporaries past this statement.
+                const Eigen::Vector<double, 6> fd_column =
                     (response_plus.components() - response_minus.components()) /
                     (2.0 * h);
                 fd_tangent.col(j) = fd_column;

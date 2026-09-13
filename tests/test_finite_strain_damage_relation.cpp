@@ -178,7 +178,9 @@ void test_damage_spatial_path_returns_degraded_cauchy_stress() {
     const auto sigma_actual = relation.compute_response(kin_ul, alpha);
     const auto sigma_expected_voigt = tensor_to_stress<3>(sigma_expected);
 
-    const auto c_expected =
+    // Evaluate into a concrete matrix: .voigt_matrix() returns a temporary,
+    // so an `auto` scaled expression would dangle past this statement.
+    const Eigen::Matrix<double, 6, 6> c_expected =
         g * ops::push_forward_tangent(
                 relation.model().material_tangent(kin_ul.green_lagrange_strain),
                 kin_ul.F).voigt_matrix();
@@ -210,7 +212,9 @@ void test_damage_active_loading_tangent_matches_integrated_finite_difference() {
         ContinuumLocalIntegrationAlgorithm<DamageLocalProblem, NewtonLocalSolver<8>>{}
             .integrate(relation, kin_m, alpha0);
 
-    const auto fd_column =
+    // Evaluate into a concrete vector: .components() returns an Eigen::Ref view
+    // by value, so an `auto` expression would dangle past this statement.
+    const Eigen::Matrix<double, 6, 1> fd_column =
         (result_p.response.components() - result_m.response.components()) / (2.0 * h);
 
     report("fs_damage_active_loading_tangent_is_consistent",
@@ -234,7 +238,7 @@ void test_damage_unloading_tangent_reduces_to_secant() {
 
     const double g =
         relation.damage_evolution().degradation(peak_result.algorithmic_state.damage);
-    const auto C_secant =
+    const Eigen::Matrix<double, 6, 6> C_secant =
         g * relation.model().material_tangent(kin_unload.green_lagrange_strain).voigt_matrix();
 
     report("fs_damage_unloading_tangent_is_secant",

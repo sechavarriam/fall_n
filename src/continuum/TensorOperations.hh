@@ -133,8 +133,12 @@ template <std::size_t dim>
 SymmetricTensor2<dim> push_forward(const SymmetricTensor2<dim>& S,
                                     const Tensor2<dim>& F) {
     const double J = F.determinant();
-    auto result = (1.0 / J) * F.matrix() * S.matrix() * F.matrix().transpose();
-    return SymmetricTensor2<dim>{Tensor2<dim>{result.eval()}};
+    // Evaluate into a concrete matrix within this statement: F.matrix() and
+    // S.matrix() return temporaries by value, and an `auto` Eigen product
+    // would hold dangling references to them once the statement ends.
+    const Eigen::Matrix<double, dim, dim> result =
+        (1.0 / J) * F.matrix() * S.matrix() * F.matrix().transpose();
+    return SymmetricTensor2<dim>{Tensor2<dim>{result}};
 }
 
 /// Pull-back: S = J F⁻¹ · σ · F⁻ᵀ
@@ -142,9 +146,12 @@ template <std::size_t dim>
 SymmetricTensor2<dim> pull_back(const SymmetricTensor2<dim>& sigma,
                                  const Tensor2<dim>& F) {
     const double J = F.determinant();
-    auto F_inv = F.matrix().inverse();
-    auto result = J * F_inv * sigma.matrix() * F_inv.transpose();
-    return SymmetricTensor2<dim>{Tensor2<dim>{result.eval()}};
+    // Evaluate F⁻¹ into a concrete matrix: F.matrix() is a temporary, so an
+    // `auto` inverse expression would dangle past this statement.
+    const Eigen::Matrix<double, dim, dim> F_inv = F.matrix().inverse();
+    const Eigen::Matrix<double, dim, dim> result =
+        J * F_inv * sigma.matrix() * F_inv.transpose();
+    return SymmetricTensor2<dim>{Tensor2<dim>{result}};
 }
 
 /// Kirchhoff stress: τ = J σ
@@ -172,8 +179,9 @@ Tensor2<dim> first_piola_from_second(const SymmetricTensor2<dim>& S,
 template <std::size_t dim>
 SymmetricTensor2<dim> second_piola_from_first(const Tensor2<dim>& P,
                                                const Tensor2<dim>& F) {
-    auto result = F.matrix().inverse() * P.matrix();
-    return SymmetricTensor2<dim>{Tensor2<dim>{result.eval()}};
+    const Eigen::Matrix<double, dim, dim> result =
+        F.matrix().inverse() * P.matrix();
+    return SymmetricTensor2<dim>{Tensor2<dim>{result}};
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -127,8 +127,15 @@ struct StructuralReductionPolicy<BeamElement<BeamPolicy, 3, AsmPolicy>> {
         const Eigen::Vector3d offset_local{0.0, y, z};
         const auto theta = element.sample_rotation_vector_local(
             element.geometry().reference_integration_point(site.site_index)[0], u_loc);
-        const auto u_local = element.sample_centerline_translation_local(
-            element.geometry().reference_integration_point(site.site_index)[0], u_loc)
+        //  Tipo EXPLICITO, no auto. Con auto, u_local era una expresion de
+        //  Eigen (CwiseBinaryOp) que guardaba referencias a dos temporales,
+        //  el vector devuelto por sample_centerline_translation_local y el
+        //  producto cruz, que mueren al terminar esta sentencia. La expresion
+        //  se evaluaba despues en to_global, sobre memoria ya liberada. GCC
+        //  lo marcaba con -Wdangling-pointer en test_structural_reconstruction.
+        const Eigen::Vector3d u_local =
+            element.sample_centerline_translation_local(
+                element.geometry().reference_integration_point(site.site_index)[0], u_loc)
             + theta.cross(offset_local);
 
         out.reference_position = site.reference_position + to_global(R, offset_local);

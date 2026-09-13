@@ -612,8 +612,10 @@ struct UpdatedLagrangian {
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad_X,
         const Tensor2<dim>& F)
     {
-        // grad_x = grad_X · F⁻¹
-        auto F_inv = F.matrix().inverse();
+        // grad_x = grad_X · F⁻¹.  Evaluate F⁻¹ into a concrete matrix first:
+        // F.matrix() is a temporary, so an `auto` inverse expression would
+        // dangle once this statement ends.
+        const Eigen::Matrix<double, dim, dim> F_inv = F.matrix().inverse();
         return (grad_X * F_inv).eval();
     }
 

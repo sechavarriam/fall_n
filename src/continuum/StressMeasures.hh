@@ -76,17 +76,19 @@ SymmetricTensor2<dim> cauchy_from_kirchhoff(const SymmetricTensor2<dim>& tau,
 template <std::size_t dim>
 SymmetricTensor2<dim> kirchhoff_from_2pk(const SymmetricTensor2<dim>& S,
                                           const Tensor2<dim>& F) {
-    auto result = F.matrix() * S.matrix() * F.matrix().transpose();
-    return SymmetricTensor2<dim>{Tensor2<dim>{result.eval()}};
+    const Eigen::Matrix<double, dim, dim> result =
+        F.matrix() * S.matrix() * F.matrix().transpose();
+    return SymmetricTensor2<dim>{Tensor2<dim>{result}};
 }
 
 /// 2nd PK from Kirchhoff:  S = F⁻¹ · τ · F⁻ᵀ
 template <std::size_t dim>
 SymmetricTensor2<dim> second_pk_from_kirchhoff(const SymmetricTensor2<dim>& tau,
                                                 const Tensor2<dim>& F) {
-    auto F_inv = F.matrix().inverse();
-    auto result = F_inv * tau.matrix() * F_inv.transpose();
-    return SymmetricTensor2<dim>{Tensor2<dim>{result.eval()}};
+    const Eigen::Matrix<double, dim, dim> F_inv = F.matrix().inverse();
+    const Eigen::Matrix<double, dim, dim> result =
+        F_inv * tau.matrix() * F_inv.transpose();
+    return SymmetricTensor2<dim>{Tensor2<dim>{result}};
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -112,8 +114,9 @@ template <std::size_t dim>
 Tensor2<dim> first_pk_from_cauchy(const SymmetricTensor2<dim>& sigma,
                                    const Tensor2<dim>& F) {
     double J = F.determinant();
-    auto result = J * sigma.matrix() * F.matrix().inverse().transpose();
-    return Tensor2<dim>{result.eval()};
+    const Eigen::Matrix<double, dim, dim> result =
+        J * sigma.matrix() * F.matrix().inverse().transpose();
+    return Tensor2<dim>{result};
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -134,8 +137,8 @@ SymmetricTensor2<dim> mandel(const SymmetricTensor2<dim>& S,
                               const SymmetricTensor2<dim>& C) {
     // Tₘ = C·S  (matrix product of two symmetric tensors — generally non-sym)
     // For isotropic: they commute → Tₘ is symmetric
-    auto result = C.matrix() * S.matrix();
-    return SymmetricTensor2<dim>{Tensor2<dim>{result.eval()}};
+    const Eigen::Matrix<double, dim, dim> result = C.matrix() * S.matrix();
+    return SymmetricTensor2<dim>{Tensor2<dim>{result}};
 }
 
 /// Von Mises equivalent stress:  σ_eq = √(3/2) ‖dev(σ)‖
