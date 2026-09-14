@@ -73,6 +73,13 @@ struct Options {
     int local_transition_steps{3};
     int local_max_bisections{6};
     std::string local_downscaling{"macro-shear-compliance"};
+    // Convention of the homogenized response used by the envelope gate:
+    //   peak-envelope : |M_hom| is the peak over the replayed window (the
+    //                   audited convention of the downscaling-mode audit),
+    //   last-sample   : |M_hom| is the response of the last replayed sample.
+    std::string response_report{"peak-envelope"};
+    // Emit a per-sample trace CSV (macro vs. imposed vs. returned) per site.
+    bool emit_downscaling_trace{true};
     bool surrogate_smoke{false};
 };
 
@@ -98,7 +105,9 @@ void print_usage(const char* a0) {
         "  --local-section-width-m F --local-section-depth-m F\n"
         "  --local-nx N --local-ny N --local-nz N\n"
         "  --local-transition-steps N --local-max-bisections N\n"
-        "  --local-downscaling tip-drift|section-kinematics|macro-shear-compliance|macro-resultant-compliance\n"
+        "  --local-downscaling tip-drift|section-kinematics|macro-shear-compliance|macro-resultant-compliance|moment-y-only\n"
+        "  --response-report peak-envelope|last-sample   (default peak-envelope)\n"
+        "  --no-downscaling-trace   (skip the per-sample trace CSV)\n"
         "  --surrogate-smoke  (explicitly keep the cheap synthetic gate)\n"
         "  --real-xfem-replay (default; managed XFEM local Model replay)\n",
         a0);
@@ -132,6 +141,8 @@ void print_usage(const char* a0) {
         else if (a == "--local-transition-steps" && i+1 < argc) o.local_transition_steps = std::atoi(argv[++i]);
         else if (a == "--local-max-bisections" && i+1 < argc) o.local_max_bisections = std::atoi(argv[++i]);
         else if (a == "--local-downscaling" && i+1 < argc) o.local_downscaling = argv[++i];
+        else if (a == "--response-report" && i+1 < argc) o.response_report = argv[++i];
+        else if (a == "--no-downscaling-trace") o.emit_downscaling_trace = false;
         else if (a == "--surrogate-smoke") o.surrogate_smoke = true;
         else if (a == "--real-xfem-replay") o.surrogate_smoke = false;
         else if (a == "--help" || a == "-h") { print_usage(argv[0]); return false; }
@@ -179,6 +190,10 @@ parse_local_downscaling(std::string value)
         value == "stress_resultant" ||
         value == "dual_resultant") {
         return Mode::macro_resultant_compliance;
+    }
+    if (value == "moment_y_only" || value == "my_only" ||
+        value == "moment_y_compliance_only") {
+        return Mode::moment_y_compliance_only;
     }
     throw std::invalid_argument("Unsupported --local-downscaling value.");
 }
@@ -300,6 +315,7 @@ void emit_json(const std::filesystem::path& path,
       << "  \"local_execution_mode\": \"" << local_execution_mode << "\",\n"
       << "  \"local_model_policy\": \"managed_independent_domain_per_selected_macro_site\",\n"
       << "  \"local_downscaling\": \"" << o.local_downscaling << "\",\n"
+      << "  \"response_report\": \"" << o.response_report << "\",\n"
       << "  \"history_sample_count\": " << hist.size() << ",\n"
       << "  \"selected_site_count\": " << plan.selected_site_count << ",\n"
       << "  \"criterion\": {\n"
@@ -500,13 +516,55 @@ void emit_csv_artifacts(
             std::max(1, o.local_transition_steps);
         adapter_options.local_max_bisections =
             std::max(0, o.local_max_bisections);
+        if (o.response_report == "peak-envelope") {
+            adapter_options.report_peak_envelope_response = true;
+        } else if (o.response_report == "last-sample") {
+            adapter_options.report_peak_envelope_response = false;
+        } else {
+            throw std::invalid_argument(
+                "Unsupported --response-report value (peak-envelope|last-sample).");
+        }
         fall_n::ReducedRCManagedXfemLocalModelAdapter adapter{
             adapter_options};
+
+        fall_n::ReducedRCManagedLocalReplaySettings replay_settings{};
+        std::ofstream trace;
+        if (o.emit_downscaling_trace) {
+            std::filesystem::create_directories(o.output_dir);
+            trace.open(o.output_dir /
+                       ("site_" + std::to_string(site.site_index) +
+                        "_downscaling_trace.csv"));
+            trace << "sample_index,pseudo_time,drift_mm,"
+                     "curvature_y_macro,moment_y_macro_mn_m,"
+                     "curvature_y_imposed,moment_y_hom_mn_m,"
+                     "D_secant_mn_m2,nonlinear_iterations,converged\n";
+            replay_settings.on_accepted_step =
+                [&trace, &activated_history](
+                    std::size_t i,
+                    const fall_n::ReducedRCManagedLocalBoundarySample& b,
+                    const fall_n::ReducedRCManagedLocalStepResult& st,
+                    const fall_n::UpscalingResult& r) {
+                    const double drift_mm =
+                        i < activated_history.size()
+                            ? activated_history[i].drift_mm
+                            : 0.0;
+                    const bool ok = r.is_well_formed() && r.f_hom.size() > 1
+                                    && r.eps_ref.size() > 1;
+                    trace << i << ',' << b.pseudo_time << ',' << drift_mm << ','
+                          << b.curvature_y << ',' << b.macro_moment_y_mn_m << ','
+                          << (ok ? r.eps_ref(1) : 0.0) << ','
+                          << (ok ? r.f_hom(1) : 0.0) << ','
+                          << (ok && r.D_hom.rows() > 1 ? r.D_hom(1, 1) : 0.0)
+                          << ',' << st.nonlinear_iterations << ','
+                          << (st.converged ? 1 : 0) << '\n';
+                };
+        }
         const auto replay =
             fall_n::run_reduced_rc_managed_local_model_replay(
                 activated_history,
                 patch,
-                adapter);
+                adapter,
+                replay_settings);
 
         auto R = replay.homogenized_response;
         const bool response_ok =

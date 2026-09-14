@@ -335,6 +335,57 @@ int main(int argc, char** argv)
     }
 
     {
+        // Regression: pure `automatic` multiplane mode must remain solvable
+        // AFTER the first auto activation rebuilds the model.  With an empty
+        // crack-plane list the adapter seeds an inactive placeholder plane;
+        // an inactive plane cuts no element, so it enriches no node, yet the
+        // per-node enriched DOF count is sized from the TOTAL plane count.
+        // Every enriched node then owns a 3-DOF block that no element ever
+        // assembles, leaving identically-zero rows in the Jacobian.
+        fall_n::ReducedRCManagedLocalPatchSpec auto_patch = patch;
+        auto_patch.nz = 3;
+        auto_patch.characteristic_length_m = 0.30;
+        auto_patch.xfem_multiplane_mode =
+            fall_n::ReducedRCManagedLocalMultiplaneMode::automatic;
+        auto_patch.xfem_auto_plane_max_count = 1;
+        auto_patch.xfem_auto_plane_onset_multiplier = 0.0;
+        auto_patch.xfem_auto_plane_min_angle_deg = 5.0;
+        auto_patch.xfem_auto_plane_min_spacing_factor = 0.0;
+
+        fall_n::ReducedRCManagedXfemLocalModelAdapter adapter;
+        const bool initialized =
+            adapter.initialize_managed_local_model(auto_patch);
+
+        const auto step_at = [&](int index, double time, double uz) {
+            fall_n::ReducedRCManagedLocalBoundarySample sample{};
+            sample.site_index = auto_patch.site_index;
+            sample.sample_index = index;
+            sample.pseudo_time = time;
+            sample.physical_time = time;
+            sample.z_over_l = auto_patch.crack_z_over_l;
+            sample.imposed_top_translation_m = Eigen::Vector3d{0.0, 0.0, uz};
+            if (!adapter.apply_macro_boundary_sample(sample)) {
+                return fall_n::ReducedRCManagedLocalStepResult{};
+            }
+            return adapter.solve_current_pseudo_time_step(sample);
+        };
+
+        const auto first = initialized
+            ? step_at(12, 0.20, 1.0e-4)
+            : fall_n::ReducedRCManagedLocalStepResult{};
+        check(initialized && first.converged,
+              "managed XFEM automatic mode converges before auto activation");
+        check(adapter.active_crack_plane_count() >= 1,
+              "managed XFEM automatic mode activates a plane on the first step");
+
+        // The step that the suite never exercised: solve once more on the
+        // model rebuilt around the freshly activated automatic plane.
+        const auto second = step_at(13, 0.21, 1.05e-4);
+        check(second.converged,
+              "managed XFEM automatic mode still converges AFTER auto activation");
+    }
+
+    {
         fall_n::ReducedRCManagedXfemLocalModelAdapterOptions options{};
         options.downscaling_mode =
             fall_n::ReducedRCManagedXfemLocalModelAdapterOptions::
