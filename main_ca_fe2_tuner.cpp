@@ -34,12 +34,28 @@
 //    fall_n_ca_fe2_tuner --exe RUTA --out DIR [--pop 6] [--gen 6]
 //        [--seed 20260716] [--steps-cap 64] [--vtarget 0.0237]
 //        [--wzz 0.5] [--wit 0.1] [--threads 3] [--stall 3]
+//        [--popmodel ep|ga|random|cmaes] [--influence P]
+//        [--ga-sigma 0.05] [--ga-alpha 0.5] [--cma-sigma0 0.3]
+//
+//  --popmodel elige el sustrato de poblacion. "ep" es el default y reproduce
+//  bit a bit las campanas de acople ya corridas. "ga" y "random" son los
+//  baselines a presupuesto igual del paper del facilitador, que hasta ahora
+//  solo existian en la instancia solver. "cmaes" NO es un modelo de poblacion:
+//  es un buscador basado en modelo con lazo propio, que comparte objetivo,
+//  caja, semilla, muestra inicial y presupuesto pero no comparte flujo de
+//  control -- es el unico brazo que pone a prueba el agnosticismo contra algo
+//  que no es una politica de CulturalAlgorithm::maximize.
+//
+//  Una campana de acople cuesta de 21 a 36 evaluaciones en vez de 118, asi que
+//  es la segunda celda mas barata para poner a prueba el agnosticismo al
+//  buscador.
 //
 //  Artefactos: <out>/ca_history.csv, <out>/ca_best_traits.json y el log del
 //  driver de cada evaluación en <out>/eval/ (sobrescrito por candidato).
 // =============================================================================
 
 #include "src/algorithms/optimization/BoundedSearchSpace.hh"
+#include "src/algorithms/optimization/CmaEsOptimizer.hh"
 #include "src/algorithms/cultural/CulturalAlgorithm.hh"
 #include "src/algorithms/cultural/KnowledgeSources.hh"
 
@@ -88,6 +104,31 @@ struct Options {
     int min_rows = 0;          // filas minimas post-precarga para ser valido
     int threads = 3;
     int stall = 3;
+    //  Modelo de espacio de poblacion. "ep" (default) es la programacion
+    //  evolutiva historica y reproduce bit a bit las campanas de acople ya
+    //  corridas; "ga" es recombinacion BLX-alfa y "random" es muestreo
+    //  uniforme de la caja. Los dos ultimos son los baselines del paper del
+    //  facilitador, que hasta ahora solo existian en la instancia solver.
+    //  Sin ellos aqui, el agnosticismo al buscador se demostraba en la
+    //  instancia donde la busqueda aporta MENOS y no se podia demostrar en
+    //  la que lleva el mejor resultado del paper.
+    std::string popmodel = "ep";
+    //  Influencia del belief space. Se lee para TODOS los modelos, con el
+    //  default POR MODELO: "ep" toma el 0.6 de CulturalConfig, "ga" y
+    //  "random" toman 0.0. Asi el factorial {ep, ga} x {0.0, 0.6} queda al
+    //  alcance de una corrida y ningun brazo mezcla sustrato con creencias.
+    //  -1 significa "no dado en la linea de ordenes".
+    double influence = -1.0;
+    double ga_sigma = 0.05;    // sigma del BLX-alfa, fraccion del rango
+    double ga_alpha = 0.5;     // alfa del BLX
+    //  Paso inicial del CMA-ES, fraccion del lado de la caja normalizada.
+    //  0.3 es el default de la literatura y se deja intacto a proposito.
+    double cma_sigma0 = 0.3;
+    //  Tolerancia absoluta local que se pasa al driver en cada evaluacion.
+    //  Negativa: no se pasa y el driver usa su default certificado
+    //  (1e-6 MN desde el 2026-09-12). Las campanas de acople publicadas
+    //  corrieron con 2.0 y se reproducen con --local-snes-atol 2.0.
+    double local_snes_atol = -1.0;
 };
 
 struct WindowMetrics {
@@ -220,7 +261,20 @@ int main(int argc, char** argv) {
         else if (a == "--min-rows")  o.min_rows = std::stoi(next());
         else if (a == "--threads")   o.threads = std::stoi(next());
         else if (a == "--stall")     o.stall = std::stoi(next());
+        else if (a == "--popmodel")  o.popmodel = next();
+        else if (a == "--influence") o.influence = std::stod(next());
+        else if (a == "--ga-sigma")  o.ga_sigma = std::stod(next());
+        else if (a == "--ga-alpha")  o.ga_alpha = std::stod(next());
+        else if (a == "--local-snes-atol") o.local_snes_atol = std::stod(next());
+        else if (a == "--cma-sigma0") o.cma_sigma0 = std::stod(next());
         else { std::println(stderr, "argumento desconocido: {}", a); return 2; }
+    }
+    if (o.popmodel != "ep" && o.popmodel != "ga" && o.popmodel != "random" &&
+        o.popmodel != "cmaes") {
+        std::println(stderr,
+                     "--popmodel debe ser ep, ga, random o cmaes (dado: {})",
+                     o.popmodel);
+        return 2;
     }
     if (o.exe.empty() || o.out.empty()) {
         std::println(stderr, "uso: --exe RUTA --out DIR [...]");
@@ -274,15 +328,19 @@ int main(int argc, char** argv) {
         //  Sin comillas: cmd.exe (via std::system) aplica su heuristica de
         //  descomillado cuando la linea empieza con comilla y rompe el parseo.
         //  Las rutas de este flujo no llevan espacios.
+        const std::string local_tol_arg =
+            (o.local_snes_atol > 0.0)
+                ? std::format("--local-snes-atol {:.6e} ", o.local_snes_atol)
+                : std::string{};
         const std::string cmd = std::format(
             "{} --output-dir {} --coupling two-way --homog boundary "
             "--kin-transfer faces --local-engine snes --steps-cap {} "
             "--force-gap-limit {:.6f} --staggered-relax {:.6f} "
             "--max-staggered-iter {} --coupling-start-step {} "
             "--sub-bias-power {:.6f} --sub-bias-location {} "
-            "> {}/driver.log 2>&1",
+            "{}> {}/driver.log 2>&1",
             o.exe, dir, o.steps_cap, gap, relax, stag, start, bias_pow,
-            kBiasLocNames[bias_loc], dir);
+            kBiasLocNames[bias_loc], local_tol_arg, dir);
         const int rc = std::system(cmd.c_str());
         const WindowMetrics m =
             parse_csv(dir + "/fe2_column_hysteresis.csv", vref);
@@ -335,12 +393,84 @@ int main(int argc, char** argv) {
     cfg.seed = o.seed;
     cfg.stall_generations = static_cast<std::size_t>(o.stall);
 
+    //  Default de influencia POR MODELO, con --influence pisandolo si se dio.
+    //  El default de "ep" es el de CulturalConfig, asi que una corrida sin
+    //  --popmodel ni --influence reproduce las campanas de acople anteriores
+    //  bit a bit.
+    {
+        const double infl_default =
+            (o.popmodel == "ga" || o.popmodel == "random" ||
+             o.popmodel == "cmaes")
+                ? 0.0
+                : cfg.influence_probability;
+        const double infl_req =
+            (o.influence >= 0.0) ? o.influence : infl_default;
+        if (o.popmodel == "cmaes" && infl_req != 0.0) {
+            std::println(stderr,
+                         "[ca-fe2] AVISO: --influence {:.3f} se IGNORA con "
+                         "--popmodel cmaes; el brazo CMA-ES no usa el belief "
+                         "space",
+                         infl_req);
+            cfg.influence_probability = 0.0;
+        } else if (o.popmodel == "random" && infl_req != 0.0) {
+            //  El baseline aleatorio EXIGE influencia nula: con ella el
+            //  muestreo dejaria de ser aleatorio. Se rechaza en voz alta.
+            std::println(stderr,
+                         "[ca-fe2] AVISO: --influence {:.3f} se IGNORA con "
+                         "--popmodel random; el baseline aleatorio exige "
+                         "influence=0.000",
+                         infl_req);
+            cfg.influence_probability = 0.0;
+        } else {
+            cfg.influence_probability = infl_req;
+        }
+    }
+    const alg::cultural::GeneticRecombinationModel ga_model{
+        .sigma_fraction = o.ga_sigma, .blend_alpha = o.ga_alpha};
+    std::println(stderr,
+                 "[ca-fe2] popmodel={} pop={} gen={} influence={:.3f} seed={}",
+                 o.popmodel, o.pop, o.gen, cfg.influence_probability, o.seed);
+    std::fflush(stderr);
+
     alg::cultural::CulturalAlgorithm<
         alg::BoundedSearchSpace, alg::cultural::NormativeKnowledge,
         alg::cultural::SituationalKnowledge, alg::cultural::DomainKnowledge,
         alg::cultural::HistoryKnowledge, alg::cultural::TopographicKnowledge>
         ca(space, cfg);
-    const auto res = ca.maximize(objective);
+    const auto res = [&]() -> alg::cultural::CulturalResult {
+        //  El brazo CMA-ES no pasa por CulturalAlgorithm::maximize: tiene su
+        //  propio lazo (src/algorithms/optimization/CmaEsOptimizer.hh) y solo
+        //  comparte objetivo, caja, semilla, muestra inicial y presupuesto.
+        if (o.popmodel == "cmaes") {
+            alg::CmaEsConfig cmacfg;
+            cmacfg.initial_sample    = cfg.population_size;
+            cmacfg.max_generations   = cfg.max_generations;
+            cmacfg.lambda            = 0;   // => pop - 1
+            cmacfg.sigma0_frac       = o.cma_sigma0;
+            cmacfg.seed              = cfg.seed;
+            cmacfg.stall_generations = cfg.stall_generations;
+            std::println(stderr,
+                         "[ca-fe2] cmaes lambda={} mu={} sigma0={:.3f} "
+                         "presupuesto={}",
+                         o.pop - 1, (o.pop - 1) / 2, o.cma_sigma0,
+                         o.pop + o.gen * (o.pop - 1));
+            auto r = alg::cma_es_maximize(space, cmacfg, objective);
+            alg::cultural::CulturalResult out;
+            out.best = alg::cultural::Individual{std::move(r.best_traits),
+                                                 r.best_fitness};
+            out.generations          = r.generations;
+            out.best_fitness_history = std::move(r.best_fitness_history);
+            out.mean_fitness_history = std::move(r.mean_fitness_history);
+            out.best_traits_history  = std::move(r.best_traits_history);
+            return out;
+        }
+        if (o.popmodel == "ga") return ca.maximize(objective, ga_model);
+        if (o.popmodel == "random") {
+            return ca.maximize(objective,
+                               alg::cultural::UniformRandomModel{});
+        }
+        return ca.maximize(objective);
+    }();
 
     {
         std::ofstream hist(o.out + "/ca_history.csv");
@@ -365,12 +495,14 @@ int main(int argc, char** argv) {
             "\"sub_bias_location\": \"{}\",\n  \"fitness\": {:.8f},\n  "
             "\"generations\": {},\n  \"seed\": {},\n  \"steps_cap\": {},\n  "
             "\"vtarget_MN\": {:.6f},\n  \"wenv\": {:.4f},\n  "
-            "\"wfid\": {:.4f},\n  \"wzz\": {:.4f}\n"
+            "\"wfid\": {:.4f},\n  \"wzz\": {:.4f},\n  "
+            "\"popmodel\": \"{}\",\n  \"influence\": {:.4f}\n"
             "}}\n",
             bg[0], bg[1], static_cast<int>(std::lround(bg[2])),
             static_cast<int>(std::lround(bg[3])), bg[4], kBiasLocNames[bloc],
             res.best.fitness, res.generations, o.seed, o.steps_cap,
-            o.vtarget, wenv, (vref.empty() ? 0.0 : o.wfid), o.wzz);
+            o.vtarget, wenv, (vref.empty() ? 0.0 : o.wfid), o.wzz,
+            o.popmodel, cfg.influence_probability);
     }
     std::println(
         "[ca-fe2] MEJOR fit={:.6f} gap={:.3f} relax={:.3f} stag={} start={} "
