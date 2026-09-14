@@ -500,6 +500,23 @@ vtk_module_autoinit(
   TARGETS fall_n_reduced_rc_xfem_reference_benchmark
   MODULES ${VTK_LIBRARIES})
 
+add_executable(
+    fall_n_reduced_rc_beam_three_point_benchmark
+    main_reduced_rc_beam_three_point_benchmark.cpp)
+fall_n_reduce_benchmark_debug_info(
+    fall_n_reduced_rc_beam_three_point_benchmark)
+target_include_directories(
+    fall_n_reduced_rc_beam_three_point_benchmark PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(
+    fall_n_reduced_rc_beam_three_point_benchmark PUBLIC
+    MPI::MPI_CXX
+    PkgConfig::PETSC
+    Eigen3::Eigen
+    ${VTK_LIBRARIES})
+vtk_module_autoinit(
+  TARGETS fall_n_reduced_rc_beam_three_point_benchmark
+  MODULES ${VTK_LIBRARIES})
+
 # Plan v2 §Fase 4A — standalone multiscale one-way replay PLAN driver.
 # Header-only; consumes any structural CSV and emits replay plan + runtime
 # policy JSON without re-running the local solver.
