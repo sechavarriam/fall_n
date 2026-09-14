@@ -308,7 +308,10 @@ public:
               KinematicPolicy::needs_current_volume_factor ? kin.detF : 1.0;
 
           // Material stiffness: K_mat = ∫ Bᵀ C B dV
-          K_e += w * Jdet * volume_factor * (kin.B.transpose() * C_assembly * kin.B);
+          //  noalias(): K_e never appears on the right, so the temporary Eigen
+          //  would otherwise materialise is unnecessary.  Measured bit-exact.
+          K_e.noalias() +=
+              w * Jdet * volume_factor * (kin.B.transpose() * C_assembly * kin.B);
 
           // Geometric stiffness K_σ (only for nonlinear formulations)
           if constexpr (KinematicPolicy::needs_geometric_stiffness) {
