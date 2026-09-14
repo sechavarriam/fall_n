@@ -713,6 +713,10 @@ struct EmbeddedRebarPolyline {
     double area{0.0};
     double diameter{0.0};
     std::string group{"EmbeddedRebar"};
+    // Puntos de Gauss de cada segmento de linea. 2 = historico (truss);
+    // 1 = estacion unica, requerida por TimoshenkoBeamN<2> (estribos
+    // como vigas). Solo 1 o 2.
+    std::size_t line_integration_points{2};
 };
 
 struct EmbeddedRebarSpec {
@@ -1166,9 +1170,15 @@ make_reinforced_prismatic_domain(const PrismaticSpec& spec,
                 polyline_node_ids[s],
                 polyline_node_ids[next],
             };
-            auto& geom = domain.make_element<LagrangeElement3D<2>>(
-                GaussLegendreCellIntegrator<2>{}, tag++, conn);
-            geom.set_physical_group(polyline.group);
+            if (polyline.line_integration_points == 1) {
+                auto& geom = domain.make_element<LagrangeElement3D<2>>(
+                    GaussLegendreCellIntegrator<1>{}, tag++, conn);
+                geom.set_physical_group(polyline.group);
+            } else {
+                auto& geom = domain.make_element<LagrangeElement3D<2>>(
+                    GaussLegendreCellIntegrator<2>{}, tag++, conn);
+                geom.set_physical_group(polyline.group);
+            }
             embedded_rebar_elements.push_back({
                 .polyline_index = p,
                 .segment_index = s,
