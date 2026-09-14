@@ -1,8 +1,11 @@
 # Figura VERSION TESIS de las curvas de convergencia del programa CA.
 # Dos paneles con escalas propias: (a) replicas de ventana monoliticas
-# (ca2/ca3, aptitud v2 anclada a la meseta fisica), (b) afinador del
-# acople FE2. Linea continua = mejor aptitud, discontinua = media
-# poblacional. Salida: PhD_Thesis/Figuras/validacion/ca_convergencia.pdf
+# (ca2/ca3 con 8 rasgos LM, ca4 con gen de switch, ca5 con genes del
+# automata; aptitud v2 anclada a la meseta fisica), (b) afinador del
+# acople FE2 (campana inicial de 4 rasgos y programa v3 de 6 rasgos con
+# envolvente + fidelidad elastica, 3 semillas). Linea continua = mejor
+# aptitud, discontinua = media poblacional.
+# Salida: PhD_Thesis/Figuras/validacion/ca_convergencia.pdf
 import csv
 import os
 
@@ -24,8 +27,20 @@ MONO = [
      r"ca3_w156_5src\ca_frac_1.0\ca_history.csv"),
     ("ventana 156:12, semilla alterna", "#898781",
      r"ca3_w156_seedB\ca_frac_1.0\ca_history.csv"),
+    ("ventana 8:56, switch estático (d=9)", "#c95aa0",
+     r"ca4_switch\ca_frac_1.0\ca_history.csv"),
+    ("ventana 8:56, autómata (d=11)", "#17557f",
+     r"ca5_asw\ca_frac_1.0\ca_history.csv"),
 ]
-FE2 = [("acople FE² (4 rasgos)", "#2a6db0", r"ca_fe2_night\ca_history.csv")]
+FE2 = [
+    ("acople FE² (4 rasgos)", "#2a6db0", r"ca_fe2_night\ca_history.csv"),
+    ("acople FE² v3, semilla 19 (6 rasgos)", "#1f7a5a",
+     r"ca_v3_s20260719\ca_history.csv"),
+    ("acople FE² v3, semilla 20 (6 rasgos)", "#e34948",
+     r"ca_v3_s20260720\ca_history.csv"),
+    ("acople FE² v3, semilla 21 (6 rasgos)", "#b3701c",
+     r"ca_v3_s20260721\ca_history.csv"),
+]
 
 
 def load(rel):

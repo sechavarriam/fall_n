@@ -317,7 +317,10 @@ def main() -> int:
 
     figures: list[str] = []
 
-    fig, axes = plt.subplots(2, 3, figsize=(13.2, 7.8))
+    # Multipanel 3x2 agrupado por tema: fila 0 respuesta global, fila 1
+    # respuesta del elemento promovido y sitio local, fila 2 auditoria del
+    # acoplamiento.
+    fig, axes = plt.subplots(3, 2, figsize=(9.6, 11.4))
     ax = axes[0, 0]
     ax.plot(tr_env_d, ur_env_d, color="#747474", lw=0.95, label="solo global")
     ax.plot(t_env_d, u_env_d, color="#1f5a99", lw=0.9, label="FE2 bidireccional XFEM")
@@ -334,7 +337,7 @@ def main() -> int:
     ax.set_ylabel(r"$u_y$ [m]")
     ax.axis("equal")
 
-    ax = axes[0, 2]
+    ax = axes[1, 0]
     ax.plot(ruy_dh, rf2_d, color="#747474", lw=0.9, label="solo global")
     ax.plot(uy_dh, f2_d, color="#7a3b86", lw=0.9, label="FE2 bidireccional")
     ax.set_title("Lazo monitoreado")
@@ -342,7 +345,16 @@ def main() -> int:
     ax.set_ylabel(r"$f_2$ elemento 0")
     ax.legend(frameon=False, fontsize=8)
 
-    ax = axes[1, 0]
+    ax = axes[1, 1]
+    ax.plot(t_cr_d, opening_mm_d, color="#b84a39", lw=0.9, label="apertura máx.")
+    ax2 = ax.twinx()
+    ax2.plot(t_cr_d, crack_count_d, color="#1f5a99", lw=0.8, label="fisuras")
+    ax.set_title("Respuesta local XFEM")
+    ax.set_xlabel("tiempo [s]")
+    ax.set_ylabel("apertura [mm]", color="#b84a39")
+    ax2.set_ylabel("registros de fisura", color="#1f5a99")
+
+    ax = axes[2, 0]
     plot_regime_background(ax, spans)
     ax.semilogy(t_c_d, [max(v, 1e-12) for v in rf_d], color="#7a3b86", lw=0.8, label=r"$r_F$")
     ax.semilogy(t_c_d, [max(v, 1e-12) for v in rfc_d], color="#1f5a99", lw=0.8, label=r"$r_{F,c}$")
@@ -355,16 +367,7 @@ def main() -> int:
     ax.set_ylabel("residual relativo")
     ax.legend(frameon=False, fontsize=7, ncol=2)
 
-    ax = axes[1, 1]
-    ax.plot(t_cr_d, opening_mm_d, color="#b84a39", lw=0.9, label="apertura máx.")
-    ax2 = ax.twinx()
-    ax2.plot(t_cr_d, crack_count_d, color="#1f5a99", lw=0.8, label="fisuras")
-    ax.set_title("Respuesta local XFEM")
-    ax.set_xlabel("tiempo [s]")
-    ax.set_ylabel("apertura [mm]", color="#b84a39")
-    ax2.set_ylabel("registros de fisura", color="#1f5a99")
-
-    ax = axes[1, 2]
+    ax = axes[2, 1]
     plot_regime_background(ax, spans)
     ax.plot(t_c_d, wg_d, color="#5b4b8a", lw=0.9, label="brecha de trabajo")
     ax.axhline(5e-2, color="#333333", ls="--", lw=0.8, label="0.05 ref.")
@@ -375,7 +378,7 @@ def main() -> int:
     ax.legend(frameon=False, fontsize=7)
 
     fig.suptitle("FE2 bidireccional XFEM final, 10 s, edificio en L de 16 pisos", fontsize=12)
-    fig.tight_layout(rect=(0, 0, 1, 0.96))
+    fig.tight_layout(rect=(0, 0, 1, 0.97))
     figures += save(fig, out_dir, f"{args.prefix}_summary")
 
     fig, axes = plt.subplots(3, 1, figsize=(8.2, 8.2), sharex=True)

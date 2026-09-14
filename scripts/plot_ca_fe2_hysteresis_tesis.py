@@ -1,7 +1,9 @@
 # Figura VERSION TESIS: lazos de histeresis del retorno bidireccional.
-# Referencia estructural Timoshenko (gris, detras), acople afinado a mano
-# (caso D, limitador 0.25 + tope 12) y optimo encontrado por el CA
-# (limitador 0.165, relax 0.769, tope 19, enganche 39).
+# Todos los datos provienen del modelo Ko-Bathe con el cortante octaedrico
+# de Eq. 2b. Referencia estructural Timoshenko (gris, detras), acople
+# afinado a mano (caso D, limitador 0.25 + tope 12) y optimo definitivo
+# del programa CA v3 (s20e36: limitador 0.595, relax 0.523, tope 14,
+# enganche 106, bias 3.28/loaded-end) sobre el RVE 2x2x4.
 # Salida: PhD_Thesis/Figuras/validacion/ca_fe2_histeresis.pdf
 import csv
 import os
@@ -17,9 +19,9 @@ SERIES = [
     ("referencia estructural (Timoshenko)", "#9a988f", 1.6, "-", 1,
      r"fe2_col\macro_only\fe2_column_hysteresis.csv"),
     ("acople afinado a mano (caso D)", "#b3701c", 0.9, (0, (4, 2)), 2,
-     r"fe2_col\two_way_delay_gap25\fe2_column_hysteresis.csv"),
+     r"postfix_casoD\fe2_column_hysteresis.csv"),
     ("óptimo del algoritmo cultural", "#2a6db0", 1.1, "-", 3,
-     r"ca_fe2_best_full\fe2_column_hysteresis.csv"),
+     r"postfix_fe2_224\fe2_column_hysteresis.csv"),
 ]
 
 
