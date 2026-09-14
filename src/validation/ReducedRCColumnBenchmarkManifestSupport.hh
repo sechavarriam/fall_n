@@ -53,6 +53,30 @@ json_escape(std::string_view value)
     return escape_json(value);
 }
 
+//  Identificador del BINARIO que escribio el manifiesto.
+//
+//  Sin el, dos corridas con la misma configuracion y la misma semilla son
+//  indistinguibles en el registro aunque las haya producido codigo distinto.
+//  Eso paso con ca5_asw (julio) y f60_ca_ep_s20260719 (septiembre): campo por
+//  campo los dos manifiestos coinciden, y sin embargo la respuesta de
+//  referencia se habia movido un uno por ciento y la cuenta de excursiones
+//  paso de 0/118 a 21/118. La unica huella del cambio era un digito de
+//  env_ref en la cabecera de un log.
+//
+//  FALL_N_BUILD_ID lo define CMake desde git. Si no esta, se cae a la marca
+//  de compilacion de esta unidad de traduccion, que ya separa dos binarios
+//  construidos en momentos distintos.
+#ifndef FALL_N_BUILD_ID
+#define FALL_N_BUILD_ID "unknown"
+#endif
+
+[[nodiscard]] inline std::string
+benchmark_build_stamp()
+{
+    return std::string{FALL_N_BUILD_ID} + " compiled " + __DATE__ + " " +
+           __TIME__;
+}
+
 inline void
 write_manifest_preamble(
     std::ostream& out,
@@ -63,6 +87,8 @@ write_manifest_preamble(
         << indent << "\"status\": \"" << preamble.status << "\",\n"
         << indent << "\"manifest_contract\": \""
         << reduced_rc_benchmark_manifest_contract_v << "\",\n"
+        << indent << "\"build\": \"" << escape_json(benchmark_build_stamp())
+        << "\",\n"
         << indent << "\"input_surface\": ";
     write_json(out, preamble.input_surface, indent);
     out << ",\n"
