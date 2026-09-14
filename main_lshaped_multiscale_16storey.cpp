@@ -48,6 +48,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>   // std::getenv, para el manifiesto de entorno
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -639,6 +640,12 @@ static constexpr int    MAX_STAGGERED_ITER  = 6;
 static constexpr double STAGGERED_TOL       = 0.03;
 static constexpr double STAGGERED_RELAX     = 0.7;
 static constexpr int    COUPLING_START_STEP = 5;
+
+// ── FE² site-candidate selection ────────────────────────────────────────────
+//  A beam-column element becomes a sub-model site candidate once its
+//  MaxStrain damage index (max fiber |eps|/eps_y) exceeds this threshold.
+//  Shared by the top-N site selection and the --fe2-site-census survey.
+static constexpr double FE2_SITE_DAMAGE_THRESHOLD = 0.8;
 
 // ── Number of critical elements for sub-model analysis ──────────────────────
 static constexpr std::size_t N_CRITICAL = 3;
@@ -1692,6 +1699,93 @@ static int story_range(double z_bottom) {
 
 
 // =============================================================================
+//  FE² site census (--fe2-site-census) — unrestricted-candidate survey
+// =============================================================================
+//
+//  Runs the macro model alone over the full record and tracks, for EVERY
+//  element, the running maximum of the MaxStrain damage index and the first
+//  crossing times of the site-candidate threshold and of yield.  Answers:
+//  which and how many elements would activate the multi-site FE² machinery
+//  if --fe2-max-sites imposed no bound.
+
+struct SiteCensusRecord {
+    double max_damage{0.0};
+    double t_first_candidate{-1.0};   // first crossing of FE2_SITE_DAMAGE_THRESHOLD
+    double t_first_yield{-1.0};       // first crossing of 1.0
+};
+
+struct SiteCensusGeom {
+    std::array<double, 3> a{}, b{};   // beam-axis end points (reference coords)
+    bool is_beam{false};
+    int story_range{-1};              // column height range; -1 = girder/other
+};
+
+//  Hand-written XML PolyData: one VTK line per beam-column element with the
+//  census cell fields.  Loads as a ParaView file series next to the global
+//  frames (site_census.pvd) so candidates can be overlaid on the structure.
+static void write_site_census_vtp(const std::string& path,
+                                  const std::vector<SiteCensusGeom>& geom,
+                                  const std::vector<SiteCensusRecord>& rec,
+                                  const std::vector<double>& now)
+{
+    std::vector<std::size_t> ids;
+    ids.reserve(geom.size());
+    for (std::size_t e = 0; e < geom.size(); ++e)
+        if (geom[e].is_beam) ids.push_back(e);
+
+    std::ofstream f(path);
+    f << "<?xml version=\"1.0\"?>\n"
+      << "<VTKFile type=\"PolyData\" version=\"0.1\" byte_order=\"LittleEndian\">\n"
+      << "  <PolyData>\n"
+      << "    <Piece NumberOfPoints=\"" << 2 * ids.size()
+      << "\" NumberOfVerts=\"0\" NumberOfLines=\"" << ids.size()
+      << "\" NumberOfStrips=\"0\" NumberOfPolys=\"0\">\n"
+      << "      <Points>\n"
+      << "        <DataArray type=\"Float64\" NumberOfComponents=\"3\" "
+         "format=\"ascii\">\n";
+    f << std::setprecision(9);
+    for (const auto e : ids) {
+        const auto& g = geom[e];
+        f << "          " << g.a[0] << ' ' << g.a[1] << ' ' << g.a[2]
+          << ' ' << g.b[0] << ' ' << g.b[1] << ' ' << g.b[2] << '\n';
+    }
+    f << "        </DataArray>\n      </Points>\n      <Lines>\n"
+      << "        <DataArray type=\"Int64\" Name=\"connectivity\" "
+         "format=\"ascii\">\n          ";
+    for (std::size_t k = 0; k < ids.size(); ++k)
+        f << 2 * k << ' ' << 2 * k + 1 << ' ';
+    f << "\n        </DataArray>\n"
+      << "        <DataArray type=\"Int64\" Name=\"offsets\" "
+         "format=\"ascii\">\n          ";
+    for (std::size_t k = 0; k < ids.size(); ++k) f << 2 * (k + 1) << ' ';
+    f << "\n        </DataArray>\n      </Lines>\n      <CellData>\n";
+
+    const auto cell_array = [&](const char* name, const char* type,
+                                auto&& value_of) {
+        f << "        <DataArray type=\"" << type << "\" Name=\"" << name
+          << "\" format=\"ascii\">\n          ";
+        for (const auto e : ids) f << value_of(e) << ' ';
+        f << "\n        </DataArray>\n";
+    };
+    cell_array("site_candidate", "Int32", [&](std::size_t e) {
+        return rec[e].max_damage > FE2_SITE_DAMAGE_THRESHOLD ? 1 : 0; });
+    cell_array("damage_index_max", "Float64", [&](std::size_t e) {
+        return rec[e].max_damage; });
+    cell_array("damage_index_now", "Float64", [&](std::size_t e) {
+        return e < now.size() ? now[e] : 0.0; });
+    cell_array("t_first_candidate", "Float64", [&](std::size_t e) {
+        return rec[e].t_first_candidate; });
+    cell_array("t_first_yield", "Float64", [&](std::size_t e) {
+        return rec[e].t_first_yield; });
+    cell_array("element_id", "Int32", [&](std::size_t e) {
+        return static_cast<int>(e); });
+    cell_array("story_range", "Int32", [&](std::size_t e) {
+        return geom[e].story_range; });
+    f << "      </CellData>\n    </Piece>\n  </PolyData>\n</VTKFile>\n";
+}
+
+
+// =============================================================================
 //  Main analysis
 // =============================================================================
 int main(int argc, char* argv[]) {
@@ -1704,6 +1798,7 @@ int main(int argc, char* argv[]) {
     double alpha_radius = 0.9;
     std::string ts_type = "alpha2";
     bool global_only = false;
+    bool fe2_site_census = false;
     bool elastic_sections = false;
     bool adaptive_ts = true;
     bool time_control_explicit = false;
@@ -1742,11 +1837,19 @@ int main(int argc, char* argv[]) {
         LocalVTKGaussFieldProfile::Minimal;
     LocalVTKPlacementFrame local_vtk_placement_frame =
         LocalVTKPlacementFrame::Reference;
+    bool local_vtk_emit_volume_fields = true;
     TwoWayFailureRecoveryPolicy fe2_recovery_policy{};
     std::string local_family = "managed-xfem";
     SeismicFE2ContinuumKinematics kobathe_kinematics =
         SeismicFE2ContinuumKinematics::small_strain;
     std::size_t fe2_max_sites = N_CRITICAL;
+    // Per-family site quotas.  Both zero keeps the plain top-N selection;
+    // any positive value switches to the balanced column/girder selection.
+    std::size_t fe2_max_column_sites = 0;
+    std::size_t fe2_max_girder_sites = 0;
+    // Explicit element ids for the sub-model sites, bypassing the damage
+    // ranking evaluated at the activation instant.
+    std::vector<std::size_t> fe2_site_elements{};
     int global_vtk_interval = FRAME_VTK_INTERVAL;
     int local_vtk_interval = EVOL_VTK_INTERVAL;
     int progress_print_interval = EVOL_PRINT_INTERVAL;
@@ -1791,6 +1894,7 @@ int main(int argc, char* argv[]) {
     double fe2_tangent_tol = std::numeric_limits<double>::quiet_NaN();
     double fe2_tangent_column_tol = std::numeric_limits<double>::quiet_NaN();
     double fe2_relaxation = STAGGERED_RELAX;
+    bool fe2_use_aitken_relaxation = false;
     double fe2_phase2_dt = DT;
     double global_reference_phase2_initial_dt = 0.0;
     std::string global_reference_time_grid_csv;
@@ -1838,6 +1942,11 @@ int main(int argc, char* argv[]) {
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
         if (arg == "--global-only") {
+            global_only = true;
+            continue;
+        }
+        if (arg == "--fe2-site-census") {
+            fe2_site_census = true;
             global_only = true;
             continue;
         }
@@ -1983,6 +2092,16 @@ int main(int argc, char* argv[]) {
             local_vtk_global_placement = true;
         } else if (arg == "--local-vtk-global-placement") {
             local_vtk_global_placement = true;
+        } else if (arg == "--local-vtk-volume-fields" && i + 1 < argc) {
+            const std::string v = argv[++i];
+            local_vtk_emit_volume_fields =
+                !(v == "off" || v == "0" || v == "none" || v == "false" ||
+                  v == "no");
+        } else if (arg == "--local-vtk-lean") {
+            // Shorthand for --local-vtk-volume-fields off: emit only mesh,
+            // crack planes and reinforcement bars, dropping the reconstructed
+            // continuum volume fields and the per-Gauss stream.
+            local_vtk_emit_volume_fields = false;
         } else if (arg == "--local-family" && i + 1 < argc) {
             local_family = argv[++i];
         } else if (arg == "--global-vtk-interval" && i + 1 < argc) {
@@ -2152,6 +2271,42 @@ int main(int argc, char* argv[]) {
             fe2_max_sites =
                 std::max<std::size_t>(1, static_cast<std::size_t>(
                     std::stoull(argv[++i])));
+        } else if (arg == "--fe2-max-column-sites" && i + 1 < argc) {
+            fe2_max_column_sites =
+                static_cast<std::size_t>(std::stoull(argv[++i]));
+        } else if (arg == "--fe2-max-girder-sites" && i + 1 < argc) {
+            fe2_max_girder_sites =
+                static_cast<std::size_t>(std::stoull(argv[++i]));
+        } else if (arg == "--fe2-evolve-locals-in-hybrid") {
+            //  Evolve and commit the local models under the accepted macro
+            //  state during hybrid observation-window steps.  Without it the
+            //  locals stay frozen at the last strict step, which is the
+            //  frozen-history spiral diagnosed on the column driver.
+            fe2_recovery_policy.evolve_locals_in_hybrid = true;
+        } else if (arg == "--fe2-clear-feedback-on-hybrid-macro-failure") {
+            fe2_recovery_policy.clear_feedback_on_hybrid_macro_failure = true;
+        } else if (arg == "--fe2-aitken-relaxation" ||
+                   arg == "--fe2-aitken") {
+            // Aitken (delta-squared) dynamic relaxation, one instance per
+            // coupling site.  Adapts omega to each site's own contraction,
+            // which a single shared constant omega cannot do.
+            fe2_use_aitken_relaxation = true;
+        } else if (arg == "--fe2-site-elements" && i + 1 < argc) {
+            fe2_site_elements.clear();
+            std::string list = argv[++i];
+            std::size_t pos = 0;
+            while (pos < list.size()) {
+                const std::size_t next = list.find(',', pos);
+                const std::string tok = list.substr(
+                    pos, next == std::string::npos ? std::string::npos
+                                                   : next - pos);
+                if (!tok.empty()) {
+                    fe2_site_elements.push_back(
+                        static_cast<std::size_t>(std::stoull(tok)));
+                }
+                if (next == std::string::npos) break;
+                pos = next + 1;
+            }
         } else if (arg == "--fe2-include-column-probe-sites" ||
                    arg == "--fe2-column-probe-sites") {
             fe2_include_column_probe_sites = true;
@@ -2598,6 +2753,7 @@ int main(int argc, char* argv[]) {
     PetscSessionGuard petsc_session{&argc, &argv};
     for (const char* consumed_option : {
              "--global-only",
+             "--fe2-site-census",
              "--elastic-sections",
              "--mass-audit-only",
              "--element-audit-only",
@@ -2611,6 +2767,10 @@ int main(int argc, char* argv[]) {
              "--fe2-validate-tangent",
              "--fe2-central-fd-tangent",
              "--fe2-max-sites",
+             "--fe2-max-column-sites",
+             "--fe2-max-girder-sites",
+             "--fe2-site-elements",
+             "--fe2-aitken-relaxation",
              "--fe2-include-column-probe-sites",
              "--fe2-column-probe-sites",
              "--fe2-include-center-probe-site",
@@ -2700,6 +2860,8 @@ int main(int argc, char* argv[]) {
              "--local-vtk-gauss-fields",
              "--local-vtk-placement-frame",
              "--local-vtk-global-placement",
+             "--local-vtk-volume-fields",
+             "--local-vtk-lean",
              "--local-family",
              "--fixed-dt",
              "--adaptive-ts",
@@ -3149,6 +3311,32 @@ int main(int argc, char* argv[]) {
     std::filesystem::create_directories(OUT + "evolution/sub_models/");
     std::filesystem::create_directories(OUT + "recorders/");
 
+    //  Invocation manifest: without it a campaign cannot be reproduced from
+    //  its output alone, which the evidence audit flagged as a blocker.
+    {
+        std::ofstream argv_manifest(OUT + "recorders/invocation.txt");
+        for (int i = 0; i < argc; ++i) {
+            argv_manifest << argv[i] << (i + 1 < argc ? " " : "\n");
+        }
+        argv_manifest << "argc=" << argc << "\n";
+
+        //  El entorno tambien forma parte de la procedencia.  PETSC_OPTIONS
+        //  puede cambiar el ordenamiento de la factorizacion local, y con el
+        //  el redondeo, sin dejar rastro en argv.  Las campanas de replicas se
+        //  distinguen justamente por ahi, asi que un manifiesto que solo
+        //  guarde argv hace pasar por duplicados a corridas que no lo son.
+        for (const char* var : {"PETSC_OPTIONS",
+                                "OMP_NUM_THREADS",
+                                "OPENBLAS_NUM_THREADS",
+                                "MKL_NUM_THREADS",
+                                "FALL_N_LOCAL_SOLVE_LOG"})
+        {
+            const char* value = std::getenv(var);
+            argv_manifest << "env " << var << "="
+                          << (value ? value : "(sin definir)") << "\n";
+        }
+    }
+
     // ── Global history CSV (elastic + post-yield, every step) ────────────
     std::ofstream global_csv(OUT + "recorders/global_history.csv");
     global_csv << "time,step,phase,u_inf,peak_damage\n";
@@ -3519,10 +3707,12 @@ int main(int argc, char* argv[]) {
     }
 
     // ─────────────────────────────────────────────────────────────────────
-    //  10. Identify top-N critical column elements
+    //  10. Identify the critical beam-column elements that become sites
     // ─────────────────────────────────────────────────────────────────────
-    std::println("\n[10] Identifying {} most-damaged column elements...",
-                 fe2_max_sites);
+    std::println("\n[10] Identifying {} most-damaged beam-column elements...",
+                 (fe2_max_column_sites > 0 || fe2_max_girder_sites > 0)
+                     ? fe2_max_column_sites + fe2_max_girder_sites
+                     : fe2_max_sites);
 
     std::vector<ElementDamageInfo> current_damages;
     current_damages.reserve(model.elements().size());
@@ -3534,11 +3724,56 @@ int main(int argc, char* argv[]) {
     std::sort(current_damages.begin(), current_damages.end(), std::greater<>{});
 
     std::vector<std::size_t> crit_elem_ids;
-    for (const auto& di : current_damages) {
-        const auto& se = model.elements()[di.element_index];
-        if (se.as<BeamElemT>() && di.damage_index > 0.8) {
+    const bool balanced_selection =
+        fe2_max_column_sites > 0 || fe2_max_girder_sites > 0;
+    if (!fe2_site_elements.empty()) {
+        // Explicit site list.  The activation instant only exposes the family
+        // that yields first, so a campaign that must cover both columns and
+        // girders takes its element ids from the site census, which records
+        // the first threshold crossing of every element over the whole window.
+        crit_elem_ids = fe2_site_elements;
+        std::println("  Explicit site list: {} element(s)",
+                     crit_elem_ids.size());
+    } else if (balanced_selection) {
+        // Balanced selection: fill a column quota and a girder quota
+        // independently, both in decreasing order of demand.  A plain top-N
+        // ranking is dominated by whichever family yields first, so the
+        // balanced mode is what exposes both structural roles as sub-model
+        // sites within a single campaign.
+        std::size_t n_columns = 0;
+        std::size_t n_girders = 0;
+        for (const auto& di : current_damages) {
+            const auto& se = model.elements()[di.element_index];
+            if (!se.as<BeamElemT>() ||
+                di.damage_index <= FE2_SITE_DAMAGE_THRESHOLD) {
+                continue;
+            }
+            const bool is_column = elem_to_range.count(di.element_index) > 0;
+            if (is_column) {
+                if (n_columns >= fe2_max_column_sites) continue;
+                ++n_columns;
+            } else {
+                if (n_girders >= fe2_max_girder_sites) continue;
+                ++n_girders;
+            }
             crit_elem_ids.push_back(di.element_index);
-            if (crit_elem_ids.size() >= fe2_max_sites) break;
+            if (n_columns >= fe2_max_column_sites &&
+                n_girders >= fe2_max_girder_sites) {
+                break;
+            }
+        }
+        std::println("  Balanced site quota: {} column(s) of {}, "
+                     "{} girder(s) of {}",
+                     n_columns, fe2_max_column_sites,
+                     n_girders, fe2_max_girder_sites);
+    } else {
+        for (const auto& di : current_damages) {
+            const auto& se = model.elements()[di.element_index];
+            if (se.as<BeamElemT>() &&
+                di.damage_index > FE2_SITE_DAMAGE_THRESHOLD) {
+                crit_elem_ids.push_back(di.element_index);
+                if (crit_elem_ids.size() >= fe2_max_sites) break;
+            }
         }
     }
     if (crit_elem_ids.empty()) {
@@ -3550,9 +3785,16 @@ int main(int argc, char* argv[]) {
         double di = 0;
         for (const auto& d : current_damages)
             if (d.element_index == eid) { di = d.damage_index; break; }
-        int r = elem_to_range.count(eid) ? elem_to_range.at(eid) : 0;
-        std::println("    element {}  —  damage_index = {:.6f}  range = {} ({})",
-                     eid, di, r, COL_GROUPS[r]);
+        // Elements outside elem_to_range are girders, not columns of range 0.
+        if (elem_to_range.count(eid)) {
+            const int r = elem_to_range.at(eid);
+            std::println(
+                "    element {}  —  damage_index = {:.6f}  column range = {} ({})",
+                eid, di, r, COL_GROUPS[r]);
+        } else {
+            std::println(
+                "    element {}  —  damage_index = {:.6f}  girder", eid, di);
+        }
     }
 
     // ─────────────────────────────────────────────────────────────────────
@@ -3585,6 +3827,50 @@ int main(int argc, char* argv[]) {
         sep('=');
         std::println("\n[12] GLOBAL-ONLY REFERENCE: continuing to {:.3f} s...",
                      duration);
+
+        // ── FE² site census: per-element geometry + accumulators ─────────
+        std::vector<SiteCensusGeom> site_census_geom;
+        std::vector<SiteCensusRecord> site_census_records;
+        std::vector<double> site_census_now;
+        if (fe2_site_census) {
+            const auto n_elems = model.elements().size();
+            site_census_geom.resize(n_elems);
+            site_census_records.resize(n_elems);
+            site_census_now.assign(n_elems, 0.0);
+            std::size_t n_beam = 0;
+            for (std::size_t e = 0; e < n_elems; ++e) {
+                const auto* bp = model.elements()[e].as<BeamElemT>();
+                if (!bp) continue;
+                auto& g = site_census_geom[e];
+                g.is_beam = true;
+                g.story_range =
+                    elem_to_range.count(e) ? elem_to_range.at(e) : -1;
+                // Axis end points = farthest node pair (robust to any
+                // Lagrange node-ordering convention).
+                const auto& p0 = bp->geometry().node_p(0);
+                std::size_t far = 0;
+                double best = -1.0;
+                for (std::size_t k = 1; k < MACRO_BEAM_N; ++k) {
+                    const auto& pk = bp->geometry().node_p(k);
+                    double d2 = 0.0;
+                    for (int c = 0; c < 3; ++c) {
+                        const double dc = pk.coord(c) - p0.coord(c);
+                        d2 += dc * dc;
+                    }
+                    if (d2 > best) { best = d2; far = k; }
+                }
+                const auto& p1 = bp->geometry().node_p(far);
+                for (int c = 0; c < 3; ++c) {
+                    g.a[static_cast<std::size_t>(c)] = p0.coord(c);
+                    g.b[static_cast<std::size_t>(c)] = p1.coord(c);
+                }
+                ++n_beam;
+            }
+            std::println(
+                "  [census] FE2 site census armed: {} elements "
+                "({} beam-column candidates), threshold = {:.2f}",
+                n_elems, n_beam, FE2_SITE_DAMAGE_THRESHOLD);
+        }
 
         std::vector<double> global_reference_time_grid;
         std::size_t global_reference_time_grid_index = 0;
@@ -3638,7 +3924,9 @@ int main(int argc, char* argv[]) {
 
         fall_n::StepDirector<StructModel> global_reference_director =
             [&peak_damage_global, &damage_crit, &global_csv,
-             &write_selected_element_force, &write_roof_displacement]
+             &write_selected_element_force, &write_roof_displacement,
+             fe2_site_census, &site_census_geom, &site_census_records,
+             &site_census_now]
             (const fall_n::StepEvent& ev,
              const StructModel& m) -> fall_n::StepVerdict
         {
@@ -3647,6 +3935,20 @@ int main(int argc, char* argv[]) {
                 auto info = damage_crit.evaluate_element(
                     m.elements()[e], e, m.state_vector());
                 max_d = std::max(max_d, info.damage_index);
+                if (fe2_site_census) {
+                    site_census_now[e] = info.damage_index;
+                    auto& rec = site_census_records[e];
+                    rec.max_damage = std::max(rec.max_damage,
+                                              info.damage_index);
+                    if (site_census_geom[e].is_beam) {
+                        if (rec.t_first_candidate < 0.0 &&
+                            info.damage_index > FE2_SITE_DAMAGE_THRESHOLD)
+                            rec.t_first_candidate = ev.time;
+                        if (rec.t_first_yield < 0.0 &&
+                            info.damage_index >= 1.0)
+                            rec.t_first_yield = ev.time;
+                    }
+                }
             }
             peak_damage_global = std::max(peak_damage_global, max_d);
 
@@ -3670,6 +3972,7 @@ int main(int argc, char* argv[]) {
         const auto shell_profile =
             fall_n::reconstruction::ShellThicknessProfile<5>{};
         PVDWriter pvd_global(OUT + "evolution/frame_global_reference");
+        PVDWriter pvd_census(OUT + "evolution/site_census");
 
         bool global_reference_failed = false;
         int global_reference_evol_step = 0;
@@ -3834,6 +4137,18 @@ int main(int argc, char* argv[]) {
                     .global_vtk_path = vtm_rel,
                     .notes = "global-only reference frame during phase-2 replay"});
                 (void)flush_vtk_time_index();
+
+                if (fe2_site_census) {
+                    const auto census_rel = std::format(
+                        "evolution/site_census_{:06d}.vtp",
+                        global_reference_evol_step);
+                    const auto census_file = OUT + census_rel;
+                    write_site_census_vtp(census_file, site_census_geom,
+                                          site_census_records,
+                                          site_census_now);
+                    pvd_census.add_timestep(static_cast<double>(t),
+                                            census_file);
+                }
             }
 
             if ((progress_print_interval > 0 &&
@@ -3968,6 +4283,81 @@ int main(int argc, char* argv[]) {
         selected_element_csv.close();
         roof_csv.close();
 
+        if (fe2_site_census) {
+            // Final census frame + ParaView time index
+            const auto census_final = OUT + "evolution/site_census_final.vtp";
+            write_site_census_vtp(census_final, site_census_geom,
+                                  site_census_records, site_census_now);
+            pvd_census.add_timestep(static_cast<double>(t_end), census_final);
+            pvd_census.write();
+
+            // Full per-element table
+            std::ofstream census_csv(OUT + "recorders/fe2_site_census.csv");
+            census_csv << "element_id,is_beam,story_range,ax,ay,az,bx,by,bz,"
+                       << "damage_index_max,t_first_candidate_s,"
+                       << "t_first_yield_s,site_candidate\n";
+            std::size_t n_beam = 0, n_cand = 0, n_yield = 0;
+            std::array<std::size_t, NUM_RANGES> cand_per_range{};
+            std::size_t cand_girders = 0;
+            for (std::size_t e = 0; e < site_census_records.size(); ++e) {
+                const auto& rec = site_census_records[e];
+                const auto& g = site_census_geom[e];
+                const bool cand =
+                    g.is_beam && rec.max_damage > FE2_SITE_DAMAGE_THRESHOLD;
+                if (g.is_beam) ++n_beam;
+                if (cand) {
+                    ++n_cand;
+                    if (g.story_range >= 0)
+                        ++cand_per_range[static_cast<std::size_t>(
+                            g.story_range)];
+                    else
+                        ++cand_girders;
+                }
+                if (g.is_beam && rec.max_damage >= 1.0) ++n_yield;
+                census_csv << e << ',' << (g.is_beam ? 1 : 0) << ','
+                           << g.story_range << std::setprecision(9)
+                           << ',' << g.a[0] << ',' << g.a[1] << ',' << g.a[2]
+                           << ',' << g.b[0] << ',' << g.b[1] << ',' << g.b[2]
+                           << std::setprecision(6)
+                           << ',' << rec.max_damage
+                           << ',' << rec.t_first_candidate
+                           << ',' << rec.t_first_yield
+                           << ',' << (cand ? 1 : 0) << '\n';
+            }
+            census_csv.close();
+
+            // Machine-readable summary
+            std::ofstream census_json(
+                OUT + "recorders/fe2_site_census_summary.json");
+            census_json
+                << "{\n"
+                << "  \"criterion\": \"" << damage_crit.name() << "\",\n"
+                << "  \"threshold\": " << FE2_SITE_DAMAGE_THRESHOLD << ",\n"
+                << "  \"n_elements\": " << site_census_records.size() << ",\n"
+                << "  \"n_beam_column\": " << n_beam << ",\n"
+                << "  \"n_site_candidates\": " << n_cand << ",\n"
+                << "  \"n_candidates_range0\": " << cand_per_range[0] << ",\n"
+                << "  \"n_candidates_range1\": " << cand_per_range[1] << ",\n"
+                << "  \"n_candidates_range2\": " << cand_per_range[2] << ",\n"
+                << "  \"n_candidates_girders\": " << cand_girders << ",\n"
+                << "  \"n_yielded\": " << n_yield << ",\n"
+                << "  \"census_csv\": \"recorders/fe2_site_census.csv\",\n"
+                << "  \"census_pvd\": \"evolution/site_census.pvd\"\n"
+                << "}\n";
+
+            std::println("  [census] site candidates (damage > {:.2f}): "
+                         "{} of {} beam-column elements "
+                         "({} range-0, {} range-1, {} range-2, {} girders); "
+                         "{} reached yield",
+                         FE2_SITE_DAMAGE_THRESHOLD, n_cand, n_beam,
+                         cand_per_range[0], cand_per_range[1],
+                         cand_per_range[2], cand_girders, n_yield);
+            std::println("  [census] table = {}recorders/fe2_site_census.csv",
+                         OUT);
+            std::println("  [census] frames = {}evolution/site_census.pvd",
+                         OUT);
+        }
+
         std::println("  [global] final time = {:.4f} s",
                      static_cast<double>(t_end));
         std::println("  [global] summary    = {}recorders/global_reference_summary.json",
@@ -3998,7 +4388,18 @@ int main(int argc, char* argv[]) {
         ek.kin_B        = kin_B;
         ek.endpoint_A   = beam->geometry().map_local_point(std::array{-1.0});
         ek.endpoint_B   = beam->geometry().map_local_point(std::array{+1.0});
-        ek.up_direction = std::array<double,3>{1.0, 0.0, 0.0};
+        // align_to_beam() tiende `section_width` sobre `up x eje` y
+        // `section_height` sobre `up`.  La seccion de fibras coloca b sobre el
+        // eje local y de la viga-columna y h sobre su eje local z
+        // (RCSectionBuilder: y_edge = b/2, z_edge = h/2), de modo que `up` debe
+        // ser el eje local z del elemento macro para que el continuo local
+        // represente la misma seccion que el elemento al que sustituye.  Una
+        // referencia global fija dejaba la altura de las vigas tendida en
+        // horizontal, con la seccion girada noventa grados.  En las columnas de
+        // este modelo pasaba inadvertido porque son cuadradas, COL_B == COL_H.
+        const Eigen::Matrix3d R_macro = beam->rotation_matrix();
+        ek.up_direction =
+            std::array<double, 3>{R_macro(2, 0), R_macro(2, 1), R_macro(2, 2)};
         return ek;
     };
 
@@ -4056,6 +4457,14 @@ int main(int argc, char* argv[]) {
       ReducedRCLocalLongitudinalBiasLocation longitudinal_bias_location{
           ReducedRCLocalLongitudinalBiasLocation::both_ends};
       double longitudinal_bias_power{1.0};
+      // Section the site actually stands for.  Girder sites carry the girder
+      // section, not the column section of their story range.
+      bool   is_column{true};
+      double section_b{0.0};
+      double section_h{0.0};
+      double fpc{0.0};
+      double bar_diameter{0.0};
+      double cover{0.0};
     };
     std::vector<ContinuumLocalSitePlan> continuum_site_plans;
     local_evolvers.reserve(3 * crit_elem_ids.size());
@@ -4093,7 +4502,17 @@ int main(int argc, char* argv[]) {
 
     for (const auto &ek : critical_kinematics) {
       const auto eid = ek.element_id;
-      const int range = elem_to_range.count(eid) ? elem_to_range.at(eid) : 0;
+      // elem_to_range only holds column elements, so a missing entry means the
+      // site sits on a girder.  Resolving the section per family matters: a
+      // girder sub-model built with the column section would not represent the
+      // element it stands for.
+      const bool site_is_column = elem_to_range.count(eid) > 0;
+      const int range = site_is_column ? elem_to_range.at(eid) : 0;
+      const double site_section_b = site_is_column ? COL_B[range] : BM_B;
+      const double site_section_h = site_is_column ? COL_H[range] : BM_H;
+      const double site_fpc       = site_is_column ? COL_FPC[range] : BM_FPC;
+      const double site_bar       = site_is_column ? COL_BAR : BM_BAR;
+      const double site_cover     = site_is_column ? COL_CVR : BM_CVR;
       const double fixed_score = endpoint_score(ek.kin_A);
       const double loaded_score = endpoint_score(ek.kin_B);
       ReducedRCMacroInferredLocalSiteSelectionPolicy site_selection_policy{};
@@ -4133,8 +4552,8 @@ int main(int argc, char* argv[]) {
         const Eigen::Vector3d endpoint_B{ek.endpoint_B[0], ek.endpoint_B[1],
                                          ek.endpoint_B[2]};
         base_patch.characteristic_length_m = (endpoint_B - endpoint_A).norm();
-        base_patch.section_width_m = COL_B[range];
-        base_patch.section_depth_m = COL_H[range];
+        base_patch.section_width_m = site_section_b;
+        base_patch.section_depth_m = site_section_h;
         base_patch.nx = SUB_NX;
         base_patch.ny = SUB_NY;
         base_patch.nz = SUB_NZ;
@@ -4221,9 +4640,23 @@ int main(int argc, char* argv[]) {
         sample.curvature_z = macro_curvature_z;
         sample.damage_indicator =
             std::clamp(std::max(fixed_score, loaded_score), 0.0, 1.0);
+        // Station at which the homogenized return is injected into the macro.
+        //
+        // A whole-element sub-model spans the macro element end to end, and the
+        // boundary-reaction homogenizer integrates its resultant on the MaxZ
+        // face, which corresponds to xi = +1.  Injecting that resultant at a
+        // station derived from crack_z_over_l would feed the sensitivity of one
+        // element end into the opposite end.  The affine term absorbs the
+        // constant offset, yet the operator does not, and the staggered fixed
+        // point loses contraction.  For whole-element sites the injection
+        // station therefore follows the measured face.  The crack position
+        // inside the sub-model keeps being governed by crack_z_over_l.
+        const double injection_station =
+            use_whole_element_local_site ? 1.0
+                                         : 2.0 * patch.crack_z_over_l - 1.0;
         const auto site_for_patch =
             BeamMacroBridge<StructModel, BeamElemT>{model}.default_site(
-                eid, 2.0 * patch.crack_z_over_l - 1.0);
+                eid, injection_station);
         const auto transform_for_patch = make_local_site_transform(
             ek, site_for_patch, local_site_index, local_family,
             local_vtk_global_placement, local_vtk_placement_frame);
@@ -4362,7 +4795,13 @@ int main(int argc, char* argv[]) {
                                      .longitudinal_bias_location =
                                          patch.longitudinal_bias_location,
                                      .longitudinal_bias_power =
-                                         patch.longitudinal_bias_power});
+                                         patch.longitudinal_bias_power,
+                                     .is_column = site_is_column,
+                                     .section_b = site_section_b,
+                                     .section_h = site_section_h,
+                                     .fpc = site_fpc,
+                                     .bar_diameter = site_bar,
+                                     .cover = site_cover});
         }
 
         if (use_managed_xfem) {
@@ -4372,6 +4811,7 @@ int main(int argc, char* argv[]) {
           ev.set_vtk_crack_filter_mode(local_vtk_crack_filter_mode);
           ev.set_vtk_gauss_field_profile(local_vtk_gauss_field_profile);
           ev.set_vtk_placement_frame(local_vtk_placement_frame);
+          ev.set_vtk_emit_volume_fields(local_vtk_emit_volume_fields);
           ev.set_adaptive_transition_policy(local_transition_policy);
           local_evolvers.emplace_back(std::move(ev));
           local_sites.push_back(site_for_patch);
@@ -4382,16 +4822,17 @@ int main(int argc, char* argv[]) {
     xfem_site_csv.close();
 
     if (use_continuum_kobathe) {
-      auto make_rebar_bars_for_range =
-          [](int range) {
-            const double cvr = COL_CVR;
-            const double bar_d = COL_BAR;
+      // Rebar cage laid out on the section the site actually stands for, which
+      // is the column section by range for column sites and the girder section
+      // for girder sites.
+      auto make_rebar_bars_for_section =
+          [](double sec_b, double sec_h, double bar_d, double cvr) {
             const double bar_a =
                 std::numbers::pi / 4.0 * bar_d * bar_d;
-            const double y0 = -COL_B[range] / 2.0 + cvr + bar_d / 2.0;
-            const double y1 =  COL_B[range] / 2.0 - cvr - bar_d / 2.0;
-            const double z0 = -COL_H[range] / 2.0 + cvr + bar_d / 2.0;
-            const double z1 =  COL_H[range] / 2.0 - cvr - bar_d / 2.0;
+            const double y0 = -sec_b / 2.0 + cvr + bar_d / 2.0;
+            const double y1 =  sec_b / 2.0 - cvr - bar_d / 2.0;
+            const double z0 = -sec_h / 2.0 + cvr + bar_d / 2.0;
+            const double z1 =  sec_h / 2.0 - cvr - bar_d / 2.0;
             return std::vector<SubModelSpec::RebarBar>{
                 {y0, z0, bar_a, bar_d}, {y1, z0, bar_a, bar_d},
                 {y0, z1, bar_a, bar_d}, {y1, z1, bar_a, bar_d},
@@ -4433,8 +4874,8 @@ int main(int argc, char* argv[]) {
         auto &coordinator = continuum_coordinators.back();
         coordinator.add_critical_element(plan.kinematics);
         coordinator.build_sub_models(SubModelSpec{
-            .section_width = COL_B[range],
-            .section_height = COL_H[range],
+            .section_width = plan.section_b,
+            .section_height = plan.section_h,
             .nx = SUB_NX,
             .ny = SUB_NY,
             .nz = SUB_NZ,
@@ -4442,7 +4883,8 @@ int main(int argc, char* argv[]) {
             .longitudinal_bias_power = plan.longitudinal_bias_power,
             .longitudinal_bias_location = to_prismatic_bias_location(
                 plan.longitudinal_bias_location),
-            .rebar_bars = make_rebar_bars_for_range(range),
+            .rebar_bars = make_rebar_bars_for_section(
+                plan.section_b, plan.section_h, plan.bar_diameter, plan.cover),
             .rebar_E = STEEL_E,
             .rebar_fy = STEEL_FY,
             .rebar_b = STEEL_B,
@@ -4464,7 +4906,7 @@ int main(int argc, char* argv[]) {
         for (auto &sub : coordinator.sub_models()) {
           auto make_kobathe_concrete_factory_for_sub = [&]() {
             return std::make_unique<KoBatheConcreteMaterialFactory>(
-                COL_FPC[range],
+                plan.fpc,
                 NonlinearSubModelEvolver::default_local_length_scale_mm(sub),
                 0.06,
                 0.0,
@@ -4479,13 +4921,17 @@ int main(int argc, char* argv[]) {
             ev.set_vtk_output_profile(local_vtk_profile);
             ev.set_vtk_gauss_field_profile(local_vtk_gauss_field_profile);
             ev.set_vtk_placement_frame(local_vtk_placement_frame);
+            ev.set_vtk_emit_volume_fields(local_vtk_emit_volume_fields);
             ev.set_incremental_params(managed_local_transition_steps,
                                       managed_local_max_bisections);
             ev.set_adaptive_substepping_limits(
                 managed_local_max_transition_steps,
                 managed_local_adaptive_max_bisections);
             ev.set_rebar_material(STEEL_E, STEEL_FY, STEEL_B);
-            ev.set_penalty_alpha(EC_RANGE[range] * kobathe_penalty_factor);
+            // Penalty scales with the concrete modulus of the section the site
+            // stands for (ACI 318, Ec = 4700 sqrt(f'c)).
+            ev.set_penalty_alpha(4700.0 * std::sqrt(plan.fpc) *
+                                 kobathe_penalty_factor);
             ev.set_penalty_bond_slip_regularization(
                 kobathe_bond_slip_regularization,
                 kobathe_bond_slip_reference,
@@ -4528,27 +4974,27 @@ int main(int argc, char* argv[]) {
           switch (kobathe_kinematics) {
             case SeismicFE2ContinuumKinematics::small_strain:
               configure_and_store_evolver(NonlinearSubModelEvolver{
-                  sub, COL_FPC[range], make_kobathe_concrete_factory_for_sub(),
+                  sub, plan.fpc, make_kobathe_concrete_factory_for_sub(),
                   make_kobathe_rebar_factory(), continuum_dir, 0});
               break;
             case SeismicFE2ContinuumKinematics::total_lagrangian:
               configure_and_store_evolver(
                   TotalLagrangianNonlinearSubModelEvolver{
-                      sub, COL_FPC[range],
+                      sub, plan.fpc,
                       make_kobathe_concrete_factory_for_sub(),
                       make_kobathe_rebar_factory(), continuum_dir, 0});
               break;
             case SeismicFE2ContinuumKinematics::updated_lagrangian:
               configure_and_store_evolver(
                   UpdatedLagrangianNonlinearSubModelEvolver{
-                      sub, COL_FPC[range],
+                      sub, plan.fpc,
                       make_kobathe_concrete_factory_for_sub(),
                       make_kobathe_rebar_factory(), continuum_dir, 0});
               break;
             case SeismicFE2ContinuumKinematics::corotational:
               configure_and_store_evolver(
                   CorotationalNonlinearSubModelEvolver{
-                      sub, COL_FPC[range],
+                      sub, plan.fpc,
                       make_kobathe_concrete_factory_for_sub(),
                       make_kobathe_rebar_factory(), continuum_dir, 0});
               break;
@@ -4765,7 +5211,11 @@ int main(int argc, char* argv[]) {
             fe2_tangent_tol,
             fe2_force_component_tol,
             fe2_tangent_column_tol),
-        std::make_unique<ConstantRelaxation>(fe2_relaxation),
+        fe2_use_aitken_relaxation
+            ? std::unique_ptr<RelaxationPolicy>{
+                  std::make_unique<AitkenRelaxation>(fe2_relaxation)}
+            : std::unique_ptr<RelaxationPolicy>{
+                  std::make_unique<ConstantRelaxation>(fe2_relaxation)},
         SerialExecutor{});
     analysis.set_coupling_start_step(
         fe2_one_way_only ? 1 : COUPLING_START_STEP);
@@ -4862,6 +5312,15 @@ int main(int argc, char* argv[]) {
                  fe2_recovery_policy.work_gap_tolerance,
                  fe2_recovery_policy.force_jump_tolerance,
                  fe2_recovery_policy.strict_work_gap_gate ? "on" : "off");
+    std::println("  Relaxation policy  : {} (omega_init={:.3f}, one instance "
+                 "cloned per coupling site)",
+                 analysis.relaxation_policy_name(),
+                 fe2_relaxation);
+    std::println("  Hybrid remedies    : evolve_locals_in_hybrid={}, "
+                 "clear_feedback_on_hybrid_macro_failure={}",
+                 fe2_recovery_policy.evolve_locals_in_hybrid ? "on" : "off",
+                 fe2_recovery_policy.clear_feedback_on_hybrid_macro_failure
+                     ? "on" : "off");
     std::println("  Site relaxation    : {} (growth={:.2f}, attempts={}, "
                  "factor={:.2f}, min_alpha={:.2f})",
                  fe2_adaptive_site_relaxation ? "adaptive" : "fixed",
@@ -5226,6 +5685,7 @@ int main(int argc, char* argv[]) {
         << "tangent_column_residual_rel,tangent_min_sym_eig,"
         << "tangent_max_sym_eig,tangent_trace,nonpositive_diag,"
         << "adaptive_relaxation_applied,adaptive_relaxation_attempts,"
+        << "relaxation_omega,"
         << "adaptive_relaxation_alpha,previous_force_residual_rel,"
         << "macro_eps0,macro_kappay,macro_kappaz,macro_gammay,"
         << "macro_gammaz,macro_twist,macro_N,macro_My,macro_Mz,"
@@ -5502,6 +5962,7 @@ int main(int argc, char* argv[]) {
                 << "," << record.tangent_nonpositive_diagonal_entries
                 << "," << (record.adaptive_relaxation_applied ? 1 : 0)
                 << "," << record.adaptive_relaxation_attempts
+                << "," << record.relaxation_omega
                 << "," << record.adaptive_relaxation_alpha
                 << "," << record.previous_force_residual_rel;
             write_csv_vector6(iteration_site_audit_csv, record.macro_strain);

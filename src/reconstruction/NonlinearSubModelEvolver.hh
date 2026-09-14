@@ -1105,6 +1105,11 @@ public:
         output_writer_.set_placement_frame(frame);
     }
 
+    void set_vtk_emit_volume_fields(bool value) noexcept
+    {
+        output_writer_.set_emit_volume_fields(value);
+    }
+
     [[nodiscard]] LocalVTKOutputProfile vtk_output_profile() const noexcept
     {
         return output_writer_.profile();

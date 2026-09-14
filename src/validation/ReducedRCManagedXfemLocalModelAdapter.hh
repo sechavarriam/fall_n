@@ -317,6 +317,11 @@ public:
         vtk_placement_frame_ = frame;
     }
 
+    void set_vtk_emit_volume_fields(bool value) noexcept
+    {
+        vtk_emit_volume_fields_ = value;
+    }
+
     void set_automatic_crack_plane_activation_during_solve(
         bool enabled) noexcept
     {
@@ -889,7 +894,8 @@ public:
                                     patch_.vtk_displacement_offset[2]});
             }
             exporter.set_displacement();
-            if (vtk_output_profile_ != LocalVTKOutputProfile::Minimal) {
+            if (vtk_output_profile_ != LocalVTKOutputProfile::Minimal &&
+                vtk_emit_volume_fields_) {
                 exporter.compute_material_fields();
                 if (vtk_output_profile_ == LocalVTKOutputProfile::Publication) {
                     exporter.ensure_gauss_damage_crack_diagnostics();
@@ -902,7 +908,8 @@ public:
                     : patch_.site_index,
                 1.0);
             exporter.write_mesh(snapshot.mesh_path);
-            if (vtk_output_profile_ != LocalVTKOutputProfile::Minimal) {
+            if (vtk_output_profile_ != LocalVTKOutputProfile::Minimal &&
+                vtk_emit_volume_fields_) {
                 exporter.write_gauss_points(snapshot.gauss_path);
             } else {
                 snapshot.gauss_path.clear();
@@ -935,7 +942,8 @@ public:
                             patch_.vtk_displacement_offset[2]});
                 }
                 current_exporter.set_displacement();
-                if (vtk_output_profile_ != LocalVTKOutputProfile::Minimal) {
+                if (vtk_output_profile_ != LocalVTKOutputProfile::Minimal &&
+                    vtk_emit_volume_fields_) {
                     current_exporter.compute_material_fields();
                     if (vtk_output_profile_ ==
                         LocalVTKOutputProfile::Publication)
@@ -952,7 +960,8 @@ public:
                     1.0);
                 current_exporter.write_mesh(
                     prefix.string() + "_current_mesh.vtu");
-                if (vtk_output_profile_ != LocalVTKOutputProfile::Minimal) {
+                if (vtk_output_profile_ != LocalVTKOutputProfile::Minimal &&
+                    vtk_emit_volume_fields_) {
                     current_exporter.write_gauss_points(
                         prefix.string() + "_current_gauss.vtu");
                 }
@@ -2475,6 +2484,7 @@ private:
         LocalVTKGaussFieldProfile::Debug};
     LocalVTKPlacementFrame vtk_placement_frame_{
         LocalVTKPlacementFrame::Reference};
+    bool vtk_emit_volume_fields_{true};
     std::unique_ptr<Domain<3>> domain_{};
     std::optional<PrismaticGrid> grid_{};
     std::unique_ptr<XFEMModel> model_{};

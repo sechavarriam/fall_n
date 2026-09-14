@@ -285,6 +285,10 @@ struct CouplingSiteIterationRecord {
     bool adaptive_relaxation_applied{false};
     int adaptive_relaxation_attempts{0};
     double adaptive_relaxation_alpha{1.0};
+    //  Factor actually applied by the site's relaxation policy in this
+    //  iteration (constant policies report their fixed value; dynamic ones
+    //  report the value they computed).
+    double relaxation_omega{0.0};
     double previous_force_residual_rel{0.0};
     Eigen::Vector<double, 6> macro_strain{Eigen::Vector<double, 6>::Zero()};
     Eigen::Vector<double, 6> macro_forces{Eigen::Vector<double, 6>::Zero()};
@@ -393,7 +397,8 @@ inline void append_site_iteration_record(
     double previous_force_residual_rel = 0.0,
     bool adaptive_relaxation_applied = false,
     int adaptive_relaxation_attempts = 0,
-    double adaptive_relaxation_alpha = 1.0)
+    double adaptive_relaxation_alpha = 1.0,
+    double relaxation_omega = 0.0)
 {
     auto force_residual = local_site_index < report.force_residuals_rel.size()
         ? report.force_residuals_rel[local_site_index]
@@ -447,6 +452,7 @@ inline void append_site_iteration_record(
         .adaptive_relaxation_applied = adaptive_relaxation_applied,
         .adaptive_relaxation_attempts = adaptive_relaxation_attempts,
         .adaptive_relaxation_alpha = adaptive_relaxation_alpha,
+        .relaxation_omega = relaxation_omega,
         .previous_force_residual_rel = previous_force_residual_rel,
         .macro_strain = macro_state.strain,
         .macro_forces = macro_state.forces,
