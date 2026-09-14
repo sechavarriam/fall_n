@@ -20,6 +20,20 @@ else()
   if(FALL_N_WERROR)
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Werror")
   endif()
+  #  -Wreturn-type NO es negociable, y esta aparte del -Werror general por una
+  #  razon concreta. Caerse por el final de una funcion que no devuelve void es
+  #  comportamiento indefinido en el camino caliente, y a -O3 GCC deja de
+  #  emitir el `ret`: la ejecucion cae al bloque siguiente. El 2026-09-12 eso
+  #  costo una tarde. Un `return 2;` inalcanzable dentro de un lambda con tipo
+  #  de retorno DEDUCIDO le hizo deducir int, el camino normal quedo sin
+  #  retorno, y el driver se puso a reentrar su propio bloque de sintonia con
+  #  la configuracion corrompida (pop y gen leidos de registros sobrantes,
+  #  semilla 2^63). El aviso SI se emitio y paso desapercibido.
+  #
+  #  add_compile_options va a ambito de directorio y se anade DESPUES de
+  #  CMAKE_CXX_FLAGS_<CONFIG>, asi que sobrevive al `-Wno-error` que la cache
+  #  de build-release lleva al final de sus flags de Release.
+  add_compile_options(-Werror=return-type)
 endif()
 #set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra -Wpedantic -Werror -fsanitize=address ")
 #set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra -Wpedantic -Werror -fsanitize=leak -fsanitize=address ")
@@ -41,6 +55,36 @@ endif()
 
 # Expose source directory to C++ so files can locate data/ at runtime
 add_compile_definitions(FALL_N_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+
+# Identificador del binario, para que los manifiestos de las campanas digan
+# que codigo los produjo. Dos corridas con la misma configuracion y la misma
+# semilla son indistinguibles en el registro sin esto.
+find_package(Git QUIET)
+set(FALL_N_BUILD_ID "nogit")
+if(GIT_FOUND)
+  execute_process(
+    COMMAND ${GIT_EXECUTABLE} rev-parse --short=12 HEAD
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+    OUTPUT_VARIABLE FALL_N_GIT_SHA
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_QUIET)
+  execute_process(
+    COMMAND ${GIT_EXECUTABLE} status --porcelain --untracked-files=no
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+    OUTPUT_VARIABLE FALL_N_GIT_DIRTY
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_QUIET)
+  if(FALL_N_GIT_SHA)
+    set(FALL_N_BUILD_ID "${FALL_N_GIT_SHA}")
+    # El arbol sucio es la norma en una campana, asi que se marca en vez de
+    # fingir que el sha describe el binario por si solo.
+    if(FALL_N_GIT_DIRTY)
+      set(FALL_N_BUILD_ID "${FALL_N_BUILD_ID}-dirty")
+    endif()
+  endif()
+endif()
+message(STATUS "fall_n build id: ${FALL_N_BUILD_ID}")
+add_compile_definitions(FALL_N_BUILD_ID="${FALL_N_BUILD_ID}")
 
 add_executable(fall_n main.cpp)
 add_executable(fall_n_seismic main_seismic.cpp)
