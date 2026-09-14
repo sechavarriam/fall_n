@@ -610,6 +610,9 @@ int main(int argc, char** argv)
               "XFEM enriched cell audit marks the horizontal plane as cut");
         check(audit.interface_area > 0.0,
               "XFEM enriched cell audit measures a finite crack interface");
+        check(std::abs(audit.interface_area - 1.0) < 1.0e-9,
+              "XFEM enriched cell audit integrates the full trace-polygon "
+              "area (unit hex, horizontal mid-plane => area 1)");
         check(std::abs((audit.gauss_positive_volume +
                         audit.gauss_negative_volume) -
                        audit.total_volume) < 1.0e-10,

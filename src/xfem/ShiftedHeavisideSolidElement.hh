@@ -165,6 +165,9 @@ private:
         plane_side_volume_scales_cache_{};
     mutable std::vector<double> bulk_weight_scales_cache_{};
     mutable bool bulk_weight_scales_cached_{false};
+    // Densidad de masa [fuerza·s²/longitud⁴] para la dinamica; 0 = sin masa
+    // (misma convencion que ContinuumElement::density_).
+    double density_{0.0};
 
     [[nodiscard]] bool is_cut_by_plane_(std::size_t plane) const
     {
@@ -479,15 +482,74 @@ private:
             }
         };
 
+        // Perimetro GEOMETRICO por cara. face_node_indices entrega los
+        // nodos en orden tensorial (no de perimetro): emparejar
+        // consecutivos en ese orden fabricaba DIAGONALES de cara y omitia
+        // aristas reales, de modo que el poligono de traza quedaba
+        // inscrito (p. ej. el rombo de area 1/2 en el corte horizontal de
+        // un hex8). Aqui se excluyen los nodos interiores de la cara y el
+        // resto se ordena por angulo alrededor del centroide de la cara;
+        // los pares consecutivos son cuerdas del perimetro verdadero
+        // (aristas en hex8; semi-aristas corner-mid en hex27).
         const std::size_t nf = geometry_->num_faces();
         for (std::size_t f = 0; f < nf; ++f) {
             const auto face_nodes = geometry_->face_node_indices(f);
-            if (face_nodes.size() < 2) {
+            if (face_nodes.size() < 3) {
                 continue;
             }
-            for (std::size_t i = 0; i < face_nodes.size(); ++i) {
-                add_edge(face_nodes[i],
-                         face_nodes[(i + 1) % face_nodes.size()]);
+            Eigen::Vector3d fc = Eigen::Vector3d::Zero();
+            for (const auto n : face_nodes) {
+                fc += node_position_(n);
+            }
+            fc /= static_cast<double>(face_nodes.size());
+
+            double rmax = 0.0;
+            for (const auto n : face_nodes) {
+                rmax = std::max(rmax, (node_position_(n) - fc).norm());
+            }
+            if (rmax <= options_.cut_tolerance) {
+                continue;
+            }
+
+            Eigen::Vector3d t1 = Eigen::Vector3d::Zero();
+            Eigen::Vector3d fn = Eigen::Vector3d::Zero();
+            for (const auto n : face_nodes) {
+                const Eigen::Vector3d r = node_position_(n) - fc;
+                if (t1.norm() <= 1.0e-12 * rmax) {
+                    if (r.norm() > 0.25 * rmax) {
+                        t1 = r;
+                    }
+                    continue;
+                }
+                const Eigen::Vector3d cross = t1.cross(r);
+                if (cross.norm() > 1.0e-10 * rmax * rmax) {
+                    fn = cross;
+                    break;
+                }
+            }
+            if (fn.norm() <= 0.0) {
+                continue;
+            }
+            t1.normalize();
+            const Eigen::Vector3d t2 = fn.normalized().cross(t1);
+
+            std::vector<std::pair<double, std::size_t>> ring;
+            ring.reserve(face_nodes.size());
+            for (const auto n : face_nodes) {
+                const Eigen::Vector3d r = node_position_(n) - fc;
+                if (r.norm() <= 0.25 * rmax) {
+                    continue;  // nodo interior de la cara (p. ej. centro)
+                }
+                ring.emplace_back(std::atan2(r.dot(t2), r.dot(t1)), n);
+            }
+            if (ring.size() < 3) {
+                continue;
+            }
+            std::ranges::sort(ring, {},
+                              &std::pair<double, std::size_t>::first);
+            for (std::size_t i = 0; i < ring.size(); ++i) {
+                add_edge(ring[i].second,
+                         ring[(i + 1) % ring.size()].second);
             }
         }
 
@@ -596,16 +658,20 @@ private:
             });
 
         std::vector<SurfacePoint> surface;
-        surface.reserve(3 * (polygon.size() - 2));
+        surface.reserve(3 * polygon.size());
         static constexpr std::array<std::array<double, 3>, 3> bary{{
             {2.0 / 3.0, 1.0 / 6.0, 1.0 / 6.0},
             {1.0 / 6.0, 2.0 / 3.0, 1.0 / 6.0},
             {1.0 / 6.0, 1.0 / 6.0, 2.0 / 3.0},
         }};
-        for (std::size_t i = 1; i + 1 < polygon.size(); ++i) {
+        // Abanico centroidal completo: n cuñas (c, p_i, p_{i+1 mod n}).
+        // El lazo previo (i = 1 .. n-2 con apice centroidal) heredaba los
+        // limites del abanico por vertice y omitia dos cuñas, de modo que
+        // la superficie cohesiva integraba (n-2)/n del poligono de traza.
+        for (std::size_t i = 0; i < polygon.size(); ++i) {
             const Eigen::Vector3d p0 = centroid;
             const Eigen::Vector3d p1 = polygon[i];
-            const Eigen::Vector3d p2 = polygon[i + 1];
+            const Eigen::Vector3d p2 = polygon[(i + 1) % polygon.size()];
             const double area = 0.5 * (p1 - p0).cross(p2 - p0).norm();
             if (area <= options_.minimum_area_measure) {
                 continue;
@@ -1753,6 +1819,83 @@ public:
             static_cast<PetscInt>(dof_indices_.size()),
             dof_indices_.data(),
             K_row_major.data(),
+            ADD_VALUES);
+    }
+
+    // ── Masa consistente (dinamica) ──────────────────────────────────────
+    //  M_e = rho · Σ_gp s_gp · w · |J| · ψᵀψ, con ψ la MISMA interpolacion por
+    //  ranura que usa la cinematica del elemento (N_a para las ranuras
+    //  estandar y N_a·(H(x) − H(x_a)) para las enriquecidas) y los mismos
+    //  pesos de celda cortada s_gp que la rigidez tangente. Solo se acoplan
+    //  ranuras de la misma componente. Sin densidad (rho <= 0) el elemento no
+    //  aporta masa, como ContinuumElement. Permite usar el solido XFEM (y el
+    //  modo continuo puro, con plano lejano) dentro de DynamicAnalysis.
+    void set_density(double rho) noexcept { density_ = rho; }
+    [[nodiscard]] double density() const noexcept { return density_; }
+
+    [[nodiscard]] Eigen::MatrixXd compute_consistent_mass_matrix()
+    {
+        ensure_dof_cache_();
+        const auto n = static_cast<Eigen::Index>(dof_indices_.size());
+        Eigen::MatrixXd M_e = Eigen::MatrixXd::Zero(n, n);
+        if (!(density_ > 0.0) || n == 0) {
+            return M_e;
+        }
+        const auto bulk_weight_scales = corrected_bulk_weight_scales_();
+        Eigen::VectorXd psi = Eigen::VectorXd::Zero(n);
+        for (std::size_t gp = 0; gp < num_integration_points(); ++gp) {
+            const auto ref_pt = geometry_->reference_integration_point(gp);
+            std::array<double, 3> xi{ref_pt[0], ref_pt[1], ref_pt[2]};
+            const double w = geometry_->weight(gp);
+            const double Jdet = geometry_->differential_measure(ref_pt);
+            const auto x = mapped_point_(xi);
+            for (std::size_t col = 0; col < dof_slots_.size(); ++col) {
+                const auto& slot = dof_slots_[col];
+                double scale = 1.0;
+                if (slot.enriched && slot.plane < cracks_.size()) {
+                    const double h_x = signed_heaviside(
+                        cracks_[slot.plane].signed_distance(x),
+                        options_.cut_tolerance);
+                    scale = h_x - slot.node_heaviside;
+                }
+                psi[static_cast<Eigen::Index>(col)] =
+                    scale * geometry_->H(
+                                slot.node,
+                                std::span<const double>{xi.data(), xi.size()});
+            }
+            const double factor =
+                density_ * bulk_weight_scales[gp] * w * Jdet;
+            for (Eigen::Index i = 0; i < n; ++i) {
+                const auto ci = dof_slots_[static_cast<std::size_t>(i)].component;
+                for (Eigen::Index j = 0; j < n; ++j) {
+                    if (dof_slots_[static_cast<std::size_t>(j)].component != ci) {
+                        continue;
+                    }
+                    M_e(i, j) += factor * psi[i] * psi[j];
+                }
+            }
+        }
+        return M_e;
+    }
+
+    void inject_mass(Mat M)
+    {
+        const auto M_e = compute_consistent_mass_matrix();
+        if (M_e.size() == 0 || M_e.isZero()) {
+            return;
+        }
+        const Eigen::Matrix<double,
+                            Eigen::Dynamic,
+                            Eigen::Dynamic,
+                            Eigen::RowMajor>
+            M_row_major = M_e;
+        MatSetValuesLocal(
+            M,
+            static_cast<PetscInt>(dof_indices_.size()),
+            dof_indices_.data(),
+            static_cast<PetscInt>(dof_indices_.size()),
+            dof_indices_.data(),
+            M_row_major.data(),
             ADD_VALUES);
     }
 
