@@ -67,7 +67,12 @@ struct ReducedRCManagedXfemLocalModelAdapterOptions {
         tip_drift_top_face,
         section_kinematics_only,
         macro_shear_compliance,
-        macro_resultant_compliance
+        macro_resultant_compliance,
+        //  Ablation cell: only the flexural conjugate channel is
+        //  compliance-controlled; every other channel stays kinematic as in
+        //  section_kinematics_only.  Isolates the contribution of the
+        //  (kappa_y, M_y) pair to the return-moment closure.
+        moment_y_compliance_only
     };
 
     double concrete_elastic_modulus_mpa{30000.0};
@@ -120,6 +125,8 @@ using ReducedRCManagedXfemLocalVTKSnapshot = LocalModelVTKSnapshot;
             return "macro_shear_compliance";
         case DownscalingMode::macro_resultant_compliance:
             return "macro_resultant_compliance";
+        case DownscalingMode::moment_y_compliance_only:
+            return "moment_y_compliance_only";
     }
     return "unknown_reduced_rc_managed_xfem_downscaling_mode";
 }
@@ -407,6 +414,12 @@ public:
                 effective_crack_z_over_l_ = crack_ratio;
                 const double crack_z =
                     crack_ratio * patch_.characteristic_length_m;
+                // In pure `automatic` mode this seed plane stays inactive: it
+                // holds the geometry the model is built around while the patch
+                // waits for the strain-driven onset.  It cuts no element and
+                // therefore enriches no node, so it must be dropped from the
+                // plane list as soon as a real plane activates — see
+                // drop_inactive_seed_planes_().
                 ReducedRCManagedLocalCrackPlaneSpec implicit{};
                 implicit.point = {0.0, 0.0, crack_z};
                 implicit.normal = {0.0, 0.0, 1.0};
@@ -659,6 +672,16 @@ public:
     [[nodiscard]] UpscalingResult homogenized_section_response() const
     {
         return last_response_;
+    }
+
+    //  Per-sample (unfiltered) response of the last accepted local step.
+    //  homogenized_section_response() may return the peak-envelope filtered
+    //  value when report_peak_envelope_response is on; audits that trace the
+    //  return-moment trajectory sample by sample read this one instead.
+    [[nodiscard]] const UpscalingResult&
+    current_section_response() const noexcept
+    {
+        return current_response_;
     }
 
     [[nodiscard]] std::size_t initialization_count() const noexcept
@@ -1832,6 +1855,27 @@ private:
         return next;
     }
 
+    //  Remove inactive seed planes once a real plane takes over.
+    //
+    //  An inactive plane cuts no element (is_cut_by_plane_ rejects it), so it
+    //  enriches no node — yet every enriched node is sized for the TOTAL plane
+    //  count (3 + 3*P DOFs, ShiftedHeavisideSolidElement::set_num_dof_in_nodes)
+    //  while only the planes that actually enrich the node are ever assembled
+    //  (collect_dof_indices_).  Keeping an inactive plane in the list past the
+    //  first activation therefore allocates a 3-DOF block per enriched node
+    //  that no element ever touches, leaving identically-zero rows and columns
+    //  in the Jacobian and making every subsequent local solve fail.
+    [[nodiscard]] static std::vector<ReducedRCManagedLocalCrackPlaneSpec>
+    drop_inactive_seed_planes_(
+        const std::vector<ReducedRCManagedLocalCrackPlaneSpec>& planes)
+    {
+        std::vector<ReducedRCManagedLocalCrackPlaneSpec> kept;
+        kept.reserve(planes.size());
+        std::ranges::copy_if(planes, std::back_inserter(kept),
+                             [](const auto& plane) { return plane.active; });
+        return kept;
+    }
+
     [[nodiscard]] bool is_duplicate_auto_plane_(
         const Eigen::Vector3d& point,
         const Eigen::Vector3d& normal) const noexcept
@@ -2074,7 +2118,7 @@ private:
         plane.criterion_value = best.principal_strain;
         plane.active = true;
 
-        auto new_planes = patch_.crack_planes;
+        auto new_planes = drop_inactive_seed_planes_(patch_.crack_planes);
         new_planes.push_back(plane);
         if (rebuild_model_with_planes_preserving_state_(std::move(new_planes))) {
             const auto new_index = plane_index_by_id_(
@@ -2199,6 +2243,7 @@ private:
             case DownscalingMode::tip_drift_top_face:
                 return sample.imposed_top_translation_m.x();
             case DownscalingMode::section_kinematics_only:
+            case DownscalingMode::moment_y_compliance_only:
                 return 0.0;
             case DownscalingMode::macro_resultant_compliance:
             case DownscalingMode::macro_shear_compliance: {
@@ -2226,7 +2271,9 @@ private:
         using DownscalingMode =
             ReducedRCManagedXfemLocalModelAdapterOptions::DownscalingMode;
         if (options_.downscaling_mode !=
-            DownscalingMode::macro_resultant_compliance) {
+                DownscalingMode::macro_resultant_compliance &&
+            options_.downscaling_mode !=
+                DownscalingMode::moment_y_compliance_only) {
             return sample.curvature_y;
         }
 

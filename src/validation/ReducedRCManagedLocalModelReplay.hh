@@ -21,6 +21,7 @@
 // =============================================================================
 
 #include <algorithm>
+#include <functional>
 #include <array>
 #include <cmath>
 #include <concepts>
@@ -259,6 +260,14 @@ struct ReducedRCManagedLocalReplaySettings {
     MaterialHistorySeedPolicy material_history_seed_policy{
         MaterialHistorySeedPolicy::SeedThenReplayIncrement};
     bool build_macro_material_history_packet{true};
+    //  Optional observer invoked after every accepted local step with the
+    //  sample index, the boundary sample that was imposed, the step result and
+    //  the per-sample (unfiltered) upscaled response.  Used by downscaling
+    //  audits to trace the return-moment trajectory; empty by default.
+    std::function<void(std::size_t,
+                       const ReducedRCManagedLocalBoundarySample&,
+                       const ReducedRCManagedLocalStepResult&,
+                       const UpscalingResult&)> on_accepted_step{};
 };
 
 struct ReducedRCManagedLocalReplayResult {
@@ -439,6 +448,15 @@ run_reduced_rc_managed_local_model_replay(
         }
 
         ++result.accepted_step_count;
+        if (settings.on_accepted_step) {
+            if constexpr (requires { adapter.current_section_response(); }) {
+                settings.on_accepted_step(
+                    i, boundary, step, adapter.current_section_response());
+            } else {
+                settings.on_accepted_step(
+                    i, boundary, step, adapter.homogenized_section_response());
+            }
+        }
         result.total_nonlinear_iterations += step.nonlinear_iterations;
         result.total_elapsed_seconds +=
             std::isfinite(step.elapsed_seconds) ? step.elapsed_seconds : 0.0;
