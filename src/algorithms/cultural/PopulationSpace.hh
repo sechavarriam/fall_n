@@ -111,6 +111,37 @@ struct GeneticRecombinationModel {
     }
 };
 
+// -----------------------------------------------------------------------------
+//  Baseline model for the mandatory comparison of the facilitator programme.
+//  The proposal keeps only the arity of an existing individual and the
+//  variation operator overwrites every trait with a uniform draw from the box,
+//  so the search carries no memory of the population.
+//
+//  Paired with influence_probability = 0 the outer loop degenerates to random
+//  search at EXACTLY the budget of a cultural run, because the initial sample,
+//  the elitist slot and the number of evaluations per generation are shared by
+//  construction. With a non-zero influence probability the belief space would
+//  steer part of the offspring and the run would no longer be a baseline, so
+//  the caller is responsible for zeroing it.
+struct UniformRandomModel {
+    template <class Rng>
+    [[nodiscard]] std::vector<double> propose(std::span<const Individual> pop,
+                                              Rng& rng) const {
+        std::uniform_int_distribution<std::size_t> pick(0, pop.size() - 1);
+        return pop[pick(rng)].traits;   // only its size survives vary()
+    }
+
+    template <class Rng, class Space>
+    void vary(std::span<double> t, Rng& rng, const Space& space) const {
+        for (std::size_t i = 0; i < t.size(); ++i) {
+            const double lo = space.lower(i);
+            const double hi = space.upper(i);
+            std::uniform_real_distribution<double> draw(lo, hi);
+            t[i] = (hi > lo) ? draw(rng) : lo;
+        }
+    }
+};
+
 }  // namespace fall_n::algorithms::cultural
 
 #endif  // FALL_N_ALGORITHMS_CULTURAL_POPULATION_SPACE_HH

@@ -25,6 +25,7 @@ using fall_n::algorithms::cultural::DomainKnowledge;
 using fall_n::algorithms::cultural::EvolutionaryProgrammingModel;
 using fall_n::algorithms::cultural::GeneticRecombinationModel;
 using fall_n::algorithms::cultural::HistoryKnowledge;
+using fall_n::algorithms::cultural::UniformRandomModel;
 using fall_n::algorithms::cultural::NormativeKnowledge;
 using fall_n::algorithms::cultural::SituationalKnowledge;
 using fall_n::algorithms::cultural::TopographicKnowledge;
@@ -49,6 +50,9 @@ static_assert(PopulationModel<EvolutionaryProgrammingModel, BoundedSearchSpace,
 static_assert(PopulationModel<GeneticRecombinationModel, BoundedSearchSpace,
                               std::mt19937_64>,
               "GeneticRecombinationModel must model PopulationModel");
+static_assert(PopulationModel<UniformRandomModel, BoundedSearchSpace,
+                              std::mt19937_64>,
+              "UniformRandomModel must model PopulationModel");
 
 int g_failed = 0;
 void check(bool ok, const char* what) {
@@ -201,6 +205,51 @@ int main() {
         for (std::size_t i = 0; same && i < a.best.traits.size(); ++i)
             same = same && (a.best.traits[i] == b.best.traits[i]);
         check(same, "bit-identical result across runs with the same seed");
+    }
+
+    // --- Uniform random model: the baseline of CAMP-F6.1 --------------------
+    //  Three properties matter for the comparison the facilitator paper makes.
+    //  The model must satisfy the same contract as the other two, it must stay
+    //  inside the box, and with the belief space switched off it must be a
+    //  WEAKER searcher than evolutionary programming on a smooth problem. The
+    //  third is what makes it a baseline instead of a rival.
+    {
+        CulturalConfig cfg;
+        cfg.population_size = 20;
+        cfg.max_generations = 60;
+        cfg.seed = 4242;
+
+        //  Random search needs the belief space silent, otherwise part of the
+        //  offspring is steered and the run is no longer a baseline.
+        CulturalConfig rnd_cfg = cfg;
+        rnd_cfg.influence_probability = 0.0;
+        const CulturalResult rnd =
+            CA(box(5, -5.0, 5.0), rnd_cfg).maximize(sphere,
+                                                    UniformRandomModel{});
+        const CulturalResult ep = CA(box(5, -5.0, 5.0), cfg).maximize(sphere);
+
+        std::printf("sphere5D     best=%.6g  (uniform random model)\n",
+                    rnd.best.fitness);
+        check(within(rnd.best.traits, -5.0, 5.0),
+              "random-model best inside box");
+        check(rnd.best.fitness < ep.best.fitness,
+              "uniform random search is weaker than EP on sphere5D");
+
+        //  Equal budget by construction: same population and generations give
+        //  the same evaluation count whatever the model, which is what lets
+        //  the campaign compare fitness without normalising cost.
+        check(rnd.generations == ep.generations,
+              "random and EP consume the same number of generations");
+
+        //  Determinism, same requirement as the other two models.
+        auto run_rnd = [&] {
+            return CA(box(4, -3.0, 3.0), rnd_cfg).maximize(sphere,
+                                                           UniformRandomModel{});
+        };
+        const CulturalResult a = run_rnd();
+        const CulturalResult b = run_rnd();
+        check(a.best.fitness == b.best.fitness,
+              "random model is bit-identical across runs with the same seed");
     }
 
     std::printf("%s (%d failure%s)\n", g_failed ? "TEST FAILED" : "TEST PASSED",

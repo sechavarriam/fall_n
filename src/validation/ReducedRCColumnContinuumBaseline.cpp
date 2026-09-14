@@ -11,6 +11,7 @@
 #include "src/algorithms/cultural/CulturalAlgorithm.hh"
 #include "src/algorithms/cultural/KnowledgeSources.hh"
 #include "src/algorithms/optimization/BoundedSearchSpace.hh"
+#include "src/algorithms/optimization/CmaEsOptimizer.hh"
 #include "src/domain/Domain.hh"
 #include "src/elements/ContinuumElement.hh"
 #include "src/elements/ElementPolicy.hh"
@@ -40,6 +41,8 @@
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
+#include <map>       // punto de control del CA: cache de evaluaciones
+#include <sstream>   // huella de configuracion de esa cache
 #include <format>
 #include <cstdio>
 #include <cstdlib>
@@ -372,7 +375,7 @@ advance_control_trace(
         ReducedRCColumnContinuumRebarLayoutMode::structural_matched_eight_bar) {
         const auto rc_spec = to_rc_column_section_spec(spec);
         const auto area = rc_column_longitudinal_bar_area(rc_spec);
-        const auto positions = rc_column_longitudinal_bar_positions(rc_spec);
+        const auto positions = rc_column_longitudinal_bar_layout(rc_spec);
 
         RebarSpec rebar{};
         rebar.bars.reserve(positions.size());
@@ -4910,7 +4913,22 @@ run_reduced_rc_column_continuum_case_result_impl(
             //  rasgos (traits) del solver (los parámetros materiales
             //  latcheados en static const solo admiten barrido por proceso
             //  externo).
-            auto run_ca_replay = [&]() {
+            //
+            //  El tipo de retorno va ESCRITO (-> void) a proposito. Con `auto`
+            //  deducido, cualquier `return <valor>;` que se anada mas abajo
+            //  --por ejemplo para abortar la corrida ante una env invalida--
+            //  redefine en silencio el tipo del lambda a ese valor, y entonces
+            //  el camino NORMAL, que termina cayendo por el final del cuerpo,
+            //  pasa a ser "control reaches end of non-void function": undefined
+            //  behaviour. GCC -O3 no emite `ret` en ese caso y la ejecucion se
+            //  cuela en el bloque siguiente, que aqui es el propio prologo del
+            //  CA: el replay se re-entra sin fin con la configuracion leida de
+            //  registros sucios (pop/gen cambiados, seed = 2^63). Con el tipo
+            //  escrito, ese mismo `return <valor>;` es un ERROR de compilacion
+            //  en la linea que lo introduce, que es donde se ve.
+            //  Para abortar desde aqui se usa std::exit(2), como hace mas
+            //  abajo el ramal de KOBATHE_CA_POPMODEL invalido.
+            auto run_ca_replay = [&]() -> void {
                 const int ca_pop =
                     static_cast<int>(envd("KOBATHE_CA_POP", 8.0));
                 const int ca_gen =
@@ -4940,6 +4958,19 @@ run_reduced_rc_column_continuum_case_result_impl(
                              env_ref_ca, ca_vtarget, ca_wzz);
 
                 int n_eval = 0;
+                //  Diagnosticos de la ULTIMA evaluacion calculada. El punto
+                //  de control los guarda junto a la aptitud para que una
+                //  corrida reanudada pueda reimprimir la linea completa en
+                //  vez de la linea CACHED, que no lleva conv/peak/iters/zz.
+                struct CaEvalDiag {
+                    int conv = 0;
+                    int window = 0;
+                    double peak = 0.0;
+                    long iters = 0;
+                    int zz_flips = 0;
+                    int zz_segs = 0;
+                    bool valid = false;
+                } ca_diag;
                 auto window_fitness =
                     [&](std::span<const double> g) -> double {
                     //  Decodifica los rasgos:
@@ -5119,6 +5150,19 @@ run_reduced_rc_column_continuum_case_result_impl(
                                static_cast<double>(zz_segs);
                     }
                     ++n_eval;
+                    //  Se publican los diagnosticos del candidato recien
+                    //  evaluado para que el punto de control los persista.
+                    //  Antes solo viajaban al log, asi que una corrida
+                    //  reanudada los perdia y su denominador de catastroficas
+                    //  dejaba de ser el presupuesto (8/51, 10/45, 23/115 y
+                    //  24/117 en la campana F6).
+                    ca_diag = {.conv = n_conv,
+                               .window = ca_m,
+                               .peak = peak,
+                               .iters = iters_sum,
+                               .zz_flips = zz_flips,
+                               .zz_segs = zz_segs,
+                               .valid = true};
                     std::fprintf(stderr,
                                  "[ca] eval=%d conv=%d/%d peak=%.4f "
                                  "iters=%ld zz=%d/%d fit=%.6f\n",
@@ -5144,6 +5188,45 @@ run_reduced_rc_column_continuum_case_result_impl(
                                           1.0, 1.0};
                 std::vector<double> ca_hi{0.0, 10.0, 0.90, 30.0, 8.0, -3.0,
                                           6.0, 5.0};
+                //  KOBATHE_CA_FLOOR_HI mueve el TOPE del rasgo g5, que es
+                //  log10(accept_floor). El default -3.0 es el de todas las
+                //  campanas del registro y no se toca.
+                //
+                //  Existe para un control concreto. Los seis brazos
+                //  informados de la campana F6 terminan exactamente en el
+                //  tope, y de ahi sale la lectura de que la busqueda persigue
+                //  la regla de medicion de su propia recompensa. La objecion
+                //  inmediata es que eso puede ser una propiedad de la CAJA y
+                //  no de la busqueda: si el optimo verdadero esta fuera del
+                //  intervalo, pegarse al borde es lo que hace cualquier
+                //  optimizador competente. Ensanchando el tope la pregunta se
+                //  responde con un experimento (CAMP-F6.5) en vez de con un
+                //  argumento.
+                //
+                //  El aborto es std::exit y NO un return. Este cuerpo vive
+                //  dentro de run_ca_replay, que devuelve void, y un return
+                //  con valor aqui es un error de compilacion desde que el
+                //  tipo de retorno se escribe explicito. Ver la nota de
+                //  run_ca_replay sobre por que eso importa.
+                const double ca_floor_hi =
+                    envd("KOBATHE_CA_FLOOR_HI", ca_hi[5]);
+                if (ca_floor_hi != ca_hi[5]) {
+                    if (ca_floor_hi <= ca_lo[5]) {
+                        std::fprintf(stderr,
+                                     "[ca] ERROR: KOBATHE_CA_FLOOR_HI=%.3f no "
+                                     "supera el piso inferior %.3f\n",
+                                     ca_floor_hi, ca_lo[5]);
+                        std::exit(2);
+                    }
+                    std::fprintf(stderr,
+                                 "[ca] AVISO: tope del rasgo g5 movido de "
+                                 "%.3f a %.3f (piso de aceptacion hasta "
+                                 "%.3e MN). Esta corrida NO es comparable "
+                                 "con las de la caja por defecto.\n",
+                                 ca_hi[5], ca_floor_hi,
+                                 std::pow(10.0, ca_floor_hi));
+                    ca_hi[5] = ca_floor_hi;
+                }
                 if (ca_switch_gene) {
                     ca_lo.push_back(0.0);
                     ca_hi.push_back(60.0);
@@ -5164,7 +5247,320 @@ run_reduced_rc_column_continuum_case_result_impl(
                 //  historica (normativa + situacional) bit a bit.
                 const int ca_sources =
                     static_cast<int>(envd("KOBATHE_CA_SOURCES", 2.0));
-                const auto ca_res = [&] {
+                //  KOBATHE_CA_POPMODEL selecciona el modelo de espacio de
+                //  población: "ep" (default, programación evolutiva, la
+                //  configuración histórica bit a bit), "ga" (recombinación
+                //  BLX-alfa) y "random" (muestreo uniforme de la caja).  Los
+                //  dos últimos son los baselines obligatorios del paper del
+                //  facilitador (CAMP-F6.1 y CAMP-F6.2) y corren sobre el mismo
+                //  arnés de réplica, con el mismo presupuesto de evaluaciones.
+                //  El baseline aleatorio APAGA la influencia del belief space,
+                //  porque con ella el muestreo dejaría de ser aleatorio; se
+                //  registra en el log para que la corrida sea legible.
+                const std::string ca_popmodel = [] {
+                    const char* v = std::getenv("KOBATHE_CA_POPMODEL");
+                    return std::string((v != nullptr && v[0] != '\0') ? v : "ep");
+                }();
+                //  KOBATHE_CA_INFLUENCE se lee para TODOS los modelos de
+                //  población, no solo para "ga".  Antes el ramal "ep" ignoraba
+                //  la variable en silencio y se quedaba con el 0.6 por defecto
+                //  de CulturalConfig, de modo que sustrato (EP frente a BLX) y
+                //  espacio de creencias (0.6 frente a 0.0) cambiaban JUNTOS en
+                //  toda comparación y ningún brazo aislaba el efecto del belief
+                //  space.  Con la lectura uniforme el diseño factorial
+                //  {ep, ga} x {0.0, 0.6} queda al alcance de una corrida.
+                //
+                //  Los defaults POR MODELO se preservan exactamente: "ep" toma
+                //  el default de CulturalConfig (0.6), "ga" y "random" toman
+                //  0.0.  Ninguno de los nueve brazos de la campaña F6 exportaba
+                //  la variable, así que relanzarlos los reproduce bit a bit.
+                //  KOBATHE_CA_POPMODEL=cmaes NO es un modelo de poblacion: es
+                //  un buscador con flujo de control propio (CMA-ES, ver
+                //  src/algorithms/optimization/CmaEsOptimizer.hh) que comparte
+                //  objetivo, caja, semilla, muestra inicial y presupuesto con
+                //  el CA pero no pasa por CulturalAlgorithm::maximize. Existe
+                //  para que el agnosticismo al buscador se pruebe contra algo
+                //  que no comparte lazo, y no solo contra tres politicas del
+                //  mismo lazo. No usa el belief space, de modo que su
+                //  influencia se fija en 0 y se registra asi en el log y en la
+                //  huella de la cache.
+                const bool ca_is_cmaes = (ca_popmodel == "cmaes");
+                if (ca_popmodel != "ep" && ca_popmodel != "ga" &&
+                    ca_popmodel != "random" && !ca_is_cmaes) {
+                    //  Antes un valor desconocido caia en silencio al ramal
+                    //  "ep" y la campana entera salia mal etiquetada.
+                    std::fprintf(stderr,
+                                 "[ca] ERROR: KOBATHE_CA_POPMODEL='%s' no "
+                                 "existe (ep|ga|random|cmaes)\n",
+                                 ca_popmodel.c_str());
+                    std::exit(2);
+                }
+                const double ca_infl_default =
+                    (ca_popmodel == "ga" || ca_popmodel == "random" ||
+                     ca_is_cmaes)
+                        ? 0.0
+                        : cacfg.influence_probability;
+                const double ca_infl_req =
+                    envd("KOBATHE_CA_INFLUENCE", ca_infl_default);
+                if (ca_is_cmaes && ca_infl_req != 0.0) {
+                    std::fprintf(stderr,
+                                 "[ca] AVISO: KOBATHE_CA_INFLUENCE=%.3f se "
+                                 "IGNORA con popmodel=cmaes; el brazo CMA-ES "
+                                 "no usa el belief space\n",
+                                 ca_infl_req);
+                    cacfg.influence_probability = 0.0;
+                } else if (ca_popmodel == "random" && ca_infl_req != 0.0) {
+                    //  El baseline aleatorio EXIGE influencia nula: con ella el
+                    //  muestreo dejaría de ser aleatorio.  Se rechaza en voz
+                    //  alta en el log en vez de ignorarse en silencio.
+                    std::fprintf(stderr,
+                                 "[ca] AVISO: KOBATHE_CA_INFLUENCE=%.3f se "
+                                 "IGNORA con popmodel=random; el baseline "
+                                 "aleatorio exige influence=0.000\n",
+                                 ca_infl_req);
+                    cacfg.influence_probability = 0.0;
+                } else {
+                    cacfg.influence_probability = ca_infl_req;
+                }
+                const alg::cultural::GeneticRecombinationModel ca_ga_model{
+                    .sigma_fraction = envd("KOBATHE_CA_GA_SIGMA", 0.05),
+                    .blend_alpha    = envd("KOBATHE_CA_GA_ALPHA", 0.5)};
+                //  Paso inicial del CMA-ES como fraccion del lado de la caja
+                //  NORMALIZADA. 0.3 es el default de la literatura (Hansen) y
+                //  se deja intacto a proposito: el brazo nuevo corre con sus
+                //  ajustes publicados, no con ajustes escogidos sobre este
+                //  problema, que es lo que haria incomparable la comparacion.
+                const double ca_cma_sigma0 = envd("KOBATHE_CA_CMA_SIGMA0", 0.3);
+                std::fprintf(stderr,
+                             "[ca] popmodel=%s sources=%d pop=%d gen=%d "
+                             "influence=%.3f seed=%llu\n",
+                             ca_popmodel.c_str(), ca_sources, ca_pop, ca_gen,
+                             cacfg.influence_probability,
+                             static_cast<unsigned long long>(cacfg.seed));
+                if (ca_is_cmaes) {
+                    //  Linea aparte: asi la traza de ep/ga/random queda
+                    //  byte a byte como estaba.
+                    std::fprintf(stderr,
+                                 "[ca] cmaes lambda=%d mu=%d sigma0=%.3f "
+                                 "presupuesto=%d\n",
+                                 ca_pop - 1, (ca_pop - 1) / 2, ca_cma_sigma0,
+                                 ca_pop + ca_gen * (ca_pop - 1));
+                }
+                //  ── Punto de control del CA por memoizacion ──────────────
+                //  Una campana de 118 evaluaciones dura horas o dias, y un
+                //  reinicio del equipo la perdia entera (K0/K0b el 2026-09-03,
+                //  las cinco de F6 el 2026-09-09). El lazo cultural es
+                //  DETERMINISTA dada la semilla, asi que al relanzar propone
+                //  exactamente la misma secuencia de genomas. Basta entonces
+                //  con persistir cada par (genoma -> aptitud) segun se calcula
+                //  y servir de disco los que ya estan: la corrida reanudada
+                //  atraviesa en segundos lo ya hecho y sigue donde murio.
+                //
+                //  La cache SOLO es valida si el paisaje de aptitud y la
+                //  secuencia de candidatos son los mismos, asi que la primera
+                //  linea del fichero es una huella de la configuracion y una
+                //  huella distinta invalida el fichero entero. Nunca se
+                //  mezclan evaluaciones de dos configuraciones.
+                const std::string ca_cache_path = out_dir + "/ca_eval_cache.csv";
+                std::ostringstream ca_fp;
+                ca_fp << "v1"
+                      << " seed=" << cacfg.seed
+                      << " pop=" << ca_pop << " gen=" << ca_gen
+                      << " topfrac=" << ca_topfrac
+                      << " infl=" << cacfg.influence_probability
+                      << " popmodel=" << ca_popmodel
+                      << " sources=" << ca_sources
+                      << " window=" << ca_k0 << ':' << ca_m
+                      << " genes=" << ca_lo.size()
+                      << " vtarget=" << ca_vtarget << " wzz=" << ca_wzz
+                      << " mu0=" << lmreg.mu0 << " grow=" << lmreg.grow
+                      << " drop=" << lmreg.drop
+                      << " maxit=" << lmcfg.max_newton
+                      << " atol=" << lmcfg.tol_abs
+                      << " mumaxfrac=" << lmcfg.mu_max_frac;
+                //  El paso inicial del CMA-ES cambia la sucesion de candidatos,
+                //  asi que entra en la huella. Se anade SOLO en ese ramal para
+                //  que las caches ya escritas de ep/ga/random sigan siendo
+                //  validas byte a byte y las campanas a medias se reanuden.
+                if (ca_is_cmaes) { ca_fp << " cmasigma0=" << ca_cma_sigma0; }
+                //  Igual con el tope del piso: cambia la CAJA, asi que cambia
+                //  el paisaje y la sucesion de candidatos. Se anade solo si se
+                //  movio, por la misma razon.
+                if (ca_hi[5] != -3.0) { ca_fp << " floorhi=" << ca_hi[5]; }
+                //  El BINARIO entra en la huella. La guarda de contaminacion
+                //  protegia contra otra configuracion pero no contra otro
+                //  codigo, y el 2026-09-12 quedo medido lo que eso cuesta: la
+                //  misma configuracion y la misma semilla pasaron de 0/118 a
+                //  21/118 excursiones entre dos binarios. Con el sello, una
+                //  corrida reanudada con un binario distinto descarta la cache
+                //  en vez de mezclar evaluaciones de dos codigos. Se reanuda
+                //  con el MISMO binario estampado, que es la regla de campana.
+                {
+#ifdef FALL_N_BUILD_ID
+                    std::string ca_build = std::string(FALL_N_BUILD_ID) + "@" +
+                                           __DATE__ + "_" + __TIME__;
+#else
+                    std::string ca_build =
+                        std::string("unknown@") + __DATE__ + "_" + __TIME__;
+#endif
+                    for (char& ch : ca_build) { if (ch == ' ') ch = '_'; }
+                    ca_fp << " build=" << ca_build;
+                }
+                const std::string ca_fingerprint = ca_fp.str();
+
+                auto ca_key = [](std::span<const double> g) {
+                    std::ostringstream k;
+                    k << std::setprecision(17) << std::scientific;
+                    for (const double v : g) { k << v << ';'; }
+                    return k.str();
+                };
+
+                std::map<std::string, double> ca_cache;
+                if (std::ifstream in{ca_cache_path}; in) {
+                    std::string head;
+                    std::getline(in, head);
+                    if (head == ca_fingerprint) {
+                        std::string line;
+                        while (std::getline(in, line)) {
+                            const auto tab = line.find('\t');
+                            if (tab == std::string::npos) { continue; }
+                            try {
+                                ca_cache.emplace(
+                                    line.substr(tab + 1),
+                                    std::stod(line.substr(0, tab)));
+                            } catch (const std::exception&) { continue; }
+                        }
+                        std::fprintf(stderr,
+                                     "[ca] cache: %zu evaluaciones reutilizables"
+                                     " de %s\n",
+                                     ca_cache.size(), ca_cache_path.c_str());
+                    } else {
+                        std::fprintf(stderr,
+                                     "[ca] cache DESCARTADA: la huella del "
+                                     "fichero no coincide con esta corrida\n");
+                    }
+                }
+                std::ofstream ca_cache_out;
+                if (ca_cache.empty()) {
+                    ca_cache_out.open(ca_cache_path, std::ios::trunc);
+                    ca_cache_out << ca_fingerprint << '\n';
+                } else {
+                    ca_cache_out.open(ca_cache_path, std::ios::app);
+                }
+                ca_cache_out << std::setprecision(17) << std::scientific;
+
+                //  Fichero LATERAL de diagnosticos, con la misma clave de
+                //  genoma que la cache. Se mantiene aparte para que las
+                //  caches ya escritas en disco sigan siendo validas byte a
+                //  byte y una campana a medias se pueda reanudar sin
+                //  perderlas. Una cache sin lateral se reanuda como antes,
+                //  con lineas CACHED sin diagnostico.
+                const std::string ca_diag_path = out_dir + "/ca_eval_diag.csv";
+                std::map<std::string, std::string> ca_diag_cache;
+                if (std::ifstream in{ca_diag_path}; in) {
+                    std::string head;
+                    std::getline(in, head);
+                    if (head == ca_fingerprint) {
+                        std::string line;
+                        while (std::getline(in, line)) {
+                            const auto tab = line.find('\t');
+                            if (tab == std::string::npos) { continue; }
+                            ca_diag_cache.emplace(line.substr(tab + 1),
+                                                  line.substr(0, tab));
+                        }
+                    }
+                }
+                std::ofstream ca_diag_out;
+                if (ca_diag_cache.empty()) {
+                    ca_diag_out.open(ca_diag_path, std::ios::trunc);
+                    ca_diag_out << ca_fingerprint << '\n';
+                } else {
+                    ca_diag_out.open(ca_diag_path, std::ios::app);
+                }
+
+                auto window_fitness_ckpt =
+                    [&](std::span<const double> g) -> double {
+                    const std::string key = ca_key(g);
+                    if (const auto it = ca_cache.find(key);
+                        it != ca_cache.end()) {
+                        ++n_eval;
+                        if (const auto dit = ca_diag_cache.find(key);
+                            dit != ca_diag_cache.end()) {
+                            //  Con el lateral la linea reanudada es
+                            //  indistinguible de la original salvo por la
+                            //  marca CACHED, asi que el denominador de
+                            //  cualquier estadistica sigue siendo el
+                            //  presupuesto completo.
+                            std::fprintf(stderr,
+                                         "[ca] eval=%d %s fit=%.6f CACHED\n",
+                                         n_eval, dit->second.c_str(),
+                                         it->second);
+                        } else {
+                            std::fprintf(stderr,
+                                         "[ca] eval=%d CACHED fit=%.6f\n",
+                                         n_eval, it->second);
+                        }
+                        return it->second;
+                    }
+                    ca_diag.valid = false;
+                    const double fit = window_fitness(g);
+                    ca_cache.emplace(key, fit);
+                    //  Se escribe y se vacia en cada evaluacion: lo que
+                    //  sobrevive a un corte es lo que ya esta en disco.
+                    ca_cache_out << fit << '\t' << key << '\n';
+                    ca_cache_out.flush();
+                    if (ca_diag.valid) {
+                        char buf[256];
+                        std::snprintf(buf, sizeof(buf),
+                                      "conv=%d/%d peak=%.4f iters=%ld "
+                                      "zz=%d/%d",
+                                      ca_diag.conv, ca_diag.window,
+                                      ca_diag.peak, ca_diag.iters,
+                                      ca_diag.zz_flips, ca_diag.zz_segs);
+                        ca_diag_cache.emplace(key, buf);
+                        ca_diag_out << buf << '\t' << key << '\n';
+                        ca_diag_out.flush();
+                    }
+                    return fit;
+                };
+
+                const auto ca_res = [&]() -> alg::cultural::CulturalResult {
+                    //  Brazo CMA-ES: lazo propio, mismo objetivo memoizado,
+                    //  misma caja, misma semilla, misma muestra inicial y
+                    //  mismo presupuesto pop + gen*(pop-1). El registro se
+                    //  traduce al del CA para reutilizar toda la persistencia
+                    //  de abajo sin tocarla.
+                    if (ca_is_cmaes) {
+                        alg::CmaEsConfig cmacfg;
+                        cmacfg.initial_sample    = cacfg.population_size;
+                        cmacfg.max_generations   = cacfg.max_generations;
+                        cmacfg.lambda            = 0;   // => pop - 1
+                        cmacfg.sigma0_frac       = ca_cma_sigma0;
+                        cmacfg.seed              = cacfg.seed;
+                        cmacfg.stall_generations = cacfg.stall_generations;
+                        cmacfg.target_fitness    = cacfg.target_fitness;
+                        auto r = alg::cma_es_maximize(space, cmacfg,
+                                                      window_fitness_ckpt);
+                        alg::cultural::CulturalResult out;
+                        out.best = alg::cultural::Individual{
+                            std::move(r.best_traits), r.best_fitness};
+                        out.generations          = r.generations;
+                        out.best_fitness_history = std::move(r.best_fitness_history);
+                        out.mean_fitness_history = std::move(r.mean_fitness_history);
+                        out.best_traits_history  = std::move(r.best_traits_history);
+                        return out;
+                    }
+                    auto drive = [&](auto& algo) {
+                        if (ca_popmodel == "ga") {
+                            return algo.maximize(window_fitness_ckpt, ca_ga_model);
+                        }
+                        if (ca_popmodel == "random") {
+                            return algo.maximize(
+                                window_fitness_ckpt,
+                                alg::cultural::UniformRandomModel{});
+                        }
+                        return algo.maximize(window_fitness_ckpt);
+                    };
                     if (ca_sources >= 5) {
                         alg::cultural::CulturalAlgorithm<
                             alg::BoundedSearchSpace,
@@ -5174,14 +5570,14 @@ run_reduced_rc_column_continuum_case_result_impl(
                             alg::cultural::HistoryKnowledge,
                             alg::cultural::TopographicKnowledge>
                             ca5(space, cacfg);
-                        return ca5.maximize(window_fitness);
+                        return drive(ca5);
                     }
                     alg::cultural::CulturalAlgorithm<
                         alg::BoundedSearchSpace,
                         alg::cultural::NormativeKnowledge,
                         alg::cultural::SituationalKnowledge>
                         ca(space, cacfg);
-                    return ca.maximize(window_fitness);
+                    return drive(ca);
                 }();
 
                 //  Persistencia: historia por generación y mejor genoma con

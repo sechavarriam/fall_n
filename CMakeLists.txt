@@ -634,6 +634,10 @@ fall_n_add_test(TARGET fall_n_test_algorithms_cultural_algorithm
     NAME algorithms_cultural_algorithm  SOURCE tests/test_algorithms_cultural_algorithm.cpp
     LIBS NONE  LABEL unit)
 
+fall_n_add_test(TARGET fall_n_test_algorithms_cmaes
+    NAME algorithms_cmaes  SOURCE tests/test_algorithms_cmaes.cpp
+    LIBS NONE  LABEL unit)
+
 fall_n_add_test(TARGET fall_n_test_regularized_newton_deflation
     NAME regularized_newton_deflation  SOURCE tests/test_regularized_newton_deflation.cpp
     LIBS CORE  LABEL unit)
