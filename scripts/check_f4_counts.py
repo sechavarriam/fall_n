@@ -41,7 +41,7 @@ CLAIMS = {
     "headers con concept": 55,
     "static_assert en src/ y tests/ (sin comentarios)": 705,
     "drivers main_*.cpp en la raiz": 26,
-    "scripts *.py en scripts/": 166,
+    "scripts *.py en scripts/": 164,
     "casos registrados en ctest": 149,
     "casos unit": 122,
 }
