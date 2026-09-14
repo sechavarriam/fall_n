@@ -10,7 +10,8 @@ namespace fall_n::fracture {
 enum class CrackShearTransferLawKind {
     constant_residual,
     opening_exponential,
-    compression_gated_opening
+    compression_gated_opening,
+    stirrup_informed
 };
 
 [[nodiscard]] constexpr std::string_view
@@ -23,6 +24,8 @@ to_string(CrackShearTransferLawKind kind) noexcept
             return "opening_exponential";
         case CrackShearTransferLawKind::compression_gated_opening:
             return "compression_gated_opening";
+        case CrackShearTransferLawKind::stirrup_informed:
+            return "stirrup_informed";
     }
     return "unknown_crack_shear_transfer_law";
 }
@@ -36,6 +39,21 @@ struct CrackShearTransferLawParameters {
     double closure_shear_gain{1.0};
     double max_closed_ratio{1.0};
     double closure_reference_strain_multiplier{1.0};
+    // Contribucion de celosia del refuerzo transversal (stirrup_informed):
+    // piso adicional adimensional, tipicamente rho_v*fy_v/tau_ref,
+    // independiente de la apertura (el acero no decae con ella).
+    double stirrup_floor_ratio{0.0};
+    // Escudo de puntal comprimido (fase 4 CAMP-F5.1): si > 0, la retencion
+    // se recupera hacia strut_shield_max_ratio cuando la deformacion
+    // principal MINIMA del estado actual es compresion franca —
+    // independiente de la normal de fisura almacenada (que bajo splitting
+    // permanece en expansion y derrota a compression_gated_opening).
+    // Cero (default) = inactivo, bit-identico.
+    // ADVERTENCIA: retained_crack_shear_ratio_differential (la tangente
+    // active-set de CohesiveCrackLaw) NO incluye el termino del escudo;
+    // no armar estos campos en parametros de leyes cohesivas.
+    double strut_shield_reference_strain{0.0};
+    double strut_shield_max_ratio{1.0};
 };
 
 struct CrackShearTransferInput {
@@ -43,6 +61,9 @@ struct CrackShearTransferInput {
     double normal_strain{0.0};
     double damage{0.0};
     double crack_onset_strain{0.0};
+    // Deformacion principal minima del estado ACTUAL (<= 0 en un puntal
+    // comprimido). Solo la consume el escudo de puntal; 0 = neutro.
+    double strut_compression_strain{0.0};
 };
 
 [[nodiscard]] inline double smoothstep01(double value) noexcept
@@ -67,6 +88,12 @@ bounded_crack_shear_transfer_parameters(
         std::clamp(parameters.max_closed_ratio, 1.0e-8, 1.0);
     parameters.closure_reference_strain_multiplier =
         std::max(parameters.closure_reference_strain_multiplier, 1.0e-12);
+    parameters.stirrup_floor_ratio =
+        std::clamp(parameters.stirrup_floor_ratio, 0.0, 1.0);
+    parameters.strut_shield_reference_strain =
+        std::max(parameters.strut_shield_reference_strain, 0.0);
+    parameters.strut_shield_max_ratio =
+        std::clamp(parameters.strut_shield_max_ratio, 1.0e-8, 1.0);
     return parameters;
 }
 
@@ -103,6 +130,12 @@ bounded_crack_shear_transfer_parameters(
 
     const double open_floor =
         opening_exponential_shear_floor(parameters, input);
+    if (parameters.kind == CrackShearTransferLawKind::stirrup_informed) {
+        // Celosia de estribos sobre el piso de apertura, sin compuerta de
+        // compresion (la armadura cose la fisura este abierta o cerrada).
+        return std::min(1.0,
+                        open_floor + parameters.stirrup_floor_ratio);
+    }
     if (parameters.kind !=
         CrackShearTransferLawKind::compression_gated_opening) {
         return open_floor;
@@ -129,14 +162,26 @@ bounded_crack_shear_transfer_parameters(
 }
 
 [[nodiscard]] inline double retained_crack_shear_ratio(
-    const CrackShearTransferLawParameters& parameters,
+    const CrackShearTransferLawParameters& raw_parameters,
     const CrackShearTransferInput& input) noexcept
 {
+    const auto parameters =
+        bounded_crack_shear_transfer_parameters(raw_parameters);
     const double intact_ratio =
         std::clamp(1.0 - input.damage, 1.0e-8, 1.0);
-    return std::max(
+    const double base = std::max(
         retained_crack_shear_floor(parameters, input),
         intact_ratio);
+    if (parameters.strut_shield_reference_strain <= 0.0 ||
+        input.strut_compression_strain >= 0.0) {
+        return base;
+    }
+    const double engagement = smoothstep01(
+        -input.strut_compression_strain /
+        parameters.strut_shield_reference_strain);
+    const double target =
+        std::max(parameters.strut_shield_max_ratio, base);
+    return base + (target - base) * engagement;
 }
 
 } // namespace fall_n::fracture

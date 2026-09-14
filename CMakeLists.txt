@@ -1343,6 +1343,21 @@ fall_n_add_test(TARGET fall_n_enrichment_activation_policy_test
     SOURCE tests/test_enrichment_activation_policy.cpp
     LIBS NONE  LABEL unit)
 
+fall_n_add_test(TARGET fall_n_crack_shear_transfer_stirrup_test
+    NAME crack_shear_transfer_stirrup
+    SOURCE tests/test_crack_shear_transfer_stirrup.cpp
+    LIBS NONE  LABEL unit)
+
+fall_n_add_test(TARGET fall_n_crack_shear_transfer_strut_shield_test
+    NAME crack_shear_transfer_strut_shield
+    SOURCE tests/test_crack_shear_transfer_strut_shield.cpp
+    LIBS NONE  LABEL unit)
+
+fall_n_add_test(TARGET fall_n_cyclic_crack_band_damage_driver_test
+    NAME cyclic_crack_band_damage_driver
+    SOURCE tests/test_cyclic_crack_band_damage_driver.cpp
+    LIBS FULL  LABEL unit)
+
 fall_n_add_test(TARGET fall_n_phase3_xfem_vtk_field_coverage_test
     NAME phase3_xfem_vtk_field_coverage
     SOURCE tests/test_phase3_xfem_vtk_field_coverage.cpp
