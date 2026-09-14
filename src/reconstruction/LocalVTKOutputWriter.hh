@@ -38,6 +38,21 @@ class LocalVTKOutputWriter {
     LocalVTKGaussFieldProfile gauss_field_profile_{
         LocalVTKGaussFieldProfile::Debug};
     LocalVTKPlacementFrame placement_frame_{LocalVTKPlacementFrame::Reference};
+    // When false, the reconstructed continuum volume fields (per-Gauss stress,
+    // strain and reconstructed material fields on the mesh, plus the separate
+    // gauss-point stream) are suppressed.  The mesh geometry, the crack planes
+    // and the reinforcement bars are still written, which is the field set that
+    // supports the ParaView overlay/warp of many concurrent local sites without
+    // the disk cost of the full volume reconstruction.
+    bool emit_volume_fields_{true};
+
+    // Volume (continuum + gauss) fields are emitted only when explicitly
+    // enabled and the profile is not the geometry-only Minimal profile.
+    [[nodiscard]] bool emits_volume_fields_() const noexcept
+    {
+        return emit_volume_fields_ &&
+               profile_ != LocalVTKOutputProfile::Minimal;
+    }
 
     struct RebarBondSlipSample {
         bool valid{false};
@@ -807,6 +822,16 @@ public:
         placement_frame_ = frame;
     }
 
+    void set_emit_volume_fields(bool value) noexcept
+    {
+        emit_volume_fields_ = value;
+    }
+
+    [[nodiscard]] bool emit_volume_fields() const noexcept
+    {
+        return emit_volume_fields_;
+    }
+
     [[nodiscard]] LocalVTKOutputProfile profile() const noexcept
     {
         return profile_;
@@ -882,7 +907,7 @@ public:
         exporter.set_current_point_coordinates(
             placement_frame_ == LocalVTKPlacementFrame::Current);
         exporter.set_displacement();
-        if (profile_ != LocalVTKOutputProfile::Minimal) {
+        if (emits_volume_fields_()) {
             exporter.compute_material_fields();
             if (profile_ == LocalVTKOutputProfile::Publication) {
                 exporter.ensure_gauss_damage_crack_diagnostics();
@@ -894,7 +919,7 @@ public:
             1.0);
         exporter.set_local_axes(local_ex, local_ey, local_ez);
         exporter.write_mesh(prefix + "_mesh.vtu");
-        if (profile_ != LocalVTKOutputProfile::Minimal) {
+        if (emits_volume_fields_()) {
             exporter.write_gauss_points(prefix + "_gauss.vtu");
         }
 
@@ -903,7 +928,7 @@ public:
             current_exporter.set_gauss_field_profile(gauss_field_profile_);
             current_exporter.set_current_point_coordinates(true);
             current_exporter.set_displacement();
-            if (profile_ != LocalVTKOutputProfile::Minimal) {
+            if (emits_volume_fields_()) {
                 current_exporter.compute_material_fields();
                 if (profile_ == LocalVTKOutputProfile::Publication) {
                     current_exporter.ensure_gauss_damage_crack_diagnostics();
@@ -915,7 +940,7 @@ public:
                 1.0);
             current_exporter.set_local_axes(local_ex, local_ey, local_ez);
             current_exporter.write_mesh(prefix + "_current_mesh.vtu");
-            if (profile_ != LocalVTKOutputProfile::Minimal) {
+            if (emits_volume_fields_()) {
                 current_exporter.write_gauss_points(
                     prefix + "_current_gauss.vtu");
             }
@@ -924,7 +949,7 @@ public:
         if (pvd_mesh_) {
             pvd_mesh_->add_timestep(time, prefix + "_mesh.vtu");
         }
-        if (pvd_gauss_ && profile_ != LocalVTKOutputProfile::Minimal) {
+        if (pvd_gauss_ && emits_volume_fields_()) {
             pvd_gauss_->add_timestep(time, prefix + "_gauss.vtu");
         }
 

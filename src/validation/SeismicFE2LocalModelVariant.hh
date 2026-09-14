@@ -512,6 +512,17 @@ public:
         }, model_);
     }
 
+    void set_vtk_emit_volume_fields(bool value) noexcept
+    {
+        std::visit([&](auto& model) {
+            if constexpr (requires {
+                              model.set_vtk_emit_volume_fields(value);
+                          }) {
+                model.set_vtk_emit_volume_fields(value);
+            }
+        }, model_);
+    }
+
     [[nodiscard]] ReducedRCManagedXfemLocalVTKSnapshot write_vtk_snapshot(
         double time,
         int step,

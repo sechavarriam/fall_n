@@ -328,6 +328,14 @@ public:
         }
     }
 
+    void set_vtk_emit_volume_fields(bool value) noexcept
+    {
+        vtk_emit_volume_fields_ = value;
+        if (adapter_) {
+            adapter_->set_vtk_emit_volume_fields(value);
+        }
+    }
+
     [[nodiscard]] LocalVTKOutputProfile vtk_output_profile() const noexcept
     {
         return vtk_output_profile_;
@@ -648,6 +656,7 @@ public:
             adapter_->set_vtk_crack_filter_mode(vtk_crack_filter_mode_);
             adapter_->set_vtk_gauss_field_profile(vtk_gauss_field_profile_);
             adapter_->set_vtk_placement_frame(vtk_placement_frame_);
+            adapter_->set_vtk_emit_volume_fields(vtk_emit_volume_fields_);
             adapter_->set_automatic_crack_plane_activation_during_solve(
                 false);
             adapter_->restore_checkpoint(*checkpoint.adapter_checkpoint);
@@ -874,6 +883,7 @@ private:
         adapter_->set_vtk_crack_filter_mode(vtk_crack_filter_mode_);
         adapter_->set_vtk_gauss_field_profile(vtk_gauss_field_profile_);
         adapter_->set_vtk_placement_frame(vtk_placement_frame_);
+        adapter_->set_vtk_emit_volume_fields(vtk_emit_volume_fields_);
         adapter_->set_automatic_crack_plane_activation_during_solve(false);
         initialized_ = adapter_->initialize_managed_local_model(patch_);
         return initialized_;
@@ -1272,6 +1282,7 @@ private:
         LocalVTKGaussFieldProfile::Debug};
     LocalVTKPlacementFrame vtk_placement_frame_{
         LocalVTKPlacementFrame::Reference};
+    bool vtk_emit_volume_fields_{true};
     std::filesystem::path vtk_output_dir_{};
     std::optional<PVDWriter> pvd_mesh_{};
     std::optional<PVDWriter> pvd_gauss_{};

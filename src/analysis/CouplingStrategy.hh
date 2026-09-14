@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <string_view>
 
 #include "MultiscaleTypes.hh"
 
@@ -88,6 +89,18 @@ struct RelaxationPolicy {
     virtual void relax(SectionHomogenizedResponse& current,
                        const SectionHomogenizedResponse& previous,
                        int iteration) = 0;
+
+    //  Stateful policies (Aitken) keep per-site history, so the analysis needs
+    //  one independent instance per coupling site.  clone() returns a fresh
+    //  copy with the same parameters and empty history.
+    [[nodiscard]] virtual std::unique_ptr<RelaxationPolicy> clone() const = 0;
+
+    //  Observability of the policy actually in force.  Campaign records must
+    //  be able to distinguish a constant factor from a dynamic one after the
+    //  fact, so the analysis stores name() once and last_omega() per site and
+    //  iteration.
+    [[nodiscard]] virtual std::string_view name() const noexcept = 0;
+    [[nodiscard]] virtual double last_omega() const noexcept = 0;
 };
 
 [[nodiscard]] inline Eigen::Vector<double, 6> affine_force_at(
@@ -140,6 +153,20 @@ public:
     {
         blend_section_response(current, previous, omega_);
     }
+
+    [[nodiscard]] std::unique_ptr<RelaxationPolicy> clone() const override
+    {
+        return std::make_unique<ConstantRelaxation>(omega_);
+    }
+
+    [[nodiscard]] std::string_view name() const noexcept override
+    {
+        return "constant";
+    }
+    [[nodiscard]] double last_omega() const noexcept override
+    {
+        return omega_;
+    }
 };
 
 class NoRelaxation final : public RelaxationPolicy {
@@ -148,6 +175,20 @@ public:
                const SectionHomogenizedResponse&,
                [[maybe_unused]] int iteration) override
     {}
+
+    [[nodiscard]] std::unique_ptr<RelaxationPolicy> clone() const override
+    {
+        return std::make_unique<NoRelaxation>();
+    }
+
+    [[nodiscard]] std::string_view name() const noexcept override
+    {
+        return "none";
+    }
+    [[nodiscard]] double last_omega() const noexcept override
+    {
+        return 1.0;
+    }
 };
 
 //  Aitken (Δ²) dynamic relaxation on the section force vector
@@ -158,9 +199,9 @@ public:
 //  (the step-by-step "sawtooth" signature of the two-way path in heavily
 //  cracked states). The internal state resets when iteration <= 1, i.e. at
 //  the start of each macro step's staggered loop.
-//  LIMITATION: it holds ONE scalar/vector state, so it is correct with ONE
-//  coupling site (the FE² column); with multiple sites the states would mix
-//  — use one instance per site before scaling up to buildings.
+//  STATE: it holds ONE scalar/vector history, so each coupling site needs its
+//  own instance.  MultiscaleAnalysis clones this prototype once per site (see
+//  site_relaxations_), which is what makes it correct on multi-site buildings.
 class AitkenRelaxation final : public RelaxationPolicy {
     double omega_init_;
     double omega_min_;
@@ -200,6 +241,24 @@ public:
         has_prev_ = true;
 
         blend_section_response(current, previous, omega_);
+    }
+
+    //  Clones carry the parameters and start with empty history, which is what
+    //  makes one instance per coupling site correct.
+    [[nodiscard]] std::unique_ptr<RelaxationPolicy> clone() const override
+    {
+        return std::make_unique<AitkenRelaxation>(
+            omega_init_, omega_min_, omega_max_);
+    }
+
+    [[nodiscard]] std::string_view name() const noexcept override
+    {
+        return "aitken";
+    }
+    //  Factor of the LAST relax() call of this instance (per site).
+    [[nodiscard]] double last_omega() const noexcept override
+    {
+        return omega_;
     }
 };
 

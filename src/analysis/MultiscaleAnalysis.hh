@@ -71,6 +71,21 @@ private:
     std::unique_ptr<CouplingAlgorithm>   algorithm_;
     std::unique_ptr<CouplingConvergence> convergence_;
     std::unique_ptr<RelaxationPolicy>    relaxation_;
+    //  One relaxation instance per coupling site.  Stateless policies behave
+    //  exactly as before; stateful ones (Aitken) need the separation so the
+    //  history of one site never overwrites the history of another.
+    mutable std::vector<std::unique_ptr<RelaxationPolicy>> site_relaxations_{};
+
+    [[nodiscard]] RelaxationPolicy& site_relaxation_(std::size_t site) const
+    {
+        if (site_relaxations_.size() <= site) {
+            site_relaxations_.resize(site + 1);
+        }
+        if (!site_relaxations_[site]) {
+            site_relaxations_[site] = relaxation_->clone();
+        }
+        return *site_relaxations_[site];
+    }
 
     int    coupling_start_step_{0};
     double section_width_{0.30};
@@ -1574,7 +1589,8 @@ private:
                 if (active_predictor.size() == model_.num_local_models()) {
                     const auto tangent_before = current[i].tangent;
                     const auto force_before = current[i].forces;
-                    relaxation_->relax(current[i], active_predictor[i], iter);
+                    site_relaxation_(i).relax(
+                        current[i], active_predictor[i], iter);
                     if ((current[i].tangent - tangent_before).norm() > 0.0
                         || (current[i].forces - force_before).norm() > 0.0)
                     {
@@ -1591,7 +1607,7 @@ private:
                     auto zero_baseline = current[i];
                     zero_baseline.forces.setZero();
                     zero_baseline.tangent.setZero();
-                    relaxation_->relax(current[i], zero_baseline, iter);
+                    site_relaxation_(i).relax(current[i], zero_baseline, iter);
                     if ((current[i].tangent - tangent_before).norm() > 0.0
                         || (current[i].forces - force_before).norm() > 0.0)
                     {
@@ -1718,7 +1734,8 @@ private:
                     previous_force_residual,
                     adaptive_applied,
                     adaptive_attempts,
-                    adaptive_alpha);
+                    adaptive_alpha,
+                    site_relaxation_(i).last_omega());
                 next_iteration_force_residuals[i] =
                     last_report_.force_residuals_rel[i];
             }
@@ -2192,6 +2209,12 @@ public:
 
     [[nodiscard]] int last_staggered_iterations() const noexcept {
         return last_report_.iterations;
+    }
+
+    //  Name of the relaxation policy actually in force, so a campaign log can
+    //  record which one ran instead of only its initial factor.
+    [[nodiscard]] std::string_view relaxation_policy_name() const noexcept {
+        return relaxation_ ? relaxation_->name() : std::string_view{"none"};
     }
 
     [[nodiscard]] bool last_converged() const noexcept {
