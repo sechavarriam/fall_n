@@ -75,6 +75,22 @@ enum class CyclicCrackBandConcrete3DTangentMode {
     AdaptiveCentralDifferenceWithSecantFallback
 };
 
+// Driver de deformacion equivalente del dano (fase 4 CAMP-F5.1). El
+// default reproduce la norma Mazars historica bit-identica; las
+// alternativas blindan la zona comprimida contra el dano por splitting.
+enum class CyclicCrackBandDamageDriver {
+    // Norma Mazars de deformaciones principales positivas (historica).
+    mazars_positive_principal,
+    // von Mises modificado (de Vree 1995), k = fc/ft, nu de calibracion 0
+    // (esta ley es diagonal: sus estados uniaxiales son de deformacion).
+    de_vree_modified_von_mises,
+    // Norma Mazars por gamma(eps_min PEGAJOSO): correccion de triaxialidad
+    // estilo Code_Aster/mu-model; gamma -> residual bajo compresion
+    // principal fuerte, con memoria en compression_strain_min para cerrar
+    // la fuga de ratchet de carga temprana.
+    mazars_compression_shielded
+};
+
 class CyclicCrackBandConcrete3D {
 
 public:
@@ -123,6 +139,14 @@ private:
     double open_crack_compression_transfer_ratio_{0.05};
     double crack_closure_strain_floor_multiplier_{1.0};
     double kent_park_z_slope_{0.0};
+    double stirrup_shear_floor_ratio_{0.0};
+    CyclicCrackBandDamageDriver damage_driver_{
+        CyclicCrackBandDamageDriver::mazars_positive_principal};
+    double de_vree_k_ratio_{10.0};
+    double compression_shield_strain_{1.0e-3};
+    double compression_shield_residual_{0.0};
+    double strut_shield_reference_strain_{0.0};
+    double strut_shield_max_ratio_{1.0};
     CyclicCrackBandConcrete3DTangentMode tangent_mode_{
         CyclicCrackBandConcrete3DTangentMode::SecantPositive};
     double numerical_tangent_relative_step_{1.0e-4};
@@ -154,8 +178,65 @@ private:
         return sig;
     }
 
-    [[nodiscard]] static PrincipalStrainState principal_strain_state(
-        const KinematicT& strain)
+    [[nodiscard]] static double mazars_equivalent_strain(
+        const Eigen::Vector3d& values) noexcept
+    {
+        double positive_norm_sq = 0.0;
+        for (Eigen::Index i = 0; i < 3; ++i) {
+            const double positive_part = std::max(values(i), 0.0);
+            positive_norm_sq += positive_part * positive_part;
+        }
+        return std::sqrt(positive_norm_sq);
+    }
+
+    // de Vree / von Mises modificado con nu de calibracion 0 (ley
+    // diagonal): a = k-1, radicando = a^2 I1^2 + 12 k J2. Identidades a
+    // nu=0: traccion uniaxial-de-deformacion -> eps; compresion -> eps/k.
+    [[nodiscard]] double de_vree_equivalent_strain(
+        const Eigen::Vector3d& values) const noexcept
+    {
+        const double k = de_vree_k_ratio_;
+        const double i1 = values.sum();
+        const double mean = i1 / 3.0;
+        const double j2 = 0.5 * ((values.array() - mean).square().sum());
+        const double a = k - 1.0;
+        const double radicand = a * a * i1 * i1 + 12.0 * k * j2;
+        return (a * i1 + std::sqrt(std::max(radicand, 0.0))) / (2.0 * k);
+    }
+
+    [[nodiscard]] double compression_shield_factor(
+        double min_principal_strain) const noexcept
+    {
+        if (min_principal_strain >= 0.0 ||
+            compression_shield_strain_ <= 0.0) {
+            return 1.0;
+        }
+        const double t = std::clamp(
+            -min_principal_strain / compression_shield_strain_, 0.0, 1.0);
+        const double smooth = t * t * (3.0 - 2.0 * t);
+        return 1.0 - (1.0 - compression_shield_residual_) * smooth;
+    }
+
+    // Escudo pegajoso: gamma se evalua sobre el minimo entre la
+    // deformacion principal minima ACTUAL y la HISTORICA
+    // (compression_strain_min, ya serializada) — cierra la fuga de
+    // ratchet de carga temprana sin estado nuevo.
+    [[nodiscard]] double effective_equivalent_strain(
+        const PrincipalStrainState& principal,
+        const InternalVariablesT& alpha) const noexcept
+    {
+        if (damage_driver_ !=
+            CyclicCrackBandDamageDriver::mazars_compression_shielded) {
+            return principal.equivalent_tensile_strain;
+        }
+        const double sticky_min = std::min(
+            alpha.compression_strain_min, principal.values(0));
+        return compression_shield_factor(sticky_min) *
+               principal.equivalent_tensile_strain;
+    }
+
+    [[nodiscard]] PrincipalStrainState principal_strain_state(
+        const KinematicT& strain) const
     {
         PrincipalStrainState out;
         Eigen::SelfAdjointEigenSolver<Mat3> solver{
@@ -166,12 +247,11 @@ private:
         out.max_principal_strain = out.values(2);
         out.max_principal_direction = out.vectors.col(2).normalized();
 
-        double positive_norm_sq = 0.0;
-        for (Eigen::Index i = 0; i < 3; ++i) {
-            const double positive_part = std::max(out.values(i), 0.0);
-            positive_norm_sq += positive_part * positive_part;
-        }
-        out.equivalent_tensile_strain = std::sqrt(positive_norm_sq);
+        out.equivalent_tensile_strain =
+            damage_driver_ ==
+                    CyclicCrackBandDamageDriver::de_vree_modified_von_mises
+                ? de_vree_equivalent_strain(out.values)
+                : mazars_equivalent_strain(out.values);
         return out;
     }
 
@@ -215,8 +295,8 @@ private:
         const InternalVariablesT& alpha) const
     {
         const auto principal = principal_strain_state(strain);
-        return damage_from_kappa(
-            std::max(alpha.kappa, principal.equivalent_tensile_strain));
+        return damage_from_kappa(std::max(
+            alpha.kappa, effective_equivalent_strain(principal, alpha)));
     }
 
     [[nodiscard]] double trial_kappa(
@@ -224,7 +304,8 @@ private:
         const InternalVariablesT& alpha) const
     {
         const auto principal = principal_strain_state(strain);
-        return std::max(alpha.kappa, principal.equivalent_tensile_strain);
+        return std::max(
+            alpha.kappa, effective_equivalent_strain(principal, alpha));
     }
 
     [[nodiscard]] double compression_stress(double eps) const noexcept
@@ -399,7 +480,10 @@ private:
             .closure_shear_gain = crack_closure_shear_gain_,
             .max_closed_ratio = 1.0,
             .closure_reference_strain_multiplier =
-                crack_closure_strain_floor_multiplier_};
+                crack_closure_strain_floor_multiplier_,
+            .stirrup_floor_ratio = stirrup_shear_floor_ratio_,
+            .strut_shield_reference_strain = strut_shield_reference_strain_,
+            .strut_shield_max_ratio = strut_shield_max_ratio_};
     }
 
     [[nodiscard]] double crack_normal_strain(
@@ -416,16 +500,25 @@ private:
     [[nodiscard]] double damaged_shear_modulus(
         double damage,
         double kappa,
-        double normal_strain) const noexcept
+        const KinematicT& strain,
+        const InternalVariablesT& alpha) const
     {
         const double opening = std::max(kappa - crack_onset_strain(), 0.0);
+        // El escudo de puntal se alimenta de la deformacion principal
+        // MINIMA del estado actual (no de la normal de fisura, que bajo
+        // splitting permanece positiva). Eigensolve extra solo si armado.
+        const double strut_strain =
+            strut_shield_reference_strain_ > 0.0
+                ? principal_strain_state(strain).values(0)
+                : 0.0;
         const double retained_fraction =
             fall_n::fracture::retained_crack_shear_ratio(
                 shear_transfer_parameters(),
                 {.opening_strain = opening,
-                 .normal_strain = normal_strain,
+                 .normal_strain = crack_normal_strain(strain, alpha),
                  .damage = damage,
-                 .crack_onset_strain = crack_onset_strain()});
+                 .crack_onset_strain = crack_onset_strain(),
+                 .strut_compression_strain = strut_strain});
         return retained_fraction * shear_modulus_mpa_;
     }
 
@@ -440,7 +533,7 @@ private:
         C(1, 1) = normal_algorithmic_modulus(strain[1], damage, kappa);
         C(2, 2) = normal_algorithmic_modulus(strain[2], damage, kappa);
         const double Gd =
-            damaged_shear_modulus(damage, kappa, crack_normal_strain(strain, alpha));
+            damaged_shear_modulus(damage, kappa, strain, alpha);
         C(3, 3) = Gd;
         C(4, 4) = Gd;
         C(5, 5) = Gd;
@@ -545,7 +638,7 @@ private:
         stress(1) = normal_stress(strain[1], damage, kappa);
         stress(2) = normal_stress(strain[2], damage, kappa);
         const double Gd =
-            damaged_shear_modulus(damage, kappa, crack_normal_strain(strain, alpha));
+            damaged_shear_modulus(damage, kappa, strain, alpha);
         stress(3) = Gd * strain[3];
         stress(4) = Gd * strain[4];
         stress(5) = Gd * strain[5];
@@ -561,7 +654,7 @@ private:
 
         next.kappa = std::max(
             alpha.kappa,
-            principal.equivalent_tensile_strain);
+            effective_equivalent_strain(principal, alpha));
         next.damage = damage_from_kappa(next.kappa);
         next.compression_strain_min =
             std::min(alpha.compression_strain_min, principal.values(0));
@@ -815,6 +908,56 @@ public:
             ? CyclicCrackBandConcrete3DTangentMode::
                   AdaptiveCentralDifferenceWithSecantFallback
             : CyclicCrackBandConcrete3DTangentMode::SecantPositive;
+    }
+
+    // Piso adicional de retencion de cortante por refuerzo transversal
+    // (ley stirrup_informed): adimensional, tipicamente rho_v*fy_v/tau_ref.
+    // Cero (default) deja toda ley existente bit-identica.
+    void set_stirrup_shear_floor_ratio(double ratio) noexcept
+    {
+        if (std::isfinite(ratio) && ratio >= 0.0) {
+            stirrup_shear_floor_ratio_ = ratio;
+        }
+    }
+
+    // Driver de deformacion equivalente (fase 4). El default reproduce la
+    // norma Mazars historica bit-identica.
+    void set_damage_driver(CyclicCrackBandDamageDriver driver) noexcept
+    {
+        damage_driver_ = driver;
+    }
+
+    void set_de_vree_k_ratio(double k) noexcept
+    {
+        if (std::isfinite(k) && k > 1.0) {
+            de_vree_k_ratio_ = k;
+        }
+    }
+
+    void set_compression_shield(double shield_strain,
+                                double residual = 0.0) noexcept
+    {
+        if (std::isfinite(shield_strain) && shield_strain > 0.0) {
+            compression_shield_strain_ = shield_strain;
+        }
+        if (std::isfinite(residual) && residual >= 0.0 && residual <= 1.0) {
+            compression_shield_residual_ = residual;
+        }
+    }
+
+    // Escudo de puntal: restaura la retencion de cortante cuando la
+    // deformacion principal minima actual es compresion franca. Cero
+    // (default) deja toda ley existente bit-identica.
+    void set_strut_shear_shield(double reference_strain,
+                                double max_ratio = 1.0) noexcept
+    {
+        if (std::isfinite(reference_strain) && reference_strain >= 0.0) {
+            strut_shield_reference_strain_ = reference_strain;
+        }
+        if (std::isfinite(max_ratio) && max_ratio > 0.0 &&
+            max_ratio <= 1.0) {
+            strut_shield_max_ratio_ = max_ratio;
+        }
     }
 
     [[nodiscard]] bool uses_consistent_tangent() const noexcept
