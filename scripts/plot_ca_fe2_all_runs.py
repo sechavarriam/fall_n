@@ -11,7 +11,8 @@ import os
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib import cm, colors
+import matplotlib as mpl
+from matplotlib import colors
 
 ROOT = r"c:\MyLibs\fall_n\data\output"
 CAMPAIGNS = {
@@ -80,7 +81,7 @@ fig, axes = plt.subplots(nrow, ncol, figsize=(2.5 * ncol, 2.3 * nrow),
 
 fits = [r.get("fit", 0) for r in runs]
 norm = colors.Normalize(vmin=min(fits), vmax=max(fits))
-cmap = cm.get_cmap("viridis")
+cmap = mpl.colormaps["viridis"]
 TAGCOL = {"s16": "#4a3aa7", "s17": "#e34948", "s18": "#1f7a5a"}
 
 for idx in range(nrow * ncol):
