@@ -84,3 +84,6 @@ PhD_Thesis/Figuras/validation_reboot/*.pdf
 nlsub_*_step_*.vtu
 input/
 data/input/box.msh
+
+# Cartera de papers: vive en el repositorio de la tesis (rama papers); aqui es un junction.
+papers/
