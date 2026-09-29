@@ -100,64 +100,25 @@ jobs:
           "MSMPI_RUNTIME_DLL=$installedDll" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           Write-Host "MS-MPI runtime: $installedDll"
 
-      - name: Configure
-        run: cmake -S . -B build -G Ninja
+      # The `release` configure preset (CMakePresets.json) selects Ninja,
+      # CMAKE_BUILD_TYPE=Release and the build-release/ binary directory.
+      - name: Configure with the release preset (Ninja, Release)
+        run: cmake --preset release
 
-      - name: Build multiscale regression targets
-        run: |
-          JOBS="$(nproc)"
-          for target in \
-            fall_n_multiscale_api_test \
-            fall_n_micro_solve_executor_test \
-            fall_n_evolver_advanced_test \
-            fall_n_tangent_validation_benchmark_test \
-            fall_n_coupling_residual_benchmark_test \
-            fall_n_beam_test \
-            fall_n_beam_axis_quadrature_test \
-            fall_n_rc_section_layout_test \
-            fall_n_reduced_rc_column_structural_matrix_test \
-            fall_n_reduced_rc_column_material_baseline_test \
-            fall_n_reduced_rc_column_section_baseline_test \
-            fall_n_reduced_rc_column_moment_curvature_closure_test \
-            fall_n_reduced_rc_column_moment_curvature_closure_matrix_test \
-            fall_n_reduced_rc_column_node_refinement_study_test \
-            fall_n_reduced_rc_column_cyclic_node_refinement_study_test \
-            fall_n_reduced_rc_column_cyclic_continuation_sensitivity_study_test \
-            fall_n_reduced_rc_column_quadrature_sensitivity_study_test \
-            fall_n_reduced_rc_column_cyclic_quadrature_sensitivity_study_test \
-            fall_n_reduced_rc_column_validation_claim_catalog_test \
-            fall_n_reduced_rc_column_benchmark_trace_catalog_test \
-            fall_n_reduced_rc_column_evidence_closure_catalog_test \
-            fall_n_computational_variational_slice_catalog_test \
-            fall_n_computational_claim_trace_catalog_test \
-            fall_n_computational_validation_readiness_catalog_test \
-            fall_n_validation_campaign_catalog_test \
-            fall_n_steppable_solver_test \
-            fall_n_steppable_dynamic_test
-          do
-            ninja -C build -j"$JOBS" "$target"
-          done
-
-      - name: Build heavy multiscale examples
-        run: |
-          JOBS="$(nproc)"
-          for target in \
-            fall_n_lshaped_multiscale \
-            fall_n_lshaped_multiscale_16 \
-            fall_n_table_multiscale \
-            fall_n_table_cyclic_validation
-          do
-            ninja -C build -j"$JOBS" "$target"
-          done
+      # fall_n_unit_tests is the aggregate target declared by
+      # fall_n_add_test for every test registered with LABEL unit, so the
+      # build covers exactly the executables that `ctest -L unit` runs.
+      - name: Build unit test targets
+        run: cmake --build build-release --target fall_n_unit_tests --parallel "$(nproc)"
 
       - name: Preflight DLL check
         run: |
           echo "--- ldd check for VTK/PETSc transitive dependencies ---"
           for exe in \
-            build/fall_n_multiscale_api_test.exe \
-            build/fall_n_evolver_advanced_test.exe \
-            build/fall_n_tangent_validation_benchmark_test.exe; do
-            echo "\n=== $exe ==="
+            build-release/fall_n_tests.exe \
+            build-release/fall_n_micro_solve_executor_test.exe \
+            build-release/fall_n_beam_test.exe; do
+            echo "=== $exe ==="
             ldd "$exe" | tee ldd.out
             missing="$(grep -i 'not found' ldd.out \
               | grep -viE '^[[:space:]]*(api-ms-win-(crt|core)-|ext-ms-win-)' || true)"
@@ -169,190 +130,32 @@ jobs:
           done
           echo "--- All DLL dependencies satisfied ---"
 
-      - name: Run multiscale regression tests
-        shell: powershell
+      # The unit label is the CTest record this workflow produces. The
+      # MSYS2 shell already carries /ucrt64/bin on PATH; the MS-MPI runtime
+      # directory found above is appended so msmpi.dll resolves.
+      - name: Run unit tests (ctest -L unit)
         run: |
-          function Find-FirstExistingFile {
-            param(
-              [Parameter(Mandatory = $true)]
-              [string[]]$Candidates
-            )
+          if [ -n "${MSMPI_RUNTIME_DIR:-}" ]; then
+            export PATH="$PATH:$(cygpath -u "$MSMPI_RUNTIME_DIR")"
+          fi
+          ctest --test-dir build-release -L unit --output-on-failure \
+            --parallel "$(nproc)" --timeout 600
 
-            foreach ($candidate in $Candidates) {
-              if ($candidate -and (Test-Path -LiteralPath $candidate -PathType Leaf)) {
-                return $candidate
-              }
-            }
+      - name: Upload CTest log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ctest-unit-log
+          path: build-release/Testing/Temporary/LastTest.log
+          if-no-files-found: ignore
 
-            return $null
-          }
-
-          $msysRoots = @(
-            (Join-Path $env:RUNNER_TEMP "msys64"),
-            (Join-Path $env:RUNNER_TEMP "setup-msys2\msys64"),
-            "C:\msys64"
-          ) | Where-Object { Test-Path $_ }
-
-          if ($msysRoots.Count -eq 0) {
-            throw "Unable to locate an MSYS2 runtime root under RUNNER_TEMP or C:\msys64."
-          }
-
-          $msysRoot = $msysRoots[0]
-          $ucrtBin = Join-Path $msysRoot "ucrt64\bin"
-          $msmpiDllCandidates = @(
-            $env:MSMPI_RUNTIME_DLL,
-            (Join-Path (Join-Path $env:WINDIR "System32") "msmpi.dll"),
-            "C:\Program Files\Microsoft MPI\Bin\msmpi.dll"
-          ) | Where-Object {
-            $_ -and
-            (Test-Path -LiteralPath $_ -PathType Leaf)
-          } | Select-Object -Unique
-          $msmpiDll = Find-FirstExistingFile -Candidates $msmpiDllCandidates
-          if (-not $msmpiDll) {
-            throw "MS-MPI runtime DLL (msmpi.dll) was not found in any configured runtime location."
-          }
-
-          $msmpiBinCandidates = @(
-            (Split-Path -Parent $msmpiDll),
-            $env:MSMPI_RUNTIME_DIR,
-            (Join-Path $env:WINDIR "System32"),
-            "C:\Program Files\Microsoft MPI\Bin"
-          ) | Where-Object {
-            $_ -and
-            (Test-Path -LiteralPath $_ -PathType Container) -and
-            (Test-Path -LiteralPath (Join-Path $_ "msmpi.dll") -PathType Leaf)
-          } | Select-Object -Unique
-
-          foreach ($bin in @($ucrtBin)) {
-            if (-not (Test-Path $bin)) {
-              throw "Expected runtime directory not found: $bin"
-            }
-          }
-
-          $runtimeBins = @($ucrtBin) + $msmpiBinCandidates
-          $env:PATH = (($runtimeBins | Select-Object -Unique) -join ";") + ";$env:PATH"
-          Write-Host "MSYS2 runtime root: $msysRoot"
-          if ($msmpiBinCandidates.Count -gt 0) {
-            Write-Host "MS-MPI runtime dirs: $($msmpiBinCandidates -join '; ')"
-          }
-
-          $requiredDlls = @(
-            "libstdc++-6.dll",
-            "libgcc_s_seh-1.dll",
-            "libwinpthread-1.dll",
-            "libgomp-1.dll",
-            "libvtkCommonCore.dll",
-            "libvtkIOXML.dll",
-            "libtbb12.dll",
-            "libpetsc-dmo.dll",
-            "libgfortran-5.dll",
-            "libhwloc-15.dll",
-            "libltdl-7.dll",
-            "libmetis.dll",
-            "libparmetis.dll",
-            "libopenblas.dll",
-            "libquadmath-0.dll"
-          )
-
-          foreach ($dll in $requiredDlls) {
-            $dllPath = Join-Path $ucrtBin $dll
-            if (-not (Test-Path $dllPath)) {
-              throw "Missing expected runtime dependency in UCRT64 bin: $dll"
-            }
-          }
-
-          Write-Host "Using MS-MPI runtime DLL: $msmpiDll"
-
-          $stagedRuntimeDlls = $requiredDlls + @("msmpi.dll")
-          foreach ($dll in ($stagedRuntimeDlls | Select-Object -Unique)) {
-            $candidateFiles = @((Join-Path $ucrtBin $dll))
-            if ($dll -eq "msmpi.dll") {
-              $candidateFiles = @($msmpiDll)
-            } else {
-              foreach ($dir in $msmpiBinCandidates) {
-                $candidateFiles += (Join-Path $dir $dll)
-              }
-            }
-
-            $source = Find-FirstExistingFile -Candidates $candidateFiles
-
-            if ($source) {
-              Copy-Item -LiteralPath $source -Destination ".\build\$dll" -Force
-            }
-          }
-
-          # Stage the full UCRT64 runtime surface next to the executables.
-          # This is intentionally broader than the curated list above: the
-          # deepest PETSc/VTK tests can pull in additional transitive DLLs on
-          # GitHub runners even when lighter harnesses succeed locally.
-          $ucrtDlls = Get-ChildItem -Path $ucrtBin -Filter "*.dll" -ErrorAction Stop
-          foreach ($dll in $ucrtDlls) {
-            Copy-Item -LiteralPath $dll.FullName -Destination (Join-Path ".\build" $dll.Name) -Force
-          }
-
-          if ($msmpiDll) {
-            Copy-Item -LiteralPath $msmpiDll -Destination ".\build\msmpi.dll" -Force
-          }
-
-          Write-Host "Staged $($ucrtDlls.Count) UCRT64 runtime DLLs into the build directory."
-          $buildDir = (Resolve-Path ".\build").Path
-          $env:PATH = "$buildDir;$env:PATH"
-          Write-Host "Build runtime directory: $buildDir"
-
-          $executables = @(
-            "fall_n_multiscale_api_test.exe",
-            "fall_n_micro_solve_executor_test.exe",
-            "fall_n_evolver_advanced_test.exe",
-            "fall_n_tangent_validation_benchmark_test.exe",
-            "fall_n_coupling_residual_benchmark_test.exe",
-            "fall_n_beam_test.exe",
-            "fall_n_beam_axis_quadrature_test.exe",
-            "fall_n_rc_section_layout_test.exe",
-            "fall_n_reduced_rc_column_structural_matrix_test.exe",
-            "fall_n_reduced_rc_column_material_baseline_test.exe",
-            "fall_n_reduced_rc_column_section_baseline_test.exe",
-            "fall_n_reduced_rc_column_moment_curvature_closure_test.exe",
-            "fall_n_reduced_rc_column_moment_curvature_closure_matrix_test.exe",
-            "fall_n_reduced_rc_column_node_refinement_study_test.exe",
-            "fall_n_reduced_rc_column_cyclic_node_refinement_study_test.exe",
-            "fall_n_reduced_rc_column_cyclic_continuation_sensitivity_study_test.exe",
-            "fall_n_reduced_rc_column_quadrature_sensitivity_study_test.exe",
-            "fall_n_reduced_rc_column_cyclic_quadrature_sensitivity_study_test.exe",
-            "fall_n_reduced_rc_column_validation_claim_catalog_test.exe",
-            "fall_n_reduced_rc_column_benchmark_trace_catalog_test.exe",
-            "fall_n_reduced_rc_column_evidence_closure_catalog_test.exe",
-            "fall_n_computational_variational_slice_catalog_test.exe",
-            "fall_n_computational_claim_trace_catalog_test.exe",
-            "fall_n_computational_validation_readiness_catalog_test.exe",
-            "fall_n_validation_campaign_catalog_test.exe",
-            "fall_n_steppable_solver_test.exe",
-            "fall_n_steppable_dynamic_test.exe"
-          )
-
-          Push-Location $buildDir
-          try {
-            foreach ($exe in $executables) {
-              & ".\$exe"
-              if ($LASTEXITCODE -ne 0) {
-                if ($LASTEXITCODE -eq -1073741515) {
-                  Write-Warning "STATUS_DLL_NOT_FOUND while launching $exe"
-                  Write-Host "Runtime PATH prefix: $($runtimeBins -join ';')"
-                  Write-Host "Build directory runtime staging count: $((Get-ChildItem -Path . -Filter '*.dll').Count)"
-                  Write-Host "MS-MPI DLL candidates:"
-                  $msmpiDllCandidates | ForEach-Object { Write-Host "  $_ => $(Test-Path $_)" }
-                  if (Test-Path (Join-Path $ucrtBin "libpetsc-dmo.dll")) {
-                    Write-Host "objdump of libpetsc-dmo.dll transitive imports:"
-                    & (Join-Path $ucrtBin "objdump.exe") -p (Join-Path $ucrtBin "libpetsc-dmo.dll") |
-                      Select-String "DLL Name|msmpi|hwloc|ltdl|metis|parmetis|openblas|gfortran|quadmath"
-                  }
-                }
-                throw "Regression executable failed: $exe (exit $LASTEXITCODE)"
-              }
-            }
-          }
-          finally {
-            Pop-Location
-          }
+      - name: Build heavy multiscale examples
+        run: |
+          cmake --build build-release --parallel "$(nproc)" --target \
+            fall_n_lshaped_multiscale \
+            fall_n_lshaped_multiscale_16 \
+            fall_n_table_multiscale \
+            fall_n_table_cyclic_validation
 
       - name: Dry-run OpenSeesPy external reference contract
         shell: powershell
