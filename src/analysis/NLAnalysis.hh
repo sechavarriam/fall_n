@@ -935,6 +935,10 @@ public:
         observer_ = std::move(cb);
     }
 
+    /// Raw SNES handle (non-owning). Exposed for tests that inspect the
+    /// solver object itself, for example its communicator.
+    SNES get_snes() const noexcept { return snes_.get(); }
+
     /// Query SNES convergence reason after solve (positive = converged).
     SNESConvergedReason converged_reason() const {
         SNESConvergedReason reason;
@@ -1331,116 +1335,24 @@ public:
 
 private:
 
-    // ─── Bisection engine (recursive, policy-driven) ──────────
+    // ─── Bisection engine (type-erased, single engine) ──────────
     //
     //  Attempts to advance the solution from p_current to p_target
-    //  using the injected control scheme.
+    //  using the stored apply_fn_ and f_full_ members (set by
+    //  begin_incremental). Both solve_incremental() and the single-step
+    //  API go through this one engine.
     //
     //  Algorithm:
     //    1. Snapshot u.
-    //    2. scheme.apply(p_target, ...) → set system state, SNESSolve.
-    //    3. Converged → commit, return true.
-    //    4. Diverged → revert u, revert material, scheme.apply(p_current).
+    //    2. apply_fn_(p_target, ...) → set system state, SNESSolve
+    //       through the profile cascade.
+    //    3. Converged → commit, record diagnostics, return true.
+    //    4. Diverged → revert u, revert material, apply_fn_(p_current).
     //       Bisect: p_mid = (p_current + p_target) / 2, recurse.
     //    5. budget == 0 → give up, return false.
     //
     //  The scheme's apply() is ABSOLUTE: no save/restore is needed
     //  in the scheme itself — only p determines the system state.
-
-    template <typename CS>
-    bool advance_to_p_(CS& scheme, Vec f_full,
-                       double p_current, double p_target,
-                       int bisections_left)
-    {
-        // ── 1. Snapshot current displacement for rollback ─────────
-        petsc::OwnedVec U_snap{};
-        VecDuplicate(U, U_snap.ptr());
-        VecCopy(U, U_snap);
-
-        // ── 2. Apply control scheme and solve ────────────────────
-        scheme.apply(p_target, f_full, f_ext, model_);
-        ctx_.f_ext = f_ext;
-
-        SNESSolve(snes_, nullptr, U);
-
-        SNESConvergedReason reason;
-        SNESGetConvergedReason(snes_, &reason);
-        PetscInt its;
-        SNESGetIterationNumber(snes_, &its);
-        const double residual_norm = function_norm();
-        const auto& profile =
-            fall_n::select_nonlinear_solve_profile(active_solve_profiles_(), 0);
-        const auto acceptance =
-            fall_n::assess_nonlinear_solve_attempt(
-                profile, reason, residual_norm);
-
-        // ── 3. Converged? Commit and return ──────────────────────
-        if (acceptance.accepted) {
-            if (auto_commit_)
-                commit_state();
-            else
-                sync_model_state_from_solution_();
-
-            incremental_printf_(
-                "    p=%.6f  converged  (reason=%d, %d iterations%s)\n",
-                p_target,
-                static_cast<int>(reason),
-                static_cast<int>(its),
-                acceptance.accepted_by_small_residual_policy
-                    ? ", accepted-by-small-residual-policy"
-                    : "");
-            return true;
-        }
-
-        // ── 4. Diverged — revert to pre-step state ──────────────
-        VecCopy(U_snap, U);
-        revert_state();
-
-        // Restore the scheme to the last converged control parameter
-        // (absolute apply — no incremental state to unwind).
-        scheme.apply(p_current, f_full, f_ext, model_);
-        ctx_.f_ext = f_ext;
-
-        incremental_printf_(
-            "    p=%.6f  DIVERGED   (reason=%d, %d iterations)\n",
-            p_target,
-            static_cast<int>(reason),
-            static_cast<int>(its));
-
-        // ── 5. Bisection budget exhausted? ───────────────────────
-        if (bisections_left <= 0) {
-            incremental_printf_(
-                "    No bisection budget remaining at p=%.6f.\n",
-                p_target);
-            return false;
-        }
-
-        // ── 6. Bisect: split [p_current → p_target] into halves ──
-        double p_mid = 0.5 * (p_current + p_target);
-
-        incremental_printf_(
-            "    Bisecting: p = %.6f → %.6f → %.6f  "
-            "(depth remaining: %d)\n",
-            p_current, p_mid, p_target,
-            bisections_left - 1);
-
-        // First half: [p_current → p_mid]
-        if (!advance_to_p_(scheme, f_full, p_current, p_mid,
-                           bisections_left - 1))
-            return false;
-
-        // Second half: [p_mid → p_target]
-        if (!advance_to_p_(scheme, f_full, p_mid, p_target,
-                           bisections_left - 1))
-            return false;
-
-        return true;
-    }
-
-    // ─── Bisection engine (type-erased, for single-step API) ─────
-    //
-    //  Same algorithm as advance_to_p_ but uses the stored apply_fn_
-    //  and f_full_ members instead of template parameters.
 
     bool advance_step_impl_(double p_current, double p_target,
                             int bisections_left,
