@@ -10,8 +10,10 @@ and the {doc}`Architecture Decision Records <adr/index>`.
 **Concepts over inheritance.** Polymorphism is expressed with C++20/23
 concepts. Runtime type-erasure is used only where heterogeneous containers
 genuinely need it (for example a mesh holding elements of different
-formulations). CRTP appears only in static mixin classes that inject
-operations into strong types — never as a substitute for an interface.
+formulations). The tree contains no CRTP. Where a strong type reuses
+storage and operations, as `Strain<N>` and `Stress<N>` do from
+`VoigtVector<N>`, the base is parameterized by the component count and
+not by the derived type.
 
 **Semantics in the type system.** Kinematic formulation, the work-conjugate
 stress/strain pairing, and analysis-route maturity are compile-time metadata,

@@ -1,0 +1,40 @@
+# Citation metadata for fall_n (Citation File Format 1.2.0).
+# Lines marked [author] are placeholders to be set when the semantic
+# version tag and the archived release exist.
+cff-version: 1.2.0
+message: "If you use fall_n in your work, please cite it using the metadata in this file."
+type: software
+title: "fall_n: a C++23 finite-element research library for nonlinear structural analysis and beam-to-continuum multiscale (FE2) coupling"
+abstract: >-
+  fall_n is a C++23 finite-element research library for nonlinear structural
+  analysis, with a focus on reinforced-concrete structures and beam-to-continuum
+  multiscale (FE2) coupling. It provides Timoshenko beams, MITC shells, trusses,
+  fibre sections and 3D continuum elements, a Ko-Bathe concrete model with
+  crack-band regularization, Menegotto-Pinto steel, PETSc-backed nonlinear
+  statics and implicit dynamics, one-way and two-way FE2 coupling with embedded
+  reinforcement and XFEM-like local enrichment, and a compile-time audit layer
+  that rejects unsupported element, formulation and route combinations.
+authors:
+  - family-names: "Echavarría-Montaña"
+    given-names: "Sebastián"
+    affiliation: "Universidad Nacional de Colombia"
+  - family-names: "Lara-Valencia"
+    given-names: "Luis A."
+    affiliation: "Universidad Nacional de Colombia"
+  - family-names: "Osorio-Lema"
+    given-names: "Mauricio A."
+    affiliation: "Universidad Nacional de Colombia"
+license: GPL-3.0-or-later
+repository-code: "https://github.com/sechavarriam/fall_n"
+url: "https://github.com/sechavarriam/fall_n"
+version: "0.1.0-rc"          # [author] replace with the semantic version of the tagged release
+date-released: "2026-09-29"  # [author] replace with the date of the tagged release
+keywords:
+  - finite element method
+  - nonlinear structural analysis
+  - reinforced concrete
+  - multiscale coupling
+  - FE2
+  - seismic analysis
+  - PETSc
+  - C++23

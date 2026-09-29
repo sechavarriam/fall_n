@@ -15,8 +15,10 @@ context, consequences and the alternatives that were weighed.
 1. **Concepts over inheritance.** Polymorphism is expressed with C++20/23
    concepts, resolved at compile time. Runtime type-erasure appears only at
    the few boundaries where a container must hold genuinely heterogeneous
-   objects. CRTP is reserved for static mixin classes that inject operations
-   into strong types. → {doc}`adr/0001-concepts-over-inheritance`,
+   objects. The tree contains no CRTP: static reuse such as `Strain<N>` and
+   `Stress<N>` deriving from `VoigtVector<N>` is plain inheritance from a
+   base parameterized by the component count, not by the derived type.
+   → {doc}`adr/0001-concepts-over-inheritance`,
    {doc}`adr/0005-type-erasure-boundaries`
 
 2. **Semantics in the type system.** Kinematic formulation, the work-conjugate
