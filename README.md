@@ -39,8 +39,9 @@ project at the Universidad Nacional de Colombia.
 
 - **Concepts over inheritance.** Polymorphism is expressed with C++20/23
   concepts; runtime type-erasure is used only where heterogeneous containers
-  genuinely need it. CRTP appears only in static mixin classes that inject
-  operations into strong types.
+  genuinely need it. The tree contains no CRTP: static reuse such as
+  `Strain<N>` deriving from `VoigtVector<N>` is plain inheritance from a
+  base parameterized by the component count.
 - **Semantics in the type system.** Kinematic formulation, work-conjugate
   stress/strain pairing, and analysis-route maturity are encoded as
   compile-time metadata rather than runtime flags.
@@ -50,7 +51,7 @@ project at the Universidad Nacional de Colombia.
 
 ## Requirements
 
-- CMake ≥ 3.21 and Ninja (or another generator)
+- CMake ≥ 3.25 and Ninja (or another generator)
 - A C++23 compiler (GCC 14+ is the reference toolchain)
 - MPI
 - [PETSc](https://petsc.org) (with TAO)

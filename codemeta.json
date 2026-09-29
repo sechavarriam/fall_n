@@ -1,0 +1,70 @@
+{
+  "@context": "https://doi.org/10.5063/schema/codemeta-2.0",
+  "@type": "SoftwareSourceCode",
+  "name": "fall_n",
+  "description": "fall_n is a C++23 finite-element research library for nonlinear structural analysis, with a focus on reinforced-concrete structures and beam-to-continuum multiscale (FE2) coupling. It provides Timoshenko beams, MITC shells, trusses, fibre sections and 3D continuum elements, a Ko-Bathe concrete model with crack-band regularization, Menegotto-Pinto steel, PETSc-backed nonlinear statics and implicit dynamics, one-way and two-way FE2 coupling with embedded reinforcement and XFEM-like local enrichment, and a compile-time audit layer that rejects unsupported element, formulation and route combinations.",
+  "codeRepository": "https://github.com/sechavarriam/fall_n",
+  "url": "https://github.com/sechavarriam/fall_n",
+  "license": "https://spdx.org/licenses/GPL-3.0-or-later",
+  "version": "0.1.0-rc",
+  "datePublished": "2026-09-29",
+  "developmentStatus": "active",
+  "programmingLanguage": {
+    "@type": "ComputerLanguage",
+    "name": "C++",
+    "version": "C++23"
+  },
+  "operatingSystem": [
+    "Windows (MSYS2 UCRT64)",
+    "Linux"
+  ],
+  "softwareRequirements": [
+    "CMake >= 3.25",
+    "Ninja",
+    "GCC 14 or later",
+    "MPI",
+    "PETSc (with TAO)",
+    "Eigen3",
+    "VTK"
+  ],
+  "applicationCategory": "Computational structural mechanics",
+  "keywords": [
+    "finite element method",
+    "nonlinear structural analysis",
+    "reinforced concrete",
+    "multiscale coupling",
+    "FE2",
+    "seismic analysis",
+    "PETSc",
+    "C++23"
+  ],
+  "author": [
+    {
+      "@type": "Person",
+      "givenName": "Sebastián",
+      "familyName": "Echavarría-Montaña",
+      "affiliation": {
+        "@type": "Organization",
+        "name": "Universidad Nacional de Colombia"
+      }
+    },
+    {
+      "@type": "Person",
+      "givenName": "Luis A.",
+      "familyName": "Lara-Valencia",
+      "affiliation": {
+        "@type": "Organization",
+        "name": "Universidad Nacional de Colombia"
+      }
+    },
+    {
+      "@type": "Person",
+      "givenName": "Mauricio A.",
+      "familyName": "Osorio-Lema",
+      "affiliation": {
+        "@type": "Organization",
+        "name": "Universidad Nacional de Colombia"
+      }
+    }
+  ]
+}

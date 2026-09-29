@@ -12,8 +12,9 @@ what keeps the abstraction cost at zero.
 
 **Concepts over inheritance.** Express a contract as a C++20/23 concept.
 Reach for runtime type-erasure only where a heterogeneous container genuinely
-requires it. CRTP is reserved for static mixin classes that inject operations
-into strong types.
+requires it. Do not introduce CRTP: the tree contains none, and static reuse
+such as `Strain<N>` deriving from `VoigtVector<N>` is plain inheritance from
+a base parameterized by the component count.
 
 **Put semantics in the type.** If a property is known at compile time —
 kinematic formulation, work-conjugate pairing, whether a solver route is

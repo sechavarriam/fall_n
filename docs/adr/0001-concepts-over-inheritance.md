@@ -22,9 +22,11 @@ constrained by these concepts, so a mismatch is a readable compile error at the
 point of use, not a link error or a runtime abort.
 
 Inheritance is used only for plain data/interface reuse where no dispatch is
-needed; **CRTP** is used only for static mixin classes that inject operations
-into strong types (for example, the Voigt tensor carriers `Strain<N>` /
-`Stress<N>` deriving their storage and operations from `VoigtVector<N>`).
+needed. The tree contains **no CRTP**. The Voigt tensor carriers `Strain<N>`
+and `Stress<N>` derive their storage and operations from `VoigtVector<N>`, a
+base parameterized by the component count and not by the derived type, and
+every `template <typename Derived>` in `src/` is an `Eigen::MatrixBase<Derived>`
+argument (verified by grep on 2026-09-29).
 
 ## Consequences
 
