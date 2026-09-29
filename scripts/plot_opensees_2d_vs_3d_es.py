@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenera el overlay OpenSees 2D hi-fi vs 3D docente con rótulos en español.
+"""Regenera la superposición de histéresis de los modelos OpenSees 2D y 3D con rótulos en español.
 
 Lee los ``hysteresis.csv`` supervivientes de los bundles OpenSees existentes
 (mismos datos que la figura original en inglés: RMS = 0.398 % del pico 2D)
@@ -24,16 +24,16 @@ def parse_args() -> argparse.Namespace:
     repo = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--hifi-2d-csv",
+        "--model-2d-csv",
         type=Path,
         default=repo
-        / "data/output/cyclic_validation/opensees_hifi_teaching_200mm/hysteresis.csv",
+        / "data/output/cyclic_validation/opensees_hifi_2d_200mm/hysteresis.csv",
     )
     parser.add_argument(
-        "--teaching-3d-csv",
+        "--model-3d-csv",
         type=Path,
         default=repo
-        / "data/output/cyclic_validation/opensees_hifi_teaching_3d_200mm/hysteresis.csv",
+        / "data/output/cyclic_validation/opensees_hifi_3d_200mm/hysteresis.csv",
     )
     parser.add_argument(
         "--figures-dir",
@@ -45,7 +45,7 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         default=repo / "PhD_Thesis/Figuras/validation_reboot",
     )
-    parser.add_argument("--stem", default="opensees_hifi_2d_vs_teaching_3d_hysteresis")
+    parser.add_argument("--stem", default="opensees_2d_vs_3d_hysteresis")
     return parser.parse_args()
 
 
@@ -59,8 +59,8 @@ def load(path: Path) -> tuple[list[float], list[float]]:
 
 def main() -> int:
     args = parse_args()
-    drift_2d, shear_2d = load(args.hifi_2d_csv)
-    drift_3d, shear_3d = load(args.teaching_3d_csv)
+    drift_2d, shear_2d = load(args.model_2d_csv)
+    drift_3d, shear_3d = load(args.model_3d_csv)
 
     if len(shear_2d) != len(shear_3d):
         raise SystemExit("Los historiales no comparten la misma grilla de protocolo.")
@@ -77,18 +77,18 @@ def main() -> int:
         }
     )
     fig, ax = plt.subplots(figsize=(7.6, 5.2))
-    ax.plot(drift_2d, shear_2d, color="black", lw=1.7, label="OpenSees 2D alta fidelidad")
+    ax.plot(drift_2d, shear_2d, color="black", lw=1.7, label="OpenSees 2D")
     ax.plot(
         drift_3d,
         shear_3d,
         color="#1f77b4",
         lw=1.4,
         linestyle="--",
-        label="OpenSees 3D docente",
+        label="OpenSees 3D",
     )
     ax.set_xlabel("Desplazamiento en el extremo [mm]")
     ax.set_ylabel("Cortante basal [kN]")
-    ax.set_title("Auditoría de la referencia cíclica OpenSees de alta fidelidad")
+    ax.set_title("Equivalencia de los modelos OpenSees 2D y 3D")
     ax.legend(loc="upper right", frameon=True)
     ax.text(
         0.03,

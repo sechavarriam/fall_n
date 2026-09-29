@@ -27,6 +27,12 @@ DEFAULT_RUN = (
 DEFAULT_REF = ROOT / "data" / "output" / "lshaped_16storey_global_only_timegrid_10s_20260511"
 DEFAULT_OUT = ROOT / "doc" / "figures" / "validation_reboot"
 
+# Pareja fija para toda comparación solo global contra FE2 bidireccional.
+REF_COLOR = "#1f4fbf"
+FE2_COLOR = "#d62728"
+REF_LW = 1.15
+FE2_LW = 0.8
+
 
 def read_rows(path: Path) -> list[dict[str, str]]:
     if not path.exists():
@@ -205,6 +211,27 @@ def plot_regime_background(ax, spans: list[tuple[float, float, str]]) -> None:
         labels_seen.add(regime)
 
 
+def boxed_legend_below(ax, ncol: int) -> None:
+    """Leyenda bajo el panel, con fondo blanco, para que no tape las series."""
+    from matplotlib.patches import Patch
+
+    legend = ax.legend(
+        loc="upper center",
+        bbox_to_anchor=(0.5, -0.2),
+        ncol=ncol,
+        fontsize=7,
+        frameon=True,
+        facecolor="white",
+        edgecolor="#bbbbbb",
+        framealpha=1.0,
+        borderaxespad=0.0,
+    )
+    handles = getattr(legend, "legend_handles", None) or getattr(legend, "legendHandles", [])
+    for handle in handles:
+        if isinstance(handle, Patch):
+            handle.set_alpha(0.45)
+
+
 def save(fig, out_dir: Path, name: str) -> list[str]:
     paths: list[str] = []
     for ext in ("pdf", "png"):
@@ -322,24 +349,24 @@ def main() -> int:
     # acoplamiento.
     fig, axes = plt.subplots(3, 2, figsize=(9.6, 11.4))
     ax = axes[0, 0]
-    ax.plot(tr_env_d, ur_env_d, color="#747474", lw=0.95, label="solo global")
-    ax.plot(t_env_d, u_env_d, color="#1f5a99", lw=0.9, label="FE2 bidireccional XFEM")
+    ax.plot(tr_env_d, ur_env_d, color=REF_COLOR, lw=REF_LW, label="solo global")
+    ax.plot(t_env_d, u_env_d, color=FE2_COLOR, lw=FE2_LW, label="FE2 bidireccional XFEM")
     ax.set_title("Envolvente de techo")
     ax.set_xlabel("tiempo [s]")
     ax.set_ylabel(r"$\max |u_{techo}|$ [m]")
     ax.legend(frameon=False, fontsize=8)
 
     ax = axes[0, 1]
-    ax.plot(rux_d, ruy_d, color="#747474", lw=0.9, label="solo global")
-    ax.plot(ux_d, uy_d, color="#b84a39", lw=0.9, label="FE2 bidireccional")
+    ax.plot(rux_d, ruy_d, color=REF_COLOR, lw=REF_LW, label="solo global")
+    ax.plot(ux_d, uy_d, color=FE2_COLOR, lw=FE2_LW, label="FE2 bidireccional")
     ax.set_title("Órbita de techo")
     ax.set_xlabel(r"$u_x$ [m]")
     ax.set_ylabel(r"$u_y$ [m]")
     ax.axis("equal")
 
     ax = axes[1, 0]
-    ax.plot(ruy_dh, rf2_d, color="#747474", lw=0.9, label="solo global")
-    ax.plot(uy_dh, f2_d, color="#7a3b86", lw=0.9, label="FE2 bidireccional")
+    ax.plot(ruy_dh, rf2_d, color=REF_COLOR, lw=REF_LW, label="solo global")
+    ax.plot(uy_dh, f2_d, color=FE2_COLOR, lw=FE2_LW, label="FE2 bidireccional")
     ax.set_title("Lazo monitoreado")
     ax.set_xlabel(r"$u_y$ techo [m]")
     ax.set_ylabel(r"$f_2$ elemento 0")
@@ -364,8 +391,8 @@ def main() -> int:
     ax.axhline(5.5e-1, color="#777777", ls=":", lw=0.7, label="0.55 col.")
     ax.set_title("Compuertas de acoplamiento")
     ax.set_xlabel("tiempo [s]")
-    ax.set_ylabel("residual relativo")
-    ax.legend(frameon=False, fontsize=7, ncol=2)
+    ax.set_ylabel("residuo relativo")
+    boxed_legend_below(ax, ncol=4)
 
     ax = axes[2, 1]
     plot_regime_background(ax, spans)
@@ -375,7 +402,7 @@ def main() -> int:
     ax.set_title("Régimen y brecha de trabajo")
     ax.set_xlabel("tiempo [s]")
     ax.set_ylabel("brecha [-]")
-    ax.legend(frameon=False, fontsize=7)
+    boxed_legend_below(ax, ncol=3)
 
     fig.suptitle("FE2 bidireccional XFEM final, 10 s, edificio en L de 16 pisos", fontsize=12)
     fig.tight_layout(rect=(0, 0, 1, 0.97))
@@ -386,36 +413,41 @@ def main() -> int:
     ref_dec = {"ux": rux_d, "uy": ruy_d, "uz": ruz_d}
     fe2_dec = {"ux": ux_d, "uy": uy_d, "uz": uz_d}
     for ax, (comp, label) in zip(axes, comps):
-        ax.plot(tr_node_d, ref_dec[comp], color="#747474", lw=0.9, label="solo global")
-        ax.plot(t_node_d, fe2_dec[comp], color="#1f5a99", lw=0.9, label="FE2 bidireccional")
+        ax.plot(tr_node_d, ref_dec[comp], color=REF_COLOR, lw=REF_LW, label="solo global")
+        ax.plot(t_node_d, fe2_dec[comp], color=FE2_COLOR, lw=FE2_LW, label="FE2 bidireccional")
         ax.set_ylabel(label)
     axes[0].legend(frameon=False, fontsize=8)
     axes[-1].set_xlabel("tiempo [s]")
-    fig.suptitle(f"Componentes de techo, {args.roof_node}")
+    roof_node_label = (
+        f"nodo {args.roof_node[len('node'):]}"
+        if args.roof_node.startswith("node")
+        else args.roof_node
+    )
+    fig.suptitle(f"Componentes de techo, {roof_node_label}")
     fig.tight_layout(rect=(0, 0, 1, 0.96))
     figures += save(fig, out_dir, f"{args.prefix}_roof_components")
 
     fig, ax = plt.subplots(figsize=(6.6, 6.0))
-    ax.plot(rux_d, ruy_d, color="#747474", lw=0.9, label="solo global")
-    ax.plot(ux_d, uy_d, color="#b84a39", lw=0.9, label="FE2 bidireccional")
-    ax.scatter([ux_d[0], ux_d[-1]], [uy_d[0], uy_d[-1]], color="#b84a39", s=24)
+    ax.plot(rux_d, ruy_d, color=REF_COLOR, lw=REF_LW, label="solo global")
+    ax.plot(ux_d, uy_d, color=FE2_COLOR, lw=FE2_LW, label="FE2 bidireccional")
+    ax.scatter([ux_d[0], ux_d[-1]], [uy_d[0], uy_d[-1]], color=FE2_COLOR, s=24)
     ax.set_xlabel(r"$u_x$ [m]")
     ax.set_ylabel(r"$u_y$ [m]")
-    ax.set_title(f"Órbita de techo, {args.roof_node}")
+    ax.set_title(f"Órbita de techo, {roof_node_label}")
     ax.axis("equal")
     ax.legend(frameon=False, fontsize=8)
     fig.tight_layout()
     figures += save(fig, out_dir, f"{args.prefix}_roof_orbit")
 
     fig, axes = plt.subplots(1, 2, figsize=(10.4, 4.2))
-    axes[0].plot(ruy_dh, rf2_d, color="#747474", lw=0.9, label="solo global")
-    axes[0].plot(uy_dh, f2_d, color="#7a3b86", lw=0.9, label="FE2 bidireccional")
+    axes[0].plot(ruy_dh, rf2_d, color=REF_COLOR, lw=REF_LW, label="solo global")
+    axes[0].plot(uy_dh, f2_d, color=FE2_COLOR, lw=FE2_LW, label="FE2 bidireccional")
     axes[0].set_xlabel(r"$u_y$ techo [m]")
     axes[0].set_ylabel(r"$f_2$ elemento 0")
     axes[0].set_title(r"Lazo $f_2$–$u_y$")
     axes[0].legend(frameon=False, fontsize=8)
-    axes[1].plot(rux_dh, rf4_d, color="#747474", lw=0.9, label="solo global")
-    axes[1].plot(ux_dh, f4_d, color="#2e7d59", lw=0.9, label="FE2 bidireccional")
+    axes[1].plot(rux_dh, rf4_d, color=REF_COLOR, lw=REF_LW, label="solo global")
+    axes[1].plot(ux_dh, f4_d, color=FE2_COLOR, lw=FE2_LW, label="FE2 bidireccional")
     axes[1].set_xlabel(r"$u_x$ techo [m]")
     axes[1].set_ylabel(r"$f_4$ elemento 0")
     axes[1].set_title(r"Lazo $f_4$–$u_x$")
@@ -433,7 +465,7 @@ def main() -> int:
     ax.axhline(5e-2, color="#333333", ls="--", lw=0.8, label="0.05 ref.")
     ax.axhline(5.5e-1, color="#777777", ls=":", lw=0.7, label="0.55 col.")
     ax.set_xlabel("tiempo [s]")
-    ax.set_ylabel("residual relativo")
+    ax.set_ylabel("residuo relativo")
     ax.set_title("Auditoría de acoplamiento y retorno a bidireccional estricto")
     ax.legend(frameon=False, fontsize=7, ncol=3)
     fig.tight_layout()

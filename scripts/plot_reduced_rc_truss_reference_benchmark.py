@@ -133,49 +133,86 @@ def main() -> int:
     ]
     final_zero_return_stress = zero_return_rows[-1]["axial_stress_MPa"] if zero_return_rows else 0.0
 
+    def sci_tex(value: float) -> str:
+        mantissa, exponent = f"{value:.2e}".split("e")
+        return rf"{mantissa}\times10^{{{int(exponent)}}}"
+
+    def strain_tick(value: float, _pos: int) -> str:
+        value = value if abs(value) > 1.0e-12 else 0.0
+        return f"{value:.1f}".replace("-", "−")
+
+    # La deformación se grafica en unidades de 1e-3 y el módulo tangente en GPa
+    # para que los rótulos de los ejes no se solapen.
+    strain_milli = [1.0e3 * value for value in strain]
+    truss_strain_milli = [1.0e3 * value for value in truss_strain]
     fig, axes = plt.subplots(1, 2, figsize=(10.5, 4.1))
     ax0, ax1 = axes
-    ax0.plot(strain, material_stress, color=BLUE, linewidth=2.0, label="Menegotto directo")
     ax0.plot(
-        truss_strain,
+        strain_milli,
+        material_stress,
+        color=BLUE,
+        linewidth=2.0,
+        label="Menegotto–Pinto directo",
+    )
+    ax0.plot(
+        truss_strain_milli,
         truss_stress,
         color=ORANGE,
         linestyle="--",
         linewidth=1.8,
-        label="Truss<3>",
+        label="Cercha cuadrática de tres nodos",
     )
     ax0.set_title(
-        "Equivalencia cíclica del acero con truss cuadrático\n"
-        f"max|Δσ|={max_stress_error:.2e} MPa"
+        "Equivalencia cíclica del acero en la cercha cuadrática\n"
+        rf"$\max|\Delta\sigma|={sci_tex(max_stress_error)}$ MPa"
     )
-    ax0.set_xlabel("Deformación axial")
-    ax0.set_ylabel("Tensión axial [MPa]")
-    ax0.legend(loc="best")
+    ax0.set_ylabel(r"Esfuerzo axial $\sigma$ [MPa]")
 
-    ax1.plot(strain, material_tangent, color=BLUE, linewidth=2.0, label="Menegotto directo")
     ax1.plot(
-        truss_strain,
-        truss_tangent,
+        strain_milli,
+        [1.0e-3 * value for value in material_tangent],
+        color=BLUE,
+        linewidth=2.0,
+        label="Menegotto–Pinto directo",
+    )
+    ax1.plot(
+        truss_strain_milli,
+        [1.0e-3 * value for value in truss_tangent],
         color=GREEN,
         linestyle="--",
         linewidth=1.6,
-        label="Tangente en GP del Truss<3>",
+        label="Cercha, tangente de Gauss",
     )
     ax1.plot(
-        truss_strain,
-        truss_projected_tangent,
+        truss_strain_milli,
+        [1.0e-3 * value for value in truss_projected_tangent],
         color=RED,
         linestyle=":",
         linewidth=1.8,
-        label="Tangente proyectada del Truss<3>",
+        label="Cercha, tangente proyectada",
     )
+    # El error se reporta en MPa, como en el texto de la tesis.
     ax1.set_title(
-        "Comparación de tangentes bajo el mismo protocolo\n"
-        f"max|ΔE_t|={max_tangent_error:.2e} MPa"
+        "Tangentes bajo el mismo protocolo\n"
+        rf"$\max|\Delta E_t|={sci_tex(max_tangent_error)}$ MPa"
     )
-    ax1.set_xlabel("Deformación axial")
-    ax1.set_ylabel("Tangente axial [MPa]")
-    ax1.legend(loc="best")
+    ax1.set_ylabel(r"Módulo tangente axial $E_t$ [GPa]")
+    for ax in axes:
+        ax.set_xlabel(r"Deformación axial $\varepsilon$ [$\times10^{-3}$]")
+        ax.xaxis.set_major_locator(plt.MultipleLocator(0.5))
+        ax.xaxis.set_major_formatter(plt.FuncFormatter(strain_tick))
+    # Leyenda común bajo ambos paneles. Dentro de los ejes tapaba curvas.
+    handles0, labels0 = ax0.get_legend_handles_labels()
+    handles1, labels1 = ax1.get_legend_handles_labels()
+    fig.legend(
+        handles0 + handles1[1:],
+        labels0 + labels1[1:],
+        loc="lower center",
+        bbox_to_anchor=(0.5, 0.0),
+        ncol=4,
+        frameon=False,
+    )
+    fig.tight_layout(rect=(0.0, 0.07, 1.0, 1.0))
     save(
         fig,
         figure_paths(

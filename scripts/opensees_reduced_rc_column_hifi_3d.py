@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-OpenSeesPy 3D RC-column Hi-Fi cyclic reference, written as a teaching script.
+OpenSeesPy 3D RC-column Hi-Fi cyclic reference.
 
 This file reproduces the successful 200 mm OpenSees reference used in the
-fall_n reduced-RC-column validation campaign, but keeps the implementation
-plain and readable for undergraduate Civil Engineering classes.
+fall_n reduced-RC-column validation campaign as an explicit 3D model, with a
+plain implementation so that every modelling decision stays auditable.
 
 The goal is not to hide the details behind framework code. The script shows:
 
@@ -18,7 +18,7 @@ The goal is not to hide the details behind framework code. The script shows:
 
 Run from the repository root with:
 
-    py -3.12 scripts/opensees_reduced_rc_column_hifi_teaching.py
+    py -3.12 scripts/opensees_reduced_rc_column_hifi_3d.py
 
 Dependencies:
 
@@ -47,7 +47,7 @@ from pathlib import Path
 
 # Output directory. Change this path for a clean new run.
 OUT_DIR = Path(
-    "data/output/cyclic_validation/opensees_hifi_teaching_3d_200mm"
+    "data/output/cyclic_validation/opensees_hifi_3d_200mm"
 )
 
 # Geometry. This is the validated reduced-column reference.
@@ -89,7 +89,7 @@ BEAM_INTEGRATION = "Legendre"
 N_INTEGRATION_POINTS = 5
 GEOMETRIC_TRANSFORMATION = "PDelta"
 
-# 3D axes used by this teaching model:
+# 3D axes used by this model:
 #   global Z = column axis and gravity/preload direction
 #   global X = imposed cyclic lateral displacement direction
 #   global Y = out-of-plane direction, free at the top
@@ -645,7 +645,7 @@ def plot_hysteresis(rows: list[dict[str, object]]) -> None:
         [1000.0 * float(row["base_shear_MN"]) for row in rows],
         color="#d97706",
         lw=1.4,
-        label="OpenSees Hi-Fi teaching script",
+        label="OpenSees Hi-Fi 3D",
     )
     ax.axhline(0.0, color="0.65", lw=0.8)
     ax.axvline(0.0, color="0.65", lw=0.8)

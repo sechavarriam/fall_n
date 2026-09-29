@@ -242,7 +242,7 @@ def main() -> int:
         ("OpenSees ElasticTimoshenko", Path(args.opensees_elastic), Path(args.opensees_elastic_manifest)),
         ("fall_n inelástico con atajo", Path(args.falln_nonlinear_stepped), Path(args.falln_nonlinear_stepped_manifest)),
         ("fall_n inelástico completo", Path(args.falln_nonlinear_full), Path(args.falln_nonlinear_full_manifest)),
-        ("OpenSees dispBeam Concrete02 proxy", Path(args.opensees_nonlinear), Path(args.opensees_nonlinear_manifest)),
+        ("OpenSees dispBeam Concrete02 sustituto", Path(args.opensees_nonlinear), Path(args.opensees_nonlinear_manifest)),
         ("OpenSees forceBeam Concrete02 Ets=0.05", Path(args.opensees_force_regularized), Path(args.opensees_force_regularized_manifest)),
     ]
     cases = []

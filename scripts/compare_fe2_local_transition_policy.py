@@ -138,7 +138,7 @@ def main() -> int:
             [row["adaptive_force_residual"] for row in common],
             label="política adaptativa",
         )
-        axs[1].set_ylabel("residual máximo de fuerza")
+        axs[1].set_ylabel("residuo máximo de fuerza")
         axs[1].set_yscale("symlog", linthresh=1.0e-6)
         axs[1].grid(True, alpha=0.25)
 
@@ -152,7 +152,7 @@ def main() -> int:
             [row["adaptive_tangent_column_residual"] for row in common],
             label="política adaptativa",
         )
-        axs[2].set_ylabel("residual máximo de columna tangente")
+        axs[2].set_ylabel("residuo máximo de columna tangente")
         axs[2].set_xlabel("tiempo [s]")
         axs[2].grid(True, alpha=0.25)
         fig.tight_layout()

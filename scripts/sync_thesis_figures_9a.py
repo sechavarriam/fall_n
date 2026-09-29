@@ -28,7 +28,7 @@ DESTINATION = REPO_ROOT / "PhD_Thesis" / "Figuras" / "validacion"
 MANIFEST: list[tuple[str, str]] = [
     ("cyclic_200mm_protocol_20260509.pdf", "cyclic_200mm_protocol.pdf"),
     ("opensees_reduced_rc_200mm_hifi_hysteresis.pdf", "opensees_reduced_rc_200mm_hifi_hysteresis.pdf"),
-    ("opensees_hifi_2d_vs_teaching_3d_hysteresis.pdf", "opensees_hifi_2d_vs_teaching_3d_hysteresis.pdf"),
+    ("opensees_2d_vs_3d_hysteresis.pdf", "opensees_2d_vs_3d_hysteresis.pdf"),
     ("reduced_rc_timoshenko_matrix_hysteresis_overlays.pdf", "reduced_rc_timoshenko_matrix_hysteresis_overlays.pdf"),
     ("reduced_rc_timoshenko_matrix_physical_coherence.pdf", "reduced_rc_timoshenko_matrix_physical_coherence.pdf"),
     ("reduced_rc_timoshenko_matrix_timing_convergence.pdf", "reduced_rc_timoshenko_matrix_timing_convergence.pdf"),
@@ -47,7 +47,7 @@ MANIFEST: list[tuple[str, str]] = [
     ),
     ("reduced_rc_truss3_cyclic_menegotto_equivalence.png", "reduced_rc_truss3_cyclic_menegotto_equivalence.png"),
     ("proxy_bilinear/proxy_bilinear_anisotropic_overlay.pdf", "proxy_bilinear_anisotropic_overlay.pdf"),
-    ("reduced_rc_top_rotation_ratio_sweep_lateral_only_50mm.png", "reduced_rc_top_rotation_ratio_sweep_lateral_only_50mm.png"),
+    ("reduced_rc_top_rotation_ratio_sweep_lateral_only_50mm.pdf", "reduced_rc_top_rotation_ratio_sweep_lateral_only_50mm.pdf"),
     ("cyclic_200mm_xfem_corrected_20260509.pdf", "cyclic_200mm_xfem_corrected.pdf"),
     ("xfem_promoted_bounded_dowel_refinement_matrix_200mm.pdf", "xfem_promoted_bounded_dowel_refinement_matrix_200mm.pdf"),
     ("xfem_oblique_promoted_multimesh_hysteresis_200mm.pdf", "xfem_oblique_promoted_multimesh_hysteresis_200mm.pdf"),
