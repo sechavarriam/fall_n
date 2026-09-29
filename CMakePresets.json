@@ -1,6 +1,6 @@
 {
     "version": 6,
-    "cmakeMinimumRequired": { "major": 3, "minor": 21, "patch": 0 },
+    "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
 
     "configurePresets": [
         {
@@ -70,8 +70,8 @@
     "testPresets": [
         {
             "name": "unit",
-            "displayName": "Unit tests only (~1 s)",
-            "description": "Fast feedback: 36 lightweight tests",
+            "displayName": "Unit tests only (~14 s)",
+            "description": "Fast feedback: 122 tests labelled unit (~14 s wall time measured 2026-09-29, Release build, 12 parallel jobs)",
             "configurePreset": "debug",
             "filter": { "include": { "label": "unit" } },
             "execution": {
@@ -95,7 +95,7 @@
         {
             "name": "all",
             "displayName": "Full suite (~3 min)",
-            "description": "All 45 tests including long-running analyses",
+            "description": "All 149 tests including long-running analyses",
             "configurePreset": "debug",
             "execution": {
                 "jobs": 0,

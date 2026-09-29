@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.21.0)
+cmake_minimum_required(VERSION 3.25.0)
 project(fall_n VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
@@ -628,10 +628,22 @@ endif()
 #
 #  OpenMP is linked automatically on all tiers (except NONE) when available.
 #
+#  Aggregate targets: fall_n_all_tests builds every registered test
+#  executable; fall_n_<label>_tests builds the tests of one label, so CI
+#  can build exactly what `ctest -L <label>` will run.
+add_custom_target(fall_n_all_tests)
+add_custom_target(fall_n_unit_tests)
+add_custom_target(fall_n_integration_tests)
+add_custom_target(fall_n_slow_tests)
+
 function(fall_n_add_test)
     cmake_parse_arguments(ARG "" "TARGET;NAME;SOURCE;LIBS;LABEL" "" ${ARGN})
 
     add_executable(${ARG_TARGET} ${ARG_SOURCE})
+    add_dependencies(fall_n_all_tests ${ARG_TARGET})
+    if(ARG_LABEL AND TARGET fall_n_${ARG_LABEL}_tests)
+        add_dependencies(fall_n_${ARG_LABEL}_tests ${ARG_TARGET})
+    endif()
     target_include_directories(${ARG_TARGET} PRIVATE ${CMAKE_SOURCE_DIR})
 
     # ── Link libraries by tier ──────────────────────────────────────────
