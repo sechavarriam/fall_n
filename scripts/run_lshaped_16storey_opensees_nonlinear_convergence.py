@@ -45,6 +45,19 @@ DEFAULT_FALLN_ROOF_NODE_ID = 329
 DEFAULT_OPENSEES_ROOF_NODE_ID = 238
 DEFAULT_ROOF_POINT_COORDS_M = (20.0, 4.0, 51.2)
 
+# Etiquetas en español para las leyendas de las figuras de la tesis. Se
+# aplican solo al graficar; las etiquetas de caso en CSV/JSON no cambian.
+PLOT_LABELS_ES = {
+    "force-shear Ets/Ec=0.08 PDelta shear Vy=Vz=0.50 10s material-mapped deep cutback":
+        "OpenSees forceBeam, Ets/Ec=0.08, PDelta,\n"
+        "cortante Vy=Vz=0.50, 10 s,\n"
+        "materiales mapeados, recorte profundo",
+}
+
+
+def plot_label(label: str) -> str:
+    return PLOT_LABELS_ES.get(label, label)
+
 
 @dataclass(frozen=True)
 class CaseSpec:
@@ -759,7 +772,7 @@ def plot_roof_overlays(rows: list[dict[str, Any]], ref_rows: list[dict[str, floa
                 [r["time"] for r in roof],
                 [r[comp] for r in roof],
                 linewidth=1.1,
-                label=row["label"],
+                label=plot_label(row["label"]),
             )
         ax.set_ylabel(ylabel)
     axes[-1].set_xlabel("tiempo relativo en la ventana [s]")
@@ -784,7 +797,7 @@ def plot_roof_overlays(rows: list[dict[str, Any]], ref_rows: list[dict[str, floa
             [r["ux"] for r in roof],
             [r["uy"] for r in roof],
             linewidth=1.1,
-            label=row["label"],
+            label=plot_label(row["label"]),
         )
     ax.set_xlabel(r"$u_x$ [m]")
     ax.set_ylabel(r"$u_y$ [m]")

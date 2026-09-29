@@ -73,7 +73,7 @@ def main() -> int:
     ax.plot(t_roof, uz, label=r"$\bar{u}_z$", lw=0.8)
     ax.axvline(alarm_t, color="k", ls="--", lw=0.8)
     ax.set_ylabel("Desplazamiento de techo (m)")
-    ax.set_title("Alarma lineal por fluencia del acero, escala física=1")
+    ax.set_title("Alarma lineal por deformación de fluencia, escala física=1")
     ax.grid(True, alpha=0.35, lw=0.3)
     ax.legend(ncol=3, fontsize=8)
 
@@ -81,7 +81,7 @@ def main() -> int:
     ax.plot(t_scan, damage, color="#8c2d04", lw=0.8)
     ax.axhline(1.0, color="k", ls="--", lw=0.8)
     ax.axvline(alarm_t, color="k", ls="--", lw=0.8)
-    ax.set_ylabel("Índice de demanda de fluencia del acero")
+    ax.set_ylabel(r"Índice de fluencia relativa $|\varepsilon|/\varepsilon_y$")
     ax.set_title("Compuerta de activación")
     ax.grid(True, alpha=0.35, lw=0.3)
 
@@ -103,7 +103,7 @@ def main() -> int:
     ax.set_title("Sitios locales activados")
     ax.grid(True, axis="x", alpha=0.35, lw=0.3)
 
-    fig.suptitle("Prueba de humo de activación FE2/XFEM, escala física=1, desde alarma de fluencia del acero (MYG004)", fontsize=12)
+    fig.suptitle("Prueba de humo de activación FE2/XFEM, escala física=1, desde alarma de deformación de fluencia (MYG004)", fontsize=12)
     fig.tight_layout(rect=(0, 0, 1, 0.965))
     args.output_dir.mkdir(parents=True, exist_ok=True)
     pdf = args.output_dir / f"{args.prefix}.pdf"

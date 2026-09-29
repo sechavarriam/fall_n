@@ -180,9 +180,9 @@ def main() -> None:
         err_mm = [1000.0 * row[f"error_{comp}_m"] for row in rows]
         ax.plot(time, err_mm, color=colors[comp], linewidth=1.2)
         ax.axhline(0.0, color="0.25", linewidth=0.7)
-        ax.set_title(f"Residual OpenSees - fall_n, {labels[comp]}")
+        ax.set_title(f"Residuo OpenSees - fall_n, {labels[comp]}")
         ax.set_xlabel("tiempo en la ventana de observación [s]")
-        ax.set_ylabel("residual [mm]")
+        ax.set_ylabel("residuo [mm]")
         ax.text(
             0.02,
             0.94,
@@ -197,30 +197,48 @@ def main() -> None:
         )
 
     ax = axes.flat[3]
-    x = range(len(components))
-    ax.bar(
+    x = list(range(len(components)))
+    # Cada serie lleva un único estilo para que la leyenda identifique todas
+    # las barras; la componente la identifican las etiquetas del eje.
+    rms_values = [stats[c]["normalized_rms_by_falln_peak"] for c in components]
+    peak_values = [
+        stats[c]["opensees_peak_abs_m"] / stats[c]["falln_peak_abs_m"]
+        for c in components
+    ]
+    rms_bars = ax.bar(
         [i - 0.18 for i in x],
-        [stats[c]["normalized_rms_by_falln_peak"] for c in components],
+        rms_values,
         width=0.36,
-        color=[colors[c] for c in components],
-        alpha=0.82,
-        label="RMS / pico fall_n",
+        color="#34495e",
+        edgecolor="#34495e",
+        label="RMS del residuo / pico fall_n",
     )
-    ax.bar(
+    peak_bars = ax.bar(
         [i + 0.18 for i in x],
-        [
-            stats[c]["opensees_peak_abs_m"] / stats[c]["falln_peak_abs_m"]
-            for c in components
-        ],
+        peak_values,
         width=0.36,
-        color="0.55",
-        alpha=0.55,
+        color="0.82",
+        edgecolor="0.35",
+        hatch="//",
         label="pico OpenSees / pico fall_n",
     )
-    ax.set_xticks(list(x), [labels[c] for c in components])
+    for bars in (rms_bars, peak_bars):
+        for bar in bars:
+            ax.annotate(
+                f"{bar.get_height():.2f}",
+                (bar.get_x() + bar.get_width() / 2.0, bar.get_height()),
+                xytext=(0, 2),
+                textcoords="offset points",
+                ha="center",
+                va="bottom",
+                fontsize=8,
+            )
+    ax.axhline(1.0, color="0.35", linewidth=0.8, linestyle="--")
+    ax.set_ylim(0.0, 1.35)
+    ax.set_xticks(x, [labels[c] for c in components])
     ax.set_ylabel("razón adimensional")
     ax.set_title("Métricas por componente")
-    ax.legend(frameon=False, loc="upper left")
+    ax.legend(frameon=False, loc="upper right")
     fig.suptitle("Diagnóstico del comparador dinámico en el nodo de techo")
 
     for suffix in (".pdf", ".png"):

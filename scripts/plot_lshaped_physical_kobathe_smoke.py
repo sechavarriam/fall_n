@@ -105,15 +105,23 @@ def main() -> int:
     ax.grid(True, axis="y", alpha=0.35, lw=0.3)
 
     ax = axes[0, 1]
-    ax.bar(["fisuras", "celdas visibles", "Gauss / 10"], [crack_count, audit["visible_crack_cells"], audit["gauss_points"] / 10.0],
-           color=["#8c2d04", "#d62728", "#54a24b"])
+    ax.bar(["fisuras", "Gauss / 10"], [crack_count, audit["gauss_points"] / 10.0],
+           color=["#8c2d04", "#54a24b"])
     ax.set_title("Observables locales")
     ax.set_ylabel("Conteo")
     ax.grid(True, axis="y", alpha=0.35, lw=0.3)
 
     ax = axes[1, 0]
     file_counts = audit["files"]
-    ax.bar(file_counts.keys(), file_counts.values(), color="#7f7f7f")
+    file_labels_es = {
+        "cracks_raw": "fisuras completas",
+        "cracks_visible": "fisuras visibles",
+        "gauss": "Gauss",
+        "mesh": "malla",
+        "rebar": "barras",
+        "rebar_tubes": "tubos de barras",
+    }
+    ax.bar([file_labels_es.get(k, k) for k in file_counts.keys()], list(file_counts.values()), color="#7f7f7f")
     ax.tick_params(axis="x", rotation=30)
     ax.set_ylabel("Archivos VTU")
     ax.set_title("Paquete VTK de publicación")
@@ -123,7 +131,7 @@ def main() -> int:
     gap = audit.get("local_global_endpoint_max_gap_m")
     warp_gap = audit.get("local_global_reference_warp_endpoint_max_gap_m")
     slip = audit.get("max_bond_slip_m")
-    ax.bar(["brecha de\nextremos", "brecha\ncon warp", "deslizamiento\nde adherencia"],
+    ax.bar(["brecha de\nextremos", "brecha\ncon alabeo", "deslizamiento\nde adherencia"],
            [plot_log_value(gap), plot_log_value(warp_gap), plot_log_value(slip)],
            color=["#1f77b4", "#2ca02c", "#ff7f0e"])
     ax.set_yscale("log")
@@ -131,7 +139,7 @@ def main() -> int:
     ax.set_title(f"Verificación de posición/deslizamiento\napertura máx.={max_opening_mm:.3f} mm")
     ax.grid(True, axis="y", alpha=0.35, lw=0.3)
 
-    fig.suptitle("Prueba de humo FE2/Ko-Bathe Hex27, escala física=1", fontsize=12)
+    fig.suptitle("Prueba de humo FE2/Ko–Bathe Hex27, escala física=1", fontsize=12)
     fig.tight_layout(rect=(0, 0, 1, 0.965))
     output_dir.mkdir(parents=True, exist_ok=True)
     pdf = output_dir / f"{args.prefix}.pdf"
