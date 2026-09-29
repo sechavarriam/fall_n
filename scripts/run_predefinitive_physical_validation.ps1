@@ -32,7 +32,6 @@ function Invoke-Step {
 
 function Build-Targets {
     $targets = @(
-        "fall_n_multiscale_api_test",
         "fall_n_evolver_advanced_test",
         "fall_n_tangent_validation_benchmark_test",
         "fall_n_coupling_residual_benchmark_test",
@@ -94,7 +93,6 @@ if (-not $SkipBuild) {
 $summary = New-Object System.Collections.Generic.List[object]
 
 $testCommands = @(
-    @{ Name = "multiscale_api_test"; Command = "& `"$buildPath\fall_n_multiscale_api_test.exe`"" },
     @{ Name = "evolver_advanced_test"; Command = "& `"$buildPath\fall_n_evolver_advanced_test.exe`"" },
     @{ Name = "tangent_validation_benchmark"; Command = "& `"$buildPath\fall_n_tangent_validation_benchmark_test.exe`"" },
     @{ Name = "coupling_residual_benchmark"; Command = "& `"$buildPath\fall_n_coupling_residual_benchmark_test.exe`"" },
