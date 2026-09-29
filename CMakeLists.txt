@@ -6,6 +6,23 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 include(CTest)
 
+# Assertions in optimized builds. CMake's default Release and RelWithDebInfo
+# flags carry -DNDEBUG, which silences every assert(). A lane that audits the
+# tests must keep them live:  cmake --preset release -DFALL_N_ASSERTS_IN_RELEASE=ON
+option(FALL_N_ASSERTS_IN_RELEASE
+       "Keep assert() live in Release and RelWithDebInfo builds" OFF)
+if(FALL_N_ASSERTS_IN_RELEASE)
+  foreach(_fall_n_cfg RELEASE RELWITHDEBINFO)
+    foreach(_fall_n_lang C CXX)
+      string(REPLACE "-DNDEBUG" "" CMAKE_${_fall_n_lang}_FLAGS_${_fall_n_cfg}
+             "${CMAKE_${_fall_n_lang}_FLAGS_${_fall_n_cfg}}")
+      string(REPLACE "/DNDEBUG" "" CMAKE_${_fall_n_lang}_FLAGS_${_fall_n_cfg}
+             "${CMAKE_${_fall_n_lang}_FLAGS_${_fall_n_cfg}}")
+    endforeach()
+  endforeach()
+  message(STATUS "fall_n: assert() kept live in optimized builds (FALL_N_ASSERTS_IN_RELEASE=ON)")
+endif()
+
 # Warnings-as-errors is ON by default (the development toolchain), but can be
 # turned off so third-party compilers do not fail the build on their own
 # diagnostics:  cmake -DFALL_N_WERROR=OFF ...
@@ -17,6 +34,15 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
   endif()
 else()
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra -Wpedantic")
+  # GCC 15 emits false-positive array-bounds diagnostics on std::array and
+  # maybe-uninitialized diagnostics on Eigen temporaries at -O3. Keep both
+  # visible but not fatal, so a clean configure with FALL_N_WERROR=ON still
+  # builds on that compiler.
+  if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU"
+     AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 15)
+    set(CMAKE_CXX_FLAGS
+        "${CMAKE_CXX_FLAGS} -Wno-error=array-bounds -Wno-error=maybe-uninitialized")
+  endif()
   if(FALL_N_WERROR)
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Werror")
   endif()

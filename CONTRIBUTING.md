@@ -71,3 +71,10 @@ messages state what changed and why, in the imperative mood.
 
 Contributions are accepted under the GNU General Public License, version 3
 or (at your option) any later version, as stated in [LICENSE](LICENSE).
+
+## Assertions in optimized builds
+
+CMake's Release and RelWithDebInfo flags define `NDEBUG`, which silences
+`assert()`. The CI unit lane and any audit of the tests configure with
+`cmake --preset release -DFALL_N_ASSERTS_IN_RELEASE=ON`, which strips
+`-DNDEBUG` so that every assertion stays live.

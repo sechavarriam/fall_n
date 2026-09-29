@@ -102,8 +102,11 @@ jobs:
 
       # The `release` configure preset (CMakePresets.json) selects Ninja,
       # CMAKE_BUILD_TYPE=Release and the build-release/ binary directory.
-      - name: Configure with the release preset (Ninja, Release)
-        run: cmake --preset release
+      # FALL_N_ASSERTS_IN_RELEASE strips -DNDEBUG so that assert() stays live
+      # in the unit lane; without it the sources that only use assert() would
+      # pass by construction.
+      - name: Configure with the release preset (Ninja, Release, assertions live)
+        run: cmake --preset release -DFALL_N_ASSERTS_IN_RELEASE=ON
 
       # fall_n_unit_tests is the aggregate target declared by
       # fall_n_add_test for every test registered with LABEL unit, so the
