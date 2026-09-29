@@ -209,27 +209,17 @@ private:
     void evaluate(double eps, double& sig, double& Et,
                   MenegottoPintoState local_state) const
     {
-        // ── Virgin state: purely elastic ──────────────────────────────
-        if (!local_state.yielded) {
-            double sig_trial = E0_ * eps;
-            double fy_eff = effective_yield_stress(local_state);
-
-            if (std::abs(sig_trial) < fy_eff) {
-                sig = sig_trial;
-                Et  = E0_;
-                return;
-            }
-
-            // First yield: initialize state
-            local_state.yielded   = true;
-            local_state.direction = (eps > 0.0) ? 1 : -1;
-            local_state.eps_r     = 0.0;
-            local_state.sig_r     = 0.0;
-
-            // Target point: intersection of elastic and hardening asymptotes
-            double sgn = static_cast<double>(local_state.direction);
-            local_state.eps_0 = sgn * fy_eff / E0_;
-            local_state.sig_0 = sgn * fy_eff;
+        // ── Virgin state: Menegotto-Pinto branch from the origin ──────
+        //
+        //  As in OpenSees Steel02, the first loading branch already follows
+        //  the Menegotto-Pinto curve, with reversal point at the origin and
+        //  target point at the intersection (±εy, ±fy) of the elastic and
+        //  hardening asymptotes.  The curve is tangent to E0 at the origin,
+        //  so the response stays practically elastic well below yield.  A
+        //  purely elastic shortcut up to fy would be discontinuous at first
+        //  yield, where σ would jump from fy to [b + (1 − b)·2^(−1/R0)]·fy.
+        if (local_state.direction == 0) {
+            initialize_virgin_branch_(local_state, eps);
         }
 
         // ── Check for reversal ────────────────────────────────────────
@@ -320,26 +310,37 @@ private:
         return fy_ * (1.0 + shift);
     }
 
+    /// Starts the virgin Menegotto-Pinto branch toward the asymptote on the
+    /// side of the current strain (Steel02 convention).
+    void initialize_virgin_branch_(MenegottoPintoState& s, double eps) const {
+        const double fy_eff = effective_yield_stress(s);
+        s.direction = (eps > 0.0) ? 1 : -1;
+        s.eps_r     = 0.0;
+        s.sig_r     = 0.0;
+        const double sgn = static_cast<double>(s.direction);
+        s.eps_0 = sgn * fy_eff / E0_;
+        s.sig_0 = sgn * fy_eff;
+    }
+
     void commit_state(MenegottoPintoState& state, double eps, double sig) const {
+        const bool moved = std::abs(eps - state.eps_committed) >= 1e-20;
+        if (state.direction == 0 && moved) {
+            initialize_virgin_branch_(state, eps);
+        }
+
         int new_dir = (eps > state.eps_committed) ? 1 : -1;
-        if (std::abs(eps - state.eps_committed) < 1e-20) {
+        if (!moved) {
             new_dir = state.direction;
         }
 
-        if (!state.yielded) {
-            double fy_eff = effective_yield_stress(state);
-            if (std::abs(sig) >= fy_eff) {
-                state.yielded   = true;
-                state.direction = (eps > 0.0) ? 1 : -1;
-                state.eps_r     = 0.0;
-                state.sig_r     = 0.0;
-                double sgn = static_cast<double>(state.direction);
-                state.eps_0 = sgn * fy_eff / E0_;
-                state.sig_0 = sgn * fy_eff;
-            }
+        // `yielded` keeps its meaning (|σ| has reached the effective yield
+        // stress) for downstream diagnostics.  The branch logic no longer
+        // depends on it, so reversals are tracked from the first loading.
+        if (!state.yielded && std::abs(sig) >= effective_yield_stress(state)) {
+            state.yielded = true;
         }
 
-        if (state.yielded && state.direction != 0 && new_dir != state.direction) {
+        if (state.direction != 0 && new_dir != state.direction) {
             state.eps_r_prev = state.eps_r;
             state.sig_r_prev = state.sig_r;
 

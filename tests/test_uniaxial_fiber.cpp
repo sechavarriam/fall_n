@@ -65,19 +65,73 @@ void test_steel_elastic_range() {
 
     double ey = fy / E;  // yield strain = 0.0021
 
-    // Test at 50% of yield strain
+    // Test at 50% of yield strain.  The virgin branch is the Menegotto-Pinto
+    // curve (R0 = 20, as in Steel02), practically elastic this far below
+    // yield: σ*(0.5) departs from 0.5 by about 5e-8 in relative terms.
     Strain<1> strain;
     strain.set_components(0.5 * ey);
 
     Stress<1> stress = steel.compute_response(strain);
     double sig = stress.components();
 
-    report("Steel: elastic stress = E*ε",
-           approx(sig, E * 0.5 * ey, 1e-8));
+    const double R0 = 20.0;
+    const double sig_star =
+        b * 0.5 + (1.0 - b) * 0.5 / std::pow(1.0 + std::pow(0.5, R0), 1.0 / R0);
+    report("Steel: virgin branch follows the Menegotto-Pinto curve below yield",
+           approx(sig, sig_star * fy, 1e-12));
+    report("Steel: virgin branch practically elastic below yield (σ ≈ E*ε)",
+           approx(sig, E * 0.5 * ey, 1e-6));
 
     auto C = steel.tangent(strain);
-    report("Steel: elastic tangent = E",
-           approx(C(0,0), E, 1e-6));
+    report("Steel: virgin tangent ≈ E below yield",
+           approx(C(0,0), E, 1e-5));
+}
+
+
+// =============================================================================
+//  TEST 1b: MenegottoPintoSteel — Virgin branch continuous at first yield
+// =============================================================================
+//
+//  Regression for the former elastic shortcut, which jumped from fy to
+//  [b + (1 − b)·2^(−1/R0)]·fy when |E·ε| reached fy.  Gauss points whose
+//  strains differ by one ulp around εy returned stresses 14 MPa apart.
+
+void test_steel_virgin_branch_continuous_at_yield() {
+    const double E = 200000.0, fy = 420.0, b = 0.01, R0 = 20.0;
+    const MenegottoPintoSteel steel(E, fy, b);
+    const double ey = fy / E;
+
+    const auto sig_at = [&](double eps) {
+        Strain<1> s;
+        s.set_components(eps);
+        return steel.compute_response(s).components();
+    };
+
+    const double sig_at_y  = sig_at(-ey);
+    const double sig_below = sig_at(std::nextafter(-ey, 0.0));
+    const double sig_above = sig_at(std::nextafter(-ey, -1.0));
+    const double sig_star_1 = b + (1.0 - b) * std::pow(2.0, -1.0 / R0);
+
+    report("Steel: virgin branch continuous one ulp below εy",
+           std::abs(sig_below - sig_at_y) < 1e-9);
+    report("Steel: virgin branch continuous one ulp above εy",
+           std::abs(sig_above - sig_at_y) < 1e-9);
+    report("Steel: virgin branch at εy equals σ*(1)·fy",
+           approx(sig_at_y, -sig_star_1 * fy, 1e-12));
+
+    // Monotonic tension sweep through yield: the Menegotto-Pinto slope never
+    // exceeds E0, so no increment may exceed E·Δε.
+    const int n = 4000;
+    const double deps = 3.0 * ey / n;
+    double max_jump = 0.0;
+    double prev = sig_at(0.0);
+    for (int i = 1; i <= n; ++i) {
+        const double sig = sig_at(i * deps);
+        max_jump = std::max(max_jump, std::abs(sig - prev));
+        prev = sig;
+    }
+    report("Steel: virgin tension sweep has no stress jump above E·Δε",
+           max_jump <= E * deps * (1.0 + 1e-9));
 }
 
 
@@ -1042,6 +1096,7 @@ int main() {
     // ── Menegotto-Pinto Steel ─────────────────────────────────────────
     std::cout << "─── Menegotto-Pinto Steel ───\n";
     test_steel_elastic_range();
+    test_steel_virgin_branch_continuous_at_yield();
     test_steel_monotonic_tension();
     test_steel_cyclic_reversal();
     test_steel_symmetry();
