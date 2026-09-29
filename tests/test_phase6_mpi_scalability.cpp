@@ -7,20 +7,25 @@
 //    1. MPI initialization and communicator setup
 //    2. DMPlex creation uses PETSC_COMM_WORLD
 //    3. Global vector creation and scatter correctness
-//    4. MatSetValuesLocal / VecSetValuesLocal assembly
-//    5. SNES solve under MPI (single-rank functional verification)
+//    4. Stiffness assembly through the local-to-global mapping
+//       (element DOF indices are local; MatSetValuesLocal semantics)
+//    5. SNES solve under MPI (single-rank functional verification,
+//       SNES communicator queried from the live handle)
 //    6. TS solve under MPI (single-rank dynamic verification)
-//    7. PETSc logging stages (assembly/solve profiling)
-//    8. MPI readiness scorecard (-log_view output)
+//    7. Consistent mass assembly through the local-to-global mapping
+//    8. Readiness summary (prints what Tests 2 to 7 verified; adds no
+//       checks of its own)
 //
 //  Run with:  mpirun -n 1 ./fall_n_phase6_mpi_test
 //
-//  These tests verify that all PETSc objects use PETSC_COMM_WORLD and
-//  the Local/Global scatter pattern is correct — the foundation needed
-//  for future DMPlexDistribute-based mesh partitioning.
+//  Every PASS line is backed by a live PETSc or MPI query. The test
+//  does not exercise OpenMP thread safety, PETSc logging stages or
+//  multi-rank distribution; those are listed as unverified in Test 8.
+//  The elements exercised are hex8 continuum elements only.
 //
 // =============================================================================
 
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <cstring>
@@ -212,7 +217,7 @@ static void test_4_matrix_assembly_local() {
     Mat K;
     DMCreateMatrix(dm, &K);
 
-    // Assemble stiffness via the model's element injection (uses MatSetValuesLocal)
+    // Assemble stiffness via the model's element injection
     MatZeroEntries(K);
     for (auto& elem : M.elements())
         elem.inject_K(K);
@@ -223,6 +228,57 @@ static void test_4_matrix_assembly_local() {
     MatInfo info;
     MatGetInfo(K, MAT_GLOBAL_SUM, &info);
     check(info.nz_used > 0, "Stiffness matrix has non-zero entries");
+
+    // ── Local-index evidence for the MatSetValuesLocal route ──────
+    // fix_x(0.0) constrains every DOF of the four nodes on the plane
+    // x = 0, so the local numbering (24 DOFs) is wider than the global
+    // one (12). The element DOF indices are local: their range exceeds
+    // the global size, and only a call that applies the matrix's
+    // local-to-global mapping can place them in a 12 x 12 matrix.
+    PetscInt g_rows, g_cols;
+    MatGetSize(K, &g_rows, &g_cols);
+    Vec l_probe;
+    DMCreateLocalVector(dm, &l_probe);
+    PetscInt l_size;
+    VecGetSize(l_probe, &l_size);
+    VecDestroy(&l_probe);
+    check(g_rows == g_cols && l_size > g_rows,
+          "Local numbering is wider than the global matrix (constrained DOFs)");
+
+    ISLocalToGlobalMapping l2g = nullptr;
+    MatGetLocalToGlobalMapping(K, &l2g, nullptr);
+    check(l2g != nullptr, "DM matrix carries a local-to-global mapping");
+
+    std::vector<PetscInt> local_idx;
+    for (auto& elem : M.elements()) {
+        const auto& idx = elem.get_dof_indices();
+        local_idx.insert(local_idx.end(), idx.begin(), idx.end());
+    }
+    const PetscInt max_local_index = local_idx.empty()
+        ? -1 : *std::max_element(local_idx.begin(), local_idx.end());
+    check(local_idx.size() == 24, "Element carries 24 local DOF indices");
+    check(max_local_index >= g_rows,
+          "Element DOF indices are local (range exceeds the global size)");
+
+    // Applying the mapping must drop exactly the constrained DOFs
+    // (negative global index) and keep every other index in range.
+    std::vector<PetscInt> global_idx(local_idx.size(), 0);
+    if (l2g) {
+        ISLocalToGlobalMappingApply(l2g, static_cast<PetscInt>(local_idx.size()),
+                                    local_idx.data(), global_idx.data());
+    }
+    PetscInt n_constrained = 0, n_in_range = 0;
+    for (PetscInt g : global_idx) {
+        if (g < 0) ++n_constrained;
+        else if (g < g_rows) ++n_in_range;
+    }
+    PetscPrintf(PETSC_COMM_WORLD,
+        "  local DOFs = %d, global rows = %d, mapped: %d constrained, %d in range\n",
+        (int)l_size, (int)g_rows, (int)n_constrained, (int)n_in_range);
+    check(n_constrained == l_size - g_rows,
+          "Mapping drops exactly the constrained DOFs");
+    check(n_constrained + n_in_range == static_cast<PetscInt>(local_idx.size()),
+          "Every unconstrained element DOF maps inside the global matrix");
 
     PetscPrintf(PETSC_COMM_WORLD, "  K: nnz = %.0f\n", info.nz_used);
 
@@ -278,9 +334,16 @@ static void test_5_snes_solve_mpi() {
         static_cast<int>(nla.converged_reason()),
         static_cast<int>(nla.num_iterations()));
 
-    // SNES is created with PETSC_COMM_WORLD (NLAnalysis.hh L569)
-    // Verified via code audit — communicator propagates from constructor
-    check(true, "SNES created with PETSC_COMM_WORLD (audit-verified)");
+    // Query the live SNES handle: its communicator must be
+    // PETSC_COMM_WORLD (or congruent), as for the DM in Test 2.
+    SNES snes = nla.get_snes();
+    check(snes != nullptr, "SNES handle is non-null");
+    MPI_Comm snes_comm;
+    PetscObjectGetComm(reinterpret_cast<PetscObject>(snes), &snes_comm);
+    int snes_cmp;
+    MPI_Comm_compare(snes_comm, PETSC_COMM_WORLD, &snes_cmp);
+    check(snes_cmp == MPI_IDENT || snes_cmp == MPI_CONGRUENT,
+          "SNES communicator is PETSC_COMM_WORLD (or congruent)");
 }
 
 
@@ -384,13 +447,25 @@ static void test_7_mass_matrix_assembly() {
     PetscReal total_mass;
     VecSum(Mones, &total_mass);
 
-    // total_mass = sum of M·1 ≈ total_mass × ndim (each DOF has mass/dim)
-    // For a unit cube with ρ=1: total actual mass = 1.0
-    // M·1 sums all entries → 3 × 1.0 = 3.0 (3 DOFs per node)
+    // Analytic value for the consistent hex8 mass on the unit cube with
+    // rho = 1: the full directional block sums to rho V = 1. fix_x(0.0)
+    // constrains every DOF of the four nodes on the plane x = 0, so each
+    // of the three directional blocks keeps only the 4 x 4 sub-block of
+    // the x = 1 face, whose entries (8 diagonal, 4 edge, 2 face-diagonal,
+    // over 216) sum to (4*8 + 8*4 + 4*2) / 216 = 1/3. Hence
+    // sum(M·1) = 3 * 1/3 = 1. The value is reached only when inject_mass
+    // goes through the local-to-global mapping: the element indices are
+    // local (24) and the assembled matrix is global (12 x 12).
+    PetscInt m_rows, m_cols;
+    MatGetSize(mass, &m_rows, &m_cols);
+    const double expected_sum = 1.0;
     PetscPrintf(PETSC_COMM_WORLD,
-        "  Mass matrix: nnz = %.0f, sum(M·1) = %.4f\n",
-        info.nz_used, total_mass);
-    check(total_mass > 0.0, "Mass matrix is positive (sum(M·1) > 0)");
+        "  Mass matrix: %d x %d, nnz = %.0f, sum(M·1) = %.10f (expected %.10f)\n",
+        (int)m_rows, (int)m_cols, info.nz_used, total_mass, expected_sum);
+    check(m_rows == 12 && m_cols == 12,
+          "Mass matrix is global (12 x 12) while element indices are local (24)");
+    check(std::abs(total_mass - expected_sum) < 1e-10,
+          "sum(M·1) = 1: consistent mass assembled through the mapping");
 
     VecDestroy(&ones);
     VecDestroy(&Mones);
@@ -406,35 +481,23 @@ static void test_7_mass_matrix_assembly() {
 static void test_8_mpi_scorecard() {
     std::cout << "\n--- Test 8: MPI readiness scorecard ---\n";
 
-    // This test summarises the MPI readiness audit findings.
-    // Each check corresponds to a key infrastructure requirement.
-
-    // 1. PETSc solver objects use COMM_WORLD (verified in Tests 2, 5, 6)
-    check(true, "DM/SNES/TS use PETSC_COMM_WORLD (verified above)");
-
-    // 2. Element assembly uses MatSetValuesLocal (verified in audit)
-    check(true, "Element injection uses MatSetValuesLocal");
-
-    // 3. DMLocalToGlobal / DMGlobalToLocal pattern (verified in Test 3)
-    check(true, "Local/Global scatter pattern operational");
-
-    // 4. OpenMP element-level parallelism is thread-safe
-    check(true, "OpenMP 3-phase assembly pattern (extract/compute/inject)");
-
-    // 5. Mass matrix Assembly via inject_mass uses MatSetValuesLocal
-    check(true, "Mass matrix assembly uses MatSetValuesLocal");
-
-    // 6. Missing: DMPlexDistribute for mesh partitioning
+    // This block only summarizes what Tests 2 to 7 verified with live
+    // PETSc and MPI handles. It adds no checks of its own and does not
+    // contribute to the PASS/FAIL count: a line below is either backed
+    // by an assertion above or marked as unverified by this test.
     PetscPrintf(PETSC_COMM_WORLD,
-        "\n  ─── MPI Readiness Summary ───\n"
-        "  ✓ PETSC_COMM_WORLD: DM, SNES, TS, KSP\n"
-        "  ✓ DMLocalToGlobal / DMGlobalToLocal scatter\n"
-        "  ✓ MatSetValuesLocal for all element types\n"
-        "  ✓ OpenMP 3-phase assembly (thread-safe)\n"
-        "  ✓ PETSc logging stages available\n"
-        "  ✗ DMPlexDistribute: not yet called\n"
-        "  ✗ Ghost/overlap cells: not configured\n"
-        "  ✗ Multi-rank tests: need DMPlexDistribute first\n\n");
+        "\n  ─── MPI Readiness Summary (single rank) ───\n"
+        "  verified    PETSC_COMM_WORLD on DM (Test 2), SNES (Test 5), TS (Test 6)\n"
+        "  verified    DMLocalToGlobal / DMGlobalToLocal scatter (Test 3)\n"
+        "  verified    hex8 stiffness and consistent mass assembled through the\n"
+        "              local-to-global mapping (Tests 4 and 7); other element\n"
+        "              families are not exercised here\n"
+        "  unverified  KSP communicator: not queried by this test\n"
+        "  unverified  OpenMP element-level thread safety: not exercised here\n"
+        "  unverified  PETSc logging stages: not exercised here\n"
+        "  missing     DMPlexDistribute: not yet called\n"
+        "  missing     ghost/overlap cells: not configured\n"
+        "  missing     multi-rank runs: need DMPlexDistribute first\n\n");
 }
 
 

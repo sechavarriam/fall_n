@@ -21,6 +21,11 @@ void report(const char* name, bool ok)
 
 constexpr auto plan = fall_n::canonical_validation_reboot_workstream_table_v;
 
+// The headline row count is pinned here, not only implied by the
+// priority partition (8 + 3 + 2) checked below.
+static_assert(plan.size() == 13,
+              "canonical validation reboot plan must carry 13 rows");
+
 constexpr bool governance_row_is_first_and_quarantines_legacy_only_after_replacement()
 {
     const auto& row = plan.front();
