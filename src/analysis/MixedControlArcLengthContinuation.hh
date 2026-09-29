@@ -18,8 +18,10 @@
 //  The second route is the correct first closure for the XFEM reduced-column
 //  benchmark because the experiment is driven by prescribed top-face motion
 //  plus axial load.  It does not pretend that a Dirichlet path is a
-//  load-proportional arc-length problem.  Instead, it introduces the seam that
-//  a future bordered mixed-control Newton system can reuse:
+//  load-proportional arc-length problem.  Instead, it introduces a scaled
+//  observable arc-length norm (the bordered mixed-control Newton kernels in
+//  BorderedMixedControlNewton.hh and PetscBorderedMixedControlNewton.hh carry
+//  their own constraint row and do not use it):
 //
 //      ||Delta q||_mix^2 =
 //          wc (Delta control / c0)^2

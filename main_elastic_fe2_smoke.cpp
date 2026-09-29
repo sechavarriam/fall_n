@@ -3,10 +3,11 @@
 // Standalone smoke driver. Consumes any structural-history CSV, builds a
 // `ReducedRCMultiscaleReplayPlan`, derives a `ReducedRCMultiscaleRuntimePolicy`,
 // and emits a synthetic ELASTIC `UpscalingResult` for each selected replay
-// site. No PETSc / SNES / mesh — this is the *gating* smoke that proves the
-// downstream consumer (MaterialSection::set_homogenized_response shim and
-// `passes_guarded_smoke_gate`) is wired correctly before we plug in the real
-// bordered-mixed-control bridge.
+// site. No PETSc / SNES / mesh. It only checks that a synthetic
+// UpscalingResult is well formed and passes `passes_guarded_smoke_gate`. It
+// does not call MaterialSection::set_homogenized_response. No bordered
+// mixed-control upscaling bridge exists. The real producer of UpscalingResult
+// is ReducedRCManagedXfemLocalModelAdapter.
 //
 // The synthetic `D_hom` is a diagonal beam-section tangent assembled from EI/EA
 // inputs (kept honest: the result is tagged
