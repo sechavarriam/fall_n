@@ -9,12 +9,14 @@
 //      with a damage-degraded diagonal beam-section tangent.
 //   3. Asserts `passes_guarded_smoke_gate(0.03, 6)`.
 //
-// This is the *gate* between elastic-only smoke (§Fase 4C) and the real
-// bordered-mixed-control + hybrid SNES-L2 fallback. The honest scientific
-// status is `synthetic_one_step_no_real_xfem_local_solve` — the real local
-// solve is the heavy XFEM benchmark, which lives in
-// `main_reduced_rc_xfem_reference_benchmark`. This driver verifies the
-// activation predicate + readiness gate plumbing.
+// This driver only exercises the enrichment activation predicate and the
+// readiness gate on a synthetic UpscalingResult. It is not connected to any
+// local solve. The bordered fixed-control continuation with SNES-L2 fallback
+// exists only as a global solver option of
+// `main_reduced_rc_xfem_reference_benchmark`
+// (--global-xfem-continuation bordered-fixed-control-hybrid) and is not an
+// FE2 upscaling bridge. Scientific status:
+// `synthetic_one_step_no_real_xfem_local_solve`.
 //
 // Emits:
 //   - multiscale_enriched_fe2_guarded_smoke.json
@@ -138,10 +140,10 @@ synthesise_guarded_upscaling_result(
     R.D_hom(0, 0) = s * o.EA_MN;
     R.D_hom(1, 1) = s * o.EI_MN_m2;
     R.f_hom = R.D_hom * R.eps_ref;
-    // Synthetic guarded residual scaled with damage; stays strictly under
-    // 0.03 even at full damage (max_residual = 0.005 + 0.020*1 = 0.025),
-    // mirroring how the real bordered-mixed-control bridge tightens with
-    // localisation while staying inside the Cap. 79 gate.
+    // Synthetic residual 0.005 + 0.020 * damage, chosen so that it stays
+    // below the 0.03 smoke gate even at full damage (max 0.025). It is not
+    // derived from any solver and does not model a bordered mixed-control
+    // upscaling bridge, which does not exist.
     R.frobenius_residual = 0.005 + 0.020 * site.max_damage_indicator;
     R.snes_iters = 3;
     R.converged = true;
@@ -268,7 +270,7 @@ int main(int argc, char** argv) {
             reason == fall_n::EnrichmentActivationReason::activated;
         // Smoke is overall_pass iff every selected site (a) activates the
         // enrichment policy at the supplied macro step, and (b) the synthetic
-        // guarded UpscalingResult passes the Cap. 79 gate.
+        // UpscalingResult passes passes_guarded_smoke_gate(0.03, 6).
         overall = overall && activated && gate_pass;
     }
 

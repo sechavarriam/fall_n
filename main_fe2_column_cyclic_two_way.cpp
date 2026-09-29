@@ -1,17 +1,19 @@
-// Plan v2 §Stage B — FE² TWO-WAY cyclic 200 mm column smoke driver.
+// Plan v2 Stage B driver: FE2 column force-tangent relaxation audit (200 mm).
 //
-// Extends the Stage A one-way driver with a synthetic staggered macro↔local
-// loop. After the injected `FirstInelasticFiberCriterion` triggers on a
-// site, the driver iterates a damage-degraded condensed tangent + force
-// vector with relaxation until the Frobenius residual between successive
-// updates drops below the staggered tolerance, mirroring the
-// `MAX_STAGGERED_ITER`/`STAGGERED_TOL`/`STAGGERED_RELAX` parameters used in
-// `main_lshaped_multiscale.cpp`.
+// Reads a structural history CSV. The macro history is fixed and never
+// re-solved. After FirstInelasticFiberCriterion triggers on a site (or over
+// the whole site history if it never triggers), the
+// default mode (--real-xfem-replay) runs ONE one-way managed XFEM replay
+// (PETSc SNES) of the activated history and takes its homogenized response
+// (eps_ref, f_hom, diagonal secant D_hom) as a fixed target. It then runs
+// run_staggered_toward_target, an Eigen-only relaxation from the elastic guess
+// diag(EA, EI) toward that target. --surrogate-smoke replaces the replay with a
+// damage-scaled diagonal target.
 //
-// Honest scientific status: `synthetic_two_way_real_macro_history` — the
-// macro CSV is real Cap. 89 evidence; the staggered loop is a numerical
-// surrogate that exercises convergence/relaxation plumbing. The real
-// LIBS-FULL two-way feedback is in `main_lshaped_multiscale.cpp`.
+// Scientific status: one-way local replay plus algebraic relaxation. No
+// homogenized response is injected into a macro section. The staggered
+// macro<->local loop with macro re-solve lives in MultiscaleAnalysis.hh
+// (used by main_rc_column_multiscale and the main_lshaped_multiscale* drivers).
 
 #include <algorithm>
 #include <cctype>
@@ -221,12 +223,15 @@ struct StaggeredOutcome {
     double local_elapsed_seconds{0.0};
 };
 
-// Synthetic two-way staggered iteration. Each iteration relaxes between the
-// macro tangent (full EA / EI) and a damage-degraded local tangent. The
-// residual is the relative Frobenius norm between successive D_hom updates,
-// which converges geometrically with ratio (1-relax) and reaches a
-// damage-dependent floor — replicating the qualitative behaviour of the
-// real bordered-mixed-control bridge while staying in Eigen-only space.
+// Algebraic relaxation toward a FIXED local target. The local model is not
+// re-solved and no macro model is assembled. Starting from the elastic guess
+// D0 = diag(EA, EI), f0 = D0 * eps_target, each iteration applies
+// D <- (1-omega) D + omega D_target and f <- (1-omega) f + omega f_target.
+// The residual max(||D - D_target||_F / ||D0||_F,
+// ||f - f_target|| / max(||f0||, ||f_target||)) decays exactly as
+// (1-omega)^k times its initial value, so the iteration count depends only on
+// that initial value, omega and the tolerance. This models the relaxed update
+// of a staggered exchange. It is not a two-way coupling solve.
 [[nodiscard]] StaggeredOutcome
 run_staggered_toward_target(
     const Options& o,
@@ -390,7 +395,9 @@ void emit_json(const std::filesystem::path& path,
       << "  \"scientific_status\": \""
       << (o.surrogate_smoke
               ? "surrogate_two_way_real_macro_history"
-              : "managed_xfem_two_way_first_generation") << "\",\n"
+              : "managed_xfem_one_way_replay_algebraic_relaxation") << "\",\n"
+      // Legacy label shared with ReducedRCFE2ColumnCouplingMode. This driver does
+      // not iterate a macro-local exchange; scientific_status is authoritative.
       << "  \"coupling_mode\": \"iterated_two_way_fe2\",\n"
       << "  \"local_execution_mode\": \""
       << (o.surrogate_smoke ? "surrogate_smoke" : "real_xfem_replay") << "\",\n"

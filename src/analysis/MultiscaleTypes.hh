@@ -742,12 +742,21 @@ to_string(TwoWayTangentRegularizationMode mode)
 //
 // Bidirectional plumbing payload returned by an upscaling bridge after
 // completing a sub-model homogenisation step. The macro model consumes
-// this through `MaterialSection::set_homogenized_response(eps_ref,
-// f_hom, D_hom)` (shim already in place per cyclic-validation-status).
+// this through a `MaterialSection::set_homogenized_response(eps_ref,
+// f_hom, D_hom)` hook, which does not exist yet.
 //
-// The `D_hom` block is computed primarily through bordered mixed-control
-// (the principal mechanism); the optional Schur route remains a diagnostic
-// comparator.
+// `D_hom` is whatever the producing bridge reports. No producer computes it
+// through a bordered mixed-control solve. ReducedRCManagedXfemLocalModelAdapter
+// fills a diagonal secant f_hom(i) / eps_ref(i) in top_face_reaction mode
+// (default), falling back to the elastic section stiffness when
+// |eps_ref(i)| <= 1e-14 or f_hom(i) is not finite, and returns the elastic
+// section in elastic_section_proxy mode. main_elastic_fe2_smoke synthesizes
+// the elastic diagonal diag(EA, EI) and main_xfem_fe2_guarded_one_step a
+// damage-scaled one. Consistent tangents (linearized condensation or
+// adaptive finite differences) are built downstream in
+// SectionHomogenizedResponse by ManagedXfemSubscaleEvolver. The Schur versus
+// probe comparison exists only as the elastic stub test
+// test_phase4bis_schur_vs_bordered_diagnostic.
 //
 // Field semantics:
 //   - eps_ref            : reference strain vector at which the
@@ -755,10 +764,11 @@ to_string(TwoWayTangentRegularizationMode mode)
 //   - f_hom              : homogenised generalised force vector.
 //   - D_hom              : homogenised generalised tangent (square,
 //                          ordered to match `f_hom`).
-//   - frobenius_residual : ||K_macro_observed - D_hom||_F /
-//                          ||D_hom||_F at the linearisation point;
-//                          gate threshold for the guarded smoke run
-//                          (≤ 0.03).
+//   - frobenius_residual : producer-defined scalar residual. The managed
+//                          XFEM adapter stores the local nonlinear residual
+//                          norm of the step. The smoke drivers store a
+//                          synthetic value. passes_guarded_smoke_gate()
+//                          compares it with 0.03 by default.
 //   - snes_iters         : SNES iterations consumed by the sub-step.
 //   - converged          : true iff the sub-step converged within the
 //                          guarded budget.
