@@ -1,0 +1,272 @@
+{
+  "@odata.context": "https://central.example.org/v1/projects/1/forms/care_v0lab.svc/$metadata#Submissions",
+  "value": [
+    {
+      "__id": "uuid:e12578dd-591a-5906-907e-a571f3aa5b34",
+      "inicio": "2026-10-21T10:53:00.000-05:00",
+      "fin": "2026-10-21T11:48:00.000-05:00",
+      "evaluador": {
+        "evaluador_id": "EV-LAB-01",
+        "evaluador_nombre": "Evaluadora de laboratorio 01 (ficticia)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0001",
+        "entidad": "Laboratorio pre-CaRe"
+      },
+      "edificacion": {
+        "edificacion_id": "EDI-LAB-27660-0013",
+        "edificacion_nombre": "Caso de laboratorio 13: edificio público de dos pisos con columnas cortas en Y (ficticio)",
+        "departamento": "27",
+        "municipio": "27660",
+        "uso": "publica",
+        "sistema": "portico_cr",
+        "taxonomia_gem": "CR+CIP/LFM/HEX:2",
+        "pisos": 2,
+        "epoca": "ccsr84",
+        "ubicacion": {
+          "type": "Point",
+          "coordinates": [
+            -76.236127,
+            4.895654,
+            41.0
+          ],
+          "properties": {
+            "accuracy": 4.5
+          }
+        },
+        "foto_fachada": "1792602388844.jpg",
+        "foto_relacion_muro_columna": null
+      },
+      "evento": {
+        "evento_id": "SGC-20260810",
+        "fecha_inspeccion": "2026-10-21",
+        "zona_replicas": "pacifico_centro"
+      },
+      "condiciones": {
+        "hay_prevalentes": "no",
+        "prevalentes": []
+      },
+      "elementos": [
+        {
+          "__id": "7dfb45a99348f255db0f0f7b661c10aa8ac26d3f",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "C1",
+          "tipo": "columna_ductil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "07bdeb36ffea4c26a31a5946887a71a29bba54cc",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "C2",
+          "tipo": "columna_ductil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "92700dff32c88155f496a0351fbb6d28d013bfdc",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "C3",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "c36640522c2cce1c2c4d3e0865cd95b49c568fe5",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "C4",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "16f4d185af8985ccf1188d784c20ac9cf8a946d6",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "C1",
+          "tipo": "columna_ductil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "3be9f64757188077cd65847a6cd16126e3116ce8",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "C2",
+          "tipo": "columna_ductil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "aa6f629777627d056ad6f00e0a7d4349be66dfe0",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "C3",
+          "tipo": "columna_ductil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "4fbeded36b76951dde1caffdce9cd31d16c8cd66",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "C4",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "170ae3f4ee84378a3aed171b7909dc751dc22b63",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "C1",
+          "tipo": "columna_ductil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "4026b4773b7f7fe5a9e798af92605032199d302b",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "C2",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "bb4192d2dc87dd72d8d52d39f92bf60379d8fe60",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "C3",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "da650f9377ba83d18347781641ed704c343e2d20",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "C4",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "3006005b796cbc1db6b4d7019025503e66aa25ce",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "C1",
+          "tipo": "columna_fragil",
+          "clase": "II",
+          "q": null,
+          "foto": "1792602097211.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": "Columna corta por el antepecho alto en la dirección Y."
+        },
+        {
+          "__id": "f6b9249cae03c75536ad8ea148b09bc63fa97c65",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "C2",
+          "tipo": "columna_fragil",
+          "clase": "II",
+          "q": null,
+          "foto": "1792602194422.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "e075f4f131fdbe64c50540eb000cbdcb1d15eba8",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "C3",
+          "tipo": "columna_fragil",
+          "clase": "III",
+          "q": null,
+          "foto": "1792602291633.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "a076c6aff43dd72710fe69e1bb5defc835810a0a",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "C4",
+          "tipo": "columna_fragil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        }
+      ],
+      "no_estructural": {
+        "ne_elementos": [],
+        "ne_riesgo_caida": "no",
+        "ne_area_aislable": null,
+        "ne_gas_electrico": "no",
+        "ne_nivel": "ninguno",
+        "ne_servicios": "ninguno",
+        "ne_medida_inmediata": null,
+        "ne_foto": null
+      },
+      "observaciones": "Caso de laboratorio pre-CaRe v0-lab (caso_13_direccion_critica_y): edificación ficticia en San José del Palmar; no corresponde a una inspección real.",
+      "meta": {
+        "instanceID": "uuid:e12578dd-591a-5906-907e-a571f3aa5b34",
+        "instanceName": "EDI-LAB-27660-0013 2026-10-21"
+      },
+      "__system": {
+        "submissionDate": "2026-10-21T17:00:00.000Z",
+        "updatedAt": null,
+        "submitterId": "12",
+        "submitterName": "laboratorio-precare",
+        "attachmentsPresent": 4,
+        "attachmentsExpected": 4,
+        "status": null,
+        "reviewState": null,
+        "deviceId": "collect:LABPRECARE0001",
+        "edits": 0,
+        "formVersion": "2026102101"
+      }
+    }
+  ]
+}

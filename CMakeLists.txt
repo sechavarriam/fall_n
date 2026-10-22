@@ -1599,3 +1599,53 @@ target_link_options(fall_n_bench_alloc PRIVATE
 add_executable(fall_n_bench_kernel bench_kernel.cpp)
 target_include_directories(fall_n_bench_kernel PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(fall_n_bench_kernel PRIVATE Eigen3::Eigen)
+
+# ==============================================================================
+# ============== pre-CaRe: prototipo de laboratorio (Python, care/) ============
+# ==============================================================================
+#
+#  Pruebas del prototipo de laboratorio pre-CaRe v0-lab de la herramienta CaRe
+#  (directorio care/, paquete Python precare). Cada archivo
+#  care/tests/test_<modulo>.py es una prueba de CTest llamada care_<modulo>,
+#  con la etiqueta "care", que corre "python -m tests.correr tests.test_<modulo>"
+#  con care/ como directorio de trabajo. El nucleo usa solo la biblioteca
+#  estandar (Python 3.11 o posterior); las pruebas que necesitan openpyxl,
+#  pyxform, XeLaTeX o el ejecutable de fall_n se saltan solas si faltan.
+#  tests/correr.py imprime una linea "RESUMEN ... saltadas=N" con el motivo de
+#  cada salto (visible con ctest -V); si se saltan todas, CTest marca la prueba
+#  como "Not Run" (codigo 77), y con PRECARE_SIN_SALTOS=1 un salto es una falla.
+#
+#  Uso:   cmake -S . -B build-precare -DPython3_EXECUTABLE=<python>
+#         ctest --test-dir build-precare -L care --output-on-failure
+#         ctest --test-dir build-precare -L care -V    (con el resumen de saltos)
+#  Reconfigurar build-precare con cambios sin confirmar cambia la marca
+#  FALL_N_BUILD_ID ("-dirty") de un ejecutable que se recompile despues; el
+#  ejecutable ya compilado no cambia.
+#
+#  Es un prototipo de laboratorio: sus tablas no estan calibradas para Colombia
+#  y sus resultados no sirven para decisiones de ocupacion.
+# ==============================================================================
+
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND AND Python3_VERSION VERSION_GREATER_EQUAL 3.11)
+    file(GLOB PRECARE_PRUEBAS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/care/tests/test_*.py")
+    list(SORT PRECARE_PRUEBAS)
+    foreach(precare_prueba IN LISTS PRECARE_PRUEBAS)
+        get_filename_component(precare_archivo "${precare_prueba}" NAME_WE)  # test_<modulo>
+        string(REGEX REPLACE "^test_" "" precare_modulo "${precare_archivo}")
+        add_test(NAME care_${precare_modulo}
+            COMMAND ${Python3_EXECUTABLE} -m tests.correr tests.${precare_archivo}
+            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/care)
+        set_tests_properties(care_${precare_modulo} PROPERTIES
+            LABELS care
+            TIMEOUT 1800
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "PYTHONIOENCODING=utf-8;PYTHONDONTWRITEBYTECODE=1")
+    endforeach()
+    list(LENGTH PRECARE_PRUEBAS precare_n_pruebas)
+    message(STATUS "pre-CaRe: ${precare_n_pruebas} archivos de pruebas de care/tests en CTest (etiqueta care), con ${Python3_EXECUTABLE}")
+elseif(Python3_Interpreter_FOUND)
+    message(STATUS "pre-CaRe: Python ${Python3_VERSION} es anterior a 3.11; no se registran las pruebas de care/")
+else()
+    message(STATUS "pre-CaRe: no se encontro Python 3; no se registran las pruebas de care/")
+endif()

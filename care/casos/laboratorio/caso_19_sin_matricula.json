@@ -1,0 +1,176 @@
+{
+  "@odata.context": "https://central.example.org/v1/projects/1/forms/care_v0lab.svc/$metadata#Submissions",
+  "value": [
+    {
+      "__id": "uuid:fa297479-e70f-5e24-b076-8f816fa1b1fb",
+      "inicio": "2026-10-21T12:13:00.000-05:00",
+      "fin": "2026-10-21T13:08:00.000-05:00",
+      "evaluador": {
+        "evaluador_id": "EV-LAB-03",
+        "evaluador_nombre": "Evaluador de laboratorio 03 (ficticio)",
+        "rol": "evaluador",
+        "matricula": null,
+        "entidad": "Laboratorio pre-CaRe"
+      },
+      "edificacion": {
+        "edificacion_id": "EDI-LAB-52079-0019",
+        "edificacion_nombre": "Caso de laboratorio 19: vivienda de un piso en madera (ficticia)",
+        "departamento": "52",
+        "municipio": "52079",
+        "uso": "vivienda",
+        "sistema": "madera",
+        "taxonomia_gem": "W+WLI/LWAL/HEX:1",
+        "pisos": 1,
+        "epoca": "desconocida",
+        "ubicacion": {
+          "type": "Point",
+          "coordinates": [
+            -78.13915,
+            1.670233,
+            41.0
+          ],
+          "properties": {
+            "accuracy": 4.5
+          }
+        },
+        "foto_fachada": "1792606897211.jpg",
+        "foto_relacion_muro_columna": null
+      },
+      "evento": {
+        "evento_id": "SGC-20260810",
+        "fecha_inspeccion": "2026-10-21",
+        "zona_replicas": "narino_costa"
+      },
+      "condiciones": {
+        "hay_prevalentes": "no",
+        "prevalentes": []
+      },
+      "elementos": [
+        {
+          "__id": "176cae8b0287380995a11455aa56cfd4fc8ad185",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "PM1",
+          "tipo": "panel_madera",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "74001c0043c27a631e0403bf0136095d96d62986",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "PM2",
+          "tipo": "panel_madera",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "e3893dc14a4234a87810458a910f2994fa2d0cc0",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "PM3",
+          "tipo": "panel_madera",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "c7965e804e9abd01e867f521bba6c91599f6c912",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "PM4",
+          "tipo": "panel_madera",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "5969a72fd656c0903a71e8992430b6500de7819d",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "PM1",
+          "tipo": "panel_madera",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "cb121c81d985ad151869525ded5a2ca9752c2a35",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "PM2",
+          "tipo": "panel_madera",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "33227e4e3aad25e1d3925e81af0be886715da170",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "PM3",
+          "tipo": "panel_madera",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "5da05c2b0ac491a845e34ecc6bb707e7ed6315ba",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "PM4",
+          "tipo": "panel_madera",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        }
+      ],
+      "no_estructural": {
+        "ne_elementos": [],
+        "ne_riesgo_caida": "no",
+        "ne_area_aislable": null,
+        "ne_gas_electrico": "no",
+        "ne_nivel": "ninguno",
+        "ne_servicios": "ninguno",
+        "ne_medida_inmediata": null,
+        "ne_foto": null
+      },
+      "observaciones": "Caso de laboratorio pre-CaRe v0-lab (caso_19_sin_matricula): edificación ficticia en Barbacoas; no corresponde a una inspección real.",
+      "meta": {
+        "instanceID": "uuid:fa297479-e70f-5e24-b076-8f816fa1b1fb",
+        "instanceName": "EDI-LAB-52079-0019 2026-10-21"
+      },
+      "__system": {
+        "submissionDate": "2026-10-21T18:20:00.000Z",
+        "updatedAt": null,
+        "submitterId": "12",
+        "submitterName": "laboratorio-precare",
+        "attachmentsPresent": 1,
+        "attachmentsExpected": 1,
+        "status": null,
+        "reviewState": null,
+        "deviceId": "collect:LABPRECARE0001",
+        "edits": 0,
+        "formVersion": "2026102101"
+      }
+    }
+  ]
+}

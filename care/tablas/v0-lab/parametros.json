@@ -1,0 +1,16 @@
+{
+  "umbrales_banda": {"leve": 0.95, "ligero": 0.80, "moderado": 0.60},
+  "nota_umbrales_banda": "Bandas de daño de la JBDPA (Nakano et al. 2004): leve R > 95 %, ligero 80-95 %, moderado 60-80 %, severo < 60 %, colapso R = 0.",
+  "uso_esencial": {"niveles_que_escalan": ["alto"], "pasos": 1},
+  "nota_uso_esencial": "En sedes educativas y de salud la categoría por R sube un nivel (A->B, B->C, C->D) cuando el nivel de réplicas es alto.",
+  "tipologias_sin_fragilidad_propia": ["acero", "madera", "bahareque", "tierra"],
+  "margen_tipologias": {"r_casi_uno": 0.98, "niveles_estrictos": ["medio", "alto"], "categoria_si_no_cumple": "B"},
+  "nota_margen_tipologias": "Documento técnico, Tabla de tipologías: sin fragilidad propia, con nivel de réplicas alto o medio solo vuelven a la ocupación normal con R cercano a 1.",
+  "no_estructural": {"riesgo_caida": "C", "riesgo_caida_aislable": "B", "gas_o_electrico": "C", "severo_o_sin_servicios": "B", "maxima": "C"},
+  "nota_no_estructural": "Documento técnico, condiciones que prevalecen: riesgos de caída C (B si el área se aísla y las salidas quedan libres); gas o riesgo eléctrico C; daño no estructural severo o pérdida de servicios B; lo no estructural nunca lleva a D.",
+  "prioridad": {"D": {"esencial": "alta", "otro": "alta"}, "C": {"esencial": "alta", "otro": "media"}, "B": {"esencial": "media", "otro": "baja"}, "A": {"esencial": "baja", "otro": "baja"}},
+  "nivel_replicas_por_defecto": "alto",
+  "coherencia": {"fraccion_q_clase_III_o_mas": 0.5, "r_maximo_con_esa_fraccion": 0.80, "r_leve_con_clase_IV_o_V": 0.95, "clase_min_foto": "II"},
+  "revision_segundo_nivel": {"categorias": ["C", "D"], "con_alertas": true, "plazo_horas": 24},
+  "aviso_provisional": {"categorias": ["B", "C", "D"]}
+}

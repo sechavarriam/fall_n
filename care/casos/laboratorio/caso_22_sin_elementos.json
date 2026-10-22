@@ -1,0 +1,79 @@
+{
+  "@odata.context": "https://central.example.org/v1/projects/1/forms/care_v0lab.svc/$metadata#Submissions",
+  "value": [
+    {
+      "__id": "uuid:8b9b48e7-3264-57b9-87d4-4151444e3192",
+      "inicio": "2026-10-21T15:50:00.000-05:00",
+      "fin": "2026-10-21T16:20:00.000-05:00",
+      "evaluador": {
+        "evaluador_id": "EV-LAB-05",
+        "evaluador_nombre": "Evaluador de laboratorio 05 (ficticio)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0005",
+        "entidad": "Laboratorio pre-CaRe"
+      },
+      "edificacion": {
+        "edificacion_id": "EDI-LAB-52079-0022",
+        "edificacion_nombre": "Caso de laboratorio 22: vivienda de un piso sin acceso a su estructura (ficticio)",
+        "departamento": "52",
+        "municipio": "52079",
+        "uso": "vivienda",
+        "sistema": "portico_cr",
+        "taxonomia_gem": "CR+CIP/LFM/HBET:1",
+        "pisos": 1,
+        "epoca": "desconocida",
+        "ubicacion": {
+          "type": "Point",
+          "coordinates": [
+            -78.13615,
+            1.673133,
+            52.0
+          ],
+          "properties": {
+            "accuracy": 6.0
+          }
+        },
+        "foto_fachada": "1792617000000.jpg",
+        "foto_relacion_muro_columna": null
+      },
+      "evento": {
+        "evento_id": "SGC-20260810",
+        "fecha_inspeccion": "2026-10-21",
+        "zona_replicas": "narino_costa"
+      },
+      "condiciones": {
+        "hay_prevalentes": "no",
+        "prevalentes": []
+      },
+      "elementos": [],
+      "no_estructural": {
+        "ne_elementos": [],
+        "ne_riesgo_caida": "no",
+        "ne_area_aislable": null,
+        "ne_gas_electrico": "no",
+        "ne_nivel": "ninguno",
+        "ne_servicios": "ninguno",
+        "ne_medida_inmediata": null,
+        "ne_foto": null
+      },
+      "observaciones": "Caso de laboratorio pre-CaRe v0-lab (caso_22_sin_elementos): el evaluador no pudo entrar a la edificación y no registró elementos estructurales; edificación ficticia en Barbacoas, no corresponde a una inspección real.",
+      "meta": {
+        "instanceID": "uuid:8b9b48e7-3264-57b9-87d4-4151444e3192",
+        "instanceName": "EDI-LAB-52079-0022 2026-10-21"
+      },
+      "__system": {
+        "submissionDate": "2026-10-21T21:30:00.000Z",
+        "updatedAt": null,
+        "submitterId": "12",
+        "submitterName": "laboratorio-precare",
+        "attachmentsPresent": 1,
+        "attachmentsExpected": 1,
+        "status": null,
+        "reviewState": null,
+        "deviceId": "collect:LABPRECARE0001",
+        "edits": 0,
+        "formVersion": "2026102101"
+      }
+    }
+  ]
+}

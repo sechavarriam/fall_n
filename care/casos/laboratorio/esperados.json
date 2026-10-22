@@ -1,0 +1,1824 @@
+{
+  "aviso": "PROTOTIPO DE LABORATORIO (pre-CaRe v0-lab): resultado de una prueba en entorno controlado con tablas no calibradas para Colombia. No usar para decisiones de ocupación.",
+  "descripcion": "Valores esperados de la campaña de laboratorio pre-CaRe v0-lab, calculados a mano con las tablas v0-lab (eta y pesos de la JBDPA, decision.csv y parametros.json) y la tabla de zonas de réplicas; el campo «calculo» de cada caso escribe la aritmética de R por piso y dirección y la lectura de la matriz. Los casos son ficticios: no corresponden a edificaciones reales ni a inspecciones hechas en campo.",
+  "version_tablas": "v0-lab",
+  "corte": "2026-10-21T18:00:00-05:00",
+  "convenciones": "R se compara con una tolerancia de 1e-9. «alertas» es la lista ordenada de códigos (con repeticiones). «calculado_en» es el instante de recepción del envío (__system.submissionDate) en hora de Colombia, que la campaña usa como reloj del cálculo. «revisiones» son las revisiones de segundo nivel que la campaña aplica (en orden de fecha) y su resultado esperado.",
+  "niveles_replicas": {
+    "pacifico_centro@2026-10-21": {
+      "zona": "pacifico_centro",
+      "fecha": "2026-10-21",
+      "t1_dias": 72,
+      "t2_dias": 102,
+      "numero_esperado": 0.2792951,
+      "probabilidad": 0.2436833,
+      "nivel": "medio",
+      "calculo": "Zona pacifico_centro, inspección el 2026-10-21: t1 = 72 días desde el sismo principal del 2026-08-10 y t2 = t1 + 30 = 102 días. K = 10^(a + b·(Mm − M)) = 10^(−1,67 + 0,91·(7,4 − 5,5)) = 10^0,059 = 1,1455129. ∫ = [(t1 + c)^(1−p) − (t2 + c)^(1−p)]/(p − 1) = (72,05^(−0,08) − 102,05^(−0,08))/0,08 = (0,7102141 − 0,6907088)/0,08 = 0,2438167. N = K·∫ = 0,2792951. P = 1 − e^(−N) = 0,2436833 → nivel medio (0,05 ≤ P < 0,30)."
+    },
+    "narino_costa@2026-10-21": {
+      "zona": "narino_costa",
+      "fecha": "2026-10-21",
+      "t1_dias": 72,
+      "t2_dias": 102,
+      "numero_esperado": 0.0343608,
+      "probabilidad": 0.0337772,
+      "nivel": "bajo",
+      "calculo": "Zona narino_costa, inspección el 2026-10-21: t1 = 72 días desde el sismo principal del 2026-08-10 y t2 = t1 + 30 = 102 días. K = 10^(a + b·(Mm − M)) = 10^(−1,67 + 0,91·(7,4 − 6,5)) = 10^−0,851 = 0,1409289. ∫ = [(t1 + c)^(1−p) − (t2 + c)^(1−p)]/(p − 1) = (72,05^(−0,08) − 102,05^(−0,08))/0,08 = (0,7102141 − 0,6907088)/0,08 = 0,2438167. N = K·∫ = 0,0343608. P = 1 − e^(−N) = 0,0337772 → nivel bajo (P < 0,05)."
+    },
+    "pacifico_centro@2026-08-20": {
+      "zona": "pacifico_centro",
+      "fecha": "2026-08-20",
+      "t1_dias": 10,
+      "t2_dias": 40,
+      "numero_esperado": 1.2465605,
+      "probabilidad": 0.7125081,
+      "nivel": "alto",
+      "calculo": "Zona pacifico_centro, inspección el 2026-08-20: t1 = 10 días desde el sismo principal del 2026-08-10 y t2 = t1 + 30 = 40 días. K = 10^(a + b·(Mm − M)) = 10^(−1,67 + 0,91·(7,4 − 5,5)) = 10^0,059 = 1,1455129. ∫ = [(t1 + c)^(1−p) − (t2 + c)^(1−p)]/(p − 1) = (10,05^(−0,08) − 40,05^(−0,08))/0,08 = (0,8314320 − 0,7443750)/0,08 = 1,0882116. N = K·∫ = 1,2465605. P = 1 − e^(−N) = 0,7125081 → nivel alto (P ≥ 0,30)."
+    },
+    "pacifico_centro@2026-10-20": {
+      "zona": "pacifico_centro",
+      "fecha": "2026-10-20",
+      "t1_dias": 71,
+      "t2_dias": 101,
+      "numero_esperado": 0.2828777,
+      "probabilidad": 0.246388,
+      "nivel": "medio",
+      "calculo": "Zona pacifico_centro, inspección el 2026-10-20: t1 = 71 días desde el sismo principal del 2026-08-10 y t2 = t1 + 30 = 101 días. K = 10^(a + b·(Mm − M)) = 10^(−1,67 + 0,91·(7,4 − 5,5)) = 10^0,059 = 1,1455129. ∫ = [(t1 + c)^(1−p) − (t2 + c)^(1−p)]/(p − 1) = (71,05^(−0,08) − 101,05^(−0,08))/0,08 = (0,7110086 − 0,6912531)/0,08 = 0,2469441. N = K·∫ = 0,2828777. P = 1 − e^(−N) = 0,2463880 → nivel medio (0,05 ≤ P < 0,30)."
+    },
+    "sin_zona@2026-10-21": {
+      "zona": "",
+      "fecha": "2026-10-21",
+      "nivel": "alto",
+      "probabilidad": null,
+      "numero_esperado": null,
+      "calculo": "Medellín (05001) no pertenece a ninguna zona de zonas_replicas.csv: la inspección queda sin zona y el motor usa el nivel por defecto «alto» de parametros.json con la alerta zona_sin_nivel."
+    },
+    "enjambre_choco@2026-10-20": {
+      "zona": "enjambre_choco",
+      "fecha": "2026-10-20",
+      "nivel": "alto",
+      "probabilidad": null,
+      "numero_esperado": null,
+      "calculo": "Zona enjambre_choco en modo manual: nivel alto fijado por el equipo en zonas_replicas.csv (el enjambre del Chocó se modela aparte; no se calcula con Reasenberg y Jones)."
+    }
+  },
+  "casos": {
+    "caso_01_a_por_r": {
+      "archivo": "caso_01_a_por_r.json",
+      "cubre": "A por R: pórtico de concreto, banda ligero con nivel medio; un nudo con clase II registrado (no entra en R).",
+      "aceptado": true,
+      "inspeccion_id": "uuid:7e78ba39-090c-5cff-98cd-c787433f2eac",
+      "edificacion_id": "EDI-LAB-27001-0001",
+      "municipio_divipola": "27001",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T08:20:00-05:00",
+      "zona": "pacifico_centro",
+      "clave_nivel": "pacifico_centro@2026-10-21",
+      "nivel_replicas": "medio",
+      "r_por_piso": [
+        {
+          "piso": 1,
+          "direccion": "X",
+          "r": 0.9125,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 1,
+          "direccion": "Y",
+          "r": 0.925,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 2,
+          "direccion": "X",
+          "r": 0.9875,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 2,
+          "direccion": "Y",
+          "r": 1.0,
+          "n_elementos": 4,
+          "q_total": 4.0
+        }
+      ],
+      "r_min": 0.9125,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "ligero",
+      "categoria_r": "A",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria": "A",
+      "causa": "R",
+      "prioridad": "baja",
+      "alertas": [
+        "q_por_defecto"
+      ],
+      "requiere_segundo_nivel": false,
+      "aviso_provisional": false,
+      "estado": "emitida",
+      "con_medida_inmediata": false,
+      "firma": {
+        "nombre": "Evaluadora de laboratorio 01 (ficticia)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0001"
+      },
+      "calculo": "Piso 1, X: 4 columnas dúctiles de clases 0, I, I y II (Q por defecto 1): R = (1,00 + 0,95 + 0,95 + 0,75)/4 = 3,65/4 = 0,9125. Piso 1, Y: 4 columnas dúctiles de clases 0, 0, I y II (Q por defecto 1): R = (1,00 + 1,00 + 0,95 + 0,75)/4 = 3,7/4 = 0,925. Piso 2, X: 4 columnas dúctiles de clases 0, 0, 0 y I (Q por defecto 1): R = (1,00 + 1,00 + 1,00 + 0,95)/4 = 3,95/4 = 0,9875. Piso 2, Y: 4 columnas dúctiles de clases 0, 0, 0 y 0 (Q por defecto 1): R = (1,00 + 1,00 + 1,00 + 1,00)/4 = 4/4 = 1. El nudo P1-X-N1 (clase II) tiene Q = 0: se registra y no entra en R. Mínimo: R = 0,9125 en el piso 1, dirección X (piso crítico). Banda ligero (0,80 ≤ R < 0,95). Nivel de réplicas medio. Matriz banda × nivel (decision.csv): ligero × medio = A. Sin condiciones que prevalecen ni hallazgos no estructurales que fijen categoría (daño no estructural leve). Categoría final A, causa R; prioridad baja (A). Alertas: solo q_por_defecto (informativa): no requiere revisión de segundo nivel y la ficha se emite."
+    },
+    "caso_02_b_por_r": {
+      "archivo": "caso_02_b_por_r.json",
+      "cubre": "B por R: banda moderado con nivel bajo (Nariño); una columna con Q = 1,5 registrado.",
+      "aceptado": true,
+      "inspeccion_id": "uuid:5efc23e3-545a-5c8f-be28-6c70a73460b6",
+      "edificacion_id": "EDI-LAB-52835-0002",
+      "municipio_divipola": "52835",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T08:45:00-05:00",
+      "zona": "narino_costa",
+      "clave_nivel": "narino_costa@2026-10-21",
+      "nivel_replicas": "bajo",
+      "r_por_piso": [
+        {
+          "piso": 1,
+          "direccion": "X",
+          "r": 0.711111111111,
+          "n_elementos": 4,
+          "q_total": 4.5
+        },
+        {
+          "piso": 1,
+          "direccion": "Y",
+          "r": 0.9125,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 2,
+          "direccion": "X",
+          "r": 0.975,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 2,
+          "direccion": "Y",
+          "r": 1.0,
+          "n_elementos": 4,
+          "q_total": 4.0
+        }
+      ],
+      "r_min": 0.711111111111,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "moderado",
+      "categoria_r": "B",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria": "B",
+      "causa": "R",
+      "prioridad": "baja",
+      "alertas": [
+        "q_por_defecto"
+      ],
+      "requiere_segundo_nivel": false,
+      "aviso_provisional": false,
+      "estado": "emitida",
+      "con_medida_inmediata": false,
+      "firma": {
+        "nombre": "Evaluador de laboratorio 02 (ficticio)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0002"
+      },
+      "calculo": "Piso 1, X: 4 columnas dúctiles de clases II, II, III y I (Q = 1,5 registrado en C3; los demás con el Q por defecto): R = (0,75 + 0,75 + 1,5·0,50 + 0,95)/(1 + 1 + 1,5 + 1) = 3,2/4,5 = 0,711111111111. Piso 1, Y: 4 columnas dúctiles de clases II, I, I y 0 (Q por defecto 1): R = (0,75 + 0,95 + 0,95 + 1,00)/4 = 3,65/4 = 0,9125. Piso 2, X: 4 columnas dúctiles de clases I, I, 0 y 0 (Q por defecto 1): R = (0,95 + 0,95 + 1,00 + 1,00)/4 = 3,9/4 = 0,975. Piso 2, Y: 4 columnas dúctiles de clases 0, 0, 0 y 0 (Q por defecto 1): R = (1,00 + 1,00 + 1,00 + 1,00)/4 = 4/4 = 1. Mínimo: R = 0,711111111111 en el piso 1, dirección X (piso crítico). Banda moderado (0,60 ≤ R < 0,80). Nivel de réplicas bajo. Matriz banda × nivel (decision.csv): moderado × bajo = B. Sin condiciones que prevalecen ni daño no estructural. Categoría final B, causa R; prioridad baja (B en uso no esencial). Alertas: q_por_defecto (informativa; 15 de 16 elementos usan el Q por defecto): sin revisión de segundo nivel, ficha emitida y sin aviso provisional."
+    },
+    "caso_03_c_por_r": {
+      "archivo": "caso_03_c_por_r.json",
+      "cubre": "C por R: muros de concreto con columnas de borde (Q = 6), banda severo con nivel bajo; todos los Q registrados.",
+      "aceptado": true,
+      "inspeccion_id": "uuid:cdb77303-8a75-531d-8e1f-826e4ec965f0",
+      "edificacion_id": "EDI-LAB-52250-0003",
+      "municipio_divipola": "52250",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T09:05:00-05:00",
+      "zona": "narino_costa",
+      "clave_nivel": "narino_costa@2026-10-21",
+      "nivel_replicas": "bajo",
+      "r_por_piso": [
+        {
+          "piso": 1,
+          "direccion": "X",
+          "r": 0.4125,
+          "n_elementos": 3,
+          "q_total": 8.0
+        },
+        {
+          "piso": 1,
+          "direccion": "Y",
+          "r": 0.6875,
+          "n_elementos": 3,
+          "q_total": 8.0
+        },
+        {
+          "piso": 2,
+          "direccion": "X",
+          "r": 0.9625,
+          "n_elementos": 3,
+          "q_total": 8.0
+        },
+        {
+          "piso": 2,
+          "direccion": "Y",
+          "r": 1.0,
+          "n_elementos": 3,
+          "q_total": 8.0
+        }
+      ],
+      "r_min": 0.4125,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "severo",
+      "categoria_r": "C",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria": "C",
+      "causa": "R",
+      "prioridad": "media",
+      "alertas": [],
+      "requiere_segundo_nivel": true,
+      "aviso_provisional": true,
+      "estado": "en_revision",
+      "con_medida_inmediata": false,
+      "firma": {
+        "nombre": "Evaluadora de laboratorio 01 (ficticia)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0001"
+      },
+      "calculo": "Piso 1, X: 1 muro con columnas de borde de clase III; 2 columnas dúctiles de clases II y II (Q registrados: M1 6, C1 1, C2 1): R = (6·0,30 + 0,75 + 0,75)/(6 + 1 + 1) = 3,3/8 = 0,4125. Piso 1, Y: 1 muro con columnas de borde de clase II; 2 columnas dúctiles de clases I y I (Q registrados: M1 6, C1 1, C2 1): R = (6·0,60 + 0,95 + 0,95)/(6 + 1 + 1) = 5,5/8 = 0,6875. Piso 2, X: 1 muro con columnas de borde de clase I; 2 columnas dúctiles de clases 0 y 0 (Q registrados: M1 6, C1 1, C2 1): R = (6·0,95 + 1,00 + 1,00)/(6 + 1 + 1) = 7,7/8 = 0,9625. Piso 2, Y: 1 muro con columnas de borde de clase 0; 2 columnas dúctiles de clases 0 y 0 (Q registrados: M1 6, C1 1, C2 1): R = (6·1,00 + 1,00 + 1,00)/(6 + 1 + 1) = 8/8 = 1. Mínimo: R = 0,4125 en el piso 1, dirección X (piso crítico). Banda severo (0 < R < 0,60). Nivel de réplicas bajo. Matriz banda × nivel (decision.csv): severo × bajo = C. Verificación con la Ec. 3 de Nakano et al. (2004), piso 1, X: (1,8·CWC3(1) + 0,75·M2(2))/Aorg(8) = 3,3/8 = 0,4125. Categoría final C, causa R; prioridad media (C en uso no esencial). Sin alertas (todos los Q están registrados): la revisión de segundo nivel la exige la categoría C y mientras tanto rige el aviso provisional de no ocupación."
+    },
+    "caso_04_d_por_r": {
+      "archivo": "caso_04_d_por_r.json",
+      "cubre": "D por R: columnas frágiles anteriores a 1984, banda severo con nivel medio.",
+      "aceptado": true,
+      "inspeccion_id": "uuid:7a884860-b82f-5af3-98b1-b0c928b429b7",
+      "edificacion_id": "EDI-LAB-27361-0004",
+      "municipio_divipola": "27361",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T09:30:00-05:00",
+      "zona": "pacifico_centro",
+      "clave_nivel": "pacifico_centro@2026-10-21",
+      "nivel_replicas": "medio",
+      "r_por_piso": [
+        {
+          "piso": 1,
+          "direccion": "X",
+          "r": 0.39,
+          "n_elementos": 5,
+          "q_total": 5.0
+        },
+        {
+          "piso": 1,
+          "direccion": "Y",
+          "r": 0.82,
+          "n_elementos": 5,
+          "q_total": 5.0
+        },
+        {
+          "piso": 2,
+          "direccion": "X",
+          "r": 0.95,
+          "n_elementos": 5,
+          "q_total": 5.0
+        },
+        {
+          "piso": 2,
+          "direccion": "Y",
+          "r": 1.0,
+          "n_elementos": 5,
+          "q_total": 5.0
+        }
+      ],
+      "r_min": 0.39,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "severo",
+      "categoria_r": "D",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria": "D",
+      "causa": "R",
+      "prioridad": "alta",
+      "alertas": [
+        "q_por_defecto"
+      ],
+      "requiere_segundo_nivel": true,
+      "aviso_provisional": true,
+      "estado": "en_revision",
+      "con_medida_inmediata": false,
+      "firma": {
+        "nombre": "Evaluadora de laboratorio 01 (ficticia)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0001"
+      },
+      "calculo": "Piso 1, X: 4 columnas frágiles de clases III, III, II y IV; 1 columna dúctil de clase II (Q por defecto 1): R = (0,30 + 0,30 + 0,60 + 0,00 + 0,75)/5 = 1,95/5 = 0,39. Piso 1, Y: 4 columnas frágiles de clases II, II, I y 0; 1 columna dúctil de clase I (Q por defecto 1): R = (0,60 + 0,60 + 0,95 + 1,00 + 0,95)/5 = 4,1/5 = 0,82. Piso 2, X: 4 columnas frágiles de clases I, I, I y I; 1 columna dúctil de clase I (Q por defecto 1): R = (0,95 + 0,95 + 0,95 + 0,95 + 0,95)/5 = 4,75/5 = 0,95. Piso 2, Y: 4 columnas frágiles de clases 0, 0, 0 y 0; 1 columna dúctil de clase 0 (Q por defecto 1): R = (1,00 + 1,00 + 1,00 + 1,00 + 1,00)/5 = 5/5 = 1. Mínimo: R = 0,39 en el piso 1, dirección X (piso crítico). Banda severo (0 < R < 0,60). Nivel de réplicas medio. Matriz banda × nivel (decision.csv): severo × medio = D. Verificación con la Ec. 3 de Nakano et al. (2004), piso 1, X: (0,6·S2(1) + 0,3·S3(2) + 0·S4(1) + 0,75·M2(1))/Aorg(5) = 1,95/5 = 0,39. Categoría final D, causa R; prioridad alta (D). Alertas: q_por_defecto. Revisión de segundo nivel por la categoría D y aviso provisional de no ocupación."
+    },
+    "caso_05_esencial_escalado": {
+      "archivo": "caso_05_esencial_escalado.json",
+      "cubre": "Escalamiento por uso esencial: centro de salud con nivel alto (10 días después del sismo); B por la matriz sube a C.",
+      "aceptado": true,
+      "inspeccion_id": "uuid:a6403b01-d9fb-5383-99a4-aa8c0cec60c4",
+      "edificacion_id": "EDI-LAB-27660-0005",
+      "municipio_divipola": "27660",
+      "fecha": "2026-08-20",
+      "calculado_en": "2026-08-20T10:30:00-05:00",
+      "zona": "pacifico_centro",
+      "clave_nivel": "pacifico_centro@2026-08-20",
+      "nivel_replicas": "alto",
+      "r_por_piso": [
+        {
+          "piso": 1,
+          "direccion": "X",
+          "r": 0.9125,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 1,
+          "direccion": "Y",
+          "r": 0.9625,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 2,
+          "direccion": "X",
+          "r": 0.975,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 2,
+          "direccion": "Y",
+          "r": 1.0,
+          "n_elementos": 4,
+          "q_total": 4.0
+        }
+      ],
+      "r_min": 0.9125,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "ligero",
+      "categoria_r": "C",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria": "C",
+      "causa": "R",
+      "prioridad": "alta",
+      "alertas": [
+        "q_por_defecto"
+      ],
+      "requiere_segundo_nivel": true,
+      "aviso_provisional": true,
+      "estado": "en_revision",
+      "con_medida_inmediata": false,
+      "firma": {
+        "nombre": "Evaluador de laboratorio 02 (ficticio)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0002"
+      },
+      "calculo": "Piso 1, X: 4 columnas dúctiles de clases I, I, II y 0 (Q por defecto 1): R = (0,95 + 0,95 + 0,75 + 1,00)/4 = 3,65/4 = 0,9125. Piso 1, Y: 4 columnas dúctiles de clases I, I, I y 0 (Q por defecto 1): R = (0,95 + 0,95 + 0,95 + 1,00)/4 = 3,85/4 = 0,9625. Piso 2, X: 4 columnas dúctiles de clases 0, 0, I y I (Q por defecto 1): R = (1,00 + 1,00 + 0,95 + 0,95)/4 = 3,9/4 = 0,975. Piso 2, Y: 4 columnas dúctiles de clases 0, 0, 0 y 0 (Q por defecto 1): R = (1,00 + 1,00 + 1,00 + 1,00)/4 = 4/4 = 1. Mínimo: R = 0,9125 en el piso 1, dirección X (piso crítico). Banda ligero (0,80 ≤ R < 0,95). Nivel de réplicas alto. Matriz banda × nivel (decision.csv): ligero × alto = B. Uso esencial (salud) con nivel alto: la categoría por R sube un nivel, de B a C (parametros.json, uso_esencial). Categoría final C, causa R; prioridad alta (C en uso esencial). Alertas: q_por_defecto. Revisión de segundo nivel (C) y aviso provisional de no ocupación."
+    },
+    "caso_06_caida_aislable": {
+      "archivo": "caso_06_caida_aislable.json",
+      "cubre": "Riesgo de caída con área aislable y salidas libres: B por lo no estructural con medida inmediata (R leve).",
+      "aceptado": true,
+      "inspeccion_id": "uuid:5f8e46f5-d454-5614-9904-a3366efa19c8",
+      "edificacion_id": "EDI-LAB-52079-0006",
+      "municipio_divipola": "52079",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T10:00:00-05:00",
+      "zona": "narino_costa",
+      "clave_nivel": "narino_costa@2026-10-21",
+      "nivel_replicas": "bajo",
+      "r_por_piso": [
+        {
+          "piso": 1,
+          "direccion": "X",
+          "r": 0.975,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 1,
+          "direccion": "Y",
+          "r": 0.9875,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 2,
+          "direccion": "X",
+          "r": 1.0,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 2,
+          "direccion": "Y",
+          "r": 1.0,
+          "n_elementos": 4,
+          "q_total": 4.0
+        }
+      ],
+      "r_min": 0.975,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "leve",
+      "categoria_r": "A",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": "B",
+      "categoria": "B",
+      "causa": "no_estructural",
+      "prioridad": "baja",
+      "alertas": [
+        "q_por_defecto"
+      ],
+      "requiere_segundo_nivel": false,
+      "aviso_provisional": false,
+      "estado": "emitida",
+      "con_medida_inmediata": true,
+      "firma": {
+        "nombre": "Evaluador de laboratorio 02 (ficticio)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0002"
+      },
+      "calculo": "Piso 1, X: 4 columnas dúctiles de clases 0, 0, I y I (Q por defecto 1): R = (1,00 + 1,00 + 0,95 + 0,95)/4 = 3,9/4 = 0,975. Piso 1, Y: 4 columnas dúctiles de clases 0, 0, 0 y I (Q por defecto 1): R = (1,00 + 1,00 + 1,00 + 0,95)/4 = 3,95/4 = 0,9875. Piso 2, X: 4 columnas dúctiles de clases 0, 0, 0 y 0 (Q por defecto 1): R = (1,00 + 1,00 + 1,00 + 1,00)/4 = 4/4 = 1. Piso 2, Y: 4 columnas dúctiles de clases 0, 0, 0 y 0 (Q por defecto 1): R = (1,00 + 1,00 + 1,00 + 1,00)/4 = 4/4 = 1. Mínimo: R = 0,975 en el piso 1, dirección X (piso crítico). Banda leve (R ≥ 0,95). Nivel de réplicas bajo. Matriz banda × nivel (decision.csv): leve × bajo = A. No estructural: riesgo de caída con el área aislable y las salidas libres → B (parametros.json, riesgo_caida_aislable); el nivel global moderado no fija categoría. Categoría final B = más restrictiva entre A (R) y B (no estructural): causa no estructural, con medida inmediata escrita (aislar, retirar el antepecho y la medida del evaluador) y vuelta a A tras verificarla. Prioridad baja (B, comercio). Alertas: q_por_defecto: sin revisión de segundo nivel y sin aviso."
+    },
+    "caso_07_caida_no_aislable": {
+      "archivo": "caso_07_caida_no_aislable.json",
+      "cubre": "Riesgo de caída sin área aislable en una sede educativa: C por lo no estructural con medida inmediata (R leve, nivel medio: el uso esencial no escala).",
+      "aceptado": true,
+      "inspeccion_id": "uuid:839ba742-359d-5e93-9271-c5a515e31a39",
+      "edificacion_id": "EDI-LAB-27001-0007",
+      "municipio_divipola": "27001",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T10:20:00-05:00",
+      "zona": "pacifico_centro",
+      "clave_nivel": "pacifico_centro@2026-10-21",
+      "nivel_replicas": "medio",
+      "r_por_piso": [
+        {
+          "piso": 1,
+          "direccion": "X",
+          "r": 0.975,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 1,
+          "direccion": "Y",
+          "r": 0.9875,
+          "n_elementos": 4,
+          "q_total": 4.0
+        }
+      ],
+      "r_min": 0.975,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "leve",
+      "categoria_r": "A",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": "C",
+      "categoria": "C",
+      "causa": "no_estructural",
+      "prioridad": "alta",
+      "alertas": [
+        "q_por_defecto"
+      ],
+      "requiere_segundo_nivel": true,
+      "aviso_provisional": true,
+      "estado": "en_revision",
+      "con_medida_inmediata": true,
+      "firma": {
+        "nombre": "Evaluadora de laboratorio 01 (ficticia)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0001"
+      },
+      "calculo": "Piso 1, X: 4 columnas dúctiles de clases 0, 0, I y I (Q por defecto 1): R = (1,00 + 1,00 + 0,95 + 0,95)/4 = 3,9/4 = 0,975. Piso 1, Y: 4 columnas dúctiles de clases 0, 0, 0 y I (Q por defecto 1): R = (1,00 + 1,00 + 1,00 + 0,95)/4 = 3,95/4 = 0,9875. Mínimo: R = 0,975 en el piso 1, dirección X (piso crítico). Banda leve (R ≥ 0,95). Nivel de réplicas medio. Matriz banda × nivel (decision.csv): leve × medio = A. Uso esencial (educativa) con nivel medio: la categoría por R no sube (solo escala con nivel alto). No estructural: riesgo de caída sin área aislable → C; daño severo → B; pérdida de servicios (agua) → B; la componente no estructural da C (nunca D). Categoría final C, causa no estructural, con medida inmediata. Prioridad alta (C en uso esencial). Alertas: q_por_defecto. Revisión de segundo nivel (C) y aviso de no ocupación."
+    },
+    "caso_08_gas": {
+      "archivo": "caso_08_gas.json",
+      "cubre": "Fuga de gas: C por lo no estructural con corte del servicio como medida inmediata (R leve).",
+      "aceptado": true,
+      "inspeccion_id": "uuid:65c689f2-fdc2-5056-86d9-f787d74b9e3d",
+      "edificacion_id": "EDI-LAB-52250-0008",
+      "municipio_divipola": "52250",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T10:40:00-05:00",
+      "zona": "narino_costa",
+      "clave_nivel": "narino_costa@2026-10-21",
+      "nivel_replicas": "bajo",
+      "r_por_piso": [
+        {
+          "piso": 1,
+          "direccion": "X",
+          "r": 0.9875,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 1,
+          "direccion": "Y",
+          "r": 1.0,
+          "n_elementos": 4,
+          "q_total": 4.0
+        }
+      ],
+      "r_min": 0.9875,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "leve",
+      "categoria_r": "A",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": "C",
+      "categoria": "C",
+      "causa": "no_estructural",
+      "prioridad": "media",
+      "alertas": [
+        "q_por_defecto"
+      ],
+      "requiere_segundo_nivel": true,
+      "aviso_provisional": true,
+      "estado": "en_revision",
+      "con_medida_inmediata": true,
+      "firma": {
+        "nombre": "Evaluador de laboratorio 02 (ficticio)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0002"
+      },
+      "calculo": "Piso 1, X: 4 columnas dúctiles de clases 0, 0, 0 y I (Q por defecto 1): R = (1,00 + 1,00 + 1,00 + 0,95)/4 = 3,95/4 = 0,9875. Piso 1, Y: 4 columnas dúctiles de clases 0, 0, 0 y 0 (Q por defecto 1): R = (1,00 + 1,00 + 1,00 + 1,00)/4 = 4/4 = 1. Mínimo: R = 0,9875 en el piso 1, dirección X (piso crítico). Banda leve (R ≥ 0,95). Nivel de réplicas bajo. Matriz banda × nivel (decision.csv): leve × bajo = A. No estructural: fuga de gas o riesgo eléctrico → C; pérdida de servicios (gas) → B; la componente no estructural da C. Categoría final C, causa no estructural, con medida inmediata (corte del servicio). Prioridad media (C, vivienda). Alertas: q_por_defecto. Revisión de segundo nivel (C) y aviso de no ocupación."
+    },
+    "caso_09_inclinacion_r_alto": {
+      "archivo": "caso_09_inclinacion_r_alto.json",
+      "cubre": "Inclinación con R alto: la condición que prevalece fija C aunque R esté en la banda leve.",
+      "aceptado": true,
+      "inspeccion_id": "uuid:99fb971c-6fdf-52c1-aa15-44da4334082d",
+      "edificacion_id": "EDI-LAB-27361-0009",
+      "municipio_divipola": "27361",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T11:00:00-05:00",
+      "zona": "pacifico_centro",
+      "clave_nivel": "pacifico_centro@2026-10-21",
+      "nivel_replicas": "medio",
+      "r_por_piso": [
+        {
+          "piso": 1,
+          "direccion": "X",
+          "r": 0.975,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 1,
+          "direccion": "Y",
+          "r": 0.9875,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 2,
+          "direccion": "X",
+          "r": 1.0,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 2,
+          "direccion": "Y",
+          "r": 1.0,
+          "n_elementos": 4,
+          "q_total": 4.0
+        }
+      ],
+      "r_min": 0.975,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "leve",
+      "categoria_r": "A",
+      "categoria_prevalentes": "C",
+      "categoria_no_estructural": null,
+      "categoria": "C",
+      "causa": "prevalente",
+      "prioridad": "media",
+      "alertas": [
+        "q_por_defecto"
+      ],
+      "requiere_segundo_nivel": true,
+      "aviso_provisional": true,
+      "estado": "en_revision",
+      "con_medida_inmediata": false,
+      "firma": {
+        "nombre": "Evaluadora de laboratorio 01 (ficticia)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0001"
+      },
+      "calculo": "Piso 1, X: 4 columnas dúctiles de clases 0, 0, I y I (Q por defecto 1): R = (1,00 + 1,00 + 0,95 + 0,95)/4 = 3,9/4 = 0,975. Piso 1, Y: 4 columnas dúctiles de clases 0, 0, 0 y I (Q por defecto 1): R = (1,00 + 1,00 + 1,00 + 0,95)/4 = 3,95/4 = 0,9875. Piso 2, X: 4 columnas dúctiles de clases 0, 0, 0 y 0 (Q por defecto 1): R = (1,00 + 1,00 + 1,00 + 1,00)/4 = 4/4 = 1. Piso 2, Y: 4 columnas dúctiles de clases 0, 0, 0 y 0 (Q por defecto 1): R = (1,00 + 1,00 + 1,00 + 1,00)/4 = 4/4 = 1. Mínimo: R = 0,975 en el piso 1, dirección X (piso crítico). Banda leve (R ≥ 0,95). Nivel de réplicas medio. Matriz banda × nivel (decision.csv): leve × medio = A. Condición que prevalece: inclinación (C), que fija la categoría por sí sola. Categoría final C = más restrictiva entre A (R) y C (prevalente): causa prevalente. Prioridad media (C, comercio). Alertas: q_por_defecto. Revisión de segundo nivel (C) y aviso de no ocupación."
+    },
+    "caso_10_fuera_plano_confinada": {
+      "archivo": "caso_10_fuera_plano_confinada.json",
+      "cubre": "Mecanismo fuera del plano en mampostería confinada: D por la condición que prevalece (R moderado con nivel bajo daría B); dirección crítica Y.",
+      "aceptado": true,
+      "inspeccion_id": "uuid:fba511b7-9c28-51cb-a400-68f277b7d65d",
+      "edificacion_id": "EDI-LAB-52835-0010",
+      "municipio_divipola": "52835",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T11:20:00-05:00",
+      "zona": "narino_costa",
+      "clave_nivel": "narino_costa@2026-10-21",
+      "nivel_replicas": "bajo",
+      "r_por_piso": [
+        {
+          "piso": 1,
+          "direccion": "X",
+          "r": 0.7875,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 1,
+          "direccion": "Y",
+          "r": 0.7,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 2,
+          "direccion": "X",
+          "r": 0.9875,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 2,
+          "direccion": "Y",
+          "r": 0.975,
+          "n_elementos": 4,
+          "q_total": 4.0
+        }
+      ],
+      "r_min": 0.7,
+      "piso_critico": 1,
+      "direccion_critica": "Y",
+      "banda": "moderado",
+      "categoria_r": "B",
+      "categoria_prevalentes": "D",
+      "categoria_no_estructural": null,
+      "categoria": "D",
+      "causa": "prevalente",
+      "prioridad": "alta",
+      "alertas": [
+        "q_por_defecto",
+        "tipologia_sin_tabla_propia"
+      ],
+      "requiere_segundo_nivel": true,
+      "aviso_provisional": true,
+      "estado": "en_revision",
+      "con_medida_inmediata": false,
+      "firma": {
+        "nombre": "Evaluador de laboratorio 02 (ficticio)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0002"
+      },
+      "calculo": "Piso 1, X: 4 muros de mampostería de clases II, II, I y 0 (Q por defecto 1): R = (0,60 + 0,60 + 0,95 + 1,00)/4 = 3,15/4 = 0,7875. Piso 1, Y: 4 muros de mampostería de clases III, II, I y I (Q por defecto 1): R = (0,30 + 0,60 + 0,95 + 0,95)/4 = 2,8/4 = 0,7. Piso 2, X: 4 muros de mampostería de clases I, 0, 0 y 0 (Q por defecto 1): R = (0,95 + 1,00 + 1,00 + 1,00)/4 = 3,95/4 = 0,9875. Piso 2, Y: 4 muros de mampostería de clases I, I, 0 y 0 (Q por defecto 1): R = (0,95 + 0,95 + 1,00 + 1,00)/4 = 3,9/4 = 0,975. Mínimo: R = 0,7 en el piso 1, dirección Y (piso crítico). Banda moderado (0,60 ≤ R < 0,80). Nivel de réplicas bajo. Matriz banda × nivel (decision.csv): moderado × bajo = B. Condición que prevalece: mecanismo fuera del plano en muros portantes (D). Categoría final D = más restrictiva entre B (R) y D: causa prevalente. Prioridad alta (D). Alertas: tipologia_sin_tabla_propia (muro de mampostería, factores provisionales del elemento frágil) y q_por_defecto, informativas; la fotografía de la relación muro-columna está registrada. Revisión de segundo nivel (D) y aviso de no ocupación."
+    },
+    "caso_11_relleno_sin_foto": {
+      "archivo": "caso_11_relleno_sin_foto.json",
+      "cubre": "Pórtico con muros de relleno sin la fotografía de la relación muro-columna: A con advertencia, revisión de segundo nivel sin aviso.",
+      "aceptado": true,
+      "inspeccion_id": "uuid:00d146e8-d7c9-5ee8-8d9f-1d649c3653ac",
+      "edificacion_id": "EDI-LAB-27001-0011",
+      "municipio_divipola": "27001",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T11:40:00-05:00",
+      "zona": "pacifico_centro",
+      "clave_nivel": "pacifico_centro@2026-10-21",
+      "nivel_replicas": "medio",
+      "r_por_piso": [
+        {
+          "piso": 1,
+          "direccion": "X",
+          "r": 0.875,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 1,
+          "direccion": "Y",
+          "r": 0.975,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 2,
+          "direccion": "X",
+          "r": 1.0,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 2,
+          "direccion": "Y",
+          "r": 1.0,
+          "n_elementos": 4,
+          "q_total": 4.0
+        }
+      ],
+      "r_min": 0.875,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "ligero",
+      "categoria_r": "A",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria": "A",
+      "causa": "R",
+      "prioridad": "baja",
+      "alertas": [
+        "foto_relacion_muro_columna",
+        "q_por_defecto",
+        "tipologia_sin_tabla_propia"
+      ],
+      "requiere_segundo_nivel": true,
+      "aviso_provisional": false,
+      "estado": "en_revision",
+      "con_medida_inmediata": false,
+      "firma": {
+        "nombre": "Evaluadora de laboratorio 01 (ficticia)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0001"
+      },
+      "calculo": "Piso 1, X: 3 columnas dúctiles de clases I, I y 0; 1 muro de relleno de clase II (Q por defecto 1): R = (0,95 + 0,95 + 1,00 + 0,60)/4 = 3,5/4 = 0,875. Piso 1, Y: 3 columnas dúctiles de clases 0, 0 y I; 1 muro de relleno de clase I (Q por defecto 1): R = (1,00 + 1,00 + 0,95 + 0,95)/4 = 3,9/4 = 0,975. Piso 2, X: 3 columnas dúctiles de clases 0, 0 y 0; 1 muro de relleno de clase 0 (Q por defecto 1): R = (1,00 + 1,00 + 1,00 + 1,00)/4 = 4/4 = 1. Piso 2, Y: 3 columnas dúctiles de clases 0, 0 y 0; 1 muro de relleno de clase 0 (Q por defecto 1): R = (1,00 + 1,00 + 1,00 + 1,00)/4 = 4/4 = 1. Mínimo: R = 0,875 en el piso 1, dirección X (piso crítico). Banda ligero (0,80 ≤ R < 0,95). Nivel de réplicas medio. Matriz banda × nivel (decision.csv): ligero × medio = A. Categoría final A, causa R; prioridad baja. Alertas: foto_relacion_muro_columna (advertencia: pórtico con relleno sin esa fotografía), tipologia_sin_tabla_propia (muro de relleno) y q_por_defecto. La advertencia exige revisión de segundo nivel; no hay aviso provisional porque la categoría es A."
+    },
+    "caso_12_fotos_faltantes": {
+      "archivo": "caso_12_fotos_faltantes.json",
+      "cubre": "Fotografías faltantes en elementos de clase II y III; empate de R entre X e Y en el piso 1 (se toma X). Queda pendiente en la cola, con el plazo vencido al corte.",
+      "aceptado": true,
+      "inspeccion_id": "uuid:198f391c-eb48-53e9-9dd7-6967b2a135e5",
+      "edificacion_id": "EDI-LAB-27001-0012",
+      "municipio_divipola": "27001",
+      "fecha": "2026-10-20",
+      "calculado_en": "2026-10-20T11:10:00-05:00",
+      "zona": "pacifico_centro",
+      "clave_nivel": "pacifico_centro@2026-10-20",
+      "nivel_replicas": "medio",
+      "r_por_piso": [
+        {
+          "piso": 1,
+          "direccion": "X",
+          "r": 0.8625,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 1,
+          "direccion": "Y",
+          "r": 0.8625,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 2,
+          "direccion": "X",
+          "r": 0.975,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 2,
+          "direccion": "Y",
+          "r": 1.0,
+          "n_elementos": 4,
+          "q_total": 4.0
+        }
+      ],
+      "r_min": 0.8625,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "ligero",
+      "categoria_r": "A",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria": "A",
+      "causa": "R",
+      "prioridad": "baja",
+      "alertas": [
+        "foto_faltante",
+        "foto_faltante",
+        "foto_faltante",
+        "q_por_defecto"
+      ],
+      "requiere_segundo_nivel": true,
+      "aviso_provisional": false,
+      "estado": "en_revision",
+      "con_medida_inmediata": false,
+      "firma": {
+        "nombre": "Evaluador de laboratorio 02 (ficticio)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0002"
+      },
+      "calculo": "Piso 1, X: 4 columnas dúctiles de clases II, II, I y 0 (Q por defecto 1): R = (0,75 + 0,75 + 0,95 + 1,00)/4 = 3,45/4 = 0,8625. Piso 1, Y: 4 columnas dúctiles de clases III, I, 0 y 0 (Q por defecto 1): R = (0,50 + 0,95 + 1,00 + 1,00)/4 = 3,45/4 = 0,8625. Piso 2, X: 4 columnas dúctiles de clases I, I, 0 y 0 (Q por defecto 1): R = (0,95 + 0,95 + 1,00 + 1,00)/4 = 3,9/4 = 0,975. Piso 2, Y: 4 columnas dúctiles de clases 0, 0, 0 y 0 (Q por defecto 1): R = (1,00 + 1,00 + 1,00 + 1,00)/4 = 4/4 = 1. Mínimo: R = 0,8625 en el piso 1, dirección X (piso crítico). Empate de R entre piso 1 X y piso 1 Y: se toma el piso menor y, en el mismo piso, X antes que Y. Banda ligero (0,80 ≤ R < 0,95). Nivel de réplicas medio. Matriz banda × nivel (decision.csv): ligero × medio = A. Categoría final A, causa R; prioridad baja. Alertas: foto_faltante tres veces (P1-X-C1 y P1-X-C2 de clase II y P1-Y-C1 de clase III, sin fotografía; obligatoria desde la clase II) y q_por_defecto. Las advertencias exigen revisión de segundo nivel; sin aviso (A). No se aplica revisión en la campaña: al corte (2026-10-21 18:00) el plazo venció el 2026-10-21 11:10 (UTC−5)."
+    },
+    "caso_13_direccion_critica_y": {
+      "archivo": "caso_13_direccion_critica_y.json",
+      "cubre": "Dirección crítica Y en el piso 2 (columnas cortas en Y): B por R con nivel medio en un edificio público (no esencial).",
+      "aceptado": true,
+      "inspeccion_id": "uuid:e12578dd-591a-5906-907e-a571f3aa5b34",
+      "edificacion_id": "EDI-LAB-27660-0013",
+      "municipio_divipola": "27660",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T12:00:00-05:00",
+      "zona": "pacifico_centro",
+      "clave_nivel": "pacifico_centro@2026-10-21",
+      "nivel_replicas": "medio",
+      "r_por_piso": [
+        {
+          "piso": 1,
+          "direccion": "X",
+          "r": 0.975,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 1,
+          "direccion": "Y",
+          "r": 0.9625,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 2,
+          "direccion": "X",
+          "r": 0.9875,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 2,
+          "direccion": "Y",
+          "r": 0.6125,
+          "n_elementos": 4,
+          "q_total": 4.0
+        }
+      ],
+      "r_min": 0.6125,
+      "piso_critico": 2,
+      "direccion_critica": "Y",
+      "banda": "moderado",
+      "categoria_r": "B",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria": "B",
+      "causa": "R",
+      "prioridad": "baja",
+      "alertas": [
+        "q_por_defecto"
+      ],
+      "requiere_segundo_nivel": false,
+      "aviso_provisional": false,
+      "estado": "emitida",
+      "con_medida_inmediata": false,
+      "firma": {
+        "nombre": "Evaluadora de laboratorio 01 (ficticia)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0001"
+      },
+      "calculo": "Piso 1, X: 4 columnas dúctiles de clases I, I, 0 y 0 (Q por defecto 1): R = (0,95 + 0,95 + 1,00 + 1,00)/4 = 3,9/4 = 0,975. Piso 1, Y: 4 columnas dúctiles de clases I, I, I y 0 (Q por defecto 1): R = (0,95 + 0,95 + 0,95 + 1,00)/4 = 3,85/4 = 0,9625. Piso 2, X: 4 columnas dúctiles de clases I, 0, 0 y 0 (Q por defecto 1): R = (0,95 + 1,00 + 1,00 + 1,00)/4 = 3,95/4 = 0,9875. Piso 2, Y: 4 columnas frágiles de clases II, II, III y I (Q por defecto 1): R = (0,60 + 0,60 + 0,30 + 0,95)/4 = 2,45/4 = 0,6125. Mínimo: R = 0,6125 en el piso 2, dirección Y (piso crítico). Banda moderado (0,60 ≤ R < 0,80). Nivel de réplicas medio. Matriz banda × nivel (decision.csv): moderado × medio = B. Verificación con la Ec. 3 de Nakano et al. (2004), piso 2, Y: (0,95·S1(1) + 0,6·S2(2) + 0,3·S3(1))/Aorg(4) = 2,45/4 = 0,6125. Categoría final B, causa R; prioridad baja (edificio público: no es uso esencial). Alertas: q_por_defecto: sin revisión, ficha emitida."
+    },
+    "caso_14_bahareque_margen": {
+      "archivo": "caso_14_bahareque_margen.json",
+      "cubre": "Bahareque con margen de tipologías sin fragilidad propia: R leve (0,975) con nivel medio no alcanza 0,98 y queda en B.",
+      "aceptado": true,
+      "inspeccion_id": "uuid:10e436f4-8c9e-5ab9-a813-9359fbf9ae8e",
+      "edificacion_id": "EDI-LAB-27001-0014",
+      "municipio_divipola": "27001",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T12:20:00-05:00",
+      "zona": "pacifico_centro",
+      "clave_nivel": "pacifico_centro@2026-10-21",
+      "nivel_replicas": "medio",
+      "r_por_piso": [
+        {
+          "piso": 1,
+          "direccion": "X",
+          "r": 0.975,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 1,
+          "direccion": "Y",
+          "r": 0.9875,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 2,
+          "direccion": "X",
+          "r": 1.0,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 2,
+          "direccion": "Y",
+          "r": 1.0,
+          "n_elementos": 4,
+          "q_total": 4.0
+        }
+      ],
+      "r_min": 0.975,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "leve",
+      "categoria_r": "B",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria": "B",
+      "causa": "margen_tipologia",
+      "prioridad": "baja",
+      "alertas": [
+        "q_por_defecto",
+        "tipologia_sin_tabla_propia"
+      ],
+      "requiere_segundo_nivel": false,
+      "aviso_provisional": false,
+      "estado": "emitida",
+      "con_medida_inmediata": false,
+      "firma": {
+        "nombre": "Evaluador de laboratorio 02 (ficticio)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0002"
+      },
+      "calculo": "Piso 1, X: 4 paneles de madera o bahareque de clases 0, 0, I y I (Q por defecto 1): R = (1,00 + 1,00 + 0,95 + 0,95)/4 = 3,9/4 = 0,975. Piso 1, Y: 4 paneles de madera o bahareque de clases 0, 0, 0 y I (Q por defecto 1): R = (1,00 + 1,00 + 1,00 + 0,95)/4 = 3,95/4 = 0,9875. Piso 2, X: 4 paneles de madera o bahareque de clases 0, 0, 0 y 0 (Q por defecto 1): R = (1,00 + 1,00 + 1,00 + 1,00)/4 = 4/4 = 1. Piso 2, Y: 4 paneles de madera o bahareque de clases 0, 0, 0 y 0 (Q por defecto 1): R = (1,00 + 1,00 + 1,00 + 1,00)/4 = 4/4 = 1. Mínimo: R = 0,975 en el piso 1, dirección X (piso crítico). Banda leve (R ≥ 0,95). Nivel de réplicas medio. Matriz banda × nivel (decision.csv): leve × medio = A. Margen de tipologías (parametros.json): bahareque no tiene fragilidad propia; con nivel medio la ocupación normal exige R ≥ 0,98 y 0,975 < 0,98, así que la categoría por R queda en B. Categoría final B, causa margen_tipologia; prioridad baja. Alertas: tipologia_sin_tabla_propia (panel de madera o bahareque) y q_por_defecto, informativas: sin revisión, ficha emitida."
+    },
+    "caso_15_zona_sin_nivel": {
+      "archivo": "caso_15_zona_sin_nivel.json",
+      "cubre": "Zona sin nivel: Medellín no tiene zona de réplicas y se usa el nivel por defecto alto con alerta; B pendiente de revisión con aviso de uso restringido.",
+      "aceptado": true,
+      "inspeccion_id": "uuid:70459f0d-db57-5130-a792-aa28c4935e18",
+      "edificacion_id": "EDI-LAB-05001-0015",
+      "municipio_divipola": "05001",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T14:00:00-05:00",
+      "zona": "",
+      "clave_nivel": "sin_zona@2026-10-21",
+      "nivel_replicas": "alto",
+      "r_por_piso": [
+        {
+          "piso": 1,
+          "direccion": "X",
+          "r": 0.9125,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 1,
+          "direccion": "Y",
+          "r": 0.9875,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 2,
+          "direccion": "X",
+          "r": 1.0,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 2,
+          "direccion": "Y",
+          "r": 1.0,
+          "n_elementos": 4,
+          "q_total": 4.0
+        }
+      ],
+      "r_min": 0.9125,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "ligero",
+      "categoria_r": "B",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria": "B",
+      "causa": "R",
+      "prioridad": "baja",
+      "alertas": [
+        "q_por_defecto",
+        "zona_sin_nivel"
+      ],
+      "requiere_segundo_nivel": true,
+      "aviso_provisional": true,
+      "estado": "en_revision",
+      "con_medida_inmediata": false,
+      "firma": {
+        "nombre": "Evaluadora de laboratorio 01 (ficticia)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0001"
+      },
+      "calculo": "Piso 1, X: 4 columnas dúctiles de clases I, I, II y 0 (Q por defecto 1): R = (0,95 + 0,95 + 0,75 + 1,00)/4 = 3,65/4 = 0,9125. Piso 1, Y: 4 columnas dúctiles de clases I, 0, 0 y 0 (Q por defecto 1): R = (0,95 + 1,00 + 1,00 + 1,00)/4 = 3,95/4 = 0,9875. Piso 2, X: 4 columnas dúctiles de clases 0, 0, 0 y 0 (Q por defecto 1): R = (1,00 + 1,00 + 1,00 + 1,00)/4 = 4/4 = 1. Piso 2, Y: 4 columnas dúctiles de clases 0, 0, 0 y 0 (Q por defecto 1): R = (1,00 + 1,00 + 1,00 + 1,00)/4 = 4/4 = 1. Mínimo: R = 0,9125 en el piso 1, dirección X (piso crítico). Banda ligero (0,80 ≤ R < 0,95). Nivel de réplicas alto. Matriz banda × nivel (decision.csv): ligero × alto = B. Categoría final B, causa R; prioridad baja (comercio). Alertas: zona_sin_nivel (advertencia) y q_por_defecto. La advertencia exige revisión de segundo nivel y, por ser B, rige el aviso provisional de uso restringido. Sin revisión en la campaña: al corte faltan 20 h para el vencimiento."
+    },
+    "caso_16_envio_invalido": {
+      "archivo": "caso_16_envio_invalido.json",
+      "cubre": "Envío inválido que la captura debe rechazar: coordenadas invertidas, clase «VI» y un piso mayor que el número de pisos.",
+      "aceptado": false,
+      "errores_contienen": [
+        "edificacion.ubicacion",
+        "queda fuera de Colombia",
+        "en GeoJSON va primero la longitud",
+        "elementos #2.clase",
+        "'VI' no es una opción válida",
+        "elementos #3.piso",
+        "el piso 4 supera el número de pisos de la edificación (3)"
+      ],
+      "n_errores": 3,
+      "calculo": "La captura rechaza el envío antes del motor: el geopunto trae [latitud, longitud] (queda fuera de Colombia), la clase «VI» no está en la lista y el piso 4 supera los 3 pisos."
+    },
+    "caso_17a_reinspeccion_agosto": {
+      "archivo": "caso_17a_reinspeccion_agosto.json",
+      "cubre": "Reinspección (1 de 2): vivienda en Quibdó el 2026-08-20 con nivel alto: B por R.",
+      "aceptado": true,
+      "inspeccion_id": "uuid:fba830f6-6c56-59e5-be9a-ec5fff4249ed",
+      "edificacion_id": "EDI-LAB-27001-0017",
+      "municipio_divipola": "27001",
+      "fecha": "2026-08-20",
+      "calculado_en": "2026-08-20T11:15:00-05:00",
+      "zona": "pacifico_centro",
+      "clave_nivel": "pacifico_centro@2026-08-20",
+      "nivel_replicas": "alto",
+      "r_por_piso": [
+        {
+          "piso": 1,
+          "direccion": "X",
+          "r": 0.8625,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 1,
+          "direccion": "Y",
+          "r": 0.9125,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 2,
+          "direccion": "X",
+          "r": 0.9875,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 2,
+          "direccion": "Y",
+          "r": 1.0,
+          "n_elementos": 4,
+          "q_total": 4.0
+        }
+      ],
+      "r_min": 0.8625,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "ligero",
+      "categoria_r": "B",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria": "B",
+      "causa": "R",
+      "prioridad": "baja",
+      "alertas": [
+        "q_por_defecto"
+      ],
+      "requiere_segundo_nivel": false,
+      "aviso_provisional": false,
+      "estado": "emitida",
+      "con_medida_inmediata": false,
+      "firma": {
+        "nombre": "Evaluadora de laboratorio 01 (ficticia)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0001"
+      },
+      "calculo": "Piso 1, X: 4 columnas dúctiles de clases I, II, II y 0 (Q por defecto 1): R = (0,95 + 0,75 + 0,75 + 1,00)/4 = 3,45/4 = 0,8625. Piso 1, Y: 4 columnas dúctiles de clases I, I, II y 0 (Q por defecto 1): R = (0,95 + 0,95 + 0,75 + 1,00)/4 = 3,65/4 = 0,9125. Piso 2, X: 4 columnas dúctiles de clases I, 0, 0 y 0 (Q por defecto 1): R = (0,95 + 1,00 + 1,00 + 1,00)/4 = 3,95/4 = 0,9875. Piso 2, Y: 4 columnas dúctiles de clases 0, 0, 0 y 0 (Q por defecto 1): R = (1,00 + 1,00 + 1,00 + 1,00)/4 = 4/4 = 1. Mínimo: R = 0,8625 en el piso 1, dirección X (piso crítico). Banda ligero (0,80 ≤ R < 0,95). Nivel de réplicas alto. Matriz banda × nivel (decision.csv): ligero × alto = B. Categoría final B, causa R; prioridad baja. Alertas: q_por_defecto: sin revisión, ficha emitida sin aviso."
+    },
+    "caso_17b_reinspeccion_octubre": {
+      "archivo": "caso_17b_reinspeccion_octubre.json",
+      "cubre": "Reinspección (2 de 2): la misma edificación el 2026-10-21, con el mismo daño y nivel medio: A por R (el nivel de réplicas decayó).",
+      "aceptado": true,
+      "inspeccion_id": "uuid:e724d744-3d40-5131-975b-0cc334d9ffb7",
+      "edificacion_id": "EDI-LAB-27001-0017",
+      "municipio_divipola": "27001",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T13:00:00-05:00",
+      "zona": "pacifico_centro",
+      "clave_nivel": "pacifico_centro@2026-10-21",
+      "nivel_replicas": "medio",
+      "r_por_piso": [
+        {
+          "piso": 1,
+          "direccion": "X",
+          "r": 0.8625,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 1,
+          "direccion": "Y",
+          "r": 0.9125,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 2,
+          "direccion": "X",
+          "r": 0.9875,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 2,
+          "direccion": "Y",
+          "r": 1.0,
+          "n_elementos": 4,
+          "q_total": 4.0
+        }
+      ],
+      "r_min": 0.8625,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "ligero",
+      "categoria_r": "A",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria": "A",
+      "causa": "R",
+      "prioridad": "baja",
+      "alertas": [
+        "q_por_defecto"
+      ],
+      "requiere_segundo_nivel": false,
+      "aviso_provisional": false,
+      "estado": "emitida",
+      "con_medida_inmediata": false,
+      "firma": {
+        "nombre": "Evaluador de laboratorio 02 (ficticio)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0002"
+      },
+      "calculo": "Piso 1, X: 4 columnas dúctiles de clases I, II, II y 0 (Q por defecto 1): R = (0,95 + 0,75 + 0,75 + 1,00)/4 = 3,45/4 = 0,8625. Piso 1, Y: 4 columnas dúctiles de clases I, I, II y 0 (Q por defecto 1): R = (0,95 + 0,95 + 0,75 + 1,00)/4 = 3,65/4 = 0,9125. Piso 2, X: 4 columnas dúctiles de clases I, 0, 0 y 0 (Q por defecto 1): R = (0,95 + 1,00 + 1,00 + 1,00)/4 = 3,95/4 = 0,9875. Piso 2, Y: 4 columnas dúctiles de clases 0, 0, 0 y 0 (Q por defecto 1): R = (1,00 + 1,00 + 1,00 + 1,00)/4 = 4/4 = 1. Mínimo: R = 0,8625 en el piso 1, dirección X (piso crítico). Banda ligero (0,80 ≤ R < 0,95). Nivel de réplicas medio. Matriz banda × nivel (decision.csv): ligero × medio = A. Mismo daño y mismo R que el 2026-08-20; el nivel de réplicas bajó de alto a medio. Categoría final A, causa R; prioridad baja. Alertas: q_por_defecto: sin revisión, ficha emitida. La edificación queda con dos inspecciones (B y luego A) en su historial."
+    },
+    "caso_18_enjambre": {
+      "archivo": "caso_18_enjambre.json",
+      "cubre": "Zona del enjambre del Chocó (nivel manual alto asignado por el equipo): C por R; revisión fuera del plazo de 24 h.",
+      "aceptado": true,
+      "inspeccion_id": "uuid:5f7d372c-9dc0-5e5c-95d1-ef0a334ca256",
+      "edificacion_id": "EDI-LAB-27250-0018",
+      "municipio_divipola": "27250",
+      "fecha": "2026-10-20",
+      "calculado_en": "2026-10-20T09:00:00-05:00",
+      "zona": "enjambre_choco",
+      "clave_nivel": "enjambre_choco@2026-10-20",
+      "nivel_replicas": "alto",
+      "r_por_piso": [
+        {
+          "piso": 1,
+          "direccion": "X",
+          "r": 0.7375,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 1,
+          "direccion": "Y",
+          "r": 0.975,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 2,
+          "direccion": "X",
+          "r": 0.9875,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 2,
+          "direccion": "Y",
+          "r": 1.0,
+          "n_elementos": 4,
+          "q_total": 4.0
+        }
+      ],
+      "r_min": 0.7375,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "moderado",
+      "categoria_r": "C",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria": "C",
+      "causa": "R",
+      "prioridad": "media",
+      "alertas": [
+        "q_por_defecto"
+      ],
+      "requiere_segundo_nivel": true,
+      "aviso_provisional": true,
+      "estado": "en_revision",
+      "con_medida_inmediata": false,
+      "firma": {
+        "nombre": "Evaluadora de laboratorio 01 (ficticia)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0001"
+      },
+      "calculo": "Piso 1, X: 4 columnas dúctiles de clases II, II, III y I (Q por defecto 1): R = (0,75 + 0,75 + 0,50 + 0,95)/4 = 2,95/4 = 0,7375. Piso 1, Y: 4 columnas dúctiles de clases I, I, 0 y 0 (Q por defecto 1): R = (0,95 + 0,95 + 1,00 + 1,00)/4 = 3,9/4 = 0,975. Piso 2, X: 4 columnas dúctiles de clases I, 0, 0 y 0 (Q por defecto 1): R = (0,95 + 1,00 + 1,00 + 1,00)/4 = 3,95/4 = 0,9875. Piso 2, Y: 4 columnas dúctiles de clases 0, 0, 0 y 0 (Q por defecto 1): R = (1,00 + 1,00 + 1,00 + 1,00)/4 = 4/4 = 1. Mínimo: R = 0,7375 en el piso 1, dirección X (piso crítico). Banda moderado (0,60 ≤ R < 0,80). Nivel de réplicas alto. Matriz banda × nivel (decision.csv): moderado × alto = C. Categoría final C, causa R; prioridad media (C, vivienda). Alertas: q_por_defecto. Revisión de segundo nivel (C) y aviso de no ocupación."
+    },
+    "caso_19_sin_matricula": {
+      "archivo": "caso_19_sin_matricula.json",
+      "cubre": "Firma de un evaluador sin matrícula (alerta bloqueante) en una vivienda de madera con nivel bajo (el margen de tipologías no aplica con nivel bajo).",
+      "aceptado": true,
+      "inspeccion_id": "uuid:fa297479-e70f-5e24-b076-8f816fa1b1fb",
+      "edificacion_id": "EDI-LAB-52079-0019",
+      "municipio_divipola": "52079",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T13:20:00-05:00",
+      "zona": "narino_costa",
+      "clave_nivel": "narino_costa@2026-10-21",
+      "nivel_replicas": "bajo",
+      "r_por_piso": [
+        {
+          "piso": 1,
+          "direccion": "X",
+          "r": 0.975,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 1,
+          "direccion": "Y",
+          "r": 0.9875,
+          "n_elementos": 4,
+          "q_total": 4.0
+        }
+      ],
+      "r_min": 0.975,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "leve",
+      "categoria_r": "A",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria": "A",
+      "causa": "R",
+      "prioridad": "baja",
+      "alertas": [
+        "ingeniero_sin_matricula",
+        "q_por_defecto",
+        "tipologia_sin_tabla_propia"
+      ],
+      "requiere_segundo_nivel": true,
+      "aviso_provisional": false,
+      "estado": "en_revision",
+      "con_medida_inmediata": false,
+      "firma": {
+        "nombre": "Evaluador de laboratorio 03 (ficticio)",
+        "rol": "evaluador",
+        "matricula": null
+      },
+      "calculo": "Piso 1, X: 4 paneles de madera o bahareque de clases 0, 0, I y I (Q por defecto 1): R = (1,00 + 1,00 + 0,95 + 0,95)/4 = 3,9/4 = 0,975. Piso 1, Y: 4 paneles de madera o bahareque de clases 0, 0, 0 y I (Q por defecto 1): R = (1,00 + 1,00 + 1,00 + 0,95)/4 = 3,95/4 = 0,9875. Mínimo: R = 0,975 en el piso 1, dirección X (piso crítico). Banda leve (R ≥ 0,95). Nivel de réplicas bajo. Matriz banda × nivel (decision.csv): leve × bajo = A. El margen de tipologías solo aplica con nivel medio o alto: con nivel bajo la madera conserva la A de la matriz. Categoría final A, causa R; prioridad baja. Alertas: ingeniero_sin_matricula (bloqueante: firma un evaluador sin matrícula), tipologia_sin_tabla_propia (panel de madera) y q_por_defecto. La alerta bloqueante exige revisión de segundo nivel; sin aviso (A)."
+    },
+    "caso_20_colapso_parcial": {
+      "archivo": "caso_20_colapso_parcial.json",
+      "cubre": "Colapso parcial: D por la condición que prevalece y por R = 0 (banda colapso) a la vez; en el empate la causa es la condición que prevalece.",
+      "aceptado": true,
+      "inspeccion_id": "uuid:7234b0da-2804-5d93-86f8-bb616b3925cb",
+      "edificacion_id": "EDI-LAB-27361-0020",
+      "municipio_divipola": "27361",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T13:40:00-05:00",
+      "zona": "pacifico_centro",
+      "clave_nivel": "pacifico_centro@2026-10-21",
+      "nivel_replicas": "medio",
+      "r_por_piso": [
+        {
+          "piso": 1,
+          "direccion": "X",
+          "r": 0.0,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 1,
+          "direccion": "Y",
+          "r": 0.0,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 2,
+          "direccion": "X",
+          "r": 0.45,
+          "n_elementos": 4,
+          "q_total": 4.0
+        },
+        {
+          "piso": 2,
+          "direccion": "Y",
+          "r": 0.775,
+          "n_elementos": 4,
+          "q_total": 4.0
+        }
+      ],
+      "r_min": 0.0,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "colapso",
+      "categoria_r": "D",
+      "categoria_prevalentes": "D",
+      "categoria_no_estructural": null,
+      "categoria": "D",
+      "causa": "prevalente",
+      "prioridad": "alta",
+      "alertas": [
+        "q_por_defecto"
+      ],
+      "requiere_segundo_nivel": true,
+      "aviso_provisional": true,
+      "estado": "en_revision",
+      "con_medida_inmediata": false,
+      "firma": {
+        "nombre": "Evaluador de laboratorio 02 (ficticio)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0002"
+      },
+      "calculo": "Piso 1, X: 4 columnas frágiles de clases V, V, V y V (Q por defecto 1): R = (0,00 + 0,00 + 0,00 + 0,00)/4 = 0/4 = 0. Piso 1, Y: 4 columnas frágiles de clases V, V, IV y IV (Q por defecto 1): R = (0,00 + 0,00 + 0,00 + 0,00)/4 = 0/4 = 0. Piso 2, X: 4 columnas frágiles de clases III, III, II y II (Q por defecto 1): R = (0,30 + 0,30 + 0,60 + 0,60)/4 = 1,8/4 = 0,45. Piso 2, Y: 4 columnas frágiles de clases II, II, I y I (Q por defecto 1): R = (0,60 + 0,60 + 0,95 + 0,95)/4 = 3,1/4 = 0,775. Mínimo: R = 0 en el piso 1, dirección X (piso crítico). Empate de R entre piso 1 X y piso 1 Y: se toma el piso menor y, en el mismo piso, X antes que Y. Banda colapso (R = 0). Nivel de réplicas medio. Matriz banda × nivel (decision.csv): colapso × medio = D. Verificación con la Ec. 3 de Nakano et al. (2004), piso 1, X: (0·S5(4))/Aorg(4) = 0/4 = 0. Verificación con la Ec. 3 de Nakano et al. (2004), piso 2, X: (0,6·S2(2) + 0,3·S3(2))/Aorg(4) = 1,8/4 = 0,45. Condición que prevalece: colapso total o parcial (siempre D). R = 0 da también D (banda colapso). Empate entre la condición que prevalece y R: la causa es la condición que prevalece (desempate prevalente > R). Prioridad alta (D). Alertas: q_por_defecto. Revisión de segundo nivel (D) y aviso de no ocupación."
+    },
+    "caso_21_clase_v_aislada": {
+      "archivo": "caso_21_clase_v_aislada.json",
+      "cubre": "Alertas que la campaña no tenía: una columna de clase V en el piso crítico con categoría A (clase_incompatible_categoria, bloqueante), R = 0,95 con un elemento de clase V (r_fuera_de_rango), el piso crítico sin elementos en Y (direccion_incompleta), un nudo de clase IV (nudo_danado) y un muro de relleno en un pórtico sin relleno (tipo_no_corresponde_al_sistema); R justo en el umbral de la banda leve. La revisión sube a C.",
+      "aceptado": true,
+      "inspeccion_id": "uuid:5bdf1349-6f0e-5b15-af71-dc8224f04f96",
+      "edificacion_id": "EDI-LAB-52835-0021",
+      "municipio_divipola": "52835",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T14:20:00-05:00",
+      "zona": "narino_costa",
+      "clave_nivel": "narino_costa@2026-10-21",
+      "nivel_replicas": "bajo",
+      "r_por_piso": [
+        {
+          "piso": 1,
+          "direccion": "X",
+          "r": 1.0,
+          "n_elementos": 10,
+          "q_total": 10.0
+        },
+        {
+          "piso": 1,
+          "direccion": "Y",
+          "r": 1.0,
+          "n_elementos": 11,
+          "q_total": 11.0
+        },
+        {
+          "piso": 2,
+          "direccion": "X",
+          "r": 0.95,
+          "n_elementos": 20,
+          "q_total": 20.0
+        }
+      ],
+      "r_min": 0.95,
+      "piso_critico": 2,
+      "direccion_critica": "X",
+      "banda": "leve",
+      "categoria_r": "A",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria": "A",
+      "causa": "R",
+      "prioridad": "baja",
+      "alertas": [
+        "clase_incompatible_categoria",
+        "direccion_incompleta",
+        "nudo_danado",
+        "q_por_defecto",
+        "r_fuera_de_rango",
+        "tipo_no_corresponde_al_sistema",
+        "tipologia_sin_tabla_propia"
+      ],
+      "requiere_segundo_nivel": true,
+      "aviso_provisional": false,
+      "estado": "en_revision",
+      "con_medida_inmediata": false,
+      "firma": {
+        "nombre": "Evaluadora de laboratorio 04 (ficticia)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0004"
+      },
+      "calculo": "Piso 1, X: 10 columnas dúctiles de clase 0 (Q por defecto 1); el nudo N1 (clase IV) tiene peso 0 y no entra: R = 10·1,00/10 = 1. Piso 1, Y: 10 columnas dúctiles de clase 0 y un muro de relleno de clase 0 (factores del elemento frágil, Q 1): R = 11·1,00/11 = 1. Piso 2, X: 19 columnas dúctiles de clase 0 y una de clase V: R = (19·1,00 + 1·0,00)/20 = 19/20 = 0,95. Piso 2, Y: sin elementos. Mínimo: R = 0,95 en el piso 2, dirección X (piso crítico); justo en el umbral, la regla v0-lab lo asigna a la banda leve (R ≥ 0,95). Nivel de réplicas bajo (narino_costa el 2026-10-21). Matriz banda × nivel (decision.csv): leve × bajo = A. Vivienda: sin escalamiento. Sin condiciones que prevalecen ni daño no estructural. Categoría final A, causa R, prioridad baja (A). Alertas: clase_incompatible_categoria (la columna C40 de clase V está en el piso crítico y la categoría es A; bloqueante), r_fuera_de_rango (piso 2 X: un elemento de clase V y R = 0,95 ≥ 0,95), direccion_incompleta (el piso 2 no tiene elementos en Y), nudo_danado (N1 de clase IV), tipo_no_corresponde_al_sistema (muro de relleno en un pórtico de concreto reforzado), tipologia_sin_tabla_propia (muro de relleno, informativa) y q_por_defecto (41 de 41 elementos, informativa). Requiere revisión de segundo nivel (bloqueante y advertencias); sin aviso provisional (A)."
+    },
+    "caso_22_sin_elementos": {
+      "archivo": "caso_22_sin_elementos.json",
+      "cubre": "Envío sin elementos estructurales (el evaluador no pudo entrar): sin R, alerta bloqueante sin_elementos y categoría C como mínimo (criterio conservador); queda pendiente en la cola al corte.",
+      "aceptado": true,
+      "inspeccion_id": "uuid:8b9b48e7-3264-57b9-87d4-4151444e3192",
+      "edificacion_id": "EDI-LAB-52079-0022",
+      "municipio_divipola": "52079",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T16:30:00-05:00",
+      "zona": "narino_costa",
+      "clave_nivel": "narino_costa@2026-10-21",
+      "nivel_replicas": "bajo",
+      "r_por_piso": [],
+      "r_min": null,
+      "piso_critico": null,
+      "direccion_critica": null,
+      "banda": "sin_r",
+      "categoria_r": "C",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria": "C",
+      "causa": "R",
+      "prioridad": "media",
+      "alertas": [
+        "sin_elementos"
+      ],
+      "requiere_segundo_nivel": true,
+      "aviso_provisional": true,
+      "estado": "en_revision",
+      "con_medida_inmediata": false,
+      "firma": {
+        "nombre": "Evaluador de laboratorio 05 (ficticio)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0005"
+      },
+      "calculo": "Sin elementos estructurales registrados: no hay ningún grupo de piso y dirección con ΣQ > 0, así que no se calcula R (banda sin_r) y la componente de R toma la categoría C como mínimo (criterio conservador, decision.CATEGORIA_SIN_R). Nivel de réplicas bajo (narino_costa el 2026-10-21), que no cambia la categoría sin R. Sin condiciones que prevalecen ni daño no estructural. Categoría final C, causa R (la falta de R), prioridad media (C en vivienda). Alerta: sin_elementos (bloqueante). Requiere revisión de segundo nivel (C y bloqueante) y aviso provisional de no ocupación. Calculada el 2026-10-21T16:30:00-05:00: vence el 2026-10-22T16:30:00-05:00; al corte (2026-10-21T18:00:00-05:00) le quedan 22,5 h."
+    }
+  },
+  "revisiones": [
+    {
+      "caso": "caso_03_c_por_r",
+      "revisor": {
+        "id": "REV-LAB-01",
+        "nombre": "Revisora de laboratorio 01 (ficticia)",
+        "rol": "revisor",
+        "matricula": "LAB-0101",
+        "entidad": "Laboratorio pre-CaRe"
+      },
+      "categoria_revisor": "C",
+      "concepto": "Se revisaron las fotografías del muro del piso 1 en X: el daño de clase III es consistente con la ficha; se confirma la evacuación temporal y el apuntalamiento.",
+      "fecha": "2026-10-21T15:05:00-05:00",
+      "esperado": {
+        "categoria_final": "C",
+        "discrepancia": false,
+        "dentro_de_plazo": true,
+        "prioridad_final": "media",
+        "estado_final": "emitida",
+        "causa_final": "R",
+        "firma_revisor": false
+      },
+      "calculo": "Calculada el 2026-10-21T09:05:00-05:00 y revisada el 2026-10-21T15:05:00-05:00: 6,00 h (dentro del plazo de 24 h). Evaluador C, revisor C: prevalece la más restrictiva, C. Prioridad de C con el uso vivienda: media."
+    },
+    {
+      "caso": "caso_04_d_por_r",
+      "revisor": {
+        "id": "REV-LAB-01",
+        "nombre": "Revisora de laboratorio 01 (ficticia)",
+        "rol": "revisor",
+        "matricula": "LAB-0101",
+        "entidad": "Laboratorio pre-CaRe"
+      },
+      "categoria_revisor": "D",
+      "concepto": "Columnas frágiles con daño de clase III y IV en el piso 1: se confirma la categoría D y el aislamiento.",
+      "fecha": "2026-10-21T13:30:00-05:00",
+      "esperado": {
+        "categoria_final": "D",
+        "discrepancia": false,
+        "dentro_de_plazo": true,
+        "prioridad_final": "alta",
+        "estado_final": "emitida",
+        "causa_final": "R",
+        "firma_revisor": false
+      },
+      "calculo": "Calculada el 2026-10-21T09:30:00-05:00 y revisada el 2026-10-21T13:30:00-05:00: 4,00 h (dentro del plazo de 24 h). Evaluador D, revisor D: prevalece la más restrictiva, D. Prioridad de D con el uso vivienda: alta."
+    },
+    {
+      "caso": "caso_05_esencial_escalado",
+      "revisor": {
+        "id": "REV-LAB-02",
+        "nombre": "Revisor de laboratorio 02 (ficticio)",
+        "rol": "revisor",
+        "matricula": "LAB-0102",
+        "entidad": "Laboratorio pre-CaRe"
+      },
+      "categoria_revisor": "C",
+      "concepto": "Centro de salud con nivel de réplicas alto: se confirma la evacuación temporal mientras se hace el estudio detallado.",
+      "fecha": "2026-08-20T16:00:00-05:00",
+      "esperado": {
+        "categoria_final": "C",
+        "discrepancia": false,
+        "dentro_de_plazo": true,
+        "prioridad_final": "alta",
+        "estado_final": "emitida",
+        "causa_final": "R",
+        "firma_revisor": false
+      },
+      "calculo": "Calculada el 2026-08-20T10:30:00-05:00 y revisada el 2026-08-20T16:00:00-05:00: 5,50 h (dentro del plazo de 24 h). Evaluador C, revisor C: prevalece la más restrictiva, C. Prioridad de C con el uso salud: alta."
+    },
+    {
+      "caso": "caso_07_caida_no_aislable",
+      "revisor": {
+        "id": "REV-LAB-02",
+        "nombre": "Revisor de laboratorio 02 (ficticio)",
+        "rol": "revisor",
+        "matricula": "LAB-0102",
+        "entidad": "Laboratorio pre-CaRe"
+      },
+      "categoria_revisor": "C",
+      "concepto": "El cielo raso desprendido y el tanque suelto no pueden aislarse sin cerrar las aulas: se confirma C con la medida inmediata.",
+      "fecha": "2026-10-21T13:20:00-05:00",
+      "esperado": {
+        "categoria_final": "C",
+        "discrepancia": false,
+        "dentro_de_plazo": true,
+        "prioridad_final": "alta",
+        "estado_final": "emitida",
+        "causa_final": "no_estructural",
+        "firma_revisor": false
+      },
+      "calculo": "Calculada el 2026-10-21T10:20:00-05:00 y revisada el 2026-10-21T13:20:00-05:00: 3,00 h (dentro del plazo de 24 h). Evaluador C, revisor C: prevalece la más restrictiva, C. Prioridad de C con el uso educativa: alta."
+    },
+    {
+      "caso": "caso_08_gas",
+      "revisor": {
+        "id": "REV-LAB-01",
+        "nombre": "Revisora de laboratorio 01 (ficticia)",
+        "rol": "revisor",
+        "matricula": "LAB-0101",
+        "entidad": "Laboratorio pre-CaRe"
+      },
+      "categoria_revisor": "B",
+      "concepto": "El cilindro ya se retiró de la cocina; el revisor propone uso restringido hasta la revisión de la empresa de gas.",
+      "fecha": "2026-10-21T14:40:00-05:00",
+      "esperado": {
+        "categoria_final": "C",
+        "discrepancia": true,
+        "dentro_de_plazo": true,
+        "prioridad_final": "media",
+        "estado_final": "emitida",
+        "causa_final": "no_estructural",
+        "firma_revisor": false
+      },
+      "calculo": "Calculada el 2026-10-21T10:40:00-05:00 y revisada el 2026-10-21T14:40:00-05:00: 4,00 h (dentro del plazo de 24 h). Evaluador C, revisor B: prevalece la más restrictiva, C (discrepancia). Prioridad de C con el uso vivienda: media."
+    },
+    {
+      "caso": "caso_09_inclinacion_r_alto",
+      "revisor": {
+        "id": "REV-LAB-02",
+        "nombre": "Revisor de laboratorio 02 (ficticio)",
+        "rol": "revisor",
+        "matricula": "LAB-0102",
+        "entidad": "Laboratorio pre-CaRe"
+      },
+      "categoria_revisor": "D",
+      "concepto": "La inclinación medida en la revisión es mayor que la registrada en la inspección: no ocupar.",
+      "fecha": "2026-10-21T15:00:00-05:00",
+      "esperado": {
+        "categoria_final": "D",
+        "discrepancia": true,
+        "dentro_de_plazo": true,
+        "prioridad_final": "alta",
+        "estado_final": "emitida",
+        "causa_final": "revision_segundo_nivel",
+        "firma_revisor": false
+      },
+      "calculo": "Calculada el 2026-10-21T11:00:00-05:00 y revisada el 2026-10-21T15:00:00-05:00: 4,00 h (dentro del plazo de 24 h). Evaluador C, revisor D: prevalece la más restrictiva, D (discrepancia). Prioridad de D con el uso comercio: alta."
+    },
+    {
+      "caso": "caso_10_fuera_plano_confinada",
+      "revisor": {
+        "id": "REV-LAB-01",
+        "nombre": "Revisora de laboratorio 01 (ficticia)",
+        "rol": "revisor",
+        "matricula": "LAB-0101",
+        "entidad": "Laboratorio pre-CaRe"
+      },
+      "categoria_revisor": "D",
+      "concepto": "El muro de fachada desplomado del segundo piso puede volcarse hacia el andén: se confirma D y el aislamiento del frente.",
+      "fecha": "2026-10-21T16:20:00-05:00",
+      "esperado": {
+        "categoria_final": "D",
+        "discrepancia": false,
+        "dentro_de_plazo": true,
+        "prioridad_final": "alta",
+        "estado_final": "emitida",
+        "causa_final": "prevalente",
+        "firma_revisor": false
+      },
+      "calculo": "Calculada el 2026-10-21T11:20:00-05:00 y revisada el 2026-10-21T16:20:00-05:00: 5,00 h (dentro del plazo de 24 h). Evaluador D, revisor D: prevalece la más restrictiva, D. Prioridad de D con el uso vivienda: alta."
+    },
+    {
+      "caso": "caso_11_relleno_sin_foto",
+      "revisor": {
+        "id": "REV-LAB-02",
+        "nombre": "Revisor de laboratorio 02 (ficticio)",
+        "rol": "revisor",
+        "matricula": "LAB-0102",
+        "entidad": "Laboratorio pre-CaRe"
+      },
+      "categoria_revisor": "B",
+      "concepto": "Sin la fotografía de la relación muro-columna no se descarta la interacción del relleno con las columnas: uso restringido hasta verificarla.",
+      "fecha": "2026-10-21T15:40:00-05:00",
+      "esperado": {
+        "categoria_final": "B",
+        "discrepancia": true,
+        "dentro_de_plazo": true,
+        "prioridad_final": "baja",
+        "estado_final": "emitida",
+        "causa_final": "revision_segundo_nivel",
+        "firma_revisor": false
+      },
+      "calculo": "Calculada el 2026-10-21T11:40:00-05:00 y revisada el 2026-10-21T15:40:00-05:00: 4,00 h (dentro del plazo de 24 h). Evaluador A, revisor B: prevalece la más restrictiva, B (discrepancia). Prioridad de B con el uso vivienda: baja."
+    },
+    {
+      "caso": "caso_18_enjambre",
+      "revisor": {
+        "id": "REV-LAB-01",
+        "nombre": "Revisora de laboratorio 01 (ficticia)",
+        "rol": "revisor",
+        "matricula": "LAB-0101",
+        "entidad": "Laboratorio pre-CaRe"
+      },
+      "categoria_revisor": "C",
+      "concepto": "Se confirma la evacuación temporal en la zona del enjambre; la revisión se hizo fuera del plazo por la cola acumulada.",
+      "fecha": "2026-10-21T15:30:00-05:00",
+      "esperado": {
+        "categoria_final": "C",
+        "discrepancia": false,
+        "dentro_de_plazo": false,
+        "prioridad_final": "media",
+        "estado_final": "emitida",
+        "causa_final": "R",
+        "firma_revisor": false
+      },
+      "calculo": "Calculada el 2026-10-20T09:00:00-05:00 y revisada el 2026-10-21T15:30:00-05:00: 30,50 h (fuera del plazo de 24 h). Evaluador C, revisor C: prevalece la más restrictiva, C. Prioridad de C con el uso vivienda: media."
+    },
+    {
+      "caso": "caso_19_sin_matricula",
+      "revisor": {
+        "id": "REV-LAB-03",
+        "nombre": "Ingeniera revisora de laboratorio 03 (ficticia)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0103",
+        "entidad": "Laboratorio pre-CaRe"
+      },
+      "categoria_revisor": "A",
+      "concepto": "Se verificaron las fotografías y la ficha con el evaluador; la ingeniera revisora firma la ficha con su matrícula.",
+      "fecha": "2026-10-21T15:20:00-05:00",
+      "esperado": {
+        "categoria_final": "A",
+        "discrepancia": false,
+        "dentro_de_plazo": true,
+        "prioridad_final": "baja",
+        "estado_final": "emitida",
+        "causa_final": "R",
+        "firma_revisor": true
+      },
+      "calculo": "Calculada el 2026-10-21T13:20:00-05:00 y revisada el 2026-10-21T15:20:00-05:00: 2,00 h (dentro del plazo de 24 h). Evaluador A, revisor A: prevalece la más restrictiva, A. Prioridad de A con el uso vivienda: baja."
+    },
+    {
+      "caso": "caso_20_colapso_parcial",
+      "revisor": {
+        "id": "REV-LAB-01",
+        "nombre": "Revisora de laboratorio 01 (ficticia)",
+        "rol": "revisor",
+        "matricula": "LAB-0101",
+        "entidad": "Laboratorio pre-CaRe"
+      },
+      "categoria_revisor": "D",
+      "concepto": "Colapso parcial del primer piso confirmado con las fotografías: no ocupar y aislar el entorno.",
+      "fecha": "2026-10-21T14:40:00-05:00",
+      "esperado": {
+        "categoria_final": "D",
+        "discrepancia": false,
+        "dentro_de_plazo": true,
+        "prioridad_final": "alta",
+        "estado_final": "emitida",
+        "causa_final": "prevalente",
+        "firma_revisor": false
+      },
+      "calculo": "Calculada el 2026-10-21T13:40:00-05:00 y revisada el 2026-10-21T14:40:00-05:00: 1,00 h (dentro del plazo de 24 h). Evaluador D, revisor D: prevalece la más restrictiva, D. Prioridad de D con el uso vivienda: alta."
+    },
+    {
+      "caso": "caso_21_clase_v_aislada",
+      "revisor": {
+        "id": "REV-LAB-02",
+        "nombre": "Revisor de laboratorio 02 (ficticio)",
+        "rol": "revisor",
+        "matricula": "LAB-0102",
+        "entidad": "Laboratorio pre-CaRe"
+      },
+      "categoria_revisor": "C",
+      "concepto": "La columna C40 del piso 2 está en clase V (aplastada): no es compatible con la ocupación normal. Se evacúa temporalmente y se apuntala hasta el estudio detallado; el muro de relleno del piso 1 queda anotado para confirmar la tipología.",
+      "fecha": "2026-10-21T17:00:00-05:00",
+      "esperado": {
+        "categoria_final": "C",
+        "discrepancia": true,
+        "dentro_de_plazo": true,
+        "prioridad_final": "media",
+        "estado_final": "emitida",
+        "causa_final": "revision_segundo_nivel",
+        "firma_revisor": false
+      },
+      "calculo": "Calculada el 2026-10-21T14:20:00-05:00 y revisada el 2026-10-21T17:00:00-05:00: 2,67 h (dentro del plazo de 24 h). Evaluador A, revisor C: prevalece la más restrictiva, C (discrepancia); la causa final es el concepto del revisor. Prioridad de C con el uso vivienda: media. Las 7 alertas quedan resueltas (clase_incompatible_categoria: la categoría final es C) o justificadas en el concepto."
+    }
+  ],
+  "campana": {
+    "envios": 23,
+    "aceptados": 22,
+    "rechazados": 1,
+    "edificaciones": 21,
+    "por_categoria_evaluador": {
+      "A": 6,
+      "B": 6,
+      "C": 7,
+      "D": 3
+    },
+    "por_categoria_final": {
+      "A": 4,
+      "B": 7,
+      "C": 7,
+      "D": 4
+    },
+    "vigentes_por_categoria": {
+      "A": 4,
+      "B": 6,
+      "C": 7,
+      "D": 4
+    },
+    "revisiones": 12,
+    "cola_al_corte": [
+      {
+        "caso": "caso_22_sin_elementos",
+        "categoria": "C",
+        "prioridad": "media",
+        "vence_en": "2026-10-22T16:30:00-05:00",
+        "horas_restantes": 22.5,
+        "vencida": false
+      },
+      {
+        "caso": "caso_15_zona_sin_nivel",
+        "categoria": "B",
+        "prioridad": "baja",
+        "vence_en": "2026-10-22T14:00:00-05:00",
+        "horas_restantes": 20.0,
+        "vencida": false
+      },
+      {
+        "caso": "caso_12_fotos_faltantes",
+        "categoria": "A",
+        "prioridad": "baja",
+        "vence_en": "2026-10-21T11:10:00-05:00",
+        "horas_restantes": -6.83,
+        "vencida": true
+      }
+    ],
+    "reinspeccion": {
+      "edificacion_id": "EDI-LAB-27001-0017",
+      "casos": [
+        "caso_17a_reinspeccion_agosto",
+        "caso_17b_reinspeccion_octubre"
+      ],
+      "categorias": [
+        "B",
+        "A"
+      ]
+    },
+    "con_aviso": [
+      "caso_03_c_por_r",
+      "caso_04_d_por_r",
+      "caso_05_esencial_escalado",
+      "caso_07_caida_no_aislable",
+      "caso_08_gas",
+      "caso_09_inclinacion_r_alto",
+      "caso_10_fuera_plano_confinada",
+      "caso_15_zona_sin_nivel",
+      "caso_18_enjambre",
+      "caso_20_colapso_parcial",
+      "caso_22_sin_elementos"
+    ]
+  }
+}

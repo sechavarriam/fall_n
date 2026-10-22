@@ -1,0 +1,224 @@
+{
+  "@odata.context": "https://central.example.org/v1/projects/1/forms/care_v0lab.svc/$metadata#Submissions",
+  "value": [
+    {
+      "__id": "uuid:cdb77303-8a75-531d-8e1f-826e4ec965f0",
+      "inicio": "2026-10-21T07:58:00.000-05:00",
+      "fin": "2026-10-21T08:53:00.000-05:00",
+      "evaluador": {
+        "evaluador_id": "EV-LAB-01",
+        "evaluador_nombre": "Evaluadora de laboratorio 01 (ficticia)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0001",
+        "entidad": "Laboratorio pre-CaRe"
+      },
+      "edificacion": {
+        "edificacion_id": "EDI-LAB-52250-0003",
+        "edificacion_nombre": "Caso de laboratorio 03: vivienda de dos pisos con muros de concreto (ficticia)",
+        "departamento": "52",
+        "municipio": "52250",
+        "uso": "vivienda",
+        "sistema": "muro_cr",
+        "taxonomia_gem": "CR+CIP/LWAL/HEX:2",
+        "pisos": 2,
+        "epoca": "nsr98",
+        "ubicacion": {
+          "type": "Point",
+          "coordinates": [
+            -78.108517,
+            2.481188,
+            41.0
+          ],
+          "properties": {
+            "accuracy": 4.5
+          }
+        },
+        "foto_fachada": "1792591986055.jpg",
+        "foto_relacion_muro_columna": null
+      },
+      "evento": {
+        "evento_id": "SGC-20260810",
+        "fecha_inspeccion": "2026-10-21",
+        "zona_replicas": "narino_costa"
+      },
+      "condiciones": {
+        "hay_prevalentes": "no",
+        "prevalentes": []
+      },
+      "elementos": [
+        {
+          "__id": "f0dab352753e8e811f4ce11e94e9e734e44536a0",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "M1",
+          "tipo": "muro_con_columnas",
+          "clase": "III",
+          "q": 6,
+          "foto": "1792591597211.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "e9f919b44f0681540411f1b6710d470e347beb47",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "C1",
+          "tipo": "columna_ductil",
+          "clase": "II",
+          "q": 1,
+          "foto": "1792591694422.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "d7f02817a1037c20e675a8ccd574a86290cd332b",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "C2",
+          "tipo": "columna_ductil",
+          "clase": "II",
+          "q": 1,
+          "foto": "1792591791633.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "098034d0f45d56a25f8359e115c846946280062c",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "M1",
+          "tipo": "muro_con_columnas",
+          "clase": "II",
+          "q": 6,
+          "foto": "1792591888844.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "77d4f30ea858845d7fce8582f2d7de40d489e18b",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "C1",
+          "tipo": "columna_ductil",
+          "clase": "I",
+          "q": 1,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "98e28e7717767295cf7e6d1461ca72999fedd1a4",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "C2",
+          "tipo": "columna_ductil",
+          "clase": "I",
+          "q": 1,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "3080e404dd49ecfb15d5b035e93cb6bab96abefd",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "M1",
+          "tipo": "muro_con_columnas",
+          "clase": "I",
+          "q": 6,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "7df9cca6926e541bb3516270698439e532aeeff5",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "C1",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": 1,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "f9519878937a641207928e148006376b88136957",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "C2",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": 1,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "5f3064bc847ea65046aae14b5a71fe9d7cbdde57",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "M1",
+          "tipo": "muro_con_columnas",
+          "clase": "0",
+          "q": 6,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "5e9a1b9a0b830c367aa72a0ea4bdb80de6ccf0f5",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "C1",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": 1,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "bc1aea152e09b52a2b51933969ded4d6d3afbf2f",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "C2",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": 1,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        }
+      ],
+      "no_estructural": {
+        "ne_elementos": [],
+        "ne_riesgo_caida": "no",
+        "ne_area_aislable": null,
+        "ne_gas_electrico": "no",
+        "ne_nivel": "ninguno",
+        "ne_servicios": "ninguno",
+        "ne_medida_inmediata": null,
+        "ne_foto": null
+      },
+      "observaciones": "Caso de laboratorio pre-CaRe v0-lab (caso_03_c_por_r): edificación ficticia en El Charco; no corresponde a una inspección real.",
+      "meta": {
+        "instanceID": "uuid:cdb77303-8a75-531d-8e1f-826e4ec965f0",
+        "instanceName": "EDI-LAB-52250-0003 2026-10-21"
+      },
+      "__system": {
+        "submissionDate": "2026-10-21T14:05:00.000Z",
+        "updatedAt": null,
+        "submitterId": "12",
+        "submitterName": "laboratorio-precare",
+        "attachmentsPresent": 5,
+        "attachmentsExpected": 5,
+        "status": null,
+        "reviewState": null,
+        "deviceId": "collect:LABPRECARE0001",
+        "edits": 0,
+        "formVersion": "2026102101"
+      }
+    }
+  ]
+}

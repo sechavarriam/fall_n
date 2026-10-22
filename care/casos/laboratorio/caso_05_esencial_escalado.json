@@ -1,0 +1,272 @@
+{
+  "@odata.context": "https://central.example.org/v1/projects/1/forms/care_v0lab.svc/$metadata#Submissions",
+  "value": [
+    {
+      "__id": "uuid:a6403b01-d9fb-5383-99a4-aa8c0cec60c4",
+      "inicio": "2026-08-20T09:23:00.000-05:00",
+      "fin": "2026-08-20T10:18:00.000-05:00",
+      "evaluador": {
+        "evaluador_id": "EV-LAB-02",
+        "evaluador_nombre": "Evaluador de laboratorio 02 (ficticio)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0002",
+        "entidad": "Laboratorio pre-CaRe"
+      },
+      "edificacion": {
+        "edificacion_id": "EDI-LAB-27660-0005",
+        "edificacion_nombre": "Caso de laboratorio 05: centro de salud de dos pisos (ficticio)",
+        "departamento": "27",
+        "municipio": "27660",
+        "uso": "salud",
+        "sistema": "portico_cr",
+        "taxonomia_gem": "CR+CIP/LFM/HEX:2",
+        "pisos": 2,
+        "epoca": "nsr98",
+        "ubicacion": {
+          "type": "Point",
+          "coordinates": [
+            -76.232527,
+            4.898054,
+            41.0
+          ],
+          "properties": {
+            "accuracy": 4.5
+          }
+        },
+        "foto_fachada": "1787239994422.jpg",
+        "foto_relacion_muro_columna": null
+      },
+      "evento": {
+        "evento_id": "SGC-20260810",
+        "fecha_inspeccion": "2026-08-20",
+        "zona_replicas": "pacifico_centro"
+      },
+      "condiciones": {
+        "hay_prevalentes": "no",
+        "prevalentes": []
+      },
+      "elementos": [
+        {
+          "__id": "e6551c5bc26cce72f20dc712742486827f510861",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "C1",
+          "tipo": "columna_ductil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "23000ac46592e6f5c5ae77f4c694ce2c5c75588d",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "C2",
+          "tipo": "columna_ductil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "1d59bc079ac84c0749fdf508eb129ca0fcc5c37b",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "C3",
+          "tipo": "columna_ductil",
+          "clase": "II",
+          "q": null,
+          "foto": "1787239897211.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "e0cd382ff24d80dc9422dbe2c92b788acfb4c7f9",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "C4",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "f1f4d226f071fa0346042e023c77c3182d511d57",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "C1",
+          "tipo": "columna_ductil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "4003b0b3902deca40e80b2400ccf45bdb56b3410",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "C2",
+          "tipo": "columna_ductil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "36b9eaab47786d4a47ef94c917a887897e62363a",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "C3",
+          "tipo": "columna_ductil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "649fc8accdc7b84f84a5caf74e3a1adeacf83ea5",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "C4",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "d75da8814bb54519d8c1402a9d27edeb011b2f13",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "C1",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "68fa337b34cba0ea0ab2e6a36789a5a93e8be50c",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "C2",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "35c25c70b524c49a07af5f60a39e17a060690e55",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "C3",
+          "tipo": "columna_ductil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "d5cfa01262a7c8bcb91f68ca8a3cc270e7cd43e1",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "C4",
+          "tipo": "columna_ductil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "0349c99e354581916369578abd0630dee0afb8b9",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "C1",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "4e8edb18e09e1fbc6acc13b98876802ec6fd98e6",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "C2",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "ff190a3ef5a19b32f8c576a2f2700c0eb01d4598",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "C3",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "7189e98b6462ea145a5324af6e0641cfa336e87e",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "C4",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        }
+      ],
+      "no_estructural": {
+        "ne_elementos": [],
+        "ne_riesgo_caida": "no",
+        "ne_area_aislable": null,
+        "ne_gas_electrico": "no",
+        "ne_nivel": "ninguno",
+        "ne_servicios": "ninguno",
+        "ne_medida_inmediata": null,
+        "ne_foto": null
+      },
+      "observaciones": "Caso de laboratorio pre-CaRe v0-lab (caso_05_esencial_escalado): edificación ficticia en San José del Palmar; no corresponde a una inspección real.",
+      "meta": {
+        "instanceID": "uuid:a6403b01-d9fb-5383-99a4-aa8c0cec60c4",
+        "instanceName": "EDI-LAB-27660-0005 2026-08-20"
+      },
+      "__system": {
+        "submissionDate": "2026-08-20T15:30:00.000Z",
+        "updatedAt": null,
+        "submitterId": "12",
+        "submitterName": "laboratorio-precare",
+        "attachmentsPresent": 2,
+        "attachmentsExpected": 2,
+        "status": null,
+        "reviewState": null,
+        "deviceId": "collect:LABPRECARE0001",
+        "edits": 0,
+        "formVersion": "2026102101"
+      }
+    }
+  ]
+}

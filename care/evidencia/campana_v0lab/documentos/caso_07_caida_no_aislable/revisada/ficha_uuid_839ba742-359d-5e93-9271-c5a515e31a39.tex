@@ -1,0 +1,261 @@
+% SPDX-License-Identifier: GPL-3.0-or-later
+% Ficha técnica de la evaluación (prototipo de laboratorio pre-CaRe).
+% Plantilla propia: precare.documentos reemplaza cada marcador (nombre en
+% mayúsculas entre dobles ángulos) por texto ya escapado o por fragmentos LaTeX
+% armados con texto escapado. Se compila con XeLaTeX en una sola pasada.
+\documentclass[10pt]{article}
+\usepackage[a4paper,left=17mm,right=17mm,top=32mm,bottom=20mm,headheight=40pt,headsep=8pt,footskip=10mm]{geometry}
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setdefaultlanguage{spanish}
+\IfFontExistsTF{FiraSans-Regular.otf}{%
+  \setmainfont{FiraSans}[Extension=.otf, UprightFont=*-Regular, BoldFont=*-SemiBold,
+    ItalicFont=*-Italic, BoldItalicFont=*-SemiBoldItalic, Ligatures={TeXOff,CommonOff}]%
+  \setmonofont{FiraMono}[Extension=.otf, UprightFont=*-Regular, BoldFont=*-Medium, Scale=0.9]%
+}{%
+  \setmainfont{lmsans10-regular.otf}[BoldFont=lmsans10-bold.otf, ItalicFont=lmsans10-oblique.otf, Ligatures={TeXOff,CommonOff}]%
+  \setmonofont{lmmono10-regular.otf}%
+}
+\usepackage{xcolor}
+\usepackage{array,longtable,booktabs,tabularx}
+\usepackage{ragged2e}
+\usepackage{enumitem}
+\usepackage{needspace}
+\usepackage{fancyhdr}
+\usepackage[bookmarks=false]{hyperref}
+\hypersetup{hidelinks,
+  pdftitle={Ficha técnica de evaluación (prototipo de laboratorio pre-CaRe)},
+  pdfsubject={Prototipo de laboratorio: no usar para decisiones de ocupación},
+  pdfcreator={pre-CaRe}}
+
+\definecolor{tinta}{HTML}{0B0B0B}
+\definecolor{tinta2}{HTML}{52514E}
+\definecolor{filete}{HTML}{C3C2B7}
+\definecolor{avisofondo}{HTML}{FFF3D6}
+\definecolor{avisoborde}{HTML}{9A6700}
+\definecolor{provisional}{HTML}{FCE3D6}
+\definecolor{categoria}{HTML}{EC835A}
+\definecolor{textocategoria}{HTML}{0B0B0B}
+
+% Aviso de laboratorio en la cabecera de cada página.
+\newcommand{\avisolaboratorio}{{\setlength{\fboxsep}{4pt}\setlength{\fboxrule}{0.8pt}%
+  \fcolorbox{avisoborde}{avisofondo}{\parbox{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}{%
+    \centering\footnotesize\bfseries\color{tinta}PROTOTIPO DE LABORATORIO (pre-CaRe v0-lab): resultado de una prueba en entorno controlado con tablas no calibradas para Colombia. No usar para decisiones de ocupación.}}}}
+\newcommand{\estilopagina}{%
+  \fancyhf{}%
+  \renewcommand{\headrulewidth}{0pt}%
+  \renewcommand{\footrulewidth}{0pt}%
+  \fancyhead[C]{\avisolaboratorio}%
+  % El pie izquierdo va en una caja que deja libre el número de página (si no cabe, parte la línea).
+  \fancyfoot[L]{\parbox[b]{\dimexpr\textwidth-22mm\relax}{\raggedright\scriptsize\color{tinta2}PROTOTIPO DE LABORATORIO · Ficha técnica pre-CaRe · inspección uuid:839ba742-359d-5e93-9271-c5a515e31a39 · protocolo v0-lab · tablas v0-lab}}%
+  \fancyfoot[R]{\scriptsize\color{tinta2}Página \thepage}}
+\fancypagestyle{plain}{\estilopagina}
+\pagestyle{fancy}
+\estilopagina
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt plus 1pt}
+\setlength{\tabcolsep}{4pt}
+\setlength{\LTpre}{3pt}
+\setlength{\LTpost}{3pt}
+\setlength{\LTleft}{0pt}
+\setlength{\LTright}{0pt plus 1fill}
+\renewcommand{\arraystretch}{1.12}
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\tolerance=9999
+\emergencystretch=3em
+\hbadness=10000
+\newcolumntype{P}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+\newcolumntype{M}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{Q}{>{\RaggedRight\arraybackslash}X}
+% \leavevmode evita que \color, al empezar una celda p, desplace su línea base.
+\newcommand{\campo}[1]{\leavevmode{\color{tinta2}#1}}
+\newcommand{\seccion}[1]{\par\needspace{6\baselineskip}\addvspace{7pt}{\large\bfseries\color{tinta}#1\par}\nobreak\vspace{1pt}%
+  {\color{filete}\hrule height 0.5pt}\nobreak\vspace{3pt}}
+\setlist{nosep, leftmargin=14pt}
+
+\begin{document}
+\RaggedRight
+{\LARGE\bfseries Ficha técnica de evaluación posterior al sismo\par}
+\vspace{2pt}
+{\color{tinta2}Prototipo de laboratorio pre-CaRe v0-lab · inspección uuid:839ba742-359d-5e93-9271-c5a515e31a39 del 2026-10-21 · evento SGC-20260810\par}
+
+\vspace{6pt}
+\noindent
+\begin{minipage}[c]{24mm}
+\colorbox{categoria}{\parbox[c][19mm][c]{19mm}{\centering\fontsize{38}{38}\selectfont\bfseries\color{textocategoria}C}}
+\end{minipage}%
+\begin{minipage}[c]{\dimexpr\textwidth-24mm\relax}
+\RaggedRight
+{\Large\bfseries Categoría C: Evacuación temporal y apuntalamiento\par}
+\vspace{2pt}
+Evacuación temporal y apuntalamiento; estudio detallado (si la causa es solo no estructural, basta la medida inmediata).\par
+Prioridad: \textbf{alta}\quad Causa: \textbf{daño no estructural}\par
+Estado de la ficha: \textbf{emitida}\par
+Resultado: \textbf{provisional: protocolo v0-lab sin validar (toda ficha v0 es provisional)}\par
+\end{minipage}
+\par
+
+\seccion{1. Identificación}
+% El identificador de la inspección (instanceID de ODK, 41 caracteres) va en una fila de ancho completo.
+\begin{tabularx}{\textwidth}{@{}P{33mm}Q@{}}
+\campo{Inspección} & {\ttfamily\small uuid:839ba742-359d-5e93-9271-c5a515e31a39} \\
+\end{tabularx}
+\begin{tabularx}{\textwidth}{@{}P{33mm}Q P{31mm}Q@{}}
+\campo{Edificación (id persistente)} & EDI-LAB-27001-0007 & \campo{Fecha de inspección} & 2026-10-21 \\
+\campo{Nombre} & Caso de laboratorio 07: sede educativa de un piso con cielo raso desprendido (ficticia) & \campo{Evento sísmico} & SGC-20260810 \\
+\campo{Municipio (DIVIPOLA)} & Quibdó (27001) & \campo{Zona de réplicas} & pacifico\_centro \\
+\campo{Departamento} & Chocó & \campo{Origen de los datos} & odk \\
+\campo{Coordenadas (MAGNA-SIRGAS)} & 5,67967° N; 76,63554° O & & \\
+\end{tabularx}
+
+\seccion{2. Tipología}
+\begin{tabularx}{\textwidth}{@{}P{33mm}Q P{31mm}Q@{}}
+\campo{Sistema estructural} & Pórtico de concreto reforzado & \campo{Taxonomía GEM} & CR+CIP/LFM/HEX:1 \\
+\campo{Uso} & Sede educativa (esencial: sí) & \campo{Número de pisos} & 1 \\
+\campo{Época de construcción} & Código de 1984 & & \\
+\end{tabularx}
+
+\seccion{3. Índice de capacidad residual R por piso y dirección}
+{\small\color{tinta2}R = capacidad remanente / capacidad original ≈ Σ(η·Q) / ΣQ, por piso y dirección principal; la ficha reporta el menor y el piso crítico es el que lo produce.\par}
+\begin{longtable}{@{}M{12mm}M{18mm}M{20mm}M{16mm}M{16mm}P{46mm}P{26mm}@{}}
+\toprule
+\textbf{Piso} & \textbf{Dirección} & \textbf{Elementos} & \textbf{ΣQ} & \textbf{R} & \textbf{Banda} & \\
+\midrule
+\endhead
+\textbf{1} & \textbf{X} & \textbf{4} & \textbf{4} & \textbf{0,975} & \textbf{leve} & \textbf{piso crítico} \\
+1 & Y & 4 & 4 & 0,988 & leve &  \\
+\bottomrule
+\end{longtable}
+
+\begin{tabularx}{\textwidth}{@{}P{33mm}Q P{31mm}Q@{}}
+\campo{R mínimo} & \textbf{0,975} & \campo{Banda de daño (JBDPA)} & \textbf{leve (R ≥ 0,95)} \\
+\campo{Piso crítico} & \textbf{1} & \campo{Dirección crítica} & \textbf{X} \\
+\campo{Nivel de réplicas} & \textbf{medio} (zona pacifico\_centro) & \campo{Categoría por R} & \textbf{A} \\
+\end{tabularx}
+\par\smallskip
+\needspace{5\baselineskip}
+\textbf{Elementos por clase de daño}\par
+\begin{longtable}{@{}M{12mm}M{18mm}M{12mm}M{12mm}M{12mm}M{12mm}M{12mm}M{12mm}M{14mm}@{}}
+\toprule
+\textbf{Piso} & \textbf{Dirección} & \textbf{0} & \textbf{I} & \textbf{II} & \textbf{III} & \textbf{IV} & \textbf{V} & \textbf{Total} \\
+\midrule
+\endhead
+1 & X & 2 & 2 & 0 & 0 & 0 & 0 & 4 \\
+1 & Y & 3 & 1 & 0 & 0 & 0 & 0 & 4 \\
+\bottomrule
+\end{longtable}
+
+{\color{tinta2}Ningún elemento con clase de daño III o mayor.}\par
+
+
+\seccion{4. Condiciones que prevalecen sobre R}
+{\color{tinta2}No se registraron condiciones que prevalecen.}\par
+
+Categoría por condiciones que prevalecen: \textbf{ninguna}\par
+
+\seccion{5. Daño no estructural}
+\begin{tabularx}{\textwidth}{@{}P{62mm}Q@{}}
+\campo{Nivel global} & severo \\
+\campo{Riesgo de caída} & sí \\
+\campo{Área de caída aislable y salidas libres} & no \\
+\campo{Fuga de gas o riesgo eléctrico} & no \\
+\campo{Pérdida de servicios básicos} & sí \\
+\campo{Fotografías generales} & 1 \\
+\end{tabularx}
+\textbf{Elementos no estructurales registrados}
+\begin{itemize}
+\item Cielo raso o plafón: daño severo, con riesgo de caída (1 foto)
+\item Tanque elevado o equipo pesado: daño moderado, con riesgo de caída (1 foto)
+\end{itemize}
+
+Categoría por daño no estructural: \textbf{C}\par
+
+\seccion{6. Decisión}
+\begin{tabularx}{\textwidth}{@{}P{33mm}Q P{31mm}Q@{}}
+\campo{Categoría final} & \textbf{C: Evacuación temporal y apuntalamiento} & \campo{Prioridad} & \textbf{alta} \\
+\campo{Causa} & daño no estructural & \campo{Nivel de réplicas} & medio \\
+\end{tabularx}
+\textbf{Pasos de la regla}\par
+Cálculo del motor (categoría del evaluador: C):\par
+\begin{itemize}
+\item Nivel de réplicas de la zona «pacifico\_centro» para la fecha de la inspección: «medio». Lo fija el equipo; el evaluador no calcula probabilidades.
+\item Índice R (capacidad remanente sobre capacidad original: suma de eta por Q dividida por la suma de Q) en 2 combinaciones de piso y dirección; el menor es R = 0,975, en el piso 1, dirección X (piso crítico).
+\item Con R = 0,975 la banda de daño es «leve» (R de 0,95 o más).
+\item La matriz de banda y nivel de réplicas (tablas v0-lab) da, con nivel «medio», la categoría A (Ocupación normal). Su columna «bajo» es el piso de la regla: representa la amenaza sísmica de fondo de la zona (NSR-10), que no desaparece cuando cesan las réplicas.
+\item Uso esencial (sede educativa): con nivel de réplicas «medio» la categoría por R no sube.
+\item No se registraron condiciones que prevalecen sobre R.
+\item Daño no estructural: riesgo de caída (C); daño no estructural severo (B); pérdida de servicios básicos (B). La componente no estructural da la categoría C; por sí sola nunca lleva a D.
+\item Categoría final: C (Evacuación temporal y apuntalamiento), la más restrictiva entre la categoría por R (A), las condiciones que prevalecen (ninguna) y el daño no estructural (C); la fija el daño no estructural.
+\item La causa es solo no estructural: basta la medida inmediata escrita en la ficha. Aplicada y verificada la medida, la categoría vuelve a A (Ocupación normal); la vuelta no es automática: se verifica y se cierra en la plataforma.
+\item Prioridad alta: categoría C en un uso esencial (sede educativa).
+\item Controles de coherencia: 1 alerta (1 informativa); cada alerta se resuelve o se justifica antes de la firma.
+\item La ficha requiere revisión de segundo nivel en un plazo máximo de 24 h (categoría C); prevalece la categoría más restrictiva entre el evaluador y el revisor. Mientras tanto se entrega un aviso provisional escrito de no ocupación.
+\item La decisión final la toma la autoridad competente; esta ficha aporta el soporte técnico.
+\end{itemize}
+Revisión de segundo nivel (prevalece sobre lo anterior):\par
+\begin{itemize}
+\item Revisión de segundo nivel (2026-10-21T13:20:00-05:00) de Revisor de laboratorio 02 (ficticio) (matrícula LAB-0102): categoría del evaluador C, del revisor C; prevalece la más restrictiva, C (Evacuación temporal y apuntalamiento). 1 alerta queda resuelta o justificada en la revisión.
+\end{itemize}
+
+\textbf{Medida inmediata:} Retirar o fijar los elementos que pueden caer antes de volver a ocupar. Reparar o retirar los elementos no estructurales con daño severo. Restablecer los servicios básicos (agua, energía y saneamiento). Medida registrada por el evaluador: Retirar el cielo raso desprendido de las aulas y bajar el tanque elevado suelto antes de reabrir la sede. Aplicada y verificada la medida, la categoría vuelve a A (Ocupación normal); la vuelta no es automática: se verifica y se cierra en la plataforma.\par
+\textbf{Observaciones del evaluador:} Caso de laboratorio pre-CaRe v0-lab (caso\_07\_caida\_no\_aislable): edificación ficticia en Quibdó; no corresponde a una inspección real.\par
+
+\seccion{7. Controles de coherencia}
+\begin{longtable}{@{}P{24mm}P{\dimexpr\linewidth-24mm-2\tabcolsep\relax}@{}}
+\toprule
+\textbf{Severidad} & \textbf{Alerta} \\
+\midrule
+\endhead
+Informativa & 8 de 8 elementos que entran en R usan el peso Q por defecto de su tipo (índice de resistencia normalizado de la JBDPA).\newline{\small\color{tinta2}Código: \texttt{q\_por\_defecto}\newline{}Resolución: Informativa: describe la procedencia de los datos y queda registrada; en v0-lab no lleva la ficha a revisión de segundo nivel (convención de laboratorio pendiente de decisión del equipo).} \\
+\bottomrule
+\end{longtable}
+Las alertas quedaron resueltas o justificadas en la revisión de segundo nivel (sección 8) antes de la firma.\par
+
+
+\seccion{8. Revisión de segundo nivel}
+Requiere revisión de segundo nivel: sí. Estado: revisión registrada en la plataforma; ficha emitida. Aviso provisional: no.\par
+\begin{tabularx}{\textwidth}{@{}P{62mm}Q@{}}
+\campo{Revisor(a) de segundo nivel} & Revisor de laboratorio 02 (ficticio) \\
+\campo{Rol} & Revisor de segundo nivel \\
+\campo{Matrícula profesional} & LAB-0102 \\
+\campo{Entidad} & Laboratorio pre-CaRe \\
+\campo{Fecha de la revisión} & 2026-10-21T13:20:00-05:00 \\
+\campo{Categoría del evaluador} & C \\
+\campo{Categoría propuesta por el revisor} & C \\
+\campo{Categoría final (la más restrictiva)} & C \\
+\campo{Discrepancia} & no \\
+\campo{Dentro del plazo de 24 h} & sí \\
+\campo{Firma la ficha el revisor} & no \\
+\end{tabularx}
+\textbf{Concepto escrito del revisor:} El cielo raso desprendido y el tanque suelto no pueden aislarse sin cerrar las aulas: se confirma C con la medida inmediata.\par
+\par
+
+\seccion{9. Versiones y trazabilidad}
+\begin{tabularx}{\textwidth}{@{}P{46mm}Q@{}}
+\campo{Versión del protocolo} & v0-lab \\
+\campo{Resultado} & provisional: protocolo v0-lab sin validar (toda ficha v0 es provisional) \\
+\campo{Versión de las tablas} & v0-lab (estado: laboratorio) \\
+\campo{Aprobación de las tablas} & Sin aprobar para uso en campo. Tablas de la literatura y parámetros provisionales para pruebas de integración en entorno controlado; las tablas calibradas para Colombia se obtienen en el proyecto (A7) y se aprueban en el comité técnico. \\
+\campo{Versión del formulario} & 2026102101 \\
+\campo{Programa} & pre-CaRe 0.1.0-lab \\
+\campo{Calculada en} & 2026-10-21T10:20:00-05:00 \\
+\campo{Huella SHA-256 de la entrada} & {\footnotesize\ttfamily d698548fdff3d67f730634f84720e94287406de9ccd17cb6214f965d6ac8035c} \\
+\end{tabularx}
+
+\seccion{10. Firma}
+\begin{minipage}{\textwidth}
+\RaggedRight
+La decisión final la toma la autoridad competente; esta ficha aporta el soporte técnico.\par
+Firma el (la) ingeniero(a) de campo, con el concepto escrito del (de la) revisor(a) de segundo nivel adjunto (sección 8): Revisor de laboratorio 02 (ficticio), matrícula profesional LAB-0102.\par
+
+\vspace{14mm}
+\begin{tabular}{@{}p{82mm}@{\hspace{10mm}}p{60mm}@{}}
+\rule{78mm}{0.4pt} & \rule{56mm}{0.4pt} \\
+\textbf{Evaluadora de laboratorio 01 (ficticia)} & Fecha y hora de la firma \\
+Matrícula profesional: LAB-0001 & \\
+Ingeniero · Laboratorio pre-CaRe & \\
+\end{tabular}
+\end{minipage}
+\end{document}

@@ -1,0 +1,93 @@
+% SPDX-License-Identifier: GPL-3.0-or-later
+% Aviso provisional escrito de no ocupación o de uso restringido (prototipo de
+% laboratorio pre-CaRe): rige mientras la revisión de segundo nivel está pendiente.
+% Plantilla propia: precare.documentos reemplaza cada marcador (nombre en
+% mayúsculas entre dobles ángulos) por texto ya escapado. Una página, XeLaTeX.
+\documentclass[11pt]{article}
+\usepackage[a4paper,left=18mm,right=18mm,top=32mm,bottom=16mm,headheight=40pt,headsep=8pt,footskip=8mm]{geometry}
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setdefaultlanguage{spanish}
+\IfFontExistsTF{FiraSans-Regular.otf}{%
+  \setmainfont{FiraSans}[Extension=.otf, UprightFont=*-Regular, BoldFont=*-Bold,
+    ItalicFont=*-Italic, BoldItalicFont=*-BoldItalic, Ligatures={TeXOff,CommonOff}]%
+}{%
+  \setmainfont{lmsans10-regular.otf}[BoldFont=lmsans10-bold.otf, ItalicFont=lmsans10-oblique.otf, Ligatures={TeXOff,CommonOff}]%
+}
+\usepackage{xcolor}
+\usepackage{array,tabularx}
+\usepackage{ragged2e}
+\usepackage{fancyhdr}
+\usepackage[bookmarks=false]{hyperref}
+\hypersetup{hidelinks,
+  pdftitle={Aviso provisional (prototipo de laboratorio pre-CaRe)},
+  pdfsubject={Prototipo de laboratorio: no usar para decisiones de ocupación},
+  pdfcreator={pre-CaRe}}
+
+\definecolor{tinta}{HTML}{0B0B0B}
+\definecolor{tinta2}{HTML}{52514E}
+\definecolor{avisofondo}{HTML}{FFF3D6}
+\definecolor{avisoborde}{HTML}{9A6700}
+\definecolor{categoria}{HTML}{EC835A}
+\definecolor{textocategoria}{HTML}{0B0B0B}
+
+% Aviso de laboratorio en la cabecera de cada página.
+\newcommand{\avisolaboratorio}{{\setlength{\fboxsep}{4pt}\setlength{\fboxrule}{0.8pt}%
+  \fcolorbox{avisoborde}{avisofondo}{\parbox{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}{%
+    \centering\footnotesize\bfseries\color{tinta}PROTOTIPO DE LABORATORIO (pre-CaRe v0-lab): resultado de una prueba en entorno controlado con tablas no calibradas para Colombia. No usar para decisiones de ocupación.}}}}
+\newcommand{\estilopagina}{%
+  \fancyhf{}%
+  \renewcommand{\headrulewidth}{0pt}%
+  \renewcommand{\footrulewidth}{0pt}%
+  \fancyhead[C]{\avisolaboratorio}%
+  % El pie izquierdo va en una caja que deja libre el número de página (si no cabe, parte la línea).
+  \fancyfoot[L]{\parbox[b]{\dimexpr\textwidth-22mm\relax}{\raggedright\scriptsize\color{tinta2}PROTOTIPO DE LABORATORIO · Aviso provisional · inspección uuid:839ba742-359d-5e93-9271-c5a515e31a39 · protocolo v0-lab}}%
+  \fancyfoot[R]{\scriptsize\color{tinta2}Página \thepage}}
+\fancypagestyle{plain}{\estilopagina}
+\pagestyle{fancy}
+\estilopagina
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt plus 1pt}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.2}
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\tolerance=9999
+\emergencystretch=3em
+\hbadness=10000
+\newcolumntype{P}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+\newcolumntype{Q}{>{\RaggedRight\arraybackslash}X}
+% \leavevmode evita que \color, al empezar una celda p, desplace su línea base.
+\newcommand{\campo}[1]{\leavevmode{\color{tinta2}#1}}
+
+\begin{document}
+\RaggedRight
+\begin{center}
+{\fontsize{40}{46}\selectfont\bfseries AVISO PROVISIONAL\par}
+\vspace{5mm}
+{\setlength{\fboxsep}{8pt}\colorbox{categoria}{\parbox{\dimexpr\textwidth-2\fboxsep\relax}{\centering\fontsize{34}{40}\selectfont\bfseries\color{textocategoria}NO OCUPAR}}\par}
+\vspace{5mm}
+{\Large Categoría recomendada (provisional)\par}
+\vspace{1mm}
+{\LARGE\bfseries Categoría C: Evacuación temporal y apuntalamiento\par}
+\end{center}
+\vspace{4mm}
+{\large Nadie debe permanecer en esta edificación mientras se completa la revisión de segundo nivel.\par}
+\vspace{2mm}
+\textbf{Medida inmediata:} Retirar o fijar los elementos que pueden caer antes de volver a ocupar. Reparar o retirar los elementos no estructurales con daño severo. Restablecer los servicios básicos (agua, energía y saneamiento). Medida registrada por el evaluador: Retirar el cielo raso desprendido de las aulas y bajar el tanque elevado suelto antes de reabrir la sede. Aplicada y verificada la medida, la categoría vuelve a A (Ocupación normal); la vuelta no es automática: se verifica y se cierra en la plataforma.\par
+
+\vspace{3mm}
+\begin{tabularx}{\textwidth}{@{}P{40mm}Q@{}}
+\campo{Edificación} & «Caso de laboratorio 07: sede educativa de un piso con cielo raso desprendido (ficticia)» (código EDI-LAB-27001-0007) \\
+\campo{Ubicación} & Quibdó (Chocó) \\
+\campo{Inspección} & uuid:839ba742-359d-5e93-9271-c5a515e31a39 del 21 de octubre de 2026 \\
+\campo{Evaluador} & Evaluadora de laboratorio 01 (ficticia), matrícula profesional LAB-0001 \\
+\campo{Revisión pendiente} & Revisión de segundo nivel en un plazo máximo de 24 horas (hasta el 2026-10-22 10:20 (UTC-05:00)). Si cambia la categoría, prevalece la más restrictiva. \\
+\campo{Protocolo} & v0-lab (tablas v0-lab) \\
+\end{tabularx}
+\par\vspace{5mm}
+{\large\bfseries La decisión final la toma la autoridad competente. No retire este aviso.\par}
+\vfill
+{\setlength{\fboxsep}{6pt}\setlength{\fboxrule}{1pt}\fcolorbox{avisoborde}{avisofondo}{\parbox{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}{\centering\large\bfseries PROTOTIPO DE LABORATORIO: NO USAR PARA DECISIONES DE OCUPACIÓN}}\par}
+\end{document}

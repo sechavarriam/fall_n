@@ -1,0 +1,287 @@
+{
+  "@odata.context": "https://central.example.org/v1/projects/1/forms/care_v0lab.svc/$metadata#Submissions",
+  "value": [
+    {
+      "__id": "uuid:5f8e46f5-d454-5614-9904-a3366efa19c8",
+      "inicio": "2026-10-21T08:53:00.000-05:00",
+      "fin": "2026-10-21T09:48:00.000-05:00",
+      "evaluador": {
+        "evaluador_id": "EV-LAB-02",
+        "evaluador_nombre": "Evaluador de laboratorio 02 (ficticio)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0002",
+        "entidad": "Laboratorio pre-CaRe"
+      },
+      "edificacion": {
+        "edificacion_id": "EDI-LAB-52079-0006",
+        "edificacion_nombre": "Caso de laboratorio 06: local comercial de dos pisos con antepecho suelto (ficticio)",
+        "departamento": "52",
+        "municipio": "52079",
+        "uso": "comercio",
+        "sistema": "portico_cr",
+        "taxonomia_gem": "CR+CIP/LFM/HEX:2",
+        "pisos": 2,
+        "epoca": "nsr10",
+        "ubicacion": {
+          "type": "Point",
+          "coordinates": [
+            -78.13605,
+            1.671133,
+            41.0
+          ],
+          "properties": {
+            "accuracy": 4.5
+          }
+        },
+        "foto_fachada": "1792594994422.jpg",
+        "foto_relacion_muro_columna": null
+      },
+      "evento": {
+        "evento_id": "SGC-20260810",
+        "fecha_inspeccion": "2026-10-21",
+        "zona_replicas": "narino_costa"
+      },
+      "condiciones": {
+        "hay_prevalentes": "no",
+        "prevalentes": []
+      },
+      "elementos": [
+        {
+          "__id": "bf8881808561b9718390b30214e03a86cb172ef0",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "C1",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "57d6192ee38690d1c10b548c2cd057a34bc97281",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "C2",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "7ff28ab7c4f8ba40fd9e5db5a961c49d2a0ff9f6",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "C3",
+          "tipo": "columna_ductil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "d725da463485eeb7eea217492c3d23d1f5b52f81",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "C4",
+          "tipo": "columna_ductil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "6b3408a19631bf70fcb81ccf32a5efa264471dd4",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "C1",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "ba3e9193588033fb14b37ce67d310be1e1ee5b95",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "C2",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "081ff79871a22a2cbbb205725f6b4d5431451028",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "C3",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "0163abfc4a1899a77155b095ec9bdd7fabc59fa4",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "C4",
+          "tipo": "columna_ductil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "6a5dcca26826d19fe785cf985540592b4b631c32",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "C1",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "12cdf6fff80241485cd4ea313bc9bf07a06e1e2e",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "C2",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "4e9cf40c61eae9992de30d7faa65889824c980fc",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "C3",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "460801bd8afb316f1877e8c1a8a09cdd0130ce71",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "C4",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "f91066182c8f690fdc7ba18b4419f9e4aa7c1555",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "C1",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "3fbc982b50b2a7a7406a201b834c64317da0dd2f",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "C2",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "19394c2c1fdd9fc5b8b52440a18c1dbe67c142fd",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "C3",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "fecbdef53dd753b45eb7b13ccaaf446a9217685d",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "C4",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        }
+      ],
+      "no_estructural": {
+        "ne_elementos": [
+          {
+            "__id": "77a2c574cba078035cfc82bb83bc76befd6a9a94",
+            "ne_tipo": "antepecho_parapeto",
+            "ne_nivel_elemento": "moderado",
+            "ne_riesgo_caida_elemento": "si",
+            "ne_foto_elemento": "1792594897211.jpg"
+          },
+          {
+            "__id": "1351b2d1af424da984b4f09f473a355bc7402942",
+            "ne_tipo": "ventaneria",
+            "ne_nivel_elemento": "leve",
+            "ne_riesgo_caida_elemento": "no",
+            "ne_foto_elemento": null
+          }
+        ],
+        "ne_riesgo_caida": "si",
+        "ne_area_aislable": "si",
+        "ne_gas_electrico": "no",
+        "ne_nivel": "moderado",
+        "ne_servicios": "ninguno",
+        "ne_medida_inmediata": "Retirar el antepecho suelto de la fachada principal y acordonar el andén hasta retirarlo",
+        "ne_foto": "1792595091633.jpg"
+      },
+      "observaciones": "Caso de laboratorio pre-CaRe v0-lab (caso_06_caida_aislable): edificación ficticia en Barbacoas; no corresponde a una inspección real.",
+      "meta": {
+        "instanceID": "uuid:5f8e46f5-d454-5614-9904-a3366efa19c8",
+        "instanceName": "EDI-LAB-52079-0006 2026-10-21"
+      },
+      "__system": {
+        "submissionDate": "2026-10-21T15:00:00.000Z",
+        "updatedAt": null,
+        "submitterId": "12",
+        "submitterName": "laboratorio-precare",
+        "attachmentsPresent": 3,
+        "attachmentsExpected": 3,
+        "status": null,
+        "reviewState": null,
+        "deviceId": "collect:LABPRECARE0001",
+        "edits": 0,
+        "formVersion": "2026102101"
+      }
+    }
+  ]
+}

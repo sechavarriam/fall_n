@@ -1,0 +1,184 @@
+{
+  "@odata.context": "https://central.example.org/v1/projects/1/forms/care_v0lab.svc/$metadata#Submissions",
+  "value": [
+    {
+      "__id": "uuid:9c2e7a4b-1d3f-4e8a-b6c5-0f1e2d3c4b5a",
+      "inicio": "2026-10-20T14:02:31.540-05:00",
+      "fin": "2026-10-20T15:11:09.077-05:00",
+      "evaluador": {
+        "evaluador_id": "EV-LAB-02",
+        "evaluador_nombre": "Evaluador de laboratorio 02 (ficticio)",
+        "rol": "ingeniero",
+        "matricula": "52202-000000",
+        "entidad": "Laboratorio pre-CaRe"
+      },
+      "edificacion": {
+        "edificacion_id": "EDI-LAB-52835-0001",
+        "edificacion_nombre": "Vivienda de ejemplo (caso ficticio de laboratorio)",
+        "departamento": "52",
+        "municipio": "52835",
+        "uso": "vivienda",
+        "sistema": "mamposteria_confinada",
+        "taxonomia_gem": "MCF+CLBRH/LWAL/HEX:2",
+        "pisos": 2,
+        "epoca": "nsr98",
+        "ubicacion": {
+          "type": "Point",
+          "coordinates": [
+            -78.76212,
+            1.80655,
+            3.1
+          ],
+          "properties": {
+            "accuracy": 6.2
+          }
+        },
+        "foto_fachada": "1792523048751.jpg",
+        "foto_relacion_muro_columna": "1792523145962.jpg"
+      },
+      "evento": {
+        "evento_id": "SGC-20260810",
+        "fecha_inspeccion": "2026-10-20",
+        "zona_replicas": "narino_costa"
+      },
+      "condiciones": {
+        "hay_prevalentes": "si",
+        "prevalentes": [
+          {
+            "__id": "5451c5d14ef83b0e946acf0129fac13cfab68b81",
+            "prevalente_codigo": "vecina_puede_caer",
+            "prevalente_categoria": "C",
+            "prevalente_descripcion": "Muro medianero de la vivienda vecina, de dos pisos, con grietas diagonales y desplome hacia el lote evaluado.",
+            "prevalente_foto": "1792523243173.jpg"
+          }
+        ]
+      },
+      "elementos": [
+        {
+          "__id": "88f1e04d9b455be422f9f60c06a1cfd31d91ad79",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "M-1",
+          "tipo": "muro_mamposteria",
+          "clase": "III",
+          "q": null,
+          "foto": "1792523340384.jpg",
+          "foto_detalle": "1792523437595.jpg",
+          "observaciones_elemento": "Grieta diagonal en X que atraviesa el muro y llega a la columneta."
+        },
+        {
+          "__id": "2feb8bef8f2a90d84269ca742a533bba988d7e55",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "M-2",
+          "tipo": "muro_mamposteria",
+          "clase": "II",
+          "q": null,
+          "foto": "1792523534806.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "3cfb7fea158cfb42a336a2fe336c81fa782d05e6",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "M-3",
+          "tipo": "muro_mamposteria",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "40b2b6abb29a4835429d5e19d7f1ef385c6ef5a8",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "M-4",
+          "tipo": "muro_mamposteria",
+          "clase": "II",
+          "q": null,
+          "foto": "1792523632017.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "c99d52bb6427352df30b4d367581d2c3e9f262ea",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "M-5",
+          "tipo": "muro_mamposteria",
+          "clase": "I",
+          "q": 0.5,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": "Muro corto con vano de puerta (Q estimado 0,5)."
+        },
+        {
+          "__id": "efc1707a93e7e6eb5f8dce07b6590d6d856dcd47",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "M-6",
+          "tipo": "muro_mamposteria",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "ffb8e895cdf6afe2fc354ec6f65254a655d9d490",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": null,
+          "tipo": "muro_mamposteria",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "e852ff550f453cc415a70185456e525519e3752c",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": null,
+          "tipo": "muro_mamposteria",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        }
+      ],
+      "no_estructural": {
+        "ne_elementos": [],
+        "ne_riesgo_caida": "no",
+        "ne_area_aislable": null,
+        "ne_gas_electrico": "no",
+        "ne_nivel": "leve",
+        "ne_servicios": "ninguno",
+        "ne_medida_inmediata": null,
+        "ne_foto": null
+      },
+      "observaciones": "Envío de ejemplo del formato (prototipo de laboratorio pre-CaRe v0-lab): no corresponde a una edificación real.",
+      "meta": {
+        "instanceID": "uuid:9c2e7a4b-1d3f-4e8a-b6c5-0f1e2d3c4b5a",
+        "instanceName": "EDI-LAB-52835-0001 2026-10-20"
+      },
+      "__system": {
+        "submissionDate": "2026-10-20T20:34:13.589Z",
+        "updatedAt": null,
+        "submitterId": "12",
+        "submitterName": "laboratorio-precare",
+        "attachmentsPresent": 7,
+        "attachmentsExpected": 7,
+        "status": null,
+        "reviewState": null,
+        "deviceId": "collect:LABPRECARE0002",
+        "edits": 0,
+        "formVersion": "2026102101"
+      }
+    }
+  ]
+}

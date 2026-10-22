@@ -1,0 +1,280 @@
+{
+  "@odata.context": "https://central.example.org/v1/projects/1/forms/care_v0lab.svc/$metadata#Submissions",
+  "value": [
+    {
+      "__id": "uuid:fba511b7-9c28-51cb-a400-68f277b7d65d",
+      "inicio": "2026-10-21T10:13:00.000-05:00",
+      "fin": "2026-10-21T11:08:00.000-05:00",
+      "evaluador": {
+        "evaluador_id": "EV-LAB-02",
+        "evaluador_nombre": "Evaluador de laboratorio 02 (ficticio)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0002",
+        "entidad": "Laboratorio pre-CaRe"
+      },
+      "edificacion": {
+        "edificacion_id": "EDI-LAB-52835-0010",
+        "edificacion_nombre": "Caso de laboratorio 10: vivienda de dos pisos en mampostería confinada (ficticia)",
+        "departamento": "52",
+        "municipio": "52835",
+        "uso": "vivienda",
+        "sistema": "mamposteria_confinada",
+        "taxonomia_gem": "MCF/LWAL/HEX:2",
+        "pisos": 2,
+        "epoca": "nsr98",
+        "ubicacion": {
+          "type": "Point",
+          "coordinates": [
+            -78.766173,
+            1.805899,
+            41.0
+          ],
+          "properties": {
+            "accuracy": 4.5
+          }
+        },
+        "foto_fachada": "1792600183266.jpg",
+        "foto_relacion_muro_columna": "1792600280477.jpg"
+      },
+      "evento": {
+        "evento_id": "SGC-20260810",
+        "fecha_inspeccion": "2026-10-21",
+        "zona_replicas": "narino_costa"
+      },
+      "condiciones": {
+        "hay_prevalentes": "si",
+        "prevalentes": [
+          {
+            "__id": "a0366c2e9339eefa292d66ad0425ec9fd8c5cf65",
+            "prevalente_codigo": "fuera_del_plano",
+            "prevalente_categoria": "D",
+            "prevalente_descripcion": "Muro portante de la fachada desplomado hacia afuera en el segundo piso",
+            "prevalente_foto": "1792600086055.jpg"
+          }
+        ]
+      },
+      "elementos": [
+        {
+          "__id": "70a1febbbb8ab1f6736c31562d302957bccd8d51",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "M1",
+          "tipo": "muro_mamposteria",
+          "clase": "II",
+          "q": null,
+          "foto": "1792599697211.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "d33d96dce50ce90994608c5a21a24af2aef9591c",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "M2",
+          "tipo": "muro_mamposteria",
+          "clase": "II",
+          "q": null,
+          "foto": "1792599794422.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "659f452598b8e6373fc6d1612e365a745282c880",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "M3",
+          "tipo": "muro_mamposteria",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "5a903ec0d953657b38ec1a952d4beb3428ac28f2",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "M4",
+          "tipo": "muro_mamposteria",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "6ccbb8bee1957e6a1b42101748e4275054ee2b54",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "M1",
+          "tipo": "muro_mamposteria",
+          "clase": "III",
+          "q": null,
+          "foto": "1792599891633.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "77464d5eb2cdfc30d8fa283a5cf912f6df7fa819",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "M2",
+          "tipo": "muro_mamposteria",
+          "clase": "II",
+          "q": null,
+          "foto": "1792599988844.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "f539191f94b970374b34f52fa2679432a646a1fe",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "M3",
+          "tipo": "muro_mamposteria",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "456ba6b099894b3da5991b588bd7b4830befb822",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "M4",
+          "tipo": "muro_mamposteria",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "2e7a1eae322ac47240997a92d9be6357a842e1ce",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "M1",
+          "tipo": "muro_mamposteria",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "0203474a4aa0b7f440f53f400f6da2e953cef0df",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "M2",
+          "tipo": "muro_mamposteria",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "c817395d706d1ab4bcb1676124e5d3f4b4df4a67",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "M3",
+          "tipo": "muro_mamposteria",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "9fd407ae0f02069fde4dd8a6b670332b2efc76d3",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "M4",
+          "tipo": "muro_mamposteria",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "7a0f5d1ca1e0a086ef96f6eaa3a0b1e687c0f0b0",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "M1",
+          "tipo": "muro_mamposteria",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "ee2361f4e64f54c85dca501fba312871c9d1f148",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "M2",
+          "tipo": "muro_mamposteria",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "92a20fe9ffd4bded481ce1a68bd318b693f0a7d7",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "M3",
+          "tipo": "muro_mamposteria",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "837fc1daee7b628f34c156f7bc56dd44e2f99b44",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "M4",
+          "tipo": "muro_mamposteria",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        }
+      ],
+      "no_estructural": {
+        "ne_elementos": [],
+        "ne_riesgo_caida": "no",
+        "ne_area_aislable": null,
+        "ne_gas_electrico": "no",
+        "ne_nivel": "ninguno",
+        "ne_servicios": "ninguno",
+        "ne_medida_inmediata": null,
+        "ne_foto": null
+      },
+      "observaciones": "Caso de laboratorio pre-CaRe v0-lab (caso_10_fuera_plano_confinada): edificación ficticia en San Andrés de Tumaco; no corresponde a una inspección real.",
+      "meta": {
+        "instanceID": "uuid:fba511b7-9c28-51cb-a400-68f277b7d65d",
+        "instanceName": "EDI-LAB-52835-0010 2026-10-21"
+      },
+      "__system": {
+        "submissionDate": "2026-10-21T16:20:00.000Z",
+        "updatedAt": null,
+        "submitterId": "12",
+        "submitterName": "laboratorio-precare",
+        "attachmentsPresent": 7,
+        "attachmentsExpected": 7,
+        "status": null,
+        "reviewState": null,
+        "deviceId": "collect:LABPRECARE0001",
+        "edits": 0,
+        "formVersion": "2026102101"
+      }
+    }
+  ]
+}

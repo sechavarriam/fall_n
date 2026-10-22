@@ -1,0 +1,280 @@
+{
+  "@odata.context": "https://central.example.org/v1/projects/1/forms/care_v0lab.svc/$metadata#Submissions",
+  "value": [
+    {
+      "__id": "uuid:7234b0da-2804-5d93-86f8-bb616b3925cb",
+      "inicio": "2026-10-21T12:33:00.000-05:00",
+      "fin": "2026-10-21T13:28:00.000-05:00",
+      "evaluador": {
+        "evaluador_id": "EV-LAB-02",
+        "evaluador_nombre": "Evaluador de laboratorio 02 (ficticio)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0002",
+        "entidad": "Laboratorio pre-CaRe"
+      },
+      "edificacion": {
+        "edificacion_id": "EDI-LAB-27361-0020",
+        "edificacion_nombre": "Caso de laboratorio 20: vivienda de dos pisos con colapso parcial del primer piso (ficticia)",
+        "departamento": "27",
+        "municipio": "27361",
+        "uso": "vivienda",
+        "sistema": "portico_cr",
+        "taxonomia_gem": "CR+CIP/LFM/HEX:2",
+        "pisos": 2,
+        "epoca": "pre1984",
+        "ubicacion": {
+          "type": "Point",
+          "coordinates": [
+            -76.68748,
+            5.151746,
+            41.0
+          ],
+          "properties": {
+            "accuracy": 4.5
+          }
+        },
+        "foto_fachada": "1792609555376.jpg",
+        "foto_relacion_muro_columna": null
+      },
+      "evento": {
+        "evento_id": "SGC-20260810",
+        "fecha_inspeccion": "2026-10-21",
+        "zona_replicas": "pacifico_centro"
+      },
+      "condiciones": {
+        "hay_prevalentes": "si",
+        "prevalentes": [
+          {
+            "__id": "aaa66972d9cdecc92d0e9924962c2579e644622a",
+            "prevalente_codigo": "colapso_parcial",
+            "prevalente_categoria": "D",
+            "prevalente_descripcion": "Colapso parcial del primer piso en el costado oriental",
+            "prevalente_foto": "1792609458165.jpg"
+          }
+        ]
+      },
+      "elementos": [
+        {
+          "__id": "2b0ea1f52ba5137838d8c18d93aad0b3dc92f9be",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "C1",
+          "tipo": "columna_fragil",
+          "clase": "V",
+          "q": null,
+          "foto": "1792608097211.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "29a9cce0dd2ca4253e7e34321cb3e4e9e835ee24",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "C2",
+          "tipo": "columna_fragil",
+          "clase": "V",
+          "q": null,
+          "foto": "1792608194422.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "57d55d8da8a2ffaf3f127e924ca599d61883773b",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "C3",
+          "tipo": "columna_fragil",
+          "clase": "V",
+          "q": null,
+          "foto": "1792608291633.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "58db0ab39dd58ec1d3559c5a38020066f96a962b",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "C4",
+          "tipo": "columna_fragil",
+          "clase": "V",
+          "q": null,
+          "foto": "1792608388844.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "6f6d946571650582d94baf8d2db8970a47eef8bd",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "C1",
+          "tipo": "columna_fragil",
+          "clase": "V",
+          "q": null,
+          "foto": "1792608486055.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "58e25da2f0f338592b729d296b317d7f1520de56",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "C2",
+          "tipo": "columna_fragil",
+          "clase": "V",
+          "q": null,
+          "foto": "1792608583266.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "00552513ea893534c04859fe11901d4cdd4c508d",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "C3",
+          "tipo": "columna_fragil",
+          "clase": "IV",
+          "q": null,
+          "foto": "1792608680477.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "c88030844c881d75b0439a0c3263aa69ebf2c2c0",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "C4",
+          "tipo": "columna_fragil",
+          "clase": "IV",
+          "q": null,
+          "foto": "1792608777688.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "274090009e004b648f141c76062423a178cf400f",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "C1",
+          "tipo": "columna_fragil",
+          "clase": "III",
+          "q": null,
+          "foto": "1792608874899.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "d7952921fec2d2a9bd6f60a4f0486592107992be",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "C2",
+          "tipo": "columna_fragil",
+          "clase": "III",
+          "q": null,
+          "foto": "1792608972110.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "8fd433be237b7f2a451580e21bc91c9986b38c56",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "C3",
+          "tipo": "columna_fragil",
+          "clase": "II",
+          "q": null,
+          "foto": "1792609069321.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "6873a1314ad47c565b3c427311d026afe2f659d4",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "C4",
+          "tipo": "columna_fragil",
+          "clase": "II",
+          "q": null,
+          "foto": "1792609166532.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "a0e2e11478e76087a12a215c962f0d73acd3eb54",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "C1",
+          "tipo": "columna_fragil",
+          "clase": "II",
+          "q": null,
+          "foto": "1792609263743.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "50b03dea2e94ef0647bb10601bcc67bdb1a2e26c",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "C2",
+          "tipo": "columna_fragil",
+          "clase": "II",
+          "q": null,
+          "foto": "1792609360954.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "2959e5e47f55c779711a14d58e74d057ce17b564",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "C3",
+          "tipo": "columna_fragil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "c6944a833a26e78dfcbf3ce150805d7c706f0346",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "C4",
+          "tipo": "columna_fragil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        }
+      ],
+      "no_estructural": {
+        "ne_elementos": [],
+        "ne_riesgo_caida": "no",
+        "ne_area_aislable": null,
+        "ne_gas_electrico": "no",
+        "ne_nivel": "ninguno",
+        "ne_servicios": "ninguno",
+        "ne_medida_inmediata": null,
+        "ne_foto": null
+      },
+      "observaciones": "Caso de laboratorio pre-CaRe v0-lab (caso_20_colapso_parcial): edificación ficticia en Istmina; no corresponde a una inspección real.",
+      "meta": {
+        "instanceID": "uuid:7234b0da-2804-5d93-86f8-bb616b3925cb",
+        "instanceName": "EDI-LAB-27361-0020 2026-10-21"
+      },
+      "__system": {
+        "submissionDate": "2026-10-21T18:40:00.000Z",
+        "updatedAt": null,
+        "submitterId": "12",
+        "submitterName": "laboratorio-precare",
+        "attachmentsPresent": 16,
+        "attachmentsExpected": 16,
+        "status": null,
+        "reviewState": null,
+        "deviceId": "collect:LABPRECARE0001",
+        "edits": 0,
+        "formVersion": "2026102101"
+      }
+    }
+  ]
+}

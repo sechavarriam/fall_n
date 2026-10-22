@@ -1,0 +1,191 @@
+{
+  "@odata.context": "https://central.example.org/v1/projects/1/forms/care_v0lab.svc/$metadata#Submissions",
+  "value": [
+    {
+      "__id": "uuid:839ba742-359d-5e93-9271-c5a515e31a39",
+      "inicio": "2026-10-21T09:13:00.000-05:00",
+      "fin": "2026-10-21T10:08:00.000-05:00",
+      "evaluador": {
+        "evaluador_id": "EV-LAB-01",
+        "evaluador_nombre": "Evaluadora de laboratorio 01 (ficticia)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0001",
+        "entidad": "Laboratorio pre-CaRe"
+      },
+      "edificacion": {
+        "edificacion_id": "EDI-LAB-27001-0007",
+        "edificacion_nombre": "Caso de laboratorio 07: sede educativa de un piso con cielo raso desprendido (ficticia)",
+        "departamento": "27",
+        "municipio": "27001",
+        "uso": "educativa",
+        "sistema": "portico_cr",
+        "taxonomia_gem": "CR+CIP/LFM/HEX:1",
+        "pisos": 1,
+        "epoca": "ccsr84",
+        "ubicacion": {
+          "type": "Point",
+          "coordinates": [
+            -76.635544,
+            5.679666,
+            41.0
+          ],
+          "properties": {
+            "accuracy": 4.5
+          }
+        },
+        "foto_fachada": "1792596291633.jpg",
+        "foto_relacion_muro_columna": null
+      },
+      "evento": {
+        "evento_id": "SGC-20260810",
+        "fecha_inspeccion": "2026-10-21",
+        "zona_replicas": "pacifico_centro"
+      },
+      "condiciones": {
+        "hay_prevalentes": "no",
+        "prevalentes": []
+      },
+      "elementos": [
+        {
+          "__id": "69c24754ad834312dcdc3792c07f1bc77c8f56dd",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "C1",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "6e66f8ca18fa27095d6daed3438431050ea21c37",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "C2",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "e0b1c5f9a4422e8c26a7f0d633877d8fb5f400cd",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "C3",
+          "tipo": "columna_ductil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "107bba641614b64ab0a9371fb07a0eb9258eb6fb",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "C4",
+          "tipo": "columna_ductil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "56136ce9380a366cc66ea65a1aeb75b215b7d8f6",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "C1",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "6e306b86db72936e4fec1f22c8135cbd936bb849",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "C2",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "d859e6684001236af896861d023d73c410d3fe20",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "C3",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "d1290ef77dbc7e12530eedf6cc3aa1ec97759f92",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "C4",
+          "tipo": "columna_ductil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        }
+      ],
+      "no_estructural": {
+        "ne_elementos": [
+          {
+            "__id": "7b6efbf952f6f847fd58b5ac7e3bcb95f84e41da",
+            "ne_tipo": "cielo_raso",
+            "ne_nivel_elemento": "severo",
+            "ne_riesgo_caida_elemento": "si",
+            "ne_foto_elemento": "1792596097211.jpg"
+          },
+          {
+            "__id": "3b15a457c741a595dccb90909e7fa44f238e0ae1",
+            "ne_tipo": "tanque_equipo",
+            "ne_nivel_elemento": "moderado",
+            "ne_riesgo_caida_elemento": "si",
+            "ne_foto_elemento": "1792596194422.jpg"
+          }
+        ],
+        "ne_riesgo_caida": "si",
+        "ne_area_aislable": "no",
+        "ne_gas_electrico": "no",
+        "ne_nivel": "severo",
+        "ne_servicios": "agua",
+        "ne_medida_inmediata": "Retirar el cielo raso desprendido de las aulas y bajar el tanque elevado suelto antes de reabrir la sede",
+        "ne_foto": "1792596388844.jpg"
+      },
+      "observaciones": "Caso de laboratorio pre-CaRe v0-lab (caso_07_caida_no_aislable): edificación ficticia en Quibdó; no corresponde a una inspección real.",
+      "meta": {
+        "instanceID": "uuid:839ba742-359d-5e93-9271-c5a515e31a39",
+        "instanceName": "EDI-LAB-27001-0007 2026-10-21"
+      },
+      "__system": {
+        "submissionDate": "2026-10-21T15:20:00.000Z",
+        "updatedAt": null,
+        "submitterId": "12",
+        "submitterName": "laboratorio-precare",
+        "attachmentsPresent": 4,
+        "attachmentsExpected": 4,
+        "status": null,
+        "reviewState": null,
+        "deviceId": "collect:LABPRECARE0001",
+        "edits": 0,
+        "formVersion": "2026102101"
+      }
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+{
+  "tool": "fall_n",
+  "status": "completed",
+  "manifest_contract": "fall_n_reduced_rc_benchmark_manifest_v1",
+  "build": "dd07d5f6eb42 compiled Oct 21 2026 20:14:08",
+  "input_surface": {
+    "manifest_contract": "fall_n_reduced_rc_benchmark_manifest_v1",
+    "driver_kind": "structural_reference_benchmark",
+    "analysis_kind": "cyclic",
+    "wrapper_surface_readiness": "schema_stable_for_wrappers",
+    "stable_manifest_contract": true,
+    "stable_resolved_input_block": true,
+    "intended_for_future_python_julia_wrappers": true,
+    "notes": "Typed structural reduced-column benchmark surface intended to remain stable enough for future Python/Julia wrappers."
+  },
+  "local_model_taxonomy": {
+    "discretization_kind": "structural_section_surrogate",
+    "fracture_representation_kind": "none",
+    "reinforcement_representation_kind": "constitutive_section_fibers",
+    "maturity_kind": "promoted_baseline",
+    "supports_discrete_crack_geometry": false,
+    "requires_enriched_dofs": false,
+    "requires_skeleton_trace_unknowns": false,
+    "suitable_for_future_multiscale_local_model": false,
+    "notes": "Reduced-column structural surrogate based on TimoshenkoBeamN and fiber-section constitutive response."
+  },
+  "analysis": "cyclic",
+  "material_mode": "nonlinear",
+  "beam_nodes": 4,
+  "structural_element_count": 1,
+  "beam_integration": "lobatto",
+  "clamp_top_bending_rotation": false,
+  "prescribe_top_bending_rotation_from_drift": false,
+  "top_bending_rotation_drift_ratio": 0,
+  "element_formulation": "TimoshenkoBeamN mixed-interpolation displacement-based beam slice",
+  "element_assembly_policy": "DirectAssembly (no element-level static condensation in this validation slice)",
+  "beam_theory_note": "The current reduced structural benchmark uses a mixed-interpolation Timoshenko beam with explicit shear strains and direct global assembly; no element-level internal-DOF condensation is active on this slice.",
+  "section_tangent_policy": "primary tangent_eiy is the axial-force-condensed dMy/dkappa_y|N=const; raw Kyy and coupling terms are exported separately for audit",
+  "reinforcement_area": {
+    "bar_count": 8,
+    "single_bar_area_m2": 0.00020106192983,
+    "total_steel_area_m2": 0.00160849543864,
+    "gross_section_area_m2": 0.0625,
+    "steel_ratio": 0.0257359270182
+  },
+  "section_fiber_mesh": {
+    "profile": "canonical",
+    "cover_top_bottom_ny": 8,
+    "cover_top_bottom_nz": 2,
+    "cover_side_ny": 2,
+    "cover_side_nz": 4,
+    "core_ny": 6,
+    "core_nz": 6,
+    "concrete_fiber_count": 84,
+    "total_section_fiber_count": 92,
+    "invariant_reinforcement_policy": "steel bar area and bar coordinates are independent of concrete fiber refinement"
+  },
+  "continuation_kind": "reversal_guarded_incremental_displacement_control",
+  "solver_policy_kind": "canonical_newton_profile_cascade",
+  "small_residual_atol_multiplier_override": -1,
+  "solver_policy": {
+    "increment_control": "adaptive requested-step cutback over monotone pseudo-time with PETSc SNES profile cascade",
+    "profiles": [
+      "newton_backtracking",
+      "newton_l2",
+      "newton_trust_region"
+    ]
+  },
+  "axial_compression_mn": 0.02,
+  "protocol_point_count": 183,
+  "hysteresis_point_count": 183,
+  "section_record_count": 549,
+  "control_state_record_count": 183,
+  "fiber_history_record_count": 50508,
+  "element_tangent_audit_record_count": 0,
+  "section_tangent_audit_record_count": 0,
+  "comparison_hysteresis_point_count": 183,
+  "comparison_section_record_count": 549,
+  "comparison_control_state_point_count": 183,
+  "comparison_fiber_history_point_count": 50508,
+  "failed_attempt_section_record_count": 0,
+  "failed_attempt_fiber_history_point_count": 0,
+  "has_failed_attempt_element_tangent_audit": false,
+  "has_failed_attempt_section_tangent_audit": false,
+  "comparison_branch_kind": "full_declared_history",
+  "timing": {
+    "total_wall_seconds": 1.5137765,
+    "analysis_wall_seconds": 0.2778965,
+    "output_write_wall_seconds": 1.2358795
+  },
+  "benchmark_note": "The structural baseline compares the full declared cyclic history against the external computational reference."
+}

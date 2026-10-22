@@ -1,0 +1,838 @@
+{
+  "descripcion": "Factores eta de laboratorio para columna dúctil derivados con el motor multiescala fall_n",
+  "aviso": "PROTOTIPO DE LABORATORIO (pre-CaRe v0-lab): resultado de una prueba en entorno controlado con tablas no calibradas para Colombia. No usar para decisiones de ocupación.",
+  "version_protocolo": "v0-lab",
+  "version_precare": "0.1.0-lab",
+  "generado_en": "2026-10-22T02:44:20",
+  "tabla_csv": "tablas/derivadas/eta_falln_tana90u7.csv",
+  "especimen": {
+    "clave": "tana90u7",
+    "preset": "tanaka90_unit7",
+    "descripcion": "Tanaka y Park (1990), unidad 7",
+    "altura_m": 1.65,
+    "b_m": 0.55,
+    "h_m": 0.55,
+    "recubrimiento_m": 0.04,
+    "barras_longitudinales": 12,
+    "diametro_barra_m": 0.02,
+    "separacion_estribos_m": 0.09,
+    "fpc_mpa": 32.1,
+    "fy_mpa": 511.0,
+    "fyh_mpa": 325.0,
+    "rho_s": 0.021,
+    "carga_axial_mn": 2.913,
+    "alcance_mm": 300.0,
+    "delta_limite_mm": null,
+    "fuente_limite": "",
+    "referencia": "Tanaka, H. y Park, R. (1990). Effect of lateral confining reinforcement on the ductile behaviour of reinforced concrete columns. Research Report 90-2, Department of Civil Engineering, University of Canterbury, Christchurch.",
+    "es_mpa": 200000.0,
+    "b_endurecimiento": 0.01,
+    "relacion_carga_axial": 0.2999922762029813,
+    "deriva_alcance": 0.18181818181818182,
+    "deriva_limite": null,
+    "fuente": "src/validation/ReducedRCColumnSpecimenPresets.hh (make_reduced_rc_column_reference_spec, default_axial_compression_mn) y valores por defecto de src/validation/ReducedRCColumnReferenceSpec.hh (fall_n, revisión dd07d5f)"
+  },
+  "modelo_motor": {
+    "elemento": "Un elemento de viga de Timoshenko (TimoshenkoBeamN) de 4 nodos con secciones de fibras, cuadratura de Gauss-Lobatto y cinemática de pequeñas deformaciones (sin P-Delta).",
+    "apoyos_y_carga": "Voladizo: base empotrada; desplazamiento lateral impuesto en la cabeza con giro libre; carga axial constante en la cabeza, precargada en 4 pasos equilibrados.",
+    "seccion": "Cuatro parches de recubrimiento no confinado, núcleo confinado y barras longitudinales (malla de fibras 'canonical').",
+    "concreto": "Kent-Park: ε0 = -0,002 (no confinado) o -0,002 K (confinado), K = 1 + ρs fyh/f'c; rama descendente con ε50u = (3 + 0,29 f'c)/(145 f'c - 1000) y ε50h = 0,75 ρs (h'/s)^0,5, h' = b - 2 c; residual 0,2 K f'c; tracción ft = 0,02 f'c con ablandamiento (multiplicador 0,5).",
+    "acero": "Menegotto-Pinto: Es = 200 GPa, fy del espécimen y endurecimiento b = 0,01.",
+    "corte_de_seccion": "G = Ec/(2(1 + ν)) con Ec = 1000 f'c y ν = 0,2; κ = 5/6.",
+    "fuentes": "src/materials/RCSectionBuilder.hh (make_rc_column_section), src/materials/FiberSectionFactory.hh, src/materials/constitutive_models/non_lineal/KentParkConcrete.hh, src/utils/SectionProperties.hh, src/validation/ReducedRCColumnReferenceSpec.hh, src/validation/ReducedRCColumnStructuralBaseline.cpp (fall_n, revisión dd07d5f)"
+  },
+  "motor": {
+    "ejecutable": "build-precare/fall_n_reduced_rc_column_reference_benchmark.exe",
+    "build": "dd07d5f6eb42 compiled Oct 21 2026 20:14:08",
+    "revision": "dd07d5f6eb42",
+    "sha256_ejecutable": "3e1ebde635dcf5ed2281ea4c476cdc1535acaf7d0f162839d53c9818f3bc31b2",
+    "nota_ejecutable": "Huella del ejecutable presente al escribir esta trazabilidad; las corridas declaran su build en runtime_manifest.json. Reconfigurar build-precare con cambios sin confirmar cambia la marca de un binario recompilado (FALL_N_BUILD_ID con «-dirty»).",
+    "opciones_elemento": [
+      "--beam-nodes",
+      "4",
+      "--beam-integration",
+      "lobatto"
+    ],
+    "opciones_ciclo": [
+      "--continuation-segment-substep-factor",
+      "1"
+    ],
+    "fuente_opciones": "Elección declarada del prototipo, no resultado de un estudio de convergencia. Elemento: un elemento de Timoshenko de 4 nodos (--beam-nodes 4, el valor por defecto del ejecutable) con cuadratura de Gauss-Lobatto (--beam-integration lobatto; por defecto el ejecutable usa Gauss-Legendre). Motivo: la regla de Gauss-Lobatto incluye los dos extremos del elemento (src/numerics/numerical_integration/BeamAxisQuadrature.hh, includes_left_endpoint e includes_right_endpoint; nodos ±1 en GaussLobattoNodes.hh), así que hay un punto de integración en la sección de la base, donde el momento del voladizo es máximo. Ciclos: --continuation-segment-substep-factor 1 (por defecto 2, que divide cada tramo del protocolo en dos subpasos: effective_runtime_lateral_steps en main_reduced_rc_column_reference_benchmark.cpp), para que cada objetivo del protocolo prescrito, con pasos de 1 mm o menores, sea un paso de la corrida. Monotónica: control de desplazamiento incremental monolítico, el de la opción --analysis monotonic del ejecutable, con pasos de 0,5 mm o menores. Código citado: fall_n, revisión dd07d5f. Lo único comprobado con estas opciones son las pruebas de care/tests/test_calibracion.py: el binario completa (status «completed») cada corrida guardada en care/calibracion/fall_n, reproduce byte a byte comparison_hysteresis.csv y comparison_protocol.csv de un ciclo guardado, repite con el mismo texto drift_m y base_shear_MN del primer paso de cada envolvente guardada (la columna p no se compara: es la fracción de la historia, paso/número de pasos, y cambia con el número de pasos) y en tana90u7 la corrida monotónica con pasos de 1 mm da un δu a menos de 0,25 mm del de la corrida con pasos de 0,5 mm. No se compararon otras opciones del elemento."
+  },
+  "definicion_eta": {
+    "formula": "eta = Er/Et = 1 - Ed/Et",
+    "ed": "área del lazo carga-descarga del ciclo 0 -> +δmax hasta el corte con fuerza nula",
+    "et": "integral de la envolvente monotónica de 0 a δu",
+    "variante_lineal": "Ed = ∫₀^δmax V dδ - V(δmax)²/(2k); k del ciclo (secante de descarga) o k secante a 0,75 Vmax",
+    "referencia": "Maeda, M., Nakano, Y. y Lee, K. S. (2004). Post-earthquake damage evaluation for R/C buildings based on residual seismic capacity. 13th WCEE, artículo 1179 (Ec. 2 y Fig. 2)."
+  },
+  "criterio_delta_u": {
+    "regla": "δu = primer δ posterior al pico con V <= 0,8 Vmax en la corrida monotónica de fall_n (lineal entre muestras). Si la envolvente no baja a 0,8 Vmax: el límite declarado, que solo tiene la columna de referencia interna del motor; un espécimen de ensayo sin degradación no tiene δu admisible y no se calibra. No se usan límites, curvas ni resultados de los ensayos.",
+    "aplicado": "0,8 Vmax",
+    "delta_u_m": 0.16230303910464342,
+    "alcance_corrida_mm": 300.0,
+    "limite_declarado_mm": null,
+    "fuente_limite": null,
+    "retirados": {
+      "tana90u6": "Sin δu admisible: en la corrida monotónica de fall_n (binario dd07d5f, opciones de la calibración, pasos de 0,5 mm) la envolvente no baja a 0,8 Vmax después del pico: hasta 300 mm, Vmax = 460,6 kN en 300 mm (último punto) y la caída más honda respecto del máximo previo deja V en 0,938 de ese máximo (67,5 mm; máximo previo en 65 mm); hasta 600 mm, Vmax = 539,6 kN en 600 mm (último punto) y la caída más honda respecto del máximo previo deja V en 0,874 de ese máximo (386,5 mm; máximo previo en 332 mm). El espécimen no tiene un límite declarado admisible (no se usan límites del ensayo): no se calibra y no tiene tabla derivada.",
+      "saatu6": "Sin δu admisible: en la corrida monotónica de fall_n (binario dd07d5f, opciones de la calibración, pasos de 0,5 mm) la envolvente no baja a 0,8 Vmax después del pico: hasta 300 mm, Vmax = 477,6 kN en 300 mm (último punto) y la caída más honda respecto del máximo previo deja V en 0,930 de ese máximo (110 mm; máximo previo en 70,5 mm); hasta 600 mm, Vmax = 663,1 kN en 600 mm (último punto) y la caída más honda respecto del máximo previo deja V en 0,930 de ese máximo (110 mm; máximo previo en 70,5 mm). El espécimen no tiene un límite declarado admisible (no se usan límites del ensayo): no se calibra y no tiene tabla derivada."
+    }
+  },
+  "idealizacion": {
+    "v_max_kn": 531.528524,
+    "delta_v_max_m": 0.009,
+    "v_secante_kn": 398.646393,
+    "delta_secante_m": 0.003962048296915438,
+    "k_secante_kn_m": 100616.23764413902,
+    "delta_y_m": 0.005282731062553917,
+    "delta_u_m": 0.16230303910464342,
+    "v_en_delta_u_kn": 425.22281920000006,
+    "criterio_delta_u": "0,8 Vmax",
+    "fraccion_v_final": 0.7312382655874177,
+    "delta_final_m": 0.3,
+    "menor_fraccion_maximo_previo": 0.5466952400093584,
+    "delta_menor_fraccion_m": 0.2205,
+    "delta_maximo_previo_m": 0.009,
+    "mu_u": 30.723320415667462,
+    "et_kj": 77.23115217430713,
+    "delta_limite_m": null,
+    "metodo_fluencia": "secante a 0,75 Vmax: δy = δ(0,75 Vmax)/0,75",
+    "referencia_fluencia": "Park, R. (1988). Ductility evaluation from laboratory and analytical testing. 9th WCEE, vol. VIII, 605-616 (rigidez secante a 0,75 Vmax).",
+    "altura_m": 1.65,
+    "deriva_y": 0.003201655189426616,
+    "deriva_v_max": 0.005454545454545454,
+    "deriva_u": 0.09836547824523843
+  },
+  "supuesto_clases": {
+    "limites_ductilidad": {
+      "I": 1.0,
+      "II": 2.0,
+      "III": 4.0
+    },
+    "regla": "I: 0 < μ <= 1; II: 1 < μ <= 2; III: 2 < μ <= 4; IV: μ > 4 con δmax < δu; V: δmax >= δu. Valor representativo: punto medio del intervalo de μ truncado en μu (V: μu).",
+    "intervalos": {
+      "I": {
+        "mu_inf": 0.0,
+        "mu_sup": 1.0,
+        "mu_sup_truncado": 1.0,
+        "mu_representativa": 0.5,
+        "vacia": false
+      },
+      "II": {
+        "mu_inf": 1.0,
+        "mu_sup": 2.0,
+        "mu_sup_truncado": 2.0,
+        "mu_representativa": 1.5,
+        "vacia": false
+      },
+      "III": {
+        "mu_inf": 2.0,
+        "mu_sup": 4.0,
+        "mu_sup_truncado": 4.0,
+        "mu_representativa": 3.0,
+        "vacia": false
+      },
+      "IV": {
+        "mu_inf": 4.0,
+        "mu_sup": null,
+        "mu_sup_truncado": 30.723320415667462,
+        "mu_representativa": 17.36166020783373,
+        "vacia": false
+      },
+      "V": {
+        "mu_inf": 30.723320415667462,
+        "mu_sup": null,
+        "mu_sup_truncado": null,
+        "mu_representativa": 30.723320415667462,
+        "vacia": false
+      }
+    }
+  },
+  "corridas": [
+    {
+      "nombre": "monotonica",
+      "papel": "envolvente",
+      "directorio": "calibracion/fall_n/tana90u7/monotonica",
+      "analisis": "monotonic",
+      "puntos": 601,
+      "tiempo_s": 6.0463276,
+      "sha256": {
+        "comparison_hysteresis.csv": "5d3f64fb163720706a33277e6a70005422288e37eed5e7b4126867300fdbb9c1",
+        "comparison_protocol.csv": "4add8b4e7c160ac5ab4a84d9b86ca7d19435ee80533ee0df4e54af9ee6d928f7",
+        "runtime_manifest.json": "c4ad9d7f305fda0f93ee6c7bc8ede8db0cea59b0666b054784280e8ac4d520c3"
+      },
+      "argumentos": [
+        "--output-dir",
+        "<salida>",
+        "--analysis",
+        "monotonic",
+        "--specimen",
+        "tana90u7",
+        "--beam-nodes",
+        "4",
+        "--beam-integration",
+        "lobatto",
+        "--monotonic-tip-mm",
+        "300.0",
+        "--monotonic-steps",
+        "600"
+      ],
+      "paso_mm": 0.5
+    },
+    {
+      "nombre": "ciclo_0002.641mm",
+      "papel": "representativa",
+      "directorio": "calibracion/fall_n/tana90u7/ciclo_0002.641mm",
+      "analisis": "cyclic",
+      "puntos": 41,
+      "tiempo_s": 0.3430637,
+      "sha256": {
+        "comparison_hysteresis.csv": "040832000c626ff4c7305358f1c3e75a87ccc2a868dd930c514810ba513ffd2c",
+        "comparison_protocol.csv": "43c3bce24d7dc2256669eb31bab8d015d34a440f554ca99b3feae67072419b06",
+        "runtime_manifest.json": "b52260fb13ef9a664fe3192948c17e081ee356cf2e8fabe063a2f929ac00bce1"
+      },
+      "argumentos": [
+        "--output-dir",
+        "<salida>",
+        "--analysis",
+        "cyclic",
+        "--specimen",
+        "tana90u7",
+        "--beam-nodes",
+        "4",
+        "--beam-integration",
+        "lobatto",
+        "--continuation-segment-substep-factor",
+        "1",
+        "--protocol-csv",
+        "<protocolo_mm.txt>",
+        "--protocol-units",
+        "mm"
+      ],
+      "protocolo": {
+        "forma": "0 -> +δmax -> 0 (desplazamiento prescrito, mm)",
+        "delta_max_mm": 2.641,
+        "pasos_por_rama": 20,
+        "paso_mm": 0.13205
+      },
+      "clase_objetivo": "I",
+      "delta_max_m": 0.002641,
+      "mu": 0.49993080638165566,
+      "clase": "I",
+      "v_en_delta_max_kn": 319.429694,
+      "corte_fuerza_nula": true,
+      "delta_residual_m": 0.0002447490821078262,
+      "k_descarga_kn_m": 133303.9422603462,
+      "ed_kj": 0.05158076878236119,
+      "et_kj": 77.23115217430713,
+      "er_kj": 77.17957140552477,
+      "eta": 0.9993321248313641,
+      "eta_sin_recortar": 0.9993321248313641,
+      "eta_lineal_k_ciclo": 0.9987130520450204,
+      "eta_lineal_k_secante": 1.0
+    },
+    {
+      "nombre": "ciclo_0005.282mm",
+      "papel": "limite_de_clase",
+      "directorio": "calibracion/fall_n/tana90u7/ciclo_0005.282mm",
+      "analisis": "cyclic",
+      "puntos": 41,
+      "tiempo_s": 0.4088509,
+      "sha256": {
+        "comparison_hysteresis.csv": "9cf85b6eb4b1cc9efe6f3fa4999c12ef84221397411290f79107b170b9558eea",
+        "comparison_protocol.csv": "f96a0c399c51a85c56ce8160602edf8d767f9f9b1b96353c4edff1b0233cb21b",
+        "runtime_manifest.json": "c2af3e23ca6dd24bf665b32c3f1cb6fe516657eb3065982dbae5def471526903"
+      },
+      "argumentos": [
+        "--output-dir",
+        "<salida>",
+        "--analysis",
+        "cyclic",
+        "--specimen",
+        "tana90u7",
+        "--beam-nodes",
+        "4",
+        "--beam-integration",
+        "lobatto",
+        "--continuation-segment-substep-factor",
+        "1",
+        "--protocol-csv",
+        "<protocolo_mm.txt>",
+        "--protocol-units",
+        "mm"
+      ],
+      "protocolo": {
+        "forma": "0 -> +δmax -> 0 (desplazamiento prescrito, mm)",
+        "delta_max_mm": 5.282,
+        "pasos_por_rama": 20,
+        "paso_mm": 0.2641
+      },
+      "clase_objetivo": "I",
+      "delta_max_m": 0.005282,
+      "mu": 0.9998616127633113,
+      "clase": "I",
+      "v_en_delta_max_kn": 463.22695200000004,
+      "corte_fuerza_nula": true,
+      "delta_residual_m": 0.0005250028870383454,
+      "k_descarga_kn_m": 97378.01831702185,
+      "ed_kj": 0.22261337485406055,
+      "et_kj": 77.23115217430713,
+      "er_kj": 77.00853879945306,
+      "eta": 0.997117570195617,
+      "eta_sin_recortar": 0.997117570195617,
+      "eta_lineal_k_ciclo": 0.9944968549644805,
+      "eta_lineal_k_secante": 0.9940368509929394
+    },
+    {
+      "nombre": "ciclo_0007.924mm",
+      "papel": "representativa",
+      "directorio": "calibracion/fall_n/tana90u7/ciclo_0007.924mm",
+      "analisis": "cyclic",
+      "puntos": 41,
+      "tiempo_s": 0.6004544,
+      "sha256": {
+        "comparison_hysteresis.csv": "09cf557c6c30f17fcd56c8b5285267bc66302e2a112385ff6775cb73f5a881e4",
+        "comparison_protocol.csv": "a0fe1f635a28e8a28c86ca69a047a0eda05a8157e29497c213c388869c434c67",
+        "runtime_manifest.json": "5c2475216ecd1fae79c261c998a1e67b87b2191c77869a91e5c377ece5a99440"
+      },
+      "argumentos": [
+        "--output-dir",
+        "<salida>",
+        "--analysis",
+        "cyclic",
+        "--specimen",
+        "tana90u7",
+        "--beam-nodes",
+        "4",
+        "--beam-integration",
+        "lobatto",
+        "--continuation-segment-substep-factor",
+        "1",
+        "--protocol-csv",
+        "<protocolo_mm.txt>",
+        "--protocol-units",
+        "mm"
+      ],
+      "protocolo": {
+        "forma": "0 -> +δmax -> 0 (desplazamiento prescrito, mm)",
+        "delta_max_mm": 7.924,
+        "pasos_por_rama": 20,
+        "paso_mm": 0.3962
+      },
+      "clase_objetivo": "II",
+      "delta_max_m": 0.007924,
+      "mu": 1.4999817151716166,
+      "clase": "II",
+      "v_en_delta_max_kn": 527.682133,
+      "corte_fuerza_nula": true,
+      "delta_residual_m": 0.0009387550257728385,
+      "k_descarga_kn_m": 75542.3947115587,
+      "ed_kj": 0.7716676402251509,
+      "et_kj": 77.23115217430713,
+      "er_kj": 76.45948453408198,
+      "eta": 0.9900083370699491,
+      "eta_sin_recortar": 0.9900083370699491,
+      "eta_lineal_k_ciclo": 0.986777773331394,
+      "eta_lineal_k_secante": 0.9808308373304554
+    },
+    {
+      "nombre": "ciclo_0010.565mm",
+      "papel": "limite_de_clase",
+      "directorio": "calibracion/fall_n/tana90u7/ciclo_0010.565mm",
+      "analisis": "cyclic",
+      "puntos": 41,
+      "tiempo_s": 0.3504355,
+      "sha256": {
+        "comparison_hysteresis.csv": "db3c1c1d47e23d273c29cdc1a87168dd12b6afae669b8802037f07f90f23699b",
+        "comparison_protocol.csv": "8b36b0d6f6fdf56e919fd6d92d4c2b6134e0d4f56153e61c9632dfe58aa8258b",
+        "runtime_manifest.json": "d6362eb372bb56213f269b990f72fc787794b1d0e3e888d0ae0403ec572a2bce"
+      },
+      "argumentos": [
+        "--output-dir",
+        "<salida>",
+        "--analysis",
+        "cyclic",
+        "--specimen",
+        "tana90u7",
+        "--beam-nodes",
+        "4",
+        "--beam-integration",
+        "lobatto",
+        "--continuation-segment-substep-factor",
+        "1",
+        "--protocol-csv",
+        "<protocolo_mm.txt>",
+        "--protocol-units",
+        "mm"
+      ],
+      "protocolo": {
+        "forma": "0 -> +δmax -> 0 (desplazamiento prescrito, mm)",
+        "delta_max_mm": 10.565,
+        "pasos_por_rama": 20,
+        "paso_mm": 0.52825
+      },
+      "clase_objetivo": "II",
+      "delta_max_m": 0.010565,
+      "mu": 1.999912521553272,
+      "clase": "II",
+      "v_en_delta_max_kn": 515.883822,
+      "corte_fuerza_nula": true,
+      "delta_residual_m": 0.0019648138568503113,
+      "k_descarga_kn_m": 59985.19257759522,
+      "ed_kj": 1.9794921377722448,
+      "et_kj": 77.23115217430713,
+      "er_kj": 75.25166003653489,
+      "eta": 0.9743692527944602,
+      "eta_sin_recortar": 0.9743692527944602,
+      "eta_lineal_k_ciclo": 0.9736379174497553,
+      "eta_lineal_k_secante": 0.962021827252093
+    },
+    {
+      "nombre": "ciclo_0015.848mm",
+      "papel": "representativa",
+      "directorio": "calibracion/fall_n/tana90u7/ciclo_0015.848mm",
+      "analisis": "cyclic",
+      "puntos": 41,
+      "tiempo_s": 0.4219503,
+      "sha256": {
+        "comparison_hysteresis.csv": "b7debc7169cbe08da66a621a53b358ad86fd2488be5a1387204403ad4e2a65ff",
+        "comparison_protocol.csv": "6d10d257a54b15e3cd8cbd94c7f14fc566a992088fd1eaff55426d184defcfcf",
+        "runtime_manifest.json": "58360e82092201b5f7dd1ca6bd93084ee0b192ebfc3c27988da49c47c91991fa"
+      },
+      "argumentos": [
+        "--output-dir",
+        "<salida>",
+        "--analysis",
+        "cyclic",
+        "--specimen",
+        "tana90u7",
+        "--beam-nodes",
+        "4",
+        "--beam-integration",
+        "lobatto",
+        "--continuation-segment-substep-factor",
+        "1",
+        "--protocol-csv",
+        "<protocolo_mm.txt>",
+        "--protocol-units",
+        "mm"
+      ],
+      "protocolo": {
+        "forma": "0 -> +δmax -> 0 (desplazamiento prescrito, mm)",
+        "delta_max_mm": 15.848,
+        "pasos_por_rama": 20,
+        "paso_mm": 0.7924
+      },
+      "clase_objetivo": "III",
+      "delta_max_m": 0.015848,
+      "mu": 2.999963430343233,
+      "clase": "III",
+      "v_en_delta_max_kn": 507.76349899999997,
+      "corte_fuerza_nula": true,
+      "delta_residual_m": 0.0050705187805545155,
+      "k_descarga_kn_m": 47113.37358527311,
+      "ed_kj": 4.5540419680901785,
+      "et_kj": 77.23115217430713,
+      "er_kj": 72.67711020621695,
+      "eta": 0.9410336135111397,
+      "eta_sin_recortar": 0.9410336135111397,
+      "eta_lineal_k_ciclo": 0.945414091310027,
+      "eta_lineal_k_secante": 0.926575777895677
+    },
+    {
+      "nombre": "ciclo_0021.130mm",
+      "papel": "limite_de_clase",
+      "directorio": "calibracion/fall_n/tana90u7/ciclo_0021.130mm",
+      "analisis": "cyclic",
+      "puntos": 45,
+      "tiempo_s": 0.435045,
+      "sha256": {
+        "comparison_hysteresis.csv": "5fc830c21d1cd612c86651e67691ebb9f2ac7309e362518f2bd1cdfc85929ea8",
+        "comparison_protocol.csv": "775b536d83e31a50bce1030757ee1f495abcf5639d5f45aba493185e855767c4",
+        "runtime_manifest.json": "74547f34b903d485a024d66554482eafb329d18fcf2fbea4122213f03d2026e0"
+      },
+      "argumentos": [
+        "--output-dir",
+        "<salida>",
+        "--analysis",
+        "cyclic",
+        "--specimen",
+        "tana90u7",
+        "--beam-nodes",
+        "4",
+        "--beam-integration",
+        "lobatto",
+        "--continuation-segment-substep-factor",
+        "1",
+        "--protocol-csv",
+        "<protocolo_mm.txt>",
+        "--protocol-units",
+        "mm"
+      ],
+      "protocolo": {
+        "forma": "0 -> +δmax -> 0 (desplazamiento prescrito, mm)",
+        "delta_max_mm": 21.13,
+        "pasos_por_rama": 22,
+        "paso_mm": 0.9604545454545454
+      },
+      "clase_objetivo": "III",
+      "delta_max_m": 0.02113,
+      "mu": 3.999825043106544,
+      "clase": "III",
+      "v_en_delta_max_kn": 505.90378499999997,
+      "corte_fuerza_nula": true,
+      "delta_residual_m": 0.009713908946293365,
+      "k_descarga_kn_m": 44314.974593316736,
+      "ed_kj": 7.187564444788056,
+      "et_kj": 77.23115217430713,
+      "er_kj": 70.04358772951907,
+      "eta": 0.9069343879712417,
+      "eta_sin_recortar": 0.9069343879712417,
+      "eta_lineal_k_ciclo": 0.9127540580926603,
+      "eta_lineal_k_secante": 0.891831590935514
+    },
+    {
+      "nombre": "ciclo_0091.717mm",
+      "papel": "representativa",
+      "directorio": "calibracion/fall_n/tana90u7/ciclo_0091.717mm",
+      "analisis": "cyclic",
+      "puntos": 185,
+      "tiempo_s": 5.9176566,
+      "sha256": {
+        "comparison_hysteresis.csv": "335735406450e40aa95d36e7b9d89c37b80f4bc4db15a1c1077668ad34b5cfda",
+        "comparison_protocol.csv": "3266080e2eda1ba678f38773dbdec39d73cdcd1285fe2bd3ff6c4627a8d0dc84",
+        "runtime_manifest.json": "944e1e1acef6d6230db0952cca26fd476a2af9f3966a2428188a5eba96acea0a"
+      },
+      "argumentos": [
+        "--output-dir",
+        "<salida>",
+        "--analysis",
+        "cyclic",
+        "--specimen",
+        "tana90u7",
+        "--beam-nodes",
+        "4",
+        "--beam-integration",
+        "lobatto",
+        "--continuation-segment-substep-factor",
+        "1",
+        "--protocol-csv",
+        "<protocolo_mm.txt>",
+        "--protocol-units",
+        "mm"
+      ],
+      "protocolo": {
+        "forma": "0 -> +δmax -> 0 (desplazamiento prescrito, mm)",
+        "delta_max_mm": 91.717,
+        "pasos_por_rama": 92,
+        "paso_mm": 0.9969239130434783
+      },
+      "clase_objetivo": "IV",
+      "delta_max_m": 0.091717,
+      "mu": 17.361663676223518,
+      "clase": "IV",
+      "v_en_delta_max_kn": 478.663355,
+      "corte_fuerza_nula": true,
+      "delta_residual_m": 0.0796970101525074,
+      "k_descarga_kn_m": 39822.27614774981,
+      "ed_kj": 42.35185021618658,
+      "et_kj": 77.23115217430713,
+      "er_kj": 34.87930195812055,
+      "eta": 0.4516221884065589,
+      "eta_sin_recortar": 0.4516221884065589,
+      "eta_lineal_k_ciclo": 0.45983803416218527,
+      "eta_lineal_k_secante": 0.4373317336180944
+    },
+    {
+      "nombre": "ciclo_0162.304mm",
+      "papel": "representativa",
+      "directorio": "calibracion/fall_n/tana90u7/ciclo_0162.304mm",
+      "analisis": "cyclic",
+      "puntos": 327,
+      "tiempo_s": 5.7263205,
+      "sha256": {
+        "comparison_hysteresis.csv": "31273cdf7b6aa38fef4ae735c989b261fd7057b1c9697c46e8f2b2673b5f17d5",
+        "comparison_protocol.csv": "c5ea0bd360ee94ce720ee06956ec6d77ef610598badc4533ce07d5c8fe72d909",
+        "runtime_manifest.json": "30cf88af64837fbdf3bc6a992854247d6ad2adc60147c27eb2a442a69903a6ea"
+      },
+      "argumentos": [
+        "--output-dir",
+        "<salida>",
+        "--analysis",
+        "cyclic",
+        "--specimen",
+        "tana90u7",
+        "--beam-nodes",
+        "4",
+        "--beam-integration",
+        "lobatto",
+        "--continuation-segment-substep-factor",
+        "1",
+        "--protocol-csv",
+        "<protocolo_mm.txt>",
+        "--protocol-units",
+        "mm"
+      ],
+      "protocolo": {
+        "forma": "0 -> +δmax -> 0 (desplazamiento prescrito, mm)",
+        "delta_max_mm": 162.304,
+        "pasos_por_rama": 163,
+        "paso_mm": 0.9957300613496932
+      },
+      "clase_objetivo": "V",
+      "delta_max_m": 0.162304,
+      "mu": 30.723502309340493,
+      "clase": "V",
+      "v_en_delta_max_kn": 425.108204,
+      "corte_fuerza_nula": true,
+      "delta_residual_m": 0.1467847404039712,
+      "k_descarga_kn_m": 27392.29931489643,
+      "ed_kj": 75.22779614818549,
+      "et_kj": 77.23115217430713,
+      "er_kj": 2.0033560261216365,
+      "eta": 0.025939740243679843,
+      "eta_sin_recortar": 0.025939740243679843,
+      "eta_lineal_k_ciclo": 0.04272857678868758,
+      "eta_lineal_k_secante": 0.011628804654248648
+    }
+  ],
+  "eta_por_clase": {
+    "0": 1.0,
+    "I": 0.999,
+    "II": 0.99,
+    "III": 0.941,
+    "IV": 0.451,
+    "V": 0.0
+  },
+  "detalle_por_clase": [
+    {
+      "clase": "I",
+      "mu_intervalo": [
+        0.0,
+        1.0
+      ],
+      "mu_representativa": 0.5,
+      "origen": "ciclo ciclo_0002.641mm",
+      "delta_max_m": 0.002641,
+      "mu_corrida": 0.49993080638165566,
+      "eta_ciclo": 0.9993321248313641,
+      "eta_lineal_k_ciclo": 0.9987130520450204,
+      "eta_lineal_k_secante": 1.0,
+      "eta_tabla": 0.999,
+      "eta_jbdpa": 0.95,
+      "diferencia_con_jbdpa": 0.049000000000000044
+    },
+    {
+      "clase": "II",
+      "mu_intervalo": [
+        1.0,
+        2.0
+      ],
+      "mu_representativa": 1.5,
+      "origen": "ciclo ciclo_0007.924mm",
+      "delta_max_m": 0.007924,
+      "mu_corrida": 1.4999817151716166,
+      "eta_ciclo": 0.9900083370699491,
+      "eta_lineal_k_ciclo": 0.986777773331394,
+      "eta_lineal_k_secante": 0.9808308373304554,
+      "eta_tabla": 0.99,
+      "eta_jbdpa": 0.75,
+      "diferencia_con_jbdpa": 0.24
+    },
+    {
+      "clase": "III",
+      "mu_intervalo": [
+        2.0,
+        4.0
+      ],
+      "mu_representativa": 3.0,
+      "origen": "ciclo ciclo_0015.848mm",
+      "delta_max_m": 0.015848,
+      "mu_corrida": 2.999963430343233,
+      "eta_ciclo": 0.9410336135111397,
+      "eta_lineal_k_ciclo": 0.945414091310027,
+      "eta_lineal_k_secante": 0.926575777895677,
+      "eta_tabla": 0.941,
+      "eta_jbdpa": 0.5,
+      "diferencia_con_jbdpa": 0.44099999999999995
+    },
+    {
+      "clase": "IV",
+      "mu_intervalo": [
+        4.0,
+        30.723320415667462
+      ],
+      "mu_representativa": 17.36166020783373,
+      "origen": "ciclo ciclo_0091.717mm",
+      "delta_max_m": 0.091717,
+      "mu_corrida": 17.361663676223518,
+      "eta_ciclo": 0.4516221884065589,
+      "eta_lineal_k_ciclo": 0.45983803416218527,
+      "eta_lineal_k_secante": 0.4373317336180944,
+      "eta_tabla": 0.451,
+      "eta_jbdpa": 0.1,
+      "diferencia_con_jbdpa": 0.351
+    },
+    {
+      "clase": "V",
+      "mu_intervalo": [
+        30.723320415667462,
+        null
+      ],
+      "mu_representativa": 30.723320415667462,
+      "origen": "convención de la JBDPA: clase V = 0 (colapso, sin capacidad residual); el ciclo ciclo_0162.304mm hasta δu da eta = 0,026, que queda solo como dato de comparación",
+      "delta_max_m": 0.162304,
+      "mu_corrida": 30.723502309340493,
+      "eta_ciclo": 0.025939740243679843,
+      "eta_lineal_k_ciclo": 0.04272857678868758,
+      "eta_lineal_k_secante": 0.011628804654248648,
+      "eta_tabla": 0.0,
+      "eta_jbdpa": 0.0,
+      "diferencia_con_jbdpa": 0.0
+    }
+  ],
+  "verificacion_coherencia": {
+    "umbrales": {
+      "fraccion_q_clase_III_o_mas": 0.5,
+      "r_maximo_con_esa_fraccion": 0.8,
+      "r_leve_con_clase_IV_o_V": 0.95
+    },
+    "comprobaciones": [
+      {
+        "regla": "0,5 de Q en clase III y el resto sin daño: R < 0,8",
+        "r": 0.9704999999999999,
+        "cumple": false
+      },
+      {
+        "regla": "todo en clase III: R < 0,8",
+        "r": 0.941,
+        "cumple": false
+      },
+      {
+        "regla": "todo en clase IV: R < 0,95",
+        "r": 0.451,
+        "cumple": true
+      },
+      {
+        "regla": "todo en clase V: R < 0,95",
+        "r": 0.0,
+        "cumple": true
+      }
+    ],
+    "cumple": false
+  },
+  "sensibilidad_delta_u": {
+    "metodo": "Et con δu y con 1,5·δu, con la envolvente de la corrida (llega más allá de 1,5·δu)",
+    "factor": 1.5,
+    "delta_u_m": 0.16230303910464342,
+    "delta_alterno_m": 0.24345455865696514,
+    "meseta_desde_m": null,
+    "et_kj": 77.23115217430713,
+    "et_alterno_kj": 106.104319382163,
+    "ciclos": [
+      {
+        "clase": "I",
+        "ciclo": "ciclo_0002.641mm",
+        "ed_kj": 0.05158076878236119,
+        "eta": 0.9993321248313641,
+        "eta_alterno": 0.9995138673987759,
+        "diferencia": 0.00018174256741176897
+      },
+      {
+        "clase": "II",
+        "ciclo": "ciclo_0007.924mm",
+        "ed_kj": 0.7716676402251509,
+        "eta": 0.9900083370699491,
+        "eta_alterno": 0.9927272740193942,
+        "diferencia": 0.0027189369494451388
+      },
+      {
+        "clase": "III",
+        "ciclo": "ciclo_0015.848mm",
+        "ed_kj": 4.5540419680901785,
+        "eta": 0.9410336135111397,
+        "eta_alterno": 0.9570795798454954,
+        "diferencia": 0.016045966334355732
+      },
+      {
+        "clase": "IV",
+        "ciclo": "ciclo_0091.717mm",
+        "ed_kj": 42.35185021618658,
+        "eta": 0.4516221884065589,
+        "eta_alterno": 0.6008470676519295,
+        "diferencia": 0.14922487924537065
+      },
+      {
+        "clase": "V",
+        "ciclo": "ciclo_0162.304mm",
+        "ed_kj": 75.22779614818549,
+        "eta": 0.025939740243679843,
+        "eta_alterno": 0.2910015672667149,
+        "diferencia": 0.26506182702303505
+      }
+    ],
+    "clases_I_a_IV": [
+      {
+        "clase": "I",
+        "clase_del_ciclo": "I",
+        "ciclo": "ciclo_0002.641mm",
+        "diferencia": 0.00018174256741176897
+      },
+      {
+        "clase": "II",
+        "clase_del_ciclo": "II",
+        "ciclo": "ciclo_0007.924mm",
+        "diferencia": 0.0027189369494451388
+      },
+      {
+        "clase": "III",
+        "clase_del_ciclo": "III",
+        "ciclo": "ciclo_0015.848mm",
+        "diferencia": 0.016045966334355732
+      },
+      {
+        "clase": "IV",
+        "clase_del_ciclo": "IV",
+        "ciclo": "ciclo_0091.717mm",
+        "diferencia": 0.14922487924537065
+      }
+    ]
+  },
+  "comparacion_jbdpa": {
+    "version_tablas": "v0-lab",
+    "fuente": "Nakano, Y., Maeda, M., Kuramoto, H. y Murakami, M. (2004). Guideline for post-earthquake damage evaluation and rehabilitation of RC buildings in Japan. 13th WCEE, artículo 124 (tabla de eta y Ec. 3).",
+    "eta_jbdpa": {
+      "0": 1.0,
+      "I": 0.95,
+      "II": 0.75,
+      "III": 0.5,
+      "IV": 0.1,
+      "V": 0.0
+    },
+    "eta_falln": {
+      "0": 1.0,
+      "I": 0.999,
+      "II": 0.99,
+      "III": 0.941,
+      "IV": 0.451,
+      "V": 0.0
+    },
+    "diferencia": {
+      "0": 0.0,
+      "I": 0.049000000000000044,
+      "II": 0.24,
+      "III": 0.44099999999999995,
+      "IV": 0.351,
+      "V": 0.0
+    },
+    "diferencia_media_absoluta_I_a_V": 0.2162
+  },
+  "notas": [
+    "δu = 162,303 mm: primer desplazamiento posterior al pico (Vmax = 531,5 kN en 9,0 mm) con V <= 0,8 Vmax en la corrida monotónica de fall_n (alcance 300 mm, pasos de 0,5 mm, lineal entre muestras). Es la capacidad de desplazamiento del modelo (pequeñas deformaciones, sin P-Delta), no un dato del ensayo.",
+    "Preset tanaka90_unit7 del motor (src/validation/ReducedRCColumnSpecimenPresets.hh (make_reduced_rc_column_reference_spec, default_axial_compression_mn) y valores por defecto de src/validation/ReducedRCColumnReferenceSpec.hh (fall_n, revisión dd07d5f)); el código lo atribuye a Tanaka y Park (1990), unidad 7 (Tanaka, H. y Park, R. (1990). Effect of lateral confining reinforcement on the ductile behaviour of reinforced concrete columns. Research Report 90-2, Department of Civil Engineering, University of Canterbury, Christchurch.). El prototipo no usa datos del ensayo (curvas, límites ni resultados), no comparó el preset con la publicación ni contrasta la corrida con el ensayo: no afirma que el motor reproduzca este espécimen.",
+    "La clase V se fija en 0, como en la JBDPA (colapso, sin capacidad residual), para que un piso con todas sus columnas en clase V dé R = 0, la banda «colapso» y la categoría D; el eta del ciclo hasta δu (0,026, energía elástica recuperable en la descarga) queda en detalle_por_clase solo como dato de comparación.",
+    "Sensibilidad a δu: con 1,5·δu, el eta de los ciclos de los que salen las clases I a IV de la tabla cambia hasta 0,149 (clase IV, con su ciclo ciclo_0091.717mm; Et con δu y con 1,5·δu, con la envolvente de la corrida (llega más allá de 1,5·δu); ver sensibilidad_delta_u). La tabla depende de la elección de δu.",
+    "La tabla no es coherente con los umbrales del control r_fuera_de_rango de las tablas v0-lab: 0,5 de Q en clase III y el resto sin daño: R < 0,8 no se cumple (R = 0,970); todo en clase III: R < 0,8 no se cumple (R = 0,941). Una ficha calculada con ella saldría con esa advertencia: los umbrales de coherencia y la tabla deben calibrarse juntos.",
+    "La correspondencia clase-ductilidad y el valor en el punto medio de cada intervalo son supuestos de laboratorio; la tabla no reemplaza a la JBDPA ni está calibrada para Colombia."
+  ]
+}

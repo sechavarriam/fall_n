@@ -1,0 +1,4057 @@
+{
+  "titulo": "Campaña de laboratorio pre-CaRe v0-lab",
+  "aviso": "PROTOTIPO DE LABORATORIO (pre-CaRe v0-lab): resultado de una prueba en entorno controlado con tablas no calibradas para Colombia. No usar para decisiones de ocupación.",
+  "generado_en": "2026-10-22T08:02:35+00:00",
+  "inicio_real": "2026-10-22T07:59:02+00:00",
+  "reloj": {
+    "tipo": "simulado",
+    "descripcion": "Cada ficha se calcula con el instante de recepción del envío en ODK Central (__system.submissionDate, hora de Colombia) y cada revisión con su propio instante; la cola de revisión y el tablero se evalúan en el instante de corte. Los tiempos de operación son de reloj real.",
+    "corte": "2026-10-21T18:00:00-05:00"
+  },
+  "entorno": {
+    "python": "3.12.10",
+    "sistema": "Windows 11",
+    "precare": "0.1.0-lab",
+    "protocolo": "v0-lab",
+    "tablas": "v0-lab",
+    "estado_tablas": "laboratorio",
+    "version_calibracion_id": 1,
+    "xelatex": "C:\\texlive\\2024\\bin\\windows\\xelatex.EXE",
+    "pdftotext": "C:\\Program Files\\Git\\mingw64\\bin\\pdftotext.EXE",
+    "git": "dd07d5f6eb42 (care/ con cambios sin confirmar)",
+    "casos": "C:/MyLibs/fall_n-precare/care/casos/laboratorio",
+    "esperados": true
+  },
+  "compilacion": {
+    "pdf": true,
+    "fallidas": [],
+    "sin_texto": [],
+    "segundos_por_pdf": 2.6485
+  },
+  "casos": [
+    {
+      "caso": "caso_01_a_por_r",
+      "archivo": "caso_01_a_por_r.json",
+      "aceptado": true,
+      "tiempos_s": {
+        "captura": 0.000679,
+        "replicas": 8.1e-05,
+        "motor": 0.000429,
+        "plataforma": 0.027618,
+        "ficha": 2.765978,
+        "informe": 2.611416,
+        "aviso": 1e-05,
+        "total": 5.40631
+      },
+      "inspeccion_id": "uuid:7e78ba39-090c-5cff-98cd-c787433f2eac",
+      "edificacion_id": "EDI-LAB-27001-0001",
+      "edificacion": "Caso de laboratorio 01: vivienda de dos pisos en pórtico (ficticia)",
+      "municipio": "Quibdó",
+      "municipio_divipola": "27001",
+      "departamento": "Chocó",
+      "uso": "vivienda",
+      "sistema": "portico_cr",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T08:20:00-05:00",
+      "zona": "pacifico_centro",
+      "nivel_replicas": "medio",
+      "fuente_nivel": "rj",
+      "probabilidad_replica": 0.2436833493749961,
+      "n_elementos": 17,
+      "r_min": 0.9125,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "ligero",
+      "categoria_r": "A",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria_evaluador": "A",
+      "causa": "R",
+      "prioridad_inicial": "baja",
+      "requiere_segundo_nivel": false,
+      "aviso_provisional": false,
+      "estado_inicial": "emitida",
+      "alertas": [
+        "q_por_defecto"
+      ],
+      "alertas_por_severidad": {
+        "informativa": 1,
+        "advertencia": 0,
+        "bloqueante": 0
+      },
+      "medida_inmediata": "",
+      "categoria_final": "A",
+      "prioridad_final": "baja",
+      "estado_final": "emitida",
+      "version_tablas": "v0-lab",
+      "huella_entrada": "51d891b926b6dbe09f3893fdcd82279c78cb21c24cfaee9a00e69090e7cd5937",
+      "ficha_id": 1,
+      "documentos": {
+        "ficha": {
+          "tex": "documentos/caso_01_a_por_r/ficha_uuid_7e78ba39-090c-5cff-98cd-c787433f2eac.tex",
+          "pdf": "documentos/caso_01_a_por_r/ficha_uuid_7e78ba39-090c-5cff-98cd-c787433f2eac.pdf",
+          "bytes_tex": 12303,
+          "bytes_pdf": 26196,
+          "paginas": 3,
+          "sha256_pdf": "af59d7e95c301c70d7dad4e83c88a7fa0e8ae1ff06eea52d3f72254f1a3089fd",
+          "documento_id": 1
+        },
+        "informe": {
+          "tex": "documentos/caso_01_a_por_r/informe_uuid_7e78ba39-090c-5cff-98cd-c787433f2eac.tex",
+          "pdf": "documentos/caso_01_a_por_r/informe_uuid_7e78ba39-090c-5cff-98cd-c787433f2eac.pdf",
+          "bytes_tex": 7124,
+          "bytes_pdf": 16855,
+          "paginas": 2,
+          "sha256_pdf": "5081801829fb1d4b64ab27b803cbeb3072485b43dd1b539d6541d728f44ce7d8",
+          "documento_id": 2
+        },
+        "aviso": null
+      },
+      "revision": null
+    },
+    {
+      "caso": "caso_02_b_por_r",
+      "archivo": "caso_02_b_por_r.json",
+      "aceptado": true,
+      "tiempos_s": {
+        "captura": 0.000529,
+        "replicas": 7.9e-05,
+        "motor": 0.000376,
+        "plataforma": 0.039118,
+        "ficha": 2.708682,
+        "informe": 2.543639,
+        "aviso": 2.5e-05,
+        "total": 5.292524
+      },
+      "inspeccion_id": "uuid:5efc23e3-545a-5c8f-be28-6c70a73460b6",
+      "edificacion_id": "EDI-LAB-52835-0002",
+      "edificacion": "Caso de laboratorio 02: local comercial de tres pisos (ficticio)",
+      "municipio": "San Andrés de Tumaco",
+      "municipio_divipola": "52835",
+      "departamento": "Nariño",
+      "uso": "comercio",
+      "sistema": "portico_cr",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T08:45:00-05:00",
+      "zona": "narino_costa",
+      "nivel_replicas": "bajo",
+      "fuente_nivel": "rj",
+      "probabilidad_replica": 0.03377718007038416,
+      "n_elementos": 16,
+      "r_min": 0.711111111111,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "moderado",
+      "categoria_r": "B",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria_evaluador": "B",
+      "causa": "R",
+      "prioridad_inicial": "baja",
+      "requiere_segundo_nivel": false,
+      "aviso_provisional": false,
+      "estado_inicial": "emitida",
+      "alertas": [
+        "q_por_defecto"
+      ],
+      "alertas_por_severidad": {
+        "informativa": 1,
+        "advertencia": 0,
+        "bloqueante": 0
+      },
+      "medida_inmediata": "",
+      "categoria_final": "B",
+      "prioridad_final": "baja",
+      "estado_final": "emitida",
+      "version_tablas": "v0-lab",
+      "huella_entrada": "7cfe3b08139e871884379cd1c87fd5f8508ca499e63f88229b9bd3eb8f2bdb6c",
+      "ficha_id": 2,
+      "documentos": {
+        "ficha": {
+          "tex": "documentos/caso_02_b_por_r/ficha_uuid_5efc23e3-545a-5c8f-be28-6c70a73460b6.tex",
+          "pdf": "documentos/caso_02_b_por_r/ficha_uuid_5efc23e3-545a-5c8f-be28-6c70a73460b6.pdf",
+          "bytes_tex": 12807,
+          "bytes_pdf": 26530,
+          "paginas": 3,
+          "sha256_pdf": "c3e0909fceacb3359dea218cdbe93a378524a090f71fa6151f02ab940d53c14f",
+          "documento_id": 3
+        },
+        "informe": {
+          "tex": "documentos/caso_02_b_por_r/informe_uuid_5efc23e3-545a-5c8f-be28-6c70a73460b6.tex",
+          "pdf": "documentos/caso_02_b_por_r/informe_uuid_5efc23e3-545a-5c8f-be28-6c70a73460b6.pdf",
+          "bytes_tex": 7518,
+          "bytes_pdf": 17058,
+          "paginas": 2,
+          "sha256_pdf": "509c95ddbd202a7fe6fb0391a9d8829194ff9a3bdd537201df0ecb53d420ac88",
+          "documento_id": 4
+        },
+        "aviso": null
+      },
+      "revision": null
+    },
+    {
+      "caso": "caso_03_c_por_r",
+      "archivo": "caso_03_c_por_r.json",
+      "aceptado": true,
+      "tiempos_s": {
+        "captura": 0.000486,
+        "replicas": 6.9e-05,
+        "motor": 0.000315,
+        "plataforma": 0.016141,
+        "ficha": 2.659656,
+        "informe": 2.557753,
+        "aviso": 2.615968,
+        "total": 7.85051
+      },
+      "inspeccion_id": "uuid:cdb77303-8a75-531d-8e1f-826e4ec965f0",
+      "edificacion_id": "EDI-LAB-52250-0003",
+      "edificacion": "Caso de laboratorio 03: vivienda de dos pisos con muros de concreto (ficticia)",
+      "municipio": "El Charco",
+      "municipio_divipola": "52250",
+      "departamento": "Nariño",
+      "uso": "vivienda",
+      "sistema": "muro_cr",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T09:05:00-05:00",
+      "zona": "narino_costa",
+      "nivel_replicas": "bajo",
+      "fuente_nivel": "rj",
+      "probabilidad_replica": 0.03377718007038416,
+      "n_elementos": 12,
+      "r_min": 0.4125,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "severo",
+      "categoria_r": "C",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria_evaluador": "C",
+      "causa": "R",
+      "prioridad_inicial": "media",
+      "requiere_segundo_nivel": true,
+      "aviso_provisional": true,
+      "estado_inicial": "en_revision",
+      "alertas": [],
+      "alertas_por_severidad": {
+        "informativa": 0,
+        "advertencia": 0,
+        "bloqueante": 0
+      },
+      "medida_inmediata": "",
+      "categoria_final": "C",
+      "prioridad_final": "media",
+      "estado_final": "emitida",
+      "version_tablas": "v0-lab",
+      "huella_entrada": "b439e09842cc4d4e98e596ed56bb9576b21af7d236294dde0bab712938993640",
+      "ficha_id": 3,
+      "documentos": {
+        "ficha": {
+          "tex": "documentos/caso_03_c_por_r/ficha_uuid_cdb77303-8a75-531d-8e1f-826e4ec965f0.tex",
+          "pdf": "documentos/caso_03_c_por_r/ficha_uuid_cdb77303-8a75-531d-8e1f-826e4ec965f0.pdf",
+          "bytes_tex": 12719,
+          "bytes_pdf": 26487,
+          "paginas": 3,
+          "sha256_pdf": "bf6aa013b4618b9e668514aef870ceffb8d39851ef44dbd1a320e5370f972799",
+          "documento_id": 5
+        },
+        "informe": {
+          "tex": "documentos/caso_03_c_por_r/informe_uuid_cdb77303-8a75-531d-8e1f-826e4ec965f0.tex",
+          "pdf": "documentos/caso_03_c_por_r/informe_uuid_cdb77303-8a75-531d-8e1f-826e4ec965f0.pdf",
+          "bytes_tex": 7953,
+          "bytes_pdf": 18324,
+          "paginas": 2,
+          "sha256_pdf": "d1fce27482a8814d6c4be7af8978c32ced50771256f7bcfa5c2b3506f79114ab",
+          "documento_id": 6
+        },
+        "aviso": {
+          "tex": "documentos/caso_03_c_por_r/aviso_uuid_cdb77303-8a75-531d-8e1f-826e4ec965f0.tex",
+          "pdf": "documentos/caso_03_c_por_r/aviso_uuid_cdb77303-8a75-531d-8e1f-826e4ec965f0.pdf",
+          "bytes_tex": 4669,
+          "bytes_pdf": 12652,
+          "paginas": 1,
+          "sha256_pdf": "ed682f90a0fc07ebfb487cacafc3b36787878501798e6064bcda436d541d5a00",
+          "documento_id": 7
+        }
+      },
+      "revision": {
+        "revisor_id": "REV-LAB-01",
+        "fecha": "2026-10-21T15:05:00-05:00",
+        "categoria_evaluador": "C",
+        "categoria_revisor": "C",
+        "categoria_final": "C",
+        "discrepancia": false,
+        "dentro_de_plazo": true,
+        "concepto": "Se revisaron las fotografías del muro del piso 1 en X: el daño de clase III es consistente con la ficha; se confirma la evacuación temporal y el apuntalamiento.",
+        "revisor_nombre": "Revisora de laboratorio 01 (ficticia)",
+        "revisor_rol": "revisor",
+        "revisor_matricula": "LAB-0101",
+        "revisor_entidad": "Laboratorio pre-CaRe",
+        "causa_final": "R",
+        "firma_revisor": false,
+        "alertas": [],
+        "revision_id": 7,
+        "prioridad_final": "media",
+        "documentos": {
+          "ficha": {
+            "tex": "documentos/caso_03_c_por_r/revisada/ficha_uuid_cdb77303-8a75-531d-8e1f-826e4ec965f0.tex",
+            "pdf": "documentos/caso_03_c_por_r/revisada/ficha_uuid_cdb77303-8a75-531d-8e1f-826e4ec965f0.pdf",
+            "bytes_tex": 13645,
+            "bytes_pdf": 26659,
+            "paginas": 3,
+            "sha256_pdf": "c1f8b58f74d124450c2a31a58f91d4f8f439f4e822842ce837e9bea54d90434d",
+            "documento_id": 68
+          },
+          "informe": {
+            "tex": "documentos/caso_03_c_por_r/revisada/informe_uuid_cdb77303-8a75-531d-8e1f-826e4ec965f0.tex",
+            "pdf": "documentos/caso_03_c_por_r/revisada/informe_uuid_cdb77303-8a75-531d-8e1f-826e4ec965f0.pdf",
+            "bytes_tex": 7484,
+            "bytes_pdf": 17031,
+            "paginas": 2,
+            "sha256_pdf": "f007a3a7815d737e87bed7f0e4a334bf310fd0b8f55830220e6be63263492442",
+            "documento_id": 69
+          },
+          "aviso": null
+        },
+        "tiempos_s": {
+          "concepto": 0.000113,
+          "plataforma": 0.01233,
+          "ficha": 2.684578,
+          "informe": 2.567289,
+          "aviso": 1e-05,
+          "total": 5.264359
+        }
+      }
+    },
+    {
+      "caso": "caso_04_d_por_r",
+      "archivo": "caso_04_d_por_r.json",
+      "aceptado": true,
+      "tiempos_s": {
+        "captura": 0.000581,
+        "replicas": 6.1e-05,
+        "motor": 0.000413,
+        "plataforma": 0.01594,
+        "ficha": 2.639732,
+        "informe": 2.562881,
+        "aviso": 2.661244,
+        "total": 7.880933
+      },
+      "inspeccion_id": "uuid:7a884860-b82f-5af3-98b1-b0c928b429b7",
+      "edificacion_id": "EDI-LAB-27361-0004",
+      "edificacion": "Caso de laboratorio 04: vivienda de dos pisos anterior a 1984 (ficticia)",
+      "municipio": "Istmina",
+      "municipio_divipola": "27361",
+      "departamento": "Chocó",
+      "uso": "vivienda",
+      "sistema": "portico_cr",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T09:30:00-05:00",
+      "zona": "pacifico_centro",
+      "nivel_replicas": "medio",
+      "fuente_nivel": "rj",
+      "probabilidad_replica": 0.2436833493749961,
+      "n_elementos": 20,
+      "r_min": 0.39,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "severo",
+      "categoria_r": "D",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria_evaluador": "D",
+      "causa": "R",
+      "prioridad_inicial": "alta",
+      "requiere_segundo_nivel": true,
+      "aviso_provisional": true,
+      "estado_inicial": "en_revision",
+      "alertas": [
+        "q_por_defecto"
+      ],
+      "alertas_por_severidad": {
+        "informativa": 1,
+        "advertencia": 0,
+        "bloqueante": 0
+      },
+      "medida_inmediata": "",
+      "categoria_final": "D",
+      "prioridad_final": "alta",
+      "estado_final": "emitida",
+      "version_tablas": "v0-lab",
+      "huella_entrada": "5cab94bd1331c0e8b153bdc286616ac0370864e372781c6aedd541582e28a83d",
+      "ficha_id": 4,
+      "documentos": {
+        "ficha": {
+          "tex": "documentos/caso_04_d_por_r/ficha_uuid_7a884860-b82f-5af3-98b1-b0c928b429b7.tex",
+          "pdf": "documentos/caso_04_d_por_r/ficha_uuid_7a884860-b82f-5af3-98b1-b0c928b429b7.pdf",
+          "bytes_tex": 13219,
+          "bytes_pdf": 27065,
+          "paginas": 3,
+          "sha256_pdf": "259ecebd90f1d2ca52d360856bb40aa9fcc9cd07534f9d8a0a5b81569084b44d",
+          "documento_id": 8
+        },
+        "informe": {
+          "tex": "documentos/caso_04_d_por_r/informe_uuid_7a884860-b82f-5af3-98b1-b0c928b429b7.tex",
+          "pdf": "documentos/caso_04_d_por_r/informe_uuid_7a884860-b82f-5af3-98b1-b0c928b429b7.pdf",
+          "bytes_tex": 7972,
+          "bytes_pdf": 18463,
+          "paginas": 2,
+          "sha256_pdf": "05bfcf3e67c7331391f70d7c514dd0f2cdb77a206924cdff2a9f3fd26326cf99",
+          "documento_id": 9
+        },
+        "aviso": {
+          "tex": "documentos/caso_04_d_por_r/aviso_uuid_7a884860-b82f-5af3-98b1-b0c928b429b7.tex",
+          "pdf": "documentos/caso_04_d_por_r/aviso_uuid_7a884860-b82f-5af3-98b1-b0c928b429b7.pdf",
+          "bytes_tex": 4632,
+          "bytes_pdf": 12454,
+          "paginas": 1,
+          "sha256_pdf": "ab2d39ec0d68d288840d66d1a8b7273ad2639b49fa3a519334d7c5fe77f189df",
+          "documento_id": 10
+        }
+      },
+      "revision": {
+        "revisor_id": "REV-LAB-01",
+        "fecha": "2026-10-21T13:30:00-05:00",
+        "categoria_evaluador": "D",
+        "categoria_revisor": "D",
+        "categoria_final": "D",
+        "discrepancia": false,
+        "dentro_de_plazo": true,
+        "concepto": "Columnas frágiles con daño de clase III y IV en el piso 1: se confirma la categoría D y el aislamiento.",
+        "revisor_nombre": "Revisora de laboratorio 01 (ficticia)",
+        "revisor_rol": "revisor",
+        "revisor_matricula": "LAB-0101",
+        "revisor_entidad": "Laboratorio pre-CaRe",
+        "causa_final": "R",
+        "firma_revisor": false,
+        "alertas": [
+          {
+            "codigo": "q_por_defecto",
+            "severidad": "informativa",
+            "resolucion": "Informativa: describe la procedencia de los datos y queda registrada; en v0-lab no lleva la ficha a revisión de segundo nivel (convención de laboratorio pendiente de decisión del equipo)."
+          }
+        ],
+        "revision_id": 3,
+        "prioridad_final": "alta",
+        "documentos": {
+          "ficha": {
+            "tex": "documentos/caso_04_d_por_r/revisada/ficha_uuid_7a884860-b82f-5af3-98b1-b0c928b429b7.tex",
+            "pdf": "documentos/caso_04_d_por_r/revisada/ficha_uuid_7a884860-b82f-5af3-98b1-b0c928b429b7.pdf",
+            "bytes_tex": 14381,
+            "bytes_pdf": 28725,
+            "paginas": 4,
+            "sha256_pdf": "62a27bec0c3d9ccc627acb8158a6992b1015977f624596e50a25397af1e8a6e5",
+            "documento_id": 60
+          },
+          "informe": {
+            "tex": "documentos/caso_04_d_por_r/revisada/informe_uuid_7a884860-b82f-5af3-98b1-b0c928b429b7.tex",
+            "pdf": "documentos/caso_04_d_por_r/revisada/informe_uuid_7a884860-b82f-5af3-98b1-b0c928b429b7.pdf",
+            "bytes_tex": 7503,
+            "bytes_pdf": 17026,
+            "paginas": 2,
+            "sha256_pdf": "0377c38843e32d91bf6e22ac98d1e19aea896f9e1647c9fcd2a137a359de7d79",
+            "documento_id": 61
+          },
+          "aviso": null
+        },
+        "tiempos_s": {
+          "concepto": 0.000137,
+          "plataforma": 0.011776,
+          "ficha": 2.650795,
+          "informe": 2.636386,
+          "aviso": 1e-05,
+          "total": 5.29914
+        }
+      }
+    },
+    {
+      "caso": "caso_05_esencial_escalado",
+      "archivo": "caso_05_esencial_escalado.json",
+      "aceptado": true,
+      "tiempos_s": {
+        "captura": 0.000584,
+        "replicas": 6.4e-05,
+        "motor": 0.000394,
+        "plataforma": 0.026887,
+        "ficha": 2.717568,
+        "informe": 2.611074,
+        "aviso": 2.491753,
+        "total": 7.848414
+      },
+      "inspeccion_id": "uuid:a6403b01-d9fb-5383-99a4-aa8c0cec60c4",
+      "edificacion_id": "EDI-LAB-27660-0005",
+      "edificacion": "Caso de laboratorio 05: centro de salud de dos pisos (ficticio)",
+      "municipio": "San José del Palmar",
+      "municipio_divipola": "27660",
+      "departamento": "Chocó",
+      "uso": "salud",
+      "sistema": "portico_cr",
+      "fecha": "2026-08-20",
+      "calculado_en": "2026-08-20T10:30:00-05:00",
+      "zona": "pacifico_centro",
+      "nivel_replicas": "alto",
+      "fuente_nivel": "rj",
+      "probabilidad_replica": 0.712508062006591,
+      "n_elementos": 16,
+      "r_min": 0.9125,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "ligero",
+      "categoria_r": "C",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria_evaluador": "C",
+      "causa": "R",
+      "prioridad_inicial": "alta",
+      "requiere_segundo_nivel": true,
+      "aviso_provisional": true,
+      "estado_inicial": "en_revision",
+      "alertas": [
+        "q_por_defecto"
+      ],
+      "alertas_por_severidad": {
+        "informativa": 1,
+        "advertencia": 0,
+        "bloqueante": 0
+      },
+      "medida_inmediata": "",
+      "categoria_final": "C",
+      "prioridad_final": "alta",
+      "estado_final": "emitida",
+      "version_tablas": "v0-lab",
+      "huella_entrada": "762150db867be967d92cbbe903d970daf1cb264fc43950ece1a104f366073db4",
+      "ficha_id": 5,
+      "documentos": {
+        "ficha": {
+          "tex": "documentos/caso_05_esencial_escalado/ficha_uuid_a6403b01-d9fb-5383-99a4-aa8c0cec60c4.tex",
+          "pdf": "documentos/caso_05_esencial_escalado/ficha_uuid_a6403b01-d9fb-5383-99a4-aa8c0cec60c4.pdf",
+          "bytes_tex": 12913,
+          "bytes_pdf": 27093,
+          "paginas": 3,
+          "sha256_pdf": "227d95d9ae497a9ccdbe14d98b43d695c915d3d5973f28aa95bdcbeaaf6a1450",
+          "documento_id": 11
+        },
+        "informe": {
+          "tex": "documentos/caso_05_esencial_escalado/informe_uuid_a6403b01-d9fb-5383-99a4-aa8c0cec60c4.tex",
+          "pdf": "documentos/caso_05_esencial_escalado/informe_uuid_a6403b01-d9fb-5383-99a4-aa8c0cec60c4.pdf",
+          "bytes_tex": 7949,
+          "bytes_pdf": 18639,
+          "paginas": 2,
+          "sha256_pdf": "c56315b69b9fa67bb2d4872928666db9950d89105ff8c33c0a4d826b0417d6ab",
+          "documento_id": 12
+        },
+        "aviso": {
+          "tex": "documentos/caso_05_esencial_escalado/aviso_uuid_a6403b01-d9fb-5383-99a4-aa8c0cec60c4.tex",
+          "pdf": "documentos/caso_05_esencial_escalado/aviso_uuid_a6403b01-d9fb-5383-99a4-aa8c0cec60c4.pdf",
+          "bytes_tex": 4662,
+          "bytes_pdf": 12660,
+          "paginas": 1,
+          "sha256_pdf": "bdde7f2d6f60cecf2094d6f8b0d7ed6f3f113d8f2de4e84ec2f4d50b643df222",
+          "documento_id": 13
+        }
+      },
+      "revision": {
+        "revisor_id": "REV-LAB-02",
+        "fecha": "2026-08-20T16:00:00-05:00",
+        "categoria_evaluador": "C",
+        "categoria_revisor": "C",
+        "categoria_final": "C",
+        "discrepancia": false,
+        "dentro_de_plazo": true,
+        "concepto": "Centro de salud con nivel de réplicas alto: se confirma la evacuación temporal mientras se hace el estudio detallado.",
+        "revisor_nombre": "Revisor de laboratorio 02 (ficticio)",
+        "revisor_rol": "revisor",
+        "revisor_matricula": "LAB-0102",
+        "revisor_entidad": "Laboratorio pre-CaRe",
+        "causa_final": "R",
+        "firma_revisor": false,
+        "alertas": [
+          {
+            "codigo": "q_por_defecto",
+            "severidad": "informativa",
+            "resolucion": "Informativa: describe la procedencia de los datos y queda registrada; en v0-lab no lleva la ficha a revisión de segundo nivel (convención de laboratorio pendiente de decisión del equipo)."
+          }
+        ],
+        "revision_id": 1,
+        "prioridad_final": "alta",
+        "documentos": {
+          "ficha": {
+            "tex": "documentos/caso_05_esencial_escalado/revisada/ficha_uuid_a6403b01-d9fb-5383-99a4-aa8c0cec60c4.tex",
+            "pdf": "documentos/caso_05_esencial_escalado/revisada/ficha_uuid_a6403b01-d9fb-5383-99a4-aa8c0cec60c4.pdf",
+            "bytes_tex": 14113,
+            "bytes_pdf": 27528,
+            "paginas": 3,
+            "sha256_pdf": "7cb9789891df52cb356656eab9f0627f5fe765234c8f56b3774d79881e905d7e",
+            "documento_id": 56
+          },
+          "informe": {
+            "tex": "documentos/caso_05_esencial_escalado/revisada/informe_uuid_a6403b01-d9fb-5383-99a4-aa8c0cec60c4.tex",
+            "pdf": "documentos/caso_05_esencial_escalado/revisada/informe_uuid_a6403b01-d9fb-5383-99a4-aa8c0cec60c4.pdf",
+            "bytes_tex": 7478,
+            "bytes_pdf": 17149,
+            "paginas": 2,
+            "sha256_pdf": "4805d7bc68f6550fc7ad5801ae21df3a8aec8f01899549cbd8466091b01444bd",
+            "documento_id": 57
+          },
+          "aviso": null
+        },
+        "tiempos_s": {
+          "concepto": 0.000291,
+          "plataforma": 0.011916,
+          "ficha": 2.721932,
+          "informe": 2.627069,
+          "aviso": 1e-05,
+          "total": 5.361282
+        }
+      }
+    },
+    {
+      "caso": "caso_06_caida_aislable",
+      "archivo": "caso_06_caida_aislable.json",
+      "aceptado": true,
+      "tiempos_s": {
+        "captura": 0.000556,
+        "replicas": 6.2e-05,
+        "motor": 0.000358,
+        "plataforma": 0.016863,
+        "ficha": 2.847497,
+        "informe": 2.606255,
+        "aviso": 9e-06,
+        "total": 5.471688
+      },
+      "inspeccion_id": "uuid:5f8e46f5-d454-5614-9904-a3366efa19c8",
+      "edificacion_id": "EDI-LAB-52079-0006",
+      "edificacion": "Caso de laboratorio 06: local comercial de dos pisos con antepecho suelto (ficticio)",
+      "municipio": "Barbacoas",
+      "municipio_divipola": "52079",
+      "departamento": "Nariño",
+      "uso": "comercio",
+      "sistema": "portico_cr",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T10:00:00-05:00",
+      "zona": "narino_costa",
+      "nivel_replicas": "bajo",
+      "fuente_nivel": "rj",
+      "probabilidad_replica": 0.03377718007038416,
+      "n_elementos": 16,
+      "r_min": 0.975,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "leve",
+      "categoria_r": "A",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": "B",
+      "categoria_evaluador": "B",
+      "causa": "no_estructural",
+      "prioridad_inicial": "baja",
+      "requiere_segundo_nivel": false,
+      "aviso_provisional": false,
+      "estado_inicial": "emitida",
+      "alertas": [
+        "q_por_defecto"
+      ],
+      "alertas_por_severidad": {
+        "informativa": 1,
+        "advertencia": 0,
+        "bloqueante": 0
+      },
+      "medida_inmediata": "Aislar el área de caída con barreras y señalización, mantener libres las salidas y retirar o fijar los elementos que pueden caer. Medida registrada por el evaluador: Retirar el antepecho suelto de la fachada principal y acordonar el andén hasta retirarlo. Aplicada y verificada la medida, la categoría vuelve a A (Ocupación normal); la vuelta no es automática: se verifica y se cierra en la plataforma.",
+      "categoria_final": "B",
+      "prioridad_final": "baja",
+      "estado_final": "emitida",
+      "version_tablas": "v0-lab",
+      "huella_entrada": "98e3d53ded7faa4524a22857bdc87f1d543674dde45e80337f15f6d3eb65c160",
+      "ficha_id": 6,
+      "documentos": {
+        "ficha": {
+          "tex": "documentos/caso_06_caida_aislable/ficha_uuid_5f8e46f5-d454-5614-9904-a3366efa19c8.tex",
+          "pdf": "documentos/caso_06_caida_aislable/ficha_uuid_5f8e46f5-d454-5614-9904-a3366efa19c8.pdf",
+          "bytes_tex": 13223,
+          "bytes_pdf": 26823,
+          "paginas": 3,
+          "sha256_pdf": "e235d8331fea34a08ef4e866033e1e87bdb8e3ddb0ddbf3fcc1e0fb0478c6691",
+          "documento_id": 14
+        },
+        "informe": {
+          "tex": "documentos/caso_06_caida_aislable/informe_uuid_5f8e46f5-d454-5614-9904-a3366efa19c8.tex",
+          "pdf": "documentos/caso_06_caida_aislable/informe_uuid_5f8e46f5-d454-5614-9904-a3366efa19c8.pdf",
+          "bytes_tex": 8185,
+          "bytes_pdf": 17704,
+          "paginas": 2,
+          "sha256_pdf": "95d20a4a180d878e4138e79d602a8ba063df1becdf9fdbf8edd5c24ba0c75454",
+          "documento_id": 15
+        },
+        "aviso": null
+      },
+      "revision": null
+    },
+    {
+      "caso": "caso_07_caida_no_aislable",
+      "archivo": "caso_07_caida_no_aislable.json",
+      "aceptado": true,
+      "tiempos_s": {
+        "captura": 0.000536,
+        "replicas": 6e-05,
+        "motor": 0.000302,
+        "plataforma": 0.016211,
+        "ficha": 2.710402,
+        "informe": 2.629497,
+        "aviso": 2.636037,
+        "total": 7.993148
+      },
+      "inspeccion_id": "uuid:839ba742-359d-5e93-9271-c5a515e31a39",
+      "edificacion_id": "EDI-LAB-27001-0007",
+      "edificacion": "Caso de laboratorio 07: sede educativa de un piso con cielo raso desprendido (ficticia)",
+      "municipio": "Quibdó",
+      "municipio_divipola": "27001",
+      "departamento": "Chocó",
+      "uso": "educativa",
+      "sistema": "portico_cr",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T10:20:00-05:00",
+      "zona": "pacifico_centro",
+      "nivel_replicas": "medio",
+      "fuente_nivel": "rj",
+      "probabilidad_replica": 0.2436833493749961,
+      "n_elementos": 8,
+      "r_min": 0.975,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "leve",
+      "categoria_r": "A",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": "C",
+      "categoria_evaluador": "C",
+      "causa": "no_estructural",
+      "prioridad_inicial": "alta",
+      "requiere_segundo_nivel": true,
+      "aviso_provisional": true,
+      "estado_inicial": "en_revision",
+      "alertas": [
+        "q_por_defecto"
+      ],
+      "alertas_por_severidad": {
+        "informativa": 1,
+        "advertencia": 0,
+        "bloqueante": 0
+      },
+      "medida_inmediata": "Retirar o fijar los elementos que pueden caer antes de volver a ocupar. Reparar o retirar los elementos no estructurales con daño severo. Restablecer los servicios básicos (agua, energía y saneamiento). Medida registrada por el evaluador: Retirar el cielo raso desprendido de las aulas y bajar el tanque elevado suelto antes de reabrir la sede. Aplicada y verificada la medida, la categoría vuelve a A (Ocupación normal); la vuelta no es automática: se verifica y se cierra en la plataforma.",
+      "categoria_final": "C",
+      "prioridad_final": "alta",
+      "estado_final": "emitida",
+      "version_tablas": "v0-lab",
+      "huella_entrada": "d698548fdff3d67f730634f84720e94287406de9ccd17cb6214f965d6ac8035c",
+      "ficha_id": 7,
+      "documentos": {
+        "ficha": {
+          "tex": "documentos/caso_07_caida_no_aislable/ficha_uuid_839ba742-359d-5e93-9271-c5a515e31a39.tex",
+          "pdf": "documentos/caso_07_caida_no_aislable/ficha_uuid_839ba742-359d-5e93-9271-c5a515e31a39.pdf",
+          "bytes_tex": 13738,
+          "bytes_pdf": 27458,
+          "paginas": 3,
+          "sha256_pdf": "0be64da2feb6a9b5fc697c2de04742f6c243d15275e33623fcfc3edf7031e851",
+          "documento_id": 16
+        },
+        "informe": {
+          "tex": "documentos/caso_07_caida_no_aislable/informe_uuid_839ba742-359d-5e93-9271-c5a515e31a39.tex",
+          "pdf": "documentos/caso_07_caida_no_aislable/informe_uuid_839ba742-359d-5e93-9271-c5a515e31a39.pdf",
+          "bytes_tex": 8630,
+          "bytes_pdf": 18855,
+          "paginas": 2,
+          "sha256_pdf": "5aac8409695876871cb5c1545d997649e1c1eef75882eb1db8055398cc7d0786",
+          "documento_id": 17
+        },
+        "aviso": {
+          "tex": "documentos/caso_07_caida_no_aislable/aviso_uuid_839ba742-359d-5e93-9271-c5a515e31a39.tex",
+          "pdf": "documentos/caso_07_caida_no_aislable/aviso_uuid_839ba742-359d-5e93-9271-c5a515e31a39.pdf",
+          "bytes_tex": 5204,
+          "bytes_pdf": 13638,
+          "paginas": 1,
+          "sha256_pdf": "afcab5f9bc17bd0deda8ff4126fc5297fa25a2413993f1dfbc491274b03b00d7",
+          "documento_id": 18
+        }
+      },
+      "revision": {
+        "revisor_id": "REV-LAB-02",
+        "fecha": "2026-10-21T13:20:00-05:00",
+        "categoria_evaluador": "C",
+        "categoria_revisor": "C",
+        "categoria_final": "C",
+        "discrepancia": false,
+        "dentro_de_plazo": true,
+        "concepto": "El cielo raso desprendido y el tanque suelto no pueden aislarse sin cerrar las aulas: se confirma C con la medida inmediata.",
+        "revisor_nombre": "Revisor de laboratorio 02 (ficticio)",
+        "revisor_rol": "revisor",
+        "revisor_matricula": "LAB-0102",
+        "revisor_entidad": "Laboratorio pre-CaRe",
+        "causa_final": "no_estructural",
+        "firma_revisor": false,
+        "alertas": [
+          {
+            "codigo": "q_por_defecto",
+            "severidad": "informativa",
+            "resolucion": "Informativa: describe la procedencia de los datos y queda registrada; en v0-lab no lleva la ficha a revisión de segundo nivel (convención de laboratorio pendiente de decisión del equipo)."
+          }
+        ],
+        "revision_id": 2,
+        "prioridad_final": "alta",
+        "documentos": {
+          "ficha": {
+            "tex": "documentos/caso_07_caida_no_aislable/revisada/ficha_uuid_839ba742-359d-5e93-9271-c5a515e31a39.tex",
+            "pdf": "documentos/caso_07_caida_no_aislable/revisada/ficha_uuid_839ba742-359d-5e93-9271-c5a515e31a39.pdf",
+            "bytes_tex": 14943,
+            "bytes_pdf": 29126,
+            "paginas": 4,
+            "sha256_pdf": "0bf175312375ea813d37bd4544ca7b19a5550f07fb34ead86320fc51cd6b85ca",
+            "documento_id": 58
+          },
+          "informe": {
+            "tex": "documentos/caso_07_caida_no_aislable/revisada/informe_uuid_839ba742-359d-5e93-9271-c5a515e31a39.tex",
+            "pdf": "documentos/caso_07_caida_no_aislable/revisada/informe_uuid_839ba742-359d-5e93-9271-c5a515e31a39.pdf",
+            "bytes_tex": 8160,
+            "bytes_pdf": 17711,
+            "paginas": 2,
+            "sha256_pdf": "cf904ae1c086cf033920b49737f191ebea524af3b6c70257c96f685346f7f56c",
+            "documento_id": 59
+          },
+          "aviso": null
+        },
+        "tiempos_s": {
+          "concepto": 0.000136,
+          "plataforma": 0.012945,
+          "ficha": 2.77971,
+          "informe": 2.647746,
+          "aviso": 8e-06,
+          "total": 5.440607
+        }
+      }
+    },
+    {
+      "caso": "caso_08_gas",
+      "archivo": "caso_08_gas.json",
+      "aceptado": true,
+      "tiempos_s": {
+        "captura": 0.000528,
+        "replicas": 6.1e-05,
+        "motor": 0.000282,
+        "plataforma": 0.016479,
+        "ficha": 2.648586,
+        "informe": 2.544511,
+        "aviso": 2.550965,
+        "total": 7.761517
+      },
+      "inspeccion_id": "uuid:65c689f2-fdc2-5056-86d9-f787d74b9e3d",
+      "edificacion_id": "EDI-LAB-52250-0008",
+      "edificacion": "Caso de laboratorio 08: vivienda de un piso con fuga de gas (ficticia)",
+      "municipio": "El Charco",
+      "municipio_divipola": "52250",
+      "departamento": "Nariño",
+      "uso": "vivienda",
+      "sistema": "portico_cr",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T10:40:00-05:00",
+      "zona": "narino_costa",
+      "nivel_replicas": "bajo",
+      "fuente_nivel": "rj",
+      "probabilidad_replica": 0.03377718007038416,
+      "n_elementos": 8,
+      "r_min": 0.9875,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "leve",
+      "categoria_r": "A",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": "C",
+      "categoria_evaluador": "C",
+      "causa": "no_estructural",
+      "prioridad_inicial": "media",
+      "requiere_segundo_nivel": true,
+      "aviso_provisional": true,
+      "estado_inicial": "en_revision",
+      "alertas": [
+        "q_por_defecto"
+      ],
+      "alertas_por_severidad": {
+        "informativa": 1,
+        "advertencia": 0,
+        "bloqueante": 0
+      },
+      "medida_inmediata": "Cortar el servicio de gas o de energía antes de ocupar y restablecerlo solo después de la revisión de la empresa que presta el servicio. Restablecer los servicios básicos (agua, energía y saneamiento). Medida registrada por el evaluador: Cerrar la válvula del cilindro de gas y sacarlo de la cocina hasta la revisión de la empresa de gas. Aplicada y verificada la medida, la categoría vuelve a A (Ocupación normal); la vuelta no es automática: se verifica y se cierra en la plataforma.",
+      "categoria_final": "C",
+      "prioridad_final": "media",
+      "estado_final": "emitida",
+      "version_tablas": "v0-lab",
+      "huella_entrada": "7c85f1db9878797a8abb5396c89cfd5167f0c39d5069a257b68fbc9aed365139",
+      "ficha_id": 8,
+      "documentos": {
+        "ficha": {
+          "tex": "documentos/caso_08_gas/ficha_uuid_65c689f2-fdc2-5056-86d9-f787d74b9e3d.tex",
+          "pdf": "documentos/caso_08_gas/ficha_uuid_65c689f2-fdc2-5056-86d9-f787d74b9e3d.pdf",
+          "bytes_tex": 13325,
+          "bytes_pdf": 27252,
+          "paginas": 3,
+          "sha256_pdf": "9d98aecef7ef2c9735bb8a31b646770fd057e6990dab419383a58056497b9a82",
+          "documento_id": 19
+        },
+        "informe": {
+          "tex": "documentos/caso_08_gas/informe_uuid_65c689f2-fdc2-5056-86d9-f787d74b9e3d.tex",
+          "pdf": "documentos/caso_08_gas/informe_uuid_65c689f2-fdc2-5056-86d9-f787d74b9e3d.pdf",
+          "bytes_tex": 8695,
+          "bytes_pdf": 18881,
+          "paginas": 2,
+          "sha256_pdf": "4609fc84423166dfd32a9c2ffff9cc5ec9d892f9b8e29e2cd6d6be19386af6cc",
+          "documento_id": 20
+        },
+        "aviso": {
+          "tex": "documentos/caso_08_gas/aviso_uuid_65c689f2-fdc2-5056-86d9-f787d74b9e3d.tex",
+          "pdf": "documentos/caso_08_gas/aviso_uuid_65c689f2-fdc2-5056-86d9-f787d74b9e3d.pdf",
+          "bytes_tex": 5187,
+          "bytes_pdf": 13486,
+          "paginas": 1,
+          "sha256_pdf": "d174ae0e76d8f1e6a6af564573aa60f4f7dc6a010a110e32dfd90c0c08056ea2",
+          "documento_id": 21
+        }
+      },
+      "revision": {
+        "revisor_id": "REV-LAB-01",
+        "fecha": "2026-10-21T14:40:00-05:00",
+        "categoria_evaluador": "C",
+        "categoria_revisor": "B",
+        "categoria_final": "C",
+        "discrepancia": true,
+        "dentro_de_plazo": true,
+        "concepto": "El cilindro ya se retiró de la cocina; el revisor propone uso restringido hasta la revisión de la empresa de gas.",
+        "revisor_nombre": "Revisora de laboratorio 01 (ficticia)",
+        "revisor_rol": "revisor",
+        "revisor_matricula": "LAB-0101",
+        "revisor_entidad": "Laboratorio pre-CaRe",
+        "causa_final": "no_estructural",
+        "firma_revisor": false,
+        "alertas": [
+          {
+            "codigo": "q_por_defecto",
+            "severidad": "informativa",
+            "resolucion": "Informativa: describe la procedencia de los datos y queda registrada; en v0-lab no lleva la ficha a revisión de segundo nivel (convención de laboratorio pendiente de decisión del equipo)."
+          }
+        ],
+        "revision_id": 4,
+        "prioridad_final": "media",
+        "documentos": {
+          "ficha": {
+            "tex": "documentos/caso_08_gas/revisada/ficha_uuid_65c689f2-fdc2-5056-86d9-f787d74b9e3d.tex",
+            "pdf": "documentos/caso_08_gas/revisada/ficha_uuid_65c689f2-fdc2-5056-86d9-f787d74b9e3d.pdf",
+            "bytes_tex": 14525,
+            "bytes_pdf": 27759,
+            "paginas": 3,
+            "sha256_pdf": "0dd5c900ac38356d69e70ba67c11d69eda7ad7dd6f4a9a979b494856a72fbf2d",
+            "documento_id": 62
+          },
+          "informe": {
+            "tex": "documentos/caso_08_gas/revisada/informe_uuid_65c689f2-fdc2-5056-86d9-f787d74b9e3d.tex",
+            "pdf": "documentos/caso_08_gas/revisada/informe_uuid_65c689f2-fdc2-5056-86d9-f787d74b9e3d.pdf",
+            "bytes_tex": 8226,
+            "bytes_pdf": 17761,
+            "paginas": 2,
+            "sha256_pdf": "60f04879cb57e2ef4b80425e591b2e5f9b6156f042819db2db18f7aff49ee07d",
+            "documento_id": 63
+          },
+          "aviso": null
+        },
+        "tiempos_s": {
+          "concepto": 0.000113,
+          "plataforma": 0.01286,
+          "ficha": 2.706583,
+          "informe": 2.767572,
+          "aviso": 1.1e-05,
+          "total": 5.487176
+        }
+      }
+    },
+    {
+      "caso": "caso_09_inclinacion_r_alto",
+      "archivo": "caso_09_inclinacion_r_alto.json",
+      "aceptado": true,
+      "tiempos_s": {
+        "captura": 0.000565,
+        "replicas": 6.1e-05,
+        "motor": 0.000368,
+        "plataforma": 0.016107,
+        "ficha": 2.627085,
+        "informe": 2.618674,
+        "aviso": 2.518153,
+        "total": 7.781105
+      },
+      "inspeccion_id": "uuid:99fb971c-6fdf-52c1-aa15-44da4334082d",
+      "edificacion_id": "EDI-LAB-27361-0009",
+      "edificacion": "Caso de laboratorio 09: edificio comercial de cuatro pisos inclinado (ficticio)",
+      "municipio": "Istmina",
+      "municipio_divipola": "27361",
+      "departamento": "Chocó",
+      "uso": "comercio",
+      "sistema": "portico_cr",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T11:00:00-05:00",
+      "zona": "pacifico_centro",
+      "nivel_replicas": "medio",
+      "fuente_nivel": "rj",
+      "probabilidad_replica": 0.2436833493749961,
+      "n_elementos": 16,
+      "r_min": 0.975,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "leve",
+      "categoria_r": "A",
+      "categoria_prevalentes": "C",
+      "categoria_no_estructural": null,
+      "categoria_evaluador": "C",
+      "causa": "prevalente",
+      "prioridad_inicial": "media",
+      "requiere_segundo_nivel": true,
+      "aviso_provisional": true,
+      "estado_inicial": "en_revision",
+      "alertas": [
+        "q_por_defecto"
+      ],
+      "alertas_por_severidad": {
+        "informativa": 1,
+        "advertencia": 0,
+        "bloqueante": 0
+      },
+      "medida_inmediata": "",
+      "categoria_final": "D",
+      "prioridad_final": "alta",
+      "estado_final": "emitida",
+      "version_tablas": "v0-lab",
+      "huella_entrada": "4b1041266d1e2de4cd95f09038b9775ab1f042a5b0c06376712abdc1325330b8",
+      "ficha_id": 9,
+      "documentos": {
+        "ficha": {
+          "tex": "documentos/caso_09_inclinacion_r_alto/ficha_uuid_99fb971c-6fdf-52c1-aa15-44da4334082d.tex",
+          "pdf": "documentos/caso_09_inclinacion_r_alto/ficha_uuid_99fb971c-6fdf-52c1-aa15-44da4334082d.pdf",
+          "bytes_tex": 13235,
+          "bytes_pdf": 27325,
+          "paginas": 3,
+          "sha256_pdf": "deead931a1567d2152a48d7a2de6e6bcb8b4287747bd715d3a9d063b33b6edf2",
+          "documento_id": 22
+        },
+        "informe": {
+          "tex": "documentos/caso_09_inclinacion_r_alto/informe_uuid_99fb971c-6fdf-52c1-aa15-44da4334082d.tex",
+          "pdf": "documentos/caso_09_inclinacion_r_alto/informe_uuid_99fb971c-6fdf-52c1-aa15-44da4334082d.pdf",
+          "bytes_tex": 7751,
+          "bytes_pdf": 18210,
+          "paginas": 2,
+          "sha256_pdf": "394a16d19b7cd43e9fca00079176ba967384de6410dd97174c344193c02beae8",
+          "documento_id": 23
+        },
+        "aviso": {
+          "tex": "documentos/caso_09_inclinacion_r_alto/aviso_uuid_99fb971c-6fdf-52c1-aa15-44da4334082d.tex",
+          "pdf": "documentos/caso_09_inclinacion_r_alto/aviso_uuid_99fb971c-6fdf-52c1-aa15-44da4334082d.pdf",
+          "bytes_tex": 4667,
+          "bytes_pdf": 12624,
+          "paginas": 1,
+          "sha256_pdf": "a246e66ef4c5215e1cb10d18dba63b5f4719f2e82d1bdd817e4c377fc3ffcdde",
+          "documento_id": 24
+        }
+      },
+      "revision": {
+        "revisor_id": "REV-LAB-02",
+        "fecha": "2026-10-21T15:00:00-05:00",
+        "categoria_evaluador": "C",
+        "categoria_revisor": "D",
+        "categoria_final": "D",
+        "discrepancia": true,
+        "dentro_de_plazo": true,
+        "concepto": "La inclinación medida en la revisión es mayor que la registrada en la inspección: no ocupar.",
+        "revisor_nombre": "Revisor de laboratorio 02 (ficticio)",
+        "revisor_rol": "revisor",
+        "revisor_matricula": "LAB-0102",
+        "revisor_entidad": "Laboratorio pre-CaRe",
+        "causa_final": "revision_segundo_nivel",
+        "firma_revisor": false,
+        "alertas": [
+          {
+            "codigo": "q_por_defecto",
+            "severidad": "informativa",
+            "resolucion": "Informativa: describe la procedencia de los datos y queda registrada; en v0-lab no lleva la ficha a revisión de segundo nivel (convención de laboratorio pendiente de decisión del equipo)."
+          }
+        ],
+        "revision_id": 6,
+        "prioridad_final": "alta",
+        "documentos": {
+          "ficha": {
+            "tex": "documentos/caso_09_inclinacion_r_alto/revisada/ficha_uuid_99fb971c-6fdf-52c1-aa15-44da4334082d.tex",
+            "pdf": "documentos/caso_09_inclinacion_r_alto/revisada/ficha_uuid_99fb971c-6fdf-52c1-aa15-44da4334082d.pdf",
+            "bytes_tex": 14321,
+            "bytes_pdf": 27669,
+            "paginas": 3,
+            "sha256_pdf": "fdbe50e7c6657e5aeefcc3ae0ac69c762b209c34732b9f26789ef395113db5b6",
+            "documento_id": 66
+          },
+          "informe": {
+            "tex": "documentos/caso_09_inclinacion_r_alto/revisada/informe_uuid_99fb971c-6fdf-52c1-aa15-44da4334082d.tex",
+            "pdf": "documentos/caso_09_inclinacion_r_alto/revisada/informe_uuid_99fb971c-6fdf-52c1-aa15-44da4334082d.pdf",
+            "bytes_tex": 7508,
+            "bytes_pdf": 17183,
+            "paginas": 2,
+            "sha256_pdf": "c7cbbb872e16884d8efe761232aabb3241ee87c0a375db1a79e36567ba4c8036",
+            "documento_id": 67
+          },
+          "aviso": null
+        },
+        "tiempos_s": {
+          "concepto": 0.00015,
+          "plataforma": 0.013736,
+          "ficha": 2.735824,
+          "informe": 2.699685,
+          "aviso": 1e-05,
+          "total": 5.449445
+        }
+      }
+    },
+    {
+      "caso": "caso_10_fuera_plano_confinada",
+      "archivo": "caso_10_fuera_plano_confinada.json",
+      "aceptado": true,
+      "tiempos_s": {
+        "captura": 0.000584,
+        "replicas": 6.3e-05,
+        "motor": 0.000389,
+        "plataforma": 0.017068,
+        "ficha": 2.791836,
+        "informe": 2.595178,
+        "aviso": 2.546109,
+        "total": 7.951316
+      },
+      "inspeccion_id": "uuid:fba511b7-9c28-51cb-a400-68f277b7d65d",
+      "edificacion_id": "EDI-LAB-52835-0010",
+      "edificacion": "Caso de laboratorio 10: vivienda de dos pisos en mampostería confinada (ficticia)",
+      "municipio": "San Andrés de Tumaco",
+      "municipio_divipola": "52835",
+      "departamento": "Nariño",
+      "uso": "vivienda",
+      "sistema": "mamposteria_confinada",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T11:20:00-05:00",
+      "zona": "narino_costa",
+      "nivel_replicas": "bajo",
+      "fuente_nivel": "rj",
+      "probabilidad_replica": 0.03377718007038416,
+      "n_elementos": 16,
+      "r_min": 0.7,
+      "piso_critico": 1,
+      "direccion_critica": "Y",
+      "banda": "moderado",
+      "categoria_r": "B",
+      "categoria_prevalentes": "D",
+      "categoria_no_estructural": null,
+      "categoria_evaluador": "D",
+      "causa": "prevalente",
+      "prioridad_inicial": "alta",
+      "requiere_segundo_nivel": true,
+      "aviso_provisional": true,
+      "estado_inicial": "en_revision",
+      "alertas": [
+        "q_por_defecto",
+        "tipologia_sin_tabla_propia"
+      ],
+      "alertas_por_severidad": {
+        "informativa": 2,
+        "advertencia": 0,
+        "bloqueante": 0
+      },
+      "medida_inmediata": "",
+      "categoria_final": "D",
+      "prioridad_final": "alta",
+      "estado_final": "emitida",
+      "version_tablas": "v0-lab",
+      "huella_entrada": "712dc96881b9404add2a1d52d8bc5b817ae4003c72a2479868069f041e94c928",
+      "ficha_id": 10,
+      "documentos": {
+        "ficha": {
+          "tex": "documentos/caso_10_fuera_plano_confinada/ficha_uuid_fba511b7-9c28-51cb-a400-68f277b7d65d.tex",
+          "pdf": "documentos/caso_10_fuera_plano_confinada/ficha_uuid_fba511b7-9c28-51cb-a400-68f277b7d65d.pdf",
+          "bytes_tex": 13759,
+          "bytes_pdf": 28168,
+          "paginas": 3,
+          "sha256_pdf": "7071e4b5f7c9c940c0856ef5a12d04942af846eb066da40f0a29b88bb8ce0d0d",
+          "documento_id": 25
+        },
+        "informe": {
+          "tex": "documentos/caso_10_fuera_plano_confinada/informe_uuid_fba511b7-9c28-51cb-a400-68f277b7d65d.tex",
+          "pdf": "documentos/caso_10_fuera_plano_confinada/informe_uuid_fba511b7-9c28-51cb-a400-68f277b7d65d.pdf",
+          "bytes_tex": 7903,
+          "bytes_pdf": 18274,
+          "paginas": 2,
+          "sha256_pdf": "31f5e8cadaebfb6aeeaa2a5383e42d884cdb9a56dd097ccf74586ff040d77a5d",
+          "documento_id": 26
+        },
+        "aviso": {
+          "tex": "documentos/caso_10_fuera_plano_confinada/aviso_uuid_fba511b7-9c28-51cb-a400-68f277b7d65d.tex",
+          "pdf": "documentos/caso_10_fuera_plano_confinada/aviso_uuid_fba511b7-9c28-51cb-a400-68f277b7d65d.pdf",
+          "bytes_tex": 4656,
+          "bytes_pdf": 12657,
+          "paginas": 1,
+          "sha256_pdf": "b9d1c4daca2fe631fb2f74d5b0a633383ef5c071cb60c14e13a6f7e828e1d48c",
+          "documento_id": 27
+        }
+      },
+      "revision": {
+        "revisor_id": "REV-LAB-01",
+        "fecha": "2026-10-21T16:20:00-05:00",
+        "categoria_evaluador": "D",
+        "categoria_revisor": "D",
+        "categoria_final": "D",
+        "discrepancia": false,
+        "dentro_de_plazo": true,
+        "concepto": "El muro de fachada desplomado del segundo piso puede volcarse hacia el andén: se confirma D y el aislamiento del frente.",
+        "revisor_nombre": "Revisora de laboratorio 01 (ficticia)",
+        "revisor_rol": "revisor",
+        "revisor_matricula": "LAB-0101",
+        "revisor_entidad": "Laboratorio pre-CaRe",
+        "causa_final": "prevalente",
+        "firma_revisor": false,
+        "alertas": [
+          {
+            "codigo": "tipologia_sin_tabla_propia",
+            "severidad": "informativa",
+            "resolucion": "Informativa: describe la procedencia de los datos y queda registrada; en v0-lab no lleva la ficha a revisión de segundo nivel (convención de laboratorio pendiente de decisión del equipo)."
+          },
+          {
+            "codigo": "q_por_defecto",
+            "severidad": "informativa",
+            "resolucion": "Informativa: describe la procedencia de los datos y queda registrada; en v0-lab no lleva la ficha a revisión de segundo nivel (convención de laboratorio pendiente de decisión del equipo)."
+          }
+        ],
+        "revision_id": 11,
+        "prioridad_final": "alta",
+        "documentos": {
+          "ficha": {
+            "tex": "documentos/caso_10_fuera_plano_confinada/revisada/ficha_uuid_fba511b7-9c28-51cb-a400-68f277b7d65d.tex",
+            "pdf": "documentos/caso_10_fuera_plano_confinada/revisada/ficha_uuid_fba511b7-9c28-51cb-a400-68f277b7d65d.pdf",
+            "bytes_tex": 15153,
+            "bytes_pdf": 29793,
+            "paginas": 4,
+            "sha256_pdf": "2457df43cf44503677ddbdb972bd5c48a706e3b8e6e655d340bce6f46d140a7c",
+            "documento_id": 76
+          },
+          "informe": {
+            "tex": "documentos/caso_10_fuera_plano_confinada/revisada/informe_uuid_fba511b7-9c28-51cb-a400-68f277b7d65d.tex",
+            "pdf": "documentos/caso_10_fuera_plano_confinada/revisada/informe_uuid_fba511b7-9c28-51cb-a400-68f277b7d65d.pdf",
+            "bytes_tex": 7434,
+            "bytes_pdf": 17047,
+            "paginas": 2,
+            "sha256_pdf": "22203c71a7778807614a83f3766e84d987b2baf93f90684f4f09a4e10450f88a",
+            "documento_id": 77
+          },
+          "aviso": null
+        },
+        "tiempos_s": {
+          "concepto": 0.000133,
+          "plataforma": 0.012218,
+          "ficha": 2.737289,
+          "informe": 2.52731,
+          "aviso": 1.1e-05,
+          "total": 5.276996
+        }
+      }
+    },
+    {
+      "caso": "caso_11_relleno_sin_foto",
+      "archivo": "caso_11_relleno_sin_foto.json",
+      "aceptado": true,
+      "tiempos_s": {
+        "captura": 0.00058,
+        "replicas": 6.4e-05,
+        "motor": 0.000354,
+        "plataforma": 0.016685,
+        "ficha": 2.693342,
+        "informe": 2.746876,
+        "aviso": 9e-06,
+        "total": 5.458009
+      },
+      "inspeccion_id": "uuid:00d146e8-d7c9-5ee8-8d9f-1d649c3653ac",
+      "edificacion_id": "EDI-LAB-27001-0011",
+      "edificacion": "Caso de laboratorio 11: vivienda de tres pisos en pórtico con muros de relleno (ficticia)",
+      "municipio": "Quibdó",
+      "municipio_divipola": "27001",
+      "departamento": "Chocó",
+      "uso": "vivienda",
+      "sistema": "portico_cr_relleno",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T11:40:00-05:00",
+      "zona": "pacifico_centro",
+      "nivel_replicas": "medio",
+      "fuente_nivel": "rj",
+      "probabilidad_replica": 0.2436833493749961,
+      "n_elementos": 16,
+      "r_min": 0.875,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "ligero",
+      "categoria_r": "A",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria_evaluador": "A",
+      "causa": "R",
+      "prioridad_inicial": "baja",
+      "requiere_segundo_nivel": true,
+      "aviso_provisional": false,
+      "estado_inicial": "en_revision",
+      "alertas": [
+        "foto_relacion_muro_columna",
+        "q_por_defecto",
+        "tipologia_sin_tabla_propia"
+      ],
+      "alertas_por_severidad": {
+        "informativa": 2,
+        "advertencia": 1,
+        "bloqueante": 0
+      },
+      "medida_inmediata": "",
+      "categoria_final": "B",
+      "prioridad_final": "baja",
+      "estado_final": "emitida",
+      "version_tablas": "v0-lab",
+      "huella_entrada": "c17a398ad9daaba15d6aaa50e2d4a26a4241055ede4d45f67e7f2b5962ae2ba7",
+      "ficha_id": 11,
+      "documentos": {
+        "ficha": {
+          "tex": "documentos/caso_11_relleno_sin_foto/ficha_uuid_00d146e8-d7c9-5ee8-8d9f-1d649c3653ac.tex",
+          "pdf": "documentos/caso_11_relleno_sin_foto/ficha_uuid_00d146e8-d7c9-5ee8-8d9f-1d649c3653ac.pdf",
+          "bytes_tex": 13201,
+          "bytes_pdf": 27923,
+          "paginas": 3,
+          "sha256_pdf": "334d014de321f67ca31616e84030201e81f34654dc377c35991c48d2fbd87ceb",
+          "documento_id": 28
+        },
+        "informe": {
+          "tex": "documentos/caso_11_relleno_sin_foto/informe_uuid_00d146e8-d7c9-5ee8-8d9f-1d649c3653ac.tex",
+          "pdf": "documentos/caso_11_relleno_sin_foto/informe_uuid_00d146e8-d7c9-5ee8-8d9f-1d649c3653ac.pdf",
+          "bytes_tex": 7704,
+          "bytes_pdf": 17990,
+          "paginas": 2,
+          "sha256_pdf": "10f5e0370070229f44743ff4a33702fb60e274c49b90e14dc79140c9eff614b0",
+          "documento_id": 29
+        },
+        "aviso": null
+      },
+      "revision": {
+        "revisor_id": "REV-LAB-02",
+        "fecha": "2026-10-21T15:40:00-05:00",
+        "categoria_evaluador": "A",
+        "categoria_revisor": "B",
+        "categoria_final": "B",
+        "discrepancia": true,
+        "dentro_de_plazo": true,
+        "concepto": "Sin la fotografía de la relación muro-columna no se descarta la interacción del relleno con las columnas: uso restringido hasta verificarla.",
+        "revisor_nombre": "Revisor de laboratorio 02 (ficticio)",
+        "revisor_rol": "revisor",
+        "revisor_matricula": "LAB-0102",
+        "revisor_entidad": "Laboratorio pre-CaRe",
+        "causa_final": "revision_segundo_nivel",
+        "firma_revisor": false,
+        "alertas": [
+          {
+            "codigo": "foto_relacion_muro_columna",
+            "severidad": "advertencia",
+            "resolucion": "Justificada en el concepto escrito del (de la) revisor(a) de segundo nivel."
+          },
+          {
+            "codigo": "tipologia_sin_tabla_propia",
+            "severidad": "informativa",
+            "resolucion": "Informativa: describe la procedencia de los datos y queda registrada; en v0-lab no lleva la ficha a revisión de segundo nivel (convención de laboratorio pendiente de decisión del equipo)."
+          },
+          {
+            "codigo": "q_por_defecto",
+            "severidad": "informativa",
+            "resolucion": "Informativa: describe la procedencia de los datos y queda registrada; en v0-lab no lleva la ficha a revisión de segundo nivel (convención de laboratorio pendiente de decisión del equipo)."
+          }
+        ],
+        "revision_id": 10,
+        "prioridad_final": "baja",
+        "documentos": {
+          "ficha": {
+            "tex": "documentos/caso_11_relleno_sin_foto/revisada/ficha_uuid_00d146e8-d7c9-5ee8-8d9f-1d649c3653ac.tex",
+            "pdf": "documentos/caso_11_relleno_sin_foto/revisada/ficha_uuid_00d146e8-d7c9-5ee8-8d9f-1d649c3653ac.pdf",
+            "bytes_tex": 14889,
+            "bytes_pdf": 29446,
+            "paginas": 4,
+            "sha256_pdf": "102793e2413ef4dbef35ee5eaef9e34728b2df1d99bbceae2f3b6ea590da16a0",
+            "documento_id": 74
+          },
+          "informe": {
+            "tex": "documentos/caso_11_relleno_sin_foto/revisada/informe_uuid_00d146e8-d7c9-5ee8-8d9f-1d649c3653ac.tex",
+            "pdf": "documentos/caso_11_relleno_sin_foto/revisada/informe_uuid_00d146e8-d7c9-5ee8-8d9f-1d649c3653ac.pdf",
+            "bytes_tex": 7850,
+            "bytes_pdf": 17418,
+            "paginas": 2,
+            "sha256_pdf": "a7cd389b70294447ce23193b8254dd616deb6f898647c144cadd946db0e9995f",
+            "documento_id": 75
+          },
+          "aviso": null
+        },
+        "tiempos_s": {
+          "concepto": 0.000141,
+          "plataforma": 0.012581,
+          "ficha": 2.86827,
+          "informe": 2.568995,
+          "aviso": 2.8e-05,
+          "total": 5.450072
+        }
+      }
+    },
+    {
+      "caso": "caso_12_fotos_faltantes",
+      "archivo": "caso_12_fotos_faltantes.json",
+      "aceptado": true,
+      "tiempos_s": {
+        "captura": 0.000648,
+        "replicas": 6.1e-05,
+        "motor": 0.000358,
+        "plataforma": 0.025465,
+        "ficha": 2.650567,
+        "informe": 2.607907,
+        "aviso": 9e-06,
+        "total": 5.285088
+      },
+      "inspeccion_id": "uuid:198f391c-eb48-53e9-9dd7-6967b2a135e5",
+      "edificacion_id": "EDI-LAB-27001-0012",
+      "edificacion": "Caso de laboratorio 12: vivienda de dos pisos con fotografías faltantes (ficticia)",
+      "municipio": "Quibdó",
+      "municipio_divipola": "27001",
+      "departamento": "Chocó",
+      "uso": "vivienda",
+      "sistema": "portico_cr",
+      "fecha": "2026-10-20",
+      "calculado_en": "2026-10-20T11:10:00-05:00",
+      "zona": "pacifico_centro",
+      "nivel_replicas": "medio",
+      "fuente_nivel": "rj",
+      "probabilidad_replica": 0.2463880228004995,
+      "n_elementos": 16,
+      "r_min": 0.8625,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "ligero",
+      "categoria_r": "A",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria_evaluador": "A",
+      "causa": "R",
+      "prioridad_inicial": "baja",
+      "requiere_segundo_nivel": true,
+      "aviso_provisional": false,
+      "estado_inicial": "en_revision",
+      "alertas": [
+        "foto_faltante",
+        "foto_faltante",
+        "foto_faltante",
+        "q_por_defecto"
+      ],
+      "alertas_por_severidad": {
+        "informativa": 1,
+        "advertencia": 3,
+        "bloqueante": 0
+      },
+      "medida_inmediata": "",
+      "categoria_final": "A",
+      "prioridad_final": "baja",
+      "estado_final": "en_revision",
+      "version_tablas": "v0-lab",
+      "huella_entrada": "fb6efda06af4c26ed1a6887388418d22b4c9b89178f920d98191ddcb2468d8b9",
+      "ficha_id": 12,
+      "documentos": {
+        "ficha": {
+          "tex": "documentos/caso_12_fotos_faltantes/ficha_uuid_198f391c-eb48-53e9-9dd7-6967b2a135e5.tex",
+          "pdf": "documentos/caso_12_fotos_faltantes/ficha_uuid_198f391c-eb48-53e9-9dd7-6967b2a135e5.pdf",
+          "bytes_tex": 13555,
+          "bytes_pdf": 27454,
+          "paginas": 3,
+          "sha256_pdf": "f80191cb29457235a8146980b88850d2945d680356c3e2a661e718fb5699bd75",
+          "documento_id": 30
+        },
+        "informe": {
+          "tex": "documentos/caso_12_fotos_faltantes/informe_uuid_198f391c-eb48-53e9-9dd7-6967b2a135e5.tex",
+          "pdf": "documentos/caso_12_fotos_faltantes/informe_uuid_198f391c-eb48-53e9-9dd7-6967b2a135e5.pdf",
+          "bytes_tex": 7690,
+          "bytes_pdf": 18031,
+          "paginas": 2,
+          "sha256_pdf": "94418bbf7d7f75a68774fdd7a319c32722b44eb258b353a90eef1f0db9b1ca8f",
+          "documento_id": 31
+        },
+        "aviso": null
+      },
+      "revision": null
+    },
+    {
+      "caso": "caso_13_direccion_critica_y",
+      "archivo": "caso_13_direccion_critica_y.json",
+      "aceptado": true,
+      "tiempos_s": {
+        "captura": 0.000561,
+        "replicas": 6.2e-05,
+        "motor": 0.000346,
+        "plataforma": 0.016334,
+        "ficha": 2.573769,
+        "informe": 2.66515,
+        "aviso": 9e-06,
+        "total": 5.256311
+      },
+      "inspeccion_id": "uuid:e12578dd-591a-5906-907e-a571f3aa5b34",
+      "edificacion_id": "EDI-LAB-27660-0013",
+      "edificacion": "Caso de laboratorio 13: edificio público de dos pisos con columnas cortas en Y (ficticio)",
+      "municipio": "San José del Palmar",
+      "municipio_divipola": "27660",
+      "departamento": "Chocó",
+      "uso": "publica",
+      "sistema": "portico_cr",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T12:00:00-05:00",
+      "zona": "pacifico_centro",
+      "nivel_replicas": "medio",
+      "fuente_nivel": "rj",
+      "probabilidad_replica": 0.2436833493749961,
+      "n_elementos": 16,
+      "r_min": 0.6125,
+      "piso_critico": 2,
+      "direccion_critica": "Y",
+      "banda": "moderado",
+      "categoria_r": "B",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria_evaluador": "B",
+      "causa": "R",
+      "prioridad_inicial": "baja",
+      "requiere_segundo_nivel": false,
+      "aviso_provisional": false,
+      "estado_inicial": "emitida",
+      "alertas": [
+        "q_por_defecto"
+      ],
+      "alertas_por_severidad": {
+        "informativa": 1,
+        "advertencia": 0,
+        "bloqueante": 0
+      },
+      "medida_inmediata": "",
+      "categoria_final": "B",
+      "prioridad_final": "baja",
+      "estado_final": "emitida",
+      "version_tablas": "v0-lab",
+      "huella_entrada": "0811f5381fe088a605b89393c56a1667dc2316a0d2f79feafd668be9e8ead72c",
+      "ficha_id": 13,
+      "documentos": {
+        "ficha": {
+          "tex": "documentos/caso_13_direccion_critica_y/ficha_uuid_e12578dd-591a-5906-907e-a571f3aa5b34.tex",
+          "pdf": "documentos/caso_13_direccion_critica_y/ficha_uuid_e12578dd-591a-5906-907e-a571f3aa5b34.pdf",
+          "bytes_tex": 12847,
+          "bytes_pdf": 26557,
+          "paginas": 3,
+          "sha256_pdf": "f10e439d5f284511bc9582e0050a4f0be88da19c7c1ce6b0385b8cdd22e5d6c4",
+          "documento_id": 32
+        },
+        "informe": {
+          "tex": "documentos/caso_13_direccion_critica_y/informe_uuid_e12578dd-591a-5906-907e-a571f3aa5b34.tex",
+          "pdf": "documentos/caso_13_direccion_critica_y/informe_uuid_e12578dd-591a-5906-907e-a571f3aa5b34.pdf",
+          "bytes_tex": 7674,
+          "bytes_pdf": 17318,
+          "paginas": 2,
+          "sha256_pdf": "8ac5df8b8eb800e74adf31e6c33e3a8338ce3519e5526602b16ee575dc827a64",
+          "documento_id": 33
+        },
+        "aviso": null
+      },
+      "revision": null
+    },
+    {
+      "caso": "caso_14_bahareque_margen",
+      "archivo": "caso_14_bahareque_margen.json",
+      "aceptado": true,
+      "tiempos_s": {
+        "captura": 0.000587,
+        "replicas": 5.9e-05,
+        "motor": 0.000355,
+        "plataforma": 0.016967,
+        "ficha": 2.688114,
+        "informe": 2.550705,
+        "aviso": 9e-06,
+        "total": 5.256879
+      },
+      "inspeccion_id": "uuid:10e436f4-8c9e-5ab9-a813-9359fbf9ae8e",
+      "edificacion_id": "EDI-LAB-27001-0014",
+      "edificacion": "Caso de laboratorio 14: vivienda de dos pisos en bahareque (ficticia)",
+      "municipio": "Quibdó",
+      "municipio_divipola": "27001",
+      "departamento": "Chocó",
+      "uso": "vivienda",
+      "sistema": "bahareque",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T12:20:00-05:00",
+      "zona": "pacifico_centro",
+      "nivel_replicas": "medio",
+      "fuente_nivel": "rj",
+      "probabilidad_replica": 0.2436833493749961,
+      "n_elementos": 16,
+      "r_min": 0.975,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "leve",
+      "categoria_r": "B",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria_evaluador": "B",
+      "causa": "margen_tipologia",
+      "prioridad_inicial": "baja",
+      "requiere_segundo_nivel": false,
+      "aviso_provisional": false,
+      "estado_inicial": "emitida",
+      "alertas": [
+        "q_por_defecto",
+        "tipologia_sin_tabla_propia"
+      ],
+      "alertas_por_severidad": {
+        "informativa": 2,
+        "advertencia": 0,
+        "bloqueante": 0
+      },
+      "medida_inmediata": "",
+      "categoria_final": "B",
+      "prioridad_final": "baja",
+      "estado_final": "emitida",
+      "version_tablas": "v0-lab",
+      "huella_entrada": "d0eb5d716c6b9a247ebdbe973bb1aafc80a3dc34e37e04bbfc7ab090c3525a45",
+      "ficha_id": 14,
+      "documentos": {
+        "ficha": {
+          "tex": "documentos/caso_14_bahareque_margen/ficha_uuid_10e436f4-8c9e-5ab9-a813-9359fbf9ae8e.tex",
+          "pdf": "documentos/caso_14_bahareque_margen/ficha_uuid_10e436f4-8c9e-5ab9-a813-9359fbf9ae8e.pdf",
+          "bytes_tex": 13146,
+          "bytes_pdf": 27210,
+          "paginas": 3,
+          "sha256_pdf": "9fb0e34ddda7bf09efc63f9fdf31216c8d4e0c27821509db0186db23c925f638",
+          "documento_id": 34
+        },
+        "informe": {
+          "tex": "documentos/caso_14_bahareque_margen/informe_uuid_10e436f4-8c9e-5ab9-a813-9359fbf9ae8e.tex",
+          "pdf": "documentos/caso_14_bahareque_margen/informe_uuid_10e436f4-8c9e-5ab9-a813-9359fbf9ae8e.pdf",
+          "bytes_tex": 7472,
+          "bytes_pdf": 17177,
+          "paginas": 2,
+          "sha256_pdf": "fa1805cf3ff3b3849269f2e93f6746dbdc771435e4e315b1bfbfc443d0473730",
+          "documento_id": 35
+        },
+        "aviso": null
+      },
+      "revision": null
+    },
+    {
+      "caso": "caso_15_zona_sin_nivel",
+      "archivo": "caso_15_zona_sin_nivel.json",
+      "aceptado": true,
+      "tiempos_s": {
+        "captura": 0.000573,
+        "replicas": 8e-06,
+        "motor": 0.000358,
+        "plataforma": 0.017119,
+        "ficha": 2.644975,
+        "informe": 2.680646,
+        "aviso": 2.564295,
+        "total": 7.908059
+      },
+      "inspeccion_id": "uuid:70459f0d-db57-5130-a792-aa28c4935e18",
+      "edificacion_id": "EDI-LAB-05001-0015",
+      "edificacion": "Caso de laboratorio 15: edificio comercial de cinco pisos en Medellín (ficticio)",
+      "municipio": "Medellín",
+      "municipio_divipola": "05001",
+      "departamento": "Antioquia",
+      "uso": "comercio",
+      "sistema": "portico_cr",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T14:00:00-05:00",
+      "zona": "",
+      "nivel_replicas": "alto",
+      "fuente_nivel": "sin_nivel",
+      "probabilidad_replica": null,
+      "n_elementos": 16,
+      "r_min": 0.9125,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "ligero",
+      "categoria_r": "B",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria_evaluador": "B",
+      "causa": "R",
+      "prioridad_inicial": "baja",
+      "requiere_segundo_nivel": true,
+      "aviso_provisional": true,
+      "estado_inicial": "en_revision",
+      "alertas": [
+        "q_por_defecto",
+        "zona_sin_nivel"
+      ],
+      "alertas_por_severidad": {
+        "informativa": 1,
+        "advertencia": 1,
+        "bloqueante": 0
+      },
+      "medida_inmediata": "",
+      "categoria_final": "B",
+      "prioridad_final": "baja",
+      "estado_final": "en_revision",
+      "version_tablas": "v0-lab",
+      "huella_entrada": "1991334a2b40fdf0dcf783bafdb7b8950aade3507e0dc80bd9e27e91a5f59903",
+      "ficha_id": 15,
+      "documentos": {
+        "ficha": {
+          "tex": "documentos/caso_15_zona_sin_nivel/ficha_uuid_70459f0d-db57-5130-a792-aa28c4935e18.tex",
+          "pdf": "documentos/caso_15_zona_sin_nivel/ficha_uuid_70459f0d-db57-5130-a792-aa28c4935e18.pdf",
+          "bytes_tex": 12951,
+          "bytes_pdf": 27396,
+          "paginas": 3,
+          "sha256_pdf": "bec05aef54d7aecd970c02e7cdea6207d72399aa31a31d9a37432c8a6045b91e",
+          "documento_id": 36
+        },
+        "informe": {
+          "tex": "documentos/caso_15_zona_sin_nivel/informe_uuid_70459f0d-db57-5130-a792-aa28c4935e18.tex",
+          "pdf": "documentos/caso_15_zona_sin_nivel/informe_uuid_70459f0d-db57-5130-a792-aa28c4935e18.pdf",
+          "bytes_tex": 8069,
+          "bytes_pdf": 18365,
+          "paginas": 2,
+          "sha256_pdf": "51f4b7fae6f67c5cd3bca7f4d04201f8da11ae3cf13a15d07df0d66fbbe31fdc",
+          "documento_id": 37
+        },
+        "aviso": {
+          "tex": "documentos/caso_15_zona_sin_nivel/aviso_uuid_70459f0d-db57-5130-a792-aa28c4935e18.tex",
+          "pdf": "documentos/caso_15_zona_sin_nivel/aviso_uuid_70459f0d-db57-5130-a792-aa28c4935e18.pdf",
+          "bytes_tex": 4721,
+          "bytes_pdf": 12821,
+          "paginas": 1,
+          "sha256_pdf": "ec1b7040277289f0a4c7eb8683d3a4a6f79a3b44e91801d7c9937850d2d25478",
+          "documento_id": 38
+        }
+      },
+      "revision": null
+    },
+    {
+      "caso": "caso_16_envio_invalido",
+      "archivo": "caso_16_envio_invalido.json",
+      "aceptado": false,
+      "tiempos_s": {
+        "captura": 0.000402,
+        "total": 0.000424
+      },
+      "errores": [
+        "edificacion.ubicacion: el punto (latitud -76.639044, longitud 5.683066) queda fuera de Colombia; en GeoJSON va primero la longitud",
+        "elementos #2.clase: 'VI' no es una opción válida (opciones: 0, I, II, III, IV, V)",
+        "elementos #3.piso: el piso 4 supera el número de pisos de la edificación (3)"
+      ],
+      "fase_rechazo": "captura"
+    },
+    {
+      "caso": "caso_17a_reinspeccion_agosto",
+      "archivo": "caso_17a_reinspeccion_agosto.json",
+      "aceptado": true,
+      "tiempos_s": {
+        "captura": 0.000482,
+        "replicas": 5.8e-05,
+        "motor": 0.000336,
+        "plataforma": 0.016497,
+        "ficha": 2.594735,
+        "informe": 2.570775,
+        "aviso": 6e-06,
+        "total": 5.182951
+      },
+      "inspeccion_id": "uuid:fba830f6-6c56-59e5-be9a-ec5fff4249ed",
+      "edificacion_id": "EDI-LAB-27001-0017",
+      "edificacion": "Caso de laboratorio 17: vivienda de tres pisos inspeccionada dos veces (ficticia)",
+      "municipio": "Quibdó",
+      "municipio_divipola": "27001",
+      "departamento": "Chocó",
+      "uso": "vivienda",
+      "sistema": "portico_cr",
+      "fecha": "2026-08-20",
+      "calculado_en": "2026-08-20T11:15:00-05:00",
+      "zona": "pacifico_centro",
+      "nivel_replicas": "alto",
+      "fuente_nivel": "rj",
+      "probabilidad_replica": 0.712508062006591,
+      "n_elementos": 16,
+      "r_min": 0.8625,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "ligero",
+      "categoria_r": "B",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria_evaluador": "B",
+      "causa": "R",
+      "prioridad_inicial": "baja",
+      "requiere_segundo_nivel": false,
+      "aviso_provisional": false,
+      "estado_inicial": "emitida",
+      "alertas": [
+        "q_por_defecto"
+      ],
+      "alertas_por_severidad": {
+        "informativa": 1,
+        "advertencia": 0,
+        "bloqueante": 0
+      },
+      "medida_inmediata": "",
+      "categoria_final": "B",
+      "prioridad_final": "baja",
+      "estado_final": "emitida",
+      "version_tablas": "v0-lab",
+      "huella_entrada": "0276131f25f648972bdef11fc32b24caede303eb799331454cb6609adc46d828",
+      "ficha_id": 16,
+      "documentos": {
+        "ficha": {
+          "tex": "documentos/caso_17a_reinspeccion_agosto/ficha_uuid_fba830f6-6c56-59e5-be9a-ec5fff4249ed.tex",
+          "pdf": "documentos/caso_17a_reinspeccion_agosto/ficha_uuid_fba830f6-6c56-59e5-be9a-ec5fff4249ed.pdf",
+          "bytes_tex": 12386,
+          "bytes_pdf": 26243,
+          "paginas": 3,
+          "sha256_pdf": "c5876e328e59445ad19766d8cdc6f02d6231130b15020edd5ac3459ccf5f70bb",
+          "documento_id": 39
+        },
+        "informe": {
+          "tex": "documentos/caso_17a_reinspeccion_agosto/informe_uuid_fba830f6-6c56-59e5-be9a-ec5fff4249ed.tex",
+          "pdf": "documentos/caso_17a_reinspeccion_agosto/informe_uuid_fba830f6-6c56-59e5-be9a-ec5fff4249ed.pdf",
+          "bytes_tex": 7418,
+          "bytes_pdf": 17117,
+          "paginas": 2,
+          "sha256_pdf": "0bc03690f5cc33040e829423dbf3babdc337b338c2733a37ce000a0cf3a209a5",
+          "documento_id": 40
+        },
+        "aviso": null
+      },
+      "revision": null
+    },
+    {
+      "caso": "caso_17b_reinspeccion_octubre",
+      "archivo": "caso_17b_reinspeccion_octubre.json",
+      "aceptado": true,
+      "tiempos_s": {
+        "captura": 0.000573,
+        "replicas": 6.7e-05,
+        "motor": 0.000383,
+        "plataforma": 0.01657,
+        "ficha": 2.723796,
+        "informe": 2.647008,
+        "aviso": 9e-06,
+        "total": 5.388473
+      },
+      "inspeccion_id": "uuid:e724d744-3d40-5131-975b-0cc334d9ffb7",
+      "edificacion_id": "EDI-LAB-27001-0017",
+      "edificacion": "Caso de laboratorio 17: vivienda de tres pisos inspeccionada dos veces (ficticia)",
+      "municipio": "Quibdó",
+      "municipio_divipola": "27001",
+      "departamento": "Chocó",
+      "uso": "vivienda",
+      "sistema": "portico_cr",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T13:00:00-05:00",
+      "zona": "pacifico_centro",
+      "nivel_replicas": "medio",
+      "fuente_nivel": "rj",
+      "probabilidad_replica": 0.2436833493749961,
+      "n_elementos": 16,
+      "r_min": 0.8625,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "ligero",
+      "categoria_r": "A",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria_evaluador": "A",
+      "causa": "R",
+      "prioridad_inicial": "baja",
+      "requiere_segundo_nivel": false,
+      "aviso_provisional": false,
+      "estado_inicial": "emitida",
+      "alertas": [
+        "q_por_defecto"
+      ],
+      "alertas_por_severidad": {
+        "informativa": 1,
+        "advertencia": 0,
+        "bloqueante": 0
+      },
+      "medida_inmediata": "",
+      "categoria_final": "A",
+      "prioridad_final": "baja",
+      "estado_final": "emitida",
+      "version_tablas": "v0-lab",
+      "huella_entrada": "72b8b244ba42192ee1e06f741907a55bd91ae2742d69849b4b1a2e366195ed7e",
+      "ficha_id": 17,
+      "documentos": {
+        "ficha": {
+          "tex": "documentos/caso_17b_reinspeccion_octubre/ficha_uuid_e724d744-3d40-5131-975b-0cc334d9ffb7.tex",
+          "pdf": "documentos/caso_17b_reinspeccion_octubre/ficha_uuid_e724d744-3d40-5131-975b-0cc334d9ffb7.pdf",
+          "bytes_tex": 12340,
+          "bytes_pdf": 26227,
+          "paginas": 3,
+          "sha256_pdf": "d92d26acca01a185a2fd5914e651873201f19d567caf5600cbec1d8acfde4fdf",
+          "documento_id": 41
+        },
+        "informe": {
+          "tex": "documentos/caso_17b_reinspeccion_octubre/informe_uuid_e724d744-3d40-5131-975b-0cc334d9ffb7.tex",
+          "pdf": "documentos/caso_17b_reinspeccion_octubre/informe_uuid_e724d744-3d40-5131-975b-0cc334d9ffb7.pdf",
+          "bytes_tex": 7122,
+          "bytes_pdf": 16770,
+          "paginas": 2,
+          "sha256_pdf": "a6060034706b25380478db021b0edf67cb87e3a9a4c2e8935593c2f6efa800b4",
+          "documento_id": 42
+        },
+        "aviso": null
+      },
+      "revision": null
+    },
+    {
+      "caso": "caso_18_enjambre",
+      "archivo": "caso_18_enjambre.json",
+      "aceptado": true,
+      "tiempos_s": {
+        "captura": 0.00053,
+        "replicas": 7.2e-05,
+        "motor": 0.000343,
+        "plataforma": 0.027544,
+        "ficha": 2.650796,
+        "informe": 2.853034,
+        "aviso": 2.613511,
+        "total": 8.145937
+      },
+      "inspeccion_id": "uuid:5f7d372c-9dc0-5e5c-95d1-ef0a334ca256",
+      "edificacion_id": "EDI-LAB-27250-0018",
+      "edificacion": "Caso de laboratorio 18: vivienda de dos pisos en la zona del enjambre (ficticia)",
+      "municipio": "El Litoral del San Juan",
+      "municipio_divipola": "27250",
+      "departamento": "Chocó",
+      "uso": "vivienda",
+      "sistema": "portico_cr",
+      "fecha": "2026-10-20",
+      "calculado_en": "2026-10-20T09:00:00-05:00",
+      "zona": "enjambre_choco",
+      "nivel_replicas": "alto",
+      "fuente_nivel": "manual",
+      "probabilidad_replica": null,
+      "n_elementos": 16,
+      "r_min": 0.7375,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "moderado",
+      "categoria_r": "C",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria_evaluador": "C",
+      "causa": "R",
+      "prioridad_inicial": "media",
+      "requiere_segundo_nivel": true,
+      "aviso_provisional": true,
+      "estado_inicial": "en_revision",
+      "alertas": [
+        "q_por_defecto"
+      ],
+      "alertas_por_severidad": {
+        "informativa": 1,
+        "advertencia": 0,
+        "bloqueante": 0
+      },
+      "medida_inmediata": "",
+      "categoria_final": "C",
+      "prioridad_final": "media",
+      "estado_final": "emitida",
+      "version_tablas": "v0-lab",
+      "huella_entrada": "0303635dc034e8c8dfce494eb359bf0b37cf7a39965b90feb653041306c3953f",
+      "ficha_id": 18,
+      "documentos": {
+        "ficha": {
+          "tex": "documentos/caso_18_enjambre/ficha_uuid_5f7d372c-9dc0-5e5c-95d1-ef0a334ca256.tex",
+          "pdf": "documentos/caso_18_enjambre/ficha_uuid_5f7d372c-9dc0-5e5c-95d1-ef0a334ca256.pdf",
+          "bytes_tex": 13213,
+          "bytes_pdf": 27273,
+          "paginas": 3,
+          "sha256_pdf": "ffc04e1ef6da648cc16b97178aad9019ff8684b48eb0907baf47f2901b4ce537",
+          "documento_id": 43
+        },
+        "informe": {
+          "tex": "documentos/caso_18_enjambre/informe_uuid_5f7d372c-9dc0-5e5c-95d1-ef0a334ca256.tex",
+          "pdf": "documentos/caso_18_enjambre/informe_uuid_5f7d372c-9dc0-5e5c-95d1-ef0a334ca256.pdf",
+          "bytes_tex": 7968,
+          "bytes_pdf": 18426,
+          "paginas": 2,
+          "sha256_pdf": "634d0e97ac5a76c1c39008b1b514d31a0eb6a5f3ec4e02e18868978b99645671",
+          "documento_id": 44
+        },
+        "aviso": {
+          "tex": "documentos/caso_18_enjambre/aviso_uuid_5f7d372c-9dc0-5e5c-95d1-ef0a334ca256.tex",
+          "pdf": "documentos/caso_18_enjambre/aviso_uuid_5f7d372c-9dc0-5e5c-95d1-ef0a334ca256.pdf",
+          "bytes_tex": 4684,
+          "bytes_pdf": 12670,
+          "paginas": 1,
+          "sha256_pdf": "e32a1b36a1cd2948ab2562870bd193762e789b72956cfe34e69896cd82cbc71d",
+          "documento_id": 45
+        }
+      },
+      "revision": {
+        "revisor_id": "REV-LAB-01",
+        "fecha": "2026-10-21T15:30:00-05:00",
+        "categoria_evaluador": "C",
+        "categoria_revisor": "C",
+        "categoria_final": "C",
+        "discrepancia": false,
+        "dentro_de_plazo": false,
+        "concepto": "Se confirma la evacuación temporal en la zona del enjambre; la revisión se hizo fuera del plazo por la cola acumulada.",
+        "revisor_nombre": "Revisora de laboratorio 01 (ficticia)",
+        "revisor_rol": "revisor",
+        "revisor_matricula": "LAB-0101",
+        "revisor_entidad": "Laboratorio pre-CaRe",
+        "causa_final": "R",
+        "firma_revisor": false,
+        "alertas": [
+          {
+            "codigo": "q_por_defecto",
+            "severidad": "informativa",
+            "resolucion": "Informativa: describe la procedencia de los datos y queda registrada; en v0-lab no lleva la ficha a revisión de segundo nivel (convención de laboratorio pendiente de decisión del equipo)."
+          }
+        ],
+        "revision_id": 9,
+        "prioridad_final": "media",
+        "documentos": {
+          "ficha": {
+            "tex": "documentos/caso_18_enjambre/revisada/ficha_uuid_5f7d372c-9dc0-5e5c-95d1-ef0a334ca256.tex",
+            "pdf": "documentos/caso_18_enjambre/revisada/ficha_uuid_5f7d372c-9dc0-5e5c-95d1-ef0a334ca256.pdf",
+            "bytes_tex": 14462,
+            "bytes_pdf": 27707,
+            "paginas": 3,
+            "sha256_pdf": "85549bb36adbff4de032593c99b147cb04d034748645bbb4c899fcec478f9cd8",
+            "documento_id": 72
+          },
+          "informe": {
+            "tex": "documentos/caso_18_enjambre/revisada/informe_uuid_5f7d372c-9dc0-5e5c-95d1-ef0a334ca256.tex",
+            "pdf": "documentos/caso_18_enjambre/revisada/informe_uuid_5f7d372c-9dc0-5e5c-95d1-ef0a334ca256.pdf",
+            "bytes_tex": 7499,
+            "bytes_pdf": 17080,
+            "paginas": 2,
+            "sha256_pdf": "74a552a579169e70ee29672c1df1aa8c0ea9fabce78e25e6444470c632e99957",
+            "documento_id": 73
+          },
+          "aviso": null
+        },
+        "tiempos_s": {
+          "concepto": 0.000144,
+          "plataforma": 0.012821,
+          "ficha": 2.73676,
+          "informe": 2.530213,
+          "aviso": 1e-05,
+          "total": 5.279988
+        }
+      }
+    },
+    {
+      "caso": "caso_19_sin_matricula",
+      "archivo": "caso_19_sin_matricula.json",
+      "aceptado": true,
+      "tiempos_s": {
+        "captura": 0.000437,
+        "replicas": 6e-05,
+        "motor": 0.000271,
+        "plataforma": 0.015748,
+        "ficha": 2.612081,
+        "informe": 2.546106,
+        "aviso": 7e-06,
+        "total": 5.17477
+      },
+      "inspeccion_id": "uuid:fa297479-e70f-5e24-b076-8f816fa1b1fb",
+      "edificacion_id": "EDI-LAB-52079-0019",
+      "edificacion": "Caso de laboratorio 19: vivienda de un piso en madera (ficticia)",
+      "municipio": "Barbacoas",
+      "municipio_divipola": "52079",
+      "departamento": "Nariño",
+      "uso": "vivienda",
+      "sistema": "madera",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T13:20:00-05:00",
+      "zona": "narino_costa",
+      "nivel_replicas": "bajo",
+      "fuente_nivel": "rj",
+      "probabilidad_replica": 0.03377718007038416,
+      "n_elementos": 8,
+      "r_min": 0.975,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "leve",
+      "categoria_r": "A",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria_evaluador": "A",
+      "causa": "R",
+      "prioridad_inicial": "baja",
+      "requiere_segundo_nivel": true,
+      "aviso_provisional": false,
+      "estado_inicial": "en_revision",
+      "alertas": [
+        "ingeniero_sin_matricula",
+        "q_por_defecto",
+        "tipologia_sin_tabla_propia"
+      ],
+      "alertas_por_severidad": {
+        "informativa": 2,
+        "advertencia": 0,
+        "bloqueante": 1
+      },
+      "medida_inmediata": "",
+      "categoria_final": "A",
+      "prioridad_final": "baja",
+      "estado_final": "emitida",
+      "version_tablas": "v0-lab",
+      "huella_entrada": "d3a77f37623b165bcac96a3625b4ec0b4ddad7522edf57ee062c70e499f9b26c",
+      "ficha_id": 19,
+      "documentos": {
+        "ficha": {
+          "tex": "documentos/caso_19_sin_matricula/ficha_uuid_fa297479-e70f-5e24-b076-8f816fa1b1fb.tex",
+          "pdf": "documentos/caso_19_sin_matricula/ficha_uuid_fa297479-e70f-5e24-b076-8f816fa1b1fb.pdf",
+          "bytes_tex": 13195,
+          "bytes_pdf": 27649,
+          "paginas": 3,
+          "sha256_pdf": "059649c14244981a978d00194e80b5a56531dcf13ec2fa5358eb6d695acdca3a",
+          "documento_id": 46
+        },
+        "informe": {
+          "tex": "documentos/caso_19_sin_matricula/informe_uuid_fa297479-e70f-5e24-b076-8f816fa1b1fb.tex",
+          "pdf": "documentos/caso_19_sin_matricula/informe_uuid_fa297479-e70f-5e24-b076-8f816fa1b1fb.pdf",
+          "bytes_tex": 7583,
+          "bytes_pdf": 18073,
+          "paginas": 2,
+          "sha256_pdf": "95ad427441307f5c3a77e3eaee409dd70708bccec1c3dffa353965a0da54fd7a",
+          "documento_id": 47
+        },
+        "aviso": null
+      },
+      "revision": {
+        "revisor_id": "REV-LAB-03",
+        "fecha": "2026-10-21T15:20:00-05:00",
+        "categoria_evaluador": "A",
+        "categoria_revisor": "A",
+        "categoria_final": "A",
+        "discrepancia": false,
+        "dentro_de_plazo": true,
+        "concepto": "Se verificaron las fotografías y la ficha con el evaluador; la ingeniera revisora firma la ficha con su matrícula.",
+        "revisor_nombre": "Ingeniera revisora de laboratorio 03 (ficticia)",
+        "revisor_rol": "ingeniero",
+        "revisor_matricula": "LAB-0103",
+        "revisor_entidad": "Laboratorio pre-CaRe",
+        "causa_final": "R",
+        "firma_revisor": true,
+        "alertas": [
+          {
+            "codigo": "tipologia_sin_tabla_propia",
+            "severidad": "informativa",
+            "resolucion": "Informativa: describe la procedencia de los datos y queda registrada; en v0-lab no lleva la ficha a revisión de segundo nivel (convención de laboratorio pendiente de decisión del equipo)."
+          },
+          {
+            "codigo": "q_por_defecto",
+            "severidad": "informativa",
+            "resolucion": "Informativa: describe la procedencia de los datos y queda registrada; en v0-lab no lleva la ficha a revisión de segundo nivel (convención de laboratorio pendiente de decisión del equipo)."
+          },
+          {
+            "codigo": "ingeniero_sin_matricula",
+            "severidad": "bloqueante",
+            "resolucion": "Resuelta: firma la ficha Ingeniera revisora de laboratorio 03 (ficticia), revisor(a) de segundo nivel con matrícula profesional LAB-0103."
+          }
+        ],
+        "revision_id": 8,
+        "prioridad_final": "baja",
+        "documentos": {
+          "ficha": {
+            "tex": "documentos/caso_19_sin_matricula/revisada/ficha_uuid_fa297479-e70f-5e24-b076-8f816fa1b1fb.tex",
+            "pdf": "documentos/caso_19_sin_matricula/revisada/ficha_uuid_fa297479-e70f-5e24-b076-8f816fa1b1fb.pdf",
+            "bytes_tex": 14766,
+            "bytes_pdf": 29748,
+            "paginas": 4,
+            "sha256_pdf": "bfd549edb78ca5de4d39b0814f3635327b80fe58614a31b6b3a2dd8b3c69e5bc",
+            "documento_id": 70
+          },
+          "informe": {
+            "tex": "documentos/caso_19_sin_matricula/revisada/informe_uuid_fa297479-e70f-5e24-b076-8f816fa1b1fb.tex",
+            "pdf": "documentos/caso_19_sin_matricula/revisada/informe_uuid_fa297479-e70f-5e24-b076-8f816fa1b1fb.pdf",
+            "bytes_tex": 7356,
+            "bytes_pdf": 17006,
+            "paginas": 2,
+            "sha256_pdf": "ac87261d486be531ba138543f304c3b7f77965890c523293f56fed6f344bcbc7",
+            "documento_id": 71
+          },
+          "aviso": null
+        },
+        "tiempos_s": {
+          "concepto": 0.000148,
+          "plataforma": 0.013292,
+          "ficha": 2.721588,
+          "informe": 2.735579,
+          "aviso": 1e-05,
+          "total": 5.470655
+        }
+      }
+    },
+    {
+      "caso": "caso_20_colapso_parcial",
+      "archivo": "caso_20_colapso_parcial.json",
+      "aceptado": true,
+      "tiempos_s": {
+        "captura": 0.000559,
+        "replicas": 6.5e-05,
+        "motor": 0.000394,
+        "plataforma": 0.01874,
+        "ficha": 2.812549,
+        "informe": 2.599637,
+        "aviso": 2.487479,
+        "total": 7.919509
+      },
+      "inspeccion_id": "uuid:7234b0da-2804-5d93-86f8-bb616b3925cb",
+      "edificacion_id": "EDI-LAB-27361-0020",
+      "edificacion": "Caso de laboratorio 20: vivienda de dos pisos con colapso parcial del primer piso (ficticia)",
+      "municipio": "Istmina",
+      "municipio_divipola": "27361",
+      "departamento": "Chocó",
+      "uso": "vivienda",
+      "sistema": "portico_cr",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T13:40:00-05:00",
+      "zona": "pacifico_centro",
+      "nivel_replicas": "medio",
+      "fuente_nivel": "rj",
+      "probabilidad_replica": 0.2436833493749961,
+      "n_elementos": 16,
+      "r_min": 0.0,
+      "piso_critico": 1,
+      "direccion_critica": "X",
+      "banda": "colapso",
+      "categoria_r": "D",
+      "categoria_prevalentes": "D",
+      "categoria_no_estructural": null,
+      "categoria_evaluador": "D",
+      "causa": "prevalente",
+      "prioridad_inicial": "alta",
+      "requiere_segundo_nivel": true,
+      "aviso_provisional": true,
+      "estado_inicial": "en_revision",
+      "alertas": [
+        "q_por_defecto"
+      ],
+      "alertas_por_severidad": {
+        "informativa": 1,
+        "advertencia": 0,
+        "bloqueante": 0
+      },
+      "medida_inmediata": "",
+      "categoria_final": "D",
+      "prioridad_final": "alta",
+      "estado_final": "emitida",
+      "version_tablas": "v0-lab",
+      "huella_entrada": "9be83bab7953a7234a02254ea8f8a2dd3f8a6031bff830a41fa2ca70f72cad95",
+      "ficha_id": 20,
+      "documentos": {
+        "ficha": {
+          "tex": "documentos/caso_20_colapso_parcial/ficha_uuid_7234b0da-2804-5d93-86f8-bb616b3925cb.tex",
+          "pdf": "documentos/caso_20_colapso_parcial/ficha_uuid_7234b0da-2804-5d93-86f8-bb616b3925cb.pdf",
+          "bytes_tex": 14179,
+          "bytes_pdf": 28417,
+          "paginas": 4,
+          "sha256_pdf": "4812ab78c1f2e3e1a6e58971a6e27b18a40bd75acc522c44255be10c4ba5d9ac",
+          "documento_id": 48
+        },
+        "informe": {
+          "tex": "documentos/caso_20_colapso_parcial/informe_uuid_7234b0da-2804-5d93-86f8-bb616b3925cb.tex",
+          "pdf": "documentos/caso_20_colapso_parcial/informe_uuid_7234b0da-2804-5d93-86f8-bb616b3925cb.pdf",
+          "bytes_tex": 7956,
+          "bytes_pdf": 18409,
+          "paginas": 2,
+          "sha256_pdf": "ebcd5318c66e7a845a3a8819d08db03319522ba03b4c104d135a468757bc34f1",
+          "documento_id": 49
+        },
+        "aviso": {
+          "tex": "documentos/caso_20_colapso_parcial/aviso_uuid_7234b0da-2804-5d93-86f8-bb616b3925cb.tex",
+          "pdf": "documentos/caso_20_colapso_parcial/aviso_uuid_7234b0da-2804-5d93-86f8-bb616b3925cb.pdf",
+          "bytes_tex": 4651,
+          "bytes_pdf": 12481,
+          "paginas": 1,
+          "sha256_pdf": "07c24a2efe186f1a7c434d46fc967e8ec9c2c1a18c19f08cd5f8325815528e3c",
+          "documento_id": 50
+        }
+      },
+      "revision": {
+        "revisor_id": "REV-LAB-01",
+        "fecha": "2026-10-21T14:40:00-05:00",
+        "categoria_evaluador": "D",
+        "categoria_revisor": "D",
+        "categoria_final": "D",
+        "discrepancia": false,
+        "dentro_de_plazo": true,
+        "concepto": "Colapso parcial del primer piso confirmado con las fotografías: no ocupar y aislar el entorno.",
+        "revisor_nombre": "Revisora de laboratorio 01 (ficticia)",
+        "revisor_rol": "revisor",
+        "revisor_matricula": "LAB-0101",
+        "revisor_entidad": "Laboratorio pre-CaRe",
+        "causa_final": "prevalente",
+        "firma_revisor": false,
+        "alertas": [
+          {
+            "codigo": "q_por_defecto",
+            "severidad": "informativa",
+            "resolucion": "Informativa: describe la procedencia de los datos y queda registrada; en v0-lab no lleva la ficha a revisión de segundo nivel (convención de laboratorio pendiente de decisión del equipo)."
+          }
+        ],
+        "revision_id": 5,
+        "prioridad_final": "alta",
+        "documentos": {
+          "ficha": {
+            "tex": "documentos/caso_20_colapso_parcial/revisada/ficha_uuid_7234b0da-2804-5d93-86f8-bb616b3925cb.tex",
+            "pdf": "documentos/caso_20_colapso_parcial/revisada/ficha_uuid_7234b0da-2804-5d93-86f8-bb616b3925cb.pdf",
+            "bytes_tex": 15330,
+            "bytes_pdf": 29123,
+            "paginas": 4,
+            "sha256_pdf": "6f74b70376f331a80a51f57027fffccce707ac7a3de73281b6f7893f9578251f",
+            "documento_id": 64
+          },
+          "informe": {
+            "tex": "documentos/caso_20_colapso_parcial/revisada/informe_uuid_7234b0da-2804-5d93-86f8-bb616b3925cb.tex",
+            "pdf": "documentos/caso_20_colapso_parcial/revisada/informe_uuid_7234b0da-2804-5d93-86f8-bb616b3925cb.pdf",
+            "bytes_tex": 7487,
+            "bytes_pdf": 17061,
+            "paginas": 2,
+            "sha256_pdf": "f1d86bdeee4b2781de3d6ed6315e9289ecce2717c733d7165b4b42c2de7d5420",
+            "documento_id": 65
+          },
+          "aviso": null
+        },
+        "tiempos_s": {
+          "concepto": 0.000139,
+          "plataforma": 0.012393,
+          "ficha": 2.714,
+          "informe": 2.543999,
+          "aviso": 1.1e-05,
+          "total": 5.270585
+        }
+      }
+    },
+    {
+      "caso": "caso_21_clase_v_aislada",
+      "archivo": "caso_21_clase_v_aislada.json",
+      "aceptado": true,
+      "tiempos_s": {
+        "captura": 0.000894,
+        "replicas": 6.3e-05,
+        "motor": 0.000604,
+        "plataforma": 0.020097,
+        "ficha": 2.65497,
+        "informe": 2.670759,
+        "aviso": 1e-05,
+        "total": 5.347466
+      },
+      "inspeccion_id": "uuid:5bdf1349-6f0e-5b15-af71-dc8224f04f96",
+      "edificacion_id": "EDI-LAB-52835-0021",
+      "edificacion": "Caso de laboratorio 21: vivienda de dos pisos con una columna en clase V (ficticio)",
+      "municipio": "San Andrés de Tumaco",
+      "municipio_divipola": "52835",
+      "departamento": "Nariño",
+      "uso": "vivienda",
+      "sistema": "portico_cr",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T14:20:00-05:00",
+      "zona": "narino_costa",
+      "nivel_replicas": "bajo",
+      "fuente_nivel": "rj",
+      "probabilidad_replica": 0.03377718007038416,
+      "n_elementos": 42,
+      "r_min": 0.95,
+      "piso_critico": 2,
+      "direccion_critica": "X",
+      "banda": "leve",
+      "categoria_r": "A",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria_evaluador": "A",
+      "causa": "R",
+      "prioridad_inicial": "baja",
+      "requiere_segundo_nivel": true,
+      "aviso_provisional": false,
+      "estado_inicial": "en_revision",
+      "alertas": [
+        "clase_incompatible_categoria",
+        "direccion_incompleta",
+        "nudo_danado",
+        "q_por_defecto",
+        "r_fuera_de_rango",
+        "tipo_no_corresponde_al_sistema",
+        "tipologia_sin_tabla_propia"
+      ],
+      "alertas_por_severidad": {
+        "informativa": 2,
+        "advertencia": 4,
+        "bloqueante": 1
+      },
+      "medida_inmediata": "",
+      "categoria_final": "C",
+      "prioridad_final": "media",
+      "estado_final": "emitida",
+      "version_tablas": "v0-lab",
+      "huella_entrada": "7fa48ef858b1814317bd3e98d30f14d54bd767bab851ae4236f12cef9842664c",
+      "ficha_id": 21,
+      "documentos": {
+        "ficha": {
+          "tex": "documentos/caso_21_clase_v_aislada/ficha_uuid_5bdf1349-6f0e-5b15-af71-dc8224f04f96.tex",
+          "pdf": "documentos/caso_21_clase_v_aislada/ficha_uuid_5bdf1349-6f0e-5b15-af71-dc8224f04f96.pdf",
+          "bytes_tex": 15040,
+          "bytes_pdf": 30048,
+          "paginas": 4,
+          "sha256_pdf": "e5c5a32687df0be2417e2b4cb3093007ee647c5fb7071868c2376bfe1bb95928",
+          "documento_id": 51
+        },
+        "informe": {
+          "tex": "documentos/caso_21_clase_v_aislada/informe_uuid_5bdf1349-6f0e-5b15-af71-dc8224f04f96.tex",
+          "pdf": "documentos/caso_21_clase_v_aislada/informe_uuid_5bdf1349-6f0e-5b15-af71-dc8224f04f96.pdf",
+          "bytes_tex": 7801,
+          "bytes_pdf": 18072,
+          "paginas": 2,
+          "sha256_pdf": "22ef6c610a42bd8b141eb0951d075f8fe0408ae33920f19b35c1cda7bee86a58",
+          "documento_id": 52
+        },
+        "aviso": null
+      },
+      "revision": {
+        "revisor_id": "REV-LAB-02",
+        "fecha": "2026-10-21T17:00:00-05:00",
+        "categoria_evaluador": "A",
+        "categoria_revisor": "C",
+        "categoria_final": "C",
+        "discrepancia": true,
+        "dentro_de_plazo": true,
+        "concepto": "La columna C40 del piso 2 está en clase V (aplastada): no es compatible con la ocupación normal. Se evacúa temporalmente y se apuntala hasta el estudio detallado; el muro de relleno del piso 1 queda anotado para confirmar la tipología.",
+        "revisor_nombre": "Revisor de laboratorio 02 (ficticio)",
+        "revisor_rol": "revisor",
+        "revisor_matricula": "LAB-0102",
+        "revisor_entidad": "Laboratorio pre-CaRe",
+        "causa_final": "revision_segundo_nivel",
+        "firma_revisor": false,
+        "alertas": [
+          {
+            "codigo": "clase_incompatible_categoria",
+            "severidad": "bloqueante",
+            "resolucion": "Resuelta: la categoría final es C (Evacuación temporal y apuntalamiento)."
+          },
+          {
+            "codigo": "r_fuera_de_rango",
+            "severidad": "advertencia",
+            "resolucion": "Justificada en el concepto escrito del (de la) revisor(a) de segundo nivel."
+          },
+          {
+            "codigo": "tipologia_sin_tabla_propia",
+            "severidad": "informativa",
+            "resolucion": "Informativa: describe la procedencia de los datos y queda registrada; en v0-lab no lleva la ficha a revisión de segundo nivel (convención de laboratorio pendiente de decisión del equipo)."
+          },
+          {
+            "codigo": "q_por_defecto",
+            "severidad": "informativa",
+            "resolucion": "Informativa: describe la procedencia de los datos y queda registrada; en v0-lab no lleva la ficha a revisión de segundo nivel (convención de laboratorio pendiente de decisión del equipo)."
+          },
+          {
+            "codigo": "direccion_incompleta",
+            "severidad": "advertencia",
+            "resolucion": "Justificada en el concepto escrito del (de la) revisor(a) de segundo nivel."
+          },
+          {
+            "codigo": "nudo_danado",
+            "severidad": "advertencia",
+            "resolucion": "Justificada en el concepto escrito del (de la) revisor(a) de segundo nivel."
+          },
+          {
+            "codigo": "tipo_no_corresponde_al_sistema",
+            "severidad": "advertencia",
+            "resolucion": "Justificada en el concepto escrito del (de la) revisor(a) de segundo nivel."
+          }
+        ],
+        "revision_id": 12,
+        "prioridad_final": "media",
+        "documentos": {
+          "ficha": {
+            "tex": "documentos/caso_21_clase_v_aislada/revisada/ficha_uuid_5bdf1349-6f0e-5b15-af71-dc8224f04f96.tex",
+            "pdf": "documentos/caso_21_clase_v_aislada/revisada/ficha_uuid_5bdf1349-6f0e-5b15-af71-dc8224f04f96.pdf",
+            "bytes_tex": 17201,
+            "bytes_pdf": 31261,
+            "paginas": 4,
+            "sha256_pdf": "42078af6b7b37609486c8db94808d84a01b921ffa8d77349628856930851ffd7",
+            "documento_id": 78
+          },
+          "informe": {
+            "tex": "documentos/caso_21_clase_v_aislada/revisada/informe_uuid_5bdf1349-6f0e-5b15-af71-dc8224f04f96.tex",
+            "pdf": "documentos/caso_21_clase_v_aislada/revisada/informe_uuid_5bdf1349-6f0e-5b15-af71-dc8224f04f96.pdf",
+            "bytes_tex": 7905,
+            "bytes_pdf": 17461,
+            "paginas": 2,
+            "sha256_pdf": "718a249560a729cdf79d1f8117c051f8fa07b9365e056fe93ec6d4d467440490",
+            "documento_id": 79
+          },
+          "aviso": null
+        },
+        "tiempos_s": {
+          "concepto": 0.000187,
+          "plataforma": 0.01402,
+          "ficha": 2.828249,
+          "informe": 2.596538,
+          "aviso": 1.2e-05,
+          "total": 5.439047
+        }
+      }
+    },
+    {
+      "caso": "caso_22_sin_elementos",
+      "archivo": "caso_22_sin_elementos.json",
+      "aceptado": true,
+      "tiempos_s": {
+        "captura": 0.000345,
+        "replicas": 6.3e-05,
+        "motor": 0.000235,
+        "plataforma": 0.014582,
+        "ficha": 2.699714,
+        "informe": 2.533733,
+        "aviso": 2.544007,
+        "total": 7.792795
+      },
+      "inspeccion_id": "uuid:8b9b48e7-3264-57b9-87d4-4151444e3192",
+      "edificacion_id": "EDI-LAB-52079-0022",
+      "edificacion": "Caso de laboratorio 22: vivienda de un piso sin acceso a su estructura (ficticio)",
+      "municipio": "Barbacoas",
+      "municipio_divipola": "52079",
+      "departamento": "Nariño",
+      "uso": "vivienda",
+      "sistema": "portico_cr",
+      "fecha": "2026-10-21",
+      "calculado_en": "2026-10-21T16:30:00-05:00",
+      "zona": "narino_costa",
+      "nivel_replicas": "bajo",
+      "fuente_nivel": "rj",
+      "probabilidad_replica": 0.03377718007038416,
+      "n_elementos": 0,
+      "r_min": null,
+      "piso_critico": null,
+      "direccion_critica": null,
+      "banda": "sin_r",
+      "categoria_r": "C",
+      "categoria_prevalentes": null,
+      "categoria_no_estructural": null,
+      "categoria_evaluador": "C",
+      "causa": "R",
+      "prioridad_inicial": "media",
+      "requiere_segundo_nivel": true,
+      "aviso_provisional": true,
+      "estado_inicial": "en_revision",
+      "alertas": [
+        "sin_elementos"
+      ],
+      "alertas_por_severidad": {
+        "informativa": 0,
+        "advertencia": 0,
+        "bloqueante": 1
+      },
+      "medida_inmediata": "",
+      "categoria_final": "C",
+      "prioridad_final": "media",
+      "estado_final": "en_revision",
+      "version_tablas": "v0-lab",
+      "huella_entrada": "a9ab04475cdb8e8ef96db4748855f6fbe63ef8ac1c043e220aa7ab929c0b4192",
+      "ficha_id": 22,
+      "documentos": {
+        "ficha": {
+          "tex": "documentos/caso_22_sin_elementos/ficha_uuid_8b9b48e7-3264-57b9-87d4-4151444e3192.tex",
+          "pdf": "documentos/caso_22_sin_elementos/ficha_uuid_8b9b48e7-3264-57b9-87d4-4151444e3192.pdf",
+          "bytes_tex": 11984,
+          "bytes_pdf": 25783,
+          "paginas": 3,
+          "sha256_pdf": "c30fb6b08262b466241091f42176371b8613f35c593caa60f62e590d640174dd",
+          "documento_id": 53
+        },
+        "informe": {
+          "tex": "documentos/caso_22_sin_elementos/informe_uuid_8b9b48e7-3264-57b9-87d4-4151444e3192.tex",
+          "pdf": "documentos/caso_22_sin_elementos/informe_uuid_8b9b48e7-3264-57b9-87d4-4151444e3192.pdf",
+          "bytes_tex": 7735,
+          "bytes_pdf": 18049,
+          "paginas": 2,
+          "sha256_pdf": "718e3da689697594c76ca1efc9e60e131736bf89d4f500117de830e82ab89392",
+          "documento_id": 54
+        },
+        "aviso": {
+          "tex": "documentos/caso_22_sin_elementos/aviso_uuid_8b9b48e7-3264-57b9-87d4-4151444e3192.tex",
+          "pdf": "documentos/caso_22_sin_elementos/aviso_uuid_8b9b48e7-3264-57b9-87d4-4151444e3192.pdf",
+          "bytes_tex": 4671,
+          "bytes_pdf": 12670,
+          "paginas": 1,
+          "sha256_pdf": "2513ea6dbebf46f81646dd3428af21903d7f27f76acdeb069a06f32883732b37",
+          "documento_id": 55
+        }
+      },
+      "revision": null
+    }
+  ],
+  "resumen": {
+    "envios": 23,
+    "aceptados": 22,
+    "rechazados": 1,
+    "edificaciones": 21,
+    "por_categoria_evaluador": {
+      "A": 6,
+      "B": 6,
+      "C": 7,
+      "D": 3
+    },
+    "por_categoria_final": {
+      "A": 4,
+      "B": 7,
+      "C": 7,
+      "D": 4
+    },
+    "por_causa": {
+      "R": 15,
+      "margen_tipologia": 1,
+      "no_estructural": 3,
+      "prevalente": 3
+    },
+    "por_banda": {
+      "colapso": 1,
+      "leve": 7,
+      "ligero": 7,
+      "moderado": 4,
+      "severo": 2,
+      "sin_r": 1
+    },
+    "por_nivel_replicas": {
+      "alto": 4,
+      "bajo": 8,
+      "medio": 10
+    },
+    "por_prioridad_final": {
+      "baja": 11,
+      "media": 5,
+      "alta": 6
+    },
+    "requieren_segundo_nivel": 15,
+    "con_aviso_provisional": 11,
+    "plataforma": {
+      "aviso": "PROTOTIPO DE LABORATORIO (pre-CaRe v0-lab): resultado de una prueba en entorno controlado con tablas no calibradas para Colombia. No usar para decisiones de ocupación.",
+      "evento_id": null,
+      "total_edificaciones": 21,
+      "total_fichas": 22,
+      "por_categoria": {
+        "A": 4,
+        "B": 6,
+        "C": 7,
+        "D": 4
+      },
+      "por_prioridad": {
+        "baja": 10,
+        "media": 5,
+        "alta": 6
+      },
+      "por_estado": {
+        "en_revision": 3,
+        "emitida": 18
+      },
+      "esenciales_por_categoria": {
+        "A": 0,
+        "B": 0,
+        "C": 2,
+        "D": 0
+      },
+      "por_municipio": {
+        "05001": {
+          "municipio": "Medellín",
+          "departamento": "Antioquia",
+          "total": 1,
+          "A": 0,
+          "B": 1,
+          "C": 0,
+          "D": 0
+        },
+        "27001": {
+          "municipio": "Quibdó",
+          "departamento": "Chocó",
+          "total": 6,
+          "A": 3,
+          "B": 2,
+          "C": 1,
+          "D": 0
+        },
+        "27250": {
+          "municipio": "El Litoral del San Juan",
+          "departamento": "Chocó",
+          "total": 1,
+          "A": 0,
+          "B": 0,
+          "C": 1,
+          "D": 0
+        },
+        "27361": {
+          "municipio": "Istmina",
+          "departamento": "Chocó",
+          "total": 3,
+          "A": 0,
+          "B": 0,
+          "C": 0,
+          "D": 3
+        },
+        "27660": {
+          "municipio": "San José del Palmar",
+          "departamento": "Chocó",
+          "total": 2,
+          "A": 0,
+          "B": 1,
+          "C": 1,
+          "D": 0
+        },
+        "52079": {
+          "municipio": "Barbacoas",
+          "departamento": "Nariño",
+          "total": 3,
+          "A": 1,
+          "B": 1,
+          "C": 1,
+          "D": 0
+        },
+        "52250": {
+          "municipio": "El Charco",
+          "departamento": "Nariño",
+          "total": 2,
+          "A": 0,
+          "B": 0,
+          "C": 2,
+          "D": 0
+        },
+        "52835": {
+          "municipio": "San Andrés de Tumaco",
+          "departamento": "Nariño",
+          "total": 3,
+          "A": 0,
+          "B": 1,
+          "C": 1,
+          "D": 1
+        }
+      },
+      "por_departamento": {
+        "05": {
+          "departamento": "Antioquia",
+          "total": 1,
+          "A": 0,
+          "B": 1,
+          "C": 0,
+          "D": 0
+        },
+        "27": {
+          "departamento": "Chocó",
+          "total": 12,
+          "A": 3,
+          "B": 3,
+          "C": 3,
+          "D": 3
+        },
+        "52": {
+          "departamento": "Nariño",
+          "total": 8,
+          "A": 1,
+          "B": 2,
+          "C": 4,
+          "D": 1
+        }
+      },
+      "pendientes_revision": 3,
+      "indicadores": {
+        "fichas_cd_emitidas": 10,
+        "fichas_cd_emitidas_con_revision": 10,
+        "porcentaje_cd_con_revision": 100.0,
+        "revisiones": 12,
+        "revisiones_dentro_de_plazo": 11,
+        "porcentaje_revisiones_a_tiempo": 91.7,
+        "fichas_emitidas": 19,
+        "informes_entregados": 0,
+        "porcentaje_informes_entregados": 0.0
+      }
+    }
+  },
+  "alertas": {
+    "por_codigo": {
+      "clase_incompatible_categoria": {
+        "n": 1,
+        "fichas": 1,
+        "severidad": "bloqueante"
+      },
+      "direccion_incompleta": {
+        "n": 1,
+        "fichas": 1,
+        "severidad": "advertencia"
+      },
+      "foto_faltante": {
+        "n": 3,
+        "fichas": 1,
+        "severidad": "advertencia"
+      },
+      "foto_relacion_muro_columna": {
+        "n": 1,
+        "fichas": 1,
+        "severidad": "advertencia"
+      },
+      "ingeniero_sin_matricula": {
+        "n": 1,
+        "fichas": 1,
+        "severidad": "bloqueante"
+      },
+      "nudo_danado": {
+        "n": 1,
+        "fichas": 1,
+        "severidad": "advertencia"
+      },
+      "q_por_defecto": {
+        "n": 20,
+        "fichas": 20,
+        "severidad": "informativa"
+      },
+      "r_fuera_de_rango": {
+        "n": 1,
+        "fichas": 1,
+        "severidad": "advertencia"
+      },
+      "sin_elementos": {
+        "n": 1,
+        "fichas": 1,
+        "severidad": "bloqueante"
+      },
+      "tipo_no_corresponde_al_sistema": {
+        "n": 1,
+        "fichas": 1,
+        "severidad": "advertencia"
+      },
+      "tipologia_sin_tabla_propia": {
+        "n": 5,
+        "fichas": 5,
+        "severidad": "informativa"
+      },
+      "zona_sin_nivel": {
+        "n": 1,
+        "fichas": 1,
+        "severidad": "advertencia"
+      }
+    },
+    "por_severidad": {
+      "informativa": 25,
+      "advertencia": 9,
+      "bloqueante": 3
+    }
+  },
+  "revisiones": {
+    "aplicadas": [
+      {
+        "caso": "caso_05_esencial_escalado",
+        "revisor_id": "REV-LAB-02",
+        "fecha": "2026-08-20T16:00:00-05:00",
+        "categoria_evaluador": "C",
+        "categoria_revisor": "C",
+        "categoria_final": "C",
+        "discrepancia": false,
+        "dentro_de_plazo": true,
+        "prioridad_final": "alta",
+        "causa_final": "R",
+        "firma_revisor": false,
+        "revisor_matricula": "LAB-0102",
+        "alertas_resueltas": 1,
+        "horas_desde_calculo": 5.5
+      },
+      {
+        "caso": "caso_07_caida_no_aislable",
+        "revisor_id": "REV-LAB-02",
+        "fecha": "2026-10-21T13:20:00-05:00",
+        "categoria_evaluador": "C",
+        "categoria_revisor": "C",
+        "categoria_final": "C",
+        "discrepancia": false,
+        "dentro_de_plazo": true,
+        "prioridad_final": "alta",
+        "causa_final": "no_estructural",
+        "firma_revisor": false,
+        "revisor_matricula": "LAB-0102",
+        "alertas_resueltas": 1,
+        "horas_desde_calculo": 3.0
+      },
+      {
+        "caso": "caso_04_d_por_r",
+        "revisor_id": "REV-LAB-01",
+        "fecha": "2026-10-21T13:30:00-05:00",
+        "categoria_evaluador": "D",
+        "categoria_revisor": "D",
+        "categoria_final": "D",
+        "discrepancia": false,
+        "dentro_de_plazo": true,
+        "prioridad_final": "alta",
+        "causa_final": "R",
+        "firma_revisor": false,
+        "revisor_matricula": "LAB-0101",
+        "alertas_resueltas": 1,
+        "horas_desde_calculo": 4.0
+      },
+      {
+        "caso": "caso_08_gas",
+        "revisor_id": "REV-LAB-01",
+        "fecha": "2026-10-21T14:40:00-05:00",
+        "categoria_evaluador": "C",
+        "categoria_revisor": "B",
+        "categoria_final": "C",
+        "discrepancia": true,
+        "dentro_de_plazo": true,
+        "prioridad_final": "media",
+        "causa_final": "no_estructural",
+        "firma_revisor": false,
+        "revisor_matricula": "LAB-0101",
+        "alertas_resueltas": 1,
+        "horas_desde_calculo": 4.0
+      },
+      {
+        "caso": "caso_20_colapso_parcial",
+        "revisor_id": "REV-LAB-01",
+        "fecha": "2026-10-21T14:40:00-05:00",
+        "categoria_evaluador": "D",
+        "categoria_revisor": "D",
+        "categoria_final": "D",
+        "discrepancia": false,
+        "dentro_de_plazo": true,
+        "prioridad_final": "alta",
+        "causa_final": "prevalente",
+        "firma_revisor": false,
+        "revisor_matricula": "LAB-0101",
+        "alertas_resueltas": 1,
+        "horas_desde_calculo": 1.0
+      },
+      {
+        "caso": "caso_09_inclinacion_r_alto",
+        "revisor_id": "REV-LAB-02",
+        "fecha": "2026-10-21T15:00:00-05:00",
+        "categoria_evaluador": "C",
+        "categoria_revisor": "D",
+        "categoria_final": "D",
+        "discrepancia": true,
+        "dentro_de_plazo": true,
+        "prioridad_final": "alta",
+        "causa_final": "revision_segundo_nivel",
+        "firma_revisor": false,
+        "revisor_matricula": "LAB-0102",
+        "alertas_resueltas": 1,
+        "horas_desde_calculo": 4.0
+      },
+      {
+        "caso": "caso_03_c_por_r",
+        "revisor_id": "REV-LAB-01",
+        "fecha": "2026-10-21T15:05:00-05:00",
+        "categoria_evaluador": "C",
+        "categoria_revisor": "C",
+        "categoria_final": "C",
+        "discrepancia": false,
+        "dentro_de_plazo": true,
+        "prioridad_final": "media",
+        "causa_final": "R",
+        "firma_revisor": false,
+        "revisor_matricula": "LAB-0101",
+        "alertas_resueltas": 0,
+        "horas_desde_calculo": 6.0
+      },
+      {
+        "caso": "caso_19_sin_matricula",
+        "revisor_id": "REV-LAB-03",
+        "fecha": "2026-10-21T15:20:00-05:00",
+        "categoria_evaluador": "A",
+        "categoria_revisor": "A",
+        "categoria_final": "A",
+        "discrepancia": false,
+        "dentro_de_plazo": true,
+        "prioridad_final": "baja",
+        "causa_final": "R",
+        "firma_revisor": true,
+        "revisor_matricula": "LAB-0103",
+        "alertas_resueltas": 3,
+        "horas_desde_calculo": 2.0
+      },
+      {
+        "caso": "caso_18_enjambre",
+        "revisor_id": "REV-LAB-01",
+        "fecha": "2026-10-21T15:30:00-05:00",
+        "categoria_evaluador": "C",
+        "categoria_revisor": "C",
+        "categoria_final": "C",
+        "discrepancia": false,
+        "dentro_de_plazo": false,
+        "prioridad_final": "media",
+        "causa_final": "R",
+        "firma_revisor": false,
+        "revisor_matricula": "LAB-0101",
+        "alertas_resueltas": 1,
+        "horas_desde_calculo": 30.5
+      },
+      {
+        "caso": "caso_11_relleno_sin_foto",
+        "revisor_id": "REV-LAB-02",
+        "fecha": "2026-10-21T15:40:00-05:00",
+        "categoria_evaluador": "A",
+        "categoria_revisor": "B",
+        "categoria_final": "B",
+        "discrepancia": true,
+        "dentro_de_plazo": true,
+        "prioridad_final": "baja",
+        "causa_final": "revision_segundo_nivel",
+        "firma_revisor": false,
+        "revisor_matricula": "LAB-0102",
+        "alertas_resueltas": 3,
+        "horas_desde_calculo": 4.0
+      },
+      {
+        "caso": "caso_10_fuera_plano_confinada",
+        "revisor_id": "REV-LAB-01",
+        "fecha": "2026-10-21T16:20:00-05:00",
+        "categoria_evaluador": "D",
+        "categoria_revisor": "D",
+        "categoria_final": "D",
+        "discrepancia": false,
+        "dentro_de_plazo": true,
+        "prioridad_final": "alta",
+        "causa_final": "prevalente",
+        "firma_revisor": false,
+        "revisor_matricula": "LAB-0101",
+        "alertas_resueltas": 2,
+        "horas_desde_calculo": 5.0
+      },
+      {
+        "caso": "caso_21_clase_v_aislada",
+        "revisor_id": "REV-LAB-02",
+        "fecha": "2026-10-21T17:00:00-05:00",
+        "categoria_evaluador": "A",
+        "categoria_revisor": "C",
+        "categoria_final": "C",
+        "discrepancia": true,
+        "dentro_de_plazo": true,
+        "prioridad_final": "media",
+        "causa_final": "revision_segundo_nivel",
+        "firma_revisor": false,
+        "revisor_matricula": "LAB-0102",
+        "alertas_resueltas": 7,
+        "horas_desde_calculo": 2.67
+      }
+    ],
+    "errores": [],
+    "tiempo_total_s": 64.489352
+  },
+  "cola_revision": [
+    {
+      "caso": "caso_22_sin_elementos",
+      "ficha_id": 22,
+      "edificacion_id": "EDI-LAB-52079-0022",
+      "municipio": "Barbacoas",
+      "categoria": "C",
+      "prioridad": "media",
+      "motivos": [
+        "categoría C",
+        "1 alerta de advertencia o bloqueante (1 bloqueante)"
+      ],
+      "aviso_provisional": true,
+      "calculado_en": "2026-10-21T16:30:00-05:00",
+      "vence_en": "2026-10-22T16:30:00-05:00",
+      "horas_restantes": 22.5,
+      "vencida": false
+    },
+    {
+      "caso": "caso_15_zona_sin_nivel",
+      "ficha_id": 15,
+      "edificacion_id": "EDI-LAB-05001-0015",
+      "municipio": "Medellín",
+      "categoria": "B",
+      "prioridad": "baja",
+      "motivos": [
+        "1 alerta de advertencia o bloqueante (0 bloqueantes)"
+      ],
+      "aviso_provisional": true,
+      "calculado_en": "2026-10-21T14:00:00-05:00",
+      "vence_en": "2026-10-22T14:00:00-05:00",
+      "horas_restantes": 20.0,
+      "vencida": false
+    },
+    {
+      "caso": "caso_12_fotos_faltantes",
+      "ficha_id": 12,
+      "edificacion_id": "EDI-LAB-27001-0012",
+      "municipio": "Quibdó",
+      "categoria": "A",
+      "prioridad": "baja",
+      "motivos": [
+        "3 alertas de advertencia o bloqueantes (0 bloqueantes)"
+      ],
+      "aviso_provisional": false,
+      "calculado_en": "2026-10-20T11:10:00-05:00",
+      "vence_en": "2026-10-21T11:10:00-05:00",
+      "horas_restantes": -6.83,
+      "vencida": true
+    }
+  ],
+  "reinspecciones": {
+    "EDI-LAB-27001-0017": [
+      {
+        "inspeccion_id": "uuid:fba830f6-6c56-59e5-be9a-ec5fff4249ed",
+        "fecha": "2026-08-20",
+        "nivel_replicas": "alto",
+        "r_min": 0.8625,
+        "categoria": "B",
+        "estado": "emitida"
+      },
+      {
+        "inspeccion_id": "uuid:e724d744-3d40-5131-975b-0cc334d9ffb7",
+        "fecha": "2026-10-21",
+        "nivel_replicas": "medio",
+        "r_min": 0.8625,
+        "categoria": "A",
+        "estado": "emitida"
+      }
+    ]
+  },
+  "verificacion": {
+    "casos": {
+      "total": 23,
+      "coinciden": 23,
+      "detalle": [
+        {
+          "caso": "caso_01_a_por_r",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_02_b_por_r",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_03_c_por_r",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_04_d_por_r",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_05_esencial_escalado",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_06_caida_aislable",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_07_caida_no_aislable",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_08_gas",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_09_inclinacion_r_alto",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_10_fuera_plano_confinada",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_11_relleno_sin_foto",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_12_fotos_faltantes",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_13_direccion_critica_y",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_14_bahareque_margen",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_15_zona_sin_nivel",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_16_envio_invalido",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_17a_reinspeccion_agosto",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_17b_reinspeccion_octubre",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_18_enjambre",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_19_sin_matricula",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_20_colapso_parcial",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_21_clase_v_aislada",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_22_sin_elementos",
+          "coincide": true,
+          "diferencias": []
+        }
+      ],
+      "sin_valor_esperado": []
+    },
+    "revisiones": {
+      "total": 12,
+      "coinciden": 12,
+      "detalle": [
+        {
+          "caso": "caso_05_esencial_escalado",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_07_caida_no_aislable",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_04_d_por_r",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_08_gas",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_20_colapso_parcial",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_09_inclinacion_r_alto",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_03_c_por_r",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_19_sin_matricula",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_18_enjambre",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_11_relleno_sin_foto",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_10_fuera_plano_confinada",
+          "coincide": true,
+          "diferencias": []
+        },
+        {
+          "caso": "caso_21_clase_v_aislada",
+          "coincide": true,
+          "diferencias": []
+        }
+      ]
+    }
+  },
+  "tiempos": {
+    "unidad": "segundos (reloj real)",
+    "fases": {
+      "captura": {
+        "n": 23,
+        "total": 0.012799,
+        "media": 0.000556,
+        "minimo": 0.000345,
+        "maximo": 0.000894
+      },
+      "replicas": {
+        "n": 22,
+        "total": 0.001363,
+        "media": 6.2e-05,
+        "minimo": 8e-06,
+        "maximo": 8.1e-05
+      },
+      "motor": {
+        "n": 22,
+        "total": 0.007963,
+        "media": 0.000362,
+        "minimo": 0.000235,
+        "maximo": 0.000604
+      },
+      "plataforma": {
+        "n": 22,
+        "total": 0.43078,
+        "media": 0.019581,
+        "minimo": 0.014582,
+        "maximo": 0.039118
+      },
+      "ficha": {
+        "n": 22,
+        "total": 59.11643,
+        "media": 2.68711,
+        "minimo": 2.573769,
+        "maximo": 2.847497
+      },
+      "informe": {
+        "n": 22,
+        "total": 57.553214,
+        "media": 2.616055,
+        "minimo": 2.533733,
+        "maximo": 2.853034
+      },
+      "aviso": {
+        "n": 22,
+        "total": 28.229633,
+        "media": 1.283165,
+        "minimo": 6e-06,
+        "maximo": 2.661244
+      }
+    },
+    "por_caso_total": {
+      "n": 23,
+      "total": 145.354136,
+      "media": 6.319745,
+      "minimo": 0.000424,
+      "maximo": 8.145937
+    },
+    "revisiones": {
+      "n": 12,
+      "total": 64.489352,
+      "media": 5.374113,
+      "minimo": 5.264359,
+      "maximo": 5.487176,
+      "documentos_total": 64.3341
+    },
+    "registro_inicial": 0.022015,
+    "exportacion_csv_geojson": 0.027298,
+    "tablero": 0.017675,
+    "campana_s": 212.526086
+  },
+  "almacenamiento": {
+    "base_bytes": 634880,
+    "registros_por_tabla": {
+      "evento_sismico": 1,
+      "actividad_replicas": 5,
+      "version_calibracion": 1,
+      "evaluador": 8,
+      "edificacion": 21,
+      "inspeccion": 22,
+      "elemento_evaluado": 343,
+      "evidencia": 84,
+      "ficha_decision": 22,
+      "revision_segundo_nivel": 12,
+      "documento": 79,
+      "decision_autoridad": 0,
+      "seguimiento": 0,
+      "medicion_ensayo": 0
+    },
+    "evidencias_sin_huella": 84,
+    "documentos": {
+      "pdf": {
+        "n": 79,
+        "bytes": 1685928
+      },
+      "tex": {
+        "n": 79,
+        "bytes": 783173
+      },
+      "por_tipo": {
+        "ficha": {
+          "n": 34,
+          "bytes_pdf": 943121,
+          "paginas": 111
+        },
+        "informe": {
+          "n": 34,
+          "bytes_pdf": 601994,
+          "paginas": 68
+        },
+        "aviso": {
+          "n": 11,
+          "bytes_pdf": 140813,
+          "paginas": 11
+        }
+      }
+    },
+    "csv_bytes": 437456,
+    "geojson_bytes": 32167,
+    "tablero_bytes": 49312
+  },
+  "integridad": {
+    "huellas_distintas": 0,
+    "claves_foraneas_rotas": 0,
+    "integrity_check": "ok"
+  },
+  "fall_n": {
+    "tablas": [
+      "eta_falln_thesis",
+      "eta_falln_tana90u7"
+    ],
+    "eta_columna_ductil": {
+      "eta_falln_thesis": {
+        "0": 1.0,
+        "I": 0.998,
+        "II": 0.826,
+        "III": 0.422,
+        "IV": 0.191,
+        "V": 0.0
+      },
+      "eta_falln_tana90u7": {
+        "0": 1.0,
+        "I": 0.999,
+        "II": 0.99,
+        "III": 0.941,
+        "IV": 0.451,
+        "V": 0.0
+      }
+    },
+    "casos": [
+      {
+        "caso": "caso_01_a_por_r",
+        "v0-lab": {
+          "version": "v0-lab",
+          "r_min": 0.9125,
+          "banda": "ligero",
+          "categoria": "A"
+        },
+        "eta_falln_thesis": {
+          "version": "v0-lab+eta_falln_thesis",
+          "r_min": 0.9555,
+          "banda": "leve",
+          "categoria": "A"
+        },
+        "eta_falln_tana90u7": {
+          "version": "v0-lab+eta_falln_tana90u7",
+          "r_min": 0.997,
+          "banda": "leve",
+          "categoria": "A"
+        }
+      },
+      {
+        "caso": "caso_02_b_por_r",
+        "v0-lab": {
+          "version": "v0-lab",
+          "r_min": 0.711111111111,
+          "banda": "moderado",
+          "categoria": "B"
+        },
+        "eta_falln_thesis": {
+          "version": "v0-lab+eta_falln_thesis",
+          "r_min": 0.729555555556,
+          "banda": "moderado",
+          "categoria": "B"
+        },
+        "eta_falln_tana90u7": {
+          "version": "v0-lab+eta_falln_tana90u7",
+          "r_min": 0.975666666667,
+          "banda": "leve",
+          "categoria": "A"
+        }
+      },
+      {
+        "caso": "caso_03_c_por_r",
+        "v0-lab": {
+          "version": "v0-lab",
+          "r_min": 0.4125,
+          "banda": "severo",
+          "categoria": "C"
+        },
+        "eta_falln_thesis": {
+          "version": "v0-lab+eta_falln_thesis",
+          "r_min": 0.4315,
+          "banda": "severo",
+          "categoria": "C"
+        },
+        "eta_falln_tana90u7": {
+          "version": "v0-lab+eta_falln_tana90u7",
+          "r_min": 0.4725,
+          "banda": "severo",
+          "categoria": "C"
+        }
+      },
+      {
+        "caso": "caso_04_d_por_r",
+        "v0-lab": {
+          "version": "v0-lab",
+          "r_min": 0.39,
+          "banda": "severo",
+          "categoria": "D"
+        },
+        "eta_falln_thesis": {
+          "version": "v0-lab+eta_falln_thesis",
+          "r_min": 0.4052,
+          "banda": "severo",
+          "categoria": "D"
+        },
+        "eta_falln_tana90u7": {
+          "version": "v0-lab+eta_falln_tana90u7",
+          "r_min": 0.438,
+          "banda": "severo",
+          "categoria": "D"
+        }
+      },
+      {
+        "caso": "caso_05_esencial_escalado",
+        "v0-lab": {
+          "version": "v0-lab",
+          "r_min": 0.9125,
+          "banda": "ligero",
+          "categoria": "C"
+        },
+        "eta_falln_thesis": {
+          "version": "v0-lab+eta_falln_thesis",
+          "r_min": 0.9555,
+          "banda": "leve",
+          "categoria": "B"
+        },
+        "eta_falln_tana90u7": {
+          "version": "v0-lab+eta_falln_tana90u7",
+          "r_min": 0.997,
+          "banda": "leve",
+          "categoria": "B"
+        }
+      },
+      {
+        "caso": "caso_06_caida_aislable",
+        "v0-lab": {
+          "version": "v0-lab",
+          "r_min": 0.975,
+          "banda": "leve",
+          "categoria": "B"
+        },
+        "eta_falln_thesis": {
+          "version": "v0-lab+eta_falln_thesis",
+          "r_min": 0.999,
+          "banda": "leve",
+          "categoria": "B"
+        },
+        "eta_falln_tana90u7": {
+          "version": "v0-lab+eta_falln_tana90u7",
+          "r_min": 0.9995,
+          "banda": "leve",
+          "categoria": "B"
+        }
+      },
+      {
+        "caso": "caso_07_caida_no_aislable",
+        "v0-lab": {
+          "version": "v0-lab",
+          "r_min": 0.975,
+          "banda": "leve",
+          "categoria": "C"
+        },
+        "eta_falln_thesis": {
+          "version": "v0-lab+eta_falln_thesis",
+          "r_min": 0.999,
+          "banda": "leve",
+          "categoria": "C"
+        },
+        "eta_falln_tana90u7": {
+          "version": "v0-lab+eta_falln_tana90u7",
+          "r_min": 0.9995,
+          "banda": "leve",
+          "categoria": "C"
+        }
+      },
+      {
+        "caso": "caso_08_gas",
+        "v0-lab": {
+          "version": "v0-lab",
+          "r_min": 0.9875,
+          "banda": "leve",
+          "categoria": "C"
+        },
+        "eta_falln_thesis": {
+          "version": "v0-lab+eta_falln_thesis",
+          "r_min": 0.9995,
+          "banda": "leve",
+          "categoria": "C"
+        },
+        "eta_falln_tana90u7": {
+          "version": "v0-lab+eta_falln_tana90u7",
+          "r_min": 0.99975,
+          "banda": "leve",
+          "categoria": "C"
+        }
+      },
+      {
+        "caso": "caso_09_inclinacion_r_alto",
+        "v0-lab": {
+          "version": "v0-lab",
+          "r_min": 0.975,
+          "banda": "leve",
+          "categoria": "C"
+        },
+        "eta_falln_thesis": {
+          "version": "v0-lab+eta_falln_thesis",
+          "r_min": 0.999,
+          "banda": "leve",
+          "categoria": "C"
+        },
+        "eta_falln_tana90u7": {
+          "version": "v0-lab+eta_falln_tana90u7",
+          "r_min": 0.9995,
+          "banda": "leve",
+          "categoria": "C"
+        }
+      },
+      {
+        "caso": "caso_11_relleno_sin_foto",
+        "v0-lab": {
+          "version": "v0-lab",
+          "r_min": 0.875,
+          "banda": "ligero",
+          "categoria": "A"
+        },
+        "eta_falln_thesis": {
+          "version": "v0-lab+eta_falln_thesis",
+          "r_min": 0.899,
+          "banda": "ligero",
+          "categoria": "A"
+        },
+        "eta_falln_tana90u7": {
+          "version": "v0-lab+eta_falln_tana90u7",
+          "r_min": 0.8995,
+          "banda": "ligero",
+          "categoria": "A"
+        }
+      },
+      {
+        "caso": "caso_12_fotos_faltantes",
+        "v0-lab": {
+          "version": "v0-lab",
+          "r_min": 0.8625,
+          "banda": "ligero",
+          "categoria": "A"
+        },
+        "eta_falln_thesis": {
+          "version": "v0-lab+eta_falln_thesis",
+          "r_min": 0.855,
+          "banda": "ligero",
+          "categoria": "A"
+        },
+        "eta_falln_tana90u7": {
+          "version": "v0-lab+eta_falln_tana90u7",
+          "r_min": 0.985,
+          "banda": "leve",
+          "categoria": "A"
+        }
+      },
+      {
+        "caso": "caso_13_direccion_critica_y",
+        "v0-lab": {
+          "version": "v0-lab",
+          "r_min": 0.6125,
+          "banda": "moderado",
+          "categoria": "B"
+        },
+        "eta_falln_thesis": {
+          "version": "v0-lab+eta_falln_thesis",
+          "r_min": 0.6125,
+          "banda": "moderado",
+          "categoria": "B"
+        },
+        "eta_falln_tana90u7": {
+          "version": "v0-lab+eta_falln_tana90u7",
+          "r_min": 0.6125,
+          "banda": "moderado",
+          "categoria": "B"
+        }
+      },
+      {
+        "caso": "caso_15_zona_sin_nivel",
+        "v0-lab": {
+          "version": "v0-lab",
+          "r_min": 0.9125,
+          "banda": "ligero",
+          "categoria": "B"
+        },
+        "eta_falln_thesis": {
+          "version": "v0-lab+eta_falln_thesis",
+          "r_min": 0.9555,
+          "banda": "leve",
+          "categoria": "A"
+        },
+        "eta_falln_tana90u7": {
+          "version": "v0-lab+eta_falln_tana90u7",
+          "r_min": 0.997,
+          "banda": "leve",
+          "categoria": "A"
+        }
+      },
+      {
+        "caso": "caso_17a_reinspeccion_agosto",
+        "v0-lab": {
+          "version": "v0-lab",
+          "r_min": 0.8625,
+          "banda": "ligero",
+          "categoria": "B"
+        },
+        "eta_falln_thesis": {
+          "version": "v0-lab+eta_falln_thesis",
+          "r_min": 0.9125,
+          "banda": "ligero",
+          "categoria": "B"
+        },
+        "eta_falln_tana90u7": {
+          "version": "v0-lab+eta_falln_tana90u7",
+          "r_min": 0.99475,
+          "banda": "leve",
+          "categoria": "A"
+        }
+      },
+      {
+        "caso": "caso_17b_reinspeccion_octubre",
+        "v0-lab": {
+          "version": "v0-lab",
+          "r_min": 0.8625,
+          "banda": "ligero",
+          "categoria": "A"
+        },
+        "eta_falln_thesis": {
+          "version": "v0-lab+eta_falln_thesis",
+          "r_min": 0.9125,
+          "banda": "ligero",
+          "categoria": "A"
+        },
+        "eta_falln_tana90u7": {
+          "version": "v0-lab+eta_falln_tana90u7",
+          "r_min": 0.99475,
+          "banda": "leve",
+          "categoria": "A"
+        }
+      },
+      {
+        "caso": "caso_18_enjambre",
+        "v0-lab": {
+          "version": "v0-lab",
+          "r_min": 0.7375,
+          "banda": "moderado",
+          "categoria": "C"
+        },
+        "eta_falln_thesis": {
+          "version": "v0-lab+eta_falln_thesis",
+          "r_min": 0.768,
+          "banda": "moderado",
+          "categoria": "C"
+        },
+        "eta_falln_tana90u7": {
+          "version": "v0-lab+eta_falln_tana90u7",
+          "r_min": 0.98,
+          "banda": "leve",
+          "categoria": "A"
+        }
+      },
+      {
+        "caso": "caso_21_clase_v_aislada",
+        "v0-lab": {
+          "version": "v0-lab",
+          "r_min": 0.95,
+          "banda": "leve",
+          "categoria": "A"
+        },
+        "eta_falln_thesis": {
+          "version": "v0-lab+eta_falln_thesis",
+          "r_min": 0.95,
+          "banda": "leve",
+          "categoria": "A"
+        },
+        "eta_falln_tana90u7": {
+          "version": "v0-lab+eta_falln_tana90u7",
+          "r_min": 0.95,
+          "banda": "leve",
+          "categoria": "A"
+        }
+      }
+    ],
+    "sinteticos": [
+      {
+        "clase": "I",
+        "v0-lab": {
+          "r_min": 0.95,
+          "banda": "leve",
+          "categorias": {
+            "bajo": "A",
+            "medio": "A",
+            "alto": "A"
+          },
+          "alertas": []
+        },
+        "eta_falln_thesis": {
+          "r_min": 0.998,
+          "banda": "leve",
+          "categorias": {
+            "bajo": "A",
+            "medio": "A",
+            "alto": "A"
+          },
+          "alertas": []
+        },
+        "eta_falln_tana90u7": {
+          "r_min": 0.999,
+          "banda": "leve",
+          "categorias": {
+            "bajo": "A",
+            "medio": "A",
+            "alto": "A"
+          },
+          "alertas": []
+        }
+      },
+      {
+        "clase": "II",
+        "v0-lab": {
+          "r_min": 0.75,
+          "banda": "moderado",
+          "categorias": {
+            "bajo": "B",
+            "medio": "B",
+            "alto": "C"
+          },
+          "alertas": []
+        },
+        "eta_falln_thesis": {
+          "r_min": 0.826,
+          "banda": "ligero",
+          "categorias": {
+            "bajo": "A",
+            "medio": "A",
+            "alto": "B"
+          },
+          "alertas": []
+        },
+        "eta_falln_tana90u7": {
+          "r_min": 0.99,
+          "banda": "leve",
+          "categorias": {
+            "bajo": "A",
+            "medio": "A",
+            "alto": "A"
+          },
+          "alertas": []
+        }
+      },
+      {
+        "clase": "III",
+        "v0-lab": {
+          "r_min": 0.5,
+          "banda": "severo",
+          "categorias": {
+            "bajo": "C",
+            "medio": "D",
+            "alto": "D"
+          },
+          "alertas": []
+        },
+        "eta_falln_thesis": {
+          "r_min": 0.422,
+          "banda": "severo",
+          "categorias": {
+            "bajo": "C",
+            "medio": "D",
+            "alto": "D"
+          },
+          "alertas": []
+        },
+        "eta_falln_tana90u7": {
+          "r_min": 0.941,
+          "banda": "ligero",
+          "categorias": {
+            "bajo": "A",
+            "medio": "A",
+            "alto": "B"
+          },
+          "alertas": [
+            "r_fuera_de_rango"
+          ]
+        }
+      },
+      {
+        "clase": "IV",
+        "v0-lab": {
+          "r_min": 0.1,
+          "banda": "severo",
+          "categorias": {
+            "bajo": "C",
+            "medio": "D",
+            "alto": "D"
+          },
+          "alertas": []
+        },
+        "eta_falln_thesis": {
+          "r_min": 0.191,
+          "banda": "severo",
+          "categorias": {
+            "bajo": "C",
+            "medio": "D",
+            "alto": "D"
+          },
+          "alertas": []
+        },
+        "eta_falln_tana90u7": {
+          "r_min": 0.451,
+          "banda": "severo",
+          "categorias": {
+            "bajo": "C",
+            "medio": "D",
+            "alto": "D"
+          },
+          "alertas": []
+        }
+      },
+      {
+        "clase": "V",
+        "v0-lab": {
+          "r_min": 0.0,
+          "banda": "colapso",
+          "categorias": {
+            "bajo": "D",
+            "medio": "D",
+            "alto": "D"
+          },
+          "alertas": []
+        },
+        "eta_falln_thesis": {
+          "r_min": 0.0,
+          "banda": "colapso",
+          "categorias": {
+            "bajo": "D",
+            "medio": "D",
+            "alto": "D"
+          },
+          "alertas": []
+        },
+        "eta_falln_tana90u7": {
+          "r_min": 0.0,
+          "banda": "colapso",
+          "categorias": {
+            "bajo": "D",
+            "medio": "D",
+            "alto": "D"
+          },
+          "alertas": []
+        }
+      }
+    ],
+    "retirados": {
+      "tana90u6": "Sin δu admisible: en la corrida monotónica de fall_n (binario dd07d5f, opciones de la calibración, pasos de 0,5 mm) la envolvente no baja a 0,8 Vmax después del pico: hasta 300 mm, Vmax = 460,6 kN en 300 mm (último punto) y la caída más honda respecto del máximo previo deja V en 0,938 de ese máximo (67,5 mm; máximo previo en 65 mm); hasta 600 mm, Vmax = 539,6 kN en 600 mm (último punto) y la caída más honda respecto del máximo previo deja V en 0,874 de ese máximo (386,5 mm; máximo previo en 332 mm). El espécimen no tiene un límite declarado admisible (no se usan límites del ensayo): no se calibra y no tiene tabla derivada.",
+      "saatu6": "Sin δu admisible: en la corrida monotónica de fall_n (binario dd07d5f, opciones de la calibración, pasos de 0,5 mm) la envolvente no baja a 0,8 Vmax después del pico: hasta 300 mm, Vmax = 477,6 kN en 300 mm (último punto) y la caída más honda respecto del máximo previo deja V en 0,930 de ese máximo (110 mm; máximo previo en 70,5 mm); hasta 600 mm, Vmax = 663,1 kN en 600 mm (último punto) y la caída más honda respecto del máximo previo deja V en 0,930 de ese máximo (110 mm; máximo previo en 70,5 mm). El espécimen no tiene un límite declarado admisible (no se usan límites del ensayo): no se calibra y no tiene tabla derivada."
+    }
+  },
+  "proyeccion": {
+    "descripcion": "Extrapolación lineal de los tiempos y tamaños medidos en esta campaña (por caso aceptado, con su revisión de segundo nivel cuando la hubo), en un solo proceso; no es una estimación de operación en campo.",
+    "segundos_por_caso": 9.5383,
+    "segundos_por_caso_sin_documentos": 0.020561,
+    "kib_base_por_caso": 28.18,
+    "kib_documentos_por_caso": 109.6,
+    "escenarios": [
+      {
+        "inspecciones": 100,
+        "horas_proceso_serial": 0.265,
+        "minutos_sin_documentos": 0.034,
+        "mib_base": 2.75,
+        "mib_documentos": 10.7
+      },
+      {
+        "inspecciones": 1000,
+        "horas_proceso_serial": 2.65,
+        "minutos_sin_documentos": 0.343,
+        "mib_base": 27.52,
+        "mib_documentos": 107.0
+      },
+      {
+        "inspecciones": 10000,
+        "horas_proceso_serial": 26.495,
+        "minutos_sin_documentos": 3.427,
+        "mib_base": 275.21,
+        "mib_documentos": 1070.3
+      }
+    ]
+  },
+  "salidas": {
+    "base": "plataforma_laboratorio.sqlite",
+    "csv": [
+      "exportacion_csv/evento_sismico.csv",
+      "exportacion_csv/actividad_replicas.csv",
+      "exportacion_csv/version_calibracion.csv",
+      "exportacion_csv/evaluador.csv",
+      "exportacion_csv/edificacion.csv",
+      "exportacion_csv/inspeccion.csv",
+      "exportacion_csv/elemento_evaluado.csv",
+      "exportacion_csv/evidencia.csv",
+      "exportacion_csv/ficha_decision.csv",
+      "exportacion_csv/revision_segundo_nivel.csv",
+      "exportacion_csv/documento.csv",
+      "exportacion_csv/decision_autoridad.csv",
+      "exportacion_csv/seguimiento.csv",
+      "exportacion_csv/medicion_ensayo.csv"
+    ],
+    "geojson": "edificaciones.geojson",
+    "tablero": "tablero.html",
+    "documentos": "documentos",
+    "reporte_json": "reporte_laboratorio.json",
+    "reporte_md": "reporte_laboratorio.md"
+  },
+  "cuestiones_operativas": [
+    "La generación y compilación de documentos tomó 209,2 s, el 99,8 % del tiempo de proceso de los casos; captura, réplicas, motor y plataforma sumaron 453 ms para 22 casos. Se compilaron 79 PDF (media 2,65 s por documento): la compilación con XeLaTeX es el cuello de botella y es la primera candidata a paralelizar o a hacerse en segundo plano.",
+    "El envío caso_16_envio_invalido.json se rechazó en la captura con 3 errores legibles («edificacion.ubicacion: el punto (latitud -76.639044, longitud 5.683066) queda fuera de Colombia; en GeoJSON va primero la longitud»); no llegó al motor ni a la plataforma.",
+    "1 inspección sin zona de réplicas (caso_15_zona_sin_nivel) usó el nivel por defecto «alto» con alerta: el equipo debe asignar la zona antes de la revisión.",
+    "Las 84 evidencias fotográficas se registraron sin huella del archivo: en el laboratorio no hay servidor ODK Central y los envíos traen solo el nombre de cada foto. En el proyecto, la descarga de adjuntos debe ir antes del registro para sellar cada foto con su SHA-256.",
+    "Firma del revisor: en caso_19_sin_matricula quien hizo la inspección no es ingeniero con matrícula; la ficha emitida tras la revisión la firma el (la) revisor(a), que resolvió la alerta bloqueante.",
+    "Revisiones fuera del plazo de 24 h: caso_18_enjambre (quedan marcadas en la plataforma y en la ficha).",
+    "Discrepancias entre evaluador y revisor: caso_08_gas (C → revisor B → final C); caso_09_inclinacion_r_alto (C → revisor D → final D); caso_11_relleno_sin_foto (A → revisor B → final B); caso_21_clase_v_aislada (A → revisor C → final C); en todas prevaleció la más restrictiva.",
+    "Al corte (2026-10-21T18:00:00-05:00) quedan 3 fichas en la cola de revisión, 1 con el plazo vencido (caso_12_fotos_faltantes): la cola del tablero las ordena por prioridad, categoría y vencimiento.",
+    "La edificación EDI-LAB-27001-0017 tiene 2 inspecciones (2026-08-20: B (nivel alto) → 2026-10-21: A (nivel medio)); el GeoJSON y el tablero muestran la última y el historial conserva todas.",
+    "Ningún informe se marcó como entregado: en el laboratorio no hay ocupantes, así que el indicador de entrega de informes de la plataforma queda en 0 %.",
+    "La base SQLite ocupa 620,0 KiB para 22 fichas (unos 28,2 KiB por ficha con sus elementos, evidencias, revisiones y documentos registrados)."
+  ]
+}

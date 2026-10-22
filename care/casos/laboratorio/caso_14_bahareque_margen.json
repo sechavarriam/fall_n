@@ -1,0 +1,272 @@
+{
+  "@odata.context": "https://central.example.org/v1/projects/1/forms/care_v0lab.svc/$metadata#Submissions",
+  "value": [
+    {
+      "__id": "uuid:10e436f4-8c9e-5ab9-a813-9359fbf9ae8e",
+      "inicio": "2026-10-21T11:13:00.000-05:00",
+      "fin": "2026-10-21T12:08:00.000-05:00",
+      "evaluador": {
+        "evaluador_id": "EV-LAB-02",
+        "evaluador_nombre": "Evaluador de laboratorio 02 (ficticio)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0002",
+        "entidad": "Laboratorio pre-CaRe"
+      },
+      "edificacion": {
+        "edificacion_id": "EDI-LAB-27001-0014",
+        "edificacion_nombre": "Caso de laboratorio 14: vivienda de dos pisos en bahareque (ficticia)",
+        "departamento": "27",
+        "municipio": "27001",
+        "uso": "vivienda",
+        "sistema": "bahareque",
+        "taxonomia_gem": "W+WWD/LWAL/HEX:2",
+        "pisos": 2,
+        "epoca": "desconocida",
+        "ubicacion": {
+          "type": "Point",
+          "coordinates": [
+            -76.634944,
+            5.681166,
+            41.0
+          ],
+          "properties": {
+            "accuracy": 4.5
+          }
+        },
+        "foto_fachada": "1792603297211.jpg",
+        "foto_relacion_muro_columna": null
+      },
+      "evento": {
+        "evento_id": "SGC-20260810",
+        "fecha_inspeccion": "2026-10-21",
+        "zona_replicas": "pacifico_centro"
+      },
+      "condiciones": {
+        "hay_prevalentes": "no",
+        "prevalentes": []
+      },
+      "elementos": [
+        {
+          "__id": "85a0086705ea90177c870c4041c562fd9b8627ca",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "PM1",
+          "tipo": "panel_madera",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "2070c1a29ab824fda53cd5e08b752815c76f2c58",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "PM2",
+          "tipo": "panel_madera",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "410e343474896b6a71cbe11d4da9ff3c410f1939",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "PM3",
+          "tipo": "panel_madera",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "e5a5f049a674cf5d7d7e7d90d38be1f7951e0b1d",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "PM4",
+          "tipo": "panel_madera",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "375459fe65de505f08be730dfd2661ad4818d130",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "PM1",
+          "tipo": "panel_madera",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "6d77bd3f8f307a6fa9e0af034646882a03afbfcc",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "PM2",
+          "tipo": "panel_madera",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "f7f21e9831d0fb8de94ce2a8c73df4bd2c295431",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "PM3",
+          "tipo": "panel_madera",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "5a2851a27963072522c330288898d5662a1b7033",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "PM4",
+          "tipo": "panel_madera",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "4103f3e7e3c9653ca064f6f0da350f471ea4b248",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "PM1",
+          "tipo": "panel_madera",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "0941fce58aaa58073b848d6f3d5f1dce10829f3c",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "PM2",
+          "tipo": "panel_madera",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "ee5e05dcfd6a0d1b25a09b9c99f11fedcac0c8df",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "PM3",
+          "tipo": "panel_madera",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "18d4cbc84a97e98f8d88344b8d53b1dae053f9d5",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "PM4",
+          "tipo": "panel_madera",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "f5846bdedc2ebd87a5f1e5cf82800009eec64ad5",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "PM1",
+          "tipo": "panel_madera",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "ac034a3954bcc7d337ca6dc9a93961227ba55efc",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "PM2",
+          "tipo": "panel_madera",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "9838c1c097c6209a3832fdb2baeeb136ed34ec9a",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "PM3",
+          "tipo": "panel_madera",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "c0988063ba6642bd8d30016793e1be2218172884",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "PM4",
+          "tipo": "panel_madera",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        }
+      ],
+      "no_estructural": {
+        "ne_elementos": [],
+        "ne_riesgo_caida": "no",
+        "ne_area_aislable": null,
+        "ne_gas_electrico": "no",
+        "ne_nivel": "ninguno",
+        "ne_servicios": "ninguno",
+        "ne_medida_inmediata": null,
+        "ne_foto": null
+      },
+      "observaciones": "Caso de laboratorio pre-CaRe v0-lab (caso_14_bahareque_margen): edificación ficticia en Quibdó; no corresponde a una inspección real.",
+      "meta": {
+        "instanceID": "uuid:10e436f4-8c9e-5ab9-a813-9359fbf9ae8e",
+        "instanceName": "EDI-LAB-27001-0014 2026-10-21"
+      },
+      "__system": {
+        "submissionDate": "2026-10-21T17:20:00.000Z",
+        "updatedAt": null,
+        "submitterId": "12",
+        "submitterName": "laboratorio-precare",
+        "attachmentsPresent": 1,
+        "attachmentsExpected": 1,
+        "status": null,
+        "reviewState": null,
+        "deviceId": "collect:LABPRECARE0001",
+        "edits": 0,
+        "formVersion": "2026102101"
+      }
+    }
+  ]
+}

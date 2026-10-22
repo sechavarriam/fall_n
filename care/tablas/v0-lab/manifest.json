@@ -1,0 +1,12 @@
+{
+  "version": "v0-lab",
+  "estado": "laboratorio",
+  "fecha": "2026-10-21",
+  "aprobacion": "Sin aprobar para uso en campo. Tablas de la literatura y parámetros provisionales para pruebas de integración en entorno controlado; las tablas calibradas para Colombia se obtienen en el proyecto (A7) y se aprueban en el comité técnico.",
+  "fuentes": {
+    "eta": "Nakano, Y., Maeda, M., Kuramoto, H. y Murakami, M. (2004). Guideline for post-earthquake damage evaluation and rehabilitation of RC buildings in Japan. 13th WCEE, artículo 124 (tabla de eta y Ec. 3).",
+    "bandas": "Nakano et al. (2004), criterios de calificación del daño por R.",
+    "replicas": "Reasenberg, P. A. y Jones, L. M. (1989). Earthquake hazard after a mainshock in California. Science 243, 1173-1176 (parámetros genéricos a = -1,67; b = 0,91; p = 1,08; c = 0,05 días).",
+    "regla": "Documento técnico de la propuesta, versión 1.3, sección 14.2.2 (condiciones que prevalecen, categorías A a D, componentes de la regla); la matriz banda x nivel es provisional de laboratorio."
+  }
+}

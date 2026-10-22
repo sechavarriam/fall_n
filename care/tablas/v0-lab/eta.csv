@@ -1,0 +1,12 @@
+tipo,clase_0,clase_I,clase_II,clase_III,clase_IV,clase_V,peso_q,tabla_propia,fuente
+columna_ductil,1.00,0.95,0.75,0.50,0.10,0.00,1,si,"JBDPA: Nakano et al. (2004), tabla de eta y Ec. 3 (columna dúctil, C = 1)"
+columna_fragil,1.00,0.95,0.60,0.30,0.00,0.00,1,si,"JBDPA: Nakano et al. (2004), tabla de eta y Ec. 3 (columna frágil, C = 1)"
+columna_con_aletas,1.00,0.95,0.60,0.30,0.00,0.00,2,si,"JBDPA: Nakano et al. (2004), tabla de eta y Ec. 3 (columna con aletas, C = 2)"
+muro_sin_columnas,1.00,0.95,0.60,0.30,0.00,0.00,1,si,"JBDPA: Nakano et al. (2004), tabla de eta y Ec. 3 (muro sin columnas de borde, C = 1)"
+muro_con_columnas,1.00,0.95,0.60,0.30,0.00,0.00,6,si,"JBDPA: Nakano et al. (2004), tabla de eta y Ec. 3 (muro con columnas de borde, C = 6)"
+muro_relleno,1.00,0.95,0.60,0.30,0.00,0.00,1,no,"Provisional de laboratorio: factores del elemento frágil de la JBDPA (lado seguro); la tabla propia se calibra en A7"
+muro_mamposteria,1.00,0.95,0.60,0.30,0.00,0.00,1,no,"Provisional de laboratorio: factores del elemento frágil de la JBDPA (lado seguro); la tabla propia se calibra en A7"
+elemento_acero,1.00,0.95,0.60,0.30,0.00,0.00,1,no,"Provisional de laboratorio: factores del elemento frágil de la JBDPA (lado seguro); sin fragilidad propia"
+panel_madera,1.00,0.95,0.60,0.30,0.00,0.00,1,no,"Provisional de laboratorio: factores del elemento frágil de la JBDPA (lado seguro); sin fragilidad propia"
+muro_tierra,1.00,0.95,0.60,0.30,0.00,0.00,1,no,"Provisional de laboratorio: factores del elemento frágil de la JBDPA (lado seguro); sin fragilidad propia"
+nudo,1.00,1.00,1.00,1.00,1.00,1.00,0,si,"Se registra para los controles de coherencia; no entra en R (peso 0), como en la JBDPA, que suma solo elementos verticales"

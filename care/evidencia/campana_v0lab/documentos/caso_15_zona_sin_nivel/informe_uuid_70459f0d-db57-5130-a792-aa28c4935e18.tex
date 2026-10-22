@@ -1,0 +1,133 @@
+% SPDX-License-Identifier: GPL-3.0-or-later
+% Informe para los ocupantes (prototipo de laboratorio pre-CaRe), 1 o 2 páginas.
+% Plantilla propia: precare.documentos reemplaza cada marcador (nombre en
+% mayúsculas entre dobles ángulos) por texto ya escapado o por listas armadas
+% con texto escapado. Se compila con XeLaTeX en una sola pasada.
+\documentclass[11pt]{article}
+\usepackage[a4paper,left=18mm,right=18mm,top=32mm,bottom=18mm,headheight=40pt,headsep=8pt,footskip=9mm]{geometry}
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setdefaultlanguage{spanish}
+\IfFontExistsTF{FiraSans-Regular.otf}{%
+  \setmainfont{FiraSans}[Extension=.otf, UprightFont=*-Regular, BoldFont=*-SemiBold,
+    ItalicFont=*-Italic, BoldItalicFont=*-SemiBoldItalic, Ligatures={TeXOff,CommonOff}]%
+}{%
+  \setmainfont{lmsans10-regular.otf}[BoldFont=lmsans10-bold.otf, ItalicFont=lmsans10-oblique.otf, Ligatures={TeXOff,CommonOff}]%
+}
+\usepackage{xcolor}
+\usepackage{array,tabularx}
+\usepackage{ragged2e}
+\usepackage{enumitem}
+\usepackage{needspace}
+\usepackage{fancyhdr}
+\usepackage[bookmarks=false]{hyperref}
+\hypersetup{hidelinks,
+  pdftitle={Informe para los ocupantes (prototipo de laboratorio pre-CaRe)},
+  pdfsubject={Prototipo de laboratorio: no usar para decisiones de ocupación},
+  pdfcreator={pre-CaRe}}
+
+\definecolor{tinta}{HTML}{0B0B0B}
+\definecolor{tinta2}{HTML}{52514E}
+\definecolor{filete}{HTML}{C3C2B7}
+\definecolor{avisofondo}{HTML}{FFF3D6}
+\definecolor{avisoborde}{HTML}{9A6700}
+\definecolor{provisional}{HTML}{FCE3D6}
+\definecolor{categoria}{HTML}{FAB219}
+\definecolor{textocategoria}{HTML}{0B0B0B}
+
+% Aviso de laboratorio en la cabecera de cada página.
+\newcommand{\avisolaboratorio}{{\setlength{\fboxsep}{4pt}\setlength{\fboxrule}{0.8pt}%
+  \fcolorbox{avisoborde}{avisofondo}{\parbox{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}{%
+    \centering\footnotesize\bfseries\color{tinta}PROTOTIPO DE LABORATORIO (pre-CaRe v0-lab): resultado de una prueba en entorno controlado con tablas no calibradas para Colombia. No usar para decisiones de ocupación.}}}}
+\newcommand{\estilopagina}{%
+  \fancyhf{}%
+  \renewcommand{\headrulewidth}{0pt}%
+  \renewcommand{\footrulewidth}{0pt}%
+  \fancyhead[C]{\avisolaboratorio}%
+  % El pie izquierdo va en una caja que deja libre el número de página (si no cabe, parte la línea).
+  \fancyfoot[L]{\parbox[b]{\dimexpr\textwidth-22mm\relax}{\raggedright\scriptsize\color{tinta2}PROTOTIPO DE LABORATORIO · Informe para los ocupantes · inspección uuid:70459f0d-db57-5130-a792-aa28c4935e18 · protocolo v0-lab}}%
+  \fancyfoot[R]{\scriptsize\color{tinta2}Página \thepage}}
+\fancypagestyle{plain}{\estilopagina}
+\pagestyle{fancy}
+\estilopagina
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt plus 1pt}
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\tolerance=9999
+\emergencystretch=3em
+\hbadness=10000
+\newcommand{\seccion}[1]{\par\needspace{5\baselineskip}\addvspace{6pt}{\large\bfseries\color{tinta}#1\par}\nobreak\vspace{1pt}%
+  {\color{filete}\hrule height 0.5pt}\nobreak\vspace{3pt}}
+\setlist{nosep, leftmargin=14pt, itemsep=1pt}
+
+\begin{document}
+\RaggedRight
+{\LARGE\bfseries Informe para los ocupantes\par}
+\vspace{1pt}
+{\large Resultado de la inspección de la edificación después del sismo\par}
+\vspace{1pt}
+{\color{tinta2}«Caso de laboratorio 15: edificio comercial de cinco pisos en Medellín (ficticio)» · Medellín (Antioquia) · inspección del 21 de octubre de 2026\par}
+\par\vspace{4pt}{\setlength{\fboxsep}{4pt}\colorbox{provisional}{\parbox{\dimexpr\textwidth-2\fboxsep\relax}{\bfseries PROVISIONAL: pendiente de la revisión de segundo nivel (plazo máximo 24 h, hasta el 2026-10-22 14:00 (UTC-05:00)).}}}\par
+
+\vspace{5pt}
+\noindent
+\begin{minipage}[c]{24mm}
+\colorbox{categoria}{\parbox[c][19mm][c]{19mm}{\centering\fontsize{38}{38}\selectfont\bfseries\color{textocategoria}B}}
+\end{minipage}%
+\begin{minipage}[c]{\dimexpr\textwidth-24mm\relax}
+\RaggedRight
+{\small\color{tinta2}Categoría recomendada\par}
+{\Large\bfseries Categoría B: Ocupación restringida\par}
+\end{minipage}
+\par
+
+\seccion{¿Qué se inspeccionó?}
+\begin{itemize}
+\item Edificación: «Caso de laboratorio 15: edificio comercial de cinco pisos en Medellín (ficticio)» (código EDI-LAB-05001-0015), en Medellín (Antioquia).
+\item Uso: comercio u oficinas. Pisos: 5. Sistema estructural: pórtico de concreto reforzado.
+\item Fecha de la inspección: 21 de octubre de 2026 (inspección uuid:70459f0d-db57-5130-a792-aa28c4935e18).
+\item Se revisaron uno a uno 16 elementos que sostienen la edificación (columnas) en 2 pisos; las condiciones generales (inclinación, cimentación y terreno, escaleras y salidas, edificaciones vecinas) y los elementos que no sostienen la edificación (fachadas, muros divisorios, cielos rasos e instalaciones).
+\end{itemize}
+
+
+\seccion{¿Qué daño se encontró?}
+\begin{itemize}
+\item En los 16 elementos que sostienen la edificación: 1 con fisuras visibles (clase II); 3 con fisuras muy finas (clase I); 12 sin daño visible.
+\item No se encontraron condiciones graves (inclinación, cimentación o terreno, escaleras o salidas, edificaciones vecinas, muros que puedan volcarse).
+\item No se encontró daño importante en los elementos no estructurales.
+\end{itemize}
+
+
+\seccion{¿Qué categoría se recomienda y por qué?}
+Se recomienda la categoría \textbf{B (Ocupación restringida)}. La categoría resulta del daño encontrado en los elementos que sostienen la edificación (columnas), combinado con la actividad de réplicas de la zona. La edificación no tiene una zona de réplicas asignada: por precaución se usó el nivel alto hasta que el equipo técnico lo fije.\par
+Pérdida estimada de capacidad para resistir sismos: \textbf{leve} (hasta un 20 \% de la capacidad original).\par
+Es una estimación aproximada: se basa en una inspección visual y en tablas de laboratorio que aún no están calibradas para Colombia.\par
+
+\seccion{¿Qué debe pasar antes de volver a ocuparla?}
+\begin{itemize}
+\item Puede ocuparse solo con restricciones: no use las partes con daño visible ni se acerque a los elementos que puedan caer, y siga las indicaciones de la autoridad competente y del profesional que haga el seguimiento.
+\item Hay que reparar el daño con asesoría técnica y hacer un seguimiento técnico.
+\end{itemize}
+
+
+\seccion{¿Qué hacer y a quién acudir?}
+\begin{itemize}
+\item Respete las señales y el aislamiento que se instalen, y no use las partes con daño visible.
+\item Si ocurre un sismo fuerte o nota grietas nuevas, inclinaciones, crujidos o desprendimientos, salga y pida una nueva inspección.
+\item Para dudas, para pedir una nueva inspección o para conocer la decisión de la autoridad, acuda a la oficina de gestión del riesgo de desastres de Medellín. En una emergencia, llame a la línea 123.
+\end{itemize}
+
+
+\seccion{Validez de este informe}
+Este informe describe el estado observado el 21 de octubre de 2026. Pierde vigencia si ocurre un sismo fuerte o si aparecen grietas nuevas; en ese caso hace falta una nueva inspección. Falta la revisión de segundo nivel, que debe hacerse en un plazo máximo de 24 horas (hasta el 2026-10-22 14:00 (UTC-05:00)). Mientras tanto rige el aviso provisional de uso restringido. Si la revisión cambia la categoría, prevalece la más restrictiva.\par
+
+\seccion{Quién firma}
+Evaluadora de laboratorio 01 (ficticia) · matrícula profesional LAB-0001 · Laboratorio pre-CaRe\par
+
+Versión del protocolo: v0-lab (tablas v0-lab, de laboratorio). ¿Es provisional?: sí, porque el protocolo v0-lab todavía no está validado. Revisión de segundo nivel: pendiente (plazo máximo de 24 horas, hasta el 2026-10-22 14:00 (UTC-05:00)).\par
+\medskip
+{\setlength{\fboxsep}{5pt}\fcolorbox{filete}{white}{\parbox{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}{\RaggedRight
+\textbf{La decisión final sobre la ocupación la toma la autoridad competente;} este informe aporta el soporte técnico. Este informe no es un certificado de habitabilidad ni un concepto de vulnerabilidad sísmica según la NSR-10.}}\par}
+\end{document}

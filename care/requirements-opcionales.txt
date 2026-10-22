@@ -1,0 +1,5 @@
+# Dependencias opcionales de care/ (pre-CaRe v0-lab), con las versiones con que se generaron
+# formulario/care_v0lab.xlsx y care_v0lab.xml y se corrieron las pruebas. El núcleo usa solo la
+# biblioteca estándar; sin estas, las pruebas del formulario se saltan.
+openpyxl==3.1.5
+pyxform==4.5.0

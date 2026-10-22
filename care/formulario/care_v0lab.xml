@@ -1,0 +1,858 @@
+<?xml version="1.0"?>
+<h:html xmlns="http://www.w3.org/2002/xforms" xmlns:h="http://www.w3.org/1999/xhtml" xmlns:ev="http://www.w3.org/2001/xml-events" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:jr="http://openrosa.org/javarosa" xmlns:orx="http://openrosa.org/xforms" xmlns:odk="http://www.opendatakit.org/xforms">
+  <h:head>
+    <h:title>pre-CaRe v0-lab: inspección por elemento (prototipo de laboratorio)</h:title>
+    <model odk:xforms-version="1.0.0">
+      <instance>
+        <data id="care_v0lab" version="2026102101">
+          <inicio/>
+          <fin/>
+          <aviso_laboratorio/>
+          <evaluador>
+            <evaluador_id/>
+            <evaluador_nombre/>
+            <rol/>
+            <matricula/>
+            <entidad/>
+          </evaluador>
+          <edificacion>
+            <edificacion_id/>
+            <edificacion_nombre/>
+            <departamento/>
+            <municipio/>
+            <uso/>
+            <sistema/>
+            <taxonomia_gem/>
+            <pisos/>
+            <epoca/>
+            <ubicacion/>
+            <foto_fachada/>
+            <foto_relacion_muro_columna/>
+          </edificacion>
+          <evento>
+            <evento_id>SGC-20260810</evento_id>
+            <fecha_inspeccion/>
+            <zona_replicas/>
+          </evento>
+          <condiciones>
+            <nota_prevalentes/>
+            <hay_prevalentes/>
+            <prevalentes jr:template="">
+              <prevalente_codigo/>
+              <prevalente_categoria/>
+              <prevalente_descripcion/>
+              <prevalente_foto/>
+            </prevalentes>
+            <prevalentes>
+              <prevalente_codigo/>
+              <prevalente_categoria/>
+              <prevalente_descripcion/>
+              <prevalente_foto/>
+            </prevalentes>
+          </condiciones>
+          <elementos jr:template="">
+            <piso/>
+            <direccion/>
+            <etiqueta/>
+            <tipo/>
+            <clase/>
+            <q/>
+            <foto/>
+            <foto_detalle/>
+            <observaciones_elemento/>
+          </elementos>
+          <elementos>
+            <piso/>
+            <direccion/>
+            <etiqueta/>
+            <tipo/>
+            <clase/>
+            <q/>
+            <foto/>
+            <foto_detalle/>
+            <observaciones_elemento/>
+          </elementos>
+          <no_estructural>
+            <ne_elementos jr:template="">
+              <ne_tipo/>
+              <ne_nivel_elemento/>
+              <ne_riesgo_caida_elemento/>
+              <ne_foto_elemento/>
+            </ne_elementos>
+            <ne_elementos>
+              <ne_tipo/>
+              <ne_nivel_elemento/>
+              <ne_riesgo_caida_elemento/>
+              <ne_foto_elemento/>
+            </ne_elementos>
+            <ne_riesgo_caida/>
+            <ne_area_aislable/>
+            <ne_gas_electrico/>
+            <ne_nivel/>
+            <ne_servicios/>
+            <ne_medida_inmediata/>
+            <ne_foto/>
+          </no_estructural>
+          <observaciones/>
+          <meta>
+            <instanceID/>
+            <instanceName/>
+          </meta>
+        </data>
+      </instance>
+      <instance id="roles">
+        <root>
+          <item>
+            <name>evaluador</name>
+            <label>Evaluador (sin matrícula profesional)</label>
+          </item>
+          <item>
+            <name>ingeniero</name>
+            <label>Ingeniero con matrícula profesional (firma la ficha)</label>
+          </item>
+        </root>
+      </instance>
+      <instance id="si_no">
+        <root>
+          <item>
+            <name>si</name>
+            <label>Sí</label>
+          </item>
+          <item>
+            <name>no</name>
+            <label>No</label>
+          </item>
+        </root>
+      </instance>
+      <instance id="departamentos">
+        <root>
+          <item>
+            <name>05</name>
+            <label>Antioquia</label>
+          </item>
+          <item>
+            <name>27</name>
+            <label>Chocó</label>
+          </item>
+          <item>
+            <name>52</name>
+            <label>Nariño</label>
+          </item>
+        </root>
+      </instance>
+      <instance id="municipios">
+        <root>
+          <item>
+            <name>05001</name>
+            <label>Medellín (05001)</label>
+            <departamento>05</departamento>
+          </item>
+          <item>
+            <name>27001</name>
+            <label>Quibdó (27001)</label>
+            <departamento>27</departamento>
+            <zona>pacifico_centro</zona>
+          </item>
+          <item>
+            <name>27250</name>
+            <label>El Litoral del San Juan (27250)</label>
+            <departamento>27</departamento>
+            <zona>pacifico_centro</zona>
+          </item>
+          <item>
+            <name>27361</name>
+            <label>Istmina (27361)</label>
+            <departamento>27</departamento>
+            <zona>pacifico_centro</zona>
+          </item>
+          <item>
+            <name>27660</name>
+            <label>San José del Palmar (27660)</label>
+            <departamento>27</departamento>
+            <zona>pacifico_centro</zona>
+          </item>
+          <item>
+            <name>52079</name>
+            <label>Barbacoas (52079)</label>
+            <departamento>52</departamento>
+            <zona>narino_costa</zona>
+          </item>
+          <item>
+            <name>52250</name>
+            <label>El Charco (52250)</label>
+            <departamento>52</departamento>
+            <zona>narino_costa</zona>
+          </item>
+          <item>
+            <name>52835</name>
+            <label>San Andrés de Tumaco (52835)</label>
+            <departamento>52</departamento>
+            <zona>narino_costa</zona>
+          </item>
+        </root>
+      </instance>
+      <instance id="usos">
+        <root>
+          <item>
+            <name>educativa</name>
+            <label>Sede educativa</label>
+          </item>
+          <item>
+            <name>salud</name>
+            <label>Centro de salud</label>
+          </item>
+          <item>
+            <name>publica</name>
+            <label>Edificio público</label>
+          </item>
+          <item>
+            <name>vivienda</name>
+            <label>Vivienda</label>
+          </item>
+          <item>
+            <name>comercio</name>
+            <label>Comercio u oficinas</label>
+          </item>
+          <item>
+            <name>otro</name>
+            <label>Otro uso</label>
+          </item>
+        </root>
+      </instance>
+      <instance id="sistemas">
+        <root>
+          <item>
+            <name>portico_cr</name>
+            <label>Pórtico de concreto reforzado</label>
+          </item>
+          <item>
+            <name>portico_cr_relleno</name>
+            <label>Pórtico de concreto reforzado con muros de relleno</label>
+          </item>
+          <item>
+            <name>muro_cr</name>
+            <label>Muros de concreto reforzado</label>
+          </item>
+          <item>
+            <name>mamposteria_confinada</name>
+            <label>Mampostería confinada</label>
+          </item>
+          <item>
+            <name>mamposteria_no_reforzada</name>
+            <label>Mampostería no reforzada o parcialmente reforzada</label>
+          </item>
+          <item>
+            <name>acero</name>
+            <label>Acero</label>
+          </item>
+          <item>
+            <name>madera</name>
+            <label>Madera</label>
+          </item>
+          <item>
+            <name>bahareque</name>
+            <label>Bahareque (incluido el encementado)</label>
+          </item>
+          <item>
+            <name>tierra</name>
+            <label>Tapia pisada y adobe</label>
+          </item>
+          <item>
+            <name>mixto</name>
+            <label>Sistema mixto</label>
+          </item>
+        </root>
+      </instance>
+      <instance id="epocas">
+        <root>
+          <item>
+            <name>pre1984</name>
+            <label>Anterior al código de 1984</label>
+          </item>
+          <item>
+            <name>ccsr84</name>
+            <label>Código de 1984</label>
+          </item>
+          <item>
+            <name>nsr98</name>
+            <label>NSR-98</label>
+          </item>
+          <item>
+            <name>nsr10</name>
+            <label>NSR-10</label>
+          </item>
+          <item>
+            <name>desconocida</name>
+            <label>Desconocida</label>
+          </item>
+        </root>
+      </instance>
+      <instance id="zonas">
+        <root>
+          <item>
+            <name>pacifico_centro</name>
+            <label>Zona cercana al epicentro (Chocó)</label>
+          </item>
+          <item>
+            <name>narino_costa</name>
+            <label>Costa de Nariño</label>
+          </item>
+          <item>
+            <name>enjambre_choco</name>
+            <label>Enjambre sísmico del Chocó (se modela aparte)</label>
+          </item>
+        </root>
+      </instance>
+      <instance id="condiciones_prevalentes">
+        <root>
+          <item>
+            <name>inclinacion</name>
+            <label>Inclinación visible de la edificación o de alguno de sus pisos</label>
+          </item>
+          <item>
+            <name>cimentacion_terreno</name>
+            <label>Asentamientos, daño en la cimentación o inestabilidad del terreno</label>
+          </item>
+          <item>
+            <name>escaleras_salidas</name>
+            <label>Daño grave en escaleras o salidas</label>
+          </item>
+          <item>
+            <name>vecina_puede_caer</name>
+            <label>Edificación vecina que puede caer sobre la evaluada</label>
+          </item>
+          <item>
+            <name>fuera_del_plano</name>
+            <label>Mecanismo fuera del plano en muros portantes</label>
+          </item>
+          <item>
+            <name>colapso_parcial</name>
+            <label>Colapso total o parcial</label>
+          </item>
+        </root>
+      </instance>
+      <instance id="categorias_prevalentes">
+        <root>
+          <item>
+            <name>C</name>
+            <label>C: Evacuación temporal y apuntalamiento</label>
+          </item>
+          <item>
+            <name>D</name>
+            <label>D: No ocupar</label>
+          </item>
+        </root>
+      </instance>
+      <instance id="direcciones">
+        <root>
+          <item>
+            <name>X</name>
+            <label>X (primera dirección principal)</label>
+          </item>
+          <item>
+            <name>Y</name>
+            <label>Y (segunda dirección principal, perpendicular a X)</label>
+          </item>
+        </root>
+      </instance>
+      <instance id="tipos_elemento">
+        <root>
+          <item>
+            <name>columna_ductil</name>
+            <label>Columna dúctil</label>
+            <sistemas>portico_cr portico_cr_relleno muro_cr mamposteria_confinada mixto</sistemas>
+          </item>
+          <item>
+            <name>columna_fragil</name>
+            <label>Columna frágil (corta o con confinamiento deficiente)</label>
+            <sistemas>portico_cr portico_cr_relleno muro_cr mamposteria_confinada mixto</sistemas>
+          </item>
+          <item>
+            <name>columna_con_aletas</name>
+            <label>Columna con aletas de muro</label>
+            <sistemas>portico_cr portico_cr_relleno muro_cr mixto</sistemas>
+          </item>
+          <item>
+            <name>muro_sin_columnas</name>
+            <label>Muro de concreto sin columnas de borde</label>
+            <sistemas>portico_cr portico_cr_relleno muro_cr mixto</sistemas>
+          </item>
+          <item>
+            <name>muro_con_columnas</name>
+            <label>Muro de concreto con columnas de borde</label>
+            <sistemas>portico_cr portico_cr_relleno muro_cr mixto</sistemas>
+          </item>
+          <item>
+            <name>muro_relleno</name>
+            <label>Muro de relleno (daño en el plano)</label>
+            <sistemas>portico_cr_relleno acero mixto</sistemas>
+          </item>
+          <item>
+            <name>muro_mamposteria</name>
+            <label>Muro o machón de mampostería</label>
+            <sistemas>mamposteria_confinada mamposteria_no_reforzada mixto</sistemas>
+          </item>
+          <item>
+            <name>elemento_acero</name>
+            <label>Columna, arriostramiento o conexión de acero</label>
+            <sistemas>acero mixto</sistemas>
+          </item>
+          <item>
+            <name>panel_madera</name>
+            <label>Panel de madera o bahareque y sus conexiones</label>
+            <sistemas>madera bahareque mixto</sistemas>
+          </item>
+          <item>
+            <name>muro_tierra</name>
+            <label>Muro de tapia o adobe</label>
+            <sistemas>tierra mixto</sistemas>
+          </item>
+          <item>
+            <name>nudo</name>
+            <label>Nudo viga-columna (se registra, no entra en R)</label>
+            <sistemas>portico_cr portico_cr_relleno muro_cr mixto</sistemas>
+          </item>
+        </root>
+      </instance>
+      <instance id="clases">
+        <root>
+          <item>
+            <name>0</name>
+            <label>0: sin daño visible</label>
+          </item>
+          <item>
+            <name>I</name>
+            <label>I: fisuras finas apenas visibles (ancho menor de 0,2 mm)</label>
+          </item>
+          <item>
+            <name>II</name>
+            <label>II: grietas claras (ancho de 0,2 a 1 mm)</label>
+          </item>
+          <item>
+            <name>III</name>
+            <label>III: desprendimiento local del recubrimiento; grietas anchas (1 a 2 mm)</label>
+          </item>
+          <item>
+            <name>IV</name>
+            <label>IV: aplastamiento notable del concreto con el refuerzo expuesto (grietas de más de 2 mm)</label>
+          </item>
+          <item>
+            <name>V</name>
+            <label>V: pandeo del refuerzo, grietas en el núcleo o deformación visible del elemento</label>
+          </item>
+        </root>
+      </instance>
+      <instance id="tipos_no_estructural">
+        <root>
+          <item>
+            <name>muro_divisorio</name>
+            <label>Muro divisorio o de cerramiento no estructural</label>
+          </item>
+          <item>
+            <name>antepecho_parapeto</name>
+            <label>Antepecho, parapeto, cornisa o balcón</label>
+          </item>
+          <item>
+            <name>cielo_raso</name>
+            <label>Cielo raso o plafón</label>
+          </item>
+          <item>
+            <name>revestimiento_fachada</name>
+            <label>Enchape o revestimiento de fachada</label>
+          </item>
+          <item>
+            <name>ventaneria</name>
+            <label>Ventanería o vidrios</label>
+          </item>
+          <item>
+            <name>cubierta</name>
+            <label>Tejas o elementos de cubierta</label>
+          </item>
+          <item>
+            <name>tanque_equipo</name>
+            <label>Tanque elevado o equipo pesado</label>
+          </item>
+          <item>
+            <name>instalaciones</name>
+            <label>Instalaciones (agua, gas, electricidad o ductos)</label>
+          </item>
+          <item>
+            <name>otro</name>
+            <label>Otro elemento no estructural</label>
+          </item>
+        </root>
+      </instance>
+      <instance id="niveles_no_estructural">
+        <root>
+          <item>
+            <name>ninguno</name>
+            <label>Ninguno: sin daño no estructural</label>
+          </item>
+          <item>
+            <name>leve</name>
+            <label>Leve: fisuras o daños menores que no impiden el uso</label>
+          </item>
+          <item>
+            <name>moderado</name>
+            <label>Moderado: daños que exigen reparación o retiro de elementos</label>
+          </item>
+          <item>
+            <name>severo</name>
+            <label>Severo: elementos caídos o a punto de caer, o pérdida de función</label>
+          </item>
+        </root>
+      </instance>
+      <instance id="servicios">
+        <root>
+          <item>
+            <name>ninguno</name>
+            <label>Ninguno: los servicios básicos funcionan</label>
+          </item>
+          <item>
+            <name>agua</name>
+            <label>Agua</label>
+          </item>
+          <item>
+            <name>energia</name>
+            <label>Energía eléctrica</label>
+          </item>
+          <item>
+            <name>gas</name>
+            <label>Gas</label>
+          </item>
+          <item>
+            <name>alcantarillado</name>
+            <label>Alcantarillado o sanitarios</label>
+          </item>
+        </root>
+      </instance>
+      <bind nodeset="/data/inicio" jr:preload="timestamp" type="dateTime" jr:preloadParams="start"/>
+      <bind nodeset="/data/fin" jr:preload="timestamp" type="dateTime" jr:preloadParams="end"/>
+      <bind nodeset="/data/aviso_laboratorio" readonly="true()" type="string"/>
+      <bind nodeset="/data/evaluador/evaluador_id" type="string" required="true()"/>
+      <bind nodeset="/data/evaluador/evaluador_nombre" type="string" required="true()"/>
+      <bind nodeset="/data/evaluador/rol" type="string" required="true()"/>
+      <bind nodeset="/data/evaluador/matricula" type="string" required="true()" jr:requiredMsg="El ingeniero que firma la ficha debe registrar su matrícula." relevant=" /data/evaluador/rol  = 'ingeniero'"/>
+      <bind nodeset="/data/evaluador/entidad" type="string"/>
+      <bind nodeset="/data/edificacion/edificacion_id" type="string" required="true()"/>
+      <bind nodeset="/data/edificacion/edificacion_nombre" type="string" required="true()"/>
+      <bind nodeset="/data/edificacion/departamento" type="string" required="true()"/>
+      <bind nodeset="/data/edificacion/municipio" type="string" required="true()"/>
+      <bind nodeset="/data/edificacion/uso" type="string" required="true()"/>
+      <bind nodeset="/data/edificacion/sistema" type="string" required="true()"/>
+      <bind nodeset="/data/edificacion/taxonomia_gem" type="string" required="true()"/>
+      <bind nodeset="/data/edificacion/pisos" type="int" required="true()" constraint=". &gt;= 1 and . &lt;= 60" jr:constraintMsg="Entre 1 y 60 pisos."/>
+      <bind nodeset="/data/edificacion/epoca" type="string" required="true()"/>
+      <bind nodeset="/data/edificacion/ubicacion" type="geopoint" required="true()"/>
+      <bind nodeset="/data/edificacion/foto_fachada" type="binary" required="true()" orx:max-pixels="1024"/>
+      <bind nodeset="/data/edificacion/foto_relacion_muro_columna" type="binary" required="true()" jr:requiredMsg="En pórticos con relleno, mampostería confinada o sistemas mixtos con muros de relleno o de mampostería, la fotografía de la relación muro-columna es obligatoria." relevant=" /data/edificacion/sistema  = 'portico_cr_relleno' or  /data/edificacion/sistema  = 'mamposteria_confinada' or ( /data/edificacion/sistema  = 'mixto' and count( /data/elementos [tipo = 'muro_relleno' or tipo = 'muro_mamposteria']) &gt; 0)" orx:max-pixels="1024"/>
+      <bind nodeset="/data/evento/evento_id" type="string" required="true()"/>
+      <bind nodeset="/data/evento/fecha_inspeccion" type="date" required="true()" constraint=". &lt;= today()" jr:constraintMsg="La fecha no puede ser posterior a hoy."/>
+      <setvalue ref="/data/evento/fecha_inspeccion" event="odk-instance-first-load" value="today()"/>
+      <bind nodeset="/data/evento/zona_replicas" type="string"/>
+      <bind nodeset="/data/condiciones/nota_prevalentes" readonly="true()" type="string"/>
+      <bind nodeset="/data/condiciones/hay_prevalentes" type="string" required="true()"/>
+      <bind nodeset="/data/condiciones/prevalentes" relevant=" /data/condiciones/hay_prevalentes  = 'si'"/>
+      <bind nodeset="/data/condiciones/prevalentes/prevalente_codigo" type="string" required="true()"/>
+      <bind nodeset="/data/condiciones/prevalentes/prevalente_categoria" type="string" required="true()" constraint=" ../prevalente_codigo  != 'colapso_parcial' or . = 'D'" jr:constraintMsg="El colapso total o parcial fija siempre la categoría D."/>
+      <bind nodeset="/data/condiciones/prevalentes/prevalente_descripcion" type="string"/>
+      <bind nodeset="/data/condiciones/prevalentes/prevalente_foto" type="binary" required="true()" orx:max-pixels="1024"/>
+      <bind nodeset="/data/elementos/piso" type="int" required="true()" constraint=". &gt;= 1 and . &lt;=  /data/edificacion/pisos " jr:constraintMsg="El piso debe estar entre 1 y el número de pisos de la edificación."/>
+      <bind nodeset="/data/elementos/direccion" type="string" required="true()"/>
+      <bind nodeset="/data/elementos/etiqueta" type="string"/>
+      <bind nodeset="/data/elementos/tipo" type="string" required="true()"/>
+      <bind nodeset="/data/elementos/clase" type="string" required="true()"/>
+      <bind nodeset="/data/elementos/q" type="decimal" relevant=" ../tipo  != 'nudo'" constraint=". &gt;= 0" jr:constraintMsg="Q no puede ser negativo."/>
+      <bind nodeset="/data/elementos/foto" type="binary" required=" ../clase  = 'II' or  ../clase  = 'III' or  ../clase  = 'IV' or  ../clase  = 'V'" jr:requiredMsg="La fotografía es obligatoria para la clase II o mayor." orx:max-pixels="1024"/>
+      <bind nodeset="/data/elementos/foto_detalle" type="binary" orx:max-pixels="1024"/>
+      <bind nodeset="/data/elementos/observaciones_elemento" type="string"/>
+      <bind nodeset="/data/no_estructural/ne_elementos/ne_tipo" type="string" required="true()"/>
+      <bind nodeset="/data/no_estructural/ne_elementos/ne_nivel_elemento" type="string" required="true()"/>
+      <bind nodeset="/data/no_estructural/ne_elementos/ne_riesgo_caida_elemento" type="string" required="true()"/>
+      <bind nodeset="/data/no_estructural/ne_elementos/ne_foto_elemento" type="binary" required=" ../ne_riesgo_caida_elemento  = 'si'" jr:requiredMsg="La fotografía es obligatoria si el elemento puede caer." orx:max-pixels="1024"/>
+      <bind nodeset="/data/no_estructural/ne_riesgo_caida" type="string" required="true()" constraint=". = 'si' or count( /data/no_estructural/ne_elementos [ne_riesgo_caida_elemento = 'si']) = 0" jr:constraintMsg="Registró un elemento que puede caer: la respuesta debe ser Sí."/>
+      <bind nodeset="/data/no_estructural/ne_area_aislable" type="string" required="true()" relevant=" /data/no_estructural/ne_riesgo_caida  = 'si'"/>
+      <bind nodeset="/data/no_estructural/ne_gas_electrico" type="string" required="true()"/>
+      <bind nodeset="/data/no_estructural/ne_nivel" type="string" required="true()" constraint="not((. = 'ninguno' or . = 'leve' or . = 'moderado') and count( /data/no_estructural/ne_elementos [ne_nivel_elemento = 'severo']) &gt; 0) and not((. = 'ninguno' or . = 'leve') and count( /data/no_estructural/ne_elementos [ne_nivel_elemento = 'moderado']) &gt; 0) and not(. = 'ninguno' and count( /data/no_estructural/ne_elementos [ne_nivel_elemento = 'leve']) &gt; 0)" jr:constraintMsg="El nivel global no puede ser menor que el del elemento no estructural más dañado."/>
+      <bind nodeset="/data/no_estructural/ne_servicios" type="string" required="true()" constraint="not(selected(., 'ninguno') and count-selected(.) &gt; 1)" jr:constraintMsg="«Ninguno» no puede marcarse junto con otros servicios."/>
+      <bind nodeset="/data/no_estructural/ne_medida_inmediata" type="string" required="true()" relevant=" /data/no_estructural/ne_riesgo_caida  = 'si' or  /data/no_estructural/ne_gas_electrico  = 'si' or  /data/no_estructural/ne_nivel  = 'severo' or count( /data/no_estructural/ne_elementos [ne_nivel_elemento = 'severo']) &gt; 0 or ( /data/no_estructural/ne_servicios  != '' and not(selected( /data/no_estructural/ne_servicios , 'ninguno')))"/>
+      <bind nodeset="/data/no_estructural/ne_foto" type="binary" required="true()" relevant=" /data/no_estructural/ne_riesgo_caida  = 'si'" orx:max-pixels="1024"/>
+      <bind nodeset="/data/observaciones" type="string"/>
+      <bind nodeset="/data/meta/instanceID" type="string" readonly="true()" jr:preload="uid"/>
+      <bind nodeset="/data/meta/instanceName" type="string" calculate="concat( /data/edificacion/edificacion_id , ' ',  /data/evento/fecha_inspeccion )"/>
+    </model>
+  </h:head>
+  <h:body>
+    <input ref="/data/aviso_laboratorio">
+      <label>PROTOTIPO DE LABORATORIO (pre-CaRe v0-lab): resultado de una prueba en entorno controlado con tablas no calibradas para Colombia. No usar para decisiones de ocupación.</label>
+    </input>
+    <group ref="/data/evaluador">
+      <label>Evaluador</label>
+      <input ref="/data/evaluador/evaluador_id">
+        <label>Identificación del evaluador</label>
+        <hint>Código que asigna el equipo, p. ej. EV-01. No escriba el número de documento.</hint>
+      </input>
+      <input ref="/data/evaluador/evaluador_nombre">
+        <label>Nombre del evaluador</label>
+      </input>
+      <select1 ref="/data/evaluador/rol">
+        <label>Rol</label>
+        <hint>La ficha la firma un ingeniero con matrícula profesional.</hint>
+        <itemset nodeset="instance('roles')/root/item">
+          <value ref="name"/>
+          <label ref="label"/>
+        </itemset>
+      </select1>
+      <input ref="/data/evaluador/matricula">
+        <label>Matrícula profesional</label>
+      </input>
+      <input ref="/data/evaluador/entidad">
+        <label>Entidad</label>
+        <hint>Entidad o grupo al que pertenece.</hint>
+      </input>
+    </group>
+    <group ref="/data/edificacion">
+      <label>Edificación</label>
+      <input ref="/data/edificacion/edificacion_id">
+        <label>Identificador persistente de la edificación</label>
+        <hint>No cambia entre eventos: código del inventario o el que asigna la plataforma, p. ej. EDI-27001-0001.</hint>
+      </input>
+      <input ref="/data/edificacion/edificacion_nombre">
+        <label>Nombre o dirección de la edificación</label>
+      </input>
+      <select1 ref="/data/edificacion/departamento">
+        <label>Departamento</label>
+        <itemset nodeset="instance('departamentos')/root/item">
+          <value ref="name"/>
+          <label ref="label"/>
+        </itemset>
+      </select1>
+      <select1 ref="/data/edificacion/municipio">
+        <label>Municipio (código DIVIPOLA)</label>
+        <itemset nodeset="instance('municipios')/root/item[departamento =  /data/edificacion/departamento ]">
+          <value ref="name"/>
+          <label ref="label"/>
+        </itemset>
+        <setvalue ref="/data/evento/zona_replicas" event="xforms-value-changed" value="instance('municipios')/root/item[name =  /data/edificacion/municipio ]/zona"/>
+      </select1>
+      <select1 ref="/data/edificacion/uso">
+        <label>Uso</label>
+        <itemset nodeset="instance('usos')/root/item">
+          <value ref="name"/>
+          <label ref="label"/>
+        </itemset>
+      </select1>
+      <select1 ref="/data/edificacion/sistema">
+        <label>Sistema estructural</label>
+        <itemset nodeset="instance('sistemas')/root/item">
+          <value ref="name"/>
+          <label ref="label"/>
+        </itemset>
+      </select1>
+      <input ref="/data/edificacion/taxonomia_gem">
+        <label>Taxonomía GEM</label>
+        <hint>Cadena de la taxonomía de edificaciones del GEM, p. ej. CR+CIP/LFM/HEX:3.</hint>
+      </input>
+      <input ref="/data/edificacion/pisos">
+        <label>Número de pisos</label>
+      </input>
+      <select1 ref="/data/edificacion/epoca">
+        <label>Época de construcción</label>
+        <itemset nodeset="instance('epocas')/root/item">
+          <value ref="name"/>
+          <label ref="label"/>
+        </itemset>
+      </select1>
+      <input ref="/data/edificacion/ubicacion">
+        <label>Ubicación</label>
+        <hint>Tome el punto frente al acceso principal (grados decimales; MAGNA-SIRGAS, tratado como WGS 84).</hint>
+      </input>
+      <upload ref="/data/edificacion/foto_fachada" mediatype="image/*">
+        <label>Fotografía general de la fachada</label>
+      </upload>
+      <upload ref="/data/edificacion/foto_relacion_muro_columna" mediatype="image/*">
+        <label>Fotografía de la relación muro-columna</label>
+        <hint>Muestre cómo se unen muros y columnas (relleno o confinamiento): de eso depende el tipo de elemento.</hint>
+      </upload>
+    </group>
+    <group ref="/data/evento">
+      <label>Evento y zona de réplicas</label>
+      <input ref="/data/evento/evento_id">
+        <label>Evento sísmico (identificador del SGC)</label>
+      </input>
+      <input ref="/data/evento/fecha_inspeccion">
+        <label>Fecha de la inspección</label>
+      </input>
+      <select1 ref="/data/evento/zona_replicas">
+        <label>Zona de réplicas</label>
+        <hint>Se llena sola con la zona del municipio. El nivel de réplicas lo fija el equipo y lo aplica la plataforma; cambie la zona solo si el equipo lo indica.</hint>
+        <itemset nodeset="instance('zonas')/root/item">
+          <value ref="name"/>
+          <label ref="label"/>
+        </itemset>
+      </select1>
+    </group>
+    <group ref="/data/condiciones">
+      <label>Condiciones que prevalecen</label>
+      <input ref="/data/condiciones/nota_prevalentes">
+        <label>Revise: inclinación; asentamientos, cimentación o terreno inestable; daño grave en escaleras o salidas; vecina que puede caer; mecanismos fuera del plano en muros portantes; colapso total o parcial. Cada una fija por sí sola la categoría C o D, con independencia de R.</label>
+      </input>
+      <select1 ref="/data/condiciones/hay_prevalentes">
+        <label>¿Hay alguna condición que prevalece?</label>
+        <itemset nodeset="instance('si_no')/root/item">
+          <value ref="name"/>
+          <label ref="label"/>
+        </itemset>
+      </select1>
+      <group ref="/data/condiciones/prevalentes">
+        <label>Condición que prevalece</label>
+        <repeat nodeset="/data/condiciones/prevalentes">
+          <select1 ref="/data/condiciones/prevalentes/prevalente_codigo">
+            <label>Condición</label>
+            <itemset nodeset="instance('condiciones_prevalentes')/root/item">
+              <value ref="name"/>
+              <label ref="label"/>
+            </itemset>
+          </select1>
+          <select1 ref="/data/condiciones/prevalentes/prevalente_categoria">
+            <label>Categoría que fija</label>
+            <itemset nodeset="instance('categorias_prevalentes')/root/item">
+              <value ref="name"/>
+              <label ref="label"/>
+            </itemset>
+          </select1>
+          <input ref="/data/condiciones/prevalentes/prevalente_descripcion">
+            <label>Descripción</label>
+          </input>
+          <upload ref="/data/condiciones/prevalentes/prevalente_foto" mediatype="image/*">
+            <label>Fotografía de la condición</label>
+          </upload>
+        </repeat>
+      </group>
+    </group>
+    <group ref="/data/elementos">
+      <label>Elemento estructural</label>
+      <repeat nodeset="/data/elementos">
+        <input ref="/data/elementos/piso">
+          <label>Piso</label>
+        </input>
+        <select1 ref="/data/elementos/direccion">
+          <label>Dirección principal</label>
+          <itemset nodeset="instance('direcciones')/root/item">
+            <value ref="name"/>
+            <label ref="label"/>
+          </itemset>
+        </select1>
+        <input ref="/data/elementos/etiqueta">
+          <label>Eje o rótulo del elemento</label>
+          <hint>P. ej. C-A1. Si lo deja vacío, el elemento se numera por su orden de registro.</hint>
+        </input>
+        <select1 ref="/data/elementos/tipo">
+          <label>Tipo de elemento</label>
+          <itemset nodeset="instance('tipos_elemento')/root/item[selected(sistemas,  /data/edificacion/sistema )]">
+            <value ref="name"/>
+            <label ref="label"/>
+          </itemset>
+        </select1>
+        <select1 ref="/data/elementos/clase">
+          <label>Clase de daño</label>
+          <hint>Definiciones de la guía japonesa (JBDPA) para concreto; en otros materiales use la descripción equivalente del protocolo. Fotografía obligatoria desde la clase II.</hint>
+          <itemset nodeset="instance('clases')/root/item">
+            <value ref="name"/>
+            <label ref="label"/>
+          </itemset>
+        </select1>
+        <input ref="/data/elementos/q">
+          <label>Aporte a la resistencia del piso, Q (opcional)</label>
+          <hint>Déjelo vacío para usar el peso por tipo de la tabla (índice de resistencia normalizado de la JBDPA).</hint>
+        </input>
+        <upload ref="/data/elementos/foto" mediatype="image/*">
+          <label>Fotografía del daño</label>
+        </upload>
+        <upload ref="/data/elementos/foto_detalle" mediatype="image/*">
+          <label>Fotografía de detalle (opcional)</label>
+        </upload>
+        <input ref="/data/elementos/observaciones_elemento">
+          <label>Observaciones del elemento</label>
+        </input>
+      </repeat>
+    </group>
+    <group ref="/data/no_estructural">
+      <label>Daño no estructural y riesgos de caída</label>
+      <group ref="/data/no_estructural/ne_elementos">
+        <label>Elemento no estructural</label>
+        <repeat nodeset="/data/no_estructural/ne_elementos">
+          <select1 ref="/data/no_estructural/ne_elementos/ne_tipo">
+            <label>Elemento</label>
+            <itemset nodeset="instance('tipos_no_estructural')/root/item">
+              <value ref="name"/>
+              <label ref="label"/>
+            </itemset>
+          </select1>
+          <select1 ref="/data/no_estructural/ne_elementos/ne_nivel_elemento">
+            <label>Nivel de daño</label>
+            <itemset nodeset="instance('niveles_no_estructural')/root/item">
+              <value ref="name"/>
+              <label ref="label"/>
+            </itemset>
+          </select1>
+          <select1 ref="/data/no_estructural/ne_elementos/ne_riesgo_caida_elemento">
+            <label>¿Puede caer?</label>
+            <itemset nodeset="instance('si_no')/root/item">
+              <value ref="name"/>
+              <label ref="label"/>
+            </itemset>
+          </select1>
+          <upload ref="/data/no_estructural/ne_elementos/ne_foto_elemento" mediatype="image/*">
+            <label>Fotografía del elemento</label>
+          </upload>
+        </repeat>
+      </group>
+      <select1 ref="/data/no_estructural/ne_riesgo_caida">
+        <label>¿Hay riesgo de caída de elementos?</label>
+        <itemset nodeset="instance('si_no')/root/item">
+          <value ref="name"/>
+          <label ref="label"/>
+        </itemset>
+      </select1>
+      <select1 ref="/data/no_estructural/ne_area_aislable">
+        <label>¿El área de caída puede aislarse y las salidas quedan libres?</label>
+        <itemset nodeset="instance('si_no')/root/item">
+          <value ref="name"/>
+          <label ref="label"/>
+        </itemset>
+      </select1>
+      <select1 ref="/data/no_estructural/ne_gas_electrico">
+        <label>¿Hay fuga de gas o riesgo eléctrico?</label>
+        <itemset nodeset="instance('si_no')/root/item">
+          <value ref="name"/>
+          <label ref="label"/>
+        </itemset>
+      </select1>
+      <select1 ref="/data/no_estructural/ne_nivel">
+        <label>Nivel global del daño no estructural</label>
+        <itemset nodeset="instance('niveles_no_estructural')/root/item">
+          <value ref="name"/>
+          <label ref="label"/>
+        </itemset>
+      </select1>
+      <select ref="/data/no_estructural/ne_servicios">
+        <label>Servicios básicos perdidos</label>
+        <itemset nodeset="instance('servicios')/root/item">
+          <value ref="name"/>
+          <label ref="label"/>
+        </itemset>
+      </select>
+      <input ref="/data/no_estructural/ne_medida_inmediata">
+        <label>Medida inmediata</label>
+        <hint>Qué debe hacerse para volver a la ocupación normal si la causa es solo no estructural (p. ej. retirar el antepecho suelto, cortar el gas). La vuelta a A se verifica y se cierra en la plataforma.</hint>
+      </input>
+      <upload ref="/data/no_estructural/ne_foto" mediatype="image/*">
+        <label>Fotografía del riesgo no estructural</label>
+      </upload>
+    </group>
+    <input ref="/data/observaciones" appearance="multiline">
+      <label>Observaciones generales</label>
+    </input>
+  </h:body>
+</h:html>

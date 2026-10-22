@@ -1,0 +1,227 @@
+{
+  "@odata.context": "https://central.example.org/v1/projects/1/forms/care_v0lab.svc/$metadata#Submissions",
+  "value": [
+    {
+      "__id": "uuid:3f6b2c1e-8a4d-4c7e-9b1f-2d5e6a7c8b90",
+      "inicio": "2026-10-21T08:40:12.118-05:00",
+      "fin": "2026-10-21T10:05:47.902-05:00",
+      "evaluador": {
+        "evaluador_id": "EV-LAB-01",
+        "evaluador_nombre": "Evaluadora de laboratorio 01 (ficticia)",
+        "rol": "ingeniero",
+        "matricula": "05202-000000",
+        "entidad": "Laboratorio pre-CaRe"
+      },
+      "edificacion": {
+        "edificacion_id": "EDI-LAB-27001-0001",
+        "edificacion_nombre": "Sede educativa de ejemplo (caso ficticio de laboratorio)",
+        "departamento": "27",
+        "municipio": "27001",
+        "uso": "educativa",
+        "sistema": "portico_cr",
+        "taxonomia_gem": "CR+CIP/LFM/HEX:3",
+        "pisos": 3,
+        "epoca": "ccsr84",
+        "ubicacion": {
+          "type": "Point",
+          "coordinates": [
+            -76.63902,
+            5.68351,
+            43.0
+          ],
+          "properties": {
+            "accuracy": 4.8
+          }
+        },
+        "foto_fachada": "1792590109329.jpg",
+        "foto_relacion_muro_columna": null
+      },
+      "evento": {
+        "evento_id": "SGC-20260810",
+        "fecha_inspeccion": "2026-10-21",
+        "zona_replicas": "pacifico_centro"
+      },
+      "condiciones": {
+        "hay_prevalentes": "no",
+        "prevalentes": []
+      },
+      "elementos": [
+        {
+          "__id": "f69a84cc89a8a80de293d306dd5d1a4d5c5f7a10",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "C-A1",
+          "tipo": "columna_ductil",
+          "clase": "II",
+          "q": null,
+          "foto": "1792590206540.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": "Grietas de flexión en la base, de unos 0,5 mm."
+        },
+        {
+          "__id": "51af1821b0f089fe1a4b00a6a2953067d1750f46",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "C-A2",
+          "tipo": "columna_ductil",
+          "clase": "III",
+          "q": null,
+          "foto": "1792590303751.jpg",
+          "foto_detalle": "1792590400962.jpg",
+          "observaciones_elemento": "Desprendimiento del recubrimiento en la cabeza."
+        },
+        {
+          "__id": "fd78a7004555d6767f5c48678cbdd35975d8568f",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "C-B1",
+          "tipo": "columna_ductil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "290161c534d59cb384de71fecbdd46b8b36a7f9e",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "C-B2",
+          "tipo": "columna_fragil",
+          "clase": "II",
+          "q": 1.5,
+          "foto": "1792590498173.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": "Columna corta junto a la ventana alta; sección mayor que las demás (Q estimado 1,5)."
+        },
+        {
+          "__id": "ece8c38ddba6fc66b67dc83b088a85d0f3c981ea",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "N-A2",
+          "tipo": "nudo",
+          "clase": "II",
+          "q": null,
+          "foto": "1792590595384.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": "Fisuras diagonales en el nudo."
+        },
+        {
+          "__id": "c058f2bc7845b9fbb890c027a20107ecbaead5e8",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "C-A1",
+          "tipo": "columna_ductil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "75844b89592b487215a4ef88d9c6891d0f5a899c",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "C-A2",
+          "tipo": "columna_ductil",
+          "clase": "II",
+          "q": null,
+          "foto": "1792590692595.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "2ffdbf73497ca38b33c079371a7ab1260fd65f5a",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "C-B1",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "a016eefbe68c0e69b69d2e68e1e6a9fcbdd8775b",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "C-B2",
+          "tipo": "columna_fragil",
+          "clase": "III",
+          "q": null,
+          "foto": "1792590789806.jpg",
+          "foto_detalle": "1792590887017.jpg",
+          "observaciones_elemento": "Grieta diagonal de cortante."
+        },
+        {
+          "__id": "f447fe8f421b08a400c496946504d6aa28e1f364",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": null,
+          "tipo": "columna_ductil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "0e6cc9e466e1b249943c23947cd360252eb1be8b",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": null,
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        }
+      ],
+      "no_estructural": {
+        "ne_elementos": [
+          {
+            "__id": "b90fed04ad8d5defb474222ea75518b677f6a515",
+            "ne_tipo": "antepecho_parapeto",
+            "ne_nivel_elemento": "moderado",
+            "ne_riesgo_caida_elemento": "si",
+            "ne_foto_elemento": "1792590984228.jpg"
+          },
+          {
+            "__id": "e0e90e0d4d0951fabe75c4ccce09215c1732e3a0",
+            "ne_tipo": "cielo_raso",
+            "ne_nivel_elemento": "leve",
+            "ne_riesgo_caida_elemento": "no",
+            "ne_foto_elemento": null
+          }
+        ],
+        "ne_riesgo_caida": "si",
+        "ne_area_aislable": "si",
+        "ne_gas_electrico": "no",
+        "ne_nivel": "moderado",
+        "ne_servicios": "agua energia",
+        "ne_medida_inmediata": "Retirar el antepecho suelto del tercer piso y acordonar el andén de la fachada norte hasta retirarlo.",
+        "ne_foto": "1792591081439.jpg"
+      },
+      "observaciones": "Envío de ejemplo del formato (prototipo de laboratorio pre-CaRe v0-lab): no corresponde a una edificación real.",
+      "meta": {
+        "instanceID": "uuid:3f6b2c1e-8a4d-4c7e-9b1f-2d5e6a7c8b90",
+        "instanceName": "EDI-LAB-27001-0001 2026-10-21"
+      },
+      "__system": {
+        "submissionDate": "2026-10-21T15:28:52.414Z",
+        "updatedAt": null,
+        "submitterId": "12",
+        "submitterName": "laboratorio-precare",
+        "attachmentsPresent": 11,
+        "attachmentsExpected": 11,
+        "status": null,
+        "reviewState": null,
+        "deviceId": "collect:LABPRECARE0001",
+        "edits": 0,
+        "formVersion": "2026102101"
+      }
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+PROTOTIPO DE LABORATORIO (pre-CaRe v0-lab): resultado de una prueba en entorno controlado con tablas no calibradas para Colombia. No usar para decisiones de ocupación.
+
+Exportación de la plataforma pre-CaRe (protocolo v0-lab, esquema 2), 2026-10-22T08:02:32+00:00.
+Un archivo CSV por tabla, en UTF-8, con encabezado y una fila por registro. Coordenadas en grados
+decimales EPSG:4686 (MAGNA-SIRGAS); municipios con código DIVIPOLA; taxonomía GEM.
+Cada registro trae su procedencia: creado_en, creado_por, version_protocolo, version_tablas y huella.
+La última columna (aviso_laboratorio) repite en cada fila el aviso de laboratorio.
+Los textos que empiezan por =, +, -, @, tabulación o retorno de carro llevan delante un apóstrofo (')
+para que una hoja de cálculo no los evalúe como fórmulas; quítelo si reimporta los datos.
+No contiene datos personales de los ocupantes.

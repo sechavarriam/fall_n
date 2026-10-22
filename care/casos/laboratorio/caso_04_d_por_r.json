@@ -1,0 +1,320 @@
+{
+  "@odata.context": "https://central.example.org/v1/projects/1/forms/care_v0lab.svc/$metadata#Submissions",
+  "value": [
+    {
+      "__id": "uuid:7a884860-b82f-5af3-98b1-b0c928b429b7",
+      "inicio": "2026-10-21T08:23:00.000-05:00",
+      "fin": "2026-10-21T09:18:00.000-05:00",
+      "evaluador": {
+        "evaluador_id": "EV-LAB-01",
+        "evaluador_nombre": "Evaluadora de laboratorio 01 (ficticia)",
+        "rol": "ingeniero",
+        "matricula": "LAB-0001",
+        "entidad": "Laboratorio pre-CaRe"
+      },
+      "edificacion": {
+        "edificacion_id": "EDI-LAB-27361-0004",
+        "edificacion_nombre": "Caso de laboratorio 04: vivienda de dos pisos anterior a 1984 (ficticia)",
+        "departamento": "27",
+        "municipio": "27361",
+        "uso": "vivienda",
+        "sistema": "portico_cr",
+        "taxonomia_gem": "CR+CIP/LFM/HEX:2",
+        "pisos": 2,
+        "epoca": "pre1984",
+        "ubicacion": {
+          "type": "Point",
+          "coordinates": [
+            -76.68678,
+            5.155346,
+            41.0
+          ],
+          "properties": {
+            "accuracy": 4.5
+          }
+        },
+        "foto_fachada": "1792593777688.jpg",
+        "foto_relacion_muro_columna": null
+      },
+      "evento": {
+        "evento_id": "SGC-20260810",
+        "fecha_inspeccion": "2026-10-21",
+        "zona_replicas": "pacifico_centro"
+      },
+      "condiciones": {
+        "hay_prevalentes": "no",
+        "prevalentes": []
+      },
+      "elementos": [
+        {
+          "__id": "b00ebfc12f74dc6dcdbeab2b6699065c5cbe48fa",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "C1",
+          "tipo": "columna_fragil",
+          "clase": "III",
+          "q": null,
+          "foto": "1792593097211.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "2fb8ad363883d9416abb6a62f6b8e8b7f995020a",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "C2",
+          "tipo": "columna_fragil",
+          "clase": "III",
+          "q": null,
+          "foto": "1792593194422.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "b103aa12042f4a7ee590270611cd4c2b06753508",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "C3",
+          "tipo": "columna_fragil",
+          "clase": "II",
+          "q": null,
+          "foto": "1792593291633.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "3c6fc1b0be973aa28a33b0b1e1b80be85122959f",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "C4",
+          "tipo": "columna_fragil",
+          "clase": "IV",
+          "q": null,
+          "foto": "1792593388844.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "9d3ee8fc15140bd8aab3e5567c234a03c6e072cd",
+          "piso": 1,
+          "direccion": "X",
+          "etiqueta": "C5",
+          "tipo": "columna_ductil",
+          "clase": "II",
+          "q": null,
+          "foto": "1792593486055.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "1325df053e604067ea01650c2691a75c43153a03",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "C1",
+          "tipo": "columna_fragil",
+          "clase": "II",
+          "q": null,
+          "foto": "1792593583266.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "2672f1200a4c864db3608bbd08f1d5b798f4ccc1",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "C2",
+          "tipo": "columna_fragil",
+          "clase": "II",
+          "q": null,
+          "foto": "1792593680477.jpg",
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "6a5d6006b07e8c3caf634e40a0c70d9618675158",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "C3",
+          "tipo": "columna_fragil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "d26921dd767313d6c5b3f5df772f44ca26836798",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "C4",
+          "tipo": "columna_fragil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "2c9be25e77ee87916266c6274ecd37018ffbc5c3",
+          "piso": 1,
+          "direccion": "Y",
+          "etiqueta": "C5",
+          "tipo": "columna_ductil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "8c8650ce934d4a4b5e9d2344965da87a922af468",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "C1",
+          "tipo": "columna_fragil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "9a4b2fc46d8059ab53c73829d0b1273e8d97887b",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "C2",
+          "tipo": "columna_fragil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "6593d4bffa096aaa438a794c19acc81f7a7ab666",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "C3",
+          "tipo": "columna_fragil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "fb63654437f7f5ef6778ed767379f4bdf06975d7",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "C4",
+          "tipo": "columna_fragil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "4279e6ee6ca28bb89f44c798241c7e9b69947e44",
+          "piso": 2,
+          "direccion": "X",
+          "etiqueta": "C5",
+          "tipo": "columna_ductil",
+          "clase": "I",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "a59f92ea7cfcb54ed378469373271bbf16ac6839",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "C1",
+          "tipo": "columna_fragil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "22604c154eef29694848b8a7b195776bb2bb04b4",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "C2",
+          "tipo": "columna_fragil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "2643de086be15728820a6e13ee161ae44fc31883",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "C3",
+          "tipo": "columna_fragil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "e781bcd69883c2c8840fac30c9b86862d03f0a91",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "C4",
+          "tipo": "columna_fragil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        },
+        {
+          "__id": "f79c16be97bae42fda4b3ae845aa87daf9f30358",
+          "piso": 2,
+          "direccion": "Y",
+          "etiqueta": "C5",
+          "tipo": "columna_ductil",
+          "clase": "0",
+          "q": null,
+          "foto": null,
+          "foto_detalle": null,
+          "observaciones_elemento": null
+        }
+      ],
+      "no_estructural": {
+        "ne_elementos": [],
+        "ne_riesgo_caida": "no",
+        "ne_area_aislable": null,
+        "ne_gas_electrico": "no",
+        "ne_nivel": "ninguno",
+        "ne_servicios": "ninguno",
+        "ne_medida_inmediata": null,
+        "ne_foto": null
+      },
+      "observaciones": "Caso de laboratorio pre-CaRe v0-lab (caso_04_d_por_r): edificación ficticia en Istmina; no corresponde a una inspección real.",
+      "meta": {
+        "instanceID": "uuid:7a884860-b82f-5af3-98b1-b0c928b429b7",
+        "instanceName": "EDI-LAB-27361-0004 2026-10-21"
+      },
+      "__system": {
+        "submissionDate": "2026-10-21T14:30:00.000Z",
+        "updatedAt": null,
+        "submitterId": "12",
+        "submitterName": "laboratorio-precare",
+        "attachmentsPresent": 8,
+        "attachmentsExpected": 8,
+        "status": null,
+        "reviewState": null,
+        "deviceId": "collect:LABPRECARE0001",
+        "edits": 0,
+        "formVersion": "2026102101"
+      }
+    }
+  ]
+}

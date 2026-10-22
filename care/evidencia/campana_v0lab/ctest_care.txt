@@ -1,0 +1,36 @@
+# ctest --test-dir C:/MyLibs/fall_n-precare/build-precare -L care -V --output-on-failure   (PATH con C:/msys64/ucrt64/bin y C:/msys64/usr/bin)
+# Fecha: 2026-10-22T02:56:27-05:00. Cada prueba corre «python -m tests.correr tests.test_<modulo>» con C:/MyLibs/fall_n-precare/.venv/Scripts/python.exe.
+# Las líneas RESUMEN las imprime tests/correr.py (pruebas, saltadas con su motivo y fallas); el resto es la salida de CTest.
+# Se conservan esas líneas y las de estado de CTest (sin el prefijo de número de prueba de -V). Código de salida de ctest: 0.
+
+Test project C:/MyLibs/fall_n-precare/build-precare
+RESUMEN tests.test_calibracion: pruebas=60 pasaron=60 saltadas=0 fallas=0
+ 1/13 Test #150: care_calibracion .................   Passed   49.61 sec
+RESUMEN tests.test_capacidad: pruebas=21 pasaron=21 saltadas=0 fallas=0
+ 2/13 Test #151: care_capacidad ...................   Passed    0.19 sec
+RESUMEN tests.test_captura: pruebas=35 pasaron=35 saltadas=0 fallas=0
+ 3/13 Test #152: care_captura .....................   Passed    0.23 sec
+RESUMEN tests.test_coherencia: pruebas=40 pasaron=40 saltadas=0 fallas=0
+ 4/13 Test #153: care_coherencia ..................   Passed    0.21 sec
+RESUMEN tests.test_decision: pruebas=70 pasaron=70 saltadas=0 fallas=0
+ 5/13 Test #154: care_decision ....................   Passed    0.56 sec
+RESUMEN tests.test_documentos: pruebas=68 pasaron=68 saltadas=0 fallas=0
+ 6/13 Test #155: care_documentos ..................   Passed   24.72 sec
+RESUMEN tests.test_formulario: pruebas=31 pasaron=31 saltadas=0 fallas=0
+ 7/13 Test #156: care_formulario ..................   Passed    1.17 sec
+RESUMEN tests.test_integracion: pruebas=58 pasaron=58 saltadas=0 fallas=0
+ 8/13 Test #157: care_integracion .................   Passed   28.44 sec
+RESUMEN tests.test_plataforma: pruebas=27 pasaron=27 saltadas=0 fallas=0
+ 9/13 Test #158: care_plataforma ..................   Passed    2.63 sec
+RESUMEN tests.test_replicas: pruebas=35 pasaron=35 saltadas=0 fallas=0
+10/13 Test #159: care_replicas ....................   Passed    0.88 sec
+RESUMEN tests.test_revision: pruebas=28 pasaron=28 saltadas=0 fallas=0
+11/13 Test #160: care_revision ....................   Passed    0.43 sec
+RESUMEN tests.test_tablas: pruebas=15 pasaron=15 saltadas=0 fallas=0
+12/13 Test #161: care_tablas ......................   Passed    0.21 sec
+RESUMEN tests.test_tablero: pruebas=26 pasaron=26 saltadas=0 fallas=0
+13/13 Test #162: care_tablero .....................   Passed    0.36 sec
+100% tests passed, 0 tests failed out of 13
+Label Time Summary:
+care    = 109.64 sec*proc (13 tests)
+Total Test time (real) = 109.66 sec

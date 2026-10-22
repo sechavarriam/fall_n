@@ -1,0 +1,2 @@
+tipo,clase_0,clase_I,clase_II,clase_III,clase_IV,clase_V,peso_q,tabla_propia,fuente
+columna_ductil,1.00,0.998,0.826,0.422,0.191,0.000,1,no,"Laboratorio pre-CaRe: fall_n dd07d5f6eb42, espécimen thesis_reference (H = 3.2 m); eta = 1 - Ed/Et (Maeda et al. 2004) con clases por ductilidad (supuesto de laboratorio); delta_u = límite declarado de 200 mm sin degradación; clase V = 0 (JBDPA); cumple los umbrales de coherencia de v0-lab; no calibrada para Colombia; trazabilidad en eta_falln_thesis.json"
