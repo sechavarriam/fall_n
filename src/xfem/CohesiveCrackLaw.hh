@@ -20,6 +20,19 @@ enum class CohesiveCrackTangentMode {
     adaptive_central_difference_with_secant_fallback
 };
 
+// Forma de la rama de ablandamiento. En las dos el area bajo la curva
+// traccion-separacion completa, incluida la rampa elastica, es fracture_energy.
+enum class CohesiveSofteningShape {
+    // Una recta de f_t en delta0 a cero en deltaf = 2 Gf / f_t.
+    linear,
+    // Dos rectas con un quiebre en la separacion
+    // softening_kink_opening_factor * Gf / f_t y la traccion
+    // softening_kink_stress_ratio * f_t. Con los valores por defecto es la
+    // curva de Petersson (1981): quiebre en f_t / 3 y 0.8 Gf / f_t, y
+    // separacion completa en 3.6 Gf / f_t cuando delta0 tiende a cero.
+    two_line
+};
+
 struct BilinearCohesiveLawParameters {
     double normal_stiffness{1.0};
     double shear_stiffness{1.0};
@@ -40,7 +53,51 @@ struct BilinearCohesiveLawParameters {
         .closure_shear_gain = 1.0,
         .max_closed_ratio = 1.0,
         .closure_reference_strain_multiplier = 1.0};
+    // Los tres campos siguientes solo los lee la forma two_line. El valor
+    // por defecto (linear) deja la ley historica bit a bit.
+    CohesiveSofteningShape softening_shape{CohesiveSofteningShape::linear};
+    double softening_kink_stress_ratio{1.0 / 3.0};
+    double softening_kink_opening_factor{0.8};
 };
+
+// Puntos de la envolvente traccion-separacion: pico en delta0, quiebre en
+// delta_kink con traccion kink_stress_ratio * f_t y separacion completa en
+// deltaf. En la forma linear el quiebre coincide con deltaf.
+struct CohesiveSofteningEnvelope {
+    double delta0{0.0};
+    double delta_kink{0.0};
+    double deltaf{0.0};
+    double kink_stress_ratio{0.0};
+};
+
+[[nodiscard]] inline CohesiveSofteningEnvelope cohesive_softening_envelope(
+    const BilinearCohesiveLawParameters& p) noexcept
+{
+    const double delta0 = p.tensile_strength / p.normal_stiffness;
+    if (p.softening_shape == CohesiveSofteningShape::linear) {
+        const double deltaf = 2.0 * p.fracture_energy / p.tensile_strength;
+        return {.delta0 = delta0,
+                .delta_kink = deltaf,
+                .deltaf = deltaf,
+                .kink_stress_ratio = 0.0};
+    }
+
+    // Area bajo la envolvente igual a Gf:
+    //   Gf = f_t / 2 * (delta_kink - psi * delta0 + psi * deltaf),
+    // de donde sale deltaf una vez fijado el quiebre.
+    const double psi = p.softening_kink_stress_ratio;
+    const double delta_kink =
+        p.softening_kink_opening_factor * p.fracture_energy /
+        p.tensile_strength;
+    const double deltaf =
+        (2.0 * p.fracture_energy / p.tensile_strength - delta_kink +
+         psi * delta0) /
+        psi;
+    return {.delta0 = delta0,
+            .delta_kink = delta_kink,
+            .deltaf = deltaf,
+            .kink_stress_ratio = psi};
+}
 
 struct CohesiveCrackState {
     double max_effective_separation{0.0};
@@ -70,12 +127,30 @@ inline void validate_bilinear_cohesive_law(
             "residual shear fraction in [0,1].");
     }
 
-    const double delta0 = p.tensile_strength / p.normal_stiffness;
-    const double deltaf = 2.0 * p.fracture_energy / p.tensile_strength;
-    if (!(delta0 < deltaf)) {
+    if (p.softening_shape == CohesiveSofteningShape::linear) {
+        const double delta0 = p.tensile_strength / p.normal_stiffness;
+        const double deltaf = 2.0 * p.fracture_energy / p.tensile_strength;
+        if (!(delta0 < deltaf)) {
+            throw std::invalid_argument(
+                "Bilinear cohesive law needs delta0 < deltaf. Increase "
+                "fracture energy or reduce initial stiffness/strength.");
+        }
+        return;
+    }
+
+    if (!(p.softening_kink_stress_ratio > 0.0 &&
+          p.softening_kink_stress_ratio < 1.0)) {
         throw std::invalid_argument(
-            "Bilinear cohesive law needs delta0 < deltaf. Increase fracture "
-            "energy or reduce initial stiffness/strength.");
+            "Two-line cohesive softening needs a kink stress ratio strictly "
+            "between 0 and 1.");
+    }
+    const auto envelope = cohesive_softening_envelope(p);
+    if (!(envelope.delta0 < envelope.delta_kink &&
+          envelope.delta_kink < envelope.deltaf)) {
+        throw std::invalid_argument(
+            "Two-line cohesive softening needs delta0 < delta_kink < deltaf. "
+            "Increase the initial stiffness or revise the kink opening "
+            "factor.");
     }
 }
 
@@ -85,8 +160,9 @@ inline void validate_bilinear_cohesive_law(
 {
     validate_bilinear_cohesive_law(p);
 
-    const double delta0 = p.tensile_strength / p.normal_stiffness;
-    const double deltaf = 2.0 * p.fracture_energy / p.tensile_strength;
+    const auto envelope = cohesive_softening_envelope(p);
+    const double delta0 = envelope.delta0;
+    const double deltaf = envelope.deltaf;
     if (kappa <= delta0) {
         return 0.0;
     }
@@ -94,9 +170,22 @@ inline void validate_bilinear_cohesive_law(
         return 1.0;
     }
 
-    // Standard scalar cohesive damage: t = (1-d) K delta follows the linear
-    // softening envelope from tensile_strength at delta0 to zero at deltaf.
-    return deltaf * (kappa - delta0) / (kappa * (deltaf - delta0));
+    if (p.softening_shape == CohesiveSofteningShape::linear) {
+        // Standard scalar cohesive damage: t = (1-d) K delta follows the
+        // linear softening envelope from tensile_strength at delta0 to zero
+        // at deltaf.
+        return deltaf * (kappa - delta0) / (kappa * (deltaf - delta0));
+    }
+
+    // Same damage format on the two-line envelope: (1-d) K kappa equals the
+    // envelope traction, written as a fraction of tensile_strength.
+    const double psi = envelope.kink_stress_ratio;
+    const double delta_kink = envelope.delta_kink;
+    const double traction_ratio =
+        kappa <= delta_kink
+            ? 1.0 - (1.0 - psi) * (kappa - delta0) / (delta_kink - delta0)
+            : psi * (deltaf - kappa) / (deltaf - delta_kink);
+    return 1.0 - traction_ratio * delta0 / kappa;
 }
 
 [[nodiscard]] inline double cohesive_damage_history_derivative(
@@ -105,12 +194,26 @@ inline void validate_bilinear_cohesive_law(
 {
     validate_bilinear_cohesive_law(p);
 
-    const double delta0 = p.tensile_strength / p.normal_stiffness;
-    const double deltaf = 2.0 * p.fracture_energy / p.tensile_strength;
+    const auto envelope = cohesive_softening_envelope(p);
+    const double delta0 = envelope.delta0;
+    const double deltaf = envelope.deltaf;
     if (kappa <= delta0 || kappa >= deltaf) {
         return 0.0;
     }
-    return deltaf * delta0 / ((deltaf - delta0) * kappa * kappa);
+    if (p.softening_shape == CohesiveSofteningShape::linear) {
+        return deltaf * delta0 / ((deltaf - delta0) * kappa * kappa);
+    }
+
+    // d = 1 - r(kappa) delta0 / kappa with r linear on each branch, so
+    // dd/dkappa = delta0 (r - kappa r') / kappa^2 and r - kappa r' is
+    // constant on each branch.
+    const double psi = envelope.kink_stress_ratio;
+    const double delta_kink = envelope.delta_kink;
+    const double branch_constant =
+        kappa <= delta_kink
+            ? 1.0 + (1.0 - psi) * delta0 / (delta_kink - delta0)
+            : psi * deltaf / (deltaf - delta_kink);
+    return delta0 * branch_constant / (kappa * kappa);
 }
 
 [[nodiscard]] inline BilinearCohesiveLawParameters
