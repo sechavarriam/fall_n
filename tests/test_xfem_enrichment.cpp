@@ -25,6 +25,7 @@
 #include <cstdint>
 #include <iostream>
 #include <numbers>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -78,6 +79,8 @@ int main(int argc, char** argv)
     using fall_n::xfem::ShiftedHeavisideEnrichment;
     using fall_n::xfem::BilinearCohesiveLawParameters;
     using fall_n::xfem::CohesiveCrackState;
+    using fall_n::xfem::CohesiveCrackTangentMode;
+    using fall_n::xfem::CohesiveSofteningShape;
     using fall_n::xfem::evaluate_shifted_heaviside_kinematics;
     using fall_n::xfem::evaluate_bilinear_cohesive_law;
     using fall_n::xfem::element_is_cut_by_crack;
@@ -1140,9 +1143,6 @@ int main(int argc, char** argv)
         .mode_mixity_weight = 1.0,
         .compression_stiffness = 2000.0,
         .residual_shear_fraction = 0.10};
-    const double direct_tension_w0 =
-        direct_tension_law.tensile_strength /
-        direct_tension_law.normal_stiffness;
     const double direct_tension_wf =
         2.0 * direct_tension_law.fracture_energy /
         direct_tension_law.tensile_strength;
@@ -1150,8 +1150,14 @@ int main(int argc, char** argv)
     // (a1) Element level. A rigid opening w along the plane normal leaves
     // the host strain free, so the enriched residual is the cohesive
     // traction alone. The jump is twice the enriched interpolation.
+    // The samples sit at multiples of dw, which must hit every corner of
+    // the traction-separation envelope for the trapezoid rule to be exact.
     const auto prescribed_opening_check =
-        [&](const Eigen::Vector3d& plane_point,
+        [&](const BilinearCohesiveLawParameters& law,
+            double dw,
+            int samples,
+            int first_separated_sample,
+            const Eigen::Vector3d& plane_point,
             const Eigen::Vector3d& plane_normal,
             const std::string& label) {
             Domain<3> domain;
@@ -1172,7 +1178,7 @@ int main(int argc, char** argv)
                     &geometry,
                     material,
                     crack,
-                    direct_tension_law);
+                    law);
             }
             using XFEMModel = Model<
                 ThreeDimensionalMaterial,
@@ -1187,8 +1193,6 @@ int main(int argc, char** argv)
                 element.enriched_cell_integration_audit(0).interface_area;
             const Eigen::Vector3d n = plane_normal.normalized();
 
-            const int samples = 48;
-            const double dw = direct_tension_wf / 40.0;
             double peak = 0.0;
             double work = 0.0;
             double previous = 0.0;
@@ -1221,17 +1225,15 @@ int main(int argc, char** argv)
                 peak = std::max(peak, force);
                 work += 0.5 * (force + previous) * dw;
                 previous = force;
-                if (k >= 40) {
+                if (k >= first_separated_sample) {
                     force_after_separation = std::max(
                         force_after_separation,
                         std::abs(force));
                 }
             }
 
-            const double peak_exact =
-                direct_tension_law.tensile_strength * area;
-            const double work_exact =
-                direct_tension_law.fracture_energy * area;
+            const double peak_exact = law.tensile_strength * area;
+            const double work_exact = law.fracture_energy * area;
             std::cout << "[F5.7a1] " << label << ": area=" << area
                       << " peak=" << peak << " (exact " << peak_exact
                       << ", rel.err " << std::abs(peak - peak_exact) / peak_exact
@@ -1260,21 +1262,38 @@ int main(int argc, char** argv)
         };
 
     prescribed_opening_check(
+        direct_tension_law,
+        direct_tension_wf / 40.0,
+        48,
+        40,
         Eigen::Vector3d{0.0, 0.0, 0.5},
         Eigen::Vector3d::UnitZ(),
         "horizontal mid-height plane");
     prescribed_opening_check(
+        direct_tension_law,
+        direct_tension_wf / 40.0,
+        48,
+        40,
         Eigen::Vector3d{0.0, 0.0, 0.35},
         Eigen::Vector3d{0.20, 0.30, 1.0},
         "inclined plane");
 
     // (a2) Boundary value problem solved through the global path. The
-    // host is stiff enough to exclude snap-back, L / E < (wf - w0) / f_t.
-    {
+    // host is stiff enough to exclude snap-back: its stiffness E / L exceeds
+    // the steepest softening slope of the law. The accepted points sit at
+    // multiples of final_displacement / steps, which must hit the peak, the
+    // kink and the full separation of the series system.
+    const auto boundary_value_check =
+        [&](const BilinearCohesiveLawParameters& law,
+            double host_modulus,
+            double final_displacement,
+            int steps,
+            double separation_displacement,
+            const std::string& label) {
         Domain<3> domain;
         make_unit_hex8_domain(domain);
 
-        ContinuumIsotropicElasticMaterial mat_site{20000.0, 0.0};
+        ContinuumIsotropicElasticMaterial mat_site{host_modulus, 0.0};
         Material<ThreeDimensionalMaterial> material{
             mat_site,
             ElasticUpdate{}};
@@ -1291,7 +1310,7 @@ int main(int argc, char** argv)
                 &geometry,
                 material,
                 mid_height_crack,
-                direct_tension_law);
+                law);
         }
 
         using XFEMPolicy = SingleElementPolicy<XFEMElement>;
@@ -1305,8 +1324,6 @@ int main(int argc, char** argv)
         // Only the standard displacement is held at the base. The enriched
         // degrees of freedom stay free on all eight nodes, since the exact
         // solution needs them on both sides of the plane.
-        const double final_displacement = 1.1 * direct_tension_wf;
-        const int steps = 44;
         std::vector<fall_n::DisplacementControl::PrescribedDOF> controls;
         for (std::size_t node : {0ul, 1ul, 2ul, 3ul}) {
             model.constrain_dof(node, 0, 0.0);
@@ -1346,9 +1363,11 @@ int main(int argc, char** argv)
             steps,
             4,
             fall_n::DisplacementControl{std::move(controls)});
-        check(ok,
-              "direct tension boundary value problem converges through "
-              "softening to full separation");
+        const std::string prefix =
+            "direct tension boundary value problem, " + label;
+        const std::string converged_message =
+            prefix + ": converges through softening to full separation";
+        check(ok, converged_message.c_str());
 
         double peak = 0.0;
         double peak_displacement = 0.0;
@@ -1361,15 +1380,16 @@ int main(int argc, char** argv)
                 peak = reaction[i];
                 peak_displacement = displacement[i];
             }
-            if (displacement[i] > direct_tension_wf - 1.0e-12) {
+            if (displacement[i] > separation_displacement - 1.0e-12) {
                 tail = std::max(tail, std::abs(reaction[i]));
             }
         }
-        const double peak_exact = direct_tension_law.tensile_strength;
-        const double work_exact = direct_tension_law.fracture_energy;
+        const double peak_exact = law.tensile_strength;
+        const double work_exact = law.fracture_energy;
         const double peak_displacement_exact =
-            direct_tension_law.tensile_strength / 20000.0 + direct_tension_w0;
-        std::cout << "[F5.7a2] accepted points=" << displacement.size() - 1
+            law.tensile_strength / host_modulus +
+            law.tensile_strength / law.normal_stiffness;
+        std::cout << "[F5.7a2] " << label << ": accepted points=" << displacement.size() - 1
                   << " peak=" << peak << " at " << peak_displacement
                   << " (exact " << peak_exact << " at "
                   << peak_displacement_exact << ", rel.err "
@@ -1377,18 +1397,164 @@ int main(int argc, char** argv)
                   << ") work=" << work << " (exact " << work_exact
                   << ", rel.err " << std::abs(work - work_exact) / work_exact
                   << ") tail=" << tail << "\n";
+        const std::string peak_message =
+            prefix + ": peak reaction equals f_t times the area";
+        const std::string peak_position_message =
+            prefix + ": the peak sits at the series-system displacement";
+        const std::string work_message =
+            prefix + ": work of the load equals G_f times the area";
+        const std::string tail_message =
+            prefix + ": the reaction vanishes after full separation";
         check(std::abs(peak - peak_exact) < 1.0e-5 * peak_exact,
-              "direct tension boundary value problem: peak reaction equals "
-              "f_t times the area");
+              peak_message.c_str());
         check(std::abs(peak_displacement - peak_displacement_exact) < 1.0e-9,
-              "direct tension boundary value problem: the peak sits at the "
-              "series-system displacement");
+              peak_position_message.c_str());
         check(std::abs(work - work_exact) < 1.0e-5 * work_exact,
-              "direct tension boundary value problem: work of the load "
-              "equals G_f times the area");
-        check(tail < 1.0e-5 * peak_exact,
-              "direct tension boundary value problem: the reaction vanishes "
-              "after full separation");
+              work_message.c_str());
+        check(tail < 1.0e-5 * peak_exact, tail_message.c_str());
+    };
+
+    boundary_value_check(
+        direct_tension_law,
+        20000.0,
+        1.1 * direct_tension_wf,
+        44,
+        direct_tension_wf,
+        "one softening line");
+
+    // ------------------------------------------------------------------
+    //  Two-line softening (Petersson 1981): kink at f_t / 3 and at the
+    //  separation 0.8 G_f / f_t. Same exact solutions as above. With
+    //  K = 10000, f_t = 10 and G_f = 0.10 the envelope has its corners at
+    //  0.001, 0.008 and 0.037.
+    // ------------------------------------------------------------------
+    {
+        const BilinearCohesiveLawParameters two_line_law{
+            .normal_stiffness = 10000.0,
+            .shear_stiffness = 5000.0,
+            .tensile_strength = 10.0,
+            .fracture_energy = 0.10,
+            .mode_mixity_weight = 1.0,
+            .compression_stiffness = 20000.0,
+            .residual_shear_fraction = 0.10,
+            .softening_shape = CohesiveSofteningShape::two_line};
+        const auto envelope = cohesive_softening_envelope(two_line_law);
+        const Eigen::Vector3d normal = Eigen::Vector3d::UnitZ();
+        const Eigen::Vector3d no_slip = Eigen::Vector3d::Zero();
+
+        check(std::abs(envelope.delta0 - 0.001) < 1.0e-15 &&
+                  std::abs(envelope.delta_kink - 0.008) < 1.0e-15 &&
+                  std::abs(envelope.deltaf - 0.037) < 1.0e-14,
+              "two-line softening: the fracture energy fixes the full "
+              "separation once the kink is given");
+
+        auto rigid_law = two_line_law;
+        rigid_law.normal_stiffness = 1.0e12;
+        check(std::abs(cohesive_softening_envelope(rigid_law).deltaf -
+                       3.6 * 0.10 / 10.0) < 1.0e-9,
+              "two-line softening: full separation tends to 3.6 G_f / f_t "
+              "for a rigid initial branch");
+
+        const auto at_kink = evaluate_bilinear_cohesive_law(
+            two_line_law, {}, normal, envelope.delta_kink, no_slip);
+        check(std::abs(at_kink.traction.dot(normal) - 10.0 / 3.0) < 1.0e-12,
+              "two-line softening: the traction at the kink is f_t / 3");
+
+        bool derivative_matches = true;
+        for (const double kappa : {0.004, 0.020}) {
+            const double h = 1.0e-7;
+            const double finite_difference =
+                (cohesive_damage_from_history(two_line_law, kappa + h) -
+                 cohesive_damage_from_history(two_line_law, kappa - h)) /
+                (2.0 * h);
+            const double analytic =
+                cohesive_damage_history_derivative(two_line_law, kappa);
+            derivative_matches =
+                derivative_matches &&
+                std::abs(finite_difference - analytic) <
+                    1.0e-6 * std::abs(analytic);
+        }
+        check(derivative_matches,
+              "two-line softening: damage derivative matches a finite "
+              "difference on both branches");
+
+        auto consistent_law = two_line_law;
+        consistent_law.tangent_mode =
+            CohesiveCrackTangentMode::active_set_consistent;
+        const double first_slope =
+            -(2.0 / 3.0) * 10.0 / (envelope.delta_kink - envelope.delta0);
+        const double second_slope =
+            -(10.0 / 3.0) / (envelope.deltaf - envelope.delta_kink);
+        const auto on_first_branch = evaluate_bilinear_cohesive_law(
+            consistent_law, {}, normal, 0.004, no_slip);
+        const auto on_second_branch = evaluate_bilinear_cohesive_law(
+            consistent_law, {}, normal, 0.020, no_slip);
+        check(std::abs(normal.dot(on_first_branch.tangent_stiffness * normal) -
+                       first_slope) < 1.0e-9 * std::abs(first_slope) &&
+                  std::abs(normal.dot(
+                               on_second_branch.tangent_stiffness * normal) -
+                           second_slope) < 1.0e-9 * std::abs(second_slope),
+              "two-line softening: the consistent tangent is the slope of "
+              "each softening line");
+
+        const auto unloaded = evaluate_bilinear_cohesive_law(
+            two_line_law,
+            CohesiveCrackState{.max_effective_separation = 0.020},
+            normal,
+            0.010,
+            no_slip);
+        const double envelope_traction_at_history =
+            (10.0 / 3.0) * (envelope.deltaf - 0.020) /
+            (envelope.deltaf - envelope.delta_kink);
+        check(std::abs(unloaded.traction.dot(normal) -
+                       0.5 * envelope_traction_at_history) < 1.0e-12,
+              "two-line softening: unloading follows the secant to the "
+              "origin");
+
+        bool rejects_bad_kink = false;
+        try {
+            auto bad_ratio = two_line_law;
+            bad_ratio.softening_kink_stress_ratio = 1.0;
+            validate_bilinear_cohesive_law(bad_ratio);
+        } catch (const std::invalid_argument&) {
+            try {
+                auto kink_before_peak = two_line_law;
+                kink_before_peak.softening_kink_opening_factor = 0.05;
+                validate_bilinear_cohesive_law(kink_before_peak);
+            } catch (const std::invalid_argument&) {
+                rejects_bad_kink = true;
+            }
+        }
+        check(rejects_bad_kink,
+              "two-line softening: an inadmissible kink is rejected");
+
+        prescribed_opening_check(
+            two_line_law,
+            0.001,
+            44,
+            37,
+            Eigen::Vector3d{0.0, 0.0, 0.5},
+            Eigen::Vector3d::UnitZ(),
+            "two softening lines, horizontal mid-height plane");
+        prescribed_opening_check(
+            two_line_law,
+            0.001,
+            44,
+            37,
+            Eigen::Vector3d{0.0, 0.0, 0.35},
+            Eigen::Vector3d{0.20, 0.30, 1.0},
+            "two softening lines, inclined plane");
+
+        // Host modulus 100000 / 3 puts the peak at 0.0013, the kink at
+        // 0.0081 and the full separation at 0.037, all multiples of the
+        // step 0.0001.
+        boundary_value_check(
+            two_line_law,
+            100000.0 / 3.0,
+            0.0407,
+            407,
+            envelope.deltaf,
+            "two softening lines");
     }
 
     std::cout << passed_tests << "/" << total_tests << " tests passed\n";
