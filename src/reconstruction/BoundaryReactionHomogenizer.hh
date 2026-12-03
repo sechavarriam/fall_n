@@ -691,8 +691,16 @@ private:
             tangent_validation_max_column_tolerance_;
         diagnostics.condensed_status = CondensedTangentStatus::Success;
         diagnostics.condensed_solve_residual = attempt.solve_residual;
+        // T^T K_cond T es la rigidez respecto de los grados de libertad
+        // generalizados de la cara (desplazamiento y rotacion unitarios).
+        // La tangente seccional es la derivada respecto de la deformacion
+        // generalizada e = q / L, igual que en la ruta por diferencias
+        // finitas, que perturba q en h * L y divide por h. Sin este factor
+        // las dos rutas solo coinciden con tramos de longitud unitaria.
+        const double beam_length =
+            sub_ ? characteristic_length_(sub_->kin_A, sub_->kin_B) : 1.0;
         diagnostics.tangent =
-            transfer.transpose() * condensed_boundary;
+            beam_length * (transfer.transpose() * condensed_boundary);
 
         for (int j = 0; j < 6; ++j) {
             const bool column_nontrivial =
