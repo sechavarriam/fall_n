@@ -284,6 +284,77 @@ int main()
               "central tangent with secant fallback remains finite");
     }
 
+    {
+        // Compuerta de compresion con fisura rotante. Confirmar un estado no
+        // puede cambiar su tension, aunque la direccion principal haya girado
+        // respecto del paso anterior.
+        using fall_n::fracture::CrackShearTransferLawKind;
+        const auto make_concrete = [](CrackShearTransferLawKind kind) {
+            return CyclicCrackBandConcrete3D{
+                30.0, 30000.0, 0.20, 2.0, 0.06, 100.0,
+                1.0e-6, 0.05, 0.05, -0.002, 0.20, 0.0, -1.0, 1.0,
+                kind, 1.0};
+        };
+        const auto gated =
+            make_concrete(CrackShearTransferLawKind::compression_gated_opening);
+        const auto ungated =
+            make_concrete(CrackShearTransferLawKind::opening_exponential);
+        const double shear_modulus = 30000.0 / (2.0 * 1.20);
+
+        auto cracked_x = CyclicCrackBandConcrete3DState{};
+        gated.commit(cracked_x, make_strain(1.0e-3, 0.0, 0.0));
+        check(std::abs(cracked_x.crack_normals[0].dot(
+                  Eigen::Vector3d::UnitX())) > 0.999,
+              "first cracking stores the principal tension direction");
+
+        // La fisura confirmada (normal x) queda comprimida y aparece una
+        // traccion principal cerca de y.
+        const auto rotated =
+            make_strain(-3.0e-4, 2.0e-4, 0.0, 0.0, 0.0, 1.0e-4);
+        const auto before = gated.compute_response(rotated, cracked_x);
+        const auto open_reference =
+            ungated.compute_response(rotated, cracked_x);
+        auto confirmed = cracked_x;
+        gated.commit(confirmed, rotated);
+        const auto after = gated.compute_response(rotated, confirmed);
+
+        check((before.components() - after.components()).norm() < 1.0e-12,
+              "confirming a state with rotated principal axes keeps its stress");
+        check((confirmed.sigma_committed - after.components()).norm() <
+                  1.0e-12,
+              "committed stress equals the stress evaluated after the commit");
+        check((before.components() - open_reference.components()).norm() <
+                  1.0e-12,
+              "compression gate stays open while a principal tension exists");
+        check(std::abs(confirmed.crack_normals[0].dot(
+                  Eigen::Vector3d::UnitY())) > 0.9,
+              "confirmed crack normal follows the rotated principal tension");
+
+        // Sin traccion principal la compuerta mide la compresion a traves de
+        // la ultima normal confirmada y devuelve la transferencia de cortante.
+        const auto compressed =
+            make_strain(-1.0e-3, -1.0e-5, -1.0e-5, 0.0, 0.0, 1.0e-6);
+        const auto closed_tangent = gated.tangent(compressed, cracked_x);
+        const auto open_tangent = ungated.tangent(compressed, cracked_x);
+        check(closed_tangent(5, 5) > 0.9 * shear_modulus,
+              "crack compressed across its normal recovers shear transfer");
+        check(open_tangent(5, 5) < 0.1 * shear_modulus,
+              "without the gate the compressed crack keeps the open shear floor");
+
+        const auto closed_before =
+            gated.compute_response(compressed, cracked_x);
+        auto closed_state = cracked_x;
+        gated.commit(closed_state, compressed);
+        const auto closed_after =
+            gated.compute_response(compressed, closed_state);
+        check((closed_before.components() - closed_after.components())
+                      .norm() < 1.0e-12,
+              "confirming a fully compressed state keeps its stress");
+        check(std::abs(closed_state.crack_normals[0].dot(
+                  Eigen::Vector3d::UnitX())) > 0.999,
+              "without principal tension the confirmed crack normal is kept");
+    }
+
     std::cout << passed_tests << "/" << total_tests << " tests passed\n";
     return passed_tests == total_tests ? 0 : 1;
 }
