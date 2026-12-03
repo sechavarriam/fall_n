@@ -486,15 +486,33 @@ private:
             .strut_shield_max_ratio = strut_shield_max_ratio_};
     }
 
+    // La fisura de esta ley es rotante: mientras exista traccion principal
+    // su normal sigue la direccion principal maxima, y sin traccion
+    // principal conserva la ultima normal confirmada. La regla es una sola y
+    // la comparten la evaluacion de la compuerta (crack_normal_strain) y la
+    // confirmacion (evolved_state). Antes la evaluacion leia siempre la
+    // normal confirmada en el paso anterior, la confirmacion la reorientaba,
+    // y las tensiones de cortante del estado convergido cambiaban al
+    // confirmar sin que cambiara la deformacion.
+    [[nodiscard]] static bool crack_normal_follows_principal_direction(
+        const PrincipalStrainState& principal,
+        const InternalVariablesT& alpha) noexcept
+    {
+        return principal.max_principal_strain > 0.0 || alpha.num_cracks <= 0;
+    }
+
+    // Deformacion normal a la fisura con la normal que la confirmacion de
+    // este mismo estado dejaria guardada.
     [[nodiscard]] double crack_normal_strain(
         const KinematicT& strain,
+        const PrincipalStrainState& principal,
         const InternalVariablesT& alpha) const
     {
-        if (alpha.num_cracks > 0) {
-            const Eigen::Vector3d n = alpha.crack_normals[0].normalized();
-            return n.dot(strain_tensor_from_voigt(strain) * n);
+        if (crack_normal_follows_principal_direction(principal, alpha)) {
+            return principal.max_principal_strain;
         }
-        return principal_strain_state(strain).max_principal_strain;
+        const Eigen::Vector3d n = alpha.crack_normals[0].normalized();
+        return n.dot(strain_tensor_from_voigt(strain) * n);
     }
 
     [[nodiscard]] double damaged_shear_modulus(
@@ -504,18 +522,33 @@ private:
         const InternalVariablesT& alpha) const
     {
         const double opening = std::max(kappa - crack_onset_strain(), 0.0);
+        // Solo la compuerta de compresion y el escudo de puntal leen el
+        // estado principal actual. Las demas leyes no pagan el eigensolve.
+        const bool gate_reads_normal_strain =
+            shear_transfer_law_kind_ ==
+            fall_n::fracture::CrackShearTransferLawKind::
+                compression_gated_opening;
+        const bool strut_shield_armed = strut_shield_reference_strain_ > 0.0;
+        double normal_strain = 0.0;
         // El escudo de puntal se alimenta de la deformacion principal
         // MINIMA del estado actual (no de la normal de fisura, que bajo
-        // splitting permanece positiva). Eigensolve extra solo si armado.
-        const double strut_strain =
-            strut_shield_reference_strain_ > 0.0
-                ? principal_strain_state(strain).values(0)
-                : 0.0;
+        // splitting permanece positiva).
+        double strut_strain = 0.0;
+        if (gate_reads_normal_strain || strut_shield_armed) {
+            const auto principal = principal_strain_state(strain);
+            if (gate_reads_normal_strain) {
+                normal_strain =
+                    crack_normal_strain(strain, principal, alpha);
+            }
+            if (strut_shield_armed) {
+                strut_strain = principal.values(0);
+            }
+        }
         const double retained_fraction =
             fall_n::fracture::retained_crack_shear_ratio(
                 shear_transfer_parameters(),
                 {.opening_strain = opening,
-                 .normal_strain = crack_normal_strain(strain, alpha),
+                 .normal_strain = normal_strain,
                  .damage = damage,
                  .crack_onset_strain = crack_onset_strain(),
                  .strut_compression_strain = strut_strain});
@@ -666,7 +699,9 @@ private:
 
         if (next.damage > 1.0e-12) {
             next.num_cracks = 1;
-            if (principal.max_principal_strain > 0.0) {
+            // Misma regla que crack_normal_strain: asi la tension evaluada
+            // antes y despues de confirmar el mismo estado coincide.
+            if (crack_normal_follows_principal_direction(principal, alpha)) {
                 next.crack_normals[0] = principal.max_principal_direction;
             }
             next.crack_strain[0] =
