@@ -4,15 +4,25 @@
 # antes de correr. Casos:
 #   inert : compuerta de inercia del parche (repite beam_f51_phase0_elastic)
 #   m4, m8, m16 : 4, 8 y 16 elementos en el ligamento (ny = 8, 16, 32)
+#   x4, x8, x16 : las mismas mallas con el protocolo extendido
+# Etapa c (ablandamiento de dos rectas), con el parche f57c:
+#   -Exe ...\fall_n_reduced_rc_beam_three_point_benchmark_f57c.exe -Prefix campf57c
+#   -Campaign CAMP-F5.7c -Stamp 20261203 -Extra '--cohesive-softening,two-line'
+#   y para la energia -Only x4 -ExtendedDeflectionMm 30 -ExtendedSteps 1200
 param([string]$Stamp = '20261202',
       [string]$Exe = 'C:\MyLibs\fall_n-tag2\build-release\fall_n_reduced_rc_beam_three_point_benchmark_f57b.exe',
       [string]$Prefix = 'campf57b',
+      [string]$Campaign = 'CAMP-F5.7b',
       [string[]]$Only = @(),
+      [string[]]$Extra = @(),          # opciones adicionales para los casos entallados, separadas por comas
       [string]$PeakDeflectionMm = '3',
       [string]$Steps = '300',
+      [string]$ExtendedDeflectionMm = '15',
+      [string]$ExtendedSteps = '600',
       [int]$TimeoutSeconds = 0)
 $ErrorActionPreference = 'Continue'
 $Only = @($Only | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
+$Extra = @($Extra | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 (Get-Process -Id $PID).PriorityClass = 'Idle'   # por debajo de las campanas largas (BelowNormal)
 $env:Path = "C:\msys64\ucrt64\bin;" + $env:Path
 $root = 'C:\MyLibs\fall_n\data\output\beam_validation'
@@ -26,10 +36,10 @@ $notched = @('--specimen', 'a3', '--no-bars', '--no-stirrups', '--bridge-mode', 
              '--xfem-crack-plane', '1:0:0,0,1.0:0,0,1',
              '--nx', '1', '--nz', '161', '--bias-power', '1',
              '--peak-deflection-mm', $PeakDeflectionMm, '--steps', $Steps,
-             '--continuation', 'fixed-increment')
+             '--continuation', 'fixed-increment') + $Extra
 $extended = @($notched)
-$extended[[array]::IndexOf($extended, '--peak-deflection-mm') + 1] = '15'
-$extended[[array]::IndexOf($extended, '--steps') + 1] = '600'
+$extended[[array]::IndexOf($extended, '--peak-deflection-mm') + 1] = $ExtendedDeflectionMm
+$extended[[array]::IndexOf($extended, '--steps') + 1] = $ExtendedSteps
 $cases = @(
   @{ name = 'inert'; argv = @('--specimen', 'a3', '--concrete-material', 'elastic', '--no-crack-planes',
                               '--no-stirrups', '--peak-deflection-mm', '2', '--steps', '4',
@@ -50,7 +60,7 @@ foreach ($c in $cases) {
   New-Item -ItemType Directory -Force $out | Out-Null
   $argv = @('--output-dir', $out) + $c.argv
   @($Exe) + $argv | Out-File -Encoding utf8 "$out\invocation.txt"
-  "campana=CAMP-F5.7b caso=$($c.name) exe_sha256=$sha lanzada $(Get-Date -Format s)" |
+  "campana=$Campaign caso=$($c.name) exe_sha256=$sha lanzada $(Get-Date -Format s)" |
     Out-File -Encoding utf8 "$out\provenance.txt"
   $t0 = Get-Date
   if ($TimeoutSeconds -gt 0) {
