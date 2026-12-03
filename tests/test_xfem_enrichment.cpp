@@ -25,6 +25,7 @@
 #include <cstdint>
 #include <iostream>
 #include <numbers>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -1124,6 +1125,270 @@ int main(int argc, char** argv)
             fall_n::DisplacementControl{std::move(controls)});
         check(ok,
               "global XFEM solid participates in a PETSc/SNES displacement-control solve");
+    }
+
+    // ------------------------------------------------------------------
+    //  Direct tension of a cut cell with an elastic host (CAMP-F5.7a).
+    //  Exact solution: an elastic spring in series with the bilinear
+    //  cohesive law. Peak load f_t * A, work to full separation G_f * A.
+    // ------------------------------------------------------------------
+    const BilinearCohesiveLawParameters direct_tension_law{
+        .normal_stiffness = 1000.0,
+        .shear_stiffness = 500.0,
+        .tensile_strength = 10.0,
+        .fracture_energy = 0.10,
+        .mode_mixity_weight = 1.0,
+        .compression_stiffness = 2000.0,
+        .residual_shear_fraction = 0.10};
+    const double direct_tension_w0 =
+        direct_tension_law.tensile_strength /
+        direct_tension_law.normal_stiffness;
+    const double direct_tension_wf =
+        2.0 * direct_tension_law.fracture_energy /
+        direct_tension_law.tensile_strength;
+
+    // (a1) Element level. A rigid opening w along the plane normal leaves
+    // the host strain free, so the enriched residual is the cohesive
+    // traction alone. The jump is twice the enriched interpolation.
+    const auto prescribed_opening_check =
+        [&](const Eigen::Vector3d& plane_point,
+            const Eigen::Vector3d& plane_normal,
+            const std::string& label) {
+            Domain<3> domain;
+            make_unit_hex8_domain(domain);
+
+            ContinuumIsotropicElasticMaterial mat_site{200.0, 0.25};
+            Material<ThreeDimensionalMaterial> material{
+                mat_site,
+                ElasticUpdate{}};
+            const PlaneCrackLevelSet crack{plane_point, plane_normal};
+
+            using XFEMElement =
+                fall_n::xfem::ShiftedHeavisideSolidElement<
+                    ThreeDimensionalMaterial>;
+            std::vector<XFEMElement> elements;
+            for (auto& geometry : domain.elements()) {
+                elements.emplace_back(
+                    &geometry,
+                    material,
+                    crack,
+                    direct_tension_law);
+            }
+            using XFEMModel = Model<
+                ThreeDimensionalMaterial,
+                continuum::SmallStrain,
+                3,
+                SingleElementPolicy<XFEMElement>>;
+            XFEMModel model{domain, std::move(elements)};
+            model.setup();
+
+            auto& element = model.elements().front();
+            const double area =
+                element.enriched_cell_integration_audit(0).interface_area;
+            const Eigen::Vector3d n = plane_normal.normalized();
+
+            const int samples = 48;
+            const double dw = direct_tension_wf / 40.0;
+            double peak = 0.0;
+            double work = 0.0;
+            double previous = 0.0;
+            double host_residual = 0.0;
+            double force_after_separation = 0.0;
+            for (int k = 1; k <= samples; ++k) {
+                const double w = dw * static_cast<double>(k);
+                Eigen::VectorXd u = Eigen::VectorXd::Zero(48);
+                for (int node = 0; node < 8; ++node) {
+                    const Eigen::Vector3d X{
+                        static_cast<double>(node & 1),
+                        static_cast<double>((node >> 1) & 1),
+                        static_cast<double>((node >> 2) & 1)};
+                    const bool positive_side = (X - plane_point).dot(n) > 0.0;
+                    for (int c = 0; c < 3; ++c) {
+                        u[6 * node + c] = positive_side ? w * n[c] : 0.0;
+                        u[6 * node + 3 + c] = 0.5 * w * n[c];
+                    }
+                }
+                const auto f = element.compute_internal_force_vector(u);
+                double force = 0.0;
+                for (int node = 0; node < 8; ++node) {
+                    for (int c = 0; c < 3; ++c) {
+                        force += 0.5 * f[6 * node + 3 + c] * n[c];
+                        host_residual = std::max(
+                            host_residual,
+                            std::abs(f[6 * node + c]));
+                    }
+                }
+                peak = std::max(peak, force);
+                work += 0.5 * (force + previous) * dw;
+                previous = force;
+                if (k >= 40) {
+                    force_after_separation = std::max(
+                        force_after_separation,
+                        std::abs(force));
+                }
+            }
+
+            const double peak_exact =
+                direct_tension_law.tensile_strength * area;
+            const double work_exact =
+                direct_tension_law.fracture_energy * area;
+            std::cout << "[F5.7a1] " << label << ": area=" << area
+                      << " peak=" << peak << " (exact " << peak_exact
+                      << ", rel.err " << std::abs(peak - peak_exact) / peak_exact
+                      << ") work=" << work << " (exact " << work_exact
+                      << ", rel.err " << std::abs(work - work_exact) / work_exact
+                      << ") host residual=" << host_residual << "\n";
+
+            const std::string peak_message =
+                "direct tension, " + label +
+                ": peak resultant equals f_t times the trace area";
+            const std::string work_message =
+                "direct tension, " + label +
+                ": work to full separation equals G_f times the trace area";
+            const std::string host_message =
+                "direct tension, " + label +
+                ": rigid opening leaves the elastic host residual-free";
+            const std::string tail_message =
+                "direct tension, " + label +
+                ": no traction is left beyond the critical opening";
+            check(std::abs(peak - peak_exact) < 1.0e-9 * peak_exact,
+                  peak_message.c_str());
+            check(std::abs(work - work_exact) < 1.0e-9 * work_exact,
+                  work_message.c_str());
+            check(host_residual < 1.0e-9, host_message.c_str());
+            check(force_after_separation < 1.0e-9, tail_message.c_str());
+        };
+
+    prescribed_opening_check(
+        Eigen::Vector3d{0.0, 0.0, 0.5},
+        Eigen::Vector3d::UnitZ(),
+        "horizontal mid-height plane");
+    prescribed_opening_check(
+        Eigen::Vector3d{0.0, 0.0, 0.35},
+        Eigen::Vector3d{0.20, 0.30, 1.0},
+        "inclined plane");
+
+    // (a2) Boundary value problem solved through the global path. The
+    // host is stiff enough to exclude snap-back, L / E < (wf - w0) / f_t.
+    {
+        Domain<3> domain;
+        make_unit_hex8_domain(domain);
+
+        ContinuumIsotropicElasticMaterial mat_site{20000.0, 0.0};
+        Material<ThreeDimensionalMaterial> material{
+            mat_site,
+            ElasticUpdate{}};
+        const PlaneCrackLevelSet mid_height_crack{
+            Eigen::Vector3d{0.0, 0.0, 0.5},
+            Eigen::Vector3d::UnitZ()};
+
+        using XFEMElement =
+            fall_n::xfem::ShiftedHeavisideSolidElement<
+                ThreeDimensionalMaterial>;
+        std::vector<XFEMElement> elements;
+        for (auto& geometry : domain.elements()) {
+            elements.emplace_back(
+                &geometry,
+                material,
+                mid_height_crack,
+                direct_tension_law);
+        }
+
+        using XFEMPolicy = SingleElementPolicy<XFEMElement>;
+        using XFEMModel = Model<
+            ThreeDimensionalMaterial,
+            continuum::SmallStrain,
+            3,
+            XFEMPolicy>;
+        XFEMModel model{domain, std::move(elements)};
+
+        // Only the standard displacement is held at the base. The enriched
+        // degrees of freedom stay free on all eight nodes, since the exact
+        // solution needs them on both sides of the plane.
+        const double final_displacement = 1.1 * direct_tension_wf;
+        const int steps = 44;
+        std::vector<fall_n::DisplacementControl::PrescribedDOF> controls;
+        for (std::size_t node : {0ul, 1ul, 2ul, 3ul}) {
+            model.constrain_dof(node, 0, 0.0);
+            model.constrain_dof(node, 1, 0.0);
+            model.constrain_dof(node, 2, 0.0);
+        }
+        for (std::size_t node : {4ul, 5ul, 6ul, 7ul}) {
+            model.constrain_dof(node, 0, 0.0);
+            model.constrain_dof(node, 1, 0.0);
+            model.constrain_dof(node, 2, 0.0);
+            controls.push_back({node, 2, final_displacement});
+        }
+        model.setup();
+
+        fall_n::NonlinearAnalysis<
+            ThreeDimensionalMaterial,
+            continuum::SmallStrain,
+            3,
+            XFEMPolicy> analysis{&model};
+
+        std::vector<double> displacement{0.0};
+        std::vector<double> reaction{0.0};
+        analysis.set_step_callback(
+            [&](int, double p, const XFEMModel&) {
+                auto& element = model.elements().front();
+                const auto u_e =
+                    element.extract_element_dofs(model.state_vector());
+                const auto f_e = element.compute_internal_force_vector(u_e);
+                double top_reaction = 0.0;
+                for (int node = 4; node < 8; ++node) {
+                    top_reaction += f_e[6 * node + 2];
+                }
+                displacement.push_back(p * final_displacement);
+                reaction.push_back(top_reaction);
+            });
+        const bool ok = analysis.solve_incremental(
+            steps,
+            4,
+            fall_n::DisplacementControl{std::move(controls)});
+        check(ok,
+              "direct tension boundary value problem converges through "
+              "softening to full separation");
+
+        double peak = 0.0;
+        double peak_displacement = 0.0;
+        double work = 0.0;
+        double tail = 0.0;
+        for (std::size_t i = 1; i < displacement.size(); ++i) {
+            work += 0.5 * (reaction[i] + reaction[i - 1]) *
+                    (displacement[i] - displacement[i - 1]);
+            if (reaction[i] > peak) {
+                peak = reaction[i];
+                peak_displacement = displacement[i];
+            }
+            if (displacement[i] > direct_tension_wf - 1.0e-12) {
+                tail = std::max(tail, std::abs(reaction[i]));
+            }
+        }
+        const double peak_exact = direct_tension_law.tensile_strength;
+        const double work_exact = direct_tension_law.fracture_energy;
+        const double peak_displacement_exact =
+            direct_tension_law.tensile_strength / 20000.0 + direct_tension_w0;
+        std::cout << "[F5.7a2] accepted points=" << displacement.size() - 1
+                  << " peak=" << peak << " at " << peak_displacement
+                  << " (exact " << peak_exact << " at "
+                  << peak_displacement_exact << ", rel.err "
+                  << std::abs(peak - peak_exact) / peak_exact
+                  << ") work=" << work << " (exact " << work_exact
+                  << ", rel.err " << std::abs(work - work_exact) / work_exact
+                  << ") tail=" << tail << "\n";
+        check(std::abs(peak - peak_exact) < 1.0e-5 * peak_exact,
+              "direct tension boundary value problem: peak reaction equals "
+              "f_t times the area");
+        check(std::abs(peak_displacement - peak_displacement_exact) < 1.0e-9,
+              "direct tension boundary value problem: the peak sits at the "
+              "series-system displacement");
+        check(std::abs(work - work_exact) < 1.0e-5 * work_exact,
+              "direct tension boundary value problem: work of the load "
+              "equals G_f times the area");
+        check(tail < 1.0e-5 * peak_exact,
+              "direct tension boundary value problem: the reaction vanishes "
+              "after full separation");
     }
 
     std::cout << passed_tests << "/" << total_tests << " tests passed\n";
