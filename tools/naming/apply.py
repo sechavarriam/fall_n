@@ -36,8 +36,16 @@ Checks after writing
 
 Usage
   py -3.12 tools/naming/apply.py --table tools/naming/renames.csv --batch B1 [--write]
-         [--positions forced.csv] [--paths src tests ...]
+         [--positions forced.csv] [--ambiguous-out ambiguous.csv] [--paths src tests ...]
 Without --write the tool reports what it would change and writes nothing.
+
+Positions (--positions) is a CSV with the columns path,line,old,new and an optional
+column: a code token whose text is `old` at that place is replaced by `new` whatever the
+analysis says. Without a column every such token of the line is forced; with one (1-based,
+counted in characters of the file as it is before the batch) only the token that starts
+there. Extra columns are ignored. --ambiguous-out writes every site reported as ambiguous
+(path,line,column,old), not only the first 40 that are printed. tools/naming/loop.py fills
+the positions from the compiler's diagnostics.
 """
 from __future__ import annotations
 
@@ -456,6 +464,8 @@ def rename_text(text: str, rel: str, rows: list[Row], forced=None, owners=None):
     `owners` maps a member name to the classes that declare it (member_owners). With it, a
     member access `x.name` whose class is unknown is renamed only when no class outside the
     rows of this name declares it; otherwise the site is reported as ambiguous.
+    `forced` maps (path, line, old) or (path, line, old, column) to the replacement text.
+    Each ambiguous site is (path, line, old, column).
     """
     forced = forced or {}
     by_old = collections.defaultdict(list)
@@ -471,8 +481,10 @@ def rename_text(text: str, rel: str, rows: list[Row], forced=None, owners=None):
         t = toks[site.index]
         rs = by_old[t.text]
         key = (rel, t.line, t.text)
-        if key in forced:
-            edits.append((t.start, t.start + len(t.text), forced[key]))
+        col = t.start - text.rfind("\n", 0, t.start)          # 1-based, in characters
+        hit = forced.get(key + (col,), forced.get(key))
+        if hit is not None:
+            edits.append((t.start, t.start + len(t.text), hit))
             continue
         ns_rows = [r for r in rs if r.kind in NAMESPACE_KINDS]
         mem_rows = [r for r in rs if r.kind in MEMBER_KINDS]
@@ -506,7 +518,7 @@ def rename_text(text: str, rel: str, rows: list[Row], forced=None, owners=None):
                 per_row[row.id] += 1
                 continue
         if ns_rows or mem_rows:
-            ambiguous.append((rel, t.line, t.text))
+            ambiguous.append((rel, t.line, t.text, col))
     # comments, for rows with docs=comments
     doc_rows = {r.old: r for r in rows if r.docs == "comments"}
     if doc_rows:
@@ -533,13 +545,39 @@ def rename_text(text: str, rel: str, rows: list[Row], forced=None, owners=None):
     return new_text, per_row, ambiguous, errors
 
 
+DEFAULT_PATHS = ["src", "include", "tests", "examples", "bench", "perf", "tools"]
+SOURCE_SUFFIXES = (".hh", ".h", ".hpp", ".cpp", ".cc")
+
+
+def source_files(root: pathlib.Path, paths=None) -> list[pathlib.Path]:
+    """The files a batch walks: top-level sources of the root and everything under paths."""
+    files = sorted(root.glob("*.cpp")) + sorted(root.glob("*.hh"))
+    for p in paths or DEFAULT_PATHS:
+        q = root / p
+        if q.is_dir():
+            files += sorted(q.rglob("*"))
+    return [f for f in files if f.suffix in SOURCE_SUFFIXES]
+
+
+def read_positions(path) -> dict:
+    """Forced positions: (path, line, old[, column]) -> new."""
+    forced = {}
+    with open(path, encoding="utf-8", newline="") as fh:
+        for p in csv.DictReader(fh):
+            col = (p.get("column") or "").strip()
+            key = (p["path"], int(p["line"]), p["old"]) + ((int(col),) if col else ())
+            forced[key] = p["new"]
+    return forced
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parents[2]))
     ap.add_argument("--table", default="tools/naming/renames.csv")
     ap.add_argument("--batch", required=True)
     ap.add_argument("--paths", nargs="*")
-    ap.add_argument("--positions", help="CSV path,line,old,new forcing ambiguous sites")
+    ap.add_argument("--positions", help="CSV path,line,old,new[,column] forcing sites")
+    ap.add_argument("--ambiguous-out", help="write every ambiguous site to this CSV")
     ap.add_argument("--write", action="store_true")
     args = ap.parse_args(argv)
     root = pathlib.Path(args.root)
@@ -553,13 +591,7 @@ def main(argv=None) -> int:
         print(f"refusing to write: {len(unapproved)} rows not approved ({unapproved[:5]} ...)")
         return 2
 
-    paths = args.paths or ["src", "include", "tests", "examples", "bench", "perf", "tools"]
-    files = sorted(root.glob("*.cpp")) + sorted(root.glob("*.hh"))
-    for p in paths:
-        q = root / p
-        if q.is_dir():
-            files += sorted(q.rglob("*"))
-    files = [f for f in files if f.suffix in (".hh", ".h", ".hpp", ".cpp", ".cc")]
+    files = source_files(root, args.paths)
 
     # --- checks before writing ---
     errors, warnings = [], []
@@ -591,10 +623,7 @@ def main(argv=None) -> int:
         elif r.kind in MEMBER_KINDS and kinds & member_kinds:
             warnings.append(f"{r.id} {r.old} -> {r.new_leaf}: the new name is already a member "
                             f"somewhere; check for overload capture")
-    forced = {}
-    if args.positions:
-        for p in csv.DictReader(open(args.positions, encoding="utf-8")):
-            forced[(p["path"], int(p["line"]), p["old"])] = p["new"]
+    forced = read_positions(args.positions) if args.positions else {}
 
     # --- substitution ---
     renamed_members = {r.old for r in rows if r.kind in MEMBER_KINDS and r.old != r.new_leaf}
@@ -615,6 +644,11 @@ def main(argv=None) -> int:
         for name in sorted(requires_members(new_text) & renamed_members):
             post_errors.append(f"{rel}: requires-expression still names {name}, which this "
                                f"batch renames; check that branch")
+    if args.ambiguous_out:
+        with open(args.ambiguous_out, "w", encoding="utf-8", newline="\n") as fh:
+            out = csv.writer(fh, lineterminator="\n")
+            out.writerow(["path", "line", "column", "old"])
+            out.writerows([a[0], a[1], a[3], a[2]] for a in ambiguous)
 
     print(f"batch {args.batch}: rows {len(rows)}  files changed {len(changed)}  "
           f"sites renamed {sum(per_row.values())}  ambiguous sites {len(ambiguous)}")
