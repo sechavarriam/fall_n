@@ -718,6 +718,10 @@ fall_n_add_test(TARGET fall_n_simplex_test
     NAME simplex_elements  SOURCE tests/test_simplex.cpp
     LIBS FULL  LABEL unit  DOCTEST)
 
+fall_n_add_test(TARGET fall_n_test_petsc_guard
+    NAME petsc_guard  SOURCE tests/test_petsc_guard.cpp
+    LIBS CORE  LABEL unit  DOCTEST)
+
 fall_n_add_test(TARGET fall_n_vtk_tensor_fields_test
     NAME vtk_tensor_field_derivatives  SOURCE tests/test_vtk_tensor_field_derivatives.cpp
     LIBS NONE  LABEL unit  DOCTEST)

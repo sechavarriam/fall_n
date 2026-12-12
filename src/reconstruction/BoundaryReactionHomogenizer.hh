@@ -17,6 +17,7 @@
 #include "../analysis/PenaltyCoupling.hh"
 #include "../analysis/MultiscaleTypes.hh"
 #include "../numerics/SparseSchurComplement.hh"
+#include "../petsc/check.hh"
 #include "LocalBoundaryConditionApplicator.hh"
 #include "PersistentLocalStateOps.hh"
 #include "SectionOperatorValidationNorm.hh"
@@ -765,10 +766,10 @@ private:
                 bc_applicator_.update_kinematics(kin_A_orig, kin_B_p);
                 bc_applicator_.write_imposed_values();
 
-                SNESSolve(snes_, nullptr, displacement_);
+                FALL_N_PETSC_CHECK(SNESSolve(snes_, nullptr, displacement_));
 
                 SNESConvergedReason reason;
-                SNESGetConvergedReason(snes_, &reason);
+                FALL_N_PETSC_CHECK(SNESGetConvergedReason(snes_, &reason));
 
                 if (reason > 0) {
                     if (sign > 0) {

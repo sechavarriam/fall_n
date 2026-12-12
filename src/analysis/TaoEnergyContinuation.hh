@@ -57,19 +57,22 @@ class TaoEnergyContinuation {
     };
 
     static PetscErrorCode obj_cb(Tao, Vec x, PetscReal* f, void* ctx) {
-        auto* c = static_cast<Ctx*>(ctx);
-        *f = static_cast<PetscReal>(c->backend->incremental_energy(x, c->u_ref));
-        return PETSC_SUCCESS;
+        return petsc::guard([&] {
+            auto* c = static_cast<Ctx*>(ctx);
+            *f = static_cast<PetscReal>(c->backend->incremental_energy(x, c->u_ref));
+        });
     }
     static PetscErrorCode grad_cb(Tao, Vec x, Vec g, void* ctx) {
-        auto* c = static_cast<Ctx*>(ctx);
-        c->backend->residual(x, g);          // g = R = grad Pi
-        return PETSC_SUCCESS;
+        return petsc::guard([&] {
+            auto* c = static_cast<Ctx*>(ctx);
+            c->backend->residual(x, g);          // g = R = grad Pi
+        });
     }
     static PetscErrorCode hess_cb(Tao, Vec x, Mat H, Mat /*Hpre*/, void* ctx) {
-        auto* c = static_cast<Ctx*>(ctx);
-        c->backend->tangent(x, H);           // H = K = Hess Pi
-        return PETSC_SUCCESS;
+        return petsc::guard([&] {
+            auto* c = static_cast<Ctx*>(ctx);
+            c->backend->tangent(x, H);           // H = K = Hess Pi
+        });
     }
 
 public:

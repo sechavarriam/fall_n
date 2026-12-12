@@ -87,7 +87,9 @@
 #include "../model/Model.hh"
 #include "../model/BoundaryCondition.hh"
 #include "../petsc/PetscRaii.hh"
+#include "../petsc/check.hh"
 #include "../utils/Benchmark.hh"
+#include "../utils/parallel_for.hh"
 #include "AnalysisRouteAudit.hh"
 #include "Damping.hh"
 #include "AnalysisObserver.hh"
@@ -257,8 +259,15 @@ private:
         Vec F, void* ctx_ptr)
     {
         PetscFunctionBeginUser;
+        const PetscErrorCode status = petsc::guard([&] {
+            assemble_residual_(static_cast<Context*>(ctx_ptr), t, U, Udot, Uddot, F);
+        });
+        PetscFunctionReturn(status);
+    }
 
-        auto* ctx   = static_cast<Context*>(ctx_ptr);
+    static void assemble_residual_(Context* ctx, PetscReal t,
+                                   Vec U, Vec Udot, Vec Uddot, Vec F)
+    {
         auto* self  = ctx->self;
         auto* model = ctx->model;
         DM    dm    = model->get_plex();
@@ -266,8 +275,8 @@ private:
         // ── 1. Compute f_int(u) ─────────────────────────────────────
 
         Vec u_local;
-        DMGetLocalVector(dm, &u_local);
-        VecSet(u_local, 0.0);
+        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
         FALL_N_PETSC_CHECK(DMGlobalToLocalBegin(dm, U, INSERT_VALUES, u_local));
         FALL_N_PETSC_CHECK(DMGlobalToLocalEnd(dm, U, INSERT_VALUES, u_local));
 
@@ -275,7 +284,7 @@ private:
         if (self->prescribed_evaluator_) {
             self->prescribed_evaluator_(t);
         }
-        VecAXPY(u_local, 1.0, model->imposed_solution());
+        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model->imposed_solution()));
 
         const auto num_elems = model->elements().size();
 
@@ -291,53 +300,50 @@ private:
         }
 
         // Phase 2: Compute element internal forces (parallel)
-        #ifdef _OPENMP
-        #pragma omp parallel for schedule(static)
-        #endif
-        for (std::size_t e = 0; e < num_elems; ++e) {
+        fall_n::parallel_for(num_elems, [&](std::size_t e) {
             elem_f[e] = model->elements()[e].compute_internal_force_vector(elem_dofs[e]);
-        }
+        });
 
         // Phase 3: Inject into local vector (sequential)
         Vec f_int_local;
-        DMGetLocalVector(dm, &f_int_local);
-        VecSet(f_int_local, 0.0);
+        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &f_int_local));
+        FALL_N_PETSC_CHECK(VecSet(f_int_local, 0.0));
 
         for (std::size_t e = 0; e < num_elems; ++e) {
             const auto& dofs = model->elements()[e].get_dof_indices();
-            VecSetValues(f_int_local, static_cast<PetscInt>(dofs.size()),
-                         dofs.data(), elem_f[e].data(), ADD_VALUES);
+            FALL_N_PETSC_CHECK(VecSetValues(f_int_local, static_cast<PetscInt>(dofs.size()),
+                         dofs.data(), elem_f[e].data(), ADD_VALUES));
         }
 
         // Scatter f_int to global → F = f_int
-        VecSet(F, 0.0);
-        DMLocalToGlobal(dm, f_int_local, ADD_VALUES, F);
+        FALL_N_PETSC_CHECK(VecSet(F, 0.0));
+        FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, f_int_local, ADD_VALUES, F));
 
         // ── 1b. F += fuerzas de acoplamiento penalty (barra-host, tapas) ──
         //  Imprescindible: sin esto la barra embebida queda decoplada.
         if (self->internal_residual_hook_) {
             self->internal_residual_hook_(u_local, F, dm);
-            VecAssemblyBegin(F);
-            VecAssemblyEnd(F);
+            FALL_N_PETSC_CHECK(VecAssemblyBegin(F));
+            FALL_N_PETSC_CHECK(VecAssemblyEnd(F));
         }
 
-        DMRestoreLocalVector(dm, &u_local);
-        DMRestoreLocalVector(dm, &f_int_local);
+        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
+        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &f_int_local));
 
         // ── 2. F += M·ü ─────────────────────────────────────────────
-        MatMultAdd(self->M_, Uddot, F, F);
+        FALL_N_PETSC_CHECK(MatMultAdd(self->M_, Uddot, F, F));
 
         // ── 3. F += C·u̇  (if damping exists) ────────────────────────
         if (self->C_) {
-            MatMultAdd(self->C_, Udot, F, F);
+            FALL_N_PETSC_CHECK(MatMultAdd(self->C_, Udot, F, F));
         }
 
         // ── 4. F −= f_ext(t) ────────────────────────────────────────
         //  Uses pre-allocated work vector to avoid per-step allocation.
         if (self->force_evaluator_) {
-            VecSet(self->f_ext_work_, 0.0);
+            FALL_N_PETSC_CHECK(VecSet(self->f_ext_work_, 0.0));
             self->force_evaluator_(t, self->f_ext_work_);
-            VecAXPY(F, -1.0, self->f_ext_work_);
+            FALL_N_PETSC_CHECK(VecAXPY(F, -1.0, self->f_ext_work_));
         }
 
         // ── 5. F −= ground motion pseudo-forces: −M·ĝ·a_g(t) ───────
@@ -345,10 +351,8 @@ private:
             double ag = gm.accel_fn(t);
             // f_pseudo = M · influence_vector (precomputed)
             // F += ag * M·ĝ  (note: influence = M·ĝ already)
-            VecAXPY(F, ag, gm.influence);
+            FALL_N_PETSC_CHECK(VecAXPY(F, ag, gm.influence));
         }
-
-        PetscFunctionReturn(PETSC_SUCCESS);
     }
 
 
@@ -363,26 +367,33 @@ private:
         Mat J_mat, Mat /*P*/, void* ctx_ptr)
     {
         PetscFunctionBeginUser;
+        const PetscErrorCode status = petsc::guard([&] {
+            assemble_jacobian_(static_cast<Context*>(ctx_ptr), t, U, v, a, J_mat);
+        });
+        PetscFunctionReturn(status);
+    }
 
-        auto* ctx   = static_cast<Context*>(ctx_ptr);
+    static void assemble_jacobian_(Context* ctx, PetscReal t, Vec U,
+                                   PetscReal v, PetscReal a, Mat J_mat)
+    {
         auto* self  = ctx->self;
         auto* model = ctx->model;
         DM    dm    = model->get_plex();
 
         // ── 1. Assemble tangent stiffness K_t(u) ────────────────────
 
-        MatZeroEntries(J_mat);
+        FALL_N_PETSC_CHECK(MatZeroEntries(J_mat));
 
         Vec u_local;
-        DMGetLocalVector(dm, &u_local);
-        VecSet(u_local, 0.0);
+        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
         FALL_N_PETSC_CHECK(DMGlobalToLocalBegin(dm, U, INSERT_VALUES, u_local));
         FALL_N_PETSC_CHECK(DMGlobalToLocalEnd(dm, U, INSERT_VALUES, u_local));
 
         if (self->prescribed_evaluator_) {
             self->prescribed_evaluator_(t);
         }
-        VecAXPY(u_local, 1.0, model->imposed_solution());
+        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model->imposed_solution()));
 
         const auto num_elems = model->elements().size();
 
@@ -398,31 +409,28 @@ private:
         }
 
         // Phase 2: Compute element tangent stiffness (parallel)
-        #ifdef _OPENMP
-        #pragma omp parallel for schedule(static)
-        #endif
-        for (std::size_t e = 0; e < num_elems; ++e) {
+        fall_n::parallel_for(num_elems, [&](std::size_t e) {
             elem_K[e] = model->elements()[e].compute_tangent_stiffness_matrix(elem_dofs[e]);
-        }
+        });
 
         // Phase 3: Inject into PETSc Mat (sequential)
         for (std::size_t e = 0; e < num_elems; ++e) {
             const auto& dofs = model->elements()[e].get_dof_indices();
             const auto n = static_cast<PetscInt>(dofs.size());
-            MatSetValuesLocal(J_mat, n, dofs.data(), n, dofs.data(),
-                              elem_K[e].data(), ADD_VALUES);
+            FALL_N_PETSC_CHECK(MatSetValuesLocal(J_mat, n, dofs.data(), n, dofs.data(),
+                              elem_K[e].data(), ADD_VALUES));
         }
 
-        MatAssemblyBegin(J_mat, MAT_FINAL_ASSEMBLY);
-        MatAssemblyEnd(J_mat, MAT_FINAL_ASSEMBLY);
+        FALL_N_PETSC_CHECK(MatAssemblyBegin(J_mat, MAT_FINAL_ASSEMBLY));
+        FALL_N_PETSC_CHECK(MatAssemblyEnd(J_mat, MAT_FINAL_ASSEMBLY));
 
         // ── 2. J += a·M  y  J += v·C  (patron base, ANTES del acoplamiento) ──
         //  SUBSET_NONZERO_PATTERN: tras la 1a iteracion el patron de J persiste
         //  con los no-ceros barra-host del acoplamiento, de los que M/C son
         //  subconjunto; SAME_NONZERO_PATTERN fallaria.
-        MatAXPY(J_mat, a, self->M_, SUBSET_NONZERO_PATTERN);
+        FALL_N_PETSC_CHECK(MatAXPY(J_mat, a, self->M_, SUBSET_NONZERO_PATTERN));
         if (self->C_) {
-            MatAXPY(J_mat, v, self->C_, SUBSET_NONZERO_PATTERN);
+            FALL_N_PETSC_CHECK(MatAXPY(J_mat, v, self->C_, SUBSET_NONZERO_PATTERN));
         }
 
         // ── 3. J += tangente del acoplamiento penalty (barra-host, tapas) ──
@@ -430,13 +438,11 @@ private:
         //  M/C, de modo que hacerlo antes rompe los MatAXPY(SAME_NONZERO_PATTERN).
         if (self->internal_jacobian_hook_) {
             self->internal_jacobian_hook_(u_local, J_mat, dm);
-            MatAssemblyBegin(J_mat, MAT_FINAL_ASSEMBLY);
-            MatAssemblyEnd(J_mat, MAT_FINAL_ASSEMBLY);
+            FALL_N_PETSC_CHECK(MatAssemblyBegin(J_mat, MAT_FINAL_ASSEMBLY));
+            FALL_N_PETSC_CHECK(MatAssemblyEnd(J_mat, MAT_FINAL_ASSEMBLY));
         }
 
-        DMRestoreLocalVector(dm, &u_local);
-
-        PetscFunctionReturn(PETSC_SUCCESS);
+        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
     }
 
 
@@ -448,15 +454,13 @@ private:
         TS ts, PetscInt step, PetscReal t, Vec U, void* ctx_ptr)
     {
         PetscFunctionBeginUser;
-
-        auto* ctx  = static_cast<Context*>(ctx_ptr);
-        auto* self = ctx->self;
-
-        Vec V;
-        TS2GetSolution(ts, &U, &V);
-        self->post_step_(step, t, U, V);
-
-        PetscFunctionReturn(PETSC_SUCCESS);
+        const PetscErrorCode status = petsc::guard([&] {
+            auto* self = static_cast<Context*>(ctx_ptr)->self;
+            Vec V;
+            FALL_N_PETSC_CHECK(TS2GetSolution(ts, &U, &V));
+            self->post_step_(step, t, U, V);
+        });
+        PetscFunctionReturn(status);
     }
 
     void sync_model_state_from_solution_(Vec U) {

@@ -13,7 +13,9 @@
 
 #include "../model/Model.hh"
 #include "../petsc/PetscRaii.hh"
+#include "../petsc/check.hh"
 #include "../utils/Benchmark.hh"
+#include "../utils/parallel_for.hh"
 #include "AnalysisRouteAudit.hh"
 #include "AnalysisObserver.hh"
 #include "IncrementalControl.hh"
@@ -622,21 +624,27 @@ private:
         SNES /*snes*/, Vec u_global, Vec R_out, void* ctx_ptr)
     {
         PetscFunctionBeginUser;
+        const PetscErrorCode status = petsc::guard([&] {
+            assemble_residual_(static_cast<Context*>(ctx_ptr), u_global, R_out);
+        });
+        PetscFunctionReturn(status);
+    }
 
-        auto* ctx   = static_cast<Context*>(ctx_ptr);
+    static void assemble_residual_(Context* ctx, Vec u_global, Vec R_out)
+    {
         auto* model = ctx->model;
         DM    dm    = model->get_plex();
 
         // Scatter global → local (+ add imposed BCs)
         Vec u_local;
-        DMGetLocalVector(dm, &u_local);
-        VecSet(u_local, 0.0);
-        DMGlobalToLocal(dm, u_global, INSERT_VALUES, u_local);
-        VecAXPY(u_local, 1.0, model->imposed_solution());
+        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
+        FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_global, INSERT_VALUES, u_local));
+        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model->imposed_solution()));
 
         Vec f_int_local;
-        DMGetLocalVector(dm, &f_int_local);
-        VecSet(f_int_local, 0.0);
+        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &f_int_local));
+        FALL_N_PETSC_CHECK(VecSet(f_int_local, 0.0));
 
         if constexpr (has_explicit_local_nonlinear_api) {
             const auto num_elems = model->elements().size();
@@ -651,17 +659,15 @@ private:
                 elem_dofs[e] = model->elements()[e].extract_element_dofs(u_local);
             }
 
-            #ifdef _OPENMP
-            #pragma omp parallel for schedule(static)
-            #endif
-            for (std::size_t e = 0; e < num_elems; ++e) {
+            fall_n::parallel_for(num_elems, [&](std::size_t e) {
                 elem_f[e] = model->elements()[e].compute_internal_force_vector(elem_dofs[e]);
-            }
+            });
 
             for (std::size_t e = 0; e < num_elems; ++e) {
                 const auto& dofs = model->elements()[e].get_dof_indices();
-                VecSetValues(f_int_local, static_cast<PetscInt>(dofs.size()),
-                             dofs.data(), elem_f[e].data(), ADD_VALUES);
+                FALL_N_PETSC_CHECK(VecSetValues(
+                    f_int_local, static_cast<PetscInt>(dofs.size()),
+                    dofs.data(), elem_f[e].data(), ADD_VALUES));
             }
         } else {
             // Generic path for structural type-erased elements: assemble through
@@ -677,8 +683,8 @@ private:
               (*ctx->residual_hook)(u_local, f_int_local, dm);
 
           // Scatter local f_int → global residual
-          VecSet(R_out, 0.0);
-          DMLocalToGlobal(dm, f_int_local, ADD_VALUES, R_out);
+          FALL_N_PETSC_CHECK(VecSet(R_out, 0.0));
+          FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, f_int_local, ADD_VALUES, R_out));
 
           // Global residual hook for contributions whose constrained scatter
           // is better represented directly in the reduced algebraic space.
@@ -688,16 +694,14 @@ private:
           // The global hook injects ADD_VALUES directly into the reduced
           // algebraic vector, so it must be explicitly assembled before PETSc
           // can interpret the residual consistently inside SNES.
-          VecAssemblyBegin(R_out);
-          VecAssemblyEnd(R_out);
+          FALL_N_PETSC_CHECK(VecAssemblyBegin(R_out));
+          FALL_N_PETSC_CHECK(VecAssemblyEnd(R_out));
 
           // R = f_int − f_ext
-          VecAXPY(R_out, -1.0, ctx->f_ext);
+          FALL_N_PETSC_CHECK(VecAXPY(R_out, -1.0, ctx->f_ext));
 
-        DMRestoreLocalVector(dm, &u_local);
-        DMRestoreLocalVector(dm, &f_int_local);
-
-        PetscFunctionReturn(0);
+        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
+        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &f_int_local));
     }
 
     // ─── SNES callback: Jacobian  J(u) = K_t(u) ──────────────────
@@ -715,19 +719,25 @@ private:
         SNES /*snes*/, Vec u_global, Mat J_mat, Mat /*P*/, void* ctx_ptr)
     {
         PetscFunctionBeginUser;
+        const PetscErrorCode status = petsc::guard([&] {
+            assemble_jacobian_(static_cast<Context*>(ctx_ptr), u_global, J_mat);
+        });
+        PetscFunctionReturn(status);
+    }
 
-        auto* ctx   = static_cast<Context*>(ctx_ptr);
+    static void assemble_jacobian_(Context* ctx, Vec u_global, Mat J_mat)
+    {
         auto* model = ctx->model;
         DM    dm    = model->get_plex();
 
-        MatZeroEntries(J_mat);
+        FALL_N_PETSC_CHECK(MatZeroEntries(J_mat));
 
         // Scatter global → local (+ imposed BCs)
         Vec u_local;
-        DMGetLocalVector(dm, &u_local);
-        VecSet(u_local, 0.0);
-        DMGlobalToLocal(dm, u_global, INSERT_VALUES, u_local);
-        VecAXPY(u_local, 1.0, model->imposed_solution());
+        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
+        FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_global, INSERT_VALUES, u_local));
+        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model->imposed_solution()));
 
         if constexpr (has_explicit_local_nonlinear_api) {
             const auto num_elems = model->elements().size();
@@ -742,18 +752,16 @@ private:
                 elem_dofs[e] = model->elements()[e].extract_element_dofs(u_local);
             }
 
-            #ifdef _OPENMP
-            #pragma omp parallel for schedule(static)
-            #endif
-            for (std::size_t e = 0; e < num_elems; ++e) {
+            fall_n::parallel_for(num_elems, [&](std::size_t e) {
                 elem_K[e] = model->elements()[e].compute_tangent_stiffness_matrix(elem_dofs[e]);
-            }
+            });
 
             for (std::size_t e = 0; e < num_elems; ++e) {
                 const auto& dofs = model->elements()[e].get_dof_indices();
                 const auto n = static_cast<PetscInt>(dofs.size());
-                MatSetValuesLocal(J_mat, n, dofs.data(), n, dofs.data(),
-                                  elem_K[e].data(), ADD_VALUES);
+                FALL_N_PETSC_CHECK(MatSetValuesLocal(
+                    J_mat, n, dofs.data(), n, dofs.data(),
+                    elem_K[e].data(), ADD_VALUES));
             }
         } else {
             for (auto& element : model->elements()) {
@@ -765,12 +773,10 @@ private:
         if (ctx->jacobian_hook && *ctx->jacobian_hook)
             (*ctx->jacobian_hook)(u_local, J_mat, dm);
 
-        MatAssemblyBegin(J_mat, MAT_FINAL_ASSEMBLY);
-        MatAssemblyEnd(J_mat, MAT_FINAL_ASSEMBLY);
+        FALL_N_PETSC_CHECK(MatAssemblyBegin(J_mat, MAT_FINAL_ASSEMBLY));
+        FALL_N_PETSC_CHECK(MatAssemblyEnd(J_mat, MAT_FINAL_ASSEMBLY));
 
-        DMRestoreLocalVector(dm, &u_local);
-
-        PetscFunctionReturn(0);
+        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
     }
 
     // ─── Commit material state after global convergence ─────────
@@ -1202,8 +1208,8 @@ public:
         fall_n::NonlinearSolveAttemptAssessment acceptance{};
         for (const auto& profile : active_solve_profiles_()) {
             apply_solve_profile_(profile);
-            SNESSolve(snes_, nullptr, U);
-            SNESGetConvergedReason(snes_, &reason);
+            FALL_N_PETSC_CHECK(SNESSolve(snes_, nullptr, U));
+            FALL_N_PETSC_CHECK(SNESGetConvergedReason(snes_, &reason));
             residual_norm = function_norm();
             acceptance =
                 fall_n::assess_nonlinear_solve_attempt(
@@ -1383,10 +1389,10 @@ private:
                 p_target,
                 used_predictor ? "predicted" : "current-state");
 
-            SNESSolve(snes_, nullptr, U);
+            FALL_N_PETSC_CHECK(SNESSolve(snes_, nullptr, U));
 
-            SNESGetConvergedReason(snes_, &reason);
-            SNESGetIterationNumber(snes_, &its);
+            FALL_N_PETSC_CHECK(SNESGetConvergedReason(snes_, &reason));
+            FALL_N_PETSC_CHECK(SNESGetIterationNumber(snes_, &its));
             residual_norm = function_norm();
             const auto acceptance =
                 fall_n::assess_nonlinear_solve_attempt(

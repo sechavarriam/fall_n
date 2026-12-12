@@ -2,26 +2,33 @@
 #define FALL_N_PETSC_CHECK_HH
 
 // ═══════════════════════════════════════════════════════════════════════
-//  PETSc error-checking utilities for fall_n.
+//  PETSc error checking for fall_n.
 //
 //  Usage:
-//      PetscErrorCode ierr;
-//      ierr = VecCreate(PETSC_COMM_WORLD, &v); FALL_N_PETSC_CHECK(ierr);
-//
-//  Or, inline:
 //      FALL_N_PETSC_CHECK(VecCreate(PETSC_COMM_WORLD, &v));
 //
-//  In debug builds (NDEBUG not defined), a nonzero PetscErrorCode
-//  throws std::runtime_error with file/line/code context.
+//  A nonzero PetscErrorCode throws petsc::PetscError with file, line and
+//  code. The check is active in every build type.
 //
-//  In release builds, behavior depends on FALL_N_PETSC_CHECK_RELEASE:
-//    - If defined: checks are active even in release.
-//    - Otherwise:  checks are no-ops (rely on PETSc's own handler).
+//  Callbacks. PETSc calls fall_n back from C frames (residuals, Jacobians,
+//  monitors, objectives). An exception must never unwind through those
+//  frames. Each callback therefore runs its body inside petsc::guard, which
+//  catches the exception, keeps it for the calling thread and returns an
+//  error code, so PETSc unwinds through its own error path. The next
+//  FALL_N_PETSC_CHECK on that thread, normally the one around SNESSolve,
+//  TSSolve or TaoSolve, raises the original exception again.
+//
+//  PETSc does not promise that its objects can be used again after an
+//  error. An exception kept by the guard therefore ends that solver. A
+//  state a callback can recover from (a trial point outside a material's
+//  domain) must be reported to PETSc as a domain error, not thrown.
 // ═══════════════════════════════════════════════════════════════════════
 
 #include <petsc.h>
+#include <exception>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace petsc {
 
@@ -59,27 +66,63 @@ public:
     [[nodiscard]] PetscErrorCode code() const noexcept { return code_; }
 };
 
+namespace detail {
+/// Exception caught by guard() on this thread and not yet raised again.
+///
+/// A function-local thread_local rather than an inline variable: MinGW emits
+/// the TLS initialization function of an inline thread_local in every object
+/// that uses it, and the linker then rejects the duplicates.
+inline std::exception_ptr& pending_error() noexcept {
+    thread_local std::exception_ptr error{};
+    return error;
+}
+} // namespace detail
+
+/// Raises again the exception that guard() kept on this thread, if any.
+inline void rethrow_pending() {
+    if (auto error = std::exchange(detail::pending_error(), nullptr)) {
+        std::rethrow_exception(error);
+    }
+}
+
+/// Runs the body of a PETSc callback.
+///
+/// Returns PETSC_SUCCESS when `body()` returns normally. When it throws, the
+/// exception is kept for this thread and the callback returns PETSC_ERR_LIB
+/// (an error in a library that PETSc called), so PETSc unwinds through its
+/// own error path. rethrow_pending(), which FALL_N_PETSC_CHECK calls, raises
+/// it again once control is back in C++. The first exception kept wins.
+template <class Body>
+[[nodiscard]] PetscErrorCode guard(Body&& body) noexcept {
+    try {
+        std::forward<Body>(body)();
+        return PETSC_SUCCESS;
+    } catch (...) {
+        if (!detail::pending_error()) {
+            detail::pending_error() = std::current_exception();
+        }
+        return PETSC_ERR_LIB;
+    }
+}
+
 } // namespace petsc
 
 
 // ── Macro ────────────────────────────────────────────────────────────
+//
+// An exception kept by petsc::guard is raised first, because the error
+// code that reaches this point is only PETSc reporting that a callback
+// failed.
 
-#if !defined(NDEBUG) || defined(FALL_N_PETSC_CHECK_RELEASE)
-
-  #define FALL_N_PETSC_CHECK(expr)                                      \
+#define FALL_N_PETSC_CHECK(expr)                                         \
     do {                                                                 \
-        PetscErrorCode fall_n_petsc_ierr_ = (expr);                     \
-        if (fall_n_petsc_ierr_ != 0) {                                  \
+        PetscErrorCode fall_n_petsc_ierr_ = (expr);                      \
+        ::petsc::rethrow_pending();                                      \
+        if (fall_n_petsc_ierr_ != 0) {                                   \
             throw ::petsc::PetscError(                                   \
                 fall_n_petsc_ierr_, __FILE__, __LINE__, #expr);          \
         }                                                                \
     } while (0)
-
-#else
-
-  #define FALL_N_PETSC_CHECK(expr) ((void)(expr))
-
-#endif
 
 
 #endif // FALL_N_PETSC_CHECK_HH

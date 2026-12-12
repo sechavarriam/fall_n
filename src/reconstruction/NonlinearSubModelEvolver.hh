@@ -72,6 +72,7 @@
 #include "../analysis/PenaltyCoupling.hh"
 #include "../analysis/RegularizedNewtonContinuation.hh"
 #include "../analysis/TaoEnergyContinuation.hh"
+#include "../petsc/check.hh"
 
 #include "../materials/MaterialPolicy.hh"
 #include "../materials/Material.hh"
@@ -510,11 +511,11 @@ class BasicNonlinearSubModelEvolver {
             return outcome;
         }
 
-        SNESSolve(snes_, nullptr, U_);
+        FALL_N_PETSC_CHECK(SNESSolve(snes_, nullptr, U_));
         LocalEngineSolveOutcome outcome;
-        SNESGetConvergedReason(snes_, &outcome.reason);
-        SNESGetIterationNumber(snes_, &outcome.iterations);
-        SNESGetFunctionNorm(snes_, &outcome.function_norm);
+        FALL_N_PETSC_CHECK(SNESGetConvergedReason(snes_, &outcome.reason));
+        FALL_N_PETSC_CHECK(SNESGetIterationNumber(snes_, &outcome.iterations));
+        FALL_N_PETSC_CHECK(SNESGetFunctionNorm(snes_, &outcome.function_norm));
         return outcome;
     }
 
@@ -950,19 +951,26 @@ class BasicNonlinearSubModelEvolver {
         SNES /*snes*/, Vec u_global, Vec R_out, void* ctx_ptr)
     {
         PetscFunctionBeginUser;
-        auto* ctx = static_cast<Context*>(ctx_ptr);
+        const PetscErrorCode status = petsc::guard([&] {
+            assemble_residual_(static_cast<Context*>(ctx_ptr), u_global, R_out);
+        });
+        PetscFunctionReturn(status);
+    }
+
+    static void assemble_residual_(Context* ctx, Vec u_global, Vec R_out)
+    {
         auto* m   = ctx->model;
         DM    dm  = m->get_plex();
 
         Vec u_local;
-        DMGetLocalVector(dm, &u_local);
-        VecSet(u_local, 0.0);
-        DMGlobalToLocal(dm, u_global, INSERT_VALUES, u_local);
-        VecAXPY(u_local, 1.0, m->imposed_solution());
+        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
+        FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_global, INSERT_VALUES, u_local));
+        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, m->imposed_solution()));
 
         Vec f_int_local;
-        DMGetLocalVector(dm, &f_int_local);
-        VecSet(f_int_local, 0.0);
+        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &f_int_local));
+        FALL_N_PETSC_CHECK(VecSet(f_int_local, 0.0));
 
         for (auto& elem : m->elements())
             elem.compute_internal_forces(u_local, f_int_local);
@@ -979,30 +987,36 @@ class BasicNonlinearSubModelEvolver {
                 dm);
         }
 
-        VecSet(R_out, 0.0);
-        DMLocalToGlobal(dm, f_int_local, ADD_VALUES, R_out);
-        VecAXPY(R_out, -1.0, ctx->f_ext);
+        FALL_N_PETSC_CHECK(VecSet(R_out, 0.0));
+        FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, f_int_local, ADD_VALUES, R_out));
+        FALL_N_PETSC_CHECK(VecAXPY(R_out, -1.0, ctx->f_ext));
 
-        DMRestoreLocalVector(dm, &u_local);
-        DMRestoreLocalVector(dm, &f_int_local);
-        PetscFunctionReturn(PETSC_SUCCESS);
+        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
+        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &f_int_local));
     }
 
     static PetscErrorCode FormJacobian(
         SNES /*snes*/, Vec u_global, Mat J_mat, Mat /*P*/, void* ctx_ptr)
     {
         PetscFunctionBeginUser;
-        auto* ctx = static_cast<Context*>(ctx_ptr);
+        const PetscErrorCode status = petsc::guard([&] {
+            assemble_jacobian_(static_cast<Context*>(ctx_ptr), u_global, J_mat);
+        });
+        PetscFunctionReturn(status);
+    }
+
+    static void assemble_jacobian_(Context* ctx, Vec u_global, Mat J_mat)
+    {
         auto* m   = ctx->model;
         DM    dm  = m->get_plex();
 
-        MatZeroEntries(J_mat);
+        FALL_N_PETSC_CHECK(MatZeroEntries(J_mat));
 
         Vec u_local;
-        DMGetLocalVector(dm, &u_local);
-        VecSet(u_local, 0.0);
-        DMGlobalToLocal(dm, u_global, INSERT_VALUES, u_local);
-        VecAXPY(u_local, 1.0, m->imposed_solution());
+        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
+        FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_global, INSERT_VALUES, u_local));
+        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, m->imposed_solution()));
 
         for (auto& elem : m->elements())
             elem.inject_tangent_stiffness(u_local, J_mat);
@@ -1018,11 +1032,10 @@ class BasicNonlinearSubModelEvolver {
                 dm);
         }
 
-        MatAssemblyBegin(J_mat, MAT_FINAL_ASSEMBLY);
-        MatAssemblyEnd(J_mat, MAT_FINAL_ASSEMBLY);
+        FALL_N_PETSC_CHECK(MatAssemblyBegin(J_mat, MAT_FINAL_ASSEMBLY));
+        FALL_N_PETSC_CHECK(MatAssemblyEnd(J_mat, MAT_FINAL_ASSEMBLY));
 
-        DMRestoreLocalVector(dm, &u_local);
-        PetscFunctionReturn(PETSC_SUCCESS);
+        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
     }
 
 
