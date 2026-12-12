@@ -1,6 +1,9 @@
 // Tests for the MITC4, MITC9 and MITC16 shells and their corotational variants: stiffness, forces and mass.
 
+#include <array>
 #include <cmath>
+#include <optional>
+#include <utility>
 #include <vector>
 
 #include <Eigen/Dense>
@@ -405,4 +408,130 @@ TEST_CASE("corotational MITC4 gives near-zero force under a rigid rotation") {
 
     INFO("||f(rigid rotation)|| = " << f_norm);
     CHECK(f_norm < 1e-3);
+}
+
+// To add at the top of tests/test_mitc_shell_elements.cpp, next to <cmath> and <vector>:
+//   #include <array>
+//   #include <optional>
+//   #include <utility>
+//
+// To append at the end of tests/test_mitc_shell_elements.cpp:
+
+namespace {
+
+// Corners of a non-parallelogram quadrilateral in its own plane, in tensor
+// order (−1,−1), (+1,−1), (−1,+1), (+1,+1).
+constexpr std::array<std::array<double, 2>, 4> distorted_corners{{
+    {0.0, 0.0}, {1.1, -0.1}, {0.15, 0.9}, {1.2, 1.3}}};
+
+// Rotation that tilts the element plane out of every coordinate plane.
+Eigen::Matrix3d tilt_rotation() {
+    return Eigen::AngleAxisd(0.7, Eigen::Vector3d(1.0, 2.0, 3.0).normalized())
+        .toRotationMatrix();
+}
+
+// Node k of a P×P tensor-product element (ξ fastest), placed by the bilinear
+// map of the distorted corners and then tilted.  The 9- and 16-node elements
+// are straight-sided with the same non-parallelogram shape.
+template <std::size_t P>
+std::array<double, 3> distorted_tilted_coords(std::size_t k) {
+    const double xi  = -1.0 + 2.0 * static_cast<double>(k % P) / static_cast<double>(P - 1);
+    const double eta = -1.0 + 2.0 * static_cast<double>(k / P) / static_cast<double>(P - 1);
+    const std::array<double, 4> N = {
+        0.25 * (1.0 - xi) * (1.0 - eta), 0.25 * (1.0 + xi) * (1.0 - eta),
+        0.25 * (1.0 - xi) * (1.0 + eta), 0.25 * (1.0 + xi) * (1.0 + eta)};
+
+    Eigen::Vector3d p = Eigen::Vector3d::Zero();
+    for (std::size_t c = 0; c < 4; ++c) {
+        p.x() += N[c] * distorted_corners[c][0];
+        p.y() += N[c] * distorted_corners[c][1];
+    }
+    const Eigen::Vector3d x = tilt_rotation() * p;
+    return {x.x(), x.y(), x.z()};
+}
+
+template <std::size_t P, std::size_t... K>
+std::array<Node<3>, P * P> make_distorted_tilted_nodes(std::index_sequence<K...>) {
+    return {{Node<3>{K, distorted_tilted_coords<P>(K)}...}};
+}
+
+template <std::size_t P, typename ShellT>
+struct DistortedTiltedShellFixture {
+    static constexpr std::size_t order = P;
+    static constexpr std::size_t n     = P * P;
+
+    std::array<Node<3>, n> nodes =
+        make_distorted_tilted_nodes<P>(std::make_index_sequence<n>{});
+
+    LagrangeElement3D<P, P> element;
+    GaussLegendreCellIntegrator<P, P> integrator;
+    ElementGeometry<3> geom;
+    MindlinShellMaterial relation{E, nu, t};
+    Material<MindlinReissnerShell3D> material{relation, ElasticUpdate{}};
+
+    DistortedTiltedShellFixture()
+        : element{std::optional<std::array<Node<3>*, n>>{node_pointers()}}
+        , geom{element, integrator}
+    {
+        geom.set_sieve_id(0);
+    }
+
+    std::array<Node<3>*, n> node_pointers() {
+        std::array<Node<3>*, n> ptrs{};
+        for (std::size_t i = 0; i < n; ++i) ptrs[i] = &nodes[i];
+        return ptrs;
+    }
+
+    ShellT make_element() { return ShellT{&geom, material}; }
+};
+
+// |K u| / (|K| |u|) for the rigid rotation u_I = ω × X_I, θ_I = ω.
+template <typename Fixture>
+double rigid_rotation_residual(Fixture& fix, const Eigen::Vector3d& omega) {
+    auto elem = fix.make_element();
+    const Eigen::MatrixXd K = elem.K();
+
+    Eigen::VectorXd u = Eigen::VectorXd::Zero(K.rows());
+    for (std::size_t I = 0; I < Fixture::n; ++I) {
+        const auto c = distorted_tilted_coords<Fixture::order>(I);
+        const Eigen::Vector3d X(c[0], c[1], c[2]);
+        const auto off = static_cast<Eigen::Index>(6 * I);
+        u.segment<3>(off)     = omega.cross(X);
+        u.segment<3>(off + 3) = omega;
+    }
+    return (K * u).norm() / (K.norm() * u.norm());
+}
+
+// A rigid rotation about either in-plane axis of the tilted element must
+// produce no force: the transverse shear and the curvatures vanish exactly.
+template <typename Fixture>
+void check_in_plane_rigid_rotations() {
+    Fixture fix;
+    const Eigen::Matrix3d Q = tilt_rotation();
+    for (int axis = 0; axis < 2; ++axis) {
+        const Eigen::Vector3d omega = Q.col(axis);
+        const double r = rigid_rotation_residual(fix, omega);
+        INFO("in-plane axis " << axis << ": |K u| / (|K| |u|) = " << r);
+        CHECK(r <= 1e-12);
+    }
+}
+
+} // anonymous namespace
+
+
+TEST_CASE("MITC4 rigid rotations about in-plane axes are force-free on a distorted tilted element") {
+    check_in_plane_rigid_rotations<DistortedTiltedShellFixture<2, MITC4Shell<>>>();
+}
+
+TEST_CASE("MITC9 rigid rotations about in-plane axes are force-free on a distorted tilted element") {
+    check_in_plane_rigid_rotations<DistortedTiltedShellFixture<3, MITC9Shell<>>>();
+}
+
+TEST_CASE("MITC16 rigid rotations about in-plane axes are force-free on a distorted tilted element") {
+    check_in_plane_rigid_rotations<DistortedTiltedShellFixture<4, MITC16Shell<>>>();
+}
+
+TEST_CASE("plain shell rigid rotations about in-plane axes are force-free on a distorted tilted element") {
+    check_in_plane_rigid_rotations<
+        DistortedTiltedShellFixture<2, ShellElement<MindlinReissnerShell3D>>>();
 }

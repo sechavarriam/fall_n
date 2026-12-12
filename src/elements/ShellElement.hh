@@ -266,11 +266,14 @@ private:
         // Evaluate covariant shear B-rows at tying points A, B, C, D.
         // At a tying point (ξ_t, η_t), the covariant shear strains are:
         //
-        //   e_ξ3 = Σ_I [∂N_I/∂ξ · w_I + (j₁₁·N_I·β₁_I + j₁₂·N_I·β₂_I)]
-        //        = Σ_I [∂N_I/∂ξ · w_I + N_I·(j₁₁·θ₂_I − j₁₂·θ₁_I)]
+        //   e_ξ3 = Σ_I [∂N_I/∂ξ · w_I + (j₁₁·N_I·β₁_I + j₂₁·N_I·β₂_I)]
+        //        = Σ_I [∂N_I/∂ξ · w_I + N_I·(j₁₁·θ₂_I − j₂₁·θ₁_I)]
         //
-        //   e_η3 = Σ_I [∂N_I/∂η · w_I + (j₂₁·N_I·β₁_I + j₂₂·N_I·β₂_I)]
-        //        = Σ_I [∂N_I/∂η · w_I + N_I·(j₂₁·θ₂_I − j₂₂·θ₁_I)]
+        //   e_η3 = Σ_I [∂N_I/∂η · w_I + (j₁₂·N_I·β₁_I + j₂₂·N_I·β₂_I)]
+        //        = Σ_I [∂N_I/∂η · w_I + N_I·(j₁₂·θ₂_I − j₂₂·θ₁_I)]
+        //
+        // with j_ik = e_i · ∂x/∂ξ_k (first index the local Cartesian axis,
+        // second index the natural direction), so ∂x/∂ξ · β = j₁₁·β₁ + j₂₁·β₂.
 
         struct TyingData {
             double xi, eta;
@@ -318,13 +321,13 @@ private:
 
         // For each tying point, the covariant e_ξ3 B-row for node I is:
         //   B_exi3(c+2) = dN_I/dξ                    (w contribution)
-        //   B_exi3(c+3) = −j₁₂ · N_I                 (θ₁ → β₂=−θ₁ → j₁₂·β₂ = −j₁₂·θ₁)
+        //   B_exi3(c+3) = −j₂₁ · N_I                 (θ₁ → β₂=−θ₁ → j₂₁·β₂ = −j₂₁·θ₁)
         //   B_exi3(c+4) = j₁₁ · N_I                  (θ₂ → β₁=θ₂   → j₁₁·β₁ = j₁₁·θ₂)
         //
         // Similarly, e_η3 B-row for node I is:
         //   B_eeta3(c+2) = dN_I/dη
         //   B_eeta3(c+3) = −j₂₂ · N_I
-        //   B_eeta3(c+4) = j₂₁ · N_I
+        //   B_eeta3(c+4) = j₁₂ · N_I
 
         // Assumed strain interpolation coefficients at (ξ, η)
         const double fA = 0.5 * (1.0 - eta);  // weight for tying point A
@@ -351,22 +354,22 @@ private:
             // e_ξ3 row (interpolated from A and B)
             // At A:
             B_cov(0, c + 2) += fA * A.dN_dxi[I];
-            B_cov(0, c + 3) += fA * (-A.j(0,1)) * A.N[I];
+            B_cov(0, c + 3) += fA * (-A.j(1,0)) * A.N[I];
             B_cov(0, c + 4) += fA * ( A.j(0,0)) * A.N[I];
             // At Bp:
             B_cov(0, c + 2) += fB * Bp.dN_dxi[I];
-            B_cov(0, c + 3) += fB * (-Bp.j(0,1)) * Bp.N[I];
+            B_cov(0, c + 3) += fB * (-Bp.j(1,0)) * Bp.N[I];
             B_cov(0, c + 4) += fB * ( Bp.j(0,0)) * Bp.N[I];
 
             // e_η3 row (interpolated from C and D)
             // At C:
             B_cov(1, c + 2) += fC * C.dN_deta[I];
             B_cov(1, c + 3) += fC * (-C.j(1,1)) * C.N[I];
-            B_cov(1, c + 4) += fC * ( C.j(1,0)) * C.N[I];
+            B_cov(1, c + 4) += fC * ( C.j(0,1)) * C.N[I];
             // At D:
             B_cov(1, c + 2) += fD * D.dN_deta[I];
             B_cov(1, c + 3) += fD * (-D.j(1,1)) * D.N[I];
-            B_cov(1, c + 4) += fD * ( D.j(1,0)) * D.N[I];
+            B_cov(1, c + 4) += fD * ( D.j(0,1)) * D.N[I];
         }
 
         // Transform to local Cartesian:  [γ₁₃; γ₂₃] = j⁻ᵀ · [e_ξ3; e_η3]

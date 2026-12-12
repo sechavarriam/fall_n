@@ -44,6 +44,14 @@ namespace mitc {
 
 // =============================================================================
 //  Helper: evaluate in-plane Jacobian at a parametric point
+//
+//  j(i, a) = e_i · ∂x/∂ξ_a: rows are the local Cartesian axes e₁, e₂ and
+//  columns are the natural directions ξ, η.  With β = (θ₂, −θ₁) the
+//  covariant transverse shear strain along ξ_a reads
+//
+//    e_a3 = ∂w/∂ξ_a + β · ∂x/∂ξ_a = ∂w/∂ξ_a + j(0,a)·θ₂ − j(1,a)·θ₁
+//
+//  and the local Cartesian strains are [γ₁₃, γ₂₃]ᵀ = j⁻ᵀ · [e_ξ3, e_η3]ᵀ.
 // =============================================================================
 
 inline Eigen::Matrix2d in_plane_jacobian(
@@ -141,15 +149,15 @@ struct MITC4 {
         for (std::size_t I = 0; I < n_nodes; ++I) {
             const auto c = I * dofs_per_node;
 
-            // e_ξ3 row (from A and B)
+            // e_ξ3 row (from A and B), uses column 0 of j (∂x/∂ξ)
             B_cov(0, c + 2) += fA * A.dN_dxi[I]               + fB * Bp.dN_dxi[I];
-            B_cov(0, c + 3) += fA * (-A.j(0,1)) * A.N[I]      + fB * (-Bp.j(0,1)) * Bp.N[I];
+            B_cov(0, c + 3) += fA * (-A.j(1,0)) * A.N[I]      + fB * (-Bp.j(1,0)) * Bp.N[I];
             B_cov(0, c + 4) += fA * ( A.j(0,0)) * A.N[I]      + fB * ( Bp.j(0,0)) * Bp.N[I];
 
-            // e_η3 row (from C and D)
+            // e_η3 row (from C and D), uses column 1 of j (∂x/∂η)
             B_cov(1, c + 2) += fC * C.dN_deta[I]               + fD * D.dN_deta[I];
             B_cov(1, c + 3) += fC * (-C.j(1,1)) * C.N[I]      + fD * (-D.j(1,1)) * D.N[I];
-            B_cov(1, c + 4) += fC * ( C.j(1,0)) * C.N[I]      + fD * ( D.j(1,0)) * D.N[I];
+            B_cov(1, c + 4) += fC * ( C.j(0,1)) * C.N[I]      + fD * ( D.j(0,1)) * D.N[I];
         }
 
         // Transform covariant → local Cartesian
@@ -276,9 +284,9 @@ struct MITC9 {
                 const double dN_dxi_I = geometry->dH_dx(I, 0, pt);
 
                 // e_ξ3 at tying point for node I:
-                //   dN_I/dξ · w_I + N_I · (j₁₁·θ₂ − j₁₂·θ₁)
+                //   dN_I/dξ · w_I + N_I · (j(0,0)·θ₂ − j(1,0)·θ₁)
                 B_cov(0, c + 2) += w * dN_dxi_I;
-                B_cov(0, c + 3) += w * (-j_t(0,1)) * N_I;
+                B_cov(0, c + 3) += w * (-j_t(1,0)) * N_I;
                 B_cov(0, c + 4) += w * ( j_t(0,0)) * N_I;
             }
         }
@@ -300,7 +308,7 @@ struct MITC9 {
 
                 B_cov(1, c + 2) += w * dN_deta_I;
                 B_cov(1, c + 3) += w * (-j_t(1,1)) * N_I;
-                B_cov(1, c + 4) += w * ( j_t(1,0)) * N_I;
+                B_cov(1, c + 4) += w * ( j_t(0,1)) * N_I;
             }
         }
 
@@ -437,7 +445,7 @@ struct MITC16 {
                 const double dN_dxi_I = geometry->dH_dx(I, 0, pt);
 
                 B_cov(0, c + 2) += w * dN_dxi_I;
-                B_cov(0, c + 3) += w * (-j_t(0,1)) * N_I;
+                B_cov(0, c + 3) += w * (-j_t(1,0)) * N_I;
                 B_cov(0, c + 4) += w * ( j_t(0,0)) * N_I;
             }
         }
@@ -459,7 +467,7 @@ struct MITC16 {
 
                 B_cov(1, c + 2) += w * dN_deta_I;
                 B_cov(1, c + 3) += w * (-j_t(1,1)) * N_I;
-                B_cov(1, c + 4) += w * ( j_t(1,0)) * N_I;
+                B_cov(1, c + 4) += w * ( j_t(0,1)) * N_I;
             }
         }
 
