@@ -11,9 +11,7 @@ unstructured_dft/
 __pycache__/
 *.py[cod]
 *.pyo
-.vscode/*
-!.vscode/
-!.vscode/settings.json
+.vscode/
 tasks.json
 Makefile
 # el helper de build de la documentacion si se versiona
@@ -40,14 +38,11 @@ Testing/
 !tests/validation_cube.msh
 # cache de preferencias de la GUI de Gmsh (contiene rutas absolutas locales)
 *.geo.opt
-# material de referencia de terceros (copyright); no redistribuir con el repo
-doc/ref/
 *.exe
 tmp_*.log
 tmp_*.py
 *.tmp
 *.bak
-doc/latex_out.txt
 data/tmp/
 data/output/
 !data/output/.gitkeep
@@ -55,7 +50,6 @@ data/output/cyclic_validation/tmp_*/
 data/output/cyclic_validation/reboot_*/
 data/output/cyclic_validation/*_smoke/
 data/output/cyclic_validation/*_dry_run/
-PhD_Thesis/Figuras/validation_reboot/*.pdf
 
 # LaTeX / bibliography auxiliary files
 *.aux
@@ -84,6 +78,3 @@ PhD_Thesis/Figuras/validation_reboot/*.pdf
 nlsub_*_step_*.vtu
 input/
 data/input/box.msh
-
-# Cartera de papers: vive en el repositorio de la tesis (rama papers); aqui es un junction.
-papers/
