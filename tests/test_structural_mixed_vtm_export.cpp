@@ -1,6 +1,6 @@
-#include <cassert>
+// Tests the multiblock VTM export of a mixed beam and shell model.
+
 #include <filesystem>
-#include <iostream>
 
 #include <vtkCompositeDataSet.h>
 #include <vtkDataObject.h>
@@ -8,6 +8,8 @@
 #include <vtkPointData.h>
 #include <vtkPolyData.h>
 #include <vtkXMLMultiBlockDataReader.h>
+
+#include "doctest.h"
 
 #include "header_files.hh"
 
@@ -72,7 +74,9 @@ struct MockMixedModel {
     Vec state_vector() const noexcept { return nullptr; }
 };
 
-void test_structural_mixed_multiblock_writer_contract() {
+} // namespace
+
+TEST_CASE("structural multiblock writer emits the axis, surface, section and material-site blocks") {
     BeamFixture beam_fixture;
     ShellFixture shell_fixture;
 
@@ -125,14 +129,15 @@ void test_structural_mixed_multiblock_writer_contract() {
         }
     });
 
+    // Read the file back and inspect its blocks.
     vtkNew<vtkXMLMultiBlockDataReader> reader;
     reader->SetFileName(output_path.string().c_str());
     reader->Update();
 
     auto* multiblock =
         vtkMultiBlockDataSet::SafeDownCast(reader->GetOutputDataObject(0));
-    assert(multiblock != nullptr);
-    assert(multiblock->GetNumberOfBlocks() >= 4);
+    REQUIRE(multiblock != nullptr);
+    REQUIRE(multiblock->GetNumberOfBlocks() >= 4);
 
     auto* axis = vtkPolyData::SafeDownCast(multiblock->GetBlock(0));
     auto* surface = vtkPolyData::SafeDownCast(multiblock->GetBlock(1));
@@ -142,43 +147,37 @@ void test_structural_mixed_multiblock_writer_contract() {
         ? vtkPolyData::SafeDownCast(multiblock->GetBlock(4))
         : nullptr;
 
-    assert(axis != nullptr);
-    assert(surface != nullptr);
-    assert(sections != nullptr);
-    assert(material_sites != nullptr);
+    REQUIRE(axis != nullptr);
+    REQUIRE(surface != nullptr);
+    REQUIRE(sections != nullptr);
+    REQUIRE(material_sites != nullptr);
+    // A fiber block, when present, holds no points for these elastic elements.
     if (fibers != nullptr) {
-        assert(fibers->GetNumberOfPoints() == 0);
+        CHECK(fibers->GetNumberOfPoints() == 0);
     }
 
-    assert(axis->GetNumberOfPoints() > 0);
-    assert(surface->GetNumberOfPoints() > 0);
-    assert(sections->GetNumberOfPoints() > 0);
-    assert(material_sites->GetNumberOfPoints() > 0);
+    CHECK(axis->GetNumberOfPoints() > 0);
+    CHECK(surface->GetNumberOfPoints() > 0);
+    CHECK(sections->GetNumberOfPoints() > 0);
+    CHECK(material_sites->GetNumberOfPoints() > 0);
 
-    assert(axis->GetPointData()->GetArray("axial_strain") != nullptr);
-    assert(axis->GetPointData()->GetArray("structural_family") != nullptr);
-    assert(surface->GetPointData()->GetArray("stress_xx") != nullptr);
-    assert(surface->GetPointData()->GetArray("thickness_offset") != nullptr);
-    assert(material_sites->GetPointData()->GetArray("axial_force") != nullptr);
-    assert(material_sites->GetPointData()->GetArray("membrane_11") != nullptr);
+    CHECK(axis->GetPointData()->GetArray("axial_strain") != nullptr);
+    CHECK(axis->GetPointData()->GetArray("structural_family") != nullptr);
+    CHECK(surface->GetPointData()->GetArray("stress_xx") != nullptr);
+    CHECK(surface->GetPointData()->GetArray("thickness_offset") != nullptr);
+    CHECK(material_sites->GetPointData()->GetArray("axial_force") != nullptr);
+    CHECK(material_sites->GetPointData()->GetArray("membrane_11") != nullptr);
 
     const char* axis_name =
         multiblock->GetMetaData(static_cast<unsigned int>(0))->Get(vtkCompositeDataSet::NAME());
-    assert(axis_name != nullptr);
-    assert(std::string(axis_name) == "axis");
+    REQUIRE(axis_name != nullptr);
+    CHECK(std::string(axis_name) == "axis");
 
+    // The structural family field spans beams (0) and shells (1).
     auto* family = axis->GetPointData()->GetArray("structural_family");
-    assert(family != nullptr);
+    REQUIRE(family != nullptr);
     double range[2]{};
     family->GetRange(range);
-    assert(range[0] == 0.0);
-    assert(range[1] == 1.0);
-}
-
-} // namespace
-
-int main() {
-    test_structural_mixed_multiblock_writer_contract();
-    std::cout << "structural_mixed_vtm_export: PASS\n";
-    return 0;
+    CHECK(range[0] == 0.0);
+    CHECK(range[1] == 1.0);
 }
