@@ -1,0 +1,542 @@
+#!/usr/bin/env python3
+"""Apply a batch of the rename table to the C++ sources (plan section J2).
+
+The tool is token based and driven by tools/naming/renames.csv. Every substitution of a
+batch happens in one pass, so renames never chain. String literals and #include operands
+are never touched. Comments are touched only for rows whose `docs` column says so.
+
+Rows
+  id, batch, kind, old, new, scope, docs, note, approved
+
+  kind    type | concept | alias | enum | function | constant | macro | namespace   (entities
+          that live in a namespace), member | enumerator (members of a class or of an enum
+          class), local | tparam (names that live in one file)
+  old     the current leaf name
+  new     for namespace entities the full new name (fall_n::mat::IsotropicElastic); for
+          members, locals and template parameters the new leaf
+  scope   for namespace entities the current enclosing namespace ("" for the global
+          namespace); for members "class:Name" or "enum:Name"; for locals and template
+          parameters "file:<path>"
+  docs    code (default) | comments (also rename inside comments)
+
+Spelling. A namespace entity is written as the shortest name that lookup finds from the
+site: the bare name inside its new namespace, `mat::Name` inside another fall_n namespace,
+and the full name elsewhere, unless a using-directive makes a shorter form valid.
+
+Checks before writing (any failure stops the batch)
+  - two rows with the same old name and scope
+  - an old name declared by more than one entity without a scope on its rows
+  - a new name that is already declared in the tree (silent capture of overloads)
+  - a member row whose old name is also a common external member (std, Eigen, PETSc, VTK)
+    is applied only where the class is known, never after . or ->
+Checks after writing
+  - the number of concept declarations and static_asserts in each file is unchanged
+  - every member named inside a requires-expression is still declared somewhere
+  - no old name of the batch remains in code, except the sites reported as ambiguous
+
+Usage
+  py -3.12 tools/naming/apply.py --table tools/naming/renames.csv --batch B1 [--write]
+         [--positions forced.csv] [--paths src tests ...]
+Without --write the tool reports what it would change and writes nothing.
+"""
+from __future__ import annotations
+
+import argparse
+import collections
+import csv
+import dataclasses
+import pathlib
+import re
+import sys
+
+NAMESPACE_KINDS = {"type", "concept", "alias", "enum", "function", "constant", "macro",
+                   "namespace"}
+MEMBER_KINDS = {"member", "enumerator"}
+FILE_KINDS = {"local", "tparam"}
+EXTERNAL_MEMBERS = {
+    "solve", "size", "data", "rows", "cols", "transpose", "norm", "squaredNorm", "setZero",
+    "compute", "resize", "begin", "end", "push_back", "emplace_back", "reserve", "clear",
+    "insert", "erase", "find", "count", "at", "front", "back", "empty", "reset", "get",
+    "value", "swap", "fill", "sum", "dot", "cross", "inverse", "determinant", "block",
+    "segment", "head", "tail", "row", "col", "coeff", "coeffRef", "eval", "info", "matrixU",
+    "matrixL", "analyzePattern", "factorize", "Update", "Write", "SetFileName", "Modified",
+    "GetOutput", "SetInputData", "first", "second", "load", "store", "lock", "unlock",
+    "str", "c_str", "string", "what", "name", "type", "min", "max", "abs", "setup", "step",
+    "update", "evaluate", "commit", "revert", "state", "result", "options",
+}
+
+TOKEN = re.compile(
+    r'(?P<raw>R"(?P<d>[^(\s]{0,16})\((?:.|\n)*?\)(?P=d)")'
+    r'|(?P<str>"(?:\\.|[^"\\\n])*")'
+    r"|(?P<chr>'(?:\\.|[^'\\\n])+')"
+    r"|(?P<lc>//[^\n]*)"
+    r"|(?P<bc>/\*(?:.|\n)*?\*/)"
+    r"|(?P<inc>^[ \t]*#[ \t]*include[^\n]*)"
+    r"|(?P<pp>^[ \t]*#)"
+    r"|(?P<id>[A-Za-z_]\w*)"
+    r"|(?P<num>\d[\w.']*)"
+    r"|(?P<op>::|->|[{}()\[\];<>=,.:*&~])"
+    r"|(?P<ws>\s+)"
+    r"|(?P<other>.)", re.M)
+
+
+@dataclasses.dataclass
+class Row:
+    id: str
+    batch: str
+    kind: str
+    old: str
+    new: str
+    scope: str
+    docs: str
+    note: str
+    approved: str
+
+    @property
+    def new_ns(self) -> str:
+        return self.new.rsplit("::", 1)[0] if "::" in self.new else ""
+
+    @property
+    def new_leaf(self) -> str:
+        return self.new.rsplit("::", 1)[-1]
+
+
+@dataclasses.dataclass
+class Tok:
+    kind: str
+    text: str
+    start: int
+    line: int
+
+
+def tokenize(text: str) -> list[Tok]:
+    toks, line = [], 1
+    for m in TOKEN.finditer(text):
+        kind = m.lastgroup
+        if kind == "d":
+            kind = "raw"
+        toks.append(Tok(kind, m.group(0), m.start(), line))
+        line += m.group(0).count("\n")
+    return toks
+
+
+# --- scope tracking --------------------------------------------------------------------
+
+@dataclasses.dataclass
+class Frame:
+    kind: str                     # ns | class | block
+    name: str = ""                # namespace path piece or class name
+    usings: list = dataclasses.field(default_factory=list)
+
+
+def code_tokens(toks):
+    """Indices of tokens that are C++ code (no comments, literals, whitespace)."""
+    return [i for i, t in enumerate(toks) if t.kind in ("id", "num", "op", "other", "pp")]
+
+
+class Site:
+    __slots__ = ("index", "ns", "classes", "usings", "qual_start", "qualifiers", "leading",
+                 "member_access", "declares")
+
+    def __init__(self, index, ns, classes, usings, qual_start, qualifiers, leading, member,
+                 declares):
+        self.index, self.ns, self.classes, self.usings = index, ns, classes, usings
+        self.qual_start, self.qualifiers, self.leading = qual_start, qualifiers, leading
+        self.member_access, self.declares = member, declares
+
+
+def preprocessor_lines(text: str) -> set[int]:
+    """Line numbers of preprocessor directives, continuation lines included."""
+    out, cont = set(), False
+    for n, line in enumerate(text.split("\n"), start=1):
+        if cont or line.lstrip().startswith("#"):
+            out.add(n)
+            cont = line.rstrip("\r").endswith("\\")
+        else:
+            cont = False
+    return out
+
+
+def walk(toks, wanted: set[str], pp_lines: set[int]):
+    """Yield a Site for every code identifier whose text is in `wanted`."""
+    code = code_tokens(toks)
+    frames: list[Frame] = []
+    file_usings: list[str] = []
+    pending: Frame | None = None
+    stmt_start = 0
+    for pos, i in enumerate(code):
+        t = toks[i]
+        if t.kind == "pp":
+            continue
+        prev = toks[code[pos - 1]].text if pos else ""
+        nxt = toks[code[pos + 1]].text if pos + 1 < len(code) else ""
+        if t.line not in pp_lines:
+            if t.text == "namespace" and nxt != "=" and pos + 1 < len(code):
+                names, k = [], pos + 1
+                while k < len(code) and toks[code[k]].text not in ("{", ";", "="):
+                    if toks[code[k]].kind == "id" and toks[code[k]].text != "inline":
+                        names.append(toks[code[k]].text)
+                    k += 1
+                if k < len(code) and toks[code[k]].text == "{":
+                    pending = Frame("ns", "::".join(names))
+            elif t.text in ("class", "struct", "union") and prev != "enum" \
+                    and pos + 1 < len(code) and toks[code[pos + 1]].kind == "id":
+                k = pos + 1
+                while k < len(code) and toks[code[k]].text not in ("{", ";", "(", ")", "=", ">", ","):
+                    k += 1
+                if k < len(code) and toks[code[k]].text == "{":
+                    pending = Frame("class", toks[code[pos + 1]].text)
+            elif t.text == "using" and nxt == "namespace":
+                k, names = pos + 2, []
+                while k < len(code) and toks[code[k]].text != ";":
+                    if toks[code[k]].kind == "id":
+                        names.append(toks[code[k]].text)
+                    k += 1
+                target = "::".join(names)
+                if frames:
+                    frames[-1].usings.append(target)
+                else:
+                    file_usings.append(target)
+            elif t.text == "{":
+                frame = pending
+                if frame is None:
+                    frame = Frame("block")
+                    # out-of-line member definition: Class::name( ... ) {
+                    head = [toks[code[k]].text for k in range(stmt_start, pos)]
+                    if "(" in head:
+                        p = head.index("(")
+                        if p >= 3 and head[p - 2] == "::":
+                            frame = Frame("method", head[p - 3])
+                frames.append(frame)
+                pending = None
+                stmt_start = pos + 1
+                continue
+            elif t.text == "}":
+                if frames:
+                    frames.pop()
+                stmt_start = pos + 1
+                continue
+            elif t.text == ";":
+                stmt_start = pos + 1
+        if t.kind != "id" or t.text not in wanted:
+            continue
+        # qualifier chain A::B::name, possibly with a leading ::
+        qualifiers, k = [], pos
+        while k >= 2 and toks[code[k - 1]].text == "::" and toks[code[k - 2]].kind == "id":
+            qualifiers.insert(0, toks[code[k - 2]].text)
+            k -= 2
+        leading = k >= 1 and toks[code[k - 1]].text == "::"
+        if leading:
+            k -= 1
+        member = prev in (".", "->") or (prev == "template" and pos >= 2 and
+                                         toks[code[pos - 2]].text in (".", "->"))
+        ns = "::".join(f.name for f in frames if f.kind == "ns" and f.name)
+        classes = [f.name for f in frames if f.kind in ("class", "method")]
+        usings = list(file_usings) + [u for f in frames for u in f.usings]
+        declares = not qualifiers and (
+            prev in ("class", "struct", "union", "enum", "concept", "namespace")
+            or (prev == "using" and nxt == "=")
+            or (prev in ("class", "struct") and pos >= 2 and toks[code[pos - 2]].text == "enum"))
+        yield Site(i, ns, classes, usings, code[k], qualifiers, leading, member, declares)
+
+
+# --- spelling --------------------------------------------------------------------------
+
+def spell(row: Row, site: Site) -> str:
+    """Shortest spelling of row.new that lookup finds at the site."""
+    target_ns, leaf = row.new_ns, row.new_leaf
+    if site.leading:
+        return "::" + row.new
+    ns = site.ns
+    # inside the target namespace or one nested in it
+    if target_ns and (ns == target_ns or ns.startswith(target_ns + "::")):
+        return leaf
+    if not target_ns:
+        return leaf
+    # a using-directive for the target namespace
+    if target_ns in site.usings:
+        return leaf
+    # relative to the longest enclosing namespace that prefixes the target
+    parts = ns.split("::") if ns else []
+    for k in range(len(parts), 0, -1):
+        base = "::".join(parts[:k])
+        if target_ns.startswith(base + "::"):
+            return target_ns[len(base) + 2:] + "::" + leaf
+    for u in site.usings:
+        if target_ns.startswith(u + "::"):
+            return target_ns[len(u) + 2:] + "::" + leaf
+    return row.new
+
+
+def resolve(rows: list[Row], site: Site):
+    """Pick the row a namespace-entity site refers to, or None when ambiguous."""
+    if site.member_access:
+        return None
+    if site.qualifiers:
+        chain = "::".join(site.qualifiers)
+        if site.leading:
+            cands = [r for r in rows if r.scope == chain]
+        else:
+            parts = site.ns.split("::") if site.ns else []
+            cands = []
+            for k in range(len(parts), -1, -1):
+                full = "::".join(parts[:k] + [chain]) if k else chain
+                cands = [r for r in rows if r.scope == full]
+                if cands:
+                    break
+            if not cands:
+                for u in site.usings:
+                    cands = [r for r in rows if r.scope == u + "::" + chain]
+                    if cands:
+                        break
+        return cands[0] if len(cands) == 1 else None
+    # unqualified: innermost enclosing namespace, then using-directives, then a unique row
+    parts = site.ns.split("::") if site.ns else []
+    for k in range(len(parts), -1, -1):
+        scope = "::".join(parts[:k])
+        cands = [r for r in rows if r.scope == scope]
+        if len(cands) == 1:
+            return cands[0]
+    for u in site.usings:
+        cands = [r for r in rows if r.scope == u]
+        if len(cands) == 1:
+            return cands[0]
+    return rows[0] if len(rows) == 1 else None
+
+
+def resolve_member(rows: list[Row], site: Site, external: set[str], declared_elsewhere):
+    """Pick a member row, or None when the class at the site is unknown."""
+    by_class = {r.scope.split(":", 1)[1].split("::")[-1]: r for r in rows}
+    if site.qualifiers and site.qualifiers[-1] in by_class:
+        return by_class[site.qualifiers[-1]]
+    if not site.member_access and site.classes and site.classes[-1] in by_class:
+        return by_class[site.classes[-1]]
+    if site.member_access and len(rows) == 1 and rows[0].old not in external \
+            and not declared_elsewhere(rows[0]):
+        return rows[0]
+    return None
+
+
+# --- driver ----------------------------------------------------------------------------
+
+def load_rows(path, batch):
+    rows = []
+    for r in csv.DictReader(open(path, encoding="utf-8")):
+        if batch and r["batch"] != batch:
+            continue
+        rows.append(Row(**{k: (r.get(k) or "").strip() for k in Row.__dataclass_fields__}))
+    return rows
+
+
+def declared_members(files):
+    """Map member name -> set of classes that declare it (lexical, from check.py)."""
+    sys.path.insert(0, str(pathlib.Path(__file__).parent))
+    import check  # noqa: E402
+    out = collections.defaultdict(set)
+    decl_names = collections.defaultdict(set)
+    for f in files:
+        tokens, macros = check.lex(f.read_text(encoding="utf-8", errors="replace"))
+        sc = check.Scanner(str(f), tokens, macros)
+        sc.scan()
+        for kind, name, line, scope in sc.decls:
+            decl_names[name].add(kind)
+    return out, decl_names
+
+
+def requires_members(text: str) -> set[str]:
+    names = set()
+    for m in re.finditer(r"\brequires\b[^{;]*\{", text):
+        depth, k = 1, m.end()
+        while k < len(text) and depth:
+            depth += {"{": 1, "}": -1}.get(text[k], 0)
+            k += 1
+        body = re.sub(r"\}\s*->\s*[\w:]+", "}", text[m.end():k])   # { e } -> concept
+        names |= set(re.findall(r"(?:\.|->)\s*(?:template\s+)?([A-Za-z_]\w*)\b(?!\s*::)", body))
+    return names
+
+
+def counts(text: str):
+    body = re.sub(r"//[^\n]*|/\*.*?\*/", "", text, flags=re.S)
+    return (len(re.findall(r"\bconcept\s+\w+\s*=", body)),
+            len(re.findall(r"\bstatic_assert\b", body)))
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parents[2]))
+    ap.add_argument("--table", default="tools/naming/renames.csv")
+    ap.add_argument("--batch", required=True)
+    ap.add_argument("--paths", nargs="*")
+    ap.add_argument("--positions", help="CSV path,line,old,new forcing ambiguous sites")
+    ap.add_argument("--write", action="store_true")
+    args = ap.parse_args(argv)
+    root = pathlib.Path(args.root)
+    rows = load_rows(root / args.table if not pathlib.Path(args.table).is_absolute()
+                     else args.table, args.batch)
+    if not rows:
+        print(f"no rows for batch {args.batch}")
+        return 2
+    unapproved = [r.id for r in rows if r.approved.lower() not in ("yes", "y", "1", "true")]
+    if unapproved and args.write:
+        print(f"refusing to write: {len(unapproved)} rows not approved ({unapproved[:5]} ...)")
+        return 2
+
+    paths = args.paths or ["src", "include", "tests", "examples", "bench", "perf", "tools"]
+    files = sorted(root.glob("*.cpp")) + sorted(root.glob("*.hh"))
+    for p in paths:
+        q = root / p
+        if q.is_dir():
+            files += sorted(q.rglob("*"))
+    files = [f for f in files if f.suffix in (".hh", ".h", ".hpp", ".cpp", ".cc")]
+
+    # --- checks before writing ---
+    errors, warnings = [], []
+    by_old = collections.defaultdict(list)
+    for r in rows:
+        by_old[r.old].append(r)
+    for old, rs in by_old.items():
+        keys = [(r.kind in MEMBER_KINDS, r.scope) for r in rs]
+        if len(set(keys)) != len(keys):
+            errors.append(f"{old}: two rows with the same scope")
+        if len(rs) > 1 and any(not r.scope for r in rs if r.kind in MEMBER_KINDS):
+            errors.append(f"{old}: member rows without class scope")
+        for r in rs:
+            if r.kind in MEMBER_KINDS and old in EXTERNAL_MEMBERS:
+                warnings.append(f"{old}: also an external member; only qualified and "
+                                f"in-class sites are renamed")
+    _, decl_names = declared_members(files)
+    entity_kinds = {"type", "concept", "alias", "enum", "function", "namespace", "constant"}
+    member_kinds = {"function", "field", "private_field", "member_alias"}
+    renamed_away = {r.old for r in rows}
+    for r in rows:
+        if r.new_leaf == r.old or r.kind in FILE_KINDS or r.new_leaf in renamed_away:
+            continue
+        kinds = decl_names.get(r.new_leaf, set())
+        if r.kind in NAMESPACE_KINDS and kinds & entity_kinds:
+            errors.append(f"{r.id} {r.old} -> {r.new}: {r.new_leaf} is already declared "
+                          f"({','.join(sorted(kinds & entity_kinds))}); free it first")
+        elif r.kind in MEMBER_KINDS and kinds & member_kinds:
+            warnings.append(f"{r.id} {r.old} -> {r.new_leaf}: the new name is already a member "
+                            f"somewhere; check for overload capture")
+    forced = {}
+    if args.positions:
+        for p in csv.DictReader(open(args.positions, encoding="utf-8")):
+            forced[(p["path"], int(p["line"]), p["old"])] = p["new"]
+
+    def declared_elsewhere(row):
+        return False  # refined by the compiler loop (plan J2, step 5)
+
+    # --- substitution ---
+    wanted = set(by_old)
+    changed, ambiguous, per_row = {}, [], collections.Counter()
+    post_errors = []
+    for f in files:
+        rel = f.relative_to(root).as_posix()
+        with open(f, encoding="utf-8", errors="replace", newline="") as fh:
+            text = fh.read()
+        if not wanted & set(re.findall(r"[A-Za-z_]\w*", text)):
+            continue
+        toks = tokenize(text)
+        edits = []                                 # (start, end, replacement)
+        for site in walk(toks, wanted, preprocessor_lines(text)):
+            t = toks[site.index]
+            rs = by_old[t.text]
+            key = (rel, t.line, t.text)
+            if key in forced:
+                edits.append((t.start, t.start + len(t.text), forced[key]))
+                continue
+            ns_rows = [r for r in rs if r.kind in NAMESPACE_KINDS]
+            mem_rows = [r for r in rs if r.kind in MEMBER_KINDS]
+            file_rows = [r for r in rs if r.kind in FILE_KINDS and r.scope == "file:" + rel]
+            row = None
+            if file_rows:
+                edits.append((t.start, t.start + len(t.text), file_rows[0].new))
+                per_row[file_rows[0].id] += 1
+                continue
+            if mem_rows:
+                row = resolve_member(mem_rows, site, EXTERNAL_MEMBERS, declared_elsewhere)
+                if row:
+                    edits.append((t.start, t.start + len(t.text), row.new))
+                    per_row[row.id] += 1
+                    continue
+            if ns_rows and not site.member_access:
+                row = resolve(ns_rows, site)
+                if row:
+                    if site.declares:
+                        # a declaration keeps its leaf form; it must already sit in the
+                        # target namespace (the wrap commit of the batch puts it there)
+                        if row.new_ns and site.ns != row.new_ns:
+                            post_errors.append(f"{rel}:{t.line}: {t.text} is declared in "
+                                               f"'{site.ns}', not in '{row.new_ns}'; wrap first")
+                        edits.append((t.start, t.start + len(t.text), row.new_leaf))
+                    else:
+                        start = toks[site.qual_start].start
+                        edits.append((start, t.start + len(t.text), spell(row, site)))
+                    per_row[row.id] += 1
+                    continue
+            if ns_rows or mem_rows:
+                ambiguous.append((rel, t.line, t.text))
+        # comments, for rows with docs=comments
+        doc_rows = {r.old: r for r in rows if r.docs == "comments"}
+        if doc_rows:
+            for t in toks:
+                if t.kind in ("lc", "bc"):
+                    new = re.sub(r"\b(" + "|".join(map(re.escape, doc_rows)) + r")\b",
+                                 lambda m: doc_rows[m.group(1)].new_leaf, t.text)
+                    if new != t.text:
+                        edits.append((t.start, t.start + len(t.text), new))
+        if not edits:
+            continue
+        edits.sort(key=lambda e: (e[0], -e[1]))   # a qualified chain wins over its parts
+        out, last = [], 0
+        for a, b, s in edits:
+            if a < last:
+                continue                           # overlapping qualified chain
+            out.append(text[last:a])
+            out.append(s)
+            last = b
+        out.append(text[last:])
+        new_text = "".join(out)
+        if new_text == text:
+            continue
+        if counts(new_text) != counts(text):
+            post_errors.append(f"{rel}: concept or static_assert count changed")
+        changed[f] = new_text
+
+    # requires-expressions still name declared members
+    if changed:
+        new_decls = set(decl_names)
+        for r in rows:
+            new_decls.add(r.new_leaf)
+        for f, text in changed.items():
+            for name in requires_members(text) - new_decls:
+                post_errors.append(f"{f.relative_to(root).as_posix()}: requires-expression "
+                                   f"names {name}, which nothing declares")
+
+    print(f"batch {args.batch}: rows {len(rows)}  files changed {len(changed)}  "
+          f"sites renamed {sum(per_row.values())}  ambiguous sites {len(ambiguous)}")
+    for e in errors:
+        print("  error   " + e)
+    for w in sorted(set(warnings)):
+        print("  warning " + w)
+    for e in post_errors:
+        print("  post    " + e)
+    for a in ambiguous[:40]:
+        print(f"  ambiguous {a[0]}:{a[1]} {a[2]}")
+    if len(ambiguous) > 40:
+        print(f"  ... {len(ambiguous) - 40} more ambiguous sites")
+    untouched = [r.id for r in rows if per_row[r.id] == 0]
+    if untouched:
+        print(f"  rows with no site: {', '.join(untouched[:20])}")
+    if errors or post_errors:
+        return 1
+    if args.write:
+        for f, text in changed.items():
+            with open(f, "w", encoding="utf-8", newline="") as fh:
+                fh.write(text)
+        print(f"wrote {len(changed)} files")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

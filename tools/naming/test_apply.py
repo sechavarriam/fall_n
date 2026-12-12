@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Self-test of tools/naming/apply.py on a small tree written to a temporary directory.
+
+Run: py -3.12 tools/naming/test_apply.py   (exit 0 when every expectation holds)
+"""
+import pathlib
+import subprocess
+import sys
+import tempfile
+
+HERE = pathlib.Path(__file__).resolve().parent
+FILES = {
+    "src/Tensor.hh": """#pragma once
+#include "Model.hh"
+// Tensor2 is a symmetric tensor
+namespace fall_n::math {
+struct Tensor2 { double v; };
+inline double trace(const Tensor2& t) { return t.v; }
+}
+""",
+    "src/Model.hh": """#pragma once
+namespace fall_n {
+class Model {
+public:
+    int get_domain() const { return 1; }
+    int twice() const { return 2 * get_domain(); }
+    int thrice() const;
+};
+inline int Model::thrice() const { return 3 * get_domain(); }
+namespace elem {
+inline double size_of(const Tensor2& t) { return t.v; }
+}
+}
+static const char* label = "Tensor2 get_domain";
+""",
+    "src/use.cpp": """#include "Tensor.hh"
+Tensor2 global_t{1.0};
+int f(fall_n::Model& m) { return m.get_domain(); }
+namespace other { using namespace fall_n; Tensor2 g{2.0}; }
+""",
+    "tools/naming/renames.csv": """id,batch,kind,old,new,scope,docs,note,approved
+1,W,type,Tensor2,fall_n::math::Tensor2,,code,,yes
+2,I,type,Tensor2,fall_n::math::Tensor,fall_n::math,comments,,yes
+3,I,member,get_domain,domain,class:Model,code,,yes
+4,X,type,Model,fall_n::Tensor,fall_n,code,,yes
+""",
+}
+EXPECT = {
+    "W": {
+        "src/Model.hh": ["inline double size_of(const math::Tensor2& t)"],
+        "src/use.cpp": ["fall_n::math::Tensor2 global_t{1.0};",
+                        "using namespace fall_n; math::Tensor2 g{2.0};"],
+        "src/Tensor.hh": ["struct Tensor2 { double v; };", "// Tensor2 is a symmetric"],
+    },
+    "I": {
+        "src/Model.hh": ["int domain() const { return 1; }", "return 2 * domain();",
+                         "return 3 * domain();", "const math::Tensor& t",
+                         '"Tensor2 get_domain"'],
+        "src/use.cpp": ["fall_n::math::Tensor global_t", "return m.domain();",
+                        "math::Tensor g{2.0}"],
+        "src/Tensor.hh": ["struct Tensor { double v; };", "// Tensor is a symmetric",
+                          "trace(const Tensor& t)"],
+    },
+}
+
+
+def run(root, batch, write=True):
+    cmd = [sys.executable, str(HERE / "apply.py"), "--root", str(root), "--batch", batch]
+    if write:
+        cmd.append("--write")
+    return subprocess.run(cmd, capture_output=True, text=True)
+
+
+def main():
+    failures = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp)
+        for rel, text in FILES.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text, encoding="utf-8", newline="\n")
+        for batch in ("W", "I"):
+            p = run(root, batch)
+            if p.returncode != 0:
+                print(f"batch {batch} failed:\n{p.stdout}{p.stderr}")
+                return 1
+            for rel, needles in EXPECT[batch].items():
+                text = (root / rel).read_text(encoding="utf-8")
+                for n in needles:
+                    if n not in text:
+                        print(f"batch {batch}: {rel} lacks {n!r}")
+                        failures += 1
+        # a new name that is already declared stops the batch before writing
+        p = run(root, "X")
+        if p.returncode == 0 or "already declared" not in p.stdout:
+            print("batch X: expected a refusal for an occupied name\n" + p.stdout)
+            failures += 1
+    print("ok" if not failures else f"{failures} failures")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
