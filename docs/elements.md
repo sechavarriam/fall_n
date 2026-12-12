@@ -46,11 +46,16 @@ rotary inertia); the lumped option uses row-sum, not HRZ.
 :::
 
 :::{note}
-**MITC shell drilling penalty.** `MITCShellElement` applies a small penalty
-(`drill_penalty_factor_ = 1e-3`) on the drilling rotation $\theta_3$. This is a
-numerical stabilization holding the in-plane rotation near zero — flat-facet
-shell elements have no physical drilling stiffness — not a material property.
-Expect it to influence the tangent conditioning, not the physical response.
+**MITC shell drilling penalty.** `MITCShellElement` and `ShellElement` apply a
+small penalty spring on the drilling rotation $\theta_3$ of every node. Its
+stiffness is `drill_penalty_factor_ = 1e-3` times the largest diagonal entry of
+the element's reference elastic stiffness, fixed at construction, and the same
+spring enters `K()`, the tangent and the internal force. It is a numerical
+stabilization and not a material property, since flat-facet shell elements have
+no physical drilling stiffness. With small-rotation kinematics it acts on the
+nodal drilling rotation itself, so at nodes shared with beams or columns it adds
+a small rotational restraint about the shell normal. The corotational kinematics
+measures $\theta_3$ from the in-plane rotation of the element frame.
 :::
 
 ```{todo}

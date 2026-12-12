@@ -288,8 +288,10 @@ struct Corotational {
             // Subtract element rigid rotation about z (drilling direction)
             // The element rotation is captured by the difference R_current vs R_ref
             Eigen::Matrix3d dR = R_current * R_ref.transpose();
-            // Extract rotation angle about local z from dR
-            double elem_rot_z = std::atan2(dR(1,0), dR(0,0));
+            // Extract rotation angle about local z from dR.  The frames map
+            // global to local components, so a rotation Q of the element by
+            // +α about its normal gives dR = Q_locᵀ and dR(0,1) = sin α.
+            double elem_rot_z = std::atan2(dR(0,1), dR(0,0));
             theta_local[2] -= elem_rot_z;
 
             u_local[I*6 + 3] = theta_local[0];

@@ -1,5 +1,6 @@
 // Tests for the MITC4, MITC9 and MITC16 shells and their corotational variants: stiffness, forces and mass.
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <optional>
@@ -527,4 +528,155 @@ TEST_CASE("MITC16 rigid rotations about in-plane axes are force-free on a distor
 TEST_CASE("plain shell rigid rotations about in-plane axes are force-free on a distorted tilted element") {
     check_in_plane_rigid_rotations<
         DistortedTiltedShellFixture<2, ShellElement<MindlinReissnerShell3D>>>();
+}
+
+
+namespace {
+
+// Deterministic element state with every component non-zero: translations of
+// order u_amp and rotations of order r_amp.
+Eigen::VectorXd mixed_state(Eigen::Index n, double u_amp, double r_amp) {
+    Eigen::VectorXd u(n);
+    for (Eigen::Index i = 0; i < n; ++i) {
+        const double amp = (i % 6 < 3) ? u_amp : r_amp;
+        u[i] = amp * std::sin(1.7 * static_cast<double>(i) + 0.3);
+    }
+    return u;
+}
+
+// Rotation vectors along the element normal and no translation: a pure
+// drilling state, which the membrane, bending and shear strains do not see.
+template <typename ShellElem>
+Eigen::VectorXd drilling_state(const ShellElem& elem, Eigen::Index n, double amp) {
+    const Eigen::Vector3d e3 = elem.rotation_matrix().row(2).transpose();
+    Eigen::VectorXd u = Eigen::VectorXd::Zero(n);
+    for (Eigen::Index I = 0; 6 * I < n; ++I)
+        u.segment<3>(6 * I + 3) = amp * (1.0 + 0.25 * static_cast<double>(I)) * e3;
+    return u;
+}
+
+// For a linear material the internal force of a small-rotation shell is K u,
+// the drilling penalty included.
+template <typename Fixture>
+void check_internal_force_is_K_u() {
+    Fixture fix;
+    auto elem = fix.make_element();
+    const Eigen::MatrixXd K = elem.K();
+    const Eigen::Index n = K.rows();
+
+    auto check = [&](const char* label, const Eigen::VectorXd& u) {
+        const Eigen::VectorXd f_K   = K * u;
+        const Eigen::VectorXd f_int = elem.compute_internal_force_vector(u);
+        const double rel = (f_K - f_int).norm() / f_K.norm();
+        INFO(label << ": ||K u - f_int|| / ||K u|| = " << rel);
+        CHECK(rel < 1e-10);
+    };
+    check("mixed state", mixed_state(n, 1.0e-4, 1.0e-3));
+    check("drilling state", drilling_state(elem, n, 1.0e-3));
+}
+
+// Corotational shells: central difference of the internal force along every
+// rotational DOF at a small non-zero state.  The frame follows the
+// translations only, so for a linear material the internal force is linear in
+// the nodal rotations and the rotational columns of the tangent must equal the
+// difference quotient.  The translational columns also carry the rotation of
+// the frame, which the corotational tangent approximates; they are not checked.
+template <typename Fixture>
+void check_corotational_rotation_columns() {
+    Fixture fix;
+    auto elem = fix.make_element();
+    const auto n = static_cast<Eigen::Index>(6 * Fixture::n);
+    const Eigen::VectorXd u0 = mixed_state(n, 1.0e-4, 1.0e-3);
+
+    const Eigen::MatrixXd K_t = elem.compute_tangent_stiffness_matrix(u0);
+
+    constexpr double h = 1.0e-6;
+    double worst = 0.0;
+    for (Eigen::Index j = 0; j < n; ++j) {
+        if (j % 6 < 3) continue;
+        Eigen::VectorXd u_plus  = u0;
+        Eigen::VectorXd u_minus = u0;
+        u_plus[j]  += h;
+        u_minus[j] -= h;
+        const Eigen::VectorXd f_plus  = elem.compute_internal_force_vector(u_plus);
+        const Eigen::VectorXd f_minus = elem.compute_internal_force_vector(u_minus);
+        const Eigen::VectorXd fd = (f_plus - f_minus) / (2.0 * h);
+        worst = std::max(worst, (K_t.col(j) - fd).norm() / K_t.col(j).norm());
+    }
+    INFO("max over rotational DOFs of |K_t e_j - FD_j| / |K_t e_j| = " << worst);
+    CHECK(worst < 1e-6);
+}
+
+// A rigid rotation about the element normal deforms nothing: the drilling
+// rotation of every node equals the in-plane rotation of the corotated frame.
+template <typename Fixture>
+void check_corotational_rigid_rotation_about_normal() {
+    Fixture fix;
+    auto elem = fix.make_element();
+    const Eigen::Vector3d normal = tilt_rotation().col(2);
+    const double alpha = 0.05;
+    const Eigen::Matrix3d Q = Eigen::AngleAxisd(alpha, normal).toRotationMatrix();
+
+    const auto n = static_cast<Eigen::Index>(6 * Fixture::n);
+    Eigen::VectorXd u = Eigen::VectorXd::Zero(n);
+    for (std::size_t I = 0; I < Fixture::n; ++I) {
+        const auto c = distorted_tilted_coords<Fixture::order>(I);
+        const Eigen::Vector3d X(c[0], c[1], c[2]);
+        const auto off = static_cast<Eigen::Index>(6 * I);
+        u.segment<3>(off)     = Q * X - X;
+        u.segment<3>(off + 3) = alpha * normal;
+    }
+
+    const Eigen::VectorXd f = elem.compute_internal_force_vector(u);
+    const Eigen::MatrixXd K = elem.K();
+    const double r = f.norm() / (K.norm() * u.norm());
+    INFO("|f| / (|K| |u|) under a rigid rotation about the normal = " << r);
+    CHECK(r <= 1e-12);
+}
+
+} // anonymous namespace
+
+
+TEST_CASE("MITC4 internal force equals K u with drilling rotations on a distorted tilted element") {
+    check_internal_force_is_K_u<DistortedTiltedShellFixture<2, MITC4Shell<>>>();
+}
+
+TEST_CASE("MITC9 internal force equals K u with drilling rotations on a distorted tilted element") {
+    check_internal_force_is_K_u<DistortedTiltedShellFixture<3, MITC9Shell<>>>();
+}
+
+TEST_CASE("MITC16 internal force equals K u with drilling rotations on a distorted tilted element") {
+    check_internal_force_is_K_u<DistortedTiltedShellFixture<4, MITC16Shell<>>>();
+}
+
+TEST_CASE("plain shell internal force equals K u with drilling rotations on a distorted tilted element") {
+    check_internal_force_is_K_u<
+        DistortedTiltedShellFixture<2, ShellElement<MindlinReissnerShell3D>>>();
+}
+
+TEST_CASE("corotational MITC4 tangent matches the internal force along the rotations") {
+    check_corotational_rotation_columns<DistortedTiltedShellFixture<2, CorotationalMITC4Shell<>>>();
+}
+
+TEST_CASE("corotational MITC9 tangent matches the internal force along the rotations") {
+    check_corotational_rotation_columns<DistortedTiltedShellFixture<3, CorotationalMITC9Shell<>>>();
+}
+
+TEST_CASE("corotational MITC16 tangent matches the internal force along the rotations") {
+    check_corotational_rotation_columns<DistortedTiltedShellFixture<4, CorotationalMITC16Shell<>>>();
+}
+
+TEST_CASE("corotational MITC4 rigid rotation about the normal is force-free on a distorted tilted element") {
+    check_corotational_rigid_rotation_about_normal<
+        DistortedTiltedShellFixture<2, CorotationalMITC4Shell<>>>();
+}
+
+TEST_CASE("corotational MITC9 rigid rotation about the normal is force-free on a distorted tilted element") {
+    check_corotational_rigid_rotation_about_normal<
+        DistortedTiltedShellFixture<3, CorotationalMITC9Shell<>>>();
+}
+
+TEST_CASE("corotational MITC16 rigid rotation about the normal is force-free on a distorted tilted element") {
+    check_corotational_rigid_rotation_about_normal<
+        DistortedTiltedShellFixture<4, CorotationalMITC16Shell<>>>();
 }

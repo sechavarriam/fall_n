@@ -75,6 +75,11 @@ private:
     // Drilling DOF penalty factor (fraction of membrane stiffness)
     static constexpr double drill_penalty_factor_ = 1.0e-3;
 
+    // Drilling penalty stiffness, fixed at construction from the reference
+    // elastic stiffness.  Being a constant linear spring on θ₃_local, the same
+    // value enters K(), the tangent and the internal force.
+    double k_drill_{0.0};
+
     // ── DOF index cache ─────────────────────────────────────────────────
 
     mutable std::vector<PetscInt> dof_indices_;
@@ -380,18 +385,44 @@ private:
     // ========================= Drilling DOF stabilization ====================
 
     // Small penalty stiffness for the drilling DOF θ₃ at each node.
-    // K_drill(θ₃_I, θ₃_I) += α · max(diag(K_local)) per node
-    void add_drilling_penalty(KMatrixT& K_loc) const {
+    // K_drill(θ₃_I, θ₃_I) += α · max(diag(K_local)) per node, with K_local the
+    // elastic stiffness in the reference frame (sections at zero strain).
+    void set_drilling_stiffness() {
+        KMatrixT K_loc = KMatrixT::Zero();
+        const auto ngp = geometry_->num_integration_points();
+
+        for (std::size_t gp = 0; gp < ngp; ++gp) {
+            auto xi_view = geometry_->reference_integration_point(gp);
+            const double w  = geometry_->weight(gp);
+            const double dm = geometry_->differential_measure(xi_view);
+
+            auto B_gp = B_local(xi_view[0], xi_view[1]);
+            auto C    = sections_[gp].C();
+
+            K_loc += w * dm * (B_gp.transpose() * C * B_gp);
+        }
+
         // Find max diagonal entry as reference stiffness
         double k_ref = 0.0;
         for (std::size_t i = 0; i < total_dofs; ++i)
             k_ref = std::max(k_ref, std::abs(K_loc(i, i)));
 
-        const double k_drill = drill_penalty_factor_ * k_ref;
+        k_drill_ = drill_penalty_factor_ * k_ref;
+    }
 
+    void add_drilling_penalty(KMatrixT& K_loc) const {
         for (std::size_t nd = 0; nd < n_nodes; ++nd) {
             const auto idx = nd * dofs_per_node + 5; // θ₃_local is DOF index 5
-            K_loc(idx, idx) += k_drill;
+            K_loc(idx, idx) += k_drill_;
+        }
+    }
+
+    // Internal force of the drilling spring: f(θ₃_I) = k_drill · θ₃_I.
+    void add_drilling_force(Eigen::Vector<double, total_dofs>& f_loc,
+                            const Eigen::Vector<double, total_dofs>& u_loc) const {
+        for (std::size_t nd = 0; nd < n_nodes; ++nd) {
+            const auto idx = nd * dofs_per_node + 5; // θ₃_local is DOF index 5
+            f_loc[idx] += k_drill_ * u_loc[idx];
         }
     }
 
@@ -554,6 +585,8 @@ public:
             f_loc += w * dm * (B_gp.transpose() * sigma.components());
         }
 
+        add_drilling_force(f_loc, u_loc);
+
         return (T.transpose() * f_loc).eval();
     }
 
@@ -609,6 +642,8 @@ public:
             auto sigma = sections_[gp].compute_response(strain);
             f_loc += w * dm * (B_gp.transpose() * sigma.components());
         }
+
+        add_drilling_force(f_loc, u_loc);
 
         Eigen::Vector<double, total_dofs> f_glob = T.transpose() * f_loc;
 
@@ -695,6 +730,7 @@ public:
         }
 
         compute_frame();
+        set_drilling_stiffness();
     }
 
     ~ShellElement() = default;
