@@ -141,6 +141,5 @@ arc-length continuation without corrupting the material history.
 
 ```{todo}
 Add a mesh-import page (Gmsh preconditions) and a post-processing page (nodal
-vs Gauss-point invariant fields, projection strategies) — see the maintainer
-audit catalog in AUDITORIA_EJECUCION.md, Bucket C.
+vs Gauss-point invariant fields, projection strategies).
 ```

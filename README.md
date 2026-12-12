@@ -8,6 +8,10 @@ project at the Universidad Nacional de Colombia.
 > **Status.** Research code under active development, pre-1.0. The public
 > surface is stabilising module by module; expect breaking changes until a
 > tagged release. See [Roadmap](#roadmap).
+>
+> **History.** The public history was rewritten on 11 December 2026, before
+> the first release. [docs/history.md](docs/history.md) lists what changed and
+> maps the old commit identifiers to the new ones.
 
 ## Highlights
 
@@ -158,20 +162,11 @@ always fall back to the documented defaults.
 
 ## Documentation
 
-The project keeps three distinct kinds of written record; do not confuse
-them:
-
-- **Development log / research bitácora** (`doc/`, LaTeX). A chronological
-  account of the theory, formulations, and validation campaigns behind the
-  implementation. It is a *record of how the code came to be*, not a usage
-  manual, and tracks the doctoral research.
-- **Changelog** ([CHANGELOG.md](CHANGELOG.md)). The internal, near-commit
-  history of architectural and validation milestones that previously lived
-  in this README.
-- **User & developer documentation** (`docs/`). Task-oriented documentation
-  of *how to use and extend the library* — currently limited to the
-  `KOBATHE_*` reference. A proper user-documentation site is planned; see
-  [Roadmap](#roadmap).
+User and developer documentation lives in `docs/` and builds with Sphinx. It
+covers how to use and extend the library. The LaTeX development log that
+accompanied the doctoral research is kept in the author's archive.
+[docs/history.md](docs/history.md) explains how the public history was
+rewritten before the first release.
 
 ## Roadmap
 

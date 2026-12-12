@@ -16,13 +16,9 @@ stabilising module by module; expect breaking changes until a tagged release.
 
 This is the **user and developer documentation**: how to build the library,
 how to assemble a model, how the abstractions fit together, and how to extend
-them. The project keeps two other written records that are *not* this site:
-
-- **Development log / research bitácora** (`doc/`, LaTeX) — a chronological
-  account of the theory, formulations and validation campaigns behind the
-  implementation. It records *how the code came to be*; it is not a manual.
-- **Changelog** (`CHANGELOG.md`) — near-commit history of architectural and
-  validation milestones.
+them. The LaTeX development log that accompanied the doctoral research is not
+part of this site and is kept in the author's archive. {doc}`history` explains
+how the public history was rewritten before the first release.
 
 ## Where to start
 
@@ -105,4 +101,5 @@ testing/index
 api
 bibliography
 contributing
+history
 ```

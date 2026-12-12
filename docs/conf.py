@@ -1,10 +1,6 @@
 """Sphinx configuration for the fall_n user & developer documentation.
 
-This site documents *how to use and extend* the library. It is deliberately
-distinct from the two other written records of the project:
-
-* the LaTeX development log / research bitácora under ``doc/``, and
-* ``CHANGELOG.md`` at the repository root.
+This site documents *how to use and extend* the library.
 
 Build:
     py -3 -m pip install -r docs/requirements.txt
@@ -50,10 +46,6 @@ master_doc = "index"
 exclude_patterns = ["_build", "_doxygen", "Thumbs.db", ".DS_Store"]
 language = "en"
 
-# Keep the strategy note out of the published site: it is a decision record,
-# not user documentation.
-exclude_patterns.append("DOCUMENTATION_STRATEGY.md")
-
 todo_include_todos = True
 
 # -- MyST (Markdown) ---------------------------------------------------------
@@ -93,7 +85,7 @@ html_title = f"fall_n {version}"
 html_static_path = ["_static"] if (DOCS_DIR / "_static").exists() else []
 html_theme_options = {
     "source_repository": "https://github.com/sechavarriam/fall_n/",
-    "source_branch": "master",
+    "source_branch": "main",
     "source_directory": "docs/",
 }
 

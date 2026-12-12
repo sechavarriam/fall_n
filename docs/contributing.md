@@ -55,11 +55,9 @@ The full suite must be green before a change is proposed. Warnings are errors
 
 ## Documentation
 
-- **This site** (`docs/`) documents how to *use and extend* the library.
-- **`doc/`** (LaTeX) is the development log / research bitácora — the record
-  of how the code came to be. It is not a manual and should not be edited to
-  document usage.
-- **`CHANGELOG.md`** carries the near-commit history of milestones.
+This site (`docs/`) documents how to *use and extend* the library.
+`docs/history.md` records how the public history was rewritten before the
+first release.
 
 When you add a public abstraction, document it here and give it a banner in
 the header; when you add a citation, add the entry to `docs/references.bib`.
