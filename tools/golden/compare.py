@@ -224,11 +224,18 @@ def normalize_root(data: bytes, forms: list[str]) -> bytes:
     return data
 
 
-def compare_trees(base: pathlib.Path, cand: pathlib.Path, masks: dict) -> Report:
+def compare_trees(base: pathlib.Path, cand: pathlib.Path, masks: dict,
+                  equate: list[tuple[str, str]] = ()) -> Report:
     """Compare every file of two trees. Each tree's own root path, wherever a program
     printed it, is replaced by <ROOT> before comparing."""
     rep = Report()
     forms_a, forms_b = root_forms(base), root_forms(cand)
+    # paths given with --equate (source and build trees of each recording) count as equal
+    for pa, pb in equate:
+        forms_a += root_forms(pathlib.Path(pa))
+        forms_b += root_forms(pathlib.Path(pb))
+    forms_a.sort(key=len, reverse=True)
+    forms_b.sort(key=len, reverse=True)
     fa = {p.relative_to(base).as_posix() for p in base.rglob("*") if p.is_file()}
     fb = {p.relative_to(cand).as_posix() for p in cand.rglob("*") if p.is_file()}
     ignored = [re.compile(x) for x in masks.get("ignored_files", {})]
@@ -270,13 +277,16 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("baseline", type=pathlib.Path)
     ap.add_argument("candidate", type=pathlib.Path)
+    ap.add_argument("--equate", nargs=2, action="append", default=[], metavar=("A", "B"),
+                    help="path A in the baseline and path B in the candidate are the same "
+                         "place (for example the source trees of the two builds)")
     ap.add_argument("--masks", type=pathlib.Path,
                     default=pathlib.Path(__file__).with_name("volatile.json"))
     args = ap.parse_args()
     if not args.baseline.is_dir() or not args.candidate.is_dir():
         print("both arguments must be directories")
         return 2
-    rep = compare_trees(args.baseline, args.candidate, load_masks(args.masks))
+    rep = compare_trees(args.baseline, args.candidate, load_masks(args.masks), args.equate)
     print(f"files compared: {rep.files_compared}")
     print(f"max abs deviation: {rep.max_abs:.3e}, max rel deviation: {rep.max_rel:.3e}")
     if not rep.differences:

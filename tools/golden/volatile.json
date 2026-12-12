@@ -28,7 +28,8 @@
     "analysis_wall_seconds": "wall time of the analysis, in run manifests",
     "output_write_wall_seconds": "wall time spent writing output, in run manifests",
     "solve_wall_seconds": "wall time of the solve, in run manifests",
-    "total_wall_seconds": "total wall time, in run manifests"
+    "total_wall_seconds": "total wall time, in run manifests",
+    "build": "build identity in run manifests: commit and compile time"
   },
   "vtk_arrays": {},
   "ignored_files": {
