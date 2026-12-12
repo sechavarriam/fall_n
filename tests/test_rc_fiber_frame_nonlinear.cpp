@@ -1,25 +1,15 @@
-// =============================================================================
-//  test_rc_fiber_frame_nonlinear.cpp
-// =============================================================================
+// End-to-end check that an RC fiber-section Timoshenko cantilever converges under incremental SNES.
 //
-//  End-to-end regression for:
-//    BeamElement<TimoshenkoBeam3D,3>
-//      + FiberSection3D
-//      + Menegotto-Pinto steel
-//      + Kent-Park concrete
-//      + NonlinearAnalysis (SNES incremental)
-//
-//  The purpose is modest but important: verify that the structurally relevant
-//  nonlinear path used by the RC building example converges in a small problem
-//  and produces a non-zero displacement response.
-//
-// =============================================================================
+// Covers BeamElement<TimoshenkoBeam3D,3> with a FiberSection3D of Menegotto-Pinto
+// steel and Kent-Park concrete, solved by NonlinearAnalysis: the structurally
+// relevant nonlinear path of the RC building example must converge on a small
+// problem and give a non-zero displacement.
 
-#include <cassert>
 #include <cmath>
-#include <iostream>
 #include <numbers>
 #include <vector>
+
+#include "doctest.h"
 
 #include "header_files.hh"
 
@@ -146,9 +136,7 @@ double tip_uz(const BeamModel& model, std::size_t node_id) {
 
 } // namespace
 
-int main(int argc, char** argv) {
-    PetscInitialize(&argc, &argv, nullptr, nullptr);
-
+TEST_CASE("RC fiber cantilever converges with incremental SNES") {
     PetscOptionsSetValue(nullptr, "-ksp_type", "preonly");
     PetscOptionsSetValue(nullptr, "-pc_type", "lu");
     PetscOptionsSetValue(nullptr, "-snes_type", "newtonls");
@@ -157,40 +145,33 @@ int main(int argc, char** argv) {
     PetscOptionsSetValue(nullptr, "-snes_atol", "1e-9");
     PetscOptionsSetValue(nullptr, "-snes_max_it", "40");
 
-    {
-        Domain<3> domain;
-        domain.add_node(0, 0.0, 0.0, 0.0);
-        domain.add_node(1, LENGTH, 0.0, 0.0);
+    Domain<3> domain;
+    domain.add_node(0, 0.0, 0.0, 0.0);
+    domain.add_node(1, LENGTH, 0.0, 0.0);
 
-        PetscInt conn[2] = {0, 1};
-        auto& geom = domain.make_element<LagrangeElement3D<2>>(
-            GaussLegendreCellIntegrator<2>{}, 0, conn);
-        geom.set_physical_group("RCBeam");
-        domain.assemble_sieve();
+    PetscInt conn[2] = {0, 1};
+    auto& geom = domain.make_element<LagrangeElement3D<2>>(
+        GaussLegendreCellIntegrator<2>{}, 0, conn);
+    geom.set_physical_group("RCBeam");
+    domain.assemble_sieve();
 
-        StructuralPolicy::container_type elements;
-        elements.emplace_back(BeamElem{&geom, make_rc_beam_material()});
+    StructuralPolicy::container_type elements;
+    elements.emplace_back(BeamElem{&geom, make_rc_beam_material()});
 
-        BeamModel model{domain, std::move(elements)};
-        model.fix_x(0.0);
-        model.setup();
-        model.apply_node_force(1, 0.0, 0.0, -0.05, 0.0, 0.0, 0.0);
+    BeamModel model{domain, std::move(elements)};
+    model.fix_x(0.0);
+    model.setup();
+    model.apply_node_force(1, 0.0, 0.0, -0.05, 0.0, 0.0, 0.0);
 
-        fall_n::NonlinearAnalysis<TimoshenkoBeam3D, continuum::SmallStrain, NDOF, StructuralPolicy>
-            solver{&model};
-        const bool ok = solver.solve_incremental(8, 4);
+    fall_n::NonlinearAnalysis<TimoshenkoBeam3D, continuum::SmallStrain, NDOF, StructuralPolicy>
+        solver{&model};
+    const bool ok = solver.solve_incremental(8, 4);
 
-        const double uz = tip_uz(model, 1);
+    const double uz = tip_uz(model, 1);
 
-        std::cout << "RC fiber cantilever converged: " << ok << "\n";
-        std::cout << "Tip uz: " << uz << "\n";
-
-        assert(ok && "RC fiber cantilever must converge with incremental SNES.");
-        assert(std::isfinite(uz) && "Tip displacement must be finite.");
-        assert(std::abs(uz) > 1.0e-8 && "Tip displacement must be non-zero.");
-        assert(uz < 0.0 && "Downward tip load must produce negative uz.");
-    }
-
-    PetscFinalize();
-    return 0;
+    REQUIRE(ok);
+    // The tip displacement is finite and non-zero, and the downward load gives a negative uz.
+    CHECK(std::isfinite(uz));
+    CHECK(std::abs(uz) > 1.0e-8);
+    CHECK(uz < 0.0);
 }
