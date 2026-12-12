@@ -162,22 +162,22 @@ public:
 private:
     // ── Material parameters (immutable after construction) ────────────
 
-    double E0_;    // Initial elastic modulus (Young's modulus)
-    double fy_;    // Yield stress
-    double b_;     // Strain hardening ratio = E_h / E_0
+    double E0_{0.0};    // Initial elastic modulus (Young's modulus)
+    double fy_{0.0};    // Yield stress
+    double b_{0.0};     // Strain hardening ratio = E_h / E_0
 
     // R-evolution parameters (Filippou et al.)
-    double R0_;    // Initial R parameter
-    double cR1_;   // Calibration parameter 1
-    double cR2_;   // Calibration parameter 2
+    double R0_{0.0};    // Initial R parameter
+    double cR1_{0.0};   // Calibration parameter 1
+    double cR2_{0.0};   // Calibration parameter 2
 
     // Isotropic hardening parameters (optional)
-    double a1_;    // Amplitude
-    double a2_;    // Saturation
+    double a1_{0.0};    // Amplitude
+    double a2_{0.0};    // Saturation
 
     // Derived constants
-    double ey_;    // Yield strain = fy / E0
-    double Eh_;    // Hardening modulus = b * E0
+    double ey_{0.0};    // Yield strain = fy / E0
+    double Eh_{0.0};    // Hardening modulus = b * E0
 
     // ── Internal state (per material point) ───────────────────────────
     MenegottoPintoState state_{};
