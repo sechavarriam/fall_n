@@ -166,6 +166,35 @@ struct KoBatheParameters {
     }
 };
 
+/// Plastic multiplier of the hydrostatic surface of Ko and Bathe.
+///
+/// Solves  ee1 − dlam − fc·fp1(ep1 + √(2/3)·dlam) = 0  for dlam ≥ 0, where
+/// fc·fp1(ep) = K·ep^(1−s), K = fc·cp1·a^s and s = 0.8. That function has an
+/// unbounded slope at ep = 0 and the root lies at plastic strains of 1e-12 to
+/// 1e-8, where Newton in dlam stalls. In z = ep^(1−s) the residual
+///   r(z) = ee1 − (z^p − ep1)/√(2/3) − K·z,  p = 1/(1−s),
+/// is smooth, concave and decreasing. Started right of the root, at z = ee1/K,
+/// Newton converges monotonically. Returns 0 when the surface is not active.
+[[nodiscard]] inline double ko_bathe_hydrostatic_multiplier(
+    double ee1, double ep1, double fc, double tol = 1.0e-12, int max_iter = 50) noexcept
+{
+    constexpr double s = KoBatheParameters::hydro_s;
+    constexpr double p = 1.0 / (1.0 - s);
+    constexpr double sq23 = 0.816496580927726;  // √(2/3)
+    const double K = fc * KoBatheParameters::cp1 * std::pow(KoBatheParameters::hydro_a, s);
+    const double z_lo = std::pow(std::max(ep1, 0.0), 1.0 - s);
+    if (ee1 - K * z_lo <= tol) return 0.0;
+    double z = ee1 / K;
+    for (int it = 0; it < max_iter; ++it) {
+        const double zp = std::pow(z, p);
+        const double res = ee1 - (zp - ep1) / sq23 - K * z;
+        if (std::abs(res) < tol) break;
+        const double J = -p * zp / z / sq23 - K;
+        z = std::max(z - res / J, z_lo);
+    }
+    return std::max((std::pow(z, p) - ep1) / sq23, 0.0);
+}
+
 
 // =============================================================================
 //  KoBatheState — Internal history variables
@@ -495,7 +524,7 @@ private:
 
         // fp1: hydrostatic (Eq. 15d) — monotonically increasing
         double fp1 = 0.0;
-        if (ep1 > TOL) {
+        if (ep1 > 0.0) {
             const double tep1 = ep1 - a;
             fp1 = KoBatheParameters::cp1 * std::pow(1.0 + tep1 / a, -s) * ep1;
         }
@@ -754,17 +783,6 @@ private:
         bool plastic_active{false};
     };
 
-    // Derivative ∂(fc·fpj)/∂(ê_pj) for Newton's method
-    [[nodiscard]] double dfp1_dep(double ep1) const {
-        constexpr double a = KoBatheParameters::hydro_a;
-        constexpr double s = KoBatheParameters::hydro_s;
-        if (ep1 < TOL) return params_.fc * KoBatheParameters::cp1 *
-                               std::pow(TOL / a, -s) * (1.0 - s);
-        const double ratio = ep1 / a;
-        // fp1 = cp1·(ep1/a)^(-s)·ep1 → d/dep1 = cp1·a^s·(1-s)·ep1^(-s)
-        return params_.fc * KoBatheParameters::cp1 * std::pow(ratio, -s) * (1.0 - s);
-    }
-
     [[nodiscard]] double dfp2_dep(double ep2, const FailureCurveCoeffs& fcc) const {
         if (ep2 < TOL) return params_.fc * KoBatheParameters::cp2;
         const double r = ep2 / fcc.c2;
@@ -785,7 +803,7 @@ private:
 
     // Evaluate fc·fpj(epj) for a single surface
     [[nodiscard]] double fc_fp1(double ep1) const {
-        if (ep1 < TOL) return 0.0;
+        if (ep1 <= 0.0) return 0.0;
         constexpr double a = KoBatheParameters::hydro_a;
         constexpr double s = KoBatheParameters::hydro_s;
         return params_.fc * KoBatheParameters::cp1 * std::pow(ep1 / a, -s) * ep1;
@@ -841,15 +859,7 @@ private:
 
         // Surface 1: hydrostatic
         if (f1 > TOL) {
-            for (int it = 0; it < max_iter; ++it) {
-                const double ep1_t = ep1 + sq23 * dlam1;
-                const double res = ee1 - dlam1 - fc_fp1(ep1_t);
-                if (std::abs(res) < TOL) break;
-                // Jacobian: ∂res/∂Δλ = -1 - sq23·∂(fc·fp1)/∂ep
-                const double J = -1.0 - sq23 * dfp1_dep(ep1_t);
-                dlam1 -= res / J;
-                dlam1 = std::max(dlam1, 0.0);
-            }
+            dlam1 = ko_bathe_hydrostatic_multiplier(ee1, ep1, params_.fc, TOL, max_iter);
         }
 
         // Update ep1 for the other surfaces' coefficient computation

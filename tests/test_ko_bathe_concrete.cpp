@@ -9,6 +9,7 @@
 #include "doctest.h"
 
 #include "../src/materials/constitutive_models/non_lineal/KoBatheConcrete.hh"
+#include "../src/materials/constitutive_models/non_lineal/KoBatheConcrete3D.hh"
 #include "../src/materials/ConstitutiveRelation.hh"
 
 
@@ -335,4 +336,63 @@ TEST_CASE("internal and external state paths commit the same history") {
     CHECK(approx_eq(st1.eps_plastic[0], ext_state.eps_plastic[0], 1e-12));
     CHECK(approx_eq(st1.sigma_o_max, ext_state.sigma_o_max, 1e-12));
     CHECK(st1.num_cracks == ext_state.num_cracks);
+}
+
+TEST_CASE("3D compressive flow returns ep1 to the hydrostatic root") {
+    // A compressive strain e along x, applied in one step from the virgin
+    // state, puts the material in compressive flow. Each surface is returned
+    // on its own, so the hydrostatic one solves, with ee1 = |e|/sqrt(3),
+    //   ee1 - dlam - K (sqrt(2/3) dlam)^(1-s) = 0,  K = fc cp1 a^s,
+    // and the hardening variable becomes ep1 = sqrt(2/3) dlam.
+    constexpr double fc = 30.0;
+    constexpr double e = -3.0e-3;
+    KoBatheConcrete3D concrete(fc);
+    Eigen::Matrix<double, 6, 1> v = Eigen::Matrix<double, 6, 1>::Zero();
+    v[0] = e;
+    Strain<6> strain;
+    strain.set_components(v);
+    concrete.update(strain);
+    const double ep1 = concrete.internal_state().ep1;
+    REQUIRE(ep1 > 0.0);
+
+    const double s = KoBatheParameters::hydro_s;
+    const double K = fc * KoBatheParameters::cp1 * std::pow(KoBatheParameters::hydro_a, s);
+    const double sq23 = std::sqrt(2.0 / 3.0);
+    const double ee1 = std::abs(e) / std::sqrt(3.0);
+    auto residual = [&](double dlam) {
+        return ee1 - dlam - K * std::pow(sq23 * dlam, 1.0 - s);
+    };
+    double lo = 0.0, hi = ee1;  // residual(lo) > 0 > residual(hi)
+    for (int i = 0; i < 200; ++i) {
+        const double mid = 0.5 * (lo + hi);
+        (residual(mid) > 0.0 ? lo : hi) = mid;
+    }
+    CHECK(ep1 == doctest::Approx(sq23 * 0.5 * (lo + hi)).epsilon(1e-7));
+
+    // A second commit at the same strain adds no plastic flow.
+    concrete.update(strain);
+    CHECK(concrete.internal_state().ep1 == doctest::Approx(ep1).epsilon(1e-7));
+}
+
+TEST_CASE("hydrostatic multiplier closes the yield condition") {
+    // The states that defeated Newton in dlam: ee1 below the value of fc·fp1
+    // just above ep = 0, and a hardening variable between 0 and 1e-12.
+    constexpr double fc = 30.0;
+    const double s = KoBatheParameters::hydro_s;
+    const double K = fc * KoBatheParameters::cp1 * std::pow(KoBatheParameters::hydro_a, s);
+    const double sq23 = std::sqrt(2.0 / 3.0);
+    for (double ee1 : {1.0e-5, 5.0e-5, 1.0e-4, 1.0e-3, 1.0e-2}) {
+        for (double ep1 : {0.0, 5.0e-13, 1.0e-10, 1.0e-6}) {
+            INFO("ee1 = " << ee1 << ", ep1 = " << ep1);
+            const double f1 = ee1 - K * std::pow(ep1, 1.0 - s);
+            const double dlam = ko_bathe_hydrostatic_multiplier(ee1, ep1, fc);
+            if (f1 <= 1.0e-12) {
+                CHECK(dlam == 0.0);
+                continue;
+            }
+            CHECK(dlam > 0.0);
+            const double r = ee1 - dlam - K * std::pow(ep1 + sq23 * dlam, 1.0 - s);
+            CHECK(std::abs(r) < 1.0e-11);
+        }
+    }
 }

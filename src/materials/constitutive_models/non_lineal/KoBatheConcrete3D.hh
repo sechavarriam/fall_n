@@ -620,7 +620,7 @@ private:
     // =====================================================================
 
     [[nodiscard]] double fc_fp1(double ep1) const {
-        if (ep1 < TOL) return 0.0;
+        if (ep1 <= 0.0) return 0.0;
         constexpr double a = KoBatheParameters::hydro_a;
         constexpr double s = KoBatheParameters::hydro_s;
         return params_.fc * KoBatheParameters::cp1 * std::pow(ep1 / a, -s) * ep1;
@@ -636,14 +636,6 @@ private:
         if (ep3 < TOL) return 0.0;
         const double r = ep3 / fcc.c3;
         return params_.fc * KoBatheParameters::cp3 * std::exp(-std::pow(r, fcc.m3)) * ep3;
-    }
-
-    [[nodiscard]] double dfp1_dep(double ep1) const {
-        constexpr double a = KoBatheParameters::hydro_a;
-        constexpr double s = KoBatheParameters::hydro_s;
-        if (ep1 < TOL) return params_.fc * KoBatheParameters::cp1 *
-                               std::pow(TOL / a, -s) * (1.0 - s);
-        return params_.fc * KoBatheParameters::cp1 * std::pow(ep1 / a, -s) * (1.0 - s);
     }
 
     [[nodiscard]] double dfp2_dep(double ep2, const FailureCurveCoeffs& fcc) const {
@@ -1193,14 +1185,7 @@ private:
 
         // Surface 1: hydrostatic
         if (f1 > TOL) {
-            for (int it = 0; it < max_iter; ++it) {
-                const double ep1_t = ep1 + sq23 * dlam1;
-                const double res = ee1 - dlam1 - fc_fp1(ep1_t);
-                if (std::abs(res) < TOL) break;
-                const double J = -1.0 - sq23 * dfp1_dep(ep1_t);
-                dlam1 -= res / J;
-                dlam1 = std::max(dlam1, 0.0);
-            }
+            dlam1 = ko_bathe_hydrostatic_multiplier(ee1, ep1, params_.fc, TOL, max_iter);
         }
 
         const double ep1_new = ep1 + sq23 * dlam1;
