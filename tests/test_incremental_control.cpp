@@ -1,28 +1,14 @@
-// =============================================================================
-//  test_incremental_control.cpp — IncrementalControlPolicy verification
-// =============================================================================
-//
-//  Validates the injectable control-scheme infrastructure:
-//
-//    1. LoadControl default (backward-compatible, pure load scaling)
-//    2. LoadControl explicit (identical to default)
-//    3. DisplacementControl single DOF (pushover-style)
-//    4. DisplacementControl multi-DOF
-//    5. CustomControl via make_control (lambda-based)
-//    6. Concept satisfaction (static checks)
-//
-//  Requires PETSc runtime (PetscInitialize / PetscFinalize).
-//
-// =============================================================================
+// Tests the injectable incremental control schemes of NonlinearAnalysis: load control,
+// displacement control, custom control, the small-residual acceptance policy and the
+// trial residual and tangent evaluation API.
 
-#include <cassert>
 #include <cmath>
-#include <iostream>
-#include <iomanip>
 #include <vector>
 #include <array>
 
 #include <petsc.h>
+
+#include "doctest.h"
 
 #include "header_files.hh"
 #include "src/post-processing/StateQuery.hh"
@@ -31,14 +17,6 @@
 
 static constexpr std::size_t DIM  = 3;
 static constexpr std::size_t NDOF = DIM;
-
-static int passed = 0;
-static int failed = 0;
-
-static void check(bool cond, const char* msg) {
-    if (cond) { std::cout << "  [PASS] " << msg << "\n"; ++passed; }
-    else      { std::cout << "  [FAIL] " << msg << "\n"; ++failed; }
-}
 
 // ── Helper: create a single-hex unit cube domain ──────────────────────────────
 
@@ -62,12 +40,10 @@ static void create_unit_cube(Domain<DIM>& D) {
 using Policy = ThreeDimensionalMaterial;
 
 // =============================================================================
-//  Test 1: LoadControl default — backward compatibility
+//  LoadControl
 // =============================================================================
 
-void test_load_control_default() {
-    std::cout << "\nTest 1: LoadControl default (backward-compatible)\n";
-
+TEST_CASE("default load control solves the load steps") {
     Domain<DIM> D;
     create_unit_cube(D);
 
@@ -84,22 +60,16 @@ void test_load_control_default() {
 
     fall_n::NonlinearAnalysis<Policy, continuum::SmallStrain> nl{&M};
 
-    // Default overload — should behave exactly as before
+    // The overload without a scheme uses pure load scaling.
     bool ok = nl.solve_incremental(3);
-    check(ok, "solve_incremental(3) with default LoadControl converged");
+    CHECK(ok);
 
     PetscReal norm;
     VecNorm(M.state_vector(), NORM_2, &norm);
-    check(norm > 1e-12, "solution is non-trivial");
+    CHECK(norm > 1e-12);
 }
 
-// =============================================================================
-//  Test 2: LoadControl explicit — same result as default
-// =============================================================================
-
-void test_load_control_explicit() {
-    std::cout << "\nTest 2: LoadControl explicit (identical result)\n";
-
+TEST_CASE("explicit load control solves the load steps") {
     Domain<DIM> D;
     create_unit_cube(D);
 
@@ -117,20 +87,18 @@ void test_load_control_explicit() {
     fall_n::NonlinearAnalysis<Policy, continuum::SmallStrain> nl{&M};
 
     bool ok = nl.solve_incremental(3, 4, fall_n::LoadControl{});
-    check(ok, "solve_incremental(3, 4, LoadControl{}) converged");
+    CHECK(ok);
 
     PetscReal norm;
     VecNorm(M.state_vector(), NORM_2, &norm);
-    check(norm > 1e-12, "solution is non-trivial");
+    CHECK(norm > 1e-12);
 }
 
 // =============================================================================
-//  Test 3: DisplacementControl — single DOF pushover
+//  DisplacementControl
 // =============================================================================
 
-void test_displacement_control_single() {
-    std::cout << "\nTest 3: DisplacementControl single DOF\n";
-
+TEST_CASE("displacement control on a single dof") {
     Domain<DIM> D;
     create_unit_cube(D);
 
@@ -154,25 +122,25 @@ void test_displacement_control_single() {
     const double target_disp = 0.005;
     std::vector<double> imposed_vs_total_state_mismatch;
     nl.set_step_callback([&](int /*step*/, double p, const auto& model) {
+        // At every converged step the imposed value and the total state
+        // follow the incremental target.
         const double expected = p * target_disp;
         const double imposed = model.prescribed_value(1, 0);
         const double total_state =
             fall_n::query::nodal_dof_value(model, model.state_vector(), 1, 0);
         imposed_vs_total_state_mismatch.push_back(std::abs(imposed - total_state));
-        check(std::abs(imposed - expected) < 1e-10,
-              "step callback: imposed displacement matches incremental target");
-        check(std::abs(total_state - expected) < 1e-10,
-              "step callback: total state reflects imposed displacement");
+        CHECK(std::abs(imposed - expected) < 1e-10);
+        CHECK(std::abs(total_state - expected) < 1e-10);
     });
     bool ok = nl.solve_incremental(5, 4, fall_n::DisplacementControl{1, 0, target_disp});
-    check(ok, "DisplacementControl single-DOF converged");
+    CHECK(ok);
 
-    // Verify the state vector: node 1 should have ~target_disp in x
+    // The state is non-trivial under displacement control.
     PetscReal norm;
     VecNorm(M.state_vector(), NORM_2, &norm);
-    check(norm > 1e-14, "state is non-trivial under displacement control");
+    CHECK(norm > 1e-14);
 
-    // The imposed_solution should contain the target displacement
+    // The imposed solution holds the target displacement.
     const PetscScalar* vals;
     VecGetArrayRead(M.imposed_solution(), &vals);
 
@@ -182,28 +150,21 @@ void test_displacement_control_single() {
 
     VecRestoreArrayRead(M.imposed_solution(), &vals);
 
-    check(std::abs(imposed_x - target_disp) < 1e-10,
-          "imposed value matches target displacement");
+    CHECK(std::abs(imposed_x - target_disp) < 1e-10);
 
+    // The committed total state matches the imposed displacement.
     const double total_state_x =
         fall_n::query::nodal_dof_value(M, M.state_vector(), 1, 0);
-    check(std::abs(total_state_x - target_disp) < 1e-10,
-          "committed total state matches imposed displacement");
-    check(!imposed_vs_total_state_mismatch.empty(),
-          "step callback recorded displacement-control state checks");
-    check(std::ranges::all_of(
+    CHECK(std::abs(total_state_x - target_disp) < 1e-10);
+    // The step callback ran, and every converged step kept the imposed and
+    // total constrained state aligned.
+    CHECK(!imposed_vs_total_state_mismatch.empty());
+    CHECK(std::ranges::all_of(
               imposed_vs_total_state_mismatch,
-              [](double err) { return err < 1e-10; }),
-          "all converged steps keep imposed and total constrained state aligned");
+              [](double err) { return err < 1e-10; }));
 }
 
-// =============================================================================
-//  Test 4: DisplacementControl — multi-DOF
-// =============================================================================
-
-void test_displacement_control_multi() {
-    std::cout << "\nTest 4: DisplacementControl multi-DOF\n";
-
+TEST_CASE("displacement control on several dofs") {
     Domain<DIM> D;
     create_unit_cube(D);
 
@@ -229,20 +190,14 @@ void test_displacement_control_multi() {
 
     fall_n::NonlinearAnalysis<Policy, continuum::SmallStrain> nl{&M};
     bool ok = nl.solve_incremental(4, 4, dc);
-    check(ok, "DisplacementControl multi-DOF converged");
+    CHECK(ok);
 
     PetscReal norm;
     VecNorm(M.state_vector(), NORM_2, &norm);
-    check(norm > 1e-14, "state is non-trivial");
+    CHECK(norm > 1e-14);
 }
 
-// =============================================================================
-//  Test 4b: PETSc unknown excludes newly constrained displacement DOFs
-// =============================================================================
-
-void test_constrained_dof_reduces_global_unknown_size() {
-    std::cout << "\nTest 4b: constrained DOF shrinks PETSc global unknown\n";
-
+TEST_CASE("a constrained dof removes one PETSc global unknown") {
     Domain<DIM> D_ref;
     create_unit_cube(D_ref);
     ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
@@ -271,17 +226,10 @@ void test_constrained_dof_reduces_global_unknown_size() {
     VecGetSize(u_ctrl, &n_ctrl);
     VecDestroy(&u_ctrl);
 
-    check(n_ref - n_ctrl == 1,
-          "one additional prescribed DOF removes exactly one PETSc global unknown");
+    CHECK(n_ref - n_ctrl == 1);
 }
 
-// =============================================================================
-//  Test 4c: low-level imposed-value edits are visible after one finalization
-// =============================================================================
-
-void test_batched_imposed_value_finalization() {
-    std::cout << "\nTest 4c: batched imposed-value finalization\n";
-
+TEST_CASE("batched imposed-value edits are visible after one finalization") {
     Domain<DIM> D;
     create_unit_cube(D);
 
@@ -303,19 +251,15 @@ void test_batched_imposed_value_finalization() {
     const auto imposed_3 =
         fall_n::query::nodal_dof_value(M, M.imposed_solution(), 3, 0);
 
-    check(std::abs(imposed_1 - 0.0015) < 1e-12,
-          "batched finalization materializes first imposed DOF");
-    check(std::abs(imposed_3 - 0.0025) < 1e-12,
-          "batched finalization materializes second imposed DOF");
+    CHECK(std::abs(imposed_1 - 0.0015) < 1e-12);
+    CHECK(std::abs(imposed_3 - 0.0025) < 1e-12);
 }
 
 // =============================================================================
-//  Test 5: CustomControl via make_control (lambda)
+//  CustomControl via make_control (lambda)
 // =============================================================================
 
-void test_custom_control() {
-    std::cout << "\nTest 5: CustomControl via make_control (lambda)\n";
-
+TEST_CASE("custom control from a lambda") {
     Domain<DIM> D;
     create_unit_cube(D);
 
@@ -341,20 +285,18 @@ void test_custom_control() {
     );
 
     bool ok = nl.solve_incremental(5, 4, scheme);
-    check(ok, "CustomControl (sqrt ramp) converged");
+    CHECK(ok);
 
     PetscReal norm;
     VecNorm(M.state_vector(), NORM_2, &norm);
-    check(norm > 1e-12, "solution is non-trivial");
+    CHECK(norm > 1e-12);
 }
 
 // =============================================================================
-//  Test 6: typed small-residual acceptance policy
+//  Typed small-residual acceptance policy
 // =============================================================================
 
-void test_small_residual_acceptance_policy() {
-    std::cout << "\nTest 6: typed small-residual acceptance policy\n";
-
+TEST_CASE("small-residual acceptance policy") {
     auto profile = fall_n::make_newton_backtracking_profile();
     profile.atol = 1.0e-10;
     profile.small_residual_acceptance = {
@@ -364,33 +306,30 @@ void test_small_residual_acceptance_policy() {
         .accept_diverged_tr_delta = false,
         .accept_diverged_dtol = false};
 
+    // A line-search divergence with a tiny ||F|| is accepted as an override,
+    // with the threshold resolved from the profile atol.
     const auto accepted = fall_n::assess_nonlinear_solve_attempt(
         profile, SNES_DIVERGED_LINE_SEARCH, 4.0e-9);
-    check(accepted.accepted,
-          "small-residual policy accepts line-search divergence when ||F|| is tiny");
-    check(accepted.accepted_by_small_residual_policy,
-          "small-residual policy reports an override when it accepts a negative SNES reason");
-    check(std::abs(accepted.accepted_function_norm_threshold - 1.0e-8) < 1.0e-18,
-          "small-residual policy resolves the threshold from the profile atol");
+    CHECK(accepted.accepted);
+    CHECK(accepted.accepted_by_small_residual_policy);
+    CHECK(std::abs(accepted.accepted_function_norm_threshold - 1.0e-8) < 1.0e-18);
 
+    // Unlisted negative SNES reasons are not accepted.
     const auto rejected = fall_n::assess_nonlinear_solve_attempt(
         profile, SNES_DIVERGED_DTOL, 4.0e-9);
-    check(!rejected.accepted,
-          "small-residual policy does not accept unlisted negative SNES reasons");
+    CHECK(!rejected.accepted);
 
+    // Large residuals are still rejected.
     const auto rejected_large_residual = fall_n::assess_nonlinear_solve_attempt(
         profile, SNES_DIVERGED_LINE_SEARCH, 1.0e-4);
-    check(!rejected_large_residual.accepted,
-          "small-residual policy still rejects materially large residuals");
+    CHECK(!rejected_large_residual.accepted);
 }
 
 // =============================================================================
-//  Test 7: Trial residual/tangent evaluation API
+//  Trial residual/tangent evaluation API
 // =============================================================================
 
-void test_trial_residual_tangent_evaluation_api() {
-    std::cout << "\nTest 7: trial residual/tangent evaluation API\n";
-
+TEST_CASE("trial residual and tangent evaluation") {
     Domain<DIM> D;
     create_unit_cube(D);
 
@@ -421,21 +360,19 @@ void test_trial_residual_tangent_evaluation_api() {
     VecNorm(residual.get(), NORM_2, &residual_norm);
     MatNorm(tangent.get(), NORM_FROBENIUS, &tangent_norm);
 
-    check(residual_norm > 1.0e-12,
-          "trial residual sees the externally applied half-load");
-    check(tangent_norm > 1.0e-12,
-          "trial tangent assembles through the same DMPlex algebra");
-    check(std::abs(nl.current_time()) < 1.0e-14,
-          "trial control evaluation does not advance the incremental clock");
+    // The residual sees the applied half-load and the tangent assembles
+    // through the same DMPlex algebra.
+    CHECK(residual_norm > 1.0e-12);
+    CHECK(tangent_norm > 1.0e-12);
+    // Trial evaluation does not advance the incremental clock.
+    CHECK(std::abs(nl.current_time()) < 1.0e-14);
 }
 
 // =============================================================================
-//  Test 8: Concept satisfaction (compile-time checks)
+//  Concept satisfaction (compile-time checks)
 // =============================================================================
 
-void test_concept_satisfaction() {
-    std::cout << "\nTest 8: Concept satisfaction (compile-time)\n";
-
+TEST_CASE("control schemes satisfy the incremental control concept") {
     using ModelT = Model<Policy, continuum::SmallStrain, NDOF>;
 
     // LoadControl
@@ -452,34 +389,8 @@ void test_concept_satisfaction() {
     static_assert(fall_n::IncrementalControlPolicy<CC, ModelT>,
                   "CustomControl<lambda> must satisfy IncrementalControlPolicy");
 
-    check(true, "LoadControl satisfies IncrementalControlPolicy");
-    check(true, "DisplacementControl satisfies IncrementalControlPolicy");
-    check(true, "CustomControl<lambda> satisfies IncrementalControlPolicy");
-}
-
-// =============================================================================
-//  main
-// =============================================================================
-
-int main(int argc, char** argv) {
-    PetscInitialize(&argc, &argv, nullptr, nullptr);
-
-    std::cout << "=== IncrementalControlPolicy Verification ===\n";
-
-    test_load_control_default();
-    test_load_control_explicit();
-    test_displacement_control_single();
-    test_displacement_control_multi();
-    test_constrained_dof_reduces_global_unknown_size();
-    test_batched_imposed_value_finalization();
-    test_custom_control();
-    test_small_residual_acceptance_policy();
-    test_trial_residual_tangent_evaluation_api();
-    test_concept_satisfaction();
-
-    std::cout << "\n=== Summary: " << passed << " passed, "
-              << failed << " failed ===\n";
-
-    PetscFinalize();
-    return (failed > 0) ? 1 : 0;
+    // One runtime marker per static_assert above.
+    CHECK(true);
+    CHECK(true);
+    CHECK(true);
 }
