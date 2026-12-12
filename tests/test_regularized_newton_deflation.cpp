@@ -1,22 +1,19 @@
-// =============================================================================
-//  test_regularized_newton_deflation.cpp   (LIBS CORE)
+// Tests branch selection by deflation in RegularizedNewtonContinuation on a one-DOF cubic.
 //
-//  Branch selection by deflation in RegularizedNewtonContinuation. A toy 1-DOF
-//  backend R(u) = (u-1)(u-2)(u-4) has stable roots at u=1 and u=4 (R'>0) and an
-//  unstable one at u=2. Plain continuation from u0=3.8 lands on root 4; with root
-//  4 registered as spurious, deflation must escape it and settle on another root.
-//
-//  Also checks that the default (NoDeflation) path is unchanged and that
-//  capture_state()/restore_state() round-trips the solution.
-// =============================================================================
+// The backend R(u) = (u-1)(u-2)(u-4) has stable roots at u = 1 and u = 4 (R' > 0) and an
+// unstable one at u = 2. Plain continuation from u0 = 3.8 lands on root 4; with root 4
+// registered as spurious, deflation must escape it and settle on another root. The
+// default (NoDeflation) path and the capture_state()/restore_state() round trip are
+// checked as well.
 
 #include "src/analysis/RegularizedNewtonContinuation.hh"
 #include "src/petsc/PetscRaii.hh"
 
 #include <petsc.h>
 
+#include "doctest.h"
+
 #include <cmath>
-#include <cstdio>
 
 using fall_n::LevenbergMarquardt;
 using fall_n::NoDeflation;
@@ -25,12 +22,6 @@ using fall_n::RegularizedNewtonContinuation;
 using fall_n::ShermanMorrisonDeflation;
 
 namespace {
-
-int g_failed = 0;
-void check(bool ok, const char* what) {
-    std::printf("  [%s] %s\n", ok ? " ok " : "FAIL", what);
-    if (!ok) ++g_failed;
-}
 
 double get1(Vec v) {
     const PetscScalar* a = nullptr;
@@ -73,7 +64,7 @@ struct CubicBackend {
     void accept(Vec, double) const {}
 };
 
-// small helper: set the solver's current iterate to a scalar value
+// Set the solver's current iterate to a scalar value.
 template <class Solver>
 void seed(Solver& s, double value) {
     Vec v = nullptr;
@@ -83,67 +74,59 @@ void seed(Solver& s, double value) {
     VecDestroy(&v);
 }
 
-}  // namespace
-
-int main(int argc, char** argv) {
-    PetscInitialize(&argc, &argv, nullptr, nullptr);
-
+RegularizedNewtonConfig make_config() {
     RegularizedNewtonConfig cfg;
     cfg.max_newton = 200;
     cfg.tol_abs = 1.0e-9;
+    return cfg;
+}
 
-    // --- A. Baseline: no deflation, u0 = 3.8 -> nearest stable root (u = 4) --
-    {
-        RegularizedNewtonContinuation<CubicBackend> solver(CubicBackend{}, cfg);
-        seed(solver, 3.8);
-        const auto r = solver.advance_to(0.0);
-        const double u = get1(solver.solution());
-        std::printf("A  no-deflation  u=%.6f  R=%.3e  conv=%d\n", u, cubic(u), r.converged);
-        check(std::abs(cubic(u)) < 1.0e-6, "A: converges to a root of the cubic");
-        check(std::abs(u - 4.0) < 1.0e-3, "A: from 3.8 lands on the high root u=4");
-    }
+}  // namespace
 
-    // --- B. Deflation: register root 4, must escape to another root ----------
-    {
-        RegularizedNewtonContinuation<CubicBackend, LevenbergMarquardt,
-                                      ShermanMorrisonDeflation>
-            solver(CubicBackend{}, cfg, LevenbergMarquardt{},
-                   ShermanMorrisonDeflation{/*power=*/2.0, /*shift=*/1.0,
-                                            /*tau_max=*/50.0});
-        seed(solver, 3.8);
-        Vec root4 = nullptr;
-        VecCreateSeq(PETSC_COMM_SELF, 1, &root4);
-        set1(root4, 4.0);
-        solver.register_spurious_root(root4);
-        VecDestroy(&root4);
-        check(solver.spurious_root_count() == 1, "B: one spurious root registered");
+TEST_CASE("without deflation the solver lands on the nearest stable root") {
+    RegularizedNewtonContinuation<CubicBackend> solver(CubicBackend{}, make_config());
+    seed(solver, 3.8);
+    const auto r = solver.advance_to(0.0);
+    const double u = get1(solver.solution());
+    INFO("u = " << u << ", R = " << cubic(u) << ", converged = " << r.converged);
+    // Converges to a root of the cubic, the high root u = 4 from 3.8.
+    CHECK(std::abs(cubic(u)) < 1.0e-6);
+    CHECK(std::abs(u - 4.0) < 1.0e-3);
+}
 
-        const auto r = solver.advance_to(0.0);
-        const double u = get1(solver.solution());
-        std::printf("B  deflation     u=%.6f  R=%.3e  conv=%d\n", u, cubic(u), r.converged);
-        check(std::abs(cubic(u)) < 1.0e-6, "B: still converges to a root");
-        check(std::abs(u - 4.0) > 0.5, "B: deflation escapes the registered root u=4");
-    }
+TEST_CASE("deflation escapes a registered spurious root") {
+    RegularizedNewtonContinuation<CubicBackend, LevenbergMarquardt,
+                                  ShermanMorrisonDeflation>
+        solver(CubicBackend{}, make_config(), LevenbergMarquardt{},
+               ShermanMorrisonDeflation{/*power=*/2.0, /*shift=*/1.0,
+                                        /*tau_max=*/50.0});
+    seed(solver, 3.8);
+    Vec root4 = nullptr;
+    VecCreateSeq(PETSC_COMM_SELF, 1, &root4);
+    set1(root4, 4.0);
+    solver.register_spurious_root(root4);
+    VecDestroy(&root4);
+    CHECK(solver.spurious_root_count() == 1);
 
-    // --- C. capture_state / restore_state round-trips the solution -----------
-    {
-        RegularizedNewtonContinuation<CubicBackend> solver(CubicBackend{}, cfg);
-        seed(solver, 3.8);
-        solver.advance_to(0.0);
-        const double before = get1(solver.solution());
-        const auto snapshot = solver.capture_state();
+    const auto r = solver.advance_to(0.0);
+    const double u = get1(solver.solution());
+    INFO("u = " << u << ", R = " << cubic(u) << ", converged = " << r.converged);
+    // Still converges to a root, away from the registered u = 4.
+    CHECK(std::abs(cubic(u)) < 1.0e-6);
+    CHECK(std::abs(u - 4.0) > 0.5);
+}
 
-        seed(solver, 0.5);          // perturb away
-        solver.advance_to(0.0);
-        solver.restore_state(snapshot);
-        const double after = get1(solver.solution());
-        std::printf("C  restore       before=%.6f  after=%.6f\n", before, after);
-        check(std::abs(after - before) < 1.0e-12, "C: restore_state restores the solution");
-    }
+TEST_CASE("restore_state restores the captured solution") {
+    RegularizedNewtonContinuation<CubicBackend> solver(CubicBackend{}, make_config());
+    seed(solver, 3.8);
+    solver.advance_to(0.0);
+    const double before = get1(solver.solution());
+    const auto snapshot = solver.capture_state();
 
-    std::printf("%s (%d failure%s)\n", g_failed ? "TEST FAILED" : "TEST PASSED",
-                g_failed, g_failed == 1 ? "" : "s");
-
-    PetscFinalize();
-    return g_failed;
+    seed(solver, 0.5);          // perturb away
+    solver.advance_to(0.0);
+    solver.restore_state(snapshot);
+    const double after = get1(solver.solution());
+    INFO("before = " << before << ", after = " << after);
+    CHECK(std::abs(after - before) < 1.0e-12);
 }

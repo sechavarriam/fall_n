@@ -1,30 +1,16 @@
+// Tests the bordered Newton solver for equilibrium augmented with a mixed control constraint.
+
 #include <cmath>
-#include <iostream>
 
 #include <Eigen/Dense>
 
-#include "src/analysis/BorderedMixedControlNewton.hh"
+#include "doctest.h"
 
-namespace {
+#include "src/analysis/BorderedMixedControlNewton.hh"
 
 using namespace fall_n;
 
-int g_pass = 0;
-int g_fail = 0;
-
-#define CHECK_TRUE(cond, msg)                                                   \
-    do {                                                                        \
-        if (cond) {                                                             \
-            std::cout << "  [PASS] " << msg << "\n";                           \
-            ++g_pass;                                                           \
-        } else {                                                                \
-            std::cout << "  [FAIL] " << msg << "\n";                           \
-            ++g_fail;                                                           \
-        }                                                                       \
-    } while (0)
-
-void test_linear_displacement_control_equilibrium()
-{
+TEST_CASE("linear displacement control reaches the consistent load") {
     auto evaluator = [](const BorderedMixedControlState& state) {
         const double u = state.unknowns[0];
         const double lambda = state.load_parameter;
@@ -49,16 +35,13 @@ void test_linear_displacement_control_equilibrium()
         BorderedMixedControlNewtonSettings{
             .line_search_enabled = false});
 
-    CHECK_TRUE(result.converged(),
-               "bordered Newton converges for linear displacement control");
-    CHECK_TRUE(std::abs(result.state.unknowns[0] - 2.0) < 1.0e-12,
-               "augmented solve enforces the displacement constraint");
-    CHECK_TRUE(std::abs(result.state.load_parameter - 20.0) < 1.0e-12,
-               "augmented solve recovers the consistent load parameter");
+    REQUIRE(result.converged());
+    // The augmented solve enforces u = 2 and recovers lambda = 10 u.
+    CHECK(std::abs(result.state.unknowns[0] - 2.0) < 1.0e-12);
+    CHECK(std::abs(result.state.load_parameter - 20.0) < 1.0e-12);
 }
 
-void test_nonlinear_mixed_arc_constraint()
-{
+TEST_CASE("nonlinear mixed arc constraint is closed") {
     constexpr double radius = 0.25;
     auto evaluator = [](const BorderedMixedControlState& state) {
         const double u = state.unknowns[0];
@@ -90,23 +73,21 @@ void test_nonlinear_mixed_arc_constraint()
             .constraint_tolerance = 1.0e-12,
             .line_search_enabled = true});
 
-    CHECK_TRUE(result.converged(),
-               "bordered Newton converges for a nonlinear mixed arc constraint");
-    CHECK_TRUE(std::abs(
-                   result.state.unknowns[0] * result.state.unknowns[0] -
-                   result.state.load_parameter) < 1.0e-10,
-               "nonlinear equilibrium residual is closed");
-    CHECK_TRUE(std::abs(
-                   (result.state.unknowns[0] - 1.0) *
-                       (result.state.unknowns[0] - 1.0) +
-                   (result.state.load_parameter - 1.0) *
-                       (result.state.load_parameter - 1.0) -
-                   radius * radius) < 1.0e-10,
-               "mixed arc constraint is closed");
+    REQUIRE(result.converged());
+    // Equilibrium residual u^2 - lambda is closed.
+    CHECK(std::abs(
+              result.state.unknowns[0] * result.state.unknowns[0] -
+              result.state.load_parameter) < 1.0e-10);
+    // Arc constraint is closed.
+    CHECK(std::abs(
+              (result.state.unknowns[0] - 1.0) *
+                  (result.state.unknowns[0] - 1.0) +
+              (result.state.load_parameter - 1.0) *
+                  (result.state.load_parameter - 1.0) -
+              radius * radius) < 1.0e-10);
 }
 
-void test_invalid_dimension_is_rejected()
-{
+TEST_CASE("inconsistent callback dimensions are rejected") {
     auto evaluator = [](const BorderedMixedControlState&) {
         BorderedMixedControlEvaluation e;
         e.residual = Eigen::VectorXd::Zero(2);
@@ -123,20 +104,6 @@ void test_invalid_dimension_is_rejected()
         std::move(state),
         evaluator);
 
-    CHECK_TRUE(
-        result.status ==
-            BorderedMixedControlNewtonStatus::invalid_evaluation,
-        "bordered Newton rejects inconsistent callback dimensions");
-}
-
-} // namespace
-
-int main()
-{
-    test_linear_displacement_control_equilibrium();
-    test_nonlinear_mixed_arc_constraint();
-    test_invalid_dimension_is_rejected();
-
-    std::cout << "\nPassed: " << g_pass << "  Failed: " << g_fail << "\n";
-    return g_fail == 0 ? 0 : 1;
+    CHECK(result.status ==
+          BorderedMixedControlNewtonStatus::invalid_evaluation);
 }

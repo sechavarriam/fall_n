@@ -1,68 +1,36 @@
-#include <iostream>
+// Tests the Newton L2 line-search profile with FGMRES and an additive Schwarz preconditioner.
+
+#include "doctest.h"
 
 #include "src/analysis/NonlinearSolvePolicy.hh"
 
-namespace {
-
-int passed = 0;
-int failed = 0;
-
-void report(const char* name, bool ok)
-{
-    if (ok) {
-        ++passed;
-        std::cout << "  PASS  " << name << "\n";
-    } else {
-        ++failed;
-        std::cout << "  FAIL  " << name << "\n";
-    }
-}
-
-bool newton_l2_gmres_asm_profile_declares_general_aij_scaling_path()
-{
+TEST_CASE("Newton L2 GMRES ASM profile declares the general AIJ scaling path") {
     const auto profile =
         fall_n::make_newton_l2_gmres_asm_profile("probe_l2_asm");
 
-    return profile.label == "probe_l2_asm" &&
-           profile.method_kind ==
-               fall_n::NonlinearSolveMethodKind::newton_line_search &&
-           profile.linesearch_kind == fall_n::NonlinearLineSearchKind::l2 &&
-           profile.ksp_type == KSPFGMRES &&
-           profile.pc_type == PCASM &&
-           profile.linear_tuning.ksp_rtol == 1.0e-8 &&
-           profile.linear_tuning.ksp_atol == 1.0e-12 &&
-           profile.linear_tuning.ksp_dtol == PETSC_UNLIMITED &&
-           profile.linear_tuning.ksp_max_iterations == 1000 &&
-           profile.linear_tuning.pc_asm_overlap == 1 &&
-           profile.linear_tuning.pc_asm_type_enabled &&
-           profile.linear_tuning.pc_asm_type == PC_ASM_BASIC &&
-           profile.linear_tuning.petsc_options_prefix == "falln_asm_" &&
-           profile.linear_tuning.pc_sub_ksp_type == KSPPREONLY &&
-           profile.linear_tuning.pc_sub_pc_type == PCLU;
+    CHECK(profile.label == "probe_l2_asm");
+    CHECK(profile.method_kind ==
+          fall_n::NonlinearSolveMethodKind::newton_line_search);
+    CHECK(profile.linesearch_kind == fall_n::NonlinearLineSearchKind::l2);
+    CHECK(profile.ksp_type == KSPFGMRES);
+    CHECK(profile.pc_type == PCASM);
+    CHECK(profile.linear_tuning.ksp_rtol == 1.0e-8);
+    CHECK(profile.linear_tuning.ksp_atol == 1.0e-12);
+    CHECK(profile.linear_tuning.ksp_dtol == PETSC_UNLIMITED);
+    CHECK(profile.linear_tuning.ksp_max_iterations == 1000);
+    CHECK(profile.linear_tuning.pc_asm_overlap == 1);
+    CHECK(profile.linear_tuning.pc_asm_type_enabled);
+    CHECK(profile.linear_tuning.pc_asm_type == PC_ASM_BASIC);
+    CHECK(profile.linear_tuning.petsc_options_prefix == "falln_asm_");
+    CHECK(profile.linear_tuning.pc_sub_ksp_type == KSPPREONLY);
+    CHECK(profile.linear_tuning.pc_sub_pc_type == PCLU);
 }
 
-bool asm_profile_is_not_a_factor_storage_promotion()
-{
+TEST_CASE("ASM profile does not use a factor preconditioner") {
     const auto profile = fall_n::make_newton_l2_gmres_asm_profile();
-    return !fall_n::profile_uses_factor_preconditioner(profile) &&
-           profile.pc_type != PCLU &&
-           profile.pc_type != PCCHOLESKY &&
-           profile.pc_type != PCILU;
-}
 
-} // namespace
-
-int main()
-{
-    std::cout << "=== Nonlinear Solve Policy Tests ===\n";
-
-    report(
-        "newton_l2_gmres_asm_profile_declares_general_aij_scaling_path",
-        newton_l2_gmres_asm_profile_declares_general_aij_scaling_path());
-    report("asm_profile_is_not_a_factor_storage_promotion",
-           asm_profile_is_not_a_factor_storage_promotion());
-
-    std::cout << "\nSummary: " << passed << " passed, " << failed
-              << " failed.\n";
-    return failed == 0 ? 0 : 1;
+    CHECK(!fall_n::profile_uses_factor_preconditioner(profile));
+    CHECK(profile.pc_type != PCLU);
+    CHECK(profile.pc_type != PCCHOLESKY);
+    CHECK(profile.pc_type != PCILU);
 }
