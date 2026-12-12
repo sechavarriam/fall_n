@@ -410,13 +410,6 @@ TEST_CASE("corotational MITC4 gives near-zero force under a rigid rotation") {
     CHECK(f_norm < 1e-3);
 }
 
-// To add at the top of tests/test_mitc_shell_elements.cpp, next to <cmath> and <vector>:
-//   #include <array>
-//   #include <optional>
-//   #include <utility>
-//
-// To append at the end of tests/test_mitc_shell_elements.cpp:
-
 namespace {
 
 // Corners of a non-parallelogram quadrilateral in its own plane, in tensor
