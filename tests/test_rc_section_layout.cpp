@@ -1,52 +1,28 @@
+// Tests the canonical RC column fiber layout: counts, area partition, symmetry and mesh profiles.
+
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <iostream>
 #include <ranges>
 #include <tuple>
 #include <vector>
+
+#include "doctest.h"
 
 #include "src/materials/RCSectionBuilder.hh"
 #include "src/materials/RCSectionLayout.hh"
 #include "src/validation/ReducedRCColumnReferenceSpec.hh"
 
+// Passes when |a - b| <= tol and prints both values on failure.
+#define CHECK_WITHIN(a, b, tol)                                                   \
+    do {                                                                          \
+        const double within_a_ = (a);                                             \
+        const double within_b_ = (b);                                             \
+        INFO(#a " = " << within_a_ << ", " #b " = " << within_b_ << ", tol = " << (tol)); \
+        CHECK(std::abs(within_a_ - within_b_) <= (tol));                          \
+    } while (false)
+
 namespace {
-
-int g_pass = 0;
-int g_fail = 0;
-
-#define ASSERT_TRUE(cond)                                                      \
-    do {                                                                       \
-        if (!(cond)) {                                                         \
-            std::cerr << "  FAIL  " << __FILE__ << ":" << __LINE__             \
-                      << "  " #cond " is false\n";                             \
-            ++g_fail;                                                          \
-            return;                                                            \
-        }                                                                      \
-    } while (0)
-
-#define ASSERT_NEAR(a, b, tol)                                                 \
-    do {                                                                       \
-        if (std::abs((a) - (b)) > (tol)) {                                     \
-            std::cerr << "  FAIL  " << __FILE__ << ":" << __LINE__             \
-                      << "  |" << (a) << " - " << (b) << "| = "                \
-                      << std::abs((a) - (b)) << " > " << (tol) << "\n";        \
-            ++g_fail;                                                          \
-            return;                                                            \
-        }                                                                      \
-    } while (0)
-
-#define RUN_TEST(fn)                                                           \
-    do {                                                                       \
-        const int before = g_fail;                                             \
-        fn();                                                                  \
-        if (g_fail == before) {                                                \
-            ++g_pass;                                                          \
-            std::cout << "  PASS  " << #fn << "\n";                            \
-        } else {                                                               \
-            std::cout << "  FAIL  " << #fn << "\n";                            \
-        }                                                                      \
-    } while (0)
 
 [[nodiscard]] fall_n::RCColumnSpec make_spec()
 {
@@ -68,12 +44,14 @@ int g_fail = 0;
     };
 }
 
-void test_layout_count_and_area_partition()
+} // namespace
+
+TEST_CASE("layout count and area partition")
 {
     const auto spec = make_spec();
     const auto layout = fall_n::build_rc_column_fiber_layout(spec);
 
-    ASSERT_TRUE(layout.size() == fall_n::canonical_rc_column_fiber_count());
+    CHECK(layout.size() == fall_n::canonical_rc_column_fiber_count());
 
     double concrete_area = 0.0;
     double steel_area = 0.0;
@@ -88,15 +66,15 @@ void test_layout_count_and_area_partition()
         }
     }
 
-    ASSERT_TRUE(steel_count == 8);
-    ASSERT_NEAR(concrete_area, spec.b * spec.h, 1e-14);
-    ASSERT_NEAR(
+    CHECK(steel_count == 8);
+    CHECK_WITHIN(concrete_area, spec.b * spec.h, 1e-14);
+    CHECK_WITHIN(
         steel_area,
         8.0 * fall_n::rc_column_longitudinal_bar_area(spec),
         1e-14);
 }
 
-void test_reference_steel_area_summary_matches_layout()
+TEST_CASE("reference steel area summary matches the layout")
 {
     const auto spec = make_spec();
     const auto reference = fall_n::validation_reboot::
@@ -118,24 +96,24 @@ void test_reference_steel_area_summary_matches_layout()
                 .kappa_z = spec.kappa_z,
             });
 
-    ASSERT_TRUE(reference.longitudinal_bar_count == 8);
-    ASSERT_NEAR(
+    CHECK(reference.longitudinal_bar_count == 8);
+    CHECK_WITHIN(
         reference.single_bar_area_m2,
         fall_n::rc_column_longitudinal_bar_area(spec),
         1e-14);
-    ASSERT_NEAR(
+    CHECK_WITHIN(
         reference.total_longitudinal_steel_area_m2,
         8.0 * fall_n::rc_column_longitudinal_bar_area(spec),
         1e-14);
-    ASSERT_NEAR(reference.gross_section_area_m2, spec.b * spec.h, 1e-14);
-    ASSERT_NEAR(
+    CHECK_WITHIN(reference.gross_section_area_m2, spec.b * spec.h, 1e-14);
+    CHECK_WITHIN(
         reference.longitudinal_steel_ratio,
         reference.total_longitudinal_steel_area_m2 /
             reference.gross_section_area_m2,
         1e-14);
 }
 
-void test_layout_is_symmetric_about_centroid()
+TEST_CASE("layout is symmetric about the centroid")
 {
     const auto spec = make_spec();
     const auto layout = fall_n::build_rc_column_fiber_layout(spec);
@@ -147,11 +125,11 @@ void test_layout_is_symmetric_about_centroid()
         first_moment_z += fiber.area * fiber.z;
     }
 
-    ASSERT_NEAR(first_moment_y, 0.0, 1e-14);
-    ASSERT_NEAR(first_moment_z, 0.0, 1e-14);
+    CHECK_WITHIN(first_moment_y, 0.0, 1e-14);
+    CHECK_WITHIN(first_moment_z, 0.0, 1e-14);
 }
 
-void test_material_builder_matches_canonical_layout_geometry()
+TEST_CASE("material builder matches the canonical layout geometry")
 {
     const auto spec = make_spec();
     const auto layout = fall_n::build_rc_column_fiber_layout(spec);
@@ -161,7 +139,7 @@ void test_material_builder_matches_canonical_layout_geometry()
         [] { return fall_n::make_elastic_uniaxial_material(2.0); },
         [] { return fall_n::make_elastic_uniaxial_material(3.0); });
 
-    ASSERT_TRUE(layout.size() == fibers.size());
+    REQUIRE(layout.size() == fibers.size());
 
     auto canonical = std::vector<std::tuple<double, double, double>>{};
     auto built = std::vector<std::tuple<double, double, double>>{};
@@ -179,13 +157,13 @@ void test_material_builder_matches_canonical_layout_geometry()
     std::ranges::sort(built);
 
     for (std::size_t i = 0; i < canonical.size(); ++i) {
-        ASSERT_NEAR(std::get<0>(canonical[i]), std::get<0>(built[i]), 1e-14);
-        ASSERT_NEAR(std::get<1>(canonical[i]), std::get<1>(built[i]), 1e-14);
-        ASSERT_NEAR(std::get<2>(canonical[i]), std::get<2>(built[i]), 1e-14);
+        CHECK_WITHIN(std::get<0>(canonical[i]), std::get<0>(built[i]), 1e-14);
+        CHECK_WITHIN(std::get<1>(canonical[i]), std::get<1>(built[i]), 1e-14);
+        CHECK_WITHIN(std::get<2>(canonical[i]), std::get<2>(built[i]), 1e-14);
     }
 }
 
-void test_patch_partition_counts_are_honest()
+TEST_CASE("patch partition counts")
 {
     const auto spec = make_spec();
     const auto patches = fall_n::rc_column_patch_layout(spec);
@@ -194,14 +172,14 @@ void test_patch_partition_counts_are_honest()
         return static_cast<std::size_t>(patch.ny * patch.nz);
     };
 
-    ASSERT_TRUE(cells_per_patch(patches[0]) == 16);
-    ASSERT_TRUE(cells_per_patch(patches[1]) == 16);
-    ASSERT_TRUE(cells_per_patch(patches[2]) == 8);
-    ASSERT_TRUE(cells_per_patch(patches[3]) == 8);
-    ASSERT_TRUE(cells_per_patch(patches[4]) == 36);
+    CHECK(cells_per_patch(patches[0]) == 16);
+    CHECK(cells_per_patch(patches[1]) == 16);
+    CHECK(cells_per_patch(patches[2]) == 8);
+    CHECK(cells_per_patch(patches[3]) == 8);
+    CHECK(cells_per_patch(patches[4]) == 36);
 }
 
-void test_section_mesh_profiles_preserve_area_and_rebar_layout()
+TEST_CASE("section mesh profiles preserve area and rebar layout")
 {
     const auto reference_spec = make_spec();
     const auto reference_bars =
@@ -221,7 +199,7 @@ void test_section_mesh_profiles_preserve_area_and_rebar_layout()
         spec.section_mesh = mesh;
         const auto layout = fall_n::build_rc_column_fiber_layout(spec);
 
-        ASSERT_TRUE(layout.size() == fall_n::rc_column_fiber_count(spec));
+        CHECK(layout.size() == fall_n::rc_column_fiber_count(spec));
 
         double concrete_area = 0.0;
         double steel_area = 0.0;
@@ -240,11 +218,11 @@ void test_section_mesh_profiles_preserve_area_and_rebar_layout()
             }
         }
 
-        ASSERT_TRUE(bars.size() == reference_bars.size());
-        ASSERT_NEAR(concrete_area, spec.b * spec.h, 1e-14);
-        ASSERT_NEAR(steel_area, 8.0 * reference_bar_area, 1e-14);
-        ASSERT_NEAR(first_moment_y, 0.0, 1e-14);
-        ASSERT_NEAR(first_moment_z, 0.0, 1e-14);
+        REQUIRE(bars.size() == reference_bars.size());
+        CHECK_WITHIN(concrete_area, spec.b * spec.h, 1e-14);
+        CHECK_WITHIN(steel_area, 8.0 * reference_bar_area, 1e-14);
+        CHECK_WITHIN(first_moment_y, 0.0, 1e-14);
+        CHECK_WITHIN(first_moment_z, 0.0, 1e-14);
 
         auto expected_bars = std::vector<std::tuple<double, double, double>>{};
         expected_bars.reserve(reference_bars.size());
@@ -254,25 +232,9 @@ void test_section_mesh_profiles_preserve_area_and_rebar_layout()
         std::ranges::sort(bars);
         std::ranges::sort(expected_bars);
         for (std::size_t i = 0; i < bars.size(); ++i) {
-            ASSERT_NEAR(std::get<0>(bars[i]), std::get<0>(expected_bars[i]), 1e-14);
-            ASSERT_NEAR(std::get<1>(bars[i]), std::get<1>(expected_bars[i]), 1e-14);
-            ASSERT_NEAR(std::get<2>(bars[i]), std::get<2>(expected_bars[i]), 1e-14);
+            CHECK_WITHIN(std::get<0>(bars[i]), std::get<0>(expected_bars[i]), 1e-14);
+            CHECK_WITHIN(std::get<1>(bars[i]), std::get<1>(expected_bars[i]), 1e-14);
+            CHECK_WITHIN(std::get<2>(bars[i]), std::get<2>(expected_bars[i]), 1e-14);
         }
     }
-}
-
-} // namespace
-
-int main()
-{
-    RUN_TEST(test_layout_count_and_area_partition);
-    RUN_TEST(test_reference_steel_area_summary_matches_layout);
-    RUN_TEST(test_layout_is_symmetric_about_centroid);
-    RUN_TEST(test_material_builder_matches_canonical_layout_geometry);
-    RUN_TEST(test_patch_partition_counts_are_honest);
-    RUN_TEST(test_section_mesh_profiles_preserve_area_and_rebar_layout);
-
-    std::cout << "\nSummary: " << g_pass << " passed, " << g_fail
-              << " failed.\n";
-    return g_fail == 0 ? 0 : 1;
 }
