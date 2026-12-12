@@ -10,6 +10,7 @@
 #include "src/elements/section/SectionGeometry.hh"
 #include "src/elements/section/NodeSection.hh"
 #include "src/elements/section/MaterialSection.hh"
+#include "src/utils/SectionProperties.hh"
 
 // For the MaterialSection tests we need a concrete material
 #include "src/materials/LinealElasticMaterial.hh"
@@ -45,6 +46,18 @@ TEST_CASE("rectangular section shear factors") {
     section::RectangularSection rect(0.3, 0.5);
     CHECK_WITHIN(rect.shear_factor_y(), 5.0 / 6.0, 1e-12);
     CHECK_WITHIN(rect.shear_factor_z(), 5.0 / 6.0, 1e-12);
+}
+
+TEST_CASE("rectangular torsion constant follows St-Venant") {
+    // Exact St-Venant coefficients in J = beta a b^3, a >= b: 0.1406 for a
+    // square and 0.2287 for a/b = 2 (Timoshenko and Goodier, sec. 109).
+    CHECK_WITHIN(fall_n::rectangular_torsion_constant(1.0, 1.0), 0.1406, 5e-4);
+    CHECK_WITHIN(fall_n::rectangular_torsion_constant(1.0, 2.0) / 2.0, 0.2287, 5e-4);
+
+    // The free function and the section class use one formula.
+    section::RectangularSection rect(0.3, 0.5);
+    CHECK(fall_n::rectangular_torsion_constant(0.3, 0.5) == rect.torsion_J());
+    CHECK(fall_n::rectangular_torsion_constant(0.5, 0.3) == rect.torsion_J());
 }
 
 TEST_CASE("circular section area") {

@@ -9,22 +9,25 @@
 //  No dependencies beyond <cmath> and <numbers>.
 //
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 
 namespace fall_n {
 
-/// Approximate St-Venant torsion constant for a solid rectangular section.
+/// St-Venant torsion constant of a solid rectangular section:
 ///
-/// Uses the classical approximation:
-///   J ≈ (b³·h / 3) · (1 − 0.63·b/h)
-/// where b = min(width, height) and h = max(width, height).
+///   J = a·b³·[1/3 − 0.21·r·(1 − r⁴/12)],  r = b/a,
+///
+/// with a = max(width, height) and b = min(width, height). It is Roark's
+/// formula (Young and Budynas, Roark's Formulas for Stress and Strain,
+/// ch. 10) and the one section::RectangularSection uses.
 constexpr double rectangular_torsion_constant(double width,
                                               double height) noexcept {
-    const double b_min = std::min(width, height);
-    const double h_max = std::max(width, height);
-    return (b_min * b_min * b_min * h_max / 3.0)
-         * (1.0 - 0.63 * b_min / h_max);
+    const double a = std::max(width, height);
+    const double b = std::min(width, height);
+    const double r = b / a;
+    return a * b * b * b * (1.0 / 3.0 - 0.21 * r * (1.0 - r * r * r * r / 12.0));
 }
 
 /// Area of a circular rebar from its diameter: A = π·d²/4.
