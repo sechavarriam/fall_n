@@ -579,6 +579,7 @@ public:
 
         Eigen::Vector<double, num_strains> avg_forces =
             Eigen::Vector<double, num_strains>::Zero();
+        [[maybe_unused]] double measure = 0.0;
 
         for (std::size_t gp = 0; gp < ngp; ++gp) {
             auto xi_view = geometry_->reference_integration_point(gp);
@@ -597,15 +598,18 @@ public:
             if constexpr (KinematicPolicy::needs_geometric_stiffness) {
                 auto sigma = sections_[gp].compute_response(strain);
                 avg_forces += w * dm * sigma.components();
+                measure += w * dm;
             }
         }
 
         KMatrixT K_glob = T.transpose() * K_loc * T;
 
         if constexpr (KinematicPolicy::needs_geometric_stiffness) {
+            // The policy expects the section forces averaged over the
+            // element, not their integral along it.
             auto K_g = KinematicPolicy::template geometric_stiffness<
                 Dim, total_dofs, num_strains>(
-                    avg_forces, frame_n_.length);
+                    (avg_forces / measure).eval(), frame_n_.length);
             K_glob += T.transpose() * K_g * T;
         }
 
@@ -675,6 +679,7 @@ public:
 
         Eigen::Vector<double, num_strains> avg_forces =
             Eigen::Vector<double, num_strains>::Zero();
+        [[maybe_unused]] double measure = 0.0;
 
         for (std::size_t gp = 0; gp < ngp; ++gp) {
             auto xi_view = geometry_->reference_integration_point(gp);
@@ -693,15 +698,18 @@ public:
             if constexpr (KinematicPolicy::needs_geometric_stiffness) {
                 auto sigma = sections_[gp].compute_response(strain);
                 avg_forces += w * dm * sigma.components();
+                measure += w * dm;
             }
         }
 
         KMatrixT K_glob = T.transpose() * K_loc * T;
 
         if constexpr (KinematicPolicy::needs_geometric_stiffness) {
+            // The policy expects the section forces averaged over the
+            // element, not their integral along it.
             auto K_g = KinematicPolicy::template geometric_stiffness<
                 Dim, total_dofs, num_strains>(
-                    avg_forces, frame_n_.length);
+                    (avg_forces / measure).eval(), frame_n_.length);
             K_glob += T.transpose() * K_g * T;
         }
 

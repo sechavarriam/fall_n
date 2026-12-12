@@ -345,19 +345,15 @@ struct Corotational {
         return u_def;
     }
 
-    // ── Geometric stiffness (corotational projection) ───────────────────
+    // ── Geometric stiffness: axial-force (P-delta) term ─────────────────
     //
-    //  The corotational geometric stiffness accounts for the rotation of
-    //  the local frame with respect to global displacements.  For a 2-node
-    //  beam under axial force N and bending moments M₁, M₂:
-    //
-    //  2D: K_σ has standard form with N/L on transverse DOFs and
-    //      coupling through end moments.
-    //
-    //  3D: Extends to both bending planes plus torsional coupling.
-    //
-    //  Reference: Crisfield Vol. 1, eq. 7.26–7.31;
-    //             Battini & Pacoste (2002), eqs. 35–40.
+    //  section_forces are the section forces averaged over the element and
+    //  length is its current length L. Only the axial force N enters: it
+    //  adds N/L on the transverse translations of the two nodes, in both
+    //  bending planes in 3D. The end-moment and torsion terms of the full
+    //  corotational stiffness (Crisfield Vol. 1, eqs. 7.26-7.31; Battini
+    //  and Pacoste 2002, eqs. 35-40) are not included, so for large
+    //  rotations this tangent is an approximation.
     //
     template <std::size_t Dim, int TotalDofs, int NumStrains>
     static Eigen::Matrix<double, TotalDofs, TotalDofs> geometric_stiffness(
@@ -379,9 +375,6 @@ struct Corotational {
             //                  [ 0  0  0    0   0   0 ]
             //                  [ 0 -1  0    0   1   0 ]
             //                  [ 0  0  0    0   0   0 ]
-            //
-            //  Plus moment contributions:
-            //    K_M = (1/L²) * symmetric coupling from end moments
             //
             const double N_axial = section_forces[0];
             const double NL = N_axial / L;

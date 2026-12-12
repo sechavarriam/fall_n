@@ -280,6 +280,48 @@ TEST_CASE("2D stiffness matches the analytical aligned beam") {
     CHECK_WITHIN(K(3, 5), 0.0, tol);
 }
 
+namespace {
+
+// Central finite difference of a beam's internal force vector at u.
+template <class Beam>
+Eigen::MatrixXd force_difference(Beam& beam, const Eigen::VectorXd& u, double h)
+{
+    const auto n = u.size();
+    Eigen::MatrixXd K_fd(n, n);
+    for (Eigen::Index j = 0; j < n; ++j) {
+        Eigen::VectorXd up = u, um = u;
+        up[j] += h;
+        um[j] -= h;
+        K_fd.col(j) = (beam.compute_internal_force_vector(up) -
+                       beam.compute_internal_force_vector(um)) / (2.0 * h);
+    }
+    return K_fd;
+}
+
+}  // namespace
+
+TEST_CASE("corotational P-delta term of a stretched 3D beam matches a finite difference") {
+    // A beam along x stretched by 0.01 carries N = EA d / L0 and no moment, so
+    // the axial-force term is the whole geometric stiffness of the transverse
+    // translations. Those entries must match the derivative of the internal
+    // force. With the term L times too large they missed it by about 1.5 %.
+    Beam3DFixture f(0.0, 0.0, 0.0, 2.0, 0.0, 0.0);
+    BeamElement<TimoshenkoBeam3D, 3, beam::Corotational> cr{&f.geom, f.mat};
+
+    Eigen::VectorXd u = Eigen::VectorXd::Zero(12);
+    u[6] = 0.01;
+    const Eigen::MatrixXd K = cr.compute_tangent_stiffness_matrix(u);
+    const Eigen::MatrixXd K_fd = force_difference(cr, u, 1.0e-7);
+
+    // uy and uz of both nodes: 1, 2, 7, 8.
+    for (int r : {1, 2, 7, 8}) {
+        for (int c : {1, 2, 7, 8}) {
+            INFO("entry (" << r << ", " << c << ")");
+            CHECK(std::abs(K(r, c) - K_fd(r, c)) <= 1.0e-3 * std::abs(K_fd(1, 1)));
+        }
+    }
+}
+
 TEST_CASE("2D stiffness trace and norm are rotation invariant") {
     // For a rotated beam, K_global = T^T K_local T.
     // The trace (sum of eigenvalues) should be the same
