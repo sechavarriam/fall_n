@@ -1,65 +1,25 @@
-// ============================================================================
-//  Tests for BeamElement<BeamPolicy, Dim, AsmPolicy>
-// ============================================================================
-//
-//  Verifies:
-//    1. FiniteElement concept satisfaction (static_assert in header)
-//    2. Element length computation
-//    3. Rotation matrix (aligned + angled beams)
-//    4. B matrix structure (2D + 3D)
-//    5. Stiffness matrix symmetry
-//    6. Analytical K entries for aligned 2D Timoshenko beam
-//    7. Rotated beam K transformation
-//    8. 3D beam stiffness matrix basics
-//
-// ============================================================================
+// Tests for BeamElement<BeamPolicy, Dim, AsmPolicy>: element length, rotation matrices,
+// stiffness symmetry, analytical 2D Timoshenko entries, rotation invariance, rigid body
+// modes and section access, in 2D and 3D.
 
-#include <cassert>
 #include <cmath>
-#include <cstdlib>
-#include <iostream>
 #include <numbers>
 
 #include <Eigen/Dense>
 
-// Narrow validation umbrella for the beam slice. This is the migration path
-// away from the repository-wide header_files.hh umbrella.
+#include "doctest.h"
+
+// Narrow validation umbrella for the beam slice instead of header_files.hh.
 #include "src/validation/BeamValidationSupport.hh"
 
-// ── Test harness ────────────────────────────────────────────────────────────
-
-static int g_pass = 0;
-static int g_fail = 0;
-
-#define ASSERT_NEAR(a, b, tol)                                                 \
-    do {                                                                       \
-        if (std::abs((a) - (b)) > (tol)) {                                     \
-            std::cerr << "  FAIL  " << __FILE__ << ":" << __LINE__             \
-                      << "  |" << (a) << " - " << (b) << "| = "                \
-                      << std::abs((a) - (b)) << " > " << (tol) << "\n";        \
-            ++g_fail;                                                          \
-            return;                                                            \
-        }                                                                      \
-    } while (0)
-
-#define ASSERT_TRUE(cond)                                                      \
-    do {                                                                       \
-        if (!(cond)) {                                                         \
-            std::cerr << "  FAIL  " << __FILE__ << ":" << __LINE__             \
-                      << "  " #cond " is false\n";                             \
-            ++g_fail;                                                          \
-            return;                                                            \
-        }                                                                      \
-    } while (0)
-
-#define RUN_TEST(fn)                                                           \
-    do {                                                                       \
-        int _before = g_fail;                                                  \
-        fn();                                                                  \
-        if (g_fail == _before) { ++g_pass; std::cout << "  PASS  " << #fn << "\n"; } \
-        else                   { std::cout << "  FAIL  " << #fn << "\n"; }     \
-    } while (0)
-
+// Passes when |a - b| <= tol.
+#define CHECK_WITHIN(a, b, tol)                                                   \
+    do {                                                                          \
+        const double within_a_ = (a);                                             \
+        const double within_b_ = (b);                                             \
+        INFO(#a " = " << within_a_ << ", " #b " = " << within_b_ << ", tol = " << (tol)); \
+        CHECK(std::abs(within_a_ - within_b_) <= (tol));                          \
+    } while (false)
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -151,31 +111,31 @@ struct Beam2DVertexFixture {
 //  2D Beam Tests
 // ============================================================================
 
-void test_element_length_aligned() {
+TEST_CASE("element length of an aligned beam") {
     Beam2DFixture f(0.0, 0.0, 2.0, 0.0);
     auto beam = f.make_beam();
-    ASSERT_NEAR(beam.element_length(), 2.0, 1e-12);
+    CHECK_WITHIN(beam.element_length(), 2.0, 1e-12);
 }
 
-void test_element_length_angled() {
+TEST_CASE("element length of an angled beam") {
     Beam2DFixture f(0.0, 0.0, 3.0, 4.0);
     auto beam = f.make_beam();
-    ASSERT_NEAR(beam.element_length(), 5.0, 1e-12);
+    CHECK_WITHIN(beam.element_length(), 5.0, 1e-12);
 }
 
-void test_rotation_matrix_horizontal() {
+TEST_CASE("rotation matrix of a horizontal beam") {
     // Beam along +x → R = I
     Beam2DFixture f(0.0, 0.0, 2.0, 0.0);
     auto beam = f.make_beam();
     auto R = beam.rotation_matrix();
 
-    ASSERT_NEAR(R(0, 0), 1.0, 1e-12);
-    ASSERT_NEAR(R(0, 1), 0.0, 1e-12);
-    ASSERT_NEAR(R(1, 0), 0.0, 1e-12);
-    ASSERT_NEAR(R(1, 1), 1.0, 1e-12);
+    CHECK_WITHIN(R(0, 0), 1.0, 1e-12);
+    CHECK_WITHIN(R(0, 1), 0.0, 1e-12);
+    CHECK_WITHIN(R(1, 0), 0.0, 1e-12);
+    CHECK_WITHIN(R(1, 1), 1.0, 1e-12);
 }
 
-void test_rotation_matrix_vertical() {
+TEST_CASE("rotation matrix of a vertical beam") {
     // Beam along +y → R = [0  1; -1  0]
     // e1 (tangent) = (0, 1)
     // R row(0) = e1 = (0, 1)
@@ -184,76 +144,76 @@ void test_rotation_matrix_vertical() {
     auto beam = f.make_beam();
     auto R = beam.rotation_matrix();
 
-    ASSERT_NEAR(R(0, 0), 0.0, 1e-12);
-    ASSERT_NEAR(R(0, 1), 1.0, 1e-12);
-    ASSERT_NEAR(R(1, 0), -1.0, 1e-12);
-    ASSERT_NEAR(R(1, 1), 0.0, 1e-12);
+    CHECK_WITHIN(R(0, 0), 0.0, 1e-12);
+    CHECK_WITHIN(R(0, 1), 1.0, 1e-12);
+    CHECK_WITHIN(R(1, 0), -1.0, 1e-12);
+    CHECK_WITHIN(R(1, 1), 0.0, 1e-12);
 }
 
-void test_rotation_matrix_45deg() {
+TEST_CASE("rotation matrix of a beam at 45 degrees") {
     double s = std::numbers::sqrt2 / 2.0;
     Beam2DFixture f(0.0, 0.0, 1.0, 1.0);
     auto beam = f.make_beam();
     auto R = beam.rotation_matrix();
 
     // e1 = (1/√2, 1/√2)
-    ASSERT_NEAR(R(0, 0), s, 1e-12);
-    ASSERT_NEAR(R(0, 1), s, 1e-12);
+    CHECK_WITHIN(R(0, 0), s, 1e-12);
+    CHECK_WITHIN(R(0, 1), s, 1e-12);
     // local y = (-e1[1], e1[0]) = (-1/√2, 1/√2)
-    ASSERT_NEAR(R(1, 0), -s, 1e-12);
-    ASSERT_NEAR(R(1, 1), s, 1e-12);
+    CHECK_WITHIN(R(1, 0), -s, 1e-12);
+    CHECK_WITHIN(R(1, 1), s, 1e-12);
 
     // R is orthogonal: R · Rᵀ = I
     Eigen::Matrix2d product = R * R.transpose();
-    ASSERT_NEAR(product(0, 0), 1.0, 1e-12);
-    ASSERT_NEAR(product(1, 1), 1.0, 1e-12);
-    ASSERT_NEAR(product(0, 1), 0.0, 1e-12);
+    CHECK_WITHIN(product(0, 0), 1.0, 1e-12);
+    CHECK_WITHIN(product(1, 1), 1.0, 1e-12);
+    CHECK_WITHIN(product(0, 1), 0.0, 1e-12);
 }
 
-void test_num_nodes() {
+TEST_CASE("number of nodes") {
     Beam2DFixture f(0.0, 0.0, 1.0, 0.0);
     auto beam = f.make_beam();
-    ASSERT_TRUE(beam.num_nodes() == 2);
+    CHECK(beam.num_nodes() == 2);
 }
 
-void test_num_integration_points() {
+TEST_CASE("number of integration points") {
     Beam2DFixture f(0.0, 0.0, 1.0, 0.0);
     auto beam = f.make_beam();
-    ASSERT_TRUE(beam.num_integration_points() == 2);
+    CHECK(beam.num_integration_points() == 2);
 }
 
-void test_sieve_id() {
+TEST_CASE("sieve id") {
     Beam2DFixture f(0.0, 0.0, 1.0, 0.0);
     auto beam = f.make_beam();
-    ASSERT_TRUE(beam.sieve_id() == 0);
+    CHECK(beam.sieve_id() == 0);
 }
 
-void test_beam_frame_uses_geometry_points_only() {
+TEST_CASE("beam frame uses geometry points only") {
     Beam2DVertexFixture f(0.0, 0.0, 3.0, 4.0);
     auto beam = f.make_beam();
     auto R = beam.rotation_matrix();
 
-    ASSERT_NEAR(beam.element_length(), 5.0, 1e-12);
-    ASSERT_NEAR(R(0, 0), 3.0 / 5.0, 1e-12);
-    ASSERT_NEAR(R(0, 1), 4.0 / 5.0, 1e-12);
+    CHECK_WITHIN(beam.element_length(), 5.0, 1e-12);
+    CHECK_WITHIN(R(0, 0), 3.0 / 5.0, 1e-12);
+    CHECK_WITHIN(R(0, 1), 4.0 / 5.0, 1e-12);
 }
 
-void test_K_symmetry_2d() {
+TEST_CASE("2D stiffness is symmetric") {
     Beam2DFixture f(0.0, 0.0, 2.0, 0.0);
     auto beam = f.make_beam();
     auto K = beam.K();
 
     // K should be 6×6
-    ASSERT_TRUE(K.rows() == 6);
-    ASSERT_TRUE(K.cols() == 6);
+    REQUIRE(K.rows() == 6);
+    REQUIRE(K.cols() == 6);
 
     // Symmetry
     for (int i = 0; i < 6; ++i)
         for (int j = i + 1; j < 6; ++j)
-            ASSERT_NEAR(K(i, j), K(j, i), 1e-10);
+            CHECK_WITHIN(K(i, j), K(j, i), 1e-10);
 }
 
-void test_K_analytical_aligned_2d() {
+TEST_CASE("2D stiffness matches the analytical aligned beam") {
     // Horizontal beam: T = I, so K_global = K_local.
     // C = diag(EA=100, EI=10, kGA=50), L=2.
     //
@@ -285,42 +245,42 @@ void test_K_analytical_aligned_2d() {
     const double tol = 1e-10;
 
     // Axial entries
-    ASSERT_NEAR(K(0, 0),  EAL, tol);
-    ASSERT_NEAR(K(0, 3), -EAL, tol);
-    ASSERT_NEAR(K(3, 3),  EAL, tol);
+    CHECK_WITHIN(K(0, 0),  EAL, tol);
+    CHECK_WITHIN(K(0, 3), -EAL, tol);
+    CHECK_WITHIN(K(3, 3),  EAL, tol);
 
     // Shear diagonal: (1,1) and (4,4)
-    ASSERT_NEAR(K(1, 1),  kGAL, tol);
-    ASSERT_NEAR(K(4, 4),  kGAL, tol);
+    CHECK_WITHIN(K(1, 1),  kGAL, tol);
+    CHECK_WITHIN(K(4, 4),  kGAL, tol);
 
     // Bending + shear coupling on diagonal: (2,2) and (5,5)
-    ASSERT_NEAR(K(2, 2), EIL + kGAL3, tol);
-    ASSERT_NEAR(K(5, 5), EIL + kGAL3, tol);
+    CHECK_WITHIN(K(2, 2), EIL + kGAL3, tol);
+    CHECK_WITHIN(K(5, 5), EIL + kGAL3, tol);
 
     // Off-diagonal shear: (1,2), (1,4), (1,5)
-    ASSERT_NEAR(K(1, 2),  kGA2, tol);
-    ASSERT_NEAR(K(1, 4), -kGAL, tol);
-    ASSERT_NEAR(K(1, 5),  kGA2, tol);
+    CHECK_WITHIN(K(1, 2),  kGA2, tol);
+    CHECK_WITHIN(K(1, 4), -kGAL, tol);
+    CHECK_WITHIN(K(1, 5),  kGA2, tol);
 
     // Off-diagonal bending + shear: (2,4), (2,5)
-    ASSERT_NEAR(K(2, 4), -kGA2, tol);
-    ASSERT_NEAR(K(2, 5), -EIL + kGAL6, tol);
+    CHECK_WITHIN(K(2, 4), -kGA2, tol);
+    CHECK_WITHIN(K(2, 5), -EIL + kGAL6, tol);
 
     // Off-diagonal: (4,5)
-    ASSERT_NEAR(K(4, 5), -kGA2, tol);
+    CHECK_WITHIN(K(4, 5), -kGA2, tol);
 
     // Zero coupling between axial and bending for aligned beam
-    ASSERT_NEAR(K(0, 1), 0.0, tol);
-    ASSERT_NEAR(K(0, 2), 0.0, tol);
-    ASSERT_NEAR(K(0, 4), 0.0, tol);
-    ASSERT_NEAR(K(0, 5), 0.0, tol);
-    ASSERT_NEAR(K(3, 1), 0.0, tol);
-    ASSERT_NEAR(K(3, 2), 0.0, tol);
-    ASSERT_NEAR(K(3, 4), 0.0, tol);
-    ASSERT_NEAR(K(3, 5), 0.0, tol);
+    CHECK_WITHIN(K(0, 1), 0.0, tol);
+    CHECK_WITHIN(K(0, 2), 0.0, tol);
+    CHECK_WITHIN(K(0, 4), 0.0, tol);
+    CHECK_WITHIN(K(0, 5), 0.0, tol);
+    CHECK_WITHIN(K(3, 1), 0.0, tol);
+    CHECK_WITHIN(K(3, 2), 0.0, tol);
+    CHECK_WITHIN(K(3, 4), 0.0, tol);
+    CHECK_WITHIN(K(3, 5), 0.0, tol);
 }
 
-void test_K_rotation_invariance_2d() {
+TEST_CASE("2D stiffness trace and norm are rotation invariant") {
     // For a rotated beam, K_global = T^T K_local T.
     // The trace (sum of eigenvalues) should be the same
     // regardless of orientation.
@@ -335,13 +295,13 @@ void test_K_rotation_invariance_2d() {
     auto K_45 = beam_45.K();
 
     // Trace invariance
-    ASSERT_NEAR(K_h.trace(), K_45.trace(), 1e-8);
+    CHECK_WITHIN(K_h.trace(), K_45.trace(), 1e-8);
 
     // Eigenvalue sum invariance (Frobenius norm also works)
-    ASSERT_NEAR(K_h.norm(), K_45.norm(), 1e-8);
+    CHECK_WITHIN(K_h.norm(), K_45.norm(), 1e-8);
 }
 
-void test_K_rigid_body_modes_2d() {
+TEST_CASE("2D stiffness has three rigid body modes") {
     // A free beam has 3 rigid body modes (2D): 2 translations + 1 rotation.
     // K should have exactly 3 zero eigenvalues.
     Beam2DFixture f(0.0, 0.0, 2.0, 0.0);
@@ -355,11 +315,11 @@ void test_K_rigid_body_modes_2d() {
     for (int i = 0; i < evals.size(); ++i)
         if (std::abs(evals[i]) < 1e-8) ++n_zero;
 
-    ASSERT_TRUE(n_zero == 3);
+    CHECK(n_zero == 3);
 
     // All non-zero eigenvalues should be positive (positive semi-definite)
     for (int i = 0; i < evals.size(); ++i)
-        ASSERT_TRUE(evals[i] >= -1e-10);
+        CHECK(evals[i] >= -1e-10);
 }
 
 
@@ -367,15 +327,14 @@ void test_K_rigid_body_modes_2d() {
 //  3D Beam Tests
 // ============================================================================
 
-void test_element_length_3d() {
+TEST_CASE("3D element length") {
     Beam3DFixture f(0.0, 0.0, 0.0, 3.0, 4.0, 0.0);
     auto beam = f.make_beam();
-    ASSERT_NEAR(beam.element_length(), 5.0, 1e-12);
+    CHECK_WITHIN(beam.element_length(), 5.0, 1e-12);
 }
 
-void test_rotation_matrix_3d_along_x() {
-    // Beam along +x → e1=(1,0,0), ref_vec=Z → e2=Z×e1=(-Y)... hmm
-    // Let me compute: ref_vec = Z = (0,0,1)
+TEST_CASE("3D rotation matrix of a beam along x") {
+    // Beam along +x → e1=(1,0,0), ref_vec = Z = (0,0,1)
     // e2 = ref_vec × e1 = (0,0,1) × (1,0,0) = (0,1,0) ← local y
     // e3 = e1 × e2 = (1,0,0) × (0,1,0) = (0,0,1) ← local z
     // R rows: e1, e2, e3 → Identity
@@ -386,47 +345,45 @@ void test_rotation_matrix_3d_along_x() {
     Eigen::Matrix3d expected = Eigen::Matrix3d::Identity();
     for (int i = 0; i < 3; ++i)
         for (int j = 0; j < 3; ++j)
-            ASSERT_NEAR(R(i, j), expected(i, j), 1e-12);
+            CHECK_WITHIN(R(i, j), expected(i, j), 1e-12);
 }
 
-void test_rotation_matrix_3d_along_z() {
+TEST_CASE("3D rotation matrix of a beam along z") {
     // Beam along +z → e1=(0,0,1)
     // |e1 · Z| = 1 > 0.99, so ref_vec = X = (1,0,0)
-    // e2 = X × e1 = (1,0,0) × (0,0,1) = (0,-1,0)... wait
-    // Cross product: (1,0,0) × (0,0,1) = (0·1-0·0, 0·0-1·1, 1·0-0·0) = (0,-1,0)
-    // Normalize: (0,-1,0)
+    // e2 = X × e1 = (1,0,0) × (0,0,1) = (0·1-0·0, 0·0-1·1, 1·0-0·0) = (0,-1,0)
     // e3 = e1 × e2 = (0,0,1) × (0,-1,0) = (0·0-1·(-1), 1·0-0·0, 0·(-1)-0·0) = (1,0,0)
     Beam3DFixture f(0.0, 0.0, 0.0, 0.0, 0.0, 5.0);
     auto beam = f.make_beam();
     auto R = beam.rotation_matrix();
 
     // R rows: e1=(0,0,1), e2=(0,-1,0), e3=(1,0,0)
-    ASSERT_NEAR(R(0, 2), 1.0, 1e-12);  // e1.z = 1
-    ASSERT_NEAR(R(1, 1), -1.0, 1e-12); // e2.y = -1
-    ASSERT_NEAR(R(2, 0), 1.0, 1e-12);  // e3.x = 1
+    CHECK_WITHIN(R(0, 2), 1.0, 1e-12);  // e1.z = 1
+    CHECK_WITHIN(R(1, 1), -1.0, 1e-12); // e2.y = -1
+    CHECK_WITHIN(R(2, 0), 1.0, 1e-12);  // e3.x = 1
 
     // R should be orthogonal
     Eigen::Matrix3d product = R * R.transpose();
     for (int i = 0; i < 3; ++i)
         for (int j = 0; j < 3; ++j)
-            ASSERT_NEAR(product(i, j), (i == j) ? 1.0 : 0.0, 1e-12);
+            CHECK_WITHIN(product(i, j), (i == j) ? 1.0 : 0.0, 1e-12);
 }
 
-void test_K_symmetry_3d() {
+TEST_CASE("3D stiffness is symmetric") {
     Beam3DFixture f(0.0, 0.0, 0.0, 5.0, 0.0, 0.0);
     auto beam = f.make_beam();
     auto K = beam.K();
 
     // 12×12
-    ASSERT_TRUE(K.rows() == 12);
-    ASSERT_TRUE(K.cols() == 12);
+    REQUIRE(K.rows() == 12);
+    REQUIRE(K.cols() == 12);
 
     for (int i = 0; i < 12; ++i)
         for (int j = i + 1; j < 12; ++j)
-            ASSERT_NEAR(K(i, j), K(j, i), 1e-8);
+            CHECK_WITHIN(K(i, j), K(j, i), 1e-8);
 }
 
-void test_K_axial_stiffness_3d() {
+TEST_CASE("3D axial stiffness") {
     // Along x-axis → R = I, so K_local = K_global.
     // EA = E·A = 200·0.01 = 2.0
     // L = 5
@@ -440,12 +397,12 @@ void test_K_axial_stiffness_3d() {
     const double L  = 5.0;
     const double EAL = EA / L;        // 0.4
 
-    ASSERT_NEAR(K(0, 0),  EAL, 1e-10);
-    ASSERT_NEAR(K(6, 6),  EAL, 1e-10);
-    ASSERT_NEAR(K(0, 6), -EAL, 1e-10);
+    CHECK_WITHIN(K(0, 0),  EAL, 1e-10);
+    CHECK_WITHIN(K(6, 6),  EAL, 1e-10);
+    CHECK_WITHIN(K(0, 6), -EAL, 1e-10);
 }
 
-void test_K_rigid_body_modes_3d() {
+TEST_CASE("3D stiffness has six rigid body modes") {
     // A free 3D beam has 6 rigid body modes.
     // K should have exactly 6 zero eigenvalues.
     Beam3DFixture f(0.0, 0.0, 0.0, 5.0, 0.0, 0.0);
@@ -459,14 +416,14 @@ void test_K_rigid_body_modes_3d() {
     for (int i = 0; i < evals.size(); ++i)
         if (std::abs(evals[i]) < 1e-8) ++n_zero;
 
-    ASSERT_TRUE(n_zero == 6);
+    CHECK(n_zero == 6);
 
     // All non-zero eigenvalues should be positive
     for (int i = 0; i < evals.size(); ++i)
-        ASSERT_TRUE(evals[i] >= -1e-10);
+        CHECK(evals[i] >= -1e-10);
 }
 
-void test_K_trace_rotation_invariance_3d() {
+TEST_CASE("3D stiffness trace and norm are rotation invariant") {
     // Same beam, different orientation: trace should match.
     Beam3DFixture f_x(0.0, 0.0, 0.0, 5.0, 0.0, 0.0);   // along x
     Beam3DFixture f_y(0.0, 0.0, 0.0, 0.0, 5.0, 0.0);   // along y
@@ -477,64 +434,25 @@ void test_K_trace_rotation_invariance_3d() {
     auto K_x = beam_x.K();
     auto K_y = beam_y.K();
 
-    ASSERT_NEAR(K_x.trace(), K_y.trace(), 1e-8);
-    ASSERT_NEAR(K_x.norm(),  K_y.norm(),  1e-8);
+    CHECK_WITHIN(K_x.trace(), K_y.trace(), 1e-8);
+    CHECK_WITHIN(K_x.norm(),  K_y.norm(),  1e-8);
 }
 
-void test_sections_access() {
+TEST_CASE("section access") {
     Beam2DFixture f(0.0, 0.0, 2.0, 0.0);
     auto beam = f.make_beam();
 
     // 2 Gauss points → 2 MaterialSections
-    ASSERT_TRUE(beam.sections().size() == 2);
+    REQUIRE(beam.sections().size() == 2);
 
     // Each section should provide a 3×3 constitutive matrix (2D)
     auto C = beam.sections()[0].C();
-    ASSERT_TRUE(C.rows() == 3);
-    ASSERT_TRUE(C.cols() == 3);
+    REQUIRE(C.rows() == 3);
+    REQUIRE(C.cols() == 3);
 
     // C should be diag(EA, EI, kGA) = diag(100, 10, 50)
-    ASSERT_NEAR(C(0, 0), 100.0, 1e-10);
-    ASSERT_NEAR(C(1, 1), 10.0, 1e-10);
-    ASSERT_NEAR(C(2, 2), 50.0, 1e-10);
-    ASSERT_NEAR(C(0, 1), 0.0, 1e-10);
-}
-
-
-// ============================================================================
-//  Main
-// ============================================================================
-
-int main() {
-    std::cout << "=== BeamElement Tests ===\n";
-
-    // 2D tests
-    RUN_TEST(test_element_length_aligned);
-    RUN_TEST(test_element_length_angled);
-    RUN_TEST(test_rotation_matrix_horizontal);
-    RUN_TEST(test_rotation_matrix_vertical);
-    RUN_TEST(test_rotation_matrix_45deg);
-    RUN_TEST(test_num_nodes);
-    RUN_TEST(test_num_integration_points);
-    RUN_TEST(test_sieve_id);
-    RUN_TEST(test_beam_frame_uses_geometry_points_only);
-    RUN_TEST(test_K_symmetry_2d);
-    RUN_TEST(test_K_analytical_aligned_2d);
-    RUN_TEST(test_K_rotation_invariance_2d);
-    RUN_TEST(test_K_rigid_body_modes_2d);
-
-    // 3D tests
-    RUN_TEST(test_element_length_3d);
-    RUN_TEST(test_rotation_matrix_3d_along_x);
-    RUN_TEST(test_rotation_matrix_3d_along_z);
-    RUN_TEST(test_K_symmetry_3d);
-    RUN_TEST(test_K_axial_stiffness_3d);
-    RUN_TEST(test_K_rigid_body_modes_3d);
-    RUN_TEST(test_K_trace_rotation_invariance_3d);
-
-    // Section access
-    RUN_TEST(test_sections_access);
-
-    std::cout << "\n=== " << g_pass << " PASSED, " << g_fail << " FAILED ===\n";
-    return g_fail == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+    CHECK_WITHIN(C(0, 0), 100.0, 1e-10);
+    CHECK_WITHIN(C(1, 1), 10.0, 1e-10);
+    CHECK_WITHIN(C(2, 2), 50.0, 1e-10);
+    CHECK_WITHIN(C(0, 1), 0.0, 1e-10);
 }

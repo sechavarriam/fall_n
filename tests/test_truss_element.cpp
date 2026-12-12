@@ -1,34 +1,15 @@
-// =============================================================================
-//  test_truss_element.cpp
-//
-//  Tests for the TrussElement axial bar family, including the quadratic
-//  TrussElement<3,3> variant.
-//
-//  Verifies:
-//    1. Concept satisfaction (FiniteElement)
-//    2. Geometry: length and B-matrix for axis-aligned bar
-//    3. Geometry: length and B-matrix for diagonal bar
-//    4. Linear stiffness: K = EA/L pattern for x-aligned bar
-//    5. Internal forces under axial extension
-//    6. Tangent stiffness consistency with linear K (elastic range)
-//    7. Commit / revert material state cycle
-//    8. FEM_Element wrapping (type-erased assembly)
-//    9. Mass matrix: ρAL/6 · [2I, I; I, 2I]
-//   10. Mixed mesh: truss nodes shared with hex in same Domain
-//
-//  All tests that use PETSc Mat/Vec require PetscInitialize.
-//
-// =============================================================================
+// Tests for the TrussElement axial bar family, including the quadratic TrussElement<3,3>:
+// geometry, linear and tangent stiffness, internal forces, commit and revert of material
+// state, FEM_Element wrapping and the consistent mass matrix.
 
-#include <cassert>
 #include <cmath>
-#include <cstdio>
-#include <iostream>
 #include <array>
 #include <vector>
 
 #include <Eigen/Dense>
 #include <petsc.h>
+
+#include "doctest.h"
 
 #include "header_files.hh"
 
@@ -43,20 +24,7 @@
 #include "src/materials/constitutive_models/non_lineal/MenegottoPintoSteel.hh"
 
 
-// ── Test harness ──────────────────────────────────────────────────────────────
-
-static int total_tests  = 0;
-static int passed_tests = 0;
-
-static void check(bool cond, const char* msg) {
-    ++total_tests;
-    if (cond) {
-        ++passed_tests;
-        std::cout << "  [PASS] " << msg << "\n";
-    } else {
-        std::cout << "  [FAIL] " << msg << "\n";
-    }
-}
+// ── Helpers ───────────────────────────────────────────────────────────────────
 
 static bool approx_eq(double a, double b, double tol = 1e-6) {
     return std::abs(a - b) < tol * (1.0 + std::abs(b));
@@ -139,7 +107,7 @@ struct QuadraticTrussTestFixture {
 
 
 // =============================================================================
-//  Test 1: Concept satisfaction (compile-time, verified in TrussElement.hh)
+//  Concept satisfaction (compile time)
 // =============================================================================
 
 static_assert(FiniteElement<TrussElement<3>>,
@@ -149,47 +117,41 @@ static_assert(FiniteElement<TrussElement<2>>,
 
 
 // =============================================================================
-//  Test 2: Geometry — x-aligned bar
+//  Geometry — x-aligned bar
 // =============================================================================
 
-void test_geometry_x_aligned() {
-    std::cout << "\n── Test 2: Geometry (x-aligned bar) ──\n";
-
+TEST_CASE("geometry of an x-aligned bar") {
     TrussTestFixture fix({0,0,0}, {2,0,0});
     auto truss = fix.make_truss(make_elastic_steel());
 
-    check(truss.num_nodes() == 2,              "num_nodes = 2");
-    check(truss.num_integration_points() == 2, "num_integration_points = 2");
-    check(approx_eq(truss.length(), 2.0),      "length = 2.0");
+    CHECK(truss.num_nodes() == 2);
+    CHECK(truss.num_integration_points() == 2);
+    CHECK(approx_eq(truss.length(), 2.0));
 }
 
 
 // =============================================================================
-//  Test 3: Geometry — diagonal bar
+//  Geometry — diagonal bar
 // =============================================================================
 
-void test_geometry_diagonal() {
-    std::cout << "\n── Test 3: Geometry (diagonal bar) ──\n";
-
+TEST_CASE("geometry of a diagonal bar") {
     TrussTestFixture fix({0,0,0}, {1,1,1});
     auto truss = fix.make_truss(make_elastic_steel());
 
     double expected_L = std::sqrt(3.0);
-    check(approx_eq(truss.length(), expected_L), "length = sqrt(3)");
+    CHECK(approx_eq(truss.length(), expected_L));
 }
 
-void test_quadratic_truss_stiffness_and_force() {
-    std::cout << "\n--- Test 3b: Quadratic truss (3-node) ---\n";
-
+TEST_CASE("quadratic three-node truss stiffness and force") {
     const double L = 2.0;
     const double A = 1.0e-4;
     QuadraticTrussTestFixture fix({0, 0, 0}, {L / 2.0, 0, 0}, {L, 0, 0}, A);
     auto truss = fix.make_truss(make_elastic_steel());
     truss.set_num_dof_in_nodes();
 
-    check(truss.num_nodes() == 3, "quadratic truss num_nodes = 3");
-    check(truss.num_integration_points() == 3, "quadratic truss num_gp = 3");
-    check(approx_eq(truss.length(), L), "quadratic truss length = 2.0");
+    CHECK(truss.num_nodes() == 3);
+    CHECK(truss.num_integration_points() == 3);
+    CHECK(approx_eq(truss.length(), L));
 
     DMSetVecType(fix.domain.mesh.dm, VECSTANDARD);
     DMSetDimension(fix.domain.mesh.dm, 3);
@@ -223,15 +185,9 @@ void test_quadratic_truss_stiffness_and_force() {
     MatAssemblyEnd(K, MAT_FINAL_ASSEMBLY);
 
     const double EA_over_3L = E_STEEL * A / (3.0 * L);
-    check(
-        approx_eq(mat_val(K, 0, 0), 7.0 * EA_over_3L, 1e-4),
-        "quadratic K[0,0] = 7EA/(3L)");
-    check(
-        approx_eq(mat_val(K, 0, 3), -8.0 * EA_over_3L, 1e-4),
-        "quadratic K[0,3] = -8EA/(3L)");
-    check(
-        approx_eq(mat_val(K, 0, 6), 1.0 * EA_over_3L, 1e-4),
-        "quadratic K[0,6] = EA/(3L)");
+    CHECK(approx_eq(mat_val(K, 0, 0), 7.0 * EA_over_3L, 1e-4));
+    CHECK(approx_eq(mat_val(K, 0, 3), -8.0 * EA_over_3L, 1e-4));
+    CHECK(approx_eq(mat_val(K, 0, 6), 1.0 * EA_over_3L, 1e-4));
 
     Vec u;
     DMCreateLocalVector(fix.domain.mesh.dm, &u);
@@ -250,15 +206,9 @@ void test_quadratic_truss_stiffness_and_force() {
     PetscScalar f_vals[9];
     PetscInt idx[9] = {0, 1, 2, 3, 4, 5, 6, 7, 8};
     VecGetValues(f, 9, idx, f_vals);
-    check(
-        approx_eq(f_vals[0], -expected_force, 1e-4),
-        "quadratic truss left-end reaction = -EAe");
-    check(
-        approx_eq(f_vals[3], 0.0, 1e-8),
-        "quadratic truss mid-node force = 0 for constant strain");
-    check(
-        approx_eq(f_vals[6], expected_force, 1e-4),
-        "quadratic truss right-end force = EAe");
+    CHECK(approx_eq(f_vals[0], -expected_force, 1e-4));
+    CHECK(approx_eq(f_vals[3], 0.0, 1e-8));
+    CHECK(approx_eq(f_vals[6], expected_force, 1e-4));
 
     VecDestroy(&u);
     VecDestroy(&f);
@@ -268,12 +218,10 @@ void test_quadratic_truss_stiffness_and_force() {
 
 
 // =============================================================================
-//  Test 4: Linear stiffness — x-aligned bar
+//  Linear stiffness — x-aligned bar
 // =============================================================================
 
-void test_stiffness_x_aligned() {
-    std::cout << "\n── Test 4: Stiffness (x-aligned, EA/L) ──\n";
-
+TEST_CASE("stiffness of an x-aligned bar") {
     // Bar along x, length = 1.5 m, area = 200 mm²
     const double L = 1.5;
     const double A = 200.0e-6;  // m² (200 mm²... but units are consistent)
@@ -323,23 +271,23 @@ void test_stiffness_x_aligned() {
     // K[0,0] = EA/L (u1 self-coupling)
     PetscScalar val;
     val = mat_val(K, 0, 0);
-    check(approx_eq(val, EA_L, 1e-4), "K[0,0] = EA/L");
+    CHECK(approx_eq(val, EA_L, 1e-4));
 
     // K[0,3] = -EA/L (u1-u2 coupling)
     val = mat_val(K, 0, 3);
-    check(approx_eq(val, -EA_L, 1e-4), "K[0,3] = -EA/L");
+    CHECK(approx_eq(val, -EA_L, 1e-4));
 
     // K[3,3] = EA/L (u2 self-coupling)
     val = mat_val(K, 3, 3);
-    check(approx_eq(val, EA_L, 1e-4), "K[3,3] = EA/L");
+    CHECK(approx_eq(val, EA_L, 1e-4));
 
     // K[1,1] = 0 (transverse DOFs uncoupled)
     val = mat_val(K, 1, 1);
-    check(approx_eq(val, 0.0, 1e-10), "K[1,1] = 0 (transverse)");
+    CHECK(approx_eq(val, 0.0, 1e-10));
 
     // K[2,2] = 0
     val = mat_val(K, 2, 2);
-    check(approx_eq(val, 0.0, 1e-10), "K[2,2] = 0 (transverse)");
+    CHECK(approx_eq(val, 0.0, 1e-10));
 
     MatDestroy(&K);
     PetscSectionDestroy(&section);
@@ -347,12 +295,10 @@ void test_stiffness_x_aligned() {
 
 
 // =============================================================================
-//  Test 5: Stiffness — diagonal bar (45° in x-y plane)
+//  Stiffness — diagonal bar (45° in x-y plane)
 // =============================================================================
 
-void test_stiffness_diagonal() {
-    std::cout << "\n── Test 5: Stiffness (diagonal bar) ──\n";
-
+TEST_CASE("stiffness of a diagonal bar") {
     // Bar from (0,0,0) to (1,1,0), length = sqrt(2)
     const double A = 1.0e-4;
     TrussTestFixture fix({0,0,0}, {1,1,0}, A);
@@ -399,13 +345,13 @@ void test_stiffness_diagonal() {
 
     PetscScalar val;
     val = mat_val(K, 0, 0);
-    check(approx_eq(val, 0.5 * EA_L, 1e-4), "K[0,0] = EA/L · cos²α");
+    CHECK(approx_eq(val, 0.5 * EA_L, 1e-4));
 
     val = mat_val(K, 0, 1);
-    check(approx_eq(val, 0.5 * EA_L, 1e-4), "K[0,1] = EA/L · cosα·cosβ");
+    CHECK(approx_eq(val, 0.5 * EA_L, 1e-4));
 
     val = mat_val(K, 0, 2);
-    check(approx_eq(val, 0.0, 1e-10), "K[0,2] = 0 (z uncoupled)");
+    CHECK(approx_eq(val, 0.0, 1e-10));
 
     MatDestroy(&K);
     PetscSectionDestroy(&section);
@@ -413,12 +359,10 @@ void test_stiffness_diagonal() {
 
 
 // =============================================================================
-//  Test 6: Internal forces under axial extension
+//  Internal forces under axial extension
 // =============================================================================
 
-void test_internal_forces() {
-    std::cout << "\n── Test 6: Internal forces ──\n";
-
+TEST_CASE("internal forces under axial extension") {
     const double L = 2.0;
     const double A = 1.0e-4;
     TrussTestFixture fix({0,0,0}, {L, 0, 0}, A);
@@ -472,10 +416,10 @@ void test_internal_forces() {
     PetscInt idx[6] = {0, 1, 2, 3, 4, 5};
     VecGetValues(f, 6, idx, f_vals);
 
-    check(approx_eq(f_vals[0], -F_expected, 1e-4), "f[0] = -F (reaction at node 0)");
-    check(approx_eq(f_vals[3],  F_expected, 1e-4), "f[3] = +F (force at node 1)");
-    check(approx_eq(f_vals[1], 0.0, 1e-10),        "f[1] = 0 (transverse)");
-    check(approx_eq(f_vals[4], 0.0, 1e-10),        "f[4] = 0 (transverse)");
+    CHECK(approx_eq(f_vals[0], -F_expected, 1e-4));
+    CHECK(approx_eq(f_vals[3],  F_expected, 1e-4));
+    CHECK(approx_eq(f_vals[1], 0.0, 1e-10));
+    CHECK(approx_eq(f_vals[4], 0.0, 1e-10));
 
     VecDestroy(&u);
     VecDestroy(&f);
@@ -484,12 +428,10 @@ void test_internal_forces() {
 
 
 // =============================================================================
-//  Test 7: Tangent stiffness equals linear K for elastic material
+//  Tangent stiffness equals linear K for elastic material
 // =============================================================================
 
-void test_tangent_stiffness() {
-    std::cout << "\n── Test 7: Tangent stiffness consistency ──\n";
-
+TEST_CASE("tangent stiffness equals the linear stiffness for an elastic material") {
     const double L = 1.0;
     const double A = 1.0e-4;
     TrussTestFixture fix({0,0,0}, {L, 0, 0}, A);
@@ -549,7 +491,7 @@ void test_tangent_stiffness() {
             if (!approx_eq(v_lin, v_tan, 1e-6)) match = false;
         }
     }
-    check(match, "Tangent K(u=0) == linear K for elastic material");
+    CHECK(match);
 
     VecDestroy(&u);
     MatDestroy(&K_lin);
@@ -559,12 +501,10 @@ void test_tangent_stiffness() {
 
 
 // =============================================================================
-//  Test 7b: Quadratic truss local tangent consistency under nonuniform strain
+//  Quadratic truss local tangent consistency under nonuniform strain
 // =============================================================================
 
-void test_quadratic_truss_nonlinear_local_tangent_consistency() {
-    std::cout << "\n--- Test 7b: Quadratic truss local tangent consistency ---\n";
-
+TEST_CASE("quadratic truss local tangent under nonuniform strain") {
     const double L = 2.0;
     const double A = 1.0e-4;
     QuadraticTrussTestFixture fix({0, 0, 0}, {L / 2.0, 0, 0}, {L, 0, 0}, A);
@@ -585,9 +525,7 @@ void test_quadratic_truss_nonlinear_local_tangent_consistency() {
         min_gp_strain = std::min(min_gp_strain, record.strain[0]);
         max_gp_strain = std::max(max_gp_strain, record.strain[0]);
     }
-    check(
-        std::abs(max_gp_strain - min_gp_strain) > 1.0e-4,
-        "quadratic local state produces a nonuniform Gauss-point strain field");
+    CHECK(std::abs(max_gp_strain - min_gp_strain) > 1.0e-4);
 
     const Eigen::VectorXd force = truss.compute_internal_force_vector(u);
     const Eigen::MatrixXd tangent = truss.compute_tangent_stiffness_matrix(u);
@@ -608,22 +546,16 @@ void test_quadratic_truss_nonlinear_local_tangent_consistency() {
         max_column_error = std::max(max_column_error, column_error.cwiseAbs().maxCoeff());
     }
 
-    check(
-        residual.cwiseAbs().maxCoeff() < 1.0e-10,
-        "quadratic truss nonuniform force path closes with K*u in the elastic distributed state");
-    check(
-        max_column_error < 1.0e-6,
-        "quadratic truss tangent matches finite-difference columns in the nonuniform distributed state");
+    CHECK(residual.cwiseAbs().maxCoeff() < 1.0e-10);
+    CHECK(max_column_error < 1.0e-6);
 }
 
 
 // =============================================================================
-//  Test 8: Commit / revert cycle
+//  Commit / revert cycle
 // =============================================================================
 
-void test_commit_revert() {
-    std::cout << "\n── Test 8: Commit / revert cycle ──\n";
-
+TEST_CASE("commit and revert of the material state") {
     const double A = 1.0e-4;
     TrussTestFixture fix({0,0,0}, {1,0,0}, A);
     auto truss = fix.make_truss(make_elastic_steel());
@@ -663,7 +595,7 @@ void test_commit_revert() {
 
     // Check committed state
     auto state1 = truss.material().current_state();
-    check(approx_eq(state1[0], 0.001, 1e-8), "committed ε = 0.001");
+    CHECK(approx_eq(state1[0], 0.001, 1e-8));
 
     // Step 2: commit with ε = 0.005
     VecSetValue(u1, 3, 0.005, INSERT_VALUES);
@@ -672,15 +604,13 @@ void test_commit_revert() {
 
     truss.commit_material_state(u1);
     auto state2 = truss.material().current_state();
-    check(approx_eq(state2[0], 0.005, 1e-8), "committed ε = 0.005");
+    CHECK(approx_eq(state2[0], 0.005, 1e-8));
 
-    // Step 3: revert — should go back to ε = 0.005 (last commit)
-    // Actually revert restores to committed state from before last commit:
-    // The material's CommittedState tracks the PREVIOUS commit. After commit(0.005),
-    // the committed state IS 0.005, so revert should keep it at 0.005.
+    // Step 3: revert. After commit(0.005) the committed state is 0.005,
+    // so revert keeps it at 0.005.
     truss.revert_material_state();
     auto state3 = truss.material().current_state();
-    check(approx_eq(state3[0], 0.005, 1e-8), "after revert: ε = 0.005 (last commit)");
+    CHECK(approx_eq(state3[0], 0.005, 1e-8));
 
     VecDestroy(&u1);
     PetscSectionDestroy(&section);
@@ -688,31 +618,27 @@ void test_commit_revert() {
 
 
 // =============================================================================
-//  Test 9: FEM_Element wrapping
+//  FEM_Element wrapping
 // =============================================================================
 
-void test_fem_element_wrapping() {
-    std::cout << "\n── Test 9: FEM_Element wrapping ──\n";
-
+TEST_CASE("FEM_Element wrapping") {
     TrussTestFixture fix({0,0,0}, {3,0,0});
     auto truss = fix.make_truss(make_elastic_steel());
 
     // Wrap in type-erased FEM_Element
     FEM_Element fem{std::move(truss)};
 
-    check(fem.num_nodes() == 2,              "FEM wrapped: num_nodes = 2");
-    check(fem.num_integration_points() == 2, "FEM wrapped: num_gp = 2");
-    check(fem.sieve_id() >= 0,              "FEM wrapped: sieve_id >= 0");
+    CHECK(fem.num_nodes() == 2);
+    CHECK(fem.num_integration_points() == 2);
+    CHECK(fem.sieve_id() >= 0);
 }
 
 
 // =============================================================================
-//  Test 10: Mass matrix
+//  Mass matrix
 // =============================================================================
 
-void test_mass_matrix() {
-    std::cout << "\n── Test 10: Mass matrix ──\n";
-
+TEST_CASE("consistent mass matrix") {
     const double L   = 2.0;
     const double A   = 1.0e-4;
     const double rho = 7850.0;   // kg/m³ (steel)
@@ -758,48 +684,16 @@ void test_mass_matrix() {
     PetscScalar val;
     // Diagonal: M[0,0] = 2m
     val = mat_val(M, 0, 0);
-    check(approx_eq(val, 2.0 * m, 1e-4), "M[0,0] = 2ρAL/6");
+    CHECK(approx_eq(val, 2.0 * m, 1e-4));
 
     // Off-diagonal within same direction: M[0,3] = m
     val = mat_val(M, 0, 3);
-    check(approx_eq(val, m, 1e-4), "M[0,3] = ρAL/6");
+    CHECK(approx_eq(val, m, 1e-4));
 
     // Cross-direction: M[0,1] = 0
     val = mat_val(M, 0, 1);
-    check(approx_eq(val, 0.0, 1e-10), "M[0,1] = 0 (cross-direction)");
+    CHECK(approx_eq(val, 0.0, 1e-10));
 
     MatDestroy(&M);
     PetscSectionDestroy(&section);
-}
-
-
-// =============================================================================
-//  main
-// =============================================================================
-
-int main(int argc, char** argv) {
-    PetscInitialize(&argc, &argv, nullptr, nullptr);
-
-    std::cout << "╔══════════════════════════════════════════════╗\n"
-              << "║  TrussElement<3> — Unit Tests                ║\n"
-              << "╚══════════════════════════════════════════════╝\n";
-
-    test_geometry_x_aligned();
-    test_geometry_diagonal();
-    test_quadratic_truss_stiffness_and_force();
-    test_stiffness_x_aligned();
-    test_stiffness_diagonal();
-    test_internal_forces();
-    test_tangent_stiffness();
-    test_quadratic_truss_nonlinear_local_tangent_consistency();
-    test_commit_revert();
-    test_fem_element_wrapping();
-    test_mass_matrix();
-
-    std::cout << "\n══════════════════════════════════════════════\n"
-              << "  Results: " << passed_tests << "/" << total_tests << " passed\n"
-              << "══════════════════════════════════════════════\n";
-
-    PetscFinalize();
-    return (passed_tests == total_tests) ? 0 : 1;
 }
