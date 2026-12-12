@@ -1,36 +1,37 @@
+// Tests for Domain vertex storage: canonical vertex order, the node view over it, and
+// geometry binding of elements and boundaries without materializing analysis nodes.
+
 #include <array>
-#include <cassert>
 #include <cmath>
-#include <iostream>
+
+#include "doctest.h"
 
 #include "src/domain/Domain.hh"
 
-namespace {
-
-void test_domain_stores_vertices_canonically() {
+TEST_CASE("domain stores vertices canonically") {
     Domain<3> domain;
     domain.add_node(2, 2.0, 0.0, 0.0);
     domain.add_node(0, 0.0, 0.0, 0.0);
     domain.add_node(1, 1.0, 0.0, 0.0);
 
-    assert(domain.num_vertices() == 3);
-    assert(domain.num_nodes() == 3);
+    REQUIRE(domain.num_vertices() == 3);
+    REQUIRE(domain.num_nodes() == 3);
 
     const auto vertices = domain.vertices();
-    assert(vertices[0].id() == 2);
-    assert(vertices[1].id() == 0);
-    assert(vertices[2].id() == 1);
+    CHECK(vertices[0].id() == 2);
+    CHECK(vertices[1].id() == 0);
+    CHECK(vertices[2].id() == 1);
 
     const auto nodes = domain.nodes();
-    assert(nodes[0].id() == 2);
-    assert(nodes[1].id() == 0);
-    assert(nodes[2].id() == 1);
-    assert(nodes[0].coord(0) == 2.0);
-    assert(nodes[1].coord(0) == 0.0);
-    assert(nodes[2].coord(0) == 1.0);
+    CHECK(nodes[0].id() == 2);
+    CHECK(nodes[1].id() == 0);
+    CHECK(nodes[2].id() == 1);
+    CHECK(nodes[0].coord(0) == 2.0);
+    CHECK(nodes[1].coord(0) == 0.0);
+    CHECK(nodes[2].coord(0) == 1.0);
 }
 
-void test_sort_vertices_updates_node_view() {
+TEST_CASE("sorting vertices updates the node view") {
     Domain<3> domain;
     domain.add_node(2, 2.0, 0.0, 0.0);
     domain.add_node(0, 0.0, 0.0, 0.0);
@@ -39,20 +40,20 @@ void test_sort_vertices_updates_node_view() {
     domain.sort_vertices_by_id();
 
     const auto vertices = domain.vertices();
-    assert(vertices[0].id() == 0);
-    assert(vertices[1].id() == 1);
-    assert(vertices[2].id() == 2);
+    CHECK(vertices[0].id() == 0);
+    CHECK(vertices[1].id() == 1);
+    CHECK(vertices[2].id() == 2);
 
     const auto nodes = domain.nodes();
-    assert(nodes[0].id() == 0);
-    assert(nodes[1].id() == 1);
-    assert(nodes[2].id() == 2);
-    assert(nodes[0].coord(0) == 0.0);
-    assert(nodes[1].coord(0) == 1.0);
-    assert(nodes[2].coord(0) == 2.0);
+    CHECK(nodes[0].id() == 0);
+    CHECK(nodes[1].id() == 1);
+    CHECK(nodes[2].id() == 2);
+    CHECK(nodes[0].coord(0) == 0.0);
+    CHECK(nodes[1].coord(0) == 1.0);
+    CHECK(nodes[2].coord(0) == 2.0);
 }
 
-void test_analysis_nodes_remain_distinct_from_vertices() {
+TEST_CASE("analysis nodes remain distinct from vertices") {
     Domain<3> domain;
     domain.add_node(0, 0.0, 0.0, 0.0);
     domain.add_node(1, 1.0, 0.0, 0.0);
@@ -61,31 +62,31 @@ void test_analysis_nodes_remain_distinct_from_vertices() {
     nodes[1].set_num_dof(6);
     nodes[1].set_dof_index(0, 42);
 
-    assert(domain.node(1).num_dof() == 6);
-    assert(domain.node(1).dof_index()[0] == 42);
+    CHECK(domain.node(1).num_dof() == 6);
+    CHECK(domain.node(1).dof_index()[0] == 42);
 
     const auto& vertex = domain.vertex(1);
-    assert(vertex.id() == 1);
-    assert(vertex.coord(0) == 1.0);
-    assert(vertex.coord(1) == 0.0);
-    assert(vertex.coord(2) == 0.0);
+    CHECK(vertex.id() == 1);
+    CHECK(vertex.coord(0) == 1.0);
+    CHECK(vertex.coord(1) == 0.0);
+    CHECK(vertex.coord(2) == 0.0);
 }
 
-void test_add_node_from_analysis_node_preserves_geometry() {
+TEST_CASE("adding an analysis node preserves its geometry") {
     Domain<3> domain;
     Node<3> analysis_node(7, 3.5, -1.0, 2.0);
     domain.add_node(std::move(analysis_node));
 
-    assert(domain.num_vertices() == 1);
-    assert(domain.vertex(7).coord(0) == 3.5);
-    assert(domain.vertex(7).coord(1) == -1.0);
-    assert(domain.vertex(7).coord(2) == 2.0);
+    CHECK(domain.num_vertices() == 1);
+    CHECK(domain.vertex(7).coord(0) == 3.5);
+    CHECK(domain.vertex(7).coord(1) == -1.0);
+    CHECK(domain.vertex(7).coord(2) == 2.0);
 
-    assert(domain.node(7).id() == 7);
-    assert(domain.node(7).coord(0) == 3.5);
+    CHECK(domain.node(7).id() == 7);
+    CHECK(domain.node(7).coord(0) == 3.5);
 }
 
-void test_geometry_link_does_not_materialize_analysis_nodes() {
+TEST_CASE("geometry link does not materialize analysis nodes") {
     Domain<2> domain;
     domain.add_vertex(0, 0.0, 0.0);
     domain.add_vertex(1, 1.0, 0.0);
@@ -96,12 +97,12 @@ void test_geometry_link_does_not_materialize_analysis_nodes() {
     domain.make_element<LagrangeElement<2, 2, 2>>(
         GaussLegendreCellIntegrator<2, 2>{}, 0, node_ids);
 
-    assert(!domain.has_materialized_nodes());
+    CHECK(!domain.has_materialized_nodes());
     domain.link_geometry_to_elements();
-    assert(!domain.has_materialized_nodes());
+    CHECK(!domain.has_materialized_nodes());
 }
 
-void test_element_geometry_binds_vertices_before_nodes() {
+TEST_CASE("element geometry binds vertices before nodes") {
     Domain<2> domain;
     domain.add_vertex(0, 0.0, 0.0);
     domain.add_vertex(1, 1.0, 0.0);
@@ -118,18 +119,18 @@ void test_element_geometry_binds_vertices_before_nodes() {
     const std::array<double, 2> center{0.0, 0.0};
     const auto mapped_center = element.map_local_point(center);
 
-    assert(std::abs(mapped_center[0] - 0.5) < 1.0e-12);
-    assert(std::abs(mapped_center[1] - 0.5) < 1.0e-12);
-    assert(std::abs(element.point_p(0).coord(0) - 0.0) < 1.0e-12);
-    assert(std::abs(element.point_p(3).coord(1) - 1.0) < 1.0e-12);
+    CHECK(std::abs(mapped_center[0] - 0.5) < 1.0e-12);
+    CHECK(std::abs(mapped_center[1] - 0.5) < 1.0e-12);
+    CHECK(std::abs(element.point_p(0).coord(0) - 0.0) < 1.0e-12);
+    CHECK(std::abs(element.point_p(3).coord(1) - 1.0) < 1.0e-12);
 
     const double area = element.integrate([](std::span<const double>) {
         return 1.0;
     });
-    assert(std::abs(area - 1.0) < 1.0e-12);
+    CHECK(std::abs(area - 1.0) < 1.0e-12);
 }
 
-void test_boundary_from_plane_uses_vertex_binding() {
+TEST_CASE("boundary from a plane uses the vertex binding") {
     Domain<2> domain;
     domain.add_vertex(0, 0.0, 0.0);
     domain.add_vertex(1, 1.0, 0.0);
@@ -141,13 +142,13 @@ void test_boundary_from_plane_uses_vertex_binding() {
         GaussLegendreCellIntegrator<2, 2>{}, 0, node_ids);
 
     domain.link_geometry_to_elements();
-    assert(!domain.has_materialized_nodes());
+    CHECK(!domain.has_materialized_nodes());
     domain.create_boundary_from_plane("left", 0, 0.0);
-    assert(!domain.has_materialized_nodes());
+    CHECK(!domain.has_materialized_nodes());
 
-    assert(domain.has_boundary_group("left"));
+    CHECK(domain.has_boundary_group("left"));
     const auto edges = domain.boundary_elements("left");
-    assert(edges.size() == 1);
+    REQUIRE(edges.size() == 1);
 
     const auto& edge = edges[0];
     const std::array<double, 1> midpoint_ref{0.0};
@@ -156,37 +157,8 @@ void test_boundary_from_plane_uses_vertex_binding() {
         return 1.0;
     });
 
-    assert(edge.num_nodes() == 2);
-    assert(std::abs(midpoint[0] - 0.0) < 1.0e-12);
-    assert(std::abs(midpoint[1] - 0.5) < 1.0e-12);
-    assert(std::abs(length - 1.0) < 1.0e-12);
-}
-
-} // namespace
-
-int main() {
-    std::cout << "=== Domain/Vertex Refactor Tests ===\n";
-
-    test_domain_stores_vertices_canonically();
-    std::cout << "  PASS  test_domain_stores_vertices_canonically\n";
-
-    test_sort_vertices_updates_node_view();
-    std::cout << "  PASS  test_sort_vertices_updates_node_view\n";
-
-    test_analysis_nodes_remain_distinct_from_vertices();
-    std::cout << "  PASS  test_analysis_nodes_remain_distinct_from_vertices\n";
-
-    test_add_node_from_analysis_node_preserves_geometry();
-    std::cout << "  PASS  test_add_node_from_analysis_node_preserves_geometry\n";
-
-    test_geometry_link_does_not_materialize_analysis_nodes();
-    std::cout << "  PASS  test_geometry_link_does_not_materialize_analysis_nodes\n";
-
-    test_element_geometry_binds_vertices_before_nodes();
-    std::cout << "  PASS  test_element_geometry_binds_vertices_before_nodes\n";
-
-    test_boundary_from_plane_uses_vertex_binding();
-    std::cout << "  PASS  test_boundary_from_plane_uses_vertex_binding\n";
-
-    return 0;
+    CHECK(edge.num_nodes() == 2);
+    CHECK(std::abs(midpoint[0] - 0.0) < 1.0e-12);
+    CHECK(std::abs(midpoint[1] - 0.5) < 1.0e-12);
+    CHECK(std::abs(length - 1.0) < 1.0e-12);
 }
