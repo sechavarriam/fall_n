@@ -1,12 +1,21 @@
-#include <cassert>
+// Unit tests for the transfer of uniaxial material history from a macro fiber to a local rebar.
+
 #include <cmath>
-#include <cstdio>
 #include <vector>
+
+#include "doctest.h"
 
 #include "src/analysis/MultiscaleMaterialHistoryTransfer.hh"
 #include "src/materials/constitutive_models/non_lineal/MenegottoPintoSteel.hh"
 
+using namespace fall_n;
+
 namespace {
+
+constexpr double E = 200000.0;
+constexpr double fy = 420.0;
+constexpr double b = 0.01;
+constexpr std::string_view tag = "fall_n::MenegottoPintoState:v1";
 
 [[nodiscard]] Strain<1> strain(double eps)
 {
@@ -15,21 +24,8 @@ namespace {
     return e;
 }
 
-} // namespace
-
-int main()
+[[nodiscard]] MaterialHistorySiteKey macro_site_key()
 {
-    using namespace fall_n;
-
-    constexpr double E = 200000.0;
-    constexpr double fy = 420.0;
-    constexpr double b = 0.01;
-    constexpr std::string_view tag = "fall_n::MenegottoPintoState:v1";
-
-    MenegottoPintoSteel steel{E, fy, b};
-    MenegottoPintoState macro_state{};
-    std::vector<MaterialHistorySample> macro_history;
-
     MaterialHistorySiteKey key{};
     key.site.macro_element_id = 7;
     key.site.section_gp = 2;
@@ -37,71 +33,101 @@ int main()
     key.material_index = 3;
     key.y = 0.085;
     key.z = -0.085;
+    return key;
+}
 
-    const std::vector<double> eps_path{
-        0.0, 0.0010, 0.0026, 0.0014, -0.0010, -0.0024, 0.0008};
+// Drives a macro steel fiber along a cyclic strain path and records its history.
+struct MacroFiberHistory {
+    MenegottoPintoSteel steel{E, fy, b};
+    MenegottoPintoState state{};
+    MaterialHistorySiteKey key = macro_site_key();
+    std::vector<MaterialHistorySample> history;
 
-    for (std::size_t i = 0; i < eps_path.size(); ++i) {
-        const auto e = strain(eps_path[i]);
-        const double sigma = steel.compute_response(e, macro_state).components();
-        steel.commit(macro_state, e);
-        macro_history.push_back(make_uniaxial_material_history_sample(
-            key, eps_path[i], sigma, macro_state, tag,
-            static_cast<double>(i), static_cast<double>(i)));
+    MacroFiberHistory()
+    {
+        const std::vector<double> eps_path{
+            0.0, 0.0010, 0.0026, 0.0014, -0.0010, -0.0024, 0.0008};
+
+        for (std::size_t i = 0; i < eps_path.size(); ++i) {
+            const auto e = strain(eps_path[i]);
+            const double sigma = steel.compute_response(e, state).components();
+            steel.commit(state, e);
+            history.push_back(make_uniaxial_material_history_sample(
+                key, eps_path[i], sigma, state, tag,
+                static_cast<double>(i), static_cast<double>(i)));
+        }
     }
 
-    MaterialHistoryTransferPacket packet{};
-    packet.direction = MaterialHistoryTransferDirection::MacroToLocal;
-    packet.seed_policy = MaterialHistorySeedPolicy::SeedLastAcceptedState;
-    packet.source_label = "macro_fiber";
-    packet.target_label = "local_embedded_rebar";
-    packet.samples = macro_history;
+    [[nodiscard]] MaterialHistoryTransferPacket packet() const
+    {
+        MaterialHistoryTransferPacket p{};
+        p.direction = MaterialHistoryTransferDirection::MacroToLocal;
+        p.seed_policy = MaterialHistorySeedPolicy::SeedLastAcceptedState;
+        p.source_label = "macro_fiber";
+        p.target_label = "local_embedded_rebar";
+        p.samples = history;
+        return p;
+    }
+};
+
+} // namespace
+
+TEST_CASE("last committed sample restores the macro steel state") {
+    MacroFiberHistory macro;
+    const auto packet = macro.packet();
 
     const auto* last = packet.last_committed_sample();
-    assert(last != nullptr);
-    assert(!last->state.empty());
+    REQUIRE(last != nullptr);
+    REQUIRE(!last->state.empty());
 
     MenegottoPintoState restored{};
     const bool restored_ok =
         restore_material_history_state_blob(last->state, restored, tag);
-    assert(restored_ok);
-    assert(restored.yielded == macro_state.yielded);
-    assert(std::abs(restored.eps_committed - macro_state.eps_committed) < 1e-14);
-    assert(std::abs(restored.sig_committed - macro_state.sig_committed) < 1e-8);
+    REQUIRE(restored_ok);
+    CHECK(restored.yielded == macro.state.yielded);
+    CHECK(std::abs(restored.eps_committed - macro.state.eps_committed) < 1e-14);
+    CHECK(std::abs(restored.sig_committed - macro.state.sig_committed) < 1e-8);
 
-    // The target local rebar can continue the same hysteretic branch after
-    // seeding; a virgin state would not remember the same reversal point.
+    // The seeded local rebar continues the same hysteretic branch; a virgin
+    // state would not remember the same reversal point.
     const auto next = strain(-0.0018);
-    auto macro_continued = macro_state;
+    auto macro_continued = macro.state;
     auto local_seeded = restored;
     MenegottoPintoState virgin{};
     const double sigma_macro =
-        steel.compute_response(next, macro_continued).components();
+        macro.steel.compute_response(next, macro_continued).components();
     const double sigma_local =
-        steel.compute_response(next, local_seeded).components();
+        macro.steel.compute_response(next, local_seeded).components();
     const double sigma_virgin =
-        steel.compute_response(next, virgin).components();
-    assert(std::abs(sigma_macro - sigma_local) < 1e-10);
-    assert(std::abs(sigma_macro - sigma_virgin) > 1.0);
+        macro.steel.compute_response(next, virgin).components();
+    CHECK(std::abs(sigma_macro - sigma_local) < 1e-10);
+    CHECK(std::abs(sigma_macro - sigma_virgin) > 1.0);
+}
 
+TEST_CASE("history audit accepts a relabeled copy and flags a perturbed one") {
+    MacroFiberHistory macro;
+    const auto& key = macro.key;
+    const auto& macro_history = macro.history;
+
+    // Relabeling the role and local index keeps the physical site only.
     std::vector<MaterialHistorySample> local_history = macro_history;
     for (auto& sample : local_history) {
-        assert(sample.site_key.same_discrete_site(key));
+        CHECK(sample.site_key.same_discrete_site(key));
         sample.site_key.role = MaterialHistorySiteRole::EmbeddedRebar;
         sample.site_key.local_site_index = 11;
-        assert(sample.site_key.same_physical_site(key));
-        assert(!sample.site_key.same_discrete_site(key));
+        CHECK(sample.site_key.same_physical_site(key));
+        CHECK(!sample.site_key.same_discrete_site(key));
     }
     const auto perfect_audit = audit_material_history_transfer(
         std::span<const MaterialHistorySample>(macro_history.data(),
                                                macro_history.size()),
         std::span<const MaterialHistorySample>(local_history.data(),
                                                local_history.size()));
-    assert(perfect_audit.compatible);
-    assert(perfect_audit.site_mapping_compatible);
-    assert(perfect_audit.state_available);
-    assert(perfect_audit.relative_work_gap < 1e-14);
-    assert(perfect_audit.max_kinematic_gap < 1e-14);
+    CHECK(perfect_audit.compatible);
+    CHECK(perfect_audit.site_mapping_compatible);
+    CHECK(perfect_audit.state_available);
+    CHECK(perfect_audit.relative_work_gap < 1e-14);
+    CHECK(perfect_audit.max_kinematic_gap < 1e-14);
 
     local_history.back().conjugate[0] *= 0.90;
     const auto perturbed_audit = audit_material_history_transfer(
@@ -109,13 +135,5 @@ int main()
                                                macro_history.size()),
         std::span<const MaterialHistorySample>(local_history.data(),
                                                local_history.size()));
-    assert(perturbed_audit.relative_work_gap > 1e-4);
-
-    std::printf("[multiscale_material_history_transfer] samples=%zu "
-                "work=%.6e gap_perturbed=%.6e sigma_next=%.3f\n",
-                macro_history.size(),
-                perfect_audit.source_work,
-                perturbed_audit.relative_work_gap,
-                sigma_macro);
-    return 0;
+    CHECK(perturbed_audit.relative_work_gap > 1e-4);
 }
