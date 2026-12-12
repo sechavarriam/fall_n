@@ -1,34 +1,20 @@
-// =============================================================================
-//  test_boundary_conditions.cpp — Tests for the generic BC/IC infrastructure
-// =============================================================================
+// Tests for node selectors, per-DOF and selector-based constraints, and ModelState capture.
 //
-//  Part 1: NodeSelector tests (pure geometry, no mesh)
-//  Part 2: Per-DOF constraint API (requires PETSc + Gmsh mesh)
-//  Part 3: Selector-based constraints (requires PETSc + Gmsh mesh)
-//  Part 4: Non-zero Dirichlet (imposed displacement)
-//  Part 5: ModelState capture and queries
-//
-// =============================================================================
+// The constraint, solve and capture cases read the Gmsh mesh
+// data/input/Beam_LagCell_Ord1_30x6x3.msh under the source directory.
 
 #include "header_files.hh"
 
 #include "src/model/NodeSelector.hh"
 #include "src/model/ModelState.hh"
 
-#include <cassert>
+#include "doctest.h"
+
 #include <cmath>
-#include <iostream>
 #include <string>
 #include <vector>
 
-// ─── Test infrastructure ─────────────────────────────────────────────────────
-
-static int passed = 0, failed = 0;
-
-static void report(const char* name, bool ok) {
-    if (ok) { ++passed; std::cout << "  PASS  " << name << "\n"; }
-    else    { ++failed; std::cout << "  FAIL  " << name << "\n"; }
-}
+namespace {
 
 constexpr bool approx(double a, double b, double tol = 1e-10) {
     return std::abs(a - b) <= tol;
@@ -37,63 +23,88 @@ constexpr bool approx(double a, double b, double tol = 1e-10) {
 // ─── Constants ───────────────────────────────────────────────────────────────
 
 #ifdef FALL_N_SOURCE_DIR
-static const std::string BASE = FALL_N_SOURCE_DIR "/";
+const std::string BASE = FALL_N_SOURCE_DIR "/";
 #else
-static const std::string BASE = "./";
+const std::string BASE = "./";
 #endif
-static const std::string MESH = BASE + "data/input/Beam_LagCell_Ord1_30x6x3.msh";
+const std::string MESH = BASE + "data/input/Beam_LagCell_Ord1_30x6x3.msh";
 
-static constexpr std::size_t DIM  = 3;
-static constexpr std::size_t NDOF = DIM;
+constexpr std::size_t DIM  = 3;
+constexpr std::size_t NDOF = DIM;
 
 // Material
-static constexpr double E_mod = 200.0;
-static constexpr double nu    = 0.3;
+constexpr double E_mod = 200.0;
+constexpr double nu    = 0.3;
 
 // Geometry: beam [0,10] × [0,0.4] × [0,0.8]
-static constexpr double X_FIXED = 0.0;
-static constexpr double X_TIP   = 10.0;
+constexpr double X_FIXED = 0.0;
+constexpr double X_TIP   = 10.0;
+
+using BeamModel = Model<ThreeDimensionalMaterial, continuum::SmallStrain, NDOF>;
+
+// Largest |u_i| over the local solution vector.
+template <typename ModelT>
+double max_abs_displacement(ModelT& M) {
+    const PetscScalar* arr; PetscInt n;
+    VecGetLocalSize(M.state_vector(), &n);
+    VecGetArrayRead(M.state_vector(), &arr);
+    double mx = 0.0;
+    for (PetscInt i = 0; i < n; ++i) mx = std::max(mx, std::abs(arr[i]));
+    VecRestoreArrayRead(M.state_vector(), &arr);
+    return mx;
+}
+
+// First node on the x = X_FIXED plane, or node 0 if none.
+std::size_t first_node_on_fixed_plane(const Domain<DIM>& D) {
+    std::size_t nid = 0;
+    for (const auto& node : D.nodes()) {
+        if (std::abs(node.coord(0) - X_FIXED) < 1e-6) { nid = node.id(); break; }
+    }
+    return nid;
+}
+
+} // namespace
 
 // =============================================================================
-//  Part 1: NodeSelector tests (no mesh required)
+//  NodeSelector (no mesh required)
 // =============================================================================
 
-void test_plane_selector_basic() {
+TEST_CASE("plane selector") {
     Node<3> n1{0, 0.0, 1.0, 2.0};
     Node<3> n2{1, 5.0, 1.0, 2.0};
     Node<3> n3{2, 0.0, 3.0, 2.0};
 
     fn::PlaneSelector<3> sel{0, 0.0};  // x = 0 plane
 
-    report("PlaneSelector: node on plane",     sel(n1) == true);
-    report("PlaneSelector: node off plane",    sel(n2) == false);
-    report("PlaneSelector: other on plane",    sel(n3) == true);
+    CHECK(sel(n1) == true);
+    CHECK(sel(n2) == false);
+    CHECK(sel(n3) == true);
 }
 
-void test_plane_selector_tolerance() {
+TEST_CASE("plane selector tolerance") {
     Node<3> n1{0, 1e-7, 0.0, 0.0};   // within default tol (1e-6)
     Node<3> n2{0, 2e-6, 0.0, 0.0};   // outside default tol
 
     fn::PlaneSelector<3> sel{0, 0.0};
 
-    report("PlaneSelector tol: within",  sel(n1) == true);
-    report("PlaneSelector tol: outside", sel(n2) == false);
+    CHECK(sel(n1) == true);
+    CHECK(sel(n2) == false);
 
-    // Custom tight tolerance
+    // A tight custom tolerance rejects 1e-7.
     fn::PlaneSelector<3> tight{0, 0.0, 1e-8};
-    report("PlaneSelector tight tol: reject 1e-7", tight(n1) == false);
+    CHECK(tight(n1) == false);
 }
 
-void test_plane_selector_different_axes() {
+TEST_CASE("plane selector on each axis") {
     Node<3> n{0, 1.0, 2.0, 3.0};
 
-    report("PlaneSelector axis=0: x=1", fn::PlaneSelector<3>{0, 1.0}(n) == true);
-    report("PlaneSelector axis=1: y=2", fn::PlaneSelector<3>{1, 2.0}(n) == true);
-    report("PlaneSelector axis=2: z=3", fn::PlaneSelector<3>{2, 3.0}(n) == true);
-    report("PlaneSelector axis=0: x=2", fn::PlaneSelector<3>{0, 2.0}(n) == false);
+    CHECK(fn::PlaneSelector<3>{0, 1.0}(n) == true);
+    CHECK(fn::PlaneSelector<3>{1, 2.0}(n) == true);
+    CHECK(fn::PlaneSelector<3>{2, 3.0}(n) == true);
+    CHECK(fn::PlaneSelector<3>{0, 2.0}(n) == false);
 }
 
-void test_box_selector() {
+TEST_CASE("box selector") {
     Node<3> inside {0, 1.0, 1.0, 1.0};
     Node<3> outside{1, 5.0, 5.0, 5.0};
     Node<3> corner {2, 0.0, 0.0, 0.0};
@@ -101,13 +112,13 @@ void test_box_selector() {
 
     fn::BoxSelector<3> box{{0.0, 0.0, 0.0}, {2.0, 2.0, 2.0}};
 
-    report("BoxSelector: inside",  box(inside) == true);
-    report("BoxSelector: outside", box(outside) == false);
-    report("BoxSelector: corner",  box(corner) == true);
-    report("BoxSelector: edge",    box(edge) == true);
+    CHECK(box(inside) == true);
+    CHECK(box(outside) == false);
+    CHECK(box(corner) == true);
+    CHECK(box(edge) == true);
 }
 
-void test_sphere_selector() {
+TEST_CASE("sphere selector") {
     Node<3> center{0, 0.0, 0.0, 0.0};
     Node<3> on    {1, 1.0, 0.0, 0.0};
     Node<3> inside{2, 0.5, 0.5, 0.0};
@@ -115,25 +126,25 @@ void test_sphere_selector() {
 
     fn::SphereSelector<3> sphere{{0.0, 0.0, 0.0}, 1.0};
 
-    report("SphereSelector: at center", sphere(center) == true);
-    report("SphereSelector: on surface", sphere(on) == true);
-    report("SphereSelector: inside", sphere(inside) == true);
-    report("SphereSelector: outside (sqrt2)", sphere(out) == false);
+    CHECK(sphere(center) == true);
+    CHECK(sphere(on) == true);
+    CHECK(sphere(inside) == true);
+    CHECK(sphere(out) == false);
 }
 
-void test_node_id_selector() {
+TEST_CASE("node id selector") {
     Node<3> n0{0, 0.0, 0.0, 0.0};
     Node<3> n1{1, 1.0, 0.0, 0.0};
     Node<3> n5{5, 5.0, 0.0, 0.0};
 
-    fn::NodeIdSelector sel{0ul, 5ul};  // note: size_t literals
+    fn::NodeIdSelector sel{0ul, 5ul};  // size_t literals
 
-    report("NodeIdSelector: id=0 matches",   sel(n0) == true);
-    report("NodeIdSelector: id=1 no match",  sel(n1) == false);
-    report("NodeIdSelector: id=5 matches",   sel(n5) == true);
+    CHECK(sel(n0) == true);
+    CHECK(sel(n1) == false);
+    CHECK(sel(n5) == true);
 }
 
-void test_selector_combinators() {
+TEST_CASE("selector combinators") {
     Node<3> n{0, 0.0, 0.0, 0.0};      // at origin
     Node<3> m{1, 5.0, 5.0, 5.0};      // far away
 
@@ -142,79 +153,102 @@ void test_selector_combinators() {
 
     // AND: both planes
     auto corner = fn::select_and(on_x0, on_y0);
-    report("select_and: corner at origin", corner(n) == true);
-    report("select_and: not at corner",    corner(m) == false);
+    CHECK(corner(n) == true);
+    CHECK(corner(m) == false);
 
     // OR: either plane
     Node<3> on_x_only{2, 0.0, 5.0, 5.0};
     auto either = fn::select_or(on_x0, on_y0);
-    report("select_or: on x-plane",  either(on_x_only) == true);
-    report("select_or: far away",    either(m) == false);
+    CHECK(either(on_x_only) == true);
+    CHECK(either(m) == false);
 
     // NOT
     auto not_x0 = fn::select_not(on_x0);
-    report("select_not: not on x0", not_x0(m) == true);
-    report("select_not: on x0",     not_x0(n) == false);
+    CHECK(not_x0(m) == true);
+    CHECK(not_x0(n) == false);
 }
 
-void test_lambda_as_selector() {
+TEST_CASE("lambda as a selector") {
     Node<3> n{0, 3.0, 4.0, 5.0};
 
-    // Lambdas qualify as NodeSelectors
     auto high_z = [](const auto& node) { return node.coord(2) > 4.0; };
-
-    report("Lambda selector: z > 4", high_z(n) == true);
+    CHECK(high_z(n) == true);
 
     auto low_z = [](const auto& node) { return node.coord(2) < 2.0; };
-    report("Lambda selector: z < 2", low_z(n) == false);
+    CHECK(low_z(n) == false);
 }
 
-void test_convenience_factories() {
+TEST_CASE("selector convenience factories") {
     Node<3> n{0, 0.0, 0.0, 0.0};
     Node<3> m{1, 5.0, 5.0, 5.0};
 
     auto sel = fn::on_plane<3>(0, 0.0);
-    report("on_plane factory: on plane",  sel(n) == true);
-    report("on_plane factory: off plane", sel(m) == false);
+    CHECK(sel(n) == true);
+    CHECK(sel(m) == false);
 
     auto bsel = fn::in_box<3>({0.0, 0.0, 0.0}, {1.0, 1.0, 1.0});
-    report("in_box factory: inside",  bsel(n) == true);
-    report("in_box factory: outside", bsel(m) == false);
+    CHECK(bsel(n) == true);
+    CHECK(bsel(m) == false);
 
     auto ssel = fn::in_sphere<3>({0.0, 0.0, 0.0}, 1.0);
-    report("in_sphere factory: inside",  ssel(n) == true);
-    report("in_sphere factory: outside", ssel(m) == false);
+    CHECK(ssel(n) == true);
+    CHECK(ssel(m) == false);
 }
 
-void test_2d_selectors() {
+TEST_CASE("two-dimensional selectors") {
     Node<2> n{0, 1.0, 2.0};
     Node<2> m{1, 5.0, 5.0};
 
     fn::PlaneSelector<2> sel{0, 1.0};
-    report("2D PlaneSelector: on line",  sel(n) == true);
-    report("2D PlaneSelector: off line", sel(m) == false);
+    CHECK(sel(n) == true);
+    CHECK(sel(m) == false);
 
     fn::BoxSelector<2> box{{0.0, 0.0}, {3.0, 3.0}};
-    report("2D BoxSelector: inside",  box(n) == true);
-    report("2D BoxSelector: outside", box(m) == false);
+    CHECK(box(n) == true);
+    CHECK(box(m) == false);
 }
 
 // =============================================================================
-//  Part 2: Per-DOF constraint API (integration tests with PETSc + mesh)
+//  ModelState data structure (no PETSc objects)
 // =============================================================================
 
-void test_constrain_dof_single() {
-    std::cout << "\n  ── Per-DOF constraint tests ──\n";
+TEST_CASE("ModelState data structure") {
+    ModelState<3> s;
+    CHECK(s.empty());
+    CHECK(!s.has_element_data());
+    CHECK(s.num_nodes() == 0);
+    CHECK(s.num_elements() == 0);
 
+    s.nodes.push_back({0, {1.0, 2.0, 3.0}, {0.0, 0.0, 0.0}});
+    CHECK(!s.empty());
+    CHECK(s.num_nodes() == 1);
+
+    ModelState<3>::GaussPointData gp;
+    gp.stress = {100.0, 200.0, 300.0, 0.0, 0.0, 0.0};
+    gp.strain = {0.001, 0.002, 0.003, 0.0, 0.0, 0.0};
+    s.elements.push_back({0, {gp}});
+    CHECK(s.has_element_data());
+
+    // Copies are independent values.
+    auto s2 = s;
+    REQUIRE(s2.num_nodes() == 1);
+    CHECK(s2.nodes[0].displacement[0] == 1.0);
+}
+
+// =============================================================================
+//  Per-DOF constraint API (PETSc + mesh)
+// =============================================================================
+
+TEST_CASE("constrain a single DOF") {
     Domain<DIM> D;
     GmshDomainBuilder b(MESH, D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, continuum::SmallStrain, NDOF> M{D, mat};
+    BeamModel M{D, mat};
 
-    // Find a node at x=0 (should exist in the beam mesh)
+    // A node at x=0 exists in the beam mesh.
     std::size_t test_node_id = 0;
     bool found = false;
     for (const auto& node : D.nodes()) {
@@ -224,119 +258,98 @@ void test_constrain_dof_single() {
             break;
         }
     }
-    report("Found node at x=0 for constraint test", found);
-    if (!found) return;
+    REQUIRE(found);
 
     // Constrain only DOF 0 (u_x) of this node
     M.constrain_dof(test_node_id, 0, 0.0);
 
-    report("is_constrained: true after constrain_dof",
-           M.is_constrained(test_node_id));
-    report("is_dof_constrained(0): true",
-           M.is_dof_constrained(test_node_id, 0));
-    report("is_dof_constrained(1): false",
-           M.is_dof_constrained(test_node_id, 1) == false);
-    report("is_dof_constrained(2): false",
-           M.is_dof_constrained(test_node_id, 2) == false);
+    CHECK(M.is_constrained(test_node_id));
+    CHECK(M.is_dof_constrained(test_node_id, 0));
+    CHECK(M.is_dof_constrained(test_node_id, 1) == false);
+    CHECK(M.is_dof_constrained(test_node_id, 2) == false);
 }
 
-void test_constrain_dof_multiple() {
+TEST_CASE("constrain several DOFs of one node") {
     Domain<DIM> D;
     GmshDomainBuilder b(MESH, D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, continuum::SmallStrain, NDOF> M{D, mat};
+    BeamModel M{D, mat};
 
-    // Find a node at x=0
-    std::size_t nid = 0;
-    for (const auto& node : D.nodes()) {
-        if (std::abs(node.coord(0) - X_FIXED) < 1e-6) { nid = node.id(); break; }
-    }
+    const std::size_t nid = first_node_on_fixed_plane(D);
 
-    // Constrain DOFs 0 and 2 individually (not DOF 1)
+    // Constrain DOFs 0 and 2 individually, not DOF 1
     M.constrain_dof(nid, 0, 0.0);
     M.constrain_dof(nid, 2, 0.0);
 
-    report("Multi constrain: DOF 0 constrained", M.is_dof_constrained(nid, 0));
-    report("Multi constrain: DOF 1 free",        M.is_dof_constrained(nid, 1) == false);
-    report("Multi constrain: DOF 2 constrained", M.is_dof_constrained(nid, 2));
-    report("Multi constrain: 2 total",           M.num_constraints() == 2);
+    CHECK(M.is_dof_constrained(nid, 0));
+    CHECK(M.is_dof_constrained(nid, 1) == false);
+    CHECK(M.is_dof_constrained(nid, 2));
+    CHECK(M.num_constraints() == 2);
 }
 
-void test_constrain_dof_nonzero_value() {
+TEST_CASE("non-zero prescribed DOF value") {
     Domain<DIM> D;
     GmshDomainBuilder b(MESH, D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, continuum::SmallStrain, NDOF> M{D, mat};
+    BeamModel M{D, mat};
 
-    std::size_t nid = 0;
-    for (const auto& node : D.nodes()) {
-        if (std::abs(node.coord(0) - X_FIXED) < 1e-6) { nid = node.id(); break; }
-    }
+    const std::size_t nid = first_node_on_fixed_plane(D);
 
     M.constrain_dof(nid, 0, 0.005);  // Impose u_x = 0.005
 
-    report("Non-zero Dirichlet: value stored",
-           approx(M.prescribed_value(nid, 0), 0.005));
-    report("Non-zero Dirichlet: zero for free DOF",
-           approx(M.prescribed_value(nid, 1), 0.0));
+    CHECK(approx(M.prescribed_value(nid, 0), 0.005));
+    // A free DOF reports zero.
+    CHECK(approx(M.prescribed_value(nid, 1), 0.0));
 }
 
-void test_constrain_dof_update_value() {
+TEST_CASE("constraining a DOF again updates its value") {
     Domain<DIM> D;
     GmshDomainBuilder b(MESH, D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, continuum::SmallStrain, NDOF> M{D, mat};
+    BeamModel M{D, mat};
 
-    std::size_t nid = 0;
-    for (const auto& node : D.nodes()) {
-        if (std::abs(node.coord(0) - X_FIXED) < 1e-6) { nid = node.id(); break; }
-    }
+    const std::size_t nid = first_node_on_fixed_plane(D);
 
     M.constrain_dof(nid, 0, 0.001);
-    M.constrain_dof(nid, 0, 0.002); // Update!
+    M.constrain_dof(nid, 0, 0.002);
 
-    report("Constrain update: value updated to 0.002",
-           approx(M.prescribed_value(nid, 0), 0.002));
-    // Still only 1 constraint (not 2)
-    report("Constrain update: still 1 constraint", M.num_constraints() == 1);
+    CHECK(approx(M.prescribed_value(nid, 0), 0.002));
+    // One constraint, not two
+    CHECK(M.num_constraints() == 1);
 }
 
 // =============================================================================
-//  Part 3: Selector-based constraints
+//  Selector-based constraints
 // =============================================================================
 
-void test_constrain_dof_where_plane() {
-    std::cout << "\n  ── Selector-based constraint tests ──\n";
-
+TEST_CASE("constrain_dof_where on a plane") {
     Domain<DIM> D;
     GmshDomainBuilder b(MESH, D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, continuum::SmallStrain, NDOF> M{D, mat};
+    BeamModel M{D, mat};
 
-    // Count nodes at x=0
     std::size_t n_on_plane = 0;
     for (const auto& node : D.nodes())
         if (std::abs(node.coord(0) - X_FIXED) < 1e-6) ++n_on_plane;
 
-    // Constrain only u_x (DOF 0) at x=0 plane
+    // Constrain only u_x (DOF 0) on the x=0 plane
     M.constrain_dof_where(fn::PlaneSelector<3>{0, X_FIXED}, 0, 0.0);
 
-    report("constrain_dof_where: correct total",
-           M.num_constraints() == n_on_plane);
+    CHECK(M.num_constraints() == n_on_plane);
 
-    // Verify per-DOF: DOF 0 constrained, DOFs 1,2 free
+    // DOF 0 constrained, DOFs 1 and 2 free on every node of the plane
     bool all_correct = true;
     for (const auto& node : D.nodes()) {
         if (std::abs(node.coord(0) - X_FIXED) < 1e-6) {
@@ -345,28 +358,27 @@ void test_constrain_dof_where_plane() {
             if (M.is_dof_constrained(node.id(), 2))  all_correct = false;
         }
     }
-    report("constrain_dof_where: only DOF 0 per node", all_correct);
+    CHECK(all_correct);
 }
 
-void test_constrain_where_all_dofs() {
+TEST_CASE("constrain_where fixes all DOFs") {
     Domain<DIM> D;
     GmshDomainBuilder b(MESH, D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, continuum::SmallStrain, NDOF> M{D, mat};
+    BeamModel M{D, mat};
 
     std::size_t n_on_plane = 0;
     for (const auto& node : D.nodes())
         if (std::abs(node.coord(0) - X_FIXED) < 1e-6) ++n_on_plane;
 
-    // Fix ALL DOFs at x=0 (clamped)
+    // Clamp all DOFs at x=0
     M.constrain_where(fn::PlaneSelector<3>{0, X_FIXED});
 
-    // Each node has 3 constrained DOFs
-    report("constrain_where: 3 DOFs per node",
-           M.num_constraints() == n_on_plane * 3);
+    // Three constrained DOFs per node
+    CHECK(M.num_constraints() == n_on_plane * 3);
 
     bool all_correct = true;
     for (const auto& node : D.nodes()) {
@@ -376,19 +388,19 @@ void test_constrain_where_all_dofs() {
             if (!M.is_dof_constrained(node.id(), 2)) all_correct = false;
         }
     }
-    report("constrain_where: all 3 DOFs constrained", all_correct);
+    CHECK(all_correct);
 }
 
-void test_constrain_where_with_values() {
+TEST_CASE("constrain_where with prescribed values") {
     Domain<DIM> D;
     GmshDomainBuilder b(MESH, D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, continuum::SmallStrain, NDOF> M{D, mat};
+    BeamModel M{D, mat};
 
-    // Impose u = (0.01, 0.0, -0.01) at x=10 (tip)
+    // Impose u = (0.01, 0.0, -0.01) at the tip x=10
     std::array<double, 3> imposed = {0.01, 0.0, -0.01};
     M.constrain_where(fn::PlaneSelector<3>{0, X_TIP}, imposed);
 
@@ -400,28 +412,27 @@ void test_constrain_where_with_values() {
             if (!approx(M.prescribed_value(node.id(), 2), -0.01)) all_correct = false;
         }
     }
-    report("constrain_where(values): prescribed values correct", all_correct);
+    CHECK(all_correct);
 }
 
-void test_constrain_lambda_selector() {
+TEST_CASE("lambda selector constraint") {
     Domain<DIM> D;
     GmshDomainBuilder b(MESH, D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, continuum::SmallStrain, NDOF> M{D, mat};
+    BeamModel M{D, mat};
 
-    // Fix u_z (DOF 2) where z = 0 (bottom face) using a lambda
+    // Fix u_z (DOF 2) on the bottom face z = 0 using a lambda
     M.constrain_dof_where(
         [](const auto& n) { return std::abs(n.coord(2)) < 1e-6; },
         2, 0.0);
 
-    // Verify at least some nodes were constrained
-    report("Lambda selector: some constraints added",
-           M.num_constraints() > 0);
+    // Some nodes were constrained.
+    CHECK(M.num_constraints() > 0);
 
-    // Verify no constraint on non-bottom nodes
+    // No constraint off the bottom face
     bool no_false_positive = true;
     for (const auto& node : D.nodes()) {
         if (std::abs(node.coord(2)) > 1e-6) {
@@ -431,19 +442,19 @@ void test_constrain_lambda_selector() {
             }
         }
     }
-    report("Lambda selector: no false positives", no_false_positive);
+    CHECK(no_false_positive);
 }
 
-void test_composite_selector() {
+TEST_CASE("composite selector constraint") {
     Domain<DIM> D;
     GmshDomainBuilder b(MESH, D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, continuum::SmallStrain, NDOF> M{D, mat};
+    BeamModel M{D, mat};
 
-    // Fix nodes at the intersection: x=0 AND y=0
+    // Fix nodes on the intersection x=0 AND y=0
     auto corner_selector = fn::select_and(
         fn::PlaneSelector<3>{0, 0.0},
         fn::PlaneSelector<3>{1, 0.0}
@@ -451,35 +462,31 @@ void test_composite_selector() {
 
     M.constrain_where(corner_selector);
 
-    // Count expected: nodes at x=0 AND y=0
     std::size_t expected = 0;
     for (const auto& node : D.nodes()) {
         if (std::abs(node.coord(0)) < 1e-6 && std::abs(node.coord(1)) < 1e-6)
             ++expected;
     }
 
-    // 3 DOFs per node
-    report("Composite selector: correct count",
-           M.num_constraints() == expected * 3);
+    // Three DOFs per node
+    CHECK(M.num_constraints() == expected * 3);
 }
 
 // =============================================================================
-//  Part 4: Full solve with roller BC (per-DOF) vs clamped (all DOFs)
+//  Full solve with roller BC (per DOF) against clamped (all DOFs)
 // =============================================================================
 
-void test_roller_vs_clamped() {
-    std::cout << "\n  ── Roller vs clamped solve test ──\n";
-
-    // ── Solve 1: Clamped (fix all DOFs at x=0) ──────────────────────────
+TEST_CASE("roller support deflects more than a clamped support") {
+    // Clamped: fix all DOFs at x=0
     double max_u_clamped;
     {
         Domain<DIM> D;
         GmshDomainBuilder b(MESH, D);
         ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
         Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
-        Model<ThreeDimensionalMaterial, continuum::SmallStrain, NDOF> M{D, mat};
+        BeamModel M{D, mat};
 
-        M.constrain_where(fn::PlaneSelector<3>{0, X_FIXED});  // ALL DOFs
+        M.constrain_where(fn::PlaneSelector<3>{0, X_FIXED});
         M.setup();
 
         D.create_boundary_from_plane("Load", 0, X_TIP);
@@ -488,33 +495,26 @@ void test_roller_vs_clamped() {
         fall_n::LinearAnalysis<ThreeDimensionalMaterial> solver{&M};
         solver.solve();
 
-        const PetscScalar* arr; PetscInt n;
-        VecGetLocalSize(M.state_vector(), &n);
-        VecGetArrayRead(M.state_vector(), &arr);
-        max_u_clamped = 0.0;
-        for (PetscInt i = 0; i < n; ++i)
-            max_u_clamped = std::max(max_u_clamped, std::abs(arr[i]));
-        VecRestoreArrayRead(M.state_vector(), &arr);
+        max_u_clamped = max_abs_displacement(M);
     }
 
-    // ── Solve 2: Roller x (fix only u_x at x=0) ────────────────────────
+    // Roller: fix only u_x at x=0
     double max_u_roller;
     {
         Domain<DIM> D;
         GmshDomainBuilder b(MESH, D);
         ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
         Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
-        Model<ThreeDimensionalMaterial, continuum::SmallStrain, NDOF> M{D, mat};
+        BeamModel M{D, mat};
 
-        // FIX ONLY u_x at x=0 (roller in x-direction)
         M.constrain_dof_where(fn::PlaneSelector<3>{0, X_FIXED}, 0, 0.0);
-        // Prevent rigid body modes: fix u_y and u_z at origin ...
+        // Remove rigid body modes: fix u_y and u_z at the origin ...
         auto at_origin = fn::select_and(fn::PlaneSelector<3>{0, 0.0},
             fn::select_and(fn::PlaneSelector<3>{1, 0.0},
                            fn::PlaneSelector<3>{2, 0.0}));
         M.constrain_dof_where(at_origin, 1, 0.0);
         M.constrain_dof_where(at_origin, 2, 0.0);
-        // ... and fix u_y at (0, 0, z_max) to prevent rotation about x
+        // ... and u_y at (0, 0, z_max) against rotation about x
         auto at_z_top = fn::select_and(fn::PlaneSelector<3>{0, 0.0},
             fn::select_and(fn::PlaneSelector<3>{1, 0.0},
                            fn::PlaneSelector<3>{2, 0.8}));
@@ -527,41 +527,31 @@ void test_roller_vs_clamped() {
         fall_n::LinearAnalysis<ThreeDimensionalMaterial> solver{&M};
         solver.solve();
 
-        const PetscScalar* arr; PetscInt n;
-        VecGetLocalSize(M.state_vector(), &n);
-        VecGetArrayRead(M.state_vector(), &arr);
-        max_u_roller = 0.0;
-        for (PetscInt i = 0; i < n; ++i)
-            max_u_roller = std::max(max_u_roller, std::abs(arr[i]));
-        VecRestoreArrayRead(M.state_vector(), &arr);
+        max_u_roller = max_abs_displacement(M);
     }
 
-    std::cout << "       Clamped max |u| = " << max_u_clamped << "\n";
-    std::cout << "       Roller  max |u| = " << max_u_roller  << "\n";
+    INFO("clamped max |u| = " << max_u_clamped << ", roller max |u| = " << max_u_roller);
 
-    // Roller support should give LARGER deflection than clamped
-    // (fewer constraints → more flexibility)
-    report("Roller > Clamped deflection", max_u_roller > max_u_clamped);
+    // Fewer constraints give more flexibility.
+    CHECK(max_u_roller > max_u_clamped);
 
-    // Both should be finite and positive
-    report("Clamped deflection positive", max_u_clamped > 1e-12);
-    report("Roller deflection positive",  max_u_roller  > 1e-12);
+    // Both are positive.
+    CHECK(max_u_clamped > 1e-12);
+    CHECK(max_u_roller  > 1e-12);
 }
 
 // =============================================================================
-//  Part 5: ModelState capture
+//  ModelState capture
 // =============================================================================
 
-void test_model_state_capture() {
-    std::cout << "\n  ── ModelState capture tests ──\n";
-
+TEST_CASE("ModelState capture after a linear solve") {
     Domain<DIM> D;
     GmshDomainBuilder b(MESH, D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, continuum::SmallStrain, NDOF> M{D, mat};
+    BeamModel M{D, mat};
     M.fix_x(X_FIXED);
     M.setup();
 
@@ -572,15 +562,14 @@ void test_model_state_capture() {
     solver.solve();
     M.update_elements_state();
 
-    // Capture state
     auto state = M.capture_state();
 
-    report("capture_state: not empty",       !state.empty());
-    report("capture_state: node count",      state.num_nodes() == D.num_nodes());
-    report("capture_state: element count",   state.num_elements() == M.num_elements());
-    report("capture_state: has element data", state.has_element_data());
+    CHECK(!state.empty());
+    CHECK(state.num_nodes() == D.num_nodes());
+    CHECK(state.num_elements() == M.num_elements());
+    CHECK(state.has_element_data());
 
-    // Verify some displacement is non-zero (beam deflects)
+    // Some displacement is non-zero (the beam deflects).
     bool has_nonzero_disp = false;
     for (const auto& nd : state.nodes) {
         for (double d : nd.displacement) {
@@ -588,9 +577,9 @@ void test_model_state_capture() {
         }
         if (has_nonzero_disp) break;
     }
-    report("capture_state: non-zero displacement", has_nonzero_disp);
+    CHECK(has_nonzero_disp);
 
-    // Verify some stress is non-zero
+    // Some stress is non-zero.
     bool has_nonzero_stress = false;
     for (const auto& ed : state.elements) {
         for (const auto& gp : ed.gauss_points) {
@@ -601,9 +590,9 @@ void test_model_state_capture() {
         }
         if (has_nonzero_stress) break;
     }
-    report("capture_state: non-zero stress", has_nonzero_stress);
+    CHECK(has_nonzero_stress);
 
-    // Node IDs should be sequential and match domain
+    // Node IDs are sequential and match the domain.
     bool ids_match = true;
     for (std::size_t i = 0; i < state.nodes.size(); ++i) {
         if (state.nodes[i].node_id != D.nodes()[i].id()) {
@@ -611,50 +600,22 @@ void test_model_state_capture() {
             break;
         }
     }
-    report("capture_state: node IDs match domain", ids_match);
-}
-
-void test_model_state_data_structure() {
-    // Pure data structure tests (no PETSc)
-    ModelState<3> s;
-    report("ModelState default: empty",           s.empty());
-    report("ModelState default: no elements",     !s.has_element_data());
-    report("ModelState default: zero nodes",      s.num_nodes() == 0);
-    report("ModelState default: zero elements",   s.num_elements() == 0);
-
-    s.nodes.push_back({0, {1.0, 2.0, 3.0}, {0.0, 0.0, 0.0}});
-    report("ModelState: not empty after add",     !s.empty());
-    report("ModelState: 1 node",                  s.num_nodes() == 1);
-
-    ModelState<3>::GaussPointData gp;
-    gp.stress = {100.0, 200.0, 300.0, 0.0, 0.0, 0.0};
-    gp.strain = {0.001, 0.002, 0.003, 0.0, 0.0, 0.0};
-    s.elements.push_back({0, {gp}});
-    report("ModelState: has element data",        s.has_element_data());
-
-    // Copy semantics
-    auto s2 = s;
-    report("ModelState: copyable",                s2.num_nodes() == 1);
-    report("ModelState: copy independent",
-           s2.nodes[0].displacement[0] == 1.0);
+    CHECK(ids_match);
 }
 
 // =============================================================================
-//  Part 6: Backward compatibility — fix_x still works
+//  fix_x keeps fixing all DOFs on the plane
 // =============================================================================
 
-void test_backward_compat_fix_x() {
-    std::cout << "\n  ── Backward compatibility tests ──\n";
-
+TEST_CASE("fix_x clamps all DOFs on the plane") {
     Domain<DIM> D;
     GmshDomainBuilder b(MESH, D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, continuum::SmallStrain, NDOF> M{D, mat};
+    BeamModel M{D, mat};
 
-    // Old API: fix_x should still work (fixes ALL DOFs at x=0)
     M.fix_x(X_FIXED);
     M.setup();
 
@@ -664,74 +625,11 @@ void test_backward_compat_fix_x() {
     fall_n::LinearAnalysis<ThreeDimensionalMaterial> solver{&M};
     solver.solve();
 
-    const PetscScalar* arr; PetscInt n;
-    VecGetLocalSize(M.state_vector(), &n);
-    VecGetArrayRead(M.state_vector(), &arr);
-    double mx = 0.0;
-    for (PetscInt i = 0; i < n; ++i) mx = std::max(mx, std::abs(arr[i]));
-    VecRestoreArrayRead(M.state_vector(), &arr);
+    const double mx = max_abs_displacement(M);
+    INFO("max |u| = " << mx);
 
-    report("Backward compat: positive deflection", mx > 1e-6);
-    // Should match previous known value (approx 6.2 for HEX8)
-    report("Backward compat: reasonable magnitude", mx > 0.1 && mx < 10.0);
-
-    std::cout << "       fix_x result: max |u| = " << mx << "\n";
-}
-
-// =============================================================================
-//  Main
-// =============================================================================
-
-int main(int argc, char** argv) {
-    PetscInitialize(&argc, &argv, nullptr, nullptr);
-
-    std::cout << "══════════════════════════════════════════════════════\n"
-              << "  Boundary Condition / Initial Condition Test Suite\n"
-              << "══════════════════════════════════════════════════════\n";
-
-    // Part 1: Pure selector tests
-    std::cout << "\n  ── NodeSelector tests ──\n";
-    test_plane_selector_basic();
-    test_plane_selector_tolerance();
-    test_plane_selector_different_axes();
-    test_box_selector();
-    test_sphere_selector();
-    test_node_id_selector();
-    test_selector_combinators();
-    test_lambda_as_selector();
-    test_convenience_factories();
-    test_2d_selectors();
-
-    // Part 1b: ModelState data structure
-    test_model_state_data_structure();
-
-    // Part 2: Per-DOF constraints
-    test_constrain_dof_single();
-    test_constrain_dof_multiple();
-    test_constrain_dof_nonzero_value();
-    test_constrain_dof_update_value();
-
-    // Part 3: Selector-based constraints
-    test_constrain_dof_where_plane();
-    test_constrain_where_all_dofs();
-    test_constrain_where_with_values();
-    test_constrain_lambda_selector();
-    test_composite_selector();
-
-    // Part 4: Full solve comparison
-    test_roller_vs_clamped();
-
-    // Part 5: State capture
-    test_model_state_capture();
-
-    // Part 6: Backward compatibility 
-    test_backward_compat_fix_x();
-
-    // Report
-    std::cout << "\n══════════════════════════════════════════════════════\n"
-              << "  Results: " << passed << " passed, " << failed << " failed\n"
-              << "══════════════════════════════════════════════════════\n";
-
-    PetscFinalize();
-    return (failed > 0) ? 1 : 0;
+    CHECK(mx > 1e-6);
+    // Known value is about 6.2 for HEX8.
+    CHECK(mx > 0.1);
+    CHECK(mx < 10.0);
 }
