@@ -6,9 +6,8 @@
 // carry the constant strain and stress of the field.
 //
 // Families: Hex8, Hex20 (also through make_prismatic_domain), Hex27, Tet4, Tet10, two- and
-// three-node trusses, the two-node BeamElement and TimoshenkoBeamN with two to four nodes.
-// The MITC shells are not covered yet: on a quadrilateral that is not a parallelogram
-// their rigid rotations about in-plane axes are not strain free.
+// three-node trusses, the two-node BeamElement, TimoshenkoBeamN with two to four nodes, and
+// the MITC4, MITC9 and MITC16 shells (membrane and bending fields).
 //
 // The solve is NonlinearAnalysis::solve() on elastic materials: one Newton step with the
 // default direct LU profile. The prescribed values enter the residual through the imposed
@@ -651,6 +650,245 @@ void run_beam_patch(const BeamField& field) {
     check_worst(force_err, kPointTol, "section force over stiffness times strain scale");
 }
 
+// ── Shells ──────────────────────────────────────────────────────────────────────
+
+// Flat plate through x0 spanned by the orthonormal t1, t2, with normal n = t1 x t2. Plate
+// coordinates cover [0, Lx] x [0, Ly], cut into cells x cells; interior vertices move in
+// the plane.
+struct Plate {
+    Vec3 x0 = Vec3(0.2, -0.1, 0.3);
+    Vec3 t1 = Vec3(2.0, 2.0, 1.0) / 3.0;
+    Vec3 t2 = Vec3(-1.0, 2.0, -2.0) / 3.0;
+    Vec3 n  = Vec3(-2.0, 1.0, 2.0) / 3.0;
+    double Lx = 2.0;
+    double Ly = 1.5;
+    int cells = 2;
+
+    Vec2 vertex(int i, int j) const {
+        const double hx = Lx / cells;
+        const double hy = Ly / cells;
+        Vec2 p(i * hx, j * hy);
+        if (i > 0 && i < cells && j > 0 && j < cells) {
+            p[0] += 0.12 * hx * std::sin(1.3 * i + 2.1 * j);
+            p[1] += 0.12 * hy * std::sin(2.4 * i + 0.7 * j + 0.5);
+        }
+        return p;
+    }
+
+    // Bilinear image of (r, s) in [0, 1]^2 of cell (ci, cj).
+    Vec2 map(int ci, int cj, double r, double s) const {
+        return (1.0 - r) * (1.0 - s) * vertex(ci, cj) + r * (1.0 - s) * vertex(ci + 1, cj) +
+               (1.0 - r) * s * vertex(ci, cj + 1) + r * s * vertex(ci + 1, cj + 1);
+    }
+
+    Vec3 to_global(const Vec2& p) const { return x0 + p[0] * t1 + p[1] * t2; }
+};
+
+Plate make_plate(int cells) {
+    Plate plate;
+    plate.cells = cells;
+    return plate;
+}
+
+struct PlateNodes {
+    std::vector<Vec2> p;  // plate coordinates
+    std::vector<bool> on_boundary;
+};
+
+// Quadrilaterals with (P + 1)^2 nodes at the bilinear image of each cell: straight edges.
+template <std::size_t P>
+PlateNodes build_plate_mesh(Domain<3>& D, const Plate& plate) {
+    constexpr int q = static_cast<int>(P);
+    constexpr auto ref = geometry::cell::cell_nodes<P + 1, P + 1>();
+    const int m = q * plate.cells + 1;
+
+    PlateNodes mesh;
+    for (int j = 0; j < m; ++j) {
+        for (int i = 0; i < m; ++i) {
+            const int ci = std::min(i / q, plate.cells - 1);
+            const int cj = std::min(j / q, plate.cells - 1);
+            const Vec2 p = plate.map(ci, cj, (i - q * ci) / static_cast<double>(q),
+                                     (j - q * cj) / static_cast<double>(q));
+            const Vec3 x = plate.to_global(p);
+            D.add_node(mesh.p.size(), x[0], x[1], x[2]);
+            mesh.p.push_back(p);
+            mesh.on_boundary.push_back(i == 0 || j == 0 || i == m - 1 || j == m - 1);
+        }
+    }
+
+    std::size_t tag = 0;
+    for (int cj = 0; cj < plate.cells; ++cj) {
+        for (int ci = 0; ci < plate.cells; ++ci) {
+            std::array<PetscInt, (P + 1) * (P + 1)> conn{};
+            for (std::size_t a = 0; a < conn.size(); ++a) {
+                const int oi = static_cast<int>(std::lround(0.5 * (ref[a].coord(0) + 1.0) * q));
+                const int oj = static_cast<int>(std::lround(0.5 * (ref[a].coord(1) + 1.0) * q));
+                conn[a] = static_cast<PetscInt>((q * cj + oj) * m + (q * ci + oi));
+            }
+            D.template make_element<LagrangeElement3D<P + 1, P + 1>>(
+                GaussLegendreCellIntegrator<P + 1, P + 1>{}, tag++, conn.data());
+        }
+    }
+    D.assemble_sieve();
+    return mesh;
+}
+
+// Shell field in plate coordinates p (x - x0 = p1 t1 + p2 t2):
+//   u     = a + (g p)_1 t1 + (g p)_2 t2 + omega x (x - x0) + w n,   w = p.k p / 2
+//   theta = omega + grad(w) x n
+// omega lies in the plate plane: the drilling rotation is a penalty that does not follow
+// the in-plane rotation of the displacements, so the field carries none. The rotation
+// grad(w) x n makes the transverse shear vanish.
+struct ShellField {
+    Vec3 a = Vec3::Zero();
+    Vec3 omega = Vec3::Zero();
+    Eigen::Matrix2d g = Eigen::Matrix2d::Zero();
+    Eigen::Matrix2d k = Eigen::Matrix2d::Zero();  // symmetric
+};
+
+Vec3 shell_u(const ShellField& f, const Plate& pl, const Vec2& p) {
+    const Vec3 d = p[0] * pl.t1 + p[1] * pl.t2;
+    const Vec2 gp = f.g * p;
+    const double w = 0.5 * p.dot(f.k * p);
+    return f.a + gp[0] * pl.t1 + gp[1] * pl.t2 + f.omega.cross(d) + w * pl.n;
+}
+
+Vec3 shell_theta(const ShellField& f, const Plate& pl, const Vec2& p) {
+    const Vec2 kp = f.k * p;
+    const Vec3 grad_w = kp[0] * pl.t1 + kp[1] * pl.t2;
+    return f.omega + grad_w.cross(pl.n);
+}
+
+ShellField membrane_field(const Plate& pl) {
+    ShellField f;
+    f.a = Vec3(0.6e-3, -0.4e-3, 0.9e-3);
+    f.omega = 0.8e-3 * pl.t1 - 0.5e-3 * pl.t2;
+    f.g << 1.1e-3, 0.5e-3,
+          -0.3e-3, -0.7e-3;
+    return f;
+}
+
+ShellField bending_field(const Plate& pl) {
+    ShellField f;
+    f.a = Vec3(0.6e-3, -0.4e-3, 0.9e-3);
+    f.omega = 0.8e-3 * pl.t1 - 0.5e-3 * pl.t2;
+    f.k << 0.9e-3, 0.35e-3,
+           0.35e-3, -0.6e-3;
+    return f;
+}
+
+// Generalized strains {e11, e22, g12, k11, k22, k12, g13, g23} in the element frame R
+// (rows e1, e2, e3). The rotations act as beta = theta x e3, so the curvature is minus the
+// Hessian of w when e3 = n and plus it when e3 = -n.
+std::array<double, 8> shell_strain(const ShellField& f, const Plate& pl,
+                                   const Eigen::Matrix3d& R) {
+    const Vec3 e1 = R.row(0).transpose();
+    const Vec3 e2 = R.row(1).transpose();
+    const Vec3 e3 = R.row(2).transpose();
+    const std::array<Vec3, 2> t{pl.t1, pl.t2};
+    Eigen::Matrix3d G = Eigen::Matrix3d::Zero();
+    Eigen::Matrix3d H = Eigen::Matrix3d::Zero();
+    for (std::size_t a = 0; a < 2; ++a) {
+        for (std::size_t b = 0; b < 2; ++b) {
+            const auto ai = static_cast<Eigen::Index>(a);
+            const auto bi = static_cast<Eigen::Index>(b);
+            G += f.g(ai, bi) * t[a] * t[b].transpose();
+            H += f.k(ai, bi) * t[a] * t[b].transpose();
+        }
+    }
+    const double s = e3.dot(pl.n);  // +1 or -1
+    return {e1.dot(G * e1), e2.dot(G * e2), e1.dot(G * e2) + e2.dot(G * e1),
+            -s * e1.dot(H * e1), -s * e2.dot(H * e2), -2.0 * s * e1.dot(H * e2),
+            0.0, 0.0};
+}
+
+std::array<double, 8> shell_resultants(const std::array<double, 8>& e) {
+    const double dm = kE * kThickness / (1.0 - kNu * kNu);
+    const double db = kE * kThickness * kThickness * kThickness / (12.0 * (1.0 - kNu * kNu));
+    return {dm * (e[0] + kNu * e[1]), dm * (kNu * e[0] + e[1]), dm * 0.5 * (1.0 - kNu) * e[2],
+            db * (e[3] + kNu * e[4]), db * (kNu * e[3] + e[4]), db * 0.5 * (1.0 - kNu) * e[5],
+            0.0, 0.0};
+}
+
+template <typename ElemT, std::size_t P>
+void run_shell_patch(const Plate& plate, const ShellField& field) {
+    using PolicyT = SingleElementPolicy<ElemT>;
+    using ModelT  = Model<MindlinReissnerShell3D, shell::SmallRotation, 6, PolicyT>;
+    using SolverT =
+        fall_n::NonlinearAnalysis<MindlinReissnerShell3D, shell::SmallRotation, 6, PolicyT>;
+
+    Domain<3> D;
+    const PlateNodes mesh = build_plate_mesh<P>(D, plate);
+
+    MindlinShellMaterial section{kE, kNu, kThickness};
+    Material<MindlinReissnerShell3D> material{section, ElasticUpdate{}};
+    ModelT model{D, material};
+
+    std::vector<std::size_t> interior;
+    double u_scale = 0.0;
+    double r_scale = 0.0;
+    for (std::size_t id = 0; id < mesh.p.size(); ++id) {
+        const Vec3 u = shell_u(field, plate, mesh.p[id]);
+        const Vec3 th = shell_theta(field, plate, mesh.p[id]);
+        u_scale = std::max(u_scale, u.cwiseAbs().maxCoeff());
+        r_scale = std::max(r_scale, th.cwiseAbs().maxCoeff());
+        if (mesh.on_boundary[id]) {
+            model.constrain_node(id, {u[0], u[1], u[2], th[0], th[1], th[2]});
+        } else {
+            interior.push_back(id);
+        }
+    }
+    REQUIRE(!interior.empty());
+    model.setup();
+
+    SolverT solver{&model};
+    REQUIRE(solver.solve());
+
+    Worst u_err;
+    Worst r_err;
+    for (const std::size_t id : interior) {
+        const Vec3 u = shell_u(field, plate, mesh.p[id]);
+        const Vec3 th = shell_theta(field, plate, mesh.p[id]);
+        const auto uh = nodal_values(model, id);
+        REQUIRE(uh.size() == 6);
+        for (std::size_t c = 0; c < 3; ++c) {
+            const auto ci = static_cast<Eigen::Index>(c);
+            u_err.update(std::abs(uh[c] - u[ci]), id, 0, c);
+            r_err.update(std::abs(uh[c + 3] - th[ci]), id, 0, c + 3);
+        }
+    }
+    check_worst(u_err, kNodalTol * u_scale, "interior translation");
+    check_worst(r_err, kNodalTol * r_scale, "interior rotation");
+
+    Worst strain_err;
+    Worst force_err;
+    double strain_scale = 0.0;
+    double force_scale = 0.0;
+    std::size_t n_points = 0;
+    std::size_t e = 0;
+    for (const auto& elem : model.elements()) {
+        const auto u_loc = elem.local_state_vector(model.state_vector());
+        const auto expected = shell_strain(field, plate, elem.rotation_matrix());
+        const auto expected_force = shell_resultants(expected);
+        for (std::size_t gp = 0; gp < elem.num_integration_points(); ++gp) {
+            const auto strain = elem.sample_generalized_strain_at_gp(gp, u_loc);
+            const auto force = elem.sample_resultants_at_gp(gp, u_loc);
+            for (std::size_t c = 0; c < 8; ++c) {
+                const auto ci = static_cast<Eigen::Index>(c);
+                strain_err.update(std::abs(strain.components()[ci] - expected[c]), e, gp, c);
+                force_err.update(std::abs(force.components()[ci] - expected_force[c]), e, gp, c);
+                strain_scale = std::max(strain_scale, std::abs(expected[c]));
+                force_scale = std::max(force_scale, std::abs(expected_force[c]));
+            }
+            ++n_points;
+        }
+        ++e;
+    }
+    REQUIRE(n_points > 0);
+    check_worst(strain_err, kPointTol * strain_scale, "generalized strain");
+    check_worst(force_err, kPointTol * force_scale, "stress resultant");
+}
+
 }  // namespace
 
 // =============================================================================
@@ -763,4 +1001,38 @@ TEST_CASE("three-node TimoshenkoBeamN reproduces rigid motion, stretching, bendi
 TEST_CASE("four-node TimoshenkoBeamN reproduces rigid motion, stretching, bending and twist") {
     run_beam_patch<TimoshenkoBeamN<4>, continuum::SmallStrain, 4,
                    GaussLegendreCellIntegrator<3>>(general_beam_field());
+}
+
+// =============================================================================
+//  MITC shells
+// =============================================================================
+
+TEST_CASE("MITC4 shell reproduces a membrane field with rigid motion on a distorted mesh") {
+    const Plate plate = make_plate(3);
+    run_shell_patch<MITC4Shell<>, 1>(plate, membrane_field(plate));
+}
+
+TEST_CASE("MITC9 shell reproduces a membrane field with rigid motion on a distorted mesh") {
+    const Plate plate = make_plate(2);
+    run_shell_patch<MITC9Shell<>, 2>(plate, membrane_field(plate));
+}
+
+TEST_CASE("MITC16 shell reproduces a membrane field with rigid motion on a distorted mesh") {
+    const Plate plate = make_plate(2);
+    run_shell_patch<MITC16Shell<>, 3>(plate, membrane_field(plate));
+}
+
+TEST_CASE("MITC4 shell reproduces a constant-curvature field on a distorted mesh") {
+    const Plate plate = make_plate(3);
+    run_shell_patch<MITC4Shell<>, 1>(plate, bending_field(plate));
+}
+
+TEST_CASE("MITC9 shell reproduces a constant-curvature field on a distorted mesh") {
+    const Plate plate = make_plate(2);
+    run_shell_patch<MITC9Shell<>, 2>(plate, bending_field(plate));
+}
+
+TEST_CASE("MITC16 shell reproduces a constant-curvature field on a distorted mesh") {
+    const Plate plate = make_plate(2);
+    run_shell_patch<MITC16Shell<>, 3>(plate, bending_field(plate));
 }
