@@ -1,146 +1,76 @@
-// ============================================================================
-//  Tests for condensation::condense / condensation::recover_internal
-// ============================================================================
+// Unit tests for static condensation (condense, recover_internal) and the sparse Schur operator.
 //
-//  All test cases use analytically verifiable block systems so the expected
-//  Schur complement and recovered DOFs can be computed by hand.
-// ============================================================================
+// All cases use block systems whose Schur complement and recovered DOFs can be
+// computed by hand or by a direct solve of the full system.
 
-#include <cassert>
 #include <cmath>
-#include <cstdlib>
-#include <iostream>
 #include <stdexcept>
 
 #include <Eigen/Dense>
 #include <Eigen/Sparse>
 
+#include "doctest.h"
+
 #include "src/numerics/SparseSchurComplement.hh"
 #include "src/numerics/StaticCondensation.hh"
 
-// ── Helpers ─────────────────────────────────────────────────────────────────
+namespace {
 
-static int  g_pass = 0;
-static int  g_fail = 0;
+// Largest |a(i, j) - b(i, j)| over all entries; NaN if any difference is NaN.
+template <class A, class B>
+double max_abs_difference(const A& a, const B& b)
+{
+    double worst = 0.0;
+    for (Eigen::Index i = 0; i < a.rows(); ++i) {
+        for (Eigen::Index j = 0; j < a.cols(); ++j) {
+            const double d = std::abs(a(i, j) - b(i, j));
+            if (std::isnan(d)) return d;
+            worst = std::max(worst, d);
+        }
+    }
+    return worst;
+}
 
-#define ASSERT_NEAR(a, b, tol)                                                 \
-    do {                                                                       \
-        if (std::abs((a) - (b)) > (tol)) {                                     \
-            std::cerr << "  FAIL  " << __FILE__ << ":" << __LINE__             \
-                      << "  |" << (a) << " - " << (b) << "| = "               \
-                      << std::abs((a) - (b)) << " > " << (tol) << "\n";       \
-            ++g_fail;                                                          \
-            return;                                                            \
-        }                                                                      \
-    } while (0)
-
-#define ASSERT_MATRIX_NEAR(A, B, tol)                                          \
-    do {                                                                       \
-        if ((A).rows() != (B).rows() || (A).cols() != (B).cols()) {            \
-            std::cerr << "  FAIL  " << __FILE__ << ":" << __LINE__             \
-                      << "  dimension mismatch\n";                             \
-            ++g_fail;                                                          \
-            return;                                                            \
-        }                                                                      \
-        for (Eigen::Index _i = 0; _i < (A).rows(); ++_i)                      \
-            for (Eigen::Index _j = 0; _j < (A).cols(); ++_j)                  \
-                if (std::abs((A)(_i, _j) - (B)(_i, _j)) > (tol)) {            \
-                    std::cerr << "  FAIL  " << __FILE__ << ":" << __LINE__     \
-                              << "  at (" << _i << "," << _j << "): "          \
-                              << (A)(_i, _j) << " vs " << (B)(_i, _j) << "\n";\
-                    ++g_fail;                                                  \
-                    return;                                                    \
-                }                                                              \
-    } while (0)
-
-#define ASSERT_VECTOR_NEAR(A, B, tol)                                          \
-    do {                                                                       \
-        if ((A).size() != (B).size()) {                                        \
-            std::cerr << "  FAIL  " << __FILE__ << ":" << __LINE__             \
-                      << "  size mismatch\n";                                  \
-            ++g_fail;                                                          \
-            return;                                                            \
-        }                                                                      \
-        for (Eigen::Index _i = 0; _i < (A).size(); ++_i)                      \
-            if (std::abs((A)(_i) - (B)(_i)) > (tol)) {                        \
-                std::cerr << "  FAIL  " << __FILE__ << ":" << __LINE__         \
-                          << "  at [" << _i << "]: "                           \
-                          << (A)(_i) << " vs " << (B)(_i) << "\n";            \
-                ++g_fail;                                                      \
-                return;                                                        \
-            }                                                                  \
-    } while (0)
-
-#define ASSERT_THROWS(expr)                                                    \
-    do {                                                                       \
-        bool _caught = false;                                                  \
-        try { expr; } catch (...) { _caught = true; }                          \
-        if (!_caught) {                                                        \
-            std::cerr << "  FAIL  " << __FILE__ << ":" << __LINE__             \
-                      << "  expected exception not thrown\n";                   \
-            ++g_fail;                                                          \
-            return;                                                            \
-        }                                                                      \
-    } while (0)
-
-#define ASSERT_TRUE(expr)                                                      \
-    do {                                                                       \
-        if (!(expr)) {                                                         \
-            std::cerr << "  FAIL  " << __FILE__ << ":" << __LINE__             \
-                      << "  expected true: " << #expr << "\n";                 \
-            ++g_fail;                                                          \
-            return;                                                            \
-        }                                                                      \
-    } while (0)
-
-#define ASSERT_FALSE(expr)                                                     \
-    do {                                                                       \
-        if ((expr)) {                                                          \
-            std::cerr << "  FAIL  " << __FILE__ << ":" << __LINE__             \
-                      << "  expected false: " << #expr << "\n";                \
-            ++g_fail;                                                          \
-            return;                                                            \
-        }                                                                      \
-    } while (0)
-
-#define RUN_TEST(fn)                                                           \
-    do {                                                                       \
-        int _before = g_fail;                                                  \
-        fn();                                                                  \
-        if (g_fail == _before) { ++g_pass; std::cout << "  PASS  " << #fn << "\n"; } \
-        else                   { std::cout << "  FAIL  " << #fn << "\n"; }     \
-    } while (0)
-
-static auto sparse_from_dense(const Eigen::MatrixXd& A)
-    -> Eigen::SparseMatrix<double>
+auto sparse_from_dense(const Eigen::MatrixXd& A) -> Eigen::SparseMatrix<double>
 {
     Eigen::SparseMatrix<double> sparse = A.sparseView(0.0, 0.0);
     sparse.makeCompressed();
     return sparse;
 }
 
-// ============================================================================
-//  Test 1 — 3×3 system: 2 external + 1 internal
-// ============================================================================
-//
-//  K = [ 4  1 | 2 ]     f = [ 10 ]
-//      [ 1  3 | 1 ]         [  5 ]
-//      [------+---]         [----]
-//      [ 2  1 | 5 ]         [ 15 ]
-//
-//  K_ii = [5],  K_ii⁻¹ = [0.2]
-//  K_ei·K_ii⁻¹·K_ie = [2 1]·0.2·[2] = [2 1]·[0.4] = [0.8  0.4]
-//                                [1]         [0.2]   [0.4  0.2]
-//
-//  K̂ = [4 1] - [0.8 0.4] = [3.2  0.6]
-//      [1 3]   [0.4 0.2]   [0.6  2.8]
-//
-//  K_ei·K_ii⁻¹·f_i = [2 1]·0.2·15 = [2 1]·3 = [6]
-//                                               [3]
-//
-//  f̂ = [10 5]ᵀ − [6 3]ᵀ = [4 2]ᵀ
+} // namespace
 
-void test_3x3_condense_and_recover() {
+// Passes when |a - b| <= tol.
+#define CHECK_WITHIN(a, b, tol)                                                   \
+    do {                                                                          \
+        const double within_a_ = (a);                                             \
+        const double within_b_ = (b);                                             \
+        INFO(#a " = " << within_a_ << ", " #b " = " << within_b_ << ", tol = " << (tol)); \
+        CHECK(std::abs(within_a_ - within_b_) <= (tol));                          \
+    } while (false)
+
+// Passes when both operands have the same shape and every entry satisfies |a - b| <= tol.
+#define CHECK_ENTRIES_WITHIN(A, B, tol)                                           \
+    do {                                                                          \
+        const auto& entries_a_ = (A);                                             \
+        const auto& entries_b_ = (B);                                             \
+        REQUIRE(entries_a_.rows() == entries_b_.rows());                          \
+        REQUIRE(entries_a_.cols() == entries_b_.cols());                          \
+        INFO(#A " vs " #B);                                                       \
+        CHECK(max_abs_difference(entries_a_, entries_b_) <= (tol));               \
+    } while (false)
+
+// K = [ 4  1 | 2 ]     f = [ 10 ]
+//     [ 1  3 | 1 ]         [  5 ]
+//     [------+---]         [----]
+//     [ 2  1 | 5 ]         [ 15 ]
+//
+// K_ii = [5],  K_ii⁻¹ = [0.2]
+// K_ei·K_ii⁻¹·K_ie = [0.8  0.4; 0.4  0.2]
+// K̂ = [4 1; 1 3] - [0.8 0.4; 0.4 0.2] = [3.2  0.6; 0.6  2.8]
+// K_ei·K_ii⁻¹·f_i = [2 1]ᵀ·0.2·15 = [6 3]ᵀ
+// f̂ = [10 5]ᵀ − [6 3]ᵀ = [4 2]ᵀ
+TEST_CASE("3x3 system with two external DOFs condenses and recovers") {
     Eigen::MatrixXd K(3, 3);
     K << 4, 1, 2,
          1, 3, 1,
@@ -151,42 +81,29 @@ void test_3x3_condense_and_recover() {
 
     auto cs = condensation::condense(K, f, 2);
 
-    // Expected K̂
     Eigen::MatrixXd K_hat_expected(2, 2);
     K_hat_expected << 3.2, 0.6,
                       0.6, 2.8;
 
-    // Expected f̂
     Eigen::VectorXd f_hat_expected(2);
     f_hat_expected << 4.0, 2.0;
 
     constexpr double tol = 1e-12;
 
-    ASSERT_MATRIX_NEAR(cs.K_hat, K_hat_expected, tol);
-    ASSERT_VECTOR_NEAR(cs.f_hat, f_hat_expected, tol);
+    CHECK_ENTRIES_WITHIN(cs.K_hat, K_hat_expected, tol);
+    CHECK_ENTRIES_WITHIN(cs.f_hat, f_hat_expected, tol);
 
-    // ── Full solve and recovery ──
-    // Solve K̂ · u_e = f̂
+    // Solve K̂ · u_e = f̂, recover the internal DOFs and compare with a full solve.
     Eigen::VectorXd u_ext = cs.K_hat.ldlt().solve(cs.f_hat);
-
-    // Recover internal DOFs
     Eigen::VectorXd u_int = condensation::recover_internal(cs, u_ext);
-
-    // Verify by solving the full system directly
     Eigen::VectorXd u_full = K.ldlt().solve(f);
 
-    ASSERT_VECTOR_NEAR(u_ext, u_full.head(2), tol);
-    ASSERT_VECTOR_NEAR(u_int, u_full.tail(1), tol);
+    CHECK_ENTRIES_WITHIN(u_ext, u_full.head(2), tol);
+    CHECK_ENTRIES_WITHIN(u_int, u_full.tail(1), tol);
 }
 
-// ============================================================================
-//  Test 2 — 4×4 system: 2 external + 2 internal (identity K_ii)
-// ============================================================================
-//
-//  Symmetric K with K_ii = I₂.  K_ii⁻¹ = I₂, so the Schur complement
-//  reduces to  K̂ = K_ee − K_ei · K_ie.
-
-void test_4x4_identity_Kii() {
+// Symmetric K with K_ii = I₂, so the Schur complement reduces to K̂ = K_ee − K_ei · K_ie.
+TEST_CASE("4x4 system with identity internal block") {
     Eigen::MatrixXd K(4, 4);
     K << 10,  2,   1,  0,
           2,  8,   0,  1,
@@ -198,40 +115,34 @@ void test_4x4_identity_Kii() {
 
     auto cs = condensation::condense(K, f, 2);
 
-    // K_ei·K_ie = [1 0; 0 1]·[1 0; 0 1] = I₂  (since K_ii⁻¹ = I)
-    // Actually K_ei = [1 0; 0 1],  K_ie = [1 0; 0 1], K_ii⁻¹ = I
-    // K̂ = [10 2; 2 8] - [1 0; 0 1]*I*[1 0; 0 1] = [10 2; 2 8] - [1 0; 0 1] = [9 2; 2 7]
+    // K_ei = K_ie = I₂ and K_ii⁻¹ = I₂:
+    // K̂ = [10 2; 2 8] - [1 0; 0 1] = [9 2; 2 7]
     Eigen::MatrixXd K_hat_expected(2, 2);
     K_hat_expected << 9, 2,
                       2, 7;
 
-    // f̂ = [5 3]ᵀ - [1 0; 0 1]*I*[1 2]ᵀ = [5 3]ᵀ - [1 2]ᵀ = [4 1]ᵀ
+    // f̂ = [5 3]ᵀ - [1 2]ᵀ = [4 1]ᵀ
     Eigen::VectorXd f_hat_expected(2);
     f_hat_expected << 4, 1;
 
     constexpr double tol = 1e-12;
 
-    ASSERT_MATRIX_NEAR(cs.K_hat, K_hat_expected, tol);
-    ASSERT_VECTOR_NEAR(cs.f_hat, f_hat_expected, tol);
+    CHECK_ENTRIES_WITHIN(cs.K_hat, K_hat_expected, tol);
+    CHECK_ENTRIES_WITHIN(cs.f_hat, f_hat_expected, tol);
 
-    // Full-system consistency check
+    // Full-system consistency
     Eigen::VectorXd u_ext = cs.K_hat.ldlt().solve(cs.f_hat);
     Eigen::VectorXd u_int = condensation::recover_internal(cs, u_ext);
     Eigen::VectorXd u_full = K.ldlt().solve(f);
 
-    ASSERT_VECTOR_NEAR(u_ext, u_full.head(2), tol);
-    ASSERT_VECTOR_NEAR(u_int, u_full.tail(2), tol);
+    CHECK_ENTRIES_WITHIN(u_ext, u_full.head(2), tol);
+    CHECK_ENTRIES_WITHIN(u_int, u_full.tail(2), tol);
 }
 
-// ============================================================================
-//  Test 3 — 6×6 system: 4 external + 2 internal (larger block)
-// ============================================================================
-//
-//  Randomly-structured but SPD matrix.  Verifies the condensation
-//  algebraically reproduces the full solve.
-
-void test_6x6_larger_block() {
-    // Build a 6×6 SPD matrix: K = AᵀA + 5I  (guaranteed SPD)
+// SPD 6x6 system with 4 external and 2 internal DOFs; condensation must
+// reproduce the full solve.
+TEST_CASE("6x6 system with a larger external block") {
+    // K = AᵀA + 5I is SPD.
     Eigen::MatrixXd A(6, 6);
     A << 2, 1, 0, 1, 0, 1,
          1, 3, 1, 0, 1, 0,
@@ -249,31 +160,25 @@ void test_6x6_larger_block() {
 
     auto cs = condensation::condense(K, f, n_ext);
 
-    // Solve condensed system
     Eigen::VectorXd u_ext = cs.K_hat.ldlt().solve(cs.f_hat);
     Eigen::VectorXd u_int = condensation::recover_internal(cs, u_ext);
 
-    // Solve full system
     Eigen::VectorXd u_full = K.ldlt().solve(f);
 
     constexpr double tol = 1e-10;
 
-    ASSERT_VECTOR_NEAR(u_ext, u_full.head(n_ext), tol);
-    ASSERT_VECTOR_NEAR(u_int, u_full.tail(6 - n_ext), tol);
+    CHECK_ENTRIES_WITHIN(u_ext, u_full.head(n_ext), tol);
+    CHECK_ENTRIES_WITHIN(u_int, u_full.tail(6 - n_ext), tol);
 
-    // Also verify that reassembled solution satisfies K·u ≈ f
+    // The reassembled solution satisfies K·u ≈ f.
     Eigen::VectorXd u_assembled(6);
     u_assembled << u_ext, u_int;
     Eigen::VectorXd residual = K * u_assembled - f;
 
-    ASSERT_NEAR(residual.norm(), 0.0, tol);
+    CHECK_WITHIN(residual.norm(), 0.0, tol);
 }
 
-// ============================================================================
-//  Test 4 — Stiffness-only overload (no load vector)
-// ============================================================================
-
-void test_stiffness_only_condense() {
+TEST_CASE("stiffness-only overload condenses without a load vector") {
     Eigen::MatrixXd K(3, 3);
     K << 4, 1, 2,
          1, 3, 1,
@@ -281,21 +186,16 @@ void test_stiffness_only_condense() {
 
     auto cs = condensation::condense(K, std::size_t{2});
 
-    // Same expected K̂ as test 1
+    // Same K̂ as the 3x3 case
     Eigen::MatrixXd K_hat_expected(2, 2);
     K_hat_expected << 3.2, 0.6,
                       0.6, 2.8;
 
-    ASSERT_MATRIX_NEAR(cs.K_hat, K_hat_expected, 1e-12);
+    CHECK_ENTRIES_WITHIN(cs.K_hat, K_hat_expected, 1e-12);
 }
 
-// ============================================================================
-//  Test 5 — Symmetry preservation of K̂
-// ============================================================================
-//
-//  If K is symmetric, K̂ must also be symmetric.
-
-void test_symmetry_preservation() {
+// The two random-matrix cases below draw from Eigen's unseeded generator, in this order.
+TEST_CASE("condensation preserves symmetry") {
     Eigen::MatrixXd A = Eigen::MatrixXd::Random(8, 8);
     Eigen::MatrixXd K = A.transpose() * A + 10.0 * Eigen::MatrixXd::Identity(8, 8);
 
@@ -303,18 +203,12 @@ void test_symmetry_preservation() {
 
     auto cs = condensation::condense(K, f, 5);
 
-    // Check symmetry of K̂
     const double sym_error = (cs.K_hat - cs.K_hat.transpose()).norm();
-    ASSERT_NEAR(sym_error, 0.0, 1e-12);
+    CHECK_WITHIN(sym_error, 0.0, 1e-12);
 }
 
-// ============================================================================
-//  Test 6 — Round-trip: condense → solve → recover → verify K·u = f
-// ============================================================================
-//
-//  Uses an 8×8 SPD system with 5 external and 3 internal DOFs.
-
-void test_round_trip_8x8() {
+// 8x8 SPD system with 5 external and 3 internal DOFs: condense, solve, recover, check K·u = f.
+TEST_CASE("8x8 round trip satisfies the full system") {
     Eigen::MatrixXd A = Eigen::MatrixXd::Random(8, 8);
     Eigen::MatrixXd K = A.transpose() * A + 20.0 * Eigen::MatrixXd::Identity(8, 8);
 
@@ -330,63 +224,43 @@ void test_round_trip_8x8() {
     u << u_ext, u_int;
 
     Eigen::VectorXd residual = K * u - f;
-    ASSERT_NEAR(residual.norm(), 0.0, 1e-9);
+    CHECK_WITHIN(residual.norm(), 0.0, 1e-9);
 }
 
-// ============================================================================
-//  Test 7 — Error: non-square K
-// ============================================================================
-
-void test_error_non_square() {
+TEST_CASE("non-square stiffness throws") {
     Eigen::MatrixXd K(3, 4);
     K.setZero();
     Eigen::VectorXd f(3);
     f.setZero();
 
-    ASSERT_THROWS(condensation::condense(K, f, 2));
+    CHECK_THROWS(condensation::condense(K, f, 2));
 }
 
-// ============================================================================
-//  Test 8 — Error: dimension mismatch f vs K
-// ============================================================================
-
-void test_error_f_size_mismatch() {
+TEST_CASE("load vector size mismatch throws") {
     Eigen::MatrixXd K = Eigen::MatrixXd::Identity(4, 4);
     Eigen::VectorXd f(3);
     f.setZero();
 
-    ASSERT_THROWS(condensation::condense(K, f, 2));
+    CHECK_THROWS(condensation::condense(K, f, 2));
 }
 
-// ============================================================================
-//  Test 9 — Error: n_ext == 0
-// ============================================================================
-
-void test_error_n_ext_zero() {
+TEST_CASE("zero external DOFs throws") {
     Eigen::MatrixXd K = Eigen::MatrixXd::Identity(4, 4);
     Eigen::VectorXd f = Eigen::VectorXd::Zero(4);
 
-    ASSERT_THROWS(condensation::condense(K, f, 0));
+    CHECK_THROWS(condensation::condense(K, f, 0));
 }
 
-// ============================================================================
-//  Test 10 — Error: n_ext >= n (no internal DOFs left)
-// ============================================================================
-
-void test_error_n_ext_too_large() {
+TEST_CASE("no internal DOFs left throws") {
     Eigen::MatrixXd K = Eigen::MatrixXd::Identity(4, 4);
     Eigen::VectorXd f = Eigen::VectorXd::Zero(4);
 
-    ASSERT_THROWS(condensation::condense(K, f, 4));
-    ASSERT_THROWS(condensation::condense(K, f, 5));
+    CHECK_THROWS(condensation::condense(K, f, 4));
+    CHECK_THROWS(condensation::condense(K, f, 5));
 }
 
-// ============================================================================
-//  Test 11 — Error: singular K_ii
-// ============================================================================
-
-void test_error_singular_Kii() {
-    // K_ii will be the bottom-right 2×2: zero → singular
+TEST_CASE("singular internal block throws") {
+    // K_ii is the zero bottom-right 2x2 block.
     Eigen::MatrixXd K(4, 4);
     K << 5, 1, 0, 0,
          1, 5, 0, 0,
@@ -395,14 +269,10 @@ void test_error_singular_Kii() {
 
     Eigen::VectorXd f = Eigen::VectorXd::Ones(4);
 
-    ASSERT_THROWS(condensation::condense(K, f, 2));
+    CHECK_THROWS(condensation::condense(K, f, 2));
 }
 
-// ============================================================================
-//  Test 12 — Error: recover_internal with wrong u_ext size
-// ============================================================================
-
-void test_error_recover_wrong_size() {
+TEST_CASE("recovery with a wrong external size throws") {
     Eigen::MatrixXd K(3, 3);
     K << 4, 1, 2,
          1, 3, 1,
@@ -413,23 +283,15 @@ void test_error_recover_wrong_size() {
 
     auto cs = condensation::condense(K, f, 2);
 
-    Eigen::VectorXd u_wrong(5); // wrong size
+    Eigen::VectorXd u_wrong(5);
     u_wrong.setZero();
 
-    ASSERT_THROWS(condensation::recover_internal(cs, u_wrong));
+    CHECK_THROWS(condensation::recover_internal(cs, u_wrong));
 }
 
-// ============================================================================
-//  Test 13 — Single internal DOF: 2×2 → 1×1
-// ============================================================================
-//
-//  Simplest possible condensation: one external, one internal DOF.
-//  K = [a  b]   f = [f_e]
-//      [b  c]       [f_i]
-//
-//  K̂ = a - b²/c,   f̂ = f_e - b·f_i/c
-
-void test_2x2_minimal() {
+// One external and one internal DOF:
+// K = [a  b; b  c], f = [f_e; f_i]  →  K̂ = a - b²/c,  f̂ = f_e - b·f_i/c
+TEST_CASE("2x2 system condenses to a scalar") {
     const double a = 10.0, b = 3.0, c = 5.0;
     const double fe = 7.0, fi = 2.0;
 
@@ -445,10 +307,9 @@ void test_2x2_minimal() {
     const double K_hat_expected = a - b * b / c;       // 10 - 9/5 = 8.2
     const double f_hat_expected = fe - b * fi / c;     // 7 - 6/5 = 5.8
 
-    ASSERT_NEAR(cs.K_hat(0, 0), K_hat_expected, 1e-12);
-    ASSERT_NEAR(cs.f_hat(0),    f_hat_expected, 1e-12);
+    CHECK_WITHIN(cs.K_hat(0, 0), K_hat_expected, 1e-12);
+    CHECK_WITHIN(cs.f_hat(0),    f_hat_expected, 1e-12);
 
-    // Solve and recover
     double u_e = cs.f_hat(0) / cs.K_hat(0, 0);
     Eigen::VectorXd u_ext(1);
     u_ext << u_e;
@@ -456,15 +317,11 @@ void test_2x2_minimal() {
     Eigen::VectorXd u_int = condensation::recover_internal(cs, u_ext);
 
     Eigen::VectorXd u_full = K.ldlt().solve(f);
-    ASSERT_NEAR(u_ext(0), u_full(0), 1e-12);
-    ASSERT_NEAR(u_int(0), u_full(1), 1e-12);
+    CHECK_WITHIN(u_ext(0), u_full(0), 1e-12);
+    CHECK_WITHIN(u_int(0), u_full(1), 1e-12);
 }
 
-// ============================================================================
-//  Test 14 — Sparse Schur operator matches dense reference contraction
-// ============================================================================
-
-void test_sparse_schur_operator_matches_dense_reference() {
+TEST_CASE("sparse Schur operator matches the dense contraction") {
     Eigen::MatrixXd K_ff(3, 3);
     K_ff << 6.0, -1.0, 0.5,
             -1.0, 5.0, -1.5,
@@ -493,17 +350,12 @@ void test_sparse_schur_operator_matches_dense_reference() {
         K_fc * T,
         K_cc * T);
 
-    ASSERT_TRUE(
-        sparse_result.status == condensation::SparseSchurStatus::Success);
-    ASSERT_MATRIX_NEAR(sparse_result.condensed_times_transfer, expected, 1e-12);
-    ASSERT_NEAR(sparse_result.solve_residual, 0.0, 1e-12);
+    CHECK(sparse_result.status == condensation::SparseSchurStatus::Success);
+    CHECK_ENTRIES_WITHIN(sparse_result.condensed_times_transfer, expected, 1e-12);
+    CHECK_WITHIN(sparse_result.solve_residual, 0.0, 1e-12);
 }
 
-// ============================================================================
-//  Test 15 — Sparse Schur workspace reuses symbolic factorization pattern
-// ============================================================================
-
-void test_sparse_schur_workspace_reuses_symbolic_pattern() {
+TEST_CASE("sparse Schur workspace reuses the symbolic factorization") {
     Eigen::MatrixXd K_ff_1(3, 3);
     K_ff_1 << 5.0, -1.0,  0.0,
              -1.0, 4.5, -0.8,
@@ -545,36 +397,11 @@ void test_sparse_schur_workspace_reuses_symbolic_pattern() {
         1.0e-8,
         &workspace);
 
-    ASSERT_TRUE(first.status == condensation::SparseSchurStatus::Success);
-    ASSERT_TRUE(second.status == condensation::SparseSchurStatus::Success);
-    ASSERT_FALSE(first.pattern_reused);
-    ASSERT_TRUE(second.pattern_reused);
-    ASSERT_TRUE(first.symbolic_factorizations == 1);
-    ASSERT_TRUE(second.symbolic_factorizations == 1);
-    ASSERT_NEAR(second.solve_residual, 0.0, 1e-12);
-}
-
-// ============================================================================
-
-int main() {
-    std::cout << "=== Static Condensation Tests ===\n";
-
-    RUN_TEST(test_3x3_condense_and_recover);
-    RUN_TEST(test_4x4_identity_Kii);
-    RUN_TEST(test_6x6_larger_block);
-    RUN_TEST(test_stiffness_only_condense);
-    RUN_TEST(test_symmetry_preservation);
-    RUN_TEST(test_round_trip_8x8);
-    RUN_TEST(test_error_non_square);
-    RUN_TEST(test_error_f_size_mismatch);
-    RUN_TEST(test_error_n_ext_zero);
-    RUN_TEST(test_error_n_ext_too_large);
-    RUN_TEST(test_error_singular_Kii);
-    RUN_TEST(test_error_recover_wrong_size);
-    RUN_TEST(test_2x2_minimal);
-    RUN_TEST(test_sparse_schur_operator_matches_dense_reference);
-    RUN_TEST(test_sparse_schur_workspace_reuses_symbolic_pattern);
-
-    std::cout << "\n=== " << g_pass << " PASSED, " << g_fail << " FAILED ===\n";
-    return g_fail == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+    CHECK(first.status == condensation::SparseSchurStatus::Success);
+    CHECK(second.status == condensation::SparseSchurStatus::Success);
+    CHECK_FALSE(first.pattern_reused);
+    CHECK(second.pattern_reused);
+    CHECK(first.symbolic_factorizations == 1);
+    CHECK(second.symbolic_factorizations == 1);
+    CHECK_WITHIN(second.solve_residual, 0.0, 1e-12);
 }
