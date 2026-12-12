@@ -1,12 +1,16 @@
+// Tests for the serendipity element family (Hex20, Tet10): bases, geometry, VTK traits and output.
+//
+// The VTK output test writes four .vtu files to data/output in the source tree.
+
 #include <array>
-#include <cassert>
 #include <cmath>
 #include <cstddef>
 #include <filesystem>
-#include <iostream>
 #include <numeric>
 #include <span>
 #include <string>
+
+#include "doctest.h"
 
 #include "header_files.hh"
 
@@ -14,19 +18,6 @@ namespace {
 
 constexpr bool approx(double a, double b, double tol = 1e-12) {
     return std::abs(a - b) <= tol;
-}
-
-int passed = 0;
-int failed = 0;
-
-void report(const char* name, bool ok) {
-    if (ok) {
-        ++passed;
-        std::cout << "  PASS  " << name << '\n';
-    } else {
-        ++failed;
-        std::cout << "  FAIL  " << name << '\n';
-    }
 }
 
 template <std::size_t NumNodes>
@@ -184,178 +175,6 @@ struct Hex27Fixture {
     }
 };
 
-void test_serendipity_num_nodes() {
-    bool ok = true;
-    ok = ok && (geometry::cell::serendipity_num_nodes(1, 1) == 2);
-    ok = ok && (geometry::cell::serendipity_num_nodes(1, 2) == 3);
-    ok = ok && (geometry::cell::serendipity_num_nodes(2, 1) == 4);
-    ok = ok && (geometry::cell::serendipity_num_nodes(2, 2) == 8);
-    ok = ok && (geometry::cell::serendipity_num_nodes(3, 1) == 8);
-    ok = ok && (geometry::cell::serendipity_num_nodes(3, 2) == 20);
-    ok = ok && (geometry::simplex::simplex_num_nodes(3, 2) == 10);
-    report(__func__, ok);
-}
-
-void test_serendipity_hex20_reference_nodes() {
-    using Cell = geometry::cell::SerendipityCell<3, 2>;
-    constexpr auto nodes = Cell::reference_nodes;
-
-    bool ok = true;
-    ok = ok && (nodes.size() == 20);
-    ok = ok && approx(nodes[0].coord(0), -1.0);
-    ok = ok && approx(nodes[0].coord(1), -1.0);
-    ok = ok && approx(nodes[0].coord(2), -1.0);
-    ok = ok && approx(nodes[8].coord(0), 0.0);
-    ok = ok && approx(nodes[8].coord(1), -1.0);
-    ok = ok && approx(nodes[8].coord(2), -1.0);
-    ok = ok && approx(nodes[18].coord(0), 1.0);
-    ok = ok && approx(nodes[18].coord(1), 1.0);
-    ok = ok && approx(nodes[18].coord(2), 0.0);
-    report(__func__, ok);
-}
-
-void test_serendipity_hex20_partition_of_unity() {
-    using Basis = geometry::cell::SerendipityBasis<3, 2>;
-    constexpr Basis basis{};
-
-    bool ok = true;
-    const std::array<std::array<double, 3>, 4> pts{{
-        {0.0, 0.0, 0.0},
-        {0.3, -0.4, 0.2},
-        {-0.7, 0.1, -0.2},
-        {0.5, 0.5, -0.5}
-    }};
-
-    for (const auto& pt : pts) {
-        double sum = 0.0;
-        for (std::size_t i = 0; i < Basis::num_nodes; ++i) {
-            sum += basis.shape(i, pt);
-        }
-        ok = ok && approx(sum, 1.0, 1e-12);
-    }
-
-    report(__func__, ok);
-}
-
-void test_serendipity_hex20_kronecker_delta() {
-    using Cell = geometry::cell::SerendipityCell<3, 2>;
-    constexpr auto nodes = Cell::reference_nodes;
-    constexpr auto basis = Cell::basis;
-
-    bool ok = true;
-    for (std::size_t a = 0; a < nodes.size(); ++a) {
-        const auto xa = nodes[a].coord();
-        for (std::size_t b = 0; b < nodes.size(); ++b) {
-            const double expected = (a == b) ? 1.0 : 0.0;
-            ok = ok && approx(basis.shape(b, xa), expected, 1e-12);
-        }
-    }
-    report(__func__, ok);
-}
-
-void test_serendipity_hex20_quadratic_reproduction() {
-    using Cell = geometry::cell::SerendipityCell<3, 2>;
-    constexpr auto nodes = Cell::reference_nodes;
-    constexpr auto basis = Cell::basis;
-
-    std::array<double, Cell::num_nodes> nodal_values{};
-    for (std::size_t i = 0; i < nodes.size(); ++i) {
-        const auto x = nodes[i].coord();
-        nodal_values[i] = x[0] * x[0] + x[1] * x[1] + x[2] * x[2]
-                        + x[0] * x[1] - 0.5 * x[1] * x[2];
-    }
-
-    constexpr std::array<double, 3> xi{0.2, -0.3, 0.4};
-    const double interpolated = basis.interpolate(nodal_values, xi);
-    const double exact = xi[0] * xi[0] + xi[1] * xi[1] + xi[2] * xi[2]
-                       + xi[0] * xi[1] - 0.5 * xi[1] * xi[2];
-
-    report(__func__, approx(interpolated, exact, 1e-12));
-}
-
-void test_serendipity_hex20_geometry_volume() {
-    Hex20Fixture fx;
-    bool ok = true;
-
-    ok = ok && (fx.geom.topological_dimension() == 3);
-    ok = ok && (fx.geom.num_nodes() == 20);
-    ok = ok && (fx.geom.num_integration_points() == 27);
-    ok = ok && approx(fx.geom.integrate([](std::span<const double>) { return 1.0; }), 1.0, 1e-12);
-
-    const double mixed = fx.geom.integrate([&](std::span<const double> xi) {
-        const auto X = fx.geom.map_local_point(xi);
-        return X[0] * X[1];
-    });
-    ok = ok && approx(mixed, 0.25, 1e-12);
-
-    report(__func__, ok);
-}
-
-void test_serendipity_hex20_face_geometry() {
-    Hex20Fixture fx;
-    auto face_indices = fx.geom.face_node_indices(0);
-    std::vector<PetscInt> face_ids;
-    face_ids.reserve(face_indices.size());
-    for (auto idx : face_indices) {
-        face_ids.push_back(fx.geom.node(idx));
-    }
-
-    auto face = fx.geom.make_face_geometry(0, 100, std::span<PetscInt>(face_ids));
-    for (std::size_t i = 0; i < face_indices.size(); ++i) {
-        face.bind_node(i, &fx.nodes[face_indices[i]]);
-    }
-
-    bool ok = true;
-    ok = ok && (face.topological_dimension() == 2);
-    ok = ok && (face.num_nodes() == 8);
-    ok = ok && approx(face.integrate([](std::span<const double>) { return 1.0; }), 1.0, 1e-12);
-
-    report(__func__, ok);
-}
-
-void test_serendipity_simplex_partition_of_unity() {
-    using Basis = geometry::simplex::SimplexBasis<3, 2>;
-    constexpr Basis basis{};
-
-    bool ok = true;
-    const std::array<std::array<double, 3>, 4> pts{{
-        {0.25, 0.25, 0.25},
-        {0.10, 0.20, 0.30},
-        {0.60, 0.10, 0.10},
-        {0.00, 0.30, 0.20}
-    }};
-
-    for (const auto& pt : pts) {
-        double sum = 0.0;
-        for (std::size_t i = 0; i < 10; ++i) {
-            sum += basis.shape_function(i)(pt);
-        }
-        ok = ok && approx(sum, 1.0, 1e-12);
-    }
-
-    report(__func__, ok);
-}
-
-void test_serendipity_simplex_geometry_volume() {
-    Tet10Fixture fx;
-    bool ok = true;
-
-    ok = ok && (fx.geom.topological_dimension() == 3);
-    ok = ok && (fx.geom.num_nodes() == 10);
-    ok = ok && approx(fx.geom.integrate([](std::span<const double>) { return 1.0; }), 1.0 / 6.0, 1e-12);
-
-    report(__func__, ok);
-}
-
-void test_vtk_traits_serendipity() {
-    using namespace fall_n::vtk;
-    bool ok = true;
-    ok = ok && (cell_type_from(2, 8) == VTK_QUADRATIC_QUAD);
-    ok = ok && (cell_type_from(3, 20) == VTK_QUADRATIC_HEXAHEDRON);
-    ok = ok && (cell_type_from(3, 10) == VTK_QUADRATIC_TETRA);
-    report(__func__, ok);
-}
-
 void attach_scalar_field(vtkUnstructuredGrid* grid, const std::string& name,
                          const std::vector<double>& values) {
     auto array = vtkSmartPointer<vtkDoubleArray>::New();
@@ -368,16 +187,21 @@ void attach_scalar_field(vtkUnstructuredGrid* grid, const std::string& name,
     grid->GetPointData()->AddArray(array);
 }
 
+std::filesystem::path vtk_output_dir() {
+    namespace fs = std::filesystem;
+#ifdef FALL_N_SOURCE_DIR
+    return fs::path(FALL_N_SOURCE_DIR) / "data" / "output";
+#else
+    return fs::path("data") / "output";
+#endif
+}
+
 template <typename NodesArray>
 void write_element_vtk(const ElementGeometry<3>& geom,
                        const NodesArray& nodes,
                        const std::string& prefix) {
     namespace fs = std::filesystem;
-#ifdef FALL_N_SOURCE_DIR
-    const auto out_base = fs::path(FALL_N_SOURCE_DIR) / "data" / "output";
-#else
-    const auto out_base = fs::path("data") / "output";
-#endif
+    const auto out_base = vtk_output_dir();
     fs::create_directories(out_base);
 
     vtkNew<vtkPoints> points;
@@ -422,7 +246,162 @@ void write_element_vtk(const ElementGeometry<3>& geom,
         gauss_grid, (out_base / (prefix + "_gauss.vtu")).string());
 }
 
-void test_serendipity_vtk_output() {
+} // namespace
+
+TEST_CASE("serendipity and simplex node counts") {
+    CHECK(geometry::cell::serendipity_num_nodes(1, 1) == 2);
+    CHECK(geometry::cell::serendipity_num_nodes(1, 2) == 3);
+    CHECK(geometry::cell::serendipity_num_nodes(2, 1) == 4);
+    CHECK(geometry::cell::serendipity_num_nodes(2, 2) == 8);
+    CHECK(geometry::cell::serendipity_num_nodes(3, 1) == 8);
+    CHECK(geometry::cell::serendipity_num_nodes(3, 2) == 20);
+    CHECK(geometry::simplex::simplex_num_nodes(3, 2) == 10);
+}
+
+TEST_CASE("Hex20 reference nodes") {
+    using Cell = geometry::cell::SerendipityCell<3, 2>;
+    constexpr auto nodes = Cell::reference_nodes;
+
+    CHECK(nodes.size() == 20);
+    CHECK(approx(nodes[0].coord(0), -1.0));
+    CHECK(approx(nodes[0].coord(1), -1.0));
+    CHECK(approx(nodes[0].coord(2), -1.0));
+    CHECK(approx(nodes[8].coord(0), 0.0));
+    CHECK(approx(nodes[8].coord(1), -1.0));
+    CHECK(approx(nodes[8].coord(2), -1.0));
+    CHECK(approx(nodes[18].coord(0), 1.0));
+    CHECK(approx(nodes[18].coord(1), 1.0));
+    CHECK(approx(nodes[18].coord(2), 0.0));
+}
+
+TEST_CASE("Hex20 basis is a partition of unity") {
+    using Basis = geometry::cell::SerendipityBasis<3, 2>;
+    constexpr Basis basis{};
+
+    const std::array<std::array<double, 3>, 4> pts{{
+        {0.0, 0.0, 0.0},
+        {0.3, -0.4, 0.2},
+        {-0.7, 0.1, -0.2},
+        {0.5, 0.5, -0.5}
+    }};
+
+    for (const auto& pt : pts) {
+        double sum = 0.0;
+        for (std::size_t i = 0; i < Basis::num_nodes; ++i) {
+            sum += basis.shape(i, pt);
+        }
+        INFO("point (" << pt[0] << ", " << pt[1] << ", " << pt[2] << ")");
+        CHECK(approx(sum, 1.0, 1e-12));
+    }
+}
+
+TEST_CASE("Hex20 basis has the Kronecker delta property") {
+    using Cell = geometry::cell::SerendipityCell<3, 2>;
+    constexpr auto nodes = Cell::reference_nodes;
+    constexpr auto basis = Cell::basis;
+
+    for (std::size_t a = 0; a < nodes.size(); ++a) {
+        const auto xa = nodes[a].coord();
+        for (std::size_t b = 0; b < nodes.size(); ++b) {
+            const double expected = (a == b) ? 1.0 : 0.0;
+            INFO("N_" << b << " at node " << a);
+            CHECK(approx(basis.shape(b, xa), expected, 1e-12));
+        }
+    }
+}
+
+TEST_CASE("Hex20 basis reproduces a quadratic field") {
+    using Cell = geometry::cell::SerendipityCell<3, 2>;
+    constexpr auto nodes = Cell::reference_nodes;
+    constexpr auto basis = Cell::basis;
+
+    std::array<double, Cell::num_nodes> nodal_values{};
+    for (std::size_t i = 0; i < nodes.size(); ++i) {
+        const auto x = nodes[i].coord();
+        nodal_values[i] = x[0] * x[0] + x[1] * x[1] + x[2] * x[2]
+                        + x[0] * x[1] - 0.5 * x[1] * x[2];
+    }
+
+    constexpr std::array<double, 3> xi{0.2, -0.3, 0.4};
+    const double interpolated = basis.interpolate(nodal_values, xi);
+    const double exact = xi[0] * xi[0] + xi[1] * xi[1] + xi[2] * xi[2]
+                       + xi[0] * xi[1] - 0.5 * xi[1] * xi[2];
+
+    CHECK(approx(interpolated, exact, 1e-12));
+}
+
+TEST_CASE("Hex20 geometry integrates the unit cube") {
+    Hex20Fixture fx;
+
+    CHECK(fx.geom.topological_dimension() == 3);
+    CHECK(fx.geom.num_nodes() == 20);
+    CHECK(fx.geom.num_integration_points() == 27);
+    CHECK(approx(fx.geom.integrate([](std::span<const double>) { return 1.0; }), 1.0, 1e-12));
+
+    // ∫ x y over the unit cube = 1/4
+    const double mixed = fx.geom.integrate([&](std::span<const double> xi) {
+        const auto X = fx.geom.map_local_point(xi);
+        return X[0] * X[1];
+    });
+    CHECK(approx(mixed, 0.25, 1e-12));
+}
+
+TEST_CASE("Hex20 face geometry is an 8-node unit square") {
+    Hex20Fixture fx;
+    auto face_indices = fx.geom.face_node_indices(0);
+    std::vector<PetscInt> face_ids;
+    face_ids.reserve(face_indices.size());
+    for (auto idx : face_indices) {
+        face_ids.push_back(fx.geom.node(idx));
+    }
+
+    auto face = fx.geom.make_face_geometry(0, 100, std::span<PetscInt>(face_ids));
+    for (std::size_t i = 0; i < face_indices.size(); ++i) {
+        face.bind_node(i, &fx.nodes[face_indices[i]]);
+    }
+
+    CHECK(face.topological_dimension() == 2);
+    CHECK(face.num_nodes() == 8);
+    CHECK(approx(face.integrate([](std::span<const double>) { return 1.0; }), 1.0, 1e-12));
+}
+
+TEST_CASE("quadratic simplex basis is a partition of unity") {
+    using Basis = geometry::simplex::SimplexBasis<3, 2>;
+    constexpr Basis basis{};
+
+    const std::array<std::array<double, 3>, 4> pts{{
+        {0.25, 0.25, 0.25},
+        {0.10, 0.20, 0.30},
+        {0.60, 0.10, 0.10},
+        {0.00, 0.30, 0.20}
+    }};
+
+    for (const auto& pt : pts) {
+        double sum = 0.0;
+        for (std::size_t i = 0; i < 10; ++i) {
+            sum += basis.shape_function(i)(pt);
+        }
+        INFO("point (" << pt[0] << ", " << pt[1] << ", " << pt[2] << ")");
+        CHECK(approx(sum, 1.0, 1e-12));
+    }
+}
+
+TEST_CASE("Tet10 geometry integrates the unit tetrahedron") {
+    Tet10Fixture fx;
+
+    CHECK(fx.geom.topological_dimension() == 3);
+    CHECK(fx.geom.num_nodes() == 10);
+    CHECK(approx(fx.geom.integrate([](std::span<const double>) { return 1.0; }), 1.0 / 6.0, 1e-12));
+}
+
+TEST_CASE("VTK cell types of the serendipity elements") {
+    using namespace fall_n::vtk;
+    CHECK(cell_type_from(2, 8) == VTK_QUADRATIC_QUAD);
+    CHECK(cell_type_from(3, 20) == VTK_QUADRATIC_HEXAHEDRON);
+    CHECK(cell_type_from(3, 10) == VTK_QUADRATIC_TETRA);
+}
+
+TEST_CASE("Hex20 and Tet10 VTK output files are written") {
     Hex20Fixture hex;
     Tet10Fixture tet;
 
@@ -430,21 +409,14 @@ void test_serendipity_vtk_output() {
     write_element_vtk(tet.geom, tet.nodes, "serendipity_tet10_sample");
 
     namespace fs = std::filesystem;
-#ifdef FALL_N_SOURCE_DIR
-    const auto out_base = fs::path(FALL_N_SOURCE_DIR) / "data" / "output";
-#else
-    const auto out_base = fs::path("data") / "output";
-#endif
-    bool ok = true;
-    ok = ok && fs::exists(out_base / "serendipity_hex20_sample_mesh.vtu");
-    ok = ok && fs::exists(out_base / "serendipity_hex20_sample_gauss.vtu");
-    ok = ok && fs::exists(out_base / "serendipity_tet10_sample_mesh.vtu");
-    ok = ok && fs::exists(out_base / "serendipity_tet10_sample_gauss.vtu");
-
-    report(__func__, ok);
+    const auto out_base = vtk_output_dir();
+    CHECK(fs::exists(out_base / "serendipity_hex20_sample_mesh.vtu"));
+    CHECK(fs::exists(out_base / "serendipity_hex20_sample_gauss.vtu"));
+    CHECK(fs::exists(out_base / "serendipity_tet10_sample_mesh.vtu"));
+    CHECK(fs::exists(out_base / "serendipity_tet10_sample_gauss.vtu"));
 }
 
-void benchmark_serendipity_family() {
+TEST_CASE("repeated integration over the serendipity family accumulates exact volumes") {
     Hex20Fixture hex20;
     Hex27Fixture hex27;
     Tet10Fixture tet_ser;
@@ -492,41 +464,12 @@ void benchmark_serendipity_family() {
     }
     sw_tet_lag.stop();
 
-    std::cout << "\n=== Serendipity Benchmark ===\n";
-    std::cout << "HEX20 integrate(constant): " << sw_hex20.elapsed()
-              << " s  | accumulated volume = " << vol20 << '\n';
-    std::cout << "HEX27 integrate(constant): " << sw_hex27.elapsed()
-              << " s  | accumulated volume = " << vol27 << '\n';
-    std::cout << "TET10 serendipity(simplex) : " << sw_tet_ser.elapsed()
-              << " s  | accumulated volume = " << vol_tet_ser << '\n';
-    std::cout << "TET10 simplex baseline     : " << sw_tet_lag.elapsed()
-              << " s  | accumulated volume = " << vol_tet_lag << '\n';
-
-    report(__func__,
-           approx(vol20, static_cast<double>(repeats), 1e-8) &&
-           approx(vol27, static_cast<double>(repeats), 1e-8) &&
-           approx(vol_tet_ser, repeats / 6.0, 1e-8) &&
-           approx(vol_tet_lag, repeats / 6.0, 1e-8));
-}
-
-} // namespace
-
-int main() {
-    test_serendipity_num_nodes();
-    test_serendipity_hex20_reference_nodes();
-    test_serendipity_hex20_partition_of_unity();
-    test_serendipity_hex20_kronecker_delta();
-    test_serendipity_hex20_quadratic_reproduction();
-    test_serendipity_hex20_geometry_volume();
-    test_serendipity_hex20_face_geometry();
-    test_serendipity_simplex_partition_of_unity();
-    test_serendipity_simplex_geometry_volume();
-    test_vtk_traits_serendipity();
-    test_serendipity_vtk_output();
-    benchmark_serendipity_family();
-
-    std::cout << "\n=== Serendipity Tests ===\n";
-    std::cout << "=== " << passed << " PASSED, " << failed << " FAILED ===\n";
-
-    return failed ? 1 : 0;
+    // Timings in seconds, shown with the checks below if they fail.
+    INFO("HEX20 " << sw_hex20.elapsed() << " s, HEX27 " << sw_hex27.elapsed()
+         << " s, TET10 serendipity " << sw_tet_ser.elapsed()
+         << " s, TET10 simplex " << sw_tet_lag.elapsed() << " s");
+    CHECK(approx(vol20, static_cast<double>(repeats), 1e-8));
+    CHECK(approx(vol27, static_cast<double>(repeats), 1e-8));
+    CHECK(approx(vol_tet_ser, repeats / 6.0, 1e-8));
+    CHECK(approx(vol_tet_lag, repeats / 6.0, 1e-8));
 }
