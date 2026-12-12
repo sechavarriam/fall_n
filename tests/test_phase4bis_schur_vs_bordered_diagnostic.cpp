@@ -1,5 +1,4 @@
-// Plan v2 §Fase 4-bis — Schur condensation vs bordered mixed-control
-// diagnostic comparator (analytical elastic stub).
+// Compares Schur condensation with bordered mixed control on an elastic sub-model.
 //
 // For an elastic local sub-model with stiffness K partitioned into
 // boundary (B) and interior (I) DOFs:
@@ -11,25 +10,19 @@
 //
 //     D_hom_schur = K_BB - K_BI * K_II^-1 * K_IB
 //
-// The bordered mixed-control mechanism imposes u_B as control and
-// solves for the resulting f_B; for an elastic problem (linear, no
-// active set) the resulting tangent should agree with `D_hom_schur` to
-// numerical precision.
+// The bordered mixed-control route imposes u_B as control and solves for
+// the resulting f_B; for an elastic problem (linear, no active set) its
+// tangent must agree with D_hom_schur to numerical precision.
 //
-// This test wires both routes against a synthetic 6-boundary / 12-
-// interior elastic system and asserts:
-//   - both methods produce well-formed UpscalingResult
-//   - frobenius_residual < 0.005  (tighter than the 0.03 guarded-smoke gate)
-//   - the per-mode peak relative gap is below 1e-9
-//
-// The synthetic K is a positive-definite shifted mass matrix; this
-// keeps the test deterministic and dependency-free.
+// The synthetic K is a positive-definite shifted Gram matrix with 6 boundary
+// and 12 interior DOFs, which keeps the test deterministic and dependency-free.
 
-#include <cassert>
 #include <cmath>
-#include <cstdio>
+#include <cstdlib>
 
 #include <Eigen/Dense>
+
+#include "doctest.h"
 
 #include "src/analysis/MultiscaleTypes.hh"
 
@@ -106,7 +99,7 @@ UpscalingResult bordered_solve(const Eigen::MatrixXd& K_BB,
 
 }  // namespace
 
-int main() {
+TEST_CASE("Schur condensation and bordered mixed control give the same elastic tangent") {
     constexpr int nB = 6;
     constexpr int nI = 12;
     const Eigen::MatrixXd K = make_spd(nB + nI, 1.0e-1, 42u);
@@ -119,27 +112,23 @@ int main() {
     UpscalingResult r_schur    = schur_condense(K_BB, K_BI, K_IB, K_II);
     UpscalingResult r_bordered = bordered_solve(K_BB, K_BI, K_IB, K_II);
 
-    assert(r_schur.is_well_formed());
-    assert(r_bordered.is_well_formed());
-    assert(r_schur.passes_guarded_smoke_gate(0.005, 1));
-    assert(r_bordered.passes_guarded_smoke_gate(0.005, nB));
+    // Both results are well formed and pass the guarded smoke gate at 0.005.
+    REQUIRE(r_schur.is_well_formed());
+    REQUIRE(r_bordered.is_well_formed());
+    CHECK(r_schur.passes_guarded_smoke_gate(0.005, 1));
+    CHECK(r_bordered.passes_guarded_smoke_gate(0.005, nB));
 
     const double frob_gap =
         (r_bordered.D_hom - r_schur.D_hom).norm() / r_schur.D_hom.norm();
     const double max_abs_gap =
         (r_bordered.D_hom - r_schur.D_hom).cwiseAbs().maxCoeff();
 
-    std::printf("[schur_vs_bordered_diagnostic] frob_gap=%.3e max_abs_gap=%.3e\n",
-                frob_gap, max_abs_gap);
-    assert(frob_gap < 1.0e-9);
-    assert(max_abs_gap < 1.0e-9);
+    CHECK(frob_gap < 1.0e-9);
+    CHECK(max_abs_gap < 1.0e-9);
 
-    // Symmetry check (elastic problem ⇒ D_hom symmetric).
+    // The elastic problem gives a symmetric D_hom.
     const double sym_gap =
         (r_schur.D_hom - r_schur.D_hom.transpose()).norm() /
         r_schur.D_hom.norm();
-    assert(sym_gap < 1.0e-9);
-
-    std::printf("[schur_vs_bordered_diagnostic] ALL PASS\n");
-    return 0;
+    CHECK(sym_gap < 1.0e-9);
 }
