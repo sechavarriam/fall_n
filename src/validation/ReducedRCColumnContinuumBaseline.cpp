@@ -1,4 +1,7 @@
 #include "src/validation/ReducedRCColumnContinuumBaseline.hh"
+#if __has_include("fall_n_build_id.hh")
+#include "fall_n_build_id.hh"
+#endif
 
 #include "src/analysis/DynamicAnalysis.hh"
 #include "src/analysis/IncrementalControl.hh"

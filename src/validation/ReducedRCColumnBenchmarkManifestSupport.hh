@@ -66,6 +66,9 @@ json_escape(std::string_view value)
 //  FALL_N_BUILD_ID lo define CMake desde git. Si no esta, se cae a la marca
 //  de compilacion de esta unidad de traduccion, que ya separa dos binarios
 //  construidos en momentos distintos.
+#if __has_include("fall_n_build_id.hh")
+#include "fall_n_build_id.hh"
+#endif
 #ifndef FALL_N_BUILD_ID
 #define FALL_N_BUILD_ID "unknown"
 #endif

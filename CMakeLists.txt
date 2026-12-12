@@ -110,7 +110,11 @@ if(GIT_FOUND)
   endif()
 endif()
 message(STATUS "fall_n build id: ${FALL_N_BUILD_ID}")
-add_compile_definitions(FALL_N_BUILD_ID="${FALL_N_BUILD_ID}")
+# The identifier goes into one generated header that configure_file rewrites only when the
+# value changes, so a new commit recompiles the few units that print it, not the whole tree.
+configure_file(${CMAKE_SOURCE_DIR}/cmake/fall_n_build_id.hh.in
+               ${CMAKE_BINARY_DIR}/generated/fall_n_build_id.hh @ONLY)
+include_directories(${CMAKE_BINARY_DIR}/generated)
 
 add_executable(fall_n main.cpp)
 add_executable(fall_n_seismic main_seismic.cpp)
