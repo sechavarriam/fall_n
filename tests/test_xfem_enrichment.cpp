@@ -446,6 +446,76 @@ TEST_CASE("bilinear cohesive law") {
     CHECK(closed_sliding.traction.y() > open_sliding.traction.y());
 }
 
+TEST_CASE("active-set cohesive tangent follows the stirrup shear floor") {
+    BilinearCohesiveLawParameters law{
+        .normal_stiffness = 1000.0,
+        .shear_stiffness = 500.0,
+        .tensile_strength = 10.0,
+        .fracture_energy = 0.10,
+        .mode_mixity_weight = 1.0,
+        .compression_stiffness = 2000.0,
+        .residual_shear_fraction = 0.0,
+        .tangent_mode = CohesiveCrackTangentMode::active_set_consistent};
+    law.shear_transfer_law = {
+        .kind = fall_n::fracture::CrackShearTransferLawKind::stirrup_informed,
+        .residual_ratio = 0.05,
+        .large_opening_ratio = 0.15,
+        .opening_decay_strain = 0.01,
+        .closure_shear_gain = 1.0,
+        .max_closed_ratio = 1.0,
+        .closure_reference_strain_multiplier = 1.0};
+    const Eigen::Vector3d n = Eigen::Vector3d::UnitX();
+
+    // Linear softening from delta0 = 0.01 to deltaf = 0.02, so on loading
+    // 1 - d = 0.02 / kappa - 1. The open floor is 0.12 at an opening of
+    // 0.012 and 0.05 on a closed crack. Every probe keeps clear of the
+    // switch points of the shear ratio.
+    struct FloorProbe {
+        double stirrup_floor_ratio;
+        double normal_opening;
+        double slip;
+    };
+    const std::array<FloorProbe, 4> probes{{
+        // Only the stirrup floor binds, 0.12 < 1 - d = 0.28 < 0.42.
+        {0.30, 0.012, 0.010},
+        // Both floors bind, 1 - d = 0.063 lies below 0.12.
+        {0.30, 0.012, 0.0145},
+        // The stirrup floor sits on its cap of one.
+        {0.95, 0.012, 0.010},
+        // Closed crack, the floor 0.35 binds over 1 - d = 0.25.
+        {0.30, -0.004, 0.016}}};
+
+    const double h = 1.0e-7;
+    for (const auto& probe : probes) {
+        auto floor_law = law;
+        floor_law.shear_transfer_law.stirrup_floor_ratio =
+            probe.stirrup_floor_ratio;
+        const auto evaluate = [&](const Eigen::Vector3d& jump) {
+            const auto split = split_crack_jump(n, jump);
+            return evaluate_bilinear_cohesive_law(
+                floor_law,
+                CohesiveCrackState{},
+                n,
+                split.normal_opening,
+                split.tangential_jump);
+        };
+        const Eigen::Vector3d jump{probe.normal_opening, probe.slip, 0.0};
+        Eigen::Matrix3d central = Eigen::Matrix3d::Zero();
+        for (Eigen::Index column = 0; column < 3; ++column) {
+            Eigen::Vector3d step = Eigen::Vector3d::Zero();
+            step[column] = h;
+            central.col(column) =
+                (evaluate(jump + step).traction -
+                 evaluate(jump - step).traction) /
+                (2.0 * h);
+        }
+        const Eigen::Matrix3d analytic = evaluate(jump).tangent_stiffness;
+        // The active-set tangent on the stirrup floor matches a central
+        // difference of the traction.
+        CHECK((analytic - central).norm() <= 1.0e-6 * central.norm());
+    }
+}
+
 TEST_CASE("bounded-slip bridge law") {
     const BoundedSlipBridgeParameters bounded{
         .initial_stiffness_mn_per_m = 10.0,

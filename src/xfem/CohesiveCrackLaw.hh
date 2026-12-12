@@ -327,6 +327,20 @@ retained_crack_shear_ratio_differential(
     double floor = open_floor;
     Eigen::Vector3d floor_gradient = open_floor_gradient;
     if (parameters.kind ==
+        fall_n::fracture::CrackShearTransferLawKind::stirrup_informed) {
+        // The stirrup contribution is a constant added to the open floor
+        // and the sum is capped at one. Below the cap the floor keeps the
+        // slope of the open floor, and on the cap it is flat.
+        const double stirrup_floor =
+            open_floor + parameters.stirrup_floor_ratio;
+        if (stirrup_floor > 1.0) {
+            floor = 1.0;
+            floor_gradient = Eigen::Vector3d::Zero();
+        } else {
+            floor = stirrup_floor;
+        }
+    }
+    if (parameters.kind ==
             fall_n::fracture::CrackShearTransferLawKind::
                 compression_gated_opening &&
         split.normal_opening < 0.0) {
