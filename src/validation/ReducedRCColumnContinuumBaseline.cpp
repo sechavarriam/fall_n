@@ -27,6 +27,7 @@
 #include "src/post-processing/VTK/VTKModelExporter.hh"
 #include "src/post-processing/StateQuery.hh"
 #include "src/utils/Benchmark.hh"
+#include "src/validation/KoBathe3DEnvironmentOptions.hh"
 
 #include <Eigen/Dense>
 
@@ -2399,7 +2400,13 @@ make_kobathe_concrete_impl(const ReducedRCColumnContinuumRunSpec& spec,
         .damage_strain_rate_cap = profile.damage_strain_rate_cap,
     };
 
-    auto concrete = KoBatheConcrete3D{params, crack_stabilization};
+    //  The campaign launchers (scripts/f6_*.sh, scripts/kobathe_ca_tuner.sh)
+    //  still steer the material through KOBATHE_CLOSURE_STIFF_FRAC and its
+    //  siblings.  Latched once per process, as the library used to do.
+    static const KoBathe3DOptions environment_options =
+        kobathe3d_options_from_environment();
+    auto concrete =
+        KoBatheConcrete3D{params, crack_stabilization, environment_options};
     concrete.set_material_tangent_mode(
         resolve_kobathe_tangent_mode(spec.concrete_tangent_mode));
     return concrete;

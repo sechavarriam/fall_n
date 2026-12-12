@@ -36,6 +36,7 @@
 #include "src/materials/MaterialPolicy.hh"
 #include "src/materials/constitutive_models/non_lineal/KoBatheConcrete3D.hh"
 #include "src/materials/constitutive_models/non_lineal/MenegottoPintoSteel.hh"
+#include "src/validation/KoBathe3DEnvironmentOptions.hh"
 
 #include <Eigen/Dense>
 #include <petsc.h>
@@ -909,7 +910,9 @@ int run_beam_trial(const Options& options)
                 .smooth_closure = true,
                 .softening_law = KoBathe3DCrackSofteningLaw::damage_secant,
                 .damage_strain_rate_cap = options.kobathe_damage_rate_cap};
-            KoBatheConcrete3D relation{kobathe_params, stabilization};
+            KoBatheConcrete3D relation{
+                kobathe_params, stabilization,
+                fall_n::kobathe3d_options_from_environment()};
             const auto tangent_token = normalized_token(options.kobathe_tangent);
             if (tangent_token == "secant") {
                 relation.set_material_tangent_mode(

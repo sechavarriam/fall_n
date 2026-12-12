@@ -28,6 +28,7 @@
 // =============================================================================
 
 #include "header_files.hh"
+#include "src/validation/KoBathe3DEnvironmentOptions.hh"
 
 #include <array>
 #include <cmath>
@@ -424,7 +425,9 @@ int main(int argc, char** argv)
         auto [domain, grid] = make_prismatic_domain(spec);
 
         // Material
-        InelasticMaterial<KoBatheConcrete3D> mat_inst{cfg.fc};
+        InelasticMaterial<KoBatheConcrete3D> mat_inst{
+            cfg.fc, KoBathe3DCrackStabilization::stabilized_default(),
+            kobathe3d_options_from_environment()};
         Material<ThreeDimensionalMaterial> mat{mat_inst, InelasticUpdate{}};
 
         // Model
@@ -475,7 +478,9 @@ int main(int argc, char** argv)
         auto& rebar_range = rd.rebar_range;
 
         // ── Build heterogeneous element vector ──────────────────────
-        InelasticMaterial<KoBatheConcrete3D> concrete_inst{cfg.fc};
+        InelasticMaterial<KoBatheConcrete3D> concrete_inst{
+            cfg.fc, KoBathe3DCrackStabilization::stabilized_default(),
+            kobathe3d_options_from_environment()};
         Material<ThreeDimensionalMaterial> concrete_mat{
             concrete_inst, InelasticUpdate{}};
 

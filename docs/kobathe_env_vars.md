@@ -1,43 +1,51 @@
 # `KOBATHE_*` configuration reference
 
-The Ko–Bathe concrete material and the reduced RC-column continuum
-validation driver read a family of `KOBATHE_*` switches. This table is the
-single reference for all 97 of them. Unset variables always fall back to
-the defaults listed here, which reproduce the committed baseline behavior
-bit for bit.
+The reduced RC-column continuum validation driver and the other campaign
+drivers read a family of `KOBATHE_*` environment variables. This table is
+the single reference for all 94 of them. Unset variables always fall back
+to the defaults listed here, which reproduce the committed baseline
+behavior bit for bit.
 
-Two kinds of knobs exist and they must not be confused:
-
-- **Compile-time macros** (3): passed as `-DNAME=value` to the compiler.
-  They change the material law itself and require a rebuild.
-- **Environment variables** (94): read at runtime with `getenv`. The three
-  material-level ones are latched per process on first use (a "material
-  gene"); changing them mid-run has no effect. The driver-level ones are
-  read when the corresponding solver branch starts.
+The Ko–Bathe material itself reads no environment variable and has no
+build macro. Its switches are the fields of `KoBathe3DOptions`, passed to
+the `KoBatheConcrete3D` constructor or to `KoBatheConcreteMaterialFactory`.
+The driver-level variables are read when the corresponding solver branch
+starts.
 
 Boolean variables take `1`/`0` unless noted. Numeric variables are parsed
 with `atof`/`atoi`.
 
-## Material law — `src/materials/constitutive_models/non_lineal/KoBatheConcrete3D.hh`
+## Material law — `KoBathe3DOptions` in `src/materials/constitutive_models/non_lineal/KoBatheConcrete3D.hh`
 
-These alter physical results silently. Any executable that instantiates
-`KoBatheConcrete3D` is affected, including the FE² submodels.
+These alter physical results. The defaults reproduce the former default
+build with the variables unset. A build that still defines one of the
+former macros fails with an `#error` that names the field replacing it.
 
-### Compile-time macros
-
-| Macro | Default | Effect |
-|---|---|---|
-| `KOBATHE_MULTI_CRACK` | `0` | Enables the experimental fixed multi-directional crack model with an angular threshold (de Borst & Nauta 1985) instead of the forced-orthogonality crack system. |
-| `KOBATHE_CRACK_ANGLE_DEG` | `30.0` | Angular threshold in degrees for opening a new non-orthogonal crack when `KOBATHE_MULTI_CRACK=1`. |
-| `KOBATHE_ANCHOR_FT` | `1` | Clamps the continuity-bridge formation anchor to the tensile strength `f_t` ("fix C"). Build with `0` to reproduce the pre-fix behavior for controlled A/B runs. |
-
-### Environment variables (latched per process)
-
-| Variable | Type | Default | Effect |
+| Field | Default | Replaces | Effect |
 |---|---|---|---|
-| `KOBATHE_ANCHOR_CAP_RATIO` | double | `1.0` | Scales the ceiling of the formation-anchor clamp to `ratio * f_t`. `1.0` is the calibrated fix; large values progressively restore the original octahedral overshoot (over-stiff envelope). |
-| `KOBATHE_CLOSURE_STIFF_FRAC` | double | `1.0` | Fraction of the elastic normal stiffness recovered when a crack closes. Values below 1 damp the reversal spike at the cost of a softer closed crack in compression. The loading branch is unchanged. |
-| `KOBATHE_VISCOUS_RATCHET_BETA` | double | `1.0` (clamped to `[0,1]`) | Duvaut–Lions viscous relaxation factor of the crack-strain ratchet. `1.0` reproduces the rate-independent original; smaller values smooth the C0 kinks that create reversal multi-equilibria. |
+| `multi_crack_angle` | `false` | macro `KOBATHE_MULTI_CRACK` | Enables the experimental fixed multi-directional crack model with an angular threshold (de Borst & Nauta 1985) instead of the forced-orthogonality crack system. |
+| `crack_angle_threshold_deg` | `30.0` | macro `KOBATHE_CRACK_ANGLE_DEG` | Angular threshold in degrees for opening a new non-orthogonal crack when `multi_crack_angle` is set. |
+| `anchor_ft` | `true` | macro `KOBATHE_ANCHOR_FT` | Clamps the continuity-bridge formation anchor to `anchor_cap_ratio * f_t` ("fix C"). `false` reproduces the pre-fix behavior for controlled A/B runs. |
+| `anchor_cap_ratio` | `1.0` | env `KOBATHE_ANCHOR_CAP_RATIO` | Ceiling of the formation-anchor clamp in units of `f_t`. `1.0` is the calibrated fix and large values progressively restore the original octahedral overshoot (over-stiff envelope). |
+| `closure_stiffness_fraction` | `1.0` | env `KOBATHE_CLOSURE_STIFF_FRAC` | Fraction of the elastic normal stiffness recovered when a crack closes. Values below 1 damp the reversal spike and soften the closed crack in compression. The loading branch is unchanged. |
+| `viscous_ratchet_beta` | `1.0` (clamped to `[0,1]`) | env `KOBATHE_VISCOUS_RATCHET_BETA` | Duvaut–Lions viscous relaxation factor of the crack-strain ratchet. `1.0` reproduces the rate-independent original and smaller values smooth the C0 kinks that create reversal multi-equilibria. |
+
+### Environment variables still honored by the drivers
+
+The three former material variables keep working for the executables whose
+drivers call `kobathe3d_options_from_environment()`
+(`src/validation/KoBathe3DEnvironmentOptions.hh`). Among them are the
+reduced RC-column continuum benchmark, the FE² column, table and L-shaped
+drivers, the RC beam drivers and `kobathe_single_gp_probe`. Executables that
+build the material through a library default (`SubModelSolver(fc)`,
+`SubModelEvolver`, the four-argument `NonlinearSubModelEvolver`
+constructor, the tests) always use the defaults.
+
+| Variable | Type | Default | Field |
+|---|---|---|---|
+| `KOBATHE_ANCHOR_CAP_RATIO` | double | `1.0` | `anchor_cap_ratio` |
+| `KOBATHE_CLOSURE_STIFF_FRAC` | double | `1.0` | `closure_stiffness_fraction` |
+| `KOBATHE_VISCOUS_RATCHET_BETA` | double | `1.0` (clamped to `[0,1]`) | `viscous_ratchet_beta` |
 
 ## Validation driver — `src/validation/ReducedRCColumnContinuumBaseline.cpp`
 

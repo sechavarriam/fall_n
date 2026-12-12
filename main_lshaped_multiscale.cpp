@@ -47,6 +47,7 @@
 // =============================================================================
 
 #include "header_files.hh"
+#include "src/validation/KoBathe3DEnvironmentOptions.hh"
 
 #include <Eigen/Dense>
 
@@ -569,8 +570,17 @@ int main(int argc, char* argv[]) {
     {
         auto& subs = coordinator.sub_models();
         for (auto& sub : subs) {
+            //  Same factories as the 4-argument constructor, with the
+            //  Ko-Bathe options the process environment asks for.
             nl_evolvers.emplace_back(
-                sub, COL_FPC, evol_sub_dir, EVOL_VTK_INTERVAL);
+                sub, COL_FPC,
+                make_default_submodel_concrete_factory(
+                    COL_FPC,
+                    NonlinearSubModelEvolver::default_local_length_scale_mm(sub),
+                    false,
+                    kobathe3d_options_from_environment()),
+                make_default_submodel_rebar_factory(),
+                evol_sub_dir, EVOL_VTK_INTERVAL);
             nl_evolvers.back().set_incremental_params(15, 6);
         }
     }

@@ -8,6 +8,7 @@
 // =============================================================================
 
 #include "../src/materials/constitutive_models/non_lineal/KoBatheConcrete3D.hh"
+#include "../src/validation/KoBathe3DEnvironmentOptions.hh"
 
 #include <cstdio>
 #include <cstdlib>
@@ -29,7 +30,8 @@ int main(int argc, char** argv)
         .smooth_closure = true,
     };
 
-    KoBatheConcrete3D mat{params, stab};
+    KoBatheConcrete3D mat{
+        params, stab, fall_n::kobathe3d_options_from_environment()};
 
     std::printf("# fc=30 tp_eff=%.4f ft=%.4f MPa  Ee=%.1f MPa\n",
                 params.tp, params.tp * params.fc, params.Ee);

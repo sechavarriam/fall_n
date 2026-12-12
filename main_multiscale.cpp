@@ -48,6 +48,7 @@
 #include <Eigen/Dense>
 
 #include "header_files.hh"
+#include "src/validation/KoBathe3DEnvironmentOptions.hh"
 
 using namespace fall_n;
 
@@ -260,7 +261,10 @@ static void part_a_single_element() {
               << spec.nz << " elements along axis\n\n";
 
     // ── 3. Solve continuum sub-model ─────────────────────────────────────────
-    SubModelSolver solver(30.0);  // f'c = 30 MPa
+    SubModelSolver solver(30.0,  // f'c = 30 MPa
+                          make_default_submodel_concrete_factory(
+                              30.0, 100.0, false,
+                              kobathe3d_options_from_environment()));
     auto& sub    = coord.sub_models()[0];
     auto  result = solver.solve(sub);
 
@@ -332,7 +336,10 @@ static void part_b_two_elements() {
     std::cout << "\n";
 
     // ── Solve and homogenize each sub-model ───────────────────────────────────
-    SubModelSolver solver(30.0);  // f'c = 30 MPa
+    SubModelSolver solver(30.0,  // f'c = 30 MPa
+                          make_default_submodel_concrete_factory(
+                              30.0, 100.0, false,
+                              kobathe3d_options_from_environment()));
 
     for (std::size_t i = 0; i < coord.sub_models().size(); ++i) {
         auto& sub    = coord.sub_models()[i];

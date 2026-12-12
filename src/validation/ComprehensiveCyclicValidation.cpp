@@ -18,6 +18,7 @@
 #include "src/validation/TableCyclicValidationSupport.hh"
 #include "src/validation/TableCyclicValidationSubmodelFactories.hh"
 #include "src/validation/CyclicMaterialDriver.hh"
+#include "src/validation/KoBathe3DEnvironmentOptions.hh"
 
 #include <array>
 #include <filesystem>
@@ -372,7 +373,10 @@ static std::vector<StepRecord> run_v2_continuum_impl(
     auto& domain = result.domain;
     auto& grid   = result.grid;
 
-    KoBatheConcrete3D concrete_impl{v2::COL_FPC};
+    KoBatheConcrete3D concrete_impl{
+        v2::COL_FPC,
+        KoBathe3DCrackStabilization::stabilized_default(),
+        kobathe3d_options_from_environment()};
     concrete_impl.set_consistent_tangent(true);
     InelasticMaterial<KoBatheConcrete3D> concrete_inst{std::move(concrete_impl)};
     Material<ThreeDimensionalMaterial> concrete_mat{concrete_inst,

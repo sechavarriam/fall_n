@@ -2,6 +2,7 @@
 
 #include "src/analysis/MultiscaleCoordinator.hh"
 #include "src/materials/SubmodelMaterialFactoryDefaults.hh"
+#include "src/validation/KoBathe3DEnvironmentOptions.hh"
 #include "src/validation/TableCyclicValidationSupport.hh"
 
 #include <algorithm>
@@ -21,7 +22,8 @@ make_table_submodel_concrete_factory(const MultiscaleSubModel& sub,
         0.06,
         0.0,
         KoBathe3DCrackStabilization::stabilized_default(),
-        cfg.submodel_use_consistent_material_tangent);
+        cfg.submodel_use_consistent_material_tangent,
+        kobathe3d_options_from_environment());
 }
 
 std::unique_ptr<RebarMaterialFactory>

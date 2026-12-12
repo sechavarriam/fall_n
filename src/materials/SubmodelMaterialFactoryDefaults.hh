@@ -34,6 +34,7 @@ class KoBatheConcreteMaterialFactory final : public ConcreteMaterialFactory {
     KoBathe3DCrackStabilization crack_stabilization_{};
     KoBathe3DMaterialTangentMode material_tangent_mode_{
         KoBathe3DMaterialTangentMode::FractureSecant};
+    KoBathe3DOptions options_{};
 
 public:
     explicit KoBatheConcreteMaterialFactory(
@@ -43,7 +44,8 @@ public:
         double tp_ratio = 0.0,
         KoBathe3DCrackStabilization crack_stabilization =
             KoBathe3DCrackStabilization::stabilized_default(),
-        bool use_consistent_tangent = false)
+        bool use_consistent_tangent = false,
+        KoBathe3DOptions options = {})
         : fc_{fc_MPa}
         , tp_ratio_{tp_ratio}
         , fracture_energy_Nmm_{fracture_energy_Nmm}
@@ -54,12 +56,13 @@ public:
                   ? KoBathe3DMaterialTangentMode::
                         AdaptiveCentralDifferenceWithSecantFallback
                   : KoBathe3DMaterialTangentMode::FractureSecant}
+        , options_{options}
     {}
 
     Material<ThreeDimensionalMaterial> create() const override
     {
         const KoBatheParameters params = parameters();
-        KoBatheConcrete3D concrete_impl{params, crack_stabilization_};
+        KoBatheConcrete3D concrete_impl{params, crack_stabilization_, options_};
         concrete_impl.set_material_tangent_mode(material_tangent_mode_);
         InelasticMaterial<KoBatheConcrete3D> mat_inst{
             std::move(concrete_impl)};
@@ -91,6 +94,10 @@ public:
     [[nodiscard]] KoBathe3DMaterialTangentMode material_tangent_mode() const noexcept
     {
         return material_tangent_mode_;
+    }
+    [[nodiscard]] const KoBathe3DOptions& options() const noexcept
+    {
+        return options_;
     }
     [[nodiscard]] KoBatheParameters parameters() const noexcept
     {
@@ -146,7 +153,8 @@ public:
 [[nodiscard]] inline std::unique_ptr<ConcreteMaterialFactory>
 make_default_submodel_concrete_factory(double fc_MPa,
                                        double lb_mm = 100.0,
-                                       bool use_consistent_tangent = false)
+                                       bool use_consistent_tangent = false,
+                                       KoBathe3DOptions options = {})
 {
     return std::make_unique<KoBatheConcreteMaterialFactory>(
         fc_MPa,
@@ -154,7 +162,8 @@ make_default_submodel_concrete_factory(double fc_MPa,
         0.06,
         0.0,
         KoBathe3DCrackStabilization::stabilized_default(),
-        use_consistent_tangent);
+        use_consistent_tangent,
+        options);
 }
 
 [[nodiscard]] inline std::unique_ptr<RebarMaterialFactory>

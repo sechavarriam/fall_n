@@ -2,23 +2,24 @@
 
 ## `KOBATHE_*` environment variables
 
-The Ko–Bathe concrete material and the reduced RC-column continuum validation
-driver read a family of `KOBATHE_*` switches: 3 compile-time macros and 94
-environment variables. Unset variables always fall back to the documented
-defaults, which reproduce the committed baseline behaviour bit for bit.
+The reduced RC-column continuum validation driver and the other campaign
+drivers read a family of 94 `KOBATHE_*` environment variables. Unset
+variables always fall back to the documented defaults, which reproduce the
+committed baseline behaviour bit for bit.
 
-Two kinds of knob exist and must not be confused:
-
-- **Compile-time macros** — passed as `-DNAME=value`; they change the
-  material law itself and require a rebuild.
-- **Environment variables** — read at runtime. The material-level ones are
-  latched per process on first use; changing them mid-run has no effect.
+The Ko–Bathe material law reads neither the environment nor build macros.
+Its switches are the fields of `KoBathe3DOptions`, passed to the
+`KoBatheConcrete3D` constructor. A build that still defines one of the
+former macros (`KOBATHE_MULTI_CRACK`, `KOBATHE_CRACK_ANGLE_DEG`,
+`KOBATHE_ANCHOR_FT`) stops with an `#error` naming the field that replaces
+it.
 
 :::{warning}
-The material-level variables (`KOBATHE_ANCHOR_CAP_RATIO`,
-`KOBATHE_CLOSURE_STIFF_FRAC`, `KOBATHE_VISCOUS_RATCHET_BETA`) alter physical
-results silently. Any executable that instantiates `KoBatheConcrete3D` is
-affected, including FE² submodels.
+The former material-level variables (`KOBATHE_ANCHOR_CAP_RATIO`,
+`KOBATHE_CLOSURE_STIFF_FRAC`, `KOBATHE_VISCOUS_RATCHET_BETA`) still alter
+physical results in the executables whose drivers pass
+`kobathe3d_options_from_environment()` to the material. Executables that
+rely on library defaults ignore them.
 :::
 
 The full reference table — name, type, default, effect and reading module —

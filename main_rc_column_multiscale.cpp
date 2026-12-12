@@ -35,6 +35,7 @@
 #include "header_files.hh"
 #include "src/materials/SubmodelMaterialFactoryDefaults.hh"
 #include "src/materials/constitutive_models/non_lineal/CyclicCrackBandConcrete3D.hh"
+#include "src/validation/KoBathe3DEnvironmentOptions.hh"
 #include "src/validation/ReducedRCColumnProtocolCsv.hh"
 #include "src/validation/ReducedRCColumnReferenceSpec.hh"
 #include "src/validation/ReducedRCColumnSolveControl.hh"
@@ -777,7 +778,8 @@ static int run_column_fe2(const CliOptions& opts)
                     std::make_unique<KoBatheConcreteMaterialFactory>(
                         COL_FPC, lb_mm, opts.local_gf_nmm, 0.0,
                         KoBathe3DCrackStabilization::stabilized_default(),
-                        false);
+                        false,
+                        fall_n::kobathe3d_options_from_environment());
             }
             nl_evolvers.emplace_back(
                 sub, COL_FPC, std::move(concrete_factory),

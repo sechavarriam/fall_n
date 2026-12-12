@@ -41,50 +41,87 @@
 
 
 // -----------------------------------------------------------------------------
-//  EXPERIMENTAL: fisura multi-direccional fija con UMBRAL ANGULAR
-//  (de Borst & Nauta, 1985) frente a la ortogonalidad forzada actual.
+//  Former build macros and environment variables
 //
-//  El modelo vigente congela crack_normals[] en la formacion y obliga a las
-//  fisuras 2 y 3 a ser ortogonales a la primera.  Cuando la direccion principal
-//  rota, ninguna fisura se alinea con ella y el material acumula traccion
-//  espuria (stress locking, Rots & Blaauwendraad 1989).
-//
-//  Apagado por defecto -> el build de produccion no cambia en absoluto.
-//  Compilar con -DKOBATHE_MULTI_CRACK=1 para activarlo.
-//  Umbral por defecto 30 deg (cos 30 = 0.866).
+//  Three compile-time macros and three environment variables used to change
+//  this law.  They are now fields of KoBathe3DOptions, passed to the
+//  constructor, and the library no longer reads the environment.  A build that
+//  still defines one of the old macros stops here and names the option that
+//  replaces it.  Drivers that want the old environment switches read them
+//  themselves and pass the options (src/validation/KoBathe3DEnvironmentOptions.hh).
 // -----------------------------------------------------------------------------
-#ifndef KOBATHE_MULTI_CRACK
-#define KOBATHE_MULTI_CRACK 0
+#if defined(KOBATHE_MULTI_CRACK)
+#error "KOBATHE_MULTI_CRACK was removed: set KoBathe3DOptions::multi_crack_angle"
 #endif
-#ifndef KOBATHE_CRACK_ANGLE_DEG
-#define KOBATHE_CRACK_ANGLE_DEG 30.0
+#if defined(KOBATHE_CRACK_ANGLE_DEG)
+#error "KOBATHE_CRACK_ANGLE_DEG was removed: set KoBathe3DOptions::crack_angle_threshold_deg"
 #endif
-inline constexpr bool kMultiCrackAngle = (KOBATHE_MULTI_CRACK != 0);
+#if defined(KOBATHE_ANCHOR_FT)
+#error "KOBATHE_ANCHOR_FT was removed: set KoBathe3DOptions::anchor_ft"
+#endif
 
-// Formation-anchor cap: clamp the continuity-bridge formation anchor to f_t.
-// ON by default.  -DKOBATHE_ANCHOR_FT=0 reproduces the previous behavior,
-// for a controlled A/B comparison.
-#ifndef KOBATHE_ANCHOR_FT
-#define KOBATHE_ANCHOR_FT 1
-#endif
-inline constexpr bool kAnchorFt = (KOBATHE_ANCHOR_FT != 0);
 
-// CALIBRACION runtime del ancla de formacion (controla la envolvente/capacidad).
-// KOBATHE_ANCHOR_CAP_RATIO escala el techo del clamp del ancla del puente de
-// continuidad: ratio=1.0 -> techo = f_t (arreglo C, sub-predice); ratio grande
-// -> el clamp deja de morder y se recupera el sobredisparo octaedrico original
-// (sobre-rigidiza).  Permite barrer la sobre-resistencia sin recompilar y ajustar
-// la capacidad flexural a la referencia estructural.
-inline double kobathe_anchor_cap_ratio() {
-    static const double r = []() {
-        const char* v = std::getenv("KOBATHE_ANCHOR_CAP_RATIO");
-        return (v != nullptr && v[0] != '\0') ? std::atof(v) : 1.0;
-    }();
-    return r;
+// =============================================================================
+//  KoBathe3DOptions — switches of the 3D law that used to be macros or
+//  environment variables
+// =============================================================================
+//
+//  Every default reproduces the previous default build run with the variables
+//  unset.  The struct is an aggregate, so a caller sets only what it changes:
+//      KoBatheConcrete3D c{params, stabilization, {.closure_stiffness_fraction = 0.6}};
+
+struct KoBathe3DOptions {
+    // EXPERIMENTAL fixed multi-directional cracking with an angular threshold
+    // (de Borst & Nauta 1985).  The default freezes crack_normals[] at
+    // formation and forces cracks 2 and 3 orthogonal to the first, so a
+    // rotating principal direction can lock spurious tension (Rots &
+    // Blaauwendraad 1989).  With this switch a new crack takes the actual
+    // principal normal when it deviates more than the threshold from every
+    // existing crack.  Was -DKOBATHE_MULTI_CRACK (default 0).
+    bool multi_crack_angle{false};
+
+    // Threshold in degrees for the switch above, read only when it is set.
+    // Was -DKOBATHE_CRACK_ANGLE_DEG (default 30.0).
+    double crack_angle_threshold_deg{30.0};
+
+    // Clamp the continuity-bridge formation anchor to anchor_cap_ratio * f_t
+    // ("fix C").  false keeps the unclamped anchor max(sigma_n, 0) for A/B
+    // runs.  Was -DKOBATHE_ANCHOR_FT (default 1).
+    bool anchor_ft{true};
+
+    // Ceiling of that clamp in units of f_t, read only when anchor_ft is set.
+    // 1.0 is the calibrated fix and large values restore the octahedral
+    // overshoot (over-stiff envelope).  Was KOBATHE_ANCHOR_CAP_RATIO.
+    double anchor_cap_ratio{1.0};
+
+    // Fraction of the elastic normal stiffness recovered when a crack closes.
+    // Values below 1 damp the reversal spike and soften the closed crack in
+    // compression.  The loading branch does not change.
+    // Was KOBATHE_CLOSURE_STIFF_FRAC.
+    double closure_stiffness_fraction{1.0};
+
+    // Duvaut-Lions relaxation factor of the crack-strain ratchet.  The
+    // constructor clamps it to [0, 1] as the environment reader did, and 1.0
+    // is the rate-independent law.  Was KOBATHE_VISCOUS_RATCHET_BETA.
+    double viscous_ratchet_beta{1.0};
+
+    [[nodiscard]] bool operator==(const KoBathe3DOptions&) const = default;
+};
+
+// cos(30 deg) as the default build had it.  GCC folded
+// std::cos(30.0 * 3.14159265358979323846 / 180.0) at compile time into the
+// correctly rounded cosine of that double, which is this literal
+// (0.8660254037844387).  The default keeps it so that it does not depend on
+// the run-time libm.  Other angles use std::cos at construction.
+inline constexpr double kKoBathe3DDefaultCrackAngleCos = 0x1.bb67ae8584cabp-1;
+
+[[nodiscard]] inline double kobathe3d_crack_angle_threshold_cos(double deg) noexcept
+{
+    if (deg == 30.0) {
+        return kKoBathe3DDefaultCrackAngleCos;
+    }
+    return std::cos(deg * 3.14159265358979323846 / 180.0);
 }
-
-inline const double kCosThetaThr =
-    std::cos(KOBATHE_CRACK_ANGLE_DEG * 3.14159265358979323846 / 180.0);
 
 
 // =============================================================================
@@ -277,6 +314,8 @@ private:
 
     KoBatheParameters params_;
     KoBathe3DCrackStabilization crack_stabilization_{};
+    KoBathe3DOptions options_{};
+    double crack_angle_threshold_cos_{kKoBathe3DDefaultCrackAngleCos};
     KoBatheState3D state_{};
     KoBathe3DMaterialTangentMode material_tangent_mode_{
         KoBathe3DMaterialTangentMode::FractureSecant};
@@ -301,6 +340,16 @@ private:
     static constexpr double TOL = 1.0e-12;
     static constexpr double SQ2 = 1.4142135623730951;
     static constexpr double SQ3 = 1.7320508075688772;
+
+    // The environment reader clamped the ratchet factor to [0, 1]; the
+    // option keeps that contract whatever the caller passes.
+    [[nodiscard]] static KoBathe3DOptions normalized_options_(
+        KoBathe3DOptions options) noexcept
+    {
+        options.viscous_ratchet_beta =
+            std::clamp(options.viscous_ratchet_beta, 0.0, 1.0);
+        return options;
+    }
 
     // =====================================================================
     //  Octahedral stress invariants — full 3D (Eqs. 2a–2b)
@@ -856,7 +905,8 @@ private:
                 alpha = 0.5
                       * (1.0 + std::tanh(st.crack_strain[ic] / delta));
             }
-            // EXPERIMENTAL (env-gated, default 1.0 = recuperación COMPLETA =
+            // EXPERIMENTAL (KoBathe3DOptions::closure_stiffness_fraction,
+            //  default 1.0 = recuperación COMPLETA =
             //  comportamiento del paper): acota la recuperación de rigidez normal
             //  al CERRAR la fisura.  En la reversa (alpha->0) la fisura recupera
             //  el C elástico completo de golpe, y el multi-equilibrio del
@@ -865,10 +915,8 @@ private:
             //  reversa más suave, a costa de una fisura cerrada algo más blanda
             //  en compresión.  Solo actúa al cerrar; la rama de carga (alpha=1 ->
             //  Enn_open) queda idéntica.
-            static const double closure_stiff_frac = [] {
-                const char* v = std::getenv("KOBATHE_CLOSURE_STIFF_FRAC");
-                return (v != nullptr && v[0] != '\0') ? std::atof(v) : 1.0;
-            }();
+            const double closure_stiff_frac =
+                options_.closure_stiffness_fraction;
             double Enn = (1.0 - alpha) * closure_stiff_frac * C_local(0, 0)
                        + alpha * Enn_open;
 
@@ -1104,18 +1152,11 @@ private:
             // transitoria resultante suaviza los quiebres C0 de la evolución
             // de fisura que generan los multi-equilibrios de reversa; en el
             // límite beta -> 1 (viscosidad nula) se recupera la respuesta
-            // rate-independiente.  Parametro material LATCHEADO por proceso
-            // (KOBATHE_VISCOUS_RATCHET_BETA), como los demas parametros de
-            // calibracion del CA.
+            // rate-independiente.  Parametro material de la instancia
+            // (KoBathe3DOptions::viscous_ratchet_beta, ya acotado a [0, 1]
+            // por el constructor).
             {
-                static const double viscous_beta = [] {
-                    const char* v =
-                        std::getenv("KOBATHE_VISCOUS_RATCHET_BETA");
-                    const double b = (v != nullptr && v[0] != '\0')
-                                         ? std::atof(v)
-                                         : 1.0;
-                    return std::clamp(b, 0.0, 1.0);
-                }();
+                const double viscous_beta = options_.viscous_ratchet_beta;
                 if (viscous_beta < 1.0) {
                     e_hat_new =
                         committed_crack_strain_max[ic]
@@ -1565,7 +1606,7 @@ struct EvalResult3D {
                     Vec3 normal = n1_dir.normalized();
                     bool form_crack = true;
 
-                    if constexpr (kMultiCrackAngle) {
+                    if (options_.multi_crack_angle) {
                         // Fisura multi-direccional fija (de Borst & Nauta):
                         // la fisura nueva nace con la normal REAL de la
                         // dirección principal, y solo si esta se desvía más de
@@ -1583,7 +1624,7 @@ struct EvalResult3D {
                             cos_max = std::max(
                                 cos_max,
                                 std::abs(normal.dot(st.crack_normals[k])));
-                        form_crack = (cos_max <= kCosThetaThr);
+                        form_crack = (cos_max <= crack_angle_threshold_cos_);
                     } else {
                         // Force orthogonality with existing cracks
                         if (st.num_cracks == 1) {
@@ -1620,12 +1661,12 @@ struct EvalResult3D {
                         // sostiene una sobre-resistencia que la envolvente
                         // nominal no tiene.  El clamp conserva el anclaje por
                         // debajo de f_t (formaciones multiaxiales) y recorta el
-                        // rebase.  Compilar con -DKOBATHE_ANCHOR_FT=0 para
-                        // reproducir el comportamiento previo (A/B controlado).
+                        // rebase.  KoBathe3DOptions::anchor_ft = false
+                        // reproduce el comportamiento previo (A/B controlado).
                         st.crack_ft_form[ic_new] =
-                            kAnchorFt
+                            options_.anchor_ft
                                 ? std::clamp(sig_n, 0.0,
-                                             kobathe_anchor_cap_ratio() *
+                                             options_.anchor_cap_ratio *
                                                  tension_softening().ft)
                                 : std::max(sig_n, 0.0);
                         st.crack_eps_form[ic_new] = std::max(eps_n, 0.0);
@@ -1792,6 +1833,11 @@ public:
     {
         return crack_stabilization_;
     }
+    /// Options as stored (viscous_ratchet_beta already clamped to [0, 1]).
+    [[nodiscard]] const KoBathe3DOptions& options() const noexcept
+    {
+        return options_;
+    }
 
     [[nodiscard]] double compressive_strength() const noexcept { return params_.fc; }
     [[nodiscard]] double young_modulus() const noexcept { return params_.Ee; }
@@ -1851,17 +1897,22 @@ public:
     explicit KoBatheConcrete3D(
         KoBatheParameters params,
         KoBathe3DCrackStabilization crack_stabilization =
-            KoBathe3DCrackStabilization::stabilized_default())
+            KoBathe3DCrackStabilization::stabilized_default(),
+        KoBathe3DOptions options = {})
         : params_(std::move(params))
         , crack_stabilization_(crack_stabilization)
+        , options_(normalized_options_(options))
+        , crack_angle_threshold_cos_(kobathe3d_crack_angle_threshold_cos(
+              options_.crack_angle_threshold_deg))
     {}
 
     explicit KoBatheConcrete3D(
         double fc_MPa,
         KoBathe3DCrackStabilization crack_stabilization =
-            KoBathe3DCrackStabilization::stabilized_default())
+            KoBathe3DCrackStabilization::stabilized_default(),
+        KoBathe3DOptions options = {})
         : KoBatheConcrete3D(
-            KoBatheParameters(fc_MPa), crack_stabilization) {}
+            KoBatheParameters(fc_MPa), crack_stabilization, options) {}
 
     KoBatheConcrete3D()
         : KoBatheConcrete3D(

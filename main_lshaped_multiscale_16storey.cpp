@@ -35,6 +35,7 @@
 #include "header_files.hh"
 #include "src/utils/PythonPlotter.hh"
 #include "src/materials/SubmodelMaterialFactoryDefaults.hh"
+#include "src/validation/KoBathe3DEnvironmentOptions.hh"
 #include "src/validation/ManagedXfemSubscaleEvolver.hh"
 #include "src/validation/ReducedRCMacroInferredXfemSitePolicy.hh"
 #include "src/validation/ReducedRCManagedXfemLocalModelAdapter.hh"
@@ -4911,7 +4912,8 @@ int main(int argc, char* argv[]) {
                 0.06,
                 0.0,
                 make_kobathe_crack_stabilization(),
-                false);
+                false,
+                fall_n::kobathe3d_options_from_environment());
           };
           auto make_kobathe_rebar_factory = [&]() {
             return make_default_submodel_rebar_factory(

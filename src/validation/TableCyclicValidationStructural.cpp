@@ -1,5 +1,6 @@
 #include "src/validation/TableCyclicValidationSupport.hh"
 #include "src/validation/ReducedRCColumnStructuralBaseline.hh"
+#include "src/validation/KoBathe3DEnvironmentOptions.hh"
 
 #include <array>
 #include <filesystem>
@@ -267,7 +268,10 @@ static std::vector<StepRecord> run_case2_impl(
     auto& domain = result.domain;
     auto& grid = result.grid;
 
-    KoBatheConcrete3D concrete_impl{COL_FPC};
+    KoBatheConcrete3D concrete_impl{
+        COL_FPC,
+        KoBathe3DCrackStabilization::stabilized_default(),
+        kobathe3d_options_from_environment()};
     concrete_impl.set_consistent_tangent(true);
     InelasticMaterial<KoBatheConcrete3D> concrete_inst{std::move(concrete_impl)};
     Material<ThreeDimensionalMaterial> concrete_mat{concrete_inst,
