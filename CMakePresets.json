@@ -42,6 +42,16 @@
             }
         },
         {
+            "name": "tooling",
+            "displayName": "Tooling (no precompiled header)",
+            "description": "Compile database without the GCC precompiled header, for clang-based tools",
+            "inherits": "release",
+            "binaryDir": "${sourceDir}/build-tooling",
+            "cacheVariables": {
+                "CMAKE_DISABLE_PRECOMPILE_HEADERS": "ON"
+            }
+        },
+        {
             "name": "relwithdebinfo",
             "displayName": "RelWithDebInfo (profiling)",
             "description": "Optimised build with debug info for profiling",
