@@ -1,0 +1,8 @@
+# LF in the repository and in every checkout, CRLF only for Windows scripts.
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Generated tables: collapsed in diffs on GitHub
+docs/history/commit-map.tsv linguist-generated=true

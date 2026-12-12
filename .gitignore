@@ -1,80 +1,54 @@
-# Ignore ALL files in ANY directory named build
-eigen/
-Eigen/
-build/
-build-*/
-build_stage*/
-scratchpad/
-unstructured_dft/
+# Build trees and CMake output
+/build/
+/build-*/
+/build_*/
+CMakeFiles/
+CMakeCache.txt
+CMakeUserPresets.json
+compile_commands.json
+.ninja_log
+.ninja_deps
+Testing/
+# docs/testing/ is documentation, not CTest output (core.ignorecase matches it on Windows)
+!docs/testing/
+!docs/testing/**
+*.exe
+*.obj
+*.o
+*.a
+*.dll
+*.so
+*.pdb
+
+# Editors and local tools
+.vscode/
+.idea/
 .cache/
 .venv/
 __pycache__/
 *.py[cod]
-*.pyo
-.vscode/
-tasks.json
-Makefile
-# el helper de build de la documentacion si se versiona
-!docs/Makefile
-
-# artefactos generados del sitio de documentacion (Sphinx + Doxygen)
-docs/_build/
-docs/_doxygen/
-output/
-CMakeFiles/
-CMakeCache.txt
-.ninja_log
-.ninja_deps
-Testing/
-# ...but the docs/testing/ tree is documentation, not CMake's CTest output
-# (core.ignorecase makes 'Testing/' match 'testing/' on Windows).
-!docs/testing/
-!docs/testing/**
-*.cmake
-*.tcl
-*.msh
-# fixture hermetico de los tests de validacion (generado una vez con
-# `gmsh validation_cube.geo -3 -order 2`; ver encabezado del .geo)
-!tests/validation_cube.msh
-# cache de preferencias de la GUI de Gmsh (contiene rutas absolutas locales)
-*.geo.opt
-*.exe
-tmp_*.log
-tmp_*.py
+scratchpad/
 *.tmp
 *.bak
-data/tmp/
-data/output/
-!data/output/.gitkeep
-data/output/cyclic_validation/tmp_*/
-data/output/cyclic_validation/reboot_*/
-data/output/cyclic_validation/*_smoke/
-data/output/cyclic_validation/*_dry_run/
+tmp_*
 
-# LaTeX / bibliography auxiliary files
-*.aux
-*.bbl
-*.bcf
-*.blg
-*.fdb_latexmk
-*.fls
-*.glg
-*.glo
-*.gls
-*.idx
-*.ilg
-*.ind
-*.lof
+# Documentation build
+docs/_build/
+docs/_doxygen/
+
+# Program output
+output/
+data/output/
+data/tmp/
+*.vtu
+*.vtm
+*.pvd
 *.log
-*.lot
-*.mw
-*.nlo
-*.nls
-*.out
-*.run.xml
-*.synctex.gz
-*.toc
-*.xdv
-nlsub_*_step_*.vtu
-input/
-data/input/box.msh
+
+# Meshes are generated from their .geo files, except the committed test fixture
+*.msh
+!tests/validation_cube.msh
+*.geo.opt
+
+# Recorded ground motions are never committed (licences differ per provider)
+data/input/earthquakes/
