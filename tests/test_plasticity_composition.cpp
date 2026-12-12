@@ -772,6 +772,26 @@ TEST_CASE("uniaxial J2 is a uniaxial-stress law") {
     }
 }
 
+TEST_CASE("a committed plastic step with shear is reproduced at its strain") {
+    using PlRel = J2PlasticityRelation<ThreeDimensionalMaterial>;
+    const PlRel rel{200000.0, 0.3, 250.0, 1000.0};
+
+    Strain<6> eps;
+    eps.set_strain((Eigen::Vector<double, 6>()
+                    << 4.0e-3, -1.5e-3, -1.0e-3, 1.0e-3, 0.0, 5.0e-4).finished());
+
+    PlRel::InternalVariablesT alpha{};
+    const auto trial = rel.compute_response(eps, alpha);
+    const Eigen::Vector<double, 6> sigma = trial.components();
+    rel.commit(alpha, eps);
+    const auto committed = rel.compute_response(eps, alpha);
+    const Eigen::Vector<double, 6> sigma_committed = committed.components();
+
+    // The total strain carries engineering shear, so the stored plastic
+    // strain must as well for the committed state to reproduce the stress.
+    CHECK((sigma_committed - sigma).norm() <= 1e-10 * sigma.norm());
+}
+
 TEST_CASE("a custom consistency residual changes the response") {
     using NewtonRel = PlasticityRelation<
         ThreeDimensionalMaterial,

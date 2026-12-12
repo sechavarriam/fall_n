@@ -297,18 +297,22 @@ private:
         }
     }
 
-    // Plastic strain per unit Δγ along the unit flow normal n̂.  In three
-    // dimensions it is n̂.  In uniaxial stress the axial component of the
-    // three-dimensional unit normal is √(2/3)·sign(σ), so the axial plastic
-    // strain grows by √(2/3)·Δγ, the equivalent plastic strain increment
-    // that the hardening law applies.
+    // Plastic strain per unit Δγ along the unit flow normal n̂, in the strain
+    // Voigt convention (engineering shear) of the total strain it is
+    // subtracted from.  In three dimensions n̂ holds tensor components, so
+    // its shear components are doubled.  In uniaxial stress the axial
+    // component of the three-dimensional unit normal is √(2/3)·sign(σ), so
+    // the axial plastic strain grows by √(2/3)·Δγ, the equivalent plastic
+    // strain increment that the hardening law applies.
     [[nodiscard]] static StrainVectorT plastic_flow(
         const StrainVectorT& flow_direction)
     {
         if constexpr (N == 1) {
             return std::sqrt(2.0 / 3.0) * flow_direction;
         } else {
-            return flow_direction;
+            StrainVectorT engineering = flow_direction;
+            engineering.template tail<3>() *= 2.0;
+            return engineering;
         }
     }
 
