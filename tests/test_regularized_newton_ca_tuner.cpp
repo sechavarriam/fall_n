@@ -1,18 +1,13 @@
-// =============================================================================
-//  test_regularized_newton_ca_tuner.cpp   (LIBS CORE)
+// Tests that the cultural algorithm tunes the Levenberg-Marquardt continuation config on a
+// problem where the default config stalls.
 //
-//  Phase P3 in isolation: the Cultural Algorithm (Phase M) tunes the
-//  Levenberg-Marquardt continuation config (Phase P1) on a problem where the
-//  DEFAULT config stalls.
-//
-//  The 1-DOF cubic R(u)=(u-1)(u-2)(u-4) from u0=3.5 stalls under the default LM:
-//  the Newton step overshoots root 4 to ~4.5, where the residual is larger, and
-//  the monotone-residual acceptance rejects it. More regularisation (a larger
-//  mu_max_frac) shrinks the step so it lands below 4.5 and the iteration accepts
-//  and converges. The CA searches the config box and must FIND such a config,
-//  demonstrating the meta-tuner end to end (genome = solver config, objective =
-//  a replay of one continuation step, fitness = -|R|).
-// =============================================================================
+// The 1-DOF cubic R(u)=(u-1)(u-2)(u-4) from u0=3.5 stalls under the default LM:
+// the Newton step overshoots root 4 to ~4.5, where the residual is larger, and
+// the monotone-residual acceptance rejects it. More regularisation (a larger
+// mu_max_frac) shrinks the step so it lands below 4.5 and the iteration accepts
+// and converges. The CA searches the config box and must find such a config
+// (genome = solver config, objective = a replay of one continuation step,
+// fitness = -|R|).
 
 #include "src/analysis/RegularizedNewtonContinuation.hh"
 #include "src/algorithms/optimization/BoundedSearchSpace.hh"
@@ -22,8 +17,9 @@
 
 #include <petsc.h>
 
+#include "doctest.h"
+
 #include <cmath>
-#include <cstdio>
 #include <span>
 #include <vector>
 
@@ -37,12 +33,6 @@ using fall_n::algorithms::cultural::NormativeKnowledge;
 using fall_n::algorithms::cultural::SituationalKnowledge;
 
 namespace {
-
-int g_failed = 0;
-void check(bool ok, const char* what) {
-    std::printf("  [%s] %s\n", ok ? " ok " : "FAIL", what);
-    if (!ok) ++g_failed;
-}
 
 double get1(Vec v) {
     const PetscScalar* a = nullptr;
@@ -108,18 +98,11 @@ double objective(std::span<const double> g) {
     return -residual_from_config(cfg, lm);   // maximise => minimise |R|
 }
 
-}  // namespace
+using Tuner =
+    CulturalAlgorithm<BoundedSearchSpace, NormativeKnowledge, SituationalKnowledge>;
 
-int main(int argc, char** argv) {
-    PetscInitialize(&argc, &argv, nullptr, nullptr);
-
-    // --- the default config stalls from u0 = 3.5 ----------------------------
-    const double r_default =
-        residual_from_config(RegularizedNewtonConfig{}, LevenbergMarquardt{});
-    std::printf("default config: |R|=%.4g  (stall => large)\n", r_default);
-    check(r_default > 1.0e-2, "default LM config stalls from u0=3.5");
-
-    // --- the Cultural Algorithm tunes a config that converges ---------------
+// One seeded tuning run over the config box.
+auto run_tuner() {
     BoundedSearchSpace space(
         std::vector<double>{-4.0, 1.5, 0.05, 0.02,  4.0},
         std::vector<double>{ 0.0, 10.0, 0.90, 2.00, 40.0});
@@ -129,31 +112,34 @@ int main(int argc, char** argv) {
     cfg.seed = 20260715;
     cfg.target_fitness = -1.0e-6;   // stop early once a converging config is found
 
-    CulturalAlgorithm<BoundedSearchSpace, NormativeKnowledge, SituationalKnowledge>
-        ca(space, cfg);
-    const auto result = ca.maximize(objective);
+    Tuner ca(space, cfg);
+    return ca.maximize(objective);
+}
+
+}  // namespace
+
+TEST_CASE("default LM config stalls from u0 = 3.5") {
+    const double r_default =
+        residual_from_config(RegularizedNewtonConfig{}, LevenbergMarquardt{});
+    CHECK(r_default > 1.0e-2);
+}
+
+TEST_CASE("cultural algorithm finds a config that converges from u0 = 3.5") {
+    const auto result = run_tuner();
 
     RegularizedNewtonConfig best_cfg; LevenbergMarquardt best_lm;
     decode(std::span<const double>(result.best.traits), best_cfg, best_lm);
-    std::printf("CA-tuned config: mu0=%.3g grow=%.2f drop=%.2f mu_max_frac=%.3f "
-                "stag=%d  best|R|=%.4g  gens=%zu\n",
-                best_lm.mu0, best_lm.grow, best_lm.drop, best_cfg.mu_max_frac,
-                best_cfg.stag_max, -result.best.fitness, result.generations);
+    INFO("mu0 = " << best_lm.mu0 << ", grow = " << best_lm.grow
+         << ", drop = " << best_lm.drop << ", mu_max_frac = " << best_cfg.mu_max_frac
+         << ", stag_max = " << best_cfg.stag_max << ", generations = " << result.generations);
 
-    check(-result.best.fitness < 1.0e-4,
-          "CA finds a config that converges from u0=3.5");
-    check(best_cfg.mu_max_frac > RegularizedNewtonConfig{}.mu_max_frac,
-          "the tuned config uses more regularisation than the default");
+    CHECK(-result.best.fitness < 1.0e-4);
+    // The tuned config uses more regularisation than the default.
+    CHECK(best_cfg.mu_max_frac > RegularizedNewtonConfig{}.mu_max_frac);
+}
 
-    // --- determinism --------------------------------------------------------
-    CulturalAlgorithm<BoundedSearchSpace, NormativeKnowledge, SituationalKnowledge>
-        ca2(space, cfg);
-    const auto result2 = ca2.maximize(objective);
-    check(result2.best.fitness == result.best.fitness,
-          "CA-tuner is deterministic under a fixed seed");
-
-    std::printf("%s (%d failure%s)\n", g_failed ? "TEST FAILED" : "TEST PASSED",
-                g_failed, g_failed == 1 ? "" : "s");
-    PetscFinalize();
-    return g_failed;
+TEST_CASE("cultural algorithm tuning is deterministic under a fixed seed") {
+    const auto result = run_tuner();
+    const auto result2 = run_tuner();
+    CHECK(result2.best.fitness == result.best.fitness);
 }
