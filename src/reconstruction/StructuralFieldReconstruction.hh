@@ -220,7 +220,8 @@ struct StructuralReductionPolicy<TimoshenkoBeamN<N, BeamPolicy, AsmPolicy>> {
         const auto xi = element.geometry().reference_integration_point(site.site_index);
         const Eigen::Vector3d offset_local{0.0, y, z};
         const auto theta = element.sample_rotation_vector_local(xi[0], u_loc);
-        const auto u_local = element.sample_centerline_translation_local(xi[0], u_loc)
+        const Eigen::Vector3d u_local =
+            element.sample_centerline_translation_local(xi[0], u_loc)
             + theta.cross(offset_local);
 
         out.reference_position = site.reference_position + to_global(R, offset_local);
@@ -264,7 +265,8 @@ struct StructuralReductionPolicy<TimoshenkoBeamN<N, BeamPolicy, AsmPolicy>> {
         const auto xi = element.geometry().reference_integration_point(site.site_index);
         const Eigen::Vector3d offset_local{0.0, fiber.y, fiber.z};
         const auto theta = element.sample_rotation_vector_local(xi[0], u_loc);
-        const auto u_local = element.sample_centerline_translation_local(xi[0], u_loc)
+        const Eigen::Vector3d u_local =
+            element.sample_centerline_translation_local(xi[0], u_loc)
             + theta.cross(offset_local);
 
         out.reference_position = site.reference_position + to_global(R, offset_local);
