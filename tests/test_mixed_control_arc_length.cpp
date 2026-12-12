@@ -1,27 +1,16 @@
+// Tests that the mixed-control arc-length continuation rejects steps whose observable jump is too large.
+
 #include "src/analysis/MixedControlArcLengthContinuation.hh"
 
 #include <petsc.h>
 
+#include "doctest.h"
+
 #include <algorithm>
 #include <cmath>
-#include <iostream>
 #include <vector>
 
 namespace {
-
-int passed = 0;
-int failed = 0;
-
-void check(bool condition, const char* message)
-{
-    if (condition) {
-        ++passed;
-        std::cout << "  PASS  " << message << "\n";
-    } else {
-        ++failed;
-        std::cout << "  FAIL  " << message << "\n";
-    }
-}
 
 struct FakeCheckpoint {
     double p{0.0};
@@ -29,6 +18,7 @@ struct FakeCheckpoint {
     double increment{0.0};
 };
 
+// A solver that converges for any increment up to 0.20 and stops above it.
 class FakeMixedControlSolver {
 public:
     using checkpoint_type = FakeCheckpoint;
@@ -95,12 +85,14 @@ private:
 
 static_assert(fall_n::CheckpointableSteppableSolver<FakeMixedControlSolver>);
 
-void mixed_arc_length_rejects_large_observable_jumps()
-{
+} // namespace
+
+TEST_CASE("mixed arc length rejects large observable jumps") {
     FakeMixedControlSolver solver;
     int accepted_callback_count = 0;
     std::vector<double> accepted_targets;
 
+    // The reaction slope grows fourfold past p = 0.48.
     auto sampler = [&]() {
         const double p = solver.current_time();
         const double snap_like_reaction =
@@ -136,26 +128,15 @@ void mixed_arc_length_rejects_large_observable_jumps()
                 accepted_targets.push_back(record.p_accepted);
             });
 
-    check(result.completed(),
-          "mixed-control observable arc continuation reaches the target");
-    check(result.accepted_steps == accepted_callback_count,
-          "accepted-step callback is called only for accepted steps");
-    check(result.rejected_arc_attempts > 0,
-          "large observable jumps are rejected even after solver convergence");
-    check(result.max_arc_length <= 0.12 * 1.20 + 1.0e-12,
-          "accepted records respect the declared mixed arc bound");
-    check(!accepted_targets.empty() &&
-              std::abs(accepted_targets.back() - 1.0) < 1.0e-12,
-          "last accepted target is the requested final control point");
-}
-
-} // namespace
-
-int main()
-{
-    std::cout << "=== MixedControlArcLengthContinuation Tests ===\n";
-    mixed_arc_length_rejects_large_observable_jumps();
-    std::cout << "\nSummary: " << passed << " passed, " << failed
-              << " failed.\n";
-    return failed == 0 ? 0 : 1;
+    // The continuation reaches the target.
+    CHECK(result.completed());
+    // The accepted-step callback runs only for accepted steps.
+    CHECK(result.accepted_steps == accepted_callback_count);
+    // Large observable jumps are rejected even though the solver converged.
+    CHECK(result.rejected_arc_attempts > 0);
+    // Accepted records respect the declared mixed arc bound.
+    CHECK(result.max_arc_length <= 0.12 * 1.20 + 1.0e-12);
+    // The last accepted target is the requested final control point.
+    CHECK((!accepted_targets.empty() &&
+           std::abs(accepted_targets.back() - 1.0) < 1.0e-12));
 }
