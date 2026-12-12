@@ -11,7 +11,8 @@
 //
 // The solve is NonlinearAnalysis::solve() on elastic materials: one Newton step with the
 // default direct LU profile. The prescribed values enter the residual through the imposed
-// solution; LinearAnalysis does not carry them to its right-hand side.
+// solution. tests/test_boundary_conditions.cpp runs the same kind of check through
+// LinearAnalysis.
 
 #include "header_files.hh"
 #include "src/elements/TrussElement.hh"

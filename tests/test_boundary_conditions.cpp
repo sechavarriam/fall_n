@@ -1,7 +1,9 @@
-// Tests for node selectors, per-DOF and selector-based constraints, and ModelState capture.
+// Tests for node selectors, per-DOF and selector-based constraints, non-zero prescribed
+// values in LinearAnalysis, and ModelState capture.
 //
 // The constraint, solve and capture cases read the Gmsh mesh
-// data/input/Beam_LagCell_Ord1_30x6x3.msh under the source directory.
+// data/input/Beam_LagCell_Ord1_30x6x3.msh under the source directory; the prescribed-field
+// case builds its own block with make_prismatic_domain.
 
 #include "header_files.hh"
 
@@ -11,7 +13,10 @@
 
 #include "doctest.h"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <string>
 #include <vector>
 
@@ -557,6 +562,88 @@ TEST_CASE("roller support deflects more than a clamped support") {
     // Both are positive.
     CHECK(max_u_clamped > 1e-12);
     CHECK(max_u_roller  > 1e-12);
+}
+
+// =============================================================================
+//  Non-zero prescribed values in a linear solve
+// =============================================================================
+
+TEST_CASE("LinearAnalysis reproduces a linear field prescribed on the whole boundary") {
+    // Hex8 block x in [-0.5, 0.5], y in [-0.4, 0.4], z in [0, 1.2], graded along z;
+    // 5 x 5 x 7 nodes, of which 3 x 3 x 5 are interior.
+    auto [D, grid] = fall_n::make_prismatic_domain(fall_n::PrismaticSpec{
+        .width = 1.0, .height = 0.8, .length = 1.2, .nx = 4, .ny = 4, .nz = 6,
+        .longitudinal_bias_power = 1.4});
+
+    ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+    Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
+    BeamModel M{D, mat};
+
+    // u(x) = a + G x. G is not symmetric, so the field adds a rigid rotation to a
+    // constant strain. The field lies in the Hex8 space, so the discrete solution
+    // equals it at every node, and no load other than the boundary values acts.
+    const std::array<double, 3> a{1.0e-3, -0.5e-3, 0.8e-3};
+    const std::array<std::array<double, 3>, 3> G{{{1.2e-3, -0.4e-3, 0.7e-3},
+                                                  {0.3e-3, -0.9e-3, 0.5e-3},
+                                                  {-0.6e-3, 0.2e-3, 1.1e-3}}};
+    const auto field = [&a, &G](const auto& node) {
+        std::array<double, 3> u = a;
+        for (std::size_t i = 0; i < 3; ++i) {
+            for (std::size_t j = 0; j < 3; ++j) u[i] += G[i][j] * node.coord(j);
+        }
+        return u;
+    };
+
+    std::vector<std::size_t> interior;
+    double u_scale = 0.0;
+    for (int iz = 0; iz < grid.nodes_z(); ++iz) {
+        for (int iy = 0; iy < grid.nodes_y(); ++iy) {
+            for (int ix = 0; ix < grid.nodes_x(); ++ix) {
+                const auto id = static_cast<std::size_t>(grid.node_id(ix, iy, iz));
+                const auto u = field(D.node(id));
+                for (const double c : u) u_scale = std::max(u_scale, std::abs(c));
+                const bool on_boundary = ix == 0 || iy == 0 || iz == 0 ||
+                                         ix == grid.nodes_x() - 1 ||
+                                         iy == grid.nodes_y() - 1 ||
+                                         iz == grid.nodes_z() - 1;
+                if (on_boundary) {
+                    M.constrain_node(id, u);
+                } else {
+                    interior.push_back(id);
+                }
+            }
+        }
+    }
+    REQUIRE(interior.size() == 45);
+    M.setup();
+
+    // No PETSc option is set in this file, so the solver runs with its defaults. The
+    // bound below needs a direct solve: an iterative solve stopped at a relative
+    // residual of 1e-5 does not meet it.
+    fall_n::LinearAnalysis<ThreeDimensionalMaterial> solver{&M};
+    solver.solve();
+
+    double worst = 0.0;
+    std::size_t worst_node = 0;
+    const PetscScalar* uh = nullptr;
+    VecGetArrayRead(M.state_vector(), &uh);
+    for (const std::size_t id : interior) {
+        const auto& node = D.node(id);
+        const auto u = field(node);
+        const auto dofs = node.dof_index();
+        for (std::size_t c = 0; c < 3; ++c) {
+            const double err = std::abs(static_cast<double>(uh[dofs[c]]) - u[c]);
+            if (!(err <= worst)) {
+                worst = err;
+                worst_node = id;
+            }
+        }
+    }
+    VecRestoreArrayRead(M.state_vector(), &uh);
+
+    INFO("largest interior error " << worst << " at node " << worst_node
+         << ", field scale " << u_scale);
+    CHECK(worst <= 1.0e-10 * u_scale);
 }
 
 // =============================================================================

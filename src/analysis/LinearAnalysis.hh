@@ -9,12 +9,28 @@
 #include "../petsc/PetscRaii.hh"
 #include "../utils/Benchmark.hh"
 #include "AnalysisRouteAudit.hh"
+#include "NonlinearSolvePolicy.hh"
 
 // =============================================================================
 //  LinearAnalysis — PETSc KSP-driven linear static solver
 // =============================================================================
 //
 //  Solves the linear system  K u = f  using PETSc's KSP interface.
+//
+//  Prescribed values. The PetscSection removes constrained DOFs from the
+//  global vector, so the unknowns are the free DOFs u_f and the solve is
+//
+//      K_ff u_f = f_f - K_fc u_c .
+//
+//  The term K_fc u_c is formed as NonlinearAnalysis forms its residual at
+//  u = 0: the element internal forces of the local imposed field, scattered
+//  to the free DOFs. For the linear elements this analysis targets, the
+//  internal force of a field is K_e times that field. The committed state is
+//  u_f plus the imposed field.
+//
+//  Linear solver. The KSP starts from the direct LU of the canonical
+//  nonlinear solve profile; the PETSc options database (-ksp_type, -pc_type,
+//  tolerances) still overrides it.
 //
 //  Template parameters mirror NonlinearAnalysis for consistency:
 //    - MaterialPolicy   : material model (dim, StrainT, StressT)
@@ -72,12 +88,54 @@ public:
         FALL_N_PETSC_CHECK(MatZeroEntries(K.get()));
     }
 
+    // F = f_ext - f_int(u_D) on the free DOFs, u_D being the imposed field.
     void set_RHS(){
-        FALL_N_PETSC_CHECK(DMLocalToGlobal(model_->get_plex(), model_->force_vector(), ADD_VALUES, F.get()));
+        DM dm = model_->get_plex();
+        FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, model_->force_vector(), ADD_VALUES, F.get()));
+
+        if (!has_imposed_values()) return;
+
+        // Same assembly as the nonlinear residual at U = 0, where the local
+        // field is the imposed one: element internal forces into a local
+        // vector, then a scatter that keeps only the free DOFs.
+        Vec f_int_local;
+        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &f_int_local));
+        FALL_N_PETSC_CHECK(VecSet(f_int_local, 0.0));
+        for (auto& element : model_->elements()) {
+            element.compute_internal_forces(model_->imposed_solution(), f_int_local);
+        }
+
+        Vec f_int;
+        FALL_N_PETSC_CHECK(DMGetGlobalVector(dm, &f_int));
+        FALL_N_PETSC_CHECK(VecSet(f_int, 0.0));
+        FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, f_int_local, ADD_VALUES, f_int));
+        FALL_N_PETSC_CHECK(VecAXPY(F.get(), -1.0, f_int));
+
+        FALL_N_PETSC_CHECK(DMRestoreGlobalVector(dm, &f_int));
+        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &f_int_local));
+    }
+
+    // True when any rank holds a non-zero imposed value. The reduction keeps
+    // every rank on the same branch of set_RHS(), whose scatter is collective.
+    // Without imposed values the right-hand side is the nodal load alone.
+    [[nodiscard]] bool has_imposed_values(){
+        PetscReal local_max = 0.0;
+        FALL_N_PETSC_CHECK(VecNorm(model_->imposed_solution(), NORM_INFINITY, &local_max));
+        const PetscReal local_range[2] = {local_max, local_max};
+        PetscReal global_range[2] = {0.0, 0.0};
+        FALL_N_PETSC_CHECK(PetscGlobalMinMaxReal(
+            PetscObjectComm(reinterpret_cast<PetscObject>(model_->get_plex())),
+            local_range, global_range));
+        return global_range[1] > 0.0;
     }
 
     void setup_solver(){
         FALL_N_PETSC_CHECK(KSPSetDM(solver_.get(), model_->get_plex()));
+        // Direct LU by default, the linear part of the canonical nonlinear
+        // solve profile. KSPSetFromOptions comes after it, so -ksp_type,
+        // -pc_type and the tolerances in the options database still win.
+        fall_n::apply_linear_solver_profile(
+            solver_.get(), fall_n::canonical_default_nonlinear_solve_profiles().front());
         FALL_N_PETSC_CHECK(KSPSetFromOptions(solver_.get()));
         FALL_N_PETSC_CHECK(petsc::disable_dm_activity_for_manual_linear_solve(solver_.get()));
     }

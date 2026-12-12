@@ -171,9 +171,7 @@ domain.create_boundary_from_plane("Pull", 0, 1.0);   // find faces on x = 1
 model.apply_surface_traction("Pull", 0.02, 0.0, 0.0); // traction, force/area
 ```
 
-::: warning
-Imposed *non-zero* displacements are declared the same way (`constrain_dof(node, dof, value)` before `setup()`), but `LinearAnalysis` does not carry the coupling term from constrained to free DOFs. For non-homogeneous Dirichlet data, run `NonlinearAnalysis` with a single step instead — this is documented at `fill_imposed_solution()` in `src/model/Model.hh`.
-:::
+Imposed *non-zero* displacements are declared the same way (`constrain_dof(node, dof, value)` before `setup()`). `LinearAnalysis` moves their coupling to the free DOFs into the right-hand side, so a non-homogeneous Dirichlet problem needs no other solver.
 
 ## Step 6 — Solve and read displacements
 
@@ -182,7 +180,7 @@ fall_n::LinearAnalysis<ThreeDimensionalMaterial> analysis{&model};
 analysis.solve();
 ```
 
-`LinearAnalysis` assembles $K$ from the elements (`model.inject_K`), builds the global RHS from the nodal force vector, solves $K\mathbf{u} = \mathbf{f}$ with a PETSc `KSP` configured from the options database (hence the LU options in Step 0), and commits the solution back into the model's state vector. Its template parameters mirror `Model`'s, and the defaults match the model we built.
+`LinearAnalysis` assembles $K$ from the elements (`model.inject_K`), builds the global RHS from the nodal force vector and the imposed displacements, solves $K\mathbf{u} = \mathbf{f}$ with a PETSc `KSP` that defaults to a direct LU factorization (the options in Step 0 state it explicitly, and any `-ksp_type` or `-pc_type` in the options database overrides it), and commits the solution back into the model's state vector. Its template parameters mirror `Model`'s, and the defaults match the model we built.
 
 Displacements come back through each node's DOF indices,
 

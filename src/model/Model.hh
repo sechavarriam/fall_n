@@ -273,10 +273,9 @@ public:
     //  For non-zero Dirichlet (imposed displacements), the values are
     //  placed in the correct local DOF slots.
     //
-    //  NOTE: Non-zero Dirichlet works correctly with NonlinearAnalysis
-    //  and DynamicAnalysis (internal forces recomputed with full u).
-    //  LinearAnalysis does NOT account for K_fc coupling — use
-    //  NonlinearAnalysis with a single step for non-zero Dirichlet.
+    //  NonlinearAnalysis and DynamicAnalysis evaluate internal forces with
+    //  the full u, imposed values included. LinearAnalysis moves the
+    //  coupling K_fc u_c to its right-hand side.
 
     void fill_imposed_solution(){
         bool has_nonzero = false;
