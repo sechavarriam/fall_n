@@ -49,6 +49,9 @@ import pathlib
 import re
 import sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from check import CPP_KEYWORDS  # noqa: E402
+
 NAMESPACE_KINDS = {"type", "concept", "alias", "enum", "function", "constant", "macro",
                    "namespace"}
 MEMBER_KINDS = {"member", "enumerator"}
@@ -124,9 +127,10 @@ def tokenize(text: str) -> list[Tok]:
 
 @dataclasses.dataclass
 class Frame:
-    kind: str                     # ns | class | block
+    kind: str                     # ns | class | method | block
     name: str = ""                # namespace path piece or class name
     usings: list = dataclasses.field(default_factory=list)
+    aliases: dict = dataclasses.field(default_factory=dict)   # namespace aliases
 
 
 def code_tokens(toks):
@@ -136,13 +140,14 @@ def code_tokens(toks):
 
 class Site:
     __slots__ = ("index", "ns", "classes", "usings", "qual_start", "qualifiers", "leading",
-                 "member_access", "declares")
+                 "member_access", "declares", "aliases")
 
     def __init__(self, index, ns, classes, usings, qual_start, qualifiers, leading, member,
                  declares):
         self.index, self.ns, self.classes, self.usings = index, ns, classes, usings
         self.qual_start, self.qualifiers, self.leading = qual_start, qualifiers, leading
         self.member_access, self.declares = member, declares
+        self.aliases = {}
 
 
 def preprocessor_lines(text: str) -> set[int]:
@@ -162,6 +167,7 @@ def walk(toks, wanted: set[str], pp_lines: set[int]):
     code = code_tokens(toks)
     frames: list[Frame] = []
     file_usings: list[str] = []
+    file_aliases: dict[str, str] = {}
     pending: Frame | None = None
     stmt_start = 0
     for pos, i in enumerate(code):
@@ -171,7 +177,14 @@ def walk(toks, wanted: set[str], pp_lines: set[int]):
         prev = toks[code[pos - 1]].text if pos else ""
         nxt = toks[code[pos + 1]].text if pos + 1 < len(code) else ""
         if t.line not in pp_lines:
-            if t.text == "namespace" and nxt != "=" and pos + 1 < len(code):
+            if t.text == "namespace" and pos + 2 < len(code) and toks[code[pos + 2]].text == "=":
+                k, names = pos + 3, []
+                while k < len(code) and toks[code[k]].text != ";":
+                    if toks[code[k]].kind == "id":
+                        names.append(toks[code[k]].text)
+                    k += 1
+                (frames[-1].aliases if frames else file_aliases)[nxt] = "::".join(names)
+            elif t.text == "namespace" and nxt != "=" and pos + 1 < len(code):
                 names, k = [], pos + 1
                 while k < len(code) and toks[code[k]].text not in ("{", ";", "="):
                     if toks[code[k]].kind == "id" and toks[code[k]].text != "inline":
@@ -222,22 +235,32 @@ def walk(toks, wanted: set[str], pp_lines: set[int]):
             continue
         # qualifier chain A::B::name, possibly with a leading ::
         qualifiers, k = [], pos
-        while k >= 2 and toks[code[k - 1]].text == "::" and toks[code[k - 2]].kind == "id":
+        while k >= 2 and toks[code[k - 1]].text == "::" and toks[code[k - 2]].kind == "id" \
+                and toks[code[k - 2]].text not in CPP_KEYWORDS:
             qualifiers.insert(0, toks[code[k - 2]].text)
             k -= 2
         leading = k >= 1 and toks[code[k - 1]].text == "::"
         if leading:
             k -= 1
-        member = prev in (".", "->") or (prev == "template" and pos >= 2 and
-                                         toks[code[pos - 2]].text in (".", "->"))
+        member = prev == "." or (prev == "template" and pos >= 2 and
+                                  toks[code[pos - 2]].text in (".", "->"))
+        if prev == "->" and not qualifiers:
+            # `x->name` is member access; `) -> Type {` and `{ e } -> Concept` are types
+            before = toks[code[pos - 2]].text if pos >= 2 else ""
+            member = before != "}" and nxt not in ("{", "requires", "noexcept", ";", "=")
         ns = "::".join(f.name for f in frames if f.kind == "ns" and f.name)
         classes = [f.name for f in frames if f.kind in ("class", "method")]
         usings = list(file_usings) + [u for f in frames for u in f.usings]
+        aliases = dict(file_aliases)
+        for f in frames:
+            aliases.update(f.aliases)
         declares = not qualifiers and (
             prev in ("class", "struct", "union", "enum", "concept", "namespace")
             or (prev == "using" and nxt == "=")
             or (prev in ("class", "struct") and pos >= 2 and toks[code[pos - 2]].text == "enum"))
-        yield Site(i, ns, classes, usings, code[k], qualifiers, leading, member, declares)
+        site = Site(i, ns, classes, usings, code[k], qualifiers, leading, member, declares)
+        site.aliases = aliases
+        yield site
 
 
 # --- spelling --------------------------------------------------------------------------
@@ -273,8 +296,13 @@ def resolve(rows: list[Row], site: Site):
     if site.member_access:
         return None
     if site.qualifiers:
-        chain = "::".join(site.qualifiers)
-        if site.leading:
+        quals = list(site.qualifiers)
+        absolute = site.leading
+        if quals[0] in site.aliases:
+            quals = site.aliases[quals[0]].split("::") + quals[1:]
+            absolute = True                  # an alias names a full namespace path
+        chain = "::".join(quals)
+        if absolute:
             cands = [r for r in rows if r.scope == chain]
         else:
             parts = site.ns.split("::") if site.ns else []
@@ -499,6 +527,7 @@ def main(argv=None) -> int:
             forced[(p["path"], int(p["line"]), p["old"])] = p["new"]
 
     # --- substitution ---
+    renamed_members = {r.old for r in rows if r.kind in MEMBER_KINDS and r.old != r.new_leaf}
     changed, ambiguous, per_row = {}, [], collections.Counter()
     post_errors = []
     for f in files:
@@ -511,16 +540,11 @@ def main(argv=None) -> int:
         post_errors += errs
         if new_text != text:
             changed[f] = new_text
-
-    # requires-expressions still name declared members
-    if changed:
-        new_decls = set(decl_names)
-        for r in rows:
-            new_decls.add(r.new_leaf)
-        for f, text in changed.items():
-            for name in requires_members(text) - new_decls:
-                post_errors.append(f"{f.relative_to(root).as_posix()}: requires-expression "
-                                   f"names {name}, which nothing declares")
+        # a requires-expression that still names a member this batch renames would now
+        # test a member that no longer exists, and its branch would flip without an error
+        for name in sorted(requires_members(new_text) & renamed_members):
+            post_errors.append(f"{rel}: requires-expression still names {name}, which this "
+                               f"batch renames; check that branch")
 
     print(f"batch {args.batch}: rows {len(rows)}  files changed {len(changed)}  "
           f"sites renamed {sum(per_row.values())}  ambiguous sites {len(ambiguous)}")

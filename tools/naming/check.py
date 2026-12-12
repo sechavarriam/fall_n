@@ -212,6 +212,19 @@ class Scanner:
                 kind = "member_alias" if top == "class" else "alias"
                 self.decls.append((kind, nxt, line, self.scope_name(frames)))
 
+            if tok == "{" and not pending and self.brace_init(stmt):
+                # `Type name{...}`: a variable or field with a brace initializer, not a
+                # scope. Record it and skip the initializer.
+                self.statement(stmt + [("=", line)], frames)
+                depth = 0
+                while i < n:
+                    depth += {"{": 1, "}": -1}.get(t[i][0], 0)
+                    if depth == 0:
+                        break
+                    i += 1
+                stmt = []
+                i += 1
+                continue
             if tok == "{":
                 frames.append(pending or ("block", ""))
                 if not pending and top in ("ns", "class"):
@@ -231,6 +244,27 @@ class Scanner:
 
         for name, line in self.macros:
             self.decls.append(("macro", name, line, "(preprocessor)"))
+
+    NOT_DECLARATOR = {"else", "do", "try", "const", "noexcept", "override", "final",
+                      "mutable", "return", "requires", "constexpr", "consteval"}
+
+    @classmethod
+    def brace_init(cls, stmt) -> bool:
+        """True when the statement before a '{' reads `Type name`, so the brace is an
+        initializer and not a body or a scope."""
+        toks = [s[0] for s in stmt]
+        if len(toks) < 2 or "(" in toks or "=" in toks or ":" in toks:
+            return False
+        name, prev = toks[-1], toks[-2]
+        if not re.match(r"[A-Za-z_]\w*$", name) or name in CPP_KEYWORDS \
+                or name in cls.NOT_DECLARATOR:
+            return False
+        if toks[0] in ("namespace", "enum", "class", "struct", "union", "extern", "template",
+                       "throw", "return", "co_return", "co_yield", "case", "new", "delete",
+                       "using", "typedef", "friend", "static_assert"):
+            return False
+        return bool(re.match(r"[A-Za-z_]\w*$", prev)) and prev not in cls.NOT_DECLARATOR \
+            or prev in (">", "*", "&", "::")
 
     def type_name(self, j):
         t, n = self.toks, len(self.toks)
