@@ -430,7 +430,6 @@ using MindlinShellMaterial = ElasticMaterial<MindlinShellSection>;
 // =============================================================================
 
 using J2PlasticMaterial3D  = InelasticMaterial<J2PlasticityRelation<ThreeDimensionalMaterial>>;
-using J2PlasticMaterial2D  = InelasticMaterial<J2PlasticityRelation<PlaneMaterial>>;
 using J2PlasticMaterial1D  = InelasticMaterial<J2PlasticityRelation<UniaxialMaterial>>;
 
 

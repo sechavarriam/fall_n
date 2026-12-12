@@ -103,7 +103,9 @@ struct StandardConsistencyResidual {
 //  StandardConsistencyJacobian
 // =============================================================================
 //
-//  Closed-form derivative used by the existing J2 radial return family.
+//  Closed-form derivative used by the existing J2 radial return family,
+//  r'(Δγ) = −consistency_modulus(H), the slope the relation reports for its
+//  constitutive space.
 //
 //  This is the fast default for the current associated isotropic path.  More
 //  general models can swap it for a different analytic linearization or for a
@@ -123,8 +125,7 @@ struct StandardConsistencyJacobian {
     {
         const auto alpha_new =
             relation.evolve_internal_variables(alpha, delta_gamma, flow_direction);
-        return -std::sqrt(2.0 / 3.0) *
-               (3.0 * relation.shear_modulus() + relation.hardening_modulus(alpha_new));
+        return -relation.consistency_modulus(relation.hardening_modulus(alpha_new));
     }
 };
 

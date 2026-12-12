@@ -642,11 +642,6 @@ TEST_CASE("plasticity building blocks satisfy their concepts") {
         DummyLocalRelation,
         AffineTwoEquationProblem::ContextT>);
 
-    using J2_2D = PlasticityRelation<
-        PlaneMaterial, VonMises, LinearIsotropicHardening, AssociatedFlow>;
-    static_assert(ConstitutiveRelation<J2_2D>);
-    static_assert(InelasticConstitutiveRelation<J2_2D>);
-
     using J2_1D = PlasticityRelation<
         UniaxialMaterial, VonMises, LinearIsotropicHardening, AssociatedFlow>;
     static_assert(ConstitutiveRelation<J2_1D>);
@@ -725,6 +720,56 @@ TEST_CASE("Newton consistency algorithms match the standard radial return") {
     CHECK(tangent_err < 1e-8);
     CHECK(tangent_fd_err < 1e-6);
     CHECK(tangent_generic_err < 1e-8);
+}
+
+TEST_CASE("uniaxial J2 is a uniaxial-stress law") {
+    using RadialRel = J2PlasticityRelation<UniaxialMaterial>;
+    using NewtonRel = PlasticityRelation<
+        UniaxialMaterial,
+        VonMises,
+        LinearIsotropicHardening,
+        AssociatedFlow,
+        StandardYieldFunction,
+        NewtonConsistencyReturnAlgorithm<>>;
+
+    constexpr double E = 200000.0;
+    constexpr double sigma_y = 250.0;
+    constexpr double H = 20000.0;
+    constexpr double eps_y = sigma_y / E;
+    constexpr double E_t = E * H / (E + H);
+
+    // Poisson's ratio does not enter, since the lateral strains are free.
+    const RadialRel radial{E, 0.3, sigma_y, H};
+    const NewtonRel newton{E, 0.3, sigma_y, H};
+    CHECK(radial.elastic_tangent()(0, 0) == E);
+
+    for (const double sign : {1.0, -1.0}) {
+        Strain<1> eps;
+        eps.set_components(sign * 3.0 * eps_y);
+
+        RadialRel::InternalVariablesT alpha{};
+        const NewtonRel::InternalVariablesT virgin{};
+        const double sigma = radial.compute_response(eps, alpha).components();
+        const double sigma_newton =
+            newton.compute_response(eps, virgin).components();
+
+        // Bilinear response from the virgin state, the same for both returns.
+        const double expected = sign * (sigma_y + E_t * 2.0 * eps_y);
+        CHECK(sigma == doctest::Approx(expected).epsilon(1e-12));
+        CHECK(sigma_newton == doctest::Approx(expected).epsilon(1e-12));
+
+        // The returned stress lies on the updated yield surface, and the
+        // axial plastic strain equals the equivalent plastic strain.
+        radial.commit(alpha, eps);
+        CHECK(std::abs(sigma) ==
+              doctest::Approx(radial.current_yield_stress(alpha)).epsilon(1e-12));
+        CHECK(sign * alpha.plastic_strain[0] ==
+              doctest::Approx(alpha.eps_bar_p()).epsilon(1e-12));
+
+        // The committed strain is reproduced elastically.
+        CHECK(radial.compute_response(eps, alpha).components() ==
+              doctest::Approx(sigma).epsilon(1e-12));
+    }
 }
 
 TEST_CASE("a custom consistency residual changes the response") {

@@ -27,7 +27,7 @@
 //  Generic rate-independent plasticity model composed from four orthogonal
 //  building blocks:
 //
-//    Policy     — MaterialPolicy (ThreeDimensionalMaterial, PlaneMaterial, ...)
+//    Policy     — MaterialPolicy (ThreeDimensionalMaterial or UniaxialMaterial)
 //    YieldF     — Yield criterion (VonMises, DruckerPrager, ...)
 //    Hardening  — Hardening law (LinearIsotropicHardening, Voce, ...)
 //    Flow       — Flow rule (AssociatedFlow, NonAssociatedFlow<G>, ...)
@@ -36,6 +36,18 @@
 //                 its derivative (through ReturnAlgorithm when needed)
 //    ReturnAlg  — Local return / integration algorithm (default:
 //                 StandardRadialReturnAlgorithm)
+//
+//  ─── Constitutive spaces ────────────────────────────────────────────────
+//
+//    ThreeDimensionalMaterial (N = 6) carries the full stress and strain.
+//    UniaxialMaterial (N = 1) is uniaxial stress.  The axial stiffness is E,
+//    the equivalent stress is |σ| and the axial plastic strain grows by
+//    √(2/3)·Δγ·sign(σ), the increment of the equivalent plastic strain.
+//
+//    Plane spaces are rejected at compile time.  Plane strain needs the
+//    out-of-plane stress, which three Voigt components do not carry, and
+//    plane stress needs a return whose flow direction changes during the
+//    correction, which the radial return does not provide.
 //
 //  ─── Composability ──────────────────────────────────────────────────────
 //
@@ -116,9 +128,12 @@ template <
 class PlasticityRelation {
 
     static_assert(MaterialPolicy::StrainT::num_components == 6 ||
-                  MaterialPolicy::StrainT::num_components == 3 ||
                   MaterialPolicy::StrainT::num_components == 1,
-                  "PlasticityRelation requires N = 1, 3, or 6 Voigt components");
+                  "PlasticityRelation supports the three-dimensional space "
+                  "(6 Voigt components) and uniaxial stress (1 component). "
+                  "Plane strain needs the out-of-plane stress and plane "
+                  "stress a non-radial return, and three Voigt components "
+                  "carry neither.");
 
 public:
     // ─── Policy alias ────────────────────────────────────────────────────
@@ -185,9 +200,7 @@ private:
         if constexpr (N == 6) {
             for (int i = 0; i < 3; ++i) I(i, i) = 1.0;
             for (int i = 3; i < 6; ++i) I(i, i) = 0.5;
-        } else if constexpr (N == 3) {
-            I(0, 0) = 1.0; I(1, 1) = 1.0; I(2, 2) = 0.5;
-        } else if constexpr (N == 1) {
+        } else {
             I(0, 0) = 1.0;
         }
         return I;
@@ -200,10 +213,7 @@ private:
             for (int i = 0; i < 3; ++i)
                 for (int j = 0; j < 3; ++j)
                     IxI(i, j) = 1.0;
-        } else if constexpr (N == 3) {
-            IxI(0, 0) = 1.0; IxI(0, 1) = 1.0;
-            IxI(1, 0) = 1.0; IxI(1, 1) = 1.0;
-        } else if constexpr (N == 1) {
+        } else {
             IxI(0, 0) = 1.0;
         }
         return IxI;
@@ -215,7 +225,13 @@ private:
     }
 
     void build_elastic_tangent() {
-        Ce_ = 2.0 * G_ * I_sym() + lambda_ * I_otimes_I();
+        if constexpr (N == 1) {
+            // Uniaxial stress leaves the lateral strains free, so the axial
+            // stiffness is E and not λ + 2G.
+            Ce_(0, 0) = E_;
+        } else {
+            Ce_ = 2.0 * G_ * I_sym() + lambda_ * I_otimes_I();
+        }
     }
 
     [[nodiscard]] static Eigen::Vector<double, N> kinematic_components(
@@ -252,11 +268,9 @@ private:
         if constexpr (N == 6) {
             double p = (sigma[0] + sigma[1] + sigma[2]) / 3.0;
             s[0] -= p; s[1] -= p; s[2] -= p;
-        } else if constexpr (N == 3) {
-            double p = (sigma[0] + sigma[1]) / 3.0;
-            s[0] -= p; s[1] -= p;
         }
-        // N == 1: uniaxial — keep as-is
+        // N == 1 (uniaxial stress) keeps the axial stress, whose absolute
+        // value VonMises takes as the equivalent stress.
         return s;
     }
 
@@ -265,8 +279,6 @@ private:
     {
         if constexpr (N == 6) {
             return (sigma[0] + sigma[1] + sigma[2]) / 3.0;
-        } else if constexpr (N == 3) {
-            return (sigma[0] + sigma[1]) / 3.0;
         } else {
             return sigma[0] / 3.0;
         }
@@ -280,10 +292,23 @@ private:
         if constexpr (N == 6) {
             return std::sqrt(s[0]*s[0] + s[1]*s[1] + s[2]*s[2]
                            + 2.0*(s[3]*s[3] + s[4]*s[4] + s[5]*s[5]));
-        } else if constexpr (N == 3) {
-            return std::sqrt(s[0]*s[0] + s[1]*s[1] + 2.0*s[2]*s[2]);
         } else {
             return std::abs(s[0]);
+        }
+    }
+
+    // Plastic strain per unit Δγ along the unit flow normal n̂.  In three
+    // dimensions it is n̂.  In uniaxial stress the axial component of the
+    // three-dimensional unit normal is √(2/3)·sign(σ), so the axial plastic
+    // strain grows by √(2/3)·Δγ, the equivalent plastic strain increment
+    // that the hardening law applies.
+    [[nodiscard]] static StrainVectorT plastic_flow(
+        const StrainVectorT& flow_direction)
+    {
+        if constexpr (N == 1) {
+            return std::sqrt(2.0 / 3.0) * flow_direction;
+        } else {
+            return flow_direction;
         }
     }
 
@@ -390,13 +415,21 @@ public:
         return flow_.direction(yield_, trial);
     }
 
+    // Slope of the overstress along the return, f(Δγ) = f_trial − slope·Δγ
+    // for linear hardening.  It is √(2/3)·(3G + H) in three dimensions and
+    // √(2/3)·(E + H) in uniaxial stress.
+    [[nodiscard]] double consistency_modulus(
+        double hardening_modulus) const noexcept
+    {
+        const double elastic_modulus = (N == 1) ? E_ : 3.0 * G_;
+        return std::sqrt(2.0 / 3.0) * (elastic_modulus + hardening_modulus);
+    }
+
     [[nodiscard]] double consistency_increment(
         double yield_overstress,
         double hardening_modulus) const noexcept
     {
-        const double denom_gamma =
-            std::sqrt(2.0 / 3.0) * (3.0 * G_ + hardening_modulus);
-        return yield_overstress / denom_gamma;
+        return yield_overstress / consistency_modulus(hardening_modulus);
     }
 
     [[nodiscard]] StrainVectorT corrected_stress(
@@ -404,7 +437,12 @@ public:
         double delta_gamma,
         const StrainVectorT& flow_direction) const
     {
-        return trial.stress - (2.0 * G_ * delta_gamma) * flow_direction;
+        if constexpr (N == 1) {
+            return trial.stress
+                 - (E_ * delta_gamma) * plastic_flow(flow_direction);
+        } else {
+            return trial.stress - (2.0 * G_ * delta_gamma) * flow_direction;
+        }
     }
 
     [[nodiscard]] InternalVariablesT evolve_internal_variables(
@@ -413,27 +451,34 @@ public:
         const StrainVectorT& flow_direction) const
     {
         InternalVariablesT alpha_new = alpha;
-        alpha_new.plastic_strain = alpha.plastic_strain + delta_gamma * flow_direction;
+        alpha_new.plastic_strain =
+            alpha.plastic_strain + delta_gamma * plastic_flow(flow_direction);
         alpha_new.hardening_state =
             hardening_.evolve(alpha.hardening_state, delta_gamma);
         return alpha_new;
     }
 
     [[nodiscard]] TangentT consistent_tangent(
-        const TrialStateT& effective_trial_state,
-        double delta_gamma,
+        [[maybe_unused]] const TrialStateT& effective_trial_state,
+        [[maybe_unused]] double delta_gamma,
         double hardening_modulus,
-        const StrainVectorT& flow_direction) const
+        [[maybe_unused]] const StrainVectorT& flow_direction) const
     {
-        const double two_G = 2.0 * G_;
-        const double s_norm = effective_trial_state.deviatoric_norm;
-        const double ratio = (s_norm > 1e-30) ? (delta_gamma / s_norm) : 0.0;
-        const double factor_Pdev = two_G * two_G * ratio;
-        const double denom_tangent = 2.0 * G_ + (2.0 / 3.0) * hardening_modulus;
-        const double factor_nn = two_G * two_G * (ratio - 1.0 / denom_tangent);
+        if constexpr (N == 1) {
+            // In uniaxial stress dσ/dε = E·H / (E + H).
+            return TangentT::Constant(
+                E_ * hardening_modulus / (E_ + hardening_modulus));
+        } else {
+            const double two_G = 2.0 * G_;
+            const double s_norm = effective_trial_state.deviatoric_norm;
+            const double ratio = (s_norm > 1e-30) ? (delta_gamma / s_norm) : 0.0;
+            const double factor_Pdev = two_G * two_G * ratio;
+            const double denom_tangent = 2.0 * G_ + (2.0 / 3.0) * hardening_modulus;
+            const double factor_nn = two_G * two_G * (ratio - 1.0 / denom_tangent);
 
-        TangentT nn = flow_direction * flow_direction.transpose();
-        return Ce_ - factor_Pdev * P_dev() + factor_nn * nn;
+            TangentT nn = flow_direction * flow_direction.transpose();
+            return Ce_ - factor_Pdev * P_dev() + factor_nn * nn;
+        }
     }
 
     [[nodiscard]] ReturnMapResultT make_elastic_result(

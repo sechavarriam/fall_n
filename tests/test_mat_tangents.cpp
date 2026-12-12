@@ -328,6 +328,21 @@ template <typename Law>
         {"plastic reloading past the previous peak", {P, 0.5 * P}, 1.2 * P}};
 }
 
+// Uniaxial-stress states for the radial return and the Newton return.
+[[nodiscard]] std::vector<UniaxialProbe> j2_uniaxial_probes(double eps_y)
+{
+    return {
+        {"elastic", {}, 0.5 * eps_y},
+        {"plastic tension from the virgin state", {}, 3.0 * eps_y},
+        {"plastic compression from the virgin state", {}, -3.0 * eps_y},
+        {"plastic loading after a committed plastic step",
+         {2.0 * eps_y}, 3.0 * eps_y},
+        {"elastic unloading", {3.0 * eps_y}, 2.0 * eps_y},
+        {"reversed plastic loading", {3.0 * eps_y}, -3.0 * eps_y},
+        {"plastic reloading past the previous peak",
+         {3.0 * eps_y, 1.5 * eps_y}, 3.6 * eps_y}};
+}
+
 // 0.30 m x 0.50 m section: 4 x 6 Kent-Park fibers and four 20 mm bars.
 // Units MN and m, so stresses are in MPa.
 [[nodiscard]] FiberSection3D reinforced_concrete_section()
@@ -575,6 +590,33 @@ TEST_CASE("J2 Newton consistency return keeps the consistent tangent")
         NewtonConsistencyReturnAlgorithm<>>;
     const Law law{200000.0, 0.3, 250.0, 1000.0};
     check_exact(law, j2_probes<Law>(), kRelativeStep * 1.25e-3, 200.0);
+}
+
+// Uniaxial stress. The plastic slope E H / (E + H) is E / 11, large enough
+// that the rounding of a trial stress near 1e3 MPa stays far below the gate
+// at this step.
+TEST_CASE("J2 uniaxial-stress radial return tangent is consistent")
+{
+    using Law = J2PlasticityRelation<UniaxialMaterial>;
+    constexpr double E = 200000.0;
+    const Law law{E, 0.3, 250.0, 20000.0};
+    check_uniaxial_exact(law, j2_uniaxial_probes(250.0 / E),
+                         kRelativeStep * 1.25e-3, 1.0e-3 * E);
+}
+
+TEST_CASE("J2 uniaxial-stress Newton consistency return keeps the consistent tangent")
+{
+    using Law = PlasticityRelation<
+        UniaxialMaterial,
+        VonMises,
+        LinearIsotropicHardening,
+        AssociatedFlow,
+        StandardYieldFunction,
+        NewtonConsistencyReturnAlgorithm<>>;
+    constexpr double E = 200000.0;
+    const Law law{E, 0.3, 250.0, 20000.0};
+    check_uniaxial_exact(law, j2_uniaxial_probes(250.0 / E),
+                         kRelativeStep * 1.25e-3, 1.0e-3 * E);
 }
 
 // ===========================================================================
