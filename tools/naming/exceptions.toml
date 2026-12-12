@@ -1,0 +1,45 @@
+# Registered exceptions to the naming rules (docs/dev/style.md).
+# An entry matches a finding when its rule matches and every other key it gives matches:
+# name, kind, scope (suffix of the enclosing namespace) or path (glob on the file path).
+# Every entry needs a reason. An entry that matches nothing fails `check.py --strict`.
+
+[[exception]]
+name = "LinearIsotropicHardening"
+rule = "LEN?"
+reason = "Name used in the plasticity literature; any shorter form loses a word."
+
+[[exception]]
+name = "DrivenFiniteStrainLaw"
+rule = "LEN?"
+reason = "Three words that each carry meaning; shorter forms collide with FiniteStrainLaw."
+
+[[exception]]
+name = "FormResidual"
+rule = "CASE"
+reason = "PETSc callback name, kept as PETSc spells it."
+
+[[exception]]
+name = "FormJacobian"
+rule = "CASE"
+reason = "PETSc callback name, kept as PETSc spells it."
+
+[[exception]]
+name = "LocalNewton"
+rule = "VOCAB"
+reason = "Local in the sense of the constitutive literature (one material point)."
+
+[[exception]]
+name = "LocalProblem"
+rule = "VOCAB"
+reason = "Local in the sense of the constitutive literature (one material point)."
+
+[[exception]]
+name = "LocalProblemUpdate"
+rule = "VOCAB"
+reason = "Local in the sense of the constitutive literature (one material point)."
+
+[[exception]]
+kind = "field"
+rule = "CASE"
+path = "**/msh/detail/*.hh"
+reason = "Fields named as in the MSH 4.1 file format specification."
