@@ -1,5 +1,5 @@
-#include <cassert>
-#include <iostream>
+// Tests that each Ko-Bathe continuum kinematic variant builds a local model with its own label and checkpoint.
+
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -8,6 +8,8 @@
 #include <Eigen/Dense>
 #include <petsc.h>
 
+#include "doctest.h"
+
 #include "src/analysis/MultiscaleCoordinator.hh"
 #include "src/reconstruction/LocalModelAdapter.hh"
 #include "src/validation/SeismicFE2LocalModelVariant.hh"
@@ -15,20 +17,6 @@
 using namespace fall_n;
 
 namespace {
-
-int g_pass = 0;
-int g_fail = 0;
-
-void check(bool condition, const std::string& message)
-{
-    if (condition) {
-        ++g_pass;
-        std::cout << "  [PASS] " << message << "\n";
-    } else {
-        ++g_fail;
-        std::cout << "  [FAIL] " << message << "\n";
-    }
-}
 
 [[nodiscard]] ElementKinematics make_kinematics()
 {
@@ -72,12 +60,14 @@ void check(bool condition, const std::string& message)
     return coordinator;
 }
 
+// The variant keeps the continuum family, records its kinematics and stores a typed checkpoint.
 template <typename EvolverT,
           SeismicFE2ContinuumKinematics ExpectedKinematics>
-void test_variant(std::string_view label)
+void check_variant(std::string_view label)
 {
     static_assert(LocalModelAdapter<EvolverT>);
 
+    INFO(label);
     auto coordinator = make_single_site_coordinator();
     EvolverT evolver{
         coordinator.sub_models()[0],
@@ -88,51 +78,44 @@ void test_variant(std::string_view label)
         std::move(evolver),
         SeismicFE2LocalFamily::continuum_kobathe_hex27};
 
-    check(local.family() == SeismicFE2LocalFamily::continuum_kobathe_hex27,
-          std::string(label) + " keeps continuum family");
-    check(local.continuum_kinematics() == ExpectedKinematics,
-          std::string(label) + " records continuum kinematics");
+    CHECK(local.family() == SeismicFE2LocalFamily::continuum_kobathe_hex27);
+    CHECK(local.continuum_kinematics() == ExpectedKinematics);
 
     const auto checkpoint = local.capture_checkpoint();
-    check(std::holds_alternative<typename EvolverT::checkpoint_type>(
-              checkpoint.local),
-          std::string(label) + " stores typed checkpoint");
+    CHECK(std::holds_alternative<typename EvolverT::checkpoint_type>(
+              checkpoint.local));
 }
 
 } // namespace
 
-int main(int argc, char** argv)
-{
-    PetscInitialize(&argc, &argv, nullptr, nullptr);
+TEST_CASE("continuum kinematics command-line labels") {
+    CHECK(to_string(SeismicFE2ContinuumKinematics::small_strain) == "small");
+    CHECK(to_string(SeismicFE2ContinuumKinematics::total_lagrangian) == "tl");
+    CHECK(to_string(SeismicFE2ContinuumKinematics::updated_lagrangian) == "ul");
+    CHECK(to_string(SeismicFE2ContinuumKinematics::corotational) ==
+              "corotational");
+}
 
-    std::cout << "Ko-Bathe continuum kinematic variant smoke\n";
-
-    check(to_string(SeismicFE2ContinuumKinematics::small_strain) == "small",
-          "small-strain CLI label");
-    check(to_string(SeismicFE2ContinuumKinematics::total_lagrangian) == "tl",
-          "TL CLI label");
-    check(to_string(SeismicFE2ContinuumKinematics::updated_lagrangian) == "ul",
-          "UL CLI label");
-    check(to_string(SeismicFE2ContinuumKinematics::corotational) ==
-              "corotational",
-          "corotational CLI label");
-
-    test_variant<NonlinearSubModelEvolver,
-                 SeismicFE2ContinuumKinematics::small_strain>(
+TEST_CASE("small-strain variant") {
+    check_variant<NonlinearSubModelEvolver,
+                  SeismicFE2ContinuumKinematics::small_strain>(
         "SmallStrain");
-    test_variant<TotalLagrangianNonlinearSubModelEvolver,
-                 SeismicFE2ContinuumKinematics::total_lagrangian>(
+}
+
+TEST_CASE("total Lagrangian variant") {
+    check_variant<TotalLagrangianNonlinearSubModelEvolver,
+                  SeismicFE2ContinuumKinematics::total_lagrangian>(
         "TotalLagrangian");
-    test_variant<UpdatedLagrangianNonlinearSubModelEvolver,
-                 SeismicFE2ContinuumKinematics::updated_lagrangian>(
+}
+
+TEST_CASE("updated Lagrangian variant") {
+    check_variant<UpdatedLagrangianNonlinearSubModelEvolver,
+                  SeismicFE2ContinuumKinematics::updated_lagrangian>(
         "UpdatedLagrangian");
-    test_variant<CorotationalNonlinearSubModelEvolver,
-                 SeismicFE2ContinuumKinematics::corotational>(
+}
+
+TEST_CASE("corotational variant") {
+    check_variant<CorotationalNonlinearSubModelEvolver,
+                  SeismicFE2ContinuumKinematics::corotational>(
         "Corotational");
-
-    std::cout << "Summary: " << g_pass << " passed, "
-              << g_fail << " failed\n";
-
-    PetscFinalize();
-    return g_fail == 0 ? 0 : 1;
 }
