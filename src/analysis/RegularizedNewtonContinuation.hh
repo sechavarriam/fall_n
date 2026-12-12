@@ -182,7 +182,7 @@ struct RegularizedNewtonConfig {
     double tol_abs{1.0e-6};
     double tol_rel{1.0e-6};
     double mu_max_frac{1.0e-1};   // mu_max = mu_max_frac * ||diag(K)||
-    int    stag_max{12};          // iters without residual improvement -> accept
+    int    stag_max{12};          // iters without residual improvement -> stop
     double accept_floor{1.0e-5};  // regularized solution below this = accepted
     // Secant predictor: warm-start each step by extrapolating the last two
     //  accepted states along the control parameter,
@@ -244,7 +244,7 @@ public:
         ut_     = backend_.create_vector();
         dg_     = backend_.create_vector();
         u_prev_ = backend_.create_vector();  // second-last accepted (secant)
-        u_hold_ = backend_.create_vector();  // this step's warm-start origin
+        u_hold_ = backend_.create_vector();  // step start / rejected iterate
         pv_     = backend_.create_vector();  // proximal work vector (u - a)
         pa_     = backend_.create_vector();  // proximal flow anchor a
         p0_     = backend_.create_vector();  // proximal restore point (step start)
@@ -261,7 +261,11 @@ public:
     }
 
     // Advance the equilibrium path to control parameter p, warm-started from the
-    // current solution.  Commits the accepted state through the backend.
+    // current solution.  Only a converged step is committed through the backend
+    // and shifts the secant history.  A step that does not converge leaves the
+    // backend, the history and solution() as they were before the call, so the
+    // caller can cut the step and retry; last_iterate() gives the rejected
+    // iterate.
     RegularizedNewtonStepResult advance_to(double p)
     {
         backend_.apply_control(p);
@@ -382,7 +386,7 @@ public:
                     break;
                 }
                 if (rn < r_best * 0.9999) { r_best = rn; stag = 0; }
-                else if (++stag > cfg_.stag_max) break;  // accept best regularized
+                else if (++stag > cfg_.stag_max) break;  // stalled: stop here
 
                 backend_.tangent(u_.get(), K_.get());
                 mu = std::min(mu, mu_max);
@@ -502,6 +506,14 @@ public:
         }
         const double rfinal = norm_(R_.get());
         if (!converged && rfinal <= cfg_.accept_floor) converged = true;
+        last_converged_ = converged;
+        if (!converged) {
+            // Nothing is committed and the secant history is left as it was:
+            //  u_ goes back to the state the step started from, and u_hold_
+            //  keeps the rejected iterate for last_iterate().
+            FALL_N_PETSC_CHECK(VecSwap(u_.get(), u_hold_.get()));
+            return {converged, it, rfinal, mu};
+        }
 
         backend_.accept(u_.get(), p);
 
@@ -516,6 +528,12 @@ public:
     }
 
     [[nodiscard]] Vec solution() const noexcept { return u_.get(); }
+    // Iterate the last advance_to ended at: the committed solution after a
+    //  converged step, the rejected iterate after a failed one. Read it
+    //  before any other call that changes the solver.
+    [[nodiscard]] Vec last_iterate() const noexcept {
+        return last_converged_ ? u_.get() : u_hold_.get();
+    }
     [[nodiscard]] Backend& backend() noexcept { return backend_; }
 
     // ── Branch-selection / retry API ─────────────────────────────────────────
@@ -589,6 +607,7 @@ private:
     double p_curr_{0.0};   // control of the last accepted state (secant u_k)
     double p_prev_{0.0};   // control of the state before that (secant u_{k-1})
     int    accepted_{0};   // number of accepted steps (capped at 2)
+    bool   last_converged_{true};  // outcome of the last advance_to
 };
 
 // ── Adapter: NonlinearAnalysis -> ContinuationBackend ────────────────────────

@@ -5736,7 +5736,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                     const auto schk = solver.capture_state();
                     const auto rec0 = record_sizes();
                     res = run_step(prev_p, p, nsub);
-                    VecCopy(solver.solution(), u_lm.get());
+                    VecCopy(solver.last_iterate(), u_lm.get());
                     nl.restore_checkpoint(nlchk);
                     solver.restore_state(schk);
                     truncate_records(rec0);
@@ -5751,7 +5751,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                         //  cruzar de vuelta la cresta de ||R|| hacia la
                         //  cuenca espuria; si aun así no mejora el residuo,
                         //  se reproduce el paso TAO original.
-                        VecCopy(tao->solution(), u_lm.get());
+                        VecCopy(tao->last_iterate(), u_lm.get());
                         nl.restore_checkpoint(nlchk);
                         solver.restore_state(schk);
                         truncate_records(rec0);
@@ -5766,10 +5766,10 @@ run_reduced_rc_column_continuum_case_result_impl(
                             truncate_records(rec0);
                             tao->set_initial_guess(u_lm.get());
                             res = tao->advance_to(p);
-                            solver.set_solution(tao->solution());
+                            solver.set_solution(tao->last_iterate());
                         }
                     } else {
-                        solver.set_solution(tao->solution());
+                        solver.set_solution(tao->last_iterate());
                     }
                 } else if (defl_on && rev_window && env_ref > 0.0) {
                     //  P1.2 — detect-restore-retry: si el paso convergió en la
@@ -5829,7 +5829,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                             "env=%.4f MN -> retry %d/%d deflactado\n",
                             istep, p, bs_try, defl_spike, env_ref,
                             defl_retries + 1, defl_maxretry);
-                        solver.register_spurious_root(solver.solution());
+                        solver.register_spurious_root(solver.last_iterate());
                         nl.restore_checkpoint(nlchk);
                         solver.restore_state(schk);
                         truncate_records(rec0);

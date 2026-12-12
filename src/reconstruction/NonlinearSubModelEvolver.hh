@@ -498,7 +498,8 @@ class BasicNonlinearSubModelEvolver {
                 engine_reseed_needed_ = false;
             }
             const auto step = engine_lm_->advance_to(t_sub);
-            VecCopy(engine_lm_->solution(), U_);
+            // U_ takes the iterate the solve ended at, as SNESSolve leaves it.
+            VecCopy(engine_lm_->last_iterate(), U_);
 
             LocalEngineSolveOutcome outcome;
             outcome.reason = step.converged

@@ -130,3 +130,48 @@ TEST_CASE("restore_state restores the captured solution") {
     INFO("before = " << before << ", after = " << after);
     CHECK(std::abs(after - before) < 1.0e-12);
 }
+
+namespace {
+
+// The cubic backend, counting the steps it is asked to commit.
+struct CountingCubicBackend : CubicBackend {
+    int accepts{0};
+    void accept(Vec, double) { ++accepts; }
+};
+
+}  // namespace
+
+TEST_CASE("a step that does not converge commits nothing and keeps the history") {
+    RegularizedNewtonContinuation<CountingCubicBackend> solver(
+        CountingCubicBackend{}, make_config());
+    seed(solver, 3.8);
+    const auto before = solver.capture_state();
+
+    // With a budget of one iteration the step from 3.8 stops at u ~ 4.044,
+    // |R| ~ 0.27: short of the root and above the acceptance floor.
+    RegularizedNewtonConfig one_iteration = make_config();
+    one_iteration.max_newton = 1;
+    solver.set_config(one_iteration);
+    const auto failed = solver.advance_to(1.0);
+    INFO("u = " << get1(solver.solution()) << ", |R| = " << failed.residual);
+    CHECK_FALSE(failed.converged);
+    CHECK(failed.residual > 0.1);
+
+    // Nothing reached the backend and the solver state is the one before the step.
+    CHECK(solver.backend().accepts == 0);
+    const auto after = solver.capture_state();
+    CHECK(get1(after.u.get()) == get1(before.u.get()));
+    CHECK(get1(after.u_prev.get()) == get1(before.u_prev.get()));
+    CHECK(after.p_curr == before.p_curr);
+    CHECK(after.p_prev == before.p_prev);
+    CHECK(after.accepted == before.accepted);
+
+    // Cutting the step and retrying with the full budget converges from the
+    // same start and commits exactly once.
+    solver.set_config(make_config());
+    const auto retried = solver.advance_to(0.5);
+    CHECK(retried.converged);
+    CHECK(solver.backend().accepts == 1);
+    CHECK(std::abs(get1(solver.solution()) - 4.0) < 1.0e-6);
+    CHECK(solver.capture_state().p_curr == 0.5);
+}

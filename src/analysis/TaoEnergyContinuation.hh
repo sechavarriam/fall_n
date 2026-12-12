@@ -90,6 +90,12 @@ public:
     void set_initial_guess(Vec u) { FALL_N_PETSC_CHECK(VecCopy(u, u_.get())); }
 
     [[nodiscard]] Vec solution() const noexcept { return u_.get(); }
+    // Iterate the last advance_to ended at: the committed solution after a
+    //  converged step, the rejected iterate after a failed one. Read it
+    //  before any other call that changes the solver.
+    [[nodiscard]] Vec last_iterate() const noexcept {
+        return last_converged_ ? u_.get() : uref_.get();
+    }
     [[nodiscard]] Backend& backend() noexcept { return backend_; }
 
     // Incremental energy Pi(u)-Pi(u_ref) of the LAST advance_to, measured
@@ -97,6 +103,9 @@ public:
     //  across candidate branches of the SAME step.
     [[nodiscard]] double last_energy() const noexcept { return last_energy_; }
 
+    // Minimise the incremental energy at control parameter p from the current
+    //  solution. Only a converged step is committed through the backend; after
+    //  a failed step solution() is the starting guess again.
     RegularizedNewtonStepResult advance_to(double p)
     {
         backend_.apply_control(p);
@@ -128,7 +137,14 @@ public:
 
         last_energy_ = backend_.incremental_energy(u_.get(), uref_.get());
 
-        backend_.accept(u_.get(), p);
+        last_converged_ = converged;
+        if (converged) {
+            backend_.accept(u_.get(), p);
+        } else {
+            // Nothing is committed: u_ goes back to the starting guess of the
+            //  step, and uref_ keeps the rejected iterate for last_iterate().
+            FALL_N_PETSC_CHECK(VecSwap(u_.get(), uref_.get()));
+        }
         return {converged, static_cast<int>(it), static_cast<double>(rn), 0.0};
     }
 
@@ -138,6 +154,7 @@ private:
     petsc::OwnedVec u_{}, uref_{}, R_{};
     petsc::OwnedMat H_{};
     double          last_energy_{0.0};
+    bool            last_converged_{true};  // outcome of the last advance_to
 };
 
 // ── Adapter: NonlinearAnalysis -> EnergyContinuationBackend ──────────────────
