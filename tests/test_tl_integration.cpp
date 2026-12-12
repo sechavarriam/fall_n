@@ -1,9 +1,4 @@
-// =============================================================================
-//  test_tl_integration.cpp — Phase 4: TotalLagrangian + Hyperelastic pipeline
-// =============================================================================
-//
-//  Integration tests that verify the complete element-level finite-strain
-//  computational chain using gradient-based APIs (Eigen-only, no PETSc).
+// Element-level tests of the total Lagrangian finite-strain chain with hyperelastic models.
 //
 //  Pipeline under test:
 //
@@ -16,31 +11,16 @@
 //            →  K_σ   = geometric stiffness (initial stress)
 //            →  K_t   = K_mat + K_σ         (total tangent)
 //
-//  Testing strategy:
-//
-//    1. 1D bar: analytical SVK pipeline verification
-//    2. Reduction: TL at u=0 → SmallStrain B (all dims)
-//    3. Reduction: TL at u=0 → SmallStrain K (1D, 2D, 3D with SVK)
-//    4. Rigid body rotation → zero E, S, f_int (2D, 3D)
-//    5. Numerical tangent: d(f_int)/du ≈ K_total (SVK  1D, 2D, 3D)
-//    6. Numerical tangent: d(f_int)/du ≈ K_total (NH   2D, 3D)
-//    7. Energy-force consistency: dW/du ≈ f_int (1D SVK, 3D NH)
-//    8. K_σ symmetry (2D, 3D)
-//    9. Multi-GP Q4 assembly (2D SVK)
-//   10. Large deformation stability (3D NH)
-//
-//  Note: All tests use the *_from_gradients APIs of KinematicPolicy,
-//  avoiding ElementGeometry and PETSc dependencies entirely.
-//
-// =============================================================================
+//  All tests use the *_from_gradients APIs of KinematicPolicy, so they need
+//  neither ElementGeometry nor PETSc.
 
-#include <cassert>
 #include <cmath>
 #include <cstddef>
-#include <iostream>
 #include <tuple>
 
 #include <Eigen/Dense>
+
+#include "doctest.h"
 
 #include "src/continuum/Continuum.hh"
 
@@ -49,17 +29,10 @@ using namespace continuum;
 
 namespace {
 
-// ── Reporting ────────────────────────────────────────────────────────────────
-
-int passed = 0, failed = 0;
+// ── Comparison ───────────────────────────────────────────────────────────────
 
 constexpr bool approx(double a, double b, double tol = 1e-10) {
     return std::abs(a - b) <= tol;
-}
-
-void report(const char* name, bool ok) {
-    if (ok) { ++passed; std::cout << "  PASS  " << name << "\n"; }
-    else    { ++failed; std::cout << "  FAIL  " << name << "\n"; }
 }
 
 // ── Reference material parameters (E = 200, ν = 0.3) ────────────────────────
@@ -256,7 +229,7 @@ Eigen::VectorXd numerical_energy_gradient(
 //  1. 1D bar: analytical SVK pipeline verification
 // =============================================================================
 
-void test_1d_bar_analytical() {
+TEST_CASE("1D bar matches the analytical Saint Venant-Kirchhoff pipeline") {
     SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
     auto grad = grad_bar_1d(2.0);  // L = 2, grad = [-0.5, 0.5]
 
@@ -267,24 +240,24 @@ void test_1d_bar_analytical() {
     auto [f, K, W, E, S, F] = compute_gp<1>(grad, 1, u, svk);
 
     // F = 1 + (u₂−u₁)/L = 1 + 0.1
-    report("1D_bar_F", approx(F(0, 0), 1.1, 1e-14));
+    CHECK(approx(F(0, 0), 1.1, 1e-14));
 
     // E = ½(F²−1) = ½(1.21−1) = 0.105
-    report("1D_bar_E", approx(E[0], 0.105, 1e-14));
+    CHECK(approx(E[0], 0.105, 1e-14));
 
     // S = (λ + 2μ) · E  for 1D
     double S_exp = (lam_ref + 2.0 * mu_ref) * 0.105;
-    report("1D_bar_S", approx(S[0], S_exp, 1e-10));
+    CHECK(approx(S[0], S_exp, 1e-10));
 
     // W = ½(λ + 2μ) · E²
     double W_exp = 0.5 * (lam_ref + 2.0 * mu_ref) * 0.105 * 0.105;
-    report("1D_bar_W", approx(W, W_exp, 1e-10));
+    CHECK(approx(W, W_exp, 1e-10));
 
     // B_NL = F · grad = 1.1 · [-0.5, 0.5]
     // f_int = B_NLᵀ · S = 1.1 · [-0.5·S, 0.5·S]
-    report("1D_bar_f0", approx(f(0), -1.1 * 0.5 * S_exp, 1e-10));
-    report("1D_bar_f1", approx(f(1),  1.1 * 0.5 * S_exp, 1e-10));
-    report("1D_bar_equilibrium", approx(f(0) + f(1), 0.0, 1e-12));
+    CHECK(approx(f(0), -1.1 * 0.5 * S_exp, 1e-10));
+    CHECK(approx(f(1),  1.1 * 0.5 * S_exp, 1e-10));
+    CHECK(approx(f(0) + f(1), 0.0, 1e-12));
 }
 
 
@@ -292,7 +265,7 @@ void test_1d_bar_analytical() {
 //  2. Reduction: TL at u = 0 → SmallStrain B (all dims)
 // =============================================================================
 
-void test_reduction_B_at_zero() {
+TEST_CASE("TL B matrix at zero displacement equals the small-strain B") {
     // At u = 0, F = I, and B_NL must equal the linear B from SmallStrain.
     {
         auto grad = grad_bar_1d();
@@ -300,7 +273,7 @@ void test_reduction_B_at_zero() {
         auto kin_tl = TotalLagrangian::evaluate_from_gradients<1>(grad, 1, u);
         auto B_ss = SmallStrain::compute_B_from_gradients<1>(grad, 1);
         double err = (kin_tl.B - B_ss).cwiseAbs().maxCoeff();
-        report("B_reduction_1D", err < 1e-15);
+        CHECK(err < 1e-15);
     }
     {
         auto grad = grad_cst_2d();
@@ -308,7 +281,7 @@ void test_reduction_B_at_zero() {
         auto kin_tl = TotalLagrangian::evaluate_from_gradients<2>(grad, 2, u);
         auto B_ss = SmallStrain::compute_B_from_gradients<2>(grad, 2);
         double err = (kin_tl.B - B_ss).cwiseAbs().maxCoeff();
-        report("B_reduction_2D", err < 1e-15);
+        CHECK(err < 1e-15);
     }
     {
         auto grad = grad_tet_3d();
@@ -316,7 +289,7 @@ void test_reduction_B_at_zero() {
         auto kin_tl = TotalLagrangian::evaluate_from_gradients<3>(grad, 3, u);
         auto B_ss = SmallStrain::compute_B_from_gradients<3>(grad, 3);
         double err = (kin_tl.B - B_ss).cwiseAbs().maxCoeff();
-        report("B_reduction_3D", err < 1e-15);
+        CHECK(err < 1e-15);
     }
 }
 
@@ -325,7 +298,7 @@ void test_reduction_B_at_zero() {
 //  3. Reduction: TL at u = 0 → SmallStrain K (SVK, all dims)
 // =============================================================================
 
-void test_reduction_K_at_zero() {
+TEST_CASE("TL stiffness at zero displacement equals the small-strain stiffness") {
     // At u=0: K_TL = K_mat + K_σ.  But S(E=0) = 0, so K_σ = 0.
     // Therefore K_TL = Bᵀ C B, which must equal the SmallStrain K.
 
@@ -341,7 +314,7 @@ void test_reduction_K_at_zero() {
         Eigen::MatrixXd K_ss = B_ss.transpose() * C * B_ss;
 
         double err = (K_tl - K_ss).cwiseAbs().maxCoeff();
-        report("K_reduction_1D", err < 1e-14);
+        CHECK(err < 1e-14);
     }
     // 2D
     {
@@ -355,7 +328,7 @@ void test_reduction_K_at_zero() {
         Eigen::MatrixXd K_ss = B_ss.transpose() * C * B_ss;
 
         double err = (K_tl - K_ss).cwiseAbs().maxCoeff();
-        report("K_reduction_2D", err < 1e-12);
+        CHECK(err < 1e-12);
     }
     // 3D
     {
@@ -369,7 +342,7 @@ void test_reduction_K_at_zero() {
         Eigen::MatrixXd K_ss = B_ss.transpose() * C * B_ss;
 
         double err = (K_tl - K_ss).cwiseAbs().maxCoeff();
-        report("K_reduction_3D", err < 1e-12);
+        CHECK(err < 1e-12);
     }
 }
 
@@ -378,7 +351,7 @@ void test_reduction_K_at_zero() {
 //  4. Rigid body rotation → zero E, S, f_int
 // =============================================================================
 
-void test_rigid_body_rotation() {
+TEST_CASE("rigid body rotation gives zero strain, stress, force and energy") {
     const double theta = 0.35;  // ~20°
     const double ct = std::cos(theta), st = std::sin(theta);
 
@@ -399,27 +372,27 @@ void test_rigid_body_rotation() {
         auto [f, K, W, E, S, F] = compute_gp<2>(grad, 2, u, svk);
 
         // F should be the rotation matrix
-        report("rigid_2D_F00", approx(F(0, 0), ct, 1e-14));
-        report("rigid_2D_F01", approx(F(0, 1), -st, 1e-14));
-        report("rigid_2D_F10", approx(F(1, 0), st, 1e-14));
+        CHECK(approx(F(0, 0), ct, 1e-14));
+        CHECK(approx(F(0, 1), -st, 1e-14));
+        CHECK(approx(F(1, 0), st, 1e-14));
 
         // E = ½(FᵀF − I) = 0
         double max_E = 0.0;
         for (std::size_t k = 0; k < 3; ++k)
             max_E = std::max(max_E, std::abs(E[k]));
-        report("rigid_2D_E_zero", max_E < 1e-14);
+        CHECK(max_E < 1e-14);
 
         // S = 0
         double max_S = 0.0;
         for (std::size_t k = 0; k < 3; ++k)
             max_S = std::max(max_S, std::abs(S[k]));
-        report("rigid_2D_S_zero", max_S < 1e-12);
+        CHECK(max_S < 1e-12);
 
         // f_int = 0
-        report("rigid_2D_f_zero", f.cwiseAbs().maxCoeff() < 1e-12);
+        CHECK(f.cwiseAbs().maxCoeff() < 1e-12);
 
         // W = 0
-        report("rigid_2D_W_zero", approx(W, 0.0, 1e-14));
+        CHECK(approx(W, 0.0, 1e-14));
     }
 
     // ── 3D tet: nodes at (0,0,0), (1,0,0), (0,1,0), (0,0,1) ────────────
@@ -443,15 +416,15 @@ void test_rigid_body_rotation() {
         double max_E = 0.0;
         for (std::size_t k = 0; k < 6; ++k)
             max_E = std::max(max_E, std::abs(E[k]));
-        report("rigid_3D_E_zero", max_E < 1e-14);
+        CHECK(max_E < 1e-14);
 
         double max_S = 0.0;
         for (std::size_t k = 0; k < 6; ++k)
             max_S = std::max(max_S, std::abs(S[k]));
-        report("rigid_3D_S_zero", max_S < 1e-12);
+        CHECK(max_S < 1e-12);
 
-        report("rigid_3D_f_zero", f.cwiseAbs().maxCoeff() < 1e-12);
-        report("rigid_3D_W_zero", approx(W, 0.0, 1e-14));
+        CHECK(f.cwiseAbs().maxCoeff() < 1e-12);
+        CHECK(approx(W, 0.0, 1e-14));
     }
 }
 
@@ -460,7 +433,7 @@ void test_rigid_body_rotation() {
 //  5. Numerical tangent: SVK  (1D, 2D, 3D)
 // =============================================================================
 
-void test_numerical_tangent_svk() {
+TEST_CASE("Saint Venant-Kirchhoff tangent matches finite differences") {
     // 1D
     {
         SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
@@ -472,7 +445,7 @@ void test_numerical_tangent_svk() {
         auto K_n = numerical_tangent<1>(grad, 1, u, svk);
 
         double err = (K_a - K_n).cwiseAbs().maxCoeff();
-        report("num_tangent_1D_SVK", err < 1e-5);
+        CHECK(err < 1e-5);
     }
     // 2D CST
     {
@@ -485,7 +458,7 @@ void test_numerical_tangent_svk() {
         auto K_n = numerical_tangent<2>(grad, 2, u, svk);
 
         double err = (K_a - K_n).cwiseAbs().maxCoeff();
-        report("num_tangent_2D_SVK", err < 1e-4);
+        CHECK(err < 1e-4);
     }
     // 3D tet
     {
@@ -501,7 +474,7 @@ void test_numerical_tangent_svk() {
         auto K_n = numerical_tangent<3>(grad, 3, u, svk);
 
         double err = (K_a - K_n).cwiseAbs().maxCoeff();
-        report("num_tangent_3D_SVK", err < 1e-4);
+        CHECK(err < 1e-4);
     }
 }
 
@@ -510,7 +483,7 @@ void test_numerical_tangent_svk() {
 //  6. Numerical tangent: Neo-Hookean  (2D, 3D)
 // =============================================================================
 
-void test_numerical_tangent_nh() {
+TEST_CASE("neo-Hookean tangent matches finite differences") {
     // 2D CST
     {
         CompressibleNeoHookean<2> nh{lam_ref, mu_ref};
@@ -522,7 +495,7 @@ void test_numerical_tangent_nh() {
         auto K_n = numerical_tangent<2>(grad, 2, u, nh);
 
         double err = (K_a - K_n).cwiseAbs().maxCoeff();
-        report("num_tangent_2D_NH", err < 1e-4);
+        CHECK(err < 1e-4);
     }
     // 3D tet
     {
@@ -538,7 +511,7 @@ void test_numerical_tangent_nh() {
         auto K_n = numerical_tangent<3>(grad, 3, u, nh);
 
         double err = (K_a - K_n).cwiseAbs().maxCoeff();
-        report("num_tangent_3D_NH", err < 1e-4);
+        CHECK(err < 1e-4);
     }
 }
 
@@ -552,7 +525,7 @@ void test_numerical_tangent_nh() {
 //
 //  With a single GP (w = |J| = 1): f_int = dW/du.
 
-void test_energy_force_consistency() {
+TEST_CASE("internal force is the gradient of the stored energy") {
     // 1D SVK
     {
         SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
@@ -564,7 +537,7 @@ void test_energy_force_consistency() {
         auto dW_num = numerical_energy_gradient<1>(grad, 1, u, svk);
 
         double err = (f_a - dW_num).cwiseAbs().maxCoeff();
-        report("energy_force_1D_SVK", err < 1e-6);
+        CHECK(err < 1e-6);
     }
     // 3D NH
     {
@@ -580,7 +553,7 @@ void test_energy_force_consistency() {
         auto dW_num = numerical_energy_gradient<3>(grad, 3, u, nh);
 
         double err = (f_a - dW_num).cwiseAbs().maxCoeff();
-        report("energy_force_3D_NH", err < 1e-5);
+        CHECK(err < 1e-5);
     }
 }
 
@@ -589,7 +562,7 @@ void test_energy_force_consistency() {
 //  8. K_σ symmetry
 // =============================================================================
 
-void test_K_sigma_symmetry() {
+TEST_CASE("geometric and total stiffness are symmetric") {
     // 2D with arbitrary stress
     {
         auto grad = grad_cst_2d();
@@ -600,7 +573,7 @@ void test_K_sigma_symmetry() {
                 grad, 2, S_matrix);
 
         double asym = (K_sigma - K_sigma.transpose()).cwiseAbs().maxCoeff();
-        report("K_sigma_sym_2D", asym < 1e-14);
+        CHECK(asym < 1e-14);
     }
     // 3D with arbitrary stress
     {
@@ -613,7 +586,7 @@ void test_K_sigma_symmetry() {
                 grad, 3, S_matrix);
 
         double asym = (K_sigma - K_sigma.transpose()).cwiseAbs().maxCoeff();
-        report("K_sigma_sym_3D", asym < 1e-14);
+        CHECK(asym < 1e-14);
     }
     // K_total symmetry at a deformed state (NH, 3D) — hyperelastic ⟹ symmetric K
     {
@@ -627,7 +600,7 @@ void test_K_sigma_symmetry() {
 
         auto [f, K, W, E, S, F] = compute_gp<3>(grad, 3, u, nh);
         double asym = (K - K.transpose()).cwiseAbs().maxCoeff();
-        report("K_total_sym_NH_3D", asym < 1e-10);
+        CHECK(asym < 1e-10);
     }
 }
 
@@ -643,7 +616,7 @@ void test_K_sigma_symmetry() {
 //    c) K at u=0 equals SmallStrain K
 //    d) Numerical tangent matches analytical K at a deformed state
 
-void test_multi_gp_q4() {
+TEST_CASE("Q4 assembly with 2x2 Gauss points") {
     constexpr std::size_t dim  = 2;
     constexpr std::size_t ndof = 2;
     constexpr std::size_t n_nodes = 4;
@@ -672,8 +645,8 @@ void test_multi_gp_q4() {
             f_e += gp_weight * J_det * f;
         }
 
-        report("Q4_K_symmetric", (K_e - K_e.transpose()).cwiseAbs().maxCoeff() < 1e-12);
-        report("Q4_f_zero_at_u0", f_e.cwiseAbs().maxCoeff() < 1e-12);
+        CHECK((K_e - K_e.transpose()).cwiseAbs().maxCoeff() < 1e-12);
+        CHECK(f_e.cwiseAbs().maxCoeff() < 1e-12);
     }
 
     // ── (b) K at u=0 equals SmallStrain K ────────────────────────────────
@@ -694,7 +667,7 @@ void test_multi_gp_q4() {
         }
 
         double err = (K_tl - K_ss).cwiseAbs().maxCoeff();
-        report("Q4_K_reduction_eq_SS", err < 1e-12);
+        CHECK(err < 1e-12);
     }
 
     // ── (c) Numerical tangent at deformed state ──────────────────────────
@@ -737,11 +710,10 @@ void test_multi_gp_q4() {
         }
 
         double err = (K_a - K_n).cwiseAbs().maxCoeff();
-        report("Q4_num_tangent", err < 1e-3);
+        CHECK(err < 1e-3);
 
         // Also verify K is symmetric at the deformed state
-        report("Q4_K_sym_deformed",
-            (K_a - K_a.transpose()).cwiseAbs().maxCoeff() < 1e-10);
+        CHECK((K_a - K_a.transpose()).cwiseAbs().maxCoeff() < 1e-10);
     }
 }
 
@@ -750,7 +722,7 @@ void test_multi_gp_q4() {
 //  10. Large deformation stability (3D NH)
 // =============================================================================
 
-void test_large_deformation_nh() {
+TEST_CASE("neo-Hookean response under a large stretch") {
     CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
     auto grad = grad_tet_3d();
 
@@ -767,86 +739,27 @@ void test_large_deformation_nh() {
     auto [f, K, W, E, S, F] = compute_gp<3>(grad, 3, u, nh);
 
     // F should be diag(2, 1, 1)
-    report("large_F11", approx(F(0, 0), 2.0, 1e-14));
-    report("large_F22", approx(F(1, 1), 1.0, 1e-14));
-    report("large_F33", approx(F(2, 2), 1.0, 1e-14));
+    CHECK(approx(F(0, 0), 2.0, 1e-14));
+    CHECK(approx(F(1, 1), 1.0, 1e-14));
+    CHECK(approx(F(2, 2), 1.0, 1e-14));
 
     // E₁₁ = ½(4−1) = 1.5
-    report("large_E11", approx(E[0], 1.5, 1e-14));
+    CHECK(approx(E[0], 1.5, 1e-14));
     // E₂₂ = E₃₃ = 0
-    report("large_E22_E33", approx(E[1], 0.0, 1e-14) &&
-                             approx(E[2], 0.0, 1e-14));
+    CHECK((approx(E[1], 0.0, 1e-14) &&
+           approx(E[2], 0.0, 1e-14)));
 
     // Energy should be positive and large
-    report("large_W_positive", W > 0.0);
+    CHECK(W > 0.0);
 
     // S₁₁ should be positive (tension)
-    report("large_S11_positive", S[0] > 0.0);
+    CHECK(S[0] > 0.0);
 
     // Tangent should be symmetric (hyperelastic) even at large deformation
-    report("large_K_sym", (K - K.transpose()).cwiseAbs().maxCoeff() < 1e-8);
+    CHECK((K - K.transpose()).cwiseAbs().maxCoeff() < 1e-8);
 
     // Numerical tangent should still match
     auto K_n = numerical_tangent<3>(grad, 3, u, nh);
     double err = (K - K_n).cwiseAbs().maxCoeff();
-    report("large_num_tangent_NH", err < 1e-2);  // relaxed tol for large def
-}
-
-
-// =============================================================================
-//  main
-// =============================================================================
-
-int main() {
-    std::cout << "\n══════════════════════════════════════════════════════\n"
-              << "  TotalLagrangian Integration Tests (Phase 4)\n"
-              << "══════════════════════════════════════════════════════\n";
-
-    // 1. Analytical 1D bar
-    std::cout << "\n── 1D bar analytical ──\n";
-    test_1d_bar_analytical();
-
-    // 2. B reduction
-    std::cout << "\n── B_NL(u=0) = B_linear ──\n";
-    test_reduction_B_at_zero();
-
-    // 3. K reduction
-    std::cout << "\n── K_TL(u=0) = K_SmallStrain ──\n";
-    test_reduction_K_at_zero();
-
-    // 4. Rigid body
-    std::cout << "\n── Rigid body → zero E, S, f ──\n";
-    test_rigid_body_rotation();
-
-    // 5. Numerical tangent (SVK)
-    std::cout << "\n── Numerical tangent (SVK) ──\n";
-    test_numerical_tangent_svk();
-
-    // 6. Numerical tangent (NH)
-    std::cout << "\n── Numerical tangent (NH) ──\n";
-    test_numerical_tangent_nh();
-
-    // 7. Energy-force consistency
-    std::cout << "\n── Energy-force consistency ──\n";
-    test_energy_force_consistency();
-
-    // 8. K_σ symmetry
-    std::cout << "\n── K_σ and K_total symmetry ──\n";
-    test_K_sigma_symmetry();
-
-    // 9. Multi-GP Q4
-    std::cout << "\n── Multi-GP Q4 assembly ──\n";
-    test_multi_gp_q4();
-
-    // 10. Large deformation
-    std::cout << "\n── Large deformation (NH) ──\n";
-    test_large_deformation_nh();
-
-    // Summary
-    std::cout << "\n══════════════════════════════════════════════════════\n"
-              << "  Results: " << passed << " passed, " << failed << " failed"
-              << " (total " << (passed + failed) << ")\n"
-              << "══════════════════════════════════════════════════════\n\n";
-
-    return failed > 0 ? 1 : 0;
+    CHECK(err < 1e-2);  // relaxed tol for large def
 }
