@@ -1,35 +1,23 @@
+// Compares the tangent validation norms by the condensed operators they accept and the projected tangent cost.
+
 #include "header_files.hh"
 
 #include <algorithm>
 #include <array>
 #include <chrono>
-#include <cstdlib>
-#include <iomanip>
-#include <iostream>
 #include <limits>
+#include <sstream>
 #include <string_view>
 #include <vector>
 
 #include <Eigen/Dense>
 #include <petsc.h>
 
+#include "doctest.h"
+
 using namespace fall_n;
 
 namespace {
-
-int g_pass = 0;
-int g_fail = 0;
-
-void check(bool cond, const char* msg)
-{
-    if (cond) {
-        ++g_pass;
-        std::cout << "  [PASS] " << msg << "\n";
-    } else {
-        ++g_fail;
-        std::cout << "  [FAIL] " << msg << "\n";
-    }
-}
 
 [[nodiscard]] ElementKinematics make_ek(
     std::size_t id,
@@ -103,6 +91,8 @@ template <typename Fn>
                == TangentValidationStatus::Accepted;
 }
 
+// A case whose local solve does not converge returns the default result: no norm accepts
+// and all times are zero.
 [[nodiscard]] BenchmarkResult run_case(const BenchmarkCase& load_case,
                                        double width,
                                        double height,
@@ -172,9 +162,12 @@ template <typename Fn>
     return result;
 }
 
-void test_validation_norm_benchmark()
+}  // namespace
+
+TEST_CASE("state-weighted and dual-energy norms do not degrade on plain Frobenius")
 {
-    std::cout << "\n== Tangent validation norm benchmark ==\n";
+    PetscOptionsSetValue(nullptr, "-snes_monitor_cancel", "");
+    PetscOptionsSetValue(nullptr, "-ksp_monitor_cancel", "");
 
     const double W = 0.20;
     const double H = 0.20;
@@ -194,9 +187,6 @@ void test_validation_norm_benchmark()
          Eigen::Vector3d{1.0e-5, -2.0e-5, 2.5e-5}},
     }};
 
-    std::vector<BenchmarkResult> results;
-    results.reserve(cases.size());
-
     int frobenius_accepts = 0;
     int state_weighted_accepts = 0;
     int dual_energy_accepts = 0;
@@ -204,24 +194,10 @@ void test_validation_norm_benchmark()
     double projected_state_weighted_time = 0.0;
     double projected_dual_energy_time = 0.0;
 
-    std::cout << std::left
-              << std::setw(10) << "case"
-              << std::setw(14) << "gap_F"
-              << std::setw(14) << "gap_SW"
-              << std::setw(14) << "gap_DE"
-              << std::setw(10) << "acc_F"
-              << std::setw(10) << "acc_SW"
-              << std::setw(10) << "acc_DE"
-              << std::setw(14) << "t_cond[s]"
-              << std::setw(14) << "t_fd[s]"
-              << std::setw(16) << "proj_F[s]"
-              << std::setw(16) << "proj_SW[s]"
-              << std::setw(16) << "proj_DE[s]"
-              << "\n";
-
+    // Per-case gaps and acceptances, printed only when a check fails.
+    std::ostringstream table;
     for (const auto& load_case : cases) {
         const auto result = run_case(load_case, W, H, tolerance);
-        results.push_back(result);
         frobenius_accepts += result.frobenius_accepted ? 1 : 0;
         state_weighted_accepts += result.state_weighted_accepted ? 1 : 0;
         dual_energy_accepts += result.dual_energy_accepted ? 1 : 0;
@@ -229,21 +205,15 @@ void test_validation_norm_benchmark()
         projected_state_weighted_time += result.projected_state_weighted_time_s;
         projected_dual_energy_time += result.projected_dual_energy_time_s;
 
-        std::cout << std::left
-                  << std::setw(10) << result.name
-                  << std::setw(14) << std::setprecision(6)
-                  << result.frobenius_gap
-                  << std::setw(14) << result.state_weighted_gap
-                  << std::setw(14) << result.dual_energy_gap
-                  << std::setw(10) << (result.frobenius_accepted ? "yes" : "no")
-                  << std::setw(10) << (result.state_weighted_accepted ? "yes" : "no")
-                  << std::setw(10) << (result.dual_energy_accepted ? "yes" : "no")
-                  << std::setw(14) << result.condensed_time_s
-                  << std::setw(14) << result.fd_time_s
-                  << std::setw(16) << result.projected_frobenius_time_s
-                  << std::setw(16) << result.projected_state_weighted_time_s
-                  << std::setw(16) << result.projected_dual_energy_time_s
-                  << "\n";
+        table << "\n  " << result.name
+              << ": gap_F = " << result.frobenius_gap
+              << ", gap_SW = " << result.state_weighted_gap
+              << ", gap_DE = " << result.dual_energy_gap
+              << ", accepted F/SW/DE = " << result.frobenius_accepted << "/"
+              << result.state_weighted_accepted << "/"
+              << result.dual_energy_accepted
+              << ", t_cond = " << result.condensed_time_s
+              << " s, t_fd = " << result.fd_time_s << " s";
     }
 
     const double projected_speedup =
@@ -251,52 +221,21 @@ void test_validation_norm_benchmark()
             ? projected_frobenius_time / projected_state_weighted_time
             : 1.0;
 
-    std::cout << "  tolerance = " << tolerance << "\n"
-              << "  frobenius_accepts = " << frobenius_accepts << "\n"
-              << "  state_weighted_accepts = " << state_weighted_accepts << "\n"
-              << "  dual_energy_accepts = " << dual_energy_accepts << "\n"
-              << "  projected_frobenius_time = "
-              << projected_frobenius_time << " s\n"
-              << "  projected_state_weighted_time = "
-              << projected_state_weighted_time << " s\n"
-              << "  projected_dual_energy_time = "
-              << projected_dual_energy_time << " s\n"
-              << "  projected_speedup = "
-              << projected_speedup << "x\n";
+    INFO("tolerance = " << tolerance << table.str());
+    INFO("accepts F/SW/DE = " << frobenius_accepts << "/" << state_weighted_accepts
+         << "/" << dual_energy_accepts);
+    INFO("projected time F/SW/DE = " << projected_frobenius_time << "/"
+         << projected_state_weighted_time << "/" << projected_dual_energy_time
+         << " s, projected speedup = " << projected_speedup);
 
-    check(state_weighted_accepts >= frobenius_accepts,
-          "state-weighted norm does not reduce the number of accepted condensed operators");
-    check(projected_state_weighted_time
-              <= projected_frobenius_time + 1.0e-12,
-          "state-weighted norm does not worsen the projected production tangent cost");
-    check(dual_energy_accepts >= frobenius_accepts,
-          "dual-energy norm does not reduce accepted condensed operators relative to legacy Frobenius");
-    check(projected_dual_energy_time
-              <= projected_frobenius_time + 1.0e-12,
-          "dual-energy norm does not worsen the projected production tangent cost relative to legacy Frobenius");
-    check(projected_speedup >= 1.0,
-          "state-weighted norm benchmark reports a non-degrading projected speedup");
-}
-
-}  // namespace
-
-int main(int argc, char** argv)
-{
-    PetscInitialize(&argc, &argv, nullptr, nullptr);
-    PetscOptionsSetValue(nullptr, "-snes_monitor_cancel", "");
-    PetscOptionsSetValue(nullptr, "-ksp_monitor_cancel", "");
-
-    std::cout << std::string(72, '=') << "\n"
-              << "  Tangent validation benchmark\n"
-              << std::string(72, '=') << "\n";
-
-    test_validation_norm_benchmark();
-
-    std::cout << "\n" << std::string(72, '=') << "\n"
-              << "  Summary: " << g_pass << " passed, " << g_fail
-              << " failed\n"
-              << std::string(72, '=') << "\n";
-
-    PetscFinalize();
-    return (g_fail == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+    // The state-weighted norm accepts no fewer condensed operators and does not raise
+    // the projected tangent cost.
+    CHECK(state_weighted_accepts >= frobenius_accepts);
+    CHECK(projected_state_weighted_time
+          <= projected_frobenius_time + 1.0e-12);
+    // The same holds for the dual-energy norm.
+    CHECK(dual_energy_accepts >= frobenius_accepts);
+    CHECK(projected_dual_energy_time
+          <= projected_frobenius_time + 1.0e-12);
+    CHECK(projected_speedup >= 1.0);
 }

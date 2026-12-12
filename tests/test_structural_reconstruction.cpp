@@ -1,6 +1,8 @@
-#include <cassert>
+// Tests the structural reduction policy that reconstructs section and thickness fields of beams and shells.
+
 #include <cmath>
-#include <iostream>
+
+#include "doctest.h"
 
 #include "header_files.hh"
 
@@ -58,7 +60,9 @@ struct ShellFixture {
     }
 };
 
-void test_beam_reconstruction_matches_section_theory() {
+} // namespace
+
+TEST_CASE("beam reconstruction matches section theory") {
     BeamFixture fixture;
     auto beam = fixture.make_beam();
 
@@ -71,14 +75,14 @@ void test_beam_reconstruction_matches_section_theory() {
     const auto site = Policy::material_site(beam, u, 0);
     const auto field = Policy::reconstruct_section_point(beam, u, site, 0.0, 0.5);
 
-    assert(site.section_snapshot.has_beam());
-    assert(approx(site.generalized_strain[0], 0.01));
-    assert(approx(site.generalized_strain[1], 0.02));
-    assert(approx(field.strain_xx, 0.0));
-    assert(approx(field.stress_xx, 0.0));
+    CHECK(site.section_snapshot.has_beam());
+    CHECK(approx(site.generalized_strain[0], 0.01));
+    CHECK(approx(site.generalized_strain[1], 0.02));
+    CHECK(approx(field.strain_xx, 0.0));
+    CHECK(approx(field.stress_xx, 0.0));
 }
 
-void test_shell_through_thickness_reconstruction_is_linear() {
+TEST_CASE("shell through-thickness reconstruction is linear") {
     ShellFixture fixture;
     auto shell = fixture.make_shell();
 
@@ -97,16 +101,7 @@ void test_shell_through_thickness_reconstruction_is_linear() {
     const auto top = Policy::reconstruct_thickness_point(shell, u, {0.0, 0.0}, 0.5);
     const auto bottom = Policy::reconstruct_thickness_point(shell, u, {0.0, 0.0}, -0.5);
 
-    assert(approx(top.strain_xx, 0.02));
-    assert(approx(bottom.strain_xx, 0.0));
-    assert(top.stress_xx > bottom.stress_xx);
-}
-
-} // namespace
-
-int main() {
-    test_beam_reconstruction_matches_section_theory();
-    test_shell_through_thickness_reconstruction_is_linear();
-    std::cout << "structural_reconstruction: PASS\n";
-    return 0;
+    CHECK(approx(top.strain_xx, 0.02));
+    CHECK(approx(bottom.strain_xx, 0.0));
+    CHECK(top.stress_xx > bottom.stress_xx);
 }
