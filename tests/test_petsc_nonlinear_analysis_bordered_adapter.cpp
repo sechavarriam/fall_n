@@ -1,9 +1,11 @@
+// Tests the PETSc bordered mixed-control adapter on an elastic NonlinearAnalysis load step.
+
 #include "src/analysis/PetscNonlinearAnalysisBorderedAdapter.hh"
 
 #include <array>
-#include <cassert>
 #include <cmath>
-#include <iostream>
+
+#include "doctest.h"
 
 #include "src/analysis/IncrementalControl.hh"
 #include "src/domain/Domain.hh"
@@ -19,15 +21,6 @@ namespace {
 
 static constexpr std::size_t dim = 3;
 using Policy = ThreeDimensionalMaterial;
-
-void check(bool condition, const char* message)
-{
-    if (!condition) {
-        std::cerr << "[FAIL] " << message << '\n';
-        std::abort();
-    }
-    std::cout << "[PASS] " << message << '\n';
-}
 
 void create_unit_cube(Domain<dim>& domain)
 {
@@ -47,7 +40,9 @@ void create_unit_cube(Domain<dim>& domain)
     domain.assemble_sieve();
 }
 
-void test_fixed_control_bordered_adapter_closes_elastic_load_step()
+} // namespace
+
+TEST_CASE("fixed-control bordered adapter closes an elastic load step")
 {
     Domain<dim> domain;
     create_unit_cube(domain);
@@ -85,11 +80,11 @@ void test_fixed_control_bordered_adapter_closes_elastic_load_step()
             .constraint_tolerance = 1.0e-12,
             .line_search_enabled = false});
 
-    check(result.converged(),
-          "PETSc bordered adapter solves an elastic NonlinearAnalysis step");
-    check(std::abs(result.load_parameter - 1.0) < 1.0e-12,
-          "fixed-control bordered constraint preserves target parameter");
+    REQUIRE(result.converged());
+    // The fixed-control constraint keeps the target load parameter.
+    CHECK(std::abs(result.load_parameter - 1.0) < 1.0e-12);
 
+    // The residual is small at the accepted state.
     auto residual_check = fall_n::make_fixed_control_petsc_bordered_evaluation(
         analysis,
         fall_n::PetscBorderedMixedControlState{
@@ -98,9 +93,9 @@ void test_fixed_control_bordered_adapter_closes_elastic_load_step()
         1.0);
     PetscReal residual_norm = 0.0;
     VecNorm(residual_check.residual.get(), NORM_2, &residual_norm);
-    check(residual_norm < 1.0e-8,
-          "bordered adapter residual is small at the accepted state");
+    CHECK(residual_norm < 1.0e-8);
 
+    // The accepted state synchronizes back to the model and advances the clock.
     analysis.apply_incremental_control_parameter(result.load_parameter);
     analysis.accept_external_solution_step(
         result.unknowns.get(),
@@ -112,18 +107,6 @@ void test_fixed_control_bordered_adapter_closes_elastic_load_step()
                 .last_solver_profile_label = "bordered-fixed-control-test"});
     PetscReal model_state_norm = 0.0;
     VecNorm(model.state_vector(), NORM_2, &model_state_norm);
-    check(model_state_norm > 1.0e-12,
-          "accepted bordered state can be synchronized back to the model");
-    check(std::abs(analysis.current_time() - 1.0) < 1.0e-12,
-          "external bordered acceptance advances the incremental clock");
-}
-
-} // namespace
-
-int main(int argc, char** argv)
-{
-    PetscInitialize(&argc, &argv, nullptr, nullptr);
-    test_fixed_control_bordered_adapter_closes_elastic_load_step();
-    PetscFinalize();
-    return 0;
+    CHECK(model_state_norm > 1.0e-12);
+    CHECK(std::abs(analysis.current_time() - 1.0) < 1.0e-12);
 }
