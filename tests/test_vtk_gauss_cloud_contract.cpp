@@ -1,7 +1,7 @@
-#include <cassert>
+// Tests that a Gauss-point cloud written to VTU and read back keeps its point fields and metadata.
+
 #include <cmath>
 #include <filesystem>
-#include <iostream>
 #include <string>
 
 #include <vtkDoubleArray.h>
@@ -12,6 +12,8 @@
 #include <vtkVertex.h>
 #include <vtkXMLUnstructuredGridReader.h>
 #include <vtkXMLUnstructuredGridWriter.h>
+
+#include "doctest.h"
 
 namespace {
 
@@ -90,7 +92,9 @@ vtkSmartPointer<vtkUnstructuredGrid> make_gauss_cloud_grid() {
     return grid;
 }
 
-void test_gauss_cloud_roundtrip_keeps_point_fields() {
+} // namespace
+
+TEST_CASE("Gauss cloud round trip keeps point fields") {
     const auto output_path = std::filesystem::path(
 #ifdef FALL_N_SOURCE_DIR
         std::string(FALL_N_SOURCE_DIR) + "/build/test_vtk_gauss_cloud.vtu");
@@ -112,32 +116,32 @@ void test_gauss_cloud_roundtrip_keeps_point_fields() {
 
     auto* roundtripped =
         vtkUnstructuredGrid::SafeDownCast(reader->GetOutputDataObject(0));
-    assert(roundtripped != nullptr);
-    assert(roundtripped->GetNumberOfPoints() == 4);
-    assert(roundtripped->GetNumberOfCells() == 4);
+    REQUIRE(roundtripped != nullptr);
+    REQUIRE(roundtripped->GetNumberOfPoints() == 4);
+    CHECK(roundtripped->GetNumberOfCells() == 4);
 
     auto* displacement = roundtripped->GetPointData()->GetArray("displacement");
-    assert(displacement != nullptr);
-    assert(displacement->GetNumberOfComponents() == 3);
+    REQUIRE(displacement != nullptr);
+    REQUIRE(displacement->GetNumberOfComponents() == 3);
 
     for (vtkIdType i = 0; i < 4; ++i) {
         double x[3]{};
         roundtripped->GetPoint(i, x);
-        assert(approx(displacement->GetComponent(i, 0), x[0]));
-        assert(approx(displacement->GetComponent(i, 1), 2.0 * x[1]));
-        assert(approx(displacement->GetComponent(i, 2), 0.0));
+        CHECK(approx(displacement->GetComponent(i, 0), x[0]));
+        CHECK(approx(displacement->GetComponent(i, 1), 2.0 * x[1]));
+        CHECK(approx(displacement->GetComponent(i, 2), 0.0));
     }
 
     auto* qp_strain_xx =
         roundtripped->GetPointData()->GetArray("qp_strain_xx");
-    assert(qp_strain_xx != nullptr);
-    assert(approx(qp_strain_xx->GetComponent(0, 0), -0.1));
-    assert(approx(qp_strain_xx->GetComponent(3, 0), 0.1));
+    REQUIRE(qp_strain_xx != nullptr);
+    CHECK(approx(qp_strain_xx->GetComponent(0, 0), -0.1));
+    CHECK(approx(qp_strain_xx->GetComponent(3, 0), 0.1));
 
     auto* qp_stress_von_mises =
         roundtripped->GetPointData()->GetArray("qp_stress_von_mises");
-    assert(qp_stress_von_mises != nullptr);
-    assert(approx(qp_stress_von_mises->GetComponent(2, 0), 3.0));
+    REQUIRE(qp_stress_von_mises != nullptr);
+    CHECK(approx(qp_stress_von_mises->GetComponent(2, 0), 3.0));
 
     for (const auto* name : {"gauss_id",
                              "element_id",
@@ -147,26 +151,18 @@ void test_gauss_cloud_roundtrip_keeps_point_fields() {
                              "qp_damage",
                              "qp_num_cracks"})
     {
+        INFO("array " << name);
         auto* metadata = roundtripped->GetPointData()->GetArray(name);
-        assert(metadata != nullptr);
-        assert(metadata->GetNumberOfComponents() == 1);
-        assert(metadata->GetNumberOfTuples() == 4);
+        REQUIRE(metadata != nullptr);
+        CHECK(metadata->GetNumberOfComponents() == 1);
+        CHECK(metadata->GetNumberOfTuples() == 4);
     }
-    assert(approx(roundtripped->GetPointData()
-                      ->GetArray("parent_element_id")
-                      ->GetComponent(3, 0),
-                  43.0));
+    CHECK(approx(roundtripped->GetPointData()
+                     ->GetArray("parent_element_id")
+                     ->GetComponent(3, 0),
+                 43.0));
 
     auto* active_vectors = roundtripped->GetPointData()->GetVectors();
-    assert(active_vectors != nullptr);
-    assert(std::string(active_vectors->GetName()) == "displacement");
-}
-
-} // namespace
-
-int main() {
-    std::cout << "=== VTK Gauss Cloud Contract Test ===\n";
-    test_gauss_cloud_roundtrip_keeps_point_fields();
-    std::cout << "  PASS  test_gauss_cloud_roundtrip_keeps_point_fields\n";
-    return 0;
+    REQUIRE(active_vectors != nullptr);
+    CHECK(std::string(active_vectors->GetName()) == "displacement");
 }
