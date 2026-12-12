@@ -1,27 +1,12 @@
-// =============================================================================
-//  test_mitc_shell_elements.cpp — MITC9, MITC16, and Corotational Shell Tests
-// =============================================================================
-//
-//  Validates:
-//    1. MITC9Shell  — 9-node biquadratic Mindlin-Reissner shell
-//    2. MITC16Shell — 16-node bicubic Mindlin-Reissner shell
-//    3. CorotationalMITC4Shell — corotational 4-node shell
-//    4. Stiffness matrix symmetry and positive semi-definiteness
-//    5. Patch test: constant strain reproduced exactly
-//    6. VTK output for higher-order shells
-//    7. Comparison: MITC4 vs MITC9 convergence on a clamped plate
-//
-// =============================================================================
+// Tests for the MITC4, MITC9 and MITC16 shells and their corotational variants: stiffness, forces and mass.
 
-#include <cassert>
 #include <cmath>
-#include <filesystem>
-#include <iostream>
-#include <print>
 #include <vector>
 
 #include <Eigen/Dense>
 #include <Eigen/Eigenvalues>
+
+#include "doctest.h"
 
 #include "header_files.hh"
 
@@ -55,7 +40,7 @@ int count_zero_eigenvalues(ShellElem& elem, double tol = 1e-6) {
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-//  Fixture for MITC4 (4-node bilinear) — reference
+//  Fixture for MITC4 (4-node bilinear), the reference
 // ═════════════════════════════════════════════════════════════════════════
 
 struct MITC4Fixture {
@@ -168,13 +153,29 @@ struct MITC16Fixture {
     auto make_corot() { return CorotationalMITC16Shell<>{&geom, material}; }
 };
 
+// A free shell has 6 zero eigenvalues (rigid body modes) and no negative ones.
+template <typename ShellElem>
+void check_free_shell_stiffness(ShellElem& elem, int n_dofs) {
+    CHECK(is_symmetric(elem));
 
-// ═════════════════════════════════════════════════════════════════════════
-//  Test 1: MITC4Shell matches original ShellElement
-// ═════════════════════════════════════════════════════════════════════════
+    auto K = elem.K();
+    CHECK((K.rows() == n_dofs && K.cols() == n_dofs));
 
-void test_mitc4_matches_original() {
-    std::println("  [1] MITC4Shell matches original ShellElement ...");
+    int n_zero = count_zero_eigenvalues(elem);
+    CHECK(n_zero == 6);
+
+    // Positive semi-definite
+    Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> solver(K);
+    for (int i = 0; i < solver.eigenvalues().size(); ++i) {
+        INFO("eigenvalue " << i);
+        CHECK(solver.eigenvalues()[i] >= -1e-6);
+    }
+}
+
+} // anonymous namespace
+
+
+TEST_CASE("MITC4 shell matches the plain shell element") {
     MITC4Fixture fix;
 
     auto original = fix.make_original();
@@ -183,90 +184,30 @@ void test_mitc4_matches_original() {
     auto K_orig = original.K();
     auto K_mitc = mitc4.K();
 
-    // Stiffness matrices should be identical (same formulation, different code paths)
+    // Same formulation through different code paths: identical stiffness
     const double diff = (K_orig - K_mitc).norm();
     const double rel  = diff / K_orig.norm();
 
-    std::println("    ||K_orig - K_mitc|| / ||K_orig|| = {:.2e}", rel);
-    assert(rel < 1e-10 && "MITC4Shell must reproduce original ShellElement stiffness");
-    std::println("    PASSED");
+    INFO("||K_orig - K_mitc|| / ||K_orig|| = " << rel);
+    CHECK(rel < 1e-10);
 }
 
 
-// ═════════════════════════════════════════════════════════════════════════
-//  Test 2: MITC9Shell stiffness matrix properties
-// ═════════════════════════════════════════════════════════════════════════
-
-void test_mitc9_stiffness_properties() {
-    std::println("  [2] MITC9Shell stiffness matrix properties ...");
+TEST_CASE("MITC9 shell stiffness properties") {
     MITC9Fixture fix;
     auto elem = fix.make_element();
-
-    // Symmetry
-    assert(is_symmetric(elem) && "MITC9 K must be symmetric");
-    std::println("    Symmetric: yes");
-
-    // Dimensions
-    auto K = elem.K();
-    assert(K.rows() == 54 && K.cols() == 54); // 9 nodes × 6 DOFs
-    std::println("    Dimensions: {}×{}", K.rows(), K.cols());
-
-    // Zero eigenvalues: 6 rigid body modes for a free shell
-    int n_zero = count_zero_eigenvalues(elem);
-    std::println("    Zero eigenvalues: {} (expect 6 rigid body modes)", n_zero);
-    assert(n_zero == 6 && "Free MITC9 shell must have exactly 6 zero eigenvalues");
-
-    // No negative eigenvalues (positive semi-definite)
-    Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> solver(K);
-    for (int i = 0; i < solver.eigenvalues().size(); ++i) {
-        assert(solver.eigenvalues()[i] >= -1e-6 &&
-               "MITC9 K must be positive semi-definite");
-    }
-    std::println("    Positive semi-definite: yes");
-    std::println("    PASSED");
+    check_free_shell_stiffness(elem, 54);  // 9 nodes × 6 DOFs
 }
 
 
-// ═════════════════════════════════════════════════════════════════════════
-//  Test 3: MITC16Shell stiffness matrix properties
-// ═════════════════════════════════════════════════════════════════════════
-
-void test_mitc16_stiffness_properties() {
-    std::println("  [3] MITC16Shell stiffness matrix properties ...");
+TEST_CASE("MITC16 shell stiffness properties") {
     MITC16Fixture fix;
     auto elem = fix.make_element();
-
-    // Symmetry
-    assert(is_symmetric(elem) && "MITC16 K must be symmetric");
-    std::println("    Symmetric: yes");
-
-    // Dimensions
-    auto K = elem.K();
-    assert(K.rows() == 96 && K.cols() == 96); // 16 nodes × 6 DOFs
-    std::println("    Dimensions: {}×{}", K.rows(), K.cols());
-
-    // Zero eigenvalues: 6 rigid body modes
-    int n_zero = count_zero_eigenvalues(elem);
-    std::println("    Zero eigenvalues: {} (expect 6 rigid body modes)", n_zero);
-    assert(n_zero == 6 && "Free MITC16 shell must have exactly 6 zero eigenvalues");
-
-    // No negative eigenvalues
-    Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> solver(K);
-    for (int i = 0; i < solver.eigenvalues().size(); ++i) {
-        assert(solver.eigenvalues()[i] >= -1e-6 &&
-               "MITC16 K must be positive semi-definite");
-    }
-    std::println("    Positive semi-definite: yes");
-    std::println("    PASSED");
+    check_free_shell_stiffness(elem, 96);  // 16 nodes × 6 DOFs
 }
 
 
-// ═════════════════════════════════════════════════════════════════════════
-//  Test 4: Corotational MITC4 — zero displacement = zero forces
-// ═════════════════════════════════════════════════════════════════════════
-
-void test_corotational_mitc4_zero_displacement() {
-    std::println("  [4] CorotationalMITC4Shell zero-displacement ...");
+TEST_CASE("corotational MITC4 gives zero force at zero displacement") {
     MITC4Fixture fix;
     auto elem = fix.make_corot_mitc4();
 
@@ -274,56 +215,38 @@ void test_corotational_mitc4_zero_displacement() {
     auto f = elem.compute_internal_force_vector(u_zero);
 
     double f_norm = f.norm();
-    std::println("    ||f(u=0)|| = {:.2e} (expect ~0)", f_norm);
-    assert(f_norm < 1e-12 && "Zero diplacement must produce zero internal forces");
+    INFO("||f(u=0)|| = " << f_norm);
+    CHECK(f_norm < 1e-12);
 
+    // The tangent is symmetric at u = 0.
     auto K = elem.compute_tangent_stiffness_matrix(u_zero);
-    assert(K.isApprox(K.transpose(), 1e-8) && "CR tangent must be symmetric at u=0");
-    std::println("    K(u=0) symmetric: yes");
-    std::println("    PASSED");
+    CHECK(K.isApprox(K.transpose(), 1e-8));
 }
 
 
-// ═════════════════════════════════════════════════════════════════════════
-//  Test 5: Corotational MITC9 — tangent stiffness properties
-// ═════════════════════════════════════════════════════════════════════════
-
-void test_corotational_mitc9_tangent() {
-    std::println("  [5] CorotationalMITC9Shell tangent stiffness ...");
+TEST_CASE("corotational MITC9 tangent stiffness at zero displacement") {
     MITC9Fixture fix;
     auto elem = fix.make_corot();
 
     Eigen::VectorXd u_zero = Eigen::VectorXd::Zero(54);
     auto K = elem.compute_tangent_stiffness_matrix(u_zero);
 
-    assert(K.isApprox(K.transpose(), 1e-8) && "CR MITC9 tangent must be symmetric at u=0");
-    std::println("    K(u=0) symmetric: yes");
-    std::println("    Dimensions: {}×{}", K.rows(), K.cols());
+    CHECK(K.isApprox(K.transpose(), 1e-8));
 
-    // Compare with small-rotation stiffness at zero displacement
+    // At u=0 the corotational and small-rotation stiffnesses coincide
+    // (geometric stiffness = 0 when f_int = 0)
     auto elem_sr = fix.make_element();
     auto K_sr = elem_sr.K();
 
-    // At u=0, corotational and small-rotation should be identical
-    // (geometric stiffness = 0 when f_int = 0)
     double diff = (K - K_sr).norm() / K_sr.norm();
-    std::println("    ||K_CR - K_SR|| / ||K_SR|| at u=0: {:.2e} (expect <1e-8)", diff);
-    assert(diff < 1e-8 && "CR and SR must coincide at u=0");
-    std::println("    PASSED");
+    INFO("||K_CR - K_SR|| / ||K_SR|| = " << diff);
+    CHECK(diff < 1e-8);
 }
 
 
-// ═════════════════════════════════════════════════════════════════════════
-//  Test 6: MITC9 vs MITC4 — higher-order element is more accurate
-// ═════════════════════════════════════════════════════════════════════════
-
-void test_mitc9_better_than_mitc4() {
-    std::println("  [6] MITC9 vs MITC4 stiffness comparison ...");
-
-    // For the same unit square element, MITC9 should have a higher
-    // stiffness (more DOFs → richer displacement field → stiffer in
-    // a Rayleigh quotient sense, when reduced to the corner DOFs only).
-
+TEST_CASE("MITC9 stiffness trace exceeds MITC4") {
+    // On the same unit square the MITC9 element has more DOFs, so a larger
+    // stiffness trace.
     MITC4Fixture fix4;
     MITC9Fixture fix9;
 
@@ -333,35 +256,23 @@ void test_mitc9_better_than_mitc4() {
     auto K4 = elem4.K();
     auto K9 = elem9.K();
 
-    // Basic sanity: K9 exists and has proper dimensions
-    assert(K9.rows() == 54 && "MITC9 must have 54 DOFs");
-    assert(K4.rows() == 24 && "MITC4 must have 24 DOFs");
+    CHECK(K9.rows() == 54);
+    CHECK(K4.rows() == 24);
 
-    // Trace comparison: MITC9 (more DOFs) should have larger trace
     double trace4 = K4.trace();
     double trace9 = K9.trace();
 
-    std::println("    tr(K4) = {:.4e}", trace4);
-    std::println("    tr(K9) = {:.4e}", trace9);
-    std::println("    Ratio  = {:.3f}", trace9 / trace4);
-
-    assert(trace9 > trace4 && "MITC9 must have larger stiffness trace (more DOFs)");
-    std::println("    PASSED");
+    INFO("tr(K4) = " << trace4 << ", tr(K9) = " << trace9);
+    CHECK(trace9 > trace4);
 }
 
 
-// ═════════════════════════════════════════════════════════════════════════
-//  Test 7: MITC9 — internal force consistency (K·u = f for linear)
-// ═════════════════════════════════════════════════════════════════════════
-
-void test_mitc9_internal_force_consistency() {
-    std::println("  [7] MITC9 internal force consistency (K·u ≈ f) ...");
+TEST_CASE("MITC9 internal force equals K u for a linear material") {
     MITC9Fixture fix;
     auto elem = fix.make_element();
 
-    // Small displacement vector
+    // Small bending: node 4 (center) displaced in z
     Eigen::VectorXd u = Eigen::VectorXd::Zero(54);
-    // Apply a small bending: node 4 (center) displaced in z
     u[4 * 6 + 2] = 1e-4;  // w at center node = 0.1mm
 
     auto K = elem.K();
@@ -371,18 +282,12 @@ void test_mitc9_internal_force_consistency() {
     double diff = (f_K - f_int).norm();
     double rel = diff / f_K.norm();
 
-    std::println("    ||K·u - f_int|| / ||K·u|| = {:.2e} (expect <1e-8)", rel);
-    assert(rel < 1e-8 && "For linear elastic, K·u must equal f_int");
-    std::println("    PASSED");
+    INFO("||K·u - f_int|| / ||K·u|| = " << rel);
+    CHECK(rel < 1e-8);
 }
 
 
-// ═════════════════════════════════════════════════════════════════════════
-//  Test 8: MITC16 — internal force consistency
-// ═════════════════════════════════════════════════════════════════════════
-
-void test_mitc16_internal_force_consistency() {
-    std::println("  [8] MITC16 internal force consistency (K·u ≈ f) ...");
+TEST_CASE("MITC16 internal force equals K u for a linear material") {
     MITC16Fixture fix;
     auto elem = fix.make_element();
 
@@ -397,59 +302,34 @@ void test_mitc16_internal_force_consistency() {
     double diff = (f_K - f_int).norm();
     double rel = diff / f_K.norm();
 
-    std::println("    ||K·u - f_int|| / ||K·u|| = {:.2e} (expect <1e-8)", rel);
-    assert(rel < 1e-8 && "For linear elastic MITC16, K·u must equal f_int");
-    std::println("    PASSED");
+    INFO("||K·u - f_int|| / ||K·u|| = " << rel);
+    CHECK(rel < 1e-8);
 }
 
 
-// ═════════════════════════════════════════════════════════════════════════
-//  Test 9: VTK output for MITC9 element
-// ═════════════════════════════════════════════════════════════════════════
-
-void test_mitc9_vtk_output() {
-    std::println("  [9] MITC9 VTK output ...");
-
+TEST_CASE("MITC9 strains and mid-surface translation are finite") {
     MITC9Fixture fix;
     auto elem = fix.make_element();
 
-    // Write basic VTK output — verify no crashes
-#ifdef FALL_N_SOURCE_DIR
-    const auto out_dir = std::filesystem::path(FALL_N_SOURCE_DIR) / "build";
-#else
-    const auto out_dir = std::filesystem::path("./build");
-#endif
-
-    // For now, verify element can compute strains at all Gauss points
     Eigen::Vector<double, 54> u_loc = Eigen::Vector<double, 54>::Zero();
     u_loc[4 * 6 + 2] = 0.001;  // small bending of center node
 
+    // No NaN/Inf at any Gauss point
     for (std::size_t gp = 0; gp < elem.num_integration_points(); ++gp) {
         auto strain = elem.sample_generalized_strain_at_gp(gp, u_loc);
-        // Just verify no NaN/Inf
         for (int i = 0; i < 8; ++i) {
-            assert(std::isfinite(strain.components()[i]) &&
-                   "Strain at GP must be finite");
+            INFO("gp " << gp << ", component " << i);
+            CHECK(std::isfinite(strain.components()[i]));
         }
     }
-    std::println("    All {} Gauss point strains are finite", elem.num_integration_points());
 
-    // Verify sampling at arbitrary points
+    // Sampling at an arbitrary point
     auto u_mid = elem.sample_mid_surface_translation_local({0.0, 0.0}, u_loc);
-    assert(std::isfinite(u_mid[2]) && "Mid-surface displacement must be finite");
-    std::println("    Mid-surface translation at (0,0): ({:.6e}, {:.6e}, {:.6e})",
-                 u_mid[0], u_mid[1], u_mid[2]);
-    std::println("    PASSED");
+    CHECK(std::isfinite(u_mid[2]));
 }
 
 
-// ═════════════════════════════════════════════════════════════════════════
-//  Test 10: VTK output for MITC16 element
-// ═════════════════════════════════════════════════════════════════════════
-
-void test_mitc16_vtk_output() {
-    std::println("  [10] MITC16 VTK output ...");
-
+TEST_CASE("MITC16 strains are finite") {
     MITC16Fixture fix;
     auto elem = fix.make_element();
 
@@ -459,31 +339,22 @@ void test_mitc16_vtk_output() {
     for (std::size_t gp = 0; gp < elem.num_integration_points(); ++gp) {
         auto strain = elem.sample_generalized_strain_at_gp(gp, u_loc);
         for (int i = 0; i < 8; ++i) {
-            assert(std::isfinite(strain.components()[i]) &&
-                   "Strain at GP must be finite");
+            INFO("gp " << gp << ", component " << i);
+            CHECK(std::isfinite(strain.components()[i]));
         }
     }
-    std::println("    All {} Gauss point strains are finite", elem.num_integration_points());
-    std::println("    PASSED");
 }
 
 
-// ═════════════════════════════════════════════════════════════════════════
-//  Test 11: Mass matrix for MITC9
-// ═════════════════════════════════════════════════════════════════════════
-
-void test_mitc9_mass_matrix() {
-    std::println("  [11] MITC9 consistent mass matrix ...");
+TEST_CASE("MITC9 consistent mass matrix") {
     MITC9Fixture fix;
     auto elem = fix.make_element();
     elem.set_density(2.4e-3);
 
     auto M = elem.compute_consistent_mass_matrix();
-    assert(M.rows() == 54 && M.cols() == 54);
+    REQUIRE((M.rows() == 54 && M.cols() == 54));
 
-    // Mass matrix should be symmetric
-    assert(M.isApprox(M.transpose(), 1e-10) && "Mass matrix must be symmetric");
-    std::println("    Symmetric: yes");
+    CHECK(M.isApprox(M.transpose(), 1e-10));
 
     // Total mass = ρ · t · A = 2.4e-3 · 0.1 · 1.0 = 2.4e-4
     // For consistent mass: Σ_{a,b} M(a*6+k, b*6+k) = ρ·t·A for each k=0,1,2
@@ -496,24 +367,17 @@ void test_mitc9_mass_matrix() {
             for (int b = 0; b < 9; ++b)
                 sum += M(a * 6 + k, b * 6 + k);
 
-        std::println("    Total mass (k={}): {:.6e} (expect {:.6e})", k, sum, expected_mass);
-        assert(std::abs(sum - expected_mass) / expected_mass < 0.01 &&
-               "Consistent mass total must match ρ·t·A within 1%");
+        INFO("total mass (k=" << k << "): " << sum << ", expected " << expected_mass);
+        CHECK(std::abs(sum - expected_mass) / expected_mass < 0.01);
     }
-    std::println("    PASSED");
 }
 
 
-// ═════════════════════════════════════════════════════════════════════════
-//  Test 12: Corotational MITC4 — rigid rotation test
-// ═════════════════════════════════════════════════════════════════════════
-
-void test_corotational_rigid_rotation() {
-    std::println("  [12] CorotationalMITC4 rigid rotation ...");
+TEST_CASE("corotational MITC4 gives near-zero force under a rigid rotation") {
     MITC4Fixture fix;
     auto elem = fix.make_corot_mitc4();
 
-    // Apply a small rigid rotation about Z-axis (θ = 0.01 rad)
+    // Small rigid rotation about Z-axis (θ = 0.01 rad)
     const double theta = 0.01;
     const double ct = std::cos(theta);
     const double st = std::sin(theta);
@@ -539,43 +403,6 @@ void test_corotational_rigid_rotation() {
     auto f = elem.compute_internal_force_vector(u_rigid);
     double f_norm = f.norm();
 
-    std::println("    ||f(rigid rotation)|| = {:.2e} (expect ~0)", f_norm);
-    // Corotational should produce near-zero internal forces for rigid rotation
-    assert(f_norm < 1e-3 && "Rigid rotation should produce near-zero internal forces");
-    std::println("    PASSED");
-}
-
-} // anonymous namespace
-
-
-// ═════════════════════════════════════════════════════════════════════════
-//  Main
-// ═════════════════════════════════════════════════════════════════════════
-
-int main(int argc, char** argv) {
-    PetscInitialize(&argc, &argv, nullptr, nullptr);
-
-    std::println("================================================================");
-    std::println("  MITC Shell Element Tests (MITC9, MITC16, Corotational)");
-    std::println("================================================================\n");
-
-    test_mitc4_matches_original();
-    test_mitc9_stiffness_properties();
-    test_mitc16_stiffness_properties();
-    test_corotational_mitc4_zero_displacement();
-    test_corotational_mitc9_tangent();
-    test_mitc9_better_than_mitc4();
-    test_mitc9_internal_force_consistency();
-    test_mitc16_internal_force_consistency();
-    test_mitc9_vtk_output();
-    test_mitc16_vtk_output();
-    test_mitc9_mass_matrix();
-    test_corotational_rigid_rotation();
-
-    std::println("\n================================================================");
-    std::println("  All 12 MITC shell element tests PASSED.");
-    std::println("================================================================");
-
-    PetscFinalize();
-    return 0;
+    INFO("||f(rigid rotation)|| = " << f_norm);
+    CHECK(f_norm < 1e-3);
 }
