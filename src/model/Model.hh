@@ -393,7 +393,8 @@ public:
         VecAssemblyEnd(global_imposed_solution_.get());
     }
 
-    /// Constrain ALL DOFs of a node (homogeneous by default).
+    /// Constrain ALL DOFs of a node to zero. Replaces any earlier
+    /// constraint on that node, partial or not.
     void fix_node(std::size_t node_idx) noexcept {
         auto& node = domain_->node(node_idx);
         auto  num_dofs = node.num_dof();
@@ -402,7 +403,8 @@ public:
         auto dofs_idx = std::vector<PetscInt>(num_dofs);
         std::iota(dofs_idx.begin(), dofs_idx.end(), 0);
 
-        constraints_.insert({plex_id, {dofs_idx, std::vector<PetscScalar>(num_dofs, 0.0)}});
+        constraints_[plex_id] = {std::move(dofs_idx),
+                                 std::vector<PetscScalar>(num_dofs, 0.0)};
     }
 
     /// Constrain ALL DOFs of a node with prescribed values.

@@ -7,6 +7,7 @@
 
 #include "src/model/NodeSelector.hh"
 #include "src/model/ModelState.hh"
+#include "src/model/PrismaticDomainBuilder.hh"
 
 #include "doctest.h"
 
@@ -238,6 +239,24 @@ TEST_CASE("ModelState data structure") {
 // =============================================================================
 //  Per-DOF constraint API (PETSc + mesh)
 // =============================================================================
+
+TEST_CASE("fix_node replaces an earlier partial constraint") {
+    auto [D, grid] = fall_n::make_prismatic_domain(fall_n::PrismaticSpec{
+        .width = 1.0, .height = 1.0, .length = 1.0, .nx = 1, .ny = 1, .nz = 1});
+
+    ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+    Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
+    BeamModel M{D, mat};
+
+    M.constrain_dof(0, 1, 0.25);
+    M.fix_node(0);
+
+    CHECK(M.is_dof_constrained(0, 0));
+    CHECK(M.is_dof_constrained(0, 1));
+    CHECK(M.is_dof_constrained(0, 2));
+    CHECK(M.prescribed_value(0, 1) == 0.0);
+    CHECK(M.num_constraints() == 3);
+}
 
 TEST_CASE("constrain a single DOF") {
     Domain<DIM> D;
