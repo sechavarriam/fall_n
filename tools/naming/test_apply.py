@@ -25,6 +25,7 @@ public:
     int get_domain() const { return 1; }
     int twice() const { return 2 * get_domain(); }
     int thrice() const;
+    int count_items() const { return 4; }
 };
 inline int Model::thrice() const { return 3 * get_domain(); }
 namespace elem {
@@ -33,9 +34,13 @@ inline double size_of(const Tensor2& t) { return t.v; }
 }
 static const char* label = "Tensor2 get_domain";
 """,
+    "src/other.hh": """#pragma once
+struct Other { int count_items() const { return 0; } };
+""",
     "src/use.cpp": """#include "Tensor.hh"
 Tensor2 global_t{1.0};
 int f(fall_n::Model& m) { return m.get_domain(); }
+int h(fall_n::Model& m, Other& o) { return m.count_items() + o.count_items(); }
 namespace other { using namespace fall_n; Tensor2 g{2.0}; }
 """,
     "tools/naming/renames.csv": """id,batch,kind,old,new,scope,docs,note,approved
@@ -43,6 +48,7 @@ namespace other { using namespace fall_n; Tensor2 g{2.0}; }
 2,I,type,Tensor2,fall_n::math::Tensor,fall_n::math,comments,,yes
 3,I,member,get_domain,domain,class:Model,code,,yes
 4,X,type,Model,fall_n::Tensor,fall_n,code,,yes
+5,I,member,count_items,num_items,class:Model,code,,yes
 """,
 }
 EXPECT = {
@@ -55,9 +61,12 @@ EXPECT = {
     "I": {
         "src/Model.hh": ["int domain() const { return 1; }", "return 2 * domain();",
                          "return 3 * domain();", "const math::Tensor& t",
+                         "int num_items() const { return 4; }",
                          '"Tensor2 get_domain"'],
         "src/use.cpp": ["fall_n::math::Tensor global_t", "return m.domain();",
-                        "math::Tensor g{2.0}"],
+                        "math::Tensor g{2.0}",
+                        # Other also declares count_items: the access stays and is reported
+                        "m.count_items() + o.count_items()"],
         "src/Tensor.hh": ["struct Tensor { double v; };", "// Tensor is a symmetric",
                           "trace(const Tensor& t)"],
     },
@@ -83,6 +92,10 @@ def main():
             if p.returncode != 0:
                 print(f"batch {batch} failed:\n{p.stdout}{p.stderr}")
                 return 1
+            if batch == "I" and "ambiguous src/use.cpp:4 count_items" not in p.stdout:
+                print("batch I: a member access whose name another class declares must be "
+                      "reported as ambiguous\n" + p.stdout)
+                failures += 1
             for rel, needles in EXPECT[batch].items():
                 text = (root / rel).read_text(encoding="utf-8")
                 for n in needles:

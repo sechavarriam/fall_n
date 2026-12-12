@@ -356,11 +356,10 @@ def load_rows(path, batch):
     return rows
 
 
-def declared_members(files):
-    """Map member name -> set of classes that declare it (lexical, from check.py)."""
+def declared_names(files):
+    """Map name -> set of declaration kinds (lexical, from check.py)."""
     sys.path.insert(0, str(pathlib.Path(__file__).parent))
     import check  # noqa: E402
-    out = collections.defaultdict(set)
     decl_names = collections.defaultdict(set)
     for f in files:
         tokens, macros = check.lex(f.read_text(encoding="utf-8", errors="replace"))
@@ -368,7 +367,69 @@ def declared_members(files):
         sc.scan()
         for kind, name, line, scope in sc.decls:
             decl_names[name].add(kind)
-    return out, decl_names
+    return decl_names
+
+
+MEMBER_FOLLOWERS = {"(", ";", "=", "{", "[", ","}
+
+
+def member_owners(texts):
+    """Map member name -> set of classes whose body declares it, over source texts.
+
+    Lexical: an identifier directly in a class body (not inside a member function body,
+    an initializer or a parameter list) followed by ( ; = { [ or , is a member of that
+    class. Over-approximation is safe here: it can only make a site ambiguous.
+    """
+    owners = collections.defaultdict(set)
+    for text in texts:
+        toks = [t for t in tokenize(text) if t.kind not in ("ws", "lc", "bc")]
+        frames = []          # (kind, name, paren depth at push)
+        pending = None       # class name waiting for its '{'
+        parens = 0
+        i, n = 0, len(toks)
+        while i < n:
+            t = toks[i]
+            if t.text in ("class", "struct", "union") and t.kind == "id" \
+                    and not (i and toks[i - 1].text == "enum"):
+                j = i + 1
+                if j < n and toks[j].text == "alignas":            # alignas(16) Name
+                    depth, j = 0, j + 1
+                    while j < n:
+                        depth += {"(": 1, ")": -1}.get(toks[j].text, 0)
+                        j += 1
+                        if depth == 0:
+                            break
+                name = toks[j].text if j < n and toks[j].kind == "id" else None
+                k = j + 1
+                if name and k < n and toks[k].text == "<":      # explicit specialization
+                    depth = 0
+                    while k < n:
+                        depth += {"<": 1, ">": -1}.get(toks[k].text, 0)
+                        k += 1
+                        if depth == 0:
+                            break
+                if name and k < n and (toks[k].text in ("{", ":", "final")):
+                    pending = name
+                i = j + 1 if name else i + 1
+                continue
+            if t.text == "(":
+                parens += 1
+            elif t.text == ")":
+                parens -= 1
+            elif t.text == ";" and pending and parens == 0:
+                pending = None
+            elif t.text == "{":
+                frames.append(("class" if pending else "block", pending or "", parens))
+                pending = None
+            elif t.text == "}":
+                if frames:
+                    frames.pop()
+            elif t.kind == "id" and frames and frames[-1][0] == "class" \
+                    and parens == frames[-1][2] and t.text not in CPP_KEYWORDS \
+                    and i + 1 < n and toks[i + 1].text in MEMBER_FOLLOWERS:
+                owners[t.text].add(frames[-1][1])
+            i += 1
+    return owners
 
 
 def requires_members(text: str) -> set[str]:
@@ -389,8 +450,13 @@ def counts(text: str):
             len(re.findall(r"\bstatic_assert\b", body)))
 
 
-def rename_text(text: str, rel: str, rows: list[Row], forced=None):
-    """Rename one file's text. Returns (new_text, per_row, ambiguous, errors)."""
+def rename_text(text: str, rel: str, rows: list[Row], forced=None, owners=None):
+    """Rename one file's text. Returns (new_text, per_row, ambiguous, errors).
+
+    `owners` maps a member name to the classes that declare it (member_owners). With it, a
+    member access `x.name` whose class is unknown is renamed only when no class outside the
+    rows of this name declares it; otherwise the site is reported as ambiguous.
+    """
     forced = forced or {}
     by_old = collections.defaultdict(list)
     for r in rows:
@@ -416,7 +482,10 @@ def rename_text(text: str, rel: str, rows: list[Row], forced=None):
             per_row[file_rows[0].id] += 1
             continue
         if mem_rows:
-            row = resolve_member(mem_rows, site, EXTERNAL_MEMBERS, lambda r: False)
+            covered = {r.scope.split(":", 1)[1].split("::")[-1] for r in mem_rows}
+            row = resolve_member(
+                mem_rows, site, EXTERNAL_MEMBERS,
+                lambda r: owners is None or bool(owners.get(r.old, set()) - covered))
             if row:
                 edits.append((t.start, t.start + len(t.text), row.new))
                 per_row[row.id] += 1
@@ -507,7 +576,8 @@ def main(argv=None) -> int:
             if r.kind in MEMBER_KINDS and old in EXTERNAL_MEMBERS:
                 warnings.append(f"{old}: also an external member; only qualified and "
                                 f"in-class sites are renamed")
-    _, decl_names = declared_members(files)
+    decl_names = declared_names(files)
+    owners = member_owners(f.read_text(encoding="utf-8", errors="replace") for f in files)
     entity_kinds = {"type", "concept", "alias", "enum", "function", "namespace", "constant"}
     member_kinds = {"function", "field", "private_field", "member_alias"}
     renamed_away = {r.old for r in rows}
@@ -534,7 +604,7 @@ def main(argv=None) -> int:
         rel = f.relative_to(root).as_posix()
         with open(f, encoding="utf-8", errors="replace", newline="") as fh:
             text = fh.read()
-        new_text, counts_f, amb, errs = rename_text(text, rel, rows, forced)
+        new_text, counts_f, amb, errs = rename_text(text, rel, rows, forced, owners)
         per_row.update(counts_f)
         ambiguous += amb
         post_errors += errs

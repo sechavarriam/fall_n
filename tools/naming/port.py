@@ -112,6 +112,11 @@ def main(argv=None) -> int:
         base, head = f"{args.commit}^", args.commit
     else:
         base, head = args.range.split("..")
+    owners = None
+    if rows:   # member owners of the archive tree, which still uses the old names
+        names = git(archive, "ls-tree", "-r", "--name-only", base).stdout.split("\n")
+        owners = apply.member_owners(
+            show(archive, base, n) for n in names if n.endswith((".hh", ".cpp", ".h", ".hpp")))
     changes = git(archive, "diff", "--name-status", "--no-renames", base, head).stdout
     patch, notes = [], []
     for line in changes.splitlines():
@@ -125,7 +130,7 @@ def main(argv=None) -> int:
                 texts.append(None)
                 continue
             if path.endswith((".hh", ".cpp", ".h", ".hpp")) and rows:
-                text, _, amb, errs = apply.rename_text(text, tgt, rows)
+                text, _, amb, errs = apply.rename_text(text, tgt, rows, owners=owners)
                 notes += [f"ambiguous {a[0]}:{a[1]} {a[2]}" for a in amb] + errs
             if path.endswith((".hh", ".cpp", ".h", ".hpp")):
                 text = rewrite_includes(text, path, root, dest)
