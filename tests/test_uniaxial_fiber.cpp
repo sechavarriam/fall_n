@@ -1,36 +1,17 @@
-// =============================================================================
-//  test_uniaxial_fiber.cpp — Unit tests for uniaxial materials + fiber section
-// =============================================================================
-//
-//  Tests for Phase 2 (uniaxial cyclic materials) and Phase 3 (fiber section):
-//
-//    1. MenegottoPintoSteel — monotonic tension, monotonic compression,
-//       elastic range, cyclic reversal with Bauschinger effect
-//
-//    2. KentParkConcrete — compression envelope, tension cutoff,
-//       unloading/reloading, confined concrete
-//
-//    3. FiberSection3D — elastic cross-check vs TimoshenkoBeamSection3D,
-//       pure bending moment, axial + bending coupling,
-//       nonlinear response (yielding steel)
-//
-//    4. FiberSection2D — elastic verification, pure bending
-//
-// =============================================================================
+// Tests the Menegotto-Pinto steel and Kent-Park concrete uniaxial laws and the 2D and 3D fiber sections.
 
-#include <cassert>
 #include <cmath>
 #include <cstddef>
-#include <iostream>
 #include <vector>
 #include <array>
 #include <memory>
 
 #include <Eigen/Dense>
 
+#include "doctest.h"
+
 #include "header_files.hh"
 
-// New headers for this test
 #include "src/materials/constitutive_models/non_lineal/MenegottoPintoSteel.hh"
 #include "src/materials/constitutive_models/non_lineal/KentParkConcrete.hh"
 #include "src/materials/constitutive_models/non_lineal/FiberSection.hh"
@@ -38,25 +19,19 @@
 
 namespace {
 
-// ── Helpers ──────────────────────────────────────────────────────────────────
-
-int passed = 0, failed = 0;
-
-void report(const char* name, bool ok) {
-    if (ok) { ++passed; std::cout << "  PASS  " << name << "\n"; }
-    else    { ++failed; std::cout << "  FAIL  " << name << "\n"; }
-}
-
+// Relative closeness: |a - b| <= tol * (1 + |b|).
 constexpr bool approx(double a, double b, double tol = 1e-6) {
     return std::abs(a - b) <= tol * (1.0 + std::abs(b));
 }
+
+} // namespace
 
 
 // =============================================================================
 //  TEST 1: MenegottoPintoSteel — Elastic range
 // =============================================================================
 
-void test_steel_elastic_range() {
+TEST_CASE("steel virgin branch below yield") {
     double E  = 200000.0;  // MPa
     double fy = 420.0;     // MPa
     double b  = 0.01;      // hardening ratio
@@ -77,14 +52,14 @@ void test_steel_elastic_range() {
     const double R0 = 20.0;
     const double sig_star =
         b * 0.5 + (1.0 - b) * 0.5 / std::pow(1.0 + std::pow(0.5, R0), 1.0 / R0);
-    report("Steel: virgin branch follows the Menegotto-Pinto curve below yield",
-           approx(sig, sig_star * fy, 1e-12));
-    report("Steel: virgin branch practically elastic below yield (σ ≈ E*ε)",
-           approx(sig, E * 0.5 * ey, 1e-6));
+    // Virgin branch follows the Menegotto-Pinto curve below yield
+    CHECK(approx(sig, sig_star * fy, 1e-12));
+    // Virgin branch practically elastic below yield (σ ≈ E*ε)
+    CHECK(approx(sig, E * 0.5 * ey, 1e-6));
 
     auto C = steel.tangent(strain);
-    report("Steel: virgin tangent ≈ E below yield",
-           approx(C(0,0), E, 1e-5));
+    // Virgin tangent ≈ E below yield
+    CHECK(approx(C(0,0), E, 1e-5));
 }
 
 
@@ -92,11 +67,11 @@ void test_steel_elastic_range() {
 //  TEST 1b: MenegottoPintoSteel — Virgin branch continuous at first yield
 // =============================================================================
 //
-//  Regression for the former elastic shortcut, which jumped from fy to
-//  [b + (1 − b)·2^(−1/R0)]·fy when |E·ε| reached fy.  Gauss points whose
-//  strains differ by one ulp around εy returned stresses 14 MPa apart.
+//  An elastic shortcut that switches to the curve when |E·ε| reaches fy jumps
+//  from fy to [b + (1 − b)·2^(−1/R0)]·fy there, so Gauss points whose strains
+//  differ by one ulp around εy would return stresses 14 MPa apart.
 
-void test_steel_virgin_branch_continuous_at_yield() {
+TEST_CASE("steel virgin branch is continuous at first yield") {
     const double E = 200000.0, fy = 420.0, b = 0.01, R0 = 20.0;
     const MenegottoPintoSteel steel(E, fy, b);
     const double ey = fy / E;
@@ -112,12 +87,12 @@ void test_steel_virgin_branch_continuous_at_yield() {
     const double sig_above = sig_at(std::nextafter(-ey, -1.0));
     const double sig_star_1 = b + (1.0 - b) * std::pow(2.0, -1.0 / R0);
 
-    report("Steel: virgin branch continuous one ulp below εy",
-           std::abs(sig_below - sig_at_y) < 1e-9);
-    report("Steel: virgin branch continuous one ulp above εy",
-           std::abs(sig_above - sig_at_y) < 1e-9);
-    report("Steel: virgin branch at εy equals σ*(1)·fy",
-           approx(sig_at_y, -sig_star_1 * fy, 1e-12));
+    // Virgin branch continuous one ulp below εy
+    CHECK(std::abs(sig_below - sig_at_y) < 1e-9);
+    // Virgin branch continuous one ulp above εy
+    CHECK(std::abs(sig_above - sig_at_y) < 1e-9);
+    // Virgin branch at εy equals σ*(1)·fy
+    CHECK(approx(sig_at_y, -sig_star_1 * fy, 1e-12));
 
     // Monotonic tension sweep through yield: the Menegotto-Pinto slope never
     // exceeds E0, so no increment may exceed E·Δε.
@@ -130,8 +105,8 @@ void test_steel_virgin_branch_continuous_at_yield() {
         max_jump = std::max(max_jump, std::abs(sig - prev));
         prev = sig;
     }
-    report("Steel: virgin tension sweep has no stress jump above E·Δε",
-           max_jump <= E * deps * (1.0 + 1e-9));
+    // Virgin tension sweep has no stress jump above E·Δε
+    CHECK(max_jump <= E * deps * (1.0 + 1e-9));
 }
 
 
@@ -139,7 +114,7 @@ void test_steel_virgin_branch_continuous_at_yield() {
 //  TEST 2: MenegottoPintoSteel — Monotonic tension beyond yield
 // =============================================================================
 
-void test_steel_monotonic_tension() {
+TEST_CASE("steel monotonic tension beyond yield") {
     double E  = 200000.0;
     double fy = 420.0;
     double b  = 0.01;
@@ -162,16 +137,17 @@ void test_steel_monotonic_tension() {
     // Stress should be between fy and fy + b*E*(eps - ey) ≈ 420 + 0.01*200000*0.0189 = 457.8
     // The Menegotto-Pinto curve transitions smoothly, so the exact value
     // depends on R, but it should be > fy and < fy + b*E*eps
-    report("Steel: monotonic tension > fy",
-           sig > fy * 0.95);
+    // Monotonic tension > fy
+    CHECK(sig > fy * 0.95);
 
-    report("Steel: monotonic tension < upper bound",
-           sig < fy + b * E * eps * 1.5);
+    // Monotonic tension < upper bound
+    CHECK(sig < fy + b * E * eps * 1.5);
 
     // Tangent should be between b*E and E
     auto C = steel.tangent(strain);
-    report("Steel: post-yield tangent in (bE, E)",
-           C(0,0) > b * E * 0.5 && C(0,0) < E);
+    // Post-yield tangent in (bE, E)
+    CHECK(C(0,0) > b * E * 0.5);
+    CHECK(C(0,0) < E);
 }
 
 
@@ -179,7 +155,7 @@ void test_steel_monotonic_tension() {
 //  TEST 3: MenegottoPintoSteel — Cyclic reversal (Bauschinger)
 // =============================================================================
 
-void test_steel_cyclic_reversal() {
+TEST_CASE("steel cyclic reversal shows the Bauschinger effect") {
     double E  = 200000.0;
     double fy = 420.0;
     double b  = 0.01;
@@ -211,14 +187,14 @@ void test_steel_cyclic_reversal() {
     double sig = stress.components();
 
     // Due to Bauschinger effect, the stress should be compressive
-    report("Steel: cyclic reversal gives compressive stress",
-           sig < 0.0);
+    // Cyclic reversal gives compressive stress
+    CHECK(sig < 0.0);
 
     // The magnitude should be less than fy (Bauschinger effect for this excursion)
     // After cycling, the re-yield in compression occurs earlier
     // Actually, at -3×ey the material should have yielded in compression
-    report("Steel: Bauschinger — |σ| < f_y (softened)",
-           std::abs(sig) < fy * 1.5);  // some tolerance for hardening
+    // Bauschinger — |σ| < f_y (softened)
+    CHECK(std::abs(sig) < fy * 1.5);  // some tolerance for hardening
 }
 
 
@@ -226,7 +202,7 @@ void test_steel_cyclic_reversal() {
 //  TEST 4: MenegottoPintoSteel — Symmetry
 // =============================================================================
 
-void test_steel_symmetry() {
+TEST_CASE("steel is symmetric in tension and compression") {
     double E  = 200000.0;
     double fy = 420.0;
     double b  = 0.01;
@@ -260,8 +236,8 @@ void test_steel_symmetry() {
     double sig_pos = steel_pos.compute_response(s_pos).components();
     double sig_neg = steel_neg.compute_response(s_neg).components();
 
-    report("Steel: symmetric tension/compression",
-           approx(std::abs(sig_pos), std::abs(sig_neg), 1e-4));
+    // Symmetric tension/compression
+    CHECK(approx(std::abs(sig_pos), std::abs(sig_neg), 1e-4));
 }
 
 
@@ -269,7 +245,7 @@ void test_steel_symmetry() {
 //  TEST 5: KentParkConcrete — Compression envelope (ascending)
 // =============================================================================
 
-void test_concrete_compression_ascending() {
+TEST_CASE("concrete ascending compression envelope") {
     double fpc = 30.0;  // MPa (positive value)
 
     KentParkConcrete concrete(fpc);
@@ -281,8 +257,8 @@ void test_concrete_compression_ascending() {
     Stress<1> stress = concrete.compute_response(strain);
     double sig = stress.components();
 
-    report("Concrete: peak stress at ε₀ = −f'c",
-           approx(sig, -fpc, 1e-4));
+    // Peak stress at ε₀ = −f'c
+    CHECK(approx(sig, -fpc, 1e-4));
 
     // At half peak strain (−0.001), parabola gives σ = f'c·(2·0.5 − 0.25) = 0.75·f'c
     strain.set_components(-0.001);
@@ -290,8 +266,8 @@ void test_concrete_compression_ascending() {
     sig = stress.components();
 
     double expected = -fpc * (2.0 * 0.5 - 0.25);  // = -0.75 * f'c
-    report("Concrete: parabolic ascending at ε = ε₀/2",
-           approx(sig, expected, 1e-3));
+    // Parabolic ascending at ε = ε₀/2
+    CHECK(approx(sig, expected, 1e-3));
 }
 
 
@@ -299,7 +275,7 @@ void test_concrete_compression_ascending() {
 //  TEST 6: KentParkConcrete — Compression envelope (descending)
 // =============================================================================
 
-void test_concrete_compression_descending() {
+TEST_CASE("concrete descending compression envelope") {
     double fpc = 30.0;
 
     KentParkConcrete concrete(fpc);
@@ -315,16 +291,16 @@ void test_concrete_compression_descending() {
     double sig = stress.components();
 
     // Stress should be less than peak (in magnitude) since we're on descending branch
-    report("Concrete: descending branch |σ| < f'c",
-           std::abs(sig) < fpc);
+    // Descending branch |σ| < f'c
+    CHECK(std::abs(sig) < fpc);
 
     // But still in compression
-    report("Concrete: descending branch σ < 0",
-           sig < 0.0);
+    // Descending branch σ < 0
+    CHECK(sig < 0.0);
 
     // Should be above residual (0.2 * f'c)
-    report("Concrete: descending branch |σ| ≥ 0.2·f'c",
-           std::abs(sig) >= 0.2 * fpc - 1e-6);
+    // Descending branch |σ| ≥ 0.2·f'c
+    CHECK(std::abs(sig) >= 0.2 * fpc - 1e-6);
 }
 
 
@@ -332,7 +308,7 @@ void test_concrete_compression_descending() {
 //  TEST 7: KentParkConcrete — Tension cutoff
 // =============================================================================
 
-void test_concrete_tension_cutoff() {
+TEST_CASE("concrete tension cutoff") {
     double fpc = 30.0;
     double ft  = 3.0;   // 10% of f'c
 
@@ -347,8 +323,8 @@ void test_concrete_tension_cutoff() {
     Stress<1> stress = concrete.compute_response(strain);
     double sig = stress.components();
 
-    report("Concrete: tension elastic σ = E·ε",
-           approx(sig, Ec * eps_t, 1e-4));
+    // Tension elastic σ = E·ε
+    CHECK(approx(sig, Ec * eps_t, 1e-4));
 
     // Beyond cracking: stress should drop to zero
     double eps_crack = ft / Ec * 1.5;  // 150% of cracking strain
@@ -358,15 +334,15 @@ void test_concrete_tension_cutoff() {
     stress = concrete.compute_response(strain);
     sig = stress.components();
 
-    report("Concrete: tension cutoff σ ≈ 0 after cracking",
-           std::abs(sig) < 1e-3 * fpc);
+    // Tension cutoff σ ≈ 0 after cracking
+    CHECK(std::abs(sig) < 1e-3 * fpc);
 }
 
 // =============================================================================
 //  TEST 7b: KentParkConcrete - tensile softening branch is smooth and stateful
 // =============================================================================
 
-void test_concrete_tension_softening_branch() {
+TEST_CASE("concrete tensile softening branch is smooth and stateful") {
     double fpc = 30.0;
     KentParkConcreteTensionConfig tension{
         .tensile_strength = 0.02 * fpc,
@@ -386,27 +362,28 @@ void test_concrete_tension_softening_branch() {
     const double sig_mid = concrete.compute_response(strain).components();
     const auto C_mid = concrete.tangent(strain);
 
-    report("Concrete: softening branch keeps positive residual stress",
-           sig_mid > 0.0 && sig_mid < concrete.tensile_strength());
-    report("Concrete: softening branch has negative tangent",
-           C_mid(0,0) < 0.0);
+    // Softening branch keeps positive residual stress
+    CHECK(sig_mid > 0.0);
+    CHECK(sig_mid < concrete.tensile_strength());
+    // Softening branch has negative tangent
+    CHECK(C_mid(0,0) < 0.0);
 
     concrete.update(strain);
 
     Strain<1> unload;
     unload.set_components(0.25 * eps_mid);
     const double sig_unload = concrete.compute_response(unload).components();
-    report("Concrete: softened unloading still carries positive residual stress",
-           sig_unload > 0.0);
+    // Softened unloading still carries positive residual stress
+    CHECK(sig_unload > 0.0);
 
     Strain<1> reopen;
     reopen.set_components(eps_zero * 1.10);
     const double sig_reopen = concrete.compute_response(reopen).components();
-    report("Concrete: softened branch reaches near-zero stress beyond zero-crossing",
-           std::abs(sig_reopen) < 1.0e-3 * fpc);
+    // Softened branch reaches near-zero stress beyond zero-crossing
+    CHECK(std::abs(sig_reopen) < 1.0e-3 * fpc);
 }
 
-void test_concrete_tension_reclosure_branch_is_tangent_consistent() {
+TEST_CASE("concrete reclosure bridge tangent matches finite differences") {
     double fpc = 30.0;
     KentParkConcreteTensionConfig tension{
         .tensile_strength = 0.02 * fpc,
@@ -445,13 +422,13 @@ void test_concrete_tension_reclosure_branch_is_tangent_consistent() {
     const double sig_minus = concrete.compute_response(minus).components();
     const double Et_fd = (sig_plus - sig_minus) / (2.0 * h);
 
-    report("Concrete: reclosure bridge keeps positive residual stress",
-           sig > 0.0);
-    report("Concrete: reclosure bridge tangent matches finite differences",
-           std::abs(Et - Et_fd) <= 1.0e-4 * std::max({1.0, std::abs(Et), std::abs(Et_fd)}));
+    // Reclosure bridge keeps positive residual stress
+    CHECK(sig > 0.0);
+    // Reclosure bridge tangent matches finite differences
+    CHECK(std::abs(Et - Et_fd) <= 1.0e-4 * std::max({1.0, std::abs(Et), std::abs(Et_fd)}));
 }
 
-void test_concrete_tension_crack_transition_is_tangent_consistent() {
+TEST_CASE("concrete crack transition tangent matches finite differences") {
     double fpc = 30.0;
     KentParkConcreteTensionConfig tension{
         .tensile_strength = 0.02 * fpc,
@@ -480,10 +457,10 @@ void test_concrete_tension_crack_transition_is_tangent_consistent() {
     const double sig_minus = concrete.compute_response(minus).components();
     const double Et_fd = (sig_plus - sig_minus) / (2.0 * h);
 
-    report("Concrete: crack-transition probe remains in positive tensile branch",
-           sig > 0.0);
-    report("Concrete: crack-transition tangent matches finite differences",
-           std::abs(Et - Et_fd) <= 1.0e-4 * std::max({1.0, std::abs(Et), std::abs(Et_fd)}));
+    // Crack-transition probe remains in positive tensile branch
+    CHECK(sig > 0.0);
+    // Crack-transition tangent matches finite differences
+    CHECK(std::abs(Et - Et_fd) <= 1.0e-4 * std::max({1.0, std::abs(Et), std::abs(Et_fd)}));
 }
 
 
@@ -491,7 +468,7 @@ void test_concrete_tension_crack_transition_is_tangent_consistent() {
 //  TEST 8: KentParkConcrete — Unloading/reloading
 // =============================================================================
 
-void test_concrete_unloading() {
+TEST_CASE("concrete unloading and reloading") {
     double fpc = 30.0;
 
     KentParkConcrete concrete(fpc);
@@ -509,19 +486,19 @@ void test_concrete_unloading() {
     double sig = stress.components();
 
     // Upon partial unloading, stress should still be compressive
-    report("Concrete: unloading σ < 0 (still compression)",
-           sig < 0.0);
+    // Unloading σ < 0 (still compression)
+    CHECK(sig < 0.0);
 
-    report("Concrete: unloading |σ| < f'c",
-           std::abs(sig) < fpc * 1.1);
+    // Unloading |σ| < f'c
+    CHECK(std::abs(sig) < fpc * 1.1);
 
     // Test that at ε = −0.001 (past eps_pl), stress is ≈ 0 (fully unloaded)
     strain.set_components(-0.001);
     stress = concrete.compute_response(strain);
     sig = stress.components();
 
-    report("Concrete: fully unloaded σ ≈ 0",
-           std::abs(sig) < 1e-3 * fpc);
+    // Fully unloaded σ ≈ 0
+    CHECK(std::abs(sig) < 1e-3 * fpc);
 }
 
 
@@ -529,7 +506,7 @@ void test_concrete_unloading() {
 //  TEST 9: KentParkConcrete — Confined concrete (K > 1)
 // =============================================================================
 
-void test_concrete_confined() {
+TEST_CASE("confined concrete") {
     double fpc  = 30.0;
     double ft   = 3.0;
     double rhos = 0.01;    // 1% transverse reinforcement ratio
@@ -540,8 +517,8 @@ void test_concrete_confined() {
     KentParkConcrete confined(fpc, ft, rhos, fyh, hp, sh);
 
     double K = confined.confinement_factor();
-    report("Concrete: K > 1 for confined",
-           K > 1.0);
+    // K > 1 for confined
+    CHECK(K > 1.0);
 
     // Peak stress should be K * f'c
     double eps0 = confined.strain_at_peak();
@@ -551,12 +528,12 @@ void test_concrete_confined() {
     Stress<1> stress = confined.compute_response(strain);
     double sig = stress.components();
 
-    report("Concrete: confined peak stress ≈ K·f'c",
-           approx(std::abs(sig), K * fpc, fpc * 0.05));
+    // Confined peak stress ≈ K·f'c
+    CHECK(approx(std::abs(sig), K * fpc, fpc * 0.05));
 
     // Confined peak strain should be larger than unconfined
-    report("Concrete: confined ε₀ > −0.002",
-           eps0 < -0.002);
+    // Confined ε₀ > −0.002
+    CHECK(eps0 < -0.002);
 }
 
 
@@ -564,7 +541,7 @@ void test_concrete_confined() {
 //  TEST 10: MenegottoPintoSteel — Explicit external algorithmic state
 // =============================================================================
 
-void test_steel_external_algorithmic_state_path() {
+TEST_CASE("steel with an external algorithmic state") {
     double E  = 200000.0;
     double fy = 420.0;
     double b  = 0.01;
@@ -577,23 +554,24 @@ void test_steel_external_algorithmic_state_path() {
     MenegottoPintoState alpha{};
     steel.commit(alpha, preload);
 
-    report("Steel: external state commit yields the explicit state",
-           alpha.yielded && alpha.eps_committed > 0.0);
+    // External state commit yields the explicit state
+    CHECK(alpha.yielded);
+    CHECK(alpha.eps_committed > 0.0);
 
-    report("Steel: naked relation compatibility state stays virgin",
-           !steel.internal_state().yielded &&
-           approx(steel.internal_state().eps_committed, 0.0, 1e-12));
+    // Naked relation compatibility state stays virgin
+    CHECK(!steel.internal_state().yielded);
+    CHECK(approx(steel.internal_state().eps_committed, 0.0, 1e-12));
 
     MaterialInstance<MenegottoPintoSteel, CommittedState> site{E, fy, b};
     site.update(preload);
 
-    report("Steel site: algorithmic state is stored at the constitutive site",
-           site.internal_state().yielded &&
-           site.internal_state().eps_committed > 0.0);
+    // Algorithmic state is stored at the constitutive site
+    CHECK(site.internal_state().yielded);
+    CHECK(site.internal_state().eps_committed > 0.0);
 
-    report("Steel site: relation-owned compatibility state stays virgin",
-           !site.constitutive_relation().internal_state().yielded &&
-           approx(site.constitutive_relation().internal_state().eps_committed, 0.0, 1e-12));
+    // Relation-owned compatibility state stays virgin
+    CHECK(!site.constitutive_relation().internal_state().yielded);
+    CHECK(approx(site.constitutive_relation().internal_state().eps_committed, 0.0, 1e-12));
 }
 
 
@@ -601,7 +579,7 @@ void test_steel_external_algorithmic_state_path() {
 //  TEST 11: KentParkConcrete — Explicit external algorithmic state
 // =============================================================================
 
-void test_concrete_external_algorithmic_state_path() {
+TEST_CASE("concrete with an external algorithmic state") {
     double fpc = 30.0;
 
     KentParkConcrete concrete(fpc);
@@ -612,33 +590,33 @@ void test_concrete_external_algorithmic_state_path() {
     KentParkState alpha{};
     concrete.commit(alpha, preload);
 
-    report("Concrete: external state commit tracks compression envelope",
-           alpha.eps_min <= -0.003 + 1e-12 &&
-           alpha.sig_at_eps_min < 0.0);
+    // External state commit tracks compression envelope
+    CHECK(alpha.eps_min <= -0.003 + 1e-12);
+    CHECK(alpha.sig_at_eps_min < 0.0);
 
-    report("Concrete: naked relation compatibility state stays virgin",
-           approx(concrete.internal_state().eps_committed, 0.0, 1e-12) &&
-           approx(concrete.internal_state().eps_min, 0.0, 1e-12) &&
-           !concrete.internal_state().cracked);
+    // Naked relation compatibility state stays virgin
+    CHECK(approx(concrete.internal_state().eps_committed, 0.0, 1e-12));
+    CHECK(approx(concrete.internal_state().eps_min, 0.0, 1e-12));
+    CHECK(!concrete.internal_state().cracked);
 
     Strain<1> unload;
     unload.set_components(-0.001);
     const double unloaded_sig = concrete.compute_response(unload, alpha).components();
     const double virgin_sig = concrete.compute_response(unload).components();
 
-    report("Concrete: explicit external state changes the unloading response",
-           std::abs(unloaded_sig) < std::abs(virgin_sig));
+    // Explicit external state changes the unloading response
+    CHECK(std::abs(unloaded_sig) < std::abs(virgin_sig));
 
     MaterialInstance<KentParkConcrete, CommittedState> site{fpc};
     site.update(preload);
 
-    report("Concrete site: algorithmic state is stored at the constitutive site",
-           site.internal_state().eps_min <= -0.003 + 1e-12 &&
-           site.internal_state().sig_at_eps_min < 0.0);
+    // Algorithmic state is stored at the constitutive site
+    CHECK(site.internal_state().eps_min <= -0.003 + 1e-12);
+    CHECK(site.internal_state().sig_at_eps_min < 0.0);
 
-    report("Concrete site: relation-owned compatibility state stays virgin",
-           approx(site.constitutive_relation().internal_state().eps_committed, 0.0, 1e-12) &&
-           approx(site.constitutive_relation().internal_state().eps_min, 0.0, 1e-12));
+    // Relation-owned compatibility state stays virgin
+    CHECK(approx(site.constitutive_relation().internal_state().eps_committed, 0.0, 1e-12));
+    CHECK(approx(site.constitutive_relation().internal_state().eps_min, 0.0, 1e-12));
 }
 
 
@@ -650,7 +628,7 @@ void test_concrete_external_algorithmic_state_path() {
 //  discretized into fibers uniformly.  The section stiffness should
 //  match the exact elastic stiffness: EA, EI_y, EI_z.
 
-void test_fiber_section_elastic_crosscheck() {
+TEST_CASE("elastic 3D fiber section matches the exact section stiffness") {
     double E   = 200000.0;   // MPa
     double nu  = 0.3;
     double G   = E / (2.0 * (1.0 + nu));
@@ -702,36 +680,36 @@ void test_fiber_section_elastic_crosscheck() {
     // Check axial stiffness: D[0,0] = Σ Et·A = E·A_total
     double EA_fiber = D(0, 0);
     double EA_exact = E * A;
-    report("Fiber3D: EA matches exact",
-           approx(EA_fiber, EA_exact, 1e-4));
+    // EA matches exact
+    CHECK(approx(EA_fiber, EA_exact, 1e-4));
 
     // Check bending stiffness y: D[1,1] = Σ Et·z²·A ≈ E·Iy
     double EIy_fiber = D(1, 1);
     double EIy_exact = E * Iy;
-    report("Fiber3D: EI_y matches exact (10×10 grid)",
-           approx(EIy_fiber, EIy_exact, 0.02));  // 2% tolerance for grid discretization
+    // EI_y matches exact (10×10 grid)
+    CHECK(approx(EIy_fiber, EIy_exact, 0.02));  // 2% tolerance for grid discretization
 
     // Check bending stiffness z: D[2,2] = Σ Et·y²·A ≈ E·Iz
     double EIz_fiber = D(2, 2);
     double EIz_exact = E * Iz;
-    report("Fiber3D: EI_z matches exact (10×10 grid)",
-           approx(EIz_fiber, EIz_exact, 0.02));
+    // EI_z matches exact (10×10 grid)
+    CHECK(approx(EIz_fiber, EIz_exact, 0.02));
 
     // Check shear stiffness: D[3,3] = ky·G·A
-    report("Fiber3D: kyGA matches",
-           approx(D(3, 3), ky * G * A, 1e-4));
+    // KyGA matches
+    CHECK(approx(D(3, 3), ky * G * A, 1e-4));
 
-    report("Fiber3D: kzGA matches",
-           approx(D(4, 4), kz * G * A, 1e-4));
+    // KzGA matches
+    CHECK(approx(D(4, 4), kz * G * A, 1e-4));
 
     // Check torsion: D[5,5] = GJ
-    report("Fiber3D: GJ matches",
-           approx(D(5, 5), G * J, 1e-4));
+    // GJ matches
+    CHECK(approx(D(5, 5), G * J, 1e-4));
 
     // Coupling terms D[0,1] and D[0,2] should be ≈ 0 (centroid at origin)
-    report("Fiber3D: no axial-bending coupling",
-           std::abs(D(0, 1)) < 1e-6 * EA_exact &&
-           std::abs(D(0, 2)) < 1e-6 * EA_exact);
+    // No axial-bending coupling
+    CHECK(std::abs(D(0, 1)) < 1e-6 * EA_exact);
+    CHECK(std::abs(D(0, 2)) < 1e-6 * EA_exact);
 }
 
 
@@ -739,7 +717,7 @@ void test_fiber_section_elastic_crosscheck() {
 //  TEST 13: FiberSection3D — Pure bending (elastic) gives correct M = EI·κ
 // =============================================================================
 
-void test_fiber_section_pure_bending() {
+TEST_CASE("3D fiber section under pure elastic bending") {
     double E   = 200000.0;
     double nu  = 0.3;
     double G   = E / (2.0 * (1.0 + nu));
@@ -784,12 +762,12 @@ void test_fiber_section_pure_bending() {
     double My_expected = E * Iy * kappa_y;
     double My_actual   = forces[1];  // M_y
 
-    report("Fiber3D: pure bending M_y ≈ EI_y·κ_y",
-           approx(My_actual, My_expected, 0.02));
+    // Pure bending M_y ≈ EI_y·κ_y
+    CHECK(approx(My_actual, My_expected, 0.02));
 
     // N should be ≈ 0 (no axial strain)
-    report("Fiber3D: pure bending N ≈ 0",
-           std::abs(forces[0]) < 1e-6 * std::abs(My_expected));
+    // Pure bending N ≈ 0
+    CHECK(std::abs(forces[0]) < 1e-6 * std::abs(My_expected));
 }
 
 
@@ -800,7 +778,7 @@ void test_fiber_section_pure_bending() {
 //  A steel I-section simplified as 4 fibers (flanges + web discretized).
 //  Push curvature until all fibers yield → plastic moment M_p = f_y · Z_p.
 
-void test_fiber_section_plastic_moment() {
+TEST_CASE("3D fiber section reaches the plastic moment") {
     double E  = 200000.0;
     double fy = 250.0;   // MPa
     double b_h = 0.01;   // strain hardening ratio
@@ -853,14 +831,14 @@ void test_fiber_section_plastic_moment() {
 
     // With R0=20 and hardening, the moment at large curvature should be
     // close to M_p (within ~15% accounting for hardening and curved transition)
-    report("Fiber3D: plastic moment ≈ f_y·Z_p",
-           approx(std::abs(My), Mp, 0.20));
+    // Plastic moment ≈ f_y·Z_p
+    CHECK(approx(std::abs(My), Mp, 0.20));
 
     // The moment should definitely exceed the elastic moment
     double Iy = B * H * H * H / 12.0;
     double My_elastic = fy * Iy / (H / 2.0);  // = f_y · S
-    report("Fiber3D: M > My_elastic (plastic redistribution)",
-           std::abs(My) > My_elastic * 0.9);
+    // M > My_elastic (plastic redistribution)
+    CHECK(std::abs(My) > My_elastic * 0.9);
 }
 
 
@@ -868,7 +846,7 @@ void test_fiber_section_plastic_moment() {
 //  TEST 15: FiberSection2D — Elastic verification
 // =============================================================================
 
-void test_fiber_section_2d_elastic() {
+TEST_CASE("elastic 2D fiber section") {
     double E  = 30000.0;   // MPa (concrete-like)
     double G  = E / (2.4);
     double H  = 0.6;
@@ -894,14 +872,14 @@ void test_fiber_section_2d_elastic() {
     BeamGeneralizedStrain<3, 2> zero;
     auto D = section.tangent(zero);
 
-    report("Fiber2D: EA matches",
-           approx(D(0, 0), E * A, 1e-4));
+    // EA matches
+    CHECK(approx(D(0, 0), E * A, 1e-4));
 
-    report("Fiber2D: EI matches (20 fibers)",
-           approx(D(1, 1), E * I, 0.01));  // ~1% for 20 fibers
+    // EI matches (20 fibers)
+    CHECK(approx(D(1, 1), E * I, 0.01));  // ~1% for 20 fibers
 
-    report("Fiber2D: kGA matches",
-           approx(D(2, 2), 5.0/6.0 * G * A, 1e-4));
+    // KGA matches
+    CHECK(approx(D(2, 2), 5.0/6.0 * G * A, 1e-4));
 }
 
 
@@ -912,7 +890,7 @@ void test_fiber_section_2d_elastic() {
 //  A reinforced concrete section with concrete cover and 4 rebar.
 //  Tests that mixed materials work correctly.
 
-void test_fiber_section_rc() {
+TEST_CASE("reinforced concrete fiber section") {
     // Concrete properties
     double fpc = 30.0;   // MPa
     double Ec  = 2.0 * fpc / 0.002;  // 30000 MPa
@@ -976,8 +954,8 @@ void test_fiber_section_rc() {
 
     FiberSection3D section(G, 5.0/6.0, 5.0/6.0, J, std::move(fibers));
 
-    report("RC section: created with 104 fibers",
-           section.num_fibers() == 104);  // 100 concrete + 4 steel
+    // Created with 104 fibers
+    CHECK(section.num_fibers() == 104);  // 100 concrete + 4 steel
 
     // ── Test elastic stiffness ────────────────────────────────────────
     BeamGeneralizedStrain<6, 3> zero;
@@ -990,8 +968,8 @@ void test_fiber_section_rc() {
 
     // The concrete modulus is Ec = 2*fpc/eps0 = 30000,
     // but at zero strain the tangent from KentPark is Ec
-    report("RC section: EA reasonable",
-           approx(D(0, 0), EA_approx, 0.05));
+    // EA reasonable
+    CHECK(approx(D(0, 0), EA_approx, 0.05));
 
     // ── Test that section can handle pure compression ─────────────────
     BeamGeneralizedStrain<6, 3> comp_strain;
@@ -1000,8 +978,8 @@ void test_fiber_section_rc() {
     auto forces = section.compute_response(comp_strain);
     double N = forces[0];
 
-    report("RC section: compression gives N < 0",
-           N < 0.0);
+    // Compression gives N < 0
+    CHECK(N < 0.0);
 }
 
 
@@ -1009,7 +987,7 @@ void test_fiber_section_rc() {
 //  TEST 17: FiberSection — update/commit propagates to fibers
 // =============================================================================
 
-void test_fiber_section_commit() {
+TEST_CASE("fiber section update reaches the fibers") {
     double E  = 200000.0;
     double fy = 420.0;
     double b  = 0.01;
@@ -1038,8 +1016,8 @@ void test_fiber_section_commit() {
 
     // The internal state should reflect the update
     const auto& state = section.internal_state();
-    report("Fiber section: commit updates num_fibers",
-           state.num_fibers == 4);
+    // Commit updates num_fibers
+    CHECK(state.num_fibers == 4);
 }
 
 
@@ -1050,92 +1028,24 @@ void test_fiber_section_commit() {
 //  These are really verified by static_assert in the header files, but
 //  we document them here as explicit test points.
 
-void test_concept_satisfaction() {
-    report("MenegottoPintoSteel satisfies ConstitutiveRelation",
-           ConstitutiveRelation<MenegottoPintoSteel>);
+TEST_CASE("uniaxial laws and fiber sections satisfy the constitutive concepts") {
+    CHECK(ConstitutiveRelation<MenegottoPintoSteel>);
 
-    report("MenegottoPintoSteel satisfies InelasticConstitutiveRelation",
-           InelasticConstitutiveRelation<MenegottoPintoSteel>);
+    CHECK(InelasticConstitutiveRelation<MenegottoPintoSteel>);
 
-    report("MenegottoPintoSteel satisfies ExternallyStateDrivenConstitutiveRelation",
-           ExternallyStateDrivenConstitutiveRelation<MenegottoPintoSteel>);
+    CHECK(ExternallyStateDrivenConstitutiveRelation<MenegottoPintoSteel>);
 
-    report("KentParkConcrete satisfies ConstitutiveRelation",
-           ConstitutiveRelation<KentParkConcrete>);
+    CHECK(ConstitutiveRelation<KentParkConcrete>);
 
-    report("KentParkConcrete satisfies InelasticConstitutiveRelation",
-           InelasticConstitutiveRelation<KentParkConcrete>);
+    CHECK(InelasticConstitutiveRelation<KentParkConcrete>);
 
-    report("KentParkConcrete satisfies ExternallyStateDrivenConstitutiveRelation",
-           ExternallyStateDrivenConstitutiveRelation<KentParkConcrete>);
+    CHECK(ExternallyStateDrivenConstitutiveRelation<KentParkConcrete>);
 
-    report("FiberSection3D satisfies ConstitutiveRelation",
-           ConstitutiveRelation<FiberSection3D>);
+    CHECK(ConstitutiveRelation<FiberSection3D>);
 
-    report("FiberSection3D satisfies InelasticConstitutiveRelation",
-           InelasticConstitutiveRelation<FiberSection3D>);
+    CHECK(InelasticConstitutiveRelation<FiberSection3D>);
 
-    report("FiberSection2D satisfies ConstitutiveRelation",
-           ConstitutiveRelation<FiberSection2D>);
+    CHECK(ConstitutiveRelation<FiberSection2D>);
 
-    report("FiberSection2D satisfies InelasticConstitutiveRelation",
-           InelasticConstitutiveRelation<FiberSection2D>);
-}
-
-
-} // anonymous namespace
-
-
-// =============================================================================
-//  main
-// =============================================================================
-
-int main() {
-    std::cout << "\n=== Uniaxial Materials + Fiber Section Tests ===\n\n";
-
-    // ── Menegotto-Pinto Steel ─────────────────────────────────────────
-    std::cout << "─── Menegotto-Pinto Steel ───\n";
-    test_steel_elastic_range();
-    test_steel_virgin_branch_continuous_at_yield();
-    test_steel_monotonic_tension();
-    test_steel_cyclic_reversal();
-    test_steel_symmetry();
-
-    // ── Kent-Park Concrete ────────────────────────────────────────────
-    std::cout << "\n─── Kent-Park Concrete ───\n";
-    test_concrete_compression_ascending();
-    test_concrete_compression_descending();
-    test_concrete_tension_cutoff();
-    test_concrete_tension_softening_branch();
-    test_concrete_tension_reclosure_branch_is_tangent_consistent();
-    test_concrete_tension_crack_transition_is_tangent_consistent();
-    test_concrete_unloading();
-    test_concrete_confined();
-    test_steel_external_algorithmic_state_path();
-    test_concrete_external_algorithmic_state_path();
-
-    // ── Fiber Section 3D ──────────────────────────────────────────────
-    std::cout << "\n─── Fiber Section 3D ───\n";
-    test_fiber_section_elastic_crosscheck();
-    test_fiber_section_pure_bending();
-    test_fiber_section_plastic_moment();
-
-    // ── Fiber Section 2D ──────────────────────────────────────────────
-    std::cout << "\n─── Fiber Section 2D ───\n";
-    test_fiber_section_2d_elastic();
-
-    // ── RC Section ────────────────────────────────────────────────────
-    std::cout << "\n─── Reinforced Concrete Section ───\n";
-    test_fiber_section_rc();
-    test_fiber_section_commit();
-
-    // ── Concept verification ──────────────────────────────────────────
-    std::cout << "\n─── Concept Verification ───\n";
-    test_concept_satisfaction();
-
-    // ── Summary ───────────────────────────────────────────────────────
-    std::cout << "\n=== Uniaxial + Fiber Tests ===\n";
-    std::cout << "=== " << passed << " PASSED, " << failed << " FAILED ===\n";
-
-    return failed ? 1 : 0;
+    CHECK(InelasticConstitutiveRelation<FiberSection2D>);
 }
