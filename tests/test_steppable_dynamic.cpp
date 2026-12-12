@@ -1,37 +1,17 @@
-// =============================================================================
-//  test_steppable_dynamic.cpp — Phase A: Single-step API + StepDirector
-// =============================================================================
+// Tests the single-step control API of DynamicAnalysis and the step directors on one hex8 element.
 //
-//  Validates the single-step control API for DynamicAnalysis:
-//
-//    1. step()           — single time step advance + convergence
-//    2. step_n(n)        — advance exactly n steps
-//    3. step_to(t)       — advance to target time
-//    4. step_to + pause_at_times — breakpoint pausing
-//    5. step_n + pause_every_n   — periodic pause
-//    6. step_to + custom predicate — condition-based pause
-//    7. compose directors — most restrictive verdict wins
-//    8. set_time_step / get_time_step — runtime dt change
-//    9. Equivalence: step-by-step vs batch solve()
-//   10. StepVerdict::Stop via stop_on director
-//
-//  Mesh: single hex8 element, unit cube [0,1]³, 8 nodes.
-//  BCs: x=0 face clamped, x=1 free with initial displacement.
-//
-//  Requires PETSc runtime.
-//
-// =============================================================================
+// Mesh: single hex8 element, unit cube [0,1]³, 8 nodes.
+// BCs: x=0 face clamped, x=1 face free with an initial displacement.
 
-#include <cassert>
 #include <cmath>
 #include <cstring>
-#include <iostream>
-#include <iomanip>
 #include <memory>
 #include <vector>
 #include <array>
 
 #include <petsc.h>
+
+#include "doctest.h"
 
 #include "header_files.hh"
 
@@ -47,20 +27,7 @@ static const double omega_est =
     M_PI / 2.0 * std::sqrt(E_mod / rho);
 static const double T_est = 2.0 * M_PI / omega_est;
 
-static int passed = 0;
-static int failed = 0;
-
 // ── Helpers ───────────────────────────────────────────────────────────────────
-
-static void check(bool cond, const char* msg) {
-    if (cond) {
-        std::cout << "  [PASS] " << msg << "\n";
-        ++passed;
-    } else {
-        std::cout << "  [FAIL] " << msg << "\n";
-        ++failed;
-    }
-}
 
 static void create_unit_cube(Domain<DIM>& D) {
     D.preallocate_node_capacity(8);
@@ -81,8 +48,7 @@ static void create_unit_cube(Domain<DIM>& D) {
 
 using Policy = ThreeDimensionalMaterial;
 
-/// Create a fresh DynamicAnalysis with unit-cube model, IC, and density.
-/// Uses local statics pattern to avoid init-order pitfalls.
+/// Unit-cube model with clamped x=0 face and density, ready for a DynamicAnalysis.
 struct TestFixture {
     Domain<DIM>                       domain;
     ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
@@ -109,13 +75,7 @@ static void apply_ic(fall_n::DynamicAnalysis<Policy>& dyn) {
 }
 
 
-// =============================================================================
-//  Test 1: step() — single time step
-// =============================================================================
-
-static void test_1_single_step() {
-    std::cout << "\n--- Test 1: step() — single time step ---\n";
-
+TEST_CASE("step advances a single time step") {
     TestFixture fix;
     fall_n::DynamicAnalysis<Policy> dyn(fix.model.get());
     apply_ic(dyn);
@@ -123,25 +83,19 @@ static void test_1_single_step() {
     double dt = T_est / 50.0;
     dyn.set_time_step(dt);
 
-    check(dyn.current_time() == 0.0, "Initial time is 0");
+    CHECK(dyn.current_time() == 0.0);
 
     bool ok = dyn.step();
-    check(ok, "First step converged");
-    check(dyn.current_time() > 0.0, "Time advanced after step()");
-    check(dyn.current_step() == 1, "Step number is 1");
+    REQUIRE(ok);
+    CHECK(dyn.current_time() > 0.0);
+    CHECK(dyn.current_step() == 1);
 
     auto u = dyn.get_nodal_displacement(1);
-    check(std::abs(u[0]) > 1e-12, "Displacement is non-zero after step");
+    CHECK(std::abs(u[0]) > 1e-12);
 }
 
 
-// =============================================================================
-//  Test 2: step_n(n) — advance exactly n steps
-// =============================================================================
-
-static void test_2_step_n() {
-    std::cout << "\n--- Test 2: step_n(n) — advance exactly n steps ---\n";
-
+TEST_CASE("step_n advances exactly n steps") {
     TestFixture fix;
     fall_n::DynamicAnalysis<Policy> dyn(fix.model.get());
     apply_ic(dyn);
@@ -150,22 +104,15 @@ static void test_2_step_n() {
     dyn.set_time_step(dt);
 
     auto verdict = dyn.step_n(10);
-    check(verdict == fall_n::StepVerdict::Continue, "step_n(10) returned Continue");
-    check(dyn.current_step() == 10, "Step number is 10");
+    CHECK(verdict == fall_n::StepVerdict::Continue);
+    CHECK(dyn.current_step() == 10);
 
     double expected_t = 10.0 * dt;
-    check(std::abs(dyn.current_time() - expected_t) < 1e-10,
-          "Time is approximately 10*dt");
+    CHECK(std::abs(dyn.current_time() - expected_t) < 1e-10);
 }
 
 
-// =============================================================================
-//  Test 3: step_to(t) — advance to target time
-// =============================================================================
-
-static void test_3_step_to() {
-    std::cout << "\n--- Test 3: step_to(t) — advance to target time ---\n";
-
+TEST_CASE("step_to advances to the target time") {
     TestFixture fix;
     fall_n::DynamicAnalysis<Policy> dyn(fix.model.get());
     apply_ic(dyn);
@@ -176,23 +123,16 @@ static void test_3_step_to() {
     double t_target = 0.5 * T_est;
     auto verdict = dyn.step_to(t_target);
 
-    check(verdict == fall_n::StepVerdict::Continue,
-          "step_to returned Continue (reached target)");
-    check(dyn.current_time() >= t_target - 1e-10,
-          "Time reached target");
+    CHECK(verdict == fall_n::StepVerdict::Continue);
+    CHECK(dyn.current_time() >= t_target - 1e-10);
 
+    // Non-zero displacement at half a period
     auto u = dyn.get_nodal_displacement(1);
-    check(std::abs(u[0]) > 1e-12, "Non-zero displacement at half-period");
+    CHECK(std::abs(u[0]) > 1e-12);
 }
 
 
-// =============================================================================
-//  Test 4: step_to + pause_at_times
-// =============================================================================
-
-static void test_4_pause_at_times() {
-    std::cout << "\n--- Test 4: step_to + pause_at_times ---\n";
-
+TEST_CASE("step_to pauses at a breakpoint time and resumes") {
     TestFixture fix;
     fall_n::DynamicAnalysis<Policy> dyn(fix.model.get());
     apply_ic(dyn);
@@ -206,37 +146,20 @@ static void test_4_pause_at_times() {
     auto dir = fall_n::step_director::pause_at_times<
         Model<Policy>>({t_pause});
 
-    // Should pause at t_pause
+    // Pauses at t_pause, before the final target
     auto v1 = dyn.step_to(t_final, dir);
-    check(v1 == fall_n::StepVerdict::Pause,
-          "step_to paused at breakpoint");
-    check(dyn.current_time() >= t_pause - dt,
-          "Time is at or past the pause point");
-    check(dyn.current_time() < t_final - dt,
-          "Time is before the final target");
+    CHECK(v1 == fall_n::StepVerdict::Pause);
+    CHECK(dyn.current_time() >= t_pause - dt);
+    CHECK(dyn.current_time() < t_final - dt);
 
-    // Capture displacement at pause
-    auto u_pause = dyn.get_nodal_displacement(1);
-    PetscPrintf(PETSC_COMM_WORLD,
-        "  u_x at pause (t=%.4f) = %.6e\n",
-        dyn.current_time(), u_pause[0]);
-
-    // Resume to final time (breakpoint consumed)
+    // Resumes to the final time; the breakpoint is consumed.
     auto v2 = dyn.step_to(t_final, dir);
-    check(v2 == fall_n::StepVerdict::Continue,
-          "Resumed and reached t_final");
-    check(dyn.current_time() >= t_final - 1e-10,
-          "Time reached t_final after resume");
+    CHECK(v2 == fall_n::StepVerdict::Continue);
+    CHECK(dyn.current_time() >= t_final - 1e-10);
 }
 
 
-// =============================================================================
-//  Test 5: step_n + pause_every_n
-// =============================================================================
-
-static void test_5_pause_every_n() {
-    std::cout << "\n--- Test 5: step_n + pause_every_n ---\n";
-
+TEST_CASE("step_n pauses every n steps") {
     TestFixture fix;
     fall_n::DynamicAnalysis<Policy> dyn(fix.model.get());
     apply_ic(dyn);
@@ -247,27 +170,19 @@ static void test_5_pause_every_n() {
     auto dir = fall_n::step_director::pause_every_n<
         Model<Policy>>(5);
 
-    // Should pause after 5 steps
+    // Pauses after 5 steps
     auto v1 = dyn.step_n(20, dir);
-    check(v1 == fall_n::StepVerdict::Pause,
-          "step_n(20) paused after 5 steps");
-    check(dyn.current_step() == 5, "Paused at step 5");
+    CHECK(v1 == fall_n::StepVerdict::Pause);
+    CHECK(dyn.current_step() == 5);
 
-    // Resume for 20 more — will pause at step 10
+    // Resuming for 20 more pauses again at step 10
     auto v2 = dyn.step_n(20, dir);
-    check(v2 == fall_n::StepVerdict::Pause,
-          "Paused again at step 10");
-    check(dyn.current_step() == 10, "Paused at step 10");
+    CHECK(v2 == fall_n::StepVerdict::Pause);
+    CHECK(dyn.current_step() == 10);
 }
 
 
-// =============================================================================
-//  Test 6: step_to + custom predicate (pause_on)
-// =============================================================================
-
-static void test_6_custom_predicate() {
-    std::cout << "\n--- Test 6: pause_on — custom condition ---\n";
-
+TEST_CASE("pause_on pauses on a custom condition") {
     TestFixture fix;
     fall_n::DynamicAnalysis<Policy> dyn(fix.model.get());
     apply_ic(dyn);
@@ -275,7 +190,7 @@ static void test_6_custom_predicate() {
     double dt = T_est / 50.0;
     dyn.set_time_step(dt);
 
-    // Pause when displacement exceeds a threshold
+    // Pause when the displacement exceeds a threshold
     double threshold = 0.0008;
     auto dir = fall_n::step_director::pause_on(
         [&dyn, threshold](const fall_n::StepEvent&,
@@ -286,22 +201,14 @@ static void test_6_custom_predicate() {
 
     fall_n::StepDirector<Model<Policy>> typed_dir = dir;
     auto v = dyn.step_to(T_est, typed_dir);
-    check(v == fall_n::StepVerdict::Pause,
-          "Paused on displacement threshold");
+    CHECK(v == fall_n::StepVerdict::Pause);
 
     auto u = dyn.get_nodal_displacement(1);
-    check(std::abs(u[0]) > threshold,
-          "Displacement exceeds threshold at pause");
+    CHECK(std::abs(u[0]) > threshold);
 }
 
 
-// =============================================================================
-//  Test 7: compose directors
-// =============================================================================
-
-static void test_7_compose_directors() {
-    std::cout << "\n--- Test 7: compose directors ---\n";
-
+TEST_CASE("composed directors take the most restrictive verdict") {
     TestFixture fix;
     fall_n::DynamicAnalysis<Policy> dyn(fix.model.get());
     apply_ic(dyn);
@@ -313,75 +220,58 @@ static void test_7_compose_directors() {
 
     // Director 1: pause at T/4
     auto d1 = fall_n::step_director::pause_at_times<M>({0.25 * T_est});
-    // Director 2: pause every 20 steps (which won't fire in first 10 steps)
+    // Director 2: pause every 20 steps
     auto d2 = fall_n::step_director::pause_every_n<M>(20);
 
     auto composed = fall_n::step_director::compose<M>(d1, d2);
 
-    // d1 should fire first (at ~step 12-13)
+    // d1 fires first, around step 12-13.
     auto v = dyn.step_to(T_est, composed);
-    check(v == fall_n::StepVerdict::Pause,
-          "Composed director paused");
-    check(dyn.current_time() >= 0.25 * T_est - dt,
-          "Paused at approximately T/4 (d1 fired)");
+    CHECK(v == fall_n::StepVerdict::Pause);
+    CHECK(dyn.current_time() >= 0.25 * T_est - dt);
 }
 
 
-// =============================================================================
-//  Test 8: set_time_step / get_time_step
-// =============================================================================
-
-static void test_8_time_step_reconfig() {
-    std::cout << "\n--- Test 8: set_time_step / get_time_step ---\n";
-
+TEST_CASE("time step can be changed between steps") {
     TestFixture fix;
     fall_n::DynamicAnalysis<Policy> dyn(fix.model.get());
     apply_ic(dyn);
 
     double dt1 = T_est / 50.0;
     dyn.set_time_step(dt1);
-    check(std::abs(dyn.get_time_step() - dt1) < 1e-15,
-          "get_time_step returns set value");
+    CHECK(std::abs(dyn.get_time_step() - dt1) < 1e-15);
 
-    // Advance a few steps at dt1
+    // A few steps at dt1
     dyn.step_n(5);
     double t_after_5 = dyn.current_time();
 
-    // Change to smaller dt
+    // Halve the time step
     double dt2 = dt1 / 2.0;
     dyn.set_time_step(dt2);
-    check(std::abs(dyn.get_time_step() - dt2) < 1e-15,
-          "get_time_step updated after set_time_step");
+    CHECK(std::abs(dyn.get_time_step() - dt2) < 1e-15);
 
-    // Advance 5 more steps at dt2
+    // Five more steps at dt2
     dyn.step_n(5);
     double t_after_10 = dyn.current_time();
     double advance = t_after_10 - t_after_5;
 
-    // Should have advanced approximately 5 * dt2
-    check(std::abs(advance - 5.0 * dt2) < dt2 * 0.5,
-          "Time advance consistent with halved dt");
+    // The time advance is about 5 * dt2.
+    CHECK(std::abs(advance - 5.0 * dt2) < dt2 * 0.5);
 }
 
 
-// =============================================================================
-//  Test 9: Equivalence — step-by-step vs batch solve()
-// =============================================================================
-
-static void test_9_equivalence() {
-    std::cout << "\n--- Test 9: step-by-step vs batch solve() equivalence ---\n";
-
+TEST_CASE("step-by-step and batch solve agree") {
     double dt = T_est / 50.0;
     double t_final = 0.5 * T_est;
 
-    // ── Batch solve ─────────────────────────────────────────────────
+    // Batch solve
     TestFixture fix1;
     fall_n::DynamicAnalysis<Policy> dyn1(fix1.model.get());
     apply_ic(dyn1);
     dyn1.solve(t_final, dt);
     auto u_batch = dyn1.get_nodal_displacement(1);
 
-    // ── step_to solve ───────────────────────────────────────────────
+    // step_to solve
     TestFixture fix2;
     fall_n::DynamicAnalysis<Policy> dyn2(fix2.model.get());
     apply_ic(dyn2);
@@ -389,40 +279,25 @@ static void test_9_equivalence() {
     dyn2.step_to(t_final);
     auto u_step = dyn2.get_nodal_displacement(1);
 
-    PetscPrintf(PETSC_COMM_WORLD,
-        "  Batch    u_x = %.10e\n"
-        "  step_to  u_x = %.10e\n"
-        "  diff         = %.6e\n",
-        u_batch[0], u_step[0], std::abs(u_batch[0] - u_step[0]));
+    INFO("batch u_x = " << u_batch[0] << ", step_to u_x = " << u_step[0]);
 
-    // NOTE: The batch solve uses TSSolve which internally calls TSStep
-    // in a loop with the Monitor registered.  The step_to path calls
-    // TSStep manually but ALSO has the Monitor running.  This means
-    // post_step_ is called twice per step in step_to (once from Monitor,
-    // once from step()).  We need to verify the results are still correct.
-    // The commit is idempotent so this is safe, but the displacement values
-    // may slightly differ due to the TS internal state management.
+    // The batch solve runs TSSolve, which calls TSStep in a loop with the
+    // monitor registered. The step_to path calls TSStep itself with the
+    // monitor also running, so post_step_ runs twice per step (monitor and
+    // step()). The commit is idempotent, but the displacements may differ
+    // slightly through the TS internal state.
 
-    check(std::abs(u_step[0]) > 1e-10,
-          "step_to produced non-zero displacement");
-    check(std::abs(u_batch[0]) > 1e-10,
-          "batch solve produced non-zero displacement");
+    CHECK(std::abs(u_step[0]) > 1e-10);
+    CHECK(std::abs(u_batch[0]) > 1e-10);
 
-    // The two approaches should be reasonably close
+    // The two approaches are reasonably close.
     double rel_diff = std::abs(u_batch[0] - u_step[0]) /
                       std::max(std::abs(u_batch[0]), 1e-15);
-    check(rel_diff < 0.1,
-          "Relative difference < 10% (both approaches consistent)");
+    CHECK(rel_diff < 0.1);
 }
 
 
-// =============================================================================
-//  Test 10: StepVerdict::Stop via stop_on
-// =============================================================================
-
-static void test_10_stop_on() {
-    std::cout << "\n--- Test 10: StepVerdict::Stop via stop_on ---\n";
-
+TEST_CASE("stop_on director returns Stop") {
     TestFixture fix;
     fall_n::DynamicAnalysis<Policy> dyn(fix.model.get());
     apply_ic(dyn);
@@ -430,7 +305,7 @@ static void test_10_stop_on() {
     double dt = T_est / 50.0;
     dyn.set_time_step(dt);
 
-    // Stop if step number exceeds 3
+    // Stop once the step number reaches 3
     auto dir = fall_n::step_director::stop_on(
         []([[maybe_unused]] const fall_n::StepEvent& ev,
            [[maybe_unused]] const Model<Policy>&) {
@@ -439,20 +314,12 @@ static void test_10_stop_on() {
 
     fall_n::StepDirector<Model<Policy>> typed_dir = dir;
     auto v = dyn.step_to(T_est, typed_dir);
-    check(v == fall_n::StepVerdict::Stop,
-          "step_to returned Stop");
-    check(dyn.current_step() <= 3,
-          "Stopped at or before step 3");
+    CHECK(v == fall_n::StepVerdict::Stop);
+    CHECK(dyn.current_step() <= 3);
 }
 
 
-// =============================================================================
-//  Test 11: Shared nonlinear solve profile config reaches TS/SNES
-// =============================================================================
-
-static void test_11_nonlinear_solve_profile_config() {
-    std::cout << "\n--- Test 11: dynamic nonlinear solve profile config ---\n";
-
+TEST_CASE("declared nonlinear solve profile reaches the TS SNES") {
     TestFixture fix;
     fall_n::DynamicAnalysis<Policy> dyn(fix.model.get());
     apply_ic(dyn);
@@ -475,53 +342,18 @@ static void test_11_nonlinear_solve_profile_config() {
     double dt = T_est / 50.0;
     dyn.set_time_step(dt);
 
-    check(dyn.nonlinear_solve_profiles().size() == 1,
-          "One dynamic nonlinear solve profile declared");
-    check(dyn.active_nonlinear_solve_profile().label == "dynamic_trust_region",
-          "Active dynamic nonlinear solve profile preserved");
+    REQUIRE(dyn.nonlinear_solve_profiles().size() == 1);
+    CHECK(dyn.active_nonlinear_solve_profile().label == "dynamic_trust_region");
 
     bool ok = dyn.step();
-    check(ok, "Dynamic step converged with declared nonlinear solve profile");
+    CHECK(ok);
 
     SNES snes{nullptr};
     FALL_N_PETSC_CHECK(TSGetSNES(dyn.get_ts(), &snes));
-    check(snes != nullptr, "Dynamic TS exposes an internal SNES handle");
+    REQUIRE(snes != nullptr);
 
     SNESType snes_type{nullptr};
     FALL_N_PETSC_CHECK(SNESGetType(snes, &snes_type));
-    check(snes_type != nullptr && std::strcmp(snes_type, SNESNEWTONTR) == 0,
-          "Declared trust-region profile reached the TS SNES");
-}
-
-
-// =============================================================================
-//  Main
-// =============================================================================
-
-int main(int argc, char* argv[]) {
-    PetscInitialize(&argc, &argv, nullptr, nullptr);
-
-    std::cout << "═══════════════════════════════════════════════════════\n"
-              << "  Phase A: Single-Step API + StepDirector Tests\n"
-              << "  (DynamicAnalysis, 1 Hex8, unit cube)\n"
-              << "═══════════════════════════════════════════════════════\n";
-
-    test_1_single_step();
-    test_2_step_n();
-    test_3_step_to();
-    test_4_pause_at_times();
-    test_5_pause_every_n();
-    test_6_custom_predicate();
-    test_7_compose_directors();
-    test_8_time_step_reconfig();
-    test_9_equivalence();
-    test_10_stop_on();
-    test_11_nonlinear_solve_profile_config();
-
-    std::cout << "\n═══════════════════════════════════════════════════════\n"
-              << "  Summary: " << passed << " passed, " << failed << " failed\n"
-              << "═══════════════════════════════════════════════════════\n";
-
-    PetscFinalize();
-    return (failed > 0) ? 1 : 0;
+    REQUIRE(snes_type != nullptr);
+    CHECK(std::strcmp(snes_type, SNESNEWTONTR) == 0);
 }
