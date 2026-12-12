@@ -1,113 +1,83 @@
-// tests/test_point.cpp — Unit tests for geometry::Point<Dim>
-//
-// Compile: (added as fall_n_point_test in CMakeLists.txt)
-// Run:     ./build/fall_n_point_test
+// Tests geometry::Point<Dim>: construction, coordinate access, storage and the PointT concept.
 
-#include <cassert>
 #include <cmath>
 #include <array>
-#include <iostream>
 #include <type_traits>
+
+#include "doctest.h"
 
 #include "../src/geometry/Point.hh"
 
-// ---------- helpers ---------------------------------------------------------
-static bool approx(double a, double b, double tol = 1e-12) {
+namespace {
+
+bool approx(double a, double b, double tol = 1e-12) {
     return std::abs(a - b) < tol;
 }
 
-// ===========================================================================
-// 1. Default construction — zero-initialized
-// ===========================================================================
-static void test_default_construction() {
+}  // namespace
+
+// Compile-time checks stay as static_assert; the test cases that hold only those make no
+// runtime assertions.
+
+TEST_CASE("default construction is zero-initialized") {
     constexpr geometry::Point<3> p{};
     static_assert(p.coord(0) == 0.0);
     static_assert(p.coord(1) == 0.0);
     static_assert(p.coord(2) == 0.0);
-    std::cout << "[PASS] test_default_construction\n";
 }
 
-// ===========================================================================
-// 2. Variadic constructor
-// ===========================================================================
-static void test_variadic_constructor() {
+TEST_CASE("variadic constructor") {
     constexpr geometry::Point<3> p{1.0, 2.0, 3.0};
     static_assert(p.coord(0) == 1.0);
     static_assert(p.coord(1) == 2.0);
     static_assert(p.coord(2) == 3.0);
-    std::cout << "[PASS] test_variadic_constructor\n";
 }
 
-// ===========================================================================
-// 3. Array constructor
-// ===========================================================================
-static void test_array_constructor() {
+TEST_CASE("array constructor") {
     constexpr std::array<double, 2> arr{4.0, 5.0};
     constexpr geometry::Point<2> p{arr};
     static_assert(p.coord(0) == 4.0);
     static_assert(p.coord(1) == 5.0);
-    std::cout << "[PASS] test_array_constructor\n";
 }
 
-// ===========================================================================
-// 4. Coordinate mutation (set_coord)
-// ===========================================================================
-static void test_set_coord() {
+TEST_CASE("set_coord by index and by array") {
     geometry::Point<3> p{};
     p.set_coord(0, 10.0);
     p.set_coord(1, 20.0);
     p.set_coord(2, 30.0);
-    assert(approx(p.coord(0), 10.0));
-    assert(approx(p.coord(1), 20.0));
-    assert(approx(p.coord(2), 30.0));
+    CHECK(approx(p.coord(0), 10.0));
+    CHECK(approx(p.coord(1), 20.0));
+    CHECK(approx(p.coord(2), 30.0));
 
-    // set_coord with array
     p.set_coord(std::array<double, 3>{7.0, 8.0, 9.0});
-    assert(approx(p.coord(0), 7.0));
-    assert(approx(p.coord(1), 8.0));
-    assert(approx(p.coord(2), 9.0));
-
-    std::cout << "[PASS] test_set_coord\n";
+    CHECK(approx(p.coord(0), 7.0));
+    CHECK(approx(p.coord(1), 8.0));
+    CHECK(approx(p.coord(2), 9.0));
 }
 
-// ===========================================================================
-// 5. coord_ref returns const reference to internal array
-// ===========================================================================
-static void test_coord_ref() {
+TEST_CASE("coord_ref returns a reference to the internal array") {
     geometry::Point<2> p{3.0, 4.0};
     const auto& ref = p.coord_ref();
-    assert(&ref == &p.coord_ref());  // same object
-    assert(approx(ref[0], 3.0));
-    assert(approx(ref[1], 4.0));
-    std::cout << "[PASS] test_coord_ref\n";
+    CHECK(&ref == &p.coord_ref());  // same object
+    CHECK(approx(ref[0], 3.0));
+    CHECK(approx(ref[1], 4.0));
 }
 
-// ===========================================================================
-// 6. Static dim member
-// ===========================================================================
-static void test_dim_member() {
+TEST_CASE("static dim member") {
     static_assert(geometry::Point<1>::dim == 1);
     static_assert(geometry::Point<2>::dim == 2);
     static_assert(geometry::Point<3>::dim == 3);
-    std::cout << "[PASS] test_dim_member\n";
 }
 
-// ===========================================================================
-// 7. PointT concept: Point satisfies it
-// ===========================================================================
-static void test_concept_point() {
+TEST_CASE("Point satisfies the PointT concept") {
     static_assert(geometry::PointT<geometry::Point<1>>);
     static_assert(geometry::PointT<geometry::Point<2>>);
     static_assert(geometry::PointT<geometry::Point<3>>);
-    // Global alias also works
+    // The global alias also works.
     static_assert(PointT<geometry::Point<3>>);
-    std::cout << "[PASS] test_concept_point\n";
 }
 
-// ===========================================================================
-// 8. Constexpr-ness: Point is fully usable at compile time
-// ===========================================================================
-static void test_constexpr() {
+TEST_CASE("Point is usable at compile time") {
     constexpr geometry::Point<3> p{1.0, 2.0, 3.0};
     constexpr auto arr = p.coord();
     static_assert(arr[0] == 1.0);
@@ -115,86 +85,44 @@ static void test_constexpr() {
     static_assert(arr[2] == 3.0);
     // coord_ref at runtime
     const auto& ref = p.coord_ref();
-    assert(approx(ref[0], 1.0));
-    std::cout << "[PASS] test_constexpr\n";
+    CHECK(approx(ref[0], 1.0));
 }
 
-// ===========================================================================
-// 9. 1D Point
-// ===========================================================================
-static void test_1d_point() {
+TEST_CASE("one-dimensional point") {
     constexpr geometry::Point<1> p{42.0};
     static_assert(p.coord(0) == 42.0);
     static_assert(p.dim == 1);
-    std::cout << "[PASS] test_1d_point\n";
 }
 
-// ===========================================================================
-// 10. Copy semantics
-// ===========================================================================
-static void test_copy() {
+TEST_CASE("copies are independent") {
     geometry::Point<3> a{1.0, 2.0, 3.0};
     geometry::Point<3> b = a;            // copy
     b.set_coord(0, 99.0);
-    assert(approx(a.coord(0), 1.0));     // a unchanged
-    assert(approx(b.coord(0), 99.0));
-    std::cout << "[PASS] test_copy\n";
+    CHECK(approx(a.coord(0), 1.0));      // a unchanged
+    CHECK(approx(b.coord(0), 99.0));
 }
 
-// ===========================================================================
-// 11. Variadic constructor rejects wrong arity (SFINAE)
-// ===========================================================================
-static void test_wrong_arity_rejected() {
-    // geometry::Point<3> p{1.0, 2.0};  // should NOT compile
+TEST_CASE("variadic constructor rejects the wrong arity") {
+    // geometry::Point<3> p{1.0, 2.0};  // must not compile
     static_assert(!std::is_constructible_v<geometry::Point<3>, double, double>);
-    // geometry::Point<2> q{1.0, 2.0, 3.0};  // should NOT compile
+    // geometry::Point<2> q{1.0, 2.0, 3.0};  // must not compile
     static_assert(!std::is_constructible_v<geometry::Point<2>, double, double, double>);
-    std::cout << "[PASS] test_wrong_arity_rejected\n";
 }
 
-// ===========================================================================
-// 12. coord() aliases the internal storage for lvalues
-// ===========================================================================
-static void test_coord_aliases_internal_storage() {
+TEST_CASE("coord aliases the internal storage for lvalues") {
     geometry::Point<3> p{2.0, 4.0, 6.0};
     const auto& coords = p.coord();
-    assert(&coords == &p.coord_ref());
-    assert(coords.data() == p.data());
-    std::cout << "[PASS] test_coord_aliases_internal_storage\n";
+    CHECK(&coords == &p.coord_ref());
+    CHECK(coords.data() == p.data());
 }
 
-// ===========================================================================
-// 13. data() exposes contiguous coordinate storage
-// ===========================================================================
-static void test_data_pointer() {
+TEST_CASE("data exposes contiguous coordinate storage") {
     geometry::Point<2> p{5.0, 7.0};
     const double* data = p.data();
-    assert(approx(data[0], 5.0));
-    assert(approx(data[1], 7.0));
+    CHECK(approx(data[0], 5.0));
+    CHECK(approx(data[1], 7.0));
 
     double* mutable_data = p.data();
     mutable_data[1] = 9.0;
-    assert(approx(p.coord(1), 9.0));
-    std::cout << "[PASS] test_data_pointer\n";
-}
-
-// ===========================================================================
-
-int main() {
-    test_default_construction();
-    test_variadic_constructor();
-    test_array_constructor();
-    test_set_coord();
-    test_coord_ref();
-    test_dim_member();
-    test_concept_point();
-    test_constexpr();
-    test_1d_point();
-    test_copy();
-    test_wrong_arity_rejected();
-    test_coord_aliases_internal_storage();
-    test_data_pointer();
-
-    std::cout << "\n=== All 13 Point tests PASSED ===\n";
-    return 0;
+    CHECK(approx(p.coord(1), 9.0));
 }

@@ -1,8 +1,11 @@
-#include <cassert>
+// Tests ElementGeometry: embedded topology, integration and quadrature order, copies, and MITC4 shell stiffness.
+
 #include <cmath>
 #include <cstddef>
 #include <numbers>
 #include <span>
+
+#include "doctest.h"
 
 #include "header_files.hh"
 
@@ -12,15 +15,9 @@ constexpr bool approx(double a, double b, double tol = 1e-12) {
   return std::abs(a - b) <= tol;
 }
 
-// ── Reporting helpers ────────────────────────────────────────────────────
-int passed = 0, failed = 0;
+} // namespace
 
-void report(const char *name, bool ok) {
-  if (ok) { ++passed; std::cout << "  PASS  " << name << "\n"; }
-  else    { ++failed; std::cout << "  FAIL  " << name << "\n"; }
-}
-
-void test_type_erasure_allows_embedded_topological_dim() {
+TEST_CASE("type erasure accepts an embedded topological dimension") {
   static constexpr std::size_t dim = 3;
 
   Node<dim> n1{0, 0.0, 0.0, 0.0};
@@ -33,20 +30,21 @@ void test_type_erasure_allows_embedded_topological_dim() {
 
   ElementGeometry<dim> geom(element, integrator);
 
-  // The key regression: wrapper must accept topo_dim != dim.
-  assert(geom.topological_dimension() == 1);
-  assert(geom.num_nodes() == 2);
+  // The wrapper must accept topo_dim != dim.
+  CHECK(geom.topological_dimension() == 1);
+  CHECK(geom.num_nodes() == 2);
 
   // evaluate_jacobian returns a 3×1 matrix for embedded beams (non-square).
   auto J = geom.evaluate_jacobian(geom.reference_integration_point(0));
-  assert(J.rows() == 3 && J.cols() == 1);
+  CHECK(J.rows() == 3);
+  CHECK(J.cols() == 1);
 
   // differential_measure for 1D-in-3D = ‖J‖ = L/2 = 0.5
   double dm = geom.differential_measure(geom.reference_integration_point(0));
-  assert(approx(dm, 0.5, 1e-10));
+  CHECK(approx(dm, 0.5, 1e-10));
 }
 
-void test_integrate_span_full_dim_2d_constant() {
+TEST_CASE("integrating a constant over the unit square") {
   static constexpr std::size_t dim = 2;
 
   Node<dim> n1{0, 0.0, 0.0};
@@ -64,26 +62,27 @@ void test_integrate_span_full_dim_2d_constant() {
 
   ElementGeometry<dim> geom(element, integrator);
 
-  assert(geom.topological_dimension() == 2);
-  assert(geom.num_integration_points() == 4);
+  CHECK(geom.topological_dimension() == 2);
+  CHECK(geom.num_integration_points() == 4);
 
   // ∫ I dΩ  over the unit square should yield I (area = 1).
   // Uses the non-virtual template integrate(F&&): no std::function, no heap.
   const Eigen::MatrixXd I = Eigen::MatrixXd::Identity(2, 2);
   const Eigen::MatrixXd M = geom.integrate([&](std::span<const double> /*X*/) { return I; });
 
-  assert(M.rows() == 2 && M.cols() == 2);
-  assert(approx(M(0, 0), 1.0, 1e-10));
-  assert(approx(M(1, 1), 1.0, 1e-10));
-  assert(approx(M(0, 1), 0.0, 1e-10));
-  assert(approx(M(1, 0), 0.0, 1e-10));
+  CHECK(M.rows() == 2);
+  CHECK(M.cols() == 2);
+  CHECK(approx(M(0, 0), 1.0, 1e-10));
+  CHECK(approx(M(1, 1), 1.0, 1e-10));
+  CHECK(approx(M(0, 1), 0.0, 1e-10));
+  CHECK(approx(M(1, 0), 0.0, 1e-10));
 
   // Also test scalar integrate: area of unit square = 1
   double area = geom.integrate([](std::span<const double> /*X*/) { return 1.0; });
-  assert(approx(area, 1.0, 1e-10));
+  CHECK(approx(area, 1.0, 1e-10));
 }
 
-void test_reference_integration_point_span_shape() {
+TEST_CASE("reference integration point span refers to stable storage") {
   static constexpr std::size_t dim = 2;
 
   Node<dim> n1{0, 0.0, 0.0};
@@ -98,18 +97,20 @@ void test_reference_integration_point_span_shape() {
   ElementGeometry<dim> geom(element, integrator);
 
   const auto p0 = geom.reference_integration_point(0);
-  assert(p0.size() == 2);
-  assert(p0.data() != nullptr);
-  assert(p0[0] >= -1.0 && p0[0] <= 1.0);
-  assert(p0[1] >= -1.0 && p0[1] <= 1.0);
+  CHECK(p0.size() == 2);
+  CHECK(p0.data() != nullptr);
+  CHECK(p0[0] >= -1.0);
+  CHECK(p0[0] <= 1.0);
+  CHECK(p0[1] >= -1.0);
+  CHECK(p0[1] <= 1.0);
 
   const auto p0_again = geom.reference_integration_point(0);
-  assert(p0_again.size() == 2);
+  CHECK(p0_again.size() == 2);
   // Should refer to stable storage (span view).
-  assert(p0_again.data() == p0.data());
+  CHECK(p0_again.data() == p0.data());
 }
 
-void test_copy_preserves_geometry_metadata() {
+TEST_CASE("copy and assignment preserve geometry metadata") {
   static constexpr std::size_t dim = 2;
 
   Node<dim> n1{0, 0.0, 0.0};
@@ -131,39 +132,39 @@ void test_copy_preserves_geometry_metadata() {
   ElementGeometry<dim> assigned(element, integrator);
   assigned = geom;
 
-  bool ok = true;
-  ok = ok && (next_offset == 9);
-  ok = ok && copied.has_sieve_id() && assigned.has_sieve_id();
-  ok = ok && (copied.sieve_id() == 17) && (assigned.sieve_id() == 17);
-  ok = ok && (copied.physical_group() == "solid");
-  ok = ok && (assigned.physical_group() == "solid");
-  ok = ok && (copied.integration_points().size() == geom.integration_points().size());
-  ok = ok && (assigned.integration_points().size() == geom.integration_points().size());
+  CHECK(next_offset == 9);
+  CHECK(copied.has_sieve_id());
+  CHECK(assigned.has_sieve_id());
+  CHECK(copied.sieve_id() == 17);
+  CHECK(assigned.sieve_id() == 17);
+  CHECK(copied.physical_group() == "solid");
+  CHECK(assigned.physical_group() == "solid");
+  REQUIRE(copied.integration_points().size() == geom.integration_points().size());
+  REQUIRE(assigned.integration_points().size() == geom.integration_points().size());
 
   for (std::size_t i = 0; i < geom.integration_points().size(); ++i) {
     const auto& original_gp = geom.integration_points()[i];
     const auto& copied_gp = copied.integration_points()[i];
     const auto& assigned_gp = assigned.integration_points()[i];
 
-    ok = ok && (copied_gp.id() == original_gp.id());
-    ok = ok && (assigned_gp.id() == original_gp.id());
-    ok = ok && approx(copied_gp.coord(0), original_gp.coord(0), 1e-12);
-    ok = ok && approx(copied_gp.coord(1), original_gp.coord(1), 1e-12);
-    ok = ok && approx(assigned_gp.coord(0), original_gp.coord(0), 1e-12);
-    ok = ok && approx(assigned_gp.coord(1), original_gp.coord(1), 1e-12);
-    ok = ok && copied_gp.is_weighted() && assigned_gp.is_weighted();
-    ok = ok && approx(copied_gp.weight(), geom.weight(i), 1e-12);
-    ok = ok && approx(assigned_gp.weight(), geom.weight(i), 1e-12);
+    CHECK(copied_gp.id() == original_gp.id());
+    CHECK(assigned_gp.id() == original_gp.id());
+    CHECK(approx(copied_gp.coord(0), original_gp.coord(0), 1e-12));
+    CHECK(approx(copied_gp.coord(1), original_gp.coord(1), 1e-12));
+    CHECK(approx(assigned_gp.coord(0), original_gp.coord(0), 1e-12));
+    CHECK(approx(assigned_gp.coord(1), original_gp.coord(1), 1e-12));
+    CHECK(copied_gp.is_weighted());
+    CHECK(assigned_gp.is_weighted());
+    CHECK(approx(copied_gp.weight(), geom.weight(i), 1e-12));
+    CHECK(approx(assigned_gp.weight(), geom.weight(i), 1e-12));
   }
 
   copied.integration_points()[0].set_id(99);
-  ok = ok && (geom.integration_points()[0].id() == 5);
-  ok = ok && (copied.integration_points()[0].id() == 99);
-
-  report(__func__, ok);
+  CHECK(geom.integration_points()[0].id() == 5);
+  CHECK(copied.integration_points()[0].id() == 99);
 }
 
-void test_integrate_embedded_1d_in_3d() {
+TEST_CASE("length of a line embedded in 3D") {
   // A line element of length 1.0 embedded in 3D.
   // ∫ 1 ds = L = 1.0 (using differential_measure = ‖J‖ = L/2).
   static constexpr std::size_t dim = 3;
@@ -177,7 +178,7 @@ void test_integrate_embedded_1d_in_3d() {
   ElementGeometry<dim> geom(element, integrator);
 
   double length = geom.integrate([](std::span<const double>) { return 1.0; });
-  assert(approx(length, 1.0, 1e-10));
+  CHECK(approx(length, 1.0, 1e-10));
 
   // Diagonal line: length = sqrt(3)
   Node<dim> n3{2, 1.0, 1.0, 1.0};
@@ -186,15 +187,15 @@ void test_integrate_embedded_1d_in_3d() {
   ElementGeometry<dim> geom_diag(elem_diag, integrator);
 
   double diag_len = geom_diag.integrate([](std::span<const double>) { return 1.0; });
-  assert(approx(diag_len, std::sqrt(3.0), 1e-10));
+  CHECK(approx(diag_len, std::sqrt(3.0), 1e-10));
 }
 
 // =====================================================================================
-// New tests: inclined surfaces, scaled elements, quadrature order variations
+// Inclined surfaces, scaled elements, quadrature order variations
 // =====================================================================================
 
 // -- Inclined plane in 3D (surface element: 2D topology in 3D space) -----------
-void test_inclined_plane_surface_area() {
+TEST_CASE("area of an inclined plane in 3D") {
   // A Q4 surface element forming a tilted plane in 3D.
   // The plane is the unit square in XY rotated 45° about the X-axis.
   //
@@ -235,30 +236,27 @@ void test_inclined_plane_surface_area() {
   GaussLegendreCellIntegrator<2, 2> integrator;
   ElementGeometry<dim> geom(element, integrator);
 
-  bool ok = true;
-
   // Check topology
-  ok = ok && (geom.topological_dimension() == 2);
-  ok = ok && (geom.num_nodes() == 4);
-  ok = ok && (geom.num_integration_points() == 4);
+  CHECK(geom.topological_dimension() == 2);
+  CHECK(geom.num_nodes() == 4);
+  CHECK(geom.num_integration_points() == 4);
 
   // Check Jacobian shape: 3×2
   auto J = geom.evaluate_jacobian(geom.reference_integration_point(0));
-  ok = ok && (J.rows() == 3 && J.cols() == 2);
+  CHECK(J.rows() == 3);
+  CHECK(J.cols() == 2);
 
   // differential_measure at any GP (constant for affine element) = √2/4
   double dm = geom.differential_measure(geom.reference_integration_point(0));
-  ok = ok && approx(dm, std::sqrt(2.0) / 4.0, 1e-10);
+  CHECK(approx(dm, std::sqrt(2.0) / 4.0, 1e-10));
 
   // Integrate area: should be √2
   double area = geom.integrate([](std::span<const double>) { return 1.0; });
-  ok = ok && approx(area, std::sqrt(2.0), 1e-10);
-
-  report(__func__, ok);
+  CHECK(approx(area, std::sqrt(2.0), 1e-10));
 }
 
 // -- Scaled rectangle (non-unit square) ----------------------------------------
-void test_scaled_rectangle_2d() {
+TEST_CASE("scaled rectangle in 2D") {
   // A 2×3 rectangle: origin at (0,0), corners at (2,0), (2,3), (0,3).
   // Area = 6.
   static constexpr std::size_t dim = 2;
@@ -275,15 +273,13 @@ void test_scaled_rectangle_2d() {
   GaussLegendreCellIntegrator<2, 2> integrator;
   ElementGeometry<dim> geom(element, integrator);
 
-  bool ok = true;
-
   // differential_measure = |detJ| = (2/2)*(3/2) = 1.5 (constant for affine)
   double dm = geom.differential_measure(geom.reference_integration_point(0));
-  ok = ok && approx(dm, 1.5, 1e-10);
+  CHECK(approx(dm, 1.5, 1e-10));
 
   // Area = ∫ 1 dΩ = 6
   double area = geom.integrate([](std::span<const double>) { return 1.0; });
-  ok = ok && approx(area, 6.0, 1e-10);
+  CHECK(approx(area, 6.0, 1e-10));
 
   // Integrate x²: ∫₀² ∫₀³ x² dy dx = 3 · [x³/3]₀² = 3 · 8/3 = 8
   // Need to map ξ → x: x(ξ,η) = 1 + ξ (for this element).
@@ -292,13 +288,11 @@ void test_scaled_rectangle_2d() {
     auto X = geom.map_local_point(xi);
     return X[0] * X[0];
   });
-  ok = ok && approx(int_x2, 8.0, 1e-10);
-
-  report(__func__, ok);
+  CHECK(approx(int_x2, 8.0, 1e-10));
 }
 
 // -- Quadrature order convergence: 1×1, 2×2, 3×3 for a quadratic field --------
-void test_quadrature_order_convergence_2d() {
+TEST_CASE("quadrature order on a quadratic field in 2D") {
   // Q4 unit square. Integrand: f(x,y) = x².
   // Exact: ∫₀¹ ∫₀¹ x² dy dx = 1/3.
   //
@@ -323,14 +317,12 @@ void test_quadrature_order_convergence_2d() {
   };
 
   const double exact = 1.0 / 3.0;
-  bool ok = true;
-
   // 1×1 Gauss: 1 point — cannot integrate x² exactly
   {
     GaussLegendreCellIntegrator<1, 1> integ;
     ElementGeometry<dim> geom(element, integ);
     double val = geom.integrate([&](auto xi) { return integrand(geom, xi); });
-    ok = ok && !approx(val, exact, 1e-6); // Must NOT be exact
+    CHECK(!approx(val, exact, 1e-6));  // Must NOT be exact
   }
 
   // 2×2 Gauss: exact for quadratics
@@ -338,7 +330,7 @@ void test_quadrature_order_convergence_2d() {
     GaussLegendreCellIntegrator<2, 2> integ;
     ElementGeometry<dim> geom(element, integ);
     double val = geom.integrate([&](auto xi) { return integrand(geom, xi); });
-    ok = ok && approx(val, exact, 1e-10);
+    CHECK(approx(val, exact, 1e-10));
   }
 
   // 3×3 Gauss: also exact
@@ -346,14 +338,12 @@ void test_quadrature_order_convergence_2d() {
     GaussLegendreCellIntegrator<3, 3> integ;
     ElementGeometry<dim> geom(element, integ);
     double val = geom.integrate([&](auto xi) { return integrand(geom, xi); });
-    ok = ok && approx(val, exact, 1e-10);
+    CHECK(approx(val, exact, 1e-10));
   }
-
-  report(__func__, ok);
 }
 
 // -- Quadrature order convergence for polynomial: ∫₀¹ x⁴ dx ─────────────
-void test_quadrature_1d_polynomial_convergence() {
+TEST_CASE("quadrature order on a quartic along a line") {
   // ∫₀¹ x⁴ dx = 1/5 = 0.2
   // GL n-point rule is exact for polynomials up to degree 2n-1.
   //   n=2: exact up to degree 3 → NOT exact for x⁴
@@ -368,8 +358,6 @@ void test_quadrature_1d_polynomial_convergence() {
   std::optional<std::array<Node<dim>*, 2>> nodes{std::array<Node<dim>*, 2>{&a, &b}};
   LagrangeElement2D<2> element(nodes);
 
-  bool ok = true;
-
   // n=2: not exact
   {
     GaussLegendreCellIntegrator<2> integ;
@@ -378,7 +366,7 @@ void test_quadrature_1d_polynomial_convergence() {
       auto X = geom.map_local_point(xi);
       return X[0] * X[0] * X[0] * X[0]; // x⁴
     });
-    ok = ok && !approx(val, 0.2, 1e-6);
+    CHECK(!approx(val, 0.2, 1e-6));
   }
 
   // n=3: exact
@@ -389,7 +377,7 @@ void test_quadrature_1d_polynomial_convergence() {
       auto X = geom.map_local_point(xi);
       return X[0] * X[0] * X[0] * X[0]; // x⁴
     });
-    ok = ok && approx(val, 0.2, 1e-10);
+    CHECK(approx(val, 0.2, 1e-10));
   }
 
   // n=5: exact
@@ -400,14 +388,12 @@ void test_quadrature_1d_polynomial_convergence() {
       auto X = geom.map_local_point(xi);
       return X[0] * X[0] * X[0] * X[0]; // x⁴
     });
-    ok = ok && approx(val, 0.2, 1e-10);
+    CHECK(approx(val, 0.2, 1e-10));
   }
-
-  report(__func__, ok);
 }
 
 // -- Inclined plane: surface integral with scalar field
-void test_surface_integral_with_field() {
+TEST_CASE("surface integral of a scalar field on an inclined plane") {
   // Tilted plane z = y (same as test_inclined_plane_surface_area):
   //   n1=(0,0,0), n2=(1,0,0), n4=(0,1,1), n3=(1,1,1)
   //
@@ -435,11 +421,11 @@ void test_surface_integral_with_field() {
     return X[0]; // f(x,y,z) = x
   });
 
-  report(__func__, approx(result, std::sqrt(2.0) / 2.0, 1e-10));
+  CHECK(approx(result, std::sqrt(2.0) / 2.0, 1e-10));
 }
 
 // -- 3D full hex: volume of a cube ────────────────────────────────────────
-void test_hex_volume() {
+TEST_CASE("volume and first moment of a hexahedron") {
   // A 2×2×2 cube, nodes from (0,0,0) to (2,2,2). Volume = 8.
   static constexpr std::size_t dim = 3;
 
@@ -464,27 +450,23 @@ void test_hex_volume() {
   GaussLegendreCellIntegrator<2, 2, 2> integrator;
   ElementGeometry<dim> geom(element, integrator);
 
-  bool ok = true;
-
-  ok = ok && (geom.topological_dimension() == 3);
-  ok = ok && (geom.num_integration_points() == 8);
+  CHECK(geom.topological_dimension() == 3);
+  CHECK(geom.num_integration_points() == 8);
 
   // Volume = 8
   double vol = geom.integrate([](std::span<const double>) { return 1.0; });
-  ok = ok && approx(vol, 8.0, 1e-10);
+  CHECK(approx(vol, 8.0, 1e-10));
 
   // ∫ x dV over [0,2]³ = 2 · 2 · [x²/2]₀² = 4 · 2 = 8
   double int_x = geom.integrate([&](auto xi) {
     auto X = geom.map_local_point(xi);
     return X[0];
   });
-  ok = ok && approx(int_x, 8.0, 1e-10);
-
-  report(__func__, ok);
+  CHECK(approx(int_x, 8.0, 1e-10));
 }
 
 // -- Higher-order quadrature on 3D hex for quadratic field ────────────────
-void test_hex_higher_order_quadrature() {
+TEST_CASE("hexahedron quadrature on a product of quadratics") {
   // Unit cube [0,1]³. Integrate f(x,y,z) = x²·y²·z².
   // Exact: ∫₀¹ x² dx · ∫₀¹ y² dy · ∫₀¹ z² dz = (1/3)³ = 1/27
   //
@@ -511,14 +493,12 @@ void test_hex_higher_order_quadrature() {
     return X[0]*X[0] * X[1]*X[1] * X[2]*X[2];
   };
 
-  bool ok = true;
-
   // 1×1×1: not exact
   {
     GaussLegendreCellIntegrator<1, 1, 1> integ;
     ElementGeometry<dim> geom(element, integ);
     double val = geom.integrate([&](auto xi) { return field(geom, xi); });
-    ok = ok && !approx(val, exact, 1e-6);
+    CHECK(!approx(val, exact, 1e-6));
   }
 
   // 2×2×2: exact (each variable degree 2 → needs ≥ 2 points)
@@ -526,7 +506,7 @@ void test_hex_higher_order_quadrature() {
     GaussLegendreCellIntegrator<2, 2, 2> integ;
     ElementGeometry<dim> geom(element, integ);
     double val = geom.integrate([&](auto xi) { return field(geom, xi); });
-    ok = ok && approx(val, exact, 1e-10);
+    CHECK(approx(val, exact, 1e-10));
   }
 
   // 3×3×3: also exact with extra precision
@@ -534,14 +514,12 @@ void test_hex_higher_order_quadrature() {
     GaussLegendreCellIntegrator<3, 3, 3> integ;
     ElementGeometry<dim> geom(element, integ);
     double val = geom.integrate([&](auto xi) { return field(geom, xi); });
-    ok = ok && approx(val, exact, 1e-12);
+    CHECK(approx(val, exact, 1e-12));
   }
-
-  report(__func__, ok);
 }
 
 // -- 1D line with different quadrature orders ──────────────────────────────
-void test_line_quadrature_order_sweep() {
+TEST_CASE("line length under increasing quadrature order") {
   // Line from (1,2,3) to (4,6,3): length = √(9+16+0) = 5.
   // Integrate f(s)=1 → length=5 for any order ≥ 1 (since linear element, dm is constant).
   static constexpr std::size_t dim = 3;
@@ -552,38 +530,34 @@ void test_line_quadrature_order_sweep() {
   std::optional<std::array<Node<dim>*, 2>> nodes{std::array<Node<dim>*, 2>{&a, &b}};
   LagrangeElement3D<2> element(nodes);
 
-  bool ok = true;
-
   // n=1
   {
     GaussLegendreCellIntegrator<1> integ;
     ElementGeometry<dim> geom(element, integ);
-    ok = ok && approx(geom.integrate([](auto) { return 1.0; }), 5.0, 1e-10);
+    CHECK(approx(geom.integrate([](auto) { return 1.0; }), 5.0, 1e-10));
   }
   // n=2
   {
     GaussLegendreCellIntegrator<2> integ;
     ElementGeometry<dim> geom(element, integ);
-    ok = ok && approx(geom.integrate([](auto) { return 1.0; }), 5.0, 1e-10);
+    CHECK(approx(geom.integrate([](auto) { return 1.0; }), 5.0, 1e-10));
   }
   // n=5
   {
     GaussLegendreCellIntegrator<5> integ;
     ElementGeometry<dim> geom(element, integ);
-    ok = ok && approx(geom.integrate([](auto) { return 1.0; }), 5.0, 1e-10);
+    CHECK(approx(geom.integrate([](auto) { return 1.0; }), 5.0, 1e-10));
   }
   // n=10
   {
     GaussLegendreCellIntegrator<10> integ;
     ElementGeometry<dim> geom(element, integ);
-    ok = ok && approx(geom.integrate([](auto) { return 1.0; }), 5.0, 1e-10);
+    CHECK(approx(geom.integrate([](auto) { return 1.0; }), 5.0, 1e-10));
   }
-
-  report(__func__, ok);
 }
 
 // -- Matrix integration with differential_measure on surface ──────────────
-void test_surface_matrix_integration() {
+TEST_CASE("matrix integration over an inclined plane") {
   // Integrate the 3×3 identity over the tilted plane z=y (area = √2).
   // Result should be √2 · I₃.
   static constexpr std::size_t dim = 3;
@@ -602,18 +576,16 @@ void test_surface_matrix_integration() {
   const Eigen::MatrixXd I3 = Eigen::MatrixXd::Identity(3, 3);
   const Eigen::MatrixXd M = geom.integrate([&](std::span<const double>) { return I3; });
 
-  bool ok = true;
   double expected = std::sqrt(2.0);
-  ok = ok && (M.rows() == 3 && M.cols() == 3);
+  CHECK(M.rows() == 3);
+  CHECK(M.cols() == 3);
   for (int i = 0; i < 3; ++i)
     for (int j = 0; j < 3; ++j)
-      ok = ok && approx(M(i, j), (i == j) ? expected : 0.0, 1e-10);
-
-  report(__func__, ok);
+      CHECK(approx(M(i, j), (i == j) ? expected : 0.0, 1e-10));
 }
 
 // -- Embedded 1D in 2D: arc length ────────────────────────────────────────
-void test_line_in_2d() {
+TEST_CASE("line embedded in 2D") {
   // Line from (0,0) to (3,4) in 2D. Length = 5.
   static constexpr std::size_t dim = 2;
 
@@ -625,11 +597,9 @@ void test_line_in_2d() {
   GaussLegendreCellIntegrator<2> integrator;
   ElementGeometry<dim> geom(element, integrator);
 
-  bool ok = true;
-
-  ok = ok && (geom.topological_dimension() == 1);
-  ok = ok && approx(geom.differential_measure(geom.reference_integration_point(0)), 2.5, 1e-10);
-  ok = ok && approx(geom.integrate([](auto) { return 1.0; }), 5.0, 1e-10);
+  CHECK(geom.topological_dimension() == 1);
+  CHECK(approx(geom.differential_measure(geom.reference_integration_point(0)), 2.5, 1e-10));
+  CHECK(approx(geom.integrate([](auto) { return 1.0; }), 5.0, 1e-10));
 
   // Integrate x along the line: x(ξ) = 1.5(1+ξ), ∫₀⁵ (3t/5) dt where t=arc parameter
   // = ∫₋₁¹ 1.5(1+ξ) · 2.5 dξ = 2.5 · 1.5 · [ξ + ξ²/2]₋₁¹ = 2.5 · 1.5 · 2 = 7.5
@@ -637,13 +607,11 @@ void test_line_in_2d() {
     auto X = geom.map_local_point(xi);
     return X[0];
   });
-  ok = ok && approx(int_x, 7.5, 1e-10);
-
-  report(__func__, ok);
+  CHECK(approx(int_x, 7.5, 1e-10));
 }
 
 // -- Anisotropic quadrature: different orders per direction ────────────────
-void test_anisotropic_quadrature() {
+TEST_CASE("anisotropic quadrature orders") {
   // Unit square. Integrate f(x,y) = x³ (degree 3 in x, degree 0 in y).
   // Exact: ∫₀¹∫₀¹ x³ dy dx = 1/4.
   //
@@ -665,15 +633,13 @@ void test_anisotropic_quadrature() {
     return X[0] * X[0] * X[0]; // x³
   };
 
-  bool ok = true;
-
   // 2×1 Gauss (2 in ξ, 1 in η): exact
   {
     GaussLegendreCellIntegrator<2, 1> integ;
     ElementGeometry<dim> geom(element, integ);
-    ok = ok && (geom.num_integration_points() == 2);
+    CHECK(geom.num_integration_points() == 2);
     double val = geom.integrate([&](auto xi) { return f(geom, xi); });
-    ok = ok && approx(val, 0.25, 1e-10);
+    CHECK(approx(val, 0.25, 1e-10));
   }
 
   // 1×1 Gauss: NOT exact for x³
@@ -681,23 +647,21 @@ void test_anisotropic_quadrature() {
     GaussLegendreCellIntegrator<1, 1> integ;
     ElementGeometry<dim> geom(element, integ);
     double val = geom.integrate([&](auto xi) { return f(geom, xi); });
-    ok = ok && !approx(val, 0.25, 1e-6);
+    CHECK(!approx(val, 0.25, 1e-6));
   }
 
   // 3×1 Gauss: also exact
   {
     GaussLegendreCellIntegrator<3, 1> integ;
     ElementGeometry<dim> geom(element, integ);
-    ok = ok && (geom.num_integration_points() == 3);
+    CHECK(geom.num_integration_points() == 3);
     double val = geom.integrate([&](auto xi) { return f(geom, xi); });
-    ok = ok && approx(val, 0.25, 1e-10);
+    CHECK(approx(val, 0.25, 1e-10));
   }
-
-  report(__func__, ok);
 }
 
 // -- Tilted surface with higher-order quadrature ──────────────────────────
-void test_inclined_plane_higher_order() {
+TEST_CASE("inclined plane area under increasing quadrature order") {
   // Same tilted plane z=y, area = √2.
   // Integrate with 1×1, 2×2, 3×3 — should all be exact (constant integrand on affine element).
   static constexpr std::size_t dim = 3;
@@ -712,34 +676,30 @@ void test_inclined_plane_higher_order() {
   LagrangeElement<3, 2, 2> element(nodes);
   const double exact_area = std::sqrt(2.0);
 
-  bool ok = true;
-
   // 1×1
   {
     GaussLegendreCellIntegrator<1, 1> integ;
     ElementGeometry<dim> geom(element, integ);
-    ok = ok && approx(geom.integrate([](auto) { return 1.0; }), exact_area, 1e-10);
+    CHECK(approx(geom.integrate([](auto) { return 1.0; }), exact_area, 1e-10));
   }
   // 2×2
   {
     GaussLegendreCellIntegrator<2, 2> integ;
     ElementGeometry<dim> geom(element, integ);
-    ok = ok && approx(geom.integrate([](auto) { return 1.0; }), exact_area, 1e-10);
+    CHECK(approx(geom.integrate([](auto) { return 1.0; }), exact_area, 1e-10));
   }
   // 3×3
   {
     GaussLegendreCellIntegrator<3, 3> integ;
     ElementGeometry<dim> geom(element, integ);
-    ok = ok && approx(geom.integrate([](auto) { return 1.0; }), exact_area, 1e-10);
+    CHECK(approx(geom.integrate([](auto) { return 1.0; }), exact_area, 1e-10));
   }
   // 5×5
   {
     GaussLegendreCellIntegrator<5, 5> integ;
     ElementGeometry<dim> geom(element, integ);
-    ok = ok && approx(geom.integrate([](auto) { return 1.0; }), exact_area, 1e-12);
+    CHECK(approx(geom.integrate([](auto) { return 1.0; }), exact_area, 1e-12));
   }
-
-  report(__func__, ok);
 }
 
 // ==========================================================================
@@ -753,6 +713,8 @@ void test_inclined_plane_higher_order() {
 //    1 → (Lx, 0, 0)  = (+1, -1)
 //    2 → (0, Ly, 0)  = (-1, +1)
 //    3 → (Lx, Ly, 0) = (+1, +1)
+
+namespace {
 
 struct ShellFixture {
     static constexpr std::size_t dim = 3;
@@ -783,12 +745,14 @@ struct ShellFixture {
     }
 };
 
+} // namespace
+
 
 // ──────────────────────────────────────────────────────────────────────────────
 //  Test 1: Verify the constitutive matrix D = blkdiag(A, D_b, S)
 // ──────────────────────────────────────────────────────────────────────────────
 
-void test_shell_constitutive_matrix() {
+TEST_CASE("MITC4 shell constitutive matrix is block diagonal") {
     const double E = 200.0, nu = 0.3, t = 0.1;
     MindlinShellSection sec(E, nu, t);
 
@@ -799,41 +763,37 @@ void test_shell_constitutive_matrix() {
     const double G   = E / (2.0 * (1.0 + nu));
     const double Ds  = (5.0 / 6.0) * G * t;
 
-    bool ok = true;
-
     // Membrane block A (rows/cols 0..2)
-    ok = ok && approx(D(0, 0), Dm,                 1e-8);
-    ok = ok && approx(D(0, 1), Dm * nu,            1e-8);
-    ok = ok && approx(D(1, 0), Dm * nu,            1e-8);
-    ok = ok && approx(D(1, 1), Dm,                 1e-8);
-    ok = ok && approx(D(2, 2), Dm * (1 - nu) / 2,  1e-8);
+    CHECK(approx(D(0, 0), Dm,                 1e-8));
+    CHECK(approx(D(0, 1), Dm * nu,            1e-8));
+    CHECK(approx(D(1, 0), Dm * nu,            1e-8));
+    CHECK(approx(D(1, 1), Dm,                 1e-8));
+    CHECK(approx(D(2, 2), Dm * (1 - nu) / 2,  1e-8));
 
     // Bending block D_b (rows/cols 3..5)
-    ok = ok && approx(D(3, 3), Db,                 1e-10);
-    ok = ok && approx(D(3, 4), Db * nu,            1e-10);
-    ok = ok && approx(D(4, 3), Db * nu,            1e-10);
-    ok = ok && approx(D(4, 4), Db,                 1e-10);
-    ok = ok && approx(D(5, 5), Db * (1 - nu) / 2,  1e-10);
+    CHECK(approx(D(3, 3), Db,                 1e-10));
+    CHECK(approx(D(3, 4), Db * nu,            1e-10));
+    CHECK(approx(D(4, 3), Db * nu,            1e-10));
+    CHECK(approx(D(4, 4), Db,                 1e-10));
+    CHECK(approx(D(5, 5), Db * (1 - nu) / 2,  1e-10));
 
     // Transverse shear block S (rows/cols 6..7)
-    ok = ok && approx(D(6, 6), Ds, 1e-8);
-    ok = ok && approx(D(7, 7), Ds, 1e-8);
+    CHECK(approx(D(6, 6), Ds, 1e-8));
+    CHECK(approx(D(7, 7), Ds, 1e-8));
 
     // Off-diagonal blocks must be zero
     for (int i = 0; i < 3; ++i)
         for (int j = 3; j < 8; ++j)
-            ok = ok && approx(D(i, j), 0.0, 1e-15);
+            CHECK(approx(D(i, j), 0.0, 1e-15));
     for (int i = 3; i < 6; ++i) {
         for (int j = 0; j < 3; ++j)
-            ok = ok && approx(D(i, j), 0.0, 1e-15);
+            CHECK(approx(D(i, j), 0.0, 1e-15));
         for (int j = 6; j < 8; ++j)
-            ok = ok && approx(D(i, j), 0.0, 1e-15);
+            CHECK(approx(D(i, j), 0.0, 1e-15));
     }
     for (int i = 6; i < 8; ++i)
         for (int j = 0; j < 6; ++j)
-            ok = ok && approx(D(i, j), 0.0, 1e-15);
-
-    report(__func__, ok);
+            CHECK(approx(D(i, j), 0.0, 1e-15));
 }
 
 
@@ -841,19 +801,18 @@ void test_shell_constitutive_matrix() {
 //  Test 2: K is 24×24, symmetric, and has rank 18 (6 rigid-body zero modes)
 // ──────────────────────────────────────────────────────────────────────────────
 
-void test_shell_stiffness_symmetry_and_rank() {
+TEST_CASE("MITC4 shell stiffness is symmetric with six rigid-body modes") {
     ShellFixture f(2.0, 2.0);
     auto shell = f.make_shell();
     auto K_e = shell.K();
 
-    bool ok = true;
-
     // Size
-    ok = ok && (K_e.rows() == 24) && (K_e.cols() == 24);
+    CHECK(K_e.rows() == 24);
+    CHECK(K_e.cols() == 24);
 
     // Symmetry: K = Kᵀ
     double asym = (K_e - K_e.transpose()).norm();
-    ok = ok && (asym < 1e-10 * K_e.norm());
+    CHECK(asym < 1e-10 * K_e.norm());
 
     // Eigenvalue analysis: expect 6 zero eigenvalues (rigid body modes)
     // and 18 positive eigenvalues (+ 4 tiny from drilling penalty).
@@ -873,7 +832,7 @@ void test_shell_stiffness_symmetry_and_rank() {
     //   3 translations + 3 rotations
     // The drilling DOF penalty adds small stiffness to θ₃ DOFs,
     // so we expect exactly 6 zero eigenvalues.
-    ok = ok && (n_zero == 6);
+    CHECK(n_zero == 6);
 
     // All non-zero eigenvalues must be positive
     bool all_positive = true;
@@ -881,9 +840,7 @@ void test_shell_stiffness_symmetry_and_rank() {
         if (evals(i) < -1e-12 * max_eval)
             all_positive = false;
     }
-    ok = ok && all_positive;
-
-    report(__func__, ok);
+    CHECK(all_positive);
 }
 
 
@@ -899,7 +856,7 @@ void test_shell_stiffness_symmetry_and_rank() {
 //  Since the element is in the XY plane and the local frame coincides with
 //  the global frame, we can directly check K·u.
 
-void test_shell_membrane_patch_test() {
+TEST_CASE("MITC4 shell membrane patch test") {
     const double Lx = 1.0, Ly = 1.0;
     ShellFixture f(Lx, Ly);
     auto shell = f.make_shell();
@@ -929,8 +886,6 @@ void test_shell_membrane_patch_test() {
     //
     // Check equilibrium: sum of all x-forces = 0 (Newton's third law)
 
-    bool ok = true;
-
     double sum_fx = 0.0, sum_fy = 0.0, sum_fz = 0.0;
     for (int nd = 0; nd < 4; ++nd) {
         sum_fx += f_int(nd * 6 + 0);
@@ -939,26 +894,24 @@ void test_shell_membrane_patch_test() {
     }
 
     // Global force equilibrium
-    ok = ok && approx(sum_fx, 0.0, 1e-8);
-    ok = ok && approx(sum_fy, 0.0, 1e-8);
-    ok = ok && approx(sum_fz, 0.0, 1e-8);
+    CHECK(approx(sum_fx, 0.0, 1e-8));
+    CHECK(approx(sum_fy, 0.0, 1e-8));
+    CHECK(approx(sum_fz, 0.0, 1e-8));
 
     // Check right-edge x-force = N₁₁·Ly (nodes 1 and 3 each carry half the load)
     const double E = 200.0, nu = 0.3, t = 0.1;
     const double Dm = E * t / (1.0 - nu * nu);
     double fx_right = f_int(1 * 6 + 0) + f_int(3 * 6 + 0);
-    ok = ok && approx(fx_right, Dm * Ly, 1e-6);
+    CHECK(approx(fx_right, Dm * Ly, 1e-6));
 
     // Left-edge x-force should be -N₁₁·Ly
     double fx_left = f_int(0 * 6 + 0) + f_int(2 * 6 + 0);
-    ok = ok && approx(fx_left, -Dm * Ly, 1e-6);
+    CHECK(approx(fx_left, -Dm * Ly, 1e-6));
 
     // No out-of-plane forces (fz) or moments (Mx, My) for pure membrane mode
     for (int nd = 0; nd < 4; ++nd) {
-        ok = ok && approx(f_int(nd * 6 + 2), 0.0, 1e-10); // w force
+        CHECK(approx(f_int(nd * 6 + 2), 0.0, 1e-10));  // w force
     }
-
-    report(__func__, ok);
 }
 
 
@@ -978,7 +931,7 @@ void test_shell_membrane_patch_test() {
 //    - No membrane forces (u₁ = u₂ = 0)
 //    - Sum of fz = 0 (translational equilibrium)
 
-void test_shell_bending_patch_test() {
+TEST_CASE("MITC4 shell bending patch test") {
     const double Lx = 1.0, Ly = 1.0;
     ShellFixture f(Lx, Ly);
     auto shell = f.make_shell();
@@ -993,19 +946,17 @@ void test_shell_bending_patch_test() {
 
     Eigen::VectorXd f_int = K_e * u;
 
-    bool ok = true;
-
     // No membrane forces (u₁, u₂ = 0 → ε_membrane = 0)
     for (int nd = 0; nd < 4; ++nd) {
-        ok = ok && approx(f_int(nd * 6 + 0), 0.0, 1e-10); // fx
-        ok = ok && approx(f_int(nd * 6 + 1), 0.0, 1e-10); // fy
+        CHECK(approx(f_int(nd * 6 + 0), 0.0, 1e-10));  // fx
+        CHECK(approx(f_int(nd * 6 + 1), 0.0, 1e-10));  // fy
     }
 
     // Translational equilibrium in z (sum of w-forces = 0)
     double sum_fz = 0.0;
     for (int nd = 0; nd < 4; ++nd)
         sum_fz += f_int(nd * 6 + 2);
-    ok = ok && approx(sum_fz, 0.0, 1e-8);
+    CHECK(approx(sum_fz, 0.0, 1e-8));
 
     // My_right - My_left = 2·Db·Ly
     // (shear contributions are identical on left and right edges, so cancel)
@@ -1015,48 +966,8 @@ void test_shell_bending_patch_test() {
     double My_right = f_int(1 * 6 + 4) + f_int(3 * 6 + 4);
     double My_left  = f_int(0 * 6 + 4) + f_int(2 * 6 + 4);
 
-    ok = ok && approx(My_right - My_left, 2.0 * Db * Ly, 1e-8);
+    CHECK(approx(My_right - My_left, 2.0 * Db * Ly, 1e-8));
 
     // Sanity: My_right > 0 (positive bending towards right edge)
-    ok = ok && (My_right > 0.0);
-
-    report(__func__, ok);
-}
-
-} // namespace
-
-int main() {
-  // Original tests
-  test_type_erasure_allows_embedded_topological_dim();
-  test_integrate_span_full_dim_2d_constant();
-  test_reference_integration_point_span_shape();
-  test_copy_preserves_geometry_metadata();
-  test_integrate_embedded_1d_in_3d();
-
-  // New integration tests
-  test_inclined_plane_surface_area();
-  test_scaled_rectangle_2d();
-  test_quadrature_order_convergence_2d();
-  test_quadrature_1d_polynomial_convergence();
-  test_surface_integral_with_field();
-  test_hex_volume();
-  test_hex_higher_order_quadrature();
-  test_line_quadrature_order_sweep();
-  test_surface_matrix_integration();
-  test_line_in_2d();
-  test_anisotropic_quadrature();
-  test_inclined_plane_higher_order();
-
-  // =====================================================================
-  // MITC4 Shell Element Tests
-  // =====================================================================
-  test_shell_constitutive_matrix();
-  test_shell_stiffness_symmetry_and_rank();
-  test_shell_membrane_patch_test();
-  test_shell_bending_patch_test();
-
-  std::cout << "\n=== ElementGeometry & Shell Tests ===\n";
-  std::cout << "=== " << passed << " PASSED, " << failed << " FAILED ===\n";
-
-  return failed ? 1 : 0;
+    CHECK(My_right > 0.0);
 }
