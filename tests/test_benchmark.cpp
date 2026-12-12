@@ -1,51 +1,21 @@
-// =============================================================================
-//  test_benchmark.cpp — Phase 5: Performance & scalability infrastructure
-// =============================================================================
+// Tests the timing and solver-configuration utilities: timers, PETSc log stages, matrix
+// diagnostics, solver presets and the timers built into the analysis classes.
 //
-//  Validates the timing and solver configuration utilities introduced
-//  in Phase 5.
+// Mesh: single hex8 (unit cube) built programmatically (8 nodes).
 //
-//  Tests:
-//
-//    ── Timing infrastructure ──────────────────────────────────────────
-//    1. ScopedTimer accumulates wall-clock time correctly
-//    2. StopWatch manual start/stop + reset
-//    3. AnalysisTimer phase tracking + print_summary
-//    4. ElementTimer statistics (total, avg, min, max, stddev)
-//
-//    ── PETSc log stage helpers ────────────────────────────────────────
-//    5. perf::register_analysis_stages + ScopedStage push/pop
-//
-//    ── Matrix diagnostics (SolverConfig) ─────────────────────────────
-//    6. compute_bandwidth on a small tridiagonal matrix
-//    7. print_matrix_info diagnostic output
-//    8. apply_rcm reduces bandwidth of a banded matrix
-//
-//    ── Solver presets ────────────────────────────────────────────────
-//    9. Solver preset functions execute without error
-//
-//    ── Analysis timer integration ─────────────────────────────────────
-//   10. LinearAnalysis timer records setup/assembly/solve/commit phases
-//   11. NonlinearAnalysis timer records setup/solve/commit phases
-//   12. DynamicAnalysis timer records setup/solve/post phases
-//
-//  Mesh: single hex8 (unit cube) built programmatically (8 nodes).
-//
-//  Requires PETSc runtime (PetscInitialize / PetscFinalize).
-//
-// =============================================================================
+// The solver presets change the PETSc options database, which persists across test cases;
+// the analysis test cases set the options they rely on.
 
-#include <cassert>
 #include <cmath>
 #include <cstring>
-#include <iostream>
-#include <iomanip>
 #include <vector>
 #include <array>
 #include <thread>
 #include <chrono>
 
 #include <petsc.h>
+
+#include "doctest.h"
 
 // ── Project headers ───────────────────────────────────────────────────────────
 
@@ -60,20 +30,7 @@ static constexpr double E_modulus  = 1000.0;
 static constexpr double nu_poisson = 0.0;
 static constexpr double rho_density = 1.0;
 
-static int passed = 0;
-static int failed = 0;
-
 // ── Helpers ───────────────────────────────────────────────────────────────────
-
-static void check(bool cond, const char* msg) {
-    if (cond) {
-        std::cout << "  [PASS] " << msg << "\n";
-        ++passed;
-    } else {
-        std::cout << "  [FAIL] " << msg << "\n";
-        ++failed;
-    }
-}
 
 static void create_unit_cube(Domain<DIM>& D) {
     D.preallocate_node_capacity(8);
@@ -92,14 +49,18 @@ static void create_unit_cube(Domain<DIM>& D) {
     D.assemble_sieve();
 }
 
+// Direct LU for the linear solves.
+static void set_direct_solver_options() {
+    PetscOptionsSetValue(nullptr, "-ksp_type", "preonly");
+    PetscOptionsSetValue(nullptr, "-pc_type",  "lu");
+}
+
 
 // =============================================================================
-//  Test 1: ScopedTimer accumulates wall-clock time
+//  ScopedTimer accumulates wall-clock time
 // =============================================================================
 
-static void test_1_scoped_timer() {
-    std::cout << "\n── Test 1: ScopedTimer ──\n";
-
+TEST_CASE("scoped timer accumulates wall-clock time") {
     fall_n::TimingRecord rec;
 
     {
@@ -108,9 +69,9 @@ static void test_1_scoped_timer() {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
 
-    check(rec.call_count == 1, "ScopedTimer: call_count == 1");
-    check(rec.elapsed_s > 0.005, "ScopedTimer: elapsed > 5 ms");
-    check(rec.elapsed_s < 1.0,   "ScopedTimer: elapsed < 1 s (sanity)");
+    CHECK(rec.call_count == 1);
+    CHECK(rec.elapsed_s > 0.005);
+    CHECK(rec.elapsed_s < 1.0);   // sanity bound
 
     // Accumulate a second measurement
     {
@@ -118,47 +79,43 @@ static void test_1_scoped_timer() {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
 
-    check(rec.call_count == 2, "ScopedTimer: accumulated call_count == 2");
-    check(rec.elapsed_s > 0.010, "ScopedTimer: accumulated elapsed > 10 ms");
-    check(rec.average_s() > 0.005, "ScopedTimer: average > 5 ms");
+    CHECK(rec.call_count == 2);
+    CHECK(rec.elapsed_s > 0.010);
+    CHECK(rec.average_s() > 0.005);
 }
 
 
 // =============================================================================
-//  Test 2: StopWatch manual start/stop
+//  StopWatch manual start/stop
 // =============================================================================
 
-static void test_2_stopwatch() {
-    std::cout << "\n── Test 2: StopWatch ──\n";
-
+TEST_CASE("stopwatch start, stop and reset") {
     fall_n::StopWatch sw;
-    check(!sw.running(), "StopWatch: initially not running");
-    check(sw.calls() == 0, "StopWatch: initial calls == 0");
+    CHECK(!sw.running());
+    CHECK(sw.calls() == 0);
 
     sw.start();
-    check(sw.running(), "StopWatch: running after start()");
+    CHECK(sw.running());
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
     double dt = sw.stop();
 
-    check(!sw.running(), "StopWatch: not running after stop()");
-    check(dt > 0.005, "StopWatch: stop() returns positive time");
-    check(sw.calls() == 1, "StopWatch: calls == 1 after one measurement");
-    check(sw.elapsed() > 0.005, "StopWatch: elapsed > 5 ms");
+    CHECK(!sw.running());
+    CHECK(dt > 0.005);
+    CHECK(sw.calls() == 1);
+    CHECK(sw.elapsed() > 0.005);
 
     // Reset
     sw.reset();
-    check(sw.elapsed() == 0.0, "StopWatch: elapsed == 0 after reset");
-    check(sw.calls() == 0, "StopWatch: calls == 0 after reset");
+    CHECK(sw.elapsed() == 0.0);
+    CHECK(sw.calls() == 0);
 }
 
 
 // =============================================================================
-//  Test 3: AnalysisTimer phase tracking
+//  AnalysisTimer phase tracking
 // =============================================================================
 
-static void test_3_analysis_timer() {
-    std::cout << "\n── Test 3: AnalysisTimer ──\n";
-
+TEST_CASE("analysis timer tracks named phases") {
     fall_n::AnalysisTimer timer;
 
     timer.start("setup");
@@ -173,37 +130,36 @@ static void test_3_analysis_timer() {
     std::this_thread::sleep_for(std::chrono::milliseconds(15));
     timer.stop("solve");
 
-    check(timer.elapsed("setup") > 0.001,    "AnalysisTimer: setup > 1 ms");
-    check(timer.elapsed("assembly") > 0.005,  "AnalysisTimer: assembly > 5 ms");
-    check(timer.elapsed("solve") > 0.010,     "AnalysisTimer: solve > 10 ms");
-    check(timer.calls("setup") == 1,          "AnalysisTimer: setup calls == 1");
-    check(timer.calls("assembly") == 1,       "AnalysisTimer: assembly calls == 1");
-    check(timer.calls("solve") == 1,          "AnalysisTimer: solve calls == 1");
-    check(timer.elapsed("nonexistent") == 0.0, "AnalysisTimer: unknown phase == 0");
+    CHECK(timer.elapsed("setup") > 0.001);
+    CHECK(timer.elapsed("assembly") > 0.005);
+    CHECK(timer.elapsed("solve") > 0.010);
+    CHECK(timer.calls("setup") == 1);
+    CHECK(timer.calls("assembly") == 1);
+    CHECK(timer.calls("solve") == 1);
+    // An unknown phase reads as zero.
+    CHECK(timer.elapsed("nonexistent") == 0.0);
 
     double total = timer.total_elapsed();
-    check(total > 0.020, "AnalysisTimer: total > 20 ms");
+    CHECK(total > 0.020);
 
-    // Print for visual inspection
+    // The summary prints without failing.
     timer.print_summary();
 
     // Reset
     timer.reset();
-    check(timer.elapsed("setup") == 0.0, "AnalysisTimer: 0 after reset");
+    CHECK(timer.elapsed("setup") == 0.0);
 }
 
 
 // =============================================================================
-//  Test 4: ElementTimer statistics
+//  ElementTimer statistics
 // =============================================================================
 
-static void test_4_element_timer() {
-    std::cout << "\n── Test 4: ElementTimer ──\n";
-
+TEST_CASE("element timer statistics") {
     constexpr std::size_t N = 10;
     fall_n::ElementTimer et(N);
 
-    check(et.num_elements() == N, "ElementTimer: num_elements == 10");
+    CHECK(et.num_elements() == N);
 
     for (std::size_t e = 0; e < N; ++e) {
         et.start(e);
@@ -215,37 +171,35 @@ static void test_4_element_timer() {
         et.stop(e);
     }
 
-    check(et.total() > 0.0,     "ElementTimer: total > 0");
-    check(et.average() > 0.0,   "ElementTimer: average > 0");
-    check(et.min_time() >= 0.0, "ElementTimer: min >= 0");
-    check(et.max_time() >= et.min_time(), "ElementTimer: max >= min");
-    check(et.slowest_element() < N, "ElementTimer: slowest index valid");
-    check(et.element_calls(0) == 1, "ElementTimer: call count == 1");
+    CHECK(et.total() > 0.0);
+    CHECK(et.average() > 0.0);
+    CHECK(et.min_time() >= 0.0);
+    CHECK(et.max_time() >= et.min_time());
+    CHECK(et.slowest_element() < N);
+    CHECK(et.element_calls(0) == 1);
 
-    // Print for visual inspection
+    // The statistics print without failing.
     et.print_statistics();
 
     // Reset
     et.reset();
-    check(et.total() == 0.0, "ElementTimer: 0 after reset");
+    CHECK(et.total() == 0.0);
 }
 
 
 // =============================================================================
-//  Test 5: PETSc log stage helpers
+//  PETSc log stage helpers
 // =============================================================================
 
-static void test_5_petsc_log_stages() {
-    std::cout << "\n── Test 5: PETSc log stages ──\n";
-
+TEST_CASE("PETSc log stages register once and push and pop") {
     const auto& stages = fall_n::perf::register_analysis_stages();
 
     // Re-calling should return the same handles (idempotent via static flag).
     const auto& stages2 = fall_n::perf::register_analysis_stages();
-    check(stages.setup == stages2.setup,       "PetscLogStage: idempotent setup");
-    check(stages.assembly == stages2.assembly, "PetscLogStage: idempotent assembly");
-    check(stages.solve == stages2.solve,       "PetscLogStage: idempotent solve");
-    check(stages.post == stages2.post,         "PetscLogStage: idempotent post");
+    CHECK(stages.setup == stages2.setup);
+    CHECK(stages.assembly == stages2.assembly);
+    CHECK(stages.solve == stages2.solve);
+    CHECK(stages.post == stages2.post);
 
     // ScopedStage push/pop should work without crash
     {
@@ -256,17 +210,16 @@ static void test_5_petsc_log_stages() {
         VecSet(v, 1.0);
         VecDestroy(&v);
     }
-    check(true, "ScopedStage: push/pop without crash");
+    // Reached when push and pop did not crash.
+    CHECK(true);
 }
 
 
 // =============================================================================
-//  Test 6: compute_bandwidth on a small matrix
+//  compute_bandwidth on a small matrix
 // =============================================================================
 
-static void test_6_compute_bandwidth() {
-    std::cout << "\n── Test 6: compute_bandwidth ──\n";
-
+TEST_CASE("compute_bandwidth on small matrices") {
     // Create a 10×10 tridiagonal matrix via PETSc
     Mat A;
     MatCreateSeqAIJ(PETSC_COMM_SELF, 10, 10, 3, nullptr, &A);
@@ -281,9 +234,9 @@ static void test_6_compute_bandwidth() {
     MatAssemblyEnd(A, MAT_FINAL_ASSEMBLY);
 
     PetscInt bw = solver_config::compute_bandwidth(A);
-    check(bw == 1, "compute_bandwidth: tridiag bandwidth == 1");
+    CHECK(bw == 1);
 
-    // Create a new matrix with corner entries to increase bandwidth
+    // A second matrix with corner entries has the full bandwidth
     Mat B;
     MatCreateSeqAIJ(PETSC_COMM_SELF, 10, 10, 4, nullptr, &B);
     for (PetscInt i = 0; i < 10; ++i) {
@@ -297,7 +250,7 @@ static void test_6_compute_bandwidth() {
     MatAssemblyEnd(B, MAT_FINAL_ASSEMBLY);
 
     bw = solver_config::compute_bandwidth(B);
-    check(bw == 9, "compute_bandwidth: with corner entry, bandwidth == 9");
+    CHECK(bw == 9);
 
     MatDestroy(&B);
 
@@ -306,12 +259,10 @@ static void test_6_compute_bandwidth() {
 
 
 // =============================================================================
-//  Test 7: print_matrix_info diagnostic output
+//  print_matrix_info diagnostic output
 // =============================================================================
 
-static void test_7_matrix_info() {
-    std::cout << "\n── Test 7: print_matrix_info ──\n";
-
+TEST_CASE("print_matrix_info prints a diagnostic") {
     Mat A;
     MatCreateSeqAIJ(PETSC_COMM_SELF, 5, 5, 3, nullptr, &A);
     for (PetscInt i = 0; i < 5; ++i) {
@@ -324,19 +275,17 @@ static void test_7_matrix_info() {
 
     // Should print without crashing
     solver_config::print_matrix_info(A, "test_tridiag");
-    check(true, "print_matrix_info: completes without crash");
+    CHECK(true);
 
     MatDestroy(&A);
 }
 
 
 // =============================================================================
-//  Test 8: apply_rcm bandwidth reduction
+//  apply_rcm bandwidth reduction
 // =============================================================================
 
-static void test_8_apply_rcm() {
-    std::cout << "\n── Test 8: apply_rcm ──\n";
-
+TEST_CASE("apply_rcm does not increase the bandwidth") {
     // Create a 20×20 banded matrix with some off-diagonal entries
     // that a permutation can help
     const PetscInt n = 20;
@@ -368,42 +317,36 @@ static void test_8_apply_rcm() {
 
     PetscInt bw_after = solver_config::compute_bandwidth(A);
 
-    check(bw_after <= bw_before, "apply_rcm: bandwidth did not increase");
-    check(ratio >= 1.0,          "apply_rcm: reduction ratio >= 1.0");
-
-    std::cout << "    Before: " << bw_before
-              << "  After: " << bw_after
-              << "  Ratio: " << ratio << "\n";
+    CHECK(bw_after <= bw_before);
+    CHECK(ratio >= 1.0);
 
     MatDestroy(&A);
 }
 
 
 // =============================================================================
-//  Test 9: Solver presets execute without error
+//  Solver presets execute without error
 // =============================================================================
 
-static void test_9_solver_presets() {
-    std::cout << "\n── Test 9: Solver presets ──\n";
-
+TEST_CASE("solver presets run") {
     // These just set PETSc options; they should not crash
     solver_config::direct_lu();
-    check(true, "direct_lu(): no crash");
+    CHECK(true);
 
     solver_config::iterative_cg_icc(2);
-    check(true, "iterative_cg_icc(2): no crash");
+    CHECK(true);
 
     solver_config::iterative_gmres_ilu(1);
-    check(true, "iterative_gmres_ilu(1): no crash");
+    CHECK(true);
 
     solver_config::amg_cg();
-    check(true, "amg_cg(): no crash");
+    CHECK(true);
 
     solver_config::enable_rcm();
-    check(true, "enable_rcm(): no crash");
+    CHECK(true);
 
     solver_config::enable_nd();
-    check(true, "enable_nd(): no crash");
+    CHECK(true);
 
     // Reset to direct LU for subsequent tests
     solver_config::direct_lu();
@@ -411,15 +354,11 @@ static void test_9_solver_presets() {
 
 
 // =============================================================================
-//  Test 10: LinearAnalysis timer integration
+//  LinearAnalysis timer integration
 // =============================================================================
 
-static void test_10_linear_timer() {
-    std::cout << "\n── Test 10: LinearAnalysis timer ──\n";
-
-    // Reset options for this test
-    PetscOptionsSetValue(nullptr, "-ksp_type", "preonly");
-    PetscOptionsSetValue(nullptr, "-pc_type",  "lu");
+TEST_CASE("linear analysis records its timer phases") {
+    set_direct_solver_options();
 
     Domain<DIM> D;
     create_unit_cube(D);
@@ -442,30 +381,21 @@ static void test_10_linear_timer() {
 
     const auto& timer = lin.timer();
 
-    check(timer.elapsed("setup") > 0.0,    "LinearAnalysis timer: setup > 0");
-    check(timer.elapsed("assembly") > 0.0,  "LinearAnalysis timer: assembly > 0");
-    check(timer.elapsed("solve") > 0.0,     "LinearAnalysis timer: solve > 0");
-    check(timer.elapsed("commit") > 0.0,    "LinearAnalysis timer: commit > 0");
-    check(timer.calls("setup") == 1,        "LinearAnalysis timer: setup calls == 1");
-    check(timer.calls("solve") == 1,        "LinearAnalysis timer: solve calls == 1");
-
-    std::cout << "    Linear timing breakdown:\n";
-    std::cout << "      setup:    " << timer.elapsed("setup")    << " s\n";
-    std::cout << "      assembly: " << timer.elapsed("assembly") << " s\n";
-    std::cout << "      solve:    " << timer.elapsed("solve")    << " s\n";
-    std::cout << "      commit:   " << timer.elapsed("commit")   << " s\n";
+    CHECK(timer.elapsed("setup") > 0.0);
+    CHECK(timer.elapsed("assembly") > 0.0);
+    CHECK(timer.elapsed("solve") > 0.0);
+    CHECK(timer.elapsed("commit") > 0.0);
+    CHECK(timer.calls("setup") == 1);
+    CHECK(timer.calls("solve") == 1);
 }
 
 
 // =============================================================================
-//  Test 11: NonlinearAnalysis timer integration
+//  NonlinearAnalysis timer integration
 // =============================================================================
 
-static void test_11_nonlinear_timer() {
-    std::cout << "\n── Test 11: NonlinearAnalysis timer ──\n";
-
-    PetscOptionsSetValue(nullptr, "-ksp_type", "preonly");
-    PetscOptionsSetValue(nullptr, "-pc_type",  "lu");
+TEST_CASE("nonlinear analysis records its timer phases") {
+    set_direct_solver_options();
     PetscOptionsSetValue(nullptr, "-snes_rtol", "1e-8");
     PetscOptionsSetValue(nullptr, "-snes_atol", "1e-10");
     PetscOptionsSetValue(nullptr, "-snes_max_it", "50");
@@ -487,29 +417,24 @@ static void test_11_nonlinear_timer() {
     fall_n::NonlinearAnalysis<ThreeDimensionalMaterial> nl{&M};
     bool ok = nl.solve();
 
-    check(ok, "NonlinearAnalysis: solve converged");
+    CHECK(ok);
 
     const auto& timer = nl.timer();
 
-    check(timer.elapsed("setup") > 0.0,  "NL timer: setup > 0");
-    check(timer.elapsed("solve") > 0.0,  "NL timer: solve > 0");
-    check(timer.elapsed("commit") > 0.0, "NL timer: commit > 0");
-    check(timer.calls("setup") == 1,     "NL timer: setup calls == 1");
-    check(timer.calls("solve") == 1,     "NL timer: solve calls == 1");
-
-    std::cout << "    NL timing breakdown:\n";
-    std::cout << "      setup:  " << timer.elapsed("setup")  << " s\n";
-    std::cout << "      solve:  " << timer.elapsed("solve")  << " s\n";
-    std::cout << "      commit: " << timer.elapsed("commit") << " s\n";
+    CHECK(timer.elapsed("setup") > 0.0);
+    CHECK(timer.elapsed("solve") > 0.0);
+    CHECK(timer.elapsed("commit") > 0.0);
+    CHECK(timer.calls("setup") == 1);
+    CHECK(timer.calls("solve") == 1);
 }
 
 
 // =============================================================================
-//  Test 12: DynamicAnalysis timer integration
+//  DynamicAnalysis timer integration
 // =============================================================================
 
-static void test_12_dynamic_timer() {
-    std::cout << "\n── Test 12: DynamicAnalysis timer ──\n";
+TEST_CASE("dynamic analysis records its timer phases") {
+    set_direct_solver_options();
 
     Domain<DIM> D;
     create_unit_cube(D);
@@ -538,58 +463,13 @@ static void test_12_dynamic_timer() {
     double t_final = 0.25 * T_est;  // Just a few steps
 
     bool ok = dyn.solve(t_final, dt);
-    check(ok, "DynamicAnalysis: solve completed");
+    CHECK(ok);
 
     const auto& timer = dyn.timer();
 
-    check(timer.elapsed("setup") > 0.0, "Dynamic timer: setup > 0");
-    check(timer.elapsed("solve") > 0.0, "Dynamic timer: solve > 0");
-    check(timer.elapsed("post") > 0.0,  "Dynamic timer: post > 0");
-    check(timer.calls("setup") == 1,    "Dynamic timer: setup calls == 1");
-    check(timer.calls("solve") == 1,    "Dynamic timer: solve calls == 1");
-
-    std::cout << "    Dynamic timing breakdown:\n";
-    std::cout << "      setup: " << timer.elapsed("setup") << " s\n";
-    std::cout << "      solve: " << timer.elapsed("solve") << " s\n";
-    std::cout << "      post:  " << timer.elapsed("post")  << " s\n";
-}
-
-
-// =============================================================================
-//  Main
-// =============================================================================
-
-int main(int argc, char* argv[]) {
-    PetscInitialize(&argc, &argv, nullptr, nullptr);
-
-    // Default solver options
-    PetscOptionsSetValue(nullptr, "-ksp_type", "preonly");
-    PetscOptionsSetValue(nullptr, "-pc_type",  "lu");
-
-    std::cout << "\n"
-        << "  ╔══════════════════════════════════════════════════════════╗\n"
-        << "  ║   Phase 5: Performance & Scalability Infrastructure    ║\n"
-        << "  ╚══════════════════════════════════════════════════════════╝\n";
-
-    test_1_scoped_timer();
-    test_2_stopwatch();
-    test_3_analysis_timer();
-    test_4_element_timer();
-    test_5_petsc_log_stages();
-    test_6_compute_bandwidth();
-    test_7_matrix_info();
-    test_8_apply_rcm();
-    test_9_solver_presets();
-    test_10_linear_timer();
-    test_11_nonlinear_timer();
-    test_12_dynamic_timer();
-
-    std::cout << "\n"
-        << "  ══════════════════════════════════════════════════════════\n"
-        << "  Results: " << passed << " passed, " << failed << " failed "
-        << "out of " << (passed + failed) << " total\n"
-        << "  ══════════════════════════════════════════════════════════\n\n";
-
-    PetscFinalize();
-    return (failed > 0) ? 1 : 0;
+    CHECK(timer.elapsed("setup") > 0.0);
+    CHECK(timer.elapsed("solve") > 0.0);
+    CHECK(timer.elapsed("post") > 0.0);
+    CHECK(timer.calls("setup") == 1);
+    CHECK(timer.calls("solve") == 1);
 }
