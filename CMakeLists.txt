@@ -722,6 +722,18 @@ fall_n_add_test(TARGET fall_n_test_petsc_guard
     NAME petsc_guard  SOURCE tests/test_petsc_guard.cpp
     LIBS CORE  LABEL unit  DOCTEST)
 
+fall_n_add_test(TARGET fall_n_elem_patch_test
+    NAME elem_patch  SOURCE tests/test_elem_patch.cpp
+    LIBS FULL  LABEL unit  DOCTEST)
+
+fall_n_add_test(TARGET fall_n_mat_tangents_test
+    NAME mat_tangents  SOURCE tests/test_mat_tangents.cpp
+    LIBS FULL  LABEL unit  DOCTEST)
+
+fall_n_add_test(TARGET fall_n_fe2_consistency_test
+    NAME fe2_consistency  SOURCE tests/test_fe2_consistency.cpp
+    LIBS FULL  LABEL integration  DOCTEST)
+
 fall_n_add_test(TARGET fall_n_vtk_tensor_fields_test
     NAME vtk_tensor_field_derivatives  SOURCE tests/test_vtk_tensor_field_derivatives.cpp
     LIBS NONE  LABEL unit  DOCTEST)
