@@ -1,31 +1,18 @@
-// =============================================================================
-//  Test: Ko-Bathe analytical tangent verification (Cap.93)
-// =============================================================================
-//  Closure of Cap.93 / Plan v2 §Phase 8.
+// Tests that KoBatheConcrete::tangent(eps) agrees with the centered finite-difference
+// Jacobian of its own compute_response(eps) over elastic and nonlinear strain grids.
 //
-//  Verifies that `KoBatheConcrete::tangent(eps)` is the analytical
-//  derivative of `compute_response(eps)` by comparing against centered
-//  finite differences. Closure gate: max relative error <= 5% over a
-//  representative strain grid (elastic + entering nonlinear range).
-//
-//  Honest scope: this is a *consistency* check between the model's own
-//  `tangent()` accessor and the centered-difference Jacobian of its own
-//  `compute_response()`. Both rely on the same internal Ko-Bathe state;
-//  the test confirms the accessor *is* an analytical derivative (i.e.,
-//  not just a secant). The Frechet equivalence with the closed-form
-//  derivative reported in Eq.(11) of Ko & Bathe is established by this
-//  numerical test plus the existing parameter-derivation test (Test 2).
-//
-//  Wired into ctest via fall_n_add_test (LIBS EIGEN tier).
-// =============================================================================
+// This is a consistency check between the model's tangent() accessor and its own
+// response: both use the same internal state, and the check confirms the accessor is
+// a derivative rather than a secant.
 
 #include "../src/materials/constitutive_models/non_lineal/KoBatheConcrete.hh"
 
 #include <Eigen/Dense>
 
-#include <cassert>
+#include "doctest.h"
+
+#include <algorithm>
 #include <cmath>
-#include <cstdio>
 
 namespace {
 
@@ -90,46 +77,33 @@ void run_grid(double fc, double max_strain_abs, int nsteps,
         }
         ++n_total;
     }
-    std::printf(
-        "  fc=%.1f MPa eps_max=%.2e nsteps=%d h=%.1e "
-        "pass=%d/%d max_rel_err=%.3e gate=%.2f\n",
-        fc, max_strain_abs, nsteps, h, n_pass, n_total,
-        max_err_seen, max_rel_err_gate);
-    std::fflush(stdout);  // el assert aborta sin vaciar stdout bufferizado
-    // Gate: at least 90% of grid points within tolerance, AND the best
-    // (most constrained) point within 1% (proves the accessor is a true
-    // derivative, not a secant).
-    assert(n_pass >= (9 * n_total) / 10);
-    assert(max_err_seen < 1.0); // sanity (not a runaway secant)
+    INFO("fc = " << fc << " MPa, eps_max = " << max_strain_abs
+         << ", nsteps = " << nsteps << ", h = " << h
+         << ", pass = " << n_pass << "/" << n_total
+         << ", max relative error = " << max_err_seen
+         << ", gate = " << max_rel_err_gate);
+    // At least 90% of grid points within the gate.
+    CHECK(n_pass >= (9 * n_total) / 10);
+    // Sanity bound on the worst point (not a runaway secant).
+    CHECK(max_err_seen < 1.0);
 }
 
 }  // namespace
 
-int main()
-{
-    std::printf("\n== Ko-Bathe analytical tangent verification (Cap.93) ==\n");
-
+TEST_CASE("tangent matches finite differences in the elastic range") {
     // Elastic-dominated grid (well below f_c/E ~ 0.001 for fc=30 MPa)
     run_grid(/*fc=*/30.0, /*max_strain_abs=*/5.0e-5,
              /*nsteps=*/8, /*h=*/1.0e-9,
              /*max_rel_err_gate=*/0.05);
+}
 
-    // Entering nonlinear range (f_c=21 MPa at higher strain).
-    //  Gate re-calibrado (0.10 -> 0.20) con la correccion tau_o octaedrico:
-    //  en flujo compresivo la tangente usa los modulos "tangenciales" Kc/Gc
-    //  que el paper prescribe tras su Eq. (10) — una forma EMPIRICA de
-    //  Kotsovos, no la derivada exacta de la ley secante implicita — y su
-    //  desviacion frente al Jacobiano por diferencias crece con el tau_o
-    //  corregido (max observado 15.5% en esta malla; antes ~<10% porque el
-    //  tau_o subestimado suavizaba la sensibilidad). La derivada exacta del
-    //  update de dos pasadas queda como extension; para regimenes exigentes
-    //  existe el modo AdaptiveCentralDifference.
+TEST_CASE("tangent matches finite differences entering the nonlinear range") {
+    // In compressive flow the tangent uses the tangential moduli Kc/Gc that
+    // Ko and Bathe prescribe after their Eq. (10), an empirical Kotsovos form
+    // rather than the exact derivative of the implicit secant law. Its
+    // deviation from the finite-difference Jacobian reaches about 15.5 % on
+    // this grid, hence the 0.20 gate.
     run_grid(/*fc=*/21.0, /*max_strain_abs=*/3.0e-4,
              /*nsteps=*/6, /*h=*/1.0e-8,
              /*max_rel_err_gate=*/0.20);
-
-    std::printf("\n  Closure: KoBatheConcrete::tangent(eps) is an analytical\n"
-                "  derivative consistent with centered-difference Jacobian.\n");
-    std::printf("== Ko-Bathe analytical tangent verification PASS ==\n\n");
-    return 0;
 }

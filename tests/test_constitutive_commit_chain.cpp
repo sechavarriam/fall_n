@@ -1,28 +1,13 @@
-// =============================================================================
-//  test_constitutive_commit_chain.cpp — Phase 1 verification
-// =============================================================================
-//
-//  Validates the complete constitutive state protocol:
-//
-//    1. TrialCommittedState: commit_trial / revert_trial semantics
-//    2. ConstitutiveState: conditional commit/revert propagation
-//    3. Material<> type-erased commit via integrators
-//    4. Plasticity commit chain (return mapping + state update)
-//    5. SNES single-step solve with commit on convergence
-//    6. SNES incremental solve with commit chain
-//
-//  Requires PETSc runtime (PetscInitialize / PetscFinalize).
-//
-// =============================================================================
+// Tests the constitutive state protocol: trial/committed storage, elastic and plastic
+// commits, type-erased Material<> commits, and commits driven by SNES solves.
 
-#include <cassert>
 #include <cmath>
-#include <iostream>
-#include <iomanip>
 #include <vector>
 #include <array>
 
 #include <petsc.h>
+
+#include "doctest.h"
 
 #include "header_files.hh"
 #include "src/continuum/HyperelasticRelation.hh"
@@ -32,59 +17,47 @@
 static constexpr std::size_t DIM  = 3;
 static constexpr std::size_t NDOF = DIM;
 
-static int passed = 0;
-static int failed = 0;
-
-static void check(bool cond, const char* msg) {
-    if (cond) { std::cout << "  [PASS] " << msg << "\n"; ++passed; }
-    else      { std::cout << "  [FAIL] " << msg << "\n"; ++failed; }
-}
-
 // =============================================================================
-//  Test 1: TrialCommittedState storage semantics
+//  TrialCommittedState storage semantics
 // =============================================================================
 
-void test_trial_committed_state() {
-    std::cout << "\nTest 1: TrialCommittedState<double> semantics\n";
-
+TEST_CASE("trial committed state semantics") {
     TrialCommittedState<double> state;
 
-    // Initial: no trial, committed = 0
-    check(!state.has_trial_value(), "initial: no trial value");
-    check(state.committed_value() == 0.0, "initial: committed = 0");
-    check(state.current_value() == 0.0, "initial: current = committed");
+    // Initial: no trial, committed = 0, current = committed
+    CHECK(!state.has_trial_value());
+    CHECK(state.committed_value() == 0.0);
+    CHECK(state.current_value() == 0.0);
 
-    // Update (sets trial)
+    // Update sets the trial; committed is unchanged and current = trial
     state.update(42.0);
-    check(state.has_trial_value(), "after update: has trial");
-    check(state.trial_value() == 42.0, "after update: trial = 42");
-    check(state.committed_value() == 0.0, "after update: committed unchanged");
-    check(state.current_value() == 42.0, "after update: current = trial");
+    CHECK(state.has_trial_value());
+    CHECK(state.trial_value() == 42.0);
+    CHECK(state.committed_value() == 0.0);
+    CHECK(state.current_value() == 42.0);
 
     // Commit trial
     state.commit_trial();
-    check(!state.has_trial_value(), "after commit: no trial");
-    check(state.committed_value() == 42.0, "after commit: committed = 42");
-    check(state.current_value() == 42.0, "after commit: current = 42");
+    CHECK(!state.has_trial_value());
+    CHECK(state.committed_value() == 42.0);
+    CHECK(state.current_value() == 42.0);
 
     // Update again, then revert
     state.update(99.0);
-    check(state.trial_value() == 99.0, "second update: trial = 99");
-    check(state.committed_value() == 42.0, "second update: committed still 42");
+    CHECK(state.trial_value() == 99.0);
+    CHECK(state.committed_value() == 42.0);
 
     state.revert_trial();
-    check(!state.has_trial_value(), "after revert: no trial");
-    check(state.committed_value() == 42.0, "after revert: committed preserved");
-    check(state.current_value() == 42.0, "after revert: current = committed");
+    CHECK(!state.has_trial_value());
+    CHECK(state.committed_value() == 42.0);
+    CHECK(state.current_value() == 42.0);
 }
 
 // =============================================================================
-//  Test 2: Elastic material — commit is no-op, tangent is constant
+//  Elastic material: commit is a no-op, tangent is constant
 // =============================================================================
 
-void test_elastic_commit() {
-    std::cout << "\nTest 2: Elastic material commit (PassThroughIntegrator)\n";
-
+TEST_CASE("elastic material commit with the pass-through integrator") {
     using Policy  = ThreeDimensionalMaterial;
     using StateT  = typename Policy::StateVariableT;
     using MatrixT = Eigen::Matrix<double, StateT::num_components,
@@ -103,26 +76,24 @@ void test_elastic_commit() {
     MatrixT C1 = mat.tangent(strain1);
 
     // Tangent should be identical (path-independent)
-    check((C0 - C1).norm() < 1e-12, "elastic tangent constant");
+    CHECK((C0 - C1).norm() < 1e-12);
 
     // Commit and verify tangent unchanged
     mat.commit(strain1);
     MatrixT C2 = mat.tangent(zero_strain);
-    check((C0 - C2).norm() < 1e-12, "tangent unchanged after commit");
+    CHECK((C0 - C2).norm() < 1e-12);
 
-    // Compute response
+    // Positive strain gives positive stress
     auto sigma = mat.compute_response(strain1);
     double sigma_xx = sigma[0];
-    check(sigma_xx > 0.0, "elastic stress > 0 for positive strain");
+    CHECK(sigma_xx > 0.0);
 }
 
 // =============================================================================
-//  Test 3: Plasticity — commit changes internal state
+//  Plasticity: commit changes internal state
 // =============================================================================
 
-void test_plasticity_commit() {
-    std::cout << "\nTest 3: J2 Plasticity commit chain\n";
-
+TEST_CASE("J2 plasticity commit chain") {
     using Policy = ThreeDimensionalMaterial;
     using StateT = typename Policy::StateVariableT;
 
@@ -135,13 +106,13 @@ void test_plasticity_commit() {
     strain_elastic[0] = 0.0005;  // small uniaxial strain
 
     auto sigma_e = plasticity.compute_response(strain_elastic);
-    check(sigma_e[0] > 0.0, "elastic response: sigma_xx > 0");
+    CHECK(sigma_e[0] > 0.0);
 
     // ── Step 2: update internal variables at elastic strain ──
     plasticity.update(strain_elastic);
     auto alpha_before = plasticity.internal_state();
     double eps_p_before = alpha_before.eps_bar_p();
-    check(std::abs(eps_p_before) < 1e-14, "elastic step: no plastic strain");
+    CHECK(std::abs(eps_p_before) < 1e-14);
 
     // ── Step 3: apply large strain (beyond yield) ──
     StateT strain_plastic{};
@@ -151,20 +122,17 @@ void test_plasticity_commit() {
     plasticity.update(strain_plastic);
     auto alpha_after = plasticity.internal_state();
     double eps_p_after = alpha_after.eps_bar_p();
-    check(eps_p_after > 1e-6, "plastic step: accumulated plastic strain > 0");
+    CHECK(eps_p_after > 1e-6);
 
     // ── Step 4: verify plastic strain increased ──
-    check(eps_p_after > eps_p_before,
-          "plastic strain increased after yielding");
+    CHECK(eps_p_after > eps_p_before);
 }
 
 // =============================================================================
-//  Test 4: Type-erased Material<> with plasticity
+//  Type-erased Material<> with plasticity
 // =============================================================================
 
-void test_type_erased_plasticity_commit() {
-    std::cout << "\nTest 4: Type-erased Material<> with plasticity commit\n";
-
+TEST_CASE("type-erased material with plasticity commit") {
     using Policy = ThreeDimensionalMaterial;
     using StateT = typename Policy::StateVariableT;
 
@@ -179,7 +147,7 @@ void test_type_erased_plasticity_commit() {
     StateT strain_e{};
     strain_e[0] = 0.0005;
     auto sigma_e = mat.compute_response(strain_e);
-    check(sigma_e[0] > 0.0, "type-erased elastic response ok");
+    CHECK(sigma_e[0] > 0.0);
 
     // ── Evaluate at plastic strain (side-effect free) ──
     StateT strain_p{};
@@ -190,11 +158,10 @@ void test_type_erased_plasticity_commit() {
     mat.commit(strain_p);
 
     // After commit, unloading to the elastic strain should give a different
-    // stress because eps_p != 0 now.
+    // stress because the committed eps_p is nonzero.
     auto sigma_after = mat.compute_response(strain_e);
     double stress_diff = std::abs(sigma_after[0] - sigma_e[0]);
-    check(stress_diff > 1e-6,
-          "after commit: unloading stress differs from virgin");
+    CHECK(stress_diff > 1e-6);
 }
 
 // =============================================================================
@@ -219,12 +186,10 @@ static void create_unit_cube(Domain<DIM>& D) {
 }
 
 // =============================================================================
-//  Test 5: SNES single-step solve — commit only on convergence
+//  SNES single-step solve: commit only on convergence
 // =============================================================================
 
-void test_snes_single_step_commit() {
-    std::cout << "\nTest 5: SNES single-step solve with commit\n";
-
+TEST_CASE("SNES single-step solve with commit") {
     using Policy = ThreeDimensionalMaterial;
 
     Domain<DIM> D;
@@ -245,31 +210,28 @@ void test_snes_single_step_commit() {
     // Verify initial state is zero
     PetscReal init_norm;
     VecNorm(M.state_vector(), NORM_2, &init_norm);
-    check(init_norm < 1e-12, "initial state is zero");
+    CHECK(init_norm < 1e-12);
 
     // Solve
     fall_n::NonlinearAnalysis<Policy, continuum::SmallStrain> nl{&M};
     bool converged = nl.solve();
 
-    check(converged, "SNES converged");
+    REQUIRE(converged);
 
-    if (converged) {
-        PetscReal final_norm;
-        VecNorm(M.state_vector(), NORM_2, &final_norm);
-        check(final_norm > 1e-12, "state updated after convergence");
+    // the state is updated after convergence
+    PetscReal final_norm;
+    VecNorm(M.state_vector(), NORM_2, &final_norm);
+    CHECK(final_norm > 1e-12);
 
-        check(nl.num_iterations() <= 2,
-              "linear problem converged in <= 2 iterations");
-    }
+    // a linear problem converges in at most 2 iterations
+    CHECK(nl.num_iterations() <= 2);
 }
 
 // =============================================================================
-//  Test 6: Incremental solve — verifies commit chain across multiple steps
+//  Incremental solve: commit chain across multiple steps
 // =============================================================================
 
-void test_incremental_commit() {
-    std::cout << "\nTest 6: Incremental solve commit chain (3 steps)\n";
-
+TEST_CASE("incremental solve commit chain over three steps") {
     using Policy = ThreeDimensionalMaterial;
 
     Domain<DIM> D;
@@ -289,33 +251,10 @@ void test_incremental_commit() {
 
     fall_n::NonlinearAnalysis<Policy, continuum::SmallStrain> nl{&M};
     bool all_ok = nl.solve_incremental(3);
-    check(all_ok, "incremental solve converged (3 steps)");
+    CHECK(all_ok);
 
     // Verify solution is non-trivial
     PetscReal norm;
     VecNorm(M.state_vector(), NORM_2, &norm);
-    check(norm > 1e-12, "solution is non-trivial after 3 increments");
-}
-
-// =============================================================================
-//  main
-// =============================================================================
-
-int main(int argc, char** argv) {
-    PetscInitialize(&argc, &argv, nullptr, nullptr);
-
-    std::cout << "=== Phase 1 Verification: Constitutive State Protocol ===\n";
-
-    test_trial_committed_state();
-    test_elastic_commit();
-    test_plasticity_commit();
-    test_type_erased_plasticity_commit();
-    test_snes_single_step_commit();
-    test_incremental_commit();
-
-    std::cout << "\n=== Summary: " << passed << " passed, "
-              << failed << " failed ===\n";
-
-    PetscFinalize();
-    return (failed > 0) ? 1 : 0;
+    CHECK(norm > 1e-12);
 }
