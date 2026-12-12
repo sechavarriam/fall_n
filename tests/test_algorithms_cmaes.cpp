@@ -1,30 +1,19 @@
-// =============================================================================
-//  test_algorithms_cmaes.cpp
+// Tests the CMA-ES optimizer for the properties that make its runs comparable with the cultural algorithm.
 //
-//  Prueba unitaria (LIBS NONE) del brazo CMA-ES. Lo que se fija aqui no es la
-//  calidad del optimizador en abstracto sino las cuatro propiedades que hacen
-//  COMPARABLE su corrida con la de CulturalAlgorithm::maximize, mas la
-//  competencia minima que vuelve util al brazo como baseline:
-//
-//    1. la muestra inicial es BIT A BIT la del CA con la misma semilla, y a
-//       partir del primer hijo las trayectorias divergen;
-//    2. el presupuesto consumido es exactamente pop + gen*(pop-1);
-//    3. la corrida es reproducible bit a bit bajo semilla fija;
-//    4. el mejor nunca sale de la caja y la historia del mejor no decrece;
-//    5. a presupuesto amplio el CMA-ES resuelve una cuadratica ROTADA y mal
-//       condicionada que la programacion evolutiva no resuelve -- que es la
-//       unica evidencia barata de que la covarianza se esta aprendiendo de
-//       verdad y no se tiene un muestreador gaussiano isotropo disfrazado.
-// =============================================================================
+// The initial sample is bit-identical to the cultural algorithm's with the same seed, the
+// budget is pop + gen*(pop-1), runs are reproducible, the best stays in the box with a
+// non-decreasing history, and with a large budget it solves a rotated ill-conditioned
+// quadratic that evolutionary programming does not, which shows the covariance is learned.
 
 #include "src/algorithms/optimization/BoundedSearchSpace.hh"
 #include "src/algorithms/optimization/CmaEsOptimizer.hh"
 #include "src/algorithms/cultural/CulturalAlgorithm.hh"
 #include "src/algorithms/cultural/KnowledgeSources.hh"
 
+#include "doctest.h"
+
 #include <cmath>
 #include <cstddef>
-#include <cstdio>
 #include <span>
 #include <vector>
 
@@ -39,12 +28,6 @@ using fall_n::algorithms::cultural::SituationalKnowledge;
 
 namespace {
 
-int g_failed = 0;
-void check(bool ok, const char* what) {
-    std::printf("  [%s] %s\n", ok ? " ok " : "FAIL", what);
-    if (!ok) ++g_failed;
-}
-
 BoundedSearchSpace box(std::size_t dim, double lo, double hi) {
     return BoundedSearchSpace(std::vector<double>(dim, lo),
                               std::vector<double>(dim, hi));
@@ -53,16 +36,15 @@ BoundedSearchSpace box(std::size_t dim, double lo, double hi) {
 using CA = CulturalAlgorithm<BoundedSearchSpace, NormativeKnowledge,
                              SituationalKnowledge>;
 
-//  Objetivos maximizados (coste negado), como en el resto de la capa.
+//  Maximized objectives (negated cost), as in the rest of the layer.
 double sphere(std::span<const double> x) {
     double s = 0.0;
     for (double v : x) s += v * v;
     return -s;
 }
 
-//  Elipsoide de condicion 1e6 ROTADA por pares con un angulo fijo: sus curvas
-//  de nivel no estan alineadas con los ejes, de modo que ningun operador de
-//  mutacion coordenada a coordenada la resuelve.
+//  Ellipsoid of condition 1e6 rotated pairwise by a fixed angle: its level sets are not
+//  aligned with the axes, so no coordinate-wise mutation operator solves it.
 double rotated_ellipsoid(std::span<const double> x) {
     const std::size_t n = x.size();
     std::vector<double> y(x.begin(), x.end());
@@ -95,132 +77,124 @@ bool within(const std::vector<double>& g, double lo, double hi) {
     return true;
 }
 
+constexpr std::size_t kDim = 11;
+constexpr std::size_t kPop = 10;
+constexpr std::size_t kGen = 12;   // 10 + 12*9 = 118 evaluations
+
 }  // namespace
 
-int main() {
-    constexpr std::size_t kDim = 11;   // la dimension de la campana F6
-    constexpr std::size_t kPop = 10;
-    constexpr std::size_t kGen = 12;   // 10 + 12*9 = 118 evaluaciones
-
-    // --- 1. muestra inicial compartida con el CA, trayectorias divergentes --
+TEST_CASE("initial sample matches the cultural algorithm and the first child differs") {
+    std::vector<std::vector<double>> ca_seen, cma_seen;
     {
-        std::vector<std::vector<double>> ca_seen, cma_seen;
-        {
-            auto obj = [&](std::span<const double> g) {
-                ca_seen.emplace_back(g.begin(), g.end());
-                return sphere(g);
-            };
-            CulturalConfig cfg;
-            cfg.population_size = kPop;
-            cfg.max_generations = 3;
-            cfg.seed = 20260719;
-            (void)CA(box(kDim, -4.0, 30.0), cfg).maximize(obj);
-        }
-        {
-            auto obj = [&](std::span<const double> g) {
-                cma_seen.emplace_back(g.begin(), g.end());
-                return sphere(g);
-            };
-            CmaEsConfig cfg;
-            cfg.initial_sample = kPop;
-            cfg.max_generations = 3;
-            cfg.seed = 20260719;
-            (void)cma_es_maximize(box(kDim, -4.0, 30.0), cfg, obj);
-        }
-        bool same = ca_seen.size() > kPop && cma_seen.size() > kPop;
-        for (std::size_t k = 0; same && k < kPop; ++k)
-            for (std::size_t i = 0; same && i < kDim; ++i)
-                same = same && (ca_seen[k][i] == cma_seen[k][i]);
-        check(same, "muestra inicial bit a bit identica a la del CA");
-
-        bool diverge = false;
-        if (ca_seen.size() > kPop && cma_seen.size() > kPop)
-            for (std::size_t i = 0; i < kDim; ++i)
-                diverge = diverge || (ca_seen[kPop][i] != cma_seen[kPop][i]);
-        check(diverge, "el primer hijo ya difiere: el lazo es otro");
+        auto obj = [&](std::span<const double> g) {
+            ca_seen.emplace_back(g.begin(), g.end());
+            return sphere(g);
+        };
+        CulturalConfig cfg;
+        cfg.population_size = kPop;
+        cfg.max_generations = 3;
+        cfg.seed = 20260719;
+        (void)CA(box(kDim, -4.0, 30.0), cfg).maximize(obj);
+    }
+    {
+        auto obj = [&](std::span<const double> g) {
+            cma_seen.emplace_back(g.begin(), g.end());
+            return sphere(g);
+        };
+        CmaEsConfig cfg;
+        cfg.initial_sample = kPop;
+        cfg.max_generations = 3;
+        cfg.seed = 20260719;
+        (void)cma_es_maximize(box(kDim, -4.0, 30.0), cfg, obj);
     }
 
-    // --- 2. identidad de presupuesto pop + gen*(pop-1) ----------------------
-    {
-        int n_cma = 0, n_ca = 0;
-        {
-            auto obj = [&](std::span<const double> g) { ++n_cma; return sphere(g); };
-            CmaEsConfig cfg;
-            cfg.initial_sample = kPop;
-            cfg.max_generations = kGen;
-            cfg.seed = 1;
-            (void)cma_es_maximize(box(kDim, -5.0, 5.0), cfg, obj);
-        }
-        {
-            auto obj = [&](std::span<const double> g) { ++n_ca; return sphere(g); };
-            CulturalConfig cfg;
-            cfg.population_size = kPop;
-            cfg.max_generations = kGen;
-            cfg.seed = 1;
-            (void)CA(box(kDim, -5.0, 5.0), cfg).maximize(obj);
-        }
-        check(n_cma == 118, "el CMA-ES gasta exactamente 118 evaluaciones");
-        check(n_cma == n_ca, "mismo presupuesto que el CA a igual pop y gen");
-    }
+    // Initial sample bit-identical to the cultural algorithm's.
+    bool same = ca_seen.size() > kPop && cma_seen.size() > kPop;
+    for (std::size_t k = 0; same && k < kPop; ++k)
+        for (std::size_t i = 0; same && i < kDim; ++i)
+            same = same && (ca_seen[k][i] == cma_seen[k][i]);
+    CHECK(same);
 
-    // --- 3. determinismo, caja y monotonia del mejor ------------------------
+    // The first child already differs: the loop is a different one.
+    bool diverge = false;
+    if (ca_seen.size() > kPop && cma_seen.size() > kPop)
+        for (std::size_t i = 0; i < kDim; ++i)
+            diverge = diverge || (ca_seen[kPop][i] != cma_seen[kPop][i]);
+    CHECK(diverge);
+}
+
+TEST_CASE("evaluation budget is pop plus gen times pop minus one") {
+    int n_cma = 0, n_ca = 0;
     {
+        auto obj = [&](std::span<const double> g) { ++n_cma; return sphere(g); };
         CmaEsConfig cfg;
         cfg.initial_sample = kPop;
         cfg.max_generations = kGen;
-        cfg.seed = 999;
-        auto run = [&] {
-            return cma_es_maximize(box(kDim, -5.12, 5.12), cfg, sphere);
-        };
-        const CmaEsResult a = run();
-        const CmaEsResult b = run();
-        bool same = (a.best_fitness == b.best_fitness) &&
-                    (a.best_traits.size() == b.best_traits.size());
-        for (std::size_t i = 0; same && i < a.best_traits.size(); ++i)
-            same = same && (a.best_traits[i] == b.best_traits[i]);
-        check(same, "reproducible bit a bit con la misma semilla");
-        check(within(a.best_traits, -5.12, 5.12), "el mejor respeta la caja");
-        check(a.best_fitness_history.size() == kGen,
-              "una entrada de historia por generacion");
-        check(a.mean_fitness_history.size() == a.best_fitness_history.size(),
-              "historia media alineada con la del mejor");
-        bool monotone = true;
-        for (std::size_t i = 1; i < a.best_fitness_history.size(); ++i)
-            monotone = monotone && (a.best_fitness_history[i] >=
-                                    a.best_fitness_history[i - 1]);
-        check(monotone, "historia del mejor no decreciente");
+        cfg.seed = 1;
+        (void)cma_es_maximize(box(kDim, -5.0, 5.0), cfg, obj);
     }
-
-    // --- 4. competencia: la cuadratica rotada mal condicionada --------------
-    //  A presupuesto amplio el CMA-ES debe aprender la covarianza y bajar
-    //  varios ordenes de magnitud por debajo de la programacion evolutiva. Si
-    //  esta comprobacion cae, el brazo no sirve como baseline y no debe
-    //  gastarse una campana cara en el.
     {
-        const std::size_t pop = 26, gen = 400;   // 26 + 400*25 = 10026 ev
-        CmaEsConfig ccfg;
-        ccfg.initial_sample = pop;
-        ccfg.max_generations = gen;
-        ccfg.seed = 20260719;
-        const CmaEsResult cma =
-            cma_es_maximize(box(kDim, -5.0, 5.0), ccfg, rotated_ellipsoid);
-
-        CulturalConfig ecfg;
-        ecfg.population_size = pop;
-        ecfg.max_generations = gen;
-        ecfg.seed = 20260719;
-        const auto ep =
-            CA(box(kDim, -5.0, 5.0), ecfg).maximize(rotated_ellipsoid);
-
-        std::printf("rot-ellipsoid11  cmaes=%.6g  ep=%.6g\n", cma.best_fitness,
-                    ep.best.fitness);
-        check(cma.best_fitness > -1e-6,
-              "CMA-ES resuelve la elipsoide rotada (covarianza aprendida)");
-        check(cma.best_fitness > 1e3 * ep.best.fitness,
-              "y lo hace ordenes de magnitud por debajo de la EP");
+        auto obj = [&](std::span<const double> g) { ++n_ca; return sphere(g); };
+        CulturalConfig cfg;
+        cfg.population_size = kPop;
+        cfg.max_generations = kGen;
+        cfg.seed = 1;
+        (void)CA(box(kDim, -5.0, 5.0), cfg).maximize(obj);
     }
+    CHECK(n_cma == 118);
+    // Same budget as the cultural algorithm at equal pop and gen.
+    CHECK(n_cma == n_ca);
+}
 
-    std::printf("%s (%d fallo%s)\n", g_failed ? "TEST FAILED" : "TEST PASSED",
-                g_failed, g_failed == 1 ? "" : "s");
-    return g_failed;
+TEST_CASE("runs are reproducible, stay in the box and keep a non-decreasing best") {
+    CmaEsConfig cfg;
+    cfg.initial_sample = kPop;
+    cfg.max_generations = kGen;
+    cfg.seed = 999;
+    auto run = [&] {
+        return cma_es_maximize(box(kDim, -5.12, 5.12), cfg, sphere);
+    };
+    const CmaEsResult a = run();
+    const CmaEsResult b = run();
+
+    // Bit-identical with the same seed.
+    bool same = (a.best_fitness == b.best_fitness) &&
+                (a.best_traits.size() == b.best_traits.size());
+    for (std::size_t i = 0; same && i < a.best_traits.size(); ++i)
+        same = same && (a.best_traits[i] == b.best_traits[i]);
+    CHECK(same);
+
+    CHECK(within(a.best_traits, -5.12, 5.12));
+    // One history entry per generation, mean history aligned with the best.
+    CHECK(a.best_fitness_history.size() == kGen);
+    CHECK(a.mean_fitness_history.size() == a.best_fitness_history.size());
+
+    bool monotone = true;
+    for (std::size_t i = 1; i < a.best_fitness_history.size(); ++i)
+        monotone = monotone && (a.best_fitness_history[i] >=
+                                a.best_fitness_history[i - 1]);
+    CHECK(monotone);
+}
+
+TEST_CASE("solves a rotated ill-conditioned ellipsoid far below evolutionary programming") {
+    //  With a large budget CMA-ES must learn the covariance and go several orders of
+    //  magnitude below evolutionary programming; otherwise it is no use as a baseline.
+    const std::size_t pop = 26, gen = 400;   // 26 + 400*25 = 10026 evaluations
+    CmaEsConfig ccfg;
+    ccfg.initial_sample = pop;
+    ccfg.max_generations = gen;
+    ccfg.seed = 20260719;
+    const CmaEsResult cma =
+        cma_es_maximize(box(kDim, -5.0, 5.0), ccfg, rotated_ellipsoid);
+
+    CulturalConfig ecfg;
+    ecfg.population_size = pop;
+    ecfg.max_generations = gen;
+    ecfg.seed = 20260719;
+    const auto ep =
+        CA(box(kDim, -5.0, 5.0), ecfg).maximize(rotated_ellipsoid);
+
+    INFO("cmaes = " << cma.best_fitness << ", ep = " << ep.best.fitness);
+    CHECK(cma.best_fitness > -1e-6);
+    CHECK(cma.best_fitness > 1e3 * ep.best.fitness);
 }
