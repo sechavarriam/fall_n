@@ -1,37 +1,18 @@
-// =============================================================================
-//  test_steppable_solver.cpp — Phase C: SteppableSolver concept verification
-// =============================================================================
-//
-//  Validates:
-//
-//    1. SteppableSolver concept satisfaction (NL + Dynamic, compile-time)
-//    2. NL begin_incremental + step() — single-step advance
-//    3. NL step_n(n) — advance n increments
-//    4. NL step_to(p) — advance to control parameter
-//    5. NL step_to + pause_at_times — breakpoint at specific p values
-//    6. NL step_to + pause_on — custom condition
-//    7. NL set_increment_size — runtime dp change
-//    8. NL equivalence: step-by-step vs solve_incremental
-//    9. NL get_analysis_state — snapshot
-//   10. Dynamic get_analysis_state — snapshot
+// Tests for the SteppableSolver interface of the nonlinear, dynamic and arc-length analyses.
 //
 //  Mesh: single hex8 element, unit cube [0,1]³, 8 nodes.
 //  BCs: x=0 face clamped, x=1 face loaded.
-//
-//  Requires PETSc runtime.
-//
-// =============================================================================
 
-#include <cassert>
 #include <cmath>
 #include <cstring>
-#include <iostream>
-#include <iomanip>
 #include <memory>
+#include <string>
 #include <vector>
 #include <array>
 
 #include <petsc.h>
+
+#include "doctest.h"
 
 #include "header_files.hh"
 #include "src/analysis/AnalysisRouteCatalog.hh"
@@ -44,20 +25,7 @@
 static constexpr std::size_t DIM  = 3;
 static constexpr std::size_t NDOF = DIM;
 
-static int passed = 0;
-static int failed = 0;
-
 // ── Helpers ───────────────────────────────────────────────────────────────────
-
-static void check(bool cond, const char* msg) {
-    if (cond) {
-        std::cout << "  [PASS] " << msg << "\n";
-        ++passed;
-    } else {
-        std::cout << "  [FAIL] " << msg << "\n";
-        ++failed;
-    }
-}
 
 static void create_unit_cube(Domain<DIM>& D) {
     D.preallocate_node_capacity(8);
@@ -171,21 +139,20 @@ struct ArcFixture {
 
 
 // =============================================================================
-//  Test 1: SteppableSolver concept satisfaction (compile-time)
+//  SteppableSolver concept satisfaction (compile-time)
 // =============================================================================
 
-void test_concept_satisfaction() {
-    std::cout << "\nTest 1: SteppableSolver concept satisfaction\n";
-
+// The static_asserts carry these checks; each CHECK(true) marks a group that compiled.
+TEST_CASE("solver, element and model types satisfy the audited concepts") {
     // NonlinearAnalysis
     static_assert(fall_n::SteppableSolver<NLA>,
         "NonlinearAnalysis must satisfy SteppableSolver");
-    check(true, "NonlinearAnalysis satisfies SteppableSolver");
+    CHECK(true);
 
     // DynamicAnalysis
     static_assert(fall_n::SteppableSolver<DynA>,
         "DynamicAnalysis must satisfy SteppableSolver");
-    check(true, "DynamicAnalysis satisfies SteppableSolver");
+    CHECK(true);
 
     static_assert(fall_n::AnalysisRouteTaggedSolver<LinA>);
     static_assert(fall_n::AnalysisRouteTaggedSolver<NLA>);
@@ -227,7 +194,8 @@ void test_concept_satisfaction() {
                       .audit_scope.requires_scope_disclaimer());
     static_assert(representative_family_formulation_analysis_route_audit_table[8]
                       .audit_scope.requires_scope_disclaimer());
-    check(true, "analysis solvers expose audited route tags");
+    // Analysis solvers expose audited route tags.
+    CHECK(true);
 
     static_assert(fall_n::AuditedFiniteElementType<ContSmallElem>);
     static_assert(fall_n::AuditedFiniteElementType<ContTLElem>);
@@ -248,7 +216,8 @@ void test_concept_satisfaction() {
     static_assert(fall_n::ReferenceLinearSolverElementPair<ShellSRElem, LinA>);
     static_assert(!fall_n::NormativelySupportedSolverElementPair<ShellCRElem, NLA>);
     static_assert(fall_n::canonical_element_solver_audit_scope_v<ShellCRElem, NLA>.requires_scope_disclaimer());
-    check(true, "element and solver types compose into audited computational scopes");
+    // Element and solver types compose into audited computational scopes.
+    CHECK(true);
 
     static_assert(fall_n::AuditedComputationalModelType<ModelT>);
     static_assert(fall_n::AuditedComputationalModelType<ModelTL>);
@@ -332,7 +301,8 @@ void test_concept_satisfaction() {
     static_assert(representative_computational_slice_matrix[6].family_support_level() ==
                   continuum::FamilyFormulationSupportLevel::reference_baseline);
     static_assert(representative_computational_slice_matrix[6].requires_scope_disclaimer());
-    check(true, "model and solver types compose into audited computational slices");
+    // Model and solver types compose into audited computational slices.
+    CHECK(true);
 
     static_assert(representative_computational_variational_slice_matrix.size() == 9);
     static_assert(
@@ -395,91 +365,78 @@ void test_concept_satisfaction() {
     static_assert(representative_computational_variational_slice_matrix[8]
                       .audit_scope.discrete_variational_semantics.integration_domain ==
                   continuum::DiscreteIntegrationDomainKind::corotated_surface);
-    check(true, "computational slices now expose audited discrete variational semantics");
+    // Computational slices expose audited discrete variational semantics.
+    CHECK(true);
 }
 
 // =============================================================================
-//  Test 2: NL begin_incremental + step() — single-step advance
+//  NL begin_incremental + step(), single-step advance
 // =============================================================================
 
-void test_nl_step() {
-    std::cout << "\nTest 2: NL begin_incremental + step()\n";
-
+TEST_CASE("nonlinear analysis advances one step at a time") {
     NLFixture f;
     NLA nl{f.model.get()};
 
     nl.begin_incremental(5);  // 5 steps → dp = 0.2
 
     bool ok = nl.step();
-    check(ok, "first step converged");
-    check(nl.current_step() == 1, "current_step() == 1");
-    check(std::abs(nl.current_time() - 0.2) < 1e-12,
-          "current_time() == 0.2 after first step");
+    CHECK(ok);
+    CHECK(nl.current_step() == 1);
+    CHECK(std::abs(nl.current_time() - 0.2) < 1e-12);
 
     ok = nl.step();
-    check(ok, "second step converged");
-    check(nl.current_step() == 2, "current_step() == 2");
-    check(std::abs(nl.current_time() - 0.4) < 1e-12,
-          "current_time() == 0.4 after second step");
+    CHECK(ok);
+    CHECK(nl.current_step() == 2);
+    CHECK(std::abs(nl.current_time() - 0.4) < 1e-12);
 }
 
 // =============================================================================
-//  Test 3: NL step_n(n)
+//  NL step_n(n)
 // =============================================================================
 
-void test_nl_step_n() {
-    std::cout << "\nTest 3: NL step_n(n)\n";
-
+TEST_CASE("nonlinear analysis step_n advances n increments") {
     NLFixture f;
     NLA nl{f.model.get()};
 
     nl.begin_incremental(10);  // dp = 0.1
 
     auto verdict = nl.step_n(5);
-    check(verdict == fall_n::StepVerdict::Continue, "step_n(5) returned Continue");
-    check(nl.current_step() == 5, "current_step() == 5");
-    check(std::abs(nl.current_time() - 0.5) < 1e-12,
-          "current_time() == 0.5 after 5 steps");
+    CHECK(verdict == fall_n::StepVerdict::Continue);
+    CHECK(nl.current_step() == 5);
+    CHECK(std::abs(nl.current_time() - 0.5) < 1e-12);
 
     verdict = nl.step_n(5);
-    check(verdict == fall_n::StepVerdict::Continue, "step_n(5) again returned Continue");
-    check(nl.current_step() == 10, "current_step() == 10");
-    check(std::abs(nl.current_time() - 1.0) < 1e-12,
-          "current_time() == 1.0 after 10 steps");
+    CHECK(verdict == fall_n::StepVerdict::Continue);
+    CHECK(nl.current_step() == 10);
+    CHECK(std::abs(nl.current_time() - 1.0) < 1e-12);
 }
 
 // =============================================================================
-//  Test 4: NL step_to(p)
+//  NL step_to(p)
 // =============================================================================
 
-void test_nl_step_to() {
-    std::cout << "\nTest 4: NL step_to(p)\n";
-
+TEST_CASE("nonlinear analysis step_to advances to a control parameter") {
     NLFixture f;
     NLA nl{f.model.get()};
 
     nl.begin_incremental(10);  // dp = 0.1
 
     auto verdict = nl.step_to(0.3);
-    check(verdict == fall_n::StepVerdict::Continue, "step_to(0.3) returned Continue");
-    check(nl.current_step() == 3, "current_step() == 3");
-    check(std::abs(nl.current_time() - 0.3) < 1e-12,
-          "current_time() == 0.3");
+    CHECK(verdict == fall_n::StepVerdict::Continue);
+    CHECK(nl.current_step() == 3);
+    CHECK(std::abs(nl.current_time() - 0.3) < 1e-12);
 
     verdict = nl.step_to(1.0);
-    check(verdict == fall_n::StepVerdict::Continue, "step_to(1.0) returned Continue");
-    check(nl.current_step() == 10, "current_step() == 10");
-    check(std::abs(nl.current_time() - 1.0) < 1e-12,
-          "current_time() == 1.0");
+    CHECK(verdict == fall_n::StepVerdict::Continue);
+    CHECK(nl.current_step() == 10);
+    CHECK(std::abs(nl.current_time() - 1.0) < 1e-12);
 }
 
 // =============================================================================
-//  Test 5: NL step_to + pause_at_times
+//  NL step_to + pause_at_times
 // =============================================================================
 
-void test_nl_pause_at_times() {
-    std::cout << "\nTest 5: NL step_to + pause_at_times\n";
-
+TEST_CASE("nonlinear analysis pauses at requested times") {
     NLFixture f;
     NLA nl{f.model.get()};
 
@@ -489,30 +446,25 @@ void test_nl_pause_at_times() {
     auto dir = fall_n::step_director::pause_at_times<ModelT>({0.3, 0.7});
 
     auto verdict = nl.step_to(1.0, dir);
-    check(verdict == fall_n::StepVerdict::Pause, "paused at p=0.3");
-    check(std::abs(nl.current_time() - 0.3) < 1e-12,
-          "current_time() == 0.3 at first pause");
+    CHECK(verdict == fall_n::StepVerdict::Pause);
+    CHECK(std::abs(nl.current_time() - 0.3) < 1e-12);
 
     // Resume
     verdict = nl.step_to(1.0, dir);
-    check(verdict == fall_n::StepVerdict::Pause, "paused at p=0.7");
-    check(std::abs(nl.current_time() - 0.7) < 1e-12,
-          "current_time() == 0.7 at second pause");
+    CHECK(verdict == fall_n::StepVerdict::Pause);
+    CHECK(std::abs(nl.current_time() - 0.7) < 1e-12);
 
     // Resume to completion
     verdict = nl.step_to(1.0, dir);
-    check(verdict == fall_n::StepVerdict::Continue, "completed to p=1.0");
-    check(std::abs(nl.current_time() - 1.0) < 1e-12,
-          "current_time() == 1.0");
+    CHECK(verdict == fall_n::StepVerdict::Continue);
+    CHECK(std::abs(nl.current_time() - 1.0) < 1e-12);
 }
 
 // =============================================================================
-//  Test 6: NL step_to + pause_on (custom condition)
+//  NL step_to + pause_on (custom condition)
 // =============================================================================
 
-void test_nl_pause_on() {
-    std::cout << "\nTest 6: NL step_to + pause_on (custom condition)\n";
-
+TEST_CASE("nonlinear analysis pauses on a custom condition") {
     NLFixture f;
     NLA nl{f.model.get()};
 
@@ -525,42 +477,35 @@ void test_nl_pause_on() {
         });
 
     auto verdict = nl.step_to(1.0, dir);
-    check(verdict == fall_n::StepVerdict::Pause, "paused on custom condition");
-    check(nl.current_step() == 4, "paused at step 4");
+    CHECK(verdict == fall_n::StepVerdict::Pause);
+    CHECK(nl.current_step() == 4);
 }
 
 // =============================================================================
-//  Test 7: NL set_increment_size — runtime dp change
+//  NL set_increment_size, runtime dp change
 // =============================================================================
 
-void test_nl_set_increment_size() {
-    std::cout << "\nTest 7: NL set_increment_size\n";
-
+TEST_CASE("nonlinear analysis increment size changes at runtime") {
     NLFixture f;
     NLA nl{f.model.get()};
 
     nl.begin_incremental(10);  // dp = 0.1
-    check(std::abs(nl.get_increment_size() - 0.1) < 1e-14,
-          "initial dp == 0.1");
+    CHECK(std::abs(nl.get_increment_size() - 0.1) < 1e-14);
 
     // Take 2 steps at dp = 0.1  →  p = 0.2
     nl.step_n(2);
 
     // Change to dp = 0.2
     nl.set_increment_size(0.2);
-    check(std::abs(nl.get_increment_size() - 0.2) < 1e-14,
-          "dp changed to 0.2");
+    CHECK(std::abs(nl.get_increment_size() - 0.2) < 1e-14);
 
     // Take 1 step at dp = 0.2  →  p = 0.4
     nl.step();
-    check(std::abs(nl.current_time() - 0.4) < 1e-12,
-          "current_time() == 0.4 after dp change");
-    check(nl.current_step() == 3, "step count == 3");
+    CHECK(std::abs(nl.current_time() - 0.4) < 1e-12);
+    CHECK(nl.current_step() == 3);
 }
 
-void test_nl_step_to_clamps_requested_target() {
-    std::cout << "\nTest 7b: NL step_to clamps requested target under large dp\n";
-
+TEST_CASE("nonlinear analysis step_to clamps the target under a large increment") {
     NLFixture f;
     NLA nl{f.model.get()};
 
@@ -568,28 +513,24 @@ void test_nl_step_to_clamps_requested_target() {
     nl.set_increment_size(0.25);
 
     const auto verdict = nl.step_to(0.3);
-    check(verdict == fall_n::StepVerdict::Continue,
-          "step_to(0.3) returned Continue under oversized dp");
-    check(std::abs(nl.current_time() - 0.3) < 1e-12,
-          "step_to(0.3) does not overshoot the requested target");
-    check(nl.current_step() == 2,
-          "step_to(0.3) advances in as many logical steps as needed");
+    CHECK(verdict == fall_n::StepVerdict::Continue);
+    // No overshoot of the requested target, in as many logical steps as needed.
+    CHECK(std::abs(nl.current_time() - 0.3) < 1e-12);
+    CHECK(nl.current_step() == 2);
 }
 
 // =============================================================================
-//  Test 8: NL equivalence — step-by-step vs solve_incremental
+//  NL equivalence, step-by-step vs solve_incremental
 // =============================================================================
 
-void test_nl_equivalence() {
-    std::cout << "\nTest 8: NL equivalence (step-by-step vs solve_incremental)\n";
-
+TEST_CASE("step-by-step nonlinear analysis matches solve_incremental") {
     const int N = 5;
 
     // ── Batch solve ─────────────────────────────────────────────
     NLFixture f1;
     NLA nl1{f1.model.get()};
     bool ok1 = nl1.solve_incremental(N);
-    check(ok1, "batch solve_incremental converged");
+    CHECK(ok1);
 
     PetscReal norm1;
     VecNorm(f1.model->state_vector(), NORM_2, &norm1);
@@ -600,27 +541,23 @@ void test_nl_equivalence() {
     nl2.begin_incremental(N);
     for (int i = 0; i < N; ++i) {
         bool ok = nl2.step();
-        check(ok, ("step " + std::to_string(i + 1) + " converged").c_str());
+        INFO("step " << i + 1);
+        CHECK(ok);
     }
 
     PetscReal norm2;
     VecNorm(f2.model->state_vector(), NORM_2, &norm2);
 
     double diff = std::abs(norm1 - norm2);
-    std::cout << "    batch norm = " << std::scientific << norm1
-              << "  step norm = " << norm2
-              << "  diff = " << diff << "\n";
-
-    check(diff < 1e-10, "step-by-step matches solve_incremental");
+    INFO("batch norm = " << norm1 << ", step norm = " << norm2 << ", diff = " << diff);
+    CHECK(diff < 1e-10);
 }
 
 // =============================================================================
-//  Test 9: NL get_analysis_state
+//  NL get_analysis_state
 // =============================================================================
 
-void test_nl_analysis_state() {
-    std::cout << "\nTest 9: NL get_analysis_state\n";
-
+TEST_CASE("nonlinear analysis state snapshot") {
     NLFixture f;
     NLA nl{f.model.get()};
 
@@ -628,23 +565,22 @@ void test_nl_analysis_state() {
     nl.step_n(3);
 
     auto state = nl.get_analysis_state();
-    check(state.displacement != nullptr, "displacement is not null");
-    check(state.velocity == nullptr, "velocity is null (static)");
-    check(std::abs(state.time - 0.6) < 1e-12, "time == 0.6 (p)");
-    check(state.step == 3, "step == 3");
+    REQUIRE(state.displacement != nullptr);
+    // Static analysis: no velocity
+    CHECK(state.velocity == nullptr);
+    CHECK(std::abs(state.time - 0.6) < 1e-12);
+    CHECK(state.step == 3);
 
     PetscReal norm;
     VecNorm(state.displacement, NORM_2, &norm);
-    check(norm > 1e-12, "displacement is non-trivial");
+    CHECK(norm > 1e-12);
 }
 
 // =============================================================================
-//  Test 10: Dynamic get_analysis_state
+//  Dynamic get_analysis_state
 // =============================================================================
 
-void test_dynamic_analysis_state() {
-    std::cout << "\nTest 10: Dynamic get_analysis_state\n";
-
+TEST_CASE("dynamic analysis state snapshot") {
     DynFixture f;
     using DynA = fall_n::DynamicAnalysis<Policy>;
     DynA dyn{f.model.get()};
@@ -675,19 +611,18 @@ void test_dynamic_analysis_state() {
     dyn.step_n(3);
 
     auto state = dyn.get_analysis_state();
-    check(state.displacement != nullptr, "displacement is not null");
-    check(state.velocity != nullptr, "velocity is not null (dynamic)");
-    check(state.step == 3, "step == 3");
-    check(state.time > 0.0, "time > 0");
+    CHECK(state.displacement != nullptr);
+    // Dynamic analysis: velocity is present
+    CHECK(state.velocity != nullptr);
+    CHECK(state.step == 3);
+    CHECK(state.time > 0.0);
 }
 
 // =============================================================================
-//  Test 11: Arc-length continuation hook smoke test
+//  Arc-length continuation hooks
 // =============================================================================
 
-void test_arc_length_hook_smoke() {
-    std::cout << "\nTest 11: ArcLengthSolver hook smoke test\n";
-
+TEST_CASE("arc-length solver runs its residual and Jacobian hooks") {
     ArcFixture f;
     ArcTL arc{f.model.get()};
     arc.set_arc_length(1.0e-3);
@@ -707,46 +642,11 @@ void test_arc_length_hook_smoke() {
         [&](Vec, Mat, DM) { ++jacobian_calls; });
 
     const auto result = arc.solve_step();
-    check(result.converged, "arc-length step converged on elastic TL cube");
-    check(std::abs(result.lambda) > 0.0,
-          "arc-length step advances the load parameter");
-    check(local_residual_calls > 0,
-          "arc-length local residual hook is executed");
-    check(global_residual_calls > 0,
-          "arc-length global residual hook is executed");
-    check(jacobian_calls > 0,
-          "arc-length Jacobian hook is executed");
-}
-
-
-// =============================================================================
-//  main
-// =============================================================================
-
-int main(int argc, char** argv) {
-    PetscInitialize(&argc, &argv, nullptr, nullptr);
-
-    std::cout << std::string(55, '=') << "\n"
-              << "  SteppableSolver Concept Verification (Phase C)\n"
-              << std::string(55, '=') << "\n";
-
-    test_concept_satisfaction();
-    test_nl_step();
-    test_nl_step_n();
-    test_nl_step_to();
-    test_nl_pause_at_times();
-    test_nl_pause_on();
-    test_nl_set_increment_size();
-    test_nl_step_to_clamps_requested_target();
-    test_nl_equivalence();
-    test_nl_analysis_state();
-    test_dynamic_analysis_state();
-    test_arc_length_hook_smoke();
-
-    std::cout << "\n" << std::string(55, '=') << "\n"
-              << "  Summary: " << passed << " passed, " << failed << " failed\n"
-              << std::string(55, '=') << "\n";
-
-    PetscFinalize();
-    return (failed > 0) ? 1 : 0;
+    // The step converges on the elastic TL cube and advances the load parameter.
+    CHECK(result.converged);
+    CHECK(std::abs(result.lambda) > 0.0);
+    // The local residual, global residual and Jacobian hooks all run.
+    CHECK(local_residual_calls > 0);
+    CHECK(global_residual_calls > 0);
+    CHECK(jacobian_calls > 0);
 }
