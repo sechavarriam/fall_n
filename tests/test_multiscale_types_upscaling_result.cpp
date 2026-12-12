@@ -1,22 +1,18 @@
-// Plan v2 §Fase 4C verification — UpscalingResult primitive smoke test.
+// Tests for UpscalingResult: well-formedness and the guarded smoke gate.
 
-#include <cassert>
-#include <print>
+#include "doctest.h"
 
 #include "src/analysis/MultiscaleTypes.hh"
 
-int main() {
-    using fall_n::UpscalingResult;
-    using fall_n::ResponseStatus;
-    using fall_n::TangentLinearizationScheme;
-    using fall_n::CondensedTangentStatus;
+namespace {
 
-    // Default-constructed: not well-formed, not gated.
-    UpscalingResult empty{};
-    assert(!empty.is_well_formed());
-    assert(!empty.passes_guarded_smoke_gate());
+using fall_n::UpscalingResult;
+using fall_n::ResponseStatus;
+using fall_n::TangentLinearizationScheme;
+using fall_n::CondensedTangentStatus;
 
-    // Well-formed elastic stub: 6x6 (axial+bending+shear+torsion package).
+// Well-formed elastic stub: 6x6 (axial+bending+shear+torsion package).
+UpscalingResult make_ok() {
     UpscalingResult ok{};
     ok.eps_ref = Eigen::VectorXd::Zero(6);
     ok.f_hom   = Eigen::VectorXd::Zero(6);
@@ -27,33 +23,47 @@ int main() {
     ok.status = ResponseStatus::Ok;
     ok.tangent_scheme = TangentLinearizationScheme::LinearizedCondensation;
     ok.condensed_status = CondensedTangentStatus::Success;
+    return ok;
+}
 
-    assert(ok.is_well_formed());
-    assert(ok.passes_guarded_smoke_gate());           // default gate
-    assert(ok.passes_guarded_smoke_gate(0.03, 6));     // explicit gate
-    assert(!ok.passes_guarded_smoke_gate(0.03, 2));    // tighter SNES budget
+}  // namespace
 
-    // Non-converged → fails gate even with low residual.
-    UpscalingResult diverged = ok;
-    diverged.converged = false;
-    assert(!diverged.passes_guarded_smoke_gate());
+TEST_CASE("default-constructed result is not well formed and fails the gate") {
+    UpscalingResult empty{};
+    CHECK(!empty.is_well_formed());
+    CHECK(!empty.passes_guarded_smoke_gate());
+}
 
-    // SolveFailed status fails gate.
-    UpscalingResult failed = ok;
-    failed.status = ResponseStatus::SolveFailed;
-    assert(!failed.passes_guarded_smoke_gate());
+TEST_CASE("well-formed elastic result passes the gate within its budget") {
+    const UpscalingResult ok = make_ok();
+    CHECK(ok.is_well_formed());
+    CHECK(ok.passes_guarded_smoke_gate());           // default gate
+    CHECK(ok.passes_guarded_smoke_gate(0.03, 6));     // explicit gate
+    CHECK(!ok.passes_guarded_smoke_gate(0.03, 2));    // tighter SNES budget
+}
 
-    // Frobenius residual above threshold fails gate.
-    UpscalingResult drifty = ok;
-    drifty.frobenius_residual = 0.05;
-    assert(!drifty.passes_guarded_smoke_gate(0.03, 6));
+TEST_CASE("gate rejects failed or inconsistent results") {
+    const UpscalingResult ok = make_ok();
 
-    // Mismatched dimensions are rejected by is_well_formed.
-    UpscalingResult mismatch = ok;
-    mismatch.D_hom = Eigen::MatrixXd::Identity(5, 6);
-    assert(!mismatch.is_well_formed());
-    assert(!mismatch.passes_guarded_smoke_gate());
-
-    std::println("[multiscale_types] UpscalingResult ALL PASS");
-    return 0;
+    SUBCASE("not converged, even with a low residual") {
+        UpscalingResult diverged = ok;
+        diverged.converged = false;
+        CHECK(!diverged.passes_guarded_smoke_gate());
+    }
+    SUBCASE("solve failed status") {
+        UpscalingResult failed = ok;
+        failed.status = ResponseStatus::SolveFailed;
+        CHECK(!failed.passes_guarded_smoke_gate());
+    }
+    SUBCASE("Frobenius residual above the threshold") {
+        UpscalingResult drifty = ok;
+        drifty.frobenius_residual = 0.05;
+        CHECK(!drifty.passes_guarded_smoke_gate(0.03, 6));
+    }
+    SUBCASE("mismatched tangent dimensions") {
+        UpscalingResult mismatch = ok;
+        mismatch.D_hom = Eigen::MatrixXd::Identity(5, 6);
+        CHECK(!mismatch.is_well_formed());
+        CHECK(!mismatch.passes_guarded_smoke_gate());
+    }
 }

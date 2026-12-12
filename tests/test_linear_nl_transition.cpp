@@ -1,35 +1,19 @@
-// =============================================================================
-//  test_linear_nl_transition.cpp — Phase 2: Linear → Nonlinear Transition
-// =============================================================================
+// Tests the condition-based transition from linear to nonlinear analysis: a displacement
+// threshold director that pauses dynamic analysis, its transition report, state transfer
+// between models, AnalysisDirector pipelines and exceedance reports.
 //
-//  Validates the condition-based phase transition infrastructure for
-//  multiscale seismic analysis:
-//
-//    1.  Displacement threshold director pauses elastic dynamic analysis
-//    2.  TransitionReport captures trigger details
-//    3.  Two-model state transfer (elastic → stiffer model)
-//    4.  AnalysisDirector pipeline with threshold-based transition
-//    5.  ExceedanceReport identifies affected nodes
-//    6.  Three-phase pipeline: preload → elastic w/ threshold → continue
-//    7.  Threshold not reached — analysis completes without pause
-//
-//  Mesh: single hex8 element, unit cube [0,1]³, 8 nodes.
-//  BCs: x=0 face clamped, x=1 face loaded.
-//
-//  Requires PETSc runtime.
-//
-// =============================================================================
+// Mesh: single hex8 element, unit cube [0,1]³, 8 nodes.
+// BCs: x=0 face clamped, x=1 face loaded.
 
-#include <cassert>
 #include <cmath>
 #include <cstring>
-#include <iostream>
-#include <iomanip>
 #include <memory>
 #include <vector>
 #include <array>
 
 #include <petsc.h>
+
+#include "doctest.h"
 
 #include "header_files.hh"
 
@@ -38,20 +22,7 @@
 static constexpr std::size_t DIM  = 3;
 static constexpr std::size_t NDOF = DIM;
 
-static int passed = 0;
-static int failed = 0;
-
 // ── Helpers ───────────────────────────────────────────────────────────────────
-
-static void check(bool cond, const char* msg) {
-    if (cond) {
-        std::cout << "  [PASS] " << msg << "\n";
-        ++passed;
-    } else {
-        std::cout << "  [FAIL] " << msg << "\n";
-        ++failed;
-    }
-}
 
 static void create_unit_cube(Domain<DIM>& D) {
     D.preallocate_node_capacity(8);
@@ -77,12 +48,10 @@ using NLA    = fall_n::NonlinearAnalysis<Policy, continuum::SmallStrain>;
 
 
 // =============================================================================
-//  Test 1: Displacement threshold director pauses dynamic analysis
+//  Displacement threshold director pauses dynamic analysis
 // =============================================================================
 
-void test_displacement_threshold_pause() {
-    std::cout << "\nTest 1: Displacement threshold director pauses analysis\n";
-
+TEST_CASE("displacement threshold director pauses dynamic analysis") {
     Domain<DIM>                       domain;
     ContinuumIsotropicElasticMaterial mat_site{200.0, 0.3};
     Material<Policy>                  mat{mat_site, ElasticUpdate{}};
@@ -125,29 +94,20 @@ void test_displacement_threshold_pause() {
     // Run up to 100 steps (enough to exceed threshold)
     auto verdict = dyn.step_n(100, director);
 
-    check(verdict == fall_n::StepVerdict::Pause,
-          "verdict == Pause (threshold exceeded)");
-    check(report->triggered, "report.triggered == true");
-    check(report->trigger_time > 0.0, "trigger_time > 0");
-    check(report->trigger_step > 0, "trigger_step > 0");
-    check(report->metric_value > threshold,
-          "metric_value > threshold at trigger");
-    check(report->criterion_name == "DisplacementThreshold",
-          "criterion_name is correct");
-
-    std::cout << "    Triggered at t=" << report->trigger_time
-              << ", step=" << report->trigger_step
-              << ", |u|_inf=" << report->metric_value << "\n";
+    CHECK(verdict == fall_n::StepVerdict::Pause);
+    CHECK(report->triggered);
+    CHECK(report->trigger_time > 0.0);
+    CHECK(report->trigger_step > 0);
+    CHECK(report->metric_value > threshold);
+    CHECK(report->criterion_name == "DisplacementThreshold");
 }
 
 
 // =============================================================================
-//  Test 2: TransitionReport captures complete detail
+//  TransitionReport captures complete detail
 // =============================================================================
 
-void test_transition_report_detail() {
-    std::cout << "\nTest 2: TransitionReport detail\n";
-
+TEST_CASE("transition report captures the trigger details") {
     Domain<DIM>                       domain;
     ContinuumIsotropicElasticMaterial mat_site{100.0, 0.25};
     Material<Policy>                  mat{mat_site, ElasticUpdate{}};
@@ -183,24 +143,21 @@ void test_transition_report_detail() {
 
     dyn.step_n(200, director);
 
-    check(report->triggered, "threshold triggered");
-    check(report->threshold == threshold, "report stores configured threshold");
+    CHECK(report->triggered);
+    CHECK(report->threshold == threshold);
 
     // Verify step and time are consistent
-    check(report->trigger_step <= 200, "trigger_step <= max steps");
-    check(report->trigger_time > 0.0, "trigger_time positive");
-    check(std::abs(report->trigger_time - report->trigger_step * 0.005) < 1e-10,
-          "trigger_time == trigger_step * dt");
+    CHECK(report->trigger_step <= 200);
+    CHECK(report->trigger_time > 0.0);
+    CHECK(std::abs(report->trigger_time - report->trigger_step * 0.005) < 1e-10);
 }
 
 
 // =============================================================================
-//  Test 3: Two-model state transfer (elastic → stiffer model)
+//  Two-model state transfer (elastic → stiffer model)
 // =============================================================================
 
-void test_two_model_state_transfer() {
-    std::cout << "\nTest 3: Two-model state transfer\n";
-
+TEST_CASE("state transfer between two models") {
     // Model A: soft elastic (E=100)
     Domain<DIM>                       domain_a;
     ContinuumIsotropicElasticMaterial mat_site_a{100.0, 0.25};
@@ -244,12 +201,9 @@ void test_two_model_state_transfer() {
     dyn_a.step_n(10);
     auto state_a = dyn_a.get_analysis_state();
 
-    check(state_a.displacement != nullptr, "Phase A displacement captured");
-    check(state_a.velocity != nullptr, "Phase A velocity captured");
-    check(state_a.time > 0.0, "Phase A time > 0");
-
-    double phase_a_time = state_a.time;
-    PetscInt phase_a_step = state_a.step;
+    REQUIRE(state_a.displacement != nullptr);
+    REQUIRE(state_a.velocity != nullptr);
+    CHECK(state_a.time > 0.0);
 
     // Capture Phase A displacement norm for continuity check
     PetscReal u_a_norm;
@@ -257,7 +211,7 @@ void test_two_model_state_transfer() {
     PetscReal v_a_norm;
     VecNorm(state_a.velocity, NORM_2, &v_a_norm);
 
-    check(u_a_norm > 0.0, "Phase A has non-zero displacement");
+    CHECK(u_a_norm > 0.0);
 
     // Phase B: inject Phase A state into stiffer model
     DynA dyn_b{model_b.get()};
@@ -269,32 +223,23 @@ void test_two_model_state_transfer() {
     dyn_b.step_n(5);
     auto state_b = dyn_b.get_analysis_state();
 
-    check(state_b.displacement != nullptr, "Phase B displacement exists");
-    check(state_b.velocity != nullptr, "Phase B velocity exists");
+    REQUIRE(state_b.displacement != nullptr);
+    CHECK(state_b.velocity != nullptr);
 
-    // Phase B time starts from 0 (TS resets); what matters is the
-    // displacement/velocity were injected correctly.  Verify Phase B
-    // actually advanced and the displacement changed from the IC.
+    // Phase B time starts from 0 (TS resets); what matters is that the
+    // displacement and velocity were injected. The check is that Phase B
+    // displacement is non-zero after stepping from the injected state.
     PetscReal u_b_norm;
     VecNorm(state_b.displacement, NORM_2, &u_b_norm);
-    check(u_b_norm > 0.0, "Phase B displacement is non-zero");
-
-    std::cout << "    Phase A: t=" << phase_a_time
-              << ", step=" << phase_a_step
-              << ", |u|=" << u_a_norm << "\n";
-    std::cout << "    Phase B: t=" << state_b.time
-              << ", step=" << state_b.step
-              << ", |u|=" << u_b_norm << "\n";
+    CHECK(u_b_norm > 0.0);
 }
 
 
 // =============================================================================
-//  Test 4: AnalysisDirector pipeline with threshold transition
+//  AnalysisDirector pipeline with threshold transition
 // =============================================================================
 
-void test_director_threshold_pipeline() {
-    std::cout << "\nTest 4: AnalysisDirector pipeline with threshold\n";
-
+TEST_CASE("analysis director pipeline with a threshold transition") {
     // Shared domain and models
     Domain<DIM>                       domain;
     ContinuumIsotropicElasticMaterial mat_site{200.0, 0.3};
@@ -341,8 +286,7 @@ void test_director_threshold_pipeline() {
         transition_report = rpt;
 
         auto verdict = dyn_a.step_n(200, dir);
-        check(verdict == fall_n::StepVerdict::Pause,
-              "Phase A paused on threshold");
+        CHECK(verdict == fall_n::StepVerdict::Pause);
 
         auto state = dyn_a.get_analysis_state();
         phase_a_end_time = state.time;
@@ -352,10 +296,8 @@ void test_director_threshold_pipeline() {
     // Phase B: continue from Phase A state (same model, demonstrating
     // the AnalysisDirector state-threading pattern)
     director.add_phase("nonlinear_dynamic", [&](const fall_n::AnalysisState& prev) {
-        check(prev.displacement != nullptr,
-              "Phase B receives displacement from A");
-        check(prev.velocity != nullptr,
-              "Phase B receives velocity from A");
+        CHECK(prev.displacement != nullptr);
+        CHECK(prev.velocity != nullptr);
 
         dyn_b.set_time_step(0.01);
         dyn_b.set_initial_displacement(prev.displacement);
@@ -367,24 +309,19 @@ void test_director_threshold_pipeline() {
 
     auto report = director.run();
 
-    check(report.all_succeeded(), "both phases succeeded");
-    check(report.phases.size() == 2, "two phases in report");
-    check(transition_report != nullptr, "transition report exists");
-    check(transition_report->triggered, "transition was triggered");
-    check(phase_a_end_time > 0.0, "Phase A ran for some time");
-
-    std::cout << "    Phase A ended at t=" << phase_a_end_time
-              << ", trigger |u|=" << transition_report->metric_value << "\n";
+    CHECK(report.all_succeeded());
+    CHECK(report.phases.size() == 2);
+    REQUIRE(transition_report != nullptr);
+    CHECK(transition_report->triggered);
+    CHECK(phase_a_end_time > 0.0);
 }
 
 
 // =============================================================================
-//  Test 5: ExceedanceReport identifies affected nodes
+//  ExceedanceReport identifies affected nodes
 // =============================================================================
 
-void test_exceedance_report() {
-    std::cout << "\nTest 5: ExceedanceReport\n";
-
+TEST_CASE("exceedance report identifies the affected nodes") {
     Domain<DIM>                       domain;
     ContinuumIsotropicElasticMaterial mat_site{200.0, 0.3};
     Material<Policy>                  mat{mat_site, ElasticUpdate{}};
@@ -425,12 +362,11 @@ void test_exceedance_report() {
     auto exc_report = fall_n::compute_exceedance_report(
         domain, state.displacement, threshold);
 
-    check(exc_report.threshold == threshold,
-          "report threshold matches input");
+    CHECK(exc_report.threshold == threshold);
 
     // x=0 nodes are clamped (zero disp), x=1 nodes are loaded (max disp)
     // So only x=1 nodes (1,3,5,7) should have significant displacement
-    check(!exc_report.nodes.empty(), "some nodes exceed threshold");
+    CHECK(!exc_report.nodes.empty());
 
     // Nodes should be sorted descending
     bool sorted = true;
@@ -441,7 +377,7 @@ void test_exceedance_report() {
             break;
         }
     }
-    check(sorted, "exceedance nodes sorted descending");
+    CHECK(sorted);
 
     // No clamped node (x=0) should appear
     bool no_clamped = true;
@@ -452,21 +388,15 @@ void test_exceedance_report() {
             break;
         }
     }
-    check(no_clamped, "clamped nodes not in exceedance report");
-
-    std::cout << "    max |u| = " << max_u
-              << ", threshold = " << threshold
-              << ", " << exc_report.nodes.size() << " nodes exceed\n";
+    CHECK(no_clamped);
 }
 
 
 // =============================================================================
-//  Test 6: Three-phase pipeline — preload → elastic + threshold → continue
+//  Three-phase pipeline — preload → elastic + threshold → continue
 // =============================================================================
 
-void test_three_phase_pipeline() {
-    std::cout << "\nTest 6: Three-phase pipeline\n";
-
+TEST_CASE("three-phase pipeline of preload, elastic dynamics and continuation") {
     Domain<DIM>                       domain;
     ContinuumIsotropicElasticMaterial mat_site{200.0, 0.3};
     Material<Policy>                  mat{mat_site, ElasticUpdate{}};
@@ -528,33 +458,27 @@ void test_three_phase_pipeline() {
 
     auto report = director.run();
 
-    check(report.all_succeeded(), "all 3 phases succeeded");
-    check(report.phases.size() == 3, "3 phases in report");
-    check(report.phases[0].name == "preload", "phase 0 = preload");
-    check(report.phases[1].name == "elastic_dynamic", "phase 1 = elastic_dynamic");
-    check(report.phases[2].name == "nonlinear_dynamic", "phase 2 = nonlinear_dynamic");
+    CHECK(report.all_succeeded());
+    REQUIRE(report.phases.size() == 3);
+    CHECK(report.phases[0].name == "preload");
+    CHECK(report.phases[1].name == "elastic_dynamic");
+    CHECK(report.phases[2].name == "nonlinear_dynamic");
 
     // Preload should have displacement but no velocity
-    check(report.phases[0].state.displacement != nullptr,
-          "preload has displacement");
-    check(report.phases[0].state.velocity == nullptr,
-          "preload has no velocity (static)");
+    CHECK(report.phases[0].state.displacement != nullptr);
+    CHECK(report.phases[0].state.velocity == nullptr);
 
     // Dynamic phases should have both
-    check(report.phases[2].state.displacement != nullptr,
-          "final phase has displacement");
-    check(report.phases[2].state.velocity != nullptr,
-          "final phase has velocity");
+    CHECK(report.phases[2].state.displacement != nullptr);
+    CHECK(report.phases[2].state.velocity != nullptr);
 }
 
 
 // =============================================================================
-//  Test 7: Threshold not reached — analysis completes normally
+//  Threshold not reached — analysis completes normally
 // =============================================================================
 
-void test_threshold_not_reached() {
-    std::cout << "\nTest 7: Threshold not reached\n";
-
+TEST_CASE("analysis completes when the threshold is not reached") {
     Domain<DIM>                       domain;
     ContinuumIsotropicElasticMaterial mat_site{200.0, 0.3};
     Material<Policy>                  mat{mat_site, ElasticUpdate{}};
@@ -592,37 +516,8 @@ void test_threshold_not_reached() {
     // Run exactly 10 steps — should complete without pause
     auto verdict = dyn.step_n(10, director);
 
-    check(verdict == fall_n::StepVerdict::Continue,
-          "verdict == Continue (threshold not reached)");
-    check(!report->triggered, "report.triggered == false");
-    check(report->trigger_time == 0.0, "trigger_time stays 0");
-    check(report->trigger_step == 0, "trigger_step stays 0");
-}
-
-
-// =============================================================================
-//  main
-// =============================================================================
-
-int main(int argc, char** argv) {
-    PetscInitialize(&argc, &argv, nullptr, nullptr);
-
-    std::cout << std::string(60, '=') << "\n"
-              << "  Phase 2: Linear -> Nonlinear Transition Verification\n"
-              << std::string(60, '=') << "\n";
-
-    test_displacement_threshold_pause();
-    test_transition_report_detail();
-    test_two_model_state_transfer();
-    test_director_threshold_pipeline();
-    test_exceedance_report();
-    test_three_phase_pipeline();
-    test_threshold_not_reached();
-
-    std::cout << "\n" << std::string(60, '=') << "\n"
-              << "  Summary: " << passed << " passed, " << failed << " failed\n"
-              << std::string(60, '=') << "\n";
-
-    PetscFinalize();
-    return (failed > 0) ? 1 : 0;
+    CHECK(verdict == fall_n::StepVerdict::Continue);
+    CHECK(!report->triggered);
+    CHECK(report->trigger_time == 0.0);
+    CHECK(report->trigger_step == 0);
 }
