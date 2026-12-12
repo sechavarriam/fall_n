@@ -1,93 +1,49 @@
-// ============================================================================
-//  Tests for assembly::DirectAssembly and assembly::CondensedAssembly
-// ============================================================================
+// Tests for assembly::DirectAssembly and assembly::CondensedAssembly.
 
-#include <cassert>
 #include <cmath>
-#include <cstdlib>
-#include <iostream>
 
 #include <Eigen/Dense>
+
+#include "doctest.h"
 
 #include "src/elements/assembly/AssemblyPolicy.hh"
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
-static int  g_pass = 0;
-static int  g_fail = 0;
+namespace {
 
-#define ASSERT_NEAR(a, b, tol)                                                 \
-    do {                                                                       \
-        if (std::abs((a) - (b)) > (tol)) {                                     \
-            std::cerr << "  FAIL  " << __FILE__ << ":" << __LINE__             \
-                      << "  |" << (a) << " - " << (b) << "| = "               \
-                      << std::abs((a) - (b)) << " > " << (tol) << "\n";       \
-            ++g_fail;                                                          \
-            return;                                                            \
-        }                                                                      \
-    } while (0)
+// Passes when |a - b| <= tol.
+void check_within(double a, double b, double tol) {
+    INFO("|" << a << " - " << b << "| = " << std::abs(a - b) << ", tol = " << tol);
+    CHECK(std::abs(a - b) <= tol);
+}
 
-#define ASSERT_MATRIX_NEAR(A, B, tol)                                          \
-    do {                                                                       \
-        if ((A).rows() != (B).rows() || (A).cols() != (B).cols()) {            \
-            std::cerr << "  FAIL  " << __FILE__ << ":" << __LINE__             \
-                      << "  dimension mismatch\n";                             \
-            ++g_fail;                                                          \
-            return;                                                            \
-        }                                                                      \
-        for (Eigen::Index _i = 0; _i < (A).rows(); ++_i)                      \
-            for (Eigen::Index _j = 0; _j < (A).cols(); ++_j)                  \
-                if (std::abs((A)(_i, _j) - (B)(_i, _j)) > (tol)) {            \
-                    std::cerr << "  FAIL  " << __FILE__ << ":" << __LINE__     \
-                              << "  at (" << _i << "," << _j << "): "          \
-                              << (A)(_i, _j) << " vs " << (B)(_i, _j) << "\n";\
-                    ++g_fail;                                                  \
-                    return;                                                    \
-                }                                                              \
-    } while (0)
+// Passes when every entry satisfies |A(i,j) - B(i,j)| <= tol.
+template <typename MA, typename MB>
+void check_matrix_within(const MA& A, const MB& B, double tol) {
+    REQUIRE(A.rows() == B.rows());
+    REQUIRE(A.cols() == B.cols());
+    Eigen::Index bad_i = -1, bad_j = -1;
+    for (Eigen::Index i = 0; i < A.rows() && bad_i < 0; ++i)
+        for (Eigen::Index j = 0; j < A.cols() && bad_i < 0; ++j)
+            if (!(std::abs(A(i, j) - B(i, j)) <= tol)) { bad_i = i; bad_j = j; }
+    INFO("first entry outside tol: (" << bad_i << "," << bad_j << ")");
+    CHECK(bad_i < 0);
+}
 
-#define ASSERT_VECTOR_NEAR(A, B, tol)                                          \
-    do {                                                                       \
-        if ((A).size() != (B).size()) {                                        \
-            std::cerr << "  FAIL  " << __FILE__ << ":" << __LINE__             \
-                      << "  size mismatch: " << (A).size()                     \
-                      << " vs " << (B).size() << "\n";                         \
-            ++g_fail;                                                          \
-            return;                                                            \
-        }                                                                      \
-        for (Eigen::Index _i = 0; _i < (A).size(); ++_i)                      \
-            if (std::abs((A)(_i) - (B)(_i)) > (tol)) {                        \
-                std::cerr << "  FAIL  " << __FILE__ << ":" << __LINE__         \
-                          << "  at [" << _i << "]: "                           \
-                          << (A)(_i) << " vs " << (B)(_i) << "\n";            \
-                ++g_fail;                                                      \
-                return;                                                        \
-            }                                                                  \
-    } while (0)
+// Passes when every entry satisfies |a(i) - b(i)| <= tol.
+template <typename VA, typename VB>
+void check_vector_within(const VA& a, const VB& b, double tol) {
+    REQUIRE(a.size() == b.size());
+    Eigen::Index bad = -1;
+    for (Eigen::Index i = 0; i < a.size() && bad < 0; ++i)
+        if (!(std::abs(a(i) - b(i)) <= tol)) bad = i;
+    INFO("first entry outside tol: [" << bad << "]");
+    CHECK(bad < 0);
+}
 
-#define ASSERT_TRUE(cond)                                                      \
-    do {                                                                       \
-        if (!(cond)) {                                                         \
-            std::cerr << "  FAIL  " << __FILE__ << ":" << __LINE__             \
-                      << "  " #cond " is false\n";                             \
-            ++g_fail;                                                          \
-            return;                                                            \
-        }                                                                      \
-    } while (0)
-
-#define ASSERT_FALSE(cond) ASSERT_TRUE(!(cond))
-
-#define RUN_TEST(fn)                                                           \
-    do {                                                                       \
-        int _before = g_fail;                                                  \
-        fn();                                                                  \
-        if (g_fail == _before) { ++g_pass; std::cout << "  PASS  " << #fn << "\n"; } \
-        else                   { std::cout << "  FAIL  " << #fn << "\n"; }     \
-    } while (0)
-
-// ── Shared test fixture: a 4×4 SPD system with 2 ext + 2 int DOFs ──────────
-
-static auto make_test_system() {
+// A 4×4 SPD system with 2 external and 2 internal DOFs.
+auto make_test_system() {
     Eigen::MatrixXd K(4, 4);
     K << 10,  2,  1,  0,
           2,  8,  0,  1,
@@ -100,54 +56,56 @@ static auto make_test_system() {
     return std::make_pair(K, f);
 }
 
+} // namespace
+
 // ============================================================================
 //  DirectAssembly tests
 // ============================================================================
 
-void test_direct_assembly_compile_time_flag() {
-    ASSERT_TRUE(assembly::DirectAssembly::exposes_internal_dofs);
+TEST_CASE("direct assembly exposes internal dofs") {
+    CHECK(assembly::DirectAssembly::exposes_internal_dofs);
 }
 
-void test_direct_assembly_passthrough() {
+TEST_CASE("direct assembly passes the system through") {
     auto [K, f] = make_test_system();
     assembly::DirectAssembly policy;
 
     auto ps = policy.prepare(K, f, 2);
 
-    ASSERT_MATRIX_NEAR(ps.K, K, 1e-15);
-    ASSERT_VECTOR_NEAR(ps.f, f, 1e-15);
+    check_matrix_within(ps.K, K, 1e-15);
+    check_vector_within(ps.f, f, 1e-15);
 }
 
-void test_direct_assembly_recover_is_empty() {
+TEST_CASE("direct assembly recovers no internal dofs") {
     assembly::DirectAssembly policy;
     Eigen::VectorXd u_ext(2);
     u_ext << 1.0, 2.0;
 
     auto u_int = policy.recover_internal(u_ext);
-    ASSERT_TRUE(u_int.size() == 0);
+    CHECK(u_int.size() == 0);
 }
 
 // ============================================================================
 //  CondensedAssembly tests
 // ============================================================================
 
-void test_condensed_assembly_compile_time_flag() {
-    ASSERT_FALSE(assembly::CondensedAssembly::exposes_internal_dofs);
+TEST_CASE("condensed assembly hides internal dofs") {
+    CHECK_FALSE(assembly::CondensedAssembly::exposes_internal_dofs);
 }
 
-void test_condensed_assembly_produces_reduced_system() {
+TEST_CASE("condensed assembly produces the reduced system") {
     auto [K, f] = make_test_system();
     assembly::CondensedAssembly policy;
 
     auto ps = policy.prepare(K, f, 2);
 
-    // K̂ should be 2×2 (external DOFs only)
-    ASSERT_TRUE(ps.K.rows() == 2);
-    ASSERT_TRUE(ps.K.cols() == 2);
-    ASSERT_TRUE(ps.f.size() == 2);
+    // K̂ is 2×2 (external DOFs only)
+    CHECK(ps.K.rows() == 2);
+    CHECK(ps.K.cols() == 2);
+    CHECK(ps.f.size() == 2);
 }
 
-void test_condensed_assembly_roundtrip() {
+TEST_CASE("condensed assembly round trip matches the full solve") {
     auto [K, f] = make_test_system();
     assembly::CondensedAssembly policy;
 
@@ -159,33 +117,33 @@ void test_condensed_assembly_roundtrip() {
     // Recover internal DOFs
     auto u_int = policy.recover_internal(u_ext);
 
-    // Verify against full direct solve
+    // Compare with the full direct solve
     Eigen::VectorXd u_full = K.ldlt().solve(f);
 
     constexpr double tol = 1e-12;
-    ASSERT_VECTOR_NEAR(u_ext, u_full.head(2), tol);
-    ASSERT_VECTOR_NEAR(u_int, u_full.tail(2), tol);
+    check_vector_within(u_ext, u_full.head(2), tol);
+    check_vector_within(u_int, u_full.tail(2), tol);
 
-    // Verify residual
+    // Residual of the assembled solution
     Eigen::VectorXd u_assembled(4);
     u_assembled << u_ext, u_int;
     double residual = (K * u_assembled - f).norm();
-    ASSERT_NEAR(residual, 0.0, tol);
+    check_within(residual, 0.0, tol);
 }
 
-void test_condensed_assembly_cache_cleared_after_recover() {
+TEST_CASE("condensed assembly clears its cache after recovery") {
     auto [K, f] = make_test_system();
     assembly::CondensedAssembly policy;
 
     policy.prepare(K, f, 2);
-    ASSERT_TRUE(policy.has_cache());
+    CHECK(policy.has_cache());
 
     Eigen::VectorXd u_ext = Eigen::VectorXd::Zero(2);
     policy.recover_internal(u_ext);
-    ASSERT_FALSE(policy.has_cache());
+    CHECK_FALSE(policy.has_cache());
 }
 
-void test_condensed_vs_direct_solutions_agree() {
+TEST_CASE("condensed and direct solutions agree") {
     // 6×6 SPD, 4 ext + 2 int
     Eigen::MatrixXd A(6, 6);
     A << 3, 1, 0, 1, 0, 1,
@@ -215,31 +173,11 @@ void test_condensed_vs_direct_solutions_agree() {
     u_condensed << u_ext, u_int;
 
     constexpr double tol = 1e-10;
-    ASSERT_VECTOR_NEAR(u_condensed, u_direct, tol);
+    check_vector_within(u_condensed, u_direct, tol);
 }
 
-void test_concept_satisfaction() {
-    // Compile-time check via static_assert is in the header.
-    // This test simply verifies the concept at runtime.
-    ASSERT_TRUE((assembly::AssemblyPolicyLike<assembly::DirectAssembly>));
-    ASSERT_TRUE((assembly::AssemblyPolicyLike<assembly::CondensedAssembly>));
-}
-
-// ============================================================================
-
-int main() {
-    std::cout << "=== Assembly Policy Tests ===\n";
-
-    RUN_TEST(test_direct_assembly_compile_time_flag);
-    RUN_TEST(test_direct_assembly_passthrough);
-    RUN_TEST(test_direct_assembly_recover_is_empty);
-    RUN_TEST(test_condensed_assembly_compile_time_flag);
-    RUN_TEST(test_condensed_assembly_produces_reduced_system);
-    RUN_TEST(test_condensed_assembly_roundtrip);
-    RUN_TEST(test_condensed_assembly_cache_cleared_after_recover);
-    RUN_TEST(test_condensed_vs_direct_solutions_agree);
-    RUN_TEST(test_concept_satisfaction);
-
-    std::cout << "\n=== " << g_pass << " PASSED, " << g_fail << " FAILED ===\n";
-    return g_fail == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+TEST_CASE("assembly policies satisfy the concept") {
+    // The header also checks this with static_assert.
+    CHECK((assembly::AssemblyPolicyLike<assembly::DirectAssembly>));
+    CHECK((assembly::AssemblyPolicyLike<assembly::CondensedAssembly>));
 }
