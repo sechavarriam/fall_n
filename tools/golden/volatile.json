@@ -1,0 +1,37 @@
+{
+  "text_patterns": {
+    "\\s+\\d+\\.\\d+ sec\\b": "CTest wall time per test and in total (with its column padding)",
+    "\\btime=\"[0-9.eE+-]+\"": "JUnit wall time attribute",
+    "\\btimestamp=\"[^\"]*\"": "JUnit start time",
+    "\\bhostname=\"[^\"]*\"": "JUnit machine name",
+    "\\belapsed: [0-9.eE+-]+ s\\b": "test_benchmark prints the elapsed wall time of its timers",
+    "\\bwall=[0-9.eE+-]+ s\\b": "beam benchmark summary line: wall time",
+    "\\b(?:total|analysis|write)=[0-9.eE+-]+s\\b": "material, truss and section benchmark summary lines: wall times",
+    "\\bsolve [0-9.eE+-]+ s\\b": "continuum column summary line: solve wall time",
+    "(?m)^(?P<keep>\\w+(?:\\s+[-+0-9.eE]+){3}(?:\\s+(?:yes|no)){3})(?:\\s+[-+0-9.eE]+){5}\\s*$": "tangent_validation_benchmark first table: t_cond, t_fd and the three proj columns are seconds",
+    "(?m)^(?P<keep>\\w+(?:\\s+[-+0-9.eE]+){6}(?:\\s+(?:yes|no)){3})(?:\\s+[-+0-9.eE]+){4}\\s*$": "tangent_validation_benchmark second table: t_iter and the three proj columns are seconds",
+    "\\belapsed_us = \\d+\\b": "bench_assembly_smoke prints its wall time in microseconds",
+    "\\b\\w+_time = [0-9.eE+-]+ s\\b": "tangent_validation_benchmark prints wall times named *_time in seconds",
+    "║\\s+\\d+\\.\\d+ ║": "timer summary tables: seconds column",
+    "\\s\\d+\\.\\d+ % ║": "timer summary tables: share of total time",
+    "\\bTotal:\\s+[0-9.eE+-]+ s\\b": "timer summary tables: total seconds",
+    "\\bAverage: [0-9.eE+-]+ s/elem": "element timer summary: mean seconds per element",
+    "\\bMin:\\s+[0-9.eE+-]+ s\\s+Max: [0-9.eE+-]+ s\\s+\\(ratio: [0-9.]+x\\)": "element timer summary: fastest and slowest element",
+    "\\bStdDev:\\s+[0-9.eE+-]+ s": "element timer summary: spread of element times",
+    "\\bSlowest: element \\d+ \\([0-9.eE+-]+ s\\)": "element timer summary: which element was slowest depends on timing",
+    "\\b\\w{3} \\w{3} +\\d+ \\d\\d:\\d\\d:\\d\\d \\d{4}\\b": "date and time in PETSc error headers",
+    "(?m)^(?P<keep>\\s+(?:setup|assembly|solve|commit|post):)\\s+[0-9.eE+-]+ s\\s*$": "per-phase timer lines of the analysis timers (seconds)"
+  },
+  "csv_columns": {},
+  "json_keys": {
+    "wall_seconds": "wall time of a run, in run manifests",
+    "analysis_wall_seconds": "wall time of the analysis, in run manifests",
+    "output_write_wall_seconds": "wall time spent writing output, in run manifests",
+    "solve_wall_seconds": "wall time of the solve, in run manifests",
+    "total_wall_seconds": "total wall time, in run manifests"
+  },
+  "vtk_arrays": {},
+  "ignored_files": {
+    "^summary\\.txt$": "harness summary: exit codes and minutes per lane, read separately"
+  }
+}
