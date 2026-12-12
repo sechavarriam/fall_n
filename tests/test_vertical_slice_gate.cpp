@@ -1,37 +1,17 @@
-// =============================================================================
-//  test_vertical_slice_gate.cpp — Phase 3 vertical-slice gate
-// =============================================================================
+// End-to-end test of a 3D patch with J2 plasticity: Newton solve, step records, commit/revert and RAII.
 //
-//  The master plan (ch44) requires the following gate to pass before any
-//  subsequent phase may begin:
-//
-//    "A 3D patch test with J₂ plasticity must converge under Newton-Raphson
-//     with commit/revert, using the RAII wrappers, and produce correct
-//     load-displacement output."
-//
-//  This file exercises the FULL vertical slice:
-//
-//    1. Per-step load-displacement recording via step callback
-//    2. Elastic reference (linear response)
-//    3. J₂ plasticity incremental solve with per-step monitoring
-//    4. Yield onset detection (elastic→plastic transition in curve)
-//    5. Unload and verify residual plastic deformation
-//    6. Explicit revert_material_state at solver level
-//    7. InternalFieldSnapshot: accumulated plastic strain extraction
-//    8. Bisection safety with revert on diverged steps
-//
-//  Requires PETSc runtime (PetscInitialize / PetscFinalize).
-//
-// =============================================================================
+// The mesh is read from tests/validation_cube.msh in the source tree.
 
-#include <cassert>
 #include <cmath>
-#include <iostream>
 #include <iomanip>
+#include <sstream>
+#include <string>
 #include <vector>
 #include <array>
 
 #include <petsc.h>
+
+#include "doctest.h"
 
 #include "header_files.hh"
 
@@ -54,16 +34,6 @@ static const std::string MESH_FILE =
 
 static constexpr double L_cube = 1.0;
 static constexpr double A_face = L_cube * L_cube;
-
-// ── Test infrastructure ──────────────────────────────────────────────────────
-
-static int passed = 0;
-static int failed = 0;
-
-static void check(bool cond, const char* msg) {
-    if (cond) { std::cout << "  [PASS] " << msg << "\n"; ++passed; }
-    else      { std::cout << "  [FAIL] " << msg << "\n"; ++failed; }
-}
 
 // ── Load-displacement record ─────────────────────────────────────────────────
 
@@ -96,16 +66,16 @@ static void apply_z_traction(ModelT& M, double total_force) {
     M.apply_surface_traction("Load_z1", 0.0, 0.0, tz);
 }
 
-// =============================================================================
-//  Test 1: Elastic reference — linear load-displacement
-// =============================================================================
+// ── Incremental runs shared by several test cases ────────────────────────────
 
-static std::vector<LoadDisplacementPoint> elastic_curve;
-static double elastic_final_uz = 0.0;
+struct CurveRun {
+    bool ok = false;
+    double final_uz = 0.0;
+    std::vector<LoadDisplacementPoint> curve;
+};
 
-static void test_1_elastic_reference() {
-    std::cout << "\nTest 1: Elastic reference (linear response)\n";
-
+// Elastic reference: 20 load steps up to a total load of 1.
+static CurveRun run_elastic_reference() {
     using Policy = ThreeDimensionalMaterial;
 
     Domain<DIM> D;
@@ -123,40 +93,19 @@ static void test_1_elastic_reference() {
 
     fall_n::NonlinearAnalysis<Policy, continuum::SmallStrain> nl{&M};
 
-    elastic_curve.clear();
+    CurveRun run;
     nl.set_step_callback([&](int step, double lambda, const auto& model) {
         double uz = max_z_displacement(model);
-        elastic_curve.push_back({step, lambda, uz});
+        run.curve.push_back({step, lambda, uz});
     });
 
-    bool ok = nl.solve_incremental(20);
-    elastic_final_uz = max_z_displacement(M);
-
-    check(ok, "elastic solve converged (20 load steps)");
-    check(elastic_final_uz > 0.0, "non-zero elastic displacement");
-    check(elastic_curve.size() == 20, "20 step records captured");
-
-    // Verify linearity: u(λ) should be proportional to λ
-    if (elastic_curve.size() >= 2) {
-        double ratio_first = elastic_curve[0].max_uz / elastic_curve[0].lambda;
-        double ratio_last  = elastic_curve.back().max_uz / elastic_curve.back().lambda;
-        double rel_diff = std::abs(ratio_last - ratio_first) / ratio_first;
-        check(rel_diff < 0.01, "elastic response is linear (u/λ ≈ const)");
-    }
-
-    std::cout << "  elastic_final_uz = " << elastic_final_uz << "\n";
+    run.ok = nl.solve_incremental(20);
+    run.final_uz = max_z_displacement(M);
+    return run;
 }
 
-// =============================================================================
-//  Test 2: J₂ plasticity — incremental solve with per-step recording
-// =============================================================================
-
-static std::vector<LoadDisplacementPoint> plastic_curve;
-static double plastic_final_uz = 0.0;
-
-static void test_2_j2_incremental() {
-    std::cout << "\nTest 2: J2 plasticity incremental solve (20 steps)\n";
-
+// J2 plasticity: 20 load steps with up to 4 bisection levels, same load.
+static CurveRun run_j2_incremental() {
     using Policy = ThreeDimensionalMaterial;
 
     Domain<DIM> D;
@@ -174,76 +123,109 @@ static void test_2_j2_incremental() {
 
     fall_n::NonlinearAnalysis<Policy, continuum::SmallStrain> nl{&M};
 
-    plastic_curve.clear();
+    CurveRun run;
     nl.set_step_callback([&](int step, double lambda, const auto& model) {
         double uz = max_z_displacement(model);
-        plastic_curve.push_back({step, lambda, uz});
+        run.curve.push_back({step, lambda, uz});
     });
 
-    bool ok = nl.solve_incremental(20, 4);
-    plastic_final_uz = max_z_displacement(M);
+    run.ok = nl.solve_incremental(20, 4);
+    run.final_uz = max_z_displacement(M);
+    return run;
+}
 
-    check(ok, "J2 plasticity converged (20 steps, 4 bisection levels)");
-    check(plastic_final_uz > 0.0, "non-zero plastic displacement");
-    check(plastic_curve.size() >= 20, "per-step records captured");
+static const CurveRun& elastic_run() {
+    static const CurveRun run = run_elastic_reference();
+    return run;
+}
 
-    // Plastic displacement must exceed elastic at same total load
-    check(plastic_final_uz > elastic_final_uz,
-          "plastic deformation > elastic (material softening)");
-
-    double ratio = plastic_final_uz / elastic_final_uz;
-    check(ratio > 1.5, "significant softening ratio > 1.5");
-
-    std::cout << "  plastic_final_uz = " << plastic_final_uz
-              << "  (ratio = " << ratio << ")\n";
+static const CurveRun& plastic_run() {
+    static const CurveRun run = run_j2_incremental();
+    return run;
 }
 
 // =============================================================================
-//  Test 3: Yield onset detection from load-displacement curves
+//  Elastic reference, linear load-displacement
 // =============================================================================
 
-static void test_3_yield_onset() {
-    std::cout << "\nTest 3: Yield onset detection\n";
+TEST_CASE("elastic reference response is linear") {
+    const auto& elastic = elastic_run();
+    const auto& elastic_curve = elastic.curve;
 
-    // The elastic curve should be linear.  The plastic curve should
-    // initially agree and then deviate (softer slope after yield).
+    CHECK(elastic.ok);
+    CHECK(elastic.final_uz > 0.0);
+    // 20 step records captured
+    CHECK(elastic_curve.size() == 20);
 
-    check(!elastic_curve.empty() && !plastic_curve.empty(),
-          "both curves available");
+    // Linearity: u/λ stays constant
+    if (elastic_curve.size() >= 2) {
+        double ratio_first = elastic_curve[0].max_uz / elastic_curve[0].lambda;
+        double ratio_last  = elastic_curve.back().max_uz / elastic_curve.back().lambda;
+        double rel_diff = std::abs(ratio_last - ratio_first) / ratio_first;
+        CHECK(rel_diff < 0.01);
+    }
+}
+
+// =============================================================================
+//  J₂ plasticity, incremental solve with per-step recording
+// =============================================================================
+
+TEST_CASE("J2 plasticity incremental solve softens the response") {
+    const auto& plastic = plastic_run();
+    const double elastic_final_uz = elastic_run().final_uz;
+
+    CHECK(plastic.ok);
+    CHECK(plastic.final_uz > 0.0);
+    // Per-step records captured
+    CHECK(plastic.curve.size() >= 20);
+
+    // At the same total load the plastic displacement exceeds the elastic one
+    CHECK(plastic.final_uz > elastic_final_uz);
+
+    double ratio = plastic.final_uz / elastic_final_uz;
+    INFO("plastic_final_uz = " << plastic.final_uz << ", ratio = " << ratio);
+    CHECK(ratio > 1.5);
+}
+
+// =============================================================================
+//  Yield onset from the load-displacement curves
+// =============================================================================
+
+TEST_CASE("yield onset in the load-displacement curves") {
+    // The plastic curve agrees with the elastic one at first and then deviates
+    // (softer slope after yield).
+    const auto& elastic_curve = elastic_run().curve;
+    const auto& plastic_curve = plastic_run().curve;
+
+    CHECK((!elastic_curve.empty() && !plastic_curve.empty()));
 
     if (elastic_curve.empty() || plastic_curve.empty()) return;
 
-    // Compare per-step stiffness (Δuz/Δλ).  At early steps the plastic
-    // curve should match the elastic curve.  At later steps the plastic
-    // curve should show larger displacements.
-
-    // Step 1 (low load, pre-yield): plastic displacement ≈ elastic
+    // Step 1 (low load, pre-yield): plastic displacement within 10 % of elastic
     double e1 = elastic_curve[0].max_uz;
     double p1 = plastic_curve[0].max_uz;
     double early_ratio = (e1 > 1e-15) ? p1 / e1 : 1.0;
-    check(std::abs(early_ratio - 1.0) < 0.10,
-          "pre-yield: plastic ≈ elastic at step 1 (<10% diff)");
+    INFO("early_ratio = " << early_ratio);
+    CHECK(std::abs(early_ratio - 1.0) < 0.10);
 
-    // Last step (high load, post-yield): plastic displacement > elastic
+    // Last step (high load, post-yield): plastic displacement > 1.1 × elastic
     double e_last = elastic_curve.back().max_uz;
     double p_last = plastic_curve.back().max_uz;
-    check(p_last > e_last * 1.1,
-          "post-yield: plastic > 1.1× elastic at last step");
-
-    std::cout << "  early_ratio = " << early_ratio
-              << "  final_ratio = " << p_last / e_last << "\n";
+    INFO("final_ratio = " << p_last / e_last);
+    CHECK(p_last > e_last * 1.1);
 }
 
 // =============================================================================
-//  Test 4: Load-displacement curve printout
+//  Load-displacement table
 // =============================================================================
 
-static void test_4_load_displacement_output() {
-    std::cout << "\nTest 4: Load-displacement curve\n";
+TEST_CASE("load-displacement table") {
+    const auto& elastic_curve = elastic_run().curve;
+    const auto& plastic_curve = plastic_run().curve;
 
-    std::cout << std::fixed << std::setprecision(6);
-    std::cout << "  step  lambda     elastic_uz     plastic_uz\n";
-    std::cout << "  ────  ─────────  ─────────────  ─────────────\n";
+    std::ostringstream table;
+    table << std::fixed << std::setprecision(6);
+    table << "  step  lambda     elastic_uz     plastic_uz\n";
 
     std::size_t n = std::max(elastic_curve.size(), plastic_curve.size());
     for (std::size_t i = 0; i < n; ++i) {
@@ -259,23 +241,23 @@ static void test_4_load_displacement_output() {
             p_uz = plastic_curve[i].max_uz;
         }
 
-        std::cout << "  " << std::setw(4) << step
-                  << "  " << std::setw(9) << lam
-                  << "  " << std::setw(13) << e_uz
-                  << "  " << std::setw(13) << p_uz
-                  << "\n";
+        table << "  " << std::setw(4) << step
+              << "  " << std::setw(9) << lam
+              << "  " << std::setw(13) << e_uz
+              << "  " << std::setw(13) << p_uz
+              << "\n";
     }
 
-    check(true, "load-displacement table printed");
+    // The table is built; it is shown only if this check fails.
+    INFO(table.str());
+    CHECK(true);
 }
 
 // =============================================================================
-//  Test 5: InternalFieldSnapshot — accumulated plastic strain
+//  InternalFieldSnapshot, accumulated plastic strain
 // =============================================================================
 
-static void test_5_internal_field_snapshot() {
-    std::cout << "\nTest 5: InternalFieldSnapshot (plastic strain extraction)\n";
-
+TEST_CASE("internal field snapshot exposes the plastic strain") {
     using Policy = ThreeDimensionalMaterial;
 
     Domain<DIM> D;
@@ -292,46 +274,41 @@ static void test_5_internal_field_snapshot() {
 
     fall_n::NonlinearAnalysis<Policy, continuum::SmallStrain> nl{&M};
     bool ok = nl.solve_incremental(10, 4);
-    check(ok, "solve converged for snapshot test");
+    CHECK(ok);
 
-    // Extract internal field snapshot from first element, first GP
+    // Snapshot from the first element, first GP
     auto& elements = M.elements();
-    check(!elements.empty(), "model has elements");
+    CHECK(!elements.empty());
 
     if (!elements.empty()) {
         auto& elem = elements[0];
         auto& mp   = elem.get_material_point(0);
         auto  snap = mp.internal_field_snapshot();
 
-        check(snap.has_equivalent_plastic_strain(),
-              "snapshot has equivalent plastic strain");
+        CHECK(snap.has_equivalent_plastic_strain());
 
         if (snap.has_equivalent_plastic_strain()) {
+            // Yielding occurred
             double eps_bar_p = *snap.equivalent_plastic_strain;
-            check(eps_bar_p > 0.0,
-                  "equivalent plastic strain > 0 (yielding occurred)");
-            std::cout << "  eps_bar_p (GP 0, elem 0) = " << eps_bar_p << "\n";
+            CHECK(eps_bar_p > 0.0);
         }
 
-        check(snap.has_plastic_strain(), "snapshot has plastic strain tensor");
+        CHECK(snap.has_plastic_strain());
         if (snap.has_plastic_strain()) {
             auto eps_p = *snap.plastic_strain;
             double norm = 0.0;
             for (auto v : eps_p) norm += v * v;
             norm = std::sqrt(norm);
-            check(norm > 0.0, "plastic strain tensor norm > 0");
-            std::cout << "  ||eps_p|| (GP 0, elem 0) = " << norm << "\n";
+            CHECK(norm > 0.0);
         }
     }
 }
 
 // =============================================================================
-//  Test 6: Explicit revert at solver level
+//  Explicit revert at solver level
 // =============================================================================
 
-static void test_6_explicit_revert() {
-    std::cout << "\nTest 6: Explicit revert_material_state at solver level\n";
-
+TEST_CASE("explicit revert after commit preserves the committed state") {
     using Policy = ThreeDimensionalMaterial;
 
     Domain<DIM> D;
@@ -348,44 +325,39 @@ static void test_6_explicit_revert() {
 
     fall_n::NonlinearAnalysis<Policy, continuum::SmallStrain> nl{&M};
 
-    // ── Step 1: solve 5 increments and commit ──
+    // ── Solve 5 increments and commit ──
     bool ok = nl.solve_incremental(5, 4);
-    check(ok, "5-step solve converged");
+    CHECK(ok);
 
     double uz_after_load = max_z_displacement(M);
-    check(uz_after_load > 0.0, "non-zero displacement after loading");
+    CHECK(uz_after_load > 0.0);
 
-    // ── Step 2: read internal state before revert ──
+    // ── Internal state before revert ──
     auto& elem0 = M.elements()[0];
     auto  snap_before = elem0.get_material_point(0).internal_field_snapshot();
     double eps_p_before = snap_before.has_equivalent_plastic_strain()
                         ? *snap_before.equivalent_plastic_strain : 0.0;
 
-    // ── Step 3: explicit revert ──
+    // ── Explicit revert ──
     for (auto& elem : M.elements()) {
         elem.revert_material_state();
     }
 
-    // Revert should not change the committed state (revert restores
-    // committed state, which has already been committed by the solver).
+    // Revert restores the committed state, which the solver has already
+    // committed, so nothing changes (idempotent).
     auto snap_after = elem0.get_material_point(0).internal_field_snapshot();
     double eps_p_after = snap_after.has_equivalent_plastic_strain()
                        ? *snap_after.equivalent_plastic_strain : 0.0;
 
-    check(std::abs(eps_p_after - eps_p_before) < 1e-12,
-          "revert after commit preserves committed state (idempotent)");
-
-    std::cout << "  eps_p_before = " << eps_p_before
-              << "  eps_p_after = " << eps_p_after << "\n";
+    INFO("eps_p_before = " << eps_p_before << ", eps_p_after = " << eps_p_after);
+    CHECK(std::abs(eps_p_after - eps_p_before) < 1e-12);
 }
 
 // =============================================================================
-//  Test 7: Unload — verify residual plastic deformation
+//  Loading accumulates plastic strain
 // =============================================================================
 
-static void test_7_unload_residual() {
-    std::cout << "\nTest 7: Unload and verify residual plastic deformation\n";
-
+TEST_CASE("loading leaves accumulated plastic strain") {
     using Policy = ThreeDimensionalMaterial;
 
     Domain<DIM> D;
@@ -398,40 +370,28 @@ static void test_7_unload_residual() {
     M.fix_z(0.0);
     M.setup();
 
-    // ── Phase A: loading to full load ──
+    // ── Loading to full load ──
     apply_z_traction(M, 3.0);
 
     fall_n::NonlinearAnalysis<Policy, continuum::SmallStrain> nl{&M};
     bool ok_load = nl.solve_incremental(10, 4);
-    check(ok_load, "loading phase converged (10 steps)");
+    CHECK(ok_load);
 
-    double uz_loaded = max_z_displacement(M);
-    std::cout << "  uz_loaded  = " << uz_loaded << "\n";
-
-    // ── Phase B: unloading (new solve at zero load) ──
-    // To unload, we create a new model at zero load with the already-
-    // committed material state.  Since the model has committed plastic
-    // strain, a solve with zero load will show residual deformation.
-    //
-    // Note: fall_n stores material state in the elements. After
-    // solve_incremental, the state is committed. We can check the
-    // internal snapshot to verify plastic strain accumulated.
-
+    // The model is not unloaded. Material state lives in the elements and is
+    // committed after solve_incremental, so the internal snapshot shows the
+    // plastic strain that would remain as residual deformation.
     auto  snap = M.elements()[0].get_material_point(0).internal_field_snapshot();
     double eps_bar_p = snap.has_equivalent_plastic_strain()
                      ? *snap.equivalent_plastic_strain : 0.0;
-    check(eps_bar_p > 0.0, "accumulated plastic strain > 0 after loading");
-
-    std::cout << "  eps_bar_p  = " << eps_bar_p << "\n";
+    INFO("eps_bar_p = " << eps_bar_p);
+    CHECK(eps_bar_p > 0.0);
 }
 
 // =============================================================================
-//  Test 8: RAII (OwnedSNES, OwnedVec, OwnedMat) — no leaks
+//  RAII (OwnedSNES, OwnedVec, OwnedMat)
 // =============================================================================
 
-static void test_8_raii_wrappers() {
-    std::cout << "\nTest 8: RAII wrappers (scope-based destruction)\n";
-
+TEST_CASE("PETSc RAII wrappers are destroyed without abort") {
     using Policy = ThreeDimensionalMaterial;
 
     // All PETSc objects are created and destroyed within this scope.
@@ -450,35 +410,6 @@ static void test_8_raii_wrappers() {
         fall_n::NonlinearAnalysis<Policy, continuum::SmallStrain> nl{&M};
         nl.solve();
     }
-    // If we reach here without abort, RAII destruction succeeded.
-    check(true, "RAII wrappers destroyed without PETSc abort");
-}
-
-// =============================================================================
-//  Main
-// =============================================================================
-
-int main(int argc, char** argv) {
-    PetscInitialize(&argc, &argv, nullptr, nullptr);
-
-    std::cout << "═══════════════════════════════════════════════════════════\n";
-    std::cout << "  Phase 3 — Vertical Slice Gate Test\n";
-    std::cout << "  J2 plasticity + Newton-Raphson + commit/revert + RAII\n";
-    std::cout << "═══════════════════════════════════════════════════════════\n";
-
-    test_1_elastic_reference();
-    test_2_j2_incremental();
-    test_3_yield_onset();
-    test_4_load_displacement_output();
-    test_5_internal_field_snapshot();
-    test_6_explicit_revert();
-    test_7_unload_residual();
-    test_8_raii_wrappers();
-
-    std::cout << "\n═══════════════════════════════════════════════════════════\n";
-    std::cout << "  Results: " << passed << " passed, " << failed << " failed\n";
-    std::cout << "═══════════════════════════════════════════════════════════\n";
-
-    PetscFinalize();
-    return (failed > 0) ? 1 : 0;
+    // Reaching this point without abort means RAII destruction succeeded.
+    CHECK(true);
 }
