@@ -1,10 +1,14 @@
+// Tests for AffineSectionSubscaleModel: the requested effective operator, checkpoint
+// restore, and its use as the local model of a multiscale analysis.
+
 #include <array>
 #include <cmath>
-#include <iostream>
 #include <optional>
 #include <vector>
 
 #include <Eigen/Dense>
+
+#include "doctest.h"
 
 #include "src/analysis/MultiscaleAnalysis.hh"
 #include "src/analysis/MultiscaleCoordinator.hh"
@@ -13,20 +17,6 @@
 namespace {
 
 using namespace fall_n;
-
-int g_pass = 0;
-int g_fail = 0;
-
-#define CHECK_TRUE(cond, msg)                                                   \
-    do {                                                                        \
-        if (cond) {                                                             \
-            std::cout << "  [PASS] " << msg << "\n";                            \
-            ++g_pass;                                                           \
-        } else {                                                                \
-            std::cout << "  [FAIL] " << msg << "\n";                            \
-            ++g_fail;                                                           \
-        }                                                                       \
-    } while (0)
 
 struct HarnessAnalysisState {
     int step{0};
@@ -228,7 +218,9 @@ struct AffineBridge {
     return (a - b).norm() <= tol;
 }
 
-void test_affine_subscale_model_exposes_generic_requested_operator_contract()
+} // namespace
+
+TEST_CASE("affine subscale model exposes the requested operator contract")
 {
     const Eigen::Matrix<double, 6, 6> tangent =
         (Eigen::Vector<double, 6>() << 10.0, 20.0, 30.0, 40.0, 50.0, 60.0)
@@ -252,18 +244,16 @@ void test_affine_subscale_model_exposes_generic_requested_operator_contract()
     const auto expected_strain = generalized_vector(1.0);
     const auto expected_forces = bias + tangent * expected_strain;
 
-    CHECK_TRUE(solve.converged,
-               "affine subscale model solve_step converges");
-    CHECK_TRUE(approx_equal(response.strain_ref, expected_strain),
-               "affine subscale model reduces the driving state to the "
-               "midpoint generalized strain");
-    CHECK_TRUE(approx_equal(response.forces, expected_forces),
-               "affine subscale model returns the requested effective operator");
-    CHECK_TRUE(response.operator_used == HomogenizationOperator::VolumeAverage,
-               "affine surrogate reports a non-boundary homogenization path");
+    CHECK(solve.converged);
+    // the driving state reduces to the midpoint generalized strain
+    CHECK(approx_equal(response.strain_ref, expected_strain));
+    // the forces are the requested effective operator
+    CHECK(approx_equal(response.forces, expected_forces));
+    // the affine surrogate reports a non-boundary homogenization path
+    CHECK(response.operator_used == HomogenizationOperator::VolumeAverage);
 }
 
-void test_affine_subscale_model_checkpoint_restores_response_state()
+TEST_CASE("affine subscale model checkpoint restores the response state")
 {
     const Eigen::Matrix<double, 6, 6> tangent =
         (Eigen::Vector<double, 6>() << 11.0, 12.0, 13.0, 14.0, 15.0, 16.0)
@@ -289,13 +279,13 @@ void test_affine_subscale_model_checkpoint_restores_response_state()
     model.restore_checkpoint(checkpoint);
     const auto restored_response = model.section_response(0.3, 0.3, 1.0e-6);
 
-    CHECK_TRUE(!approx_equal(first_response.forces, second_response.forces),
-               "changing the driving state changes the affine effective operator");
-    CHECK_TRUE(approx_equal(restored_response.forces, first_response.forces),
-               "checkpoint restore recovers the committed affine operator");
+    // changing the driving state changes the affine effective operator
+    CHECK(!approx_equal(first_response.forces, second_response.forces));
+    // restoring the checkpoint recovers the committed affine operator
+    CHECK(approx_equal(restored_response.forces, first_response.forces));
 }
 
-void test_multiscale_analysis_runs_with_affine_operator_subscale_model()
+TEST_CASE("multiscale analysis runs with the affine operator subscale model")
 {
     using BridgeT = AffineBridge;
     using ModelT = MultiscaleModel<BridgeT, AffineSectionSubscaleModel>;
@@ -328,31 +318,13 @@ void test_multiscale_analysis_runs_with_affine_operator_subscale_model()
     const auto expected_strain = generalized_vector(1.0);
     const auto expected_forces = bias + tangent * expected_strain;
 
-    CHECK_TRUE(ok,
-               "multiscale analysis converges with the affine operator-driven "
-               "subscale model");
-    CHECK_TRUE(
-        analysis.model().macro_bridge().injected[0].has_value(),
-        "multiscale analysis injects the accepted affine subscale response");
-    CHECK_TRUE(
-        approx_equal(
-            analysis.model().macro_bridge().injected[0]->forces,
-            expected_forces),
-        "the injected affine subscale response matches the expected "
-        "effective section forces");
-    CHECK_TRUE(
-        analysis.model().local_models()[0].end_of_step_calls() == 1,
-        "the affine subscale model participates in the standard FE2 lifecycle");
-}
-
-} // namespace
-
-int main()
-{
-    test_affine_subscale_model_exposes_generic_requested_operator_contract();
-    test_affine_subscale_model_checkpoint_restores_response_state();
-    test_multiscale_analysis_runs_with_affine_operator_subscale_model();
-
-    std::cout << "\nPassed: " << g_pass << "  Failed: " << g_fail << "\n";
-    return (g_fail == 0) ? 0 : 1;
+    CHECK(ok);
+    // the accepted affine subscale response is injected into the macro bridge
+    REQUIRE(analysis.model().macro_bridge().injected[0].has_value());
+    // and matches the expected effective section forces
+    CHECK(approx_equal(
+        analysis.model().macro_bridge().injected[0]->forces,
+        expected_forces));
+    // the affine subscale model goes through the standard FE2 lifecycle
+    CHECK(analysis.model().local_models()[0].end_of_step_calls() == 1);
 }

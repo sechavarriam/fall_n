@@ -1,48 +1,25 @@
-// =============================================================================
-//  Escala de longitud de la tangente homogeneizada (CAMP-F1.7, prueba T2)
-// =============================================================================
+// Tests that the homogenized section tangent from linearized condensation matches the
+// adaptive finite-difference tangent for several lengths of the local span.
 //
-//  La tangente seccional que el modelo local devuelve a la escala macro es
-//  la derivada de las resultantes respecto de la deformacion generalizada
-//  (curvatura, deformacion axial). Hay dos rutas para calcularla, la
-//  condensacion linealizada y las diferencias finitas adaptativas, y deben
-//  coincidir para cualquier longitud del tramo local.
-//
-//  Las pruebas anteriores comparaban las dos rutas con un tramo de longitud
-//  unitaria. Aqui se repite la comparacion con tres longitudes, a curvatura
-//  fija y en regimen elastico.
-//
-// =============================================================================
+// The section tangent returned to the macro scale is the derivative of the stress
+// resultants with respect to the generalized strains (axial strain, curvatures). Both
+// routes must agree for any span length; the comparison runs at fixed curvature in the
+// elastic range.
 
 #include "header_files.hh"
 
 #include <array>
 #include <cmath>
-#include <cstdlib>
-#include <iomanip>
-#include <iostream>
 #include <string>
 
 #include <Eigen/Dense>
 #include <petsc.h>
 
+#include "doctest.h"
+
 using namespace fall_n;
 
 namespace {
-
-int g_pass = 0;
-int g_fail = 0;
-
-void check(bool cond, const std::string& msg)
-{
-    if (cond) {
-        ++g_pass;
-        std::cout << "  [PASS] " << msg << "\n";
-    } else {
-        ++g_fail;
-        std::cout << "  [FAIL] " << msg << "\n";
-    }
-}
 
 [[nodiscard]] ElementKinematics make_ek(double length, double curvature)
 {
@@ -63,8 +40,8 @@ void check(bool cond, const std::string& msg)
     ek.kin_B = ek.kin_A;
     ek.kin_B.centroid = Eigen::Vector3d{length, 0.0, 0.0};
     ek.kin_B.u_local = Eigen::Vector3d::Zero();
-    // Flexion pura: la rotacion relativa de la cara B da la misma curvatura
-    // para cualquier longitud.
+    // Pure bending: the relative rotation of face B gives the same curvature
+    // for any length.
     ek.kin_B.theta_local = Eigen::Vector3d{0.0, 0.0, curvature * length};
     return ek;
 }
@@ -112,52 +89,33 @@ struct TangentPair {
     return out;
 }
 
-void test_length_scaling()
-{
-    std::cout << "\n== Tangente condensada frente a diferencias finitas, "
-                 "por longitud de tramo ==\n";
-    std::cout << std::setprecision(6);
+} // namespace
 
-    // Componentes: 0 axial, 1 flexion respecto de y, 2 flexion respecto de z.
-    const std::array<const char*, 3> names{"axial", "flexion y", "flexion z"};
+TEST_CASE("condensed tangent matches finite differences for every span length") {
+    PetscOptionsSetValue(nullptr, "-snes_monitor_cancel", "");
+    PetscOptionsSetValue(nullptr, "-ksp_monitor_cancel", "");
+
+    // Components: 0 axial, 1 bending about y, 2 bending about z.
+    const std::array<const char*, 3> names{"axial", "bending y", "bending z"};
     const std::array<double, 3> lengths{1.0, 0.4, 0.125};
     for (const double length : lengths) {
         const auto pair = tangents_for_length(length);
-        const std::string tag = "L = " + std::to_string(length) + " m";
-        check(pair.ok, tag + ": el modelo local converge");
+        INFO("L = " << length << " m");
+        // the local model converges
+        CHECK(pair.ok);
         if (!pair.ok) {
             continue;
         }
-        check(pair.condensed_scheme
-                  == TangentLinearizationScheme::LinearizedCondensation,
-              tag + ": la ruta condensada es la que responde");
+        // the condensed route is the one that answers
+        CHECK(pair.condensed_scheme
+              == TangentLinearizationScheme::LinearizedCondensation);
         for (int i = 0; i < 3; ++i) {
             const double fd = pair.finite_difference(i, i);
             const double condensed = pair.condensed(i, i);
             const double ratio = fd / condensed;
-            std::cout << "  [T2] " << tag << " " << names[static_cast<std::size_t>(i)]
-                      << ": diferencias finitas " << fd << ", condensada "
-                      << condensed << ", cociente " << ratio << "\n";
-            check(std::abs(ratio - 1.0) < 0.02,
-                  tag + ", " + names[static_cast<std::size_t>(i)]
-                      + ": las dos rutas dan la misma tangente");
+            INFO(names[static_cast<std::size_t>(i)] << ": finite differences " << fd
+                 << ", condensed " << condensed << ", ratio " << ratio);
+            CHECK(std::abs(ratio - 1.0) < 0.02);
         }
     }
-}
-
-} // namespace
-
-int main(int argc, char** argv)
-{
-    PetscInitialize(&argc, &argv, nullptr, nullptr);
-    PetscOptionsSetValue(nullptr, "-snes_monitor_cancel", "");
-    PetscOptionsSetValue(nullptr, "-ksp_monitor_cancel", "");
-
-    test_length_scaling();
-
-    std::cout << "\n  Summary: " << g_pass << " passed, " << g_fail
-              << " failed\n";
-
-    PetscFinalize();
-    return (g_fail == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
