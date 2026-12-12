@@ -1,20 +1,10 @@
-// =============================================================================
-//  test_finite_element_concept.cpp
-// =============================================================================
-//
-//  Tests for:
-//    1. FiniteElement concept — compile-time checks on mocks + ContinuumElement
-//    2. FEM_Element  — type-erased wrapper (construction, forwarding, semantics)
-//    3. ElementPolicy — SingleElementPolicy / MultiElementPolicy
-//
-// =============================================================================
+// Tests for the FiniteElement concept, the FEM_Element and StructuralElement wrappers and the element policies.
 
-#include <cassert>
-#include <cstdio>
-#include <cstdlib>
 #include <vector>
 
 #include <petsc.h>
+
+#include "doctest.h"
 
 #include "src/elements/FiniteElementConcept.hh"
 #include "src/elements/FEM_Element.hh"
@@ -24,7 +14,7 @@
 #include "src/materials/MaterialPolicy.hh"
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-//  Mock elements (minimal FiniteElement implementations for testing)
+//  Mock elements (minimal FiniteElement implementations)
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 struct MockContinuum {
@@ -57,14 +47,14 @@ struct MockBeam {
     PetscInt    sieve_id()               const { return 99; }
 };
 
-// Negative test: a type that does NOT satisfy FiniteElement
+// A type that does NOT satisfy FiniteElement
 struct NotAnElement {
     int x = 0;
 };
 
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-//  Compile-time checks (static_assert)
+//  Compile-time checks
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 // 1. Mocks satisfy FiniteElement
@@ -97,138 +87,92 @@ static_assert( FiniteElement<StructuralElement>);
 
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-//  Test utilities
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-static int g_pass = 0, g_fail = 0;
-
-static void report(const char* name, bool ok) {
-    if (ok) { std::printf("  PASS  %s\n", name); ++g_pass; }
-    else    { std::printf("  FAIL  %s\n", name); ++g_fail; }
-}
-
-#define TEST(name) void name(); \
-    struct name##_reg { name##_reg() { name(); } } name##_inst; \
-    void name()
-
-
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 //  Runtime tests
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-// -- FEM_Element wrapper: construction + topology queries --
-
-TEST(test_fem_element_wrap_and_query) {
+TEST_CASE("FEM_Element wraps an element and answers topology queries") {
     FEM_Element fe(MockContinuum{.nodes_ = 8, .gps_ = 27, .id_ = 42});
 
-    bool ok = (fe.num_nodes()              == 8)
-           && (fe.num_integration_points() == 27)
-           && (fe.sieve_id()               == 42);
-
-    report(__func__, ok);
+    CHECK(fe.num_nodes()              == 8);
+    CHECK(fe.num_integration_points() == 27);
+    CHECK(fe.sieve_id()               == 42);
 }
 
-// -- FEM_Element wrapper: assembly methods are callable --
-
-TEST(test_fem_element_assembly_forwarding) {
+TEST_CASE("FEM_Element forwards the assembly methods") {
     FEM_Element fe(MockContinuum{});
 
-    // These should not throw/crash (mock ignores PETSc args)
-    fe.set_num_dof_in_nodes();
-    fe.inject_K(nullptr);
-    fe.compute_internal_forces(nullptr, nullptr);
-    fe.inject_tangent_stiffness(nullptr, nullptr);
-    fe.commit_material_state(nullptr);
-
-    report(__func__, true);  // reaching here without crash = pass
+    // The mock ignores the PETSc arguments.
+    CHECK_NOTHROW(fe.set_num_dof_in_nodes());
+    CHECK_NOTHROW(fe.inject_K(nullptr));
+    CHECK_NOTHROW(fe.compute_internal_forces(nullptr, nullptr));
+    CHECK_NOTHROW(fe.inject_tangent_stiffness(nullptr, nullptr));
+    CHECK_NOTHROW(fe.commit_material_state(nullptr));
 }
 
-// -- FEM_Element: deep copy preserves values --
-
-TEST(test_fem_element_copy_semantics) {
+TEST_CASE("FEM_Element copy keeps the values") {
     FEM_Element original(MockContinuum{.nodes_ = 5, .gps_ = 10, .id_ = 55});
     FEM_Element copied(original);
 
-    bool ok = (copied.num_nodes()              == 5)
-           && (copied.num_integration_points() == 10)
-           && (copied.sieve_id()               == 55);
+    CHECK(copied.num_nodes()              == 5);
+    CHECK(copied.num_integration_points() == 10);
+    CHECK(copied.sieve_id()               == 55);
 
-    // Verify original unaffected
-    ok = ok && (original.num_nodes() == 5);
-
-    report(__func__, ok);
+    // The original is unaffected.
+    CHECK(original.num_nodes() == 5);
 }
 
-// -- FEM_Element: copy-assignment --
-
-TEST(test_fem_element_copy_assignment) {
+TEST_CASE("FEM_Element copy assignment") {
     FEM_Element a(MockContinuum{.nodes_ = 3, .gps_ = 1, .id_ = 33});
     FEM_Element b(MockBeam{});                     // different type inside
 
-    b = a;  // copy-assign
+    b = a;
 
-    bool ok = (b.num_nodes() == 3)
-           && (b.sieve_id()  == 33);
-
-    report(__func__, ok);
+    CHECK(b.num_nodes() == 3);
+    CHECK(b.sieve_id()  == 33);
 }
 
-// -- FEM_Element: move semantics --
-
-TEST(test_fem_element_move_semantics) {
+TEST_CASE("FEM_Element move construction") {
     FEM_Element original(MockContinuum{.nodes_ = 7, .gps_ = 14, .id_ = 77});
     FEM_Element moved(std::move(original));
 
-    bool ok = (moved.num_nodes() == 7)
-           && (moved.sieve_id()  == 77);
-
-    report(__func__, ok);
+    CHECK(moved.num_nodes() == 7);
+    CHECK(moved.sieve_id()  == 77);
 }
 
-// -- FEM_Element: move-assignment --
-
-TEST(test_fem_element_move_assignment) {
+TEST_CASE("FEM_Element move assignment") {
     FEM_Element a(MockContinuum{.nodes_ = 9, .gps_ = 3, .id_ = 91});
     FEM_Element b(MockBeam{});
 
     b = std::move(a);
 
-    bool ok = (b.num_nodes() == 9)
-           && (b.sieve_id()  == 91);
-
-    report(__func__, ok);
+    CHECK(b.num_nodes() == 9);
+    CHECK(b.sieve_id()  == 91);
 }
 
-// -- FEM_Element passed to FEM_Element uses move, not double-wrap --
-
-TEST(test_fem_element_no_double_wrap) {
+TEST_CASE("FEM_Element built from an FEM_Element moves instead of wrapping twice") {
     FEM_Element inner(MockContinuum{.nodes_ = 6, .gps_ = 12, .id_ = 66});
-    FEM_Element outer(std::move(inner));  // move constructor, not wrapping
+    FEM_Element outer(std::move(inner));
 
-    bool ok = (outer.num_nodes() == 6)
-           && (outer.sieve_id()  == 66);
-
-    report(__func__, ok);
+    CHECK(outer.num_nodes() == 6);
+    CHECK(outer.sieve_id()  == 66);
 }
 
-// -- MultiElementPolicy: heterogeneous container --
-
-TEST(test_multi_element_heterogeneous) {
+TEST_CASE("MultiElementPolicy holds heterogeneous elements") {
     MultiElementPolicy::container_type elements;
 
     elements.emplace_back(MockContinuum{.nodes_ = 4, .gps_ = 4, .id_ = 1});
     elements.emplace_back(MockBeam{});          // 2 nodes, 3 gps, id=99
     elements.emplace_back(MockContinuum{.nodes_ = 8, .gps_ = 8, .id_ = 2});
 
-    bool ok = (elements.size() == 3)
-           && (elements[0].num_nodes() == 4)
-           && (elements[0].sieve_id()  == 1)
-           && (elements[1].num_nodes() == 2)
-           && (elements[1].sieve_id()  == 99)
-           && (elements[2].num_nodes() == 8)
-           && (elements[2].sieve_id()  == 2);
+    REQUIRE(elements.size() == 3);
+    CHECK(elements[0].num_nodes() == 4);
+    CHECK(elements[0].sieve_id()  == 1);
+    CHECK(elements[1].num_nodes() == 2);
+    CHECK(elements[1].sieve_id()  == 99);
+    CHECK(elements[2].num_nodes() == 8);
+    CHECK(elements[2].sieve_id()  == 2);
 
-    // Assembly loop — identical to what Model/NLAnalysis would do
+    // The assembly loop a model or analysis runs
     for (auto& e : elements) {
         e.set_num_dof_in_nodes();
         e.inject_K(nullptr);
@@ -236,34 +180,26 @@ TEST(test_multi_element_heterogeneous) {
         e.inject_tangent_stiffness(nullptr, nullptr);
         e.commit_material_state(nullptr);
     }
-
-    report(__func__, ok);
 }
 
-// -- SingleElementPolicy: homogeneous container, zero overhead --
-
-TEST(test_single_element_policy) {
+TEST_CASE("SingleElementPolicy holds homogeneous elements") {
     SingleElementPolicy<MockContinuum>::container_type elements;
 
     elements.emplace_back(MockContinuum{.nodes_ = 4, .gps_ = 4, .id_ = 10});
     elements.emplace_back(MockContinuum{.nodes_ = 4, .gps_ = 4, .id_ = 11});
     elements.emplace_back(MockContinuum{.nodes_ = 4, .gps_ = 4, .id_ = 12});
 
-    bool ok = (elements.size() == 3)
-           && (elements[0].sieve_id() == 10)
-           && (elements[2].sieve_id() == 12);
+    REQUIRE(elements.size() == 3);
+    CHECK(elements[0].sieve_id() == 10);
+    CHECK(elements[2].sieve_id() == 12);
 
-    // Same assembly loop — works identically
     for (auto& e : elements) {
         e.inject_K(nullptr);
         e.compute_internal_forces(nullptr, nullptr);
     }
-
-    report(__func__, ok);
 }
 
-// -- Generic function constrained by FiniteElement works with any type --
-
+// A function constrained by FiniteElement accepts any conforming type.
 template <FiniteElement E>
 bool generic_assembly_check(E& element) {
     element.set_num_dof_in_nodes();
@@ -271,96 +207,68 @@ bool generic_assembly_check(E& element) {
     return element.num_nodes() > 0;
 }
 
-TEST(test_generic_function_with_concept) {
+TEST_CASE("generic function constrained by the concept") {
     MockContinuum mc{.nodes_ = 4, .gps_ = 4, .id_ = 1};
     MockBeam      mb;
     FEM_Element   fe(MockContinuum{.nodes_ = 8, .gps_ = 8, .id_ = 2});
 
-    bool ok = generic_assembly_check(mc)
-           && generic_assembly_check(mb)
-           && generic_assembly_check(fe);
-
-    report(__func__, ok);
+    CHECK(generic_assembly_check(mc));
+    CHECK(generic_assembly_check(mb));
+    CHECK(generic_assembly_check(fe));
 }
 
-// -- ElementPolicyLike concept constrains template parameters --
-
+// ElementPolicyLike constrains template parameters.
 template <ElementPolicyLike Policy>
 bool policy_container_check() {
     typename Policy::container_type c;
     return c.empty() && (Policy::is_homogeneous || !Policy::is_homogeneous); // trivially true
 }
 
-TEST(test_element_policy_concept_constraint) {
-    bool ok = policy_container_check<SingleElementPolicy<MockContinuum>>()
-           && policy_container_check<MultiElementPolicy>()
-           && policy_container_check<SingleElementPolicy<StructuralElement>>();
-
-    report(__func__, ok);
+TEST_CASE("ElementPolicyLike constrains template parameters") {
+    CHECK(policy_container_check<SingleElementPolicy<MockContinuum>>());
+    CHECK(policy_container_check<MultiElementPolicy>());
+    CHECK(policy_container_check<SingleElementPolicy<StructuralElement>>());
 }
 
-// -- StructuralElement: type-erased wrapper for structural elements --
-
-TEST(test_structural_element_wraps_mock) {
+TEST_CASE("StructuralElement wraps a structural element") {
     StructuralElement se(MockBeam{});
 
-    bool ok = (se.num_nodes()              == 2)
-           && (se.num_integration_points() == 3)
-           && (se.sieve_id()               == 99);
+    CHECK(se.num_nodes()              == 2);
+    CHECK(se.num_integration_points() == 3);
+    CHECK(se.sieve_id()               == 99);
 
-    // Assembly loop works through type erasure
+    // The assembly loop works through type erasure.
     se.set_num_dof_in_nodes();
     se.inject_K(nullptr);
     se.compute_internal_forces(nullptr, nullptr);
     se.inject_tangent_stiffness(nullptr, nullptr);
     se.commit_material_state(nullptr);
-
-    report(__func__, ok);
 }
 
-TEST(test_structural_element_copy_semantics) {
+TEST_CASE("StructuralElement copy and move") {
     StructuralElement se1(MockBeam{});
     StructuralElement se2 = se1;  // copy
 
-    bool ok = (se2.num_nodes()  == 2)
-           && (se2.sieve_id()   == 99);
+    CHECK(se2.num_nodes()  == 2);
+    CHECK(se2.sieve_id()   == 99);
 
-    // Move
     StructuralElement se3 = std::move(se1);
-    ok = ok && (se3.sieve_id() == 99);
-
-    report(__func__, ok);
+    CHECK(se3.sieve_id() == 99);
 }
 
-TEST(test_structural_element_policy_container) {
+TEST_CASE("SingleElementPolicy of StructuralElement holds mixed element kinds") {
     SingleElementPolicy<StructuralElement>::container_type elements;
 
     elements.emplace_back(MockBeam{});
     elements.emplace_back(MockContinuum{.nodes_ = 8, .gps_ = 8, .id_ = 55});
 
-    bool ok = (elements.size() == 2)
-           && (elements[0].num_nodes() == 2)
-           && (elements[1].num_nodes() == 8)
-           && (elements[1].sieve_id()  == 55);
+    REQUIRE(elements.size() == 2);
+    CHECK(elements[0].num_nodes() == 2);
+    CHECK(elements[1].num_nodes() == 8);
+    CHECK(elements[1].sieve_id()  == 55);
 
     for (auto& e : elements) {
         e.inject_K(nullptr);
         e.compute_internal_forces(nullptr, nullptr);
     }
-
-    report(__func__, ok);
-}
-
-
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-//  main
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-int main() {
-    std::puts("=== FiniteElement Concept + FEM_Element + ElementPolicy Tests ===");
-
-    // Tests already ran via static registration above.
-
-    std::printf("\n=== %d PASSED, %d FAILED ===\n", g_pass, g_fail);
-    return g_fail > 0 ? EXIT_FAILURE : EXIT_SUCCESS;
 }
