@@ -292,10 +292,6 @@ fall_n_use_multiscale_api(fall_n_lshaped_multiscale)
 add_executable(fall_n_lshaped_multiscale_16 main_lshaped_multiscale_16storey.cpp)
 fall_n_use_multiscale_api(fall_n_lshaped_multiscale_16)
 
-add_executable(fall_n_lshaped_multiscale_16_tangent_regularized
-        main_lshaped_multiscale_16storey.cpp)
-fall_n_use_multiscale_api(fall_n_lshaped_multiscale_16_tangent_regularized)
-
 add_executable(fall_n_managed_xfem_site_replay main_managed_xfem_site_replay.cpp)
 fall_n_use_multiscale_api(fall_n_managed_xfem_site_replay)
 
@@ -335,21 +331,37 @@ fall_n_use_multiscale_api(fall_n_rc_column_multiscale)
 add_executable(fall_n_ca_fe2_tuner main_ca_fe2_tuner.cpp)
 target_include_directories(fall_n_ca_fe2_tuner PRIVATE ${CMAKE_SOURCE_DIR})
 
-# ── Cyclic validation of FE² pipeline (progressive 5-case suite) ─────────────
-add_executable(fall_n_table_cyclic_validation
-    main_table_cyclic_validation.cpp
-    src/validation/ReducedRCColumnStructuralBaseline.cpp
-    src/validation/ReducedRCColumnSectionBaseline.cpp
+# ── Validation sources, compiled once and linked by the programs and tests
+#    that use them ─────────────────────────────────────────────────────────
+add_library(fall_n_validation STATIC
+    src/validation/ComprehensiveCyclicValidation.cpp
+    src/validation/ReducedRCColumnContinuumBaseline.cpp
+    src/validation/ReducedRCColumnCyclicContinuationSensitivityStudy.cpp
+    src/validation/ReducedRCColumnCyclicNodeRefinementStudy.cpp
+    src/validation/ReducedRCColumnCyclicQuadratureSensitivityStudy.cpp
+    src/validation/ReducedRCColumnMaterialBaseline.cpp
     src/validation/ReducedRCColumnMomentCurvatureClosure.cpp
-    src/validation/TableCyclicValidationStructural.cpp
+    src/validation/ReducedRCColumnMomentCurvatureClosureMatrix.cpp
+    src/validation/ReducedRCColumnNodeRefinementStudy.cpp
+    src/validation/ReducedRCColumnQuadratureSensitivityStudy.cpp
+    src/validation/ReducedRCColumnSectionBaseline.cpp
+    src/validation/ReducedRCColumnStructuralBaseline.cpp
+    src/validation/ReducedRCColumnTrussBaseline.cpp
+    src/validation/TableCyclicValidationFE2.cpp
     src/validation/TableCyclicValidationFE2Recorders.cpp
-    src/validation/TableCyclicValidationFE2Setup.cpp
     src/validation/TableCyclicValidationFE2Restart.cpp
+    src/validation/TableCyclicValidationFE2Setup.cpp
     src/validation/TableCyclicValidationFE2StepPostprocess.cpp
     src/validation/TableCyclicValidationRuntimeIO.cpp
+    src/validation/TableCyclicValidationStructural.cpp
     src/validation/TableCyclicValidationSubmodelFactories.cpp
-    src/validation/TableCyclicValidationFE2.cpp
-    src/validation/ComprehensiveCyclicValidation.cpp)
+    src/validation/TableCyclicValidationSupport.cpp)
+fall_n_use_multiscale_api(fall_n_validation)
+
+# ── Cyclic validation of FE² pipeline (progressive 5-case suite) ─────────────
+add_executable(fall_n_table_cyclic_validation
+    main_table_cyclic_validation.cpp)
+target_link_libraries(fall_n_table_cyclic_validation PRIVATE fall_n_validation)
 fall_n_use_multiscale_api(fall_n_table_cyclic_validation)
 # Use a validation-specific PCH instead of the global umbrella so edits to the
 # thin CLI or one implementation TU do not keep invalidating an oversized
@@ -371,8 +383,8 @@ set_source_files_properties(
 # -- Reduced RC-column benchmark runner (fall_n vs external bridge)
 add_executable(
     fall_n_reduced_rc_column_reference_benchmark
-    main_reduced_rc_column_reference_benchmark.cpp
-    src/validation/ReducedRCColumnStructuralBaseline.cpp)
+    main_reduced_rc_column_reference_benchmark.cpp)
+target_link_libraries(fall_n_reduced_rc_column_reference_benchmark PRIVATE fall_n_validation)
 fall_n_reduce_benchmark_debug_info(
     fall_n_reduced_rc_column_reference_benchmark)
 target_include_directories(
@@ -393,8 +405,8 @@ endif()
 
 add_executable(
     fall_n_reduced_rc_column_continuum_reference_benchmark
-    main_reduced_rc_column_continuum_reference_benchmark.cpp
-    src/validation/ReducedRCColumnContinuumBaseline.cpp)
+    main_reduced_rc_column_continuum_reference_benchmark.cpp)
+target_link_libraries(fall_n_reduced_rc_column_continuum_reference_benchmark PRIVATE fall_n_validation)
 fall_n_reduce_benchmark_debug_info(
     fall_n_reduced_rc_column_continuum_reference_benchmark)
 target_include_directories(
@@ -416,57 +428,9 @@ if(OpenMP_CXX_FOUND)
 endif()
 
 add_executable(
-    fall_n_reduced_rc_column_continuum_publication_probe
-    main_reduced_rc_column_continuum_reference_benchmark.cpp
-    src/validation/ReducedRCColumnContinuumBaseline.cpp)
-fall_n_reduce_benchmark_debug_info(
-    fall_n_reduced_rc_column_continuum_publication_probe)
-target_include_directories(
-    fall_n_reduced_rc_column_continuum_publication_probe PRIVATE
-    ${CMAKE_SOURCE_DIR})
-target_link_libraries(
-    fall_n_reduced_rc_column_continuum_publication_probe PUBLIC
-    MPI::MPI_CXX
-    PkgConfig::PETSC
-    Eigen3::Eigen
-    ${VTK_LIBRARIES})
-vtk_module_autoinit(
-  TARGETS fall_n_reduced_rc_column_continuum_publication_probe
-  MODULES ${VTK_LIBRARIES})
-if(OpenMP_CXX_FOUND)
-  target_link_libraries(
-      fall_n_reduced_rc_column_continuum_publication_probe PUBLIC
-      OpenMP::OpenMP_CXX)
-endif()
-
-add_executable(
-    fall_n_reduced_rc_column_continuum_publication_probe_conservative
-    main_reduced_rc_column_continuum_reference_benchmark.cpp
-    src/validation/ReducedRCColumnContinuumBaseline.cpp)
-fall_n_reduce_benchmark_debug_info(
-    fall_n_reduced_rc_column_continuum_publication_probe_conservative)
-target_include_directories(
-    fall_n_reduced_rc_column_continuum_publication_probe_conservative PRIVATE
-    ${CMAKE_SOURCE_DIR})
-target_link_libraries(
-    fall_n_reduced_rc_column_continuum_publication_probe_conservative PUBLIC
-    MPI::MPI_CXX
-    PkgConfig::PETSC
-    Eigen3::Eigen
-    ${VTK_LIBRARIES})
-vtk_module_autoinit(
-  TARGETS fall_n_reduced_rc_column_continuum_publication_probe_conservative
-  MODULES ${VTK_LIBRARIES})
-if(OpenMP_CXX_FOUND)
-  target_link_libraries(
-      fall_n_reduced_rc_column_continuum_publication_probe_conservative PUBLIC
-      OpenMP::OpenMP_CXX)
-endif()
-
-add_executable(
     fall_n_reduced_rc_column_section_reference_benchmark
-    main_reduced_rc_column_section_reference_benchmark.cpp
-    src/validation/ReducedRCColumnSectionBaseline.cpp)
+    main_reduced_rc_column_section_reference_benchmark.cpp)
+target_link_libraries(fall_n_reduced_rc_column_section_reference_benchmark PRIVATE fall_n_validation)
 fall_n_reduce_benchmark_debug_info(
     fall_n_reduced_rc_column_section_reference_benchmark)
 target_include_directories(
@@ -478,8 +442,8 @@ target_link_libraries(
 
 add_executable(
     fall_n_reduced_rc_material_reference_benchmark
-    main_reduced_rc_material_reference_benchmark.cpp
-    src/validation/ReducedRCColumnMaterialBaseline.cpp)
+    main_reduced_rc_material_reference_benchmark.cpp)
+target_link_libraries(fall_n_reduced_rc_material_reference_benchmark PRIVATE fall_n_validation)
 fall_n_reduce_benchmark_debug_info(
     fall_n_reduced_rc_material_reference_benchmark)
 target_include_directories(
@@ -492,9 +456,8 @@ target_link_libraries(
 
 add_executable(
     fall_n_reduced_rc_truss_reference_benchmark
-    main_reduced_rc_truss_reference_benchmark.cpp
-    src/validation/ReducedRCColumnMaterialBaseline.cpp
-    src/validation/ReducedRCColumnTrussBaseline.cpp)
+    main_reduced_rc_truss_reference_benchmark.cpp)
+target_link_libraries(fall_n_reduced_rc_truss_reference_benchmark PRIVATE fall_n_validation)
 fall_n_reduce_benchmark_debug_info(
     fall_n_reduced_rc_truss_reference_benchmark)
 target_include_directories(
@@ -947,19 +910,14 @@ fall_n_add_test(TARGET fall_n_cyclic_protocol_test
 fall_n_add_test(TARGET fall_n_cyclic_validation_api_test
     NAME cyclic_validation_api  SOURCE tests/test_cyclic_validation_api.cpp
     LIBS FULL  LABEL unit)
-target_sources(fall_n_cyclic_validation_api_test PRIVATE
-    src/validation/TableCyclicValidationFE2Setup.cpp
-    src/validation/TableCyclicValidationSubmodelFactories.cpp)
+target_link_libraries(fall_n_cyclic_validation_api_test PRIVATE fall_n_validation)
 
 fall_n_add_test(TARGET fall_n_case5_frontier_probe_test
     NAME case5_frontier_probe  SOURCE tests/test_case5_frontier_probe.cpp
     LIBS FULL  LABEL slow)
 set_target_properties(fall_n_case5_frontier_probe_test PROPERTIES
     DISABLE_PRECOMPILE_HEADERS ON)
-target_sources(fall_n_case5_frontier_probe_test PRIVATE
-    src/validation/TableCyclicValidationSupport.cpp
-    src/validation/TableCyclicValidationFE2Setup.cpp
-    src/validation/TableCyclicValidationSubmodelFactories.cpp)
+target_link_libraries(fall_n_case5_frontier_probe_test PRIVATE fall_n_validation)
 
 fall_n_add_test(TARGET fall_n_node_test
     NAME node_dof_storage  SOURCE tests/test_node_dof.cpp
@@ -1099,8 +1057,7 @@ fall_n_add_test(TARGET fall_n_reduced_rc_column_structural_matrix_test
     LIBS FULL  LABEL integration)
 set_target_properties(fall_n_reduced_rc_column_structural_matrix_test PROPERTIES
     DISABLE_PRECOMPILE_HEADERS ON)
-target_sources(fall_n_reduced_rc_column_structural_matrix_test PRIVATE
-    src/validation/ReducedRCColumnStructuralBaseline.cpp)
+target_link_libraries(fall_n_reduced_rc_column_structural_matrix_test PRIVATE fall_n_validation)
 
 fall_n_add_test(TARGET fall_n_reduced_rc_column_section_baseline_test
     NAME reduced_rc_column_section_baseline
@@ -1108,8 +1065,7 @@ fall_n_add_test(TARGET fall_n_reduced_rc_column_section_baseline_test
     LIBS FULL  LABEL integration)
 set_target_properties(fall_n_reduced_rc_column_section_baseline_test PROPERTIES
     DISABLE_PRECOMPILE_HEADERS ON)
-target_sources(fall_n_reduced_rc_column_section_baseline_test PRIVATE
-    src/validation/ReducedRCColumnSectionBaseline.cpp)
+target_link_libraries(fall_n_reduced_rc_column_section_baseline_test PRIVATE fall_n_validation)
 
 fall_n_add_test(TARGET fall_n_reduced_rc_column_material_baseline_test
     NAME reduced_rc_column_material_baseline
@@ -1117,8 +1073,7 @@ fall_n_add_test(TARGET fall_n_reduced_rc_column_material_baseline_test
     LIBS FULL  LABEL integration)
 set_target_properties(fall_n_reduced_rc_column_material_baseline_test PROPERTIES
     DISABLE_PRECOMPILE_HEADERS ON)
-target_sources(fall_n_reduced_rc_column_material_baseline_test PRIVATE
-    src/validation/ReducedRCColumnMaterialBaseline.cpp)
+target_link_libraries(fall_n_reduced_rc_column_material_baseline_test PRIVATE fall_n_validation)
 
 fall_n_add_test(TARGET fall_n_reduced_rc_column_continuum_baseline_test
     NAME reduced_rc_column_continuum_baseline
@@ -1126,8 +1081,7 @@ fall_n_add_test(TARGET fall_n_reduced_rc_column_continuum_baseline_test
     LIBS FULL  LABEL integration)
 set_target_properties(fall_n_reduced_rc_column_continuum_baseline_test PROPERTIES
     DISABLE_PRECOMPILE_HEADERS ON)
-target_sources(fall_n_reduced_rc_column_continuum_baseline_test PRIVATE
-    src/validation/ReducedRCColumnContinuumBaseline.cpp)
+target_link_libraries(fall_n_reduced_rc_column_continuum_baseline_test PRIVATE fall_n_validation)
 
 fall_n_add_test(TARGET fall_n_reduced_rc_column_moment_curvature_closure_test
     NAME reduced_rc_column_moment_curvature_closure
@@ -1135,10 +1089,7 @@ fall_n_add_test(TARGET fall_n_reduced_rc_column_moment_curvature_closure_test
     LIBS FULL  LABEL integration)
 set_target_properties(fall_n_reduced_rc_column_moment_curvature_closure_test PROPERTIES
     DISABLE_PRECOMPILE_HEADERS ON)
-target_sources(fall_n_reduced_rc_column_moment_curvature_closure_test PRIVATE
-    src/validation/ReducedRCColumnStructuralBaseline.cpp
-    src/validation/ReducedRCColumnSectionBaseline.cpp
-    src/validation/ReducedRCColumnMomentCurvatureClosure.cpp)
+target_link_libraries(fall_n_reduced_rc_column_moment_curvature_closure_test PRIVATE fall_n_validation)
 
 fall_n_add_test(TARGET fall_n_reduced_rc_column_moment_curvature_closure_matrix_test
     NAME reduced_rc_column_moment_curvature_closure_matrix
@@ -1146,11 +1097,7 @@ fall_n_add_test(TARGET fall_n_reduced_rc_column_moment_curvature_closure_matrix_
     LIBS FULL  LABEL integration)
 set_target_properties(fall_n_reduced_rc_column_moment_curvature_closure_matrix_test PROPERTIES
     DISABLE_PRECOMPILE_HEADERS ON)
-target_sources(fall_n_reduced_rc_column_moment_curvature_closure_matrix_test PRIVATE
-    src/validation/ReducedRCColumnStructuralBaseline.cpp
-    src/validation/ReducedRCColumnSectionBaseline.cpp
-    src/validation/ReducedRCColumnMomentCurvatureClosure.cpp
-    src/validation/ReducedRCColumnMomentCurvatureClosureMatrix.cpp)
+target_link_libraries(fall_n_reduced_rc_column_moment_curvature_closure_matrix_test PRIVATE fall_n_validation)
 
 fall_n_add_test(TARGET fall_n_reduced_rc_column_node_refinement_study_test
     NAME reduced_rc_column_node_refinement_study
@@ -1158,11 +1105,7 @@ fall_n_add_test(TARGET fall_n_reduced_rc_column_node_refinement_study_test
     LIBS FULL  LABEL integration)
 set_target_properties(fall_n_reduced_rc_column_node_refinement_study_test PROPERTIES
     DISABLE_PRECOMPILE_HEADERS ON)
-target_sources(fall_n_reduced_rc_column_node_refinement_study_test PRIVATE
-    src/validation/ReducedRCColumnStructuralBaseline.cpp
-    src/validation/ReducedRCColumnSectionBaseline.cpp
-    src/validation/ReducedRCColumnMomentCurvatureClosure.cpp
-    src/validation/ReducedRCColumnNodeRefinementStudy.cpp)
+target_link_libraries(fall_n_reduced_rc_column_node_refinement_study_test PRIVATE fall_n_validation)
 
 fall_n_add_test(TARGET fall_n_reduced_rc_column_cyclic_node_refinement_study_test
     NAME reduced_rc_column_cyclic_node_refinement_study
@@ -1170,9 +1113,7 @@ fall_n_add_test(TARGET fall_n_reduced_rc_column_cyclic_node_refinement_study_tes
     LIBS FULL  LABEL integration)
 set_target_properties(fall_n_reduced_rc_column_cyclic_node_refinement_study_test PROPERTIES
     DISABLE_PRECOMPILE_HEADERS ON)
-target_sources(fall_n_reduced_rc_column_cyclic_node_refinement_study_test PRIVATE
-    src/validation/ReducedRCColumnStructuralBaseline.cpp
-    src/validation/ReducedRCColumnCyclicNodeRefinementStudy.cpp)
+target_link_libraries(fall_n_reduced_rc_column_cyclic_node_refinement_study_test PRIVATE fall_n_validation)
 
 fall_n_add_test(TARGET fall_n_reduced_rc_column_cyclic_continuation_sensitivity_study_test
     NAME reduced_rc_column_cyclic_continuation_sensitivity_study
@@ -1180,10 +1121,7 @@ fall_n_add_test(TARGET fall_n_reduced_rc_column_cyclic_continuation_sensitivity_
     LIBS FULL  LABEL integration)
 set_target_properties(fall_n_reduced_rc_column_cyclic_continuation_sensitivity_study_test PROPERTIES
     DISABLE_PRECOMPILE_HEADERS ON)
-target_sources(fall_n_reduced_rc_column_cyclic_continuation_sensitivity_study_test PRIVATE
-    src/validation/ReducedRCColumnStructuralBaseline.cpp
-    src/validation/ReducedRCColumnCyclicNodeRefinementStudy.cpp
-    src/validation/ReducedRCColumnCyclicContinuationSensitivityStudy.cpp)
+target_link_libraries(fall_n_reduced_rc_column_cyclic_continuation_sensitivity_study_test PRIVATE fall_n_validation)
 
 fall_n_add_test(TARGET fall_n_reduced_rc_column_quadrature_sensitivity_study_test
     NAME reduced_rc_column_quadrature_sensitivity_study
@@ -1191,11 +1129,7 @@ fall_n_add_test(TARGET fall_n_reduced_rc_column_quadrature_sensitivity_study_tes
     LIBS FULL  LABEL integration)
 set_target_properties(fall_n_reduced_rc_column_quadrature_sensitivity_study_test PROPERTIES
     DISABLE_PRECOMPILE_HEADERS ON)
-target_sources(fall_n_reduced_rc_column_quadrature_sensitivity_study_test PRIVATE
-    src/validation/ReducedRCColumnStructuralBaseline.cpp
-    src/validation/ReducedRCColumnSectionBaseline.cpp
-    src/validation/ReducedRCColumnMomentCurvatureClosure.cpp
-    src/validation/ReducedRCColumnQuadratureSensitivityStudy.cpp)
+target_link_libraries(fall_n_reduced_rc_column_quadrature_sensitivity_study_test PRIVATE fall_n_validation)
 
 fall_n_add_test(TARGET fall_n_reduced_rc_column_cyclic_quadrature_sensitivity_study_test
     NAME reduced_rc_column_cyclic_quadrature_sensitivity_study
@@ -1203,9 +1137,7 @@ fall_n_add_test(TARGET fall_n_reduced_rc_column_cyclic_quadrature_sensitivity_st
     LIBS FULL  LABEL integration)
 set_target_properties(fall_n_reduced_rc_column_cyclic_quadrature_sensitivity_study_test PROPERTIES
     DISABLE_PRECOMPILE_HEADERS ON)
-target_sources(fall_n_reduced_rc_column_cyclic_quadrature_sensitivity_study_test PRIVATE
-    src/validation/ReducedRCColumnStructuralBaseline.cpp
-    src/validation/ReducedRCColumnCyclicQuadratureSensitivityStudy.cpp)
+target_link_libraries(fall_n_reduced_rc_column_cyclic_quadrature_sensitivity_study_test PRIVATE fall_n_validation)
 
 fall_n_add_test(TARGET fall_n_reduced_rc_column_validation_claim_catalog_test
     NAME reduced_rc_column_validation_claim_catalog
@@ -1332,9 +1264,7 @@ fall_n_add_test(TARGET fall_n_reduced_rc_column_truss_baseline_test
     LIBS FULL  LABEL integration)
 set_target_properties(fall_n_reduced_rc_column_truss_baseline_test PROPERTIES
     DISABLE_PRECOMPILE_HEADERS ON)
-target_sources(fall_n_reduced_rc_column_truss_baseline_test PRIVATE
-    src/validation/ReducedRCColumnMaterialBaseline.cpp
-    src/validation/ReducedRCColumnTrussBaseline.cpp)
+target_link_libraries(fall_n_reduced_rc_column_truss_baseline_test PRIVATE fall_n_validation)
 
 fall_n_add_test(TARGET fall_n_rc_section_layout_test
     NAME rc_section_layout
