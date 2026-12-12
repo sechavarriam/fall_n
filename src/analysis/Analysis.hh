@@ -13,7 +13,7 @@
 //    3. Damping models
 //    4. Solver engines (LinearAnalysis, NonlinearAnalysis, DynamicAnalysis)
 //    5. Orchestration (AnalysisDirector)
-//    6. Concrete observers (Observers, DamageCriterion, FiberHysteresisRecorder)
+//    6. Damage criterion (DamageCriterion)
 //
 // =============================================================================
 
@@ -30,7 +30,6 @@
 #include "ComputationalScopeAudit.hh"
 #include "AnalysisObserver.hh"
 #include "IncrementalControl.hh"
-#include "LocalSubproblemRuntime.hh"
 #include "MixedControlArcLengthContinuation.hh"
 #include "PetscBorderedMixedControlNewton.hh"
 #include "PetscNonlinearAnalysisBorderedAdapter.hh"
@@ -50,9 +49,7 @@
 #include "AnalysisDirector.hh"
 #include "TransitionDirector.hh"
 
-// ── 6. Concrete observers ───────────────────────────────────────────────
-#include "Observers.hh"
+// ── 6. Damage criterion ─────────────────────────────────────────────────
 #include "DamageCriterion.hh"
-#include "FiberHysteresisRecorder.hh"
 
 #endif // FALL_N_ANALYSIS_INTERFACE

@@ -225,6 +225,9 @@
 // =================================================================================
 
 #include "src/analysis/Analysis.hh"
+#include "src/analysis/LocalSubproblemRuntime.hh"
+#include "src/analysis/Observers.hh"
+#include "src/analysis/FiberHysteresisRecorder.hh"
 
 // --- Multiscale coordinator (Phase 5) ---
 #include "src/analysis/MultiscaleCoordinator.hh"
