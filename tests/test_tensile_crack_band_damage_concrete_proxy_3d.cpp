@@ -1,26 +1,15 @@
+// Tests for the 3D tensile crack-band damage concrete proxy: compression, cracking, unloading and closure.
+
 #include "../src/materials/ConstitutiveRelation.hh"
 #include "../src/materials/constitutive_models/non_lineal/TensileCrackBandDamageConcreteProxy3D.hh"
 
 #include <Eigen/Dense>
 
+#include "doctest.h"
+
 #include <cmath>
-#include <iostream>
 
 namespace {
-
-int total_tests = 0;
-int passed_tests = 0;
-
-void check(bool condition, const char* message)
-{
-    ++total_tests;
-    if (condition) {
-        ++passed_tests;
-        std::cout << "[PASS] " << message << "\n";
-    } else {
-        std::cout << "[FAIL] " << message << "\n";
-    }
-}
 
 Strain<6> make_strain(double exx,
                       double eyy,
@@ -36,6 +25,12 @@ Strain<6> make_strain(double exx,
     return strain;
 }
 
+TensileCrackBandDamageConcreteProxy3D make_concrete()
+{
+    return TensileCrackBandDamageConcreteProxy3D{
+        30000.0, 0.10, 0.20, 2.0, 0.06, 100.0};
+}
+
 } // namespace
 
 static_assert(
@@ -46,87 +41,71 @@ static_assert(
     ExternallyStateDrivenConstitutiveRelation<
         TensileCrackBandDamageConcreteProxy3D>);
 
-int main()
-{
-    TensileCrackBandDamageConcreteProxy3D concrete{
-        30000.0, 0.10, 0.20, 2.0, 0.06, 100.0};
-
+TEST_CASE("pure compression keeps the compression modulus and creates no damage") {
+    auto concrete = make_concrete();
     auto alpha = TensileCrackBandDamageConcreteProxy3DState{};
 
-    {
-        const auto compression = make_strain(0.0, 0.0, -1.0e-3);
-        const auto stress = concrete.compute_response(compression, alpha);
-        concrete.commit(alpha, compression);
+    const auto compression = make_strain(0.0, 0.0, -1.0e-3);
+    const auto stress = concrete.compute_response(compression, alpha);
+    concrete.commit(alpha, compression);
 
-        check(stress[2] < -29.0 && stress[2] > -31.0,
-              "compression branch retains the concrete compression modulus");
-        check(alpha.damage == 0.0,
-              "pure compression does not trigger tensile damage");
-        check(alpha.num_cracks == 0,
-              "pure compression does not create diagnostic cracks");
-    }
+    CHECK((stress[2] < -29.0 && stress[2] > -31.0));
+    CHECK(alpha.damage == 0.0);
+    // No diagnostic cracks either.
+    CHECK(alpha.num_cracks == 0);
+}
 
-    {
-        alpha = {};
-        const auto below_onset = make_strain(2.0e-4, 0.0, 0.0);
-        const auto stress = concrete.compute_response(below_onset, alpha);
-        concrete.commit(alpha, below_onset);
+TEST_CASE("tensile cracking, unloading and crack closure") {
+    auto concrete = make_concrete();
+    auto alpha = TensileCrackBandDamageConcreteProxy3DState{};
 
-        check(alpha.damage == 0.0,
-              "subcritical tensile strain remains undamaged");
-        check(stress[0] > 0.55 && stress[0] < 0.65,
-              "subcritical tensile stress uses the tensile proxy modulus");
-    }
+    // Subcritical tension stays undamaged and uses the tensile proxy modulus.
+    const auto below_onset = make_strain(2.0e-4, 0.0, 0.0);
+    const auto stress_below = concrete.compute_response(below_onset, alpha);
+    concrete.commit(alpha, below_onset);
 
-    {
-        const auto cracked = make_strain(3.0e-3, 0.0, 0.0);
-        const auto stress = concrete.compute_response(cracked, alpha);
-        concrete.commit(alpha, cracked);
+    CHECK(alpha.damage == 0.0);
+    CHECK((stress_below[0] > 0.55 && stress_below[0] < 0.65));
 
-        check(alpha.damage > 0.90,
-              "post-peak tensile strain creates strong scalar damage");
-        check(alpha.num_cracks == 1,
-              "damaged state exports one diagnostic crack normal");
-        check(alpha.crack_strain[0] > 0.0,
-              "damaged state exports a positive crack opening strain");
-        check(stress[0] < 1.0,
-              "softened tensile stress is below the tensile strength scale");
+    // Post-peak tension: strong scalar damage, one crack with positive opening,
+    // and softened stress below the tensile strength scale.
+    const auto cracked = make_strain(3.0e-3, 0.0, 0.0);
+    const auto stress = concrete.compute_response(cracked, alpha);
+    concrete.commit(alpha, cracked);
 
-        const double committed_damage = alpha.damage;
-        const auto unload = make_strain(2.0e-4, 0.0, 0.0);
-        const auto unload_stress = concrete.compute_response(unload, alpha);
-        concrete.commit(alpha, unload);
+    CHECK(alpha.damage > 0.90);
+    CHECK(alpha.num_cracks == 1);
+    CHECK(alpha.crack_strain[0] > 0.0);
+    CHECK(stress[0] < 1.0);
 
-        check(alpha.damage >= committed_damage,
-              "damage is irreversible under unloading");
-        check(unload_stress[0] < 0.1,
-              "unloading tensile stiffness remains degraded");
+    // Unloading: damage is irreversible and the tensile stiffness stays degraded.
+    const double committed_damage = alpha.damage;
+    const auto unload = make_strain(2.0e-4, 0.0, 0.0);
+    const auto unload_stress = concrete.compute_response(unload, alpha);
+    concrete.commit(alpha, unload);
 
-        const auto closed = make_strain(-1.0e-3, 0.0, 0.0);
-        const auto closed_stress = concrete.compute_response(closed, alpha);
-        concrete.commit(alpha, closed);
+    CHECK(alpha.damage >= committed_damage);
+    CHECK(unload_stress[0] < 0.1);
 
-        check(closed_stress[0] < -29.0 && closed_stress[0] > -31.0,
-              "closed crack recovers normal compression stiffness");
-        check(alpha.num_cracks == 1 && alpha.crack_closed[0],
-              "committed crack is marked closed under compression");
-    }
+    // Compression closes the crack and recovers the normal compression stiffness.
+    const auto closed = make_strain(-1.0e-3, 0.0, 0.0);
+    const auto closed_stress = concrete.compute_response(closed, alpha);
+    concrete.commit(alpha, closed);
 
-    {
-        TensileCrackBandDamageConcreteProxy3D short_band{
-            30000.0, 0.10, 0.20, 2.0, 0.06, 50.0};
-        TensileCrackBandDamageConcreteProxy3D long_band{
-            30000.0, 0.10, 0.20, 2.0, 0.06, 200.0};
-        auto short_state = TensileCrackBandDamageConcreteProxy3DState{};
-        auto long_state = TensileCrackBandDamageConcreteProxy3DState{};
-        const auto strain = make_strain(1.5e-3, 0.0, 0.0);
-        short_band.commit(short_state, strain);
-        long_band.commit(long_state, strain);
+    CHECK((closed_stress[0] < -29.0 && closed_stress[0] > -31.0));
+    CHECK((alpha.num_cracks == 1 && alpha.crack_closed[0]));
+}
 
-        check(long_state.damage > short_state.damage,
-              "longer crack-band length dissipates faster at fixed strain");
-    }
+TEST_CASE("longer crack band damages faster at fixed strain") {
+    TensileCrackBandDamageConcreteProxy3D short_band{
+        30000.0, 0.10, 0.20, 2.0, 0.06, 50.0};
+    TensileCrackBandDamageConcreteProxy3D long_band{
+        30000.0, 0.10, 0.20, 2.0, 0.06, 200.0};
+    auto short_state = TensileCrackBandDamageConcreteProxy3DState{};
+    auto long_state = TensileCrackBandDamageConcreteProxy3DState{};
+    const auto strain = make_strain(1.5e-3, 0.0, 0.0);
+    short_band.commit(short_state, strain);
+    long_band.commit(long_state, strain);
 
-    std::cout << passed_tests << "/" << total_tests << " tests passed\n";
-    return passed_tests == total_tests ? 0 : 1;
+    CHECK(long_state.damage > short_state.damage);
 }
