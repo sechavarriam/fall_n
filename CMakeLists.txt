@@ -643,7 +643,11 @@ endif()
 #    SOURCE  <path/to/source.cpp>      # Source file
 #    LIBS    FULL | CORE | EIGEN | VTK | NONE
 #    LABEL   unit | integration | slow
+#    [DOCTEST]                         # doctest test cases; main from tests/support
 #  )
+#
+#  A DOCTEST test links the common main (tests/support/main.cpp), which starts
+#  and finalizes PETSc for the FULL and CORE tiers. Exit code 77 means skipped.
 #
 #  Library tiers:
 #    FULL  = MPI + PETSc + Eigen + VTK (+ autoinit)
@@ -662,10 +666,24 @@ add_custom_target(fall_n_unit_tests)
 add_custom_target(fall_n_integration_tests)
 add_custom_target(fall_n_slow_tests)
 
+add_library(fall_n_test_main OBJECT tests/support/main.cpp)
+target_include_directories(fall_n_test_main PUBLIC ${CMAKE_SOURCE_DIR}/tests/support)
+add_library(fall_n_test_main_petsc OBJECT tests/support/main.cpp)
+target_include_directories(fall_n_test_main_petsc PUBLIC ${CMAKE_SOURCE_DIR}/tests/support)
+target_compile_definitions(fall_n_test_main_petsc PRIVATE FALL_N_TEST_PETSC)
+target_link_libraries(fall_n_test_main_petsc PRIVATE MPI::MPI_CXX PkgConfig::PETSC)
+
 function(fall_n_add_test)
-    cmake_parse_arguments(ARG "" "TARGET;NAME;SOURCE;LIBS;LABEL" "" ${ARGN})
+    cmake_parse_arguments(ARG "DOCTEST" "TARGET;NAME;SOURCE;LIBS;LABEL" "" ${ARGN})
 
     add_executable(${ARG_TARGET} ${ARG_SOURCE})
+    if(ARG_DOCTEST)
+        if(ARG_LIBS STREQUAL "FULL" OR ARG_LIBS STREQUAL "CORE")
+            target_link_libraries(${ARG_TARGET} PRIVATE fall_n_test_main_petsc)
+        else()
+            target_link_libraries(${ARG_TARGET} PRIVATE fall_n_test_main)
+        endif()
+    endif()
     add_dependencies(fall_n_all_tests ${ARG_TARGET})
     if(ARG_LABEL AND TARGET fall_n_${ARG_LABEL}_tests)
         add_dependencies(fall_n_${ARG_LABEL}_tests ${ARG_TARGET})
@@ -699,7 +717,15 @@ function(fall_n_add_test)
     if(ARG_LABEL)
         set_tests_properties(${ARG_NAME} PROPERTIES LABELS "${ARG_LABEL}")
     endif()
+    if(ARG_DOCTEST)
+        set_tests_properties(${ARG_NAME} PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
 endfunction()
+
+fall_n_add_test(TARGET fall_n_test_support
+    NAME test_support
+    SOURCE tests/support/test_support.cpp
+    LIBS EIGEN  LABEL unit  DOCTEST)
 
 
 # ==============================================================================
@@ -912,7 +938,7 @@ fall_n_add_test(TARGET fall_n_point_test
 
 fall_n_add_test(TARGET fall_n_cyclic_protocol_test
     NAME cyclic_protocol  SOURCE tests/test_cyclic_protocol.cpp
-    LIBS NONE  LABEL unit)
+    LIBS NONE  LABEL unit  DOCTEST)
 
 fall_n_add_test(TARGET fall_n_cyclic_validation_api_test
     NAME cyclic_validation_api  SOURCE tests/test_cyclic_validation_api.cpp
@@ -953,7 +979,7 @@ fall_n_add_test(TARGET fall_n_assembly_test
 
 fall_n_add_test(TARGET fall_n_section_test
     NAME section  SOURCE tests/test_section.cpp
-    LIBS FULL  LABEL unit)
+    LIBS FULL  LABEL unit  DOCTEST)
 
 fall_n_add_test(TARGET fall_n_integration_sites_test
     NAME integration_sites  SOURCE tests/test_integration_sites.cpp
