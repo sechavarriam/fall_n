@@ -1,10 +1,14 @@
+// Tests the local subproblem runtime of the multiscale analysis: adaptive activation,
+// seed-state reuse, the seed-cache budget, hysteresis and cost accounting.
+
 #include <array>
 #include <cmath>
-#include <iostream>
 #include <optional>
 #include <vector>
 
 #include <Eigen/Dense>
+
+#include "doctest.h"
 
 #include "src/analysis/MultiscaleAnalysis.hh"
 #include "src/analysis/MultiscaleCoordinator.hh"
@@ -12,20 +16,6 @@
 namespace {
 
 using namespace fall_n;
-
-int g_pass = 0;
-int g_fail = 0;
-
-#define CHECK_TRUE(cond, msg)                                                   \
-    do {                                                                        \
-        if (cond) {                                                             \
-            std::cout << "  [PASS] " << msg << "\n";                           \
-            ++g_pass;                                                           \
-        } else {                                                                \
-            std::cout << "  [FAIL] " << msg << "\n";                           \
-            ++g_fail;                                                           \
-        }                                                                       \
-    } while (0)
 
 struct RuntimeSolverCheckpoint {
     int committed_step{0};
@@ -279,7 +269,9 @@ using RuntimeAnalysis =
     return model;
 }
 
-void test_adaptive_activation_skips_low_demand_sites()
+} // namespace
+
+TEST_CASE("adaptive activation skips low-demand sites")
 {
     RuntimeSolver solver;
     auto model = make_runtime_model(solver, 2);
@@ -302,24 +294,22 @@ void test_adaptive_activation_skips_low_demand_sites()
 
     const bool ok = analysis.step();
 
-    CHECK_TRUE(ok, "lagged FE2 step tolerates adaptive local activation");
-    CHECK_TRUE(analysis.last_report().local_runtime_solve_attempts == 1,
-               "only the high-demand site runs the expensive local solve");
-    CHECK_TRUE(analysis.last_report().local_runtime_skipped_by_activation == 1,
-               "the low-demand site is explicitly counted as skipped");
-    CHECK_TRUE(analysis.last_report().local_runtime_active_sites == 1,
-               "runtime report exposes the active local-model count");
-    CHECK_TRUE(analysis.last_report().local_runtime_inactive_sites == 1,
-               "runtime report exposes the inactive local-model count");
-    CHECK_TRUE(analysis.model().macro_bridge().injected[0].has_value(),
-               "inactive site still receives a safe fallback operator");
-    CHECK_TRUE(
+    // The lagged FE2 step tolerates adaptive local activation.
+    CHECK(ok);
+    // Only the high-demand site runs the local solve; the other is counted as skipped.
+    CHECK(analysis.last_report().local_runtime_solve_attempts == 1);
+    CHECK(analysis.last_report().local_runtime_skipped_by_activation == 1);
+    CHECK(analysis.last_report().local_runtime_active_sites == 1);
+    CHECK(analysis.last_report().local_runtime_inactive_sites == 1);
+    // The inactive site still receives a fallback operator, marked degraded
+    // rather than exact.
+    REQUIRE(analysis.model().macro_bridge().injected[0].has_value());
+    CHECK(
         analysis.model().macro_bridge().injected[0]->status ==
-            ResponseStatus::Degraded,
-        "fallback operator is marked degraded rather than silently exact");
+            ResponseStatus::Degraded);
 }
 
-void test_seed_reuse_restores_last_accepted_local_checkpoint()
+TEST_CASE("seed reuse restores the last accepted local checkpoint")
 {
     RuntimeSolver solver;
     auto model = make_runtime_model(solver, 1);
@@ -338,22 +328,19 @@ void test_seed_reuse_restores_last_accepted_local_checkpoint()
             .seed_state_reuse_enabled = true,
             .restore_seed_before_solve = true});
 
-    CHECK_TRUE(analysis.step(),
-               "first lagged step saves an accepted local checkpoint");
-    CHECK_TRUE(analysis.last_report().local_runtime_checkpoint_saves == 1,
-               "accepted step stores one local seed checkpoint");
+    // The first step saves one accepted local checkpoint.
+    CHECK(analysis.step());
+    CHECK(analysis.last_report().local_runtime_checkpoint_saves == 1);
 
+    // Pollute the trial state; restoring the seed must keep it out of the next solve.
     analysis.model().local_models()[0].solve_calls = 123;
-    CHECK_TRUE(analysis.step(),
-               "second lagged step converges after restoring the seed");
+    CHECK(analysis.step());
 
-    CHECK_TRUE(analysis.last_report().local_runtime_seed_restores == 1,
-               "runtime report counts checkpoint-backed seed restoration");
-    CHECK_TRUE(analysis.model().local_models()[0].solve_calls == 2,
-               "warm-start restore prevents a polluted trial state from leaking into the next solve");
+    CHECK(analysis.last_report().local_runtime_seed_restores == 1);
+    CHECK(analysis.model().local_models()[0].solve_calls == 2);
 }
 
-void test_seed_cache_budget_evicts_oldest_inactive_seed()
+TEST_CASE("seed cache budget evicts the oldest inactive seed")
 {
     LocalSubproblemRuntimeManager<RuntimeLocalModel> runtime;
     runtime.resize(3);
@@ -384,26 +371,22 @@ void test_seed_cache_budget_evicts_oldest_inactive_seed()
         runtime.save_accepted_state(i, locals[i], response, macro_state);
     }
 
+    // The summary reports the budget, one deterministic eviction and the limit.
     const auto summary = runtime.summary();
-    CHECK_TRUE(summary.cached_seed_states == 2,
-               "local runtime enforces the configured seed-cache budget");
-    CHECK_TRUE(summary.seed_evictions == 1,
-               "local runtime reports deterministic seed evictions");
-    CHECK_TRUE(summary.seed_cache_capacity_limited,
-               "runtime summary exposes that the cache is budget-limited");
+    CHECK(summary.cached_seed_states == 2);
+    CHECK(summary.seed_evictions == 1);
+    CHECK(summary.seed_cache_capacity_limited);
 
+    // The oldest seed is gone; the two newer seeds can warm-start their sites.
     RuntimeLocalModel restored0;
     RuntimeLocalModel restored1;
     RuntimeLocalModel restored2;
-    CHECK_TRUE(!runtime.restore_seed_before_solve(0, restored0),
-               "oldest inactive seed is evicted first");
-    CHECK_TRUE(runtime.restore_seed_before_solve(1, restored1),
-               "newer retained seed can warm-start its site");
-    CHECK_TRUE(runtime.restore_seed_before_solve(2, restored2),
-               "newest retained seed can warm-start its site");
+    CHECK(!runtime.restore_seed_before_solve(0, restored0));
+    CHECK(runtime.restore_seed_before_solve(1, restored1));
+    CHECK(runtime.restore_seed_before_solve(2, restored2));
 }
 
-void test_adaptive_activation_uses_deactivation_hysteresis()
+TEST_CASE("adaptive activation uses deactivation hysteresis")
 {
     LocalSubproblemRuntimeManager<RuntimeLocalModel> runtime;
     runtime.resize(1);
@@ -414,22 +397,22 @@ void test_adaptive_activation_uses_deactivation_hysteresis()
             .deactivation_metric_threshold = 0.40,
             .activation_generalized_strain_norm = 1.0});
 
+    // Activates above the upper gate.
     MacroSectionState macro_state;
     macro_state.strain.setZero();
     macro_state.strain[0] = 1.20;
-    CHECK_TRUE(runtime.should_solve(0, macro_state),
-               "site activates when the demand crosses the activation gate");
+    CHECK(runtime.should_solve(0, macro_state));
 
+    // Stays active inside the hysteresis band.
     macro_state.strain[0] = 0.60;
-    CHECK_TRUE(runtime.should_solve(0, macro_state),
-               "site remains active inside the hysteresis band");
+    CHECK(runtime.should_solve(0, macro_state));
 
+    // Deactivates only below the lower gate.
     macro_state.strain[0] = 0.20;
-    CHECK_TRUE(!runtime.should_solve(0, macro_state),
-               "site deactivates only after crossing the lower gate");
+    CHECK(!runtime.should_solve(0, macro_state));
 }
 
-void test_runtime_summary_reports_accumulated_site_costs()
+TEST_CASE("runtime summary reports accumulated site costs")
 {
     LocalSubproblemRuntimeManager<RuntimeLocalModel> runtime;
     runtime.resize(3);
@@ -440,27 +423,10 @@ void test_runtime_summary_reports_accumulated_site_costs()
     runtime.record_solve_attempt(0, 2.0, true);
     runtime.record_solve_attempt(1, 4.0, true);
 
+    // Totals over all attempts; the mean and maximum are per solved site.
     const auto summary = runtime.summary();
-    CHECK_TRUE(summary.solve_attempts == 3,
-               "runtime summary counts all local solve attempts");
-    CHECK_TRUE(std::abs(summary.total_solve_seconds - 7.0) < 1.0e-12,
-               "runtime summary accumulates solve time over all attempts");
-    CHECK_TRUE(std::abs(summary.mean_site_solve_seconds - 3.5) < 1.0e-12,
-               "runtime summary averages accumulated solve time over solved sites");
-    CHECK_TRUE(std::abs(summary.max_site_solve_seconds - 4.0) < 1.0e-12,
-               "runtime summary reports the largest accumulated per-site cost");
-}
-
-} // namespace
-
-int main()
-{
-    test_adaptive_activation_skips_low_demand_sites();
-    test_seed_reuse_restores_last_accepted_local_checkpoint();
-    test_seed_cache_budget_evicts_oldest_inactive_seed();
-    test_adaptive_activation_uses_deactivation_hysteresis();
-    test_runtime_summary_reports_accumulated_site_costs();
-
-    std::cout << "\nPassed: " << g_pass << "  Failed: " << g_fail << "\n";
-    return g_fail == 0 ? 0 : 1;
+    CHECK(summary.solve_attempts == 3);
+    CHECK(std::abs(summary.total_solve_seconds - 7.0) < 1.0e-12);
+    CHECK(std::abs(summary.mean_site_solve_seconds - 3.5) < 1.0e-12);
+    CHECK(std::abs(summary.max_site_solve_seconds - 4.0) < 1.0e-12);
 }
