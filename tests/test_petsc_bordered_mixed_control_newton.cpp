@@ -1,9 +1,20 @@
+// Tests for the PETSc bordered mixed-control Newton kernel: displacement, load and arc-length constraints.
+
 #include "src/analysis/PetscBorderedMixedControlNewton.hh"
 
-#include <cassert>
+#include "doctest.h"
+
 #include <cmath>
-#include <iostream>
 #include <vector>
+
+// Passes when |a - b| <= tol.
+#define CHECK_WITHIN(a, b, tol)                                                   \
+    do {                                                                          \
+        const double within_a_ = (a);                                             \
+        const double within_b_ = (b);                                             \
+        INFO(#a " = " << within_a_ << ", " #b " = " << within_b_ << ", tol = " << (tol)); \
+        CHECK(std::abs(within_a_ - within_b_) <= (tol));                          \
+    } while (false)
 
 namespace {
 
@@ -37,26 +48,7 @@ double get_value(Vec v, PetscInt i)
     return static_cast<double>(value);
 }
 
-void assert_close(double a, double b, double tol, const char* message)
-{
-    if (std::abs(a - b) > tol) {
-        std::cerr << message << ": expected " << b << ", got " << a << '\n';
-        std::abort();
-    }
-}
-
-int g_failed = 0;
-
-void check(bool condition, const char* message)
-{
-    if (condition) {
-        std::cout << "  PASS  " << message << "\n";
-    } else {
-        ++g_failed;
-        std::cout << "  FAIL  " << message << "\n";
-    }
-}
-
+// R = 10 u - lambda with the displacement constraint u = 2.
 fall_n::PetscBorderedMixedControlEvaluation make_linear_eval(
     const fall_n::PetscBorderedMixedControlState& state)
 {
@@ -75,6 +67,7 @@ fall_n::PetscBorderedMixedControlEvaluation make_linear_eval(
     return e;
 }
 
+// R = u^2 - lambda with the displacement constraint u = 3.
 fall_n::PetscBorderedMixedControlEvaluation make_nonlinear_eval(
     const fall_n::PetscBorderedMixedControlState& state)
 {
@@ -93,6 +86,7 @@ fall_n::PetscBorderedMixedControlEvaluation make_nonlinear_eval(
     return e;
 }
 
+// R = u^2 - lambda with the load held at lambda = 1.
 fall_n::PetscBorderedMixedControlEvaluation make_fixed_lambda_eval(
     const fall_n::PetscBorderedMixedControlState& state)
 {
@@ -111,83 +105,12 @@ fall_n::PetscBorderedMixedControlEvaluation make_fixed_lambda_eval(
     return e;
 }
 
-void test_linear_displacement_constraint()
-{
-    auto u0 = make_seq_vec({0.0});
-    const auto result = fall_n::solve_petsc_bordered_mixed_control_newton(
-        fall_n::PetscBorderedMixedControlState{
-            .unknowns = u0.get(),
-            .load_parameter = 0.0},
-        make_linear_eval,
-        fall_n::PetscBorderedMixedControlNewtonSettings{
-            .residual_tolerance = 1.0e-12,
-            .constraint_tolerance = 1.0e-12});
-
-    assert(result.converged());
-    assert_close(get_value(result.unknowns.get(), 0), 2.0, 1.0e-12,
-                 "PETSc bordered Newton enforces displacement constraint");
-    assert_close(result.load_parameter, 20.0, 1.0e-12,
-                 "PETSc bordered Newton recovers load parameter");
-    assert(result.augmented_system_allocations == 4);
-    assert(result.evaluator_calls >= result.iterations);
-}
-
-void test_fixed_control_residual_line_search_damps_bad_newton_step()
-{
-    auto u0 = make_seq_vec({0.1});
-    const auto result = fall_n::solve_petsc_bordered_mixed_control_newton(
-        fall_n::PetscBorderedMixedControlState{
-            .unknowns = u0.get(),
-            .load_parameter = 1.0},
-        make_fixed_lambda_eval,
-        fall_n::PetscBorderedMixedControlNewtonSettings{
-            .max_iterations = 20,
-            .residual_tolerance = 1.0e-12,
-            .constraint_tolerance = 1.0e-12,
-            .line_search_enabled = true,
-            .max_line_search_cutbacks = 16,
-            .line_search_merit =
-                fall_n::PetscBorderedLineSearchMeritKind::residual_only});
-
-    assert(result.converged());
-    assert_close(get_value(result.unknowns.get(), 0), 1.0, 1.0e-10,
-                 "PETSc bordered fixed-control line search closes residual");
-    assert_close(result.load_parameter, 1.0, 1.0e-12,
-                 "PETSc bordered fixed-control line search keeps lambda fixed");
-    assert(result.augmented_system_allocations == 4);
-    assert(result.evaluator_calls > result.iterations);
-}
-
-void test_nonlinear_constraint_problem()
-{
-    auto u0 = make_seq_vec({1.0});
-    const auto result = fall_n::solve_petsc_bordered_mixed_control_newton(
-        fall_n::PetscBorderedMixedControlState{
-            .unknowns = u0.get(),
-            .load_parameter = 1.0},
-        make_nonlinear_eval,
-        fall_n::PetscBorderedMixedControlNewtonSettings{
-            .residual_tolerance = 1.0e-12,
-            .constraint_tolerance = 1.0e-12,
-            .line_search_enabled = true});
-
-    assert(result.converged());
-    assert_close(get_value(result.unknowns.get(), 0), 3.0, 1.0e-12,
-                 "PETSc bordered Newton closes nonlinear unknown");
-    assert_close(result.load_parameter, 9.0, 1.0e-10,
-                 "PETSc bordered Newton closes nonlinear load");
-}
-
-// ── Arc-length continuation THROUGH a limit point ────────────────────────────
-//  Toy equilibrium R(u,lambda) = u^2 - lambda (a parabola lambda = u^2).  Under
-//  LOAD control the tangent K = dR/du = 2u vanishes at the fold (u=0, lambda=0)
-//  and Newton on lambda cannot cross it.  A spherical (Crisfield) arc-length
-//  continuation must trace the whole parabola from u=+1 through u=0 to u=-1.
-//  This exercises exactly what the FEM driver relies on (bordered algebra +
-//  arc-length constraint + secant predictor across a singular tangent), fully
-//  isolated from the FEM assembly, the finite-difference load column and the
-//  penalty scaling.  If this fails, the bug is in the kernel/formulation; if it
-//  passes, a downstream FEM failure is scaling/plumbing, not the arc-length math.
+// Toy equilibrium R(u, lambda) = u^2 - lambda, the parabola lambda = u^2.
+// Under load control the tangent K = 2u vanishes at the fold (u = 0, lambda = 0)
+// and Newton on lambda cannot cross it. A spherical (Crisfield) arc-length
+// continuation traces the whole parabola from u = +1 through u = 0 to u = -1.
+// This isolates the bordered algebra, the arc-length constraint and the secant
+// predictor across a singular tangent from any finite element assembly.
 fall_n::PetscBorderedMixedControlEvaluation make_parabola_arc_eval(
     const fall_n::PetscBorderedMixedControlState& state,
     double u_ref,
@@ -212,7 +135,7 @@ fall_n::PetscBorderedMixedControlEvaluation make_parabola_arc_eval(
     return e;
 }
 
-void test_arc_length_traces_through_limit_point(bool with_regularization)
+void check_arc_length_traces_through_limit_point(bool with_regularization)
 {
     const double ds = 0.1;
     const double psi = 1.0;  // spherical
@@ -233,7 +156,7 @@ void test_arc_length_traces_through_limit_point(bool with_regularization)
             const double sc = nrm > 1.0e-14 ? ds / nrm : 0.0;
             u_pred = u_cur + sc * du;
             lam_pred = lam_cur + sc * dl;
-        } else {          // first step: nudge toward DECREASING u (toward fold)
+        } else {          // first step: nudge toward decreasing u (toward the fold)
             u_pred = u_cur - ds;
             lam_pred = lam_cur;
         }
@@ -255,16 +178,16 @@ void test_arc_length_traces_through_limit_point(bool with_regularization)
                 s.line_search_enabled = true;
                 s.max_line_search_cutbacks = 20;
                 if (with_regularization) {
-                    s.regularization_mu_frac = 1.0e-3;  // ejercita el LM del kernel
+                    s.regularization_mu_frac = 1.0e-3;  // exercises the kernel's LM regularization
                     s.regularization_mu_max_frac = 1.0e-1;
                 }
                 return s;
             }());
 
         if (!res.converged()) {
-            std::cerr << "  arc step " << step << " did NOT converge near u="
-                      << u_cur << " (status " << static_cast<int>(res.status)
-                      << ")\n";
+            MESSAGE("arc step " << step << " did not converge near u="
+                    << u_cur << " (status " << static_cast<int>(res.status)
+                    << ")");
             break;
         }
         u_prev = u_cur;
@@ -279,18 +202,80 @@ void test_arc_length_traces_through_limit_point(bool with_regularization)
         ++accepted;
     }
 
-    check(accepted >= 15,
-          "arc-length continuation advances many steps along the parabola");
-    check(crossed_fold,
-          "arc-length lands a converged point in the singular-tangent zone (u~0)");
-    check(u_min < -0.5,
-          "arc-length CROSSES the load limit point (u goes from +1 past 0 to <-0.5)");
-    check(max_residual < 1.0e-6,
-          "every accepted arc-length point stays on the true equilibrium path");
+    // The continuation advances many steps along the parabola.
+    CHECK(accepted >= 15);
+    // A converged point lands in the singular-tangent zone (u ~ 0).
+    CHECK(crossed_fold);
+    // The path crosses the load limit point: u goes from +1 past 0 to below -0.5.
+    CHECK(u_min < -0.5);
+    // Every accepted point stays on the true equilibrium path.
+    CHECK(max_residual < 1.0e-6);
 }
 
-void test_invalid_evaluation_is_rejected()
-{
+} // namespace
+
+TEST_CASE("bordered Newton enforces a linear displacement constraint") {
+    auto u0 = make_seq_vec({0.0});
+    const auto result = fall_n::solve_petsc_bordered_mixed_control_newton(
+        fall_n::PetscBorderedMixedControlState{
+            .unknowns = u0.get(),
+            .load_parameter = 0.0},
+        make_linear_eval,
+        fall_n::PetscBorderedMixedControlNewtonSettings{
+            .residual_tolerance = 1.0e-12,
+            .constraint_tolerance = 1.0e-12});
+
+    REQUIRE(result.converged());
+    // The displacement constraint holds and the load parameter is recovered.
+    CHECK_WITHIN(get_value(result.unknowns.get(), 0), 2.0, 1.0e-12);
+    CHECK_WITHIN(result.load_parameter, 20.0, 1.0e-12);
+    CHECK(result.augmented_system_allocations == 4);
+    CHECK(result.evaluator_calls >= result.iterations);
+}
+
+TEST_CASE("fixed-control residual line search damps a bad Newton step") {
+    auto u0 = make_seq_vec({0.1});
+    const auto result = fall_n::solve_petsc_bordered_mixed_control_newton(
+        fall_n::PetscBorderedMixedControlState{
+            .unknowns = u0.get(),
+            .load_parameter = 1.0},
+        make_fixed_lambda_eval,
+        fall_n::PetscBorderedMixedControlNewtonSettings{
+            .max_iterations = 20,
+            .residual_tolerance = 1.0e-12,
+            .constraint_tolerance = 1.0e-12,
+            .line_search_enabled = true,
+            .max_line_search_cutbacks = 16,
+            .line_search_merit =
+                fall_n::PetscBorderedLineSearchMeritKind::residual_only});
+
+    REQUIRE(result.converged());
+    // The line search closes the residual and keeps lambda fixed.
+    CHECK_WITHIN(get_value(result.unknowns.get(), 0), 1.0, 1.0e-10);
+    CHECK_WITHIN(result.load_parameter, 1.0, 1.0e-12);
+    CHECK(result.augmented_system_allocations == 4);
+    CHECK(result.evaluator_calls > result.iterations);
+}
+
+TEST_CASE("bordered Newton closes a nonlinear constraint problem") {
+    auto u0 = make_seq_vec({1.0});
+    const auto result = fall_n::solve_petsc_bordered_mixed_control_newton(
+        fall_n::PetscBorderedMixedControlState{
+            .unknowns = u0.get(),
+            .load_parameter = 1.0},
+        make_nonlinear_eval,
+        fall_n::PetscBorderedMixedControlNewtonSettings{
+            .residual_tolerance = 1.0e-12,
+            .constraint_tolerance = 1.0e-12,
+            .line_search_enabled = true});
+
+    REQUIRE(result.converged());
+    CHECK_WITHIN(get_value(result.unknowns.get(), 0), 3.0, 1.0e-12);
+    CHECK_WITHIN(result.load_parameter, 9.0, 1.0e-10);
+}
+
+TEST_CASE("invalid evaluation is rejected") {
+    // The evaluation returns one-entry vectors while the state has two unknowns.
     auto u0 = make_seq_vec({0.0, 0.0});
     auto invalid = [](const fall_n::PetscBorderedMixedControlState&) {
         fall_n::PetscBorderedMixedControlEvaluation e;
@@ -309,23 +294,14 @@ void test_invalid_evaluation_is_rejected()
             .unknowns = u0.get(),
             .load_parameter = 0.0},
         invalid);
-    assert(result.status ==
-           fall_n::BorderedMixedControlNewtonStatus::invalid_evaluation);
+    CHECK(result.status ==
+          fall_n::BorderedMixedControlNewtonStatus::invalid_evaluation);
 }
 
-} // namespace
+TEST_CASE("arc length traces through a limit point") {
+    check_arc_length_traces_through_limit_point(false);
+}
 
-int main(int argc, char** argv)
-{
-    PetscInitialize(&argc, &argv, nullptr, nullptr);
-    test_linear_displacement_constraint();
-    test_fixed_control_residual_line_search_damps_bad_newton_step();
-    test_nonlinear_constraint_problem();
-    test_invalid_evaluation_is_rejected();
-    std::cout << "=== arc-length through a limit point (mu=0) ===\n";
-    test_arc_length_traces_through_limit_point(false);
-    std::cout << "=== arc-length through a limit point (kernel LM mu>0) ===\n";
-    test_arc_length_traces_through_limit_point(true);
-    PetscFinalize();
-    return g_failed == 0 ? 0 : 1;
+TEST_CASE("arc length with kernel regularization traces through a limit point") {
+    check_arc_length_traces_through_limit_point(true);
 }
