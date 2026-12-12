@@ -1,37 +1,18 @@
-// =============================================================================
-//  test_analysis_director.cpp — Phase D: AnalysisDirector orchestrator tests
-// =============================================================================
+// Tests the AnalysisDirector phase orchestrator: state threading between phases,
+// static-to-dynamic hand-over, failure modes, phase gates, report queries and timing.
 //
-//  Validates:
-//
-//    1.  Empty director — run() returns empty report, all_succeeded() false
-//    2.  Single phase (static) — basic execution and state output
-//    3.  Two-phase sequence — state threading from phase 1 → phase 2
-//    4.  Static preload → Dynamic excitation (multi-engine)
-//    5.  Abort-on-failure — director stops after failing phase
-//    6.  Continue-on-failure mode — director runs all phases
-//    7.  Phase gate callback — conditional skip
-//    8.  DirectorReport summary — num_succeeded/num_failed
-//    9.  Three-phase pipeline — preload → excite → redistribute
-//   10.  Phase timing — elapsed_seconds > 0 for real phases
-//
-//  Mesh: single hex8 element, unit cube [0,1]³, 8 nodes.
-//  BCs: x=0 face clamped, x=1 face loaded.
-//
-//  Requires PETSc runtime.
-//
-// =============================================================================
+// Mesh: single hex8 element, unit cube [0,1]³, 8 nodes.
+// BCs: x=0 face clamped, x=1 face loaded.
 
-#include <cassert>
 #include <cmath>
 #include <cstring>
-#include <iostream>
-#include <iomanip>
 #include <memory>
 #include <vector>
 #include <array>
 
 #include <petsc.h>
+
+#include "doctest.h"
 
 #include "header_files.hh"
 
@@ -40,20 +21,7 @@
 static constexpr std::size_t DIM  = 3;
 static constexpr std::size_t NDOF = DIM;
 
-static int passed = 0;
-static int failed = 0;
-
 // ── Helpers ───────────────────────────────────────────────────────────────────
-
-static void check(bool cond, const char* msg) {
-    if (cond) {
-        std::cout << "  [PASS] " << msg << "\n";
-        ++passed;
-    } else {
-        std::cout << "  [FAIL] " << msg << "\n";
-        ++failed;
-    }
-}
 
 static void create_unit_cube(Domain<DIM>& D) {
     D.preallocate_node_capacity(8);
@@ -112,65 +80,60 @@ struct DynFixture {
     }
 };
 
+// Checks inside phase callbacks use CHECK only: the director runs the
+// callbacks, and an exception from REQUIRE would cross it.
+
 
 // =============================================================================
-//  Test 1: Empty director
+//  Empty director
 // =============================================================================
 
-void test_empty_director() {
-    std::cout << "\nTest 1: Empty director\n";
-
+TEST_CASE("empty director returns an empty report") {
     fall_n::AnalysisDirector director;
-    check(director.num_phases() == 0, "num_phases() == 0");
+    CHECK(director.num_phases() == 0);
 
     auto report = director.run();
-    check(report.phases.empty(), "report.phases is empty");
-    check(!report.all_succeeded(), "all_succeeded() is false for empty");
-    check(report.num_succeeded() == 0, "num_succeeded() == 0");
-    check(report.num_failed() == 0, "num_failed() == 0");
+    CHECK(report.phases.empty());
+    // An empty report does not count as all succeeded.
+    CHECK(!report.all_succeeded());
+    CHECK(report.num_succeeded() == 0);
+    CHECK(report.num_failed() == 0);
 }
 
 
 // =============================================================================
-//  Test 2: Single phase (static)
+//  Single phase (static)
 // =============================================================================
 
-void test_single_phase_static() {
-    std::cout << "\nTest 2: Single phase (static)\n";
-
+TEST_CASE("single static phase") {
     NLFixture f;
 
     fall_n::AnalysisDirector director;
     director.add_phase("gravity", [&](const fall_n::AnalysisState&) {
         NLA nl{f.model.get()};
         bool ok = nl.solve_incremental(5);
-        check(ok, "NL solve converged");
+        CHECK(ok);
         return nl.get_analysis_state();
     });
 
-    check(director.num_phases() == 1, "num_phases() == 1");
+    CHECK(director.num_phases() == 1);
 
     auto report = director.run();
-    check(report.all_succeeded(), "all_succeeded()");
-    check(report.phases.size() == 1, "one phase in report");
-    check(report.phases[0].status == fall_n::PhaseStatus::Succeeded,
-          "phase status == Succeeded");
-    check(report.phases[0].state.displacement != nullptr,
-          "output displacement is not null");
-    check(report.phases[0].state.velocity == nullptr,
-          "output velocity is null (static)");
-    check(std::abs(report.phases[0].state.time - 1.0) < 1e-12,
-          "output time == 1.0 (full load)");
+    CHECK(report.all_succeeded());
+    REQUIRE(report.phases.size() == 1);
+    CHECK(report.phases[0].status == fall_n::PhaseStatus::Succeeded);
+    CHECK(report.phases[0].state.displacement != nullptr);
+    // A static phase has no velocity and ends at the full load.
+    CHECK(report.phases[0].state.velocity == nullptr);
+    CHECK(std::abs(report.phases[0].state.time - 1.0) < 1e-12);
 }
 
 
 // =============================================================================
-//  Test 3: Two-phase state threading
+//  Two-phase state threading
 // =============================================================================
 
-void test_two_phase_state_threading() {
-    std::cout << "\nTest 3: Two-phase state threading\n";
-
+TEST_CASE("two phases thread the state") {
     NLFixture f;
 
     // Phase 1 applies 50% load, phase 2 continues to 100%.
@@ -189,10 +152,9 @@ void test_two_phase_state_threading() {
     });
 
     director.add_phase("phase2", [&](const fall_n::AnalysisState& prev) {
-        check(prev.displacement != nullptr,
-              "phase2 receives displacement from phase1");
-        check(std::abs(prev.time - 0.5) < 1e-12,
-              "phase2 receives time==0.5 from phase1");
+        // Phase 2 receives the displacement and time of phase 1.
+        CHECK(prev.displacement != nullptr);
+        CHECK(std::abs(prev.time - 0.5) < 1e-12);
 
         NLA nl{f.model.get()};
         nl.begin_incremental(10);
@@ -202,21 +164,18 @@ void test_two_phase_state_threading() {
     });
 
     auto report = director.run();
-    check(report.all_succeeded(), "both phases succeeded");
-    check(report.phases.size() == 2, "two phases in report");
-    check(std::abs(phase1_time - 0.5) < 1e-12, "phase1 reached p=0.5");
-    check(std::abs(report.phases[1].state.time - 1.0) < 1e-12,
-          "phase2 reached p=1.0");
+    CHECK(report.all_succeeded());
+    REQUIRE(report.phases.size() == 2);
+    CHECK(std::abs(phase1_time - 0.5) < 1e-12);
+    CHECK(std::abs(report.phases[1].state.time - 1.0) < 1e-12);
 }
 
 
 // =============================================================================
-//  Test 4: Static preload → Dynamic excitation (multi-engine)
+//  Static preload → Dynamic excitation (multi-engine)
 // =============================================================================
 
-void test_static_then_dynamic() {
-    std::cout << "\nTest 4: Static preload -> Dynamic excitation\n";
-
+TEST_CASE("static preload followed by dynamic excitation") {
     // Both engines share the SAME domain/model so displacement vectors
     // are compatible for state transfer.
     //
@@ -247,13 +206,12 @@ void test_static_then_dynamic() {
 
     director.add_phase("preload", [&](const fall_n::AnalysisState&) {
         bool ok = nl.solve_incremental(5);
-        check(ok, "preload converged");
+        CHECK(ok);
         return nl.get_analysis_state();
     });
 
     director.add_phase("dynamic", [&](const fall_n::AnalysisState& prev) {
-        check(prev.displacement != nullptr,
-              "dynamic phase receives displacement");
+        CHECK(prev.displacement != nullptr);
 
         DynA dyn{raw_model};
         dyn.set_initial_displacement(prev.displacement);
@@ -262,29 +220,26 @@ void test_static_then_dynamic() {
         dyn.step_n(5);
 
         auto state = dyn.get_analysis_state();
-        check(state.displacement != nullptr, "dynamic displacement not null");
-        check(state.velocity != nullptr, "dynamic velocity not null");
-        check(state.time > 0.0, "dynamic time > 0");
-        check(state.step == 5, "dynamic step == 5");
+        CHECK(state.displacement != nullptr);
+        CHECK(state.velocity != nullptr);
+        CHECK(state.time > 0.0);
+        CHECK(state.step == 5);
         return state;
     });
 
     auto report = director.run();
-    check(report.all_succeeded(), "both phases succeeded");
-    check(report.phases[0].state.velocity == nullptr,
-          "static phase has no velocity");
-    check(report.phases[1].state.velocity != nullptr,
-          "dynamic phase has velocity");
+    CHECK(report.all_succeeded());
+    // Only the dynamic phase carries a velocity.
+    CHECK(report.phases[0].state.velocity == nullptr);
+    CHECK(report.phases[1].state.velocity != nullptr);
 }
 
 
 // =============================================================================
-//  Test 5: Abort-on-failure
+//  Abort-on-failure
 // =============================================================================
 
-void test_abort_on_failure() {
-    std::cout << "\nTest 5: Abort-on-failure\n";
-
+TEST_CASE("director aborts after a failing phase") {
     fall_n::AnalysisDirector director;
 
     // Phase 1: fails (returns nullptr displacement)
@@ -300,20 +255,19 @@ void test_abort_on_failure() {
     });
 
     auto report = director.run();
-    check(!report.all_succeeded(), "not all succeeded");
-    check(report.num_failed() == 1, "1 failed phase");
-    check(report.phases.size() == 1, "only 1 phase recorded (aborted)");
-    check(!phase2_ran, "phase2 did not run");
+    CHECK(!report.all_succeeded());
+    CHECK(report.num_failed() == 1);
+    // Only the failing phase is recorded and the second one never runs.
+    CHECK(report.phases.size() == 1);
+    CHECK(!phase2_ran);
 }
 
 
 // =============================================================================
-//  Test 6: Continue-on-failure mode
+//  Continue-on-failure mode
 // =============================================================================
 
-void test_continue_on_failure() {
-    std::cout << "\nTest 6: Continue-on-failure\n";
-
+TEST_CASE("director continues after a failing phase when asked to") {
     fall_n::AnalysisDirector director;
     director.set_continue_on_failure(true);
 
@@ -331,24 +285,20 @@ void test_continue_on_failure() {
     });
 
     auto report = director.run();
-    check(!report.all_succeeded(), "not all succeeded");
-    check(report.phases.size() == 2, "both phases recorded");
-    check(report.num_failed() == 1, "1 failed");
-    check(report.num_succeeded() == 1, "1 succeeded");
-    check(report.phases[0].status == fall_n::PhaseStatus::Failed,
-          "first phase failed");
-    check(report.phases[1].status == fall_n::PhaseStatus::Succeeded,
-          "second phase succeeded despite first failure");
+    CHECK(!report.all_succeeded());
+    REQUIRE(report.phases.size() == 2);
+    CHECK(report.num_failed() == 1);
+    CHECK(report.num_succeeded() == 1);
+    CHECK(report.phases[0].status == fall_n::PhaseStatus::Failed);
+    CHECK(report.phases[1].status == fall_n::PhaseStatus::Succeeded);
 }
 
 
 // =============================================================================
-//  Test 7: Phase gate callback — conditional skip
+//  Phase gate callback — conditional skip
 // =============================================================================
 
-void test_phase_gate() {
-    std::cout << "\nTest 7: Phase gate callback\n";
-
+TEST_CASE("phase gate runs or skips a phase") {
     NLFixture f;
 
     fall_n::AnalysisDirector director;
@@ -373,10 +323,10 @@ void test_phase_gate() {
         });
 
     auto report = director.run();
-    check(report.all_succeeded(), "all phases succeeded");
-    check(gated_ran, "gated phase ran (gate passed)");
+    CHECK(report.all_succeeded());
+    CHECK(gated_ran);
 
-    // Now test with a gate that blocks:
+    // A gate that blocks:
     NLFixture f2;
 
     fall_n::AnalysisDirector director2;
@@ -399,20 +349,17 @@ void test_phase_gate() {
         });
 
     auto report2 = director2.run();
-    check(!blocked_ran, "gated phase was skipped (gate failed)");
-    check(report2.phases.size() == 2, "both phases recorded");
-    check(report2.phases[1].status == fall_n::PhaseStatus::Skipped,
-          "blocked phase status == Skipped");
+    CHECK(!blocked_ran);
+    REQUIRE(report2.phases.size() == 2);
+    CHECK(report2.phases[1].status == fall_n::PhaseStatus::Skipped);
 }
 
 
 // =============================================================================
-//  Test 8: DirectorReport summary queries
+//  DirectorReport summary queries
 // =============================================================================
 
-void test_report_summary() {
-    std::cout << "\nTest 8: DirectorReport summary\n";
-
+TEST_CASE("report summary counts succeeded and failed phases") {
     NLFixture f1, f2;
 
     fall_n::AnalysisDirector director;
@@ -436,20 +383,18 @@ void test_report_summary() {
     });
 
     auto report = director.run();
-    check(report.phases.size() == 3, "3 phases in report");
-    check(report.num_succeeded() == 2, "num_succeeded == 2");
-    check(report.num_failed() == 1, "num_failed == 1");
-    check(!report.all_succeeded(), "not all succeeded");
+    CHECK(report.phases.size() == 3);
+    CHECK(report.num_succeeded() == 2);
+    CHECK(report.num_failed() == 1);
+    CHECK(!report.all_succeeded());
 }
 
 
 // =============================================================================
-//  Test 9: Three-phase pipeline (preload → excite → redistribute)
+//  Three-phase pipeline (preload → excite → redistribute)
 // =============================================================================
 
-void test_three_phase_pipeline() {
-    std::cout << "\nTest 9: Three-phase pipeline\n";
-
+TEST_CASE("three-phase pipeline") {
     // All three phases share the same domain/model so vectors are compatible.
     Domain<DIM>                       domain;
     ContinuumIsotropicElasticMaterial mat_site{200.0, 0.3};
@@ -491,33 +436,30 @@ void test_three_phase_pipeline() {
 
     // Phase 3: static redistribution
     director.add_phase("redistribution", [&](const fall_n::AnalysisState& prev) {
-        check(prev.displacement != nullptr,
-              "redistribution receives displacement");
-        check(prev.velocity != nullptr,
-              "redistribution receives velocity");
+        // The dynamic phase hands over displacement and velocity.
+        CHECK(prev.displacement != nullptr);
+        CHECK(prev.velocity != nullptr);
 
         nl_post.solve_incremental(3);
         return nl_post.get_analysis_state();
     });
 
     auto report = director.run();
-    check(report.all_succeeded(), "all 3 phases succeeded");
-    check(report.phases.size() == 3, "3 phases in report");
+    CHECK(report.all_succeeded());
+    REQUIRE(report.phases.size() == 3);
 
     // Verify phase names
-    check(report.phases[0].name == "preload", "phase 0 name");
-    check(report.phases[1].name == "excitation", "phase 1 name");
-    check(report.phases[2].name == "redistribution", "phase 2 name");
+    CHECK(report.phases[0].name == "preload");
+    CHECK(report.phases[1].name == "excitation");
+    CHECK(report.phases[2].name == "redistribution");
 }
 
 
 // =============================================================================
-//  Test 10: Phase timing — elapsed_seconds > 0
+//  Phase timing — elapsed_seconds > 0
 // =============================================================================
 
-void test_phase_timing() {
-    std::cout << "\nTest 10: Phase timing\n";
-
+TEST_CASE("phase timing is positive for real computation") {
     NLFixture f;
 
     fall_n::AnalysisDirector director;
@@ -528,38 +470,5 @@ void test_phase_timing() {
     });
 
     auto report = director.run();
-    check(report.phases[0].elapsed_seconds > 0.0,
-          "elapsed_seconds > 0 for real computation");
-    std::cout << "    elapsed: " << report.phases[0].elapsed_seconds << " s\n";
-}
-
-
-// =============================================================================
-//  main
-// =============================================================================
-
-int main(int argc, char** argv) {
-    PetscInitialize(&argc, &argv, nullptr, nullptr);
-
-    std::cout << std::string(55, '=') << "\n"
-              << "  AnalysisDirector Verification (Phase D)\n"
-              << std::string(55, '=') << "\n";
-
-    test_empty_director();
-    test_single_phase_static();
-    test_two_phase_state_threading();
-    test_static_then_dynamic();
-    test_abort_on_failure();
-    test_continue_on_failure();
-    test_phase_gate();
-    test_report_summary();
-    test_three_phase_pipeline();
-    test_phase_timing();
-
-    std::cout << "\n" << std::string(55, '=') << "\n"
-              << "  Summary: " << passed << " passed, " << failed << " failed\n"
-              << std::string(55, '=') << "\n";
-
-    PetscFinalize();
-    return (failed > 0) ? 1 : 0;
+    CHECK(report.phases[0].elapsed_seconds > 0.0);
 }
