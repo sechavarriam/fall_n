@@ -292,8 +292,10 @@ struct Corotational {
         if constexpr (Dim == 2) {
             // Rigid chord rotation: angle between current and reference e1
             const double cos_a = frame_n.R.row(0).dot(frame0.R.row(0));
-            const double sin_a = frame_n.R(0, 0) * frame0.R(0, 1)
-                               - frame_n.R(0, 1) * frame0.R(0, 0);
+            // z-component of e1_ref × e1_cur: positive for a counterclockwise
+            // rotation of the chord.
+            const double sin_a = frame0.R(0, 0) * frame_n.R(0, 1)
+                               - frame0.R(0, 1) * frame_n.R(0, 0);
             const double alpha = std::atan2(sin_a, cos_a);
 
             // Node 1: local origin → zero displacements

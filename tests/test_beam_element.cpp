@@ -322,6 +322,20 @@ TEST_CASE("corotational P-delta term of a stretched 3D beam matches a finite dif
     }
 }
 
+TEST_CASE("2D corotational tangent at rest matches a finite difference") {
+    // At rest the corotational element must linearize to the small-rotation
+    // one: its internal force has to resist a transverse displacement, not
+    // amplify it.
+    Beam2DFixture f(0.0, 0.0, 2.0, 0.0);
+    BeamElement<TimoshenkoBeam2D, 2, beam::Corotational> cr{&f.geom, f.mat};
+
+    const Eigen::VectorXd u = Eigen::VectorXd::Zero(6);
+    const Eigen::MatrixXd K = cr.compute_tangent_stiffness_matrix(u);
+    const Eigen::MatrixXd K_fd = force_difference(cr, u, 1.0e-7);
+    INFO("K\n" << K << "\nK_fd\n" << K_fd);
+    CHECK((K - K_fd).norm() <= 1.0e-6 * K_fd.norm());
+}
+
 TEST_CASE("2D stiffness trace and norm are rotation invariant") {
     // For a rotated beam, K_global = T^T K_local T.
     // The trace (sum of eigenvalues) should be the same
