@@ -1,78 +1,37 @@
-// ============================================================================
-//  Tests for TimoshenkoBeamN<N, BeamPolicy, AsmPolicy>
-// ============================================================================
-//
-//  Verifies:
-//    1. FiniteElement concept satisfaction (static_assert in header)
-//    2. N=2 equivalence with BeamElement<TimoshenkoBeam3D, 3>
-//    3. Stiffness matrix symmetry (N=2, 3, 4)
-//    4. Rigid body modes — 6 zero eigenvalues (N=2, 3, 4)
-//    5. Axial stiffness patch test
-//    6. Rotation invariance (K trace & norm)
-//    7. Section access
-//    8. Shear basis construction
-//    9. Higher-order element rank check
-//   10. Curved beam: circular arc (N=3)
-//
-// ============================================================================
+// Unit tests for the N-node Timoshenko beam element TimoshenkoBeamN.
 
-#include <cassert>
 #include <cmath>
-#include <cstdlib>
-#include <iostream>
 #include <numbers>
 #include <stdexcept>
 
 #include <Eigen/Dense>
 
-// Narrow validation umbrella for the beam slice. This is the migration path
-// away from the repository-wide header_files.hh umbrella.
+#include "doctest.h"
+
+// Narrow validation umbrella for the beam slice.
 #include "src/validation/BeamValidationSupport.hh"
 
-// ── Test harness ────────────────────────────────────────────────────────────
-
-static int g_pass = 0;
-static int g_fail = 0;
-
-#define ASSERT_NEAR(a, b, tol)                                                 \
-    do {                                                                       \
-        if (std::abs((a) - (b)) > (tol)) {                                     \
-            std::cerr << "  FAIL  " << __FILE__ << ":" << __LINE__             \
-                      << "  |" << (a) << " - " << (b) << "| = "                \
-                      << std::abs((a) - (b)) << " > " << (tol) << "\n";        \
-            ++g_fail;                                                          \
-            return;                                                            \
-        }                                                                      \
-    } while (0)
-
-#define ASSERT_TRUE(cond)                                                      \
-    do {                                                                       \
-        if (!(cond)) {                                                         \
-            std::cerr << "  FAIL  " << __FILE__ << ":" << __LINE__             \
-                      << "  " #cond " is false\n";                             \
-            ++g_fail;                                                          \
-            return;                                                            \
-        }                                                                      \
-    } while (0)
-
-#define RUN_TEST(fn)                                                           \
-    do {                                                                       \
-        int _before = g_fail;                                                  \
-        fn();                                                                  \
-        if (g_fail == _before) { ++g_pass; std::cout << "  PASS  " << #fn << "\n"; } \
-        else                   { std::cout << "  FAIL  " << #fn << "\n"; }     \
-    } while (0)
+// Passes when |a - b| <= tol.
+#define CHECK_WITHIN(a, b, tol)                                                   \
+    do {                                                                          \
+        const double within_a_ = (a);                                             \
+        const double within_b_ = (b);                                             \
+        INFO(#a " = " << within_a_ << ", " #b " = " << within_b_ << ", tol = " << (tol)); \
+        CHECK(std::abs(within_a_ - within_b_) <= (tol));                          \
+    } while (false)
 
 
 // ──────────────────────────────────────────────────────────────────────────────
 //  Fixtures
 // ──────────────────────────────────────────────────────────────────────────────
 
-// Section properties (same as existing beam tests):
+// Section properties:
 //   E=200, G=80, A=0.01, Iy=8.33e-6, Iz=8.33e-6, J=1.41e-5, ky=5/6, kz=5/6
 //   → EA=2, EIy=EIz≈1.666e-3, kyGA=80·0.01·5/6≈0.6667, GJ≈1.128e-3
 
-// 2-node fixture (for equivalence test with BeamElement)
+namespace {
+
+// 2-node fixture
 struct BeamN2Fixture {
     Node<3> n0, n1;
     LagrangeElement3D<2> element;
@@ -97,8 +56,7 @@ struct BeamN2Fixture {
     }
 };
 
-// Reference 2-node BeamElement (for equivalence)
-// Must use 1 GP to match TimoshenkoBeamN<2> which uses N-1=1 GP.
+// Reference 2-node BeamElement with 1 GP, matching TimoshenkoBeamN<2>.
 struct RefBeam3DFixture {
     Node<3> n0, n1;
     LagrangeElement3D<2> element;
@@ -189,28 +147,37 @@ struct BeamN4Fixture {
     }
 };
 
+// Number of eigenvalues with |λ| < 1e-8.
+int count_zero_eigenvalues(const Eigen::VectorXd& evals) {
+    int n_zero = 0;
+    for (int i = 0; i < evals.size(); ++i)
+        if (std::abs(evals[i]) < 1e-8) ++n_zero;
+    return n_zero;
+}
+
+// Number of eigenvalues with |λ| > 1e-8.
+int count_nonzero_eigenvalues(const Eigen::VectorXd& evals) {
+    int n_nonzero = 0;
+    for (int i = 0; i < evals.size(); ++i)
+        if (std::abs(evals[i]) > 1e-8) ++n_nonzero;
+    return n_nonzero;
+}
+
+} // namespace
+
 
 // ============================================================================
-//  Test: N=2 stiffness equivalence with BeamElement
+//  N=2 stiffness equivalence with BeamElement
 // ============================================================================
 
-void test_N2_K_equivalence_with_BeamElement() {
-    // Both should produce the same 12×12 stiffness matrix
-    // for a straight beam along x, L=5.
-    //
-    // Note: BeamElement uses 2 GP (full integration for linear),
-    // TimoshenkoBeamN<2> uses N-1=1 GP (reduced integration for shear).
-    // For a straight 2-node beam with uniform section, the results should
-    // match exactly because:
-    // - Axial/bending/torsion: linear shape functions, 1 GP exact for constant integrands
-    // - Shear: reduced basis of order 0 (constant) on 1 GP — same as 1-point integration
-    //
-    // With 1 GP, the axial stiffness integral:
-    //   ∫ (dN/ds)^T EA (dN/ds) ds  with 1 GP at ξ=0, w=2, dm=L/2
-    //   = 2 · (L/2) · dN1/ds · EA · dN1/ds  → EA·(-1/L)^2·L = EA/L  ✓
-    //
-    // This works because (dN/ds)^2 is constant for linear shape functions.
-
+// For a straight 2-node beam along x (L = 5) with a uniform section, both
+// elements give the same 12×12 stiffness: TimoshenkoBeamN<2> integrates with
+// N-1 = 1 GP and the reference BeamElement is built with 1 GP too.
+//   - Axial, bending and torsion: linear shape functions give constant
+//     integrands, so 1 GP is exact. With ξ=0, w=2, dm=L/2:
+//       ∫ (dN/ds)^T EA (dN/ds) ds = 2 · (L/2) · EA · (-1/L)^2 = EA/L
+//   - Shear: the reduced basis of order 0 (constant) on 1 GP is 1-point integration.
+TEST_CASE("N=2 stiffness matches BeamElement") {
     BeamN2Fixture fn(0.0, 0.0, 0.0, 5.0, 0.0, 0.0);
     auto beamN = fn.make_beam();
     auto K_N = beamN.K();
@@ -219,56 +186,56 @@ void test_N2_K_equivalence_with_BeamElement() {
     auto beam_ref = fr.make_beam();
     auto K_ref = beam_ref.K();
 
-    ASSERT_TRUE(K_N.rows() == 12 && K_N.cols() == 12);
-    ASSERT_TRUE(K_ref.rows() == 12 && K_ref.cols() == 12);
+    REQUIRE((K_N.rows() == 12 && K_N.cols() == 12));
+    REQUIRE((K_ref.rows() == 12 && K_ref.cols() == 12));
 
     for (int i = 0; i < 12; ++i)
         for (int j = 0; j < 12; ++j)
-            ASSERT_NEAR(K_N(i, j), K_ref(i, j), 1e-8);
+            CHECK_WITHIN(K_N(i, j), K_ref(i, j), 1e-8);
 }
 
 // ============================================================================
-//  Test: K symmetry (N=2, 3, 4)
+//  K symmetry (N=2, 3, 4)
 // ============================================================================
 
-void test_K_symmetry_N2() {
+TEST_CASE("N=2 stiffness is symmetric") {
     BeamN2Fixture f(0.0, 0.0, 0.0, 5.0, 0.0, 0.0);
     auto beam = f.make_beam();
     auto K = beam.K();
 
-    ASSERT_TRUE(K.rows() == 12 && K.cols() == 12);
+    REQUIRE((K.rows() == 12 && K.cols() == 12));
     for (int i = 0; i < 12; ++i)
         for (int j = i + 1; j < 12; ++j)
-            ASSERT_NEAR(K(i, j), K(j, i), 1e-8);
+            CHECK_WITHIN(K(i, j), K(j, i), 1e-8);
 }
 
-void test_K_symmetry_N3() {
+TEST_CASE("N=3 stiffness is symmetric") {
     BeamN3Fixture f(5.0);
     auto beam = f.make_beam();
     auto K = beam.K();
 
-    ASSERT_TRUE(K.rows() == 18 && K.cols() == 18);
+    REQUIRE((K.rows() == 18 && K.cols() == 18));
     for (int i = 0; i < 18; ++i)
         for (int j = i + 1; j < 18; ++j)
-            ASSERT_NEAR(K(i, j), K(j, i), 1e-8);
+            CHECK_WITHIN(K(i, j), K(j, i), 1e-8);
 }
 
-void test_K_symmetry_N4() {
+TEST_CASE("N=4 stiffness is symmetric") {
     BeamN4Fixture f(5.0);
     auto beam = f.make_beam();
     auto K = beam.K();
 
-    ASSERT_TRUE(K.rows() == 24 && K.cols() == 24);
+    REQUIRE((K.rows() == 24 && K.cols() == 24));
     for (int i = 0; i < 24; ++i)
         for (int j = i + 1; j < 24; ++j)
-            ASSERT_NEAR(K(i, j), K(j, i), 1e-8);
+            CHECK_WITHIN(K(i, j), K(j, i), 1e-8);
 }
 
 // ============================================================================
-//  Test: Rigid body modes — 6 zero eigenvalues for free 3D beam
+//  Rigid body modes: 6 zero eigenvalues for a free 3D beam
 // ============================================================================
 
-void test_rigid_body_modes_N2() {
+TEST_CASE("N=2 stiffness has six rigid body modes") {
     BeamN2Fixture f(0.0, 0.0, 0.0, 5.0, 0.0, 0.0);
     auto beam = f.make_beam();
     auto K = beam.K();
@@ -276,17 +243,13 @@ void test_rigid_body_modes_N2() {
     Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> solver(K);
     auto evals = solver.eigenvalues();
 
-    int n_zero = 0;
-    for (int i = 0; i < evals.size(); ++i)
-        if (std::abs(evals[i]) < 1e-8) ++n_zero;
-
-    ASSERT_TRUE(n_zero == 6);
+    CHECK(count_zero_eigenvalues(evals) == 6);
 
     for (int i = 0; i < evals.size(); ++i)
-        ASSERT_TRUE(evals[i] >= -1e-10);
+        CHECK(evals[i] >= -1e-10);
 }
 
-void test_rigid_body_modes_N3() {
+TEST_CASE("N=3 stiffness has six rigid body modes") {
     BeamN3Fixture f(5.0);
     auto beam = f.make_beam();
     auto K = beam.K();
@@ -294,19 +257,15 @@ void test_rigid_body_modes_N3() {
     Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> solver(K);
     auto evals = solver.eigenvalues();
 
-    int n_zero = 0;
-    for (int i = 0; i < evals.size(); ++i)
-        if (std::abs(evals[i]) < 1e-8) ++n_zero;
-
-    // 3-node beam in 3D: 18 DOFs, 6 rigid body modes
-    ASSERT_TRUE(n_zero == 6);
+    // 18 DOFs, 6 rigid body modes
+    CHECK(count_zero_eigenvalues(evals) == 6);
 
     // All eigenvalues >= 0
     for (int i = 0; i < evals.size(); ++i)
-        ASSERT_TRUE(evals[i] >= -1e-10);
+        CHECK(evals[i] >= -1e-10);
 }
 
-void test_rigid_body_modes_N4() {
+TEST_CASE("N=4 stiffness has six rigid body modes") {
     BeamN4Fixture f(5.0);
     auto beam = f.make_beam();
     auto K = beam.K();
@@ -314,25 +273,20 @@ void test_rigid_body_modes_N4() {
     Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> solver(K);
     auto evals = solver.eigenvalues();
 
-    int n_zero = 0;
-    for (int i = 0; i < evals.size(); ++i)
-        if (std::abs(evals[i]) < 1e-8) ++n_zero;
-
-    // 4-node beam: 24 DOFs, 6 rigid body modes
-    ASSERT_TRUE(n_zero == 6);
+    // 24 DOFs, 6 rigid body modes
+    CHECK(count_zero_eigenvalues(evals) == 6);
 
     for (int i = 0; i < evals.size(); ++i)
-        ASSERT_TRUE(evals[i] >= -1e-10);
+        CHECK(evals[i] >= -1e-10);
 }
 
 // ============================================================================
-//  Test: Axial stiffness — constant strain patch test
+//  Axial stiffness: constant strain patch test
 // ============================================================================
 
-void test_axial_stiffness_N2() {
-    // Along x, L=5, EA=200·0.01=2
-    // K(0,0) = K(6,6) = EA/L = 0.4
-    // K(0,6) = -EA/L
+TEST_CASE("N=2 axial stiffness") {
+    // Along x, L=5, EA=200·0.01=2:
+    // K(0,0) = K(6,6) = EA/L = 0.4, K(0,6) = -EA/L
     BeamN2Fixture f(0.0, 0.0, 0.0, 5.0, 0.0, 0.0);
     auto beam = f.make_beam();
     auto K = beam.K();
@@ -341,21 +295,17 @@ void test_axial_stiffness_N2() {
     const double L  = 5.0;
     const double EAL = EA / L;
 
-    ASSERT_NEAR(K(0, 0),  EAL, 1e-10);
-    ASSERT_NEAR(K(6, 6),  EAL, 1e-10);
-    ASSERT_NEAR(K(0, 6), -EAL, 1e-10);
+    CHECK_WITHIN(K(0, 0),  EAL, 1e-10);
+    CHECK_WITHIN(K(6, 6),  EAL, 1e-10);
+    CHECK_WITHIN(K(0, 6), -EAL, 1e-10);
 }
 
-void test_axial_stiffness_N3() {
-    // Straight 3-node beam, L=6, EA=2.
-    // For a 3-node (quadratic) beam along x with equally-spaced nodes,
-    // the axial stiffness block should yield the same total stiffness
-    // as a 2-element assembly of 2-node beams, each of length L/2.
-    //
-    // Standard result (2 GP exact for cubic):
+TEST_CASE("N=3 axial stiffness") {
+    // Straight 3-node beam, L=6, EA=2, equally spaced nodes along x.
+    // With 2 GP (exact for cubics) the axial block is
     //    k_axial = EA/L · [7/3  -8/3   1/3]
-    //                      [-8/3  16/3 -8/3]
-    //                      [1/3  -8/3   7/3]
+    //                     [-8/3  16/3 -8/3]
+    //                     [1/3  -8/3   7/3]
     BeamN3Fixture f(6.0);
     auto beam = f.make_beam();
     auto K = beam.K();
@@ -365,21 +315,21 @@ void test_axial_stiffness_N3() {
     const double EAL = EA / L;
 
     // Axial DOFs are at indices: node0→0, node1→6, node2→12
-    ASSERT_NEAR(K(0, 0),   EAL * 7.0 / 3.0,  1e-8);
-    ASSERT_NEAR(K(0, 6),   EAL * (-8.0 / 3.0), 1e-8);
-    ASSERT_NEAR(K(0, 12),  EAL * 1.0 / 3.0,  1e-8);
-    ASSERT_NEAR(K(6, 6),   EAL * 16.0 / 3.0, 1e-8);
-    ASSERT_NEAR(K(12, 12), EAL * 7.0 / 3.0,  1e-8);
+    CHECK_WITHIN(K(0, 0),   EAL * 7.0 / 3.0,  1e-8);
+    CHECK_WITHIN(K(0, 6),   EAL * (-8.0 / 3.0), 1e-8);
+    CHECK_WITHIN(K(0, 12),  EAL * 1.0 / 3.0,  1e-8);
+    CHECK_WITHIN(K(6, 6),   EAL * 16.0 / 3.0, 1e-8);
+    CHECK_WITHIN(K(12, 12), EAL * 7.0 / 3.0,  1e-8);
 }
 
 // ============================================================================
-//  Test: Rotation invariance of K (trace & Frobenius norm)
+//  Rotation invariance of K (trace and Frobenius norm)
 // ============================================================================
 
-void test_rotation_invariance_N3() {
-    // Same beam, different orientations: trace and norm should match.
-    BeamN3Fixture fx(0.0, 0.0, 0.0,  2.5, 0.0, 0.0,  5.0, 0.0, 0.0);  // along x
-    BeamN3Fixture fy(0.0, 0.0, 0.0,  0.0, 2.5, 0.0,  0.0, 5.0, 0.0);  // along y
+TEST_CASE("N=3 stiffness trace and norm are rotation invariant") {
+    // Same beam along x and along y
+    BeamN3Fixture fx(0.0, 0.0, 0.0,  2.5, 0.0, 0.0,  5.0, 0.0, 0.0);
+    BeamN3Fixture fy(0.0, 0.0, 0.0,  0.0, 2.5, 0.0,  0.0, 5.0, 0.0);
 
     auto beam_x = fx.make_beam();
     auto beam_y = fy.make_beam();
@@ -387,27 +337,27 @@ void test_rotation_invariance_N3() {
     auto K_x = beam_x.K();
     auto K_y = beam_y.K();
 
-    ASSERT_NEAR(K_x.trace(), K_y.trace(), 1e-6);
-    ASSERT_NEAR(K_x.norm(),  K_y.norm(),  1e-6);
+    CHECK_WITHIN(K_x.trace(), K_y.trace(), 1e-6);
+    CHECK_WITHIN(K_x.norm(),  K_y.norm(),  1e-6);
 }
 
 // ============================================================================
-//  Test: Sections access
+//  Section access
 // ============================================================================
 
-void test_sections_N3() {
+TEST_CASE("N=3 section access") {
     BeamN3Fixture f(5.0);
     auto beam = f.make_beam();
 
     // N-1 = 2 Gauss points → 2 sections
-    ASSERT_TRUE(beam.sections().size() == 2);
+    REQUIRE(beam.sections().size() == 2);
 
     // Each section provides a 6×6 constitutive matrix
     auto C = beam.sections()[0].C();
-    ASSERT_TRUE(C.rows() == 6);
-    ASSERT_TRUE(C.cols() == 6);
+    REQUIRE(C.rows() == 6);
+    REQUIRE(C.cols() == 6);
 
-    // C should be diag(EA, EIy, EIz, kyGA, kzGA, GJ)
+    // C = diag(EA, EIy, EIz, kyGA, kzGA, GJ)
     const double EA   = 200.0 * 0.01;
     const double EIy  = 200.0 * 8.33e-6;
     const double EIz  = 200.0 * 8.33e-6;
@@ -415,74 +365,74 @@ void test_sections_N3() {
     const double kzGA = (5.0/6.0) * 80.0 * 0.01;
     const double GJ   = 80.0 * 1.41e-5;
 
-    ASSERT_NEAR(C(0, 0), EA,   1e-10);
-    ASSERT_NEAR(C(1, 1), EIy,  1e-10);
-    ASSERT_NEAR(C(2, 2), EIz,  1e-10);
-    ASSERT_NEAR(C(3, 3), kyGA, 1e-10);
-    ASSERT_NEAR(C(4, 4), kzGA, 1e-10);
-    ASSERT_NEAR(C(5, 5), GJ,   1e-10);
+    CHECK_WITHIN(C(0, 0), EA,   1e-10);
+    CHECK_WITHIN(C(1, 1), EIy,  1e-10);
+    CHECK_WITHIN(C(2, 2), EIz,  1e-10);
+    CHECK_WITHIN(C(3, 3), kyGA, 1e-10);
+    CHECK_WITHIN(C(4, 4), kzGA, 1e-10);
+    CHECK_WITHIN(C(5, 5), GJ,   1e-10);
 
-    // Off-diagonal should be zero
-    ASSERT_NEAR(C(0, 1), 0.0, 1e-10);
+    // Off-diagonal term is zero.
+    CHECK_WITHIN(C(0, 1), 0.0, 1e-10);
 }
 
 // ============================================================================
-//  Test: Shear basis construction
+//  Shear basis construction
 // ============================================================================
 
-void test_shear_basis_N3() {
+TEST_CASE("N=3 shear basis") {
     BeamN3Fixture f(5.0);
     auto beam = f.make_beam();
     const auto& basis = beam.shear_interpolation_basis();
 
     // N-1 = 2 Gauss points → 2-point (linear) shear basis
-    ASSERT_TRUE(basis.size() == 2);
+    REQUIRE(basis.size() == 2);
 
     // Gauss-Legendre 2-point nodes: ±1/√3
     const double gp = 1.0 / std::sqrt(3.0);
-    ASSERT_NEAR(basis.x(0), -gp, 1e-14);
-    ASSERT_NEAR(basis.x(1),  gp, 1e-14);
+    CHECK_WITHIN(basis.x(0), -gp, 1e-14);
+    CHECK_WITHIN(basis.x(1),  gp, 1e-14);
 
-    // Partition of unity: sum of basis functions = 1 at any point
+    // Partition of unity: the basis functions sum to 1 at any point.
     for (double xi : {-1.0, -0.5, 0.0, 0.5, 1.0}) {
         double sum = 0.0;
         for (std::size_t i = 0; i < basis.size(); ++i)
             sum += basis[i](xi);
-        ASSERT_NEAR(sum, 1.0, 1e-14);
+        CHECK_WITHIN(sum, 1.0, 1e-14);
     }
 }
 
 // ============================================================================
-//  Test: Element topology queries
+//  Element topology queries
 // ============================================================================
 
-void test_topology_queries_N3() {
+TEST_CASE("N=3 topology queries") {
     BeamN3Fixture f(5.0);
     auto beam = f.make_beam();
 
-    ASSERT_TRUE(beam.num_nodes() == 3);
-    ASSERT_TRUE(beam.num_integration_points() == 2);
-    ASSERT_TRUE(beam.sieve_id() == 0);
+    CHECK(beam.num_nodes() == 3);
+    CHECK(beam.num_integration_points() == 2);
+    CHECK(beam.sieve_id() == 0);
 }
 
-void test_topology_queries_N4() {
+TEST_CASE("N=4 topology queries") {
     BeamN4Fixture f(5.0);
     auto beam = f.make_beam();
 
-    ASSERT_TRUE(beam.num_nodes() == 4);
-    ASSERT_TRUE(beam.num_integration_points() == 3);
+    CHECK(beam.num_nodes() == 4);
+    CHECK(beam.num_integration_points() == 3);
 }
 
-void test_topology_queries_N2() {
+TEST_CASE("N=2 topology queries") {
     BeamN2Fixture f(0.0, 0.0, 0.0, 5.0, 0.0, 0.0);
     auto beam = f.make_beam();
 
-    ASSERT_TRUE(beam.num_nodes() == 2);
-    ASSERT_TRUE(beam.num_integration_points() == 1);
-    ASSERT_TRUE(beam.sieve_id() == 0);
+    CHECK(beam.num_nodes() == 2);
+    CHECK(beam.num_integration_points() == 1);
+    CHECK(beam.sieve_id() == 0);
 }
 
-void test_quadrature_contract_N2() {
+TEST_CASE("N=2 element rejects a quadrature with the wrong point count") {
     Node<3> n0{0, 0.0, 0.0, 0.0};
     Node<3> n1{1, 5.0, 0.0, 0.0};
     LagrangeElement3D<2> element{
@@ -498,20 +448,14 @@ void test_quadrature_contract_N2() {
     };
     Material<TimoshenkoBeam3D> mat{mat_instance, ElasticUpdate{}};
 
-    bool threw = false;
-    try {
-        [[maybe_unused]] auto beam = TimoshenkoBeamN<2>{&geom, mat};
-    } catch (const std::invalid_argument&) {
-        threw = true;
-    }
-    ASSERT_TRUE(threw);
+    CHECK_THROWS_AS(static_cast<void>(TimoshenkoBeamN<2>{&geom, mat}), std::invalid_argument);
 }
 
 // ============================================================================
-//  Test: Rank check — K should have rank (6N - 6)
+//  Rank: K has rank 6N - 6
 // ============================================================================
 
-void test_K_rank_N3() {
+TEST_CASE("N=3 stiffness rank") {
     BeamN3Fixture f(5.0);
     auto beam = f.make_beam();
     auto K = beam.K();
@@ -519,15 +463,11 @@ void test_K_rank_N3() {
     Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> solver(K);
     auto evals = solver.eigenvalues();
 
-    int n_nonzero = 0;
-    for (int i = 0; i < evals.size(); ++i)
-        if (std::abs(evals[i]) > 1e-8) ++n_nonzero;
-
     // 18 DOFs - 6 rigid body modes = 12 non-zero eigenvalues
-    ASSERT_TRUE(n_nonzero == 12);
+    CHECK(count_nonzero_eigenvalues(evals) == 12);
 }
 
-void test_K_rank_N4() {
+TEST_CASE("N=4 stiffness rank") {
     BeamN4Fixture f(5.0);
     auto beam = f.make_beam();
     auto K = beam.K();
@@ -535,21 +475,16 @@ void test_K_rank_N4() {
     Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> solver(K);
     auto evals = solver.eigenvalues();
 
-    int n_nonzero = 0;
-    for (int i = 0; i < evals.size(); ++i)
-        if (std::abs(evals[i]) > 1e-8) ++n_nonzero;
-
     // 24 DOFs - 6 rigid body modes = 18 non-zero eigenvalues
-    ASSERT_TRUE(n_nonzero == 18);
+    CHECK(count_nonzero_eigenvalues(evals) == 18);
 }
 
 // ============================================================================
-//  Test: Curved beam — quarter-circle arc (N=3)
+//  Curved beam: quarter-circle arc (N=3)
 // ============================================================================
 
-void test_curved_beam_K_symmetry_N3() {
-    // Quarter-circle arc in XY plane, radius R=10
-    // Nodes at angles 0°, 45°, 90°
+TEST_CASE("curved N=3 stiffness is symmetric") {
+    // Quarter-circle arc in the XY plane, radius R=10, nodes at 0°, 45°, 90°
     const double R = 10.0;
     const double pi_4 = std::numbers::pi / 4.0;
 
@@ -561,16 +496,14 @@ void test_curved_beam_K_symmetry_N3() {
     auto beam = f.make_beam();
     auto K = beam.K();
 
-    ASSERT_TRUE(K.rows() == 18 && K.cols() == 18);
+    REQUIRE((K.rows() == 18 && K.cols() == 18));
 
-    // Symmetry
     for (int i = 0; i < 18; ++i)
         for (int j = i + 1; j < 18; ++j)
-            ASSERT_NEAR(K(i, j), K(j, i), 1e-8);
+            CHECK_WITHIN(K(i, j), K(j, i), 1e-8);
 }
 
-void test_curved_beam_rigid_body_modes_N3() {
-    // Quarter-circle: should still have 6 rigid body modes
+TEST_CASE("curved N=3 stiffness has six rigid body modes") {
     const double R = 10.0;
     const double pi_4 = std::numbers::pi / 4.0;
 
@@ -585,18 +518,13 @@ void test_curved_beam_rigid_body_modes_N3() {
     Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> solver(K);
     auto evals = solver.eigenvalues();
 
-    int n_zero = 0;
-    for (int i = 0; i < evals.size(); ++i)
-        if (std::abs(evals[i]) < 1e-8) ++n_zero;
-
-    ASSERT_TRUE(n_zero == 6);
+    CHECK(count_zero_eigenvalues(evals) == 6);
 
     for (int i = 0; i < evals.size(); ++i)
-        ASSERT_TRUE(evals[i] >= -1e-10);
+        CHECK(evals[i] >= -1e-10);
 }
 
-void test_curved_beam_K_positive_semidefinite_N3() {
-    // Half-circle arc
+TEST_CASE("half-circle N=3 stiffness is positive semidefinite") {
     const double R = 5.0;
 
     BeamN3Fixture f(
@@ -610,19 +538,16 @@ void test_curved_beam_K_positive_semidefinite_N3() {
     Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> solver(K);
     auto evals = solver.eigenvalues();
 
-    // All eigenvalues >= 0 (positive semi-definite)
     for (int i = 0; i < evals.size(); ++i)
-        ASSERT_TRUE(evals[i] >= -1e-10);
+        CHECK(evals[i] >= -1e-10);
 }
 
-
 // ============================================================================
-//  Test: Rotation matrix for curved beam
+//  Rotation matrix for a curved beam
 // ============================================================================
 
-void test_rotation_matrix_N3_curved() {
-    // Quarter-circle arc in XY plane
-    // Tangent at center (ξ=0) should point roughly at 45° in XY plane
+TEST_CASE("curved N=3 rotation matrix is orthogonal") {
+    // Quarter-circle arc in the XY plane
     const double R = 10.0;
     const double pi_4 = std::numbers::pi / 4.0;
 
@@ -634,63 +559,8 @@ void test_rotation_matrix_N3_curved() {
     auto beam = f.make_beam();
     auto R_mat = beam.rotation_matrix();
 
-    // R should be orthogonal
     Eigen::Matrix3d product = R_mat * R_mat.transpose();
     for (int i = 0; i < 3; ++i)
         for (int j = 0; j < 3; ++j)
-            ASSERT_NEAR(product(i, j), (i == j) ? 1.0 : 0.0, 1e-12);
-}
-
-
-// ============================================================================
-//  Main
-// ============================================================================
-
-int main() {
-    std::cout << "=== TimoshenkoBeamN Tests ===\n";
-
-    // N=2 equivalence
-    RUN_TEST(test_N2_K_equivalence_with_BeamElement);
-
-    // Symmetry
-    RUN_TEST(test_K_symmetry_N2);
-    RUN_TEST(test_K_symmetry_N3);
-    RUN_TEST(test_K_symmetry_N4);
-
-    // Rigid body modes
-    RUN_TEST(test_rigid_body_modes_N2);
-    RUN_TEST(test_rigid_body_modes_N3);
-    RUN_TEST(test_rigid_body_modes_N4);
-
-    // Axial stiffness
-    RUN_TEST(test_axial_stiffness_N2);
-    RUN_TEST(test_axial_stiffness_N3);
-
-    // Rotation invariance
-    RUN_TEST(test_rotation_invariance_N3);
-
-    // Section access
-    RUN_TEST(test_sections_N3);
-
-    // Shear basis
-    RUN_TEST(test_shear_basis_N3);
-
-    // Topology
-    RUN_TEST(test_topology_queries_N2);
-    RUN_TEST(test_topology_queries_N3);
-    RUN_TEST(test_topology_queries_N4);
-    RUN_TEST(test_quadrature_contract_N2);
-
-    // Rank
-    RUN_TEST(test_K_rank_N3);
-    RUN_TEST(test_K_rank_N4);
-
-    // Curved beam
-    RUN_TEST(test_curved_beam_K_symmetry_N3);
-    RUN_TEST(test_curved_beam_rigid_body_modes_N3);
-    RUN_TEST(test_curved_beam_K_positive_semidefinite_N3);
-    RUN_TEST(test_rotation_matrix_N3_curved);
-
-    std::cout << "\n=== " << g_pass << " PASSED, " << g_fail << " FAILED ===\n";
-    return g_fail == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+            CHECK_WITHIN(product(i, j), (i == j) ? 1.0 : 0.0, 1e-12);
 }
