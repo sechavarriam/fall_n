@@ -6,7 +6,6 @@ on:
   push:
     branches:
       - main
-      - master
 
 jobs:
   windows-msys2:
@@ -37,15 +36,6 @@ jobs:
             mingw-w64-ucrt-x86_64-vtk
             mingw-w64-ucrt-x86_64-tbb
             mingw-w64-ucrt-x86_64-petsc
-            mingw-w64-ucrt-x86_64-texlive-core
-            mingw-w64-ucrt-x86_64-texlive-latex-recommended
-            mingw-w64-ucrt-x86_64-texlive-latex-extra
-            mingw-w64-ucrt-x86_64-texlive-pictures
-            mingw-w64-ucrt-x86_64-texlive-science
-            mingw-w64-ucrt-x86_64-texlive-fonts-recommended
-            mingw-w64-ucrt-x86_64-texlive-plain-generic
-            mingw-w64-ucrt-x86_64-texlive-extra-utils
-            mingw-w64-ucrt-x86_64-texlive-lang-english
 
       - name: Ensure Microsoft MPI runtime
         shell: powershell
@@ -248,12 +238,4 @@ jobs:
           }
           if (-not (Test-Path -LiteralPath .\data\output\cyclic_validation\opensees_material_reference_concrete01_ci_dry_run\reference_manifest.json -PathType Leaf)) {
             throw "OpenSeesPy Concrete01 material dry-run contract did not produce reference_manifest.json."
-          }
-
-      - name: Compile documentation
-        working-directory: doc
-        run: |
-          latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex || {
-            pdflatex -interaction=nonstopmode -halt-on-error main.tex
-            pdflatex -interaction=nonstopmode -halt-on-error main.tex
           }
