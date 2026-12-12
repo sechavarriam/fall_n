@@ -1797,11 +1797,14 @@ public:
 
     ~NonlinearAnalysis() = default;
 
-    // Non-copyable (owns PETSc objects)
+    // Neither copyable nor movable.  setup() hands SNES the address of ctx_
+    // as the context of FormResidual/FormJacobian, and ctx_ points at the
+    // hook members of this object.  A moved analysis would leave SNES with
+    // the address of the source.  Build it in place from the model.
     NonlinearAnalysis(const NonlinearAnalysis&)            = delete;
     NonlinearAnalysis& operator=(const NonlinearAnalysis&) = delete;
-    NonlinearAnalysis(NonlinearAnalysis&&)                 = default;
-    NonlinearAnalysis& operator=(NonlinearAnalysis&&)      = default;
+    NonlinearAnalysis(NonlinearAnalysis&&)                 = delete;
+    NonlinearAnalysis& operator=(NonlinearAnalysis&&)      = delete;
 };
 
 

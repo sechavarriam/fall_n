@@ -1327,10 +1327,14 @@ public:
 
     ~DynamicAnalysis() = default;
 
+    // Neither copyable nor movable.  setup() registers &ctx_ (which holds
+    // `this`) as the context of the TS I2Function, I2Jacobian and monitor,
+    // and set_boundary_conditions() stores lambdas that capture `this`.
+    // Build the analysis in place from the model.
     DynamicAnalysis(const DynamicAnalysis&)            = delete;
     DynamicAnalysis& operator=(const DynamicAnalysis&) = delete;
-    DynamicAnalysis(DynamicAnalysis&&)                 = default;
-    DynamicAnalysis& operator=(DynamicAnalysis&&)      = default;
+    DynamicAnalysis(DynamicAnalysis&&)                 = delete;
+    DynamicAnalysis& operator=(DynamicAnalysis&&)      = delete;
 };
 
 

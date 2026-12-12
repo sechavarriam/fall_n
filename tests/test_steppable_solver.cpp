@@ -7,6 +7,7 @@
 #include <cstring>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <vector>
 #include <array>
 
@@ -75,6 +76,27 @@ using BeamSRLin     = fall_n::LinearAnalysis<TimoshenkoBeam3D, beam::SmallRotati
 using BeamCRNLA     = fall_n::NonlinearAnalysis<TimoshenkoBeam3D, beam::Corotational, 6, BeamCRPolicy>;
 using ShellSRLin    = fall_n::LinearAnalysis<MindlinReissnerShell3D, shell::SmallRotation, 6, ShellSRPolicy>;
 using ShellCRNLA    = fall_n::NonlinearAnalysis<MindlinReissnerShell3D, shell::Corotational, 6, ShellCRPolicy>;
+
+// The analyses hand PETSc pointers into themselves as callback contexts
+// (SNES function/Jacobian, TS I2Function/I2Jacobian/monitor), so they are
+// built in place and can be neither copied nor moved.
+template <typename AnalysisT>
+inline constexpr bool pinned_analysis_v =
+    !std::is_copy_constructible_v<AnalysisT>
+    && !std::is_copy_assignable_v<AnalysisT>
+    && !std::is_move_constructible_v<AnalysisT>
+    && !std::is_move_assignable_v<AnalysisT>;
+
+static_assert(pinned_analysis_v<LinA>);
+static_assert(pinned_analysis_v<NLA>);
+static_assert(pinned_analysis_v<NLA_TL>);
+static_assert(pinned_analysis_v<NLA_UL>);
+static_assert(pinned_analysis_v<DynA>);
+static_assert(pinned_analysis_v<DynTL>);
+static_assert(pinned_analysis_v<BeamSRLin>);
+static_assert(pinned_analysis_v<BeamCRNLA>);
+static_assert(pinned_analysis_v<ShellSRLin>);
+static_assert(pinned_analysis_v<ShellCRNLA>);
 static constexpr auto representative_family_formulation_analysis_route_audit_table =
     fall_n::canonical_representative_family_formulation_analysis_route_audit_table_v;
 static constexpr auto representative_model_solver_slice_audit_table =

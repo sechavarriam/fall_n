@@ -178,6 +178,14 @@ public:
     LinearAnalysis() = delete;
 
     ~LinearAnalysis() = default;
+
+    // Built in place from the model, like NonlinearAnalysis and
+    // DynamicAnalysis.  No PETSc context points into this object today; the
+    // deleted operations keep the three analyses on one ownership contract.
+    LinearAnalysis(const LinearAnalysis&)            = delete;
+    LinearAnalysis& operator=(const LinearAnalysis&) = delete;
+    LinearAnalysis(LinearAnalysis&&)                 = delete;
+    LinearAnalysis& operator=(LinearAnalysis&&)      = delete;
 };
 
 } // namespace fall_n

@@ -60,6 +60,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -173,6 +174,13 @@ class BasicNonlinearSubModelEvolver {
     bool model_ready_{false};
 
     //  PETSc solver objects (persist across steps) 
+    //
+    //  SNES keeps the raw pointer it received in setup_snes() as the context
+    //  of FormResidual/FormJacobian.  The evolver is a value type (it lives in
+    //  std::vector and std::variant and is moved there), so the Context sits
+    //  on the heap: a move hands over the unique_ptr and the address SNES
+    //  holds stays valid.  The move operations then re-point the fields that
+    //  refer back into the evolver (penalty_couplings).
     struct Context {
         MixedModel* model;
         Vec         f_ext;
@@ -180,7 +188,7 @@ class BasicNonlinearSubModelEvolver {
         double alpha_penalty{0.0};
         PenaltyCouplingLaw penalty_coupling_law{};
     };
-    Context ctx_{};
+    std::unique_ptr<Context> ctx_{};
 
     SNES snes_{nullptr};
     Vec  U_{nullptr};            ///< global free-DOF displacement (NOT reset)
@@ -285,6 +293,8 @@ class BasicNonlinearSubModelEvolver {
                                         MultiElementPolicy>;
     using LocalEnergyEngine =
         RegularizedNewtonContinuation<NLAnalysisEnergyBackend<LocalNL>>;
+    static_assert(!std::is_move_constructible_v<LocalNL>,
+        "NonlinearAnalysis is pinned to its address; keep it behind unique_ptr");
     LocalSolveEngine local_solve_engine_{LocalSolveEngine::Snes};
     std::unique_ptr<LocalNL> engine_nl_{};
     std::unique_ptr<LocalEnergyEngine> engine_lm_{};
@@ -1155,11 +1165,16 @@ public:
         , concrete_factory_{std::move(o.concrete_factory_)}
         , rebar_factory_{std::move(o.rebar_factory_)}
         , model_{std::move(o.model_)}, model_ready_{o.model_ready_}
+        , ctx_{std::move(o.ctx_)}
         , snes_{std::exchange(o.snes_, nullptr)}
         , U_{std::exchange(o.U_, nullptr)}
         , R_{std::exchange(o.R_, nullptr)}
         , f_ext_{std::exchange(o.f_ext_, nullptr)}
         , J_{std::exchange(o.J_, nullptr)}
+        , U_work_{std::exchange(o.U_work_, nullptr)}
+        , imp_work_{std::exchange(o.imp_work_, nullptr)}
+        , U_checkpoint_{std::exchange(o.U_checkpoint_, nullptr)}
+        , imp_checkpoint_{std::exchange(o.imp_checkpoint_, nullptr)}
         , output_writer_{std::move(o.output_writer_)}
         , vtk_interval_{o.vtk_interval_}
         , step_count_{o.step_count_}
@@ -1222,9 +1237,11 @@ public:
         if (!condensed_workspace_) {
             condensed_workspace_ = std::make_unique<CondensationWorkspace>();
         }
-        ctx_ = {model_.get(), f_ext_,
-                &penalty_couplings_, alpha_penalty_,
-                penalty_coupling_law_};
+        //  SNES still holds ctx_.get(): only the pointer back into this
+        //  object changes.  The model, f_ext and penalty values stay as
+        //  setup_snes() left them, so a moved evolver solves like an
+        //  unmoved one.
+        repoint_snes_context_();
         //  The EnergyLM engine's hooks capture `this`; never move it across
         //  instances — it is rebuilt lazily on the destination.
         o.reset_local_engine_();
@@ -1243,11 +1260,19 @@ public:
             rebar_factory_    = std::move(o.rebar_factory_);
             model_      = std::move(o.model_);
             model_ready_ = o.model_ready_;
+            //  Our SNES is gone (destroy_petsc_objects above), so the old
+            //  Context can go with it; take the source's together with the
+            //  SNES that points at it.
+            ctx_   = std::move(o.ctx_);
             snes_  = std::exchange(o.snes_, nullptr);
             U_     = std::exchange(o.U_, nullptr);
             R_     = std::exchange(o.R_, nullptr);
             f_ext_ = std::exchange(o.f_ext_, nullptr);
             J_     = std::exchange(o.J_, nullptr);
+            U_work_         = std::exchange(o.U_work_, nullptr);
+            imp_work_       = std::exchange(o.imp_work_, nullptr);
+            U_checkpoint_   = std::exchange(o.U_checkpoint_, nullptr);
+            imp_checkpoint_ = std::exchange(o.imp_checkpoint_, nullptr);
             output_writer_ = std::move(o.output_writer_);
             vtk_interval_ = o.vtk_interval_;
             step_count_    = o.step_count_;
@@ -1312,9 +1337,7 @@ public:
             local_solve_engine_      = o.local_solve_engine_;
             //  The source's engine captured the source `this`: drop it.
             o.reset_local_engine_();
-            ctx_ = {model_.get(), f_ext_,
-                    &penalty_couplings_, alpha_penalty_,
-                    penalty_coupling_law_};
+            repoint_snes_context_();
         }
         return *this;
     }
@@ -1946,6 +1969,15 @@ private:
         if (snes_)  { SNESDestroy(&snes_); snes_  = nullptr; }
     }
 
+    //  After a move: the heap Context (and the SNES that points at it) came
+    //  along, but its pointer to the rebar couplings still names the member
+    //  of the source object.
+    void repoint_snes_context_() noexcept {
+        if (ctx_) {
+            ctx_->penalty_couplings = &penalty_couplings_;
+        }
+    }
+
 
     //  Write BC values into imposed_solution 
 
@@ -2083,13 +2115,16 @@ private:
         VecSet(U_, 0.0);
         VecSet(f_ext_, 0.0);
 
-        ctx_ = {model_.get(), f_ext_,
-                &penalty_couplings_, alpha_penalty_,
-                penalty_coupling_law_};
+        if (!ctx_) {
+            ctx_ = std::make_unique<Context>();
+        }
+        *ctx_ = Context{model_.get(), f_ext_,
+                        &penalty_couplings_, alpha_penalty_,
+                        penalty_coupling_law_};
 
         SNESCreate(PETSC_COMM_SELF, &snes_);
-        SNESSetFunction(snes_, R_, FormResidual, &ctx_);
-        SNESSetJacobian(snes_, J_, J_, FormJacobian, &ctx_);
+        SNESSetFunction(snes_, R_, FormResidual, ctx_.get());
+        SNESSetJacobian(snes_, J_, J_, FormJacobian, ctx_.get());
         SNESSetFromOptions(snes_);
 
         // Configuración LOCAL del solver (tras SNESSetFromOptions, para que
@@ -2692,6 +2727,15 @@ static_assert(LocalModelAdapter<UpdatedLagrangianNonlinearSubModelEvolver>,
     "UpdatedLagrangianNonlinearSubModelEvolver must satisfy the LocalModelAdapter concept");
 static_assert(LocalModelAdapter<CorotationalNonlinearSubModelEvolver>,
     "CorotationalNonlinearSubModelEvolver must satisfy the LocalModelAdapter concept");
+
+//  Value semantics: the evolvers live in std::vector and std::variant, whose
+//  growth relocates them.  The SNES context sits behind ctx_ (unique_ptr), so
+//  relocation is safe; nothrow keeps std::vector on the move path.
+static_assert(std::is_nothrow_move_constructible_v<NonlinearSubModelEvolver>
+              && std::is_nothrow_move_assignable_v<NonlinearSubModelEvolver>,
+    "NonlinearSubModelEvolver must stay nothrow-movable");
+static_assert(!std::is_copy_constructible_v<NonlinearSubModelEvolver>,
+    "NonlinearSubModelEvolver owns PETSc objects and must not be copied");
 
 
 } // namespace fall_n

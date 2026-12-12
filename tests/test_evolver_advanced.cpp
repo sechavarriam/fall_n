@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <utility>
+#include <vector>
 
 #include <Eigen/Dense>
 #include <petsc.h>
@@ -1075,4 +1077,143 @@ TEST_CASE_FIXTURE(QuietSolvers, "condensed operator reuses the symbolic pattern"
     CHECK((first.tangent - second.tangent).norm()
               / std::max({1.0, first.tangent.norm(), second.tangent.norm()})
           < 1.0e-14);
+}
+
+namespace {
+
+// Reinforced prism with interior rebar nodes.  The persistent-SNES residual
+// and Jacobian then read Context::penalty_couplings: a context left at the
+// address of a moved-from evolver sees an empty coupling list, the interior
+// truss nodes lose all transverse stiffness and the subsequent solve fails,
+// whether or not the freed memory has been reused.
+constexpr double kMoveW = 0.30;
+constexpr double kMoveH = 0.40;
+
+void build_reinforced_site(MultiscaleCoordinator& coord)
+{
+    coord.add_critical_element(make_ek(
+        0, Eigen::Vector3d{5.0e-5, 0.0, 0.0}, Eigen::Vector3d::Zero()));
+    SubModelSpec spec{kMoveW, kMoveH, 2, 2, 4};
+    spec.rebar_bars = {
+        {-kMoveW / 2 + 0.04, -kMoveH / 2 + 0.04, 3.14e-4},
+        { kMoveW / 2 - 0.04, -kMoveH / 2 + 0.04, 3.14e-4},
+        {-kMoveW / 2 + 0.04,  kMoveH / 2 - 0.04, 3.14e-4},
+        { kMoveW / 2 - 0.04,  kMoveH / 2 - 0.04, 3.14e-4},
+    };
+    coord.build_sub_models(spec);
+}
+
+void configure_reinforced(NonlinearSubModelEvolver& ev)
+{
+    ev.set_rebar_material(200000.0, 420.0, 0.01);
+    ev.set_regularization_policy(RegularizationPolicyKind::None, 0.0);
+}
+
+// Subsequent macro step in the elastic range (cracking starts near 1e-4).
+[[nodiscard]] SubModelSolverResult solve_axial_step(
+    NonlinearSubModelEvolver& ev,
+    MultiscaleCoordinator& coord,
+    double axial_u,
+    double time)
+{
+    SectionKinematics kin_B = coord.sub_models()[0].kin_B;
+    kin_B.u_local[0] = axial_u;
+    ev.update_kinematics(coord.sub_models()[0].kin_A, kin_B);
+    return ev.solve_step(time);
+}
+
+void check_same_response(NonlinearSubModelEvolver& moved,
+                         const SubModelSolverResult& r_moved,
+                         NonlinearSubModelEvolver& twin,
+                         const SubModelSolverResult& r_twin)
+{
+    // the unmoved twin converges
+    REQUIRE(r_twin.converged);
+    // the relocated evolver converges too
+    REQUIRE(r_moved.converged);
+    // same Newton path
+    CHECK(r_moved.snes_iterations == r_twin.snes_iterations);
+    // same averaged stress
+    CHECK(relative_norm(r_moved.avg_stress, r_twin.avg_stress) < 1.0e-12);
+    // same section forces
+    CHECK(relative_norm(moved.compute_volume_average_forces(kMoveW, kMoveH),
+                        twin.compute_volume_average_forces(kMoveW, kMoveH))
+          < 1.0e-12);
+}
+
+}  // namespace
+
+TEST_CASE_FIXTURE(QuietSolvers, "evolver relocated by vector growth after its first solve keeps solving")
+{
+    MultiscaleCoordinator coord_twin;
+    MultiscaleCoordinator coord_moved;
+    MultiscaleCoordinator coord_filler;
+    build_reinforced_site(coord_twin);
+    build_reinforced_site(coord_moved);
+    build_reinforced_site(coord_filler);
+
+    NonlinearSubModelEvolver twin(coord_twin.sub_models()[0], 30.0, ".", 9999);
+    configure_reinforced(twin);
+
+    std::vector<NonlinearSubModelEvolver> pool;
+    pool.reserve(1);
+    pool.emplace_back(coord_moved.sub_models()[0], 30.0, ".", 9999);
+    configure_reinforced(pool.front());
+
+    // both first solves converge
+    REQUIRE(twin.solve_step(0.0).converged);
+    REQUIRE(pool.front().solve_step(0.0).converged);
+
+    // Growing past the reserved capacity move-constructs the solved evolver
+    // into new storage and destroys the old element, SNES context included.
+    const auto capacity_before = pool.capacity();
+    pool.emplace_back(coord_filler.sub_models()[0], 30.0, ".", 9999);
+    // the vector reallocated
+    REQUIRE(pool.capacity() > capacity_before);
+
+    const auto r_twin = solve_axial_step(twin, coord_twin, 8.0e-5, 0.01);
+    const auto r_moved =
+        solve_axial_step(pool.front(), coord_moved, 8.0e-5, 0.01);
+    check_same_response(pool.front(), r_moved, twin, r_twin);
+}
+
+TEST_CASE_FIXTURE(QuietSolvers, "move-constructed and move-assigned evolvers solve like an unmoved twin")
+{
+    MultiscaleCoordinator coord_twin;
+    MultiscaleCoordinator coord_moved;
+    MultiscaleCoordinator coord_spare;
+    build_reinforced_site(coord_twin);
+    build_reinforced_site(coord_moved);
+    build_reinforced_site(coord_spare);
+
+    NonlinearSubModelEvolver twin(coord_twin.sub_models()[0], 30.0, ".", 9999);
+    configure_reinforced(twin);
+    NonlinearSubModelEvolver source(
+        coord_moved.sub_models()[0], 30.0, ".", 9999);
+    configure_reinforced(source);
+
+    // both first solves converge
+    REQUIRE(twin.solve_step(0.0).converged);
+    REQUIRE(source.solve_step(0.0).converged);
+
+    // The source stays alive, so a context left at its address would still
+    // be readable; its coupling list, however, has been moved out.
+    NonlinearSubModelEvolver moved{std::move(source)};
+    const auto r_twin_1 = solve_axial_step(twin, coord_twin, 8.0e-5, 0.01);
+    const auto r_moved_1 =
+        solve_axial_step(moved, coord_moved, 8.0e-5, 0.01);
+    check_same_response(moved, r_moved_1, twin, r_twin_1);
+
+    // Move assignment over an evolver that owns a live SNES of its own.
+    NonlinearSubModelEvolver target(
+        coord_spare.sub_models()[0], 30.0, ".", 9999);
+    configure_reinforced(target);
+    // the overwritten evolver had solved before
+    REQUIRE(target.solve_step(0.0).converged);
+    target = std::move(moved);
+
+    const auto r_twin_2 = solve_axial_step(twin, coord_twin, 6.5e-5, 0.02);
+    const auto r_target_2 =
+        solve_axial_step(target, coord_moved, 6.5e-5, 0.02);
+    check_same_response(target, r_target_2, twin, r_twin_2);
 }
