@@ -47,7 +47,11 @@ address.
 
 ## Age of the history
 
-The first commit is dated 16 August 2022. Commits per year, by author date:
+The first commit is dated 16 August 2022. GitHub registered the original
+repository on 16 August 2022 at 17:08:21 UTC, one second before the author date of that
+commit. The original repository is kept, private, as the author's archive.
+
+Commits per year, by author date:
 
 | Year | Before the rewrite | After |
 |---|---|---|
