@@ -1,32 +1,23 @@
-// =============================================================================
-//  test_tao_energy_continuation.cpp   (LIBS CORE)
+// Tests that TaoEnergyContinuation minimises the incremental potential instead of seeking a residual zero.
 //
-//  TaoEnergyContinuation minimises the incremental potential instead of hunting a
-//  residual zero.  Two checks:
-//    A. Quadratic SPD  Pi = 1/2 uT A u - bT u  ->  TAO lands on A^-1 b.
-//    B. Double well    Pi = (u^2-1)^2          ->  from u0=0.1 TAO descends to a
-//       MINIMISER (|u|=1) and never stops at the maximum u=0, even though u=0 is
-//       a residual zero (R = 4u(u^2-1) = 0 there).  This is the whole point of an
-//       energy-driven step over a residual-driven one at a softening reversal.
-// =============================================================================
+//   Quadratic SPD  Pi = 1/2 uT A u - bT u  ->  TAO lands on A^-1 b.
+//   Double well    Pi = (u^2-1)^2          ->  from u0 = 0.1 TAO descends to a
+//   minimiser (|u| = 1) and never stops at the maximum u = 0, even though u = 0
+//   is a residual zero (R = 4u(u^2-1) = 0 there). This is what an energy-driven
+//   step gains over a residual-driven one at a softening reversal.
 
 #include "src/analysis/TaoEnergyContinuation.hh"
 #include "src/petsc/PetscRaii.hh"
 
 #include <petsc.h>
 
+#include "doctest.h"
+
 #include <cmath>
-#include <cstdio>
 
 using fall_n::TaoEnergyContinuation;
 
 namespace {
-
-int g_failed = 0;
-void check(bool ok, const char* what) {
-    std::printf("  [%s] %s\n", ok ? " ok " : "FAIL", what);
-    if (!ok) ++g_failed;
-}
 
 double get1(Vec v) {
     const PetscScalar* a = nullptr;
@@ -122,46 +113,35 @@ struct DoubleWellBackend {
 
 }  // namespace
 
-int main(int argc, char** argv) {
-    PetscInitialize(&argc, &argv, nullptr, nullptr);
+TEST_CASE("quadratic SPD potential is minimised at A^-1 b") {
+    TaoEnergyContinuation<QuadraticBackend> solver(QuadraticBackend{});
+    const auto r = solver.advance_to(0.0);
+    const PetscScalar* a = nullptr;
+    VecGetArrayRead(solver.solution(), &a);
+    const double u0 = PetscRealPart(a[0]), u1 = PetscRealPart(a[1]);
+    VecRestoreArrayRead(solver.solution(), &a);
 
-    // --- A. Quadratic SPD -> A^-1 b = (1,1) ---------------------------------
-    {
-        TaoEnergyContinuation<QuadraticBackend> solver(QuadraticBackend{});
-        const auto r = solver.advance_to(0.0);
-        const PetscScalar* a = nullptr;
-        VecGetArrayRead(solver.solution(), &a);
-        const double u0 = PetscRealPart(a[0]), u1 = PetscRealPart(a[1]);
-        VecRestoreArrayRead(solver.solution(), &a);
-        std::printf("A  quadratic   u=(%.6f, %.6f)  |R|=%.3e  conv=%d\n",
-                    u0, u1, r.residual, r.converged);
-        check(std::abs(u0 - 1.0) < 1.0e-5 && std::abs(u1 - 1.0) < 1.0e-5,
-              "A: TAO minimises to A^-1 b = (1,1)");
-        check(r.converged, "A: converged on the residual floor");
-    }
+    // A^-1 b = (1, 1)
+    CHECK(std::abs(u0 - 1.0) < 1.0e-5);
+    CHECK(std::abs(u1 - 1.0) < 1.0e-5);
+    // Converged on the residual floor
+    CHECK(r.converged);
+}
 
-    // --- B. Double well from 0.1 -> minimiser, never the maximum ------------
-    {
-        TaoEnergyContinuation<DoubleWellBackend> solver(DoubleWellBackend{});
-        Vec s = nullptr;
-        VecCreateSeq(PETSC_COMM_SELF, 1, &s);
-        set1(s, 0.1);
-        solver.set_initial_guess(s);
-        VecDestroy(&s);
+TEST_CASE("double well from 0.1 reaches a minimiser and not the maximum") {
+    TaoEnergyContinuation<DoubleWellBackend> solver(DoubleWellBackend{});
+    Vec s = nullptr;
+    VecCreateSeq(PETSC_COMM_SELF, 1, &s);
+    set1(s, 0.1);
+    solver.set_initial_guess(s);
+    VecDestroy(&s);
 
-        const auto r = solver.advance_to(0.0);
-        const double u = get1(solver.solution());
-        std::printf("B  double-well u=%.6f  |R|=%.3e  conv=%d\n",
-                    u, r.residual, r.converged);
-        check(std::abs(std::abs(u) - 1.0) < 1.0e-4,
-              "B: TAO descends to a well minimiser |u|=1");
-        check(std::abs(u) > 0.5,
-              "B: TAO does NOT stall at the maximum u=0 (a residual zero)");
-    }
+    const auto r = solver.advance_to(0.0);
+    const double u = get1(solver.solution());
+    INFO("u = " << u << ", |R| = " << r.residual << ", converged = " << r.converged);
 
-    std::printf("%s (%d failure%s)\n", g_failed ? "TEST FAILED" : "TEST PASSED",
-                g_failed, g_failed == 1 ? "" : "s");
-
-    PetscFinalize();
-    return g_failed;
+    // A well minimiser |u| = 1
+    CHECK(std::abs(std::abs(u) - 1.0) < 1.0e-4);
+    // Not stalled at the maximum u = 0, a residual zero
+    CHECK(std::abs(u) > 0.5);
 }
