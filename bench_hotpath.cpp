@@ -90,7 +90,6 @@ int main(int argc, char** argv)
 
     // ── (1) dH_dx alone ────────────────────────────────────────────────────
     double sink = 0.0;
-    const auto xi0 = geo.reference_integration_point(0);
     const double t_dh = time_it(reps, [&] {
         for (std::size_t gp = 0; gp < ngp; ++gp) {
             const auto xi = geo.reference_integration_point(gp);
