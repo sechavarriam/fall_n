@@ -1,31 +1,15 @@
-// =============================================================================
-//  test_kinematic_policy.cpp — Tests for KinematicPolicy (Phase 2)
-// =============================================================================
+// Tests the kinematic policies (SmallStrain, TotalLagrangian, Corotational) through their
+// gradient-based (_from_gradients) API, which depends only on Eigen, plus the compile-time
+// formulation, family and analysis-route audit tables.
 //
-//  All tests use the gradient-based (_from_gradients) API of each policy,
-//  which depends only on Eigen — no PETSc or ElementGeometry required.
-//
-//  Testing strategy:
-//    1. Compile-time trait verification
-//    2. SmallStrain B matrix structure for 1D / 2D / 3D
-//    3. SmallStrain evaluate consistency
-//    4. TotalLagrangian deformation gradient computation
-//    5. TotalLagrangian B_NL(F=I) == SmallStrain B  (reduction test)
-//    6. TotalLagrangian B_NL numerical derivative verification
-//    7. TotalLagrangian evaluate consistency (B_NL·u == E_eng_voigt)
-//    8. Geometric stiffness symmetry and structure
-//    9. stress_voigt_to_matrix round-trip for all dims
-//   10. GPKinematics struct integrity
-//   11. CompatibleFormulation concept check
-//   12. Manufactured-solution patch test (uniform strain)
-//
-// =============================================================================
+// The random displacements come from one seeded generator shared by the test cases, so the
+// values each case sees depend on running the cases in file order (the doctest default).
 
-#include <cassert>
 #include <cmath>
 #include <cstddef>
-#include <iostream>
 #include <random>
+
+#include "doctest.h"
 
 #include "src/analysis/AnalysisRouteAudit.hh"
 #include "src/continuum/Continuum.hh"
@@ -42,13 +26,6 @@ constexpr bool approx(double a, double b, double tol = 1e-10) {
     return std::abs(a - b) <= tol;
 }
 
-int passed = 0, failed = 0;
-
-void report(const char* name, bool ok) {
-    if (ok) { ++passed; std::cout << "  PASS  " << name << "\n"; }
-    else    { ++failed; std::cout << "  FAIL  " << name << "\n"; }
-}
-
 // Random number generator for manufactured tests
 std::mt19937 rng{42};
 std::uniform_real_distribution<double> dist{-0.05, 0.05};  // small displacements
@@ -58,10 +35,10 @@ double rand_small() { return dist(rng); }
 
 
 // =============================================================================
-//  1. Compile-time trait verification
+//  Compile-time trait verification
 // =============================================================================
 
-void test_policy_traits() {
+TEST_CASE("policy traits and audit tables") {
     // SmallStrain
     static_assert(SmallStrain::is_geometrically_linear);
     static_assert(!SmallStrain::needs_geometric_stiffness);
@@ -273,20 +250,21 @@ void test_policy_traits() {
                   DiscreteKinematicCarrierKind::unavailable);
     static_assert(!beam_tl_discrete.family_formulation_scope.has_runtime_path);
 
-    report("policy_traits_SmallStrain", true);
-    report("policy_traits_TotalLagrangian", true);
-    report("policy_traits_audit_status", true);
-    report("policy_traits_family_audit_table_helpers", true);
-    report("policy_traits_analysis_route_audit_helpers", true);
-    report("policy_traits_discrete_variational_semantics", true);
+    // One runtime marker per group of static_asserts above.
+    CHECK(true);  // SmallStrain
+    CHECK(true);  // TotalLagrangian
+    CHECK(true);  // audit status
+    CHECK(true);  // family audit table helpers
+    CHECK(true);  // analysis route audit helpers
+    CHECK(true);  // discrete variational semantics
 }
 
 
 // =============================================================================
-//  2. SmallStrain B matrix structure
+//  SmallStrain B matrix structure
 // =============================================================================
 
-void test_small_strain_B_1D() {
+TEST_CASE("SmallStrain B matrix in 1D") {
     // 2-node bar element:  N₁ = (1-ξ)/2,  N₂ = (1+ξ)/2
     // For a unit bar: dN₁/dx = -1/L,  dN₂/dx = 1/L,  L=2
     Eigen::Matrix<double, Eigen::Dynamic, 1> grad(2, 1);
@@ -295,13 +273,13 @@ void test_small_strain_B_1D() {
 
     auto B = SmallStrain::compute_B_from_gradients<1>(grad, 1);
 
-    report("SS_B_1D_size", B.rows() == 1 && B.cols() == 2);
-    report("SS_B_1D_values", approx(B(0,0), -0.5) && approx(B(0,1), 0.5));
+    REQUIRE((B.rows() == 1 && B.cols() == 2));
+    CHECK((approx(B(0,0), -0.5) && approx(B(0,1), 0.5)));
 }
 
-void test_small_strain_B_2D() {
+TEST_CASE("SmallStrain B matrix in 2D") {
     // 3-node triangular element (constant strain triangle)
-    // Assume gradients in a unit right triangle:
+    // Gradients in a unit right triangle:
     //  dN₁/dx₁ = -1,  dN₁/dx₂ = -1
     //  dN₂/dx₁ =  1,  dN₂/dx₂ =  0
     //  dN₃/dx₁ =  0,  dN₃/dx₂ =  1
@@ -313,23 +291,23 @@ void test_small_strain_B_2D() {
     auto B = SmallStrain::compute_B_from_gradients<2>(grad, 2);
 
     // B should be 3×6:  Voigt {ε₁₁, ε₂₂, γ₁₂}
-    report("SS_B_2D_size", B.rows() == 3 && B.cols() == 6);
+    REQUIRE((B.rows() == 3 && B.cols() == 6));
 
     // Row 0 (ε₁₁): B(0, 2I) = dN_I/dx₁
-    report("SS_B_2D_eps11", approx(B(0,0), -1.0) && approx(B(0,2), 1.0)
-                         && approx(B(0,4),  0.0));
+    CHECK((approx(B(0,0), -1.0) && approx(B(0,2), 1.0)
+        && approx(B(0,4),  0.0)));
 
     // Row 1 (ε₂₂): B(1, 2I+1) = dN_I/dx₂
-    report("SS_B_2D_eps22", approx(B(1,1), -1.0) && approx(B(1,3), 0.0)
-                         && approx(B(1,5),  1.0));
+    CHECK((approx(B(1,1), -1.0) && approx(B(1,3), 0.0)
+        && approx(B(1,5),  1.0)));
 
     // Row 2 (γ₁₂): B(2, 2I) = dN_I/dx₂,  B(2, 2I+1) = dN_I/dx₁
-    report("SS_B_2D_gamma12", approx(B(2,0), -1.0) && approx(B(2,1), -1.0)
-                           && approx(B(2,2),  0.0) && approx(B(2,3),  1.0)
-                           && approx(B(2,4),  1.0) && approx(B(2,5),  0.0));
+    CHECK((approx(B(2,0), -1.0) && approx(B(2,1), -1.0)
+        && approx(B(2,2),  0.0) && approx(B(2,3),  1.0)
+        && approx(B(2,4),  1.0) && approx(B(2,5),  0.0)));
 }
 
-void test_small_strain_B_3D() {
+TEST_CASE("SmallStrain B matrix in 3D") {
     // 4-node tetrahedral element
     Eigen::Matrix<double, Eigen::Dynamic, 3> grad(4, 3);
     grad << -1.0, -1.0, -1.0,   // Node 1
@@ -340,21 +318,21 @@ void test_small_strain_B_3D() {
     auto B = SmallStrain::compute_B_from_gradients<3>(grad, 3);
 
     // B should be 6×12
-    report("SS_B_3D_size", B.rows() == 6 && B.cols() == 12);
+    REQUIRE((B.rows() == 6 && B.cols() == 12));
 
     // Spot-check node 2 (I=1):  k = 1*3 = 3
     // Row 0 (ε₁₁): B(0, 3) = dN₂/dx₁ = 1.0
-    report("SS_B_3D_node2_eps11", approx(B(0, 3), 1.0));
+    CHECK(approx(B(0, 3), 1.0));
     // Row 5 (γ₁₂): B(5, 3) = dN₂/dx₂ = 0,  B(5, 4) = dN₂/dx₁ = 1
-    report("SS_B_3D_node2_gamma12", approx(B(5, 3), 0.0) && approx(B(5, 4), 1.0));
+    CHECK((approx(B(5, 3), 0.0) && approx(B(5, 4), 1.0)));
 }
 
 
 // =============================================================================
-//  3. SmallStrain evaluate consistency
+//  SmallStrain evaluate consistency
 // =============================================================================
 
-void test_small_strain_evaluate_2D() {
+TEST_CASE("SmallStrain evaluate in 2D") {
     // Triangular element with uniform strain ε₁₁ = 0.01
     Eigen::Matrix<double, Eigen::Dynamic, 2> grad(3, 2);
     grad << -1.0, -1.0,
@@ -371,22 +349,22 @@ void test_small_strain_evaluate_2D() {
     auto gp = SmallStrain::evaluate_from_gradients<2>(grad, 2, u_e);
 
     // ε₁₁ = du₁/dx₁ = 0.01
-    report("SS_eval_2D_eps11", approx(gp.strain_voigt(0), 0.01, 1e-12));
+    CHECK(approx(gp.strain_voigt(0), 0.01, 1e-12));
     // ε₂₂ = du₂/dx₂ = 0
-    report("SS_eval_2D_eps22", approx(gp.strain_voigt(1), 0.0, 1e-12));
+    CHECK(approx(gp.strain_voigt(1), 0.0, 1e-12));
     // γ₁₂ = du₁/dx₂ + du₂/dx₁ = 0
-    report("SS_eval_2D_gamma12", approx(gp.strain_voigt(2), 0.0, 1e-12));
+    CHECK(approx(gp.strain_voigt(2), 0.0, 1e-12));
     // F should be identity for SmallStrain
-    report("SS_eval_2D_F_is_I", gp.F.approx_equal(Tensor2<2>::identity(), 1e-15));
-    report("SS_eval_2D_detF_1", approx(gp.detF, 1.0, 1e-15));
+    CHECK(gp.F.approx_equal(Tensor2<2>::identity(), 1e-15));
+    CHECK(approx(gp.detF, 1.0, 1e-15));
 }
 
 
 // =============================================================================
-//  4. TotalLagrangian deformation gradient
+//  TotalLagrangian deformation gradient
 // =============================================================================
 
-void test_TL_deformation_gradient_2D() {
+TEST_CASE("TotalLagrangian deformation gradient in 2D") {
     // Right triangle, gradients as above
     Eigen::Matrix<double, Eigen::Dynamic, 2> grad(3, 2);
     grad << -1.0, -1.0,
@@ -407,14 +385,14 @@ void test_TL_deformation_gradient_2D() {
     //   F₁₂ = ∂u_x/∂X₂ = γ = 0.1
     //   F₂₁ = ∂u_y/∂X₁ = 0
     //   F₂₂ = 1 + ∂u_y/∂X₂ = 1
-    report("TL_F_2D_11", approx(F(0,0), 1.0, 1e-12));
-    report("TL_F_2D_12", approx(F(0,1), 0.1, 1e-12));
-    report("TL_F_2D_21", approx(F(1,0), 0.0, 1e-12));
-    report("TL_F_2D_22", approx(F(1,1), 1.0, 1e-12));
-    report("TL_F_2D_det", approx(F.determinant(), 1.0, 1e-12));
+    CHECK(approx(F(0,0), 1.0, 1e-12));
+    CHECK(approx(F(0,1), 0.1, 1e-12));
+    CHECK(approx(F(1,0), 0.0, 1e-12));
+    CHECK(approx(F(1,1), 1.0, 1e-12));
+    CHECK(approx(F.determinant(), 1.0, 1e-12));
 }
 
-void test_TL_deformation_gradient_3D() {
+TEST_CASE("TotalLagrangian deformation gradient in 3D") {
     // Tet gradients
     Eigen::Matrix<double, Eigen::Dynamic, 3> grad(4, 3);
     grad << -1.0, -1.0, -1.0,
@@ -433,22 +411,35 @@ void test_TL_deformation_gradient_3D() {
     auto F = TotalLagrangian::compute_F_from_gradients<3>(grad, u_e);
 
     // F = diag(1.05, 1, 1)
-    report("TL_F_3D_11", approx(F(0,0), 1.05, 1e-12));
-    report("TL_F_3D_22", approx(F(1,1), 1.0, 1e-12));
-    report("TL_F_3D_33", approx(F(2,2), 1.0, 1e-12));
-    report("TL_F_3D_off_diag", approx(F(0,1), 0.0, 1e-12)
-                             && approx(F(0,2), 0.0, 1e-12)
-                             && approx(F(1,0), 0.0, 1e-12)
-                             && approx(F(2,0), 0.0, 1e-12));
-    report("TL_F_3D_det", approx(F.determinant(), 1.05, 1e-12));
+    CHECK(approx(F(0,0), 1.05, 1e-12));
+    CHECK(approx(F(1,1), 1.0, 1e-12));
+    CHECK(approx(F(2,2), 1.0, 1e-12));
+    CHECK((approx(F(0,1), 0.0, 1e-12)
+        && approx(F(0,2), 0.0, 1e-12)
+        && approx(F(1,0), 0.0, 1e-12)
+        && approx(F(2,0), 0.0, 1e-12)));
+    CHECK(approx(F.determinant(), 1.05, 1e-12));
 }
 
 
 // =============================================================================
-//  5. B_NL(F=I) == SmallStrain B
+//  B_NL(F=I) == SmallStrain B
 // =============================================================================
 
-void test_TL_BNL_reduces_to_linear_2D() {
+TEST_CASE("TotalLagrangian B_NL at F = I reduces to the linear B in 1D") {
+    Eigen::Matrix<double, Eigen::Dynamic, 1> grad(2, 1);
+    grad(0, 0) = -0.5;
+    grad(1, 0) =  0.5;
+
+    auto B_ss  = SmallStrain::compute_B_from_gradients<1>(grad, 1);
+    auto B_nl  = TotalLagrangian::compute_B_NL_from_gradients<1>(
+                     grad, 1, Tensor2<1>::identity());
+
+    double max_diff = (B_ss - B_nl).cwiseAbs().maxCoeff();
+    CHECK(max_diff < 1e-15);
+}
+
+TEST_CASE("TotalLagrangian B_NL at F = I reduces to the linear B in 2D") {
     Eigen::Matrix<double, Eigen::Dynamic, 2> grad(3, 2);
     grad << -1.0, -1.0,
              1.0,  0.0,
@@ -459,10 +450,10 @@ void test_TL_BNL_reduces_to_linear_2D() {
                      grad, 2, Tensor2<2>::identity());
 
     double max_diff = (B_ss - B_nl).cwiseAbs().maxCoeff();
-    report("TL_BNL_eq_B_linear_2D", max_diff < 1e-15);
+    CHECK(max_diff < 1e-15);
 }
 
-void test_TL_BNL_reduces_to_linear_3D() {
+TEST_CASE("TotalLagrangian B_NL at F = I reduces to the linear B in 3D") {
     Eigen::Matrix<double, Eigen::Dynamic, 3> grad(4, 3);
     grad << -1.0, -1.0, -1.0,
              1.0,  0.0,  0.0,
@@ -474,31 +465,50 @@ void test_TL_BNL_reduces_to_linear_3D() {
                      grad, 3, Tensor2<3>::identity());
 
     double max_diff = (B_ss - B_nl).cwiseAbs().maxCoeff();
-    report("TL_BNL_eq_B_linear_3D", max_diff < 1e-15);
-}
-
-void test_TL_BNL_reduces_to_linear_1D() {
-    Eigen::Matrix<double, Eigen::Dynamic, 1> grad(2, 1);
-    grad(0, 0) = -0.5;
-    grad(1, 0) =  0.5;
-
-    auto B_ss  = SmallStrain::compute_B_from_gradients<1>(grad, 1);
-    auto B_nl  = TotalLagrangian::compute_B_NL_from_gradients<1>(
-                     grad, 1, Tensor2<1>::identity());
-
-    double max_diff = (B_ss - B_nl).cwiseAbs().maxCoeff();
-    report("TL_BNL_eq_B_linear_1D", max_diff < 1e-15);
+    CHECK(max_diff < 1e-15);
 }
 
 
 // =============================================================================
-//  6. B_NL numerical derivative verification
+//  B_NL numerical derivative verification
 // =============================================================================
 //
 //  Verify B_NL = ∂(E_eng_voigt)/∂u using finite differences.
 //
 
-void test_TL_BNL_numerical_derivative_2D() {
+TEST_CASE("TotalLagrangian B_NL matches a finite difference in 1D") {
+    Eigen::Matrix<double, Eigen::Dynamic, 1> grad(2, 1);
+    grad(0, 0) = -0.5;
+    grad(1, 0) =  0.5;
+
+    Eigen::VectorXd u_e(2);
+    u_e << 0.02, 0.05;  // Specific values for 1D
+
+    auto F = TotalLagrangian::compute_F_from_gradients<1>(grad, u_e);
+    auto B_NL = TotalLagrangian::compute_B_NL_from_gradients<1>(grad, 1, F);
+
+    const double h = 1e-7;
+    double max_err = 0.0;
+
+    for (int dof = 0; dof < 2; ++dof) {
+        Eigen::VectorXd u_p = u_e, u_m = u_e;
+        u_p(dof) += h;
+        u_m(dof) -= h;
+
+        auto E_p = strain::green_lagrange(
+            TotalLagrangian::compute_F_from_gradients<1>(grad, u_p)).voigt_engineering();
+        auto E_m = strain::green_lagrange(
+            TotalLagrangian::compute_F_from_gradients<1>(grad, u_m)).voigt_engineering();
+
+        Eigen::Vector<double, 1> dE_num = (E_p - E_m) / (2.0 * h);
+
+        double err = std::abs(B_NL(0, dof) - dE_num(0));
+        max_err = std::max(max_err, err);
+    }
+    CHECK(max_err < 1e-6);
+}
+
+TEST_CASE("TotalLagrangian B_NL matches a finite difference in 2D") {
     Eigen::Matrix<double, Eigen::Dynamic, 2> grad(3, 2);
     grad << -1.0, -1.0,
              1.0,  0.0,
@@ -533,10 +543,10 @@ void test_TL_BNL_numerical_derivative_2D() {
             max_err = std::max(max_err, err);
         }
     }
-    report("TL_BNL_num_deriv_2D", max_err < 1e-6);
+    CHECK(max_err < 1e-6);
 }
 
-void test_TL_BNL_numerical_derivative_3D() {
+TEST_CASE("TotalLagrangian B_NL matches a finite difference in 3D") {
     Eigen::Matrix<double, Eigen::Dynamic, 3> grad(4, 3);
     grad << -1.0, -1.0, -1.0,
              1.0,  0.0,  0.0,
@@ -569,47 +579,15 @@ void test_TL_BNL_numerical_derivative_3D() {
             max_err = std::max(max_err, err);
         }
     }
-    report("TL_BNL_num_deriv_3D", max_err < 1e-6);
-}
-
-void test_TL_BNL_numerical_derivative_1D() {
-    Eigen::Matrix<double, Eigen::Dynamic, 1> grad(2, 1);
-    grad(0, 0) = -0.5;
-    grad(1, 0) =  0.5;
-
-    Eigen::VectorXd u_e(2);
-    u_e << 0.02, 0.05;  // Specific values for 1D
-
-    auto F = TotalLagrangian::compute_F_from_gradients<1>(grad, u_e);
-    auto B_NL = TotalLagrangian::compute_B_NL_from_gradients<1>(grad, 1, F);
-
-    const double h = 1e-7;
-    double max_err = 0.0;
-
-    for (int dof = 0; dof < 2; ++dof) {
-        Eigen::VectorXd u_p = u_e, u_m = u_e;
-        u_p(dof) += h;
-        u_m(dof) -= h;
-
-        auto E_p = strain::green_lagrange(
-            TotalLagrangian::compute_F_from_gradients<1>(grad, u_p)).voigt_engineering();
-        auto E_m = strain::green_lagrange(
-            TotalLagrangian::compute_F_from_gradients<1>(grad, u_m)).voigt_engineering();
-
-        Eigen::Vector<double, 1> dE_num = (E_p - E_m) / (2.0 * h);
-
-        double err = std::abs(B_NL(0, dof) - dE_num(0));
-        max_err = std::max(max_err, err);
-    }
-    report("TL_BNL_num_deriv_1D", max_err < 1e-6);
+    CHECK(max_err < 1e-6);
 }
 
 
 // =============================================================================
-//  7. TotalLagrangian evaluate consistency
+//  TotalLagrangian evaluate consistency
 // =============================================================================
 
-void test_TL_evaluate_consistency_2D() {
+TEST_CASE("TotalLagrangian evaluate uses the Green-Lagrange strain in 2D") {
     Eigen::Matrix<double, Eigen::Dynamic, 2> grad(3, 2);
     grad << -1.0, -1.0,
              1.0,  0.0,
@@ -630,13 +608,13 @@ void test_TL_evaluate_consistency_2D() {
     //   evaluate uses green_lagrange, not B*u.
     auto E_expected = strain::green_lagrange(gp.F).voigt_engineering();
     double err = (E_direct - E_expected).cwiseAbs().maxCoeff();
-    report("TL_eval_E_matches_GL_2D", err < 1e-14);
+    CHECK(err < 1e-14);
 
     // Also verify detF
-    report("TL_eval_detF_2D", approx(gp.detF, gp.F.determinant(), 1e-14));
+    CHECK(approx(gp.detF, gp.F.determinant(), 1e-14));
 }
 
-void test_TL_evaluate_consistency_3D() {
+TEST_CASE("TotalLagrangian evaluate uses the Green-Lagrange strain in 3D") {
     Eigen::Matrix<double, Eigen::Dynamic, 3> grad(4, 3);
     grad << -1.0, -1.0, -1.0,
              1.0,  0.0,  0.0,
@@ -650,16 +628,16 @@ void test_TL_evaluate_consistency_3D() {
 
     auto E_expected = strain::green_lagrange(gp.F).voigt_engineering();
     double err = (gp.strain_voigt - E_expected).cwiseAbs().maxCoeff();
-    report("TL_eval_E_matches_GL_3D", err < 1e-14);
-    report("TL_eval_detF_3D", approx(gp.detF, gp.F.determinant(), 1e-14));
+    CHECK(err < 1e-14);
+    CHECK(approx(gp.detF, gp.F.determinant(), 1e-14));
 }
 
 
 // =============================================================================
-//  8. Geometric stiffness tests
+//  Geometric stiffness tests
 // =============================================================================
 
-void test_geometric_stiffness_symmetry_2D() {
+TEST_CASE("geometric stiffness is symmetric in 2D") {
     Eigen::Matrix<double, Eigen::Dynamic, 2> grad(3, 2);
     grad << -1.0, -1.0,
              1.0,  0.0,
@@ -675,13 +653,13 @@ void test_geometric_stiffness_symmetry_2D() {
 
     // K_σ must be symmetric
     double asym = (K_sigma - K_sigma.transpose()).cwiseAbs().maxCoeff();
-    report("K_sigma_symmetric_2D", asym < 1e-12);
+    CHECK(asym < 1e-12);
 
     // K_σ should be 6×6
-    report("K_sigma_size_2D", K_sigma.rows() == 6 && K_sigma.cols() == 6);
+    CHECK((K_sigma.rows() == 6 && K_sigma.cols() == 6));
 }
 
-void test_geometric_stiffness_symmetry_3D() {
+TEST_CASE("geometric stiffness is symmetric in 3D") {
     Eigen::Matrix<double, Eigen::Dynamic, 3> grad(4, 3);
     grad << -1.0, -1.0, -1.0,
              1.0,  0.0,  0.0,
@@ -697,11 +675,11 @@ void test_geometric_stiffness_symmetry_3D() {
         grad, 3, S);
 
     double asym = (K_sigma - K_sigma.transpose()).cwiseAbs().maxCoeff();
-    report("K_sigma_symmetric_3D", asym < 1e-12);
-    report("K_sigma_size_3D", K_sigma.rows() == 12 && K_sigma.cols() == 12);
+    CHECK(asym < 1e-12);
+    CHECK((K_sigma.rows() == 12 && K_sigma.cols() == 12));
 }
 
-void test_geometric_stiffness_block_structure_2D() {
+TEST_CASE("geometric stiffness has scalar-identity node blocks in 2D") {
     // K_σ[I·d + a, J·d + b] = δ_{ab} · (g_Iᵀ · S · g_J)
     // So the (I,J) block is a scalar times the identity
     Eigen::Matrix<double, Eigen::Dynamic, 2> grad(3, 2);
@@ -719,12 +697,11 @@ void test_geometric_stiffness_block_structure_2D() {
     // For nodes I=0, J=1: block is K_sigma(0:2, 2:4)
     // Should be scalar * I₂
     double s01 = K_sigma(0, 2);  // g_0ᵀ·S·g_1
-    report("K_sigma_block_structure_2D",
-        approx(K_sigma(0, 2), s01) && approx(K_sigma(1, 3), s01)
-     && approx(K_sigma(0, 3), 0.0, 1e-12) && approx(K_sigma(1, 2), 0.0, 1e-12));
+    CHECK((approx(K_sigma(0, 2), s01) && approx(K_sigma(1, 3), s01)
+        && approx(K_sigma(0, 3), 0.0, 1e-12) && approx(K_sigma(1, 2), 0.0, 1e-12)));
 }
 
-void test_geometric_stiffness_zero_stress() {
+TEST_CASE("geometric stiffness vanishes for zero stress") {
     // Zero stress → zero K_σ
     Eigen::Matrix<double, Eigen::Dynamic, 2> grad(3, 2);
     grad << -1.0, -1.0,
@@ -736,10 +713,10 @@ void test_geometric_stiffness_zero_stress() {
     auto K_sigma = TotalLagrangian::compute_geometric_stiffness_from_gradients<2>(
         grad, 2, S);
 
-    report("K_sigma_zero_for_zero_stress", K_sigma.cwiseAbs().maxCoeff() < 1e-15);
+    CHECK(K_sigma.cwiseAbs().maxCoeff() < 1e-15);
 }
 
-void test_geometric_stiffness_numerical_2D() {
+TEST_CASE("geometric stiffness matches a finite difference in 2D") {
     // Verify K_σ numerically: K_σ = d/du [ B_NL(F(u))ᵀ · S_voigt ]
     // where S_voigt is held constant (initial stress stiffness).
     Eigen::Matrix<double, Eigen::Dynamic, 2> grad(3, 2);
@@ -786,81 +763,79 @@ void test_geometric_stiffness_numerical_2D() {
     }
 
     double max_err = (K_sigma_a - K_sigma_n).cwiseAbs().maxCoeff();
-    report("K_sigma_numerical_2D", max_err < 1e-5);
+    CHECK(max_err < 1e-5);
 }
 
 
 // =============================================================================
-//  9. stress_voigt_to_matrix round-trip
+//  stress_voigt_to_matrix round-trip
 // =============================================================================
 
-void test_stress_voigt_to_matrix_1D() {
+TEST_CASE("stress_voigt_to_matrix in 1D") {
     Eigen::Vector<double, 1> S_v;
     S_v << 42.0;
     auto S = TotalLagrangian::stress_voigt_to_matrix<1>(S_v);
-    report("stress_voigt_matrix_1D", approx(S(0,0), 42.0));
+    CHECK(approx(S(0,0), 42.0));
 }
 
-void test_stress_voigt_to_matrix_2D() {
+TEST_CASE("stress_voigt_to_matrix in 2D") {
     Eigen::Vector3d S_v;
     S_v << 100.0, 50.0, 25.0;  // {S₁₁, S₂₂, S₁₂}
     auto S = TotalLagrangian::stress_voigt_to_matrix<2>(S_v);
 
-    report("stress_voigt_matrix_2D",
-        approx(S(0,0), 100.0) && approx(S(1,1), 50.0)
-     && approx(S(0,1), 25.0)  && approx(S(1,0), 25.0));
+    CHECK((approx(S(0,0), 100.0) && approx(S(1,1), 50.0)
+        && approx(S(0,1), 25.0)  && approx(S(1,0), 25.0)));
 }
 
-void test_stress_voigt_to_matrix_3D() {
+TEST_CASE("stress_voigt_to_matrix in 3D") {
     Eigen::Vector<double, 6> S_v;
     S_v << 100.0, 200.0, 300.0, 23.0, 13.0, 12.0;
     auto S = TotalLagrangian::stress_voigt_to_matrix<3>(S_v);
 
-    report("stress_voigt_matrix_3D_diag",
-        approx(S(0,0), 100.0) && approx(S(1,1), 200.0) && approx(S(2,2), 300.0));
-    report("stress_voigt_matrix_3D_off",
-        approx(S(1,2), 23.0) && approx(S(2,1), 23.0)
-     && approx(S(0,2), 13.0) && approx(S(2,0), 13.0)
-     && approx(S(0,1), 12.0) && approx(S(1,0), 12.0));
+    CHECK((approx(S(0,0), 100.0) && approx(S(1,1), 200.0) && approx(S(2,2), 300.0)));
+    CHECK((approx(S(1,2), 23.0) && approx(S(2,1), 23.0)
+        && approx(S(0,2), 13.0) && approx(S(2,0), 13.0)
+        && approx(S(0,1), 12.0) && approx(S(1,0), 12.0)));
 }
 
 
 // =============================================================================
-//  10. GPKinematics struct integrity
+//  GPKinematics struct integrity
 // =============================================================================
 
-void test_gpkinematics_struct() {
+TEST_CASE("GPKinematics sizes and determinant") {
     GPKinematics<2> gp2;
     gp2.F = Tensor2<2>::identity();
     gp2.detF = 1.0;
-    report("GPK_2D_N", GPKinematics<2>::N == 3);
-    report("GPK_3D_N", GPKinematics<3>::N == 6);
-    report("GPK_1D_N", GPKinematics<1>::N == 1);
-    report("GPK_detF_default", approx(gp2.detF, 1.0));
+    CHECK(GPKinematics<2>::N == 3);
+    CHECK(GPKinematics<3>::N == 6);
+    CHECK(GPKinematics<1>::N == 1);
+    CHECK(approx(gp2.detF, 1.0));
 }
 
 
 // =============================================================================
-//  11. CompatibleFormulation concept
+//  CompatibleFormulation concept
 // =============================================================================
 
-void test_compatible_formulation() {
-    // Continuum legacy alias
+TEST_CASE("compatible formulation concept") {
+    // Continuum alias
     static_assert(CompatibleFormulation<SmallStrain, SmallStrain>);
     static_assert(CompatibleFormulation<TotalLagrangian, TotalLagrangian>);
     static_assert(!CompatibleFormulation<Corotational, Corotational>);
 
-    // Family-aware constraints are now the normative compile-time path.
+    // Family-aware constraints are the normative compile-time path.
     static_assert(FamilyNormativelySupportedKinematicPolicy<ElementFamilyKind::beam_1d, beam::Corotational>);
     static_assert(!FamilyNormativelySupportedKinematicPolicy<ElementFamilyKind::beam_1d, UpdatedLagrangian>);
     static_assert(FamilyNormativelySupportedKinematicPolicy<ElementFamilyKind::shell_2d, shell::SmallRotation>);
     static_assert(!FamilyNormativelySupportedKinematicPolicy<ElementFamilyKind::shell_2d, TotalLagrangian>);
-    report("compatible_formulation_concept", true);
+    // Runtime marker for the static_asserts above.
+    CHECK(true);
 }
 
 
 // =============================================================================
-//  12. Manufactured-solution patch test (uniform Green-Lagrange)
+//  Manufactured-solution patch test (uniform Green-Lagrange)
 // =============================================================================
 //
 //  A patch of elements under uniform strain should produce the same
@@ -868,7 +843,7 @@ void test_compatible_formulation() {
 //  approximate E to first order.
 //
 
-void test_TL_uniform_extension_3D() {
+TEST_CASE("TotalLagrangian uniform extension in 3D") {
     // Single tet under uniform uniaxial extension: λ = 1.1 (10% stretch)
     // u_x = (λ - 1) · X₁ = 0.1·X₁
     Eigen::Matrix<double, Eigen::Dynamic, 3> grad(4, 3);
@@ -888,22 +863,21 @@ void test_TL_uniform_extension_3D() {
     auto gp = TotalLagrangian::evaluate_from_gradients<3>(grad, 3, u_e);
 
     // F = diag(1.1, 1, 1)
-    report("TL_patch_F11", approx(gp.F(0,0), 1.1, 1e-12));
+    CHECK(approx(gp.F(0,0), 1.1, 1e-12));
 
     // E₁₁ = ½(F₁₁² - 1) = ½(1.21 - 1) = 0.105
     // E₂₂ = E₃₃ = 0
-    report("TL_patch_E11", approx(gp.strain_voigt(0), 0.105, 1e-12));
-    report("TL_patch_E22", approx(gp.strain_voigt(1), 0.0, 1e-12));
-    report("TL_patch_E33", approx(gp.strain_voigt(2), 0.0, 1e-12));
-    report("TL_patch_shears_zero",
-        approx(gp.strain_voigt(3), 0.0, 1e-12)
-     && approx(gp.strain_voigt(4), 0.0, 1e-12)
-     && approx(gp.strain_voigt(5), 0.0, 1e-12));
+    CHECK(approx(gp.strain_voigt(0), 0.105, 1e-12));
+    CHECK(approx(gp.strain_voigt(1), 0.0, 1e-12));
+    CHECK(approx(gp.strain_voigt(2), 0.0, 1e-12));
+    CHECK((approx(gp.strain_voigt(3), 0.0, 1e-12)
+        && approx(gp.strain_voigt(4), 0.0, 1e-12)
+        && approx(gp.strain_voigt(5), 0.0, 1e-12)));
 
-    report("TL_patch_detF", approx(gp.detF, 1.1, 1e-12));
+    CHECK(approx(gp.detF, 1.1, 1e-12));
 }
 
-void test_TL_simple_shear_2D() {
+TEST_CASE("TotalLagrangian simple shear in 2D") {
     // Simple shear: F = [[1, γ], [0, 1]] with γ = 0.2
     // E = ½(FᵀF - I) = ½([[1, γ], [γ, 1+γ²]] - I) = [[0, γ/2], [γ/2, γ²/2]]
     Eigen::Matrix<double, Eigen::Dynamic, 2> grad(3, 2);
@@ -920,17 +894,17 @@ void test_TL_simple_shear_2D() {
     auto gp = TotalLagrangian::evaluate_from_gradients<2>(grad, 2, u_e);
 
     // E₁₁ = 0, E₂₂ = γ²/2, 2E₁₂ = 2·γ/2 = γ
-    report("TL_shear_E11", approx(gp.strain_voigt(0), 0.0, 1e-12));
-    report("TL_shear_E22", approx(gp.strain_voigt(1), gamma*gamma/2.0, 1e-12));
-    report("TL_shear_2E12", approx(gp.strain_voigt(2), gamma, 1e-12));
+    CHECK(approx(gp.strain_voigt(0), 0.0, 1e-12));
+    CHECK(approx(gp.strain_voigt(1), gamma*gamma/2.0, 1e-12));
+    CHECK(approx(gp.strain_voigt(2), gamma, 1e-12));
 }
 
 
 // =============================================================================
-//  13. SmallStrain vs TotalLagrangian in the small deformation limit
+//  SmallStrain vs TotalLagrangian in the small deformation limit
 // =============================================================================
 
-void test_small_deformation_limit_2D() {
+TEST_CASE("SmallStrain and TotalLagrangian agree for small deformation in 2D") {
     // For very small displacements, TL and SS should give the same strain
     Eigen::Matrix<double, Eigen::Dynamic, 2> grad(3, 2);
     grad << -1.0, -1.0,
@@ -946,10 +920,10 @@ void test_small_deformation_limit_2D() {
 
     // Strains should be very close (differ by O(u²))
     double max_diff = (gp_ss.strain_voigt - gp_tl.strain_voigt).cwiseAbs().maxCoeff();
-    report("small_deformation_limit_2D", max_diff < 1e-14);
+    CHECK(max_diff < 1e-14);
 }
 
-void test_small_deformation_limit_3D() {
+TEST_CASE("SmallStrain and TotalLagrangian agree for small deformation in 3D") {
     Eigen::Matrix<double, Eigen::Dynamic, 3> grad(4, 3);
     grad << -1.0, -1.0, -1.0,
              1.0,  0.0,  0.0,
@@ -963,15 +937,15 @@ void test_small_deformation_limit_3D() {
     auto gp_tl = TotalLagrangian::evaluate_from_gradients<3>(grad, 3, u_e);
 
     double max_diff = (gp_ss.strain_voigt - gp_tl.strain_voigt).cwiseAbs().maxCoeff();
-    report("small_deformation_limit_3D", max_diff < 1e-14);
+    CHECK(max_diff < 1e-14);
 }
 
 
 // =============================================================================
-//  14. Objectivity test: rigid rotation should give zero strain
+//  Objectivity test: rigid rotation should give zero strain
 // =============================================================================
 
-void test_TL_rigid_rotation_zero_strain_2D() {
+TEST_CASE("TotalLagrangian rigid rotation gives zero strain in 2D") {
     // 45° rigid rotation applied to a triangle
     const double theta = M_PI / 4.0;
     const double c = std::cos(theta), s = std::sin(theta);
@@ -992,14 +966,14 @@ void test_TL_rigid_rotation_zero_strain_2D() {
     auto gp = TotalLagrangian::evaluate_from_gradients<2>(grad, 2, u_e);
 
     // F should be the rotation matrix R
-    report("TL_rotation_F_det1", approx(gp.detF, 1.0, 1e-10));
+    CHECK(approx(gp.detF, 1.0, 1e-10));
 
     // Green-Lagrange strain should be zero (E = ½(RᵀR - I) = 0)
     double max_strain = gp.strain_voigt.cwiseAbs().maxCoeff();
-    report("TL_rigid_rotation_zero_E_2D", max_strain < 1e-10);
+    CHECK(max_strain < 1e-10);
 }
 
-void test_TL_rigid_rotation_zero_strain_3D() {
+TEST_CASE("TotalLagrangian rigid rotation gives zero strain in 3D") {
     // 30° rotation about z-axis applied to a tet
     const double theta = M_PI / 6.0;
     const double c = std::cos(theta), s = std::sin(theta);
@@ -1020,13 +994,13 @@ void test_TL_rigid_rotation_zero_strain_3D() {
 
     auto gp = TotalLagrangian::evaluate_from_gradients<3>(grad, 3, u_e);
 
-    report("TL_rotation_F_det1_3D", approx(gp.detF, 1.0, 1e-10));
+    CHECK(approx(gp.detF, 1.0, 1e-10));
 
     double max_strain = gp.strain_voigt.cwiseAbs().maxCoeff();
-    report("TL_rigid_rotation_zero_E_3D", max_strain < 1e-10);
+    CHECK(max_strain < 1e-10);
 }
 
-void test_corotational_rotation_filter_and_assembly_transforms() {
+TEST_CASE("Corotational rotation filter and assembly transforms") {
     const double theta = M_PI / 2.0;
     const double c = std::cos(theta), s = std::sin(theta);
 
@@ -1040,35 +1014,34 @@ void test_corotational_rotation_filter_and_assembly_transforms() {
            c - 1.0, s,
           -s, c - 1.0;
 
+    // A rigid rotation leaves no corotated strain and an orthogonal rotation.
     auto gp = Corotational::evaluate_from_gradients<2>(grad, 2, u_e);
-    report("CR_rotation_filter_det1_2D", approx(gp.detF, 1.0, 1e-10));
-    report("CR_rigid_rotation_zero_corotated_strain_2D",
-        gp.strain_voigt.cwiseAbs().maxCoeff() < 1e-10);
-    report("CR_rotation_extraction_orthogonal_2D",
-        (gp.corotational_rotation.matrix().transpose() *
-             gp.corotational_rotation.matrix() -
-         Eigen::Matrix2d::Identity()).norm() < 1e-10);
+    CHECK(approx(gp.detF, 1.0, 1e-10));
+    CHECK(gp.strain_voigt.cwiseAbs().maxCoeff() < 1e-10);
+    CHECK((gp.corotational_rotation.matrix().transpose() *
+               gp.corotational_rotation.matrix() -
+           Eigen::Matrix2d::Identity()).norm() < 1e-10);
 
+    // A local x stress maps to a global y stress under the 90° rotation.
     Eigen::Vector3d sigma_hat = Eigen::Vector3d::Zero();
     sigma_hat(0) = 1.0;
     const auto sigma_global =
         Corotational::rotate_stress_to_global<2>(
             sigma_hat, gp.corotational_rotation);
-    report("CR_stress_rotation_local_x_to_global_y_2D",
-        approx(sigma_global(0), 0.0, 1e-10) &&
-        approx(sigma_global(1), 1.0, 1e-10) &&
-        approx(sigma_global(2), 0.0, 1e-10));
+    CHECK((approx(sigma_global(0), 0.0, 1e-10) &&
+           approx(sigma_global(1), 1.0, 1e-10) &&
+           approx(sigma_global(2), 0.0, 1e-10)));
 
+    // The rotated tangent stays finite and symmetric.
     auto C_hat = Eigen::Matrix3d::Identity();
     const auto C_global =
         Corotational::rotate_tangent_to_global<2>(
             C_hat, gp.corotational_rotation);
-    report("CR_tangent_rotation_finite_2D",
-        C_global.allFinite() &&
-        (C_global - C_global.transpose()).norm() < 1e-10);
+    CHECK((C_global.allFinite() &&
+           (C_global - C_global.transpose()).norm() < 1e-10));
 }
 
-void test_corotational_small_deformation_limit_3D() {
+TEST_CASE("Corotational agrees with SmallStrain for small deformation in 3D") {
     Eigen::Matrix<double, Eigen::Dynamic, 3> grad(4, 3);
     grad << -1.0, -1.0, -1.0,
              1.0,  0.0,  0.0,
@@ -1085,10 +1058,10 @@ void test_corotational_small_deformation_limit_3D() {
     const auto gp_cr = Corotational::evaluate_from_gradients<3>(grad, 3, u_e);
     const double max_diff =
         (gp_ss.strain_voigt - gp_cr.strain_voigt).cwiseAbs().maxCoeff();
-    report("CR_small_deformation_limit_3D", max_diff < 1e-14);
+    CHECK(max_diff < 1e-14);
 }
 
-void test_corotational_superposed_rotation_invariance_3D() {
+TEST_CASE("Corotational strain is invariant under a superposed rotation in 3D") {
     Eigen::Matrix<double, Eigen::Dynamic, 3> grad(4, 3);
     grad << -1.0, -1.0, -1.0,
              1.0,  0.0,  0.0,
@@ -1118,19 +1091,17 @@ void test_corotational_superposed_rotation_invariance_3D() {
     const auto gp_superposed = Corotational::evaluate_from_gradients<3>(
         grad, 3, nodal_displacements_from_F(Q * U));
 
+    // The Biot strain of U survives the rotation, which is extracted as Q.
     const Eigen::Vector<double, 6> expected =
         (Eigen::Vector<double, 6>() << 0.08, -0.04, 0.03, 0.0, 0.0, 0.0)
             .finished();
-    report("CR_superposed_rotation_keeps_biot_strain_3D",
-        (gp_superposed.strain_voigt - expected).cwiseAbs().maxCoeff() < 1e-10);
-    report("CR_superposed_rotation_matches_unrotated_stretch_3D",
-        (gp_superposed.strain_voigt - gp_unrotated.strain_voigt)
-            .cwiseAbs().maxCoeff() < 1e-10);
-    report("CR_superposed_rotation_extracts_Q_3D",
-        (gp_superposed.corotational_rotation.matrix() - Q).norm() < 1e-10);
+    CHECK((gp_superposed.strain_voigt - expected).cwiseAbs().maxCoeff() < 1e-10);
+    CHECK((gp_superposed.strain_voigt - gp_unrotated.strain_voigt)
+              .cwiseAbs().maxCoeff() < 1e-10);
+    CHECK((gp_superposed.corotational_rotation.matrix() - Q).norm() < 1e-10);
 }
 
-void test_corotational_tangent_action_matches_stress_increment_3D() {
+TEST_CASE("Corotational tangent action matches the rotated stress increment in 3D") {
     const double theta = 0.41;
     const double c = std::cos(theta), s = std::sin(theta);
     Eigen::Matrix3d R = Eigen::Matrix3d::Identity();
@@ -1160,101 +1131,6 @@ void test_corotational_tangent_action_matches_stress_increment_3D() {
         Corotational::rotate_stress_to_global<3>(
             delta_sigma_hat, rotation);
 
-    report("CR_tangent_action_matches_rotated_stress_increment_3D",
-        (C_global * delta_eps_global - delta_sigma_global)
-            .cwiseAbs().maxCoeff() < 1e-12);
-}
-
-
-// =============================================================================
-//  main
-// =============================================================================
-
-int main() {
-    std::cout << "\n══════════════════════════════════════════════════════\n"
-              << "  KinematicPolicy Tests (Phase 2)\n"
-              << "══════════════════════════════════════════════════════\n\n";
-
-    // 1. Compile-time traits
-    test_policy_traits();
-
-    // 2. SmallStrain B matrix
-    std::cout << "\n── SmallStrain B matrix ──\n";
-    test_small_strain_B_1D();
-    test_small_strain_B_2D();
-    test_small_strain_B_3D();
-
-    // 3. SmallStrain evaluate
-    std::cout << "\n── SmallStrain evaluate ──\n";
-    test_small_strain_evaluate_2D();
-
-    // 4. TotalLagrangian deformation gradient
-    std::cout << "\n── TotalLagrangian F ──\n";
-    test_TL_deformation_gradient_2D();
-    test_TL_deformation_gradient_3D();
-
-    // 5. B_NL(F=I) reduction
-    std::cout << "\n── B_NL(F=I) == B_linear ──\n";
-    test_TL_BNL_reduces_to_linear_1D();
-    test_TL_BNL_reduces_to_linear_2D();
-    test_TL_BNL_reduces_to_linear_3D();
-
-    // 6. B_NL numerical derivatives
-    std::cout << "\n── B_NL numerical derivative ──\n";
-    test_TL_BNL_numerical_derivative_1D();
-    test_TL_BNL_numerical_derivative_2D();
-    test_TL_BNL_numerical_derivative_3D();
-
-    // 7. TL evaluate consistency
-    std::cout << "\n── TL evaluate consistency ──\n";
-    test_TL_evaluate_consistency_2D();
-    test_TL_evaluate_consistency_3D();
-
-    // 8. Geometric stiffness
-    std::cout << "\n── Geometric stiffness K_σ ──\n";
-    test_geometric_stiffness_symmetry_2D();
-    test_geometric_stiffness_symmetry_3D();
-    test_geometric_stiffness_block_structure_2D();
-    test_geometric_stiffness_zero_stress();
-    test_geometric_stiffness_numerical_2D();
-
-    // 9. stress_voigt_to_matrix
-    std::cout << "\n── stress_voigt_to_matrix ──\n";
-    test_stress_voigt_to_matrix_1D();
-    test_stress_voigt_to_matrix_2D();
-    test_stress_voigt_to_matrix_3D();
-
-    // 10. GPKinematics struct
-    std::cout << "\n── GPKinematics struct ──\n";
-    test_gpkinematics_struct();
-
-    // 11. CompatibleFormulation
-    test_compatible_formulation();
-
-    // 12. Manufactured solutions
-    std::cout << "\n── Manufactured solutions ──\n";
-    test_TL_uniform_extension_3D();
-    test_TL_simple_shear_2D();
-
-    // 13. Small deformation limit
-    std::cout << "\n── Small deformation limit ──\n";
-    test_small_deformation_limit_2D();
-    test_small_deformation_limit_3D();
-
-    // 14. Objectivity (rigid rotation)
-    std::cout << "\n── Objectivity (rigid rotation → zero strain) ──\n";
-    test_TL_rigid_rotation_zero_strain_2D();
-    test_TL_rigid_rotation_zero_strain_3D();
-    test_corotational_rotation_filter_and_assembly_transforms();
-    test_corotational_small_deformation_limit_3D();
-    test_corotational_superposed_rotation_invariance_3D();
-    test_corotational_tangent_action_matches_stress_increment_3D();
-
-    // Summary
-    std::cout << "\n══════════════════════════════════════════════════════\n"
-              << "  Results: " << passed << " passed, " << failed << " failed"
-              << " (total " << (passed + failed) << ")\n"
-              << "══════════════════════════════════════════════════════\n\n";
-
-    return failed > 0 ? 1 : 0;
+    CHECK((C_global * delta_eps_global - delta_sigma_global)
+              .cwiseAbs().maxCoeff() < 1e-12);
 }
