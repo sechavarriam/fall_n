@@ -107,3 +107,47 @@ TEST_CASE("tangent matches finite differences entering the nonlinear range") {
              /*nsteps=*/6, /*h=*/1.0e-8,
              /*max_rel_err_gate=*/0.20);
 }
+
+TEST_CASE("tangent is the secant slope on unloading and reloading below the peak") {
+    // Biaxial compression to 1.5e-3 in 15 committed steps takes sigma_xx
+    // past f'c and records the octahedral maxima that fix Ks, Gs and
+    // sigma_id. A committed unloading step to half that strain leaves every
+    // plastic surface inactive. Below both maxima the stress is
+    // C(Ks, Gs) (eps - eps_p) - sigma_id, linear in the strain, so the
+    // tangent equals its central difference to round-off, at the unloading
+    // state and on reloading below the peak.
+    constexpr double fc = 30.0;
+    constexpr double peak = 1.5e-3;
+    constexpr int n_load = 15;
+    Eigen::Vector3d direction;
+    direction << -1.0, -0.3, 0.0;
+    const auto strain_at = [&direction](double magnitude) {
+        const Eigen::Vector3d v = magnitude * direction;
+        Strain<3> s;
+        s.set_components(v);
+        return s;
+    };
+
+    KoBatheConcrete model{fc};
+    double sigma_xx_peak = 0.0;
+    for (int i = 1; i <= n_load; ++i) {
+        const Strain<3> s = strain_at(
+            peak * static_cast<double>(i) / static_cast<double>(n_load));
+        sigma_xx_peak = model.compute_response(s)[0];
+        model.update(s);
+    }
+    REQUIRE(sigma_xx_peak < -0.9 * fc);
+    REQUIRE(model.internal_state().eps_bar_p() > 0.0);
+
+    model.update(strain_at(0.5 * peak));
+
+    for (const double fraction : {0.5, 0.8}) {
+        const Eigen::Vector3d eps = fraction * peak * direction;
+        const Eigen::Matrix3d C = model.tangent(strain_at(fraction * peak));
+        const Eigen::Matrix3d C_fd =
+            finite_difference_tangent(model, eps, 1.0e-8);
+        const double err = relative_frobenius_error(C, C_fd);
+        INFO("strain " << fraction << " of the peak, relative error " << err);
+        CHECK(err < 1.0e-6);
+    }
+}

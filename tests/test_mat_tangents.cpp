@@ -761,20 +761,13 @@ TEST_CASE("Ko-Bathe plane-stress tangent is approximate")
         }
     }
 
-    // On unloading the tangent keeps the loading moduli Kc, Gc while the
-    // response slope is the secant C(Ks, Gs); the difference is skipped.
+    // On unloading below both octahedral maxima, without plastic flow, the
+    // stress is linear with the secant moduli and the tangent is C(Ks, Gs).
     const std::vector<Probe<KoBatheConcrete>> unloading{
         {"biaxial compression unloading",
          {voigt3(-3.0e-4, -0.9e-4, 0.0)},
          voigt3(-1.5e-4, -0.45e-4, 0.0)}};
-    for (const auto& probe : unloading) {
-        const auto alpha = replay(model, probe.history);
-        const auto C =
-            model.tangent(kinematic<Strain<3>>(probe.trial), alpha);
-        INFO(probe.name);
-        CHECK(asymmetry(C) <= kSymmetryTolerance);
-        CHECK(positive_definite(C));
-    }
+    check_exact(model, unloading, h, 1.0e-12);
 }
 
 TEST_CASE("Ko-Bathe 3D fracture-secant tangent")

@@ -976,7 +976,13 @@ private:
         sigma[0] -= fm.sigma_id;
         sigma[1] -= fm.sigma_id;
 
-        // ─── Step 6: Tangent matrix uses tangent moduli ──────────────
+        // ─── Step 6: Tangent matrix ──────────────────────────────────
+        //  An evaluation that advances an octahedral maximum moves Ks, Gs
+        //  and sigma_id with the stress, and the tangent uses the tangent
+        //  moduli Kc, Gc. An evaluation that advances neither keeps them at
+        //  their history values (secant tangent after Step 8).
+        const bool fracture_loading = st.sigma_o_max < state.sigma_o_max
+                                   || st.tau_o_max   > state.tau_o_max;
         TangentT Cc_tan = plane_stress_tangent(fm.Kc, fm.Gc);
 
         // ─── Step 7: Cracking check ─────────────────────────────────
@@ -1051,6 +1057,15 @@ private:
                 sigma[0] -= fm.sigma_id;
                 sigma[1] -= fm.sigma_id;
             }
+        }
+
+        // Below both octahedral maxima and without plastic flow, Ks, Gs,
+        // sigma_id and the plastic strain stay fixed. Within one crack
+        // branch the stress is then the (cracked) secant times the elastic
+        // strain minus sigma_id, linear in the strain, and that secant is
+        // its derivative.
+        if (!fracture_loading && !pl.plastic_active) {
+            C_tangent = cracked_tangent(Cc_sec, st);
         }
 
         // ─── Update committed state ──────────────────────────────────
