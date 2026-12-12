@@ -1,6 +1,8 @@
-#include <cassert>
+// Tests the multiblock layout that StructuralVTMExporter writes for beam and shell
+// models: the blocks, their point counts, their field arrays and the block names.
+
 #include <filesystem>
-#include <iostream>
+#include <string>
 
 #include <vtkCompositeDataSet.h>
 #include <vtkDataObject.h>
@@ -8,6 +10,8 @@
 #include <vtkPointData.h>
 #include <vtkPolyData.h>
 #include <vtkXMLMultiBlockDataReader.h>
+
+#include "doctest.h"
 
 #include "header_files.hh"
 
@@ -85,7 +89,9 @@ struct MockShellModel {
     Vec state_vector() const noexcept { return nullptr; }
 };
 
-void test_structural_multiblock_writer_contract() {
+} // namespace
+
+TEST_CASE("beam structural multiblock writer contract") {
     BeamFixture fixture;
     MockBeamModel model;
     model.elements_.push_back(fixture.make_element());
@@ -112,8 +118,8 @@ void test_structural_multiblock_writer_contract() {
 
     auto* multiblock =
         vtkMultiBlockDataSet::SafeDownCast(reader->GetOutputDataObject(0));
-    assert(multiblock != nullptr);
-    assert(multiblock->GetNumberOfBlocks() >= 4);
+    REQUIRE(multiblock != nullptr);
+    REQUIRE(multiblock->GetNumberOfBlocks() >= 4);
 
     auto* axis = vtkPolyData::SafeDownCast(multiblock->GetBlock(0));
     auto* surface = vtkPolyData::SafeDownCast(multiblock->GetBlock(1));
@@ -123,29 +129,30 @@ void test_structural_multiblock_writer_contract() {
         ? vtkPolyData::SafeDownCast(multiblock->GetBlock(4))
         : nullptr;
 
-    assert(axis != nullptr);
-    assert(surface != nullptr);
-    assert(sections != nullptr);
-    assert(material_sites != nullptr);
-    assert(axis->GetNumberOfPoints() > 0);
-    assert(surface->GetNumberOfPoints() > 0);
-    assert(sections->GetNumberOfPoints() > 0);
-    assert(material_sites->GetNumberOfPoints() > 0);
+    REQUIRE(axis != nullptr);
+    REQUIRE(surface != nullptr);
+    REQUIRE(sections != nullptr);
+    REQUIRE(material_sites != nullptr);
+    CHECK(axis->GetNumberOfPoints() > 0);
+    CHECK(surface->GetNumberOfPoints() > 0);
+    CHECK(sections->GetNumberOfPoints() > 0);
+    CHECK(material_sites->GetNumberOfPoints() > 0);
     if (fibers != nullptr) {
-        assert(fibers->GetNumberOfPoints() == 0);
+        // the fiber block, when written, is empty for this section
+        CHECK(fibers->GetNumberOfPoints() == 0);
     }
 
-    assert(axis->GetPointData()->GetArray("displacement") != nullptr);
-    assert(surface->GetPointData()->GetArray("stress_xx") != nullptr);
-    assert(material_sites->GetPointData()->GetArray("axial_force") != nullptr);
+    CHECK(axis->GetPointData()->GetArray("displacement") != nullptr);
+    CHECK(surface->GetPointData()->GetArray("stress_xx") != nullptr);
+    CHECK(material_sites->GetPointData()->GetArray("axial_force") != nullptr);
 
     const char* block_name =
         multiblock->GetMetaData(static_cast<unsigned int>(0))->Get(vtkCompositeDataSet::NAME());
-    assert(block_name != nullptr);
-    assert(std::string(block_name) == "axis");
+    REQUIRE(block_name != nullptr);
+    CHECK(std::string(block_name) == "axis");
 }
 
-void test_shell_structural_multiblock_writer_contract() {
+TEST_CASE("shell structural multiblock writer contract") {
     ShellFixture fixture;
     MockShellModel model;
     model.elements_.push_back(fixture.make_element());
@@ -172,33 +179,24 @@ void test_shell_structural_multiblock_writer_contract() {
 
     auto* multiblock =
         vtkMultiBlockDataSet::SafeDownCast(reader->GetOutputDataObject(0));
-    assert(multiblock != nullptr);
-    assert(multiblock->GetNumberOfBlocks() >= 4);
+    REQUIRE(multiblock != nullptr);
+    REQUIRE(multiblock->GetNumberOfBlocks() >= 4);
 
     auto* axis = vtkPolyData::SafeDownCast(multiblock->GetBlock(0));
     auto* surface = vtkPolyData::SafeDownCast(multiblock->GetBlock(1));
     auto* sections = vtkPolyData::SafeDownCast(multiblock->GetBlock(2));
     auto* material_sites = vtkPolyData::SafeDownCast(multiblock->GetBlock(3));
 
-    assert(axis != nullptr);
-    assert(surface != nullptr);
-    assert(sections != nullptr);
-    assert(material_sites != nullptr);
-    assert(axis->GetNumberOfPoints() == 4);
-    assert(surface->GetNumberOfPoints() == 8);
-    assert(sections->GetNumberOfPoints() > 0);
-    assert(material_sites->GetNumberOfPoints() > 0);
+    REQUIRE(axis != nullptr);
+    REQUIRE(surface != nullptr);
+    REQUIRE(sections != nullptr);
+    REQUIRE(material_sites != nullptr);
+    CHECK(axis->GetNumberOfPoints() == 4);
+    CHECK(surface->GetNumberOfPoints() == 8);
+    CHECK(sections->GetNumberOfPoints() > 0);
+    CHECK(material_sites->GetNumberOfPoints() > 0);
 
-    assert(surface->GetPointData()->GetArray("displacement") != nullptr);
-    assert(surface->GetPointData()->GetArray("strain_xx") != nullptr);
-    assert(material_sites->GetPointData()->GetArray("membrane_11") != nullptr);
-}
-
-} // namespace
-
-int main() {
-    test_structural_multiblock_writer_contract();
-    test_shell_structural_multiblock_writer_contract();
-    std::cout << "structural_vtm_export: PASS\n";
-    return 0;
+    CHECK(surface->GetPointData()->GetArray("displacement") != nullptr);
+    CHECK(surface->GetPointData()->GetArray("strain_xx") != nullptr);
+    CHECK(material_sites->GetPointData()->GetArray("membrane_11") != nullptr);
 }
