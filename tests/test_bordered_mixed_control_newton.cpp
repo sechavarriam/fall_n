@@ -107,3 +107,52 @@ TEST_CASE("inconsistent callback dimensions are rejected") {
     CHECK(result.status ==
           BorderedMixedControlNewtonStatus::invalid_evaluation);
 }
+
+TEST_CASE("line search requires a sufficient decrease of the merit") {
+    // R = atan(u) - lambda under the fixed control c = lambda. From u = 1.35
+    // the full Newton step lands at u = -1.284, where the merit is still 95 %
+    // of its starting value. With merit_decrease = 0.25 the bound at a = 1 is
+    // half the starting merit, so the full step is cut back and the half step
+    // (u = 0.033) is taken.
+    auto evaluator = [](const BorderedMixedControlState& state) {
+        const double u = state.unknowns[0];
+        const double lambda = state.load_parameter;
+
+        BorderedMixedControlEvaluation e;
+        e.residual = Eigen::VectorXd::Constant(1, std::atan(u) - lambda);
+        e.tangent = Eigen::MatrixXd::Constant(1, 1, 1.0 / (1.0 + u * u));
+        e.load_column = Eigen::VectorXd::Constant(1, -1.0);
+        e.constraint = lambda;
+        e.constraint_gradient = Eigen::VectorXd::Zero(1);
+        e.constraint_load_derivative = 1.0;
+        return e;
+    };
+
+    constexpr double u0 = 1.35;
+    constexpr double merit_decrease = 0.25;
+    // The full step lowers the merit but misses the sufficient-decrease bound.
+    const double u_full = u0 - std::atan(u0) * (1.0 + u0 * u0);
+    const double ratio = std::atan(u_full) / std::atan(u0);
+    REQUIRE(ratio * ratio < 1.0);
+    REQUIRE(ratio * ratio > 1.0 - 2.0 * merit_decrease);
+
+    BorderedMixedControlState state;
+    state.unknowns = Eigen::VectorXd::Constant(1, u0);
+    state.load_parameter = 0.0;
+
+    const auto result = solve_bordered_mixed_control_newton(
+        std::move(state),
+        evaluator,
+        BorderedMixedControlNewtonSettings{
+            .residual_tolerance = 1.0e-12,
+            .constraint_tolerance = 1.0e-12,
+            .line_search_enabled = true,
+            .merit_decrease = merit_decrease});
+
+    REQUIRE(result.converged());
+    REQUIRE_FALSE(result.records.empty());
+    // The first accepted step is the half step.
+    CHECK(std::abs(result.records.front().line_search_alpha - 0.5) < 1.0e-12);
+    CHECK(result.iterations == 3);
+    CHECK(std::abs(result.state.unknowns[0]) < 1.0e-12);
+}

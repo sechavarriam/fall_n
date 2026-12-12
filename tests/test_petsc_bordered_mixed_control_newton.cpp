@@ -305,3 +305,41 @@ TEST_CASE("arc length traces through a limit point") {
 TEST_CASE("arc length with kernel regularization traces through a limit point") {
     check_arc_length_traces_through_limit_point(true);
 }
+
+TEST_CASE("bordered line search requires a sufficient decrease of the merit") {
+    // R = atan(u) - lambda under the fixed control c = lambda, from u = 1.35.
+    // The full step keeps 95 % of the merit and is cut back to the half step.
+    auto evaluator = [](const fall_n::PetscBorderedMixedControlState& state) {
+        const double u = get_value(state.unknowns, 0);
+        const double lambda = state.load_parameter;
+        fall_n::PetscBorderedMixedControlEvaluation e;
+        e.residual = make_seq_vec({std::atan(u) - lambda});
+        e.tangent = make_seq_mat(1, 1);
+        MatSetValue(e.tangent.get(), 0, 0, 1.0 / (1.0 + u * u), INSERT_VALUES);
+        MatAssemblyBegin(e.tangent.get(), MAT_FINAL_ASSEMBLY);
+        MatAssemblyEnd(e.tangent.get(), MAT_FINAL_ASSEMBLY);
+        e.load_column = make_seq_vec({-1.0});
+        e.constraint_gradient = make_seq_vec({0.0});
+        e.constraint = lambda;
+        e.constraint_load_derivative = 1.0;
+        return e;
+    };
+
+    auto u0 = make_seq_vec({1.35});
+    const auto result = fall_n::solve_petsc_bordered_mixed_control_newton(
+        fall_n::PetscBorderedMixedControlState{
+            .unknowns = u0.get(),
+            .load_parameter = 0.0},
+        evaluator,
+        fall_n::PetscBorderedMixedControlNewtonSettings{
+            .residual_tolerance = 1.0e-12,
+            .constraint_tolerance = 1.0e-12,
+            .line_search_enabled = true,
+            .merit_decrease = 0.25});
+
+    REQUIRE(result.converged());
+    REQUIRE_FALSE(result.records.empty());
+    CHECK_WITHIN(result.records.front().line_search_alpha, 0.5, 1.0e-12);
+    CHECK(result.iterations == 3);
+    CHECK_WITHIN(get_value(result.unknowns.get(), 0), 0.0, 1.0e-12);
+}

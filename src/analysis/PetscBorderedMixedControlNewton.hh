@@ -582,6 +582,13 @@ solve_petsc_bordered_mixed_control_newton(
 
         double alpha = 1.0;
         if (settings.line_search_enabled) {
+            // Armijo test on the selected merit. The top block of the bordered
+            // system gives K du + r_lambda dlambda = -R and the border row
+            // g^T du + c_lambda dlambda = -c, so for ||R||^2 and for
+            // ||R||^2 + c^2 the slope along the step is -2 m(0). A trial length
+            // a is accepted when m(a) <= (1 - 2 merit_decrease a) m(0). Under
+            // the Levenberg-Marquardt shift, -2 m(0) is the slope of the linear
+            // model of the shifted system.
             const double old_merit = detail::petsc_bordered_merit(
                 eval,
                 settings.line_search_merit);
@@ -623,9 +630,9 @@ solve_petsc_bordered_mixed_control_newton(
                     best_merit = trial_merit;
                 }
                 const double target =
-                    (1.0 - settings.merit_decrease * trial_alpha) *
+                    (1.0 - 2.0 * settings.merit_decrease * trial_alpha) *
                     old_merit;
-                if (trial_merit <= target || trial_merit <= old_merit) {
+                if (trial_merit <= target) {
                     alpha = trial_alpha;
                     return true;
                 }

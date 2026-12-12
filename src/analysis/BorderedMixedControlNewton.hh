@@ -211,6 +211,10 @@ solve_bordered_mixed_control_newton(
 
         double alpha = 1.0;
         if (settings.line_search_enabled) {
+            // Armijo test on the merit m = ||R||^2 + c^2. The step solves the
+            // full bordered system J s = -[R; c], so the slope of m along s is
+            // 2 [R; c]^T J s = -2 m(0). A trial length a is accepted when
+            // m(a) <= (1 - 2 merit_decrease a) m(0).
             const double old_merit = detail::bordered_merit(eval);
             bool accepted = false;
             for (int cutback = 0;
@@ -227,9 +231,9 @@ solve_bordered_mixed_control_newton(
                     const double trial_merit =
                         detail::bordered_merit(trial_eval);
                     const double target =
-                        (1.0 - settings.merit_decrease * alpha) *
+                        (1.0 - 2.0 * settings.merit_decrease * alpha) *
                         old_merit;
-                    if (trial_merit <= target || trial_merit <= old_merit) {
+                    if (trial_merit <= target) {
                         accepted = true;
                         break;
                     }
