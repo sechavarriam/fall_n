@@ -1,43 +1,23 @@
-// =============================================================================
-//  test_newton_element.cpp — Phase 5: Newton-Raphson element-level convergence
-// =============================================================================
+// Tests element-level Newton-Raphson convergence of the finite-strain pipeline with consistent tangents.
 //
-//  Capstone tests proving the entire finite-strain pipeline converges using
-//  Newton-Raphson with consistent tangents (Phases 1-4 combined).
+// The solver works on element DOFs through gradient-based APIs (Eigen only, no PETSc,
+// no ElementGeometry):
 //
-//  The solver operates on element-level DOFs using gradient-based APIs
-//  (Eigen-only, no PETSc, no ElementGeometry).
-//
-//  Pipeline validated:
-//
-//    KinematicPolicy → TotalLagrangian::evaluate_from_gradients → F, E, B_NL
-//    HyperelasticModel → S(E), ℂ(E)
-//    f_int = Bᵀ S,   K_mat = Bᵀ ℂ B,   K_σ = geometric stiffness
-//    Newton:  K_ff · Δu = −R_f   (DOF-partitioned)
-//
-//  Testing strategy:
-//
-//    1.  1D bar SVK:       force-controlled Newton, convergence
-//    2.  1D bar SVK:       quadratic convergence rate verification
-//    3.  1D bar SVK:       displacement-controlled reaction force check
-//    4.  2D CST SVK:       force-controlled Newton, convergence
-//    5.  2D CST NH:        force-controlled Newton, convergence
-//    6.  3D tet NH:        force-controlled Newton, convergence
-//    7.  3D tet NH:        quadratic convergence rate verification
-//    8.  Q4 multi-GP SVK:  force-controlled Newton, convergence
-//    9.  Load stepping:    incremental 3D NH loading
-//   10.  Patch test:       uniform deformation → exact F, zero net force
-//
-// =============================================================================
+//   KinematicPolicy → TotalLagrangian::evaluate_from_gradients → F, E, B_NL
+//   HyperelasticModel → S(E), ℂ(E)
+//   f_int = Bᵀ S,   K_mat = Bᵀ ℂ B,   K_σ = geometric stiffness
+//   Newton:  K_ff · Δu = −R_f   (DOF-partitioned)
 
-#include <cassert>
 #include <cmath>
 #include <cstddef>
-#include <iostream>
+#include <sstream>
+#include <string>
 #include <utility>
 #include <vector>
 
 #include <Eigen/Dense>
+
+#include "doctest.h"
 
 #include "src/continuum/Continuum.hh"
 
@@ -46,17 +26,15 @@ using namespace continuum;
 
 namespace {
 
-// ── Reporting ────────────────────────────────────────────────────────────────
-
-int passed = 0, failed = 0;
-
 constexpr bool approx(double a, double b, double tol = 1e-10) {
     return std::abs(a - b) <= tol;
 }
 
-void report(const char* name, bool ok) {
-    if (ok) { ++passed; std::cout << "  PASS  " << name << "\n"; }
-    else    { ++failed; std::cout << "  FAIL  " << name << "\n"; }
+/// Residual history as text, for failure messages.
+std::string residual_history(const std::vector<double>& res) {
+    std::ostringstream os;
+    for (double r : res) os << " " << r;
+    return os.str();
 }
 
 // ── Reference material parameters  (E = 200 GPa, ν = 0.3) ──────────────────
@@ -270,7 +248,7 @@ double estimate_convergence_order(const std::vector<double>& res,
 //  1.  1D bar SVK — force-controlled Newton
 // =============================================================================
 
-void test_1d_svk_newton() {
+TEST_CASE("1D bar SVK force-controlled Newton") {
     SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
     auto grad = grad_bar_1d();
 
@@ -285,12 +263,12 @@ void test_1d_svk_newton() {
         },
         f_ext, {1}, Eigen::VectorXd::Zero(2));
 
-    report("newton_1D_SVK_converged", result.converged);
-    report("newton_1D_SVK_iters_reasonable", result.iterations < 15);
+    REQUIRE(result.converged);
+    CHECK(result.iterations < 15);
 
     // Verify equilibrium: f_int ≈ f_ext at node 1
     auto [f, K] = assemble_gp<1>(grad, 1, result.u, svk);
-    report("newton_1D_SVK_equilibrium", std::abs(f(1) - P) < 1e-10);
+    CHECK(std::abs(f(1) - P) < 1e-10);
 }
 
 
@@ -298,7 +276,7 @@ void test_1d_svk_newton() {
 //  2.  1D bar SVK — quadratic convergence rate
 // =============================================================================
 
-void test_1d_svk_convergence_rate() {
+TEST_CASE("1D bar SVK Newton converges quadratically") {
     SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
     auto grad = grad_bar_1d();
 
@@ -312,12 +290,8 @@ void test_1d_svk_convergence_rate() {
         f_ext, {1}, Eigen::VectorXd::Zero(2));
 
     double q = estimate_convergence_order(result.residuals);
-    report("newton_1D_SVK_quadratic", q > 1.7);
-
-    // Print convergence history for diagnostics
-    std::cout << "    residuals:";
-    for (double r : result.residuals) std::cout << " " << r;
-    std::cout << "  (q ≈ " << q << ")\n";
+    INFO("residuals:" << residual_history(result.residuals) << " (q = " << q << ")");
+    CHECK(q > 1.7);
 }
 
 
@@ -325,7 +299,7 @@ void test_1d_svk_convergence_rate() {
 //  3.  1D bar SVK — displacement-controlled reaction force
 // =============================================================================
 
-void test_1d_svk_displacement_controlled() {
+TEST_CASE("1D bar SVK displacement-controlled reaction") {
     SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
     auto grad = grad_bar_1d();  // L = 2
 
@@ -343,9 +317,9 @@ void test_1d_svk_displacement_controlled() {
     const double S_exp = (lam_ref + 2.0 * mu_ref) * E_val;
     const double f1_exp = F_val * (1.0 / L) * S_exp;              // B_NL₁ · S
 
-    report("disp_ctrl_1D_reaction", approx(f(1), f1_exp, 1e-10));
+    CHECK(approx(f(1), f1_exp, 1e-10));
     // Equilibrium: f₀ + f₁ = 0
-    report("disp_ctrl_1D_equilibrium", approx(f(0) + f(1), 0.0, 1e-12));
+    CHECK(approx(f(0) + f(1), 0.0, 1e-12));
 }
 
 
@@ -353,7 +327,7 @@ void test_1d_svk_displacement_controlled() {
 //  4.  2D CST SVK — force-controlled Newton
 // =============================================================================
 
-void test_2d_cst_svk_newton() {
+TEST_CASE("2D CST SVK force-controlled Newton") {
     SaintVenantKirchhoff<2> svk{lam_ref, mu_ref};
     auto grad = grad_cst_2d();
 
@@ -370,15 +344,15 @@ void test_2d_cst_svk_newton() {
         },
         f_ext, {2, 4, 5}, Eigen::VectorXd::Zero(6));
 
-    report("newton_2D_CST_SVK_converged", result.converged);
-    report("newton_2D_CST_SVK_iters", result.iterations < 15);
+    REQUIRE(result.converged);
+    CHECK(result.iterations < 15);
 
     // Verify residual
     auto [f, K] = assemble_gp<2>(grad, 2, result.u, svk);
     Eigen::VectorXd R = f - f_ext;
-    report("newton_2D_CST_SVK_equilibrium",
-        std::abs(R(2)) < 1e-10 && std::abs(R(4)) < 1e-10 &&
-        std::abs(R(5)) < 1e-10);
+    CHECK(std::abs(R(2)) < 1e-10);
+    CHECK(std::abs(R(4)) < 1e-10);
+    CHECK(std::abs(R(5)) < 1e-10);
 }
 
 
@@ -386,7 +360,7 @@ void test_2d_cst_svk_newton() {
 //  5.  2D CST NH — force-controlled Newton
 // =============================================================================
 
-void test_2d_cst_nh_newton() {
+TEST_CASE("2D CST Neo-Hookean force-controlled Newton") {
     CompressibleNeoHookean<2> nh{lam_ref, mu_ref};
     auto grad = grad_cst_2d();
 
@@ -400,8 +374,8 @@ void test_2d_cst_nh_newton() {
         },
         f_ext, {2, 4, 5}, Eigen::VectorXd::Zero(6));
 
-    report("newton_2D_CST_NH_converged", result.converged);
-    report("newton_2D_CST_NH_iters", result.iterations < 15);
+    CHECK(result.converged);
+    CHECK(result.iterations < 15);
 }
 
 
@@ -409,7 +383,7 @@ void test_2d_cst_nh_newton() {
 //  6.  3D tet NH — force-controlled Newton
 // =============================================================================
 
-void test_3d_tet_nh_newton() {
+TEST_CASE("3D tet Neo-Hookean force-controlled Newton") {
     CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
     auto grad = grad_tet_3d();
 
@@ -427,8 +401,8 @@ void test_3d_tet_nh_newton() {
         },
         f_ext, {3, 6, 7, 9, 10, 11}, Eigen::VectorXd::Zero(12));
 
-    report("newton_3D_tet_NH_converged", result.converged);
-    report("newton_3D_tet_NH_iters", result.iterations < 15);
+    REQUIRE(result.converged);
+    CHECK(result.iterations < 15);
 
     // Verify final equilibrium on free DOFs
     auto [f, K] = assemble_gp<3>(grad, 3, result.u, nh);
@@ -436,7 +410,7 @@ void test_3d_tet_nh_newton() {
     double max_R_free = 0.0;
     for (auto idx : {3, 6, 7, 9, 10, 11})
         max_R_free = std::max(max_R_free, std::abs(R(idx)));
-    report("newton_3D_tet_NH_equilibrium", max_R_free < 1e-10);
+    CHECK(max_R_free < 1e-10);
 }
 
 
@@ -444,7 +418,7 @@ void test_3d_tet_nh_newton() {
 //  7.  3D tet NH — quadratic convergence rate
 // =============================================================================
 
-void test_3d_tet_nh_convergence_rate() {
+TEST_CASE("3D tet Neo-Hookean Newton converges quadratically") {
     CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
     auto grad = grad_tet_3d();
 
@@ -460,11 +434,8 @@ void test_3d_tet_nh_convergence_rate() {
         f_ext, {3, 6, 7, 9, 10, 11}, Eigen::VectorXd::Zero(12));
 
     double q = estimate_convergence_order(result.residuals);
-    report("newton_3D_tet_NH_quadratic", q > 1.7);
-
-    std::cout << "    residuals:";
-    for (double r : result.residuals) std::cout << " " << r;
-    std::cout << "  (q ≈ " << q << ")\n";
+    INFO("residuals:" << residual_history(result.residuals) << " (q = " << q << ")");
+    CHECK(q > 1.7);
 }
 
 
@@ -472,7 +443,7 @@ void test_3d_tet_nh_convergence_rate() {
 //  8.  Q4 multi-GP SVK — force-controlled Newton
 // =============================================================================
 
-void test_q4_svk_newton() {
+TEST_CASE("Q4 multi-point SVK force-controlled Newton") {
     SaintVenantKirchhoff<2> svk{lam_ref, mu_ref};
 
     // Fix node 0: DOFs {0,1}.  Fix v₁ = 0: DOF {3}.
@@ -488,28 +459,25 @@ void test_q4_svk_newton() {
         },
         f_ext, {2, 4, 5, 6, 7}, Eigen::VectorXd::Zero(8));
 
-    report("newton_Q4_SVK_converged", result.converged);
-    report("newton_Q4_SVK_iters", result.iterations < 15);
+    REQUIRE(result.converged);
+    CHECK(result.iterations < 15);
 
     // K should be symmetric at equilibrium
     auto [f, K] = assemble_q4(result.u, svk);
     double asym = (K - K.transpose()).cwiseAbs().maxCoeff();
-    report("newton_Q4_SVK_K_sym", asym < 1e-10);
+    CHECK(asym < 1e-10);
 
     // Equilibrium on free DOFs
     Eigen::VectorXd R = f - f_ext;
     double max_R = 0.0;
     for (auto idx : {2, 4, 5, 6, 7})
         max_R = std::max(max_R, std::abs(R(idx)));
-    report("newton_Q4_SVK_equilibrium", max_R < 1e-10);
+    CHECK(max_R < 1e-10);
 
     // Convergence rate
     double q = estimate_convergence_order(result.residuals);
-    report("newton_Q4_SVK_quadratic", q > 1.7);
-
-    std::cout << "    residuals:";
-    for (double r : result.residuals) std::cout << " " << r;
-    std::cout << "  (q ≈ " << q << ")\n";
+    INFO("residuals:" << residual_history(result.residuals) << " (q = " << q << ")");
+    CHECK(q > 1.7);
 }
 
 
@@ -517,7 +485,7 @@ void test_q4_svk_newton() {
 //  9.  Load stepping — incremental 3D NH
 // =============================================================================
 
-void test_load_stepping() {
+TEST_CASE("incremental loading of a 3D tet Neo-Hookean") {
     CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
     auto grad = grad_tet_3d();
 
@@ -549,8 +517,8 @@ void test_load_stepping() {
         u = result.u;
     }
 
-    report("load_stepping_all_converged", all_converged);
-    report("load_stepping_total_iters", total_iters < n_steps * 15);
+    REQUIRE(all_converged);
+    CHECK(total_iters < n_steps * 15);
 
     // Verify final equilibrium at full load
     Eigen::VectorXd f_ext_final = Eigen::VectorXd::Zero(12);
@@ -562,20 +530,17 @@ void test_load_stepping() {
     double max_R_free = 0.0;
     for (auto idx : free)
         max_R_free = std::max(max_R_free, std::abs(f(idx) - f_ext_final(idx)));
-    report("load_stepping_final_equilibrium", max_R_free < 1e-10);
+    CHECK(max_R_free < 1e-10);
 
     // Positive energy at final state
     auto kin = TotalLagrangian::evaluate_from_gradients<3>(grad_tet_3d(), 3, u);
     auto E_tensor = strain::green_lagrange(kin.F);
     double W = nh.energy(E_tensor);
-    report("load_stepping_positive_energy", W > 0.0);
+    INFO("u(node 1 x) = " << u(3) << ", detF = " << kin.detF << ", W = " << W);
+    CHECK(W > 0.0);
 
     // detF > 0 (no element inversion)
-    report("load_stepping_detF_positive", kin.detF > 0.0);
-
-    std::cout << "    u(node 1 x) = " << u(3)
-              << ",  detF = " << kin.detF
-              << ",  W = " << W << "\n";
+    CHECK(kin.detF > 0.0);
 }
 
 
@@ -583,7 +548,7 @@ void test_load_stepping() {
 //  10.  Patch test — uniform deformation → exact F, zero net force
 // =============================================================================
 
-void test_patch_test() {
+TEST_CASE("patch test with uniform deformation") {
     // 2D CST: Apply uniform F₀ = [[1.1, 0.05], [−0.02, 0.95]]
     // u_I = (F₀ − I) · X_I
     {
@@ -613,15 +578,15 @@ void test_patch_test() {
         for (int i = 0; i < 2; ++i)
             for (int j = 0; j < 2; ++j)
                 F_err = std::max(F_err, std::abs(kin.F(i, j) - F0(i, j)));
-        report("patch_2D_F_exact", F_err < 1e-14);
+        CHECK(F_err < 1e-14);
 
         // Net force = Σ f_int should be zero
         auto [f, K] = assemble_gp<2>(grad, 2, u, svk);
         // Sum forces per direction: x-sum, y-sum
         double fx = f(0) + f(2) + f(4);
         double fy = f(1) + f(3) + f(5);
-        report("patch_2D_net_force_zero",
-            std::abs(fx) < 1e-12 && std::abs(fy) < 1e-12);
+        CHECK(std::abs(fx) < 1e-12);
+        CHECK(std::abs(fy) < 1e-12);
     }
 
     // 3D tet: Apply uniform F₀ = diag(1.08, 0.97, 1.03)
@@ -650,7 +615,7 @@ void test_patch_test() {
         for (int i = 0; i < 3; ++i)
             for (int j = 0; j < 3; ++j)
                 F_err = std::max(F_err, std::abs(kin.F(i, j) - F0(i, j)));
-        report("patch_3D_F_exact", F_err < 1e-14);
+        CHECK(F_err < 1e-14);
 
         // Net force = 0
         auto [f, K] = assemble_gp<3>(grad, 3, u, nh);
@@ -660,76 +625,17 @@ void test_patch_test() {
             fy += f(3 * I + 1);
             fz += f(3 * I + 2);
         }
-        report("patch_3D_net_force_zero",
-            std::abs(fx) < 1e-11 && std::abs(fy) < 1e-11 &&
-            std::abs(fz) < 1e-11);
+        CHECK(std::abs(fx) < 1e-11);
+        CHECK(std::abs(fy) < 1e-11);
+        CHECK(std::abs(fz) < 1e-11);
 
         // E should match analytical: E = ½(F₀ᵀF₀ − I)
         auto E_tensor = strain::green_lagrange(kin.F);
         auto E_exact_mat = 0.5 * (F0.transpose() * F0 - Eigen::Matrix3d::Identity());
 
         // Compare diagonal tensor-Voigt components
-        report("patch_3D_E11", approx(E_tensor[0], E_exact_mat(0, 0), 1e-14));
-        report("patch_3D_E22", approx(E_tensor[1], E_exact_mat(1, 1), 1e-14));
-        report("patch_3D_E33", approx(E_tensor[2], E_exact_mat(2, 2), 1e-14));
+        CHECK(approx(E_tensor[0], E_exact_mat(0, 0), 1e-14));
+        CHECK(approx(E_tensor[1], E_exact_mat(1, 1), 1e-14));
+        CHECK(approx(E_tensor[2], E_exact_mat(2, 2), 1e-14));
     }
-}
-
-
-// =============================================================================
-//  main
-// =============================================================================
-
-int main() {
-    std::cout << "\n══════════════════════════════════════════════════════\n"
-              << "  Newton-Raphson Element Tests (Phase 5)\n"
-              << "══════════════════════════════════════════════════════\n";
-
-    // 1. 1D SVK Newton
-    std::cout << "\n── 1D bar SVK Newton ──\n";
-    test_1d_svk_newton();
-
-    // 2. 1D SVK convergence rate
-    std::cout << "\n── 1D SVK convergence rate ──\n";
-    test_1d_svk_convergence_rate();
-
-    // 3. 1D displacement-controlled
-    std::cout << "\n── 1D displacement-controlled ──\n";
-    test_1d_svk_displacement_controlled();
-
-    // 4. 2D CST SVK
-    std::cout << "\n── 2D CST SVK Newton ──\n";
-    test_2d_cst_svk_newton();
-
-    // 5. 2D CST NH
-    std::cout << "\n── 2D CST NH Newton ──\n";
-    test_2d_cst_nh_newton();
-
-    // 6. 3D tet NH
-    std::cout << "\n── 3D tet NH Newton ──\n";
-    test_3d_tet_nh_newton();
-
-    // 7. 3D tet NH convergence rate
-    std::cout << "\n── 3D tet NH convergence rate ──\n";
-    test_3d_tet_nh_convergence_rate();
-
-    // 8. Q4 multi-GP SVK
-    std::cout << "\n── Q4 multi-GP SVK Newton ──\n";
-    test_q4_svk_newton();
-
-    // 9. Load stepping
-    std::cout << "\n── Load stepping 3D NH ──\n";
-    test_load_stepping();
-
-    // 10. Patch test
-    std::cout << "\n── Patch test ──\n";
-    test_patch_test();
-
-    // Summary
-    std::cout << "\n══════════════════════════════════════════════════════\n"
-              << "  Results: " << passed << " passed, " << failed << " failed"
-              << " (total " << (passed + failed) << ")\n"
-              << "══════════════════════════════════════════════════════\n\n";
-
-    return failed > 0 ? 1 : 0;
 }

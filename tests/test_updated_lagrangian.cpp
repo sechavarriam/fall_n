@@ -1,11 +1,4 @@
-// =============================================================================
-//  test_updated_lagrangian.cpp — Phase 6: Updated Lagrangian formulation
-// =============================================================================
-//
-//  Verifies that the spatial (Updated Lagrangian) pathway produces results
-//  identical to the Total Lagrangian pathway for hyperelastic materials.
-//
-//  Key mathematical identity (the "grand equivalence"):
+// Tests that the Updated Lagrangian pathway reproduces the Total Lagrangian one for hyperelastic materials.
 //
 //    TL:  f_int = B_NLᵀ · S̃ ,   K = B_NLᵀ · ℂ̃ · B_NL  + K_σ(S, ∂N/∂X)
 //    UL:  f_int = J · bᵀ · σ̃ ,   K = J · bᵀ · 𝕔̃ · b  + J · k_σ(σ, ∂N/∂x)
@@ -15,29 +8,17 @@
 //    𝕔   = (1/J) F⊗F : ℂ : Fᵀ⊗Fᵀ    (spatial tangent = push-forward of ℂ)
 //    b   = linear B matrix with ∂N/∂x  (spatial gradients)
 //    ∂N/∂x = (∂N/∂X) · F⁻¹
-//
-//  Testing strategy:
-//
-//    1–3.  Push-forward: stress and tangent (1D, 2D, 3D)
-//    4.    Spatial gradients: grad_x · F = grad_X
-//    5–9.  Grand equivalence UL ≡ TL: f_int and K (SVK + NH, 1D/2D/3D)
-//   10–11. Push-forward tangent properties (symmetry, isotropic identity)
-//   12–14. Newton convergence through spatial pathway (1D, 2D, 3D)
-//   15–16. Spatial patch test (2D, 3D)
-//   17.    Push-forward/pull-back round-trip
-//   18.    Almansi ↔ Green-Lagrange consistency
-//   19.    UpdatedLagrangian::evaluate returns Almansi + spatial B
-//
-// =============================================================================
 
-#include <cassert>
 #include <cmath>
 #include <cstddef>
-#include <iostream>
+#include <sstream>
+#include <string>
 #include <utility>
 #include <vector>
 
 #include <Eigen/Dense>
+
+#include "doctest.h"
 
 #include "src/continuum/Continuum.hh"
 
@@ -45,17 +26,15 @@ using namespace continuum;
 
 namespace {
 
-// ── Reporting ────────────────────────────────────────────────────────────────
-
-int passed = 0, failed = 0;
-
 constexpr bool approx(double a, double b, double tol = 1e-10) {
     return std::abs(a - b) <= tol;
 }
 
-void report(const char* name, bool ok) {
-    if (ok) { ++passed; std::cout << "  PASS  " << name << "\n"; }
-    else    { ++failed; std::cout << "  FAIL  " << name << "\n"; }
+/// Residual history as text, for failure messages.
+std::string residual_history(const std::vector<double>& res) {
+    std::ostringstream os;
+    for (double r : res) os << " " << r;
+    return os.str();
 }
 
 // ── Material parameters ─────────────────────────────────────────────────────
@@ -67,7 +46,7 @@ constexpr double mu_ref  = E_ref / (2.0 * (1.0 + nu_ref));
 
 
 // =============================================================================
-//  Gradient helpers (canonical elements, same as Phase 4/5)
+//  Gradient helpers (canonical elements)
 // =============================================================================
 
 Eigen::MatrixXd grad_bar_1d(double L = 2.0) {
@@ -96,7 +75,7 @@ Eigen::MatrixXd grad_tet_3d() {
 
 
 // =============================================================================
-//  TL single-GP assembly (reused from Phase 4/5 for comparison)
+//  TL single-GP assembly, the reference for comparison
 // =============================================================================
 
 template <std::size_t dim, typename Model>
@@ -130,7 +109,7 @@ assemble_TL(
 
 
 // =============================================================================
-//  Newton solver (identical to Phase 5)
+//  Newton solver
 // =============================================================================
 
 struct NewtonResult {
@@ -207,7 +186,7 @@ double estimate_convergence_order(const std::vector<double>& res,
 //  1–3.  Push-forward: stress and tangent for dim = 1, 2, 3
 // =============================================================================
 
-void test_push_forward_stress() {
+TEST_CASE("push-forward of stress in 1D, 2D and 3D") {
     // 1D: F = [1.15], S₁₁ = (λ+2μ)·E₁₁
     {
         SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
@@ -220,7 +199,7 @@ void test_push_forward_stress() {
 
         // σ = (1/J) F·S·Fᵀ  →  for 1D: σ₁₁ = F²·S₁₁/J = F·S₁₁
         double sigma_exp = F(0, 0) * S[0];    // J = F for 1D, so (F²·S)/F = F·S
-        report("push_forward_stress_1D", approx(sigma[0], sigma_exp, 1e-12));
+        CHECK(approx(sigma[0], sigma_exp, 1e-12));
     }
 
     // 2D: general F
@@ -234,15 +213,14 @@ void test_push_forward_stress() {
 
         auto sigma = ops::push_forward(S, F);
         // Verify σ is symmetric
-        report("push_forward_stress_2D_sym",
-            approx(sigma(0, 1), sigma(1, 0), 1e-14));
+        CHECK(approx(sigma(0, 1), sigma(1, 0), 1e-14));
 
         // Verify round-trip: S = J F⁻¹·σ·F⁻ᵀ
         auto S_rt = ops::pull_back(sigma, F);
         double err = 0.0;
         for (std::size_t k = 0; k < 3; ++k)
             err = std::max(err, std::abs(S[k] - S_rt[k]));
-        report("push_forward_stress_2D_roundtrip", err < 1e-12);
+        CHECK(err < 1e-12);
     }
 
     // 3D: general F
@@ -262,7 +240,7 @@ void test_push_forward_stress() {
         double err = 0.0;
         for (std::size_t k = 0; k < 6; ++k)
             err = std::max(err, std::abs(S[k] - S_rt[k]));
-        report("push_forward_stress_3D_roundtrip", err < 1e-11);
+        CHECK(err < 1e-11);
     }
 }
 
@@ -271,7 +249,7 @@ void test_push_forward_stress() {
 //  4.  Spatial gradients: grad_x · F = grad_X
 // =============================================================================
 
-void test_spatial_gradients() {
+TEST_CASE("spatial gradients satisfy grad_x · F = grad_X") {
     // 2D CST with a known F
     {
         auto grad_X = grad_cst_2d();
@@ -285,7 +263,7 @@ void test_spatial_gradients() {
         // Verify: grad_x · F ≈ grad_X
         Eigen::MatrixXd recovered = grad_x_dyn * F.matrix();
         double err = (recovered - grad_X).cwiseAbs().maxCoeff();
-        report("spatial_grad_2D_inverse", err < 1e-14);
+        CHECK(err < 1e-14);
     }
 
     // 3D tet
@@ -302,7 +280,7 @@ void test_spatial_gradients() {
 
         Eigen::MatrixXd recovered = grad_x * F.matrix();
         double err = (recovered - grad_X).cwiseAbs().maxCoeff();
-        report("spatial_grad_3D_inverse", err < 1e-14);
+        CHECK(err < 1e-14);
     }
 
     // 1D bar: F⁻¹ = 1/F₁₁
@@ -315,9 +293,8 @@ void test_spatial_gradients() {
             grad_X.cast<double>(), F);
 
         // grad_x(I,0) = grad_X(I,0) / F₁₁
-        report("spatial_grad_1D",
-            approx(grad_x(0, 0), grad_X(0, 0) / 1.2, 1e-14) &&
-            approx(grad_x(1, 0), grad_X(1, 0) / 1.2, 1e-14));
+        CHECK(approx(grad_x(0, 0), grad_X(0, 0) / 1.2, 1e-14));
+        CHECK(approx(grad_x(1, 0), grad_X(1, 0) / 1.2, 1e-14));
     }
 }
 
@@ -342,19 +319,12 @@ void check_UL_TL_equivalence(
     double f_err = (f_TL - f_UL).cwiseAbs().maxCoeff();
     double K_err = (K_TL - K_UL).cwiseAbs().maxCoeff();
 
-    char buf_f[128], buf_K[128];
-    std::snprintf(buf_f, sizeof(buf_f), "UL_TL_f_%s", name);
-    std::snprintf(buf_K, sizeof(buf_K), "UL_TL_K_%s", name);
-
-    report(buf_f, f_err < tol);
-    report(buf_K, K_err < tol);
-
-    if (f_err >= tol || K_err >= tol) {
-        std::cout << "    f_err = " << f_err << ",  K_err = " << K_err << "\n";
-    }
+    INFO(name << ": f_err = " << f_err << ", K_err = " << K_err);
+    CHECK(f_err < tol);
+    CHECK(K_err < tol);
 }
 
-void test_grand_equivalence() {
+TEST_CASE("UL and TL give the same internal force and stiffness") {
     // 5. 1D bar SVK — moderate stretch
     {
         SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
@@ -407,7 +377,7 @@ void test_grand_equivalence() {
 //  10–11.  Push-forward tangent properties
 // =============================================================================
 
-void test_tangent_push_forward_properties() {
+TEST_CASE("push-forward tangent properties") {
     // 10. Major symmetry preserved by push-forward
     {
         SaintVenantKirchhoff<3> svk{lam_ref, mu_ref};
@@ -419,10 +389,10 @@ void test_tangent_push_forward_properties() {
         auto E = strain::green_lagrange(F);
         auto CC = svk.material_tangent(E);
 
-        report("tangent_CC_major_sym", CC.has_major_symmetry());
+        CHECK(CC.has_major_symmetry());
 
         auto cc = ops::push_forward_tangent(CC, F);
-        report("tangent_cc_major_sym", cc.has_major_symmetry());
+        CHECK(cc.has_major_symmetry());
     }
 
     // 11. For F = I, push-forward tangent should equal material tangent
@@ -433,8 +403,7 @@ void test_tangent_push_forward_properties() {
         auto CC = nh.material_tangent(E);
 
         auto cc = ops::push_forward_tangent(CC, F);
-        report("tangent_F_eq_I",
-            cc.approx_equal(CC, 1e-12));
+        CHECK(cc.approx_equal(CC, 1e-12));
     }
 }
 
@@ -443,9 +412,8 @@ void test_tangent_push_forward_properties() {
 //  12–14.  Newton convergence through spatial (UL) pathway
 // =============================================================================
 
-void test_UL_newton() {
-    // 12. 1D bar SVK via UL pathway
-    {
+TEST_CASE("Newton converges through the spatial pathway") {
+    SUBCASE("1D bar SVK") {
         SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
         auto grad = grad_bar_1d();
 
@@ -459,10 +427,11 @@ void test_UL_newton() {
             },
             f_ext, {1}, Eigen::VectorXd::Zero(2));
 
-        report("UL_newton_1D_SVK_converged", result.converged);
+        REQUIRE(result.converged);
 
         double q = estimate_convergence_order(result.residuals);
-        report("UL_newton_1D_SVK_quadratic", q > 1.7);
+        INFO("residuals:" << residual_history(result.residuals) << " (q = " << q << ")");
+        CHECK(q > 1.7);
 
         // Solution must match TL Newton
         SaintVenantKirchhoff<1> svk2{lam_ref, mu_ref};
@@ -472,16 +441,10 @@ void test_UL_newton() {
             },
             f_ext, {1}, Eigen::VectorXd::Zero(2));
 
-        report("UL_TL_newton_1D_same_u",
-            approx(result.u(1), result_TL.u(1), 1e-10));
-
-        std::cout << "    residuals:";
-        for (double r : result.residuals) std::cout << " " << r;
-        std::cout << "  (q ≈ " << q << ")\n";
+        CHECK(approx(result.u(1), result_TL.u(1), 1e-10));
     }
 
-    // 13. 2D CST NH via UL pathway
-    {
+    SUBCASE("2D CST Neo-Hookean") {
         CompressibleNeoHookean<2> nh{lam_ref, mu_ref};
         auto grad = grad_cst_2d();
 
@@ -496,12 +459,11 @@ void test_UL_newton() {
             },
             f_ext, {2, 4, 5}, Eigen::VectorXd::Zero(6));
 
-        report("UL_newton_2D_NH_converged", result.converged);
-        report("UL_newton_2D_NH_iters", result.iterations < 15);
+        CHECK(result.converged);
+        CHECK(result.iterations < 15);
     }
 
-    // 14. 3D tet NH via UL pathway
-    {
+    SUBCASE("3D tet Neo-Hookean") {
         CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
         auto grad = grad_tet_3d();
 
@@ -517,14 +479,11 @@ void test_UL_newton() {
             },
             f_ext, {3, 6, 7, 9, 10, 11}, Eigen::VectorXd::Zero(12));
 
-        report("UL_newton_3D_NH_converged", result.converged);
+        CHECK(result.converged);
 
         double q = estimate_convergence_order(result.residuals);
-        report("UL_newton_3D_NH_quadratic", q > 1.7);
-
-        std::cout << "    residuals:";
-        for (double r : result.residuals) std::cout << " " << r;
-        std::cout << "  (q ≈ " << q << ")\n";
+        INFO("residuals:" << residual_history(result.residuals) << " (q = " << q << ")");
+        CHECK(q > 1.7);
     }
 }
 
@@ -533,7 +492,7 @@ void test_UL_newton() {
 //  15–16.  Spatial patch test — uniform deformation
 // =============================================================================
 
-void test_UL_patch() {
+TEST_CASE("spatial patch test with uniform deformation") {
     // 15. 2D CST with uniform F₀
     {
         SaintVenantKirchhoff<2> svk{lam_ref, mu_ref};
@@ -556,12 +515,12 @@ void test_UL_patch() {
         // Net force = 0 (uniform stress → no nodal imbalance)
         double fx = f_UL(0) + f_UL(2) + f_UL(4);
         double fy = f_UL(1) + f_UL(3) + f_UL(5);
-        report("UL_patch_2D_net_zero",
-            std::abs(fx) < 1e-12 && std::abs(fy) < 1e-12);
+        CHECK(std::abs(fx) < 1e-12);
+        CHECK(std::abs(fy) < 1e-12);
 
         // K should have major symmetry
         double asym = (K_UL - K_UL.transpose()).cwiseAbs().maxCoeff();
-        report("UL_patch_2D_K_sym", asym < 1e-10);
+        CHECK(asym < 1e-10);
     }
 
     // 16. 3D tet with diagonal F₀
@@ -592,12 +551,12 @@ void test_UL_patch() {
             fy += f_UL(3 * I + 1);
             fz += f_UL(3 * I + 2);
         }
-        report("UL_patch_3D_net_zero",
-            std::abs(fx) < 1e-11 && std::abs(fy) < 1e-11 &&
-            std::abs(fz) < 1e-11);
+        CHECK(std::abs(fx) < 1e-11);
+        CHECK(std::abs(fy) < 1e-11);
+        CHECK(std::abs(fz) < 1e-11);
 
         double asym = (K_UL - K_UL.transpose()).cwiseAbs().maxCoeff();
-        report("UL_patch_3D_K_sym", asym < 1e-10);
+        CHECK(asym < 1e-10);
     }
 }
 
@@ -606,7 +565,7 @@ void test_UL_patch() {
 //  17.  Push-forward / pull-back round-trip for tangent
 // =============================================================================
 
-void test_tangent_roundtrip() {
+TEST_CASE("pushed-forward tangent is symmetric and close to the material one") {
     CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
     Eigen::Matrix3d Fm;
     Fm << 1.1, 0.02, -0.01, 0.03, 0.96, 0.015, -0.02, 0.01, 1.04;
@@ -616,11 +575,11 @@ void test_tangent_roundtrip() {
 
     // Push forward, then verify major symmetry
     auto cc = ops::push_forward_tangent(CC, F);
-    report("tangent_roundtrip_sym", cc.has_major_symmetry(1e-10));
+    CHECK(cc.has_major_symmetry(1e-10));
 
     // Push forward preserves positive-definiteness heuristic:
     // the (0,0) entry should remain positive
-    report("tangent_roundtrip_positive", cc(0, 0) > 0.0);
+    CHECK(cc(0, 0) > 0.0);
 
     // For F = I + small perturbation, cc ≈ CC
     auto F_small = Tensor2<3>::identity();
@@ -629,7 +588,7 @@ void test_tangent_roundtrip() {
     auto CC_small = nh.material_tangent(E_small);
     auto cc_small = ops::push_forward_tangent(CC_small, F_small);
     double diff = (cc_small.voigt_matrix() - CC_small.voigt_matrix()).norm();
-    report("tangent_small_F_approx_CC", diff < 1.0);  // O(ε) difference
+    CHECK(diff < 1.0);  // O(ε) difference
 }
 
 
@@ -637,7 +596,7 @@ void test_tangent_roundtrip() {
 //  18.  Almansi ↔ Green-Lagrange consistency
 // =============================================================================
 
-void test_almansi_green_lagrange() {
+TEST_CASE("Almansi strain is the push-forward of Green-Lagrange") {
     // For any F:  e_Almansi = (1/2)(I - F⁻ᵀ F⁻¹)
     //             E_GL      = (1/2)(FᵀF - I)
     //
@@ -662,10 +621,10 @@ void test_almansi_green_lagrange() {
         F_inv.transpose() * E_GL.matrix() * F_inv;
 
     double err = (e_from_E - e_A.matrix()).cwiseAbs().maxCoeff();
-    report("almansi_GL_push_forward", err < 1e-13);
+    CHECK(err < 1e-13);
 }
 
-void test_updated_lagrangian_evaluate_spatial_carrier() {
+TEST_CASE("UpdatedLagrangian::evaluate returns Almansi strain and the spatial B") {
     auto grad = grad_cst_2d();
     Eigen::VectorXd u(6);
     u << 0.08, -0.02,
@@ -682,8 +641,8 @@ void test_updated_lagrangian_evaluate_spatial_carrier() {
         (kin.strain_voigt - e.voigt_engineering()).cwiseAbs().maxCoeff();
     double b_err = (kin.B - b).cwiseAbs().maxCoeff();
 
-    report("updated_lagrangian_eval_almansi", strain_err < 1e-13);
-    report("updated_lagrangian_eval_spatial_B", b_err < 1e-13);
+    CHECK(strain_err < 1e-13);
+    CHECK(b_err < 1e-13);
 }
 
 
@@ -691,7 +650,7 @@ void test_updated_lagrangian_evaluate_spatial_carrier() {
 //  Extra: UL ≡ TL at zero displacement (both give zero)
 // =============================================================================
 
-void test_UL_TL_at_zero() {
+TEST_CASE("UL and TL agree at zero displacement") {
     SaintVenantKirchhoff<3> svk{lam_ref, mu_ref};
     auto grad = grad_tet_3d();
     Eigen::VectorXd u = Eigen::VectorXd::Zero(12);
@@ -700,8 +659,9 @@ void test_UL_TL_at_zero() {
     auto [f_UL, K_UL] =
         UpdatedLagrangian::assemble_spatial_from_gradients<3>(grad, 3, u, svk);
 
-    report("UL_TL_zero_f", f_TL.norm() < 1e-14 && f_UL.norm() < 1e-14);
-    report("UL_TL_zero_K", (K_TL - K_UL).norm() < 1e-12);
+    CHECK(f_TL.norm() < 1e-14);
+    CHECK(f_UL.norm() < 1e-14);
+    CHECK((K_TL - K_UL).norm() < 1e-12);
 }
 
 
@@ -709,7 +669,7 @@ void test_UL_TL_at_zero() {
 //  Extra: UL with large deformation (20% stretch)
 // =============================================================================
 
-void test_UL_TL_large_deformation() {
+TEST_CASE("UL and TL agree under a large stretch") {
     CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
     auto grad = grad_tet_3d();
 
@@ -727,56 +687,6 @@ void test_UL_TL_large_deformation() {
     double f_err = (f_TL - f_UL).cwiseAbs().maxCoeff();
     double K_err = (K_TL - K_UL).cwiseAbs().maxCoeff();
 
-    report("UL_TL_large_f", f_err < 1e-9);
-    report("UL_TL_large_K", K_err < 1e-9);
-}
-
-
-// =============================================================================
-//  main
-// =============================================================================
-
-int main() {
-    std::cout << "\n══════════════════════════════════════════════════════\n"
-              << "  Updated Lagrangian Tests (Phase 6)\n"
-              << "══════════════════════════════════════════════════════\n";
-
-    std::cout << "\n── Push-forward stress ──\n";
-    test_push_forward_stress();
-
-    std::cout << "\n── Spatial gradients ──\n";
-    test_spatial_gradients();
-
-    std::cout << "\n── Grand equivalence: UL ≡ TL ──\n";
-    test_grand_equivalence();
-
-    std::cout << "\n── Push-forward tangent properties ──\n";
-    test_tangent_push_forward_properties();
-
-    std::cout << "\n── UL Newton convergence ──\n";
-    test_UL_newton();
-
-    std::cout << "\n── UL Patch test ──\n";
-    test_UL_patch();
-
-    std::cout << "\n── Tangent push-forward round-trip ──\n";
-    test_tangent_roundtrip();
-
-    std::cout << "\n── Almansi ↔ Green-Lagrange ──\n";
-    test_almansi_green_lagrange();
-    std::cout << "\n── Updated Lagrangian evaluate() spatial path ──\n";
-    test_updated_lagrangian_evaluate_spatial_carrier();
-
-    std::cout << "\n── UL ≡ TL at zero ──\n";
-    test_UL_TL_at_zero();
-
-    std::cout << "\n── UL ≡ TL large deformation ──\n";
-    test_UL_TL_large_deformation();
-
-    std::cout << "\n══════════════════════════════════════════════════════\n"
-              << "  Results: " << passed << " passed, " << failed << " failed"
-              << " (total " << (passed + failed) << ")\n"
-              << "══════════════════════════════════════════════════════\n\n";
-
-    return failed > 0 ? 1 : 0;
+    CHECK(f_err < 1e-9);
+    CHECK(K_err < 1e-9);
 }
