@@ -354,6 +354,7 @@ class BasicNonlinearSubModelEvolver {
             section_height,
             &penalty_couplings_,
             alpha_penalty_,
+            penalty_coupling_law_,
             make_bc_applicator_(),
             make_state_ops_(),
             condensed_workspace_.get()};

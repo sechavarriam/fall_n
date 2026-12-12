@@ -95,6 +95,7 @@ private:
     double section_height_{0.0};
     const std::vector<PenaltyCouplingEntry>* penalty_couplings_{nullptr};
     double alpha_penalty_{0.0};
+    PenaltyCouplingLaw penalty_coupling_law_{};
     LocalBoundaryConditionApplicator<ModelT, SubModelT> bc_applicator_{};
     PersistentLocalStateOps<ModelT> state_ops_{};
     condensation::SparseSchurComplementWorkspace<SparseMatrixT>*
@@ -352,18 +353,34 @@ private:
         }
     }
 
+    // Adds the stiffness of the rebar-host couplings. Each direction of a
+    // coupling takes the tangent of the coupling law at its current gap, as
+    // the SNES Jacobian does, so the condensed operator linearizes the same
+    // residual. Without bond slip the tangent is the penalty alpha.
     void append_penalty_coupling_triplets_(
         std::vector<Eigen::Triplet<double>>& triplets,
-        Eigen::Index local_size) const
+        Eigen::Index local_size,
+        Vec u_local) const
     {
         if (!model_ || !penalty_couplings_ || penalty_couplings_->empty()) {
             return;
         }
 
         PetscSection section;
-        DMGetLocalSection(model_->get_plex(), &section);
+        FALL_N_PETSC_CHECK(DMGetLocalSection(model_->get_plex(), &section));
+
+        const PetscScalar* u_arr = nullptr;
+        FALL_N_PETSC_CHECK(VecGetArrayRead(u_local, &u_arr));
 
         for (const auto& pc : *penalty_couplings_) {
+            const auto gap = penalty_coupling_gap(pc, section, u_arr);
+            std::array<double, 3> k{};
+            for (int d = 0; d < 3; ++d) {
+                k[static_cast<std::size_t>(d)] = penalty_coupling_law_
+                    .evaluate(gap[static_cast<std::size_t>(d)], alpha_penalty_)
+                    .tangent;
+            }
+
             PetscInt r_dof = 0;
             PetscSectionGetDof(section, pc.rebar_sieve_pt, &r_dof);
             if (r_dof <= 0) {
@@ -377,7 +394,8 @@ private:
             }
 
             for (int d = 0; d < 3; ++d) {
-                append_triplet_(triplets, r_off + d, r_off + d, alpha_penalty_);
+                append_triplet_(triplets, r_off + d, r_off + d,
+                                k[static_cast<std::size_t>(d)]);
             }
 
             for (const auto& [sp, Ni] : pc.hex_weights) {
@@ -394,7 +412,7 @@ private:
                 }
 
                 for (int d = 0; d < 3; ++d) {
-                    const double v = -alpha_penalty_ * Ni;
+                    const double v = -k[static_cast<std::size_t>(d)] * Ni;
                     append_triplet_(triplets, r_off + d, h_off + d, v);
                     append_triplet_(triplets, h_off + d, r_off + d, v);
                 }
@@ -431,11 +449,13 @@ private:
                             triplets,
                             gi_off + d,
                             gj_off + d,
-                            alpha_penalty_ * Ni * Nj);
+                            k[static_cast<std::size_t>(d)] * Ni * Nj);
                     }
                 }
             }
         }
+
+        FALL_N_PETSC_CHECK(VecRestoreArrayRead(u_local, &u_arr));
     }
 
     [[nodiscard]] LocalAssemblyResult
@@ -497,7 +517,7 @@ private:
             }
         }
 
-        append_penalty_coupling_triplets_(triplets, n_local);
+        append_penalty_coupling_triplets_(triplets, n_local, u_local);
 
         SparseMatrixT tangent(n_local, n_local);
         tangent.setFromTriplets(
@@ -947,6 +967,7 @@ public:
         double section_height,
         const std::vector<PenaltyCouplingEntry>* penalty_couplings,
         double alpha_penalty,
+        PenaltyCouplingLaw penalty_coupling_law,
         LocalBoundaryConditionApplicator<ModelT, SubModelT> bc_applicator,
         PersistentLocalStateOps<ModelT> state_ops,
         condensation::SparseSchurComplementWorkspace<SparseMatrixT>*
@@ -969,6 +990,7 @@ public:
         , section_height_{section_height}
         , penalty_couplings_{penalty_couplings}
         , alpha_penalty_{alpha_penalty}
+        , penalty_coupling_law_{penalty_coupling_law}
         , bc_applicator_{bc_applicator}
         , state_ops_{state_ops}
         , condensed_workspace_{condensed_workspace}

@@ -164,6 +164,50 @@ template <typename Fn>
 
 }  // namespace
 
+// With bond slip the rebar-host couplings soften. The condensed tangent must
+// linearize the same coupling law as the residual, so switching bond slip on must
+// change it about as much as it changes the finite-difference tangent. Comparing
+// the changes cancels most of the gap the two tangents share without bond slip.
+TEST_CASE("the condensed tangent follows the bond-slip coupling law")
+{
+    constexpr double width = 0.30;
+    constexpr double height = 0.30;
+    MultiscaleCoordinator coord;
+    coord.add_critical_element(make_ek(
+        0, Eigen::Vector3d{-2.0e-4, 0.0, 0.0}, Eigen::Vector3d{0.0, 0.0, 1.0e-3}));
+    SubModelSpec spec{width, height, 2, 2, 4};
+    for (const double y : {-0.10, 0.10}) {
+        for (const double z : {-0.10, 0.10}) {
+            spec.rebar_bars.push_back({.y = y, .z = z, .area = 2.0e-4, .diameter = 0.016});
+        }
+    }
+    coord.build_sub_models(spec);
+
+    // A penalty of the order of the bar stiffness, and a slip reference far below
+    // the coupling gaps, so every coupling sits on the softened branch, where the
+    // tangent of the law is zero.
+    auto tangent = [&](bool bond_slip, TangentComputationMode mode) {
+        NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0, ".", 9999);
+        ev.set_regularization_policy(RegularizationPolicyKind::None, 0.0);
+        ev.set_penalty_alpha(1.0e3);
+        ev.set_penalty_bond_slip_regularization(bond_slip, 1.0e-12, 0.0);
+        REQUIRE(ev.solve_step(0.0).converged);
+        ev.set_tangent_computation_mode(mode);
+        return Eigen::MatrixXd(ev.section_response(width, height, 1.0e-6).tangent);
+    };
+    const auto condensed = TangentComputationMode::PreferLinearizedCondensation;
+    const auto fd = TangentComputationMode::ForceAdaptiveFiniteDifference;
+    const Eigen::MatrixXd K_fd = tangent(false, fd);
+    const Eigen::MatrixXd d_fd = tangent(true, fd) - K_fd;
+    const Eigen::MatrixXd d_cond = tangent(true, condensed) - tangent(false, condensed);
+
+    MESSAGE("change with bond slip: finite difference " << d_fd.norm() / K_fd.norm()
+            << " of the tangent, condensed minus finite difference "
+            << (d_cond - d_fd).norm() / d_fd.norm() << " of that change");
+    REQUIRE(d_fd.norm() > 1.0e-3 * K_fd.norm());
+    CHECK((d_cond - d_fd).norm() < 0.5 * d_fd.norm());
+}
+
 TEST_CASE("state-weighted and dual-energy norms do not degrade on plain Frobenius")
 {
     PetscOptionsSetValue(nullptr, "-snes_monitor_cancel", "");
