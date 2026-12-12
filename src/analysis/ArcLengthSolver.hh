@@ -45,6 +45,8 @@
 #include <petscvec.h>
 
 #include "../model/Model.hh"
+#include "../petsc/DMLocalVector.hh"
+#include "../utils/DomainError.hh"
 #include "AnalysisRouteAudit.hh"
 #include "IncrementalControl.hh"
 
@@ -135,17 +137,19 @@ private:
 
     // ─── Internal: assemble residual R(u, λ) = f_int(u) − λ·f_ref ───
 
+    //  A trial state outside a material's domain throws fall_n::DomainError;
+    //  the local vectors go back to the DM all the same.
     void assemble_residual() {
         DM dm = model_->get_plex();
 
-        Vec u_local;
-        DMGetLocalVector(dm, &u_local);
+        petsc::DMLocalVector u_local_lease{dm};
+        Vec u_local = u_local_lease;
         VecSet(u_local, 0.0);
         DMGlobalToLocal(dm, U_, INSERT_VALUES, u_local);
         VecAXPY(u_local, 1.0, model_->imposed_solution());
 
-        Vec f_int_local;
-        DMGetLocalVector(dm, &f_int_local);
+        petsc::DMLocalVector f_int_local_lease{dm};
+        Vec f_int_local = f_int_local_lease;
         VecSet(f_int_local, 0.0);
 
         for (auto& elem : model_->elements())
@@ -161,9 +165,6 @@ private:
         VecAssemblyBegin(R_);
         VecAssemblyEnd(R_);
         VecAXPY(R_, -1.0, f_ext_);   // R = f_int − λ·f_ref
-
-        DMRestoreLocalVector(dm, &u_local);
-        DMRestoreLocalVector(dm, &f_int_local);
     }
 
     // ─── Internal: assemble tangent K_t(u) ──────────────────────────
@@ -172,8 +173,8 @@ private:
         DM dm = model_->get_plex();
         MatZeroEntries(K_);
 
-        Vec u_local;
-        DMGetLocalVector(dm, &u_local);
+        petsc::DMLocalVector u_local_lease{dm};
+        Vec u_local = u_local_lease;
         VecSet(u_local, 0.0);
         DMGlobalToLocal(dm, U_, INSERT_VALUES, u_local);
         VecAXPY(u_local, 1.0, model_->imposed_solution());
@@ -186,8 +187,6 @@ private:
 
         MatAssemblyBegin(K_, MAT_FINAL_ASSEMBLY);
         MatAssemblyEnd(K_, MAT_FINAL_ASSEMBLY);
-
-        DMRestoreLocalVector(dm, &u_local);
     }
 
     // ─── Internal: commit material state ────────────────────────────
@@ -391,7 +390,51 @@ public:
 
         // ── 4. Corrector iterations ───────────────────────────────
         bool converged = false;
+        try {
+            converged = correct_(result);
+        } catch (const fall_n::DomainError&) {
+            // A trial state left a material's domain: the step fails and is
+            // rolled back below. The tangent may be half assembled.
+            MatAssemblyBegin(K_, MAT_FINAL_ASSEMBLY);
+            MatAssemblyEnd(K_, MAT_FINAL_ASSEMBLY);
+        }
+
+        // ── 5. Post-process ───────────────────────────────────────
+        if (converged) {
+            commit_state();
+            delta_lambda_prev_ = delta_lambda_step_;
+        } else {
+            // Rollback
+            VecCopy(u_trial_, U_);
+            lambda_ = lambda_snapshot;
+            delta_lambda_step_ = 0.0;
+            revert_state();
+        }
+
+        result.converged    = converged;
+        result.lambda       = lambda_;
+        result.delta_lambda = delta_lambda_step_;
+
+        // Compute actual arc distance
+        double du_norm;
+        VecNorm(delta_u_step_, NORM_2, &du_norm);
+        result.arc_length = std::sqrt(du_norm * du_norm
+                                      + psi_ * psi_ * delta_lambda_step_ * delta_lambda_step_
+                                        * f_ref_norm_sq_);
+
+        return result;
+    }
+
+private:
+    // Corrector iterations of solve_step(): Newton on the residual under the
+    //  arc-length constraint, from the predicted state. Returns whether the
+    //  residual converged. A trial state outside a material's domain throws
+    //  fall_n::DomainError.
+    bool correct_(ArcLengthResult& result)
+    {
+        bool converged = false;
         double R_norm0 = 0.0;
+        double duf_dot_duf = 0.0;
 
         for (int iter = 0; iter < max_iter_; ++iter) {
             // Assemble residual and tangent
@@ -476,31 +519,10 @@ public:
             VecScale(f_ext_, lambda_);
         }
 
-        // ── 5. Post-process ───────────────────────────────────────
-        if (converged) {
-            commit_state();
-            delta_lambda_prev_ = delta_lambda_step_;
-        } else {
-            // Rollback
-            VecCopy(u_trial_, U_);
-            lambda_ = lambda_snapshot;
-            delta_lambda_step_ = 0.0;
-            revert_state();
-        }
-
-        result.converged    = converged;
-        result.lambda       = lambda_;
-        result.delta_lambda = delta_lambda_step_;
-
-        // Compute actual arc distance
-        double du_norm;
-        VecNorm(delta_u_step_, NORM_2, &du_norm);
-        result.arc_length = std::sqrt(du_norm * du_norm
-                                      + psi_ * psi_ * delta_lambda_step_ * delta_lambda_step_
-                                        * f_ref_norm_sq_);
-
-        return result;
+        return converged;
     }
+
+public:
 
     // ─── Solve N arc-length steps ──────────────────────────────────
 

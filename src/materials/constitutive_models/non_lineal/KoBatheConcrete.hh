@@ -50,6 +50,7 @@
 // =============================================================================
 
 #include <cmath>
+#include <limits>
 #include <cstddef>
 #include <iostream>
 #include <algorithm>
@@ -62,6 +63,7 @@
 
 #include "../../MaterialPolicy.hh"
 #include "../../ConstitutiveRelation.hh"
+#include "../../local_problem/LocalNewtonAcceptance.hh"
 
 
 // =============================================================================
@@ -193,6 +195,62 @@ struct KoBatheParameters {
         z = std::max(z - res / J, z_lo);
     }
     return std::max((std::pow(z, p) - ep1) / sq23, 0.0);
+}
+
+/// Plastic multiplier of the uniaxial or the biaxial surface of Ko and Bathe.
+struct KoBatheSurfaceMultiplier {
+    double dlam{0.0};
+    bool   converged{true};
+};
+
+/// Solves  ee − dlam − F(ep + √(2/3)·dlam) = 0  for dlam ≥ 0 by Newton from
+/// dlam = 0, where F = fc·fp ≥ 0 is the failure curve of the surface and dF
+/// its slope. The residual g is positive at dlam = 0 (the surface is active)
+/// and g(ee) = −F ≤ 0, so [0, ee] brackets a root. Each Newton step that
+/// stays inside the current bracket is taken as is; a step that leaves it,
+/// or a non-negative slope (a softening branch steeper than −1/√(2/3), where
+/// g first grows), is replaced by bisection. Where plain Newton converges
+/// the iterates are its own. The iteration stops when |g| < tol. An iterate
+/// left at max_iter is still converged when its correction is at most
+/// fall_n::local_newton_step_tolerance·dlam (a stall on round-off);
+/// otherwise converged is false and the caller reports the state.
+template <class FailureCurve, class FailureSlope>
+[[nodiscard]] KoBatheSurfaceMultiplier ko_bathe_surface_multiplier(
+    double ee, double ep, FailureCurve&& F, FailureSlope&& dF,
+    double tol = 1.0e-12, int max_iter = 50)
+{
+    constexpr double sq23 = 0.816496580927726;  // √(2/3)
+    double lo = 0.0;                                     // g(lo) > 0
+    double hi = std::numeric_limits<double>::infinity(); // g(hi) ≤ 0 once known
+    double dlam = 0.0;
+    // The residual at dlam, the bracket updated with its sign, and the next
+    // iterate: the Newton step when it stays inside the bracket, else the
+    // midpoint. The size of that move is the correction at dlam.
+    const auto next_iterate = [&](double& res, double& correction) {
+        const double ep_t = ep + sq23 * dlam;
+        res = ee - dlam - F(ep_t);
+        if (res > 0.0) lo = dlam; else hi = dlam;
+        const double J = -1.0 - sq23 * dF(ep_t);
+        const double newton = dlam - res / J;
+        if (J < 0.0 && newton > lo && newton < hi) {
+            correction = std::abs(newton - dlam);
+            return newton;
+        }
+        const double upper = std::isfinite(hi) ? hi : std::max(ee, lo);
+        correction = 0.5 * (upper - lo);
+        return lo + correction;
+    };
+    double res = 0.0;
+    double correction = 0.0;
+    for (int it = 0; it < max_iter; ++it) {
+        const double next = next_iterate(res, correction);
+        if (std::abs(res) < tol) return {dlam, true};
+        dlam = next;
+    }
+    next_iterate(res, correction);
+    if (std::abs(res) < tol) return {dlam, true};
+    return {dlam, fall_n::local_newton_stalled_at_precision(
+                      std::abs(res), correction, dlam)};
 }
 
 
@@ -781,6 +839,7 @@ private:
         Eigen::Vector3d eps_plastic;  // updated plastic strain (Voigt global)
         double ep1{0.0}, ep2{0.0}, ep3{0.0};  // effective plastic strains
         bool plastic_active{false};
+        bool converged{true};  // the surface returns met their tolerance
     };
 
     [[nodiscard]] double dfp2_dep(double ep2, const FailureCurveCoeffs& fcc) const {
@@ -866,32 +925,32 @@ private:
         const double ep1_new = ep1 + sq23 * dlam1;
         fcc = failure_coefficients(ep1_new);
 
+        bool converged = true;
+
         // Surface 2: uniaxial
         if (f2 > TOL) {
-            for (int it = 0; it < max_iter; ++it) {
-                const double ep2_t = ep2 + sq23 * dlam2;
-                const double res = ee2 - dlam2 - fc_fp2(ep2_t, fcc);
-                if (std::abs(res) < TOL) break;
-                const double J = -1.0 - sq23 * dfp2_dep(ep2_t, fcc);
-                dlam2 -= res / J;
-                dlam2 = std::max(dlam2, 0.0);
-            }
+            const auto uniaxial = ko_bathe_surface_multiplier(
+                ee2, ep2,
+                [&](double ep) { return fc_fp2(ep, fcc); },
+                [&](double ep) { return dfp2_dep(ep, fcc); },
+                TOL, max_iter);
+            dlam2 = uniaxial.dlam;
+            converged = converged && uniaxial.converged;
         }
 
         // Surface 3: biaxial
         if (f3 > TOL) {
-            for (int it = 0; it < max_iter; ++it) {
-                const double ep3_t = ep3 + sq23 * dlam3;
-                const double res = ee3 - dlam3 - fc_fp3(ep3_t, fcc);
-                if (std::abs(res) < TOL) break;
-                const double J = -1.0 - sq23 * dfp3_dep(ep3_t, fcc);
-                dlam3 -= res / J;
-                dlam3 = std::max(dlam3, 0.0);
-            }
+            const auto biaxial = ko_bathe_surface_multiplier(
+                ee3, ep3,
+                [&](double ep) { return fc_fp3(ep, fcc); },
+                [&](double ep) { return dfp3_dep(ep, fcc); },
+                TOL, max_iter);
+            dlam3 = biaxial.dlam;
+            converged = converged && biaxial.converged;
         }
 
         if (dlam1 < TOL && dlam2 < TOL && dlam3 < TOL) {
-            return {eps_plastic_old, ep1, ep2, ep3, false};
+            return {eps_plastic_old, ep1, ep2, ep3, false, converged};
         }
 
         // Update effective plastic strains
@@ -917,7 +976,7 @@ private:
         deps_p_global[1] = deps_p1 * s2 + deps_p2 * c2;
         deps_p_global[2] = 2.0 * (deps_p1 - deps_p2) * cs;
 
-        return {eps_plastic_old + deps_p_global, ep1, ep2, ep3, true};
+        return {eps_plastic_old + deps_p_global, ep1, ep2, ep3, true, converged};
     }
 
 
@@ -939,6 +998,7 @@ private:
         Eigen::Vector3d stress;
         TangentT        tangent;
         KoBatheState     state_new;
+        bool            plastic_return_converged{true};
     };
 
     [[nodiscard]] EvalResult evaluate(
@@ -1071,7 +1131,24 @@ private:
         // ─── Update committed state ──────────────────────────────────
         st.eps_committed = eps_total;
 
-        return {sigma, C_tangent, st};
+        return {sigma, C_tangent, st, pl.converged};
+    }
+
+    // Evaluation of a trial state for the global solver. A plastic return
+    // that did not converge throws fall_n::DomainError, so the solver
+    // shortens the step instead of using that stress. commit() and update()
+    // call evaluate() directly: a state already accepted is never refused.
+    [[nodiscard]] EvalResult evaluate_trial_(
+        const Eigen::Vector3d& eps_total,
+        const KoBatheState& state) const
+    {
+        auto result = evaluate(eps_total, state);
+        if (!result.plastic_return_converged) {
+            throw fall_n::DomainError(
+                "KoBatheConcrete: the plastic return to the uniaxial or "
+                "biaxial surface did not converge");
+        }
+        return result;
     }
 
 
@@ -1085,7 +1162,7 @@ public:
         const KinematicT& strain,
         const InternalVariablesT& alpha) const
     {
-        auto result = evaluate(strain.components(), alpha);
+        auto result = evaluate_trial_(strain.components(), alpha);
         ConjugateT stress;
         stress.set_components(result.stress);
         return stress;
@@ -1095,7 +1172,7 @@ public:
         const KinematicT& strain,
         const InternalVariablesT& alpha) const
     {
-        return evaluate(strain.components(), alpha).tangent;
+        return evaluate_trial_(strain.components(), alpha).tangent;
     }
 
     void commit(InternalVariablesT& alpha, const KinematicT& strain) const {
@@ -1103,14 +1180,14 @@ public:
     }
 
     [[nodiscard]] ConjugateT compute_response(const KinematicT& strain) const {
-        auto result = evaluate(strain.components(), state_);
+        auto result = evaluate_trial_(strain.components(), state_);
         ConjugateT stress;
         stress.set_components(result.stress);
         return stress;
     }
 
     [[nodiscard]] TangentT tangent(const KinematicT& strain) const {
-        return evaluate(strain.components(), state_).tangent;
+        return evaluate_trial_(strain.components(), state_).tangent;
     }
 
     // =====================================================================

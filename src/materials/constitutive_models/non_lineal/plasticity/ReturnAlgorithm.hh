@@ -101,6 +101,10 @@ struct LocalNonlinearReturnAlgorithm {
     [[no_unique_address]] LocalProblemT local_problem_{};
     [[no_unique_address]] LocalSolverT local_solver_{};
 
+    /// Return map of a trial state. A local solve that ends without an
+    /// acceptable solution (see local_solve_acceptable) throws
+    /// fall_n::DomainError, so the global solver shortens the step instead of
+    /// using the iterate.
     template <typename Relation>
         requires LocalNonlinearProblem<
                      LocalProblemT,
@@ -115,6 +119,40 @@ struct LocalNonlinearReturnAlgorithm {
         const Relation& relation,
         const typename Relation::StrainVectorT& total_strain,
         const typename Relation::InternalVariablesT& alpha) const
+        -> typename Relation::ReturnMapResultT
+    {
+        return integrate_(relation, total_strain, alpha, /*report_failure=*/true);
+    }
+
+    /// Return map of a state the global solver has accepted (commit). It
+    /// throws nothing for a local solve that stops early and keeps the
+    /// iterate: the commit of a converged step cannot fail.
+    template <typename Relation>
+        requires LocalNonlinearProblem<
+                     LocalProblemT,
+                     Relation,
+                     typename LocalProblemT::template ContextT<Relation>> &&
+                 LocalNonlinearSolverPolicy<
+                     LocalSolverT,
+                     LocalProblemT,
+                     Relation,
+                     typename LocalProblemT::template ContextT<Relation>>
+    [[nodiscard]] auto integrate_committed(
+        const Relation& relation,
+        const typename Relation::StrainVectorT& total_strain,
+        const typename Relation::InternalVariablesT& alpha) const
+        -> typename Relation::ReturnMapResultT
+    {
+        return integrate_(relation, total_strain, alpha, /*report_failure=*/false);
+    }
+
+private:
+    template <typename Relation>
+    [[nodiscard]] auto integrate_(
+        const Relation& relation,
+        const typename Relation::StrainVectorT& total_strain,
+        const typename Relation::InternalVariablesT& alpha,
+        bool report_failure) const
         -> typename Relation::ReturnMapResultT
     {
         auto trial = relation.elastic_predictor(total_strain, alpha);
@@ -132,6 +170,9 @@ struct LocalNonlinearReturnAlgorithm {
 
         const auto solve_result =
             local_solver_.solve(local_problem_, relation, context);
+        if (report_failure && !local_solve_acceptable(solve_result)) {
+            throw_local_solve_failure("plastic consistency return", solve_result);
+        }
         const double delta_gamma = solve_result.solution;
         const auto alpha_new =
             relation.evolve_internal_variables(alpha, delta_gamma, n_hat);
@@ -189,6 +230,18 @@ struct NewtonConsistencyReturnAlgorithm {
         return LocalNonlinearReturnAlgorithm<LocalProblemT, LocalSolverT>{
             local_problem_, local_solver_
         }.integrate(relation, total_strain, alpha);
+    }
+
+    template <typename Relation>
+    [[nodiscard]] auto integrate_committed(
+        const Relation& relation,
+        const typename Relation::StrainVectorT& total_strain,
+        const typename Relation::InternalVariablesT& alpha) const
+        -> typename Relation::ReturnMapResultT
+    {
+        return LocalNonlinearReturnAlgorithm<LocalProblemT, LocalSolverT>{
+            local_problem_, local_solver_
+        }.integrate_committed(relation, total_strain, alpha);
     }
 };
 

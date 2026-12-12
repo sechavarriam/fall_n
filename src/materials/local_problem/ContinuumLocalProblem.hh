@@ -126,6 +126,10 @@ struct ContinuumLocalIntegrationAlgorithm {
     [[no_unique_address]] LocalProblemT local_problem_{};
     [[no_unique_address]] LocalSolverT local_solver_{};
 
+    /// Local update of a trial state. A local solve that ends without an
+    /// acceptable solution (see local_solve_acceptable) throws
+    /// fall_n::DomainError, so the global solver shortens the step instead of
+    /// using the iterate.
     template <typename Relation>
         requires ContinuumLocalProblemPolicy<LocalProblemT, Relation> &&
                  LocalNonlinearSolverPolicy<
@@ -139,6 +143,37 @@ struct ContinuumLocalIntegrationAlgorithm {
         const typename Relation::InternalVariablesT& alpha) const
         -> typename LocalProblemT::template ResultT<Relation>
     {
+        return integrate_(relation, kin, alpha, /*report_failure=*/true);
+    }
+
+    /// Local update of a state the global solver has accepted (commit). It
+    /// throws nothing for a local solve that stops early and keeps the
+    /// iterate: the commit of a converged step cannot fail.
+    template <typename Relation>
+        requires ContinuumLocalProblemPolicy<LocalProblemT, Relation> &&
+                 LocalNonlinearSolverPolicy<
+                     LocalSolverT,
+                     LocalProblemT,
+                     Relation,
+                     typename LocalProblemT::template ContextT<Relation>>
+    [[nodiscard]] auto integrate_committed(
+        const Relation& relation,
+        const continuum::ConstitutiveKinematics<Relation::MaterialPolicyT::dim>& kin,
+        const typename Relation::InternalVariablesT& alpha) const
+        -> typename LocalProblemT::template ResultT<Relation>
+    {
+        return integrate_(relation, kin, alpha, /*report_failure=*/false);
+    }
+
+private:
+    template <typename Relation>
+    [[nodiscard]] auto integrate_(
+        const Relation& relation,
+        const continuum::ConstitutiveKinematics<Relation::MaterialPolicyT::dim>& kin,
+        const typename Relation::InternalVariablesT& alpha,
+        bool report_failure) const
+        -> typename LocalProblemT::template ResultT<Relation>
+    {
         const auto context = local_problem_.make_context(relation, kin, alpha);
         if (!local_problem_.is_inelastic(relation, context)) {
             return local_problem_.elastic_result(relation, context);
@@ -146,6 +181,9 @@ struct ContinuumLocalIntegrationAlgorithm {
 
         const auto solve_result =
             local_solver_.solve(local_problem_, relation, context);
+        if (report_failure && !local_solve_acceptable(solve_result)) {
+            throw_local_solve_failure("continuum local problem", solve_result);
+        }
         return local_problem_.finalize(relation, context, solve_result.solution);
     }
 };

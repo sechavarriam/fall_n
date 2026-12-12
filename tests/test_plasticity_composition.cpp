@@ -31,6 +31,7 @@
 #include "../src/materials/local_problem/LocalNonlinearProblem.hh"
 #include "../src/materials/local_problem/NewtonLocalSolver.hh"
 #include "../src/materials/constitutive_models/non_lineal/plasticity/ScalarConsistencyProblem.hh"
+#include "../src/utils/DomainError.hh"
 
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -869,4 +870,155 @@ TEST_CASE("Newton sub-policies are injectable") {
     CHECK(std::abs(half_step_result.solution[1] - 1.0) < 1e-6);
     // The damped path needs iterations instead of one exact update.
     CHECK(half_step_result.iterations > 0);
+}
+
+
+// ─── Local Newton stopped at its iteration cap ───────────────────────────────
+
+namespace {
+
+// Scalar return map: stress = trial − Δγ, internal variable α + Δγ, yield
+// at 1. The consistency equation is the local problem's own residual.
+struct ScalarReturnRelation {
+    using StrainVectorT = double;
+    using TrialStateT = double;
+    using InternalVariablesT = double;
+
+    struct ReturnMapResultT {
+        double stress{0.0};
+        double tangent{0.0};
+        double alpha_new{0.0};
+        bool plastic{false};
+    };
+
+    [[nodiscard]] double elastic_predictor(double strain, double) const { return strain; }
+    [[nodiscard]] double effective_trial(double trial, double) const { return trial; }
+    [[nodiscard]] double evaluate_yield_function(double trial, double) const {
+        return trial - 1.0;
+    }
+    [[nodiscard]] ReturnMapResultT make_elastic_result(double trial, double alpha) const {
+        return {trial, 1.0, alpha, false};
+    }
+    [[nodiscard]] double flow_direction(double) const { return 1.0; }
+    [[nodiscard]] double evolve_internal_variables(double alpha, double dg, double) const {
+        return alpha + dg;
+    }
+    [[nodiscard]] double hardening_modulus(double) const { return 0.0; }
+    [[nodiscard]] double corrected_stress(double trial, double dg, double n) const {
+        return trial - dg * n;
+    }
+    [[nodiscard]] double consistent_tangent(double, double, double, double) const {
+        return 0.0;
+    }
+};
+
+template <typename Relation>
+struct ScalarReturnContext {
+    double trial{0.0};
+    double effective_trial{0.0};
+    double alpha{0.0};
+    double flow_direction{0.0};
+    double trial_overstress{0.0};
+};
+
+// r(x) = x³ − 8, root 2, Newton from x = 10.
+struct CubicLocalProblem {
+    using UnknownT = double;
+    using ResidualT = double;
+    using JacobianT = double;
+
+    template <typename Relation>
+    using ContextT = ScalarReturnContext<Relation>;
+
+    template <typename Relation>
+    [[nodiscard]] double initial_guess(const Relation&, const ContextT<Relation>&) const {
+        return 10.0;
+    }
+    template <typename Relation>
+    [[nodiscard]] double residual(const Relation&, const ContextT<Relation>&, double x) const {
+        return x * x * x - 8.0;
+    }
+    template <typename Relation>
+    [[nodiscard]] double jacobian(const Relation&, const ContextT<Relation>&, double x) const {
+        return 3.0 * x * x;
+    }
+    [[nodiscard]] double residual_norm(double r) const noexcept { return std::abs(r); }
+};
+
+// r(x) = 1e6 (x − 2) + 1e-6, root 2 − 1e-12. Doubles near 2 are 2.2e-16
+// apart, so |r| cannot drop below about 9e-11: Newton stalls on round-off
+// above the 1e-12 tolerance, with corrections of about 1e-16.
+struct RoundOffFloorProblem {
+    using UnknownT = double;
+    using ResidualT = double;
+    using JacobianT = double;
+
+    template <typename Relation>
+    using ContextT = ScalarReturnContext<Relation>;
+
+    template <typename Relation>
+    [[nodiscard]] double initial_guess(const Relation&, const ContextT<Relation>&) const {
+        return 10.0;
+    }
+    template <typename Relation>
+    [[nodiscard]] double residual(const Relation&, const ContextT<Relation>&, double x) const {
+        return 1.0e6 * (x - 2.0) + 1.0e-6;
+    }
+    template <typename Relation>
+    [[nodiscard]] double jacobian(const Relation&, const ContextT<Relation>&, double) const {
+        return 1.0e6;
+    }
+    [[nodiscard]] double residual_norm(double r) const noexcept { return std::abs(r); }
+};
+
+} // namespace
+
+TEST_CASE("a local Newton stopped at its cap is reported instead of accepted") {
+    const ScalarReturnRelation relation{};
+    const CubicLocalProblem problem{};
+    const CubicLocalProblem::ContextT<ScalarReturnRelation> context{};
+
+    // Two Newton steps from 10 leave x = 4.5 with a correction of 1.4.
+    const auto stopped = NewtonLocalSolver<2>{}.solve(problem, relation, context);
+    CHECK_FALSE(stopped.converged);
+    CHECK_FALSE(local_solve_acceptable(stopped));
+
+    const auto solved = NewtonLocalSolver<40>{}.solve(problem, relation, context);
+    REQUIRE(solved.converged);
+    CHECK(local_solve_acceptable(solved));
+    CHECK(std::abs(solved.solution - 2.0) < 1e-12);
+
+    // The return map of a trial state reports the capped solve...
+    using CappedReturn = LocalNonlinearReturnAlgorithm<CubicLocalProblem, NewtonLocalSolver<2>>;
+    CHECK_THROWS_AS((void)CappedReturn{}.integrate(relation, 3.0, 0.0), fall_n::DomainError);
+
+    // ...and the return map of an accepted state (commit) keeps the iterate.
+    ScalarReturnRelation::ReturnMapResultT committed{};
+    CHECK_NOTHROW(committed = CappedReturn{}.integrate_committed(relation, 3.0, 0.0));
+    CHECK(committed.alpha_new == doctest::Approx(stopped.solution));
+
+    // With enough iterations the trial return goes through: Δγ = 2.
+    using FullReturn = LocalNonlinearReturnAlgorithm<CubicLocalProblem, NewtonLocalSolver<40>>;
+    const auto returned = FullReturn{}.integrate(relation, 3.0, 0.0);
+    CHECK(returned.plastic);
+    CHECK(returned.stress == doctest::Approx(1.0));
+}
+
+TEST_CASE("a local Newton that stalls on round-off is accepted") {
+    const ScalarReturnRelation relation{};
+    const RoundOffFloorProblem problem{};
+    const RoundOffFloorProblem::ContextT<ScalarReturnRelation> context{};
+
+    const auto result = NewtonLocalSolver<20>{}.solve(problem, relation, context);
+
+    // The residual never reaches 1e-12, but the iterate is at the precision
+    // of doubles: the iteration is not reported.
+    CHECK_FALSE(result.converged);
+    CHECK(result.residual_norm < 1.0e-9);
+    CHECK(result.newton_correction_norm
+          <= fall_n::local_newton_step_tolerance * result.solution_norm);
+    CHECK(local_solve_acceptable(result));
+
+    using Return = LocalNonlinearReturnAlgorithm<RoundOffFloorProblem, NewtonLocalSolver<20>>;
+    CHECK_NOTHROW((void)Return{}.integrate(relation, 3.0, 0.0));
 }

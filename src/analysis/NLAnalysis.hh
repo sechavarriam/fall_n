@@ -336,7 +336,10 @@ private:
 
         PetscReal residual_norm = 0.0;
         FALL_N_PETSC_CHECK(VecNorm(predictor_linear_rhs_.get(), NORM_2, &residual_norm));
-        if (!(residual_norm > 0.0)) {
+        // A state outside a material's domain comes back as a SNES domain
+        // error, which leaves a residual that is not finite: no predictor.
+        if (!(residual_norm > 0.0)
+            || !std::isfinite(static_cast<double>(residual_norm))) {
             return false;
         }
 
@@ -619,12 +622,17 @@ private:
     //  Assembly is parallelised in two phases:
     //    Phase 1 — Extract element DOFs + compute f_e  (parallel, thread-safe)
     //    Phase 2 — Inject f_e into PETSc local vector  (sequential, PETSc API)
+    //
+    //  A trial state outside a material's domain (fall_n::DomainError) is
+    //  reported to SNES as a domain error, so the line search shortens the
+    //  step. Called directly with snes == nullptr (evaluate_residual_at), the
+    //  DomainError reaches the caller.
 
     static PetscErrorCode FormResidual(
-        SNES /*snes*/, Vec u_global, Vec R_out, void* ctx_ptr)
+        SNES snes, Vec u_global, Vec R_out, void* ctx_ptr)
     {
         PetscFunctionBeginUser;
-        const PetscErrorCode status = petsc::guard([&] {
+        const PetscErrorCode status = petsc::guard(snes, [&] {
             assemble_residual_(static_cast<Context*>(ctx_ptr), u_global, R_out);
         });
         PetscFunctionReturn(status);
@@ -635,15 +643,16 @@ private:
         auto* model = ctx->model;
         DM    dm    = model->get_plex();
 
-        // Scatter global → local (+ add imposed BCs)
-        Vec u_local;
-        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+        // Scatter global → local (+ add imposed BCs). The local vectors go
+        // back to the DM also when a material update throws.
+        petsc::DMLocalVector u_local_lease{dm};
+        Vec u_local = u_local_lease;
         FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
         FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_global, INSERT_VALUES, u_local));
         FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model->imposed_solution()));
 
-        Vec f_int_local;
-        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &f_int_local));
+        petsc::DMLocalVector f_int_local_lease{dm};
+        Vec f_int_local = f_int_local_lease;
         FALL_N_PETSC_CHECK(VecSet(f_int_local, 0.0));
 
         if constexpr (has_explicit_local_nonlinear_api) {
@@ -699,9 +708,6 @@ private:
 
           // R = f_int − f_ext
           FALL_N_PETSC_CHECK(VecAXPY(R_out, -1.0, ctx->f_ext));
-
-        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
-        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &f_int_local));
     }
 
     // ─── SNES callback: Jacobian  J(u) = K_t(u) ──────────────────
@@ -714,12 +720,15 @@ private:
     //  Assembly is parallelised in two phases:
     //    Phase 1 — Extract DOFs + compute K_e  (parallel, thread-safe)
     //    Phase 2 — Inject K_e into PETSc Mat   (sequential, PETSc API)
+    //
+    //  A fall_n::DomainError is reported as a SNES Jacobian domain error, as
+    //  for the residual.
 
     static PetscErrorCode FormJacobian(
-        SNES /*snes*/, Vec u_global, Mat J_mat, Mat /*P*/, void* ctx_ptr)
+        SNES snes, Vec u_global, Mat J_mat, Mat P_mat, void* ctx_ptr)
     {
         PetscFunctionBeginUser;
-        const PetscErrorCode status = petsc::guard([&] {
+        const PetscErrorCode status = petsc::guard(snes, J_mat, P_mat, [&] {
             assemble_jacobian_(static_cast<Context*>(ctx_ptr), u_global, J_mat);
         });
         PetscFunctionReturn(status);
@@ -733,8 +742,8 @@ private:
         FALL_N_PETSC_CHECK(MatZeroEntries(J_mat));
 
         // Scatter global → local (+ imposed BCs)
-        Vec u_local;
-        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+        petsc::DMLocalVector u_local_lease{dm};
+        Vec u_local = u_local_lease;
         FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
         FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_global, INSERT_VALUES, u_local));
         FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model->imposed_solution()));
@@ -775,8 +784,6 @@ private:
 
         FALL_N_PETSC_CHECK(MatAssemblyBegin(J_mat, MAT_FINAL_ASSEMBLY));
         FALL_N_PETSC_CHECK(MatAssemblyEnd(J_mat, MAT_FINAL_ASSEMBLY));
-
-        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
     }
 
     // ─── Commit material state after global convergence ─────────
@@ -1068,6 +1075,8 @@ public:
     /// apply_incremental_control_parameter(...). No material state is committed
     /// here; callers implementing trial continuation should checkpoint/rollback
     /// around rejected states just as solve_incremental() does internally.
+    /// A trial state outside a material's domain throws fall_n::DomainError;
+    /// the continuation engines treat it as a failed step.
     void evaluate_residual_at(Vec u_global, Vec residual_out)
     {
         setup();
@@ -1076,6 +1085,7 @@ public:
     }
 
     /// Evaluate K_t(u, p) with the same tangent assembly path used by SNES.
+    /// Throws fall_n::DomainError as evaluate_residual_at() does.
     void evaluate_tangent_at(Vec u_global, Mat tangent_out)
     {
         setup();

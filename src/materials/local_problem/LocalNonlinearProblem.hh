@@ -72,6 +72,17 @@ template <typename ResidualT>
     }
 }
 
+/// Euclidean norm of a local unknown or of a correction to it.
+template <typename T>
+[[nodiscard]] inline double norm(const T& value)
+{
+    if constexpr (ScalarLike<T>) {
+        return std::abs(value);
+    } else {
+        return value.norm();
+    }
+}
+
 template <typename UnknownT, typename JacobianT, typename ResidualT>
 [[nodiscard]] inline UnknownT solve_linearized_update(
     const JacobianT& jacobian,

@@ -22,12 +22,15 @@
 #include <petscvec.h>
 
 #include <concepts>
+#include <limits>
 #include <string>
 #include <utility>
 
 #include "src/analysis/RegularizedNewtonContinuation.hh"  // ContinuationBackend, StepResult
+#include "src/petsc/OwnedHandle.hh"
 #include "src/petsc/PetscRaii.hh"
 #include "src/petsc/check.hh"
+#include "src/utils/DomainError.hh"
 
 namespace fall_n {
 
@@ -105,29 +108,70 @@ public:
 
     // Minimise the incremental energy at control parameter p from the current
     //  solution. Only a converged step is committed through the backend; after
-    //  a failed step solution() is the starting guess again.
+    //  a failed step solution() is the starting guess again. A trial state
+    //  outside a material's domain (fall_n::DomainError) fails the step, with
+    //  domain_error set: TAO has no domain error, so the exception kept by the
+    //  callback guard ends the TAO solve and is raised again here.
     RegularizedNewtonStepResult advance_to(double p)
     {
-        backend_.apply_control(p);
         FALL_N_PETSC_CHECK(VecCopy(u_.get(), uref_.get()));  // reference state
+
+        RegularizedNewtonStepResult result{};
+        try {
+            result = minimise_(p);
+        } catch (const fall_n::DomainError&) {
+            // An error inside TaoSolve may leave u_ locked for reading, so
+            //  the starting guess goes back in a fresh vector and uref_ takes
+            //  the rejected iterate for last_iterate().
+            petsc::OwnedVec start = backend_.create_vector();
+            FALL_N_PETSC_CHECK(VecCopy(uref_.get(), start.get()));
+            FALL_N_PETSC_CHECK(VecCopy(u_.get(), uref_.get()));
+            u_ = std::move(start);
+            last_converged_ = false;
+            result.converged = false;
+            result.residual = std::numeric_limits<double>::infinity();
+            result.domain_error = true;
+            return result;
+        }
+
+        last_converged_ = result.converged;
+        if (result.converged) {
+            backend_.accept(u_.get(), p);
+        } else {
+            // Nothing is committed: u_ goes back to the starting guess of the
+            //  step, and uref_ keeps the rejected iterate for last_iterate().
+            FALL_N_PETSC_CHECK(VecSwap(u_.get(), uref_.get()));
+        }
+        return result;
+    }
+
+private:
+    // Minimises from u_ at control p without committing anything.
+    RegularizedNewtonStepResult minimise_(double p)
+    {
+        backend_.apply_control(p);
 
         Ctx ctx{&backend_, uref_.get()};
 
-        Tao tao = nullptr;
-        FALL_N_PETSC_CHECK(TaoCreate(
-            PetscObjectComm(reinterpret_cast<PetscObject>(u_.get())), &tao));
-        FALL_N_PETSC_CHECK(TaoSetType(tao, cfg_.tao_type.c_str()));
-        FALL_N_PETSC_CHECK(TaoSetSolution(tao, u_.get()));
-        FALL_N_PETSC_CHECK(TaoSetObjective(tao, obj_cb, &ctx));
-        FALL_N_PETSC_CHECK(TaoSetGradient(tao, R_.get(), grad_cb, &ctx));
-        FALL_N_PETSC_CHECK(TaoSetHessian(tao, H_.get(), H_.get(), hess_cb, &ctx));
-        FALL_N_PETSC_CHECK(TaoSetTolerances(tao, cfg_.gatol, cfg_.grtol, 0.0));
-        FALL_N_PETSC_CHECK(TaoSetMaximumIterations(tao, cfg_.max_it));
-        FALL_N_PETSC_CHECK(TaoSolve(tao));
-
         PetscInt it = 0;
-        FALL_N_PETSC_CHECK(TaoGetIterationNumber(tao, &it));
-        FALL_N_PETSC_CHECK(TaoDestroy(&tao));
+        {
+            // Owned, so an exception raised again by TaoSolve destroys it.
+            petsc::OwnedHandle<Tao, TaoDestroy> tao;
+            FALL_N_PETSC_CHECK(TaoCreate(
+                PetscObjectComm(reinterpret_cast<PetscObject>(u_.get())),
+                tao.ptr()));
+            FALL_N_PETSC_CHECK(TaoSetType(tao.get(), cfg_.tao_type.c_str()));
+            FALL_N_PETSC_CHECK(TaoSetSolution(tao.get(), u_.get()));
+            FALL_N_PETSC_CHECK(TaoSetObjective(tao.get(), obj_cb, &ctx));
+            FALL_N_PETSC_CHECK(TaoSetGradient(tao.get(), R_.get(), grad_cb, &ctx));
+            FALL_N_PETSC_CHECK(
+                TaoSetHessian(tao.get(), H_.get(), H_.get(), hess_cb, &ctx));
+            FALL_N_PETSC_CHECK(
+                TaoSetTolerances(tao.get(), cfg_.gatol, cfg_.grtol, 0.0));
+            FALL_N_PETSC_CHECK(TaoSetMaximumIterations(tao.get(), cfg_.max_it));
+            FALL_N_PETSC_CHECK(TaoSolve(tao.get()));
+            FALL_N_PETSC_CHECK(TaoGetIterationNumber(tao.get(), &it));
+        }
 
         // Convergence is judged on the PURE residual norm, not the energy.
         backend_.residual(u_.get(), R_.get());
@@ -136,19 +180,9 @@ public:
         const bool converged = static_cast<double>(rn) <= cfg_.accept_floor;
 
         last_energy_ = backend_.incremental_energy(u_.get(), uref_.get());
-
-        last_converged_ = converged;
-        if (converged) {
-            backend_.accept(u_.get(), p);
-        } else {
-            // Nothing is committed: u_ goes back to the starting guess of the
-            //  step, and uref_ keeps the rejected iterate for last_iterate().
-            FALL_N_PETSC_CHECK(VecSwap(u_.get(), uref_.get()));
-        }
         return {converged, static_cast<int>(it), static_cast<double>(rn), 0.0};
     }
 
-private:
     Backend         backend_;
     TaoEnergyConfig cfg_;
     petsc::OwnedVec u_{}, uref_{}, R_{};

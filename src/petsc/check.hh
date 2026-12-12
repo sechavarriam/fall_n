@@ -21,7 +21,9 @@
 //  PETSc does not promise that its objects can be used again after an
 //  error. An exception kept by the guard therefore ends that solver. A
 //  state a callback can recover from (a trial point outside a material's
-//  domain) must be reported to PETSc as a domain error, not thrown.
+//  domain) must be reported to PETSc as a domain error, not thrown. The
+//  overloads guard(snes, body) for residuals and guard(snes, J, P, body)
+//  for Jacobians do that for fall_n::DomainError.
 // ═══════════════════════════════════════════════════════════════════════
 
 #include <petsc.h>
@@ -29,6 +31,8 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+
+#include "../utils/DomainError.hh"
 
 namespace petsc {
 
@@ -76,6 +80,23 @@ inline std::exception_ptr& pending_error() noexcept {
     thread_local std::exception_ptr error{};
     return error;
 }
+
+/// Keeps the exception being handled, unless one is kept already. Call it
+/// only from a catch block.
+inline void keep_current_exception() noexcept {
+    if (!pending_error()) {
+        pending_error() = std::current_exception();
+    }
+}
+
+/// Assembles an operator that a callback left half filled, so PETSc never
+/// meets an unassembled matrix after a domain error.
+[[nodiscard]] inline PetscErrorCode assemble_operator(Mat A) noexcept {
+    if (A == nullptr) return PETSC_SUCCESS;
+    const PetscErrorCode begin = MatAssemblyBegin(A, MAT_FINAL_ASSEMBLY);
+    if (begin != PETSC_SUCCESS) return begin;
+    return MatAssemblyEnd(A, MAT_FINAL_ASSEMBLY);
+}
 } // namespace detail
 
 /// Raises again the exception that guard() kept on this thread, if any.
@@ -98,9 +119,66 @@ template <class Body>
         std::forward<Body>(body)();
         return PETSC_SUCCESS;
     } catch (...) {
-        if (!detail::pending_error()) {
-            detail::pending_error() = std::current_exception();
+        detail::keep_current_exception();
+        return PETSC_ERR_LIB;
+    }
+}
+
+/// Runs the body of a SNES residual callback.
+///
+/// As guard(body), except for fall_n::DomainError (a trial state outside a
+/// material's domain): it is reported with SNESSetFunctionDomainError and the
+/// callback succeeds. SNESComputeFunction then marks the residual as not
+/// finite, so the line search shortens the step, or SNESSolve stops with
+/// SNES_DIVERGED_FUNCTION_DOMAIN when it cannot. Without a SNES (the residual
+/// evaluated directly from C++), or when SNES refuses the report (it was told
+/// to raise an error on non-convergence), the DomainError is kept like any
+/// other exception and FALL_N_PETSC_CHECK raises it again.
+template <class Body>
+[[nodiscard]] PetscErrorCode guard(SNES snes, Body&& body) noexcept {
+    try {
+        std::forward<Body>(body)();
+        return PETSC_SUCCESS;
+    } catch (const fall_n::DomainError&) {
+        if (snes != nullptr && SNESSetFunctionDomainError(snes) == PETSC_SUCCESS) {
+            return PETSC_SUCCESS;
         }
+        detail::keep_current_exception();
+        return PETSC_ERR_LIB;
+    } catch (...) {
+        detail::keep_current_exception();
+        return PETSC_ERR_LIB;
+    }
+}
+
+/// Runs the body of a SNES Jacobian callback.
+///
+/// As guard(snes, body) for residuals. A fall_n::DomainError is reported with
+/// SNESSetJacobianDomainError; the check of that report is switched on for
+/// this SNES (PETSc checks it by default only in debug builds), so SNESSolve
+/// stops with SNES_DIVERGED_JACOBIAN_DOMAIN. In every case the operators are
+/// first assembled with whatever was inserted before the error: a matrix left
+/// with pending insertions would refuse the next MatZeroEntries.
+template <class Body>
+[[nodiscard]] PetscErrorCode guard(SNES snes, Mat jacobian, Mat preconditioner,
+                                   Body&& body) noexcept {
+    try {
+        std::forward<Body>(body)();
+        return PETSC_SUCCESS;
+    } catch (const fall_n::DomainError&) {
+        const bool assembled =
+            detail::assemble_operator(jacobian) == PETSC_SUCCESS
+            && (preconditioner == jacobian
+                || detail::assemble_operator(preconditioner) == PETSC_SUCCESS);
+        if (assembled && snes != nullptr
+            && SNESSetJacobianDomainError(snes) == PETSC_SUCCESS
+            && SNESSetCheckJacobianDomainError(snes, PETSC_TRUE) == PETSC_SUCCESS) {
+            return PETSC_SUCCESS;
+        }
+        detail::keep_current_exception();
+        return PETSC_ERR_LIB;
+    } catch (...) {
+        detail::keep_current_exception();
         return PETSC_ERR_LIB;
     }
 }

@@ -1,5 +1,6 @@
 // Material-level tests of the Ko-Bathe plastic-fracturing concrete model.
 
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <iomanip>
@@ -539,4 +540,69 @@ TEST_CASE("KoBathe3DOptions keeps the contracts of the removed readers") {
     // other angles go through std::cos
     CHECK(kobathe3d_crack_angle_threshold_cos(45.0)
           == doctest::Approx(std::sqrt(0.5)).epsilon(1e-15));
+}
+
+TEST_CASE("surface multiplier keeps the Newton iterates and reports a stop at the cap") {
+    // Uniaxial failure curve for fc = 30 MPa, F(ep) = fc·cp2·ep·exp(-(ep/c)²),
+    // on its hardening branch, where the return lands in practice.
+    const double k = 30.0 * KoBatheParameters::cp2;
+    const double c = 1.5e-3;
+    const auto F = [&](double ep) {
+        const double r = ep / c;
+        return k * ep * std::exp(-r * r);
+    };
+    const auto dF = [&](double ep) {
+        const double r = ep / c;
+        return k * std::exp(-r * r) * (1.0 - 2.0 * r * r);
+    };
+    const double sq23 = 0.816496580927726;
+    const double ee = 2.0e-3;
+    const double ep = 1.0e-6;
+
+    // The plain projected Newton iteration, written out.
+    double dlam = 0.0;
+    for (int it = 0; it < 50; ++it) {
+        const double ep_t = ep + sq23 * dlam;
+        const double res = ee - dlam - F(ep_t);
+        if (std::abs(res) < 1.0e-12) break;
+        const double J = -1.0 - sq23 * dF(ep_t);
+        dlam -= res / J;
+        dlam = std::max(dlam, 0.0);
+    }
+
+    const auto full = ko_bathe_surface_multiplier(ee, ep, F, dF);
+    REQUIRE(full.converged);
+    CHECK(full.dlam == dlam);
+    CHECK(std::abs(ee - full.dlam - F(ep + sq23 * full.dlam)) < 1.0e-12);
+
+    // One Newton step leaves a residual of 1.3e-9 and a correction of 1.5e-12,
+    // far above 1e-8 of dlam ≈ 1e-6: the multiplier is reported.
+    const auto capped = ko_bathe_surface_multiplier(ee, ep, F, dF, 1.0e-12, 1);
+    CHECK_FALSE(capped.converged);
+}
+
+TEST_CASE("surface multiplier finds the root on a softening branch steeper than the elastic line") {
+    // A failure curve in strain units, F(ep) = a·ep·exp(-(ep/c)²). At its
+    // inflection the slope is -0.446·a, below -1/√(2/3) for a = 6, so the
+    // residual grows from dlam = 0 and a Newton step from there points to
+    // negative multipliers.
+    const double a = 6.0;
+    const double c = 1.0e-3;
+    const auto F = [&](double ep) {
+        const double r = ep / c;
+        return a * ep * std::exp(-r * r);
+    };
+    const auto dF = [&](double ep) {
+        const double r = ep / c;
+        return a * std::exp(-r * r) * (1.0 - 2.0 * r * r);
+    };
+    const double sq23 = 0.816496580927726;
+    const double ep = c * std::sqrt(1.5);
+    const double ee = F(ep) + 6.0e-5;
+    REQUIRE(-1.0 - sq23 * dF(ep) > 0.0);
+
+    const auto result = ko_bathe_surface_multiplier(ee, ep, F, dF);
+    REQUIRE(result.converged);
+    CHECK(result.dlam > 0.0);
+    CHECK(std::abs(ee - result.dlam - F(ep + sq23 * result.dlam)) < 1.0e-12);
 }

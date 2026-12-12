@@ -9,6 +9,7 @@
 // ═══════════════════════════════════════════════════════════════════════
 
 #include "check.hh"
+#include "DMLocalVector.hh"
 #include "OwnedVec.hh"
 #include "OwnedMat.hh"
 #include "OwnedSection.hh"

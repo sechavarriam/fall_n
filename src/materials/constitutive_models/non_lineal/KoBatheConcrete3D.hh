@@ -1191,6 +1191,7 @@ private:
         Vec6 eps_plastic;
         double ep1{0.0}, ep2{0.0}, ep3{0.0};
         bool plastic_active{false};
+        bool converged{true};  // the surface returns met their tolerance
     };
 
     [[nodiscard]] PlasticResult3D plastic_correction_3d(
@@ -1232,32 +1233,32 @@ private:
         const double ep1_new = ep1 + sq23 * dlam1;
         fcc = failure_coefficients(ep1_new);
 
+        bool converged = true;
+
         // Surface 2: uniaxial
         if (f2 > TOL) {
-            for (int it = 0; it < max_iter; ++it) {
-                const double ep2_t = ep2 + sq23 * dlam2;
-                const double res = ee2 - dlam2 - fc_fp2(ep2_t, fcc);
-                if (std::abs(res) < TOL) break;
-                const double J = -1.0 - sq23 * dfp2_dep(ep2_t, fcc);
-                dlam2 -= res / J;
-                dlam2 = std::max(dlam2, 0.0);
-            }
+            const auto uniaxial = ko_bathe_surface_multiplier(
+                ee2, ep2,
+                [&](double ep) { return fc_fp2(ep, fcc); },
+                [&](double ep) { return dfp2_dep(ep, fcc); },
+                TOL, max_iter);
+            dlam2 = uniaxial.dlam;
+            converged = converged && uniaxial.converged;
         }
 
         // Surface 3: biaxial
         if (f3 > TOL) {
-            for (int it = 0; it < max_iter; ++it) {
-                const double ep3_t = ep3 + sq23 * dlam3;
-                const double res = ee3 - dlam3 - fc_fp3(ep3_t, fcc);
-                if (std::abs(res) < TOL) break;
-                const double J = -1.0 - sq23 * dfp3_dep(ep3_t, fcc);
-                dlam3 -= res / J;
-                dlam3 = std::max(dlam3, 0.0);
-            }
+            const auto biaxial = ko_bathe_surface_multiplier(
+                ee3, ep3,
+                [&](double ep) { return fc_fp3(ep, fcc); },
+                [&](double ep) { return dfp3_dep(ep, fcc); },
+                TOL, max_iter);
+            dlam3 = biaxial.dlam;
+            converged = converged && biaxial.converged;
         }
 
         if (dlam1 < TOL && dlam2 < TOL && dlam3 < TOL) {
-            return {eps_plastic_old, ep1, ep2, ep3, false};
+            return {eps_plastic_old, ep1, ep2, ep3, false, converged};
         }
 
         ep1 += sq23 * dlam1;
@@ -1308,7 +1309,7 @@ private:
         deps_p_voigt[4] = 2.0 * deps_global(0, 2);
         deps_p_voigt[5] = 2.0 * deps_global(0, 1);
 
-        return {eps_plastic_old + deps_p_voigt, ep1, ep2, ep3, true};
+        return {eps_plastic_old + deps_p_voigt, ep1, ep2, ep3, true, converged};
     }
 
 
@@ -1368,9 +1369,12 @@ private:
         eps_plus[component] += h;
         eps_minus[component] -= h;
 
+        // A perturbed state whose plastic return did not converge gives no
+        // column, as a non-finite one does.
         const auto plus = evaluate(eps_plus, state, /*check_new_cracks=*/false);
         const auto minus = evaluate(eps_minus, state, /*check_new_cracks=*/false);
-        if (!is_finite_vec_(plus.stress) || !is_finite_vec_(minus.stress)) {
+        if (!is_finite_vec_(plus.stress) || !is_finite_vec_(minus.stress)
+            || !plus.plastic_return_converged || !minus.plastic_return_converged) {
             return {};
         }
 
@@ -1384,7 +1388,7 @@ private:
         const Vec6& eps_total,
         const KoBatheState3D& state) const
     {
-        auto base = evaluate(eps_total, state, /*check_new_cracks=*/false);
+        auto base = evaluate_trial_(eps_total, state);
         Mat6 C;
         for (int j = 0; j < 6; ++j) {
             // Adaptive perturbation size  (√ε_mach ≈ 1.5e-8)
@@ -1403,8 +1407,7 @@ private:
         const KoBatheState3D& state,
         bool allow_secant_fallback) const
     {
-        const auto secant_eval =
-            evaluate(eps_total, state, /*check_new_cracks=*/false);
+        const auto secant_eval = evaluate_trial_(eps_total, state);
         Mat6 C = secant_eval.tangent;
 
         for (int j = 0; j < 6; ++j) {
@@ -1477,7 +1480,7 @@ private:
     {
         switch (material_tangent_mode_) {
         case KoBathe3DMaterialTangentMode::FractureSecant:
-            return evaluate(eps_total, state, /*check_new_cracks=*/false).tangent;
+            return evaluate_trial_(eps_total, state).tangent;
         case KoBathe3DMaterialTangentMode::LegacyForwardDifference:
             return legacy_forward_numerical_tangent_(eps_total, state);
         case KoBathe3DMaterialTangentMode::AdaptiveCentralDifference:
@@ -1488,7 +1491,7 @@ private:
             return adaptive_central_numerical_tangent_(
                 eps_total, state, /*allow_secant_fallback=*/true);
         }
-        return evaluate(eps_total, state, /*check_new_cracks=*/false).tangent;
+        return evaluate_trial_(eps_total, state).tangent;
     }
 
 
@@ -1500,6 +1503,7 @@ struct EvalResult3D {
         Vec6    stress;
         Mat6    tangent;
         KoBatheState3D state_new;
+        bool    plastic_return_converged{true};
     };
 
     [[nodiscard]] EvalResult3D evaluate(
@@ -1698,8 +1702,10 @@ struct EvalResult3D {
         st.last_no_flow_stabilized = true;
 
         // ─── Step 8: Plasticity ──────────────────────────────────────
+        bool plastic_return_converged = true;
         if (st.last_solution_mode == KoBathe3DSolutionMode::CompressiveFlow) {
             auto pl = plastic_correction_3d(eps_elastic, st.eps_plastic, st);
+            plastic_return_converged = pl.converged;
             if (pl.plastic_active) {
                 st.eps_plastic = pl.eps_plastic;
                 st.ep1 = pl.ep1;
@@ -1762,7 +1768,24 @@ struct EvalResult3D {
         last_evaluation_diagnostics_.no_flow_stabilized =
             st.last_no_flow_stabilized;
 
-        return {sigma, C_tangent, st};
+        return {sigma, C_tangent, st, plastic_return_converged};
+    }
+
+    // Evaluation of a trial state for the global solver. A plastic return
+    // that did not converge throws fall_n::DomainError, so the solver
+    // shortens the step instead of using that stress. commit() and update()
+    // call evaluate() directly: a state already accepted is never refused.
+    [[nodiscard]] EvalResult3D evaluate_trial_(
+        const Vec6& eps_total,
+        const KoBatheState3D& state) const
+    {
+        auto result = evaluate(eps_total, state, /*check_new_cracks=*/false);
+        if (!result.plastic_return_converged) {
+            throw fall_n::DomainError(
+                "KoBatheConcrete3D: the plastic return to the uniaxial or "
+                "biaxial surface did not converge");
+        }
+        return result;
     }
 
 
@@ -1776,7 +1799,7 @@ public:
         const KinematicT& strain,
         const InternalVariablesT& alpha) const
     {
-        auto result = evaluate(strain.components(), alpha, /*check_new_cracks=*/false);
+        auto result = evaluate_trial_(strain.components(), alpha);
         ConjugateT stress;
         stress.set_components(result.stress);
         return stress;
@@ -1794,7 +1817,7 @@ public:
     }
 
     [[nodiscard]] ConjugateT compute_response(const KinematicT& strain) const {
-        auto result = evaluate(strain.components(), state_, /*check_new_cracks=*/false);
+        auto result = evaluate_trial_(strain.components(), state_);
         ConjugateT stress;
         stress.set_components(result.stress);
         return stress;

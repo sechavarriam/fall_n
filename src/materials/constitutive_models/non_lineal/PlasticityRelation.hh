@@ -506,6 +506,22 @@ private:
         return return_algorithm_.integrate(*this, total_strain, alpha);
     }
 
+    // Return map of a state the global solver has accepted. An algorithm
+    // whose integrate() reports a local solve that stops early offers
+    // integrate_committed(), which keeps the iterate: a commit cannot fail.
+    [[nodiscard]] ReturnMapResultT integrate_committed_response(
+        const StrainVectorT& total_strain,
+        const InternalVariablesT& alpha) const
+    {
+        if constexpr (requires {
+            return_algorithm_.integrate_committed(*this, total_strain, alpha);
+        }) {
+            return return_algorithm_.integrate_committed(*this, total_strain, alpha);
+        } else {
+            return return_algorithm_.integrate(*this, total_strain, alpha);
+        }
+    }
+
 public:
 
     // =====================================================================
@@ -529,7 +545,7 @@ public:
     }
 
     void commit(InternalVariablesT& alpha, const KinematicT& strain) const {
-        alpha = integrate_local_response(kinematic_components(strain), alpha).alpha_new;
+        alpha = integrate_committed_response(kinematic_components(strain), alpha).alpha_new;
     }
 
     [[nodiscard]] ConjugateT compute_response(const KinematicT& strain) const {

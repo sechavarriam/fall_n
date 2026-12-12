@@ -73,6 +73,7 @@
 #include "../analysis/PenaltyCoupling.hh"
 #include "../analysis/RegularizedNewtonContinuation.hh"
 #include "../analysis/TaoEnergyContinuation.hh"
+#include "../petsc/DMLocalVector.hh"
 #include "../petsc/check.hh"
 
 #include "../materials/MaterialPolicy.hh"
@@ -512,9 +513,9 @@ class BasicNonlinearSubModelEvolver {
             VecCopy(engine_lm_->last_iterate(), U_);
 
             LocalEngineSolveOutcome outcome;
-            outcome.reason = step.converged
-                ? SNES_CONVERGED_FNORM_ABS
-                : SNES_DIVERGED_MAX_IT;
+            outcome.reason = step.converged ? SNES_CONVERGED_FNORM_ABS
+                           : step.domain_error ? SNES_DIVERGED_FUNCTION_DOMAIN
+                                               : SNES_DIVERGED_MAX_IT;
             outcome.iterations = static_cast<PetscInt>(step.iterations);
             outcome.function_norm = static_cast<PetscReal>(step.residual);
             if (!step.converged) {
@@ -957,13 +958,17 @@ class BasicNonlinearSubModelEvolver {
     }
 
 
-    //  SNES callbacks 
+    //  SNES callbacks
+    //
+    //  A trial state outside a material's domain (fall_n::DomainError) is
+    //  reported to SNES as a domain error (see petsc::guard), and the local
+    //  vectors go back to the DM when the assembly is left that way.
 
     static PetscErrorCode FormResidual(
-        SNES /*snes*/, Vec u_global, Vec R_out, void* ctx_ptr)
+        SNES snes, Vec u_global, Vec R_out, void* ctx_ptr)
     {
         PetscFunctionBeginUser;
-        const PetscErrorCode status = petsc::guard([&] {
+        const PetscErrorCode status = petsc::guard(snes, [&] {
             assemble_residual_(static_cast<Context*>(ctx_ptr), u_global, R_out);
         });
         PetscFunctionReturn(status);
@@ -974,14 +979,14 @@ class BasicNonlinearSubModelEvolver {
         auto* m   = ctx->model;
         DM    dm  = m->get_plex();
 
-        Vec u_local;
-        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+        petsc::DMLocalVector u_local_lease{dm};
+        Vec u_local = u_local_lease;
         FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
         FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_global, INSERT_VALUES, u_local));
         FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, m->imposed_solution()));
 
-        Vec f_int_local;
-        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &f_int_local));
+        petsc::DMLocalVector f_int_local_lease{dm};
+        Vec f_int_local = f_int_local_lease;
         FALL_N_PETSC_CHECK(VecSet(f_int_local, 0.0));
 
         for (auto& elem : m->elements())
@@ -1002,16 +1007,13 @@ class BasicNonlinearSubModelEvolver {
         FALL_N_PETSC_CHECK(VecSet(R_out, 0.0));
         FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, f_int_local, ADD_VALUES, R_out));
         FALL_N_PETSC_CHECK(VecAXPY(R_out, -1.0, ctx->f_ext));
-
-        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
-        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &f_int_local));
     }
 
     static PetscErrorCode FormJacobian(
-        SNES /*snes*/, Vec u_global, Mat J_mat, Mat /*P*/, void* ctx_ptr)
+        SNES snes, Vec u_global, Mat J_mat, Mat P_mat, void* ctx_ptr)
     {
         PetscFunctionBeginUser;
-        const PetscErrorCode status = petsc::guard([&] {
+        const PetscErrorCode status = petsc::guard(snes, J_mat, P_mat, [&] {
             assemble_jacobian_(static_cast<Context*>(ctx_ptr), u_global, J_mat);
         });
         PetscFunctionReturn(status);
@@ -1024,8 +1026,8 @@ class BasicNonlinearSubModelEvolver {
 
         FALL_N_PETSC_CHECK(MatZeroEntries(J_mat));
 
-        Vec u_local;
-        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+        petsc::DMLocalVector u_local_lease{dm};
+        Vec u_local = u_local_lease;
         FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
         FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_global, INSERT_VALUES, u_local));
         FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, m->imposed_solution()));
@@ -1046,8 +1048,6 @@ class BasicNonlinearSubModelEvolver {
 
         FALL_N_PETSC_CHECK(MatAssemblyBegin(J_mat, MAT_FINAL_ASSEMBLY));
         FALL_N_PETSC_CHECK(MatAssemblyEnd(J_mat, MAT_FINAL_ASSEMBLY));
-
-        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
     }
 
 

@@ -252,14 +252,27 @@ private:
     // =================================================================
     //  I2Function:  F(t, u, u̇, ü) = M·ü + C·u̇ + f_int(u) − f_ext(t)
     // =================================================================
+    //
+    //  A trial state outside a material's domain (fall_n::DomainError) is
+    //  reported as a domain error to the SNES that TS uses for the stage.
+
+    // SNES of the implicit stage, or nullptr when TS has none.
+    [[nodiscard]] static SNES stage_snes_(TS ts) noexcept
+    {
+        SNES snes = nullptr;
+        if (ts == nullptr || TSGetSNES(ts, &snes) != PETSC_SUCCESS) {
+            return nullptr;
+        }
+        return snes;
+    }
 
     static PetscErrorCode I2Function(
-        TS /*ts*/, PetscReal t,
+        TS ts, PetscReal t,
         Vec U, Vec Udot, Vec Uddot,
         Vec F, void* ctx_ptr)
     {
         PetscFunctionBeginUser;
-        const PetscErrorCode status = petsc::guard([&] {
+        const PetscErrorCode status = petsc::guard(stage_snes_(ts), [&] {
             assemble_residual_(static_cast<Context*>(ctx_ptr), t, U, Udot, Uddot, F);
         });
         PetscFunctionReturn(status);
@@ -273,9 +286,11 @@ private:
         DM    dm    = model->get_plex();
 
         // ── 1. Compute f_int(u) ─────────────────────────────────────
+        //  The local vectors go back to the DM also when a material update
+        //  throws.
 
-        Vec u_local;
-        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+        petsc::DMLocalVector u_local_lease{dm};
+        Vec u_local = u_local_lease;
         FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
         FALL_N_PETSC_CHECK(DMGlobalToLocalBegin(dm, U, INSERT_VALUES, u_local));
         FALL_N_PETSC_CHECK(DMGlobalToLocalEnd(dm, U, INSERT_VALUES, u_local));
@@ -305,8 +320,8 @@ private:
         });
 
         // Phase 3: Inject into local vector (sequential)
-        Vec f_int_local;
-        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &f_int_local));
+        petsc::DMLocalVector f_int_local_lease{dm};
+        Vec f_int_local = f_int_local_lease;
         FALL_N_PETSC_CHECK(VecSet(f_int_local, 0.0));
 
         for (std::size_t e = 0; e < num_elems; ++e) {
@@ -326,9 +341,6 @@ private:
             FALL_N_PETSC_CHECK(VecAssemblyBegin(F));
             FALL_N_PETSC_CHECK(VecAssemblyEnd(F));
         }
-
-        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
-        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &f_int_local));
 
         // ── 2. F += M·ü ─────────────────────────────────────────────
         FALL_N_PETSC_CHECK(MatMultAdd(self->M_, Uddot, F, F));
@@ -361,13 +373,13 @@ private:
     // =================================================================
 
     static PetscErrorCode I2Jacobian(
-        TS /*ts*/, PetscReal t,
+        TS ts, PetscReal t,
         Vec U, Vec /*Udot*/, Vec /*Uddot*/,
         PetscReal v, PetscReal a,
-        Mat J_mat, Mat /*P*/, void* ctx_ptr)
+        Mat J_mat, Mat P_mat, void* ctx_ptr)
     {
         PetscFunctionBeginUser;
-        const PetscErrorCode status = petsc::guard([&] {
+        const PetscErrorCode status = petsc::guard(stage_snes_(ts), J_mat, P_mat, [&] {
             assemble_jacobian_(static_cast<Context*>(ctx_ptr), t, U, v, a, J_mat);
         });
         PetscFunctionReturn(status);
@@ -384,8 +396,8 @@ private:
 
         FALL_N_PETSC_CHECK(MatZeroEntries(J_mat));
 
-        Vec u_local;
-        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+        petsc::DMLocalVector u_local_lease{dm};
+        Vec u_local = u_local_lease;
         FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
         FALL_N_PETSC_CHECK(DMGlobalToLocalBegin(dm, U, INSERT_VALUES, u_local));
         FALL_N_PETSC_CHECK(DMGlobalToLocalEnd(dm, U, INSERT_VALUES, u_local));
@@ -441,8 +453,6 @@ private:
             FALL_N_PETSC_CHECK(MatAssemblyBegin(J_mat, MAT_FINAL_ASSEMBLY));
             FALL_N_PETSC_CHECK(MatAssemblyEnd(J_mat, MAT_FINAL_ASSEMBLY));
         }
-
-        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
     }
 
 

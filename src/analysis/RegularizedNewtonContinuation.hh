@@ -34,11 +34,13 @@
 #include <cmath>
 #include <concepts>
 #include <cstddef>
+#include <limits>
 #include <utility>
 #include <vector>
 
 #include "src/petsc/PetscRaii.hh"
 #include "src/petsc/check.hh"
+#include "src/utils/DomainError.hh"
 
 namespace fall_n {
 
@@ -224,6 +226,9 @@ struct RegularizedNewtonStepResult {
     int    iterations{0};
     double residual{0.0};
     double mu_final{0.0};
+    // The step failed because a trial state left a material's domain
+    // (fall_n::DomainError from the residual or tangent assembly).
+    bool   domain_error{false};
 };
 
 // ── Solver ───────────────────────────────────────────────────────────────────
@@ -265,15 +270,50 @@ public:
     // and shifts the secant history.  A step that does not converge leaves the
     // backend, the history and solution() as they were before the call, so the
     // caller can cut the step and retry; last_iterate() gives the rejected
-    // iterate.
+    // iterate.  A trial state outside a material's domain (fall_n::DomainError
+    // from the assembly) fails the step the same way, with domain_error set.
     RegularizedNewtonStepResult advance_to(double p)
     {
-        backend_.apply_control(p);
+        RegularizedNewtonStepResult result{};
+        try {
+            result = solve_step_(p);
+        } catch (const fall_n::DomainError&) {
+            result.converged = false;
+            result.residual = std::numeric_limits<double>::infinity();
+            result.domain_error = true;
+        }
+        last_converged_ = result.converged;
+        if (!result.converged) {
+            // Nothing is committed and the secant history is left as it was:
+            //  u_ goes back to the state the step started from, and u_hold_
+            //  keeps the rejected iterate for last_iterate().
+            FALL_N_PETSC_CHECK(VecSwap(u_.get(), u_hold_.get()));
+            return result;
+        }
 
+        backend_.accept(u_.get(), p);
+
+        // Shift the secant history: the state we started from (u_hold_ = u_k)
+        //  becomes u_{k-1}; the just-accepted u_ is the new u_k at p.
+        FALL_N_PETSC_CHECK(VecCopy(u_hold_.get(), u_prev_.get()));
+        p_prev_ = p_curr_;
+        p_curr_ = p;
+        if (accepted_ < 2) ++accepted_;
+
+        return result;
+    }
+
+private:
+    // Solves the step to p without committing it.  The step start is kept in
+    //  u_hold_ before any assembly, so a failed step can always be undone.
+    RegularizedNewtonStepResult solve_step_(double p)
+    {
         // Remember the state we warm-start FROM (the last accepted u_k); it
         //  becomes u_{k-1} for the NEXT secant, and lets us recover if the
         //  predicted guess is worse than the plain warm-start.
         FALL_N_PETSC_CHECK(VecCopy(u_.get(), u_hold_.get()));
+
+        backend_.apply_control(p);
 
         // Secant predictor: extrapolate u along the control parameter so the
         //  warm-start already lies on the branch the path is heading to (kills
@@ -506,27 +546,10 @@ public:
         }
         const double rfinal = norm_(R_.get());
         if (!converged && rfinal <= cfg_.accept_floor) converged = true;
-        last_converged_ = converged;
-        if (!converged) {
-            // Nothing is committed and the secant history is left as it was:
-            //  u_ goes back to the state the step started from, and u_hold_
-            //  keeps the rejected iterate for last_iterate().
-            FALL_N_PETSC_CHECK(VecSwap(u_.get(), u_hold_.get()));
-            return {converged, it, rfinal, mu};
-        }
-
-        backend_.accept(u_.get(), p);
-
-        // Shift the secant history: the state we started from (u_hold_ = u_k)
-        //  becomes u_{k-1}; the just-accepted u_ is the new u_k at p.
-        FALL_N_PETSC_CHECK(VecCopy(u_hold_.get(), u_prev_.get()));
-        p_prev_ = p_curr_;
-        p_curr_ = p;
-        if (accepted_ < 2) ++accepted_;
-
         return {converged, it, rfinal, mu};
     }
 
+public:
     [[nodiscard]] Vec solution() const noexcept { return u_.get(); }
     // Iterate the last advance_to ended at: the committed solution after a
     //  converged step, the rejected iterate after a failed one. Read it

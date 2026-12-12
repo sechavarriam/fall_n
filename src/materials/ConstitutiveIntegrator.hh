@@ -476,9 +476,11 @@ struct ContinuumLocalProblemIntegrator {
                           LocalProblemT,
                           RelationT,
                           typename LocalProblemT::template ContextT<RelationT>>) {
+            // The global solver has accepted this state: the commit keeps
+            // the local iterate and never throws.
             auto result = ContinuumLocalIntegrationAlgorithm<LocalProblemT, LocalSolverT>{
                 local_problem_, local_solver_
-            }.integrate(site.constitutive_relation(), kin, site.algorithmic_state());
+            }.integrate_committed(site.constitutive_relation(), kin, site.algorithmic_state());
             site.algorithmic_state() = result.algorithmic_state;
             constitutive_integrators::commit_constitutive_state(
                 site,

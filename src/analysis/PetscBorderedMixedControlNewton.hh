@@ -33,6 +33,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -43,6 +44,7 @@
 
 #include "BorderedMixedControlNewton.hh"
 #include "../petsc/PetscRaii.hh"
+#include "../utils/DomainError.hh"
 
 namespace fall_n {
 
@@ -183,6 +185,19 @@ namespace detail {
         return residual_merit;
     }
     return residual_merit + e.constraint * e.constraint;
+}
+
+// Evaluates a state. A state outside a material's domain (fall_n::DomainError
+// from the residual or tangent assembly) has no evaluation.
+template <typename EvaluatorT>
+[[nodiscard]] std::optional<PetscBorderedMixedControlEvaluation>
+try_evaluate(EvaluatorT& evaluator, const PetscBorderedMixedControlState& state)
+{
+    try {
+        return evaluator(state);
+    } catch (const fall_n::DomainError&) {
+        return std::nullopt;
+    }
 }
 
 [[nodiscard]] inline petsc::OwnedVec duplicate_vec(Vec prototype)
@@ -500,15 +515,22 @@ solve_petsc_bordered_mixed_control_newton(
     int escalations = 0;
 
     for (int iter = 0; iter < settings.max_iterations; ++iter) {
-        auto eval = evaluator(PetscBorderedMixedControlState{
-            .unknowns = result.unknowns.get(),
-            .load_parameter = result.load_parameter});
+        // An iterate outside a material's domain cannot be evaluated: the
+        //  solve stops with invalid_evaluation, a failed step for the caller.
+        auto evaluated = detail::try_evaluate(
+            evaluator,
+            PetscBorderedMixedControlState{
+                .unknowns = result.unknowns.get(),
+                .load_parameter = result.load_parameter});
         ++result.evaluator_calls;
-        if (!detail::petsc_bordered_eval_has_consistent_dimensions(eval, n)) {
+        if (!evaluated ||
+            !detail::petsc_bordered_eval_has_consistent_dimensions(*evaluated, n))
+        {
             result.status =
                 BorderedMixedControlNewtonStatus::invalid_evaluation;
             return result;
         }
+        auto& eval = *evaluated;
 
         const double residual_norm =
             detail::petsc_vec_norm(eval.residual.get());
@@ -608,19 +630,24 @@ solve_petsc_bordered_mixed_control_newton(
                     step.get(),
                     trial_alpha,
                     trial_unknowns.get());
-                auto trial_eval = evaluator(PetscBorderedMixedControlState{
-                    .unknowns = trial_unknowns.get(),
-                    .load_parameter =
-                        result.load_parameter + trial_alpha * dlambda});
+                // A trial point outside a material's domain is rejected like
+                //  one that does not decrease the merit: the step is cut.
+                const auto trial_eval = detail::try_evaluate(
+                    evaluator,
+                    PetscBorderedMixedControlState{
+                        .unknowns = trial_unknowns.get(),
+                        .load_parameter =
+                            result.load_parameter + trial_alpha * dlambda});
                 ++result.evaluator_calls;
-                if (!detail::petsc_bordered_eval_has_consistent_dimensions(
-                        trial_eval, n))
+                if (!trial_eval ||
+                    !detail::petsc_bordered_eval_has_consistent_dimensions(
+                        *trial_eval, n))
                 {
                     return false;
                 }
 
                 const double trial_merit = detail::petsc_bordered_merit(
-                    trial_eval,
+                    *trial_eval,
                     settings.line_search_merit);
                 if (std::isfinite(trial_merit) &&
                     (!best_valid || trial_merit < best_merit))
@@ -730,13 +757,17 @@ solve_petsc_bordered_mixed_control_newton(
         }
     }
 
-    auto eval = evaluator(PetscBorderedMixedControlState{
-        .unknowns = result.unknowns.get(),
-        .load_parameter = result.load_parameter});
+    const auto final_eval = detail::try_evaluate(
+        evaluator,
+        PetscBorderedMixedControlState{
+            .unknowns = result.unknowns.get(),
+            .load_parameter = result.load_parameter});
     ++result.evaluator_calls;
-    if (detail::petsc_bordered_eval_has_consistent_dimensions(eval, n)) {
-        result.residual_norm = detail::petsc_vec_norm(eval.residual.get());
-        result.constraint_abs = std::abs(eval.constraint);
+    if (final_eval &&
+        detail::petsc_bordered_eval_has_consistent_dimensions(*final_eval, n))
+    {
+        result.residual_norm = detail::petsc_vec_norm(final_eval->residual.get());
+        result.constraint_abs = std::abs(final_eval->constraint);
         if (result.residual_norm <= settings.residual_tolerance &&
             result.constraint_abs <= settings.constraint_tolerance)
         {
