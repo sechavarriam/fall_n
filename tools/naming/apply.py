@@ -361,6 +361,81 @@ def counts(text: str):
             len(re.findall(r"\bstatic_assert\b", body)))
 
 
+def rename_text(text: str, rel: str, rows: list[Row], forced=None):
+    """Rename one file's text. Returns (new_text, per_row, ambiguous, errors)."""
+    forced = forced or {}
+    by_old = collections.defaultdict(list)
+    for r in rows:
+        by_old[r.old].append(r)
+    wanted = set(by_old)
+    per_row, ambiguous, errors = collections.Counter(), [], []
+    if not wanted & set(re.findall(r"[A-Za-z_]\w*", text)):
+        return text, per_row, ambiguous, errors
+    toks = tokenize(text)
+    edits = []                                     # (start, end, replacement)
+    for site in walk(toks, wanted, preprocessor_lines(text)):
+        t = toks[site.index]
+        rs = by_old[t.text]
+        key = (rel, t.line, t.text)
+        if key in forced:
+            edits.append((t.start, t.start + len(t.text), forced[key]))
+            continue
+        ns_rows = [r for r in rs if r.kind in NAMESPACE_KINDS]
+        mem_rows = [r for r in rs if r.kind in MEMBER_KINDS]
+        file_rows = [r for r in rs if r.kind in FILE_KINDS and r.scope == "file:" + rel]
+        if file_rows:
+            edits.append((t.start, t.start + len(t.text), file_rows[0].new))
+            per_row[file_rows[0].id] += 1
+            continue
+        if mem_rows:
+            row = resolve_member(mem_rows, site, EXTERNAL_MEMBERS, lambda r: False)
+            if row:
+                edits.append((t.start, t.start + len(t.text), row.new))
+                per_row[row.id] += 1
+                continue
+        if ns_rows and not site.member_access:
+            row = resolve(ns_rows, site)
+            if row:
+                if site.declares:
+                    # a declaration keeps its leaf form; it must already sit in the
+                    # target namespace (the wrap commit of the batch puts it there)
+                    if row.new_ns and site.ns != row.new_ns:
+                        errors.append(f"{rel}:{t.line}: {t.text} is declared in "
+                                      f"'{site.ns}', not in '{row.new_ns}'; wrap first")
+                    edits.append((t.start, t.start + len(t.text), row.new_leaf))
+                else:
+                    start = toks[site.qual_start].start
+                    edits.append((start, t.start + len(t.text), spell(row, site)))
+                per_row[row.id] += 1
+                continue
+        if ns_rows or mem_rows:
+            ambiguous.append((rel, t.line, t.text))
+    # comments, for rows with docs=comments
+    doc_rows = {r.old: r for r in rows if r.docs == "comments"}
+    if doc_rows:
+        pattern = re.compile(r"\b(" + "|".join(map(re.escape, doc_rows)) + r")\b")
+        for t in toks:
+            if t.kind in ("lc", "bc"):
+                new = pattern.sub(lambda m: doc_rows[m.group(1)].new_leaf, t.text)
+                if new != t.text:
+                    edits.append((t.start, t.start + len(t.text), new))
+    if not edits:
+        return text, per_row, ambiguous, errors
+    edits.sort(key=lambda e: (e[0], -e[1]))       # a qualified chain wins over its parts
+    out, last = [], 0
+    for a, b, s in edits:
+        if a < last:
+            continue                               # part of a chain already replaced
+        out.append(text[last:a])
+        out.append(s)
+        last = b
+    out.append(text[last:])
+    new_text = "".join(out)
+    if new_text != text and counts(new_text) != counts(text):
+        errors.append(f"{rel}: concept or static_assert count changed")
+    return new_text, per_row, ambiguous, errors
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parents[2]))
@@ -423,85 +498,19 @@ def main(argv=None) -> int:
         for p in csv.DictReader(open(args.positions, encoding="utf-8")):
             forced[(p["path"], int(p["line"]), p["old"])] = p["new"]
 
-    def declared_elsewhere(row):
-        return False  # refined by the compiler loop (plan J2, step 5)
-
     # --- substitution ---
-    wanted = set(by_old)
     changed, ambiguous, per_row = {}, [], collections.Counter()
     post_errors = []
     for f in files:
         rel = f.relative_to(root).as_posix()
         with open(f, encoding="utf-8", errors="replace", newline="") as fh:
             text = fh.read()
-        if not wanted & set(re.findall(r"[A-Za-z_]\w*", text)):
-            continue
-        toks = tokenize(text)
-        edits = []                                 # (start, end, replacement)
-        for site in walk(toks, wanted, preprocessor_lines(text)):
-            t = toks[site.index]
-            rs = by_old[t.text]
-            key = (rel, t.line, t.text)
-            if key in forced:
-                edits.append((t.start, t.start + len(t.text), forced[key]))
-                continue
-            ns_rows = [r for r in rs if r.kind in NAMESPACE_KINDS]
-            mem_rows = [r for r in rs if r.kind in MEMBER_KINDS]
-            file_rows = [r for r in rs if r.kind in FILE_KINDS and r.scope == "file:" + rel]
-            row = None
-            if file_rows:
-                edits.append((t.start, t.start + len(t.text), file_rows[0].new))
-                per_row[file_rows[0].id] += 1
-                continue
-            if mem_rows:
-                row = resolve_member(mem_rows, site, EXTERNAL_MEMBERS, declared_elsewhere)
-                if row:
-                    edits.append((t.start, t.start + len(t.text), row.new))
-                    per_row[row.id] += 1
-                    continue
-            if ns_rows and not site.member_access:
-                row = resolve(ns_rows, site)
-                if row:
-                    if site.declares:
-                        # a declaration keeps its leaf form; it must already sit in the
-                        # target namespace (the wrap commit of the batch puts it there)
-                        if row.new_ns and site.ns != row.new_ns:
-                            post_errors.append(f"{rel}:{t.line}: {t.text} is declared in "
-                                               f"'{site.ns}', not in '{row.new_ns}'; wrap first")
-                        edits.append((t.start, t.start + len(t.text), row.new_leaf))
-                    else:
-                        start = toks[site.qual_start].start
-                        edits.append((start, t.start + len(t.text), spell(row, site)))
-                    per_row[row.id] += 1
-                    continue
-            if ns_rows or mem_rows:
-                ambiguous.append((rel, t.line, t.text))
-        # comments, for rows with docs=comments
-        doc_rows = {r.old: r for r in rows if r.docs == "comments"}
-        if doc_rows:
-            for t in toks:
-                if t.kind in ("lc", "bc"):
-                    new = re.sub(r"\b(" + "|".join(map(re.escape, doc_rows)) + r")\b",
-                                 lambda m: doc_rows[m.group(1)].new_leaf, t.text)
-                    if new != t.text:
-                        edits.append((t.start, t.start + len(t.text), new))
-        if not edits:
-            continue
-        edits.sort(key=lambda e: (e[0], -e[1]))   # a qualified chain wins over its parts
-        out, last = [], 0
-        for a, b, s in edits:
-            if a < last:
-                continue                           # overlapping qualified chain
-            out.append(text[last:a])
-            out.append(s)
-            last = b
-        out.append(text[last:])
-        new_text = "".join(out)
-        if new_text == text:
-            continue
-        if counts(new_text) != counts(text):
-            post_errors.append(f"{rel}: concept or static_assert count changed")
-        changed[f] = new_text
+        new_text, counts_f, amb, errs = rename_text(text, rel, rows, forced)
+        per_row.update(counts_f)
+        ambiguous += amb
+        post_errors += errs
+        if new_text != text:
+            changed[f] = new_text
 
     # requires-expressions still name declared members
     if changed:
