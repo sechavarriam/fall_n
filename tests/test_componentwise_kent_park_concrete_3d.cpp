@@ -1,27 +1,16 @@
+// Tests that the componentwise 3D Kent-Park concrete reproduces the uniaxial law axis by axis.
+
 #include "../src/materials/ConstitutiveRelation.hh"
 #include "../src/materials/constitutive_models/non_lineal/ComponentwiseKentParkConcrete3D.hh"
 
 #include <Eigen/Dense>
 
+#include "doctest.h"
+
 #include <cmath>
-#include <iostream>
 #include <vector>
 
 namespace {
-
-int total_tests = 0;
-int passed_tests = 0;
-
-void check(bool condition, const char* message)
-{
-    ++total_tests;
-    if (condition) {
-        ++passed_tests;
-        std::cout << "[PASS] " << message << "\n";
-    } else {
-        std::cout << "[FAIL] " << message << "\n";
-    }
-}
 
 Strain<6> make_strain(double exx,
                       double eyy,
@@ -49,6 +38,13 @@ bool close(double lhs, double rhs, double scale = 1.0)
     return std::abs(lhs - rhs) <= 1.0e-10 * std::max(scale, 1.0);
 }
 
+const KentParkConcreteTensionConfig tension{
+    .tensile_strength = 0.02 * 30.0,
+    .softening_multiplier = 0.50,
+    .residual_tangent_ratio = 1.0e-6,
+    .crack_transition_multiplier = 0.50,
+};
+
 } // namespace
 
 static_assert(ConstitutiveRelation<ComponentwiseKentParkConcrete3D>);
@@ -57,14 +53,8 @@ static_assert(
     ExternallyStateDrivenConstitutiveRelation<
         ComponentwiseKentParkConcrete3D>);
 
-int main()
+TEST_CASE("loaded axis follows the uniaxial Kent-Park law over a cyclic history")
 {
-    const KentParkConcreteTensionConfig tension{
-        .tensile_strength = 0.02 * 30.0,
-        .softening_multiplier = 0.50,
-        .residual_tangent_ratio = 1.0e-6,
-        .crack_transition_multiplier = 0.50,
-    };
     KentParkConcrete uniaxial{30.0, tension};
     ComponentwiseKentParkConcrete3D concrete{30.0, tension, 0.20};
 
@@ -107,31 +97,29 @@ int main()
         concrete.commit(three_d_state, eps3);
     }
 
-    check(stress_matches,
-          "3D componentwise normal stress matches Kent-Park uniaxial law");
-    check(positive_tangent_policy_holds,
-          "3D componentwise tangent remains positive for global Newton");
-    check(positive_exact_tangents_match,
-          "positive Kent-Park tangents are preserved exactly");
-    check(three_d_state.normal_states[0].cracked,
-          "3D state preserves Kent-Park crack history on the loaded axis");
-    check(!three_d_state.normal_states[1].cracked &&
-              !three_d_state.normal_states[2].cracked,
-          "unloaded normal axes remain independent and uncracked");
-    check(three_d_state.num_cracks == 1,
-          "componentwise state exports one diagnostic crack");
+    // Normal stress on the loaded axis matches the uniaxial law.
+    CHECK(stress_matches);
+    // The 3D tangent stays positive so the global Newton keeps a usable matrix.
+    CHECK(positive_tangent_policy_holds);
+    // Where the uniaxial tangent is positive it is reproduced exactly.
+    CHECK(positive_exact_tangents_match);
+    // Crack history is kept on the loaded axis.
+    CHECK(three_d_state.normal_states[0].cracked);
+    // Unloaded axes stay independent and uncracked.
+    CHECK((!three_d_state.normal_states[1].cracked &&
+           !three_d_state.normal_states[2].cracked));
+    // The state exports one diagnostic crack.
+    CHECK(three_d_state.num_cracks == 1);
+}
 
-    {
-        const auto shear = make_strain(0.0, 0.0, 0.0, 1.0e-3);
-        const auto stress = concrete.compute_response(shear, {});
-        check(stress[3] > 0.0,
-              "componentwise branch keeps an elastic shear response");
-        check(std::abs(stress[0]) < 1.0e-12 &&
-                  std::abs(stress[1]) < 1.0e-12 &&
-                  std::abs(stress[2]) < 1.0e-12,
-              "pure shear does not create artificial normal stress");
-    }
+TEST_CASE("pure shear gives an elastic shear response and no normal stress")
+{
+    ComponentwiseKentParkConcrete3D concrete{30.0, tension, 0.20};
 
-    std::cout << passed_tests << "/" << total_tests << " tests passed\n";
-    return passed_tests == total_tests ? 0 : 1;
+    const auto shear = make_strain(0.0, 0.0, 0.0, 1.0e-3);
+    const auto stress = concrete.compute_response(shear, {});
+    CHECK(stress[3] > 0.0);
+    CHECK((std::abs(stress[0]) < 1.0e-12 &&
+           std::abs(stress[1]) < 1.0e-12 &&
+           std::abs(stress[2]) < 1.0e-12));
 }
