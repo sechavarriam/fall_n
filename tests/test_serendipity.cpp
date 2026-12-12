@@ -82,7 +82,7 @@ struct Hex20Fixture {
 
 struct Tet10Fixture {
     static constexpr std::size_t dim = 3;
-    using ElementT = SerendipitySimplexElement<3, 3, 2>;
+    using ElementT = SimplexElement<3, 3, 2>;
     using IntegratorT = SimplexIntegrator<3, 2>;
 
     std::array<Node<dim>, 10> nodes;
@@ -92,7 +92,7 @@ struct Tet10Fixture {
     ElementGeometry<dim> geom;
 
     static auto make_nodes() {
-        constexpr auto ref_nodes = geometry::simplex::SerendipitySimplexCell<3, 2>::reference_nodes;
+        constexpr auto ref_nodes = geometry::simplex::SimplexCell<3, 2>::reference_nodes;
         std::array<Node<dim>, 10> result{{
             Node<dim>{0, 0.0, 0.0, 0.0}, Node<dim>{1, 0.0, 0.0, 0.0},
             Node<dim>{2, 0.0, 0.0, 0.0}, Node<dim>{3, 0.0, 0.0, 0.0},

@@ -254,8 +254,8 @@ class BasicNonlinearSubModelEvolver {
     //  Section-force upscaling operator used by section_response().
     //  BoundaryReaction (default): Face-B internal-force reactions, consistent
     //  with the perturbation tangent.  VolumeAverage: sigma-weighted volume
-    //  integral (comparison path, see HomogenisationStrategy.hh) — only the
-    //  force vector is switched, the tangent stays boundary-reaction based.
+    //  integral (comparison path) — only the force vector is switched, the
+    //  tangent stays boundary-reaction based.
     HomogenizationOperator homogenization_operator_{
         HomogenizationOperator::BoundaryReaction};
     std::vector<PenaltyCouplingEntry> penalty_couplings_;
@@ -1554,8 +1554,8 @@ public:
 
     /// Select the section-force upscaling operator used by section_response():
     /// BoundaryReaction (default, Face-B internal-force reactions) or
-    /// VolumeAverage (sigma-weighted volume integral, comparison path — see
-    /// HomogenisationStrategy.hh).  Only the force vector is switched; the
+    /// VolumeAverage (sigma-weighted volume integral, comparison path).  Only
+    /// the force vector is switched; the
     /// homogenised tangent always comes from the boundary-reaction operator,
     /// so VolumeAverage responses are flagged as force/tangent inconsistent.
     void set_homogenization_operator(HomogenizationOperator op) noexcept

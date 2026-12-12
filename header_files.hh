@@ -72,7 +72,6 @@
 #include "src/elements/element_geometry/ElementGeometry.hh"
 #include "src/elements/element_geometry/LagrangeElement.hh"
 #include "src/elements/element_geometry/SerendipityElement.hh"
-#include "src/elements/element_geometry/SerendipitySimplexElement.hh"
 #include "src/elements/element_geometry/SimplexElement.hh"
 
 
@@ -80,7 +79,6 @@
 // Numerics Module
 // =================================================================================
 
-#include "src/numerics/Interpolation/GenericInterpolant.hh"
 #include "src/numerics/Interpolation/LagrangeInterpolation.hh"
 
 #include "src/numerics/numerical_integration/Quadrature.hh"
@@ -165,7 +163,6 @@
 #include "src/materials/Material.hh"
 
 // --- Arena allocator for bulk Material creation (Phase 6) ---
-#include "src/materials/ArenaAllocator.hh"
 
 // --- Section property utilities ---
 #include "src/utils/SectionProperties.hh"
@@ -191,7 +188,6 @@
 #include "src/model/BoundaryCondition.hh"
 
 // --- Load application utilities ---
-#include "src/model/LoadUtilities.hh"
 
 // --- Building domain + structural model builders (Phase 3) ---
 #include "src/model/BuildingDomainBuilder.hh"
@@ -216,7 +212,6 @@
 #include "src/reconstruction/HomogenizedSection.hh"
 #include "src/reconstruction/LocalModelAdapter.hh"
 #include "src/reconstruction/MaterialFactory.hh"
-#include "src/reconstruction/HomogenisationStrategy.hh"
 
 // =================================================================================
 // Utils Module

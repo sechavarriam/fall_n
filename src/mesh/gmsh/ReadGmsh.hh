@@ -34,16 +34,8 @@
 #include "MeshFormatInfo.hh"
 #include "PhysicalNamesInfo.hh"
 #include "EntitiesInfo.hh"
-#include "PartitionedEntitiesInfo.hh"
 #include "NodesInfo.hh"
 #include "ElementInfo.hh"
-#include "PeriodicInfo.hh"
-#include "GhostElementsInfo.hh"
-#include "ParametrizationsInfo.hh"
-#include "NodeDataInfo.hh"
-#include "ElementDataInfo.hh"
-#include "ElementNodeDataInfo.hh"
-#include "InterpolationSchemeInfo.hh"
 
 // namespace mesh {
 namespace gmsh
@@ -53,16 +45,8 @@ namespace gmsh
         using MeshFormat          = MeshFormatInfo;
         using PhysicalNames       = std::optional<PhysicalNamesInfo>;
         using Entities            = std::optional<EntitiesInfo>;
-        using PartitionedEntities = std::optional<PartitionedEntitiesInfo>;
         using Nodes               = NodesInfo;
         using Elements            = ElementInfo;
-        using Periodic            = std::optional<PeriodicInfo>;
-        using GhostElements       = std::optional<GhostElementsInfo>;
-        using Parametrizations    = std::optional<ParametrizationsInfo>;
-        using NodeData            = std::optional<NodeDataInfo>;
-        using ElementData         = std::optional<ElementDataInfo>;
-        using ElementNodeData     = std::optional<ElementNodeDataInfo>;
-        using InterpolationScheme = std::optional<InterpolationSchemeInfo>;
 
                 // https://stackoverflow.com/questions/71882752/c-constexpr-stdarray-of-string-literals
         static constexpr std::array msh_keywords{
@@ -98,16 +82,8 @@ namespace gmsh
         MeshFormat          mesh_format_info_;
         PhysicalNames       physical_names_info_;
         Entities            entities_info_;
-        PartitionedEntities partitioned_entities_info_;
         Nodes               nodes_info_;
         Elements            elements_info_;
-        Periodic            periodic_info_;
-        GhostElements       ghost_elements_info_;
-        Parametrizations    parametrizations_info_;
-        NodeData            node_data_info_;
-        ElementData         element_data_info_;
-        ElementNodeData     element_node_data_info_;
-        InterpolationScheme interpolation_scheme_info_;
     
 
         std::array<std::size_t, msh_keywords.size()> keyword_position_{
@@ -143,16 +119,8 @@ namespace gmsh
         inline constexpr auto view_MeshFormat()          { return view_keyword_info<0>(); };
         inline constexpr auto view_PhysicalNames()       { return view_keyword_info<2>(); };
         inline constexpr auto view_Entities()            { return view_keyword_info<4>(); };
-        inline constexpr auto view_PartitionedEntities() { return view_keyword_info<6>(); };
         inline constexpr auto view_Nodes()               { return view_keyword_info<8>(); };
         inline constexpr auto view_Elements()            { return view_keyword_info<10>(); };
-        inline constexpr auto view_Periodic()            { return view_keyword_info<12>(); };
-        inline constexpr auto view_GhostElements()       { return view_keyword_info<14>(); };
-        inline constexpr auto view_Parametrizations()    { return view_keyword_info<16>(); };
-        inline constexpr auto view_NodeData()            { return view_keyword_info<18>(); };
-        inline constexpr auto view_ElementData()         { return view_keyword_info<20>(); };
-        inline constexpr auto view_ElementNodeData()     { return view_keyword_info<22>(); };
-        inline constexpr auto view_InterpolationScheme() { return view_keyword_info<24>(); };
 
         MSHReader(std::string_view filename) : filename_(filename)
         {
@@ -177,16 +145,8 @@ namespace gmsh
             mesh_format_info_          = MeshFormat         (view_MeshFormat());
             physical_names_info_       = PhysicalNames      (view_PhysicalNames());
             entities_info_             = Entities           (view_Entities());
-            //partitioned_entities_info_ = PartitionedEntities(view_PartitionedEntities());
             nodes_info_                = Nodes              (view_Nodes());
             elements_info_             = Elements           (view_Elements());
-            //periodic_info_             = Periodic           (view_Periodic());
-            //ghost_elements_info_       = GhostElements      (view_GhostElements());
-            //parametrizations_info_     = Parametrizations   (view_Parametrizations());
-            //node_data_info_            = NodeData           (view_NodeData());
-            //element_data_info_         = ElementData        (view_ElementData());
-            //element_node_data_info_    = ElementNodeData    (view_ElementNodeData());
-            //interpolation_scheme_info_ = InterpolationScheme(view_InterpolationScheme());
 
         };
     };
