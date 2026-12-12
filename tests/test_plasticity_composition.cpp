@@ -1,31 +1,12 @@
-// =============================================================================
-//  test_plasticity_composition.cpp
-//
-//  Tests the decomposed plasticity architecture:
-//    PlasticityRelation<Policy, YieldF, Hardening, Flow>
-//
-//  Verifies:
-//    1. VonMises yield criterion (TrialState → equivalent stress, gradient)
-//    2. LinearIsotropicHardening (yield stress, modulus, evolve)
-//    3. AssociatedFlow (direction ≡ yield gradient)
-//    4. PlasticityRelation (full return-mapping, consistent tangent)
-//    5. Backward-compat: J2PlasticityRelation alias matches old behavior
-//    6. Orthogonal composition: same yield + different hardening parameters
-//    7. YieldFunction as an explicit compile-time customization point
-//    8. ReturnAlgorithm as an explicit compile-time customization point
-//    9. Type-erasure integration (Material<> + InelasticUpdate)
-//   10. External algorithmic-state path for PlasticityRelation
-//   11. Consistency residual/Jacobian as explicit customization points
-//   12. Generic local nonlinear problem / solver split
-//
-//  Build: linked against Eigen, PETSc, VTK (via CMake test target).
-//  No mesh/PETSc runtime required — pure material-level tests.
-// =============================================================================
+// Tests the decomposed plasticity architecture PlasticityRelation<Policy, YieldF, Hardening,
+// Flow>: the building blocks, return mapping and consistent tangent, the J2 aliases, the
+// compile-time customization points, type erasure, the external algorithmic-state path and
+// the generic local nonlinear solver. Pure material-level tests.
 
 #include <utility>
-#include <iostream>
-#include <cassert>
 #include <cmath>
+
+#include "doctest.h"
 
 // Building blocks (directly)
 #include "../src/materials/constitutive_models/non_lineal/plasticity/PlasticityConcepts.hh"
@@ -36,7 +17,7 @@
 // Composed relation
 #include "../src/materials/constitutive_models/non_lineal/PlasticityRelation.hh"
 
-// Backward-compat aliases (J2PlasticityRelation, J2InternalVariables)
+// J2 aliases (J2PlasticityRelation, J2InternalVariables)
 #include "../src/materials/constitutive_models/non_lineal/InelasticRelation.hh"
 
 // MaterialInstance + named aliases
@@ -181,11 +162,9 @@ struct AffineTwoEquationProblem {
 };
 
 
-// ─── Test 1: VonMises yield criterion ────────────────────────────────────────
+// ─── VonMises yield criterion ────────────────────────────────────────────────
 
-void test_von_mises_criterion() {
-    std::cout << "Test 1: VonMises yield criterion\n";
-
+TEST_CASE("von Mises yield criterion") {
     VonMises vm;
 
     // Build a TrialState manually: uniaxial stress σ = [σ_11, 0, 0, 0, 0, 0]
@@ -207,39 +186,31 @@ void test_von_mises_criterion() {
 
     // Equivalent stress: σ_eq = √(3/2) ||s|| = |σ_11| for uniaxial
     double q = vm.equivalent_stress(trial);
-    std::cout << "  σ_eq = " << q << " (expected " << sigma_11 << ")\n";
-    assert(std::abs(q - sigma_11) < 1e-10 && "von Mises equiv stress for uniaxial");
+    CHECK(std::abs(q - sigma_11) < 1e-10);
 
-    // Gradient: n̂ = s / ||s||
+    // Gradient: n̂ = s / ||s|| is a unit vector
     auto n = vm.gradient(trial);
     double n_norm = n.norm();
-    std::cout << "  ||n̂|| = " << n_norm << " (expected 1.0)\n";
-    assert(std::abs(n_norm - 1.0) < 1e-10 && "gradient must be unit vector");
+    CHECK(std::abs(n_norm - 1.0) < 1e-10);
 
     // Zero stress → zero gradient (no crash)
     TrialState<6> trial_zero{};
     auto n_zero = vm.gradient(trial_zero);
-    assert(n_zero.norm() < 1e-30 && "gradient at zero must be zero");
-
-    std::cout << "  PASSED\n\n";
+    CHECK(n_zero.norm() < 1e-30);
 }
 
 
-// ─── Test 2: LinearIsotropicHardening ────────────────────────────────────────
+// ─── LinearIsotropicHardening ────────────────────────────────────────────────
 
-void test_isotropic_hardening() {
-    std::cout << "Test 2: LinearIsotropicHardening\n";
-
+TEST_CASE("linear isotropic hardening") {
     double sigma_y0 = 250.0;
     double H        = 10.0;
     LinearIsotropicHardening hard{sigma_y0, H};
 
-    // Initial state (zero plastic strain)
+    // Initial state (zero plastic strain): yield stress σ_y0 and modulus H
     IsotropicHardeningState state{};
-    assert(std::abs(hard.yield_stress(state) - sigma_y0) < 1e-15 &&
-           "initial yield stress must be σ_y0");
-    assert(std::abs(hard.modulus(state) - H) < 1e-15 &&
-           "modulus must be H");
+    CHECK(std::abs(hard.yield_stress(state) - sigma_y0) < 1e-15);
+    CHECK(std::abs(hard.modulus(state) - H) < 1e-15);
 
     // Evolve with Δγ = 0.1
     double delta_gamma = 0.1;
@@ -247,27 +218,17 @@ void test_isotropic_hardening() {
     double expected_eps_bar_p = std::sqrt(2.0 / 3.0) * delta_gamma;
     double expected_sigma_y   = sigma_y0 + H * expected_eps_bar_p;
 
-    std::cout << "  ε̄^p after Δγ=0.1: " << state2.equivalent_plastic_strain
-              << " (expected " << expected_eps_bar_p << ")\n";
-    assert(std::abs(state2.equivalent_plastic_strain - expected_eps_bar_p) < 1e-15);
+    CHECK(std::abs(state2.equivalent_plastic_strain - expected_eps_bar_p) < 1e-15);
+    CHECK(std::abs(hard.yield_stress(state2) - expected_sigma_y) < 1e-12);
 
-    std::cout << "  σ_y after evolve: " << hard.yield_stress(state2)
-              << " (expected " << expected_sigma_y << ")\n";
-    assert(std::abs(hard.yield_stress(state2) - expected_sigma_y) < 1e-12);
-
-    // Original state is unchanged (functional style)
-    assert(std::abs(state.equivalent_plastic_strain) < 1e-30 &&
-           "evolve must not mutate the original state");
-
-    std::cout << "  PASSED\n\n";
+    // evolve does not mutate the source state (functional style)
+    CHECK(std::abs(state.equivalent_plastic_strain) < 1e-30);
 }
 
 
-// ─── Test 3: AssociatedFlow delegates to yield gradient ──────────────────────
+// ─── AssociatedFlow delegates to yield gradient ──────────────────────────────
 
-void test_associated_flow() {
-    std::cout << "Test 3: AssociatedFlow ≡ yield gradient\n";
-
+TEST_CASE("associated flow direction equals the yield gradient") {
     VonMises vm;
     AssociatedFlow flow;
 
@@ -289,26 +250,19 @@ void test_associated_flow() {
     auto n_yield = vm.gradient(trial);
     auto n_flow  = flow.direction(vm, trial);
 
-    assert(approx_equal(n_yield, n_flow) &&
-           "AssociatedFlow direction must equal yield gradient");
-
-    std::cout << "  ||n_yield - n_flow|| = " << (n_yield - n_flow).norm() << "\n";
-    std::cout << "  PASSED\n\n";
+    CHECK(approx_equal(n_yield, n_flow));
 }
 
 
-// ─── Test 4: PlasticityRelation — full return mapping ────────────────────────
+// ─── PlasticityRelation — full return mapping ────────────────────────────────
 
-void test_plasticity_relation() {
-    std::cout << "Test 4: PlasticityRelation<3D, VonMises, LinearIsoHard, AssocFlow>\n";
-
+TEST_CASE("plasticity relation return mapping and consistent tangent") {
     using PlRel = PlasticityRelation<
         ThreeDimensionalMaterial, VonMises, LinearIsotropicHardening, AssociatedFlow>;
 
     PlRel rel{200.0, 0.3, 0.250, 10.0};
 
-    // 4a: Elastic regime
-    std::cout << "  4a: Elastic regime\n";
+    // Elastic regime: the tangent equals the elastic tangent below yield.
     Strain<6> eps_small;
     eps_small.set_strain(
         (Eigen::Vector<double, 6>() << 1e-6, -3e-7, -3e-7, 0, 0, 0).finished());
@@ -316,12 +270,9 @@ void test_plasticity_relation() {
     (void)rel.compute_response(eps_small);  // populate cache
     auto C_e = rel.elastic_tangent();
     auto C_t = rel.tangent(eps_small);
-    assert(approx_equal(C_t, C_e, 1e-6) &&
-           "tangent must equal elastic tangent below yield");
-    std::cout << "    PASSED\n";
+    CHECK(approx_equal(C_t, C_e, 1e-6));
 
-    // 4b: Plastic regime
-    std::cout << "  4b: Plastic regime\n";
+    // Plastic regime: the consistent tangent differs from the elastic one.
     Strain<6> eps_large;
     eps_large.set_strain(
         (Eigen::Vector<double, 6>() << 0.01, -0.003, -0.003, 0, 0, 0).finished());
@@ -329,92 +280,71 @@ void test_plasticity_relation() {
     (void)rel.compute_response(eps_large);  // populate cache
     auto C_ep = rel.tangent(eps_large);
     double diff = (C_ep - C_e).norm();
-    std::cout << "    ||C_ep - C_e|| = " << diff << "\n";
-    assert(diff > 1e-6 && "consistent tangent must differ from elastic in plastic regime");
-    std::cout << "    PASSED\n";
+    CHECK(diff > 1e-6);
 
-    // 4c: update (commit) evolves internal variables
-    std::cout << "  4c: Commit evolves internal variables\n";
-    assert(rel.internal_state().eps_bar_p() < 1e-30 &&
-           "before update, ε̄^p must be zero");
+    // update (commit) evolves the internal variables: ε̄^p starts at zero and grows.
+    CHECK(rel.internal_state().eps_bar_p() < 1e-30);
 
     rel.update(eps_large);
     double eps_bar_p = rel.internal_state().eps_bar_p();
-    std::cout << "    ε̄^p after update = " << eps_bar_p << "\n";
-    assert(eps_bar_p > 1e-6 && "update must increment ε̄^p");
+    CHECK(eps_bar_p > 1e-6);
 
+    // The yield stress increases with hardening.
     double sy_now = rel.current_yield_stress();
     double sy_init = rel.initial_yield_stress();
-    std::cout << "    σ_y(current) = " << sy_now << " > σ_y(initial) = " << sy_init << "\n";
-    assert(sy_now > sy_init && "yield stress must increase with hardening");
-    std::cout << "    PASSED\n";
+    CHECK(sy_now > sy_init);
 
-    // 4d: Component accessors
-    std::cout << "  4d: Component accessors\n";
+    // Component accessors
     [[maybe_unused]] const auto& yf = rel.yield_criterion();
     [[maybe_unused]] const auto& hl = rel.hardening_law();
     [[maybe_unused]] const auto& fr = rel.flow_rule();
-    assert(rel.young_modulus()  == 200.0);
-    assert(rel.poisson_ratio()  == 0.3);
-    std::cout << "    PASSED\n\n";
+    CHECK(rel.young_modulus()  == 200.0);
+    CHECK(rel.poisson_ratio()  == 0.3);
 }
 
 
-// ─── Test 5: Backward-compat J2PlasticityRelation alias ──────────────────────
+// ─── J2PlasticityRelation alias ──────────────────────────────────────────────
 
-void test_backward_compat() {
-    std::cout << "Test 5: Backward-compat J2PlasticityRelation alias\n";
+TEST_CASE("J2 aliases match the composed plasticity relation") {
+    // Alias construction: J2PlasticityRelation<3D>{E, ν, σ_y0, H}
+    J2PlasticityRelation<ThreeDimensionalMaterial> alias_relation{200.0, 0.3, 0.250, 10.0};
 
-    // Old-style construction: J2PlasticityRelation<3D>{E, ν, σ_y0, H}
-    J2PlasticityRelation<ThreeDimensionalMaterial> old_style{200.0, 0.3, 0.250, 10.0};
-
-    // New-style construction
+    // Explicit composition
     PlasticityRelation<ThreeDimensionalMaterial, VonMises,
                        LinearIsotropicHardening, AssociatedFlow>
-        new_style{200.0, 0.3, 0.250, 10.0};
+        composed{200.0, 0.3, 0.250, 10.0};
 
-    // Both must produce identical results
+    // Both must produce identical stress and tangent
     Strain<6> eps;
     eps.set_strain(
         (Eigen::Vector<double, 6>() << 0.01, -0.003, -0.003, 0, 0, 0).finished());
 
-    auto sigma_old = old_style.compute_response(eps);
-    auto sigma_new = new_style.compute_response(eps);
+    auto sigma_alias = alias_relation.compute_response(eps);
+    auto sigma_composed = composed.compute_response(eps);
 
-    assert(approx_equal(sigma_old.components(), sigma_new.components()) &&
-           "J2 alias must produce identical stress");
+    CHECK(approx_equal(sigma_alias.components(), sigma_composed.components()));
 
-    auto C_old = old_style.tangent(eps);
-    auto C_new = new_style.tangent(eps);
-    assert(approx_equal(C_old, C_new) &&
-           "J2 alias must produce identical tangent");
-
-    std::cout << "  ||σ_old - σ_new|| = "
-              << (sigma_old.components() - sigma_new.components()).norm() << "\n";
-    std::cout << "  ||C_old - C_new|| = " << (C_old - C_new).norm() << "\n";
+    auto C_alias = alias_relation.tangent(eps);
+    auto C_composed = composed.tangent(eps);
+    CHECK(approx_equal(C_alias, C_composed));
 
     // Named material alias through MaterialInstance
     J2PlasticMaterial3D mat{200.0, 0.3, 0.250, 10.0};
     auto sigma_via_instance = mat.compute_response(eps);
-    assert(approx_equal(sigma_via_instance.components(), sigma_new.components()) &&
-           "J2PlasticMaterial3D must produce identical stress");
+    CHECK(approx_equal(sigma_via_instance.components(), sigma_composed.components()));
 
-    // J2InternalVariables alias
+    // J2InternalVariables alias accessors
     J2InternalVariables<6> iv;
     iv.plastic_strain = Eigen::Vector<double, 6>::Ones() * 0.001;
     iv.hardening_state.equivalent_plastic_strain = 0.05;
-    assert(std::abs(iv.eps_bar_p() - 0.05) < 1e-15 && "eps_bar_p accessor");
-    assert(std::abs(iv.eps_p()[0] - 0.001) < 1e-15 && "eps_p accessor");
-
-    std::cout << "  PASSED\n\n";
+    CHECK(std::abs(iv.eps_bar_p() - 0.05) < 1e-15);
+    CHECK(std::abs(iv.eps_p()[0] - 0.001) < 1e-15);
 }
 
 
-// ─── Test 6: Orthogonal composition — different hardening parameters ─────────
+// ─── Orthogonal composition — different hardening parameters ─────────────────
 
-void test_orthogonal_composition() {
-    std::cout << "Test 6: Orthogonal composition (same yield, different hardening)\n";
-
+TEST_CASE("same yield criterion with different hardening gives different responses") {
     using Rel = PlasticityRelation<
         ThreeDimensionalMaterial, VonMises, LinearIsotropicHardening, AssociatedFlow>;
 
@@ -430,36 +360,27 @@ void test_orthogonal_composition() {
     auto sigma_hard = hard.compute_response(eps);
 
     double diff = (sigma_hard.components() - sigma_soft.components()).norm();
-    std::cout << "  ||σ_hard - σ_soft|| = " << diff << "\n";
-    assert(diff > 1e-6 && "different hardening must produce different stress");
+    CHECK(diff > 1e-6);
 
     // With strong hardening, stress must be larger (more resistance)
     // Compare von Mises equivalent
     double q_soft = sigma_soft.components().head<3>().sum() / 3.0;
     double q_hard = sigma_hard.components().head<3>().sum() / 3.0;
     // Since uniaxial-like loading, σ₁₁ should be larger for harder material
-    assert(sigma_hard[0] > sigma_soft[0] &&
-           "harder material must produce larger axial stress");
-    std::cout << "  σ_11 (soft) = " << sigma_soft[0]
-              << ", σ_11 (hard) = " << sigma_hard[0] << "\n";
+    CHECK(sigma_hard[0] > sigma_soft[0]);
     (void)q_soft; (void)q_hard;
 
     // Consistent tangent must also differ
     auto C_soft = soft.tangent(eps);
     auto C_hard = hard.tangent(eps);
     double tangent_diff = (C_hard - C_soft).norm();
-    std::cout << "  ||C_hard - C_soft|| = " << tangent_diff << "\n";
-    assert(tangent_diff > 1e-6 && "tangent must differ for different hardening");
-
-    std::cout << "  PASSED\n\n";
+    CHECK(tangent_diff > 1e-6);
 }
 
 
-// ─── Test 7: YieldFunction customization point ──────────────────────────────
+// ─── YieldFunction customization point ──────────────────────────────────────
 
-void test_yield_function_customization() {
-    std::cout << "Test 7: YieldFunction customization point\n";
-
+TEST_CASE("a custom yield function changes the response") {
     using StandardRel = PlasticityRelation<
         ThreeDimensionalMaterial, VonMises, LinearIsotropicHardening, AssociatedFlow>;
     using ShiftedRel = PlasticityRelation<
@@ -488,24 +409,17 @@ void test_yield_function_customization() {
         (sigma_standard.components() - sigma_shifted.components()).norm();
     const double tangent_diff = (C_standard - C_shifted).norm();
 
-    std::cout << "  ||σ_standard - σ_shifted|| = " << stress_diff << "\n";
-    std::cout << "  ||C_standard - C_shifted|| = " << tangent_diff << "\n";
-
-    assert(stress_diff > 1e-6 &&
-           "a custom YieldFunction must alter the constitutive response when it changes overstress");
-    assert(tangent_diff > 1e-6 &&
-           "a custom YieldFunction must alter the algorithmic tangent when it changes yielding");
+    // The shifted yield function changes the overstress and the yielding.
+    CHECK(stress_diff > 1e-6);
+    CHECK(tangent_diff > 1e-6);
 
     [[maybe_unused]] const auto& yf = shifted.yield_function();
-    std::cout << "  PASSED\n\n";
 }
 
 
-// ─── Test 8: ReturnAlgorithm customization point ────────────────────────────
+// ─── ReturnAlgorithm customization point ────────────────────────────────────
 
-void test_return_algorithm_customization() {
-    std::cout << "Test 8: ReturnAlgorithm customization point\n";
-
+TEST_CASE("a custom return algorithm changes the response") {
     using StandardRel = PlasticityRelation<
         ThreeDimensionalMaterial, VonMises, LinearIsotropicHardening, AssociatedFlow>;
     using HalfStepRel = PlasticityRelation<
@@ -535,25 +449,18 @@ void test_return_algorithm_customization() {
         (sigma_standard.components() - sigma_half_step.components()).norm();
     const double tangent_diff = (C_standard - C_half_step).norm();
 
-    std::cout << "  ||σ_standard - σ_half_step|| = " << stress_diff << "\n";
-    std::cout << "  ||C_standard - C_half_step|| = " << tangent_diff << "\n";
-
-    assert(stress_diff > 1e-6 &&
-           "a custom ReturnAlgorithm must alter the constitutive response when it changes the correction strategy");
-    assert(tangent_diff > 1e-6 &&
-           "a custom ReturnAlgorithm must alter the algorithmic tangent when it changes the local solve");
+    // The half-step correction changes the stress and the algorithmic tangent.
+    CHECK(stress_diff > 1e-6);
+    CHECK(tangent_diff > 1e-6);
 
     [[maybe_unused]] const auto& ra = half_step.return_algorithm();
-    std::cout << "  PASSED\n\n";
 }
 
 
-// ─── Test 9: Type-erasure integration ────────────────────────────────────────
+// ─── Type-erasure integration ────────────────────────────────────────────────
 
-void test_type_erasure_integration() {
-    std::cout << "Test 9: Type-erasure (Material<> + InelasticUpdate)\n";
-
-    // Construct via new explicit PlasticityRelation spelling
+TEST_CASE("plasticity relation through Material type erasure") {
+    // Explicit PlasticityRelation spelling
     using PlRel = PlasticityRelation<
         ThreeDimensionalMaterial, VonMises, LinearIsotropicHardening>;
 
@@ -569,17 +476,13 @@ void test_type_erasure_integration() {
         (Eigen::Vector<double, 6>() << 0.01, -0.003, -0.003, 0, 0, 0).finished());
 
     auto sigma = mat.compute_response(eps);
-    std::cout << "  σ = [";
-    for (int i = 0; i < 6; ++i) std::cout << " " << sigma[i];
-    std::cout << " ]\n";
 
-    // Compare with J2PlasticMaterial3D (backward-compat path)
+    // Compare with the J2PlasticMaterial3D alias
     Material<ThreeDimensionalMaterial> mat_j2{
         J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0}, InelasticUpdate{}};
     auto sigma_j2 = mat_j2.compute_response(eps);
 
-    assert(approx_equal(sigma.components(), sigma_j2.components()) &&
-           "new PlasticityRelation must match J2 alias through type-erasure");
+    CHECK(approx_equal(sigma.components(), sigma_j2.components()));
 
     // Commit and verify self-consistency: re-evaluating at the same
     // purely-normal strain must return the same corrected stress
@@ -587,8 +490,7 @@ void test_type_erasure_integration() {
     mat.commit(eps);
     auto sigma_after = mat.compute_response(eps);
     double diff = (sigma_after.components() - sigma.components()).norm();
-    std::cout << "  ||σ_after_commit - σ_before|| = " << diff << "\n";
-    assert(diff < 1e-10 && "committed state must be self-consistent at same strain");
+    CHECK(diff < 1e-10);
 
     // Verify that internal state actually evolved: compare committed
     // material vs a fresh one at a NON-PROPORTIONAL strain (for proportional
@@ -601,8 +503,7 @@ void test_type_erasure_integration() {
     auto sigma_fresh_val = mat_fresh.compute_response(eps_np);
     double state_diff = (sigma_committed.components()
                        - sigma_fresh_val.components()).norm();
-    std::cout << "  ||σ_committed - σ_fresh|| at ε_np = " << state_diff << "\n";
-    assert(state_diff > 1e-10 && "committed material must differ from fresh at non-proportional strain");
+    CHECK(state_diff > 1e-10);
 
     // Deep clone:  MaterialInstance uses shared_ptr<Relation> (flyweight).
     // For inelastic materials, the relation carries mutable α, so clones
@@ -620,8 +521,7 @@ void test_type_erasure_integration() {
     // Before any commit, they must agree
     auto sigma_a0 = mat_a.compute_response(eps);
     auto sigma_b0 = mat_b.compute_response(eps);
-    assert(approx_equal(sigma_a0.components(), sigma_b0.components()) &&
-           "identical instances must agree before commit");
+    CHECK(approx_equal(sigma_a0.components(), sigma_b0.components()));
 
     // Commit a at eps, b at a larger strain
     mat_a.commit(eps);
@@ -630,22 +530,17 @@ void test_type_erasure_integration() {
         (Eigen::Vector<double, 6>() << 0.02, -0.006, -0.006, 0, 0, 0).finished());
     mat_b.commit(eps2);
 
-    // Now they must differ at any common probe
+    // After divergent commits they differ at any common probe
     auto sigma_a1 = mat_a.compute_response(eps);
     auto sigma_b1 = mat_b.compute_response(eps);
     double clone_diff = (sigma_b1.components() - sigma_a1.components()).norm();
-    std::cout << "  ||σ_b − σ_a|| (diverged commits) = " << clone_diff << "\n";
-    assert(clone_diff > 1e-10 && "independently-constructed instances must evolve independently");
-
-    std::cout << "  PASSED\n\n";
+    CHECK(clone_diff > 1e-10);
 }
 
 
-// ─── Test 10: External algorithmic-state path ───────────────────────────────
+// ─── External algorithmic-state path ────────────────────────────────────────
 
-void test_external_algorithmic_state_path() {
-    std::cout << "Test 10: External algorithmic-state path\n";
-
+TEST_CASE("external algorithmic state path") {
     using PlRel = PlasticityRelation<
         ThreeDimensionalMaterial, VonMises, LinearIsotropicHardening, AssociatedFlow>;
 
@@ -661,21 +556,18 @@ void test_external_algorithmic_state_path() {
     // Commit through the external-state path only.
     rel.commit(alpha, eps_large);
 
-    assert(alpha.eps_bar_p() > 1e-6 &&
-           "external algorithmic state must evolve under commit(alpha, eps)");
-    assert(rel.internal_state().eps_bar_p() < 1e-30 &&
-           "explicit-state commit must not mutate the relation-owned compatibility state");
+    // The external state evolves; the relation-owned state stays untouched.
+    CHECK(alpha.eps_bar_p() > 1e-6);
+    CHECK(rel.internal_state().eps_bar_p() < 1e-30);
 
-    // A typed constitutive site should now store the algorithmic state at the
-    // site level, not inside the relation.
+    // A typed constitutive site stores the algorithmic state at the site
+    // level, not inside the relation.
     using MatInst = MaterialInstance<PlRel, CommittedState>;
     MatInst site{200.0, 0.3, 0.250, 10.0};
     site.update(eps_large);
 
-    assert(site.internal_state().eps_bar_p() > 1e-6 &&
-           "MaterialInstance must expose the externally stored algorithmic state");
-    assert(site.constitutive_relation().internal_state().eps_bar_p() < 1e-30 &&
-           "site update must leave the embedded compatibility state in the relation untouched");
+    CHECK(site.internal_state().eps_bar_p() > 1e-6);
+    CHECK(site.constitutive_relation().internal_state().eps_bar_p() < 1e-30);
 
     Strain<6> eps_np;
     eps_np.set_strain(
@@ -685,20 +577,15 @@ void test_external_algorithmic_state_path() {
     MatInst fresh_site{200.0, 0.3, 0.250, 10.0};
     auto sigma_fresh = fresh_site.compute_response(eps_np);
 
+    // The site-level state affects the subsequent response.
     double diff = (sigma_site.components() - sigma_fresh.components()).norm();
-    std::cout << "  ||σ_site - σ_fresh|| after explicit-state commit = " << diff << "\n";
-    assert(diff > 1e-10 &&
-           "site-level explicit algorithmic state must affect subsequent constitutive response");
-
-    std::cout << "  PASSED\n\n";
+    CHECK(diff > 1e-10);
 }
 
 
-// ─── Test 11: Concept verification at compile time ───────────────────────────
+// ─── Concept verification at compile time ────────────────────────────────────
 
-void test_concept_verification() {
-    std::cout << "Test 11: Static concept verification\n";
-
+TEST_CASE("plasticity building blocks satisfy their concepts") {
     // These are compile-time checks — if we get here, they passed.
     static_assert(YieldCriterion<VonMises, 6>);
     static_assert(YieldCriterion<VonMises, 3>);
@@ -764,14 +651,9 @@ void test_concept_verification() {
         UniaxialMaterial, VonMises, LinearIsotropicHardening, AssociatedFlow>;
     static_assert(ConstitutiveRelation<J2_1D>);
     static_assert(InelasticConstitutiveRelation<J2_1D>);
-
-    std::cout << "  All static_assert passed (3D, 2D, 1D)\n";
-    std::cout << "  PASSED\n\n";
 }
 
-void test_newton_return_algorithm_matches_standard_radial() {
-    std::cout << "Test 12: Newton consistency algorithm matches standard radial return\n";
-
+TEST_CASE("Newton consistency algorithms match the standard radial return") {
     using StandardRel = PlasticityRelation<
         ThreeDimensionalMaterial, VonMises, LinearIsotropicHardening, AssociatedFlow>;
     using NewtonRel = PlasticityRelation<
@@ -835,32 +717,17 @@ void test_newton_return_algorithm_matches_standard_radial() {
     const double tangent_fd_err = (C_standard - C_newton_fd).norm();
     const double tangent_generic_err = (C_standard - C_generic_local).norm();
 
-    std::cout << "  ||σ_standard - σ_newton||    = " << stress_err << "\n";
-    std::cout << "  ||σ_standard - σ_newton_fd|| = " << stress_fd_err << "\n";
-    std::cout << "  ||σ_standard - σ_generic||   = " << stress_generic_err << "\n";
-    std::cout << "  ||C_standard - C_newton||    = " << tangent_err << "\n";
-    std::cout << "  ||C_standard - C_newton_fd|| = " << tangent_fd_err << "\n";
-    std::cout << "  ||C_standard - C_generic||   = " << tangent_generic_err << "\n";
-
-    assert(stress_err < 1e-9 &&
-           "Newton consistency solve must reproduce the current radial-return stress");
-    assert(stress_fd_err < 1e-8 &&
-           "finite-difference Jacobian must remain a viable local solve for the current model");
-    assert(stress_generic_err < 1e-9 &&
-           "the generic local-problem return algorithm must reproduce the current radial-return stress");
-    assert(tangent_err < 1e-8 &&
-           "Newton consistency solve must reproduce the current algorithmic tangent");
-    assert(tangent_fd_err < 1e-6 &&
-           "finite-difference Jacobian must produce a compatible tangent");
-    assert(tangent_generic_err < 1e-8 &&
-           "the generic local-problem return algorithm must reproduce the current algorithmic tangent");
-
-    std::cout << "  PASSED\n\n";
+    // Stress: Newton, finite-difference Jacobian and the generic local problem.
+    CHECK(stress_err < 1e-9);
+    CHECK(stress_fd_err < 1e-8);
+    CHECK(stress_generic_err < 1e-9);
+    // Algorithmic tangent, same order.
+    CHECK(tangent_err < 1e-8);
+    CHECK(tangent_fd_err < 1e-6);
+    CHECK(tangent_generic_err < 1e-8);
 }
 
-void test_consistency_residual_customization() {
-    std::cout << "Test 13: Consistency residual customization point\n";
-
+TEST_CASE("a custom consistency residual changes the response") {
     using NewtonRel = PlasticityRelation<
         ThreeDimensionalMaterial,
         VonMises,
@@ -897,20 +764,11 @@ void test_consistency_residual_customization() {
         (sigma_standard.components() - sigma_shifted.components()).norm();
     const double tangent_diff = (C_standard - C_shifted).norm();
 
-    std::cout << "  ||σ_standard - σ_shiftedResidual|| = " << stress_diff << "\n";
-    std::cout << "  ||C_standard - C_shiftedResidual|| = " << tangent_diff << "\n";
-
-    assert(stress_diff > 1e-6 &&
-           "changing the consistency residual must alter the local constitutive response");
-    assert(tangent_diff > 1e-6 &&
-           "changing the consistency residual must alter the algorithmic tangent");
-
-    std::cout << "  PASSED\n\n";
+    CHECK(stress_diff > 1e-6);
+    CHECK(tangent_diff > 1e-6);
 }
 
-void test_generic_local_nonlinear_solver_vector_problem() {
-    std::cout << "Test 14: Generic local nonlinear solver solves a fixed-size vector problem\n";
-
+TEST_CASE("generic local Newton solver solves a fixed-size vector problem") {
     static_assert(LocalNonlinearProblem<
         AffineTwoEquationProblem,
         DummyLocalRelation,
@@ -924,23 +782,13 @@ void test_generic_local_nonlinear_solver_vector_problem() {
 
     const auto result = solver.solve(problem, relation, context);
 
-    std::cout << "  converged      = " << result.converged << "\n";
-    std::cout << "  iterations     = " << result.iterations << "\n";
-    std::cout << "  residual_norm  = " << result.residual_norm << "\n";
-    std::cout << "  solution       = [" << result.solution[0]
-              << ", " << result.solution[1] << "]\n";
-
-    assert(result.converged &&
-           "the generic Newton local solver must converge on a well-posed 2x2 affine problem");
-    assert(std::abs(result.solution[0] - 2.0) < 1e-12);
-    assert(std::abs(result.solution[1] - 1.0) < 1e-12);
-
-    std::cout << "  PASSED\n\n";
+    // A well-posed 2x2 affine problem converges to (2, 1).
+    REQUIRE(result.converged);
+    CHECK(std::abs(result.solution[0] - 2.0) < 1e-12);
+    CHECK(std::abs(result.solution[1] - 1.0) < 1e-12);
 }
 
-void test_newton_subpolicies_are_injectable() {
-    std::cout << "Test 15: Newton sub-policies are injectable\n";
-
+TEST_CASE("Newton sub-policies are injectable") {
     DummyLocalRelation relation{};
     AffineTwoEquationProblem problem{};
     AffineTwoEquationProblem::ContextT context;
@@ -950,49 +798,10 @@ void test_newton_subpolicies_are_injectable() {
     half_step_solver.tolerance_ = 1e-8;
     const auto half_step_result = half_step_solver.solve(problem, relation, context);
 
-    std::cout << "  converged      = " << half_step_result.converged << "\n";
-    std::cout << "  iterations     = " << half_step_result.iterations << "\n";
-    std::cout << "  residual_norm  = " << half_step_result.residual_norm << "\n";
-    std::cout << "  solution       = [" << half_step_result.solution[0]
-              << ", " << half_step_result.solution[1] << "]\n";
-
-    assert(half_step_result.converged &&
-           "a custom step-control policy must remain a valid local solver configuration");
-    assert(std::abs(half_step_result.solution[0] - 2.0) < 1e-6);
-    assert(std::abs(half_step_result.solution[1] - 1.0) < 1e-6);
-    assert(half_step_result.iterations > 0 &&
-           "the damped path should require more than the immediate exact update of the affine problem");
-
-    std::cout << "  PASSED\n\n";
-}
-
-
-// =============================================================================
-
-int main() {
-    std::cout << "============================================\n";
-    std::cout << "  Plasticity Composition Test Suite\n";
-    std::cout << "============================================\n\n";
-
-    test_von_mises_criterion();
-    test_isotropic_hardening();
-    test_associated_flow();
-    test_plasticity_relation();
-    test_backward_compat();
-    test_orthogonal_composition();
-    test_yield_function_customization();
-    test_return_algorithm_customization();
-    test_type_erasure_integration();
-    test_external_algorithmic_state_path();
-    test_concept_verification();
-    test_newton_return_algorithm_matches_standard_radial();
-    test_consistency_residual_customization();
-    test_generic_local_nonlinear_solver_vector_problem();
-    test_newton_subpolicies_are_injectable();
-
-    std::cout << "============================================\n";
-    std::cout << "  All tests PASSED\n";
-    std::cout << "============================================\n";
-
-    return 0;
+    // A custom step-control policy still converges.
+    REQUIRE(half_step_result.converged);
+    CHECK(std::abs(half_step_result.solution[0] - 2.0) < 1e-6);
+    CHECK(std::abs(half_step_result.solution[1] - 1.0) < 1e-6);
+    // The damped path needs iterations instead of one exact update.
+    CHECK(half_step_result.iterations > 0);
 }
