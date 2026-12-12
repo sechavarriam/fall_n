@@ -1,31 +1,17 @@
-// Fase 4 CAMP-F5.1 — drivers de deformacion equivalente y escudos de la
-// banda ciclica: paridad bit-exacta del default, identidades de Vree a
-// nu=0, escudo de compresion (pegajoso) y escudo de puntal en cortante,
-// con retencion del ratchet de kappa.
+// Tests the equivalent-strain damage drivers and the compression and strut shields of the
+// cyclic crack-band concrete: default parity, de Vree identities at nu = 0, the sticky
+// compression shield, the strut shear shield and retention of the kappa ratchet.
 
 #include "../src/materials/ConstitutiveRelation.hh"
 #include "../src/materials/constitutive_models/non_lineal/CyclicCrackBandConcrete3D.hh"
 
 #include <Eigen/Dense>
 
+#include "doctest.h"
+
 #include <cmath>
-#include <iostream>
 
 namespace {
-
-int total_tests = 0;
-int passed_tests = 0;
-
-void check(bool condition, const char* message)
-{
-    ++total_tests;
-    if (condition) {
-        ++passed_tests;
-        std::cout << "[PASS] " << message << "\n";
-    } else {
-        std::cout << "[FAIL] " << message << "\n";
-    }
-}
 
 Strain<6> make_strain(double exx,
                       double eyy,
@@ -41,7 +27,7 @@ Strain<6> make_strain(double exx,
     return strain;
 }
 
-// Material A-3 congelado (fpc, E, nu, ft, Gf, lc).
+// Reference concrete: fpc, E, nu, ft, Gf, lc.
 CyclicCrackBandConcrete3D make_a3()
 {
     return CyclicCrackBandConcrete3D{
@@ -56,7 +42,7 @@ bool rel_close(double a, double b, double tol)
 
 } // namespace
 
-int main()
+TEST_CASE("explicit Mazars driver is bit-identical to the default")
 {
     const auto battery = {
         make_strain(0.0, 0.0, 1.0e-3),
@@ -64,168 +50,154 @@ int main()
         make_strain(0.0, 0.0, 0.0, 0.0, 1.0e-3, 0.0),
         make_strain(-2.0e-4, 3.0e-4, 5.0e-4, 2.0e-4, 0.0, 0.0)};
 
-    // 1. Paridad bit-exacta del default (mazars explicito == implicito).
-    {
-        auto a = make_a3();
-        auto b = make_a3();
-        b.set_damage_driver(
-            CyclicCrackBandDamageDriver::mazars_positive_principal);
-        auto alpha_a = CyclicCrackBandConcrete3DState{};
-        auto alpha_b = CyclicCrackBandConcrete3DState{};
-        bool identical = true;
-        for (const auto& strain : battery) {
-            const auto sa = a.compute_response(strain, alpha_a);
-            const auto sb = b.compute_response(strain, alpha_b);
-            identical = identical &&
-                        (sa.components() == sb.components());
-            a.commit(alpha_a, strain);
-            b.commit(alpha_b, strain);
-            identical = identical && (alpha_a.kappa == alpha_b.kappa) &&
-                        (alpha_a.damage == alpha_b.damage);
-        }
-        check(identical,
-              "default parity: explicit mazars driver is bit-identical");
+    auto a = make_a3();
+    auto b = make_a3();
+    b.set_damage_driver(
+        CyclicCrackBandDamageDriver::mazars_positive_principal);
+    auto alpha_a = CyclicCrackBandConcrete3DState{};
+    auto alpha_b = CyclicCrackBandConcrete3DState{};
+    bool identical = true;
+    for (const auto& strain : battery) {
+        const auto sa = a.compute_response(strain, alpha_a);
+        const auto sb = b.compute_response(strain, alpha_b);
+        identical = identical &&
+                    (sa.components() == sb.components());
+        a.commit(alpha_a, strain);
+        b.commit(alpha_b, strain);
+        identical = identical && (alpha_a.kappa == alpha_b.kappa) &&
+                    (alpha_a.damage == alpha_b.damage);
     }
+    CHECK(identical);
+}
 
-    // 2. de Vree, traccion uniaxial-de-deformacion: kappa == eps (id. nu=0).
-    {
+TEST_CASE("de Vree driver gives kappa equal to the strain in uniaxial-strain tension")
+{
+    auto m = make_a3();
+    m.set_damage_driver(
+        CyclicCrackBandDamageDriver::de_vree_modified_von_mises);
+    auto alpha = CyclicCrackBandConcrete3DState{};
+    m.commit(alpha, make_strain(0.0, 0.0, 1.0e-3));
+    CHECK(rel_close(alpha.kappa, 1.0e-3, 1.0e-10));
+}
+
+TEST_CASE("de Vree driver gives kappa equal to strain over k in uniaxial compression")
+{
+    auto m = make_a3();
+    m.set_damage_driver(
+        CyclicCrackBandDamageDriver::de_vree_modified_von_mises);
+    auto alpha = CyclicCrackBandConcrete3DState{};
+    m.commit(alpha, make_strain(0.0, 0.0, -1.0e-3));
+    // k = 10.
+    CHECK(rel_close(alpha.kappa, 1.0e-4, 1.0e-10));
+    // Below onset: no damage and no crack.
+    CHECK((alpha.damage == 0.0 && alpha.num_cracks == 0));
+}
+
+TEST_CASE("de Vree driver discounts a splitting state relative to Mazars")
+{
+    auto m = make_a3();
+    m.set_damage_driver(
+        CyclicCrackBandDamageDriver::de_vree_modified_von_mises);
+    auto alpha = CyclicCrackBandConcrete3DState{};
+    m.commit(alpha, make_strain(2.0e-4, 2.0e-4, -1.0e-3));
+    // Closed form kappa ~= 1.957e-4.
+    CHECK(rel_close(alpha.kappa, 1.9572e-4, 1.0e-3));
+    auto mz = make_a3();
+    auto alpha_mz = CyclicCrackBandConcrete3DState{};
+    mz.commit(alpha_mz, make_strain(2.0e-4, 2.0e-4, -1.0e-3));
+    CHECK(alpha.kappa < 0.8 * alpha_mz.kappa);
+}
+
+TEST_CASE("compression shield scales the Mazars norm by its engagement")
+{
+    auto m = make_a3();
+    m.set_damage_driver(
+        CyclicCrackBandDamageDriver::mazars_compression_shielded);
+    m.set_compression_shield(1.0e-3);
+    auto alpha = CyclicCrackBandConcrete3DState{};
+    m.commit(alpha, make_strain(2.0e-4, 2.0e-4, -1.0e-3));
+    // Deep splitting: kappa exactly 0.
+    CHECK((alpha.kappa == 0.0 && alpha.damage == 0.0));
+    auto alpha2 = CyclicCrackBandConcrete3DState{};
+    m.commit(alpha2, make_strain(2.0e-4, 2.0e-4, -0.5e-3));
+    // Half engagement: kappa is half the Mazars norm.
+    CHECK(rel_close(alpha2.kappa, 0.5 * 2.8284e-4 * 1.0, 2.0e-3));
+    auto alpha3 = CyclicCrackBandConcrete3DState{};
+    m.commit(alpha3, make_strain(0.0, 0.0, 1.0e-3));
+    // Pure tension is untouched (gamma = 1).
+    CHECK(rel_close(alpha3.kappa, 1.0e-3, 1.0e-12));
+}
+
+TEST_CASE("shielded state keeps the kappa ratchet reached in tension")
+{
+    auto m = make_a3();
+    m.set_damage_driver(
+        CyclicCrackBandDamageDriver::mazars_compression_shielded);
+    m.set_compression_shield(1.0e-3);
+    auto alpha = CyclicCrackBandConcrete3DState{};
+    m.commit(alpha, make_strain(0.0, 0.0, 1.0e-3));
+    const double kappa_tension = alpha.kappa;
+    m.commit(alpha, make_strain(2.0e-4, 2.0e-4, -1.2e-3));
+    CHECK(alpha.kappa == kappa_tension);
+}
+
+TEST_CASE("compression shield stays closed after prior deep compression")
+{
+    // The minimum compression strain is remembered, so the same splitting
+    // state no longer generates kappa.
+    auto m = make_a3();
+    m.set_damage_driver(
+        CyclicCrackBandDamageDriver::mazars_compression_shielded);
+    m.set_compression_shield(1.0e-3);
+    auto alpha = CyclicCrackBandConcrete3DState{};
+    m.commit(alpha, make_strain(0.0, 0.0, -1.5e-3));
+    m.commit(alpha, make_strain(2.0e-4, 2.0e-4, -0.3e-3));
+    CHECK(alpha.kappa == 0.0);
+}
+
+TEST_CASE("strut shield recovers the shear stiffness of a damaged strut")
+{
+    // High tensile damage first, then a strut state with shear.
+    const double g_mpa = 27845.1 / (2.0 * (1.0 + 0.20));
+    auto unshielded = make_a3();
+    auto shielded = make_a3();
+    shielded.set_strut_shear_shield(1.0e-3);
+    auto alpha_a = CyclicCrackBandConcrete3DState{};
+    auto alpha_b = CyclicCrackBandConcrete3DState{};
+    unshielded.commit(alpha_a, make_strain(0.0, 0.0, 2.0e-3));
+    shielded.commit(alpha_b, make_strain(0.0, 0.0, 2.0e-3));
+    const auto strut = make_strain(2.0e-4, 1.0e-4, -1.2e-3,
+                                   0.0, 5.0e-4, 0.0);
+    const auto Ca = unshielded.tangent(strut, alpha_a);
+    const auto Cb = shielded.tangent(strut, alpha_b);
+    // Without the shield the shear collapses to the floor.
+    CHECK(Ca(4, 4) < 0.3 * g_mpa);
+    // With the shield the shear recovers toward G.
+    CHECK(Cb(4, 4) > 0.95 * g_mpa);
+    const auto tension = make_strain(0.0, 0.0, 5.0e-4);
+    const auto Ta = unshielded.tangent(tension, alpha_a);
+    const auto Tb = shielded.tangent(tension, alpha_b);
+    // Tension states are bit-identical with and without the shield.
+    CHECK(Ta(4, 4) == Tb(4, 4));
+}
+
+TEST_CASE("de Vree and shielded drivers give finite consistent tangents")
+{
+    for (const int mode : {0, 1}) {
         auto m = make_a3();
         m.set_damage_driver(
-            CyclicCrackBandDamageDriver::de_vree_modified_von_mises);
+            mode == 0
+                ? CyclicCrackBandDamageDriver::de_vree_modified_von_mises
+                : CyclicCrackBandDamageDriver::
+                      mazars_compression_shielded);
+        m.set_consistent_tangent(true);
         auto alpha = CyclicCrackBandConcrete3DState{};
-        m.commit(alpha, make_strain(0.0, 0.0, 1.0e-3));
-        check(rel_close(alpha.kappa, 1.0e-3, 1.0e-10),
-              "devree: uniaxial-strain tension kappa == eps");
+        m.commit(alpha, make_strain(1.0e-4, 5.0e-5, -8.0e-4, 1.0e-4,
+                                    0.0, 0.0));
+        const auto C = m.tangent(
+            make_strain(2.0e-4, 1.0e-4, -1.0e-3, 2.0e-4, 0.0, 0.0),
+            alpha);
+        INFO((mode == 0 ? "de Vree driver" : "compression-shielded driver"));
+        CHECK(C.allFinite());
     }
-
-    // 3. de Vree, compresion uniaxial: kappa == eps/k, sin dano ni fisura.
-    {
-        auto m = make_a3();
-        m.set_damage_driver(
-            CyclicCrackBandDamageDriver::de_vree_modified_von_mises);
-        auto alpha = CyclicCrackBandConcrete3DState{};
-        m.commit(alpha, make_strain(0.0, 0.0, -1.0e-3));
-        check(rel_close(alpha.kappa, 1.0e-4, 1.0e-10),
-              "devree: uniaxial compression kappa == eps/k (k=10)");
-        check(alpha.damage == 0.0 && alpha.num_cracks == 0,
-              "devree: compression below onset -> no damage, no crack");
-    }
-
-    // 4. de Vree, splitting: descuento frente a Mazars (forma cerrada).
-    {
-        auto m = make_a3();
-        m.set_damage_driver(
-            CyclicCrackBandDamageDriver::de_vree_modified_von_mises);
-        auto alpha = CyclicCrackBandConcrete3DState{};
-        m.commit(alpha, make_strain(2.0e-4, 2.0e-4, -1.0e-3));
-        check(rel_close(alpha.kappa, 1.9572e-4, 1.0e-3),
-              "devree: splitting state kappa ~= 1.957e-4 (closed form)");
-        auto mz = make_a3();
-        auto alpha_mz = CyclicCrackBandConcrete3DState{};
-        mz.commit(alpha_mz, make_strain(2.0e-4, 2.0e-4, -1.0e-3));
-        check(alpha.kappa < 0.8 * alpha_mz.kappa,
-              "devree: splitting kappa < 0.8x mazars kappa");
-    }
-
-    // 5. Escudo de compresion (pegajoso): splitting profundo -> kappa 0;
-    //    medio enganche -> mitad de la norma; traccion pura == mazars.
-    {
-        auto m = make_a3();
-        m.set_damage_driver(
-            CyclicCrackBandDamageDriver::mazars_compression_shielded);
-        m.set_compression_shield(1.0e-3);
-        auto alpha = CyclicCrackBandConcrete3DState{};
-        m.commit(alpha, make_strain(2.0e-4, 2.0e-4, -1.0e-3));
-        check(alpha.kappa == 0.0 && alpha.damage == 0.0,
-              "shielded: deep splitting -> kappa exactly 0");
-        auto alpha2 = CyclicCrackBandConcrete3DState{};
-        m.commit(alpha2, make_strain(2.0e-4, 2.0e-4, -0.5e-3));
-        check(rel_close(alpha2.kappa, 0.5 * 2.8284e-4 * 1.0, 2.0e-3),
-              "shielded: half engagement -> kappa == 0.5 * mazars norm");
-        auto alpha3 = CyclicCrackBandConcrete3DState{};
-        m.commit(alpha3, make_strain(0.0, 0.0, 1.0e-3));
-        check(rel_close(alpha3.kappa, 1.0e-3, 1.0e-12),
-              "shielded: pure tension untouched (gamma = 1)");
-    }
-
-    // 6. Retencion del ratchet (fix del verificador): traccion primero,
-    //    luego estado blindado — kappa NO retrocede.
-    {
-        auto m = make_a3();
-        m.set_damage_driver(
-            CyclicCrackBandDamageDriver::mazars_compression_shielded);
-        m.set_compression_shield(1.0e-3);
-        auto alpha = CyclicCrackBandConcrete3DState{};
-        m.commit(alpha, make_strain(0.0, 0.0, 1.0e-3));
-        const double kappa_tension = alpha.kappa;
-        m.commit(alpha, make_strain(2.0e-4, 2.0e-4, -1.2e-3));
-        check(alpha.kappa == kappa_tension,
-              "shielded: kappa ratchet retained under shielded state");
-    }
-
-    // 7. Escudo pegajoso: compresion profunda primero, luego el mismo
-    //    estado de splitting ya no genera kappa (memoria en
-    //    compression_strain_min).
-    {
-        auto m = make_a3();
-        m.set_damage_driver(
-            CyclicCrackBandDamageDriver::mazars_compression_shielded);
-        m.set_compression_shield(1.0e-3);
-        auto alpha = CyclicCrackBandConcrete3DState{};
-        m.commit(alpha, make_strain(0.0, 0.0, -1.5e-3));
-        m.commit(alpha, make_strain(2.0e-4, 2.0e-4, -0.3e-3));
-        check(alpha.kappa == 0.0,
-              "shielded sticky: prior deep compression keeps shield closed");
-    }
-
-    // 8. Escudo de puntal end-to-end: dano alto por traccion, luego
-    //    estado de puntal + cortante — C(4,4) se recupera hacia G.
-    {
-        const double g_mpa = 27845.1 / (2.0 * (1.0 + 0.20));
-        auto sin_escudo = make_a3();
-        auto con_escudo = make_a3();
-        con_escudo.set_strut_shear_shield(1.0e-3);
-        auto alpha_a = CyclicCrackBandConcrete3DState{};
-        auto alpha_b = CyclicCrackBandConcrete3DState{};
-        sin_escudo.commit(alpha_a, make_strain(0.0, 0.0, 2.0e-3));
-        con_escudo.commit(alpha_b, make_strain(0.0, 0.0, 2.0e-3));
-        const auto strut = make_strain(2.0e-4, 1.0e-4, -1.2e-3,
-                                       0.0, 5.0e-4, 0.0);
-        const auto Ca = sin_escudo.tangent(strut, alpha_a);
-        const auto Cb = con_escudo.tangent(strut, alpha_b);
-        check(Ca(4, 4) < 0.3 * g_mpa,
-              "strut shield off: shear collapsed to floor");
-        check(Cb(4, 4) > 0.95 * g_mpa,
-              "strut shield on: shear recovered toward G");
-        const auto tension = make_strain(0.0, 0.0, 5.0e-4);
-        const auto Ta = sin_escudo.tangent(tension, alpha_a);
-        const auto Tb = con_escudo.tangent(tension, alpha_b);
-        check(Ta(4, 4) == Tb(4, 4),
-              "strut shield: tension states bit-identical");
-    }
-
-    // 9. Cordura de tangente: drivers nuevos producen tangentes finitas.
-    {
-        for (const int mode : {0, 1}) {
-            auto m = make_a3();
-            m.set_damage_driver(
-                mode == 0
-                    ? CyclicCrackBandDamageDriver::de_vree_modified_von_mises
-                    : CyclicCrackBandDamageDriver::
-                          mazars_compression_shielded);
-            m.set_consistent_tangent(true);
-            auto alpha = CyclicCrackBandConcrete3DState{};
-            m.commit(alpha, make_strain(1.0e-4, 5.0e-5, -8.0e-4, 1.0e-4,
-                                        0.0, 0.0));
-            const auto C = m.tangent(
-                make_strain(2.0e-4, 1.0e-4, -1.0e-3, 2.0e-4, 0.0, 0.0),
-                alpha);
-            check(C.allFinite(), mode == 0
-                                     ? "devree: consistent tangent finite"
-                                     : "shielded: consistent tangent finite");
-        }
-    }
-
-    std::cout << passed_tests << "/" << total_tests << " passed\n";
-    return passed_tests == total_tests ? 0 : 1;
 }
