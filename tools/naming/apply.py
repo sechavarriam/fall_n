@@ -26,7 +26,9 @@ and the full name elsewhere, unless a using-directive makes a shorter form valid
 Checks before writing (any failure stops the batch)
   - two rows with the same old name and scope
   - an old name declared by more than one entity without a scope on its rows
-  - a new name that is already declared in the tree (silent capture of overloads)
+  - a new name that is already declared in the target namespace, an enclosing one or a
+    nested one (silent capture of overloads); a function row whose note says "overload"
+    joins the set, and a row whose note says "clash checked: <reason>" is accepted
   - a member row whose old name is also a common external member (std, Eigen, PETSc, VTK)
     is applied only where the class is known, never after . or ->
 Checks after writing
@@ -797,6 +799,9 @@ def main(argv=None) -> int:
                     all(k == "function" for k, s in decls if related(s, r.new_ns)):
                 warnings.append(f"{r.id} {r.old} -> {r.new}: joins the overload set "
                                 f"({'; '.join(near)}), as its note says")
+            elif near and "clash checked" in r.note.lower():
+                warnings.append(f"{r.id} {r.old} -> {r.new}: {r.new_leaf} is already declared "
+                                f"({'; '.join(near)}); accepted by the row's note")
             elif near:
                 errors.append(f"{r.id} {r.old} -> {r.new}: {r.new_leaf} is already declared "
                               f"({'; '.join(near)}); free it first")
