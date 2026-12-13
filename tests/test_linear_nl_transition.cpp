@@ -99,7 +99,7 @@ TEST_CASE("displacement threshold director pauses dynamic analysis") {
     CHECK(report->trigger_time > 0.0);
     CHECK(report->trigger_step > 0);
     CHECK(report->metric_value > threshold);
-    CHECK(report->criterion_name == "DisplacementThreshold");
+    CHECK(report->criterion_name == "displacement_threshold");
 }
 
 

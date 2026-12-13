@@ -2481,7 +2481,7 @@ private:
     LocalVTKCrackFilterMode vtk_crack_filter_mode_{
         LocalVTKCrackFilterMode::Both};
     LocalVTKGaussFieldProfile vtk_gauss_field_profile_{
-        LocalVTKGaussFieldProfile::Debug};
+        LocalVTKGaussFieldProfile::Full};
     LocalVTKPlacementFrame vtk_placement_frame_{
         LocalVTKPlacementFrame::Reference};
     bool vtk_emit_volume_fields_{true};

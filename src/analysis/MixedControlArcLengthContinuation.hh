@@ -34,6 +34,7 @@
 //
 // =============================================================================
 
+#include <array>
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -43,6 +44,7 @@
 #include <vector>
 
 #include "SteppableSolver.hh"
+#include "../utils/Label.hh"
 
 namespace fall_n {
 
@@ -52,18 +54,18 @@ enum class MixedControlArcLengthStatus {
     invalid_configuration
 };
 
-[[nodiscard]] constexpr std::string_view
-to_string(MixedControlArcLengthStatus status) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<MixedControlArcLengthStatus>, 3> labels(MixedControlArcLengthStatus) noexcept
 {
-    switch (status) {
-        case MixedControlArcLengthStatus::completed:
-            return "completed";
-        case MixedControlArcLengthStatus::stopped:
-            return "stopped";
-        case MixedControlArcLengthStatus::invalid_configuration:
-            return "invalid_configuration";
-    }
-    return "unknown_mixed_control_arc_length_status";
+    using enum MixedControlArcLengthStatus;
+    return {{{completed, "completed"},
+             {stopped, "stopped"},
+             {invalid_configuration, "invalid_configuration"}}};
+}
+static_assert(fall_n::util::is_complete(labels(MixedControlArcLengthStatus{})));
+
+[[nodiscard]] constexpr std::string_view to_string(MixedControlArcLengthStatus status) noexcept
+{
+    return fall_n::util::to_string(status);
 }
 
 struct MixedControlArcLengthObservation {

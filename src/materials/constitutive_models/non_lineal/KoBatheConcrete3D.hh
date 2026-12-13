@@ -32,12 +32,14 @@
 #include <array>
 #include <iostream>
 #include <limits>
+#include <string_view>
 
 #include <Eigen/Dense>
 #include <Eigen/Eigenvalues>
 #include <Eigen/SVD>
 
 #include "KoBatheConcrete.hh"   // Reuses KoBatheParameters
+#include "../../MaterialBranch.hh"   // KoBathe3DSolutionMode
 
 
 // -----------------------------------------------------------------------------
@@ -211,14 +213,6 @@ struct KoBathe3DCrackStabilization {
     }
 };
 
-enum class KoBathe3DSolutionMode {
-    PredictorOnly,
-    NoFlowTension,
-    NoFlowCompressionUnloading,
-    CompressiveFlow
-};
-
-
 // =============================================================================
 //  KoBatheState3D — Internal history variables for 3D
 // =============================================================================
@@ -226,6 +220,8 @@ enum class KoBathe3DSolutionMode {
 struct KoBatheState3D {
 
     // ── Fracturing history ────────────────────────────────────────────
+    static constexpr FractureHistoryMeasure fracture_history_measure =
+        FractureHistoryMeasure::octahedral_peak;
     double sigma_o_max{0.0};
     double tau_o_max{0.0};
 
@@ -1458,20 +1454,10 @@ private:
         return 0.5 * (C + C.transpose());
     }
 
-    [[nodiscard]] static const char* solution_mode_name_(
+    [[nodiscard]] static std::string_view solution_mode_name_(
         KoBathe3DSolutionMode mode) noexcept
     {
-        switch (mode) {
-        case KoBathe3DSolutionMode::PredictorOnly:
-            return "PredictorOnly";
-        case KoBathe3DSolutionMode::NoFlowTension:
-            return "NoFlowTension";
-        case KoBathe3DSolutionMode::NoFlowCompressionUnloading:
-            return "NoFlowCompressionUnloading";
-        case KoBathe3DSolutionMode::CompressiveFlow:
-            return "CompressiveFlow";
-        }
-        return "Unknown";
+        return fall_n::util::to_string(mode);
     }
 
     [[nodiscard]] Mat6 material_tangent_(

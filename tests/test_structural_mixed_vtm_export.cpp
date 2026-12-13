@@ -1,12 +1,18 @@
 // Tests the multiblock VTM export of a mixed beam and shell model.
 
 #include <filesystem>
+#include <string>
+#include <vector>
 
 #include <vtkCompositeDataSet.h>
+#include <vtkDataArray.h>
 #include <vtkDataObject.h>
+#include <vtkFieldData.h>
 #include <vtkMultiBlockDataSet.h>
 #include <vtkPointData.h>
 #include <vtkPolyData.h>
+#include <vtkStringArray.h>
+#include <vtkType.h>
 #include <vtkXMLMultiBlockDataReader.h>
 
 #include "doctest.h"
@@ -73,6 +79,21 @@ struct MockMixedModel {
     const auto& elements() const noexcept { return elements_; }
     Vec state_vector() const noexcept { return nullptr; }
 };
+
+// The values of a field-data string array; empty when the array is absent.
+std::vector<std::string> field_strings(vtkDataObject* block, const char* name)
+{
+    std::vector<std::string> out;
+    auto* arr = vtkStringArray::SafeDownCast(
+        block->GetFieldData()->GetAbstractArray(name));
+    if (arr == nullptr) {
+        return out;
+    }
+    for (vtkIdType i = 0; i < arr->GetNumberOfValues(); ++i) {
+        out.push_back(arr->GetValue(i));
+    }
+    return out;
+}
 
 } // namespace
 
@@ -163,7 +184,12 @@ TEST_CASE("structural multiblock writer emits the axis, surface, section and mat
 
     CHECK(axis->GetPointData()->GetArray("axial_strain") != nullptr);
     CHECK(axis->GetPointData()->GetArray("structural_family") != nullptr);
-    CHECK(surface->GetPointData()->GetArray("stress_xx") != nullptr);
+    CHECK(surface->GetPointData()->GetArray("elastic_stress_xx") != nullptr);
+    // One engineering shear strain array for beams and shells.
+    CHECK(surface->GetPointData()->GetArray("gamma_xy") != nullptr);
+    CHECK(surface->GetPointData()->GetArray("gamma_xz") != nullptr);
+    CHECK(surface->GetPointData()->GetArray("shear_xy") == nullptr);
+    CHECK(surface->GetPointData()->GetArray("strain_xy") == nullptr);
     CHECK(surface->GetPointData()->GetArray("thickness_offset") != nullptr);
     CHECK(material_sites->GetPointData()->GetArray("axial_force") != nullptr);
     CHECK(material_sites->GetPointData()->GetArray("membrane_11") != nullptr);
@@ -176,8 +202,30 @@ TEST_CASE("structural multiblock writer emits the axis, surface, section and mat
     // The structural family field spans beams (0) and shells (1).
     auto* family = axis->GetPointData()->GetArray("structural_family");
     REQUIRE(family != nullptr);
+    CHECK(family->GetDataType() == VTK_INT);
     double range[2]{};
     family->GetRange(range);
     CHECK(range[0] == 0.0);
     CHECK(range[1] == 1.0);
+
+    // The legends name the codes; shell points on the axis block have no
+    // beam station.
+    CHECK(field_strings(axis, "structural_family_labels") ==
+          std::vector<std::string>{"beam", "shell"});
+    CHECK(field_strings(axis, "station_role_labels") ==
+          std::vector<std::string>{"end_node", "integration_point", "none"});
+    CHECK(field_strings(sections, "section_role_labels") ==
+          std::vector<std::string>{"end_section", "integration_point"});
+    auto* station_role = axis->GetPointData()->GetArray("station_role");
+    REQUIRE(station_role != nullptr);
+    double role_range[2]{};
+    station_role->GetRange(role_range);
+    CHECK(role_range[0] == 0.0);
+    CHECK(role_range[1] == 2.0);
+
+    const std::vector<std::string> frame_schema{"fall_n.vtk.frame/1"};
+    CHECK(field_strings(axis, "schema") == frame_schema);
+    CHECK(field_strings(surface, "schema") == frame_schema);
+    CHECK(field_strings(sections, "schema") == frame_schema);
+    CHECK(field_strings(material_sites, "schema") == frame_schema);
 }

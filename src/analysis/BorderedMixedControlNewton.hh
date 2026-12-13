@@ -24,6 +24,7 @@
 //
 // =============================================================================
 
+#include <array>
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -32,6 +33,8 @@
 #include <vector>
 
 #include <Eigen/Dense>
+
+#include "../utils/Label.hh"
 
 namespace fall_n {
 
@@ -43,22 +46,20 @@ enum class BorderedMixedControlNewtonStatus {
     line_search_failed
 };
 
-[[nodiscard]] constexpr std::string_view
-to_string(BorderedMixedControlNewtonStatus status) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<BorderedMixedControlNewtonStatus>, 5> labels(BorderedMixedControlNewtonStatus) noexcept
 {
-    switch (status) {
-        case BorderedMixedControlNewtonStatus::converged:
-            return "converged";
-        case BorderedMixedControlNewtonStatus::max_iterations:
-            return "max_iterations";
-        case BorderedMixedControlNewtonStatus::invalid_evaluation:
-            return "invalid_evaluation";
-        case BorderedMixedControlNewtonStatus::singular_augmented_system:
-            return "singular_augmented_system";
-        case BorderedMixedControlNewtonStatus::line_search_failed:
-            return "line_search_failed";
-    }
-    return "unknown_bordered_mixed_control_newton_status";
+    using enum BorderedMixedControlNewtonStatus;
+    return {{{converged, "converged"},
+             {max_iterations, "max_iterations"},
+             {invalid_evaluation, "invalid_evaluation"},
+             {singular_augmented_system, "singular_augmented_system"},
+             {line_search_failed, "line_search_failed"}}};
+}
+static_assert(fall_n::util::is_complete(labels(BorderedMixedControlNewtonStatus{})));
+
+[[nodiscard]] constexpr std::string_view to_string(BorderedMixedControlNewtonStatus status) noexcept
+{
+    return fall_n::util::to_string(status);
 }
 
 struct BorderedMixedControlState {

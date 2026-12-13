@@ -335,7 +335,7 @@ asserts it is *not* a factor-storage promotion in disguise:
 ```cpp
 const auto scalable = fall_n::make_newton_l2_gmres_asm_profile("cube_l2_asm");
 // scalable.ksp_type == KSPFGMRES, scalable.pc_type == PCASM,
-// subdomain solves KSPPREONLY + PCLU, overlap 1, options prefixed "falln_asm_"
+// subdomain solves KSPPREONLY + PCLU, overlap 1, options prefixed "fall_n_asm_"
 assert(!fall_n::profile_uses_factor_preconditioner(scalable));
 ```
 

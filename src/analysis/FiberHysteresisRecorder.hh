@@ -19,16 +19,20 @@
 // =============================================================================
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
+#include <format>
 #include <fstream>
 #include <functional>
 #include <print>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "AnalysisObserver.hh"
 #include "DamageCriterion.hh"
 #include "../elements/StructuralElement.hh"
+#include "../utils/Label.hh"
 
 namespace fall_n {
 
@@ -42,6 +46,30 @@ enum class FiberMaterialClass {
     Steel,
     Unknown
 };
+
+[[nodiscard]] constexpr std::array<util::Label<FiberMaterialClass>, 3> labels(FiberMaterialClass) noexcept
+{
+    using enum FiberMaterialClass;
+    return {{{Concrete, "concrete"},
+             {Steel, "steel"},
+             {Unknown, "unknown"}}};
+}
+static_assert(util::is_complete(labels(FiberMaterialClass{})));
+
+[[nodiscard]] constexpr std::string_view to_string(FiberMaterialClass material_class) noexcept
+{
+    return util::to_string(material_class);
+}
+
+// Schema id of the fiber hysteresis CSV files (long format, one row per
+// time and fiber).
+inline constexpr std::string_view fiber_csv_schema_id{"fall_n.csv.fiber/1"};
+
+// Columns of the fiber hysteresis CSV files; role is the label of
+// FiberMaterialClass.
+inline constexpr std::array<std::string_view, 10> fiber_csv_columns{
+    "time", "element", "point", "fiber", "role",
+    "y", "z", "area", "strain_xx", "stress_xx"};
 
 /// Default classifier: concrete fibers typically have lower yield stress
 /// and are in compression; steel fibers have higher stress capacity.
@@ -290,25 +318,20 @@ private:
         std::ofstream ofs(filename);
         if (!ofs) return;
 
-        // Header
-        ofs << "time";
-        for (std::size_t i = 0; i < fibers.size(); ++i) {
-            const auto* t = fibers[i];
-            ofs << std::format(",e{}_gp{}_f{}_strain,e{}_gp{}_f{}_stress",
-                               t->element_index, t->gp_index, t->fiber_index,
-                               t->element_index, t->gp_index, t->fiber_index);
+        // One row per (time, fiber).
+        for (std::size_t c = 0; c < fiber_csv_columns.size(); ++c) {
+            ofs << (c == 0 ? "" : ",") << fiber_csv_columns[c];
         }
         ofs << '\n';
-
-        // Data rows
         const std::size_t n_steps = fibers[0]->times.size();
         for (std::size_t s = 0; s < n_steps; ++s) {
-            ofs << std::format("{:.8e}", fibers[0]->times[s]);
             for (const auto* t : fibers) {
-                ofs << std::format(",{:.8e},{:.8e}",
+                ofs << std::format("{:.8e},{},{},{},{},{:.6e},{:.6e},{:.6e},{:.8e},{:.8e}\n",
+                                   t->times[s], t->element_index, t->gp_index,
+                                   t->fiber_index, to_string(t->material_class),
+                                   t->y, t->z, t->area,
                                    t->strains[s], t->stresses[s]);
             }
-            ofs << '\n';
         }
     }
 };

@@ -23,7 +23,10 @@
 //                                      (e.g. OpenSees) used as oracle.
 //   - `unspecified`                  — sentinel used during construction.
 
+#include <array>
 #include <string_view>
+
+#include "../utils/Label.hh"
 
 namespace fall_n {
 
@@ -34,16 +37,20 @@ enum class LocalModelKind {
     external_solver_control,
 };
 
+[[nodiscard]] constexpr std::array<util::Label<LocalModelKind>, 4> labels(LocalModelKind) noexcept
+{
+    using enum LocalModelKind;
+    return {{{unspecified, "unspecified"},
+             {continuum_smeared, "continuum_smeared"},
+             {xfem_shifted_heaviside, "xfem_shifted_heaviside"},
+             {external_solver_control, "external_solver_control"}}};
+}
+static_assert(util::is_complete(labels(LocalModelKind{})));
+
 [[nodiscard]] constexpr std::string_view
 local_model_kind_label(LocalModelKind k) noexcept
 {
-    switch (k) {
-        case LocalModelKind::unspecified:             return "unspecified";
-        case LocalModelKind::continuum_smeared:       return "continuum_smeared";
-        case LocalModelKind::xfem_shifted_heaviside:  return "xfem_shifted_heaviside";
-        case LocalModelKind::external_solver_control: return "external_solver_control";
-    }
-    return "unspecified";
+    return util::to_string(k);
 }
 
 /// True iff the kind admits enriched-DOF activation under guarded policy

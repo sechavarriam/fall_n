@@ -41,6 +41,7 @@
 //
 // =============================================================================
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <memory>
@@ -68,6 +69,7 @@
 #include "../analysis/NLAnalysis.hh"
 
 #include "../post-processing/VTK/VTKModelExporter.hh"
+#include "../utils/Label.hh"
 
 
 namespace fall_n {
@@ -94,42 +96,37 @@ enum class SubModelFailureCause {
     AdaptiveSubstepBudgetExceeded
 };
 
-[[nodiscard]] inline constexpr std::string_view
-to_string(SubModelSolveStage stage)
+[[nodiscard]] constexpr std::array<util::Label<SubModelSolveStage>, 5> labels(SubModelSolveStage) noexcept
 {
-    switch (stage) {
-        case SubModelSolveStage::NotRun:
-            return "NotRun";
-        case SubModelSolveStage::FirstSolveRamp:
-            return "FirstSolveRamp";
-        case SubModelSolveStage::FirstSolveSingleStep:
-            return "FirstSolveSingleStep";
-        case SubModelSolveStage::SubsequentFullStep:
-            return "SubsequentFullStep";
-        case SubModelSolveStage::SubsequentAdaptiveStep:
-            return "SubsequentAdaptiveStep";
-    }
-    return "UnknownSubModelSolveStage";
+    using enum SubModelSolveStage;
+    return {{{NotRun, "not_run"},
+             {FirstSolveRamp, "first_solve_ramp"},
+             {FirstSolveSingleStep, "first_solve_single_step"},
+             {SubsequentFullStep, "subsequent_full_step"},
+             {SubsequentAdaptiveStep, "subsequent_adaptive_step"}}};
+}
+static_assert(util::is_complete(labels(SubModelSolveStage{})));
+
+[[nodiscard]] constexpr std::string_view to_string(SubModelSolveStage stage) noexcept
+{
+    return util::to_string(stage);
 }
 
-[[nodiscard]] inline constexpr std::string_view
-to_string(SubModelFailureCause cause)
+[[nodiscard]] constexpr std::array<util::Label<SubModelFailureCause>, 6> labels(SubModelFailureCause) noexcept
 {
-    switch (cause) {
-        case SubModelFailureCause::None:
-            return "None";
-        case SubModelFailureCause::NewtonDiverged:
-            return "NewtonDiverged";
-        case SubModelFailureCause::FunctionDomain:
-            return "FunctionDomain";
-        case SubModelFailureCause::LinearSolveFailed:
-            return "LinearSolveFailed";
-        case SubModelFailureCause::AdaptiveMinFractionReached:
-            return "AdaptiveMinFractionReached";
-        case SubModelFailureCause::AdaptiveSubstepBudgetExceeded:
-            return "AdaptiveSubstepBudgetExceeded";
-    }
-    return "UnknownSubModelFailureCause";
+    using enum SubModelFailureCause;
+    return {{{None, "none"},
+             {NewtonDiverged, "newton_diverged"},
+             {FunctionDomain, "function_domain"},
+             {LinearSolveFailed, "linear_solve_failed"},
+             {AdaptiveMinFractionReached, "adaptive_min_fraction_reached"},
+             {AdaptiveSubstepBudgetExceeded, "adaptive_substep_budget_exceeded"}}};
+}
+static_assert(util::is_complete(labels(SubModelFailureCause{})));
+
+[[nodiscard]] constexpr std::string_view to_string(SubModelFailureCause cause) noexcept
+{
+    return util::to_string(cause);
 }
 
 struct SubModelSolverResult {

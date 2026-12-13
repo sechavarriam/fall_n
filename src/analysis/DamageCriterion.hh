@@ -138,7 +138,7 @@ public:
         : eps_ref_{eps_ref} {}
 
     [[nodiscard]] std::string name() const override {
-        return "MaxStrainDamageCriterion";
+        return "max_strain_ratio";
     }
 
     [[nodiscard]] ElementDamageInfo evaluate_element(
@@ -225,7 +225,7 @@ public:
     {}
 
     [[nodiscard]] std::string name() const override {
-        return "FirstMaterialNonlinearityCriterion";
+        return "first_material_nonlinearity";
     }
 
     [[nodiscard]] double concrete_tension_cracking_strain() const noexcept {
@@ -327,7 +327,7 @@ private:
             };
         }
 
-        return {0.0, "unknown_material_role"};
+        return {0.0, "unknown"};
     }
 };
 

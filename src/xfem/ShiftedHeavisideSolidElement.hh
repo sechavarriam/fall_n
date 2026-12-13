@@ -48,21 +48,18 @@ struct ShiftedHeavisideSolidOptions {
     double cohesive_surface_normal_tangent_step{1.0e-7};
 };
 
-[[nodiscard]] inline std::string_view to_string(
-    ShiftedHeavisideSolidOptions::CohesiveSurfaceTangentMode mode) noexcept
+[[nodiscard]] constexpr std::array<util::Label<ShiftedHeavisideSolidOptions::CohesiveSurfaceTangentMode>, 3> labels(ShiftedHeavisideSolidOptions::CohesiveSurfaceTangentMode) noexcept
 {
-    switch (mode) {
-        case ShiftedHeavisideSolidOptions::CohesiveSurfaceTangentMode::
-            frozen_surface_frame:
-            return "frozen-surface-frame";
-        case ShiftedHeavisideSolidOptions::CohesiveSurfaceTangentMode::
-            nanson_geometric_surface_frame:
-            return "nanson-geometric-surface-frame";
-        case ShiftedHeavisideSolidOptions::CohesiveSurfaceTangentMode::
-            finite_difference_surface_frame:
-            return "finite-difference-surface-frame";
-    }
-    return "unknown";
+    using enum ShiftedHeavisideSolidOptions::CohesiveSurfaceTangentMode;
+    return {{{frozen_surface_frame, "frozen_surface_frame"},
+             {nanson_geometric_surface_frame, "nanson_geometric_surface_frame"},
+             {finite_difference_surface_frame, "finite_difference_surface_frame"}}};
+}
+static_assert(util::is_complete(labels(ShiftedHeavisideSolidOptions::CohesiveSurfaceTangentMode{})));
+
+[[nodiscard]] constexpr std::string_view to_string(ShiftedHeavisideSolidOptions::CohesiveSurfaceTangentMode mode) noexcept
+{
+    return util::to_string(mode);
 }
 
 struct XFEMPrincipalStrainPlaneCandidate {

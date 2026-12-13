@@ -2,6 +2,7 @@
 #define FALL_N_SRC_ANALYSIS_NONLINEAR_SOLVE_POLICY_HH
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <string>
@@ -12,6 +13,7 @@
 #include <petscsnes.h>
 
 #include "../petsc/PetscRaii.hh"
+#include "../utils/Label.hh"
 
 namespace fall_n {
 
@@ -58,55 +60,45 @@ enum class NonlinearLineSearchKind {
         case PC_ASM_NONE:
             return "none";
     }
-    return "unknown_pc_asm_type";
+    return "unknown";
 }
 
-[[nodiscard]] constexpr std::string_view
-to_string(NonlinearSolveMethodKind kind) noexcept
+[[nodiscard]] constexpr std::array<util::Label<NonlinearSolveMethodKind>, 8> labels(NonlinearSolveMethodKind) noexcept
 {
-    switch (kind) {
-        case NonlinearSolveMethodKind::newton_line_search:
-            return "newton_line_search";
-        case NonlinearSolveMethodKind::newton_trust_region:
-            return "newton_trust_region";
-        case NonlinearSolveMethodKind::newton_trust_region_dogleg:
-            return "newton_trust_region_dogleg";
-        case NonlinearSolveMethodKind::quasi_newton:
-            return "quasi_newton";
-        case NonlinearSolveMethodKind::nonlinear_gmres:
-            return "nonlinear_gmres";
-        case NonlinearSolveMethodKind::nonlinear_conjugate_gradient:
-            return "nonlinear_conjugate_gradient";
-        case NonlinearSolveMethodKind::anderson_acceleration:
-            return "anderson_acceleration";
-        case NonlinearSolveMethodKind::nonlinear_richardson:
-            return "nonlinear_richardson";
-    }
-    return "unknown_nonlinear_solve_method_kind";
+    using enum NonlinearSolveMethodKind;
+    return {{{newton_line_search, "newton_line_search"},
+             {newton_trust_region, "newton_trust_region"},
+             {newton_trust_region_dogleg, "newton_trust_region_dogleg"},
+             {quasi_newton, "quasi_newton"},
+             {nonlinear_gmres, "nonlinear_gmres"},
+             {nonlinear_conjugate_gradient, "nonlinear_conjugate_gradient"},
+             {anderson_acceleration, "anderson_acceleration"},
+             {nonlinear_richardson, "nonlinear_richardson"}}};
+}
+static_assert(util::is_complete(labels(NonlinearSolveMethodKind{})));
+
+[[nodiscard]] constexpr std::string_view to_string(NonlinearSolveMethodKind kind) noexcept
+{
+    return util::to_string(kind);
 }
 
-[[nodiscard]] constexpr std::string_view
-to_string(NonlinearLineSearchKind kind) noexcept
+[[nodiscard]] constexpr std::array<util::Label<NonlinearLineSearchKind>, 8> labels(NonlinearLineSearchKind) noexcept
 {
-    switch (kind) {
-        case NonlinearLineSearchKind::none:
-            return "none";
-        case NonlinearLineSearchKind::basic:
-            return "basic";
-        case NonlinearLineSearchKind::backtracking:
-            return "backtracking";
-        case NonlinearLineSearchKind::l2:
-            return "l2";
-        case NonlinearLineSearchKind::secant:
-            return "secant";
-        case NonlinearLineSearchKind::ncg_linear:
-            return "ncg_linear";
-        case NonlinearLineSearchKind::critical_point:
-            return "critical_point";
-        case NonlinearLineSearchKind::error_oriented:
-            return "error_oriented";
-    }
-    return "unknown_nonlinear_line_search_kind";
+    using enum NonlinearLineSearchKind;
+    return {{{none, "none"},
+             {basic, "basic"},
+             {backtracking, "backtracking"},
+             {l2, "l2"},
+             {secant, "secant"},
+             {ncg_linear, "ncg_linear"},
+             {critical_point, "critical_point"},
+             {error_oriented, "error_oriented"}}};
+}
+static_assert(util::is_complete(labels(NonlinearLineSearchKind{})));
+
+[[nodiscard]] constexpr std::string_view to_string(NonlinearLineSearchKind kind) noexcept
+{
+    return util::to_string(kind);
 }
 
 [[nodiscard]] constexpr const char*
@@ -397,7 +389,7 @@ assess_nonlinear_solve_attempt(
     profile.linear_tuning.pc_asm_overlap = 1;
     profile.linear_tuning.pc_asm_type_enabled = true;
     profile.linear_tuning.pc_asm_type = PC_ASM_BASIC;
-    profile.linear_tuning.petsc_options_prefix = "falln_asm_";
+    profile.linear_tuning.petsc_options_prefix = "fall_n_asm_";
     profile.linear_tuning.pc_sub_ksp_type = KSPPREONLY;
     profile.linear_tuning.pc_sub_pc_type = PCLU;
     return profile;

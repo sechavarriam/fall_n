@@ -2,30 +2,36 @@
 #define FALL_N_VTK_GAUSS_STATE_VTU_WRITER_HH
 
 // =============================================================================
-//  Estado constitutivo por punto de Gauss en un .vtu de vertices
+//  Constitutive state per quadrature point in a .vtu of vertices
 // =============================================================================
 //
-//  VTKModelExporter escribe desplazamientos y las componentes uniaxiales de
-//  deformacion y tension. Este escritor añade lo que hace falta para leer un
-//  modelo de concreto fisurado en ParaView: tension y deformacion completas
-//  en notacion de Voigt, sus valores principales, el dano escalar y el estado
-//  de la primera fisura difusa (normal, apertura y apertura maxima).
+//  Writes, per quadrature point, the full stress and strain in Voigt order,
+//  their extreme principal values, the scalar damage and the state of the
+//  first smeared crack (normal, crack strain and its largest value). Array
+//  names follow the quadrature-point cloud of VTKModelExporter (qp_ prefix)
+//  and the file carries the same schema id, fall_n.vtk.model/1.
 //
-//  Es ASCII y no depende de la biblioteca VTK. Lee el estado a traves de
-//  FEM_Element::gauss_point_snapshots, asi que solo aparecen los elementos
-//  que exponen sus puntos materiales. No modifica el modelo.
+//  The file is ASCII and does not use the VTK library. The state comes from
+//  FEM_Element::gauss_point_snapshots, so only elements that expose their
+//  material points appear. The model is not modified.
 //
 // =============================================================================
 
 #include <Eigen/Dense>
 
+#include <algorithm>
 #include <cstddef>
 #include <fstream>
 #include <iomanip>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace fall_n::vtk {
+
+// Same id as model_schema_id in VTKLabelArrays.hh; spelled here so this
+// writer stays free of the VTK library.
+inline constexpr std::string_view gauss_state_schema_id{"fall_n.vtk.model/1"};
 
 template <typename ModelT>
 bool write_gauss_state_vtu(const std::string& path, const ModelT& model)
@@ -36,8 +42,8 @@ bool write_gauss_state_vtu(const std::string& path, const ModelT& model)
         Eigen::Matrix<double, 6, 1> strain;
         Eigen::Vector3d crack_normal;
         double damage;
-        double crack_opening;
-        double crack_opening_max;
+        double crack_strain;
+        double crack_strain_max;
         double stress_max;
         double stress_min;
         double strain_max;
@@ -48,8 +54,8 @@ bool write_gauss_state_vtu(const std::string& path, const ModelT& model)
         int element_id;
     };
 
-    // Voigt (xx, yy, zz, yz, xz, xy). La deformacion lleva cortante de
-    // ingenieria, por eso el factor 1/2 fuera de la diagonal.
+    // Voigt order (xx, yy, zz, yz, xz, xy). The strain carries engineering
+    // shear, hence the factor 1/2 off the diagonal.
     const auto principal_range = [](const Eigen::Matrix<double, 6, 1>& v,
                                     double shear_factor) {
         Eigen::Matrix3d tensor;
@@ -75,8 +81,8 @@ bool write_gauss_state_vtu(const std::string& path, const ModelT& model)
                 .strain = gp.strain,
                 .crack_normal = gp.crack_normals[0],
                 .damage = gp.damage,
-                .crack_opening = gp.crack_openings[0],
-                .crack_opening_max = gp.crack_opening_max[0],
+                .crack_strain = gp.crack_openings[0],
+                .crack_strain_max = gp.crack_opening_max[0],
                 .stress_max = stress_range.second,
                 .stress_min = stress_range.first,
                 .strain_max = strain_range.second,
@@ -117,41 +123,63 @@ bool write_gauss_state_vtu(const std::string& path, const ModelT& model)
         out << "        </DataArray>\n";
     };
 
+    // The damage array is written only when some point has a damage scalar;
+    // a file without it has no damage scalar at any point.
+    const bool any_damage = std::ranges::any_of(
+        rows, [](const Row& r) { return r.damage_available != 0; });
+
+    // VTK XML ASCII string array: the bytes of each string as integers, each
+    // string closed by 0.
+    std::string schema_bytes;
+    for (const char c : gauss_state_schema_id) {
+        schema_bytes += std::to_string(static_cast<int>(
+                            static_cast<unsigned char>(c))) + ' ';
+    }
+    schema_bytes += '0';
+
     out << "<?xml version=\"1.0\"?>\n"
         << "<VTKFile type=\"UnstructuredGrid\" version=\"0.1\" "
            "byte_order=\"LittleEndian\">\n"
         << "  <UnstructuredGrid>\n"
+        << "    <FieldData>\n"
+        << "      <Array type=\"String\" Name=\"schema\" "
+           "NumberOfTuples=\"1\" format=\"ascii\">\n"
+        << "        " << schema_bytes << '\n'
+        << "      </Array>\n"
+        << "    </FieldData>\n"
         << "    <Piece NumberOfPoints=\"" << n << "\" NumberOfCells=\"" << n
         << "\">\n"
-        << "      <PointData Scalars=\"damage\">\n";
-    scalar("damage", "Float64", [](const Row& r) { return r.damage; });
-    scalar("damage_available", "Int32",
-           [](const Row& r) { return r.damage_available; });
-    scalar("num_cracks", "Int32", [](const Row& r) { return r.num_cracks; });
-    scalar("crack_closed", "Int32",
+        << (any_damage ? "      <PointData Scalars=\"qp_damage\">\n"
+                       : "      <PointData>\n");
+    if (any_damage) {
+        scalar("qp_damage", "Float64", [](const Row& r) { return r.damage; });
+    }
+    scalar("qp_num_cracks", "Int32",
+           [](const Row& r) { return r.num_cracks; });
+    scalar("qp_crack_closed_1", "Int32",
            [](const Row& r) { return r.crack_closed; });
-    scalar("crack_opening_strain", "Float64",
-           [](const Row& r) { return r.crack_opening; });
-    scalar("crack_opening_strain_max", "Float64",
-           [](const Row& r) { return r.crack_opening_max; });
-    scalar("stress_principal_max", "Float64",
+    scalar("qp_crack_strain_1", "Float64",
+           [](const Row& r) { return r.crack_strain; });
+    scalar("qp_crack_strain_max_1", "Float64",
+           [](const Row& r) { return r.crack_strain_max; });
+    scalar("qp_stress_principal_max", "Float64",
            [](const Row& r) { return r.stress_max; });
-    scalar("stress_principal_min", "Float64",
+    scalar("qp_stress_principal_min", "Float64",
            [](const Row& r) { return r.stress_min; });
-    scalar("strain_principal_max", "Float64",
+    scalar("qp_strain_principal_max", "Float64",
            [](const Row& r) { return r.strain_max; });
-    scalar("strain_principal_min", "Float64",
+    scalar("qp_strain_principal_min", "Float64",
            [](const Row& r) { return r.strain_min; });
     scalar("element_id", "Int32", [](const Row& r) { return r.element_id; });
-    vector("crack_normal", 3,
+    vector("qp_crack_normal_1", 3,
            [](const Row& r) -> const Eigen::Vector3d& {
                return r.crack_normal;
            });
-    vector("stress_voigt", 6,
+    vector("qp_stress_voigt", 6,
            [](const Row& r) -> const Eigen::Matrix<double, 6, 1>& {
                return r.stress;
            });
-    vector("strain_voigt", 6,
+    vector("qp_strain_voigt", 6,
            [](const Row& r) -> const Eigen::Matrix<double, 6, 1>& {
                return r.strain;
            });

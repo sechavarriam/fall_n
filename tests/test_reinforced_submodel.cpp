@@ -10,8 +10,10 @@
 #include <filesystem>
 #include <string>
 
+#include <vtkFieldData.h>
 #include <vtkNew.h>
 #include <vtkPointData.h>
+#include <vtkStringArray.h>
 #include <vtkUnstructuredGrid.h>
 #include <vtkXMLUnstructuredGridReader.h>
 
@@ -307,11 +309,17 @@ TEST_CASE("VTK Gauss-point export carries crack fields") {
     CHECK(pd->GetArray("qp_crack_closed_1") != nullptr);
 
     // ── Fracture history fields ─────────────────────────────────────
-    CHECK(pd->GetArray("qp_sigma_o_max") != nullptr);
-    CHECK(pd->GetArray("qp_tau_o_max") != nullptr);
+    CHECK(pd->GetArray("qp_sigma_o_peak") != nullptr);
+    CHECK(pd->GetArray("qp_tau_o_peak") != nullptr);
 
     // ── Equivalent plastic strain ───────────────────────────────────
     CHECK(pd->GetArray("qp_equivalent_plastic_strain") != nullptr);
+
+    // ── Schema id in the field data ─────────────────────────────────
+    auto* schema = vtkStringArray::SafeDownCast(
+        grid->GetFieldData()->GetAbstractArray("schema"));
+    REQUIRE(schema != nullptr);
+    CHECK(schema->GetValue(0) == "fall_n.vtk.model/1");
 
     // ── Mesh export ─────────────────────────────────────────────────
     std::string mesh_path = vtk_prefix + "_mesh.vtu";

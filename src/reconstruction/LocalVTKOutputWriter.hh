@@ -19,7 +19,9 @@
 #include "../analysis/PenaltyCoupling.hh"
 #include "../post-processing/VTK/PVDWriter.hh"
 #include "../post-processing/VTK/VTKCellTraits.hh"
+#include "../post-processing/VTK/VTKLabelArrays.hh"
 #include "../post-processing/VTK/VTKModelExporter.hh"
+#include "../xfem/XFEMEnrichment.hh"
 #include "LocalCrackData.hh"
 #include "LocalVTKOutputProfile.hh"
 
@@ -36,7 +38,7 @@ class LocalVTKOutputWriter {
     LocalVTKOutputProfile profile_{LocalVTKOutputProfile::Debug};
     LocalVTKCrackFilterMode crack_filter_mode_{LocalVTKCrackFilterMode::Both};
     LocalVTKGaussFieldProfile gauss_field_profile_{
-        LocalVTKGaussFieldProfile::Debug};
+        LocalVTKGaussFieldProfile::Full};
     LocalVTKPlacementFrame placement_frame_{LocalVTKPlacementFrame::Reference};
     // When false, the reconstructed continuum volume fields (per-Gauss stress,
     // strain and reconstructed material fields on the mesh, plus the separate
@@ -87,12 +89,14 @@ class LocalVTKOutputWriter {
 
         vtkNew<vtkPoints> pts;
         vtkNew<vtkUnstructuredGrid> grid;
+        // The records of a smeared local model carry the crack strain of each
+        // integration point, so the arrays are named after the strain.
         vtkNew<vtkDoubleArray> opening_arr;
-        opening_arr->SetName("crack_opening");
+        opening_arr->SetName("crack_strain");
         opening_arr->SetNumberOfComponents(1);
 
         vtkNew<vtkDoubleArray> opening_max_arr;
-        opening_max_arr->SetName("crack_opening_max");
+        opening_max_arr->SetName("crack_strain_max");
         opening_max_arr->SetNumberOfComponents(1);
 
         vtkNew<vtkDoubleArray> visible_arr;
@@ -104,12 +108,10 @@ class LocalVTKOutputWriter {
         normal_arr->SetNumberOfComponents(3);
 
         vtkNew<vtkDoubleArray> opening_vec_arr;
-        opening_vec_arr->SetName("crack_opening_vector");
+        opening_vec_arr->SetName("crack_strain_vector");
         opening_vec_arr->SetNumberOfComponents(3);
 
-        vtkNew<vtkDoubleArray> state_arr;
-        state_arr->SetName("crack_state");
-        state_arr->SetNumberOfComponents(1);
+        auto state_arr = fall_n::vtk::make_code_array("crack_state");
 
         vtkNew<vtkDoubleArray> plane_id_arr;
         plane_id_arr->SetName("crack_plane_id");
@@ -127,13 +129,7 @@ class LocalVTKOutputWriter {
         activation_time_arr->SetName("crack_activation_time");
         activation_time_arr->SetNumberOfComponents(1);
 
-        vtkNew<vtkDoubleArray> source_id_arr;
-        source_id_arr->SetName("crack_source_id");
-        source_id_arr->SetNumberOfComponents(1);
-
-        vtkNew<vtkDoubleArray> family_id_arr;
-        family_id_arr->SetName("crack_family_id");
-        family_id_arr->SetNumberOfComponents(1);
+        auto source_arr = fall_n::vtk::make_code_array("crack_source");
 
         vtkNew<vtkDoubleArray> site_arr;
         site_arr->SetName("site_id");
@@ -200,15 +196,16 @@ class LocalVTKOutputWriter {
                 const Eigen::Vector3d opening_vec = opening * n_vec;
                 opening_vec_arr->InsertNextTuple3(
                     opening_vec[0], opening_vec[1], opening_vec[2]);
-                state_arr->InsertNextValue(closed ? 0.0 : 1.0);
+                fall_n::vtk::push_code(state_arr.GetPointer(),
+                                       closed ? fall_n::vtk::CrackState::closed
+                                              : fall_n::vtk::CrackState::open);
                 plane_id_arr->InsertNextValue(static_cast<double>(plane_id));
                 sequence_id_arr->InsertNextValue(
                     static_cast<double>(sequence_id));
                 activation_step_arr->InsertNextValue(
                     static_cast<double>(activation_step));
                 activation_time_arr->InsertNextValue(activation_time);
-                source_id_arr->InsertNextValue(static_cast<double>(source_id));
-                family_id_arr->InsertNextValue(static_cast<double>(plane_id));
+                source_arr->InsertNextValue(source_id);
                 site_arr->InsertNextValue(static_cast<double>(site_id_));
                 parent_arr->InsertNextValue(
                     static_cast<double>(parent_element_id_));
@@ -260,12 +257,19 @@ class LocalVTKOutputWriter {
         grid->GetCellData()->AddArray(sequence_id_arr);
         grid->GetCellData()->AddArray(activation_step_arr);
         grid->GetCellData()->AddArray(activation_time_arr);
-        grid->GetCellData()->AddArray(source_id_arr);
-        grid->GetCellData()->AddArray(family_id_arr);
+        grid->GetCellData()->AddArray(source_arr);
         grid->GetCellData()->AddArray(site_arr);
         grid->GetCellData()->AddArray(parent_arr);
         grid->GetPointData()->AddArray(disp_arr);
         grid->GetPointData()->SetActiveVectors("displacement");
+        fall_n::vtk::add_legend<fall_n::vtk::CrackState>(
+            grid->GetFieldData(), "crack_state");
+        // crack_source stores the ordinal of xfem::XFEMCrackPlaneSource;
+        // records of smeared local models keep the first one, unspecified.
+        fall_n::vtk::add_legend<xfem::XFEMCrackPlaneSource>(
+            grid->GetFieldData(), "crack_source");
+        fall_n::vtk::add_schema(grid->GetFieldData(),
+                                fall_n::vtk::local_schema_id);
         fall_n::vtk::write_vtu(grid, filename);
     }
 
@@ -307,16 +311,18 @@ class LocalVTKOutputWriter {
         area_arr->SetNumberOfComponents(1);
 
         vtkNew<vtkDoubleArray> tube_rad_arr;
-        tube_rad_arr->SetName("TubeRadius");
+        tube_rad_arr->SetName("tube_radius");
         tube_rad_arr->SetNumberOfComponents(1);
 
         vtkNew<vtkDoubleArray> strain_arr;
         strain_arr->SetName("axial_strain");
         strain_arr->SetNumberOfComponents(1);
 
-        vtkNew<vtkDoubleArray> yield_ratio_arr;
-        yield_ratio_arr->SetName("yield_ratio");
-        yield_ratio_arr->SetNumberOfComponents(1);
+        // |axial stress| / 420: the reference stress is a fixed number, not
+        // the yield stress of the bar law, so the ratio is not a yield ratio.
+        vtkNew<vtkDoubleArray> steel_stress_ratio_arr;
+        steel_stress_ratio_arr->SetName("steel_stress_ratio");
+        steel_stress_ratio_arr->SetNumberOfComponents(1);
 
         vtkNew<vtkDoubleArray> bar_id_arr;
         bar_id_arr->SetName("bar_id");
@@ -379,7 +385,7 @@ class LocalVTKOutputWriter {
             strain_arr->InsertNextValue(axial_eps);
 
             constexpr double fy = 420.0;
-            yield_ratio_arr->InsertNextValue(
+            steel_stress_ratio_arr->InsertNextValue(
                 std::abs(axial_sigma) / std::max(1.0, fy));
             bar_id_arr->InsertNextValue(
                 static_cast<double>(bar_idx / static_cast<std::size_t>(nz)));
@@ -398,9 +404,11 @@ class LocalVTKOutputWriter {
             grid->GetCellData()->AddArray(area_arr);
             grid->GetCellData()->AddArray(tube_rad_arr);
             grid->GetCellData()->AddArray(strain_arr);
-            grid->GetCellData()->AddArray(yield_ratio_arr);
+            grid->GetCellData()->AddArray(steel_stress_ratio_arr);
             grid->GetCellData()->AddArray(bar_id_arr);
         }
+        fall_n::vtk::add_schema(grid->GetFieldData(),
+                                fall_n::vtk::local_schema_id);
         fall_n::vtk::write_vtu(grid, filename);
     }
 
@@ -503,16 +511,18 @@ class LocalVTKOutputWriter {
         area_arr->SetNumberOfComponents(1);
 
         vtkNew<vtkDoubleArray> tube_rad_arr;
-        tube_rad_arr->SetName("TubeRadius");
+        tube_rad_arr->SetName("tube_radius");
         tube_rad_arr->SetNumberOfComponents(1);
 
         vtkNew<vtkDoubleArray> strain_arr;
         strain_arr->SetName("axial_strain");
         strain_arr->SetNumberOfComponents(1);
 
-        vtkNew<vtkDoubleArray> yield_ratio_arr;
-        yield_ratio_arr->SetName("yield_ratio");
-        yield_ratio_arr->SetNumberOfComponents(1);
+        // |axial stress| / 420: the reference stress is a fixed number, not
+        // the yield stress of the bar law, so the ratio is not a yield ratio.
+        vtkNew<vtkDoubleArray> steel_stress_ratio_arr;
+        steel_stress_ratio_arr->SetName("steel_stress_ratio");
+        steel_stress_ratio_arr->SetNumberOfComponents(1);
 
         vtkNew<vtkDoubleArray> bar_id_arr;
         bar_id_arr->SetName("bar_id");
@@ -647,7 +657,7 @@ class LocalVTKOutputWriter {
                 tube_rad_arr->InsertNextValue(radius);
                 strain_arr->InsertNextValue(axial_eps);
                 constexpr double fy = 420.0;
-                yield_ratio_arr->InsertNextValue(
+                steel_stress_ratio_arr->InsertNextValue(
                     std::abs(axial_sigma) / std::max(1.0, fy));
                 bar_id_arr->InsertNextValue(bar_id);
                 bond_slip_arr->InsertNextValue(slip_norm);
@@ -754,7 +764,7 @@ class LocalVTKOutputWriter {
             grid->GetCellData()->AddArray(area_arr);
             grid->GetCellData()->AddArray(tube_rad_arr);
             grid->GetCellData()->AddArray(strain_arr);
-            grid->GetCellData()->AddArray(yield_ratio_arr);
+            grid->GetCellData()->AddArray(steel_stress_ratio_arr);
             grid->GetCellData()->AddArray(bar_id_arr);
             grid->GetCellData()->AddArray(bond_slip_arr);
             grid->GetCellData()->AddArray(bond_slip_axial_arr);
@@ -773,6 +783,8 @@ class LocalVTKOutputWriter {
             grid->GetCellData()->AddArray(bond_slip_ratio_arr);
             grid->GetCellData()->AddArray(bond_slip_valid_arr);
         }
+        fall_n::vtk::add_schema(grid->GetFieldData(),
+                                fall_n::vtk::local_schema_id);
         fall_n::vtk::write_vtu(grid, filename);
     }
 

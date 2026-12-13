@@ -167,13 +167,13 @@ InternalFieldSnapshot make_internal_field_snapshot(const MaterialType& material)
       material.internal_state().eps_pl;
       material.internal_state().eps_t_max;
       material.internal_state().sig_at_eps_t_max;
-      material.internal_state().state;
+      material.internal_state().branch;
       material.internal_state().eps_committed;
       material.internal_state().sig_committed;
       material.internal_state().cracked;
    }) {
       const auto& alpha = material.internal_state();
-      snap.history_state_code = alpha.state;
+      snap.kent_park_branch = alpha.branch;
       snap.history_min_strain = alpha.eps_min;
       snap.history_min_stress = alpha.sig_at_eps_min;
       snap.history_closure_strain = alpha.eps_pl;
@@ -253,6 +253,11 @@ InternalFieldSnapshot make_internal_field_snapshot(const MaterialType& material)
       const auto& alpha = material.internal_state();
       snap.sigma_o_max = alpha.sigma_o_max;
       snap.tau_o_max   = alpha.tau_o_max;
+      using StateT = std::remove_cvref_t<decltype(alpha)>;
+      static_assert(requires { StateT::fracture_history_measure; },
+                    "a law with sigma_o_max and tau_o_max declares "
+                    "fracture_history_measure (MaterialBranch.hh)");
+      snap.fracture_history_measure = StateT::fracture_history_measure;
    }
 
    if constexpr (requires {
@@ -266,8 +271,7 @@ InternalFieldSnapshot make_internal_field_snapshot(const MaterialType& material)
       material.internal_state().last_no_flow_stabilized;
    }) {
       const auto& alpha = material.internal_state();
-      snap.solution_mode =
-         static_cast<int>(alpha.last_solution_mode);
+      snap.solution_mode = alpha.last_solution_mode;
       snap.trial_sigma_o = alpha.last_trial_sigma_o;
       snap.trial_tau_o = alpha.last_trial_tau_o;
       snap.no_flow_coupling_update_norm =
@@ -283,7 +287,7 @@ InternalFieldSnapshot make_internal_field_snapshot(const MaterialType& material)
 
    if constexpr (requires { material.last_evaluation_diagnostics(); }) {
       const auto& diag = material.last_evaluation_diagnostics();
-      snap.solution_mode = static_cast<int>(diag.solution_mode);
+      snap.solution_mode = diag.solution_mode;
       snap.trial_sigma_o = diag.trial_sigma_o;
       snap.trial_tau_o = diag.trial_tau_o;
       snap.no_flow_coupling_update_norm = diag.no_flow_coupling_update_norm;

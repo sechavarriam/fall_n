@@ -31,12 +31,10 @@ struct StressFieldScalars {
     std::array<double, voigt_components<dim>()> components{};
     double trace{0.0};
     double mean_stress{0.0};
-    double hydrostatic_stress{0.0};
     double pressure{0.0};
     double deviatoric_norm{0.0};
     double J2{0.0};
     double von_mises{0.0};
-    double beltrami_haigh{0.0};
     double triaxiality{0.0};
     double octahedral_shear_stress{0.0};
 };
@@ -105,14 +103,12 @@ inline auto derive_stress_field_scalars(const double* voigt) noexcept
 
     result.trace = trace_from_voigt<dim>(voigt);
     result.mean_stress = result.trace / static_cast<double>(dim);
-    result.hydrostatic_stress = result.mean_stress;
     result.pressure = -result.mean_stress;
 
     if constexpr (dim == 1) {
         result.deviatoric_norm = std::abs(voigt[0]);
         result.J2 = 0.0;
         result.von_mises = std::abs(voigt[0]);
-        result.beltrami_haigh = result.von_mises;
         result.triaxiality = result.von_mises > 1.0e-30
             ? result.mean_stress / result.von_mises
             : 0.0;
@@ -125,7 +121,6 @@ inline auto derive_stress_field_scalars(const double* voigt) noexcept
     result.deviatoric_norm = std::sqrt(dev_norm_sq);
     result.J2 = 0.5 * dev_norm_sq;
     result.von_mises = std::sqrt(1.5 * dev_norm_sq);
-    result.beltrami_haigh = result.von_mises;
     result.triaxiality = result.von_mises > 1.0e-30
         ? result.mean_stress / result.von_mises
         : 0.0;

@@ -153,7 +153,7 @@ TEST_CASE("MaxStrainDamageCriterion reports no damage at zero displacement") {
     const double eps_y = 420.0 / 200000.0;
     fall_n::MaxStrainDamageCriterion criterion(eps_y);
 
-    CHECK(criterion.name() == "MaxStrainDamageCriterion");
+    CHECK(criterion.name() == "max_strain_ratio");
 
     auto info = criterion.evaluate_element(se, 0, nullptr);
     CHECK(info.damage_index < 1e-10);

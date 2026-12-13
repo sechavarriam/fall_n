@@ -10,6 +10,7 @@
 
 #include "../../ConstitutiveRelation.hh"
 #include "../../MaterialPolicy.hh"
+#include "../../MaterialBranch.hh"
 
 struct KentParkState {
     double eps_min{0.0};
@@ -19,7 +20,7 @@ struct KentParkState {
     double eps_unload{0.0};
     double sig_unload{0.0};
 
-    int state{0};
+    KentParkBranch branch{KentParkBranch::virgin};
 
     double eps_committed{0.0};
     double sig_committed{0.0};
@@ -323,9 +324,9 @@ private:
             state.eps_min = eps;
             compression_envelope(eps, state.sig_at_eps_min, Et_env);
             state.eps_pl = eps - state.sig_at_eps_min / Ec_;
-            state.state = 1;
+            state.branch = KentParkBranch::compression_envelope;
         } else if (eps <= 0.0) {
-            state.state = 2;
+            state.branch = KentParkBranch::compression_unload_reload;
         }
 
         if (eps > 0.0) {
@@ -337,7 +338,7 @@ private:
                 state.sig_at_eps_t_max = sig_t;
             }
             state.cracked = state.cracked || (eps >= eps_t_crack_ - 1.0e-14);
-            state.state = 4;
+            state.branch = KentParkBranch::tension;
         }
 
         state.eps_unload = state.eps_committed;

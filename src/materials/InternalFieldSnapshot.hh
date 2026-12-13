@@ -46,6 +46,8 @@
 #include <span>
 #include <vector>
 
+#include "MaterialBranch.hh"
+
 struct InternalFieldSnapshot {
 
     // ── Inelastic strain tensor (Voigt notation) ─────────────────────────
@@ -98,9 +100,12 @@ struct InternalFieldSnapshot {
     std::optional<double> crack_closed_3{};
 
     // ── Fracturing history invariants — for concrete models ─────────────
-    std::optional<double> sigma_o_max{};   // max octahedral normal stress (compression)
-    std::optional<double> tau_o_max{};     // max octahedral shear stress
-    std::optional<int> solution_mode{};
+    //  The meaning of the pair depends on the law; fracture_history_measure
+    //  names it (see MaterialBranch.hh).
+    std::optional<double> sigma_o_max{};
+    std::optional<double> tau_o_max{};
+    std::optional<FractureHistoryMeasure> fracture_history_measure{};
+    std::optional<KoBathe3DSolutionMode> solution_mode{};
     std::optional<double> trial_sigma_o{};
     std::optional<double> trial_tau_o{};
     std::optional<double> no_flow_coupling_update_norm{};
@@ -112,7 +117,7 @@ struct InternalFieldSnapshot {
     // -- Generic uniaxial concrete history surface ---------------------------------
     //  Used today by Kent-Park style concrete laws to expose closure/reopening
     //  state without forcing the validation layer to downcast the constitutive site.
-    std::optional<int> history_state_code{};
+    std::optional<KentParkBranch> kent_park_branch{};
     std::optional<double> history_min_strain{};
     std::optional<double> history_min_stress{};
     std::optional<double> history_closure_strain{};
@@ -133,7 +138,7 @@ struct InternalFieldSnapshot {
             || no_flow_stabilized.has_value();
     }
     [[nodiscard]] bool has_uniaxial_concrete_history()    const noexcept {
-        return history_state_code.has_value()
+        return kent_park_branch.has_value()
             || history_closure_strain.has_value()
             || history_max_tensile_strain.has_value();
     }

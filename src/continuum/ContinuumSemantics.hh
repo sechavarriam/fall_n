@@ -28,6 +28,7 @@
 #include <string_view>
 
 #include "Tensor2.hh"
+#include "../utils/Label.hh"
 
 namespace continuum {
 
@@ -204,21 +205,31 @@ struct MotionSnapshot {
     }
 };
 
-[[nodiscard]] constexpr std::string_view to_string(StrainMeasureKind kind) noexcept {
-    switch (kind) {
-        case StrainMeasureKind::infinitesimal:   return "infinitesimal";
-        case StrainMeasureKind::green_lagrange:  return "green_lagrange";
-        case StrainMeasureKind::almansi:         return "almansi";
-    }
-    return "unknown_strain_measure";
+[[nodiscard]] constexpr std::array<fall_n::util::Label<StrainMeasureKind>, 3> labels(StrainMeasureKind) noexcept
+{
+    using enum StrainMeasureKind;
+    return {{{infinitesimal, "infinitesimal"},
+             {green_lagrange, "green_lagrange"},
+             {almansi, "almansi"}}};
+}
+static_assert(fall_n::util::is_complete(labels(StrainMeasureKind{})));
+
+[[nodiscard]] constexpr std::string_view to_string(StrainMeasureKind kind) noexcept
+{
+    return fall_n::util::to_string(kind);
 }
 
-[[nodiscard]] constexpr std::string_view to_string(StressMeasureKind kind) noexcept {
-    switch (kind) {
-        case StressMeasureKind::cauchy:                   return "cauchy";
-        case StressMeasureKind::second_piola_kirchhoff:  return "second_piola_kirchhoff";
-    }
-    return "unknown_stress_measure";
+[[nodiscard]] constexpr std::array<fall_n::util::Label<StressMeasureKind>, 2> labels(StressMeasureKind) noexcept
+{
+    using enum StressMeasureKind;
+    return {{{cauchy, "cauchy"},
+             {second_piola_kirchhoff, "second_piola_kirchhoff"}}};
+}
+static_assert(fall_n::util::is_complete(labels(StressMeasureKind{})));
+
+[[nodiscard]] constexpr std::string_view to_string(StressMeasureKind kind) noexcept
+{
+    return fall_n::util::to_string(kind);
 }
 
 [[nodiscard]] constexpr std::string_view to_string(ConfigurationKind kind) noexcept {
@@ -241,14 +252,19 @@ struct MotionSnapshot {
     return "unknown_description";
 }
 
-[[nodiscard]] constexpr std::string_view to_string(FormulationKind kind) noexcept {
-    switch (kind) {
-        case FormulationKind::small_strain:         return "small_strain";
-        case FormulationKind::total_lagrangian:     return "total_lagrangian";
-        case FormulationKind::updated_lagrangian:   return "updated_lagrangian";
-        case FormulationKind::corotational:         return "corotational";
-    }
-    return "unknown_formulation";
+[[nodiscard]] constexpr std::array<fall_n::util::Label<FormulationKind>, 4> labels(FormulationKind) noexcept
+{
+    using enum FormulationKind;
+    return {{{small_strain, "small_strain"},
+             {total_lagrangian, "total_lagrangian"},
+             {updated_lagrangian, "updated_lagrangian"},
+             {corotational, "corotational"}}};
+}
+static_assert(fall_n::util::is_complete(labels(FormulationKind{})));
+
+[[nodiscard]] constexpr std::string_view to_string(FormulationKind kind) noexcept
+{
+    return fall_n::util::to_string(kind);
 }
 
 [[nodiscard]] constexpr std::string_view to_string(FormulationMaturity maturity) noexcept {

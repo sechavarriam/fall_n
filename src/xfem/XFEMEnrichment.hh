@@ -4,11 +4,14 @@
 #include <Eigen/Dense>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <span>
 #include <stdexcept>
 #include <string_view>
 #include <vector>
+
+#include "../utils/Label.hh"
 
 namespace fall_n::xfem {
 
@@ -83,20 +86,21 @@ enum class XFEMCrackPlaneSource {
     macro_inferred = 3
 };
 
-[[nodiscard]] constexpr std::string_view to_string(
-    XFEMCrackPlaneSource source) noexcept
+// Origin of a crack plane. Planes given as plain level sets carry no
+// declared source and print as "unspecified".
+[[nodiscard]] constexpr std::array<util::Label<XFEMCrackPlaneSource>, 4> labels(XFEMCrackPlaneSource) noexcept
 {
-    switch (source) {
-        case XFEMCrackPlaneSource::legacy:
-            return "legacy";
-        case XFEMCrackPlaneSource::prescribed:
-            return "prescribed";
-        case XFEMCrackPlaneSource::automatic:
-            return "automatic";
-        case XFEMCrackPlaneSource::macro_inferred:
-            return "macro_inferred";
-    }
-    return "unknown";
+    using enum XFEMCrackPlaneSource;
+    return {{{legacy, "unspecified"},
+             {prescribed, "prescribed"},
+             {automatic, "automatic"},
+             {macro_inferred, "macro_inferred"}}};
+}
+static_assert(util::is_complete(labels(XFEMCrackPlaneSource{})));
+
+[[nodiscard]] constexpr std::string_view to_string(XFEMCrackPlaneSource source) noexcept
+{
+    return util::to_string(source);
 }
 
 [[nodiscard]] constexpr int source_id(XFEMCrackPlaneSource source) noexcept

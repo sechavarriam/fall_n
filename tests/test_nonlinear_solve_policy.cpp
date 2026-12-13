@@ -21,7 +21,7 @@ TEST_CASE("Newton L2 GMRES ASM profile declares the general AIJ scaling path") {
     CHECK(profile.linear_tuning.pc_asm_overlap == 1);
     CHECK(profile.linear_tuning.pc_asm_type_enabled);
     CHECK(profile.linear_tuning.pc_asm_type == PC_ASM_BASIC);
-    CHECK(profile.linear_tuning.petsc_options_prefix == "falln_asm_");
+    CHECK(profile.linear_tuning.petsc_options_prefix == "fall_n_asm_");
     CHECK(profile.linear_tuning.pc_sub_ksp_type == KSPPREONLY);
     CHECK(profile.linear_tuning.pc_sub_pc_type == PCLU);
 }

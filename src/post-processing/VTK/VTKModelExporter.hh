@@ -21,7 +21,7 @@
 //    • ParaView-oriented field naming:
 //        raw tensor arrays are exported as `*_voigt`, while explicit scalar
 //        views such as `qp_stress_xx`, `qp_stress_von_mises`,
-//        `nodal_strain_equivalent_strain`, etc. are generated alongside
+//        `nodal_strain_equivalent`, etc. are generated alongside
 //        them to avoid ambiguous rendering of raw Voigt tensors in
 //        quadrature-aware pipelines.
 //
@@ -70,6 +70,7 @@
 #include <cstddef>
 #include <concepts>
 #include <span>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -89,8 +90,12 @@
 #include <vtkUnstructuredGrid.h>
 #include <vtkXMLUnstructuredGridWriter.h>
 
+#include "../../materials/InternalFieldSnapshot.hh"
+#include "../../materials/MaterialBranch.hh"
+#include "VTKLabelArrays.hh"
 #include "VTKTensorFieldDerivatives.hh"
 #include "src/reconstruction/LocalVTKOutputProfile.hh"
+#include "../../utils/Label.hh"
 
 namespace fall_n::vtk {
 
@@ -122,25 +127,29 @@ inline void write_vtu(vtkUnstructuredGrid* grid, const std::string& filename) {
     writer->Write();
 }
 
+// Transfer of quadrature-point fields to mesh nodes. A request without a
+// value (std::nullopt) lets the exporter choose: lumped L2 when every nodal
+// lump weight is positive, otherwise polynomial patch recovery.
 enum class MaterialFieldProjection {
-    Auto,
     LumpedL2,
     PolynomialPatchRecovery,
     VolumeWeightedAveraging,
 };
 
-constexpr std::string_view to_string(MaterialFieldProjection strategy) noexcept {
-    switch (strategy) {
-        case MaterialFieldProjection::Auto:
-            return "auto";
-        case MaterialFieldProjection::LumpedL2:
-            return "lumped_l2";
-        case MaterialFieldProjection::PolynomialPatchRecovery:
-            return "polynomial_patch_recovery";
-        case MaterialFieldProjection::VolumeWeightedAveraging:
-            return "volume_weighted_averaging";
-    }
-    return "unknown";
+[[nodiscard]] constexpr std::array<util::Label<MaterialFieldProjection>, 3>
+labels(MaterialFieldProjection) noexcept
+{
+    using enum MaterialFieldProjection;
+    return {{{LumpedL2, "lumped_l2"},
+             {PolynomialPatchRecovery, "patch_recovery"},
+             {VolumeWeightedAveraging, "volume_average"}}};
+}
+static_assert(util::is_complete(labels(MaterialFieldProjection{})));
+
+[[nodiscard]] constexpr std::string_view
+to_string(MaterialFieldProjection strategy) noexcept
+{
+    return util::to_string(strategy);
 }
 
 template <typename GeometryLike>
@@ -390,17 +399,75 @@ private:
         int                 num_components;
     };
 
+    // Fracture history pairs, one per meaning (FractureHistoryMeasure):
+    //   qp_sigma_o_peak, qp_tau_o_peak             Ko-Bathe laws
+    //   qp_max_principal_peak, qp_max_shear_peak   crack-band laws
+    // A quadrature point adds its values to the pair of its law and 0 to the
+    // other pair, so the two pairs stay aligned point by point. A pair is
+    // written only when some point carries that meaning.
+    struct FractureHistoryBuffers {
+        bool has_octahedral{false};
+        bool has_principal{false};
+        std::vector<double> sigma_o_peak;
+        std::vector<double> tau_o_peak;
+        std::vector<double> max_principal_peak;
+        std::vector<double> max_shear_peak;
+
+        void push(const InternalFieldSnapshot& snap)
+        {
+            const double sigma = snap.sigma_o_max.value();
+            const double tau = snap.tau_o_max.value();
+            const bool principal = snap.fracture_history_measure ==
+                FractureHistoryMeasure::principal_peak;
+            has_principal = has_principal || principal;
+            has_octahedral = has_octahedral || !principal;
+            sigma_o_peak.push_back(principal ? 0.0 : sigma);
+            tau_o_peak.push_back(principal ? 0.0 : tau);
+            max_principal_peak.push_back(principal ? sigma : 0.0);
+            max_shear_peak.push_back(principal ? tau : 0.0);
+        }
+
+        [[nodiscard]] bool any() const noexcept
+        {
+            return has_octahedral || has_principal;
+        }
+
+        void pad(std::size_t num_points)
+        {
+            sigma_o_peak.resize(num_points, 0.0);
+            tau_o_peak.resize(num_points, 0.0);
+            max_principal_peak.resize(num_points, 0.0);
+            max_shear_peak.resize(num_points, 0.0);
+        }
+
+        void move_into(std::vector<FieldBuffer>& fields)
+        {
+            if (has_octahedral) {
+                push_scalar_field_buffer(
+                    fields, "qp_sigma_o_peak", std::move(sigma_o_peak));
+                push_scalar_field_buffer(
+                    fields, "qp_tau_o_peak", std::move(tau_o_peak));
+            }
+            if (has_principal) {
+                push_scalar_field_buffer(
+                    fields, "qp_max_principal_peak",
+                    std::move(max_principal_peak));
+                push_scalar_field_buffer(
+                    fields, "qp_max_shear_peak", std::move(max_shear_peak));
+            }
+        }
+    };
+
     std::vector<FieldBuffer> gauss_fields_;   // fields on Gauss grid
     std::vector<FieldBuffer> nodal_fields_;   // fields on mesh grid
     std::vector<FieldBuffer> cell_fields_;    // fields per cell (e.g. local axes)
 
-    MaterialFieldProjection last_material_field_projection_{
-        MaterialFieldProjection::Auto};
+    std::optional<MaterialFieldProjection> last_material_field_projection_{};
     std::vector<std::string> attached_mesh_point_field_names_;
     std::vector<std::string> attached_mesh_cell_field_names_;
     std::vector<std::string> attached_gauss_point_field_names_;
     LocalVTKGaussFieldProfile gauss_field_profile_{
-        LocalVTKGaussFieldProfile::Debug};
+        LocalVTKGaussFieldProfile::Full};
     bool point_transform_enabled_{false};
     Eigen::Vector3d point_transform_origin_{Eigen::Vector3d::Zero()};
     Eigen::Matrix3d point_transform_basis_{Eigen::Matrix3d::Identity()};
@@ -665,9 +732,7 @@ private:
     [[nodiscard]] bool should_write_gauss_field_(
         std::string_view name) const noexcept
     {
-        if (gauss_field_profile_ == LocalVTKGaussFieldProfile::Debug ||
-            gauss_field_profile_ == LocalVTKGaussFieldProfile::Full)
-        {
+        if (gauss_field_profile_ == LocalVTKGaussFieldProfile::Full) {
             return true;
         }
 
@@ -682,8 +747,10 @@ private:
                    field == "qp_crack_closed_1" ||
                    field == "qp_crack_closed_2" ||
                    field == "qp_crack_closed_3" ||
-                   field == "qp_sigma_o_max" ||
-                   field == "qp_tau_o_max";
+                   field == "qp_sigma_o_peak" ||
+                   field == "qp_tau_o_peak" ||
+                   field == "qp_max_principal_peak" ||
+                   field == "qp_max_shear_peak";
         };
 
         if (gauss_field_profile_ == LocalVTKGaussFieldProfile::Visual) {
@@ -693,17 +760,13 @@ private:
         }
 
         return name == "qp_stress_von_mises" ||
-               name == "qp_stress_beltrami_haigh" ||
-               name == "qp_stress_mean_stress" ||
-               name == "qp_stress_hydrostatic_stress" ||
-               name == "qp_stress_octahedral_shear_stress" ||
+               name == "qp_stress_mean" ||
+               name == "qp_stress_octahedral_shear" ||
                name == "qp_stress_xx" ||
                name == "qp_stress_yy" ||
                name == "qp_stress_zz" ||
-               name == "qp_stress_max_principal" ||
-               name == "qp_stress_min_principal" ||
-               name == "qp_strain_equivalent_strain" ||
-               name == "qp_strain_volumetric_strain" ||
+               name == "qp_strain_equivalent" ||
+               name == "qp_strain_volumetric" ||
                name == "qp_strain_xx" ||
                name == "qp_strain_yy" ||
                name == "qp_strain_zz" ||
@@ -803,11 +866,10 @@ private:
                 pd->SetActiveVectors("displacement");
             }
 
-            constexpr std::array<std::string_view, 5> scalar_candidates{
+            constexpr std::array<std::string_view, 4> scalar_candidates{
                 "nodal_stress_von_mises",
-                "nodal_stress_beltrami_haigh",
                 "nodal_stress_xx",
-                "nodal_strain_equivalent_strain",
+                "nodal_strain_equivalent",
                 "nodal_strain_xx",
             };
 
@@ -826,11 +888,10 @@ private:
                 pd->SetActiveVectors("displacement");
             }
 
-            constexpr std::array<std::string_view, 5> scalar_candidates{
+            constexpr std::array<std::string_view, 4> scalar_candidates{
                 "qp_stress_von_mises",
-                "qp_stress_beltrami_haigh",
                 "qp_stress_xx",
-                "qp_strain_equivalent_strain",
+                "qp_strain_equivalent",
                 "qp_strain_xx",
             };
 
@@ -883,12 +944,10 @@ private:
 
         std::vector<double> trace(num_tuples, 0.0);
         std::vector<double> mean_stress(num_tuples, 0.0);
-        std::vector<double> hydrostatic_stress(num_tuples, 0.0);
         std::vector<double> pressure(num_tuples, 0.0);
         std::vector<double> deviatoric_norm(num_tuples, 0.0);
         std::vector<double> J2(num_tuples, 0.0);
         std::vector<double> von_mises(num_tuples, 0.0);
-        std::vector<double> beltrami_haigh(num_tuples, 0.0);
         std::vector<double> triaxiality(num_tuples, 0.0);
         std::vector<double> octahedral_shear(num_tuples, 0.0);
 
@@ -899,12 +958,10 @@ private:
 
             trace[tuple] = scalars.trace;
             mean_stress[tuple] = scalars.mean_stress;
-            hydrostatic_stress[tuple] = scalars.hydrostatic_stress;
             pressure[tuple] = scalars.pressure;
             deviatoric_norm[tuple] = scalars.deviatoric_norm;
             J2[tuple] = scalars.J2;
             von_mises[tuple] = scalars.von_mises;
-            beltrami_haigh[tuple] = scalars.beltrami_haigh;
             triaxiality[tuple] = scalars.triaxiality;
             octahedral_shear[tuple] = scalars.octahedral_shear_stress;
         }
@@ -912,11 +969,7 @@ private:
         push_scalar_field_buffer(
             storage, std::string(prefix) + "_trace", std::move(trace));
         push_scalar_field_buffer(
-            storage, std::string(prefix) + "_mean_stress", std::move(mean_stress));
-        push_scalar_field_buffer(
-            storage,
-            std::string(prefix) + "_hydrostatic_stress",
-            std::move(hydrostatic_stress));
+            storage, std::string(prefix) + "_mean", std::move(mean_stress));
         push_scalar_field_buffer(
             storage, std::string(prefix) + "_pressure", std::move(pressure));
         push_scalar_field_buffer(
@@ -924,20 +977,16 @@ private:
             std::string(prefix) + "_deviatoric_norm",
             std::move(deviatoric_norm));
         push_scalar_field_buffer(
-            storage, std::string(prefix) + "_J2", std::move(J2));
+            storage, std::string(prefix) + "_j2", std::move(J2));
         push_scalar_field_buffer(
             storage, std::string(prefix) + "_von_mises", std::move(von_mises));
-        push_scalar_field_buffer(
-            storage,
-            std::string(prefix) + "_beltrami_haigh",
-            std::move(beltrami_haigh));
         push_scalar_field_buffer(
             storage,
             std::string(prefix) + "_triaxiality",
             std::move(triaxiality));
         push_scalar_field_buffer(
             storage,
-            std::string(prefix) + "_octahedral_shear_stress",
+            std::string(prefix) + "_octahedral_shear",
             std::move(octahedral_shear));
     }
 
@@ -971,7 +1020,7 @@ private:
             storage, std::string(prefix) + "_trace", std::move(trace));
         push_scalar_field_buffer(
             storage,
-            std::string(prefix) + "_volumetric_strain",
+            std::string(prefix) + "_volumetric",
             std::move(volumetric));
         push_scalar_field_buffer(
             storage,
@@ -979,7 +1028,7 @@ private:
             std::move(deviatoric_norm));
         push_scalar_field_buffer(
             storage,
-            std::string(prefix) + "_equivalent_strain",
+            std::string(prefix) + "_equivalent",
             std::move(equivalent));
     }
 
@@ -1291,10 +1340,10 @@ private:
     }
 
     MaterialFieldProjection resolve_material_field_projection(
-        MaterialFieldProjection requested) const
+        std::optional<MaterialFieldProjection> requested) const
     {
-        if (requested != MaterialFieldProjection::Auto) {
-            return requested;
+        if (requested.has_value()) {
+            return *requested;
         }
 
         if constexpr (requires(const element_type& e) { e.get_geometry(); }) {
@@ -1558,8 +1607,8 @@ public:
     //
 
     void compute_material_fields(
-        MaterialFieldProjection requested_strategy =
-            MaterialFieldProjection::Auto)
+        std::optional<MaterialFieldProjection> requested_strategy =
+            std::nullopt)
     {
         if constexpr (requires(element_type e) { e.material_points(); }) {
             clear_material_field_buffers();
@@ -1584,7 +1633,6 @@ public:
             bool has_eps_bar_p      = false;
             bool has_damage         = false;
             bool has_cracks         = false;
-            bool has_fracture_hist  = false;
 
             // ── Crack / fracture buffers ─────────────────────────────────
             std::vector<double> num_cracks_buf;
@@ -1597,8 +1645,7 @@ public:
             std::vector<double> crack_closed_1_buf;
             std::vector<double> crack_closed_2_buf;
             std::vector<double> crack_closed_3_buf;
-            std::vector<double> sigma_o_max_buf;
-            std::vector<double> tau_o_max_buf;
+            FractureHistoryBuffers fracture_history;
 
             // ── Iterate model elements (ContinuumElement) ────────────────
             for (const auto& element : model_->elements()) {
@@ -1687,18 +1734,16 @@ public:
                         crack_strain_3_buf.push_back(
                             snap.crack_strain_3.value_or(0.0));
                         crack_closed_1_buf.push_back(
-                            snap.crack_closed_1.value_or(0.0));
+                            snap.crack_closed_1.value_or(1.0));
                         crack_closed_2_buf.push_back(
-                            snap.crack_closed_2.value_or(0.0));
+                            snap.crack_closed_2.value_or(1.0));
                         crack_closed_3_buf.push_back(
-                            snap.crack_closed_3.value_or(0.0));
+                            snap.crack_closed_3.value_or(1.0));
                     }
 
                     // ── Fracturing history invariants ────────────────────
                     if (snap.has_fracture_history()) {
-                        has_fracture_hist = true;
-                        sigma_o_max_buf.push_back(snap.sigma_o_max.value());
-                        tau_o_max_buf.push_back(snap.tau_o_max.value());
+                        fracture_history.push(snap);
                     }
                 }
             }
@@ -1786,14 +1831,7 @@ public:
             }
 
             // ── Fracturing history invariants ────────────────────────────
-            if (has_fracture_hist) {
-                push_scalar_field_buffer(
-                    gauss_fields_, "qp_sigma_o_max",
-                    std::move(sigma_o_max_buf));
-                push_scalar_field_buffer(
-                    gauss_fields_, "qp_tau_o_max",
-                    std::move(tau_o_max_buf));
-            }
+            fracture_history.move_into(gauss_fields_);
 
             // ── Project raw Gauss-point fields to mesh nodes ─────────────
             for (const auto& gf : gauss_fields_) {
@@ -1818,8 +1856,6 @@ public:
                     case MaterialFieldProjection::VolumeWeightedAveraging:
                         spr_average_to_nodes(
                             target_name, gf.data, gf.num_components);
-                        break;
-                    case MaterialFieldProjection::Auto:
                         break;
                 }
 
@@ -1886,7 +1922,6 @@ public:
             bool has_eps_bar_p      = false;
             bool has_damage         = false;
             bool has_cracks         = false;
-            bool has_fracture_hist  = false;
 
             std::vector<double> num_cracks_buf;
             std::vector<double> crack_normal_1_buf;
@@ -1898,8 +1933,7 @@ public:
             std::vector<double> crack_closed_1_buf;
             std::vector<double> crack_closed_2_buf;
             std::vector<double> crack_closed_3_buf;
-            std::vector<double> sigma_o_max_buf;
-            std::vector<double> tau_o_max_buf;
+            FractureHistoryBuffers fracture_history;
 
             const auto& model_elements = model_->elements();
             const auto& domain_elements = domain.elements();
@@ -2006,18 +2040,14 @@ public:
                         crack_strain_3_buf.push_back(
                             snap.crack_strain_3.value_or(0.0));
                         crack_closed_1_buf.push_back(
-                            snap.crack_closed_1.value_or(0.0));
+                            snap.crack_closed_1.value_or(1.0));
                         crack_closed_2_buf.push_back(
-                            snap.crack_closed_2.value_or(0.0));
+                            snap.crack_closed_2.value_or(1.0));
                         crack_closed_3_buf.push_back(
-                            snap.crack_closed_3.value_or(0.0));
+                            snap.crack_closed_3.value_or(1.0));
                     }
                     if (snap.has_fracture_history()) {
-                        has_fracture_hist = true;
-                        sigma_o_max_buf.push_back(
-                            snap.sigma_o_max.value());
-                        tau_o_max_buf.push_back(
-                            snap.tau_o_max.value());
+                        fracture_history.push(snap);
                     }
                 }
             }
@@ -2047,13 +2077,13 @@ public:
                 pad_scalar(crack_strain_1_buf);
                 pad_scalar(crack_strain_2_buf);
                 pad_scalar(crack_strain_3_buf);
-                pad_scalar(crack_closed_1_buf);
-                pad_scalar(crack_closed_2_buf);
-                pad_scalar(crack_closed_3_buf);
+                // A point without a crack record counts as closed.
+                crack_closed_1_buf.resize(total_gp, 1.0);
+                crack_closed_2_buf.resize(total_gp, 1.0);
+                crack_closed_3_buf.resize(total_gp, 1.0);
             }
-            if (has_fracture_hist) {
-                pad_scalar(sigma_o_max_buf);
-                pad_scalar(tau_o_max_buf);
+            if (fracture_history.any()) {
+                fracture_history.pad(total_gp);
             }
 
             // ── Register Gauss-point fields ──────────────────────────
@@ -2133,12 +2163,7 @@ public:
                     "qp_crack_closed_3",
                     std::move(crack_closed_3_buf));
             }
-            if (has_fracture_hist) {
-                push_scalar_field_buffer(gauss_fields_,
-                    "qp_sigma_o_max", std::move(sigma_o_max_buf));
-                push_scalar_field_buffer(gauss_fields_,
-                    "qp_tau_o_max", std::move(tau_o_max_buf));
-            }
+            fracture_history.move_into(gauss_fields_);
 
             // ── Project raw Gauss-point fields to mesh nodes ─────────
             //
@@ -2222,10 +2247,12 @@ public:
     [[nodiscard]] MaterialFieldProjection
     recommended_material_field_projection() const
     {
-        return resolve_material_field_projection(MaterialFieldProjection::Auto);
+        return resolve_material_field_projection(std::nullopt);
     }
 
-    [[nodiscard]] MaterialFieldProjection
+    // The projection applied by the last compute_material_fields call;
+    // empty before the first call.
+    [[nodiscard]] std::optional<MaterialFieldProjection>
     last_material_field_projection() const noexcept
     {
         return last_material_field_projection_;
@@ -2258,6 +2285,7 @@ public:
         }
 
         set_active_mesh_point_fields(mesh_grid_);
+        add_schema(mesh_grid_->GetFieldData(), model_schema_id);
         fall_n::vtk::write_vtu(mesh_grid_, filename);
     }
 
@@ -2334,6 +2362,7 @@ public:
         }
 
         set_active_gauss_point_fields(gauss_grid_);
+        add_schema(gauss_grid_->GetFieldData(), model_schema_id);
         fall_n::vtk::write_vtu(gauss_grid_, filename);
     }
 

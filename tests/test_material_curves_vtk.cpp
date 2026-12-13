@@ -141,7 +141,7 @@ TEST_CASE("material protocol sampling") {
 TEST_CASE("VTK curve writer round trip") {
     const auto output_dir = repo_root() / "data" / "output" / "material_curves";
     const auto prefix = output_dir / "material_hysteresis_curves";
-    const auto manifest_path = output_dir / "material_hysteresis_curves_manifest.csv";
+    const auto index_path = output_dir / "material_hysteresis_curves_index.csv";
     const auto chart_script_path =
         output_dir / "material_hysteresis_curves_paraview_chart.py";
     const auto geometric_bundle_path = output_dir / "material_hysteresis_curves.vtm";
@@ -175,13 +175,13 @@ TEST_CASE("VTK curve writer round trip") {
     std::filesystem::remove(output_dir / "material_hysteresis_curves_menegotto_cyclic.vtt");
     std::filesystem::remove(output_dir / "material_hysteresis_curves_kent_park_cyclic.vtt");
     std::filesystem::remove(output_dir / "material_hysteresis_curves_j2_backbone.vtt");
-    std::filesystem::remove(manifest_path);
+    std::filesystem::remove(index_path);
     std::filesystem::remove(chart_script_path);
 
     fall_n::vtk::VTKConstitutiveCurveWriter writer;
     writer.write_table_bundle(curves, prefix.string());
 
-    CHECK(std::filesystem::exists(manifest_path));
+    CHECK(std::filesystem::exists(index_path));
     CHECK(std::filesystem::exists(chart_script_path));
     const auto steel_path = output_dir / "material_hysteresis_curves_menegotto_cyclic.vtt";
     const auto concrete_path = output_dir / "material_hysteresis_curves_kent_park_cyclic.vtt";
@@ -226,4 +226,15 @@ TEST_CASE("VTK curve writer round trip") {
     CHECK(script_text.find("material_hysteresis_curves_menegotto_cyclic.vtt")
           != std::string::npos);
     CHECK(script_text.find("SeriesVisibility = [curve['y']]") != std::string::npos);
+
+    // the index names the .vtt files that the bundle wrote
+    std::ifstream index_file(index_path);
+    CHECK(static_cast<bool>(index_file));
+    const std::string index_text{
+        std::istreambuf_iterator<char>(index_file),
+        std::istreambuf_iterator<char>()
+    };
+    CHECK(index_text.find("name,file,abscissa,ordinate,num_samples") == 0);
+    CHECK(index_text.find("material_hysteresis_curves_menegotto_cyclic.vtt")
+          != std::string::npos);
 }

@@ -6,10 +6,13 @@
 #include <Eigen/Dense>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <concepts>
 #include <stdexcept>
 #include <string_view>
+
+#include "../utils/Label.hh"
 
 namespace fall_n::xfem {
 
@@ -59,34 +62,32 @@ struct ShiftedHeavisideCohesiveSurfaceWorkAudit {
     double relative_gap{0.0};
 };
 
-[[nodiscard]] inline std::string_view to_string(
-    ShiftedHeavisideCohesiveSurfaceMeasureKind kind) noexcept
+[[nodiscard]] constexpr std::array<util::Label<ShiftedHeavisideCohesiveSurfaceMeasureKind>, 3> labels(ShiftedHeavisideCohesiveSurfaceMeasureKind) noexcept
 {
-    switch (kind) {
-        case ShiftedHeavisideCohesiveSurfaceMeasureKind::
-            reference_area_reference_normal:
-            return "reference_area_reference_normal";
-        case ShiftedHeavisideCohesiveSurfaceMeasureKind::
-            corotated_reference_area:
-            return "corotated_reference_area";
-        case ShiftedHeavisideCohesiveSurfaceMeasureKind::nanson_current_area:
-            return "nanson_current_area";
-    }
-    return "unknown";
+    using enum ShiftedHeavisideCohesiveSurfaceMeasureKind;
+    return {{{reference_area_reference_normal, "reference_area_reference_normal"},
+             {corotated_reference_area, "corotated_reference_area"},
+             {nanson_current_area, "nanson_current_area"}}};
+}
+static_assert(util::is_complete(labels(ShiftedHeavisideCohesiveSurfaceMeasureKind{})));
+
+[[nodiscard]] constexpr std::string_view to_string(ShiftedHeavisideCohesiveSurfaceMeasureKind kind) noexcept
+{
+    return util::to_string(kind);
 }
 
-[[nodiscard]] inline std::string_view to_string(
-    ShiftedHeavisideCohesiveTractionMeasureKind kind) noexcept
+[[nodiscard]] constexpr std::array<util::Label<ShiftedHeavisideCohesiveTractionMeasureKind>, 3> labels(ShiftedHeavisideCohesiveTractionMeasureKind) noexcept
 {
-    switch (kind) {
-        case ShiftedHeavisideCohesiveTractionMeasureKind::reference_nominal:
-            return "reference-nominal";
-        case ShiftedHeavisideCohesiveTractionMeasureKind::current_spatial:
-            return "current-spatial";
-        case ShiftedHeavisideCohesiveTractionMeasureKind::audit_dual:
-            return "audit-dual";
-    }
-    return "unknown";
+    using enum ShiftedHeavisideCohesiveTractionMeasureKind;
+    return {{{reference_nominal, "reference_nominal"},
+             {current_spatial, "current_spatial"},
+             {audit_dual, "audit_dual"}}};
+}
+static_assert(util::is_complete(labels(ShiftedHeavisideCohesiveTractionMeasureKind{})));
+
+[[nodiscard]] constexpr std::string_view to_string(ShiftedHeavisideCohesiveTractionMeasureKind kind) noexcept
+{
+    return util::to_string(kind);
 }
 
 [[nodiscard]] inline Eigen::Vector3d normalized_cohesive_normal(

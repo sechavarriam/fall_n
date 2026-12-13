@@ -194,7 +194,7 @@ public:
                     it != entity_to_physical_name_[2].end()) {
                     group_name = it->second;
                 } else {
-                    group_name = "__surface_" + std::to_string(block.entityTag);
+                    group_name = "surface_" + std::to_string(block.entityTag);
                 }
 
                 for (auto &[element_tag, node_tags] : block.elementTags) {

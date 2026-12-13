@@ -2,6 +2,7 @@
 #define FALL_N_RC_SECTION_LAYOUT_HH
 
 #include "../utils/SectionProperties.hh"
+#include "../utils/Label.hh"
 
 #include <array>
 #include <cstddef>
@@ -116,24 +117,21 @@ enum class RCSectionZoneKind {
     longitudinal_steel,
 };
 
-[[nodiscard]] constexpr std::string_view
-to_string(RCSectionZoneKind zone) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<RCSectionZoneKind>, 6> labels(RCSectionZoneKind) noexcept
 {
-    switch (zone) {
-        case RCSectionZoneKind::cover_top:
-            return "cover_top";
-        case RCSectionZoneKind::cover_bottom:
-            return "cover_bottom";
-        case RCSectionZoneKind::cover_left:
-            return "cover_left";
-        case RCSectionZoneKind::cover_right:
-            return "cover_right";
-        case RCSectionZoneKind::confined_core:
-            return "confined_core";
-        case RCSectionZoneKind::longitudinal_steel:
-            return "longitudinal_steel";
-    }
-    return "unknown_rc_section_zone";
+    using enum RCSectionZoneKind;
+    return {{{cover_top, "cover_top"},
+             {cover_bottom, "cover_bottom"},
+             {cover_left, "cover_left"},
+             {cover_right, "cover_right"},
+             {confined_core, "confined_core"},
+             {longitudinal_steel, "longitudinal_steel"}}};
+}
+static_assert(fall_n::util::is_complete(labels(RCSectionZoneKind{})));
+
+[[nodiscard]] constexpr std::string_view to_string(RCSectionZoneKind zone) noexcept
+{
+    return fall_n::util::to_string(zone);
 }
 
 enum class RCSectionMaterialRole {
@@ -142,18 +140,18 @@ enum class RCSectionMaterialRole {
     reinforcing_steel,
 };
 
-[[nodiscard]] constexpr std::string_view
-to_string(RCSectionMaterialRole role) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<RCSectionMaterialRole>, 3> labels(RCSectionMaterialRole) noexcept
 {
-    switch (role) {
-        case RCSectionMaterialRole::unconfined_concrete:
-            return "unconfined_concrete";
-        case RCSectionMaterialRole::confined_concrete:
-            return "confined_concrete";
-        case RCSectionMaterialRole::reinforcing_steel:
-            return "reinforcing_steel";
-    }
-    return "unknown_rc_section_material_role";
+    using enum RCSectionMaterialRole;
+    return {{{unconfined_concrete, "unconfined_concrete"},
+             {confined_concrete, "confined_concrete"},
+             {reinforcing_steel, "reinforcing_steel"}}};
+}
+static_assert(fall_n::util::is_complete(labels(RCSectionMaterialRole{})));
+
+[[nodiscard]] constexpr std::string_view to_string(RCSectionMaterialRole role) noexcept
+{
+    return fall_n::util::to_string(role);
 }
 
 struct RCSectionPatchLayout {

@@ -1788,7 +1788,7 @@ public:
     {
         LocalModelVTKSnapshot snapshot{};
         if (!model_ready_ || !model_ || !U_) {
-            snapshot.status_label = "continuum_kobathe_model_not_initialized";
+            snapshot.status_label = "not_initialized";
             return snapshot;
         }
 
@@ -1815,7 +1815,7 @@ public:
             }
         }
         snapshot.crack_record_count = latest_cracks_.size();
-        snapshot.status_label = "continuum_kobathe_written";
+        snapshot.status_label = "written";
         return snapshot;
     }
 

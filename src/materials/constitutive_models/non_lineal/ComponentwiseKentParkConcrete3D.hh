@@ -4,6 +4,7 @@
 #include "../../ConstitutiveRelation.hh"
 #include "../../ConstitutiveState.hh"
 #include "../../MaterialPolicy.hh"
+#include "../../MaterialBranch.hh"
 #include "../../../continuum/ConstitutiveKinematics.hh"
 #include "KentParkConcrete.hh"
 
@@ -57,6 +58,9 @@ struct ComponentwiseKentParkConcrete3DState {
     std::array<double, 3> crack_strain_max{0.0, 0.0, 0.0};
     std::array<bool, 3> crack_closed{false, false, false};
 
+    // Running maxima of max(sigma_1, 0) and of the Tresca radius.
+    static constexpr FractureHistoryMeasure fracture_history_measure =
+        FractureHistoryMeasure::principal_peak;
     double sigma_o_max{0.0};
     double tau_o_max{0.0};
 

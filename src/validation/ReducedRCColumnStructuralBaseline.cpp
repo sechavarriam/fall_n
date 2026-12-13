@@ -846,7 +846,8 @@ extract_section_fiber_history_records(
                     .raw_tangent_k00_contribution = raw_tangent_k00_contribution,
                     .raw_tangent_k0y_contribution = raw_tangent_k0y_contribution,
                     .raw_tangent_kyy_contribution = raw_tangent_kyy_contribution,
-                    .history_state_code = internal.history_state_code.value_or(0),
+                    .history_state_code = fall_n::util::code_of(
+                        internal.kent_park_branch.value_or(KentParkBranch::virgin)),
                     .history_min_strain = internal.history_min_strain.value_or(0.0),
                     .history_min_stress = internal.history_min_stress.value_or(0.0),
                     .history_closure_strain =

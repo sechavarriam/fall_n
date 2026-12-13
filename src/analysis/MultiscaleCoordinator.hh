@@ -207,7 +207,7 @@ public:
                 ek.endpoint_A, ek.endpoint_B, ek.up_direction,
                 spec.section_width, spec.section_height,
                 spec.nx, spec.ny, spec.nz,
-                "Solid", spec.hex_order);
+                "solid", spec.hex_order);
             pspec.longitudinal_bias_power = spec.longitudinal_bias_power;
             pspec.longitudinal_bias_location =
                 spec.longitudinal_bias_location;
@@ -219,7 +219,7 @@ public:
                 for (const auto& bar : spec.rebar_bars) {
                     rebar.bars.push_back(
                         fall_n::RebarBar{bar.y, bar.z, bar.area,
-                                         bar.diameter, "Rebar"});
+                                         bar.diameter, "rebar"});
                     sub.rebar_areas.push_back(bar.area);
                 }
 

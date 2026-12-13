@@ -1,14 +1,20 @@
 // Tests the multiblock layout that StructuralVTMExporter writes for beam and shell
-// models: the blocks, their point counts, their field arrays and the block names.
+// models: the blocks, their point counts, their field arrays, the legends of the
+// code arrays, the schema id and the block names.
 
 #include <filesystem>
 #include <string>
+#include <vector>
 
 #include <vtkCompositeDataSet.h>
+#include <vtkDataArray.h>
 #include <vtkDataObject.h>
+#include <vtkFieldData.h>
 #include <vtkMultiBlockDataSet.h>
 #include <vtkPointData.h>
 #include <vtkPolyData.h>
+#include <vtkStringArray.h>
+#include <vtkType.h>
 #include <vtkXMLMultiBlockDataReader.h>
 
 #include "doctest.h"
@@ -89,6 +95,21 @@ struct MockShellModel {
     Vec state_vector() const noexcept { return nullptr; }
 };
 
+// The values of a field-data string array; empty when the array is absent.
+std::vector<std::string> field_strings(vtkDataObject* block, const char* name)
+{
+    std::vector<std::string> out;
+    auto* arr = vtkStringArray::SafeDownCast(
+        block->GetFieldData()->GetAbstractArray(name));
+    if (arr == nullptr) {
+        return out;
+    }
+    for (vtkIdType i = 0; i < arr->GetNumberOfValues(); ++i) {
+        out.push_back(arr->GetValue(i));
+    }
+    return out;
+}
+
 } // namespace
 
 TEST_CASE("beam structural multiblock writer contract") {
@@ -143,8 +164,29 @@ TEST_CASE("beam structural multiblock writer contract") {
     }
 
     CHECK(axis->GetPointData()->GetArray("displacement") != nullptr);
-    CHECK(surface->GetPointData()->GetArray("stress_xx") != nullptr);
+    CHECK(surface->GetPointData()->GetArray("elastic_stress_xx") != nullptr);
+    CHECK(surface->GetPointData()->GetArray("gamma_xy") != nullptr);
+    CHECK(surface->GetPointData()->GetArray("gamma_xz") != nullptr);
+    CHECK(surface->GetPointData()->GetArray("stress_xx") == nullptr);
     CHECK(material_sites->GetPointData()->GetArray("axial_force") != nullptr);
+
+    // Role arrays store Int32 ordinals; the legend in the field data names them.
+    auto* station_role = axis->GetPointData()->GetArray("station_role");
+    REQUIRE(station_role != nullptr);
+    CHECK(station_role->GetDataType() == VTK_INT);
+    CHECK(field_strings(axis, "station_role_labels") ==
+          std::vector<std::string>{"end_node", "integration_point", "none"});
+    auto* section_role = sections->GetPointData()->GetArray("section_role");
+    REQUIRE(section_role != nullptr);
+    CHECK(section_role->GetDataType() == VTK_INT);
+    CHECK(field_strings(sections, "section_role_labels") ==
+          std::vector<std::string>{"end_section", "integration_point"});
+
+    const std::vector<std::string> frame_schema{"fall_n.vtk.frame/1"};
+    CHECK(field_strings(axis, "schema") == frame_schema);
+    CHECK(field_strings(surface, "schema") == frame_schema);
+    CHECK(field_strings(sections, "schema") == frame_schema);
+    CHECK(field_strings(material_sites, "schema") == frame_schema);
 
     const char* block_name =
         multiblock->GetMetaData(static_cast<unsigned int>(0))->Get(vtkCompositeDataSet::NAME());
@@ -198,5 +240,10 @@ TEST_CASE("shell structural multiblock writer contract") {
 
     CHECK(surface->GetPointData()->GetArray("displacement") != nullptr);
     CHECK(surface->GetPointData()->GetArray("strain_xx") != nullptr);
+    CHECK(surface->GetPointData()->GetArray("gamma_xy") != nullptr);
+    CHECK(surface->GetPointData()->GetArray("elastic_stress_xx") != nullptr);
+    CHECK(surface->GetPointData()->GetArray("strain_xy") == nullptr);
     CHECK(material_sites->GetPointData()->GetArray("membrane_11") != nullptr);
+    CHECK(field_strings(surface, "schema") ==
+          std::vector<std::string>{"fall_n.vtk.frame/1"});
 }

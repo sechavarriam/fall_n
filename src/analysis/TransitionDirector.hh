@@ -91,7 +91,7 @@ auto make_displacement_threshold_director(double u_max)
 {
     auto report = std::make_shared<TransitionReport>();
     report->threshold      = u_max;
-    report->criterion_name = "DisplacementThreshold";
+    report->criterion_name = "displacement_threshold";
 
     auto director = [report, u_max]
                     (const StepEvent& ev,

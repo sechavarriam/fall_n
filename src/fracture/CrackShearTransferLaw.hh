@@ -1,9 +1,12 @@
 #ifndef FALL_N_FRACTURE_CRACK_SHEAR_TRANSFER_LAW_HH
 #define FALL_N_FRACTURE_CRACK_SHEAR_TRANSFER_LAW_HH
 
+#include <array>
 #include <algorithm>
 #include <cmath>
 #include <string_view>
+
+#include "../utils/Label.hh"
 
 namespace fall_n::fracture {
 
@@ -14,20 +17,19 @@ enum class CrackShearTransferLawKind {
     stirrup_informed
 };
 
-[[nodiscard]] constexpr std::string_view
-to_string(CrackShearTransferLawKind kind) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<CrackShearTransferLawKind>, 4> labels(CrackShearTransferLawKind) noexcept
 {
-    switch (kind) {
-        case CrackShearTransferLawKind::constant_residual:
-            return "constant_residual";
-        case CrackShearTransferLawKind::opening_exponential:
-            return "opening_exponential";
-        case CrackShearTransferLawKind::compression_gated_opening:
-            return "compression_gated_opening";
-        case CrackShearTransferLawKind::stirrup_informed:
-            return "stirrup_informed";
-    }
-    return "unknown_crack_shear_transfer_law";
+    using enum CrackShearTransferLawKind;
+    return {{{constant_residual, "constant_residual"},
+             {opening_exponential, "opening_exponential"},
+             {compression_gated_opening, "compression_gated_opening"},
+             {stirrup_informed, "stirrup_informed"}}};
+}
+static_assert(fall_n::util::is_complete(labels(CrackShearTransferLawKind{})));
+
+[[nodiscard]] constexpr std::string_view to_string(CrackShearTransferLawKind kind) noexcept
+{
+    return fall_n::util::to_string(kind);
 }
 
 struct CrackShearTransferLawParameters {

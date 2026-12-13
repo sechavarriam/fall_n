@@ -62,6 +62,7 @@
 #include <Eigen/Eigenvalues>
 
 #include "../../MaterialPolicy.hh"
+#include "../../MaterialBranch.hh"
 #include "../../ConstitutiveRelation.hh"
 #include "../../local_problem/LocalNewtonAcceptance.hh"
 
@@ -261,8 +262,10 @@ template <class FailureCurve, class FailureSlope>
 struct KoBatheState {
 
     // ── Fracturing history ────────────────────────────────────────────
-    double sigma_o_max{0.0};    // max octahedral normal stress magnitude ever
-    double tau_o_max{0.0};      // max octahedral shear stress ever
+    static constexpr FractureHistoryMeasure fracture_history_measure =
+        FractureHistoryMeasure::octahedral_peak;
+    double sigma_o_max{0.0};    // most compressive octahedral normal stress reached
+    double tau_o_max{0.0};      // largest octahedral shear stress reached
 
     // ── Plastic strains (Voigt: εxx, εyy, γxy) ──────────────────────
     Eigen::Vector3d eps_plastic = Eigen::Vector3d::Zero();

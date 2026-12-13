@@ -1,8 +1,11 @@
 #ifndef FALL_N_BEAM_AXIS_QUADRATURE_HH
 #define FALL_N_BEAM_AXIS_QUADRATURE_HH
 
+#include <array>
 #include <cstddef>
+#include <string_view>
 
+#include "../../utils/Label.hh"
 #include "GaussLegendreCellIntegrator.hh"
 #include "GaussLobattoCellIntegrator.hh"
 #include "GaussRadauCellIntegrator.hh"
@@ -13,6 +16,17 @@ enum class BeamAxisQuadratureFamily {
     GaussRadauLeft,
     GaussRadauRight
 };
+
+[[nodiscard]] constexpr std::array<fall_n::util::Label<BeamAxisQuadratureFamily>, 4>
+labels(BeamAxisQuadratureFamily) noexcept
+{
+    using enum BeamAxisQuadratureFamily;
+    return {{{GaussLegendre, "legendre"},
+             {GaussLobatto, "lobatto"},
+             {GaussRadauLeft, "radau_left"},
+             {GaussRadauRight, "radau_right"}}};
+}
+static_assert(fall_n::util::is_complete(labels(BeamAxisQuadratureFamily{})));
 
 template <BeamAxisQuadratureFamily Family, std::size_t n>
 struct BeamAxisQuadratureSelector;
@@ -65,16 +79,9 @@ struct BeamAxisQuadratureTraits {
 };
 
 template <BeamAxisQuadratureFamily Family>
-constexpr const char* beam_axis_quadrature_family_name() noexcept {
-    if constexpr (Family == BeamAxisQuadratureFamily::GaussLegendre) {
-        return "Gauss-Legendre";
-    } else if constexpr (Family == BeamAxisQuadratureFamily::GaussLobatto) {
-        return "Gauss-Lobatto";
-    } else if constexpr (Family == BeamAxisQuadratureFamily::GaussRadauLeft) {
-        return "Gauss-Radau (left endpoint)";
-    } else {
-        return "Gauss-Radau (right endpoint)";
-    }
+[[nodiscard]] constexpr std::string_view beam_axis_quadrature_family_name() noexcept
+{
+    return fall_n::util::to_string(Family);
 }
 
 #endif // FALL_N_BEAM_AXIS_QUADRATURE_HH

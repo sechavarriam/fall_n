@@ -25,6 +25,7 @@
 //
 // =============================================================================
 
+#include <array>
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -41,6 +42,7 @@
 
 #include "../materials/MaterialStateSerialization.hh"
 #include "MultiscaleTypes.hh"
+#include "../utils/Label.hh"
 
 namespace fall_n {
 
@@ -75,74 +77,67 @@ enum class MaterialHistorySeedPolicy {
     SeedThenReplayIncrement
 };
 
-[[nodiscard]] constexpr std::string_view to_string(
-    MaterialHistoryTransferDirection direction) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<MaterialHistoryTransferDirection>, 3> labels(MaterialHistoryTransferDirection) noexcept
 {
-    switch (direction) {
-        case MaterialHistoryTransferDirection::MacroToLocal:
-            return "macro_to_local";
-        case MaterialHistoryTransferDirection::LocalToMacro:
-            return "local_to_macro";
-        case MaterialHistoryTransferDirection::BidirectionalAudit:
-            return "bidirectional_audit";
-    }
-    return "unknown_material_history_transfer_direction";
+    using enum MaterialHistoryTransferDirection;
+    return {{{MacroToLocal, "macro_to_local"},
+             {LocalToMacro, "local_to_macro"},
+             {BidirectionalAudit, "bidirectional_audit"}}};
+}
+static_assert(fall_n::util::is_complete(labels(MaterialHistoryTransferDirection{})));
+
+[[nodiscard]] constexpr std::string_view to_string(MaterialHistoryTransferDirection direction) noexcept
+{
+    return fall_n::util::to_string(direction);
 }
 
-[[nodiscard]] constexpr std::string_view to_string(
-    MaterialHistorySiteRole role) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<MaterialHistorySiteRole>, 7> labels(MaterialHistorySiteRole) noexcept
 {
-    switch (role) {
-        case MaterialHistorySiteRole::Unknown:
-            return "unknown";
-        case MaterialHistorySiteRole::StructuralFiber:
-            return "structural_fiber";
-        case MaterialHistorySiteRole::EmbeddedRebar:
-            return "embedded_rebar";
-        case MaterialHistorySiteRole::TrussRebar:
-            return "truss_rebar";
-        case MaterialHistorySiteRole::ContinuumMaterialPoint:
-            return "continuum_material_point";
-        case MaterialHistorySiteRole::XfemCohesiveBridge:
-            return "xfem_cohesive_bridge";
-        case MaterialHistorySiteRole::SectionResultant:
-            return "section_resultant";
-    }
-    return "unknown_material_history_site_role";
+    using enum MaterialHistorySiteRole;
+    return {{{Unknown, "unknown"},
+             {StructuralFiber, "structural_fiber"},
+             {EmbeddedRebar, "embedded_rebar"},
+             {TrussRebar, "truss_rebar"},
+             {ContinuumMaterialPoint, "continuum_material_point"},
+             {XfemCohesiveBridge, "xfem_cohesive_bridge"},
+             {SectionResultant, "section_resultant"}}};
+}
+static_assert(fall_n::util::is_complete(labels(MaterialHistorySiteRole{})));
+
+[[nodiscard]] constexpr std::string_view to_string(MaterialHistorySiteRole role) noexcept
+{
+    return fall_n::util::to_string(role);
 }
 
-[[nodiscard]] constexpr std::string_view to_string(
-    MaterialHistoryMeasureKind kind) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<MaterialHistoryMeasureKind>, 5> labels(MaterialHistoryMeasureKind) noexcept
 {
-    switch (kind) {
-        case MaterialHistoryMeasureKind::Unknown:
-            return "unknown";
-        case MaterialHistoryMeasureKind::UniaxialStrainStress:
-            return "uniaxial_strain_stress";
-        case MaterialHistoryMeasureKind::SectionGeneralized:
-            return "section_generalized";
-        case MaterialHistoryMeasureKind::ContinuumVoigt:
-            return "continuum_voigt";
-        case MaterialHistoryMeasureKind::CrackOpeningTraction:
-            return "crack_opening_traction";
-    }
-    return "unknown_material_history_measure_kind";
+    using enum MaterialHistoryMeasureKind;
+    return {{{Unknown, "unknown"},
+             {UniaxialStrainStress, "uniaxial_strain_stress"},
+             {SectionGeneralized, "section_generalized"},
+             {ContinuumVoigt, "continuum_voigt"},
+             {CrackOpeningTraction, "crack_opening_traction"}}};
+}
+static_assert(fall_n::util::is_complete(labels(MaterialHistoryMeasureKind{})));
+
+[[nodiscard]] constexpr std::string_view to_string(MaterialHistoryMeasureKind kind) noexcept
+{
+    return fall_n::util::to_string(kind);
 }
 
-[[nodiscard]] constexpr std::string_view to_string(
-    MaterialHistorySeedPolicy policy) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<MaterialHistorySeedPolicy>, 4> labels(MaterialHistorySeedPolicy) noexcept
 {
-    switch (policy) {
-        case MaterialHistorySeedPolicy::None:
-            return "none";
-        case MaterialHistorySeedPolicy::SeedLastAcceptedState:
-            return "seed_last_accepted_state";
-        case MaterialHistorySeedPolicy::ReplayFullHistory:
-            return "replay_full_history";
-        case MaterialHistorySeedPolicy::SeedThenReplayIncrement:
-            return "seed_then_replay_increment";
-    }
-    return "unknown_material_history_seed_policy";
+    using enum MaterialHistorySeedPolicy;
+    return {{{None, "none"},
+             {SeedLastAcceptedState, "seed_last_accepted_state"},
+             {ReplayFullHistory, "replay_full_history"},
+             {SeedThenReplayIncrement, "seed_then_replay_increment"}}};
+}
+static_assert(fall_n::util::is_complete(labels(MaterialHistorySeedPolicy{})));
+
+[[nodiscard]] constexpr std::string_view to_string(MaterialHistorySeedPolicy policy) noexcept
+{
+    return fall_n::util::to_string(policy);
 }
 
 [[nodiscard]] constexpr bool material_history_roles_are_transfer_compatible(

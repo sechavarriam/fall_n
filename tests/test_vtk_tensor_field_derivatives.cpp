@@ -36,10 +36,8 @@ TEST_CASE("stress scalars for uniaxial stress") {
 
     CHECK_WITHIN(scalars.trace, 100.0);
     CHECK_WITHIN(scalars.mean_stress, 100.0 / 3.0);
-    CHECK_WITHIN(scalars.hydrostatic_stress, 100.0 / 3.0);
     CHECK_WITHIN(scalars.pressure, -100.0 / 3.0);
     CHECK_WITHIN(scalars.von_mises, 100.0);
-    CHECK_WITHIN(scalars.beltrami_haigh, 100.0);
     CHECK_WITHIN(scalars.J2, 10000.0 / 3.0);
     CHECK_WITHIN(scalars.octahedral_shear_stress,
                  std::sqrt(2.0 / 9.0) * 100.0);
@@ -51,9 +49,8 @@ TEST_CASE("stress scalars for hydrostatic stress") {
         fall_n::vtk::detail::derive_stress_field_scalars<3>(sigma);
 
     CHECK_WITHIN(scalars.von_mises, 0.0);
-    CHECK_WITHIN(scalars.beltrami_haigh, 0.0);
     CHECK_WITHIN(scalars.triaxiality, 0.0);
-    CHECK_WITHIN(scalars.hydrostatic_stress, 80.0);
+    CHECK_WITHIN(scalars.mean_stress, 80.0);
 }
 
 TEST_CASE("strain scalars use engineering Voigt notation") {

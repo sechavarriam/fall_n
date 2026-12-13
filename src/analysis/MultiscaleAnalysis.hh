@@ -424,6 +424,7 @@ private:
         report.feedback_source = CouplingFeedbackSource::None;
         report.hybrid_active = false;
         report.hybrid_reason.clear();
+        report.hybrid_retried_with_cleared_feedback = false;
         report.one_way_replay_status.clear();
         report.work_gap = 0.0;
         report.return_gate_passed = false;
@@ -1849,6 +1850,7 @@ private:
                     CouplingFeedbackSource::ClearedOneWay;
                 last_report_.hybrid_reason =
                     "hybrid_macro_failed_retried_with_cleared_feedback";
+                last_report_.hybrid_retried_with_cleared_feedback = true;
                 macro_ok = attempt_hybrid_macro();
             }
 
@@ -1924,12 +1926,11 @@ private:
                                ? "staggered_macro_failed_advanced_with_"
                                  "last_feedback"
                                : "max_iterations_advanced_with_last_feedback");
-                //  Conserva el marcador del reintento con inyección limpia
-                //  (antes se sobreescribía aquí y era invisible en los logs).
-                last_report_.hybrid_reason = used_cleared_feedback
-                    ? std::string{base_reason}
-                          + "|hybrid_macro_failed_retried_with_cleared_feedback"
-                    : std::string{base_reason};
+                //  One label per field: the retry with cleared feedback is
+                //  kept in hybrid_retried_with_cleared_feedback.
+                last_report_.hybrid_reason = base_reason;
+                last_report_.hybrid_retried_with_cleared_feedback =
+                    used_cleared_feedback;
             }
             last_report_.one_way_replay_status =
                 "deferred_after_two_way_failure";
@@ -1997,7 +1998,7 @@ private:
             last_report_.termination_reason =
                 CouplingTerminationReason::MaxIterationsReached;
             last_report_.hybrid_reason =
-                "strict_two_way_work_gap_rejected";
+                "strict_two_way_force_jump_rejected";
             last_report_.work_gap = accepted_work_gap;
             last_report_.return_gate_passed = false;
             sync_local_runtime_report_();

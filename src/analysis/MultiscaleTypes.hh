@@ -10,6 +10,8 @@
 #include <Eigen/Dense>
 #include <Eigen/Eigenvalues>
 
+#include "../utils/Label.hh"
+
 namespace fall_n {
 
 enum class CouplingMode {
@@ -304,6 +306,10 @@ struct CouplingIterationReport {
     CouplingFeedbackSource feedback_source{CouplingFeedbackSource::None};
     bool hybrid_active{false};
     std::string hybrid_reason{};
+    // The macro step of the hybrid window failed with the last-converged
+    // feedback and was retried with the feedback cleared. hybrid_reason keeps
+    // the label of the outcome; this flag records the retry.
+    bool hybrid_retried_with_cleared_feedback{false};
     std::string one_way_replay_status{};
     double work_gap{0.0};
     bool return_gate_passed{false};
@@ -482,260 +488,236 @@ inline void refresh_section_operator_diagnostics(
     response.tangent_nonpositive_diagonal_entries = nonpositive;
 }
 
-[[nodiscard]] inline constexpr std::string_view to_string(CouplingMode mode)
+// ─── Label tables ────────────────────────────────────────────────────────
+//
+// One table per enum written to reports and CSV files. The table feeds
+// to_string, util::from_string and the schema listing checked by
+// tests/test_output_schema.cpp.
+
+[[nodiscard]] constexpr std::array<util::Label<CouplingMode>, 3> labels(CouplingMode) noexcept
 {
-    switch (mode) {
-        case CouplingMode::OneWayDownscaling:
-            return "OneWayDownscaling";
-        case CouplingMode::LaggedFeedbackCoupling:
-            return "LaggedFeedbackCoupling";
-        case CouplingMode::IteratedTwoWayFE2:
-            return "IteratedTwoWayFE2";
-    }
-    return "UnknownCouplingMode";
+    using enum CouplingMode;
+    return {{{OneWayDownscaling, "one_way_downscaling"},
+             {LaggedFeedbackCoupling, "lagged_feedback"},
+             {IteratedTwoWayFE2, "iterated_two_way"}}};
+}
+static_assert(util::is_complete(labels(CouplingMode{})));
+
+[[nodiscard]] constexpr std::string_view to_string(CouplingMode mode) noexcept
+{
+    return util::to_string(mode);
 }
 
-[[nodiscard]] inline constexpr std::string_view
-to_string(TwoWayFailureRecoveryMode mode)
+[[nodiscard]] constexpr std::array<util::Label<TwoWayFailureRecoveryMode>, 3> labels(TwoWayFailureRecoveryMode) noexcept
 {
-    switch (mode) {
-        case TwoWayFailureRecoveryMode::StrictTwoWay:
-            return "strict_two_way";
-        case TwoWayFailureRecoveryMode::HybridObservationWindow:
-            return "hybrid_observation_window";
-        case TwoWayFailureRecoveryMode::OneWayOnly:
-            return "one_way_only";
-    }
-    return "unknown_two_way_failure_recovery_mode";
+    using enum TwoWayFailureRecoveryMode;
+    return {{{StrictTwoWay, "strict_two_way"},
+             {HybridObservationWindow, "hybrid_observation_window"},
+             {OneWayOnly, "one_way_only"}}};
+}
+static_assert(util::is_complete(labels(TwoWayFailureRecoveryMode{})));
+
+[[nodiscard]] constexpr std::string_view to_string(TwoWayFailureRecoveryMode mode) noexcept
+{
+    return util::to_string(mode);
 }
 
-[[nodiscard]] inline constexpr std::string_view
-to_string(CouplingRegime regime)
+[[nodiscard]] constexpr std::array<util::Label<CouplingRegime>, 3> labels(CouplingRegime) noexcept
 {
-    switch (regime) {
-        case CouplingRegime::StrictTwoWay:
-            return "strict_two_way";
-        case CouplingRegime::HybridObservationWindow:
-            return "hybrid_observation_window";
-        case CouplingRegime::OneWayOnly:
-            return "one_way_only";
-    }
-    return "unknown_coupling_regime";
+    using enum CouplingRegime;
+    return {{{StrictTwoWay, "strict_two_way"},
+             {HybridObservationWindow, "hybrid_observation_window"},
+             {OneWayOnly, "one_way_only"}}};
+}
+static_assert(util::is_complete(labels(CouplingRegime{})));
+
+[[nodiscard]] constexpr std::string_view to_string(CouplingRegime regime) noexcept
+{
+    return util::to_string(regime);
 }
 
-[[nodiscard]] inline constexpr std::string_view
-to_string(CouplingFeedbackSource source)
+[[nodiscard]] constexpr std::array<util::Label<CouplingFeedbackSource>, 4> labels(CouplingFeedbackSource) noexcept
 {
-    switch (source) {
-        case CouplingFeedbackSource::CurrentHomogenized:
-            return "current_homogenized";
-        case CouplingFeedbackSource::LastConvergedHomogenized:
-            return "last_converged_homogenized";
-        case CouplingFeedbackSource::ClearedOneWay:
-            return "cleared_one_way";
-        case CouplingFeedbackSource::None:
-            return "none";
-    }
-    return "unknown_feedback_source";
+    using enum CouplingFeedbackSource;
+    return {{{CurrentHomogenized, "current_homogenized"},
+             {LastConvergedHomogenized, "last_converged_homogenized"},
+             {ClearedOneWay, "cleared_one_way"},
+             {None, "none"}}};
+}
+static_assert(util::is_complete(labels(CouplingFeedbackSource{})));
+
+[[nodiscard]] constexpr std::string_view to_string(CouplingFeedbackSource source) noexcept
+{
+    return util::to_string(source);
 }
 
-[[nodiscard]] inline constexpr std::string_view
-to_string(HomogenizationOperator op)
+[[nodiscard]] constexpr std::array<util::Label<HomogenizationOperator>, 2> labels(HomogenizationOperator) noexcept
 {
-    switch (op) {
-        case HomogenizationOperator::BoundaryReaction:
-            return "BoundaryReaction";
-        case HomogenizationOperator::VolumeAverage:
-            return "VolumeAverage";
-    }
-    return "UnknownHomogenizationOperator";
+    using enum HomogenizationOperator;
+    return {{{BoundaryReaction, "boundary_reaction"},
+             {VolumeAverage, "volume_average"}}};
+}
+static_assert(util::is_complete(labels(HomogenizationOperator{})));
+
+[[nodiscard]] constexpr std::string_view to_string(HomogenizationOperator op) noexcept
+{
+    return util::to_string(op);
 }
 
-[[nodiscard]] inline constexpr std::string_view
-to_string(ResponseStatus status)
+[[nodiscard]] constexpr std::array<util::Label<ResponseStatus>, 5> labels(ResponseStatus) noexcept
 {
-    switch (status) {
-        case ResponseStatus::Ok:
-            return "Ok";
-        case ResponseStatus::Degraded:
-            return "Degraded";
-        case ResponseStatus::NotReady:
-            return "NotReady";
-        case ResponseStatus::SolveFailed:
-            return "SolveFailed";
-        case ResponseStatus::InvalidOperator:
-            return "InvalidOperator";
-    }
-    return "UnknownResponseStatus";
+    using enum ResponseStatus;
+    return {{{Ok, "ok"},
+             {Degraded, "degraded"},
+             {NotReady, "not_ready"},
+             {SolveFailed, "solve_failed"},
+             {InvalidOperator, "invalid_operator"}}};
+}
+static_assert(util::is_complete(labels(ResponseStatus{})));
+
+[[nodiscard]] constexpr std::string_view to_string(ResponseStatus status) noexcept
+{
+    return util::to_string(status);
 }
 
-[[nodiscard]] inline constexpr std::string_view
-to_string(TangentLinearizationScheme scheme)
+[[nodiscard]] constexpr std::array<util::Label<TangentLinearizationScheme>, 3> labels(TangentLinearizationScheme) noexcept
 {
-    switch (scheme) {
-        case TangentLinearizationScheme::Unknown:
-            return "Unknown";
-        case TangentLinearizationScheme::LinearizedCondensation:
-            return "LinearizedCondensation";
-        case TangentLinearizationScheme::AdaptiveFiniteDifference:
-            return "AdaptiveFiniteDifference";
-    }
-    return "UnknownTangentLinearizationScheme";
+    using enum TangentLinearizationScheme;
+    return {{{Unknown, "unknown"},
+             {LinearizedCondensation, "linearized_condensation"},
+             {AdaptiveFiniteDifference, "adaptive_finite_difference"}}};
+}
+static_assert(util::is_complete(labels(TangentLinearizationScheme{})));
+
+[[nodiscard]] constexpr std::string_view to_string(TangentLinearizationScheme scheme) noexcept
+{
+    return util::to_string(scheme);
 }
 
-[[nodiscard]] inline constexpr std::string_view
-to_string(TangentComputationMode mode)
+[[nodiscard]] constexpr std::array<util::Label<TangentComputationMode>, 3> labels(TangentComputationMode) noexcept
 {
-    switch (mode) {
-        case TangentComputationMode::PreferLinearizedCondensation:
-            return "PreferLinearizedCondensation";
-        case TangentComputationMode::
-            ValidateCondensationAgainstAdaptiveFiniteDifference:
-            return "ValidateCondensationAgainstAdaptiveFiniteDifference";
-        case TangentComputationMode::ForceAdaptiveFiniteDifference:
-            return "ForceAdaptiveFiniteDifference";
-    }
-    return "UnknownTangentComputationMode";
+    using enum TangentComputationMode;
+    return {{{PreferLinearizedCondensation, "prefer_linearized_condensation"},
+             {ValidateCondensationAgainstAdaptiveFiniteDifference, "validate_condensation_against_adaptive_finite_difference"},
+             {ForceAdaptiveFiniteDifference, "force_adaptive_finite_difference"}}};
+}
+static_assert(util::is_complete(labels(TangentComputationMode{})));
+
+[[nodiscard]] constexpr std::string_view to_string(TangentComputationMode mode) noexcept
+{
+    return util::to_string(mode);
 }
 
-[[nodiscard]] inline constexpr std::string_view
-to_string(CondensedTangentStatus status)
+[[nodiscard]] constexpr std::array<util::Label<CondensedTangentStatus>, 14> labels(CondensedTangentStatus) noexcept
 {
-    switch (status) {
-        case CondensedTangentStatus::NotAttempted:
-            return "NotAttempted";
-        case CondensedTangentStatus::Success:
-            return "Success";
-        case CondensedTangentStatus::MissingModel:
-            return "MissingModel";
-        case CondensedTangentStatus::AssemblyFailed:
-            return "AssemblyFailed";
-        case CondensedTangentStatus::NoConstrainedDofs:
-            return "NoConstrainedDofs";
-        case CondensedTangentStatus::ZeroTransfer:
-            return "ZeroTransfer";
-        case CondensedTangentStatus::FactorizationFailed:
-            return "FactorizationFailed";
-        case CondensedTangentStatus::MissingElementTangent:
-            return "MissingElementTangent";
-        case CondensedTangentStatus::ElementTangentSizeMismatch:
-            return "ElementTangentSizeMismatch";
-        case CondensedTangentStatus::InvalidElementDofIndex:
-            return "InvalidElementDofIndex";
-        case CondensedTangentStatus::SolveFailed:
-            return "SolveFailed";
-        case CondensedTangentStatus::ResidualTooLarge:
-            return "ResidualTooLarge";
-        case CondensedTangentStatus::ValidationRejected:
-            return "ValidationRejected";
-        case CondensedTangentStatus::ForcedAdaptiveFiniteDifference:
-            return "ForcedAdaptiveFiniteDifference";
-    }
-    return "UnknownCondensedTangentStatus";
+    using enum CondensedTangentStatus;
+    return {{{NotAttempted, "not_attempted"},
+             {Success, "success"},
+             {MissingModel, "missing_model"},
+             {AssemblyFailed, "assembly_failed"},
+             {NoConstrainedDofs, "no_constrained_dofs"},
+             {ZeroTransfer, "zero_transfer"},
+             {FactorizationFailed, "factorization_failed"},
+             {MissingElementTangent, "missing_element_tangent"},
+             {ElementTangentSizeMismatch, "element_tangent_size_mismatch"},
+             {InvalidElementDofIndex, "invalid_element_dof_index"},
+             {SolveFailed, "solve_failed"},
+             {ResidualTooLarge, "residual_too_large"},
+             {ValidationRejected, "validation_rejected"},
+             {ForcedAdaptiveFiniteDifference, "forced_adaptive_finite_difference"}}};
+}
+static_assert(util::is_complete(labels(CondensedTangentStatus{})));
+
+[[nodiscard]] constexpr std::string_view to_string(CondensedTangentStatus status) noexcept
+{
+    return util::to_string(status);
 }
 
-[[nodiscard]] inline constexpr std::string_view
-to_string(TangentValidationStatus status)
+[[nodiscard]] constexpr std::array<util::Label<TangentValidationStatus>, 4> labels(TangentValidationStatus) noexcept
 {
-    switch (status) {
-        case TangentValidationStatus::NotRequested:
-            return "NotRequested";
-        case TangentValidationStatus::ReferenceUnavailable:
-            return "ReferenceUnavailable";
-        case TangentValidationStatus::Accepted:
-            return "Accepted";
-        case TangentValidationStatus::Rejected:
-            return "Rejected";
-    }
-    return "UnknownTangentValidationStatus";
+    using enum TangentValidationStatus;
+    return {{{NotRequested, "not_requested"},
+             {ReferenceUnavailable, "reference_unavailable"},
+             {Accepted, "accepted"},
+             {Rejected, "rejected"}}};
+}
+static_assert(util::is_complete(labels(TangentValidationStatus{})));
+
+[[nodiscard]] constexpr std::string_view to_string(TangentValidationStatus status) noexcept
+{
+    return util::to_string(status);
 }
 
-[[nodiscard]] inline constexpr std::string_view
-to_string(TangentValidationNormKind kind)
+[[nodiscard]] constexpr std::array<util::Label<TangentValidationNormKind>, 4> labels(TangentValidationNormKind) noexcept
 {
-    switch (kind) {
-        case TangentValidationNormKind::RelativeFrobenius:
-            return "RelativeFrobenius";
-        case TangentValidationNormKind::StateWeightedFrobenius:
-            return "StateWeightedFrobenius";
-        case TangentValidationNormKind::SectionPowerScaledFrobenius:
-            return "SectionPowerScaledFrobenius";
-        case TangentValidationNormKind::DualEnergyScaled:
-            return "DualEnergyScaled";
-    }
-    return "UnknownTangentValidationNormKind";
+    using enum TangentValidationNormKind;
+    return {{{RelativeFrobenius, "relative_frobenius"},
+             {StateWeightedFrobenius, "state_weighted_frobenius"},
+             {SectionPowerScaledFrobenius, "section_power_scaled_frobenius"},
+             {DualEnergyScaled, "dual_energy_scaled"}}};
+}
+static_assert(util::is_complete(labels(TangentValidationNormKind{})));
+
+[[nodiscard]] constexpr std::string_view to_string(TangentValidationNormKind kind) noexcept
+{
+    return util::to_string(kind);
 }
 
-[[nodiscard]] inline constexpr std::string_view
-to_string(CouplingTerminationReason reason)
+[[nodiscard]] constexpr std::array<util::Label<CouplingTerminationReason>, 10> labels(CouplingTerminationReason) noexcept
 {
-    switch (reason) {
-        case CouplingTerminationReason::NotRun:
-            return "NotRun";
-        case CouplingTerminationReason::UncoupledMacroStep:
-            return "UncoupledMacroStep";
-        case CouplingTerminationReason::OneWayStepCompleted:
-            return "OneWayStepCompleted";
-        case CouplingTerminationReason::LaggedStepCompleted:
-            return "LaggedStepCompleted";
-        case CouplingTerminationReason::Converged:
-            return "Converged";
-        case CouplingTerminationReason::HybridObservationStepCompleted:
-            return "HybridObservationStepCompleted";
-        case CouplingTerminationReason::MacroSolveFailed:
-            return "MacroSolveFailed";
-        case CouplingTerminationReason::MicroSolveFailed:
-            return "MicroSolveFailed";
-        case CouplingTerminationReason::MaxIterationsReached:
-            return "MaxIterationsReached";
-        case CouplingTerminationReason::InitializationFailed:
-            return "InitializationFailed";
-    }
-    return "UnknownCouplingTerminationReason";
+    using enum CouplingTerminationReason;
+    return {{{NotRun, "not_run"},
+             {UncoupledMacroStep, "uncoupled_macro_step"},
+             {OneWayStepCompleted, "one_way_step_completed"},
+             {LaggedStepCompleted, "lagged_step_completed"},
+             {Converged, "converged"},
+             {HybridObservationStepCompleted, "hybrid_observation_step_completed"},
+             {MacroSolveFailed, "macro_solve_failed"},
+             {MicroSolveFailed, "micro_solve_failed"},
+             {MaxIterationsReached, "max_iterations_reached"},
+             {InitializationFailed, "initialization_failed"}}};
+}
+static_assert(util::is_complete(labels(CouplingTerminationReason{})));
+
+[[nodiscard]] constexpr std::string_view to_string(CouplingTerminationReason reason) noexcept
+{
+    return util::to_string(reason);
 }
 
-[[nodiscard]] inline constexpr std::string_view
-to_string(RegularizationPolicyKind kind)
+[[nodiscard]] constexpr std::array<util::Label<RegularizationPolicyKind>, 9> labels(RegularizationPolicyKind) noexcept
 {
-    switch (kind) {
-        case RegularizationPolicyKind::None:
-            return "None";
-        case RegularizationPolicyKind::SPDProjection:
-            return "SPDProjection";
-        case RegularizationPolicyKind::DiagonalFloor:
-            return "DiagonalFloor";
-        case RegularizationPolicyKind::TwoWayTangentBlend:
-            return "TwoWayTangentBlend";
-        case RegularizationPolicyKind::TwoWayTangentSpectralFloor:
-            return "TwoWayTangentSpectralFloor";
-        case RegularizationPolicyKind::TwoWayTangentBlendSpectral:
-            return "TwoWayTangentBlendSpectral";
-        case RegularizationPolicyKind::TwoWayTangentSecantColumnFloor:
-            return "TwoWayTangentSecantColumnFloor";
-        case RegularizationPolicyKind::TwoWayFeedbackWorkGapLimiter:
-            return "TwoWayFeedbackWorkGapLimiter";
-        case RegularizationPolicyKind::TwoWayFeedbackForceGapLimiter:
-            return "TwoWayFeedbackForceGapLimiter";
-    }
-    return "UnknownRegularizationPolicy";
+    using enum RegularizationPolicyKind;
+    return {{{None, "none"},
+             {SPDProjection, "spd_projection"},
+             {DiagonalFloor, "diagonal_floor"},
+             {TwoWayTangentBlend, "two_way_tangent_blend"},
+             {TwoWayTangentSpectralFloor, "two_way_tangent_spectral_floor"},
+             {TwoWayTangentBlendSpectral, "two_way_tangent_blend_spectral"},
+             {TwoWayTangentSecantColumnFloor, "two_way_tangent_secant_column_floor"},
+             {TwoWayFeedbackWorkGapLimiter, "two_way_feedback_force_jump_limiter"},
+             {TwoWayFeedbackForceGapLimiter, "two_way_feedback_force_gap_limiter"}}};
+}
+static_assert(util::is_complete(labels(RegularizationPolicyKind{})));
+
+[[nodiscard]] constexpr std::string_view to_string(RegularizationPolicyKind kind) noexcept
+{
+    return util::to_string(kind);
 }
 
-[[nodiscard]] inline constexpr std::string_view
-to_string(TwoWayTangentRegularizationMode mode)
+[[nodiscard]] constexpr std::array<util::Label<TwoWayTangentRegularizationMode>, 5> labels(TwoWayTangentRegularizationMode) noexcept
 {
-    switch (mode) {
-        case TwoWayTangentRegularizationMode::None:
-            return "none";
-        case TwoWayTangentRegularizationMode::Blend:
-            return "blend";
-        case TwoWayTangentRegularizationMode::SpectralFloor:
-            return "spectral_floor";
-        case TwoWayTangentRegularizationMode::BlendSpectral:
-            return "blend_spectral";
-        case TwoWayTangentRegularizationMode::SecantColumnFloor:
-            return "secant_column_floor";
-    }
-    return "unknown_two_way_tangent_regularization";
+    using enum TwoWayTangentRegularizationMode;
+    return {{{None, "none"},
+             {Blend, "blend"},
+             {SpectralFloor, "spectral_floor"},
+             {BlendSpectral, "blend_spectral"},
+             {SecantColumnFloor, "secant_column_floor"}}};
+}
+static_assert(util::is_complete(labels(TwoWayTangentRegularizationMode{})));
+
+[[nodiscard]] constexpr std::string_view to_string(TwoWayTangentRegularizationMode mode) noexcept
+{
+    return util::to_string(mode);
 }
 
 // ─── UpscalingResult ─────────────────────────────────────────────────────

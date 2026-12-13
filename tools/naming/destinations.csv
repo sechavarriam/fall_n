@@ -114,6 +114,7 @@ materials/FiberSectionFactory.hh,rc/sections.hh,rc,merge
 materials/InternalFieldSnapshot.hh,mat/FieldSnapshot.hh,mat,public
 materials/LinealElasticMaterial.hh,mat/Instance.hh,mat,public
 materials/Material.hh,Material.hh,mat,public
+materials/MaterialBranch.hh,mat/Branch.hh,mat,public
 materials/MaterialPolicy.hh,mat/ConstitutiveSpace.hh,mat,public
 materials/MaterialState.hh,-,-,delete
 materials/MaterialStatePolicy.hh,mat/StateStorage.hh,mat,public
@@ -228,6 +229,7 @@ post-processing/VTK/PVDWriter.hh,io/vtk/PvdWriter.hh,io,public
 post-processing/VTK/StructuralVTMExporter.hh,io/vtk/FrameExporter.hh,io,public
 post-processing/VTK/VTKCellTraits.hh,io/vtk/cells.hh,io,public
 post-processing/VTK/VTKConstitutiveCurveWriter.hh,io/vtk/CurveWriter.hh,io,public
+post-processing/VTK/VTKLabelArrays.hh,io/vtk/Legend.hh,io,public
 post-processing/VTK/VTKModelExporter.hh,io/vtk/ModelExporter.hh,io,public
 post-processing/VTK/VTKTensorFieldDerivatives.hh,io/vtk/detail/invariants.hh,io,detail
 reconstruction/AffineSectionSubscaleModel.hh,fe2/AffineLocal.hh,fe2,public
@@ -255,6 +257,7 @@ reconstruction/SubModelEvolver.hh,-,-,delete
 reconstruction/SubModelSolver.hh,fe2/SolveReport.hh,fe2,public
 utils/Benchmark.hh,util/Timer.hh,util,public
 utils/CyclicProtocol.hh,bc/Cyclic.hh,bc,public
+utils/Label.hh,util/Label.hh,util,public
 utils/PythonPlotter.hh,-,-,leaves
 utils/SectionProperties.hh,rc/SectionProperties.hh,rc,public
 utils/SolverConfig.hh,-,-,leaves

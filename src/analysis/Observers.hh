@@ -25,8 +25,10 @@
 // =============================================================================
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -44,6 +46,7 @@
 #include "../post-processing/StateQuery.hh"
 #include "../post-processing/VTK/PVDWriter.hh"
 #include "../materials/SectionConstitutiveSnapshot.hh"
+#include "../utils/Label.hh"
 
 
 namespace fall_n {
@@ -178,6 +181,37 @@ auto make_vtk_observer(std::string output_dir,
 }
 
 
+// Schema id of the NodeRecorder CSV file.
+inline constexpr std::string_view recorder_csv_schema_id{"fall_n.csv.recorder/1"};
+
+// Name of a nodal DOF in the NodeRecorder header: translations, then
+// rotations, in the local DOF order of a node.
+enum class NodalComponent : std::uint8_t { ux, uy, uz, rx, ry, rz };
+
+[[nodiscard]] constexpr std::array<util::Label<NodalComponent>, 6> labels(NodalComponent) noexcept
+{
+    using enum NodalComponent;
+    return {{{ux, "ux"},
+             {uy, "uy"},
+             {uz, "uz"},
+             {rx, "rx"},
+             {ry, "ry"},
+             {rz, "rz"}}};
+}
+static_assert(util::is_complete(labels(NodalComponent{})));
+
+// Column name of one NodeRecorder channel: node_<node>_<component>. A DOF
+// past the six translations and rotations keeps its index: node_<node>_dof_<d>.
+[[nodiscard]] inline std::string node_recorder_column(std::size_t node_id,
+                                                      std::size_t dof)
+{
+    if (dof < util::label_count<NodalComponent>) {
+        return std::format("node_{}_{}", node_id,
+                           util::to_string(static_cast<NodalComponent>(dof)));
+    }
+    return std::format("node_{}_dof_{}", node_id, dof);
+}
+
 // ═════════════════════════════════════════════════════════════════════════════
 //  3. NodeRecorder
 // ═════════════════════════════════════════════════════════════════════════════
@@ -282,7 +316,7 @@ public:
         // Header
         ofs << "time";
         for (const auto& ch : channels_)
-            ofs << std::format(",node{}_dof{}", ch.node_id, ch.dof);
+            ofs << ',' << node_recorder_column(ch.node_id, ch.dof);
         ofs << '\n';
 
         // Data rows

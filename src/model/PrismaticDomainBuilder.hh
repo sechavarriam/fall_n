@@ -48,6 +48,7 @@
 #include "../elements/element_geometry/LagrangeElement.hh"
 #include "../elements/element_geometry/SerendipityElement.hh"
 #include "../numerics/numerical_integration/GaussLegendreCellIntegrator.hh"
+#include "../utils/Label.hh"
 
 namespace fall_n {
 
@@ -66,18 +67,18 @@ enum class LongitudinalBiasLocation {
     BothEnds
 };
 
-[[nodiscard]] constexpr const char*
-to_string(LongitudinalBiasLocation location) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<LongitudinalBiasLocation>, 3> labels(LongitudinalBiasLocation) noexcept
 {
-    switch (location) {
-        case LongitudinalBiasLocation::FixedEnd:
-            return "fixed_end";
-        case LongitudinalBiasLocation::LoadedEnd:
-            return "loaded_end";
-        case LongitudinalBiasLocation::BothEnds:
-            return "both_ends";
-    }
-    return "unknown_longitudinal_bias_location";
+    using enum LongitudinalBiasLocation;
+    return {{{FixedEnd, "fixed_end"},
+             {LoadedEnd, "loaded_end"},
+             {BothEnds, "both_ends"}}};
+}
+static_assert(fall_n::util::is_complete(labels(LongitudinalBiasLocation{})));
+
+[[nodiscard]] constexpr std::string_view to_string(LongitudinalBiasLocation location) noexcept
+{
+    return fall_n::util::to_string(location);
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -266,7 +267,7 @@ struct PrismaticSpec {
     std::array<double, 3> e_y = {0.0, 1.0, 0.0};
     std::array<double, 3> e_z = {0.0, 0.0, 1.0};
 
-    std::string physical_group = "Solid";
+    std::string physical_group = "solid";
 };
 
 inline std::vector<double>
@@ -611,7 +612,7 @@ inline PrismaticSpec align_to_beam(
     std::array<double, 3> up,
     double width, double height,
     int nx, int ny, int nz,
-    const std::string& group = "Solid",
+    const std::string& group = "solid",
     HexOrder hex_order = HexOrder::Linear)
 {
     // e_z = beam axis (A → B normalised)
@@ -678,7 +679,7 @@ struct RebarBar {
     double lz{0};             ///< Local z coordinate [m] (section height dir)
     double area{0};           ///< Bar cross-sectional area [length²]
     double diameter{0};       ///< Bar diameter [m] (for VTK visualisation)
-    std::string group = "Rebar";  ///< Physical group label
+    std::string group = "rebar";  ///< Physical group label
 };
 
 // ── Embedding info for a single rebar node ───────────────────────────
@@ -712,7 +713,7 @@ struct EmbeddedRebarPolyline {
     bool closed{false};
     double area{0.0};
     double diameter{0.0};
-    std::string group{"EmbeddedRebar"};
+    std::string group{"embedded_rebar"};
     // Puntos de Gauss de cada segmento de linea. 2 = historico (truss);
     // 1 = estacion unica, requerida por TimoshenkoBeamN<2> (estribos
     // como vigas). Solo 1 o 2.
@@ -728,7 +729,7 @@ struct EmbeddedRebarElementMetadata {
     std::size_t segment_index{0};
     double area{0.0};
     double diameter{0.0};
-    std::string group{"EmbeddedRebar"};
+    std::string group{"embedded_rebar"};
 };
 
 enum class RebarLineInterpolation {
@@ -737,18 +738,18 @@ enum class RebarLineInterpolation {
     three_node_quadratic
 };
 
-[[nodiscard]] constexpr const char*
-to_string(RebarLineInterpolation interpolation) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<RebarLineInterpolation>, 3> labels(RebarLineInterpolation) noexcept
 {
-    switch (interpolation) {
-        case RebarLineInterpolation::automatic:
-            return "automatic";
-        case RebarLineInterpolation::two_node_linear:
-            return "two_node_linear";
-        case RebarLineInterpolation::three_node_quadratic:
-            return "three_node_quadratic";
-    }
-    return "unknown_rebar_line_interpolation";
+    using enum RebarLineInterpolation;
+    return {{{automatic, "automatic"},
+             {two_node_linear, "two_node_linear"},
+             {three_node_quadratic, "three_node_quadratic"}}};
+}
+static_assert(fall_n::util::is_complete(labels(RebarLineInterpolation{})));
+
+[[nodiscard]] constexpr std::string_view to_string(RebarLineInterpolation interpolation) noexcept
+{
+    return fall_n::util::to_string(interpolation);
 }
 
 [[nodiscard]] inline std::size_t resolve_rebar_line_num_nodes(

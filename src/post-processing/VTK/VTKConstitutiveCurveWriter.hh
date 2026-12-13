@@ -23,8 +23,12 @@
 #include <vtkXMLTableWriter.h>
 
 #include "../../materials/ConstitutiveProtocol.hh"
+#include "VTKLabelArrays.hh"
 
 namespace fall_n::vtk {
+
+// Schema id of the CSV files of the curve writer (series tables and index).
+inline constexpr std::string_view curve_csv_schema_id{"fall_n.csv.curve/1"};
 
 struct ConstitutiveCurveSeries {
     std::string name;
@@ -122,6 +126,7 @@ inline vtkSmartPointer<vtkPolyData> build_curve_polydata(
     poly->GetPointData()->AddArray(step);
     poly->GetPointData()->AddArray(path_parameter);
     poly->GetPointData()->SetActiveScalars(series.ordinate_name.c_str());
+    add_schema(poly->GetFieldData(), curve_schema_id);
     return poly;
 }
 
@@ -145,6 +150,7 @@ inline vtkSmartPointer<vtkTable> build_curve_table(
     table->AddColumn(ordinate);
     table->AddColumn(step);
     table->AddColumn(path_parameter);
+    add_schema(table->GetFieldData(), curve_schema_id);
     return table;
 }
 
@@ -215,9 +221,11 @@ inline void write_curve_csv(
     }
 }
 
-inline void write_curve_manifest_csv(
+// Lists the tables of a bundle: one row per series with its .vtt file.
+inline void write_curve_index_csv(
     std::span<const ConstitutiveCurveSeries> series,
-    const std::filesystem::path& filename)
+    const std::filesystem::path& filename,
+    std::string_view stem)
 {
     if (!filename.parent_path().empty()) {
         std::filesystem::create_directories(filename.parent_path());
@@ -230,10 +238,9 @@ inline void write_curve_manifest_csv(
     }
 
     out << "name,file,abscissa,ordinate,num_samples\n";
-    const auto stem = filename.stem().string();
     for (const auto& entry : series) {
-        const auto sidecar =
-            stem + "_" + sanitize_curve_series_name(entry.name) + ".vtt";
+        const auto sidecar = std::string(stem) + "_" +
+            sanitize_curve_series_name(entry.name) + ".vtt";
         out << entry.name << ","
             << sidecar << ","
             << entry.abscissa_name << ","
@@ -358,7 +365,8 @@ public:
     }
 
     // Preferred export for constitutive protocols: one vtkTable (.vtt) per
-    // series plus a lightweight CSV manifest and a ParaView Python helper.
+    // series, a CSV index of the tables (<stem>_index.csv) and a ParaView
+    // Python helper.
     // vtkTable is the right data carrier for a 2D chart, while the companion
     // script reconstructs an XYChartView directly inside ParaView.
     void write_table_bundle(
@@ -381,9 +389,10 @@ public:
             write_curve(entry, sidecar.string());
         }
 
-        detail::write_curve_manifest_csv(
+        detail::write_curve_index_csv(
             series,
-            directory / (stem + "_manifest.csv"));
+            directory / (stem + "_index.csv"),
+            stem);
         detail::write_paraview_chart_script(
             series,
             directory / (stem + "_paraview_chart.py"),

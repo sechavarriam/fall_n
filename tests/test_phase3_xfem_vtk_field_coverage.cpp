@@ -145,10 +145,12 @@ int main() {
     assert(has_rebar_tube_radius);
     assert(has_rebar_yield_ratio);
     assert(has_rebar_bar_id);
-    assert(parse_local_vtk_output_profile("publication") ==
+    assert(parse_local_vtk_output_profile("padded") ==
            LocalVTKOutputProfile::Publication);
-    assert(parse_local_vtk_output_profile("debug") ==
+    assert(parse_local_vtk_output_profile("full") ==
            LocalVTKOutputProfile::Debug);
+    assert(to_string(LocalVTKOutputProfile::Publication) ==
+           std::string_view{"padded"});
     assert(to_string(LocalVTKOutputProfile::Minimal) ==
            std::string_view{"minimal"});
     assert(parse_local_vtk_crack_filter_mode("all") ==

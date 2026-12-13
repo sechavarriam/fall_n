@@ -1,12 +1,14 @@
 #ifndef FALL_N_SECTION_CONSTITUTIVE_SNAPSHOT_HH
 #define FALL_N_SECTION_CONSTITUTIVE_SNAPSHOT_HH
 
+#include <array>
 #include <cstddef>
 #include <optional>
 #include <span>
 #include <string_view>
 
 #include "InternalFieldSnapshot.hh"
+#include "../utils/Label.hh"
 
 enum class FiberSectionMaterialRole {
     unknown,
@@ -15,20 +17,19 @@ enum class FiberSectionMaterialRole {
     reinforcing_steel,
 };
 
-[[nodiscard]] constexpr std::string_view
-to_string(FiberSectionMaterialRole role) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<FiberSectionMaterialRole>, 4> labels(FiberSectionMaterialRole) noexcept
 {
-    switch (role) {
-        case FiberSectionMaterialRole::unknown:
-            return "unknown";
-        case FiberSectionMaterialRole::unconfined_concrete:
-            return "unconfined_concrete";
-        case FiberSectionMaterialRole::confined_concrete:
-            return "confined_concrete";
-        case FiberSectionMaterialRole::reinforcing_steel:
-            return "reinforcing_steel";
-    }
-    return "unknown";
+    using enum FiberSectionMaterialRole;
+    return {{{unknown, "unknown"},
+             {unconfined_concrete, "unconfined_concrete"},
+             {confined_concrete, "confined_concrete"},
+             {reinforcing_steel, "reinforcing_steel"}}};
+}
+static_assert(fall_n::util::is_complete(labels(FiberSectionMaterialRole{})));
+
+[[nodiscard]] constexpr std::string_view to_string(FiberSectionMaterialRole role) noexcept
+{
+    return fall_n::util::to_string(role);
 }
 
 [[nodiscard]] constexpr bool
