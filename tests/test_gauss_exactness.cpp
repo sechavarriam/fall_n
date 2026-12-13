@@ -408,8 +408,7 @@ TEST_CASE("Gauss-Lobatto line rules are exact to degree 2n - 3 and miss at 2n - 
     check_line_family<BeamAxisQuadratureFamily::GaussLobatto>(std::make_index_sequence<10>{});
 }
 
-TEST_CASE("Gauss-Radau line rules are exact to degree 2n - 2 and miss at 2n - 1"
-          * doctest::should_fail())
+TEST_CASE("Gauss-Radau line rules are exact to degree 2n - 2 and miss at 2n - 1")
 {
     SUBCASE("node at the left end") {
         check_line_family<BeamAxisQuadratureFamily::GaussRadauLeft>(

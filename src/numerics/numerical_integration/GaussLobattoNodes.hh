@@ -11,6 +11,8 @@ inline constexpr bool unsupported_gauss_lobatto_order = false;
 
 template<std::size_t n> requires (n > 0)
 static consteval std::array<double, n> evaluation_points() {
+    // A Lobatto rule needs both end points, so n >= 2. For n = 1 the table returns the
+    // midpoint rule (exact to degree 1), which keeps one-point beam integration usable.
     if constexpr (n == 1) {
         return std::array<double, n>{0.00000000000000000000000};
     } else if constexpr (n == 2) {
@@ -48,7 +50,7 @@ static consteval std::array<double, n> evaluation_points() {
     } else if constexpr (n == 10) {
         return std::array<double, n>{-1.00000000000000000000000, -0.91953390816645881382893,
                                      -0.73877386510550507500311, -0.47792494981044449566118,
-                                     -0.16527895766638697874914, 0.16527895766638697874914,
+                                     -0.16527895766638702462622, 0.16527895766638702462622,
                                      0.47792494981044449566118, 0.73877386510550507500311,
                                      0.91953390816645881382893, 1.00000000000000000000000};
     } else {

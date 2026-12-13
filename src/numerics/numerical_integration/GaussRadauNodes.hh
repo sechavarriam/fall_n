@@ -16,6 +16,8 @@ inline constexpr bool unsupported_gauss_radau_order = false;
 
 template<std::size_t n> requires (n > 0)
 static consteval std::array<double, n> left_evaluation_points() {
+    // The classical one-point Radau rule sits at the end point and is exact to degree 0.
+    // For n = 1 the table returns the midpoint rule instead (exact to degree 1).
     if constexpr (n == 1) {
         return std::array<double, n>{0.00000000000000000000000};
     } else if constexpr (n == 2) {
@@ -48,12 +50,12 @@ static consteval std::array<double, n> left_evaluation_points() {
         return std::array<double, n>{-1.00000000000000000000000, -0.91073208942006029853376,
                                      -0.71126748591570885702956, -0.42635048571113896210263,
                                      -0.09037336960685329806492, 0.25613567083345539513829,
-                                     0.57138304120873848328492, 0.81735278420041208773843,
+                                     0.57138304120873848328492, 0.81735278420041208799252,
                                      0.96444016970527309637359};
     } else if constexpr (n == 10) {
         return std::array<double, n>{-1.00000000000000000000000, -0.92748437423358107811767,
-                                     -0.76384204242000259961543, -0.52564603037007918431959,
-                                     -0.23623446939058804532124, 0.07605919783797813023371,
+                                     -0.76384204242000259961543, -0.52564603037007922936539,
+                                     -0.23623446939058804927846, 0.07605919783797813023371,
                                      0.38066484014472436588076, 0.64776668767400943627365,
                                      0.85122522058160791072816, 0.97117518070224690273434};
     } else {
