@@ -573,7 +573,7 @@ private:
         diag.last_solver_pc_asm_type =
             profile.linear_tuning.pc_asm_type_enabled
                 ? std::string{
-                      fall_n::to_string(profile.linear_tuning.pc_asm_type)}
+                      fall_n::asm_type_label(profile.linear_tuning.pc_asm_type)}
                 : std::string{};
         diag.last_solver_petsc_options_prefix =
             profile.linear_tuning.petsc_options_prefix;

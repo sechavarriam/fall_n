@@ -48,7 +48,9 @@ enum class NonlinearLineSearchKind {
     error_oriented
 };
 
-[[nodiscard]] constexpr std::string_view to_string(PCASMType type) noexcept
+// Label of a PETSc ASM type. It is not an overload of to_string: PCASMType
+// lives in the global namespace, so argument-dependent lookup cannot find it.
+[[nodiscard]] constexpr std::string_view asm_type_label(PCASMType type) noexcept
 {
     switch (type) {
         case PC_ASM_BASIC:
