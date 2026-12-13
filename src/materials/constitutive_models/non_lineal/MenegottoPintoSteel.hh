@@ -31,13 +31,16 @@
 //
 //  ─── R parameter evolution (Filippou et al. 1983) ───────────────────────
 //
-//  R decreases with accumulated plastic strain, simulating the Bauschinger
-//  effect observed in cyclic tests:
+//  R decreases with the plastic excursion of the earlier branches, which
+//  produces the Bauschinger effect observed in cyclic tests:
 //
-//    R(ξ) = R_0 − cR₁·ξ / (cR₂ + ξ)
+//    R(ξ) = R_0 − cR₁·ξ / (cR₂ + ξ),    ξ = |ε_pl − ε_0| / ε_y
 //
-//  where ξ = |ε_0 − ε_r| is the "shift" parameter measuring the plastic
-//  excursion since the last reversal.
+//  ε_0 is the asymptote intersection of the new branch and ε_pl the extreme
+//  strain reached at an earlier reversal in the new loading direction,
+//  initially ±ε_y.  ξ is dimensionless and is updated at each reversal.  This
+//  is the definition of Filippou et al. (1983) and of OpenSees Steel02, whose
+//  cR₁ is the fraction cR₁ / R_0 of the one used here.
 //
 //  Typical values for reinforcing steel:
 //    R_0  = 20     (initial curvature — large means sharp knee)
@@ -48,11 +51,15 @@
 //
 //  The yield stress can grow symmetrically with accumulated plastic strain:
 //
-//    σ_y,shifted = σ_y + a₁·ε_max · (a₂ + ε_max)^(-1)
+//    σ_y,shifted = σ_y · [1 + a₁·ε_max / (a₂ + ε_max)]
 //
 //  where ε_max = max |ε_p| accumulated.  Parameters:
 //    a₁ = isotropic hardening amplitude   (default = 0 → no isotropic hardening)
 //    a₂ = isotropic hardening saturation parameter
+//
+//  Deviation from [2] and Steel02: their isotropic hardening shifts the
+//  asymptote with the strain range of the earlier cycles.  The rule above is
+//  this implementation's own and is off by default.
 //
 //  ─── Satisfies ──────────────────────────────────────────────────────────
 //
@@ -106,7 +113,8 @@
 //  The state is organized into three groups:
 //    1. Reversal point (ε_r, σ_r) — where the loading direction last changed
 //    2. Target point (ε_0, σ_0)   — asymptote intersection for current branch
-//    3. Accumulated damage (ε_max, ξ) — for R-evolution and isotropic hardening
+//    3. Accumulated history (ε_max, ξ, extreme reversal strains) — for
+//       R-evolution and isotropic hardening
 //
 // =============================================================================
 
@@ -125,7 +133,11 @@ struct MenegottoPintoState {
 
     // ── Accumulated plastic excursion ─────────────────────────────────
     double eps_max{0.0};     // max absolute accumulated plastic strain
-    double xi{0.0};          // |ε_0 − ε_r| shift parameter for R evolution
+    double xi{0.0};          // |ε_pl − ε_0| / ε_y, sets R of the current branch
+
+    // ── Extreme strains at reversals (ε_pl uses them clamped to ±ε_y) ─
+    double eps_peak_pos{0.0}; // largest strain at a reversal from tension
+    double eps_peak_neg{0.0}; // smallest strain at a reversal from compression
 
     // ── Loading direction ─────────────────────────────────────────────
     //   +1 = loading (tension)
@@ -229,34 +241,7 @@ private:
         }
 
         if (local_state.direction != 0 && new_dir != local_state.direction) {
-            // Reversal detected: swap reversal points
-            local_state.eps_r_prev = local_state.eps_r;
-            local_state.sig_r_prev = local_state.sig_r;
-
-            local_state.eps_r = local_state.eps_committed;
-            local_state.sig_r = local_state.sig_committed;
-
-            // New target point
-            double d = static_cast<double>(new_dir);
-            double fy_eff = effective_yield_stress(local_state);
-
-            // The target point (ε_0, σ_0) is the intersection of:
-            //   Line 1: σ = E0·(ε − ε_r) + σ_r       (elastic from reversal)
-            //   Line 2: σ = d·fy + Eh·(ε − d·εy)      (hardening through ±yield)
-            //
-            // Solving:  ε_0 = [d·(1−b)·fy − σ_r + E0·ε_r] / (E0 − Eh)
-            //           σ_0 = σ_r + E0·(ε_0 − ε_r)
-
-            local_state.eps_0 = (d * (1.0 - b_) * fy_eff
-                                - local_state.sig_r
-                                + E0_ * local_state.eps_r) / (E0_ - Eh_);
-            local_state.sig_0 = local_state.sig_r
-                              + E0_ * (local_state.eps_0 - local_state.eps_r);
-
-            local_state.direction = new_dir;
-
-            // ξ for R-evolution
-            local_state.xi = std::abs(local_state.eps_0 - local_state.eps_r);
+            start_reversed_branch_(local_state, new_dir);
         }
 
         // ── Compute R for current branch ──────────────────────────────
@@ -322,6 +307,43 @@ private:
         s.sig_0 = sgn * fy_eff;
     }
 
+    /// Starts a branch at a strain reversal.  The last committed point becomes
+    /// the reversal point and the target point is the intersection of the
+    /// elastic line through it with the hardening asymptote.  ξ is measured
+    /// from the extreme strain reached at an earlier reversal in the new
+    /// direction, as in Filippou et al. (1983) and Steel02.
+    void start_reversed_branch_(MenegottoPintoState& s, int new_dir) const {
+        s.eps_r_prev = s.eps_r;
+        s.sig_r_prev = s.sig_r;
+
+        s.eps_r = s.eps_committed;
+        s.sig_r = s.sig_committed;
+
+        // The target point (ε_0, σ_0) is the intersection of:
+        //   Line 1: σ = E0·(ε − ε_r) + σ_r       (elastic from reversal)
+        //   Line 2: σ = d·fy + Eh·(ε − d·εy)      (hardening through ±yield)
+        //
+        // Solving:  ε_0 = [d·(1−b)·fy − σ_r + E0·ε_r] / (E0 − Eh)
+        //           σ_0 = σ_r + E0·(ε_0 − ε_r)
+        const double d = static_cast<double>(new_dir);
+        const double fy_eff = effective_yield_stress(s);
+        s.eps_0 = (d * (1.0 - b_) * fy_eff
+                 - s.sig_r
+                 + E0_ * s.eps_r) / (E0_ - Eh_);
+        s.sig_0 = s.sig_r + E0_ * (s.eps_0 - s.eps_r);
+
+        s.direction = new_dir;
+
+        if (new_dir < 0) {
+            s.eps_peak_pos = std::max(s.eps_peak_pos, s.eps_r);
+        } else {
+            s.eps_peak_neg = std::min(s.eps_peak_neg, s.eps_r);
+        }
+        const double eps_pl = (new_dir < 0) ? std::min(s.eps_peak_neg, -ey_)
+                                            : std::max(s.eps_peak_pos, ey_);
+        s.xi = std::abs(eps_pl - s.eps_0) / ey_;
+    }
+
     void commit_state(MenegottoPintoState& state, double eps, double sig) const {
         const bool moved = std::abs(eps - state.eps_committed) >= 1e-20;
         if (state.direction == 0 && moved) {
@@ -341,22 +363,7 @@ private:
         }
 
         if (state.direction != 0 && new_dir != state.direction) {
-            state.eps_r_prev = state.eps_r;
-            state.sig_r_prev = state.sig_r;
-
-            state.eps_r = state.eps_committed;
-            state.sig_r = state.sig_committed;
-
-            double d = static_cast<double>(new_dir);
-            double fy_eff = effective_yield_stress(state);
-            state.eps_0 = (d * (1.0 - b_) * fy_eff
-                         - state.sig_r
-                         + E0_ * state.eps_r) / (E0_ - Eh_);
-            state.sig_0 = state.sig_r
-                        + E0_ * (state.eps_0 - state.eps_r);
-
-            state.direction = new_dir;
-            state.xi = std::abs(state.eps_0 - state.eps_r);
+            start_reversed_branch_(state, new_dir);
         }
 
         double eps_p = eps - sig / E0_;
