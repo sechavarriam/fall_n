@@ -302,6 +302,73 @@ TEST_CASE("Navier series reproduces the tabulated deflection coefficient of a sq
                           "Timoshenko & Woinowsky-Krieger 1959, Ch. 5, Table 8"});
 }
 
+// surface_load::apply_traction on shell nodes, which carry six DOFs: the traction loads the
+// three translations of each node with the consistent forces f_I = integral of N_I t dA,
+// and the rotations stay unloaded. The nodal forces of a uniform pressure q on the plate
+// add up to q times its area.
+TEST_CASE("surface traction on six-DOF shell nodes loads only the translations") {
+    using PolicyT = SingleElementPolicy<MITC4Shell<>>;
+    using ModelT  = Model<MindlinReissnerShell3D, shell::SmallRotation, 6, PolicyT>;
+    constexpr int cells = 2;
+    constexpr int count = cells + 1;
+    constexpr auto ref = geometry::cell::cell_nodes<2, 2>();
+    const double h = side / cells;
+    const auto id = [](int i, int j) { return static_cast<std::size_t>(j * count + i); };
+
+    Domain<3> D;
+    D.preallocate_node_capacity(static_cast<std::size_t>(count * count));
+    for (int j = 0; j < count; ++j)
+        for (int i = 0; i < count; ++i)
+            D.add_node(id(i, j), i * h, j * h, 0.0);
+    for (int cj = 0; cj < cells; ++cj) {
+        for (int ci = 0; ci < cells; ++ci) {
+            std::array<PetscInt, 4> conn{};
+            for (std::size_t a = 0; a < conn.size(); ++a) {
+                const int oi = static_cast<int>(std::lround(0.5 * (ref[a].coord(0) + 1.0)));
+                const int oj = static_cast<int>(std::lround(0.5 * (ref[a].coord(1) + 1.0)));
+                conn[a] = static_cast<PetscInt>(id(ci + oi, cj + oj));
+            }
+            D.template make_element<LagrangeElement3D<2, 2>>(
+                GaussLegendreCellIntegrator<2, 2>{}, static_cast<std::size_t>(cj * cells + ci),
+                conn.data());
+        }
+    }
+    D.assemble_sieve();
+    MindlinShellMaterial section{young, poisson, thick};
+    Material<MindlinReissnerShell3D> material{section, ElasticUpdate{}};
+    ModelT model{D, material};
+    model.setup();
+    REQUIRE(D.node(0).dof_index().size() == 6);
+
+    surface_load::apply_traction<3>(D.elements(), std::array<double, 3>{0.0, 0.0, pressure},
+                                    model.force_vector());
+
+    std::vector<double> expected(static_cast<std::size_t>(count * count), 0.0);
+    for (std::size_t e = 0; e < D.num_elements(); ++e) {
+        const Eigen::VectorXd f = surface_load::consistent_nodal_forces(
+            D.element(e), std::array<double, 3>{0.0, 0.0, pressure});
+        for (std::size_t a = 0; a < D.element(e).num_nodes(); ++a)
+            expected[static_cast<std::size_t>(D.element(e).node(a))] +=
+                f[static_cast<Eigen::Index>(3 * a + 2)];
+    }
+
+    const PetscScalar* values = nullptr;
+    VecGetArrayRead(model.force_vector(), &values);
+    double total = 0.0, worst_w = 0.0, worst_other = 0.0;
+    for (std::size_t node = 0; node < expected.size(); ++node) {
+        const auto dofs = D.node(node).dof_index();
+        const double fz = static_cast<double>(values[dofs[2]]);
+        total += fz;
+        worst_w = std::max(worst_w, std::abs(fz - expected[node]));
+        for (const std::size_t k : {0, 1, 3, 4, 5})
+            worst_other = std::max(worst_other, std::abs(static_cast<double>(values[dofs[k]])));
+    }
+    VecRestoreArrayRead(model.force_vector(), &values);
+    CHECK_NEAR(total, pressure * side * side, 1.0e-12);
+    CHECK(worst_w < 1.0e-14);
+    CHECK(worst_other == 0.0);
+}
+
 TEST_CASE("MITC4 simply supported plate converges to the Navier solution without locking") {
     run_refinement<MITC4Shell<>, 1>("MITC4");
 }

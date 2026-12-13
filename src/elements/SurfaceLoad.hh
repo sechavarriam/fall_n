@@ -30,6 +30,7 @@
 #include <array>
 #include <cstddef>
 #include <span>
+#include <stdexcept>
 #include <vector>
 
 #include <Eigen/Dense>
@@ -83,6 +84,10 @@ Eigen::VectorXd consistent_nodal_forces(
 //
 //  Each surface element's nodes must have their DOF indices already set
 //  (i.e., the model's set_sieve_layout + setup must have been called).
+//
+//  The traction loads the first dim DOFs of each node, its translations. Frame
+//  and shell nodes carry rotations after them and XFEM nodes carry enriched
+//  coefficients; neither is loaded by a surface traction.
 // ─────────────────────────────────────────────────────────────────────────────
 template <std::size_t dim>
 void apply_traction(
@@ -95,12 +100,19 @@ void apply_traction(
 
         const auto n_nodes = surf_geo.num_nodes();
 
-        // Gather DOF indices from surface nodes
+        // Gather the translational DOF indices of the surface nodes; f_e holds
+        // dim components per node.
         std::vector<PetscInt> dof_indices;
         dof_indices.reserve(dim * n_nodes);
         for (std::size_t I = 0; I < n_nodes; ++I) {
-            for (const auto idx : surf_geo.node_p(I).dof_index()) {
-                dof_indices.push_back(idx);
+            const auto node_dofs = surf_geo.node_p(I).dof_index();
+            if (node_dofs.size() < dim) {
+                throw std::invalid_argument(
+                    "surface_load::apply_traction: a surface node has fewer DOFs "
+                    "than the traction has components");
+            }
+            for (std::size_t d = 0; d < dim; ++d) {
+                dof_indices.push_back(static_cast<PetscInt>(node_dofs[d]));
             }
         }
 
