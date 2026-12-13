@@ -9,8 +9,13 @@ files.
 
 Report mode prints counts by rule and module and exits 0. --strict exits 1 on any finding.
 
+--extra-rules FILE adds rules kept outside the repository, one per line as NAME, a tab and
+a regular expression matched without regard to case. Blank lines and lines starting with
+'#' are skipped.
+
 Usage
   py -3.12 tools/lint/comments.py [--root DIR] [--paths src tests ...] [--csv out.csv]
+                                  [--extra-rules FILE] [--strict]
 """
 from __future__ import annotations
 
@@ -53,7 +58,7 @@ RULES = [
                            r"promoted|representative)\b", re.I)),
     ("HISTORY", re.compile(r"(?:\b|_)v2\b")),
     ("TODO", re.compile(r"\b(?:TODO|FIXME|XXX|HACK)\b(?!\(#\d+\))")),
-    ("PATH", re.compile(r"[A-Za-z]:[\\/](?:Users|MyLibs)|/home/\w+|/Users/\w+")),
+    ("PATH", re.compile(r"\b[A-Za-z]:[\\/][\w.-]+[\\/]|/home/\w+|/Users/\w+")),
     ("LINEREF", re.compile(r"\b\w+\.(?:hh|cpp|h|py|tex):\d+")),
 ]
 CODE_LINE = re.compile(r"^\s*(?:[\w:<>,\s\*&\[\]]+\s+\w+\s*(?:=|\(|\{)|\w+(?:\.|->)\w+\s*\(|"
@@ -90,6 +95,18 @@ def module_of(rel: str) -> str:
     return parts[0] if len(parts) > 1 else "root"
 
 
+def read_rules(path: str) -> list[tuple[str, re.Pattern]]:
+    rules = []
+    for n, raw in enumerate(pathlib.Path(path).read_text(encoding="utf-8").splitlines(), 1):
+        if not raw.strip() or raw.lstrip().startswith("#"):
+            continue
+        name, sep, pattern = raw.partition("\t")
+        if not sep or not name.strip() or not pattern:
+            raise SystemExit(f"{path}:{n}: expected NAME<TAB>REGEX")
+        rules.append((name.strip(), re.compile(pattern, re.I)))
+    return rules
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parents[2]))
@@ -97,7 +114,9 @@ def main(argv=None) -> int:
     ap.add_argument("--exclude", nargs="*", default=[])
     ap.add_argument("--csv")
     ap.add_argument("--strict", action="store_true")
+    ap.add_argument("--extra-rules")
     args = ap.parse_args(argv)
+    rules = RULES + (read_rules(args.extra_rules) if args.extra_rules else [])
     root = pathlib.Path(args.root)
     if args.paths:
         files = []
@@ -119,7 +138,7 @@ def main(argv=None) -> int:
         text = f.read_text(encoding="utf-8", errors="replace")
         for n, line in comments(text):
             lines_total += 1
-            for rule, rx in RULES:
+            for rule, rx in rules:
                 if rx.search(line):
                     findings.append((rel, n, rule, line[:120]))
             if is_spanish(line):
