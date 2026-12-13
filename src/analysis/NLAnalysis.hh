@@ -11,6 +11,7 @@
 #include <vector>
 #include <petscsnes.h>
 
+#include "../petsc/ElementMatrix.hh"
 #include "../model/Model.hh"
 #include "../petsc/PetscRaii.hh"
 #include "../petsc/check.hh"
@@ -767,10 +768,7 @@ private:
 
             for (std::size_t e = 0; e < num_elems; ++e) {
                 const auto& dofs = model->elements()[e].get_dof_indices();
-                const auto n = static_cast<PetscInt>(dofs.size());
-                FALL_N_PETSC_CHECK(MatSetValuesLocal(
-                    J_mat, n, dofs.data(), n, dofs.data(),
-                    elem_K[e].data(), ADD_VALUES));
+                FALL_N_PETSC_CHECK(petsc::add_matrix(J_mat, dofs, elem_K[e]));
             }
         } else {
             for (auto& element : model->elements()) {

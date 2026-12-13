@@ -12,6 +12,8 @@
 #include <Eigen/Dense>
 #include <petsc.h>
 
+#include "../petsc/ElementMatrix.hh"
+#include "../petsc/check.hh"
 #include "FiniteElementConcept.hh"
 #include "element_geometry/ElementGeometry.hh"
 
@@ -340,15 +342,7 @@ public:
                    (state.B.transpose() * state.B);
         }
 
-        const auto n = static_cast<PetscInt>(total_dofs_);
-        MatSetValuesLocal(
-            K,
-            n,
-            dof_indices_.data(),
-            n,
-            dof_indices_.data(),
-            K_e.data(),
-            ADD_VALUES);
+        FALL_N_PETSC_CHECK(petsc::add_matrix(K, dof_indices_, K_e));
     }
 
     void compute_internal_forces(Vec u_local, Vec f_local)
@@ -413,15 +407,7 @@ public:
         }
 
         ensure_dof_cache();
-        const auto n = static_cast<PetscInt>(total_dofs_);
-        MatSetValuesLocal(
-            K,
-            n,
-            dof_indices_.data(),
-            n,
-            dof_indices_.data(),
-            K_e.data(),
-            ADD_VALUES);
+        FALL_N_PETSC_CHECK(petsc::add_matrix(K, dof_indices_, K_e));
     }
 
     [[nodiscard]] Eigen::MatrixXd
@@ -545,15 +531,7 @@ public:
             }
         }
 
-        const auto n = static_cast<PetscInt>(total_dofs_);
-        MatSetValuesLocal(
-            M,
-            n,
-            dof_indices_.data(),
-            n,
-            dof_indices_.data(),
-            M_e.data(),
-            ADD_VALUES);
+        FALL_N_PETSC_CHECK(petsc::add_matrix(M, dof_indices_, M_e));
     }
 };
 

@@ -45,6 +45,8 @@
 #include <Eigen/Dense>
 #include <petsc.h>
 
+#include "../petsc/ElementMatrix.hh"
+#include "../petsc/check.hh"
 #include "element_geometry/ElementGeometry.hh"
 #include "section/MaterialSection.hh"
 #include "section/NodeSection.hh"
@@ -469,9 +471,7 @@ public:
     void inject_K(Mat& model_K) {
         ensure_dof_cache();
         auto K_e = K();
-        const auto n = static_cast<PetscInt>(dof_indices_.size());
-        MatSetValuesLocal(model_K, n, dof_indices_.data(),
-                          n, dof_indices_.data(), K_e.data(), ADD_VALUES);
+        FALL_N_PETSC_CHECK(petsc::add_matrix(model_K, dof_indices_, K_e));
     }
 
     // ── Standalone-vector interface (for DynamicAnalysis parallel assembly) ──
@@ -666,9 +666,7 @@ public:
         }
 
         ensure_dof_cache();
-        const auto n = static_cast<PetscInt>(dof_indices_.size());
-        MatSetValuesLocal(J_mat, n, dof_indices_.data(),
-                          n, dof_indices_.data(), K_glob.data(), ADD_VALUES);
+        FALL_N_PETSC_CHECK(petsc::add_matrix(J_mat, dof_indices_, K_glob));
     }
 
     void commit_material_state(Vec u_local) {
@@ -762,9 +760,7 @@ public:
         ensure_dof_cache();
         auto M_e = compute_consistent_mass_matrix();
         if (M_e.isZero()) return;
-        const auto n = static_cast<PetscInt>(dof_indices_.size());
-        MatSetValuesLocal(M, n, dof_indices_.data(),
-                          n, dof_indices_.data(), M_e.data(), ADD_VALUES);
+        FALL_N_PETSC_CHECK(petsc::add_matrix(M, dof_indices_, M_e));
     }
 
     // ── Constructors ────────────────────────────────────────────────────

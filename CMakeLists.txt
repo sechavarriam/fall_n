@@ -742,6 +742,10 @@ fall_n_add_test(TARGET fall_n_fe2_consistency_test
     NAME fe2_consistency  SOURCE tests/test_fe2_consistency.cpp
     LIBS FULL  LABEL integration  DOCTEST)
 
+fall_n_add_test(TARGET fall_n_petsc_element_matrix_test
+    NAME petsc_element_matrix  SOURCE tests/test_petsc_element_matrix.cpp
+    LIBS FULL  LABEL unit  DOCTEST)
+
 fall_n_add_test(TARGET fall_n_gauss_exactness_test
     NAME gauss_exactness  SOURCE tests/test_gauss_exactness.cpp
     LIBS EIGEN  LABEL unit  DOCTEST)

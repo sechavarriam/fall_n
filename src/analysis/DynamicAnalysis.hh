@@ -84,6 +84,7 @@
 
 #include <petscts.h>
 
+#include "../petsc/ElementMatrix.hh"
 #include "../model/Model.hh"
 #include "../model/BoundaryCondition.hh"
 #include "../petsc/PetscRaii.hh"
@@ -428,9 +429,7 @@ private:
         // Phase 3: Inject into PETSc Mat (sequential)
         for (std::size_t e = 0; e < num_elems; ++e) {
             const auto& dofs = model->elements()[e].get_dof_indices();
-            const auto n = static_cast<PetscInt>(dofs.size());
-            FALL_N_PETSC_CHECK(MatSetValuesLocal(J_mat, n, dofs.data(), n, dofs.data(),
-                              elem_K[e].data(), ADD_VALUES));
+            FALL_N_PETSC_CHECK(petsc::add_matrix(J_mat, dofs, elem_K[e]));
         }
 
         FALL_N_PETSC_CHECK(MatAssemblyBegin(J_mat, MAT_FINAL_ASSEMBLY));
