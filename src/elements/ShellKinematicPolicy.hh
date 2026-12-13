@@ -102,17 +102,6 @@ struct SmallRotation {
     {
         return T * u_global;
     }
-
-    /// Geometric stiffness — none.
-    template <int TotalDofs>
-    static Eigen::Matrix<double, TotalDofs, TotalDofs> geometric_stiffness(
-        [[maybe_unused]] const Eigen::VectorXd& f_local,
-        [[maybe_unused]] const Eigen::Matrix<double, TotalDofs, TotalDofs>& T,
-        [[maybe_unused]] ElementGeometry<3>* geometry,
-        [[maybe_unused]] const Eigen::Matrix3d& R)
-    {
-        return Eigen::Matrix<double, TotalDofs, TotalDofs>::Zero();
-    }
 };
 
 static_assert(ShellKinematicPolicyConcept<SmallRotation>);
