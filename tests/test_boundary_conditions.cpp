@@ -17,7 +17,9 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <initializer_list>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -617,8 +619,8 @@ TEST_CASE("LinearAnalysis reproduces a linear field prescribed on the whole boun
     REQUIRE(interior.size() == 45);
     M.setup();
 
-    // No PETSc option is set in this file, so the solver runs with its defaults. The
-    // bound below needs a direct solve: an iterative solve stopped at a relative
+    // No other test leaves a PETSc option set, so the solver runs with its defaults.
+    // The bound below needs a direct solve: an iterative solve stopped at a relative
     // residual of 1e-5 does not meet it.
     fall_n::LinearAnalysis<ThreeDimensionalMaterial> solver{&M};
     solver.solve();
@@ -649,6 +651,88 @@ TEST_CASE("LinearAnalysis reproduces a linear field prescribed on the whole boun
 // =============================================================================
 //  ModelState capture
 // =============================================================================
+
+// =============================================================================
+//  A failed linear solve and a repeated solve
+// =============================================================================
+
+namespace {
+
+// Sets PETSc options for the lifetime of the object and clears them after, so
+// the solvers of other test cases keep their defaults.
+struct ScopedPetscOptions {
+    std::vector<std::string> names;
+    ScopedPetscOptions(std::initializer_list<std::pair<const char*, const char*>> options) {
+        for (const auto& [name, value] : options) {
+            PetscOptionsSetValue(nullptr, name, value);
+            names.emplace_back(name);
+        }
+    }
+    ~ScopedPetscOptions() {
+        for (const auto& name : names) PetscOptionsClearValue(nullptr, name.c_str());
+    }
+    ScopedPetscOptions(const ScopedPetscOptions&) = delete;
+    ScopedPetscOptions& operator=(const ScopedPetscOptions&) = delete;
+};
+
+double state_norm(BeamModel& M) {
+    PetscReal norm = 0.0;
+    VecNorm(M.state_vector(), NORM_INFINITY, &norm);
+    return static_cast<double>(norm);
+}
+
+} // namespace
+
+TEST_CASE("LinearAnalysis leaves the model untouched when the linear solve fails") {
+    auto [D, grid] = fall_n::make_prismatic_domain(fall_n::PrismaticSpec{
+        .width = 1.0, .height = 0.8, .length = 1.2, .nx = 2, .ny = 2, .nz = 4});
+    ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+    Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
+    BeamModel M{D, mat};
+    M.constrain_where(fn::PlaneSelector<3>{2, 0.0});
+    M.setup();
+    const auto tip = static_cast<std::size_t>(
+        grid.node_id(grid.nodes_x() - 1, grid.nodes_y() - 1, grid.nodes_z() - 1));
+    M.apply_node_force(tip, 0.0, 0.01, -0.01);
+    REQUIRE(state_norm(M) == 0.0);
+
+    {
+        // One unpreconditioned CG iteration cannot reach the default tolerance.
+        const ScopedPetscOptions capped{{"-ksp_type", "cg"}, {"-pc_type", "none"},
+                                        {"-ksp_max_it", "1"}};
+        fall_n::LinearAnalysis<ThreeDimensionalMaterial> solver{&M};
+        CHECK_FALSE(solver.solve());
+        CHECK(solver.converged_reason() == KSP_DIVERGED_ITS);
+    }
+    // The partial iterate is not committed.
+    CHECK(state_norm(M) == 0.0);
+
+    fall_n::LinearAnalysis<ThreeDimensionalMaterial> solver{&M};
+    CHECK(solver.solve());
+    CHECK(solver.converged_reason() > 0);
+    CHECK(state_norm(M) > 0.0);
+}
+
+TEST_CASE("LinearAnalysis gives the same field when solved twice") {
+    auto [D, grid] = fall_n::make_prismatic_domain(fall_n::PrismaticSpec{
+        .width = 1.0, .height = 0.8, .length = 1.2, .nx = 2, .ny = 2, .nz = 4});
+    ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+    Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
+    BeamModel M{D, mat};
+    M.constrain_where(fn::PlaneSelector<3>{2, 0.0});
+    M.setup();
+    const auto tip = static_cast<std::size_t>(
+        grid.node_id(grid.nodes_x() - 1, grid.nodes_y() - 1, grid.nodes_z() - 1));
+    M.apply_node_force(tip, 0.0, 0.01, -0.01);
+
+    fall_n::LinearAnalysis<ThreeDimensionalMaterial> solver{&M};
+    REQUIRE(solver.solve());
+    const double first = state_norm(M);
+    // The second solve rebuilds K, U and F after releasing those of the first.
+    REQUIRE(solver.solve());
+    CHECK(state_norm(M) == doctest::Approx(first).epsilon(1e-12));
+    CHECK(first > 0.0);
+}
 
 TEST_CASE("ModelState capture after a linear solve") {
     Domain<DIM> D;

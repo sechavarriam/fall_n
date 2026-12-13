@@ -30,7 +30,8 @@
 //
 //  Linear solver. The KSP starts from the direct LU of the canonical
 //  nonlinear solve profile; the PETSc options database (-ksp_type, -pc_type,
-//  tolerances) still overrides it.
+//  tolerances) still overrides it. solve() returns false when the KSP
+//  reports divergence, and then leaves the model state as it was.
 //
 //  Template parameters mirror NonlinearAnalysis for consistency:
 //    - MaterialPolicy   : material model (dim, StrainT, StressT)
@@ -57,6 +58,8 @@ class LinearAnalysis
     petsc::OwnedMat K{};
     petsc::OwnedVec U{}, F{};
 
+    KSPConvergedReason reason_{KSP_CONVERGED_ITERATING};
+
     AnalysisTimer timer_;
 
 public:
@@ -75,7 +78,14 @@ public:
 
     auto get_model() const { return model_; }
 
+    /// KSP reason of the last solve; KSP_CONVERGED_ITERATING before the first.
+    [[nodiscard]] KSPConvergedReason converged_reason() const noexcept { return reason_; }
+
+    // Each solve builds its system afresh; reset() releases the objects of
+    // the previous solve before PETSc writes the new handles.
     void setup_vector_sizes(){
+        U.reset();
+        F.reset();
         FALL_N_PETSC_CHECK(DMCreateGlobalVector(model_->get_plex(), U.ptr()));
         FALL_N_PETSC_CHECK(VecDuplicate(U.get(), F.ptr()));
         FALL_N_PETSC_CHECK(VecSet(U.get(), 0.0));
@@ -83,6 +93,7 @@ public:
     }
 
     void setup_matrix_sizes(){
+        K.reset();
         FALL_N_PETSC_CHECK(DMCreateMatrix(model_->get_plex(), K.ptr()));
         FALL_N_PETSC_CHECK(MatSetOption(K.get(), MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
         FALL_N_PETSC_CHECK(MatZeroEntries(K.get()));
@@ -146,7 +157,10 @@ public:
         VecAXPY        (model_->state_vector(), 1.0, model_->imposed_solution());
     }
 
-    void solve(){
+    /// Assembles and solves K u = f. Returns true and commits the model state
+    /// when the KSP converges; returns false and leaves the state untouched
+    /// otherwise (see converged_reason()).
+    bool solve(){
         timer_.start("setup");
         setup_vector_sizes();
         setup_matrix_sizes();
@@ -162,12 +176,15 @@ public:
         timer_.start("solve");
         FALL_N_PETSC_CHECK(KSPSetOperators(solver_.get(), K.get(), K.get()));
         FALL_N_PETSC_CHECK(KSPSolve(solver_.get(), F.get(), U.get()));
+        FALL_N_PETSC_CHECK(KSPGetConvergedReason(solver_.get(), &reason_));
         timer_.stop("solve");
+        if (reason_ < 0) return false;
 
         timer_.start("commit");
         commit_model_state();
         model_->update_elements_state();
         timer_.stop("commit");
+        return true;
     }
 
     explicit LinearAnalysis(ModelT* model) : model_{model} {
