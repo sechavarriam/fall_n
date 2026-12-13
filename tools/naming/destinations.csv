@@ -193,7 +193,7 @@ model/NodeSelector.hh,bc/Selector.hh,bc,public
 model/PrismaticDomainBuilder.hh,mesh/box.hh,mesh,public
 model/StructuralModelBuilder.hh,elem/FrameBuilder.hh,elem,public
 numerics/Interpolation/GenericInterpolant.hh,-,-,delete
-numerics/Interpolation/LagrangeInterpolation.hh,math/LagrangeBasis.hh,math,public
+numerics/Interpolation/LagrangeInterpolation.hh,geom/LagrangeBasis.hh,geom,public
 numerics/SparseSchurComplement.hh,math/SchurWorkspace.hh,math,public
 numerics/StaticCondensation.hh,math/condense.hh,math,public
 numerics/numerical_integration/BeamAxisQuadrature.hh,gauss/Family.hh,gauss,public
@@ -215,12 +215,12 @@ numerics/numerical_integration/SimplexQuadrature.hh,gauss/detail/simplex.hh,gaus
 numerics/numerical_integration/StroudConicalProduct.hh,gauss/ConicalProduct.hh,gauss,public
 petsc/KspCompatibility.hh,petsc/ksp.hh,petsc,public
 petsc/OwnedHandle.hh,petsc/OwnedHandle.hh,petsc,public
-petsc/OwnedKSP.hh,-,petsc,merge
-petsc/OwnedMat.hh,-,petsc,merge
-petsc/OwnedSNES.hh,-,petsc,merge
-petsc/OwnedSection.hh,-,petsc,merge
-petsc/OwnedTS.hh,-,petsc,merge
-petsc/OwnedVec.hh,-,petsc,merge
+petsc/OwnedKSP.hh,petsc/OwnedHandle.hh,petsc,merge
+petsc/OwnedMat.hh,petsc/OwnedHandle.hh,petsc,merge
+petsc/OwnedSNES.hh,petsc/OwnedHandle.hh,petsc,merge
+petsc/OwnedSection.hh,petsc/OwnedHandle.hh,petsc,merge
+petsc/OwnedTS.hh,petsc/OwnedHandle.hh,petsc,merge
+petsc/OwnedVec.hh,petsc/OwnedHandle.hh,petsc,merge
 petsc/PetscRaii.hh,-,-,delete
 petsc/check.hh,petsc/check.hh,petsc,public
 post-processing/StateQuery.hh,io/query.hh,io,public
