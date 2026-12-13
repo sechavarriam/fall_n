@@ -1,9 +1,11 @@
 // Tests for AffineSectionSubscaleModel: the requested effective operator, checkpoint
-// restore, and its use as the local model of a multiscale analysis.
+// restore, its use as the local model of a multiscale analysis, and the parallel executor:
+// on thread-safe local models OpenMPExecutor gives the serial coupled steps bit for bit.
 
 #include <array>
 #include <cmath>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include <Eigen/Dense>
@@ -327,4 +329,81 @@ TEST_CASE("multiscale analysis runs with the affine operator subscale model")
         expected_forces));
     // the affine subscale model goes through the standard FE2 lifecycle
     CHECK(analysis.model().local_models()[0].end_of_step_calls() == 1);
+}
+
+// OpenMPExecutor runs the local models of a coupled step concurrently. It accepts only local
+// models declared thread safe (thread_safe_local), which the affine model is. Eight sites
+// with distinct full tangents, three lagged-feedback steps: the injected forces and tangents
+// with four threads equal the serial ones bit for bit, so the parallel dispatch changes
+// neither the arithmetic of a site nor which site a response lands on.
+TEST_CASE("OpenMP executor reproduces the serial coupled steps on thread-safe local models")
+{
+    static_assert(thread_safe_local<AffineSectionSubscaleModel>);
+    constexpr std::size_t num_sites = 8;
+    constexpr int num_steps = 3;
+    const Eigen::Matrix<double, 6, 6> macro_tangent =
+        (Eigen::Vector<double, 6>() << 100.0, 90.0, 80.0, 70.0, 60.0, 50.0)
+            .finished()
+            .asDiagonal();
+    const auto bias =
+        (Eigen::Vector<double, 6>() << 0.5, -0.4, 0.3, -0.2, 0.1, 0.05)
+            .finished();
+    const auto local_tangent = [](std::size_t s) {
+        Eigen::Matrix<double, 6, 6> T;
+        for (int i = 0; i < 6; ++i)
+            for (int j = 0; j < 6; ++j)
+                T(i, j) = (i == j ? 50.0 + 7.0 * static_cast<double>(s) + i : 0.0)
+                          + 0.1 * static_cast<double>(s + 1) / (1.0 + i + j);
+        return T;
+    };
+
+    const auto run = [&]<typename Executor>(Executor executor) {
+        using ModelT = MultiscaleModel<AffineBridge, AffineSectionSubscaleModel>;
+        using AnalysisT = MultiscaleAnalysis<HarnessSolver, AffineBridge,
+                                             AffineSectionSubscaleModel, Executor>;
+        HarnessSolver solver;
+        ModelT model{AffineBridge{&solver, macro_tangent, bias, num_sites}};
+        for (std::size_t s = 0; s < num_sites; ++s) {
+            model.register_local_model(
+                CouplingSite{.macro_element_id = 0, .section_gp = s,
+                             .xi = -1.0 + 2.0 * static_cast<double>(s) / (num_sites - 1)},
+                AffineSectionSubscaleModel{0, local_tangent(s), bias});
+        }
+        AnalysisT analysis(
+            solver,
+            std::move(model),
+            std::make_unique<LaggedFeedbackCoupling>(),
+            std::make_unique<ForceAndTangentConvergence>(1.0e-12, 1.0e-12),
+            std::make_unique<NoRelaxation>(),
+            std::move(executor));
+        analysis.set_coupling_start_step(1);
+
+        std::vector<Eigen::Vector<double, 6>> forces;
+        std::vector<Eigen::Matrix<double, 6, 6>> tangents;
+        for (int step = 0; step < num_steps; ++step) {
+            REQUIRE(analysis.step());
+            for (std::size_t s = 0; s < num_sites; ++s) {
+                const auto& injected = analysis.model().macro_bridge().injected[s];
+                REQUIRE(injected.has_value());
+                forces.push_back(injected->forces);
+                tangents.push_back(injected->tangent);
+            }
+        }
+        return std::pair{forces, tangents};
+    };
+
+    const auto [serial_forces, serial_tangents] = run(SerialExecutor{});
+    const auto [parallel_forces, parallel_tangents] = run(OpenMPExecutor{4});
+    REQUIRE(serial_forces.size() == num_sites * num_steps);
+    REQUIRE(parallel_forces.size() == serial_forces.size());
+    std::size_t differ = 0;
+    for (std::size_t k = 0; k < serial_forces.size(); ++k) {
+        if (!(serial_forces[k] == parallel_forces[k]) ||
+            !(serial_tangents[k] == parallel_tangents[k]))
+            ++differ;
+    }
+    // every site and step: identical bits with 1 and 4 threads
+    CHECK(differ == 0);
+    // the sites are distinct, so a response landing on the wrong site would show
+    CHECK(!(serial_forces[0] == serial_forces[1]));
 }

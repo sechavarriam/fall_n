@@ -6,6 +6,7 @@
 #include <Eigen/Dense>
 
 #include "LocalModelAdapter.hh"
+#include "../analysis/MicroSolveExecutor.hh"
 
 namespace fall_n {
 
@@ -235,6 +236,11 @@ public:
         return end_of_step_calls_;
     }
 };
+
+// The affine model is plain Eigen arithmetic on its own members: it makes no PETSc call and
+// shares no state between instances, so OpenMPExecutor may run several of them at once.
+template <>
+inline constexpr bool thread_safe_local<AffineSectionSubscaleModel> = true;
 
 static_assert(
     RequestedSubscaleModel<
