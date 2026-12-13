@@ -46,6 +46,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -62,6 +63,14 @@ using namespace fall_n;
 //  Constants
 // =============================================================================
 namespace {
+
+[[nodiscard]] bool local_solve_trace_from_environment()
+{
+    // The library takes the trace as an evolver option; this program keeps
+    // the environment switch it was launched with.
+    const char* v = std::getenv("FALL_N_LOCAL_SOLVE_LOG");
+    return v != nullptr && v[0] == '1';
+}
 
 //  Capacidad lateral de referencia del miembro [MN], la meseta del modelo de
 //  fibras Timoshenko de la misma columna. Solo se usa para decidir si la
@@ -686,6 +695,7 @@ static int run_column_fe2(const CliOptions& opts)
     // ─────────────────────────────────────────────────────────────────────
     MultiscaleCoordinator coordinator;
     std::vector<NonlinearSubModelEvolver> nl_evolvers;
+    const bool local_solve_trace = local_solve_trace_from_environment();
 
     if (opts.coupling != CouplingChoice::MacroOnly) {
         auto extract_beam_kinematics =
@@ -786,6 +796,7 @@ static int run_column_fe2(const CliOptions& opts)
                 make_default_submodel_rebar_factory(STEEL_E, STEEL_FY, STEEL_B),
                 evol_dir, opts.vtk_stride);
             nl_evolvers.back().set_incremental_params(60, 8);
+            nl_evolvers.back().set_solve_trace(local_solve_trace);
             if (opts.local_adaptive_substeps) {
                 nl_evolvers.back().enable_adaptive_subsequent_steps(true);
                 nl_evolvers.back().set_adaptive_substepping_limits(

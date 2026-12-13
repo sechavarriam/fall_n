@@ -71,6 +71,14 @@ using namespace fall_n;
 // =============================================================================
 namespace {
 
+[[nodiscard]] bool local_solve_trace_from_environment()
+{
+    // The library takes the trace as an evolver option; this program keeps
+    // the environment switch it was launched with.
+    const char* v = std::getenv("FALL_N_LOCAL_SOLVE_LOG");
+    return v != nullptr && v[0] == '1';
+}
+
 [[nodiscard]] double csv_scalar_or_nan(bool available, double value)
 {
     return available ? value : std::numeric_limits<double>::quiet_NaN();
@@ -4919,7 +4927,9 @@ int main(int argc, char* argv[]) {
             return make_default_submodel_rebar_factory(
                 STEEL_E, STEEL_FY, STEEL_B);
           };
+          const bool local_solve_trace = local_solve_trace_from_environment();
           auto configure_and_store_evolver = [&](auto ev) {
+            ev.set_solve_trace(local_solve_trace);
             ev.set_vtk_output_profile(local_vtk_profile);
             ev.set_vtk_gauss_field_profile(local_vtk_gauss_field_profile);
             ev.set_vtk_placement_frame(local_vtk_placement_frame);

@@ -210,6 +210,7 @@ class BasicNonlinearSubModelEvolver {
     int          vtk_interval_;
     int          step_count_{0};
     bool         auto_commit_{true};
+    bool         trace_solves_{false};
 
     //  Crack history 
     std::vector<CrackRecord> latest_cracks_;
@@ -1179,6 +1180,7 @@ public:
         , vtk_interval_{o.vtk_interval_}
         , step_count_{o.step_count_}
         , auto_commit_{o.auto_commit_}
+        , trace_solves_{o.trace_solves_}
         , latest_cracks_{std::move(o.latest_cracks_)}
         , latest_crack_summary_{o.latest_crack_summary_}
         , last_attempted_crack_summary_{o.last_attempted_crack_summary_}
@@ -1277,6 +1279,7 @@ public:
             vtk_interval_ = o.vtk_interval_;
             step_count_    = o.step_count_;
             auto_commit_   = o.auto_commit_;
+            trace_solves_  = o.trace_solves_;
             latest_cracks_ = std::move(o.latest_cracks_);
             latest_crack_summary_ = o.latest_crack_summary_;
             last_attempted_crack_summary_ = o.last_attempted_crack_summary_;
@@ -1468,6 +1471,10 @@ public:
 
     void set_auto_commit(bool enabled) noexcept { auto_commit_ = enabled; }
     [[nodiscard]] bool auto_commit() const noexcept { return auto_commit_; }
+
+    /// Print one line per full-step local solve (residual norm, iterations,
+    /// SNES reason). Off by default; the trace changes no result.
+    void set_solve_trace(bool enabled) noexcept { trace_solves_ = enabled; }
 
     // ── Macro-guided interior kinematics (layers mode) ───────────────────
     /// Enable full plane-section Dirichlet planes at every element-layer
@@ -2428,22 +2435,13 @@ private:
         const PetscInt nits = engine_outcome.iterations;
         const PetscReal fnorm = engine_outcome.function_norm;
 
-        //  Opt-in audit trace of every full-step local solve (residual norm,
-        //  iterations, PETSc reason).  Enabled by FALL_N_LOCAL_SOLVE_LOG=1;
-        //  inert otherwise so production output is unchanged.
-        {
-            static const bool trace_local_solves = [] {
-                const char* v = std::getenv("FALL_N_LOCAL_SOLVE_LOG");
-                return v != nullptr && v[0] == '1';
-            }();
-            if (trace_local_solves) {
-                std::println(
-                    "  [local-solve] sub={} fnorm={:.3e} iters={} reason={}",
-                    sub_->parent_element_id,
-                    static_cast<double>(fnorm),
-                    static_cast<int>(nits),
-                    static_cast<int>(reason));
-            }
+        if (trace_solves_) {
+            std::println(
+                "  [local-solve] sub={} fnorm={:.3e} iters={} reason={}",
+                sub_->parent_element_id,
+                static_cast<double>(fnorm),
+                static_cast<int>(nits),
+                static_cast<int>(reason));
         }
 
         bool converged = (reason > 0);
