@@ -275,3 +275,10 @@ xfem/ShiftedHeavisideSolidElement.hh,xfem/Continuum.hh,xfem,public
 xfem/XFEMDofManager.hh,xfem/DofLayout.hh,xfem,public
 xfem/XFEMEnrichedApproximation.hh,-,-,delete
 xfem/XFEMEnrichment.hh,xfem/PlaneLevelSet.hh,xfem,public
+analysis/SectionTangentAlgebra.hh,fe2/tangent_floor.hh,fe2,public
+materials/local_problem/LocalNewtonAcceptance.hh,mat/detail/newton_acceptance.hh,mat,detail
+mesh/gmsh/ReadNumber.hh,mesh/msh/detail/read_number.hh,mesh,detail
+petsc/DMLocalVector.hh,petsc/DMLocalVector.hh,petsc,public
+petsc/ElementMatrix.hh,petsc/element_matrix.hh,petsc,public
+utils/DomainError.hh,util/DomainError.hh,util,public
+utils/parallel_for.hh,util/parallel_for.hh,util,public

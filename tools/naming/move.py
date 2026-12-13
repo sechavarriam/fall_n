@@ -10,6 +10,8 @@ include/fall_n/, its namespace and a status:
   delete, leaves, open
                    the file stays where it is (deleted by an interface change, leaving with
                    the campaign code, or not decided yet).
+A new path with braces (kin/beam/{Formulation,Corotational}.hh) is a split: the tool leaves
+the file in place and reports it, and the split is a hand-written commit of the batch.
 
 For the selected namespaces the tool
   1. moves every public or detail header and joins every merge group whose sources all
@@ -99,6 +101,9 @@ def plan_moves(rows, namespaces, files, root):
         if r["new_file"] in ("", "-"):
             raise SystemExit(f"destinations.csv: {r['current_file']} has status "
                              f"{r['status']} but no new path")
+        if "{" in r["new_file"]:
+            notes.append(f"split by hand (not moved): src/{r['current_file']} -> {r['new_file']}")
+            continue
         old = "src/" + r["current_file"]
         if old not in files:
             notes.append(f"missing (already gone?): {old}")
