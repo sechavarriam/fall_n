@@ -19,9 +19,8 @@
 //    2. VTKSnapshotObserver     — writes VTM + PVD time series
 //    3. NodeRecorder            — time-history at selected nodes/DOFs
 //    4. ElementRecorder         — per-element section resultants
-//    5. FiberRecorder           — per-fiber stress/strain time-histories
-//    6. EnergyRecorder          — kinetic / strain / external energy balance
-//    7. MaxResponseTracker      — tracks peak responses (envelope)
+//    5. EnergyRecorder          — kinetic / strain / external energy balance
+//    6. MaxResponseTracker      — tracks peak responses (envelope)
 //
 // =============================================================================
 
@@ -405,114 +404,7 @@ public:
 
 
 // ═════════════════════════════════════════════════════════════════════════════
-//  5. FiberRecorder
-// ═════════════════════════════════════════════════════════════════════════════
-//
-//  Records per-fiber stress/strain time-histories at specified elements
-//  and integration points.  Uses SectionConstitutiveSnapshot::fibers to
-//  access fiber data without coupling to concrete material types.
-//
-//  Data model:
-//    For each tracked (element, section_index) pair, at each recording step
-//    we store one FiberSnapshot containing all fibers at that section.
-
-template <typename ModelT>
-class FiberRecorder : public ObserverBase<ModelT> {
-public:
-    struct FiberSample {
-        double y, z, area;
-        double strain_xx;
-        double stress_xx;
-    };
-
-    struct FiberSnapshot {
-        std::vector<FiberSample> fibers;
-    };
-
-    struct Target {
-        std::size_t element_index;   // index into model.elements()
-        std::size_t section_index;   // integration point index
-    };
-
-private:
-    std::vector<Target>                         targets_;
-    std::vector<std::vector<FiberSnapshot>>     data_;    // data_[target][sample]
-    std::vector<double>                         times_;
-    int                                         interval_;
-
-public:
-    explicit FiberRecorder(std::vector<Target> targets, int interval = 1)
-        : targets_(std::move(targets))
-        , data_(targets_.size())
-        , interval_{interval}
-    {}
-
-    void on_analysis_start([[maybe_unused]] const ModelT& model) override {
-        std::println("  ── Observer: FiberRecorder ({} targets, every {} steps) ──",
-                     targets_.size(), interval_);
-    }
-
-    void on_step(const StepEvent& ev,
-                 const ModelT& model) override
-    {
-        if (ev.step % interval_ != 0) return;
-
-        times_.push_back(ev.time);
-
-        const auto& elements = model.elements();
-
-        for (std::size_t i = 0; i < targets_.size(); ++i) {
-            FiberSnapshot snap;
-            const auto& tgt = targets_[i];
-
-            if (tgt.element_index < elements.size()) {
-                const auto& elem = elements[tgt.element_index];
-                auto snapshots = elem.section_snapshots();
-
-                if (tgt.section_index < snapshots.size()) {
-                    const auto& fibers = snapshots[tgt.section_index].fibers;
-                    snap.fibers.reserve(fibers.size());
-                    for (const auto& f : fibers)
-                        snap.fibers.push_back({f.y, f.z, f.area, f.strain_xx, f.stress_xx});
-                }
-            }
-
-            data_[i].push_back(std::move(snap));
-        }
-    }
-
-    void on_analysis_end([[maybe_unused]] const ModelT& model) override {
-        std::println("  ── FiberRecorder: {} samples × {} targets ──",
-                     times_.size(), targets_.size());
-    }
-
-    [[nodiscard]] std::span<const double> time_axis() const noexcept { return times_; }
-    [[nodiscard]] std::span<const FiberSnapshot> history(std::size_t target) const { return data_.at(target); }
-    [[nodiscard]] const std::vector<Target>& targets() const noexcept { return targets_; }
-
-    void write_csv(const std::string& filename) const {
-        std::ofstream ofs(filename);
-        if (!ofs) return;
-
-        // Write one row per (time, target, fiber) triple
-        ofs << "time,target,fiber_idx,y,z,area,strain_xx,stress_xx\n";
-        for (std::size_t s = 0; s < times_.size(); ++s) {
-            for (std::size_t t = 0; t < targets_.size(); ++t) {
-                const auto& snap = data_[t][s];
-                for (std::size_t f = 0; f < snap.fibers.size(); ++f) {
-                    const auto& fb = snap.fibers[f];
-                    ofs << std::format("{:.8e},{},{},{:.6e},{:.6e},{:.6e},{:.8e},{:.8e}\n",
-                                       times_[s], t, f, fb.y, fb.z, fb.area,
-                                       fb.strain_xx, fb.stress_xx);
-                }
-            }
-        }
-    }
-};
-
-
-// ═════════════════════════════════════════════════════════════════════════════
-//  6. EnergyRecorder
+//  5. EnergyRecorder
 // ═════════════════════════════════════════════════════════════════════════════
 //
 //  Records kinetic energy  Ek = ½ v^T M v
@@ -592,7 +484,7 @@ public:
 
 
 // ═════════════════════════════════════════════════════════════════════════════
-//  7. MaxResponseTracker
+//  6. MaxResponseTracker
 // ═════════════════════════════════════════════════════════════════════════════
 //
 //  Tracks envelope (peak) response quantities across the analysis.
