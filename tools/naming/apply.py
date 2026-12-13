@@ -299,10 +299,22 @@ def spell(row: Row, site: Site) -> str:
     return row.new
 
 
-def resolve(rows: list[Row], site: Site):
-    """Pick the row a namespace-entity site refers to, or None when ambiguous."""
+FOREIGN = object()   # the site names another entity that shares the leaf
+
+
+def resolve(rows: list[Row], site: Site, homes=None):
+    """Pick the row a namespace-entity site refers to, None when ambiguous, or FOREIGN when
+    lookup finds a different entity with the same leaf first.
+
+    `homes` maps a leaf to the namespaces that declare an entity with it (members and
+    locals excluded). A namespace that declares the leaf without being the old or the new
+    namespace of a row holds a different entity: lookup that reaches it stops there.
+    """
     if site.member_access:
         return None
+    homes = (homes or {}).get(rows[0].old, set())
+    ours = {r.scope for r in rows} | {r.new_ns for r in rows}
+    foreign = homes - ours
     if site.qualifiers:
         quals = list(site.qualifiers)
         absolute = site.leading
@@ -312,6 +324,8 @@ def resolve(rows: list[Row], site: Site):
         chain = "::".join(quals)
         if absolute:
             cands = [r for r in rows if r.scope == chain]
+            if not cands and chain in foreign:
+                return FOREIGN
         else:
             parts = site.ns.split("::") if site.ns else []
             cands = []
@@ -320,6 +334,8 @@ def resolve(rows: list[Row], site: Site):
                 cands = [r for r in rows if r.scope == full]
                 if cands:
                     break
+                if full in foreign:
+                    return FOREIGN
             if not cands:
                 for u in site.usings:
                     cands = [r for r in rows if r.scope == u + "::" + chain]
@@ -333,6 +349,8 @@ def resolve(rows: list[Row], site: Site):
         cands = [r for r in rows if r.scope == scope]
         if len(cands) == 1:
             return cands[0]
+        if not cands and scope in foreign:
+            return FOREIGN                  # a local entity hides the row's entity here
     for u in site.usings:
         cands = [r for r in rows if r.scope == u]
         if len(cands) == 1:
@@ -407,6 +425,12 @@ def declared_names(files):
                 continue
             decl_names[name].add((kind, scope or ""))
     return decl_names
+
+
+def is_class_scope(target: str) -> bool:
+    """A target whose last segment is UpperCamel names a class, not a namespace."""
+    last = target.rsplit("::", 1)[-1]
+    return bool(last) and last[0].isupper()
 
 
 def related(scope: str, target: str) -> bool:
@@ -540,7 +564,7 @@ def counts(text: str):
 
 
 def rename_text(text: str, rel: str, rows: list[Row], forced=None, owners=None,
-                nested=None):
+                nested=None, homes=None):
     """Rename one file's text. Returns (new_text, per_row, ambiguous, errors).
 
     `owners` maps a member name to the classes that declare it (member_owners). With it, a
@@ -591,7 +615,9 @@ def rename_text(text: str, rel: str, rows: list[Row], forced=None, owners=None,
                     any(t.text in nested.get(c, ()) for c in site.classes))):
             continue                               # a type nested in a class, not the entity
         if ns_rows and not site.member_access:
-            row = resolve(ns_rows, site)
+            row = resolve(ns_rows, site, homes)
+            if row is FOREIGN:
+                continue
             if row:
                 if site.declares:
                     # a declaration keeps its leaf form; it must already sit in the
@@ -677,6 +703,12 @@ def main(argv=None) -> int:
     if not rows:
         print(f"no rows for batch {args.batch}")
         return 2
+    deferred = [r for r in rows if r.kind in NAMESPACE_KINDS and is_class_scope(r.new_ns)]
+    if deferred:
+        rows = [r for r in rows if r not in deferred]
+        print(f"  note    {len(deferred)} rows move into a class (interface steps of W13), "
+              f"left out: {', '.join(r.old for r in deferred[:8])}"
+              + (" ..." if len(deferred) > 8 else ""))
     unapproved = [r.id for r in rows if r.approved.lower() not in ("yes", "y", "1", "true")]
     if unapproved and args.write:
         print(f"refusing to write: {len(unapproved)} rows not approved ({unapproved[:5]} ...)")
@@ -700,6 +732,12 @@ def main(argv=None) -> int:
                 warnings.append(f"{old}: also an external member; only qualified and "
                                 f"in-class sites are renamed")
     decl_names = declared_names(files)
+    entity_kinds_all = {"type", "concept", "alias", "enum", "function", "namespace", "constant"}
+    homes = collections.defaultdict(set)
+    for name, decls in decl_names.items():
+        for kind, scope in decls:
+            if kind in entity_kinds_all:
+                homes[name].add("" if scope == "(global)" else scope)
     owners = member_owners(f.read_text(encoding="utf-8", errors="replace") for f in files)
     nested = nested_types(f.read_text(encoding="utf-8", errors="replace") for f in files)
     entity_kinds = {"type", "concept", "alias", "enum", "function", "namespace", "constant"}
@@ -735,7 +773,8 @@ def main(argv=None) -> int:
         rel = f.relative_to(root).as_posix()
         with open(f, encoding="utf-8", errors="replace", newline="") as fh:
             text = fh.read()
-        new_text, counts_f, amb, errs = rename_text(text, rel, rows, forced, owners, nested)
+        new_text, counts_f, amb, errs = rename_text(text, rel, rows, forced, owners, nested,
+                                                    homes)
         per_row.update(counts_f)
         ambiguous += amb
         post_errors += errs

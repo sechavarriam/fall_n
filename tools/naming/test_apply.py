@@ -55,6 +55,20 @@ inline Solver::Context make_inner() { return {}; }
 inline Context make_outer() { return {}; }
 }
 """,
+    "src/gmsh.hh": """#pragma once
+namespace gmsh {
+struct Node { int tag; };
+inline Node first_node() { return {}; }
+}
+""",
+    "src/node.hh": """#pragma once
+#include "gmsh.hh"
+namespace fall_n {
+struct Node { int id; };
+inline Node make_node() { return {}; }
+inline gmsh::Node read_node() { return {}; }
+}
+""",
     "tools/naming/renames.csv": """id,batch,kind,old,new,scope,docs,note,approved
 1,W,type,Tensor2,fall_n::math::Tensor2,,code,,yes
 2,I,type,Tensor2,fall_n::math::Tensor,fall_n::math,comments,,yes
@@ -62,6 +76,7 @@ inline Context make_outer() { return {}; }
 4,X,type,Model,fall_n::Tensor,fall_n,code,,yes
 5,I,member,count_items,num_items,class:Model,code,,yes
 6,I,type,Context,fall_n::Setup,fall_n,code,,yes
+7,I,type,Node,fall_n::Vertex,fall_n,code,,yes
 """,
 }
 EXPECT = {
@@ -83,6 +98,10 @@ EXPECT = {
         "src/Tensor.hh": ["struct Tensor { double v; };", "// Tensor is a symmetric",
                           "trace(const Tensor& t)"],
         # a type nested in a class keeps its name; the namespace entity is renamed
+        # a homonym in another namespace is a different entity
+        "src/gmsh.hh": ["struct Node { int tag; };", "inline Node first_node()"],
+        "src/node.hh": ["struct Vertex { int id; };", "inline Vertex make_node()",
+                        "inline gmsh::Node read_node()"],
         "src/nested.hh": ["struct Setup { int c; };", "struct Context { double x; };",
                           "    Context ctx;", "inline Solver::Context make_inner()",
                           "inline Setup make_outer()"],
