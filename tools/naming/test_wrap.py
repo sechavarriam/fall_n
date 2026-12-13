@@ -74,6 +74,13 @@ namespace detail { struct Helper { int h; }; }
 namespace inner { inline int flat() { return 0; } }
 }  // namespace continuum
 """,
+    # a run that goes outside the parent leaves the enclosing blocks and comes back
+    "src/continuum/Mixed.hh": """#pragma once
+namespace continuum { namespace strain {
+inline double green2(double f) { return f; }
+inline double hencky(double f) { return f; }
+}} // namespace continuum::strain
+""",
     # a function that moves into a class is an interface step, not a wrap
     "src/analysis/Profiles.hh": """#pragma once
 namespace fall_n {
@@ -95,6 +102,7 @@ inline int newton_profile() { return 1; }
 12,W,type,Helper,fall_n::kin::detail::Helper,continuum::detail,code,,yes
 13,W,function,flat,fall_n::kin::flat,continuum::inner,code,,yes
 14,W,function,newton_profile,fall_n::solve::Profile::newton,fall_n,code,,yes
+15,W,function,green2,fall_n::math::green2,continuum::strain,code,,yes
 """,
 }
 EXPECT = {
@@ -114,6 +122,20 @@ namespace detail { struct Helper { int h; }; }
 namespace fall_n {
 inline int newton_profile() { return 1; }
 }
+""",
+    "src/continuum/Mixed.hh": """#pragma once
+
+namespace fall_n::math {
+
+inline double green2(double f) { return f; }
+
+}  // namespace fall_n::math
+
+namespace continuum {
+namespace strain {
+
+inline double hencky(double f) { return f; }
+}} // namespace continuum::strain
 """,
     "src/petsc/Owned.hh": """#pragma once
 namespace fall_n::petsc {

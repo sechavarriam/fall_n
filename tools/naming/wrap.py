@@ -393,6 +393,8 @@ class Planner:
         self.after = {}            # id(Block) -> namespace path after the edits
         self.parent_override = {}  # id(Block) -> namespace path of the run that holds it
         self.edited = set()        # id(Block) whose opener or closer is already edited
+        self.split = set()         # id(Block) cut, dissolved or collapsed: no escape through it
+        self.reopen = {}           # id(Block) -> the name its opener carries after the edits
         self.edits = []
 
     def parent_now(self, b):
@@ -454,6 +456,7 @@ class Planner:
         if target == parent:                       # the block dissolves into its parent
             self.edits += [(b.open_start, b.open_end, ""), (c0, c1, "")]
             self.edited.add(id(b))
+            self.split.add(id(b))
             self.after[id(b)] = parent
             return
         rel_t = relative(target, parent)
@@ -462,6 +465,7 @@ class Planner:
             if c1 > c0 + 1:
                 self.edits.append((c0, c1, f"}}  // namespace {rel_t}"))
             self.edited.add(id(b))
+            self.reopen[id(b)] = rel_t
             self.after[id(b)] = target
             return
         # collapse a chain of wrappers that hold nothing but the next block
@@ -478,9 +482,27 @@ class Planner:
                 self.edits.append((b.close_start, t1, f"}}  // namespace {rel_t}"))
                 for x in chain:
                     self.edited.add(id(x))
+                    self.split.add(id(x))
                     self.after[id(x)] = target
                 return
-        self.errors.append(f"{rel}: {target} does not nest in '{parent}'")
+        # otherwise leave the enclosing blocks for the target and come back
+        self.cut(b, join(parent, own_name(b)), parent, pp_depth_at(text, b.open_start))
+
+    def escape(self, b, target, parent):
+        """Levels to close from inside `b` to reach a namespace in which `target` can be
+        opened, the opener relative to it, and the blocks closed (innermost first)."""
+        chain, x = [], b
+        while x is not None and x.open_start >= 0:
+            chain.append(x)
+            x = x.outer
+        for k in range(1, len(chain) + 1):
+            base = parent if k == 1 else self.parent_now(chain[k - 1])
+            r = relative(target, base)
+            if r is not None:
+                if any(id(c) in self.split for c in chain[1:k]):
+                    return None
+                return k, r, chain[:k]
+        return None
 
     def cut(self, b, cur, parent, open_depth):
         text, rel = self.text, self.rel
@@ -503,6 +525,11 @@ class Planner:
             for s in stmts:
                 if s.block is not None:
                     self.parent_override[id(s.block)] = t
+
+        self.split.add(id(b))
+        if b.open_start >= 0 and any(relative(t, parent) is None for t, _ in runs if t != cur):
+            self.cut_escaping(b, cur, parent, open_depth, runs)
+            return
 
         def opener(t):
             r = relative(t, parent)
@@ -537,6 +564,47 @@ class Planner:
                     self.errors.append(f"{rel}: a cut falls inside a preprocessor conditional")
                     return
                 self.edits.append((s1, s1, f"\n}}  // namespace {last_t}\n"))
+
+
+def _cut_escaping(self, b, cur, parent, open_depth, runs):
+    """Cut a block whose runs go to namespaces outside its parent: each run that moves
+    closes the enclosing blocks it must leave, opens its namespace, and reopens them."""
+    text, rel = self.text, self.rel
+    for t, stmts in runs:
+        if t == cur:
+            continue
+        esc = self.escape(b, t, parent)
+        if esc is None:
+            self.errors.append(f"{rel}: {t} cannot be reached from '{cur}'")
+            return
+        k, r, closed = esc
+        s0, s1 = stmts[0].start, stmts[-1].end
+        if pp_depth_at(text, s0) != open_depth or pp_depth_at(text, s1) != open_depth:
+            self.errors.append(f"{rel}: a cut falls inside a preprocessor conditional")
+            return
+        reopen = "".join(f"namespace {self.reopen.get(id(c), own_name(c))} {{\n"
+                         for c in reversed(closed))
+        self.edits.append((s0, s0, "}" * k + "\n\n" + f"namespace {r} {{\n\n"))
+        self.edits.append((s1, s1, f"\n}}  // namespace {r}\n\n" + reopen + "\n"))
+    self.edited.add(id(b))
+
+
+Planner.cut_escaping = _cut_escaping
+
+
+EMPTY_NAMESPACE = re.compile(r"namespace\s+[\w:]+\s*\{\s*\}[ \t]*(?://[^\n]*)?\n?")
+
+
+def drop_empty_namespaces(old_text, new_text):
+    """Remove the empty namespace blocks that the edits left behind (a run that moved out
+    of the start or the end of a block). Files that already had one are left alone."""
+    if EMPTY_NAMESPACE.search(old_text):
+        return new_text
+    while True:
+        out = EMPTY_NAMESPACE.sub("", new_text)
+        if out == new_text:
+            return out
+        new_text = out
 
 
 def apply_edits(text, edits):
@@ -600,7 +668,7 @@ def wrap_text(text, rel, rows, notes=None):
     if errors or not planner.edits:
         return text, [], errors
     try:
-        new_text = apply_edits(text, planner.edits)
+        new_text = drop_empty_namespaces(text, apply_edits(text, planner.edits))
     except ValueError as e:
         return text, [], [f"{rel}: {e}"]
     left = misplaced(text, new_text, rows)
