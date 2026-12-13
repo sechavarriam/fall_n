@@ -16,7 +16,7 @@
 //
 //  Jacobian:
 //
-//      J = ∂F/∂u + v·∂F/∂u̇ + a·∂F/∂ü = K_t(u) + v·C + a·M
+//      J = ∂F/∂u + v·∂F/∂u̇ + a·∂F/∂ü = K_T(u) + v·C + a·M
 //
 //  where v and a are shift parameters provided by PETSc.
 //
@@ -30,13 +30,13 @@
 //                          high-frequency dissipation via ρ∞ ∈ [0,1].
 //                          Use TSAlpha2SetRadius(ts, rho_inf) to control.
 //
-//      -ts_type newmark   : Newmark-β method (HHT variant available)
-//                          Classical choice:  β=1/4, γ=1/2 (trapezoidal)
-//                          or β=1/4, γ=1/2 with ρ∞ for numerical damping.
+//      With ρ∞ = 1 (the default) TSALPHA2 has α_m = α_f = γ = 1/2, β = 1/4: the
+//      trapezoidal rule (average-acceleration Newmark), second order, no dissipation.
+//      PETSc has no separate Newmark TS type.
 //
-//    EXPLICIT (with lumped mass):
-//      -ts_type euler     : Forward Euler (conditionally stable, Δt < Δt_cr)
-//      -ts_type rk        : Runge-Kutta (various orders)
+//    Only second-order TS types work: the analysis registers I2Function and
+//    I2Jacobian (M ü + C u̇ + f_int(u) = f_ext) and no RHS or first-order
+//    IFunction, so explicit types such as euler or rk stop with a PETSc error.
 //
 //    The default is alpha2 (generalized-α) with ρ∞ = 1.0 (no dissipation).
 //
@@ -160,9 +160,9 @@ private:
     using MonitorCallback = std::function<void(PetscInt step, double t, Vec u, Vec v)>;
     MonitorCallback monitor_callback_;
 
-    // Hooks internos (dependientes de u) para acoplamientos penalty barra-host y
-    // tapas, que en el cuasi-estatico se anaden via NLAnalysis::set_*_hook.  Sin
-    // esto la barra embebida queda DECOPLADA en el path dinamico.
+    // Displacement-dependent hooks for the penalty coupling of embedded bars to the
+    // host and of end caps (the quasi-static analysis adds them through
+    // NLAnalysis::set_*_hook). Without them an embedded bar is uncoupled in dynamics.
     using InternalResidualHook =
         std::function<void(Vec u_local, Vec residual_global, DM dm)>;
     using InternalJacobianHook =
@@ -334,8 +334,8 @@ private:
         FALL_N_PETSC_CHECK(VecSet(F, 0.0));
         FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, f_int_local, ADD_VALUES, F));
 
-        // ── 1b. F += fuerzas de acoplamiento penalty (barra-host, tapas) ──
-        //  Imprescindible: sin esto la barra embebida queda decoplada.
+        // ── 1b. F += penalty coupling forces (bar to host, end caps) ──
+        //  Required: without them an embedded bar is uncoupled.
         if (self->internal_residual_hook_) {
             self->internal_residual_hook_(u_local, F, dm);
             FALL_N_PETSC_CHECK(VecAssemblyBegin(F));
@@ -369,7 +369,7 @@ private:
 
 
     // =================================================================
-    //  I2Jacobian:  J = K_t(u) + v·C + a·M
+    //  I2Jacobian:  J = K_T(u) + v·C + a·M
     // =================================================================
 
     static PetscErrorCode I2Jacobian(
@@ -436,18 +436,18 @@ private:
         FALL_N_PETSC_CHECK(MatAssemblyBegin(J_mat, MAT_FINAL_ASSEMBLY));
         FALL_N_PETSC_CHECK(MatAssemblyEnd(J_mat, MAT_FINAL_ASSEMBLY));
 
-        // ── 2. J += a·M  y  J += v·C  (patron base, ANTES del acoplamiento) ──
-        //  SUBSET_NONZERO_PATTERN: tras la 1a iteracion el patron de J persiste
-        //  con los no-ceros barra-host del acoplamiento, de los que M/C son
-        //  subconjunto; SAME_NONZERO_PATTERN fallaria.
+        // ── 2. J += a·M and J += v·C (base pattern, before the coupling) ──
+        //  SUBSET_NONZERO_PATTERN: after the first iteration J keeps the bar-to-host
+        //  nonzeros of the coupling, of which the patterns of M and C are a subset;
+        //  SAME_NONZERO_PATTERN would fail.
         FALL_N_PETSC_CHECK(MatAXPY(J_mat, a, self->M_, SUBSET_NONZERO_PATTERN));
         if (self->C_) {
             FALL_N_PETSC_CHECK(MatAXPY(J_mat, v, self->C_, SUBSET_NONZERO_PATTERN));
         }
 
-        // ── 3. J += tangente del acoplamiento penalty (barra-host, tapas) ──
-        //  Se anade AL FINAL: introduce no-ceros barra-host fuera del patron de
-        //  M/C, de modo que hacerlo antes rompe los MatAXPY(SAME_NONZERO_PATTERN).
+        // ── 3. J += tangent of the penalty coupling (bar to host, end caps) ──
+        //  Added last: it brings bar-to-host nonzeros outside the patterns of M and C,
+        //  so adding it before step 2 would break the MatAXPY calls.
         if (self->internal_jacobian_hook_) {
             self->internal_jacobian_hook_(u_local, J_mat, dm);
             FALL_N_PETSC_CHECK(MatAssemblyBegin(J_mat, MAT_FINAL_ASSEMBLY));
@@ -760,12 +760,12 @@ public:
         monitor_callback_ = std::move(mc);
     }
 
-    /// Hook de residuo interno (u-dependiente): se suma al residuo global tras
-    /// f_int, para acoplamientos penalty barra-host / tapas.
+    /// Displacement-dependent residual hook, added to the global residual after
+    /// f_int (penalty coupling of embedded bars and end caps).
     void set_internal_residual_hook(InternalResidualHook h) {
         internal_residual_hook_ = std::move(h);
     }
-    /// Hook de jacobiano interno (u-dependiente): se suma a K_t antes de a*M+v*C.
+    /// Displacement-dependent Jacobian hook, added to J after K_T + a M + v C.
     void set_internal_jacobian_hook(InternalJacobianHook h) {
         internal_jacobian_hook_ = std::move(h);
     }
@@ -1041,8 +1041,9 @@ public:
         return dt;
     }
 
-    /// Change the integration method at runtime (e.g. TSALPHA2, TSNEWMARK,
-    /// TSEULER, TSRK).  The TS must be re-setup after changing the type.
+    /// Change the TS type at runtime. Only second-order types work (the analysis
+    /// registers I2Function and I2Jacobian), e.g. TSALPHA2. The TS must be set up
+    /// again after changing the type.
     void set_integration_method(TSType type) {
         FALL_N_PETSC_CHECK(TSSetType(ts_, type));
     }

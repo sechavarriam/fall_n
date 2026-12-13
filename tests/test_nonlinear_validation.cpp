@@ -355,9 +355,10 @@ TEST_CASE("total-Lagrangian Neo-Hookean matches small strain for a small load") 
 // =============================================================================
 //
 // The updated- and total-Lagrangian formulations are equivalent for any
-// hyperelastic material: both compute the same F, E, S and C in different
-// reference frames. UpdatedLagrangian::evaluate() delegates to
-// TotalLagrangian::evaluate(), so the solutions agree to machine precision.
+// hyperelastic material: for the same motion they assemble the same internal
+// force and tangent, the updated form from sigma with spatial gradients and the
+// total form from S with material gradients, so the solutions agree to machine
+// precision.
 // -----------------------------------------------------------------------------
 
 TEST_CASE("updated-Lagrangian SVK equals total-Lagrangian SVK") {

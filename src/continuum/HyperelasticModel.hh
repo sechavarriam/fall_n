@@ -89,7 +89,8 @@ concept HyperelasticModelConcept =
 //    ✓ Frame-indifferent (objective)
 //    ✓ Hyperelastic (path-independent, derives from W)
 //    ✓ Constant tangent in E, S variables
-//    ✗ NOT polyconvex — does not resist compression (W→−∞ as J→0)
+//    ✗ NOT polyconvex; W stays bounded as J → 0 (W(F = 0) = 9λ/8 + 3μ/4),
+//      so it does not resist total compression
 //    ✗ Should only be used for moderate strains
 //
 //  For small strains, SVK reduces identically to isotropic linear elasticity.
@@ -197,7 +198,8 @@ public:
 //  Properties:
 //    ✓ Frame-indifferent (objective)
 //    ✓ Hyperelastic (path-independent)
-//    ✓ Polyconvex for μ > 0, λ > 0
+//    ✓ Polyconvex where the volumetric term is convex: J < exp(1 + μ/λ)
+//      (about 5.3 at ν = 0.3), for μ > 0, λ > 0
 //    ✓ W → +∞ as J → 0⁺ (resists total compression)
 //    ✓ At E = 0 reduces to isotropic linear elasticity
 //

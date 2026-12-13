@@ -145,7 +145,7 @@ struct RCRectColumnSpec {
     // Section geometry
     double bx;              // width  along local y (m)
     double by;              // depth  along local z (m)
-    double cover;           // clear cover to stirrup centre (m)
+    double cover;           // face to longitudinal bar centre, also the core boundary (m)
     double bar_diameter;    // longitudinal bar diameter (m)
     double tie_spacing;     // transverse tie spacing (m)
 
@@ -168,11 +168,13 @@ struct RCRectColumnSpec {
 };
 
 /// Build a nonlinear fiber-section material for a rectangular RC column
-/// with 12 longitudinal bars (4 corner + 4 per long face).
+/// with 12 longitudinal bars.
 ///
-/// Layout: 4 cover patches + 1 confined core + 12 longitudinal bars.
-/// Bars are placed at the corners and at 2 intermediate locations along
-/// each long face (bx direction).
+/// Layout: 4 cover patches + 1 confined core + 12 longitudinal bars. Each
+/// face normal to z carries 5 bars, at y = -y_bar, -y_bar/3, 0, y_bar/3 and
+/// y_bar (uneven spacing); each face normal to y carries one more bar at
+/// z = 0. The concrete patches cover the full bx × by: the area displaced
+/// by the bars is not deducted.
 inline Material<TimoshenkoBeam3D>
 make_rc_rect_column_section(const RCRectColumnSpec& s) {
     const double Ec = concrete_initial_modulus(s.fpc);
@@ -212,12 +214,13 @@ make_rc_rect_column_section(const RCRectColumnSpec& s) {
 
     // 12-bar reinforcement pattern:
     //   4 corners
-    //   4 intermediate along top/bottom faces (bx direction)
+    //   faces normal to z: bars at y = ±y_bar/3 and at y = 0
+    //   faces normal to y: one bar at z = 0
     const double y_bar = y_edge - s.cover;
     const double z_bar = z_edge - s.cover;
     const double A_bar = bar_area(s.bar_diameter);
 
-    // Intermediate spacing: 2 bars per long face → at ±y_bar/3
+    // Intermediate bars of the faces normal to z, at ±y_bar/3
     const double y_mid1 = -y_bar / 3.0;
     const double y_mid2 =  y_bar / 3.0;
 
@@ -233,7 +236,7 @@ make_rc_rect_column_section(const RCRectColumnSpec& s) {
         {-y_bar, 0.0},
         // right face intermediates
         { y_bar, 0.0},
-        // short face (by) intermediates — centre of each short face
+        // faces normal to z: centre bar
         { 0.0, -z_bar}, { 0.0, z_bar}
     }};
 
@@ -258,7 +261,7 @@ struct RCBeamSpec {
     // Section geometry
     double b;               // width  (m)
     double h;               // height (m)
-    double cover;           // clear cover to stirrup centre (m)
+    double cover;           // face to longitudinal bar centre, also the core boundary (m)
     double bar_diameter;    // longitudinal bar diameter (m)
 
     // Concrete

@@ -174,6 +174,11 @@ struct RCSectionFiberLayoutRecord {
     RCSectionMaterialRole material_role;
 };
 
+/// Concrete patches of a rectangular RC section: four cover patches and the
+/// confined core, whose boundary lies `cover` inside each face (the same
+/// distance places the bar centres). The patches cover the full b × h: the
+/// area displaced by the bars is not deducted, so the elastic section is
+/// b h + n A_s rather than the textbook b h + (n − 1) A_s.
 [[nodiscard]] inline auto
 rc_column_patch_layout(const RCColumnSpec& s)
 {

@@ -588,11 +588,11 @@ static_assert(KinematicPolicyConcept<TotalLagrangian>);
 //
 //  ─── ContinuumElement integration ───
 //
-//    evaluate() / evaluate_from_gradients() return GPKinematics with
-//    Green-Lagrange E and B_NL (same as TotalLagrangian), so existing
-//    hyperelastic Material<> models work transparently.  The spatial
-//    pathway is available via assemble_spatial_from_gradients() for
-//    direct testing and future spatial constitutive models.
+//    evaluate() / evaluate_from_gradients() return GPKinematics with the
+//    Almansi strain e (engineering Voigt) and the spatial B built from
+//    grad_x. ContinuumElement has its own updated Lagrangian branch for the
+//    stress and the geometric stiffness; assemble_spatial_from_gradients()
+//    gives the same spatial operators for direct testing.
 //
 // -----------------------------------------------------------------------------
 
@@ -652,9 +652,9 @@ struct UpdatedLagrangian {
 
     // ── Geometric stiffness from ElementGeometry (ContinuumElement interface) ─
     //
-    //  Since evaluate() delegates to TL (reference-frame kinematics) the
-    //  geometric stiffness must also use reference gradients and S (2nd PK).
-    //  Delegates to TotalLagrangian::compute_geometric_stiffness.
+    //  Delegates to TotalLagrangian::compute_geometric_stiffness (reference
+    //  gradients and S). ContinuumElement does not call it for UpdatedLagrangian:
+    //  its own branch builds the spatial geometric stiffness from sigma.
     //
     template <std::size_t dim>
     static Eigen::MatrixXd compute_geometric_stiffness(
@@ -746,9 +746,8 @@ struct UpdatedLagrangian {
 
     // ── Evaluate from gradient data (ContinuumElement-compatible) ───────────
     //
-    //  Returns GPKinematics with Green-Lagrange E and B_NL, identical to
-    //  TotalLagrangian.  This ensures hyperelastic Material<> models work
-    //  transparently with ContinuumElement<..., UpdatedLagrangian>.
+    //  Returns GPKinematics with F, det F, the Almansi strain e (engineering
+    //  Voigt) and the spatial B from grad_x.
     //
     template <std::size_t dim>
     static GPKinematics<dim> evaluate_from_gradients(

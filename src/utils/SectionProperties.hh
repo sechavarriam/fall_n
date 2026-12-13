@@ -40,10 +40,11 @@ constexpr double isotropic_shear_modulus(double E, double nu) noexcept {
     return E / (2.0 * (1.0 + nu));
 }
 
-/// Simplified initial elastic modulus of concrete: Ec = 1000·f'c.
+/// Initial elastic modulus of concrete in the Kent–Park law: Ec = 1000·f'c,
+/// the initial slope 2·f'c/ε0 of the parabola with ε0 = 0.002 (f'c in MPa).
 ///
-/// This is a rough estimate used for shear/torsional stiffness in fiber
-/// sections, where fiber axial stiffness governs the flexural response.
+/// The elasticized fiber sections use it as the fiber modulus, and the
+/// fiber sections use it for the shear and torsional stiffness.
 constexpr double concrete_initial_modulus(double fpc) noexcept {
     return 1000.0 * fpc;
 }
