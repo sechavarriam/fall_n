@@ -394,6 +394,7 @@ class Planner:
         self.parent_override = {}  # id(Block) -> namespace path of the run that holds it
         self.edited = set()        # id(Block) whose opener or closer is already edited
         self.split = set()         # id(Block) cut, dissolved or collapsed: no escape through it
+        self.simple_cut = set()    # id(Block) cut into runs that each nest in its parent
         self.reopen = {}           # id(Block) -> the name its opener carries after the edits
         self.edits = []
 
@@ -499,10 +500,22 @@ class Planner:
             base = parent if k == 1 else self.parent_now(chain[k - 1])
             r = relative(target, base)
             if r is not None:
-                if any(id(c) in self.split for c in chain[1:k]):
+                if any(id(c) in self.split and id(c) not in self.simple_cut
+                       for c in chain[1:k]):
                     return None
                 return k, r, chain[:k]
         return None
+
+    def reopen_name(self, chain, i):
+        """The opener that reopens chain[i] after an escape: its own name, the name it was
+        rewritten to, or, for a block cut into runs, the run that holds chain[i - 1]."""
+        c = chain[i]
+        if i > 0 and id(c) in self.simple_cut:
+            run = self.parent_override.get(id(chain[i - 1]))
+            r = relative(run, self.parent_now(c)) if run is not None else None
+            if r:
+                return r
+        return self.reopen.get(id(c), own_name(c))
 
     def cut(self, b, cur, parent, open_depth):
         text, rel = self.text, self.rel
@@ -530,6 +543,8 @@ class Planner:
         if b.open_start >= 0 and any(relative(t, parent) is None for t, _ in runs if t != cur):
             self.cut_escaping(b, cur, parent, open_depth, runs)
             return
+
+        self.simple_cut.add(id(b))
 
         def opener(t):
             r = relative(t, parent)
@@ -582,8 +597,8 @@ def _cut_escaping(self, b, cur, parent, open_depth, runs):
         if pp_depth_at(text, s0) != open_depth or pp_depth_at(text, s1) != open_depth:
             self.errors.append(f"{rel}: a cut falls inside a preprocessor conditional")
             return
-        reopen = "".join(f"namespace {self.reopen.get(id(c), own_name(c))} {{\n"
-                         for c in reversed(closed))
+        reopen = "".join(f"namespace {self.reopen_name(closed, i)} {{\n"
+                         for i in reversed(range(len(closed))))
         self.edits.append((s0, s0, "}" * k + "\n\n" + f"namespace {r} {{\n\n"))
         self.edits.append((s1, s1, f"\n}}  // namespace {r}\n\n" + reopen + "\n"))
     self.edited.add(id(b))
@@ -634,17 +649,29 @@ def declaration_counts(text, rows):
 
 
 def misplaced(old_text, new_text, rows):
-    """Rows whose declarations did not all land in their new namespace."""
+    """Names whose declarations did not land where the rows send them.
+
+    For each name, every path that a row moves away from must be empty after the edit and
+    every target must hold what it held before plus what its rows moved in. Rows that go
+    into a class are interface steps and are left out.
+    """
     before, after = declaration_counts(old_text, rows), declaration_counts(new_text, rows)
-    bad = []
+    by_name = collections.defaultdict(list)
     for r in rows:
-        if r.kind not in NAMESPACE_KINDS or r.scope == r.new_ns:
-            continue
-        n_old = before[(r.old, r.scope)]
-        if after[(r.old, r.scope)] or after[(r.old, r.new_ns)] != n_old + before[(r.old, r.new_ns)]:
-            bad.append(f"{r.old}: {n_old} declarations in '{r.scope}', after the edit "
-                       f"{after[(r.old, r.scope)]} there and {after[(r.old, r.new_ns)]} in "
-                       f"'{r.new_ns}'")
+        if r.kind in NAMESPACE_KINDS and r.scope != r.new_ns and not is_class_scope(r.new_ns):
+            by_name[r.old].append(r)
+    bad = []
+    for name, rs in by_name.items():
+        sources = {r.scope for r in rs}
+        expect = collections.Counter()
+        for path in sources | {r.new_ns for r in rs}:
+            expect[path] = 0 if path in sources else before[(name, path)]
+        for r in rs:
+            expect[r.new_ns] += before[(name, r.scope)]
+        for path, n in expect.items():
+            if after[(name, path)] != n:
+                bad.append(f"{name}: expected {n} declarations in '{path}' after the edit, "
+                           f"found {after[(name, path)]}")
     return bad
 
 

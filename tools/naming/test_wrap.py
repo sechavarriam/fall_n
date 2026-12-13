@@ -81,6 +81,17 @@ inline double green2(double f) { return f; }
 inline double hencky(double f) { return f; }
 }} // namespace continuum::strain
 """,
+    # an escape through a parent that was itself cut into runs
+    "src/geometry/Cell.hh": """#pragma once
+namespace geometry::cell {
+struct Moves1 {};
+struct Stays1 {};
+namespace subentity_detail {
+struct Helper2 {};
+struct Stays2 {};
+}
+}  // namespace geometry::cell
+""",
     # a function that moves into a class is an interface step, not a wrap
     "src/analysis/Profiles.hh": """#pragma once
 namespace fall_n {
@@ -103,6 +114,8 @@ inline int newton_profile() { return 1; }
 13,W,function,flat,fall_n::kin::flat,continuum::inner,code,,yes
 14,W,function,newton_profile,fall_n::solve::Profile::newton,fall_n,code,,yes
 15,W,function,green2,fall_n::math::green2,continuum::strain,code,,yes
+16,W,type,Moves1,fall_n::geom::Moves1,geometry::cell,code,,yes
+17,W,type,Helper2,fall_n::geom::detail::Helper2,geometry::cell::subentity_detail,code,,yes
 """,
 }
 EXPECT = {
@@ -136,6 +149,29 @@ namespace strain {
 
 inline double hencky(double f) { return f; }
 }} // namespace continuum::strain
+""",
+    "src/geometry/Cell.hh": """#pragma once
+namespace fall_n::geom {
+struct Moves1 {};
+}  // namespace fall_n::geom
+
+namespace geometry::cell {
+
+struct Stays1 {};
+}
+
+namespace fall_n::geom::detail {
+
+struct Helper2 {};
+
+}  // namespace fall_n::geom::detail
+
+namespace geometry::cell {
+namespace subentity_detail {
+
+struct Stays2 {};
+}
+}  // namespace geometry::cell
 """,
     "src/petsc/Owned.hh": """#pragma once
 namespace fall_n::petsc {
