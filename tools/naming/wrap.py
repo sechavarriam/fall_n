@@ -201,7 +201,8 @@ def parse(text):
     toks = tokenize(text)
     pp = preprocessor_lines(text)
     code = [i for i, t in enumerate(toks)
-            if t.kind in ("id", "num", "op", "other") and t.line not in pp]
+            if t.kind in ("id", "num", "op", "other") and t.line not in pp
+            and t.text != "\ufeff"]                    # a byte order mark is no code
     texts = [toks[i].text for i in code]
     file_block = Block("", "")
     blocks = [file_block]

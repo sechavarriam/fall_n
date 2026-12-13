@@ -162,7 +162,7 @@ def preprocessor_lines(text: str) -> set[int]:
     """Line numbers of preprocessor directives, continuation lines included."""
     out, cont = set(), False
     for n, line in enumerate(text.split("\n"), start=1):
-        if cont or line.lstrip().startswith("#"):
+        if cont or line.lstrip().lstrip("\ufeff").startswith("#"):
             out.add(n)
             cont = line.rstrip("\r").endswith("\\")
         else:

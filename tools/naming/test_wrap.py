@@ -92,6 +92,8 @@ struct Stays2 {};
 }
 }  // namespace geometry::cell
 """,
+    # a byte order mark before the include guard is no code
+    "src/bom.hh": "\ufeff#ifndef BOM_HH\n#define BOM_HH\nnamespace fall_n {\nenum class Engine { a, b };\n}\n#endif\n",
     # a function that moves into a class is an interface step, not a wrap
     "src/analysis/Profiles.hh": """#pragma once
 namespace fall_n {
@@ -116,6 +118,7 @@ inline int newton_profile() { return 1; }
 15,W,function,green2,fall_n::math::green2,continuum::strain,code,,yes
 16,W,type,Moves1,fall_n::geom::Moves1,geometry::cell,code,,yes
 17,W,type,Helper2,fall_n::geom::detail::Helper2,geometry::cell::subentity_detail,code,,yes
+18,W,enum,Engine,fall_n::fe2::Engine,fall_n,code,,yes
 """,
 }
 EXPECT = {
@@ -173,6 +176,7 @@ struct Stays2 {};
 }
 }  // namespace geometry::cell
 """,
+    "src/bom.hh": "\ufeff#ifndef BOM_HH\n#define BOM_HH\nnamespace fall_n::fe2 {\nenum class Engine { a, b };\n}\n#endif\n",
     "src/petsc/Owned.hh": """#pragma once
 namespace fall_n::petsc {
 template <class T> class OwnedHandle { T h; };
