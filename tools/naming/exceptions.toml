@@ -43,3 +43,13 @@ kind = "field"
 rule = "CASE"
 path = "**/msh/detail/*.hh"
 reason = "Fields named as in the MSH 4.1 file format specification."
+
+[[exception]]
+name = "DMLocalVector"
+rule = "VOCAB"
+reason = "PETSc term: the ghosted local vector of a DM (DMGetLocalVector), not the fine-scale model of fe2."
+
+[[exception]]
+name = "parallel_for"
+rule = "PHRASE"
+reason = "Standard name of the parallel loop idiom (TBB, Kokkos, OpenMP)."

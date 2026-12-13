@@ -3850,9 +3850,10 @@ math-gauss:56,B2,function,pull_back,fall_n::math::second_piola,continuum::ops,co
 math-gauss:88,B2,function,mandel,fall_n::math::mandel_stress,continuum::stress,code,"sym(C S); exact only when C, S commute",yes
 mat-laws:97,B6b,type,FiberSectionState,fall_n::mat::SectionReport,,code,"state of FiberSection<Space>, already at namespace scope (N20)",yes
 cov:B1w:1,B1w,type,CmaEsResult,fall_n::optim::CmaEsResult,fall_n::algorithms,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+dec:B1:jacobi_symmetric_eigen,B1,function,jacobi_symmetric_eigen,fall_n::optim::detail::jacobi_eigenpairs,fall_n::optim::detail,code,author decision 2026-12-13: eigenpairs by Jacobi rotations; the rule reads eigen as the Eigen library,yes
 cov:B1w:2,B1w,function,jacobi_symmetric_eigen,fall_n::optim::detail::jacobi_symmetric_eigen,fall_n::algorithms::detail,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
-cov:B1w:3,B1w,function,rethrow_pending,fall_n::petsc::detail::rethrow_pending,petsc,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B1w:4,B1w,function,guard,fall_n::petsc::detail::guard,petsc,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B1w:3,B1w,function,rethrow_pending,fall_n::petsc::rethrow_pending,petsc,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B1w:4,B1w,function,guard,fall_n::petsc::guard,petsc,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 cov:B1w:5,B1w,function,pending_error,fall_n::petsc::detail::pending_error,petsc::detail,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 cov:B1w:6,B1w,function,keep_current_exception,fall_n::petsc::detail::keep_current_exception,petsc::detail,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 cov:B1w:7,B1w,function,assemble_operator,fall_n::petsc::detail::assemble_operator,petsc::detail,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
@@ -3862,6 +3863,7 @@ cov:B1w:10,B1w,type,ElementTimer,fall_n::util::ElementTimer,fall_n,code,[coverag
 cov:B1w:11,B1w,type,AnalysisStages,fall_n::util::AnalysisStages,fall_n::perf,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B1w:12,B1w,function,register_analysis_stages,fall_n::util::register_analysis_stages,fall_n::perf,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B1w:13,B1w,type,ScopedStage,fall_n::util::ScopedStage,fall_n::perf,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+dec:B1:md_index_2_list,B1,function,md_index_2_list,fall_n::util::flatten,fall_n::util,code,author decision 2026-12-13: inverse of util::unflatten (approved B1 row),yes
 cov:B1w:14,B1w,function,md_index_2_list,fall_n::util::md_index_2_list,utils,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
 cov:B1w:15,B1w,type,DMLocalVector,fall_n::petsc::DMLocalVector,petsc,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 cov:B1w:16,B1w,function,add_matrix,fall_n::petsc::add_matrix,petsc,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
@@ -3900,9 +3902,9 @@ cov:B2w:30,B2w,function,kirchhoff_from_cauchy,fall_n::math::kirchhoff_from_cauch
 cov:B2w:31,B2w,function,cauchy_from_kirchhoff,fall_n::math::cauchy_from_kirchhoff,continuum::ops,code,"[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete, status open",yes
 cov:B2w:32,B2w,type,SparseSchurResult,fall_n::math::SparseSchurResult,condensation,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
 cov:B2w:33,B2w,function,apply_condensed_operator,fall_n::math::apply_condensed_operator,condensation,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
-cov:B2w:34,B2w,function,labels,fall_n::gauss::detail::labels,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B2w:35,B2w,alias,BeamAxisQuadratureT,fall_n::gauss::detail::BeamAxisQuadratureT,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B2w:36,B2w,function,beam_axis_quadrature_family_name,fall_n::gauss::detail::beam_axis_quadrature_family_name,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
+cov:B2w:34,B2w,function,labels,fall_n::gauss::labels,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B2w:35,B2w,alias,BeamAxisQuadratureT,fall_n::gauss::BeamAxisQuadratureT,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B2w:36,B2w,function,beam_axis_quadrature_family_name,fall_n::gauss::beam_axis_quadrature_family_name,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
 cov:B2w:37,B2w,type,CellQuadrature,fall_n::gauss::detail::CellQuadrature,GaussLegendre,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 cov:B2w:38,B2w,constant,unsupported_gauss_legendre_order,fall_n::gauss::detail::unsupported_gauss_legendre_order,GaussLegendre,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
 cov:B2w:39,B2w,function,evaluation_points,fall_n::gauss::detail::evaluation_points,GaussLegendre,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
@@ -3919,8 +3921,8 @@ cov:B2w:49,B2w,function,evaluation_points,fall_n::gauss::evaluation_points,Gauss
 cov:B2w:50,B2w,constant,unsupported_gauss_radau_weight_order,fall_n::gauss::unsupported_gauss_radau_weight_order,GaussRadau,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
 cov:B2w:51,B2w,function,left_weights,fall_n::gauss::left_weights,GaussRadau,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 cov:B2w:52,B2w,function,weights,fall_n::gauss::weights,GaussRadau,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B2w:53,B2w,alias,defaultWeightContainer,fall_n::gauss::detail::defaultWeightContainer,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B2w:54,B2w,alias,defaultPointsContainer,fall_n::gauss::detail::defaultPointsContainer,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B2w:53,B2w,alias,defaultWeightContainer,fall_n::gauss::defaultWeightContainer,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B2w:54,B2w,alias,defaultPointsContainer,fall_n::gauss::defaultPointsContainer,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B2w:55,B2w,type,SimplexQuadratureRule,fall_n::gauss::detail::SimplexQuadratureRule,simplex_quadrature,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
 cov:B2w:56,B2w,function,make_simplex_rule_1d_1,fall_n::gauss::detail::make_simplex_rule_1d_1,simplex_quadrature,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
 cov:B2w:57,B2w,function,make_simplex_rule_1d_2,fall_n::gauss::detail::make_simplex_rule_1d_2,simplex_quadrature,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
@@ -3934,26 +3936,26 @@ cov:B2w:64,B2w,function,make_simplex_rule_3d_4,fall_n::gauss::detail::make_simpl
 cov:B2w:65,B2w,function,make_simplex_rule_3d_5,fall_n::gauss::detail::make_simplex_rule_3d_5,simplex_quadrature,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
 cov:B2w:66,B2w,function,gauss_jacobi_01,fall_n::gauss::gauss_jacobi_01,simplex_quadrature,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
 cov:B3w:1,B3w,concept,NodeT,fall_n::NodeT,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B3w:2,B3w,concept,private_Lagrange_check_,fall_n::mesh::detail::private_Lagrange_check_,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B3w:3,B3w,type,LagrangeConceptTester,fall_n::mesh::detail::LagrangeConceptTester,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B3w:4,B3w,alias,LagrangeElement1D,fall_n::mesh::detail::LagrangeElement1D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B3w:5,B3w,alias,LagrangeElement2D,fall_n::mesh::detail::LagrangeElement2D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B3w:6,B3w,alias,LagrangeElement3D,fall_n::mesh::detail::LagrangeElement3D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B3w:7,B3w,concept,private_Serendipity_check_,fall_n::mesh::detail::private_Serendipity_check_,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B3w:8,B3w,type,SerendipityConceptTester,fall_n::mesh::detail::SerendipityConceptTester,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B3w:9,B3w,alias,SerendipityElement1D,fall_n::mesh::detail::SerendipityElement1D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B3w:10,B3w,alias,SerendipityElement2D,fall_n::mesh::detail::SerendipityElement2D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B3w:11,B3w,alias,SerendipityElement3D,fall_n::mesh::detail::SerendipityElement3D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B3w:12,B3w,concept,private_Simplex_check_,fall_n::mesh::detail::private_Simplex_check_,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B3w:13,B3w,type,SimplexConceptTester,fall_n::mesh::detail::SimplexConceptTester,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B3w:14,B3w,alias,SimplexElement1D,fall_n::mesh::detail::SimplexElement1D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B3w:15,B3w,alias,SimplexElement2D,fall_n::mesh::detail::SimplexElement2D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B3w:16,B3w,alias,SimplexElement3D,fall_n::mesh::detail::SimplexElement3D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B3w:2,B3w,concept,private_Lagrange_check_,fall_n::mesh::private_Lagrange_check_,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B3w:3,B3w,type,LagrangeConceptTester,fall_n::mesh::LagrangeConceptTester,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B3w:4,B3w,alias,LagrangeElement1D,fall_n::mesh::LagrangeElement1D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B3w:5,B3w,alias,LagrangeElement2D,fall_n::mesh::LagrangeElement2D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B3w:6,B3w,alias,LagrangeElement3D,fall_n::mesh::LagrangeElement3D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B3w:7,B3w,concept,private_Serendipity_check_,fall_n::mesh::private_Serendipity_check_,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B3w:8,B3w,type,SerendipityConceptTester,fall_n::mesh::SerendipityConceptTester,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B3w:9,B3w,alias,SerendipityElement1D,fall_n::mesh::SerendipityElement1D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B3w:10,B3w,alias,SerendipityElement2D,fall_n::mesh::SerendipityElement2D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B3w:11,B3w,alias,SerendipityElement3D,fall_n::mesh::SerendipityElement3D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B3w:12,B3w,concept,private_Simplex_check_,fall_n::mesh::private_Simplex_check_,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B3w:13,B3w,type,SimplexConceptTester,fall_n::mesh::SimplexConceptTester,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B3w:14,B3w,alias,SimplexElement1D,fall_n::mesh::SimplexElement1D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B3w:15,B3w,alias,SimplexElement2D,fall_n::mesh::SimplexElement2D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B3w:16,B3w,alias,SimplexElement3D,fall_n::mesh::SimplexElement3D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
 cov:B3w:17,B3w,type,GenericSection,fall_n::geom::GenericSection,section,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
-cov:B3w:18,B3w,function,cell_nodes,fall_n::geom::detail::cell_nodes,geometry::cell,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B3w:19,B3w,function,are_equal,fall_n::geom::detail::are_equal,geometry::cell,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B3w:18,B3w,function,cell_nodes,fall_n::geom::cell_nodes,geometry::cell,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B3w:19,B3w,function,are_equal,fall_n::geom::are_equal,geometry::cell,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B3w:20,B3w,type,IntegrationPoint,fall_n::geom::IntegrationPoint,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
-cov:B3w:21,B3w,function,simplex_num_faces,fall_n::geom::detail::simplex_num_faces,geometry::simplex,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B3w:21,B3w,function,simplex_num_faces,fall_n::geom::simplex_num_faces,geometry::simplex,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B3w:22,B3w,constant,InPlane,fall_n::geom::InPlane,topology,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B3w:23,B3w,constant,InSpace,fall_n::geom::InSpace,topology,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B3w:24,B3w,type,Dimension,fall_n::geom::Dimension,topology,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
@@ -3992,7 +3994,7 @@ cov:B3w:56,B3w,type,LagrangeInterpolator_1D,fall_n::geom::LagrangeInterpolator_1
 cov:B3w:57,B3w,type,LagrangeBasis_ND,fall_n::geom::LagrangeBasis_ND,interpolation,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 cov:B3w:58,B3w,type,LagrangeInterpolator_ND,fall_n::geom::LagrangeInterpolator_ND,interpolation,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B3w:59,B3w,function,read_number,fall_n::mesh::msh::detail::read_number,gmsh::detail,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B4w:1,B4w,function,apply_traction,fall_n::bc::detail::apply_traction,surface_load,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
+cov:B4w:1,B4w,function,apply_traction,fall_n::bc::apply_traction,surface_load,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
 cov:B4w:2,B4w,alias,TimeFunction,fall_n::bc::TimeFunction,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
 cov:B4w:3,B4w,type,ElementInitialStress,fall_n::bc::ElementInitialStress,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B4w:4,B4w,function,constant,fall_n::bc::constant,time_fn,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
@@ -4177,7 +4179,7 @@ cov:B6aw:100,B6aw,function,ko_bathe_surface_multiplier,fall_n::mat::ko_bathe_sur
 cov:B6aw:101,B6aw,type,KoBathe3DOptions,fall_n::mat::KoBathe3DOptions,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 cov:B6aw:102,B6aw,constant,kKoBathe3DDefaultCrackAngleCos,fall_n::mat::kKoBathe3DDefaultCrackAngleCos,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 cov:B6aw:103,B6aw,function,kobathe3d_crack_angle_threshold_cos,fall_n::mat::kobathe3d_crack_angle_threshold_cos,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B6aw:104,B6aw,alias,J2_3D_Check_,fall_n::mat::detail::J2_3D_Check_,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:104,B6aw,alias,J2_3D_Check_,fall_n::mat::J2_3D_Check_,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B6aw:105,B6aw,type,ContinuumLocalIntegrationAlgorithm,fall_n::mat::ContinuumLocalIntegrationAlgorithm,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
 cov:B6aw:106,B6aw,function,residual_norm,fall_n::mat::detail::residual_norm,local_nonlinear_problem,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B6aw:107,B6aw,function,norm,fall_n::mat::detail::norm,local_nonlinear_problem,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
@@ -4189,14 +4191,14 @@ cov:B6aw:112,B6aw,alias,MindlinReissnerShellResultants,fall_n::mat::MindlinReiss
 cov:B6aw:113,B6aw,constant,local_newton_step_tolerance,fall_n::mat::local_newton_step_tolerance,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 cov:B6aw:114,B6aw,function,local_newton_stalled_at_precision,fall_n::mat::local_newton_stalled_at_precision,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 cov:B6aw:115,B6aw,function,throw_local_newton_failure,fall_n::mat::throw_local_newton_failure,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B7w:1,B7w,type,PenaltyDofTieEntry,fall_n::rc::detail::PenaltyDofTieEntry,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status open,yes
-cov:B7w:2,B7w,function,penalty_coupling_local_dof_index,fall_n::rc::detail::penalty_coupling_local_dof_index,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B7w:3,B7w,function,penalty_coupling_global_dof_index,fall_n::rc::detail::penalty_coupling_global_dof_index,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B7w:4,B7w,function,penalty_coupling_gap,fall_n::rc::detail::penalty_coupling_gap,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
-cov:B7w:5,B7w,function,penalty_dof_tie_gap,fall_n::rc::detail::penalty_dof_tie_gap,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status open,yes
-cov:B7w:6,B7w,function,add_penalty_dof_ties_to_global_residual,fall_n::rc::detail::add_penalty_dof_ties_to_global_residual,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status open,yes
-cov:B7w:7,B7w,function,add_penalty_dof_ties_to_jacobian,fall_n::rc::detail::add_penalty_dof_ties_to_jacobian,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status open,yes
-cov:B7w:8,B7w,type,PenaltyDofTie,fall_n::rc::detail::PenaltyDofTie,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status open,yes
+cov:B7w:1,B7w,type,PenaltyDofTieEntry,fall_n::rc::PenaltyDofTieEntry,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status open,yes
+cov:B7w:2,B7w,function,penalty_coupling_local_dof_index,fall_n::rc::penalty_coupling_local_dof_index,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B7w:3,B7w,function,penalty_coupling_global_dof_index,fall_n::rc::penalty_coupling_global_dof_index,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B7w:4,B7w,function,penalty_coupling_gap,fall_n::rc::penalty_coupling_gap,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
+cov:B7w:5,B7w,function,penalty_dof_tie_gap,fall_n::rc::penalty_dof_tie_gap,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status open,yes
+cov:B7w:6,B7w,function,add_penalty_dof_ties_to_global_residual,fall_n::rc::add_penalty_dof_ties_to_global_residual,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status open,yes
+cov:B7w:7,B7w,function,add_penalty_dof_ties_to_jacobian,fall_n::rc::add_penalty_dof_ties_to_jacobian,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status open,yes
+cov:B7w:8,B7w,type,PenaltyDofTie,fall_n::rc::PenaltyDofTie,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status open,yes
 cov:B7w:9,B7w,function,add_patch_fibers,fall_n::rc::add_patch_fibers,fall_n,code,"[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change, status merge",yes
 cov:B7w:10,B7w,function,add_rebar_fibers,fall_n::rc::add_rebar_fibers,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 cov:B7w:11,B7w,function,make_steel_fiber_material,fall_n::rc::make_steel_fiber_material,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
@@ -4297,10 +4299,10 @@ cov:B11w:27,B11w,function,make_code_array,fall_n::io::vtk::make_code_array,fall_
 cov:B11w:28,B11w,function,push_code,fall_n::io::vtk::push_code,fall_n::vtk,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 cov:B11w:29,B11w,function,add_legend,fall_n::io::vtk::add_legend,fall_n::vtk,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 cov:B11w:30,B11w,function,add_schema,fall_n::io::vtk::add_schema,fall_n::vtk,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B11w:31,B11w,function,to_string,fall_n::io::vtk::detail::to_string,fall_n::vtk,code,"[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete, status leaves, status merge, status open",yes
-cov:B11w:32,B11w,function,lumped_projection_weights_into,fall_n::io::vtk::detail::lumped_projection_weights_into,fall_n::vtk,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
-cov:B11w:33,B11w,function,fill_patch_basis,fall_n::io::vtk::detail::fill_patch_basis,fall_n::vtk,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
-cov:B11w:34,B11w,function,polynomial_patch_recover_to_point,fall_n::io::vtk::detail::polynomial_patch_recover_to_point,fall_n::vtk,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
+cov:B11w:31,B11w,function,to_string,fall_n::io::vtk::to_string,fall_n::vtk,code,"[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete, status leaves, status merge, status open",yes
+cov:B11w:32,B11w,function,lumped_projection_weights_into,fall_n::io::vtk::lumped_projection_weights_into,fall_n::vtk,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
+cov:B11w:33,B11w,function,fill_patch_basis,fall_n::io::vtk::fill_patch_basis,fall_n::vtk,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
+cov:B11w:34,B11w,function,polynomial_patch_recover_to_point,fall_n::io::vtk::polynomial_patch_recover_to_point,fall_n::vtk,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
 cov:B11w:35,B11w,function,off_diagonal_tensor_component,fall_n::io::vtk::detail::off_diagonal_tensor_component,fall_n::vtk::detail,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B11w:36,B11w,function,deviatoric_norm_sq_from_voigt,fall_n::io::vtk::detail::deviatoric_norm_sq_from_voigt,fall_n::vtk::detail,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
 cov:B11w:37,B11w,function,parse_local_vtk_output_profile,fall_n::io::vtk::parse_local_vtk_output_profile,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
