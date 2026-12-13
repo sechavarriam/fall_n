@@ -214,11 +214,6 @@ struct MotionSnapshot {
 }
 static_assert(fall_n::util::is_complete(labels(StrainMeasureKind{})));
 
-[[nodiscard]] constexpr std::string_view to_string(StrainMeasureKind kind) noexcept
-{
-    return fall_n::util::to_string(kind);
-}
-
 [[nodiscard]] constexpr std::array<fall_n::util::Label<StressMeasureKind>, 2> labels(StressMeasureKind) noexcept
 {
     using enum StressMeasureKind;
@@ -226,11 +221,6 @@ static_assert(fall_n::util::is_complete(labels(StrainMeasureKind{})));
              {second_piola_kirchhoff, "second_piola_kirchhoff"}}};
 }
 static_assert(fall_n::util::is_complete(labels(StressMeasureKind{})));
-
-[[nodiscard]] constexpr std::string_view to_string(StressMeasureKind kind) noexcept
-{
-    return fall_n::util::to_string(kind);
-}
 
 [[nodiscard]] constexpr std::string_view to_string(ConfigurationKind kind) noexcept {
     switch (kind) {
