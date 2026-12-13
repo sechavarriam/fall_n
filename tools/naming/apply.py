@@ -364,16 +364,47 @@ def load_rows(path, batch):
     return rows
 
 
+def enclosed_lines(text: str) -> set[int]:
+    """Lines that start inside a brace that is not a namespace: a class body, a function
+    body, an initializer. A declaration there is not a namespace entity."""
+    toks = [t for t in tokenize(text) if t.kind not in ("ws", "lc", "bc", "str", "chr", "raw")]
+    out, stack, pending_ns, last_line = set(), [], False, 1
+    for i, t in enumerate(toks):
+        if t.line > last_line:
+            if any(k != "ns" for k in stack):
+                out.update(range(last_line + 1, t.line + 1))
+            last_line = t.line
+        if t.text == "namespace" and t.kind == "id":
+            pending_ns = True
+        elif t.text == "{":
+            stack.append("ns" if pending_ns else "other")
+            pending_ns = False
+        elif t.text == "}":
+            if stack:
+                stack.pop()
+        elif t.text in (";", "=", "(") and pending_ns:
+            pending_ns = False              # namespace alias or something else
+    return out
+
+
 def declared_names(files):
-    """Map name -> set of (declaration kind, enclosing namespace) (lexical, from check.py)."""
+    """Map name -> set of (declaration kind, enclosing namespace) (lexical, from check.py).
+
+    Entity declarations on lines inside a class or function body are members or locals,
+    not namespace entities, and are left out."""
     sys.path.insert(0, str(pathlib.Path(__file__).parent))
     import check  # noqa: E402
+    entity = {"type", "concept", "alias", "enum", "function", "namespace", "constant"}
     decl_names = collections.defaultdict(set)
     for f in files:
-        tokens, macros = check.lex(f.read_text(encoding="utf-8", errors="replace"))
+        text = f.read_text(encoding="utf-8", errors="replace")
+        tokens, macros = check.lex(text)
         sc = check.Scanner(str(f), tokens, macros)
         sc.scan()
+        inside = enclosed_lines(text)
         for kind, name, line, scope in sc.decls:
+            if kind in entity and line in inside:
+                continue
             decl_names[name].add((kind, scope or ""))
     return decl_names
 
