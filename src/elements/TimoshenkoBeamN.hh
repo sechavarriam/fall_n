@@ -289,26 +289,11 @@ public:
     const auto& rotation_matrix() const noexcept { return R_; }
     const auto& shear_interpolation_basis() const noexcept { return shear_basis_; }
 
-    void set_homogenized_tangent(
-        const Eigen::Matrix<double, num_strains, num_strains>& D_hom)
-    {
-        for (auto& sec : sections_)
-            sec.set_tangent_override(D_hom);
-    }
-
     void set_homogenized_tangent_at_gp(
         std::size_t gp,
         const Eigen::Matrix<double, num_strains, num_strains>& D_hom)
     {
         sections_.at(gp).set_tangent_override(D_hom);
-    }
-
-    void set_homogenized_forces(
-        const Eigen::Vector<double, num_strains>& f_hom,
-        const Eigen::Vector<double, num_strains>& strain_ref)
-    {
-        for (auto& sec : sections_)
-            sec.set_force_override(f_hom, strain_ref);
     }
 
     void set_homogenized_forces_at_gp(
@@ -319,31 +304,8 @@ public:
         sections_.at(gp).set_force_override(f_hom, strain_ref);
     }
 
-    void set_homogenized_forces(
-        const Eigen::Vector<double, num_strains>& f_hom)
-    {
-        for (auto& sec : sections_)
-            sec.set_force_override(f_hom);
-    }
-
-    void set_homogenized_forces_at_gp(
-        std::size_t gp,
-        const Eigen::Vector<double, num_strains>& f_hom)
-    {
-        sections_.at(gp).set_force_override(f_hom);
-    }
-
-    void clear_homogenized_overrides() noexcept {
-        for (auto& sec : sections_)
-            sec.clear_overrides();
-    }
-
     void clear_homogenized_override_at_gp(std::size_t gp) noexcept {
         sections_.at(gp).clear_overrides();
-    }
-
-    [[nodiscard]] bool has_homogenized_override() const noexcept {
-        return !sections_.empty() && sections_[0].has_override();
     }
 
     [[nodiscard]] bool has_homogenized_override_at_gp(std::size_t gp) const {

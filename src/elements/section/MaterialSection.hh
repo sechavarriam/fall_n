@@ -136,14 +136,6 @@ public:
         strain_override_ = strain_ref;
     }
 
-    /// Legacy overload (no strain reference – constant override).
-    void set_force_override(
-        const Eigen::Vector<double, num_strain_components>& f_hom)
-    {
-        force_override_ = f_hom;
-        strain_override_.reset();
-    }
-
     /// Clear all overrides — revert to material model.
     void clear_overrides() noexcept {
         tangent_override_.reset();
