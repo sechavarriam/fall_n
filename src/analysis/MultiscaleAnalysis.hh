@@ -29,6 +29,7 @@
 #include <limits>
 #include <memory>
 #include <span>
+#include <optional>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -129,6 +130,11 @@ private:
     CouplingIterationReport last_report_{};
     std::vector<SectionHomogenizedResponse> last_responses_{};
     std::vector<SectionHomogenizedResponse> last_converged_responses_{};
+    // Reference stiffness of the components of each site's section tangent,
+    // taken at the first regularization of that site (strain_scale); it makes
+    // the tangent floors independent of the unit system. Kept across
+    // checkpoint restores of the same analysis object.
+    std::vector<std::optional<StrainScale>> tangent_scales_{};
     LocalSubproblemRuntimeManager<LocalModelT> local_runtime_{};
 
     [[nodiscard]] static double force_gap_(
@@ -152,14 +158,33 @@ private:
         return {eig.eigenvalues()[0], eig.eigenvalues()[5]};
     }
 
+    // Stiffness scale of site `site`: set at its first regularization from the
+    // reference tangent when there is one, else from the response itself.
+    const StrainScale& tangent_scale_(
+        std::size_t site,
+        const SectionHomogenizedResponse& response,
+        const SectionHomogenizedResponse* reference)
+    {
+        if (tangent_scales_.size() <= site) {
+            tangent_scales_.resize(site + 1);
+        }
+        auto& scale = tangent_scales_[site];
+        if (!scale) {
+            scale = strain_scale(reference != nullptr ? reference->tangent : response.tangent);
+        }
+        return *scale;
+    }
+
     void regularize_two_way_tangent_(
+        std::size_t site,
         SectionHomogenizedResponse& response,
-        const SectionHomogenizedResponse* reference) const
+        const SectionHomogenizedResponse* reference)
     {
         const auto mode = two_way_tangent_regularization_.mode;
         if (mode == TwoWayTangentRegularizationMode::None) {
             return;
         }
+        const StrainScale& scale = tangent_scale_(site, response, reference);
 
         const auto tangent_before = response.tangent;
         const auto forces_before = response.forces;
@@ -178,24 +203,18 @@ private:
             mode == TwoWayTangentRegularizationMode::BlendSpectral)
         {
             tangent = floor_spectrum(
-                tangent,
+                tangent, scale,
                 two_way_tangent_regularization_.negative_eigen_floor_ratio,
                 two_way_tangent_regularization_.positive_eigen_floor_ratio);
         }
 
         if (mode == TwoWayTangentRegularizationMode::SecantColumnFloor) {
-            double scale = std::max({tangent.norm() / 6.0,
-                                     tangent_before.norm() / 6.0,
-                                     1.0});
-            if (reference != nullptr) {
-                scale = std::max(scale, reference->tangent.norm() / 6.0);
-            }
-            const double positive_floor =
-                std::max(0.0,
-                         two_way_tangent_regularization_
-                             .positive_eigen_floor_ratio) *
-                scale;
+            // Each component is compared with a fraction of its own reference
+            // stiffness, never with a scale built from the other components.
+            const double ratio = std::max(
+                0.0, two_way_tangent_regularization_.positive_eigen_floor_ratio);
             for (int j = 0; j < 6; ++j) {
+                const double positive_floor = ratio * scale[j];
                 const bool valid_column =
                     response.tangent_column_valid[static_cast<std::size_t>(j)];
                 const bool finite_column = tangent.col(j).allFinite();
@@ -1670,7 +1689,7 @@ private:
                 if (active_predictor.size() == model_.num_local_models()) {
                     tangent_reference = &active_predictor[i];
                 }
-                regularize_two_way_tangent_(current[i], tangent_reference);
+                regularize_two_way_tangent_(i, current[i], tangent_reference);
                 const SectionHomogenizedResponse* accepted_feedback_reference =
                     nullptr;
                 if (last_converged_responses_.size() ==
@@ -1875,7 +1894,7 @@ private:
                         hybrid_responses[i].site.local_frame =
                             macro_state.site.local_frame;
                         regularize_two_way_tangent_(
-                            hybrid_responses[i], nullptr);
+                            i, hybrid_responses[i], nullptr);
                     }
                     last_converged_responses_ = hybrid_responses;
                     last_report_.feedback_source =

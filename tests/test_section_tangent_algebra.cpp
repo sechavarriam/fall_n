@@ -3,8 +3,10 @@
 // Both operations used to be written as in-place Eigen assignments whose lazy expressions
 // read entries already overwritten: the "symmetric" tangent kept half of its skew part in
 // the upper triangle, and the spectral floor reached only half of the upper triangle. The
-// checks below hold for the functions in SectionTangentAlgebra.hh, which evaluate into new
-// matrices.
+// floor also compared eigenvalues of a tangent whose entries carry different units. The
+// checks below hold for the functions in SectionTangentAlgebra.hh: they evaluate into new
+// matrices, and the floor acts on the tangent scaled by the stiffness of each component,
+// so a change of units (resultants and strains kept work-conjugate) changes nothing.
 
 #include "doctest.h"
 
@@ -51,9 +53,10 @@ TEST_CASE("floor_spectrum limits the symmetric eigenvalues and keeps the skew pa
 
     const double negative_ratio = 0.1;
     const double positive_ratio = 0.02;
-    const SectionTangent F = fall_n::floor_spectrum(T, negative_ratio, positive_ratio);
+    const SectionTangent F = fall_n::floor_spectrum(T, fall_n::StrainScale::Ones(), negative_ratio,
+                                                    positive_ratio);
 
-    // The floors scale with s = max(|λ|max, ‖T‖/6, 1).
+    // With a unit scale the floors scale with s = max(|λ|max, ‖T‖/6, 1).
     const Eigen::SelfAdjointEigenSolver<SectionTangent> before(fall_n::symmetric_part(T));
     const double s = std::max({before.eigenvalues().cwiseAbs().maxCoeff(), T.norm() / 6.0, 1.0});
     const Eigen::SelfAdjointEigenSolver<SectionTangent> after(fall_n::symmetric_part(F));
@@ -70,6 +73,47 @@ TEST_CASE("floor_spectrum leaves a tangent above both floors unchanged")
 {
     SectionTangent T = sample_tangent();
     T = fall_n::symmetric_part(T * T.transpose()) + 50.0 * SectionTangent::Identity();
-    const SectionTangent F = fall_n::floor_spectrum(T, 0.1, 0.02);
+    const SectionTangent F = fall_n::floor_spectrum(T, fall_n::StrainScale::Ones(), 0.1, 0.02);
     CHECK((F - T).norm() <= 1.0e-12 * T.norm());
+}
+
+TEST_CASE("floor_spectrum gives the same result in any work-conjugate unit system")
+{
+    // A unit change multiplies the resultants by c_i and the strains by w / c_i (so that
+    // every resultant × strain scales by w): T → C T C / w and the scale → C² d / w.
+    const SectionTangent T = sample_tangent();
+    const fall_n::StrainScale d{5.0e3, 5.0e1, 4.0e1, 1.5e3, 1.4e3, 3.0e1};
+    const Eigen::Vector<double, 6> c{1.0e3, 1.0e6, 1.0e6, 1.0e3, 1.0e3, 1.0e6};
+    const double w = 1.0e3;
+    const SectionTangent Tc = c.asDiagonal() * T * c.asDiagonal() / w;
+    const fall_n::StrainScale dc = c.cwiseProduct(c).cwiseProduct(d) / w;
+
+    const SectionTangent F = fall_n::floor_spectrum(T, d, 0.1, 0.02);
+    const SectionTangent Fc = fall_n::floor_spectrum(Tc, dc, 0.1, 0.02);
+    const SectionTangent F_back = c.cwiseInverse().asDiagonal() * Fc * c.cwiseInverse().asDiagonal() * w;
+    CHECK((F_back - F).norm() <= 1.0e-10 * F.norm());
+}
+
+TEST_CASE("floor_spectrum floors a softening component against its own stiffness")
+{
+    // Axial, bending, shear and torsion stiffnesses of a section (MN and m); the first
+    // bending stiffness has dropped to 1e-6 of its reference value.
+    const fall_n::StrainScale d{5.0e3, 5.0e1, 5.0e1, 1.5e3, 1.5e3, 3.0e1};
+    SectionTangent T = d.asDiagonal();
+    T(1, 1) = 1.0e-6 * d[1];
+    const double positive_ratio = 0.02;
+
+    const SectionTangent F = fall_n::floor_spectrum(T, d, 0.1, positive_ratio);
+    // Scaled tangent diag(1, 1e-6, 1, 1, 1, 1): s = 1 and the floor is 2 % of EI.
+    CHECK(F(1, 1) == doctest::Approx(positive_ratio * d[1]).epsilon(1.0e-12));
+    for (int i : {0, 2, 3, 4, 5})
+        CHECK(F(i, i) == doctest::Approx(T(i, i)).epsilon(1.0e-12));
+
+    // The floor of the bending stiffness does not depend on the axial stiffness.
+    SectionTangent T_stiffer = T;
+    fall_n::StrainScale d_stiffer = d;
+    T_stiffer(0, 0) *= 1.0e3;
+    d_stiffer[0] *= 1.0e3;
+    const SectionTangent F_stiffer = fall_n::floor_spectrum(T_stiffer, d_stiffer, 0.1, positive_ratio);
+    CHECK(F_stiffer(1, 1) == doctest::Approx(F(1, 1)).epsilon(1.0e-12));
 }
