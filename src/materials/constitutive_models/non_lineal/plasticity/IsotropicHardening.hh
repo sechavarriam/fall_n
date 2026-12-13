@@ -23,11 +23,6 @@
 struct IsotropicHardeningState {
     double equivalent_plastic_strain = 0.0;
 
-    // Named accessor (backward-compat with J2InternalVariables)
-    [[nodiscard]] double eps_bar_p() const noexcept {
-        return equivalent_plastic_strain;
-    }
-
     // Trivially copyable — no need for explicit Rule of Five.
 };
 
