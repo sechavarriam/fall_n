@@ -8,6 +8,7 @@
 #include <vector>
 #include <algorithm>
 #include <ranges>
+#include <stdexcept>
 
 #include "../../domain/Domain.hh"
 
@@ -179,10 +180,10 @@ public:
                         break;
                         }
                     default:
-                        {
-                        std::cout << "Element type "<< block.elementType <<" not supported" << std::endl;
-                        break;
-                        }
+                        throw std::runtime_error(
+                            "GmshDomainBuilder: volume element type "
+                            + std::to_string(block.elementType) + " (entity "
+                            + std::to_string(block.entityTag) + ") is not supported");
                     }
                 }
             }
@@ -256,11 +257,10 @@ public:
                         break;
                         }
                     default:
-                        {
-                        std::cout << "Boundary element type " << block.elementType
-                                  << " not supported" << std::endl;
-                        break;
-                        }
+                        throw std::runtime_error(
+                            "GmshDomainBuilder: boundary element type "
+                            + std::to_string(block.elementType) + " (entity "
+                            + std::to_string(block.entityTag) + ") is not supported");
                     }
                 }
             }

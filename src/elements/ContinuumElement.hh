@@ -49,6 +49,11 @@ class ContinuumElement
 
 
   static constexpr auto dim         = MaterialPolicy::dim;
+  // The element sizes its vectors and matrices from dim in some places and
+  // from ndof in others, which agree only for one displacement DOF per
+  // spatial direction.
+  static_assert(ndof == dim,
+                "ContinuumElement carries one displacement DOF per spatial direction");
   static constexpr auto topological_dim = dim; // continuum elements are full-dimensional, so the topological dimension is the same as the spatial dimension.
 
   static constexpr auto num_strains = MaterialPolicy::StrainT::num_components;

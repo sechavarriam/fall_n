@@ -337,6 +337,8 @@ public:
             }
         }
         if (plane_node_ids.empty()) return;
+        // The face geometry binds its vertices below through the id index.
+        if (!vertex_index_built_) build_vertex_index();
 
         // 2. For each volume element, check each face via generic subentity topology
         std::size_t surf_tag = 900000;
@@ -479,17 +481,16 @@ public:
 
         mesh.setup(sieve_point_idx);
 
-        // Set the sieve cone for each entity (only elements by now). 
-        // The nodes doesn't cover any entity of lower dimension.
-        // Stack-allocated buffer avoids per-element heap allocation.
-        constexpr std::size_t MAX_NODES_PER_ELEM = 64; // ≥ max(27 hex27, 64 hex4⁴)
+        // Set the sieve cone of each cell; vertices cover no lower entity.
+        // One buffer serves every cell and grows to the largest node count.
+        std::vector<PetscInt> cone;
         for (auto &e : elements_){
-            PetscInt cone[MAX_NODES_PER_ELEM];
             const auto nn = e.num_nodes();
+            cone.resize(nn);
             for (std::size_t i = 0; i < nn; ++i){
                 cone[i] = node_by_id_[e.node(i)]->sieve_id.value();
             }
-            mesh.set_sieve_cone(e.sieve_id(), cone);
+            mesh.set_sieve_cone(e.sieve_id(), cone.data());
         }
         mesh.symmetrize_sieve();
         label_mesh_points();

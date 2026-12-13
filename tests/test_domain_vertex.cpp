@@ -162,3 +162,26 @@ TEST_CASE("boundary from a plane uses the vertex binding") {
     CHECK(std::abs(midpoint[1] - 0.5) < 1.0e-12);
     CHECK(std::abs(length - 1.0) < 1.0e-12);
 }
+
+TEST_CASE("boundary from a plane builds the vertex index it reads") {
+    Domain<2> domain;
+    domain.add_vertex(0, 0.0, 0.0);
+    domain.add_vertex(1, 1.0, 0.0);
+    domain.add_vertex(2, 0.0, 1.0);
+    domain.add_vertex(3, 1.0, 1.0);
+
+    PetscInt node_ids[] = {0, 1, 2, 3};
+    domain.make_element<LagrangeElement<2, 2, 2>>(
+        GaussLegendreCellIntegrator<2, 2>{}, 0, node_ids);
+
+    // No geometry link before: the boundary is the first reader of the index.
+    domain.create_boundary_from_plane("bottom", 1, 0.0);
+
+    const auto edges = domain.boundary_elements("bottom");
+    REQUIRE(edges.size() == 1);
+    const auto& edge = edges[0];
+    const std::array<double, 1> midpoint_ref{0.0};
+    const auto midpoint = edge.map_local_point(midpoint_ref);
+    CHECK(std::abs(midpoint[0] - 0.5) < 1.0e-12);
+    CHECK(std::abs(midpoint[1] - 0.0) < 1.0e-12);
+}

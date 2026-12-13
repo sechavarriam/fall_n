@@ -943,6 +943,10 @@ fall_n_add_test(TARGET fall_n_domain_test
     NAME domain_vertex_refactor  SOURCE tests/test_domain_vertex.cpp
     LIBS FULL  LABEL unit  DOCTEST)
 
+fall_n_add_test(TARGET fall_n_msh_reader_test
+    NAME msh_reader  SOURCE tests/test_msh_reader.cpp
+    LIBS FULL  LABEL unit  DOCTEST)
+
 fall_n_add_test(TARGET fall_n_dmplex_mixed_test
     NAME dmplex_mixed_topology  SOURCE tests/test_dmplex_mixed_topology.cpp
     LIBS FULL  LABEL unit  DOCTEST)
