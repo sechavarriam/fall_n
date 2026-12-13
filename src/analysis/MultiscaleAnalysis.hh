@@ -37,6 +37,7 @@
 #include "HomogenizedTangentFiniteDifference.hh"
 #include "LocalSubproblemRuntime.hh"
 #include "MicroSolveExecutor.hh"
+#include "SectionTangentAlgebra.hh"
 #include "MultiscaleModel.hh"
 #include "SteppableSolver.hh"
 #include "../reconstruction/FieldTransfer.hh"
@@ -176,34 +177,10 @@ private:
         if (mode == TwoWayTangentRegularizationMode::SpectralFloor ||
             mode == TwoWayTangentRegularizationMode::BlendSpectral)
         {
-            const auto sym = 0.5 * (tangent + tangent.transpose());
-            const auto skew = 0.5 * (tangent - tangent.transpose());
-            Eigen::SelfAdjointEigenSolver<Eigen::Matrix<double, 6, 6>> eig(sym);
-            if (eig.info() == Eigen::Success) {
-                auto values = eig.eigenvalues();
-                double scale = values.cwiseAbs().maxCoeff();
-                scale = std::max({scale, tangent.norm() / 6.0, 1.0});
-                const double negative_floor =
-                    -std::max(0.0,
-                              two_way_tangent_regularization_
-                                  .negative_eigen_floor_ratio) *
-                    scale;
-                const double positive_floor =
-                    std::max(0.0,
-                             two_way_tangent_regularization_
-                                 .positive_eigen_floor_ratio) *
-                    scale;
-                for (int k = 0; k < values.size(); ++k) {
-                    if (values[k] < negative_floor) {
-                        values[k] = negative_floor;
-                    } else if (values[k] >= 0.0 && values[k] < positive_floor) {
-                        values[k] = positive_floor;
-                    }
-                }
-                tangent =
-                    eig.eigenvectors() * values.asDiagonal()
-                    * eig.eigenvectors().transpose() + skew;
-            }
+            tangent = floor_spectrum(
+                tangent,
+                two_way_tangent_regularization_.negative_eigen_floor_ratio,
+                two_way_tangent_regularization_.positive_eigen_floor_ratio);
         }
 
         if (mode == TwoWayTangentRegularizationMode::SecantColumnFloor) {

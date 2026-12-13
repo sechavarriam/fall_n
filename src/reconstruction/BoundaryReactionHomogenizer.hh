@@ -14,6 +14,7 @@
 #include <Eigen/SparseLU>
 #include <petsc.h>
 
+#include "../analysis/SectionTangentAlgebra.hh"
 #include "../analysis/PenaltyCoupling.hh"
 #include "../analysis/MultiscaleTypes.hh"
 #include "../numerics/SparseSchurComplement.hh"
@@ -533,8 +534,7 @@ private:
         diagnostics.symmetry_error_before_regularization =
             (diagnostics.tangent - diagnostics.tangent.transpose()).norm();
 
-        diagnostics.tangent =
-            0.5 * (diagnostics.tangent + diagnostics.tangent.transpose());
+        diagnostics.tangent = symmetric_part(diagnostics.tangent);
 
         const auto tangent_before_regularization = diagnostics.tangent;
 
