@@ -13,6 +13,8 @@
 #include <vector>
 #include <tuple>
 
+#include "ReadNumber.hh"
+
 namespace gmsh
 {
     /*
@@ -34,8 +36,8 @@ $EndNodes
     namespace Node{
         struct EntityBlock
         {
-            int entityDim, entityTag, parametric;
-            std::size_t numNodesInBlock;
+            int entityDim{}, entityTag{}, parametric{};
+            std::size_t numNodesInBlock{};
 
             std::vector<int> nodeTag;
             std::vector<std::array<double, 3>> coordinates; // This should be another struct or tuple if parametric is allowed
@@ -44,10 +46,10 @@ $EndNodes
 
     struct NodesInfo
     {
-        std::size_t numEntityBlocks;
-        std::size_t numNodes;
-        std::size_t minNodeTag;
-        std::size_t maxNodeTag;
+        std::size_t numEntityBlocks{};
+        std::size_t numNodes{};
+        std::size_t minNodeTag{};
+        std::size_t maxNodeTag{};
 
         std::vector<Node::EntityBlock> entityBlocks;
 
@@ -56,17 +58,13 @@ $EndNodes
 
         NodesInfo(std::string_view keword_info)
         {
-            const auto pos{keword_info.data()};
 
             std::size_t char_pos{0};
             auto line_limit = keword_info.find_first_of('\n');
 
             auto get_number = [&](auto &number)
             {
-                auto number_limit = keword_info.find_first_of(" \n", char_pos);
-                std::from_chars(pos + char_pos, pos + number_limit, number);
-                char_pos = number_limit + 1;
-                return number;
+                return detail::read_number(keword_info, char_pos, number, "$Nodes");
             };
 
             get_number(numEntityBlocks);
@@ -77,8 +75,8 @@ $EndNodes
 
             auto parse_entity_block = [&]()
             {
-                int entityDim,entityTag,parametric;
-                std::size_t numNodesInBlock;
+                int entityDim{}, entityTag{}, parametric{};
+                std::size_t numNodesInBlock{};
                 std::vector<int> nodeTag;
                 std::vector<std::array<double, 3>> coordinates;
 
@@ -87,8 +85,8 @@ $EndNodes
                 get_number(parametric);
                 get_number(numNodesInBlock);
 
-                int node_tag;
-                double x, y, z;
+                int node_tag{};
+                double x{}, y{}, z{};
 
                 for (std::size_t j = 0; j < numNodesInBlock; ++j)nodeTag.push_back(get_number(node_tag));
                 for (std::size_t j = 0; j < numNodesInBlock; ++j)

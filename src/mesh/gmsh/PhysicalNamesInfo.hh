@@ -12,6 +12,8 @@
 #include <cstdlib>
 #include <utility>
 
+#include "ReadNumber.hh"
+
 namespace gmsh
 {
     /*
@@ -25,7 +27,7 @@ namespace gmsh
     {
         using PhysicalEntity = std::tuple<int, int, std::string>;
 
-        int numPhysicalNames;
+        int numPhysicalNames{};
         std::vector<PhysicalEntity> physical_entities;
 
         PhysicalNamesInfo() = default;
@@ -35,10 +37,7 @@ namespace gmsh
             std::size_t char_pos{0};
             auto get_number = [&](auto &number)
             {
-                auto number_limit = keword_info.find_first_of(" \n", char_pos);
-                std::from_chars(pos + char_pos, pos + number_limit, number);
-                char_pos = number_limit + 1;
-                return number;
+                return detail::read_number(keword_info, char_pos, number, "$PhysicalNames");
             };
             
             get_number(numPhysicalNames);
@@ -47,7 +46,7 @@ namespace gmsh
             
             for (int i = 0; i < numPhysicalNames; i++)
             {
-                int dimension, physicalTag;
+                int dimension{}, physicalTag{};
     
                 get_number(dimension);
                 get_number(physicalTag);

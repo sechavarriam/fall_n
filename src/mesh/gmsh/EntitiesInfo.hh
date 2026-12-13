@@ -13,6 +13,8 @@
 #include <map>
 #include <vector>
 
+#include "ReadNumber.hh"
+
 
 /*
 $Entities
@@ -45,21 +47,21 @@ namespace gmsh
     {
         struct Point
         {
-            int tag;
-            double X, Y, Z;
-            std::size_t num_physical_tags;
+            int tag{};
+            double X{}, Y{}, Z{};
+            std::size_t num_physical_tags{};
             std::vector<int> physical_tags;
         };
 
         struct GeneralEntity // Curve, Surface, Volume
         {
-            int tag;
-            double minX, minY, minZ;
-            double maxX, maxY, maxZ;
+            int tag{};
+            double minX{}, minY{}, minZ{};
+            double maxX{}, maxY{}, maxZ{};
 
-            std::size_t  num_physical_tags;
+            std::size_t  num_physical_tags{};
             std::vector<int> physical_tags;
-            std::size_t  num_bounding_entities; // numBoundingPoints, numBoundingCurves, numBoundingSurfaces
+            std::size_t  num_bounding_entities{}; // numBoundingPoints, numBoundingCurves, numBoundingSurfaces
             std::vector<int> bounding_entities;
         };
     }; // namespace Entity
@@ -80,36 +82,25 @@ namespace gmsh
 
         EntitiesInfo(std::string_view keword_info)
         {
-            const auto pos{keword_info.data()};
-
             std::size_t char_pos{0};
             auto line_limit = keword_info.find_first_of('\n');
 
-            std::size_t N{0};
-            for (auto i = char_pos; i < line_limit + 1; ++i)
-            { // parse the first line
-                if (keword_info[i] == ' ' || keword_info[i] == '\n')
-                {
-                    std::from_chars(pos + char_pos, pos + i, num_entities[N++]);
-                    char_pos = i + 1;
-                }
-            }
+            // first line: numPoints numCurves numSurfaces numVolumes
+            for (auto& count : num_entities)
+                detail::read_number(keword_info, char_pos, count, "$Entities");
 
             auto [num_points, num_curves, num_surfaces, num_volumes] = num_entities;
 
             auto get_number = [&](auto &number)
             {
-                auto number_limit = keword_info.find_first_of(" \n", char_pos);
-                std::from_chars(pos + char_pos, pos + number_limit, number);
-                char_pos = number_limit + 1;
-                return number;
+                return detail::read_number(keword_info, char_pos, number, "$Entities");
             };
             
             auto parse_point = [&]()
             {
-                int tag; 
-                double X, Y, Z;
-                std::size_t  num_physical_tags;
+                int tag{};
+                double X{}, Y{}, Z{};
+                std::size_t  num_physical_tags{};
                 std::vector<int> physical_tags;
 
                 line_limit = keword_info.find_first_of('\n', char_pos);
@@ -121,7 +112,7 @@ namespace gmsh
                 get_number(num_physical_tags);
                 for (std::size_t j = 0; j < num_physical_tags; ++j)
                 {
-                    int physical_tag;
+                    int physical_tag{};
                     physical_tags.push_back(get_number(physical_tag));
                 }
                 //points.emplace_back(std::move(Point{tag, X, Y, Z, num_physical_tags, physical_tags}));
@@ -131,14 +122,14 @@ namespace gmsh
 
             auto parse_entity = [&](std::vector<Entity::GeneralEntity> &container)
             {
-                int tag; // Organizar como tupla para recorrer rápido?
-                double minX, minY, minZ;
-                double maxX, maxY, maxZ;
+                int tag{};
+                double minX{}, minY{}, minZ{};
+                double maxX{}, maxY{}, maxZ{};
 
-                std::size_t  num_physical_tags;
+                std::size_t  num_physical_tags{};
                 std::vector<int> physical_tags;
 
-                std::size_t  num_bounding_entities;
+                std::size_t  num_bounding_entities{};
                 std::vector<int> bounding_entities;
 
                 auto line_limit = keword_info.find_first_of('\n', char_pos);
@@ -154,14 +145,14 @@ namespace gmsh
     
                 for (std::size_t j = 0; j < num_physical_tags; ++j)
                 {
-                    int physical_tag;
+                    int physical_tag{};
                     physical_tags.push_back(get_number(physical_tag));
                 }
 
                 get_number(num_bounding_entities);
                 for (std::size_t j = 0; j < num_bounding_entities; ++j)
                 {
-                    int bounding_entity;
+                    int bounding_entity{};
                     bounding_entities.push_back(get_number(bounding_entity));
                 }
                 //container.emplace_back(std::move(Entity::GeneralEntity{tag, minX, minY, minZ, maxX, maxY, maxZ, num_physical_tags, physical_tags, num_bounding_entities, bounding_entities}));

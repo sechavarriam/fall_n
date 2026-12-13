@@ -1,6 +1,6 @@
 // Tests for the Gmsh MSH 4.1 reader and the domain builder on small meshes that the
 // test writes into its working directory: absent optional sections, a missing required
-// section and a cell type the builder cannot build.
+// section, a malformed number and a cell type the builder cannot build.
 
 #include <filesystem>
 #include <fstream>
@@ -70,6 +70,13 @@ TEST_CASE("a file without a required section is rejected") {
     CHECK_THROWS_AS(gmsh::MSHReader{no_elements}, std::runtime_error);
     const auto no_nodes = write_mesh("no_nodes.msh", format_section + hexahedron);
     CHECK_THROWS_AS(gmsh::MSHReader{no_nodes}, std::runtime_error);
+}
+
+TEST_CASE("a malformed number is rejected instead of read as garbage") {
+    std::string bad_nodes = nodes_section;
+    bad_nodes.replace(bad_nodes.find("1 0 0\n"), 6, "1 x 0\n");
+    const auto path = write_mesh("bad_number.msh", format_section + bad_nodes + hexahedron);
+    CHECK_THROWS_AS(gmsh::MSHReader{path}, std::runtime_error);
 }
 
 TEST_CASE("the builder reads a hexahedron") {

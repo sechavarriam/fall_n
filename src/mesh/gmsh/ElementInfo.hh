@@ -13,6 +13,8 @@
 #include <map>
 #include <vector>
 
+#include "ReadNumber.hh"
+
 namespace gmsh
 {
     /*
@@ -30,8 +32,8 @@ $EndElements
     namespace Element{
         struct EntityBlock
         {
-            std::size_t numElementsInBlock;
-            int entityDim, entityTag, elementType;
+            std::size_t numElementsInBlock{};
+            int entityDim{}, entityTag{}, elementType{};
 
             std::map<std::size_t, std::vector<std::size_t>> elementTags;
         };
@@ -39,10 +41,10 @@ $EndElements
 
     struct ElementInfo
     {
-        std::size_t numEntityBlocks;
-        std::size_t numElements;
-        std::size_t minElementTag;
-        std::size_t maxElementTag;
+        std::size_t numEntityBlocks{};
+        std::size_t numElements{};
+        std::size_t minElementTag{};
+        std::size_t maxElementTag{};
 
         std::vector<Element::EntityBlock> entityBlocks;
 
@@ -51,17 +53,13 @@ $EndElements
 
         ElementInfo(std::string_view keword_info)
         {
-            const auto pos{keword_info.data()};
 
             std::size_t char_pos{0};
             auto line_limit = keword_info.find_first_of('\n');
 
             auto get_number = [&](auto &number)
             {
-                auto number_limit = keword_info.find_first_of(" \n", char_pos);
-                std::from_chars(pos + char_pos, pos + number_limit, number);
-                char_pos = number_limit + 1;
-                return number;
+                return detail::read_number(keword_info, char_pos, number, "$Elements");
             };
 
             get_number(numEntityBlocks);
@@ -71,8 +69,8 @@ $EndElements
 
             auto parse_entity_block = [&]()
             {
-                int entityDim,entityTag,elementType;
-                std::size_t numElementsInBlock;
+                int entityDim{}, entityTag{}, elementType{};
+                std::size_t numElementsInBlock{};
                 std::map<std::size_t, std::vector<std::size_t>> elementTags;
 
                 get_number(entityDim);
@@ -80,8 +78,8 @@ $EndElements
                 get_number(elementType);
                 get_number(numElementsInBlock);
 
-                std::size_t e_tag; //Element tag
-                std::size_t n_tag; //Node tag
+                std::size_t e_tag{}; //Element tag
+                std::size_t n_tag{}; //Node tag
                 std::vector<std::size_t> node_tags;
 
                 line_limit = keword_info.find_first_of('\n', char_pos);
