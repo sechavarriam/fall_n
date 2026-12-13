@@ -449,6 +449,47 @@ def member_owners(texts):
     return owners
 
 
+def nested_types(texts):
+    """Map class name -> names of the types, enums and aliases declared in its body.
+
+    Lexical, like member_owners. A site inside such a class, or qualified by it, names
+    the nested entity and not a namespace entity with the same leaf.
+    """
+    nested = collections.defaultdict(set)
+    for text in texts:
+        toks = [t for t in tokenize(text) if t.kind not in ("ws", "lc", "bc")]
+        frames, pending, parens = [], None, 0
+        for i, t in enumerate(toks):
+            nxt = toks[i + 1].text if i + 1 < len(toks) else ""
+            in_class = frames and frames[-1][0] == "class" and parens == frames[-1][2]
+            if t.kind == "id" and t.text in ("class", "struct", "union", "enum") and \
+                    not (i and toks[i - 1].text in ("enum", "friend")):
+                j = i + 1
+                if t.text == "enum" and j < len(toks) and toks[j].text in ("class", "struct"):
+                    j += 1
+                if j < len(toks) and toks[j].kind == "id":
+                    if in_class:
+                        nested[frames[-1][1]].add(toks[j].text)
+                    k = j + 1
+                    if k < len(toks) and toks[k].text in ("{", ":", "final") and t.text != "enum":
+                        pending = toks[j].text
+            elif in_class and t.text == "using" and i + 2 < len(toks) and \
+                    toks[i + 2].text == "=" and toks[i + 1].kind == "id":
+                nested[frames[-1][1]].add(toks[i + 1].text)
+            if t.text == "(":
+                parens += 1
+            elif t.text == ")":
+                parens -= 1
+            elif t.text == ";" and pending and parens == 0:
+                pending = None
+            elif t.text == "{":
+                frames.append(("class" if pending else "block", pending or "", parens))
+                pending = None
+            elif t.text == "}" and frames:
+                frames.pop()
+    return nested
+
+
 def requires_members(text: str) -> set[str]:
     names = set()
     for m in re.finditer(r"\brequires\b[^{;]*\{", text):
@@ -467,7 +508,8 @@ def counts(text: str):
             len(re.findall(r"\bstatic_assert\b", body)))
 
 
-def rename_text(text: str, rel: str, rows: list[Row], forced=None, owners=None):
+def rename_text(text: str, rel: str, rows: list[Row], forced=None, owners=None,
+                nested=None):
     """Rename one file's text. Returns (new_text, per_row, ambiguous, errors).
 
     `owners` maps a member name to the classes that declare it (member_owners). With it, a
@@ -477,6 +519,7 @@ def rename_text(text: str, rel: str, rows: list[Row], forced=None, owners=None):
     Each ambiguous site is (path, line, old, column).
     """
     forced = forced or {}
+    nested = nested or {}
     by_old = collections.defaultdict(list)
     for r in rows:
         by_old[r.old].append(r)
@@ -511,6 +554,11 @@ def rename_text(text: str, rel: str, rows: list[Row], forced=None, owners=None):
                 edits.append((t.start, t.start + len(t.text), row.new))
                 per_row[row.id] += 1
                 continue
+        if ns_rows and not site.member_access and not mem_rows and (
+                (site.qualifiers and t.text in nested.get(site.qualifiers[-1], ()))
+                or (not site.qualifiers and
+                    any(t.text in nested.get(c, ()) for c in site.classes))):
+            continue                               # a type nested in a class, not the entity
         if ns_rows and not site.member_access:
             row = resolve(ns_rows, site)
             if row:
@@ -622,6 +670,7 @@ def main(argv=None) -> int:
                                 f"in-class sites are renamed")
     decl_names = declared_names(files)
     owners = member_owners(f.read_text(encoding="utf-8", errors="replace") for f in files)
+    nested = nested_types(f.read_text(encoding="utf-8", errors="replace") for f in files)
     entity_kinds = {"type", "concept", "alias", "enum", "function", "namespace", "constant"}
     member_kinds = {"function", "field", "private_field", "member_alias"}
     renamed_away = {r.old for r in rows}
@@ -655,7 +704,7 @@ def main(argv=None) -> int:
         rel = f.relative_to(root).as_posix()
         with open(f, encoding="utf-8", errors="replace", newline="") as fh:
             text = fh.read()
-        new_text, counts_f, amb, errs = rename_text(text, rel, rows, forced, owners)
+        new_text, counts_f, amb, errs = rename_text(text, rel, rows, forced, owners, nested)
         per_row.update(counts_f)
         ambiguous += amb
         post_errors += errs

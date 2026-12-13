@@ -43,12 +43,25 @@ int f(fall_n::Model& m) { return m.get_domain(); }
 int h(fall_n::Model& m, Other& o) { return m.count_items() + o.count_items(); }
 namespace other { using namespace fall_n; Tensor2 g{2.0}; }
 """,
+    "src/nested.hh": """#pragma once
+namespace fall_n {
+struct Context { int c; };
+class Solver {
+public:
+    struct Context { double x; };
+    Context ctx;
+};
+inline Solver::Context make_inner() { return {}; }
+inline Context make_outer() { return {}; }
+}
+""",
     "tools/naming/renames.csv": """id,batch,kind,old,new,scope,docs,note,approved
 1,W,type,Tensor2,fall_n::math::Tensor2,,code,,yes
 2,I,type,Tensor2,fall_n::math::Tensor,fall_n::math,comments,,yes
 3,I,member,get_domain,domain,class:Model,code,,yes
 4,X,type,Model,fall_n::Tensor,fall_n,code,,yes
 5,I,member,count_items,num_items,class:Model,code,,yes
+6,I,type,Context,fall_n::Setup,fall_n,code,,yes
 """,
 }
 EXPECT = {
@@ -69,6 +82,10 @@ EXPECT = {
                         "m.count_items() + o.count_items()"],
         "src/Tensor.hh": ["struct Tensor { double v; };", "// Tensor is a symmetric",
                           "trace(const Tensor& t)"],
+        # a type nested in a class keeps its name; the namespace entity is renamed
+        "src/nested.hh": ["struct Setup { int c; };", "struct Context { double x; };",
+                          "    Context ctx;", "inline Solver::Context make_inner()",
+                          "inline Setup make_outer()"],
     },
 }
 
