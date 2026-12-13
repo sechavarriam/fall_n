@@ -60,6 +60,26 @@ class Staying { int b; };
 #endif
 }
 """,
+    # a chain of wrappers collapses into one opener
+    "src/continuum/Strain.hh": """#pragma once
+namespace continuum { namespace strain {
+inline double green(double f) { return f; }
+}} // namespace continuum::strain
+""",
+    # a child block under a parent that moves keeps its place; another dissolves
+    "src/continuum/Kin.hh": """#pragma once
+namespace continuum {
+struct Small { int s; };
+namespace detail { struct Helper { int h; }; }
+namespace inner { inline int flat() { return 0; } }
+}  // namespace continuum
+""",
+    # a function that moves into a class is an interface step, not a wrap
+    "src/analysis/Profiles.hh": """#pragma once
+namespace fall_n {
+inline int newton_profile() { return 1; }
+}
+""",
     "tools/naming/renames.csv": """id,batch,kind,old,new,scope,docs,note,approved
 1,W,type,OwnedHandle,fall_n::petsc::OwnedHandle,petsc,code,,yes
 2,W,alias,OwnedVec,fall_n::petsc::OwnedVec,petsc,code,,yes
@@ -70,9 +90,31 @@ class Staying { int b; };
 6,W,type,Box,fall_n::optim::Box,fall_n::algorithms,code,,yes
 7,W,type,Global,fall_n::util::Global,,code,,yes
 8,P,type,Moving,fall_n::util::Moving,fall_n,code,,yes
+10,W,function,green,fall_n::math::green,continuum::strain,code,,yes
+11,W,type,Small,fall_n::kin::Small,continuum,code,,yes
+12,W,type,Helper,fall_n::kin::detail::Helper,continuum::detail,code,,yes
+13,W,function,flat,fall_n::kin::flat,continuum::inner,code,,yes
+14,W,function,newton_profile,fall_n::solve::Profile::newton,fall_n,code,,yes
 """,
 }
 EXPECT = {
+    "src/continuum/Strain.hh": """#pragma once
+namespace fall_n::math {
+inline double green(double f) { return f; }
+}  // namespace fall_n::math
+""",
+    "src/continuum/Kin.hh": """#pragma once
+namespace fall_n::kin {
+struct Small { int s; };
+namespace detail { struct Helper { int h; }; }
+ inline int flat() { return 0; } 
+}  // namespace fall_n::kin
+""",
+    "src/analysis/Profiles.hh": """#pragma once
+namespace fall_n {
+inline int newton_profile() { return 1; }
+}
+""",
     "src/petsc/Owned.hh": """#pragma once
 namespace fall_n::petsc {
 template <class T> class OwnedHandle { T h; };

@@ -52,6 +52,7 @@ class Stmt:
     end: int = 0               # one past the last character, end of line included
     declares: list = dataclasses.field(default_factory=list)   # (kind, name, quals)
     target: str | None = None
+    block: object = None       # the nested Block when the statement is a namespace
 
 
 @dataclasses.dataclass
@@ -62,6 +63,7 @@ class Block:
     open_end: int = -1         # one past `{`
     close_start: int = -1      # the closing `}`
     stmts: list = dataclasses.field(default_factory=list)
+    outer: object = None       # the enclosing Block
 
 
 # --- parsing ---------------------------------------------------------------------------
@@ -219,6 +221,7 @@ def parse(text):
                 if not names:
                     path = outer + "::(anonymous)" if outer else "(anonymous)"
                 pending_ns = Block(path, outer, toks[code[pos]].start, toks[code[k]].start + 1)
+                pending_ns.outer = current()
                 pending_ns.first_stmt = pos
                 pos = k
                 continue
@@ -252,7 +255,8 @@ def parse(text):
                     top.stmts.append(errors_at_close)
                 top.close_start = toks[code[pos]].start
                 parent = current()
-                parent.stmts.append(Stmt(top.first_stmt, pos, declares=[("namespace", top.path, [])]))
+                parent.stmts.append(Stmt(top.first_stmt, pos, declares=[("namespace", top.path, [])],
+                                         block=top))
                 stmt_first = None
                 paren = 0
                 pos += 1
@@ -357,72 +361,182 @@ def assign_targets(blocks, rows, errors, rel):
                 s.target = t if t != b.path else None
 
 
-def plan_block(text, b, errors, rel):
-    """Edits (start, end, replacement) for one block, or [] when nothing moves."""
-    moving = [s for s in b.stmts if s.target]
-    if not moving:
-        return []
-    targets = {s.target for s in moving}
-    staying = [s for s in b.stmts if not s.target]
-    open_depth = pp_depth_at(text, b.open_start if b.open_start >= 0 else b.stmts[0].start)
-    # one target for the whole namespace block: rewrite the opener
-    if b.open_start >= 0 and not staying and len(targets) == 1:
-        t = targets.pop()
-        rel_t = relative(t, b.parent)
-        if rel_t is None:
-            errors.append(f"{rel}: {t} does not nest in '{b.parent}'")
-            return []
-        edits = [(b.open_start, b.open_end, f"namespace {rel_t} {{")]
-        line_end = text.find("\n", b.close_start)
-        line_end = len(text) if line_end < 0 else line_end
-        tail = text[b.close_start + 1:line_end]
-        if re.match(r"\s*//\s*namespace\b", tail):
-            edits.append((b.close_start, line_end, f"}}  // namespace {rel_t}"))
-        return edits
-    # cut the block into runs
-    runs = []
-    for s in b.stmts:
-        t = s.target or b.path
-        if runs and runs[-1][0] == t:
-            runs[-1][1].append(s)
+def closer_span(text, b):
+    """(start, end) of a block's closing brace and a `// namespace` comment after it."""
+    line_end = text.find("\n", b.close_start)
+    line_end = len(text) if line_end < 0 else line_end
+    tail = text[b.close_start + 1:line_end]
+    if re.match(r"\s*//\s*namespace\b", tail):
+        return b.close_start, line_end
+    return b.close_start, b.close_start + 1
+
+
+def is_class_scope(target):
+    """A target whose last segment is UpperCamel names a class, not a namespace."""
+    last = target.rsplit("::", 1)[-1]
+    return bool(last) and last[0].isupper()
+
+
+def own_name(b):
+    return b.path[len(b.parent) + 2:] if b.parent else b.path
+
+
+def join(a, b):
+    return f"{a}::{b}" if a and b else (a or b)
+
+
+class Planner:
+    """Plans the edits of one file, outer blocks first, tracking where each block ends up."""
+
+    def __init__(self, text, rel, errors, notes):
+        self.text, self.rel, self.errors, self.notes = text, rel, errors, notes
+        self.after = {}            # id(Block) -> namespace path after the edits
+        self.parent_override = {}  # id(Block) -> namespace path of the run that holds it
+        self.edited = set()        # id(Block) whose opener or closer is already edited
+        self.edits = []
+
+    def parent_now(self, b):
+        if id(b) in self.parent_override:
+            return self.parent_override[id(b)]
+        if b.outer is None:
+            return ""
+        return self.after.get(id(b.outer), b.outer.path)
+
+    def plan(self, b):
+        text, rel = self.text, self.rel
+        if b.open_start < 0:
+            cur, parent = "", ""
         else:
-            runs.append((t, [s]))
-    edits = []
-    def opener(t):
-        r = relative(t, b.parent)
-        if r is None:
-            errors.append(f"{rel}: {t} does not nest in '{b.parent}'")
-            r = t
-        return r
-    for idx in range(1, len(runs)):
-        prev_t, cur_t = runs[idx - 1][0], runs[idx][0]
-        cut = runs[idx][1][0].start
-        if pp_depth_at(text, cut) != open_depth:
-            errors.append(f"{rel}: a cut falls inside a preprocessor conditional")
-            return []
-        open_ = f"namespace {opener(cur_t)} {{\n\n" if cur_t else ""
-        sep = (f"}}  // namespace {opener(prev_t)}\n\n" if prev_t else "") + open_
-        edits.append((cut, cut, sep))
-    first_t, last_t = runs[0][0], runs[-1][0]
-    if b.open_start >= 0:
-        edits.append((b.open_start, b.open_end, f"namespace {opener(first_t)} {{"))
-        line_end = text.find("\n", b.close_start)
-        line_end = len(text) if line_end < 0 else line_end
-        tail = text[b.close_start + 1:line_end]
-        if re.match(r"\s*//\s*namespace\b", tail):
-            edits.append((b.close_start, line_end, f"}}  // namespace {opener(last_t)}"))
-    else:
-        # the file level: wrap the first and last runs when they move
-        if first_t:
-            s0 = runs[0][1][0].start
-            edits.append((s0, s0, f"namespace {first_t} {{\n\n"))
-        if last_t:
-            s1 = runs[-1][1][-1].end
-            if pp_depth_at(text, s1) != open_depth:
-                errors.append(f"{rel}: a cut falls inside a preprocessor conditional")
-                return []
-            edits.append((s1, s1, f"\n}}  // namespace {last_t}\n"))
-    return edits
+            parent = self.parent_now(b)
+            cur = join(parent, own_name(b))
+        self.after[id(b)] = cur
+        for s in b.stmts:
+            if s.target and is_class_scope(s.target):
+                self.notes.append(f"{rel}: {', '.join(d[1] for d in s.declares)} moves into "
+                                  f"class {s.target}: an interface step, left in place")
+                s.target = None
+            if s.target == cur:
+                s.target = None
+        moving = [s for s in b.stmts if s.target]
+        if not moving:
+            return
+        targets = {s.target for s in moving}
+        staying = [s for s in b.stmts if self.category(s) == "stay"]
+        open_depth = pp_depth_at(text, b.open_start if b.open_start >= 0 else b.stmts[0].start)
+        if b.open_start >= 0 and not staying and len(targets) == 1:
+            self.move_whole(b, targets.pop(), parent)
+            return
+        self.cut(b, cur, parent, open_depth)
+
+    def covered(self, b):
+        """Every declaration of the block, nested blocks included, has a row to follow."""
+        for s in b.stmts:
+            if s.target and not is_class_scope(s.target):
+                continue
+            if s.block is not None and self.covered(s.block):
+                continue
+            if s.block is None and not s.declares:
+                continue
+            return False
+        return True
+
+    def category(self, s):
+        """move (has a target), neutral (follows its neighbors) or stay."""
+        if s.target:
+            return "move"
+        if s.block is not None:
+            return "neutral" if self.covered(s.block) else "stay"
+        return "neutral" if not s.declares else "stay"
+
+    def move_whole(self, b, target, parent):
+        text, rel = self.text, self.rel
+        c0, c1 = closer_span(text, b)
+        if target == parent:                       # the block dissolves into its parent
+            self.edits += [(b.open_start, b.open_end, ""), (c0, c1, "")]
+            self.edited.add(id(b))
+            self.after[id(b)] = parent
+            return
+        rel_t = relative(target, parent)
+        if rel_t is not None:
+            self.edits.append((b.open_start, b.open_end, f"namespace {rel_t} {{"))
+            if c1 > c0 + 1:
+                self.edits.append((c0, c1, f"}}  // namespace {rel_t}"))
+            self.edited.add(id(b))
+            self.after[id(b)] = target
+            return
+        # collapse a chain of wrappers that hold nothing but the next block
+        top, chain = b, [b]
+        while top.outer is not None and top.outer.open_start >= 0 \
+                and len(top.outer.stmts) == 1 and id(top.outer) not in self.edited:
+            top = top.outer
+            chain.append(top)
+            rel_t = relative(target, self.parent_now(top))
+            if rel_t is not None:
+                a0 = top.open_start
+                t0, t1 = closer_span(text, top)
+                self.edits.append((a0, b.open_end, f"namespace {rel_t} {{"))
+                self.edits.append((b.close_start, t1, f"}}  // namespace {rel_t}"))
+                for x in chain:
+                    self.edited.add(id(x))
+                    self.after[id(x)] = target
+                return
+        self.errors.append(f"{rel}: {target} does not nest in '{parent}'")
+
+    def cut(self, b, cur, parent, open_depth):
+        text, rel = self.text, self.rel
+        runs, pending = [], []
+        for s in b.stmts:
+            kind = self.category(s)
+            if kind == "neutral":
+                if runs:
+                    runs[-1][1].append(s)
+                else:
+                    pending.append(s)          # joins the first run that has a target
+                continue
+            t = s.target if kind == "move" else cur
+            if runs and runs[-1][0] == t:
+                runs[-1][1].append(s)
+            else:
+                runs.append((t, pending + [s]))
+                pending = []
+        for t, stmts in runs:
+            for s in stmts:
+                if s.block is not None:
+                    self.parent_override[id(s.block)] = t
+
+        def opener(t):
+            r = relative(t, parent)
+            if r is None:
+                self.errors.append(f"{rel}: {t} does not nest in '{parent}'")
+                r = t
+            return r
+        for idx in range(1, len(runs)):
+            prev_t, cur_t = runs[idx - 1][0], runs[idx][0]
+            cut = runs[idx][1][0].start
+            if pp_depth_at(text, cut) != open_depth:
+                self.errors.append(f"{rel}: a cut falls inside a preprocessor conditional")
+                return
+            open_ = f"namespace {opener(cur_t)} {{\n\n" if cur_t else ""
+            sep = (f"}}  // namespace {opener(prev_t)}\n\n" if prev_t else "") + open_
+            self.edits.append((cut, cut, sep))
+        first_t, last_t = runs[0][0], runs[-1][0]
+        if b.open_start >= 0:
+            if first_t != cur:
+                self.edits.append((b.open_start, b.open_end, f"namespace {opener(first_t)} {{"))
+            c0, c1 = closer_span(text, b)
+            if last_t != cur and c1 > c0 + 1:
+                self.edits.append((c0, c1, f"}}  // namespace {opener(last_t)}"))
+            self.edited.add(id(b))
+        else:
+            if first_t:
+                s0 = runs[0][1][0].start
+                self.edits.append((s0, s0, f"namespace {first_t} {{\n\n"))
+            if last_t:
+                s1 = runs[-1][1][-1].end
+                if pp_depth_at(text, s1) != open_depth:
+                    self.errors.append(f"{rel}: a cut falls inside a preprocessor conditional")
+                    return
+                self.edits.append((s1, s1, f"\n}}  // namespace {last_t}\n"))
 
 
 def apply_edits(text, edits):
@@ -466,9 +580,10 @@ def misplaced(old_text, new_text, rows):
     return bad
 
 
-def wrap_text(text, rel, rows):
+def wrap_text(text, rel, rows, notes=None):
     """Wrap one file. Returns (new_text, moved_names, errors)."""
     errors = []
+    notes = [] if notes is None else notes
     names = {r.old for r in rows if r.kind in NAMESPACE_KINDS}
     if not names & set(re.findall(r"[A-Za-z_]\w*", text)):
         return text, [], []
@@ -477,15 +592,17 @@ def wrap_text(text, rel, rows):
         for s in b.stmts:
             attach_extents(text, toks, code, s)
     assign_targets(blocks, rows, errors, rel)
-    edits, moved = [], []
-    for b in blocks:
-        e = plan_block(text, b, errors, rel)
-        if e:
-            edits += e
-            moved += [d[1] for s in b.stmts if s.target for d in s.declares]
-    if errors or not edits:
+    planner = Planner(text, rel, errors, notes)
+    for b in blocks:                               # pre-order: outer blocks first
+        planner.plan(b)
+    moved = [d[1] for b in blocks for s in b.stmts if s.target for d in s.declares
+             if d[0] != "namespace"]
+    if errors or not planner.edits:
         return text, [], errors
-    new_text = apply_edits(text, edits)
+    try:
+        new_text = apply_edits(text, planner.edits)
+    except ValueError as e:
+        return text, [], [f"{rel}: {e}"]
     left = misplaced(text, new_text, rows)
     if left:
         return text, [], [f"{rel}: {m}" for m in left]
@@ -510,21 +627,25 @@ def main(argv=None) -> int:
     if unapproved and args.write:
         print(f"refusing to write: {len(unapproved)} rows not approved ({unapproved[:5]} ...)")
         return 2
-    changed, errors, moved = {}, [], collections.Counter()
+    changed, errors, notes, moved = {}, [], [], collections.Counter()
     for f in source_files(root, args.paths):
         rel = f.relative_to(root).as_posix()
         with open(f, encoding="utf-8", errors="replace", newline="") as fh:
             text = fh.read()
-        new_text, names, errs = wrap_text(text, rel, rows)
+        new_text, names, errs = wrap_text(text, rel, rows, notes)
         errors += errs
         if new_text != text:
             changed[f] = new_text
             moved.update(names)
-    missing = sorted(r.old for r in rows if r.kind in NAMESPACE_KINDS and moved[r.old] == 0)
+    manual = {r.old for r in rows if is_class_scope(r.new_ns)}
+    missing = sorted(r.old for r in rows if r.kind in NAMESPACE_KINDS and moved[r.old] == 0
+                     and r.old not in manual)
     print(f"batch {args.batch}: rows {len(rows)}  files changed {len(changed)}  "
           f"declarations moved {sum(moved.values())}")
     for e in errors:
         print("  error   " + e)
+    for n in notes:
+        print("  note    " + n)
     if missing:
         print(f"  rows with no declaration moved: {', '.join(missing[:30])}")
     if errors:

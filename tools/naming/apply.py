@@ -365,7 +365,7 @@ def load_rows(path, batch):
 
 
 def declared_names(files):
-    """Map name -> set of declaration kinds (lexical, from check.py)."""
+    """Map name -> set of (declaration kind, enclosing namespace) (lexical, from check.py)."""
     sys.path.insert(0, str(pathlib.Path(__file__).parent))
     import check  # noqa: E402
     decl_names = collections.defaultdict(set)
@@ -374,8 +374,17 @@ def declared_names(files):
         sc = check.Scanner(str(f), tokens, macros)
         sc.scan()
         for kind, name, line, scope in sc.decls:
-            decl_names[name].add(kind)
+            decl_names[name].add((kind, scope or ""))
     return decl_names
+
+
+def related(scope: str, target: str) -> bool:
+    """True when a declaration in `scope` can clash with a new name in `target`: the same
+    namespace, an enclosing one or the global namespace (lookup inside the target reaches
+    it), or a namespace nested in the target (it hides the new name there, where the
+    rename spells it unqualified)."""
+    return (scope == target or not scope or target.startswith(scope + "::")
+            or scope.startswith(target + "::"))
 
 
 MEMBER_FOLLOWERS = {"(", ";", "=", "{", "[", ","}
@@ -579,6 +588,9 @@ def main(argv=None) -> int:
     ap.add_argument("--positions", help="CSV path,line,old,new[,column] forcing sites")
     ap.add_argument("--ambiguous-out", help="write every ambiguous site to this CSV")
     ap.add_argument("--write", action="store_true")
+    ap.add_argument("--requires-warn", action="store_true",
+                    help="report requires-expressions that name a renamed member as warnings; "
+                         "use only with a branch census recorded before and after the batch")
     args = ap.parse_args(argv)
     root = pathlib.Path(args.root)
     rows = load_rows(root / args.table if not pathlib.Path(args.table).is_absolute()
@@ -616,10 +628,20 @@ def main(argv=None) -> int:
     for r in rows:
         if r.new_leaf == r.old or r.kind in FILE_KINDS or r.new_leaf in renamed_away:
             continue
-        kinds = decl_names.get(r.new_leaf, set())
-        if r.kind in NAMESPACE_KINDS and kinds & entity_kinds:
-            errors.append(f"{r.id} {r.old} -> {r.new}: {r.new_leaf} is already declared "
-                          f"({','.join(sorted(kinds & entity_kinds))}); free it first")
+        decls = decl_names.get(r.new_leaf, set())
+        kinds = {k for k, _ in decls}
+        if r.kind in NAMESPACE_KINDS:
+            # a declaration that lookup inside the target namespace reaches would be hidden
+            # or captured; one in an unrelated namespace is a different entity
+            near = sorted({f"{k} in '{s}'" for k, s in decls
+                           if k in entity_kinds and related(s, r.new_ns)})
+            if near and r.kind == "function" and "overload" in r.note.lower() and \
+                    all(k == "function" for k, s in decls if related(s, r.new_ns)):
+                warnings.append(f"{r.id} {r.old} -> {r.new}: joins the overload set "
+                                f"({'; '.join(near)}), as its note says")
+            elif near:
+                errors.append(f"{r.id} {r.old} -> {r.new}: {r.new_leaf} is already declared "
+                              f"({'; '.join(near)}); free it first")
         elif r.kind in MEMBER_KINDS and kinds & member_kinds:
             warnings.append(f"{r.id} {r.old} -> {r.new_leaf}: the new name is already a member "
                             f"somewhere; check for overload capture")
@@ -642,8 +664,9 @@ def main(argv=None) -> int:
         # a requires-expression that still names a member this batch renames would now
         # test a member that no longer exists, and its branch would flip without an error
         for name in sorted(requires_members(new_text) & renamed_members):
-            post_errors.append(f"{rel}: requires-expression still names {name}, which this "
-                               f"batch renames; check that branch")
+            msg = (f"{rel}: requires-expression still names {name}, which this batch "
+                   f"renames; check that branch")
+            (warnings if args.requires_warn else post_errors).append(msg)
     if args.ambiguous_out:
         with open(args.ambiguous_out, "w", encoding="utf-8", newline="\n") as fh:
             out = csv.writer(fh, lineterminator="\n")
