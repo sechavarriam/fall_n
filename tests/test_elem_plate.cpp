@@ -319,12 +319,8 @@ TEST_CASE("MITC4 plate deflection is mirror-symmetric") {
     run_mirror<MITC4Shell<>, 1>("MITC4");
 }
 
-// Known defect. mitc::MITC9 lists the tying points of e_xi3 with the xi line outermost
-// (index 3 k + j) but stores their interpolation weights with the eta point outermost
-// (index 2 j + k); e_eta3 has the same mismatch. Four of the six weights of each component multiply the
-// strain of another tying point, so the assumed shear field is not the MITC9 interpolant.
-// It survives a half turn of the element but not a reflection, so the deflection is
-// symmetric about the plate centre but not about the line x = a/2.
-TEST_CASE("MITC9 plate deflection is mirror-symmetric" * doctest::should_fail()) {
+// The MITC9 assumed shear interpolates each component at six tying points; with the
+// weights indexed like the tying points the element is symmetric under reflections.
+TEST_CASE("MITC9 plate deflection is mirror-symmetric") {
     run_mirror<MITC9Shell<>, 2>("MITC9");
 }

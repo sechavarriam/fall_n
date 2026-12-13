@@ -243,25 +243,26 @@ struct MITC9 {
             {-1.0,  a}, {0.0,  a}, {1.0,  a}
         }};
 
-        // Interpolation weights for e_ξ3 at (xi, eta)
-        // Index: [eta_idx * 2 + xi_idx] where eta_idx ∈ {0,1,2}, xi_idx ∈ {0,1}
+        // Interpolation weights for e_ξ3 at (xi, eta), indexed like tp_xi3:
+        // [xi_idx * 3 + eta_idx] with xi_idx ∈ {0,1} (ξ = ∓a) and eta_idx ∈ {0,1,2}.
         std::array<double, 6> w_xi3;
         {
             double Le[3] = {L0(eta), L1(eta), L2(eta)};
             double lx[2] = {la_neg(xi, a), la_pos(xi, a)};
             for (int j = 0; j < 3; ++j)
                 for (int k = 0; k < 2; ++k)
-                    w_xi3[j * 2 + k] = Le[j] * lx[k];
+                    w_xi3[k * 3 + j] = Le[j] * lx[k];
         }
 
-        // Interpolation weights for e_η3 at (xi, eta)
+        // Interpolation weights for e_η3 at (xi, eta), indexed like tp_eta3:
+        // [eta_idx * 3 + xi_idx] with eta_idx ∈ {0,1} (η = ∓a) and xi_idx ∈ {0,1,2}.
         std::array<double, 6> w_eta3;
         {
             double Lx[3] = {L0(xi), L1(xi), L2(xi)};
             double le[2] = {la_neg(eta, a), la_pos(eta, a)};
             for (int j = 0; j < 3; ++j)
                 for (int k = 0; k < 2; ++k)
-                    w_eta3[j * 2 + k] = Lx[j] * le[k];
+                    w_eta3[k * 3 + j] = Lx[j] * le[k];
         }
 
         // Build covariant shear B-rows via tying point interpolation
