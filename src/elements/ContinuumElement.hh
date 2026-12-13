@@ -70,16 +70,17 @@ class ContinuumElement
 
   double density_{0.0};  // Mass density ρ [kg/m³] — needed for dynamic analysis
 
-  // ── DOF index cache (flat array, lazily populated) ────────────────────
-  std::vector<PetscInt> dof_indices_;
-  bool                  dofs_cached_{false};
+  // ── DOF index cache (flat array, lazily populated; mutable so that const
+  //    queries such as reported_stress can read element displacements) ────
+  mutable std::vector<PetscInt> dof_indices_;
+  mutable bool                  dofs_cached_{false};
 
-  void ensure_dof_cache() {
+  void ensure_dof_cache() const {
       if (dofs_cached_) return;
       collect_dof_indices();
   }
 
-  void collect_dof_indices() {
+  void collect_dof_indices() const {
       const auto total = ndof * num_nodes();
       dof_indices_.clear();
       dof_indices_.reserve(total);
@@ -108,7 +109,7 @@ class ContinuumElement
 public:
   // Helper: extract element DOFs from a local PETSc vector.
   // Thread-safe for concurrent reads on a shared local Vec.
-  Eigen::VectorXd extract_element_dofs(Vec u_local) {
+  Eigen::VectorXd extract_element_dofs(Vec u_local) const {
       ensure_dof_cache();
       const auto n = static_cast<PetscInt>(dof_indices_.size());
       Eigen::VectorXd u_e(n);
@@ -140,16 +141,44 @@ public:
   //  integration point.  Used by FEM_Element::collect_gauss_fields()
   //  to enable VTK material-field export for MultiElementPolicy models.
 
-  std::vector<GaussFieldRecord> collect_gauss_fields(Vec /*u_local*/) const {
+  /// Stress reported at integration point `gp` for the element displacements `u_e`.
+  ///
+  /// The reported stress pairs with the stored strain in the same description: (ε, σ) for
+  /// small strain, (E, S) for the total Lagrangian policy, and the corotated (ε, σ) for the
+  /// corotational policy, all from the law at the stored strain. The updated Lagrangian
+  /// policy stores the Almansi strain e, which the law does not take as its argument, so the
+  /// stress is the Cauchy stress σ = J⁻¹ F S Fᵀ at the current configuration, the stress the
+  /// element assembles with [Bonet and Wood 2008, sec. 5.5]. `u_e` is read only by that
+  /// policy.
+  [[nodiscard]] auto reported_stress(std::size_t gp, const Eigen::VectorXd& u_e) const {
+      const auto& mp = material_points_[gp];
+      if constexpr (std::same_as<KinematicPolicy, continuum::UpdatedLagrangian>) {
+          const auto ref_pt = geometry_->reference_integration_point(gp);
+          Array Xi{};
+          for (std::size_t k = 0; k < dim; ++k) Xi[k] = ref_pt[k];
+          const auto kin = KinematicPolicy::template evaluate<dim>(
+              geometry_, num_nodes(), ndof, Xi, u_e);
+          return mp.compute_response(
+              continuum::make_constitutive_kinematics<KinematicPolicy>(kin));
+      } else {
+          return mp.compute_response(mp.current_state());
+      }
+  }
+
+  std::vector<GaussFieldRecord> collect_gauss_fields(Vec u_local) const {
       std::vector<GaussFieldRecord> records;
       records.reserve(material_points_.size());
-      for (const auto& mp : material_points_) {
+      Eigen::VectorXd u_e;
+      if constexpr (std::same_as<KinematicPolicy, continuum::UpdatedLagrangian>)
+          u_e = extract_element_dofs(u_local);
+      for (std::size_t gp = 0; gp < material_points_.size(); ++gp) {
+          const auto& mp = material_points_[gp];
           GaussFieldRecord rec;
 
           const auto& state = mp.current_state();
           rec.strain.assign(state.data(), state.data() + num_strains);
 
-          auto sigma = mp.compute_response(state);
+          auto sigma = reported_stress(gp, u_e);
           rec.stress.assign(sigma.data(), sigma.data() + num_strains);
 
           auto snap = mp.internal_field_snapshot();

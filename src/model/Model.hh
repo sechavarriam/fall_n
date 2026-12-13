@@ -590,6 +590,16 @@ public:
                 ed.element_index = e;
                 const auto& mps = elements_[e].material_points();
                 ed.gauss_points.reserve(mps.size());
+                // Elements that know their reported stress (the updated Lagrangian
+                // continuum reports σ from the current configuration) read it from the
+                // element displacements; the others evaluate the law at the stored strain.
+                constexpr bool reports = requires(const Eigen::VectorXd& u) {
+                    elements_[e].reported_stress(std::size_t{0}, u);
+                };
+                Eigen::VectorXd u_e;
+                if constexpr (reports)
+                    u_e = elements_[e].extract_element_dofs(current_state_.get());
+                std::size_t gp = 0;
                 for (const auto& mp : mps) {
                     typename ModelState<dim>::GaussPointData gpd;
                     const auto& strain_state = mp.current_state();
@@ -600,12 +610,18 @@ public:
                          v < ModelState<dim>::nvoigt && v < nc; ++v)
                         gpd.strain[v] = strain_state[v];
                     // Compute and copy stress
-                    auto stress = mp.compute_response(strain_state);
-                    constexpr std::size_t sc = std::remove_cvref_t<
-                        decltype(stress)>::num_components;
-                    for (std::size_t v = 0;
-                         v < ModelState<dim>::nvoigt && v < sc; ++v)
-                        gpd.stress[v] = stress[v];
+                    auto copy_stress = [&gpd](const auto& stress) {
+                        constexpr std::size_t sc = std::remove_cvref_t<
+                            decltype(stress)>::num_components;
+                        for (std::size_t v = 0;
+                             v < ModelState<dim>::nvoigt && v < sc; ++v)
+                            gpd.stress[v] = stress[v];
+                    };
+                    if constexpr (reports)
+                        copy_stress(elements_[e].reported_stress(gp, u_e));
+                    else
+                        copy_stress(mp.compute_response(strain_state));
+                    ++gp;
                     ed.gauss_points.push_back(gpd);
                 }
                 state.elements.push_back(std::move(ed));

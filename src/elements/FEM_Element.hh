@@ -256,6 +256,13 @@ class FEM_Element {
                     has_geometry = true;
                 }
 
+                constexpr bool reports = requires(const Eigen::VectorXd& u) {
+                    element_.reported_stress(std::size_t{0}, u);
+                };
+                Eigen::VectorXd u_e;
+                if constexpr (reports)
+                    u_e = element_.extract_element_dofs(u_local);
+
                 std::size_t gp_idx = 0;
                 for (const auto& mp : mps) {
                     GaussPointSnapshot snap;
@@ -271,13 +278,20 @@ class FEM_Element {
                         }
                     }
 
-                    // Stress/strain from current material state
+                    // Stress/strain from current material state (the updated
+                    // Lagrangian continuum reports σ, see reported_stress)
                     const auto& state = mp.current_state();
-                    auto response = mp.compute_response(state);
-                    const auto& sv = response.components();
+                    auto put_stress = [&snap](const auto& response) {
+                        const auto& sv = response.components();
+                        for (int i = 0; i < std::min<int>(6, sv.size()); ++i)
+                            snap.stress[i] = sv[i];
+                    };
+                    if constexpr (reports) {
+                        put_stress(element_.reported_stress(gp_idx, u_e));
+                    } else {
+                        put_stress(mp.compute_response(state));
+                    }
                     const auto& ev = state.components();
-                    for (int i = 0; i < std::min<int>(6, sv.size()); ++i)
-                        snap.stress[i] = sv[i];
                     for (int i = 0; i < std::min<int>(6, ev.size()); ++i)
                         snap.strain[i] = ev[i];
 

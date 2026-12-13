@@ -1650,6 +1650,14 @@ public:
             // ── Iterate model elements (ContinuumElement) ────────────────
             for (const auto& element : model_->elements()) {
                 const auto& mat_points = element.material_points();
+                // See Model::capture_state: the updated Lagrangian continuum reports σ.
+                constexpr bool reports = requires(const Eigen::VectorXd& u) {
+                    element.reported_stress(std::size_t{0}, u);
+                };
+                Eigen::VectorXd u_e;
+                if constexpr (reports)
+                    u_e = element.extract_element_dofs(model_->state_vector());
+                std::size_t gp = 0;
 
                 for (const auto& mp : mat_points) {
 
@@ -1660,10 +1668,16 @@ public:
                         strain_buf.push_back(sdata[c]);
 
                     // ── Stress (always available) ────────────────────────
-                    auto stress = mp.compute_response(state);
-                    const auto* sigma = stress.data();
-                    for (int c = 0; c < nvoigt; ++c)
-                        stress_buf.push_back(sigma[c]);
+                    auto push_stress = [&stress_buf](const auto& stress) {
+                        const auto* sigma = stress.data();
+                        for (int c = 0; c < nvoigt; ++c)
+                            stress_buf.push_back(sigma[c]);
+                    };
+                    if constexpr (reports)
+                        push_stress(element.reported_stress(gp, u_e));
+                    else
+                        push_stress(mp.compute_response(state));
+                    ++gp;
 
                     // ── Inelastic internal state (runtime dispatch via
                     //    InternalFieldSnapshot — the snapshot itself is

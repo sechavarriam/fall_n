@@ -16,9 +16,8 @@
 //       internal force;
 //   (d) on a 2 x 2 x 2 block with the boundary nodes prescribed, the nonlinear solver puts
 //       the interior node on the homogeneous motion, and the model state reports the strain
-//       measure of each policy (Green-Lagrange, Almansi) and, for the total Lagrangian
-//       policy, S. The updated Lagrangian model-state stress does not match sigma; that
-//       case is marked may_fail (see the comment at the case).
+//       measure of each policy (Green-Lagrange, Almansi) and the stress that pairs with
+//       it (S for the total Lagrangian policy, sigma for the updated Lagrangian policy).
 //
 // References:
 //   Bonet J, Wood RD (2008) Nonlinear Continuum Mechanics for Finite Element Analysis,
@@ -633,14 +632,12 @@ TEST_CASE("updated Lagrangian block recovers the homogeneous state and reports e
     }
 }
 
-// The conjugate stress of the updated Lagrangian policy is sigma, and the element assembles
-// with sigma (checked above). Model::capture_state and ContinuumElement::collect_gauss_fields
-// instead evaluate the law at the stored strain through the Strain<6> overload, which reads
-// any strain as Green-Lagrange; under this policy the stored strain is the Almansi strain,
-// so the reported stress is S(e), neither sigma nor S. For the neo-Hookean law 2 e + I is
-// not positive definite for this motion and the reported stress is NaN. The case stays
-// visible without failing the run until the model state carries sigma.
-TEST_CASE("updated Lagrangian model state reports the Cauchy stress" * doctest::may_fail()) {
+// The updated Lagrangian policy stores the Almansi strain, which the law does not take as
+// its argument. Model::capture_state reports the stress the element assembles with, sigma,
+// from the current configuration (ContinuumElement::reported_stress). Evaluating the law at
+// the stored strain would report S(e), neither sigma nor S, and NaN for the neo-Hookean law,
+// where 2 e + I is not positive definite for this motion.
+TEST_CASE("updated Lagrangian model state reports the Cauchy stress") {
     for (const Law law : {Law::svk, Law::neo_hookean}) {
         const BlockResult r = solve_block<continuum::UpdatedLagrangian>(law, block_gradient());
         report(std::string{law_name(law)} +
