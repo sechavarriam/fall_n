@@ -49,6 +49,12 @@ template <CheckpointableSteppableSolver MacroSolverT,
           LocalModelAdapter LocalModelT,
           typename ExecutorT = SerialExecutor>
 class MultiscaleAnalysis {
+    static_assert(!std::is_same_v<std::remove_cvref_t<ExecutorT>, OpenMPExecutor>
+                      || thread_safe_local<std::remove_cvref_t<LocalModelT>>,
+                  "OpenMPExecutor runs local models concurrently and PETSc is not thread "
+                  "safe: use SerialExecutor, or set thread_safe_local<L> = true for a local "
+                  "model that makes no PETSc calls");
+
     using ModelT = MultiscaleModel<MacroBridgeT, LocalModelT>;
     using MacroCheckpointT = typename std::remove_cvref_t<MacroSolverT>::checkpoint_type;
     using LocalCheckpointT = typename std::remove_cvref_t<LocalModelT>::checkpoint_type;

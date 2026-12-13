@@ -608,14 +608,14 @@ int main(int argc, char* argv[]) {
         DynSolver,
         MacroBridge,
         NonlinearSubModelEvolver,
-        OpenMPExecutor> analysis(
+        SerialExecutor> analysis(
         solver,
         std::move(ms_model),
         std::make_unique<IteratedTwoWayFE2>(MAX_STAGGERED_ITER),
         std::make_unique<ForceAndTangentConvergence>(
             STAGGERED_TOL, STAGGERED_TOL),
         std::make_unique<ConstantRelaxation>(STAGGERED_RELAX),
-        OpenMPExecutor{});
+        SerialExecutor{});
     analysis.set_coupling_start_step(COUPLING_START_STEP);
     analysis.set_section_dimensions(COL_B, COL_H);
 

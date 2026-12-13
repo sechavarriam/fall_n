@@ -13,6 +13,14 @@ struct CouplingCommunicators {
     bool     shared_memory_execution{true};
 };
 
+/// Opt-in trait for OpenMPExecutor. A local model type whose step makes no call
+/// into PETSc (or any other library that is not thread safe) may set it to true
+/// and run concurrently. Every local model that builds PETSc objects must keep it
+/// false: PETSc is built without thread safety, and concurrent local solves race
+/// inside it (different results or a deadlock in MPI collectives).
+template <class LocalModel>
+inline constexpr bool thread_safe_local = false;
+
 class SerialExecutor {
 public:
     template <typename Fn>
