@@ -19,6 +19,7 @@
 
 #include <Eigen/Dense>
 
+#include "../materials/InternalFieldSnapshot.hh"
 #include "ConstitutiveKinematics.hh"
 #include "../materials/local_problem/ContinuumLocalProblem.hh"
 
@@ -32,6 +33,13 @@ struct IsotropicDamageState {
 
     [[nodiscard]] double d() const noexcept { return damage; }
 };
+
+/// Exported field: the damage variable.
+inline void fields(const IsotropicDamageState& s, InternalFieldSnapshot& out)
+{
+    out.damage = s.damage;
+}
+static_assert(FieldSource<IsotropicDamageState>);
 
 struct DamageTrialState {
     double driving_force{0.0};

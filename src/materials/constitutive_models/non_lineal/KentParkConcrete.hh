@@ -11,6 +11,7 @@
 #include "../../ConstitutiveRelation.hh"
 #include "../../MaterialPolicy.hh"
 #include "../../MaterialBranch.hh"
+#include "../../InternalFieldSnapshot.hh"
 
 struct KentParkState {
     double eps_min{0.0};
@@ -29,6 +30,21 @@ struct KentParkState {
     double eps_t_max{0.0};
     double sig_at_eps_t_max{0.0};
 };
+
+/// Exported fields: branch and the history points of the uniaxial law.
+inline void fields(const KentParkState& s, InternalFieldSnapshot& out)
+{
+    out.kent_park_branch = s.branch;
+    out.history_min_strain = s.eps_min;
+    out.history_min_stress = s.sig_at_eps_min;
+    out.history_closure_strain = s.eps_pl;
+    out.history_max_tensile_strain = s.eps_t_max;
+    out.history_max_tensile_stress = s.sig_at_eps_t_max;
+    out.history_committed_strain = s.eps_committed;
+    out.history_committed_stress = s.sig_committed;
+    out.history_cracked = s.cracked;
+}
+static_assert(FieldSource<KentParkState>);
 
 struct KentParkConcreteTensionConfig {
     double tensile_strength{0.0};

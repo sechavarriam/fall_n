@@ -5,6 +5,7 @@
 #include "../../ConstitutiveState.hh"
 #include "../../MaterialPolicy.hh"
 #include "../../MaterialBranch.hh"
+#include "../../InternalFieldSnapshot.hh"
 #include "../../../continuum/ConstitutiveKinematics.hh"
 #include "../../../fracture/CrackShearTransferLaw.hh"
 
@@ -68,6 +69,15 @@ struct CyclicCrackBandConcrete3DState {
 
     [[nodiscard]] double d() const noexcept { return damage; }
 };
+
+/// Exported fields: damage, smeared cracks and fracturing history.
+inline void fields(const CyclicCrackBandConcrete3DState& s, InternalFieldSnapshot& out)
+{
+    out.damage = s.damage;
+    field_export::set_cracks(out, s);
+    field_export::set_fracture_history(out, s);
+}
+static_assert(FieldSource<CyclicCrackBandConcrete3DState>);
 
 enum class CyclicCrackBandConcrete3DTangentMode {
     // Robust default for global displacement-control runs.

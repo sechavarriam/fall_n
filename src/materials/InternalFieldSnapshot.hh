@@ -44,6 +44,8 @@
 #include <cstddef>
 #include <optional>
 #include <span>
+#include <tuple>
+#include <type_traits>
 #include <vector>
 
 #include "MaterialBranch.hh"
@@ -163,5 +165,76 @@ struct GaussFieldRecord {
     std::vector<double>     pstrain_storage;  // owned copy of plastic strain
     InternalFieldSnapshot   snapshot;         // internal state (cracks, etc.)
 };
+
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  FieldSource — constitutive states that export internal fields
+//
+//  A state with internal fields declares fields(state, snapshot) next to its
+//  definition and writes the members it owns; make_internal_field_snapshot()
+//  calls it through argument-dependent lookup. Each such state asserts
+//  FieldSource<State> in its own header, so a renamed member is a compile
+//  error instead of a field that silently disappears from the export.
+// ═══════════════════════════════════════════════════════════════════════════
+
+template <class State>
+concept FieldSource = requires(const State& s, InternalFieldSnapshot& out) { fields(s, out); };
+
+namespace field_export {
+
+/// Plastic strain (Voigt) as a view into the state.
+template <class Vector>
+void set_plastic_strain(InternalFieldSnapshot& out, const Vector& eps_p)
+{
+    out.plastic_strain = std::span<const double>(eps_p.data(), eps_p.size());
+}
+
+/// Smeared cracks of a state with num_cracks, crack_normals, crack_strain,
+/// crack_strain_max and crack_closed: normals are promoted to 3D (z = 0 for a
+/// plane state) for the glyph export of up to three cracks.
+template <class State>
+void set_cracks(InternalFieldSnapshot& out, const State& s)
+{
+    out.num_cracks = s.num_cracks;
+    using Normal = std::remove_cvref_t<decltype(s.crack_normals[0])>;
+    auto normal = [&](std::size_t i) -> std::array<double, 3> {
+        if constexpr (Normal::SizeAtCompileTime >= 3) {
+            return {s.crack_normals[i][0], s.crack_normals[i][1], s.crack_normals[i][2]};
+        } else {
+            return {s.crack_normals[i][0], s.crack_normals[i][1], 0.0};
+        }
+    };
+    if (s.num_cracks >= 1) {
+        out.crack_normal_1 = normal(0);
+        out.crack_strain_1 = s.crack_strain[0];
+        out.crack_strain_max_1 = s.crack_strain_max[0];
+        out.crack_closed_1 = s.crack_closed[0] ? 1.0 : 0.0;
+    }
+    if (s.num_cracks >= 2) {
+        out.crack_normal_2 = normal(1);
+        out.crack_strain_2 = s.crack_strain[1];
+        out.crack_strain_max_2 = s.crack_strain_max[1];
+        out.crack_closed_2 = s.crack_closed[1] ? 1.0 : 0.0;
+    }
+    if constexpr (std::tuple_size_v<std::remove_cvref_t<decltype(s.crack_normals)>> >= 3) {
+        if (s.num_cracks >= 3) {
+            out.crack_normal_3 = normal(2);
+            out.crack_strain_3 = s.crack_strain[2];
+            out.crack_strain_max_3 = s.crack_strain_max[2];
+            out.crack_closed_3 = s.crack_closed[2] ? 1.0 : 0.0;
+        }
+    }
+}
+
+/// Fracturing history invariants and the measure they refer to.
+template <class State>
+void set_fracture_history(InternalFieldSnapshot& out, const State& s)
+{
+    out.sigma_o_max = s.sigma_o_max;
+    out.tau_o_max = s.tau_o_max;
+    out.fracture_history_measure = State::fracture_history_measure;
+}
+
+}  // namespace field_export
 
 #endif // FALL_N_INTERNAL_FIELD_SNAPSHOT_HH

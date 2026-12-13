@@ -2,6 +2,7 @@
 #define FN_PLASTICITY_CONCEPTS_HH
 
 #include <concepts>
+#include "../../../InternalFieldSnapshot.hh"
 #include <cstddef>
 #include <cmath>
 
@@ -89,6 +90,17 @@ struct PlasticInternalVariables {
     PlasticInternalVariables& operator=(const PlasticInternalVariables&)    = default;
     PlasticInternalVariables& operator=(PlasticInternalVariables&&) noexcept = default;
 };
+
+/// Exported fields: plastic strain, and the equivalent plastic strain when the
+/// hardening state carries one.
+template <std::size_t N, typename HardeningStateT>
+void fields(const PlasticInternalVariables<N, HardeningStateT>& s, InternalFieldSnapshot& out)
+{
+    field_export::set_plastic_strain(out, s.eps_p());
+    if constexpr (requires { s.eps_bar_p(); }) {
+        out.equivalent_plastic_strain = s.eps_bar_p();
+    }
+}
 
 
 // =============================================================================

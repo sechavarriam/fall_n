@@ -5,6 +5,7 @@
 #include "../../ConstitutiveState.hh"
 #include "../../MaterialPolicy.hh"
 #include "../../MaterialBranch.hh"
+#include "../../InternalFieldSnapshot.hh"
 #include "../../../continuum/ConstitutiveKinematics.hh"
 #include "../../../fracture/CrackShearTransferLaw.hh"
 
@@ -72,6 +73,15 @@ struct FixedCrackBandConcrete3DState {
         return std::max({damage[0], damage[1], damage[2]});
     }
 };
+
+/// Exported fields: damage, smeared cracks and fracturing history.
+inline void fields(const FixedCrackBandConcrete3DState& s, InternalFieldSnapshot& out)
+{
+    out.damage = s.d();
+    field_export::set_cracks(out, s);
+    field_export::set_fracture_history(out, s);
+}
+static_assert(FieldSource<FixedCrackBandConcrete3DState>);
 
 class FixedCrackBandConcrete3D {
 

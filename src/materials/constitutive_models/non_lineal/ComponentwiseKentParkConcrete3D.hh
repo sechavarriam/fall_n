@@ -5,6 +5,7 @@
 #include "../../ConstitutiveState.hh"
 #include "../../MaterialPolicy.hh"
 #include "../../MaterialBranch.hh"
+#include "../../InternalFieldSnapshot.hh"
 #include "../../../continuum/ConstitutiveKinematics.hh"
 #include "KentParkConcrete.hh"
 
@@ -69,6 +70,15 @@ struct ComponentwiseKentParkConcrete3DState {
         return static_cast<double>(num_cracks) / 3.0;
     }
 };
+
+/// Exported fields: damage, smeared cracks and fracturing history.
+inline void fields(const ComponentwiseKentParkConcrete3DState& s, InternalFieldSnapshot& out)
+{
+    out.damage = s.d();
+    field_export::set_cracks(out, s);
+    field_export::set_fracture_history(out, s);
+}
+static_assert(FieldSource<ComponentwiseKentParkConcrete3DState>);
 
 class ComponentwiseKentParkConcrete3D {
 public:

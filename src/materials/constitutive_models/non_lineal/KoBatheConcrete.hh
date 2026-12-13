@@ -63,6 +63,7 @@
 
 #include "../../MaterialPolicy.hh"
 #include "../../MaterialBranch.hh"
+#include "../../InternalFieldSnapshot.hh"
 #include "../../ConstitutiveRelation.hh"
 #include "../../local_problem/LocalNewtonAcceptance.hh"
 
@@ -296,6 +297,16 @@ struct KoBatheState {
         return std::sqrt(ep1 * ep1 + ep2 * ep2 + ep3 * ep3);
     }
 };
+
+/// Exported fields: plastic strains, smeared cracks and fracturing history.
+inline void fields(const KoBatheState& s, InternalFieldSnapshot& out)
+{
+    field_export::set_plastic_strain(out, s.eps_p());
+    out.equivalent_plastic_strain = s.eps_bar_p();
+    field_export::set_cracks(out, s);
+    field_export::set_fracture_history(out, s);
+}
+static_assert(FieldSource<KoBatheState>);
 
 
 // =============================================================================

@@ -40,6 +40,7 @@
 
 #include "KoBatheConcrete.hh"   // Reuses KoBatheParameters
 #include "../../MaterialBranch.hh"   // KoBathe3DSolutionMode
+#include "../../InternalFieldSnapshot.hh"
 
 
 // -----------------------------------------------------------------------------
@@ -277,6 +278,25 @@ struct KoBatheState3D {
         return std::sqrt(ep1 * ep1 + ep2 * ep2 + ep3 * ep3);
     }
 };
+
+/// Exported fields: plastic strains, smeared cracks, fracturing history and the
+/// solution diagnostics of the last update.
+inline void fields(const KoBatheState3D& s, InternalFieldSnapshot& out)
+{
+    field_export::set_plastic_strain(out, s.eps_p());
+    out.equivalent_plastic_strain = s.eps_bar_p();
+    field_export::set_cracks(out, s);
+    field_export::set_fracture_history(out, s);
+    out.solution_mode = s.last_solution_mode;
+    out.trial_sigma_o = s.last_trial_sigma_o;
+    out.trial_tau_o = s.last_trial_tau_o;
+    out.no_flow_coupling_update_norm = s.last_no_flow_coupling_update_norm;
+    out.no_flow_recovery_residual = s.last_no_flow_recovery_residual;
+    out.no_flow_stabilization_iterations = s.last_no_flow_stabilization_iterations;
+    out.no_flow_crack_state_switches = s.last_no_flow_crack_state_switches;
+    out.no_flow_stabilized = s.last_no_flow_stabilized;
+}
+static_assert(FieldSource<KoBatheState3D>);
 
 enum class KoBathe3DMaterialTangentMode {
     FractureSecant,
