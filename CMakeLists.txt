@@ -742,6 +742,38 @@ fall_n_add_test(TARGET fall_n_fe2_consistency_test
     NAME fe2_consistency  SOURCE tests/test_fe2_consistency.cpp
     LIBS FULL  LABEL integration  DOCTEST)
 
+fall_n_add_test(TARGET fall_n_gauss_exactness_test
+    NAME gauss_exactness  SOURCE tests/test_gauss_exactness.cpp
+    LIBS EIGEN  LABEL unit  DOCTEST)
+
+fall_n_add_test(TARGET fall_n_rc_section_test
+    NAME rc_section  SOURCE tests/test_rc_section.cpp
+    LIBS EIGEN  LABEL unit  DOCTEST)
+
+fall_n_add_test(TARGET fall_n_kin_finite_strain_test
+    NAME kin_finite_strain  SOURCE tests/test_kin_finite_strain.cpp
+    LIBS FULL  LABEL unit  DOCTEST)
+
+fall_n_add_test(TARGET fall_n_mat_state_test
+    NAME mat_state  SOURCE tests/test_mat_state.cpp
+    LIBS FULL  LABEL unit  DOCTEST)
+
+fall_n_add_test(TARGET fall_n_solve_time_order_test
+    NAME solve_time_order  SOURCE tests/test_solve_time_order.cpp
+    LIBS FULL  LABEL unit  DOCTEST)
+
+fall_n_add_test(TARGET fall_n_solve_mms_test
+    NAME solve_mms  SOURCE tests/test_solve_mms.cpp
+    LIBS FULL  LABEL integration  DOCTEST)
+
+fall_n_add_test(TARGET fall_n_elem_plate_test
+    NAME elem_plate  SOURCE tests/test_elem_plate.cpp
+    LIBS FULL  LABEL integration  DOCTEST)
+
+fall_n_add_test(TARGET fall_n_elem_big_rotation_test
+    NAME elem_big_rotation  SOURCE tests/test_elem_big_rotation.cpp
+    LIBS FULL  LABEL integration  DOCTEST)
+
 fall_n_add_test(TARGET fall_n_vtk_tensor_fields_test
     NAME vtk_tensor_field_derivatives  SOURCE tests/test_vtk_tensor_field_derivatives.cpp
     LIBS NONE  LABEL unit  DOCTEST)
