@@ -32,8 +32,8 @@
 //    - shear transfer is degraded per crack pair, not by one scalar damage;
 //    - unilateral crack closure recovers compression only after the crack
 //      closes over its historical opening scale;
-//    - the tangent is a bounded central-difference tangent for this exploratory
-//      richer branch.
+//    - the tangent is the diagonal secant stiffness of the fixed-crack basis
+//      rotated back to the global basis, not the consistent tangent.
 //
 //  This is still a smeared-crack continuum material, not XFEM.  Its purpose is
 //  to decide whether a richer host law can close the reduced RC local benchmark

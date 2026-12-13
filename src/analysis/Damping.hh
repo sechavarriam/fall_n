@@ -21,9 +21,8 @@
 //
 //  For the case of two different damping ratios ξ₁ and ξ₂:
 //
-//    [α]   1         [ ω₁·ω₂   -1 ] [ξ₁]
-//    [β] = ───────── [-ω₂       ω₁] [ξ₂]
-//          ω₁² - ω₂²
+//    α = 2·ω₁·ω₂·(ξ₁·ω₂ − ξ₂·ω₁) / (ω₂² − ω₁²)
+//    β = 2·(ξ₂·ω₂ − ξ₁·ω₁) / (ω₂² − ω₁²)
 //
 //  ─── Customization points ───────────────────────────────────────────────
 //
@@ -70,8 +69,7 @@ inline DampingAssembler rayleigh(double alpha_M, double beta_K) {
 //  Computes α and β from two circular frequencies ω₁, ω₂ and
 //  damping ratios ξ₁, ξ₂:
 //
-//    |ξ₁| = 1  | 1/ω₁  ω₁ | |α/2|
-//    |ξ₂|   2  | 1/ω₂  ω₂ | |β/2|
+//    ξᵢ = α / (2·ωᵢ) + β·ωᵢ / 2,    i = 1, 2
 
 inline DampingAssembler rayleigh_from_frequencies(
     double omega1, double omega2,

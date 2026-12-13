@@ -128,9 +128,9 @@ static_assert(ShellKinematicPolicyConcept<SmallRotation>);
 //
 //    1. Reference frame R₀ computed from initial geometry (same as SmallRotation).
 //
-//    2. At each iteration, update the element frame R_n from the average
-//       deformed position of the nodes (centroid translation + polar
-//       decomposition of the mid-surface deformation gradient).
+//    2. At each iteration, update the element frame R_n from the deformed
+//       tangent vectors at the element center, orthonormalized by
+//       Gram–Schmidt (not a polar decomposition).
 //
 //    3. Local DOFs = T(R_n)·(u_global − u_rigid), where u_rigid is the
 //       rigid body motion of the element.
@@ -156,14 +156,11 @@ struct Corotational {
 
     /// Update frame from deformed mid-surface.
     ///
-    /// Computes the best-fit rotation of the deformed element nodes using
-    /// a polar decomposition of the relative deformation gradient at the
-    /// element center.
-    ///
-    /// For a flat quad/tri element:
-    ///   1. Compute deformed node positions: x_i = X_i + u_i
-    ///   2. Evaluate tangent vectors at center from deformed positions
-    ///   3. Build new frame via Gram-Schmidt on deformed tangents
+    /// The frame is built from the deformed tangent vectors at the element
+    /// center, t_k = J_ref(:,k) + Σ_I ∂N_I/∂ξ_k · u_I, by Gram–Schmidt:
+    /// e1 along t1, e3 normal to t1 and t2, e2 = e3 × e1.  This is not a
+    /// polar decomposition, so the frame follows t1 and is not the best-fit
+    /// rotation of the element.  A degenerate pair of tangents returns R_ref.
     static Eigen::Matrix3d update_frame(
         const Eigen::Matrix3d& R_ref,
         ElementGeometry<3>* geometry,
@@ -179,20 +176,10 @@ struct Corotational {
         Eigen::Vector3d t2 = Eigen::Vector3d::Zero();
 
         for (std::size_t I = 0; I < n_nodes; ++I) {
-            // Deformed position = original + displacement
-            Eigen::Vector3d x_def;
-            for (int d = 0; d < 3; ++d)
-                x_def[d] = geometry->map_local_point(center)[d] +
-                           u_global[I * 6 + d];
-
-            // Actually we need: position of node I (not center)
-            // Let's use the proper approach — evaluate Jacobian from deformed coords
-
             double dN_dxi  = geometry->dH_dx(I, 0, center);
             double dN_deta = geometry->dH_dx(I, 1, center);
 
-            // Original position contribution to reference Jacobian
-            // We need the DEFORMED Jacobian, so add displacement contribution
+            // Displacement part of the deformed Jacobian
             Eigen::Vector3d u_I(u_global[I * 6], u_global[I * 6 + 1], u_global[I * 6 + 2]);
 
             t1 += dN_dxi  * u_I;
