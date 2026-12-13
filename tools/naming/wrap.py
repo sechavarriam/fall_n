@@ -1,0 +1,541 @@
+#!/usr/bin/env python3
+"""Put the declarations of a wrap batch into their new namespaces (plan section J3).
+
+A wrap batch (B1w, B2w, ...) lists entities whose namespace changes. A token substitution
+cannot move a declaration into another namespace, so this tool edits the namespace blocks
+of the declaring files; tools/naming/apply.py then qualifies every user with the same rows.
+
+For each namespace block, or the file level, that declares rows of the batch:
+  - when every statement of the block goes to one new namespace, the opener and the
+    comment on its closing brace are rewritten in place;
+  - otherwise the block is cut at statement boundaries and each run of statements that
+    moves gets its own namespace block.
+A statement moves with a row when it declares the row's name (class, struct, union, enum,
+concept, alias, function, variable, forward declaration), when it is a deduction guide of
+a moved class template, or when it defines a member of a moved class out of line. Comment
+lines directly above a statement move with it.
+
+The tool changes nothing in a file when a cut would fall inside a preprocessor conditional
+that the block does not contain, when one statement would move to two namespaces, when a
+new namespace does not nest in the enclosing one, or when, after the edit, a declaration
+of a row is not in the row's new namespace.
+
+Usage
+  py -3.12 tools/naming/wrap.py --table tools/naming/renames.csv --batch B1w [--write]
+         [--paths src tests ...]
+Without --write the tool reports what it would change and writes nothing.
+"""
+from __future__ import annotations
+
+import argparse
+import collections
+import dataclasses
+import pathlib
+import re
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from apply import (NAMESPACE_KINDS, Row, load_rows, preprocessor_lines,  # noqa: E402
+                   source_files, tokenize)
+
+CLASS_KEYS = {"class", "struct", "union", "enum"}
+SPECIFIERS = {"inline", "constexpr", "consteval", "constinit", "static", "extern", "export",
+              "typename", "const", "volatile", "auto", "virtual", "explicit", "friend",
+              "thread_local", "mutable", "noexcept"}
+
+
+@dataclasses.dataclass
+class Stmt:
+    first: int                 # index into the code-token list
+    last: int                  # index of the boundary token (`;` or `}`)
+    start: int = 0             # first character, attached comments included
+    end: int = 0               # one past the last character, end of line included
+    declares: list = dataclasses.field(default_factory=list)   # (kind, name, quals)
+    target: str | None = None
+
+
+@dataclasses.dataclass
+class Block:
+    path: str                  # full namespace path ("" for the file level)
+    parent: str                # path of the enclosing block
+    open_start: int = -1       # `namespace` keyword (-1 for the file level)
+    open_end: int = -1         # one past `{`
+    close_start: int = -1      # the closing `}`
+    stmts: list = dataclasses.field(default_factory=list)
+
+
+# --- parsing ---------------------------------------------------------------------------
+
+def _skip_balanced(texts, k, open_, close):
+    depth = 0
+    while k < len(texts):
+        if texts[k] == open_:
+            depth += 1
+        elif texts[k] == close:
+            depth -= 1
+            if depth == 0:
+                return k + 1
+        k += 1
+    return k
+
+
+def head_info(texts):
+    """What a namespace-level statement declares: list of (kind, name, qualifiers).
+
+    `texts` are the code-token texts of the statement up to its body or its end.
+    """
+    k, n = 0, len(texts)
+    while k < n:
+        if texts[k] == "[" and k + 1 < n and texts[k + 1] == "[":
+            k = _skip_balanced(texts, k, "[", "]")
+        elif texts[k] == "template" and k + 1 < n and texts[k + 1] == "<":
+            k = _skip_balanced(texts, k + 1, "<", ">")
+        elif texts[k] == "requires":
+            k += 1
+            if k < n and texts[k] == "(":
+                k = _skip_balanced(texts, k, "(", ")")
+            else:
+                while k < n and (re.match(r"[A-Za-z_]\w*$", texts[k]) or texts[k] == "::"):
+                    k += 1
+                    if k < n and texts[k] == "<":
+                        k = _skip_balanced(texts, k, "<", ">")
+                    while k < n and texts[k] in ("&&", "||", "&", "|"):
+                        k += 1
+        else:
+            break
+    if k >= n:
+        return []
+    t = texts[k]
+    if t == "using" and k + 2 < n and texts[k + 2] == "=":
+        return [("alias", texts[k + 1], [])]
+    if t == "using":
+        return []
+    if t == "concept" and k + 1 < n:
+        return [("concept", texts[k + 1], [])]
+    if t == "static_assert":
+        return []
+    # class-key at angle and paren depth 0
+    angle = paren = 0
+    j = k
+    while j < n:
+        x = texts[j]
+        if x in ("{", ";", "=") and angle == 0 and paren == 0:
+            break
+        if x == "(" and angle == 0:
+            break
+        if x == "<":
+            angle += 1
+        elif x == ">" and angle:
+            angle -= 1
+        elif x in CLASS_KEYS and angle == 0 and paren == 0:
+            m = j + 1
+            if x == "enum" and m < n and texts[m] in ("class", "struct"):
+                m += 1
+            while m < n and texts[m] == "[" and m + 1 < n and texts[m + 1] == "[":
+                m = _skip_balanced(texts, m, "[", "]")
+            if m < n and re.match(r"[A-Za-z_]\w*$", texts[m]):
+                return [("type", texts[m], [])]
+            return []
+        j += 1
+    # function, deduction guide or variable: the declarator before the first `(`, or
+    # before the first `=`, `{`, `[` or `;`, at angle and paren depth 0
+    angle = 0
+    j = k
+    while j < n:
+        x = texts[j]
+        if x == "<" and j > 0 and re.match(r"[A-Za-z_]\w*$", texts[j - 1]):
+            angle += 1
+        elif x == ">" and angle:
+            angle -= 1
+        elif angle == 0 and x in ("(", "=", "{", "[", ";"):
+            break
+        j += 1
+    if j == 0 or j >= n:
+        return []
+    m = j - 1
+    if m < 0 or not re.match(r"[A-Za-z_]\w*$", texts[m]) or texts[m] in SPECIFIERS:
+        return []
+    name, quals = texts[m], []
+    q = m
+    while q >= 2 and texts[q - 1] == "::":
+        q -= 2
+        if texts[q] == ">":                       # Class<T>::member
+            depth, r = 0, q
+            while r >= 0:
+                if texts[r] == ">":
+                    depth += 1
+                elif texts[r] == "<":
+                    depth -= 1
+                    if depth == 0:
+                        break
+                r -= 1
+            q = r - 1
+        if q >= 0 and re.match(r"[A-Za-z_]\w*$", texts[q]):
+            quals.insert(0, texts[q])
+        else:
+            break
+    return [("function" if texts[j] == "(" else "variable", name, quals)]
+
+
+def parse(text):
+    """Namespace blocks of a file with their statements, and the code tokens."""
+    toks = tokenize(text)
+    pp = preprocessor_lines(text)
+    code = [i for i, t in enumerate(toks)
+            if t.kind in ("id", "num", "op", "other") and t.line not in pp]
+    texts = [toks[i].text for i in code]
+    file_block = Block("", "")
+    blocks = [file_block]
+    stack = []                 # entries: Block (namespace) or "x" (any other brace)
+    stmt_first = None
+    pending_ns = None
+    body_open = {}             # code index of `{` -> statement first index (at ns level)
+    paren = 0                  # ( and [ depth of the current namespace-level statement
+
+    def ns_level():
+        return not stack or isinstance(stack[-1], Block)
+
+    def current():
+        for e in reversed(stack):
+            if isinstance(e, Block):
+                return e
+        return file_block
+
+    pos = 0
+    while pos < len(code):
+        x = texts[pos]
+        at_ns = ns_level()
+        if at_ns and stmt_first is None and x not in ("}",):
+            stmt_first = pos
+        if x == "namespace" and at_ns and stmt_first == pos:
+            k, names = pos + 1, []
+            while k < len(code) and texts[k] not in ("{", ";", "="):
+                if re.match(r"[A-Za-z_]\w*$", texts[k]) and texts[k] != "inline":
+                    names.append(texts[k])
+                k += 1
+            if k < len(code) and texts[k] == "{":
+                outer = current().path
+                path = "::".join(p for p in (outer, "::".join(names)) if p)
+                if not names:
+                    path = outer + "::(anonymous)" if outer else "(anonymous)"
+                pending_ns = Block(path, outer, toks[code[pos]].start, toks[code[k]].start + 1)
+                pending_ns.first_stmt = pos
+                pos = k
+                continue
+        if at_ns and x in ("(", "["):
+            paren += 1
+        elif at_ns and x in (")", "]") and paren:
+            paren -= 1
+        if x == "{":
+            if pending_ns is not None:
+                stack.append(pending_ns)
+                blocks.append(pending_ns)
+                pending_ns = None
+                stmt_first = None
+                paren = 0
+            elif at_ns and paren:
+                stack.append(("inner", pos))         # a braced value inside ( ) or [ ]
+            else:
+                if at_ns:
+                    body_open[pos] = stmt_first
+                stack.append(("x", pos))
+            pos += 1
+            continue
+        if x == "}":
+            if not stack:
+                pos += 1
+                continue
+            top = stack.pop()
+            if isinstance(top, Block):
+                if stmt_first is not None:
+                    errors_at_close = Stmt(stmt_first, pos - 1)
+                    top.stmts.append(errors_at_close)
+                top.close_start = toks[code[pos]].start
+                parent = current()
+                parent.stmts.append(Stmt(top.first_stmt, pos, declares=[("namespace", top.path, [])]))
+                stmt_first = None
+                paren = 0
+                pos += 1
+                continue
+            if top[0] == "x" and ns_level():
+                first = body_open.get(top[1], stmt_first)
+                head = texts[first:top[1]]
+                nxt = texts[pos + 1] if pos + 1 < len(texts) else ""
+                info = head_info(head)
+                kind = info[0][0] if info else ""
+                if nxt == ";" or kind in ("type", "variable", "alias", "concept"):
+                    pos += 1                         # the statement goes on to its `;`
+                    continue
+                current().stmts.append(Stmt(first, pos, declares=info))
+                stmt_first = None
+                paren = 0
+            pos += 1
+            continue
+        if x == ";" and at_ns:
+            first = stmt_first if stmt_first is not None else pos
+            head = texts[first:pos]
+            bodies = [b for b, f in body_open.items() if f == first]
+            if bodies:
+                head = texts[first:min(bodies)]
+            current().stmts.append(Stmt(first, pos, declares=head_info(head)))
+            stmt_first = None
+            paren = 0
+        pos += 1
+    return toks, code, blocks
+
+
+def attach_extents(text, toks, code, stmt):
+    """Character extent of a statement with the comment lines directly above it."""
+    first_tok = code[stmt.first]
+    start = toks[first_tok].start
+    i = first_tok - 1
+    while i >= 0 and toks[i].kind in ("ws", "lc", "bc"):
+        if toks[i].kind == "ws" and toks[i].text.count("\n") > 1:
+            break
+        if toks[i].kind in ("lc", "bc"):
+            start = toks[i].start
+        i -= 1
+    line_start = text.rfind("\n", 0, start) + 1
+    if not text[line_start:start].strip():
+        start = line_start
+    end = toks[code[stmt.last]].start + 1
+    nl = text.find("\n", end)
+    tail = text[end:nl if nl >= 0 else len(text)]
+    if not tail.strip() or tail.lstrip().startswith("//"):
+        end = nl + 1 if nl >= 0 else len(text)
+    stmt.start, stmt.end = start, end
+
+
+def pp_depth_at(text, offset):
+    depth = 0
+    for line in text[:offset].split("\n"):
+        s = line.lstrip()
+        if re.match(r"#\s*if", s):
+            depth += 1
+        elif re.match(r"#\s*endif", s):
+            depth -= 1
+    return depth
+
+
+# --- planning --------------------------------------------------------------------------
+
+def relative(target, parent):
+    if not parent:
+        return target
+    if target.startswith(parent + "::"):
+        return target[len(parent) + 2:]
+    return None
+
+
+def assign_targets(blocks, rows, errors, rel):
+    by_name = collections.defaultdict(list)
+    for r in rows:
+        if r.kind in NAMESPACE_KINDS:
+            by_name[r.old].append(r)
+    for b in blocks:
+        type_targets = {}
+        for s in b.stmts:
+            for kind, name, quals in s.declares:
+                for r in by_name.get(name, []):
+                    if r.kind == "type" and r.scope == b.path and kind == "type":
+                        type_targets.setdefault(name, r.new_ns)
+        for s in b.stmts:
+            targets = set()
+            for kind, name, quals in s.declares:
+                if kind == "namespace":
+                    continue
+                if quals and quals[-1] in type_targets:
+                    targets.add(type_targets[quals[-1]])         # out-of-line member
+                    continue
+                for r in by_name.get(name, []):
+                    if r.scope == b.path and not quals:
+                        targets.add(r.new_ns)
+            if len(targets) > 1:
+                errors.append(f"{rel}: one statement moves to {sorted(targets)}")
+            elif targets:
+                t = targets.pop()
+                s.target = t if t != b.path else None
+
+
+def plan_block(text, b, errors, rel):
+    """Edits (start, end, replacement) for one block, or [] when nothing moves."""
+    moving = [s for s in b.stmts if s.target]
+    if not moving:
+        return []
+    targets = {s.target for s in moving}
+    staying = [s for s in b.stmts if not s.target]
+    open_depth = pp_depth_at(text, b.open_start if b.open_start >= 0 else b.stmts[0].start)
+    # one target for the whole namespace block: rewrite the opener
+    if b.open_start >= 0 and not staying and len(targets) == 1:
+        t = targets.pop()
+        rel_t = relative(t, b.parent)
+        if rel_t is None:
+            errors.append(f"{rel}: {t} does not nest in '{b.parent}'")
+            return []
+        edits = [(b.open_start, b.open_end, f"namespace {rel_t} {{")]
+        line_end = text.find("\n", b.close_start)
+        line_end = len(text) if line_end < 0 else line_end
+        tail = text[b.close_start + 1:line_end]
+        if re.match(r"\s*//\s*namespace\b", tail):
+            edits.append((b.close_start, line_end, f"}}  // namespace {rel_t}"))
+        return edits
+    # cut the block into runs
+    runs = []
+    for s in b.stmts:
+        t = s.target or b.path
+        if runs and runs[-1][0] == t:
+            runs[-1][1].append(s)
+        else:
+            runs.append((t, [s]))
+    edits = []
+    def opener(t):
+        r = relative(t, b.parent)
+        if r is None:
+            errors.append(f"{rel}: {t} does not nest in '{b.parent}'")
+            r = t
+        return r
+    for idx in range(1, len(runs)):
+        prev_t, cur_t = runs[idx - 1][0], runs[idx][0]
+        cut = runs[idx][1][0].start
+        if pp_depth_at(text, cut) != open_depth:
+            errors.append(f"{rel}: a cut falls inside a preprocessor conditional")
+            return []
+        open_ = f"namespace {opener(cur_t)} {{\n\n" if cur_t else ""
+        sep = (f"}}  // namespace {opener(prev_t)}\n\n" if prev_t else "") + open_
+        edits.append((cut, cut, sep))
+    first_t, last_t = runs[0][0], runs[-1][0]
+    if b.open_start >= 0:
+        edits.append((b.open_start, b.open_end, f"namespace {opener(first_t)} {{"))
+        line_end = text.find("\n", b.close_start)
+        line_end = len(text) if line_end < 0 else line_end
+        tail = text[b.close_start + 1:line_end]
+        if re.match(r"\s*//\s*namespace\b", tail):
+            edits.append((b.close_start, line_end, f"}}  // namespace {opener(last_t)}"))
+    else:
+        # the file level: wrap the first and last runs when they move
+        if first_t:
+            s0 = runs[0][1][0].start
+            edits.append((s0, s0, f"namespace {first_t} {{\n\n"))
+        if last_t:
+            s1 = runs[-1][1][-1].end
+            if pp_depth_at(text, s1) != open_depth:
+                errors.append(f"{rel}: a cut falls inside a preprocessor conditional")
+                return []
+            edits.append((s1, s1, f"\n}}  // namespace {last_t}\n"))
+    return edits
+
+
+def apply_edits(text, edits):
+    edits = sorted(edits, key=lambda e: (e[0], e[1]))
+    out, last = [], 0
+    for a, b, s in edits:
+        if a < last:
+            raise ValueError("overlapping edits")
+        out.append(text[last:a])
+        out.append(s)
+        last = b
+    out.append(text[last:])
+    return "".join(out)
+
+
+def declaration_counts(text, rows):
+    """(name, namespace path) -> number of statements of `text` that declare it."""
+    toks, code, blocks = parse(text)
+    wanted = {r.old for r in rows if r.kind in NAMESPACE_KINDS}
+    out = collections.Counter()
+    for b in blocks:
+        for s in b.stmts:
+            for kind, name, quals in s.declares:
+                if name in wanted and kind != "namespace" and not quals:
+                    out[(name, b.path)] += 1
+    return out
+
+
+def misplaced(old_text, new_text, rows):
+    """Rows whose declarations did not all land in their new namespace."""
+    before, after = declaration_counts(old_text, rows), declaration_counts(new_text, rows)
+    bad = []
+    for r in rows:
+        if r.kind not in NAMESPACE_KINDS or r.scope == r.new_ns:
+            continue
+        n_old = before[(r.old, r.scope)]
+        if after[(r.old, r.scope)] or after[(r.old, r.new_ns)] != n_old + before[(r.old, r.new_ns)]:
+            bad.append(f"{r.old}: {n_old} declarations in '{r.scope}', after the edit "
+                       f"{after[(r.old, r.scope)]} there and {after[(r.old, r.new_ns)]} in "
+                       f"'{r.new_ns}'")
+    return bad
+
+
+def wrap_text(text, rel, rows):
+    """Wrap one file. Returns (new_text, moved_names, errors)."""
+    errors = []
+    names = {r.old for r in rows if r.kind in NAMESPACE_KINDS}
+    if not names & set(re.findall(r"[A-Za-z_]\w*", text)):
+        return text, [], []
+    toks, code, blocks = parse(text)
+    for b in blocks:
+        for s in b.stmts:
+            attach_extents(text, toks, code, s)
+    assign_targets(blocks, rows, errors, rel)
+    edits, moved = [], []
+    for b in blocks:
+        e = plan_block(text, b, errors, rel)
+        if e:
+            edits += e
+            moved += [d[1] for s in b.stmts if s.target for d in s.declares]
+    if errors or not edits:
+        return text, [], errors
+    new_text = apply_edits(text, edits)
+    left = misplaced(text, new_text, rows)
+    if left:
+        return text, [], [f"{rel}: {m}" for m in left]
+    return new_text, moved, []
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parents[2]))
+    ap.add_argument("--table", default="tools/naming/renames.csv")
+    ap.add_argument("--batch", required=True)
+    ap.add_argument("--paths", nargs="*")
+    ap.add_argument("--write", action="store_true")
+    args = ap.parse_args(argv)
+    root = pathlib.Path(args.root)
+    table = pathlib.Path(args.table)
+    rows = load_rows(table if table.is_absolute() else root / table, args.batch)
+    if not rows:
+        print(f"no rows for batch {args.batch}")
+        return 2
+    unapproved = [r.id for r in rows if r.approved.lower() not in ("yes", "y", "1", "true")]
+    if unapproved and args.write:
+        print(f"refusing to write: {len(unapproved)} rows not approved ({unapproved[:5]} ...)")
+        return 2
+    changed, errors, moved = {}, [], collections.Counter()
+    for f in source_files(root, args.paths):
+        rel = f.relative_to(root).as_posix()
+        with open(f, encoding="utf-8", errors="replace", newline="") as fh:
+            text = fh.read()
+        new_text, names, errs = wrap_text(text, rel, rows)
+        errors += errs
+        if new_text != text:
+            changed[f] = new_text
+            moved.update(names)
+    missing = sorted(r.old for r in rows if r.kind in NAMESPACE_KINDS and moved[r.old] == 0)
+    print(f"batch {args.batch}: rows {len(rows)}  files changed {len(changed)}  "
+          f"declarations moved {sum(moved.values())}")
+    for e in errors:
+        print("  error   " + e)
+    if missing:
+        print(f"  rows with no declaration moved: {', '.join(missing[:30])}")
+    if errors:
+        return 1
+    if args.write:
+        for f, text in changed.items():
+            with open(f, "w", encoding="utf-8", newline="") as fh:
+                fh.write(text)
+        print(f"wrote {len(changed)} files")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
