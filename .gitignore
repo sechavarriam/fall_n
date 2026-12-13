@@ -45,9 +45,10 @@ data/tmp/
 *.pvd
 *.log
 
-# Meshes are generated from their .geo files, except the committed test fixture
+# Meshes are generated from their .geo files, except the committed test fixtures
 *.msh
 !tests/validation_cube.msh
+!tests/data/*.msh
 *.geo.opt
 
 # Recorded ground motions are never committed (licences differ per provider)

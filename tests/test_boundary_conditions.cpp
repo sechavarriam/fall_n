@@ -1,9 +1,9 @@
 // Tests for node selectors, per-DOF and selector-based constraints, non-zero prescribed
 // values in LinearAnalysis, and ModelState capture.
 //
-// The constraint, solve and capture cases read the Gmsh mesh
-// data/input/Beam_LagCell_Ord1_30x6x3.msh under the source directory; the prescribed-field
-// case builds its own block with make_prismatic_domain.
+// The constraint, solve and capture cases read the Gmsh mesh tests/data/beam_box.msh
+// (30 x 6 x 3 Hex8, generated from beam_box.geo); the prescribed-field case builds its own
+// block with make_prismatic_domain.
 
 #include "header_files.hh"
 
@@ -35,7 +35,7 @@ const std::string BASE = FALL_N_SOURCE_DIR "/";
 #else
 const std::string BASE = "./";
 #endif
-const std::string MESH = BASE + "data/input/Beam_LagCell_Ord1_30x6x3.msh";
+const std::string MESH = BASE + "tests/data/beam_box.msh";
 
 constexpr std::size_t DIM  = 3;
 constexpr std::size_t NDOF = DIM;
