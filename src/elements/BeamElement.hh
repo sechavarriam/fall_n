@@ -106,7 +106,14 @@ private:
 
     // Element frame (rotation matrix: local → global is Rᵀ)
     beam::FrameData<Dim> frame0_{};  ///< Reference-configuration frame
-    beam::FrameData<Dim> frame_n_{}; ///< Current frame (= frame0_ for SmallRotation)
+    beam::FrameData<Dim> frame_n_{}; ///< Frame of the last evaluated configuration
+
+    using KinematicsT = typename KinematicPolicy::template Kinematics<Dim>;
+    using LocalVectorT = Eigen::Vector<double, total_dofs>;
+
+    /// History of the kinematic policy (committed nodal rotations of the 3D
+    /// corotational beam); copied with the element by model checkpoints.
+    typename KinematicPolicy::template State<Dim> kinematic_state_{};
 
     // ── DOF index cache ─────────────────────────────────────────────────
     mutable std::vector<PetscInt> dof_indices_;
@@ -151,52 +158,58 @@ private:
         frame_n_ = frame0_;
     }
 
-    // Update the current frame (no-op for SmallRotation, recomputes for Corotational).
-    void update_current_frame(const Eigen::VectorXd& u_e) {
+    // Kinematics for the global element DOFs u_e: current frame and local DOFs
+    // of the linear element on the reference length.
+    KinematicsT kinematics_of(const Eigen::VectorXd& u_e) const {
         auto [x0, x1] = node_coords();
-
-        Eigen::Vector<double, Dim> u0, u1;
-        for (std::size_t i = 0; i < Dim; ++i) {
-            u0[i] = u_e[i];
-            u1[i] = u_e[dofs_per_node + i];
-        }
-
-        frame_n_ = KinematicPolicy::template update_frame<Dim>(frame0_, x0, x1, u0, u1);
+        const LocalVectorT u = u_e.template head<total_dofs>();
+        return KinematicPolicy::template evaluate<Dim>(frame0_, kinematic_state_, x0, x1, u);
     }
 
-    // Build the block-diagonal global-to-local transformation matrix T.
-    // For 2 nodes, T has two blocks of size (dofs_per_node × dofs_per_node):
-    //   T = blkdiag(T_node, T_node)
-    // where T_node = blkdiag(R, R) for 3D (translations + rotations)
-    //   or  T_node = [R  0; 0  1] for 2D (translations + scalar rotation)
-    static TMatrixT build_transformation_matrix(
-        const Eigen::Matrix<double, Dim, Dim>& R)
-    {
-        TMatrixT T = TMatrixT::Zero();
-
-        Eigen::Matrix<double, dofs_per_node, dofs_per_node> T_node =
-            Eigen::Matrix<double, dofs_per_node, dofs_per_node>::Zero();
-
-        if constexpr (Dim == 2) {
-            T_node.template topLeftCorner<2, 2>() = R;
-            T_node(2, 2) = 1.0;
-        }
-        else if constexpr (Dim == 3) {
-            T_node.template topLeftCorner<3, 3>()     = R;
-            T_node.template bottomRightCorner<3, 3>() = R;
-        }
-
-        constexpr std::size_t n_nodes = 2;
-        for (std::size_t nd = 0; nd < n_nodes; ++nd) {
-            const auto off = nd * dofs_per_node;
-            T.block(off, off, dofs_per_node, dofs_per_node) = T_node;
-        }
-
-        return T;
+    // As kinematics_of, also keeping the current frame for rotation_matrix().
+    KinematicsT kinematics(const Eigen::VectorXd& u_e) {
+        auto k = kinematics_of(u_e);
+        frame_n_ = k.frame;
+        return k;
     }
 
-    TMatrixT transformation_matrix() const {
-        return build_transformation_matrix(frame_n_.R);
+    // Local internal force f = ∫ Bᵀ σ ds for local DOFs u_loc.
+    LocalVectorT local_force(const LocalVectorT& u_loc) {
+        LocalVectorT f = LocalVectorT::Zero();
+        const auto ngp = geometry_->num_integration_points();
+        for (std::size_t gp = 0; gp < ngp; ++gp) {
+            auto xi_view = geometry_->reference_integration_point(gp);
+            const double w  = geometry_->weight(gp);
+            const double dm = geometry_->differential_measure(xi_view);
+            const auto B_gp = B_local(xi_view[0]);
+            StateVariableT strain;
+            strain.set_components(B_gp * u_loc);
+            const auto sigma = sections_[gp].compute_response(strain);
+            f += w * dm * (B_gp.transpose() * sigma.components());
+        }
+        return f;
+    }
+
+    // Local tangent ∫ Bᵀ C_t B ds and, for geometrically nonlinear kinematics,
+    // the local internal force the global tangent needs.
+    std::pair<KMatrixT, LocalVectorT> local_tangent(const LocalVectorT& u_loc) {
+        KMatrixT K = KMatrixT::Zero();
+        LocalVectorT f = LocalVectorT::Zero();
+        const auto ngp = geometry_->num_integration_points();
+        for (std::size_t gp = 0; gp < ngp; ++gp) {
+            auto xi_view = geometry_->reference_integration_point(gp);
+            const double w  = geometry_->weight(gp);
+            const double dm = geometry_->differential_measure(xi_view);
+            const auto B_gp = B_local(xi_view[0]);
+            StateVariableT strain;
+            strain.set_components(B_gp * u_loc);
+            K += w * dm * (B_gp.transpose() * sections_[gp].tangent(strain) * B_gp);
+            if constexpr (!KinematicPolicy::is_geometrically_linear) {
+                const auto sigma = sections_[gp].compute_response(strain);
+                f += w * dm * (B_gp.transpose() * sigma.components());
+            }
+        }
+        return {K, f};
     }
 
     // 1D shape functions on [-1, 1].
@@ -208,10 +221,10 @@ private:
     static constexpr double dN1_dxi() { return -0.5; }
     static constexpr double dN2_dxi() { return  0.5; }
 
-    // dN/ds = (dN/dξ) / (ds/dξ) = (dN/dξ) · (2/L)
-    // Uses the current frame's length (= reference for SmallRotation).
-    double dN1_ds() const { return dN1_dxi() * 2.0 / frame_n_.length; }
-    double dN2_ds() const { return dN2_dxi() * 2.0 / frame_n_.length; }
+    // dN/ds = (dN/dξ) / (ds/dξ) = (dN/dξ) · (2/L₀): the local linear element is
+    // defined on the reference length, also in the corotational formulation.
+    double dN1_ds() const { return dN1_dxi() * 2.0 / frame0_.length; }
+    double dN2_ds() const { return dN2_dxi() * 2.0 / frame0_.length; }
 
 
     // ── B matrix (LOCAL coordinates) ────────────────────────────────────
@@ -342,15 +355,10 @@ public:
         return sv.components();
     }
 
-    auto local_state_vector(Vec u_local) const {
-        Eigen::VectorXd u_e = extract_element_dofs(u_local);
-        auto T_cur = transformation_matrix();
-        Eigen::Vector<double, total_dofs> u_g_fixed;
-        for (int i = 0; i < static_cast<int>(total_dofs); ++i)
-            u_g_fixed[i] = u_e[i];
-        auto u_loc = KinematicPolicy::template extract_local_dofs<Dim, total_dofs>(
-            u_g_fixed, frame0_, frame_n_, T_cur);
-        return u_loc;
+    // Local DOFs of the configuration in u_local (the frame is computed from
+    // it, so the result does not depend on the last evaluation).
+    LocalVectorT local_state_vector(Vec u_local) const {
+        return kinematics_of(extract_element_dofs(u_local)).local;
     }
 
     StateVariableT sample_generalized_strain_local(
@@ -444,28 +452,21 @@ public:
 
     // ── Element stiffness matrix (elastic) ──────────────────────────────
     //
-    //  K_local = ∫₋₁¹ Bᵀ(ξ) · C(ξ) · B(ξ) · (L/2) dξ
-    //  K_global = Tᵀ · K_local · T
+    //  K = ∫ Bᵀ C B ds in the local frame, mapped to global by the kinematic
+    //  policy at the reference configuration (u = 0).
 
     KMatrixT K() {
+        const auto k = kinematics_of(Eigen::VectorXd::Zero(total_dofs));
         KMatrixT K_loc = KMatrixT::Zero();
         const auto ngp = geometry_->num_integration_points();
-
         for (std::size_t gp = 0; gp < ngp; ++gp) {
             auto xi_view = geometry_->reference_integration_point(gp);
-            const double xi = xi_view[0];
             const double w  = geometry_->weight(gp);
             const double dm = geometry_->differential_measure(xi_view);
-
-            auto B_gp = B_local(xi);
-            auto C    = sections_[gp].C();
-
-            K_loc += w * dm * (B_gp.transpose() * C * B_gp);
+            const auto B_gp = B_local(xi_view[0]);
+            K_loc += w * dm * (B_gp.transpose() * sections_[gp].C() * B_gp);
         }
-
-        auto T = transformation_matrix();
-        KMatrixT K_global = T.transpose() * K_loc * T;
-        return K_global;
+        return KinematicPolicy::template global_tangent<Dim>(k, K_loc, LocalVectorT::Zero());
     }
 
     void inject_K(Mat& model_K) {
@@ -482,219 +483,46 @@ public:
     }
 
     Eigen::VectorXd compute_internal_force_vector(const Eigen::VectorXd& u_e) {
-        if constexpr (!KinematicPolicy::is_geometrically_linear) {
-            update_current_frame(u_e);
-        }
-
-        auto T = transformation_matrix();
-        Eigen::Vector<double, total_dofs> u_g;
-        for (int i = 0; i < static_cast<int>(total_dofs); ++i) u_g[i] = u_e[i];
-        Eigen::Vector<double, total_dofs> u_loc =
-            KinematicPolicy::template extract_local_dofs<Dim, total_dofs>(
-                u_g, frame0_, frame_n_, T);
-
-        Eigen::Vector<double, total_dofs> f_loc = Eigen::Vector<double, total_dofs>::Zero();
-        const auto ngp = geometry_->num_integration_points();
-
-        for (std::size_t gp = 0; gp < ngp; ++gp) {
-            auto xi_view = geometry_->reference_integration_point(gp);
-            const double xi = xi_view[0];
-            const double w  = geometry_->weight(gp);
-            const double dm = geometry_->differential_measure(xi_view);
-
-            auto B_gp = B_local(xi);
-
-            StateVariableT strain;
-            strain.set_components(B_gp * u_loc);
-
-            auto sigma = sections_[gp].compute_response(strain);
-            f_loc += w * dm * (B_gp.transpose() * sigma.components());
-        }
-
-        return (T.transpose() * f_loc).eval();
+        const auto k = kinematics(u_e);
+        return KinematicPolicy::template global_force<Dim>(k, local_force(k.local));
     }
 
     Eigen::MatrixXd compute_tangent_stiffness_matrix(const Eigen::VectorXd& u_e) {
-        if constexpr (!KinematicPolicy::is_geometrically_linear) {
-            update_current_frame(u_e);
-        }
-
-        auto T = transformation_matrix();
-        Eigen::Vector<double, total_dofs> u_g;
-        for (int i = 0; i < static_cast<int>(total_dofs); ++i) u_g[i] = u_e[i];
-        Eigen::Vector<double, total_dofs> u_loc =
-            KinematicPolicy::template extract_local_dofs<Dim, total_dofs>(
-                u_g, frame0_, frame_n_, T);
-
-        KMatrixT K_loc = KMatrixT::Zero();
-        const auto ngp = geometry_->num_integration_points();
-
-        Eigen::Vector<double, num_strains> avg_forces =
-            Eigen::Vector<double, num_strains>::Zero();
-        [[maybe_unused]] double measure = 0.0;
-
-        for (std::size_t gp = 0; gp < ngp; ++gp) {
-            auto xi_view = geometry_->reference_integration_point(gp);
-            const double xi = xi_view[0];
-            const double w  = geometry_->weight(gp);
-            const double dm = geometry_->differential_measure(xi_view);
-
-            auto B_gp = B_local(xi);
-
-            StateVariableT strain;
-            strain.set_components(B_gp * u_loc);
-
-            auto C_t = sections_[gp].tangent(strain);
-            K_loc += w * dm * (B_gp.transpose() * C_t * B_gp);
-
-            if constexpr (KinematicPolicy::needs_geometric_stiffness) {
-                auto sigma = sections_[gp].compute_response(strain);
-                avg_forces += w * dm * sigma.components();
-                measure += w * dm;
-            }
-        }
-
-        KMatrixT K_glob = T.transpose() * K_loc * T;
-
-        if constexpr (KinematicPolicy::needs_geometric_stiffness) {
-            // The policy expects the section forces averaged over the
-            // element, not their integral along it.
-            auto K_g = KinematicPolicy::template geometric_stiffness<
-                Dim, total_dofs, num_strains>(
-                    (avg_forces / measure).eval(), frame_n_.length);
-            K_glob += T.transpose() * K_g * T;
-        }
-
-        return K_glob;
+        const auto k = kinematics(u_e);
+        const auto [K_loc, f_loc] = local_tangent(k.local);
+        return KinematicPolicy::template global_tangent<Dim>(k, K_loc, f_loc);
     }
 
     // ── Nonlinear element operations ────────────────────────────────────
 
     void compute_internal_forces(Vec u_local, Vec f_local) {
-        Eigen::VectorXd u_e = extract_element_dofs(u_local);
-
-        // Update current frame for geometrically nonlinear policies.
-        if constexpr (!KinematicPolicy::is_geometrically_linear) {
-            update_current_frame(u_e);
-        }
-
-        auto T = transformation_matrix();
-        Eigen::Vector<double, total_dofs> u_g;
-        for (int i = 0; i < static_cast<int>(total_dofs); ++i) u_g[i] = u_e[i];
-        Eigen::Vector<double, total_dofs> u_loc =
-            KinematicPolicy::template extract_local_dofs<Dim, total_dofs>(
-                u_g, frame0_, frame_n_, T);
-
-        Eigen::Vector<double, total_dofs> f_loc = Eigen::Vector<double, total_dofs>::Zero();
-        const auto ngp = geometry_->num_integration_points();
-
-        for (std::size_t gp = 0; gp < ngp; ++gp) {
-            auto xi_view = geometry_->reference_integration_point(gp);
-            const double xi = xi_view[0];
-            const double w  = geometry_->weight(gp);
-            const double dm = geometry_->differential_measure(xi_view);
-
-            auto B_gp = B_local(xi);
-
-            StateVariableT strain;
-            strain.set_components(B_gp * u_loc);
-
-            auto sigma = sections_[gp].compute_response(strain);
-            f_loc += w * dm * (B_gp.transpose() * sigma.components());
-        }
-
-        // Transform local forces → global and assemble
-        Eigen::Vector<double, total_dofs> f_glob = T.transpose() * f_loc;
-
+        const LocalVectorT f = compute_internal_force_vector(extract_element_dofs(u_local));
         ensure_dof_cache();
-        VecSetValues(f_local, static_cast<PetscInt>(dof_indices_.size()),
-                     dof_indices_.data(), f_glob.data(), ADD_VALUES);
+        FALL_N_PETSC_CHECK(VecSetValues(f_local, static_cast<PetscInt>(dof_indices_.size()),
+                                        dof_indices_.data(), f.data(), ADD_VALUES));
     }
 
     void inject_tangent_stiffness(Vec u_local, Mat J_mat) {
-        Eigen::VectorXd u_e = extract_element_dofs(u_local);
-
-        // Update current frame for geometrically nonlinear policies.
-        if constexpr (!KinematicPolicy::is_geometrically_linear) {
-            update_current_frame(u_e);
-        }
-
-        auto T = transformation_matrix();
-        Eigen::Vector<double, total_dofs> u_g;
-        for (int i = 0; i < static_cast<int>(total_dofs); ++i) u_g[i] = u_e[i];
-        Eigen::Vector<double, total_dofs> u_loc =
-            KinematicPolicy::template extract_local_dofs<Dim, total_dofs>(
-                u_g, frame0_, frame_n_, T);
-
-        KMatrixT K_loc = KMatrixT::Zero();
-        const auto ngp = geometry_->num_integration_points();
-
-        Eigen::Vector<double, num_strains> avg_forces =
-            Eigen::Vector<double, num_strains>::Zero();
-        [[maybe_unused]] double measure = 0.0;
-
-        for (std::size_t gp = 0; gp < ngp; ++gp) {
-            auto xi_view = geometry_->reference_integration_point(gp);
-            const double xi = xi_view[0];
-            const double w  = geometry_->weight(gp);
-            const double dm = geometry_->differential_measure(xi_view);
-
-            auto B_gp = B_local(xi);
-
-            StateVariableT strain;
-            strain.set_components(B_gp * u_loc);
-
-            auto C_t = sections_[gp].tangent(strain);
-            K_loc += w * dm * (B_gp.transpose() * C_t * B_gp);
-
-            if constexpr (KinematicPolicy::needs_geometric_stiffness) {
-                auto sigma = sections_[gp].compute_response(strain);
-                avg_forces += w * dm * sigma.components();
-                measure += w * dm;
-            }
-        }
-
-        KMatrixT K_glob = T.transpose() * K_loc * T;
-
-        if constexpr (KinematicPolicy::needs_geometric_stiffness) {
-            // The policy expects the section forces averaged over the
-            // element, not their integral along it.
-            auto K_g = KinematicPolicy::template geometric_stiffness<
-                Dim, total_dofs, num_strains>(
-                    (avg_forces / measure).eval(), frame_n_.length);
-            K_glob += T.transpose() * K_g * T;
-        }
-
+        const KMatrixT K_e = compute_tangent_stiffness_matrix(extract_element_dofs(u_local));
         ensure_dof_cache();
-        FALL_N_PETSC_CHECK(petsc::add_matrix(J_mat, dof_indices_, K_glob));
+        FALL_N_PETSC_CHECK(petsc::add_matrix(J_mat, dof_indices_, K_e));
     }
 
+    // Commits the section states at the converged configuration and then the
+    // history of the kinematic policy.
     void commit_material_state(Vec u_local) {
-        Eigen::VectorXd u_e = extract_element_dofs(u_local);
-
-        if constexpr (!KinematicPolicy::is_geometrically_linear) {
-            update_current_frame(u_e);
-        }
-
-        auto T = transformation_matrix();
-        Eigen::Vector<double, total_dofs> u_g;
-        for (int i = 0; i < static_cast<int>(total_dofs); ++i) u_g[i] = u_e[i];
-        Eigen::Vector<double, total_dofs> u_loc =
-            KinematicPolicy::template extract_local_dofs<Dim, total_dofs>(
-                u_g, frame0_, frame_n_, T);
+        const Eigen::VectorXd u_e = extract_element_dofs(u_local);
+        const auto k = kinematics(u_e);
         const auto ngp = geometry_->num_integration_points();
-
         for (std::size_t gp = 0; gp < ngp; ++gp) {
-            auto xi_view = geometry_->reference_integration_point(gp);
-            const double xi = xi_view[0];
-            auto B_gp = B_local(xi);
-
+            const auto xi_view = geometry_->reference_integration_point(gp);
             StateVariableT strain;
-            strain.set_components(B_gp * u_loc);
-
+            strain.set_components(B_local(xi_view[0]) * k.local);
             sections_[gp].commit(strain);
             sections_[gp].update_state(strain);
         }
+        const LocalVectorT u = u_e.template head<total_dofs>();
+        KinematicPolicy::template commit<Dim>(kinematic_state_, u);
     }
 
     void revert_material_state() {
@@ -752,7 +580,7 @@ public:
         }
 
         // Transform to global coordinates
-        auto T = build_transformation_matrix(frame0_.R);
+        auto T = beam::SmallRotation::transformation<Dim>(frame0_.R);
         return T.transpose() * M_e * T;
     }
 

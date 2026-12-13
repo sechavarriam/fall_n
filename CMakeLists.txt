@@ -774,6 +774,10 @@ fall_n_add_test(TARGET fall_n_elem_plate_test
     NAME elem_plate  SOURCE tests/test_elem_plate.cpp
     LIBS FULL  LABEL integration  DOCTEST)
 
+fall_n_add_test(TARGET fall_n_beam_corotational_test
+    NAME beam_corotational  SOURCE tests/test_beam_corotational.cpp
+    LIBS EIGEN  LABEL unit  DOCTEST)
+
 fall_n_add_test(TARGET fall_n_elem_big_rotation_test
     NAME elem_big_rotation  SOURCE tests/test_elem_big_rotation.cpp
     LIBS FULL  LABEL integration  DOCTEST)

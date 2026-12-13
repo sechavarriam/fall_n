@@ -17,11 +17,8 @@
 // phi = kappa L / (2 N), so the tip is off by (phi / sin phi - 1) times its distance from
 // the root.
 //
-// Both corotational BeamElement variants are checked:
-//   2D (TimoshenkoBeam2D): follows the arc to half a circle; the full circle fails.
-//   3D (TimoshenkoBeam3D): follows the arc only for moderate rotations.
-// The failing levels are kept at full tolerance in test cases marked should_fail, with the
-// cause stated there.
+// Both corotational BeamElement variants are checked, the 2D one (TimoshenkoBeam2D) and
+// the 3D one (TimoshenkoBeam3D), up to the full circle.
 
 #include "header_files.hh"
 
@@ -221,12 +218,8 @@ TEST_CASE("2D corotational cantilever follows the elastica to half a circle") {
     check_run("2D corotational beam", "y", 0.5, levels, run_plane(0.5, levels));
 }
 
-// Known defect. beam::Corotational takes the rigid rotation of a 2D chord as
-// atan2(sin, cos) in (-pi, pi] and subtracts it from the accumulated nodal rotation. Past M = 0.5 M_full the chord of the tip
-// element turns beyond pi, its rigid rotation jumps by -2 pi while the nodal rotations stay
-// continuous, and no equilibrium exists near the previous step: the solve stops at
-// 0.5 M_full.
-TEST_CASE("2D corotational cantilever closes into a full circle" * doctest::should_fail()) {
+// The rigid rotation of each chord is continuous past pi, so the cantilever closes.
+TEST_CASE("2D corotational cantilever closes into a full circle") {
     const std::vector<double> levels{1.0};
     check_run("2D corotational beam", "y", 1.0, levels, run_plane(1.0, levels));
 }
@@ -237,15 +230,9 @@ TEST_CASE("3D corotational cantilever follows the elastica for a moderate rotati
     check_run("3D corotational beam", "z", 0.05, levels, run_space(0.05, levels));
 }
 
-// Known defect. In 3D, beam::Corotational takes the rigid rotation of the chord from the
-// skew part of R_n^T R_0, which is sin(alpha) times the axis rather than alpha, and
-// subtracts it from the nodal rotation vectors. For a chord turned by alpha the deformational rotation is off by
-// alpha - sin(alpha). In equilibrium sin(alpha) of each chord equals the mean rotation of
-// its nodes, so the tip deflection is the small-rotation value kappa L^2 / 2: more than
-// 0.5 % of L too large past M = 0.078 M_full. No equilibrium exists once the mean nodal
-// rotation of the tip element reaches 1 rad (M = 0.163 M_full with 20 elements).
-TEST_CASE("3D corotational cantilever follows the elastica to a full circle" *
-          doctest::should_fail()) {
+// The nodal rotations are updated incrementally and the deformational rotations are
+// logarithms of relative rotations, so the elastica holds up to a full circle.
+TEST_CASE("3D corotational cantilever follows the elastica to a full circle") {
     const std::vector<double> levels{0.25, 0.5, 1.0};
     check_run("3D corotational beam", "z", 1.0, levels, run_space(1.0, levels));
 }
