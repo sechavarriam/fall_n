@@ -67,6 +67,7 @@ namespace fall_n {
 struct Node { int id; };
 inline Node make_node() { return {}; }
 inline gmsh::Node read_node() { return {}; }
+inline int count_nodes() { using Node = int; Node n = 3; return n; }
 }
 """,
     "tools/naming/renames.csv": """id,batch,kind,old,new,scope,docs,note,approved
@@ -101,7 +102,8 @@ EXPECT = {
         # a homonym in another namespace is a different entity
         "src/gmsh.hh": ["struct Node { int tag; };", "inline Node first_node()"],
         "src/node.hh": ["struct Vertex { int id; };", "inline Vertex make_node()",
-                        "inline gmsh::Node read_node()"],
+                        "inline gmsh::Node read_node()",
+                        "using Node = int; Node n = 3;"],
         "src/nested.hh": ["struct Setup { int c; };", "struct Context { double x; };",
                           "    Context ctx;", "inline Solver::Context make_inner()",
                           "inline Setup make_outer()"],

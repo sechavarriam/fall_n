@@ -81,6 +81,32 @@ def _skip_balanced(texts, k, open_, close):
     return k
 
 
+def _skip_requires(texts, k):
+    """Index after the constraint expression of a requires-clause that starts at k: primary
+    expressions (a parenthesized expression, or Name, ns::Name and Name<args>) joined by
+    && or ||."""
+    n = len(texts)
+    while k < n:
+        if texts[k] == "(":
+            k = _skip_balanced(texts, k, "(", ")")
+        elif re.match(r"[A-Za-z_]\w*$", texts[k]) and texts[k] not in CLASS_KEYS:
+            k += 1
+            while k + 1 < n and texts[k] == "::" and re.match(r"[A-Za-z_]\w*$", texts[k + 1]):
+                k += 2
+            if k < n and texts[k] == "<":
+                k = _skip_balanced(texts, k, "<", ">")
+        else:
+            break
+        if k + 1 < n and texts[k] == texts[k + 1] and texts[k] in ("&", "|"):
+            k += 2                          # && or ||, which the tokenizer splits
+            continue
+        if k < n and texts[k] in ("&&", "||"):
+            k += 1
+            continue
+        break
+    return k
+
+
 def head_info(texts):
     """What a namespace-level statement declares: list of (kind, name, qualifiers).
 
@@ -93,16 +119,7 @@ def head_info(texts):
         elif texts[k] == "template" and k + 1 < n and texts[k + 1] == "<":
             k = _skip_balanced(texts, k + 1, "<", ">")
         elif texts[k] == "requires":
-            k += 1
-            if k < n and texts[k] == "(":
-                k = _skip_balanced(texts, k, "(", ")")
-            else:
-                while k < n and (re.match(r"[A-Za-z_]\w*$", texts[k]) or texts[k] == "::"):
-                    k += 1
-                    if k < n and texts[k] == "<":
-                        k = _skip_balanced(texts, k, "<", ">")
-                    while k < n and texts[k] in ("&&", "||", "&", "|"):
-                        k += 1
+            k = _skip_requires(texts, k + 1)
         else:
             break
     if k >= n:

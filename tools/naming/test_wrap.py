@@ -40,7 +40,7 @@ class Keep { int k; };
     # a deduction guide and an out-of-line member move with their class
     "src/algorithms/Box.hh": """#pragma once
 namespace fall_n::algorithms {
-template <class T> struct Box { T v; void f(); };
+template <class T> requires Small<T> && (sizeof(T) > 0) struct Box { T v; void f(); };
 template <class T> Box(T) -> Box<T>;
 template <class T> void Box<T>::f() {}
 inline int keep() { return 1; }
@@ -207,7 +207,7 @@ class Keep { int k; };
 """,
     "src/algorithms/Box.hh": """#pragma once
 namespace fall_n::optim {
-template <class T> struct Box { T v; void f(); };
+template <class T> requires Small<T> && (sizeof(T) > 0) struct Box { T v; void f(); };
 template <class T> Box(T) -> Box<T>;
 template <class T> void Box<T>::f() {}
 }  // namespace fall_n::optim

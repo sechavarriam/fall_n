@@ -545,6 +545,42 @@ def nested_types(texts):
     return nested
 
 
+def local_scopes(text: str) -> dict:
+    """Map a name -> line ranges of the braces (class bodies, function bodies, blocks) that
+    declare a type or an alias with that name. A site of the name inside such a range
+    names the local entity, not a namespace entity of the batch."""
+    toks = [t for t in tokenize(text) if t.kind not in ("ws", "lc", "bc", "str", "chr", "raw")]
+    out = collections.defaultdict(list)
+    stack, pending_ns = [], False          # entries: [is_namespace, start_line, names]
+    for i, t in enumerate(toks):
+        nxt = toks[i + 1] if i + 1 < len(toks) else None
+        if t.kind == "id" and t.text == "namespace":
+            pending_ns = True
+        elif t.text == "{":
+            stack.append([pending_ns, t.line, set()])
+            pending_ns = False
+        elif t.text == "}":
+            if stack:
+                is_ns, start, names = stack.pop()
+                for name in names:
+                    out[name].append((start, t.line))
+        elif t.text in (";", "=", "(") and pending_ns:
+            pending_ns = False
+        if not stack or stack[-1][0] or nxt is None or nxt.kind != "id":
+            continue
+        if t.text == "using" and i + 2 < len(toks) and toks[i + 2].text == "=":
+            stack[-1][2].add(nxt.text)
+        elif t.text in ("struct", "class", "union", "enum") and \
+                not (i and toks[i - 1].text in ("enum", "friend")):
+            name = nxt
+            if t.text == "enum" and nxt.text in ("class", "struct") and i + 2 < len(toks):
+                name = toks[i + 2]
+            k = toks.index(name, i) + 1 if name.kind == "id" else len(toks)
+            if k < len(toks) and toks[k].text in ("{", ":", ";", "final"):
+                stack[-1][2].add(name.text)
+    return out
+
+
 def requires_members(text: str) -> set[str]:
     names = set()
     for m in re.finditer(r"\brequires\b[^{;]*\{", text):
@@ -584,6 +620,7 @@ def rename_text(text: str, rel: str, rows: list[Row], forced=None, owners=None,
         return text, per_row, ambiguous, errors
     toks = tokenize(text)
     edits = []                                     # (start, end, replacement)
+    local = local_scopes(text)
     for site in walk(toks, wanted, preprocessor_lines(text)):
         t = toks[site.index]
         rs = by_old[t.text]
@@ -609,6 +646,9 @@ def rename_text(text: str, rel: str, rows: list[Row], forced=None, owners=None,
                 edits.append((t.start, t.start + len(t.text), row.new))
                 per_row[row.id] += 1
                 continue
+        if ns_rows and not mem_rows and not site.qualifiers and \
+                any(a <= t.line <= b for a, b in local.get(t.text, ())):
+            continue                               # a local type or alias of a block or class
         if ns_rows and not site.member_access and not mem_rows and (
                 (site.qualifiers and t.text in nested.get(site.qualifiers[-1], ()))
                 or (not site.qualifiers and
