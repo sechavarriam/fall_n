@@ -24,19 +24,19 @@ namespace fall_n::optim {
 
 /// An objective function maps a genome to a scalar fitness (to be maximised).
 template <class F>
-concept ObjectiveFunction = requires(F f, std::span<const double> genome) {
+concept Objective = requires(F f, std::span<const double> genome) {
     { f(genome) } -> std::convertible_to<double>;
 };
 
 /// A bounded, samplable search space over a fixed-dimension real genome.
-///  - dimension()  number of genes.
+///  - num_traits() number of genes.
 ///  - lower(i)/upper(i)  per-gene box bounds.
 ///  - clamp(g)     projects a genome back into the box, in place.
 ///  - sample(rng)  draws a uniformly-random admissible genome.
 template <class S>
 concept SearchSpace =
     requires(const S s, std::size_t i, std::span<double> g, std::mt19937_64 rng) {
-        { s.dimension() } -> std::convertible_to<std::size_t>;
+        { s.num_traits() } -> std::convertible_to<std::size_t>;
         { s.lower(i) }    -> std::convertible_to<double>;
         { s.upper(i) }    -> std::convertible_to<double>;
         { s.clamp(g) }    -> std::same_as<void>;

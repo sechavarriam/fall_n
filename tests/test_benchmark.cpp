@@ -90,24 +90,24 @@ TEST_CASE("scoped timer accumulates wall-clock time") {
 // =============================================================================
 
 TEST_CASE("stopwatch start, stop and reset") {
-    fall_n::util::StopWatch sw;
-    CHECK(!sw.running());
-    CHECK(sw.calls() == 0);
+    fall_n::util::Stopwatch sw;
+    CHECK(!sw.is_running());
+    CHECK(sw.num_calls() == 0);
 
     sw.start();
-    CHECK(sw.running());
+    CHECK(sw.is_running());
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
     double dt = sw.stop();
 
-    CHECK(!sw.running());
+    CHECK(!sw.is_running());
     CHECK(dt > 0.005);
-    CHECK(sw.calls() == 1);
+    CHECK(sw.num_calls() == 1);
     CHECK(sw.elapsed() > 0.005);
 
     // Reset
     sw.reset();
     CHECK(sw.elapsed() == 0.0);
-    CHECK(sw.calls() == 0);
+    CHECK(sw.num_calls() == 0);
 }
 
 
@@ -116,7 +116,7 @@ TEST_CASE("stopwatch start, stop and reset") {
 // =============================================================================
 
 TEST_CASE("analysis timer tracks named phases") {
-    fall_n::util::AnalysisTimer timer;
+    fall_n::util::Timer timer;
 
     timer.start("setup");
     std::this_thread::sleep_for(std::chrono::milliseconds(5));
@@ -133,9 +133,9 @@ TEST_CASE("analysis timer tracks named phases") {
     CHECK(timer.elapsed("setup") > 0.001);
     CHECK(timer.elapsed("assembly") > 0.005);
     CHECK(timer.elapsed("solve") > 0.010);
-    CHECK(timer.calls("setup") == 1);
-    CHECK(timer.calls("assembly") == 1);
-    CHECK(timer.calls("solve") == 1);
+    CHECK(timer.num_calls("setup") == 1);
+    CHECK(timer.num_calls("assembly") == 1);
+    CHECK(timer.num_calls("solve") == 1);
     // An unknown phase reads as zero.
     CHECK(timer.elapsed("nonexistent") == 0.0);
 
@@ -385,8 +385,8 @@ TEST_CASE("linear analysis records its timer phases") {
     CHECK(timer.elapsed("assembly") > 0.0);
     CHECK(timer.elapsed("solve") > 0.0);
     CHECK(timer.elapsed("commit") > 0.0);
-    CHECK(timer.calls("setup") == 1);
-    CHECK(timer.calls("solve") == 1);
+    CHECK(timer.num_calls("setup") == 1);
+    CHECK(timer.num_calls("solve") == 1);
 }
 
 
@@ -424,8 +424,8 @@ TEST_CASE("nonlinear analysis records its timer phases") {
     CHECK(timer.elapsed("setup") > 0.0);
     CHECK(timer.elapsed("solve") > 0.0);
     CHECK(timer.elapsed("commit") > 0.0);
-    CHECK(timer.calls("setup") == 1);
-    CHECK(timer.calls("solve") == 1);
+    CHECK(timer.num_calls("setup") == 1);
+    CHECK(timer.num_calls("solve") == 1);
 }
 
 
@@ -470,6 +470,6 @@ TEST_CASE("dynamic analysis records its timer phases") {
     CHECK(timer.elapsed("setup") > 0.0);
     CHECK(timer.elapsed("solve") > 0.0);
     CHECK(timer.elapsed("post") > 0.0);
-    CHECK(timer.calls("setup") == 1);
-    CHECK(timer.calls("solve") == 1);
+    CHECK(timer.num_calls("setup") == 1);
+    CHECK(timer.num_calls("solve") == 1);
 }

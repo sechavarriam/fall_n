@@ -17,23 +17,23 @@
 #include <span>
 #include <vector>
 
-using fall_n::optim::BoundedSearchSpace;
-using fall_n::optim::CmaEsConfig;
+using fall_n::optim::BoxSpace;
+using fall_n::optim::CmaEsOptions;
 using fall_n::optim::CmaEsResult;
-using fall_n::optim::cma_es_maximize;
+using fall_n::optim::cma_es;
 using fall_n::optim::CulturalAlgorithm;
-using fall_n::optim::CulturalConfig;
+using fall_n::optim::CulturalOptions;
 using fall_n::optim::NormativeKnowledge;
 using fall_n::optim::SituationalKnowledge;
 
 namespace {
 
-fall_n::optim::BoundedSearchSpace box(std::size_t dim, double lo, double hi) {
-    return fall_n::optim::BoundedSearchSpace(std::vector<double>(dim, lo),
+fall_n::optim::BoxSpace box(std::size_t dim, double lo, double hi) {
+    return fall_n::optim::BoxSpace(std::vector<double>(dim, lo),
                               std::vector<double>(dim, hi));
 }
 
-using CA = fall_n::optim::CulturalAlgorithm<fall_n::optim::BoundedSearchSpace, fall_n::optim::NormativeKnowledge,
+using CA = fall_n::optim::CulturalAlgorithm<fall_n::optim::BoxSpace, fall_n::optim::NormativeKnowledge,
                              fall_n::optim::SituationalKnowledge>;
 
 //  Maximized objectives (negated cost), as in the rest of the layer.
@@ -90,8 +90,8 @@ TEST_CASE("initial sample matches the cultural algorithm and the first child dif
             ca_seen.emplace_back(g.begin(), g.end());
             return sphere(g);
         };
-        fall_n::optim::CulturalConfig cfg;
-        cfg.population_size = kPop;
+        fall_n::optim::CulturalOptions cfg;
+        cfg.num_individuals = kPop;
         cfg.max_generations = 3;
         cfg.seed = 20260719;
         (void)CA(box(kDim, -4.0, 30.0), cfg).maximize(obj);
@@ -101,11 +101,11 @@ TEST_CASE("initial sample matches the cultural algorithm and the first child dif
             cma_seen.emplace_back(g.begin(), g.end());
             return sphere(g);
         };
-        fall_n::optim::CmaEsConfig cfg;
-        cfg.initial_sample = kPop;
+        fall_n::optim::CmaEsOptions cfg;
+        cfg.num_initial = kPop;
         cfg.max_generations = 3;
         cfg.seed = 20260719;
-        (void)fall_n::optim::cma_es_maximize(box(kDim, -4.0, 30.0), cfg, obj);
+        (void)fall_n::optim::cma_es(box(kDim, -4.0, 30.0), cfg, obj);
     }
 
     // Initial sample bit-identical to the cultural algorithm's.
@@ -127,16 +127,16 @@ TEST_CASE("evaluation budget is pop plus gen times pop minus one") {
     int n_cma = 0, n_ca = 0;
     {
         auto obj = [&](std::span<const double> g) { ++n_cma; return sphere(g); };
-        fall_n::optim::CmaEsConfig cfg;
-        cfg.initial_sample = kPop;
+        fall_n::optim::CmaEsOptions cfg;
+        cfg.num_initial = kPop;
         cfg.max_generations = kGen;
         cfg.seed = 1;
-        (void)fall_n::optim::cma_es_maximize(box(kDim, -5.0, 5.0), cfg, obj);
+        (void)fall_n::optim::cma_es(box(kDim, -5.0, 5.0), cfg, obj);
     }
     {
         auto obj = [&](std::span<const double> g) { ++n_ca; return sphere(g); };
-        fall_n::optim::CulturalConfig cfg;
-        cfg.population_size = kPop;
+        fall_n::optim::CulturalOptions cfg;
+        cfg.num_individuals = kPop;
         cfg.max_generations = kGen;
         cfg.seed = 1;
         (void)CA(box(kDim, -5.0, 5.0), cfg).maximize(obj);
@@ -147,12 +147,12 @@ TEST_CASE("evaluation budget is pop plus gen times pop minus one") {
 }
 
 TEST_CASE("runs are reproducible, stay in the box and keep a non-decreasing best") {
-    fall_n::optim::CmaEsConfig cfg;
-    cfg.initial_sample = kPop;
+    fall_n::optim::CmaEsOptions cfg;
+    cfg.num_initial = kPop;
     cfg.max_generations = kGen;
     cfg.seed = 999;
     auto run = [&] {
-        return fall_n::optim::cma_es_maximize(box(kDim, -5.12, 5.12), cfg, sphere);
+        return fall_n::optim::cma_es(box(kDim, -5.12, 5.12), cfg, sphere);
     };
     const fall_n::optim::CmaEsResult a = run();
     const fall_n::optim::CmaEsResult b = run();
@@ -180,15 +180,15 @@ TEST_CASE("solves a rotated ill-conditioned ellipsoid far below evolutionary pro
     //  With a large budget CMA-ES must learn the covariance and go several orders of
     //  magnitude below evolutionary programming; otherwise it is no use as a baseline.
     const std::size_t pop = 26, gen = 400;   // 26 + 400*25 = 10026 evaluations
-    fall_n::optim::CmaEsConfig ccfg;
-    ccfg.initial_sample = pop;
+    fall_n::optim::CmaEsOptions ccfg;
+    ccfg.num_initial = pop;
     ccfg.max_generations = gen;
     ccfg.seed = 20260719;
     const fall_n::optim::CmaEsResult cma =
-        fall_n::optim::cma_es_maximize(box(kDim, -5.0, 5.0), ccfg, rotated_ellipsoid);
+        fall_n::optim::cma_es(box(kDim, -5.0, 5.0), ccfg, rotated_ellipsoid);
 
-    fall_n::optim::CulturalConfig ecfg;
-    ecfg.population_size = pop;
+    fall_n::optim::CulturalOptions ecfg;
+    ecfg.num_individuals = pop;
     ecfg.max_generations = gen;
     ecfg.seed = 20260719;
     const auto ep =

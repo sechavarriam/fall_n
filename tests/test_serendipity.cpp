@@ -431,10 +431,10 @@ TEST_CASE("repeated integration over the serendipity family accumulates exact vo
     }
 
     constexpr int repeats = 4000;
-    fall_n::util::StopWatch sw_hex20;
-    fall_n::util::StopWatch sw_hex27;
-    fall_n::util::StopWatch sw_tet_ser;
-    fall_n::util::StopWatch sw_tet_lag;
+    fall_n::util::Stopwatch sw_hex20;
+    fall_n::util::Stopwatch sw_hex27;
+    fall_n::util::Stopwatch sw_tet_ser;
+    fall_n::util::Stopwatch sw_tet_lag;
 
     sw_hex20.start();
     double vol20 = 0.0;

@@ -3540,6 +3540,7 @@ util-petsc-optim:134,B1,member,stall_generations,max_stall,class:CulturalConfig,
 util-petsc-optim:136,B1w,type,CulturalResult,fall_n::optim::CulturalResult,fall_n::algorithms::cultural,code,a run returns Result; shared with cma_es,yes
 util-petsc-optim:136,B1,type,CulturalResult,fall_n::optim::Result,fall_n::optim,code,a run returns Result; shared with cma_es,yes
 util-petsc-optim:137,B1,member,generations,num_generations,class:CulturalResult,code,count field (N10),yes
+util-petsc-optim:137b,B1,member,generations,num_generations,class:CmaEsResult,code,the same count as CulturalResult::generations (N10); out.num_generations = r.generations otherwise,yes
 util-petsc-optim:138,B1w,type,CulturalAlgorithm,fall_n::optim::CulturalAlgorithm,fall_n::algorithms::cultural,code,leaf kept,yes
 util-petsc-optim:143,B1w,concept,KnowledgeSource,fall_n::optim::KnowledgeSource,fall_n::algorithms::cultural,code,leaf kept,yes
 util-petsc-optim:145,B1w,type,NormativeKnowledge,fall_n::optim::NormativeKnowledge,fall_n::algorithms::cultural,code,elite interval per trait,yes

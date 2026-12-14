@@ -27,7 +27,7 @@ namespace fall_n::util {
 
 
 template <unsigned short... N> // TODO: Optimize using ranges and fold expressions.
-static inline constexpr std::size_t md_index_2_list(auto... ijk) 
+static inline constexpr std::size_t flatten(auto... ijk) 
 requires(sizeof...(N) == sizeof...(ijk))
 {
   constexpr std::size_t dim = sizeof...(N);
@@ -49,7 +49,7 @@ requires(sizeof...(N) == sizeof...(ijk))
 
 template <std::size_t... N> //<Nx, Ny, Nz ,...> 
 static inline constexpr std::array<std::size_t, sizeof...(N)>
-list_2_md_index(const std::size_t index) {
+unflatten(const std::size_t index) {
   
   using IndexTuple = std::array<std::size_t, sizeof...(N)>;
 

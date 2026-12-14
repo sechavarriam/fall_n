@@ -810,12 +810,12 @@ public:
                 penalty_dof_tie_gap(entry.tie, local_section, u_arr) -
                 imposed_relative_axial;
 
-            const PetscInt anchor_global = petsc::penalty_coupling_global_dof_index(
+            const PetscInt anchor_global = petsc::global_dof(
                 local_section,
                 local_to_global,
                 entry.tie.anchor_sieve_pt,
                 entry.tie.component);
-            const PetscInt slave_global = petsc::penalty_coupling_global_dof_index(
+            const PetscInt slave_global = petsc::global_dof(
                 local_section,
                 local_to_global,
                 entry.tie.slave_sieve_pt,
@@ -848,12 +848,12 @@ public:
         DMGetLocalToGlobalMapping(dm, &local_to_global);
 
         for (const auto& entry : entries_) {
-            const PetscInt anchor_global = petsc::penalty_coupling_global_dof_index(
+            const PetscInt anchor_global = petsc::global_dof(
                 local_section,
                 local_to_global,
                 entry.tie.anchor_sieve_pt,
                 entry.tie.component);
-            const PetscInt slave_global = petsc::penalty_coupling_global_dof_index(
+            const PetscInt slave_global = petsc::global_dof(
                 local_section,
                 local_to_global,
                 entry.tie.slave_sieve_pt,
@@ -3009,9 +3009,9 @@ run_reduced_rc_column_continuum_case_result_impl(
             "cover-aligned transverse meshing is enabled.");
     }
 
-    util::StopWatch total_timer;
+    util::Stopwatch total_timer;
     total_timer.start();
-    util::StopWatch analysis_timer;
+    util::Stopwatch analysis_timer;
     analysis_timer.start();
     ReducedRCColumnContinuumRunResult result{};
 
@@ -5245,9 +5245,9 @@ run_reduced_rc_column_continuum_case_result_impl(
                     ca_lo.insert(ca_lo.end(), {1.0, 0.0, -16.0});
                     ca_hi.insert(ca_hi.end(), {6.0, 4.0, -6.0});
                 }
-                optim::BoundedSearchSpace space(ca_lo, ca_hi);
-                optim::CulturalConfig cacfg;
-                cacfg.population_size = static_cast<std::size_t>(ca_pop);
+                optim::BoxSpace space(ca_lo, ca_hi);
+                optim::CulturalOptions cacfg;
+                cacfg.num_individuals = static_cast<std::size_t>(ca_pop);
                 cacfg.max_generations = static_cast<std::size_t>(ca_gen);
                 cacfg.acceptance_fraction = ca_topfrac;
                 cacfg.seed = ca_seed;
@@ -5309,7 +5309,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                     (ca_popmodel == "ga" || ca_popmodel == "random" ||
                      ca_is_cmaes)
                         ? 0.0
-                        : cacfg.influence_probability;
+                        : cacfg.influence_rate;
                 const double ca_infl_req =
                     envd("KOBATHE_CA_INFLUENCE", ca_infl_default);
                 if (ca_is_cmaes && ca_infl_req != 0.0) {
@@ -5318,7 +5318,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                                  "IGNORA con popmodel=cmaes; el brazo CMA-ES "
                                  "no usa el belief space\n",
                                  ca_infl_req);
-                    cacfg.influence_probability = 0.0;
+                    cacfg.influence_rate = 0.0;
                 } else if (ca_popmodel == "random" && ca_infl_req != 0.0) {
                     //  El baseline aleatorio EXIGE influencia nula: con ella el
                     //  muestreo dejaría de ser aleatorio.  Se rechaza en voz
@@ -5328,11 +5328,11 @@ run_reduced_rc_column_continuum_case_result_impl(
                                  "IGNORA con popmodel=random; el baseline "
                                  "aleatorio exige influence=0.000\n",
                                  ca_infl_req);
-                    cacfg.influence_probability = 0.0;
+                    cacfg.influence_rate = 0.0;
                 } else {
-                    cacfg.influence_probability = ca_infl_req;
+                    cacfg.influence_rate = ca_infl_req;
                 }
-                const optim::GeneticRecombinationModel ca_ga_model{
+                const optim::GeneticRecombination ca_ga_model{
                     .sigma_fraction = envd("KOBATHE_CA_GA_SIGMA", 0.05),
                     .blend_alpha    = envd("KOBATHE_CA_GA_ALPHA", 0.5)};
                 //  Paso inicial del CMA-ES como fraccion del lado de la caja
@@ -5345,7 +5345,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                              "[ca] popmodel=%s sources=%d pop=%d gen=%d "
                              "influence=%.3f seed=%llu\n",
                              ca_popmodel.c_str(), ca_sources, ca_pop, ca_gen,
-                             cacfg.influence_probability,
+                             cacfg.influence_rate,
                              static_cast<unsigned long long>(cacfg.seed));
                 if (ca_is_cmaes) {
                     //  Linea aparte: asi la traza de ep/ga/random queda
@@ -5377,7 +5377,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                       << " seed=" << cacfg.seed
                       << " pop=" << ca_pop << " gen=" << ca_gen
                       << " topfrac=" << ca_topfrac
-                      << " infl=" << cacfg.influence_probability
+                      << " infl=" << cacfg.influence_rate
                       << " popmodel=" << ca_popmodel
                       << " sources=" << ca_sources
                       << " window=" << ca_k0 << ':' << ca_m
@@ -5534,27 +5534,27 @@ run_reduced_rc_column_continuum_case_result_impl(
                     return fit;
                 };
 
-                const auto ca_res = [&]() -> optim::CulturalResult {
+                const auto ca_res = [&]() -> optim::Result {
                     //  Brazo CMA-ES: lazo propio, mismo objetivo memoizado,
                     //  misma caja, misma semilla, misma muestra inicial y
                     //  mismo presupuesto pop + gen*(pop-1). El registro se
                     //  traduce al del CA para reutilizar toda la persistencia
                     //  de abajo sin tocarla.
                     if (ca_is_cmaes) {
-                        optim::CmaEsConfig cmacfg;
-                        cmacfg.initial_sample    = cacfg.population_size;
+                        optim::CmaEsOptions cmacfg;
+                        cmacfg.num_initial    = cacfg.num_individuals;
                         cmacfg.max_generations   = cacfg.max_generations;
-                        cmacfg.lambda            = 0;   // => pop - 1
-                        cmacfg.sigma0_frac       = ca_cma_sigma0;
+                        cmacfg.num_offspring            = 0;   // => pop - 1
+                        cmacfg.sigma_fraction       = ca_cma_sigma0;
                         cmacfg.seed              = cacfg.seed;
-                        cmacfg.stall_generations = cacfg.stall_generations;
+                        cmacfg.max_stall = cacfg.max_stall;
                         cmacfg.target_fitness    = cacfg.target_fitness;
-                        auto r = optim::cma_es_maximize(space, cmacfg,
+                        auto r = optim::cma_es(space, cmacfg,
                                                       window_fitness_ckpt);
-                        optim::CulturalResult out;
+                        optim::Result out;
                         out.best = optim::Individual{
                             std::move(r.best_traits), r.best_fitness};
-                        out.generations          = r.generations;
+                        out.num_generations          = r.num_generations;
                         out.best_fitness_history = std::move(r.best_fitness_history);
                         out.mean_fitness_history = std::move(r.mean_fitness_history);
                         out.best_traits_history  = std::move(r.best_traits_history);
@@ -5567,13 +5567,13 @@ run_reduced_rc_column_continuum_case_result_impl(
                         if (ca_popmodel == "random") {
                             return algo.maximize(
                                 window_fitness_ckpt,
-                                optim::UniformRandomModel{});
+                                optim::RandomSearch{});
                         }
                         return algo.maximize(window_fitness_ckpt);
                     };
                     if (ca_sources >= 5) {
                         optim::CulturalAlgorithm<
-                            optim::BoundedSearchSpace,
+                            optim::BoxSpace,
                             optim::NormativeKnowledge,
                             optim::SituationalKnowledge,
                             optim::DomainKnowledge,
@@ -5583,7 +5583,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                         return drive(ca5);
                     }
                     optim::CulturalAlgorithm<
-                        optim::BoundedSearchSpace,
+                        optim::BoxSpace,
                         optim::NormativeKnowledge,
                         optim::SituationalKnowledge>
                         ca(space, cacfg);
@@ -5654,7 +5654,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                        << "  \"KOBATHE_LM_ASW_CLEAN_MU\": " << b_aclean_mu
                        << ",\n"
                        << "  \"fitness\": " << ca_res.best.fitness << ",\n"
-                       << "  \"generations\": " << ca_res.generations << ",\n"
+                       << "  \"generations\": " << ca_res.num_generations << ",\n"
                        << "  \"seed\": " << ca_seed << ",\n"
                        << "  \"vtarget_MN\": " << ca_vtarget << ",\n"
                        << "  \"wzz\": " << ca_wzz << ",\n"
@@ -5671,7 +5671,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                     "(fitness=%.6f gens=%zu)\n",
                     b_mu0, bg[1], bg[2], b_stag, bg[4], b_floor, b_subdiv,
                     b_subn, b_switch, ca_res.best.fitness,
-                    ca_res.generations);
+                    ca_res.num_generations);
 
                 //  Deja el estado en el checkpoint y el solver en su
                 //  configuración base (el replay no continúa el protocolo).
@@ -6023,7 +6023,7 @@ run_reduced_rc_column_continuum_case_result_impl(
     }
     result.timing.solve_wall_seconds = analysis_timer.stop();
 
-    util::StopWatch output_timer;
+    util::Stopwatch output_timer;
     output_timer.start();
     std::filesystem::create_directories(out_dir);
     if (spec.write_hysteresis_csv) {

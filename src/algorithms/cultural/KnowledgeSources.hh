@@ -58,7 +58,7 @@ class NormativeKnowledge {
 public:
     template <class Space>
     void update(std::span<const Individual> elite, const Space& space) {
-        const std::size_t dim = space.dimension();
+        const std::size_t dim = space.num_traits();
         lo_.assign(dim,  std::numeric_limits<double>::infinity());
         hi_.assign(dim, -std::numeric_limits<double>::infinity());
         for (const Individual& ind : elite) {
@@ -126,7 +126,7 @@ class DomainKnowledge {
 public:
     template <class Space>
     void update(std::span<const Individual> elite, const Space& space) {
-        const std::size_t dim = space.dimension();
+        const std::size_t dim = space.num_traits();
         centroid_.assign(dim, 0.0);
         if (elite.empty()) { initialised_ = false; return; }
         double fmin = elite.front().fitness, fmax = fmin;
@@ -176,7 +176,7 @@ public:
         if (elite.empty()) return;
         recent_.push_back(elite.front().traits);   // ranked: front = generation best
         while (recent_.size() > window_) recent_.pop_front();
-        const std::size_t dim = space.dimension();
+        const std::size_t dim = space.num_traits();
         trend_.assign(dim, 0.0);
         has_trend_ = recent_.size() >= 2;
         if (!has_trend_) return;
@@ -216,7 +216,7 @@ public:
 
     template <class Space>
     void update(std::span<const Individual> elite, const Space& space) {
-        const std::size_t dim = space.dimension();
+        const std::size_t dim = space.num_traits();
         counts_.assign(dim, std::vector<double>(bins_, 0.0));
         if (elite.empty()) { initialised_ = false; return; }
         for (std::size_t r = 0; r < elite.size(); ++r) {

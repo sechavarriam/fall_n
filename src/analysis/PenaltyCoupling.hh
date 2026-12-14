@@ -242,7 +242,7 @@ struct PenaltyDofTieEntry {
 
 namespace fall_n::petsc {
 
-inline PetscInt penalty_coupling_local_dof_index(
+inline PetscInt local_dof(
     PetscSection local_section,
     PetscInt sieve_point,
     int component) noexcept
@@ -262,13 +262,13 @@ inline PetscInt penalty_coupling_local_dof_index(
     return local_offset + component;
 }
 
-inline PetscInt penalty_coupling_global_dof_index(
+inline PetscInt global_dof(
     PetscSection local_section,
     ISLocalToGlobalMapping local_to_global,
     PetscInt sieve_point,
     int component) noexcept
 {
-    const PetscInt local_index = penalty_coupling_local_dof_index(
+    const PetscInt local_index = local_dof(
         local_section, sieve_point, component);
     if (local_index < 0) {
         return -1;
@@ -291,7 +291,7 @@ inline std::array<double, 3> penalty_coupling_gap(
 {
     std::array<double, 3> gap{0.0, 0.0, 0.0};
     for (int d = 0; d < 3; ++d) {
-        const PetscInt r_index = petsc::penalty_coupling_local_dof_index(
+        const PetscInt r_index = petsc::local_dof(
             local_section, pc.rebar_sieve_pt, d);
         gap[static_cast<std::size_t>(d)] =
             r_index >= 0 ? static_cast<double>(u_arr[r_index]) : 0.0;
@@ -299,7 +299,7 @@ inline std::array<double, 3> penalty_coupling_gap(
 
     for (const auto& [sp, Ni] : pc.hex_weights) {
         for (int d = 0; d < 3; ++d) {
-            const PetscInt h_index = petsc::penalty_coupling_local_dof_index(
+            const PetscInt h_index = petsc::local_dof(
                 local_section, sp, d);
             if (h_index >= 0) {
                 gap[static_cast<std::size_t>(d)] -=
@@ -337,7 +337,7 @@ inline void add_penalty_coupling_entries_to_global_residual(
             const auto response = law.evaluate(
                 gap[static_cast<std::size_t>(d)],
                 alpha);
-            const PetscInt r_global = petsc::penalty_coupling_global_dof_index(
+            const PetscInt r_global = petsc::global_dof(
                 local_section, local_to_global, pc.rebar_sieve_pt, d);
             if (r_global >= 0) {
                 const PetscScalar value = response.force;
@@ -346,7 +346,7 @@ inline void add_penalty_coupling_entries_to_global_residual(
             }
 
             for (const auto& [sp, Ni] : pc.hex_weights) {
-                const PetscInt h_global = petsc::penalty_coupling_global_dof_index(
+                const PetscInt h_global = petsc::global_dof(
                     local_section, local_to_global, sp, d);
                 if (h_global < 0) {
                     continue;
@@ -403,7 +403,7 @@ inline void add_penalty_coupling_entries_to_jacobian(
             const auto response = law.evaluate(
                 gap[static_cast<std::size_t>(d)],
                 alpha);
-            const PetscInt r_global = petsc::penalty_coupling_global_dof_index(
+            const PetscInt r_global = petsc::global_dof(
                 local_section, local_to_global, pc.rebar_sieve_pt, d);
             if (r_global >= 0) {
                 const PetscScalar value = response.tangent;
@@ -414,9 +414,9 @@ inline void add_penalty_coupling_entries_to_jacobian(
 
         for (const auto& [sp, Ni] : pc.hex_weights) {
             for (int d = 0; d < 3; ++d) {
-                const PetscInt r_global = petsc::penalty_coupling_global_dof_index(
+                const PetscInt r_global = petsc::global_dof(
                     local_section, local_to_global, pc.rebar_sieve_pt, d);
-                const PetscInt h_global = petsc::penalty_coupling_global_dof_index(
+                const PetscInt h_global = petsc::global_dof(
                     local_section, local_to_global, sp, d);
                 if (r_global < 0 || h_global < 0) {
                     continue;
@@ -438,9 +438,9 @@ inline void add_penalty_coupling_entries_to_jacobian(
                     const auto response = law.evaluate(
                         gap[static_cast<std::size_t>(d)],
                         alpha);
-                    const PetscInt row = petsc::penalty_coupling_global_dof_index(
+                    const PetscInt row = petsc::global_dof(
                         local_section, local_to_global, si, d);
-                    const PetscInt col = petsc::penalty_coupling_global_dof_index(
+                    const PetscInt col = petsc::global_dof(
                         local_section, local_to_global, sj, d);
                     if (row < 0 || col < 0) {
                         continue;
@@ -473,7 +473,7 @@ inline void add_penalty_coupling_entries_to_jacobian(
 
     for (const auto& pc : couplings) {
         for (int d = 0; d < 3; ++d) {
-            const PetscInt r_global = petsc::penalty_coupling_global_dof_index(
+            const PetscInt r_global = petsc::global_dof(
                 local_section, local_to_global, pc.rebar_sieve_pt, d);
             if (r_global >= 0) {
                 const PetscScalar value = alpha;
@@ -484,9 +484,9 @@ inline void add_penalty_coupling_entries_to_jacobian(
 
         for (const auto& [sp, Ni] : pc.hex_weights) {
             for (int d = 0; d < 3; ++d) {
-                const PetscInt r_global = petsc::penalty_coupling_global_dof_index(
+                const PetscInt r_global = petsc::global_dof(
                     local_section, local_to_global, pc.rebar_sieve_pt, d);
-                const PetscInt h_global = petsc::penalty_coupling_global_dof_index(
+                const PetscInt h_global = petsc::global_dof(
                     local_section, local_to_global, sp, d);
                 if (r_global < 0 || h_global < 0) {
                     continue;
@@ -502,9 +502,9 @@ inline void add_penalty_coupling_entries_to_jacobian(
         for (const auto& [si, Ni] : pc.hex_weights) {
             for (const auto& [sj, Nj] : pc.hex_weights) {
                 for (int d = 0; d < 3; ++d) {
-                    const PetscInt row = petsc::penalty_coupling_global_dof_index(
+                    const PetscInt row = petsc::global_dof(
                         local_section, local_to_global, si, d);
-                    const PetscInt col = petsc::penalty_coupling_global_dof_index(
+                    const PetscInt col = petsc::global_dof(
                         local_section, local_to_global, sj, d);
                     if (row < 0 || col < 0) {
                         continue;
@@ -668,9 +668,9 @@ inline double penalty_dof_tie_gap(
     PetscSection local_section,
     const PetscScalar* u_arr) noexcept
 {
-    const PetscInt anchor_index = petsc::penalty_coupling_local_dof_index(
+    const PetscInt anchor_index = petsc::local_dof(
         local_section, tie.anchor_sieve_pt, tie.component);
-    const PetscInt slave_index = petsc::penalty_coupling_local_dof_index(
+    const PetscInt slave_index = petsc::local_dof(
         local_section, tie.slave_sieve_pt, tie.component);
 
     const double anchor_value = anchor_index >= 0
@@ -703,9 +703,9 @@ inline void add_penalty_dof_ties_to_global_residual(
 
     for (const auto& tie : ties) {
         const double gap = penalty_dof_tie_gap(tie, local_section, u_arr);
-        const PetscInt anchor_global = petsc::penalty_coupling_global_dof_index(
+        const PetscInt anchor_global = petsc::global_dof(
             local_section, local_to_global, tie.anchor_sieve_pt, tie.component);
-        const PetscInt slave_global = petsc::penalty_coupling_global_dof_index(
+        const PetscInt slave_global = petsc::global_dof(
             local_section, local_to_global, tie.slave_sieve_pt, tie.component);
 
         if (slave_global >= 0) {
@@ -739,9 +739,9 @@ inline void add_penalty_dof_ties_to_jacobian(
     DMGetLocalToGlobalMapping(dm, &local_to_global);
 
     for (const auto& tie : ties) {
-        const PetscInt anchor_global = petsc::penalty_coupling_global_dof_index(
+        const PetscInt anchor_global = petsc::global_dof(
             local_section, local_to_global, tie.anchor_sieve_pt, tie.component);
-        const PetscInt slave_global = petsc::penalty_coupling_global_dof_index(
+        const PetscInt slave_global = petsc::global_dof(
             local_section, local_to_global, tie.slave_sieve_pt, tie.component);
         if (anchor_global < 0 || slave_global < 0) {
             continue;

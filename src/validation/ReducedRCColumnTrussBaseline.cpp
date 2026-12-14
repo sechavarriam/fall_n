@@ -310,9 +310,9 @@ ReducedRCColumnTrussBaselineResult run_reduced_rc_column_truss_baseline(
             });
     }
 
-    util::StopWatch total_timer;
+    util::Stopwatch total_timer;
     total_timer.start();
-    util::StopWatch analysis_timer;
+    util::Stopwatch analysis_timer;
     analysis_timer.start();
 
     const auto material_result = run_reduced_rc_column_material_baseline(
@@ -551,7 +551,7 @@ ReducedRCColumnTrussBaselineResult run_reduced_rc_column_truss_baseline(
 
     print_progress(spec, truss_records);
 
-    util::StopWatch output_timer;
+    util::Stopwatch output_timer;
     output_timer.start();
     if (spec.write_csv) {
         std::filesystem::create_directories(out_dir);

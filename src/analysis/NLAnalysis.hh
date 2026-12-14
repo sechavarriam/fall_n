@@ -110,7 +110,7 @@ private:
     bool is_setup_{false};
 
     // ─── Performance timing ───────────────────────────────────────
-    util::AnalysisTimer timer_;
+    util::Timer timer_;
 
 public:
 
@@ -1199,8 +1199,8 @@ public:
     }
 
     /// Access the performance timer (read timing data after solve).
-    const util::AnalysisTimer& timer() const { return timer_; }
-          util::AnalysisTimer& timer()       { return timer_; }
+    const util::Timer& timer() const { return timer_; }
+          util::Timer& timer()       { return timer_; }
 
     bool solve() {
         timer_.start("setup");

@@ -305,7 +305,7 @@ int main(int argc, char** argv) {
 #endif
 
     namespace alg = fall_n::optim;
-    fall_n::optim::BoundedSearchSpace space(
+    fall_n::optim::BoxSpace space(
         std::vector<double>{0.05, 0.30, 4.0,   8.0, 1.0, 0.0},
         std::vector<double>{0.60, 1.00, 20.0, 110.0, 4.0, 3.0});
 
@@ -387,11 +387,11 @@ int main(int argc, char** argv) {
         return fit;
     };
 
-    fall_n::optim::CulturalConfig cfg;
-    cfg.population_size = static_cast<std::size_t>(o.pop);
+    fall_n::optim::CulturalOptions cfg;
+    cfg.num_individuals = static_cast<std::size_t>(o.pop);
     cfg.max_generations = static_cast<std::size_t>(o.gen);
     cfg.seed = o.seed;
-    cfg.stall_generations = static_cast<std::size_t>(o.stall);
+    cfg.max_stall = static_cast<std::size_t>(o.stall);
 
     //  Default de influencia POR MODELO, con --influence pisandolo si se dio.
     //  El default de "ep" es el de CulturalConfig, asi que una corrida sin
@@ -402,7 +402,7 @@ int main(int argc, char** argv) {
             (o.popmodel == "ga" || o.popmodel == "random" ||
              o.popmodel == "cmaes")
                 ? 0.0
-                : cfg.influence_probability;
+                : cfg.influence_rate;
         const double infl_req =
             (o.influence >= 0.0) ? o.influence : infl_default;
         if (o.popmodel == "cmaes" && infl_req != 0.0) {
@@ -411,7 +411,7 @@ int main(int argc, char** argv) {
                          "--popmodel cmaes; el brazo CMA-ES no usa el belief "
                          "space",
                          infl_req);
-            cfg.influence_probability = 0.0;
+            cfg.influence_rate = 0.0;
         } else if (o.popmodel == "random" && infl_req != 0.0) {
             //  El baseline aleatorio EXIGE influencia nula: con ella el
             //  muestreo dejaria de ser aleatorio. Se rechaza en voz alta.
@@ -420,45 +420,45 @@ int main(int argc, char** argv) {
                          "--popmodel random; el baseline aleatorio exige "
                          "influence=0.000",
                          infl_req);
-            cfg.influence_probability = 0.0;
+            cfg.influence_rate = 0.0;
         } else {
-            cfg.influence_probability = infl_req;
+            cfg.influence_rate = infl_req;
         }
     }
-    const fall_n::optim::GeneticRecombinationModel ga_model{
+    const fall_n::optim::GeneticRecombination ga_model{
         .sigma_fraction = o.ga_sigma, .blend_alpha = o.ga_alpha};
     std::println(stderr,
                  "[ca-fe2] popmodel={} pop={} gen={} influence={:.3f} seed={}",
-                 o.popmodel, o.pop, o.gen, cfg.influence_probability, o.seed);
+                 o.popmodel, o.pop, o.gen, cfg.influence_rate, o.seed);
     std::fflush(stderr);
 
     fall_n::optim::CulturalAlgorithm<
-        fall_n::optim::BoundedSearchSpace, fall_n::optim::NormativeKnowledge,
+        fall_n::optim::BoxSpace, fall_n::optim::NormativeKnowledge,
         fall_n::optim::SituationalKnowledge, fall_n::optim::DomainKnowledge,
         fall_n::optim::HistoryKnowledge, fall_n::optim::TopographicKnowledge>
         ca(space, cfg);
-    const auto res = [&]() -> fall_n::optim::CulturalResult {
+    const auto res = [&]() -> fall_n::optim::Result {
         //  El brazo CMA-ES no pasa por CulturalAlgorithm::maximize: tiene su
         //  propio lazo (src/algorithms/optimization/CmaEsOptimizer.hh) y solo
         //  comparte objetivo, caja, semilla, muestra inicial y presupuesto.
         if (o.popmodel == "cmaes") {
-            fall_n::optim::CmaEsConfig cmacfg;
-            cmacfg.initial_sample    = cfg.population_size;
+            fall_n::optim::CmaEsOptions cmacfg;
+            cmacfg.num_initial    = cfg.num_individuals;
             cmacfg.max_generations   = cfg.max_generations;
-            cmacfg.lambda            = 0;   // => pop - 1
-            cmacfg.sigma0_frac       = o.cma_sigma0;
+            cmacfg.num_offspring            = 0;   // => pop - 1
+            cmacfg.sigma_fraction       = o.cma_sigma0;
             cmacfg.seed              = cfg.seed;
-            cmacfg.stall_generations = cfg.stall_generations;
+            cmacfg.max_stall = cfg.max_stall;
             std::println(stderr,
                          "[ca-fe2] cmaes lambda={} mu={} sigma0={:.3f} "
                          "presupuesto={}",
                          o.pop - 1, (o.pop - 1) / 2, o.cma_sigma0,
                          o.pop + o.gen * (o.pop - 1));
-            auto r = fall_n::optim::cma_es_maximize(space, cmacfg, objective);
-            fall_n::optim::CulturalResult out;
+            auto r = fall_n::optim::cma_es(space, cmacfg, objective);
+            fall_n::optim::Result out;
             out.best = fall_n::optim::Individual{std::move(r.best_traits),
                                                  r.best_fitness};
-            out.generations          = r.generations;
+            out.num_generations          = r.num_generations;
             out.best_fitness_history = std::move(r.best_fitness_history);
             out.mean_fitness_history = std::move(r.mean_fitness_history);
             out.best_traits_history  = std::move(r.best_traits_history);
@@ -467,7 +467,7 @@ int main(int argc, char** argv) {
         if (o.popmodel == "ga") return ca.maximize(objective, ga_model);
         if (o.popmodel == "random") {
             return ca.maximize(objective,
-                               fall_n::optim::UniformRandomModel{});
+                               fall_n::optim::RandomSearch{});
         }
         return ca.maximize(objective);
     }();
@@ -500,9 +500,9 @@ int main(int argc, char** argv) {
             "}}\n",
             bg[0], bg[1], static_cast<int>(std::lround(bg[2])),
             static_cast<int>(std::lround(bg[3])), bg[4], kBiasLocNames[bloc],
-            res.best.fitness, res.generations, o.seed, o.steps_cap,
+            res.best.fitness, res.num_generations, o.seed, o.steps_cap,
             o.vtarget, wenv, (vref.empty() ? 0.0 : o.wfid), o.wzz,
-            o.popmodel, cfg.influence_probability);
+            o.popmodel, cfg.influence_rate);
     }
     std::println(
         "[ca-fe2] MEJOR fit={:.6f} gap={:.3f} relax={:.3f} stag={} start={} "
@@ -512,6 +512,6 @@ int main(int argc, char** argv) {
         static_cast<int>(std::lround(res.best.traits[3])),
         res.best.traits[4],
         kBiasLocNames[std::clamp(static_cast<int>(res.best.traits[5]), 0, 2)],
-        res.generations, n_eval);
+        res.num_generations, n_eval);
     return 0;
 }

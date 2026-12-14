@@ -142,7 +142,7 @@ private:
     bool is_setup_{false};
 
     // ─── Performance timing ───────────────────────────────────────
-    util::AnalysisTimer timer_;
+    util::Timer timer_;
 
     // ── Configuration ────────────────────────────────────────────────
 
@@ -1272,8 +1272,8 @@ public:
         FALL_N_PETSC_CHECK(TSRestartStep(ts_));
     }
 
-    const util::AnalysisTimer& timer() const { return timer_; }
-          util::AnalysisTimer& timer()       { return timer_; }
+    const util::Timer& timer() const { return timer_; }
+          util::Timer& timer()       { return timer_; }
 
     /// Get current time from TS.
     double current_time() const {

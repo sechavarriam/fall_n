@@ -241,9 +241,9 @@ run_reduced_rc_column_material_baseline(
     }
     validate_custom_protocol(spec.custom_protocol);
 
-    util::StopWatch total_timer;
+    util::Stopwatch total_timer;
     total_timer.start();
-    util::StopWatch solve_timer;
+    util::Stopwatch solve_timer;
     solve_timer.start();
 
     auto records = [&]() {
@@ -260,7 +260,7 @@ run_reduced_rc_column_material_baseline(
     const double solve_wall_seconds = solve_timer.stop();
     print_progress(spec, records);
 
-    util::StopWatch output_timer;
+    util::Stopwatch output_timer;
     output_timer.start();
     if (spec.write_csv) {
         std::filesystem::create_directories(out_dir);

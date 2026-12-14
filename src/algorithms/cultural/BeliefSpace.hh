@@ -16,10 +16,10 @@
 namespace fall_n::optim {
 
 /// Accept the top `fraction` of the ranked population as the elite (>= 1).
-struct TopFractionAcceptance {
+struct TopFraction {
     double fraction = 0.25;
 
-    [[nodiscard]] std::size_t count(std::size_t population_size) const noexcept {
+    [[nodiscard]] std::size_t num_accepted(std::size_t population_size) const noexcept {
         if (population_size == 0) return 0;
         auto k = static_cast<std::size_t>(fraction * static_cast<double>(population_size));
         if (k < 1) k = 1;
@@ -31,17 +31,17 @@ struct TopFractionAcceptance {
 template <class... KnowledgeSources>
 class BeliefSpace {
     std::tuple<KnowledgeSources...> sources_{};
-    TopFractionAcceptance acceptance_{};
+    TopFraction acceptance_{};
 
 public:
     BeliefSpace() = default;
-    explicit BeliefSpace(TopFractionAcceptance acceptance) : acceptance_(acceptance) {}
+    explicit BeliefSpace(TopFraction acceptance) : acceptance_(acceptance) {}
 
     /// Distil knowledge from the elite. `ranked` must be sorted by DESCENDING
     /// fitness.
     template <class Space>
     void accept(std::span<const Individual> ranked, const Space& space) {
-        const std::size_t k = acceptance_.count(ranked.size());
+        const std::size_t k = acceptance_.num_accepted(ranked.size());
         const std::span<const Individual> elite = ranked.subspan(0, k);
         std::apply([&](auto&... src) { (src.update(elite, space), ...); }, sources_);
     }

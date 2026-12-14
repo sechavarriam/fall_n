@@ -18,19 +18,19 @@
 
 namespace fall_n::optim {
 
-class BoundedSearchSpace {
+class BoxSpace {
     std::vector<double> lo_;
     std::vector<double> hi_;
 
 public:
-    BoundedSearchSpace() = default;
+    BoxSpace() = default;
 
-    BoundedSearchSpace(std::vector<double> lower, std::vector<double> upper)
+    BoxSpace(std::vector<double> lower, std::vector<double> upper)
         : lo_(std::move(lower)), hi_(std::move(upper)) {
         assert(lo_.size() == hi_.size() && "bound vectors must share dimension");
     }
 
-    [[nodiscard]] std::size_t dimension() const noexcept { return lo_.size(); }
+    [[nodiscard]] std::size_t num_traits() const noexcept { return lo_.size(); }
     [[nodiscard]] double lower(std::size_t i) const { return lo_[i]; }
     [[nodiscard]] double upper(std::size_t i) const { return hi_[i]; }
     [[nodiscard]] double extent(std::size_t i) const { return hi_[i] - lo_[i]; }
@@ -55,7 +55,7 @@ public:
     }
 };
 
-static_assert(SearchSpace<BoundedSearchSpace>,
+static_assert(SearchSpace<BoxSpace>,
               "BoundedSearchSpace must satisfy the SearchSpace concept");
 
 }  // namespace fall_n::optim

@@ -549,9 +549,9 @@ run_reduced_rc_column_section_moment_curvature_baseline(
             "steps_per_segment for cyclic curvature control.");
     }
 
-    util::StopWatch total_timer;
+    util::Stopwatch total_timer;
     total_timer.start();
-    util::StopWatch solve_timer;
+    util::Stopwatch solve_timer;
     solve_timer.start();
 
     auto section_material = make_section_material(spec);
@@ -606,7 +606,7 @@ run_reduced_rc_column_section_moment_curvature_baseline(
     }
 
     const double solve_wall_seconds = solve_timer.stop();
-    util::StopWatch output_timer;
+    util::Stopwatch output_timer;
     output_timer.start();
 
     if (spec.write_csv) {

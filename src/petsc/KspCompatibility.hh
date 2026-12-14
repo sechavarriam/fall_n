@@ -6,7 +6,7 @@
 
 namespace fall_n::petsc {
 
-inline PetscErrorCode disable_dm_activity_for_manual_linear_solve(KSP ksp)
+inline PetscErrorCode ignore_dm(KSP ksp)
 {
 #if defined(PETSC_VERSION_GE) && PETSC_VERSION_GE(3, 25, 0)
     PetscErrorCode ierr = PETSC_SUCCESS;

@@ -129,7 +129,7 @@ public:
 //  StopWatch — Manual start/stop timer (non-RAII)
 // =============================================================================
 
-class StopWatch {
+class Stopwatch {
     using clock = std::chrono::high_resolution_clock;
 
     clock::time_point start_{};
@@ -160,9 +160,9 @@ public:
     }
 
     double elapsed()  const noexcept { return accumulated_; }
-    int    calls()    const noexcept { return count_; }
+    int    num_calls()    const noexcept { return count_; }
     double average()  const noexcept { return count_ > 0 ? accumulated_ / count_ : 0.0; }
-    bool   running()  const noexcept { return running_; }
+    bool   is_running()  const noexcept { return running_; }
 };
 
 
@@ -187,15 +187,15 @@ public:
 //    timer.print_summary();         // formatted table
 //    timer.print_summary(PETSC_COMM_WORLD);  // MPI-aware (rank 0 only)
 
-class AnalysisTimer {
-    struct PhaseEntry {
+class Timer {
+    struct Entry {
         std::string name;
-        StopWatch   sw;
+        Stopwatch   sw;
     };
 
-    std::vector<PhaseEntry>            phases_;
+    std::vector<Entry>            phases_;
     std::map<std::string, std::size_t> index_;
-    StopWatch                          total_;
+    Stopwatch                          total_;
 
     std::size_t get_or_create_(const std::string& name) {
         auto it = index_.find(name);
@@ -231,20 +231,20 @@ public:
     }
 
     /// Get call count for a phase.
-    int calls(const std::string& phase) const {
+    int num_calls(const std::string& phase) const {
         auto it = index_.find(phase);
-        if (it != index_.end()) return phases_[it->second].sw.calls();
+        if (it != index_.end()) return phases_[it->second].sw.num_calls();
         return 0;
     }
 
     /// Stop the total timer (called automatically on print if still running).
     void finish() {
-        if (total_.running()) total_.stop();
+        if (total_.is_running()) total_.stop();
     }
 
     /// Total wall-clock time.
     double total_elapsed() {
-        if (total_.running()) total_.stop();
+        if (total_.is_running()) total_.stop();
         return total_.elapsed();
     }
 
@@ -272,7 +272,7 @@ public:
             char buf[128];
             std::snprintf(buf, sizeof(buf),
                 "  ║ %-22s ║ %9.4f ║ %5d ║ %8.1f %% ║\n",
-                p.name.c_str(), p.sw.elapsed(), p.sw.calls(), pct);
+                p.name.c_str(), p.sw.elapsed(), p.sw.num_calls(), pct);
             std::cout << buf;
         }
 

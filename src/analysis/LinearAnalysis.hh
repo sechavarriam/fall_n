@@ -60,7 +60,7 @@ class LinearAnalysis
 
     KSPConvergedReason reason_{KSP_CONVERGED_ITERATING};
 
-    util::AnalysisTimer timer_;
+    util::Timer timer_;
 
 public:
     using model_type = ModelT;
@@ -73,8 +73,8 @@ public:
         fall_n::canonical_analysis_route_audit_scope(analysis_route_kind);
 
     /// Access the performance timer.
-    const util::AnalysisTimer& timer() const { return timer_; }
-          util::AnalysisTimer& timer()       { return timer_; }
+    const util::Timer& timer() const { return timer_; }
+          util::Timer& timer()       { return timer_; }
 
     auto get_model() const { return model_; }
 
@@ -148,7 +148,7 @@ public:
         fall_n::apply_linear_solver_profile(
             solver_.get(), fall_n::canonical_default_nonlinear_solve_profiles().front());
         FALL_N_PETSC_CHECK(KSPSetFromOptions(solver_.get()));
-        FALL_N_PETSC_CHECK(petsc::disable_dm_activity_for_manual_linear_solve(solver_.get()));
+        FALL_N_PETSC_CHECK(petsc::ignore_dm(solver_.get()));
     }
 
     void commit_model_state(){

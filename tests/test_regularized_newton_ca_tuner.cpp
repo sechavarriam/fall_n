@@ -26,9 +26,9 @@
 using fall_n::LevenbergMarquardt;
 using fall_n::RegularizedNewtonConfig;
 using fall_n::RegularizedNewtonContinuation;
-using fall_n::optim::BoundedSearchSpace;
+using fall_n::optim::BoxSpace;
 using fall_n::optim::CulturalAlgorithm;
-using fall_n::optim::CulturalConfig;
+using fall_n::optim::CulturalOptions;
 using fall_n::optim::NormativeKnowledge;
 using fall_n::optim::SituationalKnowledge;
 
@@ -99,15 +99,15 @@ double objective(std::span<const double> g) {
 }
 
 using Tuner =
-    fall_n::optim::CulturalAlgorithm<fall_n::optim::BoundedSearchSpace, fall_n::optim::NormativeKnowledge, fall_n::optim::SituationalKnowledge>;
+    fall_n::optim::CulturalAlgorithm<fall_n::optim::BoxSpace, fall_n::optim::NormativeKnowledge, fall_n::optim::SituationalKnowledge>;
 
 // One seeded tuning run over the config box.
 auto run_tuner() {
-    fall_n::optim::BoundedSearchSpace space(
+    fall_n::optim::BoxSpace space(
         std::vector<double>{-4.0, 1.5, 0.05, 0.02,  4.0},
         std::vector<double>{ 0.0, 10.0, 0.90, 2.00, 40.0});
-    fall_n::optim::CulturalConfig cfg;
-    cfg.population_size = 16;
+    fall_n::optim::CulturalOptions cfg;
+    cfg.num_individuals = 16;
     cfg.max_generations = 30;
     cfg.seed = 20260715;
     cfg.target_fitness = -1.0e-6;   // stop early once a converging config is found
@@ -131,7 +131,7 @@ TEST_CASE("cultural algorithm finds a config that converges from u0 = 3.5") {
     decode(std::span<const double>(result.best.traits), best_cfg, best_lm);
     INFO("mu0 = " << best_lm.mu0 << ", grow = " << best_lm.grow
          << ", drop = " << best_lm.drop << ", mu_max_frac = " << best_cfg.mu_max_frac
-         << ", stag_max = " << best_cfg.stag_max << ", generations = " << result.generations);
+         << ", stag_max = " << best_cfg.stag_max << ", generations = " << result.num_generations);
 
     CHECK(-result.best.fitness < 1.0e-4);
     // The tuned config uses more regularisation than the default.

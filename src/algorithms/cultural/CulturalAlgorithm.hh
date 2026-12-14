@@ -47,24 +47,24 @@
 
 namespace fall_n::optim {
 
-struct CulturalConfig {
-    std::size_t   population_size      = 24;
+struct CulturalOptions {
+    std::size_t   num_individuals      = 24;
     std::size_t   max_generations      = 50;
     double        acceptance_fraction  = 0.25;
-    double        influence_probability = 0.6;
+    double        influence_rate = 0.6;
     //  Sigma of the population model's own variation operator, as a fraction
     //  of each trait's box extent (formerly "mutation_sigma_frac" -- renamed:
     //  the operator belongs to the population MODEL, not to a genetic
     //  instantiation in particular).
-    double        variation_sigma_frac = 0.1;
+    double        sigma_fraction = 0.1;
     std::uint64_t seed                 = 0xC0FFEEULL;
-    std::size_t   stall_generations    = 0;   // 0 => disabled
+    std::size_t   max_stall    = 0;   // 0 => disabled
     double        target_fitness       = std::numeric_limits<double>::infinity();
 };
 
-struct CulturalResult {
+struct Result {
     Individual          best{};
-    std::size_t         generations = 0;
+    std::size_t         num_generations = 0;
     std::vector<double> best_fitness_history{};
     // Per-generation trace for offline tuning reports (ca_history.csv): the
     //  population mean and the best-so-far traits, aligned index-by-index with
@@ -76,7 +76,7 @@ struct CulturalResult {
 template <SearchSpace Space, class... KnowledgeSources>
 class CulturalAlgorithm {
     Space          space_;
-    CulturalConfig cfg_;
+    CulturalOptions cfg_;
 
     [[nodiscard]] static const Individual& fittest(const std::vector<Individual>& pop) {
         return *std::max_element(
@@ -85,26 +85,26 @@ class CulturalAlgorithm {
     }
 
 public:
-    CulturalAlgorithm(Space space, CulturalConfig cfg)
+    CulturalAlgorithm(Space space, CulturalOptions cfg)
         : space_(std::move(space)), cfg_(cfg) {}
 
-    template <ObjectiveFunction Objective,
+    template <Objective Objective,
               class Rng = std::mt19937_64,
-              class PopModel = EvolutionaryProgrammingModel>
+              class PopModel = EvolutionaryProgramming>
         requires PopulationModel<PopModel, Space, Rng>
-    [[nodiscard]] CulturalResult maximize(Objective&& objective,
+    [[nodiscard]] Result maximize(Objective&& objective,
                                           PopModel pop_model = {}) {
-        const std::size_t pop_size = (cfg_.population_size < 2) ? 2 : cfg_.population_size;
+        const std::size_t pop_size = (cfg_.num_individuals < 2) ? 2 : cfg_.num_individuals;
 
         //  The default-constructed EP model takes its sigma from the config so
         //  the historical single-knob interface keeps working; an explicitly
         //  supplied model is used as-is.
-        if constexpr (std::is_same_v<PopModel, EvolutionaryProgrammingModel>) {
-            pop_model.sigma_fraction = cfg_.variation_sigma_frac;
+        if constexpr (std::is_same_v<PopModel, EvolutionaryProgramming>) {
+            pop_model.sigma_fraction = cfg_.sigma_fraction;
         }
 
         Rng rng(cfg_.seed);
-        CulturalResult result;
+        Result result;
 
         auto evaluate = [&](std::vector<double> traits) -> Individual {
             space_.clamp(std::span<double>(traits));
@@ -120,7 +120,7 @@ public:
         }
 
         BeliefSpace<KnowledgeSources...> belief{
-            TopFractionAcceptance{cfg_.acceptance_fraction}};
+            TopFraction{cfg_.acceptance_fraction}};
 
         Individual best = fittest(pop);
         std::size_t stall = 0;
@@ -141,7 +141,7 @@ public:
             while (next.size() < pop_size) {
                 std::vector<double> child =
                     pop_model.propose(std::span<const Individual>(pop), rng);
-                if (unit(rng) < cfg_.influence_probability) {
+                if (unit(rng) < cfg_.influence_rate) {
                     belief.influence(std::span<double>(child), rng, space_);
                 } else {
                     pop_model.vary(std::span<double>(child), rng, space_);
@@ -162,14 +162,14 @@ public:
             result.best_traits_history.push_back(best.traits);
 
             if (best.fitness >= cfg_.target_fitness) { ++gen; break; }
-            if (cfg_.stall_generations > 0 && stall >= cfg_.stall_generations) {
+            if (cfg_.max_stall > 0 && stall >= cfg_.max_stall) {
                 ++gen;
                 break;
             }
         }
 
         result.best        = best;
-        result.generations = gen;
+        result.num_generations = gen;
         return result;
     }
 };

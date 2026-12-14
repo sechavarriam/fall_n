@@ -37,7 +37,7 @@ namespace fall_n::optim::detail {
 
 /// Sample two individuals with replacement; return the fitter (ties -> first).
 template <class Rng>
-[[nodiscard]] const Individual& binary_tournament(std::span<const Individual> pop,
+[[nodiscard]] const Individual& pick_fitter(std::span<const Individual> pop,
                                                   Rng& rng) {
     std::uniform_int_distribution<std::size_t> pick(0, pop.size() - 1);
     const Individual& a = pop[pick(rng)];
@@ -47,7 +47,7 @@ template <class Rng>
 
 /// Add a zero-mean Gaussian step to every trait, sigma scaled by the box extent.
 template <class Rng, class Space>
-void gaussian_perturbation(std::span<double> t, double sigma_fraction, Rng& rng,
+void perturb(std::span<double> t, double sigma_fraction, Rng& rng,
                            const Space& space) {
     for (std::size_t i = 0; i < t.size(); ++i) {
         const double reach = space.upper(i) - space.lower(i);
@@ -72,31 +72,31 @@ concept PopulationModel =
     };
 
 // -----------------------------------------------------------------------------
-struct EvolutionaryProgrammingModel {
+struct EvolutionaryProgramming {
     double sigma_fraction = 0.1;
 
     template <class Rng>
     [[nodiscard]] std::vector<double> propose(std::span<const Individual> pop,
                                               Rng& rng) const {
-        return detail::binary_tournament(pop, rng).traits;
+        return detail::pick_fitter(pop, rng).traits;
     }
 
     template <class Rng, class Space>
     void vary(std::span<double> t, Rng& rng, const Space& space) const {
-        detail::gaussian_perturbation(t, sigma_fraction, rng, space);
+        detail::perturb(t, sigma_fraction, rng, space);
     }
 };
 
 // -----------------------------------------------------------------------------
-struct GeneticRecombinationModel {
+struct GeneticRecombination {
     double sigma_fraction = 0.05;
     double blend_alpha    = 0.5;   // BLX-alpha interval extension
 
     template <class Rng>
     [[nodiscard]] std::vector<double> propose(std::span<const Individual> pop,
                                               Rng& rng) const {
-        const Individual& p1 = detail::binary_tournament(pop, rng);
-        const Individual& p2 = detail::binary_tournament(pop, rng);
+        const Individual& p1 = detail::pick_fitter(pop, rng);
+        const Individual& p2 = detail::pick_fitter(pop, rng);
         std::vector<double> child(p1.traits);
         const std::size_t n = std::min(child.size(), p2.traits.size());
         for (std::size_t i = 0; i < n; ++i) {
@@ -111,7 +111,7 @@ struct GeneticRecombinationModel {
 
     template <class Rng, class Space>
     void vary(std::span<double> t, Rng& rng, const Space& space) const {
-        detail::gaussian_perturbation(t, sigma_fraction, rng, space);
+        detail::perturb(t, sigma_fraction, rng, space);
     }
 };
 
@@ -127,7 +127,7 @@ struct GeneticRecombinationModel {
 //  construction. With a non-zero influence probability the belief space would
 //  steer part of the offspring and the run would no longer be a baseline, so
 //  the caller is responsible for zeroing it.
-struct UniformRandomModel {
+struct RandomSearch {
     template <class Rng>
     [[nodiscard]] std::vector<double> propose(std::span<const Individual> pop,
                                               Rng& rng) const {

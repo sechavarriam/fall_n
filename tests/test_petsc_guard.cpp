@@ -138,7 +138,7 @@ TEST_CASE("guard keeps the exception and rethrow_pending raises it once") {
 }
 
 TEST_CASE("FALL_N_PETSC_CHECK throws PetscError when no callback failed") {
-    CHECK_THROWS_AS(FALL_N_PETSC_CHECK(PETSC_ERR_ARG_OUTOFRANGE), fall_n::petsc::PetscError);
+    CHECK_THROWS_AS(FALL_N_PETSC_CHECK(PETSC_ERR_ARG_OUTOFRANGE), fall_n::petsc::Error);
 }
 
 TEST_CASE("an exception in a SNES residual reaches the caller of SNESSolve") {

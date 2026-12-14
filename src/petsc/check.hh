@@ -38,7 +38,7 @@ namespace fall_n::petsc::detail {
 
 /// Format a PETSc error into a human-readable message.
 [[nodiscard]] inline std::string
-format_petsc_error(PetscErrorCode code, const char* file, int line,
+describe(PetscErrorCode code, const char* file, int line,
                    const char* expr) {
     std::string msg = "PETSc error in ";
     msg += file;
@@ -63,12 +63,12 @@ format_petsc_error(PetscErrorCode code, const char* file, int line,
 namespace fall_n::petsc {
 
 /// Exception type for PETSc errors.  Carries the original error code.
-class PetscError : public std::runtime_error {
+class Error : public std::runtime_error {
     PetscErrorCode code_;
 public:
-    PetscError(PetscErrorCode code, const char* file, int line,
+    Error(PetscErrorCode code, const char* file, int line,
                const char* expr)
-        : std::runtime_error(detail::format_petsc_error(code, file, line, expr)),
+        : std::runtime_error(detail::describe(code, file, line, expr)),
           code_(code) {}
 
     [[nodiscard]] PetscErrorCode code() const noexcept { return code_; }
@@ -201,7 +201,7 @@ template <class Body>
         PetscErrorCode fall_n_petsc_ierr_ = (expr);                      \
         ::fall_n::petsc::rethrow_pending();                                      \
         if (fall_n_petsc_ierr_ != 0) {                                   \
-            throw ::fall_n::petsc::PetscError(                                   \
+            throw ::fall_n::petsc::Error(                                   \
                 fall_n_petsc_ierr_, __FILE__, __LINE__, #expr);          \
         }                                                                \
     } while (0)

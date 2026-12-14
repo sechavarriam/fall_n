@@ -68,19 +68,19 @@
 
 namespace fall_n::optim {
 
-struct CmaEsConfig {
+struct CmaEsOptions {
     //  Tamano de la muestra inicial uniforme. Se elige igual a
     //  CulturalConfig::population_size para que la muestra inicial sea la
     //  misma sucesion de genomas que la del CA con la misma semilla.
-    std::size_t   initial_sample   = 24;
+    std::size_t   num_initial   = 24;
     std::size_t   max_generations  = 50;
     //  0 => initial_sample - 1, que es la paridad de presupuesto con el CA
     //  (alli cada generacion cuesta pop-1 porque el elite se copia gratis).
-    std::size_t   lambda           = 0;
+    std::size_t   num_offspring           = 0;
     //  Desviacion inicial como fraccion del lado de la caja normalizada.
-    double        sigma0_frac      = 0.3;
+    double        sigma_fraction      = 0.3;
     std::uint64_t seed             = 0xC0FFEEULL;
-    std::size_t   stall_generations = 0;   // 0 => desactivado
+    std::size_t   max_stall = 0;   // 0 => desactivado
     double        target_fitness    = std::numeric_limits<double>::infinity();
 };
 
@@ -91,7 +91,7 @@ struct CmaEsConfig {
 struct CmaEsResult {
     std::vector<double> best_traits{};
     double              best_fitness = -std::numeric_limits<double>::infinity();
-    std::size_t         generations  = 0;
+    std::size_t         num_generations  = 0;
     std::vector<double> best_fitness_history{};
     std::vector<double> mean_fitness_history{};
     std::vector<std::vector<double>> best_traits_history{};
@@ -102,7 +102,7 @@ namespace detail {
 //  Jacobi ciclico para matrices simetricas densas y pequenas (n ~ 11). Devuelve
 //  autovalores en `eval` y autovectores por COLUMNAS en `evec`, ambos en
 //  almacenamiento fila-mayor de n x n. `a` se destruye.
-inline void jacobi_symmetric_eigen(std::vector<double>& a, std::size_t n,
+inline void jacobi_eigenpairs(std::vector<double>& a, std::size_t n,
                                    std::vector<double>& eval,
                                    std::vector<double>& evec) {
     evec.assign(n * n, 0.0);
@@ -159,17 +159,17 @@ inline void jacobi_symmetric_eigen(std::vector<double>& a, std::size_t n,
 //  CMA-ES (mu/mu_w, lambda) con adaptacion de paso por camino acumulado.
 //  `objective` se maximiza. El presupuesto consumido es exactamente
 //  cfg.initial_sample + cfg.max_generations * lambda salvo parada temprana.
-template <SearchSpace Space, ObjectiveFunction Objective,
+template <SearchSpace Space, Objective Objective,
           class Rng = std::mt19937_64>
-[[nodiscard]] CmaEsResult cma_es_maximize(const Space& space, CmaEsConfig cfg,
+[[nodiscard]] CmaEsResult cma_es(const Space& space, CmaEsOptions cfg,
                                           Objective&& objective) {
-    const std::size_t n = space.dimension();
+    const std::size_t n = space.num_traits();
     CmaEsResult result;
     if (n == 0) { return result; }
 
-    const std::size_t n_init = (cfg.initial_sample < 2) ? 2 : cfg.initial_sample;
+    const std::size_t n_init = (cfg.num_initial < 2) ? 2 : cfg.num_initial;
     const std::size_t lam =
-        (cfg.lambda > 0) ? cfg.lambda : ((n_init > 1) ? n_init - 1 : 1);
+        (cfg.num_offspring > 0) ? cfg.num_offspring : ((n_init > 1) ? n_init - 1 : 1);
     const std::size_t mu = std::max<std::size_t>(1, lam / 2);
 
     //  Pesos logaritmicos de recombinacion y su masa efectiva.
@@ -280,7 +280,7 @@ template <SearchSpace Space, ObjectiveFunction Objective,
         }
     }
 
-    double sigma = (cfg.sigma0_frac > 0.0) ? cfg.sigma0_frac : 0.3;
+    double sigma = (cfg.sigma_fraction > 0.0) ? cfg.sigma_fraction : 0.3;
     std::vector<double> pc(n, 0.0), ps(n, 0.0);
     std::vector<double> C(n * n, 0.0);
     for (std::size_t i = 0; i < n; ++i) { C[i * n + i] = 1.0; }
@@ -300,7 +300,7 @@ template <SearchSpace Space, ObjectiveFunction Objective,
         {
             std::vector<double> a = C;
             std::vector<double> ev;
-            detail::jacobi_symmetric_eigen(a, n, ev, B);
+            detail::jacobi_eigenpairs(a, n, ev, B);
             double ev_max = 0.0;
             for (const double e : ev) { ev_max = std::max(ev_max, e); }
             if (!(ev_max > 0.0)) { ev_max = 1.0; }
@@ -445,13 +445,13 @@ template <SearchSpace Space, ObjectiveFunction Objective,
         result.best_traits_history.push_back(result.best_traits);
 
         if (result.best_fitness >= cfg.target_fitness) { ++gen; break; }
-        if (cfg.stall_generations > 0 && stall >= cfg.stall_generations) {
+        if (cfg.max_stall > 0 && stall >= cfg.max_stall) {
             ++gen;
             break;
         }
     }
 
-    result.generations = gen;
+    result.num_generations = gen;
     return result;
 }
 
