@@ -3431,7 +3431,7 @@ run_reduced_rc_column_continuum_case_result_impl(
             cfg.max_amplitude_m(),
             control_path.has_preload_stage() ? "enabled" : "disabled",
             spec.longitudinal_bias_power,
-            fall_n::to_string(spec.longitudinal_bias_location),
+            fall_n::util::to_string(spec.longitudinal_bias_location),
             to_string(spec.kinematic_policy_kind),
             to_string(spec.top_cap_mode));
     }

@@ -1706,7 +1706,7 @@ void write_runtime_manifest(
         << spec.transverse_cover_subdivisions_y_each_side
         << ", \"longitudinal_bias_power\": " << spec.longitudinal_bias_power
         << ", \"longitudinal_bias_location\": \""
-        << fall_n::to_string(spec.longitudinal_bias_location) << "\""
+        << fall_n::util::to_string(spec.longitudinal_bias_location) << "\""
         << "},\n"
         << "  \"discretization\": {\n"
         << "    \"domain_node_count\": "

@@ -760,7 +760,7 @@ static int run_column_fe2(const CliOptions& opts)
             std::println("  RVE:   {} sub-model(s), {} hex/sub, {} nodes/sub",
                          rpt.num_elements, rpt.total_elements, rpt.total_nodes);
             std::println("  RVE:   z_bias power={} location={}",
-                         SUB_BIAS_POWER, to_string(SUB_BIAS_LOC));
+                         SUB_BIAS_POWER, fall_n::util::to_string(SUB_BIAS_LOC));
         }
 
         const std::string evol_dir = opts.output_dir + "/sub_models";

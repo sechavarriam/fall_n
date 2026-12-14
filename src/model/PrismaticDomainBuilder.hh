@@ -76,11 +76,6 @@ enum class LongitudinalBiasLocation {
 }
 static_assert(fall_n::util::is_complete(labels(LongitudinalBiasLocation{})));
 
-[[nodiscard]] constexpr std::string_view to_string(LongitudinalBiasLocation location) noexcept
-{
-    return fall_n::util::to_string(location);
-}
-
 // ─────────────────────────────────────────────────────────────────────
 //  Face identifiers for the six faces of the prism
 // ─────────────────────────────────────────────────────────────────────
