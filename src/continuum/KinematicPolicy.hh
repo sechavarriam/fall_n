@@ -687,7 +687,7 @@ struct UpdatedLagrangian {
     //
     //    1.  F  from  grad_X + u_e   (same as TL)
     //    2.  E, S, ℂ  from hyperelastic model  (material-level, same as TL)
-    //    3.  Push forward:  σ = (1/J) F·S·Fᵀ,  𝕔 = push_forward(ℂ, F)
+    //    3.  Push forward:  σ = J⁻¹ φ_*(S) = cauchy_stress(S, F),  𝕔 = J⁻¹ φ_*(ℂ) = spatial_tangent(ℂ, F)
     //    4.  Spatial gradients:  grad_x = grad_X · F⁻¹
     //    5.  Spatial B:  b = linear B(grad_x)
     //    6.  f_int  = J · bᵀ · σ̃

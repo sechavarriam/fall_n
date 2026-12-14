@@ -122,7 +122,10 @@ auto polar_decompose(const Tensor2<dim>& F) {
 //
 //    Cauchy → 1st PK:              P = J σ · F⁻ᵀ
 
-/// Push-forward: σ = (1/J) F · S · Fᵀ
+/// Cauchy stress from the second Piola–Kirchhoff stress S.
+///
+/// σ = J⁻¹ F S Fᵀ = J⁻¹ φ_*(S): the Piola push-forward of S to the current
+/// configuration, with J = det F.
 template <std::size_t dim>
 SymmetricTensor2<dim> cauchy_stress(const SymmetricTensor2<dim>& S,
                                     const Tensor2<dim>& F) {
@@ -135,7 +138,10 @@ SymmetricTensor2<dim> cauchy_stress(const SymmetricTensor2<dim>& S,
     return SymmetricTensor2<dim>{Tensor2<dim>{result}};
 }
 
-/// Pull-back: S = J F⁻¹ · σ · F⁻ᵀ
+/// Second Piola–Kirchhoff stress from the Cauchy stress σ.
+///
+/// S = J F⁻¹ σ F⁻ᵀ = J φ^*(σ): the Piola pull-back of σ to the reference
+/// configuration, with J = det F. Inverse of cauchy_stress(S, F).
 template <std::size_t dim>
 SymmetricTensor2<dim> second_piola(const SymmetricTensor2<dim>& sigma,
                                  const Tensor2<dim>& F) {
@@ -148,14 +154,21 @@ SymmetricTensor2<dim> second_piola(const SymmetricTensor2<dim>& sigma,
     return SymmetricTensor2<dim>{Tensor2<dim>{result}};
 }
 
-/// 1st Piola-Kirchhoff from 2nd PK:  P = F · S  (not symmetric — returns Tensor2)
+/// First Piola–Kirchhoff stress from the second Piola–Kirchhoff stress S.
+///
+/// P = F S: the push-forward of the first leg of S only, so P is a two-point tensor
+/// and in general not symmetric.
 template <std::size_t dim>
 Tensor2<dim> first_piola(const SymmetricTensor2<dim>& S,
                                       const Tensor2<dim>& F) {
     return Tensor2<dim>{(F.matrix() * S.matrix()).eval()};
 }
 
-/// 2nd PK from 1st PK:  S = F⁻¹ · P
+/// Second Piola–Kirchhoff stress from the first Piola–Kirchhoff stress P.
+///
+/// S = F⁻¹ P: the pull-back of the spatial leg of P to the reference configuration.
+/// The result keeps the symmetric part, which is exact when P comes from a
+/// symmetric S. Inverse of first_piola(S, F).
 template <std::size_t dim>
 SymmetricTensor2<dim> second_piola(const Tensor2<dim>& P,
                                                const Tensor2<dim>& F) {
@@ -171,23 +184,19 @@ SymmetricTensor2<dim> second_piola(const Tensor2<dim>& P,
 //  Push-forward of the material tangent ℂ (4th order):
 //    𝕔_ijkl = (1/J) F_iI F_jJ F_kK F_lL ℂ_IJKL
 //
-//  This transforms the reference-config tangent ℂ = ∂S/∂E to the spatial
-//  tangent 𝕔 = ∂σ/∂ε (or more precisely, the Jaumann rate tangent).
+//  ℂ = ∂S/∂E is the material tangent. 𝕔 = J⁻¹ φ_*(ℂ) is the spatial tangent that
+//  relates the Truesdell rate of the Cauchy stress to the rate of deformation d,
+//  σ° = 𝕔 : d [Bonet and Wood 2008]. It is not a Jaumann-rate tangent.
 //
-//  In Voigt notation, this is a congruence transformation:
-//    𝕔_Voigt = (1/J) M · ℂ_Voigt · Mᵀ
-//  where M is the 6×6 push-forward basis transformation matrix.
-//
-//  For the full implementation, this requires building M from F.
-//  This is deferred to Phase 4 (element-level assembly), since the
-//  exact Voigt-form transformation depends on the specific Voigt
-//  convention and engineering-strain factors. For now, we provide a
-//  placeholder that works through the full 4th-order index contraction.
+//  In Voigt notation this is a congruence transformation 𝕔 = J⁻¹ M ℂ Mᵀ, with M
+//  the 6×6 matrix built from F. The function below contracts the four indices
+//  directly, which is slower and independent of the engineering-strain factors.
 
-/// Push-forward of a 4th-order tangent: 𝕔 = (1/J) F⊗F : ℂ : Fᵀ⊗Fᵀ
-/// Full index contraction (not optimized — correct reference implementation).
+/// Spatial tangent from the material tangent ℂ = ∂S/∂E.
 ///
-/// c_ijkl = (1/J) Σ_{IJKL} F_iI F_jJ ℂ_IJKL F_kK F_lL
+/// 𝕔_ijkl = J⁻¹ F_iI F_jJ F_kK F_lL ℂ_IJKL, that is 𝕔 = J⁻¹ φ_*(ℂ): the Piola
+/// push-forward of ℂ to the current configuration. 𝕔 is the tangent of the
+/// Truesdell rate of σ (Truesdell-type), not of the Jaumann rate.
 ///
 /// Works for any dim ∈ {1, 2, 3}.
 template <std::size_t dim>

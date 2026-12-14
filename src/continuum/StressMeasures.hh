@@ -18,9 +18,10 @@
 //    τ   Kirchhoff            (τ = J·σ = F·S·Fᵀ, symmetric)
 //
 //  ─── Piola transformations (TensorOperations.hh) ───
-//    push_forward:  S → σ           σ = (1/J) F·S·Fᵀ
-//    pull_back:     σ → S           S = J F⁻¹·σ·F⁻ᵀ
-//    P ↔ S:         P = F·S,        S = F⁻¹·P
+//    cauchy_stress:  S → σ     σ = J⁻¹ F·S·Fᵀ = J⁻¹ φ_*(S)   (push-forward)
+//    second_piola:   σ → S     S = J F⁻¹·σ·F⁻ᵀ = J φ^*(σ)    (pull-back)
+//    first_piola:    S → P     P = F·S                       (push-forward of one leg)
+//    second_piola:   P → S     S = F⁻¹·P                     (pull-back of one leg)
 //
 //  This file: Kirchhoff from S (τ = F·S·Fᵀ = J σ), Mandel (Tₘ = C·S = Fᵀ·τ·F⁻ᵀ),
 //  von Mises, hydrostatic and triaxiality. All functions are in namespace fall_n::math.
@@ -39,7 +40,10 @@ namespace fall_n::math {
 //  Kirchhoff stress
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Kirchhoff from 2nd PK:  τ = F · S · Fᵀ  (= J σ)
+/// Kirchhoff stress from the second Piola–Kirchhoff stress S.
+///
+/// τ = F S Fᵀ = φ_*(S) = J σ: the push-forward of S to the current configuration,
+/// without the factor J⁻¹ of the Cauchy stress.
 template <std::size_t dim>
 SymmetricTensor2<dim> kirchhoff_stress(const SymmetricTensor2<dim>& S,
                                           const Tensor2<dim>& F) {
