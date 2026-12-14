@@ -41,7 +41,7 @@
 #include "src/model/PrismaticDomainBuilder.hh"
 #include "src/model/StructuralModelBuilder.hh"
 
-#include "src/numerics/numerical_integration/GaussLegendreCellIntegrator.hh"
+#include <fall_n/gauss/Legendre.hh>
 
 #include "src/post-processing/VTK/PVDWriter.hh"
 #include "src/post-processing/VTK/StructuralVTMExporter.hh"

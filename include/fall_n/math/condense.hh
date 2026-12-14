@@ -1,5 +1,4 @@
-#ifndef FALL_N_STATIC_CONDENSATION_HH
-#define FALL_N_STATIC_CONDENSATION_HH
+#pragma once
 
 // ============================================================================
 //  Static Condensation  –  Pure Linear-Algebra Module
@@ -197,5 +196,3 @@ inline auto condense(const Eigen::MatrixXd& K_full,
 }
 
 }  // namespace fall_n::math
-
-#endif // FALL_N_STATIC_CONDENSATION_HH

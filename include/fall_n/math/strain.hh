@@ -1,8 +1,7 @@
-#ifndef FALL_N_STRAIN_MEASURES_HH
-#define FALL_N_STRAIN_MEASURES_HH
+#pragma once
 
 // =============================================================================
-//  StrainMeasures.hh — Finite-strain deformation and strain measures
+//  strain.hh — Finite-strain deformation and strain measures
 // =============================================================================
 //
 //  Given a deformation gradient  F = ∂x/∂X  (Tensor2<dim>), this module
@@ -43,8 +42,8 @@
 
 #include <Eigen/Dense>
 
-#include "Tensor2.hh"
-#include "SymmetricTensor2.hh"
+#include <fall_n/math/Tensor2.hh>
+#include <fall_n/math/SymmetricTensor2.hh>
 
 namespace fall_n::math {
 
@@ -278,5 +277,3 @@ Tensor2<dim> spin_tensor(const Tensor2<dim>& L) {
 }
 
 }  // namespace fall_n::math
-
-#endif // FALL_N_STRAIN_MEASURES_HH

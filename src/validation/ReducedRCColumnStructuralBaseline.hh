@@ -23,7 +23,7 @@
 //
 // =============================================================================
 
-#include "src/numerics/numerical_integration/BeamAxisQuadrature.hh"
+#include <fall_n/gauss/Family.hh>
 #include "src/analysis/LocalModelTaxonomy.hh"
 #include "src/validation/TableCyclicValidationAPI.hh"
 #include "src/validation/ReducedRCColumnReferenceSpec.hh"

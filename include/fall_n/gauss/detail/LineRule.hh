@@ -1,5 +1,4 @@
-#ifndef FALL_N_LINE_QUADRATURE_INTEGRATOR_HH
-#define FALL_N_LINE_QUADRATURE_INTEGRATOR_HH
+#pragma once
 
 #include <array>
 #include <concepts>
@@ -67,5 +66,3 @@ public:
 };
 
 }  // namespace fall_n::gauss::detail
-
-#endif // FALL_N_LINE_QUADRATURE_INTEGRATOR_HH

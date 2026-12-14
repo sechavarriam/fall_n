@@ -20,7 +20,7 @@ graph TD
 
 ## Extension point 1 — a new quadrature rule
 
-A quadrature models `QuadratureStrategy` (`numerics/numerical_integration/`):
+A quadrature models `QuadratureStrategy` (`include/fall_n/gauss/`):
 
 ```cpp
 template <typename Q>

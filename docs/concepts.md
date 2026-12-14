@@ -106,7 +106,7 @@ $$
 and deliberately do **not** multiply by the element Jacobian $|J|$ — the
 element supplies its own differential measure. The weights therefore sum to
 the reference-cell measure (2 per axis on $[-1,1]$ for the Gauss families,
-$1/D!$ for the $D$-simplex). See `numerics/numerical_integration/QuadratureStrategy.hh`.
+$1/D!$ for the $D$-simplex). See `include/fall_n/gauss/Rule.hh`.
 
 ## State discipline
 

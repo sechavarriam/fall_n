@@ -1,8 +1,7 @@
-#ifndef FALL_N_SIMPLEX_QUADRATURE_HH
-#define FALL_N_SIMPLEX_QUADRATURE_HH
+#pragma once
 
 // =============================================================================
-//  SimplexQuadrature.hh — Gaussian quadrature rules on reference simplices
+//  simplex.hh — Gaussian quadrature rules on reference simplices
 // =============================================================================
 //
 //  Reference simplex in D dimensions:
@@ -217,5 +216,3 @@ consteval auto default_simplex() {
 
 
 }  // namespace fall_n::gauss::detail
-
-#endif // FALL_N_SIMPLEX_QUADRATURE_HH

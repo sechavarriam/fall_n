@@ -40,7 +40,7 @@
 #include "../../geometry/SimplexCell.hh"
 #include "../../geometry/Point.hh"
 
-#include "../../numerics/numerical_integration/SimplexIntegrator.hh"
+#include <fall_n/gauss/SimplexRule.hh>
 
 
 // =============================================================================

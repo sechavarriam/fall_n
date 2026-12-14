@@ -29,7 +29,7 @@
 #include <string_view>
 
 #include "../continuum/ContinuumSemantics.hh"
-#include "../numerics/numerical_integration/BeamAxisQuadrature.hh"
+#include <fall_n/gauss/Family.hh>
 
 namespace fall_n {
 

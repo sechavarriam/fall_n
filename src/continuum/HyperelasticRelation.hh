@@ -57,7 +57,7 @@
 
 #include "ConstitutiveKinematics.hh"
 #include "HyperelasticModel.hh"
-#include "StressMeasures.hh"
+#include <fall_n/math/stress.hh>
 
 namespace continuum {
 

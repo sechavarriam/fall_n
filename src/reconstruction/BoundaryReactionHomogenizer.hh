@@ -17,7 +17,7 @@
 #include "../analysis/SectionTangentAlgebra.hh"
 #include "../analysis/PenaltyCoupling.hh"
 #include "../analysis/MultiscaleTypes.hh"
-#include "../numerics/SparseSchurComplement.hh"
+#include <fall_n/math/SchurWorkspace.hh>
 #include <fall_n/petsc/check.hh>
 #include "LocalBoundaryConditionApplicator.hh"
 #include "PersistentLocalStateOps.hh"

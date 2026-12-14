@@ -26,9 +26,9 @@
 #include "../elements/element_geometry/LagrangeElement.hh"
 #include "../geometry/Vertex.hh"
 #include "../materials/LinealElasticMaterial.hh"
-#include "../numerics/numerical_integration/BeamAxisQuadrature.hh"
-#include "../numerics/numerical_integration/GaussLegendreCellIntegrator.hh"
-#include "../numerics/numerical_integration/GaussLobattoCellIntegrator.hh"
-#include "../numerics/numerical_integration/GaussRadauCellIntegrator.hh"
+#include <fall_n/gauss/Family.hh>
+#include <fall_n/gauss/Legendre.hh>
+#include <fall_n/gauss/Lobatto.hh>
+#include <fall_n/gauss/Radau.hh>
 
 #endif // FALL_N_BEAM_VALIDATION_SUPPORT_HH

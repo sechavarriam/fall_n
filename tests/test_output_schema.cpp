@@ -41,7 +41,7 @@
 #include "src/materials/RCSectionLayout.hh"
 #include "src/materials/SectionConstitutiveSnapshot.hh"
 #include "src/model/PrismaticDomainBuilder.hh"
-#include "src/numerics/numerical_integration/BeamAxisQuadrature.hh"
+#include <fall_n/gauss/Family.hh>
 #include "src/post-processing/VTK/VTKConstitutiveCurveWriter.hh"
 #include "src/post-processing/VTK/VTKLabelArrays.hh"
 #include "src/post-processing/VTK/VTKModelExporter.hh"

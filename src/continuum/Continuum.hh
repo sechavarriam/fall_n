@@ -21,12 +21,11 @@
 //
 // =============================================================================
 
-#include "Tensor2.hh"
-#include "SymmetricTensor2.hh"
-#include "Tensor4.hh"
-#include "TensorOperations.hh"
-#include "StrainMeasures.hh"
-#include "StressMeasures.hh"
+#include <fall_n/math/Tensor2.hh>
+#include <fall_n/math/SymmetricTensor2.hh>
+#include <fall_n/math/Tensor4.hh>
+#include <fall_n/math/stress.hh>
+#include <fall_n/math/strain.hh>
 #include "ContinuumSemantics.hh"
 #include "FormulationScopeAudit.hh"
 #include "KinematicPolicy.hh"

@@ -81,18 +81,15 @@
 
 #include "src/numerics/Interpolation/LagrangeInterpolation.hh"
 
-#include "src/numerics/numerical_integration/Quadrature.hh"
-#include "src/numerics/numerical_integration/GaussLegendreNodes.hh"
-#include "src/numerics/numerical_integration/GaussLegendreWeights.hh"
-#include "src/numerics/numerical_integration/GaussLobattoNodes.hh"
-#include "src/numerics/numerical_integration/GaussLobattoWeights.hh"
-#include "src/numerics/numerical_integration/GaussLobattoCellIntegrator.hh"
-#include "src/numerics/numerical_integration/GaussRadauNodes.hh"
-#include "src/numerics/numerical_integration/GaussRadauWeights.hh"
-#include "src/numerics/numerical_integration/GaussRadauCellIntegrator.hh"
-#include "src/numerics/numerical_integration/BeamAxisQuadrature.hh"
-#include "src/numerics/numerical_integration/SimplexQuadrature.hh"
-#include "src/numerics/numerical_integration/StroudConicalProduct.hh"
+#include <fall_n/gauss/detail/PointTable.hh>
+#include <fall_n/gauss/detail/legendre.hh>
+#include <fall_n/gauss/detail/lobatto.hh>
+#include <fall_n/gauss/Lobatto.hh>
+#include <fall_n/gauss/detail/radau.hh>
+#include <fall_n/gauss/Radau.hh>
+#include <fall_n/gauss/Family.hh>
+#include <fall_n/gauss/detail/simplex.hh>
+#include <fall_n/gauss/ConicalProduct.hh>
 
 // =================================================================================
 // Material Module

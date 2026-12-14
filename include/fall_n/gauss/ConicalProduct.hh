@@ -1,8 +1,7 @@
-#ifndef FALL_N_STROUD_CONICAL_PRODUCT_HH
-#define FALL_N_STROUD_CONICAL_PRODUCT_HH
+#pragma once
 
 // =============================================================================
-//  StroudConicalProduct.hh — Arbitrary-order simplex quadrature via
+//  ConicalProduct.hh — Arbitrary-order simplex quadrature via
 //                            Duffy / collapsed-coordinate transformation
 // =============================================================================
 //
@@ -370,5 +369,3 @@ public:
 
 
 }  // namespace fall_n::gauss
-
-#endif // FALL_N_STROUD_CONICAL_PRODUCT_HH

@@ -14,9 +14,9 @@
 
 #include "../../elements/element_geometry/ElementGeometry.hh"
 
-#include "../../numerics/numerical_integration/CellQuadrature.hh"
-#include "../../numerics/numerical_integration/SimplexQuadrature.hh"
-#include "../../numerics/numerical_integration/StroudConicalProduct.hh"
+#include <fall_n/gauss/detail/CellRule.hh>
+#include <fall_n/gauss/detail/simplex.hh>
+#include <fall_n/gauss/ConicalProduct.hh>
 
 #include "ReadGmsh.hh"
 #include "GmshElementTypes.hh"

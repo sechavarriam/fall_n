@@ -18,7 +18,7 @@
 #include "src/analysis/IncrementalControl.hh"
 #include "src/analysis/NLAnalysis.hh"
 #include "src/model/Model.hh"
-#include "src/numerics/numerical_integration/GaussLegendreCellIntegrator.hh"
+#include <fall_n/gauss/Legendre.hh>
 
 #include <Eigen/Dense>
 #include <petsc.h>

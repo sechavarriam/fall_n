@@ -31,8 +31,7 @@
 #include "FiniteStrainDamageLocalProblem.hh"
 #include "HyperelasticModel.hh"
 #include "HyperelasticRelation.hh"
-#include "StressMeasures.hh"
-#include "TensorOperations.hh"
+#include <fall_n/math/stress.hh>
 
 namespace continuum {
 

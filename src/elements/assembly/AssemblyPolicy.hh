@@ -37,7 +37,7 @@
 
 #include <Eigen/Dense>
 
-#include "../../numerics/StaticCondensation.hh"
+#include <fall_n/math/condense.hh>
 
 namespace assembly {
 
@@ -101,7 +101,7 @@ struct DirectAssembly {
 // ============================================================================
 //
 //  Condenses internal DOFs out via the Schur complement (see
-//  StaticCondensation.hh).  Only the reduced K̂ (n_ext × n_ext) is
+//  math/condense.hh).  Only the reduced K̂ (n_ext × n_ext) is
 //  assembled into the global matrix.  After the global solve delivers
 //  u_ext, recover_internal() back-substitutes to obtain u_int.
 //

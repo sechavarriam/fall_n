@@ -24,11 +24,11 @@
 
 #include "record.hh"
 
-#include "src/numerics/numerical_integration/BeamAxisQuadrature.hh"
-#include "src/numerics/numerical_integration/GaussLegendreCellIntegrator.hh"
-#include "src/numerics/numerical_integration/SimplexIntegrator.hh"
-#include "src/numerics/numerical_integration/SimplexQuadrature.hh"
-#include "src/numerics/numerical_integration/StroudConicalProduct.hh"
+#include <fall_n/gauss/Family.hh>
+#include <fall_n/gauss/Legendre.hh>
+#include <fall_n/gauss/SimplexRule.hh>
+#include <fall_n/gauss/detail/simplex.hh>
+#include <fall_n/gauss/ConicalProduct.hh>
 
 #include <algorithm>
 #include <array>

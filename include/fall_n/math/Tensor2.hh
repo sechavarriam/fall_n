@@ -1,5 +1,4 @@
-#ifndef FALL_N_TENSOR2_HH
-#define FALL_N_TENSOR2_HH
+#pragma once
 
 // =============================================================================
 //  Tensor2<dim> — General second-order tensor in ℝ^dim
@@ -265,5 +264,3 @@ constexpr Tensor2<dim> dyadic(const typename Tensor2<dim>::vector_type& a,
 }
 
 }  // namespace fall_n::math
-
-#endif // FALL_N_TENSOR2_HH

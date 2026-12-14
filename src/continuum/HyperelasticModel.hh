@@ -50,9 +50,9 @@
 #include <cmath>
 #include <concepts>
 
-#include "SymmetricTensor2.hh"
-#include "Tensor4.hh"
-#include "TensorOperations.hh"
+#include <fall_n/math/SymmetricTensor2.hh>
+#include <fall_n/math/Tensor4.hh>
+#include <fall_n/math/stress.hh>
 
 namespace continuum {
 

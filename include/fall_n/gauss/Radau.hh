@@ -1,9 +1,7 @@
-#ifndef FALL_N_GAUSS_RADAU_CELL_INTEGRATOR_HH
-#define FALL_N_GAUSS_RADAU_CELL_INTEGRATOR_HH
+#pragma once
 
-#include "GaussRadauNodes.hh"
-#include "GaussRadauWeights.hh"
-#include "LineQuadratureIntegrator.hh"
+#include <fall_n/gauss/detail/radau.hh>
+#include <fall_n/gauss/detail/LineRule.hh>
 
 namespace fall_n::gauss {
 
@@ -29,5 +27,3 @@ using Radau =
     detail::LineRule<detail::RadauTable<Endpoint>, n>;
 
 }  // namespace fall_n::gauss
-
-#endif // FALL_N_GAUSS_RADAU_CELL_INTEGRATOR_HH

@@ -1,5 +1,4 @@
-#ifndef FALL_N_QUADRATURE_STRATEGY_HH
-#define FALL_N_QUADRATURE_STRATEGY_HH
+#pragma once
 
 // =============================================================================
 //  QuadratureStrategy — reference-cell quadrature contract
@@ -34,5 +33,3 @@ concept Rule = requires(std::size_t i) {
 };
 
 }  // namespace fall_n::gauss
-
-#endif // FALL_N_QUADRATURE_STRATEGY_HH

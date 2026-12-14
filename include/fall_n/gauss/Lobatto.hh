@@ -1,9 +1,7 @@
-#ifndef FALL_N_GAUSS_LOBATTO_CELL_INTEGRATOR_HH
-#define FALL_N_GAUSS_LOBATTO_CELL_INTEGRATOR_HH
+#pragma once
 
-#include "GaussLobattoNodes.hh"
-#include "GaussLobattoWeights.hh"
-#include "LineQuadratureIntegrator.hh"
+#include <fall_n/gauss/detail/lobatto.hh>
+#include <fall_n/gauss/detail/LineRule.hh>
 
 namespace fall_n::gauss {
 
@@ -28,5 +26,3 @@ using Lobatto =
     detail::LineRule<detail::LobattoTable, n>;
 
 }  // namespace fall_n::gauss
-
-#endif // FALL_N_GAUSS_LOBATTO_CELL_INTEGRATOR_HH

@@ -1,5 +1,4 @@
-#ifndef FALL_N_GAUSS_LEGENDRE_CELL_INTEGRATOR_HH
-#define FALL_N_GAUSS_LEGENDRE_CELL_INTEGRATOR_HH
+#pragma once
 
 #include <concepts>
 #include <cstddef>
@@ -9,7 +8,7 @@
 
 #include <Eigen/Dense>
 
-#include "CellQuadrature.hh"
+#include <fall_n/gauss/detail/CellRule.hh>
 
 namespace fall_n::gauss {
 
@@ -55,5 +54,3 @@ public:
 };
 
 }  // namespace fall_n::gauss
-
-#endif // FALL_N_GAUSS_LEGENDRE_CELL_INTEGRATOR_HH

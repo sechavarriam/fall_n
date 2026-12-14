@@ -20,7 +20,7 @@
 #include "../../geometry/Cell.hh"
 #include "../../geometry/Point.hh"
 
-#include "../../numerics/numerical_integration/GaussLegendreCellIntegrator.hh"
+#include <fall_n/gauss/Legendre.hh>
 
 template <typename T>
 concept private_Lagrange_check_ = requires(T t) {

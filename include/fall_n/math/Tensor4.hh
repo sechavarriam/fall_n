@@ -1,5 +1,4 @@
-#ifndef FALL_N_TENSOR4_HH
-#define FALL_N_TENSOR4_HH
+#pragma once
 
 // =============================================================================
 //  Tensor4<dim> — Fourth-order tensor in ℝ^dim (Voigt matrix storage)
@@ -36,7 +35,7 @@
 
 #include <Eigen/Dense>
 
-#include "SymmetricTensor2.hh"
+#include <fall_n/math/SymmetricTensor2.hh>
 
 namespace fall_n::math {
 
@@ -266,5 +265,3 @@ constexpr Tensor4<dim> outer_product(const SymmetricTensor2<dim>& A,
 }
 
 }  // namespace fall_n::math
-
-#endif // FALL_N_TENSOR4_HH

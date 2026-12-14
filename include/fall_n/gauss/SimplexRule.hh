@@ -1,5 +1,4 @@
-#ifndef FALL_N_SIMPLEX_INTEGRATOR_HH
-#define FALL_N_SIMPLEX_INTEGRATOR_HH
+#pragma once
 
 #include <concepts>
 #include <cstddef>
@@ -9,7 +8,7 @@
 
 #include <Eigen/Dense>
 
-#include "SimplexQuadrature.hh"
+#include <fall_n/gauss/detail/simplex.hh>
 
 namespace fall_n::gauss {
 
@@ -72,5 +71,3 @@ public:
 };
 
 }  // namespace fall_n::gauss
-
-#endif // FALL_N_SIMPLEX_INTEGRATOR_HH

@@ -1,14 +1,13 @@
-#ifndef FALL_N_BEAM_AXIS_QUADRATURE_HH
-#define FALL_N_BEAM_AXIS_QUADRATURE_HH
+#pragma once
 
 #include <array>
 #include <cstddef>
 #include <string_view>
 
 #include <fall_n/util/Label.hh>
-#include "GaussLegendreCellIntegrator.hh"
-#include "GaussLobattoCellIntegrator.hh"
-#include "GaussRadauCellIntegrator.hh"
+#include <fall_n/gauss/Legendre.hh>
+#include <fall_n/gauss/Lobatto.hh>
+#include <fall_n/gauss/Radau.hh>
 
 namespace fall_n::gauss {
 
@@ -89,5 +88,3 @@ struct FamilyTraits {
 };
 
 }  // namespace fall_n::gauss
-
-#endif // FALL_N_BEAM_AXIS_QUADRATURE_HH

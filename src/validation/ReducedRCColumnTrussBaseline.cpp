@@ -3,7 +3,7 @@
 #include "src/domain/Domain.hh"
 #include "src/elements/TrussElement.hh"
 #include "src/materials/FiberSectionFactory.hh"
-#include "src/numerics/numerical_integration/GaussLegendreCellIntegrator.hh"
+#include <fall_n/gauss/Legendre.hh>
 #include <fall_n/util/Timer.hh>
 #include "src/validation/CyclicMaterialDriver.hh"
 

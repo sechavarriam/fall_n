@@ -28,7 +28,7 @@
 
 #include "../../geometry/IntegrationPoint.hh"
 #include "../../geometry/Point.hh"
-#include "../../numerics/numerical_integration/QuadratureStrategy.hh"
+#include <fall_n/gauss/Rule.hh>
 
 // HEADER FILES FOR ELEMENTS.
 #include "LagrangeElement.hh"

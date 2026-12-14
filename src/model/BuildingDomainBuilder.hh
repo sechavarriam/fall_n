@@ -48,8 +48,8 @@
 
 #include "../domain/Domain.hh"
 #include "../elements/element_geometry/LagrangeElement.hh"
-#include "../numerics/numerical_integration/GaussLegendreCellIntegrator.hh"
-#include "../numerics/numerical_integration/GaussLobattoCellIntegrator.hh"
+#include <fall_n/gauss/Legendre.hh>
+#include <fall_n/gauss/Lobatto.hh>
 
 namespace fall_n {
 

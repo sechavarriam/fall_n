@@ -1,5 +1,4 @@
-#ifndef FALL_N_SPARSE_SCHUR_COMPLEMENT_HH
-#define FALL_N_SPARSE_SCHUR_COMPLEMENT_HH
+#pragma once
 
 #include <algorithm>
 #include <cstddef>
@@ -208,5 +207,3 @@ inline auto apply_condensed_operator(
 }
 
 }  // namespace fall_n::math
-
-#endif // FALL_N_SPARSE_SCHUR_COMPLEMENT_HH

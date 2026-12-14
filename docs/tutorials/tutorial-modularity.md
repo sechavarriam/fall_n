@@ -122,10 +122,10 @@ puts stations at both member ends, where plastic hinges form in frames.
 Gauss–Radau pins a station at exactly one end.
 
 The four families live behind one compile-time selector in
-`src/numerics/numerical_integration/BeamAxisQuadrature.hh`:
+`include/fall_n/gauss/Family.hh`:
 
 ```cpp
-#include "src/numerics/numerical_integration/BeamAxisQuadrature.hh"
+#include <fall_n/gauss/Family.hh>
 
 using LobattoAxis =
     BeamAxisQuadratureT<BeamAxisQuadratureFamily::GaussLobatto, 2>;

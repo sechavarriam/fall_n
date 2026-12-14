@@ -1,5 +1,4 @@
-#ifndef FN_GAUSS_QUADRATURE
-#define FN_GAUSS_QUADRATURE
+#pragma once
 
 #include <array>
 #include <concepts>
@@ -20,8 +19,7 @@
 #include <print>
 #endif
 
-#include "GaussLegendreNodes.hh"
-#include "GaussLegendreWeights.hh"
+#include <fall_n/gauss/detail/legendre.hh>
 
 #include <fall_n/util/index.hh>
 
@@ -79,7 +77,3 @@ class PointTable{
 };
 
 }  // namespace fall_n::gauss::detail
-
-
-
-#endif

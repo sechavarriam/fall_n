@@ -1,8 +1,7 @@
-#ifndef FALL_N_CELL_QUADRATURE_HH
-#define FALL_N_CELL_QUADRATURE_HH
+#pragma once
 
 
-#include "Quadrature.hh"
+#include <fall_n/gauss/detail/PointTable.hh>
 
 namespace fall_n::gauss::detail {
 
@@ -70,5 +69,3 @@ public:
 
 
 }
-
-#endif // FALL_N_CELL_QUADRATURE_HH

@@ -7,7 +7,7 @@ material-aware exporter; `StructuralVTMExporter` handles the structural
 
 ## Stress invariants
 
-The stress measures (`src/continuum/StressMeasures.hh`) follow the standard
+The stress measures (`include/fall_n/math/stress.hh`) follow the standard
 3D definitions. Note the conventions, which matter when reading 2D results:
 
 - **von Mises**: $\sigma_{vm} = \sqrt{\tfrac32}\,\lVert \mathbf{s} \rVert$

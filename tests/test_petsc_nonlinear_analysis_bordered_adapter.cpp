@@ -15,7 +15,7 @@
 #include "src/materials/Material.hh"
 #include "src/materials/update_strategy/lineal/ElasticUpdate.hh"
 #include "src/model/Model.hh"
-#include "src/numerics/numerical_integration/GaussLegendreCellIntegrator.hh"
+#include <fall_n/gauss/Legendre.hh>
 
 namespace {
 

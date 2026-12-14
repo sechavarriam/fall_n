@@ -1,5 +1,4 @@
-#ifndef FALL_N_SYMMETRIC_TENSOR2_HH
-#define FALL_N_SYMMETRIC_TENSOR2_HH
+#pragma once
 
 // =============================================================================
 //  SymmetricTensor2<dim> — Symmetric second-order tensor in ℝ^dim
@@ -47,7 +46,7 @@
 
 #include <Eigen/Dense>
 
-#include "Tensor2.hh"
+#include <fall_n/math/Tensor2.hh>
 
 namespace fall_n::math {
 
@@ -554,5 +553,3 @@ constexpr double double_contract(const SymmetricTensor2<dim>& A,
 }
 
 }  // namespace fall_n::math
-
-#endif // FALL_N_SYMMETRIC_TENSOR2_HH

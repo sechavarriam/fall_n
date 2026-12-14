@@ -11,8 +11,8 @@
 
 #include "doctest.h"
 
-#include "src/numerics/SparseSchurComplement.hh"
-#include "src/numerics/StaticCondensation.hh"
+#include <fall_n/math/SchurWorkspace.hh>
+#include <fall_n/math/condense.hh>
 
 namespace {
 
