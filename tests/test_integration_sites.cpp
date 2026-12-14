@@ -8,7 +8,6 @@
 #include "src/geometry/IntegrationPoint.hh"
 #include "src/model/MaterialPoint.hh"
 #include "src/elements/section/MaterialSection.hh"
-#include "src/elements/section/NodeSection.hh"
 #include "src/materials/LinealElasticMaterial.hh"
 #include "src/materials/update_strategy/IntegrationStrategy.hh"
 
@@ -51,19 +50,6 @@ TEST_CASE("material point forwards the coordinate view") {
     CHECK(approx(mp.coord(1), 0.5));
     CHECK(approx(mp.weight(), 2.0));
     CHECK(approx(mp.constitutive_cref().C()(0, 0), material.C()(0, 0)));
-}
-
-TEST_CASE("node section forwards geometry and dofs") {
-    Node<3> node(5, 1.0, 2.0, 3.0);
-    node.set_num_dof(6);
-    node.set_dof_index(0, 10);
-
-    section::NodeSection<3> ns(node);
-
-    static_assert(geometry::PointViewT<section::NodeSection<3>>);
-    CHECK(ns.data() == node.data());
-    CHECK(ns.dof_data() == node.dof_data());
-    CHECK(approx(ns.coord(2), 3.0));
 }
 
 TEST_CASE("material section forwards the integration point view") {

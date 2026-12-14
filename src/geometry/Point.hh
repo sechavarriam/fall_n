@@ -58,7 +58,7 @@ namespace geometry {
   // ---------------------------------------------------------------------------
   // PointViewT concept — read-only coordinate-bearing site.
   // This is the common geometry-facing denominator shared by Point, Vertex,
-  // Node, IntegrationPoint, MaterialPoint, MaterialSection, and NodeSection.
+  // Node, IntegrationPoint, MaterialPoint, and MaterialSection.
   // ---------------------------------------------------------------------------
   template <typename T>
   concept PointViewT = requires(T point, const T cpoint) {

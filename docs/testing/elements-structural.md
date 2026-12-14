@@ -66,11 +66,11 @@ File: `tests/test_rc_fiber_frame_nonlinear.cpp`.
 
 File: `tests/test_section.cpp`.
 
-**Implementation.** Covers the cross-section primitives. `RectangularSection(0.3,0.5)`: `area=0.15`, $I_y=bh^3/12$, $I_z=hb^3/12$, shear factors $5/6$. `CircularSection`: `area=πr²`, $I_y=I_z=\pi r^4/4$, $J=\pi r^4/2=2I$. `GenericSection` passes through all six supplied values, and all three satisfy the `SectionGeometryLike` concept. `SectionFrame<3>` tests: identity leaves a vector unchanged; a 90°-about-$z$ rotation maps `to_local` correctly; an arbitrary rotation round-trips `to_global(to_local(v)) = v`. `NodeSection` binds a `Node` (2D and 3D), reporting `node_id`, `num_dof`, and section properties, and delegates `dof_index`, `dof_data`/`data` to the underlying node, including mutation through the held reference. `SectionConstitutiveSite<TimoshenkoBeamConstitutiveSpace3D>` (the material-section site) returns a 6×6 `C` with positive `EA` and `EI_y` on the diagonal, binds an `IntegrationPoint`, and exposes its coordinate, weight, and data handle.
+**Implementation.** Covers the cross-section primitives. `RectangularSection(0.3,0.5)`: `area=0.15`, $I_y=bh^3/12$, $I_z=hb^3/12$, shear factors $5/6$. `CircularSection`: `area=πr²`, $I_y=I_z=\pi r^4/4$, $J=\pi r^4/2=2I$. `GenericSection` passes through all six supplied values, and all three satisfy the `SectionGeometryLike` concept. `SectionConstitutiveSite<TimoshenkoBeamConstitutiveSpace3D>` (the material-section site) returns a 6×6 `C` with positive `EA` and `EI_y` on the diagonal, binds an `IntegrationPoint`, and exposes its coordinate, weight, and data handle.
 
-**Motivation.** Guards the closed-form section-property formulas that feed beam constitutive matrices, the orthonormal section-frame transforms (round-trip fidelity), and the delegation contract by which a section reuses a node's DOF/data storage and an integration point's coordinates rather than duplicating them.
+**Motivation.** Guards the closed-form section-property formulas that feed beam constitutive matrices and the delegation contract by which a material section reuses an integration point's coordinates rather than duplicating them.
 
-**Theory.** Second moments of area $I=\int y^2\,\mathrm{d}A$ give $bh^3/12$ for a rectangle and $\pi r^4/4$ for a circle; the polar moment follows from the perpendicular-axis theorem $J=I_y+I_z=\pi r^4/2$ for the circle. The Timoshenko shear-correction factor is $5/6$ for a rectangular section. A section frame is an orthogonal change of basis, $R^\top=R^{-1}$, so `to_global ∘ to_local` is the identity. See Timoshenko and Cook et al.
+**Theory.** Second moments of area $I=\int y^2\,\mathrm{d}A$ give $bh^3/12$ for a rectangle and $\pi r^4/4$ for a circle; the polar moment follows from the perpendicular-axis theorem $J=I_y+I_z=\pi r^4/2$ for the circle. The Timoshenko shear-correction factor is $5/6$ for a rectangular section. See Timoshenko and Cook et al.
 
 ## element_heterogeneity
 

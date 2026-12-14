@@ -1,4 +1,4 @@
-// Tests for section::SectionGeometry, section::NodeSection and MaterialSection.
+// Tests for section::SectionGeometry and MaterialSection.
 
 #include <cmath>
 #include <numbers>
@@ -8,7 +8,6 @@
 #include "doctest.h"
 
 #include "src/elements/section/SectionGeometry.hh"
-#include "src/elements/section/NodeSection.hh"
 #include "src/elements/section/MaterialSection.hh"
 #include "src/utils/SectionProperties.hh"
 
@@ -94,115 +93,6 @@ TEST_CASE("section shapes satisfy the concept") {
     CHECK((section::SectionGeometryLike<section::RectangularSection>));
     CHECK((section::SectionGeometryLike<section::CircularSection>));
     CHECK((section::SectionGeometryLike<section::GenericSection>));
-}
-
-// ============================================================================
-//  SectionFrame tests
-// ============================================================================
-
-TEST_CASE("identity section frame") {
-    section::SectionFrame<3> frame;
-    Eigen::Vector3d v{1.0, 2.0, 3.0};
-    auto v_local = frame.to_local(v);
-    CHECK_WITHIN((v_local - v).norm(), 0.0, 1e-15);
-}
-
-TEST_CASE("section frame rotation") {
-    // 90° rotation about z: x→y, y→−x
-    Eigen::Matrix3d R;
-    R << 0, 1, 0,
-        -1, 0, 0,
-         0, 0, 1;
-
-    section::SectionFrame<3> frame(R);
-
-    Eigen::Vector3d v{1.0, 0.0, 0.0};
-    auto v_local = frame.to_local(v);
-    CHECK_WITHIN(v_local(0), 0.0, 1e-15);
-    CHECK_WITHIN(v_local(1), -1.0, 1e-15);
-    CHECK_WITHIN(v_local(2), 0.0, 1e-15);
-}
-
-TEST_CASE("section frame round trip") {
-    // Arbitrary rotation
-    Eigen::Matrix3d R;
-    R << 0.6, 0.8, 0.0,
-        -0.8, 0.6, 0.0,
-         0.0, 0.0, 1.0;
-
-    section::SectionFrame<3> frame(R);
-
-    Eigen::Vector3d v{1.5, -2.3, 0.7};
-    auto v_round = frame.to_global(frame.to_local(v));
-    CHECK_WITHIN((v_round - v).norm(), 0.0, 1e-12);
-}
-
-// ============================================================================
-//  NodeSection tests
-// ============================================================================
-
-TEST_CASE("node section binds its node") {
-    Node<3> node(0, 1.0, 2.0, 3.0);
-    node.set_num_dof(6);
-
-    section::RectangularSection geom(0.3, 0.5);
-    section::NodeSection<3, section::RectangularSection> ns(node, geom);
-
-    CHECK(ns.node_id() == 0);
-    CHECK(ns.num_dof() == 6);
-    CHECK_WITHIN(ns.area(), 0.15, 1e-12);
-}
-
-TEST_CASE("node section with a frame") {
-    Node<3> node(1, 0.0, 0.0, 0.0);
-    node.set_num_dof(6);
-
-    Eigen::Matrix3d R = Eigen::Matrix3d::Identity();
-    section::SectionFrame<3> frame(R);
-    section::GenericSection geom(0.1, 1e-3, 2e-3, 5e-4);
-
-    section::NodeSection<3, section::GenericSection> ns(node, frame, geom);
-
-    CHECK(&ns.node() == &node);
-    CHECK_WITHIN(ns.moment_y(), 1e-3, 1e-15);
-}
-
-TEST_CASE("node section delegates its dofs") {
-    Node<3> node(5, 1.0, 2.0, 3.0);
-    node.set_num_dof(6);
-    node.set_dof_index(0, 10);
-    node.set_dof_index(1, 11);
-
-    section::NodeSection<3> ns(node);
-
-    auto dofs = ns.dof_index();
-    CHECK(dofs.size() == 6);
-    CHECK(dofs[0] == 10);
-    CHECK(dofs[1] == 11);
-    CHECK(ns.dof_data() == node.dof_data());
-}
-
-TEST_CASE("node section modifies through the node") {
-    Node<3> node(0, 0.0, 0.0, 0.0);
-    node.set_num_dof(3);
-
-    section::NodeSection<3> ns(node);
-
-    // Modify DOFs through node reference
-    ns.node().set_dof_index(0, 42);
-    CHECK(node.dof_index()[0] == 42);
-}
-
-TEST_CASE("two-dimensional node section") {
-    Node<2> node(0, 1.0, 2.0);
-    node.set_num_dof(3);
-
-    section::RectangularSection geom(0.2, 0.4);
-    section::NodeSection<2, section::RectangularSection> ns(node, geom);
-
-    CHECK(ns.dim == 2);
-    CHECK_WITHIN(ns.area(), 0.08, 1e-12);
-    CHECK(ns.data() == node.data());
 }
 
 // ============================================================================

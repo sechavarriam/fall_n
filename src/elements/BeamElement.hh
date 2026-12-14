@@ -49,7 +49,6 @@
 #include <fall_n/petsc/check.hh>
 #include "element_geometry/ElementGeometry.hh"
 #include "section/MaterialSection.hh"
-#include "section/NodeSection.hh"
 #include "section/SectionGeometry.hh"
 #include "assembly/AssemblyPolicy.hh"
 #include "BeamKinematicPolicy.hh"
