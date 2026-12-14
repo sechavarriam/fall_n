@@ -122,6 +122,17 @@ bom.hh,fe2/bom.hh,fe2,public
 analysis/Profiles.hh,solve/Profiles.hh,solve,public
 materials/Other.hh,mat/Other.hh,mat,public
 mesh/ElemGeo.hh,mesh/ElemGeo.hh,mesh,public
+mesh/Lagr.hh,mesh/Lagr.hh,mesh,public
+""",
+    # a variable template and its partial specialization move together
+    "src/mesh/Lagr.hh": """#pragma once
+template <int d, int... n> class Lagr { int x; };
+template <class T>
+inline constexpr bool is_lagr = false;
+template <int d, int... n>
+inline constexpr bool is_lagr<Lagr<d, n...>> = true;
+template <class T>
+concept LagrFamily = is_lagr<T>;
 """,
     # a class of the batch, and a forward declaration of it in a header of another module
     "src/mesh/ElemGeo.hh": """#pragma once
@@ -157,6 +168,9 @@ template <int d> int use(const ElemGeo<d>* g) { return g ? 1 : 0; }
 17,W,type,Helper2,fall_n::geom::detail::Helper2,geometry::cell::subentity_detail,code,,yes
 18,W,enum,Engine,fall_n::fe2::Engine,fall_n,code,,yes
 19,W,type,ElemGeo,fall_n::mesh::ElemGeo,,code,,yes
+20,W,type,Lagr,fall_n::mesh::Lagr,,code,,yes
+21,W,constant,is_lagr,fall_n::mesh::is_lagr,,code,,yes
+22,W,concept,LagrFamily,fall_n::mesh::detail::LagrFamily,,code,,yes
 """,
 }
 EXPECT = {
@@ -305,6 +319,12 @@ def main():
         if "namespace fall_n::mesh {" not in \
                 (root / "src/mesh/ElemGeo.hh").read_text(encoding="utf-8"):
             print("batch W: the class itself moves")
+            failures += 1
+        lagr = (root / "src/mesh/Lagr.hh").read_text(encoding="utf-8")
+        opened = lagr.find("namespace fall_n::mesh {")
+        closed = lagr.find("}  // namespace fall_n::mesh\n", opened)
+        if opened < 0 or "is_lagr<Lagr<d, n...>> = true;" not in lagr[opened:closed]:
+            print("batch W: a variable-template specialization moves with its primary\n" + lagr)
             failures += 1
         before = (root / "src/guarded.hh").read_text(encoding="utf-8")
         p = run(root, "P")

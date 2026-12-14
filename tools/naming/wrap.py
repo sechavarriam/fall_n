@@ -175,14 +175,23 @@ def head_info(texts):
         x = texts[j]
         if x == "<" and j > 0 and re.match(r"[A-Za-z_]\w*$", texts[j - 1]):
             angle += 1
-        elif x == ">" and angle:
-            angle -= 1
+        elif x in (">", ">>") and angle:
+            angle = max(0, angle - len(x))
         elif angle == 0 and x in ("(", "=", "{", "[", ";"):
             break
         j += 1
     if j == 0 or j >= n:
         return []
     m = j - 1
+    if texts[m] in (">", ">>"):
+        # a partial or explicit specialization of a variable template: is_x<T<U>> = true
+        depth, r = 0, m
+        while r >= 0:
+            depth += {">": 1, ">>": 2, "<": -1}.get(texts[r], 0)
+            if depth <= 0 and texts[r] == "<":
+                break
+            r -= 1
+        m = r - 1
     if m < 0 or not re.match(r"[A-Za-z_]\w*$", texts[m]) or texts[m] in SPECIFIERS:
         return []
     name, quals = texts[m], []
