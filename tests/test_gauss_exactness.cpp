@@ -24,6 +24,8 @@
 
 #include "record.hh"
 
+#include <Eigen/Dense>
+
 #include <fall_n/gauss/Family.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/gauss/SimplexRule.hh>
@@ -33,6 +35,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <complex>
 #include <cstddef>
 #include <format>
 #include <span>
@@ -468,4 +471,23 @@ TEST_CASE("Stroud conical product rules are exact to degree 2n - 1 and miss at 2
     SUBCASE("segment") { check_conical_family<1>(std::make_index_sequence<5>{}); }
     SUBCASE("triangle") { check_conical_family<2>(std::make_index_sequence<5>{}); }
     SUBCASE("tetrahedron") { check_conical_family<3>(std::make_index_sequence<5>{}); }
+}
+
+TEST_CASE("SimplexRule integrates vector and complex integrands component by component")
+{
+    // The Eigen branch and the generic branch of SimplexRule::operator() take the same points
+    // and weights as the scalar branch; each component must equal its scalar integral.
+    const fall_n::gauss::SimplexRule<2, 2> rule;
+    using Xi = std::span<const double>;
+    const double area = rule([](Xi) { return 1.0; });
+    const double first = rule([](Xi xi) { return xi[0]; });
+
+    const Eigen::Vector2d v = rule([](Xi xi) { return Eigen::Vector2d(1.0, xi[0]); });
+    CHECK(v[0] == doctest::Approx(area).epsilon(1e-14));
+    CHECK(v[1] == doctest::Approx(first).epsilon(1e-14));
+
+    const std::complex<double> c =
+        rule([](Xi xi) { return std::complex<double>(1.0, xi[0]); });
+    CHECK(c.real() == doctest::Approx(area).epsilon(1e-14));
+    CHECK(c.imag() == doctest::Approx(first).epsilon(1e-14));
 }
