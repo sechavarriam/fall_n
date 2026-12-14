@@ -1444,20 +1444,19 @@ geom-mesh:387,B3w,type,PhysicalNamesInfo,fall_n::mesh::msh::detail::PhysicalName
 geom-mesh:387,B3,type,PhysicalNamesInfo,fall_n::mesh::msh::detail::NameSection,fall_n::mesh::msh::detail,code,$PhysicalNames,yes
 geom-mesh:389,B3,member,numPhysicalNames,num_names,class:PhysicalNamesInfo,code,snake_case,yes
 geom-mesh:390,B3,member,physical_entities,names,class:PhysicalNamesInfo,code,list of names,yes
-geom-mesh:393,B3,member,Point,EntityPoint,class:Entity,code,Point is geom::Point (N4),yes
-geom-mesh:394,B3,member,X,x,class:Point,code,snake_case,yes
-geom-mesh:395,B3,member,Y,y,class:Point,code,snake_case,yes
-geom-mesh:396,B3,member,Z,z,class:Point,code,snake_case,yes
-geom-mesh:397,B3,member,GeneralEntity,Entity,class:Entity,code,"curve, surface or volume",yes
-geom-mesh:404,B3,member,num_bounding_entities,num_bounds,class:GeneralEntity,code,21 characters,yes
-geom-mesh:405,B3,member,bounding_entities,bounds,class:GeneralEntity,code,signed bounding entity tags,yes
+geom-mesh:394,B3,member,X,x,class:EntityPoint,code,snake_case,yes
+geom-mesh:395,B3,member,Y,y,class:EntityPoint,code,snake_case,yes
+geom-mesh:396,B3,member,Z,z,class:EntityPoint,code,snake_case,yes
+geom-mesh:404,B3,member,num_bounding_entities,num_bounds,class:Entity,code,21 characters,yes
+geom-mesh:405,B3,member,bounding_entities,bounds,class:Entity,code,signed bounding entity tags,yes
 geom-mesh:406,B3w,type,EntitiesInfo,fall_n::mesh::msh::detail::EntitiesInfo,gmsh,code,$Entities,yes
 geom-mesh:406,B3,type,EntitiesInfo,fall_n::mesh::msh::detail::EntitySection,fall_n::mesh::msh::detail,code,$Entities,yes
-geom-mesh:413,B3,member,EntityBlock,NodeBlock,class:Node,code,one node block of $Nodes,yes
-geom-mesh:414,B3,member,entityDim,entity_dim,class:EntityBlock,code,snake_case,yes
-geom-mesh:415,B3,member,entityTag,entity_tag,class:EntityBlock,code,snake_case,yes
-geom-mesh:416,B3,member,numNodesInBlock,num_nodes,class:EntityBlock,code,snake_case,yes
-geom-mesh:417,B3,member,nodeTag,tags,class:EntityBlock,code,"MSH node tags, 1-based",yes
+geom-mesh:414,B3,member,entityDim,entity_dim,class:NodeBlock,code,snake_case,yes
+geom-mesh:414e,B3,member,entityDim,entity_dim,class:ElementBlock,code,snake_case,yes
+geom-mesh:415,B3,member,entityTag,entity_tag,class:NodeBlock,code,snake_case,yes
+geom-mesh:415e,B3,member,entityTag,entity_tag,class:ElementBlock,code,snake_case,yes
+geom-mesh:416,B3,member,numNodesInBlock,num_nodes,class:NodeBlock,code,snake_case,yes
+geom-mesh:417,B3,member,nodeTag,tags,class:NodeBlock,code,"MSH node tags, 1-based",yes
 geom-mesh:418,B3w,type,NodesInfo,fall_n::mesh::msh::detail::NodesInfo,gmsh,code,$Nodes,yes
 geom-mesh:418,B3,type,NodesInfo,fall_n::mesh::msh::detail::NodeSection,fall_n::mesh::msh::detail,code,$Nodes,yes
 geom-mesh:419,B3,member,numEntityBlocks,num_blocks,class:NodesInfo,code,snake_case,yes
@@ -1465,9 +1464,8 @@ geom-mesh:420,B3,member,numNodes,num_nodes,class:NodesInfo,code,snake_case,yes
 geom-mesh:421,B3,member,minNodeTag,min_tag,class:NodesInfo,code,snake_case,yes
 geom-mesh:422,B3,member,maxNodeTag,max_tag,class:NodesInfo,code,snake_case,yes
 geom-mesh:423,B3,member,entityBlocks,blocks,class:NodesInfo,code,snake_case,yes
-geom-mesh:426,B3,member,EntityBlock,ElementBlock,class:Element,code,one element block of $Elements,yes
-geom-mesh:427,B3,member,numElementsInBlock,num_elements,class:EntityBlock,code,snake_case,yes
-geom-mesh:431,B3,member,elementTags,elements,class:EntityBlock,code,element tag to node tags,yes
+geom-mesh:427,B3,member,numElementsInBlock,num_elements,class:ElementBlock,code,snake_case,yes
+geom-mesh:431,B3,member,elementTags,elements,class:ElementBlock,code,element tag to node tags,yes
 geom-mesh:432,B3w,type,ElementInfo,fall_n::mesh::msh::detail::ElementInfo,gmsh,code,"$Elements; qualified 33 chars, warning",yes
 geom-mesh:432,B3,type,ElementInfo,fall_n::mesh::msh::detail::ElementSection,fall_n::mesh::msh::detail,code,"$Elements; qualified 33 chars, warning",yes
 geom-mesh:433,B3,member,numEntityBlocks,num_blocks,class:ElementInfo,code,snake_case,yes
@@ -3967,13 +3965,13 @@ cov:B3w:22,B3w,constant,InPlane,fall_n::geom::InPlane,topology,code,[coverage] l
 cov:B3w:23,B3w,constant,InSpace,fall_n::geom::InSpace,topology,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B3w:24,B3w,type,Dimension,fall_n::geom::Dimension,topology,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B3w:25,B3w,concept,VertexT,fall_n::geom::VertexT,geometry,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B3w:26,B3w,type,EntityBlock,fall_n::mesh::msh::EntityBlock,gmsh::Element,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B3w:27,B3w,type,Point,fall_n::mesh::msh::Point,gmsh::Entity,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B3w:28,B3w,type,GeneralEntity,fall_n::mesh::msh::GeneralEntity,gmsh::Entity,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B3w:26,B3w,type,ElementBlock,fall_n::mesh::msh::detail::ElementBlock,gmsh,code,[coverage] one block of $Elements; detail like its section (hoisted from gmsh::Element),yes
+cov:B3w:27,B3w,type,EntityPoint,fall_n::mesh::msh::detail::EntityPoint,gmsh,code,[coverage] point entity of $Entities; detail like its section (hoisted from gmsh::Entity),yes
+cov:B3w:28,B3w,type,Entity,fall_n::mesh::msh::detail::Entity,gmsh,code,[coverage] curve; surface or volume entity of $Entities; detail like its section,yes
 cov:B3w:29,B3w,type,GmshDomainBuilder,fall_n::mesh::msh::GmshDomainBuilder,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
 cov:B3w:30,B3w,type,MSH_ElementType,fall_n::mesh::msh::MSH_ElementType,gmsh,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
 cov:B3w:31,B3w,type,MeshFormatInfo,fall_n::mesh::msh::MeshFormatInfo,gmsh,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
-cov:B3w:32,B3w,type,EntityBlock,fall_n::mesh::msh::EntityBlock,gmsh::Node,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B3w:32,B3w,type,NodeBlock,fall_n::mesh::msh::detail::NodeBlock,gmsh,code,[coverage] one block of $Nodes; detail like its section (hoisted from gmsh::Node),yes
 cov:B3w:33,B3w,function,make_building_domain_timoshenko_n4_lobatto,fall_n::mesh::make_building_domain_timoshenko_n4_lobatto,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
 cov:B3w:34,B3w,type,SelfWeightSpec,fall_n::mesh::SelfWeightSpec,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves,yes
 cov:B3w:35,B3w,function,apply_building_self_weight,fall_n::mesh::apply_building_self_weight,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves,yes
