@@ -1,57 +1,11 @@
 #pragma once
-// =============================================================================
-//  cma_es.hh  --  include/fall_n/optim
-//
-//  CMA-ES (Hansen & Ostermeier) sobre una caja [lo_i, hi_i], SIN dependencias
-//  externas: solo la biblioteca estandar y los conceptos de este mismo nivel
-//  (SearchSpace, ObjectiveFunction). El objetivo se MAXIMIZA, igual que en el
-//  resto de la capa de optimizacion.
-//
-//  ── Por que vive FUERA del lazo cultural ────────────────────────────────────
-//  CulturalAlgorithm::maximize impone un flujo de control fijo: propone un
-//  hijo, lo evalua de inmediato y lo empuja a la siguiente poblacion. El
-//  modelo de poblacion solo ve `propose(pop, rng)` y `vary(traits, rng,
-//  space)`, ambos CONST (PopulationSpace.hh:62-68), y nunca recibe la aptitud
-//  de lo que propuso. Un buscador basado en modelo -- CMA-ES, TPE, un proceso
-//  gaussiano -- necesita exactamente lo contrario: acumular estado entre
-//  generaciones y actualizarlo DESPUES de rankear el lote completo de hijos.
-//  No es una limitacion de implementacion sino del contrato: un PopulationModel
-//  con estado mutable ni siquiera satisface el concepto.
-//
-//  La respuesta minima honesta no es abrir el lazo cultural (que obligaria a
-//  reescribir un camino ya corrido y publicado) sino poner al lado un lazo
-//  distinto que comparte lo que la comparacion exige que sea comun:
-//
-//    (a) el mismo objetivo (el callable que le pasa quien llama);
-//    (b) la misma caja (el mismo SearchSpace);
-//    (c) la MISMA muestra inicial derivada de la semilla -- mismo motor
-//        std::mt19937_64 sembrado con la misma semilla y las mismas
-//        `initial_sample` llamadas a space.sample(rng), de modo que los
-//        primeros genomas son bit a bit los del CA (lo verifica
-//        tests/test_algorithms_cmaes.cpp);
-//    (d) el MISMO presupuesto: initial_sample + generaciones x lambda, con
-//        lambda = initial_sample - 1 por defecto. Eso reproduce la identidad
-//        pop + gen*(pop-1) del CA -- 10 + 12x9 = 118 en la campana F6 -- que
-//        alli nace de que la ranura elitista se copia sin re-evaluar
-//        (CulturalAlgorithm.hh:140). Aqui el analogo es el mejor historico:
-//        se arrastra en el registro y cuesta cero evaluaciones.
-//
-//  Lo que NO comparte, y es justamente el punto: la estructura de la busqueda.
-//  No hay poblacion que sobreviva, no hay torneo, no hay operador de variacion
-//  por individuo, no hay belief space. Hay una gaussiana multivariada cuyo
-//  centro, escala y covarianza se adaptan con la informacion de RANGO del lote
-//  entero. Es el flujo de control genuinamente distinto que la objecion pide.
-//
-//  ── Coordenadas normalizadas y restricciones de caja ────────────────────────
-//  Todo el estado interno vive en z_i = (x_i - lo_i)/(hi_i - lo_i), es decir en
-//  el cubo [0,1]^n, de modo que sigma0 = 0.3 es la eleccion estandar y ninguna
-//  coordenada domina la covarianza inicial por tener un rango fisico mayor.
-//  La caja se respeta por REPARACION: el candidato se proyecta al cubo, se
-//  evalua el punto proyectado y el punto proyectado es el que entra en la
-//  actualizacion (no el punto original). Es la variante mas simple defendible;
-//  sesga la media hacia el interior cuando el optimo esta en una cara, y esto
-//  se dice en el informe en vez de esconderse.
-// =============================================================================
+/// \file
+/// `optim::cma_es`, a CMA-ES maximizer over a box of real traits, with its options
+/// `CmaEsOptions` and its record `CmaEsResult`. It depends only on the standard library
+/// and the concepts of SearchSpace.hh. It shares with `CulturalAlgorithm` the objective,
+/// the box, the seeded initial sample and, by default, the evaluation budget, so the two
+/// compare on equal terms. The search differs. There is no surviving population,
+/// tournament or belief space, only a multivariate Gaussian adapted to each batch ranking.
 
 #include <fall_n/optim/SearchSpace.hh>
 
@@ -67,40 +21,73 @@
 
 namespace fall_n::optim {
 
+/// Options of a CMA-ES run.
+///
+/// The defaults of `num_initial`, `max_generations`, `seed`, `max_stall` and
+/// `target_fitness` equal those of `CulturalOptions`.
 struct CmaEsOptions {
-    //  Tamano de la muestra inicial uniforme. Se elige igual a
-    //  CulturalConfig::population_size para que la muestra inicial sea la
-    //  misma sucesion de genomas que la del CA con la misma semilla.
+    /// Size N of the initial uniform sample [-]. Values below 2 become 2. Set it equal to
+    /// `CulturalOptions::num_individuals` so that, with the same seed and engine, the
+    /// initial sample is the initial population of the cultural algorithm.
     std::size_t   num_initial   = 24;
-    std::size_t   max_generations  = 50;
-    //  0 => initial_sample - 1, que es la paridad de presupuesto con el CA
-    //  (alli cada generacion cuesta pop-1 porque el elite se copia gratis).
+    std::size_t   max_generations  = 50;  ///< Upper bound on the number of generations [-].
+    /// Offspring λ per generation [-]. The value 0 selects N − 1, the cost per generation
+    /// of the cultural algorithm, whose elite slot is copied without evaluation.
     std::size_t   num_offspring           = 0;
-    //  Desviacion inicial como fraccion del lado de la caja normalizada.
+    /// Initial step size σ₀ as a fraction of the side of the normalized unit box [-]. A
+    /// value that is not positive selects 0.3.
     double        sigma_fraction      = 0.3;
-    std::uint64_t seed             = 0xC0FFEEULL;
-    std::size_t   max_stall = 0;   // 0 => desactivado
+    std::uint64_t seed             = 0xC0FFEEULL;  ///< Seed of the random engine.
+    /// Generations in a row without strict improvement of the best fitness that end the run
+    /// [-]. The value 0 disables the test.
+    std::size_t   max_stall = 0;
+    /// Best fitness at which the run ends. The default +∞ disables the test.
     double        target_fitness    = std::numeric_limits<double>::infinity();
 };
 
-//  Registro de la corrida, deliberadamente independiente de la capa cultural
-//  (no arrastra Individual ni CulturalResult: la capa de optimizacion no debe
-//  depender de una de sus instanciaciones). Quien llama lo traduce si quiere
-//  reutilizar la persistencia del CA.
+/// Record of a CMA-ES run.
+///
+/// The record does not use `Individual` or `Result`, so CMA-ES does not depend on the
+/// cultural-algorithm types. A caller that wants to reuse the output code of the cultural
+/// algorithm translates it. The three histories have one entry per generation run,
+/// aligned index by index.
 struct CmaEsResult {
+    /// Traits of the best point evaluated, bit for bit the vector passed to the objective.
     std::vector<double> best_traits{};
+    /// Fitness of `best_traits`, after a non-finite value is mapped to the lowest finite
+    /// double. −∞ when the space has no traits.
     double              best_fitness = -std::numeric_limits<double>::infinity();
-    std::size_t         num_generations  = 0;
-    std::vector<double> best_fitness_history{};
+    std::size_t         num_generations  = 0;  ///< Generations run [-], the history length.
+    std::vector<double> best_fitness_history{};  ///< Best fitness so far after each generation.
+    /// Mean fitness over the best so far, after the update of the generation, and the λ
+    /// offspring of that generation. With λ = N − 1 it averages as many values as the
+    /// cultural algorithm's mean over its elite and N − 1 children.
     std::vector<double> mean_fitness_history{};
+    /// Traits of the best point so far after each generation.
     std::vector<std::vector<double>> best_traits_history{};
 };
 
 namespace detail {
 
-//  Jacobi ciclico para matrices simetricas densas y pequenas (n ~ 11). Devuelve
-//  autovalores en `eval` y autovectores por COLUMNAS en `evec`, ambos en
-//  almacenamiento fila-mayor de n x n. `a` se destruye.
+/// Eigenpairs of a small dense symmetric matrix by cyclic Jacobi rotations.
+///
+/// Each sweep visits every pair p < q and applies the rotation J that zeroes a_pq. The
+/// sweeps stop when the sum of squares of the upper off-diagonal entries falls to 1e−30,
+/// or after 100 sweeps [GolubVanLoan2013_MatrixComputations]. Entries with
+/// |a_pq| < 1e−300 are skipped. The method suits the small matrices of CMA-ES, with
+/// about ten traits.
+///
+/// A ← JᵀAJ, with J = [[c, s], [−s, c]] in the (p, q) plane
+///
+/// θ = (a_qq − a_pp)/(2·a_pq), t = sign(θ)/(|θ| + √(θ² + 1)), c = 1/√(t² + 1), s = t·c
+///
+/// \param a    Symmetric n × n matrix in row-major storage. Overwritten with the rotated
+///             matrix, which is close to diagonal on return.
+/// \param n    Order of the matrix [-].
+/// \param eval Receives the n eigenvalues, unsorted.
+/// \param evec Receives the eigenvectors as the columns of an n × n row-major matrix.
+///             Column i belongs to `eval[i]`.
+/// \pre `a.size() == n·n` and `a` is symmetric. Assumed, not checked.
 inline void jacobi_eigenpairs(std::vector<double>& a, std::size_t n,
                                    std::vector<double>& eval,
                                    std::vector<double>& evec) {
@@ -125,7 +112,7 @@ inline void jacobi_eigenpairs(std::vector<double>& a, std::size_t n,
                                  (std::abs(theta) + std::sqrt(theta * theta + 1.0));
                 const double c = 1.0 / std::sqrt(t * t + 1.0);
                 const double s = t * c;
-                //  A <- J^T A J con J = [[c, s], [-s, c]] en el plano (p,q).
+                //  A <- J^T A J with J = [[c, s], [-s, c]] in the (p, q) plane.
                 for (std::size_t k = 0; k < n; ++k) {
                     const double akp = a[k * n + p];
                     const double akq = a[k * n + q];
@@ -154,10 +141,71 @@ inline void jacobi_eigenpairs(std::vector<double>& a, std::size_t n,
 
 }  // namespace detail
 
-// -----------------------------------------------------------------------------
-//  CMA-ES (mu/mu_w, lambda) con adaptacion de paso por camino acumulado.
-//  `objective` se maximiza. El presupuesto consumido es exactamente
-//  cfg.initial_sample + cfg.max_generations * lambda salvo parada temprana.
+/// Maximizes an objective over a box with the (μ/μ_w, λ) CMA-ES and cumulative step-size control.
+///
+/// CMA-ES runs its own loop rather than plugging into `CulturalAlgorithm` as a population
+/// model. A `PopulationModel` sees only the const calls `propose` and `vary` and never the
+/// fitness of what it proposed, while CMA-ES keeps state across generations and updates
+/// it after ranking a whole batch.
+///
+/// The state lives in normalized coordinates zᵢ = (xᵢ − loᵢ)/(hiᵢ − loᵢ), the unit cube,
+/// so one σ₀ fits every trait and no trait dominates the initial covariance through a
+/// larger physical range. A trait with hiᵢ = loᵢ uses a range of 1 and stays pinned by the
+/// clamp of the space. A run proceeds as follows.
+/// 1. Draw N = max(2, `num_initial`) points with `space.sample(rng)` from an engine seeded
+///    with `seed`, clamp and evaluate them. With the same engine type, seed and N, these
+///    are bit for bit the initial population of `CulturalAlgorithm::maximize`.
+/// 2. Set the mean m to the weighted recombination of the μ best points of that sample
+///    (of the whole sample, with renormalized weights, when μ > N), σ to
+///    σ₀ = `sigma_fraction` and C to the identity.
+/// 3. Each generation, decompose C = B·D²·Bᵀ with `detail::jacobi_eigenpairs`, flooring
+///    the eigenvalues at 1e−14 times the largest, and draw λ candidates
+///    z = m + σ·B·D·ξ with ξ ~ N(0, I). Each candidate is mapped to the box, clamped,
+///    mapped back and evaluated. The repaired point, not the drawn one, enters the
+///    update, so the mean stays inside the box.
+/// 4. Rank the batch, recombine the μ = max(1, ⌊λ/2⌋) best into the next mean, and update
+///    the evolution paths, the covariance (rank one plus rank μ) and σ.
+/// 5. Carry the best point so far without evaluating it again, which keeps
+///    `best_fitness_history` non-decreasing, record the histories, and stop at
+///    `max_generations`, when the best fitness reaches `target_fitness`, or after
+///    `max_stall` generations without strict improvement.
+///
+/// A non-finite fitness is mapped to the lowest finite double before ranking, because a
+/// NaN breaks the strict weak ordering that the sort needs. `CulturalAlgorithm` has no
+/// such guard. A run of G generations costs N + G·λ evaluations, which equals the cost
+/// of the cultural algorithm when λ = N − 1. With n traits, z_{i:λ} the i-th best
+/// candidate of the batch and yᵢ = (z_{i:λ} − m)/σ, the update is the following.
+///
+/// wᵢ ∝ ln(μ + ½) − ln(i) for i = 1, …, μ, Σwᵢ = 1, μ_eff = 1/Σwᵢ²
+///
+/// c_c = (4 + μ_eff/n)/(n + 4 + 2μ_eff/n), c_σ = (μ_eff + 2)/(n + μ_eff + 5)
+///
+/// c₁ = 2/((n + 1.3)² + μ_eff), c_μ = min(1 − c₁, 2(μ_eff − 2 + 1/μ_eff)/((n + 2)² + μ_eff))
+///
+/// d_σ = 1 + 2·max(0, √((μ_eff − 1)/(n + 1)) − 1) + c_σ, χ_n = √n·(1 − 1/(4n) + 1/(21n²))
+///
+/// m′ = Σᵢ wᵢ·z_{i:λ}, y_w = (m′ − m)/σ
+///
+/// p_σ ← (1 − c_σ)·p_σ + √(c_σ(2 − c_σ)μ_eff)·C^{−1/2}·y_w
+///
+/// h_σ = [‖p_σ‖ / √(1 − (1 − c_σ)^{2g}) / χ_n < 1.4 + 2/(n + 1)], g the generation from 1
+///
+/// p_c ← (1 − c_c)·p_c + h_σ·√(c_c(2 − c_c)μ_eff)·y_w
+///
+/// C ← (1 − c₁ − c_μ + c₁δ)·C + c₁·p_c·p_cᵀ + c_μ·Σᵢ wᵢ·yᵢ·yᵢᵀ, δ = (1 − h_σ)·c_c(2 − c_c)
+///
+/// σ ← σ·exp((c_σ/d_σ)(‖p_σ‖/χ_n − 1)), clamped to [1e−14, 1e6]
+///
+/// \tparam Space     Type that models `SearchSpace`. Its bounds define the normalization.
+/// \tparam Objective Callable type that models `Objective`.
+/// \tparam Rng       Random engine constructible from a `std::uint64_t` seed.
+/// \param  space     Search space of the traits.
+/// \param  cfg       Options of the run.
+/// \param  objective Fitness to maximize, called once per evaluation with clamped traits.
+/// \return The record of the run. A space with no traits returns an empty record without
+///         evaluating the objective.
+/// \note An exception from the objective reaches the caller and ends the run without
+///       a record.
 template <SearchSpace Space, Objective Objective,
           class Rng = std::mt19937_64>
 [[nodiscard]] CmaEsResult cma_es(const Space& space, CmaEsOptions cfg,
@@ -171,7 +219,7 @@ template <SearchSpace Space, Objective Objective,
         (cfg.num_offspring > 0) ? cfg.num_offspring : ((n_init > 1) ? n_init - 1 : 1);
     const std::size_t mu = std::max<std::size_t>(1, lam / 2);
 
-    //  Pesos logaritmicos de recombinacion y su masa efectiva.
+    //  Logarithmic recombination weights and their variance-effective mass mueff.
     std::vector<double> w(mu, 0.0);
     {
         double sum = 0.0;
@@ -198,8 +246,8 @@ template <SearchSpace Space, Objective Objective,
     const double chiN =
         std::sqrt(dn) * (1.0 - 1.0 / (4.0 * dn) + 1.0 / (21.0 * dn * dn));
 
-    //  Escalas de la caja. Una coordenada degenerada (lo == hi) se trata con
-    //  alcance 1 y queda pinchada por el clamp del propio espacio.
+    //  Scales of the box. A degenerate trait (lo == hi) uses a range of 1 and stays
+    //  pinned by the clamp of the space.
     std::vector<double> lo(n), reach(n);
     for (std::size_t i = 0; i < n; ++i) {
         lo[i] = space.lower(i);
@@ -209,20 +257,19 @@ template <SearchSpace Space, Objective Objective,
 
     Rng rng(cfg.seed);
 
-    //  Una aptitud no finita (un candidato que hace divergir el simulador)
-    //  rompe el orden debil estricto que exige std::sort, asi que se mapea al
-    //  peor valor representable antes de rankear. El CA no tiene esta guarda y
-    //  no se le anade: cambiarla moveria sus trazas ya publicadas.
+    //  A non-finite fitness (a candidate that makes the simulation diverge) breaks the
+    //  strict weak ordering that std::sort needs, so it is mapped to the lowest finite
+    //  double before ranking. CulturalAlgorithm has no such guard.
     auto finite_or_worst = [](double f) {
         return std::isfinite(f) ? f : -std::numeric_limits<double>::max();
     };
 
-    //  ── Evaluacion: normalizado -> fisico -> clamp -> objetivo ──────────────
-    //  REESCRIBE z con el punto reparado, porque es ese el que entra en la
-    //  recombinacion, y deja en `x_out` el punto FISICO que se evaluo. x_out se
-    //  guarda tal cual en vez de reconstruirlo despues desde z: el viaje de ida
-    //  y vuelta por la normalizacion no es exacto en punto flotante y el mejor
-    //  genoma que se reporta tiene que ser, bit a bit, el que se evaluo.
+    //  Evaluation, normalized -> physical -> clamp -> objective. It overwrites z with
+    //  the repaired point, because that point enters the recombination, and leaves in
+    //  `x_out` the physical point that was evaluated. x_out is kept as is rather than
+    //  rebuilt from z later, because the round trip through the normalization is not
+    //  exact in floating point and the reported best must be the evaluated point bit
+    //  for bit.
     auto evaluate = [&](std::span<double> z, std::vector<double>& x_out) -> double {
         x_out.resize(n);
         for (std::size_t i = 0; i < n; ++i) { x_out[i] = lo[i] + z[i] * reach[i]; }
@@ -232,9 +279,9 @@ template <SearchSpace Space, Objective Objective,
             static_cast<double>(objective(std::span<const double>(x_out))));
     };
 
-    //  ── Muestra inicial: EXACTAMENTE la del CA con la misma semilla ─────────
-    //  Mismo motor, misma semilla, mismas n_init llamadas a space.sample(rng),
-    //  y ademas el mismo clamp antes de evaluar.
+    //  Initial sample, the same as the cultural algorithm's for the same seed. Same
+    //  engine, same seed, the same n_init calls to space.sample(rng), and the same clamp
+    //  before evaluation.
     std::vector<std::vector<double>> init_z, init_x;
     std::vector<double>              init_f;
     init_z.reserve(n_init);
@@ -263,9 +310,9 @@ template <SearchSpace Space, Objective Objective,
     result.best_traits  = init_x[order[0]];
     result.best_fitness = init_f[order[0]];
 
-    //  Media inicial: recombinacion ponderada de los mu mejores de la muestra
-    //  uniforme, con los mismos pesos logaritmicos del lazo. Con mu <= n_init
-    //  siempre hay material suficiente.
+    //  Initial mean, the weighted recombination of the mu best points of the uniform
+    //  sample with the logarithmic weights of the loop. When mu exceeds n_init, the
+    //  whole sample is used and its weights are renormalized.
     std::vector<double> m(n, 0.0);
     {
         const std::size_t mu0 = std::min(mu, n_init);
@@ -295,7 +342,7 @@ template <SearchSpace Space, Objective Objective,
     std::vector<std::size_t>         rank(lam, 0);
 
     for (; gen < cfg.max_generations; ++gen) {
-        //  --- descomposicion espectral de C -------------------------------
+        //  Eigendecomposition C = B D^2 B^T.
         {
             std::vector<double> a = C;
             std::vector<double> ev;
@@ -303,15 +350,15 @@ template <SearchSpace Space, Objective Objective,
             double ev_max = 0.0;
             for (const double e : ev) { ev_max = std::max(ev_max, e); }
             if (!(ev_max > 0.0)) { ev_max = 1.0; }
-            //  Cota de condicionamiento: 1e14 es el techo habitual y evita que
-            //  una direccion colapsada produzca NaN en C^{-1/2}.
+            //  Condition-number cap of 1e14, which keeps a collapsed direction from
+            //  producing NaN in C^{-1/2}.
             const double ev_min = ev_max * 1e-14;
             for (std::size_t i = 0; i < n; ++i) {
                 D[i] = std::sqrt(std::max(ev[i], ev_min));
             }
         }
 
-        //  --- muestreo del lote -------------------------------------------
+        //  Sampling of the batch.
         for (std::size_t k = 0; k < lam; ++k) {
             std::vector<double> zn(n, 0.0);
             for (std::size_t i = 0; i < n; ++i) {
@@ -328,7 +375,7 @@ template <SearchSpace Space, Objective Objective,
                 y[i] = acc;
             }
             for (std::size_t i = 0; i < n; ++i) { zs[k][i] = m[i] + sigma * y[i]; }
-            fs[k] = evaluate(std::span<double>(zs[k]), xs[k]);   // repara zs[k]
+            fs[k] = evaluate(std::span<double>(zs[k]), xs[k]);   // repairs zs[k]
         }
 
         for (std::size_t k = 0; k < lam; ++k) { rank[k] = k; }
@@ -337,7 +384,7 @@ template <SearchSpace Space, Objective Objective,
                              return fs[a] > fs[b];
                          });
 
-        //  --- recombinacion -----------------------------------------------
+        //  Recombination of the mu best into the next mean.
         const std::vector<double> m_old = m;
         std::fill(m.begin(), m.end(), 0.0);
         for (std::size_t i = 0; i < mu; ++i) {
@@ -348,9 +395,9 @@ template <SearchSpace Space, Objective Objective,
         std::vector<double> yw(n, 0.0);
         for (std::size_t j = 0; j < n; ++j) { yw[j] = (m[j] - m_old[j]) / sigma; }
 
-        //  --- camino de evolucion del paso: ps += sqrt(...) * C^{-1/2} yw ---
+        //  Evolution path of the step size, ps = (1 - cs) ps + sqrt(...) C^{-1/2} yw.
         {
-            std::vector<double> bt(n, 0.0);      // B^T yw
+            std::vector<double> bt(n, 0.0);      // D^{-1} .* B^T yw
             for (std::size_t i = 0; i < n; ++i) {
                 double acc = 0.0;
                 for (std::size_t j = 0; j < n; ++j) { acc += B[j * n + i] * yw[j]; }
@@ -385,7 +432,7 @@ template <SearchSpace Space, Objective Objective,
             }
         }
 
-        //  --- actualizacion de la covarianza (rango 1 + rango mu) ----------
+        //  Covariance update, rank one plus rank mu.
         {
             const double delta = hsig ? 0.0 : cc * (2.0 - cc);
             const double keep  = 1.0 - c1 - cmu + c1 * delta;
@@ -404,8 +451,8 @@ template <SearchSpace Space, Objective Objective,
                     }
                 }
             }
-            //  Simetrizacion explicita: la acumulacion en punto flotante
-            //  introduce asimetrias de ulp que Jacobi amplifica.
+            //  Explicit symmetrization. Floating-point accumulation leaves asymmetries
+            //  of a few ulps, which the Jacobi sweeps amplify.
             for (std::size_t i = 0; i < n; ++i) {
                 for (std::size_t j = i + 1; j < n; ++j) {
                     const double s = 0.5 * (C[i * n + j] + C[j * n + i]);
@@ -415,15 +462,14 @@ template <SearchSpace Space, Objective Objective,
             }
         }
 
-        //  --- control del paso ---------------------------------------------
+        //  Step-size control.
         sigma *= std::exp((cs / damps) * (ps_norm / chiN - 1.0));
         if (!std::isfinite(sigma) || sigma > 1e6) { sigma = 1e6; }
         if (sigma < 1e-14)                        { sigma = 1e-14; }
 
-        //  --- registro ------------------------------------------------------
-        //  El mejor historico se arrastra sin re-evaluar, que es el analogo
-        //  exacto de la ranura elitista del CA: cuesta cero evaluaciones y
-        //  hace la serie best_fitness_history no decreciente.
+        //  Record. The best point so far is carried without evaluating it again, the
+        //  analogue of the elite slot of the cultural algorithm. It costs no evaluation
+        //  and keeps best_fitness_history non-decreasing.
         const std::size_t kbest = rank[0];
         if (fs[kbest] > result.best_fitness) {
             result.best_fitness = fs[kbest];
@@ -434,9 +480,8 @@ template <SearchSpace Space, Objective Objective,
         }
 
         result.best_fitness_history.push_back(result.best_fitness);
-        //  Media sobre {mejor historico} U {lambda hijos}, que es la misma
-        //  cardinalidad y la misma composicion que la media del CA sobre su
-        //  poblacion {elite} U {pop-1 hijos}.
+        //  Mean over {best so far, after this update} U {lambda offspring}, the same size
+        //  as the cultural algorithm's mean over {elite} U {pop - 1 children}.
         double fsum = result.best_fitness;
         for (const double f : fs) { fsum += f; }
         result.mean_fitness_history.push_back(fsum /

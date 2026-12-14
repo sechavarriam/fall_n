@@ -1,29 +1,11 @@
 #pragma once
-// =============================================================================
-//  PopulationModel.hh  --  include/fall_n/optim
-//
-//  Population-space models. The Cultural Algorithm is a META-heuristic
-//  (Reynolds): the population space can host any evolutionary substrate --
-//  evolutionary programming, a genetic algorithm, evolution strategies, ... --
-//  while the belief space stays the same. A PopulationModel supplies the two
-//  population-side operators the generational loop needs:
-//
-//    propose(pop, rng)        -> traits of a new candidate (parent selection
-//                                and, if the model uses it, recombination);
-//    vary(traits, rng, space) -> the model's own variation operator, applied
-//                                when the belief space does NOT influence the
-//                                candidate this time.
-//
-//  Provided models:
-//    EvolutionaryProgrammingModel -- binary tournament + Gaussian perturbation
-//                                    of every trait (the classical CA pairing;
-//                                    default, and the historical behaviour of
-//                                    this module).
-//    GeneticRecombinationModel    -- two-tournament BLX-alpha blend + Gaussian
-//                                    perturbation; the "genetic algorithm"
-//                                    reading is one instantiation, not the
-//                                    framework.
-// =============================================================================
+/// \file
+/// Population models of the cultural algorithm and the `optim::PopulationModel` concept.
+/// The cultural algorithm is a metaheuristic [Reynolds1994_CulturalAlgorithms]. Its
+/// population space can host evolutionary programming, a genetic algorithm, an evolution
+/// strategy or another substrate while the belief space stays the same. This file
+/// provides `EvolutionaryProgramming` (the default), `GeneticRecombination` and the
+/// baseline `RandomSearch`.
 
 #include <fall_n/optim/Individual.hh>
 
@@ -34,7 +16,15 @@
 
 namespace fall_n::optim::detail {
 
-/// Sample two individuals with replacement; return the fitter (ties -> first).
+/// Binary tournament that draws two individuals with replacement and returns the fitter.
+///
+/// A tie goes to the first draw.
+///
+/// \tparam Rng Uniform random bit generator.
+/// \param  pop Population to draw from.
+/// \param  rng Random engine.
+/// \return Reference to the winner, an element of `pop`.
+/// \pre `pop` is not empty. Assumed, not checked.
 template <class Rng>
 [[nodiscard]] const Individual& pick_fitter(std::span<const Individual> pop,
                                                   Rng& rng) {
@@ -44,7 +34,21 @@ template <class Rng>
     return (a.fitness >= b.fitness) ? a : b;
 }
 
-/// Add a zero-mean Gaussian step to every trait, sigma scaled by the box extent.
+/// Adds an independent zero-mean Gaussian step to every trait, scaled by the box width.
+///
+/// The standard deviation of trait i is `sigma_fraction` times the box width of that
+/// trait, or `sigma_fraction` itself when the width is not positive. The result is not
+/// clamped, so it may leave the box.
+///
+/// tᵢ ← tᵢ + N(0, σᵢ²), σᵢ = sigma_fraction·(hiᵢ − loᵢ)
+///
+/// \tparam Rng            Uniform random bit generator.
+/// \tparam Space          Type that models `SearchSpace`.
+/// \param  t              Traits, modified in place.
+/// \param  sigma_fraction Standard deviation as a fraction of each box width [-].
+/// \param  rng            Random engine.
+/// \param  space          Search space that gives the widths.
+/// \pre `sigma_fraction > 0` and `t.size() ≤ space.num_traits()`. Assumed, not checked.
 template <class Rng, class Space>
 void perturb(std::span<double> t, double sigma_fraction, Rng& rng,
                            const Space& space) {
@@ -60,8 +64,22 @@ void perturb(std::span<double> t, double sigma_fraction, Rng& rng,
 
 namespace fall_n::optim {
 
-/// Contract of a population-space model (checked with concrete types by the
-/// unit tests; CulturalAlgorithm is duck-typed on the same shape).
+/// Population-space model of a cultural algorithm, the source of the traits of each child.
+///
+/// A type models the concept when a const object `m` supports these calls.
+/// - `m.propose(pop, rng)` returns `std::vector<double>`, the traits of a candidate built
+///   from the population (parent selection and, if the model uses it, recombination).
+/// - `m.vary(t, rng, space)` returns void and applies the model's own variation operator
+///   to `t` in place. `CulturalAlgorithm` calls it when the belief space does not
+///   influence the candidate.
+///
+/// Both calls are const, so a model carries no state between generations and never sees
+/// the fitness of what it proposed. `CulturalAlgorithm::maximize` requires the concept,
+/// and the unit tests check the three models of this file against it.
+///
+/// \tparam M     Type to test.
+/// \tparam Space Search space type passed to `vary`.
+/// \tparam Rng   Random engine type passed to both calls.
 template <class M, class Space, class Rng>
 concept PopulationModel =
     requires(const M m, std::span<const Individual> pop, const Space& sp,
@@ -70,27 +88,63 @@ concept PopulationModel =
         { m.vary(t, rng, sp) }  -> std::same_as<void>;
     };
 
-// -----------------------------------------------------------------------------
+/// Evolutionary programming model, a binary tournament followed by a Gaussian step.
+///
+/// `propose` copies the traits of a binary-tournament winner and `vary` adds a Gaussian
+/// step to every trait (see `detail::perturb`). This is the classical pairing of a
+/// cultural algorithm with evolutionary programming [ChungReynolds1998_CAEP] and the
+/// default model of `CulturalAlgorithm::maximize`, which overwrites `sigma_fraction` with
+/// `CulturalOptions::sigma_fraction`.
 struct EvolutionaryProgramming {
+    /// Standard deviation of the step as a fraction of each box width [-].
     double sigma_fraction = 0.1;
 
+    /// Traits of the winner of a binary tournament over the population.
+    ///
+    /// \tparam Rng Uniform random bit generator.
+    /// \param  pop Current population.
+    /// \param  rng Random engine.
+    /// \return A copy of the winner's traits.
+    /// \pre `pop` is not empty. Assumed, not checked.
     template <class Rng>
     [[nodiscard]] std::vector<double> propose(std::span<const Individual> pop,
                                               Rng& rng) const {
         return detail::pick_fitter(pop, rng).traits;
     }
 
+    /// Adds a Gaussian step of relative size `sigma_fraction` to every trait.
+    ///
+    /// \tparam Rng   Uniform random bit generator.
+    /// \tparam Space Type that models `SearchSpace`.
+    /// \param  t     Traits, modified in place. They may leave the box.
+    /// \param  rng   Random engine.
+    /// \param  space Search space that gives the box widths.
     template <class Rng, class Space>
     void vary(std::span<double> t, Rng& rng, const Space& space) const {
         detail::perturb(t, sigma_fraction, rng, space);
     }
 };
 
-// -----------------------------------------------------------------------------
+/// Genetic recombination model, a BLX-α blend of two tournament winners and a Gaussian step.
+///
+/// `propose` runs two binary tournaments and draws each trait of the child uniformly from
+/// the interval that the two parents span, extended on each side by `blend_alpha` times
+/// its width. Traits beyond the shorter parent are copied from the first parent. `vary`
+/// adds a Gaussian step to every trait (see `detail::perturb`). Neither call clamps.
+///
+/// cᵢ ~ U(min(aᵢ, bᵢ) − α·|aᵢ − bᵢ|, max(aᵢ, bᵢ) + α·|aᵢ − bᵢ|)
 struct GeneticRecombination {
+    /// Standard deviation of the step as a fraction of each box width [-].
     double sigma_fraction = 0.05;
-    double blend_alpha    = 0.5;   // BLX-alpha interval extension
+    double blend_alpha    = 0.5;   ///< BLX-α extension of the parent interval per side [-].
 
+    /// Child traits blended from the winners of two binary tournaments.
+    ///
+    /// \tparam Rng Uniform random bit generator.
+    /// \param  pop Current population.
+    /// \param  rng Random engine.
+    /// \return The traits of the child, as many as the first parent has.
+    /// \pre `pop` is not empty. Assumed, not checked.
     template <class Rng>
     [[nodiscard]] std::vector<double> propose(std::span<const Individual> pop,
                                               Rng& rng) const {
@@ -108,25 +162,37 @@ struct GeneticRecombination {
         return child;
     }
 
+    /// Adds a Gaussian step of relative size `sigma_fraction` to every trait.
+    ///
+    /// \tparam Rng   Uniform random bit generator.
+    /// \tparam Space Type that models `SearchSpace`.
+    /// \param  t     Traits, modified in place. They may leave the box.
+    /// \param  rng   Random engine.
+    /// \param  space Search space that gives the box widths.
     template <class Rng, class Space>
     void vary(std::span<double> t, Rng& rng, const Space& space) const {
         detail::perturb(t, sigma_fraction, rng, space);
     }
 };
 
-// -----------------------------------------------------------------------------
-//  Baseline model for the mandatory comparison of the facilitator programme.
-//  The proposal keeps only the arity of an existing individual and the
-//  variation operator overwrites every trait with a uniform draw from the box,
-//  so the search carries no memory of the population.
-//
-//  Paired with influence_probability = 0 the outer loop degenerates to random
-//  search at EXACTLY the budget of a cultural run, because the initial sample,
-//  the elitist slot and the number of evaluations per generation are shared by
-//  construction. With a non-zero influence probability the belief space would
-//  steer part of the offspring and the run would no longer be a baseline, so
-//  the caller is responsible for zeroing it.
+/// Random-search baseline that redraws every trait of a child uniformly from the box.
+///
+/// `propose` copies the traits of a random individual, of which only the count matters,
+/// and `vary` overwrites every trait with a uniform draw from its box range, or with the
+/// lower bound when hiᵢ ≤ loᵢ. The search therefore keeps no memory of the
+/// population. With `CulturalOptions::influence_rate = 0` the cultural loop becomes
+/// random search with the same initial sample, elitist slot and evaluations per
+/// generation as a cultural run, so the two compare at equal budget. A nonzero rate lets
+/// the belief space steer part of the offspring and the run is then no longer a baseline.
+/// Setting the rate to zero is up to the caller.
 struct RandomSearch {
+    /// Traits of an individual drawn uniformly from the population.
+    ///
+    /// \tparam Rng Uniform random bit generator.
+    /// \param  pop Current population.
+    /// \param  rng Random engine.
+    /// \return A copy of the drawn traits. Only their count survives `vary`.
+    /// \pre `pop` is not empty. Assumed, not checked.
     template <class Rng>
     [[nodiscard]] std::vector<double> propose(std::span<const Individual> pop,
                                               Rng& rng) const {
@@ -134,6 +200,14 @@ struct RandomSearch {
         return pop[pick(rng)].traits;   // only its size survives vary()
     }
 
+    /// Overwrites every trait with a uniform draw from its box range.
+    ///
+    /// \tparam Rng   Uniform random bit generator.
+    /// \tparam Space Type that models `SearchSpace`.
+    /// \param  t     Traits, overwritten in place.
+    /// \param  rng   Random engine.
+    /// \param  space Search space that gives the bounds.
+    /// \pre `t.size() ≤ space.num_traits()`. Assumed, not checked.
     template <class Rng, class Space>
     void vary(std::span<double> t, Rng& rng, const Space& space) const {
         for (std::size_t i = 0; i < t.size(); ++i) {

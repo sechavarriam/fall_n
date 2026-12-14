@@ -1,29 +1,12 @@
 #pragma once
 
-// ═══════════════════════════════════════════════════════════════════════
-//  PETSc error checking for fall_n.
-//
-//  Usage:
-//      FALL_N_PETSC_CHECK(VecCreate(PETSC_COMM_WORLD, &v));
-//
-//  A nonzero PetscErrorCode throws petsc::PetscError with file, line and
-//  code. The check is active in every build type.
-//
-//  Callbacks. PETSc calls fall_n back from C frames (residuals, Jacobians,
-//  monitors, objectives). An exception must never unwind through those
-//  frames. Each callback therefore runs its body inside petsc::guard, which
-//  catches the exception, keeps it for the calling thread and returns an
-//  error code, so PETSc unwinds through its own error path. The next
-//  FALL_N_PETSC_CHECK on that thread, normally the one around SNESSolve,
-//  TSSolve or TaoSolve, raises the original exception again.
-//
-//  PETSc does not promise that its objects can be used again after an
-//  error. An exception kept by the guard therefore ends that solver. A
-//  state a callback can recover from (a trial point outside a material's
-//  domain) must be reported to PETSc as a domain error, not thrown. The
-//  overloads guard(snes, body) for residuals and guard(snes, J, P, body)
-//  for Jacobians do that for fall_n::DomainError.
-// ═══════════════════════════════════════════════════════════════════════
+/// \file
+/// Error checking of PETSc calls and exception-safe PETSc callbacks.
+/// `FALL_N_PETSC_CHECK` throws `petsc::Error` for a nonzero PetscErrorCode in every build
+/// type. PETSc calls fall_n back from C frames (residuals, Jacobians, monitors,
+/// objectives), and an exception must never unwind through those frames. Each callback
+/// therefore runs its body inside `petsc::guard`, which keeps the exception for the
+/// calling thread until the next `FALL_N_PETSC_CHECK` on that thread raises it again.
 
 #include <petsc.h>
 #include <exception>
@@ -35,7 +18,18 @@
 
 namespace fall_n::petsc::detail {
 
-/// Format a PETSc error into a human-readable message.
+/// Message of a failed PETSc call, with its location, expression, code and PETSc text.
+///
+/// The message reads "PETSc error in <file>:<line>", then "Expression: <expr>" and
+/// "Error code: <code>" on indented lines, and "Description: <text>" when
+/// `PetscErrorMessage` has a text for the code.
+///
+/// \param code Error code that the call returned.
+/// \param file Source file of the call, as `__FILE__` gives it. Not owned.
+/// \param line Source line of the call, as `__LINE__` gives it.
+/// \param expr Text of the call expression. Not owned.
+/// \return The formatted message.
+/// \pre `file` and `expr` are non-null, null-terminated strings. Assumed, not checked.
 [[nodiscard]] inline std::string
 describe(PetscErrorCode code, const char* file, int line,
                    const char* expr) {
@@ -61,39 +55,62 @@ describe(PetscErrorCode code, const char* file, int line,
 
 namespace fall_n::petsc {
 
-/// Exception type for PETSc errors.  Carries the original error code.
+/// Exception for a PETSc call that returned a nonzero error code.
+///
+/// `FALL_N_PETSC_CHECK` throws it. `what()` returns the message that `detail::describe`
+/// builds, with the file, line, expression, code and PETSc description of the failed call,
+/// and `code()` returns the original error code.
 class Error : public std::runtime_error {
-    PetscErrorCode code_;
+    PetscErrorCode code_;  ///< Error code that the failed call returned.
 public:
+    /// Builds the exception for a failed call.
+    ///
+    /// \param code Error code that the call returned.
+    /// \param file Source file of the call, as `__FILE__` gives it. Not owned.
+    /// \param line Source line of the call, as `__LINE__` gives it.
+    /// \param expr Text of the call expression. Not owned.
+    /// \pre `file` and `expr` are non-null, null-terminated strings. Assumed, not checked.
     Error(PetscErrorCode code, const char* file, int line,
                const char* expr)
         : std::runtime_error(detail::describe(code, file, line, expr)),
           code_(code) {}
 
+    /// Error code that the failed PETSc call returned.
     [[nodiscard]] PetscErrorCode code() const noexcept { return code_; }
 };
 
 namespace detail {
-/// Exception caught by guard() on this thread and not yet raised again.
+/// Exception caught by `guard` on this thread and not yet raised again.
 ///
-/// A function-local thread_local rather than an inline variable: MinGW emits
-/// the TLS initialization function of an inline thread_local in every object
-/// that uses it, and the linker then rejects the duplicates.
+/// The slot is a function-local thread_local rather than an inline variable. MinGW emits
+/// the TLS initialization function of an inline thread_local in every object that uses
+/// it, and the linker then rejects the duplicates.
+///
+/// \return This thread's slot. A null pointer means that no exception is pending.
 inline std::exception_ptr& pending_error() noexcept {
     thread_local std::exception_ptr error{};
     return error;
 }
 
-/// Keeps the exception being handled, unless one is kept already. Call it
-/// only from a catch block.
+/// Keeps the exception being handled for this thread, unless one is kept already.
+///
+/// The first exception kept stays until `rethrow_pending` takes it.
+///
+/// \pre Called from inside a catch block. Assumed, not checked. Outside one,
+///      `std::current_exception` gives a null pointer and nothing is kept.
 inline void keep_current_exception() noexcept {
     if (!pending_error()) {
         pending_error() = std::current_exception();
     }
 }
 
-/// Assembles an operator that a callback left half filled, so PETSc never
-/// meets an unassembled matrix after a domain error.
+/// Finishes the assembly of an operator that a callback left half filled.
+///
+/// After a domain error the matrix may hold pending insertions. Assembling it keeps PETSc
+/// from meeting an unassembled matrix, which would refuse the next MatZeroEntries.
+///
+/// \param A Matrix to assemble. Not owned. A null handle is accepted and left alone.
+/// \return PETSC_SUCCESS, or the first error code of MatAssemblyBegin or MatAssemblyEnd.
 [[nodiscard]] inline PetscErrorCode assemble_operator(Mat A) noexcept {
     if (A == nullptr) return PETSC_SUCCESS;
     const PetscErrorCode begin = MatAssemblyBegin(A, MAT_FINAL_ASSEMBLY);
@@ -102,20 +119,32 @@ inline void keep_current_exception() noexcept {
 }
 } // namespace detail
 
-/// Raises again the exception that guard() kept on this thread, if any.
+/// Raises again the exception that `guard` kept on this thread, if any.
+///
+/// The slot is cleared before the exception is raised.
+///
+/// \note When an exception is pending, it is raised with its original type.
+/// \post No exception is pending on this thread.
 inline void rethrow_pending() {
     if (auto error = std::exchange(detail::pending_error(), nullptr)) {
         std::rethrow_exception(error);
     }
 }
 
-/// Runs the body of a PETSc callback.
+/// Runs the body of a PETSc callback so that no exception unwinds through PETSc.
 ///
-/// Returns PETSC_SUCCESS when `body()` returns normally. When it throws, the
-/// exception is kept for this thread and the callback returns PETSC_ERR_LIB
-/// (an error in a library that PETSc called), so PETSc unwinds through its
-/// own error path. rethrow_pending(), which FALL_N_PETSC_CHECK calls, raises
-/// it again once control is back in C++. The first exception kept wins.
+/// When `body()` returns normally the result is PETSC_SUCCESS. When it throws, the
+/// exception is kept for this thread and the result is PETSC_ERR_LIB (an error in a
+/// library that PETSc called), so PETSc unwinds through its own error path.
+/// `rethrow_pending`, which `FALL_N_PETSC_CHECK` calls, raises it again once control is
+/// back in C++, normally at the check around SNESSolve, TSSolve or TaoSolve. The first
+/// exception kept wins. PETSc does not promise that its objects can be used again after
+/// an error, so a kept exception ends that solve. A state that the solver can recover
+/// from must be reported as a domain error instead, which the SNES overloads do.
+///
+/// \tparam Body Callable with no arguments. Its result is discarded.
+/// \param  body Body of the callback, forwarded and called once.
+/// \return PETSC_SUCCESS or PETSC_ERR_LIB.
 template <class Body>
 [[nodiscard]] PetscErrorCode guard(Body&& body) noexcept {
     try {
@@ -127,16 +156,21 @@ template <class Body>
     }
 }
 
-/// Runs the body of a SNES residual callback.
+/// Runs the body of a SNES residual callback and reports a `util::DomainError` to SNES.
 ///
-/// As guard(body), except for fall_n::DomainError (a trial state outside a
-/// material's domain): it is reported with SNESSetFunctionDomainError and the
-/// callback succeeds. SNESComputeFunction then marks the residual as not
-/// finite, so the line search shortens the step, or SNESSolve stops with
-/// SNES_DIVERGED_FUNCTION_DOMAIN when it cannot. Without a SNES (the residual
-/// evaluated directly from C++), or when SNES refuses the report (it was told
-/// to raise an error on non-convergence), the DomainError is kept like any
-/// other exception and FALL_N_PETSC_CHECK raises it again.
+/// As `guard(body)`, except for `util::DomainError` (a trial state outside a material's
+/// domain). It is reported with `SNESSetFunctionDomainError` and the callback succeeds.
+/// `SNESComputeFunction` then marks the residual as not finite, so the line search
+/// shortens the step, or `SNESSolve` stops with SNES_DIVERGED_FUNCTION_DOMAIN when it
+/// cannot. Without a SNES (the residual evaluated directly from C++), or when SNES refuses
+/// the report (it was told to raise an error on non-convergence), the DomainError is kept
+/// like any other exception and `FALL_N_PETSC_CHECK` raises it again.
+///
+/// \tparam Body Callable with no arguments. Its result is discarded.
+/// \param  snes Solver that receives the domain error. Not owned. It may be null.
+/// \param  body Body of the callback, forwarded and called once.
+/// \return PETSC_SUCCESS when the body returns or the domain error was reported, and
+///         PETSC_ERR_LIB otherwise.
 template <class Body>
 [[nodiscard]] PetscErrorCode guard(SNES snes, Body&& body) noexcept {
     try {
@@ -154,14 +188,26 @@ template <class Body>
     }
 }
 
-/// Runs the body of a SNES Jacobian callback.
+/// Runs the body of a SNES Jacobian callback and reports a `util::DomainError` to SNES.
 ///
-/// As guard(snes, body) for residuals. A fall_n::DomainError is reported with
-/// SNESSetJacobianDomainError; the check of that report is switched on for
-/// this SNES (PETSc checks it by default only in debug builds), so SNESSolve
-/// stops with SNES_DIVERGED_JACOBIAN_DOMAIN. In every case the operators are
-/// first assembled with whatever was inserted before the error: a matrix left
-/// with pending insertions would refuse the next MatZeroEntries.
+/// As `guard(snes, body)` for residuals. A `util::DomainError` is reported with
+/// `SNESSetJacobianDomainError`, and the check of that report is switched on for this
+/// SNES (PETSc checks it by default only in debug builds), so `SNESSolve` stops with
+/// SNES_DIVERGED_JACOBIAN_DOMAIN. Before the report, both operators are assembled with
+/// whatever the body inserted before the error, because a matrix left with pending
+/// insertions would refuse the next MatZeroEntries. When the assembly or the report
+/// fails, or `snes` is null, the DomainError is kept like any other exception. Other
+/// exceptions are kept without assembling the operators.
+///
+/// \tparam Body           Callable with no arguments. Its result is discarded.
+/// \param  snes           Solver that receives the domain error. Not owned. It may be null.
+/// \param  jacobian       Jacobian matrix that the body fills. Not owned. It may be null.
+/// \param  preconditioner Matrix from which the preconditioner is built. Not owned. It may
+///                        be null or the same handle as `jacobian`, which is then
+///                        assembled once.
+/// \param  body           Body of the callback, forwarded and called once.
+/// \return PETSC_SUCCESS when the body returns or the domain error was reported, and
+///         PETSC_ERR_LIB otherwise.
 template <class Body>
 [[nodiscard]] PetscErrorCode guard(SNES snes, Mat jacobian, Mat preconditioner,
                                    Body&& body) noexcept {
@@ -189,11 +235,21 @@ template <class Body>
 }  // namespace fall_n::petsc
 
 
-// ── Macro ────────────────────────────────────────────────────────────
-//
-// An exception kept by petsc::guard is raised first, because the error
-// code that reaches this point is only PETSc reporting that a callback
-// failed.
+/// Calls a PETSc function and throws when it fails or when a callback failed inside it.
+///
+/// The expression is evaluated once. An exception kept by `petsc::guard` on this thread is
+/// raised first, also when the call succeeded, because a nonzero code that follows a kept
+/// exception is only PETSc reporting that a callback failed. Otherwise a nonzero code
+/// throws `petsc::Error` with the file, line and text of the expression. The check is
+/// active in every build type.
+/// \code
+/// FALL_N_PETSC_CHECK(VecCreate(PETSC_COMM_WORLD, &v));
+/// \endcode
+///
+/// \param expr Expression that returns a PetscErrorCode.
+/// \throws petsc::Error when `expr` returns a nonzero code and no exception is pending.
+/// \note An exception kept by `petsc::guard` on this thread is raised with its own
+///       type before the code is examined.
 
 #define FALL_N_PETSC_CHECK(expr)                                         \
     do {                                                                 \

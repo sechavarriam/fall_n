@@ -1,65 +1,11 @@
 #pragma once
 
-// =============================================================================
-//  Benchmark.hh — Lightweight timing infrastructure for fall_n
-// =============================================================================
-//
-//  Provides two complementary timing systems:
-//
-//  ─── 1. ScopedTimer ─────────────────────────────────────────────────────
-//
-//  RAII timer using std::chrono::high_resolution_clock.  Measures wall-clock
-//  time and stores the result in a TimingRecord.
-//
-//    {
-//        ScopedTimer t(record.assembly);
-//        model.inject_K(K);
-//    }  // record.assembly.elapsed now holds wall-clock time
-//
-//  ─── 2. PetscLogStage integration ──────────────────────────────────────
-//
-//  Wraps PETSc's built-in profiling stages for use with -log_view:
-//
-//    PetscLogStage stage_assembly, stage_solve;
-//    PetscLogStageRegister("Assembly", &stage_assembly);
-//    PetscLogStageRegister("Solve",    &stage_solve);
-//
-//    PetscLogStagePush(stage_assembly);
-//      model.inject_K(K);
-//    PetscLogStagePop();
-//
-//  When the program runs with -log_view, PETSc prints detailed per-stage
-//  statistics (time, flops, memory, MPI messages).
-//
-//  ─── 3. AnalysisTimer ──────────────────────────────────────────────────
-//
-//  High-level timer that collects timing data for a complete analysis:
-//
-//    AnalysisTimer timer;
-//    timer.start_phase("setup");
-//    ...
-//    timer.end_phase("setup");
-//    timer.start_phase("assembly");
-//    ...
-//    timer.end_phase("assembly");
-//    timer.print_summary();
-//
-//  Phases are stored in insertion order and printed with hierarchical
-//  formatting.
-//
-//  ─── 4. ElementTimer ───────────────────────────────────────────────────
-//
-//  Per-element timing for profiling element-level computation hotspots:
-//
-//    ElementTimer etimer(num_elements);
-//    for (e = 0; e < N; ++e) {
-//        etimer.start(e);
-//        K_e = element.compute_tangent(...);
-//        etimer.stop(e);
-//    }
-//    etimer.print_statistics();
-//
-// =============================================================================
+/// \file
+/// Wall-clock timers and PETSc log-stage helpers. `TimingRecord` with `ScopedTimer` adds
+/// up the time spent in a scope. `Stopwatch` times manual start/stop intervals. `Timer`
+/// keeps one stopwatch per named section of an analysis and prints a summary table.
+/// `ElementTimer` keeps one time per element. `register_analysis_stages` and `ScopedStage`
+/// group the `-log_view` report of PETSc by analysis stage.
 
 #include <chrono>
 #include <string>
@@ -75,73 +21,94 @@
 #include <petsc.h>
 
 
-// =============================================================================
-//  TimingRecord — A single measurement
-// =============================================================================
-
 namespace fall_n::util {
 
+/// Accumulated wall-clock time and number of measured intervals of one timed scope.
+///
+/// `ScopedTimer` fills it. The record does not read any clock itself.
 struct TimingRecord {
-    double elapsed_s{0.0};     // wall-clock seconds
-    int    call_count{0};      // number of times measured
+    double elapsed_s{0.0};     ///< Sum of the measured intervals [s].
+    int    call_count{0};      ///< Number of measured intervals [-].
 
+    /// Sets the time and the count to zero.
     void reset() noexcept { elapsed_s = 0.0; call_count = 0; }
 
+    /// Mean duration of one measured interval [s].
+    ///
+    /// \return `elapsed_s / call_count`, or 0 when no interval was measured.
     double average_s() const noexcept {
         return (call_count > 0) ? elapsed_s / call_count : 0.0;
     }
 };
 
 
-// =============================================================================
-//  ScopedTimer — RAII wall-clock timer
-// =============================================================================
-//
-//  Accumulates elapsed time into a TimingRecord.
-//
-//    TimingRecord rec;
-//    { ScopedTimer t(rec); expensive_work(); }
-//    std::cout << rec.elapsed_s << " s\n";
-
+/// RAII timer that adds the lifetime of a scope to a `TimingRecord`.
+///
+/// The constructor reads the clock and the destructor adds the elapsed time to
+/// `TimingRecord::elapsed_s` and counts one interval. The clock is
+/// `std::chrono::high_resolution_clock`, which the standard does not require to be steady.
+/// \code
+/// TimingRecord rec;
+/// { ScopedTimer t(rec); expensive_work(); }
+/// std::cout << rec.elapsed_s << " s\n";
+/// \endcode
 class ScopedTimer {
     using clock = std::chrono::high_resolution_clock;
 
-    TimingRecord& record_;
-    clock::time_point start_;
+    TimingRecord& record_;     ///< Record that receives the interval.
+    clock::time_point start_;  ///< Clock reading at construction.
 
 public:
+    /// Starts timing the enclosing scope.
+    ///
+    /// \param rec Record that receives the interval. Not owned. It must outlive the timer.
     explicit ScopedTimer(TimingRecord& rec) noexcept
         : record_{rec}, start_{clock::now()} {}
 
+    /// Adds the time since construction to the record and counts one interval.
     ~ScopedTimer() noexcept {
         auto end = clock::now();
         record_.elapsed_s += std::chrono::duration<double>(end - start_).count();
         record_.call_count++;
     }
 
+    /// Not copyable, so each scope is counted once.
     ScopedTimer(const ScopedTimer&) = delete;
+    /// Not copy-assignable, so each scope is counted once.
     ScopedTimer& operator=(const ScopedTimer&) = delete;
 };
 
 
-// =============================================================================
-//  StopWatch — Manual start/stop timer (non-RAII)
-// =============================================================================
-
+/// Manual start/stop timer that accumulates wall-clock time over closed intervals.
+///
+/// Each `stop()` after a `start()` closes one interval, adds it to the total and counts
+/// it. A `start()` while an interval is open restarts that interval and drops its time so
+/// far. The clock is `std::chrono::high_resolution_clock`, which the standard does not
+/// require to be steady.
+///
+/// \post After `stop()` on a running stopwatch, `elapsed()` includes the interval that
+///       ended and `num_calls()` counts it.
 class Stopwatch {
     using clock = std::chrono::high_resolution_clock;
 
-    clock::time_point start_{};
-    double accumulated_{0.0};
-    int    count_{0};
-    bool   running_{false};
+    clock::time_point start_{};    ///< Clock reading when the open interval started.
+    double accumulated_{0.0};      ///< Sum of the closed intervals [s].
+    int    count_{0};              ///< Number of closed intervals [-].
+    bool   running_{false};        ///< Whether an interval is open.
 
 public:
+    /// Opens an interval at the current time, restarting the open one if any.
+    ///
+    /// \post `is_running()` is true.
     void start() noexcept {
         start_ = clock::now();
         running_ = true;
     }
 
+    /// Closes the open interval and adds it to the total.
+    ///
+    /// \return Duration of the interval that ended [s], or 0 when no interval was open.
+    /// \post `is_running()` is false.
     double stop() noexcept {
         if (!running_) return 0.0;
         auto end = clock::now();
@@ -152,50 +119,51 @@ public:
         return dt;
     }
 
+    /// Clears the total and the count and leaves the stopwatch stopped.
     void reset() noexcept {
         accumulated_ = 0.0;
         count_ = 0;
         running_ = false;
     }
 
+    /// Total time of the closed intervals [s]. An open interval is not included.
     double elapsed()  const noexcept { return accumulated_; }
+    /// Number of closed intervals [-].
     int    num_calls()    const noexcept { return count_; }
+    /// Mean duration of a closed interval [s], or 0 when none was closed.
     double average()  const noexcept { return count_ > 0 ? accumulated_ / count_ : 0.0; }
+    /// Tells whether an interval is open.
     bool   is_running()  const noexcept { return running_; }
 };
 
 
-// =============================================================================
-//  AnalysisTimer — Phase-based timing for complete analyses
-// =============================================================================
-//
-//  Collects timing for named phases in the order they are first started.
-//  Thread-safe for different phases (not for concurrent access to same phase).
-//
-//  Usage:
-//    AnalysisTimer timer;
-//    timer.start("setup");          // begins "setup" phase
-//    ...
-//    timer.stop("setup");           // ends "setup" phase
-//    timer.start("assembly");
-//    ...
-//    timer.stop("assembly");
-//    timer.start("solve");
-//    ...
-//    timer.stop("solve");
-//    timer.print_summary();         // formatted table
-//    timer.print_summary(PETSC_COMM_WORLD);  // MPI-aware (rank 0 only)
-
+/// Wall-clock timer of the named sections of an analysis, with a printed summary.
+///
+/// Each section name gets one `Stopwatch`, created at its first `start` and kept in the
+/// order of first use. A separate total stopwatch starts with the first `start` after
+/// construction or `reset`, and stops at the first `finish`, `total_elapsed` or
+/// `print_summary`. Linear, nonlinear and dynamic analyses hold one and expose it through
+/// `timer()`. No member is synchronized, so concurrent calls need external locking.
+/// \code
+/// Timer timer;
+/// timer.start("assembly");
+/// // ...
+/// timer.stop("assembly");
+/// timer.print_summary();                  // table on stdout
+/// timer.print_summary(PETSC_COMM_WORLD);  // same table, printed by rank 0 only
+/// \endcode
 class Timer {
+    /// Stopwatch of one named section.
     struct Entry {
-        std::string name;
-        Stopwatch   sw;
+        std::string name;  ///< Section name given to `start`.
+        Stopwatch   sw;    ///< Time accumulated by the section.
     };
 
-    std::vector<Entry>            phases_;
-    std::map<std::string, std::size_t> index_;
-    Stopwatch                          total_;
+    std::vector<Entry>            phases_;  ///< Sections in order of first use.
+    std::map<std::string, std::size_t> index_;  ///< Position in `phases_` of each name.
+    Stopwatch                          total_;  ///< Time from the first `start` to `finish`.
 
+    /// Position of a section in `phases_`, appending an entry at its first use.
     std::size_t get_or_create_(const std::string& name) {
         auto it = index_.find(name);
         if (it != index_.end()) return it->second;
@@ -207,14 +175,22 @@ class Timer {
 
 public:
 
-    /// Start timing a phase.  Creates the phase on first use.
+    /// Opens an interval of a section, creating the section at its first use.
+    ///
+    /// The first call after construction or `reset` also starts the total. A call for a
+    /// section whose interval is open restarts that interval.
+    ///
+    /// \param phase Name of the section.
+    /// \post The stopwatch of the section is running.
     void start(const std::string& phase) {
-        if (phases_.empty()) total_.start();  // start total on first phase
+        if (phases_.empty()) total_.start();  // the first section starts the total
         auto idx = get_or_create_(phase);
         phases_[idx].sw.start();
     }
 
-    /// Stop timing a phase.
+    /// Closes the open interval of a section. An unknown name is ignored.
+    ///
+    /// \param phase Name of the section.
     void stop(const std::string& phase) {
         auto it = index_.find(phase);
         if (it != index_.end()) {
@@ -222,39 +198,52 @@ public:
         }
     }
 
-    /// Get elapsed time for a phase (seconds).
+    /// Time accumulated by the closed intervals of a section [s].
+    ///
+    /// \param phase Name of the section.
+    /// \return The time, or 0 for an unknown name.
     double elapsed(const std::string& phase) const {
         auto it = index_.find(phase);
         if (it != index_.end()) return phases_[it->second].sw.elapsed();
         return 0.0;
     }
 
-    /// Get call count for a phase.
+    /// Number of closed intervals of a section [-].
+    ///
+    /// \param phase Name of the section.
+    /// \return The count, or 0 for an unknown name.
     int num_calls(const std::string& phase) const {
         auto it = index_.find(phase);
         if (it != index_.end()) return phases_[it->second].sw.num_calls();
         return 0;
     }
 
-    /// Stop the total timer (called automatically on print if still running).
+    /// Stops the total stopwatch if it runs. `print_summary` calls it first.
+    ///
+    /// \post The total is stopped. It starts again only after `reset`.
     void finish() {
         if (total_.is_running()) total_.stop();
     }
 
-    /// Total wall-clock time.
+    /// Stops the total stopwatch if it runs and returns its time.
+    ///
+    /// \return Time from the first `start` to the first stop of the total [s], or 0 when
+    ///         no section was started.
+    /// \post The total is stopped. It starts again only after `reset`.
     double total_elapsed() {
         if (total_.is_running()) total_.stop();
         return total_.elapsed();
     }
 
-    /// Reset all timers.
+    /// Removes every section and clears the total.
     void reset() {
         phases_.clear();
         index_.clear();
         total_.reset();
     }
 
-    /// Print a formatted summary table (stdout).
+    /// Prints on stdout a table of the time, interval count and share of the total of each
+    /// section, followed by the total. Stops the total first (see `finish`).
     void print_summary() {
         finish();
         double total = total_.elapsed();
@@ -285,7 +274,11 @@ public:
             << "  ╚════════════════════════╩═══════════╩═══════╩════════════╝\n";
     }
 
-    /// Print summary on MPI rank 0 only (via PETSc).
+    /// Prints the summary table on rank 0 of a communicator only.
+    ///
+    /// The other ranks print nothing and leave their total running.
+    ///
+    /// \param comm Communicator whose rank 0 prints.
     void print_summary(MPI_Comm comm) {
         PetscMPIInt rank;
         MPI_Comm_rank(comm, &rank);
@@ -294,67 +287,89 @@ public:
 };
 
 
-// =============================================================================
-//  ElementTimer — Per-element timing for profiling hotspots
-// =============================================================================
-//
-//  Records per-element computation times for statistical analysis.
-//  Useful for identifying slow elements (e.g., with expensive materials).
-//
-//    ElementTimer et(num_elements);
-//    for (e = 0; e < N; ++e) {
-//        et.start(e);
-//        K_e = element[e].compute_tangent(u_e);
-//        et.stop(e);
-//    }
-//    et.print_statistics();
-
+/// Per-element wall-clock timer for finding the elements whose computation is slowest.
+///
+/// Element e accumulates the intervals between `start(e)` and `stop(e)`. The statistics
+/// are taken over the accumulated time of each element, not over single intervals. No
+/// member checks the element index.
+/// \code
+/// ElementTimer et(num_elements);
+/// for (std::size_t e = 0; e < num_elements; ++e) {
+///     et.start(e);
+///     K_e = element[e].compute_tangent(u_e);
+///     et.stop(e);
+/// }
+/// et.print_statistics();
+/// \endcode
 class ElementTimer {
     using clock = std::chrono::high_resolution_clock;
 
-    std::vector<double>           elapsed_;
-    std::vector<int>              count_;
-    std::vector<clock::time_point> starts_;
-    std::size_t                   num_elements_;
+    std::vector<double>           elapsed_;       ///< Accumulated time of each element [s].
+    std::vector<int>              count_;         ///< Closed intervals of each element [-].
+    std::vector<clock::time_point> starts_;       ///< Start of the open interval of each element.
+    std::size_t                   num_elements_;  ///< Number of elements timed [-].
 
 public:
+    /// Timer for a fixed number of elements, all with zero time.
+    ///
+    /// \param num_elements Number of elements timed [-].
     explicit ElementTimer(std::size_t num_elements)
         : elapsed_(num_elements, 0.0),
           count_(num_elements, 0),
           starts_(num_elements),
           num_elements_{num_elements} {}
 
+    /// Opens an interval for an element.
+    ///
+    /// \param e Element index.
+    /// \pre `e < num_elements()`. Assumed, not checked.
     void start(std::size_t e) noexcept {
         starts_[e] = clock::now();
     }
 
+    /// Closes the interval of an element, adds it to its time and counts it.
+    ///
+    /// \param e Element index.
+    /// \pre `e < num_elements()`. Assumed, not checked.
+    /// \pre `start(e)` opened the interval. Assumed. Otherwise the interval runs from the
+    ///      last `start(e)` or, when there was none, from the epoch of the clock.
     void stop(std::size_t e) noexcept {
         auto end = clock::now();
         elapsed_[e] += std::chrono::duration<double>(end - starts_[e]).count();
         count_[e]++;
     }
 
-    /// Total time across all elements.
+    /// Sum of the times of all elements [s].
     double total() const noexcept {
         return std::accumulate(elapsed_.begin(), elapsed_.end(), 0.0);
     }
 
-    /// Average per-element time.
+    /// Mean time per element [s], the total over the number of elements.
+    ///
+    /// \return The mean, or 0 when there are no elements.
     double average() const noexcept {
         return num_elements_ > 0 ? total() / static_cast<double>(num_elements_) : 0.0;
     }
 
-    /// Minimum per-element time.
+    /// Smallest time of an element [s].
+    ///
+    /// \pre `num_elements() > 0`. Assumed, not checked.
     double min_time() const noexcept {
         return *std::min_element(elapsed_.begin(), elapsed_.end());
     }
 
-    /// Maximum per-element time.
+    /// Largest time of an element [s].
+    ///
+    /// \pre `num_elements() > 0`. Assumed, not checked.
     double max_time() const noexcept {
         return *std::max_element(elapsed_.begin(), elapsed_.end());
     }
 
-    /// Standard deviation of per-element times.
+    /// Population standard deviation of the element times [s].
+    ///
+    /// σ = √(Σₑ (tₑ − t̄)² / n), with t̄ = `average()` and n = `num_elements()`
+    ///
+    /// \return σ, or NaN when there are no elements.
     double stddev() const noexcept {
         double avg = average();
         double sum_sq = 0.0;
@@ -362,22 +377,35 @@ public:
         return std::sqrt(sum_sq / static_cast<double>(num_elements_));
     }
 
-    /// Index of the slowest element.
+    /// Index of the element with the largest time. Ties go to the lowest index.
+    ///
+    /// \return The index, or 0 when there are no elements.
     std::size_t slowest_element() const noexcept {
         return static_cast<std::size_t>(
             std::max_element(elapsed_.begin(), elapsed_.end()) - elapsed_.begin());
     }
 
-    /// Get per-element time.
+    /// Accumulated time of an element [s].
+    ///
+    /// \param e Element index.
+    /// \pre `e < num_elements()`. Assumed, not checked.
     double element_time(std::size_t e) const noexcept { return elapsed_[e]; }
 
-    /// Get per-element call count.
+    /// Number of closed intervals of an element [-].
+    ///
+    /// \param e Element index.
+    /// \pre `e < num_elements()`. Assumed, not checked.
     int element_calls(std::size_t e) const noexcept { return count_[e]; }
 
-    /// Number of elements.
+    /// Number of elements timed [-].
     std::size_t num_elements() const noexcept { return num_elements_; }
 
-    /// Print statistics summary.
+    /// Prints on stdout the total, mean, smallest and largest time, their ratio, the
+    /// standard deviation and the slowest element.
+    ///
+    /// The ratio divides by max(smallest time, 1e−15 s), so it stays finite.
+    ///
+    /// \pre `num_elements() > 0`. Assumed, not checked.
     void print_statistics() const {
         char buf[256];
         std::snprintf(buf, sizeof(buf),
@@ -395,7 +423,7 @@ public:
         std::cout << buf;
     }
 
-    /// Reset all element timers.
+    /// Sets the time and the interval count of every element to zero.
     void reset() {
         std::fill(elapsed_.begin(), elapsed_.end(), 0.0);
         std::fill(count_.begin(), count_.end(), 0);
@@ -403,32 +431,32 @@ public:
 };
 
 
-// =============================================================================
-//  PETSc Log Stage helpers — thin wrappers for stage registration
-// =============================================================================
-//
-//  These register PETSc log stages so that -log_view output is organised
-//  by analysis phase.  Call once during setup (idempotent — re-registering
-//  returns the existing handle).
-//
-//  Usage:
-//    auto stages = perf::register_analysis_stages();
-//    PetscLogStagePush(stages.assembly);  ...  PetscLogStagePop();
-//    PetscLogStagePush(stages.solve);     ...  PetscLogStagePop();
-//
-//  Then run with:   mpirun -n 1 ./fall_n -log_view
 
-
-
+/// PETSc log stages of the four parts of an analysis, which group the `-log_view` report.
 struct AnalysisStages {
-    PetscLogStage setup;
-    PetscLogStage assembly;
-    PetscLogStage solve;
-    PetscLogStage post;
+    PetscLogStage setup;     ///< Stage "FN_Setup".
+    PetscLogStage assembly;  ///< Stage "FN_Assembly".
+    PetscLogStage solve;     ///< Stage "FN_Solve".
+    PetscLogStage post;      ///< Stage "FN_PostProcess", for post-processing.
 };
 
-/// Register the standard analysis stages.  Safe to call multiple times
-/// (uses a static flag to prevent duplicate PETSc registration).
+/// Registers the analysis log stages with PETSc at the first call and returns them.
+///
+/// The first call registers "FN_Setup", "FN_Assembly", "FN_Solve" and "FN_PostProcess"
+/// with `PetscLogStageRegister`. Later calls return the same stages without registering
+/// again. A function-local static flag records the registration and is not synchronized,
+/// so the first call must not race with another. The PETSc error codes are not checked.
+/// Running the program with `-log_view` then prints time, flops, memory and messages per
+/// stage.
+/// \code
+/// const auto& stages = register_analysis_stages();
+/// PetscLogStagePush(stages.assembly);
+/// // ... work recorded under "FN_Assembly" ...
+/// PetscLogStagePop();
+/// \endcode
+///
+/// \return The registered stages, valid until the program ends.
+/// \pre PETSc is initialized. Assumed, not checked.
 inline const AnalysisStages& register_analysis_stages() {
     static AnalysisStages s{};
     static bool registered = false;
@@ -442,17 +470,26 @@ inline const AnalysisStages& register_analysis_stages() {
     return s;
 }
 
-/// RAII stage push/pop.
+/// RAII guard that makes a PETSc log stage current for the lifetime of a scope.
+///
+/// The constructor calls `PetscLogStagePush` and the destructor `PetscLogStagePop`. The
+/// PETSc error codes are not checked.
 class ScopedStage {
-    bool active_{true};
+    bool active_{true};  ///< Whether the destructor pops the stage. No member clears it.
 public:
+    /// Pushes a log stage.
+    ///
+    /// \param stage Stage to make current, for example one of `register_analysis_stages()`.
     explicit ScopedStage(PetscLogStage stage) {
         PetscLogStagePush(stage);
     }
+    /// Pops the stage that the constructor pushed.
     ~ScopedStage() {
         if (active_) PetscLogStagePop();
     }
+    /// Not copyable, so each push has one pop.
     ScopedStage(const ScopedStage&) = delete;
+    /// Not copy-assignable, so each push has one pop.
     ScopedStage& operator=(const ScopedStage&) = delete;
 };
 

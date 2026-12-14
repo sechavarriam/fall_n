@@ -1,20 +1,11 @@
 #pragma once
 
-// =============================================================================
-//  index.hh — flat ↔ multi-index converters for tensor-product layouts
-// =============================================================================
-//
-//  md_index_2_list<N...> and list_2_md_index<N...> map between a flat offset
-//  and a multi-index over a tensor-product grid.  The template pack N... are
-//  the per-dimension extents (Nx, Ny, Nz, ...).  The flattening is ROW-MAJOR:
-//    flat = ((i0)·N1 + i1)·N2 + i2 ...
-//  These drive tensor-product Gauss quadrature (CellQuadrature) and Lagrange
-//  node numbering (Cell, LagrangeInterpolation, GaussLegendreWeights); a wrong
-//  convention silently permutes quadrature points and nodes.  The valid flat
-//  range is [0, ∏N − 1]; list_2_md_index returns a zero-filled tuple when out
-//  of range.
-//
-// =============================================================================
+/// \file
+/// Conversions between a flat offset and a multi-index on a tensor-product grid whose
+/// extents are the template pack `N...` (Nx, Ny, Nz, ...). `unflatten` numbers the grid
+/// with the first index fastest. Tensor-product Gauss rules and Lagrange cells use it to
+/// order their points and nodes, so a change of convention permutes both. `flatten` is
+/// its inverse.
 
 #include <algorithm>
 #include <iostream>
@@ -26,7 +17,18 @@ namespace fall_n::util {
 
 
 
-// Inverse of unflatten: the first index runs fastest (column-major).
+/// Flat offset of a multi-index on a grid with extents `N...`, first index fastest.
+///
+/// The numbering is column-major, the inverse of `unflatten`:
+/// unflatten<N...>(flatten<N...>(i₀, …, i_{d−1})) = (i₀, …, i_{d−1}).
+///
+/// flat = i₀ + N₀·(i₁ + N₁·(i₂ + … + N_{d−2}·i_{d−1}))
+///
+/// \tparam N   Extent of each dimension, first to last [-].
+/// \param  ijk One index per dimension, first to last. Each is converted to `std::size_t`.
+/// \return The flat offset, in [0, ∏N − 1] when every index is in range.
+/// \pre `sizeof...(N) == sizeof...(ijk)`. Checked at compile time by the requires clause.
+/// \pre 0 ≤ iₖ < Nₖ for every k. Assumed, not checked.
 template <std::size_t... N>
 static inline constexpr std::size_t flatten(auto... ijk)
 requires(sizeof...(N) == sizeof...(ijk))
@@ -45,7 +47,22 @@ requires(sizeof...(N) == sizeof...(ijk))
 }
 
 
-template <std::size_t... N> //<Nx, Ny, Nz ,...> 
+/// Multi-index of a flat offset on a grid with extents `N...`, first index fastest.
+///
+/// The numbering is column-major. Tensor-product Gauss rules and Lagrange cells use it to
+/// order their points and nodes. An offset outside the grid writes a message to
+/// `std::cerr` and yields the zero multi-index.
+///
+/// flat = i₀ + N₀·(i₁ + N₁·(i₂ + … + N_{d−2}·i_{d−1}))
+///
+/// \tparam N     Extent of each dimension, first to last [-].
+/// \param  index Flat offset to convert.
+/// \return The multi-index (i₀, …, i_{d−1}) with 0 ≤ iₖ < Nₖ, or all zeros when
+///         `index ≥ ∏N`.
+/// \pre `sizeof...(N) ≥ 1`. Assumed, not checked.
+/// \pre ∏N fits in an `int`, because the product is accumulated with
+///      `std::multiplies<int>`. Assumed, not checked.
+template <std::size_t... N> //<Nx, Ny, Nz ,...>
 static inline constexpr std::array<std::size_t, sizeof...(N)>
 unflatten(const std::size_t index) {
   
@@ -64,20 +81,20 @@ unflatten(const std::size_t index) {
     return IndexTuple{0};
   }
 
-  std::integral auto divisor = num_positions/int(array_limits.back()); // TODO: Check if this is integer division or
-                                                                       // use concepts
+  // Exact integer division, because the product of the extents is a multiple of each.
+  std::integral auto divisor = num_positions/int(array_limits.back());
   std::integral auto I = index;
 
   for (auto n = dim - 1; n > 0; --n) {
     md_index[n] =
-        I / divisor; // TODO: Check if this is integer division or use concepts
+        I / divisor; // Integer division.
     I %= divisor;
     divisor /= array_limits[n - 1];
   }
   md_index[0] = I;
 
   return md_index;
-}; // TODO:  IN CELL TOO (REMOVE BOTH AND MOVE TO UTILS)
+};
 
 
 }

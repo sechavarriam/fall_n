@@ -1,21 +1,21 @@
 #pragma once
-// =============================================================================
-//  Individual.hh  --  include/fall_n/optim
-//
-//  A candidate solution: its behavioural TRAITS (a real vector in the search
-//  space) plus the (maximised) fitness. "Traits" is Reynolds' cultural-
-//  algorithm vocabulary: the framework is agnostic to the population-space
-//  model underneath (EP, GA, ES, ...), so the solution vector is not a
-//  "genome" -- that name belongs to one particular instantiation.
-// =============================================================================
+/// \file
+/// `optim::Individual`, a candidate solution with its traits and its maximized fitness.
 
 #include <limits>
 #include <vector>
 
 namespace fall_n::optim {
 
+/// Candidate solution of an optimizer, its behavioral traits and its maximized fitness.
+///
+/// "Traits" is the cultural-algorithm vocabulary [Reynolds1994_CulturalAlgorithms]. The
+/// population model underneath may be evolutionary programming, a genetic algorithm, an
+/// evolution strategy or another one, so the solution vector is not called a genome,
+/// which is the term of one particular model.
 struct Individual {
-    std::vector<double> traits{};
+    std::vector<double> traits{};  ///< Position in the search space, one entry per trait.
+    /// Objective value at `traits`, higher is fitter. −∞ until the individual is evaluated.
     double fitness = -std::numeric_limits<double>::infinity();
 };
 

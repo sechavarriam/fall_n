@@ -1,29 +1,11 @@
 #pragma once
-// =============================================================================
-//  KnowledgeSource.hh  --  include/fall_n/optim
-//
-//  Belief-space knowledge sources. Each source distils the accepted elite into
-//  a bias and injects it back into a candidate's traits. Sources are
-//  duck-typed policies; the KnowledgeSource concept documents the contract.
-//
-//  The five sources follow the cultural-algorithm literature (Reynolds;
-//  Reynolds & Peng; the comprehensive survey of Maheri et al.), which is also
-//  the basis of a tuned-inerter-damper optimisation study
-//  (Lara-Valencia, Echavarria-Montana & Valencia-Gonzalez, 2024):
-//
-//    NormativeKnowledge   -- per-trait interval of the elite; resamples a
-//                            trait uniformly inside it.
-//    SituationalKnowledge -- best exemplar seen so far; nudges a trait toward
-//                            it with a Gaussian step.
-//    DomainKnowledge      -- fitness-weighted centroid of the elite (the
-//                            problem-side consensus); pulls a trait toward it.
-//    HistoryKnowledge     -- temporal trend of the per-generation best
-//                            exemplars; steps along the recent displacement
-//                            (useful on drifting / deceptive landscapes).
-//    TopographicKnowledge -- per-trait occupancy histogram of the elite;
-//                            resamples a trait inside the most-visited cell
-//                            (region-level exploitation).
-// =============================================================================
+/// \file
+/// Knowledge sources of the cultural-algorithm belief space and the `KnowledgeSource`
+/// concept. Each source distils the accepted elite into a bias and injects it into the
+/// traits of a candidate. The five sources (normative, situational, domain, history and
+/// topographic) follow the cultural-algorithm literature [Reynolds1994_CulturalAlgorithms]
+/// [ReynoldsPeng2004_KnowledgeSources] [Maheri2021_CulturalAlgorithmSurvey], which is also
+/// the basis of a tuned-inerter-damper study [LaraEchavarria2024_CA_TID].
 
 #include <fall_n/optim/Individual.hh>
 
@@ -38,8 +20,22 @@
 
 namespace fall_n::optim {
 
-/// Contract every knowledge source honours (checked with concrete types by the
-/// belief space and the unit tests).
+/// Knowledge source of a belief space, updated from the elite and applied to candidates.
+///
+/// A type models the concept when a mutable object `k` and a const object `ck` support
+/// these calls.
+/// - `k.update(elite, space)` returns void and distils a span of elite individuals, ranked
+///   by descending fitness, into the state of the source.
+/// - `ck.influence(t, rng, space)` returns void and biases the traits `t` in place.
+///
+/// `BeliefSpace` calls `update` once per generation and `influence` for each candidate
+/// that the belief space influences. `influence` is const, so applying knowledge never
+/// changes it. The unit tests check the five sources of this file against the concept.
+/// `BeliefSpace` does not constrain its pack with it.
+///
+/// \tparam K     Type to test.
+/// \tparam Space Search space type passed to both calls.
+/// \tparam Rng   Random engine type passed to `influence`.
 template <class K, class Space, class Rng>
 concept KnowledgeSource =
     requires(K k, const K ck, std::span<const Individual> elite, const Space& sp,
@@ -48,13 +44,23 @@ concept KnowledgeSource =
         { ck.influence(t, rng, sp) } -> std::same_as<void>;
     };
 
-// -----------------------------------------------------------------------------
+/// Normative knowledge, the interval that the elite spans on each trait.
+///
+/// `update` replaces the intervals with [min, max] of the elite on each trait. `influence`
+/// picks one trait at random and redraws it uniformly inside its interval. When the
+/// interval has no width (the elite agrees on that trait, or no elite member has it), the
+/// draw uses the box range of the trait instead.
 class NormativeKnowledge {
-    std::vector<double> lo_;
-    std::vector<double> hi_;
-    bool initialised_ = false;
+    std::vector<double> lo_;     ///< Smallest elite value of each trait.
+    std::vector<double> hi_;     ///< Largest elite value of each trait.
+    bool initialised_ = false;   ///< Whether the last `update` saw a non-empty elite.
 
 public:
+    /// Replaces the intervals with the range of the elite on each trait.
+    ///
+    /// \tparam Space Type that models `SearchSpace`.
+    /// \param  elite Accepted individuals. Their order does not matter here.
+    /// \param  space Search space, which gives the number of traits.
     template <class Space>
     void update(std::span<const Individual> elite, const Space& space) {
         const std::size_t dim = space.num_traits();
@@ -70,6 +76,16 @@ public:
         initialised_ = !elite.empty();
     }
 
+    /// Redraws one trait, picked at random, uniformly inside its elite interval.
+    ///
+    /// Does nothing before an `update` with a non-empty elite or for an empty trait vector.
+    ///
+    /// \tparam Rng   Uniform random bit generator.
+    /// \tparam Space Type that models `SearchSpace`.
+    /// \param  t     Traits of the candidate, modified in place.
+    /// \param  rng   Random engine.
+    /// \param  space Search space, whose bounds replace an interval without width.
+    /// \pre `t.size() ≤ space.num_traits()`. Assumed, not checked.
     template <class Rng, class Space>
     void influence(std::span<double> t, Rng& rng, const Space& space) const {
         if (!initialised_ || t.empty()) return;
@@ -83,13 +99,25 @@ public:
     }
 };
 
-// -----------------------------------------------------------------------------
+/// Situational knowledge, the fittest individual that any elite has held so far.
+///
+/// `update` keeps the exemplar across generations and replaces it only when an elite
+/// member is strictly fitter. `influence` picks one trait at random and moves it halfway
+/// toward the exemplar, plus a Gaussian step whose standard deviation is a quarter of the
+/// box width of that trait (1 when the width is not positive).
+///
+/// tᵢ ← tᵢ + ½(bᵢ − tᵢ) + N(0, σ²), σ = ¼(hiᵢ − loᵢ), with b the exemplar
 class SituationalKnowledge {
-    std::vector<double> best_;
+    std::vector<double> best_;   ///< Traits of the exemplar.
+    /// Fitness of the exemplar. −∞ until an elite member replaces it.
     double best_fitness_ = -std::numeric_limits<double>::infinity();
-    bool has_best_ = false;
+    bool has_best_ = false;      ///< Whether an exemplar exists.
 
 public:
+    /// Replaces the exemplar with the fittest elite member if that member is strictly fitter.
+    ///
+    /// \tparam Space Type that models `SearchSpace`. The space is not used.
+    /// \param  elite Accepted individuals. Their order does not matter here.
     template <class Space>
     void update(std::span<const Individual> elite, const Space& /*space*/) {
         for (const Individual& ind : elite) {
@@ -101,6 +129,17 @@ public:
         }
     }
 
+    /// Moves one trait, picked at random, halfway toward the exemplar plus a Gaussian step.
+    ///
+    /// Does nothing before an exemplar exists, for an empty trait vector, or when the
+    /// picked trait is beyond the exemplar's length.
+    ///
+    /// \tparam Rng   Uniform random bit generator.
+    /// \tparam Space Type that models `SearchSpace`.
+    /// \param  t     Traits of the candidate, modified in place. They may leave the box.
+    /// \param  rng   Random engine.
+    /// \param  space Search space that gives the width of each trait.
+    /// \pre `t.size() ≤ space.num_traits()`. Assumed, not checked.
     template <class Rng, class Space>
     void influence(std::span<double> t, Rng& rng, const Space& space) const {
         if (!has_best_ || t.empty()) return;
@@ -113,16 +152,28 @@ public:
     }
 };
 
-// -----------------------------------------------------------------------------
-//  Fitness-weighted consensus of the elite. Weights are the rank-shifted
-//  fitness (min-max normalised within the elite) so the source stays
-//  scale-free; a degenerate elite (all equal fitness) degrades to the plain
-//  centroid.
+/// Domain knowledge, the fitness-weighted centroid of the elite.
+///
+/// The weight of an elite member is its fitness normalized to [0, 1] within the elite,
+/// plus 0.1 so that the least fit member still counts. The weights do not change under a
+/// positive affine change of the fitness. When all members have the same fitness every
+/// weight is 1 and the centroid is the plain mean. `influence` picks one trait at random
+/// and moves it toward the centroid by a uniform random fraction of the distance.
+///
+/// wₖ = (fₖ − f_min)/(f_max − f_min) + 0.1,  cᵢ = Σₖ wₖ·xₖᵢ / Σₖ wₖ
+///
+/// tᵢ ← tᵢ + U(0, 1)·(cᵢ − tᵢ)
 class DomainKnowledge {
-    std::vector<double> centroid_;
-    bool initialised_ = false;
+    std::vector<double> centroid_;  ///< Weighted centroid c of the elite, one entry per trait.
+    bool initialised_ = false;      ///< Whether the last `update` saw a non-empty elite.
 
 public:
+    /// Replaces the centroid with the fitness-weighted centroid of the elite.
+    ///
+    /// \tparam Space Type that models `SearchSpace`.
+    /// \param  elite Accepted individuals. Their order does not matter here.
+    /// \param  space Search space, which gives the number of traits.
+    /// \pre The elite fitness values are finite. Assumed, not checked.
     template <class Space>
     void update(std::span<const Individual> elite, const Space& space) {
         const std::size_t dim = space.num_traits();
@@ -145,6 +196,15 @@ public:
         initialised_ = true;
     }
 
+    /// Moves one trait, picked at random, toward the centroid by a random fraction.
+    ///
+    /// Does nothing before an `update` with a non-empty elite, for an empty trait vector,
+    /// or when the picked trait is beyond the centroid's length.
+    ///
+    /// \tparam Rng   Uniform random bit generator.
+    /// \tparam Space Type that models `SearchSpace`. The space is not used.
+    /// \param  t     Traits of the candidate, modified in place.
+    /// \param  rng   Random engine.
     template <class Rng, class Space>
     void influence(std::span<double> t, Rng& rng, const Space& /*space*/) const {
         if (!initialised_ || t.empty()) return;
@@ -156,20 +216,41 @@ public:
     }
 };
 
-// -----------------------------------------------------------------------------
-//  Temporal trend of the per-generation best exemplar over a sliding window.
-//  The influence steps a trait along the average recent displacement, which
-//  helps track drifting optima and escape deceptive basins.
+/// History knowledge, the trend of the generation-best traits over a sliding window.
+///
+/// `update` appends the first elite member, the best of the generation, to a window of
+/// the most recent `window` generation bests and sets the trend to the mean displacement
+/// per generation between the first and the last entry of the window. `influence` picks
+/// one trait at random and steps it along the trend by a uniform random fraction. A trend
+/// exists only once the window holds two entries, so a window of 1 never influences. The
+/// source is meant for landscapes whose optimum drifts or that are deceptive.
+///
+/// dᵢ = (x_{last,i} − x_{first,i}) / (m − 1), with m the number of entries in the window
+///
+/// tᵢ ← tᵢ + U(0, 1)·dᵢ
 class HistoryKnowledge {
-    std::deque<std::vector<double>> recent_;
-    std::vector<double> trend_;
-    std::size_t window_ = 5;
-    bool has_trend_ = false;
+    std::deque<std::vector<double>> recent_;  ///< Recent generation-best traits, earliest first.
+    std::vector<double> trend_;               ///< Mean displacement d per generation of each trait.
+    std::size_t window_ = 5;                  ///< Number of generation bests kept [-].
+    bool has_trend_ = false;                  ///< Whether the window holds two or more entries.
 
 public:
+    /// History knowledge with a window of 5 generation bests.
     HistoryKnowledge() = default;
+    /// History knowledge with a given window.
+    ///
+    /// \param window Number of generation bests kept [-]. A value of 0 becomes 1.
     explicit HistoryKnowledge(std::size_t window) : window_(window ? window : 1) {}
 
+    /// Appends the generation best to the window and recomputes the trend.
+    ///
+    /// An empty elite leaves the state unchanged.
+    ///
+    /// \tparam Space Type that models `SearchSpace`.
+    /// \param  elite Accepted individuals, ranked by descending fitness.
+    /// \param  space Search space, which gives the number of traits.
+    /// \pre `elite` is ranked by descending fitness, so its first member is the generation
+    ///      best. Assumed, not checked.
     template <class Space>
     void update(std::span<const Individual> elite, const Space& space) {
         if (elite.empty()) return;
@@ -189,6 +270,15 @@ public:
         }
     }
 
+    /// Steps one trait, picked at random, along the trend by a random fraction.
+    ///
+    /// Does nothing before a trend exists, for an empty trait vector, or when the picked
+    /// trait is beyond the trend's length.
+    ///
+    /// \tparam Rng   Uniform random bit generator.
+    /// \tparam Space Type that models `SearchSpace`. The space is not used.
+    /// \param  t     Traits of the candidate, modified in place. They may leave the box.
+    /// \param  rng   Random engine.
     template <class Rng, class Space>
     void influence(std::span<double> t, Rng& rng, const Space& /*space*/) const {
         if (!has_trend_ || t.empty()) return;
@@ -200,19 +290,35 @@ public:
     }
 };
 
-// -----------------------------------------------------------------------------
-//  Per-trait occupancy histogram of the elite over the box. The influence
-//  resamples a trait uniformly inside its most-visited cell: exploitation of
-//  the promising region at marginal (per-dimension) level.
+/// Topographic knowledge, a rank-weighted histogram of the elite on each trait.
+///
+/// The box range of each trait is split into `bins` equal cells. `update` rebuilds the
+/// histograms from the elite. The member of rank r (0 for the fittest) of an elite of
+/// size k adds the weight (k − r)/k to the cell that holds each of its traits, after the
+/// trait is clamped into the box. `influence` picks one trait at random and redraws it
+/// uniformly inside the cell of largest weight, which exploits the promising region one
+/// trait at a time. Both calls skip a trait whose box range has no width.
+///
+/// w_r = (k − r)/k
 class TopographicKnowledge {
-    std::size_t bins_ = 10;
-    std::vector<std::vector<double>> counts_;   // [dim][bin]
-    bool initialised_ = false;
+    std::size_t bins_ = 10;                     ///< Number of cells per trait [-].
+    std::vector<std::vector<double>> counts_;   ///< Weight of each cell, indexed [trait][cell].
+    bool initialised_ = false;                  ///< Whether the last `update` saw an elite.
 
 public:
+    /// Topographic knowledge with 10 cells per trait.
     TopographicKnowledge() = default;
+    /// Topographic knowledge with a given number of cells per trait.
+    ///
+    /// \param bins Number of cells per trait [-]. A value of 0 becomes 1.
     explicit TopographicKnowledge(std::size_t bins) : bins_(bins ? bins : 1) {}
 
+    /// Rebuilds the rank-weighted histograms from the elite.
+    ///
+    /// \tparam Space Type that models `SearchSpace`.
+    /// \param  elite Accepted individuals, ranked by descending fitness.
+    /// \param  space Search space, which gives the bounds of the cells.
+    /// \pre `elite` is ranked by descending fitness. Assumed, not checked.
     template <class Space>
     void update(std::span<const Individual> elite, const Space& space) {
         const std::size_t dim = space.num_traits();
@@ -238,6 +344,17 @@ public:
         initialised_ = true;
     }
 
+    /// Redraws one trait, picked at random, uniformly inside its cell of largest weight.
+    ///
+    /// A tie goes to the lowest cell. Does nothing before an `update` with a non-empty
+    /// elite, for an empty trait vector, when the picked trait is beyond the histograms,
+    /// or when its box range has no width.
+    ///
+    /// \tparam Rng   Uniform random bit generator.
+    /// \tparam Space Type that models `SearchSpace`.
+    /// \param  t     Traits of the candidate, modified in place.
+    /// \param  rng   Random engine.
+    /// \param  space Search space, which gives the bounds of the cells.
     template <class Rng, class Space>
     void influence(std::span<double> t, Rng& rng, const Space& space) const {
         if (!initialised_ || t.empty()) return;
