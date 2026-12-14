@@ -34,6 +34,17 @@ compiled again only when a file of its include closure changed (--recheck change
 when it had errors, with one last pass over the other changed units once nothing new is
 found (--recheck errors, cheaper when a shared header is touched).
 
+--fast is --recheck errors --first cover --pch src/fall_n_common_pch.hh:
+  --first cover  pass 1 compiles only a few units whose include closures hold every touched
+                 file (a greedy cover); the other units wait for the final pass, which
+                 compiles every unit not yet compiled against the last tree, as before.
+  --pch HEADER   each unit is compiled with -include HEADER through a GCC precompiled
+                 header built once per set of flags and cached under <build>/naming-pch
+                 (the build uses the same header as its PCH). A set of flags whose PCH does
+                 not build compiles without one; a batch that touches HEADER turns it off.
+Neither changes what the loop decides: the last pass still compiles every selected unit
+against the final tree.
+
 Every pass starts from the pristine tree, so the tree at the end is exactly what
 apply.py --positions positions.csv makes of the parent: positions are counted in the
 pristine files (path, line, column in characters) and the batch stays reproducible.
@@ -55,6 +66,7 @@ Usage
          [--tu-filter RE ...] [--tu-exclude RE ...] [--max-tus N] [--db-source-root DIR]
          [--compiler PATH] [--extra-flag=-DX ...] [--keep-warnings] [--timeout S]
          [--positions seed.csv] [--trust-suggestions] [--list-tus] [--requires-warn]
+         [--fast] [--first all|cover] [--pch HEADER]
   py -3.12 tools/naming/loop.py --restore --root TREE --run-dir DIR
 Start from a clean tree (the parent of the batch): the loop rewrites it in place and leaves
 it in the state of the last pass. --list-tus applies once, prints the units that pass 1
@@ -1039,6 +1051,13 @@ def main(argv=None) -> int:
     ap.add_argument("--recheck", choices=("changed", "errors"), default="changed",
                     help="after pass 1 compile every unit whose files changed (changed), or "
                          "only units with errors and one final check of the rest (errors)")
+    ap.add_argument("--first", choices=("all", "cover"), default="all",
+                    help="with --recheck errors: pass 1 compiles every unit (all) or a cover "
+                         "of the touched files (cover); the last pass compiles the rest")
+    ap.add_argument("--pch", help="header compiled as a GCC PCH per set of flags and "
+                                  "force-included in every unit (relative to --root)")
+    ap.add_argument("--fast", action="store_true",
+                    help="--recheck errors --first cover --pch src/fall_n_common_pch.hh")
     ap.add_argument("--tu-filter", action="append", default=[],
                     help="keep units whose relative path matches (re.search)")
     ap.add_argument("--tu-exclude", action="append", default=[])
@@ -1060,6 +1079,11 @@ def main(argv=None) -> int:
                     help="put back the pristine files saved in the run directory")
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
+    if args.fast:
+        args.recheck, args.first = "errors", "cover"
+        args.pch = args.pch or "src/fall_n_common_pch.hh"
+    if args.first == "cover" and args.recheck != "errors":
+        ap.error("--first cover needs --recheck errors (the last pass compiles the rest)")
 
     root = pathlib.Path(args.root).resolve()
     if args.restore:
@@ -1117,6 +1141,90 @@ def main(argv=None) -> int:
         return 2
 
 
+def cover_units(units, graph, touched) -> list:
+    """A few units whose include closures together hold every touched file (greedy set
+    cover, deterministic: ties go to the unit with the smaller closure, then by path)."""
+    remaining, chosen = set(touched), []
+    pool = sorted(units, key=lambda t: t.rel)
+    hold = {t.rel: graph.closure(t) & remaining for t in pool}
+    while remaining:
+        best = max(pool, key=lambda t: (len(hold[t.rel] & remaining),
+                                        -len(graph.closure(t))))
+        gain = hold[best.rel] & remaining
+        if not gain:
+            break                                  # files that no unit includes
+        chosen.append(best)
+        remaining -= gain
+    return chosen
+
+
+class Pch:
+    """GCC precompiled headers of one header, one per set of compile flags, cached across
+    runs under `cache` (key: compiler, flags, working directory and the header's text)."""
+
+    def __init__(self, header: pathlib.Path, cache: pathlib.Path):
+        self.header, self.cache = header, cache
+        self.text = header.read_bytes()
+        self.built = self.reused = self.failed = 0
+
+    @staticmethod
+    def flags(t: TU, cmd: list[str]) -> list[str]:
+        src = os.path.normcase(os.path.normpath(os.path.join(t.directory, t.file)))
+        return [a for a in cmd if a != "-fsyntax-only" and
+                os.path.normcase(os.path.normpath(os.path.join(t.directory, a))) != src]
+
+    def key(self, t: TU, cmd: list[str]) -> str:
+        h = hashlib.sha1()
+        for part in [t.directory, *self.flags(t, cmd)]:
+            h.update(part.encode() + b"\0")
+        h.update(self.text)
+        return h.hexdigest()[:16]
+
+    def prepare(self, jobs, command, env, priority, workers) -> dict:
+        """Builds the missing PCHs of the units in `jobs`; returns unit -> extra flags."""
+        by_key = {}
+        for t, _ in jobs:
+            by_key.setdefault(self.key(t, command(t)), t)
+        todo = []
+        for k, t in by_key.items():
+            d = self.cache / k
+            if (d / "pch.hh.gch").exists():
+                self.reused += 1
+            elif (d / "failed").exists():
+                self.failed += 1
+            else:
+                todo.append((k, t))
+
+        def build(item):
+            k, t = item
+            d = self.cache / k
+            d.mkdir(parents=True, exist_ok=True)
+            (d / "pch.hh").write_text(f'#include "{self.header.as_posix()}"\n',
+                                      encoding="utf-8", newline="\n")
+            args = self.flags(t, command(t)) + ["-x", "c++-header", str(d / "pch.hh"),
+                                                "-o", str(d / "pch.hh.gch.tmp")]
+            rc, out = run_compiler(args, t.directory, env, priority, 0)
+            if rc == 0 and (d / "pch.hh.gch.tmp").exists():
+                os.replace(d / "pch.hh.gch.tmp", d / "pch.hh.gch")
+                return True
+            (d / "failed").write_text(out, encoding="utf-8", newline="\n")
+            return False
+
+        if todo:
+            with concurrent.futures.ThreadPoolExecutor(max(1, workers)) as pool:
+                for ok in pool.map(build, todo):
+                    if ok:
+                        self.built += 1
+                    else:
+                        self.failed += 1
+        extra = {}
+        for t, _ in jobs:
+            d = self.cache / self.key(t, command(t))
+            if (d / "pch.hh.gch").exists():
+                extra[t.rel] = ["-include", str(d / "pch.hh")]
+        return extra
+
+
 def select_units(args, tus, graph, touched_all):
     if args.select == "all":
         selected = list(tus)
@@ -1144,6 +1252,14 @@ def run_passes(args, root, table, run_dir, log, t0, rels, pristine, tus, graph, 
     stale: list = []
     pending: dict = {}
     verify = False          # --recheck errors: the next pass compiles every stale unit
+    pch, pch_rel = None, None
+    if args.pch:
+        header = (root / args.pch).resolve()
+        if header.exists():
+            pch_rel = header.relative_to(root.resolve()).as_posix()
+            pch = Pch(header, pathlib.Path(args.build).resolve() / "naming-pch")
+        else:
+            log(f"pch: {args.pch} not found under the root; compiling without it", show=True)
     done, failed, passes = False, False, 0
     for n in range(1, args.max_passes + 1):
         passes = n
@@ -1194,6 +1310,9 @@ def run_passes(args, root, table, run_dir, log, t0, rels, pristine, tus, graph, 
         if args.recheck == "errors" and n > 1 and not verify:
             jobs = [(t, fp) for t, fp in stale if t.rel in produced
                     or (t.rel in results and results[t.rel][1] != 0)]
+        elif args.recheck == "errors" and n == 1 and args.first == "cover":
+            keep = {t.rel for t in cover_units(selected, graph, touched_all)}
+            jobs = [(t, fp) for t, fp in stale if t.rel in keep]
         else:
             jobs = stale
         log(f"  touched files {len(touched)}; units selected {len(selected)}, "
@@ -1204,12 +1323,22 @@ def run_passes(args, root, table, run_dir, log, t0, rels, pristine, tus, graph, 
             compiler = args.compiler or jobs[0][0].args[0]
             env = compile_env(compiler, tmp)
 
+            def command(t):
+                return syntax_command(t, args.compiler, args.keep_warnings, args.extra_flag)
+
+            pch_extra = {}
+            if pch is not None and pch_rel not in touched_all:
+                pch_extra = pch.prepare(jobs, command, env, args.priority, args.jobs)
+                log(f"  pch: {len(pch_extra)} of {len(jobs)} units; flag sets built "
+                    f"{pch.built}, reused {pch.reused}, failed {pch.failed}", show=True)
+            elif pch is not None:
+                log(f"  pch: off, the batch touches {pch_rel}", show=True)
+
             def work(job):
                 t, _ = job
                 start = time.time()
-                rc_, out_ = run_compiler(
-                    syntax_command(t, args.compiler, args.keep_warnings, args.extra_flag),
-                    t.directory, env, args.priority, args.timeout)
+                rc_, out_ = run_compiler(command(t) + pch_extra.get(t.rel, []),
+                                         t.directory, env, args.priority, args.timeout)
                 return rc_, out_, time.time() - start
 
             ddir = pdir / "diagnostics"

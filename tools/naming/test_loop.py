@@ -444,6 +444,46 @@ def test_end_to_end():
               "seeded run gives the same tree")
 
 
+def test_end_to_end_fast():
+    """--fast (cover first pass, cached PCH, recheck errors) ends with the same tree and the
+    same positions as the default mode, and still compiles every unit at the end."""
+    gxx = find_gxx()
+    if not gxx:
+        print("  skipped: no g++")
+        return
+    more = {"more.cpp": '#include "shapes.hh"\nint more_alpha(const Alpha& a) '
+                        '{ return prepare_any(a); }\n',
+            "pch.hh": "#pragma once\n#include <memory>\n#include <vector>\n"}
+    trees, logs, positions = {}, {}, {}
+    for mode in ("default", "fast"):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            build = make_tree(root, gxx, units={"more.cpp": more["more.cpp"]})
+            (root / "src/pch.hh").write_text(more["pch.hh"], encoding="utf-8", newline="\n")
+            argv = ["--root", str(root), "--build", str(build), "--batch", "B"]
+            if mode == "fast":
+                argv += ["--fast", "--pch", "src/pch.hh"]
+            rc, out = run_loop(argv)
+            check(rc == 0, f"{mode}: loop status {rc}\n{out}")
+            trees[mode] = {rel: (root / rel).read_bytes()
+                           for rel in ("src/shapes.hh", "src/use.cpp", "src/more.cpp")}
+            run_dir = build / "naming-loop" / "B"
+            logs[mode] = (run_dir / "loop.log").read_text(encoding="utf-8")
+            rows = (run_dir / "positions.csv").read_text(encoding="utf-8").splitlines()
+            positions[mode] = [",".join(r.split(",")[:5]) for r in rows]
+            if mode == "fast":
+                gch = list((build / "naming-pch").rglob("pch.hh.gch"))
+                check(len(gch) == 1, f"one cached PCH: {gch}")
+    check(trees["default"] == trees["fast"], "same tree in both modes")
+    check(positions["default"] == positions["fast"], "same positions in both modes")
+    fast = logs["fast"]
+    check("units selected 2, compiled 1" in fast, f"pass 1 compiles the cover only\n{fast}")
+    check("pch: 1 of 1 units; flag sets built 1" in fast, f"PCH built and used\n{fast}")
+    unit_lines = [ln for ln in fast.splitlines() if "units selected" in ln]
+    check("deferred 1" in unit_lines[0] and "deferred" not in unit_lines[-1],
+          f"the cover defers a unit and the last pass leaves none unchecked\n{fast}")
+
+
 def test_end_to_end_conflict():
     """A template instantiated for an owner in one unit and for an unrelated class in
     another: the site is renamed for the owner, then reported (not reverted) when the other
@@ -472,7 +512,7 @@ def test_end_to_end_conflict():
 TESTS = [test_messages, test_class_names, test_renamed_owner, test_parse_context_and_chain,
          test_locate,
          test_position_map, test_split_windows, test_classifier, test_end_to_end,
-         test_end_to_end_conflict]
+         test_end_to_end_fast, test_end_to_end_conflict]
 
 
 def main():
