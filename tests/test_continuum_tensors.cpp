@@ -348,7 +348,7 @@ TEST_CASE("subscript Cauchy stress transformation") {
     auto F = fall_n::math::Tensor2<3>::identity();
     F(0,0) = 1.2; F(0,1) = 0.15; F(1,1) = 0.9; F(2,2) = 1.1;
 
-    auto sigma = fall_n::math::cauchy_from_2pk(S, F);
+    auto sigma = fall_n::math::push_forward(S, F);
 
     // Verify Cauchy symmetry through [i,j]
     bool sym_ok = true;
@@ -825,26 +825,10 @@ TEST_CASE("Cauchy and second Piola-Kirchhoff round trip") {
 
     fall_n::math::SymmetricTensor2<3> sigma(100.0, 50.0, 80.0, 5.0, 3.0, 7.0);
 
-    auto S = fall_n::math::second_pk_from_cauchy(sigma, F);
-    auto sigma_back = fall_n::math::cauchy_from_2pk(S, F);
+    auto S = fall_n::math::pull_back(sigma, F);
+    auto sigma_back = fall_n::math::push_forward(S, F);
 
     CHECK(sigma.approx_equal(sigma_back, 1e-8));
-}
-
-TEST_CASE("Kirchhoff relations") {
-    auto F = fall_n::math::Tensor2<3>::identity();
-    F(0,0) = 1.3;
-    double J = F.determinant();
-
-    fall_n::math::SymmetricTensor2<3> sigma(100.0, 200.0, 150.0, 0.0, 0.0, 0.0);
-
-    auto tau = fall_n::math::kirchhoff_from_cauchy(sigma, F);
-    // τ = J σ
-    auto tau_expected = sigma * J;
-    CHECK(tau.approx_equal(tau_expected, 1e-10));
-
-    auto sigma_back = fall_n::math::cauchy_from_kirchhoff(tau, F);
-    CHECK(sigma.approx_equal(sigma_back, 1e-10));
 }
 
 TEST_CASE("first Piola-Kirchhoff stress") {
@@ -853,13 +837,13 @@ TEST_CASE("first Piola-Kirchhoff stress") {
 
     fall_n::math::SymmetricTensor2<3> S(100.0, 200.0, 150.0, 10.0, 20.0, 30.0);
 
-    auto P = fall_n::math::first_pk_from_2pk(S, F);
+    auto P = fall_n::math::first_piola_from_second(S, F);
     // P = F · S
     auto P_expected = fall_n::math::Tensor2<3>{(F.matrix() * S.matrix()).eval()};
     CHECK(P.approx_equal(P_expected, 1e-10));
 
     // Roundtrip: P → S
-    auto S_back = fall_n::math::second_pk_from_first(P, F);
+    auto S_back = fall_n::math::second_piola_from_first(P, F);
     CHECK(S.approx_equal(S_back, 1e-8));
 }
 

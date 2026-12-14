@@ -181,11 +181,11 @@ TEST_CASE("hyperelastic relations through the direct spatial interface") {
     auto E = fall_n::math::green_lagrange(F);
 
     auto S_svk = svk_model.second_piola_kirchhoff(E);
-    auto sigma_svk = fall_n::math::cauchy_from_2pk(S_svk, F);
+    auto sigma_svk = fall_n::math::push_forward(S_svk, F);
     auto c_svk = fall_n::math::push_forward_tangent(svk_model.material_tangent(E), F);
 
     auto S_nh = nh_model.second_piola_kirchhoff(E);
-    auto sigma_nh = fall_n::math::cauchy_from_2pk(S_nh, F);
+    auto sigma_nh = fall_n::math::push_forward(S_nh, F);
     auto c_nh = fall_n::math::push_forward_tangent(nh_model.material_tangent(E), F);
 
     auto svk_spatial = svk.compute_response(kin);
@@ -244,7 +244,7 @@ TEST_CASE("erased material spatial overload") {
     auto kin = make_constitutive_kinematics<UpdatedLagrangian>(gp);
     auto E = fall_n::math::green_lagrange(F);
 
-    auto sigma_ref = fall_n::math::cauchy_from_2pk(nh_model.second_piola_kirchhoff(E), F);
+    auto sigma_ref = fall_n::math::push_forward(nh_model.second_piola_kirchhoff(E), F);
     auto c_ref = fall_n::math::push_forward_tangent(nh_model.material_tangent(E), F);
     auto sigma_mat = mat.compute_response(kin);
 

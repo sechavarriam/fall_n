@@ -6,9 +6,6 @@
 
 namespace fall_n::gauss::detail {
 
-template <std::size_t>
-inline constexpr bool unsupported_gauss_lobatto_order = false;
-
 template<std::size_t n> requires (n > 0)
 static consteval std::array<double, n> lobatto_points() {
     // A Lobatto rule needs both end points, so n >= 2. For n = 1 the table returns the
@@ -54,7 +51,7 @@ static consteval std::array<double, n> lobatto_points() {
                                      0.47792494981044449566118, 0.73877386510550507500311,
                                      0.91953390816645881382893, 1.00000000000000000000000};
     } else {
-        static_assert(unsupported_gauss_lobatto_order<n>,
+        static_assert(false,
                       "Gauss-Lobatto nodes are implemented only for orders 1 through 10.");
     }
 }

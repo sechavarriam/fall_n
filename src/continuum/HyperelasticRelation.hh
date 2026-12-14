@@ -162,7 +162,7 @@ public:
         if (kin.conjugate_stress_measure == StressMeasureKind::second_piola_kirchhoff) {
             return tensor_to_stress<dim>(S);
         }
-        auto sigma = fall_n::math::cauchy_from_2pk(S, kin.F);
+        auto sigma = fall_n::math::push_forward(S, kin.F);
         return tensor_to_stress<dim>(sigma);
     }
 

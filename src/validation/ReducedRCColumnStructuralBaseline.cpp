@@ -1603,7 +1603,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
                 result.hysteresis_records.back().base_shear,
                 controlling != step_section_records.end() ? controlling->moment_y : 0.0,
                 controlling != step_section_records.end() ? controlling->curvature_y : 0.0,
-                gauss::beam_axis_quadrature_family_name<QuadratureFamily>(),
+                fall_n::util::to_string(QuadratureFamily),
                 control_path.is_preload_completion_runtime_step(runtime_step)
                     ? "preload_equilibrated"
                     : "lateral_branch");
@@ -1815,7 +1815,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
             result.completed_successfully ? "COMPLETED" : "ABORTED",
             result.hysteresis_records.size(),
             N,
-            gauss::beam_axis_quadrature_family_name<QuadratureFamily>(),
+            fall_n::util::to_string(QuadratureFamily),
             control_path.has_preload_stage() ? "enabled" : "disabled",
             to_string(spec.continuation_kind));
     }

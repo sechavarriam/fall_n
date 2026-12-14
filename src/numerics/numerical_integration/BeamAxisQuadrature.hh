@@ -88,12 +88,6 @@ struct BeamAxisQuadratureTraits {
     }();
 };
 
-template <BeamAxisQuadratureFamily Family>
-[[nodiscard]] constexpr std::string_view beam_axis_quadrature_family_name() noexcept
-{
-    return fall_n::util::to_string(Family);
-}
-
 }  // namespace fall_n::gauss
 
 #endif // FALL_N_BEAM_AXIS_QUADRATURE_HH

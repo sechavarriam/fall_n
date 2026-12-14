@@ -6,9 +6,6 @@
 
 namespace fall_n::gauss::detail {
 
-template <std::size_t>
-inline constexpr bool unsupported_gauss_lobatto_weight_order = false;
-
 template<std::size_t n> requires (n > 0)
 static consteval std::array<double, n> lobatto_weights() {
     if constexpr (n == 1) {
@@ -52,7 +49,7 @@ static consteval std::array<double, n> lobatto_weights() {
                                      0.292042683679683757875582, 0.224889342063126452119457,
                                      0.133305990851070111126227, 0.022222222222222222222222};
     } else {
-        static_assert(unsupported_gauss_lobatto_weight_order<n>,
+        static_assert(false,
                       "Gauss-Lobatto weights are implemented only for orders 1 through 10.");
     }
 }

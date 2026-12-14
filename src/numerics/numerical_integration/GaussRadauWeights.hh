@@ -8,9 +8,6 @@
 
 namespace fall_n::gauss::detail {
 
-template <std::size_t>
-inline constexpr bool unsupported_gauss_radau_weight_order = false;
-
 template<std::size_t n> requires (n > 0)
 static consteval std::array<double, n> radau_left_weights() {
     if constexpr (n == 1) {
@@ -54,7 +51,7 @@ static consteval std::array<double, n> radau_left_weights() {
                                      0.290610164832918311146863, 0.239193431714379713376572,
                                      0.164376012736921475701682, 0.073617005486758498931051};
     } else {
-        static_assert(unsupported_gauss_radau_weight_order<n>,
+        static_assert(false,
                       "Gauss-Radau weights are implemented only for orders 1 through 10.");
     }
 }

@@ -15,9 +15,6 @@ enum class Endpoint {
 
 namespace fall_n::gauss::detail {
 
-template <std::size_t>
-inline constexpr bool unsupported_gauss_radau_order = false;
-
 template<std::size_t n> requires (n > 0)
 static consteval std::array<double, n> radau_left_points() {
     // The classical one-point Radau rule sits at the end point and is exact to degree 0.
@@ -63,7 +60,7 @@ static consteval std::array<double, n> radau_left_points() {
                                      0.38066484014472436588076, 0.64776668767400943627365,
                                      0.85122522058160791072816, 0.97117518070224690273434};
     } else {
-        static_assert(unsupported_gauss_radau_order<n>,
+        static_assert(false,
                       "Gauss-Radau nodes are implemented only for orders 1 through 10.");
     }
 }

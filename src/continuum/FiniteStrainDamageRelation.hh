@@ -138,7 +138,7 @@ public:
             return tensor_to_stress<dim>(S_eff);
         }
 
-        return tensor_to_stress<dim>(fall_n::math::cauchy_from_2pk(S_eff, kin.F));
+        return tensor_to_stress<dim>(fall_n::math::push_forward(S_eff, kin.F));
     }
 
     [[nodiscard]] TangentT tangent(

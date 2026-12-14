@@ -165,7 +165,7 @@ TEST_CASE("spatial path returns the degraded Cauchy stress and tangent") {
 
     const double g = relation.damage_evolution().degradation(alpha.damage);
     const auto S0 = relation.model().second_piola_kirchhoff(kin_ul.green_lagrange_strain);
-    const auto sigma_expected = fall_n::math::cauchy_from_2pk(S0 * g, kin_ul.F);
+    const auto sigma_expected = fall_n::math::push_forward(S0 * g, kin_ul.F);
     const auto sigma_actual = relation.compute_response(kin_ul, alpha);
     const auto sigma_expected_voigt = tensor_to_stress<3>(sigma_expected);
 
