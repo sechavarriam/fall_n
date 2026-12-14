@@ -29,12 +29,12 @@
 // ============================================================================
 
 TEST_CASE("rectangular section area") {
-    section::RectangularSection rect(0.3, 0.5); // 30cm × 50cm
+    fall_n::geom::RectangularSection rect(0.3, 0.5); // 30cm × 50cm
     CHECK_WITHIN(rect.area(), 0.15, 1e-12);
 }
 
 TEST_CASE("rectangular section second moments") {
-    section::RectangularSection rect(0.3, 0.5);
+    fall_n::geom::RectangularSection rect(0.3, 0.5);
     // I_y = bh³/12 = 0.3·0.5³/12 = 0.3·0.125/12 = 0.003125
     CHECK_WITHIN(rect.moment_y(), 0.3 * 0.125 / 12.0, 1e-12);
     // I_z = hb³/12 = 0.5·0.3³/12 = 0.5·0.027/12 = 0.001125
@@ -42,7 +42,7 @@ TEST_CASE("rectangular section second moments") {
 }
 
 TEST_CASE("rectangular section shear factors") {
-    section::RectangularSection rect(0.3, 0.5);
+    fall_n::geom::RectangularSection rect(0.3, 0.5);
     CHECK_WITHIN(rect.shear_factor_y(), 5.0 / 6.0, 1e-12);
     CHECK_WITHIN(rect.shear_factor_z(), 5.0 / 6.0, 1e-12);
 }
@@ -54,18 +54,18 @@ TEST_CASE("rectangular torsion constant follows St-Venant") {
     CHECK_WITHIN(fall_n::rectangular_torsion_constant(1.0, 2.0) / 2.0, 0.2287, 5e-4);
 
     // The free function and the section class use one formula.
-    section::RectangularSection rect(0.3, 0.5);
+    fall_n::geom::RectangularSection rect(0.3, 0.5);
     CHECK(fall_n::rectangular_torsion_constant(0.3, 0.5) == rect.torsion_J());
     CHECK(fall_n::rectangular_torsion_constant(0.5, 0.3) == rect.torsion_J());
 }
 
 TEST_CASE("circular section area") {
-    section::CircularSection circ(0.1); // r = 10cm
+    fall_n::geom::CircularSection circ(0.1); // r = 10cm
     CHECK_WITHIN(circ.area(), std::numbers::pi * 0.01, 1e-12);
 }
 
 TEST_CASE("circular section second moments are equal") {
-    section::CircularSection circ(0.15);
+    fall_n::geom::CircularSection circ(0.15);
     // I_y == I_z for a circle
     CHECK_WITHIN(circ.moment_y(), circ.moment_z(), 1e-15);
     // I = π·r⁴/4
@@ -74,13 +74,13 @@ TEST_CASE("circular section second moments are equal") {
 }
 
 TEST_CASE("circular section torsion constant") {
-    section::CircularSection circ(0.1);
+    fall_n::geom::CircularSection circ(0.1);
     // J = π·r⁴/2 = 2·I
     CHECK_WITHIN(circ.torsion_J(), 2.0 * circ.moment_y(), 1e-15);
 }
 
 TEST_CASE("generic section stores its properties") {
-    section::GenericSection gen(0.05, 1e-4, 2e-4, 3e-4, 0.8, 0.7);
+    fall_n::geom::GenericSection gen(0.05, 1e-4, 2e-4, 3e-4, 0.8, 0.7);
     CHECK_WITHIN(gen.area(), 0.05, 1e-15);
     CHECK_WITHIN(gen.moment_y(), 1e-4, 1e-15);
     CHECK_WITHIN(gen.moment_z(), 2e-4, 1e-15);
@@ -90,9 +90,9 @@ TEST_CASE("generic section stores its properties") {
 }
 
 TEST_CASE("section shapes satisfy the concept") {
-    CHECK((section::SectionGeometryLike<section::RectangularSection>));
-    CHECK((section::SectionGeometryLike<section::CircularSection>));
-    CHECK((section::SectionGeometryLike<section::GenericSection>));
+    CHECK((fall_n::geom::SectionGeometryLike<fall_n::geom::RectangularSection>));
+    CHECK((fall_n::geom::SectionGeometryLike<fall_n::geom::CircularSection>));
+    CHECK((fall_n::geom::SectionGeometryLike<fall_n::geom::GenericSection>));
 }
 
 // ============================================================================
@@ -124,7 +124,7 @@ TEST_CASE("material section binds an integration point") {
 
     SectionConstitutiveSite<TimoshenkoBeamConstitutiveSpace3D> ms(std::move(mat));
 
-    IntegrationPoint<3> gp;
+    fall_n::geom::IntegrationPoint<3> gp;
     std::array<double, 3> coord{0.5, 0.0, 0.0};
     gp.set_coord(coord);
 

@@ -309,14 +309,14 @@ to_string(ReducedRCColumnContinuumTopCapMode mode) noexcept
 }
 
 [[nodiscard]] constexpr const char*
-to_string(HexOrder order) noexcept
+to_string(mesh::HexOrder order) noexcept
 {
     switch (order) {
-        case HexOrder::Linear:
+        case mesh::HexOrder::Linear:
             return "Hex8";
-        case HexOrder::Serendipity:
+        case mesh::HexOrder::Serendipity:
             return "Hex20";
-        case HexOrder::Quadratic:
+        case mesh::HexOrder::Quadratic:
             return "Hex27";
     }
     return "UnknownHexOrder";
@@ -349,15 +349,15 @@ struct ReducedRCColumnContinuumRunSpec {
         ReducedRCColumnContinuumHostConcreteZoningMode::uniform_reference};
     ReducedRCColumnContinuumTransverseMeshMode transverse_mesh_mode{
         ReducedRCColumnContinuumTransverseMeshMode::uniform};
-    HexOrder hex_order{HexOrder::Linear};
+    mesh::HexOrder hex_order{mesh::HexOrder::Linear};
     int nx{2};
     int ny{2};
     int nz{8};
     int transverse_cover_subdivisions_x_each_side{1};
     int transverse_cover_subdivisions_y_each_side{1};
     double longitudinal_bias_power{1.0};
-    fall_n::LongitudinalBiasLocation longitudinal_bias_location{
-        fall_n::LongitudinalBiasLocation::FixedEnd};
+    mesh::LongitudinalBiasLocation longitudinal_bias_location{
+        mesh::LongitudinalBiasLocation::FixedEnd};
     double concrete_fracture_energy_nmm{0.06};
     double concrete_reference_length_mm{100.0};
     double concrete_tension_stiffness_ratio{0.10};

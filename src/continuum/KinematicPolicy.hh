@@ -57,9 +57,13 @@
 #include "ContinuumSemantics.hh"
 #include "FormulationScopeAudit.hh"
 
+namespace fall_n::mesh {
+
 // Forward-declare ElementGeometry (used only through pointer/reference).
 template <std::size_t dim>
 class ElementGeometry;
+
+}  // namespace fall_n::mesh
 
 namespace continuum {
 
@@ -126,7 +130,7 @@ namespace detail {
 template <std::size_t dim>
 inline Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>
 physical_gradients(
-    ElementGeometry<dim>* geo,
+    fall_n::mesh::ElementGeometry<dim>* geo,
     std::size_t num_nodes,
     const std::array<double, dim>& Xi)
 {
@@ -227,7 +231,7 @@ struct SmallStrain {
     // ── Build B from ElementGeometry (delegates to gradient-based version) ──
     template <std::size_t dim>
     static auto compute_B(
-        ElementGeometry<dim>* geo,
+        fall_n::mesh::ElementGeometry<dim>* geo,
         std::size_t num_nodes,
         std::size_t ndof,
         const std::array<double, dim>& Xi)
@@ -255,7 +259,7 @@ struct SmallStrain {
     // ── Evaluate kinematics at a Gauss point (ElementGeometry variant) ──────
     template <std::size_t dim>
     static GPKinematics<dim> evaluate(
-        ElementGeometry<dim>* geo,
+        fall_n::mesh::ElementGeometry<dim>* geo,
         std::size_t num_nodes,
         std::size_t ndof,
         const std::array<double, dim>& Xi,
@@ -348,7 +352,7 @@ struct TotalLagrangian {
     // ── Deformation gradient from ElementGeometry ───────────────────────────
     template <std::size_t dim>
     static fall_n::math::Tensor2<dim> compute_deformation_gradient(
-        ElementGeometry<dim>* geo,
+        fall_n::mesh::ElementGeometry<dim>* geo,
         std::size_t num_nodes,
         const std::array<double, dim>& Xi,
         const Eigen::VectorXd& u_e)
@@ -361,7 +365,7 @@ struct TotalLagrangian {
     // model setup paths still need a displacement-independent B on Omega_0.
     template <std::size_t dim>
     static auto compute_B(
-        ElementGeometry<dim>* geo,
+        fall_n::mesh::ElementGeometry<dim>* geo,
         std::size_t num_nodes,
         std::size_t ndof,
         const std::array<double, dim>& Xi)
@@ -436,7 +440,7 @@ struct TotalLagrangian {
     // ── Nonlinear B matrix from ElementGeometry ─────────────────────────────
     template <std::size_t dim>
     static auto compute_B_NL(
-        ElementGeometry<dim>* geo,
+        fall_n::mesh::ElementGeometry<dim>* geo,
         std::size_t num_nodes,
         std::size_t ndof,
         const std::array<double, dim>& Xi,
@@ -466,7 +470,7 @@ struct TotalLagrangian {
     // ── Evaluate kinematics at a Gauss point (ElementGeometry variant) ──────
     template <std::size_t dim>
     static GPKinematics<dim> evaluate(
-        ElementGeometry<dim>* geo,
+        fall_n::mesh::ElementGeometry<dim>* geo,
         std::size_t num_nodes,
         std::size_t ndof,
         const std::array<double, dim>& Xi,
@@ -511,7 +515,7 @@ struct TotalLagrangian {
     // ── Geometric stiffness from ElementGeometry ────────────────────────────
     template <std::size_t dim>
     static Eigen::MatrixXd compute_geometric_stiffness(
-        ElementGeometry<dim>* geo,
+        fall_n::mesh::ElementGeometry<dim>* geo,
         std::size_t num_nodes,
         std::size_t ndof,
         const std::array<double, dim>& Xi,
@@ -657,7 +661,7 @@ struct UpdatedLagrangian {
     //
     template <std::size_t dim>
     static Eigen::MatrixXd compute_geometric_stiffness(
-        ElementGeometry<dim>* geo,
+        fall_n::mesh::ElementGeometry<dim>* geo,
         std::size_t num_nodes,
         std::size_t ndof,
         const std::array<double, dim>& Xi,
@@ -671,7 +675,7 @@ struct UpdatedLagrangian {
     // spatial gradients; setup occurs before a displacement state exists.
     template <std::size_t dim>
     static auto compute_B(
-        ElementGeometry<dim>* geo,
+        fall_n::mesh::ElementGeometry<dim>* geo,
         std::size_t num_nodes,
         std::size_t ndof,
         const std::array<double, dim>& Xi)
@@ -767,7 +771,7 @@ struct UpdatedLagrangian {
     // ── Evaluate kinematics at a Gauss point (ElementGeometry variant) ──────
     template <std::size_t dim>
     static GPKinematics<dim> evaluate(
-        ElementGeometry<dim>* geo,
+        fall_n::mesh::ElementGeometry<dim>* geo,
         std::size_t num_nodes,
         std::size_t ndof,
         const std::array<double, dim>& Xi,
@@ -841,7 +845,7 @@ struct Corotational {
 
     template <std::size_t dim>
     static auto compute_B(
-        ElementGeometry<dim>* geo,
+        fall_n::mesh::ElementGeometry<dim>* geo,
         std::size_t num_nodes,
         std::size_t ndof,
         const std::array<double, dim>& Xi)
@@ -878,7 +882,7 @@ struct Corotational {
 
     template <std::size_t dim>
     static GPKinematics<dim> evaluate(
-        ElementGeometry<dim>* geo,
+        fall_n::mesh::ElementGeometry<dim>* geo,
         std::size_t num_nodes,
         std::size_t ndof,
         const std::array<double, dim>& Xi,

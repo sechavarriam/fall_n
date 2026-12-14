@@ -51,7 +51,7 @@ namespace surface_load {
 // ─────────────────────────────────────────────────────────────────────────────
 template <std::size_t dim>
 Eigen::VectorXd consistent_nodal_forces(
-    const ElementGeometry<dim>& surface_geo,
+    const fall_n::mesh::ElementGeometry<dim>& surface_geo,
     const std::array<double, dim>& traction)
 {
     const auto n_nodes = surface_geo.num_nodes();
@@ -91,7 +91,7 @@ Eigen::VectorXd consistent_nodal_forces(
 // ─────────────────────────────────────────────────────────────────────────────
 template <std::size_t dim>
 void apply_traction(
-    std::span<ElementGeometry<dim>> surface_elements,
+    std::span<fall_n::mesh::ElementGeometry<dim>> surface_elements,
     const std::array<double, dim>& traction,
     Vec nodal_forces_local)
 {
@@ -133,7 +133,7 @@ void apply_traction(
 //  Useful for verification:  Area of face = L^2  for a cube of side L.
 // ─────────────────────────────────────────────────────────────────────────────
 template <std::size_t dim>
-double compute_surface_area(std::span<ElementGeometry<dim>> surface_elements)
+double compute_surface_area(std::span<fall_n::mesh::ElementGeometry<dim>> surface_elements)
 {
     double total_area = 0.0;
     for (auto& surf_geo : surface_elements) {

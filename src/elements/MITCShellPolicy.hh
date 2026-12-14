@@ -55,7 +55,7 @@ namespace mitc {
 // =============================================================================
 
 inline Eigen::Matrix2d in_plane_jacobian(
-    ElementGeometry<3>* geometry,
+    fall_n::mesh::ElementGeometry<3>* geometry,
     const Eigen::Matrix3d& R,
     double xi, double eta)
 {
@@ -97,7 +97,7 @@ struct MITC4 {
 
     static TyingData make_tying(
         double xi_t, double eta_t,
-        ElementGeometry<3>* geometry,
+        fall_n::mesh::ElementGeometry<3>* geometry,
         const Eigen::Matrix3d& R)
     {
         TyingData td;
@@ -125,7 +125,7 @@ struct MITC4 {
     template <int TotalDofs>
     static void compute_assumed_shear(
         double xi, double eta,
-        ElementGeometry<3>* geometry,
+        fall_n::mesh::ElementGeometry<3>* geometry,
         const Eigen::Matrix3d& R,
         std::size_t dofs_per_node,
         Eigen::Matrix<double, 2, TotalDofs>& B_shear)
@@ -210,7 +210,7 @@ struct MITC9 {
     template <int TotalDofs>
     static void compute_assumed_shear(
         double xi, double eta,
-        ElementGeometry<3>* geometry,
+        fall_n::mesh::ElementGeometry<3>* geometry,
         const Eigen::Matrix3d& R,
         std::size_t dofs_per_node,
         Eigen::Matrix<double, 2, TotalDofs>& B_shear)
@@ -374,7 +374,7 @@ struct MITC16 {
     template <int TotalDofs>
     static void compute_assumed_shear(
         double xi, double eta,
-        ElementGeometry<3>* geometry,
+        fall_n::mesh::ElementGeometry<3>* geometry,
         const Eigen::Matrix3d& R,
         std::size_t dofs_per_node,
         Eigen::Matrix<double, 2, TotalDofs>& B_shear)

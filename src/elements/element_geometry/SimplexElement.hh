@@ -45,6 +45,8 @@
 //  SimplexElement<Dim, TopDim, Order>
 // =============================================================================
 
+namespace fall_n::mesh {
+
 template <std::size_t Dim, std::size_t TopDim, std::size_t Order>
     requires (fall_n::math::Embeddable<TopDim> && TopDim <= Dim)
 class SimplexElement
@@ -54,14 +56,14 @@ class SimplexElement
 
 public:
 
-    using ReferenceCell = geometry::simplex::SimplexCell<TopDim, Order>;
+    using ReferenceCell = geom::SimplexCell<TopDim, Order>;
 
     static inline constexpr std::size_t dim             = Dim;
     static inline constexpr std::size_t topological_dim = TopDim;
     static inline constexpr std::size_t order           = Order;
-    static inline constexpr std::size_t num_nodes       = geometry::simplex::simplex_num_nodes(TopDim, Order);
+    static inline constexpr std::size_t num_nodes       = geom::detail::simplex_num_nodes(TopDim, Order);
 
-    using PointArray    = std::array<const geometry::Point<dim>*, num_nodes>;
+    using PointArray    = std::array<const geom::Point<dim>*, num_nodes>;
     using CoordPtrArray = std::array<const double*, num_nodes>;
     using NodeArray     = std::array<Node<dim>*, num_nodes>;
 
@@ -92,10 +94,10 @@ public:
 
     PetscInt                  node  (std::size_t i) const noexcept { return nodes_[i]; }
     std::span<const PetscInt> nodes ()              const noexcept { return std::span<const PetscInt>(nodes_); }
-    const geometry::Point<dim>& point_p(std::size_t i) const noexcept { return *points_[i]; }
+    const geom::Point<dim>& point_p(std::size_t i) const noexcept { return *points_[i]; }
     Node<dim>&          node_p(std::size_t i) const noexcept { return *nodes_p_[i]; }
 
-    void bind_point(std::size_t i, const geometry::Point<dim>* point) noexcept {
+    void bind_point(std::size_t i, const geom::Point<dim>* point) noexcept {
         points_[i] = point;
         coord_data_[i] = point->data();
     }
@@ -198,6 +200,10 @@ public:
 };
 
 
+}  // namespace fall_n::mesh
+
+namespace fall_n::mesh::detail {
+
 // Family trait: true only for specializations of SimplexElement.
 template <typename T>
 inline constexpr bool is_simplex_element = false;
@@ -207,6 +213,8 @@ inline constexpr bool is_simplex_element<SimplexElement<Dim, TopDim, Order>> = t
 
 template <typename T>
 concept is_SimplexElement = is_simplex_element<std::remove_cvref_t<T>>;
+
+}  // namespace fall_n::mesh::detail
 
 
 #endif // FALL_N_SIMPLEX_ELEMENT_HH

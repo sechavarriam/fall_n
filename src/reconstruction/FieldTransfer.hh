@@ -409,7 +409,7 @@ compute_boundary_displacements(
 
 struct SubModelResult {
     Domain<3>          domain;
-    PrismaticGrid      grid{};
+    mesh::PrismaticGrid      grid{};
     SectionKinematics  kin_min_z;   ///< Kinematics at the A end (ξ=-1 / z=0)
     SectionKinematics  kin_max_z;   ///< Kinematics at the B end (ξ=+1 / z=L)
 
@@ -436,10 +436,10 @@ struct SubModelSpec {
     double section_width;
     double section_height;
     int    nx, ny, nz;
-    HexOrder hex_order = HexOrder::Linear;
+    mesh::HexOrder hex_order = mesh::HexOrder::Linear;
     double longitudinal_bias_power = 1.0;
-    LongitudinalBiasLocation longitudinal_bias_location =
-        LongitudinalBiasLocation::FixedEnd;
+    mesh::LongitudinalBiasLocation longitudinal_bias_location =
+        mesh::LongitudinalBiasLocation::FixedEnd;
 
     // ── Rebar configuration (optional — for MixedModel sub-models) ──
     //
@@ -503,20 +503,20 @@ SubModelResult build_beam_submodel(
     std::array<double, 3> up{R(1, 0), R(1, 1), R(1, 2)};
 
     // Build prismatic mesh
-    auto pspec = align_to_beam(A, B, up,
+    auto pspec = mesh::align_to_beam(A, B, up,
                                spec.section_width, spec.section_height,
                                spec.nx, spec.ny, spec.nz);
     pspec.longitudinal_bias_power = spec.longitudinal_bias_power;
     pspec.longitudinal_bias_location = spec.longitudinal_bias_location;
-    auto [domain, grid] = make_prismatic_domain(pspec);
+    auto [domain, grid] = mesh::make_prismatic_domain(pspec);
 
     // Extract section kinematics at both ends
     result.kin_min_z = extract_section_kinematics(element, u_loc, -1.0);
     result.kin_max_z = extract_section_kinematics(element, u_loc, +1.0);
 
     // Compute boundary displacements
-    auto face_min = grid.nodes_on_face(PrismFace::MinZ);
-    auto face_max = grid.nodes_on_face(PrismFace::MaxZ);
+    auto face_min = grid.nodes_on_face(mesh::PrismFace::MinZ);
+    auto face_max = grid.nodes_on_face(mesh::PrismFace::MaxZ);
 
     result.bc_min_z = compute_boundary_displacements(
         result.kin_min_z, domain, face_min);

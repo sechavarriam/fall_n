@@ -50,7 +50,7 @@ class MaterialSection {
 
     std::size_t id_{};
 
-    IntegrationPoint<PointDim>* integration_point_{nullptr};
+    fall_n::geom::IntegrationPoint<PointDim>* integration_point_{nullptr};
 
     MaterialT material_;
 
@@ -161,14 +161,14 @@ public:
 
     // ── Binding ─────────────────────────────────────────────────────────
 
-    void bind_integration_point(IntegrationPoint<PointDim>& pt) {
+    void bind_integration_point(fall_n::geom::IntegrationPoint<PointDim>& pt) {
         integration_point_ = &pt;
     }
 
     [[nodiscard]] bool has_integration_point() const noexcept { return integration_point_ != nullptr; }
 
-    [[nodiscard]] IntegrationPoint<PointDim>*       integration_point()       noexcept { return integration_point_; }
-    [[nodiscard]] const IntegrationPoint<PointDim>* integration_point() const noexcept { return integration_point_; }
+    [[nodiscard]] fall_n::geom::IntegrationPoint<PointDim>*       integration_point()       noexcept { return integration_point_; }
+    [[nodiscard]] const fall_n::geom::IntegrationPoint<PointDim>* integration_point() const noexcept { return integration_point_; }
 
     [[nodiscard]] SectionConstitutiveSnapshot section_snapshot() const {
         return material_.section_snapshot();

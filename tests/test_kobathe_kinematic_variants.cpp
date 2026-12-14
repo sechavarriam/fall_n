@@ -55,7 +55,7 @@ namespace {
         .nx = 1,
         .ny = 1,
         .nz = 2,
-        .hex_order = HexOrder::Quadratic,
+        .hex_order = mesh::HexOrder::Quadratic,
     });
     return coordinator;
 }

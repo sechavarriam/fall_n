@@ -168,7 +168,7 @@ TEST_CASE("type-erased material with plasticity commit") {
 //  Helper: create unit cube domain
 // =============================================================================
 
-static void create_unit_cube(Domain<DIM>& D) {
+static void create_unit_cube(fall_n::Domain<DIM>& D) {
     D.preallocate_node_capacity(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
@@ -180,7 +180,7 @@ static void create_unit_cube(Domain<DIM>& D) {
     D.add_node(7, 1.0, 1.0, 1.0);
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    D.make_element<LagrangeElement<3, 2, 2, 2>>(
+    D.make_element<fall_n::mesh::LagrangeElement<3, 2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
     D.assemble_sieve();
 }
@@ -192,7 +192,7 @@ static void create_unit_cube(Domain<DIM>& D) {
 TEST_CASE("SNES single-step solve with commit") {
     using Policy = ThreeDimensionalMaterial;
 
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
@@ -234,7 +234,7 @@ TEST_CASE("SNES single-step solve with commit") {
 TEST_CASE("incremental solve commit chain over three steps") {
     using Policy = ThreeDimensionalMaterial;
 
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};

@@ -26,7 +26,7 @@ constexpr double nu    = 0.0;
 constexpr double rho   = 1.0;
 
 /// Create unit cube [0,1]³ with 1 hex8, 8 nodes.
-void create_unit_cube(Domain<DIM>& D) {
+void create_unit_cube(fall_n::Domain<DIM>& D) {
     D.preallocate_node_capacity(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
@@ -38,7 +38,7 @@ void create_unit_cube(Domain<DIM>& D) {
     D.add_node(7, 1.0, 1.0, 1.0);
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    D.make_element<LagrangeElement<3, 2, 2, 2>>(
+    D.make_element<fall_n::mesh::LagrangeElement<3, 2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
     D.assemble_sieve();
 }
@@ -62,7 +62,7 @@ TEST_CASE("MPI communicator properties") {
 
 
 TEST_CASE("DMPlex lives on PETSC_COMM_WORLD") {
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
@@ -89,7 +89,7 @@ TEST_CASE("DMPlex lives on PETSC_COMM_WORLD") {
 
 
 TEST_CASE("local and global vector scatter") {
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
@@ -138,7 +138,7 @@ TEST_CASE("local and global vector scatter") {
 
 
 TEST_CASE("stiffness is assembled through the local-to-global mapping") {
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
@@ -224,7 +224,7 @@ TEST_CASE("stiffness is assembled through the local-to-global mapping") {
 TEST_CASE("SNES solve on PETSC_COMM_WORLD") {
     using Policy = ThreeDimensionalMaterial;
 
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
@@ -264,7 +264,7 @@ TEST_CASE("SNES solve on PETSC_COMM_WORLD") {
 TEST_CASE("TS solve on PETSC_COMM_WORLD") {
     using Policy = ThreeDimensionalMaterial;
 
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
@@ -306,7 +306,7 @@ TEST_CASE("TS solve on PETSC_COMM_WORLD") {
 TEST_CASE("consistent mass is assembled through the local-to-global mapping") {
     using Policy = ThreeDimensionalMaterial;
 
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};

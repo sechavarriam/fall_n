@@ -146,7 +146,7 @@ private:
     static constexpr std::size_t no_plane_ =
         std::numeric_limits<std::size_t>::max();
 
-    ElementGeometry<dim>* geometry_{nullptr};
+    mesh::ElementGeometry<dim>* geometry_{nullptr};
     std::vector<MaterialPointT> material_points_{};
     std::vector<PlaneCrackLevelSet> cracks_{};
     std::vector<XFEMCrackPlane> crack_planes_{};
@@ -1305,7 +1305,7 @@ public:
     ShiftedHeavisideSolidElement() = delete;
 
     ShiftedHeavisideSolidElement(
-        ElementGeometry<dim>* geometry,
+        mesh::ElementGeometry<dim>* geometry,
         MaterialT material,
         PlaneCrackLevelSet crack,
         BilinearCohesiveLawParameters cohesive,
@@ -1320,7 +1320,7 @@ public:
     }
 
     ShiftedHeavisideSolidElement(
-        ElementGeometry<dim>* geometry,
+        mesh::ElementGeometry<dim>* geometry,
         MaterialT material,
         std::vector<PlaneCrackLevelSet> cracks,
         BilinearCohesiveLawParameters cohesive,
@@ -1335,7 +1335,7 @@ public:
     }
 
     ShiftedHeavisideSolidElement(
-        ElementGeometry<dim>* geometry,
+        mesh::ElementGeometry<dim>* geometry,
         MaterialT material,
         std::vector<XFEMCrackPlane> crack_planes,
         BilinearCohesiveLawParameters cohesive,
@@ -1378,7 +1378,7 @@ public:
     }
     constexpr auto& material_points() noexcept { return material_points_; }
 
-    [[nodiscard]] ElementGeometry<dim>* get_geometry() const noexcept
+    [[nodiscard]] mesh::ElementGeometry<dim>* get_geometry() const noexcept
     {
         return geometry_;
     }

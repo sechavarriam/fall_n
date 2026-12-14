@@ -22,7 +22,7 @@
 using namespace fall_n;
 
 TEST_CASE("reinforced domain builder") {
-    PrismaticSpec spec{
+    mesh::PrismaticSpec spec{
         .width  = 0.40,
         .height = 0.60,
         .length = 1.00,
@@ -71,7 +71,7 @@ TEST_CASE("reinforced domain builder") {
 
 
 TEST_CASE("reinforced solve converges and is stiffer than unreinforced") {
-    PrismaticSpec spec{
+    mesh::PrismaticSpec spec{
         .width  = 0.30,
         .height = 0.30,
         .length = 1.00,
@@ -88,8 +88,8 @@ TEST_CASE("reinforced solve converges and is stiffer than unreinforced") {
     unr_sub.domain = std::move(unr_rd.domain);
     unr_sub.grid   = std::move(unr_rd.grid);
 
-    auto face_min = unr_sub.grid.nodes_on_face(PrismFace::MinZ);
-    auto face_max = unr_sub.grid.nodes_on_face(PrismFace::MaxZ);
+    auto face_min = unr_sub.grid.nodes_on_face(mesh::PrismFace::MinZ);
+    auto face_max = unr_sub.grid.nodes_on_face(mesh::PrismFace::MaxZ);
 
     for (auto nid : face_min)
         unr_sub.bc_min_z.emplace_back(static_cast<std::size_t>(nid),
@@ -122,8 +122,8 @@ TEST_CASE("reinforced solve converges and is stiffer than unreinforced") {
     rc_sub.rebar_embeddings = std::move(reinforced.embeddings);
     rc_sub.rebar_diameters  = std::move(reinforced.bar_diameters);
 
-    face_min = rc_sub.grid.nodes_on_face(PrismFace::MinZ);
-    face_max = rc_sub.grid.nodes_on_face(PrismFace::MaxZ);
+    face_min = rc_sub.grid.nodes_on_face(mesh::PrismFace::MinZ);
+    face_max = rc_sub.grid.nodes_on_face(mesh::PrismFace::MaxZ);
 
     // Append rebar face-end nodes to BC lists
     {
@@ -186,7 +186,7 @@ TEST_CASE("reinforced solve converges and is stiffer than unreinforced") {
 // Ko-Bathe concrete model, write the VTK Gauss cloud, read it back, and check that the
 // stress, strain and crack point-data arrays are present.
 TEST_CASE("VTK Gauss-point export carries crack fields") {
-    PrismaticSpec spec{
+    mesh::PrismaticSpec spec{
         .width  = 0.30,
         .height = 0.30,
         .length = 1.00,
@@ -217,8 +217,8 @@ TEST_CASE("VTK Gauss-point export carries crack fields") {
     constexpr double eps_mean = 7.5e-5;
     constexpr double kappa    = 3.0e-4;   // strain gradient per metre of y
 
-    auto face_min = sub.grid.nodes_on_face(PrismFace::MinZ);
-    auto face_max = sub.grid.nodes_on_face(PrismFace::MaxZ);
+    auto face_min = sub.grid.nodes_on_face(mesh::PrismFace::MinZ);
+    auto face_max = sub.grid.nodes_on_face(mesh::PrismFace::MaxZ);
 
     // Append rebar face-end nodes to BC lists
     {

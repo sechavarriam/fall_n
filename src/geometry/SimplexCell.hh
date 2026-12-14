@@ -43,7 +43,7 @@
 
 #include "Point.hh"
 
-namespace geometry::simplex {
+namespace fall_n::geom::detail {
 
 
 // =============================================================================
@@ -125,12 +125,16 @@ consteval auto simplex_reference_nodes() {
 //  callables taking an std::array<double, D> (natural coordinates ξ).
 //
 
+}  // namespace fall_n::geom::detail
+
+namespace fall_n::geom {
+
 template <std::size_t D, std::size_t Order>
 class SimplexBasis {
 public:
     static constexpr std::size_t dim       = D;
     static constexpr std::size_t order     = Order;
-    static constexpr std::size_t num_nodes = simplex_num_nodes(D, Order);
+    static constexpr std::size_t num_nodes = detail::simplex_num_nodes(D, Order);
 
     // ── Barycentric coordinates from natural coordinates ────────────
     //   λ₀ = 1 − ξ₁ − … − ξ_D
@@ -247,9 +251,9 @@ class SimplexCell {
 public:
     static constexpr std::size_t dim       = D;
     static constexpr std::size_t order     = Order;
-    static constexpr std::size_t num_nodes_value = simplex_num_nodes(D, Order);
+    static constexpr std::size_t num_nodes_value = detail::simplex_num_nodes(D, Order);
 
-    static constexpr auto reference_nodes = simplex_reference_nodes<D, Order>();
+    static constexpr auto reference_nodes = detail::simplex_reference_nodes<D, Order>();
     static constexpr SimplexBasis<D, Order> basis{};
 
     // ── Subentity topology ──────────────────────────────────────────
@@ -265,7 +269,7 @@ public:
     ///   Order 1: D nodes per face   (just vertices)
     ///   Order 2: simplex_num_nodes(D-1, 2) nodes per face
     static constexpr std::size_t face_num_nodes(std::size_t /*f*/) {
-        return simplex_num_nodes(D - 1, Order);
+        return detail::simplex_num_nodes(D - 1, Order);
     }
 
     /// Node indices of the f-th face (opposite vertex f).
@@ -317,6 +321,6 @@ public:
 };
 
 
-} // namespace geometry::simplex
+}  // namespace fall_n::geom
 
 #endif // FALL_N_SIMPLEX_CELL_HH

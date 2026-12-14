@@ -20,7 +20,7 @@ class MaterialPoint{// Legacy name for a continuum constitutive site.
 
         std::size_t id_; // Unique identifier for the material point.
 
-        IntegrationPoint<MaterialPolicy::dim>* gauss_point_;
+        fall_n::geom::IntegrationPoint<MaterialPolicy::dim>* gauss_point_;
         // Non-owning link to the numerical sampling site.  MaterialPoint is a
         // constitutive role layered on top of an integration site, not a
         // geometric/topological entity of the mesh.
@@ -108,12 +108,12 @@ class MaterialPoint{// Legacy name for a continuum constitutive site.
             return material_.ref();
         }
 
-        void bind_integration_point(IntegrationPoint<dim>& p){
+        void bind_integration_point(fall_n::geom::IntegrationPoint<dim>& p){
             gauss_point_ = &p;
         };
 
-        [[nodiscard]] IntegrationPoint<dim>* integration_point() noexcept { return gauss_point_; }
-        [[nodiscard]] const IntegrationPoint<dim>* integration_point() const noexcept { return gauss_point_; }
+        [[nodiscard]] fall_n::geom::IntegrationPoint<dim>* integration_point() noexcept { return gauss_point_; }
+        [[nodiscard]] const fall_n::geom::IntegrationPoint<dim>* integration_point() const noexcept { return gauss_point_; }
 
 
         Eigen::Matrix<double, StateVariableT::num_components, StateVariableT::num_components> C() {return material_.C();}; 

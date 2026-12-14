@@ -195,7 +195,7 @@ static void run_seismic(Formulation formulation) {
     // ─────────────────────────────────────────────────────────────────────
     //  2. Build the geometric domain
     // ─────────────────────────────────────────────────────────────────────
-    auto [domain, grid] = fall_n::make_building_domain({
+    auto [domain, grid] = fall_n::mesh::make_building_domain({
         .x_axes       = {X_GRID.begin(), X_GRID.end()},
         .y_axes       = {Y_GRID.begin(), Y_GRID.end()},
         .num_stories  = NUM_STORIES,
@@ -211,7 +211,7 @@ static void run_seismic(Formulation formulation) {
     const auto slab_material = Material<MindlinReissnerShell3D>{slab_relation, ElasticUpdate{}};
 
     // Frame materials — elastic or fiber depending on formulation
-    std::vector<const ElementGeometry<3>*> shell_geometries;
+    std::vector<const fall_n::mesh::ElementGeometry<3>*> shell_geometries;
     std::vector<StructuralElement> elements;
 
     if (formulation == Formulation::LinearElastic) {
@@ -278,7 +278,7 @@ static void run_seismic(Formulation formulation) {
     // ─────────────────────────────────────────────────────────────────────
     DM dm = model.get_plex();
 
-    fall_n::apply_building_self_weight(model, grid, {
+    fall_n::mesh::apply_building_self_weight(model, grid, {
         .density        = RC_DENSITY,
         .gravity        = GRAVITY_ACCEL,
         .column_area    = COLUMN_AREA,

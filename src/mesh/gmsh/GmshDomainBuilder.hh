@@ -21,10 +21,12 @@
 #include "ReadGmsh.hh"
 #include "GmshElementTypes.hh"
 
+namespace fall_n::mesh::msh {
+
 class GmshDomainBuilder
 {
     using Domain3D = Domain<3>;
-    using GmshMesh = gmsh::MSHReader;
+    using GmshMesh = detail::MSHReader;
 
     GmshMesh  mesh_info_;
     Domain3D* domain_;
@@ -276,6 +278,8 @@ public:
         domain_->assemble_sieve(); // Assemble sieve (DAG) for the domain (DMPlex)
     };
 };
+
+}  // namespace fall_n::mesh::msh
 
 
 

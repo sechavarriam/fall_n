@@ -42,8 +42,7 @@
 #include "ElementInfo.hh"
 
 // namespace mesh {
-namespace gmsh
-{
+namespace fall_n::mesh::msh::detail {
     class MSHReader
     {
         using MeshFormat          = MeshFormatInfo;

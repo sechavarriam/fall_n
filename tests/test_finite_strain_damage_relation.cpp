@@ -285,7 +285,7 @@ TEST_CASE("damage integrates through a material point") {
     Material<ThreeDimensionalMaterial> material{site, DamageExactIntegrator{}};
     MaterialPoint<ThreeDimensionalMaterial> point{material};
 
-    IntegrationPoint<3> gp;
+    fall_n::geom::IntegrationPoint<3> gp;
     gp.set_coord(std::array<double, 3>{0.2, 0.3, 0.4});
     gp.set_weight(1.5);
     point.bind_integration_point(gp);

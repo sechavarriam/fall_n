@@ -270,7 +270,7 @@ Material<UniaxialMaterial> bar_material(double yield) {
 }
 
 struct BarPair {
-    Domain<3> domain;
+    fall_n::Domain<3> domain;
     std::unique_ptr<TrussModel> model;
     std::unique_ptr<TrussSolver> solver;
 
@@ -280,8 +280,8 @@ struct BarPair {
         domain.add_node(2, 1.0, 0.0, 0.0);
         std::array<PetscInt, 2> left{1, 0};
         std::array<PetscInt, 2> right{0, 2};
-        domain.make_element<LagrangeElement<3, 2>>(fall_n::gauss::Legendre<2>{}, 0, left.data());
-        domain.make_element<LagrangeElement<3, 2>>(fall_n::gauss::Legendre<2>{}, 1, right.data());
+        domain.make_element<fall_n::mesh::LagrangeElement<3, 2>>(fall_n::gauss::Legendre<2>{}, 0, left.data());
+        domain.make_element<fall_n::mesh::LagrangeElement<3, 2>>(fall_n::gauss::Legendre<2>{}, 1, right.data());
         domain.assemble_sieve();
 
         std::vector<FEM_Element> elements;

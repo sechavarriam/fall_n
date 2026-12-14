@@ -78,8 +78,8 @@ struct CurveRun {
 static CurveRun run_elastic_reference() {
     using Policy = ThreeDimensionalMaterial;
 
-    Domain<DIM> D;
-    GmshDomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<DIM> D;
+    fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
     ContinuumIsotropicElasticMaterial elastic_site{E_mod, nu};
     Material<Policy> mat{elastic_site, ElasticUpdate{}};
@@ -108,8 +108,8 @@ static CurveRun run_elastic_reference() {
 static CurveRun run_j2_incremental() {
     using Policy = ThreeDimensionalMaterial;
 
-    Domain<DIM> D;
-    GmshDomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<DIM> D;
+    fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
     J2PlasticMaterial3D j2_site{E_mod, nu, sigma_y, H_hard};
     Material<Policy> mat{j2_site, InelasticUpdate{}};
@@ -260,8 +260,8 @@ TEST_CASE("load-displacement table") {
 TEST_CASE("internal field snapshot exposes the plastic strain") {
     using Policy = ThreeDimensionalMaterial;
 
-    Domain<DIM> D;
-    GmshDomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<DIM> D;
+    fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
     J2PlasticMaterial3D j2_site{E_mod, nu, sigma_y, H_hard};
     Material<Policy> mat{j2_site, InelasticUpdate{}};
@@ -311,8 +311,8 @@ TEST_CASE("internal field snapshot exposes the plastic strain") {
 TEST_CASE("explicit revert after commit preserves the committed state") {
     using Policy = ThreeDimensionalMaterial;
 
-    Domain<DIM> D;
-    GmshDomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<DIM> D;
+    fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
     J2PlasticMaterial3D j2_site{E_mod, nu, sigma_y, H_hard};
     Material<Policy> mat{j2_site, InelasticUpdate{}};
@@ -360,8 +360,8 @@ TEST_CASE("explicit revert after commit preserves the committed state") {
 TEST_CASE("loading leaves accumulated plastic strain") {
     using Policy = ThreeDimensionalMaterial;
 
-    Domain<DIM> D;
-    GmshDomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<DIM> D;
+    fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
     J2PlasticMaterial3D j2_site{E_mod, nu, sigma_y, H_hard};
     Material<Policy> mat{j2_site, InelasticUpdate{}};
@@ -396,8 +396,8 @@ TEST_CASE("PETSc RAII wrappers are destroyed without abort") {
 
     // All PETSc objects are created and destroyed within this scope.
     {
-        Domain<DIM> D;
-        GmshDomainBuilder builder(MESH_FILE, D);
+        fall_n::Domain<DIM> D;
+        fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
         ContinuumIsotropicElasticMaterial elastic_site{E_mod, nu};
         Material<Policy> mat{elastic_site, ElasticUpdate{}};

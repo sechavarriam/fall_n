@@ -36,7 +36,7 @@
 
 namespace {
 
-void make_unit_hex8_domain(Domain<3>& domain)
+void make_unit_hex8_domain(fall_n::Domain<3>& domain)
 {
     domain.preallocate_node_capacity(8);
     domain.add_node(0, 0.0, 0.0, 0.0);
@@ -49,7 +49,7 @@ void make_unit_hex8_domain(Domain<3>& domain)
     domain.add_node(7, 1.0, 1.0, 1.0);
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    domain.make_element<LagrangeElement<3, 2, 2, 2>>(
+    domain.make_element<fall_n::mesh::LagrangeElement<3, 2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2, 2>{},
         0,
         conn.data());
@@ -542,7 +542,7 @@ TEST_CASE("bounded-slip bridge law") {
 }
 
 TEST_CASE("shifted Heaviside DOF layout in a model") {
-    Domain<3> domain;
+    fall_n::Domain<3> domain;
     make_unit_hex8_domain(domain);
 
     ContinuumIsotropicElasticMaterial mat_site{200.0, 0.25};
@@ -556,7 +556,7 @@ TEST_CASE("shifted Heaviside DOF layout in a model") {
     Model<ThreeDimensionalMaterial> model{
         domain,
         material,
-        [&](Domain<3>& dof_domain) {
+        [&](fall_n::Domain<3>& dof_domain) {
             const auto count =
                 apply_shifted_heaviside_dof_layout(
                     dof_domain,
@@ -612,7 +612,7 @@ TEST_CASE("shifted Heaviside DOF layout in a model") {
 }
 
 TEST_CASE("XFEM solid element on a horizontally cut cell") {
-    Domain<3> domain;
+    fall_n::Domain<3> domain;
     make_unit_hex8_domain(domain);
 
     ContinuumIsotropicElasticMaterial mat_site{200.0, 0.25};
@@ -689,7 +689,7 @@ TEST_CASE("XFEM solid element on a horizontally cut cell") {
 }
 
 TEST_CASE("multi-plane XFEM solid element") {
-    Domain<3> domain;
+    fall_n::Domain<3> domain;
     make_unit_hex8_domain(domain);
 
     ContinuumIsotropicElasticMaterial mat_site{200.0, 0.25};
@@ -811,7 +811,7 @@ TEST_CASE("multi-plane XFEM solid element") {
 }
 
 TEST_CASE("total Lagrangian XFEM cohesive surface tangents") {
-    Domain<3> domain;
+    fall_n::Domain<3> domain;
     make_unit_hex8_domain(domain);
 
     ContinuumIsotropicElasticMaterial mat_site{1.0e-6, 0.25};
@@ -884,7 +884,7 @@ TEST_CASE("total Lagrangian XFEM cohesive surface tangents") {
     // TL XFEM finite-difference surface tangent matches cohesive residual derivative.
     CHECK(mismatch < 1.0e-8);
 
-    Domain<3> nanson_domain;
+    fall_n::Domain<3> nanson_domain;
     make_unit_hex8_domain(nanson_domain);
     auto nanson_options = options;
     nanson_options.cohesive_surface_tangent_mode =
@@ -912,7 +912,7 @@ TEST_CASE("total Lagrangian XFEM cohesive surface tangents") {
     // sensitive columns.
     CHECK(nanson_mismatch < 1.0e-5);
 
-    Domain<3> nominal_domain;
+    fall_n::Domain<3> nominal_domain;
     make_unit_hex8_domain(nominal_domain);
     auto nominal_options = options;
     nominal_options.cohesive_traction_measure_kind =
@@ -947,7 +947,7 @@ TEST_CASE("total Lagrangian XFEM cohesive surface tangents") {
 }
 
 TEST_CASE("crack-crossing rebar bridge") {
-    Domain<3> domain;
+    fall_n::Domain<3> domain;
     make_unit_hex8_domain(domain);
 
     MaterialInstance<ElasticRelation<UniaxialMaterial>> elastic_steel{
@@ -998,7 +998,7 @@ TEST_CASE("crack-crossing rebar bridge") {
 }
 
 TEST_CASE("bounded-slip crack-crossing rebar bridge") {
-    Domain<3> domain;
+    fall_n::Domain<3> domain;
     make_unit_hex8_domain(domain);
 
     ShiftedHeavisideCrackCrossingRebarElement bridge{
@@ -1045,7 +1045,7 @@ TEST_CASE("bounded-slip crack-crossing rebar bridge") {
 }
 
 TEST_CASE("corotational crack-crossing rebar bridge") {
-    Domain<3> domain;
+    fall_n::Domain<3> domain;
     make_unit_hex8_domain(domain);
 
     const BoundedSlipBridgeParameters bridge_law{
@@ -1131,7 +1131,7 @@ TEST_CASE("corotational crack-crossing rebar bridge") {
 }
 
 TEST_CASE("XFEM solid element in a displacement-control solve") {
-    Domain<3> domain;
+    fall_n::Domain<3> domain;
     make_unit_hex8_domain(domain);
 
     ContinuumIsotropicElasticMaterial mat_site{200.0, 0.25};
@@ -1225,7 +1225,7 @@ void check_prescribed_opening(const BilinearCohesiveLawParameters& law,
                               const Eigen::Vector3d& plane_normal,
                               const std::string& label)
 {
-    Domain<3> domain;
+    fall_n::Domain<3> domain;
     make_unit_hex8_domain(domain);
 
     ContinuumIsotropicElasticMaterial mat_site{200.0, 0.25};
@@ -1325,7 +1325,7 @@ void check_direct_tension_bvp(const BilinearCohesiveLawParameters& law,
                               double separation_displacement,
                               const std::string& label)
 {
-    Domain<3> domain;
+    fall_n::Domain<3> domain;
     make_unit_hex8_domain(domain);
 
     ContinuumIsotropicElasticMaterial mat_site{host_modulus, 0.0};

@@ -11,6 +11,8 @@
 
 #include <fall_n/math/Embeddable.hh>
 
+namespace fall_n::geom {
+
 template <std::size_t Dim>
 class IntegrationPoint{
 
@@ -62,6 +64,8 @@ public:
 
      ~IntegrationPoint() = default;
 };
+
+}  // namespace fall_n::geom
 
 
 

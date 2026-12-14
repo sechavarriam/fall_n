@@ -24,7 +24,7 @@ static constexpr std::size_t NDOF = DIM;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-static void create_unit_cube(Domain<DIM>& D) {
+static void create_unit_cube(fall_n::Domain<DIM>& D) {
     D.preallocate_node_capacity(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
@@ -36,7 +36,7 @@ static void create_unit_cube(Domain<DIM>& D) {
     D.add_node(7, 1.0, 1.0, 1.0);
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    D.make_element<LagrangeElement<3, 2, 2, 2>>(
+    D.make_element<fall_n::mesh::LagrangeElement<3, 2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
     D.assemble_sieve();
 }
@@ -52,7 +52,7 @@ using NLA    = fall_n::NonlinearAnalysis<Policy, continuum::SmallStrain>;
 // =============================================================================
 
 TEST_CASE("displacement threshold director pauses dynamic analysis") {
-    Domain<DIM>                       domain;
+    fall_n::Domain<DIM>                       domain;
     ContinuumIsotropicElasticMaterial mat_site{200.0, 0.3};
     Material<Policy>                  mat{mat_site, ElasticUpdate{}};
 
@@ -108,7 +108,7 @@ TEST_CASE("displacement threshold director pauses dynamic analysis") {
 // =============================================================================
 
 TEST_CASE("transition report captures the trigger details") {
-    Domain<DIM>                       domain;
+    fall_n::Domain<DIM>                       domain;
     ContinuumIsotropicElasticMaterial mat_site{100.0, 0.25};
     Material<Policy>                  mat{mat_site, ElasticUpdate{}};
 
@@ -159,7 +159,7 @@ TEST_CASE("transition report captures the trigger details") {
 
 TEST_CASE("state transfer between two models") {
     // Model A: soft elastic (E=100)
-    Domain<DIM>                       domain_a;
+    fall_n::Domain<DIM>                       domain_a;
     ContinuumIsotropicElasticMaterial mat_site_a{100.0, 0.25};
     Material<Policy>                  mat_a{mat_site_a, ElasticUpdate{}};
 
@@ -170,7 +170,7 @@ TEST_CASE("state transfer between two models") {
     model_a->set_density(1.0);
 
     // Model B: stiff elastic (E=500) — same domain topology
-    Domain<DIM>                       domain_b;
+    fall_n::Domain<DIM>                       domain_b;
     ContinuumIsotropicElasticMaterial mat_site_b{500.0, 0.25};
     Material<Policy>                  mat_b{mat_site_b, ElasticUpdate{}};
 
@@ -241,7 +241,7 @@ TEST_CASE("state transfer between two models") {
 
 TEST_CASE("analysis director pipeline with a threshold transition") {
     // Shared domain and models
-    Domain<DIM>                       domain;
+    fall_n::Domain<DIM>                       domain;
     ContinuumIsotropicElasticMaterial mat_site{200.0, 0.3};
     Material<Policy>                  mat{mat_site, ElasticUpdate{}};
 
@@ -322,7 +322,7 @@ TEST_CASE("analysis director pipeline with a threshold transition") {
 // =============================================================================
 
 TEST_CASE("exceedance report identifies the affected nodes") {
-    Domain<DIM>                       domain;
+    fall_n::Domain<DIM>                       domain;
     ContinuumIsotropicElasticMaterial mat_site{200.0, 0.3};
     Material<Policy>                  mat{mat_site, ElasticUpdate{}};
 
@@ -397,7 +397,7 @@ TEST_CASE("exceedance report identifies the affected nodes") {
 // =============================================================================
 
 TEST_CASE("three-phase pipeline of preload, elastic dynamics and continuation") {
-    Domain<DIM>                       domain;
+    fall_n::Domain<DIM>                       domain;
     ContinuumIsotropicElasticMaterial mat_site{200.0, 0.3};
     Material<Policy>                  mat{mat_site, ElasticUpdate{}};
 
@@ -479,7 +479,7 @@ TEST_CASE("three-phase pipeline of preload, elastic dynamics and continuation") 
 // =============================================================================
 
 TEST_CASE("analysis completes when the threshold is not reached") {
-    Domain<DIM>                       domain;
+    fall_n::Domain<DIM>                       domain;
     ContinuumIsotropicElasticMaterial mat_site{200.0, 0.3};
     Material<Policy>                  mat{mat_site, ElasticUpdate{}};
 

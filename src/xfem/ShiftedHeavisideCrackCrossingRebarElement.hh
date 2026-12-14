@@ -141,7 +141,7 @@ private:
         DofSlotKind kind{DofSlotKind::enriched_jump};
     };
 
-    ElementGeometry<dim>* geometry_{nullptr};
+    mesh::ElementGeometry<dim>* geometry_{nullptr};
     std::optional<Material<UniaxialMaterial>> material_{};
     CrackCrossingRebarBridgeLawKind law_kind_{
         CrackCrossingRebarBridgeLawKind::material_strain};
@@ -397,7 +397,7 @@ public:
     ShiftedHeavisideCrackCrossingRebarElement() = delete;
 
     ShiftedHeavisideCrackCrossingRebarElement(
-        ElementGeometry<dim>* geometry,
+        mesh::ElementGeometry<dim>* geometry,
         Material<UniaxialMaterial> material,
         std::array<double, dim> local_coordinates,
         Eigen::Vector3d axis,
@@ -435,7 +435,7 @@ public:
     }
 
     ShiftedHeavisideCrackCrossingRebarElement(
-        ElementGeometry<dim>* geometry,
+        mesh::ElementGeometry<dim>* geometry,
         Material<UniaxialMaterial> material,
         std::array<double, dim> local_coordinates,
         Eigen::Vector3d axis,
@@ -452,7 +452,7 @@ public:
     {}
 
     ShiftedHeavisideCrackCrossingRebarElement(
-        ElementGeometry<dim>* geometry,
+        mesh::ElementGeometry<dim>* geometry,
         std::array<double, dim> local_coordinates,
         Eigen::Vector3d axis,
         double area,
@@ -494,7 +494,7 @@ public:
     }
 
     ShiftedHeavisideCrackCrossingRebarElement(
-        ElementGeometry<dim>* geometry,
+        mesh::ElementGeometry<dim>* geometry,
         std::array<double, dim> local_coordinates,
         Eigen::Vector3d axis,
         double area,

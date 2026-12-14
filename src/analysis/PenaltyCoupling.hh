@@ -78,13 +78,13 @@ inline double penalty_coupling_hex20_shape(
 
 inline std::vector<std::pair<PetscInt, double>> penalty_coupling_host_weights(
     const Domain<3>& domain,
-    const PrismaticGrid& grid,
+    const mesh::PrismaticGrid& grid,
     const RebarNodeEmbedding& emb,
-    HexOrder order)
+    mesh::HexOrder order)
 {
     const int step = grid.step;
     const int n_per = (step == 1) ? 2 : 3;
-    const bool is_serendipity = (order == HexOrder::Serendipity);
+    const bool is_serendipity = (order == mesh::HexOrder::Serendipity);
 
     std::vector<std::pair<PetscInt, double>> weights;
     weights.reserve(static_cast<std::size_t>(n_per * n_per * n_per));
@@ -523,12 +523,12 @@ public:
     PenaltyCoupling() = default;
 
     void setup(const Domain<3>& domain,
-               const PrismaticGrid& grid,
+               const mesh::PrismaticGrid& grid,
                const std::vector<RebarNodeEmbedding>& embeddings,
                std::size_t num_bars,
                double alpha,
                bool skip_minz_maxz = true,
-               HexOrder order = HexOrder::Quadratic)
+               mesh::HexOrder order = mesh::HexOrder::Quadratic)
     {
         alpha_ = alpha;
         couplings_.clear();
@@ -572,10 +572,10 @@ public:
     }
 
     void setup_embedded_nodes(const Domain<3>& domain,
-                              const PrismaticGrid& grid,
+                              const mesh::PrismaticGrid& grid,
                               const std::vector<RebarNodeEmbedding>& embeddings,
                               double alpha,
-                              HexOrder order = HexOrder::Quadratic)
+                              mesh::HexOrder order = mesh::HexOrder::Quadratic)
     {
         alpha_ = alpha;
         couplings_.clear();

@@ -131,14 +131,14 @@ Run run_plane(double top, const std::vector<double>& levels) {
     using ModelT  = Model<TimoshenkoBeam2D, beam::Corotational, 3, PolicyT>;
     using SolverT = fall_n::NonlinearAnalysis<TimoshenkoBeam2D, beam::Corotational, 3, PolicyT>;
 
-    Domain<2> D;
+    fall_n::Domain<2> D;
     for (int i = 0; i <= elements; ++i) {
         D.add_node(static_cast<std::size_t>(i), length * i / elements, 0.0);
     }
     for (int e = 0; e < elements; ++e) {
         std::array<PetscInt, 2> conn{e, e + 1};
         // One section point: two would lock in shear under bending.
-        D.make_element<LagrangeElement<2, 2>>(fall_n::gauss::Legendre<1>{},
+        D.make_element<fall_n::mesh::LagrangeElement<2, 2>>(fall_n::gauss::Legendre<1>{},
                                              static_cast<std::size_t>(e), conn.data());
     }
     D.assemble_sieve();
@@ -161,13 +161,13 @@ Run run_space(double top, const std::vector<double>& levels) {
     using ModelT  = Model<TimoshenkoBeam3D, beam::Corotational, 6, PolicyT>;
     using SolverT = fall_n::NonlinearAnalysis<TimoshenkoBeam3D, beam::Corotational, 6, PolicyT>;
 
-    Domain<3> D;
+    fall_n::Domain<3> D;
     for (int i = 0; i <= elements; ++i) {
         D.add_node(static_cast<std::size_t>(i), length * i / elements, 0.0, 0.0);
     }
     for (int e = 0; e < elements; ++e) {
         std::array<PetscInt, 2> conn{e, e + 1};
-        D.make_element<LagrangeElement<3, 2>>(fall_n::gauss::Legendre<1>{},
+        D.make_element<fall_n::mesh::LagrangeElement<3, 2>>(fall_n::gauss::Legendre<1>{},
                                              static_cast<std::size_t>(e), conn.data());
     }
     D.assemble_sieve();

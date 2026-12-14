@@ -230,7 +230,7 @@ static std::vector<StepRecord> run_v2_beam_impl(
         conn[i] = static_cast<PetscInt>(i);
     }
 
-    auto& geom = domain.template make_element<LagrangeElement<3, N>>(
+    auto& geom = domain.template make_element<mesh::LagrangeElement<3, N>>(
         gauss::Legendre<N - 1>{}, tag++, conn);
     geom.set_physical_group("Column_V2");
 
@@ -318,7 +318,7 @@ std::vector<StepRecord> run_v2_beam_by_nodes(
 // ═════════════════════════════════════════════════════════════════════════════
 
 struct V2MeshSpec {
-    HexOrder order;
+    mesh::HexOrder order;
     int nx, ny, nz;
     std::string label;
 };
@@ -359,7 +359,7 @@ static std::vector<StepRecord> run_v2_continuum_impl(
         {0.0, z0, bar_a, bar_d}, {0.0, z1, bar_a, bar_d},
     };
 
-    PrismaticSpec spec{
+    mesh::PrismaticSpec spec{
         .width  = v2::COL_BX,
         .height = v2::COL_BY,
         .length = v2::H,
@@ -413,7 +413,7 @@ static std::vector<StepRecord> run_v2_continuum_impl(
     MixedModel model{domain, std::move(elements)};
 
     // BCs: fix base, impose horizontal displacement at top
-    const auto face_min = grid.nodes_on_face(PrismFace::MinZ);
+    const auto face_min = grid.nodes_on_face(mesh::PrismFace::MinZ);
     for (auto nid : face_min) {
         if (domain.node(static_cast<std::size_t>(nid)).num_dof() == 0)
             continue;
@@ -434,7 +434,7 @@ static std::vector<StepRecord> run_v2_continuum_impl(
         }
     }
 
-    const auto face_max = grid.nodes_on_face(PrismFace::MaxZ);
+    const auto face_max = grid.nodes_on_face(mesh::PrismFace::MaxZ);
     for (auto nid : face_max) {
         if (domain.node(static_cast<std::size_t>(nid)).num_dof() == 0)
             continue;
@@ -555,17 +555,17 @@ static std::vector<StepRecord> run_v2_continuum_impl(
 // Mesh configurations for the convergence study
 static const std::array<V2MeshSpec, 9> kV2MeshConfigs = {{
     // Hex8 — Linear
-    {HexOrder::Linear, 4, 3, 8,  "Hex8_coarse"},
-    {HexOrder::Linear, 6, 4, 16, "Hex8_medium"},
-    {HexOrder::Linear, 8, 6, 24, "Hex8_fine"},
+    {mesh::HexOrder::Linear, 4, 3, 8,  "Hex8_coarse"},
+    {mesh::HexOrder::Linear, 6, 4, 16, "Hex8_medium"},
+    {mesh::HexOrder::Linear, 8, 6, 24, "Hex8_fine"},
     // Hex20 — Serendipity
-    {HexOrder::Serendipity, 2, 2, 4,  "Hex20_coarse"},
-    {HexOrder::Serendipity, 4, 3, 8,  "Hex20_medium"},
-    {HexOrder::Serendipity, 6, 4, 12, "Hex20_fine"},
+    {mesh::HexOrder::Serendipity, 2, 2, 4,  "Hex20_coarse"},
+    {mesh::HexOrder::Serendipity, 4, 3, 8,  "Hex20_medium"},
+    {mesh::HexOrder::Serendipity, 6, 4, 12, "Hex20_fine"},
     // Hex27 — Quadratic
-    {HexOrder::Quadratic, 2, 2, 4, "Hex27_coarse"},
-    {HexOrder::Quadratic, 3, 2, 6, "Hex27_medium"},
-    {HexOrder::Quadratic, 4, 3, 8, "Hex27_fine"},
+    {mesh::HexOrder::Quadratic, 2, 2, 4, "Hex27_coarse"},
+    {mesh::HexOrder::Quadratic, 3, 2, 6, "Hex27_medium"},
+    {mesh::HexOrder::Quadratic, 4, 3, 8, "Hex27_fine"},
 }};
 
 std::vector<StepRecord> run_v2_continuum_by_label(
@@ -618,7 +618,7 @@ std::vector<StepRecord> run_v2_fe2(
         conn[i] = static_cast<PetscInt>(i);
     }
 
-    auto& geom = macro_domain.template make_element<LagrangeElement<3, N_MACRO>>(
+    auto& geom = macro_domain.template make_element<mesh::LagrangeElement<3, N_MACRO>>(
         gauss::Legendre<N_MACRO - 1>{}, tag++, conn);
     geom.set_physical_group("Macro_Column_V2");
 
@@ -667,7 +667,7 @@ std::vector<StepRecord> run_v2_fe2(
     sub_spec.nx = 4;
     sub_spec.ny = 3;
     sub_spec.nz = 4;
-    sub_spec.hex_order = HexOrder::Quadratic;   // Hex27
+    sub_spec.hex_order = mesh::HexOrder::Quadratic;   // Hex27
     // Transfer rebar bars into SubModelSpec format
     for (const auto& rb : rebar_spec.bars) {
         sub_spec.rebar_bars.push_back({rb.ly, rb.lz, rb.area, rb.diameter});

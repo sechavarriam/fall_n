@@ -32,7 +32,7 @@ std::vector<StepRecord> run_case0(const std::string& out_dir,
         conn[i] = static_cast<PetscInt>(i);
     }
 
-    auto& geom = domain.template make_element<LagrangeElement<3, N>>(
+    auto& geom = domain.template make_element<mesh::LagrangeElement<3, N>>(
         gauss::Legendre<N - 1>{}, tag++, conn);
     geom.set_physical_group("Column");
 
@@ -132,7 +132,7 @@ static std::vector<StepRecord> run_case1_impl(
         conn[i] = static_cast<PetscInt>(i);
     }
 
-    auto& geom = domain.template make_element<LagrangeElement<3, N>>(
+    auto& geom = domain.template make_element<mesh::LagrangeElement<3, N>>(
         gauss::Legendre<N - 1>{}, tag++, conn);
     geom.set_physical_group("Column");
 
@@ -224,16 +224,16 @@ std::vector<StepRecord> run_case1_by_nodes(
 }
 
 static std::vector<StepRecord> run_case2_impl(
-    HexOrder order,
+    mesh::HexOrder order,
     const std::string& out_dir,
     const CyclicValidationRunConfig& cfg)
 {
-    const char* label = (order == HexOrder::Linear)
+    const char* label = (order == mesh::HexOrder::Linear)
                       ? "Hex8"
-                      : (order == HexOrder::Serendipity ? "Hex20" : "Hex27");
-    const char sub = (order == HexOrder::Linear)
+                      : (order == mesh::HexOrder::Serendipity ? "Hex20" : "Hex27");
+    const char sub = (order == mesh::HexOrder::Linear)
                    ? 'a'
-                   : (order == HexOrder::Serendipity ? 'b' : 'c');
+                   : (order == mesh::HexOrder::Serendipity ? 'b' : 'c');
 
     std::println("\n  Case 2{}: {} reinforced column  ({}×{}×{} mesh)",
                  sub, label, C_NX, C_NY, C_NZ);
@@ -254,7 +254,7 @@ static std::vector<StepRecord> run_case2_impl(
         {y0, 0.0, bar_a, bar_d}, {y1, 0.0, bar_a, bar_d},
     };
 
-    PrismaticSpec spec{
+    mesh::PrismaticSpec spec{
         .width = COL_B,
         .height = COL_H,
         .length = H,
@@ -307,7 +307,7 @@ static std::vector<StepRecord> run_case2_impl(
 
     MixedModel model{domain, std::move(elements)};
 
-    const auto face_min = grid.nodes_on_face(PrismFace::MinZ);
+    const auto face_min = grid.nodes_on_face(mesh::PrismFace::MinZ);
     for (auto nid : face_min) {
         if (domain.node(static_cast<std::size_t>(nid)).num_dof() == 0) {
             continue;
@@ -329,7 +329,7 @@ static std::vector<StepRecord> run_case2_impl(
         }
     }
 
-    const auto face_max = grid.nodes_on_face(PrismFace::MaxZ);
+    const auto face_max = grid.nodes_on_face(mesh::PrismFace::MaxZ);
     for (auto nid : face_max) {
         if (domain.node(static_cast<std::size_t>(nid)).num_dof() == 0) {
             continue;
@@ -454,9 +454,9 @@ std::vector<StepRecord> run_case2_variant(
     const CyclicValidationRunConfig& cfg)
 {
     switch (variant) {
-    case 'a': return run_case2_impl(HexOrder::Linear, out_dir, cfg);
-    case 'b': return run_case2_impl(HexOrder::Serendipity, out_dir, cfg);
-    case 'c': return run_case2_impl(HexOrder::Quadratic, out_dir, cfg);
+    case 'a': return run_case2_impl(mesh::HexOrder::Linear, out_dir, cfg);
+    case 'b': return run_case2_impl(mesh::HexOrder::Serendipity, out_dir, cfg);
+    case 'c': return run_case2_impl(mesh::HexOrder::Quadratic, out_dir, cfg);
     default:
         throw std::invalid_argument(
             "Case 2 supports only variants a (Hex8), b (Hex20), c (Hex27).");
@@ -490,7 +490,7 @@ std::vector<StepRecord> run_case3(const std::string& out_dir,
     }};
     for (auto [base, top] : col_pairs) {
         PetscInt conn[2] = {base, top};
-        auto& g = domain.make_element<LagrangeElement<3, 2>>(
+        auto& g = domain.make_element<mesh::LagrangeElement<3, 2>>(
             gauss::Legendre<2>{}, tag++, conn);
         g.set_physical_group("Columns");
     }
@@ -500,7 +500,7 @@ std::vector<StepRecord> run_case3(const std::string& out_dir,
         for (int i = 0; i < 16; ++i) {
             slab_conn[i] = 4 + i;
         }
-        auto& g = domain.make_element<LagrangeElement<3, 4, 4>>(
+        auto& g = domain.make_element<mesh::LagrangeElement<3, 4, 4>>(
             gauss::Legendre<4, 4>{}, tag++, slab_conn);
         g.set_physical_group("Slabs");
     }

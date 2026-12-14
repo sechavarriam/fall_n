@@ -20,14 +20,14 @@ bool approx(double a, double b, double tol = 1e-12) {
 // runtime assertions.
 
 TEST_CASE("default construction is zero-initialized") {
-    constexpr geometry::Point<3> p{};
+    constexpr fall_n::geom::Point<3> p{};
     static_assert(p.coord(0) == 0.0);
     static_assert(p.coord(1) == 0.0);
     static_assert(p.coord(2) == 0.0);
 }
 
 TEST_CASE("variadic constructor") {
-    constexpr geometry::Point<3> p{1.0, 2.0, 3.0};
+    constexpr fall_n::geom::Point<3> p{1.0, 2.0, 3.0};
     static_assert(p.coord(0) == 1.0);
     static_assert(p.coord(1) == 2.0);
     static_assert(p.coord(2) == 3.0);
@@ -35,13 +35,13 @@ TEST_CASE("variadic constructor") {
 
 TEST_CASE("array constructor") {
     constexpr std::array<double, 2> arr{4.0, 5.0};
-    constexpr geometry::Point<2> p{arr};
+    constexpr fall_n::geom::Point<2> p{arr};
     static_assert(p.coord(0) == 4.0);
     static_assert(p.coord(1) == 5.0);
 }
 
 TEST_CASE("set_coord by index and by array") {
-    geometry::Point<3> p{};
+    fall_n::geom::Point<3> p{};
     p.set_coord(0, 10.0);
     p.set_coord(1, 20.0);
     p.set_coord(2, 30.0);
@@ -56,7 +56,7 @@ TEST_CASE("set_coord by index and by array") {
 }
 
 TEST_CASE("coord returns a reference to the internal array") {
-    geometry::Point<2> p{3.0, 4.0};
+    fall_n::geom::Point<2> p{3.0, 4.0};
     const auto& ref = p.coord();
     CHECK(&ref == &p.coord());  // same object
     CHECK(approx(ref[0], 3.0));
@@ -64,19 +64,19 @@ TEST_CASE("coord returns a reference to the internal array") {
 }
 
 TEST_CASE("static dim member") {
-    static_assert(geometry::Point<1>::dim == 1);
-    static_assert(geometry::Point<2>::dim == 2);
-    static_assert(geometry::Point<3>::dim == 3);
+    static_assert(fall_n::geom::Point<1>::dim == 1);
+    static_assert(fall_n::geom::Point<2>::dim == 2);
+    static_assert(fall_n::geom::Point<3>::dim == 3);
 }
 
 TEST_CASE("Point satisfies the PointT concept") {
-    static_assert(geometry::PointT<geometry::Point<1>>);
-    static_assert(geometry::PointT<geometry::Point<2>>);
-    static_assert(geometry::PointT<geometry::Point<3>>);
+    static_assert(fall_n::geom::PointT<fall_n::geom::Point<1>>);
+    static_assert(fall_n::geom::PointT<fall_n::geom::Point<2>>);
+    static_assert(fall_n::geom::PointT<fall_n::geom::Point<3>>);
 }
 
 TEST_CASE("Point is usable at compile time") {
-    constexpr geometry::Point<3> p{1.0, 2.0, 3.0};
+    constexpr fall_n::geom::Point<3> p{1.0, 2.0, 3.0};
     constexpr auto arr = p.coord();
     static_assert(arr[0] == 1.0);
     static_assert(arr[1] == 2.0);
@@ -87,14 +87,14 @@ TEST_CASE("Point is usable at compile time") {
 }
 
 TEST_CASE("one-dimensional point") {
-    constexpr geometry::Point<1> p{42.0};
+    constexpr fall_n::geom::Point<1> p{42.0};
     static_assert(p.coord(0) == 42.0);
     static_assert(p.dim == 1);
 }
 
 TEST_CASE("copies are independent") {
-    geometry::Point<3> a{1.0, 2.0, 3.0};
-    geometry::Point<3> b = a;            // copy
+    fall_n::geom::Point<3> a{1.0, 2.0, 3.0};
+    fall_n::geom::Point<3> b = a;            // copy
     b.set_coord(0, 99.0);
     CHECK(approx(a.coord(0), 1.0));      // a unchanged
     CHECK(approx(b.coord(0), 99.0));
@@ -102,20 +102,20 @@ TEST_CASE("copies are independent") {
 
 TEST_CASE("variadic constructor rejects the wrong arity") {
     // geometry::Point<3> p{1.0, 2.0};  // must not compile
-    static_assert(!std::is_constructible_v<geometry::Point<3>, double, double>);
+    static_assert(!std::is_constructible_v<fall_n::geom::Point<3>, double, double>);
     // geometry::Point<2> q{1.0, 2.0, 3.0};  // must not compile
-    static_assert(!std::is_constructible_v<geometry::Point<2>, double, double, double>);
+    static_assert(!std::is_constructible_v<fall_n::geom::Point<2>, double, double, double>);
 }
 
 TEST_CASE("coord aliases the internal storage for lvalues") {
-    geometry::Point<3> p{2.0, 4.0, 6.0};
+    fall_n::geom::Point<3> p{2.0, 4.0, 6.0};
     const auto& coords = p.coord();
     CHECK(&coords == &p.coord());
     CHECK(coords.data() == p.data());
 }
 
 TEST_CASE("data exposes contiguous coordinate storage") {
-    geometry::Point<2> p{5.0, 7.0};
+    fall_n::geom::Point<2> p{5.0, 7.0};
     const double* data = p.data();
     CHECK(approx(data[0], 5.0));
     CHECK(approx(data[1], 7.0));

@@ -22,8 +22,7 @@ $MeshFormat // same as MSH version 2
 $EndMeshFormat
 */
 
-namespace gmsh
-{
+namespace fall_n::mesh::msh {
     struct MeshFormatInfo
     {
         double version{0.0};
@@ -67,7 +66,7 @@ namespace gmsh
     };
 
 
-} // namespace gmsh
+}  // namespace fall_n::mesh::msh
 
 
 

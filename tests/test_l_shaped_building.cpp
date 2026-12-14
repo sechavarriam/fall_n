@@ -12,7 +12,7 @@
 //  Rectangular building (no cutout), the baseline
 // ─────────────────────────────────────────────────────────────────────
 TEST_CASE("rectangular baseline building") {
-    auto [domain, grid] = fall_n::make_building_domain({
+    auto [domain, grid] = fall_n::mesh::make_building_domain({
         .x_axes       = {0.0, 6.0, 12.0, 18.0},
         .y_axes       = {0.0, 5.0, 10.0},
         .num_stories  = 3,
@@ -53,7 +53,7 @@ TEST_CASE("L-shaped building with a corner cutout") {
     //         └──┴──┴──┘
     //        x=0  1  2
     //
-    auto [domain, grid] = fall_n::make_building_domain({
+    auto [domain, grid] = fall_n::mesh::make_building_domain({
         .x_axes       = {0.0, 6.0, 12.0, 18.0},
         .y_axes       = {0.0, 5.0, 10.0},
         .num_stories  = 3,
@@ -126,7 +126,7 @@ TEST_CASE("setback building with a cutout above story 2") {
     //   Stories 3-4:   ┌──┐    (1 bay)
     //   Stories 1-2:   ├──┼──┤  (2 bays)
     //
-    auto [domain, grid] = fall_n::make_building_domain({
+    auto [domain, grid] = fall_n::mesh::make_building_domain({
         .x_axes       = {0.0, 5.0, 10.0},
         .y_axes       = {0.0, 6.0},
         .num_stories  = 4,
@@ -170,7 +170,7 @@ TEST_CASE("large L-shaped building") {
     //        └──┴──┴──┴──┘
     //       x=0  1  2  3
     //
-    auto [domain, grid] = fall_n::make_building_domain({
+    auto [domain, grid] = fall_n::mesh::make_building_domain({
         .x_axes       = {0.0, 5.0, 10.0, 15.0, 20.0},
         .y_axes       = {0.0, 5.0, 10.0, 15.0},
         .num_stories  = 2,
@@ -207,7 +207,7 @@ TEST_CASE("beam count of an L-shaped building") {
     //        └──┴──┘
     //       x=0  1
     //
-    auto [domain, grid] = fall_n::make_building_domain({
+    auto [domain, grid] = fall_n::mesh::make_building_domain({
         .x_axes       = {0.0, 5.0, 10.0},
         .y_axes       = {0.0, 5.0, 10.0},
         .num_stories  = 1,
@@ -248,7 +248,7 @@ TEST_CASE("beam count of an L-shaped building") {
 }
 
 TEST_CASE("Timoshenko N=4 frame domain with Lobatto stations") {
-    auto [domain, grid] = fall_n::make_building_domain({
+    auto [domain, grid] = fall_n::mesh::make_building_domain({
         .x_axes       = {0.0, 6.0},
         .y_axes       = {0.0, 5.0},
         .num_stories  = 1,

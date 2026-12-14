@@ -91,7 +91,7 @@ private:
 public:
     void setup_longitudinal_bars(
         const Domain<3>& domain,
-        const PrismaticGrid& grid,
+        const mesh::PrismaticGrid& grid,
         const std::vector<RebarNodeEmbedding>& embeddings,
         std::size_t num_bars,
         double alpha,

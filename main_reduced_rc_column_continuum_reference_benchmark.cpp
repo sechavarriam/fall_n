@@ -25,8 +25,8 @@
 
 namespace {
 
-using fall_n::HexOrder;
-using fall_n::LongitudinalBiasLocation;
+using fall_n::mesh::HexOrder;
+using fall_n::mesh::LongitudinalBiasLocation;
 using fall_n::table_cyclic_validation::CyclicValidationRunConfig;
 using fall_n::validation_reboot::ReducedRCColumnContinuationKind;
 using fall_n::validation_reboot::ReducedRCColumnContinuumAxialPreloadTransferMode;
@@ -217,36 +217,36 @@ classify_benchmark_analysis_kind(
         cyclic;
 }
 
-[[nodiscard]] HexOrder parse_hex_order(std::string value)
+[[nodiscard]] fall_n::mesh::HexOrder parse_hex_order(std::string value)
 {
     value = to_lower_copy(std::move(value));
     if (value == "hex8" || value == "linear") {
-        return HexOrder::Linear;
+        return fall_n::mesh::HexOrder::Linear;
     }
     if (value == "hex20" || value == "serendipity") {
-        return HexOrder::Serendipity;
+        return fall_n::mesh::HexOrder::Serendipity;
     }
     if (value == "hex27" || value == "quadratic") {
-        return HexOrder::Quadratic;
+        return fall_n::mesh::HexOrder::Quadratic;
     }
     throw std::invalid_argument("Unsupported --hex-order value.");
 }
 
-[[nodiscard]] LongitudinalBiasLocation
+[[nodiscard]] fall_n::mesh::LongitudinalBiasLocation
 parse_longitudinal_bias_location(std::string value)
 {
     value = to_lower_copy(std::move(value));
     if (value == "fixed-end" || value == "fixed_end" || value == "base" ||
         value == "base-end") {
-        return LongitudinalBiasLocation::FixedEnd;
+        return fall_n::mesh::LongitudinalBiasLocation::FixedEnd;
     }
     if (value == "loaded-end" || value == "loaded_end" ||
         value == "tip" || value == "top") {
-        return LongitudinalBiasLocation::LoadedEnd;
+        return fall_n::mesh::LongitudinalBiasLocation::LoadedEnd;
     }
     if (value == "both-ends" || value == "both_ends" ||
         value == "symmetric" || value == "ends") {
-        return LongitudinalBiasLocation::BothEnds;
+        return fall_n::mesh::LongitudinalBiasLocation::BothEnds;
     }
     throw std::invalid_argument("Unsupported --longitudinal-bias-location value.");
 }

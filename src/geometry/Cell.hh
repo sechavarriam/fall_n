@@ -19,7 +19,7 @@
 #include <fall_n/util/index.hh>
 #include "../numerics/Interpolation/LagrangeInterpolation.hh"
 
-namespace geometry::cell {
+namespace fall_n::geom::detail {
 
 // HELPER FUNCTIONS ================================================================================
 static inline constexpr double delta_i(int n ) {
@@ -75,7 +75,7 @@ static inline constexpr Point<sizeof...(n)> node_ijk(std::array<std::size_t,size
 //
 // =================================================================================================
 
-namespace subentity_detail {
+
 
     // ── Combinatorial helpers (constexpr) ────────────────────────────────
 
@@ -296,10 +296,14 @@ namespace subentity_detail {
         }
     };
 
-} // namespace subentity_detail
+
 
 
 // CLASS DEFINITION ================================================================================
+
+}  // namespace fall_n::geom::detail
+
+namespace fall_n::geom {
 
 template <std::size_t... n> // n: Number of nodes per direction.
 class LagrangianCell {
@@ -307,7 +311,7 @@ class LagrangianCell {
   static constexpr std::size_t dim    {sizeof...(n)};
   static constexpr std::size_t num_nodes_{(n*...)};
 
-  using Point = geometry::Point<dim>;
+  using Point = Point<dim>;
   using Array = std::array<double, dim>;
   
   template<std::size_t... num_nodes_in_each_direction>
@@ -317,16 +321,16 @@ public:
   // Lattice nodes in column-major order (see fall_n::util::unflatten).
   static constexpr std::array<Point, num_nodes_> reference_nodes = []() consteval {
     std::array<Point, num_nodes_> nodes;
-    for (std::size_t i = 0; i < num_nodes_; ++i) nodes[i] = node_ijk<n...>(fall_n::util::unflatten<n...>(i));
+    for (std::size_t i = 0; i < num_nodes_; ++i) nodes[i] = detail::node_ijk<n...>(fall_n::util::unflatten<n...>(i));
     return nodes;
   }();
   
-  static constexpr Basis<n...> basis{equally_spaced_coordinates<n>()...}; //n funtors that generate lambdas
+  static constexpr Basis<n...> basis{detail::equally_spaced_coordinates<n>()...}; //n funtors that generate lambdas
 
   // ── Subentity topology (compile-time) ──────────────────────────────
   template <std::size_t sub_dim>
   requires (sub_dim < dim)
-  using Subentity = subentity_detail::SubentityDescriptor<sub_dim, n...>;
+  using Subentity = detail::SubentityDescriptor<sub_dim, n...>;
 
   // Codim-1 subentities (faces in 3D, edges in 2D, endpoints in 1D)
   using Faces    = Subentity<dim - 1>;
@@ -350,6 +354,6 @@ public:
 
 // ==================================================================================================
 
-} // namespace geometry::cell
+}  // namespace fall_n::geom
 
 #endif // FALL_N_REFERENCE_CELL

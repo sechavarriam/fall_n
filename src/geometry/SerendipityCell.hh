@@ -7,7 +7,7 @@
 #include "Point.hh"
 #include <fall_n/math/Embeddable.hh>
 
-namespace geometry::cell {
+namespace fall_n::geom::detail {
 
 consteval std::size_t serendipity_num_nodes(std::size_t top_dim,
                                             std::size_t order) {
@@ -73,18 +73,22 @@ consteval auto serendipity_reference_nodes() {
     return nodes;
 }
 
+}  // namespace fall_n::geom::detail
+
+namespace fall_n::geom {
+
 template <std::size_t TopDim, std::size_t Order>
     requires (fall_n::math::Embeddable<TopDim> && (Order == 1 || Order == 2))
 class SerendipityBasis {
 public:
     static constexpr std::size_t dim       = TopDim;
     static constexpr std::size_t order     = Order;
-    static constexpr std::size_t num_nodes = serendipity_num_nodes(TopDim, Order);
+    static constexpr std::size_t num_nodes = detail::serendipity_num_nodes(TopDim, Order);
 
     using NaturalArray = std::array<double, TopDim>;
 
 private:
-    static constexpr auto reference_nodes_ = serendipity_reference_nodes<TopDim, Order>();
+    static constexpr auto reference_nodes_ = detail::serendipity_reference_nodes<TopDim, Order>();
 
     static constexpr double inv_pow2(std::size_t exp) noexcept {
         double value = 1.0;
@@ -244,10 +248,10 @@ class SerendipityCell {
 public:
     static constexpr std::size_t dim       = TopDim;
     static constexpr std::size_t order     = Order;
-    static constexpr std::size_t num_nodes = serendipity_num_nodes(TopDim, Order);
+    static constexpr std::size_t num_nodes = detail::serendipity_num_nodes(TopDim, Order);
     static constexpr std::size_t num_faces = 2 * TopDim;
 
-    static constexpr auto reference_nodes = serendipity_reference_nodes<TopDim, Order>();
+    static constexpr auto reference_nodes = detail::serendipity_reference_nodes<TopDim, Order>();
     static constexpr SerendipityBasis<TopDim, Order> basis{};
 
     struct FaceNodeIndices {
@@ -331,6 +335,6 @@ public:
     }
 };
 
-} // namespace geometry::cell
+}  // namespace fall_n::geom
 
 #endif // FALL_N_SERENDIPITY_CELL_HH

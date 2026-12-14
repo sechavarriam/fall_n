@@ -157,8 +157,8 @@ static int SUB_NZ = 4;
 //  resolution. Infrastructure lives in PrismaticDomainBuilder and is already
 //  forwarded by MultiscaleCoordinator::build_sub_models via SubModelSpec.
 static double SUB_BIAS_POWER = 1.0;
-static LongitudinalBiasLocation SUB_BIAS_LOC =
-    LongitudinalBiasLocation::FixedEnd;
+static mesh::LongitudinalBiasLocation SUB_BIAS_LOC =
+    mesh::LongitudinalBiasLocation::FixedEnd;
 
 // ── Macro node / element layout ──────────────────────────────────────────────
 //  N_ELEMS two-node elements stacked along z: nodes 0 (base) … N_ELEMS (top).
@@ -430,11 +430,11 @@ void print_usage(const char* prog)
         } else if (arg == "--sub-bias-location") {
             const auto value = next();
             if (value == "fixed-end")
-                SUB_BIAS_LOC = LongitudinalBiasLocation::FixedEnd;
+                SUB_BIAS_LOC = mesh::LongitudinalBiasLocation::FixedEnd;
             else if (value == "loaded-end")
-                SUB_BIAS_LOC = LongitudinalBiasLocation::LoadedEnd;
+                SUB_BIAS_LOC = mesh::LongitudinalBiasLocation::LoadedEnd;
             else if (value == "both-ends")
-                SUB_BIAS_LOC = LongitudinalBiasLocation::BothEnds;
+                SUB_BIAS_LOC = mesh::LongitudinalBiasLocation::BothEnds;
             else throw std::invalid_argument(
                 "unknown --sub-bias-location: " + value +
                 " (use fixed-end|loaded-end|both-ends)");
@@ -629,7 +629,7 @@ static int run_column_fe2(const CliOptions& opts)
 
     for (int e = 0; e < N_ELEMS; ++e) {
         PetscInt conn[2] = {e, e + 1};
-        auto& geom = domain.make_element<LagrangeElement<3, 2>>(
+        auto& geom = domain.make_element<mesh::LagrangeElement<3, 2>>(
             gauss::Legendre<1>{}, tag++, conn);
         geom.set_physical_group("Columns");
     }
@@ -746,7 +746,7 @@ static int run_column_fe2(const CliOptions& opts)
             .nx = SUB_NX,
             .ny = SUB_NY,
             .nz = SUB_NZ,
-            .hex_order = HexOrder::Quadratic,
+            .hex_order = mesh::HexOrder::Quadratic,
             .longitudinal_bias_power = SUB_BIAS_POWER,
             .longitudinal_bias_location = SUB_BIAS_LOC,
             .rebar_bars = std::move(bars),

@@ -91,7 +91,7 @@ struct Run {
     bool fixed_step{false};
 };
 
-void build_cube(Domain<3>& domain) {
+void build_cube(fall_n::Domain<3>& domain) {
     domain.preallocate_node_capacity(8);
     domain.add_node(0, 0.0, 0.0, 0.0);
     domain.add_node(1, 1.0, 0.0, 0.0);
@@ -102,7 +102,7 @@ void build_cube(Domain<3>& domain) {
     domain.add_node(6, 0.0, 1.0, 1.0);
     domain.add_node(7, 1.0, 1.0, 1.0);
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    domain.make_element<LagrangeElement<3, 2, 2, 2>>(
+    domain.make_element<fall_n::mesh::LagrangeElement<3, 2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
     domain.assemble_sieve();
 }
@@ -126,7 +126,7 @@ double first_entry(Mat a) {
 Run integrate(double dt) {
     using Policy = ThreeDimensionalMaterial;
 
-    Domain<3> domain;
+    fall_n::Domain<3> domain;
     build_cube(domain);
     ContinuumIsotropicElasticMaterial site{young, poisson};
     Material<Policy> material{site, ElasticUpdate{}};

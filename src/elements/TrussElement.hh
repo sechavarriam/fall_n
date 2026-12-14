@@ -46,7 +46,7 @@ class TrussElement {
         double weight_measure = 0.0;
     };
 
-    ElementGeometry<Dim>* geometry_{};
+    fall_n::mesh::ElementGeometry<Dim>* geometry_{};
     std::vector<Material<UniaxialMaterial>> materials_{};
     double area_{0.0};
     double reference_length_{0.0};
@@ -243,7 +243,7 @@ class TrussElement {
 
 public:
     TrussElement(
-        ElementGeometry<Dim>* geometry,
+        fall_n::mesh::ElementGeometry<Dim>* geometry,
         Material<UniaxialMaterial> material,
         double area)
         : geometry_{geometry}

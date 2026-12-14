@@ -28,7 +28,7 @@ static constexpr std::size_t NDOF = DIM;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-static void create_unit_cube(Domain<DIM>& D) {
+static void create_unit_cube(fall_n::Domain<DIM>& D) {
     D.preallocate_node_capacity(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
@@ -40,7 +40,7 @@ static void create_unit_cube(Domain<DIM>& D) {
     D.add_node(7, 1.0, 1.0, 1.0);
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    D.make_element<LagrangeElement<3, 2, 2, 2>>(
+    D.make_element<fall_n::mesh::LagrangeElement<3, 2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
     D.assemble_sieve();
 }
@@ -108,7 +108,7 @@ static constexpr auto representative_computational_variational_slice_matrix =
 
 /// Create a fresh Model with unit cube, BCs, and forces.
 struct NLFixture {
-    Domain<DIM>                               domain;
+    fall_n::Domain<DIM>                               domain;
     ContinuumIsotropicElasticMaterial         mat_site{200.0, 0.3};
     Material<Policy>                          mat{mat_site, ElasticUpdate{}};
     std::unique_ptr<ModelT>                   model;
@@ -127,7 +127,7 @@ struct NLFixture {
 
 /// Create a fixture for DynamicAnalysis (reuse from steppable_dynamic tests).
 struct DynFixture {
-    Domain<DIM>                               domain;
+    fall_n::Domain<DIM>                               domain;
     ContinuumIsotropicElasticMaterial         mat_site{1000.0, 0.0};
     Material<Policy>                          mat{mat_site, ElasticUpdate{}};
     std::unique_ptr<Model<Policy>>            model;
@@ -142,7 +142,7 @@ struct DynFixture {
 };
 
 struct ArcFixture {
-    Domain<DIM>                               domain;
+    fall_n::Domain<DIM>                               domain;
     ContinuumIsotropicElasticMaterial         mat_site{200.0, 0.3};
     Material<Policy>                          mat{mat_site, ElasticUpdate{}};
     std::unique_ptr<ModelTL>                  model;

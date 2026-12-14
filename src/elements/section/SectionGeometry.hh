@@ -29,7 +29,7 @@
 #include <cmath>
 #include <numbers>
 
-namespace section {
+namespace fall_n::geom {
 
 // ── Concept ─────────────────────────────────────────────────────────────────
 
@@ -177,6 +177,6 @@ static_assert(SectionGeometryLike<CircularSection>,
 static_assert(SectionGeometryLike<GenericSection>,
               "GenericSection must satisfy SectionGeometryLike.");
 
-} // namespace section
+}  // namespace fall_n::geom
 
 #endif // FALL_N_SECTION_GEOMETRY_HH

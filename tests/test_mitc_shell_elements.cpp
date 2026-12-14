@@ -47,19 +47,19 @@ int count_zero_eigenvalues(ShellElem& elem, double tol = 1e-6) {
 // ═════════════════════════════════════════════════════════════════════════
 
 struct MITC4Fixture {
-    Node<3> n0{0, 0.0, 0.0, 0.0};
-    Node<3> n1{1, 1.0, 0.0, 0.0};
-    Node<3> n2{2, 0.0, 1.0, 0.0};
-    Node<3> n3{3, 1.0, 1.0, 0.0};
+    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::Node<3> n1{1, 1.0, 0.0, 0.0};
+    fall_n::Node<3> n2{2, 0.0, 1.0, 0.0};
+    fall_n::Node<3> n3{3, 1.0, 1.0, 0.0};
 
-    LagrangeElement<3, 2, 2> element;
+    fall_n::mesh::LagrangeElement<3, 2, 2> element;
     fall_n::gauss::Legendre<2, 2> integrator;
-    ElementGeometry<3> geom;
+    fall_n::mesh::ElementGeometry<3> geom;
     MindlinShellMaterial relation{E, nu, t};
     Material<MindlinReissnerShell3D> material{relation, ElasticUpdate{}};
 
     MITC4Fixture()
-        : element{std::array<Node<3>*, 4>{&n0, &n1, &n2, &n3}}
+        : element{std::array<fall_n::Node<3>*, 4>{&n0, &n1, &n2, &n3}}
         , geom{element, integrator}
     {
         geom.set_sieve_id(0);
@@ -78,24 +78,24 @@ struct MITC9Fixture {
     // 9 nodes for a 1×1 unit square on the z=0 plane
     // LagrangianCell<3,3> ordering: tensor product {-1,0,+1}×{-1,0,+1}
     // Mapped to physical: [0,1]×[0,1]
-    Node<3> n0{0,  0.0, 0.0, 0.0};  // (-1,-1) → (0,0)
-    Node<3> n1{1,  0.5, 0.0, 0.0};  // ( 0,-1) → (0.5,0)
-    Node<3> n2{2,  1.0, 0.0, 0.0};  // (+1,-1) → (1,0)
-    Node<3> n3{3,  0.0, 0.5, 0.0};  // (-1, 0) → (0,0.5)
-    Node<3> n4{4,  0.5, 0.5, 0.0};  // ( 0, 0) → (0.5,0.5) center
-    Node<3> n5{5,  1.0, 0.5, 0.0};  // (+1, 0) → (1,0.5)
-    Node<3> n6{6,  0.0, 1.0, 0.0};  // (-1,+1) → (0,1)
-    Node<3> n7{7,  0.5, 1.0, 0.0};  // ( 0,+1) → (0.5,1)
-    Node<3> n8{8,  1.0, 1.0, 0.0};  // (+1,+1) → (1,1)
+    fall_n::Node<3> n0{0,  0.0, 0.0, 0.0};  // (-1,-1) → (0,0)
+    fall_n::Node<3> n1{1,  0.5, 0.0, 0.0};  // ( 0,-1) → (0.5,0)
+    fall_n::Node<3> n2{2,  1.0, 0.0, 0.0};  // (+1,-1) → (1,0)
+    fall_n::Node<3> n3{3,  0.0, 0.5, 0.0};  // (-1, 0) → (0,0.5)
+    fall_n::Node<3> n4{4,  0.5, 0.5, 0.0};  // ( 0, 0) → (0.5,0.5) center
+    fall_n::Node<3> n5{5,  1.0, 0.5, 0.0};  // (+1, 0) → (1,0.5)
+    fall_n::Node<3> n6{6,  0.0, 1.0, 0.0};  // (-1,+1) → (0,1)
+    fall_n::Node<3> n7{7,  0.5, 1.0, 0.0};  // ( 0,+1) → (0.5,1)
+    fall_n::Node<3> n8{8,  1.0, 1.0, 0.0};  // (+1,+1) → (1,1)
 
-    LagrangeElement<3, 3, 3> element;
+    fall_n::mesh::LagrangeElement<3, 3, 3> element;
     fall_n::gauss::Legendre<3, 3> integrator;  // 3×3 = 9 Gauss points
-    ElementGeometry<3> geom;
+    fall_n::mesh::ElementGeometry<3> geom;
     MindlinShellMaterial relation{E, nu, t};
     Material<MindlinReissnerShell3D> material{relation, ElasticUpdate{}};
 
     MITC9Fixture()
-        : element{std::array<Node<3>*, 9>{&n0, &n1, &n2, &n3, &n4, &n5, &n6, &n7, &n8}}
+        : element{std::array<fall_n::Node<3>*, 9>{&n0, &n1, &n2, &n3, &n4, &n5, &n6, &n7, &n8}}
         , geom{element, integrator}
     {
         geom.set_sieve_id(0);
@@ -113,33 +113,33 @@ struct MITC16Fixture {
     // 16 nodes for a 1×1 unit square on the z=0 plane
     // LagrangianCell<4,4> ordering: tensor product on {-1,-1/3,+1/3,+1}²
     // Mapped: xi ∈ {-1,-1/3,1/3,1} → x ∈ {0, 1/3, 2/3, 1}
-    std::array<Node<3>, 16> nodes{
-        Node<3>{0,  0.0,     0.0,     0.0},
-        Node<3>{1,  1.0/3.0, 0.0,     0.0},
-        Node<3>{2,  2.0/3.0, 0.0,     0.0},
-        Node<3>{3,  1.0,     0.0,     0.0},
-        Node<3>{4,  0.0,     1.0/3.0, 0.0},
-        Node<3>{5,  1.0/3.0, 1.0/3.0, 0.0},
-        Node<3>{6,  2.0/3.0, 1.0/3.0, 0.0},
-        Node<3>{7,  1.0,     1.0/3.0, 0.0},
-        Node<3>{8,  0.0,     2.0/3.0, 0.0},
-        Node<3>{9,  1.0/3.0, 2.0/3.0, 0.0},
-        Node<3>{10, 2.0/3.0, 2.0/3.0, 0.0},
-        Node<3>{11, 1.0,     2.0/3.0, 0.0},
-        Node<3>{12, 0.0,     1.0,     0.0},
-        Node<3>{13, 1.0/3.0, 1.0,     0.0},
-        Node<3>{14, 2.0/3.0, 1.0,     0.0},
-        Node<3>{15, 1.0,     1.0,     0.0}
+    std::array<fall_n::Node<3>, 16> nodes{
+        fall_n::Node<3>{0,  0.0,     0.0,     0.0},
+        fall_n::Node<3>{1,  1.0/3.0, 0.0,     0.0},
+        fall_n::Node<3>{2,  2.0/3.0, 0.0,     0.0},
+        fall_n::Node<3>{3,  1.0,     0.0,     0.0},
+        fall_n::Node<3>{4,  0.0,     1.0/3.0, 0.0},
+        fall_n::Node<3>{5,  1.0/3.0, 1.0/3.0, 0.0},
+        fall_n::Node<3>{6,  2.0/3.0, 1.0/3.0, 0.0},
+        fall_n::Node<3>{7,  1.0,     1.0/3.0, 0.0},
+        fall_n::Node<3>{8,  0.0,     2.0/3.0, 0.0},
+        fall_n::Node<3>{9,  1.0/3.0, 2.0/3.0, 0.0},
+        fall_n::Node<3>{10, 2.0/3.0, 2.0/3.0, 0.0},
+        fall_n::Node<3>{11, 1.0,     2.0/3.0, 0.0},
+        fall_n::Node<3>{12, 0.0,     1.0,     0.0},
+        fall_n::Node<3>{13, 1.0/3.0, 1.0,     0.0},
+        fall_n::Node<3>{14, 2.0/3.0, 1.0,     0.0},
+        fall_n::Node<3>{15, 1.0,     1.0,     0.0}
     };
 
-    LagrangeElement<3, 4, 4> element;
+    fall_n::mesh::LagrangeElement<3, 4, 4> element;
     fall_n::gauss::Legendre<4, 4> integrator;  // 4×4 = 16 Gauss points
-    ElementGeometry<3> geom;
+    fall_n::mesh::ElementGeometry<3> geom;
     MindlinShellMaterial relation{E, nu, t};
     Material<MindlinReissnerShell3D> material{relation, ElasticUpdate{}};
 
     MITC16Fixture()
-        : element{std::array<Node<3>*, 16>{
+        : element{std::array<fall_n::Node<3>*, 16>{
                   &nodes[0],  &nodes[1],  &nodes[2],  &nodes[3],
                   &nodes[4],  &nodes[5],  &nodes[6],  &nodes[7],
                   &nodes[8],  &nodes[9],  &nodes[10], &nodes[11],
@@ -441,8 +441,8 @@ std::array<double, 3> distorted_tilted_coords(std::size_t k) {
 }
 
 template <std::size_t P, std::size_t... K>
-std::array<Node<3>, P * P> make_distorted_tilted_nodes(std::index_sequence<K...>) {
-    return {{Node<3>{K, distorted_tilted_coords<P>(K)}...}};
+std::array<fall_n::Node<3>, P * P> make_distorted_tilted_nodes(std::index_sequence<K...>) {
+    return {{fall_n::Node<3>{K, distorted_tilted_coords<P>(K)}...}};
 }
 
 template <std::size_t P, typename ShellT>
@@ -450,12 +450,12 @@ struct DistortedTiltedShellFixture {
     static constexpr std::size_t order = P;
     static constexpr std::size_t n     = P * P;
 
-    std::array<Node<3>, n> nodes =
+    std::array<fall_n::Node<3>, n> nodes =
         make_distorted_tilted_nodes<P>(std::make_index_sequence<n>{});
 
-    LagrangeElement<3, P, P> element;
+    fall_n::mesh::LagrangeElement<3, P, P> element;
     fall_n::gauss::Legendre<P, P> integrator;
-    ElementGeometry<3> geom;
+    fall_n::mesh::ElementGeometry<3> geom;
     MindlinShellMaterial relation{E, nu, t};
     Material<MindlinReissnerShell3D> material{relation, ElasticUpdate{}};
 
@@ -466,8 +466,8 @@ struct DistortedTiltedShellFixture {
         geom.set_sieve_id(0);
     }
 
-    std::array<Node<3>*, n> node_pointers() {
-        std::array<Node<3>*, n> ptrs{};
+    std::array<fall_n::Node<3>*, n> node_pointers() {
+        std::array<fall_n::Node<3>*, n> ptrs{};
         for (std::size_t i = 0; i < n; ++i) ptrs[i] = &nodes[i];
         return ptrs;
     }

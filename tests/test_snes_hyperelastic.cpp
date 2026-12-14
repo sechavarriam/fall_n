@@ -37,7 +37,7 @@ void configure_direct_solver() {
 }
 
 /// Create a unit cube [0,1]³ domain with 1 hex8 element (2×2×2 GP).
-void create_unit_cube(Domain<DIM>& D) {
+void create_unit_cube(fall_n::Domain<DIM>& D) {
     D.preallocate_node_capacity(8);
     D.add_node(0, 0.0, 0.0, 0.0);  // x=0 face
     D.add_node(1, 1.0, 0.0, 0.0);  // x=1 face
@@ -49,7 +49,7 @@ void create_unit_cube(Domain<DIM>& D) {
     D.add_node(7, 1.0, 1.0, 1.0);  // x=1 face
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    D.make_element<LagrangeElement<3, 2, 2, 2>>(
+    D.make_element<fall_n::mesh::LagrangeElement<3, 2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
     D.assemble_sieve();
 }
@@ -104,7 +104,7 @@ const std::vector<double>& reference_solution() {
     static const std::vector<double> solution = [] {
         configure_direct_solver();
 
-        Domain<DIM> D;
+        fall_n::Domain<DIM> D;
         create_unit_cube(D);
 
         ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
@@ -129,7 +129,7 @@ const std::vector<double>& reference_solution() {
 TEST_CASE("small strain linear elastic SNES solve") {
     configure_direct_solver();
 
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
@@ -168,7 +168,7 @@ TEST_CASE("small strain linear elastic SNES solve") {
 TEST_CASE("small strain SVK through type erasure matches linear elasticity") {
     configure_direct_solver();
 
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     auto svk_model = continuum::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
@@ -196,7 +196,7 @@ TEST_CASE("small strain SVK through type erasure matches linear elasticity") {
 TEST_CASE("total Lagrangian SVK is close to small strain for a small load") {
     configure_direct_solver();
 
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     auto svk_model = continuum::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
@@ -228,7 +228,7 @@ TEST_CASE("total Lagrangian SVK is close to small strain for a small load") {
 TEST_CASE("total Lagrangian Neo-Hookean is close to small strain for a small load") {
     configure_direct_solver();
 
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     auto nh_model = continuum::CompressibleNeoHookean<3>::from_E_nu(E_modulus, nu_poisson);
@@ -260,7 +260,7 @@ TEST_CASE("total Lagrangian Neo-Hookean is close to small strain for a small loa
 TEST_CASE("total Lagrangian SVK converges under incremental loading") {
     configure_direct_solver();
 
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     auto svk_model = continuum::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
@@ -288,7 +288,7 @@ TEST_CASE("total Lagrangian SVK converges under incremental loading") {
 TEST_CASE("total Lagrangian Neo-Hookean converges under incremental loading") {
     configure_direct_solver();
 
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     auto nh_model = continuum::CompressibleNeoHookean<3>::from_E_nu(E_modulus, nu_poisson);
@@ -321,7 +321,7 @@ TEST_CASE("two identical runs give identical solutions") {
 
     std::vector<double> sol1;
     {
-        Domain<DIM> D;
+        fall_n::Domain<DIM> D;
         create_unit_cube(D);
         auto svk = continuum::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
         MaterialInstance<continuum::SVKRelation<3>> inst{svk};
@@ -339,7 +339,7 @@ TEST_CASE("two identical runs give identical solutions") {
 
     std::vector<double> sol2;
     {
-        Domain<DIM> D;
+        fall_n::Domain<DIM> D;
         create_unit_cube(D);
         auto svk = continuum::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
         MaterialInstance<continuum::SVKRelation<3>> inst{svk};

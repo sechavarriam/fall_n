@@ -117,7 +117,7 @@ int main(int argc, char** argv)
     const int reps = argc > 1 ? std::atoi(argv[1]) : 1000;
 
     constexpr std::size_t DIM = 3;
-    using ElementT = LagrangeElement<3, 3, 3, 3>;
+    using ElementT = mesh::LagrangeElement<3, 3, 3, 3>;
     using IntegratorT = gauss::Legendre<3, 3, 3>;
 
     constexpr double h = 60.0;  // mm — the local models work in mm/MPa
@@ -134,7 +134,7 @@ int main(int argc, char** argv)
 
     ElementT cell{};
     for (std::size_t n = 0; n < 27; ++n) cell.bind_node(n, &nodes[n]);
-    ElementGeometry<DIM> geo{ElementT{cell}, IntegratorT{}};
+    mesh::ElementGeometry<DIM> geo{ElementT{cell}, IntegratorT{}};
     geo.setup_integration_points(0);
 
     const std::size_t ngp = geo.num_integration_points();

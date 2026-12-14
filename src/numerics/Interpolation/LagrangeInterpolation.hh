@@ -78,7 +78,7 @@ namespace fall_n::math {
 
 }  // namespace fall_n::math
 
-namespace interpolation {
+namespace fall_n::math {
 
   template <std::size_t nPoints>
   class LagrangeInterpolator_1D
@@ -122,7 +122,7 @@ namespace interpolation {
 // =================================================================================================
 // =================================================================================================
 
-}  // namespace interpolation
+}  // namespace fall_n::math
 
 namespace fall_n::geom {
 
@@ -230,7 +230,7 @@ namespace fall_n::geom {
 
 }  // namespace fall_n::geom
 
-namespace interpolation {
+namespace fall_n::geom {
 
   // ===================================================
   template <std::size_t... Ni>

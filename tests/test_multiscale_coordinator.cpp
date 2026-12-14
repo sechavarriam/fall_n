@@ -377,12 +377,12 @@ TEST_CASE("longitudinal bias reaches the prismatic mesh") {
     fall_n::SubModelSpec spec{0.3, 0.3, 1, 1, 4};
     spec.longitudinal_bias_power = 2.0;
     spec.longitudinal_bias_location =
-        fall_n::LongitudinalBiasLocation::BothEnds;
+        fall_n::mesh::LongitudinalBiasLocation::BothEnds;
     coord.build_sub_models(spec);
 
     const auto& grid = coord.sub_models()[0].grid;
     CHECK(grid.longitudinal_bias_location ==
-              fall_n::LongitudinalBiasLocation::BothEnds);
+              fall_n::mesh::LongitudinalBiasLocation::BothEnds);
     CHECK(std::abs(grid.longitudinal_bias_power - 2.0) < tol);
     // a linear 4-element mesh stores 5 longitudinal coordinates
     REQUIRE(grid.z_coordinates.size() == 5);

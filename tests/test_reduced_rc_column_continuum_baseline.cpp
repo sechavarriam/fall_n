@@ -164,12 +164,12 @@ void apply_axial_preload(
 
 [[maybe_unused]] void assemble_penalty_coupling_force_global_mirror(
     const Domain<3>& domain,
-    const PrismaticGrid& grid,
+    const mesh::PrismaticGrid& grid,
     const std::vector<RebarNodeEmbedding>& embeddings,
     std::size_t num_bars,
     double alpha,
     bool skip_minz_maxz,
-    HexOrder order,
+    mesh::HexOrder order,
     Vec solution,
     Vec force_global)
 {
@@ -283,7 +283,7 @@ struct LinearizedPreloadSolveSummary {
 };
 
 LinearizedPreloadSolveSummary solve_linearized_preload_slice(
-    HexOrder hex_order,
+    mesh::HexOrder hex_order,
     RebarLineInterpolation interpolation,
     ReducedRCColumnContinuumAxialPreloadTransferMode transfer_mode)
 {
@@ -295,7 +295,7 @@ LinearizedPreloadSolveSummary solve_linearized_preload_slice(
     const ReducedRCColumnReferenceSpec spec{};
     const auto rebar = make_structural_matched_eight_bar_rebar(spec);
 
-    PrismaticSpec prism{
+    mesh::PrismaticSpec prism{
         .width = spec.section_b_m,
         .height = spec.section_h_m,
         .length = spec.column_height_m,
@@ -349,9 +349,9 @@ LinearizedPreloadSolveSummary solve_linearized_preload_slice(
     ModelT model{domain, std::move(elements)};
 
     const auto base_face_nodes =
-        active_face_nodes(domain, reinforced.grid.nodes_on_face(PrismFace::MinZ));
+        active_face_nodes(domain, reinforced.grid.nodes_on_face(mesh::PrismFace::MinZ));
     const auto top_face_nodes =
-        active_face_nodes(domain, reinforced.grid.nodes_on_face(PrismFace::MaxZ));
+        active_face_nodes(domain, reinforced.grid.nodes_on_face(mesh::PrismFace::MaxZ));
     const auto base_rebars = base_rebar_node_ids(reinforced);
     const auto top_rebars = top_rebar_node_ids(reinforced);
 
@@ -693,7 +693,7 @@ int main()
         .material_mode = ReducedRCColumnContinuumMaterialMode::elasticized,
         .reinforcement_mode =
             ReducedRCColumnContinuumReinforcementMode::embedded_longitudinal_bars,
-        .hex_order = HexOrder::Linear,
+        .hex_order = mesh::HexOrder::Linear,
         .nx = 2,
         .ny = 2,
         .nz = 4,
@@ -777,7 +777,7 @@ int main()
                     ReducedRCColumnContinuumMaterialMode::elasticized,
                 .reinforcement_mode =
                     ReducedRCColumnContinuumReinforcementMode::continuum_only,
-                .hex_order = HexOrder::Linear,
+                .hex_order = mesh::HexOrder::Linear,
                 .nx = 1,
                 .ny = 1,
                 .nz = 1,
@@ -862,7 +862,7 @@ int main()
                 ReducedRCColumnContinuumMaterialMode::elasticized,
             .reinforcement_mode =
                 ReducedRCColumnContinuumReinforcementMode::continuum_only,
-            .hex_order = HexOrder::Linear,
+            .hex_order = mesh::HexOrder::Linear,
             .nx = 2,
             .ny = 2,
             .nz = 1,
@@ -952,7 +952,7 @@ int main()
             .max_bisections = 0,
         };
 
-        for (const auto hex_order : {HexOrder::Serendipity, HexOrder::Quadratic}) {
+        for (const auto hex_order : {mesh::HexOrder::Serendipity, mesh::HexOrder::Quadratic}) {
             ReducedRCColumnContinuumRunSpec reaction_spec{
                 .material_mode =
                     ReducedRCColumnContinuumMaterialMode::elasticized,
@@ -988,7 +988,7 @@ int main()
 
             check(
                 reaction_result.completed_successfully,
-                hex_order == HexOrder::Serendipity
+                hex_order == mesh::HexOrder::Serendipity
                     ? "Hex20 support resultant smoke completes"
                     : "Hex27 support resultant smoke completes");
 
@@ -996,7 +996,7 @@ int main()
                 reaction_result.control_state_records.back().base_axial_reaction;
             check(
                 std::abs(std::abs(support_reaction) - 0.02) < 1.0e-6,
-                hex_order == HexOrder::Serendipity
+                hex_order == mesh::HexOrder::Serendipity
                     ? "Hex20 support resultant recovers the applied surface traction magnitude"
                     : "Hex27 support resultant recovers the applied surface traction magnitude");
         }
@@ -1022,7 +1022,7 @@ int main()
             .reinforcement_mode =
                 ReducedRCColumnContinuumReinforcementMode::
                     embedded_longitudinal_bars,
-            .hex_order = HexOrder::Serendipity,
+            .hex_order = mesh::HexOrder::Serendipity,
             .nx = 2,
             .ny = 2,
             .nz = 2,
@@ -1088,7 +1088,7 @@ int main()
                 ReducedRCColumnContinuumHostConcreteZoningMode::cover_core_split,
             .transverse_mesh_mode =
                 ReducedRCColumnContinuumTransverseMeshMode::cover_aligned,
-            .hex_order = HexOrder::Serendipity,
+            .hex_order = mesh::HexOrder::Serendipity,
             .nx = 4,
             .ny = 4,
             .nz = 2,
@@ -1150,7 +1150,7 @@ int main()
             .reinforcement_mode =
                 ReducedRCColumnContinuumReinforcementMode::
                     embedded_longitudinal_bars,
-            .hex_order = HexOrder::Linear,
+            .hex_order = mesh::HexOrder::Linear,
             .nx = 2,
             .ny = 2,
             .nz = 2,
@@ -1218,7 +1218,7 @@ int main()
             .transverse_reinforcement_mode =
                 ReducedRCColumnContinuumTransverseReinforcementMode::
                     embedded_stirrup_loops,
-            .hex_order = HexOrder::Linear,
+            .hex_order = mesh::HexOrder::Linear,
             .nx = 2,
             .ny = 2,
             .nz = 1,
@@ -1257,14 +1257,14 @@ int main()
     }
 
     {
-        PrismaticSpec prism{
+        mesh::PrismaticSpec prism{
             .width = 0.3,
             .height = 0.3,
             .length = 1.0,
             .nx = 1,
             .ny = 1,
             .nz = 1,
-            .hex_order = HexOrder::Serendipity,
+            .hex_order = mesh::HexOrder::Serendipity,
             .physical_group = "Host",
         };
         RebarSpec rebar{
@@ -1299,7 +1299,7 @@ int main()
                 1,
                 1.0e4,
                 true,
-                HexOrder::Serendipity);
+                mesh::HexOrder::Serendipity);
             check(coupling.num_couplings() == 0,
                   "two-node embedded truss on a single Hex20 element leaves no interior bar node to couple");
         }
@@ -1318,7 +1318,7 @@ int main()
                 1,
                 1.0e4,
                 true,
-                HexOrder::Serendipity);
+                mesh::HexOrder::Serendipity);
             check(coupling.num_couplings() == 1,
                   "three-node embedded truss couples its interior midpoint to the Hex20 host");
         }
@@ -1330,17 +1330,17 @@ int main()
         using ModelT =
             Model<ThreeDimensionalMaterial, continuum::SmallStrain, 3, MultiElementPolicy>;
 
-        PrismaticSpec prism{
+        mesh::PrismaticSpec prism{
             .width = 0.3,
             .height = 0.3,
             .length = 1.0,
             .nx = 2,
             .ny = 2,
             .nz = 1,
-            .hex_order = HexOrder::Linear,
+            .hex_order = mesh::HexOrder::Linear,
             .physical_group = "Host",
         };
-        auto [domain, grid] = make_prismatic_domain(prism);
+        auto [domain, grid] = mesh::make_prismatic_domain(prism);
         auto concrete_material = Material<ThreeDimensionalMaterial>{
             ContinuumIsotropicElasticMaterial{25000.0, 0.2},
             ElasticUpdate{}};
@@ -1355,7 +1355,7 @@ int main()
         }
         ModelT model{domain, std::move(elements)};
         const auto top_nodes =
-            active_face_nodes(domain, grid.nodes_on_face(PrismFace::MaxZ));
+            active_face_nodes(domain, grid.nodes_on_face(mesh::PrismFace::MaxZ));
 
         PenaltyDofTie top_cap_tie;
         top_cap_tie.setup(domain, top_nodes, top_nodes.front(), 2, 1.0e6);
@@ -1369,14 +1369,14 @@ int main()
     }
 
     {
-        PrismaticSpec prism{
+        mesh::PrismaticSpec prism{
             .width = 0.25,
             .height = 0.25,
             .length = 1.0,
             .nx = 4,
             .ny = 4,
             .nz = 1,
-            .hex_order = HexOrder::Serendipity,
+            .hex_order = mesh::HexOrder::Serendipity,
             .x_corner_levels_local = {-0.125, -0.095, 0.0, 0.095, 0.125},
             .y_corner_levels_local = {-0.125, -0.095, 0.0, 0.095, 0.125},
             .physical_group = "Host",
@@ -1406,14 +1406,14 @@ int main()
     }
 
     {
-        PrismaticSpec prism{
+        mesh::PrismaticSpec prism{
             .width = 0.25,
             .height = 0.25,
             .length = 1.0,
             .nx = 4,
             .ny = 4,
             .nz = 1,
-            .hex_order = HexOrder::Serendipity,
+            .hex_order = mesh::HexOrder::Serendipity,
             .x_corner_levels_local = {-0.125, -0.095, 0.0, 0.095, 0.125},
             .y_corner_levels_local = {-0.125, -0.095, 0.0, 0.095, 0.125},
             .physical_group = "Host",
@@ -1441,14 +1441,14 @@ int main()
     }
 
     {
-        PrismaticSpec prism{
+        mesh::PrismaticSpec prism{
             .width = 0.30,
             .height = 0.30,
             .length = 1.0,
             .nx = 2,
             .ny = 2,
             .nz = 2,
-            .hex_order = HexOrder::Linear,
+            .hex_order = mesh::HexOrder::Linear,
             .physical_group = "Host",
         };
         EmbeddedRebarSpec stirrup_spec{
@@ -1502,7 +1502,7 @@ int main()
                 stirrup_rd.grid,
                 stirrup_rd.embedded_rebar_embeddings,
                 1.0e4,
-                HexOrder::Linear);
+                mesh::HexOrder::Linear);
             check(coupling.num_couplings() == 2,
                   "arbitrary embedded-node coupling includes active stirrup nodes");
         }
@@ -1510,15 +1510,15 @@ int main()
 
     {
         const auto hex20_truss2 = solve_linearized_preload_slice(
-            HexOrder::Serendipity,
+            mesh::HexOrder::Serendipity,
             RebarLineInterpolation::two_node_linear,
             ReducedRCColumnContinuumAxialPreloadTransferMode::host_surface_only);
         const auto hex20_truss3 = solve_linearized_preload_slice(
-            HexOrder::Serendipity,
+            mesh::HexOrder::Serendipity,
             RebarLineInterpolation::three_node_quadratic,
             ReducedRCColumnContinuumAxialPreloadTransferMode::host_surface_only);
         const auto hex27_truss3 = solve_linearized_preload_slice(
-            HexOrder::Quadratic,
+            mesh::HexOrder::Quadratic,
             RebarLineInterpolation::automatic,
             ReducedRCColumnContinuumAxialPreloadTransferMode::host_surface_only);
 

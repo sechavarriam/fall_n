@@ -215,7 +215,7 @@ static std::vector<MultiscaleSubModel> build_reinforced_sub_models(
 
     // Phase 1 (sequential): build reinforced prismatic domains
     for (const auto& ek : critical_elements) {
-        auto pspec = align_to_beam(
+        auto pspec = mesh::align_to_beam(
             ek.endpoint_A, ek.endpoint_B, ek.up_direction,
             COL_B, COL_H, SUB_NX, SUB_NY, SUB_NZ);
 
@@ -239,8 +239,8 @@ static std::vector<MultiscaleSubModel> build_reinforced_sub_models(
         const auto& ek  = critical_elements[i];
         auto&       sub = subs[i];
 
-        auto face_A = sub.grid.nodes_on_face(PrismFace::MinZ);
-        auto face_B = sub.grid.nodes_on_face(PrismFace::MaxZ);
+        auto face_A = sub.grid.nodes_on_face(mesh::PrismFace::MinZ);
+        auto face_B = sub.grid.nodes_on_face(mesh::PrismFace::MaxZ);
 
         sub.bc_min_z = compute_boundary_displacements(
             ek.kin_A, sub.domain, face_A);
@@ -303,7 +303,7 @@ int main(int argc, char* argv[]) {
     // =====================================================================
     std::println("\n[2] Building L-shaped structural domain...");
 
-    auto [domain, grid] = make_building_domain({
+    auto [domain, grid] = mesh::make_building_domain({
         .x_axes         = {X_GRID.begin(), X_GRID.end()},
         .y_axes         = {Y_GRID.begin(), Y_GRID.end()},
         .num_stories    = NUM_STORIES,
@@ -372,7 +372,7 @@ int main(int argc, char* argv[]) {
     // =====================================================================
     std::println("\n[4] Assembling structural model...");
 
-    std::vector<const ElementGeometry<3>*> shell_geoms;
+    std::vector<const mesh::ElementGeometry<3>*> shell_geoms;
     std::vector<StructuralElement> elements =
         StructuralModelBuilder<BeamElemT, ShellElemT,
                                TimoshenkoBeam3D, MindlinReissnerShell3D>{}

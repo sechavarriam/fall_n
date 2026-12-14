@@ -25,6 +25,8 @@
 // == LagrangeElement Class Definition ===========================================================
 // ===============================================================================================
 
+namespace fall_n::mesh {
+
 template <std::size_t Dim, std::size_t... N>
     requires (fall_n::math::Embeddable<Dim> && sizeof...(N) > 0 && sizeof...(N) <= Dim)
 class LagrangeElement
@@ -32,19 +34,19 @@ class LagrangeElement
   using SpatialArray  = std::array<double, Dim>;          // This is the type of the global coordinates. //TODO: optimizar para caso 1D como double.
   using NaturalArray  = std::array<double, sizeof...(N)>; // This is the type of the reference nodes, and the type of the local (natural) coordinates.
 
-  using Point         = geometry::Point   <sizeof...(N)>; // This is the type of the reference nodes, and the type of the local coordinates.
+  using Point         = geom::Point   <sizeof...(N)>; // This is the type of the reference nodes, and the type of the local coordinates.
   
 
 public:
 
-  using ReferenceCell = geometry::cell::LagrangianCell<N...>;
+  using ReferenceCell = geom::LagrangianCell<N...>;
 
   static inline constexpr std::size_t dim = Dim;
   static inline constexpr std::size_t topological_dim = sizeof...(N);
 
   static inline constexpr std::size_t   num_nodes = (... * N);
 
-  using PointArray    = std::array<const geometry::Point<dim>*, num_nodes>;
+  using PointArray    = std::array<const geom::Point<dim>*, num_nodes>;
   using CoordPtrArray = std::array<const double*, num_nodes>;
   using NodeArray     = std::array<Node<dim>*, num_nodes>;
 
@@ -73,10 +75,10 @@ public:
 
   PetscInt                  node  (std::size_t i) const noexcept { return nodes_[i]; };
   std::span<const PetscInt> nodes ()              const noexcept { return std::span<const PetscInt>(nodes_); };
-  const geometry::Point<dim>& point_p(std::size_t i) const noexcept { return *points_[i]; };
+  const geom::Point<dim>& point_p(std::size_t i) const noexcept { return *points_[i]; };
   Node<dim>          &node_p(std::size_t i) const noexcept { return *nodes_p_[i]; };
 
-  void bind_point(std::size_t i, const geometry::Point<dim>* point) noexcept {
+  void bind_point(std::size_t i, const geom::Point<dim>* point) noexcept {
     points_[i] = point;
     coord_data_[i] = point->data();
   };
@@ -184,6 +186,10 @@ public:
 
 }; // === END OF LagrangeElement Class Definition ====================================================
 
+}  // namespace fall_n::mesh
+
+namespace fall_n::mesh::detail {
+
 // Family trait: true only for specializations of LagrangeElement.
 template <typename T>
 inline constexpr bool is_lagrange_element = false;
@@ -193,6 +199,8 @@ inline constexpr bool is_lagrange_element<LagrangeElement<Dim, N...>> = true;
 
 template <typename T>
 concept is_LagrangeElement = is_lagrange_element<std::remove_cvref_t<T>>;
+
+}  // namespace fall_n::mesh::detail
 
 // =================================================================================================
 // =================================================================================================

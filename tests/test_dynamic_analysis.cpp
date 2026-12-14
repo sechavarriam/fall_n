@@ -31,7 +31,7 @@ static constexpr double rho_density = 1.0;     // Mass density
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 /// Create a unit cube [0,1]³ domain with 1 hex8 element.
-static void create_unit_cube(Domain<DIM>& D) {
+static void create_unit_cube(fall_n::Domain<DIM>& D) {
     D.preallocate_node_capacity(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
@@ -43,7 +43,7 @@ static void create_unit_cube(Domain<DIM>& D) {
     D.add_node(7, 1.0, 1.0, 1.0);
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    D.make_element<LagrangeElement<3, 2, 2, 2>>(
+    D.make_element<fall_n::mesh::LagrangeElement<3, 2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
     D.assemble_sieve();
 }
@@ -190,7 +190,7 @@ TEST_CASE("initial conditions") {
 //  - For ρ=1: Σ_i M_ii = 1 (diagonal sum per direction = total mass)
 
 TEST_CASE("consistent mass matrix of a unit hex8") {
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
@@ -231,7 +231,7 @@ TEST_CASE("consistent mass matrix of a unit hex8") {
 // =============================================================================
 
 TEST_CASE("lumped mass vector") {
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
@@ -262,7 +262,7 @@ TEST_CASE("lumped mass vector") {
 // =============================================================================
 
 TEST_CASE("mass matrix assembly in the model") {
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
@@ -307,7 +307,7 @@ TEST_CASE("mass matrix assembly in the model") {
 //  and bounded by 10·u₀.
 
 TEST_CASE("free vibration with generalized-alpha") {
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
@@ -370,7 +370,7 @@ TEST_CASE("free vibration with generalized-alpha") {
 //  The final amplitude must be below the initial displacement.
 
 TEST_CASE("free vibration with Rayleigh damping") {
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
@@ -417,7 +417,7 @@ TEST_CASE("free vibration with Rayleigh damping") {
 //  DynamicAnalysis computes a non-trivial response.
 
 TEST_CASE("forced harmonic vibration") {
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};

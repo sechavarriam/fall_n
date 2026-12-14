@@ -51,7 +51,7 @@
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/gauss/Lobatto.hh>
 
-namespace fall_n {
+namespace fall_n::mesh {
 
 // ─────────────────────────────────────────────────────────────────────
 //  BuildingGrid — topology metadata for a (possibly L-shaped) grid
@@ -165,6 +165,10 @@ struct BuildingGrid {
     }
 };
 
+}  // namespace fall_n::mesh
+
+namespace fall_n {
+
 // ─────────────────────────────────────────────────────────────────────
 //  FrameCell — line cell of the column and beam members
 // ─────────────────────────────────────────────────────────────────────
@@ -172,6 +176,10 @@ struct BuildingGrid {
 //    line4: 4-node line with two interior nodes at the thirds of the
 //           member, 3 Gauss-Lobatto stations (Timoshenko N = 4 frames).
 enum class FrameCell { line2, line4 };
+
+}  // namespace fall_n
+
+namespace fall_n::mesh {
 
 // ─────────────────────────────────────────────────────────────────────
 //  FramedBuildingSpec — user-facing specification
@@ -487,6 +495,6 @@ void apply_building_self_weight(
     }
 }
 
-} // namespace fall_n
+}  // namespace fall_n::mesh
 
 #endif // BUILDING_DOMAIN_BUILDER_HH

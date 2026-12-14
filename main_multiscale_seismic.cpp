@@ -231,7 +231,7 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[2] Building structural domain...");
 
-    auto [domain, grid] = make_building_domain({
+    auto [domain, grid] = mesh::make_building_domain({
         .x_axes       = {X_GRID.begin(), X_GRID.end()},
         .y_axes       = {Y_GRID.begin(), Y_GRID.end()},
         .num_stories  = NUM_STORIES,
@@ -299,7 +299,7 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[4] Assembling structural model (frame-only, no slabs)...");
 
-    std::vector<const ElementGeometry<3>*> shell_geoms;
+    std::vector<const mesh::ElementGeometry<3>*> shell_geoms;
     std::vector<StructuralElement> elements =
         StructuralModelBuilder<
             BeamElemT,

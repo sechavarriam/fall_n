@@ -23,7 +23,7 @@ static constexpr std::size_t NDOF = DIM;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-static void create_unit_cube(Domain<DIM>& D) {
+static void create_unit_cube(fall_n::Domain<DIM>& D) {
     D.preallocate_node_capacity(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
@@ -35,7 +35,7 @@ static void create_unit_cube(Domain<DIM>& D) {
     D.add_node(7, 1.0, 1.0, 1.0);
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    D.make_element<LagrangeElement<3, 2, 2, 2>>(
+    D.make_element<fall_n::mesh::LagrangeElement<3, 2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
     D.assemble_sieve();
 }
@@ -47,7 +47,7 @@ using DynA   = fall_n::DynamicAnalysis<Policy>;
 
 /// NL fixture: elastic unit cube, x=0 clamped, x=1 loaded.
 struct NLFixture {
-    Domain<DIM>                               domain;
+    fall_n::Domain<DIM>                               domain;
     ContinuumIsotropicElasticMaterial         mat_site{200.0, 0.3};
     Material<Policy>                          mat{mat_site, ElasticUpdate{}};
     std::unique_ptr<ModelT>                   model;
@@ -66,7 +66,7 @@ struct NLFixture {
 
 /// Dynamic fixture: elastic unit cube with mass, x=0 clamped.
 struct DynFixture {
-    Domain<DIM>                               domain;
+    fall_n::Domain<DIM>                               domain;
     ContinuumIsotropicElasticMaterial         mat_site{1000.0, 0.0};
     Material<Policy>                          mat{mat_site, ElasticUpdate{}};
     std::unique_ptr<Model<Policy>>            model;
@@ -183,7 +183,7 @@ TEST_CASE("static preload followed by dynamic excitation") {
     // its state, because AnalysisState holds borrowed Vec references.
     // We achieve this by constructing the NLA outside the callbacks.
 
-    Domain<DIM>                       domain;
+    fall_n::Domain<DIM>                       domain;
     ContinuumIsotropicElasticMaterial mat_site{200.0, 0.3};
     Material<Policy>                  mat{mat_site, ElasticUpdate{}};
 
@@ -396,7 +396,7 @@ TEST_CASE("report summary counts succeeded and failed phases") {
 
 TEST_CASE("three-phase pipeline") {
     // All three phases share the same domain/model so vectors are compatible.
-    Domain<DIM>                       domain;
+    fall_n::Domain<DIM>                       domain;
     ContinuumIsotropicElasticMaterial mat_site{200.0, 0.3};
     Material<Policy>                  mat{mat_site, ElasticUpdate{}};
 

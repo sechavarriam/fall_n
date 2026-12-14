@@ -65,7 +65,7 @@ class ContinuumElement
 
   // =================================================================================================
 
-  ElementGeometry<dim>*       geometry_         ;
+  fall_n::mesh::ElementGeometry<dim>*       geometry_         ;
   std::vector<MaterialPointT> material_points_{};
 
   double density_{0.0};  // Mass density ρ [kg/m³] — needed for dynamic analysis
@@ -589,9 +589,9 @@ public:
   
   // ================================= Constructors and Destructor =================================
   ContinuumElement() = delete;
-  ContinuumElement(ElementGeometry<dim> *geometry) : geometry_{geometry} {}; // Metodo para setear materiales debe ser llamado despues de la creacion de los elementos.
+  ContinuumElement(fall_n::mesh::ElementGeometry<dim> *geometry) : geometry_{geometry} {}; // Metodo para setear materiales debe ser llamado despues de la creacion de los elementos.
 
-  ContinuumElement(ElementGeometry<dim> *geometry, MaterialT material) : geometry_{geometry}{
+  ContinuumElement(fall_n::mesh::ElementGeometry<dim> *geometry, MaterialT material) : geometry_{geometry}{
     const auto n_gp = geometry_->num_integration_points();
     material_points_.reserve(n_gp);
     for (std::size_t i = 0; i < n_gp; ++i){

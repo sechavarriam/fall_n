@@ -130,12 +130,12 @@ Deflection solve_plate(int cells, double t) {
 
     REQUIRE(cells % 2 == 0);  // a node at the centre
     constexpr int order = static_cast<int>(P);
-    constexpr auto ref = geometry::cell::LagrangianCell<P + 1, P + 1>::reference_nodes;
+    constexpr auto ref = fall_n::geom::LagrangianCell<P + 1, P + 1>::reference_nodes;
     const int count = order * cells + 1;  // nodes per side
     const double h = side / (order * cells);
     const auto id = [count](int i, int j) { return static_cast<std::size_t>(j * count + i); };
 
-    Domain<3> D;
+    fall_n::Domain<3> D;
     D.preallocate_node_capacity(static_cast<std::size_t>(count * count));
     for (int j = 0; j < count; ++j) {
         for (int i = 0; i < count; ++i) {
@@ -151,7 +151,7 @@ Deflection solve_plate(int cells, double t) {
                 const int oj = static_cast<int>(std::lround(0.5 * (ref[a].coord(1) + 1.0) * order));
                 conn[a] = static_cast<PetscInt>(id(order * ci + oi, order * cj + oj));
             }
-            D.template make_element<LagrangeElement<3, P + 1, P + 1>>(
+            D.template make_element<fall_n::mesh::LagrangeElement<3, P + 1, P + 1>>(
                 fall_n::gauss::Legendre<P + 1, P + 1>{}, conns.size(), conn.data());
             conns.push_back(conn);
         }
@@ -311,11 +311,11 @@ TEST_CASE("surface traction on six-DOF shell nodes loads only the translations")
     using ModelT  = Model<MindlinReissnerShell3D, shell::SmallRotation, 6, PolicyT>;
     constexpr int cells = 2;
     constexpr int count = cells + 1;
-    constexpr auto ref = geometry::cell::LagrangianCell<2, 2>::reference_nodes;
+    constexpr auto ref = fall_n::geom::LagrangianCell<2, 2>::reference_nodes;
     const double h = side / cells;
     const auto id = [](int i, int j) { return static_cast<std::size_t>(j * count + i); };
 
-    Domain<3> D;
+    fall_n::Domain<3> D;
     D.preallocate_node_capacity(static_cast<std::size_t>(count * count));
     for (int j = 0; j < count; ++j)
         for (int i = 0; i < count; ++i)
@@ -328,7 +328,7 @@ TEST_CASE("surface traction on six-DOF shell nodes loads only the translations")
                 const int oj = static_cast<int>(std::lround(0.5 * (ref[a].coord(1) + 1.0)));
                 conn[a] = static_cast<PetscInt>(id(ci + oi, cj + oj));
             }
-            D.template make_element<LagrangeElement<3, 2, 2>>(
+            D.template make_element<fall_n::mesh::LagrangeElement<3, 2, 2>>(
                 fall_n::gauss::Legendre<2, 2>{}, static_cast<std::size_t>(cj * cells + ci),
                 conn.data());
         }

@@ -141,8 +141,8 @@ static RebarSpec make_rebar_layout(const BeamValidationConfig& cfg)
 static std::vector<std::pair<std::size_t, Eigen::Vector3d>>
 compute_face_rotation_bcs(
     const Domain<3>& domain,
-    const PrismaticGrid& grid,
-    PrismFace face,
+    const mesh::PrismaticGrid& grid,
+    mesh::PrismFace face,
     double theta_y,
     double x_centroid = 0.0)
 {
@@ -248,7 +248,7 @@ template <typename ElemPolicyT, typename ModelT>
 std::vector<StepRecord> run_case(
     ModelT& model,
     Domain<3>& domain,
-    const PrismaticGrid& grid,
+    const mesh::PrismaticGrid& grid,
     const BeamValidationConfig& cfg,
     const std::string& vtk_dir,
     const std::string& label)
@@ -275,7 +275,7 @@ std::vector<StepRecord> run_case(
     records.push_back({0, 0.0, 0.0, 0.0, 0.0, 0.0});
 
     // MaxZ face nodes for reaction extraction
-    auto face_max = grid.nodes_on_face(PrismFace::MaxZ);
+    auto face_max = grid.nodes_on_face(mesh::PrismFace::MaxZ);
 
     // Step callback: extract reactions at each converged increment
     nl.set_step_callback(
@@ -415,14 +415,14 @@ int main(int argc, char** argv)
               "  Case A: Plain concrete\n"
               "────────────────────────────────────────────────────\n");
 
-        PrismaticSpec spec{
+        mesh::PrismaticSpec spec{
             .width  = cfg.width,
             .height = cfg.height,
             .length = cfg.length,
             .nx = cfg.nx, .ny = cfg.ny, .nz = cfg.nz,
         };
 
-        auto [domain, grid] = make_prismatic_domain(spec);
+        auto [domain, grid] = mesh::make_prismatic_domain(spec);
 
         // Material
         InelasticMaterial<KoBatheConcrete3D> mat_inst{
@@ -435,13 +435,13 @@ int main(int argc, char** argv)
         Model<Policy, continuum::SmallStrain, 3> model{domain, mat};
 
         // BCs: fix MinZ face, impose rotation on MaxZ face
-        auto face_min = grid.nodes_on_face(PrismFace::MinZ);
+        auto face_min = grid.nodes_on_face(mesh::PrismFace::MinZ);
         for (auto nid : face_min)
             model.constrain_node(static_cast<std::size_t>(nid),
                                  {0.0, 0.0, 0.0});
 
         auto rotation_bcs = compute_face_rotation_bcs(
-            domain, grid, PrismFace::MaxZ, cfg.theta_max);
+            domain, grid, mesh::PrismFace::MaxZ, cfg.theta_max);
         for (const auto& [nid, u] : rotation_bcs)
             model.constrain_node(nid, {u[0], u[1], u[2]});
 
@@ -463,7 +463,7 @@ int main(int argc, char** argv)
               "  Case B: Reinforced concrete\n"
               "────────────────────────────────────────────────────\n");
 
-        PrismaticSpec spec{
+        mesh::PrismaticSpec spec{
             .width  = cfg.width,
             .height = cfg.height,
             .length = cfg.length,
@@ -518,13 +518,13 @@ int main(int argc, char** argv)
               MultiElementPolicy> model{domain, std::move(elements)};
 
         // BCs: fix MinZ face, impose rotation on MaxZ face
-        auto face_min = grid.nodes_on_face(PrismFace::MinZ);
+        auto face_min = grid.nodes_on_face(mesh::PrismFace::MinZ);
         for (auto nid : face_min)
             model.constrain_node(static_cast<std::size_t>(nid),
                                  {0.0, 0.0, 0.0});
 
         auto rotation_bcs = compute_face_rotation_bcs(
-            domain, grid, PrismFace::MaxZ, cfg.theta_max);
+            domain, grid, mesh::PrismFace::MaxZ, cfg.theta_max);
         for (const auto& [nid, u] : rotation_bcs)
             model.constrain_node(nid, {u[0], u[1], u[2]});
 

@@ -5,6 +5,8 @@
 #include <string_view>
 #include <petsc.h>
 
+namespace fall_n::mesh {
+
 //template <std::size_t dim>
 class Mesh { // Thin DMPlex wrapper. The DM is created lazily so a geometry-only
              // Domain can exist without immediately requiring PetscInitialize().
@@ -94,6 +96,8 @@ public:
 
 
 };
+
+}  // namespace fall_n::mesh
 
 
 #endif // FALL_N_MESH_INTERFACE

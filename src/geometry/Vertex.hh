@@ -27,7 +27,7 @@
 #include "Point.hh"
 #include <fall_n/math/Embeddable.hh>
 
-namespace geometry {
+namespace fall_n::geom {
 
 template <std::size_t Dim>
     requires fall_n::math::Embeddable<Dim>
@@ -59,6 +59,6 @@ public:
           id_{tag} {}
 };
 
-} // namespace geometry
+}  // namespace fall_n::geom
 
 #endif // FALL_N_VERTEX_HH

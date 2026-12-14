@@ -2,8 +2,7 @@
 #define GMSH_ELEMENT_TYPES_HH
 
 
-namespace gmsh
-{
+namespace fall_n::mesh::msh {
     enum class MSH_ElementType
     {
         // Element types in .msh file format (numbers should not be changed)

@@ -14,7 +14,7 @@
 static constexpr std::size_t DIM  = 3;
 static constexpr std::size_t NDOF = DIM;
 
-static void create_unit_cube(Domain<DIM>& D) {
+static void create_unit_cube(fall_n::Domain<DIM>& D) {
     D.preallocate_node_capacity(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
@@ -26,7 +26,7 @@ static void create_unit_cube(Domain<DIM>& D) {
     D.add_node(7, 1.0, 1.0, 1.0);
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    D.make_element<LagrangeElement<3, 2, 2, 2>>(
+    D.make_element<fall_n::mesh::LagrangeElement<3, 2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
     D.assemble_sieve();
 }
@@ -269,7 +269,7 @@ TEST_CASE("elastic material revert is a no-op") {
 TEST_CASE("ContinuumElement commit and revert chain") {
     using Policy = ThreeDimensionalMaterial;
 
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
@@ -305,7 +305,7 @@ TEST_CASE("ContinuumElement commit and revert chain") {
 TEST_CASE("revert after a converged SNES solve") {
     using Policy = ThreeDimensionalMaterial;
 
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};

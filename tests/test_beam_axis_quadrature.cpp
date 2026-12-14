@@ -49,10 +49,10 @@ void check_exactness_family() {
 
 template <typename Integrator>
 struct BeamFixtureN3 {
-    Node<3> n0, n1, n2;
-    LagrangeElement<3, 3> element;
+    fall_n::Node<3> n0, n1, n2;
+    fall_n::mesh::LagrangeElement<3, 3> element;
     Integrator integrator;
-    ElementGeometry<3> geom;
+    fall_n::mesh::ElementGeometry<3> geom;
 
     TimoshenkoBeamMaterial3D mat_instance{200.0, 80.0, 0.01, 8.33e-6, 8.33e-6, 1.41e-5, 5.0/6.0, 5.0/6.0};
     Material<TimoshenkoBeam3D> mat{mat_instance, ElasticUpdate{}};
@@ -61,7 +61,7 @@ struct BeamFixtureN3 {
         : n0{0, 0.0, 0.0, 0.0}
         , n1{1, L/2.0, 0.0, 0.0}
         , n2{2, L, 0.0, 0.0}
-        , element{std::array<Node<3>*, 3>{&n0, &n1, &n2}}
+        , element{std::array<fall_n::Node<3>*, 3>{&n0, &n1, &n2}}
         , geom{element, integrator}
     {
         geom.set_sieve_id(0);
@@ -72,10 +72,10 @@ struct BeamFixtureN3 {
 
 template <typename Integrator>
 struct BeamFixtureN4 {
-    Node<3> n0, n1, n2, n3;
-    LagrangeElement<3, 4> element;
+    fall_n::Node<3> n0, n1, n2, n3;
+    fall_n::mesh::LagrangeElement<3, 4> element;
     Integrator integrator;
-    ElementGeometry<3> geom;
+    fall_n::mesh::ElementGeometry<3> geom;
 
     TimoshenkoBeamMaterial3D mat_instance{200.0, 80.0, 0.01, 8.33e-6, 8.33e-6, 1.41e-5, 5.0/6.0, 5.0/6.0};
     Material<TimoshenkoBeam3D> mat{mat_instance, ElasticUpdate{}};
@@ -85,7 +85,7 @@ struct BeamFixtureN4 {
         , n1{1, L / 3.0, 0.0, 0.0}
         , n2{2, 2.0 * L / 3.0, 0.0, 0.0}
         , n3{3, L, 0.0, 0.0}
-        , element{std::array<Node<3>*, 4>{&n0, &n1, &n2, &n3}}
+        , element{std::array<fall_n::Node<3>*, 4>{&n0, &n1, &n2, &n3}}
         , geom{element, integrator}
     {
         geom.set_sieve_id(0);

@@ -22,7 +22,7 @@ namespace {
 static constexpr std::size_t dim = 3;
 using Policy = ThreeDimensionalMaterial;
 
-void create_unit_cube(Domain<dim>& domain)
+void create_unit_cube(fall_n::Domain<dim>& domain)
 {
     domain.preallocate_node_capacity(8);
     domain.add_node(0, 0.0, 0.0, 0.0);
@@ -35,7 +35,7 @@ void create_unit_cube(Domain<dim>& domain)
     domain.add_node(7, 1.0, 1.0, 1.0);
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    domain.make_element<LagrangeElement<3, 2, 2, 2>>(
+    domain.make_element<fall_n::mesh::LagrangeElement<3, 2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
     domain.assemble_sieve();
 }
@@ -44,7 +44,7 @@ void create_unit_cube(Domain<dim>& domain)
 
 TEST_CASE("fixed-control bordered adapter closes an elastic load step")
 {
-    Domain<dim> domain;
+    fall_n::Domain<dim> domain;
     create_unit_cube(domain);
 
     Material<Policy> material{

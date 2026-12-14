@@ -20,7 +20,7 @@ static constexpr std::size_t NDOF = DIM;
 
 // ── Helper: create a single-hex unit cube domain ──────────────────────────────
 
-static void create_unit_cube(Domain<DIM>& D) {
+static void create_unit_cube(fall_n::Domain<DIM>& D) {
     D.preallocate_node_capacity(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
@@ -32,7 +32,7 @@ static void create_unit_cube(Domain<DIM>& D) {
     D.add_node(7, 1.0, 1.0, 1.0);
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    D.make_element<LagrangeElement<3, 2, 2, 2>>(
+    D.make_element<fall_n::mesh::LagrangeElement<3, 2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
     D.assemble_sieve();
 }
@@ -44,7 +44,7 @@ using Policy = ThreeDimensionalMaterial;
 // =============================================================================
 
 TEST_CASE("default load control solves the load steps") {
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
@@ -70,7 +70,7 @@ TEST_CASE("default load control solves the load steps") {
 }
 
 TEST_CASE("explicit load control solves the load steps") {
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
@@ -99,7 +99,7 @@ TEST_CASE("explicit load control solves the load steps") {
 // =============================================================================
 
 TEST_CASE("displacement control on a single dof") {
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
@@ -165,7 +165,7 @@ TEST_CASE("displacement control on a single dof") {
 }
 
 TEST_CASE("displacement control on several dofs") {
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
@@ -198,7 +198,7 @@ TEST_CASE("displacement control on several dofs") {
 }
 
 TEST_CASE("a constrained dof removes one PETSc global unknown") {
-    Domain<DIM> D_ref;
+    fall_n::Domain<DIM> D_ref;
     create_unit_cube(D_ref);
     ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
     Material<Policy> mat{elastic, ElasticUpdate{}};
@@ -213,7 +213,7 @@ TEST_CASE("a constrained dof removes one PETSc global unknown") {
     VecGetSize(u_ref, &n_ref);
     VecDestroy(&u_ref);
 
-    Domain<DIM> D_ctrl;
+    fall_n::Domain<DIM> D_ctrl;
     create_unit_cube(D_ctrl);
     Model<Policy, continuum::SmallStrain, NDOF> M_ctrl{D_ctrl, mat};
     M_ctrl.fix_x(0.0);
@@ -230,7 +230,7 @@ TEST_CASE("a constrained dof removes one PETSc global unknown") {
 }
 
 TEST_CASE("batched imposed-value edits are visible after one finalization") {
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
@@ -260,7 +260,7 @@ TEST_CASE("batched imposed-value edits are visible after one finalization") {
 // =============================================================================
 
 TEST_CASE("custom control from a lambda") {
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
@@ -330,7 +330,7 @@ TEST_CASE("small-residual acceptance policy") {
 // =============================================================================
 
 TEST_CASE("trial residual and tangent evaluation") {
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};

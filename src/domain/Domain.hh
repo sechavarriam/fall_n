@@ -32,6 +32,8 @@
 
 #include "../elements/element_geometry/ElementGeometry.hh"
 
+namespace fall_n {
+
 template <std::size_t dim> requires fall_n::math::Embeddable<dim>
 class Domain
 { // Spatial domain = geometry/topology owner with analysis-node cache.
@@ -41,21 +43,21 @@ class Domain
   // Model, ElementGeometry, and existing element kernels continue to work
   // while the rest of the codebase is migrated.
 
-    std::vector<geometry::Vertex<dim>> vertices_;
+    std::vector<geom::Vertex<dim>> vertices_;
     std::vector<Node<dim>>            nodes_cache_;
-    std::vector<ElementGeometry<dim>> elements_;
+    std::vector<mesh::ElementGeometry<dim>> elements_;
 
     // ── Boundary (surface) element storage ──────────────────────────────
     //  Keyed by physical group name (e.g., "Fixed", "Load").
     //  Each entry holds a vector of surface ElementGeometry objects
     //  whose geometry is bound to the same Vertex<dim> objects as the
     //  volume mesh and whose Node<dim> binding is optional.
-    std::map<std::string, std::vector<ElementGeometry<dim>>> boundary_elements_;
+    std::map<std::string, std::vector<mesh::ElementGeometry<dim>>> boundary_elements_;
 
     // ── O(1) lookup tables: direct-address tables (id → pointer) ───────
     //  vertices_ is the canonical geometric storage.
     //  nodes_cache_ is the analysis-level materialization derived from it.
-    std::vector<geometry::Vertex<dim>*> vertex_by_id_;
+    std::vector<geom::Vertex<dim>*> vertex_by_id_;
     bool vertex_index_built_ = false;
 
     std::vector<Node<dim>*> node_by_id_;
@@ -72,7 +74,7 @@ class Domain
 
 public:
 
-    Mesh mesh;
+    mesh::Mesh mesh;
 
     // Names of the DMLabels that assemble_sieve() writes on the plex points.
     static constexpr std::string_view point_role_label_name_{"fall_n.point_role"};
@@ -108,7 +110,7 @@ public:
     };
 
 private:
-    static Node<dim> make_node_from_vertex(const geometry::Vertex<dim>& vertex) {
+    static Node<dim> make_node_from_vertex(const geom::Vertex<dim>& vertex) {
         return Node<dim>(vertex.id(), vertex.coord());
     }
 
@@ -200,20 +202,20 @@ public:
     }
 
     // ── Vertex accessors: O(1) via direct-address table ──────────────
-    geometry::Vertex<dim>* vertex_p(std::size_t id) {
+    geom::Vertex<dim>* vertex_p(std::size_t id) {
         if (!vertex_index_built_) build_vertex_index();
         return vertex_by_id_[id];
     }
-    const geometry::Vertex<dim>* vertex_p(std::size_t id) const {
+    const geom::Vertex<dim>* vertex_p(std::size_t id) const {
         auto* self = const_cast<Domain*>(this);
         if (!self->vertex_index_built_) self->build_vertex_index();
         return self->vertex_by_id_[id];
     }
 
-    geometry::Vertex<dim>& vertex(std::size_t id) {
+    geom::Vertex<dim>& vertex(std::size_t id) {
         return *vertex_p(id);
     }
-    const geometry::Vertex<dim>& vertex(std::size_t id) const {
+    const geom::Vertex<dim>& vertex(std::size_t id) const {
         return *vertex_p(id);
     }
 
@@ -236,8 +238,8 @@ public:
         return *node_p(id);
     }
 
-    std::span<geometry::Vertex<dim>>                vertices()       { return std::span<geometry::Vertex<dim>>(vertices_); }
-    std::span<const geometry::Vertex<dim>>          vertices() const { return std::span<const geometry::Vertex<dim>>(vertices_); }
+    std::span<geom::Vertex<dim>>                vertices()       { return std::span<geom::Vertex<dim>>(vertices_); }
+    std::span<const geom::Vertex<dim>>          vertices() const { return std::span<const geom::Vertex<dim>>(vertices_); }
 
     std::span<Node<dim>>                    nodes() {
         ensure_node_cache();
@@ -248,15 +250,15 @@ public:
         self->ensure_node_cache();
         return std::span<const Node<dim>>(self->nodes_cache_);
     }
-    std::span<ElementGeometry<dim>>         elements()       { return std::span<ElementGeometry<dim>>(elements_); };
-    std::span<const ElementGeometry<dim>>   elements() const { return std::span<const ElementGeometry<dim>>(elements_); };
-    ElementGeometry<dim>&           element(std::size_t i) { return elements_[i]; };
-    const ElementGeometry<dim>&     element(std::size_t i) const { return elements_[i]; };
+    std::span<mesh::ElementGeometry<dim>>         elements()       { return std::span<mesh::ElementGeometry<dim>>(elements_); };
+    std::span<const mesh::ElementGeometry<dim>>   elements() const { return std::span<const mesh::ElementGeometry<dim>>(elements_); };
+    mesh::ElementGeometry<dim>&           element(std::size_t i) { return elements_[i]; };
+    const mesh::ElementGeometry<dim>&     element(std::size_t i) const { return elements_[i]; };
     [[nodiscard]] bool has_materialized_nodes() const noexcept { return node_cache_valid_; }
 
     void sort_vertices_by_id() {
         std::sort(vertices_.begin(), vertices_.end(),
-                  [](const geometry::Vertex<dim>& a, const geometry::Vertex<dim>& b) {
+                  [](const geom::Vertex<dim>& a, const geom::Vertex<dim>& b) {
                       return a.id() < b.id();
                   });
         invalidate_vertex_index();
@@ -268,10 +270,10 @@ public:
         return boundary_elements_.count(name) > 0;
     }
 
-    std::span<ElementGeometry<dim>> boundary_elements(const std::string& name) {
+    std::span<mesh::ElementGeometry<dim>> boundary_elements(const std::string& name) {
         auto it = boundary_elements_.find(name);
         if (it == boundary_elements_.end()) return {};
-        return std::span<ElementGeometry<dim>>(it->second);
+        return std::span<mesh::ElementGeometry<dim>>(it->second);
     }
 
     std::vector<std::string> boundary_group_names() const {
@@ -286,7 +288,7 @@ public:
                                 std::size_t tag, PetscInt node_ids[]) {
         auto& vec = boundary_elements_[group_name];
         vec.emplace_back(
-            ElementGeometry<dim>(
+            mesh::ElementGeometry<dim>(
                 ElementType(
                     tag,
                     std::span<PetscInt>(node_ids, ElementType::num_nodes)),
@@ -492,7 +494,7 @@ public:
     template <typename ElementType, typename IntegrationStrategy>
     auto& make_element(IntegrationStrategy &&integrator, std::size_t tag, PetscInt node_ids[]){
         elements_.emplace_back(
-            ElementGeometry<dim>(
+            mesh::ElementGeometry<dim>(
                 ElementType( // Forward this?
                     tag,
                     std::span<PetscInt>(node_ids, ElementType::num_nodes)),
@@ -505,7 +507,7 @@ public:
     template <typename ElementType, typename IntegrationStrategy>
     auto& make_element(IntegrationStrategy &&integrator, std::size_t tag, PetscInt node_ids[], PetscInt local_ordering[]){
         elements_.emplace_back(
-            ElementGeometry<dim>(
+            mesh::ElementGeometry<dim>(
                 ElementType( // Forward this?
                     tag,
                     std::span<PetscInt>(node_ids      , ElementType::num_nodes),
@@ -518,7 +520,7 @@ public:
 
     void add_node(std::size_t tag, std::floating_point auto... coords)
     requires (sizeof...(coords) == dim) {
-        vertices_.emplace_back(geometry::Vertex<dim>(tag, coords...));
+        vertices_.emplace_back(geom::Vertex<dim>(tag, coords...));
         invalidate_vertex_index();
         invalidate_node_cache();
     };
@@ -542,5 +544,7 @@ public:
     Domain(const Domain &other) = delete;
     Domain &operator=(const Domain &other) = delete;
 };
+
+}  // namespace fall_n
 
 #endif

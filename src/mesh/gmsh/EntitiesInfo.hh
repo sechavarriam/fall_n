@@ -41,8 +41,7 @@ $Entities
 $EndEntities
 */
 
-namespace gmsh
-{
+namespace fall_n::mesh::msh::detail {
     struct EntityPoint
     {
         int tag{};
@@ -79,13 +78,13 @@ namespace gmsh
 
             // first line: numPoints numCurves numSurfaces numVolumes
             for (auto& count : num_entities)
-                detail::read_number(keword_info, char_pos, count, "$Entities");
+                read_number(keword_info, char_pos, count, "$Entities");
 
             auto [num_points, num_curves, num_surfaces, num_volumes] = num_entities;
 
             auto get_number = [&](auto &number)
             {
-                return detail::read_number(keword_info, char_pos, number, "$Entities");
+                return read_number(keword_info, char_pos, number, "$Entities");
             };
             
             auto parse_point = [&]()
@@ -159,7 +158,7 @@ namespace gmsh
         };
     };
 
-} // namespace gmsh
+}  // namespace fall_n::mesh::msh::detail
 
 
 #endif // GMSH_ENTITIES_INFO

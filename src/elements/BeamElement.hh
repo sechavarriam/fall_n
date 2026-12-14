@@ -96,7 +96,7 @@ private:
 
     // ========================= Data ==========================================
 
-    ElementGeometry<Dim>*          geometry_;
+    fall_n::mesh::ElementGeometry<Dim>*          geometry_;
     std::vector<MaterialSectionT>  sections_{};
 
     [[no_unique_address]] AsmPolicy assembly_;
@@ -594,7 +594,7 @@ public:
 
     BeamElement() = delete;
 
-    BeamElement(ElementGeometry<Dim>* geometry, MaterialT section_material)
+    BeamElement(fall_n::mesh::ElementGeometry<Dim>* geometry, MaterialT section_material)
         : geometry_{geometry}
     {
         const auto ngp = geometry_->num_integration_points();

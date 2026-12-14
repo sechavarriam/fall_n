@@ -31,33 +31,33 @@ std::array<PetscInt, NumNodes> consecutive_ids() {
 
 struct Hex20Fixture {
     static constexpr std::size_t dim = 3;
-    using ElementT = SerendipityElement<3, 3, 2>;
+    using ElementT = fall_n::mesh::SerendipityElement<3, 3, 2>;
     using IntegratorT = fall_n::gauss::Legendre<3, 3, 3>;
 
-    std::array<Node<dim>, ElementT::num_nodes> nodes;
+    std::array<fall_n::Node<dim>, ElementT::num_nodes> nodes;
     std::array<PetscInt, ElementT::num_nodes> ids;
     ElementT element;
     IntegratorT integrator;
-    ElementGeometry<dim> geom;
+    fall_n::mesh::ElementGeometry<dim> geom;
 
     static auto make_nodes() {
-        constexpr auto ref_nodes = geometry::cell::SerendipityCell<3, 2>::reference_nodes;
-        std::array<Node<dim>, ElementT::num_nodes> result{{
-            Node<dim>{0, 0.0, 0.0, 0.0}, Node<dim>{1, 0.0, 0.0, 0.0},
-            Node<dim>{2, 0.0, 0.0, 0.0}, Node<dim>{3, 0.0, 0.0, 0.0},
-            Node<dim>{4, 0.0, 0.0, 0.0}, Node<dim>{5, 0.0, 0.0, 0.0},
-            Node<dim>{6, 0.0, 0.0, 0.0}, Node<dim>{7, 0.0, 0.0, 0.0},
-            Node<dim>{8, 0.0, 0.0, 0.0}, Node<dim>{9, 0.0, 0.0, 0.0},
-            Node<dim>{10, 0.0, 0.0, 0.0}, Node<dim>{11, 0.0, 0.0, 0.0},
-            Node<dim>{12, 0.0, 0.0, 0.0}, Node<dim>{13, 0.0, 0.0, 0.0},
-            Node<dim>{14, 0.0, 0.0, 0.0}, Node<dim>{15, 0.0, 0.0, 0.0},
-            Node<dim>{16, 0.0, 0.0, 0.0}, Node<dim>{17, 0.0, 0.0, 0.0},
-            Node<dim>{18, 0.0, 0.0, 0.0}, Node<dim>{19, 0.0, 0.0, 0.0}
+        constexpr auto ref_nodes = fall_n::geom::SerendipityCell<3, 2>::reference_nodes;
+        std::array<fall_n::Node<dim>, ElementT::num_nodes> result{{
+            fall_n::Node<dim>{0, 0.0, 0.0, 0.0}, fall_n::Node<dim>{1, 0.0, 0.0, 0.0},
+            fall_n::Node<dim>{2, 0.0, 0.0, 0.0}, fall_n::Node<dim>{3, 0.0, 0.0, 0.0},
+            fall_n::Node<dim>{4, 0.0, 0.0, 0.0}, fall_n::Node<dim>{5, 0.0, 0.0, 0.0},
+            fall_n::Node<dim>{6, 0.0, 0.0, 0.0}, fall_n::Node<dim>{7, 0.0, 0.0, 0.0},
+            fall_n::Node<dim>{8, 0.0, 0.0, 0.0}, fall_n::Node<dim>{9, 0.0, 0.0, 0.0},
+            fall_n::Node<dim>{10, 0.0, 0.0, 0.0}, fall_n::Node<dim>{11, 0.0, 0.0, 0.0},
+            fall_n::Node<dim>{12, 0.0, 0.0, 0.0}, fall_n::Node<dim>{13, 0.0, 0.0, 0.0},
+            fall_n::Node<dim>{14, 0.0, 0.0, 0.0}, fall_n::Node<dim>{15, 0.0, 0.0, 0.0},
+            fall_n::Node<dim>{16, 0.0, 0.0, 0.0}, fall_n::Node<dim>{17, 0.0, 0.0, 0.0},
+            fall_n::Node<dim>{18, 0.0, 0.0, 0.0}, fall_n::Node<dim>{19, 0.0, 0.0, 0.0}
         }};
 
         for (std::size_t i = 0; i < result.size(); ++i) {
             const auto xi = ref_nodes[i].coord();
-            result[i] = Node<dim>{
+            result[i] = fall_n::Node<dim>{
                 i,
                 0.5 * (xi[0] + 1.0),
                 0.5 * (xi[1] + 1.0),
@@ -82,28 +82,28 @@ struct Hex20Fixture {
 
 struct Tet10Fixture {
     static constexpr std::size_t dim = 3;
-    using ElementT = SimplexElement<3, 3, 2>;
+    using ElementT = fall_n::mesh::SimplexElement<3, 3, 2>;
     using IntegratorT = fall_n::gauss::SimplexRule<3, 2>;
 
-    std::array<Node<dim>, 10> nodes;
+    std::array<fall_n::Node<dim>, 10> nodes;
     std::array<PetscInt, 10> ids;
     ElementT element;
     IntegratorT integrator;
-    ElementGeometry<dim> geom;
+    fall_n::mesh::ElementGeometry<dim> geom;
 
     static auto make_nodes() {
-        constexpr auto ref_nodes = geometry::simplex::SimplexCell<3, 2>::reference_nodes;
-        std::array<Node<dim>, 10> result{{
-            Node<dim>{0, 0.0, 0.0, 0.0}, Node<dim>{1, 0.0, 0.0, 0.0},
-            Node<dim>{2, 0.0, 0.0, 0.0}, Node<dim>{3, 0.0, 0.0, 0.0},
-            Node<dim>{4, 0.0, 0.0, 0.0}, Node<dim>{5, 0.0, 0.0, 0.0},
-            Node<dim>{6, 0.0, 0.0, 0.0}, Node<dim>{7, 0.0, 0.0, 0.0},
-            Node<dim>{8, 0.0, 0.0, 0.0}, Node<dim>{9, 0.0, 0.0, 0.0}
+        constexpr auto ref_nodes = fall_n::geom::SimplexCell<3, 2>::reference_nodes;
+        std::array<fall_n::Node<dim>, 10> result{{
+            fall_n::Node<dim>{0, 0.0, 0.0, 0.0}, fall_n::Node<dim>{1, 0.0, 0.0, 0.0},
+            fall_n::Node<dim>{2, 0.0, 0.0, 0.0}, fall_n::Node<dim>{3, 0.0, 0.0, 0.0},
+            fall_n::Node<dim>{4, 0.0, 0.0, 0.0}, fall_n::Node<dim>{5, 0.0, 0.0, 0.0},
+            fall_n::Node<dim>{6, 0.0, 0.0, 0.0}, fall_n::Node<dim>{7, 0.0, 0.0, 0.0},
+            fall_n::Node<dim>{8, 0.0, 0.0, 0.0}, fall_n::Node<dim>{9, 0.0, 0.0, 0.0}
         }};
 
         for (std::size_t i = 0; i < result.size(); ++i) {
             const auto xi = ref_nodes[i].coord();
-            result[i] = Node<dim>{i, xi[0], xi[1], xi[2]};
+            result[i] = fall_n::Node<dim>{i, xi[0], xi[1], xi[2]};
         }
         return result;
     }
@@ -123,37 +123,37 @@ struct Tet10Fixture {
 
 struct Hex27Fixture {
     static constexpr std::size_t dim = 3;
-    using ElementT = LagrangeElement<3, 3, 3, 3>;
+    using ElementT = fall_n::mesh::LagrangeElement<3, 3, 3, 3>;
     using IntegratorT = fall_n::gauss::Legendre<3, 3, 3>;
 
-    std::array<Node<dim>, ElementT::num_nodes> nodes;
+    std::array<fall_n::Node<dim>, ElementT::num_nodes> nodes;
     std::array<PetscInt, ElementT::num_nodes> ids;
     ElementT element;
     IntegratorT integrator;
-    ElementGeometry<dim> geom;
+    fall_n::mesh::ElementGeometry<dim> geom;
 
     static auto make_nodes() {
-        constexpr auto ref_nodes = geometry::cell::LagrangianCell<3, 3, 3>::reference_nodes;
-        std::array<Node<dim>, ElementT::num_nodes> result{{
-            Node<dim>{0, 0.0, 0.0, 0.0}, Node<dim>{1, 0.0, 0.0, 0.0},
-            Node<dim>{2, 0.0, 0.0, 0.0}, Node<dim>{3, 0.0, 0.0, 0.0},
-            Node<dim>{4, 0.0, 0.0, 0.0}, Node<dim>{5, 0.0, 0.0, 0.0},
-            Node<dim>{6, 0.0, 0.0, 0.0}, Node<dim>{7, 0.0, 0.0, 0.0},
-            Node<dim>{8, 0.0, 0.0, 0.0}, Node<dim>{9, 0.0, 0.0, 0.0},
-            Node<dim>{10, 0.0, 0.0, 0.0}, Node<dim>{11, 0.0, 0.0, 0.0},
-            Node<dim>{12, 0.0, 0.0, 0.0}, Node<dim>{13, 0.0, 0.0, 0.0},
-            Node<dim>{14, 0.0, 0.0, 0.0}, Node<dim>{15, 0.0, 0.0, 0.0},
-            Node<dim>{16, 0.0, 0.0, 0.0}, Node<dim>{17, 0.0, 0.0, 0.0},
-            Node<dim>{18, 0.0, 0.0, 0.0}, Node<dim>{19, 0.0, 0.0, 0.0},
-            Node<dim>{20, 0.0, 0.0, 0.0}, Node<dim>{21, 0.0, 0.0, 0.0},
-            Node<dim>{22, 0.0, 0.0, 0.0}, Node<dim>{23, 0.0, 0.0, 0.0},
-            Node<dim>{24, 0.0, 0.0, 0.0}, Node<dim>{25, 0.0, 0.0, 0.0},
-            Node<dim>{26, 0.0, 0.0, 0.0}
+        constexpr auto ref_nodes = fall_n::geom::LagrangianCell<3, 3, 3>::reference_nodes;
+        std::array<fall_n::Node<dim>, ElementT::num_nodes> result{{
+            fall_n::Node<dim>{0, 0.0, 0.0, 0.0}, fall_n::Node<dim>{1, 0.0, 0.0, 0.0},
+            fall_n::Node<dim>{2, 0.0, 0.0, 0.0}, fall_n::Node<dim>{3, 0.0, 0.0, 0.0},
+            fall_n::Node<dim>{4, 0.0, 0.0, 0.0}, fall_n::Node<dim>{5, 0.0, 0.0, 0.0},
+            fall_n::Node<dim>{6, 0.0, 0.0, 0.0}, fall_n::Node<dim>{7, 0.0, 0.0, 0.0},
+            fall_n::Node<dim>{8, 0.0, 0.0, 0.0}, fall_n::Node<dim>{9, 0.0, 0.0, 0.0},
+            fall_n::Node<dim>{10, 0.0, 0.0, 0.0}, fall_n::Node<dim>{11, 0.0, 0.0, 0.0},
+            fall_n::Node<dim>{12, 0.0, 0.0, 0.0}, fall_n::Node<dim>{13, 0.0, 0.0, 0.0},
+            fall_n::Node<dim>{14, 0.0, 0.0, 0.0}, fall_n::Node<dim>{15, 0.0, 0.0, 0.0},
+            fall_n::Node<dim>{16, 0.0, 0.0, 0.0}, fall_n::Node<dim>{17, 0.0, 0.0, 0.0},
+            fall_n::Node<dim>{18, 0.0, 0.0, 0.0}, fall_n::Node<dim>{19, 0.0, 0.0, 0.0},
+            fall_n::Node<dim>{20, 0.0, 0.0, 0.0}, fall_n::Node<dim>{21, 0.0, 0.0, 0.0},
+            fall_n::Node<dim>{22, 0.0, 0.0, 0.0}, fall_n::Node<dim>{23, 0.0, 0.0, 0.0},
+            fall_n::Node<dim>{24, 0.0, 0.0, 0.0}, fall_n::Node<dim>{25, 0.0, 0.0, 0.0},
+            fall_n::Node<dim>{26, 0.0, 0.0, 0.0}
         }};
 
         for (std::size_t i = 0; i < result.size(); ++i) {
             const auto xi = ref_nodes[i].coord();
-            result[i] = Node<dim>{
+            result[i] = fall_n::Node<dim>{
                 i,
                 0.5 * (xi[0] + 1.0),
                 0.5 * (xi[1] + 1.0),
@@ -197,7 +197,7 @@ std::filesystem::path vtk_output_dir() {
 }
 
 template <typename NodesArray>
-void write_element_vtk(const ElementGeometry<3>& geom,
+void write_element_vtk(const fall_n::mesh::ElementGeometry<3>& geom,
                        const NodesArray& nodes,
                        const std::string& prefix) {
     namespace fs = std::filesystem;
@@ -250,17 +250,17 @@ void write_element_vtk(const ElementGeometry<3>& geom,
 } // namespace
 
 TEST_CASE("serendipity and simplex node counts") {
-    CHECK(geometry::cell::serendipity_num_nodes(1, 1) == 2);
-    CHECK(geometry::cell::serendipity_num_nodes(1, 2) == 3);
-    CHECK(geometry::cell::serendipity_num_nodes(2, 1) == 4);
-    CHECK(geometry::cell::serendipity_num_nodes(2, 2) == 8);
-    CHECK(geometry::cell::serendipity_num_nodes(3, 1) == 8);
-    CHECK(geometry::cell::serendipity_num_nodes(3, 2) == 20);
-    CHECK(geometry::simplex::simplex_num_nodes(3, 2) == 10);
+    CHECK(fall_n::geom::detail::serendipity_num_nodes(1, 1) == 2);
+    CHECK(fall_n::geom::detail::serendipity_num_nodes(1, 2) == 3);
+    CHECK(fall_n::geom::detail::serendipity_num_nodes(2, 1) == 4);
+    CHECK(fall_n::geom::detail::serendipity_num_nodes(2, 2) == 8);
+    CHECK(fall_n::geom::detail::serendipity_num_nodes(3, 1) == 8);
+    CHECK(fall_n::geom::detail::serendipity_num_nodes(3, 2) == 20);
+    CHECK(fall_n::geom::detail::simplex_num_nodes(3, 2) == 10);
 }
 
 TEST_CASE("Hex20 reference nodes") {
-    using Cell = geometry::cell::SerendipityCell<3, 2>;
+    using Cell = fall_n::geom::SerendipityCell<3, 2>;
     constexpr auto nodes = Cell::reference_nodes;
 
     CHECK(nodes.size() == 20);
@@ -276,7 +276,7 @@ TEST_CASE("Hex20 reference nodes") {
 }
 
 TEST_CASE("Hex20 basis is a partition of unity") {
-    using Basis = geometry::cell::SerendipityBasis<3, 2>;
+    using Basis = fall_n::geom::SerendipityBasis<3, 2>;
     constexpr Basis basis{};
 
     const std::array<std::array<double, 3>, 4> pts{{
@@ -297,7 +297,7 @@ TEST_CASE("Hex20 basis is a partition of unity") {
 }
 
 TEST_CASE("Hex20 basis has the Kronecker delta property") {
-    using Cell = geometry::cell::SerendipityCell<3, 2>;
+    using Cell = fall_n::geom::SerendipityCell<3, 2>;
     constexpr auto nodes = Cell::reference_nodes;
     constexpr auto basis = Cell::basis;
 
@@ -312,7 +312,7 @@ TEST_CASE("Hex20 basis has the Kronecker delta property") {
 }
 
 TEST_CASE("Hex20 basis reproduces a quadratic field") {
-    using Cell = geometry::cell::SerendipityCell<3, 2>;
+    using Cell = fall_n::geom::SerendipityCell<3, 2>;
     constexpr auto nodes = Cell::reference_nodes;
     constexpr auto basis = Cell::basis;
 
@@ -367,7 +367,7 @@ TEST_CASE("Hex20 face geometry is an 8-node unit square") {
 }
 
 TEST_CASE("quadratic simplex basis is a partition of unity") {
-    using Basis = geometry::simplex::SimplexBasis<3, 2>;
+    using Basis = fall_n::geom::SimplexBasis<3, 2>;
     constexpr Basis basis{};
 
     const std::array<std::array<double, 3>, 4> pts{{
@@ -422,11 +422,11 @@ TEST_CASE("repeated integration over the serendipity family accumulates exact vo
     Hex27Fixture hex27;
     Tet10Fixture tet_ser;
 
-    std::array<Node<3>, 10> tet_nodes = tet_ser.nodes;
+    std::array<fall_n::Node<3>, 10> tet_nodes = tet_ser.nodes;
     auto tet_ids = consecutive_ids<10>();
-    SimplexElement<3, 3, 2> tet_lagrange(std::size_t{0}, std::span<PetscInt>(tet_ids));
+    fall_n::mesh::SimplexElement<3, 3, 2> tet_lagrange(std::size_t{0}, std::span<PetscInt>(tet_ids));
     fall_n::gauss::SimplexRule<3, 2> tet_integrator;
-    ElementGeometry<3> tet_geom(tet_lagrange, tet_integrator);
+    fall_n::mesh::ElementGeometry<3> tet_geom(tet_lagrange, tet_integrator);
     for (std::size_t i = 0; i < tet_nodes.size(); ++i) {
         tet_geom.bind_node(i, &tet_nodes[i]);
     }

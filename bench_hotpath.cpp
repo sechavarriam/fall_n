@@ -57,7 +57,7 @@ int main(int argc, char** argv)
 
     // ── One Hex27 cell of the size the local models use (about 60 mm) ───────
     constexpr std::size_t DIM = 3;
-    using ElementT = LagrangeElement<3, 3, 3, 3>;
+    using ElementT = mesh::LagrangeElement<3, 3, 3, 3>;
     using IntegratorT = gauss::Legendre<3, 3, 3>;
 
     constexpr double h = 0.06;
@@ -79,7 +79,7 @@ int main(int argc, char** argv)
     for (std::size_t n = 0; n < 27; ++n) {
         cell.bind_node(n, &nodes[n]);
     }
-    ElementGeometry<DIM> geo{ElementT{cell}, IntegratorT{}};
+    mesh::ElementGeometry<DIM> geo{ElementT{cell}, IntegratorT{}};
 
     const std::size_t ngp = geo.num_integration_points();
     const std::size_t nn = geo.num_nodes();

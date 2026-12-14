@@ -315,33 +315,33 @@ parse_shear_law(std::string value)
     throw std::invalid_argument("Unsupported shear transfer law.");
 }
 
-[[nodiscard]] fall_n::HexOrder parse_hex_order(std::string value)
+[[nodiscard]] fall_n::mesh::HexOrder parse_hex_order(std::string value)
 {
     value = normalized_token(std::move(value));
     if (value == "hex8" || value == "linear") {
-        return fall_n::HexOrder::Linear;
+        return fall_n::mesh::HexOrder::Linear;
     }
     if (value == "hex20" || value == "serendipity") {
-        return fall_n::HexOrder::Serendipity;
+        return fall_n::mesh::HexOrder::Serendipity;
     }
     if (value == "hex27" || value == "quadratic") {
-        return fall_n::HexOrder::Quadratic;
+        return fall_n::mesh::HexOrder::Quadratic;
     }
     throw std::invalid_argument("Unsupported hex order.");
 }
 
-[[nodiscard]] fall_n::LongitudinalBiasLocation parse_bias_location(
+[[nodiscard]] fall_n::mesh::LongitudinalBiasLocation parse_bias_location(
     std::string value)
 {
     value = normalized_token(std::move(value));
     if (value == "fixed-end") {
-        return fall_n::LongitudinalBiasLocation::FixedEnd;
+        return fall_n::mesh::LongitudinalBiasLocation::FixedEnd;
     }
     if (value == "loaded-end") {
-        return fall_n::LongitudinalBiasLocation::LoadedEnd;
+        return fall_n::mesh::LongitudinalBiasLocation::LoadedEnd;
     }
     if (value == "both-ends") {
-        return fall_n::LongitudinalBiasLocation::BothEnds;
+        return fall_n::mesh::LongitudinalBiasLocation::BothEnds;
     }
     throw std::invalid_argument("Unsupported bias location.");
 }
@@ -765,9 +765,9 @@ namespace {
 template <typename KinematicPolicy>
 int run_beam_trial(const Options& options)
 {
-    using fall_n::HexOrder;
-    using fall_n::PrismFace;
-    using fall_n::PrismaticSpec;
+    using fall_n::mesh::HexOrder;
+    using fall_n::mesh::PrismFace;
+    using fall_n::mesh::PrismaticSpec;
     using fall_n::RebarLineInterpolation;
     using fall_n::make_reinforced_prismatic_domain;
     using fall_n::xfem::PlaneCrackLevelSet;
@@ -821,7 +821,7 @@ int run_beam_trial(const Options& options)
     }
 
     auto reinforced = make_reinforced_prismatic_domain(
-        PrismaticSpec{
+        fall_n::mesh::PrismaticSpec{
             .width = sp.b_m,
             .height = sp.h_m,
             .length = sp.span_m,

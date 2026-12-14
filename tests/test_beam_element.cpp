@@ -26,10 +26,10 @@
 // Build a 2-node line ElementGeometry<2> from two Node<2>* with given coords.
 // Caller owns the returned ElementGeometry.
 struct Beam2DFixture {
-    Node<2> n0, n1;
-    LagrangeElement<2, 2> element;           // 2-node line in 2D
+    fall_n::Node<2> n0, n1;
+    fall_n::mesh::LagrangeElement<2, 2> element;           // 2-node line in 2D
     fall_n::gauss::Legendre<2> integrator;
-    ElementGeometry<2> geom;
+    fall_n::mesh::ElementGeometry<2> geom;
 
     // Section properties:  C = diag(EA, EI, kGA)
     //   E=10, G=5, A=10, I=1, k=1.0
@@ -40,7 +40,7 @@ struct Beam2DFixture {
     Beam2DFixture(double x0, double y0, double x1, double y1)
         : n0{0, x0, y0}
         , n1{1, x1, y1}
-        , element{std::array<Node<2>*, 2>{&n0, &n1}}
+        , element{std::array<fall_n::Node<2>*, 2>{&n0, &n1}}
         , geom{element, integrator}
     {
         geom.set_sieve_id(0);
@@ -53,10 +53,10 @@ struct Beam2DFixture {
 
 // Build a 2-node line ElementGeometry<3> for 3D beams.
 struct Beam3DFixture {
-    Node<3> n0, n1;
-    LagrangeElement<3, 2> element;           // 2-node line in 3D
+    fall_n::Node<3> n0, n1;
+    fall_n::mesh::LagrangeElement<3, 2> element;           // 2-node line in 3D
     fall_n::gauss::Legendre<2> integrator;
-    ElementGeometry<3> geom;
+    fall_n::mesh::ElementGeometry<3> geom;
 
     // Section properties for 3D Timoshenko
     //   E=200, G=80, A=0.01, Iy=8.33e-6, Iz=8.33e-6, J=1.41e-5, ky=5/6, kz=5/6
@@ -67,7 +67,7 @@ struct Beam3DFixture {
                   double x1, double y1, double z1)
         : n0{0, x0, y0, z0}
         , n1{1, x1, y1, z1}
-        , element{std::array<Node<3>*, 2>{&n0, &n1}}
+        , element{std::array<fall_n::Node<3>*, 2>{&n0, &n1}}
         , geom{element, integrator}
     {
         geom.set_sieve_id(0);
@@ -82,10 +82,10 @@ struct Beam3DFixture {
 // This verifies that BeamElement frame construction depends on geometry,
 // not on analysis-node materialisation.
 struct Beam2DVertexFixture {
-    geometry::Vertex<2> v0, v1;
-    LagrangeElement<2, 2> element;
+    fall_n::geom::Vertex<2> v0, v1;
+    fall_n::mesh::LagrangeElement<2, 2> element;
     fall_n::gauss::Legendre<2> integrator;
-    ElementGeometry<2> geom;
+    fall_n::mesh::ElementGeometry<2> geom;
 
     TimoshenkoBeamMaterial2D mat_instance{10.0, 5.0, 10.0, 1.0, 1.0};
     Material<TimoshenkoBeam2D> mat{mat_instance, ElasticUpdate{}};

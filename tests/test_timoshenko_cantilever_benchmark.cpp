@@ -407,8 +407,8 @@ static void test_2_continuum_tip_load_z() {
     std::cout << "\n─── Test 2: 3D Continuum — tip load Z ───\n";
 
     // 1. Build domain from the Gmsh mesh
-    Domain<DIM> D;
-    GmshDomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<DIM> D;
+    fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
     // 2. Isotropic linear-elastic material (3D, 6 Voigt components)
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
@@ -494,8 +494,8 @@ static void test_2_continuum_tip_load_z() {
 static void test_3_continuum_tip_load_y() {
     std::cout << "\n─── Test 3: 3D Continuum — tip load Y ───\n";
 
-    Domain<DIM> D;
-    GmshDomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<DIM> D;
+    fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
@@ -562,7 +562,7 @@ using BeamModelT = Model<TimoshenkoBeam3D, continuum::SmallStrain,
 static void test_4_beam_N2_tip_load_z() {
     std::cout << "\n─── Test 4: Beam N=2 — tip load Z ───\n";
 
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
 
     // Create 11 equispaced nodes along x = [0, L]
     D.preallocate_node_capacity(N_NODES_BEAM);
@@ -574,7 +574,7 @@ static void test_4_beam_N2_tip_load_z() {
     // 10 linear (2-node) beam elements with 1-point Gauss integration
     for (int e = 0; e < NEL_BEAM; ++e) {
         std::array<int, 2> conn = {e, e + 1};
-        D.template make_element<LagrangeElement<3, 2>>(
+        D.template make_element<fall_n::mesh::LagrangeElement<3, 2>>(
             fall_n::gauss::Legendre<1>{}, e, conn.data());
     }
 
@@ -621,7 +621,7 @@ static void test_4_beam_N2_tip_load_z() {
 static void test_5_beam_N2_tip_load_y() {
     std::cout << "\n─── Test 5: Beam N=2 — tip load Y ───\n";
 
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
 
     D.preallocate_node_capacity(N_NODES_BEAM);
     double dx = L / NEL_BEAM;
@@ -631,7 +631,7 @@ static void test_5_beam_N2_tip_load_y() {
 
     for (int e = 0; e < NEL_BEAM; ++e) {
         std::array<int, 2> conn = {e, e + 1};
-        D.template make_element<LagrangeElement<3, 2>>(
+        D.template make_element<fall_n::mesh::LagrangeElement<3, 2>>(
             fall_n::gauss::Legendre<1>{}, e, conn.data());
     }
 
@@ -692,7 +692,7 @@ using BeamN3ModelT  = Model<TimoshenkoBeam3D, continuum::SmallStrain,
 static void test_6_beam_N3_tip_load_z() {
     std::cout << "\n─── Test 6: Beam N=3 (quadratic) — tip load Z ───\n";
 
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
 
     D.preallocate_node_capacity(N_NODES_QUAD);
     double dx = L / (2 * NEL_QUAD);  // 1.0 m spacing between consecutive nodes
@@ -704,7 +704,7 @@ static void test_6_beam_N3_tip_load_z() {
     // Each element has 3 nodes; the mid-node is at the element centre.
     for (int e = 0; e < NEL_QUAD; ++e) {
         std::array<int, 3> conn = {2*e, 2*e+1, 2*e+2};
-        D.template make_element<LagrangeElement<3, 3>>(
+        D.template make_element<fall_n::mesh::LagrangeElement<3, 3>>(
             fall_n::gauss::Legendre<2>{}, e, conn.data());
     }
 
@@ -752,8 +752,8 @@ static void test_6_beam_N3_tip_load_z() {
 static void test_9_tet4_tip_load_z() {
     std::cout << "\n─── Test 9: TET4 Continuum — tip load Z ───\n";
 
-    Domain<DIM> D;
-    GmshDomainBuilder builder(MESH_TET4, D);
+    fall_n::Domain<DIM> D;
+    fall_n::mesh::msh::GmshDomainBuilder builder(MESH_TET4, D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
@@ -851,8 +851,8 @@ static void test_9_tet4_tip_load_z() {
 static void test_10_tet4_tip_load_y() {
     std::cout << "\n─── Test 10: TET4 Continuum — tip load Y ───\n";
 
-    Domain<DIM> D;
-    GmshDomainBuilder builder(MESH_TET4, D);
+    fall_n::Domain<DIM> D;
+    fall_n::mesh::msh::GmshDomainBuilder builder(MESH_TET4, D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
@@ -924,8 +924,8 @@ static void test_10_tet4_tip_load_y() {
 static void test_11_tet10_tip_load_z() {
     std::cout << "\n─── Test 11: TET10 Continuum — tip load Z ───\n";
 
-    Domain<DIM> D;
-    GmshDomainBuilder builder(MESH_TET10, D);
+    fall_n::Domain<DIM> D;
+    fall_n::mesh::msh::GmshDomainBuilder builder(MESH_TET10, D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
@@ -1033,8 +1033,8 @@ static void test_11_tet10_tip_load_z() {
 static void test_12_tet10_tip_load_y() {
     std::cout << "\n─── Test 12: TET10 Continuum — tip load Y ───\n";
 
-    Domain<DIM> D;
-    GmshDomainBuilder builder(MESH_TET10, D);
+    fall_n::Domain<DIM> D;
+    fall_n::mesh::msh::GmshDomainBuilder builder(MESH_TET10, D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
@@ -1091,8 +1091,8 @@ static void test_7_cross_validation() {
 
     // ─── Solve 3D Continuum (same setup as Test 2) ───
     {
-        Domain<DIM> D;
-        GmshDomainBuilder builder(MESH_FILE, D);
+        fall_n::Domain<DIM> D;
+        fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
         ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
         Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
@@ -1114,7 +1114,7 @@ static void test_7_cross_validation() {
 
     // ─── Solve Beam N=2 (same setup as Test 4) ───
     {
-        Domain<DIM> D;
+        fall_n::Domain<DIM> D;
 
         D.preallocate_node_capacity(N_NODES_BEAM);
         double dx = L / NEL_BEAM;
@@ -1123,7 +1123,7 @@ static void test_7_cross_validation() {
         }
         for (int e = 0; e < NEL_BEAM; ++e) {
             std::array<int, 2> conn = {e, e + 1};
-            D.template make_element<LagrangeElement<3, 2>>(
+            D.template make_element<fall_n::mesh::LagrangeElement<3, 2>>(
                 fall_n::gauss::Legendre<1>{}, e, conn.data());
         }
         D.assemble_sieve();
@@ -1193,8 +1193,8 @@ static void test_8_deflection_curve() {
     std::cout << "\n─── Test 8: Deflection curve along beam length ───\n";
 
     // 3D Continuum model
-    Domain<DIM> D;
-    GmshDomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<DIM> D;
+    fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};

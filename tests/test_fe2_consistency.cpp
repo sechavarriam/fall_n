@@ -152,7 +152,7 @@ struct SectionProperties {
         .nx = 2,
         .ny = 2,
         .nz = kLayers,
-        .hex_order = HexOrder::Quadratic,
+        .hex_order = mesh::HexOrder::Quadratic,
     };
 }
 
@@ -300,7 +300,7 @@ void build_cantilever_mesh(Domain<3>& domain)
     }
     for (int e = 0; e < kBeamElements; ++e) {
         PetscInt conn[2] = {e, e + 1};
-        static_cast<void>(domain.make_element<LagrangeElement<3, 2>>(
+        static_cast<void>(domain.make_element<mesh::LagrangeElement<3, 2>>(
             gauss::Legendre<1>{}, static_cast<std::size_t>(e), conn));
     }
     domain.assemble_sieve();

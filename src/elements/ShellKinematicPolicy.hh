@@ -69,7 +69,7 @@ struct SmallRotation {
     /// Compute the local frame from the REFERENCE configuration.
     /// e₁ = tangent in ξ (normalized), e₃ = outward normal, e₂ = e₃ × e₁.
     static Eigen::Matrix3d compute_frame(
-        ElementGeometry<3>* geometry)
+        fall_n::mesh::ElementGeometry<3>* geometry)
     {
         const std::array<double, 2> center = {0.0, 0.0};
         auto J = geometry->evaluate_jacobian(center); // 3×2
@@ -88,7 +88,7 @@ struct SmallRotation {
     /// Update frame — no-op for small rotation.
     static Eigen::Matrix3d update_frame(
         const Eigen::Matrix3d& R_ref,
-        [[maybe_unused]] ElementGeometry<3>* geometry,
+        [[maybe_unused]] fall_n::mesh::ElementGeometry<3>* geometry,
         [[maybe_unused]] const Eigen::VectorXd& u_global)
     {
         return R_ref;
@@ -139,7 +139,7 @@ struct Corotational {
     static constexpr bool needs_geometric_stiffness = true;
 
     /// Initial frame from reference config.
-    static Eigen::Matrix3d compute_frame(ElementGeometry<3>* geometry) {
+    static Eigen::Matrix3d compute_frame(fall_n::mesh::ElementGeometry<3>* geometry) {
         return SmallRotation::compute_frame(geometry);
     }
 
@@ -152,7 +152,7 @@ struct Corotational {
     /// rotation of the element.  A degenerate pair of tangents returns R_ref.
     static Eigen::Matrix3d update_frame(
         const Eigen::Matrix3d& R_ref,
-        ElementGeometry<3>* geometry,
+        fall_n::mesh::ElementGeometry<3>* geometry,
         const Eigen::VectorXd& u_global)
     {
         // Number of nodes from the global DOF vector (6 DOFs per node)
@@ -216,7 +216,7 @@ struct Corotational {
         [[maybe_unused]] const Eigen::Matrix<double, TotalDofs, TotalDofs>& T_current,
         const Eigen::Matrix3d& R_current,
         const Eigen::Matrix3d& R_ref,
-        ElementGeometry<3>* geometry)
+        fall_n::mesh::ElementGeometry<3>* geometry)
     {
         constexpr int n_nodes = TotalDofs / 6;
         Eigen::Vector<double, TotalDofs> u_local = Eigen::Vector<double, TotalDofs>::Zero();
@@ -307,7 +307,7 @@ struct Corotational {
     static Eigen::Matrix<double, TotalDofs, TotalDofs> geometric_stiffness(
         const Eigen::VectorXd& f_local,
         const Eigen::Matrix<double, TotalDofs, TotalDofs>& T,
-        ElementGeometry<3>* geometry,
+        fall_n::mesh::ElementGeometry<3>* geometry,
         const Eigen::Matrix3d& R)
     {
         Eigen::Matrix<double, TotalDofs, TotalDofs> K_g =
@@ -387,7 +387,7 @@ struct Corotational {
 private:
     // Import the helper from MITCShellPolicy
     static Eigen::Matrix2d in_plane_jacobian(
-        ElementGeometry<3>* geometry,
+        fall_n::mesh::ElementGeometry<3>* geometry,
         const Eigen::Matrix3d& R,
         double xi, double eta)
     {

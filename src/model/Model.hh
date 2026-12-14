@@ -56,7 +56,7 @@ public:
     using ConstraintDofInfo = std::map<PetscInt, std::pair<std::vector<PetscInt>, std::vector<PetscScalar>>>; 
     
     static constexpr std::size_t dim{MaterialPolicy::dim};
-    using DofLayoutHook     = std::function<void(Domain<dim>&)>;
+    using DofLayoutHook     = std::function<void(fall_n::Domain<dim>&)>;
     static constexpr continuum::ElementFamilyKind element_family_kind =
         element_type::element_family_kind;
     static constexpr continuum::FormulationKind formulation_kind =
@@ -72,7 +72,7 @@ public:
     Model& operator=(Model&&)      = default;
 
 private:
-    Domain<dim>*      domain_;
+    fall_n::Domain<dim>*      domain_;
     ConstraintDofInfo constraints_; 
 
     // ── PETSc resources (RAII-managed) ───────────────────────────────
@@ -727,10 +727,10 @@ public:
     // Constructor 1: auto-creates elements from domain geometries + material.
     //   Works for ContinuumElement, BeamElement, or any concrete element type
     //   constructible from (ElementGeometry<dim>*, MaterialT).
-    Model(Domain<dim> &domain,
+    Model(fall_n::Domain<dim> &domain,
           MaterialT default_mat,
           DofLayoutHook dof_layout_hook = {})
-        requires (std::constructible_from<element_type, ElementGeometry<dim>*, MaterialT>)
+        requires (std::constructible_from<element_type, fall_n::mesh::ElementGeometry<dim>*, MaterialT>)
         : domain_(std::addressof(domain))
     {
         elements_.reserve(domain_->num_elements()); // El dominio ya debe tener TODOS LOS ELEMENTOS GEOMETRICOS CREADOS!
@@ -753,7 +753,7 @@ public:
     // Constructor 2: takes pre-built elements (for type-erased wrappers
     //   like StructuralElement, or any case where element construction
     //   differs from the simple (geometry*, material) pattern).
-    Model(Domain<dim> &domain,
+    Model(fall_n::Domain<dim> &domain,
           container_type pre_built,
           DofLayoutHook dof_layout_hook = {})
         : domain_(std::addressof(domain)),
@@ -783,11 +783,11 @@ public:
     //     };
     //     Model M{domain, mats};
     //
-    Model(Domain<dim> &domain,
+    Model(fall_n::Domain<dim> &domain,
           const std::map<std::string, MaterialT>& material_map,
           std::optional<MaterialT> default_mat = std::nullopt,
           DofLayoutHook dof_layout_hook = {})
-        requires (std::constructible_from<element_type, ElementGeometry<dim>*, MaterialT>)
+        requires (std::constructible_from<element_type, fall_n::mesh::ElementGeometry<dim>*, MaterialT>)
         : domain_(std::addressof(domain))
     {
         elements_.reserve(domain_->num_elements());

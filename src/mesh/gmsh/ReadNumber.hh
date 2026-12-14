@@ -10,7 +10,7 @@
 #include <string_view>
 #include <system_error>
 
-namespace gmsh::detail {
+namespace fall_n::mesh::msh::detail {
 
 /// Reads the number that starts at `at` in `text` and ends at the next space or
 /// newline, stores it in `number`, moves `at` past the separator and returns the number.
@@ -36,6 +36,6 @@ Number read_number(std::string_view text, std::size_t& at, Number& number,
     return number;
 }
 
-}  // namespace gmsh::detail
+}  // namespace fall_n::mesh::msh::detail
 
 #endif  // FALL_N_MESH_GMSH_READ_NUMBER_HH

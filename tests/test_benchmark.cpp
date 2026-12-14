@@ -32,7 +32,7 @@ static constexpr double rho_density = 1.0;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-static void create_unit_cube(Domain<DIM>& D) {
+static void create_unit_cube(fall_n::Domain<DIM>& D) {
     D.preallocate_node_capacity(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
@@ -44,7 +44,7 @@ static void create_unit_cube(Domain<DIM>& D) {
     D.add_node(7, 1.0, 1.0, 1.0);
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    D.make_element<LagrangeElement<3, 2, 2, 2>>(
+    D.make_element<fall_n::mesh::LagrangeElement<3, 2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
     D.assemble_sieve();
 }
@@ -360,7 +360,7 @@ TEST_CASE("solver presets run") {
 TEST_CASE("linear analysis records its timer phases") {
     set_direct_solver_options();
 
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_modulus, nu_poisson};
@@ -401,7 +401,7 @@ TEST_CASE("nonlinear analysis records its timer phases") {
     PetscOptionsSetValue(nullptr, "-snes_max_it", "50");
     PetscOptionsSetValue(nullptr, "-snes_linesearch_type", "basic");
 
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_modulus, nu_poisson};
@@ -436,7 +436,7 @@ TEST_CASE("nonlinear analysis records its timer phases") {
 TEST_CASE("dynamic analysis records its timer phases") {
     set_direct_solver_options();
 
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_modulus, nu_poisson};

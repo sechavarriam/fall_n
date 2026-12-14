@@ -33,8 +33,10 @@
 #include "../geometry/Point.hh"
 
 
-template<std::size_t Dim, dof::DoFStorageLike Storage = dof::SmallDoFs<>>
-class Node : public geometry::Point<Dim> {
+namespace fall_n {
+
+template<std::size_t Dim, mesh::DoFStorageLike Storage = mesh::SmallDoFs<>>
+class Node : public geom::Point<Dim> {
 
     std::size_t id_{};
     Storage     dof_indices_;
@@ -89,19 +91,21 @@ public:
     template<std::floating_point... Args>
         requires (sizeof...(Args) == Dim)
     Node(std::integral auto tag, Args... args)
-        : geometry::Point<Dim>(args...),
+        : geom::Point<Dim>(args...),
           id_{static_cast<std::size_t>(tag)} {}
 
     template<std::floating_point... Args>
         requires (sizeof...(Args) == Dim)
     Node(std::size_t tag, Args... args)
-        : geometry::Point<Dim>(args...),
+        : geom::Point<Dim>(args...),
           id_{tag} {}
 
     Node(std::size_t tag, const std::array<double, Dim>& coords)
-        : geometry::Point<Dim>(coords),
+        : geom::Point<Dim>(coords),
           id_{tag} {}
 };
+
+}  // namespace fall_n
 
 
 #endif

@@ -36,7 +36,7 @@
 
 #include <petscsys.h>  // PetscInt
 
-namespace dof {
+namespace fall_n::mesh {
 
 // =============================================================================
 //  DoFStorageLike concept
@@ -301,6 +301,6 @@ static_assert(DoFStorageLike<DynamicDoFStorage>);
 static_assert(DoFStorageLike<SmallDoFs<3>>);
 static_assert(DoFStorageLike<SmallDoFs<6>>);
 
-} // namespace dof
+}  // namespace fall_n::mesh
 
 #endif // FALL_N_DOF_STORAGE_HH

@@ -82,7 +82,7 @@ struct MultiscaleSubModel {
     std::size_t local_site_index{std::numeric_limits<std::size_t>::max()};
     double site_z_over_l{std::numeric_limits<double>::quiet_NaN()};
     Domain<3>     domain;
-    PrismaticGrid grid{};
+    mesh::PrismaticGrid grid{};
 
     SectionKinematics kin_A;
     SectionKinematics kin_B;
@@ -97,8 +97,8 @@ struct MultiscaleSubModel {
     std::vector<PetscInt> face_max_z_ids;
 
     void cache_face_nodes() {
-        face_min_z_ids = grid.nodes_on_face(PrismFace::MinZ);
-        face_max_z_ids = grid.nodes_on_face(PrismFace::MaxZ);
+        face_min_z_ids = grid.nodes_on_face(mesh::PrismFace::MinZ);
+        face_max_z_ids = grid.nodes_on_face(mesh::PrismFace::MaxZ);
     }
 
     /// Rebar element range within Domain::elements().
@@ -203,7 +203,7 @@ public:
             sub.kin_A = ek.kin_A;
             sub.kin_B = ek.kin_B;
 
-            auto pspec = align_to_beam(
+            auto pspec = mesh::align_to_beam(
                 ek.endpoint_A, ek.endpoint_B, ek.up_direction,
                 spec.section_width, spec.section_height,
                 spec.nx, spec.ny, spec.nz,
@@ -231,7 +231,7 @@ public:
                 sub.rebar_embeddings = std::move(result.embeddings);
                 sub.rebar_diameters  = std::move(result.bar_diameters);
             } else {
-                auto [domain, grid] = make_prismatic_domain(pspec);
+                auto [domain, grid] = mesh::make_prismatic_domain(pspec);
                 sub.domain = std::move(domain);
                 sub.grid   = std::move(grid);
             }

@@ -101,7 +101,7 @@ struct Options {
     bool run_global_xfem_newton{true};
     bool global_xfem_scale_audit_only{false};
     bool global_xfem_incremental_logging{false};
-    fall_n::HexOrder global_xfem_hex_order{fall_n::HexOrder::Linear};
+    fall_n::mesh::HexOrder global_xfem_hex_order{fall_n::mesh::HexOrder::Linear};
     int global_xfem_nx{2};
     int global_xfem_ny{2};
     int global_xfem_nz{4};
@@ -424,34 +424,34 @@ parse_shear_law(std::string value)
     throw std::invalid_argument("Unsupported XFEM shear transfer law.");
 }
 
-[[nodiscard]] fall_n::HexOrder parse_hex_order(std::string value)
+[[nodiscard]] fall_n::mesh::HexOrder parse_hex_order(std::string value)
 {
     std::ranges::replace(value, '_', '-');
     std::ranges::transform(value, value.begin(), [](unsigned char c) {
         return static_cast<char>(std::tolower(c));
     });
     if (value == "hex8" || value == "linear") {
-        return fall_n::HexOrder::Linear;
+        return fall_n::mesh::HexOrder::Linear;
     }
     if (value == "hex20" || value == "serendipity") {
-        return fall_n::HexOrder::Serendipity;
+        return fall_n::mesh::HexOrder::Serendipity;
     }
     if (value == "hex27" || value == "quadratic") {
-        return fall_n::HexOrder::Quadratic;
+        return fall_n::mesh::HexOrder::Quadratic;
     }
     throw std::invalid_argument(
         "Unsupported XFEM hex order. Use hex8, hex20 or hex27.");
 }
 
 [[nodiscard]] constexpr const char* hex_order_token(
-    fall_n::HexOrder order) noexcept
+    fall_n::mesh::HexOrder order) noexcept
 {
     switch (order) {
-        case fall_n::HexOrder::Linear:
+        case fall_n::mesh::HexOrder::Linear:
             return "hex8";
-        case fall_n::HexOrder::Serendipity:
+        case fall_n::mesh::HexOrder::Serendipity:
             return "hex20";
-        case fall_n::HexOrder::Quadratic:
+        case fall_n::mesh::HexOrder::Quadratic:
             return "hex27";
     }
     return "unknown";
@@ -873,25 +873,25 @@ parse_global_xfem_cohesive_traction_measure(std::string value)
         "Unsupported global XFEM cohesive traction measure: " + value);
 }
 
-[[nodiscard]] fall_n::LongitudinalBiasLocation
+[[nodiscard]] fall_n::mesh::LongitudinalBiasLocation
 parse_longitudinal_bias_location(std::string value)
 {
     value = normalized_material_token(std::move(value));
     if (value == "fixed-end" || value == "fixed" || value == "base") {
-        return fall_n::LongitudinalBiasLocation::FixedEnd;
+        return fall_n::mesh::LongitudinalBiasLocation::FixedEnd;
     }
     if (value == "loaded-end" || value == "loaded" || value == "tip") {
-        return fall_n::LongitudinalBiasLocation::LoadedEnd;
+        return fall_n::mesh::LongitudinalBiasLocation::LoadedEnd;
     }
     if (value == "both-ends" || value == "both") {
-        return fall_n::LongitudinalBiasLocation::BothEnds;
+        return fall_n::mesh::LongitudinalBiasLocation::BothEnds;
     }
     throw std::invalid_argument(
         "Unsupported global XFEM bias location: " + value);
 }
 
 [[nodiscard]] bool crack_plane_intersects_grid_level(
-    const fall_n::PrismaticGrid& grid,
+    const fall_n::mesh::PrismaticGrid& grid,
     double crack_z_m)
 {
     const double tolerance =
@@ -906,7 +906,7 @@ parse_longitudinal_bias_location(std::string value)
 }
 
 [[nodiscard]] double global_xfem_min_grid_spacing(
-    const fall_n::PrismaticGrid& grid)
+    const fall_n::mesh::PrismaticGrid& grid)
 {
     double spacing = std::numeric_limits<double>::infinity();
     const auto update_axis = [&](auto coordinate, int count) {
@@ -927,7 +927,7 @@ parse_longitudinal_bias_location(std::string value)
 }
 
 [[nodiscard]] std::array<Eigen::Vector3d, 8> global_xfem_cell_corners(
-    const fall_n::PrismaticGrid& grid,
+    const fall_n::mesh::PrismaticGrid& grid,
     int ex,
     int ey,
     int ez)
@@ -1045,7 +1045,7 @@ parse_longitudinal_bias_location(std::string value)
 }
 
 [[nodiscard]] double global_xfem_cell_min_face_area(
-    const fall_n::PrismaticGrid& grid,
+    const fall_n::mesh::PrismaticGrid& grid,
     int ex,
     int ey,
     int ez)
@@ -1063,7 +1063,7 @@ parse_longitudinal_bias_location(std::string value)
 }
 
 [[nodiscard]] GlobalXFEMCrackPlaneGuardRecord validate_global_xfem_crack_plane(
-    const fall_n::PrismaticGrid& grid,
+    const fall_n::mesh::PrismaticGrid& grid,
     const fall_n::xfem::XFEMCrackPlane& crack_plane,
     const Options& options)
 {
@@ -1153,7 +1153,7 @@ parse_longitudinal_bias_location(std::string value)
 }
 
 void validate_global_xfem_crack_planes_or_throw(
-    const fall_n::PrismaticGrid& grid,
+    const fall_n::mesh::PrismaticGrid& grid,
     const std::vector<fall_n::xfem::XFEMCrackPlane>& crack_planes,
     const Options& options,
     GlobalXFEMNewtonSummary& summary)
@@ -1188,7 +1188,7 @@ void validate_global_xfem_crack_planes_or_throw(
 
 [[nodiscard]] double choose_global_xfem_crack_z(
     const Options& options,
-    const fall_n::PrismaticGrid& grid,
+    const fall_n::mesh::PrismaticGrid& grid,
     GlobalXFEMNewtonSummary& summary)
 {
     if (std::isfinite(options.global_xfem_crack_z_m)) {
@@ -1399,9 +1399,9 @@ make_global_xfem_local_mesh_scale_input(
         .ny = static_cast<std::size_t>(std::max(options.global_xfem_ny, 1)),
         .nz = static_cast<std::size_t>(std::max(options.global_xfem_nz, 1)),
         .topology =
-            options.global_xfem_hex_order == fall_n::HexOrder::Linear
+            options.global_xfem_hex_order == fall_n::mesh::HexOrder::Linear
                 ? fall_n::ReducedRCLocalCellTopologyKind::hex8_lagrange
-            : options.global_xfem_hex_order == fall_n::HexOrder::Serendipity
+            : options.global_xfem_hex_order == fall_n::mesh::HexOrder::Serendipity
                 ? fall_n::ReducedRCLocalCellTopologyKind::hex20_serendipity
                 : fall_n::ReducedRCLocalCellTopologyKind::hex27_lagrange,
         .constitutive_cost = global_xfem_constitutive_cost_kind(options),
@@ -1812,23 +1812,23 @@ make_bounded_slip_bridge_parameters(
 [[nodiscard]] PetscLayoutAudit run_global_petsc_xfem_layout_audit(
     const ReducedRCColumnReferenceSpec& spec)
 {
-    using fall_n::HexOrder;
-    using fall_n::PrismaticSpec;
-    using fall_n::make_prismatic_domain;
+    using fall_n::mesh::HexOrder;
+    using fall_n::mesh::PrismaticSpec;
+    using fall_n::mesh::make_prismatic_domain;
     using fall_n::xfem::PlaneCrackLevelSet;
     using fall_n::xfem::petsc_global_dof_index;
     using fall_n::xfem::petsc_local_dof_index;
     using fall_n::xfem::shifted_heaviside_enriched_component;
 
     PetscLayoutAudit audit{};
-    auto [domain, grid] = make_prismatic_domain(PrismaticSpec{
+    auto [domain, grid] = fall_n::mesh::make_prismatic_domain(fall_n::mesh::PrismaticSpec{
         .width = spec.section_b_m,
         .height = spec.section_h_m,
         .length = spec.column_height_m,
         .nx = 1,
         .ny = 1,
         .nz = 2,
-        .hex_order = HexOrder::Linear,
+        .hex_order = fall_n::mesh::HexOrder::Linear,
         .physical_group = "XFEMLayoutAuditSolid"});
     (void)grid;
 
@@ -2987,10 +2987,10 @@ template <typename GlobalXFEMKinematicPolicy>
     const std::vector<double>& protocol,
     const fall_n::xfem::BilinearCohesiveLawParameters& cohesive)
 {
-    using fall_n::HexOrder;
-    using fall_n::LongitudinalBiasLocation;
-    using fall_n::PrismFace;
-    using fall_n::PrismaticSpec;
+    using fall_n::mesh::HexOrder;
+    using fall_n::mesh::LongitudinalBiasLocation;
+    using fall_n::mesh::PrismFace;
+    using fall_n::mesh::PrismaticSpec;
     using fall_n::RebarLineInterpolation;
     using fall_n::make_reinforced_prismatic_domain;
     using fall_n::xfem::PlaneCrackLevelSet;
@@ -3038,7 +3038,7 @@ template <typename GlobalXFEMKinematicPolicy>
         summary.rebar_bar_count = static_cast<int>(rebar.bars.size());
         summary.total_rebar_area_m2 = total_rebar_area(rebar);
 
-        auto reinforced = make_reinforced_prismatic_domain(PrismaticSpec{
+        auto reinforced = make_reinforced_prismatic_domain(fall_n::mesh::PrismaticSpec{
             .width = spec.section_b_m,
             .height = spec.section_h_m,
             .length = spec.column_height_m,
@@ -3234,9 +3234,9 @@ template <typename GlobalXFEMKinematicPolicy>
             return out;
         };
         const auto base_nodes = to_node_ids(
-            grid.nodes_on_face(PrismFace::MinZ));
+            grid.nodes_on_face(fall_n::mesh::PrismFace::MinZ));
         const auto top_nodes = to_node_ids(
-            grid.nodes_on_face(PrismFace::MaxZ));
+            grid.nodes_on_face(fall_n::mesh::PrismFace::MaxZ));
         const auto base_rebar_nodes =
             global_xfem_rebar_end_nodes(reinforced, false);
         const auto top_rebar_nodes =

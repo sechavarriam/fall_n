@@ -99,7 +99,7 @@ class TimoshenkoBeamN {
 
     // ========================= Data ==========================================
 
-    ElementGeometry<dim>*          geometry_;
+    fall_n::mesh::ElementGeometry<dim>*          geometry_;
     std::vector<MaterialSectionT>  sections_{};
 
     [[no_unique_address]] AsmPolicy assembly_;
@@ -648,7 +648,7 @@ public:
 
     TimoshenkoBeamN() = delete;
 
-    TimoshenkoBeamN(ElementGeometry<dim>* geometry, MaterialT section_material)
+    TimoshenkoBeamN(fall_n::mesh::ElementGeometry<dim>* geometry, MaterialT section_material)
         : geometry_{geometry}
     {
         if (geometry_->num_integration_points() != n_gp) {

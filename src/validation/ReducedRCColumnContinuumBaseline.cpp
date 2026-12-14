@@ -566,11 +566,11 @@ make_reduced_rc_column_transverse_reinforcement_summary(
 
     const double edge = 0.5 * extent;
     const double core_edge = edge - cover;
-    auto levels = build_prismatic_uniform_corner_axis_levels(
+    auto levels = mesh::build_prismatic_uniform_corner_axis_levels(
         -edge, -core_edge, cover_subdivisions_each_side);
-    const auto core_levels = build_prismatic_uniform_corner_axis_levels(
+    const auto core_levels = mesh::build_prismatic_uniform_corner_axis_levels(
         -core_edge, core_edge, core_subdivisions);
-    const auto top_cover_levels = build_prismatic_uniform_corner_axis_levels(
+    const auto top_cover_levels = mesh::build_prismatic_uniform_corner_axis_levels(
         core_edge, edge, cover_subdivisions_each_side);
 
     levels.insert(levels.end(), core_levels.begin() + 1, core_levels.end());
@@ -1128,13 +1128,13 @@ template <typename ModelT>
 }
 
 [[nodiscard]] std::vector<std::pair<std::size_t, double>> embedding_node_weights(
-    const PrismaticGrid& grid,
+    const mesh::PrismaticGrid& grid,
     const RebarNodeEmbedding& emb,
-    HexOrder order)
+    mesh::HexOrder order)
 {
     const int step = grid.step;
     const int n_per = (step == 1) ? 2 : 3;
-    const bool is_serendipity = (order == HexOrder::Serendipity);
+    const bool is_serendipity = (order == mesh::HexOrder::Serendipity);
 
     std::vector<std::pair<std::size_t, double>> weights;
     weights.reserve(static_cast<std::size_t>(n_per * n_per * n_per));
@@ -1469,7 +1469,7 @@ template <typename ModelT>
 void write_crack_planes_snapshot(
     const std::string& filename,
     const ModelT& model,
-    const PrismaticGrid& grid,
+    const mesh::PrismaticGrid& grid,
     double visible_crack_opening_threshold,
     bool visible_only = false,
     double min_abs_crack_opening = 1.0e-12)
@@ -2180,7 +2180,7 @@ void write_host_probe_csv(
 [[nodiscard]] ReducedRCColumnContinuumConcreteProfileDetails
 make_concrete_profile_details(
     const ReducedRCColumnContinuumRunSpec& spec,
-    const PrismaticGrid* grid = nullptr) noexcept
+    const mesh::PrismaticGrid* grid = nullptr) noexcept
 {
     const auto host_mean_longitudinal_edge_mm =
         1.0e3 * spec.reference_spec.column_height_m /
@@ -2381,7 +2381,7 @@ make_concrete_profile_details(
 
 [[nodiscard]] KoBatheConcrete3D
 make_kobathe_concrete_impl(const ReducedRCColumnContinuumRunSpec& spec,
-                           const PrismaticGrid& grid)
+                           const mesh::PrismaticGrid& grid)
 {
     const auto profile = make_concrete_profile_details(spec, &grid);
     const KoBatheParameters params{
@@ -2424,7 +2424,7 @@ with_effective_concrete_strength(
 [[nodiscard]] Material<ThreeDimensionalMaterial>
 make_concrete_material_for_role(
     const ReducedRCColumnContinuumRunSpec& spec,
-    const PrismaticGrid& grid,
+    const mesh::PrismaticGrid& grid,
     RCSectionMaterialRole material_role)
 {
     const auto effective_spec =
@@ -3030,7 +3030,7 @@ run_reduced_rc_column_continuum_case_result_impl(
         spec.ny,
         spec.transverse_cover_subdivisions_y_each_side,
         spec.transverse_mesh_mode);
-    PrismaticSpec prism{
+    mesh::PrismaticSpec prism{
         .width = spec.reference_spec.section_b_m,
         .height = spec.reference_spec.section_h_m,
         .length = spec.reference_spec.column_height_m,
@@ -3153,9 +3153,9 @@ run_reduced_rc_column_continuum_case_result_impl(
     ModelT model{domain, std::move(elements)};
 
     const auto base_face_nodes =
-        active_face_nodes(domain, grid.nodes_on_face(PrismFace::MinZ));
+        active_face_nodes(domain, grid.nodes_on_face(mesh::PrismFace::MinZ));
     const auto top_face_nodes =
-        active_face_nodes(domain, grid.nodes_on_face(PrismFace::MaxZ));
+        active_face_nodes(domain, grid.nodes_on_face(mesh::PrismFace::MaxZ));
     const auto base_rebar_nodes = base_rebar_node_ids(reinforced);
     const auto top_rebar_nodes = top_rebar_node_ids(reinforced);
     const auto support_reaction_nodes =

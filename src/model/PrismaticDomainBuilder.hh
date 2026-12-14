@@ -50,7 +50,7 @@
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/util/Label.hh>
 
-namespace fall_n {
+namespace fall_n::mesh {
 
 // ─────────────────────────────────────────────────────────────────────
 //  HexOrder — element polynomial order for prismatic meshes
@@ -648,6 +648,6 @@ inline PrismaticSpec align_to_beam(
     };
 }
 
-} // namespace fall_n
+}  // namespace fall_n::mesh
 
 #endif // PRISMATIC_DOMAIN_BUILDER_HH

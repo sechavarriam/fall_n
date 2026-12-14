@@ -14,8 +14,7 @@
 
 #include "ReadNumber.hh"
 
-namespace gmsh
-{
+namespace fall_n::mesh::msh::detail {
     /*
     $PhysicalNames // same as MSH version 2
       numPhysicalNames(ASCII int)
@@ -37,7 +36,7 @@ namespace gmsh
             std::size_t char_pos{0};
             auto get_number = [&](auto &number)
             {
-                return detail::read_number(keword_info, char_pos, number, "$PhysicalNames");
+                return read_number(keword_info, char_pos, number, "$PhysicalNames");
             };
             
             get_number(numPhysicalNames);
@@ -65,6 +64,6 @@ namespace gmsh
         };
     };
 
-}// namespace gmsh
+}  // namespace fall_n::mesh::msh::detail
 
 #endif // GMSH_PHYSICAL_NAMES_INFORMATION

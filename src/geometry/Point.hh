@@ -12,7 +12,7 @@
   #include <print>
 #endif
 
-namespace geometry {
+namespace fall_n::geom {
   
   template<std::size_t Dim> requires fall_n::math::Embeddable<Dim>
   class Point {
@@ -86,6 +86,6 @@ namespace geometry {
   static_assert(PointT<Point<2>>);
   static_assert(PointT<Point<3>>);
 
-} // namespace geometry
+}  // namespace fall_n::geom
 
 #endif

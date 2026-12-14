@@ -10,7 +10,7 @@
 // Compile-time facts are checked with static_assert; the runtime checks repeat them and
 // cross-check the face tables against the ones hard-coded in Domain.hh.
 
-using namespace geometry::cell;
+using namespace fall_n::geom;
 
 // ── 1D cells: LagrangianCell<2> (linear) and <3> (quadratic) ─────────────
 TEST_CASE("1D sub-entity counts") {

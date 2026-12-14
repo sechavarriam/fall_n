@@ -98,8 +98,8 @@ public:
         sub_->kin_A = kin_A;
         sub_->kin_B = kin_B;
 
-        auto face_A = sub_->grid.nodes_on_face(PrismFace::MinZ);
-        auto face_B = sub_->grid.nodes_on_face(PrismFace::MaxZ);
+        auto face_A = sub_->grid.nodes_on_face(mesh::PrismFace::MinZ);
+        auto face_B = sub_->grid.nodes_on_face(mesh::PrismFace::MaxZ);
 
         sub_->bc_min_z = compute_boundary_displacements(
             kin_A, sub_->domain, face_A);

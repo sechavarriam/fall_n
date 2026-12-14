@@ -165,8 +165,8 @@ static std::vector<double> ref_solution;  // SmallStrain reference
 TEST_CASE("small-strain linear elastic reference") {
     set_direct_solver_options();
 
-    Domain<DIM> D;
-    GmshDomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<DIM> D;
+    fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
@@ -217,8 +217,8 @@ TEST_CASE("small-strain linear elastic reference") {
 TEST_CASE("Gauss point strains and stresses of the reference case") {
     set_direct_solver_options();
 
-    Domain<DIM> D;
-    GmshDomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<DIM> D;
+    fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
     Model<ThreeDimensionalMaterial, continuum::SmallStrain, NDOF> M{D, mat};
@@ -289,8 +289,8 @@ TEST_CASE("Gauss point strains and stresses of the reference case") {
 TEST_CASE("total-Lagrangian SVK matches small strain for a small load") {
     set_direct_solver_options();
 
-    Domain<DIM> D;
-    GmshDomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<DIM> D;
+    fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
     auto svk = continuum::SaintVenantKirchhoff<3>::from_E_nu(E_mod, nu);
     MaterialInstance<continuum::SVKRelation<3>> inst{svk};
@@ -326,8 +326,8 @@ TEST_CASE("total-Lagrangian SVK matches small strain for a small load") {
 TEST_CASE("total-Lagrangian Neo-Hookean matches small strain for a small load") {
     set_direct_solver_options();
 
-    Domain<DIM> D;
-    GmshDomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<DIM> D;
+    fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
     auto nh = continuum::CompressibleNeoHookean<3>::from_E_nu(E_mod, nu);
     MaterialInstance<continuum::NeoHookeanRelation<3>> inst{nh};
@@ -367,8 +367,8 @@ TEST_CASE("updated-Lagrangian SVK equals total-Lagrangian SVK") {
     // TL reference
     std::vector<double> tl_sol;
     {
-        Domain<DIM> D;
-        GmshDomainBuilder builder(MESH_FILE, D);
+        fall_n::Domain<DIM> D;
+        fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
         auto svk = continuum::SaintVenantKirchhoff<3>::from_E_nu(E_mod, nu);
         MaterialInstance<continuum::SVKRelation<3>> inst{svk};
@@ -387,8 +387,8 @@ TEST_CASE("updated-Lagrangian SVK equals total-Lagrangian SVK") {
     // UL solution
     std::vector<double> ul_sol;
     {
-        Domain<DIM> D;
-        GmshDomainBuilder builder(MESH_FILE, D);
+        fall_n::Domain<DIM> D;
+        fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
         auto svk = continuum::SaintVenantKirchhoff<3>::from_E_nu(E_mod, nu);
         MaterialInstance<continuum::SVKRelation<3>> inst{svk};
@@ -425,8 +425,8 @@ TEST_CASE("updated-Lagrangian Neo-Hookean equals total-Lagrangian Neo-Hookean") 
     // TL reference
     std::vector<double> tl_sol;
     {
-        Domain<DIM> D;
-        GmshDomainBuilder builder(MESH_FILE, D);
+        fall_n::Domain<DIM> D;
+        fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
         auto nh = continuum::CompressibleNeoHookean<3>::from_E_nu(E_mod, nu);
         MaterialInstance<continuum::NeoHookeanRelation<3>> inst{nh};
@@ -445,8 +445,8 @@ TEST_CASE("updated-Lagrangian Neo-Hookean equals total-Lagrangian Neo-Hookean") 
     // UL solution
     std::vector<double> ul_sol;
     {
-        Domain<DIM> D;
-        GmshDomainBuilder builder(MESH_FILE, D);
+        fall_n::Domain<DIM> D;
+        fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
         auto nh = continuum::CompressibleNeoHookean<3>::from_E_nu(E_mod, nu);
         MaterialInstance<continuum::NeoHookeanRelation<3>> inst{nh};
@@ -483,8 +483,8 @@ static double svk_large_uz = 0.0;   // used by the cross-check case
 TEST_CASE("total-Lagrangian SVK converges incrementally under a large load") {
     set_direct_solver_options();
 
-    Domain<DIM> D;
-    GmshDomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<DIM> D;
+    fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
     auto svk = continuum::SaintVenantKirchhoff<3>::from_E_nu(E_mod, nu);
     MaterialInstance<continuum::SVKRelation<3>> inst{svk};
@@ -522,8 +522,8 @@ static double nh_large_uz = 0.0;   // used by the cross-check case
 TEST_CASE("total-Lagrangian Neo-Hookean converges incrementally under a large load") {
     set_direct_solver_options();
 
-    Domain<DIM> D;
-    GmshDomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<DIM> D;
+    fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
     auto nh = continuum::CompressibleNeoHookean<3>::from_E_nu(E_mod, nu);
     MaterialInstance<continuum::NeoHookeanRelation<3>> inst{nh};
@@ -567,8 +567,8 @@ TEST_CASE("J2 plasticity deforms more than the elastic solution") {
 
     // Plastic solution (20 increments)
     {
-        Domain<DIM> D;
-        GmshDomainBuilder builder(MESH_FILE, D);
+        fall_n::Domain<DIM> D;
+        fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
         J2PlasticMaterial3D j2_inst{E_mod, nu, sigma_y, H_hard};
         Material<ThreeDimensionalMaterial> mat{j2_inst, InelasticUpdate{}};
@@ -590,8 +590,8 @@ TEST_CASE("J2 plasticity deforms more than the elastic solution") {
     // Elastic reference at the same load
     double elastic_uz;
     {
-        Domain<DIM> D;
-        GmshDomainBuilder builder(MESH_FILE, D);
+        fall_n::Domain<DIM> D;
+        fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
         ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
         Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
@@ -626,8 +626,8 @@ TEST_CASE("J2 plasticity deforms more than the elastic solution") {
 TEST_CASE("bisection recovers a large total-Lagrangian SVK step") {
     set_direct_solver_options();
 
-    Domain<DIM> D;
-    GmshDomainBuilder builder(MESH_FILE, D);
+    fall_n::Domain<DIM> D;
+    fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
     auto svk = continuum::SaintVenantKirchhoff<3>::from_E_nu(E_mod, nu);
     MaterialInstance<continuum::SVKRelation<3>> inst{svk};

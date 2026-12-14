@@ -15,8 +15,8 @@ using StructuralModel =
     Model<TimoshenkoBeam3D, continuum::SmallStrain, 6, StructuralPolicy>;
 
 // One two-node beam and one four-node shell sharing an edge.
-Domain<3> make_mixed_domain() {
-    Domain<3> domain;
+fall_n::Domain<3> make_mixed_domain() {
+    fall_n::Domain<3> domain;
     domain.add_node(0, 0.0, 0.0, 0.0);
     domain.add_node(1, 5.0, 0.0, 0.0);
     domain.add_node(2, 0.0, 5.0, 0.0);
@@ -24,14 +24,14 @@ Domain<3> make_mixed_domain() {
 
     {
         PetscInt conn[2] = {0, 1};
-        auto& beam = domain.make_element<LagrangeElement<3, 2>>(
+        auto& beam = domain.make_element<fall_n::mesh::LagrangeElement<3, 2>>(
             fall_n::gauss::Legendre<2>{}, 0, conn);
         beam.set_physical_group("beam");
     }
 
     {
         PetscInt conn[4] = {0, 1, 2, 3};
-        auto& shell = domain.make_element<LagrangeElement<3, 2, 2>>(
+        auto& shell = domain.make_element<fall_n::mesh::LagrangeElement<3, 2, 2>>(
             fall_n::gauss::Legendre<2, 2>{}, 1, conn);
         shell.set_physical_group("shell");
     }
@@ -62,9 +62,9 @@ TEST_CASE("DMPlex labels capture the mixed topology") {
     DMLabel topo_dim{nullptr};
     DMLabel phys_group{nullptr};
 
-    DMGetLabel(domain.mesh.dm, Domain<3>::point_role_label_name_.data(), &point_role);
-    DMGetLabel(domain.mesh.dm, Domain<3>::topological_dim_label_name_.data(), &topo_dim);
-    DMGetLabel(domain.mesh.dm, Domain<3>::physical_group_label_name_.data(), &phys_group);
+    DMGetLabel(domain.mesh.dm, fall_n::Domain<3>::point_role_label_name_.data(), &point_role);
+    DMGetLabel(domain.mesh.dm, fall_n::Domain<3>::topological_dim_label_name_.data(), &topo_dim);
+    DMGetLabel(domain.mesh.dm, fall_n::Domain<3>::physical_group_label_name_.data(), &phys_group);
 
     REQUIRE(point_role != nullptr);
     REQUIRE(topo_dim != nullptr);

@@ -241,12 +241,12 @@ Corners distorted_corners() {
     return x;
 }
 
-void build_hex(Domain<3>& D, const Corners& x) {
+void build_hex(fall_n::Domain<3>& D, const Corners& x) {
     for (std::size_t a = 0; a < 8; ++a) {
         D.add_node(a, x[a][0], x[a][1], x[a][2]);
     }
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    D.make_element<LagrangeElement<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{}, 0,
+    D.make_element<fall_n::mesh::LagrangeElement<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{}, 0,
                                                conn.data());
     D.assemble_sieve();
 }
@@ -255,7 +255,7 @@ template <typename Policy>
 using Element = ContinuumElement<ThreeDimensionalMaterial, 3, Policy>;
 
 // Element DOF vector of the motion x = F X + c (node-major, three components per node).
-Eigen::VectorXd nodal_motion(const ElementGeometry<3>& g, const Mat3& F, const Vec3& c) {
+Eigen::VectorXd nodal_motion(const fall_n::mesh::ElementGeometry<3>& g, const Mat3& F, const Vec3& c) {
     Eigen::VectorXd u(static_cast<Eigen::Index>(3 * g.num_nodes()));
     for (std::size_t i = 0; i < g.num_nodes(); ++i) {
         const auto& node = g.node_p(i);
@@ -326,7 +326,7 @@ void report(const std::string& quantity, double observed, double tol, const char
 
 void check_state(Law law, const State& state, const Mat3& sigma) {
     const auto material = make_material(law);
-    Domain<3> D;
+    fall_n::Domain<3> D;
     build_hex(D, distorted_corners());
     Element<continuum::TotalLagrangian> tl{&D.element(0), material};
     Element<continuum::UpdatedLagrangian> ul{&D.element(0), material};
@@ -373,7 +373,7 @@ void check_forces(Law law) {
     const Mat3 F = skew_rotation(30.0) * general_gradient();
 
     // Distorted element: the two policies against each other.
-    Domain<3> D;
+    fall_n::Domain<3> D;
     build_hex(D, distorted_corners());
     Element<continuum::TotalLagrangian> tl{&D.element(0), material};
     Element<continuum::UpdatedLagrangian> ul{&D.element(0), material};
@@ -384,7 +384,7 @@ void check_forces(Law law) {
     const Eigen::MatrixXd k_ul = ul.compute_tangent_stiffness_matrix(u);
 
     // Box element: both policies against the analytical reaction.
-    Domain<3> B;
+    fall_n::Domain<3> B;
     build_hex(B, box_corners());
     Element<continuum::TotalLagrangian> tl_box{&B.element(0), material};
     Element<continuum::UpdatedLagrangian> ul_box{&B.element(0), material};
@@ -418,7 +418,7 @@ struct RigidResult {
 template <typename Policy>
 RigidResult rigid_response(Law law, double degrees) {
     const auto material = make_material(law);
-    Domain<3> D;
+    fall_n::Domain<3> D;
     build_hex(D, distorted_corners());
     Element<Policy> elem{&D.element(0), material};
     const Eigen::VectorXd u = nodal_motion(D.element(0), skew_rotation(degrees), translation);
@@ -449,7 +449,7 @@ void check_rigid(const char* policy, double degrees) {
 // 2 x 2 x 2 Hex8 block on [0, 1] x [0, 0.8] x [0, 1.2]; node (i, j, k) has id
 // i + 3 j + 9 k and the centre node 13 is the only free node. The centre and the face
 // centres sit off the regular grid.
-void build_block(Domain<3>& D) {
+void build_block(fall_n::Domain<3>& D) {
     const Vec3 L(1.0, 0.8, 1.2);
     for (int k = 0; k < 3; ++k) {
         for (int j = 0; j < 3; ++j) {
@@ -474,7 +474,7 @@ void build_block(Domain<3>& D) {
                     conn[static_cast<std::size_t>(a)] = static_cast<PetscInt>(
                         (i + (a & 1)) + 3 * (j + ((a >> 1) & 1)) + 9 * (k + ((a >> 2) & 1)));
                 }
-                D.make_element<LagrangeElement<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{},
+                D.make_element<fall_n::mesh::LagrangeElement<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{},
                                                            tag++, conn.data());
             }
         }
@@ -497,7 +497,7 @@ BlockResult solve_block(Law law, const Mat3& F) {
     using SolverT = fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, Policy>;
     constexpr bool total = std::same_as<Policy, continuum::TotalLagrangian>;
 
-    Domain<3> D;
+    fall_n::Domain<3> D;
     build_block(D);
     ModelT model{D, make_material(law)};
     const auto motion = [&F](const Vec3& X) -> Vec3 {
@@ -652,7 +652,7 @@ TEST_CASE("updated Lagrangian model state reports the Cauchy stress") {
 // and that policy refuses a null vector instead of reading through it.
 TEST_CASE("stress queries without a displacement vector") {
     const auto material = make_material(Law::svk);
-    Domain<3> D;
+    fall_n::Domain<3> D;
     build_hex(D, distorted_corners());
 
     Element<continuum::TotalLagrangian> tl{&D.element(0), material};

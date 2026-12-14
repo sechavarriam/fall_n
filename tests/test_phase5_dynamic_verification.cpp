@@ -67,7 +67,7 @@ static void write_csv(const std::string& filename,
 }
 
 /// Create a unit cube [0,1]³ with 1 hex8 element, 8 nodes.
-static void create_unit_cube(Domain<DIM>& D) {
+static void create_unit_cube(fall_n::Domain<DIM>& D) {
     D.preallocate_node_capacity(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
@@ -79,7 +79,7 @@ static void create_unit_cube(Domain<DIM>& D) {
     D.add_node(7, 1.0, 1.0, 1.0);
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    D.make_element<LagrangeElement<3, 2, 2, 2>>(
+    D.make_element<fall_n::mesh::LagrangeElement<3, 2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
     D.assemble_sieve();
 }
@@ -98,7 +98,7 @@ static const std::vector<std::size_t> X1_NODES = {1, 3, 5, 7};
 TEST_CASE("free vibration oscillates and its period is measured from zero crossings") {
     using Policy = ThreeDimensionalMaterial;
 
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
@@ -168,7 +168,7 @@ TEST_CASE("free vibration oscillates and its period is measured from zero crossi
 TEST_CASE("undamped free vibration conserves the amplitude") {
     using Policy = ThreeDimensionalMaterial;
 
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
@@ -218,7 +218,7 @@ TEST_CASE("undamped free vibration conserves the amplitude") {
 TEST_CASE("Rayleigh damping makes the amplitude decay") {
     using Policy = ThreeDimensionalMaterial;
 
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
@@ -310,7 +310,7 @@ TEST_CASE("damping factories return a damping model except none") {
 TEST_CASE("ground motion pulse gives a seismic response") {
     using Policy = ThreeDimensionalMaterial;
 
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
@@ -373,7 +373,7 @@ TEST_CASE("ground motion pulse gives a seismic response") {
 TEST_CASE("simultaneous x and z ground motion excites both directions") {
     using Policy = ThreeDimensionalMaterial;
 
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
@@ -433,7 +433,7 @@ TEST_CASE("simultaneous x and z ground motion excites both directions") {
 TEST_CASE("harmonic nodal forces drive a forced vibration") {
     using Policy = ThreeDimensionalMaterial;
 
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
@@ -494,7 +494,7 @@ TEST_CASE("harmonic nodal forces drive a forced vibration") {
 TEST_CASE("J2 plasticity under dynamic loading stays bounded") {
     using Policy = ThreeDimensionalMaterial;
 
-    Domain<DIM> D;
+    fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
     double E_soft  = 200.0;
@@ -546,7 +546,7 @@ TEST_CASE("generalized-alpha runs with spectral radius 1 and 0") {
     using Policy = ThreeDimensionalMaterial;
 
     auto run_with_radius = [](double rho_inf) {
-        Domain<DIM> D;
+        fall_n::Domain<DIM> D;
         create_unit_cube(D);
 
         ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};

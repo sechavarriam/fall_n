@@ -9,7 +9,7 @@
 #include "src/domain/Domain.hh"
 
 TEST_CASE("domain stores vertices canonically") {
-    Domain<3> domain;
+    fall_n::Domain<3> domain;
     domain.add_node(2, 2.0, 0.0, 0.0);
     domain.add_node(0, 0.0, 0.0, 0.0);
     domain.add_node(1, 1.0, 0.0, 0.0);
@@ -31,7 +31,7 @@ TEST_CASE("domain stores vertices canonically") {
 }
 
 TEST_CASE("sorting vertices updates the node view") {
-    Domain<3> domain;
+    fall_n::Domain<3> domain;
     domain.add_node(2, 2.0, 0.0, 0.0);
     domain.add_node(0, 0.0, 0.0, 0.0);
     domain.add_node(1, 1.0, 0.0, 0.0);
@@ -53,7 +53,7 @@ TEST_CASE("sorting vertices updates the node view") {
 }
 
 TEST_CASE("analysis nodes remain distinct from vertices") {
-    Domain<3> domain;
+    fall_n::Domain<3> domain;
     domain.add_node(0, 0.0, 0.0, 0.0);
     domain.add_node(1, 1.0, 0.0, 0.0);
 
@@ -72,14 +72,14 @@ TEST_CASE("analysis nodes remain distinct from vertices") {
 }
 
 TEST_CASE("geometry link does not materialize analysis nodes") {
-    Domain<2> domain;
+    fall_n::Domain<2> domain;
     domain.add_node(0, 0.0, 0.0);
     domain.add_node(1, 1.0, 0.0);
     domain.add_node(2, 0.0, 1.0);
     domain.add_node(3, 1.0, 1.0);
 
     PetscInt node_ids[] = {0, 1, 2, 3};
-    domain.make_element<LagrangeElement<2, 2, 2>>(
+    domain.make_element<fall_n::mesh::LagrangeElement<2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2>{}, 0, node_ids);
 
     CHECK(!domain.has_materialized_nodes());
@@ -88,14 +88,14 @@ TEST_CASE("geometry link does not materialize analysis nodes") {
 }
 
 TEST_CASE("element geometry binds vertices before nodes") {
-    Domain<2> domain;
+    fall_n::Domain<2> domain;
     domain.add_node(0, 0.0, 0.0);
     domain.add_node(1, 1.0, 0.0);
     domain.add_node(2, 0.0, 1.0);
     domain.add_node(3, 1.0, 1.0);
 
     PetscInt node_ids[] = {0, 1, 2, 3};
-    domain.make_element<LagrangeElement<2, 2, 2>>(
+    domain.make_element<fall_n::mesh::LagrangeElement<2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2>{}, 0, node_ids);
 
     domain.link_geometry_to_elements();
@@ -116,14 +116,14 @@ TEST_CASE("element geometry binds vertices before nodes") {
 }
 
 TEST_CASE("boundary from a plane uses the vertex binding") {
-    Domain<2> domain;
+    fall_n::Domain<2> domain;
     domain.add_node(0, 0.0, 0.0);
     domain.add_node(1, 1.0, 0.0);
     domain.add_node(2, 0.0, 1.0);
     domain.add_node(3, 1.0, 1.0);
 
     PetscInt node_ids[] = {0, 1, 2, 3};
-    domain.make_element<LagrangeElement<2, 2, 2>>(
+    domain.make_element<fall_n::mesh::LagrangeElement<2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2>{}, 0, node_ids);
 
     domain.link_geometry_to_elements();
@@ -149,14 +149,14 @@ TEST_CASE("boundary from a plane uses the vertex binding") {
 }
 
 TEST_CASE("boundary from a plane builds the vertex index it reads") {
-    Domain<2> domain;
+    fall_n::Domain<2> domain;
     domain.add_node(0, 0.0, 0.0);
     domain.add_node(1, 1.0, 0.0);
     domain.add_node(2, 0.0, 1.0);
     domain.add_node(3, 1.0, 1.0);
 
     PetscInt node_ids[] = {0, 1, 2, 3};
-    domain.make_element<LagrangeElement<2, 2, 2>>(
+    domain.make_element<fall_n::mesh::LagrangeElement<2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2>{}, 0, node_ids);
 
     // No geometry link before: the boundary is the first reader of the index.

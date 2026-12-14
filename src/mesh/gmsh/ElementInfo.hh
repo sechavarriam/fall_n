@@ -15,8 +15,7 @@
 
 #include "ReadNumber.hh"
 
-namespace gmsh
-{
+namespace fall_n::mesh::msh::detail {
     /*
 $Elements
   numEntityBlocks(size_t) numElements(size_t)
@@ -57,7 +56,7 @@ $EndElements
 
             auto get_number = [&](auto &number)
             {
-                return detail::read_number(keword_info, char_pos, number, "$Elements");
+                return read_number(keword_info, char_pos, number, "$Elements");
             };
 
             get_number(numEntityBlocks);
@@ -101,7 +100,7 @@ $EndElements
     };
 
 
-} // namespace gmsh
+}  // namespace fall_n::mesh::msh::detail
 
 
 

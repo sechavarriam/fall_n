@@ -30,8 +30,9 @@
 #include "SerendipityElement.hh"
 #include "SimplexElement.hh"
 
-namespace impl
-{ // Implementation details
+namespace fall_n::mesh {
+
+namespace detail { // Implementation details
 
     template <std::size_t dim> // Spatial dimension (topological dimension is runtime via virtual)
     class ElementGeometryConcept
@@ -55,10 +56,10 @@ namespace impl
         constexpr virtual std::size_t id() const = 0;
 
         constexpr virtual PetscInt node(std::size_t i) const = 0;
-        constexpr virtual const geometry::Point<dim>& point_p(std::size_t i) const = 0;
+        constexpr virtual const geom::Point<dim>& point_p(std::size_t i) const = 0;
         constexpr virtual Node<dim>& node_p(std::size_t i) const = 0;
  
-        constexpr virtual void bind_point(std::size_t i, const geometry::Point<dim>* point) = 0;
+        constexpr virtual void bind_point(std::size_t i, const geom::Point<dim>* point) = 0;
         constexpr virtual void bind_node(std::size_t i, Node<dim> *node) = 0;
 
         constexpr virtual std::size_t num_integration_points() const = 0;
@@ -147,10 +148,10 @@ namespace impl
         constexpr std::size_t num_nodes()           const override { return ElementType::num_nodes; };
         constexpr std::size_t id()                  const override { return element_.id(); };
         constexpr PetscInt    node  (std::size_t i) const override { return element_.node(i)  ;}; // renombrar como node_idx
-        constexpr const geometry::Point<dim>& point_p(std::size_t i) const override { return element_.point_p(i); };
+        constexpr const geom::Point<dim>& point_p(std::size_t i) const override { return element_.point_p(i); };
         constexpr Node<dim>&  node_p(std::size_t i) const override { return element_.node_p(i);};
 
-        constexpr void bind_point(std::size_t i, const geometry::Point<dim>* point) override { element_.bind_point(i, point); };
+        constexpr void bind_point(std::size_t i, const geom::Point<dim>* point) override { element_.bind_point(i, point); };
         constexpr void bind_node(std::size_t i, Node<dim> *node) override { element_.bind_node(i, node); };
         
         constexpr std::size_t num_integration_points() const override { return num_integration_points_; };
@@ -382,16 +383,16 @@ class ElementGeometry
     using SpatialArray = std::array<double, dim>;
 
     struct Metadata {
-        std::vector<IntegrationPoint<dim>> integration_points{};
+        std::vector<geom::IntegrationPoint<dim>> integration_points{};
         std::optional<PetscInt>            sieve_id{};
         std::string                        physical_group{};
     };
 
-    std::unique_ptr<impl::ElementGeometryConcept<dim>> pimpl_; // Bridge to implementation details (compiler generated).
+    std::unique_ptr<detail::ElementGeometryConcept<dim>> pimpl_; // Bridge to implementation details (compiler generated).
     Metadata                                            metadata_{};
 
     static auto clone_pimpl(const ElementGeometry& other)
-        -> std::unique_ptr<impl::ElementGeometryConcept<dim>>
+        -> std::unique_ptr<detail::ElementGeometryConcept<dim>>
     {
         if (!other.pimpl_) {
             return nullptr;
@@ -401,7 +402,7 @@ class ElementGeometry
 
 public:
 
-    constexpr void bind_point(std::size_t i, const geometry::Point<dim> *point) { pimpl_->bind_point(i, point); };
+    constexpr void bind_point(std::size_t i, const geom::Point<dim> *point) { pimpl_->bind_point(i, point); };
     constexpr void bind_node(std::size_t i, Node<dim> *node) { pimpl_->bind_node(i, node); };
 
     constexpr std::size_t topological_dimension() const { return pimpl_->topological_dimension(); };
@@ -410,7 +411,7 @@ public:
     constexpr std::size_t num_nodes() const { return pimpl_->num_nodes(); };
 
     constexpr PetscInt   node  (std::size_t i) const { return pimpl_->node  (i); };
-    constexpr const geometry::Point<dim>& point_p(std::size_t i) const { return pimpl_->point_p(i); };
+    constexpr const geom::Point<dim>& point_p(std::size_t i) const { return pimpl_->point_p(i); };
     constexpr Node<dim>& node_p(std::size_t i) const { return pimpl_->node_p(i); };
 
     constexpr std::size_t num_integration_points() const { return pimpl_->num_integration_points(); };
@@ -493,7 +494,7 @@ public:
         const auto N = pimpl_->num_integration_points();
         metadata_.integration_points.reserve(N);
         for (std::size_t i = 0; i < N; ++i){
-            metadata_.integration_points.emplace_back(IntegrationPoint<dim>{});
+            metadata_.integration_points.emplace_back(geom::IntegrationPoint<dim>{});
         }
     };
 
@@ -517,7 +518,7 @@ public:
     constexpr ElementGeometry(ElementType&& element, IntegrationStrategy&& integrator){
         using ConcreteElement = std::remove_cvref_t<ElementType>;
         using ConcreteStrategy = std::remove_cvref_t<IntegrationStrategy>;
-        using Model = impl::OwningModel_ElementGeometry<ConcreteElement, ConcreteStrategy>;
+        using Model = detail::OwningModel_ElementGeometry<ConcreteElement, ConcreteStrategy>;
         pimpl_ = std::make_unique<Model>(
             std::forward<ElementType>(element),
             std::forward<IntegrationStrategy>(integrator));
@@ -541,10 +542,12 @@ public:
 private:
 
     // Private constructor from a pre-built pimpl (used by make_face_geometry)
-    explicit ElementGeometry(std::unique_ptr<impl::ElementGeometryConcept<dim>> p)
+    explicit ElementGeometry(std::unique_ptr<detail::ElementGeometryConcept<dim>> p)
         : pimpl_(std::move(p)) {}
 
     // -----------------------------------------------------------------------------------------------
 };
+
+}  // namespace fall_n::mesh
 
 #endif // FN_ELEMENT_H

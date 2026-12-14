@@ -15,14 +15,14 @@
 // ─── InlineDoFs ──────────────────────────────────────────────────────────────
 
 TEST_CASE("inline storage starts empty with its fixed capacity") {
-    dof::InlineDoFs<6> s;
+    fall_n::mesh::InlineDoFs<6> s;
     CHECK(s.size() == 0);
     CHECK(s.empty());
     CHECK(s.capacity() == 6);
 }
 
 TEST_CASE("inline storage resizes and gives element access") {
-    dof::InlineDoFs<4> s;
+    fall_n::mesh::InlineDoFs<4> s;
     s.resize(3);
     REQUIRE(s.size() == 3);
     CHECK(!s.empty());
@@ -37,7 +37,7 @@ TEST_CASE("inline storage resizes and gives element access") {
 }
 
 TEST_CASE("inline storage assigns from a range") {
-    dof::InlineDoFs<6> s;
+    fall_n::mesh::InlineDoFs<6> s;
     PetscInt arr[] = {5, 6, 7};
     s.assign(arr, arr + 3);
     REQUIRE(s.size() == 3);
@@ -45,7 +45,7 @@ TEST_CASE("inline storage assigns from a range") {
 }
 
 TEST_CASE("inline storage iterates its elements") {
-    dof::InlineDoFs<4> s;
+    fall_n::mesh::InlineDoFs<4> s;
     s.resize(3);
     s[0] = 1; s[1] = 2; s[2] = 3;
 
@@ -57,13 +57,13 @@ TEST_CASE("inline storage iterates its elements") {
 // ─── DynamicDoFStorage ───────────────────────────────────────────────────────
 
 TEST_CASE("dynamic storage starts empty") {
-    dof::DynamicDoFStorage s;
+    fall_n::mesh::DynamicDoFStorage s;
     CHECK(s.size() == 0);
     CHECK(s.empty());
 }
 
 TEST_CASE("dynamic storage resizes and gives element access") {
-    dof::DynamicDoFStorage s;
+    fall_n::mesh::DynamicDoFStorage s;
     s.resize(5);
     REQUIRE(s.size() == 5);
     for (std::size_t i = 0; i < 5; ++i) s[i] = static_cast<PetscInt>(i * 10);
@@ -71,7 +71,7 @@ TEST_CASE("dynamic storage resizes and gives element access") {
 }
 
 TEST_CASE("dynamic storage assigns from a range") {
-    dof::DynamicDoFStorage s;
+    fall_n::mesh::DynamicDoFStorage s;
     PetscInt arr[] = {100, 200, 300, 400};
     s.assign(arr, arr + 4);
     REQUIRE(s.size() == 4);
@@ -79,7 +79,7 @@ TEST_CASE("dynamic storage assigns from a range") {
 }
 
 TEST_CASE("dynamic storage has no capacity limit") {
-    dof::DynamicDoFStorage s;
+    fall_n::mesh::DynamicDoFStorage s;
     s.resize(1000);
     REQUIRE(s.size() == 1000);
     s[999] = 42;
@@ -89,14 +89,14 @@ TEST_CASE("dynamic storage has no capacity limit") {
 // ─── SmallDoFs (small buffer optimization) ──────────────────────────────────
 
 TEST_CASE("small buffer storage starts empty with its inline capacity") {
-    dof::SmallDoFs<4> s;
+    fall_n::mesh::SmallDoFs<4> s;
     CHECK(s.size() == 0);
     CHECK(s.empty());
     CHECK(s.capacity() == 4);
 }
 
 TEST_CASE("small buffer storage within the inline capacity") {
-    dof::SmallDoFs<4> s;
+    fall_n::mesh::SmallDoFs<4> s;
     s.resize(3);  // within inline capacity
     REQUIRE(s.size() == 3);
     s[0] = 10; s[1] = 20; s[2] = 30;
@@ -104,7 +104,7 @@ TEST_CASE("small buffer storage within the inline capacity") {
 }
 
 TEST_CASE("small buffer storage falls back to the heap") {
-    dof::SmallDoFs<2> s;
+    fall_n::mesh::SmallDoFs<2> s;
     s.resize(10);  // exceeds inline capacity → heap
     REQUIRE(s.size() == 10);
     CHECK(s.capacity() >= 10);
@@ -113,11 +113,11 @@ TEST_CASE("small buffer storage falls back to the heap") {
 }
 
 TEST_CASE("small buffer storage copies inline data") {
-    dof::SmallDoFs<4> a;
+    fall_n::mesh::SmallDoFs<4> a;
     a.resize(3);
     a[0] = 1; a[1] = 2; a[2] = 3;
 
-    dof::SmallDoFs<4> b = a;  // copy ctor
+    fall_n::mesh::SmallDoFs<4> b = a;  // copy ctor
     REQUIRE(b.size() == 3);
     CHECK((b[0] == 1 && b[1] == 2 && b[2] == 3));
 
@@ -127,11 +127,11 @@ TEST_CASE("small buffer storage copies inline data") {
 }
 
 TEST_CASE("small buffer storage deep-copies heap data") {
-    dof::SmallDoFs<2> a;
+    fall_n::mesh::SmallDoFs<2> a;
     a.resize(5);  // heap path
     for (std::size_t i = 0; i < 5; ++i) a[i] = static_cast<PetscInt>(i * 10);
 
-    dof::SmallDoFs<2> b = a;
+    fall_n::mesh::SmallDoFs<2> b = a;
     REQUIRE(b.size() == 5);
     CHECK(b[3] == 30);
 
@@ -140,29 +140,29 @@ TEST_CASE("small buffer storage deep-copies heap data") {
 }
 
 TEST_CASE("small buffer storage moves inline data") {
-    dof::SmallDoFs<4> a;
+    fall_n::mesh::SmallDoFs<4> a;
     a.resize(3);
     a[0] = 7; a[1] = 8; a[2] = 9;
 
-    dof::SmallDoFs<4> b = std::move(a);
+    fall_n::mesh::SmallDoFs<4> b = std::move(a);
     REQUIRE(b.size() == 3);
     CHECK((b[0] == 7 && b[2] == 9));
     CHECK(a.size() == 0);  // moved-from is empty // NOLINT
 }
 
 TEST_CASE("small buffer storage moves heap data") {
-    dof::SmallDoFs<2> a;
+    fall_n::mesh::SmallDoFs<2> a;
     a.resize(8);
     for (std::size_t i = 0; i < 8; ++i) a[i] = static_cast<PetscInt>(i);
 
-    dof::SmallDoFs<2> b = std::move(a);
+    fall_n::mesh::SmallDoFs<2> b = std::move(a);
     REQUIRE(b.size() == 8);
     CHECK(b[7] == 7);
     CHECK(a.size() == 0);  // NOLINT
 }
 
 TEST_CASE("small buffer storage copy assignment") {
-    dof::SmallDoFs<4> a, b;
+    fall_n::mesh::SmallDoFs<4> a, b;
     a.resize(2); a[0] = 5; a[1] = 6;
     b.resize(3); b[0] = 10; b[1] = 20; b[2] = 30;
 
@@ -172,7 +172,7 @@ TEST_CASE("small buffer storage copy assignment") {
 }
 
 TEST_CASE("small buffer storage iterates its elements") {
-    dof::SmallDoFs<6> s;
+    fall_n::mesh::SmallDoFs<6> s;
     s.resize(4);
     for (std::size_t i = 0; i < 4; ++i) s[i] = static_cast<PetscInt>(i + 1);
 
@@ -184,17 +184,17 @@ TEST_CASE("small buffer storage iterates its elements") {
 // ─── Concepts ────────────────────────────────────────────────────────────────
 
 TEST_CASE("storage policies satisfy the DoF storage concept") {
-    static_assert(dof::DoFStorageLike<dof::InlineDoFs<3>>);
-    static_assert(dof::DoFStorageLike<dof::InlineDoFs<6>>);
-    static_assert(dof::DoFStorageLike<dof::DynamicDoFStorage>);
-    static_assert(dof::DoFStorageLike<dof::SmallDoFs<2>>);
-    static_assert(dof::DoFStorageLike<dof::SmallDoFs<6>>);
+    static_assert(fall_n::mesh::DoFStorageLike<fall_n::mesh::InlineDoFs<3>>);
+    static_assert(fall_n::mesh::DoFStorageLike<fall_n::mesh::InlineDoFs<6>>);
+    static_assert(fall_n::mesh::DoFStorageLike<fall_n::mesh::DynamicDoFStorage>);
+    static_assert(fall_n::mesh::DoFStorageLike<fall_n::mesh::SmallDoFs<2>>);
+    static_assert(fall_n::mesh::DoFStorageLike<fall_n::mesh::SmallDoFs<6>>);
 }
 
 // ─── Node<Dim, Storage> ──────────────────────────────────────────────────────
 
 TEST_CASE("node construction") {
-    Node<3> n{0, 1.0, 2.0, 3.0};
+    fall_n::Node<3> n{0, 1.0, 2.0, 3.0};
     CHECK(n.id() == 0);
     CHECK(n.coord(0) == 1.0);
     CHECK(n.coord(1) == 2.0);
@@ -204,14 +204,14 @@ TEST_CASE("node construction") {
 }
 
 TEST_CASE("node set_num_dof zero-initializes the indices") {
-    Node<3> n{5, 0.0, 0.0, 0.0};
+    fall_n::Node<3> n{5, 0.0, 0.0, 0.0};
     n.set_num_dof(3);
     REQUIRE(n.num_dof() == 3);
     for (std::size_t i = 0; i < 3; ++i) CHECK(n.dof_index()[i] == 0);
 }
 
 TEST_CASE("node sets single dof indices") {
-    Node<2> n{0, 0.0, 0.0};
+    fall_n::Node<2> n{0, 0.0, 0.0};
     n.set_num_dof(2);
     n.set_dof_index(0, 42);
     n.set_dof_index(1, 43);
@@ -220,7 +220,7 @@ TEST_CASE("node sets single dof indices") {
 }
 
 TEST_CASE("node sets dof indices from a range") {
-    Node<3> n{0, 0.0, 0.0, 0.0};
+    fall_n::Node<3> n{0, 0.0, 0.0, 0.0};
     // Same flow as Model::set_dof_index:
     //   1. set_num_dof from element setup
     //   2. set_dof_index from PetscSection
@@ -234,7 +234,7 @@ TEST_CASE("node sets dof indices from a range") {
 }
 
 TEST_CASE("node sieve id") {
-    Node<3> n{0, 0.0, 0.0, 0.0};
+    fall_n::Node<3> n{0, 0.0, 0.0, 0.0};
     CHECK(!n.sieve_id.has_value());
 
     n.set_sieve_id(42);
@@ -243,7 +243,7 @@ TEST_CASE("node sieve id") {
 }
 
 TEST_CASE("node with inline storage") {
-    Node<3, dof::InlineDoFs<3>> n{0, 1.0, 2.0, 3.0};
+    fall_n::Node<3, fall_n::mesh::InlineDoFs<3>> n{0, 1.0, 2.0, 3.0};
     n.set_num_dof(3);
     n.set_dof_index(0, 100);
     n.set_dof_index(1, 101);
@@ -252,7 +252,7 @@ TEST_CASE("node with inline storage") {
 }
 
 TEST_CASE("node with dynamic storage") {
-    Node<3, dof::DynamicDoFStorage> n{0, 0.0, 0.0, 0.0};
+    fall_n::Node<3, fall_n::mesh::DynamicDoFStorage> n{0, 0.0, 0.0, 0.0};
     n.set_num_dof(100);  // unusual but valid
     REQUIRE(n.num_dof() == 100);
     n.set_dof_index(99, 999);
@@ -260,11 +260,11 @@ TEST_CASE("node with dynamic storage") {
 }
 
 TEST_CASE("node types satisfy the point concept") {
-    static_assert(geometry::PointT<Node<3>>);
+    static_assert(fall_n::geom::PointT<fall_n::Node<3>>);
 }
 
 TEST_CASE("node dof span is contiguous") {
-    Node<3> n{0, 0.0, 0.0, 0.0};
+    fall_n::Node<3> n{0, 0.0, 0.0, 0.0};
     n.set_num_dof(3);
     auto idxs = std::ranges::iota_view{PetscInt(0), PetscInt(3)};
     n.set_dof_index(idxs);
@@ -278,19 +278,19 @@ TEST_CASE("node dof span is contiguous") {
 
 TEST_CASE("node array constructor") {
     const std::array<double, 3> coords{1.5, -2.0, 4.25};
-    Node<3> n{7, coords};
+    fall_n::Node<3> n{7, coords};
     CHECK(n.id() == 7);
     CHECK(n.coord() == coords);
 }
 
 TEST_CASE("node copies have value semantics") {
-    Node<3> a{0, 1.0, 2.0, 3.0};
+    fall_n::Node<3> a{0, 1.0, 2.0, 3.0};
     a.set_num_dof(3);
     a.set_dof_index(0, 10);
     a.set_dof_index(1, 11);
     a.set_dof_index(2, 12);
 
-    Node<3> b = a;  // copy
+    fall_n::Node<3> b = a;  // copy
     CHECK(b.dof_index()[0] == 10);
 
     // Mutating the copy does not affect the source: no shared storage.

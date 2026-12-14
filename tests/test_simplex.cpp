@@ -26,7 +26,8 @@ constexpr bool approx(double a, double b, double tol = 1e-12) {
 // =========================================================================
 
 TEST_CASE("simplex node counts") {
-    using namespace geometry::simplex;
+    using namespace fall_n::geom;
+    using namespace fall_n::geom::detail;
 
     // Linear: num_nodes = D+1
     CHECK(simplex_num_nodes(1, 1) == 2);
@@ -40,7 +41,7 @@ TEST_CASE("simplex node counts") {
 }
 
 TEST_CASE("tet4 reference nodes") {
-    using Cell = geometry::simplex::SimplexCell<3, 1>;
+    using Cell = fall_n::geom::SimplexCell<3, 1>;
 
     // 4 vertices of the standard tetrahedron
     constexpr auto nodes = Cell::reference_nodes;
@@ -68,7 +69,7 @@ TEST_CASE("tet4 reference nodes") {
 }
 
 TEST_CASE("tet10 reference nodes") {
-    using Cell = geometry::simplex::SimplexCell<3, 2>;
+    using Cell = fall_n::geom::SimplexCell<3, 2>;
 
     constexpr auto nodes = Cell::reference_nodes;
     CHECK(nodes.size() == 10);
@@ -111,7 +112,7 @@ TEST_CASE("tet10 reference nodes") {
 }
 
 TEST_CASE("tet4 face topology") {
-    using Cell = geometry::simplex::SimplexCell<3, 1>;
+    using Cell = fall_n::geom::SimplexCell<3, 1>;
 
     // A tetrahedron has 4 faces, each a triangle with 3 nodes
     CHECK(Cell::num_faces == 4);
@@ -132,7 +133,7 @@ TEST_CASE("tet4 face topology") {
 }
 
 TEST_CASE("tet10 face topology") {
-    using Cell = geometry::simplex::SimplexCell<3, 2>;
+    using Cell = fall_n::geom::SimplexCell<3, 2>;
 
     CHECK(Cell::num_faces == 4);
 
@@ -152,7 +153,7 @@ TEST_CASE("tet10 face topology") {
 // =========================================================================
 
 TEST_CASE("tet4 basis is a partition of unity") {
-    using Basis = geometry::simplex::SimplexBasis<3, 1>;
+    using Basis = fall_n::geom::SimplexBasis<3, 1>;
     Basis basis{};
 
     // Test at several random-ish points inside the tet
@@ -174,7 +175,7 @@ TEST_CASE("tet4 basis is a partition of unity") {
 }
 
 TEST_CASE("tet10 basis is a partition of unity") {
-    using Basis = geometry::simplex::SimplexBasis<3, 2>;
+    using Basis = fall_n::geom::SimplexBasis<3, 2>;
     Basis basis{};
 
     std::array<std::array<double, 3>, 4> test_points = {{
@@ -194,8 +195,8 @@ TEST_CASE("tet10 basis is a partition of unity") {
 }
 
 TEST_CASE("tet4 basis has the Kronecker delta property") {
-    using Cell = geometry::simplex::SimplexCell<3, 1>;
-    using Basis = geometry::simplex::SimplexBasis<3, 1>;
+    using Cell = fall_n::geom::SimplexCell<3, 1>;
+    using Basis = fall_n::geom::SimplexBasis<3, 1>;
     Basis basis{};
 
     constexpr auto nodes = Cell::reference_nodes;
@@ -211,8 +212,8 @@ TEST_CASE("tet4 basis has the Kronecker delta property") {
 }
 
 TEST_CASE("tet10 basis has the Kronecker delta property") {
-    using Cell = geometry::simplex::SimplexCell<3, 2>;
-    using Basis = geometry::simplex::SimplexBasis<3, 2>;
+    using Cell = fall_n::geom::SimplexCell<3, 2>;
+    using Basis = fall_n::geom::SimplexBasis<3, 2>;
     Basis basis{};
 
     constexpr auto nodes = Cell::reference_nodes;
@@ -229,7 +230,7 @@ TEST_CASE("tet10 basis has the Kronecker delta property") {
 TEST_CASE("tet4 basis derivatives sum to zero") {
     // Sum of all shape function derivatives w.r.t. any direction = 0
     // (because ∂/∂ξ_j [∑ N_i] = 0)
-    using Basis = geometry::simplex::SimplexBasis<3, 1>;
+    using Basis = fall_n::geom::SimplexBasis<3, 1>;
     Basis basis{};
 
     std::array<double, 3> pt = {0.2, 0.3, 0.1};
@@ -243,7 +244,7 @@ TEST_CASE("tet4 basis derivatives sum to zero") {
 }
 
 TEST_CASE("tet10 basis derivatives sum to zero") {
-    using Basis = geometry::simplex::SimplexBasis<3, 2>;
+    using Basis = fall_n::geom::SimplexBasis<3, 2>;
     Basis basis{};
 
     std::array<double, 3> pt = {0.15, 0.25, 0.35};
@@ -261,7 +262,7 @@ TEST_CASE("tet10 basis derivatives sum to zero") {
 // =========================================================================
 
 TEST_CASE("tri3 basis is a partition of unity") {
-    using Basis = geometry::simplex::SimplexBasis<2, 1>;
+    using Basis = fall_n::geom::SimplexBasis<2, 1>;
     Basis basis{};
 
     std::array<std::array<double, 2>, 4> test_points = {{
@@ -280,8 +281,8 @@ TEST_CASE("tri3 basis is a partition of unity") {
 }
 
 TEST_CASE("tri6 basis has the Kronecker delta property") {
-    using Cell = geometry::simplex::SimplexCell<2, 2>;
-    using Basis = geometry::simplex::SimplexBasis<2, 2>;
+    using Cell = fall_n::geom::SimplexCell<2, 2>;
+    using Basis = fall_n::geom::SimplexBasis<2, 2>;
     Basis basis{};
 
     constexpr auto nodes = Cell::reference_nodes;
@@ -560,14 +561,14 @@ TEST_CASE("conical product integrator on the triangle") {
 TEST_CASE("reference tet4 has an identity Jacobian") {
     // Physical tetrahedron = reference tetrahedron
     // J should be the 3x3 identity, |J| = 1
-    Node<3> n0{0, 0.0, 0.0, 0.0};
-    Node<3> n1{1, 1.0, 0.0, 0.0};
-    Node<3> n2{2, 0.0, 1.0, 0.0};
-    Node<3> n3{3, 0.0, 0.0, 1.0};
+    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::Node<3> n1{1, 1.0, 0.0, 0.0};
+    fall_n::Node<3> n2{2, 0.0, 1.0, 0.0};
+    fall_n::Node<3> n3{3, 0.0, 0.0, 1.0};
 
-    std::array<Node<3>*, 4> nodes{&n0, &n1, &n2, &n3};
+    std::array<fall_n::Node<3>*, 4> nodes{&n0, &n1, &n2, &n3};
 
-    SimplexElement<3, 3, 1> elem(nodes);
+    fall_n::mesh::SimplexElement<3, 3, 1> elem(nodes);
 
     std::array<double, 3> center = {0.25, 0.25, 0.25};
     auto J = elem.evaluate_jacobian(center);
@@ -591,14 +592,14 @@ TEST_CASE("scaled tet4 Jacobian") {
     // Scale the reference tet by factor 2 in each direction
     // Vertices: (0,0,0), (2,0,0), (0,2,0), (0,0,2)
     // J = 2I, det(J) = 8
-    Node<3> n0{0, 0.0, 0.0, 0.0};
-    Node<3> n1{1, 2.0, 0.0, 0.0};
-    Node<3> n2{2, 0.0, 2.0, 0.0};
-    Node<3> n3{3, 0.0, 0.0, 2.0};
+    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::Node<3> n1{1, 2.0, 0.0, 0.0};
+    fall_n::Node<3> n2{2, 0.0, 2.0, 0.0};
+    fall_n::Node<3> n3{3, 0.0, 0.0, 2.0};
 
-    std::array<Node<3>*, 4> nodes{&n0, &n1, &n2, &n3};
+    std::array<fall_n::Node<3>*, 4> nodes{&n0, &n1, &n2, &n3};
 
-    SimplexElement<3, 3, 1> elem(nodes);
+    fall_n::mesh::SimplexElement<3, 3, 1> elem(nodes);
 
     std::array<double, 3> center = {0.25, 0.25, 0.25};
     auto J = elem.evaluate_jacobian(center);
@@ -611,14 +612,14 @@ TEST_CASE("scaled tet4 Jacobian") {
 
 TEST_CASE("tet4 maps local points") {
     // Translated tet: (1,1,1), (2,1,1), (1,2,1), (1,1,2)
-    Node<3> n0{0, 1.0, 1.0, 1.0};
-    Node<3> n1{1, 2.0, 1.0, 1.0};
-    Node<3> n2{2, 1.0, 2.0, 1.0};
-    Node<3> n3{3, 1.0, 1.0, 2.0};
+    fall_n::Node<3> n0{0, 1.0, 1.0, 1.0};
+    fall_n::Node<3> n1{1, 2.0, 1.0, 1.0};
+    fall_n::Node<3> n2{2, 1.0, 2.0, 1.0};
+    fall_n::Node<3> n3{3, 1.0, 1.0, 2.0};
 
-    std::array<Node<3>*, 4> nodes{&n0, &n1, &n2, &n3};
+    std::array<fall_n::Node<3>*, 4> nodes{&n0, &n1, &n2, &n3};
 
-    SimplexElement<3, 3, 1> elem(nodes);
+    fall_n::mesh::SimplexElement<3, 3, 1> elem(nodes);
 
     // Origin ξ=(0,0,0) → vertex 0 = (1,1,1)
     auto x0 = elem.map_local_point({0.0, 0.0, 0.0});
@@ -645,17 +646,17 @@ TEST_CASE("tet4 maps local points") {
 
 TEST_CASE("tet4 geometry volume") {
     // Reference tet has volume 1/6
-    Node<3> n0{0, 0.0, 0.0, 0.0};
-    Node<3> n1{1, 1.0, 0.0, 0.0};
-    Node<3> n2{2, 0.0, 1.0, 0.0};
-    Node<3> n3{3, 0.0, 0.0, 1.0};
+    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::Node<3> n1{1, 1.0, 0.0, 0.0};
+    fall_n::Node<3> n2{2, 0.0, 1.0, 0.0};
+    fall_n::Node<3> n3{3, 0.0, 0.0, 1.0};
 
-    std::array<Node<3>*, 4> nodes{&n0, &n1, &n2, &n3};
+    std::array<fall_n::Node<3>*, 4> nodes{&n0, &n1, &n2, &n3};
 
-    SimplexElement<3, 3, 1> elem(nodes);
+    fall_n::mesh::SimplexElement<3, 3, 1> elem(nodes);
     fall_n::gauss::SimplexRule<3, 1> integrator;
 
-    ElementGeometry<3> geom(elem, integrator);
+    fall_n::mesh::ElementGeometry<3> geom(elem, integrator);
 
     CHECK(geom.topological_dimension() == 3);
     CHECK(geom.num_nodes() == 4);
@@ -668,17 +669,17 @@ TEST_CASE("tet4 geometry volume") {
 
 TEST_CASE("scaled tet4 geometry volume") {
     // Tet with edge length 2, vol = 8/6 = 4/3
-    Node<3> n0{0, 0.0, 0.0, 0.0};
-    Node<3> n1{1, 2.0, 0.0, 0.0};
-    Node<3> n2{2, 0.0, 2.0, 0.0};
-    Node<3> n3{3, 0.0, 0.0, 2.0};
+    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::Node<3> n1{1, 2.0, 0.0, 0.0};
+    fall_n::Node<3> n2{2, 0.0, 2.0, 0.0};
+    fall_n::Node<3> n3{3, 0.0, 0.0, 2.0};
 
-    std::array<Node<3>*, 4> nodes{&n0, &n1, &n2, &n3};
+    std::array<fall_n::Node<3>*, 4> nodes{&n0, &n1, &n2, &n3};
 
-    SimplexElement<3, 3, 1> elem(nodes);
+    fall_n::mesh::SimplexElement<3, 3, 1> elem(nodes);
     fall_n::gauss::SimplexRule<3, 1> integrator;
 
-    ElementGeometry<3> geom(elem, integrator);
+    fall_n::mesh::ElementGeometry<3> geom(elem, integrator);
 
     double vol = geom.integrate([](std::span<const double>) { return 1.0; });
     CHECK(approx(vol, 4.0 / 3.0, 1e-12));
@@ -686,16 +687,16 @@ TEST_CASE("scaled tet4 geometry volume") {
 
 TEST_CASE("tri3 geometry area") {
     // Triangle in 2D: (0,0), (1,0), (0,1) → area = 0.5
-    Node<2> n0{0, 0.0, 0.0};
-    Node<2> n1{1, 1.0, 0.0};
-    Node<2> n2{2, 0.0, 1.0};
+    fall_n::Node<2> n0{0, 0.0, 0.0};
+    fall_n::Node<2> n1{1, 1.0, 0.0};
+    fall_n::Node<2> n2{2, 0.0, 1.0};
 
-    std::array<Node<2>*, 3> nodes{&n0, &n1, &n2};
+    std::array<fall_n::Node<2>*, 3> nodes{&n0, &n1, &n2};
 
-    SimplexElement<2, 2, 1> elem(nodes);
+    fall_n::mesh::SimplexElement<2, 2, 1> elem(nodes);
     fall_n::gauss::SimplexRule<2, 1> integrator;
 
-    ElementGeometry<2> geom(elem, integrator);
+    fall_n::mesh::ElementGeometry<2> geom(elem, integrator);
 
     CHECK(geom.topological_dimension() == 2);
     CHECK(geom.num_nodes() == 3);
@@ -706,16 +707,16 @@ TEST_CASE("tri3 geometry area") {
 
 TEST_CASE("tri3 embedded in 3D area") {
     // Triangle embedded in 3D: (0,0,0), (1,0,0), (0,1,0) → area = 0.5
-    Node<3> n0{0, 0.0, 0.0, 0.0};
-    Node<3> n1{1, 1.0, 0.0, 0.0};
-    Node<3> n2{2, 0.0, 1.0, 0.0};
+    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::Node<3> n1{1, 1.0, 0.0, 0.0};
+    fall_n::Node<3> n2{2, 0.0, 1.0, 0.0};
 
-    std::array<Node<3>*, 3> nodes{&n0, &n1, &n2};
+    std::array<fall_n::Node<3>*, 3> nodes{&n0, &n1, &n2};
 
-    SimplexElement<3, 2, 1> elem(nodes);
+    fall_n::mesh::SimplexElement<3, 2, 1> elem(nodes);
     fall_n::gauss::SimplexRule<2, 1> integrator;
 
-    ElementGeometry<3> geom(elem, integrator);
+    fall_n::mesh::ElementGeometry<3> geom(elem, integrator);
 
     CHECK(geom.topological_dimension() == 2);
 
@@ -725,16 +726,16 @@ TEST_CASE("tri3 embedded in 3D area") {
 
 TEST_CASE("inclined triangle area") {
     // Equilateral-ish triangle in 3D: area = ‖(v1-v0)×(v2-v0)‖/2
-    Node<3> n0{0, 0.0, 0.0, 0.0};
-    Node<3> n1{1, 1.0, 0.0, 0.0};
-    Node<3> n2{2, 0.0, 1.0, 1.0};
+    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::Node<3> n1{1, 1.0, 0.0, 0.0};
+    fall_n::Node<3> n2{2, 0.0, 1.0, 1.0};
 
-    std::array<Node<3>*, 3> nodes{&n0, &n1, &n2};
+    std::array<fall_n::Node<3>*, 3> nodes{&n0, &n1, &n2};
 
-    SimplexElement<3, 2, 1> elem(nodes);
+    fall_n::mesh::SimplexElement<3, 2, 1> elem(nodes);
     fall_n::gauss::SimplexRule<2, 1> integrator;
 
-    ElementGeometry<3> geom(elem, integrator);
+    fall_n::mesh::ElementGeometry<3> geom(elem, integrator);
 
     // (1,0,0)×(0,1,1) = (-0, -1, 1)  → ‖…‖ = √2  → area = √2/2
     double expected = std::sqrt(2.0) / 2.0;
@@ -745,24 +746,24 @@ TEST_CASE("inclined triangle area") {
 TEST_CASE("straight-edged tet10 volume") {
     // Quadratic tet with straight edges = same as linear tet
     // Volume of reference tet = 1/6
-    Node<3> n0{0, 0.0, 0.0, 0.0};
-    Node<3> n1{1, 1.0, 0.0, 0.0};
-    Node<3> n2{2, 0.0, 1.0, 0.0};
-    Node<3> n3{3, 0.0, 0.0, 1.0};
+    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::Node<3> n1{1, 1.0, 0.0, 0.0};
+    fall_n::Node<3> n2{2, 0.0, 1.0, 0.0};
+    fall_n::Node<3> n3{3, 0.0, 0.0, 1.0};
     // Edge midpoints
-    Node<3> n4{4, 0.5, 0.0, 0.0};  // (0,1)
-    Node<3> n5{5, 0.0, 0.5, 0.0};  // (0,2)
-    Node<3> n6{6, 0.0, 0.0, 0.5};  // (0,3)
-    Node<3> n7{7, 0.5, 0.5, 0.0};  // (1,2)
-    Node<3> n8{8, 0.5, 0.0, 0.5};  // (1,3)
-    Node<3> n9{9, 0.0, 0.5, 0.5};  // (2,3)
+    fall_n::Node<3> n4{4, 0.5, 0.0, 0.0};  // (0,1)
+    fall_n::Node<3> n5{5, 0.0, 0.5, 0.0};  // (0,2)
+    fall_n::Node<3> n6{6, 0.0, 0.0, 0.5};  // (0,3)
+    fall_n::Node<3> n7{7, 0.5, 0.5, 0.0};  // (1,2)
+    fall_n::Node<3> n8{8, 0.5, 0.0, 0.5};  // (1,3)
+    fall_n::Node<3> n9{9, 0.0, 0.5, 0.5};  // (2,3)
 
-    std::array<Node<3>*, 10> nodes{&n0, &n1, &n2, &n3, &n4, &n5, &n6, &n7, &n8, &n9};
+    std::array<fall_n::Node<3>*, 10> nodes{&n0, &n1, &n2, &n3, &n4, &n5, &n6, &n7, &n8, &n9};
 
-    SimplexElement<3, 3, 2> elem(nodes);
+    fall_n::mesh::SimplexElement<3, 3, 2> elem(nodes);
     fall_n::gauss::SimplexRule<3, 2> integrator;
 
-    ElementGeometry<3> geom(elem, integrator);
+    fall_n::mesh::ElementGeometry<3> geom(elem, integrator);
 
     CHECK(geom.topological_dimension() == 3);
     CHECK(geom.num_nodes() == 10);
@@ -774,17 +775,17 @@ TEST_CASE("straight-edged tet10 volume") {
 TEST_CASE("tet4 integrates a linear field") {
     // ∫ (x + y + z) dV over reference tet = 1/8
     // (since the tet is identity-mapped, x = ξ₁, y = ξ₂, z = ξ₃)
-    Node<3> n0{0, 0.0, 0.0, 0.0};
-    Node<3> n1{1, 1.0, 0.0, 0.0};
-    Node<3> n2{2, 0.0, 1.0, 0.0};
-    Node<3> n3{3, 0.0, 0.0, 1.0};
+    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::Node<3> n1{1, 1.0, 0.0, 0.0};
+    fall_n::Node<3> n2{2, 0.0, 1.0, 0.0};
+    fall_n::Node<3> n3{3, 0.0, 0.0, 1.0};
 
-    std::array<Node<3>*, 4> nodes{&n0, &n1, &n2, &n3};
+    std::array<fall_n::Node<3>*, 4> nodes{&n0, &n1, &n2, &n3};
 
-    SimplexElement<3, 3, 1> elem(nodes);
+    fall_n::mesh::SimplexElement<3, 3, 1> elem(nodes);
     fall_n::gauss::SimplexRule<3, 1> integrator;
 
-    auto geom_ptr = std::make_unique<ElementGeometry<3>>(elem, integrator);
+    auto geom_ptr = std::make_unique<fall_n::mesh::ElementGeometry<3>>(elem, integrator);
     auto& geom = *geom_ptr;
 
     double integral = geom.integrate([&geom](std::span<const double> xi) {
@@ -797,17 +798,17 @@ TEST_CASE("tet4 integrates a linear field") {
 
 TEST_CASE("tet4 integrates a matrix-valued function") {
     // Integrate identity matrix over the reference tet → I · (vol = 1/6)
-    Node<3> n0{0, 0.0, 0.0, 0.0};
-    Node<3> n1{1, 1.0, 0.0, 0.0};
-    Node<3> n2{2, 0.0, 1.0, 0.0};
-    Node<3> n3{3, 0.0, 0.0, 1.0};
+    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::Node<3> n1{1, 1.0, 0.0, 0.0};
+    fall_n::Node<3> n2{2, 0.0, 1.0, 0.0};
+    fall_n::Node<3> n3{3, 0.0, 0.0, 1.0};
 
-    std::array<Node<3>*, 4> nodes{&n0, &n1, &n2, &n3};
+    std::array<fall_n::Node<3>*, 4> nodes{&n0, &n1, &n2, &n3};
 
-    SimplexElement<3, 3, 1> elem(nodes);
+    fall_n::mesh::SimplexElement<3, 3, 1> elem(nodes);
     fall_n::gauss::SimplexRule<3, 1> integrator;
 
-    ElementGeometry<3> geom(elem, integrator);
+    fall_n::mesh::ElementGeometry<3> geom(elem, integrator);
 
     const Eigen::Matrix3d I = Eigen::Matrix3d::Identity();
     Eigen::Matrix3d M = geom.integrate(
@@ -845,7 +846,7 @@ TEST_CASE("hex27 node ordering matches the VTK triquadratic hexahedron") {
     vtkNew<vtkTriQuadraticHexahedron> vtk_hex27;
     const double* vtk_coords = vtk_hex27->GetParametricCoords();
 
-    constexpr auto ref_nodes = geometry::cell::LagrangianCell<3, 3, 3>::reference_nodes;
+    constexpr auto ref_nodes = fall_n::geom::LagrangianCell<3, 3, 3>::reference_nodes;
 
     for (std::size_t vtk_id = 0; vtk_id < 27; ++vtk_id) {
         const auto& local = ref_nodes[perm[vtk_id]];
@@ -860,16 +861,16 @@ TEST_CASE("hex27 node ordering matches the VTK triquadratic hexahedron") {
 }
 
 TEST_CASE("tet10 lumped weights are signed even with positive quadrature weights") {
-    using Tet10 = SimplexElement<3, 3, 2>;
+    using Tet10 = fall_n::mesh::SimplexElement<3, 3, 2>;
     using HMS4 = fall_n::gauss::SimplexRule<3, 2>;
     using Stroud27 = fall_n::gauss::ConicalProduct<3, 3>;
     using namespace fall_n::vtk;
 
-    constexpr auto ref_nodes = geometry::simplex::SimplexCell<3, 2>::reference_nodes;
+    constexpr auto ref_nodes = fall_n::geom::SimplexCell<3, 2>::reference_nodes;
 
-    std::vector<Node<3>> nodes;
+    std::vector<fall_n::Node<3>> nodes;
     nodes.reserve(10);
-    std::array<Node<3>*, 10> node_ptrs{};
+    std::array<fall_n::Node<3>*, 10> node_ptrs{};
     for (std::size_t i = 0; i < node_ptrs.size(); ++i) {
         nodes.emplace_back(
             static_cast<PetscInt>(i),
@@ -884,7 +885,7 @@ TEST_CASE("tet10 lumped weights are signed even with positive quadrature weights
 
     {
         HMS4 integrator;
-        ElementGeometry<3> geom(elem, integrator);
+        fall_n::mesh::ElementGeometry<3> geom(elem, integrator);
 
         for (std::size_t g = 0; g < geom.num_integration_points(); ++g) {
             CHECK(geom.weight(g) > 0.0);
@@ -904,7 +905,7 @@ TEST_CASE("tet10 lumped weights are signed even with positive quadrature weights
 
     {
         Stroud27 integrator;
-        ElementGeometry<3> geom(elem, integrator);
+        fall_n::mesh::ElementGeometry<3> geom(elem, integrator);
 
         for (std::size_t g = 0; g < geom.num_integration_points(); ++g) {
             CHECK(geom.weight(g) > 0.0);
@@ -924,15 +925,15 @@ TEST_CASE("tet10 lumped weights are signed even with positive quadrature weights
 }
 
 TEST_CASE("hex27 lumped projection weights are positive") {
-    using Hex27 = LagrangeElement<3, 3, 3, 3>;
+    using Hex27 = fall_n::mesh::LagrangeElement<3, 3, 3, 3>;
     using Integrator = fall_n::gauss::Legendre<3, 3, 3>;
     using namespace fall_n::vtk;
 
-    constexpr auto ref_nodes = geometry::cell::LagrangianCell<3, 3, 3>::reference_nodes;
+    constexpr auto ref_nodes = fall_n::geom::LagrangianCell<3, 3, 3>::reference_nodes;
 
-    std::vector<Node<3>> nodes;
+    std::vector<fall_n::Node<3>> nodes;
     nodes.reserve(27);
-    std::array<Node<3>*, 27> node_ptrs{};
+    std::array<fall_n::Node<3>*, 27> node_ptrs{};
     for (std::size_t i = 0; i < node_ptrs.size(); ++i) {
         nodes.emplace_back(
             static_cast<PetscInt>(i),
@@ -944,7 +945,7 @@ TEST_CASE("hex27 lumped projection weights are positive") {
 
     Hex27 elem(node_ptrs);
     Integrator integrator;
-    ElementGeometry<3> geom(elem, integrator);
+    fall_n::mesh::ElementGeometry<3> geom(elem, integrator);
 
     std::array<double, 64> lump{};
     lumped_projection_weights_into(geom, lump.data());
@@ -956,12 +957,12 @@ TEST_CASE("hex27 lumped projection weights are positive") {
 }
 
 TEST_CASE("tet10 patch recovery reproduces a linear field on one element") {
-    using Tet10 = SimplexElement<3, 3, 2>;
+    using Tet10 = fall_n::mesh::SimplexElement<3, 3, 2>;
     using Integrator = fall_n::gauss::SimplexRule<3, 2>;
     using Observation = fall_n::vtk::PatchRecoveryObservation<3>;
     using namespace fall_n::vtk;
 
-    constexpr auto ref_nodes = geometry::simplex::SimplexCell<3, 2>::reference_nodes;
+    constexpr auto ref_nodes = fall_n::geom::SimplexCell<3, 2>::reference_nodes;
 
     const std::array<std::array<double, 3>, 4> vertices{{
         {0.0, 0.0, 0.0},
@@ -970,9 +971,9 @@ TEST_CASE("tet10 patch recovery reproduces a linear field on one element") {
         {0.0, 0.0, 1.0},
     }};
 
-    std::vector<Node<3>> nodes;
+    std::vector<fall_n::Node<3>> nodes;
     nodes.reserve(10);
-    std::array<Node<3>*, 10> node_ptrs{};
+    std::array<fall_n::Node<3>*, 10> node_ptrs{};
     for (std::size_t i = 0; i < ref_nodes.size(); ++i) {
         const auto& xi = ref_nodes[i].coord();
         const double l0 = 1.0 - xi[0] - xi[1] - xi[2];
@@ -990,7 +991,7 @@ TEST_CASE("tet10 patch recovery reproduces a linear field on one element") {
         node_ptrs[i] = &nodes.back();
     }
 
-    ElementGeometry<3> geom(Tet10(node_ptrs), Integrator{});
+    fall_n::mesh::ElementGeometry<3> geom(Tet10(node_ptrs), Integrator{});
 
     std::vector<Observation> observations;
     std::vector<double> values;
@@ -1026,12 +1027,12 @@ TEST_CASE("tet10 patch recovery reproduces a linear field on one element") {
 }
 
 TEST_CASE("tet10 patch recovery reproduces a quadratic field on a patch") {
-    using Tet10 = SimplexElement<3, 3, 2>;
+    using Tet10 = fall_n::mesh::SimplexElement<3, 3, 2>;
     using Integrator = fall_n::gauss::SimplexRule<3, 2>;
     using Observation = fall_n::vtk::PatchRecoveryObservation<3>;
     using namespace fall_n::vtk;
 
-    constexpr auto ref_nodes = geometry::simplex::SimplexCell<3, 2>::reference_nodes;
+    constexpr auto ref_nodes = fall_n::geom::SimplexCell<3, 2>::reference_nodes;
 
     const std::array<std::array<std::array<double, 3>, 4>, 4> patch_tets{{
         {{{0.0, 0.0, 0.0}, { 1.0, 0.0, 0.0}, { 0.0, 1.0, 0.0}, { 0.0, 0.0, 1.0}}},
@@ -1040,9 +1041,9 @@ TEST_CASE("tet10 patch recovery reproduces a quadratic field on a patch") {
         {{{0.0, 0.0, 0.0}, { 0.0, 1.0, 0.0}, { 1.0, 0.0, 0.0}, { 0.0, 0.0,-1.0}}},
     }};
 
-    std::vector<std::vector<Node<3>>> storage;
+    std::vector<std::vector<fall_n::Node<3>>> storage;
     storage.reserve(patch_tets.size());
-    std::vector<ElementGeometry<3>> geometries;
+    std::vector<fall_n::mesh::ElementGeometry<3>> geometries;
     geometries.reserve(patch_tets.size());
 
     std::vector<Observation> observations;
@@ -1079,7 +1080,7 @@ TEST_CASE("tet10 patch recovery reproduces a quadratic field on a patch") {
                 static_cast<PetscInt>(next_node_id++), x[0], x[1], x[2]);
         }
 
-        std::array<Node<3>*, 10> node_ptrs{};
+        std::array<fall_n::Node<3>*, 10> node_ptrs{};
         for (std::size_t i = 0; i < node_ptrs.size(); ++i) {
             node_ptrs[i] = &nodes[i];
         }
@@ -1118,17 +1119,17 @@ TEST_CASE("tet10 patch recovery reproduces a quadratic field on a patch") {
 
 TEST_CASE("tet4 face topology through the geometry") {
     // Create a tet4 element and verify that faces are created correctly
-    Node<3> n0{0, 0.0, 0.0, 0.0};
-    Node<3> n1{1, 1.0, 0.0, 0.0};
-    Node<3> n2{2, 0.0, 1.0, 0.0};
-    Node<3> n3{3, 0.0, 0.0, 1.0};
+    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::Node<3> n1{1, 1.0, 0.0, 0.0};
+    fall_n::Node<3> n2{2, 0.0, 1.0, 0.0};
+    fall_n::Node<3> n3{3, 0.0, 0.0, 1.0};
 
-    std::array<Node<3>*, 4> nodes{&n0, &n1, &n2, &n3};
+    std::array<fall_n::Node<3>*, 4> nodes{&n0, &n1, &n2, &n3};
 
-    SimplexElement<3, 3, 1> elem(nodes);
+    fall_n::mesh::SimplexElement<3, 3, 1> elem(nodes);
     fall_n::gauss::SimplexRule<3, 1> integrator;
 
-    ElementGeometry<3> geom(elem, integrator);
+    fall_n::mesh::ElementGeometry<3> geom(elem, integrator);
 
 
     // A tet has 4 faces
@@ -1149,18 +1150,18 @@ TEST_CASE("tet4 face topology through the geometry") {
 
 TEST_CASE("tet4 face geometry integrates the face area") {
     // Actually create a face geometry and integrate over it
-    Node<3> n0{0, 0.0, 0.0, 0.0};
-    Node<3> n1{1, 1.0, 0.0, 0.0};
-    Node<3> n2{2, 0.0, 1.0, 0.0};
-    Node<3> n3{3, 0.0, 0.0, 1.0};
+    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::Node<3> n1{1, 1.0, 0.0, 0.0};
+    fall_n::Node<3> n2{2, 0.0, 1.0, 0.0};
+    fall_n::Node<3> n3{3, 0.0, 0.0, 1.0};
 
     // Build global node ID array as PetscInt
     std::array<PetscInt, 4> plex_ids = {0, 1, 2, 3};
 
-    SimplexElement<3, 3, 1> elem(std::size_t(0), std::span<PetscInt>(plex_ids));
+    fall_n::mesh::SimplexElement<3, 3, 1> elem(std::size_t(0), std::span<PetscInt>(plex_ids));
     fall_n::gauss::SimplexRule<3, 1> integrator;
 
-    ElementGeometry<3> geom(elem, integrator);
+    fall_n::mesh::ElementGeometry<3> geom(elem, integrator);
 
     // Get face 0 (opposite vertex 0): nodes 1, 2, 3
     auto face_indices = geom.face_node_indices(0);
@@ -1196,17 +1197,17 @@ TEST_CASE("general tetrahedron volume") {
     //        = |det([-1,2,0], [-1,0,3], [-1,0,0])| / 6
     //        = |(-1)(0·0 - 3·0) - 2((-1)·0 - 3·(-1)) + 0| / 6
     //        = |0 - 2(3) + 0| / 6 = 6/6 = 1
-    Node<3> n0{0, 1.0, 0.0, 0.0};
-    Node<3> n1{1, 0.0, 2.0, 0.0};
-    Node<3> n2{2, 0.0, 0.0, 3.0};
-    Node<3> n3{3, 0.0, 0.0, 0.0};
+    fall_n::Node<3> n0{0, 1.0, 0.0, 0.0};
+    fall_n::Node<3> n1{1, 0.0, 2.0, 0.0};
+    fall_n::Node<3> n2{2, 0.0, 0.0, 3.0};
+    fall_n::Node<3> n3{3, 0.0, 0.0, 0.0};
 
-    std::array<Node<3>*, 4> nodes{&n0, &n1, &n2, &n3};
+    std::array<fall_n::Node<3>*, 4> nodes{&n0, &n1, &n2, &n3};
 
-    SimplexElement<3, 3, 1> elem(nodes);
+    fall_n::mesh::SimplexElement<3, 3, 1> elem(nodes);
     fall_n::gauss::SimplexRule<3, 1> integrator;
 
-    ElementGeometry<3> geom(elem, integrator);
+    fall_n::mesh::ElementGeometry<3> geom(elem, integrator);
 
     double vol = geom.integrate([](std::span<const double>) { return 1.0; });
     CHECK(approx(vol, 1.0, 1e-12));
@@ -1237,14 +1238,14 @@ TEST_CASE("triangle integrator sums raw weights") {
 
 TEST_CASE("simplex element concept detection") {
 
-    CHECK(is_SimplexElement<SimplexElement<3, 3, 1>>);
-    CHECK(is_SimplexElement<SimplexElement<3, 3, 2>>);
-    CHECK(is_SimplexElement<SimplexElement<3, 2, 1>>);
-    CHECK(is_SimplexElement<SimplexElement<2, 2, 1>>);
+    CHECK(fall_n::mesh::detail::is_SimplexElement<fall_n::mesh::SimplexElement<3, 3, 1>>);
+    CHECK(fall_n::mesh::detail::is_SimplexElement<fall_n::mesh::SimplexElement<3, 3, 2>>);
+    CHECK(fall_n::mesh::detail::is_SimplexElement<fall_n::mesh::SimplexElement<3, 2, 1>>);
+    CHECK(fall_n::mesh::detail::is_SimplexElement<fall_n::mesh::SimplexElement<2, 2, 1>>);
 
     // LagrangeElement should NOT satisfy is_SimplexElement
-    CHECK(!is_SimplexElement<LagrangeElement<3, 2, 2, 2>>);
+    CHECK(!fall_n::mesh::detail::is_SimplexElement<fall_n::mesh::LagrangeElement<3, 2, 2, 2>>);
 
     // SimplexElement should NOT satisfy is_LagrangeElement
-    CHECK(!is_LagrangeElement<SimplexElement<3, 3, 1>>);
+    CHECK(!fall_n::mesh::detail::is_LagrangeElement<fall_n::mesh::SimplexElement<3, 3, 1>>);
 }

@@ -29,7 +29,7 @@ static const double T_est = 2.0 * M_PI / omega_est;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-static void create_unit_cube(Domain<DIM>& D) {
+static void create_unit_cube(fall_n::Domain<DIM>& D) {
     D.preallocate_node_capacity(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
@@ -41,7 +41,7 @@ static void create_unit_cube(Domain<DIM>& D) {
     D.add_node(7, 1.0, 1.0, 1.0);
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    D.make_element<LagrangeElement<3, 2, 2, 2>>(
+    D.make_element<fall_n::mesh::LagrangeElement<3, 2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
     D.assemble_sieve();
 }
@@ -50,7 +50,7 @@ using Policy = ThreeDimensionalMaterial;
 
 /// Unit-cube model with clamped x=0 face and density, ready for a DynamicAnalysis.
 struct TestFixture {
-    Domain<DIM>                       domain;
+    fall_n::Domain<DIM>                       domain;
     ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
     Material<Policy>                  mat{mat_site, ElasticUpdate{}};
     std::unique_ptr<Model<Policy>>    model;

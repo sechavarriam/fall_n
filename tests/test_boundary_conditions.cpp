@@ -63,7 +63,7 @@ double max_abs_displacement(ModelT& M) {
 }
 
 // First node on the x = X_FIXED plane, or node 0 if none.
-std::size_t first_node_on_fixed_plane(const Domain<DIM>& D) {
+std::size_t first_node_on_fixed_plane(const fall_n::Domain<DIM>& D) {
     std::size_t nid = 0;
     for (const auto& node : D.nodes()) {
         if (std::abs(node.coord(0) - X_FIXED) < 1e-6) { nid = node.id(); break; }
@@ -78,9 +78,9 @@ std::size_t first_node_on_fixed_plane(const Domain<DIM>& D) {
 // =============================================================================
 
 TEST_CASE("plane selector") {
-    Node<3> n1{0, 0.0, 1.0, 2.0};
-    Node<3> n2{1, 5.0, 1.0, 2.0};
-    Node<3> n3{2, 0.0, 3.0, 2.0};
+    fall_n::Node<3> n1{0, 0.0, 1.0, 2.0};
+    fall_n::Node<3> n2{1, 5.0, 1.0, 2.0};
+    fall_n::Node<3> n3{2, 0.0, 3.0, 2.0};
 
     fn::PlaneSelector sel{0, 0.0};  // x = 0 plane
 
@@ -90,8 +90,8 @@ TEST_CASE("plane selector") {
 }
 
 TEST_CASE("plane selector tolerance") {
-    Node<3> n1{0, 1e-7, 0.0, 0.0};   // within default tol (1e-6)
-    Node<3> n2{0, 2e-6, 0.0, 0.0};   // outside default tol
+    fall_n::Node<3> n1{0, 1e-7, 0.0, 0.0};   // within default tol (1e-6)
+    fall_n::Node<3> n2{0, 2e-6, 0.0, 0.0};   // outside default tol
 
     fn::PlaneSelector sel{0, 0.0};
 
@@ -104,7 +104,7 @@ TEST_CASE("plane selector tolerance") {
 }
 
 TEST_CASE("plane selector on each axis") {
-    Node<3> n{0, 1.0, 2.0, 3.0};
+    fall_n::Node<3> n{0, 1.0, 2.0, 3.0};
 
     CHECK(fn::PlaneSelector{0, 1.0}(n) == true);
     CHECK(fn::PlaneSelector{1, 2.0}(n) == true);
@@ -113,10 +113,10 @@ TEST_CASE("plane selector on each axis") {
 }
 
 TEST_CASE("box selector") {
-    Node<3> inside {0, 1.0, 1.0, 1.0};
-    Node<3> outside{1, 5.0, 5.0, 5.0};
-    Node<3> corner {2, 0.0, 0.0, 0.0};
-    Node<3> edge   {3, 2.0, 1.0, 0.0};
+    fall_n::Node<3> inside {0, 1.0, 1.0, 1.0};
+    fall_n::Node<3> outside{1, 5.0, 5.0, 5.0};
+    fall_n::Node<3> corner {2, 0.0, 0.0, 0.0};
+    fall_n::Node<3> edge   {3, 2.0, 1.0, 0.0};
 
     fn::BoxSelector<3> box{{0.0, 0.0, 0.0}, {2.0, 2.0, 2.0}};
 
@@ -127,10 +127,10 @@ TEST_CASE("box selector") {
 }
 
 TEST_CASE("sphere selector") {
-    Node<3> center{0, 0.0, 0.0, 0.0};
-    Node<3> on    {1, 1.0, 0.0, 0.0};
-    Node<3> inside{2, 0.5, 0.5, 0.0};
-    Node<3> out   {3, 1.0, 1.0, 0.0};   // sqrt(2) ≈ 1.414 > 1
+    fall_n::Node<3> center{0, 0.0, 0.0, 0.0};
+    fall_n::Node<3> on    {1, 1.0, 0.0, 0.0};
+    fall_n::Node<3> inside{2, 0.5, 0.5, 0.0};
+    fall_n::Node<3> out   {3, 1.0, 1.0, 0.0};   // sqrt(2) ≈ 1.414 > 1
 
     fn::SphereSelector<3> sphere{{0.0, 0.0, 0.0}, 1.0};
 
@@ -141,9 +141,9 @@ TEST_CASE("sphere selector") {
 }
 
 TEST_CASE("node id selector") {
-    Node<3> n0{0, 0.0, 0.0, 0.0};
-    Node<3> n1{1, 1.0, 0.0, 0.0};
-    Node<3> n5{5, 5.0, 0.0, 0.0};
+    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::Node<3> n1{1, 1.0, 0.0, 0.0};
+    fall_n::Node<3> n5{5, 5.0, 0.0, 0.0};
 
     fn::NodeIdSelector sel{0ul, 5ul};  // size_t literals
 
@@ -153,8 +153,8 @@ TEST_CASE("node id selector") {
 }
 
 TEST_CASE("selector combinators") {
-    Node<3> n{0, 0.0, 0.0, 0.0};      // at origin
-    Node<3> m{1, 5.0, 5.0, 5.0};      // far away
+    fall_n::Node<3> n{0, 0.0, 0.0, 0.0};      // at origin
+    fall_n::Node<3> m{1, 5.0, 5.0, 5.0};      // far away
 
     auto on_x0 = fn::PlaneSelector{0, 0.0};
     auto on_y0 = fn::PlaneSelector{1, 0.0};
@@ -165,7 +165,7 @@ TEST_CASE("selector combinators") {
     CHECK(corner(m) == false);
 
     // OR: either plane
-    Node<3> on_x_only{2, 0.0, 5.0, 5.0};
+    fall_n::Node<3> on_x_only{2, 0.0, 5.0, 5.0};
     auto either = fn::select_or(on_x0, on_y0);
     CHECK(either(on_x_only) == true);
     CHECK(either(m) == false);
@@ -177,7 +177,7 @@ TEST_CASE("selector combinators") {
 }
 
 TEST_CASE("lambda as a selector") {
-    Node<3> n{0, 3.0, 4.0, 5.0};
+    fall_n::Node<3> n{0, 3.0, 4.0, 5.0};
 
     auto high_z = [](const auto& node) { return node.coord(2) > 4.0; };
     CHECK(high_z(n) == true);
@@ -187,8 +187,8 @@ TEST_CASE("lambda as a selector") {
 }
 
 TEST_CASE("two-dimensional selectors") {
-    Node<2> n{0, 1.0, 2.0};
-    Node<2> m{1, 5.0, 5.0};
+    fall_n::Node<2> n{0, 1.0, 2.0};
+    fall_n::Node<2> m{1, 5.0, 5.0};
 
     fn::PlaneSelector sel{0, 1.0};
     CHECK(sel(n) == true);
@@ -231,7 +231,7 @@ TEST_CASE("ModelState data structure") {
 // =============================================================================
 
 TEST_CASE("fix_node replaces an earlier partial constraint") {
-    auto [D, grid] = fall_n::make_prismatic_domain(fall_n::PrismaticSpec{
+    auto [D, grid] = fall_n::mesh::make_prismatic_domain(fall_n::mesh::PrismaticSpec{
         .width = 1.0, .height = 1.0, .length = 1.0, .nx = 1, .ny = 1, .nz = 1});
 
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
@@ -249,8 +249,8 @@ TEST_CASE("fix_node replaces an earlier partial constraint") {
 }
 
 TEST_CASE("constrain a single DOF") {
-    Domain<DIM> D;
-    GmshDomainBuilder b(MESH, D);
+    fall_n::Domain<DIM> D;
+    fall_n::mesh::msh::GmshDomainBuilder b(MESH, D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
@@ -279,8 +279,8 @@ TEST_CASE("constrain a single DOF") {
 }
 
 TEST_CASE("constrain several DOFs of one node") {
-    Domain<DIM> D;
-    GmshDomainBuilder b(MESH, D);
+    fall_n::Domain<DIM> D;
+    fall_n::mesh::msh::GmshDomainBuilder b(MESH, D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
@@ -300,8 +300,8 @@ TEST_CASE("constrain several DOFs of one node") {
 }
 
 TEST_CASE("non-zero prescribed DOF value") {
-    Domain<DIM> D;
-    GmshDomainBuilder b(MESH, D);
+    fall_n::Domain<DIM> D;
+    fall_n::mesh::msh::GmshDomainBuilder b(MESH, D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
@@ -318,8 +318,8 @@ TEST_CASE("non-zero prescribed DOF value") {
 }
 
 TEST_CASE("constraining a DOF again updates its value") {
-    Domain<DIM> D;
-    GmshDomainBuilder b(MESH, D);
+    fall_n::Domain<DIM> D;
+    fall_n::mesh::msh::GmshDomainBuilder b(MESH, D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
@@ -341,8 +341,8 @@ TEST_CASE("constraining a DOF again updates its value") {
 // =============================================================================
 
 TEST_CASE("constrain_dof_where on a plane") {
-    Domain<DIM> D;
-    GmshDomainBuilder b(MESH, D);
+    fall_n::Domain<DIM> D;
+    fall_n::mesh::msh::GmshDomainBuilder b(MESH, D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
@@ -371,8 +371,8 @@ TEST_CASE("constrain_dof_where on a plane") {
 }
 
 TEST_CASE("constrain_where fixes all DOFs") {
-    Domain<DIM> D;
-    GmshDomainBuilder b(MESH, D);
+    fall_n::Domain<DIM> D;
+    fall_n::mesh::msh::GmshDomainBuilder b(MESH, D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
@@ -401,8 +401,8 @@ TEST_CASE("constrain_where fixes all DOFs") {
 }
 
 TEST_CASE("constrain_where with prescribed values") {
-    Domain<DIM> D;
-    GmshDomainBuilder b(MESH, D);
+    fall_n::Domain<DIM> D;
+    fall_n::mesh::msh::GmshDomainBuilder b(MESH, D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
@@ -425,8 +425,8 @@ TEST_CASE("constrain_where with prescribed values") {
 }
 
 TEST_CASE("lambda selector constraint") {
-    Domain<DIM> D;
-    GmshDomainBuilder b(MESH, D);
+    fall_n::Domain<DIM> D;
+    fall_n::mesh::msh::GmshDomainBuilder b(MESH, D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
@@ -455,8 +455,8 @@ TEST_CASE("lambda selector constraint") {
 }
 
 TEST_CASE("composite selector constraint") {
-    Domain<DIM> D;
-    GmshDomainBuilder b(MESH, D);
+    fall_n::Domain<DIM> D;
+    fall_n::mesh::msh::GmshDomainBuilder b(MESH, D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
@@ -489,8 +489,8 @@ TEST_CASE("roller support deflects more than a clamped support") {
     // Clamped: fix all DOFs at x=0
     double max_u_clamped;
     {
-        Domain<DIM> D;
-        GmshDomainBuilder b(MESH, D);
+        fall_n::Domain<DIM> D;
+        fall_n::mesh::msh::GmshDomainBuilder b(MESH, D);
         ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
         Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
         BeamModel M{D, mat};
@@ -510,8 +510,8 @@ TEST_CASE("roller support deflects more than a clamped support") {
     // Roller: fix only u_x at x=0
     double max_u_roller;
     {
-        Domain<DIM> D;
-        GmshDomainBuilder b(MESH, D);
+        fall_n::Domain<DIM> D;
+        fall_n::mesh::msh::GmshDomainBuilder b(MESH, D);
         ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
         Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
         BeamModel M{D, mat};
@@ -556,7 +556,7 @@ TEST_CASE("roller support deflects more than a clamped support") {
 TEST_CASE("LinearAnalysis reproduces a linear field prescribed on the whole boundary") {
     // Hex8 block x in [-0.5, 0.5], y in [-0.4, 0.4], z in [0, 1.2], graded along z;
     // 5 x 5 x 7 nodes, of which 3 x 3 x 5 are interior.
-    auto [D, grid] = fall_n::make_prismatic_domain(fall_n::PrismaticSpec{
+    auto [D, grid] = fall_n::mesh::make_prismatic_domain(fall_n::mesh::PrismaticSpec{
         .width = 1.0, .height = 0.8, .length = 1.2, .nx = 4, .ny = 4, .nz = 6,
         .longitudinal_bias_power = 1.4});
 
@@ -667,7 +667,7 @@ double state_norm(BeamModel& M) {
 } // namespace
 
 TEST_CASE("LinearAnalysis leaves the model untouched when the linear solve fails") {
-    auto [D, grid] = fall_n::make_prismatic_domain(fall_n::PrismaticSpec{
+    auto [D, grid] = fall_n::mesh::make_prismatic_domain(fall_n::mesh::PrismaticSpec{
         .width = 1.0, .height = 0.8, .length = 1.2, .nx = 2, .ny = 2, .nz = 4});
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
@@ -697,7 +697,7 @@ TEST_CASE("LinearAnalysis leaves the model untouched when the linear solve fails
 }
 
 TEST_CASE("LinearAnalysis gives the same field when solved twice") {
-    auto [D, grid] = fall_n::make_prismatic_domain(fall_n::PrismaticSpec{
+    auto [D, grid] = fall_n::mesh::make_prismatic_domain(fall_n::mesh::PrismaticSpec{
         .width = 1.0, .height = 0.8, .length = 1.2, .nx = 2, .ny = 2, .nz = 4});
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
@@ -718,8 +718,8 @@ TEST_CASE("LinearAnalysis gives the same field when solved twice") {
 }
 
 TEST_CASE("ModelState capture after a linear solve") {
-    Domain<DIM> D;
-    GmshDomainBuilder b(MESH, D);
+    fall_n::Domain<DIM> D;
+    fall_n::mesh::msh::GmshDomainBuilder b(MESH, D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
@@ -781,8 +781,8 @@ TEST_CASE("ModelState capture after a linear solve") {
 // =============================================================================
 
 TEST_CASE("fix_x clamps all DOFs on the plane") {
-    Domain<DIM> D;
-    GmshDomainBuilder b(MESH, D);
+    fall_n::Domain<DIM> D;
+    fall_n::mesh::msh::GmshDomainBuilder b(MESH, D);
 
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};

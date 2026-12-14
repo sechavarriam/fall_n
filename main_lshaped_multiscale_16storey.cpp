@@ -153,18 +153,18 @@ struct LocalSiteTransformRecord {
     return {values[0], values[1], values[2]};
 }
 
-[[nodiscard]] LongitudinalBiasLocation to_prismatic_bias_location(
+[[nodiscard]] mesh::LongitudinalBiasLocation to_prismatic_bias_location(
     ReducedRCLocalLongitudinalBiasLocation location) noexcept
 {
     switch (location) {
         case ReducedRCLocalLongitudinalBiasLocation::fixed_end:
-            return LongitudinalBiasLocation::FixedEnd;
+            return mesh::LongitudinalBiasLocation::FixedEnd;
         case ReducedRCLocalLongitudinalBiasLocation::loaded_end:
-            return LongitudinalBiasLocation::LoadedEnd;
+            return mesh::LongitudinalBiasLocation::LoadedEnd;
         case ReducedRCLocalLongitudinalBiasLocation::both_ends:
-            return LongitudinalBiasLocation::BothEnds;
+            return mesh::LongitudinalBiasLocation::BothEnds;
     }
-    return LongitudinalBiasLocation::FixedEnd;
+    return mesh::LongitudinalBiasLocation::FixedEnd;
 }
 
 [[nodiscard]] Eigen::Vector3d macro_relative_top_translation_local(
@@ -2981,7 +2981,7 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[2] Building L-shaped structural domain (16 stories)...");
 
-    auto [domain, grid] = make_building_domain({
+    auto [domain, grid] = mesh::make_building_domain({
         .x_axes          = {X_GRID.begin(), X_GRID.end()},
         .y_axes          = {Y_GRID.begin(), Y_GRID.end()},
         .num_stories     = NUM_STORIES,
@@ -3081,7 +3081,7 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[5] Assembling structural model (frame-only)...");
 
-    std::vector<const ElementGeometry<3>*> shell_geoms;
+    std::vector<const mesh::ElementGeometry<3>*> shell_geoms;
 
     auto builder = StructuralModelBuilder<
         BeamElemT, ShellElemT,
@@ -4851,9 +4851,9 @@ int main(int argc, char* argv[]) {
             };
           };
 
-      const HexOrder local_hex_order = local_family == "continuum-kobathe-hex27"
-                                           ? HexOrder::Quadratic
-                                           : HexOrder::Serendipity;
+      const mesh::HexOrder local_hex_order = local_family == "continuum-kobathe-hex27"
+                                           ? mesh::HexOrder::Quadratic
+                                           : mesh::HexOrder::Serendipity;
       const std::string continuum_dir = OUT + "continuum_kobathe_sites";
       std::filesystem::create_directories(continuum_dir);
 
