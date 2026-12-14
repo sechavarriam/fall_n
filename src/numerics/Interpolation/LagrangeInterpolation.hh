@@ -33,17 +33,17 @@ namespace fall_n::math {
     constexpr const std::array<double, nPoints>& nodes() const noexcept { return xPoints; };
 
     constexpr auto operator[](std::size_t i) const noexcept{
-      return [this, i](const double&  node){   
+      return [this, i](const double&  x){   
         double L_i = 1.0;
         for (std::size_t j = 0; j < nPoints; ++j){
-          if (j != i) L_i *= (node - xPoints[j]) / (xPoints[i] - xPoints[j]);
+          if (j != i) L_i *= (x - xPoints[j]) / (xPoints[i] - xPoints[j]);
         }
         return L_i;
       };
     };
 
     constexpr auto derivative(std::size_t i) const noexcept{
-      return [this, i](const double &node) -> double
+      return [this, i](const double &x) -> double
       {
         std::size_t j,k;
         
@@ -57,7 +57,7 @@ namespace fall_n::math {
               if (k != i){
                 den *= (xPoints[i] - xPoints[k]);
                 if (k != j){
-                  num *= (node - xPoints[k]);
+                  num *= (x - xPoints[k]);
                 }
               }
             }
@@ -257,7 +257,7 @@ namespace interpolation {
         auto md_index = fall_n::util::unflatten<Ni...>(i);
 
         value += [&]<std::size_t... I>(const auto &x, std::index_sequence<I...>) { // Templated Lambda
-          return (fValues[i] * (std::get<I>(basis.L)[md_index[I]](x[I]) * ...));   // Fold expression
+          return (fValues[i] * (std::get<I>(basis.axes)[md_index[I]](x[I]) * ...));   // Fold expression
         }(                                                                         // Inmediate invocation
                      std::forward<const Array<dim> &>(X), std::make_index_sequence<dim>{});
       };

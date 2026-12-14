@@ -4369,3 +4369,11 @@ cov:B12aw:47,B12aw,function,symmetric_part,fall_n::fe2::symmetric_part,fall_n,co
 cov:B12aw:48,B12aw,function,strain_scale,fall_n::fe2::strain_scale,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 cov:B12aw:49,B12aw,function,floor_spectrum,fall_n::fe2::floor_spectrum,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 b2b:1,B2b,alias,BeamAxisQuadratureT,fall_n::gauss::FamilyRule,fall_n::gauss,code,rule of a family with n points; pairs with gauss::FamilyTraits (the family is not beam-specific),yes
+b2c:1,B2c,member,CellQuadrature,rule_type,class:Legendre,code,"math-gauss:147 named the class GaussLegendre and missed; member alias ends in _type (N19), as in SimplexRule",yes
+b2c:2,B2c,member,Point,point_type,class:CellRule,code,"math-gauss:148 named the class CellQuadrature, renamed to CellRule by B2w",yes
+b2c:3,B2c,member,dir_eval_coords,axis_points,class:CellRule,code,math-gauss:151 with the class name after B2w,yes
+b2c:4,B2c,member,dir_weights,axis_weights,class:CellRule,code,math-gauss:152 with the class name after B2w,yes
+b2c:5,B2c,member,set_weights,fill_weights,class:CellRule,code,math-gauss:153 with the class name after B2w,yes
+b2c:6,B2c,member,set_integration_points,fill_points,class:CellRule,code,math-gauss:154 with the class name after B2w,yes
+b2c:7,B2c,member,get_point_coords,xi,class:CellRule,code,"math-gauss:155 with the class name after B2w; the uninstantiated branches of SimplexRule follow",yes
+b2c:8,B2c,member,get_point_weight,weight,class:CellRule,code,"math-gauss:156 with the class name after B2w; the uninstantiated branches of SimplexRule follow",yes

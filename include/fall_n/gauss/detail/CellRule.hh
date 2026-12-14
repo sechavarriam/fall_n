@@ -17,31 +17,31 @@ public:
 
   static constexpr std::size_t num_points{(n*...)};
 
-  using Point      = std::array<double, dim>;
-  using PointArray = std::array<Point , num_points>;
+  using point_type      = std::array<double, dim>;
+  using PointArray = std::array<point_type , num_points>;
 
   using Quadr = PointTable<num_points, PointArray>;
   using Quadr::operator();
 
-  static constexpr std::tuple< std::array<double,n>...> dir_eval_coords{legendre_points<n>()...}; //Coordinates in each direction.
-  static constexpr std::tuple< std::array<double,n>...> dir_weights    {legendre_weights          <n>()...}; //Weights in each direction.
+  static constexpr std::tuple< std::array<double,n>...> axis_points{legendre_points<n>()...}; //Coordinates in each direction.
+  static constexpr std::tuple< std::array<double,n>...> axis_weights    {legendre_weights          <n>()...}; //Weights in each direction.
 
   //using Quadrature;
   //static constexpr std::array<std::size_t,dim> orders {(n-1)...};
 
-  constexpr void set_weights() noexcept{
+  constexpr void fill_weights() noexcept{
     for(std::size_t i = 0; i < num_points; ++i){
         [&]<std::size_t... Is>(std::index_sequence<Is...>){
-            Quadr::weights[i] = (std::get<Is>(dir_weights)[fall_n::util::unflatten<n...>(i)[Is]] * ...);
+            Quadr::weights[i] = (std::get<Is>(axis_weights)[fall_n::util::unflatten<n...>(i)[Is]] * ...);
         }(std::make_index_sequence<dim>{});
     };
   };
   
-  constexpr void set_integration_points() noexcept
+  constexpr void fill_points() noexcept
     {
       for(std::size_t i = 0; i < num_points; ++i){
           [&]<std::size_t... Is>(std::index_sequence<Is...>){
-              Quadr::points[i] = std::array{std::get<Is>(dir_eval_coords)[fall_n::util::unflatten<n...>(i)[Is]]...};  //Nodes as array of coordinates
+              Quadr::points[i] = std::array{std::get<Is>(axis_points)[fall_n::util::unflatten<n...>(i)[Is]]...};  //Nodes as array of coordinates
               //Quadr::evalPoints_[i].set_coord({std::get<Is>(dir_eval_coords)[utils::list_2_md_index<n...>(i)[Is]]...}); //Nodes as geomety::Point
           }(std::make_index_sequence<dim>{});
       };
@@ -50,18 +50,18 @@ public:
   public: 
 
   // TODO: REVISAR QUE TAN VALIDO ES DEVOLVER UNA REFERENCIA.
-  constexpr const Point& get_point_coords(std::size_t i) const noexcept{
+  constexpr const point_type& xi(std::size_t i) const noexcept{
     return Quadr::points[i];
   };
 
-  constexpr double get_point_weight(std::size_t i) const noexcept{
+  constexpr double weight(std::size_t i) const noexcept{
     return Quadr::weights[i];
   };
 
 
     consteval CellRule(){
-      set_weights();
-      set_integration_points();
+      fill_weights();
+      fill_points();
       };
         
     constexpr ~CellRule () = default;

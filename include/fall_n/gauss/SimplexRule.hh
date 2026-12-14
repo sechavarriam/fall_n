@@ -44,23 +44,23 @@ public:
             }
             return result;
         } else if constexpr (std::is_base_of_v<Eigen::MatrixBase<ReturnType>, ReturnType>) {
-            const auto& pt0 = rule_.get_point_coords(0);
+            const auto& pt0 = rule_.xi(0);
             const LocalCoordView xv0{pt0.data(), pt0.size()};
-            auto result = (f(xv0) * rule_.get_point_weight(0)).eval();
+            auto result = (f(xv0) * rule_.weight(0)).eval();
             for (std::size_t i = 1; i < num_points; ++i) {
-                const auto& pt = rule_.get_point_coords(i);
+                const auto& pt = rule_.xi(i);
                 const LocalCoordView xv{pt.data(), pt.size()};
-                result += f(xv) * rule_.get_point_weight(i);
+                result += f(xv) * rule_.weight(i);
             }
             return result;
         } else {
-            const auto& pt0 = rule_.get_point_coords(0);
+            const auto& pt0 = rule_.xi(0);
             const LocalCoordView xv0{pt0.data(), pt0.size()};
-            auto result = f(xv0) * rule_.get_point_weight(0);
+            auto result = f(xv0) * rule_.weight(0);
             for (std::size_t i = 1; i < num_points; ++i) {
-                const auto& pt = rule_.get_point_coords(i);
+                const auto& pt = rule_.xi(i);
                 const LocalCoordView xv{pt.data(), pt.size()};
-                result += f(xv) * rule_.get_point_weight(i);
+                result += f(xv) * rule_.weight(i);
             }
             return result;
         }

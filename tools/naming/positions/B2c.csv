@@ -1,0 +1,6 @@
+path,line,old,new,column
+src/numerics/Interpolation/LagrangeInterpolation.hh,36,node,x,39
+src/numerics/Interpolation/LagrangeInterpolation.hh,39,node,x,31
+src/numerics/Interpolation/LagrangeInterpolation.hh,46,node,x,38
+src/numerics/Interpolation/LagrangeInterpolation.hh,60,node,x,27
+src/numerics/Interpolation/LagrangeInterpolation.hh,260,L,axes,51

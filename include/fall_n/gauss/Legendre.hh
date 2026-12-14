@@ -15,22 +15,22 @@ namespace fall_n::gauss {
 template <std::size_t... N>
 class Legendre
 {
-    using CellQuadrature = detail::CellRule<N...>;
+    using rule_type = detail::CellRule<N...>;
     using NaturalArray   = std::array<double, sizeof...(N)>;
     using xi_type = std::span<const double>;
 
-    static constexpr CellQuadrature integrator_{};
+    static constexpr rule_type integrator_{};
 
 public:
-    static constexpr std::size_t num_points = CellQuadrature::num_points;
+    static constexpr std::size_t num_points = rule_type::num_points;
 
     static constexpr auto xi(std::size_t i) noexcept {
-        const auto& p = integrator_.get_point_coords(i);
+        const auto& p = integrator_.xi(i);
         return xi_type{p.data(), p.size()};
     }
 
     static constexpr auto weight(std::size_t i) noexcept {
-        return integrator_.get_point_weight(i);
+        return integrator_.weight(i);
     }
 
     constexpr decltype(auto) operator()(std::invocable<xi_type> auto&& f) const noexcept {
