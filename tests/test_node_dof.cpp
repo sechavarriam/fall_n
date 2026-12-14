@@ -38,7 +38,7 @@ TEST_CASE("inline storage resizes and gives element access") {
 
 TEST_CASE("inline storage assigns from a range") {
     dof::InlineDoFs<6> s;
-    dof::index_t arr[] = {5, 6, 7};
+    PetscInt arr[] = {5, 6, 7};
     s.assign(arr, arr + 3);
     REQUIRE(s.size() == 3);
     CHECK((s[0] == 5 && s[1] == 6 && s[2] == 7));
@@ -49,18 +49,9 @@ TEST_CASE("inline storage iterates its elements") {
     s.resize(3);
     s[0] = 1; s[1] = 2; s[2] = 3;
 
-    dof::index_t sum = 0;
+    PetscInt sum = 0;
     for (auto v : s) sum += v;
     CHECK(sum == 6);
-}
-
-TEST_CASE("inline storage views as a span") {
-    dof::InlineDoFs<6> s;
-    s.resize(2);
-    s[0] = 42; s[1] = 43;
-    auto sp = s.as_span();
-    REQUIRE(sp.size() == 2);
-    CHECK((sp[0] == 42 && sp[1] == 43));
 }
 
 // ─── DynamicDoFStorage ───────────────────────────────────────────────────────
@@ -75,13 +66,13 @@ TEST_CASE("dynamic storage resizes and gives element access") {
     dof::DynamicDoFStorage s;
     s.resize(5);
     REQUIRE(s.size() == 5);
-    for (std::size_t i = 0; i < 5; ++i) s[i] = static_cast<dof::index_t>(i * 10);
+    for (std::size_t i = 0; i < 5; ++i) s[i] = static_cast<PetscInt>(i * 10);
     CHECK(s[3] == 30);
 }
 
 TEST_CASE("dynamic storage assigns from a range") {
     dof::DynamicDoFStorage s;
-    dof::index_t arr[] = {100, 200, 300, 400};
+    PetscInt arr[] = {100, 200, 300, 400};
     s.assign(arr, arr + 4);
     REQUIRE(s.size() == 4);
     CHECK(s[2] == 300);
@@ -117,7 +108,7 @@ TEST_CASE("small buffer storage falls back to the heap") {
     s.resize(10);  // exceeds inline capacity → heap
     REQUIRE(s.size() == 10);
     CHECK(s.capacity() >= 10);
-    for (std::size_t i = 0; i < 10; ++i) s[i] = static_cast<dof::index_t>(i);
+    for (std::size_t i = 0; i < 10; ++i) s[i] = static_cast<PetscInt>(i);
     CHECK(s[9] == 9);
 }
 
@@ -138,7 +129,7 @@ TEST_CASE("small buffer storage copies inline data") {
 TEST_CASE("small buffer storage deep-copies heap data") {
     dof::SmallDoFs<2> a;
     a.resize(5);  // heap path
-    for (std::size_t i = 0; i < 5; ++i) a[i] = static_cast<dof::index_t>(i * 10);
+    for (std::size_t i = 0; i < 5; ++i) a[i] = static_cast<PetscInt>(i * 10);
 
     dof::SmallDoFs<2> b = a;
     REQUIRE(b.size() == 5);
@@ -162,7 +153,7 @@ TEST_CASE("small buffer storage moves inline data") {
 TEST_CASE("small buffer storage moves heap data") {
     dof::SmallDoFs<2> a;
     a.resize(8);
-    for (std::size_t i = 0; i < 8; ++i) a[i] = static_cast<dof::index_t>(i);
+    for (std::size_t i = 0; i < 8; ++i) a[i] = static_cast<PetscInt>(i);
 
     dof::SmallDoFs<2> b = std::move(a);
     REQUIRE(b.size() == 8);
@@ -183,9 +174,9 @@ TEST_CASE("small buffer storage copy assignment") {
 TEST_CASE("small buffer storage iterates its elements") {
     dof::SmallDoFs<6> s;
     s.resize(4);
-    for (std::size_t i = 0; i < 4; ++i) s[i] = static_cast<dof::index_t>(i + 1);
+    for (std::size_t i = 0; i < 4; ++i) s[i] = static_cast<PetscInt>(i + 1);
 
-    dof::index_t sum = 0;
+    PetscInt sum = 0;
     for (auto v : s) sum += v;
     CHECK(sum == 10);  // 1+2+3+4
 }
@@ -198,7 +189,6 @@ TEST_CASE("storage policies satisfy the DoF storage concept") {
     static_assert(dof::DoFStorageLike<dof::DynamicDoFStorage>);
     static_assert(dof::DoFStorageLike<dof::SmallDoFs<2>>);
     static_assert(dof::DoFStorageLike<dof::SmallDoFs<6>>);
-    static_assert(dof::DoFStorageLike<dof::DefaultDoFStorage>);
 }
 
 // ─── Node<Dim, Storage> ──────────────────────────────────────────────────────
@@ -243,33 +233,6 @@ TEST_CASE("node sets dof indices from a range") {
     CHECK(n.dof_index()[2] == 12);
 }
 
-TEST_CASE("node fix_dof is idempotent and release_dof restores the index") {
-    Node<2> n{0, 0.0, 0.0};
-    n.set_num_dof(2);
-    n.set_dof_index(0, 0);  // edge case: index 0
-    n.set_dof_index(1, 5);
-
-    n.fix_dof(0);
-    CHECK(n.is_dof_fixed(0));
-    CHECK(n.dof_index()[0] < 0);
-
-    // Idempotent: fixing again doesn't change value
-    auto val_after_first_fix = n.dof_index()[0];
-    n.fix_dof(0);
-    CHECK(n.dof_index()[0] == val_after_first_fix);
-
-    // Release
-    n.release_dof(0);
-    CHECK(!n.is_dof_fixed(0));
-    CHECK(n.dof_index()[0] == 0);
-
-    // Fix index 5
-    n.fix_dof(1);
-    CHECK(n.dof_index()[1] == -(5 + 1));  // -(v+1) encoding
-    n.release_dof(1);
-    CHECK(n.dof_index()[1] == 5);
-}
-
 TEST_CASE("node sieve id") {
     Node<3> n{0, 0.0, 0.0, 0.0};
     CHECK(!n.sieve_id.has_value());
@@ -277,12 +240,6 @@ TEST_CASE("node sieve id") {
     n.set_sieve_id(42);
     REQUIRE(n.sieve_id.has_value());
     CHECK(n.sieve_id.value() == 42);
-}
-
-TEST_CASE("node set_dof_interface is a no-op") {
-    Node<3> n{0, 0.0, 0.0, 0.0};
-    n.set_dof_interface();
-    CHECK(n.num_dof() == 0);
 }
 
 TEST_CASE("node with inline storage") {
@@ -302,14 +259,7 @@ TEST_CASE("node with dynamic storage") {
     CHECK(n.dof_index()[99] == 999);
 }
 
-TEST_CASE("node types satisfy the node and point concepts") {
-    static_assert(NodeT<Node<3>>);
-    static_assert(NodeT<Node<2>>);
-    static_assert(NodeT<Node<1>>);
-    static_assert(NodeT<Node<3, dof::InlineDoFs<6>>>);
-    static_assert(NodeT<Node<3, dof::DynamicDoFStorage>>);
-    static_assert(NodeT<Node<3, dof::SmallDoFs<3>>>);
-
+TEST_CASE("node types satisfy the point concept") {
     static_assert(geometry::PointT<Node<3>>);
 }
 
@@ -331,19 +281,6 @@ TEST_CASE("node array constructor") {
     Node<3> n{7, coords};
     CHECK(n.id() == 7);
     CHECK(n.coord() == coords);
-}
-
-TEST_CASE("node dof_data aliases the dof span") {
-    Node<3> n{0, 0.0, 0.0, 0.0};
-    n.set_num_dof(3);
-    n.set_dof_index(0, 21);
-    n.set_dof_index(1, 22);
-    n.set_dof_index(2, 23);
-
-    const auto sp = n.dof_index();
-    CHECK(n.dof_data() == sp.data());
-    CHECK(n.dof_data()[0] == 21);
-    CHECK(n.dof_data()[2] == 23);
 }
 
 TEST_CASE("node copies have value semantics") {

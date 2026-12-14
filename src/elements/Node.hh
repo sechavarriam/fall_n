@@ -33,7 +33,7 @@
 #include "../geometry/Point.hh"
 
 
-template<std::size_t Dim, dof::DoFStorageLike Storage = dof::DefaultDoFStorage>
+template<std::size_t Dim, dof::DoFStorageLike Storage = dof::SmallDoFs<>>
 class Node : public geometry::Point<Dim> {
 
     std::size_t id_{};
@@ -61,49 +61,26 @@ public:
     void set_num_dof(std::size_t n) noexcept { dof_indices_.resize(n); }
 
     // Single index assignment
-    void set_dof_index(std::size_t i, dof::index_t val) noexcept {
+    void set_dof_index(std::size_t i, PetscInt val) noexcept {
         dof_indices_[i] = val;
     }
 
     // Bulk assignment from any range of integral values
     void set_dof_index(std::ranges::sized_range auto&& idxs)
-    requires std::convertible_to<std::ranges::range_value_t<decltype(idxs)>, dof::index_t> {
+    requires std::convertible_to<std::ranges::range_value_t<decltype(idxs)>, PetscInt> {
         auto n = std::ranges::size(idxs);
         dof_indices_.resize(n);
         std::size_t k = 0;
-        for (auto&& v : idxs) dof_indices_[k++] = static_cast<dof::index_t>(v);
+        for (auto&& v : idxs) dof_indices_[k++] = static_cast<PetscInt>(v);
     }
 
     // Contiguous view of DoF indices (const and mutable overloads)
-    [[nodiscard]] std::span<const dof::index_t> dof_index() const noexcept {
+    [[nodiscard]] std::span<const PetscInt> dof_index() const noexcept {
         return {dof_indices_.data(), dof_indices_.size()};
     }
-    [[nodiscard]] std::span<dof::index_t> dof_index() noexcept {
+    [[nodiscard]] std::span<PetscInt> dof_index() noexcept {
         return {dof_indices_.data(), dof_indices_.size()};
     }
-    // Direct contiguous pointer for PETSc-heavy paths that already know the size.
-    [[nodiscard]] const dof::index_t* dof_data() const noexcept { return dof_indices_.data(); }
-    [[nodiscard]] dof::index_t* dof_data() noexcept { return dof_indices_.data(); }
-
-    // Idempotent constraint: encode index v as -(v+1) so even index 0
-    // becomes negative.  PETSc ignores negative row/col indices in
-    // MatSetValues, which is the intended semantics.
-    void fix_dof(std::size_t i) noexcept {
-        auto& idx = dof_indices_[i];
-        if (idx >= 0) idx = -(idx + 1);
-    }
-
-    void release_dof(std::size_t i) noexcept {
-        auto& idx = dof_indices_[i];
-        if (idx < 0) idx = -(idx + 1);
-    }
-
-    [[nodiscard]] bool is_dof_fixed(std::size_t i) const noexcept {
-        return dof_indices_[i] < 0;
-    }
-
-    // Backward compatibility no-op (storage is always ready).
-    void set_dof_interface() noexcept {}
 
     // ── Constructors ─────────────────────────────────────────────────────
 
@@ -124,25 +101,6 @@ public:
     Node(std::size_t tag, const std::array<double, Dim>& coords)
         : geometry::Point<Dim>(coords),
           id_{tag} {}
-};
-
-
-// ── NodeT concept ────────────────────────────────────────────────────────────
-// Refines geometry::PointT.  Used by Section, NodalSection, and main.cpp.
-
-template <typename T>
-concept NodeT = geometry::PointT<T> && requires(T node) {
-    { node.id()      } -> std::convertible_to<std::size_t>;
-    { node.num_dof() } -> std::convertible_to<std::size_t>;
-    { node.set_id(std::size_t{})      } -> std::same_as<void>;
-    { node.set_num_dof(std::size_t{}) } -> std::same_as<void>;
-    { node.set_dof_index(std::size_t{}, dof::index_t{}) } -> std::same_as<void>;
-    requires std::ranges::sized_range<std::vector<dof::index_t>>;
-    { node.set_dof_index(std::vector<dof::index_t>{}) } -> std::same_as<void>;
-    { node.dof_index() };
-    { node.dof_data() } -> std::same_as<dof::index_t*>;
-    { node.fix_dof(std::size_t{}) }      -> std::same_as<void>;
-    { node.set_dof_interface() }         -> std::same_as<void>;
 };
 
 
