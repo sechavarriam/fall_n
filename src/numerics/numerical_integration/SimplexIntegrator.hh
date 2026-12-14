@@ -14,23 +14,23 @@
 namespace fall_n::gauss {
 
 template <std::size_t TopDim, std::size_t Order>
-class SimplexIntegrator
+class SimplexRule
 {
-    using Rule = decltype(detail::default_simplex_rule<TopDim, Order>());
+    using rule_type = decltype(detail::default_simplex<TopDim, Order>());
     using LocalCoordView = std::span<const double>;
 
-    static constexpr Rule rule_ = detail::default_simplex_rule<TopDim, Order>();
+    static constexpr rule_type rule_ = detail::default_simplex<TopDim, Order>();
 
 public:
-    static constexpr std::size_t num_integration_points = Rule::num_points;
+    static constexpr std::size_t num_points = rule_type::num_points;
 
-    static constexpr auto reference_integration_point(std::size_t i) noexcept {
-        const auto& p = rule_.get_point_coords(i);
+    static constexpr auto xi(std::size_t i) noexcept {
+        const auto& p = rule_.xi(i);
         return LocalCoordView{p.data(), p.size()};
     }
 
     static constexpr double weight(std::size_t i) noexcept {
-        return rule_.get_point_weight(i);
+        return rule_.weight(i);
     }
 
     constexpr decltype(auto) operator()(std::invocable<LocalCoordView> auto&& f) const noexcept {
@@ -38,17 +38,17 @@ public:
 
         if constexpr (std::is_arithmetic_v<std::decay_t<ReturnType>>) {
             double result = 0.0;
-            for (std::size_t i = 0; i < num_integration_points; ++i) {
-                const auto& pt = rule_.get_point_coords(i);
+            for (std::size_t i = 0; i < num_points; ++i) {
+                const auto& pt = rule_.xi(i);
                 const LocalCoordView xv{pt.data(), pt.size()};
-                result += rule_.get_point_weight(i) * f(xv);
+                result += rule_.weight(i) * f(xv);
             }
             return result;
         } else if constexpr (std::is_base_of_v<Eigen::MatrixBase<ReturnType>, ReturnType>) {
             const auto& pt0 = rule_.get_point_coords(0);
             const LocalCoordView xv0{pt0.data(), pt0.size()};
             auto result = (f(xv0) * rule_.get_point_weight(0)).eval();
-            for (std::size_t i = 1; i < num_integration_points; ++i) {
+            for (std::size_t i = 1; i < num_points; ++i) {
                 const auto& pt = rule_.get_point_coords(i);
                 const LocalCoordView xv{pt.data(), pt.size()};
                 result += f(xv) * rule_.get_point_weight(i);
@@ -58,7 +58,7 @@ public:
             const auto& pt0 = rule_.get_point_coords(0);
             const LocalCoordView xv0{pt0.data(), pt0.size()};
             auto result = f(xv0) * rule_.get_point_weight(0);
-            for (std::size_t i = 1; i < num_integration_points; ++i) {
+            for (std::size_t i = 1; i < num_points; ++i) {
                 const auto& pt = rule_.get_point_coords(i);
                 const LocalCoordView xv{pt.data(), pt.size()};
                 result += f(xv) * rule_.get_point_weight(i);
@@ -67,8 +67,8 @@ public:
         }
     }
 
-    constexpr SimplexIntegrator() noexcept = default;
-    constexpr ~SimplexIntegrator() noexcept = default;
+    constexpr SimplexRule() noexcept = default;
+    constexpr ~SimplexRule() noexcept = default;
 };
 
 }  // namespace fall_n::gauss

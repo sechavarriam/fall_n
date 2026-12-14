@@ -81,7 +81,7 @@ namespace fall_n::gauss::detail {
 //
 
 
-struct GaussJacobiRule {
+struct JacobiRule {
     std::vector<double> nodes;    // in [−1, 1]
     std::vector<double> weights;  // include the weight function
 };
@@ -90,8 +90,8 @@ struct GaussJacobiRule {
 /// Compute the n-point Gauss–Jacobi rule on [−1, 1] with weight
 /// (1−x)^α (1+x)^β via the Golub–Welsch algorithm.
 /// Nodes are sorted in ascending order.
-inline auto gauss_jacobi(int n, double alpha, double beta)
-    -> GaussJacobiRule
+inline auto make_jacobi(int n, double alpha, double beta)
+    -> JacobiRule
 {
     assert(n >= 1);
     assert(alpha > -1.0 && beta > -1.0);
@@ -158,7 +158,7 @@ inline auto gauss_jacobi(int n, double alpha, double beta)
 
     Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> solver(T);
 
-    GaussJacobiRule rule;
+    JacobiRule rule;
     rule.nodes.resize(n);
     rule.weights.resize(n);
 
@@ -185,7 +185,7 @@ namespace fall_n::gauss {
 inline auto gauss_jacobi_01(int n, double beta_power)
     -> std::pair<std::vector<double>, std::vector<double>>
 {
-    auto rule = detail::gauss_jacobi(n, beta_power, 0.0);  // weight (1−x)^β on [−1,1]
+    auto rule = detail::make_jacobi(n, beta_power, 0.0);  // weight (1−x)^β on [−1,1]
 
     double scale = 1.0 / std::pow(2.0, beta_power + 1.0);
 
@@ -210,7 +210,7 @@ inline auto gauss_jacobi_01(int n, double beta_power)
 //
 
 template <std::size_t Dim>
-struct ConicalProductRule {
+struct DynamicRule {
     std::vector<std::array<double, Dim>> points;
     std::vector<double>                  weights;
     std::size_t                          num_points;
@@ -218,7 +218,7 @@ struct ConicalProductRule {
 
 
 template <std::size_t Dim>
-inline auto stroud_conical_product(int n_per_dir) -> ConicalProductRule<Dim>
+inline auto make_conical(int n_per_dir) -> DynamicRule<Dim>
 {
     static_assert(Dim >= 1 && Dim <= 3,
         "Stroud conical product implemented for Dim = 1, 2, 3.");
@@ -246,7 +246,7 @@ inline auto stroud_conical_product(int n_per_dir) -> ConicalProductRule<Dim>
     std::size_t total = 1;
     for (std::size_t k = 0; k < Dim; ++k) total *= static_cast<std::size_t>(n_per_dir);
 
-    ConicalProductRule<Dim> result;
+    DynamicRule<Dim> result;
     result.num_points = total;
     result.points.resize(total);
     result.weights.resize(total);
@@ -298,7 +298,7 @@ inline auto stroud_conical_product(int n_per_dir) -> ConicalProductRule<Dim>
 //
 
 template <std::size_t TopDim, std::size_t NPerDir>
-class ConicalProductIntegrator
+class ConicalProduct
 {
     static constexpr std::size_t N = []{
         std::size_t val = 1;
@@ -306,17 +306,17 @@ class ConicalProductIntegrator
         return val;
     }();
 
-    using Point          = std::array<double, TopDim>;
-    using LocalCoordView = std::span<const double>;
+    using point_type          = std::array<double, TopDim>;
+    using xi_type = std::span<const double>;
 
     // ── Static storage, populated once at program startup ────────────
     struct RuleData {
-        std::array<Point,  N> points{};
+        std::array<point_type,  N> points{};
         std::array<double, N> weights{};
     };
 
     static inline const RuleData rule_ = []{
-        auto cpr = stroud_conical_product<TopDim>(static_cast<int>(NPerDir));
+        auto cpr = make_conical<TopDim>(static_cast<int>(NPerDir));
         RuleData r{};
         for (std::size_t i = 0; i < N; ++i) {
             r.points[i]  = cpr.points[i];
@@ -327,12 +327,12 @@ class ConicalProductIntegrator
 
 public:
 
-    static constexpr std::size_t num_integration_points = N;
+    static constexpr std::size_t num_points = N;
 
-    static auto reference_integration_point(std::size_t i) noexcept
-        -> LocalCoordView
+    static auto xi(std::size_t i) noexcept
+        -> xi_type
     {
-        return LocalCoordView{rule_.points[i].data(), TopDim};
+        return xi_type{rule_.points[i].data(), TopDim};
     }
 
     static double weight(std::size_t i) noexcept {
@@ -341,31 +341,31 @@ public:
 
     /// Pure quadrature: ∑ wᵢ · f(ξᵢ)
     /// Does NOT multiply by |J| — the element applies its own differential measure.
-    decltype(auto) operator()(std::invocable<LocalCoordView> auto&& f) const noexcept {
-        using ReturnType = std::invoke_result_t<decltype(f), LocalCoordView>;
+    decltype(auto) operator()(std::invocable<xi_type> auto&& f) const noexcept {
+        using ReturnType = std::invoke_result_t<decltype(f), xi_type>;
 
         if constexpr (std::is_arithmetic_v<std::decay_t<ReturnType>>) {
             double result = 0.0;
             for (std::size_t i = 0; i < N; ++i) {
                 result += rule_.weights[i]
-                        * f(LocalCoordView{rule_.points[i].data(), TopDim});
+                        * f(xi_type{rule_.points[i].data(), TopDim});
             }
             return result;
         }
         else {
             // Eigen matrices or other algebraic types
-            auto result = (f(LocalCoordView{rule_.points[0].data(), TopDim})
+            auto result = (f(xi_type{rule_.points[0].data(), TopDim})
                           * rule_.weights[0]).eval();
             for (std::size_t i = 1; i < N; ++i) {
-                result += f(LocalCoordView{rule_.points[i].data(), TopDim})
+                result += f(xi_type{rule_.points[i].data(), TopDim})
                         * rule_.weights[i];
             }
             return result;
         }
     }
 
-    ConicalProductIntegrator() noexcept = default;
-    ~ConicalProductIntegrator() noexcept = default;
+    ConicalProduct() noexcept = default;
+    ~ConicalProduct() noexcept = default;
 };
 
 

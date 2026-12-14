@@ -12,19 +12,19 @@
 
 namespace fall_n::math {
 
-enum class SparseSchurStatus {
-    Success,
-    InvalidArguments,
-    FactorizationFailed,
-    SolveFailed,
-    ResidualTooLarge
+enum class SchurStatus {
+    success,
+    invalid_input,
+    factor_failed,
+    solve_failed,
+    large_residual
 };
 
 template <typename SparseMatrixT = Eigen::SparseMatrix<double>>
-class SparseSchurComplementWorkspace {
+class SchurWorkspace {
 public:
-    using StorageIndex = typename SparseMatrixT::StorageIndex;
-    using SolverT = Eigen::SparseLU<SparseMatrixT>;
+    using index_type = typename SparseMatrixT::StorageIndex;
+    using solver_type = Eigen::SparseLU<SparseMatrixT>;
 
     void reset()
     {
@@ -37,12 +37,12 @@ public:
         inner_index_cache_.clear();
     }
 
-    [[nodiscard]] std::size_t symbolic_factorizations() const noexcept
+    [[nodiscard]] std::size_t num_symbolic() const noexcept
     {
         return symbolic_factorizations_;
     }
 
-    [[nodiscard]] bool pattern_reused_last_call() const noexcept
+    [[nodiscard]] bool has_reused() const noexcept
     {
         return pattern_reused_last_call_;
     }
@@ -68,7 +68,7 @@ public:
         return reuse;
     }
 
-    SolverT& solver() noexcept { return solver_; }
+    solver_type& solver() noexcept { return solver_; }
 
 private:
     [[nodiscard]] bool pattern_matches_(const SparseMatrixT& matrix) const
@@ -103,23 +103,23 @@ private:
         return true;
     }
 
-    SolverT solver_{};
+    solver_type solver_{};
     bool pattern_ready_{false};
     bool pattern_reused_last_call_{false};
     std::size_t symbolic_factorizations_{0};
     Eigen::Index rows_{-1};
     Eigen::Index cols_{-1};
-    std::vector<StorageIndex> outer_index_cache_{};
-    std::vector<StorageIndex> inner_index_cache_{};
+    std::vector<index_type> outer_index_cache_{};
+    std::vector<index_type> inner_index_cache_{};
 };
 
 template <typename SparseMatrixT = Eigen::SparseMatrix<double>>
 struct SparseSchurResult {
-    SparseSchurStatus status{SparseSchurStatus::InvalidArguments};
-    Eigen::MatrixXd condensed_times_transfer{};
+    SchurStatus status{SchurStatus::invalid_input};
+    Eigen::MatrixXd S_T{};
     double solve_residual{0.0};
     bool pattern_reused{false};
-    std::size_t symbolic_factorizations{0};
+    std::size_t num_symbolic{0};
 };
 
 template <typename SparseMatrixT = Eigen::SparseMatrix<double>>
@@ -129,7 +129,7 @@ inline auto apply_condensed_operator(
     const Eigen::Ref<const Eigen::MatrixXd>& K_fc_times_transfer,
     const Eigen::Ref<const Eigen::MatrixXd>& K_cc_times_transfer,
     double residual_tolerance = 1.0e-8,
-    SparseSchurComplementWorkspace<SparseMatrixT>* workspace = nullptr)
+    SchurWorkspace<SparseMatrixT>* workspace = nullptr)
     -> SparseSchurResult<SparseMatrixT>
 {
     SparseSchurResult<SparseMatrixT> result;
@@ -143,9 +143,9 @@ inline auto apply_condensed_operator(
         return result;
     }
 
-    result.condensed_times_transfer = K_cc_times_transfer;
+    result.S_T = K_cc_times_transfer;
     if (K_ff_input.rows() == 0) {
-        result.status = SparseSchurStatus::Success;
+        result.status = SchurStatus::success;
         return result;
     }
 
@@ -165,16 +165,16 @@ inline auto apply_condensed_operator(
         K_cf_ptr = &K_cf_storage;
     }
 
-    SparseSchurComplementWorkspace<SparseMatrixT> local_workspace;
+    SchurWorkspace<SparseMatrixT> local_workspace;
     auto& active_workspace = workspace ? *workspace : local_workspace;
 
     result.pattern_reused = active_workspace.prepare_pattern(*K_ff_ptr);
-    result.symbolic_factorizations =
-        active_workspace.symbolic_factorizations();
+    result.num_symbolic =
+        active_workspace.num_symbolic();
 
     active_workspace.solver().factorize(*K_ff_ptr);
     if (active_workspace.solver().info() != Eigen::Success) {
-        result.status = SparseSchurStatus::FactorizationFailed;
+        result.status = SchurStatus::factor_failed;
         return result;
     }
 
@@ -183,7 +183,7 @@ inline auto apply_condensed_operator(
     if (active_workspace.solver().info() != Eigen::Success
         || !free_response.allFinite())
     {
-        result.status = SparseSchurStatus::SolveFailed;
+        result.status = SchurStatus::solve_failed;
         return result;
     }
 
@@ -193,17 +193,17 @@ inline auto apply_condensed_operator(
     if (!std::isfinite(result.solve_residual)
         || result.solve_residual > residual_tolerance)
     {
-        result.status = SparseSchurStatus::ResidualTooLarge;
+        result.status = SchurStatus::large_residual;
         return result;
     }
 
-    result.condensed_times_transfer.noalias() -= (*K_cf_ptr) * free_response;
-    if (!result.condensed_times_transfer.allFinite()) {
-        result.status = SparseSchurStatus::SolveFailed;
+    result.S_T.noalias() -= (*K_cf_ptr) * free_response;
+    if (!result.S_T.allFinite()) {
+        result.status = SchurStatus::solve_failed;
         return result;
     }
 
-    result.status = SparseSchurStatus::Success;
+    result.status = SchurStatus::success;
     return result;
 }
 

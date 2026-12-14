@@ -333,7 +333,7 @@ class LagrangianCell {
   using Array = std::array<double, dim>;
   
   template<std::size_t... num_nodes_in_each_direction>
-  using Basis = fall_n::geom::LagrangeBasis_ND<num_nodes_in_each_direction...>;
+  using Basis = fall_n::geom::LagrangeBasis<num_nodes_in_each_direction...>;
 
 public:  
   static constexpr std::array<Point, num_nodes_> reference_nodes{cell_nodes<n...>()};

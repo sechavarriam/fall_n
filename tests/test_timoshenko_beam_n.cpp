@@ -35,7 +35,7 @@ namespace {
 struct BeamN2Fixture {
     Node<3> n0, n1;
     LagrangeElement3D<2> element;
-    fall_n::gauss::GaussLegendreCellIntegrator<1> integrator; // N-1 = 1 GP
+    fall_n::gauss::Legendre<1> integrator; // N-1 = 1 GP
     ElementGeometry<3> geom;
 
     TimoshenkoBeamMaterial3D mat_instance{200.0, 80.0, 0.01, 8.33e-6, 8.33e-6, 1.41e-5, 5.0/6.0, 5.0/6.0};
@@ -60,7 +60,7 @@ struct BeamN2Fixture {
 struct RefBeam3DFixture {
     Node<3> n0, n1;
     LagrangeElement3D<2> element;
-    fall_n::gauss::GaussLegendreCellIntegrator<1> integrator; // 1 GP (same as TimoshenkoBeamN<2>)
+    fall_n::gauss::Legendre<1> integrator; // 1 GP (same as TimoshenkoBeamN<2>)
     ElementGeometry<3> geom;
 
     TimoshenkoBeamMaterial3D mat_instance{200.0, 80.0, 0.01, 8.33e-6, 8.33e-6, 1.41e-5, 5.0/6.0, 5.0/6.0};
@@ -85,7 +85,7 @@ struct RefBeam3DFixture {
 struct BeamN3Fixture {
     Node<3> n0, n1, n2;
     LagrangeElement3D<3> element;
-    fall_n::gauss::GaussLegendreCellIntegrator<2> integrator; // N-1 = 2 GPs
+    fall_n::gauss::Legendre<2> integrator; // N-1 = 2 GPs
     ElementGeometry<3> geom;
 
     TimoshenkoBeamMaterial3D mat_instance{200.0, 80.0, 0.01, 8.33e-6, 8.33e-6, 1.41e-5, 5.0/6.0, 5.0/6.0};
@@ -124,7 +124,7 @@ struct BeamN3Fixture {
 struct BeamN4Fixture {
     Node<3> n0, n1, n2, n3;
     LagrangeElement3D<4> element;
-    fall_n::gauss::GaussLegendreCellIntegrator<3> integrator; // N-1 = 3 GPs
+    fall_n::gauss::Legendre<3> integrator; // N-1 = 3 GPs
     ElementGeometry<3> geom;
 
     TimoshenkoBeamMaterial3D mat_instance{200.0, 80.0, 0.01, 8.33e-6, 8.33e-6, 1.41e-5, 5.0/6.0, 5.0/6.0};
@@ -386,17 +386,17 @@ TEST_CASE("N=3 shear basis") {
     const auto& basis = beam.shear_interpolation_basis();
 
     // N-1 = 2 Gauss points → 2-point (linear) shear basis
-    REQUIRE(basis.size() == 2);
+    REQUIRE(basis.num_nodes() == 2);
 
     // Gauss-Legendre 2-point nodes: ±1/√3
     const double gp = 1.0 / std::sqrt(3.0);
-    CHECK_WITHIN(basis.x(0), -gp, 1e-14);
-    CHECK_WITHIN(basis.x(1),  gp, 1e-14);
+    CHECK_WITHIN(basis.node(0), -gp, 1e-14);
+    CHECK_WITHIN(basis.node(1),  gp, 1e-14);
 
     // Partition of unity: the basis functions sum to 1 at any point.
     for (double xi : {-1.0, -0.5, 0.0, 0.5, 1.0}) {
         double sum = 0.0;
-        for (std::size_t i = 0; i < basis.size(); ++i)
+        for (std::size_t i = 0; i < basis.num_nodes(); ++i)
             sum += basis[i](xi);
         CHECK_WITHIN(sum, 1.0, 1e-14);
     }
@@ -440,7 +440,7 @@ TEST_CASE("N=2 element rejects a quadrature with the wrong point count") {
             std::array<Node<3>*, 2>{&n0, &n1}
         }
     };
-    fall_n::gauss::GaussLegendreCellIntegrator<2> integrator;
+    fall_n::gauss::Legendre<2> integrator;
     ElementGeometry<3> geom{element, integrator};
 
     TimoshenkoBeamMaterial3D mat_instance{

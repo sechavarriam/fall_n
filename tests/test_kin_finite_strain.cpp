@@ -246,7 +246,7 @@ void build_hex(Domain<3>& D, const Corners& x) {
         D.add_node(a, x[a][0], x[a][1], x[a][2]);
     }
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    D.make_element<LagrangeElement3D<2, 2, 2>>(fall_n::gauss::GaussLegendreCellIntegrator<2, 2, 2>{}, 0,
+    D.make_element<LagrangeElement3D<2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{}, 0,
                                                conn.data());
     D.assemble_sieve();
 }
@@ -474,7 +474,7 @@ void build_block(Domain<3>& D) {
                     conn[static_cast<std::size_t>(a)] = static_cast<PetscInt>(
                         (i + (a & 1)) + 3 * (j + ((a >> 1) & 1)) + 9 * (k + ((a >> 2) & 1)));
                 }
-                D.make_element<LagrangeElement3D<2, 2, 2>>(fall_n::gauss::GaussLegendreCellIntegrator<2, 2, 2>{},
+                D.make_element<LagrangeElement3D<2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{},
                                                            tag++, conn.data());
             }
         }

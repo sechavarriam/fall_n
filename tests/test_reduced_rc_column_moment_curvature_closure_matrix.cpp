@@ -131,8 +131,8 @@ bool reduced_rc_column_moment_curvature_closure_matrix_writes_csv_contract()
     auto spec = make_matrix_spec();
     spec.beam_nodes_filter = {2, 4};
     spec.quadrature_filter = {
-        fall_n::gauss::BeamAxisQuadratureFamily::GaussLegendre,
-        fall_n::gauss::BeamAxisQuadratureFamily::GaussLobatto};
+        fall_n::gauss::Family::legendre,
+        fall_n::gauss::Family::lobatto};
 
     const auto out_dir = std::filesystem::path{
         "data/output/cyclic_validation/reboot_moment_curvature_closure_matrix_csv"};

@@ -153,7 +153,7 @@ class BasicNonlinearSubModelEvolver {
     using LocalHomogenizer =
         BoundaryReactionHomogenizer<MixedModel, MultiscaleSubModel>;
     using CondensationWorkspace =
-        math::SparseSchurComplementWorkspace<Eigen::SparseMatrix<double>>;
+        math::SchurWorkspace<Eigen::SparseMatrix<double>>;
     using ModelCheckpointT = typename MixedModel::checkpoint_type;
 
     //  Sub-model reference 

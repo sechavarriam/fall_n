@@ -32,7 +32,7 @@ std::array<PetscInt, NumNodes> consecutive_ids() {
 struct Hex20Fixture {
     static constexpr std::size_t dim = 3;
     using ElementT = SerendipityElement<3, 3, 2>;
-    using IntegratorT = fall_n::gauss::GaussLegendreCellIntegrator<3, 3, 3>;
+    using IntegratorT = fall_n::gauss::Legendre<3, 3, 3>;
 
     std::array<Node<dim>, ElementT::num_nodes> nodes;
     std::array<PetscInt, ElementT::num_nodes> ids;
@@ -83,7 +83,7 @@ struct Hex20Fixture {
 struct Tet10Fixture {
     static constexpr std::size_t dim = 3;
     using ElementT = SimplexElement<3, 3, 2>;
-    using IntegratorT = fall_n::gauss::SimplexIntegrator<3, 2>;
+    using IntegratorT = fall_n::gauss::SimplexRule<3, 2>;
 
     std::array<Node<dim>, 10> nodes;
     std::array<PetscInt, 10> ids;
@@ -124,7 +124,7 @@ struct Tet10Fixture {
 struct Hex27Fixture {
     static constexpr std::size_t dim = 3;
     using ElementT = LagrangeElement<3, 3, 3, 3>;
-    using IntegratorT = fall_n::gauss::GaussLegendreCellIntegrator<3, 3, 3>;
+    using IntegratorT = fall_n::gauss::Legendre<3, 3, 3>;
 
     std::array<Node<dim>, ElementT::num_nodes> nodes;
     std::array<PetscInt, ElementT::num_nodes> ids;
@@ -424,7 +424,7 @@ TEST_CASE("repeated integration over the serendipity family accumulates exact vo
     std::array<Node<3>, 10> tet_nodes = tet_ser.nodes;
     auto tet_ids = consecutive_ids<10>();
     SimplexElement<3, 3, 2> tet_lagrange(std::size_t{0}, std::span<PetscInt>(tet_ids));
-    fall_n::gauss::SimplexIntegrator<3, 2> tet_integrator;
+    fall_n::gauss::SimplexRule<3, 2> tet_integrator;
     ElementGeometry<3> tet_geom(tet_lagrange, tet_integrator);
     for (std::size_t i = 0; i < tet_nodes.size(); ++i) {
         tet_geom.bind_node(i, &tet_nodes[i]);

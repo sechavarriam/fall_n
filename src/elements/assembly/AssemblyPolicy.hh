@@ -123,7 +123,7 @@ struct CondensedAssembly {
     {
         assert(cache_.has_value() &&
                "CondensedAssembly::recover_internal called before prepare()");
-        auto u_int = fall_n::math::recover_internal(*cache_, u_ext);
+        auto u_int = fall_n::math::recover(*cache_, u_ext);
         cache_.reset();   // consumed — force re-preparation next iteration
         return u_int;
     }

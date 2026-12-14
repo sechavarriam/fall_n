@@ -21,29 +21,29 @@
 namespace fall_n::math {
 
   template <std::size_t nPoints>
-  class LagrangeBasis_1D{  // constexpr funtor
+  class LagrangeBasis1D{  // constexpr funtor
   
     
   std::array<double, nPoints> xPoints{};
 
   public:
 
-    constexpr std::size_t size() const noexcept { return nPoints; };
-    constexpr double x(std::size_t i) const noexcept { return xPoints[i]; };
-    constexpr const std::array<double, nPoints>& points() const noexcept { return xPoints; };
+    constexpr std::size_t num_nodes() const noexcept { return nPoints; };
+    constexpr double node(std::size_t i) const noexcept { return xPoints[i]; };
+    constexpr const std::array<double, nPoints>& nodes() const noexcept { return xPoints; };
 
     constexpr auto operator[](std::size_t i) const noexcept{
-      return [this, i](const double&  x){   
+      return [this, i](const double&  node){   
         double L_i = 1.0;
         for (std::size_t j = 0; j < nPoints; ++j){
-          if (j != i) L_i *= (x - xPoints[j]) / (xPoints[i] - xPoints[j]);
+          if (j != i) L_i *= (node - xPoints[j]) / (xPoints[i] - xPoints[j]);
         }
         return L_i;
       };
     };
 
     constexpr auto derivative(std::size_t i) const noexcept{
-      return [this, i](const double &x) -> double
+      return [this, i](const double &node) -> double
       {
         std::size_t j,k;
         
@@ -57,7 +57,7 @@ namespace fall_n::math {
               if (k != i){
                 den *= (xPoints[i] - xPoints[k]);
                 if (k != j){
-                  num *= (x - xPoints[k]);
+                  num *= (node - xPoints[k]);
                 }
               }
             }
@@ -71,9 +71,9 @@ namespace fall_n::math {
       };
     };
 
-    constexpr LagrangeBasis_1D(const std::array<double, nPoints> &xCoordinates) noexcept : xPoints{xCoordinates} {};
-    constexpr LagrangeBasis_1D() noexcept = default;
-    constexpr ~LagrangeBasis_1D() = default;
+    constexpr LagrangeBasis1D(const std::array<double, nPoints> &xCoordinates) noexcept : xPoints{xCoordinates} {};
+    constexpr LagrangeBasis1D() noexcept = default;
+    constexpr ~LagrangeBasis1D() = default;
   };
 
 }  // namespace fall_n::math
@@ -85,7 +85,7 @@ namespace interpolation {
   {
 
     using Array = std::array<double, nPoints>;
-    using Basis = fall_n::math::LagrangeBasis_1D<nPoints>;
+    using Basis = fall_n::math::LagrangeBasis1D<nPoints>;
 
     Basis L      {}; 
     Array fValues{};
@@ -127,7 +127,7 @@ namespace interpolation {
 namespace fall_n::geom {
 
   template <std::size_t... Ni> 
-  class LagrangeBasis_ND{
+  class LagrangeBasis{
 
     template <std::size_t... Ns> // Helper para especialización parcial
     struct first;
@@ -138,37 +138,37 @@ namespace fall_n::geom {
     static constexpr auto dim = sizeof...(Ni);
 
     template <std::size_t n> using Array = std::array<double, n>;
-    template <std::size_t n> using Basis = math::LagrangeBasis_1D<n>;
+    template <std::size_t n> using Basis = math::LagrangeBasis1D<n>;
 
     using CoordinateType = std::conditional_t<dim == 1, Array<first<Ni...>::value>, std::tuple<Array<Ni>...>>;
     using BasisType      = std::conditional_t<dim == 1, Basis<first<Ni...>::value>, std::tuple<Basis<Ni>...>>;
 
   public:
 
-    CoordinateType coordinates_i{};
-    BasisType                  L{};
+    CoordinateType nodes{};
+    BasisType                  axes{};
     
     constexpr auto shape_function(std::size_t i) const noexcept {
 
       if constexpr (dim == 1){
         return [this, i](const auto &x) -> double {
-          return L[i](x[0]);
+          return axes[i](x[0]);
         };
       }
       else{
         auto md_index = fall_n::util::unflatten<Ni...>(i);
         return [this, md_index](const std::ranges::range auto &x) -> double {
           return [&]<std::size_t... I>(std::index_sequence<I...>) -> double {
-            return (std::get<I>(L)[md_index[I]](x[I]) * ...);
+            return (std::get<I>(axes)[md_index[I]](x[I]) * ...);
           }(std::make_index_sequence<dim>{});
         }; 
       }
     };
 
-    constexpr auto shape_function_derivative(std::size_t i, std::size_t j) const noexcept{ // $frac{\partial h_i}{\partial x_j}$
+    constexpr auto shape_derivative(std::size_t i, std::size_t j) const noexcept{ // $frac{\partial h_i}{\partial x_j}$
       if constexpr (dim == 1){
         return [this, i](const std::ranges::range auto &x) -> double {
-          return L.derivative(i)(x[0]);
+          return axes.derivative(i)(x[0]);
         };
       }
       else{
@@ -177,8 +177,8 @@ namespace fall_n::geom {
         return [this, md_index, j](const std::ranges::range auto &x) -> double {
           return [&]<std::size_t... I>(std::index_sequence<I...>) -> double {
             return (((I != j)
-                         ? std::invoke(std::get<I>(L)[md_index[I]], x[I])
-                         : std::invoke(std::get<I>(L).derivative(md_index[I]), x[I])) *
+                         ? std::invoke(std::get<I>(axes)[md_index[I]], x[I])
+                         : std::invoke(std::get<I>(axes).derivative(md_index[I]), x[I])) *
                     ...);
           }(std::make_index_sequence<dim>{});
         };
@@ -191,14 +191,14 @@ namespace fall_n::geom {
       
       if constexpr (dim == 1){
         for (std::size_t i = 0; i < (Ni * ...); ++i)
-          value += F[i] * L[i](X[0]);
+          value += F[i] * axes[i](X[0]);
       }
       else{
       for (std::size_t i = 0; i < (Ni * ...); ++i){
         auto md_index = fall_n::util::unflatten<Ni...>(i);
 
         value += [&]<std::size_t... I>(const auto &x, std::index_sequence<I...>) { // Templated Lambda
-          return (F[i] * (std::get<I>(L)[md_index[I]](x[I]) * ...));   // Fold expression
+          return (F[i] * (std::get<I>(axes)[md_index[I]](x[I]) * ...));   // Fold expression
         }( X , std::make_index_sequence<dim>{});
       };
       }
@@ -213,17 +213,17 @@ namespace fall_n::geom {
         auto md_index = fall_n::util::unflatten<Ni...>(i);
 
         value += [&]<std::size_t... I>(const auto &x, std::index_sequence<I...>) { // Templated Lambda
-          return (F[i] * (std::get<I>(L).derivative(md_index[I],j)(x[I]) * ...));   // Fold expression
+          return (F[i] * (std::get<I>(axes).derivative(md_index[I],j)(x[I]) * ...));   // Fold expression
                   }( X , std::make_index_sequence<dim>{});
       };
 
       return value;
     };
 
-    consteval LagrangeBasis_ND(const Array<Ni> &...xCoordinates) noexcept
-        : coordinates_i{xCoordinates...}, L{Basis<Ni>{xCoordinates}...} {};
+    consteval LagrangeBasis(const Array<Ni> &...xCoordinates) noexcept
+        : nodes{xCoordinates...}, axes{Basis<Ni>{xCoordinates}...} {};
 
-    constexpr ~LagrangeBasis_ND() = default;
+    constexpr ~LagrangeBasis() = default;
   
   };
 
@@ -241,7 +241,7 @@ namespace interpolation {
     using Array = std::array<double, n>;
 
     template <std::size_t... n>
-    using Basis = fall_n::geom::LagrangeBasis_ND<n...>;
+    using Basis = fall_n::geom::LagrangeBasis<n...>;
 
     static constexpr std::size_t dim = sizeof...(Ni);
 

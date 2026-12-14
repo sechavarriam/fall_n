@@ -280,8 +280,8 @@ struct BarPair {
         domain.add_node(2, 1.0, 0.0, 0.0);
         std::array<PetscInt, 2> left{1, 0};
         std::array<PetscInt, 2> right{0, 2};
-        domain.make_element<LagrangeElement3D<2>>(fall_n::gauss::GaussLegendreCellIntegrator<2>{}, 0, left.data());
-        domain.make_element<LagrangeElement3D<2>>(fall_n::gauss::GaussLegendreCellIntegrator<2>{}, 1, right.data());
+        domain.make_element<LagrangeElement3D<2>>(fall_n::gauss::Legendre<2>{}, 0, left.data());
+        domain.make_element<LagrangeElement3D<2>>(fall_n::gauss::Legendre<2>{}, 1, right.data());
         domain.assemble_sieve();
 
         std::vector<FEM_Element> elements;

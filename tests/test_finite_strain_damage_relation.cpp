@@ -165,16 +165,16 @@ TEST_CASE("spatial path returns the degraded Cauchy stress and tangent") {
 
     const double g = relation.damage_evolution().degradation(alpha.damage);
     const auto S0 = relation.model().second_piola_kirchhoff(kin_ul.green_lagrange_strain);
-    const auto sigma_expected = fall_n::math::push_forward(S0 * g, kin_ul.F);
+    const auto sigma_expected = fall_n::math::cauchy_stress(S0 * g, kin_ul.F);
     const auto sigma_actual = relation.compute_response(kin_ul, alpha);
     const auto sigma_expected_voigt = tensor_to_stress<3>(sigma_expected);
 
     // Evaluate into a concrete matrix: .voigt_matrix() returns a temporary,
     // so an `auto` scaled expression would dangle past this statement.
     const Eigen::Matrix<double, 6, 6> c_expected =
-        g * fall_n::math::push_forward_tangent(
+        g * fall_n::math::spatial_tangent(
                 relation.model().material_tangent(kin_ul.green_lagrange_strain),
-                kin_ul.F).voigt_matrix();
+                kin_ul.F).matrix();
     const auto c_actual = relation.tangent(kin_ul, alpha);
 
     CHECK(max_abs_diff(sigma_actual.components(),
@@ -227,7 +227,7 @@ TEST_CASE("unloading tangent reduces to the secant") {
     const double g =
         relation.damage_evolution().degradation(peak_result.algorithmic_state.damage);
     const Eigen::Matrix<double, 6, 6> C_secant =
-        g * relation.model().material_tangent(kin_unload.green_lagrange_strain).voigt_matrix();
+        g * relation.model().material_tangent(kin_unload.green_lagrange_strain).matrix();
 
     CHECK(max_abs_diff_m(unload_result.tangent, C_secant) < 1.0e-12);
     // Unloading does not reactivate damage.

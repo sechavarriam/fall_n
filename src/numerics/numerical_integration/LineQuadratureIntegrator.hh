@@ -13,13 +13,13 @@
 namespace fall_n::gauss::detail {
 
 template <typename RuleProvider, std::size_t n>
-class LineQuadratureIntegrator
+class LineRule
 {
     using LocalCoordView = std::span<const double>;
     using NaturalArray   = std::array<double, 1>;
     using PointArray     = std::array<NaturalArray, n>;
 
-    static constexpr auto nodes_   = RuleProvider::template evaluation_points<n>();
+    static constexpr auto nodes_   = RuleProvider::template points<n>();
     static constexpr auto weights_ = RuleProvider::template weights<n>();
 
     static consteval PointArray make_points() noexcept {
@@ -33,9 +33,9 @@ class LineQuadratureIntegrator
     static constexpr PointArray points_ = make_points();
 
 public:
-    static constexpr std::size_t num_integration_points = n;
+    static constexpr std::size_t num_points = n;
 
-    static constexpr auto reference_integration_point(std::size_t i) noexcept {
+    static constexpr auto xi(std::size_t i) noexcept {
         const auto& point = points_[i];
         return LocalCoordView{point.data(), point.size()};
     }
@@ -51,19 +51,19 @@ public:
             using MatrixType =
                 Eigen::Matrix<double, ReturnType::RowsAtCompileTime, ReturnType::ColsAtCompileTime>;
             return [&]<std::size_t... I>(std::index_sequence<I...>) -> MatrixType {
-                return ((f(reference_integration_point(I)).eval() * weights_[I]) + ...);
+                return ((f(xi(I)).eval() * weights_[I]) + ...);
             }(std::make_index_sequence<n>{});
         } else {
             ReturnType value{};
             for (std::size_t i = 0; i < n; ++i) {
-                value += weights_[i] * f(reference_integration_point(i));
+                value += weights_[i] * f(xi(i));
             }
             return value;
         }
     }
 
-    constexpr LineQuadratureIntegrator() noexcept = default;
-    constexpr ~LineQuadratureIntegrator() noexcept = default;
+    constexpr LineRule() noexcept = default;
+    constexpr ~LineRule() noexcept = default;
 };
 
 }  // namespace fall_n::gauss::detail

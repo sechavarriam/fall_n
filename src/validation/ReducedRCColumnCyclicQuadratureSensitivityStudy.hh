@@ -38,9 +38,9 @@ struct ReducedRCColumnCyclicQuadratureSensitivityRunSpec {
     ReducedRCColumnStructuralRunSpec structural_spec{};
     table_cyclic_validation::CyclicValidationRunConfig structural_protocol{};
     std::vector<std::size_t> beam_nodes_filter{};
-    std::vector<gauss::BeamAxisQuadratureFamily> quadrature_filter{};
-    gauss::BeamAxisQuadratureFamily reference_family{
-        gauss::BeamAxisQuadratureFamily::GaussLegendre};
+    std::vector<gauss::Family> quadrature_filter{};
+    gauss::Family reference_family{
+        gauss::Family::legendre};
 
     bool include_only_phase3_runtime_baseline{true};
     bool write_case_outputs{true};
@@ -60,8 +60,8 @@ struct ReducedRCColumnCyclicQuadratureSensitivityRunSpec {
 
 struct ReducedRCColumnCyclicQuadratureSensitivityCaseRow {
     std::size_t beam_nodes{0};
-    gauss::BeamAxisQuadratureFamily beam_axis_quadrature_family{
-        gauss::BeamAxisQuadratureFamily::GaussLegendre};
+    gauss::Family beam_axis_quadrature_family{
+        gauss::Family::legendre};
     continuum::FormulationKind formulation_kind{
         continuum::FormulationKind::small_strain};
     ReducedRCColumnContinuationKind continuation_kind{
@@ -137,8 +137,8 @@ struct ReducedRCColumnCyclicQuadratureSensitivityNodeRow {
 };
 
 struct ReducedRCColumnCyclicQuadratureSensitivityFamilyRow {
-    gauss::BeamAxisQuadratureFamily beam_axis_quadrature_family{
-        gauss::BeamAxisQuadratureFamily::GaussLegendre};
+    gauss::Family beam_axis_quadrature_family{
+        gauss::Family::legendre};
     std::size_t case_count{0};
     std::size_t completed_case_count{0};
     std::size_t representative_pass_count{0};
@@ -165,8 +165,8 @@ struct ReducedRCColumnCyclicQuadratureSensitivityFamilyRow {
 
 struct ReducedRCColumnCyclicQuadratureSensitivityReferenceRow {
     std::size_t beam_nodes{0};
-    gauss::BeamAxisQuadratureFamily reference_family{
-        gauss::BeamAxisQuadratureFamily::GaussLegendre};
+    gauss::Family reference_family{
+        gauss::Family::legendre};
     ReducedRCColumnContinuationKind continuation_kind{
         ReducedRCColumnContinuationKind::
             monolithic_incremental_displacement_control};

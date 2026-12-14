@@ -136,18 +136,18 @@ struct ConstitutiveKinematics {
 };
 
 template <std::size_t dim>
-    requires fall_n::math::ValidDim<dim>
+    requires fall_n::math::Embeddable<dim>
 [[nodiscard]] inline fall_n::math::SymmetricTensor2<dim> engineering_voigt_to_tensor(
     const Eigen::Vector<double, static_cast<int>(fall_n::math::voigt_size<dim>())>& engineering_voigt) noexcept
 {
     fall_n::math::SymmetricTensor2<dim> tensor;
-    tensor.set_from_engineering_voigt(engineering_voigt);
+    tensor.set_voigt_engineering(engineering_voigt);
     return tensor;
 }
 
 template <typename KinematicT, std::size_t dim>
     requires (KinematicMeasure<KinematicT> &&
-              fall_n::math::ValidDim<dim> &&
+              fall_n::math::Embeddable<dim> &&
               KinematicT::dim == dim)
 [[nodiscard]] inline KinematicT make_kinematic_measure(
     const ConstitutiveKinematics<dim>& kin)
@@ -203,7 +203,7 @@ template <typename KinematicT, std::size_t dim>
 }
 
 template <typename Policy, std::size_t dim>
-    requires fall_n::math::ValidDim<dim>
+    requires fall_n::math::Embeddable<dim>
 [[nodiscard]] inline ConstitutiveKinematics<dim> make_constitutive_kinematics(
     const GPKinematics<dim>& gp)
 {

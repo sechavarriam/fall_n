@@ -230,24 +230,24 @@ template <typename RowT, typename PredicateT, typename ConfigureT>
 }
 
 [[nodiscard]] constexpr bool matches_quadrature_filter(
-    const std::vector<gauss::BeamAxisQuadratureFamily>& filter,
-    gauss::BeamAxisQuadratureFamily family) noexcept
+    const std::vector<gauss::Family>& filter,
+    gauss::Family family) noexcept
 {
     return filter.empty() ||
            std::ranges::find(filter, family) != filter.end();
 }
 
 [[nodiscard]] constexpr std::string_view
-beam_axis_quadrature_family_key(gauss::BeamAxisQuadratureFamily family) noexcept
+beam_axis_quadrature_family_key(gauss::Family family) noexcept
 {
     switch (family) {
-        case gauss::BeamAxisQuadratureFamily::GaussLegendre:
+        case gauss::Family::legendre:
             return "gauss_legendre";
-        case gauss::BeamAxisQuadratureFamily::GaussLobatto:
+        case gauss::Family::lobatto:
             return "gauss_lobatto";
-        case gauss::BeamAxisQuadratureFamily::GaussRadauLeft:
+        case gauss::Family::radau_left:
             return "gauss_radau_left";
-        case gauss::BeamAxisQuadratureFamily::GaussRadauRight:
+        case gauss::Family::radau_right:
             return "gauss_radau_right";
     }
     return "unknown_quadrature";
@@ -255,7 +255,7 @@ beam_axis_quadrature_family_key(gauss::BeamAxisQuadratureFamily family) noexcept
 
 [[nodiscard]] std::string make_case_id(
     std::size_t beam_nodes,
-    gauss::BeamAxisQuadratureFamily family,
+    gauss::Family family,
     continuum::FormulationKind formulation_kind)
 {
     std::string case_id = "n";
@@ -626,7 +626,7 @@ void write_summary_csv(
 find_reference_case(
     const std::vector<CyclicQuadratureSensitivityCasePayload>& payloads,
     std::size_t beam_nodes,
-    gauss::BeamAxisQuadratureFamily reference_family)
+    gauss::Family reference_family)
 {
     const auto it = std::ranges::find_if(
         payloads,
@@ -790,7 +790,7 @@ template <typename PredicateT>
 
 template <typename PredicateT>
 [[nodiscard]] ReducedRCColumnCyclicQuadratureSensitivityFamilyRow make_family_row(
-    gauss::BeamAxisQuadratureFamily family,
+    gauss::Family family,
     const std::vector<ReducedRCColumnCyclicQuadratureSensitivityCaseRow>& rows,
     PredicateT&& predicate)
 {

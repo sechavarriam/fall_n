@@ -101,7 +101,7 @@ public:
                     switch (block.elementType){
                     case 4: // TET_4 — 4-node linear tetrahedron
                         {
-                        auto integrator = fall_n::gauss::SimplexIntegrator<3,1>{};
+                        auto integrator = fall_n::gauss::SimplexRule<3,1>{};
                         auto& elem = domain_->make_element<SimplexElement<3,3,1>, decltype(integrator)>(
                             std::move(integrator),
                             static_cast<std::size_t>(element_tag),
@@ -112,7 +112,7 @@ public:
                         }
                     case 11: // TET_10 — 10-node quadratic tetrahedron
                         {
-                        auto integrator = fall_n::gauss::ConicalProductIntegrator<3,3>{}; // 27-pt Stroud conical product (degree 5, all w>0)
+                        auto integrator = fall_n::gauss::ConicalProduct<3,3>{}; // 27-pt Stroud conical product (degree 5, all w>0)
                         // Gmsh edge midpoints: (0,1)=4, (1,2)=5, (0,2)=6, (0,3)=7, (2,3)=8, (1,3)=9
                         // fall_n edge midpoints (lexicographic): (0,1)=4, (0,2)=5, (0,3)=6, (1,2)=7, (1,3)=8, (2,3)=9
                         auto& elem = domain_->make_element<SimplexElement<3,3,2>, decltype(integrator)>(
@@ -131,7 +131,7 @@ public:
                     // B-matrix of the element.
                     case 5:
                         {
-                        auto integrator = fall_n::gauss::GaussLegendreCellIntegrator<2,2,2>{}; // 2×2×2 full integration for HEX8
+                        auto integrator = fall_n::gauss::Legendre<2,2,2>{}; // 2×2×2 full integration for HEX8
                            
                         auto& elem = domain_->make_element<LagrangeElement<3,2,2,2>, decltype(integrator)>(
                             std::move(integrator),
@@ -150,7 +150,7 @@ public:
                     // function.
                     case 12:
                         {
-                        auto integrator = fall_n::gauss::GaussLegendreCellIntegrator<3,3,3>{};
+                        auto integrator = fall_n::gauss::Legendre<3,3,3>{};
                            
                         auto& elem = domain_->make_element<LagrangeElement<3,3,3,3>, decltype(integrator)>(
                             std::move(integrator),
@@ -166,7 +166,7 @@ public:
                         }
                     case 17: // HEX_20 — 20-node quadratic serendipity hexahedron
                         {
-                        auto integrator = fall_n::gauss::GaussLegendreCellIntegrator<3,3,3>{};
+                        auto integrator = fall_n::gauss::Legendre<3,3,3>{};
 
                         auto& elem = domain_->make_element<SerendipityElement<3,3,2>, decltype(integrator)>(
                             std::move(integrator),
@@ -201,7 +201,7 @@ public:
                     switch (block.elementType) {
                     case 3: // QUA_4 — 4-node quad surface in 3D
                         {
-                        auto integrator = fall_n::gauss::GaussLegendreCellIntegrator<2,2>{};
+                        auto integrator = fall_n::gauss::Legendre<2,2>{};
                         domain_->make_boundary_element<LagrangeElement<3,2,2>, decltype(integrator)>(
                             group_name,
                             std::move(integrator),
@@ -212,7 +212,7 @@ public:
                         }
                     case 10: // QUA_9 — 9-node quad surface in 3D
                         {
-                        auto integrator = fall_n::gauss::GaussLegendreCellIntegrator<3,3>{};
+                        auto integrator = fall_n::gauss::Legendre<3,3>{};
                         domain_->make_boundary_element<LagrangeElement<3,3,3>, decltype(integrator)>(
                             group_name,
                             std::move(integrator),
@@ -223,7 +223,7 @@ public:
                         }
                     case 16: // QUA_8 — 8-node quadratic serendipity quadrilateral in 3D
                         {
-                        auto integrator = fall_n::gauss::GaussLegendreCellIntegrator<3,3>{};
+                        auto integrator = fall_n::gauss::Legendre<3,3>{};
                         domain_->make_boundary_element<SerendipityElement<3,2,2>, decltype(integrator)>(
                             group_name,
                             std::move(integrator),
@@ -234,7 +234,7 @@ public:
                         }
                     case 2: // TRI_3 — 3-node triangle surface in 3D
                         {
-                        auto integrator = fall_n::gauss::SimplexIntegrator<2,1>{};
+                        auto integrator = fall_n::gauss::SimplexRule<2,1>{};
                         domain_->make_boundary_element<SimplexElement<3,2,1>, decltype(integrator)>(
                             group_name,
                             std::move(integrator),
@@ -245,7 +245,7 @@ public:
                         }
                     case 9: // TRI_6 — 6-node triangle surface in 3D
                         {
-                        auto integrator = fall_n::gauss::SimplexIntegrator<2,2>{};
+                        auto integrator = fall_n::gauss::SimplexRule<2,2>{};
                         // Gmsh edge midpoints: (0,1)=3, (1,2)=4, (0,2)=5
                         // fall_n edge midpoints: (0,1)=3, (0,2)=4, (1,2)=5
                         domain_->make_boundary_element<SimplexElement<3,2,2>, decltype(integrator)>(

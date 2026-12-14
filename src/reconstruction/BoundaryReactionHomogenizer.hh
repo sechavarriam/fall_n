@@ -99,7 +99,7 @@ private:
     PenaltyCouplingLaw penalty_coupling_law_{};
     LocalBoundaryConditionApplicator<ModelT, SubModelT> bc_applicator_{};
     PersistentLocalStateOps<ModelT> state_ops_{};
-    math::SparseSchurComplementWorkspace<SparseMatrixT>*
+    math::SchurWorkspace<SparseMatrixT>*
         condensed_workspace_{nullptr};
 
     [[nodiscard]] static Eigen::Vector<double, 6>
@@ -567,18 +567,18 @@ private:
 
     [[nodiscard]] static CondensedTangentStatus
     condensed_status_from_sparse_schur_(
-        math::SparseSchurStatus status)
+        math::SchurStatus status)
     {
         switch (status) {
-            case math::SparseSchurStatus::Success:
+            case math::SchurStatus::success:
                 return CondensedTangentStatus::Success;
-            case math::SparseSchurStatus::FactorizationFailed:
+            case math::SchurStatus::factor_failed:
                 return CondensedTangentStatus::FactorizationFailed;
-            case math::SparseSchurStatus::SolveFailed:
+            case math::SchurStatus::solve_failed:
                 return CondensedTangentStatus::SolveFailed;
-            case math::SparseSchurStatus::ResidualTooLarge:
+            case math::SchurStatus::large_residual:
                 return CondensedTangentStatus::ResidualTooLarge;
-            case math::SparseSchurStatus::InvalidArguments:
+            case math::SchurStatus::invalid_input:
                 return CondensedTangentStatus::AssemblyFailed;
         }
         return CondensedTangentStatus::AssemblyFailed;
@@ -679,19 +679,19 @@ private:
                     1.0e-8,
                     condensed_workspace_);
             attempt.solve_residual = condensed.solve_residual;
-            if (condensed.status != math::SparseSchurStatus::Success) {
+            if (condensed.status != math::SchurStatus::success) {
                 attempt.status =
                     condensed_status_from_sparse_schur_(condensed.status);
                 return attempt;
             }
 
-            condensed_boundary = std::move(condensed.condensed_times_transfer);
+            condensed_boundary = std::move(condensed.S_T);
             attempt.solve_residual = condensed.solve_residual;
             attempt.diagnostics.emplace();
             attempt.diagnostics->condensed_pattern_reused =
                 condensed.pattern_reused;
             attempt.diagnostics->condensed_symbolic_factorizations =
-                condensed.symbolic_factorizations;
+                condensed.num_symbolic;
         }
 
         TangentDiagnostics diagnostics;
@@ -702,7 +702,7 @@ private:
                 attempt.diagnostics->condensed_symbolic_factorizations;
         } else if (condensed_workspace_) {
             diagnostics.condensed_symbolic_factorizations =
-                condensed_workspace_->symbolic_factorizations();
+                condensed_workspace_->num_symbolic();
         }
         diagnostics.scheme =
             TangentLinearizationScheme::LinearizedCondensation;
@@ -970,7 +970,7 @@ public:
         PenaltyCouplingLaw penalty_coupling_law,
         LocalBoundaryConditionApplicator<ModelT, SubModelT> bc_applicator,
         PersistentLocalStateOps<ModelT> state_ops,
-        math::SparseSchurComplementWorkspace<SparseMatrixT>*
+        math::SchurWorkspace<SparseMatrixT>*
             condensed_workspace) noexcept
         : model_{model}
         , sub_{sub}

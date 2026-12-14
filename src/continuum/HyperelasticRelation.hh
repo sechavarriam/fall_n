@@ -71,7 +71,7 @@ namespace continuum {
 /// Shear components are divided by 2: γ_ij → ε_ij = γ_ij / 2.
 /// Normal components are unchanged.
 template <std::size_t dim>
-    requires fall_n::math::ValidDim<dim>
+    requires fall_n::math::Embeddable<dim>
 fall_n::math::SymmetricTensor2<dim> strain_eng_to_tensor(
         const Strain<fall_n::math::voigt_size<dim>()>& strain) noexcept {
     constexpr std::size_t N = fall_n::math::voigt_size<dim>();
@@ -90,7 +90,7 @@ fall_n::math::SymmetricTensor2<dim> strain_eng_to_tensor(
 /// Stress uses tensor Voigt convention (no factor 2 on shears) — same
 /// as SymmetricTensor2::voigt().  A direct component copy suffices.
 template <std::size_t dim>
-    requires fall_n::math::ValidDim<dim>
+    requires fall_n::math::Embeddable<dim>
 Stress<fall_n::math::voigt_size<dim>()> tensor_to_stress(
         const fall_n::math::SymmetricTensor2<dim>& S) noexcept {
     Stress<fall_n::math::voigt_size<dim>()> stress;
@@ -147,7 +147,7 @@ public:
     [[nodiscard]] TangentT
     tangent(const KinematicT& strain) const {
         auto E = strain_eng_to_tensor<dim>(strain);
-        return model_.material_tangent(E).voigt_matrix();
+        return model_.material_tangent(E).matrix();
     }
 
     /// Direct continuum carrier overload for finite-strain continuum elements.
@@ -162,7 +162,7 @@ public:
         if (kin.conjugate_stress_measure == StressMeasureKind::second_piola_kirchhoff) {
             return tensor_to_stress<dim>(S);
         }
-        auto sigma = fall_n::math::push_forward(S, kin.F);
+        auto sigma = fall_n::math::cauchy_stress(S, kin.F);
         return tensor_to_stress<dim>(sigma);
     }
 
@@ -171,9 +171,9 @@ public:
     tangent(const ConstitutiveKinematics<dim>& kin) const {
         auto C = model_.material_tangent(kin.green_lagrange_strain);
         if (kin.conjugate_stress_measure == StressMeasureKind::second_piola_kirchhoff) {
-            return C.voigt_matrix();
+            return C.matrix();
         }
-        return fall_n::math::push_forward_tangent(C, kin.F).voigt_matrix();
+        return fall_n::math::spatial_tangent(C, kin.F).matrix();
     }
 
     // ── ElasticConstitutiveRelation interface (Level 2a) ─────────────────────
@@ -184,7 +184,7 @@ public:
     [[nodiscard]] TangentT tangent() const
         requires (Model::constant_tangent)
     {
-        return model_.material_tangent().voigt_matrix();
+        return model_.material_tangent().matrix();
     }
 
     // ── Energy evaluation ────────────────────────────────────────────────────

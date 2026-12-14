@@ -64,8 +64,8 @@ make_pilot_cyclic_node_refinement_spec()
     auto spec = make_full_cyclic_node_refinement_spec();
     spec.beam_nodes_filter = {2, 4, 10};
     spec.quadrature_filter = {
-        fall_n::gauss::BeamAxisQuadratureFamily::GaussLegendre,
-        fall_n::gauss::BeamAxisQuadratureFamily::GaussLobatto,
+        fall_n::gauss::Family::legendre,
+        fall_n::gauss::Family::lobatto,
     };
     return spec;
 }

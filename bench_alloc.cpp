@@ -118,7 +118,7 @@ int main(int argc, char** argv)
 
     constexpr std::size_t DIM = 3;
     using ElementT = LagrangeElement<3, 3, 3, 3>;
-    using IntegratorT = gauss::GaussLegendreCellIntegrator<3, 3, 3>;
+    using IntegratorT = gauss::Legendre<3, 3, 3>;
 
     constexpr double h = 60.0;  // mm — the local models work in mm/MPa
     std::vector<Node<DIM>> nodes;

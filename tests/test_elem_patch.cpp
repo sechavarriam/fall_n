@@ -247,7 +247,7 @@ MeshNodes build_hex_mesh(Domain<3>& D, const VertexGrid& g, int p, const RefNode
 template <std::size_t Order>
 MeshNodes build_tet_mesh(Domain<3>& D, const VertexGrid& g) {
     using ElementT    = SimplexElement<3, 3, Order>;
-    using IntegratorT = fall_n::gauss::SimplexIntegrator<3, Order>;
+    using IntegratorT = fall_n::gauss::SimplexRule<3, Order>;
     using Index3      = std::array<int, 3>;
     constexpr std::size_t nn = ElementT::num_nodes;
     constexpr auto ref = geometry::simplex::SimplexCell<3, Order>::reference_nodes;
@@ -444,7 +444,7 @@ void run_truss_patch(const std::vector<double>& s) {
             conn[a] = static_cast<PetscInt>(e * (NN - 1) + a);
         }
         D.template make_element<LagrangeElement3D<NN>>(
-            fall_n::gauss::GaussLegendreCellIntegrator<NN>{}, e, conn.data());
+            fall_n::gauss::Legendre<NN>{}, e, conn.data());
     }
     D.assemble_sieve();
 
@@ -727,7 +727,7 @@ PlateNodes build_plate_mesh(Domain<3>& D, const Plate& plate) {
                 conn[a] = static_cast<PetscInt>((q * cj + oj) * m + (q * ci + oi));
             }
             D.template make_element<LagrangeElement3D<P + 1, P + 1>>(
-                fall_n::gauss::GaussLegendreCellIntegrator<P + 1, P + 1>{}, tag++, conn.data());
+                fall_n::gauss::Legendre<P + 1, P + 1>{}, tag++, conn.data());
         }
     }
     D.assemble_sieve();
@@ -899,7 +899,7 @@ void run_shell_patch(const Plate& plate, const ShellField& field) {
 TEST_CASE("Hex8 elements reproduce a linear field on a distorted mesh") {
     Domain<3> D;
     const MeshNodes mesh =
-        build_hex_mesh<LagrangeElement3D<2, 2, 2>, fall_n::gauss::GaussLegendreCellIntegrator<2, 2, 2>>(
+        build_hex_mesh<LagrangeElement3D<2, 2, 2>, fall_n::gauss::Legendre<2, 2, 2>>(
             D, VertexGrid{.n = 3, .amplitude = 0.12}, 1, geometry::cell::cell_nodes<2, 2, 2>());
     run_continuum_patch(D, mesh);
 }
@@ -907,7 +907,7 @@ TEST_CASE("Hex8 elements reproduce a linear field on a distorted mesh") {
 TEST_CASE("Hex20 elements reproduce a linear field on a distorted mesh") {
     Domain<3> D;
     const MeshNodes mesh =
-        build_hex_mesh<SerendipityElement<3, 3, 2>, fall_n::gauss::GaussLegendreCellIntegrator<3, 3, 3>>(
+        build_hex_mesh<SerendipityElement<3, 3, 2>, fall_n::gauss::Legendre<3, 3, 3>>(
             D, VertexGrid{.n = 2, .amplitude = 0.15}, 2,
             geometry::cell::SerendipityCell<3, 2>::reference_nodes);
     run_continuum_patch(D, mesh);
@@ -916,7 +916,7 @@ TEST_CASE("Hex20 elements reproduce a linear field on a distorted mesh") {
 TEST_CASE("Hex27 elements reproduce a linear field on a distorted mesh") {
     Domain<3> D;
     const MeshNodes mesh =
-        build_hex_mesh<LagrangeElement3D<3, 3, 3>, fall_n::gauss::GaussLegendreCellIntegrator<3, 3, 3>>(
+        build_hex_mesh<LagrangeElement3D<3, 3, 3>, fall_n::gauss::Legendre<3, 3, 3>>(
             D, VertexGrid{.n = 2, .amplitude = 0.15}, 2, geometry::cell::cell_nodes<3, 3, 3>());
     run_continuum_patch(D, mesh);
 }
@@ -978,7 +978,7 @@ TEST_CASE("three-node trusses with off-centre middle nodes reproduce a linear fi
 TEST_CASE("two-node beam with one section point reproduces rigid motion, stretching, bending "
           "and twist") {
     run_beam_patch<BeamElement<TimoshenkoBeam3D, 3, beam::SmallRotation>, beam::SmallRotation, 2,
-                   fall_n::gauss::GaussLegendreCellIntegrator<1>>(general_beam_field());
+                   fall_n::gauss::Legendre<1>>(general_beam_field());
 }
 
 TEST_CASE("two-node beam with two section points reproduces rigid motion, stretching and "
@@ -986,22 +986,22 @@ TEST_CASE("two-node beam with two section points reproduces rigid motion, stretc
     // Two points integrate the shear of a bending field away from the midpoint, where it
     // is not zero; bending is left to the one-point rule above.
     run_beam_patch<BeamElement<TimoshenkoBeam3D, 3, beam::SmallRotation>, beam::SmallRotation, 2,
-                   fall_n::gauss::GaussLegendreCellIntegrator<2>>(twist_beam_field());
+                   fall_n::gauss::Legendre<2>>(twist_beam_field());
 }
 
 TEST_CASE("two-node TimoshenkoBeamN reproduces rigid motion, stretching, bending and twist") {
     run_beam_patch<TimoshenkoBeamN<2>, continuum::SmallStrain, 2,
-                   fall_n::gauss::GaussLegendreCellIntegrator<1>>(general_beam_field());
+                   fall_n::gauss::Legendre<1>>(general_beam_field());
 }
 
 TEST_CASE("three-node TimoshenkoBeamN reproduces rigid motion, stretching, bending and twist") {
     run_beam_patch<TimoshenkoBeamN<3>, continuum::SmallStrain, 3,
-                   fall_n::gauss::GaussLegendreCellIntegrator<2>>(general_beam_field());
+                   fall_n::gauss::Legendre<2>>(general_beam_field());
 }
 
 TEST_CASE("four-node TimoshenkoBeamN reproduces rigid motion, stretching, bending and twist") {
     run_beam_patch<TimoshenkoBeamN<4>, continuum::SmallStrain, 4,
-                   fall_n::gauss::GaussLegendreCellIntegrator<3>>(general_beam_field());
+                   fall_n::gauss::Legendre<3>>(general_beam_field());
 }
 
 // =============================================================================

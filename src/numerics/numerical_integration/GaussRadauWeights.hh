@@ -56,9 +56,9 @@ static consteval std::array<double, n> radau_left_weights() {
     }
 }
 
-template<std::size_t n, Endpoint endpoint = Endpoint::Left> requires (n > 0)
+template<std::size_t n, Endpoint endpoint = Endpoint::left> requires (n > 0)
 static consteval std::array<double, n> radau_weights() {
-    if constexpr (endpoint == Endpoint::Left) {
+    if constexpr (endpoint == Endpoint::left) {
         return radau_left_weights<n>();
     } else {
         auto left = radau_left_weights<n>();

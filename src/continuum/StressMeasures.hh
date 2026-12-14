@@ -41,7 +41,7 @@ namespace fall_n::math {
 
 /// Kirchhoff from 2nd PK:  τ = F · S · Fᵀ  (= J σ)
 template <std::size_t dim>
-SymmetricTensor2<dim> kirchhoff_from_2pk(const SymmetricTensor2<dim>& S,
+SymmetricTensor2<dim> kirchhoff_stress(const SymmetricTensor2<dim>& S,
                                           const Tensor2<dim>& F) {
     const Eigen::Matrix<double, dim, dim> result =
         F.matrix() * S.matrix() * F.matrix().transpose();
@@ -62,7 +62,7 @@ SymmetricTensor2<dim> kirchhoff_from_2pk(const SymmetricTensor2<dim>& S,
 /// For anisotropic materials the Mandel stress is generally non-symmetric,
 /// and one would need to return Tensor2 instead. The caller must be aware.
 template <std::size_t dim>
-SymmetricTensor2<dim> mandel(const SymmetricTensor2<dim>& S,
+SymmetricTensor2<dim> mandel_stress(const SymmetricTensor2<dim>& S,
                               const SymmetricTensor2<dim>& C) {
     // Tₘ = C·S  (matrix product of two symmetric tensors — generally non-sym)
     // For isotropic: they commute → Tₘ is symmetric
@@ -81,7 +81,7 @@ double von_mises(const SymmetricTensor2<dim>& sigma) {
 
 /// Mean (hydrostatic) stress:  p = (1/3) tr(σ)
 template <std::size_t dim>
-double hydrostatic(const SymmetricTensor2<dim>& sigma) {
+double mean_stress(const SymmetricTensor2<dim>& sigma) {
     return sigma.trace() / static_cast<double>(dim);
 }
 
@@ -90,7 +90,7 @@ template <std::size_t dim>
 double triaxiality(const SymmetricTensor2<dim>& sigma) {
     double seq = von_mises(sigma);
     if (seq < 1e-30) return 0.0;
-    return hydrostatic(sigma) / seq;
+    return mean_stress(sigma) / seq;
 }
 
 }  // namespace fall_n::math

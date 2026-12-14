@@ -45,21 +45,21 @@ namespace fall_n::math {
 // =============================================================================
 
 template <std::size_t dim>
-    requires ValidDim<dim>
+    requires Embeddable<dim>
 class Tensor4 {
 public:
     // ── Types and constants ──────────────────────────────────────────────────
 
     static constexpr std::size_t dimension = dim;
-    static constexpr std::size_t N         = voigt_size<dim>();
+    static constexpr std::size_t num_components         = voigt_size<dim>();
 
-    using MatrixT       = Eigen::Matrix<double, N, N>;
-    using VoigtVectorT  = Eigen::Matrix<double, N, 1>;
+    using matrix_type       = Eigen::Matrix<double, num_components, num_components>;
+    using voigt_type  = Eigen::Matrix<double, num_components, 1>;
 
     // ── Construction ─────────────────────────────────────────────────────────
 
     /// Default: zero tensor.
-    constexpr Tensor4() noexcept : data_{MatrixT::Zero()} {}
+    constexpr Tensor4() noexcept : data_{matrix_type::Zero()} {}
 
     /// From a Voigt matrix.
     template <typename Derived>
@@ -102,14 +102,14 @@ public:
             }
 
         // Shear block
-        for (std::size_t k = dim; k < N; ++k)
+        for (std::size_t k = dim; k < num_components; ++k)
             C.data_(k, k) = mu;
 
         return C;
     }
 
     /// Build from Young's modulus E and Poisson's ratio ν.
-    static constexpr Tensor4 isotropic_E_nu(double E, double nu) noexcept {
+    static constexpr Tensor4 isotropic(double E, double nu) noexcept {
         double lambda = E * nu / ((1.0 + nu) * (1.0 - 2.0 * nu));
         double mu     = E / (2.0 * (1.0 + nu));
         return isotropic_lame(lambda, mu);
@@ -133,7 +133,7 @@ public:
         Tensor4 I;
         for (std::size_t i = 0; i < dim; ++i)
             I.data_(i, i) = 1.0;
-        for (std::size_t k = dim; k < N; ++k)
+        for (std::size_t k = dim; k < num_components; ++k)
             I.data_(k, k) = 0.5;
         return I;
     }
@@ -165,8 +165,8 @@ public:
     constexpr double& operator()(std::size_t I, std::size_t J)       noexcept { return data_(I, J); }
 
     /// Raw Voigt matrix.
-    constexpr const MatrixT& voigt_matrix() const noexcept { return data_; }
-    constexpr MatrixT&       voigt_matrix()       noexcept { return data_; }
+    constexpr const matrix_type& matrix() const noexcept { return data_; }
+    constexpr matrix_type&       matrix()       noexcept { return data_; }
 
     // ── Contraction with SymmetricTensor2 ────────────────────────────────────
     //
@@ -221,8 +221,8 @@ public:
 
     /// Check major symmetry: ℂ_IJ == ℂ_JI  (hyperelasticity).
     bool has_major_symmetry(double tol = 1e-12) const noexcept {
-        for (std::size_t I = 0; I < N; ++I)
-            for (std::size_t J = I + 1; J < N; ++J)
+        for (std::size_t I = 0; I < num_components; ++I)
+            for (std::size_t J = I + 1; J < num_components; ++J)
                 if (std::abs(data_(I, J) - data_(J, I)) > tol) return false;
         return true;
     }
@@ -232,12 +232,12 @@ public:
 
     // ── Comparison ───────────────────────────────────────────────────────────
 
-    bool approx_equal(const Tensor4& other, double tol = 1e-12) const noexcept {
+    bool is_close(const Tensor4& other, double tol = 1e-12) const noexcept {
         return (data_ - other.data_).norm() < tol;
     }
 
 private:
-    MatrixT data_;
+    matrix_type data_;
 };
 
 // ── Free functions ───────────────────────────────────────────────────────────

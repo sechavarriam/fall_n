@@ -107,7 +107,7 @@ assemble_gp(
         S_voigt(static_cast<Eigen::Index>(k)) = S[k];
 
     Eigen::VectorXd f = kin.B.transpose() * S_voigt;
-    Eigen::MatrixXd K_mat = kin.B.transpose() * C_T4.voigt_matrix() * kin.B;
+    Eigen::MatrixXd K_mat = kin.B.transpose() * C_T4.matrix() * kin.B;
 
     auto S_matrix = TotalLagrangian::stress_voigt_to_matrix<dim>(S_voigt);
     Eigen::MatrixXd K_sigma =

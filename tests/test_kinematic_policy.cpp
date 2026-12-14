@@ -355,7 +355,7 @@ TEST_CASE("SmallStrain evaluate in 2D") {
     // γ₁₂ = du₁/dx₂ + du₂/dx₁ = 0
     CHECK(approx(gp.strain_voigt(2), 0.0, 1e-12));
     // F should be identity for SmallStrain
-    CHECK(gp.F.approx_equal(fall_n::math::Tensor2<2>::identity(), 1e-15));
+    CHECK(gp.F.is_close(fall_n::math::Tensor2<2>::identity(), 1e-15));
     CHECK(approx(gp.detF, 1.0, 1e-15));
 }
 

@@ -40,7 +40,7 @@ namespace fall_n::validation_reboot {
 struct ReducedRCColumnNodeRefinementRunSpec {
     ReducedRCColumnMomentCurvatureClosureRunSpec closure_spec{};
     std::vector<std::size_t> beam_nodes_filter{};
-    std::vector<gauss::BeamAxisQuadratureFamily> quadrature_filter{};
+    std::vector<gauss::Family> quadrature_filter{};
 
     bool include_only_phase3_runtime_baseline{true};
     bool write_case_outputs{true};
@@ -56,8 +56,8 @@ struct ReducedRCColumnNodeRefinementRunSpec {
 
 struct ReducedRCColumnNodeRefinementCaseRow {
     std::size_t beam_nodes{0};
-    gauss::BeamAxisQuadratureFamily beam_axis_quadrature_family{
-        gauss::BeamAxisQuadratureFamily::GaussLegendre};
+    gauss::Family beam_axis_quadrature_family{
+        gauss::Family::legendre};
     continuum::FormulationKind formulation_kind{
         continuum::FormulationKind::small_strain};
     std::string case_id{};
@@ -115,8 +115,8 @@ struct ReducedRCColumnNodeRefinementSummaryRow {
 };
 
 struct ReducedRCColumnNodeRefinementReferenceRow {
-    gauss::BeamAxisQuadratureFamily beam_axis_quadrature_family{
-        gauss::BeamAxisQuadratureFamily::GaussLegendre};
+    gauss::Family beam_axis_quadrature_family{
+        gauss::Family::legendre};
     std::size_t reference_beam_nodes{0};
     std::string reference_case_id{};
     std::size_t compared_case_count{0};

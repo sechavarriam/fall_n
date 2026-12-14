@@ -36,28 +36,28 @@ namespace fall_n::math {
 // ─── Dimension constraint ────────────────────────────────────────────────────
 
 template <std::size_t D>
-concept ValidDim = (D >= 1 && D <= 3);
+concept Embeddable = (D >= 1 && D <= 3);
 
 // =============================================================================
 //  Tensor2<dim>
 // =============================================================================
 
 template <std::size_t dim>
-    requires ValidDim<dim>
+    requires Embeddable<dim>
 class Tensor2 {
 public:
     // ── Types ────────────────────────────────────────────────────────────────
 
-    using MatrixT = Eigen::Matrix<double, dim, dim>;
-    using VectorT = Eigen::Matrix<double, dim, 1>;
+    using matrix_type = Eigen::Matrix<double, dim, dim>;
+    using vector_type = Eigen::Matrix<double, dim, 1>;
 
     static constexpr std::size_t dimension = dim;
-    static constexpr std::size_t num_full_components = dim * dim;
+    static constexpr std::size_t num_components = dim * dim;
 
     // ── Construction ─────────────────────────────────────────────────────────
 
     /// Default: zero tensor.
-    constexpr Tensor2() noexcept : data_{MatrixT::Zero()} {}
+    constexpr Tensor2() noexcept : data_{matrix_type::Zero()} {}
 
     /// From an Eigen matrix expression.
     template <typename Derived>
@@ -67,7 +67,7 @@ public:
     /// Static factory: identity tensor I.
     static constexpr Tensor2 identity() noexcept {
         Tensor2 t;
-        t.data_ = MatrixT::Identity();
+        t.data_ = matrix_type::Identity();
         return t;
     }
 
@@ -75,7 +75,7 @@ public:
     static constexpr Tensor2 zero() noexcept { return Tensor2{}; }
 
     /// Dyadic product a ⊗ b   →   T_ij = a_i b_j
-    static constexpr Tensor2 dyadic(const VectorT& a, const VectorT& b) noexcept {
+    static constexpr Tensor2 dyadic(const vector_type& a, const vector_type& b) noexcept {
         return Tensor2{a * b.transpose()};
     }
 
@@ -85,10 +85,10 @@ public:
     constexpr double& operator()(std::size_t i, std::size_t j)       noexcept { return data_(i, j); }
 
     /// Raw Eigen matrix (const).
-    constexpr const MatrixT& matrix() const noexcept { return data_; }
+    constexpr const matrix_type& matrix() const noexcept { return data_; }
 
     /// Raw Eigen matrix (mutable).
-    constexpr MatrixT& matrix() noexcept { return data_; }
+    constexpr matrix_type& matrix() noexcept { return data_; }
 
     // ── Fundamental tensor operations ────────────────────────────────────────
 
@@ -138,7 +138,7 @@ public:
 
     /// Deviatoric part: dev(T) = T - (1/dim) tr(T) I
     constexpr Tensor2 deviatoric() const noexcept {
-        return Tensor2{data_ - (trace() / static_cast<double>(dim)) * MatrixT::Identity()};
+        return Tensor2{data_ - (trace() / static_cast<double>(dim)) * matrix_type::Identity()};
     }
 
     // ── Tensor product (composition) ─────────────────────────────────────────
@@ -149,7 +149,7 @@ public:
     }
 
     /// Action on a vector: T · v
-    constexpr VectorT dot(const VectorT& v) const noexcept {
+    constexpr vector_type dot(const vector_type& v) const noexcept {
         return data_ * v;
     }
 
@@ -197,7 +197,7 @@ public:
 
     // ── Comparison ───────────────────────────────────────────────────────────
 
-    bool approx_equal(const Tensor2& other, double tol = 1e-12) const noexcept {
+    bool is_close(const Tensor2& other, double tol = 1e-12) const noexcept {
         return (data_ - other.data_).norm() < tol;
     }
 
@@ -225,7 +225,7 @@ public:
     constexpr double I3() const noexcept { return determinant(); }
 
 private:
-    MatrixT data_;
+    matrix_type data_;
 };
 
 // ── Free function aliases ────────────────────────────────────────────────────
@@ -259,8 +259,8 @@ constexpr double double_contract(const Tensor2<dim>& A, const Tensor2<dim>& B) n
 
 /// Dyadic product a ⊗ b
 template <std::size_t dim>
-constexpr Tensor2<dim> dyadic(const typename Tensor2<dim>::VectorT& a,
-                               const typename Tensor2<dim>::VectorT& b) noexcept {
+constexpr Tensor2<dim> dyadic(const typename Tensor2<dim>::vector_type& a,
+                               const typename Tensor2<dim>::vector_type& b) noexcept {
     return Tensor2<dim>::dyadic(a, b);
 }
 

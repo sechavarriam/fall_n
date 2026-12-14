@@ -53,7 +53,7 @@ namespace fall_n::math {
 
 // ── Voigt dimension map ──────────────────────────────────────────────────────
 
-template <std::size_t dim> requires ValidDim<dim>
+template <std::size_t dim> requires Embeddable<dim>
 consteval std::size_t voigt_size() {
     if constexpr (dim == 1) return 1;
     if constexpr (dim == 2) return 3;
@@ -65,18 +65,18 @@ consteval std::size_t voigt_size() {
 // =============================================================================
 
 template <std::size_t dim>
-    requires ValidDim<dim>
+    requires Embeddable<dim>
 class SymmetricTensor2 {
 public:
     // ── Types and constants ──────────────────────────────────────────────────
 
     static constexpr std::size_t dimension     = dim;
-    static constexpr std::size_t num_voigt     = voigt_size<dim>();
+    static constexpr std::size_t num_components     = voigt_size<dim>();
     static constexpr std::size_t num_full_comp = dim * dim;
 
-    using VoigtVectorT = Eigen::Matrix<double, num_voigt, 1>;
-    using MatrixT      = Eigen::Matrix<double, dim, dim>;
-    using VectorT      = Eigen::Matrix<double, dim, 1>;
+    using voigt_type = Eigen::Matrix<double, num_components, 1>;
+    using matrix_type      = Eigen::Matrix<double, dim, dim>;
+    using vector_type      = Eigen::Matrix<double, dim, 1>;
 
     // ── Voigt index maps ─────────────────────────────────────────────────────
     //
@@ -139,7 +139,7 @@ public:
     // ── Construction ─────────────────────────────────────────────────────────
 
     /// Default: zero tensor.
-    constexpr SymmetricTensor2() noexcept : voigt_{VoigtVectorT::Zero()} {}
+    constexpr SymmetricTensor2() noexcept : voigt_{voigt_type::Zero()} {}
 
     /// From a Voigt vector (tensor components, NO factor 2 on shear).
     template <typename Derived>
@@ -149,7 +149,7 @@ public:
     /// From a full Tensor2 (only the symmetric part is kept).
     constexpr explicit SymmetricTensor2(const Tensor2<dim>& T) noexcept {
         auto S = T.symmetric_part();
-        for (std::size_t k = 0; k < num_voigt; ++k) {
+        for (std::size_t k = 0; k < num_components; ++k) {
             auto [i, j] = tensor_indices(k);
             voigt_[k] = S(i, j);
         }
@@ -169,10 +169,10 @@ public:
     /// Construct from individual components.
     /// 3D: (T11, T22, T33, T23, T13, T12)
     template <typename... Args>
-        requires (sizeof...(Args) == num_voigt)
+        requires (sizeof...(Args) == num_components)
     constexpr SymmetricTensor2(Args... args) noexcept {
         double vals[] = {static_cast<double>(args)...};
-        for (std::size_t k = 0; k < num_voigt; ++k)
+        for (std::size_t k = 0; k < num_components; ++k)
             voigt_[k] = vals[k];
     }
 
@@ -198,22 +198,22 @@ public:
     }
 
     /// Voigt vector (tensor components, NO factor of 2).
-    constexpr const VoigtVectorT& voigt() const noexcept { return voigt_; }
-    constexpr VoigtVectorT&       voigt()       noexcept { return voigt_; }
+    constexpr const voigt_type& voigt() const noexcept { return voigt_; }
+    constexpr voigt_type&       voigt()       noexcept { return voigt_; }
 
     /// Voigt vector with engineering shear strains (factor 2 on off-diag).
     /// Use this when converting a STRAIN tensor to Voigt for B·ε products.
-    constexpr VoigtVectorT voigt_engineering() const noexcept {
-        VoigtVectorT v = voigt_;
-        for (std::size_t k = dim; k < num_voigt; ++k)
+    constexpr voigt_type voigt_engineering() const noexcept {
+        voigt_type v = voigt_;
+        for (std::size_t k = dim; k < num_components; ++k)
             v[k] *= 2.0;
         return v;
     }
 
     /// Set from engineering Voigt vector (divide shear components by 2).
-    constexpr void set_from_engineering_voigt(const VoigtVectorT& v_eng) noexcept {
+    constexpr void set_voigt_engineering(const voigt_type& v_eng) noexcept {
         voigt_ = v_eng;
-        for (std::size_t k = dim; k < num_voigt; ++k)
+        for (std::size_t k = dim; k < num_components; ++k)
             voigt_[k] /= 2.0;
     }
 
@@ -236,9 +236,9 @@ public:
     /// Expand to full dim × dim symmetric Eigen matrix.
     /// This is a computed copy, not a view — use only when matrix form is
     /// actually needed (e.g. eigendecomposition, matrix products with F).
-    constexpr MatrixT matrix() const noexcept {
-        MatrixT m = MatrixT::Zero();
-        for (std::size_t k = 0; k < num_voigt; ++k) {
+    constexpr matrix_type matrix() const noexcept {
+        matrix_type m = matrix_type::Zero();
+        for (std::size_t k = 0; k < num_components; ++k) {
             auto [i, j] = tensor_indices(k);
             m(i, j) = voigt_[k];
             m(j, i) = voigt_[k];
@@ -294,7 +294,7 @@ public:
     /// For symmetric tensors: ‖T‖² = Σ_diag T_kk² + 2·Σ_offdiag T_ij²
     double norm() const noexcept {
         double n2 = 0.0;
-        for (std::size_t k = 0; k < num_voigt; ++k) {
+        for (std::size_t k = 0; k < num_components; ++k) {
             double v = voigt_[k];
             n2 += is_diagonal(k) ? v * v : 2.0 * v * v;
         }
@@ -305,7 +305,7 @@ public:
     /// For symmetric tensors: = Σ_diag A_k B_k + 2·Σ_offdiag A_k B_k
     constexpr double double_contract(const SymmetricTensor2& other) const noexcept {
         double result = 0.0;
-        for (std::size_t k = 0; k < num_voigt; ++k) {
+        for (std::size_t k = 0; k < num_components; ++k) {
             double factor = is_diagonal(k) ? 1.0 : 2.0;
             result += factor * voigt_[k] * other.voigt_[k];
         }
@@ -411,19 +411,19 @@ public:
     // For dim=3 this is a full spectral decomposition: T = Σ λᵢ nᵢ⊗nᵢ
     // Required for Hencky strain: ε_H = Σ ½ ln(λᵢ) nᵢ⊗nᵢ
 
-    struct SpectralDecomposition {
+    struct Eigensystem {
         Eigen::Matrix<double, dim, 1>   eigenvalues;  // ascending order
         Eigen::Matrix<double, dim, dim> eigenvectors;  // columns = eigenvectors
     };
 
-    SpectralDecomposition eigendecomposition() const {
-        Eigen::SelfAdjointEigenSolver<MatrixT> solver(matrix());
+    Eigensystem eigensystem() const {
+        Eigen::SelfAdjointEigenSolver<matrix_type> solver(matrix());
         return {solver.eigenvalues(), solver.eigenvectors()};
     }
 
     /// Eigenvalues only (ascending order).
     Eigen::Matrix<double, dim, 1> eigenvalues() const {
-        Eigen::SelfAdjointEigenSolver<MatrixT> solver(matrix(),
+        Eigen::SelfAdjointEigenSolver<matrix_type> solver(matrix(),
             Eigen::EigenvaluesOnly);
         return solver.eigenvalues();
     }
@@ -442,11 +442,11 @@ public:
     /// The eigendecomposition and dyadic accumulation are shared; sqrt/log/
     /// exp/pow differ only in the per-eigenvalue scalar map.
     template <class Fn>
-    SymmetricTensor2 spectral_map(Fn f) const {
-        auto [evals, evecs] = eigendecomposition();
-        MatrixT result = MatrixT::Zero();
+    SymmetricTensor2 map_eigenvalues(Fn f) const {
+        auto [evals, evecs] = eigensystem();
+        matrix_type result = matrix_type::Zero();
         for (std::size_t i = 0; i < dim; ++i) {
-            VectorT ni = evecs.col(i);
+            vector_type ni = evecs.col(i);
             result += f(evals[i]) * ni * ni.transpose();
         }
         return SymmetricTensor2{Tensor2<dim>{result}};
@@ -454,24 +454,24 @@ public:
 
     /// Square root: T^{1/2}.  Requires T positive definite.
     SymmetricTensor2 sqrt() const {
-        return spectral_map([](double l) { return std::sqrt(l); });
+        return map_eigenvalues([](double l) { return std::sqrt(l); });
     }
 
     /// Natural logarithm: ln(T).  Requires T positive definite.
     /// This is the core of the Hencky (logarithmic) strain:
     ///   ε_H = ½ ln(C) = ½ ln(FᵀF)
     SymmetricTensor2 log() const {
-        return spectral_map([](double l) { return std::log(l); });
+        return map_eigenvalues([](double l) { return std::log(l); });
     }
 
     /// Exponential: exp(T).
     SymmetricTensor2 exp() const {
-        return spectral_map([](double l) { return std::exp(l); });
+        return map_eigenvalues([](double l) { return std::exp(l); });
     }
 
     /// Power: T^α.  Requires T positive definite for non-integer α.
     SymmetricTensor2 pow(double alpha) const {
-        return spectral_map([alpha](double l) { return std::pow(l, alpha); });
+        return map_eigenvalues([alpha](double l) { return std::pow(l, alpha); });
     }
 
     // ── Arithmetic operators ─────────────────────────────────────────────────
@@ -525,12 +525,12 @@ public:
 
     // ── Comparison ───────────────────────────────────────────────────────────
 
-    bool approx_equal(const SymmetricTensor2& other, double tol = 1e-12) const noexcept {
+    bool is_close(const SymmetricTensor2& other, double tol = 1e-12) const noexcept {
         return (voigt_ - other.voigt_).norm() < tol;
     }
 
 private:
-    VoigtVectorT voigt_;
+    voigt_type voigt_;
 };
 
 // ── Free function aliases ────────────────────────────────────────────────────

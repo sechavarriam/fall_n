@@ -252,7 +252,7 @@ int main(int argc, char* argv[]) {
     for (auto [base, top] : col_pairs) {
         PetscInt conn[2] = {base, top};
         auto& geom = domain.make_element<LagrangeElement3D<2>>(
-            gauss::GaussLegendreCellIntegrator<2>{}, tag++, conn);
+            gauss::Legendre<2>{}, tag++, conn);
         geom.set_physical_group("Columns");
     }
 
@@ -261,7 +261,7 @@ int main(int argc, char* argv[]) {
         PetscInt slab_conn[16];
         for (int i = 0; i < 16; ++i) slab_conn[i] = 4 + i;
         auto& geom = domain.make_element<LagrangeElement3D<4, 4>>(
-            gauss::GaussLegendreCellIntegrator<4, 4>{}, tag++, slab_conn);
+            gauss::Legendre<4, 4>{}, tag++, slab_conn);
         geom.set_physical_group("Slabs");
     }
 

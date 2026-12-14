@@ -127,7 +127,7 @@ TEST_CASE("SVK tangent equals the isotropic Lamé tensor") {
 
     auto C_ref = fall_n::math::Tensor4<3>::isotropic_lame(lam_ref, mu_ref);
 
-    CHECK((C1.approx_equal(C_ref, 1e-14) && C2.approx_equal(C_ref, 1e-14)));
+    CHECK((C1.is_close(C_ref, 1e-14) && C2.is_close(C_ref, 1e-14)));
 
     // Major symmetry
     CHECK(C1.has_major_symmetry(1e-14));
@@ -166,10 +166,10 @@ TEST_CASE("SVK matches linear elasticity") {
     auto C_svk = svk.material_tangent();
     auto C_ref = fall_n::math::Tensor4<3>::isotropic_lame(lam_ref, mu_ref);
 
-    CHECK(C_svk.approx_equal(C_ref, 1e-14));
+    CHECK(C_svk.is_close(C_ref, 1e-14));
 
     // Verify Voigt matrices match as well
-    double max_diff = (C_svk.voigt_matrix() - C_ref.voigt_matrix()).cwiseAbs().maxCoeff();
+    double max_diff = (C_svk.matrix() - C_ref.matrix()).cwiseAbs().maxCoeff();
     CHECK(max_diff < 1e-14);
 
     // Verify stress = C_mixed * engineering_strain for arbitrary E
@@ -180,7 +180,7 @@ TEST_CASE("SVK matches linear elasticity") {
     // For SVK: S = λtr(E)I + 2μE, and the mixed tangent is C_ref.
     // So S_voigt = C_ref.voigt_matrix() * ε_eng, where ε_eng = E.voigt_engineering().
     Eigen::Vector<double, 6> eps_eng = E.voigt_engineering();
-    Eigen::Vector<double, 6> S_expected = C_ref.voigt_matrix() * eps_eng;
+    Eigen::Vector<double, 6> S_expected = C_ref.matrix() * eps_eng;
 
     double stress_err = 0.0;
     for (std::size_t k = 0; k < 6; ++k)
@@ -220,7 +220,7 @@ TEST_CASE("Neo-Hookean tangent at zero strain equals the isotropic Lamé tensor"
     auto C_nh  = nh.material_tangent(E0);
     auto C_ref = fall_n::math::Tensor4<3>::isotropic_lame(lam_ref, mu_ref);
 
-    CHECK(C_nh.approx_equal(C_ref, 1e-12));
+    CHECK(C_nh.is_close(C_ref, 1e-12));
 
     // Also check 1D and 2D
     {
@@ -232,7 +232,7 @@ TEST_CASE("Neo-Hookean tangent at zero strain equals the isotropic Lamé tensor"
         CompressibleNeoHookean<2> nh2{lam_ref, mu_ref};
         auto C2 = nh2.material_tangent(fall_n::math::SymmetricTensor2<2>::zero());
         auto Cr = fall_n::math::Tensor4<2>::isotropic_lame(lam_ref, mu_ref);
-        CHECK(C2.approx_equal(Cr, 1e-12));
+        CHECK(C2.is_close(Cr, 1e-12));
     }
 }
 

@@ -50,7 +50,7 @@ void make_unit_hex8_domain(Domain<3>& domain)
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
     domain.make_element<LagrangeElement3D<2, 2, 2>>(
-        fall_n::gauss::GaussLegendreCellIntegrator<2, 2, 2>{},
+        fall_n::gauss::Legendre<2, 2, 2>{},
         0,
         conn.data());
     domain.assemble_sieve();

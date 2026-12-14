@@ -80,7 +80,7 @@ namespace continuum {
 // -----------------------------------------------------------------------------
 
 template <std::size_t dim>
-    requires fall_n::math::ValidDim<dim>
+    requires fall_n::math::Embeddable<dim>
 struct GPKinematics {
     static constexpr std::size_t N = fall_n::math::voigt_size<dim>();
 
@@ -715,8 +715,8 @@ struct UpdatedLagrangian {
         auto CC   = model.material_tangent(E);
 
         // 3. Push forward: σ = (1/J)F·S·Fᵀ,  𝕔 = (1/J) F⊗F : ℂ : Fᵀ⊗Fᵀ
-        auto sigma = fall_n::math::push_forward(S, F);
-        auto cc    = fall_n::math::push_forward_tangent(CC, F);
+        auto sigma = fall_n::math::cauchy_stress(S, F);
+        auto cc    = fall_n::math::spatial_tangent(CC, F);
 
         // 4. Spatial gradients: grad_x = grad_X · F⁻¹
         auto grad_x = compute_spatial_gradients<dim>(grad_X, F);
@@ -734,7 +734,7 @@ struct UpdatedLagrangian {
         Eigen::VectorXd f = J * (b.transpose() * sigma_voigt);
 
         // 8. Material stiffness: K_mat = J · bᵀ · 𝕔̃ · b
-        Eigen::MatrixXd K_mat = J * (b.transpose() * cc.voigt_matrix() * b);
+        Eigen::MatrixXd K_mat = J * (b.transpose() * cc.matrix() * b);
 
         // 9. Spatial geometric stiffness: k_σ = J · Σ(grad_x·σ·grad_xᵀ)·I_d
         auto sigma_mat = TotalLagrangian::stress_voigt_to_matrix<dim>(sigma_voigt);
@@ -915,7 +915,7 @@ struct Corotational {
         fall_n::math::SymmetricTensor2<dim> strain_global;
         Eigen::Vector<double, static_cast<int>(fall_n::math::voigt_size<dim>())> v =
             strain_global_voigt;
-        strain_global.set_from_engineering_voigt(v);
+        strain_global.set_voigt_engineering(v);
 
         const fall_n::math::Tensor2<dim> strain_hat{
             (R.matrix().transpose() * strain_global.matrix() * R.matrix()).eval()};
@@ -982,7 +982,7 @@ struct Corotational {
 static_assert(KinematicPolicyConcept<Corotational>);
 
 template <typename Policy, std::size_t dim, typename Derived>
-    requires fall_n::math::ValidDim<dim>
+    requires fall_n::math::Embeddable<dim>
 [[nodiscard]] inline Eigen::Vector<double, static_cast<int>(fall_n::math::voigt_size<dim>())>
 assembly_stress_voigt(
     const Eigen::MatrixBase<Derived>& stress_voigt,
@@ -998,7 +998,7 @@ assembly_stress_voigt(
 }
 
 template <typename Policy, std::size_t dim, typename Derived>
-    requires fall_n::math::ValidDim<dim>
+    requires fall_n::math::Embeddable<dim>
 [[nodiscard]] inline Eigen::Matrix<double,
                                    static_cast<int>(fall_n::math::voigt_size<dim>()),
                                    static_cast<int>(fall_n::math::voigt_size<dim>())>

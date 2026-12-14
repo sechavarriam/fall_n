@@ -57,7 +57,7 @@ make_full_spec()
             .print_progress = false,
         },
         .structural_protocol = make_protocol(),
-        .reference_family = fall_n::gauss::BeamAxisQuadratureFamily::GaussLegendre,
+        .reference_family = fall_n::gauss::Family::legendre,
         .include_only_phase3_runtime_baseline = true,
         .write_case_outputs = true,
         .write_csv = true,
@@ -71,10 +71,10 @@ make_pilot_spec()
     auto spec = make_full_spec();
     spec.beam_nodes_filter = {2, 4, 10};
     spec.quadrature_filter = {
-        fall_n::gauss::BeamAxisQuadratureFamily::GaussLegendre,
-        fall_n::gauss::BeamAxisQuadratureFamily::GaussLobatto,
-        fall_n::gauss::BeamAxisQuadratureFamily::GaussRadauLeft,
-        fall_n::gauss::BeamAxisQuadratureFamily::GaussRadauRight,
+        fall_n::gauss::Family::legendre,
+        fall_n::gauss::Family::lobatto,
+        fall_n::gauss::Family::radau_left,
+        fall_n::gauss::Family::radau_right,
     };
     return spec;
 }
@@ -139,7 +139,7 @@ bool reduced_rc_column_cyclic_quadrature_sensitivity_study_completes_full_runtim
     }
 
     for (const auto& row : result.reference_rows) {
-        if (row.reference_family != fall_n::gauss::BeamAxisQuadratureFamily::GaussLegendre ||
+        if (row.reference_family != fall_n::gauss::Family::legendre ||
             row.continuation_kind !=
                 ReducedRCColumnContinuationKind::
                     reversal_guarded_incremental_displacement_control ||
@@ -244,7 +244,7 @@ bool reduced_rc_column_cyclic_quadrature_sensitivity_study_uses_declared_referen
     }
 
     for (const auto& row : result.reference_rows) {
-        if (row.reference_family != fall_n::gauss::BeamAxisQuadratureFamily::GaussLegendre ||
+        if (row.reference_family != fall_n::gauss::Family::legendre ||
             row.reference_case_id.find("gauss_legendre") == std::string::npos ||
             row.compared_case_count != 4u ||
             !std::isfinite(row.reference_controlling_station_xi) ||
@@ -256,7 +256,7 @@ bool reduced_rc_column_cyclic_quadrature_sensitivity_study_uses_declared_referen
     std::size_t zero_spread_reference_cases = 0;
     for (const auto& row : result.case_rows) {
         if (row.beam_axis_quadrature_family !=
-            fall_n::gauss::BeamAxisQuadratureFamily::GaussLegendre) {
+            fall_n::gauss::Family::legendre) {
             continue;
         }
 
@@ -297,7 +297,7 @@ bool reduced_rc_column_cyclic_quadrature_sensitivity_study_produces_finite_famil
     bool saw_non_reference_family_spread = false;
     for (const auto& row : result.case_rows) {
         if (row.beam_axis_quadrature_family ==
-            fall_n::gauss::BeamAxisQuadratureFamily::GaussLegendre) {
+            fall_n::gauss::Family::legendre) {
             continue;
         }
 

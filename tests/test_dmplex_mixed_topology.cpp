@@ -25,14 +25,14 @@ Domain<3> make_mixed_domain() {
     {
         PetscInt conn[2] = {0, 1};
         auto& beam = domain.make_element<LagrangeElement3D<2>>(
-            fall_n::gauss::GaussLegendreCellIntegrator<2>{}, 0, conn);
+            fall_n::gauss::Legendre<2>{}, 0, conn);
         beam.set_physical_group("beam");
     }
 
     {
         PetscInt conn[4] = {0, 1, 2, 3};
         auto& shell = domain.make_element<LagrangeElement3D<2, 2>>(
-            fall_n::gauss::GaussLegendreCellIntegrator<2, 2>{}, 1, conn);
+            fall_n::gauss::Legendre<2, 2>{}, 1, conn);
         shell.set_physical_group("shell");
     }
 

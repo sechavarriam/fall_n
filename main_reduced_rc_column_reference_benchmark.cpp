@@ -37,8 +37,8 @@ struct CliOptions {
     std::string solver_policy{"canonical-cascade"};
     std::size_t beam_nodes{4};
     std::size_t structural_element_count{1};
-    ::fall_n::gauss::BeamAxisQuadratureFamily beam_integration{
-        fall_n::gauss::BeamAxisQuadratureFamily::GaussLegendre};
+    ::fall_n::gauss::Family beam_integration{
+        fall_n::gauss::Family::legendre};
     bool clamp_top_bending_rotation{false};
     bool prescribe_top_bending_rotation_from_drift{false};
     double top_bending_rotation_drift_ratio{0.0};
@@ -139,21 +139,21 @@ parse_benchmark_analysis_kind(std::string value)
     throw std::invalid_argument("Unsupported benchmark analysis kind.");
 }
 
-[[nodiscard]] ::fall_n::gauss::BeamAxisQuadratureFamily
+[[nodiscard]] ::fall_n::gauss::Family
 parse_beam_integration(std::string value)
 {
     value = to_lower_copy(std::move(value));
     if (value == "legendre" || value == "gausslegendre" || value == "gauss-legendre") {
-        return fall_n::gauss::BeamAxisQuadratureFamily::GaussLegendre;
+        return fall_n::gauss::Family::legendre;
     }
     if (value == "lobatto" || value == "gausslobatto" || value == "gauss-lobatto") {
-        return fall_n::gauss::BeamAxisQuadratureFamily::GaussLobatto;
+        return fall_n::gauss::Family::lobatto;
     }
     if (value == "radau-left" || value == "gaussradauleft" || value == "gauss-radau-left") {
-        return fall_n::gauss::BeamAxisQuadratureFamily::GaussRadauLeft;
+        return fall_n::gauss::Family::radau_left;
     }
     if (value == "radau-right" || value == "gaussradauright" || value == "gauss-radau-right") {
-        return fall_n::gauss::BeamAxisQuadratureFamily::GaussRadauRight;
+        return fall_n::gauss::Family::radau_right;
     }
     throw std::invalid_argument("Unsupported --beam-integration value.");
 }
@@ -451,16 +451,16 @@ parse_solver_policy_kind(std::string value)
 }
 
 [[nodiscard]] std::string beam_integration_key(
-    ::fall_n::gauss::BeamAxisQuadratureFamily family) noexcept
+    ::fall_n::gauss::Family family) noexcept
 {
     switch (family) {
-        case fall_n::gauss::BeamAxisQuadratureFamily::GaussLegendre:
+        case fall_n::gauss::Family::legendre:
             return "legendre";
-        case fall_n::gauss::BeamAxisQuadratureFamily::GaussLobatto:
+        case fall_n::gauss::Family::lobatto:
             return "lobatto";
-        case fall_n::gauss::BeamAxisQuadratureFamily::GaussRadauLeft:
+        case fall_n::gauss::Family::radau_left:
             return "radau-left";
-        case fall_n::gauss::BeamAxisQuadratureFamily::GaussRadauRight:
+        case fall_n::gauss::Family::radau_right:
             return "radau-right";
     }
     return "unknown";

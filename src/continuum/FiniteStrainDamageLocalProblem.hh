@@ -62,7 +62,7 @@ struct PositiveGreenLagrangeEquivalentStrain {
     [[nodiscard]] double operator()(const KinematicT& k) const
     {
         fall_n::math::SymmetricTensor2<dim> E;
-        E.set_from_engineering_voigt(k.components());
+        E.set_voigt_engineering(k.components());
         return positive_norm(E);
     }
 
@@ -77,7 +77,7 @@ struct PositiveGreenLagrangeEquivalentStrain {
     [[nodiscard]] fall_n::math::SymmetricTensor2<dim> gradient(const KinematicT& k) const
     {
         fall_n::math::SymmetricTensor2<dim> E;
-        E.set_from_engineering_voigt(k.components());
+        E.set_voigt_engineering(k.components());
         return gradient(E);
     }
 
@@ -102,7 +102,7 @@ private:
     [[nodiscard]] static double positive_norm(
         const fall_n::math::SymmetricTensor2<dim>& E)
     {
-        const auto spectral = E.eigendecomposition();
+        const auto spectral = E.eigensystem();
         double sum = 0.0;
         for (std::size_t a = 0; a < dim; ++a) {
             const double eps_pos = std::max(0.0, spectral.eigenvalues(
@@ -115,9 +115,9 @@ private:
     [[nodiscard]] static fall_n::math::SymmetricTensor2<dim> positive_part(
         const fall_n::math::SymmetricTensor2<dim>& E)
     {
-        const auto spectral = E.eigendecomposition();
-        typename fall_n::math::SymmetricTensor2<dim>::MatrixT E_pos =
-            fall_n::math::SymmetricTensor2<dim>::MatrixT::Zero();
+        const auto spectral = E.eigensystem();
+        typename fall_n::math::SymmetricTensor2<dim>::matrix_type E_pos =
+            fall_n::math::SymmetricTensor2<dim>::matrix_type::Zero();
 
         for (std::size_t a = 0; a < dim; ++a) {
             const double eps_pos = std::max(

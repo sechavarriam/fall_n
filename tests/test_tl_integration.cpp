@@ -133,7 +133,7 @@ auto compute_gp(
     Eigen::VectorXd f_int = kin.B.transpose() * S_voigt;
 
     // 5. K_mat = B_NLᵀ · C_mixed · B_NL
-    Eigen::MatrixXd K_mat = kin.B.transpose() * C_T4.voigt_matrix() * kin.B;
+    Eigen::MatrixXd K_mat = kin.B.transpose() * C_T4.matrix() * kin.B;
 
     // 6. K_σ
     auto S_matrix = TotalLagrangian::stress_voigt_to_matrix<dim>(S_voigt);
@@ -310,7 +310,7 @@ TEST_CASE("TL stiffness at zero displacement equals the small-strain stiffness")
         auto [f, K_tl, W, E, S, F] = compute_gp<1>(grad, 1, u, svk);
 
         auto B_ss = SmallStrain::compute_B_from_gradients<1>(grad, 1);
-        auto C = svk.material_tangent().voigt_matrix();
+        auto C = svk.material_tangent().matrix();
         Eigen::MatrixXd K_ss = B_ss.transpose() * C * B_ss;
 
         double err = (K_tl - K_ss).cwiseAbs().maxCoeff();
@@ -324,7 +324,7 @@ TEST_CASE("TL stiffness at zero displacement equals the small-strain stiffness")
         auto [f, K_tl, W, E, S, F] = compute_gp<2>(grad, 2, u, svk);
 
         auto B_ss = SmallStrain::compute_B_from_gradients<2>(grad, 2);
-        auto C = svk.material_tangent().voigt_matrix();
+        auto C = svk.material_tangent().matrix();
         Eigen::MatrixXd K_ss = B_ss.transpose() * C * B_ss;
 
         double err = (K_tl - K_ss).cwiseAbs().maxCoeff();
@@ -338,7 +338,7 @@ TEST_CASE("TL stiffness at zero displacement equals the small-strain stiffness")
         auto [f, K_tl, W, E, S, F] = compute_gp<3>(grad, 3, u, svk);
 
         auto B_ss = SmallStrain::compute_B_from_gradients<3>(grad, 3);
-        auto C = svk.material_tangent().voigt_matrix();
+        auto C = svk.material_tangent().matrix();
         Eigen::MatrixXd K_ss = B_ss.transpose() * C * B_ss;
 
         double err = (K_tl - K_ss).cwiseAbs().maxCoeff();
@@ -654,7 +654,7 @@ TEST_CASE("Q4 assembly with 2x2 Gauss points") {
         Eigen::MatrixXd K_tl = Eigen::MatrixXd::Zero(total_dof, total_dof);
         Eigen::MatrixXd K_ss = Eigen::MatrixXd::Zero(total_dof, total_dof);
         Eigen::VectorXd u = Eigen::VectorXd::Zero(total_dof);
-        auto C = svk.material_tangent().voigt_matrix();
+        auto C = svk.material_tangent().matrix();
 
         for (int g_idx = 0; g_idx < 4; ++g_idx) {
             auto grad = grad_q4_unit(gp_coords[g_idx][0], gp_coords[g_idx][1]);

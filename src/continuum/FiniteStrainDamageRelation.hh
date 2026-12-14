@@ -138,7 +138,7 @@ public:
             return tensor_to_stress<dim>(S_eff);
         }
 
-        return tensor_to_stress<dim>(fall_n::math::push_forward(S_eff, kin.F));
+        return tensor_to_stress<dim>(fall_n::math::cauchy_stress(S_eff, kin.F));
     }
 
     [[nodiscard]] TangentT tangent(
@@ -155,7 +155,7 @@ public:
             return C_ref;
         }
 
-        return fall_n::math::push_forward_tangent(fall_n::math::Tensor4<dim>{C_ref}, kin.F).voigt_matrix();
+        return fall_n::math::spatial_tangent(fall_n::math::Tensor4<dim>{C_ref}, kin.F).matrix();
     }
 
     void commit(
@@ -252,7 +252,7 @@ private:
         const GradientVectorT& driving_force_gradient) const
     {
         TangentT tangent = degradation(alpha) *
-                           undamaged_material_tangent(E).voigt_matrix();
+                           undamaged_material_tangent(E).matrix();
 
         if constexpr (damage::DifferentiableDamageDrivingForcePolicy<DrivingForceT, dim> &&
                       damage::DifferentiableDamageEvolutionPolicy<DamageEvolutionT>) {

@@ -119,7 +119,7 @@ public:
   };
   
   constexpr inline double dH_dx(std::size_t i, std::size_t j, const NaturalArray &X) const noexcept{
-    return reference_element_.basis.shape_function_derivative(local_index_[i], j)(X);
+    return reference_element_.basis.shape_derivative(local_index_[i], j)(X);
   };
 
   constexpr inline auto coord_array() const noexcept{

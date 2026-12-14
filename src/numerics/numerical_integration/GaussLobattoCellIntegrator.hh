@@ -9,9 +9,9 @@ namespace fall_n::gauss {
 
 namespace detail {
 
-struct GaussLobattoRuleProvider {
+struct LobattoTable {
     template <std::size_t n>
-    static consteval auto evaluation_points() {
+    static consteval auto points() {
         return lobatto_points<n>();
     }
 
@@ -24,8 +24,8 @@ struct GaussLobattoRuleProvider {
 }  // namespace detail
 
 template <std::size_t n>
-using GaussLobattoCellIntegrator =
-    detail::LineQuadratureIntegrator<detail::GaussLobattoRuleProvider, n>;
+using Lobatto =
+    detail::LineRule<detail::LobattoTable, n>;
 
 }  // namespace fall_n::gauss
 

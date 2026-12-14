@@ -301,7 +301,7 @@ void build_cantilever_mesh(Domain<3>& domain)
     for (int e = 0; e < kBeamElements; ++e) {
         PetscInt conn[2] = {e, e + 1};
         static_cast<void>(domain.make_element<LagrangeElement3D<2>>(
-            gauss::GaussLegendreCellIntegrator<1>{}, static_cast<std::size_t>(e), conn));
+            gauss::Legendre<1>{}, static_cast<std::size_t>(e), conn));
     }
     domain.assemble_sieve();
 }

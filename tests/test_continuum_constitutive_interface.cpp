@@ -181,12 +181,12 @@ TEST_CASE("hyperelastic relations through the direct spatial interface") {
     auto E = fall_n::math::green_lagrange(F);
 
     auto S_svk = svk_model.second_piola_kirchhoff(E);
-    auto sigma_svk = fall_n::math::push_forward(S_svk, F);
-    auto c_svk = fall_n::math::push_forward_tangent(svk_model.material_tangent(E), F);
+    auto sigma_svk = fall_n::math::cauchy_stress(S_svk, F);
+    auto c_svk = fall_n::math::spatial_tangent(svk_model.material_tangent(E), F);
 
     auto S_nh = nh_model.second_piola_kirchhoff(E);
-    auto sigma_nh = fall_n::math::push_forward(S_nh, F);
-    auto c_nh = fall_n::math::push_forward_tangent(nh_model.material_tangent(E), F);
+    auto sigma_nh = fall_n::math::cauchy_stress(S_nh, F);
+    auto c_nh = fall_n::math::spatial_tangent(nh_model.material_tangent(E), F);
 
     auto svk_spatial = svk.compute_response(kin);
     auto nh_spatial = nh.compute_response(kin);
@@ -196,8 +196,8 @@ TEST_CASE("hyperelastic relations through the direct spatial interface") {
 
     CHECK(max_abs_diff(svk_spatial.components(), sigma_svk.voigt()) < 1e-12);
     CHECK(max_abs_diff(nh_spatial.components(), sigma_nh.voigt()) < 1e-10);
-    CHECK(max_abs_diff_m(C_svk_spatial, c_svk.voigt_matrix()) < 1e-12);
-    CHECK(max_abs_diff_m(C_nh_spatial, c_nh.voigt_matrix()) < 1e-10);
+    CHECK(max_abs_diff_m(C_svk_spatial, c_svk.matrix()) < 1e-12);
+    CHECK(max_abs_diff_m(C_nh_spatial, c_nh.matrix()) < 1e-10);
 }
 
 TEST_CASE("erased material continuum overload") {
@@ -244,12 +244,12 @@ TEST_CASE("erased material spatial overload") {
     auto kin = make_constitutive_kinematics<UpdatedLagrangian>(gp);
     auto E = fall_n::math::green_lagrange(F);
 
-    auto sigma_ref = fall_n::math::push_forward(nh_model.second_piola_kirchhoff(E), F);
-    auto c_ref = fall_n::math::push_forward_tangent(nh_model.material_tangent(E), F);
+    auto sigma_ref = fall_n::math::cauchy_stress(nh_model.second_piola_kirchhoff(E), F);
+    auto c_ref = fall_n::math::spatial_tangent(nh_model.material_tangent(E), F);
     auto sigma_mat = mat.compute_response(kin);
 
     CHECK(max_abs_diff(sigma_mat.components(), sigma_ref.voigt()) < 1e-10);
-    CHECK(max_abs_diff_m(mat.tangent(kin), c_ref.voigt_matrix()) < 1e-10);
+    CHECK(max_abs_diff_m(mat.tangent(kin), c_ref.matrix()) < 1e-10);
 }
 
 TEST_CASE("kinematic formulation trait audit") {

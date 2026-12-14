@@ -1289,7 +1289,7 @@ void append_runtime_observables(
             actual_tip_lateral_displacement));
 }
 
-template <std::size_t N, gauss::BeamAxisQuadratureFamily QuadratureFamily>
+template <std::size_t N, gauss::Family QuadratureFamily>
 [[nodiscard]] ReducedRCColumnStructuralRunResult
 run_reduced_rc_column_small_strain_beam_case_impl(
     const ReducedRCColumnStructuralRunSpec& spec,
@@ -1881,24 +1881,24 @@ run_reduced_rc_column_small_strain_beam_case_impl(
 template <std::size_t N>
 [[nodiscard]] ReducedRCColumnStructuralRunResult
 dispatch_small_strain_quadrature(
-    gauss::BeamAxisQuadratureFamily quadrature_family,
+    gauss::Family quadrature_family,
     const ReducedRCColumnStructuralRunSpec& spec,
     const std::string& out_dir,
     const table_cyclic_validation::CyclicValidationRunConfig& cfg)
 {
     switch (quadrature_family) {
-        case gauss::BeamAxisQuadratureFamily::GaussLegendre:
+        case gauss::Family::legendre:
             return run_reduced_rc_column_small_strain_beam_case_impl<
-                N, gauss::BeamAxisQuadratureFamily::GaussLegendre>(spec, out_dir, cfg);
-        case gauss::BeamAxisQuadratureFamily::GaussLobatto:
+                N, gauss::Family::legendre>(spec, out_dir, cfg);
+        case gauss::Family::lobatto:
             return run_reduced_rc_column_small_strain_beam_case_impl<
-                N, gauss::BeamAxisQuadratureFamily::GaussLobatto>(spec, out_dir, cfg);
-        case gauss::BeamAxisQuadratureFamily::GaussRadauLeft:
+                N, gauss::Family::lobatto>(spec, out_dir, cfg);
+        case gauss::Family::radau_left:
             return run_reduced_rc_column_small_strain_beam_case_impl<
-                N, gauss::BeamAxisQuadratureFamily::GaussRadauLeft>(spec, out_dir, cfg);
-        case gauss::BeamAxisQuadratureFamily::GaussRadauRight:
+                N, gauss::Family::radau_left>(spec, out_dir, cfg);
+        case gauss::Family::radau_right:
             return run_reduced_rc_column_small_strain_beam_case_impl<
-                N, gauss::BeamAxisQuadratureFamily::GaussRadauRight>(spec, out_dir, cfg);
+                N, gauss::Family::radau_right>(spec, out_dir, cfg);
     }
 
     throw std::invalid_argument("Unsupported beam-axis quadrature family.");

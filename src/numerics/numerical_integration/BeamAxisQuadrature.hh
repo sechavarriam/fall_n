@@ -12,75 +12,75 @@
 
 namespace fall_n::gauss {
 
-enum class BeamAxisQuadratureFamily {
-    GaussLegendre,
-    GaussLobatto,
-    GaussRadauLeft,
-    GaussRadauRight
+enum class Family {
+    legendre,
+    lobatto,
+    radau_left,
+    radau_right
 };
 
-[[nodiscard]] constexpr std::array<fall_n::util::Label<BeamAxisQuadratureFamily>, 4>
-labels(BeamAxisQuadratureFamily) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<Family>, 4>
+labels(Family) noexcept
 {
-    using enum BeamAxisQuadratureFamily;
-    return {{{GaussLegendre, "legendre"},
-             {GaussLobatto, "lobatto"},
-             {GaussRadauLeft, "radau_left"},
-             {GaussRadauRight, "radau_right"}}};
+    using enum Family;
+    return {{{legendre, "legendre"},
+             {lobatto, "lobatto"},
+             {radau_left, "radau_left"},
+             {radau_right, "radau_right"}}};
 }
-static_assert(fall_n::util::is_complete(labels(BeamAxisQuadratureFamily{})));
+static_assert(fall_n::util::is_complete(labels(Family{})));
 
 }  // namespace fall_n::gauss
 
 namespace fall_n::gauss::detail {
 
-template <BeamAxisQuadratureFamily Family, std::size_t n>
-struct BeamAxisQuadratureSelector;
+template <Family Family, std::size_t n>
+struct RuleFor;
 
 template <std::size_t n>
-struct BeamAxisQuadratureSelector<BeamAxisQuadratureFamily::GaussLegendre, n> {
-    using type = GaussLegendreCellIntegrator<n>;
+struct RuleFor<Family::legendre, n> {
+    using type = Legendre<n>;
 };
 
 template <std::size_t n>
-struct BeamAxisQuadratureSelector<BeamAxisQuadratureFamily::GaussLobatto, n> {
-    using type = GaussLobattoCellIntegrator<n>;
+struct RuleFor<Family::lobatto, n> {
+    using type = Lobatto<n>;
 };
 
 template <std::size_t n>
-struct BeamAxisQuadratureSelector<BeamAxisQuadratureFamily::GaussRadauLeft, n> {
-    using type = GaussRadauCellIntegrator<n, Endpoint::Left>;
+struct RuleFor<Family::radau_left, n> {
+    using type = Radau<n, Endpoint::left>;
 };
 
 template <std::size_t n>
-struct BeamAxisQuadratureSelector<BeamAxisQuadratureFamily::GaussRadauRight, n> {
-    using type = GaussRadauCellIntegrator<n, Endpoint::Right>;
+struct RuleFor<Family::radau_right, n> {
+    using type = Radau<n, Endpoint::right>;
 };
 
 }  // namespace fall_n::gauss::detail
 
 namespace fall_n::gauss {
 
-template <BeamAxisQuadratureFamily Family, std::size_t n>
-using BeamAxisQuadratureT = typename detail::BeamAxisQuadratureSelector<Family, n>::type;
+template <Family Family, std::size_t n>
+using BeamAxisQuadratureT = typename detail::RuleFor<Family, n>::type;
 
-template <BeamAxisQuadratureFamily Family, std::size_t n>
-struct BeamAxisQuadratureTraits {
+template <Family Family, std::size_t n>
+struct FamilyTraits {
     static constexpr std::size_t num_points = n;
-    static constexpr bool includes_left_endpoint =
-        (Family == BeamAxisQuadratureFamily::GaussLobatto ||
-         Family == BeamAxisQuadratureFamily::GaussRadauLeft) &&
+    static constexpr bool has_left_end =
+        (Family == Family::lobatto ||
+         Family == Family::radau_left) &&
         (n >= 2);
-    static constexpr bool includes_right_endpoint =
-        (Family == BeamAxisQuadratureFamily::GaussLobatto ||
-         Family == BeamAxisQuadratureFamily::GaussRadauRight) &&
+    static constexpr bool has_right_end =
+        (Family == Family::lobatto ||
+         Family == Family::radau_right) &&
         (n >= 2);
-    static constexpr int polynomial_exactness_degree = []() constexpr {
+    static constexpr int exact_degree = []() constexpr {
         if constexpr (n == 1) {
             return 1;
-        } else if constexpr (Family == BeamAxisQuadratureFamily::GaussLegendre) {
+        } else if constexpr (Family == Family::legendre) {
             return static_cast<int>(2 * n - 1);
-        } else if constexpr (Family == BeamAxisQuadratureFamily::GaussLobatto) {
+        } else if constexpr (Family == Family::lobatto) {
             return static_cast<int>(2 * n - 3);
         } else {
             return static_cast<int>(2 * n - 2);

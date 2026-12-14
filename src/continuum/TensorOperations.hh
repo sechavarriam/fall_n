@@ -67,7 +67,7 @@ SymmetricTensor2<dim> left_cauchy_green(const Tensor2<dim>& F) {
 /// Requires det(F) > 0.
 template <std::size_t dim>
     requires (dim == 2 || dim == 3)
-auto polar_decomposition(const Tensor2<dim>& F) {
+auto polar_decompose(const Tensor2<dim>& F) {
     using Mat = Eigen::Matrix<double, dim, dim>;
     using Vec = Eigen::Matrix<double, dim, 1>;
 
@@ -124,7 +124,7 @@ auto polar_decomposition(const Tensor2<dim>& F) {
 
 /// Push-forward: σ = (1/J) F · S · Fᵀ
 template <std::size_t dim>
-SymmetricTensor2<dim> push_forward(const SymmetricTensor2<dim>& S,
+SymmetricTensor2<dim> cauchy_stress(const SymmetricTensor2<dim>& S,
                                     const Tensor2<dim>& F) {
     const double J = F.determinant();
     // Evaluate into a concrete matrix within this statement: F.matrix() and
@@ -137,7 +137,7 @@ SymmetricTensor2<dim> push_forward(const SymmetricTensor2<dim>& S,
 
 /// Pull-back: S = J F⁻¹ · σ · F⁻ᵀ
 template <std::size_t dim>
-SymmetricTensor2<dim> pull_back(const SymmetricTensor2<dim>& sigma,
+SymmetricTensor2<dim> second_piola(const SymmetricTensor2<dim>& sigma,
                                  const Tensor2<dim>& F) {
     const double J = F.determinant();
     // Evaluate F⁻¹ into a concrete matrix: F.matrix() is a temporary, so an
@@ -150,14 +150,14 @@ SymmetricTensor2<dim> pull_back(const SymmetricTensor2<dim>& sigma,
 
 /// 1st Piola-Kirchhoff from 2nd PK:  P = F · S  (not symmetric — returns Tensor2)
 template <std::size_t dim>
-Tensor2<dim> first_piola_from_second(const SymmetricTensor2<dim>& S,
+Tensor2<dim> first_piola(const SymmetricTensor2<dim>& S,
                                       const Tensor2<dim>& F) {
     return Tensor2<dim>{(F.matrix() * S.matrix()).eval()};
 }
 
 /// 2nd PK from 1st PK:  S = F⁻¹ · P
 template <std::size_t dim>
-SymmetricTensor2<dim> second_piola_from_first(const Tensor2<dim>& P,
+SymmetricTensor2<dim> second_piola(const Tensor2<dim>& P,
                                                const Tensor2<dim>& F) {
     const Eigen::Matrix<double, dim, dim> result =
         F.matrix().inverse() * P.matrix();
@@ -191,12 +191,12 @@ SymmetricTensor2<dim> second_piola_from_first(const Tensor2<dim>& P,
 ///
 /// Works for any dim ∈ {1, 2, 3}.
 template <std::size_t dim>
-Tensor4<dim> push_forward_tangent(const Tensor4<dim>& CC,
+Tensor4<dim> spatial_tangent(const Tensor4<dim>& CC,
                                    const Tensor2<dim>& F) {
     const double J = F.determinant();
     const auto& Fm = F.matrix();
 
-    constexpr auto N = Tensor4<dim>::N;
+    constexpr auto N = Tensor4<dim>::num_components;
     using ST2 = SymmetricTensor2<dim>;
 
     Eigen::Matrix<double, N, N> c_voigt = Eigen::Matrix<double, N, N>::Zero();

@@ -102,7 +102,7 @@ using CurrentConfigurationTag = ConfigurationTag<ConfigurationKind::current>;
 using CorotatedConfigurationTag = ConfigurationTag<ConfigurationKind::corotated>;
 
 template <std::size_t dim, ConfigurationKind Kind>
-    requires fall_n::math::ValidDim<dim>
+    requires fall_n::math::Embeddable<dim>
 struct ConfigurationPoint {
     static constexpr std::size_t dimension = dim;
     static constexpr ConfigurationKind configuration_kind = Kind;
@@ -141,7 +141,7 @@ template <std::size_t dim>
 using CorotatedPoint = ConfigurationPoint<dim, ConfigurationKind::corotated>;
 
 template <std::size_t dim, ConfigurationKind From, ConfigurationKind To>
-    requires fall_n::math::ValidDim<dim>
+    requires fall_n::math::Embeddable<dim>
 struct PlacementMap {
     using DomainPointT = ConfigurationPoint<dim, From>;
     using ImagePointT = ConfigurationPoint<dim, To>;
@@ -185,7 +185,7 @@ template <std::size_t dim>
 using CorotatedPlacement = PlacementMap<dim, ConfigurationKind::material_body, ConfigurationKind::corotated>;
 
 template <std::size_t dim>
-    requires fall_n::math::ValidDim<dim>
+    requires fall_n::math::Embeddable<dim>
 struct MotionSnapshot {
     static constexpr std::size_t dimension = dim;
 

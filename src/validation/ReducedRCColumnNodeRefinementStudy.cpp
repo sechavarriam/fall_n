@@ -107,40 +107,40 @@ struct NodeRefinementSummaryAccumulator {
 }
 
 [[nodiscard]] constexpr bool matches_quadrature_filter(
-    const std::vector<gauss::BeamAxisQuadratureFamily>& filter,
-    gauss::BeamAxisQuadratureFamily family) noexcept
+    const std::vector<gauss::Family>& filter,
+    gauss::Family family) noexcept
 {
     return filter.empty() ||
            std::ranges::find(filter, family) != filter.end();
 }
 
 [[nodiscard]] constexpr std::string_view
-beam_axis_quadrature_family_key(gauss::BeamAxisQuadratureFamily family) noexcept
+beam_axis_quadrature_family_key(gauss::Family family) noexcept
 {
     switch (family) {
-        case gauss::BeamAxisQuadratureFamily::GaussLegendre:
+        case gauss::Family::legendre:
             return "gauss_legendre";
-        case gauss::BeamAxisQuadratureFamily::GaussLobatto:
+        case gauss::Family::lobatto:
             return "gauss_lobatto";
-        case gauss::BeamAxisQuadratureFamily::GaussRadauLeft:
+        case gauss::Family::radau_left:
             return "gauss_radau_left";
-        case gauss::BeamAxisQuadratureFamily::GaussRadauRight:
+        case gauss::Family::radau_right:
             return "gauss_radau_right";
     }
     return "unknown_quadrature";
 }
 
 [[nodiscard]] constexpr std::string_view
-beam_axis_quadrature_family_label(gauss::BeamAxisQuadratureFamily family) noexcept
+beam_axis_quadrature_family_label(gauss::Family family) noexcept
 {
     switch (family) {
-        case gauss::BeamAxisQuadratureFamily::GaussLegendre:
+        case gauss::Family::legendre:
             return "Gauss-Legendre";
-        case gauss::BeamAxisQuadratureFamily::GaussLobatto:
+        case gauss::Family::lobatto:
             return "Gauss-Lobatto";
-        case gauss::BeamAxisQuadratureFamily::GaussRadauLeft:
+        case gauss::Family::radau_left:
             return "Gauss-Radau (left endpoint)";
-        case gauss::BeamAxisQuadratureFamily::GaussRadauRight:
+        case gauss::Family::radau_right:
             return "Gauss-Radau (right endpoint)";
     }
     return "Unknown quadrature";
@@ -148,7 +148,7 @@ beam_axis_quadrature_family_label(gauss::BeamAxisQuadratureFamily family) noexce
 
 [[nodiscard]] std::string make_case_id(
     std::size_t beam_nodes,
-    gauss::BeamAxisQuadratureFamily family,
+    gauss::Family family,
     continuum::FormulationKind formulation_kind)
 {
     std::string case_id = "n";
@@ -376,7 +376,7 @@ void write_summary_csv(
 [[nodiscard]] const NodeRefinementCasePayload*
 find_reference_case(
     const std::vector<NodeRefinementCasePayload>& payloads,
-    gauss::BeamAxisQuadratureFamily family)
+    gauss::Family family)
 {
     const NodeRefinementCasePayload* ref = nullptr;
 

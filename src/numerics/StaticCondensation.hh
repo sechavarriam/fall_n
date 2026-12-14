@@ -134,7 +134,7 @@ inline auto condense(const Eigen::MatrixXd& K_full,
 //
 //      u_i = K_ii⁻¹ · (f_i – K_ie · u_e)
 
-inline auto recover_internal(const CondensedSystem& cs,
+inline auto recover(const CondensedSystem& cs,
                              const Eigen::VectorXd& u_ext) -> Eigen::VectorXd
 {
     if (u_ext.size() != cs.K_hat.rows())

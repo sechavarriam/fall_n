@@ -24,16 +24,16 @@ namespace fall_n::gauss::detail {
 
 template <std::size_t Dim, std::size_t NumPoints>
 struct SimplexQuadratureRule {
-    using Point = std::array<double, Dim>;
+    using point_type = std::array<double, Dim>;
 
-    std::array<Point , NumPoints> points{};
+    std::array<point_type , NumPoints> points{};
     std::array<double, NumPoints> weights{};
 
     static constexpr std::size_t num_points = NumPoints;
     static constexpr std::size_t dim        = Dim;
 
-    constexpr const Point& get_point_coords(std::size_t i)  const noexcept { return points [i]; }
-    constexpr double       get_point_weight (std::size_t i)  const noexcept { return weights[i]; }
+    constexpr const point_type& xi(std::size_t i)  const noexcept { return points [i]; }
+    constexpr double       weight (std::size_t i)  const noexcept { return weights[i]; }
 };
 
 
@@ -184,7 +184,7 @@ inline consteval auto make_simplex_rule_3d_5() {
 // =============================================================================
 
 template <std::size_t Dim, std::size_t Order>
-consteval auto default_simplex_rule() {
+consteval auto default_simplex() {
     if constexpr (Dim == 1 && Order == 1) {
         return make_simplex_rule_1d_1();      // 1-point, degree 1
     }

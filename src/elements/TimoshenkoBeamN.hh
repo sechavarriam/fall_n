@@ -95,7 +95,7 @@ class TimoshenkoBeamN {
     using TMatrixT = Eigen::Matrix<double, total_dofs,  total_dofs>;
 
     // Reduced Lagrange basis for transverse shear — (N-1) points, order (N-2)
-    using ShearBasis = fall_n::math::LagrangeBasis_1D<n_gp>;
+    using ShearBasis = fall_n::math::LagrangeBasis1D<n_gp>;
 
     // ========================= Data ==========================================
 

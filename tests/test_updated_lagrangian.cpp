@@ -97,7 +97,7 @@ assemble_TL(
         S_voigt(static_cast<Eigen::Index>(k)) = S[k];
 
     Eigen::VectorXd f = kin.B.transpose() * S_voigt;
-    Eigen::MatrixXd K_mat = kin.B.transpose() * C_T4.voigt_matrix() * kin.B;
+    Eigen::MatrixXd K_mat = kin.B.transpose() * C_T4.matrix() * kin.B;
 
     auto S_matrix = TotalLagrangian::stress_voigt_to_matrix<dim>(S_voigt);
     Eigen::MatrixXd K_sigma =
@@ -195,7 +195,7 @@ TEST_CASE("push-forward of stress in 1D, 2D and 3D") {
         auto E = fall_n::math::green_lagrange(F);
         auto S = svk.second_piola_kirchhoff(E);
 
-        auto sigma = fall_n::math::push_forward(S, F);
+        auto sigma = fall_n::math::cauchy_stress(S, F);
 
         // σ = (1/J) F·S·Fᵀ  →  for 1D: σ₁₁ = F²·S₁₁/J = F·S₁₁
         double sigma_exp = F(0, 0) * S[0];    // J = F for 1D, so (F²·S)/F = F·S
@@ -211,12 +211,12 @@ TEST_CASE("push-forward of stress in 1D, 2D and 3D") {
         auto E = fall_n::math::green_lagrange(F);
         auto S = svk.second_piola_kirchhoff(E);
 
-        auto sigma = fall_n::math::push_forward(S, F);
+        auto sigma = fall_n::math::cauchy_stress(S, F);
         // Verify σ is symmetric
         CHECK(approx(sigma(0, 1), sigma(1, 0), 1e-14));
 
         // Verify round-trip: S = J F⁻¹·σ·F⁻ᵀ
-        auto S_rt = fall_n::math::pull_back(sigma, F);
+        auto S_rt = fall_n::math::second_piola(sigma, F);
         double err = 0.0;
         for (std::size_t k = 0; k < 3; ++k)
             err = std::max(err, std::abs(S[k] - S_rt[k]));
@@ -234,8 +234,8 @@ TEST_CASE("push-forward of stress in 1D, 2D and 3D") {
         auto E = fall_n::math::green_lagrange(F);
         auto S = nh.second_piola_kirchhoff(E);
 
-        auto sigma = fall_n::math::push_forward(S, F);
-        auto S_rt  = fall_n::math::pull_back(sigma, F);
+        auto sigma = fall_n::math::cauchy_stress(S, F);
+        auto S_rt  = fall_n::math::second_piola(sigma, F);
 
         double err = 0.0;
         for (std::size_t k = 0; k < 6; ++k)
@@ -391,7 +391,7 @@ TEST_CASE("push-forward tangent properties") {
 
         CHECK(CC.has_major_symmetry());
 
-        auto cc = fall_n::math::push_forward_tangent(CC, F);
+        auto cc = fall_n::math::spatial_tangent(CC, F);
         CHECK(cc.has_major_symmetry());
     }
 
@@ -402,8 +402,8 @@ TEST_CASE("push-forward tangent properties") {
         auto E = fall_n::math::green_lagrange(F);   // = 0
         auto CC = nh.material_tangent(E);
 
-        auto cc = fall_n::math::push_forward_tangent(CC, F);
-        CHECK(cc.approx_equal(CC, 1e-12));
+        auto cc = fall_n::math::spatial_tangent(CC, F);
+        CHECK(cc.is_close(CC, 1e-12));
     }
 }
 
@@ -574,7 +574,7 @@ TEST_CASE("pushed-forward tangent is symmetric and close to the material one") {
     auto CC = nh.material_tangent(E);
 
     // Push forward, then verify major symmetry
-    auto cc = fall_n::math::push_forward_tangent(CC, F);
+    auto cc = fall_n::math::spatial_tangent(CC, F);
     CHECK(cc.has_major_symmetry(1e-10));
 
     // Push forward preserves positive-definiteness heuristic:
@@ -586,8 +586,8 @@ TEST_CASE("pushed-forward tangent is symmetric and close to the material one") {
     F_small(0, 0) = 1.001;
     auto E_small = fall_n::math::green_lagrange(F_small);
     auto CC_small = nh.material_tangent(E_small);
-    auto cc_small = fall_n::math::push_forward_tangent(CC_small, F_small);
-    double diff = (cc_small.voigt_matrix() - CC_small.voigt_matrix()).norm();
+    auto cc_small = fall_n::math::spatial_tangent(CC_small, F_small);
+    double diff = (cc_small.matrix() - CC_small.matrix()).norm();
     CHECK(diff < 1.0);  // O(ε) difference
 }
 

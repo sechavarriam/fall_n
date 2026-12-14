@@ -45,7 +45,7 @@ bool reduced_rc_column_moment_curvature_closure_produces_finite_bundle()
         ReducedRCColumnMomentCurvatureClosureRunSpec{
             .structural_spec = {
                 .beam_nodes = 4,
-                .beam_axis_quadrature_family = fall_n::gauss::BeamAxisQuadratureFamily::GaussLobatto,
+                .beam_axis_quadrature_family = fall_n::gauss::Family::lobatto,
                 .axial_compression_force_mn = 0.02,
                 .write_hysteresis_csv = false,
                 .write_section_response_csv = true,
@@ -102,7 +102,7 @@ bool reduced_rc_column_moment_curvature_closure_writes_csv_contract()
         ReducedRCColumnMomentCurvatureClosureRunSpec{
             .structural_spec = {
                 .beam_nodes = 4,
-                .beam_axis_quadrature_family = fall_n::gauss::BeamAxisQuadratureFamily::GaussLobatto,
+                .beam_axis_quadrature_family = fall_n::gauss::Family::lobatto,
                 .axial_compression_force_mn = 0.02,
                 .write_hysteresis_csv = false,
                 .write_section_response_csv = true,
@@ -156,7 +156,7 @@ bool reduced_rc_column_moment_curvature_closure_keeps_representative_errors_boun
         ReducedRCColumnMomentCurvatureClosureRunSpec{
             .structural_spec = {
                 .beam_nodes = 4,
-                .beam_axis_quadrature_family = fall_n::gauss::BeamAxisQuadratureFamily::GaussLobatto,
+                .beam_axis_quadrature_family = fall_n::gauss::Family::lobatto,
                 .axial_compression_force_mn = 0.02,
                 .write_hysteresis_csv = false,
                 .write_section_response_csv = false,

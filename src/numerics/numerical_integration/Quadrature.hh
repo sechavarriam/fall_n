@@ -39,21 +39,21 @@ using defaultPointsContainer = std::array<double, nPoints>;
 namespace fall_n::gauss::detail {
 
 template<std::size_t nPoints, typename P=defaultPointsContainer<nPoints>, typename W=defaultWeightContainer<nPoints>>
-class Quadrature{
+class PointTable{
     public:
 
-    P evalPoints_;
-    W weights_   ; 
+    P points;
+    W weights   ; 
 
-    template<std::invocable<decltype(evalPoints_[0])> F>
+    template<std::invocable<decltype(points[0])> F>
     constexpr decltype(auto) operator()(F&& function2eval) const noexcept {
-        using returnType = std::invoke_result_t<F, decltype(evalPoints_[0])>;
+        using returnType = std::invoke_result_t<F, decltype(points[0])>;
 
         static_assert(!std::is_same_v<returnType, void>,
                       "Quadrature requires a callable that returns a value.");
 
         if constexpr(std::is_same_v<returnType,double>) {
-            return std::inner_product(weights_.begin(), weights_.end(), evalPoints_.begin(), double(0.0),  std::plus<>(),
+            return std::inner_product(weights.begin(), weights.end(), points.begin(), double(0.0),  std::plus<>(),
                 [&](const auto& w, const auto& x){
                 return w*function2eval(x);});
         }
@@ -61,20 +61,20 @@ class Quadrature{
         {
             using MatrixType = Eigen::Matrix<double, returnType::RowsAtCompileTime, returnType::ColsAtCompileTime>;
             return [&]<std::size_t... I>(std::index_sequence<I...>)->MatrixType{
-                return ((function2eval(evalPoints_[I])*weights_[I]) + ...);
+                return ((function2eval(points[I])*weights[I]) + ...);
             }(std::make_index_sequence<nPoints>{});
         }
         else //default
         {
-            returnType result = function2eval(evalPoints_[0])*weights_[0];  
+            returnType result = function2eval(points[0])*weights[0];  
             for(std::size_t i = 1; i < nPoints; ++i) {
-                result += function2eval(evalPoints_[i])*weights_[i];}
+                result += function2eval(points[i])*weights[i];}
             return result;       
             }
     }
 
-    constexpr Quadrature(){};
-    constexpr ~Quadrature(){};
+    constexpr PointTable(){};
+    constexpr ~PointTable(){};
 
 };
 

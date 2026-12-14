@@ -7,8 +7,8 @@
 namespace fall_n::gauss {
 
 enum class Endpoint {
-    Left,
-    Right
+    left,
+    right
 };
 
 }  // namespace fall_n::gauss
@@ -65,9 +65,9 @@ static consteval std::array<double, n> radau_left_points() {
     }
 }
 
-template<std::size_t n, Endpoint endpoint = Endpoint::Left> requires (n > 0)
+template<std::size_t n, Endpoint endpoint = Endpoint::left> requires (n > 0)
 static consteval std::array<double, n> radau_points() {
-    if constexpr (endpoint == Endpoint::Left) {
+    if constexpr (endpoint == Endpoint::left) {
         return radau_left_points<n>();
     } else {
         auto left = radau_left_points<n>();

@@ -126,10 +126,10 @@ bool run_small_strain_runtime_family_smoke()
         .max_bisections = 3,
     };
 
-    const std::array<fall_n::gauss::BeamAxisQuadratureFamily, 3> families{
-        fall_n::gauss::BeamAxisQuadratureFamily::GaussLegendre,
-        fall_n::gauss::BeamAxisQuadratureFamily::GaussLobatto,
-        fall_n::gauss::BeamAxisQuadratureFamily::GaussRadauLeft
+    const std::array<fall_n::gauss::Family, 3> families{
+        fall_n::gauss::Family::legendre,
+        fall_n::gauss::Family::lobatto,
+        fall_n::gauss::Family::radau_left
     };
 
     bool ok = true;
@@ -181,7 +181,7 @@ bool axial_compression_option_preserves_finite_response()
     const auto records = run_reduced_rc_column_small_strain_beam_case(
         ReducedRCColumnStructuralRunSpec{
             .beam_nodes = 2,
-            .beam_axis_quadrature_family = fall_n::gauss::BeamAxisQuadratureFamily::GaussLegendre,
+            .beam_axis_quadrature_family = fall_n::gauss::Family::legendre,
             .axial_compression_force_mn = 0.02,
             .write_hysteresis_csv = false,
             .print_progress = false,
@@ -219,7 +219,7 @@ bool equilibrated_axial_preload_stage_seeds_step_zero_section_force()
     const auto result = run_reduced_rc_column_small_strain_beam_case_result(
         ReducedRCColumnStructuralRunSpec{
             .beam_nodes = 4,
-            .beam_axis_quadrature_family = fall_n::gauss::BeamAxisQuadratureFamily::GaussLobatto,
+            .beam_axis_quadrature_family = fall_n::gauss::Family::lobatto,
             .axial_compression_force_mn = 0.02,
             .use_equilibrated_axial_preload_stage = true,
             .axial_preload_steps = 3,
@@ -279,7 +279,7 @@ bool base_side_moment_curvature_observable_is_finite_and_ordered()
     const auto result = run_reduced_rc_column_small_strain_beam_case_result(
         ReducedRCColumnStructuralRunSpec{
             .beam_nodes = 4,
-            .beam_axis_quadrature_family = fall_n::gauss::BeamAxisQuadratureFamily::GaussLobatto,
+            .beam_axis_quadrature_family = fall_n::gauss::Family::lobatto,
             .axial_compression_force_mn = 0.0,
             .write_hysteresis_csv = false,
             .write_section_response_csv = false,
@@ -347,7 +347,7 @@ bool section_observable_csv_contract_is_written()
     const auto result = run_reduced_rc_column_small_strain_beam_case_result(
         ReducedRCColumnStructuralRunSpec{
             .beam_nodes = 3,
-            .beam_axis_quadrature_family = fall_n::gauss::BeamAxisQuadratureFamily::GaussLegendre,
+            .beam_axis_quadrature_family = fall_n::gauss::Family::legendre,
             .axial_compression_force_mn = 0.02,
             .write_hysteresis_csv = false,
             .write_section_response_csv = true,
@@ -403,7 +403,7 @@ bool element_tangent_audit_csv_contract_is_written()
     const auto result = run_reduced_rc_column_small_strain_beam_case_result(
         ReducedRCColumnStructuralRunSpec{
             .beam_nodes = 3,
-            .beam_axis_quadrature_family = fall_n::gauss::BeamAxisQuadratureFamily::GaussLegendre,
+            .beam_axis_quadrature_family = fall_n::gauss::Family::legendre,
             .axial_compression_force_mn = 0.02,
             .write_hysteresis_csv = false,
             .write_section_response_csv = false,
@@ -473,7 +473,7 @@ bool elasticized_tangent_audits_remain_frozen_and_consistent()
         ReducedRCColumnStructuralRunSpec{
             .material_mode = ReducedRCColumnStructuralMaterialMode::elasticized,
             .beam_nodes = 3,
-            .beam_axis_quadrature_family = fall_n::gauss::BeamAxisQuadratureFamily::GaussLegendre,
+            .beam_axis_quadrature_family = fall_n::gauss::Family::legendre,
             .axial_compression_force_mn = 0.02,
             .write_hysteresis_csv = false,
             .write_section_response_csv = false,
@@ -538,7 +538,7 @@ bool segmented_continuation_preserves_the_baseline_history_contract()
     const auto result = run_reduced_rc_column_small_strain_beam_case_result(
         ReducedRCColumnStructuralRunSpec{
             .beam_nodes = 3,
-            .beam_axis_quadrature_family = fall_n::gauss::BeamAxisQuadratureFamily::GaussLegendre,
+            .beam_axis_quadrature_family = fall_n::gauss::Family::legendre,
             .continuation_kind =
                 ReducedRCColumnContinuationKind::
                     segmented_incremental_displacement_control,
@@ -579,7 +579,7 @@ bool reversal_guarded_continuation_refines_the_cyclic_history()
     const auto result = run_reduced_rc_column_small_strain_beam_case_result(
         ReducedRCColumnStructuralRunSpec{
             .beam_nodes = 3,
-            .beam_axis_quadrature_family = fall_n::gauss::BeamAxisQuadratureFamily::GaussLegendre,
+            .beam_axis_quadrature_family = fall_n::gauss::Family::legendre,
             .continuation_kind =
                 ReducedRCColumnContinuationKind::
                     reversal_guarded_incremental_displacement_control,
@@ -626,7 +626,7 @@ bool structural_control_state_exports_increment_diagnostics()
     const auto result = run_reduced_rc_column_small_strain_beam_case_result(
         ReducedRCColumnStructuralRunSpec{
             .beam_nodes = 4,
-            .beam_axis_quadrature_family = fall_n::gauss::BeamAxisQuadratureFamily::GaussLegendre,
+            .beam_axis_quadrature_family = fall_n::gauss::Family::legendre,
             .axial_compression_force_mn = 0.02,
             .use_equilibrated_axial_preload_stage = true,
             .axial_preload_steps = 3,
@@ -697,7 +697,7 @@ bool structural_monotonic_protocol_uses_declared_history()
     const auto result = run_reduced_rc_column_small_strain_beam_case_result(
         ReducedRCColumnStructuralRunSpec{
             .beam_nodes = 4,
-            .beam_axis_quadrature_family = fall_n::gauss::BeamAxisQuadratureFamily::GaussLobatto,
+            .beam_axis_quadrature_family = fall_n::gauss::Family::lobatto,
             .axial_compression_force_mn = 0.02,
             .use_equilibrated_axial_preload_stage = true,
             .axial_preload_steps = 3,
@@ -755,7 +755,7 @@ bool structural_baseline_reports_positive_timing_surface()
     const auto result = run_reduced_rc_column_small_strain_beam_case_result(
         ReducedRCColumnStructuralRunSpec{
             .beam_nodes = 3,
-            .beam_axis_quadrature_family = fall_n::gauss::BeamAxisQuadratureFamily::GaussLegendre,
+            .beam_axis_quadrature_family = fall_n::gauss::Family::legendre,
             .write_hysteresis_csv = false,
             .write_section_response_csv = false,
             .print_progress = false,
@@ -790,7 +790,7 @@ bool structural_elasticized_mode_preserves_finite_response()
         ReducedRCColumnStructuralRunSpec{
             .material_mode = ReducedRCColumnStructuralMaterialMode::elasticized,
             .beam_nodes = 4,
-            .beam_axis_quadrature_family = fall_n::gauss::BeamAxisQuadratureFamily::GaussLegendre,
+            .beam_axis_quadrature_family = fall_n::gauss::Family::legendre,
             .axial_compression_force_mn = 0.02,
             .write_hysteresis_csv = false,
             .write_section_response_csv = false,

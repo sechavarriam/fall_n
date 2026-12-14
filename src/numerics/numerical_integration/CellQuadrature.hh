@@ -9,7 +9,7 @@ namespace fall_n::gauss::detail {
 //template <std::size_t... n> // n: Number of quadrature points in each direction.
 //class CellQuadrature : public Quadrature<(n*...), std::array<geometry::Point<sizeof...(n)>,(n*...)>>  //For nodes as geometry::Point
 template <std::size_t... n> 
-class CellRule : public Quadrature<(n*...), std::array<std::array<double, sizeof...(n)>,(n*...)>> //For nodes as array of coordinates
+class CellRule : public PointTable<(n*...), std::array<std::array<double, sizeof...(n)>,(n*...)>> //For nodes as array of coordinates
 { 
   static constexpr std::size_t dim    {sizeof...(n)};
 
@@ -21,7 +21,7 @@ public:
   using Point      = std::array<double, dim>;
   using PointArray = std::array<Point , num_points>;
 
-  using Quadr = Quadrature<num_points, PointArray>;
+  using Quadr = PointTable<num_points, PointArray>;
   using Quadr::operator();
 
   static constexpr std::tuple< std::array<double,n>...> dir_eval_coords{legendre_points<n>()...}; //Coordinates in each direction.
@@ -33,7 +33,7 @@ public:
   constexpr void set_weights() noexcept{
     for(std::size_t i = 0; i < num_points; ++i){
         [&]<std::size_t... Is>(std::index_sequence<Is...>){
-            Quadr::weights_[i] = (std::get<Is>(dir_weights)[fall_n::util::unflatten<n...>(i)[Is]] * ...);
+            Quadr::weights[i] = (std::get<Is>(dir_weights)[fall_n::util::unflatten<n...>(i)[Is]] * ...);
         }(std::make_index_sequence<dim>{});
     };
   };
@@ -42,7 +42,7 @@ public:
     {
       for(std::size_t i = 0; i < num_points; ++i){
           [&]<std::size_t... Is>(std::index_sequence<Is...>){
-              Quadr::evalPoints_[i] = std::array{std::get<Is>(dir_eval_coords)[fall_n::util::unflatten<n...>(i)[Is]]...};  //Nodes as array of coordinates
+              Quadr::points[i] = std::array{std::get<Is>(dir_eval_coords)[fall_n::util::unflatten<n...>(i)[Is]]...};  //Nodes as array of coordinates
               //Quadr::evalPoints_[i].set_coord({std::get<Is>(dir_eval_coords)[utils::list_2_md_index<n...>(i)[Is]]...}); //Nodes as geomety::Point
           }(std::make_index_sequence<dim>{});
       };
@@ -52,11 +52,11 @@ public:
 
   // TODO: REVISAR QUE TAN VALIDO ES DEVOLVER UNA REFERENCIA.
   constexpr const Point& get_point_coords(std::size_t i) const noexcept{
-    return Quadr::evalPoints_[i];
+    return Quadr::points[i];
   };
 
   constexpr double get_point_weight(std::size_t i) const noexcept{
-    return Quadr::weights_[i];
+    return Quadr::weights[i];
   };
 
 

@@ -67,7 +67,7 @@ struct TrussTestFixture {
 
         PetscInt conn[2] = {0, 1};
         domain.make_element<LagrangeElement3D<2>>(
-            fall_n::gauss::GaussLegendreCellIntegrator<2>{}, 0, conn);
+            fall_n::gauss::Legendre<2>{}, 0, conn);
 
         domain.assemble_sieve();
     }
@@ -94,7 +94,7 @@ struct QuadraticTrussTestFixture {
 
         PetscInt conn[3] = {0, 1, 2};
         domain.make_element<LagrangeElement3D<3>>(
-            fall_n::gauss::GaussLegendreCellIntegrator<3>{}, 0, conn);
+            fall_n::gauss::Legendre<3>{}, 0, conn);
 
         domain.assemble_sieve();
     }

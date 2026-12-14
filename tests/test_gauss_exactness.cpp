@@ -153,15 +153,15 @@ struct FamilyInfo {
     std::string_view source;  // where the remainder comes from
 };
 
-template <fall_n::gauss::BeamAxisQuadratureFamily Family>
+template <fall_n::gauss::Family Family>
 constexpr FamilyInfo family_info()
 {
-    using enum fall_n::gauss::BeamAxisQuadratureFamily;
-    if constexpr (Family == GaussLegendre) {
+    using enum fall_n::gauss::Family;
+    if constexpr (Family == legendre) {
         return {"Gauss-Legendre", "Abramowitz and Stegun (1964) 25.4.29"};
-    } else if constexpr (Family == GaussLobatto) {
+    } else if constexpr (Family == lobatto) {
         return {"Gauss-Lobatto", "Abramowitz and Stegun (1964) 25.4.32"};
-    } else if constexpr (Family == GaussRadauLeft) {
+    } else if constexpr (Family == radau_left) {
         return {"left Gauss-Radau", "Abramowitz and Stegun (1964) 25.4.31"};
     } else {
         return {"right Gauss-Radau", "Abramowitz and Stegun (1964) 25.4.31, mirrored"};
@@ -170,31 +170,31 @@ constexpr FamilyInfo family_info()
 
 // Degree of exactness from theory. The one-point Lobatto and Radau members of the library
 // are the midpoint rule (node 0, weight 2), degree 1.
-template <fall_n::gauss::BeamAxisQuadratureFamily Family>
+template <fall_n::gauss::Family Family>
 int theory_degree(int n)
 {
-    using enum fall_n::gauss::BeamAxisQuadratureFamily;
-    if (Family == GaussLegendre || n == 1) return 2 * n - 1;
-    if (Family == GaussLobatto) return 2 * n - 3;
+    using enum fall_n::gauss::Family;
+    if (Family == legendre || n == 1) return 2 * n - 1;
+    if (Family == lobatto) return 2 * n - 3;
     return 2 * n - 2;
 }
 
-template <fall_n::gauss::BeamAxisQuadratureFamily Family>
+template <fall_n::gauss::Family Family>
 double line_remainder(int n)
 {
-    using enum fall_n::gauss::BeamAxisQuadratureFamily;
-    if (Family == GaussLegendre || n == 1) return legendre_remainder(n);
-    if (Family == GaussLobatto) return lobatto_remainder(n);
-    if (Family == GaussRadauLeft) return radau_remainder(n);
+    using enum fall_n::gauss::Family;
+    if (Family == legendre || n == 1) return legendre_remainder(n);
+    if (Family == lobatto) return lobatto_remainder(n);
+    if (Family == radau_left) return radau_remainder(n);
     return -radau_remainder(n);
 }
 
-template <fall_n::gauss::BeamAxisQuadratureFamily Family, std::size_t n>
+template <fall_n::gauss::Family Family, std::size_t n>
 void check_line_rule()
 {
     using Rule = fall_n::gauss::BeamAxisQuadratureT<Family, n>;
     constexpr int points = static_cast<int>(n);
-    constexpr int declared = fall_n::gauss::BeamAxisQuadratureTraits<Family, n>::polynomial_exactness_degree;
+    constexpr int declared = fall_n::gauss::FamilyTraits<Family, n>::exact_degree;
     constexpr FamilyInfo info = family_info<Family>();
 
     const LineScan s = scan_line<Rule>(declared);
@@ -211,7 +211,7 @@ void check_line_rule()
            s.miss / remainder, 1.0, remainder_rtol, info.source);
 }
 
-template <fall_n::gauss::BeamAxisQuadratureFamily Family, std::size_t... n>
+template <fall_n::gauss::Family Family, std::size_t... n>
 void check_line_family(std::index_sequence<n...>)
 {
     (check_line_rule<Family, n + 1>(), ...);
@@ -237,7 +237,7 @@ void check_cell_rule()
 {
     constexpr std::size_t D = sizeof...(n);
     constexpr std::array<int, D> points{static_cast<int>(n)...};
-    const fall_n::gauss::GaussLegendreCellIntegrator<n...> rule{};
+    const fall_n::gauss::Legendre<n...> rule{};
 
     std::string label = "Gauss-Legendre cell";
     for (std::size_t i = 0; i < D; ++i) label += std::format("{}{}", i == 0 ? " " : "x", points[i]);
@@ -365,8 +365,8 @@ auto sum_over(const Rule& rule)
     return [&rule](auto&& f) {
         double sum = 0.0;
         for (std::size_t i = 0; i < Rule::num_points; ++i) {
-            const auto& x = rule.get_point_coords(i);
-            sum += rule.get_point_weight(i) * f(Coords{x.data(), x.size()});
+            const auto& x = rule.xi(i);
+            sum += rule.weight(i) * f(Coords{x.data(), x.size()});
         }
         return sum;
     };
@@ -383,7 +383,7 @@ template <std::size_t D, std::size_t Order>
 void check_simplex_integrator(int declared, std::string_view source)
 {
     check_simplex_rule<D>(std::format("SimplexIntegrator<{}, {}>", D, Order),
-                          call_operator<fall_n::gauss::SimplexIntegrator<D, Order>>(), declared, source);
+                          call_operator<fall_n::gauss::SimplexRule<D, Order>>(), declared, source);
 }
 
 template <std::size_t D, std::size_t... n>
@@ -391,7 +391,7 @@ void check_conical_family(std::index_sequence<n...>)
 {
     (check_simplex_rule<D>(
          std::format("ConicalProductIntegrator<{}, {}>", D, n + 1),
-         call_operator<fall_n::gauss::ConicalProductIntegrator<D, n + 1>>(),
+         call_operator<fall_n::gauss::ConicalProduct<D, n + 1>>(),
          static_cast<int>(2 * (n + 1) - 1), "Stroud (1971)"),
      ...);
 }
@@ -400,22 +400,22 @@ void check_conical_family(std::index_sequence<n...>)
 
 TEST_CASE("Gauss-Legendre line rules are exact to degree 2n - 1 and miss at 2n")
 {
-    check_line_family<fall_n::gauss::BeamAxisQuadratureFamily::GaussLegendre>(std::make_index_sequence<20>{});
+    check_line_family<fall_n::gauss::Family::legendre>(std::make_index_sequence<20>{});
 }
 
 TEST_CASE("Gauss-Lobatto line rules are exact to degree 2n - 3 and miss at 2n - 2")
 {
-    check_line_family<fall_n::gauss::BeamAxisQuadratureFamily::GaussLobatto>(std::make_index_sequence<10>{});
+    check_line_family<fall_n::gauss::Family::lobatto>(std::make_index_sequence<10>{});
 }
 
 TEST_CASE("Gauss-Radau line rules are exact to degree 2n - 2 and miss at 2n - 1")
 {
     SUBCASE("node at the left end") {
-        check_line_family<fall_n::gauss::BeamAxisQuadratureFamily::GaussRadauLeft>(
+        check_line_family<fall_n::gauss::Family::radau_left>(
             std::make_index_sequence<10>{});
     }
     SUBCASE("node at the right end") {
-        check_line_family<fall_n::gauss::BeamAxisQuadratureFamily::GaussRadauRight>(
+        check_line_family<fall_n::gauss::Family::radau_right>(
             std::make_index_sequence<10>{});
     }
 }

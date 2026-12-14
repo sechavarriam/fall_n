@@ -66,7 +66,7 @@ namespace continuum {
 
 template <typename M>
 concept HyperelasticModelConcept =
-    fall_n::math::ValidDim<M::dimension> &&
+    fall_n::math::Embeddable<M::dimension> &&
     requires(const M& m, const fall_n::math::SymmetricTensor2<M::dimension>& E) {
         { m.energy(E)                   } -> std::convertible_to<double>;
         { m.second_piola_kirchhoff(E)   } -> std::same_as<fall_n::math::SymmetricTensor2<M::dimension>>;
@@ -98,7 +98,7 @@ concept HyperelasticModelConcept =
 // -----------------------------------------------------------------------------
 
 template <std::size_t dim>
-    requires fall_n::math::ValidDim<dim>
+    requires fall_n::math::Embeddable<dim>
 class SaintVenantKirchhoff {
 
     double lambda_;   ///< 1st Lamé parameter
@@ -206,7 +206,7 @@ public:
 // -----------------------------------------------------------------------------
 
 template <std::size_t dim>
-    requires fall_n::math::ValidDim<dim>
+    requires fall_n::math::Embeddable<dim>
 class CompressibleNeoHookean {
 
     double lambda_;
