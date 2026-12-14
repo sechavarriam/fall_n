@@ -73,8 +73,6 @@ TEST_CASE("Point satisfies the PointT concept") {
     static_assert(geometry::PointT<geometry::Point<1>>);
     static_assert(geometry::PointT<geometry::Point<2>>);
     static_assert(geometry::PointT<geometry::Point<3>>);
-    // The global alias also works.
-    static_assert(PointT<geometry::Point<3>>);
 }
 
 TEST_CASE("Point is usable at compile time") {

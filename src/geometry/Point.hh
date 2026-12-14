@@ -90,8 +90,4 @@ namespace geometry {
 
 } // namespace geometry
 
-// Re-export into global scope for backward compatibility.
-using geometry::PointViewT;
-using geometry::PointT;
-
 #endif

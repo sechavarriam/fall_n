@@ -21,9 +21,9 @@ bool approx(double a, double b, double tol = 1.0e-12) {
 } // namespace
 
 TEST_CASE("integration point satisfies the point view") {
-    static_assert(PointViewT<IntegrationPoint<1>>);
-    static_assert(PointViewT<IntegrationPoint<2>>);
-    static_assert(PointViewT<IntegrationPoint<3>>);
+    static_assert(geometry::PointViewT<IntegrationPoint<1>>);
+    static_assert(geometry::PointViewT<IntegrationPoint<2>>);
+    static_assert(geometry::PointViewT<IntegrationPoint<3>>);
 
     IntegrationPoint<3> gp;
     gp.set_coord(std::array<double, 3>{1.0, 2.0, 3.0});
@@ -45,7 +45,7 @@ TEST_CASE("material point forwards the coordinate view") {
     gp.set_weight(2.0);
     mp.bind_integration_point(gp);
 
-    static_assert(PointViewT<MaterialPoint<Policy>>);
+    static_assert(geometry::PointViewT<MaterialPoint<Policy>>);
     CHECK(mp.integration_point() == &gp);
     CHECK(mp.data() == gp.data());
     CHECK(approx(mp.coord(1), 0.5));
@@ -60,7 +60,7 @@ TEST_CASE("node section forwards geometry and dofs") {
 
     section::NodeSection<3> ns(node);
 
-    static_assert(PointViewT<section::NodeSection<3>>);
+    static_assert(geometry::PointViewT<section::NodeSection<3>>);
     CHECK(ns.data() == node.data());
     CHECK(ns.dof_data() == node.dof_data());
     CHECK(approx(ns.coord(2), 3.0));
@@ -76,7 +76,7 @@ TEST_CASE("material section forwards the integration point view") {
     gp.set_weight(1.5);
     ms.bind_integration_point(gp);
 
-    static_assert(PointViewT<MaterialSection<TimoshenkoBeam3D>>);
+    static_assert(geometry::PointViewT<MaterialSection<TimoshenkoBeam3D>>);
     CHECK(ms.integration_point() == &gp);
     CHECK(ms.data() == gp.data());
     CHECK(approx(ms.coord(0), 0.75));

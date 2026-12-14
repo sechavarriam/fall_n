@@ -59,18 +59,6 @@ public:
           id_{tag} {}
 };
 
-template <typename T>
-concept VertexT = PointT<T> && requires(T v) {
-    { v.id() } -> std::convertible_to<std::size_t>;
-    { v.set_id(std::size_t{}) } -> std::same_as<void>;
-};
-
-static_assert(VertexT<Vertex<1>>);
-static_assert(VertexT<Vertex<2>>);
-static_assert(VertexT<Vertex<3>>);
-
 } // namespace geometry
-
-using geometry::VertexT;
 
 #endif // FALL_N_VERTEX_HH
