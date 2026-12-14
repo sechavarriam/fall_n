@@ -236,7 +236,7 @@ int main(int argc, char* argv[]) {
         .y_axes       = {Y_GRID.begin(), Y_GRID.end()},
         .num_stories  = NUM_STORIES,
         .story_height = STORY_HEIGHT,
-        .include_slabs = false,   // frame-only: isolate beam/column behaviour
+        .slab_group   = "",      // frame-only: isolate beam/column behaviour
     });
 
     std::println("  Nodes         : {}", domain.num_nodes());

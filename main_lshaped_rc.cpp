@@ -313,7 +313,6 @@ int main(int argc, char* argv[]) {
         .cutout_y_start = CUTOUT_Y_START,
         .cutout_y_end   = CUTOUT_Y_END,
         .cutout_above_story = CUTOUT_ABOVE,
-        .include_slabs  = true,
     });
 
     std::println("  Grid       : {}×{} plan, {} stories ({:.1f} m)",

@@ -238,12 +238,12 @@ int main(int argc, char* argv[]) {
         .y_axes          = {Y_GRID.begin(), Y_GRID.end()},
         .num_stories     = NUM_STORIES,
         .story_height    = STORY_HEIGHT,
+        .slab_group      = "",      // frame-only for computational speed
         .cutout_x_start  = CUTOUT_X_START,
         .cutout_x_end    = CUTOUT_X_END,
         .cutout_y_start  = CUTOUT_Y_START,
         .cutout_y_end    = CUTOUT_Y_END,
         .cutout_above_story = CUTOUT_ABOVE,
-        .include_slabs   = false,   // frame-only for computational speed
     });
 
     std::println("  Plan          : {} bays X × {} bays Y, L-shape with cutout",

@@ -166,6 +166,14 @@ struct BuildingGrid {
 };
 
 // ─────────────────────────────────────────────────────────────────────
+//  FrameCell — line cell of the column and beam members
+// ─────────────────────────────────────────────────────────────────────
+//    line2: 2-node line, 2 Gauss-Legendre points.
+//    line4: 4-node line with two interior nodes at the thirds of the
+//           member, 3 Gauss-Lobatto stations (Timoshenko N = 4 frames).
+enum class FrameCell { line2, line4 };
+
+// ─────────────────────────────────────────────────────────────────────
 //  FramedBuildingSpec — user-facing specification
 // ─────────────────────────────────────────────────────────────────────
 struct FramedBuildingSpec {
@@ -175,6 +183,8 @@ struct FramedBuildingSpec {
     double story_height;
 
     // Physical group names (defaults match common convention).
+    // An empty slab_group creates no slab (quad) geometries: frame-only
+    // analysis with beam and column elements only.
     std::string column_group = "Columns";
     std::string beam_group   = "Beams";
     std::string slab_group   = "Slabs";
@@ -187,9 +197,7 @@ struct FramedBuildingSpec {
     int cutout_y_start = 0, cutout_y_end = 0;
     int cutout_above_story = 0;
 
-    // When false, slab (quad) geometries are not created in the domain.
-    // Useful for frame-only analysis (beam + column elements only).
-    bool include_slabs = true;
+    FrameCell frame = FrameCell::line2;
 };
 
 // ─────────────────────────────────────────────────────────────────────
@@ -219,8 +227,12 @@ make_building_domain(const FramedBuildingSpec& spec)
     Domain<3> domain;
 
     // ── Nodes ─────────────────────────────────────────────────────
-    const auto total = static_cast<std::size_t>(grid.total_nodes());
-    domain.preallocate_node_capacity(total);
+    // A line4 member adds two interior nodes to the grid nodes.
+    const auto frame_aux_nodes = (spec.frame == FrameCell::line4)
+        ? static_cast<std::size_t>(2) * (grid.num_columns() + grid.num_beams())
+        : std::size_t{0};
+    domain.preallocate_node_capacity(
+        static_cast<std::size_t>(grid.total_nodes()) + frame_aux_nodes);
 
     for (int level = 0; level < nl; ++level) {
         for (int iy = 0; iy < ny; ++iy) {
@@ -236,143 +248,28 @@ make_building_domain(const FramedBuildingSpec& spec)
     }
 
     std::size_t tag = 0;
-
-    // ── Columns (vertical 2-node line elements) ──────────────────
-    for (int level = 0; level < ns; ++level) {
-        for (int iy = 0; iy < ny; ++iy) {
-            for (int ix = 0; ix < nx; ++ix) {
-                if (!grid.is_node_active(ix, iy, level)
-                    || !grid.is_node_active(ix, iy, level + 1))
-                    continue;
-                PetscInt conn[2] = {
-                    grid.node_id(ix, iy, level),
-                    grid.node_id(ix, iy, level + 1)
-                };
-                auto& geom = domain.make_element<LagrangeElement3D<2>>(
-                    gauss::Legendre<2>{}, tag++, conn);
-                geom.set_physical_group(spec.column_group);
-            }
-        }
-    }
-
-    // ── Beams (horizontal 2-node line elements, X then Y) ────────
-    for (int level = 1; level <= ns; ++level) {
-        // X-direction beams
-        for (int iy = 0; iy < ny; ++iy) {
-            for (int ix = 0; ix < nx - 1; ++ix) {
-                if (!grid.is_node_active(ix, iy, level)
-                    || !grid.is_node_active(ix + 1, iy, level))
-                    continue;
-                PetscInt conn[2] = {
-                    grid.node_id(ix, iy, level),
-                    grid.node_id(ix + 1, iy, level)
-                };
-                auto& geom = domain.make_element<LagrangeElement3D<2>>(
-                    gauss::Legendre<2>{}, tag++, conn);
-                geom.set_physical_group(spec.beam_group);
-            }
-        }
-        // Y-direction beams
-        for (int ix = 0; ix < nx; ++ix) {
-            for (int iy = 0; iy < ny - 1; ++iy) {
-                if (!grid.is_node_active(ix, iy, level)
-                    || !grid.is_node_active(ix, iy + 1, level))
-                    continue;
-                PetscInt conn[2] = {
-                    grid.node_id(ix, iy, level),
-                    grid.node_id(ix, iy + 1, level)
-                };
-                auto& geom = domain.make_element<LagrangeElement3D<2>>(
-                    gauss::Legendre<2>{}, tag++, conn);
-                geom.set_physical_group(spec.beam_group);
-            }
-        }
-    }
-
-    // ── Slabs (4-node quad elements) ─────────────────────────────
-    if (spec.include_slabs) {
-    for (int level = 1; level <= ns; ++level) {
-        for (int iy = 0; iy < ny - 1; ++iy) {
-            for (int ix = 0; ix < nx - 1; ++ix) {
-                if (!grid.is_bay_active(ix, iy, level)) continue;
-                PetscInt conn[4] = {
-                    grid.node_id(ix,     iy,     level),
-                    grid.node_id(ix + 1, iy,     level),
-                    grid.node_id(ix,     iy + 1, level),
-                    grid.node_id(ix + 1, iy + 1, level)
-                };
-                auto& geom = domain.make_element<LagrangeElement3D<2, 2>>(
-                    gauss::Legendre<2, 2>{}, tag++, conn);
-                geom.set_physical_group(spec.slab_group);
-            }
-        }
-    }
-    } // include_slabs
-
-    domain.assemble_sieve();
-
-    return {std::move(domain), std::move(grid)};
-}
-
-
-// ─────────────────────────────────────────────────────────────────────
-//  make_building_domain_timoshenko_n4_lobatto -- 4-node frame geometry
-// ─────────────────────────────────────────────────────────────────────
-inline std::pair<Domain<3>, BuildingGrid>
-make_building_domain_timoshenko_n4_lobatto(const FramedBuildingSpec& spec)
-{
-    const int nx = static_cast<int>(spec.x_axes.size());
-    const int ny = static_cast<int>(spec.y_axes.size());
-    const int ns = spec.num_stories;
-    const int nl = ns + 1;
-
-    std::vector<double> z_levels(static_cast<std::size_t>(nl));
-    for (int k = 0; k < nl; ++k) {
-        z_levels[static_cast<std::size_t>(k)] =
-            spec.story_height * static_cast<double>(k);
-    }
-
-    BuildingGrid grid{
-        spec.x_axes, spec.y_axes, z_levels,
-        nx, ny, ns, spec.story_height,
-        spec.cutout_x_start, spec.cutout_x_end,
-        spec.cutout_y_start, spec.cutout_y_end,
-        spec.cutout_above_story
-    };
-
-    Domain<3> domain;
-    const auto frame_aux_nodes =
-        static_cast<std::size_t>(2) * (grid.num_columns() + grid.num_beams());
-    domain.preallocate_node_capacity(
-        static_cast<std::size_t>(grid.total_nodes()) + frame_aux_nodes);
-
-    for (int level = 0; level < nl; ++level) {
-        for (int iy = 0; iy < ny; ++iy) {
-            for (int ix = 0; ix < nx; ++ix) {
-                if (!grid.is_node_active(ix, iy, level)) {
-                    continue;
-                }
-                domain.add_node(
-                    grid.node_id(ix, iy, level),
-                    spec.x_axes[static_cast<std::size_t>(ix)],
-                    spec.y_axes[static_cast<std::size_t>(iy)],
-                    z_levels[static_cast<std::size_t>(level)]);
-            }
-        }
-    }
-
-    std::size_t tag = 0;
     PetscInt next_aux_node = static_cast<PetscInt>(nl * nx * ny);
 
-    auto add_line4 = [&](double ax,
-                         double ay,
-                         double az,
-                         PetscInt node_a,
-                         double bx,
-                         double by,
-                         double bz,
-                         PetscInt node_b,
-                         const std::string& physical_group) {
+    // One column or beam from grid node a at (ax, ay, az) to grid node b
+    // at (bx, by, bz).  The interior nodes of a line4 member are numbered
+    // after the dense grid numbering, in member order.
+    auto add_member = [&](double ax,
+                          double ay,
+                          double az,
+                          PetscInt node_a,
+                          double bx,
+                          double by,
+                          double bz,
+                          PetscInt node_b,
+                          const std::string& physical_group) {
+        if (spec.frame == FrameCell::line2) {
+            PetscInt conn[2] = {node_a, node_b};
+            auto& geom = domain.make_element<LagrangeElement3D<2>>(
+                gauss::Legendre<2>{}, tag++, conn);
+            geom.set_physical_group(physical_group);
+            return;
+        }
+
         const PetscInt node_i = next_aux_node++;
         const PetscInt node_j = next_aux_node++;
         domain.add_node(static_cast<std::size_t>(node_i),
@@ -390,6 +287,7 @@ make_building_domain_timoshenko_n4_lobatto(const FramedBuildingSpec& spec)
         geom.set_physical_group(physical_group);
     };
 
+    // ── Columns (vertical line elements) ─────────────────────────
     for (int level = 0; level < ns; ++level) {
         for (int iy = 0; iy < ny; ++iy) {
             for (int ix = 0; ix < nx; ++ix) {
@@ -399,15 +297,16 @@ make_building_domain_timoshenko_n4_lobatto(const FramedBuildingSpec& spec)
                 }
                 const double x = spec.x_axes[static_cast<std::size_t>(ix)];
                 const double y = spec.y_axes[static_cast<std::size_t>(iy)];
-                add_line4(x, y, z_levels[static_cast<std::size_t>(level)],
-                          grid.node_id(ix, iy, level),
-                          x, y, z_levels[static_cast<std::size_t>(level + 1)],
-                          grid.node_id(ix, iy, level + 1),
-                          spec.column_group);
+                add_member(x, y, z_levels[static_cast<std::size_t>(level)],
+                           grid.node_id(ix, iy, level),
+                           x, y, z_levels[static_cast<std::size_t>(level + 1)],
+                           grid.node_id(ix, iy, level + 1),
+                           spec.column_group);
             }
         }
     }
 
+    // ── Beams (horizontal line elements, X then Y) ───────────────
     for (int level = 1; level <= ns; ++level) {
         const double z = z_levels[static_cast<std::size_t>(level)];
         for (int iy = 0; iy < ny; ++iy) {
@@ -416,7 +315,7 @@ make_building_domain_timoshenko_n4_lobatto(const FramedBuildingSpec& spec)
                     !grid.is_node_active(ix + 1, iy, level)) {
                     continue;
                 }
-                add_line4(
+                add_member(
                     spec.x_axes[static_cast<std::size_t>(ix)],
                     spec.y_axes[static_cast<std::size_t>(iy)],
                     z,
@@ -434,7 +333,7 @@ make_building_domain_timoshenko_n4_lobatto(const FramedBuildingSpec& spec)
                     !grid.is_node_active(ix, iy + 1, level)) {
                     continue;
                 }
-                add_line4(
+                add_member(
                     spec.x_axes[static_cast<std::size_t>(ix)],
                     spec.y_axes[static_cast<std::size_t>(iy)],
                     z,
@@ -448,7 +347,8 @@ make_building_domain_timoshenko_n4_lobatto(const FramedBuildingSpec& spec)
         }
     }
 
-    if (spec.include_slabs) {
+    // ── Slabs (4-node quad elements) ─────────────────────────────
+    if (!spec.slab_group.empty()) {
         for (int level = 1; level <= ns; ++level) {
             for (int iy = 0; iy < ny - 1; ++iy) {
                 for (int ix = 0; ix < nx - 1; ++ix) {
@@ -582,42 +482,6 @@ void apply_building_self_weight(
                 model.apply_node_force(
                     grid.node_id(ix + 1, iy + 1, level),
                     0.0, 0.0, -w_quarter, 0.0, 0.0, 0.0);
-            }
-        }
-    }
-}
-
-
-// ─────────────────────────────────────────────────────────────────────
-//  apply_triangular_lateral_load — height-proportional lateral forces
-// ─────────────────────────────────────────────────────────────────────
-//
-//  Applies lateral force at each floor node, weighted linearly by
-//  story level:  F_node = amplitude * (level / num_stories)
-//  in the specified direction (0=X, 1=Y).
-//
-template <typename ModelT>
-void apply_triangular_lateral_load(
-    ModelT& model,
-    const BuildingGrid& grid,
-    int direction,         // 0 = X, 1 = Y
-    double amplitude)
-{
-    const int nx = grid.num_axes_x;
-    const int ny = grid.num_axes_y;
-    const int ns = grid.num_stories;
-
-    for (int level = 1; level <= ns; ++level) {
-        const double w = amplitude
-                       * static_cast<double>(level) / static_cast<double>(ns);
-        for (int iy = 0; iy < ny; ++iy) {
-            for (int ix = 0; ix < nx; ++ix) {
-                if (!grid.is_node_active(ix, iy, level)) continue;
-                const double fx = (direction == 0) ? w : 0.0;
-                const double fy = (direction == 1) ? w : 0.0;
-                model.apply_node_force(
-                    grid.node_id(ix, iy, level),
-                    fx, fy, 0.0, 0.0, 0.0, 0.0);
             }
         }
     }

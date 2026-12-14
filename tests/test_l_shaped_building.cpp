@@ -248,12 +248,13 @@ TEST_CASE("beam count of an L-shaped building") {
 }
 
 TEST_CASE("Timoshenko N=4 frame domain with Lobatto stations") {
-    auto [domain, grid] = fall_n::make_building_domain_timoshenko_n4_lobatto({
+    auto [domain, grid] = fall_n::make_building_domain({
         .x_axes       = {0.0, 6.0},
         .y_axes       = {0.0, 5.0},
         .num_stories  = 1,
         .story_height = 3.2,
-        .include_slabs = false,
+        .slab_group   = "",
+        .frame        = fall_n::FrameCell::line4,
     });
 
     const std::size_t frame_elements =

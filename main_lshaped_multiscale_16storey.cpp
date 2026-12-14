@@ -2981,17 +2981,18 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[2] Building L-shaped structural domain (16 stories)...");
 
-    auto [domain, grid] = make_building_domain_timoshenko_n4_lobatto({
+    auto [domain, grid] = make_building_domain({
         .x_axes          = {X_GRID.begin(), X_GRID.end()},
         .y_axes          = {Y_GRID.begin(), Y_GRID.end()},
         .num_stories     = NUM_STORIES,
         .story_height    = STORY_HEIGHT,
+        .slab_group      = "",
         .cutout_x_start  = CUTOUT_X_START,
         .cutout_x_end    = CUTOUT_X_END,
         .cutout_y_start  = CUTOUT_Y_START,
         .cutout_y_end    = CUTOUT_Y_END,
         .cutout_above_story = CUTOUT_ABOVE,
-        .include_slabs   = false,
+        .frame           = FrameCell::line4,
     });
 
     std::println("  Plan          : {} bays X × {} bays Y, L-shape with cutout",
