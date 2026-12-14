@@ -99,13 +99,14 @@ def main(argv=None) -> int:
     archive = pathlib.Path(args.archive)
 
     applied_file = root / "tools" / "naming" / "applied.txt"
-    batches = [b.strip() for b in applied_file.read_text(encoding="utf-8").split()
-               if b.strip() and not b.startswith("#")] if applied_file.exists() else []
-    rows = []
+    batches = [line.strip() for line in applied_file.read_text(encoding="utf-8").splitlines()
+               if line.strip() and not line.lstrip().startswith("#")] if applied_file.exists() else []
+    # One pass per batch, in the order they were applied, as on main: a wrap batch
+    # qualifies a name and the batch after it renames the qualified name.
     table = root / args.table
-    if batches and table.exists():
-        for b in batches:
-            rows += apply.load_rows(table, b)
+    passes = [apply.load_rows(table, b) for b in batches] if table.exists() else []
+    passes = [p for p in passes if p]
+    rows = [r for p in passes for r in p]
     dest = load_destinations(root)
 
     if args.commit:
@@ -129,9 +130,10 @@ def main(argv=None) -> int:
             if text is None:
                 texts.append(None)
                 continue
-            if path.endswith((".hh", ".cpp", ".h", ".hpp")) and rows:
-                text, _, amb, errs = apply.rename_text(text, tgt, rows, owners=owners)
-                notes += [f"ambiguous {a[0]}:{a[1]} {a[2]}" for a in amb] + errs
+            if path.endswith((".hh", ".cpp", ".h", ".hpp")):
+                for batch_rows in passes:
+                    text, _, amb, errs = apply.rename_text(text, tgt, batch_rows, owners=owners)
+                    notes += [f"ambiguous {a[0]}:{a[1]} {a[2]}" for a in amb] + errs
             if path.endswith((".hh", ".cpp", ".h", ".hpp")):
                 text = rewrite_includes(text, path, root, dest)
             texts.append(text)

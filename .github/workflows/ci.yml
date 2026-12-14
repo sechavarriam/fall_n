@@ -37,6 +37,7 @@ jobs:
           python tools/naming/test_loop.py
           python tools/naming/test_move.py
           python tools/naming/test_coverage.py
+          python tools/naming/test_port.py
 
       - name: Naming rules (report)
         run: python tools/naming/check.py
