@@ -54,7 +54,7 @@ Usage
          [--priority idle|below|normal] [--select includes|all] [--recheck changed|errors]
          [--tu-filter RE ...] [--tu-exclude RE ...] [--max-tus N] [--db-source-root DIR]
          [--compiler PATH] [--extra-flag=-DX ...] [--keep-warnings] [--timeout S]
-         [--positions seed.csv] [--trust-suggestions] [--list-tus]
+         [--positions seed.csv] [--trust-suggestions] [--list-tus] [--requires-warn]
   py -3.12 tools/naming/loop.py --restore --root TREE --run-dir DIR
 Start from a clean tree (the parent of the batch): the loop rewrites it in place and leaves
 it in the state of the last pass. --list-tus applies once, prints the units that pass 1
@@ -994,6 +994,8 @@ def run_apply(args, root, table, positions_csv, ambiguous_csv):
            "--ambiguous-out", str(ambiguous_csv)]
     if args.paths:
         cmd += ["--paths", *args.paths]
+    if args.requires_warn:
+        cmd.append("--requires-warn")
     p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     return p.returncode, p.stdout.decode("utf-8", "replace")
 
@@ -1031,6 +1033,9 @@ def main(argv=None) -> int:
     ap.add_argument("--compiler", help="compiler to use instead of the database's")
     ap.add_argument("--extra-flag", action="append", default=[])
     ap.add_argument("--keep-warnings", action="store_true")
+    ap.add_argument("--requires-warn", action="store_true",
+                    help="passed to apply.py: requires-expressions that name a renamed member "
+                         "are warnings; only with a branch census before and after the batch")
     ap.add_argument("--timeout", type=float, default=0, help="seconds per unit, 0 = none")
     ap.add_argument("--positions", help="seed positions (a positions.csv of an earlier run)")
     ap.add_argument("--trust-suggestions", action="store_true",
