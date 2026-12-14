@@ -149,7 +149,7 @@ public:
   /// policy stores the Almansi strain e, which the law does not take as its argument, so the
   /// stress is the Cauchy stress σ = J⁻¹ F S Fᵀ at the current configuration, the stress the
   /// element assembles with [Bonet and Wood 2008, sec. 5.5]. `u_e` is read only by that
-  /// policy.
+  /// policy (see needs_displacement); the others accept an empty vector.
   [[nodiscard]] auto reported_stress(std::size_t gp, const Eigen::VectorXd& u_e) const {
       const auto& mp = material_points_[gp];
       if constexpr (std::same_as<KinematicPolicy, continuum::UpdatedLagrangian>) {
@@ -165,12 +165,30 @@ public:
       }
   }
 
+  /// True when reported_stress reads the element displacements, that is, under the
+  /// updated Lagrangian policy. Callers extract `u_e` only in that case, so a query
+  /// made without a displacement vector stays valid for the other policies.
+  static constexpr bool needs_displacement =
+      std::same_as<KinematicPolicy, continuum::UpdatedLagrangian>;
+
+  /// Element displacements for reported_stress: extracted from `u_local` when the policy
+  /// reads them, empty otherwise. Throws std::invalid_argument when the policy needs them
+  /// and `u_local` is null.
+  [[nodiscard]] Eigen::VectorXd reported_stress_input(Vec u_local) const {
+      if constexpr (needs_displacement) {
+          if (u_local == nullptr)
+              throw std::invalid_argument(
+                  "ContinuumElement: the updated Lagrangian stress needs the displacement vector");
+          return extract_element_dofs(u_local);
+      } else {
+          return {};
+      }
+  }
+
   std::vector<GaussFieldRecord> collect_gauss_fields(Vec u_local) const {
       std::vector<GaussFieldRecord> records;
       records.reserve(material_points_.size());
-      Eigen::VectorXd u_e;
-      if constexpr (std::same_as<KinematicPolicy, continuum::UpdatedLagrangian>)
-          u_e = extract_element_dofs(u_local);
+      const Eigen::VectorXd u_e = reported_stress_input(u_local);
       for (std::size_t gp = 0; gp < material_points_.size(); ++gp) {
           const auto& mp = material_points_[gp];
           GaussFieldRecord rec;

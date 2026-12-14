@@ -598,7 +598,7 @@ public:
                 };
                 Eigen::VectorXd u_e;
                 if constexpr (reports)
-                    u_e = elements_[e].extract_element_dofs(current_state_.get());
+                    u_e = elements_[e].reported_stress_input(current_state_.get());
                 std::size_t gp = 0;
                 for (const auto& mp : mps) {
                     typename ModelState<dim>::GaussPointData gpd;

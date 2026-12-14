@@ -43,6 +43,7 @@
 #include <cmath>
 #include <cstddef>
 #include <numbers>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -644,4 +645,24 @@ TEST_CASE("updated Lagrangian model state reports the Cauchy stress") {
                    " UL block, model-state stress against sigma, largest error over max |sigma|",
                r.stress, state_tol, law_source(law));
     }
+}
+
+// Gauss-point snapshots may be requested without a displacement vector (the two-scale
+// consistency test does so). Only the updated Lagrangian stress reads the displacements,
+// and that policy refuses a null vector instead of reading through it.
+TEST_CASE("stress queries without a displacement vector") {
+    const auto material = make_material(Law::svk);
+    Domain<3> D;
+    build_hex(D, distorted_corners());
+
+    Element<continuum::TotalLagrangian> tl{&D.element(0), material};
+    CHECK(tl.reported_stress_input(nullptr).size() == 0);
+    const FEM_Element wrapped{tl};
+    std::vector<GaussPointSnapshot> snapshots;
+    CHECK_NOTHROW(snapshots = wrapped.gauss_point_snapshots(nullptr));
+    CHECK(snapshots.size() == tl.num_integration_points());
+
+    Element<continuum::UpdatedLagrangian> ul{&D.element(0), material};
+    CHECK_THROWS_AS(static_cast<void>(ul.reported_stress_input(nullptr)),
+                    std::invalid_argument);
 }

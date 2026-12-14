@@ -256,12 +256,13 @@ class FEM_Element {
                     has_geometry = true;
                 }
 
+                // u_local may be null: only the updated Lagrangian continuum reads it.
                 constexpr bool reports = requires(const Eigen::VectorXd& u) {
                     element_.reported_stress(std::size_t{0}, u);
                 };
                 Eigen::VectorXd u_e;
                 if constexpr (reports)
-                    u_e = element_.extract_element_dofs(u_local);
+                    u_e = element_.reported_stress_input(u_local);
 
                 std::size_t gp_idx = 0;
                 for (const auto& mp : mps) {

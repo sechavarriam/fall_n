@@ -1656,7 +1656,7 @@ public:
                 };
                 Eigen::VectorXd u_e;
                 if constexpr (reports)
-                    u_e = element.extract_element_dofs(model_->state_vector());
+                    u_e = element.reported_stress_input(model_->state_vector());
                 std::size_t gp = 0;
 
                 for (const auto& mp : mat_points) {
