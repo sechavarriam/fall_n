@@ -29,8 +29,6 @@ class GmshDomainBuilder
     GmshMesh  mesh_info_;
     Domain3D* domain_;
 
-    bool are_elements_aggregated_{false};
-
     // ── Physical-group support ──────────────────────────────────────────
     // Map: entityDim → (entityTag → physical group name)
     // Built from $PhysicalNames + $Entities sections.
@@ -265,7 +263,6 @@ public:
                 }
             }
         }
-        are_elements_aggregated_ = true;
     };
 
     GmshDomainBuilder(std::string_view filename, Domain3D &domain) : mesh_info_(filename), domain_(std::addressof(domain))

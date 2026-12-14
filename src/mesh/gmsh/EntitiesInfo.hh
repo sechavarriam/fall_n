@@ -68,17 +68,12 @@ namespace gmsh
 
     struct EntitiesInfo
     {
-        using Point   = Entity::Point;
-        using Curve   = Entity::GeneralEntity;
-        using Surface = Entity::GeneralEntity;
-        using Volume  = Entity::GeneralEntity;
-
         std::array<std::size_t, 4> num_entities{0, 0, 0, 0}; // numPoints(size_t) numCurves(size_t) numSurfaces(size_t) numVolumes(size_t)
 
-        std::vector<Point>   points;
-        std::vector<Curve>   curves;
-        std::vector<Surface> surfaces;
-        std::vector<Volume>  volumes;
+        std::vector<Entity::Point>         points;
+        std::vector<Entity::GeneralEntity> curves;
+        std::vector<Entity::GeneralEntity> surfaces;
+        std::vector<Entity::GeneralEntity> volumes;
 
         EntitiesInfo(std::string_view keword_info)
         {
@@ -116,7 +111,7 @@ namespace gmsh
                     physical_tags.push_back(get_number(physical_tag));
                 }
                 //points.emplace_back(std::move(Point{tag, X, Y, Z, num_physical_tags, physical_tags}));
-                points.emplace_back(Point{tag, X, Y, Z, num_physical_tags, physical_tags});
+                points.emplace_back(Entity::Point{tag, X, Y, Z, num_physical_tags, physical_tags});
                 char_pos = line_limit + 1;
             };
 

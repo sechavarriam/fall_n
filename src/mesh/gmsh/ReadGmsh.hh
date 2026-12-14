@@ -101,9 +101,7 @@ namespace gmsh
         std::string filename_;
         std::string buffer_; // Podría ser un char*
 
-        std::string_view buffer_view_;
-        
-    public:
+    private:
         /// Text between the keyword N and its end keyword N + 1, without the
         /// newline after the keyword; std::nullopt when either is missing.
         template <std::size_t N>
@@ -114,7 +112,7 @@ namespace gmsh
             if (begin == std::string::npos || end == std::string::npos) return std::nullopt;
             const std::size_t pos = begin + std::string_view{msh_keywords[N]}.size() + 1;
             if (end < pos) return std::nullopt;
-            return buffer_view_.substr(pos, end - pos);
+            return std::string_view{buffer_}.substr(pos, end - pos);
         }
 
         /// A required section, or std::runtime_error naming the file.
@@ -126,12 +124,7 @@ namespace gmsh
                                      + " missing in '" + filename_ + "'");
         }
 
-        [[nodiscard]] std::string_view view_MeshFormat() const { return required_section<0>(); }
-        [[nodiscard]] auto view_PhysicalNames() const { return view_keyword_info<2>(); }
-        [[nodiscard]] auto view_Entities() const { return view_keyword_info<4>(); }
-        [[nodiscard]] std::string_view view_Nodes() const { return required_section<8>(); }
-        [[nodiscard]] std::string_view view_Elements() const { return required_section<10>(); }
-
+    public:
         MSHReader(std::string_view filename) : filename_(filename)
         {
             // https://stackoverflow.com/questions/18398167/how-to-copy-a-txt-file-to-a-char-array-in-c
@@ -150,13 +143,12 @@ namespace gmsh
                 if (pos != std::string::npos) keyword_position_[i] = pos;
                 ++i;
             }
-            buffer_view_ = std::string_view(buffer_.data());
 
-            mesh_format_info_ = MeshFormat(view_MeshFormat());
-            if (const auto text = view_PhysicalNames()) physical_names_info_.emplace(*text);
-            if (const auto text = view_Entities()) entities_info_.emplace(*text);
-            nodes_info_ = Nodes(view_Nodes());
-            elements_info_ = Elements(view_Elements());
+            mesh_format_info_ = MeshFormat(required_section<0>());
+            if (const auto text = view_keyword_info<2>()) physical_names_info_.emplace(*text);
+            if (const auto text = view_keyword_info<4>()) entities_info_.emplace(*text);
+            nodes_info_ = Nodes(required_section<8>());
+            elements_info_ = Elements(required_section<10>());
 
         };
     };
