@@ -570,8 +570,9 @@ def member_owners(texts):
     """Map member name -> set of classes whose body declares it, over source texts.
 
     Lexical: an identifier directly in a class body (not inside a member function body,
-    an initializer or a parameter list) followed by ( ; = { [ or , is a member of that
-    class. Over-approximation is safe here: it can only make a site ambiguous.
+    an initializer, a parameter list or a template argument list) followed by ( ; = { [
+    or , is a member of that class. Over-approximation is safe here: it can only make a
+    site ambiguous.
     """
     owners = collections.defaultdict(set)
     for text in texts:
@@ -579,6 +580,7 @@ def member_owners(texts):
         frames = []          # (kind, name, paren depth at push)
         pending = None       # class name waiting for its '{'
         parens = 0
+        angles = 0           # template argument depth at class level: std::array<Point, N>
         i, n = 0, len(toks)
         while i < n:
             t = toks[i]
@@ -605,22 +607,31 @@ def member_owners(texts):
                     pending = name
                 i = j + 1 if name else i + 1
                 continue
+            at_class = bool(frames) and frames[-1][0] == "class" and parens == frames[-1][2]
             if t.text == "(":
                 parens += 1
             elif t.text == ")":
                 parens -= 1
+            elif t.text == "<" and at_class and i and toks[i - 1].kind == "id":
+                angles += 1
+            elif t.text in (">", ">>") and angles:
+                angles = max(0, angles - len(t.text))
             elif t.text == ";" and pending and parens == 0:
                 pending = None
+                angles = 0
             elif t.text == "{":
                 frames.append(("class" if pending else "block", pending or "", parens))
                 pending = None
+                angles = 0
             elif t.text == "}":
                 if frames:
                     frames.pop()
-            elif t.kind == "id" and frames and frames[-1][0] == "class" \
-                    and parens == frames[-1][2] and t.text not in CPP_KEYWORDS \
+                angles = 0
+            elif t.kind == "id" and at_class and not angles and t.text not in CPP_KEYWORDS \
                     and i + 1 < n and toks[i + 1].text in MEMBER_FOLLOWERS:
                 owners[t.text].add(frames[-1][1])
+            if t.text == ";":
+                angles = 0
             i += 1
     return owners
 

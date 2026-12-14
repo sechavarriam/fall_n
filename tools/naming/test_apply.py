@@ -334,6 +334,7 @@ public:
 template <int D> class Conical {
     using Point = int;
     struct Data { Point points[2]; };
+    struct Table { std::array<Point, 2> points{}; int count = 0; };
     Data data_{};
 };
 }
@@ -356,7 +357,8 @@ ENUMS_EXPECT = {
                     "struct Pick<Family::legendre>", "Endpoint e = Endpoint::left;",
                     "-> DynamicRule<D> { return DynamicRule<D>{n}; }",
                     "using index_type = typename M::StorageIndex;", "index_type first{};",
-                    "using point_type = int;", "struct Data { point_type points[2]; };"],
+                    "using point_type = int;", "struct Data { point_type points[2]; };",
+                    "struct Table { std::array<point_type, 2> points{};"],
 }
 
 
