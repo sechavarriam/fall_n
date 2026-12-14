@@ -181,6 +181,65 @@ def check_unqualified():
     return failures
 
 
+# Inside a file the wrap commit already moved: continuum::strain went to fall_n::math, so a
+# bare Tensor2 or trace there names the moved entity by its new namespace and stays as it
+# is; it is not ambiguous. Users elsewhere are qualified, and a local variable that shares
+# a leaf with a row is left alone.
+WRAPPED = {
+    "src/tensor.hh": """#pragma once
+namespace fall_n::math {
+template <int d> class Tensor2 {};
+template <int d> double trace(const Tensor2<d>&) { return 0.0; }
+}
+""",
+    "src/strain.hh": """#pragma once
+#include "tensor.hh"
+namespace fall_n::math {
+template <int d> double jacobian(const Tensor2<d>& F) { return trace(F); }
+}
+""",
+    "src/user.cpp": """#include "strain.hh"
+double u(const continuum::Tensor2<3>& t) { return continuum::trace(t); }
+namespace other { double v() { double trace = 1.0; return trace; } }
+""",
+    "tools/naming/renames.csv": """id,batch,kind,old,new,scope,docs,note,approved
+1,M,type,Tensor2,fall_n::math::Tensor2,continuum,code,,yes
+2,M,function,trace,fall_n::math::trace,continuum,code,,yes
+3,M,function,jacobian,fall_n::math::jacobian,continuum::strain,code,,yes
+""",
+}
+WRAPPED_EXPECT = {
+    "src/strain.hh": ["double jacobian(const Tensor2<d>& F) { return trace(F); }"],
+    "src/user.cpp": ["double u(const fall_n::math::Tensor2<3>& t)",
+                     "return fall_n::math::trace(t);",
+                     "double trace = 1.0; return trace;"],
+}
+
+
+def check_wrapped():
+    failures = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp)
+        for rel, text in WRAPPED.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text, encoding="utf-8", newline="\n")
+        p = run(root, "M")
+        if p.returncode != 0:
+            print(f"batch M failed:\n{p.stdout}{p.stderr}")
+            return 1
+        if "ambiguous src/strain.hh" in p.stdout:
+            print("batch M: a bare name inside the row's new namespace is not ambiguous\n"
+                  + p.stdout)
+            failures += 1
+        for rel, needles in WRAPPED_EXPECT.items():
+            text = (root / rel).read_text(encoding="utf-8")
+            for n in needles:
+                if n not in text:
+                    print(f"batch M: {rel} lacks {n!r}\n{text}")
+                    failures += 1
+    return failures
+
+
 def run(root, batch, write=True):
     cmd = [sys.executable, str(HERE / "apply.py"), "--root", str(root), "--batch", batch]
     if write:
@@ -216,6 +275,7 @@ def main():
             print("batch X: expected a refusal for an occupied name\n" + p.stdout)
             failures += 1
     failures += check_unqualified()
+    failures += check_wrapped()
     print("ok" if not failures else f"{failures} failures")
     return 1 if failures else 0
 

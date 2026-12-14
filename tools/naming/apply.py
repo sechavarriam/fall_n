@@ -359,11 +359,14 @@ def resolve(rows: list[Row], site: Site, homes=None):
                     if cands:
                         break
         return cands[0] if len(cands) == 1 else None
-    # unqualified: innermost enclosing namespace, then using-directives, then a unique row
+    # unqualified: innermost enclosing namespace, then using-directives, then a unique row.
+    # A namespace matches a row as its old namespace or as its new one: after the wrap
+    # commit, the moved declarations and their neighbours already sit in the new namespace
+    # and name each other by the leaf.
     parts = site.ns.split("::") if site.ns else []
     for k in range(len(parts), -1, -1):
         scope = "::".join(parts[:k])
-        cands = [r for r in rows if r.scope == scope]
+        cands = [r for r in rows if r.scope == scope or (scope and r.new_ns == scope)]
         if len(cands) == 1:
             return cands[0]
         if not cands and scope in foreign:
