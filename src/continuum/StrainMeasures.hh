@@ -8,7 +8,7 @@
 //  Given a deformation gradient  F = ∂x/∂X  (Tensor2<dim>), this module
 //  provides all standard kinematic quantities for nonlinear solid mechanics:
 //
-//  ─── Deformation measures ───
+//  ─── Deformation measures (TensorOperations.hh) ───
 //    J  = det(F)                     Jacobian determinant (volume ratio)
 //    C  = FᵀF                        Right Cauchy-Green  (Lagrangian, SPD)
 //    b  = FFᵀ                        Left  Cauchy-Green  (Eulerian, SPD)
@@ -47,27 +47,8 @@
 
 namespace continuum { namespace strain {
 
-// ─────────────────────────────────────────────────────────────────────────────
-//  Deformation measures
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// Jacobian J = det(F).  Must be > 0 for physical deformations.
-template <std::size_t dim>
-double jacobian(const Tensor2<dim>& F) {
-    return F.determinant();
-}
-
-/// Right Cauchy-Green:  C = FᵀF  (symmetric, positive definite).
-template <std::size_t dim>
-SymmetricTensor2<dim> right_cauchy_green(const Tensor2<dim>& F) {
-    return ops::right_cauchy_green(F);
-}
-
-/// Left Cauchy-Green:  b = FFᵀ  (symmetric, positive definite).
-template <std::size_t dim>
-SymmetricTensor2<dim> left_cauchy_green(const Tensor2<dim>& F) {
-    return ops::left_cauchy_green(F);
-}
+// J is F.determinant(); C, b and the polar decomposition live in TensorOperations.hh
+// (continuum::ops).
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Lagrangian strain measures (reference configuration)
@@ -82,7 +63,7 @@ SymmetricTensor2<dim> left_cauchy_green(const Tensor2<dim>& F) {
 /// The linearised part (small strains) is the symmetric gradient of u.
 template <std::size_t dim>
 SymmetricTensor2<dim> green_lagrange(const Tensor2<dim>& F) {
-    auto C = right_cauchy_green(F);
+    auto C = ops::right_cauchy_green(F);
     auto I = SymmetricTensor2<dim>::identity();
     return (C - I) * 0.5;
 }
@@ -99,7 +80,7 @@ SymmetricTensor2<dim> green_lagrange(const Tensor2<dim>& F) {
 /// Requires C positive definite (always true for physical deformation).
 template <std::size_t dim>
 SymmetricTensor2<dim> hencky(const Tensor2<dim>& F) {
-    auto C = right_cauchy_green(F);
+    auto C = ops::right_cauchy_green(F);
     return C.log() * 0.5;
 }
 
@@ -111,7 +92,7 @@ SymmetricTensor2<dim> hencky(const Tensor2<dim>& F) {
 template <std::size_t dim>
     requires (dim >= 2)
 SymmetricTensor2<dim> biot(const Tensor2<dim>& F) {
-    auto C = right_cauchy_green(F);
+    auto C = ops::right_cauchy_green(F);
     auto U = C.sqrt();
     auto I = SymmetricTensor2<dim>::identity();
     return U - I;
@@ -137,7 +118,7 @@ SymmetricTensor2<dim> seth_hill(const Tensor2<dim>& F, double m) {
         return hencky(F);
     }
 
-    auto C = right_cauchy_green(F);
+    auto C = ops::right_cauchy_green(F);
     auto I = SymmetricTensor2<dim>::identity();
     
     // U^{2m} = C^m  (since U² = C, so U^{2m} = (U²)^m = C^m)
@@ -156,7 +137,7 @@ SymmetricTensor2<dim> seth_hill(const Tensor2<dim>& F, double m) {
 /// Cauchy stress σ in the Eulerian description.
 template <std::size_t dim>
 SymmetricTensor2<dim> almansi(const Tensor2<dim>& F) {
-    auto b = left_cauchy_green(F);
+    auto b = ops::left_cauchy_green(F);
     auto I = SymmetricTensor2<dim>::identity();
     return (I - b.inverse()) * 0.5;
 }
@@ -167,7 +148,7 @@ SymmetricTensor2<dim> almansi(const Tensor2<dim>& F) {
 /// (push-forward by rotation only).
 template <std::size_t dim>
 SymmetricTensor2<dim> eulerian_hencky(const Tensor2<dim>& F) {
-    auto b = left_cauchy_green(F);
+    auto b = ops::left_cauchy_green(F);
     return b.log() * 0.5;
 }
 

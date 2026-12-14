@@ -48,12 +48,6 @@ SymmetricTensor2<dim> left_cauchy_green(const Tensor2<dim>& F) {
     return SymmetricTensor2<dim>{Tensor2<dim>{FFt}};
 }
 
-/// Jacobian determinant:  J = det(F)
-template <std::size_t dim>
-double jacobian(const Tensor2<dim>& F) {
-    return F.determinant();
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 //  Polar decomposition:  F = R · U = V · R
 // ─────────────────────────────────────────────────────────────────────────────
@@ -152,20 +146,6 @@ SymmetricTensor2<dim> pull_back(const SymmetricTensor2<dim>& sigma,
     const Eigen::Matrix<double, dim, dim> result =
         J * F_inv * sigma.matrix() * F_inv.transpose();
     return SymmetricTensor2<dim>{Tensor2<dim>{result}};
-}
-
-/// Kirchhoff stress: τ = J σ
-template <std::size_t dim>
-constexpr SymmetricTensor2<dim> kirchhoff_from_cauchy(const SymmetricTensor2<dim>& sigma,
-                                                       double J) noexcept {
-    return sigma * J;
-}
-
-/// Cauchy from Kirchhoff: σ = τ / J
-template <std::size_t dim>
-constexpr SymmetricTensor2<dim> cauchy_from_kirchhoff(const SymmetricTensor2<dim>& tau,
-                                                       double J) noexcept {
-    return tau / J;
 }
 
 /// 1st Piola-Kirchhoff from 2nd PK:  P = F · S  (not symmetric — returns Tensor2)

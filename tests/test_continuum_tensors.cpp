@@ -887,7 +887,7 @@ TEST_CASE("Mandel stress for an isotropic state") {
     Tensor2<3> F = Tensor2<3>::identity();
     F(0,0) = 2.0;
 
-    auto C = strain::right_cauchy_green(F);
+    auto C = ops::right_cauchy_green(F);
     SymmetricTensor2<3> S(100.0, 50.0, 50.0, 0.0, 0.0, 0.0);
 
     auto Tm = stress::mandel(S, C);
