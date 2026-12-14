@@ -66,7 +66,7 @@ struct TrussTestFixture {
         domain.add_node(1, p1[0], p1[1], p1[2]);
 
         PetscInt conn[2] = {0, 1};
-        domain.make_element<LagrangeElement3D<2>>(
+        domain.make_element<LagrangeElement<3, 2>>(
             fall_n::gauss::Legendre<2>{}, 0, conn);
 
         domain.assemble_sieve();
@@ -93,7 +93,7 @@ struct QuadraticTrussTestFixture {
         domain.add_node(2, p2[0], p2[1], p2[2]);
 
         PetscInt conn[3] = {0, 1, 2};
-        domain.make_element<LagrangeElement3D<3>>(
+        domain.make_element<LagrangeElement<3, 3>>(
             fall_n::gauss::Legendre<3>{}, 0, conn);
 
         domain.assemble_sieve();

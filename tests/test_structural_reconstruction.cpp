@@ -14,7 +14,7 @@ constexpr bool approx(double a, double b, double tol = 1.0e-10) {
 
 struct BeamFixture {
     Node<3> n0, n1;
-    LagrangeElement3D<2> element;
+    LagrangeElement<3, 2> element;
     fall_n::gauss::Legendre<2> integrator;
     ElementGeometry<3> geom;
     TimoshenkoBeamMaterial3D mat_instance{200.0, 80.0, 0.5, 0.2, 0.3, 0.1, 5.0 / 6.0, 5.0 / 6.0};
@@ -36,7 +36,7 @@ struct BeamFixture {
 
 struct ShellFixture {
     Node<3> n0, n1, n2, n3;
-    LagrangeElement3D<2, 2> element;
+    LagrangeElement<3, 2, 2> element;
     fall_n::gauss::Legendre<2, 2> integrator;
     ElementGeometry<3> geom;
     MindlinShellMaterial mat_instance{100.0, 0.25, 0.2};

@@ -32,7 +32,7 @@ std::vector<StepRecord> run_case0(const std::string& out_dir,
         conn[i] = static_cast<PetscInt>(i);
     }
 
-    auto& geom = domain.template make_element<LagrangeElement3D<N>>(
+    auto& geom = domain.template make_element<LagrangeElement<3, N>>(
         gauss::Legendre<N - 1>{}, tag++, conn);
     geom.set_physical_group("Column");
 
@@ -132,7 +132,7 @@ static std::vector<StepRecord> run_case1_impl(
         conn[i] = static_cast<PetscInt>(i);
     }
 
-    auto& geom = domain.template make_element<LagrangeElement3D<N>>(
+    auto& geom = domain.template make_element<LagrangeElement<3, N>>(
         gauss::Legendre<N - 1>{}, tag++, conn);
     geom.set_physical_group("Column");
 
@@ -490,7 +490,7 @@ std::vector<StepRecord> run_case3(const std::string& out_dir,
     }};
     for (auto [base, top] : col_pairs) {
         PetscInt conn[2] = {base, top};
-        auto& g = domain.make_element<LagrangeElement3D<2>>(
+        auto& g = domain.make_element<LagrangeElement<3, 2>>(
             gauss::Legendre<2>{}, tag++, conn);
         g.set_physical_group("Columns");
     }
@@ -500,7 +500,7 @@ std::vector<StepRecord> run_case3(const std::string& out_dir,
         for (int i = 0; i < 16; ++i) {
             slab_conn[i] = 4 + i;
         }
-        auto& g = domain.make_element<LagrangeElement3D<4, 4>>(
+        auto& g = domain.make_element<LagrangeElement<3, 4, 4>>(
             gauss::Legendre<4, 4>{}, tag++, slab_conn);
         g.set_physical_group("Slabs");
     }

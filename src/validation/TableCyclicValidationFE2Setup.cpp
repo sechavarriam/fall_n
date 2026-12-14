@@ -39,7 +39,7 @@ FE2CaseContext build_fe2_case_context(
     }};
     for (auto [base, top] : col_pairs) {
         PetscInt conn[2] = {base, top};
-        auto& g = domain.make_element<LagrangeElement3D<2>>(
+        auto& g = domain.make_element<LagrangeElement<3, 2>>(
             gauss::Legendre<2>{}, tag++, conn);
         g.set_physical_group("Columns");
     }
@@ -49,7 +49,7 @@ FE2CaseContext build_fe2_case_context(
         for (int i = 0; i < 16; ++i) {
             slab_conn[i] = 4 + i;
         }
-        auto& g = domain.make_element<LagrangeElement3D<4, 4>>(
+        auto& g = domain.make_element<LagrangeElement<3, 4, 4>>(
             gauss::Legendre<4, 4>{}, tag++, slab_conn);
         g.set_physical_group("Slabs");
     }

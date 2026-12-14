@@ -150,7 +150,7 @@ TEST_CASE("RC fiber cantilever converges with incremental SNES") {
     domain.add_node(1, LENGTH, 0.0, 0.0);
 
     PetscInt conn[2] = {0, 1};
-    auto& geom = domain.make_element<LagrangeElement3D<2>>(
+    auto& geom = domain.make_element<LagrangeElement<3, 2>>(
         fall_n::gauss::Legendre<2>{}, 0, conn);
     geom.set_physical_group("RCBeam");
     domain.assemble_sieve();

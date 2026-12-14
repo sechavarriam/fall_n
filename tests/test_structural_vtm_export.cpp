@@ -28,7 +28,7 @@ using ShellElem = ShellElement<MindlinReissnerShell3D>;
 
 struct BeamFixture {
     Node<3> n0, n1;
-    LagrangeElement3D<2> element;
+    LagrangeElement<3, 2> element;
     fall_n::gauss::Legendre<2> integrator;
     ElementGeometry<3> geom;
     TimoshenkoBeamMaterial3D relation{200.0, 80.0, 0.4 * 0.8,
@@ -62,7 +62,7 @@ struct MockBeamModel {
 
 struct ShellFixture {
     Node<3> n0, n1, n2, n3;
-    LagrangeElement3D<2, 2> element;
+    LagrangeElement<3, 2, 2> element;
     fall_n::gauss::Legendre<2, 2> integrator;
     ElementGeometry<3> geom;
     MindlinShellMaterial relation{100.0, 0.25, 0.2};

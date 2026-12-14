@@ -52,7 +52,7 @@ struct MITC4Fixture {
     Node<3> n2{2, 0.0, 1.0, 0.0};
     Node<3> n3{3, 1.0, 1.0, 0.0};
 
-    LagrangeElement3D<2, 2> element;
+    LagrangeElement<3, 2, 2> element;
     fall_n::gauss::Legendre<2, 2> integrator;
     ElementGeometry<3> geom;
     MindlinShellMaterial relation{E, nu, t};
@@ -88,7 +88,7 @@ struct MITC9Fixture {
     Node<3> n7{7,  0.5, 1.0, 0.0};  // ( 0,+1) → (0.5,1)
     Node<3> n8{8,  1.0, 1.0, 0.0};  // (+1,+1) → (1,1)
 
-    LagrangeElement3D<3, 3> element;
+    LagrangeElement<3, 3, 3> element;
     fall_n::gauss::Legendre<3, 3> integrator;  // 3×3 = 9 Gauss points
     ElementGeometry<3> geom;
     MindlinShellMaterial relation{E, nu, t};
@@ -132,7 +132,7 @@ struct MITC16Fixture {
         Node<3>{15, 1.0,     1.0,     0.0}
     };
 
-    LagrangeElement3D<4, 4> element;
+    LagrangeElement<3, 4, 4> element;
     fall_n::gauss::Legendre<4, 4> integrator;  // 4×4 = 16 Gauss points
     ElementGeometry<3> geom;
     MindlinShellMaterial relation{E, nu, t};
@@ -453,7 +453,7 @@ struct DistortedTiltedShellFixture {
     std::array<Node<3>, n> nodes =
         make_distorted_tilted_nodes<P>(std::make_index_sequence<n>{});
 
-    LagrangeElement3D<P, P> element;
+    LagrangeElement<3, P, P> element;
     fall_n::gauss::Legendre<P, P> integrator;
     ElementGeometry<3> geom;
     MindlinShellMaterial relation{E, nu, t};

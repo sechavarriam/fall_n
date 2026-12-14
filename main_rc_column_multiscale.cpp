@@ -629,7 +629,7 @@ static int run_column_fe2(const CliOptions& opts)
 
     for (int e = 0; e < N_ELEMS; ++e) {
         PetscInt conn[2] = {e, e + 1};
-        auto& geom = domain.make_element<LagrangeElement3D<2>>(
+        auto& geom = domain.make_element<LagrangeElement<3, 2>>(
             gauss::Legendre<1>{}, tag++, conn);
         geom.set_physical_group("Columns");
     }

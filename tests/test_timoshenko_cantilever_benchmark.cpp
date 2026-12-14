@@ -529,7 +529,7 @@ static void test_3_continuum_tip_load_y() {
 //  Builds a 10-element Timoshenko beam mesh programmatically (no Gmsh
 //  file).  Exercises the structural-element pipeline:
 //
-//    Domain::add_node → make_element<LagrangeElement3D<2>>
+//    Domain::add_node → make_element<LagrangeElement<3, 2>>
 //    → assemble_sieve → Model<TimoshenkoBeam3D> → fix_x(0)
 //    → apply_node_force → LinearAnalysis::solve()
 //
@@ -574,7 +574,7 @@ static void test_4_beam_N2_tip_load_z() {
     // 10 linear (2-node) beam elements with 1-point Gauss integration
     for (int e = 0; e < NEL_BEAM; ++e) {
         std::array<int, 2> conn = {e, e + 1};
-        D.template make_element<LagrangeElement3D<2>>(
+        D.template make_element<LagrangeElement<3, 2>>(
             fall_n::gauss::Legendre<1>{}, e, conn.data());
     }
 
@@ -631,7 +631,7 @@ static void test_5_beam_N2_tip_load_y() {
 
     for (int e = 0; e < NEL_BEAM; ++e) {
         std::array<int, 2> conn = {e, e + 1};
-        D.template make_element<LagrangeElement3D<2>>(
+        D.template make_element<LagrangeElement<3, 2>>(
             fall_n::gauss::Legendre<1>{}, e, conn.data());
     }
 
@@ -673,7 +673,7 @@ static void test_5_beam_N2_tip_load_y() {
 //  precision).  In practice rel_err = 0.0000 % is observed.
 //
 //  Key differences from Tests 4-5:
-//    - LagrangeElement3D<3>     (3-node line element)
+//    - LagrangeElement<3, 3>     (3-node line element)
 //    - GaussLegendreCellIntegrator<2>  (2 Gauss points per element)
 //    - Connectivity: (0,1,2), (2,3,4), (4,5,6), (6,7,8), (8,9,10).
 //
@@ -704,7 +704,7 @@ static void test_6_beam_N3_tip_load_z() {
     // Each element has 3 nodes; the mid-node is at the element centre.
     for (int e = 0; e < NEL_QUAD; ++e) {
         std::array<int, 3> conn = {2*e, 2*e+1, 2*e+2};
-        D.template make_element<LagrangeElement3D<3>>(
+        D.template make_element<LagrangeElement<3, 3>>(
             fall_n::gauss::Legendre<2>{}, e, conn.data());
     }
 
@@ -1123,7 +1123,7 @@ static void test_7_cross_validation() {
         }
         for (int e = 0; e < NEL_BEAM; ++e) {
             std::array<int, 2> conn = {e, e + 1};
-            D.template make_element<LagrangeElement3D<2>>(
+            D.template make_element<LagrangeElement<3, 2>>(
                 fall_n::gauss::Legendre<1>{}, e, conn.data());
         }
         D.assemble_sieve();

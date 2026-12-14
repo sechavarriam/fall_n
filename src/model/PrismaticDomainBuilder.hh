@@ -12,9 +12,9 @@
 //
 //  Supports three element types via the `hex_order` field:
 //
-//    HexOrder::Linear      →  Hex8   (LagrangeElement3D<2,2,2>)
-//    HexOrder::Serendipity →  Hex20  (SerendipityElement3D<2>)
-//    HexOrder::Quadratic   →  Hex27  (LagrangeElement3D<3,3,3>)
+//    HexOrder::Linear      →  Hex8   (LagrangeElement<3,2,2,2>)
+//    HexOrder::Serendipity →  Hex20  (SerendipityElement<3,3,2>)
+//    HexOrder::Quadratic   →  Hex27  (LagrangeElement<3,3,3,3>)
 //
 //  Usage:
 //    auto [domain, grid] = fall_n::make_prismatic_domain({
@@ -503,7 +503,7 @@ make_prismatic_domain(const PrismaticSpec& spec)
     std::size_t tag = 0;
 
     if (spec.hex_order == HexOrder::Linear) {
-        // ── Hex8 — LagrangeElement3D<2,2,2> ──────────────────────
+        // ── Hex8 — LagrangeElement<3,2,2,2> ──────────────────────
         for (int iz = 0; iz < spec.nz; ++iz) {
             for (int iy = 0; iy < spec.ny; ++iy) {
                 for (int ix = 0; ix < spec.nx; ++ix) {
@@ -517,7 +517,7 @@ make_prismatic_domain(const PrismaticSpec& spec)
                         grid.node_id(ix,     iy + 1, iz + 1),
                         grid.node_id(ix + 1, iy + 1, iz + 1),
                     };
-                    auto& geom = domain.make_element<LagrangeElement3D<2, 2, 2>>(
+                    auto& geom = domain.make_element<LagrangeElement<3, 2, 2, 2>>(
                         gauss::Legendre<2, 2, 2>{}, tag++, conn);
                     geom.set_physical_group(spec.physical_group);
                 }
@@ -563,7 +563,7 @@ make_prismatic_domain(const PrismaticSpec& spec)
             }
         }
     } else {
-        // ── Hex27 — LagrangeElement3D<3,3,3> ─────────────────────
+        // ── Hex27 — LagrangeElement<3,3,3,3> ─────────────────────
         //  Column-major ordering: conn[i0 + 3·i1 + 9·i2]
         for (int iz = 0; iz < spec.nz; ++iz) {
             for (int iy = 0; iy < spec.ny; ++iy) {
@@ -575,7 +575,7 @@ make_prismatic_domain(const PrismaticSpec& spec)
                             for (int i0 = 0; i0 < 3; ++i0)
                                 conn[i0 + 3 * i1 + 9 * i2] =
                                     grid.node_id(bx + i0, by + i1, bz + i2);
-                    auto& geom = domain.make_element<LagrangeElement3D<3, 3, 3>>(
+                    auto& geom = domain.make_element<LagrangeElement<3, 3, 3, 3>>(
                         gauss::Legendre<3, 3, 3>{}, tag++, conn);
                     geom.set_physical_group(spec.physical_group);
                 }

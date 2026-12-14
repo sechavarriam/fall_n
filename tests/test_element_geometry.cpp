@@ -25,7 +25,7 @@ TEST_CASE("type erasure accepts an embedded topological dimension") {
 
   // Line element (topological_dim = 1) embedded in 3D.
   std::array<Node<dim> *, 2> nodes{&n1, &n2};
-  LagrangeElement3D<2> element(nodes);
+  LagrangeElement<3, 2> element(nodes);
   fall_n::gauss::Legendre<2> integrator;
 
   ElementGeometry<dim> geom(element, integrator);
@@ -57,7 +57,7 @@ TEST_CASE("integrating a constant over the unit square") {
   //   Node 0 = (-1,-1), Node 1 = (+1,-1), Node 2 = (-1,+1), Node 3 = (+1,+1)
   // i.e. bottom-left, bottom-right, top-left, top-right  (ξ varies fastest)
   std::array<Node<dim> *, 4> nodes{&n1, &n2, &n4, &n3};
-  LagrangeElement2D<2, 2> element(nodes);
+  LagrangeElement<2, 2, 2> element(nodes);
   fall_n::gauss::Legendre<2, 2> integrator;
 
   ElementGeometry<dim> geom(element, integrator);
@@ -92,7 +92,7 @@ TEST_CASE("reference integration point span refers to stable storage") {
 
   // Tensor-product ordering: BL, BR, TL, TR → {n1, n2, n4, n3}
   std::array<Node<dim> *, 4> nodes{&n1, &n2, &n4, &n3};
-  LagrangeElement2D<2, 2> element(nodes);
+  LagrangeElement<2, 2, 2> element(nodes);
   fall_n::gauss::Legendre<2, 2> integrator;
   ElementGeometry<dim> geom(element, integrator);
 
@@ -119,7 +119,7 @@ TEST_CASE("copy and assignment preserve geometry metadata") {
   Node<dim> n4{3, 0.0, 1.0};
 
   std::array<Node<dim> *, 4> nodes{&n1, &n2, &n4, &n3};
-  LagrangeElement2D<2, 2> element(nodes);
+  LagrangeElement<2, 2, 2> element(nodes);
   fall_n::gauss::Legendre<2, 2> integrator;
   ElementGeometry<dim> geom(element, integrator);
 
@@ -170,7 +170,7 @@ TEST_CASE("length of a line embedded in 3D") {
   Node<dim> n2{1, 1.0, 0.0, 0.0};
 
   std::array<Node<dim> *, 2> nodes{&n1, &n2};
-  LagrangeElement3D<2> element(nodes);
+  LagrangeElement<3, 2> element(nodes);
   fall_n::gauss::Legendre<2> integrator;
   ElementGeometry<dim> geom(element, integrator);
 
@@ -180,7 +180,7 @@ TEST_CASE("length of a line embedded in 3D") {
   // Diagonal line: length = sqrt(3)
   Node<dim> n3{2, 1.0, 1.0, 1.0};
   std::array<Node<dim> *, 2> diag{&n1, &n3};
-  LagrangeElement3D<2> elem_diag(diag);
+  LagrangeElement<3, 2> elem_diag(diag);
   ElementGeometry<dim> geom_diag(elem_diag, integrator);
 
   double diag_len = geom_diag.integrate([](std::span<const double>) { return 1.0; });
@@ -264,7 +264,7 @@ TEST_CASE("scaled rectangle in 2D") {
 
   // Tensor-product: BL=n1, BR=n2, TL=n4, TR=n3
   std::array<Node<dim> *, 4> nodes{&n1, &n2, &n4, &n3};
-  LagrangeElement2D<2, 2> element(nodes);
+  LagrangeElement<2, 2, 2> element(nodes);
   fall_n::gauss::Legendre<2, 2> integrator;
   ElementGeometry<dim> geom(element, integrator);
 
@@ -303,7 +303,7 @@ TEST_CASE("quadrature order on a quadratic field in 2D") {
   Node<dim> n4{3, 0.0, 1.0};
 
   std::array<Node<dim> *, 4> nodes{&n1, &n2, &n4, &n3};
-  LagrangeElement2D<2, 2> element(nodes);
+  LagrangeElement<2, 2, 2> element(nodes);
 
   auto integrand = [](ElementGeometry<dim>& g, std::span<const double> xi) {
     auto X = g.map_local_point(xi);
@@ -350,7 +350,7 @@ TEST_CASE("quadrature order on a quartic along a line") {
   Node<dim> b{1, 1.0, 0.0};
 
   std::array<Node<dim>*, 2> nodes{&a, &b};
-  LagrangeElement2D<2> element(nodes);
+  LagrangeElement<2, 2> element(nodes);
 
   // n=2: not exact
   {
@@ -438,7 +438,7 @@ TEST_CASE("volume and first moment of a hexahedron") {
   Node<dim> n7{7, 2., 2., 2.};
 
   std::array<Node<dim>*, 8> nodes{&n0, &n1, &n2, &n3, &n4, &n5, &n6, &n7};
-  LagrangeElement3D<2, 2, 2> element(nodes);
+  LagrangeElement<3, 2, 2, 2> element(nodes);
   fall_n::gauss::Legendre<2, 2, 2> integrator;
   ElementGeometry<dim> geom(element, integrator);
 
@@ -476,7 +476,7 @@ TEST_CASE("hexahedron quadrature on a product of quadratics") {
   Node<dim> n7{7, 1., 1., 1.};
 
   std::array<Node<dim>*, 8> nodes{&n0, &n1, &n2, &n3, &n4, &n5, &n6, &n7};
-  LagrangeElement3D<2, 2, 2> element(nodes);
+  LagrangeElement<3, 2, 2, 2> element(nodes);
 
   const double exact = 1.0 / 27.0;
   auto field = [](ElementGeometry<dim>& g, std::span<const double> xi) {
@@ -519,7 +519,7 @@ TEST_CASE("line length under increasing quadrature order") {
   Node<dim> b{1, 4.0, 6.0, 3.0};
 
   std::array<Node<dim>*, 2> nodes{&a, &b};
-  LagrangeElement3D<2> element(nodes);
+  LagrangeElement<3, 2> element(nodes);
 
   // n=1
   {
@@ -583,7 +583,7 @@ TEST_CASE("line embedded in 2D") {
   Node<dim> b{1, 3.0, 4.0};
 
   std::array<Node<dim>*, 2> nodes{&a, &b};
-  LagrangeElement2D<2> element(nodes);
+  LagrangeElement<2, 2> element(nodes);
   fall_n::gauss::Legendre<2> integrator;
   ElementGeometry<dim> geom(element, integrator);
 
@@ -615,7 +615,7 @@ TEST_CASE("anisotropic quadrature orders") {
   Node<dim> n4{3, 0.0, 1.0};
 
   std::array<Node<dim> *, 4> nodes{&n1, &n2, &n4, &n3};
-  LagrangeElement2D<2, 2> element(nodes);
+  LagrangeElement<2, 2, 2> element(nodes);
 
   auto f = [](ElementGeometry<dim>& g, std::span<const double> xi) {
     auto X = g.map_local_point(xi);
@@ -708,7 +708,7 @@ struct ShellFixture {
     static constexpr std::size_t dim = 3;
 
     Node<dim> n0, n1, n2, n3;
-    LagrangeElement3D<2, 2> element;
+    LagrangeElement<3, 2, 2> element;
     fall_n::gauss::Legendre<2, 2> integrator;
     ElementGeometry<dim> geom;
 

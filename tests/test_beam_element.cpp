@@ -27,7 +27,7 @@
 // Caller owns the returned ElementGeometry.
 struct Beam2DFixture {
     Node<2> n0, n1;
-    LagrangeElement2D<2> element;           // 2-node line in 2D
+    LagrangeElement<2, 2> element;           // 2-node line in 2D
     fall_n::gauss::Legendre<2> integrator;
     ElementGeometry<2> geom;
 
@@ -54,7 +54,7 @@ struct Beam2DFixture {
 // Build a 2-node line ElementGeometry<3> for 3D beams.
 struct Beam3DFixture {
     Node<3> n0, n1;
-    LagrangeElement3D<2> element;           // 2-node line in 3D
+    LagrangeElement<3, 2> element;           // 2-node line in 3D
     fall_n::gauss::Legendre<2> integrator;
     ElementGeometry<3> geom;
 
@@ -83,7 +83,7 @@ struct Beam3DFixture {
 // not on analysis-node materialisation.
 struct Beam2DVertexFixture {
     geometry::Vertex<2> v0, v1;
-    LagrangeElement2D<2> element;
+    LagrangeElement<2, 2> element;
     fall_n::gauss::Legendre<2> integrator;
     ElementGeometry<2> geom;
 

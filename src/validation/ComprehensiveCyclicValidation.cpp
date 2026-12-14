@@ -230,7 +230,7 @@ static std::vector<StepRecord> run_v2_beam_impl(
         conn[i] = static_cast<PetscInt>(i);
     }
 
-    auto& geom = domain.template make_element<LagrangeElement3D<N>>(
+    auto& geom = domain.template make_element<LagrangeElement<3, N>>(
         gauss::Legendre<N - 1>{}, tag++, conn);
     geom.set_physical_group("Column_V2");
 
@@ -618,7 +618,7 @@ std::vector<StepRecord> run_v2_fe2(
         conn[i] = static_cast<PetscInt>(i);
     }
 
-    auto& geom = macro_domain.template make_element<LagrangeElement3D<N_MACRO>>(
+    auto& geom = macro_domain.template make_element<LagrangeElement<3, N_MACRO>>(
         gauss::Legendre<N_MACRO - 1>{}, tag++, conn);
     geom.set_physical_group("Macro_Column_V2");
 

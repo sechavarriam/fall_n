@@ -34,7 +34,7 @@ namespace {
 // 2-node fixture
 struct BeamN2Fixture {
     Node<3> n0, n1;
-    LagrangeElement3D<2> element;
+    LagrangeElement<3, 2> element;
     fall_n::gauss::Legendre<1> integrator; // N-1 = 1 GP
     ElementGeometry<3> geom;
 
@@ -59,7 +59,7 @@ struct BeamN2Fixture {
 // Reference 2-node BeamElement with 1 GP, matching TimoshenkoBeamN<2>.
 struct RefBeam3DFixture {
     Node<3> n0, n1;
-    LagrangeElement3D<2> element;
+    LagrangeElement<3, 2> element;
     fall_n::gauss::Legendre<1> integrator; // 1 GP (same as TimoshenkoBeamN<2>)
     ElementGeometry<3> geom;
 
@@ -84,7 +84,7 @@ struct RefBeam3DFixture {
 // 3-node fixture (quadratic beam)
 struct BeamN3Fixture {
     Node<3> n0, n1, n2;
-    LagrangeElement3D<3> element;
+    LagrangeElement<3, 3> element;
     fall_n::gauss::Legendre<2> integrator; // N-1 = 2 GPs
     ElementGeometry<3> geom;
 
@@ -123,7 +123,7 @@ struct BeamN3Fixture {
 // 4-node fixture (cubic beam)
 struct BeamN4Fixture {
     Node<3> n0, n1, n2, n3;
-    LagrangeElement3D<4> element;
+    LagrangeElement<3, 4> element;
     fall_n::gauss::Legendre<3> integrator; // N-1 = 3 GPs
     ElementGeometry<3> geom;
 
@@ -435,7 +435,7 @@ TEST_CASE("N=2 topology queries") {
 TEST_CASE("N=2 element rejects a quadrature with the wrong point count") {
     Node<3> n0{0, 0.0, 0.0, 0.0};
     Node<3> n1{1, 5.0, 0.0, 0.0};
-    LagrangeElement3D<2> element{
+    LagrangeElement<3, 2> element{
         std::array<Node<3>*, 2>{&n0, &n1}
     };
     fall_n::gauss::Legendre<2> integrator;

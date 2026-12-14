@@ -443,7 +443,7 @@ void run_truss_patch(const std::vector<double>& s) {
         for (std::size_t a = 0; a < NN; ++a) {
             conn[a] = static_cast<PetscInt>(e * (NN - 1) + a);
         }
-        D.template make_element<LagrangeElement3D<NN>>(
+        D.template make_element<LagrangeElement<3, NN>>(
             fall_n::gauss::Legendre<NN>{}, e, conn.data());
     }
     D.assemble_sieve();
@@ -561,7 +561,7 @@ std::vector<double> build_beam_chain(Domain<3>& D, const std::vector<double>& s_
         for (std::size_t a = 0; a < N; ++a) {
             conn[a] = static_cast<PetscInt>(e * (N - 1) + a);
         }
-        D.template make_element<LagrangeElement3D<N>>(IntegratorT{}, e, conn.data());
+        D.template make_element<LagrangeElement<3, N>>(IntegratorT{}, e, conn.data());
     }
     D.assemble_sieve();
     return s;
@@ -726,7 +726,7 @@ PlateNodes build_plate_mesh(Domain<3>& D, const Plate& plate) {
                 const int oj = static_cast<int>(std::lround(0.5 * (ref[a].coord(1) + 1.0) * q));
                 conn[a] = static_cast<PetscInt>((q * cj + oj) * m + (q * ci + oi));
             }
-            D.template make_element<LagrangeElement3D<P + 1, P + 1>>(
+            D.template make_element<LagrangeElement<3, P + 1, P + 1>>(
                 fall_n::gauss::Legendre<P + 1, P + 1>{}, tag++, conn.data());
         }
     }
@@ -899,7 +899,7 @@ void run_shell_patch(const Plate& plate, const ShellField& field) {
 TEST_CASE("Hex8 elements reproduce a linear field on a distorted mesh") {
     Domain<3> D;
     const MeshNodes mesh =
-        build_hex_mesh<LagrangeElement3D<2, 2, 2>, fall_n::gauss::Legendre<2, 2, 2>>(
+        build_hex_mesh<LagrangeElement<3, 2, 2, 2>, fall_n::gauss::Legendre<2, 2, 2>>(
             D, VertexGrid{.n = 3, .amplitude = 0.12}, 1, geometry::cell::LagrangianCell<2, 2, 2>::reference_nodes);
     run_continuum_patch(D, mesh);
 }
@@ -916,7 +916,7 @@ TEST_CASE("Hex20 elements reproduce a linear field on a distorted mesh") {
 TEST_CASE("Hex27 elements reproduce a linear field on a distorted mesh") {
     Domain<3> D;
     const MeshNodes mesh =
-        build_hex_mesh<LagrangeElement3D<3, 3, 3>, fall_n::gauss::Legendre<3, 3, 3>>(
+        build_hex_mesh<LagrangeElement<3, 3, 3, 3>, fall_n::gauss::Legendre<3, 3, 3>>(
             D, VertexGrid{.n = 2, .amplitude = 0.15}, 2, geometry::cell::LagrangianCell<3, 3, 3>::reference_nodes);
     run_continuum_patch(D, mesh);
 }

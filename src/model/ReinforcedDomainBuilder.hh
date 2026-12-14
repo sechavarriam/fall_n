@@ -336,7 +336,7 @@ make_reinforced_prismatic_domain(const PrismaticSpec& spec,
                         grid.node_id(ix,     iy + 1, iz + 1),
                         grid.node_id(ix + 1, iy + 1, iz + 1),
                     };
-                    auto& geom = domain.make_element<LagrangeElement3D<2, 2, 2>>(
+                    auto& geom = domain.make_element<LagrangeElement<3, 2, 2, 2>>(
                         gauss::Legendre<2, 2, 2>{}, tag++, conn);
                     geom.set_physical_group(spec.physical_group);
                 }
@@ -386,7 +386,7 @@ make_reinforced_prismatic_domain(const PrismaticSpec& spec,
                             for (int i0 = 0; i0 < 3; ++i0)
                                 conn[i0 + 3 * i1 + 9 * i2] =
                                     grid.node_id(bx + i0, by + i1, bz + i2);
-                    auto& geom = domain.make_element<LagrangeElement3D<3, 3, 3>>(
+                    auto& geom = domain.make_element<LagrangeElement<3, 3, 3, 3>>(
                         gauss::Legendre<3, 3, 3>{}, tag++, conn);
                     geom.set_physical_group(spec.physical_group);
                 }
@@ -472,7 +472,7 @@ make_reinforced_prismatic_domain(const PrismaticSpec& spec,
                     bar_start + static_cast<PetscInt>(step * iz),
                     bar_start + static_cast<PetscInt>(step * (iz + 1)),
                 };
-                auto& geom = domain.make_element<LagrangeElement3D<2>>(
+                auto& geom = domain.make_element<LagrangeElement<3, 2>>(
                     gauss::Legendre<2>{}, tag++, conn);
                 geom.set_physical_group(rebar.bars[b].group);
                 continue;
@@ -489,7 +489,7 @@ make_reinforced_prismatic_domain(const PrismaticSpec& spec,
                 bar_start + static_cast<PetscInt>(2 * iz + 1),
                 bar_start + static_cast<PetscInt>(2 * iz + 2),
             };
-            auto& geom = domain.make_element<LagrangeElement3D<3>>(
+            auto& geom = domain.make_element<LagrangeElement<3, 3>>(
                 gauss::Legendre<3>{}, tag++, conn);
             geom.set_physical_group(rebar.bars[b].group);
         }
@@ -542,11 +542,11 @@ make_reinforced_prismatic_domain(const PrismaticSpec& spec,
                 polyline_node_ids[next],
             };
             if (polyline.line_integration_points == 1) {
-                auto& geom = domain.make_element<LagrangeElement3D<2>>(
+                auto& geom = domain.make_element<LagrangeElement<3, 2>>(
                     gauss::Legendre<1>{}, tag++, conn);
                 geom.set_physical_group(polyline.group);
             } else {
-                auto& geom = domain.make_element<LagrangeElement3D<2>>(
+                auto& geom = domain.make_element<LagrangeElement<3, 2>>(
                     gauss::Legendre<2>{}, tag++, conn);
                 geom.set_physical_group(polyline.group);
             }

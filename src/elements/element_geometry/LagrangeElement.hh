@@ -194,10 +194,6 @@ inline constexpr bool is_lagrange_element<LagrangeElement<Dim, N...>> = true;
 template <typename T>
 concept is_LagrangeElement = is_lagrange_element<std::remove_cvref_t<T>>;
 
-template <std::size_t... N> using LagrangeElement1D = LagrangeElement<1, N...>;
-template <std::size_t... N> using LagrangeElement2D = LagrangeElement<2, N...>;
-template <std::size_t... N> using LagrangeElement3D = LagrangeElement<3, N...>;
-
 // =================================================================================================
 // =================================================================================================
 // =================================================================================================

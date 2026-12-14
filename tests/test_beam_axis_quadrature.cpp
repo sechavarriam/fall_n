@@ -50,7 +50,7 @@ void check_exactness_family() {
 template <typename Integrator>
 struct BeamFixtureN3 {
     Node<3> n0, n1, n2;
-    LagrangeElement3D<3> element;
+    LagrangeElement<3, 3> element;
     Integrator integrator;
     ElementGeometry<3> geom;
 
@@ -73,7 +73,7 @@ struct BeamFixtureN3 {
 template <typename Integrator>
 struct BeamFixtureN4 {
     Node<3> n0, n1, n2, n3;
-    LagrangeElement3D<4> element;
+    LagrangeElement<3, 4> element;
     Integrator integrator;
     ElementGeometry<3> geom;
 

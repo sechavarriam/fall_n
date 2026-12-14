@@ -236,7 +236,7 @@ for (int i = 0; i <= 10; ++i)
 
 for (int e = 0; e < 10; ++e) {
     std::array<PetscInt, 2> conn{e, e + 1};
-    beam_domain.make_element<LagrangeElement3D<2>>(   // 2-node line in 3D
+    beam_domain.make_element<LagrangeElement<3, 2>>(   // 2-node line in 3D
         GaussLegendreCellIntegrator<1>{},             // 1 Gauss point
         e, conn.data());
 }
@@ -277,7 +277,7 @@ to within about 0.25 % — linear elements cannot represent the cubic deflection
 
 | Seam | Used in this tutorial | Drop-in alternatives (all in-tree) |
 |---|---|---|
-| Cell geometry | `LagrangeElement<3,2,2,2>` (hex8) | `LagrangeElement<3,3,3,3>` (hex27), `LagrangeElement3D<2>` (line), simplex family |
+| Cell geometry | `LagrangeElement<3,2,2,2>` (hex8) | `LagrangeElement<3,3,3,3>` (hex27), `LagrangeElement<3,2>` (line), simplex family |
 | Quadrature | `GaussLegendreCellIntegrator<2,2,2>` | other orders per axis, `GaussLobattoCellIntegrator`, `GaussRadauCellIntegrator` |
 | Constitutive relation | `ContinuumIsotropicElasticMaterial` | `MaterialInstance<continuum::SVKRelation<3>>`, `J2PlasticMaterial3D`, … |
 | Update strategy | `ElasticUpdate` | `InelasticUpdate` (path-dependent state) |
@@ -364,7 +364,7 @@ static void run_beam_alternative() {
 
     for (int e = 0; e < 10; ++e) {
         std::array<PetscInt, 2> conn{e, e + 1};
-        beam_domain.make_element<LagrangeElement3D<2>>(
+        beam_domain.make_element<LagrangeElement<3, 2>>(
             GaussLegendreCellIntegrator<1>{}, e, conn.data());
     }
     beam_domain.assemble_sieve();

@@ -245,7 +245,7 @@ domain.add_node(0, 0.0, 0.0, 0.0);
 domain.add_node(1, 4.0, 0.0, 0.0);            // L = 4 m
 
 PetscInt conn[2] = {0, 1};
-auto& geom = domain.make_element<LagrangeElement3D<2>>(
+auto& geom = domain.make_element<LagrangeElement<3, 2>>(
     GaussLegendreCellIntegrator<2>{}, 0, conn);
 geom.set_physical_group("RCBeam");
 domain.assemble_sieve();
@@ -410,7 +410,7 @@ int main(int argc, char** argv) {
         domain.add_node(1, LENGTH, 0.0, 0.0);
 
         PetscInt conn[2] = {0, 1};
-        auto& geom = domain.make_element<LagrangeElement3D<2>>(
+        auto& geom = domain.make_element<LagrangeElement<3, 2>>(
             GaussLegendreCellIntegrator<2>{}, 0, conn);
         geom.set_physical_group("RCBeam");
         domain.assemble_sieve();

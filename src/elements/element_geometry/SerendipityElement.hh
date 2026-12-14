@@ -161,13 +161,4 @@ inline constexpr bool is_serendipity_element<SerendipityElement<Dim, TopDim, Ord
 template <typename T>
 concept is_SerendipityElement = is_serendipity_element<std::remove_cvref_t<T>>;
 
-template <std::size_t Order>
-using SerendipityElement1D = SerendipityElement<1, 1, Order>;
-
-template <std::size_t Order>
-using SerendipityElement2D = SerendipityElement<2, 2, Order>;
-
-template <std::size_t Order>
-using SerendipityElement3D = SerendipityElement<3, 3, Order>;
-
 #endif // FALL_N_SERENDIPITY_ELEMENT_HH

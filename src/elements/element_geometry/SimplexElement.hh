@@ -209,10 +209,4 @@ template <typename T>
 concept is_SimplexElement = is_simplex_element<std::remove_cvref_t<T>>;
 
 
-// Convenience aliases
-template <std::size_t Order> using SimplexElement1D = SimplexElement<1, 1, Order>;
-template <std::size_t Order> using SimplexElement2D = SimplexElement<2, 2, Order>;
-template <std::size_t Order> using SimplexElement3D = SimplexElement<3, 3, Order>;
-
-
 #endif // FALL_N_SIMPLEX_ELEMENT_HH

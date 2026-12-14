@@ -51,7 +51,7 @@ templated on the axis integrator — that template parameter *is* axis (a):
 template <typename AxisQuadrature>
 struct ThreeNodeBeam {
     Node<3> n0, n1, n2;
-    LagrangeElement3D<3> element;
+    LagrangeElement<3, 3> element;
     AxisQuadrature integrator;          // ← the only thing that varies
     ElementGeometry<3> geom;
 
@@ -529,7 +529,7 @@ does.
 template <typename AxisQuadrature>
 struct ThreeNodeBeam {
     Node<3> n0, n1, n2;
-    LagrangeElement3D<3> element;
+    LagrangeElement<3, 3> element;
     AxisQuadrature integrator;
     ElementGeometry<3> geom;
 
@@ -552,7 +552,7 @@ struct ThreeNodeBeam {
 template <typename AxisQuadrature>
 struct FourNodeBeam {
     Node<3> n0, n1, n2, n3;
-    LagrangeElement3D<4> element;
+    LagrangeElement<3, 4> element;
     AxisQuadrature integrator;
     ElementGeometry<3> geom;
 
