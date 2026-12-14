@@ -41,11 +41,6 @@ class Domain
   // Model, ElementGeometry, and existing element kernels continue to work
   // while the rest of the codebase is migrated.
 
-    static constexpr std::size_t dim_ = dim;
-    static constexpr std::string_view point_role_label_name_{"fall_n.point_role"};
-    static constexpr std::string_view topological_dim_label_name_{"fall_n.topological_dim"};
-    static constexpr std::string_view physical_group_label_name_{"fall_n.physical_group_id"};
-
     std::vector<geometry::Vertex<dim>> vertices_;
     std::vector<Node<dim>>            nodes_cache_;
     std::vector<ElementGeometry<dim>> elements_;
@@ -79,7 +74,11 @@ public:
 
     Mesh mesh;
 
-    inline std::size_t num_vertices() const { return vertices_.size(); };
+    // Names of the DMLabels that assemble_sieve() writes on the plex points.
+    static constexpr std::string_view point_role_label_name_{"fall_n.point_role"};
+    static constexpr std::string_view topological_dim_label_name_{"fall_n.topological_dim"};
+    static constexpr std::string_view physical_group_label_name_{"fall_n.physical_group_id"};
+
     inline std::size_t num_nodes()    const { return vertices_.size(); };
     inline std::size_t num_elements() const { return elements_.size(); };
     inline std::size_t plex_dimension() const {
@@ -89,10 +88,6 @@ public:
         }
         return max_dim;
     }
-
-    static constexpr std::string_view point_role_label_name() noexcept { return point_role_label_name_; }
-    static constexpr std::string_view topological_dimension_label_name() noexcept { return topological_dim_label_name_; }
-    static constexpr std::string_view physical_group_label_name() noexcept { return physical_group_label_name_; }
 
     std::optional<PetscInt> physical_group_id(std::string_view group) const {
         if (auto it = physical_group_ids_.find(group); it != physical_group_ids_.end()) {
@@ -258,8 +253,6 @@ public:
     ElementGeometry<dim>&           element(std::size_t i) { return elements_[i]; };
     const ElementGeometry<dim>&     element(std::size_t i) const { return elements_[i]; };
     [[nodiscard]] bool has_materialized_nodes() const noexcept { return node_cache_valid_; }
-    [[nodiscard]] bool has_vertex_index() const noexcept { return vertex_index_built_; }
-    [[nodiscard]] bool has_node_index() const noexcept { return node_index_built_; }
 
     void sort_vertices_by_id() {
         std::sort(vertices_.begin(), vertices_.end(),
@@ -479,7 +472,7 @@ public:
             ++sieve_point_idx;
         }
 
-        mesh.setup(sieve_point_idx);
+        mesh.setup();
 
         // Set the sieve cone of each cell; vertices cover no lower entity.
         // One buffer serves every cell and grows to the largest node count.
@@ -523,32 +516,11 @@ public:
     }
     
 
-    void add_vertex(std::size_t tag, std::floating_point auto... coords)
+    void add_node(std::size_t tag, std::floating_point auto... coords)
     requires (sizeof...(coords) == dim) {
         vertices_.emplace_back(geometry::Vertex<dim>(tag, coords...));
         invalidate_vertex_index();
         invalidate_node_cache();
-    };
-
-    geometry::Vertex<dim>* add_vertex(geometry::Vertex<dim>&& vertex){
-        vertices_.emplace_back(std::forward<geometry::Vertex<dim>>(vertex));
-        invalidate_vertex_index();
-        invalidate_node_cache();
-        return &vertices_.back();
-    };
-
-    void add_node(std::size_t tag, std::floating_point auto... coords)
-    requires (sizeof...(coords) == dim){
-        add_vertex(tag, coords...);
-    };
-
-    Node<dim> *add_node(Node<dim> &&node){
-        vertices_.emplace_back(geometry::Vertex<dim>(node.id(), node.coord()));
-        invalidate_vertex_index();
-        invalidate_node_cache();
-        ensure_node_cache();
-        if (!node_index_built_) build_node_index();
-        return node_p(node.id());
     };
 
     // Reserve capacity before any node insertion (avoids repeated reallocation).
@@ -556,10 +528,6 @@ public:
         if (vertices_.empty()) {
             vertices_.reserve(static_cast<std::size_t>(n * margin));
         }
-    }
-
-    void preallocate_vertex_capacity(std::size_t n, double margin = 1.20) {
-        preallocate_node_capacity(n, margin);
     }
 
     // Constructors

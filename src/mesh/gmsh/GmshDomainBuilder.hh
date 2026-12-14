@@ -65,13 +65,13 @@ class GmshDomainBuilder
 
 public:
     void aggregate_nodes(){
-        domain_->preallocate_vertex_capacity(mesh_info_.nodes_info_.numNodes); // IMPORTANT!!!!
+        domain_->preallocate_node_capacity(mesh_info_.nodes_info_.numNodes); // IMPORTANT!!!!
 
         for (auto &block : mesh_info_.nodes_info_.entityBlocks)
         {
             for (std::size_t node = 0; node < block.numNodesInBlock; node++)
             {
-                domain_->add_vertex(
+                domain_->add_node(
                     block.nodeTag[node] - 1, // Node tag starts at 1, but the vector starts at 0.
                     block.coordinates[node][0],
                     block.coordinates[node][1],

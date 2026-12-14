@@ -62,9 +62,9 @@ TEST_CASE("DMPlex labels capture the mixed topology") {
     DMLabel topo_dim{nullptr};
     DMLabel phys_group{nullptr};
 
-    DMGetLabel(domain.mesh.dm, Domain<3>::point_role_label_name().data(), &point_role);
-    DMGetLabel(domain.mesh.dm, Domain<3>::topological_dimension_label_name().data(), &topo_dim);
-    DMGetLabel(domain.mesh.dm, Domain<3>::physical_group_label_name().data(), &phys_group);
+    DMGetLabel(domain.mesh.dm, Domain<3>::point_role_label_name_.data(), &point_role);
+    DMGetLabel(domain.mesh.dm, Domain<3>::topological_dim_label_name_.data(), &topo_dim);
+    DMGetLabel(domain.mesh.dm, Domain<3>::physical_group_label_name_.data(), &phys_group);
 
     REQUIRE(point_role != nullptr);
     REQUIRE(topo_dim != nullptr);

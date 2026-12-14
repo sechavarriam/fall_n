@@ -14,7 +14,6 @@ TEST_CASE("domain stores vertices canonically") {
     domain.add_node(0, 0.0, 0.0, 0.0);
     domain.add_node(1, 1.0, 0.0, 0.0);
 
-    REQUIRE(domain.num_vertices() == 3);
     REQUIRE(domain.num_nodes() == 3);
 
     const auto vertices = domain.vertices();
@@ -72,26 +71,12 @@ TEST_CASE("analysis nodes remain distinct from vertices") {
     CHECK(vertex.coord(2) == 0.0);
 }
 
-TEST_CASE("adding an analysis node preserves its geometry") {
-    Domain<3> domain;
-    Node<3> analysis_node(7, 3.5, -1.0, 2.0);
-    domain.add_node(std::move(analysis_node));
-
-    CHECK(domain.num_vertices() == 1);
-    CHECK(domain.vertex(7).coord(0) == 3.5);
-    CHECK(domain.vertex(7).coord(1) == -1.0);
-    CHECK(domain.vertex(7).coord(2) == 2.0);
-
-    CHECK(domain.node(7).id() == 7);
-    CHECK(domain.node(7).coord(0) == 3.5);
-}
-
 TEST_CASE("geometry link does not materialize analysis nodes") {
     Domain<2> domain;
-    domain.add_vertex(0, 0.0, 0.0);
-    domain.add_vertex(1, 1.0, 0.0);
-    domain.add_vertex(2, 0.0, 1.0);
-    domain.add_vertex(3, 1.0, 1.0);
+    domain.add_node(0, 0.0, 0.0);
+    domain.add_node(1, 1.0, 0.0);
+    domain.add_node(2, 0.0, 1.0);
+    domain.add_node(3, 1.0, 1.0);
 
     PetscInt node_ids[] = {0, 1, 2, 3};
     domain.make_element<LagrangeElement<2, 2, 2>>(
@@ -104,10 +89,10 @@ TEST_CASE("geometry link does not materialize analysis nodes") {
 
 TEST_CASE("element geometry binds vertices before nodes") {
     Domain<2> domain;
-    domain.add_vertex(0, 0.0, 0.0);
-    domain.add_vertex(1, 1.0, 0.0);
-    domain.add_vertex(2, 0.0, 1.0);
-    domain.add_vertex(3, 1.0, 1.0);
+    domain.add_node(0, 0.0, 0.0);
+    domain.add_node(1, 1.0, 0.0);
+    domain.add_node(2, 0.0, 1.0);
+    domain.add_node(3, 1.0, 1.0);
 
     PetscInt node_ids[] = {0, 1, 2, 3};
     domain.make_element<LagrangeElement<2, 2, 2>>(
@@ -132,10 +117,10 @@ TEST_CASE("element geometry binds vertices before nodes") {
 
 TEST_CASE("boundary from a plane uses the vertex binding") {
     Domain<2> domain;
-    domain.add_vertex(0, 0.0, 0.0);
-    domain.add_vertex(1, 1.0, 0.0);
-    domain.add_vertex(2, 0.0, 1.0);
-    domain.add_vertex(3, 1.0, 1.0);
+    domain.add_node(0, 0.0, 0.0);
+    domain.add_node(1, 1.0, 0.0);
+    domain.add_node(2, 0.0, 1.0);
+    domain.add_node(3, 1.0, 1.0);
 
     PetscInt node_ids[] = {0, 1, 2, 3};
     domain.make_element<LagrangeElement<2, 2, 2>>(
@@ -165,10 +150,10 @@ TEST_CASE("boundary from a plane uses the vertex binding") {
 
 TEST_CASE("boundary from a plane builds the vertex index it reads") {
     Domain<2> domain;
-    domain.add_vertex(0, 0.0, 0.0);
-    domain.add_vertex(1, 1.0, 0.0);
-    domain.add_vertex(2, 0.0, 1.0);
-    domain.add_vertex(3, 1.0, 1.0);
+    domain.add_node(0, 0.0, 0.0);
+    domain.add_node(1, 1.0, 0.0);
+    domain.add_node(2, 0.0, 1.0);
+    domain.add_node(3, 1.0, 1.0);
 
     PetscInt node_ids[] = {0, 1, 2, 3};
     domain.make_element<LagrangeElement<2, 2, 2>>(

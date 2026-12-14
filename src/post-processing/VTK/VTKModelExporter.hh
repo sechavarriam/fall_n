@@ -533,7 +533,7 @@ private:
 
         // ── Nodes ────────────────────────────────────────────────────────
         mesh_points_->SetNumberOfPoints(
-            static_cast<vtkIdType>(domain.num_vertices()));
+            static_cast<vtkIdType>(domain.num_nodes()));
 
         for (const auto& vertex : domain.vertices()) {
             const auto node_id = static_cast<std::size_t>(vertex.id());

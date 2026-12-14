@@ -13,8 +13,6 @@ public:
 
     DM dm{nullptr}; // DMPLEX (created lazily)
 
-    PetscInt sieve_size{0}; // Number of points in the sieve
-
     void ensure_created() {
         if (dm != nullptr) return;
         DMCreate(PETSC_COMM_WORLD, &dm);
@@ -32,11 +30,10 @@ public:
         DMSetDimension(dm, dim);
     }
 
-    void setup(PetscInt n){
+    void setup(){
         ensure_created();
-        sieve_size = n;
         DMSetUp(dm);
-        } // Setup the mesh   
+        } // Setup the mesh
 
     void set_sieve_cone_size(PetscInt point_idx, PetscInt N){
         ensure_created();
@@ -75,9 +72,8 @@ public:
 
     // Move constructor: transfer DM ownership, nullify source.
     Mesh(Mesh&& other) noexcept
-        : dm(other.dm), sieve_size(other.sieve_size) {
+        : dm(other.dm) {
         other.dm = nullptr;
-        other.sieve_size = 0;
     }
 
     // Move assignment: destroy own DM, then take over source's.
@@ -85,9 +81,7 @@ public:
         if (this != &other) {
             if (dm != nullptr) DMDestroy(&dm);
             dm = other.dm;
-            sieve_size = other.sieve_size;
             other.dm = nullptr;
-            other.sieve_size = 0;
         }
         return *this;
     }
