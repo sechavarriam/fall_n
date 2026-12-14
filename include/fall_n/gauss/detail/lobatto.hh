@@ -1,10 +1,24 @@
 #pragma once
 
+/// \file
+/// Gauss–Lobatto node and weight tables on [−1, 1] for 1 to 10 points.
+///
+/// gauss::Lobatto wraps these tables as a quadrature rule.
+
 #include <array>
 #include <concepts>
 
 namespace fall_n::gauss::detail {
 
+/// Nodes of the n-point Gauss–Lobatto rule on [−1, 1], in ascending order.
+///
+/// For n ≥ 2 the nodes are −1, the n − 2 roots of P′_{n−1} and +1, where P_k is the Legendre
+/// polynomial of degree k, and the rule is exact to degree 2n − 3. For n = 1 the table holds
+/// the midpoint node 0, exact to degree 1, because one point cannot hold both end points.
+///
+/// \tparam n  number of points. n > 0 is a constraint and n ≤ 10 a static_assert, so both
+///            are checked at compile time.
+/// \return the n nodes, symmetric about 0, with −1 first and +1 last when n ≥ 2
 template<std::size_t n> requires (n > 0)
 static consteval std::array<double, n> lobatto_points() {
     // A Lobatto rule needs both end points, so n >= 2. For n = 1 the table returns the
@@ -59,6 +73,14 @@ static consteval std::array<double, n> lobatto_points() {
 
 namespace fall_n::gauss::detail {
 
+/// Weights of the n-point Gauss–Lobatto rule, in the order of the nodes.
+///
+/// For n ≥ 2, w_i = 2 / (n (n − 1) P_{n−1}(ξ_i)²), which gives 2 / (n (n − 1)) at both end
+/// points. For n = 1 the table holds the midpoint weight 2. The weights sum to 2.
+///
+/// \tparam n  number of points. n > 0 is a constraint and n ≤ 10 a static_assert, so both
+///            are checked at compile time.
+/// \return the n weights, in the order of lobatto_points<n>()
 template<std::size_t n> requires (n > 0)
 static consteval std::array<double, n> lobatto_weights() {
     if constexpr (n == 1) {

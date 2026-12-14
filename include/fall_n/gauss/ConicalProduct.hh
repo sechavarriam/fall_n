@@ -1,62 +1,12 @@
 #pragma once
 
-// =============================================================================
-//  ConicalProduct.hh — Arbitrary-order simplex quadrature via
-//                            Duffy / collapsed-coordinate transformation
-// =============================================================================
-//
-//  The Stroud conical product rule maps the D-simplex to [0,1]^D using:
-//
-//      ξ₁ = t₁
-//      ξ_k = t_k ∏_{j=1}^{k-1} (1 − t_j)     for k = 2, …, D
-//
-//  Jacobian:  ∏_{k=1}^{D-1} (1 − t_k)^{D−k}
-//
-//  Each direction k uses Gauss–Jacobi quadrature with weight (1−t)^{D−1−k}
-//  on [0,1], absorbing the Jacobian into the 1D rule.  Direction D (last)
-//  uses plain Gauss–Legendre on [0,1].
-//
-//  ┌──────────────────────────────────────────────────────────────────────┐
-//  │  ALL WEIGHTS ARE STRICTLY POSITIVE for any polynomial order.        │
-//  │  This avoids the negative-weight artefacts of Grundmann–Möller,     │
-//  │  Keast-5 and some Dunavant rules, which can corrupt lumped L2       │
-//  │  projections on quadratic (or higher) simplex elements.             │
-//  └──────────────────────────────────────────────────────────────────────┘
-//
-//  Number of points:   n^D     (n = Gauss points per direction)
-//  Degree of exactness:  2n − 1
-//
-//  References:
-//    A. H. Stroud, "Approximate Calculation of Multiple Integrals",
-//      Prentice-Hall, 1971.
-//    M. G. Duffy, "Quadrature over a Pyramid or Cube of Integrands
-//      with a Singularity at a Vertex", SIAM J. Numer. Anal. 19(6), 1982.
-//    J. Burkardt, "simplex_gm_rule" (MIT-licensed reference implementations).
-//
-// =============================================================================
-//
-//  Negative-weight problem (motivation for this module):
-//
-//  Several classical symmetric simplex rules (Keast degree-3 with 5 points,
-//  Dunavant 2D degree-3 with 4 points, Grundmann–Möller for s ≥ 1) contain
-//  one or more negative quadrature weights.
-//
-//  When these rules are used in a lumped (row-sum) L2 projection:
-//
-//      σ̃_I = ∑_e ∑_g N_I(ξ_g) w_g |J_g| σ_g   /   ∑_e ∑_g N_I(ξ_g) w_g |J_g|
-//
-//  the denominator can become negative or zero at vertex nodes of quadratic
-//  (or higher) simplex elements, because the vertex basis functions
-//  (e.g., N_i = λ_i(2λ_i − 1) for TET10) go negative at interior
-//  quadrature points.  A negative denominator causes the projected value
-//  to flip sign, producing a characteristic element-level checkerboard
-//  ("diamond") pattern in Paraview.
-//
-//  This module provides the Stroud conical product as a drop-in replacement
-//  that guarantees all-positive weights for any polynomial degree, completely
-//  eliminating the checkerboard artefact.
-//
-// =============================================================================
+/// \file
+/// Stroud conical product rule on the unit simplex in one to three dimensions.
+///
+/// detail::make_jacobi builds Gauss–Jacobi rules by the Golub–Welsch algorithm,
+/// gauss::gauss_jacobi_01 maps them to [0, 1], gauss::make_conical combines one rule per
+/// direction through the collapsed-coordinate (Duffy) map, and gauss::ConicalProduct stores
+/// the result as a gauss::Rule. The weights are positive for every number of points.
 
 #include <Eigen/Dense>
 #include <array>
@@ -68,27 +18,32 @@
 namespace fall_n::gauss::detail {
 
 
-// ─── Gauss–Jacobi quadrature on [−1, 1] ────────────────────────────────
-//
-//  Weight function: w(x) = (1 − x)^α (1 + x)^β,  α, β > −1
-//
-//  Golub–Welsch algorithm: the n quadrature nodes are eigenvalues of a
-//  symmetric tridiagonal matrix built from the three-term recurrence
-//  coefficients of the monic Jacobi polynomial.  Weights are computed from
-//  the first component of each normalized eigenvector.  Uses Eigen's
-//  SelfAdjointEigenSolver.  Robust for any α, β > −1.
-//
-
-
+/// Nodes and weights of a Gauss–Jacobi rule on [−1, 1], the result of make_jacobi.
+///
+/// The rule approximates ∫₋₁¹ f(x) (1 − x)^α (1 + x)^β dx by Σ_i w_i f(x_i).
 struct JacobiRule {
-    std::vector<double> nodes;    // in [−1, 1]
-    std::vector<double> weights;  // include the weight function
+    std::vector<double> nodes;    ///< Nodes x_i in (−1, 1), ascending.
+    std::vector<double> weights;  ///< Weights w_i, which include the weight function.
 };
 
 
-/// Compute the n-point Gauss–Jacobi rule on [−1, 1] with weight
-/// (1−x)^α (1+x)^β via the Golub–Welsch algorithm.
-/// Nodes are sorted in ascending order.
+/// n-point Gauss–Jacobi rule on [−1, 1] for the weight (1 − x)^α (1 + x)^β, by Golub–Welsch.
+///
+/// The nodes are the eigenvalues of the symmetric tridiagonal Jacobi matrix T of the monic
+/// Jacobi polynomials, computed with Eigen's SelfAdjointEigenSolver, which sorts them in
+/// ascending order. The weight of node i is w_i = μ₀ v_{0i}², where v_{0i} is the first
+/// component of the i-th unit eigenvector and
+/// μ₀ = ∫₋₁¹ (1 − x)^α (1 + x)^β dx = 2^{α+β+1} Γ(α+1) Γ(β+1) / Γ(α+β+2).
+/// For n = 1 the rule is the node (β − α)/(α + β + 2) with weight μ₀. The rule integrates
+/// f(x) (1 − x)^α (1 + x)^β exactly for every polynomial f of degree at most 2n − 1.
+///
+/// \param n      number of points
+/// \param alpha  exponent α of (1 − x)
+/// \param beta   exponent β of (1 + x)
+/// \pre    n ≥ 1, α > −1 and β > −1, checked by assert in builds without NDEBUG.
+/// \pre    α + β ≠ −1 for n ≥ 2 (assumed, not checked). There the recurrence coefficient
+///         b_1 evaluates as 0/0 and the result is NaN.
+/// \return the nodes in ascending order and their weights
 inline auto make_jacobi(int n, double alpha, double beta)
     -> JacobiRule
 {
@@ -108,19 +63,11 @@ inline auto make_jacobi(int n, double alpha, double beta)
         return {{x0}, {mu0}};
     }
 
-    // ── Build the symmetric tridiagonal Jacobi matrix ────────────────
-    //
-    //  The monic Jacobi polynomial p̂_k satisfies:
-    //     p̂_{k+1}(x) = (x − a_k) p̂_k(x) − b_k p̂_{k-1}(x)
-    //
-    //  The tridiagonal matrix T has:
-    //     T(k,k)   = a_k          (diagonal)
-    //     T(k,k+1) = T(k+1,k) = √b_{k+1}  (off-diagonal)
-    //
-    //  Recurrence coefficients for Jacobi (cf. Gautschi 2004, Table 1.1):
-    //     a_k = (β² − α²) / ((2k+α+β)(2k+α+β+2))
-    //     b_k = 4k(k+α)(k+β)(k+α+β) / ((2k+α+β)²(2k+α+β+1)(2k+α+β−1))
-    //
+    // Symmetric tridiagonal Jacobi matrix T. The monic Jacobi polynomials satisfy
+    //   p̂_{k+1}(x) = (x − a_k) p̂_k(x) − b_k p̂_{k−1}(x),
+    // and T(k, k) = a_k, T(k, k+1) = T(k+1, k) = √b_{k+1}, with
+    //   a_k = (β² − α²) / ((2k+α+β)(2k+α+β+2)),
+    //   b_k = 4k(k+α)(k+β)(k+α+β) / ((2k+α+β)²(2k+α+β+1)(2k+α+β−1)).
 
     Eigen::VectorXd diag(n);
     Eigen::VectorXd offdiag(n - 1);
@@ -144,8 +91,8 @@ inline auto make_jacobi(int n, double alpha, double beta)
         }
     }
 
-    // ── Solve the eigenvalue problem ─────────────────────────────────
-    //  Build the full tridiagonal matrix and use Eigen.
+    // The eigenvalues of T are the nodes. The first components of its unit eigenvectors
+    // give the weights.
     Eigen::MatrixXd T = Eigen::MatrixXd::Zero(n, n);
     for (int k = 0; k < n; ++k) {
         T(k, k) = diag[k];
@@ -175,12 +122,21 @@ inline auto make_jacobi(int n, double alpha, double beta)
 
 namespace fall_n::gauss {
 
-/// Gauss–Jacobi on [0, 1] with weight (1 − t)^β_power.
+/// n-point Gauss–Jacobi rule on [0, 1] for the weight (1 − t)^β, with β = beta_power.
 ///
-/// Maps the standard Jacobi rule for (1−x)^α on [−1,1] to [0,1] via x = 2t−1:
-///   ∫₀¹ f(t)(1−t)^β dt  =  1/2^{β+1} · ∫₋₁¹ f((1+x)/2)(1−x)^β dx
+/// It maps the rule of detail::make_jacobi(n, β, 0) for the weight (1 − x)^β on [−1, 1]
+/// with x = 2t − 1:
+///   ∫₀¹ f(t) (1 − t)^β dt = 2^{−(β+1)} ∫₋₁¹ f((1 + x)/2) (1 − x)^β dx,
+/// so t_i = (1 + x_i)/2 and the weights are w_i 2^{−(β+1)}. The nodes are ascending in
+/// (0, 1), the weights are positive and sum to 1/(β + 1), and the rule integrates
+/// f(t) (1 − t)^β exactly for every polynomial f of degree at most 2n − 1. With β = 0 it
+/// is the Gauss–Legendre rule on [0, 1].
 ///
-/// All weights are strictly positive.
+/// \param n           number of points
+/// \param beta_power  exponent β of (1 − t)
+/// \pre    n ≥ 1 and β > −1, checked by assert in detail::make_jacobi in builds without
+///         NDEBUG
+/// \return the pair (nodes, weights)
 inline auto gauss_jacobi_01(int n, double beta_power)
     -> std::pair<std::vector<double>, std::vector<double>>
 {
@@ -198,24 +154,37 @@ inline auto gauss_jacobi_01(int n, double beta_power)
 }
 
 
-// ─── Stroud conical product for D-simplex ───────────────────────────────
-//
-//  Input:  n_per_dir = number of Gauss points per collapsed direction
-//  Output: n_per_dir^D quadrature points in the reference simplex
-//          { ξ_i ≥ 0,  Σξ_i ≤ 1 }
-//          with weights summing to 1/D!  (volume of the reference simplex)
-//
-//  Degree of exactness: 2·n_per_dir − 1
-//
-
+/// Points and weights of a quadrature rule on the unit Dim-simplex, sized at run time.
+///
+/// make_conical returns it. ConicalProduct copies it into fixed-size static storage.
+///
+/// \tparam Dim  dimension of the simplex
 template <std::size_t Dim>
 struct DynamicRule {
-    std::vector<std::array<double, Dim>> points;
-    std::vector<double>                  weights;
-    std::size_t                          num_points;
+    std::vector<std::array<double, Dim>> points;     ///< Points ξ_i in the simplex.
+    std::vector<double>                  weights;    ///< Weights w_i, in point order.
+    std::size_t                          num_points; ///< Number of points.
 };
 
 
+/// Stroud conical product rule on the unit Dim-simplex with n points per direction.
+///
+/// Direction k = 0, …, Dim − 1 uses gauss_jacobi_01(n, Dim − 1 − k), so the last direction
+/// is Gauss–Legendre on [0, 1]. Direction nodes (t_0, …, t_{Dim−1}) map to the point
+///   ξ_0 = t_0,  ξ_k = t_k ∏_{j<k} (1 − t_j),
+/// the collapsed-coordinate (Duffy) map from [0, 1]^Dim onto the simplex. Its Jacobian
+/// ∏_{k=0}^{Dim−2} (1 − t_k)^{Dim−1−k} is the product of the Jacobi weight functions, so the
+/// point weight is the product of the direction weights.
+///
+/// The rule has n^Dim points inside the simplex, positive weights that sum to 1/Dim!, and
+/// integrates exactly every polynomial of total degree at most 2n − 1. Point
+/// flat = (⋯(i_0 n + i_1) n + ⋯) n + i_{Dim−1} has the direction indices (i_0, …, i_{Dim−1}),
+/// so the last direction runs fastest. The nodes are computed at run time.
+///
+/// \tparam Dim       dimension of the simplex, 1..3, checked at compile time
+/// \param n_per_dir  number of points n per direction
+/// \pre    n_per_dir ≥ 1, checked by assert in builds without NDEBUG
+/// \return the n^Dim points and their weights
 template <std::size_t Dim>
 inline auto make_conical(int n_per_dir) -> DynamicRule<Dim>
 {
@@ -223,14 +192,9 @@ inline auto make_conical(int n_per_dir) -> DynamicRule<Dim>
         "Stroud conical product implemented for Dim = 1, 2, 3.");
     assert(n_per_dir >= 1);
 
-    // ── 1D Gauss–Jacobi rules for each collapsed direction ───────────
-    //
-    //  Direction k (0-indexed): weight (1−t)^{Dim−1−k} on [0,1]
-    //    k = 0       : β = Dim−1
-    //    k = 1       : β = Dim−2
-    //    ...
-    //    k = Dim−1   : β = 0  (Gauss–Legendre)
-    //
+    // One-dimensional Gauss–Jacobi rule of each direction k, for the weight
+    // (1 − t)^{Dim−1−k} on [0, 1]. The last direction (k = Dim − 1) has exponent 0 and is
+    // Gauss–Legendre.
 
     struct Rule1D { std::vector<double> nodes, weights; };
 
@@ -241,7 +205,7 @@ inline auto make_conical(int n_per_dir) -> DynamicRule<Dim>
         rules[k] = {std::move(nodes), std::move(weights)};
     }
 
-    // ── Tensor product in collapsed coordinates ──────────────────────
+    // Tensor product in collapsed coordinates.
     std::size_t total = 1;
     for (std::size_t k = 0; k < Dim; ++k) total *= static_cast<std::size_t>(n_per_dir);
 
@@ -251,7 +215,7 @@ inline auto make_conical(int n_per_dir) -> DynamicRule<Dim>
     result.weights.resize(total);
 
     for (std::size_t flat = 0; flat < total; ++flat) {
-        // Decode flat index into multi-index [i₀, i₁, …, i_{D-1}]
+        // Direction indices [i_0, …, i_{Dim−1}] of the flat index, the last one fastest.
         std::array<std::size_t, Dim> idx{};
         {
             std::size_t tmp = flat;
@@ -261,7 +225,7 @@ inline auto make_conical(int n_per_dir) -> DynamicRule<Dim>
             }
         }
 
-        // Build simplex coordinates via Duffy transform:
+        // Simplex coordinates by the collapsed-coordinate map:
         //   ξ_0 = t_0
         //   ξ_k = t_k · ∏_{j<k} (1 − t_j)
         double weight = 1.0;
@@ -281,25 +245,31 @@ inline auto make_conical(int n_per_dir) -> DynamicRule<Dim>
 }
 
 
-// ─── ConicalProductIntegrator<TopDim, NPerDir> ──────────────────────────
-//
-//  A compile-time-sized integrator that is compatible with the existing
-//  ElementGeometry / OwningModel architecture (requires static constexpr
-//  num_integration_points).
-//
-//  NPerDir = Gauss points per collapsed direction.
-//    NPerDir = 1 → 1   point  (degree 1)  — same as centroid rule
-//    NPerDir = 2 → 2^D points (degree 3)
-//    NPerDir = 3 → 3^D points (degree 5)
-//    NPerDir = 4 → 4^D points (degree 7)
-//
-//  All weights are strictly positive.
-//
-
+/// Stroud conical product rule on the unit simplex with NPerDir points per direction.
+///
+/// It holds the rule of make_conical<TopDim>(NPerDir) in fixed-size static storage and
+/// models gauss::Rule, with num_points known at compile time. The rule has NPerDir^TopDim
+/// points inside the simplex, in the order of make_conical, and integrates exactly every
+/// polynomial of total degree at most 2 NPerDir − 1. With NPerDir = 1 the single point is
+/// the centroid. The weights exclude any element Jacobian and sum to 1/TopDim!.
+///
+/// The weights are positive for every NPerDir. Some fixed simplex rules have a negative
+/// weight, for example the centroid weights of detail::make_simplex_rule_2d_4 and
+/// detail::make_simplex_rule_3d_5. Positive quadrature weights do not make the lumped
+/// projection weights of quadratic simplex elements positive. The vertex shape functions of
+/// a ten-node tetrahedron integrate to −1/120 under any rule exact to degree 2.
+///
+/// The points are computed at run time, so xi, weight and the call operator are not
+/// constexpr.
+///
+/// \tparam TopDim   dimension of the simplex, 1..3, checked at compile time by make_conical
+/// \tparam NPerDir  number of points per direction, at least 1, checked by assert in
+///                  make_conical in builds without NDEBUG
 template <std::size_t TopDim, std::size_t NPerDir>
 class ConicalProduct
 {
 public:
+    /// Number of points, NPerDir^TopDim.
     static constexpr std::size_t num_points = []{
         std::size_t val = 1;
         for (std::size_t k = 0; k < TopDim; ++k) val *= NPerDir;
@@ -308,15 +278,16 @@ public:
 
 private:
 
-    using point_type          = std::array<double, TopDim>;
-    using xi_type = std::span<const double>;
+    using point_type          = std::array<double, TopDim>; ///< Coordinates ξ of one point.
+    using xi_type = std::span<const double>; ///< View of ξ for one point, TopDim entries.
 
-    // ── Static storage, populated once at program startup ────────────
+    /// Fixed-size copy of the points and weights of make_conical<TopDim>(NPerDir).
     struct RuleData {
-        std::array<point_type,  num_points> points{};
-        std::array<double, num_points> weights{};
+        std::array<point_type,  num_points> points{}; ///< Points ξ_i, in the order of make_conical.
+        std::array<double, num_points> weights{};     ///< Weights w_i, in the order of points.
     };
 
+    /// The rule, built once at run time during the dynamic initialization of static data.
     static inline const RuleData rule_ = []{
         auto cpr = make_conical<TopDim>(static_cast<int>(NPerDir));
         RuleData r{};
@@ -329,18 +300,34 @@ private:
 
 public:
 
+    /// Reference coordinates ξ_i of point i.
+    ///
+    /// \param i  point index
+    /// \pre   i < num_points (assumed, not checked)
+    /// \return a view of TopDim coordinates into static storage, valid for the whole program
     static auto xi(std::size_t i) noexcept
         -> xi_type
     {
         return xi_type{rule_.points[i].data(), TopDim};
     }
 
+    /// Weight w_i of point i.
+    ///
+    /// \param i  point index
+    /// \pre   i < num_points (assumed, not checked)
     static double weight(std::size_t i) noexcept {
         return rule_.weights[i];
     }
 
-    /// Pure quadrature: ∑ wᵢ · f(ξᵢ)
-    /// Does NOT multiply by |J| — the element applies its own differential measure.
+    /// Applies the rule to f and returns Σ_i w_i f(ξ_i), without any element Jacobian.
+    ///
+    /// For an arithmetic return type of f the terms are accumulated in a double from 0.0.
+    /// For any other return type the sum starts from (f(ξ_0) w_0).eval() and adds the other
+    /// terms with +=, so the type must provide eval(), as Eigen expressions do.
+    ///
+    /// \param f  integrand, invocable with a std::span<const double>
+    /// \pre   f does not throw (assumed). The operator is noexcept.
+    /// \return the weighted sum over all num_points points
     decltype(auto) operator()(std::invocable<xi_type> auto&& f) const noexcept {
         using ReturnType = std::invoke_result_t<decltype(f), xi_type>;
 
@@ -364,7 +351,9 @@ public:
         }
     }
 
+    /// Creates the rule. It has no per-object state, all data is static.
     ConicalProduct() noexcept = default;
+    /// Destroys the rule. It owns no resources.
     ~ConicalProduct() noexcept = default;
 };
 

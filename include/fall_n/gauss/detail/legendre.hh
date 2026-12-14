@@ -1,11 +1,25 @@
 #pragma once
 
+/// \file
+/// Gauss–Legendre node and weight tables on [−1, 1] for 1 to 20 points.
+///
+/// detail::CellRule combines them axis by axis, and gauss::Legendre wraps the result as a
+/// quadrature rule on [−1, 1]^d.
+
 #include<array>
 #include<concepts>
 
 namespace fall_n::gauss::detail {
 
-    //Gauss-Legendre points for 1D
+    /// Nodes of the n-point Gauss–Legendre rule on [−1, 1], in ascending order.
+    ///
+    /// The nodes are the n roots of the Legendre polynomial P_n. They are interior to
+    /// [−1, 1] and symmetric about 0, and the rule is exact to degree 2n − 1
+    /// [Hughes2000_FEMlinearStaticDynamic].
+    ///
+    /// \tparam n  number of points. n > 0 is a constraint and n ≤ 20 a static_assert, so
+    ///            both are checked at compile time.
+    /// \return the n nodes
     template<std::size_t n> requires (n>0)
     static consteval std::array<double,n> legendre_points(){
         if constexpr (n==1){
@@ -54,63 +68,20 @@ namespace fall_n::gauss::detail {
         }   
     };
 
-    /*
-
-    template<unsigned short OrderX,unsigned short OrderY=OrderX> requires (OrderX>0 && OrderY>0)
-    static consteval std::array<double[2],OrderX*OrderY> evalPoints2D(){
-        std::array<std::array<double, 2>,OrderX*OrderY> Points;
-        int pos = 0;
-        for (auto&& i:evalPoints1D<OrderX>()){
-            for (auto&& j:evalPoints1D<OrderY>()){
-                Points[pos][0] = i; // Coord X
-                Points[pos][1] = j; // Coord Y
-                ++pos;
-            }
-        }
-        return Points;
-    };
-
-    // 3D
-    template<unsigned short OrderX,unsigned short OrderY=OrderX, unsigned short OrderZ=OrderY> 
-    requires (OrderX>0 && OrderY>0 && OrderZ>0)
-    static consteval std::array<double[3],OrderX*OrderY*OrderZ> evalPoints3D(){
-        std::array<std::array<double, 3>,OrderX*OrderY*OrderZ> Points;
-        int pos = 0;
-        for (auto&& i:evalPoints1D<OrderX>()){
-            for (auto&& j:evalPoints1D<OrderY>()){
-                for (auto&& k:evalPoints1D<OrderZ>()){
-                    Points[pos][0] = i; // Coord X
-                    Points[pos][1] = j; // Coord Y
-                    Points[pos][2] = k; // Coord Z
-                    ++pos;
-                }
-            }
-        }
-        return Points;
-    };
-
-    // Wrapper
-    template<unsigned short Dim, unsigned short OrderX,unsigned short OrderY=OrderX, unsigned short OrderZ=OrderY>
-    requires (OrderX>0 && OrderY>0 && OrderZ>0)
-    static consteval auto evalPoints(){
-        if constexpr (Dim==1){
-            return evalPoints1D<OrderX>();
-        }else if constexpr (Dim==2){
-            return evalPoints2D<OrderX,OrderY>();
-        }else if constexpr (Dim==3){
-            return evalPoints3D<OrderX,OrderY,OrderZ>();
-        }else{
-            return std::array<double,0>{};
-        }
-    };
-    */
-
 }
 
 #include <fall_n/util/index.hh>
 
 namespace fall_n::gauss::detail {
 
+    /// Weights of the n-point Gauss–Legendre rule, in the order of the nodes.
+    ///
+    /// w_i = 2 / ((1 − ξ_i²) P′_n(ξ_i)²) at the nodes ξ_i of legendre_points<n>(). The
+    /// weights are positive, symmetric about the middle and sum to 2.
+    ///
+    /// \tparam n  number of points. n > 0 is a constraint and n ≤ 20 a static_assert, so
+    ///            both are checked at compile time.
+    /// \return the n weights, in the order of legendre_points<n>()
     template<std::size_t n> requires (n>0)
     static consteval std::array<double,n> legendre_weights(){
         if constexpr (n==1){

@@ -1,19 +1,38 @@
 #pragma once
 
+/// \file
+/// Gauss–Radau node and weight tables on [−1, 1] for 1 to 10 points, and gauss::Endpoint.
+///
+/// The tables hold the rule with the node −1. detail::radau_points and detail::radau_weights
+/// reflect them for the rule with the node +1. gauss::Radau wraps both as a quadrature rule.
+
 #include <array>
 #include <concepts>
 
 namespace fall_n::gauss {
 
+/// End point of [−1, 1] that a Gauss–Radau rule with at least two points has as a node.
+///
+/// A one-point rule of this library is the midpoint rule and has neither end point.
 enum class Endpoint {
-    left,
-    right
+    left,  ///< The rule has the node ξ = −1, its first point.
+    right  ///< The rule has the node ξ = +1, its last point.
 };
 
 }  // namespace fall_n::gauss
 
 namespace fall_n::gauss::detail {
 
+/// Nodes of the n-point Gauss–Radau rule on [−1, 1] with the node −1, in ascending order.
+///
+/// For n ≥ 2 the nodes are −1 and the n − 1 roots of (P_{n−1}(ξ) + P_n(ξ)) / (1 + ξ), where
+/// P_k is the Legendre polynomial of degree k, and the rule is exact to degree 2n − 2. For
+/// n = 1 the table holds the midpoint node 0, exact to degree 1, and not the one-point
+/// rule at the end point, which is exact to degree 0.
+///
+/// \tparam n  number of points. n > 0 is a constraint and n ≤ 10 a static_assert, so both
+///            are checked at compile time.
+/// \return the n nodes, ascending, with −1 first when n ≥ 2
 template<std::size_t n> requires (n > 0)
 static consteval std::array<double, n> radau_left_points() {
     // The classical one-point Radau rule sits at the end point and is exact to degree 0.
@@ -64,6 +83,14 @@ static consteval std::array<double, n> radau_left_points() {
     }
 }
 
+/// Nodes of the n-point Gauss–Radau rule on [−1, 1] with the given end point, ascending.
+///
+/// The left rule is radau_left_points<n>(). The right rule is its reflection,
+/// ξ_i^right = −ξ_{n−1−i}^left, so +1 is its last node when n ≥ 2.
+///
+/// \tparam n         number of points, 1..10, checked at compile time
+/// \tparam endpoint  end point that is a node, Endpoint::left by default
+/// \return the n nodes in ascending order
 template<std::size_t n, Endpoint endpoint = Endpoint::left> requires (n > 0)
 static consteval std::array<double, n> radau_points() {
     if constexpr (endpoint == Endpoint::left) {
@@ -82,6 +109,14 @@ static consteval std::array<double, n> radau_points() {
 
 namespace fall_n::gauss::detail {
 
+/// Weights of the n-point Gauss–Radau rule with the node −1, in the order of the nodes.
+///
+/// For n ≥ 2, w_0 = 2/n² at ξ_0 = −1 and w_i = (1 − ξ_i) / (n² P_{n−1}(ξ_i)²) at the other
+/// nodes. For n = 1 the table holds the midpoint weight 2. The weights sum to 2.
+///
+/// \tparam n  number of points. n > 0 is a constraint and n ≤ 10 a static_assert, so both
+///            are checked at compile time.
+/// \return the n weights, in the order of radau_left_points<n>()
 template<std::size_t n> requires (n > 0)
 static consteval std::array<double, n> radau_left_weights() {
     if constexpr (n == 1) {
@@ -130,6 +165,14 @@ static consteval std::array<double, n> radau_left_weights() {
     }
 }
 
+/// Weights of the n-point Gauss–Radau rule with the given end point, in the order of its nodes.
+///
+/// The left rule is radau_left_weights<n>(). The right rule reverses them,
+/// w_i^right = w_{n−1−i}^left, to match the reflected nodes of radau_points.
+///
+/// \tparam n         number of points, 1..10, checked at compile time
+/// \tparam endpoint  end point that is a node, Endpoint::left by default
+/// \return the n weights, in the order of radau_points<n, endpoint>()
 template<std::size_t n, Endpoint endpoint = Endpoint::left> requires (n > 0)
 static consteval std::array<double, n> radau_weights() {
     if constexpr (endpoint == Endpoint::left) {

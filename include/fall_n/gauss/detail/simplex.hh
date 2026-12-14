@@ -1,48 +1,46 @@
 #pragma once
 
-// =============================================================================
-//  simplex.hh — Gaussian quadrature rules on reference simplices
-// =============================================================================
-//
-//  Reference simplex in D dimensions:
-//    S_D = { (ξ₁, …, ξ_D) : ξ_i ≥ 0, ξ₁ + … + ξ_D ≤ 1 }
-//
-//  Volume:  |S_D| = 1/D!
-//    D=1:  1      (segment [0,1])
-//    D=2:  1/2    (triangle)
-//    D=3:  1/6    (tetrahedron)
-//
-//  Weights sum to |S_D|.
-//
-// =============================================================================
+/// \file
+/// Fixed quadrature tables on the unit simplex in one, two and three dimensions.
+///
+/// The unit D-simplex is S_D = {ξ : ξ_k ≥ 0, ξ_1 + ⋯ + ξ_D ≤ 1}, with measure |S_D| = 1/D!
+/// (1 for the segment [0, 1], 1/2 for the triangle, 1/6 for the tetrahedron). The weights of
+/// every table sum to |S_D|. detail::default_simplex picks the table of gauss::SimplexRule.
 
 #include <array>
 #include <cstddef>
 
 namespace fall_n::gauss::detail {
 
+/// Points and weights of a fixed quadrature rule on the unit Dim-simplex.
+///
+/// The factories below fill it at compile time. The weights exclude any element Jacobian and
+/// sum to 1/Dim!.
+///
+/// \tparam Dim        dimension of the simplex
+/// \tparam NumPoints  number of points
 template <std::size_t Dim, std::size_t NumPoints>
 struct SimplexQuadratureRule {
-    using point_type = std::array<double, Dim>;
+    using point_type = std::array<double, Dim>; ///< Reference coordinates ξ of one point.
 
-    std::array<point_type , NumPoints> points{};
-    std::array<double, NumPoints> weights{};
+    std::array<point_type , NumPoints> points{}; ///< Points ξ_i, in the order of the table.
+    std::array<double, NumPoints> weights{};     ///< Weights w_i, in the order of points.
 
-    static constexpr std::size_t num_points = NumPoints;
-    static constexpr std::size_t dim        = Dim;
+    static constexpr std::size_t num_points = NumPoints; ///< Number of points.
+    static constexpr std::size_t dim        = Dim;       ///< Dimension of the simplex.
 
+    /// Reference coordinates ξ_i of point i. \pre i < NumPoints (assumed, not checked).
     constexpr const point_type& xi(std::size_t i)  const noexcept { return points [i]; }
+    /// Weight w_i of point i. \pre i < NumPoints (assumed, not checked).
     constexpr double       weight (std::size_t i)  const noexcept { return weights[i]; }
 };
 
 
-// =============================================================================
-//  Factory functions returning consteval SimplexQuadratureRule objects
-// =============================================================================
+// Factories. Each returns a SimplexQuadratureRule filled at compile time.
 
-// ── 1D rules (segment [0, 1], length = 1) ───────────────────────────────
+// Rules on the segment [0, 1], length 1.
 
-/// 1 point, degree 1: midpoint rule
+/// Midpoint rule on the segment [0, 1]: one point, exact to degree 1.
 inline consteval auto make_simplex_rule_1d_1() {
     SimplexQuadratureRule<1, 1> r;
     r.points [0] = {0.5};
@@ -50,7 +48,8 @@ inline consteval auto make_simplex_rule_1d_1() {
     return r;
 }
 
-/// 2 points, degree 3: Gauss-Legendre mapped to [0,1]
+/// Two-point Gauss–Legendre rule mapped to [0, 1]: points (1 ∓ 1/√3)/2, weights 1/2,
+/// exact to degree 3.
 inline consteval auto make_simplex_rule_1d_2() {
     SimplexQuadratureRule<1, 2> r;
     r.points [0] = {0.2113248654051871};
@@ -60,7 +59,9 @@ inline consteval auto make_simplex_rule_1d_2() {
     return r;
 }
 
-/// 3 points, degree 5: Gauss-Legendre mapped to [0,1]
+/// Three-point Gauss–Legendre rule mapped to [0, 1], exact to degree 5.
+///
+/// The points (1 − √(3/5))/2, 1/2 and (1 + √(3/5))/2 have the weights 5/18, 8/18 and 5/18.
 inline consteval auto make_simplex_rule_1d_3() {
     SimplexQuadratureRule<1, 3> r;
     r.points [0] = {0.1127016653792583};
@@ -73,9 +74,9 @@ inline consteval auto make_simplex_rule_1d_3() {
 }
 
 
-// ── 2D rules (triangle, area = 1/2) ────────────────────────────────────
+// Rules on the unit triangle, area 1/2.
 
-/// 1 point, degree 1: centroid rule
+/// Centroid rule on the unit triangle: one point (1/3, 1/3), weight 1/2, exact to degree 1.
 inline consteval auto make_simplex_rule_2d_1() {
     SimplexQuadratureRule<2, 1> r;
     r.points [0] = {1.0/3.0, 1.0/3.0};
@@ -83,7 +84,9 @@ inline consteval auto make_simplex_rule_2d_1() {
     return r;
 }
 
-/// 3 points, degree 2: Hammer–Stroud
+/// Three-point rule on the unit triangle, exact to degree 2.
+///
+/// The points (1/6, 1/6), (2/3, 1/6) and (1/6, 2/3) are interior and each has weight 1/6.
 inline consteval auto make_simplex_rule_2d_3() {
     SimplexQuadratureRule<2, 3> r;
     r.points [0] = {1.0/6.0, 1.0/6.0};
@@ -95,7 +98,10 @@ inline consteval auto make_simplex_rule_2d_3() {
     return r;
 }
 
-/// 4 points, degree 3 (Dunavant)
+/// Four-point Dunavant rule on the unit triangle, exact to degree 3.
+///
+/// The centroid has the negative weight −9/32. The points (0.6, 0.2), (0.2, 0.6) and
+/// (0.2, 0.2) each have weight 25/96.
 inline consteval auto make_simplex_rule_2d_4() {
     SimplexQuadratureRule<2, 4> r;
     r.points [0] = {1.0/3.0, 1.0/3.0};
@@ -109,7 +115,13 @@ inline consteval auto make_simplex_rule_2d_4() {
     return r;
 }
 
-/// 7 points, degree 5 (Dunavant)
+/// Seven-point Dunavant rule on the unit triangle, exact to degree 5.
+///
+/// Point 0 is the centroid, with weight 9/80. Points 1 to 3 are the three permutations of
+/// the barycentric coordinates (a, a, 1 − 2a), a = (6 + √15)/21, with weight
+/// (155 + √15)/2400. Points 4 to 6 permute (b, b, 1 − 2b), b = (6 − √15)/21, with weight
+/// (155 − √15)/2400.
+/// All weights are positive.
 inline consteval auto make_simplex_rule_2d_7() {
     SimplexQuadratureRule<2, 7> r;
     r.points [0] = {0.33333333333333333, 0.33333333333333333};   // centroid
@@ -130,9 +142,10 @@ inline consteval auto make_simplex_rule_2d_7() {
 }
 
 
-// ── 3D rules (tetrahedron, volume = 1/6) ──────────────────────────────
+// Rules on the unit tetrahedron, volume 1/6.
 
-/// 1 point, degree 1: centroid rule
+/// Centroid rule on the unit tetrahedron: one point (1/4, 1/4, 1/4), weight 1/6, exact to
+/// degree 1.
 inline consteval auto make_simplex_rule_3d_1() {
     SimplexQuadratureRule<3, 1> r;
     r.points [0] = {0.25, 0.25, 0.25};
@@ -140,9 +153,11 @@ inline consteval auto make_simplex_rule_3d_1() {
     return r;
 }
 
-/// 4 points, degree 2: Hammer–Marlowe–Stroud
-///   α = (5 − √5)/20 ≈ 0.13819660112501052
-///   β = (5 + 3√5)/20 ≈ 0.58541019662496845
+/// Four-point Hammer–Marlowe–Stroud rule on the unit tetrahedron, exact to degree 2.
+///
+/// The points are the four permutations of the barycentric coordinates (β, α, α, α), with
+/// α = (5 − √5)/20 ≈ 0.13819660112501052 (the constant a) and
+/// β = (5 + 3√5)/20 ≈ 0.58541019662496845 (the constant b). Every weight is 1/24.
 inline consteval auto make_simplex_rule_3d_4() {
     constexpr double a = 0.13819660112501052;
     constexpr double b = 0.58541019662496845;
@@ -159,9 +174,11 @@ inline consteval auto make_simplex_rule_3d_4() {
     return r;
 }
 
-/// 5 points, degree 3: Keast rule #0
-///   Point 0: centroid (1/4, 1/4, 1/4),   w₀ = −2/15
-///   Points 1–4: α = 1/6, β = 1/2,        w₁ = 3/40
+/// Five-point Keast rule on the unit tetrahedron, exact to degree 3.
+///
+/// Point 0 is the centroid (1/4, 1/4, 1/4) with the negative weight −2/15. Points 1 to 4
+/// are the four permutations of the barycentric coordinates (1/2, 1/6, 1/6, 1/6), each
+/// with weight 3/40.
 inline consteval auto make_simplex_rule_3d_5() {
     SimplexQuadratureRule<3, 5> r;
     r.points [0] = {0.25,    0.25,    0.25   };
@@ -178,10 +195,28 @@ inline consteval auto make_simplex_rule_3d_5() {
 }
 
 
-// =============================================================================
-//  Default rule selector — picks an appropriate rule for (Dim, Order)
-// =============================================================================
-
+/// Table that gauss::SimplexRule uses for a simplex element of dimension Dim and order Order.
+///
+/// | Dim | Order | Factory                | Points | Exact degree |
+/// |-----|-------|------------------------|--------|--------------|
+/// | 1   | 1     | make_simplex_rule_1d_1 | 1      | 1            |
+/// | 1   | 2     | make_simplex_rule_1d_2 | 2      | 3            |
+/// | 2   | 1     | make_simplex_rule_2d_3 | 3      | 2            |
+/// | 2   | 2     | make_simplex_rule_2d_7 | 7      | 5            |
+/// | 3   | 1     | make_simplex_rule_3d_4 | 4      | 2            |
+/// | 3   | 2     | make_simplex_rule_3d_4 | 4      | 2            |
+///
+/// Every selected table has positive weights. The factories make_simplex_rule_1d_3, _2d_1,
+/// _2d_4, _3d_1 and _3d_5 are not selected. For Order 2 in three dimensions the function
+/// returns the four-point rule and not the five-point rule of degree 3, whose centroid weight
+/// is −2/15.
+///
+/// \tparam Dim    dimension of the simplex, 1..3
+/// \tparam Order  polynomial order of the element, 1 or 2
+/// \pre    Pairs outside the table do not compile. Dim > 3 or Order > 2 fails the
+///         static_assert. Dim = 0 or Order = 0 makes the return type void, which fails
+///         where the result is used.
+/// \return the selected SimplexQuadratureRule
 template <std::size_t Dim, std::size_t Order>
 consteval auto default_simplex() {
     if constexpr (Dim == 1 && Order == 1) {
@@ -200,12 +235,10 @@ consteval auto default_simplex() {
         return make_simplex_rule_3d_4();      // 4-point, degree 2
     }
     else if constexpr (Dim == 3 && Order == 2) {
-        // Use 4-point HMS rule (degree 2, all positive weights).
-        // The 5-point Keast rule (degree 3) has a negative centroid weight
-        // w₀ = −2/15 which corrupts lumped L2 projection: vertex nodes of
-        // TET10 accumulate negative denominator weights and are zeroed out,
-        // producing a checkerboard pattern in post-processed fields.
-        // 4-point integration is the standard choice (cf. ABAQUS C3D10).
+        // The four-point rule (degree 2) has positive weights. The five-point rule
+        // (degree 3) has the centroid weight −2/15. Positive quadrature weights do not
+        // make the lumped projection weights of a ten-node tetrahedron positive. Its
+        // vertex shape functions integrate to −1/120 under any rule exact to degree 2.
         return make_simplex_rule_3d_4();      // 4-point, degree 2
     }
     else {
