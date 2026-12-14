@@ -26,7 +26,9 @@ namespaces under fall_n:: that the rows move to; --namespaces overrides). Anothe
 moves them only when every name it would move is declared in that file alone (a header
 that several namespaces share, such as PenaltyCoupling.hh). Otherwise a declaration with
 a row's name there is another entity, for instance an overload of a customization point
-such as labels(E) next to an enum of another module.
+such as labels(E) next to an enum of another module. A forward declaration of a class in
+the row's old namespace is the same entity wherever it is, so it always moves with the
+class and does not count as a declaration elsewhere.
 
 Usage
   py -3.12 tools/naming/wrap.py --table tools/naming/renames.csv --batch B1w [--write]
@@ -702,8 +704,15 @@ def misplaced(old_text, new_text, rows):
     return bad
 
 
-def wrap_text(text, rel, rows, notes=None):
-    """Wrap one file. Returns (new_text, moved_names, errors)."""
+def is_forward(toks, code, s) -> bool:
+    """A class, struct or union declared without a body (`template <...> class X;`)."""
+    texts = [toks[code[i]].text for i in range(s.first, s.last + 1)]
+    return "{" not in texts and any(t in ("class", "struct", "union") for t in texts)
+
+
+def wrap_text(text, rel, rows, notes=None, forward=None):
+    """Wrap one file. Returns (new_text, moved_names, errors). `forward`, when given, is
+    filled with the moved names that this file only forward-declares."""
     errors = []
     notes = [] if notes is None else notes
     names = {r.old for r in rows if r.kind in NAMESPACE_KINDS}
@@ -719,6 +728,12 @@ def wrap_text(text, rel, rows, notes=None):
         planner.plan(b)
     moved = [d[1] for b in blocks for s in b.stmts if s.target for d in s.declares
              if d[0] != "namespace"]
+    if forward is not None:
+        fwd = {d[1] for b in blocks for s in b.stmts if s.target and is_forward(toks, code, s)
+               for d in s.declares}
+        full = {d[1] for b in blocks for s in b.stmts
+                if s.target and not is_forward(toks, code, s) for d in s.declares}
+        forward |= fwd - full
     if errors or not planner.edits:
         return text, [], errors
     try:
@@ -772,10 +787,10 @@ def main(argv=None) -> int:
         rel = f.relative_to(root).as_posix()
         with open(f, encoding="utf-8", errors="replace", newline="") as fh:
             text = fh.read()
-        file_notes = []
-        new_text, names, errs = wrap_text(text, rel, rows, file_notes)
+        file_notes, forward = [], set()
+        new_text, names, errs = wrap_text(text, rel, rows, file_notes, forward)
         results.append((f, rel, text, new_text, list(names), errs, file_notes))
-        declared_in.update(set(names))
+        declared_in.update(set(names) - forward)    # a forward declaration is no other entity
     for f, rel, text, new_text, names, errs, file_notes in results:
         if rel not in batch_files and (errs or new_text != text):
             shared = sorted({n for n in names if declared_in[n] > 1})

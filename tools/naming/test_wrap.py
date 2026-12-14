@@ -121,6 +121,21 @@ geometry/Cell.hh,geom/Cell.hh,geom,public
 bom.hh,fe2/bom.hh,fe2,public
 analysis/Profiles.hh,solve/Profiles.hh,solve,public
 materials/Other.hh,mat/Other.hh,mat,public
+mesh/ElemGeo.hh,mesh/ElemGeo.hh,mesh,public
+""",
+    # a class of the batch, and a forward declaration of it in a header of another module
+    "src/mesh/ElemGeo.hh": """#pragma once
+template <int d>
+class ElemGeo { int x; };
+""",
+    "src/continuum/Policy.hh": """#pragma once
+// Forward-declare ElemGeo (used only through a pointer).
+template <int d>
+class ElemGeo;
+
+namespace continuum {
+template <int d> int use(const ElemGeo<d>* g) { return g ? 1 : 0; }
+}
 """,
     "tools/naming/renames.csv": """id,batch,kind,old,new,scope,docs,note,approved
 1,W,type,OwnedHandle,fall_n::petsc::OwnedHandle,petsc,code,,yes
@@ -141,6 +156,7 @@ materials/Other.hh,mat/Other.hh,mat,public
 16,W,type,Moves1,fall_n::geom::Moves1,geometry::cell,code,,yes
 17,W,type,Helper2,fall_n::geom::detail::Helper2,geometry::cell::subentity_detail,code,,yes
 18,W,enum,Engine,fall_n::fe2::Engine,fall_n,code,,yes
+19,W,type,ElemGeo,fall_n::mesh::ElemGeo,,code,,yes
 """,
 }
 EXPECT = {
@@ -280,6 +296,15 @@ def main():
         if (root / "src/materials/Other.hh").read_text(encoding="utf-8") != \
                 FILES["src/materials/Other.hh"]:
             print("batch W: a header of another namespace must stay unchanged")
+            failures += 1
+        policy = (root / "src/continuum/Policy.hh").read_text(encoding="utf-8")
+        opened = policy.find("namespace fall_n::mesh {")
+        if opened < 0 or "class ElemGeo;" not in policy[opened:policy.find("}", opened)]:
+            print("batch W: a forward declaration moves with its class\n" + policy)
+            failures += 1
+        if "namespace fall_n::mesh {" not in \
+                (root / "src/mesh/ElemGeo.hh").read_text(encoding="utf-8"):
+            print("batch W: the class itself moves")
             failures += 1
         before = (root / "src/guarded.hh").read_text(encoding="utf-8")
         p = run(root, "P")
