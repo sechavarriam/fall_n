@@ -25,12 +25,12 @@
 #include <cstddef>
 
 #include "Point.hh"
-#include "Topology.hh"
+#include <fall_n/math/Embeddable.hh>
 
 namespace geometry {
 
 template <std::size_t Dim>
-    requires topology::EmbeddableInSpace<Dim>
+    requires fall_n::math::Embeddable<Dim>
 class Vertex : public Point<Dim> {
     std::size_t id_{};
 

@@ -103,7 +103,7 @@ geometry/IntegrationPoint.hh,geom/IntegrationPoint.hh,geom,public
 geometry/Point.hh,geom/Point.hh,geom,public
 geometry/SerendipityCell.hh,geom/SerendipityCell.hh,geom,public
 geometry/SimplexCell.hh,geom/SimplexCell.hh,geom,public
-geometry/Topology.hh,geom/Point.hh,geom,merge
+geometry/Topology.hh,-,-,delete
 geometry/Vertex.hh,geom/Vertex.hh,geom,public
 materials/ArenaAllocator.hh,-,-,delete
 materials/ConstitutiveIntegrator.hh,mat/StressUpdate.hh,mat,public

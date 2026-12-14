@@ -30,12 +30,9 @@
 
 #include <Eigen/Dense>
 
+#include <fall_n/math/Embeddable.hh>
+
 namespace fall_n::math {
-
-// ─── Dimension constraint ────────────────────────────────────────────────────
-
-template <std::size_t D>
-concept Embeddable = (D >= 1 && D <= 3);
 
 // =============================================================================
 //  Tensor2<dim>

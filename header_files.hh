@@ -45,7 +45,7 @@
 // Geometry Module
 //================================================================================
 
-#include "src/geometry/Topology.hh"
+#include <fall_n/math/Embeddable.hh>
 #include "src/geometry/Cell.hh"
 #include "src/geometry/SerendipityCell.hh"
 #include "src/geometry/SimplexCell.hh"

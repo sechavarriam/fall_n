@@ -14,7 +14,7 @@
 #include "../../geometry/SerendipityCell.hh"
 
 template <std::size_t Dim, std::size_t TopDim, std::size_t Order>
-    requires (topology::EmbeddableInSpace<TopDim> && TopDim <= Dim &&
+    requires (fall_n::math::Embeddable<TopDim> && TopDim <= Dim &&
               (Order == 1 || Order == 2))
 class SerendipityElement {
     using SpatialArray = std::array<double, Dim>;

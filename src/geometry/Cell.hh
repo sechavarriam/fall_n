@@ -13,7 +13,7 @@
 
 
 #include "Point.hh"
-#include "Topology.hh"
+#include <fall_n/math/Embeddable.hh>
 
 
 #include <fall_n/util/index.hh>

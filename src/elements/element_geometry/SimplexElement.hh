@@ -34,7 +34,7 @@
 
 #include "../Node.hh"
 
-#include "../../geometry/Topology.hh"
+#include <fall_n/math/Embeddable.hh>
 #include "../../geometry/SimplexCell.hh"
 #include "../../geometry/Point.hh"
 
@@ -46,7 +46,7 @@
 // =============================================================================
 
 template <std::size_t Dim, std::size_t TopDim, std::size_t Order>
-    requires (topology::EmbeddableInSpace<TopDim> && TopDim <= Dim)
+    requires (fall_n::math::Embeddable<TopDim> && TopDim <= Dim)
 class SimplexElement
 {
     using SpatialArray = std::array<double, Dim>;

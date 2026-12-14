@@ -15,7 +15,7 @@
 
 #include "../Node.hh"
 
-#include "../../geometry/Topology.hh"
+#include <fall_n/math/Embeddable.hh>
 #include "../../geometry/Cell.hh"
 #include "../../geometry/Point.hh"
 
@@ -26,7 +26,7 @@
 // ===============================================================================================
 
 template <std::size_t Dim, std::size_t... N>
-    requires (topology::EmbeddableInSpace<Dim> && sizeof...(N) > 0 && sizeof...(N) <= Dim)
+    requires (fall_n::math::Embeddable<Dim> && sizeof...(N) > 0 && sizeof...(N) <= Dim)
 class LagrangeElement
 {
   using SpatialArray  = std::array<double, Dim>;          // This is the type of the global coordinates. //TODO: optimizar para caso 1D como double.

@@ -5,7 +5,7 @@
 #include <cstddef>
 
 #include "Point.hh"
-#include "Topology.hh"
+#include <fall_n/math/Embeddable.hh>
 
 namespace geometry::cell {
 
@@ -21,7 +21,7 @@ consteval std::size_t serendipity_num_nodes(std::size_t top_dim,
 }
 
 template <std::size_t TopDim, std::size_t Order>
-    requires (topology::EmbeddableInSpace<TopDim> && (Order == 1 || Order == 2))
+    requires (fall_n::math::Embeddable<TopDim> && (Order == 1 || Order == 2))
 consteval auto serendipity_reference_nodes() {
     constexpr std::size_t num_nodes = serendipity_num_nodes(TopDim, Order);
     std::array<Point<TopDim>, num_nodes> nodes{};
@@ -74,7 +74,7 @@ consteval auto serendipity_reference_nodes() {
 }
 
 template <std::size_t TopDim, std::size_t Order>
-    requires (topology::EmbeddableInSpace<TopDim> && (Order == 1 || Order == 2))
+    requires (fall_n::math::Embeddable<TopDim> && (Order == 1 || Order == 2))
 class SerendipityBasis {
 public:
     static constexpr std::size_t dim       = TopDim;
@@ -239,7 +239,7 @@ public:
 };
 
 template <std::size_t TopDim, std::size_t Order>
-    requires (topology::EmbeddableInSpace<TopDim> && (Order == 1 || Order == 2))
+    requires (fall_n::math::Embeddable<TopDim> && (Order == 1 || Order == 2))
 class SerendipityCell {
 public:
     static constexpr std::size_t dim       = TopDim;

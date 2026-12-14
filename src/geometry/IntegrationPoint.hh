@@ -9,7 +9,7 @@
 
 #include <vtkType.h>
 
-#include "../geometry/Topology.hh"
+#include <fall_n/math/Embeddable.hh>
 
 template <std::size_t Dim>
 class IntegrationPoint{

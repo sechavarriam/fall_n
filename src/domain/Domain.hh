@@ -24,7 +24,7 @@
 #include <omp.h>
 #endif
 
-#include "../geometry/Topology.hh"
+#include <fall_n/math/Embeddable.hh>
 #include "../geometry/Vertex.hh"
 #include "../mesh/Mesh.hh"
 
@@ -32,7 +32,7 @@
 
 #include "../elements/element_geometry/ElementGeometry.hh"
 
-template <std::size_t dim> requires topology::EmbeddableInSpace<dim>
+template <std::size_t dim> requires fall_n::math::Embeddable<dim>
 class Domain
 { // Spatial domain = geometry/topology owner with analysis-node cache.
   //

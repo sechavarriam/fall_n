@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <concepts>
 #include <cstddef>
-#include "Topology.hh"
+#include <fall_n/math/Embeddable.hh>
 
 #ifdef __clang__ 
   #include <format>
@@ -14,7 +14,7 @@
 
 namespace geometry {
   
-  template<std::size_t Dim> requires topology::EmbeddableInSpace<Dim>
+  template<std::size_t Dim> requires fall_n::math::Embeddable<Dim>
   class Point {
   
       std::array<double, Dim> coord_{};
