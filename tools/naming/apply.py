@@ -174,6 +174,33 @@ def preprocessor_lines(text: str) -> set[int]:
     return out
 
 
+# Keywords after which `name(` is a call: everything else that is an identifier before the
+# name is a type, and `Type name(` declares a function or a variable.
+CALL_PRECEDERS = {"return", "throw", "case", "else", "do", "co_return", "co_yield",
+                  "co_await", "not", "and", "or", "xor", "bitand", "bitor", "compl",
+                  "sizeof", "typeid", "new", "delete", "requires"}
+
+
+def declarator(toks, code, pos) -> bool:
+    """True when the identifier at code position `pos` is declared, not called:
+    `double trace(n, 0.0)`, `auto recover_internal(...)`, `std::vector<double> sym(n)`."""
+    if pos == 0:
+        return False
+    prev = toks[code[pos - 1]]
+    if prev.kind == "id":
+        return prev.text not in CALL_PRECEDERS
+    if prev.text == ">":                      # the end of a template-id: a type
+        depth, k = 0, pos - 1
+        while k >= 0:
+            depth += {">": 1, "<": -1, ">>": 2}.get(toks[code[k]].text, 0)
+            if depth == 0:
+                return k >= 1 and toks[code[k - 1]].kind == "id"
+            if toks[code[k]].text in (";", "{", "}", "(", ")"):
+                return False
+            k -= 1
+    return False
+
+
 def walk(toks, wanted: set[str], pp_lines: set[int]):
     """Yield a Site for every code identifier whose text is in `wanted`."""
     code = code_tokens(toks)
@@ -283,7 +310,7 @@ def walk(toks, wanted: set[str], pp_lines: set[int]):
             or (prev in ("class", "struct") and pos >= 2 and toks[code[pos - 2]].text == "enum"))
         site = Site(i, ns, classes, usings, code[k], qualifiers, leading, member, declares)
         site.aliases = aliases
-        site.called = nxt == "("
+        site.called = nxt == "(" and not declarator(toks, code, pos)
         site.using_declared = t.text in using_leaves
         yield site
 
@@ -358,6 +385,10 @@ def resolve(rows: list[Row], site: Site, homes=None):
                     cands = [r for r in rows if r.scope == u + "::" + chain]
                     if cands:
                         break
+            if not cands and not any(h == chain or h.endswith("::" + chain) for h in foreign):
+                # a block the wrap commit moved keeps the qualifiers it wrote for its old
+                # namespace (ops:: inside continuum::strain means continuum::ops)
+                cands = [r for r in rows if r.scope.endswith("::" + chain)]
         return cands[0] if len(cands) == 1 else None
     # unqualified: innermost enclosing namespace, then using-directives, then a unique row.
     # A namespace matches a row as its old namespace or as its new one: after the wrap
@@ -735,6 +766,11 @@ def rename_text(text: str, rel: str, rows: list[Row], forced=None, owners=None,
                 or (not site.qualifiers and
                     any(t.text in nested.get(c, ()) for c in site.classes))):
             continue                               # a type nested in a class, not the entity
+        if ns_rows and not mem_rows and not site.qualifiers and not site.member_access \
+                and owners is not None and t.text not in site.classes \
+                and any(c in owners.get(t.text, ()) for c in site.classes):
+            continue                               # a member of the enclosing class (a
+                                                   # constructor is the class's own name)
         if ns_rows and not site.member_access:
             row = resolve(ns_rows, site, homes)
             if row is FOREIGN:
@@ -830,6 +866,12 @@ def main(argv=None) -> int:
     if not rows:
         print(f"no rows for batch {args.batch}")
         return 2
+    adl = [r for r in rows if "[adl]" in r.note]
+    if adl:
+        rows = [r for r in rows if r not in adl]
+        print(f"  note    {len(adl)} rows name an argument-dependent customization point "
+              f"(wrap.py moves the overload, uses stay unqualified): "
+              f"{', '.join(sorted({r.old for r in adl}))}")
     deferred = [r for r in rows if r.kind in NAMESPACE_KINDS and is_class_scope(r.new_ns)]
     if deferred:
         rows = [r for r in rows if r not in deferred]

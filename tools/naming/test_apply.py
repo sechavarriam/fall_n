@@ -190,29 +190,59 @@ WRAPPED = {
 namespace fall_n::math {
 template <int d> class Tensor2 {};
 template <int d> double trace(const Tensor2<d>&) { return 0.0; }
+template <int d> Tensor2<d> cg(const Tensor2<d>& F) { return F; }
 }
 """,
+    # the wrap moved this block from continuum::strain: its ops:: still means continuum::ops
     "src/strain.hh": """#pragma once
 #include "tensor.hh"
 namespace fall_n::math {
 template <int d> double jacobian(const Tensor2<d>& F) { return trace(F); }
+template <int d> double norm(const Tensor2<d>& F) { return trace(ops::cg(F)); }
 }
 """,
+    # a declarator, a member of the enclosing class and an argument-dependent
+    # customization point are other entities than the rows' functions
     "src/user.cpp": """#include "strain.hh"
 double u(const continuum::Tensor2<3>& t) { return continuum::trace(t); }
 namespace other { double v() { double trace = 1.0; return trace; } }
+namespace other {
+enum class E { a };
+inline int labels(E) { return 1; }
+inline int count() { return labels(E{}); }
+}
+""",
+    "src/exporter.hh": """#pragma once
+#include "tensor.hh"
+namespace fall_n::vtk {
+class Exporter {
+public:
+    void f() { std::vector<double> trace(3, 0.0); trace[0] = 1.0; }
+};
+}
+template <class T> class Plastic {
+    static double trace(double x) { return x; }
+public:
+    double g(double x) const { return trace(x); }
+};
 """,
     "tools/naming/renames.csv": """id,batch,kind,old,new,scope,docs,note,approved
 1,M,type,Tensor2,fall_n::math::Tensor2,continuum,code,,yes
 2,M,function,trace,fall_n::math::trace,continuum,code,,yes
 3,M,function,jacobian,fall_n::math::jacobian,continuum::strain,code,,yes
+4,M,function,cg,fall_n::math::cg,continuum::ops,code,,yes
+5,M,function,labels,fall_n::math::labels,continuum,code,[adl] label table of an enum,yes
 """,
 }
 WRAPPED_EXPECT = {
-    "src/strain.hh": ["double jacobian(const Tensor2<d>& F) { return trace(F); }"],
+    "src/strain.hh": ["double jacobian(const Tensor2<d>& F) { return trace(F); }",
+                      "return trace(cg(F));"],
     "src/user.cpp": ["double u(const fall_n::math::Tensor2<3>& t)",
                      "return fall_n::math::trace(t);",
-                     "double trace = 1.0; return trace;"],
+                     "double trace = 1.0; return trace;",
+                     "inline int labels(E) { return 1; }", "return labels(E{});"],
+    "src/exporter.hh": ["std::vector<double> trace(3, 0.0);", "static double trace(double x)",
+                        "return trace(x);"],
 }
 
 
