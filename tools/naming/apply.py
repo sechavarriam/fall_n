@@ -150,7 +150,8 @@ def code_tokens(toks):
 
 class Site:
     __slots__ = ("index", "ns", "classes", "usings", "qual_start", "qualifiers", "leading",
-                 "member_access", "declares", "aliases", "called", "using_declared")
+                 "member_access", "declares", "aliases", "called", "using_declared",
+                 "template_qualified")
 
     def __init__(self, index, ns, classes, usings, qual_start, qualifiers, leading, member,
                  declares):
@@ -160,6 +161,7 @@ class Site:
         self.aliases = {}
         self.called = False          # the next code token is "(" (a call, perhaps found by ADL)
         self.using_declared = False  # a using-declaration earlier in the file names this leaf
+        self.template_qualified = False  # Class<...>::name: a member of a class template
 
 
 def preprocessor_lines(text: str) -> set[int]:
@@ -284,11 +286,26 @@ def walk(toks, wanted: set[str], pp_lines: set[int]):
         if t.kind != "id" or t.text not in wanted:
             continue
         # qualifier chain A::B::name, possibly with a leading ::
-        qualifiers, k = [], pos
-        while k >= 2 and toks[code[k - 1]].text == "::" and toks[code[k - 2]].kind == "id" \
-                and toks[code[k - 2]].text not in CPP_KEYWORDS:
-            qualifiers.insert(0, toks[code[k - 2]].text)
-            k -= 2
+        qualifiers, k, template_qualified = [], pos, False
+        while k >= 2 and toks[code[k - 1]].text == "::":
+            before = toks[code[k - 2]]
+            if before.kind == "id" and before.text not in CPP_KEYWORDS:
+                qualifiers.insert(0, before.text)
+                k -= 2
+                continue
+            if before.text in (">", ">>"):        # Tensor2<3>::name: a class template
+                depth, j = 0, k - 2
+                while j >= 0:
+                    depth += {">": 1, ">>": 2, "<": -1}.get(toks[code[j]].text, 0)
+                    if depth <= 0:
+                        break
+                    j -= 1
+                if j >= 1 and toks[code[j - 1]].kind == "id":
+                    qualifiers.insert(0, toks[code[j - 1]].text)
+                    template_qualified = True
+                    k = j - 1
+                    continue
+            break
         leading = k >= 1 and toks[code[k - 1]].text == "::"
         if leading:
             k -= 1
@@ -304,13 +321,15 @@ def walk(toks, wanted: set[str], pp_lines: set[int]):
         aliases = dict(file_aliases)
         for f in frames:
             aliases.update(f.aliases)
-        declares = not qualifiers and (
+        using_enum = prev == "enum" and pos >= 2 and toks[code[pos - 2]].text == "using"
+        declares = not qualifiers and not using_enum and (
             prev in ("class", "struct", "union", "enum", "concept", "namespace")
             or (prev == "using" and nxt == "=")
             or (prev in ("class", "struct") and pos >= 2 and toks[code[pos - 2]].text == "enum"))
         site = Site(i, ns, classes, usings, code[k], qualifiers, leading, member, declares)
         site.aliases = aliases
         site.called = nxt == "(" and not declarator(toks, code, pos)
+        site.template_qualified = template_qualified
         site.using_declared = t.text in using_leaves
         yield site
 
@@ -627,13 +646,71 @@ def local_scopes(text: str) -> dict:
         if t.text == "using" and i + 2 < len(toks) and toks[i + 2].text == "=":
             stack[-1][2].add(nxt.text)
         elif t.text in ("struct", "class", "union", "enum") and \
-                not (i and toks[i - 1].text in ("enum", "friend")):
+                not (i and toks[i - 1].text in ("enum", "friend", "using")):
             name = nxt
             if t.text == "enum" and nxt.text in ("class", "struct") and i + 2 < len(toks):
                 name = toks[i + 2]
             k = toks.index(name, i) + 1 if name.kind == "id" else len(toks)
             if k < len(toks) and toks[k].text in ("{", ":", ";", "final"):
                 stack[-1][2].add(name.text)
+    for name, span in template_parameters(toks):
+        out[name].append(span)
+    return out
+
+
+def template_parameters(toks):
+    """(name, (first line, last line)) for each template parameter: the parameter list and
+    the declaration it introduces, up to the closing brace of its body or its ';'."""
+    out = []
+    for i, t in enumerate(toks):
+        if t.text != "template" or i + 1 >= len(toks) or toks[i + 1].text != "<":
+            continue
+        depth, k, params, current = 0, i + 1, [], []
+        while k < len(toks):
+            x = toks[k].text
+            if x in ("<", "("):
+                depth += 1
+                if depth > 1:
+                    current.append(toks[k])
+            elif x in (">", ")", ">>"):
+                depth -= 2 if x == ">>" else 1
+                if depth <= 0:
+                    params.append(current)
+                    break
+                current.append(toks[k])
+            elif x == "," and depth == 1:
+                params.append(current)
+                current = []
+            else:
+                current.append(toks[k])
+            k += 1
+        names = []
+        for param in params:
+            head = param
+            for j, tk in enumerate(param):
+                if tk.text == "=":
+                    head = param[:j]
+                    break
+            ids = [tk for tk in head if tk.kind == "id" and tk.text not in ("typename", "class")]
+            if ids and len(head) > 1 and head[-1].kind == "id":
+                names.append(head[-1].text)
+        # the declaration the list introduces ends at its body's '}' or at ';'
+        j, end, depth = k + 1, None, 0
+        while j < len(toks):
+            x = toks[j].text
+            if x == "{":
+                depth += 1
+            elif x == "}":
+                depth -= 1
+                if depth == 0:
+                    end = toks[j].line
+                    break
+            elif x == ";" and depth == 0:
+                end = toks[j].line
+                break
+            j += 1
+        if end is not None:
+            out += [(n, (t.line, end)) for n in names]
     return out
 
 
@@ -660,18 +737,23 @@ def namespace_moves(rows, alive):
 
     A namespace maps when every row whose scope it is moves to one and the same new
     namespace and nothing is declared in it any more (`alive`: the namespaces that still
-    declare an entity). A namespace that keeps declarations, or whose rows go to several
-    namespaces, does not map."""
+    declare an entity). A namespace that keeps declarations does not map. One whose rows go
+    to several namespaces maps to None: its aliases are removed, since every use through
+    them is spelled in full, and a using-directive naming it is left for the compiler."""
     by_scope = collections.defaultdict(set)
     for r in rows:
         if r.kind in NAMESPACE_KINDS and not r.scope.startswith(("class:", "file:", "enum:")):
             by_scope[r.scope].add(r.new_ns)
     out = {}
     for scope, targets in by_scope.items():
+        if not scope or scope in alive:
+            continue
         if len(targets) == 1:
             (target,) = targets
-            if scope and target and target != scope and scope not in alive:
+            if target and target != scope:
                 out[scope] = target
+        else:
+            out[scope] = None        # split: its aliases go, every use is spelled in full
     return out
 
 
@@ -702,9 +784,19 @@ def rewrite_namespace_names(text, toks, moves):
             end = tk.start + len(tk.text)
             k += 1
         chain = "::".join(names)
-        if names and chain in moves:
+        if names and chain in moves and moves[chain] is not None:
             lead = "::" if text[start:start + 2] == "::" else ""
             edits.append((start, end, lead + moves[chain]))
+        elif names and chain in moves and toks[code[pos + 2]].text == "=" and k < len(code):
+            # `namespace sq = split;`: apply.py spells every use through it in full
+            first = t.start
+            line_start = text.rfind("\n", 0, first) + 1
+            stop = toks[code[k]].start + 1
+            if not text[line_start:first].strip():
+                first = line_start
+                if text[stop:stop + 1] == "\n":
+                    stop += 1
+            edits.append((first, stop, ""))
     return edits
 
 
@@ -771,6 +863,8 @@ def rename_text(text: str, rel: str, rows: list[Row], forced=None, owners=None,
                 and any(c in owners.get(t.text, ()) for c in site.classes):
             continue                               # a member of the enclosing class (a
                                                    # constructor is the class's own name)
+        if ns_rows and not mem_rows and site.template_qualified:
+            continue                               # a member of a class template
         if ns_rows and not site.member_access:
             row = resolve(ns_rows, site, homes)
             if row is FOREIGN:

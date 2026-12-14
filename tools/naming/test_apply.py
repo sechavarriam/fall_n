@@ -226,6 +226,24 @@ public:
     double g(double x) const { return trace(x); }
 };
 """,
+    # a template parameter, a static member reached through a class template, a
+    # using-enum-declaration and an alias of a namespace the batch splits
+    "src/rules.hh": """#pragma once
+namespace fall_n::math {
+enum class Family { legendre, lobatto };
+template <int n> struct Line {};
+}
+namespace fall_n::math::detail {
+template <int n> struct Detail {};
+}
+""",
+    "src/rules_use.cpp": """#include "rules.hh"
+template <typename Rule> int count_points() { Rule r; return sizeof(r); }
+inline auto dyadic_of() { return continuum::Tensor2<3>::cg(0); }
+inline bool is_legendre(fall_n::math::Family f) { using enum Family; return f == legendre; }
+namespace qs = quad_split;
+inline int lines() { qs::Line<2> l; qs::Detail<1> d; return sizeof(l) + sizeof(d); }
+""",
     "tools/naming/renames.csv": """id,batch,kind,old,new,scope,docs,note,approved
 1,M,type,Tensor2,fall_n::math::Tensor2,continuum,code,,yes
 2,M,function,trace,fall_n::math::trace,continuum,code,,yes
@@ -233,6 +251,10 @@ public:
 4,M,function,cg,fall_n::math::cg,continuum::ops,code,,yes
 5,M,function,labels,fall_n::math::labels,continuum,code,[adl] label table of an enum,yes
 6,M,function,weights,GaussRadau::radau_weights,GaussRadau,code,,yes
+7,M,type,Rule,fall_n::math::Rule,,code,,yes
+8,M,enum,Family,fall_n::math::Family,,code,,yes
+9,M,type,Line,fall_n::math::Line,quad_split,code,,yes
+10,M,type,Detail,fall_n::math::detail::Detail,quad_split,code,,yes
 """,
     # a rename inside a namespace whose name is UpperCamel: the entity stays, so it is no
     # move into a class
@@ -250,6 +272,10 @@ WRAPPED_EXPECT = {
                      "return fall_n::math::trace(t);",
                      "double trace = 1.0; return trace;",
                      "inline int labels(E) { return 1; }", "return labels(E{});"],
+    "src/rules_use.cpp": ["template <typename Rule> int count_points() { Rule r;",
+                          "return fall_n::math::Tensor2<3>::cg(0);",
+                          "using enum fall_n::math::Family; return f == legendre;",
+                          "fall_n::math::Line<2> l; fall_n::math::detail::Detail<1> d;"],
     "src/gauss.hh": ["constexpr int radau_weights() { return n; }",
                      "return GaussRadau::radau_weights<3>();"],
     "src/exporter.hh": ["std::vector<double> trace(3, 0.0);", "static double trace(double x)",
@@ -271,6 +297,9 @@ def check_wrapped():
         if "ambiguous src/strain.hh" in p.stdout:
             print("batch M: a bare name inside the row's new namespace is not ambiguous\n"
                   + p.stdout)
+            failures += 1
+        if "namespace qs" in (root / "src/rules_use.cpp").read_text(encoding="utf-8"):
+            print("batch M: an alias of a namespace the batch splits must go")
             failures += 1
         for rel, needles in WRAPPED_EXPECT.items():
             text = (root / rel).read_text(encoding="utf-8")
