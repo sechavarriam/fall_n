@@ -45,7 +45,7 @@
 #include <utility>
 #include <vector>
 
-namespace fall_n::algorithms::cultural {
+namespace fall_n::optim {
 
 struct CulturalConfig {
     std::size_t   population_size      = 24;
@@ -73,7 +73,7 @@ struct CulturalResult {
     std::vector<std::vector<double>> best_traits_history{};
 };
 
-template <fall_n::algorithms::SearchSpace Space, class... KnowledgeSources>
+template <SearchSpace Space, class... KnowledgeSources>
 class CulturalAlgorithm {
     Space          space_;
     CulturalConfig cfg_;
@@ -88,7 +88,7 @@ public:
     CulturalAlgorithm(Space space, CulturalConfig cfg)
         : space_(std::move(space)), cfg_(cfg) {}
 
-    template <fall_n::algorithms::ObjectiveFunction Objective,
+    template <ObjectiveFunction Objective,
               class Rng = std::mt19937_64,
               class PopModel = EvolutionaryProgrammingModel>
         requires PopulationModel<PopModel, Space, Rng>
@@ -174,6 +174,6 @@ public:
     }
 };
 
-}  // namespace fall_n::algorithms::cultural
+}  // namespace fall_n::optim
 
 #endif  // FALL_N_ALGORITHMS_CULTURAL_CULTURAL_ALGORITHM_HH

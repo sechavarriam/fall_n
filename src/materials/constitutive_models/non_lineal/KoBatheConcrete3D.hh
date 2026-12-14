@@ -1787,7 +1787,7 @@ struct EvalResult3D {
     {
         auto result = evaluate(eps_total, state, /*check_new_cracks=*/false);
         if (!result.plastic_return_converged) {
-            throw fall_n::DomainError(
+            throw fall_n::util::DomainError(
                 "KoBatheConcrete3D: the plastic return to the uniaxial or "
                 "biaxial surface did not converge");
         }

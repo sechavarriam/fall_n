@@ -33,7 +33,7 @@
 #include <span>
 #include <vector>
 
-namespace fall_n::algorithms::cultural {
+namespace fall_n::optim::detail {
 
 /// Sample two individuals with replacement; return the fitter (ties -> first).
 template <class Rng>
@@ -57,6 +57,10 @@ void gaussian_perturbation(std::span<double> t, double sigma_fraction, Rng& rng,
     }
 }
 
+}  // namespace fall_n::optim::detail
+
+namespace fall_n::optim {
+
 /// Contract of a population-space model (checked with concrete types by the
 /// unit tests; CulturalAlgorithm is duck-typed on the same shape).
 template <class M, class Space, class Rng>
@@ -74,12 +78,12 @@ struct EvolutionaryProgrammingModel {
     template <class Rng>
     [[nodiscard]] std::vector<double> propose(std::span<const Individual> pop,
                                               Rng& rng) const {
-        return binary_tournament(pop, rng).traits;
+        return detail::binary_tournament(pop, rng).traits;
     }
 
     template <class Rng, class Space>
     void vary(std::span<double> t, Rng& rng, const Space& space) const {
-        gaussian_perturbation(t, sigma_fraction, rng, space);
+        detail::gaussian_perturbation(t, sigma_fraction, rng, space);
     }
 };
 
@@ -91,8 +95,8 @@ struct GeneticRecombinationModel {
     template <class Rng>
     [[nodiscard]] std::vector<double> propose(std::span<const Individual> pop,
                                               Rng& rng) const {
-        const Individual& p1 = binary_tournament(pop, rng);
-        const Individual& p2 = binary_tournament(pop, rng);
+        const Individual& p1 = detail::binary_tournament(pop, rng);
+        const Individual& p2 = detail::binary_tournament(pop, rng);
         std::vector<double> child(p1.traits);
         const std::size_t n = std::min(child.size(), p2.traits.size());
         for (std::size_t i = 0; i < n; ++i) {
@@ -107,7 +111,7 @@ struct GeneticRecombinationModel {
 
     template <class Rng, class Space>
     void vary(std::span<double> t, Rng& rng, const Space& space) const {
-        gaussian_perturbation(t, sigma_fraction, rng, space);
+        detail::gaussian_perturbation(t, sigma_fraction, rng, space);
     }
 };
 
@@ -142,6 +146,6 @@ struct UniformRandomModel {
     }
 };
 
-}  // namespace fall_n::algorithms::cultural
+}  // namespace fall_n::optim
 
 #endif  // FALL_N_ALGORITHMS_CULTURAL_POPULATION_SPACE_HH

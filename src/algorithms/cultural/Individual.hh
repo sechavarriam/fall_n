@@ -13,13 +13,13 @@
 #include <limits>
 #include <vector>
 
-namespace fall_n::algorithms::cultural {
+namespace fall_n::optim {
 
 struct Individual {
     std::vector<double> traits{};
     double fitness = -std::numeric_limits<double>::infinity();
 };
 
-}  // namespace fall_n::algorithms::cultural
+}  // namespace fall_n::optim
 
 #endif  // FALL_N_ALGORITHMS_CULTURAL_INDIVIDUAL_HH

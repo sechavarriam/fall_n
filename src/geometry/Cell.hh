@@ -62,7 +62,7 @@ template<std::size_t... n>
 consteval std::array<Point<sizeof...(n)>, (n * ...)>cell_nodes(){
 
   std::array<Point<sizeof...(n)>, (n*...)> nodes;
-  for (std::size_t i = 0; i < (n*...); ++i) nodes[i] = node_ijk<n...>( utils::list_2_md_index<n...>(i)); 
+  for (std::size_t i = 0; i < (n*...); ++i) nodes[i] = node_ijk<n...>( fall_n::util::list_2_md_index<n...>(i)); 
 
   return nodes;
 };
@@ -363,7 +363,7 @@ public:
     double sum{0.0};
     
     for (std::size_t i = 0; i < num_nodes_; ++i){
-    auto md_index = utils::list_2_md_index<n...>(i);
+    auto md_index = fall_n::util::list_2_md_index<n...>(i);
       
       sum += [&]<std::size_t... I>(const auto &x, std::index_sequence<I...>) -> double
       {

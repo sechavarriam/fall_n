@@ -33,7 +33,7 @@ public:
   constexpr void set_weights() noexcept{
     for(std::size_t i = 0; i < num_points; ++i){
         [&]<std::size_t... Is>(std::index_sequence<Is...>){
-            Quadr::weights_[i] = (std::get<Is>(dir_weights)[utils::list_2_md_index<n...>(i)[Is]] * ...);
+            Quadr::weights_[i] = (std::get<Is>(dir_weights)[fall_n::util::list_2_md_index<n...>(i)[Is]] * ...);
         }(std::make_index_sequence<dim>{});
     };
   };
@@ -42,7 +42,7 @@ public:
     {
       for(std::size_t i = 0; i < num_points; ++i){
           [&]<std::size_t... Is>(std::index_sequence<Is...>){
-              Quadr::evalPoints_[i] = std::array{std::get<Is>(dir_eval_coords)[utils::list_2_md_index<n...>(i)[Is]]...};  //Nodes as array of coordinates
+              Quadr::evalPoints_[i] = std::array{std::get<Is>(dir_eval_coords)[fall_n::util::list_2_md_index<n...>(i)[Is]]...};  //Nodes as array of coordinates
               //Quadr::evalPoints_[i].set_coord({std::get<Is>(dir_eval_coords)[utils::list_2_md_index<n...>(i)[Is]]...}); //Nodes as geomety::Point
           }(std::make_index_sequence<dim>{});
       };

@@ -66,7 +66,7 @@
 #include <utility>
 #include <vector>
 
-namespace fall_n::algorithms {
+namespace fall_n::optim {
 
 struct CmaEsConfig {
     //  Tamano de la muestra inicial uniforme. Se elige igual a
@@ -455,6 +455,6 @@ template <SearchSpace Space, ObjectiveFunction Objective,
     return result;
 }
 
-}  // namespace fall_n::algorithms
+}  // namespace fall_n::optim
 
 #endif  // FALL_N_ALGORITHMS_OPTIMIZATION_CMA_ES_OPTIMIZER_HH

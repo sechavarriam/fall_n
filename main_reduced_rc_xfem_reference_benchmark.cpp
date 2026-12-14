@@ -3335,7 +3335,7 @@ template <typename GlobalXFEMKinematicPolicy>
         VecGetSize(model.state_vector(), &local_state_dofs);
         summary.local_state_dofs =
             static_cast<int>(std::max<PetscInt>(local_state_dofs, 0));
-        petsc::OwnedVec solver_global{};
+        fall_n::petsc::OwnedVec solver_global{};
         DMCreateGlobalVector(model.get_plex(), solver_global.ptr());
         PetscInt solver_global_dofs = 0;
         VecGetSize(solver_global.get(), &solver_global_dofs);

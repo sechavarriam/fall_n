@@ -46,17 +46,17 @@ double cubic_pi(double u) {
 
 // Toy 1-DOF backends (control inert -> advance_to() is a root find / descent).
 struct SeqOneDofBackend {
-    [[nodiscard]] petsc::OwnedVec create_vector() const {
+    [[nodiscard]] fall_n::petsc::OwnedVec create_vector() const {
         Vec v = nullptr;
         VecCreateSeq(PETSC_COMM_SELF, 1, &v);
         VecSet(v, 0.0);
-        return petsc::OwnedVec(v);
+        return fall_n::petsc::OwnedVec(v);
     }
-    [[nodiscard]] petsc::OwnedMat create_matrix() const {
+    [[nodiscard]] fall_n::petsc::OwnedMat create_matrix() const {
         Mat k = nullptr;
         MatCreateSeqDense(PETSC_COMM_SELF, 1, 1, nullptr, &k);
         MatZeroEntries(k);
-        return petsc::OwnedMat(k);
+        return fall_n::petsc::OwnedMat(k);
     }
     void apply_control(double) const {}
     void accept(Vec, double) const {}

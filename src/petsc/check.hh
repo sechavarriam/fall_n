@@ -34,7 +34,7 @@
 
 #include "../utils/DomainError.hh"
 
-namespace petsc {
+namespace fall_n::petsc::detail {
 
 /// Format a PETSc error into a human-readable message.
 [[nodiscard]] inline std::string
@@ -58,13 +58,17 @@ format_petsc_error(PetscErrorCode code, const char* file, int line,
     return msg;
 }
 
+}  // namespace fall_n::petsc::detail
+
+namespace fall_n::petsc {
+
 /// Exception type for PETSc errors.  Carries the original error code.
 class PetscError : public std::runtime_error {
     PetscErrorCode code_;
 public:
     PetscError(PetscErrorCode code, const char* file, int line,
                const char* expr)
-        : std::runtime_error(format_petsc_error(code, file, line, expr)),
+        : std::runtime_error(detail::format_petsc_error(code, file, line, expr)),
           code_(code) {}
 
     [[nodiscard]] PetscErrorCode code() const noexcept { return code_; }
@@ -139,7 +143,7 @@ template <class Body>
     try {
         std::forward<Body>(body)();
         return PETSC_SUCCESS;
-    } catch (const fall_n::DomainError&) {
+    } catch (const util::DomainError&) {
         if (snes != nullptr && SNESSetFunctionDomainError(snes) == PETSC_SUCCESS) {
             return PETSC_SUCCESS;
         }
@@ -165,7 +169,7 @@ template <class Body>
     try {
         std::forward<Body>(body)();
         return PETSC_SUCCESS;
-    } catch (const fall_n::DomainError&) {
+    } catch (const util::DomainError&) {
         const bool assembled =
             detail::assemble_operator(jacobian) == PETSC_SUCCESS
             && (preconditioner == jacobian
@@ -183,7 +187,7 @@ template <class Body>
     }
 }
 
-} // namespace petsc
+}  // namespace fall_n::petsc
 
 
 // ── Macro ────────────────────────────────────────────────────────────
@@ -195,9 +199,9 @@ template <class Body>
 #define FALL_N_PETSC_CHECK(expr)                                         \
     do {                                                                 \
         PetscErrorCode fall_n_petsc_ierr_ = (expr);                      \
-        ::petsc::rethrow_pending();                                      \
+        ::fall_n::petsc::rethrow_pending();                                      \
         if (fall_n_petsc_ierr_ != 0) {                                   \
-            throw ::petsc::PetscError(                                   \
+            throw ::fall_n::petsc::PetscError(                                   \
                 fall_n_petsc_ierr_, __FILE__, __LINE__, #expr);          \
         }                                                                \
     } while (0)

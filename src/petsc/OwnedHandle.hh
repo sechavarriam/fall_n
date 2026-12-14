@@ -24,7 +24,7 @@
 #include <petsc.h>
 #include <utility> // std::exchange
 
-namespace petsc {
+namespace fall_n::petsc {
 
 template <class T, PetscErrorCode (*Destroy)(T*)>
 class OwnedHandle {
@@ -78,6 +78,6 @@ public:
     }
 };
 
-} // namespace petsc
+}  // namespace fall_n::petsc
 
 #endif // FALL_N_PETSC_OWNED_HANDLE_HH

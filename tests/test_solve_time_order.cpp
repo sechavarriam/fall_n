@@ -142,7 +142,7 @@ Run integrate(double dt) {
     Run run;
 
     // Stiffness of the single free DOF, assembled as the analysis assembles K0.
-    petsc::OwnedMat stiffness;
+    fall_n::petsc::OwnedMat stiffness;
     FALL_N_PETSC_CHECK(DMCreateMatrix(model.get_plex(), stiffness.ptr()));
     FALL_N_PETSC_CHECK(MatSetOption(stiffness, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
     FALL_N_PETSC_CHECK(MatZeroEntries(stiffness));

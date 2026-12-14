@@ -80,7 +80,7 @@
 //  TimingRecord — A single measurement
 // =============================================================================
 
-namespace fall_n {
+namespace fall_n::util {
 
 struct TimingRecord {
     double elapsed_s{0.0};     // wall-clock seconds
@@ -419,7 +419,7 @@ public:
 //
 //  Then run with:   mpirun -n 1 ./fall_n -log_view
 
-namespace perf {
+
 
 struct AnalysisStages {
     PetscLogStage setup;
@@ -457,9 +457,9 @@ public:
     ScopedStage& operator=(const ScopedStage&) = delete;
 };
 
-} // namespace perf
 
 
-} // namespace fall_n
+
+}  // namespace fall_n::util
 
 #endif // FN_BENCHMARK_HH

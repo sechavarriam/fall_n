@@ -22,8 +22,7 @@
 #include <functional>
 #include <ranges>
 
-namespace utils
-{
+namespace fall_n::util {
 
 
 

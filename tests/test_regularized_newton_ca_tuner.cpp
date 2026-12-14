@@ -26,11 +26,11 @@
 using fall_n::LevenbergMarquardt;
 using fall_n::RegularizedNewtonConfig;
 using fall_n::RegularizedNewtonContinuation;
-using fall_n::algorithms::BoundedSearchSpace;
-using fall_n::algorithms::cultural::CulturalAlgorithm;
-using fall_n::algorithms::cultural::CulturalConfig;
-using fall_n::algorithms::cultural::NormativeKnowledge;
-using fall_n::algorithms::cultural::SituationalKnowledge;
+using fall_n::optim::BoundedSearchSpace;
+using fall_n::optim::CulturalAlgorithm;
+using fall_n::optim::CulturalConfig;
+using fall_n::optim::NormativeKnowledge;
+using fall_n::optim::SituationalKnowledge;
 
 namespace {
 
@@ -49,13 +49,13 @@ void set1(Vec v, double val) {
 double cubic(double u) { return (u - 1.0) * (u - 2.0) * (u - 4.0); }
 
 struct CubicBackend {
-    [[nodiscard]] petsc::OwnedVec create_vector() const {
+    [[nodiscard]] fall_n::petsc::OwnedVec create_vector() const {
         Vec v = nullptr; VecCreateSeq(PETSC_COMM_SELF, 1, &v); VecSet(v, 0.0);
-        return petsc::OwnedVec(v);
+        return fall_n::petsc::OwnedVec(v);
     }
-    [[nodiscard]] petsc::OwnedMat create_matrix() const {
+    [[nodiscard]] fall_n::petsc::OwnedMat create_matrix() const {
         Mat k = nullptr; MatCreateSeqDense(PETSC_COMM_SELF, 1, 1, nullptr, &k);
-        MatZeroEntries(k); return petsc::OwnedMat(k);
+        MatZeroEntries(k); return fall_n::petsc::OwnedMat(k);
     }
     void apply_control(double) const {}
     void residual(Vec u, Vec r) const { set1(r, cubic(get1(u))); }
@@ -99,14 +99,14 @@ double objective(std::span<const double> g) {
 }
 
 using Tuner =
-    CulturalAlgorithm<BoundedSearchSpace, NormativeKnowledge, SituationalKnowledge>;
+    fall_n::optim::CulturalAlgorithm<fall_n::optim::BoundedSearchSpace, fall_n::optim::NormativeKnowledge, fall_n::optim::SituationalKnowledge>;
 
 // One seeded tuning run over the config box.
 auto run_tuner() {
-    BoundedSearchSpace space(
+    fall_n::optim::BoundedSearchSpace space(
         std::vector<double>{-4.0, 1.5, 0.05, 0.02,  4.0},
         std::vector<double>{ 0.0, 10.0, 0.90, 2.00, 40.0});
-    CulturalConfig cfg;
+    fall_n::optim::CulturalConfig cfg;
     cfg.population_size = 16;
     cfg.max_generations = 30;
     cfg.seed = 20260715;

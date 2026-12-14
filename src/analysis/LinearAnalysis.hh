@@ -60,7 +60,7 @@ class LinearAnalysis
 
     KSPConvergedReason reason_{KSP_CONVERGED_ITERATING};
 
-    AnalysisTimer timer_;
+    util::AnalysisTimer timer_;
 
 public:
     using model_type = ModelT;
@@ -73,8 +73,8 @@ public:
         fall_n::canonical_analysis_route_audit_scope(analysis_route_kind);
 
     /// Access the performance timer.
-    const AnalysisTimer& timer() const { return timer_; }
-          AnalysisTimer& timer()       { return timer_; }
+    const util::AnalysisTimer& timer() const { return timer_; }
+          util::AnalysisTimer& timer()       { return timer_; }
 
     auto get_model() const { return model_; }
 

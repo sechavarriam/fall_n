@@ -52,7 +52,7 @@ inline constexpr double local_newton_step_tolerance = 1.0e-8;
     int iterations,
     double residual_norm)
 {
-    throw DomainError(std::format(
+    throw util::DomainError(std::format(
         "{}: local Newton stopped after {} iterations with residual {:.3e}",
         where, iterations, residual_norm));
 }

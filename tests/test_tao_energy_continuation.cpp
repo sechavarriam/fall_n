@@ -35,17 +35,17 @@ void set1(Vec v, double val) {
 // Pi(u) = 1/2 (2 u0^2 + 3 u1^2) - (2 u0 + 3 u1);  A = diag(2,3), b = (2,3).
 struct QuadraticBackend {
     static constexpr PetscInt N = 2;
-    [[nodiscard]] petsc::OwnedVec create_vector() const {
+    [[nodiscard]] fall_n::petsc::OwnedVec create_vector() const {
         Vec v = nullptr;
         VecCreateSeq(PETSC_COMM_SELF, N, &v);
         VecSet(v, 0.0);
-        return petsc::OwnedVec(v);
+        return fall_n::petsc::OwnedVec(v);
     }
-    [[nodiscard]] petsc::OwnedMat create_matrix() const {
+    [[nodiscard]] fall_n::petsc::OwnedMat create_matrix() const {
         Mat k = nullptr;
         MatCreateSeqDense(PETSC_COMM_SELF, N, N, nullptr, &k);
         MatZeroEntries(k);
-        return petsc::OwnedMat(k);
+        return fall_n::petsc::OwnedMat(k);
     }
     void apply_control(double) const {}
     void residual(Vec u, Vec r) const {
@@ -81,17 +81,17 @@ struct QuadraticBackend {
 
 // Pi(u) = (u^2 - 1)^2 ;  R = 4u(u^2-1) ;  K = 12u^2 - 4.
 struct DoubleWellBackend {
-    [[nodiscard]] petsc::OwnedVec create_vector() const {
+    [[nodiscard]] fall_n::petsc::OwnedVec create_vector() const {
         Vec v = nullptr;
         VecCreateSeq(PETSC_COMM_SELF, 1, &v);
         VecSet(v, 0.0);
-        return petsc::OwnedVec(v);
+        return fall_n::petsc::OwnedVec(v);
     }
-    [[nodiscard]] petsc::OwnedMat create_matrix() const {
+    [[nodiscard]] fall_n::petsc::OwnedMat create_matrix() const {
         Mat k = nullptr;
         MatCreateSeqDense(PETSC_COMM_SELF, 1, 1, nullptr, &k);
         MatZeroEntries(k);
-        return petsc::OwnedMat(k);
+        return fall_n::petsc::OwnedMat(k);
     }
     void apply_control(double) const {}
     void residual(Vec u, Vec r) const {

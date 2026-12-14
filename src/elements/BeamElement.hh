@@ -472,7 +472,7 @@ public:
     void inject_K(Mat& model_K) {
         ensure_dof_cache();
         auto K_e = K();
-        FALL_N_PETSC_CHECK(petsc::add_matrix(model_K, dof_indices_, K_e));
+        FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(model_K, dof_indices_, K_e));
     }
 
     // ── Standalone-vector interface (for DynamicAnalysis parallel assembly) ──
@@ -505,7 +505,7 @@ public:
     void inject_tangent_stiffness(Vec u_local, Mat J_mat) {
         const KMatrixT K_e = compute_tangent_stiffness_matrix(extract_element_dofs(u_local));
         ensure_dof_cache();
-        FALL_N_PETSC_CHECK(petsc::add_matrix(J_mat, dof_indices_, K_e));
+        FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(J_mat, dof_indices_, K_e));
     }
 
     // Commits the section states at the converged configuration and then the
@@ -588,7 +588,7 @@ public:
         ensure_dof_cache();
         auto M_e = compute_consistent_mass_matrix();
         if (M_e.isZero()) return;
-        FALL_N_PETSC_CHECK(petsc::add_matrix(M, dof_indices_, M_e));
+        FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(M, dof_indices_, M_e));
     }
 
     // ── Constructors ────────────────────────────────────────────────────

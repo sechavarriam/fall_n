@@ -810,12 +810,12 @@ public:
                 penalty_dof_tie_gap(entry.tie, local_section, u_arr) -
                 imposed_relative_axial;
 
-            const PetscInt anchor_global = penalty_coupling_global_dof_index(
+            const PetscInt anchor_global = petsc::penalty_coupling_global_dof_index(
                 local_section,
                 local_to_global,
                 entry.tie.anchor_sieve_pt,
                 entry.tie.component);
-            const PetscInt slave_global = penalty_coupling_global_dof_index(
+            const PetscInt slave_global = petsc::penalty_coupling_global_dof_index(
                 local_section,
                 local_to_global,
                 entry.tie.slave_sieve_pt,
@@ -848,12 +848,12 @@ public:
         DMGetLocalToGlobalMapping(dm, &local_to_global);
 
         for (const auto& entry : entries_) {
-            const PetscInt anchor_global = penalty_coupling_global_dof_index(
+            const PetscInt anchor_global = petsc::penalty_coupling_global_dof_index(
                 local_section,
                 local_to_global,
                 entry.tie.anchor_sieve_pt,
                 entry.tie.component);
-            const PetscInt slave_global = penalty_coupling_global_dof_index(
+            const PetscInt slave_global = petsc::penalty_coupling_global_dof_index(
                 local_section,
                 local_to_global,
                 entry.tie.slave_sieve_pt,
@@ -3009,9 +3009,9 @@ run_reduced_rc_column_continuum_case_result_impl(
             "cover-aligned transverse meshing is enabled.");
     }
 
-    fall_n::StopWatch total_timer;
+    util::StopWatch total_timer;
     total_timer.start();
-    fall_n::StopWatch analysis_timer;
+    util::StopWatch analysis_timer;
     analysis_timer.start();
     ReducedRCColumnContinuumRunResult result{};
 
@@ -5181,7 +5181,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                     return fit;
                 };
 
-                namespace alg = fall_n::algorithms;
+                namespace alg = fall_n::optim;
                 //  KOBATHE_CA_SWITCH_GENE=1 anade el noveno rasgo g8 =
                 //  switch_step (Newton estandar hasta el paso global g8, LM
                 //  despues). El default 8 genes conserva las campanas ca2/ca3
@@ -5245,8 +5245,8 @@ run_reduced_rc_column_continuum_case_result_impl(
                     ca_lo.insert(ca_lo.end(), {1.0, 0.0, -16.0});
                     ca_hi.insert(ca_hi.end(), {6.0, 4.0, -6.0});
                 }
-                alg::BoundedSearchSpace space(ca_lo, ca_hi);
-                alg::cultural::CulturalConfig cacfg;
+                optim::BoundedSearchSpace space(ca_lo, ca_hi);
+                optim::CulturalConfig cacfg;
                 cacfg.population_size = static_cast<std::size_t>(ca_pop);
                 cacfg.max_generations = static_cast<std::size_t>(ca_gen);
                 cacfg.acceptance_fraction = ca_topfrac;
@@ -5332,7 +5332,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                 } else {
                     cacfg.influence_probability = ca_infl_req;
                 }
-                const alg::cultural::GeneticRecombinationModel ca_ga_model{
+                const optim::GeneticRecombinationModel ca_ga_model{
                     .sigma_fraction = envd("KOBATHE_CA_GA_SIGMA", 0.05),
                     .blend_alpha    = envd("KOBATHE_CA_GA_ALPHA", 0.5)};
                 //  Paso inicial del CMA-ES como fraccion del lado de la caja
@@ -5534,14 +5534,14 @@ run_reduced_rc_column_continuum_case_result_impl(
                     return fit;
                 };
 
-                const auto ca_res = [&]() -> alg::cultural::CulturalResult {
+                const auto ca_res = [&]() -> optim::CulturalResult {
                     //  Brazo CMA-ES: lazo propio, mismo objetivo memoizado,
                     //  misma caja, misma semilla, misma muestra inicial y
                     //  mismo presupuesto pop + gen*(pop-1). El registro se
                     //  traduce al del CA para reutilizar toda la persistencia
                     //  de abajo sin tocarla.
                     if (ca_is_cmaes) {
-                        alg::CmaEsConfig cmacfg;
+                        optim::CmaEsConfig cmacfg;
                         cmacfg.initial_sample    = cacfg.population_size;
                         cmacfg.max_generations   = cacfg.max_generations;
                         cmacfg.lambda            = 0;   // => pop - 1
@@ -5549,10 +5549,10 @@ run_reduced_rc_column_continuum_case_result_impl(
                         cmacfg.seed              = cacfg.seed;
                         cmacfg.stall_generations = cacfg.stall_generations;
                         cmacfg.target_fitness    = cacfg.target_fitness;
-                        auto r = alg::cma_es_maximize(space, cmacfg,
+                        auto r = optim::cma_es_maximize(space, cmacfg,
                                                       window_fitness_ckpt);
-                        alg::cultural::CulturalResult out;
-                        out.best = alg::cultural::Individual{
+                        optim::CulturalResult out;
+                        out.best = optim::Individual{
                             std::move(r.best_traits), r.best_fitness};
                         out.generations          = r.generations;
                         out.best_fitness_history = std::move(r.best_fitness_history);
@@ -5567,25 +5567,25 @@ run_reduced_rc_column_continuum_case_result_impl(
                         if (ca_popmodel == "random") {
                             return algo.maximize(
                                 window_fitness_ckpt,
-                                alg::cultural::UniformRandomModel{});
+                                optim::UniformRandomModel{});
                         }
                         return algo.maximize(window_fitness_ckpt);
                     };
                     if (ca_sources >= 5) {
-                        alg::cultural::CulturalAlgorithm<
-                            alg::BoundedSearchSpace,
-                            alg::cultural::NormativeKnowledge,
-                            alg::cultural::SituationalKnowledge,
-                            alg::cultural::DomainKnowledge,
-                            alg::cultural::HistoryKnowledge,
-                            alg::cultural::TopographicKnowledge>
+                        optim::CulturalAlgorithm<
+                            optim::BoundedSearchSpace,
+                            optim::NormativeKnowledge,
+                            optim::SituationalKnowledge,
+                            optim::DomainKnowledge,
+                            optim::HistoryKnowledge,
+                            optim::TopographicKnowledge>
                             ca5(space, cacfg);
                         return drive(ca5);
                     }
-                    alg::cultural::CulturalAlgorithm<
-                        alg::BoundedSearchSpace,
-                        alg::cultural::NormativeKnowledge,
-                        alg::cultural::SituationalKnowledge>
+                    optim::CulturalAlgorithm<
+                        optim::BoundedSearchSpace,
+                        optim::NormativeKnowledge,
+                        optim::SituationalKnowledge>
                         ca(space, cacfg);
                     return drive(ca);
                 }();
@@ -6023,7 +6023,7 @@ run_reduced_rc_column_continuum_case_result_impl(
     }
     result.timing.solve_wall_seconds = analysis_timer.stop();
 
-    fall_n::StopWatch output_timer;
+    util::StopWatch output_timer;
     output_timer.start();
     std::filesystem::create_directories(out_dir);
     if (spec.write_hysteresis_csv) {

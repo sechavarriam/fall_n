@@ -148,7 +148,7 @@ namespace interpolation{
         };
       }
       else{
-        auto md_index = utils::list_2_md_index<Ni...>(i);
+        auto md_index = fall_n::util::list_2_md_index<Ni...>(i);
         return [this, md_index](const std::ranges::range auto &x) -> double {
           return [&]<std::size_t... I>(std::index_sequence<I...>) -> double {
             return (std::get<I>(L)[md_index[I]](x[I]) * ...);
@@ -164,7 +164,7 @@ namespace interpolation{
         };
       }
       else{
-        auto md_index = utils::list_2_md_index<Ni...>(i);
+        auto md_index = fall_n::util::list_2_md_index<Ni...>(i);
 
         return [this, md_index, j](const std::ranges::range auto &x) -> double {
           return [&]<std::size_t... I>(std::index_sequence<I...>) -> double {
@@ -187,7 +187,7 @@ namespace interpolation{
       }
       else{
       for (std::size_t i = 0; i < (Ni * ...); ++i){
-        auto md_index = utils::list_2_md_index<Ni...>(i);
+        auto md_index = fall_n::util::list_2_md_index<Ni...>(i);
 
         value += [&]<std::size_t... I>(const auto &x, std::index_sequence<I...>) { // Templated Lambda
           return (F[i] * (std::get<I>(L)[md_index[I]](x[I]) * ...));   // Fold expression
@@ -202,7 +202,7 @@ namespace interpolation{
       
       double value{0.0};  
       for (std::size_t i = 0; i < (Ni * ...); ++i){
-        auto md_index = utils::list_2_md_index<Ni...>(i);
+        auto md_index = fall_n::util::list_2_md_index<Ni...>(i);
 
         value += [&]<std::size_t... I>(const auto &x, std::index_sequence<I...>) { // Templated Lambda
           return (F[i] * (std::get<I>(L).derivative(md_index[I],j)(x[I]) * ...));   // Fold expression
@@ -242,7 +242,7 @@ namespace interpolation{
 
       for (std::size_t i = 0; i < (Ni * ...); ++i)
       {
-        auto md_index = utils::list_2_md_index<Ni...>(i);
+        auto md_index = fall_n::util::list_2_md_index<Ni...>(i);
 
         value += [&]<std::size_t... I>(const auto &x, std::index_sequence<I...>) { // Templated Lambda
           return (fValues[i] * (std::get<I>(basis.L)[md_index[I]](x[I]) * ...));   // Fold expression

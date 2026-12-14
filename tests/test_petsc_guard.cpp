@@ -36,12 +36,12 @@ struct LogResidual {
 };
 
 PetscErrorCode log_residual(SNES snes, Vec x, Vec r, void* ctx) {
-    return petsc::guard(snes, [&] {
+    return fall_n::petsc::guard(snes, [&] {
         auto& state = *static_cast<LogResidual*>(ctx);
         const double x0 = first_entry(x);
         if (!(x0 > 0.0)) {
             ++state.domain_errors;
-            throw fall_n::DomainError("logarithm of a non-positive number");
+            throw fall_n::util::DomainError("logarithm of a non-positive number");
         }
         FALL_N_PETSC_CHECK(VecSetValue(r, 0, std::log(x0), INSERT_VALUES));
         FALL_N_PETSC_CHECK(VecAssemblyBegin(r));
@@ -50,7 +50,7 @@ PetscErrorCode log_residual(SNES snes, Vec x, Vec r, void* ctx) {
 }
 
 PetscErrorCode log_jacobian(SNES snes, Vec x, Mat J, Mat P, void*) {
-    return petsc::guard(snes, J, P, [&] {
+    return fall_n::petsc::guard(snes, J, P, [&] {
         FALL_N_PETSC_CHECK(MatSetValue(J, 0, 0, 1.0 / first_entry(x), INSERT_VALUES));
         FALL_N_PETSC_CHECK(MatAssemblyBegin(J, MAT_FINAL_ASSEMBLY));
         FALL_N_PETSC_CHECK(MatAssemblyEnd(J, MAT_FINAL_ASSEMBLY));
@@ -59,8 +59,8 @@ PetscErrorCode log_jacobian(SNES snes, Vec x, Mat J, Mat P, void*) {
 
 // A tangent that is never defined.
 PetscErrorCode undefined_jacobian(SNES snes, Vec, Mat J, Mat P, void*) {
-    return petsc::guard(snes, J, P, [] {
-        throw fall_n::DomainError("tangent outside the law's domain");
+    return fall_n::petsc::guard(snes, J, P, [] {
+        throw fall_n::util::DomainError("tangent outside the law's domain");
     });
 }
 
@@ -103,7 +103,7 @@ struct ThrowingResidual {
 
 // R(x) = x - 1, except that the first evaluation throws.
 PetscErrorCode residual(SNES, Vec x, Vec r, void* ctx) {
-    return petsc::guard([&] {
+    return fall_n::petsc::guard([&] {
         auto& state = *static_cast<ThrowingResidual*>(ctx);
         if (state.calls++ == 0) throw std::domain_error("state outside the law's domain");
         FALL_N_PETSC_CHECK(VecCopy(x, r));
@@ -112,7 +112,7 @@ PetscErrorCode residual(SNES, Vec x, Vec r, void* ctx) {
 }
 
 PetscErrorCode jacobian(SNES, Vec, Mat J, Mat, void*) {
-    return petsc::guard([&] {
+    return fall_n::petsc::guard([&] {
         FALL_N_PETSC_CHECK(MatSetValue(J, 0, 0, 1.0, INSERT_VALUES));
         FALL_N_PETSC_CHECK(MatAssemblyBegin(J, MAT_FINAL_ASSEMBLY));
         FALL_N_PETSC_CHECK(MatAssemblyEnd(J, MAT_FINAL_ASSEMBLY));
@@ -123,22 +123,22 @@ PetscErrorCode jacobian(SNES, Vec, Mat J, Mat, void*) {
 
 TEST_CASE("guard returns success and keeps nothing when the body returns") {
     int runs = 0;
-    CHECK(petsc::guard([&] { ++runs; }) == PETSC_SUCCESS);
+    CHECK(fall_n::petsc::guard([&] { ++runs; }) == PETSC_SUCCESS);
     CHECK(runs == 1);
-    CHECK_NOTHROW(petsc::rethrow_pending());
+    CHECK_NOTHROW(fall_n::petsc::rethrow_pending());
 }
 
 TEST_CASE("guard keeps the exception and rethrow_pending raises it once") {
     const PetscErrorCode code =
-        petsc::guard([] { throw std::invalid_argument("negative strain rate"); });
+        fall_n::petsc::guard([] { throw std::invalid_argument("negative strain rate"); });
     CHECK(code == PETSC_ERR_LIB);
-    CHECK_THROWS_WITH_AS(petsc::rethrow_pending(), "negative strain rate",
+    CHECK_THROWS_WITH_AS(fall_n::petsc::rethrow_pending(), "negative strain rate",
                          std::invalid_argument);
-    CHECK_NOTHROW(petsc::rethrow_pending());
+    CHECK_NOTHROW(fall_n::petsc::rethrow_pending());
 }
 
 TEST_CASE("FALL_N_PETSC_CHECK throws PetscError when no callback failed") {
-    CHECK_THROWS_AS(FALL_N_PETSC_CHECK(PETSC_ERR_ARG_OUTOFRANGE), petsc::PetscError);
+    CHECK_THROWS_AS(FALL_N_PETSC_CHECK(PETSC_ERR_ARG_OUTOFRANGE), fall_n::petsc::PetscError);
 }
 
 TEST_CASE("an exception in a SNES residual reaches the caller of SNESSolve") {
@@ -161,7 +161,7 @@ TEST_CASE("an exception in a SNES residual reaches the caller of SNESSolve") {
                          "state outside the law's domain", std::domain_error);
     REQUIRE(PetscPopErrorHandler() == PETSC_SUCCESS);
     CHECK(state.calls == 1);
-    CHECK_NOTHROW(petsc::rethrow_pending());
+    CHECK_NOTHROW(fall_n::petsc::rethrow_pending());
 
     // PETSc does not promise usable objects after an error, so the solver is only destroyed.
     SNESDestroy(&snes);
@@ -172,7 +172,7 @@ TEST_CASE("an exception in a SNES residual reaches the caller of SNESSolve") {
 
 TEST_CASE("parallel_for runs every iteration and raises the exception of one") {
     std::atomic<int> runs{0};
-    CHECK_THROWS_WITH_AS(fall_n::parallel_for(64, [&](std::size_t i) {
+    CHECK_THROWS_WITH_AS(fall_n::util::parallel_for(64, [&](std::size_t i) {
                              ++runs;
                              if (i == 17) throw std::runtime_error("element 17");
                          }),
@@ -180,7 +180,7 @@ TEST_CASE("parallel_for runs every iteration and raises the exception of one") {
     CHECK(runs == 64);
 
     std::atomic<int> sum{0};
-    CHECK_NOTHROW(fall_n::parallel_for(10, [&](std::size_t i) { sum += static_cast<int>(i); }));
+    CHECK_NOTHROW(fall_n::util::parallel_for(10, [&](std::size_t i) { sum += static_cast<int>(i); }));
     CHECK(sum == 45);
 }
 
@@ -197,7 +197,7 @@ TEST_CASE("a residual outside its domain makes the line search shorten the step"
     CHECK(state.domain_errors >= 1);
     CHECK(s.reason() > 0);
     CHECK(std::abs(first_entry(s.x) - 1.0) < 1.0e-7);
-    CHECK_NOTHROW(petsc::rethrow_pending());
+    CHECK_NOTHROW(fall_n::petsc::rethrow_pending());
 }
 
 TEST_CASE("a tangent outside its domain stops SNES without an exception") {
@@ -212,7 +212,7 @@ TEST_CASE("a tangent outside its domain stops SNES without an exception") {
     // The solve ends as a divergence the analyses cut back on, and the
     // solver is usable again.
     CHECK(s.reason() == SNES_DIVERGED_JACOBIAN_DOMAIN);
-    CHECK_NOTHROW(petsc::rethrow_pending());
+    CHECK_NOTHROW(fall_n::petsc::rethrow_pending());
     REQUIRE(SNESSetJacobian(s.snes, s.J, s.J, log_jacobian, nullptr) == PETSC_SUCCESS);
     REQUIRE(VecSet(s.x, 3.0) == PETSC_SUCCESS);
     CHECK_NOTHROW(FALL_N_PETSC_CHECK(SNESSolve(s.snes, nullptr, s.x)));
@@ -222,14 +222,14 @@ TEST_CASE("a tangent outside its domain stops SNES without an exception") {
 TEST_CASE("a domain error without a SNES is kept and raised again") {
     // The residual evaluated directly from C++ (evaluate_residual_at) has no
     // SNES to report to: the caller receives the DomainError.
-    CHECK(petsc::guard(SNES{nullptr}, [] {
-              throw fall_n::DomainError("strain outside the law's domain");
+    CHECK(fall_n::petsc::guard(SNES{nullptr}, [] {
+              throw fall_n::util::DomainError("strain outside the law's domain");
           }) == PETSC_ERR_LIB);
-    CHECK_THROWS_AS(petsc::rethrow_pending(), fall_n::DomainError);
+    CHECK_THROWS_AS(fall_n::petsc::rethrow_pending(), fall_n::util::DomainError);
 
     // Other exceptions are kept by the SNES overloads as by guard(body).
     ScalarSnes s;
-    CHECK(petsc::guard(s.snes, [] { throw std::runtime_error("broken input"); })
+    CHECK(fall_n::petsc::guard(s.snes, [] { throw std::runtime_error("broken input"); })
           == PETSC_ERR_LIB);
-    CHECK_THROWS_AS(petsc::rethrow_pending(), std::runtime_error);
+    CHECK_THROWS_AS(fall_n::petsc::rethrow_pending(), std::runtime_error);
 }

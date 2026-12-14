@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-namespace fall_n::algorithms {
+namespace fall_n::optim {
 
 class BoundedSearchSpace {
     std::vector<double> lo_;
@@ -58,6 +58,6 @@ public:
 static_assert(SearchSpace<BoundedSearchSpace>,
               "BoundedSearchSpace must satisfy the SearchSpace concept");
 
-}  // namespace fall_n::algorithms
+}  // namespace fall_n::optim
 
 #endif  // FALL_N_ALGORITHMS_OPTIMIZATION_BOUNDED_SEARCH_SPACE_HH

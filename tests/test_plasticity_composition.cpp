@@ -990,7 +990,7 @@ TEST_CASE("a local Newton stopped at its cap is reported instead of accepted") {
 
     // The return map of a trial state reports the capped solve...
     using CappedReturn = LocalNonlinearReturnAlgorithm<CubicLocalProblem, NewtonLocalSolver<2>>;
-    CHECK_THROWS_AS((void)CappedReturn{}.integrate(relation, 3.0, 0.0), fall_n::DomainError);
+    CHECK_THROWS_AS((void)CappedReturn{}.integrate(relation, 3.0, 0.0), fall_n::util::DomainError);
 
     // ...and the return map of an accepted state (commit) keeps the iterate.
     ScalarReturnRelation::ReturnMapResultT committed{};

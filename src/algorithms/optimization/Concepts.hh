@@ -20,7 +20,7 @@
 #include <span>
 #include <vector>
 
-namespace fall_n::algorithms {
+namespace fall_n::optim {
 
 /// An objective function maps a genome to a scalar fitness (to be maximised).
 template <class F>
@@ -43,6 +43,6 @@ concept SearchSpace =
         { s.sample(rng) } -> std::convertible_to<std::vector<double>>;
     };
 
-}  // namespace fall_n::algorithms
+}  // namespace fall_n::optim
 
 #endif  // FALL_N_ALGORITHMS_OPTIMIZATION_CONCEPTS_HH

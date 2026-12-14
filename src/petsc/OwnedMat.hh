@@ -5,10 +5,10 @@
 
 #include "OwnedHandle.hh"
 
-namespace petsc {
+namespace fall_n::petsc {
 
 using OwnedMat = OwnedHandle<Mat, MatDestroy>;
 
-} // namespace petsc
+}  // namespace fall_n::petsc
 
 #endif // FALL_N_PETSC_OWNED_MAT_HH

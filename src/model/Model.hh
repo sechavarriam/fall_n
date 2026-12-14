@@ -76,27 +76,27 @@ private:
     ConstraintDofInfo constraints_; 
 
     // ── PETSc resources (RAII-managed) ───────────────────────────────
-    petsc::OwnedSection  dof_section_{};
+    fall_n::petsc::OwnedSection  dof_section_{};
 
     container_type elements_;
 
-    petsc::OwnedVec nodal_forces_{};
-    petsc::OwnedVec global_imposed_solution_{};
-    petsc::OwnedVec current_state_{};
+    fall_n::petsc::OwnedVec nodal_forces_{};
+    fall_n::petsc::OwnedVec global_imposed_solution_{};
+    fall_n::petsc::OwnedVec current_state_{};
 
-    petsc::OwnedMat Kt_{};
+    fall_n::petsc::OwnedMat Kt_{};
 
     // Snapshot helpers for capture/restore_checkpoint: clone_vec_ duplicates
     // and deep-copies a source vector into a fresh destination; copy_if_both_
     // copies into an existing destination.  Both are no-ops on null handles.
-    static void clone_vec_(const petsc::OwnedVec& src, petsc::OwnedVec& dst) {
+    static void clone_vec_(const fall_n::petsc::OwnedVec& src, fall_n::petsc::OwnedVec& dst) {
         if (src) {
             FALL_N_PETSC_CHECK(VecDuplicate(src.get(), dst.ptr()));
             FALL_N_PETSC_CHECK(VecCopy(src.get(), dst.get()));
         }
     }
-    static void copy_if_both_(const petsc::OwnedVec& src,
-                              const petsc::OwnedVec& dst) {
+    static void copy_if_both_(const fall_n::petsc::OwnedVec& src,
+                              const fall_n::petsc::OwnedVec& dst) {
         if (src && dst) {
             FALL_N_PETSC_CHECK(VecCopy(src.get(), dst.get()));
         }

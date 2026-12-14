@@ -40,17 +40,17 @@ double cubic(double u) { return (u - 1.0) * (u - 2.0) * (u - 4.0); }
 // Toy 1-DOF continuation backend: a fixed cubic residual (control is inert, so
 // advance_to() is a root find). Models ContinuationBackend.
 struct CubicBackend {
-    [[nodiscard]] petsc::OwnedVec create_vector() const {
+    [[nodiscard]] fall_n::petsc::OwnedVec create_vector() const {
         Vec v = nullptr;
         VecCreateSeq(PETSC_COMM_SELF, 1, &v);
         VecSet(v, 0.0);
-        return petsc::OwnedVec(v);
+        return fall_n::petsc::OwnedVec(v);
     }
-    [[nodiscard]] petsc::OwnedMat create_matrix() const {
+    [[nodiscard]] fall_n::petsc::OwnedMat create_matrix() const {
         Mat k = nullptr;
         MatCreateSeqDense(PETSC_COMM_SELF, 1, 1, nullptr, &k);
         MatZeroEntries(k);
-        return petsc::OwnedMat(k);
+        return fall_n::petsc::OwnedMat(k);
     }
     void apply_control(double) const {}
     void residual(Vec u, Vec r) const { set1(r, cubic(get1(u))); }

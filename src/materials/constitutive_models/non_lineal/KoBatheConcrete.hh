@@ -1155,7 +1155,7 @@ private:
     {
         auto result = evaluate(eps_total, state);
         if (!result.plastic_return_converged) {
-            throw fall_n::DomainError(
+            throw fall_n::util::DomainError(
                 "KoBatheConcrete: the plastic return to the uniaxial or "
                 "biaxial surface did not converge");
         }

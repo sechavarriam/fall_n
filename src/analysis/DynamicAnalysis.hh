@@ -142,7 +142,7 @@ private:
     bool is_setup_{false};
 
     // ─── Performance timing ───────────────────────────────────────
-    AnalysisTimer timer_;
+    util::AnalysisTimer timer_;
 
     // ── Configuration ────────────────────────────────────────────────
 
@@ -316,7 +316,7 @@ private:
         }
 
         // Phase 2: Compute element internal forces (parallel)
-        fall_n::parallel_for(num_elems, [&](std::size_t e) {
+        util::parallel_for(num_elems, [&](std::size_t e) {
             elem_f[e] = model->elements()[e].compute_internal_force_vector(elem_dofs[e]);
         });
 
@@ -422,7 +422,7 @@ private:
         }
 
         // Phase 2: Compute element tangent stiffness (parallel)
-        fall_n::parallel_for(num_elems, [&](std::size_t e) {
+        util::parallel_for(num_elems, [&](std::size_t e) {
             elem_K[e] = model->elements()[e].compute_tangent_stiffness_matrix(elem_dofs[e]);
         });
 
@@ -1272,8 +1272,8 @@ public:
         FALL_N_PETSC_CHECK(TSRestartStep(ts_));
     }
 
-    const AnalysisTimer& timer() const { return timer_; }
-          AnalysisTimer& timer()       { return timer_; }
+    const util::AnalysisTimer& timer() const { return timer_; }
+          util::AnalysisTimer& timer()       { return timer_; }
 
     /// Get current time from TS.
     double current_time() const {

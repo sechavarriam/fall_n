@@ -277,7 +277,7 @@ public:
         RegularizedNewtonStepResult result{};
         try {
             result = solve_step_(p);
-        } catch (const fall_n::DomainError&) {
+        } catch (const util::DomainError&) {
             result.converged = false;
             result.residual = std::numeric_limits<double>::infinity();
             result.domain_error = true;

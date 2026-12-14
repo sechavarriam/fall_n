@@ -8,9 +8,9 @@
 
 template <std::size_t dim, typename ElementContainerT>
 struct ModelCheckpoint {
-    petsc::OwnedVec state_vector{};
-    petsc::OwnedVec imposed_solution{};
-    petsc::OwnedVec force_vector{};
+    fall_n::petsc::OwnedVec state_vector{};
+    fall_n::petsc::OwnedVec imposed_solution{};
+    fall_n::petsc::OwnedVec force_vector{};
     std::optional<ElementContainerT> elements{};
 
     [[nodiscard]] bool valid() const noexcept {

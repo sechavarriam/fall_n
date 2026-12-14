@@ -286,7 +286,7 @@ static void run_seismic(Formulation formulation) {
         .slab_thickness = SLAB_T,
     });
 
-    petsc::OwnedVec f_gravity;
+    fall_n::petsc::OwnedVec f_gravity;
     DMCreateGlobalVector(dm, f_gravity.ptr());
     VecSet(f_gravity, 0.0);
     DMLocalToGlobal(dm, model.force_vector(), ADD_VALUES, f_gravity);

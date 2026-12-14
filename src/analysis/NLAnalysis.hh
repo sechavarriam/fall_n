@@ -110,7 +110,7 @@ private:
     bool is_setup_{false};
 
     // ─── Performance timing ───────────────────────────────────────
-    AnalysisTimer timer_;
+    util::AnalysisTimer timer_;
 
 public:
 
@@ -669,7 +669,7 @@ private:
                 elem_dofs[e] = model->elements()[e].extract_element_dofs(u_local);
             }
 
-            fall_n::parallel_for(num_elems, [&](std::size_t e) {
+            util::parallel_for(num_elems, [&](std::size_t e) {
                 elem_f[e] = model->elements()[e].compute_internal_force_vector(elem_dofs[e]);
             });
 
@@ -762,7 +762,7 @@ private:
                 elem_dofs[e] = model->elements()[e].extract_element_dofs(u_local);
             }
 
-            fall_n::parallel_for(num_elems, [&](std::size_t e) {
+            util::parallel_for(num_elems, [&](std::size_t e) {
                 elem_K[e] = model->elements()[e].compute_tangent_stiffness_matrix(elem_dofs[e]);
             });
 
@@ -1199,8 +1199,8 @@ public:
     }
 
     /// Access the performance timer (read timing data after solve).
-    const AnalysisTimer& timer() const { return timer_; }
-          AnalysisTimer& timer()       { return timer_; }
+    const util::AnalysisTimer& timer() const { return timer_; }
+          util::AnalysisTimer& timer()       { return timer_; }
 
     bool solve() {
         timer_.start("setup");

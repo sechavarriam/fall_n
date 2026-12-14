@@ -4,7 +4,7 @@
 #include <petscksp.h>
 #include <petscversion.h>
 
-namespace petsc {
+namespace fall_n::petsc {
 
 inline PetscErrorCode disable_dm_activity_for_manual_linear_solve(KSP ksp)
 {
@@ -20,6 +20,6 @@ inline PetscErrorCode disable_dm_activity_for_manual_linear_solve(KSP ksp)
 #endif
 }
 
-} // namespace petsc
+}  // namespace fall_n::petsc
 
 #endif // FALL_N_SRC_PETSC_KSPCOMPATIBILITY_HH

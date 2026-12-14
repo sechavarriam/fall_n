@@ -61,10 +61,10 @@ static void set_direct_solver_options() {
 // =============================================================================
 
 TEST_CASE("scoped timer accumulates wall-clock time") {
-    fall_n::TimingRecord rec;
+    fall_n::util::TimingRecord rec;
 
     {
-        fall_n::ScopedTimer t(rec);
+        fall_n::util::ScopedTimer t(rec);
         // Burn ~10 ms
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
@@ -75,7 +75,7 @@ TEST_CASE("scoped timer accumulates wall-clock time") {
 
     // Accumulate a second measurement
     {
-        fall_n::ScopedTimer t(rec);
+        fall_n::util::ScopedTimer t(rec);
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
 
@@ -90,7 +90,7 @@ TEST_CASE("scoped timer accumulates wall-clock time") {
 // =============================================================================
 
 TEST_CASE("stopwatch start, stop and reset") {
-    fall_n::StopWatch sw;
+    fall_n::util::StopWatch sw;
     CHECK(!sw.running());
     CHECK(sw.calls() == 0);
 
@@ -116,7 +116,7 @@ TEST_CASE("stopwatch start, stop and reset") {
 // =============================================================================
 
 TEST_CASE("analysis timer tracks named phases") {
-    fall_n::AnalysisTimer timer;
+    fall_n::util::AnalysisTimer timer;
 
     timer.start("setup");
     std::this_thread::sleep_for(std::chrono::milliseconds(5));
@@ -157,7 +157,7 @@ TEST_CASE("analysis timer tracks named phases") {
 
 TEST_CASE("element timer statistics") {
     constexpr std::size_t N = 10;
-    fall_n::ElementTimer et(N);
+    fall_n::util::ElementTimer et(N);
 
     CHECK(et.num_elements() == N);
 
@@ -192,10 +192,10 @@ TEST_CASE("element timer statistics") {
 // =============================================================================
 
 TEST_CASE("PETSc log stages register once and push and pop") {
-    const auto& stages = fall_n::perf::register_analysis_stages();
+    const auto& stages = fall_n::util::register_analysis_stages();
 
     // Re-calling should return the same handles (idempotent via static flag).
-    const auto& stages2 = fall_n::perf::register_analysis_stages();
+    const auto& stages2 = fall_n::util::register_analysis_stages();
     CHECK(stages.setup == stages2.setup);
     CHECK(stages.assembly == stages2.assembly);
     CHECK(stages.solve == stages2.solve);
@@ -203,7 +203,7 @@ TEST_CASE("PETSc log stages register once and push and pop") {
 
     // ScopedStage push/pop should work without crash
     {
-        fall_n::perf::ScopedStage s(stages.assembly);
+        fall_n::util::ScopedStage s(stages.assembly);
         // Some trivial PETSc operation inside the stage
         Vec v;
         VecCreateSeq(PETSC_COMM_SELF, 10, &v);

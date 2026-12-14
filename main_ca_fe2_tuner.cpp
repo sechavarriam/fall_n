@@ -304,8 +304,8 @@ int main(int argc, char** argv) {
     setenv("OMP_NUM_THREADS", std::to_string(o.threads).c_str(), 1);
 #endif
 
-    namespace alg = fall_n::algorithms;
-    alg::BoundedSearchSpace space(
+    namespace alg = fall_n::optim;
+    fall_n::optim::BoundedSearchSpace space(
         std::vector<double>{0.05, 0.30, 4.0,   8.0, 1.0, 0.0},
         std::vector<double>{0.60, 1.00, 20.0, 110.0, 4.0, 3.0});
 
@@ -387,7 +387,7 @@ int main(int argc, char** argv) {
         return fit;
     };
 
-    alg::cultural::CulturalConfig cfg;
+    fall_n::optim::CulturalConfig cfg;
     cfg.population_size = static_cast<std::size_t>(o.pop);
     cfg.max_generations = static_cast<std::size_t>(o.gen);
     cfg.seed = o.seed;
@@ -425,24 +425,24 @@ int main(int argc, char** argv) {
             cfg.influence_probability = infl_req;
         }
     }
-    const alg::cultural::GeneticRecombinationModel ga_model{
+    const fall_n::optim::GeneticRecombinationModel ga_model{
         .sigma_fraction = o.ga_sigma, .blend_alpha = o.ga_alpha};
     std::println(stderr,
                  "[ca-fe2] popmodel={} pop={} gen={} influence={:.3f} seed={}",
                  o.popmodel, o.pop, o.gen, cfg.influence_probability, o.seed);
     std::fflush(stderr);
 
-    alg::cultural::CulturalAlgorithm<
-        alg::BoundedSearchSpace, alg::cultural::NormativeKnowledge,
-        alg::cultural::SituationalKnowledge, alg::cultural::DomainKnowledge,
-        alg::cultural::HistoryKnowledge, alg::cultural::TopographicKnowledge>
+    fall_n::optim::CulturalAlgorithm<
+        fall_n::optim::BoundedSearchSpace, fall_n::optim::NormativeKnowledge,
+        fall_n::optim::SituationalKnowledge, fall_n::optim::DomainKnowledge,
+        fall_n::optim::HistoryKnowledge, fall_n::optim::TopographicKnowledge>
         ca(space, cfg);
-    const auto res = [&]() -> alg::cultural::CulturalResult {
+    const auto res = [&]() -> fall_n::optim::CulturalResult {
         //  El brazo CMA-ES no pasa por CulturalAlgorithm::maximize: tiene su
         //  propio lazo (src/algorithms/optimization/CmaEsOptimizer.hh) y solo
         //  comparte objetivo, caja, semilla, muestra inicial y presupuesto.
         if (o.popmodel == "cmaes") {
-            alg::CmaEsConfig cmacfg;
+            fall_n::optim::CmaEsConfig cmacfg;
             cmacfg.initial_sample    = cfg.population_size;
             cmacfg.max_generations   = cfg.max_generations;
             cmacfg.lambda            = 0;   // => pop - 1
@@ -454,9 +454,9 @@ int main(int argc, char** argv) {
                          "presupuesto={}",
                          o.pop - 1, (o.pop - 1) / 2, o.cma_sigma0,
                          o.pop + o.gen * (o.pop - 1));
-            auto r = alg::cma_es_maximize(space, cmacfg, objective);
-            alg::cultural::CulturalResult out;
-            out.best = alg::cultural::Individual{std::move(r.best_traits),
+            auto r = fall_n::optim::cma_es_maximize(space, cmacfg, objective);
+            fall_n::optim::CulturalResult out;
+            out.best = fall_n::optim::Individual{std::move(r.best_traits),
                                                  r.best_fitness};
             out.generations          = r.generations;
             out.best_fitness_history = std::move(r.best_fitness_history);
@@ -467,7 +467,7 @@ int main(int argc, char** argv) {
         if (o.popmodel == "ga") return ca.maximize(objective, ga_model);
         if (o.popmodel == "random") {
             return ca.maximize(objective,
-                               alg::cultural::UniformRandomModel{});
+                               fall_n::optim::UniformRandomModel{});
         }
         return ca.maximize(objective);
     }();

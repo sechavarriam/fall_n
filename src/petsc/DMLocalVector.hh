@@ -15,7 +15,7 @@
 
 #include "check.hh"
 
-namespace petsc {
+namespace fall_n::petsc {
 
 class DMLocalVector {
     DM  dm_{nullptr};
@@ -37,6 +37,6 @@ public:
     operator Vec() const noexcept { return v_; }
 };
 
-} // namespace petsc
+}  // namespace fall_n::petsc
 
 #endif // FALL_N_PETSC_DM_LOCAL_VECTOR_HH

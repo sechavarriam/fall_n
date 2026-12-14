@@ -20,13 +20,13 @@
 
 #include <stdexcept>
 
-namespace fall_n {
+namespace fall_n::util {
 
 class DomainError : public std::runtime_error {
 public:
     using std::runtime_error::runtime_error;
 };
 
-} // namespace fall_n
+}  // namespace fall_n::util
 
 #endif // FALL_N_UTILS_DOMAIN_ERROR_HH

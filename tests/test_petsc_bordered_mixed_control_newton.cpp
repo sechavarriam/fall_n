@@ -18,9 +18,9 @@
 
 namespace {
 
-petsc::OwnedVec make_seq_vec(std::vector<double> values)
+fall_n::petsc::OwnedVec make_seq_vec(std::vector<double> values)
 {
-    petsc::OwnedVec v;
+    fall_n::petsc::OwnedVec v;
     VecCreateSeq(
         PETSC_COMM_SELF,
         static_cast<PetscInt>(values.size()),
@@ -33,9 +33,9 @@ petsc::OwnedVec make_seq_vec(std::vector<double> values)
     return v;
 }
 
-petsc::OwnedMat make_seq_mat(PetscInt rows, PetscInt cols)
+fall_n::petsc::OwnedMat make_seq_mat(PetscInt rows, PetscInt cols)
 {
-    petsc::OwnedMat m;
+    fall_n::petsc::OwnedMat m;
     MatCreateSeqAIJ(PETSC_COMM_SELF, rows, cols, cols, nullptr, m.ptr());
     MatSetOption(m.get(), MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE);
     return m;

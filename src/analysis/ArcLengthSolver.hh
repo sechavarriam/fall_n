@@ -392,7 +392,7 @@ public:
         bool converged = false;
         try {
             converged = correct_(result);
-        } catch (const fall_n::DomainError&) {
+        } catch (const util::DomainError&) {
             // A trial state left a material's domain: the step fails and is
             // rolled back below. The tangent may be half assembled.
             MatAssemblyBegin(K_, MAT_FINAL_ASSEMBLY);

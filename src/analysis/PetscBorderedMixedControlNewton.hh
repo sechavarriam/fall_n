@@ -195,7 +195,7 @@ try_evaluate(EvaluatorT& evaluator, const PetscBorderedMixedControlState& state)
 {
     try {
         return evaluator(state);
-    } catch (const fall_n::DomainError&) {
+    } catch (const util::DomainError&) {
         return std::nullopt;
     }
 }

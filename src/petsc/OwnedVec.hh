@@ -5,10 +5,10 @@
 
 #include "OwnedHandle.hh"
 
-namespace petsc {
+namespace fall_n::petsc {
 
 using OwnedVec = OwnedHandle<Vec, VecDestroy>;
 
-} // namespace petsc
+}  // namespace fall_n::petsc
 
 #endif // FALL_N_PETSC_OWNED_VEC_HH

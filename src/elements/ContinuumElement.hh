@@ -295,7 +295,7 @@ public:
   void inject_K(Mat &model_K){
     ensure_dof_cache();
     auto K_e = K();
-    FALL_N_PETSC_CHECK(petsc::add_matrix(model_K, dof_indices_, K_e));
+    FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(model_K, dof_indices_, K_e));
   };
 
   // ========================== Nonlinear element operations ================================
@@ -453,7 +453,7 @@ public:
       ensure_dof_cache();
       auto M_e = compute_consistent_mass_matrix();
       if (M_e.isZero()) return;  // skip if no density
-      FALL_N_PETSC_CHECK(petsc::add_matrix(M, dof_indices_, M_e));
+      FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(M, dof_indices_, M_e));
   }
 
   // ── Legacy PETSc-injecting methods (delegate to pure-compute) ─────────────
@@ -485,7 +485,7 @@ public:
       Eigen::MatrixXd K_e = compute_tangent_stiffness_matrix(u_e);
 
       ensure_dof_cache();
-      FALL_N_PETSC_CHECK(petsc::add_matrix(J_mat, dof_indices_, K_e));
+      FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(J_mat, dof_indices_, K_e));
   }
 
   // Commit material state at all Gauss points after global convergence.

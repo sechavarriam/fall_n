@@ -6,10 +6,10 @@
 
 #include "OwnedHandle.hh"
 
-namespace petsc {
+namespace fall_n::petsc {
 
 using OwnedSNES = OwnedHandle<SNES, SNESDestroy>;
 
-} // namespace petsc
+}  // namespace fall_n::petsc
 
 #endif // FALL_N_PETSC_OWNED_SNES_HH

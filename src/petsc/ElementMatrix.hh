@@ -16,7 +16,7 @@
 #include <Eigen/Core>
 #include <petscmat.h>
 
-namespace petsc {
+namespace fall_n::petsc {
 
 /// Adds the square element matrix K to A at the local DOF indices `dofs`
 /// (MatSetValuesLocal with ADD_VALUES), copying K in row order first.
@@ -32,6 +32,6 @@ template <typename Derived>
     return MatSetValuesLocal(A, n, dofs.data(), n, dofs.data(), values.data(), ADD_VALUES);
 }
 
-}  // namespace petsc
+}  // namespace fall_n::petsc
 
 #endif // FALL_N_PETSC_ELEMENT_MATRIX_HH

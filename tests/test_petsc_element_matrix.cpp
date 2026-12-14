@@ -41,7 +41,7 @@ TEST_CASE("add_matrix adds a non-symmetric element matrix with its rows as rows"
     K << 1.0, 2.0,
          3.0, 4.0;
     const std::vector<PetscInt> dofs{2, 0};
-    FALL_N_PETSC_CHECK(petsc::add_matrix(A, dofs, K));
+    FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(A, dofs, K));
     FALL_N_PETSC_CHECK(MatAssemblyBegin(A, MAT_FINAL_ASSEMBLY));
     FALL_N_PETSC_CHECK(MatAssemblyEnd(A, MAT_FINAL_ASSEMBLY));
 

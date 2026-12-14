@@ -342,7 +342,7 @@ public:
                    (state.B.transpose() * state.B);
         }
 
-        FALL_N_PETSC_CHECK(petsc::add_matrix(K, dof_indices_, K_e));
+        FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(K, dof_indices_, K_e));
     }
 
     void compute_internal_forces(Vec u_local, Vec f_local)
@@ -407,7 +407,7 @@ public:
         }
 
         ensure_dof_cache();
-        FALL_N_PETSC_CHECK(petsc::add_matrix(K, dof_indices_, K_e));
+        FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(K, dof_indices_, K_e));
     }
 
     [[nodiscard]] Eigen::MatrixXd
@@ -531,7 +531,7 @@ public:
             }
         }
 
-        FALL_N_PETSC_CHECK(petsc::add_matrix(M, dof_indices_, M_e));
+        FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(M, dof_indices_, M_e));
     }
 };
 

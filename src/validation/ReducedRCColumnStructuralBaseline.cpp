@@ -1296,9 +1296,9 @@ run_reduced_rc_column_small_strain_beam_case_impl(
     const std::string& out_dir,
     const table_cyclic_validation::CyclicValidationRunConfig& cfg)
 {
-    fall_n::StopWatch total_timer;
+    util::StopWatch total_timer;
     total_timer.start();
-    fall_n::StopWatch analysis_timer;
+    util::StopWatch analysis_timer;
     analysis_timer.start();
 
     using QuadratureT = BeamAxisQuadratureT<QuadratureFamily, N - 1>;
@@ -1820,7 +1820,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
             to_string(spec.continuation_kind));
     }
 
-    fall_n::StopWatch output_timer;
+    util::StopWatch output_timer;
     if (spec.write_hysteresis_csv) {
         output_timer.start();
         std::filesystem::create_directories(out_dir);

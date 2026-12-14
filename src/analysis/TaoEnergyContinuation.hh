@@ -119,7 +119,7 @@ public:
         RegularizedNewtonStepResult result{};
         try {
             result = minimise_(p);
-        } catch (const fall_n::DomainError&) {
+        } catch (const util::DomainError&) {
             // An error inside TaoSolve may leave u_ locked for reading, so
             //  the starting guess goes back in a fresh vector and uref_ takes
             //  the rejected iterate for last_iterate().

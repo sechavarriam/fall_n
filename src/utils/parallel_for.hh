@@ -11,7 +11,7 @@
 #include <cstddef>
 #include <exception>
 
-namespace fall_n {
+namespace fall_n::util {
 
 /// Calls `body(i)` for each i in [0, n). With OpenMP the iterations are split
 /// with a static schedule. If iterations throw, the first exception caught is
@@ -37,6 +37,6 @@ void parallel_for(std::size_t n, Body&& body) {
 #endif
 }
 
-} // namespace fall_n
+}  // namespace fall_n::util
 
 #endif // FALL_N_UTILS_PARALLEL_FOR_HH

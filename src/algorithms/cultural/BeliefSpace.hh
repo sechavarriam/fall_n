@@ -13,7 +13,7 @@
 #include <span>
 #include <tuple>
 
-namespace fall_n::algorithms::cultural {
+namespace fall_n::optim {
 
 /// Accept the top `fraction` of the ranked population as the elite (>= 1).
 struct TopFractionAcceptance {
@@ -53,6 +53,6 @@ public:
     }
 };
 
-}  // namespace fall_n::algorithms::cultural
+}  // namespace fall_n::optim
 
 #endif  // FALL_N_ALGORITHMS_CULTURAL_BELIEF_SPACE_HH

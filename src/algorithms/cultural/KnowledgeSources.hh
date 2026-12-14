@@ -37,7 +37,7 @@
 #include <span>
 #include <vector>
 
-namespace fall_n::algorithms::cultural {
+namespace fall_n::optim {
 
 /// Contract every knowledge source honours (checked with concrete types by the
 /// belief space and the unit tests).
@@ -258,6 +258,6 @@ public:
     }
 };
 
-}  // namespace fall_n::algorithms::cultural
+}  // namespace fall_n::optim
 
 #endif  // FALL_N_ALGORITHMS_CULTURAL_KNOWLEDGE_SOURCES_HH
