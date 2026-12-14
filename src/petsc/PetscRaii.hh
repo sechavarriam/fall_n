@@ -8,13 +8,8 @@
 //      #include "petsc/PetscRaii.hh"
 // ═══════════════════════════════════════════════════════════════════════
 
-#include "check.hh"
-#include "DMLocalVector.hh"
-#include "OwnedVec.hh"
-#include "OwnedMat.hh"
-#include "OwnedSection.hh"
-#include "OwnedKSP.hh"
-#include "OwnedSNES.hh"
-#include "OwnedTS.hh"
+#include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/DMLocalVector.hh>
+#include <fall_n/petsc/OwnedHandle.hh>
 
 #endif // FALL_N_PETSC_RAII_HH

@@ -46,7 +46,7 @@
 #include "../post-processing/StateQuery.hh"
 #include "../post-processing/VTK/PVDWriter.hh"
 #include "../materials/SectionConstitutiveSnapshot.hh"
-#include "../utils/Label.hh"
+#include <fall_n/util/Label.hh>
 
 
 namespace fall_n {

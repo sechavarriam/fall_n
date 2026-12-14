@@ -26,7 +26,7 @@
 
 #include "doctest.h"
 
-#include "src/utils/Label.hh"
+#include <fall_n/util/Label.hh>
 
 #include "src/analysis/BorderedMixedControlNewton.hh"
 #include "src/analysis/FiberHysteresisRecorder.hh"

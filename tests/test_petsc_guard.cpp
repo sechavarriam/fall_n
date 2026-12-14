@@ -15,9 +15,9 @@
 
 #include "doctest.h"
 
-#include "src/petsc/check.hh"
-#include "src/utils/DomainError.hh"
-#include "src/utils/parallel_for.hh"
+#include <fall_n/petsc/check.hh>
+#include <fall_n/util/DomainError.hh>
+#include <fall_n/util/parallel_for.hh>
 
 namespace {
 

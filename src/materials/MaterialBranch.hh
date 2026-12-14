@@ -15,7 +15,7 @@
 #include <cstdint>
 #include <string_view>
 
-#include "../utils/Label.hh"
+#include <fall_n/util/Label.hh>
 
 // Branch of the Kent-Park uniaxial concrete law after the last commit.
 //   virgin                     no strain committed yet

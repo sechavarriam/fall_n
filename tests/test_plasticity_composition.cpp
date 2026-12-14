@@ -31,7 +31,7 @@
 #include "../src/materials/local_problem/LocalNonlinearProblem.hh"
 #include "../src/materials/local_problem/NewtonLocalSolver.hh"
 #include "../src/materials/constitutive_models/non_lineal/plasticity/ScalarConsistencyProblem.hh"
-#include "../src/utils/DomainError.hh"
+#include <fall_n/util/DomainError.hh>
 
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────

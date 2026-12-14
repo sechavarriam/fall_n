@@ -1,5 +1,4 @@
-#ifndef FALL_N_UTILS_DOMAIN_ERROR_HH
-#define FALL_N_UTILS_DOMAIN_ERROR_HH
+#pragma once
 
 // ═══════════════════════════════════════════════════════════════════════
 //  fall_n::DomainError — a trial state a constitutive update cannot answer.
@@ -28,5 +27,3 @@ public:
 };
 
 }  // namespace fall_n::util
-
-#endif // FALL_N_UTILS_DOMAIN_ERROR_HH

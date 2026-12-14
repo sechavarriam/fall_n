@@ -13,7 +13,7 @@
 #include <petscsnes.h>
 
 #include "../petsc/PetscRaii.hh"
-#include "../utils/Label.hh"
+#include <fall_n/util/Label.hh>
 
 namespace fall_n {
 

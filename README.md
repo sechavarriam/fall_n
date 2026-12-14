@@ -137,14 +137,13 @@ Each has a matching CMake target (see `CMakeLists.txt`).
 
 | Directory | Content |
 |---|---|
-| `src/algorithms` | metaheuristics (cultural algorithm) |
+| `include/fall_n/util`, `include/fall_n/petsc`, `include/fall_n/optim` | utilities and timers, RAII wrappers over PETSc objects, metaheuristics (cultural algorithm, CMA-ES) |
 | `src/analysis` | linear/nonlinear/dynamic analysis, multiscale API, audit catalogs |
 | `src/continuum` | kinematic policies, continuum semantics, strain/stress carriers |
 | `src/domain`, `src/mesh` | PETSc DMPlex-backed domain and Gmsh import |
 | `src/elements` | element formulations (beam, shell, truss, continuum) |
 | `src/materials` | constitutive models and update strategies |
 | `src/numerics` | quadrature, tensors, linear-algebra adapters |
-| `src/petsc` | RAII wrappers over PETSc objects |
 | `src/reconstruction` | local submodel evolution and field reconstruction |
 | `src/validation` | benchmark baselines and validation campaign drivers |
 | `src/xfem` | local enrichment (cracks, cohesive laws) |

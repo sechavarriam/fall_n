@@ -54,10 +54,10 @@
 //  driver de cada evaluación en <out>/eval/ (sobrescrito por candidato).
 // =============================================================================
 
-#include "src/algorithms/optimization/BoundedSearchSpace.hh"
-#include "src/algorithms/optimization/CmaEsOptimizer.hh"
-#include "src/algorithms/cultural/CulturalAlgorithm.hh"
-#include "src/algorithms/cultural/KnowledgeSources.hh"
+#include <fall_n/optim/BoxSpace.hh>
+#include <fall_n/optim/cma_es.hh>
+#include <fall_n/optim/CulturalAlgorithm.hh>
+#include <fall_n/optim/KnowledgeSource.hh>
 
 #include <algorithm>
 #include <cmath>

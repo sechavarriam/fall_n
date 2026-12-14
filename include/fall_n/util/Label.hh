@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_UTILS_LABEL_HH
-#define FALL_N_SRC_UTILS_LABEL_HH
+#pragma once
 
 // =============================================================================
 //  Label tables for enums written as text
@@ -133,5 +132,3 @@ template <Labelled E>
 }
 
 } // namespace fall_n::util
-
-#endif // FALL_N_SRC_UTILS_LABEL_HH

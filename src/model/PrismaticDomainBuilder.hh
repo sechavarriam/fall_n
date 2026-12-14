@@ -48,7 +48,7 @@
 #include "../elements/element_geometry/LagrangeElement.hh"
 #include "../elements/element_geometry/SerendipityElement.hh"
 #include "../numerics/numerical_integration/GaussLegendreCellIntegrator.hh"
-#include "../utils/Label.hh"
+#include <fall_n/util/Label.hh>
 
 namespace fall_n {
 

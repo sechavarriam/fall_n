@@ -27,7 +27,7 @@
 #include <format>
 #include <string_view>
 
-#include "../../utils/DomainError.hh"
+#include <fall_n/util/DomainError.hh>
 
 namespace fall_n {
 

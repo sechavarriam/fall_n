@@ -1,7 +1,6 @@
-#ifndef FALL_N_ALGORITHMS_OPTIMIZATION_CONCEPTS_HH
-#define FALL_N_ALGORITHMS_OPTIMIZATION_CONCEPTS_HH
+#pragma once
 // =============================================================================
-//  Concepts.hh  --  src/algorithms/optimization
+//  SearchSpace.hh  --  include/fall_n/optim
 //
 //  Compile-time contracts for the metaheuristic optimisation layer.
 //
@@ -44,5 +43,3 @@ concept SearchSpace =
     };
 
 }  // namespace fall_n::optim
-
-#endif  // FALL_N_ALGORITHMS_OPTIMIZATION_CONCEPTS_HH

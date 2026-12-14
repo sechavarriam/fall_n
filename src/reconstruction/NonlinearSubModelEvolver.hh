@@ -73,8 +73,8 @@
 #include "../analysis/PenaltyCoupling.hh"
 #include "../analysis/RegularizedNewtonContinuation.hh"
 #include "../analysis/TaoEnergyContinuation.hh"
-#include "../petsc/DMLocalVector.hh"
-#include "../petsc/check.hh"
+#include <fall_n/petsc/DMLocalVector.hh>
+#include <fall_n/petsc/check.hh>
 
 #include "../materials/MaterialPolicy.hh"
 #include "../materials/Material.hh"

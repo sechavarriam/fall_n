@@ -5,10 +5,10 @@
 // non-decreasing history, and with a large budget it solves a rotated ill-conditioned
 // quadratic that evolutionary programming does not, which shows the covariance is learned.
 
-#include "src/algorithms/optimization/BoundedSearchSpace.hh"
-#include "src/algorithms/optimization/CmaEsOptimizer.hh"
-#include "src/algorithms/cultural/CulturalAlgorithm.hh"
-#include "src/algorithms/cultural/KnowledgeSources.hh"
+#include <fall_n/optim/BoxSpace.hh>
+#include <fall_n/optim/cma_es.hh>
+#include <fall_n/optim/CulturalAlgorithm.hh>
+#include <fall_n/optim/KnowledgeSource.hh>
 
 #include "doctest.h"
 

@@ -1,5 +1,4 @@
-#ifndef FALL_N_PETSC_CHECK_HH
-#define FALL_N_PETSC_CHECK_HH
+#pragma once
 
 // ═══════════════════════════════════════════════════════════════════════
 //  PETSc error checking for fall_n.
@@ -32,7 +31,7 @@
 #include <string>
 #include <utility>
 
-#include "../utils/DomainError.hh"
+#include <fall_n/util/DomainError.hh>
 
 namespace fall_n::petsc::detail {
 
@@ -205,6 +204,3 @@ template <class Body>
                 fall_n_petsc_ierr_, __FILE__, __LINE__, #expr);          \
         }                                                                \
     } while (0)
-
-
-#endif // FALL_N_PETSC_CHECK_HH

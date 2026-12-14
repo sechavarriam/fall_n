@@ -1,5 +1,4 @@
-#ifndef FALL_N_PETSC_ELEMENT_MATRIX_HH
-#define FALL_N_PETSC_ELEMENT_MATRIX_HH
+#pragma once
 
 // Adding element matrices to PETSc matrices.
 //
@@ -33,5 +32,3 @@ template <typename Derived>
 }
 
 }  // namespace fall_n::petsc
-
-#endif // FALL_N_PETSC_ELEMENT_MATRIX_HH

@@ -1,7 +1,6 @@
-#ifndef FALL_N_ALGORITHMS_OPTIMIZATION_CMA_ES_OPTIMIZER_HH
-#define FALL_N_ALGORITHMS_OPTIMIZATION_CMA_ES_OPTIMIZER_HH
+#pragma once
 // =============================================================================
-//  CmaEsOptimizer.hh  --  src/algorithms/optimization
+//  cma_es.hh  --  include/fall_n/optim
 //
 //  CMA-ES (Hansen & Ostermeier) sobre una caja [lo_i, hi_i], SIN dependencias
 //  externas: solo la biblioteca estandar y los conceptos de este mismo nivel
@@ -54,7 +53,7 @@
 //  se dice en el informe en vez de esconderse.
 // =============================================================================
 
-#include "src/algorithms/optimization/Concepts.hh"
+#include <fall_n/optim/SearchSpace.hh>
 
 #include <algorithm>
 #include <cmath>
@@ -456,5 +455,3 @@ template <SearchSpace Space, Objective Objective,
 }
 
 }  // namespace fall_n::optim
-
-#endif  // FALL_N_ALGORITHMS_OPTIMIZATION_CMA_ES_OPTIMIZER_HH

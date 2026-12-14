@@ -1,7 +1,6 @@
-#ifndef FALL_N_ALGORITHMS_CULTURAL_POPULATION_SPACE_HH
-#define FALL_N_ALGORITHMS_CULTURAL_POPULATION_SPACE_HH
+#pragma once
 // =============================================================================
-//  PopulationSpace.hh  --  src/algorithms/cultural
+//  PopulationModel.hh  --  include/fall_n/optim
 //
 //  Population-space models. The Cultural Algorithm is a META-heuristic
 //  (Reynolds): the population space can host any evolutionary substrate --
@@ -26,7 +25,7 @@
 //                                    framework.
 // =============================================================================
 
-#include "src/algorithms/cultural/Individual.hh"
+#include <fall_n/optim/Individual.hh>
 
 #include <cstddef>
 #include <random>
@@ -147,5 +146,3 @@ struct RandomSearch {
 };
 
 }  // namespace fall_n::optim
-
-#endif  // FALL_N_ALGORITHMS_CULTURAL_POPULATION_SPACE_HH

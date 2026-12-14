@@ -1,7 +1,6 @@
-#ifndef FALL_N_ALGORITHMS_CULTURAL_INDIVIDUAL_HH
-#define FALL_N_ALGORITHMS_CULTURAL_INDIVIDUAL_HH
+#pragma once
 // =============================================================================
-//  Individual.hh  --  src/algorithms/cultural
+//  Individual.hh  --  include/fall_n/optim
 //
 //  A candidate solution: its behavioural TRAITS (a real vector in the search
 //  space) plus the (maximised) fitness. "Traits" is Reynolds' cultural-
@@ -21,5 +20,3 @@ struct Individual {
 };
 
 }  // namespace fall_n::optim
-
-#endif  // FALL_N_ALGORITHMS_CULTURAL_INDIVIDUAL_HH

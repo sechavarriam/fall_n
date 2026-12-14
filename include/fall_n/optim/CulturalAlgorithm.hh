@@ -1,7 +1,6 @@
-#ifndef FALL_N_ALGORITHMS_CULTURAL_CULTURAL_ALGORITHM_HH
-#define FALL_N_ALGORITHMS_CULTURAL_CULTURAL_ALGORITHM_HH
+#pragma once
 // =============================================================================
-//  CulturalAlgorithm.hh  --  src/algorithms/cultural
+//  CulturalAlgorithm.hh  --  include/fall_n/optim
 //
 //  Reynolds' Cultural Algorithm over a bounded real search space. A population
 //  evolves under variation biased by a belief space that is itself updated from
@@ -30,10 +29,10 @@
 //  caller supplies.
 // =============================================================================
 
-#include "src/algorithms/optimization/Concepts.hh"
-#include "src/algorithms/cultural/BeliefSpace.hh"
-#include "src/algorithms/cultural/Individual.hh"
-#include "src/algorithms/cultural/PopulationSpace.hh"
+#include <fall_n/optim/SearchSpace.hh>
+#include <fall_n/optim/BeliefSpace.hh>
+#include <fall_n/optim/Individual.hh>
+#include <fall_n/optim/PopulationModel.hh>
 
 #include <algorithm>
 #include <cstddef>
@@ -175,5 +174,3 @@ public:
 };
 
 }  // namespace fall_n::optim
-
-#endif  // FALL_N_ALGORITHMS_CULTURAL_CULTURAL_ALGORITHM_HH

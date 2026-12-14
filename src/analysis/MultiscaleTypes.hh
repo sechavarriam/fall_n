@@ -10,7 +10,7 @@
 #include <Eigen/Dense>
 #include <Eigen/Eigenvalues>
 
-#include "../utils/Label.hh"
+#include <fall_n/util/Label.hh>
 
 namespace fall_n {
 

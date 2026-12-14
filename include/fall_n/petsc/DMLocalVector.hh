@@ -1,5 +1,4 @@
-#ifndef FALL_N_PETSC_DM_LOCAL_VECTOR_HH
-#define FALL_N_PETSC_DM_LOCAL_VECTOR_HH
+#pragma once
 
 // ═══════════════════════════════════════════════════════════════════════
 //  DMLocalVector — a local work vector borrowed from a DM for one scope.
@@ -13,7 +12,7 @@
 
 #include <petscdm.h>
 
-#include "check.hh"
+#include <fall_n/petsc/check.hh>
 
 namespace fall_n::petsc {
 
@@ -38,5 +37,3 @@ public:
 };
 
 }  // namespace fall_n::petsc
-
-#endif // FALL_N_PETSC_DM_LOCAL_VECTOR_HH

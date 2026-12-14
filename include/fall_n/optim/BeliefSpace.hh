@@ -1,13 +1,12 @@
-#ifndef FALL_N_ALGORITHMS_CULTURAL_BELIEF_SPACE_HH
-#define FALL_N_ALGORITHMS_CULTURAL_BELIEF_SPACE_HH
+#pragma once
 // =============================================================================
-//  BeliefSpace.hh  --  src/algorithms/cultural
+//  BeliefSpace.hh  --  include/fall_n/optim
 //
 //  The belief space aggregates a compile-time pack of knowledge sources and the
 //  acceptance policy that selects which individuals feed them.
 // =============================================================================
 
-#include "src/algorithms/cultural/Individual.hh"
+#include <fall_n/optim/Individual.hh>
 
 #include <cstddef>
 #include <span>
@@ -54,5 +53,3 @@ public:
 };
 
 }  // namespace fall_n::optim
-
-#endif  // FALL_N_ALGORITHMS_CULTURAL_BELIEF_SPACE_HH

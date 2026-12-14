@@ -1,5 +1,4 @@
-#ifndef FALL_N_PETSC_OWNED_HANDLE_HH
-#define FALL_N_PETSC_OWNED_HANDLE_HH
+#pragma once
 
 // ═══════════════════════════════════════════════════════════════════════
 //  OwnedHandle<T, Destroy> — generic move-only RAII owner of a PETSc handle
@@ -80,4 +79,53 @@ public:
 
 }  // namespace fall_n::petsc
 
-#endif // FALL_N_PETSC_OWNED_HANDLE_HH
+// RAII wrapper for PETSc KSP (linear solver). See OwnedHandle.hh for the
+// ownership contract.
+
+namespace fall_n::petsc {
+
+using OwnedKSP = OwnedHandle<KSP, KSPDestroy>;
+
+}  // namespace fall_n::petsc
+
+// RAII wrapper for PETSc Mat. See OwnedHandle.hh for the ownership contract.
+
+namespace fall_n::petsc {
+
+using OwnedMat = OwnedHandle<Mat, MatDestroy>;
+
+}  // namespace fall_n::petsc
+
+// RAII wrapper for PETSc SNES (nonlinear solver). See OwnedHandle.hh for the
+// ownership contract.
+
+namespace fall_n::petsc {
+
+using OwnedSNES = OwnedHandle<SNES, SNESDestroy>;
+
+}  // namespace fall_n::petsc
+
+// RAII wrapper for PetscSection. See OwnedHandle.hh for the ownership contract.
+
+namespace fall_n::petsc {
+
+using OwnedSection = OwnedHandle<PetscSection, PetscSectionDestroy>;
+
+}  // namespace fall_n::petsc
+
+// RAII wrapper for PETSc TS (time-stepping). See OwnedHandle.hh for the
+// ownership contract.
+
+namespace fall_n::petsc {
+
+using OwnedTS = OwnedHandle<TS, TSDestroy>;
+
+}  // namespace fall_n::petsc
+
+// RAII wrapper for PETSc Vec. See OwnedHandle.hh for the ownership contract.
+
+namespace fall_n::petsc {
+
+using OwnedVec = OwnedHandle<Vec, VecDestroy>;
+
+}  // namespace fall_n::petsc

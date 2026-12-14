@@ -28,7 +28,7 @@
 #include <string_view>
 
 #include "Tensor2.hh"
-#include "../utils/Label.hh"
+#include <fall_n/util/Label.hh>
 
 namespace continuum {
 

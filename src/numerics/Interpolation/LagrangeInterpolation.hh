@@ -15,7 +15,7 @@
 #include <tuple>
 #include <utility>
 
-#include "../../utils/index.hh"
+#include <fall_n/util/index.hh>
 
 
 namespace interpolation{

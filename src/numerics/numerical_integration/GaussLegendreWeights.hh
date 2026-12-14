@@ -4,7 +4,7 @@
 #include<array>
 #include<concepts>
 
-#include "../../utils/index.hh"
+#include <fall_n/util/index.hh>
 
 namespace GaussLegendre{
 

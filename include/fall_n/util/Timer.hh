@@ -1,5 +1,4 @@
-#ifndef FN_BENCHMARK_HH
-#define FN_BENCHMARK_HH
+#pragma once
 
 // =============================================================================
 //  Benchmark.hh — Lightweight timing infrastructure for fall_n
@@ -461,5 +460,3 @@ public:
 
 
 }  // namespace fall_n::util
-
-#endif // FN_BENCHMARK_HH

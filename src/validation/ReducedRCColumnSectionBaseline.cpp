@@ -1,7 +1,7 @@
 #include "src/validation/ReducedRCColumnSectionBaseline.hh"
 
 #include "src/materials/beam/BeamGeneralizedStrain.hh"
-#include "src/utils/Benchmark.hh"
+#include <fall_n/util/Timer.hh>
 
 #include <cmath>
 #include <filesystem>

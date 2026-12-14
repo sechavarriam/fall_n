@@ -12,8 +12,8 @@
 #include <Eigen/Core>
 #include <petscmat.h>
 
-#include "src/petsc/ElementMatrix.hh"
-#include "src/petsc/check.hh"
+#include <fall_n/petsc/element_matrix.hh>
+#include <fall_n/petsc/check.hh>
 
 namespace {
 

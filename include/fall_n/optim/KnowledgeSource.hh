@@ -1,7 +1,6 @@
-#ifndef FALL_N_ALGORITHMS_CULTURAL_KNOWLEDGE_SOURCES_HH
-#define FALL_N_ALGORITHMS_CULTURAL_KNOWLEDGE_SOURCES_HH
+#pragma once
 // =============================================================================
-//  KnowledgeSources.hh  --  src/algorithms/cultural
+//  KnowledgeSource.hh  --  include/fall_n/optim
 //
 //  Belief-space knowledge sources. Each source distils the accepted elite into
 //  a bias and injects it back into a candidate's traits. Sources are
@@ -26,7 +25,7 @@
 //                            (region-level exploitation).
 // =============================================================================
 
-#include "src/algorithms/cultural/Individual.hh"
+#include <fall_n/optim/Individual.hh>
 
 #include <algorithm>
 #include <concepts>
@@ -259,5 +258,3 @@ public:
 };
 
 }  // namespace fall_n::optim
-
-#endif  // FALL_N_ALGORITHMS_CULTURAL_KNOWLEDGE_SOURCES_HH

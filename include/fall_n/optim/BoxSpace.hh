@@ -1,12 +1,11 @@
-#ifndef FALL_N_ALGORITHMS_OPTIMIZATION_BOUNDED_SEARCH_SPACE_HH
-#define FALL_N_ALGORITHMS_OPTIMIZATION_BOUNDED_SEARCH_SPACE_HH
+#pragma once
 // =============================================================================
-//  BoundedSearchSpace.hh  --  src/algorithms/optimization
+//  BoxSpace.hh  --  include/fall_n/optim
 //
 //  Axis-aligned box search space [lo_i, hi_i]^d. Models the SearchSpace concept.
 // =============================================================================
 
-#include "src/algorithms/optimization/Concepts.hh"
+#include <fall_n/optim/SearchSpace.hh>
 
 #include <algorithm>
 #include <cassert>
@@ -59,5 +58,3 @@ static_assert(SearchSpace<BoxSpace>,
               "BoundedSearchSpace must satisfy the SearchSpace concept");
 
 }  // namespace fall_n::optim
-
-#endif  // FALL_N_ALGORITHMS_OPTIMIZATION_BOUNDED_SEARCH_SPACE_HH

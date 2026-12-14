@@ -2,7 +2,7 @@
 #define FALL_N_RC_SECTION_LAYOUT_HH
 
 #include "../utils/SectionProperties.hh"
-#include "../utils/Label.hh"
+#include <fall_n/util/Label.hh>
 
 #include <array>
 #include <cstddef>

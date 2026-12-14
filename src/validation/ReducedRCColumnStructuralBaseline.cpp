@@ -11,7 +11,7 @@
 #include "src/post-processing/VTK/PVDWriter.hh"
 #include "src/post-processing/VTK/StructuralVTMExporter.hh"
 #include "src/reconstruction/SectionProfile.hh"
-#include "src/utils/Benchmark.hh"
+#include <fall_n/util/Timer.hh>
 
 #include <algorithm>
 #include <cmath>

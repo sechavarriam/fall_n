@@ -11,10 +11,10 @@
 #include "src/analysis/RegularizedNewtonContinuation.hh"
 #include "src/analysis/TaoEnergyContinuation.hh"
 #include "src/analysis/PenaltyCoupling.hh"
-#include "src/algorithms/cultural/CulturalAlgorithm.hh"
-#include "src/algorithms/cultural/KnowledgeSources.hh"
-#include "src/algorithms/optimization/BoundedSearchSpace.hh"
-#include "src/algorithms/optimization/CmaEsOptimizer.hh"
+#include <fall_n/optim/CulturalAlgorithm.hh>
+#include <fall_n/optim/KnowledgeSource.hh>
+#include <fall_n/optim/BoxSpace.hh>
+#include <fall_n/optim/cma_es.hh>
 #include "src/domain/Domain.hh"
 #include "src/elements/ContinuumElement.hh"
 #include "src/elements/ElementPolicy.hh"
@@ -26,7 +26,7 @@
 #include "src/post-processing/VTK/PVDWriter.hh"
 #include "src/post-processing/VTK/VTKModelExporter.hh"
 #include "src/post-processing/StateQuery.hh"
-#include "src/utils/Benchmark.hh"
+#include <fall_n/util/Timer.hh>
 #include "src/validation/KoBathe3DEnvironmentOptions.hh"
 
 #include <Eigen/Dense>

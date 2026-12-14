@@ -44,7 +44,7 @@
 
 #include "BorderedMixedControlNewton.hh"
 #include "../petsc/PetscRaii.hh"
-#include "../utils/DomainError.hh"
+#include <fall_n/util/DomainError.hh>
 
 namespace fall_n {
 

@@ -11,7 +11,7 @@
 #include "../../ConstitutiveState.hh"
 #include "../../ConstitutiveRelation.hh"
 
-#include "../../../utils/index.hh"
+#include <fall_n/util/index.hh>
 
 
 // =============================================================================

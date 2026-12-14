@@ -73,7 +73,7 @@ transient run opens as a single animated dataset in ParaView.
 ## Output labels and schema
 
 Every enum whose value reaches a file has one label table
-(`src/utils/Label.hh`): `to_string` and `util::from_string` read the same
+(`include/fall_n/util/Label.hh`): `to_string` and `util::from_string` read the same
 table, labels are snake_case, and a value outside the table prints as
 `unknown`. Integer code arrays in VTK files (`station_role`, `section_role`,
 `structural_family`, `crack_state`, `crack_source`) store the row of the table

@@ -95,7 +95,7 @@
 #include "VTKLabelArrays.hh"
 #include "VTKTensorFieldDerivatives.hh"
 #include "src/reconstruction/LocalVTKOutputProfile.hh"
-#include "../../utils/Label.hh"
+#include <fall_n/util/Label.hh>
 
 namespace fall_n::vtk {
 

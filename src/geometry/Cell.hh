@@ -16,7 +16,7 @@
 #include "Topology.hh"
 
 
-#include "../utils/index.hh"
+#include <fall_n/util/index.hh>
 #include "../numerics/Interpolation/LagrangeInterpolation.hh"
 
 namespace geometry::cell {

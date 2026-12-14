@@ -45,8 +45,8 @@
 #include <petscvec.h>
 
 #include "../model/Model.hh"
-#include "../petsc/DMLocalVector.hh"
-#include "../utils/DomainError.hh"
+#include <fall_n/petsc/DMLocalVector.hh>
+#include <fall_n/util/DomainError.hh>
 #include "AnalysisRouteAudit.hh"
 #include "IncrementalControl.hh"
 

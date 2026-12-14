@@ -45,8 +45,8 @@
 #include <Eigen/Dense>
 #include <petsc.h>
 
-#include "../petsc/ElementMatrix.hh"
-#include "../petsc/check.hh"
+#include <fall_n/petsc/element_matrix.hh>
+#include <fall_n/petsc/check.hh>
 #include "element_geometry/ElementGeometry.hh"
 #include "section/MaterialSection.hh"
 #include "section/NodeSection.hh"

@@ -84,13 +84,13 @@
 
 #include <petscts.h>
 
-#include "../petsc/ElementMatrix.hh"
+#include <fall_n/petsc/element_matrix.hh>
 #include "../model/Model.hh"
 #include "../model/BoundaryCondition.hh"
 #include "../petsc/PetscRaii.hh"
-#include "../petsc/check.hh"
-#include "../utils/Benchmark.hh"
-#include "../utils/parallel_for.hh"
+#include <fall_n/petsc/check.hh>
+#include <fall_n/util/Timer.hh>
+#include <fall_n/util/parallel_for.hh>
 #include "AnalysisRouteAudit.hh"
 #include "Damping.hh"
 #include "AnalysisObserver.hh"

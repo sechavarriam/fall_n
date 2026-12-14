@@ -18,7 +18,7 @@
 #include "../analysis/PenaltyCoupling.hh"
 #include "../analysis/MultiscaleTypes.hh"
 #include "../numerics/SparseSchurComplement.hh"
-#include "../petsc/check.hh"
+#include <fall_n/petsc/check.hh>
 #include "LocalBoundaryConditionApplicator.hh"
 #include "PersistentLocalStateOps.hh"
 #include "SectionOperatorValidationNorm.hh"

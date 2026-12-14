@@ -1,5 +1,4 @@
-#ifndef FALL_N_UTILS_PARALLEL_FOR_HH
-#define FALL_N_UTILS_PARALLEL_FOR_HH
+#pragma once
 
 // parallel_for: an OpenMP loop with a static schedule that lets exceptions out.
 //
@@ -38,5 +37,3 @@ void parallel_for(std::size_t n, Body&& body) {
 }
 
 }  // namespace fall_n::util
-
-#endif // FALL_N_UTILS_PARALLEL_FOR_HH

@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_PETSC_KSPCOMPATIBILITY_HH
-#define FALL_N_SRC_PETSC_KSPCOMPATIBILITY_HH
+#pragma once
 
 #include <petscksp.h>
 #include <petscversion.h>
@@ -21,5 +20,3 @@ inline PetscErrorCode ignore_dm(KSP ksp)
 }
 
 }  // namespace fall_n::petsc
-
-#endif // FALL_N_SRC_PETSC_KSPCOMPATIBILITY_HH

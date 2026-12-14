@@ -1,5 +1,4 @@
-#ifndef FALL_N_INDEXING_UTILITIES
-#define FALL_N_INDEXING_UTILITIES
+#pragma once
 
 // =============================================================================
 //  index.hh — flat ↔ multi-index converters for tensor-product layouts
@@ -83,18 +82,3 @@ unflatten(const std::size_t index) {
 
 
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-#endif//FALL_N_INDEXING_UTILITIES

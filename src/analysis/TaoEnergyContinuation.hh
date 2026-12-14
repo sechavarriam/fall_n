@@ -27,10 +27,10 @@
 #include <utility>
 
 #include "src/analysis/RegularizedNewtonContinuation.hh"  // ContinuationBackend, StepResult
-#include "src/petsc/OwnedHandle.hh"
+#include <fall_n/petsc/OwnedHandle.hh>
 #include "src/petsc/PetscRaii.hh"
-#include "src/petsc/check.hh"
-#include "src/utils/DomainError.hh"
+#include <fall_n/petsc/check.hh>
+#include <fall_n/util/DomainError.hh>
 
 namespace fall_n {
 

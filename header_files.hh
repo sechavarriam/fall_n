@@ -217,7 +217,7 @@
 // Utils Module
 // =================================================================================
 
-#include "src/utils/Benchmark.hh"
+#include <fall_n/util/Timer.hh>
 #include "src/utils/CyclicProtocol.hh"
 
 // =================================================================================

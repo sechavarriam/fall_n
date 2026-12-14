@@ -5,9 +5,9 @@
 #include <petscksp.h>
 
 #include "../model/Model.hh"
-#include "../petsc/KspCompatibility.hh"
+#include <fall_n/petsc/ksp.hh>
 #include "../petsc/PetscRaii.hh"
-#include "../utils/Benchmark.hh"
+#include <fall_n/util/Timer.hh>
 #include "AnalysisRouteAudit.hh"
 #include "NonlinearSolvePolicy.hh"
 

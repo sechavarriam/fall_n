@@ -4,7 +4,7 @@
 #include "src/elements/TrussElement.hh"
 #include "src/materials/FiberSectionFactory.hh"
 #include "src/numerics/numerical_integration/GaussLegendreCellIntegrator.hh"
-#include "src/utils/Benchmark.hh"
+#include <fall_n/util/Timer.hh>
 #include "src/validation/CyclicMaterialDriver.hh"
 
 #include <algorithm>

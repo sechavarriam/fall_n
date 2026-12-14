@@ -1,9 +1,9 @@
 // Tests for the Cultural Algorithm: concept conformance, convergence on standard
 // benchmarks, box respect and bit-for-bit determinism under a fixed seed.
 
-#include "src/algorithms/optimization/BoundedSearchSpace.hh"
-#include "src/algorithms/cultural/CulturalAlgorithm.hh"
-#include "src/algorithms/cultural/KnowledgeSources.hh"
+#include <fall_n/optim/BoxSpace.hh>
+#include <fall_n/optim/CulturalAlgorithm.hh>
+#include <fall_n/optim/KnowledgeSource.hh>
 
 #include "doctest.h"
 

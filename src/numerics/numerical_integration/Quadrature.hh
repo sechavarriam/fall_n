@@ -23,7 +23,7 @@
 #include "GaussLegendreNodes.hh"
 #include "GaussLegendreWeights.hh"
 
-#include "../../utils/index.hh"
+#include <fall_n/util/index.hh>
 
 
 template<std::size_t nPoints> 

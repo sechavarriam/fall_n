@@ -26,7 +26,7 @@
 #include <vtkSmartPointer.h>
 #include <vtkStringArray.h>
 
-#include "../../utils/Label.hh"
+#include <fall_n/util/Label.hh>
 
 namespace fall_n::vtk {
 
