@@ -61,8 +61,6 @@ public:
     static inline constexpr std::size_t order           = Order;
     static inline constexpr std::size_t num_nodes       = geometry::simplex::simplex_num_nodes(TopDim, Order);
 
-    static inline constexpr ReferenceCell reference_element_{};
-
     using PointArray    = std::array<const geometry::Point<dim>*, num_nodes>;
     using CoordPtrArray = std::array<const double*, num_nodes>;
     using NodeArray     = std::array<Node<dim>*, num_nodes>;
@@ -111,11 +109,11 @@ public:
     // ─── Shape functions ────────────────────────────────────────────────
 
     constexpr inline double H(std::size_t i, const NaturalArray& X) const noexcept {
-        return reference_element_.basis.shape_function(local_index_[i])(X);
+        return ReferenceCell::basis.shape_function(local_index_[i])(X);
     }
 
     constexpr inline double dH_dx(std::size_t i, std::size_t j, const NaturalArray& X) const noexcept {
-        return reference_element_.basis.shape_function_derivative(local_index_[i], j)(X);
+        return ReferenceCell::basis.shape_function_derivative(local_index_[i], j)(X);
     }
 
     // ─── Coordinate utilities ───────────────────────────────────────────
@@ -136,7 +134,7 @@ public:
         SpatialArray X{};
         auto F = coord_array();
         for (std::size_t i = 0; i < dim; ++i) {
-            X[i] = reference_element_.basis.interpolate(F[i], xi);
+            X[i] = ReferenceCell::basis.interpolate(F[i], xi);
         }
         return X;
     }

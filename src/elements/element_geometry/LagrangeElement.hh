@@ -43,7 +43,6 @@ public:
   static inline constexpr std::size_t topological_dim = sizeof...(N);
 
   static inline constexpr std::size_t   num_nodes = (... * N);
-  static inline constexpr ReferenceCell reference_element_{};
 
   using PointArray    = std::array<const geometry::Point<dim>*, num_nodes>;
   using CoordPtrArray = std::array<const double*, num_nodes>;
@@ -91,11 +90,11 @@ public:
 
   constexpr inline double H(std::size_t i, const NaturalArray &X)
   const noexcept { 
-    return reference_element_.basis.shape_function(local_index_[i])(X);
+    return ReferenceCell::basis.shape_function(local_index_[i])(X);
   };
   
   constexpr inline double dH_dx(std::size_t i, std::size_t j, const NaturalArray &X) const noexcept{
-    return reference_element_.basis.shape_derivative(local_index_[i], j)(X);
+    return ReferenceCell::basis.shape_derivative(local_index_[i], j)(X);
   };
 
   constexpr inline auto coord_array() const noexcept{
@@ -119,7 +118,7 @@ public:
     auto F = coord_array();
 
     for (i = 0; i < dim; ++i)
-      X[i] = reference_element_.basis.interpolate(F[i], x);
+      X[i] = ReferenceCell::basis.interpolate(F[i], x);
     return X;
   };
 
