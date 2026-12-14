@@ -570,6 +570,34 @@ TEST_CASE("Tensor4 contraction") {
     CHECK(approx(sigma(1,2), 0.0));
 }
 
+TEST_CASE("Tensor4 contraction with shear") {
+    // Simple shear ε₁₂ = ε₂₁ = γ/2 with γ = 0.002: σ₁₂ = 2μ ε₁₂ = μγ, no normal stress
+    const double E = 200.0e3;
+    const double nu = 0.3;
+    const double mu = E / (2 * (1 + nu));
+    const auto C = fall_n::math::Tensor4<3>::isotropic(E, nu);
+
+    fall_n::math::SymmetricTensor2<3> eps;
+    eps[0, 1] = 0.001;
+    const auto sigma = C.contract(eps);
+    CHECK(approx(sigma(0, 1), 2.0 * mu * 0.001));
+    CHECK(approx(sigma(1, 0), 2.0 * mu * 0.001));
+    CHECK(approx(sigma(0, 0), 0.0));
+    CHECK(approx(sigma(1, 2), 0.0));
+
+    // the same strain through the engineering Voigt product
+    const auto direct = (C.matrix() * eps.voigt_engineering()).eval();
+    const auto k = fall_n::math::SymmetricTensor2<3>::voigt_index(0, 1);
+    CHECK(approx(sigma.voigt()[k], direct[k]));
+
+    // the symmetric identity maps a tensor with shear onto itself
+    fall_n::math::SymmetricTensor2<3> T(1.0, 2.0, 3.0, 0.5, 0.3, 0.1);
+    const auto IsymT = fall_n::math::Tensor4<3>::symmetric_identity().contract(T);
+    CHECK(IsymT.is_close(T, 1e-14));
+    const auto devT = fall_n::math::Tensor4<3>::deviatoric_projector().contract(T);
+    CHECK(devT.is_close(T.deviatoric(), 1e-14));
+}
+
 TEST_CASE("Tensor4 identity tensors") {
     auto Isym = fall_n::math::Tensor4<3>::symmetric_identity();
     auto Ivol = fall_n::math::Tensor4<3>::volumetric_projector();

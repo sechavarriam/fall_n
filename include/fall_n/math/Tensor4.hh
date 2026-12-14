@@ -169,14 +169,13 @@ public:
 
     // ── Contraction with SymmetricTensor2 ────────────────────────────────────
     //
-    // σ = ℂ : ε   in Voigt:   σ_Voigt = C_Voigt · ε_Voigt
-    //
-    // IMPORTANT: This assumes BOTH σ and ε are in tenor Voigt form
-    // (no factor of 2 on shear). If the input is in engineering Voigt
-    // (with factor 2 on shear), the caller must convert first.
+    // σ = ℂ : ε, that is σ_ij = Σ_kl ℂ_ijkl ε_kl. The matrix stores ℂ_ijkl once per Voigt
+    // pair, so a shear pair (k, l) and its transpose (l, k) both enter through the
+    // engineering shear 2 ε_kl: σ_Voigt = C_Voigt · ε.voigt_engineering(). The result
+    // holds tensor components.
 
     constexpr SymmetricTensor2<dim> contract(const SymmetricTensor2<dim>& e) const noexcept {
-        return SymmetricTensor2<dim>{(data_ * e.voigt()).eval()};
+        return SymmetricTensor2<dim>{(data_ * e.voigt_engineering()).eval()};
     }
 
     // ── Algebraic operations ─────────────────────────────────────────────────
