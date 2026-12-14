@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <optional>
 #include <utility>
 #include <vector>
 
@@ -60,8 +59,7 @@ struct MITC4Fixture {
     Material<MindlinReissnerShell3D> material{relation, ElasticUpdate{}};
 
     MITC4Fixture()
-        : element{std::optional<std::array<Node<3>*, 4>>{
-              std::array<Node<3>*, 4>{&n0, &n1, &n2, &n3}}}
+        : element{std::array<Node<3>*, 4>{&n0, &n1, &n2, &n3}}
         , geom{element, integrator}
     {
         geom.set_sieve_id(0);
@@ -97,8 +95,7 @@ struct MITC9Fixture {
     Material<MindlinReissnerShell3D> material{relation, ElasticUpdate{}};
 
     MITC9Fixture()
-        : element{std::optional<std::array<Node<3>*, 9>>{
-              std::array<Node<3>*, 9>{&n0, &n1, &n2, &n3, &n4, &n5, &n6, &n7, &n8}}}
+        : element{std::array<Node<3>*, 9>{&n0, &n1, &n2, &n3, &n4, &n5, &n6, &n7, &n8}}
         , geom{element, integrator}
     {
         geom.set_sieve_id(0);
@@ -142,12 +139,11 @@ struct MITC16Fixture {
     Material<MindlinReissnerShell3D> material{relation, ElasticUpdate{}};
 
     MITC16Fixture()
-        : element{std::optional<std::array<Node<3>*, 16>>{
-              std::array<Node<3>*, 16>{
+        : element{std::array<Node<3>*, 16>{
                   &nodes[0],  &nodes[1],  &nodes[2],  &nodes[3],
                   &nodes[4],  &nodes[5],  &nodes[6],  &nodes[7],
                   &nodes[8],  &nodes[9],  &nodes[10], &nodes[11],
-                  &nodes[12], &nodes[13], &nodes[14], &nodes[15]}}}
+                  &nodes[12], &nodes[13], &nodes[14], &nodes[15]}}
         , geom{element, integrator}
     {
         geom.set_sieve_id(0);
@@ -464,7 +460,7 @@ struct DistortedTiltedShellFixture {
     Material<MindlinReissnerShell3D> material{relation, ElasticUpdate{}};
 
     DistortedTiltedShellFixture()
-        : element{std::optional<std::array<Node<3>*, n>>{node_pointers()}}
+        : element{node_pointers()}
         , geom{element, integrator}
     {
         geom.set_sieve_id(0);

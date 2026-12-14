@@ -45,7 +45,7 @@ struct BeamN2Fixture {
                   double x1, double y1, double z1)
         : n0{0, x0, y0, z0}
         , n1{1, x1, y1, z1}
-        , element{std::optional<std::array<Node<3>*, 2>>{std::array<Node<3>*, 2>{&n0, &n1}}}
+        , element{std::array<Node<3>*, 2>{&n0, &n1}}
         , geom{element, integrator}
     {
         geom.set_sieve_id(0);
@@ -70,7 +70,7 @@ struct RefBeam3DFixture {
                      double x1, double y1, double z1)
         : n0{0, x0, y0, z0}
         , n1{1, x1, y1, z1}
-        , element{std::optional<std::array<Node<3>*, 2>>{std::array<Node<3>*, 2>{&n0, &n1}}}
+        , element{std::array<Node<3>*, 2>{&n0, &n1}}
         , geom{element, integrator}
     {
         geom.set_sieve_id(0);
@@ -96,7 +96,7 @@ struct BeamN3Fixture {
         : n0{0, 0.0, 0.0, 0.0}
         , n1{1, L/2.0, 0.0, 0.0}
         , n2{2, L, 0.0, 0.0}
-        , element{std::optional<std::array<Node<3>*, 3>>{std::array<Node<3>*, 3>{&n0, &n1, &n2}}}
+        , element{std::array<Node<3>*, 3>{&n0, &n1, &n2}}
         , geom{element, integrator}
     {
         geom.set_sieve_id(0);
@@ -109,7 +109,7 @@ struct BeamN3Fixture {
         : n0{0, x0, y0, z0}
         , n1{1, x1, y1, z1}
         , n2{2, x2, y2, z2}
-        , element{std::optional<std::array<Node<3>*, 3>>{std::array<Node<3>*, 3>{&n0, &n1, &n2}}}
+        , element{std::array<Node<3>*, 3>{&n0, &n1, &n2}}
         , geom{element, integrator}
     {
         geom.set_sieve_id(0);
@@ -136,7 +136,7 @@ struct BeamN4Fixture {
         , n1{1, L / 3.0, 0.0, 0.0}
         , n2{2, 2.0 * L / 3.0, 0.0, 0.0}
         , n3{3, L, 0.0, 0.0}
-        , element{std::optional<std::array<Node<3>*, 4>>{std::array<Node<3>*, 4>{&n0, &n1, &n2, &n3}}}
+        , element{std::array<Node<3>*, 4>{&n0, &n1, &n2, &n3}}
         , geom{element, integrator}
     {
         geom.set_sieve_id(0);
@@ -436,9 +436,7 @@ TEST_CASE("N=2 element rejects a quadrature with the wrong point count") {
     Node<3> n0{0, 0.0, 0.0, 0.0};
     Node<3> n1{1, 5.0, 0.0, 0.0};
     LagrangeElement3D<2> element{
-        std::optional<std::array<Node<3>*, 2>>{
-            std::array<Node<3>*, 2>{&n0, &n1}
-        }
+        std::array<Node<3>*, 2>{&n0, &n1}
     };
     fall_n::gauss::Legendre<2> integrator;
     ElementGeometry<3> geom{element, integrator};

@@ -5,8 +5,6 @@
 #include <array>
 #include <concepts>
 #include <cstddef>
-#include <iostream>
-#include <optional>
 #include <ranges>
 #include <span>
 #include <type_traits>
@@ -15,27 +13,10 @@
 
 #include "../../geometry/SerendipityCell.hh"
 
-template <typename T>
-concept private_Serendipity_check_ = requires(T t) {
-    requires std::same_as<decltype(t._is_SerendipityElement()), bool>;
-};
-
-template <typename T>
-struct SerendipityConceptTester {
-    static inline constexpr bool _is_in_Serendipity_Family = private_Serendipity_check_<T>;
-};
-
-template <typename T>
-concept is_SerendipityElement = SerendipityConceptTester<T>::_is_in_Serendipity_Family;
-
 template <std::size_t Dim, std::size_t TopDim, std::size_t Order>
     requires (topology::EmbeddableInSpace<TopDim> && TopDim <= Dim &&
               (Order == 1 || Order == 2))
 class SerendipityElement {
-    template <typename T> friend struct SerendipityConceptTester;
-
-    static inline constexpr bool _is_SerendipityElement() { return true; }
-
     using SpatialArray = std::array<double, Dim>;
     using NaturalArray = std::array<double, TopDim>;
 
@@ -52,8 +33,6 @@ public:
     using PointArray    = std::array<const geometry::Point<dim>*, num_nodes>;
     using CoordPtrArray = std::array<const double*, num_nodes>;
     using NodeArray     = std::array<Node<dim>*, num_nodes>;
-    using pPointArray   = std::optional<PointArray>;
-    using pNodeArray    = std::optional<NodeArray>;
 
     std::size_t tag_{0};
     // Geometry-only binding used by interpolation and Jacobian evaluation.
@@ -144,19 +123,10 @@ public:
 
     constexpr SerendipityElement() = default;
 
-    constexpr SerendipityElement(pPointArray points) {
-        if (points.has_value()) {
-            for (std::size_t i = 0; i < num_nodes; ++i) {
-                bind_point(i, points.value()[i]);
-            }
-        }
-    }
-
-    constexpr SerendipityElement(pNodeArray nodes) {
-        if (nodes.has_value()) {
-            for (std::size_t i = 0; i < num_nodes; ++i) {
-                bind_node(i, nodes.value()[i]);
-            }
+    // Binds every node: coordinates for the geometry and pointers for the analysis layer.
+    constexpr explicit SerendipityElement(const NodeArray& nodes) {
+        for (std::size_t i = 0; i < num_nodes; ++i) {
+            bind_node(i, nodes[i]);
         }
     }
 
@@ -181,19 +151,17 @@ public:
     constexpr SerendipityElement& operator=(const SerendipityElement&) = default;
     constexpr SerendipityElement& operator=(SerendipityElement&&) = default;
     constexpr ~SerendipityElement() = default;
-
-    void print_info() const noexcept {
-        std::cout << "SerendipityElement Tag : " << tag_ << '\n';
-        std::cout << "Dim/TopDim/Order       : "
-                  << dim << "/" << topological_dim << "/" << order << '\n';
-        std::cout << "Number of Nodes        : " << num_nodes << '\n';
-        std::cout << "Nodes ID               : ";
-        for (std::size_t i = 0; i < num_nodes; ++i) {
-            std::cout << nodes_[i] << ' ';
-        }
-        std::cout << std::endl;
-    }
 };
+
+// Family trait: true only for specializations of SerendipityElement.
+template <typename T>
+inline constexpr bool is_serendipity_element = false;
+
+template <std::size_t Dim, std::size_t TopDim, std::size_t Order>
+inline constexpr bool is_serendipity_element<SerendipityElement<Dim, TopDim, Order>> = true;
+
+template <typename T>
+concept is_SerendipityElement = is_serendipity_element<std::remove_cvref_t<T>>;
 
 template <std::size_t Order>
 using SerendipityElement1D = SerendipityElement<1, 1, Order>;

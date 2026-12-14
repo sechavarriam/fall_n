@@ -61,7 +61,7 @@ struct BeamFixtureN3 {
         : n0{0, 0.0, 0.0, 0.0}
         , n1{1, L/2.0, 0.0, 0.0}
         , n2{2, L, 0.0, 0.0}
-        , element{std::optional<std::array<Node<3>*, 3>>{std::array<Node<3>*, 3>{&n0, &n1, &n2}}}
+        , element{std::array<Node<3>*, 3>{&n0, &n1, &n2}}
         , geom{element, integrator}
     {
         geom.set_sieve_id(0);
@@ -85,7 +85,7 @@ struct BeamFixtureN4 {
         , n1{1, L / 3.0, 0.0, 0.0}
         , n2{2, 2.0 * L / 3.0, 0.0, 0.0}
         , n3{3, L, 0.0, 0.0}
-        , element{std::optional<std::array<Node<3>*, 4>>{std::array<Node<3>*, 4>{&n0, &n1, &n2, &n3}}}
+        , element{std::array<Node<3>*, 4>{&n0, &n1, &n2, &n3}}
         , geom{element, integrator}
     {
         geom.set_sieve_id(0);

@@ -5,7 +5,6 @@
 #include <array>
 #include <concepts>
 #include <cstddef>
-#include <iostream>
 #include <iterator>
 #include <memory>
 #include <ranges>
@@ -22,19 +21,6 @@
 
 #include <fall_n/gauss/Legendre.hh>
 
-template <typename T>
-concept private_Lagrange_check_ = requires(T t) {
-  requires std::same_as<decltype(t._is_LagrangeElement()), bool>;
-};
-
-template <typename T>
-struct LagrangeConceptTester{
-  static inline constexpr bool _is_in_Lagrange_Family = private_Lagrange_check_<T>;
-};
-
-template <typename T>
-concept is_LagrangeElement = LagrangeConceptTester<T>::_is_in_Lagrange_Family;
-
 // ===============================================================================================
 // == LagrangeElement Class Definition ===========================================================
 // ===============================================================================================
@@ -43,10 +29,6 @@ template <std::size_t Dim, std::size_t... N>
     requires (topology::EmbeddableInSpace<Dim> && sizeof...(N) > 0 && sizeof...(N) <= Dim)
 class LagrangeElement
 {
-  template <typename T> friend struct LagrangeConceptTester;
-  
-  static inline constexpr bool _is_LagrangeElement() { return true; };
-
   using SpatialArray  = std::array<double, Dim>;          // This is the type of the global coordinates. //TODO: optimizar para caso 1D como double.
   using NaturalArray  = std::array<double, sizeof...(N)>; // This is the type of the reference nodes, and the type of the local (natural) coordinates.
 
@@ -66,8 +48,6 @@ public:
   using PointArray    = std::array<const geometry::Point<dim>*, num_nodes>;
   using CoordPtrArray = std::array<const double*, num_nodes>;
   using NodeArray     = std::array<Node<dim>*, num_nodes>;
-  using pPointArray   = std::optional<PointArray>;
-  using pNodeArray    = std::optional<NodeArray>;
 
   std::size_t tag_{0};
   // Geometry-only binding used by interpolation and Jacobian evaluation.
@@ -86,10 +66,6 @@ private:
   std::array<PetscInt , num_nodes> local_index_{ // default = 0, 1, 2, 3,..., num_nodes - 1
       []<std::size_t... I>(std::index_sequence<I...>){return std::array{static_cast<PetscInt>(I)...};
     }(std::make_index_sequence<num_nodes>{})};
-
-  void set_local_index(const PetscInt idxs[]) noexcept {
-    for (std::size_t i = 0; i < num_nodes; ++i) local_index_[i] = idxs[i];
-    };  
 
 public:
 
@@ -175,20 +151,11 @@ public:
 
   // Constructor
   constexpr LagrangeElement() = default;
-  
-  constexpr LagrangeElement(pPointArray points) {
-    if (points.has_value()) {
-      for (std::size_t i = 0; i < num_nodes; ++i) {
-        bind_point(i, points.value()[i]);
-      }
-    }
-  };
 
-  constexpr LagrangeElement(pNodeArray nodes) {
-    if (nodes.has_value()) {
-      for (std::size_t i = 0; i < num_nodes; ++i) {
-        bind_node(i, nodes.value()[i]);
-      }
+  // Binds every node: coordinates for the geometry and pointers for the analysis layer.
+  constexpr explicit LagrangeElement(const NodeArray& nodes) {
+    for (std::size_t i = 0; i < num_nodes; ++i) {
+      bind_node(i, nodes[i]);
     }
   };
 
@@ -216,40 +183,17 @@ public:
   constexpr LagrangeElement &operator=(LagrangeElement &&other) = default;
   constexpr ~LagrangeElement() = default;
 
-
-    // === INFO FOR DEBUG and TESTING ==================================================================
-  // =================================================================================================
-
-  void print_info() const noexcept{
-    // std::format fmt = "Element Tag: {0}\nNumber of Nodes: {1}\nNodes: {2}\n";
-    std::cout << "Element Tag    : " << tag_ << std::endl;
-    std::cout << "Number of Nodes: " << num_nodes << std::endl;
-    std::cout << "Nodes ID       : ";
-    for (std::size_t i = 0; i < num_nodes; ++i)
-      std::cout << nodes_[i] << " ";
-    std::cout << std::endl;
-
-    #ifdef __clang__ 
-    // TALBE [index, local coord..., global coord...] // Using std::format and std::print
-      for (std::size_t i = 0; i < num_nodes; ++i)
-      {
-        std::print("Node: {0:>3} Id: {1:>3} local coord: {2:>5.2f} {3:>5.2f} {4:>5.2f} | global coord: {5:>5.2f} {6:>5.2f} {7:>5.2f} \n",
-                   i,
-                   has_nodes_ ? nodes_p_[i]->id() : static_cast<std::size_t>(nodes_[i]),
-                   reference_element_.reference_nodes[i].coord()[0],
-                   reference_element_.reference_nodes[i].coord()[1],
-                   reference_element_.reference_nodes[i].coord()[2],
-                   coord_data_[i][0],
-                   coord_data_[i][1],
-                   coord_data_[i][2]);
-      }
-    #endif
-  };
-
-  // =================================================================================================
-  // =================================================================================================
-
 }; // === END OF LagrangeElement Class Definition ====================================================
+
+// Family trait: true only for specializations of LagrangeElement.
+template <typename T>
+inline constexpr bool is_lagrange_element = false;
+
+template <std::size_t Dim, std::size_t... N>
+inline constexpr bool is_lagrange_element<LagrangeElement<Dim, N...>> = true;
+
+template <typename T>
+concept is_LagrangeElement = is_lagrange_element<std::remove_cvref_t<T>>;
 
 template <std::size_t... N> using LagrangeElement1D = LagrangeElement<1, N...>;
 template <std::size_t... N> using LagrangeElement2D = LagrangeElement<2, N...>;

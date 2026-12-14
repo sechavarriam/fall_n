@@ -23,8 +23,7 @@ struct BeamFixture {
     BeamFixture()
         : n0{0, 0.0, 0.0, 0.0}
         , n1{1, 2.0, 0.0, 0.0}
-        , element{std::optional<std::array<Node<3>*, 2>>{
-              std::array<Node<3>*, 2>{&n0, &n1}}}
+        , element{std::array<Node<3>*, 2>{&n0, &n1}}
         , geom{element, integrator}
     {
         geom.set_sieve_id(0);
@@ -48,8 +47,7 @@ struct ShellFixture {
         , n1{1, 1.0, 0.0, 0.0}
         , n2{2, 0.0, 1.0, 0.0}
         , n3{3, 1.0, 1.0, 0.0}
-        , element{std::optional<std::array<Node<3>*, 4>>{
-              std::array<Node<3>*, 4>{&n0, &n1, &n2, &n3}}}
+        , element{std::array<Node<3>*, 4>{&n0, &n1, &n2, &n3}}
         , geom{element, integrator}
     {
         geom.set_sieve_id(0);

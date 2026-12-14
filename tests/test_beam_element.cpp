@@ -40,7 +40,7 @@ struct Beam2DFixture {
     Beam2DFixture(double x0, double y0, double x1, double y1)
         : n0{0, x0, y0}
         , n1{1, x1, y1}
-        , element{std::optional<std::array<Node<2>*, 2>>{std::array<Node<2>*, 2>{&n0, &n1}}}
+        , element{std::array<Node<2>*, 2>{&n0, &n1}}
         , geom{element, integrator}
     {
         geom.set_sieve_id(0);
@@ -67,7 +67,7 @@ struct Beam3DFixture {
                   double x1, double y1, double z1)
         : n0{0, x0, y0, z0}
         , n1{1, x1, y1, z1}
-        , element{std::optional<std::array<Node<3>*, 2>>{std::array<Node<3>*, 2>{&n0, &n1}}}
+        , element{std::array<Node<3>*, 2>{&n0, &n1}}
         , geom{element, integrator}
     {
         geom.set_sieve_id(0);

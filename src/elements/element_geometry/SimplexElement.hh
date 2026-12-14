@@ -26,9 +26,7 @@
 
 #include <array>
 #include <cstddef>
-#include <iostream>
 #include <memory>
-#include <optional>
 #include <algorithm>
 #include <span>
 #include <ranges>
@@ -44,23 +42,6 @@
 
 
 // =============================================================================
-//  Concept: is_SimplexElement
-// =============================================================================
-template <typename T>
-concept private_Simplex_check_ = requires(T t) {
-    requires std::same_as<decltype(t._is_SimplexElement()), bool>;
-};
-
-template <typename T>
-struct SimplexConceptTester {
-    static inline constexpr bool _is_in_Simplex_Family = private_Simplex_check_<T>;
-};
-
-template <typename T>
-concept is_SimplexElement = SimplexConceptTester<T>::_is_in_Simplex_Family;
-
-
-// =============================================================================
 //  SimplexElement<Dim, TopDim, Order>
 // =============================================================================
 
@@ -68,10 +49,6 @@ template <std::size_t Dim, std::size_t TopDim, std::size_t Order>
     requires (topology::EmbeddableInSpace<TopDim> && TopDim <= Dim)
 class SimplexElement
 {
-    template <typename T> friend struct SimplexConceptTester;
-
-    static inline constexpr bool _is_SimplexElement() { return true; }
-
     using SpatialArray = std::array<double, Dim>;
     using NaturalArray = std::array<double, TopDim>;
 
@@ -89,8 +66,6 @@ public:
     using PointArray    = std::array<const geometry::Point<dim>*, num_nodes>;
     using CoordPtrArray = std::array<const double*, num_nodes>;
     using NodeArray     = std::array<Node<dim>*, num_nodes>;
-    using pPointArray   = std::optional<PointArray>;
-    using pNodeArray    = std::optional<NodeArray>;
 
     std::size_t tag_{0};
     // Geometry-only binding used by interpolation and Jacobian evaluation.
@@ -111,10 +86,6 @@ private:
             return std::array{static_cast<PetscInt>(I)...};
         }(std::make_index_sequence<num_nodes>{})
     };
-
-    void set_local_index(const PetscInt idxs[]) noexcept {
-        for (std::size_t i = 0; i < num_nodes; ++i) local_index_[i] = idxs[i];
-    }
 
 public:
 
@@ -196,20 +167,11 @@ public:
 
     constexpr SimplexElement() = default;
 
-    constexpr SimplexElement(pPointArray points) {
-        if (points.has_value()) {
-            for (std::size_t i = 0; i < num_nodes; ++i) {
-                bind_point(i, points.value()[i]);
-            }
-        }
-    }
-
-    constexpr SimplexElement(pNodeArray nodes)
+    // Binds every node: coordinates for the geometry and pointers for the analysis layer.
+    constexpr explicit SimplexElement(const NodeArray& nodes)
     {
-        if (nodes.has_value()) {
-            for (std::size_t i = 0; i < num_nodes; ++i) {
-                bind_node(i, nodes.value()[i]);
-            }
+        for (std::size_t i = 0; i < num_nodes; ++i) {
+            bind_node(i, nodes[i]);
         }
     }
 
@@ -235,20 +197,18 @@ public:
     constexpr SimplexElement& operator=(const SimplexElement&) = default;
     constexpr SimplexElement& operator=(SimplexElement&&)      = default;
     constexpr ~SimplexElement()                                = default;
-
-
-    // ─── Debug printing ─────────────────────────────────────────────────
-
-    void print_info() const noexcept {
-        std::cout << "SimplexElement Tag    : " << tag_ << std::endl;
-        std::cout << "Dim/TopDim/Order      : " << dim << "/" << topological_dim << "/" << Order << std::endl;
-        std::cout << "Number of Nodes       : " << num_nodes << std::endl;
-        std::cout << "Nodes ID              : ";
-        for (std::size_t i = 0; i < num_nodes; ++i)
-            std::cout << nodes_[i] << " ";
-        std::cout << std::endl;
-    }
 };
+
+
+// Family trait: true only for specializations of SimplexElement.
+template <typename T>
+inline constexpr bool is_simplex_element = false;
+
+template <std::size_t Dim, std::size_t TopDim, std::size_t Order>
+inline constexpr bool is_simplex_element<SimplexElement<Dim, TopDim, Order>> = true;
+
+template <typename T>
+concept is_SimplexElement = is_simplex_element<std::remove_cvref_t<T>>;
 
 
 // Convenience aliases

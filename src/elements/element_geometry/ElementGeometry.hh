@@ -19,11 +19,6 @@
 #include <utility>
 #include <vector>
 
-#ifdef __clang__
-  #include <format>
-  #include <print>
-#endif
-
 #include "../Node.hh"
 
 #include "../../geometry/IntegrationPoint.hh"
@@ -53,8 +48,6 @@ namespace impl
         virtual std::unique_ptr<ElementGeometryConcept<dim>> clone() const = 0;    // To allow copy construction of the wrapper
 
     public:
-
-        constexpr virtual void print_info() const = 0;
 
         constexpr virtual std::size_t topological_dimension() const = 0;
 
@@ -148,8 +141,6 @@ namespace impl
         };
 
     public: // Implementation of the virtual operations derived from ElementGeometryConcept
-
-        constexpr void print_info() const override { element_.print_info(); };
 
         constexpr std::size_t topological_dimension() const override { return topological_dim; };
 
@@ -410,7 +401,6 @@ class ElementGeometry
 
 public:
 
-    constexpr void print_info() const { pimpl_->print_info(); };
     constexpr void bind_point(std::size_t i, const geometry::Point<dim> *point) { pimpl_->bind_point(i, point); };
     constexpr void bind_node(std::size_t i, Node<dim> *node) { pimpl_->bind_node(i, node); };
 
@@ -490,7 +480,6 @@ public:
     constexpr void set_sieve_id(PetscInt id) noexcept { metadata_.sieve_id = id; };
     constexpr bool has_sieve_id() const noexcept { return metadata_.sieve_id.has_value(); }
     constexpr PetscInt sieve_id() const { return metadata_.sieve_id.value(); }
-    constexpr const std::optional<PetscInt>& optional_sieve_id() const noexcept { return metadata_.sieve_id; }
 
     void set_physical_group(const std::string& name) { metadata_.physical_group = name; }
     const std::string& physical_group() const noexcept { return metadata_.physical_group; }
@@ -554,9 +543,6 @@ private:
     // Private constructor from a pre-built pimpl (used by make_face_geometry)
     explicit ElementGeometry(std::unique_ptr<impl::ElementGeometryConcept<dim>> p)
         : pimpl_(std::move(p)) {}
-
-    constexpr inline friend std::size_t        id(ElementGeometry const& element) { return element.pimpl_->id()       ; };
-    constexpr inline friend std::size_t num_nodes(ElementGeometry const& element) { return element.pimpl_->num_nodes(); };
 
     // -----------------------------------------------------------------------------------------------
 };
