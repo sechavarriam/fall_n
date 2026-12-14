@@ -3954,9 +3954,7 @@ cov:B3w:41,B3w,function,align_to_beam,fall_n::mesh::align_to_beam,fall_n,code,[c
 cov:B3w:59,B3w,function,read_number,fall_n::mesh::msh::detail::read_number,gmsh::detail,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 cov:B4w:1,B4w,function,apply_traction,fall_n::bc::apply_traction,surface_load,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
 cov:B4w:2,B4w,alias,TimeFunction,fall_n::bc::TimeFunction,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
-cov:B4w:3,B4w,type,ElementInitialStress,fall_n::bc::ElementInitialStress,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B4w:4,B4w,function,constant,fall_n::bc::constant,time_fn,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B4w:5,B4w,function,zero,fall_n::bc::zero,time_fn,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B4w:6,B4w,function,linear_ramp,fall_n::bc::linear_ramp,time_fn,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
 cov:B4w:7,B4w,function,harmonic,fall_n::bc::harmonic,time_fn,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
 cov:B4w:8,B4w,function,cosine,fall_n::bc::cosine,time_fn,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
@@ -3964,10 +3962,6 @@ cov:B4w:9,B4w,function,step,fall_n::bc::step,time_fn,code,[coverage] leaf kept; 
 cov:B4w:10,B4w,function,pulse,fall_n::bc::pulse,time_fn,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
 cov:B4w:11,B4w,function,piecewise_linear,fall_n::bc::piecewise_linear,time_fn,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
 cov:B4w:12,B4w,function,exponential_decay,fall_n::bc::exponential_decay,time_fn,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
-cov:B4w:13,B4w,function,product,fall_n::bc::product,time_fn,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B4w:14,B4w,function,sum,fall_n::bc::sum,time_fn,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B4w:15,B4w,function,scale,fall_n::bc::scale,time_fn,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B4w:16,B4w,function,make_ground_motion_from_file,fall_n::bc::make_ground_motion_from_file,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B4w:17,B4w,concept,NodeSelector,fall_n::bc::NodeSelector,fn,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
 cov:B4w:18,B4w,type,PlaneSelector,fall_n::bc::PlaneSelector,fn,code,"[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change, status delete",yes
 cov:B4w:19,B4w,type,BoxSelector,fall_n::bc::BoxSelector,fn,code,"[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change, status delete",yes
@@ -3978,9 +3972,6 @@ cov:B4w:23,B4w,type,SelectorNot,fall_n::bc::SelectorNot,fn,code,[coverage] leaf 
 cov:B4w:24,B4w,function,select_and,fall_n::bc::select_and,fn,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B4w:25,B4w,function,select_or,fall_n::bc::select_or,fn,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B4w:26,B4w,function,select_not,fall_n::bc::select_not,fn,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B4w:27,B4w,function,on_plane,fall_n::bc::on_plane,fn,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B4w:28,B4w,function,in_box,fall_n::bc::in_box,fn,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B4w:29,B4w,function,in_sphere,fall_n::bc::in_sphere,fn,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B4w:30,B4w,function,node_ids,fall_n::bc::node_ids,fn,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B4w:31,B4w,function,cyclic_segment_count,fall_n::bc::cyclic_segment_count,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
 cov:B4w:32,B4w,function,cyclic_step_count,fall_n::bc::cyclic_step_count,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves,yes
