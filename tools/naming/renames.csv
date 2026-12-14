@@ -4368,3 +4368,4 @@ cov:B12aw:46,B12aw,alias,StrainScale,fall_n::fe2::StrainScale,fall_n,code,[cover
 cov:B12aw:47,B12aw,function,symmetric_part,fall_n::fe2::symmetric_part,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 cov:B12aw:48,B12aw,function,strain_scale,fall_n::fe2::strain_scale,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 cov:B12aw:49,B12aw,function,floor_spectrum,fall_n::fe2::floor_spectrum,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+b2b:1,B2b,alias,BeamAxisQuadratureT,fall_n::gauss::FamilyRule,fall_n::gauss,code,rule of a family with n points; pairs with gauss::FamilyTraits (the family is not beam-specific),yes

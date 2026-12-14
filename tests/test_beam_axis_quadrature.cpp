@@ -38,7 +38,7 @@ double exact_line_monomial_integral(int degree) {
 // Every monomial up to the advertised exactness degree integrates exactly on [-1, 1].
 template <fall_n::gauss::Family Family, std::size_t n>
 void check_exactness_family() {
-    using Quadrature = fall_n::gauss::BeamAxisQuadratureT<Family, n>;
+    using Quadrature = fall_n::gauss::FamilyRule<Family, n>;
     constexpr int max_degree = fall_n::gauss::FamilyTraits<Family, n>::exact_degree;
     for (int degree = 0; degree <= max_degree; ++degree) {
         INFO("points: " << n << ", degree: " << degree);
@@ -121,8 +121,8 @@ TEST_CASE("Gauss-Radau left exactness") {
 }
 
 TEST_CASE("Gauss-Radau right rule mirrors the left rule") {
-    using Left = fall_n::gauss::BeamAxisQuadratureT<fall_n::gauss::Family::radau_left, 4>;
-    using Right = fall_n::gauss::BeamAxisQuadratureT<fall_n::gauss::Family::radau_right, 4>;
+    using Left = fall_n::gauss::FamilyRule<fall_n::gauss::Family::radau_left, 4>;
+    using Right = fall_n::gauss::FamilyRule<fall_n::gauss::Family::radau_right, 4>;
 
     REQUIRE(Left::num_points == Right::num_points);
 

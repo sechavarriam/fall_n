@@ -61,7 +61,7 @@ struct RuleFor<Family::radau_right, n> {
 namespace fall_n::gauss {
 
 template <Family Family, std::size_t n>
-using BeamAxisQuadratureT = typename detail::RuleFor<Family, n>::type;
+using FamilyRule = typename detail::RuleFor<Family, n>::type;
 
 template <Family Family, std::size_t n>
 struct FamilyTraits {

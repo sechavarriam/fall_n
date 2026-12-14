@@ -192,7 +192,7 @@ double line_remainder(int n)
 template <fall_n::gauss::Family Family, std::size_t n>
 void check_line_rule()
 {
-    using Rule = fall_n::gauss::BeamAxisQuadratureT<Family, n>;
+    using Rule = fall_n::gauss::FamilyRule<Family, n>;
     constexpr int points = static_cast<int>(n);
     constexpr int declared = fall_n::gauss::FamilyTraits<Family, n>::exact_degree;
     constexpr FamilyInfo info = family_info<Family>();
