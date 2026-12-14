@@ -470,11 +470,11 @@ public:
     //  fix_x/y/z fix ALL DOFs of nodes on a coordinate plane.
     //  For single-direction roller BCs, use constrain_dof_where instead:
     //
-    //    M.constrain_dof_where(fn::PlaneSelector<3>{0, 0.0}, 0);  // fix u_x only
+    //    M.constrain_dof_where(fn::PlaneSelector{0, 0.0}, 0);  // fix u_x only
     //    M.fix_x(0.0);  // fixes u_x, u_y, u_z (clamped)
 
     void fix_orthogonal_plane(const int i, const double val, const double tol = 1.0e-6) noexcept {
-        constrain_where(fn::PlaneSelector<dim>{i, val, tol});
+        constrain_where(fn::PlaneSelector{i, val, tol});
     }
 
     void fix_x(const double val, const double tol = 1.0e-6) noexcept { fix_orthogonal_plane(0, val, tol); }

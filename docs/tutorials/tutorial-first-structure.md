@@ -158,8 +158,8 @@ Constraints must exist **before** `setup()` because `setup()` bakes them into th
 ```cpp
 model.constrain_dof(node_id, 0, 0.0);               // one DOF of one node
 model.constrain_node(node_id, {0.0, 0.0, 0.0});     // all DOFs, given values
-model.constrain_dof_where(fn::PlaneSelector<3>{0, 0.0}, 0);  // roller: u_x only,
-                                                             // whole x=0 plane
+model.constrain_dof_where(fn::PlaneSelector{0, 0.0}, 0);  // roller: u_x only,
+                                                          // whole x=0 plane
 ```
 
 Selectors are plain predicates `f(const Node<3>&) -> bool` — `fn::PlaneSelector`, `fn::BoxSelector`, `fn::SphereSelector`, or any lambda.

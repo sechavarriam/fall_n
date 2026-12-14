@@ -24,20 +24,20 @@
 //  ─── Usage ──────────────────────────────────────────────────────────────
 //
 //    // Fix u_x = 0 at x=0 plane (roller in x):
-//    M.constrain_dof_where(fn::PlaneSelector<3>{0, 0.0}, 0);
+//    M.constrain_dof_where(fn::PlaneSelector{0, 0.0}, 0);
 //
 //    // Fix all DOFs at x=0 (clamped):
-//    M.constrain_where(fn::PlaneSelector<3>{0, 0.0});
+//    M.constrain_where(fn::PlaneSelector{0, 0.0});
 //
 //    // Impose displacement u_x = 0.01 at x=10:
-//    M.constrain_dof_where(fn::PlaneSelector<3>{0, 10.0}, 0, 0.01);
+//    M.constrain_dof_where(fn::PlaneSelector{0, 10.0}, 0, 0.01);
 //
 //    // Custom selector via lambda:
 //    M.constrain_where([](const auto& n){ return n.coord(2) > 5.0; });
 //
 //    // Composite: node at intersection of two planes:
-//    auto corner = fn::select_and(fn::PlaneSelector<3>{0, 0.0},
-//                                 fn::PlaneSelector<3>{1, 0.0});
+//    auto corner = fn::select_and(fn::PlaneSelector{0, 0.0},
+//                                 fn::PlaneSelector{1, 0.0});
 //    M.constrain_where(corner);
 //
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -72,17 +72,11 @@ concept NodeSelector = requires(const S& s, const NodeT& n) {
 //
 //  Selects nodes lying on a coordinate hyperplane:
 //    |node.coord(axis) - value| < tolerance
-//
-//  Equivalent to the geometric predicate in the old fix_orthogonal_plane().
 
-template <std::size_t dim>
 struct PlaneSelector {
     int    axis;
     double value;
-    double tolerance;
-
-    constexpr PlaneSelector(int ax, double val, double tol = 1.0e-6)
-        : axis{ax}, value{val}, tolerance{tol} {}
+    double tolerance = 1.0e-6;
 
     template <typename NodeT>
     constexpr bool operator()(const NodeT& node) const {
@@ -100,11 +94,7 @@ template <std::size_t dim>
 struct BoxSelector {
     std::array<double, dim> min_corner;
     std::array<double, dim> max_corner;
-    double tolerance;
-
-    constexpr BoxSelector(std::array<double, dim> lo, std::array<double, dim> hi,
-                          double tol = 1.0e-6)
-        : min_corner{lo}, max_corner{hi}, tolerance{tol} {}
+    double tolerance = 1.0e-6;
 
     template <typename NodeT>
     constexpr bool operator()(const NodeT& node) const {
@@ -126,10 +116,7 @@ template <std::size_t dim>
 struct SphereSelector {
     std::array<double, dim> center;
     double radius;
-    double tolerance;
-
-    constexpr SphereSelector(std::array<double, dim> c, double r, double tol = 1.0e-6)
-        : center{c}, radius{r}, tolerance{tol} {}
+    double tolerance = 1.0e-6;
 
     template <typename NodeT>
     constexpr bool operator()(const NodeT& node) const {
@@ -215,36 +202,6 @@ constexpr auto select_or(A a, B b) {
 template <typename S>
 constexpr auto select_not(S s) {
     return SelectorNot<S>{std::move(s)};
-}
-
-
-// ═════════════════════════════════════════════════════════════════════════════
-//  Convenience Factories
-// ═════════════════════════════════════════════════════════════════════════════
-
-/// Selector for nodes on a coordinate plane.
-template <std::size_t dim>
-constexpr auto on_plane(int axis, double value, double tol = 1.0e-6) {
-    return PlaneSelector<dim>{axis, value, tol};
-}
-
-/// Selector for nodes inside an axis-aligned box.
-template <std::size_t dim>
-constexpr auto in_box(std::array<double, dim> lo, std::array<double, dim> hi,
-                      double tol = 1.0e-6) {
-    return BoxSelector<dim>{lo, hi, tol};
-}
-
-/// Selector for nodes inside a sphere.
-template <std::size_t dim>
-constexpr auto in_sphere(std::array<double, dim> center, double radius,
-                         double tol = 1.0e-6) {
-    return SphereSelector<dim>{center, radius, tol};
-}
-
-/// Selector for an explicit set of node IDs.
-inline auto node_ids(std::initializer_list<std::size_t> ids) {
-    return NodeIdSelector{ids};
 }
 
 } // namespace fn

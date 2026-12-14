@@ -82,7 +82,7 @@ TEST_CASE("plane selector") {
     Node<3> n2{1, 5.0, 1.0, 2.0};
     Node<3> n3{2, 0.0, 3.0, 2.0};
 
-    fn::PlaneSelector<3> sel{0, 0.0};  // x = 0 plane
+    fn::PlaneSelector sel{0, 0.0};  // x = 0 plane
 
     CHECK(sel(n1) == true);
     CHECK(sel(n2) == false);
@@ -93,23 +93,23 @@ TEST_CASE("plane selector tolerance") {
     Node<3> n1{0, 1e-7, 0.0, 0.0};   // within default tol (1e-6)
     Node<3> n2{0, 2e-6, 0.0, 0.0};   // outside default tol
 
-    fn::PlaneSelector<3> sel{0, 0.0};
+    fn::PlaneSelector sel{0, 0.0};
 
     CHECK(sel(n1) == true);
     CHECK(sel(n2) == false);
 
     // A tight custom tolerance rejects 1e-7.
-    fn::PlaneSelector<3> tight{0, 0.0, 1e-8};
+    fn::PlaneSelector tight{0, 0.0, 1e-8};
     CHECK(tight(n1) == false);
 }
 
 TEST_CASE("plane selector on each axis") {
     Node<3> n{0, 1.0, 2.0, 3.0};
 
-    CHECK(fn::PlaneSelector<3>{0, 1.0}(n) == true);
-    CHECK(fn::PlaneSelector<3>{1, 2.0}(n) == true);
-    CHECK(fn::PlaneSelector<3>{2, 3.0}(n) == true);
-    CHECK(fn::PlaneSelector<3>{0, 2.0}(n) == false);
+    CHECK(fn::PlaneSelector{0, 1.0}(n) == true);
+    CHECK(fn::PlaneSelector{1, 2.0}(n) == true);
+    CHECK(fn::PlaneSelector{2, 3.0}(n) == true);
+    CHECK(fn::PlaneSelector{0, 2.0}(n) == false);
 }
 
 TEST_CASE("box selector") {
@@ -156,8 +156,8 @@ TEST_CASE("selector combinators") {
     Node<3> n{0, 0.0, 0.0, 0.0};      // at origin
     Node<3> m{1, 5.0, 5.0, 5.0};      // far away
 
-    auto on_x0 = fn::PlaneSelector<3>{0, 0.0};
-    auto on_y0 = fn::PlaneSelector<3>{1, 0.0};
+    auto on_x0 = fn::PlaneSelector{0, 0.0};
+    auto on_y0 = fn::PlaneSelector{1, 0.0};
 
     // AND: both planes
     auto corner = fn::select_and(on_x0, on_y0);
@@ -186,28 +186,11 @@ TEST_CASE("lambda as a selector") {
     CHECK(low_z(n) == false);
 }
 
-TEST_CASE("selector convenience factories") {
-    Node<3> n{0, 0.0, 0.0, 0.0};
-    Node<3> m{1, 5.0, 5.0, 5.0};
-
-    auto sel = fn::on_plane<3>(0, 0.0);
-    CHECK(sel(n) == true);
-    CHECK(sel(m) == false);
-
-    auto bsel = fn::in_box<3>({0.0, 0.0, 0.0}, {1.0, 1.0, 1.0});
-    CHECK(bsel(n) == true);
-    CHECK(bsel(m) == false);
-
-    auto ssel = fn::in_sphere<3>({0.0, 0.0, 0.0}, 1.0);
-    CHECK(ssel(n) == true);
-    CHECK(ssel(m) == false);
-}
-
 TEST_CASE("two-dimensional selectors") {
     Node<2> n{0, 1.0, 2.0};
     Node<2> m{1, 5.0, 5.0};
 
-    fn::PlaneSelector<2> sel{0, 1.0};
+    fn::PlaneSelector sel{0, 1.0};
     CHECK(sel(n) == true);
     CHECK(sel(m) == false);
 
@@ -371,7 +354,7 @@ TEST_CASE("constrain_dof_where on a plane") {
         if (std::abs(node.coord(0) - X_FIXED) < 1e-6) ++n_on_plane;
 
     // Constrain only u_x (DOF 0) on the x=0 plane
-    M.constrain_dof_where(fn::PlaneSelector<3>{0, X_FIXED}, 0, 0.0);
+    M.constrain_dof_where(fn::PlaneSelector{0, X_FIXED}, 0, 0.0);
 
     CHECK(M.num_constraints() == n_on_plane);
 
@@ -401,7 +384,7 @@ TEST_CASE("constrain_where fixes all DOFs") {
         if (std::abs(node.coord(0) - X_FIXED) < 1e-6) ++n_on_plane;
 
     // Clamp all DOFs at x=0
-    M.constrain_where(fn::PlaneSelector<3>{0, X_FIXED});
+    M.constrain_where(fn::PlaneSelector{0, X_FIXED});
 
     // Three constrained DOFs per node
     CHECK(M.num_constraints() == n_on_plane * 3);
@@ -428,7 +411,7 @@ TEST_CASE("constrain_where with prescribed values") {
 
     // Impose u = (0.01, 0.0, -0.01) at the tip x=10
     std::array<double, 3> imposed = {0.01, 0.0, -0.01};
-    M.constrain_where(fn::PlaneSelector<3>{0, X_TIP}, imposed);
+    M.constrain_where(fn::PlaneSelector{0, X_TIP}, imposed);
 
     bool all_correct = true;
     for (const auto& node : D.nodes()) {
@@ -482,8 +465,8 @@ TEST_CASE("composite selector constraint") {
 
     // Fix nodes on the intersection x=0 AND y=0
     auto corner_selector = fn::select_and(
-        fn::PlaneSelector<3>{0, 0.0},
-        fn::PlaneSelector<3>{1, 0.0}
+        fn::PlaneSelector{0, 0.0},
+        fn::PlaneSelector{1, 0.0}
     );
 
     M.constrain_where(corner_selector);
@@ -512,7 +495,7 @@ TEST_CASE("roller support deflects more than a clamped support") {
         Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
         BeamModel M{D, mat};
 
-        M.constrain_where(fn::PlaneSelector<3>{0, X_FIXED});
+        M.constrain_where(fn::PlaneSelector{0, X_FIXED});
         M.setup();
 
         D.create_boundary_from_plane("Load", 0, X_TIP);
@@ -533,17 +516,17 @@ TEST_CASE("roller support deflects more than a clamped support") {
         Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
         BeamModel M{D, mat};
 
-        M.constrain_dof_where(fn::PlaneSelector<3>{0, X_FIXED}, 0, 0.0);
+        M.constrain_dof_where(fn::PlaneSelector{0, X_FIXED}, 0, 0.0);
         // Remove rigid body modes: fix u_y and u_z at the origin ...
-        auto at_origin = fn::select_and(fn::PlaneSelector<3>{0, 0.0},
-            fn::select_and(fn::PlaneSelector<3>{1, 0.0},
-                           fn::PlaneSelector<3>{2, 0.0}));
+        auto at_origin = fn::select_and(fn::PlaneSelector{0, 0.0},
+            fn::select_and(fn::PlaneSelector{1, 0.0},
+                           fn::PlaneSelector{2, 0.0}));
         M.constrain_dof_where(at_origin, 1, 0.0);
         M.constrain_dof_where(at_origin, 2, 0.0);
         // ... and u_y at (0, 0, z_max) against rotation about x
-        auto at_z_top = fn::select_and(fn::PlaneSelector<3>{0, 0.0},
-            fn::select_and(fn::PlaneSelector<3>{1, 0.0},
-                           fn::PlaneSelector<3>{2, 0.8}));
+        auto at_z_top = fn::select_and(fn::PlaneSelector{0, 0.0},
+            fn::select_and(fn::PlaneSelector{1, 0.0},
+                           fn::PlaneSelector{2, 0.8}));
         M.constrain_dof_where(at_z_top, 1, 0.0);
         M.setup();
 
@@ -689,7 +672,7 @@ TEST_CASE("LinearAnalysis leaves the model untouched when the linear solve fails
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
     BeamModel M{D, mat};
-    M.constrain_where(fn::PlaneSelector<3>{2, 0.0});
+    M.constrain_where(fn::PlaneSelector{2, 0.0});
     M.setup();
     const auto tip = static_cast<std::size_t>(
         grid.node_id(grid.nodes_x() - 1, grid.nodes_y() - 1, grid.nodes_z() - 1));
@@ -719,7 +702,7 @@ TEST_CASE("LinearAnalysis gives the same field when solved twice") {
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
     BeamModel M{D, mat};
-    M.constrain_where(fn::PlaneSelector<3>{2, 0.0});
+    M.constrain_where(fn::PlaneSelector{2, 0.0});
     M.setup();
     const auto tip = static_cast<std::size_t>(
         grid.node_id(grid.nodes_x() - 1, grid.nodes_y() - 1, grid.nodes_z() - 1));
