@@ -191,12 +191,13 @@ TEST_CASE("CallableDamageCriterion injects a user criterion") {
 
 
 TEST_CASE("ground motion from file enters a BoundaryConditionSet") {
-    auto gm = fall_n::make_ground_motion_from_file(el_centro_path(), 0, 9.81);
+    const auto record = fall_n::GroundMotionRecord::from_file(el_centro_path(), 9.81);
+    GroundMotionBC gm{0, record.as_time_function()};
 
     CHECK(gm.direction == 0);
     CHECK(gm.acceleration != nullptr);
 
-    double a_peak = gm.eval(4.80);
+    double a_peak = gm.acceleration(4.80);
     INFO("a(4.80) = " << a_peak << " m/s^2");
     // Near the PGA time the scaled acceleration is large.
     CHECK(std::abs(a_peak) > 2.0);

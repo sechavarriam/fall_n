@@ -58,9 +58,6 @@ TEST_CASE("time function factories") {
     CHECK(std::abs(f_const(0.0) - 3.14) < 1e-12);
     CHECK(std::abs(f_const(99.0) - 3.14) < 1e-12);
 
-    auto f_zero = time_fn::zero();
-    CHECK(std::abs(f_zero(42.0)) < 1e-12);
-
     auto f_ramp = time_fn::linear_ramp(1.0, 3.0, 0.0, 10.0);
     CHECK(std::abs(f_ramp(0.5) - 0.0) < 1e-12);
     CHECK(std::abs(f_ramp(2.0) - 5.0) < 1e-12);
@@ -97,14 +94,11 @@ TEST_CASE("time function combinators") {
     auto f = time_fn::constant(3.0);
     auto g = time_fn::constant(4.0);
 
-    auto fg = time_fn::product(f, g);
+    TimeFunction fg = [f, g](double t) { return f(t) * g(t); };
     CHECK(std::abs(fg(0.0) - 12.0) < 1e-12);
 
-    auto fpg = time_fn::sum(f, g);
+    TimeFunction fpg = [f, g](double t) { return f(t) + g(t); };
     CHECK(std::abs(fpg(0.0) - 7.0) < 1e-12);
-
-    auto sf = time_fn::scale(2.5, f);
-    CHECK(std::abs(sf(0.0) - 7.5) < 1e-12);
 }
 
 
@@ -140,7 +134,6 @@ TEST_CASE("boundary condition force evaluation") {
     bc1.node_id = 5;
     bc1.components[0] = time_fn::constant(100.0);
     bc1.components[1] = time_fn::harmonic(50.0, 2.0 * M_PI);
-    bc1.components[2] = time_fn::zero();
     bcs.add_force(std::move(bc1));
 
     REQUIRE(bcs.forces().size() == 1);
@@ -165,13 +158,10 @@ TEST_CASE("prescribed displacement boundary condition") {
     pbc.node_id = 3;
     pbc.local_dof = 0;
     pbc.displacement = time_fn::linear_ramp(0.0, 1.0, 0.0, 0.01);
-    pbc.velocity = time_fn::constant(0.01);  // du/dt = const
-    pbc.acceleration = time_fn::zero();
 
     bcs.add_prescribed(std::move(pbc));
     REQUIRE(bcs.has_prescribed());
-    CHECK(std::abs(bcs.prescribed()[0].eval_displacement(0.5) - 0.005) < 1e-12);
-    CHECK(std::abs(bcs.prescribed()[0].eval_velocity(0.5) - 0.01) < 1e-12);
+    CHECK(std::abs(bcs.prescribed()[0].displacement(0.5) - 0.005) < 1e-12);
 }
 
 
@@ -449,8 +439,6 @@ TEST_CASE("forced harmonic vibration") {
         NodalForceBC<3> fbc;
         fbc.node_id = id;
         fbc.components[0] = time_fn::harmonic(F0, omega_f);
-        fbc.components[1] = time_fn::zero();
-        fbc.components[2] = time_fn::zero();
         bcs.add_force(std::move(fbc));
     }
 
@@ -551,6 +539,6 @@ TEST_CASE("ground motion boundary condition") {
     CHECK(bcs.has_ground_motion());
     REQUIRE(bcs.ground_motions().size() == 1);
 
-    double ag = bcs.ground_motions()[0].eval(0.25);
+    double ag = bcs.ground_motions()[0].acceleration(0.25);
     CHECK(std::abs(ag - 9.81) < 1e-8);
 }

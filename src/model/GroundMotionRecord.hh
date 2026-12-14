@@ -575,26 +575,6 @@ private:
 };
 
 
-// =============================================================================
-//  Convenience: build a GroundMotionBC directly from a file
-// =============================================================================
-
-/// Parse an earthquake record and create a GroundMotionBC for the given
-/// direction (0=X, 1=Y, 2=Z).
-///
-/// @param path       Path to the acceleration file.
-/// @param direction  DOF direction (0, 1, or 2).
-/// @param scale      Scale factor for acceleration values (e.g. 9.81 for g→m/s²).
-inline GroundMotionBC make_ground_motion_from_file(
-    const std::filesystem::path& path,
-    std::size_t direction,
-    double scale = 1.0)
-{
-    auto record = GroundMotionRecord::from_file(path, scale);
-    return GroundMotionBC{direction, record.as_time_function()};
-}
-
-
 } // namespace fall_n
 
 #endif // FALL_N_GROUND_MOTION_RECORD_HH

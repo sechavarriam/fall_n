@@ -456,8 +456,6 @@ TEST_CASE("harmonic nodal forces drive a forced vibration") {
         NodalForceBC<DIM> fbc;
         fbc.node_id = nid;
         fbc.components[0] = time_fn::harmonic(force_per_node, omega_f);
-        fbc.components[1] = time_fn::zero();
-        fbc.components[2] = time_fn::zero();
         bcs.add_force(std::move(fbc));
     }
     dyn.set_boundary_conditions(bcs);

@@ -24,10 +24,7 @@
 //    piecewise_linear({ti,vi}) →  interpolated from sorted data
 //    exponential_decay(A, α)  →  A·exp(−α·t)
 //
-//  Combinators:
-//    product(f, g)  → f(t)·g(t)
-//    sum(f, g)      → f(t)+g(t)
-//    scale(c, f)    → c·f(t)
+//  Products, sums and scalings of time functions are plain lambdas.
 //
 //  ─── Boundary condition types ───────────────────────────────────────────
 //
@@ -84,11 +81,6 @@ namespace time_fn {
 /// Constant:  v(t) = val  ∀t
 inline TimeFunction constant(double val) {
     return [val](double /*t*/) -> double { return val; };
-}
-
-/// Zero:  v(t) = 0  ∀t
-inline TimeFunction zero() {
-    return [](double /*t*/) -> double { return 0.0; };
 }
 
 /// Linear ramp:  v(t) = v0 + (v1−v0)·(t−t0)/(t1−t0),  clamped
@@ -158,27 +150,6 @@ inline TimeFunction exponential_decay(double amplitude, double decay_rate) {
     };
 }
 
-/// Multiply:  (f·g)(t) = f(t)·g(t)
-inline TimeFunction product(TimeFunction f, TimeFunction g) {
-    return [f = std::move(f), g = std::move(g)](double t) -> double {
-        return f(t) * g(t);
-    };
-}
-
-/// Sum:  (f+g)(t) = f(t)+g(t)
-inline TimeFunction sum(TimeFunction f, TimeFunction g) {
-    return [f = std::move(f), g = std::move(g)](double t) -> double {
-        return f(t) + g(t);
-    };
-}
-
-/// Scale:  (c·f)(t) = c·f(t)
-inline TimeFunction scale(double c, TimeFunction f) {
-    return [c, f = std::move(f)](double t) -> double {
-        return c * f(t);
-    };
-}
-
 } // namespace time_fn
 
 
@@ -187,14 +158,13 @@ inline TimeFunction scale(double c, TimeFunction f) {
 // =============================================================================
 //
 //  Specifies a time-varying force applied to a single node.
-//  Each DOF component has its own TimeFunction.
+//  Each DOF component has its own TimeFunction; a component left empty
+//  evaluates to zero.
 //
 //  Example (3D harmonic force in x):
 //    NodalForceBC<3> bc;
 //    bc.node_id = 10;
 //    bc.components[0] = time_fn::harmonic(1000.0, 2*M_PI*5.0);  // 5 Hz
-//    bc.components[1] = time_fn::zero();
-//    bc.components[2] = time_fn::zero();
 
 template <std::size_t dim>
 struct NodalForceBC {
@@ -217,10 +187,7 @@ struct NodalForceBC {
 //
 //  Imposes u_{node, dof}(t) = displacement(t) on a single DOF.
 //  The DOF must be constrained (via fix_node or fix_dof) in the model.
-//
-//  For dynamics, velocity() and acceleration() can optionally be provided
-//  for correct mass/damping coupling with prescribed motion.  If not
-//  given, they are assumed zero (quasi-static BC application).
+//  An empty displacement function imposes zero.
 //
 //  For ground motion input, use GroundMotionBC instead.
 
@@ -229,18 +196,6 @@ struct PrescribedBC {
     std::size_t  local_dof;      // 0-based within the node
 
     TimeFunction displacement;    // u_D(t)
-    TimeFunction velocity;        // u̇_D(t)  — optional
-    TimeFunction acceleration;    // ü_D(t)  — optional
-
-    double eval_displacement(double t) const {
-        return displacement ? displacement(t) : 0.0;
-    }
-    double eval_velocity(double t) const {
-        return velocity ? velocity(t) : 0.0;
-    }
-    double eval_acceleration(double t) const {
-        return acceleration ? acceleration(t) : 0.0;
-    }
 };
 
 
@@ -264,10 +219,6 @@ struct PrescribedBC {
 struct GroundMotionBC {
     std::size_t  direction;       // DOF direction (0, 1, or 2)
     TimeFunction acceleration;    // a_g(t) — ground acceleration
-
-    double eval(double t) const {
-        return acceleration ? acceleration(t) : 0.0;
-    }
 };
 
 
@@ -300,7 +251,7 @@ struct NodalInitialCondition {
 //
 //  Usage:
 //    BoundaryConditionSet<3> bcs;
-//    bcs.add_force({node_id, {time_fn::harmonic(P, w), zero(), zero()}});
+//    bcs.add_force({node_id, {time_fn::harmonic(P, w), {}, {}}});
 //    bcs.add_initial_condition({tip_node, {0.01, 0, 0}, {0, 0, 0}});
 //    DynamicAnalysis analysis(model, bcs);
 
@@ -321,7 +272,9 @@ class BoundaryConditionSet {
 
     void add_ground_motion(GroundMotionBC gm, double factor = 1.0) {
         if (factor != 1.0) {
-            gm.acceleration = time_fn::scale(factor, gm.acceleration);
+            gm.acceleration = [factor, a = std::move(gm.acceleration)](double t) {
+                return factor * a(t);
+            };
         }
         ground_motions_.push_back(std::move(gm));
     }
@@ -389,7 +342,7 @@ class BoundaryConditionSet {
         for (const auto& bc : prescribed_) {
             const auto& node = model.get_domain().node(bc.node_id);
             PetscInt dof_idx = node.dof_index()[bc.local_dof];
-            PetscScalar val = bc.eval_displacement(t);
+            PetscScalar val = bc.displacement ? bc.displacement(t) : 0.0;
 
             VecSetValueLocal(u_imposed, dof_idx, val, INSERT_VALUES);
         }
