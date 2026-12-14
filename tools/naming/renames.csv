@@ -3983,23 +3983,6 @@ cov:B3w:38,B3w,alias,DefaultDoFStorage,fall_n::mesh::DefaultDoFStorage,dof,code,
 cov:B3w:39,B3w,function,labels,fall_n::mesh::labels,fall_n,code,"[adl] label table of an enum, found by argument-dependent lookup; [coverage] leaf kept; namespace from the file's rows and destinations.csv",yes
 cov:B3w:40,B3w,function,to_string,fall_n::mesh::to_string,fall_n,code,"[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete, status leaves, status merge, status open",yes
 cov:B3w:41,B3w,function,align_to_beam,fall_n::mesh::align_to_beam,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
-cov:B3w:42,B3w,type,RebarBar,fall_n::mesh::RebarBar,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B3w:43,B3w,type,RebarNodeEmbedding,fall_n::mesh::RebarNodeEmbedding,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B3w:44,B3w,type,RebarSpec,fall_n::mesh::RebarSpec,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
-cov:B3w:45,B3w,type,EmbeddedRebarPolyline,fall_n::mesh::EmbeddedRebarPolyline,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B3w:46,B3w,type,EmbeddedRebarSpec,fall_n::mesh::EmbeddedRebarSpec,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B3w:47,B3w,type,EmbeddedRebarElementMetadata,fall_n::mesh::EmbeddedRebarElementMetadata,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B3w:48,B3w,type,RebarLineInterpolation,fall_n::mesh::RebarLineInterpolation,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B3w:49,B3w,function,resolve_rebar_line_num_nodes,fall_n::mesh::resolve_rebar_line_num_nodes,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B3w:50,B3w,type,RebarElementRange,fall_n::mesh::RebarElementRange,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B3w:51,B3w,type,ReinforcedDomainResult,fall_n::mesh::ReinforcedDomainResult,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B3w:52,B3w,function,prismatic_local_to_global,fall_n::mesh::prismatic_local_to_global,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B3w:53,B3w,function,make_prismatic_point_embedding,fall_n::mesh::make_prismatic_point_embedding,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
-cov:B3w:54,B3w,function,make_reinforced_prismatic_domain,fall_n::mesh::make_reinforced_prismatic_domain,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
-cov:B3w:55,B3w,type,LagrangeBasis_1D,fall_n::geom::LagrangeBasis_1D,interpolation,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B3w:56,B3w,type,LagrangeInterpolator_1D,fall_n::geom::LagrangeInterpolator_1D,interpolation,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B3w:57,B3w,type,LagrangeBasis_ND,fall_n::geom::LagrangeBasis_ND,interpolation,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B3w:58,B3w,type,LagrangeInterpolator_ND,fall_n::geom::LagrangeInterpolator_ND,interpolation,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B3w:59,B3w,function,read_number,fall_n::mesh::msh::detail::read_number,gmsh::detail,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 cov:B4w:1,B4w,function,apply_traction,fall_n::bc::apply_traction,surface_load,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
 cov:B4w:2,B4w,alias,TimeFunction,fall_n::bc::TimeFunction,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
@@ -4377,3 +4360,12 @@ b2c:5,B2c,member,set_weights,fill_weights,class:CellRule,code,math-gauss:153 wit
 b2c:6,B2c,member,set_integration_points,fill_points,class:CellRule,code,math-gauss:154 with the class name after B2w,yes
 b2c:7,B2c,member,get_point_coords,xi,class:CellRule,code,"math-gauss:155 with the class name after B2w; the uninstantiated branches of SimplexRule follow",yes
 b2c:8,B2c,member,get_point_weight,weight,class:CellRule,code,"math-gauss:156 with the class name after B2w; the uninstantiated branches of SimplexRule follow",yes
+rc:196,B7w,type,RebarSpec,fall_n::rc::RebarSpec,fall_n,code,longitudinal bars of a reinforced box,yes
+rc:196,B7,type,RebarSpec,fall_n::rc::LongitudinalBars,fall_n::rc,code,longitudinal bars of a reinforced box (author 2026-12-14),yes
+rc:197,B7w,type,EmbeddedRebarSpec,fall_n::rc::EmbeddedRebarSpec,fall_n,code,embedded paths (ties; stirrup legs) of a reinforced box,yes
+rc:197,B7,type,EmbeddedRebarSpec,fall_n::rc::TransverseSpec,fall_n::rc,code,embedded paths (ties; stirrup legs) of a reinforced box (author 2026-12-14),yes
+rc:198,B7w,function,make_prismatic_point_embedding,fall_n::rc::make_prismatic_point_embedding,fall_n,code,host cell and parent coordinates of one bar node,yes
+rc:198,B7,function,make_prismatic_point_embedding,fall_n::rc::embed_point,fall_n::rc,code,host cell and parent coordinates of one bar node (author 2026-12-14),yes
+rc:199,B7w,function,make_reinforced_prismatic_domain,fall_n::rc::make_reinforced_prismatic_domain,fall_n,code,box with embedded bars,yes
+rc:199,B7,function,make_reinforced_prismatic_domain,fall_n::rc::make_reinforced_box,fall_n::rc,code,returns rc::ReinforcedBox; parallel to mesh::make_box (author 2026-12-14),yes
+geom-mesh:456b,B3,enum,MSH_ElementType,fall_n::mesh::msh::CellType,fall_n::mesh::msh,code,MSH element-type codes; the library calls mesh entities cells (author 2026-12-14),yes
