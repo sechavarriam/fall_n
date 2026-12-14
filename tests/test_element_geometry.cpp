@@ -26,7 +26,7 @@ TEST_CASE("type erasure accepts an embedded topological dimension") {
   // Line element (topological_dim = 1) embedded in 3D.
   std::optional<std::array<Node<dim> *, 2>> nodes{std::array<Node<dim> *, 2>{&n1, &n2}};
   LagrangeElement3D<2> element(nodes);
-  GaussLegendreCellIntegrator<2> integrator;
+  fall_n::gauss::GaussLegendreCellIntegrator<2> integrator;
 
   ElementGeometry<dim> geom(element, integrator);
 
@@ -58,7 +58,7 @@ TEST_CASE("integrating a constant over the unit square") {
   // i.e. bottom-left, bottom-right, top-left, top-right  (ξ varies fastest)
   std::optional<std::array<Node<dim> *, 4>> nodes{std::array<Node<dim> *, 4>{&n1, &n2, &n4, &n3}};
   LagrangeElement2D<2, 2> element(nodes);
-  GaussLegendreCellIntegrator<2, 2> integrator;
+  fall_n::gauss::GaussLegendreCellIntegrator<2, 2> integrator;
 
   ElementGeometry<dim> geom(element, integrator);
 
@@ -93,7 +93,7 @@ TEST_CASE("reference integration point span refers to stable storage") {
   // Tensor-product ordering: BL, BR, TL, TR → {n1, n2, n4, n3}
   std::optional<std::array<Node<dim> *, 4>> nodes{std::array<Node<dim> *, 4>{&n1, &n2, &n4, &n3}};
   LagrangeElement2D<2, 2> element(nodes);
-  GaussLegendreCellIntegrator<2, 2> integrator;
+  fall_n::gauss::GaussLegendreCellIntegrator<2, 2> integrator;
   ElementGeometry<dim> geom(element, integrator);
 
   const auto p0 = geom.reference_integration_point(0);
@@ -121,7 +121,7 @@ TEST_CASE("copy and assignment preserve geometry metadata") {
   std::optional<std::array<Node<dim> *, 4>> nodes{
       std::array<Node<dim> *, 4>{&n1, &n2, &n4, &n3}};
   LagrangeElement2D<2, 2> element(nodes);
-  GaussLegendreCellIntegrator<2, 2> integrator;
+  fall_n::gauss::GaussLegendreCellIntegrator<2, 2> integrator;
   ElementGeometry<dim> geom(element, integrator);
 
   geom.set_sieve_id(17);
@@ -174,7 +174,7 @@ TEST_CASE("length of a line embedded in 3D") {
 
   std::optional<std::array<Node<dim> *, 2>> nodes{std::array<Node<dim> *, 2>{&n1, &n2}};
   LagrangeElement3D<2> element(nodes);
-  GaussLegendreCellIntegrator<2> integrator;
+  fall_n::gauss::GaussLegendreCellIntegrator<2> integrator;
   ElementGeometry<dim> geom(element, integrator);
 
   double length = geom.integrate([](std::span<const double>) { return 1.0; });
@@ -233,7 +233,7 @@ TEST_CASE("area of an inclined plane in 3D") {
   std::optional<std::array<Node<dim> *, 4>> nodes{
       std::array<Node<dim> *, 4>{&n1, &n2, &n4, &n3}};
   LagrangeElement<3, 2, 2> element(nodes); // 2D surface in 3D
-  GaussLegendreCellIntegrator<2, 2> integrator;
+  fall_n::gauss::GaussLegendreCellIntegrator<2, 2> integrator;
   ElementGeometry<dim> geom(element, integrator);
 
   // Check topology
@@ -270,7 +270,7 @@ TEST_CASE("scaled rectangle in 2D") {
   std::optional<std::array<Node<dim> *, 4>> nodes{
       std::array<Node<dim> *, 4>{&n1, &n2, &n4, &n3}};
   LagrangeElement2D<2, 2> element(nodes);
-  GaussLegendreCellIntegrator<2, 2> integrator;
+  fall_n::gauss::GaussLegendreCellIntegrator<2, 2> integrator;
   ElementGeometry<dim> geom(element, integrator);
 
   // differential_measure = |detJ| = (2/2)*(3/2) = 1.5 (constant for affine)
@@ -319,7 +319,7 @@ TEST_CASE("quadrature order on a quadratic field in 2D") {
   const double exact = 1.0 / 3.0;
   // 1×1 Gauss: 1 point — cannot integrate x² exactly
   {
-    GaussLegendreCellIntegrator<1, 1> integ;
+    fall_n::gauss::GaussLegendreCellIntegrator<1, 1> integ;
     ElementGeometry<dim> geom(element, integ);
     double val = geom.integrate([&](auto xi) { return integrand(geom, xi); });
     CHECK(!approx(val, exact, 1e-6));  // Must NOT be exact
@@ -327,7 +327,7 @@ TEST_CASE("quadrature order on a quadratic field in 2D") {
 
   // 2×2 Gauss: exact for quadratics
   {
-    GaussLegendreCellIntegrator<2, 2> integ;
+    fall_n::gauss::GaussLegendreCellIntegrator<2, 2> integ;
     ElementGeometry<dim> geom(element, integ);
     double val = geom.integrate([&](auto xi) { return integrand(geom, xi); });
     CHECK(approx(val, exact, 1e-10));
@@ -335,7 +335,7 @@ TEST_CASE("quadrature order on a quadratic field in 2D") {
 
   // 3×3 Gauss: also exact
   {
-    GaussLegendreCellIntegrator<3, 3> integ;
+    fall_n::gauss::GaussLegendreCellIntegrator<3, 3> integ;
     ElementGeometry<dim> geom(element, integ);
     double val = geom.integrate([&](auto xi) { return integrand(geom, xi); });
     CHECK(approx(val, exact, 1e-10));
@@ -360,7 +360,7 @@ TEST_CASE("quadrature order on a quartic along a line") {
 
   // n=2: not exact
   {
-    GaussLegendreCellIntegrator<2> integ;
+    fall_n::gauss::GaussLegendreCellIntegrator<2> integ;
     ElementGeometry<dim> geom(element, integ);
     double val = geom.integrate([&](auto xi) {
       auto X = geom.map_local_point(xi);
@@ -371,7 +371,7 @@ TEST_CASE("quadrature order on a quartic along a line") {
 
   // n=3: exact
   {
-    GaussLegendreCellIntegrator<3> integ;
+    fall_n::gauss::GaussLegendreCellIntegrator<3> integ;
     ElementGeometry<dim> geom(element, integ);
     double val = geom.integrate([&](auto xi) {
       auto X = geom.map_local_point(xi);
@@ -382,7 +382,7 @@ TEST_CASE("quadrature order on a quartic along a line") {
 
   // n=5: exact
   {
-    GaussLegendreCellIntegrator<5> integ;
+    fall_n::gauss::GaussLegendreCellIntegrator<5> integ;
     ElementGeometry<dim> geom(element, integ);
     double val = geom.integrate([&](auto xi) {
       auto X = geom.map_local_point(xi);
@@ -413,7 +413,7 @@ TEST_CASE("surface integral of a scalar field on an inclined plane") {
   std::optional<std::array<Node<dim> *, 4>> nodes{
       std::array<Node<dim> *, 4>{&n1, &n2, &n4, &n3}};
   LagrangeElement<3, 2, 2> element(nodes);
-  GaussLegendreCellIntegrator<2, 2> integrator;
+  fall_n::gauss::GaussLegendreCellIntegrator<2, 2> integrator;
   ElementGeometry<dim> geom(element, integrator);
 
   double result = geom.integrate([&](std::span<const double> xi) {
@@ -447,7 +447,7 @@ TEST_CASE("volume and first moment of a hexahedron") {
   std::optional<std::array<Node<dim>*, 8>> nodes{
       std::array<Node<dim>*, 8>{&n0, &n1, &n2, &n3, &n4, &n5, &n6, &n7}};
   LagrangeElement3D<2, 2, 2> element(nodes);
-  GaussLegendreCellIntegrator<2, 2, 2> integrator;
+  fall_n::gauss::GaussLegendreCellIntegrator<2, 2, 2> integrator;
   ElementGeometry<dim> geom(element, integrator);
 
   CHECK(geom.topological_dimension() == 3);
@@ -495,7 +495,7 @@ TEST_CASE("hexahedron quadrature on a product of quadratics") {
 
   // 1×1×1: not exact
   {
-    GaussLegendreCellIntegrator<1, 1, 1> integ;
+    fall_n::gauss::GaussLegendreCellIntegrator<1, 1, 1> integ;
     ElementGeometry<dim> geom(element, integ);
     double val = geom.integrate([&](auto xi) { return field(geom, xi); });
     CHECK(!approx(val, exact, 1e-6));
@@ -503,7 +503,7 @@ TEST_CASE("hexahedron quadrature on a product of quadratics") {
 
   // 2×2×2: exact (each variable degree 2 → needs ≥ 2 points)
   {
-    GaussLegendreCellIntegrator<2, 2, 2> integ;
+    fall_n::gauss::GaussLegendreCellIntegrator<2, 2, 2> integ;
     ElementGeometry<dim> geom(element, integ);
     double val = geom.integrate([&](auto xi) { return field(geom, xi); });
     CHECK(approx(val, exact, 1e-10));
@@ -511,7 +511,7 @@ TEST_CASE("hexahedron quadrature on a product of quadratics") {
 
   // 3×3×3: also exact with extra precision
   {
-    GaussLegendreCellIntegrator<3, 3, 3> integ;
+    fall_n::gauss::GaussLegendreCellIntegrator<3, 3, 3> integ;
     ElementGeometry<dim> geom(element, integ);
     double val = geom.integrate([&](auto xi) { return field(geom, xi); });
     CHECK(approx(val, exact, 1e-12));
@@ -532,25 +532,25 @@ TEST_CASE("line length under increasing quadrature order") {
 
   // n=1
   {
-    GaussLegendreCellIntegrator<1> integ;
+    fall_n::gauss::GaussLegendreCellIntegrator<1> integ;
     ElementGeometry<dim> geom(element, integ);
     CHECK(approx(geom.integrate([](auto) { return 1.0; }), 5.0, 1e-10));
   }
   // n=2
   {
-    GaussLegendreCellIntegrator<2> integ;
+    fall_n::gauss::GaussLegendreCellIntegrator<2> integ;
     ElementGeometry<dim> geom(element, integ);
     CHECK(approx(geom.integrate([](auto) { return 1.0; }), 5.0, 1e-10));
   }
   // n=5
   {
-    GaussLegendreCellIntegrator<5> integ;
+    fall_n::gauss::GaussLegendreCellIntegrator<5> integ;
     ElementGeometry<dim> geom(element, integ);
     CHECK(approx(geom.integrate([](auto) { return 1.0; }), 5.0, 1e-10));
   }
   // n=10
   {
-    GaussLegendreCellIntegrator<10> integ;
+    fall_n::gauss::GaussLegendreCellIntegrator<10> integ;
     ElementGeometry<dim> geom(element, integ);
     CHECK(approx(geom.integrate([](auto) { return 1.0; }), 5.0, 1e-10));
   }
@@ -570,7 +570,7 @@ TEST_CASE("matrix integration over an inclined plane") {
   std::optional<std::array<Node<dim> *, 4>> nodes{
       std::array<Node<dim> *, 4>{&n1, &n2, &n4, &n3}};
   LagrangeElement<3, 2, 2> element(nodes);
-  GaussLegendreCellIntegrator<2, 2> integrator;
+  fall_n::gauss::GaussLegendreCellIntegrator<2, 2> integrator;
   ElementGeometry<dim> geom(element, integrator);
 
   const Eigen::MatrixXd I3 = Eigen::MatrixXd::Identity(3, 3);
@@ -594,7 +594,7 @@ TEST_CASE("line embedded in 2D") {
 
   std::optional<std::array<Node<dim>*, 2>> nodes{std::array<Node<dim>*, 2>{&a, &b}};
   LagrangeElement2D<2> element(nodes);
-  GaussLegendreCellIntegrator<2> integrator;
+  fall_n::gauss::GaussLegendreCellIntegrator<2> integrator;
   ElementGeometry<dim> geom(element, integrator);
 
   CHECK(geom.topological_dimension() == 1);
@@ -635,7 +635,7 @@ TEST_CASE("anisotropic quadrature orders") {
 
   // 2×1 Gauss (2 in ξ, 1 in η): exact
   {
-    GaussLegendreCellIntegrator<2, 1> integ;
+    fall_n::gauss::GaussLegendreCellIntegrator<2, 1> integ;
     ElementGeometry<dim> geom(element, integ);
     CHECK(geom.num_integration_points() == 2);
     double val = geom.integrate([&](auto xi) { return f(geom, xi); });
@@ -644,7 +644,7 @@ TEST_CASE("anisotropic quadrature orders") {
 
   // 1×1 Gauss: NOT exact for x³
   {
-    GaussLegendreCellIntegrator<1, 1> integ;
+    fall_n::gauss::GaussLegendreCellIntegrator<1, 1> integ;
     ElementGeometry<dim> geom(element, integ);
     double val = geom.integrate([&](auto xi) { return f(geom, xi); });
     CHECK(!approx(val, 0.25, 1e-6));
@@ -652,7 +652,7 @@ TEST_CASE("anisotropic quadrature orders") {
 
   // 3×1 Gauss: also exact
   {
-    GaussLegendreCellIntegrator<3, 1> integ;
+    fall_n::gauss::GaussLegendreCellIntegrator<3, 1> integ;
     ElementGeometry<dim> geom(element, integ);
     CHECK(geom.num_integration_points() == 3);
     double val = geom.integrate([&](auto xi) { return f(geom, xi); });
@@ -678,25 +678,25 @@ TEST_CASE("inclined plane area under increasing quadrature order") {
 
   // 1×1
   {
-    GaussLegendreCellIntegrator<1, 1> integ;
+    fall_n::gauss::GaussLegendreCellIntegrator<1, 1> integ;
     ElementGeometry<dim> geom(element, integ);
     CHECK(approx(geom.integrate([](auto) { return 1.0; }), exact_area, 1e-10));
   }
   // 2×2
   {
-    GaussLegendreCellIntegrator<2, 2> integ;
+    fall_n::gauss::GaussLegendreCellIntegrator<2, 2> integ;
     ElementGeometry<dim> geom(element, integ);
     CHECK(approx(geom.integrate([](auto) { return 1.0; }), exact_area, 1e-10));
   }
   // 3×3
   {
-    GaussLegendreCellIntegrator<3, 3> integ;
+    fall_n::gauss::GaussLegendreCellIntegrator<3, 3> integ;
     ElementGeometry<dim> geom(element, integ);
     CHECK(approx(geom.integrate([](auto) { return 1.0; }), exact_area, 1e-10));
   }
   // 5×5
   {
-    GaussLegendreCellIntegrator<5, 5> integ;
+    fall_n::gauss::GaussLegendreCellIntegrator<5, 5> integ;
     ElementGeometry<dim> geom(element, integ);
     CHECK(approx(geom.integrate([](auto) { return 1.0; }), exact_area, 1e-12));
   }
@@ -721,7 +721,7 @@ struct ShellFixture {
 
     Node<dim> n0, n1, n2, n3;
     LagrangeElement3D<2, 2> element;
-    GaussLegendreCellIntegrator<2, 2> integrator;
+    fall_n::gauss::GaussLegendreCellIntegrator<2, 2> integrator;
     ElementGeometry<dim> geom;
 
     // Material: E=200, ν=0.3, t=0.1

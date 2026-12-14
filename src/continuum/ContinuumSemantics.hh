@@ -102,7 +102,7 @@ using CurrentConfigurationTag = ConfigurationTag<ConfigurationKind::current>;
 using CorotatedConfigurationTag = ConfigurationTag<ConfigurationKind::corotated>;
 
 template <std::size_t dim, ConfigurationKind Kind>
-    requires ValidDim<dim>
+    requires fall_n::math::ValidDim<dim>
 struct ConfigurationPoint {
     static constexpr std::size_t dimension = dim;
     static constexpr ConfigurationKind configuration_kind = Kind;
@@ -141,7 +141,7 @@ template <std::size_t dim>
 using CorotatedPoint = ConfigurationPoint<dim, ConfigurationKind::corotated>;
 
 template <std::size_t dim, ConfigurationKind From, ConfigurationKind To>
-    requires ValidDim<dim>
+    requires fall_n::math::ValidDim<dim>
 struct PlacementMap {
     using DomainPointT = ConfigurationPoint<dim, From>;
     using ImagePointT = ConfigurationPoint<dim, To>;
@@ -152,7 +152,7 @@ struct PlacementMap {
 
     DomainPointT domain_point{};
     ImagePointT image_point{};
-    Tensor2<dim> gradient = Tensor2<dim>::identity();
+    fall_n::math::Tensor2<dim> gradient = fall_n::math::Tensor2<dim>::identity();
     double jacobian{1.0};
 
     constexpr PlacementMap() = default;
@@ -160,7 +160,7 @@ struct PlacementMap {
     constexpr PlacementMap(
         const DomainPointT& from_point,
         const ImagePointT& to_point,
-        const Tensor2<dim>& map_gradient) noexcept
+        const fall_n::math::Tensor2<dim>& map_gradient) noexcept
         : domain_point{from_point},
           image_point{to_point},
           gradient{map_gradient},
@@ -185,7 +185,7 @@ template <std::size_t dim>
 using CorotatedPlacement = PlacementMap<dim, ConfigurationKind::material_body, ConfigurationKind::corotated>;
 
 template <std::size_t dim>
-    requires ValidDim<dim>
+    requires fall_n::math::ValidDim<dim>
 struct MotionSnapshot {
     static constexpr std::size_t dimension = dim;
 
@@ -193,7 +193,7 @@ struct MotionSnapshot {
     BodyPoint<dim> body_point{};
     ReferencePoint<dim> reference_point{};
     CurrentPoint<dim> current_point{};
-    Tensor2<dim> deformation_gradient = Tensor2<dim>::identity();
+    fall_n::math::Tensor2<dim> deformation_gradient = fall_n::math::Tensor2<dim>::identity();
     double jacobian{1.0};
 
     [[nodiscard]] bool is_locally_invertible(double tolerance = 0.0) const noexcept {

@@ -28,24 +28,24 @@ constexpr bool approx(double a, double b, double tol = 1e-10) {
 // =============================================================================
 
 TEST_CASE("Tensor2 identity trace") {
-    auto I = Tensor2<3>::identity();
+    auto I = fall_n::math::Tensor2<3>::identity();
     CHECK(approx(I.trace(), 3.0));
     CHECK(approx(I.determinant(), 1.0));
 }
 
 TEST_CASE("Tensor2 inverse") {
     // F = simple shear: F = I + γ e1⊗e2 with γ = 0.3
-    auto F = Tensor2<3>::identity();
+    auto F = fall_n::math::Tensor2<3>::identity();
     F(0, 1) = 0.3;
 
     auto Finv = F.inverse();
     auto product = F.dot(Finv);  // should be I
 
-    CHECK(product.approx_equal(Tensor2<3>::identity(), 1e-12));
+    CHECK(product.approx_equal(fall_n::math::Tensor2<3>::identity(), 1e-12));
 }
 
 TEST_CASE("Tensor2 transpose") {
-    Tensor2<3> A;
+    fall_n::math::Tensor2<3> A;
     A(0, 1) = 1.0; A(1, 0) = 2.0;
     A(0, 2) = 3.0; A(2, 0) = 4.0;
     auto At = A.transpose();
@@ -54,11 +54,11 @@ TEST_CASE("Tensor2 transpose") {
 }
 
 TEST_CASE("Tensor2 double contraction") {
-    auto I = Tensor2<3>::identity();
+    auto I = fall_n::math::Tensor2<3>::identity();
     // I : I = δ_ij δ_ij = dim = 3
     CHECK(approx(I.double_contract(I), 3.0));
 
-    Tensor2<3> A;
+    fall_n::math::Tensor2<3> A;
     for (std::size_t i = 0; i < 3; ++i)
         for (std::size_t j = 0; j < 3; ++j)
             A(i, j) = static_cast<double>(i * 3 + j + 1);
@@ -68,7 +68,7 @@ TEST_CASE("Tensor2 double contraction") {
 }
 
 TEST_CASE("Tensor2 symmetric and skew decomposition") {
-    Tensor2<3> A;
+    fall_n::math::Tensor2<3> A;
     A(0, 1) = 3.0; A(1, 0) = 1.0;
     A(0, 2) = 5.0; A(2, 0) = 2.0;
     A(1, 2) = 4.0; A(2, 1) = 6.0;
@@ -86,7 +86,7 @@ TEST_CASE("Tensor2 symmetric and skew decomposition") {
 
 TEST_CASE("Tensor2 invariants") {
     // Matrix with known eigenvalues: diag(2, 3, 5)
-    Tensor2<3> A;
+    fall_n::math::Tensor2<3> A;
     A(0, 0) = 2.0; A(1, 1) = 3.0; A(2, 2) = 5.0;
 
     // I1 = 2+3+5 = 10
@@ -98,12 +98,12 @@ TEST_CASE("Tensor2 invariants") {
 }
 
 TEST_CASE("Tensor2 deviatoric") {
-    auto A = Tensor2<3>::identity() * 6.0;  // 6I → tr = 18
+    auto A = fall_n::math::Tensor2<3>::identity() * 6.0;  // 6I → tr = 18
     auto devA = A.deviatoric();
     // dev(αI) = αI - (α·dim/dim)I = 0
-    CHECK(devA.approx_equal(Tensor2<3>::zero(), 1e-14));
+    CHECK(devA.approx_equal(fall_n::math::Tensor2<3>::zero(), 1e-14));
 
-    Tensor2<3> B;
+    fall_n::math::Tensor2<3> B;
     B(0, 0) = 1.0; B(1, 1) = 2.0; B(2, 2) = 3.0;
     auto devB = B.deviatoric();
     // tr(dev(B)) = 0
@@ -113,7 +113,7 @@ TEST_CASE("Tensor2 deviatoric") {
 TEST_CASE("Tensor2 dyadic") {
     Eigen::Vector3d a{1.0, 0.0, 0.0};
     Eigen::Vector3d b{0.0, 1.0, 0.0};
-    auto ab = Tensor2<3>::dyadic(a, b);
+    auto ab = fall_n::math::Tensor2<3>::dyadic(a, b);
     // Only (0,1) should be 1
     CHECK(approx(ab(0, 1), 1.0));
     CHECK(approx(ab(1, 0), 0.0));
@@ -126,7 +126,7 @@ TEST_CASE("Tensor2 dyadic") {
 
 TEST_CASE("symmetric Tensor2 Voigt mapping") {
     // 3D: verify that the Voigt index map is consistent
-    using ST = SymmetricTensor2<3>;
+    using ST = fall_n::math::SymmetricTensor2<3>;
 
     // Diagonal: (0,0)→0, (1,1)→1, (2,2)→2
     CHECK(ST::voigt_index(0, 0) == 0);
@@ -146,7 +146,7 @@ TEST_CASE("symmetric Tensor2 Voigt mapping") {
 
 TEST_CASE("symmetric Tensor2 multi-index subscript") {
     // C++23 T[i,j] — zero-cost matrix view over Voigt storage
-    SymmetricTensor2<3> T(1.0, 2.0, 3.0, 0.4, 0.5, 0.6);
+    fall_n::math::SymmetricTensor2<3> T(1.0, 2.0, 3.0, 0.4, 0.5, 0.6);
 
     // Read: diagonal entries match Voigt components 0,1,2
     CHECK(approx(T[0,0], 1.0));
@@ -165,7 +165,7 @@ TEST_CASE("symmetric Tensor2 multi-index subscript") {
     CHECK(approx(T[5], 9.9));   // Voigt index 5
 
     // 2D
-    SymmetricTensor2<2> S(10.0, 20.0, 5.0);
+    fall_n::math::SymmetricTensor2<2> S(10.0, 20.0, 5.0);
     CHECK(approx(S[0,0], 10.0));
     CHECK(approx(S[1,1], 20.0));
     CHECK(approx(S[0,1], 5.0));
@@ -174,7 +174,7 @@ TEST_CASE("symmetric Tensor2 multi-index subscript") {
 
 TEST_CASE("subscript and matrix access agree") {
     // T[i,j] must agree with matrix()(i,j) for ALL entries of a general tensor
-    SymmetricTensor2<3> T(6.0, 3.0, 5.0, 0.4, 0.7, 1.2);
+    fall_n::math::SymmetricTensor2<3> T(6.0, 3.0, 5.0, 0.4, 0.7, 1.2);
     auto M = T.matrix();
 
     bool all_ok = true;
@@ -187,7 +187,7 @@ TEST_CASE("subscript and matrix access agree") {
 
 TEST_CASE("subscript builds a tensor from scratch") {
     // Build a tensor entirely through T[i,j] writes
-    SymmetricTensor2<3> sigma;  // zero
+    fall_n::math::SymmetricTensor2<3> sigma;  // zero
 
     // Uniaxial stress σ₁₁ = 250 MPa
     sigma[0,0] = 250.0;
@@ -196,7 +196,7 @@ TEST_CASE("subscript builds a tensor from scratch") {
     CHECK(approx(sigma[1,1], 0.0));
     CHECK(approx(sigma[2,2], 0.0));
     CHECK(approx(sigma.trace(), 250.0));
-    CHECK(approx(stress::von_mises(sigma), 250.0, 1e-8));
+    CHECK(approx(fall_n::math::von_mises(sigma), 250.0, 1e-8));
 
     // Then add shear: σ₁₂ = 50  (through [1,0] → same as [0,1])
     sigma[1,0] = 50.0;
@@ -205,13 +205,13 @@ TEST_CASE("subscript builds a tensor from scratch") {
 
     // von Mises with shear: σ_eq = √(σ₁₁² + 3·σ₁₂²)  for this state
     double vm_expected = std::sqrt(250.0*250.0 + 3.0*50.0*50.0);
-    CHECK(approx(stress::von_mises(sigma), vm_expected, 1e-8));
+    CHECK(approx(fall_n::math::von_mises(sigma), vm_expected, 1e-8));
 }
 
 TEST_CASE("subscript double contraction by hand") {
     // Compute σ:ε manually via T[i,j] loops and compare to double_contract()
-    SymmetricTensor2<3> sigma(100.0, 200.0, 300.0, 10.0, 20.0, 30.0);
-    SymmetricTensor2<3> eps(0.001, 0.002, 0.003, 0.0001, 0.0002, 0.0003);
+    fall_n::math::SymmetricTensor2<3> sigma(100.0, 200.0, 300.0, 10.0, 20.0, 30.0);
+    fall_n::math::SymmetricTensor2<3> eps(0.001, 0.002, 0.003, 0.0001, 0.0002, 0.0003);
 
     // Manual: σ:ε = Σ_ij σ_ij ε_ij  (full double sum, using symmetry)
     double manual = 0.0;
@@ -224,7 +224,7 @@ TEST_CASE("subscript double contraction by hand") {
 }
 
 TEST_CASE("subscript trace by hand") {
-    SymmetricTensor2<3> T(7.0, 11.0, 13.0, 0.5, 0.3, 0.1);
+    fall_n::math::SymmetricTensor2<3> T(7.0, 11.0, 13.0, 0.5, 0.3, 0.1);
 
     double manual_trace = T[0,0] + T[1,1] + T[2,2];
     CHECK(approx(manual_trace, T.trace()));
@@ -232,7 +232,7 @@ TEST_CASE("subscript trace by hand") {
 
 TEST_CASE("subscript determinant by hand") {
     // det(T) via Sarrus rule using T[i,j]
-    SymmetricTensor2<3> T(4.0, 5.0, 6.0, 0.3, 0.2, 0.1);
+    fall_n::math::SymmetricTensor2<3> T(4.0, 5.0, 6.0, 0.3, 0.2, 0.1);
 
     double manual_det = T[0,0] * (T[1,1]*T[2,2] - T[1,2]*T[2,1])
                       - T[0,1] * (T[1,0]*T[2,2] - T[1,2]*T[2,0])
@@ -243,7 +243,7 @@ TEST_CASE("subscript determinant by hand") {
 
 TEST_CASE("subscript inverse verification") {
     // Build T via [i,j], invert, verify T·T⁻¹ = I through [i,j]
-    SymmetricTensor2<3> T;
+    fall_n::math::SymmetricTensor2<3> T;
     T[0,0] = 10.0;  T[1,1] = 8.0;  T[2,2] = 6.0;
     T[0,1] = 1.0;   T[0,2] = 0.5;  T[1,2] = 0.3;
 
@@ -266,11 +266,11 @@ TEST_CASE("subscript inverse verification") {
 TEST_CASE("subscript construction of a strain from F") {
     // Manually compute Green-Lagrange E = ½(FᵀF − I) using [i,j]
     // and compare to strain::green_lagrange()
-    auto F = Tensor2<3>::identity();
+    auto F = fall_n::math::Tensor2<3>::identity();
     F(0,0) = 1.3; F(0,1) = 0.1; F(1,1) = 0.95; F(2,2) = 1.05;
 
     // Manual: E_ij = ½(Σ_k F_ki F_kj − δ_ij)
-    SymmetricTensor2<3> E_manual;
+    fall_n::math::SymmetricTensor2<3> E_manual;
     for (std::size_t i = 0; i < 3; ++i) {
         for (std::size_t j = i; j < 3; ++j) {
             double FtF_ij = 0.0;
@@ -281,14 +281,14 @@ TEST_CASE("subscript construction of a strain from F") {
         }
     }
 
-    auto E_func = strain::green_lagrange(F);
+    auto E_func = fall_n::math::green_lagrange(F);
     CHECK(E_manual.approx_equal(E_func, 1e-12));
 }
 
 TEST_CASE("subscript writes enforce symmetry") {
     // Writing through [1,2] must be readable through [2,1]
     // (they share the same Voigt slot)
-    SymmetricTensor2<3> T;
+    fall_n::math::SymmetricTensor2<3> T;
 
     // Write every off-diagonal through the upper-triangle index
     T[0,1] = 1.1;
@@ -307,11 +307,11 @@ TEST_CASE("subscript writes enforce symmetry") {
 
 TEST_CASE("subscript 2D strain workflow") {
     // 2D plane-strain workflow entirely through [i,j]
-    Tensor2<2> F = Tensor2<2>::identity();
+    fall_n::math::Tensor2<2> F = fall_n::math::Tensor2<2>::identity();
     F(0,0) = 1.1; F(0,1) = 0.05; F(1,1) = 0.98;
 
     // Manual E_GL in 2D
-    SymmetricTensor2<2> E;
+    fall_n::math::SymmetricTensor2<2> E;
     for (std::size_t i = 0; i < 2; ++i) {
         for (std::size_t j = i; j < 2; ++j) {
             double FtF = 0.0;
@@ -321,7 +321,7 @@ TEST_CASE("subscript 2D strain workflow") {
         }
     }
 
-    auto E_ref = strain::green_lagrange(F);
+    auto E_ref = fall_n::math::green_lagrange(F);
     CHECK(E.approx_equal(E_ref, 1e-12));
 
     // Apply isotropic tangent via [i,j] loop: σ_IJ = Σ_KL C_Voigt(I,K) · ε_Voigt(K)
@@ -332,7 +332,7 @@ TEST_CASE("subscript 2D strain workflow") {
 
 TEST_CASE("subscript 1D") {
     // 1D: only T[0,0]
-    SymmetricTensor2<1> T(5.0);
+    fall_n::math::SymmetricTensor2<1> T(5.0);
     CHECK(approx(T[0,0], 5.0));
     T[0,0] = 42.0;
     CHECK(approx(T[0,0], 42.0));
@@ -341,14 +341,14 @@ TEST_CASE("subscript 1D") {
 
 TEST_CASE("subscript Cauchy stress transformation") {
     // Build S (2nd PK) through [i,j], push-forward to σ, verify σ[i,j] symmetry
-    SymmetricTensor2<3> S;
+    fall_n::math::SymmetricTensor2<3> S;
     S[0,0] = 100.0;  S[1,1] = 200.0;  S[2,2] = 150.0;
     S[0,1] = 30.0;   S[0,2] = 20.0;   S[1,2] = 10.0;
 
-    auto F = Tensor2<3>::identity();
+    auto F = fall_n::math::Tensor2<3>::identity();
     F(0,0) = 1.2; F(0,1) = 0.15; F(1,1) = 0.9; F(2,2) = 1.1;
 
-    auto sigma = stress::cauchy_from_2pk(S, F);
+    auto sigma = fall_n::math::cauchy_from_2pk(S, F);
 
     // Verify Cauchy symmetry through [i,j]
     bool sym_ok = true;
@@ -364,7 +364,7 @@ TEST_CASE("subscript Cauchy stress transformation") {
 }
 
 TEST_CASE("symmetric Tensor2 identity") {
-    auto I = SymmetricTensor2<3>::identity();
+    auto I = fall_n::math::SymmetricTensor2<3>::identity();
     CHECK(approx(I.trace(), 3.0));
     CHECK(approx(I.determinant(), 1.0));
     CHECK(approx(I.I1(), 3.0));
@@ -374,7 +374,7 @@ TEST_CASE("symmetric Tensor2 identity") {
 
 TEST_CASE("symmetric Tensor2 matrix round trip") {
     // Create a SymmetricTensor2 from components
-    SymmetricTensor2<3> S(1.0, 2.0, 3.0, 0.4, 0.5, 0.6);
+    fall_n::math::SymmetricTensor2<3> S(1.0, 2.0, 3.0, 0.4, 0.5, 0.6);
 
     // Convert to full matrix
     auto M = S.matrix();
@@ -385,18 +385,18 @@ TEST_CASE("symmetric Tensor2 matrix round trip") {
     CHECK(approx(M(1,2), M(2,1)));
 
     // Roundtrip: matrix → SymmetricTensor2 → matrix
-    SymmetricTensor2<3> S2{Tensor2<3>{M}};
+    fall_n::math::SymmetricTensor2<3> S2{fall_n::math::Tensor2<3>{M}};
     CHECK(S.approx_equal(S2, 1e-14));
 }
 
 TEST_CASE("symmetric Tensor2 double contraction") {
-    auto I = SymmetricTensor2<3>::identity();
+    auto I = fall_n::math::SymmetricTensor2<3>::identity();
     // I : I = δ_ij δ_ij = 3
     CHECK(approx(I.double_contract(I), 3.0));
 
     // Stress:strain product
-    SymmetricTensor2<3> sigma(100.0, 200.0, 300.0, 10.0, 20.0, 30.0);
-    SymmetricTensor2<3> eps(0.001, 0.002, 0.003, 0.0001, 0.0002, 0.0003);
+    fall_n::math::SymmetricTensor2<3> sigma(100.0, 200.0, 300.0, 10.0, 20.0, 30.0);
+    fall_n::math::SymmetricTensor2<3> eps(0.001, 0.002, 0.003, 0.0001, 0.0002, 0.0003);
 
     // σ:ε = Σ_diag σ_k ε_k + 2·Σ_offdiag σ_k ε_k
     double expected = 100*0.001 + 200*0.002 + 300*0.003
@@ -405,7 +405,7 @@ TEST_CASE("symmetric Tensor2 double contraction") {
 }
 
 TEST_CASE("symmetric Tensor2 engineering Voigt") {
-    SymmetricTensor2<3> eps(0.001, 0.002, 0.003, 0.004, 0.005, 0.006);
+    fall_n::math::SymmetricTensor2<3> eps(0.001, 0.002, 0.003, 0.004, 0.005, 0.006);
 
     auto eng = eps.voigt_engineering();
     // Diagonal unchanged
@@ -418,14 +418,14 @@ TEST_CASE("symmetric Tensor2 engineering Voigt") {
                                             approx(eng[5], 0.012)));
 
     // Set from engineering → back to tensor
-    SymmetricTensor2<3> eps2;
+    fall_n::math::SymmetricTensor2<3> eps2;
     eps2.set_from_engineering_voigt(eng);
     CHECK(eps.approx_equal(eps2, 1e-15));
 }
 
 TEST_CASE("symmetric Tensor2 invariants") {
     // T = diag(2, 3, 5)  → known eigenvalues
-    SymmetricTensor2<3> T(2.0, 3.0, 5.0, 0.0, 0.0, 0.0);
+    fall_n::math::SymmetricTensor2<3> T(2.0, 3.0, 5.0, 0.0, 0.0, 0.0);
 
     CHECK(approx(T.I1(), 10.0));
     CHECK(approx(T.I2(), 31.0));
@@ -433,7 +433,7 @@ TEST_CASE("symmetric Tensor2 invariants") {
 }
 
 TEST_CASE("symmetric Tensor2 deviatoric") {
-    SymmetricTensor2<3> T(4.0, 5.0, 6.0, 1.0, 2.0, 3.0);
+    fall_n::math::SymmetricTensor2<3> T(4.0, 5.0, 6.0, 1.0, 2.0, 3.0);
     auto devT = T.deviatoric();
     // tr(dev(T)) = 0
     CHECK(approx(devT.trace(), 0.0, 1e-14));
@@ -446,7 +446,7 @@ TEST_CASE("symmetric Tensor2 deviatoric") {
 
 TEST_CASE("symmetric Tensor2 spectral decomposition") {
     // Diagonal tensor: eigenvalues are the diagonal entries
-    SymmetricTensor2<3> D(2.0, 3.0, 5.0, 0.0, 0.0, 0.0);
+    fall_n::math::SymmetricTensor2<3> D(2.0, 3.0, 5.0, 0.0, 0.0, 0.0);
 
     auto evals = D.eigenvalues();
     // Eigenvalues in ascending order: 2, 3, 5
@@ -457,7 +457,7 @@ TEST_CASE("symmetric Tensor2 spectral decomposition") {
 
 TEST_CASE("symmetric Tensor2 tensor functions") {
     // T = diag(4, 9, 16)  → known spectral form
-    SymmetricTensor2<3> T(4.0, 9.0, 16.0, 0.0, 0.0, 0.0);
+    fall_n::math::SymmetricTensor2<3> T(4.0, 9.0, 16.0, 0.0, 0.0, 0.0);
 
     // sqrt(T) = diag(2, 3, 4)
     auto sqrtT = T.sqrt();
@@ -477,7 +477,7 @@ TEST_CASE("symmetric Tensor2 tensor functions") {
     CHECK(expLogT.approx_equal(T, 1e-10));
 
     // sqrt(T)² ≈ T
-    SymmetricTensor2<3> sqrtT_sq{Tensor2<3>{sqrtT.matrix() * sqrtT.matrix()}};
+    fall_n::math::SymmetricTensor2<3> sqrtT_sq{fall_n::math::Tensor2<3>{sqrtT.matrix() * sqrtT.matrix()}};
     CHECK(sqrtT_sq.approx_equal(T, 1e-10));
 
     // pow(T, 0.5) ≈ sqrt(T)
@@ -487,7 +487,7 @@ TEST_CASE("symmetric Tensor2 tensor functions") {
 
 TEST_CASE("symmetric Tensor2 inverse closed form") {
     // ── Diagonal tensor: easy to verify ──
-    SymmetricTensor2<3> D(2.0, 4.0, 5.0, 0.0, 0.0, 0.0);
+    fall_n::math::SymmetricTensor2<3> D(2.0, 4.0, 5.0, 0.0, 0.0, 0.0);
     auto Dinv = D.inverse();
     CHECK(approx(Dinv(0,0), 0.5));
     CHECK(approx(Dinv(1,1), 0.25));
@@ -495,7 +495,7 @@ TEST_CASE("symmetric Tensor2 inverse closed form") {
     CHECK(approx(Dinv(0,1), 0.0, 1e-14));
 
     // ── Full tensor with shear: T · T⁻¹ = I ──
-    SymmetricTensor2<3> S(6.0, 3.0, 5.0, 0.4, 0.7, 1.2);
+    fall_n::math::SymmetricTensor2<3> S(6.0, 3.0, 5.0, 0.4, 0.7, 1.2);
     auto Sinv = S.inverse();
     // Evaluate into a concrete matrix: S.matrix()/Sinv.matrix() are temporaries,
     // so an `auto` Eigen product would hold dangling references to them.
@@ -504,14 +504,14 @@ TEST_CASE("symmetric Tensor2 inverse closed form") {
     CHECK((product_mat - I3).norm() < 1e-10);
 
     // ── 2D: T·T⁻¹ = I ──
-    SymmetricTensor2<2> T2(3.0, 7.0, 1.5);
+    fall_n::math::SymmetricTensor2<2> T2(3.0, 7.0, 1.5);
     auto T2inv = T2.inverse();
     Eigen::Matrix2d prod2 = T2.matrix() * T2inv.matrix();
     auto I2 = Eigen::Matrix2d::Identity();
     CHECK((prod2 - I2).norm() < 1e-10);
 
     // ── 1D ──
-    SymmetricTensor2<1> T1(4.0);
+    fall_n::math::SymmetricTensor2<1> T1(4.0);
     auto T1inv = T1.inverse();
     CHECK(approx(T1inv[0], 0.25));
 }
@@ -524,7 +524,7 @@ TEST_CASE("Tensor4 isotropic elasticity") {
     // Steel-like: E = 200 GPa, ν = 0.3
     double E = 200.0e3;
     double nu = 0.3;
-    auto C = Tensor4<3>::isotropic_E_nu(E, nu);
+    auto C = fall_n::math::Tensor4<3>::isotropic_E_nu(E, nu);
 
     double lambda = E * nu / ((1 + nu) * (1 - 2 * nu));
     double mu     = E / (2 * (1 + nu));
@@ -551,10 +551,10 @@ TEST_CASE("Tensor4 contraction") {
     // C : ε  (uniaxial strain in x-direction)
     double E = 200.0e3;
     double nu = 0.3;
-    auto C = Tensor4<3>::isotropic_E_nu(E, nu);
+    auto C = fall_n::math::Tensor4<3>::isotropic_E_nu(E, nu);
 
     // Pure uniaxial strain: ε₁₁ = 0.001, rest = 0
-    SymmetricTensor2<3> eps(0.001, 0.0, 0.0, 0.0, 0.0, 0.0);
+    fall_n::math::SymmetricTensor2<3> eps(0.001, 0.0, 0.0, 0.0, 0.0, 0.0);
     auto sigma = C.contract(eps);
 
     double lambda = E * nu / ((1 + nu) * (1 - 2 * nu));
@@ -571,17 +571,17 @@ TEST_CASE("Tensor4 contraction") {
 }
 
 TEST_CASE("Tensor4 identity tensors") {
-    auto Isym = Tensor4<3>::symmetric_identity();
-    auto Ivol = Tensor4<3>::volumetric_projector();
-    auto Idev = Tensor4<3>::deviatoric_projector();
+    auto Isym = fall_n::math::Tensor4<3>::symmetric_identity();
+    auto Ivol = fall_n::math::Tensor4<3>::volumetric_projector();
+    auto Idev = fall_n::math::Tensor4<3>::deviatoric_projector();
 
     // Isym acting on identity: Isym : I = I
-    auto I = SymmetricTensor2<3>::identity();
+    auto I = fall_n::math::SymmetricTensor2<3>::identity();
     auto IonI = Isym.contract(I);
     CHECK(IonI.approx_equal(I, 1e-14));
 
     // Ivol : T = (1/3)tr(T) I
-    SymmetricTensor2<3> T(1.0, 2.0, 3.0, 0.0, 0.0, 0.0);
+    fall_n::math::SymmetricTensor2<3> T(1.0, 2.0, 3.0, 0.0, 0.0, 0.0);
     auto volT = Ivol.contract(T);
     auto expected_sph = T.spherical();
     CHECK(volT.approx_equal(expected_sph, 1e-14));
@@ -593,11 +593,11 @@ TEST_CASE("Tensor4 identity tensors") {
 }
 
 TEST_CASE("Tensor4 outer product") {
-    auto I = SymmetricTensor2<3>::identity();
-    auto IoI = ops::outer_product(I, I);
+    auto I = fall_n::math::SymmetricTensor2<3>::identity();
+    auto IoI = fall_n::math::outer_product(I, I);
 
     // I⊗I acting on T gives tr(T)·I
-    SymmetricTensor2<3> T(1.0, 2.0, 3.0, 0.5, 0.3, 0.1);
+    fall_n::math::SymmetricTensor2<3> T(1.0, 2.0, 3.0, 0.5, 0.3, 0.1);
     auto result = IoI.contract(T);
     auto expected = I * T.trace();  // tr(T) * I
     CHECK(result.approx_equal(expected, 1e-12));
@@ -610,52 +610,52 @@ TEST_CASE("Tensor4 outer product") {
 TEST_CASE("polar decomposition pure rotation") {
     // Pure rotation by 45° around z-axis
     double theta = std::numbers::pi / 4.0;
-    Tensor2<3> R_expected = Tensor2<3>::identity();
+    fall_n::math::Tensor2<3> R_expected = fall_n::math::Tensor2<3>::identity();
     R_expected(0,0) =  std::cos(theta); R_expected(0,1) = -std::sin(theta);
     R_expected(1,0) =  std::sin(theta); R_expected(1,1) =  std::cos(theta);
 
     // For pure rotation: F = R, U = I, V = I
-    auto [R, U, V] = ops::polar_decomposition(R_expected);
+    auto [R, U, V] = fall_n::math::polar_decomposition(R_expected);
 
     CHECK(R.approx_equal(R_expected, 1e-10));
-    CHECK(U.approx_equal(SymmetricTensor2<3>::identity(), 1e-10));
-    CHECK(V.approx_equal(SymmetricTensor2<3>::identity(), 1e-10));
+    CHECK(U.approx_equal(fall_n::math::SymmetricTensor2<3>::identity(), 1e-10));
+    CHECK(V.approx_equal(fall_n::math::SymmetricTensor2<3>::identity(), 1e-10));
 }
 
 TEST_CASE("polar decomposition stretch") {
     // Pure stretch: F = diag(2, 3, 1)  → U = F, R = I
-    Tensor2<3> F = Tensor2<3>::identity();
+    fall_n::math::Tensor2<3> F = fall_n::math::Tensor2<3>::identity();
     F(0,0) = 2.0; F(1,1) = 3.0;
 
-    auto [R, U, V] = ops::polar_decomposition(F);
+    auto [R, U, V] = fall_n::math::polar_decomposition(F);
 
-    CHECK(R.approx_equal(Tensor2<3>::identity(), 1e-10));
+    CHECK(R.approx_equal(fall_n::math::Tensor2<3>::identity(), 1e-10));
 
-    SymmetricTensor2<3> U_expected(2.0, 3.0, 1.0, 0.0, 0.0, 0.0);
+    fall_n::math::SymmetricTensor2<3> U_expected(2.0, 3.0, 1.0, 0.0, 0.0, 0.0);
     CHECK(U.approx_equal(U_expected, 1e-10));
 }
 
 TEST_CASE("polar decomposition general") {
     // General F: rotation + stretch
     double theta = 0.5;  // rad
-    Tensor2<3> R_pure = Tensor2<3>::identity();
+    fall_n::math::Tensor2<3> R_pure = fall_n::math::Tensor2<3>::identity();
     R_pure(0,0) =  std::cos(theta); R_pure(0,1) = -std::sin(theta);
     R_pure(1,0) =  std::sin(theta); R_pure(1,1) =  std::cos(theta);
 
-    Tensor2<3> U_pure = Tensor2<3>::identity();
+    fall_n::math::Tensor2<3> U_pure = fall_n::math::Tensor2<3>::identity();
     U_pure(0,0) = 1.5; U_pure(1,1) = 2.0;
 
-    Tensor2<3> F{(R_pure.matrix() * U_pure.matrix()).eval()};
+    fall_n::math::Tensor2<3> F{(R_pure.matrix() * U_pure.matrix()).eval()};
 
-    auto [R, U, V] = ops::polar_decomposition(F);
+    auto [R, U, V] = fall_n::math::polar_decomposition(F);
 
     // Verify F = R·U
-    auto F_reconstructed = Tensor2<3>{(R.matrix() * U.matrix()).eval()};
+    auto F_reconstructed = fall_n::math::Tensor2<3>{(R.matrix() * U.matrix()).eval()};
     CHECK(F_reconstructed.approx_equal(F, 1e-10));
 
     // R should be orthogonal: RᵀR = I
-    auto RtR = Tensor2<3>{(R.matrix().transpose() * R.matrix()).eval()};
-    CHECK(RtR.approx_equal(Tensor2<3>::identity(), 1e-10));
+    auto RtR = fall_n::math::Tensor2<3>{(R.matrix().transpose() * R.matrix()).eval()};
+    CHECK(RtR.approx_equal(fall_n::math::Tensor2<3>::identity(), 1e-10));
 
     // det(R) ≈ 1
     CHECK(approx(R.determinant(), 1.0, 1e-10));
@@ -664,32 +664,32 @@ TEST_CASE("polar decomposition general") {
 TEST_CASE("polar decomposition 2D") {
     // 2D: rotation by 30° + stretch
     double theta = std::numbers::pi / 6.0;
-    Tensor2<2> R2 = Tensor2<2>::identity();
+    fall_n::math::Tensor2<2> R2 = fall_n::math::Tensor2<2>::identity();
     R2(0,0) =  std::cos(theta); R2(0,1) = -std::sin(theta);
     R2(1,0) =  std::sin(theta); R2(1,1) =  std::cos(theta);
 
-    Tensor2<2> U2 = Tensor2<2>::identity();
+    fall_n::math::Tensor2<2> U2 = fall_n::math::Tensor2<2>::identity();
     U2(0,0) = 1.3; U2(1,1) = 0.8;
 
-    Tensor2<2> F{(R2.matrix() * U2.matrix()).eval()};
-    auto [R, U, V] = ops::polar_decomposition(F);
+    fall_n::math::Tensor2<2> F{(R2.matrix() * U2.matrix()).eval()};
+    auto [R, U, V] = fall_n::math::polar_decomposition(F);
 
-    auto F_rec = Tensor2<2>{(R.matrix() * U.matrix()).eval()};
+    auto F_rec = fall_n::math::Tensor2<2>{(R.matrix() * U.matrix()).eval()};
     CHECK(F_rec.approx_equal(F, 1e-10));
     CHECK(approx(R.determinant(), 1.0, 1e-10));
 }
 
 TEST_CASE("push-forward and pull-back round trip") {
     // Define a deformation gradient (simple shear + stretch)
-    auto F = Tensor2<3>::identity();
+    auto F = fall_n::math::Tensor2<3>::identity();
     F(0,0) = 1.2; F(0,1) = 0.3; F(1,1) = 0.9; F(2,2) = 1.1;
 
     // Arbitrary S (2nd PK)
-    SymmetricTensor2<3> S(100.0, 200.0, 150.0, 10.0, 20.0, 30.0);
+    fall_n::math::SymmetricTensor2<3> S(100.0, 200.0, 150.0, 10.0, 20.0, 30.0);
 
     // Push forward: S → σ → pull back → S'
-    auto sigma = ops::push_forward(S, F);
-    auto S_back = ops::pull_back(sigma, F);
+    auto sigma = fall_n::math::push_forward(S, F);
+    auto S_back = fall_n::math::pull_back(sigma, F);
 
     CHECK(S.approx_equal(S_back, 1e-8));
 }
@@ -700,18 +700,18 @@ TEST_CASE("push-forward and pull-back round trip") {
 
 TEST_CASE("Green-Lagrange strain of the identity") {
     // F = I → E_GL = 0
-    auto F = Tensor2<3>::identity();
-    auto E = strain::green_lagrange(F);
-    CHECK(E.approx_equal(SymmetricTensor2<3>::zero(), 1e-14));
+    auto F = fall_n::math::Tensor2<3>::identity();
+    auto E = fall_n::math::green_lagrange(F);
+    CHECK(E.approx_equal(fall_n::math::SymmetricTensor2<3>::zero(), 1e-14));
 }
 
 TEST_CASE("Green-Lagrange strain in uniaxial stretch") {
     // Uniaxial stretch: F = diag(λ, 1, 1)  → E₁₁ = ½(λ²-1)
     double lam = 1.3;
-    Tensor2<3> F = Tensor2<3>::identity();
+    fall_n::math::Tensor2<3> F = fall_n::math::Tensor2<3>::identity();
     F(0,0) = lam;
 
-    auto E = strain::green_lagrange(F);
+    auto E = fall_n::math::green_lagrange(F);
     CHECK(approx(E(0,0), 0.5*(lam*lam - 1.0)));
     CHECK(approx(E(1,1), 0.0));
     CHECK(approx(E(2,2), 0.0));
@@ -720,28 +720,28 @@ TEST_CASE("Green-Lagrange strain in uniaxial stretch") {
 TEST_CASE("Hencky strain in uniaxial stretch") {
     // Uniaxial stretch: E_H = ½ ln(C) with C = diag(λ², 1, 1)
     double lam = 1.5;
-    Tensor2<3> F = Tensor2<3>::identity();
+    fall_n::math::Tensor2<3> F = fall_n::math::Tensor2<3>::identity();
     F(0,0) = lam;
 
-    auto E_H = strain::hencky(F);
+    auto E_H = fall_n::math::hencky(F);
     CHECK(approx(E_H(0,0), std::log(lam), 1e-10));
     CHECK(approx(E_H(1,1), 0.0, 1e-10));
 }
 
 TEST_CASE("Hencky strain of the identity") {
-    auto F = Tensor2<3>::identity();
-    auto E_H = strain::hencky(F);
-    CHECK(E_H.approx_equal(SymmetricTensor2<3>::zero(), 1e-12));
+    auto F = fall_n::math::Tensor2<3>::identity();
+    auto E_H = fall_n::math::hencky(F);
+    CHECK(E_H.approx_equal(fall_n::math::SymmetricTensor2<3>::zero(), 1e-12));
 }
 
 TEST_CASE("Seth-Hill family recovers Green-Lagrange") {
     // m=1 → Green-Lagrange
     double lam = 1.4;
-    Tensor2<3> F = Tensor2<3>::identity();
+    fall_n::math::Tensor2<3> F = fall_n::math::Tensor2<3>::identity();
     F(0,0) = lam; F(1,1) = 0.9; F(2,2) = 1.1;
 
-    auto E_GL  = strain::green_lagrange(F);
-    auto E_SH1 = strain::seth_hill(F, 1.0);
+    auto E_GL  = fall_n::math::green_lagrange(F);
+    auto E_SH1 = fall_n::math::seth_hill(F, 1.0);
 
     CHECK(E_SH1.approx_equal(E_GL, 1e-10));
 }
@@ -749,11 +749,11 @@ TEST_CASE("Seth-Hill family recovers Green-Lagrange") {
 TEST_CASE("Seth-Hill family recovers Hencky") {
     // m → 0 → Hencky
     double lam = 1.3;
-    Tensor2<3> F = Tensor2<3>::identity();
+    fall_n::math::Tensor2<3> F = fall_n::math::Tensor2<3>::identity();
     F(0,0) = lam; F(1,1) = 0.8; F(2,2) = 1.2;
 
-    auto E_H   = strain::hencky(F);
-    auto E_SH0 = strain::seth_hill(F, 0.0);  // triggers logarithmic branch
+    auto E_H   = fall_n::math::hencky(F);
+    auto E_SH0 = fall_n::math::seth_hill(F, 0.0);  // triggers logarithmic branch
 
     CHECK(E_SH0.approx_equal(E_H, 1e-10));
 }
@@ -761,35 +761,35 @@ TEST_CASE("Seth-Hill family recovers Hencky") {
 TEST_CASE("Biot strain") {
     // Biot: E_B = U - I.  For F = diag(λ, 1, 1), U = diag(λ, 1, 1)
     double lam = 1.4;
-    Tensor2<3> F = Tensor2<3>::identity();
+    fall_n::math::Tensor2<3> F = fall_n::math::Tensor2<3>::identity();
     F(0,0) = lam;
 
-    auto E_B = strain::biot(F);
+    auto E_B = fall_n::math::biot(F);
     CHECK(approx(E_B(0,0), lam - 1.0, 1e-10));
     CHECK(approx(E_B(1,1), 0.0, 1e-10));
 }
 
 TEST_CASE("Almansi strain of the identity") {
-    auto F = Tensor2<3>::identity();
-    auto e = strain::almansi(F);
-    CHECK(e.approx_equal(SymmetricTensor2<3>::zero(), 1e-14));
+    auto F = fall_n::math::Tensor2<3>::identity();
+    auto e = fall_n::math::almansi(F);
+    CHECK(e.approx_equal(fall_n::math::SymmetricTensor2<3>::zero(), 1e-14));
 }
 
 TEST_CASE("infinitesimal strain for a small deformation") {
     // Small deformation: F = I + ε∇u  with ∇u = [[0, 0.001], [-0.001, 0]]   (2D)
-    Tensor2<2> F = Tensor2<2>::identity();
+    fall_n::math::Tensor2<2> F = fall_n::math::Tensor2<2>::identity();
     F(0,1) = 0.001;
     F(1,0) = -0.001;
 
-    auto eps = strain::infinitesimal(F);
+    auto eps = fall_n::math::infinitesimal(F);
     // ε = sym(∇u) → ε₁₂ = 0 (pure rotation)
-    CHECK(eps.approx_equal(SymmetricTensor2<2>::zero(), 1e-14));
+    CHECK(eps.approx_equal(fall_n::math::SymmetricTensor2<2>::zero(), 1e-14));
 
     // Then add an actual strain
-    Tensor2<2> F2 = Tensor2<2>::identity();
+    fall_n::math::Tensor2<2> F2 = fall_n::math::Tensor2<2>::identity();
     F2(0,0) = 1.001; F2(1,1) = 0.999;
 
-    auto eps2 = strain::infinitesimal(F2);
+    auto eps2 = fall_n::math::infinitesimal(F2);
     CHECK(approx(eps2(0,0), 0.001));
     CHECK(approx(eps2(1,1), -0.001));
 }
@@ -797,16 +797,16 @@ TEST_CASE("infinitesimal strain for a small deformation") {
 TEST_CASE("all strain measures converge for small F") {
     // For F ≈ I + ε∇u with small ε, all strain measures should agree
     double eps_val = 1e-6;
-    Tensor2<3> F = Tensor2<3>::identity();
+    fall_n::math::Tensor2<3> F = fall_n::math::Tensor2<3>::identity();
     F(0,0) = 1.0 + eps_val;
     F(1,1) = 1.0 - 0.5 * eps_val;
     F(2,2) = 1.0 - 0.5 * eps_val;
 
-    auto inf  = strain::infinitesimal(F);
-    auto gl   = strain::green_lagrange(F);
-    auto hn   = strain::hencky(F);
-    auto bt   = strain::biot(F);
-    auto alm  = strain::almansi(F);
+    auto inf  = fall_n::math::infinitesimal(F);
+    auto gl   = fall_n::math::green_lagrange(F);
+    auto hn   = fall_n::math::hencky(F);
+    auto bt   = fall_n::math::biot(F);
+    auto alm  = fall_n::math::almansi(F);
 
     double tol = 1e-4;  // Relative to eps_val², differences ~ eps_val²
     CHECK(gl.approx_equal(inf, tol));
@@ -820,77 +820,77 @@ TEST_CASE("all strain measures converge for small F") {
 // =============================================================================
 
 TEST_CASE("Cauchy and second Piola-Kirchhoff round trip") {
-    auto F = Tensor2<3>::identity();
+    auto F = fall_n::math::Tensor2<3>::identity();
     F(0,0) = 1.2; F(0,1) = 0.1; F(1,1) = 0.95; F(2,2) = 1.05;
 
-    SymmetricTensor2<3> sigma(100.0, 50.0, 80.0, 5.0, 3.0, 7.0);
+    fall_n::math::SymmetricTensor2<3> sigma(100.0, 50.0, 80.0, 5.0, 3.0, 7.0);
 
-    auto S = stress::second_pk_from_cauchy(sigma, F);
-    auto sigma_back = stress::cauchy_from_2pk(S, F);
+    auto S = fall_n::math::second_pk_from_cauchy(sigma, F);
+    auto sigma_back = fall_n::math::cauchy_from_2pk(S, F);
 
     CHECK(sigma.approx_equal(sigma_back, 1e-8));
 }
 
 TEST_CASE("Kirchhoff relations") {
-    auto F = Tensor2<3>::identity();
+    auto F = fall_n::math::Tensor2<3>::identity();
     F(0,0) = 1.3;
     double J = F.determinant();
 
-    SymmetricTensor2<3> sigma(100.0, 200.0, 150.0, 0.0, 0.0, 0.0);
+    fall_n::math::SymmetricTensor2<3> sigma(100.0, 200.0, 150.0, 0.0, 0.0, 0.0);
 
-    auto tau = stress::kirchhoff_from_cauchy(sigma, F);
+    auto tau = fall_n::math::kirchhoff_from_cauchy(sigma, F);
     // τ = J σ
     auto tau_expected = sigma * J;
     CHECK(tau.approx_equal(tau_expected, 1e-10));
 
-    auto sigma_back = stress::cauchy_from_kirchhoff(tau, F);
+    auto sigma_back = fall_n::math::cauchy_from_kirchhoff(tau, F);
     CHECK(sigma.approx_equal(sigma_back, 1e-10));
 }
 
 TEST_CASE("first Piola-Kirchhoff stress") {
-    auto F = Tensor2<3>::identity();
+    auto F = fall_n::math::Tensor2<3>::identity();
     F(0,0) = 1.2; F(0,1) = 0.15;
 
-    SymmetricTensor2<3> S(100.0, 200.0, 150.0, 10.0, 20.0, 30.0);
+    fall_n::math::SymmetricTensor2<3> S(100.0, 200.0, 150.0, 10.0, 20.0, 30.0);
 
-    auto P = stress::first_pk_from_2pk(S, F);
+    auto P = fall_n::math::first_pk_from_2pk(S, F);
     // P = F · S
-    auto P_expected = Tensor2<3>{(F.matrix() * S.matrix()).eval()};
+    auto P_expected = fall_n::math::Tensor2<3>{(F.matrix() * S.matrix()).eval()};
     CHECK(P.approx_equal(P_expected, 1e-10));
 
     // Roundtrip: P → S
-    auto S_back = stress::second_pk_from_first(P, F);
+    auto S_back = fall_n::math::second_pk_from_first(P, F);
     CHECK(S.approx_equal(S_back, 1e-8));
 }
 
 TEST_CASE("von Mises stress") {
     // Uniaxial stress: σ = diag(σ₁₁, 0, 0)
-    SymmetricTensor2<3> sigma(100.0, 0.0, 0.0, 0.0, 0.0, 0.0);
-    double vm = stress::von_mises(sigma);
+    fall_n::math::SymmetricTensor2<3> sigma(100.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    double vm = fall_n::math::von_mises(sigma);
     // σ_eq = σ₁₁ for uniaxial
     CHECK(approx(vm, 100.0, 1e-8));
 
     // Pure hydrostatic: σ = p I  → von Mises = 0
-    SymmetricTensor2<3> hydro(100.0, 100.0, 100.0, 0.0, 0.0, 0.0);
-    CHECK(approx(stress::von_mises(hydro), 0.0, 1e-10));
+    fall_n::math::SymmetricTensor2<3> hydro(100.0, 100.0, 100.0, 0.0, 0.0, 0.0);
+    CHECK(approx(fall_n::math::von_mises(hydro), 0.0, 1e-10));
 }
 
 TEST_CASE("hydrostatic stress") {
-    SymmetricTensor2<3> sigma(60.0, 90.0, 150.0, 0.0, 0.0, 0.0);
-    double p = stress::hydrostatic(sigma);
+    fall_n::math::SymmetricTensor2<3> sigma(60.0, 90.0, 150.0, 0.0, 0.0, 0.0);
+    double p = fall_n::math::hydrostatic(sigma);
     CHECK(approx(p, (60.0 + 90.0 + 150.0) / 3.0));
 }
 
 TEST_CASE("Mandel stress for an isotropic state") {
     // For isotropic materials: Mandel = C·S
     // Simple case: F = diag(2, 1, 1) → C = diag(4, 1, 1)
-    Tensor2<3> F = Tensor2<3>::identity();
+    fall_n::math::Tensor2<3> F = fall_n::math::Tensor2<3>::identity();
     F(0,0) = 2.0;
 
-    auto C = ops::right_cauchy_green(F);
-    SymmetricTensor2<3> S(100.0, 50.0, 50.0, 0.0, 0.0, 0.0);
+    auto C = fall_n::math::right_cauchy_green(F);
+    fall_n::math::SymmetricTensor2<3> S(100.0, 50.0, 50.0, 0.0, 0.0, 0.0);
 
-    auto Tm = stress::mandel(S, C);
+    auto Tm = fall_n::math::mandel(S, C);
     // Tm₁₁ = C₁₁·S₁₁ = 4·100 = 400
     CHECK(approx(Tm(0,0), 400.0));
     // Tm₂₂ = C₂₂·S₂₂ = 1·50 = 50
@@ -902,17 +902,17 @@ TEST_CASE("Mandel stress for an isotropic state") {
 // =============================================================================
 
 TEST_CASE("2D Green-Lagrange strain") {
-    Tensor2<2> F = Tensor2<2>::identity();
+    fall_n::math::Tensor2<2> F = fall_n::math::Tensor2<2>::identity();
     F(0,0) = 1.5; F(1,1) = 0.8;
 
-    auto E = strain::green_lagrange(F);
+    auto E = fall_n::math::green_lagrange(F);
     CHECK(approx(E(0,0), 0.5 * (1.5*1.5 - 1.0)));
     CHECK(approx(E(1,1), 0.5 * (0.8*0.8 - 1.0)));
     CHECK(approx(E(0,1), 0.0));
 }
 
 TEST_CASE("2D Voigt mapping") {
-    using ST = SymmetricTensor2<2>;
+    using ST = fall_n::math::SymmetricTensor2<2>;
     CHECK(ST::voigt_index(0,0) == 0);
     CHECK(ST::voigt_index(1,1) == 1);
     CHECK(ST::voigt_index(0,1) == 2);
@@ -921,7 +921,7 @@ TEST_CASE("2D Voigt mapping") {
 
 TEST_CASE("2D isotropic Tensor4") {
     // Plane strain-like: E=100, ν=0.25
-    auto C = Tensor4<2>::isotropic_E_nu(100.0, 0.25);
+    auto C = fall_n::math::Tensor4<2>::isotropic_E_nu(100.0, 0.25);
     double lambda = 100.0 * 0.25 / ((1 + 0.25) * (1 - 0.5));
     double mu     = 100.0 / (2 * 1.25);
 

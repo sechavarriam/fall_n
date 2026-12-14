@@ -26,11 +26,17 @@
 #include <fall_n/util/index.hh>
 
 
+namespace fall_n::gauss {
+
 template<std::size_t nPoints> 
 using defaultWeightContainer = std::array<double, nPoints>;
 
 template<std::size_t nPoints> 
 using defaultPointsContainer = std::array<double, nPoints>;
+
+}  // namespace fall_n::gauss
+
+namespace fall_n::gauss::detail {
 
 template<std::size_t nPoints, typename P=defaultPointsContainer<nPoints>, typename W=defaultWeightContainer<nPoints>>
 class Quadrature{
@@ -71,6 +77,8 @@ class Quadrature{
     constexpr ~Quadrature(){};
 
 };
+
+}  // namespace fall_n::gauss::detail
 
 
 

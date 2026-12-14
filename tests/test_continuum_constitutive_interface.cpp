@@ -39,7 +39,7 @@ double max_abs_diff_m(const MatA& a, const MatB& b) {
 TEST_CASE("constitutive kinematics for small strain") {
     GPKinematics<3> gp;
     gp.strain_voigt << 0.01, -0.02, 0.03, 0.04, -0.06, 0.02;
-    gp.F = Tensor2<3>::identity();
+    gp.F = fall_n::math::Tensor2<3>::identity();
     gp.detF = 1.0;
 
     auto kin = make_constitutive_kinematics<SmallStrain>(gp);
@@ -61,7 +61,7 @@ TEST_CASE("constitutive kinematics for small strain") {
 }
 
 TEST_CASE("constitutive kinematics for total Lagrangian") {
-    Tensor2<3> F;
+    fall_n::math::Tensor2<3> F;
     F(0,0)=1.10; F(0,1)=0.02; F(0,2)=-0.01;
     F(1,0)=0.01; F(1,1)=0.97; F(1,2)=0.03;
     F(2,0)=-0.02; F(2,1)=0.01; F(2,2)=1.04;
@@ -69,10 +69,10 @@ TEST_CASE("constitutive kinematics for total Lagrangian") {
     GPKinematics<3> gp;
     gp.F = F;
     gp.detF = F.determinant();
-    gp.strain_voigt = strain::green_lagrange(F).voigt_engineering();
+    gp.strain_voigt = fall_n::math::green_lagrange(F).voigt_engineering();
 
     auto kin = make_constitutive_kinematics<TotalLagrangian>(gp);
-    auto E = strain::green_lagrange(F);
+    auto E = fall_n::math::green_lagrange(F);
 
     CHECK(kin.active_strain_measure == StrainMeasureKind::green_lagrange);
     CHECK(kin.conjugate_stress_measure == StressMeasureKind::second_piola_kirchhoff);
@@ -90,7 +90,7 @@ TEST_CASE("constitutive kinematics for total Lagrangian") {
 }
 
 TEST_CASE("constitutive kinematics for updated Lagrangian") {
-    Tensor2<3> F;
+    fall_n::math::Tensor2<3> F;
     F(0,0)=1.07; F(0,1)=0.04; F(0,2)=-0.01;
     F(1,0)=0.02; F(1,1)=0.96; F(1,2)=0.03;
     F(2,0)=-0.01; F(2,1)=0.01; F(2,2)=1.02;
@@ -98,11 +98,11 @@ TEST_CASE("constitutive kinematics for updated Lagrangian") {
     GPKinematics<3> gp;
     gp.F = F;
     gp.detF = F.determinant();
-    gp.strain_voigt = strain::almansi(F).voigt_engineering();
+    gp.strain_voigt = fall_n::math::almansi(F).voigt_engineering();
 
     auto kin = make_constitutive_kinematics<UpdatedLagrangian>(gp);
-    auto e = strain::almansi(F);
-    auto E = strain::green_lagrange(F);
+    auto e = fall_n::math::almansi(F);
+    auto E = fall_n::math::green_lagrange(F);
 
     CHECK(kin.active_strain_measure == StrainMeasureKind::almansi);
     CHECK(kin.conjugate_stress_measure == StressMeasureKind::cauchy);
@@ -130,7 +130,7 @@ TEST_CASE("hyperelastic relations through the direct continuum interface") {
     SVKRelation<3> svk{svk_model};
     NeoHookeanRelation<3> nh{nh_model};
 
-    Tensor2<3> F;
+    fall_n::math::Tensor2<3> F;
     F(0,0)=1.08; F(0,1)=0.03; F(0,2)=-0.01;
     F(1,0)=0.02; F(1,1)=0.98; F(1,2)=0.015;
     F(2,0)=-0.01; F(2,1)=0.00; F(2,2)=1.05;
@@ -138,7 +138,7 @@ TEST_CASE("hyperelastic relations through the direct continuum interface") {
     GPKinematics<3> gp;
     gp.F = F;
     gp.detF = F.determinant();
-    gp.strain_voigt = strain::green_lagrange(F).voigt_engineering();
+    gp.strain_voigt = fall_n::math::green_lagrange(F).voigt_engineering();
     auto kin = make_constitutive_kinematics<TotalLagrangian>(gp);
 
     Strain<6> voigt_strain;
@@ -168,7 +168,7 @@ TEST_CASE("hyperelastic relations through the direct spatial interface") {
     SVKRelation<3> svk{svk_model};
     NeoHookeanRelation<3> nh{nh_model};
 
-    Tensor2<3> F;
+    fall_n::math::Tensor2<3> F;
     F(0,0)=1.06; F(0,1)=0.02; F(0,2)=-0.01;
     F(1,0)=0.01; F(1,1)=0.99; F(1,2)=0.025;
     F(2,0)=-0.02; F(2,1)=0.00; F(2,2)=1.03;
@@ -176,17 +176,17 @@ TEST_CASE("hyperelastic relations through the direct spatial interface") {
     GPKinematics<3> gp;
     gp.F = F;
     gp.detF = F.determinant();
-    gp.strain_voigt = strain::almansi(F).voigt_engineering();
+    gp.strain_voigt = fall_n::math::almansi(F).voigt_engineering();
     auto kin = make_constitutive_kinematics<UpdatedLagrangian>(gp);
-    auto E = strain::green_lagrange(F);
+    auto E = fall_n::math::green_lagrange(F);
 
     auto S_svk = svk_model.second_piola_kirchhoff(E);
-    auto sigma_svk = stress::cauchy_from_2pk(S_svk, F);
-    auto c_svk = ops::push_forward_tangent(svk_model.material_tangent(E), F);
+    auto sigma_svk = fall_n::math::cauchy_from_2pk(S_svk, F);
+    auto c_svk = fall_n::math::push_forward_tangent(svk_model.material_tangent(E), F);
 
     auto S_nh = nh_model.second_piola_kirchhoff(E);
-    auto sigma_nh = stress::cauchy_from_2pk(S_nh, F);
-    auto c_nh = ops::push_forward_tangent(nh_model.material_tangent(E), F);
+    auto sigma_nh = fall_n::math::cauchy_from_2pk(S_nh, F);
+    auto c_nh = fall_n::math::push_forward_tangent(nh_model.material_tangent(E), F);
 
     auto svk_spatial = svk.compute_response(kin);
     auto nh_spatial = nh.compute_response(kin);
@@ -205,7 +205,7 @@ TEST_CASE("erased material continuum overload") {
     MaterialInstance<SVKRelation<3>> site{svk_model};
     Material<ThreeDimensionalMaterial> mat{site, ElasticUpdate{}};
 
-    Tensor2<3> F;
+    fall_n::math::Tensor2<3> F;
     F(0,0)=1.03; F(0,1)=0.01; F(0,2)=0.00;
     F(1,0)=0.00; F(1,1)=0.99; F(1,2)=0.02;
     F(2,0)=0.00; F(2,1)=0.00; F(2,2)=1.01;
@@ -213,7 +213,7 @@ TEST_CASE("erased material continuum overload") {
     GPKinematics<3> gp;
     gp.F = F;
     gp.detF = F.determinant();
-    gp.strain_voigt = strain::green_lagrange(F).voigt_engineering();
+    gp.strain_voigt = fall_n::math::green_lagrange(F).voigt_engineering();
     auto kin = make_constitutive_kinematics<TotalLagrangian>(gp);
 
     Strain<6> voigt_strain;
@@ -232,7 +232,7 @@ TEST_CASE("erased material spatial overload") {
     MaterialInstance<NeoHookeanRelation<3>> site{nh_model};
     Material<ThreeDimensionalMaterial> mat{site, ElasticUpdate{}};
 
-    Tensor2<3> F;
+    fall_n::math::Tensor2<3> F;
     F(0,0)=1.05; F(0,1)=0.02; F(0,2)=0.00;
     F(1,0)=0.01; F(1,1)=0.97; F(1,2)=0.03;
     F(2,0)=0.00; F(2,1)=0.00; F(2,2)=1.02;
@@ -240,12 +240,12 @@ TEST_CASE("erased material spatial overload") {
     GPKinematics<3> gp;
     gp.F = F;
     gp.detF = F.determinant();
-    gp.strain_voigt = strain::almansi(F).voigt_engineering();
+    gp.strain_voigt = fall_n::math::almansi(F).voigt_engineering();
     auto kin = make_constitutive_kinematics<UpdatedLagrangian>(gp);
-    auto E = strain::green_lagrange(F);
+    auto E = fall_n::math::green_lagrange(F);
 
-    auto sigma_ref = stress::cauchy_from_2pk(nh_model.second_piola_kirchhoff(E), F);
-    auto c_ref = ops::push_forward_tangent(nh_model.material_tangent(E), F);
+    auto sigma_ref = fall_n::math::cauchy_from_2pk(nh_model.second_piola_kirchhoff(E), F);
+    auto c_ref = fall_n::math::push_forward_tangent(nh_model.material_tangent(E), F);
     auto sigma_mat = mat.compute_response(kin);
 
     CHECK(max_abs_diff(sigma_mat.components(), sigma_ref.voigt()) < 1e-10);
@@ -352,7 +352,7 @@ TEST_CASE("configuration points and motion semantics") {
     ReferencePoint<3> reference_point{1.0, 2.0, 3.0};
     CurrentPoint<3> current_point{1.08, 1.97, 3.04};
 
-    Tensor2<3> F;
+    fall_n::math::Tensor2<3> F;
     F(0,0)=1.08; F(0,1)=0.01; F(0,2)=0.00;
     F(1,0)=0.00; F(1,1)=0.97; F(1,2)=0.02;
     F(2,0)=0.00; F(2,1)=0.00; F(2,2)=1.04;

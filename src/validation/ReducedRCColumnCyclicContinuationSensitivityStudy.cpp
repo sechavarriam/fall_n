@@ -14,16 +14,16 @@ namespace fall_n::validation_reboot {
 namespace {
 
 [[nodiscard]] constexpr std::string_view
-beam_axis_quadrature_family_key(BeamAxisQuadratureFamily family) noexcept
+beam_axis_quadrature_family_key(gauss::BeamAxisQuadratureFamily family) noexcept
 {
     switch (family) {
-        case BeamAxisQuadratureFamily::GaussLegendre:
+        case gauss::BeamAxisQuadratureFamily::GaussLegendre:
             return "gauss_legendre";
-        case BeamAxisQuadratureFamily::GaussLobatto:
+        case gauss::BeamAxisQuadratureFamily::GaussLobatto:
             return "gauss_lobatto";
-        case BeamAxisQuadratureFamily::GaussRadauLeft:
+        case gauss::BeamAxisQuadratureFamily::GaussRadauLeft:
             return "gauss_radau_left";
-        case BeamAxisQuadratureFamily::GaussRadauRight:
+        case gauss::BeamAxisQuadratureFamily::GaussRadauRight:
             return "gauss_radau_right";
     }
     return "unknown_quadrature";

@@ -267,7 +267,7 @@ private:
         }
 
         const auto R = continuum::Corotational::extract_rotation<dim>(
-            continuum::Tensor2<dim>{F});
+            math::Tensor2<dim>{F});
         return (R.matrix() * axis_).normalized();
     }
 

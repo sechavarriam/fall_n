@@ -28,7 +28,7 @@
 #include "SymmetricTensor2.hh"
 #include "Tensor4.hh"
 
-namespace continuum { namespace ops {
+namespace fall_n::math {
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Kinematic products
@@ -239,6 +239,6 @@ constexpr Tensor4<dim> outer_product(const SymmetricTensor2<dim>& A,
     return Tensor4<dim>{(A.voigt() * B.voigt().transpose()).eval()};
 }
 
-}} // namespace continuum::ops
+}  // namespace fall_n::math
 
 #endif // FALL_N_TENSOR_OPERATIONS_HH

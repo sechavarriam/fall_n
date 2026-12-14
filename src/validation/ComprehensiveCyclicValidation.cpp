@@ -231,7 +231,7 @@ static std::vector<StepRecord> run_v2_beam_impl(
     }
 
     auto& geom = domain.template make_element<LagrangeElement3D<N>>(
-        GaussLegendreCellIntegrator<N - 1>{}, tag++, conn);
+        gauss::GaussLegendreCellIntegrator<N - 1>{}, tag++, conn);
     geom.set_physical_group("Column_V2");
 
     domain.assemble_sieve();
@@ -619,7 +619,7 @@ std::vector<StepRecord> run_v2_fe2(
     }
 
     auto& geom = macro_domain.template make_element<LagrangeElement3D<N_MACRO>>(
-        GaussLegendreCellIntegrator<N_MACRO - 1>{}, tag++, conn);
+        gauss::GaussLegendreCellIntegrator<N_MACRO - 1>{}, tag++, conn);
     geom.set_physical_group("Macro_Column_V2");
 
     macro_domain.assemble_sieve();

@@ -18,7 +18,7 @@
 #include <fall_n/util/index.hh>
 
 
-namespace interpolation{
+namespace fall_n::math {
 
   template <std::size_t nPoints>
   class LagrangeBasis_1D{  // constexpr funtor
@@ -76,12 +76,16 @@ namespace interpolation{
     constexpr ~LagrangeBasis_1D() = default;
   };
 
+}  // namespace fall_n::math
+
+namespace interpolation {
+
   template <std::size_t nPoints>
   class LagrangeInterpolator_1D
   {
 
     using Array = std::array<double, nPoints>;
-    using Basis = LagrangeBasis_1D<nPoints>;
+    using Basis = fall_n::math::LagrangeBasis_1D<nPoints>;
 
     Basis L      {}; 
     Array fValues{};
@@ -118,6 +122,10 @@ namespace interpolation{
 // =================================================================================================
 // =================================================================================================
 
+}  // namespace interpolation
+
+namespace fall_n::geom {
+
   template <std::size_t... Ni> 
   class LagrangeBasis_ND{
 
@@ -130,7 +138,7 @@ namespace interpolation{
     static constexpr auto dim = sizeof...(Ni);
 
     template <std::size_t n> using Array = std::array<double, n>;
-    template <std::size_t n> using Basis = interpolation::LagrangeBasis_1D<n>;
+    template <std::size_t n> using Basis = math::LagrangeBasis_1D<n>;
 
     using CoordinateType = std::conditional_t<dim == 1, Array<first<Ni...>::value>, std::tuple<Array<Ni>...>>;
     using BasisType      = std::conditional_t<dim == 1, Basis<first<Ni...>::value>, std::tuple<Basis<Ni>...>>;
@@ -220,6 +228,10 @@ namespace interpolation{
   };
 
 
+}  // namespace fall_n::geom
+
+namespace interpolation {
+
   // ===================================================
   template <std::size_t... Ni>
   class LagrangeInterpolator_ND
@@ -229,7 +241,7 @@ namespace interpolation{
     using Array = std::array<double, n>;
 
     template <std::size_t... n>
-    using Basis = interpolation::LagrangeBasis_ND<n...>;
+    using Basis = fall_n::geom::LagrangeBasis_ND<n...>;
 
     static constexpr std::size_t dim = sizeof...(Ni);
 

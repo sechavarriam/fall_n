@@ -38,7 +38,7 @@
 
 #include "SymmetricTensor2.hh"
 
-namespace continuum {
+namespace fall_n::math {
 
 // =============================================================================
 //  Tensor4<dim>
@@ -249,6 +249,6 @@ constexpr SymmetricTensor2<dim> contract(const Tensor4<dim>& C,
     return C.contract(e);
 }
 
-} // namespace continuum
+}  // namespace fall_n::math
 
 #endif // FALL_N_TENSOR4_HH

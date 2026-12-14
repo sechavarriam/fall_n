@@ -6,13 +6,13 @@
 
 #include "GaussRadauNodes.hh"
 
-namespace GaussRadau {
+namespace fall_n::gauss::detail {
 
 template <std::size_t>
 inline constexpr bool unsupported_gauss_radau_weight_order = false;
 
 template<std::size_t n> requires (n > 0)
-static consteval std::array<double, n> left_weights() {
+static consteval std::array<double, n> radau_left_weights() {
     if constexpr (n == 1) {
         return std::array<double, n>{2.000000000000000000000000};
     } else if constexpr (n == 2) {
@@ -62,9 +62,9 @@ static consteval std::array<double, n> left_weights() {
 template<std::size_t n, Endpoint endpoint = Endpoint::Left> requires (n > 0)
 static consteval std::array<double, n> radau_weights() {
     if constexpr (endpoint == Endpoint::Left) {
-        return left_weights<n>();
+        return radau_left_weights<n>();
     } else {
-        auto left = left_weights<n>();
+        auto left = radau_left_weights<n>();
         std::array<double, n> right{};
         for (std::size_t i = 0; i < n; ++i) {
             right[i] = left[n - 1 - i];
@@ -73,6 +73,6 @@ static consteval std::array<double, n> radau_weights() {
     }
 }
 
-} // namespace GaussRadau
+}  // namespace fall_n::gauss::detail
 
 #endif // FALL_N_GAUSS_RADAU_WEIGHTS_HH

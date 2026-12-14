@@ -99,7 +99,7 @@ private:
     PenaltyCouplingLaw penalty_coupling_law_{};
     LocalBoundaryConditionApplicator<ModelT, SubModelT> bc_applicator_{};
     PersistentLocalStateOps<ModelT> state_ops_{};
-    condensation::SparseSchurComplementWorkspace<SparseMatrixT>*
+    math::SparseSchurComplementWorkspace<SparseMatrixT>*
         condensed_workspace_{nullptr};
 
     [[nodiscard]] static Eigen::Vector<double, 6>
@@ -567,18 +567,18 @@ private:
 
     [[nodiscard]] static CondensedTangentStatus
     condensed_status_from_sparse_schur_(
-        condensation::SparseSchurStatus status)
+        math::SparseSchurStatus status)
     {
         switch (status) {
-            case condensation::SparseSchurStatus::Success:
+            case math::SparseSchurStatus::Success:
                 return CondensedTangentStatus::Success;
-            case condensation::SparseSchurStatus::FactorizationFailed:
+            case math::SparseSchurStatus::FactorizationFailed:
                 return CondensedTangentStatus::FactorizationFailed;
-            case condensation::SparseSchurStatus::SolveFailed:
+            case math::SparseSchurStatus::SolveFailed:
                 return CondensedTangentStatus::SolveFailed;
-            case condensation::SparseSchurStatus::ResidualTooLarge:
+            case math::SparseSchurStatus::ResidualTooLarge:
                 return CondensedTangentStatus::ResidualTooLarge;
-            case condensation::SparseSchurStatus::InvalidArguments:
+            case math::SparseSchurStatus::InvalidArguments:
                 return CondensedTangentStatus::AssemblyFailed;
         }
         return CondensedTangentStatus::AssemblyFailed;
@@ -671,7 +671,7 @@ private:
             K_cf.makeCompressed();
 
             const auto condensed =
-                condensation::apply_condensed_operator(
+                math::apply_condensed_operator(
                     K_ff,
                     K_cf,
                     k_fc_times_t,
@@ -679,7 +679,7 @@ private:
                     1.0e-8,
                     condensed_workspace_);
             attempt.solve_residual = condensed.solve_residual;
-            if (condensed.status != condensation::SparseSchurStatus::Success) {
+            if (condensed.status != math::SparseSchurStatus::Success) {
                 attempt.status =
                     condensed_status_from_sparse_schur_(condensed.status);
                 return attempt;
@@ -970,7 +970,7 @@ public:
         PenaltyCouplingLaw penalty_coupling_law,
         LocalBoundaryConditionApplicator<ModelT, SubModelT> bc_applicator,
         PersistentLocalStateOps<ModelT> state_ops,
-        condensation::SparseSchurComplementWorkspace<SparseMatrixT>*
+        math::SparseSchurComplementWorkspace<SparseMatrixT>*
             condensed_workspace) noexcept
         : model_{model}
         , sub_{sub}

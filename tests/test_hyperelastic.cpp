@@ -28,9 +28,9 @@ double rand_small() { return dist(rng); }
 
 /// Build a random SymmetricTensor2 for testing (small magnitude).
 template <std::size_t dim>
-SymmetricTensor2<dim> random_E() {
-    SymmetricTensor2<dim> E;
-    constexpr std::size_t N = voigt_size<dim>();
+fall_n::math::SymmetricTensor2<dim> random_E() {
+    fall_n::math::SymmetricTensor2<dim> E;
+    constexpr std::size_t N = fall_n::math::voigt_size<dim>();
     for (std::size_t k = 0; k < N; ++k)
         E[k] = rand_small();
     return E;
@@ -74,17 +74,17 @@ TEST_CASE("SVK energy") {
     SaintVenantKirchhoff<3> svk{lam_ref, mu_ref};
 
     // Zero strain → zero energy
-    auto E0 = SymmetricTensor2<3>::zero();
+    auto E0 = fall_n::math::SymmetricTensor2<3>::zero();
     CHECK(approx(svk.energy(E0), 0.0));
 
     // Pure uniaxial: E = diag(0.1, 0, 0)
-    SymmetricTensor2<3> E1{0.1, 0.0, 0.0, 0.0, 0.0, 0.0};
+    fall_n::math::SymmetricTensor2<3> E1{0.1, 0.0, 0.0, 0.0, 0.0, 0.0};
     // W = λ/2 (0.1)² + μ (0.1)² = (λ/2 + μ) · 0.01
     double expected = (0.5 * lam_ref + mu_ref) * 0.01;
     CHECK(approx(svk.energy(E1), expected, 1e-12));
 
     // Pure shear: E = (0, 0, 0, 0, 0, 0.05)  i.e. E₁₂ = 0.05
-    SymmetricTensor2<3> E2{0.0, 0.0, 0.0, 0.0, 0.0, 0.05};
+    fall_n::math::SymmetricTensor2<3> E2{0.0, 0.0, 0.0, 0.0, 0.0, 0.05};
     // tr(E) = 0, E:E = 2·(0.05)² = 0.005 (factor 2 for off-diagonal)
     double exp2 = mu_ref * 0.005;
     CHECK(approx(svk.energy(E2), exp2, 1e-12));
@@ -94,7 +94,7 @@ TEST_CASE("SVK stress") {
     SaintVenantKirchhoff<3> svk{lam_ref, mu_ref};
 
     // Zero strain → zero stress
-    auto E0 = SymmetricTensor2<3>::zero();
+    auto E0 = fall_n::math::SymmetricTensor2<3>::zero();
     auto S0 = svk.second_piola_kirchhoff(E0);
     double max_S0 = 0.0;
     for (std::size_t k = 0; k < 6; ++k)
@@ -102,7 +102,7 @@ TEST_CASE("SVK stress") {
     CHECK(max_S0 < 1e-15);
 
     // Uniaxial: E = diag(0.1, 0, 0)
-    SymmetricTensor2<3> E1{0.1, 0.0, 0.0, 0.0, 0.0, 0.0};
+    fall_n::math::SymmetricTensor2<3> E1{0.1, 0.0, 0.0, 0.0, 0.0, 0.0};
     auto S1 = svk.second_piola_kirchhoff(E1);
     // S₁₁ = λ·0.1 + 2μ·0.1 = (λ+2μ)·0.1
     // S₂₂ = λ·0.1, S₃₃ = λ·0.1, shears = 0
@@ -112,7 +112,7 @@ TEST_CASE("SVK stress") {
     CHECK((approx(S1[3], 0.0) && approx(S1[4], 0.0) && approx(S1[5], 0.0)));
 
     // Pure shear: E₁₂ = 0.05 → S₁₂ = 2μ·0.05
-    SymmetricTensor2<3> E2{0.0, 0.0, 0.0, 0.0, 0.0, 0.05};
+    fall_n::math::SymmetricTensor2<3> E2{0.0, 0.0, 0.0, 0.0, 0.0, 0.05};
     auto S2 = svk.second_piola_kirchhoff(E2);
     CHECK(approx(S2[5], 2.0 * mu_ref * 0.05, 1e-12));
     CHECK((approx(S2[0], 0.0, 1e-12) && approx(S2[1], 0.0, 1e-12) && approx(S2[2], 0.0, 1e-12)));
@@ -125,7 +125,7 @@ TEST_CASE("SVK tangent equals the isotropic Lamé tensor") {
     auto C1 = svk.material_tangent(E);
     auto C2 = svk.material_tangent();  // constant: should be identical
 
-    auto C_ref = Tensor4<3>::isotropic_lame(lam_ref, mu_ref);
+    auto C_ref = fall_n::math::Tensor4<3>::isotropic_lame(lam_ref, mu_ref);
 
     CHECK((C1.approx_equal(C_ref, 1e-14) && C2.approx_equal(C_ref, 1e-14)));
 
@@ -136,7 +136,7 @@ TEST_CASE("SVK tangent equals the isotropic Lamé tensor") {
 TEST_CASE("SVK in one and two dimensions") {
     {
         SaintVenantKirchhoff<1> svk1{lam_ref, mu_ref};
-        SymmetricTensor2<1> E1{0.05};
+        fall_n::math::SymmetricTensor2<1> E1{0.05};
         // W = (λ/2 + μ)·E² = (λ/2+μ)·0.0025
         double W = svk1.energy(E1);
         CHECK(approx(W, (0.5 * lam_ref + mu_ref) * 0.0025, 1e-14));
@@ -146,7 +146,7 @@ TEST_CASE("SVK in one and two dimensions") {
     }
     {
         SaintVenantKirchhoff<2> svk2{lam_ref, mu_ref};
-        SymmetricTensor2<2> E2{0.03, 0.02, 0.01};  // {E11, E22, E12}
+        fall_n::math::SymmetricTensor2<2> E2{0.03, 0.02, 0.01};  // {E11, E22, E12}
         auto S = svk2.second_piola_kirchhoff(E2);
         // S11 = λ(0.03+0.02) + 2μ·0.03
         double S11_exp = lam_ref * 0.05 + 2.0 * mu_ref * 0.03;
@@ -164,7 +164,7 @@ TEST_CASE("SVK matches linear elasticity") {
 
     // SVK Voigt matrix must equal the isotropic Lamé tangent
     auto C_svk = svk.material_tangent();
-    auto C_ref = Tensor4<3>::isotropic_lame(lam_ref, mu_ref);
+    auto C_ref = fall_n::math::Tensor4<3>::isotropic_lame(lam_ref, mu_ref);
 
     CHECK(C_svk.approx_equal(C_ref, 1e-14));
 
@@ -195,7 +195,7 @@ TEST_CASE("SVK matches linear elasticity") {
 
 TEST_CASE("Neo-Hookean energy and stress vanish at zero strain") {
     CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
-    auto E0 = SymmetricTensor2<3>::zero();
+    auto E0 = fall_n::math::SymmetricTensor2<3>::zero();
 
     // Energy at E=0: W = μ/2(3-3) - μ·0 + λ/2·0 = 0
     CHECK(approx(nh.energy(E0), 0.0, 1e-14));
@@ -215,23 +215,23 @@ TEST_CASE("Neo-Hookean energy and stress vanish at zero strain") {
 
 TEST_CASE("Neo-Hookean tangent at zero strain equals the isotropic Lamé tensor") {
     CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
-    auto E0 = SymmetricTensor2<3>::zero();
+    auto E0 = fall_n::math::SymmetricTensor2<3>::zero();
 
     auto C_nh  = nh.material_tangent(E0);
-    auto C_ref = Tensor4<3>::isotropic_lame(lam_ref, mu_ref);
+    auto C_ref = fall_n::math::Tensor4<3>::isotropic_lame(lam_ref, mu_ref);
 
     CHECK(C_nh.approx_equal(C_ref, 1e-12));
 
     // Also check 1D and 2D
     {
         CompressibleNeoHookean<1> nh1{lam_ref, mu_ref};
-        auto C1 = nh1.material_tangent(SymmetricTensor2<1>::zero());
+        auto C1 = nh1.material_tangent(fall_n::math::SymmetricTensor2<1>::zero());
         CHECK(approx(C1(0, 0), lam_ref + 2.0 * mu_ref, 1e-12));
     }
     {
         CompressibleNeoHookean<2> nh2{lam_ref, mu_ref};
-        auto C2 = nh2.material_tangent(SymmetricTensor2<2>::zero());
-        auto Cr = Tensor4<2>::isotropic_lame(lam_ref, mu_ref);
+        auto C2 = nh2.material_tangent(fall_n::math::SymmetricTensor2<2>::zero());
+        auto Cr = fall_n::math::Tensor4<2>::isotropic_lame(lam_ref, mu_ref);
         CHECK(C2.approx_equal(Cr, 1e-12));
     }
 }
@@ -252,12 +252,12 @@ void check_nh_stress_numerical() {
     // For diagonal (k < dim): ∂W/∂E_kk directly.
     // For off-diagonal (k ≥ dim): ∂W/∂E_ij, but E_ij appears twice in E:E,
     //   so the derivative accounts for the symmetry factor.
-    constexpr std::size_t N = voigt_size<dim>();
+    constexpr std::size_t N = fall_n::math::voigt_size<dim>();
     const double h = 1e-7;
     double max_err = 0.0;
 
     for (std::size_t k = 0; k < N; ++k) {
-        SymmetricTensor2<dim> E_p = E, E_m = E;
+        fall_n::math::SymmetricTensor2<dim> E_p = E, E_m = E;
         E_p[k] += h;
         E_m[k] -= h;
 
@@ -310,12 +310,12 @@ void check_nh_tangent_numerical() {
     //
     // because perturbing voigt_[B] (off-diagonal) changes E_kl AND E_lk.
 
-    constexpr std::size_t N = voigt_size<dim>();
+    constexpr std::size_t N = fall_n::math::voigt_size<dim>();
     const double h = 1e-7;
     double max_err = 0.0;
 
     for (std::size_t B = 0; B < N; ++B) {
-        SymmetricTensor2<dim> E_p = E, E_m = E;
+        fall_n::math::SymmetricTensor2<dim> E_p = E, E_m = E;
         E_p[B] += h;
         E_m[B] -= h;
 
@@ -376,7 +376,7 @@ TEST_CASE("Neo-Hookean tangent has major symmetry") {
 
 TEST_CASE("Voigt conversions round-trip") {
     // SymmetricTensor2 tensor Voigt ↔ engineering Voigt round-trip (3D)
-    SymmetricTensor2<3> E{0.03, 0.02, 0.01, 0.005, -0.004, 0.007};
+    fall_n::math::SymmetricTensor2<3> E{0.03, 0.02, 0.01, 0.005, -0.004, 0.007};
     auto eng = E.voigt_engineering();
 
     // Engineering: normals same, shears doubled
@@ -388,7 +388,7 @@ TEST_CASE("Voigt conversions round-trip") {
     CHECK(ok);
 
     // Reconstruct tensor Voigt from engineering
-    SymmetricTensor2<3> E_back;
+    fall_n::math::SymmetricTensor2<3> E_back;
     for (std::size_t k = 0; k < 3; ++k) E_back[k] = eng(static_cast<Eigen::Index>(k));
     for (std::size_t k = 3; k < 6; ++k) E_back[k] = eng(static_cast<Eigen::Index>(k)) * 0.5;
     ok = true;
@@ -398,7 +398,7 @@ TEST_CASE("Voigt conversions round-trip") {
 
     // 2D
     {
-        SymmetricTensor2<2> E2{0.03, 0.02, 0.01};
+        fall_n::math::SymmetricTensor2<2> E2{0.03, 0.02, 0.01};
         auto eng2 = E2.voigt_engineering();
         CHECK((approx(eng2(0), 0.03) && approx(eng2(1), 0.02)
             && approx(eng2(2), 0.02)));  // 2*0.01
@@ -406,7 +406,7 @@ TEST_CASE("Voigt conversions round-trip") {
 
     // 1D
     {
-        SymmetricTensor2<1> E1{0.05};
+        fall_n::math::SymmetricTensor2<1> E1{0.05};
         auto eng1 = E1.voigt_engineering();
         CHECK(approx(eng1(0), 0.05));
     }
@@ -424,7 +424,7 @@ TEST_CASE("Neo-Hookean uniaxial extension") {
     const double E11 = 0.5 * (stretch * stretch - 1.0);
 
     CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
-    SymmetricTensor2<3> E{E11, 0.0, 0.0, 0.0, 0.0, 0.0};
+    fall_n::math::SymmetricTensor2<3> E{E11, 0.0, 0.0, 0.0, 0.0, 0.0};
 
     auto S = nh.second_piola_kirchhoff(E);
 
@@ -450,7 +450,7 @@ TEST_CASE("Neo-Hookean hydrostatic expansion") {
     const double Ekk = 0.5 * (stretch * stretch - 1.0);
 
     CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
-    SymmetricTensor2<3> E{Ekk, Ekk, Ekk, 0.0, 0.0, 0.0};
+    fall_n::math::SymmetricTensor2<3> E{Ekk, Ekk, Ekk, 0.0, 0.0, 0.0};
 
     auto S = nh.second_piola_kirchhoff(E);
 
@@ -475,23 +475,23 @@ TEST_CASE("Neo-Hookean simple shear") {
     const double gamma = 0.1;
 
     CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
-    SymmetricTensor2<3> E{0.0, 0.5 * gamma * gamma, 0.0, 0.0, 0.0, 0.5 * gamma};
+    fall_n::math::SymmetricTensor2<3> E{0.0, 0.5 * gamma * gamma, 0.0, 0.0, 0.0, 0.5 * gamma};
     // Voigt: {E11=0, E22=γ²/2, E33=0, E23=0, E13=0, E12=γ/2}
 
     auto S = nh.second_piola_kirchhoff(E);
 
     // Verify det(F) = 1 for simple shear → J = 1, lnJ = 0
     // C = 2E + I → det(C) = 1 (for simple shear)
-    auto C_check = E * 2.0 + SymmetricTensor2<3>::identity();
+    auto C_check = E * 2.0 + fall_n::math::SymmetricTensor2<3>::identity();
     CHECK(approx(C_check.determinant(), 1.0, 1e-10));
 
     // S should have S₁₂ ≠ 0 (shear response)
     CHECK(std::abs(S[5]) > 1e-6);
 
     // Since J=1 → lnJ=0, S = μ(I - C⁻¹) + 0 = μ(I - C⁻¹)
-    auto C = E * 2.0 + SymmetricTensor2<3>::identity();
+    auto C = E * 2.0 + fall_n::math::SymmetricTensor2<3>::identity();
     auto C_inv = C.inverse();
-    auto I = SymmetricTensor2<3>::identity();
+    auto I = fall_n::math::SymmetricTensor2<3>::identity();
     auto S_expected = (I - C_inv) * mu_ref;
 
     double max_err = 0.0;
@@ -511,8 +511,8 @@ void check_small_strain_limit() {
     CompressibleNeoHookean<dim> nh{lam_ref, mu_ref};
 
     // Very small strain (1e-8 scale)
-    constexpr std::size_t N = voigt_size<dim>();
-    SymmetricTensor2<dim> E;
+    constexpr std::size_t N = fall_n::math::voigt_size<dim>();
+    fall_n::math::SymmetricTensor2<dim> E;
     for (std::size_t k = 0; k < N; ++k)
         E[k] = 1e-8 * (static_cast<double>(k) + 1.0);
 
@@ -546,7 +546,7 @@ TEST_CASE("Neo-Hookean model-level stress, tangent and energy") {
     CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
 
     // Build a tensor Voigt strain from uniaxial extension
-    SymmetricTensor2<3> E{0.105, 0.0, 0.0, 0.0, 0.0, 0.0};
+    fall_n::math::SymmetricTensor2<3> E{0.105, 0.0, 0.0, 0.0, 0.0, 0.0};
 
     auto S = nh.second_piola_kirchhoff(E);
     auto C = nh.material_tangent(E);
@@ -564,7 +564,7 @@ TEST_CASE("Neo-Hookean model-level stress, tangent and energy") {
     const double h = 1e-7;
     double max_err = 0.0;
     for (std::size_t B = 0; B < N; ++B) {
-        SymmetricTensor2<3> E_p = E, E_m = E;
+        fall_n::math::SymmetricTensor2<3> E_p = E, E_m = E;
         E_p[B] += h;
         E_m[B] -= h;
 
@@ -590,7 +590,7 @@ TEST_CASE("model-level stress and tangent in one and two dimensions") {
     // 1D: SVK model directly
     {
         SaintVenantKirchhoff<1> svk1{lam_ref, mu_ref};
-        SymmetricTensor2<1> E1{0.05};
+        fall_n::math::SymmetricTensor2<1> E1{0.05};
         auto S1 = svk1.second_piola_kirchhoff(E1);
         CHECK(approx(S1[0], (lam_ref + 2.0 * mu_ref) * 0.05, 1e-12));
     }
@@ -598,7 +598,7 @@ TEST_CASE("model-level stress and tangent in one and two dimensions") {
     // 2D: NH model directly
     {
         CompressibleNeoHookean<2> nh2{lam_ref, mu_ref};
-        SymmetricTensor2<2> E2{0.02, 0.01, 0.0025};  // tensor Voigt: E12 = γ/2
+        fall_n::math::SymmetricTensor2<2> E2{0.02, 0.01, 0.0025};  // tensor Voigt: E12 = γ/2
 
         auto S2 = nh2.second_piola_kirchhoff(E2);
         (void)S2;  // verify it compiles; value checked via tangent symmetry
@@ -617,20 +617,20 @@ TEST_CASE("Neo-Hookean energy is positive and grows with strain") {
     CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
 
     // Energy at zero deformation = 0
-    CHECK(approx(nh.energy(SymmetricTensor2<3>::zero()), 0.0, 1e-14));
+    CHECK(approx(nh.energy(fall_n::math::SymmetricTensor2<3>::zero()), 0.0, 1e-14));
 
     // Energy under moderate extension should be positive
-    SymmetricTensor2<3> E_ext{0.1, 0.0, 0.0, 0.0, 0.0, 0.0};
+    fall_n::math::SymmetricTensor2<3> E_ext{0.1, 0.0, 0.0, 0.0, 0.0, 0.0};
     CHECK(nh.energy(E_ext) > 0.0);
 
     // Energy under moderate compression (but still J > 0)
     // E11 = -0.05 → C11 = 0.9, J = √0.9 > 0
-    SymmetricTensor2<3> E_comp{-0.05, 0.0, 0.0, 0.0, 0.0, 0.0};
+    fall_n::math::SymmetricTensor2<3> E_comp{-0.05, 0.0, 0.0, 0.0, 0.0, 0.0};
     CHECK(nh.energy(E_comp) > 0.0);
 
     // Energy should increase with deformation magnitude
-    double W1 = nh.energy(SymmetricTensor2<3>{0.01, 0.0, 0.0, 0.0, 0.0, 0.0});
-    double W2 = nh.energy(SymmetricTensor2<3>{0.1, 0.0, 0.0, 0.0, 0.0, 0.0});
+    double W1 = nh.energy(fall_n::math::SymmetricTensor2<3>{0.01, 0.0, 0.0, 0.0, 0.0, 0.0});
+    double W2 = nh.energy(fall_n::math::SymmetricTensor2<3>{0.1, 0.0, 0.0, 0.0, 0.0, 0.0});
     CHECK(W2 > W1);
 }
 

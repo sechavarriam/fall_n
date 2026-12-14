@@ -66,11 +66,11 @@ namespace continuum {
 
 template <typename M>
 concept HyperelasticModelConcept =
-    ValidDim<M::dimension> &&
-    requires(const M& m, const SymmetricTensor2<M::dimension>& E) {
+    fall_n::math::ValidDim<M::dimension> &&
+    requires(const M& m, const fall_n::math::SymmetricTensor2<M::dimension>& E) {
         { m.energy(E)                   } -> std::convertible_to<double>;
-        { m.second_piola_kirchhoff(E)   } -> std::same_as<SymmetricTensor2<M::dimension>>;
-        { m.material_tangent(E)         } -> std::same_as<Tensor4<M::dimension>>;
+        { m.second_piola_kirchhoff(E)   } -> std::same_as<fall_n::math::SymmetricTensor2<M::dimension>>;
+        { m.material_tangent(E)         } -> std::same_as<fall_n::math::Tensor4<M::dimension>>;
     };
 
 
@@ -98,7 +98,7 @@ concept HyperelasticModelConcept =
 // -----------------------------------------------------------------------------
 
 template <std::size_t dim>
-    requires ValidDim<dim>
+    requires fall_n::math::ValidDim<dim>
 class SaintVenantKirchhoff {
 
     double lambda_;   ///< 1st Lamé parameter
@@ -127,7 +127,7 @@ public:
     //
     //  W = λ/2 (tr E)² + μ (E : E)
 
-    [[nodiscard]] double energy(const SymmetricTensor2<dim>& E) const noexcept {
+    [[nodiscard]] double energy(const fall_n::math::SymmetricTensor2<dim>& E) const noexcept {
         const double trE = E.trace();
         const double E_E = E.double_contract(E);
         return 0.5 * lambda_ * trE * trE + mu_ * E_E;
@@ -137,9 +137,9 @@ public:
     //
     //  S = ∂W/∂E = λ tr(E) I + 2μ E
 
-    [[nodiscard]] SymmetricTensor2<dim>
-    second_piola_kirchhoff(const SymmetricTensor2<dim>& E) const noexcept {
-        return SymmetricTensor2<dim>::identity() * (lambda_ * E.trace())
+    [[nodiscard]] fall_n::math::SymmetricTensor2<dim>
+    second_piola_kirchhoff(const fall_n::math::SymmetricTensor2<dim>& E) const noexcept {
+        return fall_n::math::SymmetricTensor2<dim>::identity() * (lambda_ * E.trace())
              + E * (2.0 * mu_);
     }
 
@@ -150,14 +150,14 @@ public:
     //  Constant (independent of E).  In mixed Voigt form this is identical
     //  to Tensor4::isotropic_lame(λ, μ).
 
-    [[nodiscard]] Tensor4<dim>
-    material_tangent([[maybe_unused]] const SymmetricTensor2<dim>& E) const noexcept {
-        return Tensor4<dim>::isotropic_lame(lambda_, mu_);
+    [[nodiscard]] fall_n::math::Tensor4<dim>
+    material_tangent([[maybe_unused]] const fall_n::math::SymmetricTensor2<dim>& E) const noexcept {
+        return fall_n::math::Tensor4<dim>::isotropic_lame(lambda_, mu_);
     }
 
     /// No-argument overload (constant tangent).
-    [[nodiscard]] Tensor4<dim> material_tangent() const noexcept {
-        return Tensor4<dim>::isotropic_lame(lambda_, mu_);
+    [[nodiscard]] fall_n::math::Tensor4<dim> material_tangent() const noexcept {
+        return fall_n::math::Tensor4<dim>::isotropic_lame(lambda_, mu_);
     }
 
     // ── Parameter access ─────────────────────────────────────────────────────
@@ -206,7 +206,7 @@ public:
 // -----------------------------------------------------------------------------
 
 template <std::size_t dim>
-    requires ValidDim<dim>
+    requires fall_n::math::ValidDim<dim>
 class CompressibleNeoHookean {
 
     double lambda_;
@@ -235,8 +235,8 @@ public:
     //
     //  W = μ/2 (tr C − dim) − μ ln J + λ/2 (ln J)²
 
-    [[nodiscard]] double energy(const SymmetricTensor2<dim>& E) const noexcept {
-        auto C     = E * 2.0 + SymmetricTensor2<dim>::identity();
+    [[nodiscard]] double energy(const fall_n::math::SymmetricTensor2<dim>& E) const noexcept {
+        auto C     = E * 2.0 + fall_n::math::SymmetricTensor2<dim>::identity();
         double I1  = C.trace();
         double J   = std::sqrt(C.determinant());
         double lnJ = std::log(J);
@@ -250,9 +250,9 @@ public:
     //
     //  S = μ(I − C⁻¹) + λ ln(J) C⁻¹
 
-    [[nodiscard]] SymmetricTensor2<dim>
-    second_piola_kirchhoff(const SymmetricTensor2<dim>& E) const noexcept {
-        auto I     = SymmetricTensor2<dim>::identity();
+    [[nodiscard]] fall_n::math::SymmetricTensor2<dim>
+    second_piola_kirchhoff(const fall_n::math::SymmetricTensor2<dim>& E) const noexcept {
+        auto I     = fall_n::math::SymmetricTensor2<dim>::identity();
         auto C     = E * 2.0 + I;
         auto C_inv = C.inverse();
         double J   = std::sqrt(C.determinant());
@@ -274,24 +274,24 @@ public:
     //  factor of 2 on shear columns and the engineering-strain factor of 2
     //  produces the raw tensor component at each Voigt index pair.
 
-    [[nodiscard]] Tensor4<dim>
-    material_tangent(const SymmetricTensor2<dim>& E) const noexcept {
-        auto I     = SymmetricTensor2<dim>::identity();
+    [[nodiscard]] fall_n::math::Tensor4<dim>
+    material_tangent(const fall_n::math::SymmetricTensor2<dim>& E) const noexcept {
+        auto I     = fall_n::math::SymmetricTensor2<dim>::identity();
         auto C     = E * 2.0 + I;
         auto C_inv = C.inverse();
         double J   = std::sqrt(C.determinant());
         double lnJ = std::log(J);
         double alpha = mu_ - lambda_ * lnJ;
 
-        constexpr std::size_t N = voigt_size<dim>();
+        constexpr std::size_t N = fall_n::math::voigt_size<dim>();
         using VoigtMatT = Eigen::Matrix<double, static_cast<int>(N),
                                                  static_cast<int>(N)>;
         VoigtMatT CC;
 
         for (std::size_t A = 0; A < N; ++A) {
-            auto [i, j] = SymmetricTensor2<dim>::tensor_indices(A);
+            auto [i, j] = fall_n::math::SymmetricTensor2<dim>::tensor_indices(A);
             for (std::size_t B = 0; B < N; ++B) {
-                auto [k, l] = SymmetricTensor2<dim>::tensor_indices(B);
+                auto [k, l] = fall_n::math::SymmetricTensor2<dim>::tensor_indices(B);
 
                 CC(static_cast<Eigen::Index>(A),
                    static_cast<Eigen::Index>(B))
@@ -301,7 +301,7 @@ public:
             }
         }
 
-        return Tensor4<dim>{CC};
+        return fall_n::math::Tensor4<dim>{CC};
     }
 
     // ── Parameter access ─────────────────────────────────────────────────────

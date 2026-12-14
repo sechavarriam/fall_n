@@ -58,25 +58,25 @@ struct PositiveGreenLagrangeEquivalentStrain {
     }
 
     template <typename KinematicT>
-        requires (KinematicT::num_components == voigt_size<dim>())
+        requires (KinematicT::num_components == fall_n::math::voigt_size<dim>())
     [[nodiscard]] double operator()(const KinematicT& k) const
     {
-        SymmetricTensor2<dim> E;
+        fall_n::math::SymmetricTensor2<dim> E;
         E.set_from_engineering_voigt(k.components());
         return positive_norm(E);
     }
 
-    [[nodiscard]] SymmetricTensor2<dim> gradient(
+    [[nodiscard]] fall_n::math::SymmetricTensor2<dim> gradient(
         const ConstitutiveKinematics<dim>& kin) const
     {
         return gradient(kin.green_lagrange_strain);
     }
 
     template <typename KinematicT>
-        requires (KinematicT::num_components == voigt_size<dim>())
-    [[nodiscard]] SymmetricTensor2<dim> gradient(const KinematicT& k) const
+        requires (KinematicT::num_components == fall_n::math::voigt_size<dim>())
+    [[nodiscard]] fall_n::math::SymmetricTensor2<dim> gradient(const KinematicT& k) const
     {
-        SymmetricTensor2<dim> E;
+        fall_n::math::SymmetricTensor2<dim> E;
         E.set_from_engineering_voigt(k.components());
         return gradient(E);
     }
@@ -91,7 +91,7 @@ struct PositiveGreenLagrangeEquivalentStrain {
     }
 
     template <typename KinematicT>
-        requires (KinematicT::num_components == voigt_size<dim>())
+        requires (KinematicT::num_components == fall_n::math::voigt_size<dim>())
     [[nodiscard]] GradientVectorT gradient_wrt_engineering(
         const KinematicT& k) const
     {
@@ -100,7 +100,7 @@ struct PositiveGreenLagrangeEquivalentStrain {
 
 private:
     [[nodiscard]] static double positive_norm(
-        const SymmetricTensor2<dim>& E)
+        const fall_n::math::SymmetricTensor2<dim>& E)
     {
         const auto spectral = E.eigendecomposition();
         double sum = 0.0;
@@ -112,12 +112,12 @@ private:
         return std::sqrt(sum);
     }
 
-    [[nodiscard]] static SymmetricTensor2<dim> positive_part(
-        const SymmetricTensor2<dim>& E)
+    [[nodiscard]] static fall_n::math::SymmetricTensor2<dim> positive_part(
+        const fall_n::math::SymmetricTensor2<dim>& E)
     {
         const auto spectral = E.eigendecomposition();
-        typename SymmetricTensor2<dim>::MatrixT E_pos =
-            SymmetricTensor2<dim>::MatrixT::Zero();
+        typename fall_n::math::SymmetricTensor2<dim>::MatrixT E_pos =
+            fall_n::math::SymmetricTensor2<dim>::MatrixT::Zero();
 
         for (std::size_t a = 0; a < dim; ++a) {
             const double eps_pos = std::max(
@@ -132,16 +132,16 @@ private:
             E_pos += eps_pos * (na * na.transpose()).eval();
         }
 
-        return SymmetricTensor2<dim>{Tensor2<dim>{E_pos}};
+        return fall_n::math::SymmetricTensor2<dim>{fall_n::math::Tensor2<dim>{E_pos}};
     }
 
-    [[nodiscard]] static SymmetricTensor2<dim> gradient(
-        const SymmetricTensor2<dim>& E)
+    [[nodiscard]] static fall_n::math::SymmetricTensor2<dim> gradient(
+        const fall_n::math::SymmetricTensor2<dim>& E)
     {
         const auto E_pos = positive_part(E);
         const double norm_pos = positive_norm(E);
         if (norm_pos <= 1.0e-16) {
-            return SymmetricTensor2<dim>::zero();
+            return fall_n::math::SymmetricTensor2<dim>::zero();
         }
         return E_pos / norm_pos;
     }
@@ -169,7 +169,7 @@ concept DifferentiableDamageDrivingForcePolicy =
                  const ConstitutiveKinematics<dim>& kin)
         {
             { driving.gradient(kin) }
-                -> std::convertible_to<SymmetricTensor2<dim>>;
+                -> std::convertible_to<fall_n::math::SymmetricTensor2<dim>>;
         }
     );
 

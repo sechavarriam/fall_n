@@ -92,9 +92,9 @@ Eigen::VectorXd axial_stretch_displacement(double lambda)
 continuum::GPKinematics<3> gp_from_F(const Eigen::Matrix3d& F)
 {
     continuum::GPKinematics<3> gp;
-    gp.F = continuum::Tensor2<3>{F};
+    gp.F = fall_n::math::Tensor2<3>{F};
     gp.detF = F.determinant();
-    gp.corotational_rotation = continuum::Tensor2<3>{F};
+    gp.corotational_rotation = fall_n::math::Tensor2<3>{F};
     return gp;
 }
 

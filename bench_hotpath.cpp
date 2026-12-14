@@ -58,7 +58,7 @@ int main(int argc, char** argv)
     // ── One Hex27 cell of the size the local models use (about 60 mm) ───────
     constexpr std::size_t DIM = 3;
     using ElementT = LagrangeElement<3, 3, 3, 3>;
-    using IntegratorT = GaussLegendreCellIntegrator<3, 3, 3>;
+    using IntegratorT = gauss::GaussLegendreCellIntegrator<3, 3, 3>;
 
     constexpr double h = 0.06;
     std::vector<Node<DIM>> nodes;

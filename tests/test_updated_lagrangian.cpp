@@ -87,11 +87,11 @@ assemble_TL(
     const Model& model)
 {
     auto kin = TotalLagrangian::evaluate_from_gradients<dim>(grad, ndof, u_e);
-    auto E_tensor = strain::green_lagrange(kin.F);
+    auto E_tensor = fall_n::math::green_lagrange(kin.F);
     auto S = model.second_piola_kirchhoff(E_tensor);
     auto C_T4 = model.material_tangent(E_tensor);
 
-    constexpr auto NV = voigt_size<dim>();
+    constexpr auto NV = fall_n::math::voigt_size<dim>();
     Eigen::Vector<double, static_cast<int>(NV)> S_voigt;
     for (std::size_t k = 0; k < NV; ++k)
         S_voigt(static_cast<Eigen::Index>(k)) = S[k];
@@ -190,12 +190,12 @@ TEST_CASE("push-forward of stress in 1D, 2D and 3D") {
     // 1D: F = [1.15], S₁₁ = (λ+2μ)·E₁₁
     {
         SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
-        auto F = Tensor2<1>::identity();
+        auto F = fall_n::math::Tensor2<1>::identity();
         F(0, 0) = 1.15;
-        auto E = strain::green_lagrange(F);
+        auto E = fall_n::math::green_lagrange(F);
         auto S = svk.second_piola_kirchhoff(E);
 
-        auto sigma = ops::push_forward(S, F);
+        auto sigma = fall_n::math::push_forward(S, F);
 
         // σ = (1/J) F·S·Fᵀ  →  for 1D: σ₁₁ = F²·S₁₁/J = F·S₁₁
         double sigma_exp = F(0, 0) * S[0];    // J = F for 1D, so (F²·S)/F = F·S
@@ -207,16 +207,16 @@ TEST_CASE("push-forward of stress in 1D, 2D and 3D") {
         SaintVenantKirchhoff<2> svk{lam_ref, mu_ref};
         Eigen::Matrix2d Fm;
         Fm << 1.1, 0.05, -0.02, 0.95;
-        auto F = Tensor2<2>{Fm};
-        auto E = strain::green_lagrange(F);
+        auto F = fall_n::math::Tensor2<2>{Fm};
+        auto E = fall_n::math::green_lagrange(F);
         auto S = svk.second_piola_kirchhoff(E);
 
-        auto sigma = ops::push_forward(S, F);
+        auto sigma = fall_n::math::push_forward(S, F);
         // Verify σ is symmetric
         CHECK(approx(sigma(0, 1), sigma(1, 0), 1e-14));
 
         // Verify round-trip: S = J F⁻¹·σ·F⁻ᵀ
-        auto S_rt = ops::pull_back(sigma, F);
+        auto S_rt = fall_n::math::pull_back(sigma, F);
         double err = 0.0;
         for (std::size_t k = 0; k < 3; ++k)
             err = std::max(err, std::abs(S[k] - S_rt[k]));
@@ -230,12 +230,12 @@ TEST_CASE("push-forward of stress in 1D, 2D and 3D") {
         Fm << 1.08, 0.02, -0.01,
               0.03, 0.97,  0.015,
              -0.02, 0.01,  1.05;
-        auto F = Tensor2<3>{Fm};
-        auto E = strain::green_lagrange(F);
+        auto F = fall_n::math::Tensor2<3>{Fm};
+        auto E = fall_n::math::green_lagrange(F);
         auto S = nh.second_piola_kirchhoff(E);
 
-        auto sigma = ops::push_forward(S, F);
-        auto S_rt  = ops::pull_back(sigma, F);
+        auto sigma = fall_n::math::push_forward(S, F);
+        auto S_rt  = fall_n::math::pull_back(sigma, F);
 
         double err = 0.0;
         for (std::size_t k = 0; k < 6; ++k)
@@ -255,7 +255,7 @@ TEST_CASE("spatial gradients satisfy grad_x · F = grad_X") {
         auto grad_X = grad_cst_2d();
         Eigen::Matrix2d Fm;
         Fm << 1.12, 0.04, -0.03, 0.96;
-        auto F = Tensor2<2>{Fm};
+        auto F = fall_n::math::Tensor2<2>{Fm};
 
         auto grad_x_dyn = UpdatedLagrangian::compute_spatial_gradients<2>(
             grad_X.cast<double>(), F);
@@ -273,7 +273,7 @@ TEST_CASE("spatial gradients satisfy grad_x · F = grad_X") {
         Fm << 1.05, 0.02, -0.01,
               0.03, 0.98,  0.01,
              -0.02, 0.01,  1.03;
-        auto F = Tensor2<3>{Fm};
+        auto F = fall_n::math::Tensor2<3>{Fm};
 
         auto grad_x = UpdatedLagrangian::compute_spatial_gradients<3>(
             grad_X.cast<double>(), F);
@@ -286,7 +286,7 @@ TEST_CASE("spatial gradients satisfy grad_x · F = grad_X") {
     // 1D bar: F⁻¹ = 1/F₁₁
     {
         auto grad_X = grad_bar_1d();
-        auto F = Tensor2<1>::identity();
+        auto F = fall_n::math::Tensor2<1>::identity();
         F(0, 0) = 1.2;
 
         auto grad_x = UpdatedLagrangian::compute_spatial_gradients<1>(
@@ -385,24 +385,24 @@ TEST_CASE("push-forward tangent properties") {
         Fm << 1.1, 0.03, -0.02,
               0.01, 0.95, 0.02,
              -0.01, 0.015, 1.06;
-        auto F = Tensor2<3>{Fm};
-        auto E = strain::green_lagrange(F);
+        auto F = fall_n::math::Tensor2<3>{Fm};
+        auto E = fall_n::math::green_lagrange(F);
         auto CC = svk.material_tangent(E);
 
         CHECK(CC.has_major_symmetry());
 
-        auto cc = ops::push_forward_tangent(CC, F);
+        auto cc = fall_n::math::push_forward_tangent(CC, F);
         CHECK(cc.has_major_symmetry());
     }
 
     // 11. For F = I, push-forward tangent should equal material tangent
     {
         CompressibleNeoHookean<2> nh{lam_ref, mu_ref};
-        auto F = Tensor2<2>::identity();
-        auto E = strain::green_lagrange(F);   // = 0
+        auto F = fall_n::math::Tensor2<2>::identity();
+        auto E = fall_n::math::green_lagrange(F);   // = 0
         auto CC = nh.material_tangent(E);
 
-        auto cc = ops::push_forward_tangent(CC, F);
+        auto cc = fall_n::math::push_forward_tangent(CC, F);
         CHECK(cc.approx_equal(CC, 1e-12));
     }
 }
@@ -569,12 +569,12 @@ TEST_CASE("pushed-forward tangent is symmetric and close to the material one") {
     CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
     Eigen::Matrix3d Fm;
     Fm << 1.1, 0.02, -0.01, 0.03, 0.96, 0.015, -0.02, 0.01, 1.04;
-    auto F = Tensor2<3>{Fm};
-    auto E = strain::green_lagrange(F);
+    auto F = fall_n::math::Tensor2<3>{Fm};
+    auto E = fall_n::math::green_lagrange(F);
     auto CC = nh.material_tangent(E);
 
     // Push forward, then verify major symmetry
-    auto cc = ops::push_forward_tangent(CC, F);
+    auto cc = fall_n::math::push_forward_tangent(CC, F);
     CHECK(cc.has_major_symmetry(1e-10));
 
     // Push forward preserves positive-definiteness heuristic:
@@ -582,11 +582,11 @@ TEST_CASE("pushed-forward tangent is symmetric and close to the material one") {
     CHECK(cc(0, 0) > 0.0);
 
     // For F = I + small perturbation, cc ≈ CC
-    auto F_small = Tensor2<3>::identity();
+    auto F_small = fall_n::math::Tensor2<3>::identity();
     F_small(0, 0) = 1.001;
-    auto E_small = strain::green_lagrange(F_small);
+    auto E_small = fall_n::math::green_lagrange(F_small);
     auto CC_small = nh.material_tangent(E_small);
-    auto cc_small = ops::push_forward_tangent(CC_small, F_small);
+    auto cc_small = fall_n::math::push_forward_tangent(CC_small, F_small);
     double diff = (cc_small.voigt_matrix() - CC_small.voigt_matrix()).norm();
     CHECK(diff < 1.0);  // O(ε) difference
 }
@@ -610,10 +610,10 @@ TEST_CASE("Almansi strain is the push-forward of Green-Lagrange") {
     Fm << 1.12, 0.03, -0.02,
           0.04, 0.94,  0.015,
          -0.01, 0.02,  1.07;
-    auto F = Tensor2<3>{Fm};
+    auto F = fall_n::math::Tensor2<3>{Fm};
 
-    auto E_GL = strain::green_lagrange(F);
-    auto e_A  = strain::almansi(F);
+    auto E_GL = fall_n::math::green_lagrange(F);
+    auto e_A  = fall_n::math::almansi(F);
 
     // Push forward E by F to get e_A:  e = F⁻ᵀ E F⁻¹
     auto F_inv = F.matrix().inverse();
@@ -633,7 +633,7 @@ TEST_CASE("UpdatedLagrangian::evaluate returns Almansi strain and the spatial B"
 
     auto kin = UpdatedLagrangian::evaluate_from_gradients<2>(grad, 2, u);
     auto F = TotalLagrangian::compute_F_from_gradients<2>(grad, u);
-    auto e = strain::almansi(F);
+    auto e = fall_n::math::almansi(F);
     auto grad_x = UpdatedLagrangian::compute_spatial_gradients<2>(grad, F);
     auto b = UpdatedLagrangian::compute_spatial_B_from_gradients<2>(grad_x, 2);
 

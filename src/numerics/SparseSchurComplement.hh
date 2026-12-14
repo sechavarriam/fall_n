@@ -10,7 +10,7 @@
 #include <Eigen/Sparse>
 #include <Eigen/SparseLU>
 
-namespace condensation {
+namespace fall_n::math {
 
 enum class SparseSchurStatus {
     Success,
@@ -207,6 +207,6 @@ inline auto apply_condensed_operator(
     return result;
 }
 
-} // namespace condensation
+}  // namespace fall_n::math
 
 #endif // FALL_N_SPARSE_SCHUR_COMPLEMENT_HH

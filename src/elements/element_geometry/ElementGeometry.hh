@@ -103,7 +103,7 @@ namespace impl
 
     };
              
-    template <typename ElementType, QuadratureStrategy IntegrationStrategy> // External Polymorfism Design Pattern
+    template <typename ElementType, fall_n::gauss::QuadratureStrategy IntegrationStrategy> // External Polymorfism Design Pattern
     class OwningModel_ElementGeometry : public ElementGeometryConcept<ElementType::dim>
     { // Wrapper for all element types (of any kind)
         
@@ -280,7 +280,7 @@ namespace impl
                     constexpr std::size_t face_top_dim = ElementType::topological_dim - 1;
                     constexpr std::size_t face_order   = ElementType::order;
                     using FaceElem  = SimplexElement<dim, face_top_dim, face_order>;
-                    using FaceInteg = SimplexIntegrator<face_top_dim, face_order>;
+                    using FaceInteg = fall_n::gauss::SimplexIntegrator<face_top_dim, face_order>;
                     using FaceModel = OwningModel_ElementGeometry<FaceElem, FaceInteg>;
                     return std::make_unique<FaceModel>(
                         FaceElem(tag, face_global_node_ids),
@@ -299,13 +299,13 @@ namespace impl
                     using FaceElem = SerendipityElement<dim, face_top_dim, face_order>;
 
                     if constexpr (face_top_dim == 2) {
-                        using FaceInteg = GaussLegendreCellIntegrator<q, q>;
+                        using FaceInteg = fall_n::gauss::GaussLegendreCellIntegrator<q, q>;
                         using FaceModel = OwningModel_ElementGeometry<FaceElem, FaceInteg>;
                         return std::make_unique<FaceModel>(
                             FaceElem(tag, face_global_node_ids),
                             FaceInteg{});
                     } else if constexpr (face_top_dim == 1) {
-                        using FaceInteg = GaussLegendreCellIntegrator<q>;
+                        using FaceInteg = fall_n::gauss::GaussLegendreCellIntegrator<q>;
                         using FaceModel = OwningModel_ElementGeometry<FaceElem, FaceInteg>;
                         return std::make_unique<FaceModel>(
                             FaceElem(tag, face_global_node_ids),
@@ -360,7 +360,7 @@ namespace impl
                 constexpr auto D0 = sd.free_dims[0];
                 constexpr auto D1 = sd.free_dims[1];
                 using FaceElem  = LagrangeElement<dim, D0, D1>;
-                using FaceInteg = GaussLegendreCellIntegrator<D0, D1>;
+                using FaceInteg = fall_n::gauss::GaussLegendreCellIntegrator<D0, D1>;
                 using FaceModel = OwningModel_ElementGeometry<FaceElem, FaceInteg>;
                 return std::make_unique<FaceModel>(
                     FaceElem(tag, node_ids),
@@ -369,7 +369,7 @@ namespace impl
                 // Face of a 2D element → edge element
                 constexpr auto D0 = sd.free_dims[0];
                 using FaceElem  = LagrangeElement<dim, D0>;
-                using FaceInteg = GaussLegendreCellIntegrator<D0>;
+                using FaceInteg = fall_n::gauss::GaussLegendreCellIntegrator<D0>;
                 using FaceModel = OwningModel_ElementGeometry<FaceElem, FaceInteg>;
                 return std::make_unique<FaceModel>(
                     FaceElem(tag, node_ids),
@@ -524,7 +524,7 @@ public:
     // Constructors
     template <typename ElementType, typename IntegrationStrategy>
         requires (!std::same_as<std::remove_cvref_t<ElementType>, ElementGeometry> &&
-                  QuadratureStrategy<std::remove_cvref_t<IntegrationStrategy>>)
+                  fall_n::gauss::QuadratureStrategy<std::remove_cvref_t<IntegrationStrategy>>)
     constexpr ElementGeometry(ElementType&& element, IntegrationStrategy&& integrator){
         using ConcreteElement = std::remove_cvref_t<ElementType>;
         using ConcreteStrategy = std::remove_cvref_t<IntegrationStrategy>;

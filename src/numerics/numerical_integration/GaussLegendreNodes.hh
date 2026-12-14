@@ -4,7 +4,7 @@
 #include<array>
 #include<concepts>
 
-namespace GaussLegendre{
+namespace fall_n::gauss::detail {
 
     template <std::size_t>
     inline constexpr bool unsupported_gauss_legendre_order = false;

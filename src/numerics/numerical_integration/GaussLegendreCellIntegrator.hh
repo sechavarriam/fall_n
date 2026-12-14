@@ -11,10 +11,12 @@
 
 #include "CellQuadrature.hh"
 
+namespace fall_n::gauss {
+
 template <std::size_t... N>
 class GaussLegendreCellIntegrator
 {
-    using CellQuadrature = GaussLegendre::CellQuadrature<N...>;
+    using CellQuadrature = detail::CellRule<N...>;
     using NaturalArray   = std::array<double, sizeof...(N)>;
     using LocalCoordView = std::span<const double>;
 
@@ -51,5 +53,7 @@ public:
     constexpr GaussLegendreCellIntegrator() noexcept = default;
     constexpr ~GaussLegendreCellIntegrator() noexcept = default;
 };
+
+}  // namespace fall_n::gauss
 
 #endif // FALL_N_GAUSS_LEGENDRE_CELL_INTEGRATOR_HH

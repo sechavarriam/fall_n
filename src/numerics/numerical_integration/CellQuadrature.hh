@@ -4,12 +4,12 @@
 
 #include "Quadrature.hh"
 
-namespace GaussLegendre {
+namespace fall_n::gauss::detail {
 
 //template <std::size_t... n> // n: Number of quadrature points in each direction.
 //class CellQuadrature : public Quadrature<(n*...), std::array<geometry::Point<sizeof...(n)>,(n*...)>>  //For nodes as geometry::Point
 template <std::size_t... n> 
-class CellQuadrature : public Quadrature<(n*...), std::array<std::array<double, sizeof...(n)>,(n*...)>> //For nodes as array of coordinates
+class CellRule : public Quadrature<(n*...), std::array<std::array<double, sizeof...(n)>,(n*...)>> //For nodes as array of coordinates
 { 
   static constexpr std::size_t dim    {sizeof...(n)};
 
@@ -60,12 +60,12 @@ public:
   };
 
 
-    consteval CellQuadrature(){
+    consteval CellRule(){
       set_weights();
       set_integration_points();
       };
         
-    constexpr ~CellQuadrature () = default;
+    constexpr ~CellRule () = default;
 };
 
 

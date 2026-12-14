@@ -80,17 +80,17 @@ namespace continuum {
 // -----------------------------------------------------------------------------
 
 template <std::size_t dim>
-    requires ValidDim<dim>
+    requires fall_n::math::ValidDim<dim>
 struct GPKinematics {
-    static constexpr std::size_t N = voigt_size<dim>();
+    static constexpr std::size_t N = fall_n::math::voigt_size<dim>();
 
     using BMatrixT  = Eigen::Matrix<double, static_cast<int>(N), Eigen::Dynamic>;
     using VoigtVecT = Eigen::Vector<double, static_cast<int>(N)>;
 
     BMatrixT    B;              ///< Strain-displacement operator (N × n_dof)
     VoigtVecT   strain_voigt;   ///< Strain in engineering Voigt notation
-    Tensor2<dim> F;             ///< Deformation gradient (I for SmallStrain)
-    Tensor2<dim> corotational_rotation = Tensor2<dim>::identity();
+    fall_n::math::Tensor2<dim> F;             ///< Deformation gradient (I for SmallStrain)
+    fall_n::math::Tensor2<dim> corotational_rotation = fall_n::math::Tensor2<dim>::identity();
                                 ///< Rotation extracted from F for corotated policies
     double       detF{1.0};     ///< det(F) — volume ratio
 };
@@ -181,9 +181,9 @@ struct SmallStrain {
     static auto compute_B_from_gradients(
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
         std::size_t ndof)
-        -> Eigen::Matrix<double, static_cast<int>(voigt_size<dim>()), Eigen::Dynamic>
+        -> Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>
     {
-        constexpr auto N = voigt_size<dim>();
+        constexpr auto N = fall_n::math::voigt_size<dim>();
         using BMatrixT = Eigen::Matrix<double, static_cast<int>(N), Eigen::Dynamic>;
 
         const auto num_nodes = static_cast<std::size_t>(grad.rows());
@@ -232,7 +232,7 @@ struct SmallStrain {
         std::size_t num_nodes,
         std::size_t ndof,
         const std::array<double, dim>& Xi)
-        -> Eigen::Matrix<double, static_cast<int>(voigt_size<dim>()), Eigen::Dynamic>
+        -> Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>
     {
         auto grad = detail::physical_gradients<dim>(geo, num_nodes, Xi);
         return compute_B_from_gradients<dim>(grad, ndof);
@@ -248,7 +248,7 @@ struct SmallStrain {
         GPKinematics<dim> gp;
         gp.B            = compute_B_from_gradients<dim>(grad, ndof);
         gp.strain_voigt = gp.B * u_e;
-        gp.F            = Tensor2<dim>::identity();
+        gp.F            = fall_n::math::Tensor2<dim>::identity();
         gp.detF         = 1.0;
         return gp;
     }
@@ -265,7 +265,7 @@ struct SmallStrain {
         GPKinematics<dim> gp;
         gp.B            = compute_B<dim>(geo, num_nodes, ndof, Xi);
         gp.strain_voigt = gp.B * u_e;
-        gp.F            = Tensor2<dim>::identity();
+        gp.F            = fall_n::math::Tensor2<dim>::identity();
         gp.detF         = 1.0;
         return gp;
     }
@@ -324,7 +324,7 @@ struct TotalLagrangian {
     //  F_ij = δ_ij + Σ_I  u_{iI} · grad(I, j)
     //
     template <std::size_t dim>
-    static Tensor2<dim> compute_F_from_gradients(
+    static fall_n::math::Tensor2<dim> compute_F_from_gradients(
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
         const Eigen::VectorXd& u_e)
     {
@@ -343,12 +343,12 @@ struct TotalLagrangian {
                 }
             }
         }
-        return Tensor2<dim>(F_mat);
+        return fall_n::math::Tensor2<dim>(F_mat);
     }
 
     // ── Deformation gradient from ElementGeometry ───────────────────────────
     template <std::size_t dim>
-    static Tensor2<dim> compute_deformation_gradient(
+    static fall_n::math::Tensor2<dim> compute_deformation_gradient(
         ElementGeometry<dim>* geo,
         std::size_t num_nodes,
         const std::array<double, dim>& Xi,
@@ -366,7 +366,7 @@ struct TotalLagrangian {
         std::size_t num_nodes,
         std::size_t ndof,
         const std::array<double, dim>& Xi)
-        -> Eigen::Matrix<double, static_cast<int>(voigt_size<dim>()), Eigen::Dynamic>
+        -> Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>
     {
         return SmallStrain::compute_B<dim>(geo, num_nodes, ndof, Xi);
     }
@@ -379,10 +379,10 @@ struct TotalLagrangian {
     static auto compute_B_NL_from_gradients(
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
         std::size_t ndof,
-        const Tensor2<dim>& F)
-        -> Eigen::Matrix<double, static_cast<int>(voigt_size<dim>()), Eigen::Dynamic>
+        const fall_n::math::Tensor2<dim>& F)
+        -> Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>
     {
-        constexpr auto NV = voigt_size<dim>();
+        constexpr auto NV = fall_n::math::voigt_size<dim>();
         using BMatrixT = Eigen::Matrix<double, static_cast<int>(NV), Eigen::Dynamic>;
 
         const auto& F_mat = F.matrix();
@@ -441,8 +441,8 @@ struct TotalLagrangian {
         std::size_t num_nodes,
         std::size_t ndof,
         const std::array<double, dim>& Xi,
-        const Tensor2<dim>& F)
-        -> Eigen::Matrix<double, static_cast<int>(voigt_size<dim>()), Eigen::Dynamic>
+        const fall_n::math::Tensor2<dim>& F)
+        -> Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>
     {
         auto grad = detail::physical_gradients<dim>(geo, num_nodes, Xi);
         return compute_B_NL_from_gradients<dim>(grad, ndof, F);
@@ -458,7 +458,7 @@ struct TotalLagrangian {
         GPKinematics<dim> gp;
         gp.F            = compute_F_from_gradients<dim>(grad, u_e);
         gp.detF         = gp.F.determinant();
-        auto E          = strain::green_lagrange(gp.F);
+        auto E          = fall_n::math::green_lagrange(gp.F);
         gp.strain_voigt = E.voigt_engineering();
         gp.B            = compute_B_NL_from_gradients<dim>(grad, ndof, gp.F);
         return gp;
@@ -476,7 +476,7 @@ struct TotalLagrangian {
         GPKinematics<dim> gp;
         gp.F    = compute_deformation_gradient<dim>(geo, num_nodes, Xi, u_e);
         gp.detF = gp.F.determinant();
-        auto E  = strain::green_lagrange(gp.F);
+        auto E  = fall_n::math::green_lagrange(gp.F);
         gp.strain_voigt = E.voigt_engineering();
         gp.B = compute_B_NL<dim>(geo, num_nodes, ndof, Xi, gp.F);
         return gp;
@@ -531,7 +531,7 @@ struct TotalLagrangian {
     template <std::size_t dim>
     static Eigen::Matrix<double, static_cast<int>(dim), static_cast<int>(dim)>
     stress_voigt_to_matrix(
-        const Eigen::Vector<double, static_cast<int>(voigt_size<dim>())>& S_voigt)
+        const Eigen::Vector<double, static_cast<int>(fall_n::math::voigt_size<dim>())>& S_voigt)
     {
         Eigen::Matrix<double, static_cast<int>(dim), static_cast<int>(dim)> S;
 
@@ -610,7 +610,7 @@ struct UpdatedLagrangian {
     static Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>
     compute_spatial_gradients(
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad_X,
-        const Tensor2<dim>& F)
+        const fall_n::math::Tensor2<dim>& F)
     {
         // grad_x = grad_X · F⁻¹.  Evaluate F⁻¹ into a concrete matrix first:
         // F.matrix() is a temporary, so an `auto` inverse expression would
@@ -628,7 +628,7 @@ struct UpdatedLagrangian {
     static auto compute_spatial_B_from_gradients(
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad_x,
         std::size_t ndof)
-        -> Eigen::Matrix<double, static_cast<int>(voigt_size<dim>()), Eigen::Dynamic>
+        -> Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>
     {
         return SmallStrain::compute_B_from_gradients<dim>(grad_x, ndof);
     }
@@ -676,7 +676,7 @@ struct UpdatedLagrangian {
         std::size_t num_nodes,
         std::size_t ndof,
         const std::array<double, dim>& Xi)
-        -> Eigen::Matrix<double, static_cast<int>(voigt_size<dim>()), Eigen::Dynamic>
+        -> Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>
     {
         return SmallStrain::compute_B<dim>(geo, num_nodes, ndof, Xi);
     }
@@ -710,13 +710,13 @@ struct UpdatedLagrangian {
         const double J = F.determinant();
 
         // 2. Green-Lagrange E, 2nd PK S, material tangent ℂ
-        auto E    = strain::green_lagrange(F);
+        auto E    = fall_n::math::green_lagrange(F);
         auto S    = model.second_piola_kirchhoff(E);
         auto CC   = model.material_tangent(E);
 
         // 3. Push forward: σ = (1/J)F·S·Fᵀ,  𝕔 = (1/J) F⊗F : ℂ : Fᵀ⊗Fᵀ
-        auto sigma = ops::push_forward(S, F);
-        auto cc    = ops::push_forward_tangent(CC, F);
+        auto sigma = fall_n::math::push_forward(S, F);
+        auto cc    = fall_n::math::push_forward_tangent(CC, F);
 
         // 4. Spatial gradients: grad_x = grad_X · F⁻¹
         auto grad_x = compute_spatial_gradients<dim>(grad_X, F);
@@ -725,7 +725,7 @@ struct UpdatedLagrangian {
         auto b = compute_spatial_B_from_gradients<dim>(grad_x, ndof);
 
         // 6. σ in tensor Voigt form
-        constexpr auto NV = voigt_size<dim>();
+        constexpr auto NV = fall_n::math::voigt_size<dim>();
         Eigen::Vector<double, static_cast<int>(NV)> sigma_voigt;
         for (std::size_t k = 0; k < NV; ++k)
             sigma_voigt(static_cast<Eigen::Index>(k)) = sigma[k];
@@ -758,7 +758,7 @@ struct UpdatedLagrangian {
         GPKinematics<dim> gp;
         gp.F = TotalLagrangian::compute_F_from_gradients<dim>(grad, u_e);
         gp.detF = gp.F.determinant();
-        auto e = strain::almansi(gp.F);
+        auto e = fall_n::math::almansi(gp.F);
         auto grad_x = compute_spatial_gradients<dim>(grad, gp.F);
         gp.strain_voigt = e.voigt_engineering();
         gp.B = compute_spatial_B_from_gradients<dim>(grad_x, ndof);
@@ -802,13 +802,13 @@ struct Corotational {
     static constexpr bool needs_current_volume_factor = false;
 
     template <std::size_t dim>
-    static Tensor2<dim> extract_rotation(const Tensor2<dim>& F)
+    static fall_n::math::Tensor2<dim> extract_rotation(const fall_n::math::Tensor2<dim>& F)
     {
         using MatrixT = Eigen::Matrix<double, static_cast<int>(dim),
                                       static_cast<int>(dim)>;
 
         if constexpr (dim == 1) {
-            return Tensor2<dim>::identity();
+            return fall_n::math::Tensor2<dim>::identity();
         }
         else {
             Eigen::JacobiSVD<MatrixT> svd(
@@ -823,21 +823,21 @@ struct Corotational {
                 U.col(static_cast<Eigen::Index>(dim - 1)) *= -1.0;
                 R = U * V.transpose();
             }
-            return Tensor2<dim>{R};
+            return fall_n::math::Tensor2<dim>{R};
         }
     }
 
     template <std::size_t dim>
-    static SymmetricTensor2<dim> compute_corotated_strain(
-        const Tensor2<dim>& F,
-        const Tensor2<dim>& R)
+    static fall_n::math::SymmetricTensor2<dim> compute_corotated_strain(
+        const fall_n::math::Tensor2<dim>& F,
+        const fall_n::math::Tensor2<dim>& R)
     {
         using MatrixT = Eigen::Matrix<double, static_cast<int>(dim),
                                       static_cast<int>(dim)>;
         const MatrixT stretch = (R.matrix().transpose() * F.matrix()).eval();
         const MatrixT e_hat =
             (0.5 * (stretch + stretch.transpose()) - MatrixT::Identity()).eval();
-        return SymmetricTensor2<dim>{Tensor2<dim>{e_hat}};
+        return fall_n::math::SymmetricTensor2<dim>{fall_n::math::Tensor2<dim>{e_hat}};
     }
 
     template <std::size_t dim>
@@ -846,7 +846,7 @@ struct Corotational {
         std::size_t num_nodes,
         std::size_t ndof,
         const std::array<double, dim>& Xi)
-        -> Eigen::Matrix<double, static_cast<int>(voigt_size<dim>()), Eigen::Dynamic>
+        -> Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>
     {
         return SmallStrain::compute_B<dim>(geo, num_nodes, ndof, Xi);
     }
@@ -855,7 +855,7 @@ struct Corotational {
     static auto compute_B_from_gradients(
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
         std::size_t ndof)
-        -> Eigen::Matrix<double, static_cast<int>(voigt_size<dim>()), Eigen::Dynamic>
+        -> Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>
     {
         return SmallStrain::compute_B_from_gradients<dim>(grad, ndof);
     }
@@ -890,45 +890,45 @@ struct Corotational {
     }
 
     template <std::size_t dim, typename Derived>
-    static Eigen::Vector<double, static_cast<int>(voigt_size<dim>())>
+    static Eigen::Vector<double, static_cast<int>(fall_n::math::voigt_size<dim>())>
     rotate_stress_to_global(
         const Eigen::MatrixBase<Derived>& stress_hat_voigt,
-        const Tensor2<dim>& R)
+        const fall_n::math::Tensor2<dim>& R)
     {
-        SymmetricTensor2<dim> stress_hat;
-        for (std::size_t k = 0; k < voigt_size<dim>(); ++k) {
+        fall_n::math::SymmetricTensor2<dim> stress_hat;
+        for (std::size_t k = 0; k < fall_n::math::voigt_size<dim>(); ++k) {
             stress_hat.voigt()(static_cast<Eigen::Index>(k)) =
                 stress_hat_voigt(static_cast<Eigen::Index>(k));
         }
 
-        const Tensor2<dim> stress_global{
+        const fall_n::math::Tensor2<dim> stress_global{
             (R.matrix() * stress_hat.matrix() * R.matrix().transpose()).eval()};
-        return SymmetricTensor2<dim>{stress_global}.voigt();
+        return fall_n::math::SymmetricTensor2<dim>{stress_global}.voigt();
     }
 
     template <std::size_t dim, typename Derived>
-    static Eigen::Vector<double, static_cast<int>(voigt_size<dim>())>
+    static Eigen::Vector<double, static_cast<int>(fall_n::math::voigt_size<dim>())>
     rotate_engineering_strain_to_corotated(
         const Eigen::MatrixBase<Derived>& strain_global_voigt,
-        const Tensor2<dim>& R)
+        const fall_n::math::Tensor2<dim>& R)
     {
-        SymmetricTensor2<dim> strain_global;
-        Eigen::Vector<double, static_cast<int>(voigt_size<dim>())> v =
+        fall_n::math::SymmetricTensor2<dim> strain_global;
+        Eigen::Vector<double, static_cast<int>(fall_n::math::voigt_size<dim>())> v =
             strain_global_voigt;
         strain_global.set_from_engineering_voigt(v);
 
-        const Tensor2<dim> strain_hat{
+        const fall_n::math::Tensor2<dim> strain_hat{
             (R.matrix().transpose() * strain_global.matrix() * R.matrix()).eval()};
-        return SymmetricTensor2<dim>{strain_hat}.voigt_engineering();
+        return fall_n::math::SymmetricTensor2<dim>{strain_hat}.voigt_engineering();
     }
 
     template <std::size_t dim>
     static Eigen::Matrix<double,
-                         static_cast<int>(voigt_size<dim>()),
-                         static_cast<int>(voigt_size<dim>())>
-    stress_rotation_to_global_matrix(const Tensor2<dim>& R)
+                         static_cast<int>(fall_n::math::voigt_size<dim>()),
+                         static_cast<int>(fall_n::math::voigt_size<dim>())>
+    stress_rotation_to_global_matrix(const fall_n::math::Tensor2<dim>& R)
     {
-        constexpr auto NV = voigt_size<dim>();
+        constexpr auto NV = fall_n::math::voigt_size<dim>();
         using MatrixT = Eigen::Matrix<double, static_cast<int>(NV),
                                       static_cast<int>(NV)>;
         using VectorT = Eigen::Vector<double, static_cast<int>(NV)>;
@@ -945,11 +945,11 @@ struct Corotational {
 
     template <std::size_t dim>
     static Eigen::Matrix<double,
-                         static_cast<int>(voigt_size<dim>()),
-                         static_cast<int>(voigt_size<dim>())>
-    strain_rotation_to_corotated_matrix(const Tensor2<dim>& R)
+                         static_cast<int>(fall_n::math::voigt_size<dim>()),
+                         static_cast<int>(fall_n::math::voigt_size<dim>())>
+    strain_rotation_to_corotated_matrix(const fall_n::math::Tensor2<dim>& R)
     {
-        constexpr auto NV = voigt_size<dim>();
+        constexpr auto NV = fall_n::math::voigt_size<dim>();
         using MatrixT = Eigen::Matrix<double, static_cast<int>(NV),
                                       static_cast<int>(NV)>;
         using VectorT = Eigen::Vector<double, static_cast<int>(NV)>;
@@ -966,11 +966,11 @@ struct Corotational {
 
     template <std::size_t dim, typename Derived>
     static Eigen::Matrix<double,
-                         static_cast<int>(voigt_size<dim>()),
-                         static_cast<int>(voigt_size<dim>())>
+                         static_cast<int>(fall_n::math::voigt_size<dim>()),
+                         static_cast<int>(fall_n::math::voigt_size<dim>())>
     rotate_tangent_to_global(
         const Eigen::MatrixBase<Derived>& C_hat,
-        const Tensor2<dim>& R)
+        const fall_n::math::Tensor2<dim>& R)
     {
         const auto T_sigma = stress_rotation_to_global_matrix<dim>(R);
         const auto T_eps = strain_rotation_to_corotated_matrix<dim>(R);
@@ -982,8 +982,8 @@ struct Corotational {
 static_assert(KinematicPolicyConcept<Corotational>);
 
 template <typename Policy, std::size_t dim, typename Derived>
-    requires ValidDim<dim>
-[[nodiscard]] inline Eigen::Vector<double, static_cast<int>(voigt_size<dim>())>
+    requires fall_n::math::ValidDim<dim>
+[[nodiscard]] inline Eigen::Vector<double, static_cast<int>(fall_n::math::voigt_size<dim>())>
 assembly_stress_voigt(
     const Eigen::MatrixBase<Derived>& stress_voigt,
     const GPKinematics<dim>& gp)
@@ -998,10 +998,10 @@ assembly_stress_voigt(
 }
 
 template <typename Policy, std::size_t dim, typename Derived>
-    requires ValidDim<dim>
+    requires fall_n::math::ValidDim<dim>
 [[nodiscard]] inline Eigen::Matrix<double,
-                                   static_cast<int>(voigt_size<dim>()),
-                                   static_cast<int>(voigt_size<dim>())>
+                                   static_cast<int>(fall_n::math::voigt_size<dim>()),
+                                   static_cast<int>(fall_n::math::voigt_size<dim>())>
 assembly_tangent_matrix(
     const Eigen::MatrixBase<Derived>& tangent_matrix,
     const GPKinematics<dim>& gp)

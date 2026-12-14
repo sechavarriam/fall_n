@@ -49,7 +49,7 @@
 
 #include "Tensor2.hh"
 
-namespace continuum {
+namespace fall_n::math {
 
 // ── Voigt dimension map ──────────────────────────────────────────────────────
 
@@ -553,6 +553,6 @@ constexpr double double_contract(const SymmetricTensor2<dim>& A,
     return A.double_contract(B);
 }
 
-} // namespace continuum
+}  // namespace fall_n::math
 
 #endif // FALL_N_SYMMETRIC_TENSOR2_HH

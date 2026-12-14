@@ -55,8 +55,8 @@ to_string(ReducedRCColumnStructuralSupportKind kind) noexcept
 
 struct ReducedRCColumnStructuralMatrixRow {
     std::size_t beam_nodes{2};
-    BeamAxisQuadratureFamily beam_axis_quadrature_family{
-        BeamAxisQuadratureFamily::GaussLegendre};
+    gauss::BeamAxisQuadratureFamily beam_axis_quadrature_family{
+        gauss::BeamAxisQuadratureFamily::GaussLegendre};
     continuum::FormulationKind formulation_kind{
         continuum::FormulationKind::small_strain};
     ReducedRCColumnStructuralSupportKind support_kind{
@@ -93,12 +93,12 @@ canonical_reduced_rc_column_beam_node_counts_v{
     2, 3, 4, 5, 6, 7, 8, 9, 10
 };
 
-inline constexpr std::array<BeamAxisQuadratureFamily, 4>
+inline constexpr std::array<gauss::BeamAxisQuadratureFamily, 4>
 canonical_reduced_rc_column_beam_axis_quadrature_families_v{
-    BeamAxisQuadratureFamily::GaussLegendre,
-    BeamAxisQuadratureFamily::GaussLobatto,
-    BeamAxisQuadratureFamily::GaussRadauLeft,
-    BeamAxisQuadratureFamily::GaussRadauRight
+    gauss::BeamAxisQuadratureFamily::GaussLegendre,
+    gauss::BeamAxisQuadratureFamily::GaussLobatto,
+    gauss::BeamAxisQuadratureFamily::GaussRadauLeft,
+    gauss::BeamAxisQuadratureFamily::GaussRadauRight
 };
 
 inline constexpr std::array<continuum::FormulationKind, 4>
@@ -112,7 +112,7 @@ canonical_reduced_rc_column_formulation_kinds_v{
 [[nodiscard]] constexpr ReducedRCColumnStructuralMatrixRow
 make_reduced_rc_column_structural_matrix_row(
     std::size_t beam_nodes,
-    BeamAxisQuadratureFamily beam_axis_quadrature_family,
+    gauss::BeamAxisQuadratureFamily beam_axis_quadrature_family,
     continuum::FormulationKind formulation_kind) noexcept
 {
     using continuum::FormulationKind;

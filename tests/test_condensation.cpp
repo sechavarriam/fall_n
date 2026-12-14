@@ -79,7 +79,7 @@ TEST_CASE("3x3 system with two external DOFs condenses and recovers") {
     Eigen::VectorXd f(3);
     f << 10, 5, 15;
 
-    auto cs = condensation::condense(K, f, 2);
+    auto cs = fall_n::math::condense(K, f, 2);
 
     Eigen::MatrixXd K_hat_expected(2, 2);
     K_hat_expected << 3.2, 0.6,
@@ -95,7 +95,7 @@ TEST_CASE("3x3 system with two external DOFs condenses and recovers") {
 
     // Solve K̂ · u_e = f̂, recover the internal DOFs and compare with a full solve.
     Eigen::VectorXd u_ext = cs.K_hat.ldlt().solve(cs.f_hat);
-    Eigen::VectorXd u_int = condensation::recover_internal(cs, u_ext);
+    Eigen::VectorXd u_int = fall_n::math::recover_internal(cs, u_ext);
     Eigen::VectorXd u_full = K.ldlt().solve(f);
 
     CHECK_ENTRIES_WITHIN(u_ext, u_full.head(2), tol);
@@ -113,7 +113,7 @@ TEST_CASE("4x4 system with identity internal block") {
     Eigen::VectorXd f(4);
     f << 5, 3, 1, 2;
 
-    auto cs = condensation::condense(K, f, 2);
+    auto cs = fall_n::math::condense(K, f, 2);
 
     // K_ei = K_ie = I₂ and K_ii⁻¹ = I₂:
     // K̂ = [10 2; 2 8] - [1 0; 0 1] = [9 2; 2 7]
@@ -132,7 +132,7 @@ TEST_CASE("4x4 system with identity internal block") {
 
     // Full-system consistency
     Eigen::VectorXd u_ext = cs.K_hat.ldlt().solve(cs.f_hat);
-    Eigen::VectorXd u_int = condensation::recover_internal(cs, u_ext);
+    Eigen::VectorXd u_int = fall_n::math::recover_internal(cs, u_ext);
     Eigen::VectorXd u_full = K.ldlt().solve(f);
 
     CHECK_ENTRIES_WITHIN(u_ext, u_full.head(2), tol);
@@ -158,10 +158,10 @@ TEST_CASE("6x6 system with a larger external block") {
 
     constexpr std::size_t n_ext = 4;
 
-    auto cs = condensation::condense(K, f, n_ext);
+    auto cs = fall_n::math::condense(K, f, n_ext);
 
     Eigen::VectorXd u_ext = cs.K_hat.ldlt().solve(cs.f_hat);
-    Eigen::VectorXd u_int = condensation::recover_internal(cs, u_ext);
+    Eigen::VectorXd u_int = fall_n::math::recover_internal(cs, u_ext);
 
     Eigen::VectorXd u_full = K.ldlt().solve(f);
 
@@ -184,7 +184,7 @@ TEST_CASE("stiffness-only overload condenses without a load vector") {
          1, 3, 1,
          2, 1, 5;
 
-    auto cs = condensation::condense(K, std::size_t{2});
+    auto cs = fall_n::math::condense(K, std::size_t{2});
 
     // Same K̂ as the 3x3 case
     Eigen::MatrixXd K_hat_expected(2, 2);
@@ -201,7 +201,7 @@ TEST_CASE("condensation preserves symmetry") {
 
     Eigen::VectorXd f = Eigen::VectorXd::Random(8);
 
-    auto cs = condensation::condense(K, f, 5);
+    auto cs = fall_n::math::condense(K, f, 5);
 
     const double sym_error = (cs.K_hat - cs.K_hat.transpose()).norm();
     CHECK_WITHIN(sym_error, 0.0, 1e-12);
@@ -216,9 +216,9 @@ TEST_CASE("8x8 round trip satisfies the full system") {
 
     constexpr std::size_t n_ext = 5;
 
-    auto cs = condensation::condense(K, f, n_ext);
+    auto cs = fall_n::math::condense(K, f, n_ext);
     Eigen::VectorXd u_ext = cs.K_hat.ldlt().solve(cs.f_hat);
-    Eigen::VectorXd u_int = condensation::recover_internal(cs, u_ext);
+    Eigen::VectorXd u_int = fall_n::math::recover_internal(cs, u_ext);
 
     Eigen::VectorXd u(8);
     u << u_ext, u_int;
@@ -233,7 +233,7 @@ TEST_CASE("non-square stiffness throws") {
     Eigen::VectorXd f(3);
     f.setZero();
 
-    CHECK_THROWS(condensation::condense(K, f, 2));
+    CHECK_THROWS(fall_n::math::condense(K, f, 2));
 }
 
 TEST_CASE("load vector size mismatch throws") {
@@ -241,22 +241,22 @@ TEST_CASE("load vector size mismatch throws") {
     Eigen::VectorXd f(3);
     f.setZero();
 
-    CHECK_THROWS(condensation::condense(K, f, 2));
+    CHECK_THROWS(fall_n::math::condense(K, f, 2));
 }
 
 TEST_CASE("zero external DOFs throws") {
     Eigen::MatrixXd K = Eigen::MatrixXd::Identity(4, 4);
     Eigen::VectorXd f = Eigen::VectorXd::Zero(4);
 
-    CHECK_THROWS(condensation::condense(K, f, 0));
+    CHECK_THROWS(fall_n::math::condense(K, f, 0));
 }
 
 TEST_CASE("no internal DOFs left throws") {
     Eigen::MatrixXd K = Eigen::MatrixXd::Identity(4, 4);
     Eigen::VectorXd f = Eigen::VectorXd::Zero(4);
 
-    CHECK_THROWS(condensation::condense(K, f, 4));
-    CHECK_THROWS(condensation::condense(K, f, 5));
+    CHECK_THROWS(fall_n::math::condense(K, f, 4));
+    CHECK_THROWS(fall_n::math::condense(K, f, 5));
 }
 
 TEST_CASE("singular internal block throws") {
@@ -269,7 +269,7 @@ TEST_CASE("singular internal block throws") {
 
     Eigen::VectorXd f = Eigen::VectorXd::Ones(4);
 
-    CHECK_THROWS(condensation::condense(K, f, 2));
+    CHECK_THROWS(fall_n::math::condense(K, f, 2));
 }
 
 TEST_CASE("recovery with a wrong external size throws") {
@@ -281,12 +281,12 @@ TEST_CASE("recovery with a wrong external size throws") {
     Eigen::VectorXd f(3);
     f << 1, 2, 3;
 
-    auto cs = condensation::condense(K, f, 2);
+    auto cs = fall_n::math::condense(K, f, 2);
 
     Eigen::VectorXd u_wrong(5);
     u_wrong.setZero();
 
-    CHECK_THROWS(condensation::recover_internal(cs, u_wrong));
+    CHECK_THROWS(fall_n::math::recover_internal(cs, u_wrong));
 }
 
 // One external and one internal DOF:
@@ -302,7 +302,7 @@ TEST_CASE("2x2 system condenses to a scalar") {
     Eigen::VectorXd f(2);
     f << fe, fi;
 
-    auto cs = condensation::condense(K, f, 1);
+    auto cs = fall_n::math::condense(K, f, 1);
 
     const double K_hat_expected = a - b * b / c;       // 10 - 9/5 = 8.2
     const double f_hat_expected = fe - b * fi / c;     // 7 - 6/5 = 5.8
@@ -314,7 +314,7 @@ TEST_CASE("2x2 system condenses to a scalar") {
     Eigen::VectorXd u_ext(1);
     u_ext << u_e;
 
-    Eigen::VectorXd u_int = condensation::recover_internal(cs, u_ext);
+    Eigen::VectorXd u_int = fall_n::math::recover_internal(cs, u_ext);
 
     Eigen::VectorXd u_full = K.ldlt().solve(f);
     CHECK_WITHIN(u_ext(0), u_full(0), 1e-12);
@@ -344,13 +344,13 @@ TEST_CASE("sparse Schur operator matches the dense contraction") {
     const Eigen::MatrixXd expected =
         K_cc * T - K_cf * K_ff.ldlt().solve(K_fc * T);
 
-    auto sparse_result = condensation::apply_condensed_operator(
+    auto sparse_result = fall_n::math::apply_condensed_operator(
         sparse_from_dense(K_ff),
         sparse_from_dense(K_cf),
         K_fc * T,
         K_cc * T);
 
-    CHECK(sparse_result.status == condensation::SparseSchurStatus::Success);
+    CHECK(sparse_result.status == fall_n::math::SparseSchurStatus::Success);
     CHECK_ENTRIES_WITHIN(sparse_result.condensed_times_transfer, expected, 1e-12);
     CHECK_WITHIN(sparse_result.solve_residual, 0.0, 1e-12);
 }
@@ -379,17 +379,17 @@ TEST_CASE("sparse Schur workspace reuses the symbolic factorization") {
     K_cc_times_T << 3.5, 0.2,
                     0.2, 2.8;
 
-    condensation::SparseSchurComplementWorkspace<Eigen::SparseMatrix<double>>
+    fall_n::math::SparseSchurComplementWorkspace<Eigen::SparseMatrix<double>>
         workspace;
 
-    const auto first = condensation::apply_condensed_operator(
+    const auto first = fall_n::math::apply_condensed_operator(
         sparse_from_dense(K_ff_1),
         sparse_from_dense(K_cf),
         K_fc_times_T,
         K_cc_times_T,
         1.0e-8,
         &workspace);
-    const auto second = condensation::apply_condensed_operator(
+    const auto second = fall_n::math::apply_condensed_operator(
         sparse_from_dense(K_ff_2),
         sparse_from_dense(K_cf),
         K_fc_times_T,
@@ -397,8 +397,8 @@ TEST_CASE("sparse Schur workspace reuses the symbolic factorization") {
         1.0e-8,
         &workspace);
 
-    CHECK(first.status == condensation::SparseSchurStatus::Success);
-    CHECK(second.status == condensation::SparseSchurStatus::Success);
+    CHECK(first.status == fall_n::math::SparseSchurStatus::Success);
+    CHECK(second.status == fall_n::math::SparseSchurStatus::Success);
     CHECK_FALSE(first.pattern_reused);
     CHECK(second.pattern_reused);
     CHECK(first.symbolic_factorizations == 1);

@@ -20,7 +20,7 @@ struct BeamFixture3D {
     LagrangeElement3D<2> element{
         std::optional<std::array<Node<3>*, 2>>{
             std::array<Node<3>*, 2>{&n0, &n1}}};
-    GaussLegendreCellIntegrator<2> integrator{};
+    fall_n::gauss::GaussLegendreCellIntegrator<2> integrator{};
     ElementGeometry<3> geom{element, integrator};
 
     BeamFixture3D() { geom.set_sieve_id(0); }
@@ -35,7 +35,7 @@ struct ShellFixture3D {
     LagrangeElement3D<2, 2> element{
         std::optional<std::array<Node<3>*, 4>>{
             std::array<Node<3>*, 4>{&n0, &n1, &n2, &n3}}};
-    GaussLegendreCellIntegrator<2, 2> integrator{};
+    fall_n::gauss::GaussLegendreCellIntegrator<2, 2> integrator{};
     ElementGeometry<3> geom{element, integrator};
 
     ShellFixture3D() { geom.set_sieve_id(0); }

@@ -31,24 +31,24 @@ double max_abs_diff_m(const MatA& a, const MatB& b) {
 }
 
 [[nodiscard]] ConstitutiveKinematics<3> make_total_lagrangian_kinematics(double lambda_x) {
-    Tensor2<3> F = Tensor2<3>::identity();
+    fall_n::math::Tensor2<3> F = fall_n::math::Tensor2<3>::identity();
     F(0, 0) = lambda_x;
 
     GPKinematics<3> gp;
     gp.F = F;
     gp.detF = F.determinant();
-    gp.strain_voigt = strain::green_lagrange(F).voigt_engineering();
+    gp.strain_voigt = fall_n::math::green_lagrange(F).voigt_engineering();
     return make_constitutive_kinematics<TotalLagrangian>(gp);
 }
 
 [[nodiscard]] ConstitutiveKinematics<3> make_updated_lagrangian_kinematics(double lambda_x) {
-    Tensor2<3> F = Tensor2<3>::identity();
+    fall_n::math::Tensor2<3> F = fall_n::math::Tensor2<3>::identity();
     F(0, 0) = lambda_x;
 
     GPKinematics<3> gp;
     gp.F = F;
     gp.detF = F.determinant();
-    gp.strain_voigt = strain::green_lagrange(F).voigt_engineering();
+    gp.strain_voigt = fall_n::math::green_lagrange(F).voigt_engineering();
     return make_constitutive_kinematics<UpdatedLagrangian>(gp);
 }
 
@@ -57,11 +57,11 @@ double max_abs_diff_m(const MatA& a, const MatB& b) {
     ConstitutiveKinematics<3> kin;
     kin.active_strain_measure = StrainMeasureKind::green_lagrange;
     kin.conjugate_stress_measure = StressMeasureKind::second_piola_kirchhoff;
-    kin.green_lagrange_strain = SymmetricTensor2<3>{E11, 0.0, 0.0, 0.0, 0.0, 0.0};
+    kin.green_lagrange_strain = fall_n::math::SymmetricTensor2<3>{E11, 0.0, 0.0, 0.0, 0.0, 0.0};
     kin.infinitesimal_strain = kin.green_lagrange_strain;
     kin.almansi_strain = kin.green_lagrange_strain;
     kin.engineering_strain = kin.green_lagrange_strain.voigt_engineering();
-    kin.F = Tensor2<3>::identity();
+    kin.F = fall_n::math::Tensor2<3>::identity();
     kin.detF = 1.0;
     return kin;
 }
@@ -165,14 +165,14 @@ TEST_CASE("spatial path returns the degraded Cauchy stress and tangent") {
 
     const double g = relation.damage_evolution().degradation(alpha.damage);
     const auto S0 = relation.model().second_piola_kirchhoff(kin_ul.green_lagrange_strain);
-    const auto sigma_expected = stress::cauchy_from_2pk(S0 * g, kin_ul.F);
+    const auto sigma_expected = fall_n::math::cauchy_from_2pk(S0 * g, kin_ul.F);
     const auto sigma_actual = relation.compute_response(kin_ul, alpha);
     const auto sigma_expected_voigt = tensor_to_stress<3>(sigma_expected);
 
     // Evaluate into a concrete matrix: .voigt_matrix() returns a temporary,
     // so an `auto` scaled expression would dangle past this statement.
     const Eigen::Matrix<double, 6, 6> c_expected =
-        g * ops::push_forward_tangent(
+        g * fall_n::math::push_forward_tangent(
                 relation.model().material_tangent(kin_ul.green_lagrange_strain),
                 kin_ul.F).voigt_matrix();
     const auto c_actual = relation.tangent(kin_ul, alpha);

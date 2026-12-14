@@ -57,8 +57,8 @@ struct ReducedRCColumnStructuralRunSpec {
         ReducedRCColumnStructuralMaterialMode::nonlinear};
     std::size_t beam_nodes{3};
     std::size_t structural_element_count{1};
-    BeamAxisQuadratureFamily beam_axis_quadrature_family{
-        BeamAxisQuadratureFamily::GaussLegendre};
+    gauss::BeamAxisQuadratureFamily beam_axis_quadrature_family{
+        gauss::BeamAxisQuadratureFamily::GaussLegendre};
     bool clamp_top_bending_rotation{false};
     bool prescribe_top_bending_rotation_from_drift{false};
     double top_bending_rotation_drift_ratio{0.0};

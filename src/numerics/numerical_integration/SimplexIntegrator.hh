@@ -11,13 +11,15 @@
 
 #include "SimplexQuadrature.hh"
 
+namespace fall_n::gauss {
+
 template <std::size_t TopDim, std::size_t Order>
 class SimplexIntegrator
 {
-    using Rule = decltype(simplex_quadrature::default_simplex_rule<TopDim, Order>());
+    using Rule = decltype(detail::default_simplex_rule<TopDim, Order>());
     using LocalCoordView = std::span<const double>;
 
-    static constexpr Rule rule_ = simplex_quadrature::default_simplex_rule<TopDim, Order>();
+    static constexpr Rule rule_ = detail::default_simplex_rule<TopDim, Order>();
 
 public:
     static constexpr std::size_t num_integration_points = Rule::num_points;
@@ -68,5 +70,7 @@ public:
     constexpr SimplexIntegrator() noexcept = default;
     constexpr ~SimplexIntegrator() noexcept = default;
 };
+
+}  // namespace fall_n::gauss
 
 #endif // FALL_N_SIMPLEX_INTEGRATOR_HH

@@ -35,7 +35,7 @@ namespace {
 struct BeamN2Fixture {
     Node<3> n0, n1;
     LagrangeElement3D<2> element;
-    GaussLegendreCellIntegrator<1> integrator; // N-1 = 1 GP
+    fall_n::gauss::GaussLegendreCellIntegrator<1> integrator; // N-1 = 1 GP
     ElementGeometry<3> geom;
 
     TimoshenkoBeamMaterial3D mat_instance{200.0, 80.0, 0.01, 8.33e-6, 8.33e-6, 1.41e-5, 5.0/6.0, 5.0/6.0};
@@ -60,7 +60,7 @@ struct BeamN2Fixture {
 struct RefBeam3DFixture {
     Node<3> n0, n1;
     LagrangeElement3D<2> element;
-    GaussLegendreCellIntegrator<1> integrator; // 1 GP (same as TimoshenkoBeamN<2>)
+    fall_n::gauss::GaussLegendreCellIntegrator<1> integrator; // 1 GP (same as TimoshenkoBeamN<2>)
     ElementGeometry<3> geom;
 
     TimoshenkoBeamMaterial3D mat_instance{200.0, 80.0, 0.01, 8.33e-6, 8.33e-6, 1.41e-5, 5.0/6.0, 5.0/6.0};
@@ -85,7 +85,7 @@ struct RefBeam3DFixture {
 struct BeamN3Fixture {
     Node<3> n0, n1, n2;
     LagrangeElement3D<3> element;
-    GaussLegendreCellIntegrator<2> integrator; // N-1 = 2 GPs
+    fall_n::gauss::GaussLegendreCellIntegrator<2> integrator; // N-1 = 2 GPs
     ElementGeometry<3> geom;
 
     TimoshenkoBeamMaterial3D mat_instance{200.0, 80.0, 0.01, 8.33e-6, 8.33e-6, 1.41e-5, 5.0/6.0, 5.0/6.0};
@@ -124,7 +124,7 @@ struct BeamN3Fixture {
 struct BeamN4Fixture {
     Node<3> n0, n1, n2, n3;
     LagrangeElement3D<4> element;
-    GaussLegendreCellIntegrator<3> integrator; // N-1 = 3 GPs
+    fall_n::gauss::GaussLegendreCellIntegrator<3> integrator; // N-1 = 3 GPs
     ElementGeometry<3> geom;
 
     TimoshenkoBeamMaterial3D mat_instance{200.0, 80.0, 0.01, 8.33e-6, 8.33e-6, 1.41e-5, 5.0/6.0, 5.0/6.0};
@@ -440,7 +440,7 @@ TEST_CASE("N=2 element rejects a quadrature with the wrong point count") {
             std::array<Node<3>*, 2>{&n0, &n1}
         }
     };
-    GaussLegendreCellIntegrator<2> integrator;
+    fall_n::gauss::GaussLegendreCellIntegrator<2> integrator;
     ElementGeometry<3> geom{element, integrator};
 
     TimoshenkoBeamMaterial3D mat_instance{

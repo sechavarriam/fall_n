@@ -153,10 +153,10 @@ struct FamilyInfo {
     std::string_view source;  // where the remainder comes from
 };
 
-template <BeamAxisQuadratureFamily Family>
+template <fall_n::gauss::BeamAxisQuadratureFamily Family>
 constexpr FamilyInfo family_info()
 {
-    using enum BeamAxisQuadratureFamily;
+    using enum fall_n::gauss::BeamAxisQuadratureFamily;
     if constexpr (Family == GaussLegendre) {
         return {"Gauss-Legendre", "Abramowitz and Stegun (1964) 25.4.29"};
     } else if constexpr (Family == GaussLobatto) {
@@ -170,31 +170,31 @@ constexpr FamilyInfo family_info()
 
 // Degree of exactness from theory. The one-point Lobatto and Radau members of the library
 // are the midpoint rule (node 0, weight 2), degree 1.
-template <BeamAxisQuadratureFamily Family>
+template <fall_n::gauss::BeamAxisQuadratureFamily Family>
 int theory_degree(int n)
 {
-    using enum BeamAxisQuadratureFamily;
+    using enum fall_n::gauss::BeamAxisQuadratureFamily;
     if (Family == GaussLegendre || n == 1) return 2 * n - 1;
     if (Family == GaussLobatto) return 2 * n - 3;
     return 2 * n - 2;
 }
 
-template <BeamAxisQuadratureFamily Family>
+template <fall_n::gauss::BeamAxisQuadratureFamily Family>
 double line_remainder(int n)
 {
-    using enum BeamAxisQuadratureFamily;
+    using enum fall_n::gauss::BeamAxisQuadratureFamily;
     if (Family == GaussLegendre || n == 1) return legendre_remainder(n);
     if (Family == GaussLobatto) return lobatto_remainder(n);
     if (Family == GaussRadauLeft) return radau_remainder(n);
     return -radau_remainder(n);
 }
 
-template <BeamAxisQuadratureFamily Family, std::size_t n>
+template <fall_n::gauss::BeamAxisQuadratureFamily Family, std::size_t n>
 void check_line_rule()
 {
-    using Rule = BeamAxisQuadratureT<Family, n>;
+    using Rule = fall_n::gauss::BeamAxisQuadratureT<Family, n>;
     constexpr int points = static_cast<int>(n);
-    constexpr int declared = BeamAxisQuadratureTraits<Family, n>::polynomial_exactness_degree;
+    constexpr int declared = fall_n::gauss::BeamAxisQuadratureTraits<Family, n>::polynomial_exactness_degree;
     constexpr FamilyInfo info = family_info<Family>();
 
     const LineScan s = scan_line<Rule>(declared);
@@ -211,7 +211,7 @@ void check_line_rule()
            s.miss / remainder, 1.0, remainder_rtol, info.source);
 }
 
-template <BeamAxisQuadratureFamily Family, std::size_t... n>
+template <fall_n::gauss::BeamAxisQuadratureFamily Family, std::size_t... n>
 void check_line_family(std::index_sequence<n...>)
 {
     (check_line_rule<Family, n + 1>(), ...);
@@ -237,7 +237,7 @@ void check_cell_rule()
 {
     constexpr std::size_t D = sizeof...(n);
     constexpr std::array<int, D> points{static_cast<int>(n)...};
-    const GaussLegendreCellIntegrator<n...> rule{};
+    const fall_n::gauss::GaussLegendreCellIntegrator<n...> rule{};
 
     std::string label = "Gauss-Legendre cell";
     for (std::size_t i = 0; i < D; ++i) label += std::format("{}{}", i == 0 ? " " : "x", points[i]);
@@ -383,7 +383,7 @@ template <std::size_t D, std::size_t Order>
 void check_simplex_integrator(int declared, std::string_view source)
 {
     check_simplex_rule<D>(std::format("SimplexIntegrator<{}, {}>", D, Order),
-                          call_operator<SimplexIntegrator<D, Order>>(), declared, source);
+                          call_operator<fall_n::gauss::SimplexIntegrator<D, Order>>(), declared, source);
 }
 
 template <std::size_t D, std::size_t... n>
@@ -391,7 +391,7 @@ void check_conical_family(std::index_sequence<n...>)
 {
     (check_simplex_rule<D>(
          std::format("ConicalProductIntegrator<{}, {}>", D, n + 1),
-         call_operator<simplex_quadrature::ConicalProductIntegrator<D, n + 1>>(),
+         call_operator<fall_n::gauss::ConicalProductIntegrator<D, n + 1>>(),
          static_cast<int>(2 * (n + 1) - 1), "Stroud (1971)"),
      ...);
 }
@@ -400,22 +400,22 @@ void check_conical_family(std::index_sequence<n...>)
 
 TEST_CASE("Gauss-Legendre line rules are exact to degree 2n - 1 and miss at 2n")
 {
-    check_line_family<BeamAxisQuadratureFamily::GaussLegendre>(std::make_index_sequence<20>{});
+    check_line_family<fall_n::gauss::BeamAxisQuadratureFamily::GaussLegendre>(std::make_index_sequence<20>{});
 }
 
 TEST_CASE("Gauss-Lobatto line rules are exact to degree 2n - 3 and miss at 2n - 2")
 {
-    check_line_family<BeamAxisQuadratureFamily::GaussLobatto>(std::make_index_sequence<10>{});
+    check_line_family<fall_n::gauss::BeamAxisQuadratureFamily::GaussLobatto>(std::make_index_sequence<10>{});
 }
 
 TEST_CASE("Gauss-Radau line rules are exact to degree 2n - 2 and miss at 2n - 1")
 {
     SUBCASE("node at the left end") {
-        check_line_family<BeamAxisQuadratureFamily::GaussRadauLeft>(
+        check_line_family<fall_n::gauss::BeamAxisQuadratureFamily::GaussRadauLeft>(
             std::make_index_sequence<10>{});
     }
     SUBCASE("node at the right end") {
-        check_line_family<BeamAxisQuadratureFamily::GaussRadauRight>(
+        check_line_family<fall_n::gauss::BeamAxisQuadratureFamily::GaussRadauRight>(
             std::make_index_sequence<10>{});
     }
 }
@@ -434,7 +434,6 @@ TEST_CASE("tensor-product Gauss-Legendre cells are exact per axis and miss at 2n
 
 TEST_CASE("simplex rules reach their declared degree and miss at the next one")
 {
-    namespace sq = simplex_quadrature;
 
     SUBCASE("rules selected by SimplexIntegrator") {
         check_simplex_integrator<1, 1>(1, "midpoint rule");
@@ -446,11 +445,11 @@ TEST_CASE("simplex rules reach their declared degree and miss at the next one")
     }
 
     SUBCASE("rules reachable only through their factory") {
-        static constexpr auto segment3 = sq::make_simplex_rule_1d_3();
-        static constexpr auto triangle1 = sq::make_simplex_rule_2d_1();
-        static constexpr auto triangle4 = sq::make_simplex_rule_2d_4();
-        static constexpr auto tetra1 = sq::make_simplex_rule_3d_1();
-        static constexpr auto tetra5 = sq::make_simplex_rule_3d_5();
+        static constexpr auto segment3 = fall_n::gauss::detail::make_simplex_rule_1d_3();
+        static constexpr auto triangle1 = fall_n::gauss::detail::make_simplex_rule_2d_1();
+        static constexpr auto triangle4 = fall_n::gauss::detail::make_simplex_rule_2d_4();
+        static constexpr auto tetra1 = fall_n::gauss::detail::make_simplex_rule_3d_1();
+        static constexpr auto tetra5 = fall_n::gauss::detail::make_simplex_rule_3d_5();
         check_simplex_rule<1>("make_simplex_rule_1d_3", sum_over(segment3), 5,
                               "Gauss-Legendre, 3 points");
         check_simplex_rule<2>("make_simplex_rule_2d_1", sum_over(triangle1), 1,

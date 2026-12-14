@@ -1289,7 +1289,7 @@ void append_runtime_observables(
             actual_tip_lateral_displacement));
 }
 
-template <std::size_t N, BeamAxisQuadratureFamily QuadratureFamily>
+template <std::size_t N, gauss::BeamAxisQuadratureFamily QuadratureFamily>
 [[nodiscard]] ReducedRCColumnStructuralRunResult
 run_reduced_rc_column_small_strain_beam_case_impl(
     const ReducedRCColumnStructuralRunSpec& spec,
@@ -1301,7 +1301,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
     util::Stopwatch analysis_timer;
     analysis_timer.start();
 
-    using QuadratureT = BeamAxisQuadratureT<QuadratureFamily, N - 1>;
+    using QuadratureT = gauss::BeamAxisQuadratureT<QuadratureFamily, N - 1>;
     using BeamElemT = TimoshenkoBeamN<N>;
     using BeamPolicy = SingleElementPolicy<BeamElemT>;
     using BeamModel =
@@ -1603,7 +1603,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
                 result.hysteresis_records.back().base_shear,
                 controlling != step_section_records.end() ? controlling->moment_y : 0.0,
                 controlling != step_section_records.end() ? controlling->curvature_y : 0.0,
-                beam_axis_quadrature_family_name<QuadratureFamily>(),
+                gauss::beam_axis_quadrature_family_name<QuadratureFamily>(),
                 control_path.is_preload_completion_runtime_step(runtime_step)
                     ? "preload_equilibrated"
                     : "lateral_branch");
@@ -1815,7 +1815,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
             result.completed_successfully ? "COMPLETED" : "ABORTED",
             result.hysteresis_records.size(),
             N,
-            beam_axis_quadrature_family_name<QuadratureFamily>(),
+            gauss::beam_axis_quadrature_family_name<QuadratureFamily>(),
             control_path.has_preload_stage() ? "enabled" : "disabled",
             to_string(spec.continuation_kind));
     }
@@ -1881,24 +1881,24 @@ run_reduced_rc_column_small_strain_beam_case_impl(
 template <std::size_t N>
 [[nodiscard]] ReducedRCColumnStructuralRunResult
 dispatch_small_strain_quadrature(
-    BeamAxisQuadratureFamily quadrature_family,
+    gauss::BeamAxisQuadratureFamily quadrature_family,
     const ReducedRCColumnStructuralRunSpec& spec,
     const std::string& out_dir,
     const table_cyclic_validation::CyclicValidationRunConfig& cfg)
 {
     switch (quadrature_family) {
-        case BeamAxisQuadratureFamily::GaussLegendre:
+        case gauss::BeamAxisQuadratureFamily::GaussLegendre:
             return run_reduced_rc_column_small_strain_beam_case_impl<
-                N, BeamAxisQuadratureFamily::GaussLegendre>(spec, out_dir, cfg);
-        case BeamAxisQuadratureFamily::GaussLobatto:
+                N, gauss::BeamAxisQuadratureFamily::GaussLegendre>(spec, out_dir, cfg);
+        case gauss::BeamAxisQuadratureFamily::GaussLobatto:
             return run_reduced_rc_column_small_strain_beam_case_impl<
-                N, BeamAxisQuadratureFamily::GaussLobatto>(spec, out_dir, cfg);
-        case BeamAxisQuadratureFamily::GaussRadauLeft:
+                N, gauss::BeamAxisQuadratureFamily::GaussLobatto>(spec, out_dir, cfg);
+        case gauss::BeamAxisQuadratureFamily::GaussRadauLeft:
             return run_reduced_rc_column_small_strain_beam_case_impl<
-                N, BeamAxisQuadratureFamily::GaussRadauLeft>(spec, out_dir, cfg);
-        case BeamAxisQuadratureFamily::GaussRadauRight:
+                N, gauss::BeamAxisQuadratureFamily::GaussRadauLeft>(spec, out_dir, cfg);
+        case gauss::BeamAxisQuadratureFamily::GaussRadauRight:
             return run_reduced_rc_column_small_strain_beam_case_impl<
-                N, BeamAxisQuadratureFamily::GaussRadauRight>(spec, out_dir, cfg);
+                N, gauss::BeamAxisQuadratureFamily::GaussRadauRight>(spec, out_dir, cfg);
     }
 
     throw std::invalid_argument("Unsupported beam-axis quadrature family.");

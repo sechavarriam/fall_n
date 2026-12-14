@@ -10,6 +10,8 @@
 #include "GaussLobattoCellIntegrator.hh"
 #include "GaussRadauCellIntegrator.hh"
 
+namespace fall_n::gauss {
+
 enum class BeamAxisQuadratureFamily {
     GaussLegendre,
     GaussLobatto,
@@ -28,6 +30,10 @@ labels(BeamAxisQuadratureFamily) noexcept
 }
 static_assert(fall_n::util::is_complete(labels(BeamAxisQuadratureFamily{})));
 
+}  // namespace fall_n::gauss
+
+namespace fall_n::gauss::detail {
+
 template <BeamAxisQuadratureFamily Family, std::size_t n>
 struct BeamAxisQuadratureSelector;
 
@@ -43,16 +49,20 @@ struct BeamAxisQuadratureSelector<BeamAxisQuadratureFamily::GaussLobatto, n> {
 
 template <std::size_t n>
 struct BeamAxisQuadratureSelector<BeamAxisQuadratureFamily::GaussRadauLeft, n> {
-    using type = GaussRadauCellIntegrator<n, GaussRadau::Endpoint::Left>;
+    using type = GaussRadauCellIntegrator<n, Endpoint::Left>;
 };
 
 template <std::size_t n>
 struct BeamAxisQuadratureSelector<BeamAxisQuadratureFamily::GaussRadauRight, n> {
-    using type = GaussRadauCellIntegrator<n, GaussRadau::Endpoint::Right>;
+    using type = GaussRadauCellIntegrator<n, Endpoint::Right>;
 };
 
+}  // namespace fall_n::gauss::detail
+
+namespace fall_n::gauss {
+
 template <BeamAxisQuadratureFamily Family, std::size_t n>
-using BeamAxisQuadratureT = typename BeamAxisQuadratureSelector<Family, n>::type;
+using BeamAxisQuadratureT = typename detail::BeamAxisQuadratureSelector<Family, n>::type;
 
 template <BeamAxisQuadratureFamily Family, std::size_t n>
 struct BeamAxisQuadratureTraits {
@@ -83,5 +93,7 @@ template <BeamAxisQuadratureFamily Family>
 {
     return fall_n::util::to_string(Family);
 }
+
+}  // namespace fall_n::gauss
 
 #endif // FALL_N_BEAM_AXIS_QUADRATURE_HH

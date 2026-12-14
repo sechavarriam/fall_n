@@ -34,7 +34,7 @@
 #include "SymmetricTensor2.hh"
 #include "TensorOperations.hh"
 
-namespace continuum { namespace stress {
+namespace fall_n::math {
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Push-forward / pull-back (delegating to ops:: with clear intent)
@@ -44,14 +44,14 @@ namespace continuum { namespace stress {
 template <std::size_t dim>
 SymmetricTensor2<dim> cauchy_from_2pk(const SymmetricTensor2<dim>& S,
                                        const Tensor2<dim>& F) {
-    return ops::push_forward(S, F);
+    return push_forward(S, F);
 }
 
 /// 2nd PK from Cauchy stress:  S = J F⁻¹ · σ · F⁻ᵀ
 template <std::size_t dim>
 SymmetricTensor2<dim> second_pk_from_cauchy(const SymmetricTensor2<dim>& sigma,
                                              const Tensor2<dim>& F) {
-    return ops::pull_back(sigma, F);
+    return pull_back(sigma, F);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -99,14 +99,14 @@ SymmetricTensor2<dim> second_pk_from_kirchhoff(const SymmetricTensor2<dim>& tau,
 template <std::size_t dim>
 Tensor2<dim> first_pk_from_2pk(const SymmetricTensor2<dim>& S,
                                 const Tensor2<dim>& F) {
-    return ops::first_piola_from_second(S, F);
+    return first_piola_from_second(S, F);
 }
 
 /// 2nd PK from 1st PK:  S = F⁻¹ · P
 template <std::size_t dim>
 SymmetricTensor2<dim> second_pk_from_first(const Tensor2<dim>& P,
                                             const Tensor2<dim>& F) {
-    return ops::second_piola_from_first(P, F);
+    return second_piola_from_first(P, F);
 }
 
 /// 1st PK from Cauchy:  P = J σ · F⁻ᵀ
@@ -164,6 +164,6 @@ double triaxiality(const SymmetricTensor2<dim>& sigma) {
     return hydrostatic(sigma) / seq;
 }
 
-}} // namespace continuum::stress
+}  // namespace fall_n::math
 
 #endif // FALL_N_STRESS_MEASURES_HH

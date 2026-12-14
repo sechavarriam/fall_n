@@ -6,7 +6,7 @@
 
 #include <fall_n/util/index.hh>
 
-namespace GaussLegendre{
+namespace fall_n::gauss::detail {
 
     template <std::size_t>
     inline constexpr bool unsupported_gauss_legendre_weight_order = false;
@@ -59,7 +59,7 @@ namespace GaussLegendre{
         }   
     };
 
-} // namespace GaussLegendre
+}  // namespace fall_n::gauss::detail
 
 
 

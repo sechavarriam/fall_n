@@ -36,7 +36,7 @@ void create_unit_cube(Domain<dim>& domain)
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
     domain.make_element<LagrangeElement<3, 2, 2, 2>>(
-        GaussLegendreCellIntegrator<2, 2, 2>{}, 0, conn.data());
+        fall_n::gauss::GaussLegendreCellIntegrator<2, 2, 2>{}, 0, conn.data());
     domain.assemble_sieve();
 }
 

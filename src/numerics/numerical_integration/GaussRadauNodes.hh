@@ -4,18 +4,22 @@
 #include <array>
 #include <concepts>
 
-namespace GaussRadau {
+namespace fall_n::gauss {
 
 enum class Endpoint {
     Left,
     Right
 };
 
+}  // namespace fall_n::gauss
+
+namespace fall_n::gauss::detail {
+
 template <std::size_t>
 inline constexpr bool unsupported_gauss_radau_order = false;
 
 template<std::size_t n> requires (n > 0)
-static consteval std::array<double, n> left_evaluation_points() {
+static consteval std::array<double, n> radau_left_points() {
     // The classical one-point Radau rule sits at the end point and is exact to degree 0.
     // For n = 1 the table returns the midpoint rule instead (exact to degree 1).
     if constexpr (n == 1) {
@@ -67,9 +71,9 @@ static consteval std::array<double, n> left_evaluation_points() {
 template<std::size_t n, Endpoint endpoint = Endpoint::Left> requires (n > 0)
 static consteval std::array<double, n> radau_points() {
     if constexpr (endpoint == Endpoint::Left) {
-        return left_evaluation_points<n>();
+        return radau_left_points<n>();
     } else {
-        auto left = left_evaluation_points<n>();
+        auto left = radau_left_points<n>();
         std::array<double, n> right{};
         for (std::size_t i = 0; i < n; ++i) {
             right[i] = -left[n - 1 - i];
@@ -78,6 +82,6 @@ static consteval std::array<double, n> radau_points() {
     }
 }
 
-} // namespace GaussRadau
+}  // namespace fall_n::gauss::detail
 
 #endif // FALL_N_GAUSS_RADAU_NODES_HH

@@ -331,7 +331,7 @@ using ToyNewtonIntegrator = ContinuumLocalProblemIntegrator<
     NewtonLocalSolver<12>>;
 
 [[nodiscard]] ConstitutiveKinematics<3> make_finite_strain_kinematics() {
-    Tensor2<3> F;
+    fall_n::math::Tensor2<3> F;
     F(0,0) = 1.08;  F(0,1) = 0.03;  F(0,2) = -0.01;
     F(1,0) = 0.01;  F(1,1) = 0.97;  F(1,2) = 0.02;
     F(2,0) = -0.02; F(2,1) = 0.01;  F(2,2) = 1.05;
@@ -339,7 +339,7 @@ using ToyNewtonIntegrator = ContinuumLocalProblemIntegrator<
     GPKinematics<3> gp;
     gp.F = F;
     gp.detF = F.determinant();
-    gp.strain_voigt = strain::green_lagrange(F).voigt_engineering();
+    gp.strain_voigt = fall_n::math::green_lagrange(F).voigt_engineering();
     return make_constitutive_kinematics<TotalLagrangian>(gp);
 }
 
@@ -398,7 +398,7 @@ TEST_CASE("elastic step skips the local solver") {
     FiniteStrainToyState alpha{};
 
     GPKinematics<3> gp;
-    gp.F = Tensor2<3>::identity();
+    gp.F = fall_n::math::Tensor2<3>::identity();
     gp.detF = 1.0;
     gp.strain_voigt = Eigen::Matrix<double, 6, 1>::Zero();
     const auto kin = make_constitutive_kinematics<SmallStrain>(gp);

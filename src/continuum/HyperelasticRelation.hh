@@ -71,10 +71,10 @@ namespace continuum {
 /// Shear components are divided by 2: γ_ij → ε_ij = γ_ij / 2.
 /// Normal components are unchanged.
 template <std::size_t dim>
-    requires ValidDim<dim>
-SymmetricTensor2<dim> strain_eng_to_tensor(
-        const Strain<voigt_size<dim>()>& strain) noexcept {
-    constexpr std::size_t N = voigt_size<dim>();
+    requires fall_n::math::ValidDim<dim>
+fall_n::math::SymmetricTensor2<dim> strain_eng_to_tensor(
+        const Strain<fall_n::math::voigt_size<dim>()>& strain) noexcept {
+    constexpr std::size_t N = fall_n::math::voigt_size<dim>();
     Eigen::Matrix<double, static_cast<int>(N), 1> v;
 
     for (std::size_t k = 0; k < N; ++k) {
@@ -82,7 +82,7 @@ SymmetricTensor2<dim> strain_eng_to_tensor(
         if (k >= dim)
             v(static_cast<Eigen::Index>(k)) *= 0.5;   // engineering → tensor
     }
-    return SymmetricTensor2<dim>{v};
+    return fall_n::math::SymmetricTensor2<dim>{v};
 }
 
 /// Convert SymmetricTensor2<dim> (tensor Voigt) → Stress<N>.
@@ -90,11 +90,11 @@ SymmetricTensor2<dim> strain_eng_to_tensor(
 /// Stress uses tensor Voigt convention (no factor 2 on shears) — same
 /// as SymmetricTensor2::voigt().  A direct component copy suffices.
 template <std::size_t dim>
-    requires ValidDim<dim>
-Stress<voigt_size<dim>()> tensor_to_stress(
-        const SymmetricTensor2<dim>& S) noexcept {
-    Stress<voigt_size<dim>()> stress;
-    for (std::size_t k = 0; k < voigt_size<dim>(); ++k)
+    requires fall_n::math::ValidDim<dim>
+Stress<fall_n::math::voigt_size<dim>()> tensor_to_stress(
+        const fall_n::math::SymmetricTensor2<dim>& S) noexcept {
+    Stress<fall_n::math::voigt_size<dim>()> stress;
+    for (std::size_t k = 0; k < fall_n::math::voigt_size<dim>(); ++k)
         stress[k] = S[k];   // voigt_[k] → component
     return stress;
 }
@@ -111,7 +111,7 @@ public:
     // ── Constants ────────────────────────────────────────────────────────────
 
     static constexpr std::size_t dim = Model::dimension;
-    static constexpr std::size_t N   = voigt_size<dim>();
+    static constexpr std::size_t N   = fall_n::math::voigt_size<dim>();
 
     // ── Type aliases required by ConstitutiveRelation concept ─────────────────
 
@@ -162,7 +162,7 @@ public:
         if (kin.conjugate_stress_measure == StressMeasureKind::second_piola_kirchhoff) {
             return tensor_to_stress<dim>(S);
         }
-        auto sigma = stress::cauchy_from_2pk(S, kin.F);
+        auto sigma = fall_n::math::cauchy_from_2pk(S, kin.F);
         return tensor_to_stress<dim>(sigma);
     }
 
@@ -173,7 +173,7 @@ public:
         if (kin.conjugate_stress_measure == StressMeasureKind::second_piola_kirchhoff) {
             return C.voigt_matrix();
         }
-        return ops::push_forward_tangent(C, kin.F).voigt_matrix();
+        return fall_n::math::push_forward_tangent(C, kin.F).voigt_matrix();
     }
 
     // ── ElasticConstitutiveRelation interface (Level 2a) ─────────────────────

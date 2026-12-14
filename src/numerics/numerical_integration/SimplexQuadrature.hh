@@ -20,7 +20,7 @@
 #include <array>
 #include <cstddef>
 
-namespace simplex_quadrature {
+namespace fall_n::gauss::detail {
 
 template <std::size_t Dim, std::size_t NumPoints>
 struct SimplexQuadratureRule {
@@ -216,6 +216,6 @@ consteval auto default_simplex_rule() {
 }
 
 
-} // namespace simplex_quadrature
+}  // namespace fall_n::gauss::detail
 
 #endif // FALL_N_SIMPLEX_QUADRATURE_HH

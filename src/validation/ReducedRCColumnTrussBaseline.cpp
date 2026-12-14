@@ -144,7 +144,7 @@ struct QuadraticTrussFixture {
                   domain.add_node(2, length_m, 0.0, 0.0);
                   PetscInt conn[3] = {0, 1, 2};
                   domain.make_element<LagrangeElement3D<3>>(
-                      GaussLegendreCellIntegrator<3>{},
+                      gauss::GaussLegendreCellIntegrator<3>{},
                       0,
                       conn);
                   domain.assemble_sieve();

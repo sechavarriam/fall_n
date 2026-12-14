@@ -152,7 +152,7 @@ Deflection solve_plate(int cells, double t) {
                 conn[a] = static_cast<PetscInt>(id(order * ci + oi, order * cj + oj));
             }
             D.template make_element<LagrangeElement3D<P + 1, P + 1>>(
-                GaussLegendreCellIntegrator<P + 1, P + 1>{}, conns.size(), conn.data());
+                fall_n::gauss::GaussLegendreCellIntegrator<P + 1, P + 1>{}, conns.size(), conn.data());
             conns.push_back(conn);
         }
     }
@@ -329,7 +329,7 @@ TEST_CASE("surface traction on six-DOF shell nodes loads only the translations")
                 conn[a] = static_cast<PetscInt>(id(ci + oi, cj + oj));
             }
             D.template make_element<LagrangeElement3D<2, 2>>(
-                GaussLegendreCellIntegrator<2, 2>{}, static_cast<std::size_t>(cj * cells + ci),
+                fall_n::gauss::GaussLegendreCellIntegrator<2, 2>{}, static_cast<std::size_t>(cj * cells + ci),
                 conn.data());
         }
     }

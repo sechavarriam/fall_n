@@ -66,7 +66,7 @@
 #include <cassert>
 #include <utility>
 
-namespace simplex_quadrature {
+namespace fall_n::gauss::detail {
 
 
 // ─── Gauss–Jacobi quadrature on [−1, 1] ────────────────────────────────
@@ -172,6 +172,10 @@ inline auto gauss_jacobi(int n, double alpha, double beta)
 }
 
 
+}  // namespace fall_n::gauss::detail
+
+namespace fall_n::gauss {
+
 /// Gauss–Jacobi on [0, 1] with weight (1 − t)^β_power.
 ///
 /// Maps the standard Jacobi rule for (1−x)^α on [−1,1] to [0,1] via x = 2t−1:
@@ -181,7 +185,7 @@ inline auto gauss_jacobi(int n, double alpha, double beta)
 inline auto gauss_jacobi_01(int n, double beta_power)
     -> std::pair<std::vector<double>, std::vector<double>>
 {
-    auto rule = gauss_jacobi(n, beta_power, 0.0);  // weight (1−x)^β on [−1,1]
+    auto rule = detail::gauss_jacobi(n, beta_power, 0.0);  // weight (1−x)^β on [−1,1]
 
     double scale = 1.0 / std::pow(2.0, beta_power + 1.0);
 
@@ -365,6 +369,6 @@ public:
 };
 
 
-} // namespace simplex_quadrature
+}  // namespace fall_n::gauss
 
 #endif // FALL_N_STROUD_CONICAL_PRODUCT_HH

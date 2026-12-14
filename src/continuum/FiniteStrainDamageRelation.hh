@@ -46,7 +46,7 @@ template <
 class FiniteStrainDamageRelation {
 public:
     static constexpr std::size_t dim = Model::dimension;
-    static constexpr std::size_t N = voigt_size<dim>();
+    static constexpr std::size_t N = fall_n::math::voigt_size<dim>();
 
     using MaterialPolicyT = SolidMaterial<N>;
     using MaterialPolicy = MaterialPolicyT;
@@ -138,7 +138,7 @@ public:
             return tensor_to_stress<dim>(S_eff);
         }
 
-        return tensor_to_stress<dim>(stress::cauchy_from_2pk(S_eff, kin.F));
+        return tensor_to_stress<dim>(fall_n::math::cauchy_from_2pk(S_eff, kin.F));
     }
 
     [[nodiscard]] TangentT tangent(
@@ -155,7 +155,7 @@ public:
             return C_ref;
         }
 
-        return ops::push_forward_tangent(Tensor4<dim>{C_ref}, kin.F).voigt_matrix();
+        return fall_n::math::push_forward_tangent(fall_n::math::Tensor4<dim>{C_ref}, kin.F).voigt_matrix();
     }
 
     void commit(
@@ -220,7 +220,7 @@ private:
     }
 
     [[nodiscard]] static ConstitutiveKinematics<dim> make_reference_kinematics(
-        const SymmetricTensor2<dim>& E)
+        const fall_n::math::SymmetricTensor2<dim>& E)
     {
         ConstitutiveKinematics<dim> kin;
         kin.active_strain_measure = StrainMeasureKind::green_lagrange;
@@ -229,7 +229,7 @@ private:
         kin.green_lagrange_strain = E;
         kin.infinitesimal_strain = E;
         kin.almansi_strain = E;
-        kin.F = Tensor2<dim>::identity();
+        kin.F = fall_n::math::Tensor2<dim>::identity();
         kin.detF = 1.0;
         return kin;
     }
@@ -246,7 +246,7 @@ private:
     }
 
     [[nodiscard]] TangentT consistent_reference_tangent(
-        const SymmetricTensor2<dim>& E,
+        const fall_n::math::SymmetricTensor2<dim>& E,
         const InternalVariablesT& alpha,
         double driving_force,
         const GradientVectorT& driving_force_gradient) const
@@ -271,14 +271,14 @@ private:
         return tangent;
     }
 
-    [[nodiscard]] SymmetricTensor2<dim> undamaged_second_piola(
-        const SymmetricTensor2<dim>& E) const
+    [[nodiscard]] fall_n::math::SymmetricTensor2<dim> undamaged_second_piola(
+        const fall_n::math::SymmetricTensor2<dim>& E) const
     {
         return model_.second_piola_kirchhoff(E);
     }
 
-    [[nodiscard]] Tensor4<dim> undamaged_material_tangent(
-        const SymmetricTensor2<dim>& E) const
+    [[nodiscard]] fall_n::math::Tensor4<dim> undamaged_material_tangent(
+        const fall_n::math::SymmetricTensor2<dim>& E) const
     {
         return model_.material_tangent(E);
     }

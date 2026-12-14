@@ -249,7 +249,7 @@ make_building_domain(const FramedBuildingSpec& spec)
                     grid.node_id(ix, iy, level + 1)
                 };
                 auto& geom = domain.make_element<LagrangeElement3D<2>>(
-                    GaussLegendreCellIntegrator<2>{}, tag++, conn);
+                    gauss::GaussLegendreCellIntegrator<2>{}, tag++, conn);
                 geom.set_physical_group(spec.column_group);
             }
         }
@@ -268,7 +268,7 @@ make_building_domain(const FramedBuildingSpec& spec)
                     grid.node_id(ix + 1, iy, level)
                 };
                 auto& geom = domain.make_element<LagrangeElement3D<2>>(
-                    GaussLegendreCellIntegrator<2>{}, tag++, conn);
+                    gauss::GaussLegendreCellIntegrator<2>{}, tag++, conn);
                 geom.set_physical_group(spec.beam_group);
             }
         }
@@ -283,7 +283,7 @@ make_building_domain(const FramedBuildingSpec& spec)
                     grid.node_id(ix, iy + 1, level)
                 };
                 auto& geom = domain.make_element<LagrangeElement3D<2>>(
-                    GaussLegendreCellIntegrator<2>{}, tag++, conn);
+                    gauss::GaussLegendreCellIntegrator<2>{}, tag++, conn);
                 geom.set_physical_group(spec.beam_group);
             }
         }
@@ -302,7 +302,7 @@ make_building_domain(const FramedBuildingSpec& spec)
                     grid.node_id(ix + 1, iy + 1, level)
                 };
                 auto& geom = domain.make_element<LagrangeElement3D<2, 2>>(
-                    GaussLegendreCellIntegrator<2, 2>{}, tag++, conn);
+                    gauss::GaussLegendreCellIntegrator<2, 2>{}, tag++, conn);
                 geom.set_physical_group(spec.slab_group);
             }
         }
@@ -386,7 +386,7 @@ make_building_domain_timoshenko_n4_lobatto(const FramedBuildingSpec& spec)
 
         PetscInt conn[4] = {node_a, node_i, node_j, node_b};
         auto& geom = domain.make_element<LagrangeElement3D<4>>(
-            GaussLobattoCellIntegrator<3>{}, tag++, conn);
+            gauss::GaussLobattoCellIntegrator<3>{}, tag++, conn);
         geom.set_physical_group(physical_group);
     };
 
@@ -463,7 +463,7 @@ make_building_domain_timoshenko_n4_lobatto(const FramedBuildingSpec& spec)
                     };
                     auto& geom =
                         domain.make_element<LagrangeElement3D<2, 2>>(
-                            GaussLegendreCellIntegrator<2, 2>{}, tag++, conn);
+                            gauss::GaussLegendreCellIntegrator<2, 2>{}, tag++, conn);
                     geom.set_physical_group(spec.slab_group);
                 }
             }

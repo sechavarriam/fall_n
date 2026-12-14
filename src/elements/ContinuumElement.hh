@@ -370,7 +370,7 @@ public:
           if constexpr (KinematicPolicy::needs_geometric_stiffness) {
               auto sigma = material_points_[gp].compute_response(constitutive_kin);
 
-              constexpr auto NV = continuum::voigt_size<dim>();
+              constexpr auto NV = fall_n::math::voigt_size<dim>();
               Eigen::Vector<double, static_cast<int>(NV)> S_voigt;
               for (std::size_t i = 0; i < NV; ++i)
                   S_voigt(static_cast<Eigen::Index>(i)) = sigma[i];

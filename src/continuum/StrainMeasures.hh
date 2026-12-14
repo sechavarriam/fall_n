@@ -45,7 +45,7 @@
 #include "SymmetricTensor2.hh"
 #include "TensorOperations.hh"
 
-namespace continuum { namespace strain {
+namespace fall_n::math {
 
 // J is F.determinant(); C, b and the polar decomposition live in TensorOperations.hh
 // (continuum::ops).
@@ -63,7 +63,7 @@ namespace continuum { namespace strain {
 /// The linearised part (small strains) is the symmetric gradient of u.
 template <std::size_t dim>
 SymmetricTensor2<dim> green_lagrange(const Tensor2<dim>& F) {
-    auto C = ops::right_cauchy_green(F);
+    auto C = right_cauchy_green(F);
     auto I = SymmetricTensor2<dim>::identity();
     return (C - I) * 0.5;
 }
@@ -80,7 +80,7 @@ SymmetricTensor2<dim> green_lagrange(const Tensor2<dim>& F) {
 /// Requires C positive definite (always true for physical deformation).
 template <std::size_t dim>
 SymmetricTensor2<dim> hencky(const Tensor2<dim>& F) {
-    auto C = ops::right_cauchy_green(F);
+    auto C = right_cauchy_green(F);
     return C.log() * 0.5;
 }
 
@@ -92,7 +92,7 @@ SymmetricTensor2<dim> hencky(const Tensor2<dim>& F) {
 template <std::size_t dim>
     requires (dim >= 2)
 SymmetricTensor2<dim> biot(const Tensor2<dim>& F) {
-    auto C = ops::right_cauchy_green(F);
+    auto C = right_cauchy_green(F);
     auto U = C.sqrt();
     auto I = SymmetricTensor2<dim>::identity();
     return U - I;
@@ -118,7 +118,7 @@ SymmetricTensor2<dim> seth_hill(const Tensor2<dim>& F, double m) {
         return hencky(F);
     }
 
-    auto C = ops::right_cauchy_green(F);
+    auto C = right_cauchy_green(F);
     auto I = SymmetricTensor2<dim>::identity();
     
     // U^{2m} = C^m  (since U² = C, so U^{2m} = (U²)^m = C^m)
@@ -137,7 +137,7 @@ SymmetricTensor2<dim> seth_hill(const Tensor2<dim>& F, double m) {
 /// Cauchy stress σ in the Eulerian description.
 template <std::size_t dim>
 SymmetricTensor2<dim> almansi(const Tensor2<dim>& F) {
-    auto b = ops::left_cauchy_green(F);
+    auto b = left_cauchy_green(F);
     auto I = SymmetricTensor2<dim>::identity();
     return (I - b.inverse()) * 0.5;
 }
@@ -148,7 +148,7 @@ SymmetricTensor2<dim> almansi(const Tensor2<dim>& F) {
 /// (push-forward by rotation only).
 template <std::size_t dim>
 SymmetricTensor2<dim> eulerian_hencky(const Tensor2<dim>& F) {
-    auto b = ops::left_cauchy_green(F);
+    auto b = left_cauchy_green(F);
     return b.log() * 0.5;
 }
 
@@ -202,6 +202,6 @@ Tensor2<dim> spin_tensor(const Tensor2<dim>& L) {
     return L.skew_part();
 }
 
-}} // namespace continuum::strain
+}  // namespace fall_n::math
 
 #endif // FALL_N_STRAIN_MEASURES_HH

@@ -118,7 +118,7 @@ int main(int argc, char** argv)
 
     constexpr std::size_t DIM = 3;
     using ElementT = LagrangeElement<3, 3, 3, 3>;
-    using IntegratorT = GaussLegendreCellIntegrator<3, 3, 3>;
+    using IntegratorT = gauss::GaussLegendreCellIntegrator<3, 3, 3>;
 
     constexpr double h = 60.0;  // mm — the local models work in mm/MPa
     std::vector<Node<DIM>> nodes;
@@ -277,7 +277,7 @@ int main(int argc, char** argv)
         continuum::GPKinematics<DIM> kin;
         kin.B = B;
         kin.strain_voigt = B * u_e;
-        kin.F = continuum::Tensor2<DIM>::identity();
+        kin.F = math::Tensor2<DIM>::identity();
         kin.detF = 1.0;
         auto ckin = continuum::make_constitutive_kinematics<continuum::SmallStrain>(kin);
         return elem.get_material_point(gp).tangent(ckin);

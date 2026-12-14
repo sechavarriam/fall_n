@@ -83,10 +83,10 @@ template <std::size_t dim, typename SlotProvider>
     std::size_t slot_count,
     SlotProvider&& slot_at)
     -> Eigen::Matrix<double,
-                     static_cast<int>(continuum::voigt_size<dim>()),
+                     static_cast<int>(math::voigt_size<dim>()),
                      Eigen::Dynamic>
 {
-    constexpr auto NV = continuum::voigt_size<dim>();
+    constexpr auto NV = math::voigt_size<dim>();
     using BMatrixT =
         Eigen::Matrix<double, static_cast<int>(NV), Eigen::Dynamic>;
 
@@ -141,7 +141,7 @@ template <std::size_t dim>
     const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
     std::span<const ShiftedHeavisideKinematicSlot> slots)
     -> Eigen::Matrix<double,
-                     static_cast<int>(continuum::voigt_size<dim>()),
+                     static_cast<int>(math::voigt_size<dim>()),
                      Eigen::Dynamic>
 {
     return compute_shifted_heaviside_B_from_slot_provider<dim>(
@@ -158,12 +158,12 @@ compute_shifted_heaviside_total_lagrangian_B_from_slot_provider(
     const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
     std::size_t slot_count,
     SlotProvider&& slot_at,
-    const continuum::Tensor2<dim>& F)
+    const math::Tensor2<dim>& F)
     -> Eigen::Matrix<double,
-                     static_cast<int>(continuum::voigt_size<dim>()),
+                     static_cast<int>(math::voigt_size<dim>()),
                      Eigen::Dynamic>
 {
-    constexpr auto NV = continuum::voigt_size<dim>();
+    constexpr auto NV = math::voigt_size<dim>();
     using BMatrixT =
         Eigen::Matrix<double, static_cast<int>(NV), Eigen::Dynamic>;
 
@@ -207,7 +207,7 @@ compute_shifted_heaviside_total_lagrangian_B_from_slot_provider(
 }
 
 template <std::size_t dim, typename SlotProvider>
-[[nodiscard]] inline continuum::Tensor2<dim>
+[[nodiscard]] inline math::Tensor2<dim>
 compute_shifted_heaviside_deformation_gradient_from_slot_provider(
     const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
     std::size_t slot_count,
@@ -229,11 +229,11 @@ compute_shifted_heaviside_deformation_gradient_from_slot_provider(
                 grad(I, static_cast<Eigen::Index>(j));
         }
     }
-    return continuum::Tensor2<dim>{F};
+    return math::Tensor2<dim>{F};
 }
 
 template <std::size_t dim>
-[[nodiscard]] inline continuum::Tensor2<dim>
+[[nodiscard]] inline math::Tensor2<dim>
 compute_shifted_heaviside_deformation_gradient_from_gradients(
     const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
     std::span<const ShiftedHeavisideKinematicSlot> slots,
@@ -266,7 +266,7 @@ evaluate_shifted_heaviside_kinematics_from_slot_provider(
 
     if constexpr (std::same_as<KinematicPolicy, continuum::SmallStrain>) {
         gp.strain_voigt = gp.B * u_e;
-        gp.F = continuum::Tensor2<dim>::identity();
+        gp.F = math::Tensor2<dim>::identity();
         gp.detF = 1.0;
         return gp;
     } else if constexpr (std::same_as<KinematicPolicy,
@@ -298,7 +298,7 @@ evaluate_shifted_heaviside_kinematics_from_slot_provider(
                 u_e);
         gp.detF = gp.F.determinant();
         gp.strain_voigt =
-            continuum::strain::green_lagrange(gp.F).voigt_engineering();
+            math::green_lagrange(gp.F).voigt_engineering();
         gp.B = compute_shifted_heaviside_total_lagrangian_B_from_slot_provider<
             dim>(
             grad,
@@ -321,7 +321,7 @@ evaluate_shifted_heaviside_kinematics_from_slot_provider(
                 grad,
                 gp.F);
         gp.strain_voigt =
-            continuum::strain::almansi(gp.F).voigt_engineering();
+            math::almansi(gp.F).voigt_engineering();
         gp.B = compute_shifted_heaviside_B_from_slot_provider<dim>(
             grad_x,
             slot_count,

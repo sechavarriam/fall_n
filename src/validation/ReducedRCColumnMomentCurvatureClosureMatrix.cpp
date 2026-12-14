@@ -23,40 +23,40 @@ namespace {
 }
 
 [[nodiscard]] constexpr bool matches_quadrature_filter(
-    const std::vector<BeamAxisQuadratureFamily>& filter,
-    BeamAxisQuadratureFamily family) noexcept
+    const std::vector<gauss::BeamAxisQuadratureFamily>& filter,
+    gauss::BeamAxisQuadratureFamily family) noexcept
 {
     return filter.empty() ||
            std::ranges::find(filter, family) != filter.end();
 }
 
 [[nodiscard]] constexpr std::string_view
-beam_axis_quadrature_family_key(BeamAxisQuadratureFamily family) noexcept
+beam_axis_quadrature_family_key(gauss::BeamAxisQuadratureFamily family) noexcept
 {
     switch (family) {
-        case BeamAxisQuadratureFamily::GaussLegendre:
+        case gauss::BeamAxisQuadratureFamily::GaussLegendre:
             return "gauss_legendre";
-        case BeamAxisQuadratureFamily::GaussLobatto:
+        case gauss::BeamAxisQuadratureFamily::GaussLobatto:
             return "gauss_lobatto";
-        case BeamAxisQuadratureFamily::GaussRadauLeft:
+        case gauss::BeamAxisQuadratureFamily::GaussRadauLeft:
             return "gauss_radau_left";
-        case BeamAxisQuadratureFamily::GaussRadauRight:
+        case gauss::BeamAxisQuadratureFamily::GaussRadauRight:
             return "gauss_radau_right";
     }
     return "unknown_quadrature";
 }
 
 [[nodiscard]] constexpr std::string_view
-beam_axis_quadrature_family_label(BeamAxisQuadratureFamily family) noexcept
+beam_axis_quadrature_family_label(gauss::BeamAxisQuadratureFamily family) noexcept
 {
     switch (family) {
-        case BeamAxisQuadratureFamily::GaussLegendre:
+        case gauss::BeamAxisQuadratureFamily::GaussLegendre:
             return "Gauss-Legendre";
-        case BeamAxisQuadratureFamily::GaussLobatto:
+        case gauss::BeamAxisQuadratureFamily::GaussLobatto:
             return "Gauss-Lobatto";
-        case BeamAxisQuadratureFamily::GaussRadauLeft:
+        case gauss::BeamAxisQuadratureFamily::GaussRadauLeft:
             return "Gauss-Radau (left endpoint)";
-        case BeamAxisQuadratureFamily::GaussRadauRight:
+        case gauss::BeamAxisQuadratureFamily::GaussRadauRight:
             return "Gauss-Radau (right endpoint)";
     }
     return "Unknown quadrature";
@@ -64,7 +64,7 @@ beam_axis_quadrature_family_label(BeamAxisQuadratureFamily family) noexcept
 
 [[nodiscard]] std::string make_case_id(
     std::size_t beam_nodes,
-    BeamAxisQuadratureFamily family,
+    gauss::BeamAxisQuadratureFamily family,
     continuum::FormulationKind formulation_kind)
 {
     std::string case_id = "n";
@@ -331,7 +331,7 @@ summarize_by_beam_nodes(
 template <typename PredicateT>
 [[nodiscard]] ReducedRCColumnMomentCurvatureClosureQuadratureSpreadRow
 make_quadrature_spread_row(
-    BeamAxisQuadratureFamily family,
+    gauss::BeamAxisQuadratureFamily family,
     const std::vector<ReducedRCColumnMomentCurvatureClosureMatrixCaseRow>& rows,
     PredicateT&& predicate)
 {

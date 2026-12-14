@@ -575,7 +575,7 @@ static void test_4_beam_N2_tip_load_z() {
     for (int e = 0; e < NEL_BEAM; ++e) {
         std::array<int, 2> conn = {e, e + 1};
         D.template make_element<LagrangeElement3D<2>>(
-            GaussLegendreCellIntegrator<1>{}, e, conn.data());
+            fall_n::gauss::GaussLegendreCellIntegrator<1>{}, e, conn.data());
     }
 
     D.assemble_sieve(); // build DMPlex sieve from connectivity
@@ -632,7 +632,7 @@ static void test_5_beam_N2_tip_load_y() {
     for (int e = 0; e < NEL_BEAM; ++e) {
         std::array<int, 2> conn = {e, e + 1};
         D.template make_element<LagrangeElement3D<2>>(
-            GaussLegendreCellIntegrator<1>{}, e, conn.data());
+            fall_n::gauss::GaussLegendreCellIntegrator<1>{}, e, conn.data());
     }
 
     D.assemble_sieve();
@@ -705,7 +705,7 @@ static void test_6_beam_N3_tip_load_z() {
     for (int e = 0; e < NEL_QUAD; ++e) {
         std::array<int, 3> conn = {2*e, 2*e+1, 2*e+2};
         D.template make_element<LagrangeElement3D<3>>(
-            GaussLegendreCellIntegrator<2>{}, e, conn.data());
+            fall_n::gauss::GaussLegendreCellIntegrator<2>{}, e, conn.data());
     }
 
     D.assemble_sieve();
@@ -1124,7 +1124,7 @@ static void test_7_cross_validation() {
         for (int e = 0; e < NEL_BEAM; ++e) {
             std::array<int, 2> conn = {e, e + 1};
             D.template make_element<LagrangeElement3D<2>>(
-                GaussLegendreCellIntegrator<1>{}, e, conn.data());
+                fall_n::gauss::GaussLegendreCellIntegrator<1>{}, e, conn.data());
         }
         D.assemble_sieve();
 

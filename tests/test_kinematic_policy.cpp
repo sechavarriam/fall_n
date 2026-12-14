@@ -355,7 +355,7 @@ TEST_CASE("SmallStrain evaluate in 2D") {
     // γ₁₂ = du₁/dx₂ + du₂/dx₁ = 0
     CHECK(approx(gp.strain_voigt(2), 0.0, 1e-12));
     // F should be identity for SmallStrain
-    CHECK(gp.F.approx_equal(Tensor2<2>::identity(), 1e-15));
+    CHECK(gp.F.approx_equal(fall_n::math::Tensor2<2>::identity(), 1e-15));
     CHECK(approx(gp.detF, 1.0, 1e-15));
 }
 
@@ -433,7 +433,7 @@ TEST_CASE("TotalLagrangian B_NL at F = I reduces to the linear B in 1D") {
 
     auto B_ss  = SmallStrain::compute_B_from_gradients<1>(grad, 1);
     auto B_nl  = TotalLagrangian::compute_B_NL_from_gradients<1>(
-                     grad, 1, Tensor2<1>::identity());
+                     grad, 1, fall_n::math::Tensor2<1>::identity());
 
     double max_diff = (B_ss - B_nl).cwiseAbs().maxCoeff();
     CHECK(max_diff < 1e-15);
@@ -447,7 +447,7 @@ TEST_CASE("TotalLagrangian B_NL at F = I reduces to the linear B in 2D") {
 
     auto B_ss  = SmallStrain::compute_B_from_gradients<2>(grad, 2);
     auto B_nl  = TotalLagrangian::compute_B_NL_from_gradients<2>(
-                     grad, 2, Tensor2<2>::identity());
+                     grad, 2, fall_n::math::Tensor2<2>::identity());
 
     double max_diff = (B_ss - B_nl).cwiseAbs().maxCoeff();
     CHECK(max_diff < 1e-15);
@@ -462,7 +462,7 @@ TEST_CASE("TotalLagrangian B_NL at F = I reduces to the linear B in 3D") {
 
     auto B_ss  = SmallStrain::compute_B_from_gradients<3>(grad, 3);
     auto B_nl  = TotalLagrangian::compute_B_NL_from_gradients<3>(
-                     grad, 3, Tensor2<3>::identity());
+                     grad, 3, fall_n::math::Tensor2<3>::identity());
 
     double max_diff = (B_ss - B_nl).cwiseAbs().maxCoeff();
     CHECK(max_diff < 1e-15);
@@ -495,9 +495,9 @@ TEST_CASE("TotalLagrangian B_NL matches a finite difference in 1D") {
         u_p(dof) += h;
         u_m(dof) -= h;
 
-        auto E_p = strain::green_lagrange(
+        auto E_p = fall_n::math::green_lagrange(
             TotalLagrangian::compute_F_from_gradients<1>(grad, u_p)).voigt_engineering();
-        auto E_m = strain::green_lagrange(
+        auto E_m = fall_n::math::green_lagrange(
             TotalLagrangian::compute_F_from_gradients<1>(grad, u_m)).voigt_engineering();
 
         Eigen::Vector<double, 1> dE_num = (E_p - E_m) / (2.0 * h);
@@ -529,12 +529,12 @@ TEST_CASE("TotalLagrangian B_NL matches a finite difference in 2D") {
         Eigen::VectorXd u_p = u_e;
         u_p(dof) += h;
         auto F_p = TotalLagrangian::compute_F_from_gradients<2>(grad, u_p);
-        auto E_p = strain::green_lagrange(F_p).voigt_engineering();
+        auto E_p = fall_n::math::green_lagrange(F_p).voigt_engineering();
 
         Eigen::VectorXd u_m = u_e;
         u_m(dof) -= h;
         auto F_m = TotalLagrangian::compute_F_from_gradients<2>(grad, u_m);
-        auto E_m = strain::green_lagrange(F_m).voigt_engineering();
+        auto E_m = fall_n::math::green_lagrange(F_m).voigt_engineering();
 
         Eigen::Vector<double, 3> dE_num = (E_p - E_m) / (2.0 * h);
 
@@ -567,9 +567,9 @@ TEST_CASE("TotalLagrangian B_NL matches a finite difference in 3D") {
         u_p(dof) += h;
         u_m(dof) -= h;
 
-        auto E_p = strain::green_lagrange(
+        auto E_p = fall_n::math::green_lagrange(
             TotalLagrangian::compute_F_from_gradients<3>(grad, u_p)).voigt_engineering();
-        auto E_m = strain::green_lagrange(
+        auto E_m = fall_n::math::green_lagrange(
             TotalLagrangian::compute_F_from_gradients<3>(grad, u_m)).voigt_engineering();
 
         Eigen::Vector<double, 6> dE_num = (E_p - E_m) / (2.0 * h);
@@ -606,7 +606,7 @@ TEST_CASE("TotalLagrangian evaluate uses the Green-Lagrange strain in 2D") {
     // However, evaluate computes E directly from green_lagrange(F),
     // while B_NL·u only equals E to first order. So we verify:
     //   evaluate uses green_lagrange, not B*u.
-    auto E_expected = strain::green_lagrange(gp.F).voigt_engineering();
+    auto E_expected = fall_n::math::green_lagrange(gp.F).voigt_engineering();
     double err = (E_direct - E_expected).cwiseAbs().maxCoeff();
     CHECK(err < 1e-14);
 
@@ -626,7 +626,7 @@ TEST_CASE("TotalLagrangian evaluate uses the Green-Lagrange strain in 3D") {
 
     auto gp = TotalLagrangian::evaluate_from_gradients<3>(grad, 3, u_e);
 
-    auto E_expected = strain::green_lagrange(gp.F).voigt_engineering();
+    auto E_expected = fall_n::math::green_lagrange(gp.F).voigt_engineering();
     double err = (gp.strain_voigt - E_expected).cwiseAbs().maxCoeff();
     CHECK(err < 1e-14);
     CHECK(approx(gp.detF, gp.F.determinant(), 1e-14));
@@ -805,7 +805,7 @@ TEST_CASE("stress_voigt_to_matrix in 3D") {
 
 TEST_CASE("GPKinematics sizes and determinant") {
     GPKinematics<2> gp2;
-    gp2.F = Tensor2<2>::identity();
+    gp2.F = fall_n::math::Tensor2<2>::identity();
     gp2.detF = 1.0;
     CHECK(GPKinematics<2>::N == 3);
     CHECK(GPKinematics<3>::N == 6);
@@ -1107,7 +1107,7 @@ TEST_CASE("Corotational tangent action matches the rotated stress increment in 3
     Eigen::Matrix3d R = Eigen::Matrix3d::Identity();
     R(0, 0) = c;  R(0, 1) = -s;
     R(1, 0) = s;  R(1, 1) = c;
-    const Tensor2<3> rotation{R};
+    const fall_n::math::Tensor2<3> rotation{R};
 
     Eigen::Matrix<double, 6, 6> C_hat = Eigen::Matrix<double, 6, 6>::Zero();
     C_hat.diagonal() << 10.0, 11.0, 12.0, 4.0, 5.0, 6.0;

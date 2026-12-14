@@ -118,7 +118,7 @@ auto compute_gp(
     auto kin = TotalLagrangian::evaluate_from_gradients<dim>(grad, ndof, u_e);
 
     // 2. Green-Lagrange strain in tensor Voigt (via Tensor2 → SymmetricTensor2)
-    auto E_tensor = strain::green_lagrange(kin.F);
+    auto E_tensor = fall_n::math::green_lagrange(kin.F);
 
     // 3. Model evaluation
     auto S = model.second_piola_kirchhoff(E_tensor);
@@ -126,7 +126,7 @@ auto compute_gp(
     double W = model.energy(E_tensor);
 
     // 4. f_int = B_NLᵀ · S_voigt
-    constexpr std::size_t NV = voigt_size<dim>();
+    constexpr std::size_t NV = fall_n::math::voigt_size<dim>();
     Eigen::Vector<double, static_cast<int>(NV)> S_voigt;
     for (std::size_t k = 0; k < NV; ++k)
         S_voigt(static_cast<Eigen::Index>(k)) = S[k];
@@ -167,7 +167,7 @@ double compute_energy(
     const Model& model)
 {
     auto kin = TotalLagrangian::evaluate_from_gradients<dim>(grad, ndof, u_e);
-    auto E_tensor = strain::green_lagrange(kin.F);
+    auto E_tensor = fall_n::math::green_lagrange(kin.F);
     return model.energy(E_tensor);
 }
 

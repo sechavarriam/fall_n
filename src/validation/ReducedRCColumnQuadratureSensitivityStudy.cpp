@@ -112,24 +112,24 @@ struct QuadratureSummaryAccumulator {
 }
 
 [[nodiscard]] constexpr bool matches_quadrature_filter(
-    const std::vector<BeamAxisQuadratureFamily>& filter,
-    BeamAxisQuadratureFamily family) noexcept
+    const std::vector<gauss::BeamAxisQuadratureFamily>& filter,
+    gauss::BeamAxisQuadratureFamily family) noexcept
 {
     return filter.empty() ||
            std::ranges::find(filter, family) != filter.end();
 }
 
 [[nodiscard]] constexpr std::string_view
-beam_axis_quadrature_family_key(BeamAxisQuadratureFamily family) noexcept
+beam_axis_quadrature_family_key(gauss::BeamAxisQuadratureFamily family) noexcept
 {
     switch (family) {
-        case BeamAxisQuadratureFamily::GaussLegendre:
+        case gauss::BeamAxisQuadratureFamily::GaussLegendre:
             return "gauss_legendre";
-        case BeamAxisQuadratureFamily::GaussLobatto:
+        case gauss::BeamAxisQuadratureFamily::GaussLobatto:
             return "gauss_lobatto";
-        case BeamAxisQuadratureFamily::GaussRadauLeft:
+        case gauss::BeamAxisQuadratureFamily::GaussRadauLeft:
             return "gauss_radau_left";
-        case BeamAxisQuadratureFamily::GaussRadauRight:
+        case gauss::BeamAxisQuadratureFamily::GaussRadauRight:
             return "gauss_radau_right";
     }
     return "unknown_quadrature";
@@ -137,7 +137,7 @@ beam_axis_quadrature_family_key(BeamAxisQuadratureFamily family) noexcept
 
 [[nodiscard]] std::string make_case_id(
     std::size_t beam_nodes,
-    BeamAxisQuadratureFamily family,
+    gauss::BeamAxisQuadratureFamily family,
     continuum::FormulationKind formulation_kind)
 {
     std::string case_id = "n";
@@ -439,7 +439,7 @@ void write_summary_csv(
     const std::vector<QuadratureSensitivityCasePayload>& payloads,
     std::size_t beam_nodes,
     continuum::FormulationKind formulation_kind,
-    BeamAxisQuadratureFamily reference_family)
+    gauss::BeamAxisQuadratureFamily reference_family)
 {
     for (const auto& payload : payloads) {
         if (!payload.row.execution_ok) {
@@ -647,7 +647,7 @@ summarize_by_beam_nodes(
 
 template <typename PredicateT>
 [[nodiscard]] ReducedRCColumnQuadratureSensitivityFamilyRow make_family_row(
-    BeamAxisQuadratureFamily family,
+    gauss::BeamAxisQuadratureFamily family,
     const std::vector<ReducedRCColumnQuadratureSensitivityCaseRow>& rows,
     PredicateT&& predicate)
 {
@@ -686,7 +686,7 @@ summarize_by_family(
 [[nodiscard]] std::vector<ReducedRCColumnQuadratureSensitivityReferenceRow>
 build_reference_rows(
     const std::vector<QuadratureSensitivityCasePayload>& payloads,
-    BeamAxisQuadratureFamily reference_family)
+    gauss::BeamAxisQuadratureFamily reference_family)
 {
     std::vector<ReducedRCColumnQuadratureSensitivityReferenceRow> rows;
 

@@ -4,7 +4,7 @@
 #include <array>
 #include <concepts>
 
-namespace GaussLobatto {
+namespace fall_n::gauss::detail {
 
 template <std::size_t>
 inline constexpr bool unsupported_gauss_lobatto_weight_order = false;
@@ -57,6 +57,6 @@ static consteval std::array<double, n> lobatto_weights() {
     }
 }
 
-} // namespace GaussLobatto
+}  // namespace fall_n::gauss::detail
 
 #endif // FALL_N_GAUSS_LOBATTO_WEIGHTS_HH

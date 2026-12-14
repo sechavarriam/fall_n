@@ -36,10 +36,10 @@ double exact_line_monomial_integral(int degree) {
 }
 
 // Every monomial up to the advertised exactness degree integrates exactly on [-1, 1].
-template <BeamAxisQuadratureFamily Family, std::size_t n>
+template <fall_n::gauss::BeamAxisQuadratureFamily Family, std::size_t n>
 void check_exactness_family() {
-    using Quadrature = BeamAxisQuadratureT<Family, n>;
-    constexpr int max_degree = BeamAxisQuadratureTraits<Family, n>::polynomial_exactness_degree;
+    using Quadrature = fall_n::gauss::BeamAxisQuadratureT<Family, n>;
+    constexpr int max_degree = fall_n::gauss::BeamAxisQuadratureTraits<Family, n>::polynomial_exactness_degree;
     for (int degree = 0; degree <= max_degree; ++degree) {
         INFO("points: " << n << ", degree: " << degree);
         CHECK_WITHIN(integrate_monomial<Quadrature>(degree),
@@ -97,32 +97,32 @@ struct BeamFixtureN4 {
 } // namespace
 
 TEST_CASE("Gauss-Legendre exactness") {
-    check_exactness_family<BeamAxisQuadratureFamily::GaussLegendre, 1>();
-    check_exactness_family<BeamAxisQuadratureFamily::GaussLegendre, 2>();
-    check_exactness_family<BeamAxisQuadratureFamily::GaussLegendre, 3>();
-    check_exactness_family<BeamAxisQuadratureFamily::GaussLegendre, 4>();
-    check_exactness_family<BeamAxisQuadratureFamily::GaussLegendre, 5>();
+    check_exactness_family<fall_n::gauss::BeamAxisQuadratureFamily::GaussLegendre, 1>();
+    check_exactness_family<fall_n::gauss::BeamAxisQuadratureFamily::GaussLegendre, 2>();
+    check_exactness_family<fall_n::gauss::BeamAxisQuadratureFamily::GaussLegendre, 3>();
+    check_exactness_family<fall_n::gauss::BeamAxisQuadratureFamily::GaussLegendre, 4>();
+    check_exactness_family<fall_n::gauss::BeamAxisQuadratureFamily::GaussLegendre, 5>();
 }
 
 TEST_CASE("Gauss-Lobatto exactness") {
-    check_exactness_family<BeamAxisQuadratureFamily::GaussLobatto, 1>();
-    check_exactness_family<BeamAxisQuadratureFamily::GaussLobatto, 2>();
-    check_exactness_family<BeamAxisQuadratureFamily::GaussLobatto, 3>();
-    check_exactness_family<BeamAxisQuadratureFamily::GaussLobatto, 4>();
-    check_exactness_family<BeamAxisQuadratureFamily::GaussLobatto, 5>();
+    check_exactness_family<fall_n::gauss::BeamAxisQuadratureFamily::GaussLobatto, 1>();
+    check_exactness_family<fall_n::gauss::BeamAxisQuadratureFamily::GaussLobatto, 2>();
+    check_exactness_family<fall_n::gauss::BeamAxisQuadratureFamily::GaussLobatto, 3>();
+    check_exactness_family<fall_n::gauss::BeamAxisQuadratureFamily::GaussLobatto, 4>();
+    check_exactness_family<fall_n::gauss::BeamAxisQuadratureFamily::GaussLobatto, 5>();
 }
 
 TEST_CASE("Gauss-Radau left exactness") {
-    check_exactness_family<BeamAxisQuadratureFamily::GaussRadauLeft, 1>();
-    check_exactness_family<BeamAxisQuadratureFamily::GaussRadauLeft, 2>();
-    check_exactness_family<BeamAxisQuadratureFamily::GaussRadauLeft, 3>();
-    check_exactness_family<BeamAxisQuadratureFamily::GaussRadauLeft, 4>();
-    check_exactness_family<BeamAxisQuadratureFamily::GaussRadauLeft, 5>();
+    check_exactness_family<fall_n::gauss::BeamAxisQuadratureFamily::GaussRadauLeft, 1>();
+    check_exactness_family<fall_n::gauss::BeamAxisQuadratureFamily::GaussRadauLeft, 2>();
+    check_exactness_family<fall_n::gauss::BeamAxisQuadratureFamily::GaussRadauLeft, 3>();
+    check_exactness_family<fall_n::gauss::BeamAxisQuadratureFamily::GaussRadauLeft, 4>();
+    check_exactness_family<fall_n::gauss::BeamAxisQuadratureFamily::GaussRadauLeft, 5>();
 }
 
 TEST_CASE("Gauss-Radau right rule mirrors the left rule") {
-    using Left = BeamAxisQuadratureT<BeamAxisQuadratureFamily::GaussRadauLeft, 4>;
-    using Right = BeamAxisQuadratureT<BeamAxisQuadratureFamily::GaussRadauRight, 4>;
+    using Left = fall_n::gauss::BeamAxisQuadratureT<fall_n::gauss::BeamAxisQuadratureFamily::GaussRadauLeft, 4>;
+    using Right = fall_n::gauss::BeamAxisQuadratureT<fall_n::gauss::BeamAxisQuadratureFamily::GaussRadauRight, 4>;
 
     REQUIRE(Left::num_integration_points == Right::num_integration_points);
 
@@ -135,7 +135,7 @@ TEST_CASE("Gauss-Radau right rule mirrors the left rule") {
 }
 
 TEST_CASE("Lobatto Timoshenko beam shear basis tracks the station coordinates") {
-    BeamFixtureN3<GaussLobattoCellIntegrator<2>> fixture(5.0);
+    BeamFixtureN3<fall_n::gauss::GaussLobattoCellIntegrator<2>> fixture(5.0);
     auto beam = fixture.make_beam();
     const auto& basis = beam.shear_interpolation_basis();
 
@@ -149,7 +149,7 @@ TEST_CASE("Lobatto Timoshenko beam shear basis tracks the station coordinates") 
 }
 
 TEST_CASE("Radau Timoshenko beam shear basis tracks the station coordinates") {
-    BeamFixtureN4<GaussRadauCellIntegrator<3, GaussRadau::Endpoint::Left>> fixture(5.0);
+    BeamFixtureN4<fall_n::gauss::GaussRadauCellIntegrator<3, fall_n::gauss::Endpoint::Left>> fixture(5.0);
     auto beam = fixture.make_beam();
     const auto& basis = beam.shear_interpolation_basis();
 
@@ -162,7 +162,7 @@ TEST_CASE("Radau Timoshenko beam shear basis tracks the station coordinates") {
 }
 
 TEST_CASE("Lobatto Timoshenko beam stiffness is symmetric") {
-    BeamFixtureN3<GaussLobattoCellIntegrator<2>> fixture(5.0);
+    BeamFixtureN3<fall_n::gauss::GaussLobattoCellIntegrator<2>> fixture(5.0);
     auto beam = fixture.make_beam();
     auto K = beam.K();
 
@@ -173,7 +173,7 @@ TEST_CASE("Lobatto Timoshenko beam stiffness is symmetric") {
 }
 
 TEST_CASE("Radau Timoshenko beam stiffness is symmetric") {
-    BeamFixtureN4<GaussRadauCellIntegrator<3, GaussRadau::Endpoint::Left>> fixture(5.0);
+    BeamFixtureN4<fall_n::gauss::GaussRadauCellIntegrator<3, fall_n::gauss::Endpoint::Left>> fixture(5.0);
     auto beam = fixture.make_beam();
     auto K = beam.K();
 

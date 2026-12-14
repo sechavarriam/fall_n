@@ -40,7 +40,7 @@ namespace continuum {
 template <std::size_t dim>
 struct ConstitutiveKinematics {
     static constexpr std::size_t dimension = dim;
-    static constexpr std::size_t num_components = voigt_size<dim>();
+    static constexpr std::size_t num_components = fall_n::math::voigt_size<dim>();
 
     using VoigtVectorT = Eigen::Vector<double, static_cast<int>(num_components)>;
 
@@ -60,11 +60,11 @@ struct ConstitutiveKinematics {
         canonical_formulation_audit_scope(FormulationKind::small_strain);
 
     VoigtVectorT engineering_strain = VoigtVectorT::Zero();
-    SymmetricTensor2<dim> infinitesimal_strain = SymmetricTensor2<dim>::zero();
-    SymmetricTensor2<dim> green_lagrange_strain = SymmetricTensor2<dim>::zero();
-    SymmetricTensor2<dim> almansi_strain = SymmetricTensor2<dim>::zero();
-    Tensor2<dim> F = Tensor2<dim>::identity();
-    Tensor2<dim> corotational_rotation = Tensor2<dim>::identity();
+    fall_n::math::SymmetricTensor2<dim> infinitesimal_strain = fall_n::math::SymmetricTensor2<dim>::zero();
+    fall_n::math::SymmetricTensor2<dim> green_lagrange_strain = fall_n::math::SymmetricTensor2<dim>::zero();
+    fall_n::math::SymmetricTensor2<dim> almansi_strain = fall_n::math::SymmetricTensor2<dim>::zero();
+    fall_n::math::Tensor2<dim> F = fall_n::math::Tensor2<dim>::identity();
+    fall_n::math::Tensor2<dim> corotational_rotation = fall_n::math::Tensor2<dim>::identity();
     double detF{1.0};
     bool has_corotational_frame{false};
 
@@ -76,7 +76,7 @@ struct ConstitutiveKinematics {
         return engineering_strain;
     }
 
-    [[nodiscard]] SymmetricTensor2<dim> active_strain_tensor() const noexcept {
+    [[nodiscard]] fall_n::math::SymmetricTensor2<dim> active_strain_tensor() const noexcept {
         if (active_strain_measure == StrainMeasureKind::green_lagrange) {
             return green_lagrange_strain;
         }
@@ -136,25 +136,25 @@ struct ConstitutiveKinematics {
 };
 
 template <std::size_t dim>
-    requires ValidDim<dim>
-[[nodiscard]] inline SymmetricTensor2<dim> engineering_voigt_to_tensor(
-    const Eigen::Vector<double, static_cast<int>(voigt_size<dim>())>& engineering_voigt) noexcept
+    requires fall_n::math::ValidDim<dim>
+[[nodiscard]] inline fall_n::math::SymmetricTensor2<dim> engineering_voigt_to_tensor(
+    const Eigen::Vector<double, static_cast<int>(fall_n::math::voigt_size<dim>())>& engineering_voigt) noexcept
 {
-    SymmetricTensor2<dim> tensor;
+    fall_n::math::SymmetricTensor2<dim> tensor;
     tensor.set_from_engineering_voigt(engineering_voigt);
     return tensor;
 }
 
 template <typename KinematicT, std::size_t dim>
     requires (KinematicMeasure<KinematicT> &&
-              ValidDim<dim> &&
+              fall_n::math::ValidDim<dim> &&
               KinematicT::dim == dim)
 [[nodiscard]] inline KinematicT make_kinematic_measure(
     const ConstitutiveKinematics<dim>& kin)
 {
     KinematicT state{};
 
-    if constexpr (KinematicT::num_components == voigt_size<dim>()) {
+    if constexpr (KinematicT::num_components == fall_n::math::voigt_size<dim>()) {
         if constexpr (KinematicT::num_components == 1 &&
                       requires(KinematicT s, double v) { s.set_components(v); }) {
             state.set_components(kin.active_strain_voigt()(0));
@@ -185,9 +185,9 @@ template <typename KinematicT, std::size_t dim>
         // The physically meaningful path is the exact-size branch above.
         Eigen::Vector<double, static_cast<int>(KinematicT::num_components)> padded =
             Eigen::Vector<double, static_cast<int>(KinematicT::num_components)>::Zero();
-        constexpr auto M = (KinematicT::num_components < voigt_size<dim>())
+        constexpr auto M = (KinematicT::num_components < fall_n::math::voigt_size<dim>())
             ? KinematicT::num_components
-            : voigt_size<dim>();
+            : fall_n::math::voigt_size<dim>();
         for (std::size_t i = 0; i < M; ++i) {
             padded(static_cast<Eigen::Index>(i)) = kin.active_strain_voigt()(static_cast<Eigen::Index>(i));
         }
@@ -203,7 +203,7 @@ template <typename KinematicT, std::size_t dim>
 }
 
 template <typename Policy, std::size_t dim>
-    requires ValidDim<dim>
+    requires fall_n::math::ValidDim<dim>
 [[nodiscard]] inline ConstitutiveKinematics<dim> make_constitutive_kinematics(
     const GPKinematics<dim>& gp)
 {
@@ -237,8 +237,8 @@ template <typename Policy, std::size_t dim>
     // (not strain::infinitesimal, which subtracts I inside the symmetrization)
     // so the floating-point sequence is byte-for-byte unchanged.
     [[maybe_unused]] auto diagnostic_infinitesimal_strain = [&gp] {
-        return SymmetricTensor2<dim>{
-            gp.F.symmetric_part() - Tensor2<dim>::identity().symmetric_part()
+        return fall_n::math::SymmetricTensor2<dim>{
+            gp.F.symmetric_part() - fall_n::math::Tensor2<dim>::identity().symmetric_part()
         };
     };
 
@@ -248,28 +248,28 @@ template <typename Policy, std::size_t dim>
         kin.almansi_strain = kin.infinitesimal_strain;
     }
     else if constexpr (std::same_as<Policy, UpdatedLagrangian>) {
-        kin.green_lagrange_strain = strain::green_lagrange(gp.F);
-        kin.almansi_strain = strain::almansi(gp.F);
+        kin.green_lagrange_strain = fall_n::math::green_lagrange(gp.F);
+        kin.almansi_strain = fall_n::math::almansi(gp.F);
         kin.engineering_strain = kin.almansi_strain.voigt_engineering();
         kin.infinitesimal_strain = diagnostic_infinitesimal_strain();
     }
     else if constexpr (std::same_as<Policy, TotalLagrangian>) {
-        kin.green_lagrange_strain = strain::green_lagrange(gp.F);
-        kin.almansi_strain = strain::almansi(gp.F);
+        kin.green_lagrange_strain = fall_n::math::green_lagrange(gp.F);
+        kin.almansi_strain = fall_n::math::almansi(gp.F);
         kin.infinitesimal_strain = diagnostic_infinitesimal_strain();
     }
     else if constexpr (std::same_as<Policy, Corotational>) {
         kin.has_corotational_frame = true;
         kin.infinitesimal_strain = engineering_voigt_to_tensor<dim>(gp.strain_voigt);
-        kin.green_lagrange_strain = strain::green_lagrange(gp.F);
-        kin.almansi_strain = strain::almansi(gp.F);
+        kin.green_lagrange_strain = fall_n::math::green_lagrange(gp.F);
+        kin.almansi_strain = fall_n::math::almansi(gp.F);
     }
     else {
         // Future continuum policies should at least keep all diagnostic strain
         // measures populated until they get a dedicated constitutive branch.
         kin.infinitesimal_strain = engineering_voigt_to_tensor<dim>(gp.strain_voigt);
-        kin.green_lagrange_strain = strain::green_lagrange(gp.F);
-        kin.almansi_strain = strain::almansi(gp.F);
+        kin.green_lagrange_strain = fall_n::math::green_lagrange(gp.F);
+        kin.almansi_strain = fall_n::math::almansi(gp.F);
     }
 
     return kin;

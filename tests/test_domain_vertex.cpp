@@ -95,7 +95,7 @@ TEST_CASE("geometry link does not materialize analysis nodes") {
 
     PetscInt node_ids[] = {0, 1, 2, 3};
     domain.make_element<LagrangeElement<2, 2, 2>>(
-        GaussLegendreCellIntegrator<2, 2>{}, 0, node_ids);
+        fall_n::gauss::GaussLegendreCellIntegrator<2, 2>{}, 0, node_ids);
 
     CHECK(!domain.has_materialized_nodes());
     domain.link_geometry_to_elements();
@@ -111,7 +111,7 @@ TEST_CASE("element geometry binds vertices before nodes") {
 
     PetscInt node_ids[] = {0, 1, 2, 3};
     domain.make_element<LagrangeElement<2, 2, 2>>(
-        GaussLegendreCellIntegrator<2, 2>{}, 0, node_ids);
+        fall_n::gauss::GaussLegendreCellIntegrator<2, 2>{}, 0, node_ids);
 
     domain.link_geometry_to_elements();
 
@@ -139,7 +139,7 @@ TEST_CASE("boundary from a plane uses the vertex binding") {
 
     PetscInt node_ids[] = {0, 1, 2, 3};
     domain.make_element<LagrangeElement<2, 2, 2>>(
-        GaussLegendreCellIntegrator<2, 2>{}, 0, node_ids);
+        fall_n::gauss::GaussLegendreCellIntegrator<2, 2>{}, 0, node_ids);
 
     domain.link_geometry_to_elements();
     CHECK(!domain.has_materialized_nodes());
@@ -172,7 +172,7 @@ TEST_CASE("boundary from a plane builds the vertex index it reads") {
 
     PetscInt node_ids[] = {0, 1, 2, 3};
     domain.make_element<LagrangeElement<2, 2, 2>>(
-        GaussLegendreCellIntegrator<2, 2>{}, 0, node_ids);
+        fall_n::gauss::GaussLegendreCellIntegrator<2, 2>{}, 0, node_ids);
 
     // No geometry link before: the boundary is the first reader of the index.
     domain.create_boundary_from_plane("bottom", 1, 0.0);

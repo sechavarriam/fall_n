@@ -31,7 +31,7 @@
 
 #include <Eigen/Dense>
 
-namespace continuum {
+namespace fall_n::math {
 
 // ─── Dimension constraint ────────────────────────────────────────────────────
 
@@ -264,6 +264,6 @@ constexpr Tensor2<dim> dyadic(const typename Tensor2<dim>::VectorT& a,
     return Tensor2<dim>::dyadic(a, b);
 }
 
-} // namespace continuum
+}  // namespace fall_n::math
 
 #endif // FALL_N_TENSOR2_HH

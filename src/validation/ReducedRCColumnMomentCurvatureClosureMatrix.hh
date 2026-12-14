@@ -37,7 +37,7 @@ namespace fall_n::validation_reboot {
 struct ReducedRCColumnMomentCurvatureClosureMatrixRunSpec {
     ReducedRCColumnMomentCurvatureClosureRunSpec closure_spec{};
     std::vector<std::size_t> beam_nodes_filter{};
-    std::vector<BeamAxisQuadratureFamily> quadrature_filter{};
+    std::vector<gauss::BeamAxisQuadratureFamily> quadrature_filter{};
 
     bool include_only_phase3_runtime_baseline{true};
     bool write_case_outputs{true};
@@ -47,8 +47,8 @@ struct ReducedRCColumnMomentCurvatureClosureMatrixRunSpec {
 
 struct ReducedRCColumnMomentCurvatureClosureMatrixCaseRow {
     std::size_t beam_nodes{0};
-    BeamAxisQuadratureFamily beam_axis_quadrature_family{
-        BeamAxisQuadratureFamily::GaussLegendre};
+    gauss::BeamAxisQuadratureFamily beam_axis_quadrature_family{
+        gauss::BeamAxisQuadratureFamily::GaussLegendre};
     continuum::FormulationKind formulation_kind{
         continuum::FormulationKind::small_strain};
     std::string case_id{};
@@ -92,8 +92,8 @@ struct ReducedRCColumnMomentCurvatureClosureNodeSpreadRow {
 };
 
 struct ReducedRCColumnMomentCurvatureClosureQuadratureSpreadRow {
-    BeamAxisQuadratureFamily beam_axis_quadrature_family{
-        BeamAxisQuadratureFamily::GaussLegendre};
+    gauss::BeamAxisQuadratureFamily beam_axis_quadrature_family{
+        gauss::BeamAxisQuadratureFamily::GaussLegendre};
     std::size_t case_count{0};
     std::size_t completed_case_count{0};
     std::size_t representative_pass_count{0};

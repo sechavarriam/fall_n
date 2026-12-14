@@ -28,7 +28,7 @@
 struct Beam2DFixture {
     Node<2> n0, n1;
     LagrangeElement2D<2> element;           // 2-node line in 2D
-    GaussLegendreCellIntegrator<2> integrator;
+    fall_n::gauss::GaussLegendreCellIntegrator<2> integrator;
     ElementGeometry<2> geom;
 
     // Section properties:  C = diag(EA, EI, kGA)
@@ -55,7 +55,7 @@ struct Beam2DFixture {
 struct Beam3DFixture {
     Node<3> n0, n1;
     LagrangeElement3D<2> element;           // 2-node line in 3D
-    GaussLegendreCellIntegrator<2> integrator;
+    fall_n::gauss::GaussLegendreCellIntegrator<2> integrator;
     ElementGeometry<3> geom;
 
     // Section properties for 3D Timoshenko
@@ -84,7 +84,7 @@ struct Beam3DFixture {
 struct Beam2DVertexFixture {
     geometry::Vertex<2> v0, v1;
     LagrangeElement2D<2> element;
-    GaussLegendreCellIntegrator<2> integrator;
+    fall_n::gauss::GaussLegendreCellIntegrator<2> integrator;
     ElementGeometry<2> geom;
 
     TimoshenkoBeamMaterial2D mat_instance{10.0, 5.0, 10.0, 1.0, 1.0};

@@ -44,8 +44,8 @@ struct ReducedRCColumnCyclicContinuationSensitivityRunSpec {
 
 struct ReducedRCColumnCyclicContinuationSensitivityCaseRow {
     std::size_t beam_nodes{0};
-    BeamAxisQuadratureFamily beam_axis_quadrature_family{
-        BeamAxisQuadratureFamily::GaussLegendre};
+    gauss::BeamAxisQuadratureFamily beam_axis_quadrature_family{
+        gauss::BeamAxisQuadratureFamily::GaussLegendre};
     continuum::FormulationKind formulation_kind{
         continuum::FormulationKind::small_strain};
     std::string case_id{};

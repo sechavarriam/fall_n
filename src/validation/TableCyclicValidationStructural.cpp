@@ -33,7 +33,7 @@ std::vector<StepRecord> run_case0(const std::string& out_dir,
     }
 
     auto& geom = domain.template make_element<LagrangeElement3D<N>>(
-        GaussLegendreCellIntegrator<N - 1>{}, tag++, conn);
+        gauss::GaussLegendreCellIntegrator<N - 1>{}, tag++, conn);
     geom.set_physical_group("Column");
 
     domain.assemble_sieve();
@@ -133,7 +133,7 @@ static std::vector<StepRecord> run_case1_impl(
     }
 
     auto& geom = domain.template make_element<LagrangeElement3D<N>>(
-        GaussLegendreCellIntegrator<N - 1>{}, tag++, conn);
+        gauss::GaussLegendreCellIntegrator<N - 1>{}, tag++, conn);
     geom.set_physical_group("Column");
 
     domain.assemble_sieve();
@@ -214,7 +214,7 @@ std::vector<StepRecord> run_case1_by_nodes(
     return validation_reboot::run_reduced_rc_column_small_strain_beam_case(
         {
             .beam_nodes = nodes,
-            .beam_axis_quadrature_family = BeamAxisQuadratureFamily::GaussLegendre,
+            .beam_axis_quadrature_family = gauss::BeamAxisQuadratureFamily::GaussLegendre,
             .axial_compression_force_mn = 0.0,
             .write_hysteresis_csv = true,
             .print_progress = true,
@@ -491,7 +491,7 @@ std::vector<StepRecord> run_case3(const std::string& out_dir,
     for (auto [base, top] : col_pairs) {
         PetscInt conn[2] = {base, top};
         auto& g = domain.make_element<LagrangeElement3D<2>>(
-            GaussLegendreCellIntegrator<2>{}, tag++, conn);
+            gauss::GaussLegendreCellIntegrator<2>{}, tag++, conn);
         g.set_physical_group("Columns");
     }
 
@@ -501,7 +501,7 @@ std::vector<StepRecord> run_case3(const std::string& out_dir,
             slab_conn[i] = 4 + i;
         }
         auto& g = domain.make_element<LagrangeElement3D<4, 4>>(
-            GaussLegendreCellIntegrator<4, 4>{}, tag++, slab_conn);
+            gauss::GaussLegendreCellIntegrator<4, 4>{}, tag++, slab_conn);
         g.set_physical_group("Slabs");
     }
 

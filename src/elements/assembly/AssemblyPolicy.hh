@@ -115,7 +115,7 @@ struct CondensedAssembly {
                  const Eigen::VectorXd& f_full,
                  std::size_t            n_ext) -> PreparedSystem
     {
-        cache_ = condensation::condense(K_full, f_full, n_ext);
+        cache_ = fall_n::math::condense(K_full, f_full, n_ext);
         return PreparedSystem{cache_->K_hat, cache_->f_hat};   // copies
     }
 
@@ -123,7 +123,7 @@ struct CondensedAssembly {
     {
         assert(cache_.has_value() &&
                "CondensedAssembly::recover_internal called before prepare()");
-        auto u_int = condensation::recover_internal(*cache_, u_ext);
+        auto u_int = fall_n::math::recover_internal(*cache_, u_ext);
         cache_.reset();   // consumed — force re-preparation next iteration
         return u_int;
     }
@@ -131,7 +131,7 @@ struct CondensedAssembly {
     [[nodiscard]] bool has_cache() const noexcept { return cache_.has_value(); }
 
 private:
-    std::optional<condensation::CondensedSystem> cache_;
+    std::optional<fall_n::math::CondensedSystem> cache_;
 };
 
 // ── Static assertions ───────────────────────────────────────────────────────

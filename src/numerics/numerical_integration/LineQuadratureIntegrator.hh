@@ -10,6 +10,8 @@
 
 #include <Eigen/Dense>
 
+namespace fall_n::gauss::detail {
+
 template <typename RuleProvider, std::size_t n>
 class LineQuadratureIntegrator
 {
@@ -63,5 +65,7 @@ public:
     constexpr LineQuadratureIntegrator() noexcept = default;
     constexpr ~LineQuadratureIntegrator() noexcept = default;
 };
+
+}  // namespace fall_n::gauss::detail
 
 #endif // FALL_N_LINE_QUADRATURE_INTEGRATOR_HH

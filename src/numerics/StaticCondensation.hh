@@ -35,7 +35,7 @@
 
 #include <Eigen/Dense>
 
-namespace condensation {
+namespace fall_n::math {
 
 // ── Result type returned by condense() ──────────────────────────────────────
 
@@ -196,6 +196,6 @@ inline auto condense(const Eigen::MatrixXd& K_full,
     };
 }
 
-} // namespace condensation
+}  // namespace fall_n::math
 
 #endif // FALL_N_STATIC_CONDENSATION_HH

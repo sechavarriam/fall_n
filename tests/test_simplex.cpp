@@ -301,7 +301,7 @@ TEST_CASE("tri6 basis has the Kronecker delta property") {
 
 TEST_CASE("triangle quadrature integrates a constant") {
     // ∫ 1 dA = 1/2  over reference triangle
-    static constexpr auto rule = simplex_quadrature::make_simplex_rule_2d_3();
+    static constexpr auto rule = fall_n::gauss::detail::make_simplex_rule_2d_3();
 
     double integral = 0.0;
     for (std::size_t i = 0; i < rule.num_points; ++i) {
@@ -312,7 +312,7 @@ TEST_CASE("triangle quadrature integrates a constant") {
 
 TEST_CASE("tetrahedron quadrature integrates a constant") {
     // ∫ 1 dV = 1/6  over reference tetrahedron
-    static constexpr auto rule = simplex_quadrature::make_simplex_rule_3d_4();
+    static constexpr auto rule = fall_n::gauss::detail::make_simplex_rule_3d_4();
 
     double integral = 0.0;
     for (std::size_t i = 0; i < rule.num_points; ++i) {
@@ -326,7 +326,7 @@ TEST_CASE("triangle quadrature integrates a linear field") {
     // = ∫₀¹ [x(1-x) + (1-x)²/2] dx = ∫₀¹ [x - x² + (1-2x+x²)/2] dx
     // = ∫₀¹ [x - x² + 1/2 - x + x²/2] dx = ∫₀¹ [1/2 - x²/2] dx
     // = 1/2 - 1/6 = 1/3
-    static constexpr auto rule = simplex_quadrature::make_simplex_rule_2d_3();
+    static constexpr auto rule = fall_n::gauss::detail::make_simplex_rule_2d_3();
 
     double integral = 0.0;
     for (std::size_t i = 0; i < rule.num_points; ++i) {
@@ -339,7 +339,7 @@ TEST_CASE("triangle quadrature integrates a linear field") {
 TEST_CASE("tetrahedron quadrature integrates a linear field") {
     // ∫ (ξ₁ + ξ₂ + ξ₃) dV over ref tet
     // By symmetry, each ∫ ξ_i dV = 1/24, so total = 3/24 = 1/8
-    static constexpr auto rule = simplex_quadrature::make_simplex_rule_3d_4();
+    static constexpr auto rule = fall_n::gauss::detail::make_simplex_rule_3d_4();
 
     double integral = 0.0;
     for (std::size_t i = 0; i < rule.num_points; ++i) {
@@ -352,7 +352,7 @@ TEST_CASE("tetrahedron quadrature integrates a linear field") {
 TEST_CASE("tetrahedron quadrature integrates a quadratic field") {
     // ∫ ξ₁² dV  over ref tet = 1/60
     // (This tests degree ≥ 2 accuracy)
-    static constexpr auto rule = simplex_quadrature::make_simplex_rule_3d_4();
+    static constexpr auto rule = fall_n::gauss::detail::make_simplex_rule_3d_4();
 
     double integral = 0.0;
     for (std::size_t i = 0; i < rule.num_points; ++i) {
@@ -364,7 +364,7 @@ TEST_CASE("tetrahedron quadrature integrates a quadratic field") {
 
 TEST_CASE("two-point line quadrature integrates a quadratic") {
     // ∫₀¹ x² dx = 1/3  (1-point rule should NOT be exact, 2-point should)
-    static constexpr auto rule2 = simplex_quadrature::make_simplex_rule_1d_2();
+    static constexpr auto rule2 = fall_n::gauss::detail::make_simplex_rule_1d_2();
 
     double integral = 0.0;
     for (std::size_t i = 0; i < rule2.num_points; ++i) {
@@ -377,7 +377,7 @@ TEST_CASE("two-point line quadrature integrates a quadratic") {
 TEST_CASE("seven-point triangle quadrature integrates a quartic") {
     // ∫ ξ₁² ξ₂² dA  over ref triangle = 1/180
     // (requires degree ≥ 4 accuracy)
-    static constexpr auto rule = simplex_quadrature::make_simplex_rule_2d_7();
+    static constexpr auto rule = fall_n::gauss::detail::make_simplex_rule_2d_7();
 
     double integral = 0.0;
     for (std::size_t i = 0; i < rule.num_points; ++i) {
@@ -392,7 +392,7 @@ TEST_CASE("seven-point triangle quadrature integrates a quartic") {
 TEST_CASE("conical product weights sum to the segment length") {
     // Weights must sum to 1/1! = 1  (volume of [0,1] simplex)
     for (int n = 1; n <= 6; ++n) {
-        auto rule = simplex_quadrature::stroud_conical_product<1>(n);
+        auto rule = fall_n::gauss::stroud_conical_product<1>(n);
         double sum = 0.0;
         for (std::size_t i = 0; i < rule.num_points; ++i) sum += rule.weights[i];
         CHECK(approx(sum, 1.0, 1e-13));
@@ -402,7 +402,7 @@ TEST_CASE("conical product weights sum to the segment length") {
 TEST_CASE("conical product weights sum to the triangle area") {
     // Weights must sum to 1/2! = 0.5  (area of reference triangle)
     for (int n = 1; n <= 6; ++n) {
-        auto rule = simplex_quadrature::stroud_conical_product<2>(n);
+        auto rule = fall_n::gauss::stroud_conical_product<2>(n);
         double sum = 0.0;
         for (std::size_t i = 0; i < rule.num_points; ++i) sum += rule.weights[i];
         CHECK(approx(sum, 0.5, 1e-13));
@@ -412,7 +412,7 @@ TEST_CASE("conical product weights sum to the triangle area") {
 TEST_CASE("conical product weights sum to the tetrahedron volume") {
     // Weights must sum to 1/3! = 1/6  (volume of reference tetrahedron)
     for (int n = 1; n <= 6; ++n) {
-        auto rule = simplex_quadrature::stroud_conical_product<3>(n);
+        auto rule = fall_n::gauss::stroud_conical_product<3>(n);
         double sum = 0.0;
         for (std::size_t i = 0; i < rule.num_points; ++i) sum += rule.weights[i];
         CHECK(approx(sum, 1.0 / 6.0, 1e-13));
@@ -422,11 +422,11 @@ TEST_CASE("conical product weights sum to the tetrahedron volume") {
 TEST_CASE("conical product weights are positive") {
     // ALL weights must be strictly positive for every n and every dimension
     for (int n = 1; n <= 6; ++n) {
-        { auto r = simplex_quadrature::stroud_conical_product<1>(n);
+        { auto r = fall_n::gauss::stroud_conical_product<1>(n);
           for (auto w : r.weights) CHECK(w > 0.0); }
-        { auto r = simplex_quadrature::stroud_conical_product<2>(n);
+        { auto r = fall_n::gauss::stroud_conical_product<2>(n);
           for (auto w : r.weights) CHECK(w > 0.0); }
-        { auto r = simplex_quadrature::stroud_conical_product<3>(n);
+        { auto r = fall_n::gauss::stroud_conical_product<3>(n);
           for (auto w : r.weights) CHECK(w > 0.0); }
     }
 }
@@ -434,7 +434,7 @@ TEST_CASE("conical product weights are positive") {
 TEST_CASE("conical product points lie inside the simplex") {
     // All points must lie inside the reference simplex: ξ_i ≥ 0, Σξ_i ≤ 1
     for (int n = 1; n <= 5; ++n) {
-        auto rule = simplex_quadrature::stroud_conical_product<3>(n);
+        auto rule = fall_n::gauss::stroud_conical_product<3>(n);
         for (std::size_t i = 0; i < rule.num_points; ++i) {
             double s = 0.0;
             for (std::size_t d = 0; d < 3; ++d) {
@@ -449,7 +449,7 @@ TEST_CASE("conical product points lie inside the simplex") {
 TEST_CASE("conical product with two points is exact for cubics on the tetrahedron") {
     // n=2 → degree 3 exactness.  Test all cubic monomials over tet:
     //   ∫ ξ₁³ dV = 1/120,  ∫ ξ₁²ξ₂ dV = 1/360,  ∫ ξ₁ξ₂ξ₃ dV = 1/720
-    auto rule = simplex_quadrature::stroud_conical_product<3>(2);
+    auto rule = fall_n::gauss::stroud_conical_product<3>(2);
 
     // ∫ ξ₁³ dV on ref tet = B(4,1,1,1)·3! = 3!·0!·0!·0!/6! = 6/720 = 1/120
     double I1 = 0.0;
@@ -479,7 +479,7 @@ TEST_CASE("conical product with two points is exact for cubics on the tetrahedro
 TEST_CASE("conical product with three points is exact for a quintic on the tetrahedron") {
     // n=3 → degree 5 exactness.  Test quintic monomial:
     //   ∫ ξ₁²ξ₂²ξ₃ dV = 2!·2!·1!·0!/8! = 4/40320 = 1/10080
-    auto rule = simplex_quadrature::stroud_conical_product<3>(3);
+    auto rule = fall_n::gauss::stroud_conical_product<3>(3);
 
     double I = 0.0;
     for (std::size_t i = 0; i < rule.num_points; ++i) {
@@ -491,7 +491,7 @@ TEST_CASE("conical product with three points is exact for a quintic on the tetra
 
 TEST_CASE("conical product with four points is exact for a degree-7 monomial on the tetrahedron") {
     // n=4 → degree 7.  Test ∫ ξ₁³ξ₂²ξ₃² dV = 3!·2!·2!·0!/10! = 24/3628800 = 1/151200
-    auto rule = simplex_quadrature::stroud_conical_product<3>(4);
+    auto rule = fall_n::gauss::stroud_conical_product<3>(4);
 
     double I = 0.0;
     for (std::size_t i = 0; i < rule.num_points; ++i) {
@@ -503,7 +503,7 @@ TEST_CASE("conical product with four points is exact for a degree-7 monomial on 
 
 TEST_CASE("conical product with three points is exact for a quartic on the triangle") {
     // n=3, D=2 → degree 5. Test ∫ ξ₁²ξ₂² dA = 2!·2!·0!/6! = 4/720 = 1/180
-    auto rule = simplex_quadrature::stroud_conical_product<2>(3);
+    auto rule = fall_n::gauss::stroud_conical_product<2>(3);
 
     double I = 0.0;
     for (std::size_t i = 0; i < rule.num_points; ++i) {
@@ -516,7 +516,7 @@ TEST_CASE("conical product with three points is exact for a quartic on the trian
 TEST_CASE("conical product integrator on the tetrahedron") {
     // Test the ConicalProductIntegrator template class.
     // NPerDir=2, TopDim=3 → 8 points, degree 3
-    simplex_quadrature::ConicalProductIntegrator<3, 2> integrator;
+    fall_n::gauss::ConicalProductIntegrator<3, 2> integrator;
 
     // Check num_integration_points
     CHECK(integrator.num_integration_points == 8);
@@ -541,7 +541,7 @@ TEST_CASE("conical product integrator on the tetrahedron") {
 
 TEST_CASE("conical product integrator on the triangle") {
     // NPerDir=3, TopDim=2 → 9 points, degree 5
-    simplex_quadrature::ConicalProductIntegrator<2, 3> integrator;
+    fall_n::gauss::ConicalProductIntegrator<2, 3> integrator;
 
     CHECK(integrator.num_integration_points == 9);
 
@@ -657,7 +657,7 @@ TEST_CASE("tet4 geometry volume") {
         std::array<Node<3>*, 4>{&n0, &n1, &n2, &n3}};
 
     SimplexElement<3, 3, 1> elem(nodes);
-    SimplexIntegrator<3, 1> integrator;
+    fall_n::gauss::SimplexIntegrator<3, 1> integrator;
 
     ElementGeometry<3> geom(elem, integrator);
 
@@ -681,7 +681,7 @@ TEST_CASE("scaled tet4 geometry volume") {
         std::array<Node<3>*, 4>{&n0, &n1, &n2, &n3}};
 
     SimplexElement<3, 3, 1> elem(nodes);
-    SimplexIntegrator<3, 1> integrator;
+    fall_n::gauss::SimplexIntegrator<3, 1> integrator;
 
     ElementGeometry<3> geom(elem, integrator);
 
@@ -699,7 +699,7 @@ TEST_CASE("tri3 geometry area") {
         std::array<Node<2>*, 3>{&n0, &n1, &n2}};
 
     SimplexElement<2, 2, 1> elem(nodes);
-    SimplexIntegrator<2, 1> integrator;
+    fall_n::gauss::SimplexIntegrator<2, 1> integrator;
 
     ElementGeometry<2> geom(elem, integrator);
 
@@ -720,7 +720,7 @@ TEST_CASE("tri3 embedded in 3D area") {
         std::array<Node<3>*, 3>{&n0, &n1, &n2}};
 
     SimplexElement<3, 2, 1> elem(nodes);
-    SimplexIntegrator<2, 1> integrator;
+    fall_n::gauss::SimplexIntegrator<2, 1> integrator;
 
     ElementGeometry<3> geom(elem, integrator);
 
@@ -740,7 +740,7 @@ TEST_CASE("inclined triangle area") {
         std::array<Node<3>*, 3>{&n0, &n1, &n2}};
 
     SimplexElement<3, 2, 1> elem(nodes);
-    SimplexIntegrator<2, 1> integrator;
+    fall_n::gauss::SimplexIntegrator<2, 1> integrator;
 
     ElementGeometry<3> geom(elem, integrator);
 
@@ -769,7 +769,7 @@ TEST_CASE("straight-edged tet10 volume") {
         std::array<Node<3>*, 10>{&n0, &n1, &n2, &n3, &n4, &n5, &n6, &n7, &n8, &n9}};
 
     SimplexElement<3, 3, 2> elem(nodes);
-    SimplexIntegrator<3, 2> integrator;
+    fall_n::gauss::SimplexIntegrator<3, 2> integrator;
 
     ElementGeometry<3> geom(elem, integrator);
 
@@ -792,7 +792,7 @@ TEST_CASE("tet4 integrates a linear field") {
         std::array<Node<3>*, 4>{&n0, &n1, &n2, &n3}};
 
     SimplexElement<3, 3, 1> elem(nodes);
-    SimplexIntegrator<3, 1> integrator;
+    fall_n::gauss::SimplexIntegrator<3, 1> integrator;
 
     auto geom_ptr = std::make_unique<ElementGeometry<3>>(elem, integrator);
     auto& geom = *geom_ptr;
@@ -816,7 +816,7 @@ TEST_CASE("tet4 integrates a matrix-valued function") {
         std::array<Node<3>*, 4>{&n0, &n1, &n2, &n3}};
 
     SimplexElement<3, 3, 1> elem(nodes);
-    SimplexIntegrator<3, 1> integrator;
+    fall_n::gauss::SimplexIntegrator<3, 1> integrator;
 
     ElementGeometry<3> geom(elem, integrator);
 
@@ -872,8 +872,8 @@ TEST_CASE("hex27 node ordering matches the VTK triquadratic hexahedron") {
 
 TEST_CASE("tet10 lumped weights are signed even with positive quadrature weights") {
     using Tet10 = SimplexElement<3, 3, 2>;
-    using HMS4 = SimplexIntegrator<3, 2>;
-    using Stroud27 = simplex_quadrature::ConicalProductIntegrator<3, 3>;
+    using HMS4 = fall_n::gauss::SimplexIntegrator<3, 2>;
+    using Stroud27 = fall_n::gauss::ConicalProductIntegrator<3, 3>;
     using namespace fall_n::vtk;
 
     constexpr auto ref_nodes = geometry::simplex::SimplexCell<3, 2>::reference_nodes;
@@ -936,7 +936,7 @@ TEST_CASE("tet10 lumped weights are signed even with positive quadrature weights
 
 TEST_CASE("hex27 lumped projection weights are positive") {
     using Hex27 = LagrangeElement<3, 3, 3, 3>;
-    using Integrator = GaussLegendreCellIntegrator<3, 3, 3>;
+    using Integrator = fall_n::gauss::GaussLegendreCellIntegrator<3, 3, 3>;
     using namespace fall_n::vtk;
 
     constexpr auto ref_nodes = geometry::cell::cell_nodes<3, 3, 3>();
@@ -968,7 +968,7 @@ TEST_CASE("hex27 lumped projection weights are positive") {
 
 TEST_CASE("tet10 patch recovery reproduces a linear field on one element") {
     using Tet10 = SimplexElement<3, 3, 2>;
-    using Integrator = SimplexIntegrator<3, 2>;
+    using Integrator = fall_n::gauss::SimplexIntegrator<3, 2>;
     using Observation = fall_n::vtk::PatchRecoveryObservation<3>;
     using namespace fall_n::vtk;
 
@@ -1038,7 +1038,7 @@ TEST_CASE("tet10 patch recovery reproduces a linear field on one element") {
 
 TEST_CASE("tet10 patch recovery reproduces a quadratic field on a patch") {
     using Tet10 = SimplexElement<3, 3, 2>;
-    using Integrator = SimplexIntegrator<3, 2>;
+    using Integrator = fall_n::gauss::SimplexIntegrator<3, 2>;
     using Observation = fall_n::vtk::PatchRecoveryObservation<3>;
     using namespace fall_n::vtk;
 
@@ -1138,7 +1138,7 @@ TEST_CASE("tet4 face topology through the geometry") {
         std::array<Node<3>*, 4>{&n0, &n1, &n2, &n3}};
 
     SimplexElement<3, 3, 1> elem(nodes);
-    SimplexIntegrator<3, 1> integrator;
+    fall_n::gauss::SimplexIntegrator<3, 1> integrator;
 
     ElementGeometry<3> geom(elem, integrator);
 
@@ -1170,7 +1170,7 @@ TEST_CASE("tet4 face geometry integrates the face area") {
     std::array<PetscInt, 4> plex_ids = {0, 1, 2, 3};
 
     SimplexElement<3, 3, 1> elem(std::size_t(0), std::span<PetscInt>(plex_ids));
-    SimplexIntegrator<3, 1> integrator;
+    fall_n::gauss::SimplexIntegrator<3, 1> integrator;
 
     ElementGeometry<3> geom(elem, integrator);
 
@@ -1217,7 +1217,7 @@ TEST_CASE("general tetrahedron volume") {
         std::array<Node<3>*, 4>{&n0, &n1, &n2, &n3}};
 
     SimplexElement<3, 3, 1> elem(nodes);
-    SimplexIntegrator<3, 1> integrator;
+    fall_n::gauss::SimplexIntegrator<3, 1> integrator;
 
     ElementGeometry<3> geom(elem, integrator);
 
@@ -1231,7 +1231,7 @@ TEST_CASE("general tetrahedron volume") {
 
 TEST_CASE("tetrahedron integrator sums raw weights") {
     // ∑ w_i · f(ξ_i) for f = constant 1 should give vol(ref tet) = 1/6
-    SimplexIntegrator<3, 1> integ;
+    fall_n::gauss::SimplexIntegrator<3, 1> integ;
 
     double result = integ([](std::span<const double>) { return 1.0; });
     CHECK(approx(result, 1.0 / 6.0, 1e-12));
@@ -1239,7 +1239,7 @@ TEST_CASE("tetrahedron integrator sums raw weights") {
 
 TEST_CASE("triangle integrator sums raw weights") {
     // ∑ w_i · f(ξ_i) for f = 1 should give area(ref tri) = 1/2
-    SimplexIntegrator<2, 1> integ;
+    fall_n::gauss::SimplexIntegrator<2, 1> integ;
     double result = integ([](std::span<const double>) { return 1.0; });
     CHECK(approx(result, 0.5, 1e-12));
 }

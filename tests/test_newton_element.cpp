@@ -97,11 +97,11 @@ assemble_gp(
     const Model& model)
 {
     auto kin      = TotalLagrangian::evaluate_from_gradients<dim>(grad, ndof, u_e);
-    auto E_tensor = strain::green_lagrange(kin.F);
+    auto E_tensor = fall_n::math::green_lagrange(kin.F);
     auto S        = model.second_piola_kirchhoff(E_tensor);
     auto C_T4     = model.material_tangent(E_tensor);
 
-    constexpr auto NV = voigt_size<dim>();
+    constexpr auto NV = fall_n::math::voigt_size<dim>();
     Eigen::Vector<double, static_cast<int>(NV)> S_voigt;
     for (std::size_t k = 0; k < NV; ++k)
         S_voigt(static_cast<Eigen::Index>(k)) = S[k];
@@ -534,7 +534,7 @@ TEST_CASE("incremental loading of a 3D tet Neo-Hookean") {
 
     // Positive energy at final state
     auto kin = TotalLagrangian::evaluate_from_gradients<3>(grad_tet_3d(), 3, u);
-    auto E_tensor = strain::green_lagrange(kin.F);
+    auto E_tensor = fall_n::math::green_lagrange(kin.F);
     double W = nh.energy(E_tensor);
     INFO("u(node 1 x) = " << u(3) << ", detF = " << kin.detF << ", W = " << W);
     CHECK(W > 0.0);
@@ -630,7 +630,7 @@ TEST_CASE("patch test with uniform deformation") {
         CHECK(std::abs(fz) < 1e-11);
 
         // E should match analytical: E = ½(F₀ᵀF₀ − I)
-        auto E_tensor = strain::green_lagrange(kin.F);
+        auto E_tensor = fall_n::math::green_lagrange(kin.F);
         auto E_exact_mat = 0.5 * (F0.transpose() * F0 - Eigen::Matrix3d::Identity());
 
         // Compare diagonal tensor-Voigt components

@@ -107,7 +107,7 @@ void for_each_table(Visit&& visit)
     visit.template operator()<fall_n::RCSectionZoneKind>("fall_n::RCSectionZoneKind");
     visit.template operator()<fall_n::RebarLineInterpolation>("fall_n::RebarLineInterpolation");
     visit.template operator()<fall_n::fracture::CrackShearTransferLawKind>("fall_n::fracture::CrackShearTransferLawKind");
-    visit.template operator()<::BeamAxisQuadratureFamily>("BeamAxisQuadratureFamily");
+    visit.template operator()<::fall_n::gauss::BeamAxisQuadratureFamily>("BeamAxisQuadratureFamily");
     visit.template operator()<::FiberSectionMaterialRole>("FiberSectionMaterialRole");
     visit.template operator()<::FractureHistoryMeasure>("FractureHistoryMeasure");
     visit.template operator()<::KentParkBranch>("KentParkBranch");

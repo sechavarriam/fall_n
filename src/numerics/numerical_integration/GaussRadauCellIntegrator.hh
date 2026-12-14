@@ -5,25 +5,29 @@
 #include "GaussRadauWeights.hh"
 #include "LineQuadratureIntegrator.hh"
 
-namespace quadrature_detail {
+namespace fall_n::gauss {
 
-template <GaussRadau::Endpoint Endpoint>
+namespace detail {
+
+template <Endpoint Endpoint>
 struct GaussRadauRuleProvider {
     template <std::size_t n>
     static consteval auto evaluation_points() {
-        return GaussRadau::radau_points<n, Endpoint>();
+        return radau_points<n, Endpoint>();
     }
 
     template <std::size_t n>
     static consteval auto weights() {
-        return GaussRadau::radau_weights<n, Endpoint>();
+        return radau_weights<n, Endpoint>();
     }
 };
 
-} // namespace quadrature_detail
+}  // namespace detail
 
-template <std::size_t n, GaussRadau::Endpoint Endpoint = GaussRadau::Endpoint::Left>
+template <std::size_t n, Endpoint Endpoint = Endpoint::Left>
 using GaussRadauCellIntegrator =
-    LineQuadratureIntegrator<quadrature_detail::GaussRadauRuleProvider<Endpoint>, n>;
+    detail::LineQuadratureIntegrator<detail::GaussRadauRuleProvider<Endpoint>, n>;
+
+}  // namespace fall_n::gauss
 
 #endif // FALL_N_GAUSS_RADAU_CELL_INTEGRATOR_HH

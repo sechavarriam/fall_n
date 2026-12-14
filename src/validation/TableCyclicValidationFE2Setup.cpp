@@ -40,7 +40,7 @@ FE2CaseContext build_fe2_case_context(
     for (auto [base, top] : col_pairs) {
         PetscInt conn[2] = {base, top};
         auto& g = domain.make_element<LagrangeElement3D<2>>(
-            GaussLegendreCellIntegrator<2>{}, tag++, conn);
+            gauss::GaussLegendreCellIntegrator<2>{}, tag++, conn);
         g.set_physical_group("Columns");
     }
 
@@ -50,7 +50,7 @@ FE2CaseContext build_fe2_case_context(
             slab_conn[i] = 4 + i;
         }
         auto& g = domain.make_element<LagrangeElement3D<4, 4>>(
-            GaussLegendreCellIntegrator<4, 4>{}, tag++, slab_conn);
+            gauss::GaussLegendreCellIntegrator<4, 4>{}, tag++, slab_conn);
         g.set_physical_group("Slabs");
     }
 
