@@ -161,12 +161,26 @@ class RowIndex:
     def __init__(self, rows):
         self.rows = rows
         self.by_old = collections.defaultdict(list)
+        self.renamed = collections.defaultdict(set)   # old class leaf -> its new names
         for r in rows:
             self.by_old[r.old].append(r)
+            if r.kind in ("type", "alias", "enum") and r.new_leaf != r.old:
+                self.renamed[r.old].add(r.new)
 
     @staticmethod
     def spec(r) -> str:
-        return r.scope.split(":", 1)[1] if ":" in r.scope else r.scope
+        for prefix in ("class:", "enum:", "file:"):
+            if r.scope.startswith(prefix):
+                return r.scope[len(prefix):]
+        return r.scope
+
+    def owns(self, cls: str, spec: str) -> bool:
+        """The class of a diagnostic is the row's class, under its old name or under the
+        new name this batch gives it (GCC reports the renamed class)."""
+        if same_class(cls, spec):
+            return True
+        leaf = spec.rsplit("::", 1)[-1]
+        return any(same_class(cls, new) for new in self.renamed.get(leaf, ()))
 
     def owner_row(self, name: str, cls: str | None):
         """The row of `name` whose class (or namespace) is `cls`."""
@@ -174,7 +188,7 @@ class RowIndex:
             return None
         rows = self.by_old.get(name, [])
         for r in rows:
-            if r.kind in apply.MEMBER_KINDS and same_class(cls, self.spec(r)):
+            if r.kind in apply.MEMBER_KINDS and self.owns(cls, self.spec(r)):
                 return r
         for r in rows:
             if r.kind in apply.NAMESPACE_KINDS and r.scope and same_class(cls, r.scope):

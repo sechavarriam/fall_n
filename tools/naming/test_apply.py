@@ -310,6 +310,78 @@ def check_wrapped():
     return failures
 
 
+# Enumerators are renamed where the enum declares them and after `using enum`; a type named
+# after `->` is a trailing return type; a nested struct sees its outer class's alias; and a
+# name qualified by another class (Eigen's M::StorageIndex) is not the class's member.
+ENUMS = {
+    "src/rule.hh": """#pragma once
+namespace fall_n::gauss {
+enum class BeamFamily { GaussLegendre, GaussLobatto };
+enum Endpoint : int { Left, Right };
+inline const char* name(BeamFamily f) {
+    using enum BeamFamily;
+    switch (f) { case GaussLegendre: return "legendre"; default: return "lobatto"; }
+}
+template <BeamFamily F> struct Pick;
+template <> struct Pick<BeamFamily::GaussLegendre> { static constexpr Endpoint e = Endpoint::Left; };
+template <int D> struct ConicalRule { int n; };
+template <int D> inline auto conical(int n) -> ConicalRule<D> { return ConicalRule<D>{n}; }
+template <typename M> class Workspace {
+public:
+    using StorageIndex = typename M::StorageIndex;
+    StorageIndex first{};
+};
+template <int D> class Conical {
+    using Point = int;
+    struct Data { Point points[2]; };
+    Data data_{};
+};
+}
+""",
+    "tools/naming/renames.csv": """id,batch,kind,old,new,scope,docs,note,approved
+1,E,enum,BeamFamily,fall_n::gauss::Family,fall_n::gauss,code,,yes
+2,E,enumerator,GaussLegendre,legendre,enum:BeamFamily,code,,yes
+2,E,enumerator,GaussLobatto,lobatto,enum:BeamFamily,code,,yes
+3,E,enumerator,Left,left,enum:Endpoint,code,,yes
+3,E,enumerator,Right,right,enum:Endpoint,code,,yes
+4,E,type,ConicalRule,fall_n::gauss::DynamicRule,fall_n::gauss,code,,yes
+5,E,member,StorageIndex,index_type,class:Workspace,code,,yes
+6,E,member,Point,point_type,class:Conical,code,,yes
+""",
+}
+ENUMS_EXPECT = {
+    "src/rule.hh": ["enum class Family { legendre, lobatto };",
+                    "enum Endpoint : int { left, right };",
+                    "using enum Family;", "case legendre: return",
+                    "struct Pick<Family::legendre>", "Endpoint e = Endpoint::left;",
+                    "-> DynamicRule<D> { return DynamicRule<D>{n}; }",
+                    "using index_type = typename M::StorageIndex;", "index_type first{};",
+                    "using point_type = int;", "struct Data { point_type points[2]; };"],
+}
+
+
+def check_enums():
+    failures = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp)
+        for rel, text in ENUMS.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text, encoding="utf-8", newline="\n")
+        p = run(root, "E")
+        if p.returncode != 0:
+            print(f"batch E failed:\n{p.stdout}{p.stderr}")
+            return 1
+        for rel, needles in ENUMS_EXPECT.items():
+            text = (root / rel).read_text(encoding="utf-8")
+            for n in needles:
+                if n not in text:
+                    print(f"batch E: {rel} lacks {n!r}")
+                    failures += 1
+            if failures:
+                print(text)
+    return failures
+
+
 def run(root, batch, write=True):
     cmd = [sys.executable, str(HERE / "apply.py"), "--root", str(root), "--batch", batch]
     if write:
@@ -346,6 +418,7 @@ def main():
             failures += 1
     failures += check_unqualified()
     failures += check_wrapped()
+    failures += check_enums()
     print("ok" if not failures else f"{failures} failures")
     return 1 if failures else 0
 

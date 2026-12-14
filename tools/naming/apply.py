@@ -141,6 +141,7 @@ class Frame:
     name: str = ""                # namespace path piece or class name
     usings: list = dataclasses.field(default_factory=list)
     aliases: dict = dataclasses.field(default_factory=dict)   # namespace aliases
+    enums: list = dataclasses.field(default_factory=list)     # `using enum E;` in this scope
 
 
 def code_tokens(toks):
@@ -151,7 +152,7 @@ def code_tokens(toks):
 class Site:
     __slots__ = ("index", "ns", "classes", "usings", "qual_start", "qualifiers", "leading",
                  "member_access", "declares", "aliases", "called", "using_declared",
-                 "template_qualified")
+                 "template_qualified", "enums")
 
     def __init__(self, index, ns, classes, usings, qual_start, qualifiers, leading, member,
                  declares):
@@ -162,6 +163,7 @@ class Site:
         self.called = False          # the next code token is "(" (a call, perhaps found by ADL)
         self.using_declared = False  # a using-declaration earlier in the file names this leaf
         self.template_qualified = False  # Class<...>::name: a member of a class template
+        self.enums = []              # enums brought into scope by `using enum`, innermost last
 
 
 def preprocessor_lines(text: str) -> set[int]:
@@ -203,11 +205,16 @@ def declarator(toks, code, pos) -> bool:
     return False
 
 
-def walk(toks, wanted: set[str], pp_lines: set[int]):
-    """Yield a Site for every code identifier whose text is in `wanted`."""
+def walk(toks, wanted: set[str], pp_lines: set[int], types=frozenset()):
+    """Yield a Site for every code identifier whose text is in `wanted`.
+
+    `types` holds the old names of type rows: after `->` such a name is a trailing return
+    type, not a member access.
+    """
     code = code_tokens(toks)
     frames: list[Frame] = []
     file_usings: list[str] = []
+    file_enums: list[str] = []
     file_aliases: dict[str, str] = {}
     using_leaves: set[str] = set()
     pending: Frame | None = None
@@ -234,6 +241,26 @@ def walk(toks, wanted: set[str], pp_lines: set[int]):
                     k += 1
                 if k < len(code) and toks[code[k]].text == "{":
                     pending = Frame("ns", "::".join(names))
+            elif t.text == "enum" and prev != "using":
+                # the body of `enum [class|struct] E [: base] {` is the scope of E's enumerators
+                k = pos + 1
+                if k < len(code) and toks[code[k]].text in ("class", "struct"):
+                    k += 1
+                if k < len(code) and toks[code[k]].kind == "id":
+                    name, j = toks[code[k]].text, k + 1
+                    while j < len(code) and toks[code[j]].text not in ("{", ";", "(", ")", "=",
+                                                                         ",", ">"):
+                        j += 1
+                    if j < len(code) and toks[code[j]].text == "{":
+                        pending = Frame("class", name)
+            elif t.text == "using" and nxt == "enum":
+                k, names = pos + 2, []
+                while k < len(code) and toks[code[k]].text != ";":
+                    if toks[code[k]].kind == "id" and toks[code[k]].text != "typename":
+                        names.append(toks[code[k]].text)
+                    k += 1
+                if names:
+                    (frames[-1].enums if frames else file_enums).append(names[-1])
             elif t.text in ("class", "struct", "union") and prev != "enum" \
                     and pos + 1 < len(code) and toks[code[pos + 1]].kind == "id":
                 k = pos + 1
@@ -314,7 +341,8 @@ def walk(toks, wanted: set[str], pp_lines: set[int]):
         if prev == "->" and not qualifiers:
             # `x->name` is member access; `) -> Type {` and `{ e } -> Concept` are types
             before = toks[code[pos - 2]].text if pos >= 2 else ""
-            member = before != "}" and nxt not in ("{", "requires", "noexcept", ";", "=")
+            member = before != "}" and nxt not in ("{", "requires", "noexcept", ";", "=") \
+                and t.text not in types            # `f(...) -> Rule<D>` names a type
         ns = "::".join(f.name for f in frames if f.kind == "ns" and f.name)
         classes = [f.name for f in frames if f.kind in ("class", "method")]
         usings = list(file_usings) + [u for f in frames for u in f.usings]
@@ -331,6 +359,7 @@ def walk(toks, wanted: set[str], pp_lines: set[int]):
         site.called = nxt == "(" and not declarator(toks, code, pos)
         site.template_qualified = template_qualified
         site.using_declared = t.text in using_leaves
+        site.enums = list(file_enums) + [e for f in frames for e in f.enums]
         yield site
 
 
@@ -433,13 +462,30 @@ def resolve(rows: list[Row], site: Site, homes=None):
     return None
 
 
-def resolve_member(rows: list[Row], site: Site, external: set[str], declared_elsewhere):
-    """Pick a member row, or None when the class at the site is unknown."""
+def resolve_member(rows: list[Row], site: Site, external: set[str], declared_elsewhere,
+                   owners=None):
+    """Pick a member row, or None when the class at the site is unknown.
+
+    An unqualified name inside a class body is looked up in that class, then in the
+    enclosing classes (a nested struct sees its outer class's aliases), unless a class on
+    the way declares the name itself. Enumerators also come into scope with `using enum`.
+    A name qualified by another class or namespace (`M::StorageIndex`) is not the member.
+    """
     by_class = {r.scope.split(":", 1)[1].split("::")[-1]: r for r in rows}
     if site.qualifiers and site.qualifiers[-1] in by_class:
         return by_class[site.qualifiers[-1]]
-    if not site.member_access and site.classes and site.classes[-1] in by_class:
-        return by_class[site.classes[-1]]
+    if site.qualifiers and not site.member_access:
+        return None
+    if not site.member_access:
+        for e in reversed(site.enums):
+            if e in by_class:
+                return by_class[e]
+        name = rows[0].old
+        for c in reversed(site.classes):
+            if c in by_class:
+                return by_class[c]
+            if owners is not None and c in owners.get(name, ()):
+                return None                    # the inner class declares its own `name`
     if site.member_access and len(rows) == 1 and rows[0].old not in external \
             and not declared_elsewhere(rows[0]):
         return rows[0]
@@ -825,7 +871,8 @@ def rename_text(text: str, rel: str, rows: list[Row], forced=None, owners=None,
     toks = tokenize(text)
     edits = rewrite_namespace_names(text, toks, moves) if moves else []
     local = local_scopes(text)
-    for site in walk(toks, wanted, preprocessor_lines(text)):
+    types = frozenset(r.old for r in rows if r.kind in ("type", "alias", "enum", "concept"))
+    for site in walk(toks, wanted, preprocessor_lines(text), types):
         t = toks[site.index]
         rs = by_old[t.text]
         key = (rel, t.line, t.text)
@@ -845,7 +892,8 @@ def rename_text(text: str, rel: str, rows: list[Row], forced=None, owners=None,
             covered = {r.scope.split(":", 1)[1].split("::")[-1] for r in mem_rows}
             row = resolve_member(
                 mem_rows, site, EXTERNAL_MEMBERS,
-                lambda r: owners is None or bool(owners.get(r.old, set()) - covered))
+                lambda r: owners is None or bool(owners.get(r.old, set()) - covered),
+                owners)
             if row:
                 edits.append((t.start, t.start + len(t.text), row.new))
                 per_row[row.id] += 1

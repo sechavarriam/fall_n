@@ -153,6 +153,26 @@ def test_class_names():
           "split_call")
 
 
+def test_renamed_owner():
+    """GCC names a class the batch renamed; its member rows still use the old name."""
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp)
+        write_tree(root, {"tools/naming/renames.csv": (
+            "id,batch,kind,old,new,scope,docs,note,approved\n"
+            "1,R,type,ConicalProductIntegrator,fall_n::gauss::ConicalProduct,fall_n::gauss,"
+            "code,,yes\n"
+            "2,R,member,num_integration_points,num_points,class:ConicalProductIntegrator,"
+            "code,,yes\n"
+            "3,R,function,push_forward,fall_n::math::cauchy_stress,continuum::ops,code,,yes\n")})
+        idx = loop.RowIndex(apply.load_rows(root / "tools/naming/renames.csv", "R"))
+        r = idx.owner_row("num_integration_points", "fall_n::gauss::ConicalProduct<3, 2>")
+        check(r is not None and r.new_leaf == "num_points", f"renamed owner: {r}")
+        check(idx.owner_row("num_integration_points", "fall_n::gauss::Other") is None,
+              "another class")
+        check(idx.owners("push_forward") == ["continuum::ops"],
+              f"namespace scope spelled whole: {idx.owners('push_forward')}")
+
+
 def test_parse_context_and_chain():
     ds = loop.parse_gcc(GCC_T)
     check(len(ds) == 8, f"8 errors, got {len(ds)}")
@@ -449,7 +469,8 @@ def test_end_to_end_conflict():
         check("forced in pass 1 for class Alpha" in log, f"the log names the forcing\n{log}")
 
 
-TESTS = [test_messages, test_class_names, test_parse_context_and_chain, test_locate,
+TESTS = [test_messages, test_class_names, test_renamed_owner, test_parse_context_and_chain,
+         test_locate,
          test_position_map, test_split_windows, test_classifier, test_end_to_end,
          test_end_to_end_conflict]
 
