@@ -4369,3 +4369,7 @@ rc:198,B7,function,make_prismatic_point_embedding,fall_n::rc::embed_point,fall_n
 rc:199,B7w,function,make_reinforced_prismatic_domain,fall_n::rc::make_reinforced_prismatic_domain,fall_n,code,box with embedded bars,yes
 rc:199,B7,function,make_reinforced_prismatic_domain,fall_n::rc::make_reinforced_box,fall_n::rc,code,returns rc::ReinforcedBox; parallel to mesh::make_box (author 2026-12-14),yes
 geom-mesh:456b,B3,enum,MSH_ElementType,fall_n::mesh::msh::CellType,fall_n::mesh::msh,code,MSH element-type codes; the library calls mesh entities cells (author 2026-12-14),yes
+cov:B3w:56,B3w,type,LagrangeInterpolator_1D,fall_n::math::LagrangeInterpolator_1D,interpolation,code,[coverage] kept by the author (research tool); next to math::LagrangeBasis1D,yes
+b3:56,B3,type,LagrangeInterpolator_1D,fall_n::math::LagrangeInterpolator1D,fall_n::math,code,kept by the author; name by analogy with math::LagrangeBasis1D (proposed; for the author's review),yes
+cov:B3w:58,B3w,type,LagrangeInterpolator_ND,fall_n::geom::LagrangeInterpolator_ND,interpolation,code,[coverage] kept by the author (research tool); next to geom::LagrangeBasis,yes
+b3:58,B3,type,LagrangeInterpolator_ND,fall_n::geom::LagrangeInterpolator,fall_n::geom,code,kept by the author; name by analogy with geom::LagrangeBasis (proposed; for the author's review),yes
