@@ -20,8 +20,11 @@ GCC's):  cmake --preset tooling
   py -3.12 tools/naming/census.py compare before.tsv after.tsv [--git BASE HEAD]
 
 Rows of the census: file, line, ordinal of the `if constexpr` on that line, value, number of
-instantiations. `compare` carries the lines of BASE to HEAD through `git diff -M -U0`, so
-commits that rename tokens in place, add namespace lines or move files compare row by row.
+instantiations. `compare` carries the lines of BASE to HEAD one first-parent commit at a
+time through `git diff -M -U0`, so commits that rename tokens in place, add namespace lines
+or move files compare row by row. A line the diff cannot carry (its file was joined into
+another, or its hunk changed the line count) is looked up by content: a window of at least
+three lines around it must appear exactly once among the files the commit wrote.
 """
 import argparse
 import collections
@@ -329,10 +332,97 @@ def line_map(root, base, head):
     return carry
 
 
+class Tree:
+    """File texts and names of one commit, read lazily."""
+
+    def __init__(self, root, commit):
+        self.root, self.commit, self.texts = root, commit, {}
+        out = subprocess.run(["git", "-C", root, "ls-tree", "-r", "--name-only", commit],
+                             capture_output=True, text=True, encoding="utf-8").stdout
+        self.names = set(out.splitlines())
+
+    def lines(self, path):
+        if path not in self.texts:
+            out = subprocess.run(["git", "-C", self.root, "show", f"{self.commit}:{path}"],
+                                 capture_output=True, text=True, encoding="utf-8",
+                                 errors="replace")
+            self.texts[path] = ([x.rstrip() for x in out.stdout.splitlines()]
+                                if out.returncode == 0 else None)
+        return self.texts[path]
+
+
+# Windows tried in order, as (lines before, lines after) the site line. A joined header loses
+# its guard or `#pragma once`, so shorter and one-sided windows follow the centered one.
+WINDOWS = ((2, 2), (1, 1), (0, 2), (2, 0))
+
+
+def window(lines, ln, before, after):
+    b = min(before, ln - 1)
+    return tuple(lines[ln - 1 - b:ln + after]), b
+
+
+def step_map(root, base, head, old, new):
+    """Carries (file, line) across one commit, with the content fallback."""
+    carry = line_map(root, base, head)
+    out = subprocess.run(["git", "-C", root, "diff", "-M", "--name-only", "--diff-filter=AMR",
+                          base, head], capture_output=True, text=True,
+                         encoding="utf-8").stdout
+    written = out.splitlines()
+
+    def find(f, ln, g):
+        src = old.lines(f)
+        if src is None or not 1 <= ln <= len(src):
+            return None
+        cands = ([g] if g in new.names else []) + [w for w in written if w != g]
+        for b, k in WINDOWS:
+            win, before = window(src, ln, b, k)
+            if len(win) < 3:
+                continue
+            hits = []
+            for c in cands:
+                text = new.lines(c)
+                if text is None:
+                    continue
+                for i in range(len(text) - len(win) + 1):
+                    if tuple(text[i:i + len(win)]) == win:
+                        hits.append((c, i + 1 + before))
+                if hits and c == g:
+                    break
+            if len(hits) == 1:
+                return hits[0]
+        return None
+
+    def carry2(f, ln):
+        g, m = carry(f, ln)
+        if m is not None and g in new.names:
+            return g, m
+        hit = find(f, ln, g)
+        return hit if hit else (g, None)
+    return carry2
+
+
+def chain_map(root, base, head):
+    """Composes `step_map` over the first-parent commits from BASE to HEAD."""
+    out = subprocess.run(["git", "-C", root, "rev-list", "--reverse", "--first-parent",
+                          f"{base}..{head}"], capture_output=True, text=True,
+                         encoding="utf-8").stdout
+    commits = [base] + out.split()
+    trees = [Tree(root, c) for c in commits]
+    steps = [step_map(root, a.commit, b.commit, a, b) for a, b in zip(trees, trees[1:])]
+
+    def carry(f, ln):
+        for step in steps:
+            f, ln = step(f, ln)
+            if ln is None:
+                return f, None
+        return f, ln
+    return carry
+
+
 def cmd_compare(a):
     before, after = load(a.before), load(a.after)
     if a.git:
-        carry = line_map(a.root, *a.git)
+        carry = chain_map(a.root, *a.git)
         moved, lost = collections.Counter(), 0
         for (f, ln, o, v), n in before.items():
             g, m = carry(f, ln)
