@@ -1,4 +1,4 @@
-name: multiscale-stability
+name: ci
 
 on:
   workflow_dispatch:
@@ -7,8 +7,113 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Include layers (strict)
+        run: python tools/naming/check_layers.py --strict
+
+      - name: Renaming tool self-tests
+        run: |
+          python tools/naming/test_apply.py
+          python tools/naming/test_wrap.py
+          python tools/naming/test_loop.py
+          python tools/naming/test_move.py
+          python tools/naming/test_coverage.py
+
+      - name: Naming rules (report)
+        run: python tools/naming/check.py
+
+      - name: Comment rules (report)
+        run: python tools/lint/comments.py
+
+      - name: No tracked hidden directory other than .github
+        run: |
+          hidden="$(git ls-files | grep -E '(^|/)\.[^/]+/' | grep -v '^\.github/' || true)"
+          if [ -n "$hidden" ]; then
+            echo "$hidden"
+            exit 1
+          fi
+
+  linux-gcc14:
+    name: Linux, GCC 14
+    runs-on: ubuntu-24.04
+    env:
+      PETSC_DIR: /usr/lib/petsc
+      OMP_NUM_THREADS: "1"
+      OMPI_MCA_rmaps_base_oversubscribe: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install the toolchain and the dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc-14 g++-14 cmake ninja-build pkg-config \
+            libopenmpi-dev openmpi-bin libeigen3-dev libvtk9-dev petsc-dev
+
+      # Release with NDEBUG (FALL_N_ASSERTS=OFF): a test that only checks through
+      # assert() passes by construction here and fails on the Windows lane.
+      - name: Configure (preset ci-linux)
+        run: cmake --preset ci-linux
+
+      - name: Build the unit and integration tests
+        run: >-
+          cmake --build --preset ci-linux --parallel 4
+          --target fall_n_unit_tests fall_n_integration_tests
+
+      - name: Run the unit and integration tests
+        run: ctest --preset ci-linux
+
+      - name: Build and run the examples
+        run: |
+          examples="$(cmake --build build-ci --target help \
+            | sed -n 's/^\(fall_n_example_[A-Za-z0-9_]*\):.*/\1/p')"
+          if [ -z "$examples" ]; then
+            echo "No examples yet."
+            exit 0
+          fi
+          cmake --build build-ci --parallel 4 --target $examples
+          ctest --test-dir build-ci -L example --output-on-failure
+
+      # VERIFY_INTERFACE_HEADER_SETS compiles every header of fall_n::fall_n on its own,
+      # without the precompiled header. The header set exists once include/fall_n/ does.
+      - name: Compile every published header on its own
+        run: |
+          if cmake --build build-ci --target help | grep -q '^all_verify_interface_header_sets'; then
+            cmake --build build-ci --parallel 4 --target all_verify_interface_header_sets
+          else
+            echo "No published headers yet."
+          fi
+
+      - name: Upload the CTest log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ctest-linux-gcc14
+          path: build-ci/Testing/Temporary/LastTest.log
+          if-no-files-found: ignore
+
   windows-msys2:
+    name: Windows, MSYS2 UCRT64
     runs-on: windows-latest
     defaults:
       run:
@@ -90,27 +195,25 @@ jobs:
           "MSMPI_RUNTIME_DLL=$installedDll" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           Write-Host "MS-MPI runtime: $installedDll"
 
-      # The `release` configure preset (CMakePresets.json) selects Ninja,
-      # CMAKE_BUILD_TYPE=Release and the build-release/ binary directory.
-      # FALL_N_ASSERTS_IN_RELEASE strips -DNDEBUG so that assert() stays live
-      # in the unit lane; without it the sources that only use assert() would
-      # pass by construction.
-      - name: Configure with the release preset (Ninja, Release, assertions live)
-        run: cmake --preset release -DFALL_N_ASSERTS_IN_RELEASE=ON
+      # The dev preset: Ninja, Release with assert() live (FALL_N_ASSERTS), precompiled
+      # headers and warnings as errors, in build-dev/.
+      - name: Configure (preset dev)
+        run: cmake --preset dev
 
-      # fall_n_unit_tests is the aggregate target declared by
-      # fall_n_add_test for every test registered with LABEL unit, so the
-      # build covers exactly the executables that `ctest -L unit` runs.
-      - name: Build unit test targets
-        run: cmake --build build-release --target fall_n_unit_tests --parallel "$(nproc)"
+      # fall_n_<label>_tests are the aggregate targets of fall_n_add_test, so the build
+      # covers exactly the executables that `ctest -L <label>` runs.
+      - name: Build the unit and integration tests
+        run: >-
+          cmake --build --preset dev --parallel "$(nproc)"
+          --target fall_n_unit_tests fall_n_integration_tests
 
       - name: Preflight DLL check
         run: |
           echo "--- ldd check for VTK/PETSc transitive dependencies ---"
           for exe in \
-            build-release/fall_n_tests.exe \
-            build-release/fall_n_micro_solve_executor_test.exe \
-            build-release/fall_n_beam_test.exe; do
+            build-dev/fall_n_tests.exe \
+            build-dev/fall_n_micro_solve_executor_test.exe \
+            build-dev/fall_n_beam_test.exe; do
             echo "=== $exe ==="
             ldd "$exe" | tee ldd.out
             missing="$(grep -i 'not found' ldd.out \
@@ -123,28 +226,28 @@ jobs:
           done
           echo "--- All DLL dependencies satisfied ---"
 
-      # The unit label is the CTest record this workflow produces. The
-      # MSYS2 shell already carries /ucrt64/bin on PATH; the MS-MPI runtime
-      # directory found above is appended so msmpi.dll resolves.
-      - name: Run unit tests (ctest -L unit)
+      # The six long sweeps (study, closure_matrix) and the MPI scalability test stay out,
+      # as in the integration set of the golden comparison. The MS-MPI runtime directory
+      # found above is appended to PATH so that msmpi.dll resolves.
+      - name: Run the unit and integration tests
         run: |
           if [ -n "${MSMPI_RUNTIME_DIR:-}" ]; then
             export PATH="$PATH:$(cygpath -u "$MSMPI_RUNTIME_DIR")"
           fi
-          ctest --test-dir build-release -L unit --output-on-failure \
-            --parallel "$(nproc)" --timeout 600
+          ctest --test-dir build-dev -L "unit|integration" -E "study|closure_matrix|mpi" \
+            --output-on-failure --parallel "$(nproc)" --timeout 600
 
-      - name: Upload CTest log
+      - name: Upload the CTest log
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ctest-unit-log
-          path: build-release/Testing/Temporary/LastTest.log
+          name: ctest-windows-msys2
+          path: build-dev/Testing/Temporary/LastTest.log
           if-no-files-found: ignore
 
-      - name: Build heavy multiscale examples
+      - name: Build the heavy campaign drivers
         run: |
-          cmake --build build-release --parallel "$(nproc)" --target \
+          cmake --build build-dev --parallel "$(nproc)" --target \
             fall_n_lshaped_multiscale \
             fall_n_lshaped_multiscale_16 \
             fall_n_table_multiscale \

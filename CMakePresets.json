@@ -1,117 +1,192 @@
 {
     "version": 6,
-    "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
-
+    "cmakeMinimumRequired": {
+        "major": 3,
+        "minor": 25,
+        "patch": 0
+    },
     "configurePresets": [
         {
-            "name": "debug",
-            "displayName": "Debug (default)",
-            "description": "Debug build with -Werror, Ninja generator",
+            "name": "base",
+            "hidden": true,
             "generator": "Ninja",
-            "binaryDir": "${sourceDir}/build",
             "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "Debug",
                 "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
             }
         },
         {
-            "name": "win-debug",
-            "displayName": "Debug Windows (MSYS2 UCRT64)",
-            "description": "Debug build for MSYS2 UCRT64 environment on Windows",
-            "generator": "Ninja",
-            "binaryDir": "${sourceDir}/build",
+            "name": "dev",
+            "inherits": "base",
+            "displayName": "Development",
+            "description": "Release with assert() live, precompiled headers and warnings as errors",
+            "binaryDir": "${sourceDir}/build-dev",
             "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "Debug",
-                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
-            },
-            "condition": {
-                "type": "equals",
-                "lhs": "${hostSystemName}",
-                "rhs": "Windows"
+                "CMAKE_BUILD_TYPE": "Release",
+                "FALL_N_ASSERTS": "ON",
+                "FALL_N_WERROR": "ON",
+                "CMAKE_DISABLE_PRECOMPILE_HEADERS": "OFF"
             }
         },
         {
             "name": "release",
-            "displayName": "Release (optimised)",
-            "description": "Release build with full optimisations",
-            "generator": "Ninja",
+            "inherits": "base",
+            "displayName": "Release",
+            "description": "Optimised build; warnings are not errors",
             "binaryDir": "${sourceDir}/build-release",
             "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "Release",
-                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+                "CMAKE_BUILD_TYPE": "Release"
             }
         },
         {
-            "name": "tooling",
-            "displayName": "Tooling (no precompiled header)",
-            "description": "Compile database without the GCC precompiled header, for clang-based tools",
-            "inherits": "release",
-            "binaryDir": "${sourceDir}/build-tooling",
+            "name": "debug",
+            "inherits": "base",
+            "displayName": "Debug",
+            "description": "Debug build with warnings as errors",
+            "binaryDir": "${sourceDir}/build",
             "cacheVariables": {
-                "CMAKE_DISABLE_PRECOMPILE_HEADERS": "ON"
+                "CMAKE_BUILD_TYPE": "Debug",
+                "FALL_N_WERROR": "ON"
             }
         },
         {
             "name": "relwithdebinfo",
-            "displayName": "RelWithDebInfo (profiling)",
-            "description": "Optimised build with debug info for profiling",
-            "generator": "Ninja",
+            "inherits": "base",
+            "displayName": "RelWithDebInfo",
+            "description": "Optimised build with debug information, for profiling",
             "binaryDir": "${sourceDir}/build-rwdi",
             "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "RelWithDebInfo",
-                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+                "CMAKE_BUILD_TYPE": "RelWithDebInfo"
+            }
+        },
+        {
+            "name": "tooling",
+            "inherits": "release",
+            "displayName": "Tooling (no precompiled header)",
+            "description": "Compile database without the GCC precompiled header, for clang-based tools",
+            "binaryDir": "${sourceDir}/build-tooling",
+            "cacheVariables": {
+                "CMAKE_DISABLE_PRECOMPILE_HEADERS": "ON",
+                "FALL_N_WERROR": "ON"
+            }
+        },
+        {
+            "name": "ci-linux",
+            "inherits": "base",
+            "displayName": "CI, Linux GCC 14",
+            "description": "Release with NDEBUG, so that no test depends on assert(); every published header compiled on its own",
+            "binaryDir": "${sourceDir}/build-ci",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "CMAKE_C_COMPILER": "gcc-14",
+                "CMAKE_CXX_COMPILER": "g++-14",
+                "FALL_N_ASSERTS": "OFF",
+                "FALL_N_WERROR": "OFF",
+                "CMAKE_VERIFY_INTERFACE_HEADER_SETS": "ON"
+            },
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
             }
         }
     ],
-
     "buildPresets": [
         {
-            "name": "debug",
-            "configurePreset": "debug",
+            "name": "dev",
+            "configurePreset": "dev",
             "jobs": 0
         },
         {
             "name": "release",
             "configurePreset": "release",
             "jobs": 0
+        },
+        {
+            "name": "debug",
+            "configurePreset": "debug",
+            "jobs": 0
+        },
+        {
+            "name": "tooling",
+            "configurePreset": "tooling",
+            "jobs": 0
+        },
+        {
+            "name": "ci-linux",
+            "configurePreset": "ci-linux"
         }
     ],
-
     "testPresets": [
         {
             "name": "unit",
-            "displayName": "Unit tests only (~14 s)",
-            "description": "Fast feedback: 122 tests labelled unit (~14 s wall time measured 2026-09-29, Release build, 12 parallel jobs)",
+            "displayName": "Unit tests",
+            "description": "Fast feedback: the tests labelled unit",
             "configurePreset": "debug",
-            "filter": { "include": { "label": "unit" } },
+            "filter": {
+                "include": {
+                    "label": "unit"
+                }
+            },
             "execution": {
                 "jobs": 0,
                 "stopOnFailure": false
             },
-            "output": { "outputOnFailure": true }
+            "output": {
+                "outputOnFailure": true
+            }
         },
         {
             "name": "fast",
-            "displayName": "Unit + integration (~10 s)",
-            "description": "Pre-push gate: unit + solver-level tests",
+            "displayName": "Unit and integration tests",
+            "description": "Pre-push gate: unit and solver-level tests",
             "configurePreset": "debug",
-            "filter": { "include": { "label": "unit|integration" } },
+            "filter": {
+                "include": {
+                    "label": "unit|integration"
+                }
+            },
             "execution": {
                 "jobs": 0,
                 "stopOnFailure": false
             },
-            "output": { "outputOnFailure": true }
+            "output": {
+                "outputOnFailure": true
+            }
         },
         {
             "name": "all",
-            "displayName": "Full suite (~3 min)",
-            "description": "All 149 tests including long-running analyses",
+            "displayName": "Full suite",
+            "description": "Every test, the long analyses included",
             "configurePreset": "debug",
             "execution": {
                 "jobs": 0,
                 "stopOnFailure": false
             },
-            "output": { "outputOnFailure": true }
+            "output": {
+                "outputOnFailure": true
+            }
+        },
+        {
+            "name": "ci-linux",
+            "displayName": "CI, Linux GCC 14",
+            "description": "Unit and integration tests without the six long sweeps and the MPI scalability test",
+            "configurePreset": "ci-linux",
+            "filter": {
+                "include": {
+                    "label": "unit|integration"
+                },
+                "exclude": {
+                    "name": "study|closure_matrix|mpi"
+                }
+            },
+            "execution": {
+                "jobs": 4,
+                "timeout": 600,
+                "stopOnFailure": false
+            },
+            "output": {
+                "outputOnFailure": true
+            }
         }
     ]
 }
