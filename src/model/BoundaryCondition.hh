@@ -38,7 +38,6 @@
 //  ─── Initial conditions ─────────────────────────────────────────────────
 //
 //  NodalInitialCondition<dim> — per-node initial displacement/velocity
-//  ElementInitialStress<dim>  — per-element initial stress (prestress)
 //
 //  ─── BoundaryConditionSet<dim> ──────────────────────────────────────────
 //
@@ -288,29 +287,6 @@ struct NodalInitialCondition {
 
 
 // =============================================================================
-//  ElementInitialStress<dim> — Per-element initial stress
-// =============================================================================
-//
-//  Provides initial stress tensors for all Gauss points of an element.
-//  These represent pre-existing stresses (geostatic, prestress, residual)
-//  that exist before any displacement occurs:
-//
-//    f_int(u) = ∫ Bᵀ·(σ(ε(u)) + σ₀) dV
-//
-//  where σ₀ is the initial stress at each Gauss point.
-
-template <std::size_t dim>
-struct ElementInitialStress {
-    std::size_t element_index;    // 0-based in model's element container
-
-    static constexpr std::size_t nvoigt = dim * (dim + 1) / 2;
-
-    /// Stress per Gauss point (Voigt notation)
-    std::vector<std::array<double, nvoigt>> gauss_point_stresses;
-};
-
-
-// =============================================================================
 //  BoundaryConditionSet<dim> — Aggregate BC container with evaluators
 // =============================================================================
 //
@@ -335,7 +311,6 @@ class BoundaryConditionSet {
     std::vector<PrescribedBC>               prescribed_;
     std::vector<GroundMotionBC>             ground_motions_;
     std::vector<NodalInitialCondition<dim>> initial_conditions_;
-    std::vector<ElementInitialStress<dim>>  initial_stresses_;
 
     public:
 
@@ -352,7 +327,6 @@ class BoundaryConditionSet {
     }
 
     void add_initial_condition(NodalInitialCondition<dim> ic) { initial_conditions_.push_back(std::move(ic)); }
-    void add_initial_stress(ElementInitialStress<dim> is)     { initial_stresses_.push_back(std::move(is)); }
 
 
     // ── Accessors ────────────────────────────────────────────────────
@@ -361,11 +335,9 @@ class BoundaryConditionSet {
     const auto& prescribed()         const noexcept { return prescribed_; }
     const auto& ground_motions()     const noexcept { return ground_motions_; }
     const auto& initial_conditions() const noexcept { return initial_conditions_; }
-    const auto& initial_stresses()   const noexcept { return initial_stresses_; }
 
     bool has_ground_motion() const noexcept { return !ground_motions_.empty(); }
     bool has_prescribed()    const noexcept { return !prescribed_.empty(); }
-    bool has_initial_stress() const noexcept { return !initial_stresses_.empty(); }
 
     bool empty() const noexcept {
         return forces_.empty() && prescribed_.empty() &&
