@@ -2,3 +2,7 @@
 # tools/naming/port.py applies the same renames to changes ported from the archive.
 B1w
 B1
+B2p
+B2w
+B2
+B2b
