@@ -100,6 +100,28 @@ namespace fall_n {
 inline int newton_profile() { return 1; }
 }
 """,
+    # a header of another module: an overload with a row's name is another entity
+    "src/materials/Other.hh": """#pragma once
+namespace fall_n {
+inline int tick(double) { return 0; }
+}
+""",
+    # destinations.csv gives each header its namespace; only the batch's headers wrap
+    "tools/naming/destinations.csv": """current_file,new_file,namespace,status
+petsc/Owned.hh,petsc/Owned.hh,petsc,public
+petsc/check.hh,petsc/check.hh,petsc,public
+utils/Bench.hh,util/Bench.hh,util,public
+algorithms/Box.hh,optim/Box.hh,optim,public
+global.hh,util/global.hh,util,public
+guarded.hh,util/guarded.hh,util,public
+continuum/Strain.hh,math/Strain.hh,math,public
+continuum/Kin.hh,kin/Kin.hh,kin,public
+continuum/Mixed.hh,kin/Mixed.hh,kin,public
+geometry/Cell.hh,geom/Cell.hh,geom,public
+bom.hh,fe2/bom.hh,fe2,public
+analysis/Profiles.hh,solve/Profiles.hh,solve,public
+materials/Other.hh,mat/Other.hh,mat,public
+""",
     "tools/naming/renames.csv": """id,batch,kind,old,new,scope,docs,note,approved
 1,W,type,OwnedHandle,fall_n::petsc::OwnedHandle,petsc,code,,yes
 2,W,alias,OwnedVec,fall_n::petsc::OwnedVec,petsc,code,,yes
@@ -255,6 +277,10 @@ def main():
             if got != want:
                 print(f"{rel}: expected\n{want}\ngot\n{got}")
                 failures += 1
+        if (root / "src/materials/Other.hh").read_text(encoding="utf-8") != \
+                FILES["src/materials/Other.hh"]:
+            print("batch W: a header of another namespace must stay unchanged")
+            failures += 1
         before = (root / "src/guarded.hh").read_text(encoding="utf-8")
         p = run(root, "P")
         if p.returncode == 0 or "preprocessor conditional" not in p.stdout:

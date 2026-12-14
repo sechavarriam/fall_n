@@ -20,15 +20,24 @@ that the block does not contain, when one statement would move to two namespaces
 new namespace does not nest in the enclosing one, or when, after the edit, a declaration
 of a row is not in the row's new namespace.
 
+The headers of the batch move declarations: the files of src/ whose row in
+tools/naming/destinations.csv names one of the batch's namespaces (by default the
+namespaces under fall_n:: that the rows move to; --namespaces overrides). Another file
+moves them only when every name it would move is declared in that file alone (a header
+that several namespaces share, such as PenaltyCoupling.hh). Otherwise a declaration with
+a row's name there is another entity, for instance an overload of a customization point
+such as labels(E) next to an enum of another module.
+
 Usage
   py -3.12 tools/naming/wrap.py --table tools/naming/renames.csv --batch B1w [--write]
-         [--paths src tests ...]
+         [--paths src tests ...] [--namespaces util petsc ...]
 Without --write the tool reports what it would change and writes nothing.
 """
 from __future__ import annotations
 
 import argparse
 import collections
+import csv
 import dataclasses
 import pathlib
 import re
@@ -722,12 +731,26 @@ def wrap_text(text, rel, rows, notes=None):
     return new_text, moved, []
 
 
+def batch_headers(root: pathlib.Path, spaces: set[str]) -> set[str]:
+    """Files of src/ that tools/naming/destinations.csv assigns to one of `spaces`."""
+    table = root / "tools" / "naming" / "destinations.csv"
+    out = set()
+    if table.exists():
+        with open(table, encoding="utf-8") as fh:
+            for r in csv.DictReader(fh):
+                if r["namespace"] in spaces:
+                    out.add("src/" + r["current_file"])
+    return out
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parents[2]))
     ap.add_argument("--table", default="tools/naming/renames.csv")
     ap.add_argument("--batch", required=True)
     ap.add_argument("--paths", nargs="*")
+    ap.add_argument("--namespaces", nargs="*",
+                    help="namespaces whose headers the batch wraps (default: from the rows)")
     ap.add_argument("--write", action="store_true")
     args = ap.parse_args(argv)
     root = pathlib.Path(args.root)
@@ -740,13 +763,30 @@ def main(argv=None) -> int:
     if unapproved and args.write:
         print(f"refusing to write: {len(unapproved)} rows not approved ({unapproved[:5]} ...)")
         return 2
+    spaces = set(args.namespaces or
+                 {r.new_ns.split("::")[1] for r in rows if r.new_ns.startswith("fall_n::")})
+    batch_files = batch_headers(root, spaces)
     changed, errors, notes, moved = {}, [], [], collections.Counter()
+    results, declared_in = [], collections.Counter()
     for f in source_files(root, args.paths):
         rel = f.relative_to(root).as_posix()
         with open(f, encoding="utf-8", errors="replace", newline="") as fh:
             text = fh.read()
-        new_text, names, errs = wrap_text(text, rel, rows, notes)
+        file_notes = []
+        new_text, names, errs = wrap_text(text, rel, rows, file_notes)
+        results.append((f, rel, text, new_text, list(names), errs, file_notes))
+        declared_in.update(set(names))
+    for f, rel, text, new_text, names, errs, file_notes in results:
+        if rel not in batch_files and (errs or new_text != text):
+            shared = sorted({n for n in names if declared_in[n] > 1})
+            if shared or errs:
+                if new_text != text or errs:
+                    notes.append(f"{rel}: not a header of the batch; left alone "
+                                 f"({', '.join(shared) or 'wrap errors'} also declared elsewhere)"
+                                 if shared else f"{rel}: not a header of the batch; left alone")
+                continue
         errors += errs
+        notes += file_notes
         if new_text != text:
             changed[f] = new_text
             moved.update(names)
