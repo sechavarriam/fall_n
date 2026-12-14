@@ -150,7 +150,7 @@ def code_tokens(toks):
 
 class Site:
     __slots__ = ("index", "ns", "classes", "usings", "qual_start", "qualifiers", "leading",
-                 "member_access", "declares", "aliases")
+                 "member_access", "declares", "aliases", "called", "using_declared")
 
     def __init__(self, index, ns, classes, usings, qual_start, qualifiers, leading, member,
                  declares):
@@ -158,6 +158,8 @@ class Site:
         self.qual_start, self.qualifiers, self.leading = qual_start, qualifiers, leading
         self.member_access, self.declares = member, declares
         self.aliases = {}
+        self.called = False          # the next code token is "(" (a call, perhaps found by ADL)
+        self.using_declared = False  # a using-declaration earlier in the file names this leaf
 
 
 def preprocessor_lines(text: str) -> set[int]:
@@ -178,6 +180,7 @@ def walk(toks, wanted: set[str], pp_lines: set[int]):
     frames: list[Frame] = []
     file_usings: list[str] = []
     file_aliases: dict[str, str] = {}
+    using_leaves: set[str] = set()
     pending: Frame | None = None
     stmt_start = 0
     for pos, i in enumerate(code):
@@ -220,6 +223,16 @@ def walk(toks, wanted: set[str], pp_lines: set[int]):
                     frames[-1].usings.append(target)
                 else:
                     file_usings.append(target)
+            elif t.text == "using" and nxt not in ("namespace", "enum"):
+                k, names, qualified = pos + 1, [], False
+                while k < len(code) and toks[code[k]].text not in (";", "=", "{", "("):
+                    if toks[code[k]].text == "::":
+                        qualified = True
+                    elif toks[code[k]].kind == "id" and toks[code[k]].text != "typename":
+                        names.append(toks[code[k]].text)
+                    k += 1
+                if qualified and names and k < len(code) and toks[code[k]].text == ";":
+                    using_leaves.add(names[-1])
             elif t.text == "{":
                 frame = pending
                 if frame is None:
@@ -270,6 +283,8 @@ def walk(toks, wanted: set[str], pp_lines: set[int]):
             or (prev in ("class", "struct") and pos >= 2 and toks[code[pos - 2]].text == "enum"))
         site = Site(i, ns, classes, usings, code[k], qualifiers, leading, member, declares)
         site.aliases = aliases
+        site.called = nxt == "("
+        site.using_declared = t.text in using_leaves
         yield site
 
 
@@ -357,7 +372,12 @@ def resolve(rows: list[Row], site: Site, homes=None):
         cands = [r for r in rows if r.scope == u]
         if len(cands) == 1:
             return cands[0]
-    return rows[0] if len(rows) == 1 else None
+    # Outside the row's namespaces and without a using-directive, an unqualified name reaches
+    # the entity only through a using-declaration or, for a call, argument-dependent lookup.
+    # Anything else (a local variable, a member of another class) is a different entity.
+    if len(rows) == 1 and (site.called or site.using_declared):
+        return rows[0]
+    return None
 
 
 def resolve_member(rows: list[Row], site: Site, external: set[str], declared_elsewhere):
@@ -705,14 +725,20 @@ DEFAULT_PATHS = ["src", "include", "tests", "examples", "bench", "perf", "tools"
 SOURCE_SUFFIXES = (".hh", ".h", ".hpp", ".cpp", ".cc")
 
 
+# Third-party files kept in the tree as they were released; no tool rewrites them.
+VENDORED = frozenset({"tests/support/doctest.h"})
+
+
 def source_files(root: pathlib.Path, paths=None) -> list[pathlib.Path]:
-    """The files a batch walks: top-level sources of the root and everything under paths."""
+    """The files a batch walks: top-level sources of the root and everything under paths,
+    without the vendored third-party files."""
     files = sorted(root.glob("*.cpp")) + sorted(root.glob("*.hh"))
     for p in paths or DEFAULT_PATHS:
         q = root / p
         if q.is_dir():
             files += sorted(q.rglob("*"))
-    return [f for f in files if f.suffix in SOURCE_SUFFIXES]
+    return [f for f in files if f.suffix in SOURCE_SUFFIXES
+            and f.relative_to(root).as_posix() not in VENDORED]
 
 
 def read_positions(path) -> dict:

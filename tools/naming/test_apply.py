@@ -111,6 +111,65 @@ EXPECT = {
 }
 
 
+# Unqualified names outside the row's namespaces: a wrap batch moved petsc::guard and
+# petsc::Error to fall_n::petsc. A local variable named guard is another entity; a call may
+# reach the function by argument-dependent lookup; a using-declaration makes Error visible.
+# The vendored doctest header is never rewritten.
+UNQUALIFIED = {
+    "src/check.hh": """#pragma once
+namespace fall_n::petsc {
+struct Snes {};
+struct Error {};
+inline int guard(int x) { return x; }
+inline int guard(Snes) { return 0; }
+}
+""",
+    "src/use.cpp": """#include "check.hh"
+int f() { const double guard = 1.0; return int(guard) + petsc::guard(2); }
+""",
+    "src/adl.cpp": """#include "check.hh"
+int g() { return guard(fall_n::petsc::Snes{}); }
+""",
+    "src/using.cpp": """#include "check.hh"
+using petsc::Error;
+Error last_error;
+""",
+    "tests/support/doctest.h": """#pragma once
+inline int count() { int guard = 0; return guard; }
+""",
+    "tools/naming/renames.csv": """id,batch,kind,old,new,scope,docs,note,approved
+1,G,function,guard,fall_n::petsc::guard,petsc,code,,yes
+2,G,type,Error,fall_n::petsc::Error,petsc,code,,yes
+""",
+}
+UNQUALIFIED_EXPECT = {
+    "src/use.cpp": ["const double guard = 1.0;", "int(guard)", "fall_n::petsc::guard(2)"],
+    "src/adl.cpp": ["return fall_n::petsc::guard(fall_n::petsc::Snes{});"],
+    "src/using.cpp": ["using fall_n::petsc::Error;", "fall_n::petsc::Error last_error;"],
+    "tests/support/doctest.h": ["int guard = 0; return guard;"],
+}
+
+
+def check_unqualified():
+    failures = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp)
+        for rel, text in UNQUALIFIED.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text, encoding="utf-8", newline="\n")
+        p = run(root, "G")
+        if p.returncode != 0:
+            print(f"batch G failed:\n{p.stdout}{p.stderr}")
+            return 1
+        for rel, needles in UNQUALIFIED_EXPECT.items():
+            text = (root / rel).read_text(encoding="utf-8")
+            for n in needles:
+                if n not in text:
+                    print(f"batch G: {rel} lacks {n!r}\n{text}")
+                    failures += 1
+    return failures
+
+
 def run(root, batch, write=True):
     cmd = [sys.executable, str(HERE / "apply.py"), "--root", str(root), "--batch", batch]
     if write:
@@ -145,6 +204,7 @@ def main():
         if p.returncode == 0 or "already declared" not in p.stdout:
             print("batch X: expected a refusal for an occupied name\n" + p.stdout)
             failures += 1
+    failures += check_unqualified()
     print("ok" if not failures else f"{failures} failures")
     return 1 if failures else 0
 
