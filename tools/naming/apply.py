@@ -220,6 +220,60 @@ def after_template_args(toks, code, pos) -> str:
     return ""
 
 
+def class_head(toks, code, pos):
+    """The name of the class whose definition starts at the `class`, `struct` or `union`
+    token at code position `pos`, or None when the head declares or names a class without
+    defining it. The head may carry `alignas(...)`, an explicit specialization's template
+    arguments, `final` and a base clause whose arguments hold parentheses
+    (`class CellRule : public PointTable<(n*...), Points>`)."""
+    n = len(code)
+    text = lambda k: toks[code[k]].text if k < n else ""
+
+    def skip(k, opening, closing):                  # k at `opening`; returns past its match
+        depth = 0
+        while k < n:
+            tx = text(k)
+            if tx in opening:
+                depth += 1
+            elif tx in closing:
+                depth -= 2 if tx == ">>" else 1
+            elif tx in (";", "{", "}") and depth > 0 and opening == ("<",):
+                return None                         # not a template argument list
+            k += 1
+            if depth <= 0:
+                return k
+        return None
+
+    k = pos + 1
+    if text(k) == "alignas" and text(k + 1) == "(":
+        k = skip(k + 1, ("(",), (")",))
+        if k is None:
+            return None
+    if k >= n or toks[code[k]].kind != "id":
+        return None
+    name, k = text(k), k + 1
+    if text(k) == "<":
+        k = skip(k, ("<",), (">", ">>"))
+        if k is None:
+            return None
+    if text(k) == "final":
+        k += 1
+    if text(k) == ":":                              # base clause
+        depth, k = 0, k + 1
+        while k < n:
+            tx = text(k)
+            if tx in ("<", "("):
+                depth += 1
+            elif tx in (">", ")"):
+                depth -= 1
+            elif tx == ">>":
+                depth -= 2
+            elif tx in ("{", ";") and depth <= 0:
+                break
+            k += 1
+    return name if text(k) == "{" else None
+
+
 def walk(toks, wanted: set[str], pp_lines: set[int], types=frozenset()):
     """Yield a Site for every code identifier whose text is in `wanted`.
 
@@ -278,11 +332,9 @@ def walk(toks, wanted: set[str], pp_lines: set[int], types=frozenset()):
                     (frames[-1].enums if frames else file_enums).append(names[-1])
             elif t.text in ("class", "struct", "union") and prev != "enum" \
                     and pos + 1 < len(code) and toks[code[pos + 1]].kind == "id":
-                k = pos + 1
-                while k < len(code) and toks[code[k]].text not in ("{", ";", "(", ")", "=", ">", ","):
-                    k += 1
-                if k < len(code) and toks[code[k]].text == "{":
-                    pending = Frame("class", toks[code[pos + 1]].text)
+                name = class_head(toks, code, pos)
+                if name:
+                    pending = Frame("class", name)
             elif t.text == "using" and nxt == "namespace":
                 k, names = pos + 2, []
                 while k < len(code) and toks[code[k]].text != ";":
@@ -737,6 +789,110 @@ def local_scopes(text: str) -> dict:
     return out
 
 
+CONTROL = frozenset({"if", "for", "while", "switch", "return", "sizeof", "alignof",
+                     "decltype", "noexcept", "requires", "static_assert", "alignas"})
+
+
+def parameter_scopes(text: str) -> dict:
+    """Map a name -> line ranges where it names a parameter of a function or a lambda: from
+    the opening parenthesis of the parameter list to the closing brace of the body. Inside
+    such a range the parameter hides a member or a namespace entity of the same name
+    (`[this, i](const double& x) { ... x ... }` inside a class with a member `x`)."""
+    toks = [t for t in tokenize(text) if t.kind not in ("ws", "lc", "bc", "str", "chr", "raw")]
+    n = len(toks)
+    out = collections.defaultdict(list)
+    for i, t in enumerate(toks):
+        if t.text != "(" or i == 0:
+            continue
+        prev = toks[i - 1]
+        operator = (i >= 2 and toks[i - 2].text == "operator") or \
+            (prev.text == ")" and i >= 3 and toks[i - 2].text == "(" and
+             toks[i - 3].text == "operator")         # operator+(...) and operator()(...)
+        if not (operator or prev.text in ("]", ">") or
+                (prev.kind == "id" and prev.text not in CONTROL)):
+            continue
+        depth, k = 0, i                               # the matching ')'
+        while k < n:
+            depth += {"(": 1, ")": -1}.get(toks[k].text, 0)
+            if depth == 0:
+                break
+            k += 1
+        if k >= n:
+            continue
+        j = k + 1                                     # specifiers up to the body
+        nest = 0
+        while j < n and toks[j].text not in ("{", ";", ":", "=", ",", "}", ")"):
+            tx = toks[j].text                         # const noexcept(...) -> Type requires
+            if tx in ("(", "<", "["):
+                nest += 1
+                q = j + 1
+                while q < n and nest > 0:
+                    nest += {"(": 1, "<": 1, "[": 1, ")": -1, ">": -1, "]": -1,
+                             ">>": -2}.get(toks[q].text, 0)
+                    q += 1
+                j, nest = q, 0
+                continue
+            j += 1
+        if j < n and toks[j].text == ":" and (j + 1 >= n or toks[j + 1].text != ":"):
+            j += 1                                    # constructor: member initializers
+            while j < n and toks[j].kind == "id" or (j < n and toks[j].text in ("::", "<")):
+                while j < n and (toks[j].kind == "id" or toks[j].text == "::"):
+                    j += 1
+                if j < n and toks[j].text == "<":
+                    depth = 0
+                    while j < n:
+                        depth += {"<": 1, ">": -1, ">>": -2}.get(toks[j].text, 0)
+                        j += 1
+                        if depth <= 0:
+                            break
+                if j >= n or toks[j].text not in ("(", "{"):
+                    break
+                close = {"(": ")", "{": "}"}[toks[j].text]
+                opening, depth = toks[j].text, 0
+                while j < n:
+                    depth += {opening: 1, close: -1}.get(toks[j].text, 0)
+                    j += 1
+                    if depth == 0:
+                        break
+                if j < n and toks[j].text == ",":
+                    j += 1
+                    continue
+                break
+        if j >= n or toks[j].text != "{":
+            continue
+        depth, end = 0, j                             # the body's closing brace
+        while end < n:
+            depth += {"{": 1, "}": -1}.get(toks[end].text, 0)
+            if depth == 0:
+                break
+            end += 1
+        if end >= n:
+            continue
+        # parameter names: the last identifier of each top-level parameter, before any '='
+        params, cur, nest = [], [], 0
+        for tk in toks[i + 1:k]:
+            if tk.text in ("(", "<", "[", "{"):
+                nest += 1
+            elif tk.text in (")", ">", "]", "}"):
+                nest -= 1
+            elif tk.text == ">>":
+                nest -= 2
+            if tk.text == "," and nest == 0:
+                params.append(cur)
+                cur = []
+            else:
+                cur.append(tk)
+        params.append(cur)
+        for prm in params:
+            if "=" in [x.text for x in prm]:
+                prm = prm[:[x.text for x in prm].index("=")]
+            ids = [x for x in prm if x.kind == "id"]
+            if len(ids) >= 2 and prm and prm[-1].kind == "id" \
+                    and prm[-1].text not in CPP_KEYWORDS:
+                out[prm[-1].text].append((t.line, toks[end].line))
+    return out
+
+
 def template_parameters(toks):
     """(name, (first line, last line)) for each template parameter: the parameter list and
     the declaration it introduces, up to the closing brace of its body or its ';'."""
@@ -929,12 +1085,15 @@ def rename_text(text: str, rel: str, rows: list[Row], forced=None, owners=None,
     by_old = collections.defaultdict(list)
     for r in rows:
         by_old[r.old].append(r)
-    wanted = set(by_old)
+    # a position forces its token even when no row names it (a lambda parameter that a
+    # member rename caught, a member access the compiler never sees)
+    wanted = set(by_old) | {k[2] for k in forced if k[0] == rel}
     per_row, ambiguous, errors = collections.Counter(), [], []
     segments = {seg for chain in moves for seg in chain.split("::")}
     if not (wanted | segments) & set(re.findall(r"[A-Za-z_]\w*", text)):
         return text, per_row, ambiguous, errors
     toks = tokenize(text)
+    params = parameter_scopes(text)
     splits = split_directives(text, rows, moves) if moves else {}
     edits = rewrite_namespace_names(text, toks, moves, splits) if moves else []
     local = local_scopes(text)
@@ -954,6 +1113,9 @@ def rename_text(text: str, rel: str, rows: list[Row], forced=None, owners=None,
             continue
         ns_rows = [r for r in rs if r.kind in NAMESPACE_KINDS]
         mem_rows = [r for r in rs if r.kind in MEMBER_KINDS]
+        if (ns_rows or mem_rows) and not site.qualifiers and not site.member_access \
+                and any(a <= t.line <= b for a, b in params.get(t.text, ())):
+            continue                               # a parameter of the enclosing function
         file_rows = [r for r in rs if r.kind in FILE_KINDS and r.scope == "file:" + rel]
         if file_rows:
             edits.append((t.start, t.start + len(t.text), file_rows[0].new))

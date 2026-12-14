@@ -439,6 +439,68 @@ def check_split():
     return failures
 
 
+# A parameter hides a member of the same name: renaming the member `x` to `node` leaves the
+# lambda and constructor parameters `x` alone.
+HIDDEN = {
+    "src/basis.hh": """#pragma once
+namespace fall_n::math {
+class Basis {
+    double v_[3]{};
+public:
+    constexpr double x(int i) const { return v_[i]; }
+    auto shape(int i) const { return [this, i](const double& x) { return x * this->x(i); }; }
+    explicit Basis(double x) : v_{x, x, x} { (void)x; }
+    double operator()(double x) const { return x + this->x(0); }
+    double first() const { return x(0); }
+};
+}
+""",
+    "tools/naming/renames.csv": """id,batch,kind,old,new,scope,docs,note,approved
+1,H,member,x,node,class:Basis,code,,yes
+""",
+}
+HIDDEN_EXPECT = {
+    "src/basis.hh": ["constexpr double node(int i) const { return v_[i]; }",
+                     "[this, i](const double& x) { return x * this->node(i); }",
+                     "explicit Basis(double x) : v_{x, x, x} { (void)x; }",
+                     "double operator()(double x) const { return x + this->node(0); }",
+                     "double first() const { return node(0); }"],
+}
+
+
+def check_hidden():
+    failures = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp)
+        for rel, text in HIDDEN.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text, encoding="utf-8", newline="\n")
+        p = run(root, "H")
+        if p.returncode != 0:
+            print(f"batch H failed:\n{p.stdout}{p.stderr}")
+            return 1
+        # a position forces a token that no row names: the member v_ becomes values_ on
+        # line 4 only
+        pos = root / "pos.csv"
+        pos.write_text("path,line,old,new,column\nsrc/basis.hh,4,v_,values_,12\n",
+                       encoding="utf-8", newline="\n")
+        q = subprocess.run([sys.executable, str(HERE / "apply.py"), "--root", str(root),
+                            "--batch", "H", "--positions", str(pos), "--write"],
+                           capture_output=True, text=True)
+        text = (root / "src/basis.hh").read_text(encoding="utf-8")
+        if q.returncode != 0 or "    double values_[3]{};" not in text \
+                or "return v_[i];" not in text:
+            print("batch H: a position must force its token without a row\n" + q.stdout + text)
+            failures += 1
+        for rel, needles in HIDDEN_EXPECT.items():
+            text = (root / rel).read_text(encoding="utf-8")
+            for n in needles:
+                if n not in text:
+                    print(f"batch H: {rel} lacks {n!r}\n{text}")
+                    failures += 1
+    return failures
+
+
 def check_enums():
     failures = 0
     with tempfile.TemporaryDirectory() as tmp:
@@ -503,6 +565,7 @@ def main():
     failures += check_wrapped()
     failures += check_enums()
     failures += check_split()
+    failures += check_hidden()
     print("ok" if not failures else f"{failures} failures")
     return 1 if failures else 0
 
