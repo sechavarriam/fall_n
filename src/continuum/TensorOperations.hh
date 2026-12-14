@@ -5,22 +5,15 @@
 //  TensorOperations.hh — Continuum mechanics tensor operations
 // =============================================================================
 //
-//  Functions that operate on Tensor2 and SymmetricTensor2 to perform
-//  the standard tensor algebra needed in computational mechanics:
+//  The Piola transformations between the stress measures (S ↔ σ ↔ P) and the
+//  push-forward of the material tangent (ℂ → 𝕔). The kinematic products C = FᵀF,
+//  b = FFᵀ and the polar decomposition F = R U = V R are in StrainMeasures.hh.
 //
-//    • Polar decomposition:  F = R · U = V · R
-//    • Kinematic products:   C = FᵀF,  b = FFᵀ
-//    • Push-forward / pull-back of symmetric tensors
-//    • Piola transformations  (S ↔ σ ↔ P ↔ τ)
-//    • Tangent transformations (ℂ ↔ 𝕔)
-//
-//  All functions live in namespace continuum::ops.
+//  All functions are in namespace fall_n::math.
 //
 // =============================================================================
 
 #include <cstddef>
-#include <cmath>
-#include <utility>
 
 #include <Eigen/Dense>
 
@@ -29,81 +22,6 @@
 #include "Tensor4.hh"
 
 namespace fall_n::math {
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  Kinematic products
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// Right Cauchy-Green tensor:  C = Fᵀ · F   (Lagrangian, symmetric, SPD)
-template <std::size_t dim>
-SymmetricTensor2<dim> right_cauchy_green(const Tensor2<dim>& F) {
-    auto FtF = (F.matrix().transpose() * F.matrix()).eval();
-    return SymmetricTensor2<dim>{Tensor2<dim>{FtF}};
-}
-
-/// Left Cauchy-Green tensor:  b = F · Fᵀ   (Eulerian, symmetric, SPD)
-template <std::size_t dim>
-SymmetricTensor2<dim> left_cauchy_green(const Tensor2<dim>& F) {
-    auto FFt = (F.matrix() * F.matrix().transpose()).eval();
-    return SymmetricTensor2<dim>{Tensor2<dim>{FFt}};
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  Polar decomposition:  F = R · U = V · R
-// ─────────────────────────────────────────────────────────────────────────────
-//
-//  R  — proper orthogonal rotation tensor (det(R) = +1)
-//  U  — right stretch tensor (symmetric, positive definite) in reference config
-//  V  — left stretch tensor (symmetric, positive definite) in current config
-//
-//  Algorithm:
-//    C = FᵀF  →  spectral decomposition  C = Σ λᵢ² Nᵢ⊗Nᵢ
-//    U = C^{1/2} = Σ λᵢ Nᵢ⊗Nᵢ
-//    R = F · U⁻¹
-//    V = R · U · Rᵀ  =  F · Rᵀ
-
-/// Polar decomposition of a tensor F (dim = 2 or 3).
-/// F = R · U  with  R ∈ SO(dim),  U = sqrt(FᵀF).
-/// Requires det(F) > 0.
-template <std::size_t dim>
-    requires (dim == 2 || dim == 3)
-auto polar_decompose(const Tensor2<dim>& F) {
-    using Mat = Eigen::Matrix<double, dim, dim>;
-    using Vec = Eigen::Matrix<double, dim, 1>;
-
-    // C = FᵀF, symmetric positive definite.
-    Mat C_mat = F.matrix().transpose() * F.matrix();
-
-    // Spectral decomposition of C.
-    Eigen::SelfAdjointEigenSolver<Mat> solver(C_mat);
-    auto evals = solver.eigenvalues();   // λᵢ² in ascending order
-    auto evecs = solver.eigenvectors();  // columns = Nᵢ
-
-    // U = C^{1/2} = Σ sqrt(λᵢ²) Nᵢ⊗Nᵢ ;  U⁻¹ = Σ (1/λᵢ) Nᵢ⊗Nᵢ
-    Mat U_mat = Mat::Zero();
-    Mat U_inv = Mat::Zero();
-    for (std::size_t i = 0; i < dim; ++i) {
-        double lam = std::sqrt(evals[i]);
-        Vec ni = evecs.col(i);
-        U_mat += lam * ni * ni.transpose();
-        U_inv += (1.0 / lam) * ni * ni.transpose();
-    }
-
-    Mat R_mat = F.matrix() * U_inv;              // R = F · U⁻¹
-    Mat V_mat = F.matrix() * R_mat.transpose();  // V = F · Rᵀ = R · U · Rᵀ
-
-    struct Result {
-        Tensor2<dim>          R;
-        SymmetricTensor2<dim> U;
-        SymmetricTensor2<dim> V;
-    };
-
-    return Result{
-        Tensor2<dim>{R_mat},
-        SymmetricTensor2<dim>{Tensor2<dim>{U_mat}},
-        SymmetricTensor2<dim>{Tensor2<dim>{V_mat}}
-    };
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Stress transformations (Piola transformations)
@@ -230,22 +148,6 @@ Tensor4<dim> spatial_tangent(const Tensor4<dim>& CC,
     }
 
     return Tensor4<dim>{c_voigt};
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  Utility: outer product of SymmetricTensor2 → Tensor4
-// ─────────────────────────────────────────────────────────────────────────────
-//
-// A ⊗ B  (dyadic product of two Voigt vectors → Voigt matrix)
-// (ℂ_IJKL = A_IJ B_KL)  →  in Voigt: C(I,J) = a(I) * b(J)
-//
-// Used in constitutive models:
-//   ℂ = λ (I⊗I) + 2μ 𝕀ˢʸᵐ
-
-template <std::size_t dim>
-constexpr Tensor4<dim> outer_product(const SymmetricTensor2<dim>& A,
-                                      const SymmetricTensor2<dim>& B) noexcept {
-    return Tensor4<dim>{(A.voigt() * B.voigt().transpose()).eval()};
 }
 
 }  // namespace fall_n::math

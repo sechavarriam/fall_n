@@ -249,6 +249,22 @@ constexpr SymmetricTensor2<dim> contract(const Tensor4<dim>& C,
     return C.contract(e);
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+//  Utility: outer product of SymmetricTensor2 → Tensor4
+// ─────────────────────────────────────────────────────────────────────────────
+//
+// A ⊗ B  (dyadic product of two Voigt vectors → Voigt matrix)
+// (ℂ_IJKL = A_IJ B_KL)  →  in Voigt: C(I,J) = a(I) * b(J)
+//
+// Used in constitutive models:
+//   ℂ = λ (I⊗I) + 2μ 𝕀ˢʸᵐ
+
+template <std::size_t dim>
+constexpr Tensor4<dim> outer_product(const SymmetricTensor2<dim>& A,
+                                      const SymmetricTensor2<dim>& B) noexcept {
+    return Tensor4<dim>{(A.voigt() * B.voigt().transpose()).eval()};
+}
+
 }  // namespace fall_n::math
 
 #endif // FALL_N_TENSOR4_HH
