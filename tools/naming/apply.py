@@ -205,6 +205,21 @@ def declarator(toks, code, pos) -> bool:
     return False
 
 
+def after_template_args(toks, code, pos) -> str:
+    """The code token after the template argument list that opens after `pos`
+    (`node_ijk<n...>(i)` gives "("), or "" when the `<` does not close as one."""
+    depth, k = 0, pos + 1
+    while k < len(code):
+        tx = toks[code[k]].text
+        if tx in (";", "{", "}"):
+            return ""
+        depth += {"<": 1, ">": -1, ">>": -2}.get(tx, 0)
+        k += 1
+        if depth <= 0:
+            return toks[code[k]].text if depth == 0 and k < len(code) else ""
+    return ""
+
+
 def walk(toks, wanted: set[str], pp_lines: set[int], types=frozenset()):
     """Yield a Site for every code identifier whose text is in `wanted`.
 
@@ -356,7 +371,8 @@ def walk(toks, wanted: set[str], pp_lines: set[int], types=frozenset()):
             or (prev in ("class", "struct") and pos >= 2 and toks[code[pos - 2]].text == "enum"))
         site = Site(i, ns, classes, usings, code[k], qualifiers, leading, member, declares)
         site.aliases = aliases
-        site.called = nxt == "(" and not declarator(toks, code, pos)
+        site.called = (nxt == "(" or (nxt == "<" and after_template_args(toks, code, pos)
+                                       == "(")) and not declarator(toks, code, pos)
         site.template_qualified = template_qualified
         site.using_declared = t.text in using_leaves
         site.enums = list(file_enums) + [e for f in frames for e in f.enums]
@@ -580,6 +596,7 @@ def member_owners(texts):
         frames = []          # (kind, name, paren depth at push)
         pending = None       # class name waiting for its '{'
         parens = 0
+        init = False         # inside the initializer of a class-level declaration
         angles = 0           # template argument depth at class level: std::array<Point, N>
         i, n = 0, len(toks)
         while i < n:
@@ -616,6 +633,8 @@ def member_owners(texts):
                 angles += 1
             elif t.text in (">", ">>") and angles:
                 angles = max(0, angles - len(t.text))
+            elif t.text == "=" and at_class and not angles:
+                init = True                    # `n = simplex_num_nodes(D, Order);`
             elif t.text == ";" and pending and parens == 0:
                 pending = None
                 angles = 0
@@ -627,11 +646,14 @@ def member_owners(texts):
                 if frames:
                     frames.pop()
                 angles = 0
-            elif t.kind == "id" and at_class and not angles and t.text not in CPP_KEYWORDS \
+            elif t.kind == "id" and at_class and not angles and not init \
+                    and t.text not in CPP_KEYWORDS \
                     and i + 1 < n and toks[i + 1].text in MEMBER_FOLLOWERS:
                 owners[t.text].add(frames[-1][1])
-            if t.text == ";":
+            if t.text == ";" or (t.text == "," and at_class and not angles):
                 angles = 0
+                if at_class or not frames:
+                    init = False
             i += 1
     return owners
 
@@ -814,9 +836,31 @@ def namespace_moves(rows, alive):
     return out
 
 
-def rewrite_namespace_names(text, toks, moves):
+def split_directives(text, rows, moves):
+    """For each namespace the batch splits, the new namespaces a using-directive naming it
+    must name in this file: those that receive a row whose old name the file uses, public
+    namespace first (`using namespace geometry::cell;` -> `fall_n::geom` and, when the file
+    calls a helper, `fall_n::geom::detail`)."""
+    by_scope = collections.defaultdict(lambda: collections.defaultdict(set))
+    for r in rows:
+        if r.kind in NAMESPACE_KINDS and not r.scope.startswith(("class:", "file:", "enum:")):
+            by_scope[r.scope][r.new_ns].add(r.old)
+    words = set(re.findall(r"[A-Za-z_]\w*", text))
+    out = {}
+    for scope, target in (moves or {}).items():
+        if target is None and scope in by_scope:
+            targets = sorted(by_scope[scope], key=lambda t: (len(t), t))
+            used = [t for t in targets if t and by_scope[scope][t] & words]
+            out[scope] = used or targets[:1]
+    return out
+
+
+def rewrite_namespace_names(text, toks, moves, splits=None):
     """Edits that point namespace aliases and using-directives at the new namespace of an
-    emptied one: `namespace alg = fall_n::algorithms;` -> `namespace alg = fall_n::optim;`."""
+    emptied one: `namespace alg = fall_n::algorithms;` -> `namespace alg = fall_n::optim;`.
+    A using-directive naming a namespace the batch splits names each of its new namespaces
+    that the file uses (`splits`, from split_directives), one directive per line."""
+    splits = splits or {}
     edits = []
     code = code_tokens(toks)
     for pos, i in enumerate(code):
@@ -841,7 +885,18 @@ def rewrite_namespace_names(text, toks, moves):
             end = tk.start + len(tk.text)
             k += 1
         chain = "::".join(names)
-        if names and chain in moves and moves[chain] is not None:
+        if names and chain in splits and splits[chain] and toks[code[pos - 1]].text == "using" \
+                and k < len(code):
+            lead = "::" if text[start:start + 2] == "::" else ""
+            using = toks[code[pos - 1]].start
+            indent = text[text.rfind("\n", 0, using) + 1:using]
+            extra = "".join(f"\n{indent if not indent.strip() else ''}using namespace {lead}{t};"
+                            for t in splits[chain][1:])
+            edits.append((start, end, lead + splits[chain][0]))
+            if extra:
+                semi = toks[code[k]].start + 1
+                edits.append((semi, semi, extra))
+        elif names and chain in moves and moves[chain] is not None:
             lead = "::" if text[start:start + 2] == "::" else ""
             edits.append((start, end, lead + moves[chain]))
         elif names and chain in moves and toks[code[pos + 2]].text == "=" and k < len(code):
@@ -880,10 +935,15 @@ def rename_text(text: str, rel: str, rows: list[Row], forced=None, owners=None,
     if not (wanted | segments) & set(re.findall(r"[A-Za-z_]\w*", text)):
         return text, per_row, ambiguous, errors
     toks = tokenize(text)
-    edits = rewrite_namespace_names(text, toks, moves) if moves else []
+    splits = split_directives(text, rows, moves) if moves else {}
+    edits = rewrite_namespace_names(text, toks, moves, splits) if moves else []
     local = local_scopes(text)
     types = frozenset(r.old for r in rows if r.kind in ("type", "alias", "enum", "concept"))
     for site in walk(toks, wanted, preprocessor_lines(text), types):
+        if splits:
+            # a directive for a split namespace now names its new namespaces
+            site.usings = list(site.usings) + [t for u in site.usings
+                                               for t in splits.get(u, ())]
         t = toks[site.index]
         rs = by_old[t.text]
         key = (rel, t.line, t.text)

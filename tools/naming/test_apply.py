@@ -363,6 +363,82 @@ ENUMS_EXPECT = {
 }
 
 
+# A wrap splits a namespace: its helpers go to `detail` and its classes to the public
+# namespace. Calls to a helper from a class body of the same file, in a class-level
+# initializer or through a template argument list, take the `detail::` qualifier.
+SPLIT = {
+    "src/cell.hh": """#pragma once
+namespace fall_n::geom::detail {
+constexpr int count_nodes(int d, int p) { return d * p + 1; }
+template <int n> constexpr int node_ijk(int i) { return i * n; }
+}  // namespace fall_n::geom::detail
+namespace fall_n::geom {
+template <int D, int P> class Simplex {
+public:
+    static constexpr int num_nodes = count_nodes(D, P);
+    static constexpr int first = node_ijk<D>(1);
+    static constexpr int face(int f) { return count_nodes(D - 1, P) + f; }
+};
+}  // namespace fall_n::geom
+""",
+    "tools/naming/renames.csv": """id,batch,kind,old,new,scope,docs,note,approved
+1,S,function,count_nodes,fall_n::geom::detail::count_nodes,geometry::simplex,code,,yes
+2,S,function,node_ijk,fall_n::geom::detail::node_ijk,geometry::simplex,code,,yes
+3,S,type,Simplex,fall_n::geom::Simplex,geometry::simplex,code,,yes
+""",
+    "tests/use.cpp": """#include "cell.hh"
+int use() {
+    using namespace geometry::simplex;
+    return Simplex<2, 1>::num_nodes + count_nodes(1, 1);
+}
+""",
+    "tests/cls.cpp": """#include "cell.hh"
+using namespace geometry::simplex;
+int only_class() { return Simplex<1, 1>::num_nodes; }
+""",
+}
+SPLIT_EXPECT = {
+    "src/cell.hh": ["static constexpr int num_nodes = detail::count_nodes(D, P);",
+                    "static constexpr int first = detail::node_ijk<D>(1);",
+                    "return detail::count_nodes(D - 1, P) + f;",
+                    "constexpr int count_nodes(int d, int p)"],
+    "tests/use.cpp": ["    using namespace fall_n::geom;\n    using namespace fall_n::geom::detail;\n",
+                      "return Simplex<2, 1>::num_nodes + count_nodes(1, 1);"],
+    "tests/cls.cpp": ["using namespace fall_n::geom;\nint only_class()",
+                      "return Simplex<1, 1>::num_nodes;"],
+}
+SPLIT_ABSENT = {"tests/cls.cpp": ["detail"], "tests/use.cpp": ["geometry"]}
+
+
+def check_split():
+    failures = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp)
+        for rel, text in SPLIT.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text, encoding="utf-8", newline="\n")
+        p = run(root, "S")
+        if p.returncode != 0:
+            print(f"batch S failed:\n{p.stdout}{p.stderr}")
+            return 1
+        if "ambiguous src/" in p.stdout:
+            print("batch S: a helper called from a class body is not ambiguous\n" + p.stdout)
+            failures += 1
+        for rel, needles in SPLIT_EXPECT.items():
+            text = (root / rel).read_text(encoding="utf-8")
+            for n in needles:
+                if n not in text:
+                    print(f"batch S: {rel} lacks {n!r}\n{text}")
+                    failures += 1
+        for rel, needles in SPLIT_ABSENT.items():
+            text = (root / rel).read_text(encoding="utf-8")
+            for n in needles:
+                if n in text:
+                    print(f"batch S: {rel} still has {n!r}\n{text}")
+                    failures += 1
+    return failures
+
+
 def check_enums():
     failures = 0
     with tempfile.TemporaryDirectory() as tmp:
@@ -426,6 +502,7 @@ def main():
     failures += check_unqualified()
     failures += check_wrapped()
     failures += check_enums()
+    failures += check_split()
     print("ok" if not failures else f"{failures} failures")
     return 1 if failures else 0
 
