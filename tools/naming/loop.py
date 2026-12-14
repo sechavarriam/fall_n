@@ -324,7 +324,8 @@ PATTERNS = [
                           r" has no member named '(?P<name>\w+)'" + OPT_SUGG)),
     ("designated", re.compile(r"^'(?P<cls>[^']+)'" + OPT_AKA +
                               r" has no non-static data member named '(?P<name>\w+)'")),
-    ("not_member", re.compile(r"^'(?P<name>\w+)' is not a member of '(?P<cls>[^']+)'" +
+    ("not_member", re.compile(r"^'(?P<name>\w+)(?:<[^']*>)?' is not a member of "
+                              r"'(?P<cls>[^']+)'" +
                               OPT_AKA + OPT_SUGG)),
     ("not_declared_in", re.compile(r"^'(?P<name>\w+)' has not been declared in "
                                    r"'(?P<cls>[^']+)'" + OPT_AKA)),

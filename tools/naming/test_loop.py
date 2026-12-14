@@ -99,6 +99,8 @@ u.cpp:8:59: error: 'old' was not declared in this scope
 """
 
 MESSAGES = [
+    ("'evaluation_points<n>' is not a member of 'fall_n::gauss::detail::LobattoTable'",
+     "not_member", "evaluation_points", "fall_n::gauss::detail::LobattoTable", None),
     ("'const struct ns::A' has no member named 'old'", "member", "old", "const struct ns::A",
      None),
     ("'struct V' has no member named 'count_old'; did you mean 'count_new'?", "member",
