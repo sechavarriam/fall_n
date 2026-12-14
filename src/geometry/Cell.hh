@@ -57,26 +57,6 @@ template <std::size_t... n>
 static inline constexpr Point<sizeof...(n)> node_ijk(std::array<std::size_t,sizeof...(n)> md_array){
   return Point<sizeof...(n)>(coordinate_xi<n ...>(md_array));
 };
-  
-template<std::size_t... n>
-consteval std::array<Point<sizeof...(n)>, (n * ...)>cell_nodes(){
-
-  std::array<Point<sizeof...(n)>, (n*...)> nodes;
-  for (std::size_t i = 0; i < (n*...); ++i) nodes[i] = node_ijk<n...>( fall_n::util::unflatten<n...>(i)); 
-
-  return nodes;
-};
-
-
-//https://stackoverflow.com/questions/71422709/metafunction-to-check-if-all-parameter-pack-arguments-are-the-same
-//template <typename T, typename...U> 
-//using is_all_same = std::integral_constant<bool, (... && std::is_same_v<T,U>)>;
-
-template <std::size_t... n> // TODO: Extract to utilities
-consteval bool are_equal(){ //check if all n are equal{
-  std::array<std::size_t, sizeof...(n)> arr{n...};
-  return std::all_of(arr.begin(), arr.end(), [&arr](unsigned int i) { return i == arr[0]; });
-};
 
 // =================================================================================================
 // == Subentity topology for tensor-product cells ==================================================
@@ -324,8 +304,6 @@ namespace subentity_detail {
 template <std::size_t... n> // n: Number of nodes per direction.
 class LagrangianCell {
 
-  static constexpr auto dimensions = std::array{n...};
-
   static constexpr std::size_t dim    {sizeof...(n)};
   static constexpr std::size_t num_nodes_{(n*...)};
 
@@ -336,7 +314,12 @@ class LagrangianCell {
   using Basis = fall_n::geom::LagrangeBasis<num_nodes_in_each_direction...>;
 
 public:  
-  static constexpr std::array<Point, num_nodes_> reference_nodes{cell_nodes<n...>()};
+  // Lattice nodes in column-major order (see fall_n::util::unflatten).
+  static constexpr std::array<Point, num_nodes_> reference_nodes = []() consteval {
+    std::array<Point, num_nodes_> nodes;
+    for (std::size_t i = 0; i < num_nodes_; ++i) nodes[i] = node_ijk<n...>(fall_n::util::unflatten<n...>(i));
+    return nodes;
+  }();
   
   static constexpr Basis<n...> basis{equally_spaced_coordinates<n>()...}; //n funtors that generate lambdas
 
@@ -358,22 +341,6 @@ public:
   static consteval auto face_node_indices(std::size_t f) { return Faces::node_indices(f); }
   // Return compile-time sub-dimensions for the f-th face
   static consteval auto face_sub_dimensions(std::size_t f) { return Faces::sub_dimensions(f); }
-
-  static constexpr double partition_of_unity_test(const Array &X) noexcept{
-    double sum{0.0};
-    
-    for (std::size_t i = 0; i < num_nodes_; ++i){
-    auto md_index = fall_n::util::unflatten<n...>(i);
-      
-      sum += [&]<std::size_t... I>(const auto &x, std::index_sequence<I...>) -> double
-      {
-        return (std::get<I>(basis.L)[md_index[I]](x[I]) * ...);
-      }
-      (X, std::make_index_sequence<dim>{});
-    };
-    return sum;
-
-  };
 
   // Constructor
   consteval LagrangianCell() = default;

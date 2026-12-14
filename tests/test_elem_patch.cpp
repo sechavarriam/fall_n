@@ -540,7 +540,7 @@ BeamField twist_beam_field() {
 // quadratic in s and lies in the element space only for an affine map.
 template <std::size_t N, typename IntegratorT>
 std::vector<double> build_beam_chain(Domain<3>& D, const std::vector<double>& s_end) {
-    constexpr auto ref = geometry::cell::cell_nodes<N>();
+    constexpr auto ref = geometry::cell::LagrangianCell<N>::reference_nodes;
     const Vec3 x0 = line_origin();
     const Vec3 t = line_axis();
     const std::size_t ne = s_end.size() - 1;
@@ -700,7 +700,7 @@ struct PlateNodes {
 template <std::size_t P>
 PlateNodes build_plate_mesh(Domain<3>& D, const Plate& plate) {
     constexpr int q = static_cast<int>(P);
-    constexpr auto ref = geometry::cell::cell_nodes<P + 1, P + 1>();
+    constexpr auto ref = geometry::cell::LagrangianCell<P + 1, P + 1>::reference_nodes;
     const int m = q * plate.cells + 1;
 
     PlateNodes mesh;
@@ -900,7 +900,7 @@ TEST_CASE("Hex8 elements reproduce a linear field on a distorted mesh") {
     Domain<3> D;
     const MeshNodes mesh =
         build_hex_mesh<LagrangeElement3D<2, 2, 2>, fall_n::gauss::Legendre<2, 2, 2>>(
-            D, VertexGrid{.n = 3, .amplitude = 0.12}, 1, geometry::cell::cell_nodes<2, 2, 2>());
+            D, VertexGrid{.n = 3, .amplitude = 0.12}, 1, geometry::cell::LagrangianCell<2, 2, 2>::reference_nodes);
     run_continuum_patch(D, mesh);
 }
 
@@ -917,7 +917,7 @@ TEST_CASE("Hex27 elements reproduce a linear field on a distorted mesh") {
     Domain<3> D;
     const MeshNodes mesh =
         build_hex_mesh<LagrangeElement3D<3, 3, 3>, fall_n::gauss::Legendre<3, 3, 3>>(
-            D, VertexGrid{.n = 2, .amplitude = 0.15}, 2, geometry::cell::cell_nodes<3, 3, 3>());
+            D, VertexGrid{.n = 2, .amplitude = 0.15}, 2, geometry::cell::LagrangianCell<3, 3, 3>::reference_nodes);
     run_continuum_patch(D, mesh);
 }
 

@@ -130,7 +130,7 @@ Deflection solve_plate(int cells, double t) {
 
     REQUIRE(cells % 2 == 0);  // a node at the centre
     constexpr int order = static_cast<int>(P);
-    constexpr auto ref = geometry::cell::cell_nodes<P + 1, P + 1>();
+    constexpr auto ref = geometry::cell::LagrangianCell<P + 1, P + 1>::reference_nodes;
     const int count = order * cells + 1;  // nodes per side
     const double h = side / (order * cells);
     const auto id = [count](int i, int j) { return static_cast<std::size_t>(j * count + i); };
@@ -311,7 +311,7 @@ TEST_CASE("surface traction on six-DOF shell nodes loads only the translations")
     using ModelT  = Model<MindlinReissnerShell3D, shell::SmallRotation, 6, PolicyT>;
     constexpr int cells = 2;
     constexpr int count = cells + 1;
-    constexpr auto ref = geometry::cell::cell_nodes<2, 2>();
+    constexpr auto ref = geometry::cell::LagrangianCell<2, 2>::reference_nodes;
     const double h = side / cells;
     const auto id = [](int i, int j) { return static_cast<std::size_t>(j * count + i); };
 

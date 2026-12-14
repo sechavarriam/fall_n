@@ -856,7 +856,7 @@ TEST_CASE("hex27 node ordering matches the VTK triquadratic hexahedron") {
     vtkNew<vtkTriQuadraticHexahedron> vtk_hex27;
     const double* vtk_coords = vtk_hex27->GetParametricCoords();
 
-    constexpr auto ref_nodes = geometry::cell::cell_nodes<3, 3, 3>();
+    constexpr auto ref_nodes = geometry::cell::LagrangianCell<3, 3, 3>::reference_nodes;
 
     for (std::size_t vtk_id = 0; vtk_id < 27; ++vtk_id) {
         const auto& local = ref_nodes[perm[vtk_id]];
@@ -939,7 +939,7 @@ TEST_CASE("hex27 lumped projection weights are positive") {
     using Integrator = fall_n::gauss::Legendre<3, 3, 3>;
     using namespace fall_n::vtk;
 
-    constexpr auto ref_nodes = geometry::cell::cell_nodes<3, 3, 3>();
+    constexpr auto ref_nodes = geometry::cell::LagrangianCell<3, 3, 3>::reference_nodes;
 
     std::vector<Node<3>> nodes;
     nodes.reserve(27);

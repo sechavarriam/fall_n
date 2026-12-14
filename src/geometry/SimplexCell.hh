@@ -65,11 +65,6 @@ consteval std::size_t simplex_num_nodes(std::size_t D, std::size_t p) {
     return result;
 }
 
-/// Number of faces (codim-1 sub-simplices) of a D-simplex = D + 1.
-consteval std::size_t simplex_num_faces(std::size_t D) {
-    return D + 1;
-}
-
 
 // =============================================================================
 //  Reference node coordinates (compile-time)
@@ -317,43 +312,6 @@ public:
 
         return result;
     }
-
-    // ── Faces subentity descriptor ──────────────────────────────────
-    //
-    //  Provides the same interface expected by ElementGeometry's
-    //  OwningModel for face topology queries: subentity_num_nodes,
-    //  NodeIndices, node_indices.
-    //
-    //  All faces of a D-simplex are (D-1)-simplices of the same Order.
-    //
-    struct Faces {
-        static constexpr std::size_t count = num_faces;
-
-        // Each face has the same number of nodes (a (D-1)-simplex of the same Order)
-        static consteval std::size_t subentity_num_nodes(std::size_t /*f*/) {
-            return simplex_num_nodes(D - 1, Order);
-        }
-
-        // Same NodeIndices structure used by Cell.hh SubentityDescriptor
-        struct NodeIndices {
-            std::array<std::size_t, num_nodes_value> indices{};
-            std::size_t size = 0;
-        };
-
-        static consteval NodeIndices node_indices(std::size_t f) {
-            auto fni = face_node_indices(f);
-            NodeIndices result{};
-            for (std::size_t i = 0; i < fni.size; ++i)
-                result.indices[i] = fni.indices[i];
-            result.size = fni.size;
-            return result;
-        }
-    };
-
-    // Also expose Vertices (codim = D sub-simplices = points)
-    struct Vertices {
-        static constexpr std::size_t count = D + 1;
-    };
 
     consteval SimplexCell() = default;
 };

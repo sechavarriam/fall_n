@@ -226,19 +226,6 @@ public:
         }
     }
 
-    constexpr auto shape_function(std::size_t i) const noexcept {
-        return [this, i](const NaturalArray& x) noexcept {
-            return shape(i, x);
-        };
-    }
-
-    constexpr auto shape_function_derivative(std::size_t i,
-                                             std::size_t deriv_dir) const noexcept {
-        return [this, i, deriv_dir](const NaturalArray& x) noexcept {
-            return shape_derivative(i, deriv_dir, x);
-        };
-    }
-
     constexpr double interpolate(const auto& F,
                                  const NaturalArray& x) const noexcept {
         double value = 0.0;

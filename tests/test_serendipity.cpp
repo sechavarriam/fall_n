@@ -133,7 +133,7 @@ struct Hex27Fixture {
     ElementGeometry<dim> geom;
 
     static auto make_nodes() {
-        constexpr auto ref_nodes = geometry::cell::cell_nodes<3, 3, 3>();
+        constexpr auto ref_nodes = geometry::cell::LagrangianCell<3, 3, 3>::reference_nodes;
         std::array<Node<dim>, ElementT::num_nodes> result{{
             Node<dim>{0, 0.0, 0.0, 0.0}, Node<dim>{1, 0.0, 0.0, 0.0},
             Node<dim>{2, 0.0, 0.0, 0.0}, Node<dim>{3, 0.0, 0.0, 0.0},
