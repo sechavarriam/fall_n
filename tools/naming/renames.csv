@@ -2639,7 +2639,7 @@ math-gauss:143,B2w,type,Quadrature,fall_n::gauss::detail::Quadrature,,code,[R3] 
 math-gauss:143,B2,type,Quadrature,fall_n::gauss::detail::PointTable,fall_n::gauss::detail,code,[R3] point and weight storage plus weighted sum,yes
 math-gauss:145,B2,member,evalPoints_,points,class:Quadrature,code,public member carried private suffix,yes
 math-gauss:146,B2,member,weights_,weights,class:Quadrature,code,scoped edit; LineRule has private weights_,yes
-math-gauss:147,B2,member,CellQuadrature,CellRule,class:GaussLegendre,code,tensor-product Legendre storage,yes
+math-gauss:147,B2,member,CellQuadrature,CellRule,class:GaussLegendre,code,tensor-product Legendre storage; applied by the B2w row (the scope is a namespace),yes
 math-gauss:148,B2,member,Point,point_type,class:CellQuadrature,code,N19; scoped edit,yes
 math-gauss:151,B2,member,dir_eval_coords,axis_points,class:CellQuadrature,code,1-D nodes per axis,yes
 math-gauss:152,B2,member,dir_weights,axis_weights,class:CellQuadrature,code,1-D weights per axis,yes
@@ -2652,16 +2652,16 @@ math-gauss:157,B2,type,GaussLegendreCellIntegrator,fall_n::gauss::Legendre,fall_
 math-gauss:159,B2,member,num_integration_points,num_points,class:GaussLegendreCellIntegrator,code,scoped edit,yes
 math-gauss:160,B2,member,reference_integration_point,xi,class:GaussLegendreCellIntegrator,code,scoped edit,yes
 math-gauss:162,B2,member,unsupported_gauss_legendre_order,unsupported,class:GaussLegendre,code,[R4] one dependent-false replaces six copies,yes
-math-gauss:163,B2,member,evaluation_points,legendre_points,class:GaussLegendre,code,n = 1..20; unsigned short becomes size_t,yes
-math-gauss:165,B2,member,weights,legendre_weights,class:GaussLegendre,code,n = 1..20,yes
-math-gauss:168,B2,member,evaluation_points,lobatto_points,class:GaussLobatto,code,n = 1..10; n = 1 is the midpoint,yes
-math-gauss:170,B2,member,weights,lobatto_weights,class:GaussLobatto,code,n = 1..10,yes
+math-gauss:163,B2,member,evaluation_points,legendre_points,class:GaussLegendre,code,n = 1..20; unsigned short becomes size_t; applied by the B2w row (the scope is a namespace),yes
+math-gauss:165,B2,member,weights,legendre_weights,class:GaussLegendre,code,n = 1..20; applied by the B2w row (the scope is a namespace),yes
+math-gauss:168,B2,member,evaluation_points,lobatto_points,class:GaussLobatto,code,n = 1..10; n = 1 is the midpoint; applied by the B2w row (the scope is a namespace),yes
+math-gauss:170,B2,member,weights,lobatto_weights,class:GaussLobatto,code,n = 1..10; applied by the B2w row (the scope is a namespace),yes
 math-gauss:173,B2,enumerator,Left,left,enum:Endpoint,code,"qualified rename; tokens Left, Right are generic",yes
 math-gauss:173,B2,enumerator,Right,right,enum:Endpoint,code,"qualified rename; tokens Left, Right are generic",yes
-math-gauss:175,B2,member,left_evaluation_points,radau_left_points,class:GaussRadau,code,"n = 1 is the midpoint, not Radau",yes
-math-gauss:176,B2,member,evaluation_points,radau_points,class:GaussRadau,code,right end by reflection,yes
-math-gauss:179,B2,member,left_weights,radau_left_weights,class:GaussRadau,code,table for left-end rule,yes
-math-gauss:180,B2,member,weights,radau_weights,class:GaussRadau,code,right end by reflection,yes
+math-gauss:175,B2,member,left_evaluation_points,radau_left_points,class:GaussRadau,code,"n = 1 is the midpoint, not Radau; applied by the B2w row (the scope is a namespace)",yes
+math-gauss:176,B2,member,evaluation_points,radau_points,class:GaussRadau,code,right end by reflection; applied by the B2w row (the scope is a namespace),yes
+math-gauss:179,B2,member,left_weights,radau_left_weights,class:GaussRadau,code,table for left-end rule; applied by the B2w row (the scope is a namespace),yes
+math-gauss:180,B2,member,weights,radau_weights,class:GaussRadau,code,right end by reflection; applied by the B2w row (the scope is a namespace),yes
 math-gauss:182,B2w,type,GaussLobattoRuleProvider,fall_n::gauss::detail::GaussLobattoRuleProvider,quadrature_detail,code,node and weight source for LineRule,yes
 math-gauss:182,B2,type,GaussLobattoRuleProvider,fall_n::gauss::detail::LobattoTable,fall_n::gauss::detail,code,node and weight source for LineRule,yes
 math-gauss:183,B2,member,evaluation_points,points,class:GaussLobattoRuleProvider,code,scoped edit,yes
@@ -3906,22 +3906,22 @@ cov:B2w:33,B2w,function,apply_condensed_operator,fall_n::math::apply_condensed_o
 cov:B2w:34,B2w,function,labels,fall_n::gauss::labels,,code,"[adl] label table of an enum, found by argument-dependent lookup; [coverage] leaf kept; namespace from the file's rows and destinations.csv",yes
 cov:B2w:35,B2w,alias,BeamAxisQuadratureT,fall_n::gauss::BeamAxisQuadratureT,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B2w:36,B2w,function,beam_axis_quadrature_family_name,fall_n::gauss::beam_axis_quadrature_family_name,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
-cov:B2w:37,B2w,type,CellQuadrature,fall_n::gauss::detail::CellQuadrature,GaussLegendre,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B2w:37,B2w,type,CellQuadrature,fall_n::gauss::detail::CellRule,GaussLegendre,code,"[wrap] leaf from math-gauss:147, whose class scope is a namespace; helpers of the three Gauss families stay apart in gauss::detail",yes
 cov:B2w:38,B2w,constant,unsupported_gauss_legendre_order,fall_n::gauss::detail::unsupported_gauss_legendre_order,GaussLegendre,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B2w:39,B2w,function,evaluation_points,fall_n::gauss::detail::evaluation_points,GaussLegendre,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B2w:39,B2w,function,evaluation_points,fall_n::gauss::detail::legendre_points,GaussLegendre,code,"[wrap] leaf from math-gauss:163, whose class scope is a namespace; helpers of the three Gauss families stay apart in gauss::detail",yes
 cov:B2w:40,B2w,constant,unsupported_gauss_legendre_weight_order,fall_n::gauss::detail::unsupported_gauss_legendre_weight_order,GaussLegendre,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B2w:41,B2w,function,weights,fall_n::gauss::detail::weights,GaussLegendre,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B2w:41,B2w,function,weights,fall_n::gauss::detail::legendre_weights,GaussLegendre,code,"[wrap] leaf from math-gauss:165, whose class scope is a namespace; helpers of the three Gauss families stay apart in gauss::detail",yes
 cov:B2w:42,B2w,constant,unsupported_gauss_lobatto_order,fall_n::gauss::detail::unsupported_gauss_lobatto_order,GaussLobatto,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B2w:43,B2w,function,evaluation_points,fall_n::gauss::detail::evaluation_points,GaussLobatto,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B2w:43,B2w,function,evaluation_points,fall_n::gauss::detail::lobatto_points,GaussLobatto,code,"[wrap] leaf from math-gauss:168, whose class scope is a namespace; helpers of the three Gauss families stay apart in gauss::detail",yes
 cov:B2w:44,B2w,constant,unsupported_gauss_lobatto_weight_order,fall_n::gauss::detail::unsupported_gauss_lobatto_weight_order,GaussLobatto,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B2w:45,B2w,function,weights,fall_n::gauss::detail::weights,GaussLobatto,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B2w:45,B2w,function,weights,fall_n::gauss::detail::lobatto_weights,GaussLobatto,code,"[wrap] leaf from math-gauss:170, whose class scope is a namespace; helpers of the three Gauss families stay apart in gauss::detail",yes
 cov:B2w:46,B2w,type,Endpoint,fall_n::gauss::Endpoint,GaussRadau,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B2w:47,B2w,constant,unsupported_gauss_radau_order,fall_n::gauss::unsupported_gauss_radau_order,GaussRadau,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B2w:48,B2w,function,left_evaluation_points,fall_n::gauss::left_evaluation_points,GaussRadau,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B2w:49,B2w,function,evaluation_points,fall_n::gauss::evaluation_points,GaussRadau,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B2w:50,B2w,constant,unsupported_gauss_radau_weight_order,fall_n::gauss::unsupported_gauss_radau_weight_order,GaussRadau,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B2w:51,B2w,function,left_weights,fall_n::gauss::left_weights,GaussRadau,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B2w:52,B2w,function,weights,fall_n::gauss::weights,GaussRadau,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B2w:47,B2w,constant,unsupported_gauss_radau_order,fall_n::gauss::detail::unsupported_gauss_radau_order,GaussRadau,code,[wrap] detail like the other Gauss helpers; helpers of the three Gauss families stay apart in gauss::detail,yes
+cov:B2w:48,B2w,function,left_evaluation_points,fall_n::gauss::detail::radau_left_points,GaussRadau,code,"[wrap] leaf from math-gauss:175, whose class scope is a namespace; helpers of the three Gauss families stay apart in gauss::detail",yes
+cov:B2w:49,B2w,function,evaluation_points,fall_n::gauss::detail::radau_points,GaussRadau,code,"[wrap] leaf from math-gauss:176, whose class scope is a namespace; helpers of the three Gauss families stay apart in gauss::detail",yes
+cov:B2w:50,B2w,constant,unsupported_gauss_radau_weight_order,fall_n::gauss::detail::unsupported_gauss_radau_weight_order,GaussRadau,code,[wrap] detail like the other Gauss helpers; helpers of the three Gauss families stay apart in gauss::detail,yes
+cov:B2w:51,B2w,function,left_weights,fall_n::gauss::detail::radau_left_weights,GaussRadau,code,"[wrap] leaf from math-gauss:179, whose class scope is a namespace; helpers of the three Gauss families stay apart in gauss::detail",yes
+cov:B2w:52,B2w,function,weights,fall_n::gauss::detail::radau_weights,GaussRadau,code,"[wrap] leaf from math-gauss:180, whose class scope is a namespace; helpers of the three Gauss families stay apart in gauss::detail",yes
 cov:B2w:53,B2w,alias,defaultWeightContainer,fall_n::gauss::defaultWeightContainer,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B2w:54,B2w,alias,defaultPointsContainer,fall_n::gauss::defaultPointsContainer,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B2w:55,B2w,type,SimplexQuadratureRule,fall_n::gauss::detail::SimplexQuadratureRule,simplex_quadrature,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
