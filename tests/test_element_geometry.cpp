@@ -153,8 +153,6 @@ TEST_CASE("copy and assignment preserve geometry metadata") {
     CHECK(approx(copied_gp.coord(1), original_gp.coord(1), 1e-12));
     CHECK(approx(assigned_gp.coord(0), original_gp.coord(0), 1e-12));
     CHECK(approx(assigned_gp.coord(1), original_gp.coord(1), 1e-12));
-    CHECK(copied_gp.is_weighted());
-    CHECK(assigned_gp.is_weighted());
     CHECK(approx(copied_gp.weight(), geom.weight(i), 1e-12));
     CHECK(approx(assigned_gp.weight(), geom.weight(i), 1e-12));
   }

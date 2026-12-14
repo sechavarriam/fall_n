@@ -24,14 +24,11 @@ class IntegrationPoint{
      vtkIdType   id_{0};
      Array       coord_{};
      double      weight_{0.0};
-     bool        is_coordinated_{false};
-     bool        is_weighted_{false};
 
 public:
      static constexpr std::size_t dim = Dim;
 
      inline constexpr auto id()   const noexcept { return id_; };
-     inline constexpr auto id_p() const noexcept { return &id_; }; // Pointer to the id... Reqiured for VTK 
      inline constexpr auto set_id(const std::size_t id) noexcept { id_ = id; }; // No deberia ser necesario puesto que el ID se asigna desde constructor.
 
      inline constexpr const Array& coord() const noexcept { return coord_; };
@@ -39,28 +36,22 @@ public:
      inline constexpr const double* data() const noexcept { return coord_.data(); }
      inline constexpr double* data() noexcept { return coord_.data(); }
      inline constexpr auto weight() const noexcept { return weight_; }
-     inline constexpr bool is_weighted() const noexcept { return is_weighted_; }
-     inline constexpr bool is_coordinated() const noexcept { return is_coordinated_; }
 
      inline constexpr void set_coord(std::floating_point auto &...coord) noexcept
           requires(sizeof...(coord) == Dim){
           coord_ = {coord...};
-          is_coordinated_ = true;
      }
 
      inline constexpr void set_coord(const Array &coord) noexcept{
           coord_ = coord;
-          is_coordinated_ = true;
      }
 
      inline constexpr void set_coord(const double *coord) noexcept{
           std::copy(coord, coord + Dim, coord_.begin());
-          is_coordinated_ = true;
      }
 
      inline constexpr void set_weight(const double weight) noexcept{
           weight_ = weight;
-          is_weighted_ = true;
      }
 
      // Constructors 

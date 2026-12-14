@@ -239,7 +239,8 @@ void write_element_vtk(const ElementGeometry<3>& geom,
     vtkNew<vtkUnstructuredGrid> gauss_grid;
     gauss_grid->SetPoints(gauss_points);
     for (const auto& gp : geom.integration_points()) {
-        gauss_grid->InsertNextCell(VTK_VERTEX, 1, gp.id_p());
+        const vtkIdType point_id = gp.id();
+        gauss_grid->InsertNextCell(VTK_VERTEX, 1, &point_id);
     }
     attach_scalar_field(gauss_grid, "gauss_sum_coords", gauss_scalar);
     fall_n::vtk::write_vtu(

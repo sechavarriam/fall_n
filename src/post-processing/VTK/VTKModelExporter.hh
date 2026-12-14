@@ -638,7 +638,8 @@ private:
 
         for (auto& elem : domain.elements()) {
             for (auto& gp : elem.integration_points()) {
-                gauss_grid_->InsertNextCell(VTK_VERTEX, 1, gp.id_p());
+                const vtkIdType point_id = gp.id();
+                gauss_grid_->InsertNextCell(VTK_VERTEX, 1, &point_id);
             }
         }
 
