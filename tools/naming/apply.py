@@ -872,7 +872,10 @@ def main(argv=None) -> int:
         print(f"  note    {len(adl)} rows name an argument-dependent customization point "
               f"(wrap.py moves the overload, uses stay unqualified): "
               f"{', '.join(sorted({r.old for r in adl}))}")
-    deferred = [r for r in rows if r.kind in NAMESPACE_KINDS and is_class_scope(r.new_ns)]
+    # a target with an UpperCamel last segment is a class, unless the entity stays in its
+    # namespace (GaussLegendre, GaussLobatto and GaussRadau are namespaces)
+    deferred = [r for r in rows if r.kind in NAMESPACE_KINDS and is_class_scope(r.new_ns)
+                and r.new_ns != r.scope]
     if deferred:
         rows = [r for r in rows if r not in deferred]
         print(f"  note    {len(deferred)} rows move into a class (interface steps of W13), "

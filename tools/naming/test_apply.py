@@ -232,6 +232,15 @@ public:
 3,M,function,jacobian,fall_n::math::jacobian,continuum::strain,code,,yes
 4,M,function,cg,fall_n::math::cg,continuum::ops,code,,yes
 5,M,function,labels,fall_n::math::labels,continuum,code,[adl] label table of an enum,yes
+6,M,function,weights,GaussRadau::radau_weights,GaussRadau,code,,yes
+""",
+    # a rename inside a namespace whose name is UpperCamel: the entity stays, so it is no
+    # move into a class
+    "src/gauss.hh": """#pragma once
+namespace GaussRadau {
+template <int n> constexpr int weights() { return n; }
+}
+inline int w3() { return GaussRadau::weights<3>(); }
 """,
 }
 WRAPPED_EXPECT = {
@@ -241,6 +250,8 @@ WRAPPED_EXPECT = {
                      "return fall_n::math::trace(t);",
                      "double trace = 1.0; return trace;",
                      "inline int labels(E) { return 1; }", "return labels(E{});"],
+    "src/gauss.hh": ["constexpr int radau_weights() { return n; }",
+                     "return GaussRadau::radau_weights<3>();"],
     "src/exporter.hh": ["std::vector<double> trace(3, 0.0);", "static double trace(double x)",
                         "return trace(x);"],
 }
