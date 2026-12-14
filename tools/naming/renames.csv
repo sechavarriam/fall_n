@@ -2606,7 +2606,7 @@ math-gauss:95,B2,member,size,num_nodes,class:LagrangeBasis_1D,code,N10; scoped e
 math-gauss:96,B2,member,x,node,class:LagrangeBasis_1D,code,i-th node; scoped edit,yes
 math-gauss:97,B2,member,points,nodes,class:LagrangeBasis_1D,code,"nodes, not integration points; scoped edit",yes
 math-gauss:99,B2w,type,LagrangeBasis_ND,fall_n::geom::LagrangeBasis_ND,interpolation,code,tensor-product basis used by geometry::cell,yes
-math-gauss:99,B2,type,LagrangeBasis_ND,fall_n::geom::LagrangeBasis,fall_n::math,code,tensor-product basis used by geometry::cell,yes
+math-gauss:99,B2,type,LagrangeBasis_ND,fall_n::geom::LagrangeBasis,fall_n::geom,code,tensor-product basis used by geometry::cell,yes
 math-gauss:101,B2,member,coordinates_i,nodes,class:LagrangeBasis_ND,code,later interface: private with accessor,yes
 math-gauss:102,B2,member,L,axes,class:LagrangeBasis_ND,code,tuple of 1-D bases; read at Cell.hh:370,yes
 math-gauss:103,B2,member,shape_function_derivative,shape_derivative,class:LagrangeBasis_ND,code,25 chars; same token in geom bases,yes
@@ -3846,9 +3846,9 @@ answer:N4,B6aw,alias,CommittedState,fall_n::mat::CommittedState,,code,"N4: secon
 answer:N4,B6a,alias,CommittedState,fall_n::mat::LastStrain,fall_n::mat,code,"N4: second name of ElasticState (mat-core.tsv:262, merge)",yes
 math-gauss:83,B2w,function,kirchhoff_from_2pk,fall_n::math::kirchhoff_from_2pk,continuum::stress,code,[T15 (math Q1)] row math-gauss:83; src/continuum/StressMeasures.hh:77 (tau = F S F^T); 0 callers; T15 keeps this one; file math/stress.hh; needs a test,yes
 math-gauss:83,B2,function,kirchhoff_from_2pk,fall_n::math::kirchhoff_stress,fall_n::math,code,"[T15 (math Q1)] row math-gauss:83; src/continuum/StressMeasures.hh:77 (tau = F S F^T); 0 callers; T15 keeps this one; file math/stress.hh; needs a test; doc comment: push-forward of S, tau = F S F^T = phi_*(S)",yes
-math-gauss:55,B2,function,push_forward,fall_n::math::cauchy_stress,continuum::ops,code,"Piola: F S F^T / det F; doc comment: Piola push-forward of S, sigma = J^-1 F S F^T = J^-1 phi_*(S)",yes
-math-gauss:56,B2,function,pull_back,fall_n::math::second_piola,continuum::ops,code,"det F F^-1 sigma F^-T; doc comment: Piola pull-back of sigma, S = J F^-1 sigma F^-T = J phi^*(sigma)",yes
-math-gauss:88,B2,function,mandel,fall_n::math::mandel_stress,continuum::stress,code,"sym(C S); exact only when C, S commute",yes
+math-gauss:55,B2,function,push_forward,fall_n::math::cauchy_stress,fall_n::math,code,"Piola: F S F^T / det F; doc comment: Piola push-forward of S, sigma = J^-1 F S F^T = J^-1 phi_*(S)",yes
+math-gauss:56,B2,function,pull_back,fall_n::math::second_piola,fall_n::math,code,"det F F^-1 sigma F^-T; doc comment: Piola pull-back of sigma, S = J F^-1 sigma F^-T = J phi^*(sigma)",yes
+math-gauss:88,B2,function,mandel,fall_n::math::mandel_stress,fall_n::math,code,"sym(C S); exact only when C, S commute",yes
 mat-laws:97,B6b,type,FiberSectionState,fall_n::mat::SectionReport,,code,"state of FiberSection<Space>, already at namespace scope (N20)",yes
 cov:B1w:1,B1w,type,CmaEsResult,fall_n::optim::CmaEsResult,fall_n::algorithms,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
 dec:B1:jacobi_symmetric_eigen,B1,function,jacobi_symmetric_eigen,fall_n::optim::detail::jacobi_eigenpairs,fall_n::optim::detail,code,author decision 2026-12-13: eigenpairs by Jacobi rotations; the rule reads eigen as the Eigen library,yes
