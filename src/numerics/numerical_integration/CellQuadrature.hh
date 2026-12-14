@@ -24,8 +24,8 @@ public:
   using Quadr = Quadrature<num_points, PointArray>;
   using Quadr::operator();
 
-  static constexpr std::tuple< std::array<double,n>...> dir_eval_coords{GaussLegendre::evaluation_points<n>()...}; //Coordinates in each direction.
-  static constexpr std::tuple< std::array<double,n>...> dir_weights    {GaussLegendre::weights          <n>()...}; //Weights in each direction.
+  static constexpr std::tuple< std::array<double,n>...> dir_eval_coords{legendre_points<n>()...}; //Coordinates in each direction.
+  static constexpr std::tuple< std::array<double,n>...> dir_weights    {legendre_weights          <n>()...}; //Weights in each direction.
 
   //using Quadrature;
   //static constexpr std::array<std::size_t,dim> orders {(n-1)...};

@@ -10,12 +10,12 @@ namespace quadrature_detail {
 struct GaussLobattoRuleProvider {
     template <std::size_t n>
     static consteval auto evaluation_points() {
-        return GaussLobatto::evaluation_points<n>();
+        return GaussLobatto::lobatto_points<n>();
     }
 
     template <std::size_t n>
     static consteval auto weights() {
-        return GaussLobatto::weights<n>();
+        return GaussLobatto::lobatto_weights<n>();
     }
 };
 

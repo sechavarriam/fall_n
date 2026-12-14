@@ -12,7 +12,7 @@ namespace GaussLegendre{
     inline constexpr bool unsupported_gauss_legendre_weight_order = false;
 
     template<std::size_t n> requires (n>0)
-    static consteval std::array<double,n> weights(){
+    static consteval std::array<double,n> legendre_weights(){
         if constexpr (n==1){
             return std::array<double,n>{2.000000000000000000000000};
         }else if constexpr (n==2){

@@ -65,7 +65,7 @@ static consteval std::array<double, n> left_evaluation_points() {
 }
 
 template<std::size_t n, Endpoint endpoint = Endpoint::Left> requires (n > 0)
-static consteval std::array<double, n> evaluation_points() {
+static consteval std::array<double, n> radau_points() {
     if constexpr (endpoint == Endpoint::Left) {
         return left_evaluation_points<n>();
     } else {

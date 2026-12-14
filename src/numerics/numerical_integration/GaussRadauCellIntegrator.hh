@@ -11,12 +11,12 @@ template <GaussRadau::Endpoint Endpoint>
 struct GaussRadauRuleProvider {
     template <std::size_t n>
     static consteval auto evaluation_points() {
-        return GaussRadau::evaluation_points<n, Endpoint>();
+        return GaussRadau::radau_points<n, Endpoint>();
     }
 
     template <std::size_t n>
     static consteval auto weights() {
-        return GaussRadau::weights<n, Endpoint>();
+        return GaussRadau::radau_weights<n, Endpoint>();
     }
 };
 

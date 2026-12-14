@@ -60,7 +60,7 @@ static consteval std::array<double, n> left_weights() {
 }
 
 template<std::size_t n, Endpoint endpoint = Endpoint::Left> requires (n > 0)
-static consteval std::array<double, n> weights() {
+static consteval std::array<double, n> radau_weights() {
     if constexpr (endpoint == Endpoint::Left) {
         return left_weights<n>();
     } else {
