@@ -1420,7 +1420,6 @@ geom-mesh:324,B3,member,bind_all_,bind_all,class:Domain,code,private; trailing u
 geom-mesh:325,B3,member,link_geometry_to_elements,bind_points,class:Domain,code,private; 3 test callers,yes
 geom-mesh:326,B3,member,link_nodes_to_elements,bind_nodes,class:Domain,code,private,yes
 geom-mesh:327,B3,member,assemble_sieve,build,class:Domain,code,"36 calls; also caches, binds, places points",yes
-geom-mesh:331,B3,member,add_vertex,add_node,class:Domain,code,[R10] survivor; delete add_vertex(Vertex&&) and the old add_node first,yes
 geom-mesh:337,B3w,type,Mesh,fall_n::mesh::Mesh,,code,owns the non-interpolated DMPlex,yes
 geom-mesh:337,B3,type,Mesh,fall_n::mesh::Plex,fall_n::mesh,code,owns the non-interpolated DMPlex,yes
 geom-mesh:341,B3,member,set_size,set_chart,class:Mesh,code,DMPlexSetChart,yes
@@ -3751,7 +3750,6 @@ fe2-local:319,B12bw,adl,to_string(DualForm),fall_n::fe2::to_string,fall_n,code,[
 fe2-local:322,B12bw,adl,to_string(DualAnchor),fall_n::fe2::to_string,fall_n,code,[w9 a] adl overload; moves with its enum (N8),yes
 fe2-local:408,B12bw,adl,to_string(ReducedRCManagedXfemLocalModelAdapterOptions::DownscalingMode),fall_n::fe2::to_string,fall_n,code,[w9 a] adl overload; moves with its enum (N8),yes
 fe2-local:603,B12bw,adl,to_string(ReducedRCManagedLocalMultiplaneMode),fall_n::fe2::to_string,fall_n,code,[w9 a] adl overload; moves with its enum (N8),yes
-geom-mesh:470,B3w,adl,to_string(LongitudinalBiasLocation),fall_n::mesh::to_string,fall_n,code,[w9 a] adl overload; moves with its enum (N8) output strings unchanged (schema),yes
 io:61,B11w,adl,to_string(LocalVTKOutputProfile),fall_n::io::vtk::to_string,fall_n,code,[w9 a] adl overload; moves with its enum (N8) generated from one constexpr label table per enum,yes
 io:61,B11w,adl,to_string(LocalVTKCrackFilterMode),fall_n::io::vtk::to_string,fall_n,code,[w9 a] adl overload; moves with its enum (N8) generated from one constexpr label table per enum,yes
 io:61,B11w,adl,to_string(LocalVTKGaussFieldProfile),fall_n::io::vtk::to_string,fall_n,code,[w9 a] adl overload; moves with its enum (N8) generated from one constexpr label table per enum,yes
@@ -3940,31 +3938,8 @@ cov:B2w:63,B2w,function,make_simplex_rule_3d_1,fall_n::gauss::detail::make_simpl
 cov:B2w:64,B2w,function,make_simplex_rule_3d_4,fall_n::gauss::detail::make_simplex_rule_3d_4,simplex_quadrature,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
 cov:B2w:65,B2w,function,make_simplex_rule_3d_5,fall_n::gauss::detail::make_simplex_rule_3d_5,simplex_quadrature,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
 cov:B2w:66,B2w,function,gauss_jacobi_01,fall_n::gauss::gauss_jacobi_01,simplex_quadrature,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
-cov:B3w:1,B3w,concept,NodeT,fall_n::NodeT,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B3w:2,B3w,concept,private_Lagrange_check_,fall_n::mesh::private_Lagrange_check_,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B3w:3,B3w,type,LagrangeConceptTester,fall_n::mesh::LagrangeConceptTester,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B3w:4,B3w,alias,LagrangeElement1D,fall_n::mesh::LagrangeElement1D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B3w:5,B3w,alias,LagrangeElement2D,fall_n::mesh::LagrangeElement2D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B3w:6,B3w,alias,LagrangeElement3D,fall_n::mesh::LagrangeElement3D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B3w:7,B3w,concept,private_Serendipity_check_,fall_n::mesh::private_Serendipity_check_,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B3w:8,B3w,type,SerendipityConceptTester,fall_n::mesh::SerendipityConceptTester,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B3w:9,B3w,alias,SerendipityElement1D,fall_n::mesh::SerendipityElement1D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B3w:10,B3w,alias,SerendipityElement2D,fall_n::mesh::SerendipityElement2D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B3w:11,B3w,alias,SerendipityElement3D,fall_n::mesh::SerendipityElement3D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B3w:12,B3w,concept,private_Simplex_check_,fall_n::mesh::private_Simplex_check_,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B3w:13,B3w,type,SimplexConceptTester,fall_n::mesh::SimplexConceptTester,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B3w:14,B3w,alias,SimplexElement1D,fall_n::mesh::SimplexElement1D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B3w:15,B3w,alias,SimplexElement2D,fall_n::mesh::SimplexElement2D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B3w:16,B3w,alias,SimplexElement3D,fall_n::mesh::SimplexElement3D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
 cov:B3w:17,B3w,type,GenericSection,fall_n::geom::GenericSection,section,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
-cov:B3w:18,B3w,function,cell_nodes,fall_n::geom::cell_nodes,geometry::cell,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B3w:19,B3w,function,are_equal,fall_n::geom::are_equal,geometry::cell,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B3w:20,B3w,type,IntegrationPoint,fall_n::geom::IntegrationPoint,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
-cov:B3w:21,B3w,function,simplex_num_faces,fall_n::geom::simplex_num_faces,geometry::simplex,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B3w:22,B3w,constant,InPlane,fall_n::geom::InPlane,topology,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B3w:23,B3w,constant,InSpace,fall_n::geom::InSpace,topology,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B3w:24,B3w,type,Dimension,fall_n::geom::Dimension,topology,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B3w:25,B3w,concept,VertexT,fall_n::geom::VertexT,geometry,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B3w:26,B3w,type,ElementBlock,fall_n::mesh::msh::detail::ElementBlock,gmsh,code,[coverage] one block of $Elements; detail like its section (hoisted from gmsh::Element),yes
 cov:B3w:27,B3w,type,EntityPoint,fall_n::mesh::msh::detail::EntityPoint,gmsh,code,[coverage] point entity of $Entities; detail like its section (hoisted from gmsh::Entity),yes
 cov:B3w:28,B3w,type,Entity,fall_n::mesh::msh::detail::Entity,gmsh,code,[coverage] curve; surface or volume entity of $Entities; detail like its section,yes
@@ -3972,14 +3947,9 @@ cov:B3w:29,B3w,type,GmshDomainBuilder,fall_n::mesh::msh::GmshDomainBuilder,,code
 cov:B3w:30,B3w,type,MSH_ElementType,fall_n::mesh::msh::MSH_ElementType,gmsh,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
 cov:B3w:31,B3w,type,MeshFormatInfo,fall_n::mesh::msh::MeshFormatInfo,gmsh,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
 cov:B3w:32,B3w,type,NodeBlock,fall_n::mesh::msh::detail::NodeBlock,gmsh,code,[coverage] one block of $Nodes; detail like its section (hoisted from gmsh::Node),yes
-cov:B3w:33,B3w,function,make_building_domain_timoshenko_n4_lobatto,fall_n::mesh::make_building_domain_timoshenko_n4_lobatto,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
 cov:B3w:34,B3w,type,SelfWeightSpec,fall_n::mesh::SelfWeightSpec,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves,yes
 cov:B3w:35,B3w,function,apply_building_self_weight,fall_n::mesh::apply_building_self_weight,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves,yes
-cov:B3w:36,B3w,function,apply_triangular_lateral_load,fall_n::mesh::apply_triangular_lateral_load,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B3w:37,B3w,alias,index_t,fall_n::mesh::index_t,dof,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B3w:38,B3w,alias,DefaultDoFStorage,fall_n::mesh::DefaultDoFStorage,dof,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
 cov:B3w:39,B3w,function,labels,fall_n::mesh::labels,fall_n,code,"[adl] label table of an enum, found by argument-dependent lookup; [coverage] leaf kept; namespace from the file's rows and destinations.csv",yes
-cov:B3w:40,B3w,function,to_string,fall_n::mesh::to_string,fall_n,code,"[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete, status leaves, status merge, status open",yes
 cov:B3w:41,B3w,function,align_to_beam,fall_n::mesh::align_to_beam,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
 cov:B3w:59,B3w,function,read_number,fall_n::mesh::msh::detail::read_number,gmsh::detail,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 cov:B4w:1,B4w,function,apply_traction,fall_n::bc::apply_traction,surface_load,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
@@ -4371,3 +4341,6 @@ cov:B3w:56,B3w,type,LagrangeInterpolator_1D,fall_n::math::LagrangeInterpolator_1
 b3:56,B3,type,LagrangeInterpolator_1D,fall_n::math::LagrangeInterpolator1D,fall_n::math,code,kept by the author; name by analogy with math::LagrangeBasis1D (proposed; for the author's review),yes
 cov:B3w:58,B3w,type,LagrangeInterpolator_ND,fall_n::geom::LagrangeInterpolator_ND,interpolation,code,[coverage] kept by the author (research tool); next to geom::LagrangeBasis,yes
 b3:58,B3,type,LagrangeInterpolator_ND,fall_n::geom::LagrangeInterpolator,fall_n::geom,code,kept by the author; name by analogy with geom::LagrangeBasis (proposed; for the author's review),yes
+b3:188t,B3w,constant,is_lagrange_element,fall_n::mesh::detail::is_lagrange_element,,code,trait behind the LagrangeFamily concept (replaces the friend-tester idiom),yes
+b3:222t,B3w,constant,is_serendipity_element,fall_n::mesh::detail::is_serendipity_element,,code,trait behind the SerendipityFamily concept (replaces the friend-tester idiom),yes
+b3:256t,B3w,constant,is_simplex_element,fall_n::mesh::detail::is_simplex_element,,code,trait behind the SimplexFamily concept (replaces the friend-tester idiom),yes
