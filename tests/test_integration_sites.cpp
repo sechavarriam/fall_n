@@ -28,8 +28,8 @@ TEST_CASE("integration point satisfies the point view") {
     gp.set_coord(std::array<double, 3>{1.0, 2.0, 3.0});
     gp.set_weight(0.5);
 
-    CHECK(gp.coord_ref()[0] == 1.0);
-    CHECK(gp.data() == gp.coord_ref().data());
+    CHECK(gp.coord()[0] == 1.0);
+    CHECK(gp.data() == gp.coord().data());
     CHECK(approx(gp.weight(), 0.5));
 }
 

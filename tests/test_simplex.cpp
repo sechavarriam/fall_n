@@ -985,7 +985,7 @@ TEST_CASE("tet10 patch recovery reproduces a linear field on one element") {
     nodes.reserve(10);
     std::array<Node<3>*, 10> node_ptrs{};
     for (std::size_t i = 0; i < ref_nodes.size(); ++i) {
-        const auto& xi = ref_nodes[i].coord_ref();
+        const auto& xi = ref_nodes[i].coord();
         const double l0 = 1.0 - xi[0] - xi[1] - xi[2];
         const double l1 = xi[0];
         const double l2 = xi[1];
@@ -1074,7 +1074,7 @@ TEST_CASE("tet10 patch recovery reproduces a quadratic field on a patch") {
         nodes.reserve(10);
 
         for (const auto& ref_node : ref_nodes) {
-            const auto& xi = ref_node.coord_ref();
+            const auto& xi = ref_node.coord();
             const double l0 = 1.0 - xi[0] - xi[1] - xi[2];
             const double l1 = xi[0];
             const double l2 = xi[1];

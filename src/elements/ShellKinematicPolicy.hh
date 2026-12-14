@@ -224,7 +224,7 @@ struct Corotational {
         // Reference centroid
         Eigen::Vector3d x_ref_bar = Eigen::Vector3d::Zero();
         for (int I = 0; I < n_nodes; ++I) {
-            auto coords = geometry->node_p(I).coord_ref();
+            auto coords = geometry->node_p(I).coord();
             x_ref_bar += Eigen::Vector3d(coords[0], coords[1], coords[2]);
         }
         x_ref_bar /= n_nodes;
@@ -232,7 +232,7 @@ struct Corotational {
         // Deformed centroid
         Eigen::Vector3d x_def_bar = Eigen::Vector3d::Zero();
         for (int I = 0; I < n_nodes; ++I) {
-            auto coords = geometry->node_p(I).coord_ref();
+            auto coords = geometry->node_p(I).coord();
             Eigen::Vector3d x_def(
                 coords[0] + u_global[I * 6 + 0],
                 coords[1] + u_global[I * 6 + 1],
@@ -243,7 +243,7 @@ struct Corotational {
 
         // Deformational displacement for each node
         for (int I = 0; I < n_nodes; ++I) {
-            auto coords = geometry->node_p(I).coord_ref();
+            auto coords = geometry->node_p(I).coord();
             Eigen::Vector3d X_I(coords[0], coords[1], coords[2]);
             Eigen::Vector3d u_I(u_global[I*6], u_global[I*6+1], u_global[I*6+2]);
             Eigen::Vector3d x_I = X_I + u_I;

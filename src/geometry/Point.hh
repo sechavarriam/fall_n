@@ -30,7 +30,6 @@ namespace geometry {
       [[nodiscard]] constexpr const std::array<double, Dim>& coord() const noexcept { return coord_; }
       [[nodiscard]] constexpr double coord(std::size_t i) const noexcept { return coord_[i]; }
 
-      [[nodiscard]] constexpr const std::array<double, Dim>& coord_ref() const noexcept { return coord_; }
       [[nodiscard]] constexpr const double* data() const noexcept { return coord_.data(); }
       [[nodiscard]] constexpr double* data() noexcept { return coord_.data(); }
 
@@ -63,9 +62,8 @@ namespace geometry {
   template <typename T>
   concept PointViewT = requires(T point, const T cpoint) {
       { T::dim } -> std::convertible_to<std::size_t>;
-      { cpoint.coord()              } -> std::convertible_to<std::array<double, T::dim>>;
+      { cpoint.coord()              } -> std::same_as<const std::array<double, T::dim>&>;
       { cpoint.coord(std::size_t{}) } -> std::convertible_to<double>;
-      { cpoint.coord_ref()          } -> std::same_as<const std::array<double, T::dim>&>;
       { cpoint.data()               } -> std::same_as<const double*>;
       { point.data()                } -> std::convertible_to<const double*>;
   };

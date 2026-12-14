@@ -77,7 +77,6 @@ public:
 
     [[nodiscard]] const std::array<double, dim>& coord() const noexcept { return integration_point_->coord(); }
     [[nodiscard]] double coord(std::size_t i) const noexcept { return integration_point_->coord(i); }
-    [[nodiscard]] const std::array<double, dim>& coord_ref() const noexcept { return integration_point_->coord_ref(); }
     [[nodiscard]] const double* data() const noexcept { return integration_point_->data(); }
     [[nodiscard]] double* data() noexcept { return integration_point_->data(); }
     [[nodiscard]] double weight() const noexcept { return integration_point_->weight(); }

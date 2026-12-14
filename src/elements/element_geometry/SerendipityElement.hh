@@ -58,7 +58,7 @@ public:
     std::size_t tag_{0};
     // Geometry-only binding used by interpolation and Jacobian evaluation.
     PointArray points_{};
-    // Cache raw coordinate pointers to avoid repeated coord()/coord_ref() calls
+    // Cache raw coordinate pointers to avoid repeated coord() calls
     // inside map_local_point() and evaluate_jacobian().
     CoordPtrArray coord_data_{};
     // Analysis-layer binding used for DoFs, constraints, and PETSc layout.

@@ -1317,7 +1317,7 @@ private:
         std::array<double, nvoigt> recovered{};
         for (std::size_t node = 0; node < num_nodes; ++node) {
             recovered.fill(0.0);
-            const auto& eval_coord = domain.vertex(node).coord_ref();
+            const auto& eval_coord = domain.vertex(node).coord();
             const std::span<const PatchRecoveryObservation<dim>> patch{
                 patches[node].data(), patches[node].size()};
 

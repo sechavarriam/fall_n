@@ -139,8 +139,8 @@ private:
 
     // Reference-configuration node coordinates.
     auto node_coords() const {
-        const auto& x0_ref = geometry_->point_p(0).coord_ref();
-        const auto& x1_ref = geometry_->point_p(1).coord_ref();
+        const auto& x0_ref = geometry_->point_p(0).coord();
+        const auto& x1_ref = geometry_->point_p(1).coord();
 
         Eigen::Vector<double, Dim> x0, x1;
         for (std::size_t i = 0; i < Dim; ++i) {

@@ -330,7 +330,7 @@ TEST_CASE("node array constructor") {
     const std::array<double, 3> coords{1.5, -2.0, 4.25};
     Node<3> n{7, coords};
     CHECK(n.id() == 7);
-    CHECK(n.coord_ref() == coords);
+    CHECK(n.coord() == coords);
 }
 
 TEST_CASE("node dof_data aliases the dof span") {

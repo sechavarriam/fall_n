@@ -55,10 +55,10 @@ TEST_CASE("set_coord by index and by array") {
     CHECK(approx(p.coord(2), 9.0));
 }
 
-TEST_CASE("coord_ref returns a reference to the internal array") {
+TEST_CASE("coord returns a reference to the internal array") {
     geometry::Point<2> p{3.0, 4.0};
-    const auto& ref = p.coord_ref();
-    CHECK(&ref == &p.coord_ref());  // same object
+    const auto& ref = p.coord();
+    CHECK(&ref == &p.coord());  // same object
     CHECK(approx(ref[0], 3.0));
     CHECK(approx(ref[1], 4.0));
 }
@@ -81,8 +81,8 @@ TEST_CASE("Point is usable at compile time") {
     static_assert(arr[0] == 1.0);
     static_assert(arr[1] == 2.0);
     static_assert(arr[2] == 3.0);
-    // coord_ref at runtime
-    const auto& ref = p.coord_ref();
+    // coord at runtime
+    const auto& ref = p.coord();
     CHECK(approx(ref[0], 1.0));
 }
 
@@ -110,7 +110,7 @@ TEST_CASE("variadic constructor rejects the wrong arity") {
 TEST_CASE("coord aliases the internal storage for lvalues") {
     geometry::Point<3> p{2.0, 4.0, 6.0};
     const auto& coords = p.coord();
-    CHECK(&coords == &p.coord_ref());
+    CHECK(&coords == &p.coord());
     CHECK(coords.data() == p.data());
 }
 

@@ -35,7 +35,6 @@ class MaterialPoint{// Legacy name for a continuum constitutive site.
 
         [[nodiscard]] const std::array<double, dim>& coord() const noexcept { return gauss_point_->coord(); }
         [[nodiscard]] double coord(std::size_t i) const noexcept { return gauss_point_->coord(i); }
-        [[nodiscard]] const std::array<double, dim>& coord_ref() const noexcept { return gauss_point_->coord_ref(); }
         [[nodiscard]] const double* data() const noexcept { return gauss_point_->data(); }
         [[nodiscard]] double* data() noexcept { return gauss_point_->data(); }
         [[nodiscard]] double weight() const noexcept { return gauss_point_->weight(); }

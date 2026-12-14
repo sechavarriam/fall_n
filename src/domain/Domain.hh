@@ -114,7 +114,7 @@ public:
 
 private:
     static Node<dim> make_node_from_vertex(const geometry::Vertex<dim>& vertex) {
-        return Node<dim>(vertex.id(), vertex.coord_ref());
+        return Node<dim>(vertex.id(), vertex.coord());
     }
 
     void invalidate_vertex_index() noexcept {
@@ -543,7 +543,7 @@ public:
     };
 
     Node<dim> *add_node(Node<dim> &&node){
-        vertices_.emplace_back(geometry::Vertex<dim>(node.id(), node.coord_ref()));
+        vertices_.emplace_back(geometry::Vertex<dim>(node.id(), node.coord()));
         invalidate_vertex_index();
         invalidate_node_cache();
         ensure_node_cache();

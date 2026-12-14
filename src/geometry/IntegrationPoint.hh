@@ -36,7 +36,6 @@ public:
 
      inline constexpr const Array& coord() const noexcept { return coord_; };
      inline constexpr double coord(const std::size_t i) const noexcept { return coord_[i]; };
-     inline constexpr const Array& coord_ref() const noexcept { return coord_; }
      inline constexpr const double* data() const noexcept { return coord_.data(); }
      inline constexpr double* data() noexcept { return coord_.data(); }
      inline constexpr auto weight() const noexcept { return weight_; }
