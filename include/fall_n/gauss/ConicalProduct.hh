@@ -299,25 +299,28 @@ inline auto make_conical(int n_per_dir) -> DynamicRule<Dim>
 template <std::size_t TopDim, std::size_t NPerDir>
 class ConicalProduct
 {
-    static constexpr std::size_t N = []{
+public:
+    static constexpr std::size_t num_points = []{
         std::size_t val = 1;
         for (std::size_t k = 0; k < TopDim; ++k) val *= NPerDir;
         return val;
     }();
+
+private:
 
     using point_type          = std::array<double, TopDim>;
     using xi_type = std::span<const double>;
 
     // ── Static storage, populated once at program startup ────────────
     struct RuleData {
-        std::array<point_type,  N> points{};
-        std::array<double, N> weights{};
+        std::array<point_type,  num_points> points{};
+        std::array<double, num_points> weights{};
     };
 
     static inline const RuleData rule_ = []{
         auto cpr = make_conical<TopDim>(static_cast<int>(NPerDir));
         RuleData r{};
-        for (std::size_t i = 0; i < N; ++i) {
+        for (std::size_t i = 0; i < num_points; ++i) {
             r.points[i]  = cpr.points[i];
             r.weights[i] = cpr.weights[i];
         }
@@ -325,8 +328,6 @@ class ConicalProduct
     }();
 
 public:
-
-    static constexpr std::size_t num_points = N;
 
     static auto xi(std::size_t i) noexcept
         -> xi_type
@@ -345,7 +346,7 @@ public:
 
         if constexpr (std::is_arithmetic_v<std::decay_t<ReturnType>>) {
             double result = 0.0;
-            for (std::size_t i = 0; i < N; ++i) {
+            for (std::size_t i = 0; i < num_points; ++i) {
                 result += rule_.weights[i]
                         * f(xi_type{rule_.points[i].data(), TopDim});
             }
@@ -355,7 +356,7 @@ public:
             // Eigen matrices or other algebraic types
             auto result = (f(xi_type{rule_.points[0].data(), TopDim})
                           * rule_.weights[0]).eval();
-            for (std::size_t i = 1; i < N; ++i) {
+            for (std::size_t i = 1; i < num_points; ++i) {
                 result += f(xi_type{rule_.points[i].data(), TopDim})
                         * rule_.weights[i];
             }

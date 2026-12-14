@@ -138,7 +138,7 @@ inline auto recover(const CondensedSystem& cs,
 {
     if (u_ext.size() != cs.K_hat.rows())
         throw std::invalid_argument(
-            "recover_internal: u_ext size must match K_hat dimension.");
+            "math::recover: u_ext size must match K_hat dimension.");
 
     return cs.K_ii_inv * (cs.f_i - cs.K_ie * u_ext);
 }

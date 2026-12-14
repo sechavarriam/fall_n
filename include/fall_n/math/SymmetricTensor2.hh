@@ -524,8 +524,8 @@ public:
 
     // ── Comparison ───────────────────────────────────────────────────────────
 
-    bool is_close(const SymmetricTensor2& other, double tol = 1e-12) const noexcept {
-        return (voigt_ - other.voigt_).norm() < tol;
+    bool is_close(const SymmetricTensor2& other, double atol = 1e-12) const noexcept {
+        return (voigt_ - other.voigt_).norm() < atol;
     }
 
 private:

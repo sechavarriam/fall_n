@@ -230,8 +230,8 @@ public:
 
     // ── Comparison ───────────────────────────────────────────────────────────
 
-    bool is_close(const Tensor4& other, double tol = 1e-12) const noexcept {
-        return (data_ - other.data_).norm() < tol;
+    bool is_close(const Tensor4& other, double atol = 1e-12) const noexcept {
+        return (data_ - other.data_).norm() < atol;
     }
 
 private:

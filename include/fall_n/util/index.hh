@@ -25,25 +25,23 @@ namespace fall_n::util {
 
 
 
-template <unsigned short... N> // TODO: Optimize using ranges and fold expressions.
-static inline constexpr std::size_t flatten(auto... ijk) 
+// Inverse of unflatten: the first index runs fastest (column-major).
+template <std::size_t... N>
+static inline constexpr std::size_t flatten(auto... ijk)
 requires(sizeof...(N) == sizeof...(ijk))
 {
   constexpr std::size_t dim = sizeof...(N);
 
-  std::array<std::size_t, dim> array_limits{N...  };
-  std::array<std::size_t, dim> md_index    {ijk...}; 
-  
-  auto n = md_index[0];
+  const std::array<std::size_t, dim> array_limits{N...};
+  const std::array<std::size_t, dim> md_index{static_cast<std::size_t>(ijk)...};
 
-  //Row major order
-  for (std::size_t i = 1; i < dim; ++i) {
-    n *= array_limits[i];
-    n += md_index[i];
+  std::size_t n = md_index[dim - 1];
+  for (std::size_t k = dim - 1; k-- > 0;) {
+    n = n * array_limits[k] + md_index[k];
   }
 
   return n;
-}; 
+}
 
 
 template <std::size_t... N> //<Nx, Ny, Nz ,...> 
