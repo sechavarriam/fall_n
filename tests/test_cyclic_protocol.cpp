@@ -69,15 +69,8 @@ constexpr auto extended = std::span<const double>{fall_n::kExtendedValidationAmp
 
 }  // namespace
 
-TEST_CASE("default overload equals the 20-amplitude protocol") {
-    for (int i = 0; i <= 200; ++i) {
-        const double p = static_cast<double>(i) / 200.0;
-        CHECK(approx(fall_n::cyclic_displacement(p), fall_n::cyclic_displacement(p, legacy), 1e-15));
-    }
-}
-
 TEST_CASE("protocol shape") {
-    auto legacy_fn = [](double p) { return fall_n::cyclic_displacement(p); };
+    auto legacy_fn = [](double p) { return fall_n::cyclic_displacement(p, legacy); };
     auto extended_fn = [](double p) { return fall_n::cyclic_displacement(p, extended); };
 
     SUBCASE("20 amplitudes") {
@@ -95,9 +88,9 @@ TEST_CASE("protocol shape") {
 }
 
 TEST_CASE("known values") {
-    CHECK(approx(fall_n::cyclic_displacement(1.0 / 24.0), 0.00125));
-    CHECK(approx(fall_n::cyclic_displacement(1.0 / 12.0), 0.0025));
-    CHECK(approx(fall_n::cyclic_displacement(11.0 / 12.0), -0.020));
+    CHECK(approx(fall_n::cyclic_displacement(1.0 / 24.0, legacy), 0.00125));
+    CHECK(approx(fall_n::cyclic_displacement(1.0 / 12.0, legacy), 0.0025));
+    CHECK(approx(fall_n::cyclic_displacement(11.0 / 12.0, legacy), -0.020));
 
     const int n_seg = fall_n::cyclic_segment_count(extended.size());
     const double p_pos_50 = static_cast<double>(3 * 5 + 1) / n_seg;

@@ -4,12 +4,10 @@
 //
 //  Triangular cyclic displacement protocol utilities.
 //
-//  Default overload:
-//    Legacy geometric amplitudes {±2.5, ±5, ±10, ±20} mm.
-//
-//  Parameterised overload:
-//    Any monotonically increasing set of absolute amplitudes expressed in
-//    metres, e.g. {0.0025, 0.005, 0.010, 0.020, 0.035, 0.050}.
+//  cyclic_displacement takes any monotonically increasing set of absolute
+//  amplitudes expressed in metres, e.g. {0.0025, 0.005, 0.010, 0.020,
+//  0.035, 0.050}. kLegacyCyclicAmplitudesM holds the legacy geometric
+//  amplitudes {±2.5, ±5, ±10, ±20} mm.
 //
 //  Each amplitude level has 3 segments: 0 → +A, +A → −A, −A → 0.
 // =============================================================================
@@ -72,12 +70,6 @@ inline double cyclic_displacement(double p, std::span<const double> amplitudes_m
     case 2:  return -A * (1.0 - f);        // −A → 0
     default: return 0.0;
     }
-}
-
-/// Backward-compatible legacy overload.
-inline double cyclic_displacement(double p)
-{
-    return cyclic_displacement(p, std::span<const double>{kLegacyCyclicAmplitudesM});
 }
 
 /// Prescribed displacement history sampled uniformly in protocol time.
