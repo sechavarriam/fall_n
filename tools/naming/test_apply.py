@@ -323,6 +323,7 @@ inline const char* name(BeamFamily f) {
     switch (f) { case GaussLegendre: return "legendre"; default: return "lobatto"; }
 }
 template <BeamFamily F> struct Pick;
+template <BeamFamily Family, int n> struct Sel { static constexpr bool lo = Family == BeamFamily::GaussLobatto; };
 template <> struct Pick<BeamFamily::GaussLegendre> { static constexpr Endpoint e = Endpoint::Left; };
 template <int D> struct ConicalRule { int n; };
 template <int D> inline auto conical(int n) -> ConicalRule<D> { return ConicalRule<D>{n}; }
@@ -373,6 +374,10 @@ def check_enums():
         if p.returncode != 0:
             print(f"batch E failed:\n{p.stdout}{p.stderr}")
             return 1
+        if "template parameter Family takes the new name of BeamFamily" not in p.stdout:
+            print("batch E: a template parameter named like the new type must be reported\n"
+                  + p.stdout)
+            failures += 1
         for rel, needles in ENUMS_EXPECT.items():
             text = (root / rel).read_text(encoding="utf-8")
             for n in needles:

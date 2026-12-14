@@ -1092,6 +1092,26 @@ def main(argv=None) -> int:
         elif r.kind in MEMBER_KINDS and kinds & member_kinds:
             warnings.append(f"{r.id} {r.old} -> {r.new_leaf}: the new name is already a member "
                             f"somewhere; check for overload capture")
+    # a template parameter that already carries the new name of a type row shadows the
+    # renamed type in its template (`template <Family Family>` compiles and reads badly)
+    type_rows = {r.old: r for r in rows if r.kind in ("type", "alias", "enum", "concept")
+                 and r.new_leaf != r.old}
+    if type_rows:
+        by_new = collections.defaultdict(list)
+        for r in type_rows.values():
+            by_new[r.new_leaf].append(r)
+        for f in files:
+            text = f.read_text(encoding="utf-8", errors="replace")
+            olds = {o for o in type_rows if o in text}
+            if not olds:
+                continue
+            toks = [t for t in tokenize(text) if t.kind not in ("ws", "lc", "bc")]
+            for name, (first, _last) in template_parameters(toks):
+                for r in by_new.get(name, ()):
+                    if r.old in olds:
+                        warnings.append(f"{f.relative_to(root).as_posix()}:{first}: template "
+                                        f"parameter {name} takes the new name of {r.old}; "
+                                        f"rename the parameter (N17)")
     forced = read_positions(args.positions) if args.positions else {}
 
     # --- substitution ---
