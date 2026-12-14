@@ -36,10 +36,10 @@ double exact_line_monomial_integral(int degree) {
 }
 
 // Every monomial up to the advertised exactness degree integrates exactly on [-1, 1].
-template <fall_n::gauss::Family Family, std::size_t n>
+template <fall_n::gauss::Family family, std::size_t n>
 void check_exactness_family() {
-    using Quadrature = fall_n::gauss::FamilyRule<Family, n>;
-    constexpr int max_degree = fall_n::gauss::FamilyTraits<Family, n>::exact_degree;
+    using Quadrature = fall_n::gauss::FamilyRule<family, n>;
+    constexpr int max_degree = fall_n::gauss::FamilyTraits<family, n>::exact_degree;
     for (int degree = 0; degree <= max_degree; ++degree) {
         INFO("points: " << n << ", degree: " << degree);
         CHECK_WITHIN(integrate_monomial<Quadrature>(degree),

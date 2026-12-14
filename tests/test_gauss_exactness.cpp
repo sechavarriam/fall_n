@@ -153,15 +153,15 @@ struct FamilyInfo {
     std::string_view source;  // where the remainder comes from
 };
 
-template <fall_n::gauss::Family Family>
+template <fall_n::gauss::Family family>
 constexpr FamilyInfo family_info()
 {
     using enum fall_n::gauss::Family;
-    if constexpr (Family == legendre) {
+    if constexpr (family == legendre) {
         return {"Gauss-Legendre", "Abramowitz and Stegun (1964) 25.4.29"};
-    } else if constexpr (Family == lobatto) {
+    } else if constexpr (family == lobatto) {
         return {"Gauss-Lobatto", "Abramowitz and Stegun (1964) 25.4.32"};
-    } else if constexpr (Family == radau_left) {
+    } else if constexpr (family == radau_left) {
         return {"left Gauss-Radau", "Abramowitz and Stegun (1964) 25.4.31"};
     } else {
         return {"right Gauss-Radau", "Abramowitz and Stegun (1964) 25.4.31, mirrored"};
@@ -170,40 +170,40 @@ constexpr FamilyInfo family_info()
 
 // Degree of exactness from theory. The one-point Lobatto and Radau members of the library
 // are the midpoint rule (node 0, weight 2), degree 1.
-template <fall_n::gauss::Family Family>
+template <fall_n::gauss::Family family>
 int theory_degree(int n)
 {
     using enum fall_n::gauss::Family;
-    if (Family == legendre || n == 1) return 2 * n - 1;
-    if (Family == lobatto) return 2 * n - 3;
+    if (family == legendre || n == 1) return 2 * n - 1;
+    if (family == lobatto) return 2 * n - 3;
     return 2 * n - 2;
 }
 
-template <fall_n::gauss::Family Family>
+template <fall_n::gauss::Family family>
 double line_remainder(int n)
 {
     using enum fall_n::gauss::Family;
-    if (Family == legendre || n == 1) return legendre_remainder(n);
-    if (Family == lobatto) return lobatto_remainder(n);
-    if (Family == radau_left) return radau_remainder(n);
+    if (family == legendre || n == 1) return legendre_remainder(n);
+    if (family == lobatto) return lobatto_remainder(n);
+    if (family == radau_left) return radau_remainder(n);
     return -radau_remainder(n);
 }
 
-template <fall_n::gauss::Family Family, std::size_t n>
+template <fall_n::gauss::Family family, std::size_t n>
 void check_line_rule()
 {
-    using Rule = fall_n::gauss::FamilyRule<Family, n>;
+    using Rule = fall_n::gauss::FamilyRule<family, n>;
     constexpr int points = static_cast<int>(n);
-    constexpr int declared = fall_n::gauss::FamilyTraits<Family, n>::exact_degree;
-    constexpr FamilyInfo info = family_info<Family>();
+    constexpr int declared = fall_n::gauss::FamilyTraits<family, n>::exact_degree;
+    constexpr FamilyInfo info = family_info<family>();
 
     const LineScan s = scan_line<Rule>(declared);
-    const double remainder = line_remainder<Family>(points);
+    const double remainder = line_remainder<family>(points);
     const std::string rule =
         std::format("{} {} {}", info.name, points, points == 1 ? "point" : "points");
 
     INFO(rule << ": declared degree " << declared << ", achieved " << s.achieved);
-    CHECK(declared == theory_degree<Family>(points));
+    CHECK(declared == theory_degree<family>(points));
     CHECK(s.achieved == declared);
     verify(std::format("{}: worst error up to degree {}", rule, declared), s.worst, 0.0,
            exact_rtol, "exact");
@@ -211,10 +211,10 @@ void check_line_rule()
            s.miss / remainder, 1.0, remainder_rtol, info.source);
 }
 
-template <fall_n::gauss::Family Family, std::size_t... n>
+template <fall_n::gauss::Family family, std::size_t... n>
 void check_line_family(std::index_sequence<n...>)
 {
-    (check_line_rule<Family, n + 1>(), ...);
+    (check_line_rule<family, n + 1>(), ...);
 }
 
 // ── Tensor-product cells ────────────────────────────────────────────────────────────

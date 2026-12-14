@@ -33,7 +33,7 @@ static_assert(fall_n::util::is_complete(labels(Family{})));
 
 namespace fall_n::gauss::detail {
 
-template <Family Family, std::size_t n>
+template <Family family, std::size_t n>
 struct RuleFor;
 
 template <std::size_t n>
@@ -60,26 +60,26 @@ struct RuleFor<Family::radau_right, n> {
 
 namespace fall_n::gauss {
 
-template <Family Family, std::size_t n>
-using FamilyRule = typename detail::RuleFor<Family, n>::type;
+template <Family family, std::size_t n>
+using FamilyRule = typename detail::RuleFor<family, n>::type;
 
-template <Family Family, std::size_t n>
+template <Family family, std::size_t n>
 struct FamilyTraits {
     static constexpr std::size_t num_points = n;
     static constexpr bool has_left_end =
-        (Family == Family::lobatto ||
-         Family == Family::radau_left) &&
+        (family == Family::lobatto ||
+         family == Family::radau_left) &&
         (n >= 2);
     static constexpr bool has_right_end =
-        (Family == Family::lobatto ||
-         Family == Family::radau_right) &&
+        (family == Family::lobatto ||
+         family == Family::radau_right) &&
         (n >= 2);
     static constexpr int exact_degree = []() constexpr {
         if constexpr (n == 1) {
             return 1;
-        } else if constexpr (Family == Family::legendre) {
+        } else if constexpr (family == Family::legendre) {
             return static_cast<int>(2 * n - 1);
-        } else if constexpr (Family == Family::lobatto) {
+        } else if constexpr (family == Family::lobatto) {
             return static_cast<int>(2 * n - 3);
         } else {
             return static_cast<int>(2 * n - 2);
