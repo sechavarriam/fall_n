@@ -16,6 +16,7 @@
 //
 // =============================================================================
 
+#include <algorithm>
 #include <iostream>
 #include <array>
 #include <functional>
