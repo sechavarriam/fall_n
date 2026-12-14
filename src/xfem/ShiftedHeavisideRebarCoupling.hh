@@ -4,7 +4,7 @@
 #include "XFEMDofManager.hh"
 #include "XFEMEnrichment.hh"
 
-#include "../model/PrismaticDomainBuilder.hh"
+#include "../model/ReinforcedDomainBuilder.hh"
 
 #include <array>
 #include <cmath>

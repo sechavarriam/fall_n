@@ -40,7 +40,7 @@
 #include "src/materials/MaterialBranch.hh"
 #include "src/materials/RCSectionLayout.hh"
 #include "src/materials/SectionConstitutiveSnapshot.hh"
-#include "src/model/PrismaticDomainBuilder.hh"
+#include "src/model/ReinforcedDomainBuilder.hh"
 #include <fall_n/gauss/Family.hh>
 #include "src/post-processing/VTK/VTKConstitutiveCurveWriter.hh"
 #include "src/post-processing/VTK/VTKLabelArrays.hh"

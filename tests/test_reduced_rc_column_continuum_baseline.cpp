@@ -9,7 +9,7 @@
 #include "src/materials/update_strategy/IntegrationStrategy.hh"
 #include "src/materials/constitutive_models/non_lineal/MenegottoPintoSteel.hh"
 #include "src/materials/RCSectionLayout.hh"
-#include "src/model/PrismaticDomainBuilder.hh"
+#include "src/model/ReinforcedDomainBuilder.hh"
 #include "src/model/Model.hh"
 #include "src/petsc/PetscRaii.hh"
 

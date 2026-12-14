@@ -191,6 +191,7 @@ model/ModelCheckpoint.hh,Model.hh,model,merge
 model/ModelState.hh,Model.hh,model,public
 model/NodeSelector.hh,bc/Selector.hh,bc,public
 model/PrismaticDomainBuilder.hh,mesh/box.hh,mesh,public
+model/ReinforcedDomainBuilder.hh,rc/reinforced_box.hh,rc,public
 model/StructuralModelBuilder.hh,elem/FrameBuilder.hh,elem,public
 numerics/Interpolation/GenericInterpolant.hh,-,-,delete
 numerics/Interpolation/LagrangeInterpolation.hh,geom/LagrangeBasis.hh,geom,public

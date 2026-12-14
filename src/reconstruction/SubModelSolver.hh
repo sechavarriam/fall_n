@@ -59,7 +59,7 @@
 #include "../materials/SubmodelMaterialFactoryDefaults.hh"
 
 #include "../model/Model.hh"
-#include "../model/PrismaticDomainBuilder.hh"   // RebarElementRange
+#include "../model/ReinforcedDomainBuilder.hh"   // RebarElementRange
 #include "../continuum/KinematicPolicy.hh"
 #include "../elements/ContinuumElement.hh"
 #include "../elements/TrussElement.hh"

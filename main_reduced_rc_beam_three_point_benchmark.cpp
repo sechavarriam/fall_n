@@ -30,7 +30,7 @@
 #include "src/elements/TimoshenkoBeamN.hh"
 #include "src/elements/TrussElement.hh"
 #include "src/model/Model.hh"
-#include "src/model/PrismaticDomainBuilder.hh"
+#include "src/model/ReinforcedDomainBuilder.hh"
 #include "src/materials/LinealElasticMaterial.hh"
 #include "src/materials/Material.hh"
 #include "src/materials/MaterialPolicy.hh"

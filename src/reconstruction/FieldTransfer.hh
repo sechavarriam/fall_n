@@ -49,7 +49,7 @@
 #include <Eigen/Dense>
 #include <petsc.h>
 
-#include "../model/PrismaticDomainBuilder.hh"
+#include "../model/ReinforcedDomainBuilder.hh"
 #include "../materials/constitutive_models/non_lineal/FiberSection.hh"
 #include "../materials/Strain.hh"
 

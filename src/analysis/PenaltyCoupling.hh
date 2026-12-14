@@ -14,7 +14,7 @@
 #include <petscmat.h>
 #include <petscvec.h>
 
-#include "../model/PrismaticDomainBuilder.hh"
+#include "../model/ReinforcedDomainBuilder.hh"
 
 namespace fall_n {
 
