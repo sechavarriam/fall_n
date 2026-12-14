@@ -29,14 +29,12 @@ $Elements
 $EndElements
 */
 
-    namespace Element{
-        struct EntityBlock
-        {
-            std::size_t numElementsInBlock{};
-            int entityDim{}, entityTag{}, elementType{};
+    struct ElementBlock
+    {
+        std::size_t numElementsInBlock{};
+        int entityDim{}, entityTag{}, elementType{};
 
-            std::map<std::size_t, std::vector<std::size_t>> elementTags;
-        };
+        std::map<std::size_t, std::vector<std::size_t>> elementTags;
     };
 
     struct ElementInfo
@@ -46,7 +44,7 @@ $EndElements
         std::size_t minElementTag{};
         std::size_t maxElementTag{};
 
-        std::vector<Element::EntityBlock> entityBlocks;
+        std::vector<ElementBlock> entityBlocks;
 
         //Default constructor
         ElementInfo() = default;
@@ -95,8 +93,8 @@ $EndElements
                     line_limit = keword_info.find_first_of('\n', char_pos);
                     elementTags.emplace(std::move(e_tag), std::move(node_tags));
                 }
-                //entityBlocks.emplace_back(std::move(Element::EntityBlock{numElementsInBlock,entityDim, entityTag, elementType, elementTags}));
-                entityBlocks.emplace_back(Element::EntityBlock{numElementsInBlock,entityDim, entityTag, elementType, elementTags});
+                //entityBlocks.emplace_back(std::move(ElementBlock{numElementsInBlock,entityDim, entityTag, elementType, elementTags}));
+                entityBlocks.emplace_back(ElementBlock{numElementsInBlock,entityDim, entityTag, elementType, elementTags});
             };
             for (std::size_t i = 0; i < numEntityBlocks; ++i) parse_entity_block();
         };

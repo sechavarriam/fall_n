@@ -33,15 +33,13 @@ $Nodes
   ...
 $EndNodes
 */
-    namespace Node{
-        struct EntityBlock
-        {
-            int entityDim{}, entityTag{}, parametric{};
-            std::size_t numNodesInBlock{};
+    struct NodeBlock
+    {
+        int entityDim{}, entityTag{}, parametric{};
+        std::size_t numNodesInBlock{};
 
-            std::vector<int> nodeTag;
-            std::vector<std::array<double, 3>> coordinates; // This should be another struct or tuple if parametric is allowed
-        };
+        std::vector<int> nodeTag;
+        std::vector<std::array<double, 3>> coordinates; // This should be another struct or tuple if parametric is allowed
     };
 
     struct NodesInfo
@@ -51,7 +49,7 @@ $EndNodes
         std::size_t minNodeTag{};
         std::size_t maxNodeTag{};
 
-        std::vector<Node::EntityBlock> entityBlocks;
+        std::vector<NodeBlock> entityBlocks;
 
         //default constructor
         NodesInfo() = default;
@@ -96,8 +94,8 @@ $EndNodes
                     get_number(z);
                     coordinates.push_back({x, y, z});
                 }
-                //entityBlocks.emplace_back(std::move(Node::EntityBlock{entityDim, entityTag, parametric, numNodesInBlock, nodeTag, coordinates}));
-                entityBlocks.emplace_back(Node::EntityBlock{entityDim, entityTag, parametric, numNodesInBlock, nodeTag, coordinates});
+                //entityBlocks.emplace_back(std::move(NodeBlock{entityDim, entityTag, parametric, numNodesInBlock, nodeTag, coordinates}));
+                entityBlocks.emplace_back(NodeBlock{entityDim, entityTag, parametric, numNodesInBlock, nodeTag, coordinates});
             };
             for (std::size_t i = 0; i < numEntityBlocks; ++i) parse_entity_block();
         };

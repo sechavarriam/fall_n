@@ -43,37 +43,34 @@ $EndEntities
 
 namespace gmsh
 {
-    namespace Entity
+    struct EntityPoint
     {
-        struct Point
-        {
-            int tag{};
-            double X{}, Y{}, Z{};
-            std::size_t num_physical_tags{};
-            std::vector<int> physical_tags;
-        };
+        int tag{};
+        double X{}, Y{}, Z{};
+        std::size_t num_physical_tags{};
+        std::vector<int> physical_tags;
+    };
 
-        struct GeneralEntity // Curve, Surface, Volume
-        {
-            int tag{};
-            double minX{}, minY{}, minZ{};
-            double maxX{}, maxY{}, maxZ{};
+    struct Entity // Curve, Surface, Volume
+    {
+        int tag{};
+        double minX{}, minY{}, minZ{};
+        double maxX{}, maxY{}, maxZ{};
 
-            std::size_t  num_physical_tags{};
-            std::vector<int> physical_tags;
-            std::size_t  num_bounding_entities{}; // numBoundingPoints, numBoundingCurves, numBoundingSurfaces
-            std::vector<int> bounding_entities;
-        };
-    }; // namespace Entity
+        std::size_t  num_physical_tags{};
+        std::vector<int> physical_tags;
+        std::size_t  num_bounding_entities{}; // numBoundingPoints, numBoundingCurves, numBoundingSurfaces
+        std::vector<int> bounding_entities;
+    };
 
     struct EntitiesInfo
     {
         std::array<std::size_t, 4> num_entities{0, 0, 0, 0}; // numPoints(size_t) numCurves(size_t) numSurfaces(size_t) numVolumes(size_t)
 
-        std::vector<Entity::Point>         points;
-        std::vector<Entity::GeneralEntity> curves;
-        std::vector<Entity::GeneralEntity> surfaces;
-        std::vector<Entity::GeneralEntity> volumes;
+        std::vector<EntityPoint> points;
+        std::vector<Entity>      curves;
+        std::vector<Entity>      surfaces;
+        std::vector<Entity>      volumes;
 
         EntitiesInfo(std::string_view keword_info)
         {
@@ -110,12 +107,12 @@ namespace gmsh
                     int physical_tag{};
                     physical_tags.push_back(get_number(physical_tag));
                 }
-                //points.emplace_back(std::move(Point{tag, X, Y, Z, num_physical_tags, physical_tags}));
-                points.emplace_back(Entity::Point{tag, X, Y, Z, num_physical_tags, physical_tags});
+                //points.emplace_back(std::move(EntityPoint{tag, X, Y, Z, num_physical_tags, physical_tags}));
+                points.emplace_back(EntityPoint{tag, X, Y, Z, num_physical_tags, physical_tags});
                 char_pos = line_limit + 1;
             };
 
-            auto parse_entity = [&](std::vector<Entity::GeneralEntity> &container)
+            auto parse_entity = [&](std::vector<Entity> &container)
             {
                 int tag{};
                 double minX{}, minY{}, minZ{};
@@ -150,8 +147,8 @@ namespace gmsh
                     int bounding_entity{};
                     bounding_entities.push_back(get_number(bounding_entity));
                 }
-                //container.emplace_back(std::move(Entity::GeneralEntity{tag, minX, minY, minZ, maxX, maxY, maxZ, num_physical_tags, physical_tags, num_bounding_entities, bounding_entities}));
-                container.emplace_back(Entity::GeneralEntity{tag, minX, minY, minZ, maxX, maxY, maxZ, num_physical_tags, physical_tags, num_bounding_entities, bounding_entities});
+                //container.emplace_back(std::move(Entity{tag, minX, minY, minZ, maxX, maxY, maxZ, num_physical_tags, physical_tags, num_bounding_entities, bounding_entities}));
+                container.emplace_back(Entity{tag, minX, minY, minZ, maxX, maxY, maxZ, num_physical_tags, physical_tags, num_bounding_entities, bounding_entities});
                 char_pos = line_limit + 1;
             };
 
