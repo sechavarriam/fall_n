@@ -131,12 +131,6 @@ static void apply_z_traction(ModelT& M, double total_force) {
     M.apply_surface_traction("Load_z10", 0.0, 0.0, traction_z);
 }
 
-/// Old lumped approach — kept for comparison / back-compat tests.
-template <typename ModelT>
-static void apply_z_tension_lumped(ModelT& M, double total_force) {
-    M._force_orthogonal_plane(2, 10.0, 0.0, 0.0, total_force);
-}
-
 /// Compute L∞ norm of a PETSc vector.
 [[maybe_unused]]
 static double vec_linf_norm(Vec v) {

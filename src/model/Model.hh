@@ -467,19 +467,14 @@ public:
     //  Legacy API (backward compatibility)
     // ═══════════════════════════════════════════════════════════════════
     //
-    //  fix_x/y/z fix ALL DOFs of nodes on a coordinate plane.
+    //  fix_x and fix_z fix ALL DOFs of nodes on a coordinate plane.
     //  For single-direction roller BCs, use constrain_dof_where instead:
     //
     //    M.constrain_dof_where(fn::PlaneSelector{0, 0.0}, 0);  // fix u_x only
     //    M.fix_x(0.0);  // fixes u_x, u_y, u_z (clamped)
 
-    void fix_orthogonal_plane(const int i, const double val, const double tol = 1.0e-6) noexcept {
-        constrain_where(fn::PlaneSelector{i, val, tol});
-    }
-
-    void fix_x(const double val, const double tol = 1.0e-6) noexcept { fix_orthogonal_plane(0, val, tol); }
-    void fix_y(const double val, const double tol = 1.0e-6) noexcept { fix_orthogonal_plane(1, val, tol); }
-    void fix_z(const double val, const double tol = 1.0e-6) noexcept { fix_orthogonal_plane(2, val, tol); }
+    void fix_x(const double val, const double tol = 1.0e-6) noexcept { constrain_where(fn::PlaneSelector{0, val, tol}); }
+    void fix_z(const double val, const double tol = 1.0e-6) noexcept { constrain_where(fn::PlaneSelector{2, val, tol}); }
 
     void apply_node_force(std::size_t node_idx, auto... force_components)
     requires (std::is_convertible_v<decltype(force_components), PetscScalar> && ...){
@@ -509,22 +504,6 @@ public:
         VecAssemblyBegin (nodal_forces_.get());
         VecAssemblyEnd   (nodal_forces_.get());
     }   
-
-    // Only For Testing Purposes! This thing is not accurate.
-    void _force_orthogonal_plane(const int d, const double val, auto... force_components) noexcept{
-        std::size_t count = 0;
-        double tol = 1.0e-6;
-
-        for (auto &node : domain_->nodes()) if (std::abs(node.coord(d) - val) < tol) count++;
-        
-        if (count){
-            for (auto &node : domain_->nodes()){
-                if (std::abs(node.coord(d) - val) < tol){
-                    apply_node_force(node.id(), std::forward<PetscScalar>(force_components/double(count))...);   
-                }
-            }
-        }
-    }
 
     // ── Consistent surface traction (proper Neumann BC) ─────────────────
     //
@@ -557,11 +536,6 @@ public:
     //  capture_state():  Extracts the current solved state (nodal
     //  displacements + GP stress/strain) into a PETSc-independent
     //  ModelState<dim>.  Call AFTER a successful solve.
-    //
-    //  apply_initial_displacement():  Sets global_imposed_solution_
-    //  from a previously captured ModelState.  Call BEFORE setup().
-    //  The displacement field is treated as prescribed u₀ at
-    //  constrained DOFs, or as an initial guess for NL solvers.
 
     [[nodiscard]] ModelState<dim> capture_state() const {
         ModelState<dim> state;
@@ -629,34 +603,6 @@ public:
         }
 
         return state;
-    }
-
-    /// Apply a captured displacement field as the initial imposed
-    /// solution.  Call BEFORE setup() — the values are stored in
-    /// constraints_ and will flow into global_imposed_solution_
-    /// during fill_imposed_solution().
-    ///
-    /// For continuation analysis, constrain the DOFs that should
-    /// retain their previous value, then call this method.
-    void apply_initial_displacement(const ModelState<dim>& state) noexcept {
-        // Put prescribed displacements into the already-created imposed vector.
-        // Requires setup_vectors() to have been called (global_imposed_solution_ != null).
-        if (!global_imposed_solution_) return;
-
-        for (const auto& nd : state.nodes) {
-            if (nd.node_id >= domain_->nodes().size()) continue;
-            const auto& node = domain_->node(nd.node_id);
-            auto dofs = node.dof_index();
-            for (std::size_t d = 0; d < dim && d < dofs.size(); ++d) {
-                if (nd.displacement[d] != 0.0) {
-                    VecSetValueLocal(global_imposed_solution_.get(),
-                                     dofs[d], nd.displacement[d],
-                                     INSERT_VALUES);
-                }
-            }
-        }
-        VecAssemblyBegin(global_imposed_solution_.get());
-        VecAssemblyEnd(global_imposed_solution_.get());
     }
 
     /// Number of constrained DOFs across all nodes.
