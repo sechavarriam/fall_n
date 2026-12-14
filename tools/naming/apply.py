@@ -621,27 +621,83 @@ def counts(text: str):
             len(re.findall(r"\bstatic_assert\b", body)))
 
 
+def namespace_moves(rows, alive):
+    """Old namespace -> new namespace for the namespaces a batch empties.
+
+    A namespace maps when every row whose scope it is moves to one and the same new
+    namespace and nothing is declared in it any more (`alive`: the namespaces that still
+    declare an entity). A namespace that keeps declarations, or whose rows go to several
+    namespaces, does not map."""
+    by_scope = collections.defaultdict(set)
+    for r in rows:
+        if r.kind in NAMESPACE_KINDS and not r.scope.startswith(("class:", "file:", "enum:")):
+            by_scope[r.scope].add(r.new_ns)
+    out = {}
+    for scope, targets in by_scope.items():
+        if len(targets) == 1:
+            (target,) = targets
+            if scope and target and target != scope and scope not in alive:
+                out[scope] = target
+    return out
+
+
+def rewrite_namespace_names(text, toks, moves):
+    """Edits that point namespace aliases and using-directives at the new namespace of an
+    emptied one: `namespace alg = fall_n::algorithms;` -> `namespace alg = fall_n::optim;`."""
+    edits = []
+    code = code_tokens(toks)
+    for pos, i in enumerate(code):
+        t = toks[i]
+        if t.text != "namespace" or pos + 1 >= len(code):
+            continue
+        if pos + 2 < len(code) and toks[code[pos + 2]].text == "=":
+            k = pos + 3                                    # namespace A = chain;
+        elif pos >= 1 and toks[code[pos - 1]].text == "using":
+            k = pos + 1                                    # using namespace chain;
+        else:
+            continue
+        names, start, end = [], None, None
+        while k < len(code) and toks[code[k]].text != ";":
+            tk = toks[code[k]]
+            if tk.kind == "id":
+                names.append(tk.text)
+            elif tk.text != "::":
+                names = []                                 # not a plain namespace chain
+                break
+            start = tk.start if start is None else start
+            end = tk.start + len(tk.text)
+            k += 1
+        chain = "::".join(names)
+        if names and chain in moves:
+            lead = "::" if text[start:start + 2] == "::" else ""
+            edits.append((start, end, lead + moves[chain]))
+    return edits
+
+
 def rename_text(text: str, rel: str, rows: list[Row], forced=None, owners=None,
-                nested=None, homes=None):
+                nested=None, homes=None, moves=None):
     """Rename one file's text. Returns (new_text, per_row, ambiguous, errors).
 
     `owners` maps a member name to the classes that declare it (member_owners). With it, a
     member access `x.name` whose class is unknown is renamed only when no class outside the
     rows of this name declares it; otherwise the site is reported as ambiguous.
     `forced` maps (path, line, old) or (path, line, old, column) to the replacement text.
-    Each ambiguous site is (path, line, old, column).
+    `moves` maps an emptied namespace to its new one (namespace_moves); aliases and
+    using-directives naming it follow. Each ambiguous site is (path, line, old, column).
     """
     forced = forced or {}
+    moves = moves or {}
     nested = nested or {}
     by_old = collections.defaultdict(list)
     for r in rows:
         by_old[r.old].append(r)
     wanted = set(by_old)
     per_row, ambiguous, errors = collections.Counter(), [], []
-    if not wanted & set(re.findall(r"[A-Za-z_]\w*", text)):
+    segments = {seg for chain in moves for seg in chain.split("::")}
+    if not (wanted | segments) & set(re.findall(r"[A-Za-z_]\w*", text)):
         return text, per_row, ambiguous, errors
     toks = tokenize(text)
-    edits = []                                     # (start, end, replacement)
+    edits = rewrite_namespace_names(text, toks, moves) if moves else []
     local = local_scopes(text)
     for site in walk(toks, wanted, preprocessor_lines(text)):
         t = toks[site.index]
@@ -806,6 +862,7 @@ def main(argv=None) -> int:
         for kind, scope in decls:
             if kind in entity_kinds_all:
                 homes[name].add("" if scope == "(global)" else scope)
+    moves = namespace_moves(rows, set().union(*homes.values()) if homes else set())
     owners = member_owners(f.read_text(encoding="utf-8", errors="replace") for f in files)
     nested = nested_types(f.read_text(encoding="utf-8", errors="replace") for f in files)
     entity_kinds = {"type", "concept", "alias", "enum", "function", "namespace", "constant"}
@@ -845,7 +902,7 @@ def main(argv=None) -> int:
         with open(f, encoding="utf-8", errors="replace", newline="") as fh:
             text = fh.read()
         new_text, counts_f, amb, errs = rename_text(text, rel, rows, forced, owners, nested,
-                                                    homes)
+                                                    homes, moves)
         per_row.update(counts_f)
         ambiguous += amb
         post_errors += errs

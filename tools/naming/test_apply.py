@@ -114,7 +114,8 @@ EXPECT = {
 # Unqualified names outside the row's namespaces: a wrap batch moved petsc::guard and
 # petsc::Error to fall_n::petsc. A local variable named guard is another entity; a call may
 # reach the function by argument-dependent lookup; a using-declaration makes Error visible.
-# The vendored doctest header is never rewritten.
+# The vendored doctest header is never rewritten, and aliases and using-directives of
+# the emptied namespace petsc follow it.
 UNQUALIFIED = {
     "src/check.hh": """#pragma once
 namespace fall_n::petsc {
@@ -137,6 +138,14 @@ Error last_error;
     "tests/support/doctest.h": """#pragma once
 inline int count() { int guard = 0; return guard; }
 """,
+    # petsc is emptied by the batch: an alias and a using-directive that name it follow it;
+    # fall_n still declares entities, so an alias of fall_n stays.
+    "src/alias.cpp": """#include "check.hh"
+namespace pe = petsc;
+namespace fn = fall_n;
+using namespace ::petsc;
+int h() { return pe::guard(1); }
+""",
     "tools/naming/renames.csv": """id,batch,kind,old,new,scope,docs,note,approved
 1,G,function,guard,fall_n::petsc::guard,petsc,code,,yes
 2,G,type,Error,fall_n::petsc::Error,petsc,code,,yes
@@ -147,6 +156,8 @@ UNQUALIFIED_EXPECT = {
     "src/adl.cpp": ["return fall_n::petsc::guard(fall_n::petsc::Snes{});"],
     "src/using.cpp": ["using fall_n::petsc::Error;", "fall_n::petsc::Error last_error;"],
     "tests/support/doctest.h": ["int guard = 0; return guard;"],
+    "src/alias.cpp": ["namespace pe = fall_n::petsc;", "namespace fn = fall_n;",
+                      "using namespace ::fall_n::petsc;", "return fall_n::petsc::guard(1);"],
 }
 
 
