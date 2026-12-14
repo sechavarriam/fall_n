@@ -1,40 +1,11 @@
 #pragma once
 
-// =============================================================================
-//  strain.hh — Finite-strain deformation and strain measures
-// =============================================================================
-//
-//  Given a deformation gradient  F = ∂x/∂X  (Tensor2<dim>), this module
-//  provides all standard kinematic quantities for nonlinear solid mechanics:
-//
-//  ─── Deformation measures ───
-//    J  = det(F)                     Jacobian determinant (volume ratio)
-//    C  = FᵀF                        Right Cauchy-Green  (Lagrangian, SPD)
-//    b  = FFᵀ                        Left  Cauchy-Green  (Eulerian, SPD)
-//    U  = C^{1/2}                    Right stretch tensor
-//    V  = b^{1/2}                    Left  stretch tensor
-//    R                               Rotation tensor  (from polar decomposition)
-//
-//  ─── Strain measures (Lagrangian — reference config) ───
-//    E_GL  = ½(C − I)               Green-Lagrange strain
-//    E_H   = ½ ln(C)                Hencky (logarithmic) strain
-//    E_m   from Seth-Hill family    E^(m) = (1/2m)(U^{2m} − I)
-//
-//  ─── Strain measures (Eulerian — current config) ───
-//    e_A   = ½(I − b⁻¹)            Almansi-Euler strain
-//    e_h   = ½ ln(b) = R · E_H · Rᵀ  Eulerian Hencky strain
-//    e_m   from Seth-Hill family    e^(m) = (1/2m)(V^{2m} − I)
-//
-//  ─── Seth-Hill family ───
-//    Unified one-parameter family parametrised by m ∈ ℝ:
-//      m = +1    →  Green-Lagrange   E_GL
-//      m = −1    →  Almansi strain   (via Eulerian form)
-//      m → 0     →  Hencky strain    E_H  (logarithmic, as limit)
-//      m = +½    →  Biot strain      (engineering stretch − 1)
-//
-//  All functions are in namespace fall_n::math.
-//
-// =============================================================================
+/// \file
+/// Kinematic tensors and strain measures computed from a deformation gradient F = ∂x/∂X.
+/// Provides C = FᵀF, b = FFᵀ, the polar decomposition F = RU = VR, the Lagrangian strains
+/// (Green–Lagrange, Hencky, Biot, Seth–Hill), the Eulerian strains (Almansi, Eulerian Hencky),
+/// the small-strain tensor and rotation, and the rate measures L, d and w. Strains are
+/// SymmetricTensor2 values with tensor shear (no factor 2). J = det F is F.determinant().
 
 #include <cstddef>
 #include <cmath>
@@ -47,20 +18,26 @@
 
 namespace fall_n::math {
 
-// J is F.determinant().
-
 // ─────────────────────────────────────────────────────────────────────────────
 //  Kinematic products
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Right Cauchy-Green tensor:  C = Fᵀ · F   (Lagrangian, symmetric, SPD)
+/// Right Cauchy–Green tensor C = FᵀF, the Lagrangian deformation tensor [BonetWood2008].
+///
+/// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+/// \param F     deformation gradient [-]
+/// \return      C [-], symmetric, and positive definite when det F ≠ 0
 template <std::size_t dim>
 SymmetricTensor2<dim> right_cauchy_green(const Tensor2<dim>& F) {
     auto FtF = (F.matrix().transpose() * F.matrix()).eval();
     return SymmetricTensor2<dim>{Tensor2<dim>{FtF}};
 }
 
-/// Left Cauchy-Green tensor:  b = F · Fᵀ   (Eulerian, symmetric, SPD)
+/// Left Cauchy–Green tensor b = FFᵀ, the Eulerian (Finger) deformation tensor [BonetWood2008].
+///
+/// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+/// \param F     deformation gradient [-]
+/// \return      b [-], symmetric, and positive definite when det F ≠ 0
 template <std::size_t dim>
 SymmetricTensor2<dim> left_cauchy_green(const Tensor2<dim>& F) {
     auto FFt = (F.matrix() * F.matrix().transpose()).eval();
@@ -68,22 +45,24 @@ SymmetricTensor2<dim> left_cauchy_green(const Tensor2<dim>& F) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  Polar decomposition:  F = R · U = V · R
+//  Polar decomposition
 // ─────────────────────────────────────────────────────────────────────────────
-//
-//  R  — proper orthogonal rotation tensor (det(R) = +1)
-//  U  — right stretch tensor (symmetric, positive definite) in reference config
-//  V  — left stretch tensor (symmetric, positive definite) in current config
-//
-//  Algorithm:
-//    C = FᵀF  →  spectral decomposition  C = Σ λᵢ² Nᵢ⊗Nᵢ
-//    U = C^{1/2} = Σ λᵢ Nᵢ⊗Nᵢ
-//    R = F · U⁻¹
-//    V = R · U · Rᵀ  =  F · Rᵀ
 
-/// Polar decomposition of a tensor F (dim = 2 or 3).
-/// F = R · U  with  R ∈ SO(dim),  U = sqrt(FᵀF).
-/// Requires det(F) > 0.
+/// Polar decomposition F = RU = VR into a rotation and two stretch tensors [BonetWood2008].
+///
+/// R is orthogonal, U = C^{1/2} is the right stretch tensor (reference configuration) and
+/// V = R U Rᵀ is the left stretch tensor (current configuration). The algorithm is the
+/// spectral decomposition C = FᵀF = Σᵢ λᵢ² Nᵢ ⊗ Nᵢ, then U = Σᵢ λᵢ Nᵢ ⊗ Nᵢ,
+/// U⁻¹ = Σᵢ λᵢ⁻¹ Nᵢ ⊗ Nᵢ, R = F U⁻¹ and V = F Rᵀ. U and V keep the symmetric part of the
+/// computed matrices.
+///
+/// \tparam dim  spatial dimension, 2 or 3
+/// \param F     deformation gradient [-]
+/// \return      an aggregate with members R (Tensor2<dim>), U and V (SymmetricTensor2<dim>),
+///              in that order, so `auto [R, U, V] = polar_decompose(F)` binds them
+/// \pre         det F > 0 (assumed, not checked). With det F < 0 the computed R has
+///              det R = −1, and a singular F gives non-finite U⁻¹ and R.
+/// \post        R ∈ SO(dim) up to round-off when det F > 0, and U, V are positive definite
 template <std::size_t dim>
     requires (dim == 2 || dim == 3)
 auto polar_decompose(const Tensor2<dim>& F) {
@@ -112,9 +91,9 @@ auto polar_decompose(const Tensor2<dim>& F) {
     Mat V_mat = F.matrix() * R_mat.transpose();  // V = F · Rᵀ = R · U · Rᵀ
 
     struct Result {
-        Tensor2<dim>          R;
-        SymmetricTensor2<dim> U;
-        SymmetricTensor2<dim> V;
+        Tensor2<dim>          R;  ///< rotation R = F U⁻¹ [-]
+        SymmetricTensor2<dim> U;  ///< right stretch tensor U = C^{1/2} [-]
+        SymmetricTensor2<dim> V;  ///< left stretch tensor V = R U Rᵀ [-]
     };
 
     return Result{
@@ -128,13 +107,16 @@ auto polar_decompose(const Tensor2<dim>& F) {
 //  Lagrangian strain measures (reference configuration)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Green-Lagrange strain:  E = ½(C − I) = ½(FᵀF − I)
+/// Green–Lagrange strain E = ½(C − I) = ½(FᵀF − I) [BonetWood2008].
 ///
-/// Work-conjugate to the 2nd Piola-Kirchhoff stress S.
-/// This is the most common Lagrangian strain measure in Total Lagrangian
-/// formulations.  It is quadratic in the displacement gradient:
-///   E = ½(∇u + ∇uᵀ + ∇uᵀ·∇u)
-/// The linearised part (small strains) is the symmetric gradient of u.
+/// With F = I + ∇₀u, where ∇₀u is the displacement gradient with respect to X,
+/// E = ½(∇₀u + ∇₀uᵀ + ∇₀uᵀ∇₀u). Its linear part is the small-strain tensor of
+/// infinitesimal(). E is work-conjugate to the second Piola–Kirchhoff stress S and is the
+/// strain of total Lagrangian formulations.
+///
+/// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+/// \param F     deformation gradient [-]
+/// \return      E [-], tensor shear (no factor 2)
 template <std::size_t dim>
 SymmetricTensor2<dim> green_lagrange(const Tensor2<dim>& F) {
     auto C = right_cauchy_green(F);
@@ -142,27 +124,29 @@ SymmetricTensor2<dim> green_lagrange(const Tensor2<dim>& F) {
     return (C - I) * 0.5;
 }
 
-/// Hencky (logarithmic) strain:  E_H = ½ ln(C)
+/// Hencky (logarithmic) strain E_H = ½ ln C = ln U [Holzapfel2000].
 ///
-/// Work-conjugate to the Mandel stress M = C · S (for symmetric stress
-/// measures). The logarithmic strain is preferred for:
-///   • Large strains where additive decomposition is needed
-///   • Metals (the "true strain" concept)
-///   • Hencky-based hyperelasticity (quadratic in E_H → St. Venant-like
-///     but with correct large-strain behaviour)
+/// ln C is evaluated through the eigensystem of C. For an isotropic response, where C and S
+/// commute, E_H is work-conjugate to the Mandel stress M = CS (see mandel_stress()).
 ///
-/// Requires C positive definite (always true for physical deformation).
+/// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+/// \param F     deformation gradient [-]
+/// \return      E_H [-], tensor shear (no factor 2)
+/// \pre         det F ≠ 0, so that C is positive definite (assumed, not checked)
 template <std::size_t dim>
 SymmetricTensor2<dim> hencky(const Tensor2<dim>& F) {
     auto C = right_cauchy_green(F);
     return C.log() * 0.5;
 }
 
-/// Biot strain:  E_Biot = U − I
+/// Biot strain E_B = U − I, with the right stretch tensor U = C^{1/2} [Holzapfel2000].
 ///
-/// Work-conjugate to the Biot stress (= R^T · P).
-/// Often used in engineering as the "stretch" strain.
-/// Requires the right stretch tensor U = C^{1/2}.
+/// Its work conjugate is the Biot stress, the symmetric part of RᵀP.
+///
+/// \tparam dim  spatial dimension, 2 or 3
+/// \param F     deformation gradient [-]
+/// \return      E_B [-], tensor shear (no factor 2)
+/// \pre         det F ≠ 0 (assumed, not checked)
 template <std::size_t dim>
     requires (dim >= 2)
 SymmetricTensor2<dim> biot(const Tensor2<dim>& F) {
@@ -172,17 +156,23 @@ SymmetricTensor2<dim> biot(const Tensor2<dim>& F) {
     return U - I;
 }
 
-/// Seth-Hill (generalised) strain:  E^(m) = (1/2m)(U^{2m} − I)
+/// Seth–Hill strain E⁽ᵐ⁾ = (1/2m)(U²ᵐ − I) = (1/2m)(Cᵐ − I), a family of strains [Holzapfel2000].
 ///
-/// Unified parametric family that recovers standard measures:
-///   m =  1    → Green-Lagrange        ½(FᵀF − I)
-///   m =  ½    → Biot strain           U − I
-///   m → 0     → Hencky strain         ½ ln(C)   (logarithmic limit)
-///   m = −1    → Almansi-like          ½(I − C⁻¹)
-///   m = −½    → inverse-Biot          I − U⁻¹
+/// The parameter m recovers the following measures:
+///  - m = 1 gives the Green–Lagrange strain ½(C − I),
+///  - m = ½ gives the Biot strain U − I,
+///  - m → 0 gives the Hencky strain ½ ln C,
+///  - m = −½ gives I − U⁻¹,
+///  - m = −1 gives ½(I − C⁻¹) = Rᵀ e R, with e the Almansi strain.
 ///
-/// For m → 0 the formula limits to ½ ln(C). We handle this separately
-/// for numerical stability when |m| < ε.
+/// For |m| < 10⁻¹⁰ the function returns hencky(F), the limit m → 0, instead of dividing by
+/// a vanishing 2m. Otherwise Cᵐ is evaluated through the eigensystem of C.
+///
+/// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+/// \param F     deformation gradient [-]
+/// \param m     family parameter [-]
+/// \return      E⁽ᵐ⁾ [-], tensor shear (no factor 2)
+/// \pre         det F ≠ 0, so that C is positive definite (assumed, not checked)
 template <std::size_t dim>
 SymmetricTensor2<dim> seth_hill(const Tensor2<dim>& F, double m) {
     constexpr double eps = 1e-10;
@@ -205,10 +195,15 @@ SymmetricTensor2<dim> seth_hill(const Tensor2<dim>& F, double m) {
 //  Eulerian strain measures (current configuration)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Almansi-Euler strain:  e = ½(I − b⁻¹) = ½(I − F⁻ᵀF⁻¹)
+/// Almansi (Euler–Almansi) strain e = ½(I − b⁻¹) = ½(I − F⁻ᵀF⁻¹) [BonetWood2008].
 ///
-/// Eulerian counterpart of Green-Lagrange. Work-conjugate to the
-/// Cauchy stress σ in the Eulerian description.
+/// It is the push-forward e = F⁻ᵀ E F⁻¹ of the Green–Lagrange strain E to the current
+/// configuration. b⁻¹ is the closed-form inverse of SymmetricTensor2.
+///
+/// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+/// \param F     deformation gradient [-]
+/// \return      e [-], tensor shear (no factor 2)
+/// \pre         det F ≠ 0 (assumed, not checked)
 template <std::size_t dim>
 SymmetricTensor2<dim> almansi(const Tensor2<dim>& F) {
     auto b = left_cauchy_green(F);
@@ -216,10 +211,15 @@ SymmetricTensor2<dim> almansi(const Tensor2<dim>& F) {
     return (I - b.inverse()) * 0.5;
 }
 
-/// Eulerian Hencky strain:  e_h = ½ ln(b)
+/// Eulerian Hencky strain e_H = ½ ln b = ln V.
 ///
-/// Related to Lagrangian Hencky by:  e_h = R · E_H · Rᵀ
-/// (push-forward by rotation only).
+/// It is the rotation of the Lagrangian Hencky strain, e_H = R E_H Rᵀ, with R from the polar
+/// decomposition. ln b is evaluated through the eigensystem of b.
+///
+/// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+/// \param F     deformation gradient [-]
+/// \return      e_H [-], tensor shear (no factor 2)
+/// \pre         det F ≠ 0, so that b is positive definite (assumed, not checked)
 template <std::size_t dim>
 SymmetricTensor2<dim> eulerian_hencky(const Tensor2<dim>& F) {
     auto b = left_cauchy_green(F);
@@ -230,11 +230,15 @@ SymmetricTensor2<dim> eulerian_hencky(const Tensor2<dim>& F) {
 //  Small-strain limit
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Infinitesimal (engineering) strain:  ε = ½(∇u + ∇uᵀ) = sym(∇u)
+/// Small-strain tensor ε = sym(∇u) = ½(∇u + ∇uᵀ), with ∇u = F − I [BonetWood2008].
 ///
-/// This is the linearised strain, valid only for small displacements.
-/// Given F = I + ∇u, this extracts the symmetric part of ∇u.
-/// All finite-strain measures reduce to this for F ≈ I.
+/// It is the linearization of the strain measures of this file about F = I. All of them
+/// agree with it to first order in ∇u. The result holds tensor shear ε_ij. The engineering
+/// shear γ_ij = 2ε_ij is in voigt_engineering().
+///
+/// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+/// \param F     deformation gradient F = I + ∇u [-]
+/// \return      ε [-], tensor shear (no factor 2)
 template <std::size_t dim>
 SymmetricTensor2<dim> infinitesimal(const Tensor2<dim>& F) {
     auto I = Tensor2<dim>::identity();
@@ -242,9 +246,13 @@ SymmetricTensor2<dim> infinitesimal(const Tensor2<dim>& F) {
     return SymmetricTensor2<dim>{grad_u.symmetric_part()};
 }
 
-/// Rotation (spin) tensor:  ω = ½(∇u − ∇uᵀ) = skw(∇u)
+/// Small-rotation tensor ω = skw(∇u) = ½(∇u − ∇uᵀ), with ∇u = F − I.
 ///
-/// The linearised rotation for small displacements.
+/// The skew counterpart of infinitesimal(), so that ∇u = ε + ω.
+///
+/// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+/// \param F     deformation gradient F = I + ∇u [-]
+/// \return      ω [-], skew-symmetric
 template <std::size_t dim>
 Tensor2<dim> infinitesimal_rotation(const Tensor2<dim>& F) {
     auto I = Tensor2<dim>::identity();
@@ -256,21 +264,34 @@ Tensor2<dim> infinitesimal_rotation(const Tensor2<dim>& F) {
 //  Velocity gradient measures (rate form)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Velocity gradient:  L = Ḟ · F⁻¹
-/// Given the rate of deformation gradient Ḟ and the current F.
+/// Spatial velocity gradient L = ∂v/∂x = Ḟ F⁻¹ [BonetWood2008].
+///
+/// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+/// \param F_dot material time derivative Ḟ of the deformation gradient [1/T]
+/// \param F     deformation gradient [-]
+/// \return      L [1/T]
+/// \pre         det F ≠ 0 (assumed, not checked)
 template <std::size_t dim>
 Tensor2<dim> velocity_gradient(const Tensor2<dim>& F_dot,
                                 const Tensor2<dim>& F) {
     return Tensor2<dim>{(F_dot.matrix() * F.matrix().inverse()).eval()};
 }
 
-/// Rate of deformation:  d = sym(L) = ½(L + Lᵀ)
+/// Rate of deformation d = sym L = ½(L + Lᵀ) [BonetWood2008].
+///
+/// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+/// \param L     spatial velocity gradient [1/T]
+/// \return      d [1/T], tensor shear (no factor 2)
 template <std::size_t dim>
 SymmetricTensor2<dim> rate_of_deformation(const Tensor2<dim>& L) {
     return SymmetricTensor2<dim>{L.symmetric_part()};
 }
 
-/// Spin tensor:  w = skw(L) = ½(L − Lᵀ)
+/// Spin tensor w = skw L = ½(L − Lᵀ) [BonetWood2008].
+///
+/// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+/// \param L     spatial velocity gradient [1/T]
+/// \return      w [1/T], skew-symmetric
 template <std::size_t dim>
 Tensor2<dim> spin_tensor(const Tensor2<dim>& L) {
     return L.skew_part();

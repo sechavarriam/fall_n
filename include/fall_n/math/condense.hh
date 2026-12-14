@@ -1,33 +1,11 @@
 #pragma once
 
-// ============================================================================
-//  Static Condensation  –  Pure Linear-Algebra Module
-// ============================================================================
-//
-//  Given a partitioned system
-//
-//     ┌          ┐ ┌    ┐   ┌    ┐
-//     │ K_ee K_ei│ │ u_e│   │ f_e│
-//     │ K_ie K_ii│ │ u_i│ = │ f_i│
-//     └          ┘ └    ┘   └    ┘
-//
-//  where subscript 'e' denotes external (exposed) DOFs and 'i' denotes
-//  internal (condensed-out) DOFs, the condensation eliminates u_i to
-//  obtain a reduced system
-//
-//      K̂ · u_e = f̂
-//
-//  with
-//      K̂ = K_ee – K_ei · K_ii⁻¹ · K_ie          (Schur complement)
-//      f̂ = f_e – K_ei · K_ii⁻¹ · f_i
-//
-//  After the global solve yields u_e, internal DOFs are recovered via
-//
-//      u_i = K_ii⁻¹ · (f_i – K_ie · u_e)
-//
-//  This module is intentionally dependency-free except for Eigen.
-//  It does NOT know about elements, PETSc, or any other FEM object.
-// ============================================================================
+/// \file
+/// Static condensation of a partitioned linear system with dense Eigen matrices.
+/// For [K_ee K_ei; K_ie K_ii] [u_e; u_i] = [f_e; f_i], with the external DOFs first, condense()
+/// forms K̂ = K_ee − K_ei K_ii⁻¹ K_ie and f̂ = f_e − K_ei K_ii⁻¹ f_i, and recover() returns
+/// u_i = K_ii⁻¹ (f_i − K_ie u_e) once the reduced system K̂ u_e = f̂ is solved. The module
+/// depends on Eigen only and knows nothing of elements or PETSc.
 
 #include <cstddef>
 #include <stdexcept>
@@ -36,37 +14,38 @@
 
 namespace fall_n::math {
 
-// ── Result type returned by condense() ──────────────────────────────────────
-
+/// Condensed system K̂ u_e = f̂ and the blocks that recover() needs to rebuild u_i.
+///
+/// n_ext is the number of external (retained) DOFs and n_int the number of internal
+/// (condensed) DOFs. Units follow the input system.
 struct CondensedSystem {
-    Eigen::MatrixXd K_hat;      // K̂  (n_ext × n_ext)
-    Eigen::VectorXd f_hat;      // f̂  (n_ext)
+    Eigen::MatrixXd K_hat;      ///< K̂ = K_ee − K_ei K_ii⁻¹ K_ie, n_ext × n_ext
+    Eigen::VectorXd f_hat;      ///< f̂ = f_e − K_ei K_ii⁻¹ f_i, n_ext entries
 
     // Cached intermediates required for recovery
-    Eigen::MatrixXd K_ii_inv;   // K_ii⁻¹  (n_int × n_int)
-    Eigen::MatrixXd K_ie;       // K_ie     (n_int × n_ext)
-    Eigen::VectorXd f_i;        // f_i      (n_int)
+    Eigen::MatrixXd K_ii_inv;   ///< explicit inverse K_ii⁻¹, n_int × n_int
+    Eigen::MatrixXd K_ie;       ///< coupling block K_ie, n_int × n_ext
+    Eigen::VectorXd f_i;        ///< internal load f_i, n_int entries
 };
 
-// ── condense() ──────────────────────────────────────────────────────────────
-//
-//  K_full : (n × n)  full element stiffness
-//  f_full : (n)      full element load vector
-//  n_ext  : number of external DOFs (first n_ext rows/cols)
-//
-//  Convention: the full system is ordered as
-//      [ external DOFs  |  internal DOFs ]
-//  i.e. external indices come FIRST (rows/cols 0 … n_ext-1).
-//
-//  Returns a CondensedSystem with the Schur complement and cached data
-//  needed by recover_internal().
-//
-//  Throws std::invalid_argument if the dimensions are inconsistent, and
-//  std::runtime_error if the internal block K_ii is not symmetric positive
-//  definite — the LDLT must succeed, be positive-definite, and have a strictly
-//  positive minimum diagonal entry.  For a physical FE internal-DOF block K_ii
-//  this SPD condition holds.
-
+/// Statically condenses the internal DOFs out of K u = f [Guyan1965].
+///
+/// The DOFs are ordered [external | internal], so rows and columns 0 … n_ext − 1 are external.
+/// The internal block is factored as LDLᵀ with Eigen::LDLT, which reads only the lower
+/// triangle of K_ii [GolubVanLoan2013_MatrixComputations]. K_ii⁻¹ is formed explicitly, as
+/// the internal block is meant to be small (the internal DOFs of one element). Then
+/// K̂ = K_ee − K_ei K_ii⁻¹ K_ie (the Schur complement of K_ii) and f̂ = f_e − K_ei K_ii⁻¹ f_i.
+/// K_ei and K_ie are used as given, so K_full need not be symmetric off the K_ii block.
+///
+/// \param K_full  n × n matrix of the full system
+/// \param f_full  right-hand side with n entries
+/// \param n_ext   number n_ext of external DOFs, which come first
+/// \return        K̂, f̂ and the blocks K_ii⁻¹, K_ie and f_i kept for recover()
+/// \pre           K_ii is symmetric (assumed, not checked). Its upper triangle is not read.
+/// \throws std::invalid_argument  K_full is not square, f_full does not have n entries,
+///                                or n_ext is not in 0 < n_ext < n
+/// \throws std::runtime_error     the LDLᵀ factorization of K_ii fails or D has an entry
+///                                ≤ 0, that is K_ii is singular or not positive definite
 inline auto condense(const Eigen::MatrixXd& K_full,
                      const Eigen::VectorXd& f_full,
                      std::size_t            n_ext) -> CondensedSystem
@@ -96,7 +75,7 @@ inline auto condense(const Eigen::MatrixXd& K_full,
     Eigen::VectorXd f_e = f_full.head(ne);
     Eigen::VectorXd f_i = f_full.tail(ni);
 
-    // ── Invert K_ii via robust LDLT decomposition ───────────────────────
+    // ── Factor K_ii as LDLᵀ (Eigen::LDLT, with pivoting) ────────────────
     Eigen::LDLT<Eigen::MatrixXd> ldlt(K_ii);
 
     if (ldlt.info() != Eigen::Success || !ldlt.isPositive()
@@ -126,13 +105,14 @@ inline auto condense(const Eigen::MatrixXd& K_full,
     };
 }
 
-// ── recover_internal() ──────────────────────────────────────────────────────
-//
-//  Given a solved external displacement vector u_ext and the cached
-//  CondensedSystem, recover the internal DOFs:
-//
-//      u_i = K_ii⁻¹ · (f_i – K_ie · u_e)
-
+/// Internal DOFs u_i = K_ii⁻¹ (f_i − K_ie u_e) from the solved external DOFs.
+///
+/// Back-substitution step of static condensation, using the blocks cached by condense().
+///
+/// \param cs     condensed system returned by condense(K_full, f_full, n_ext)
+/// \param u_ext  solution u_e of K̂ u_e = f̂, with n_ext entries
+/// \return       u_i, with n_int entries, in the order of the internal DOFs of K_full
+/// \throws std::invalid_argument  u_ext does not have as many entries as K̂ has rows
 inline auto recover(const CondensedSystem& cs,
                              const Eigen::VectorXd& u_ext) -> Eigen::VectorXd
 {
@@ -143,17 +123,27 @@ inline auto recover(const CondensedSystem& cs,
     return cs.K_ii_inv * (cs.f_i - cs.K_ie * u_ext);
 }
 
-// ── condense (stiffness-only overload, no load vector) ──────────────────────
-//
-//  For eigenvalue problems or cases where only the stiffness Schur
-//  complement is needed.
-
+/// Condensed stiffness K̂ and the blocks needed to rebuild u_i, without a load vector.
+///
+/// Result of the stiffness-only overload of condense(). n_ext and n_int are as in
+/// CondensedSystem.
 struct CondensedStiffness {
-    Eigen::MatrixXd K_hat;
-    Eigen::MatrixXd K_ii_inv;
-    Eigen::MatrixXd K_ie;
+    Eigen::MatrixXd K_hat;     ///< K̂ = K_ee − K_ei K_ii⁻¹ K_ie, n_ext × n_ext
+    Eigen::MatrixXd K_ii_inv;  ///< explicit inverse K_ii⁻¹, n_int × n_int
+    Eigen::MatrixXd K_ie;      ///< coupling block K_ie, n_int × n_ext
 };
 
+/// Statically condenses the internal DOFs out of a matrix without a load vector [Guyan1965].
+///
+/// Same partition, factorization and checks as condense(K_full, f_full, n_ext), for cases
+/// such as eigenvalue problems in which only K̂ = K_ee − K_ei K_ii⁻¹ K_ie is needed.
+///
+/// \param K_full  n × n matrix of the full system, external DOFs first
+/// \param n_ext   number n_ext of external DOFs
+/// \return        K̂ and the blocks K_ii⁻¹ and K_ie
+/// \pre           K_ii is symmetric (assumed, not checked). Its upper triangle is not read.
+/// \throws std::invalid_argument  K_full is not square or n_ext is not in 0 < n_ext < n
+/// \throws std::runtime_error     K_ii is singular or not positive definite
 inline auto condense(const Eigen::MatrixXd& K_full,
                      std::size_t            n_ext) -> CondensedStiffness
 {

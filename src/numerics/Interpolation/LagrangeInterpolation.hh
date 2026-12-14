@@ -2,6 +2,13 @@
 #ifndef FN_LAGRANGE_INTERPOLATION_H
 #define FN_LAGRANGE_INTERPOLATION_H
 
+/// \file
+/// Lagrange polynomial bases on given nodes and interpolators built on them.
+/// fall_n::math::LagrangeBasis1D is the one-dimensional basis on nPoints nodes.
+/// fall_n::geom::LagrangeBasis is its tensor product on a grid of N₀ × N₁ × … nodes and
+/// gives the reference shape functions of Lagrangian cells. fall_n::math::LagrangeInterpolator1D
+/// and fall_n::geom::LagrangeInterpolator interpolate nodal values with these bases.
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -20,20 +27,43 @@
 
 namespace fall_n::math {
 
+  /// One-dimensional Lagrange basis on nPoints nodes [Hughes2000_FEMlinearStaticDynamic].
+  ///
+  /// Basis function i is the polynomial of degree nPoints − 1
+  /// Lᵢ(x) = Π_{j≠i} (x − xⱼ) / (xᵢ − xⱼ), so Lᵢ(xⱼ) = δᵢⱼ and Σᵢ Lᵢ(x) = 1.
+  /// operator[] and derivative() return callables that capture this basis by pointer, so a
+  /// callable must not outlive the basis it came from. All members are constexpr.
+  /// TimoshenkoBeamN uses it for the reduced transverse-shear interpolation, and
+  /// fall_n::geom::LagrangeBasis uses one per axis.
+  ///
+  /// \tparam nPoints  number of nodes, which is also the number of basis functions
+  /// \pre             the nodes are pairwise distinct (assumed, not checked). Equal nodes make
+  ///                  the evaluation divide by zero.
   template <std::size_t nPoints>
-  class LagrangeBasis1D{  // constexpr funtor
+  class LagrangeBasis1D{
   
     
+  /// Node coordinates x₀ … x_{nPoints−1}, in the units of the evaluation coordinate x. All
+  /// zero after default construction.
   std::array<double, nPoints> xPoints{};
 
   public:
 
+    /// Number of nodes, nPoints, equal to the number of basis functions.
     constexpr std::size_t num_nodes() const noexcept { return nPoints; };
+    /// Coordinate xᵢ of node i.
+    ///
+    /// \param i  node index, i < nPoints (assumed, not checked)
     constexpr double node(std::size_t i) const noexcept { return xPoints[i]; };
+    /// Coordinates of all nodes, x₀ … x_{nPoints−1}.
     constexpr const std::array<double, nPoints>& nodes() const noexcept { return xPoints; };
 
+    /// Callable that evaluates the basis function Lᵢ(x) = Π_{j≠i} (x − xⱼ) / (xᵢ − xⱼ).
+    ///
+    /// \param i  index of the basis function, i < nPoints (assumed, not checked)
+    /// \return   a callable double(const double& x). It keeps a pointer to this basis.
     constexpr auto operator[](std::size_t i) const noexcept{
-      return [this, i](const double&  x){   
+      return [this, i](const double&  x){
         double L_i = 1.0;
         for (std::size_t j = 0; j < nPoints; ++j){
           if (j != i) L_i *= (x - xPoints[j]) / (xPoints[i] - xPoints[j]);
@@ -42,6 +72,13 @@ namespace fall_n::math {
       };
     };
 
+    /// Callable that evaluates the derivative dLᵢ/dx of basis function i.
+    ///
+    /// dLᵢ/dx = Σ_{j≠i} Π_{k≠i,j} (x − x_k) / Π_{k≠i} (xᵢ − x_k), evaluated term by term.
+    ///
+    /// \param i  index of the basis function, i < nPoints (assumed, not checked)
+    /// \return   a callable double(const double& x), in 1/(units of x). It keeps a pointer to
+    ///           this basis.
     constexpr auto derivative(std::size_t i) const noexcept{
       return [this, i](const double &x) -> double
       {
@@ -66,13 +103,17 @@ namespace fall_n::math {
             den = 1.0;
           }
         }
-        //std::println("deriv i = {0}, xPoints[i] = {1}, x = {2}, dL_i = {3}", i, xPoints[i], x, dL_i);
         return dL_i;
       };
     };
 
+    /// Basis on the given node coordinates.
+    ///
+    /// \param xCoordinates  node coordinates x₀ … x_{nPoints−1}, pairwise distinct
     constexpr LagrangeBasis1D(const std::array<double, nPoints> &xCoordinates) noexcept : xPoints{xCoordinates} {};
+    /// Basis with every node at 0, a placeholder that is replaced by assignment before use.
     constexpr LagrangeBasis1D() noexcept = default;
+    /// Destructor, usable in constant expressions.
     constexpr ~LagrangeBasis1D() = default;
   };
 
@@ -80,6 +121,9 @@ namespace fall_n::math {
 
 namespace fall_n::math {
 
+  /// One-dimensional Lagrange interpolant p(x) = Σᵢ fᵢ Lᵢ(x) of values fᵢ at nPoints nodes.
+  ///
+  /// \tparam nPoints  number of nodes and nodal values
   template <std::size_t nPoints>
   class LagrangeInterpolator1D
   {
@@ -87,10 +131,13 @@ namespace fall_n::math {
     using Array = std::array<double, nPoints>;
     using Basis = fall_n::math::LagrangeBasis1D<nPoints>;
 
-    Basis L      {}; 
-    Array fValues{};
+    Basis L      {}; ///< Lagrange basis on the interpolation nodes
+    Array fValues{}; ///< nodal values fᵢ, in the order of the nodes
 
   public:
+    /// Value p(x) = Σᵢ fᵢ Lᵢ(x) of the interpolant.
+    ///
+    /// \param x  evaluation coordinate, in the units of the nodes
     constexpr double operator()(double x) const noexcept
     {
       double value{0.0};
@@ -99,6 +146,9 @@ namespace fall_n::math {
       return value;
     };
 
+    /// Derivative p′(x) = Σᵢ fᵢ Lᵢ′(x) of the interpolant.
+    ///
+    /// \param x  evaluation coordinate, in the units of the nodes
     constexpr double derivative(const double x) const noexcept
     {
       double value{0.0};
@@ -107,14 +157,23 @@ namespace fall_n::math {
       return value;
     };
 
+    /// Interpolant through the points (xᵢ, yᵢ).
+    ///
+    /// \param xPoints_  node coordinates xᵢ, pairwise distinct
+    /// \param yValues_  nodal values yᵢ
     constexpr LagrangeInterpolator1D(const Array &xPoints_, const Array &yValues_) noexcept : 
       L{std::forward<const Array &>(xPoints_)},fValues{yValues_} 
       {};
 
+    /// Interpolant of the nodal values yᵢ on a given basis.
+    ///
+    /// \param basis_    Lagrange basis on the nodes, copied
+    /// \param yValues_  nodal values yᵢ
     constexpr LagrangeInterpolator1D(const Basis &basis_,const Array &yValues_) noexcept : 
       L{basis_}, fValues{yValues_} 
       {};
 
+    /// Destructor, usable in constant expressions.
     constexpr ~LagrangeInterpolator1D() {};
   };
 
@@ -126,28 +185,57 @@ namespace fall_n::math {
 
 namespace fall_n::geom {
 
+  /// Tensor-product Lagrange basis on a grid of N₀ × N₁ × … × N_{d−1} nodes, d = sizeof...(Ni).
+  ///
+  /// Each axis a carries a one-dimensional basis L⁽ᵃ⁾ on Nₐ nodes. The shape function with flat
+  /// index i is Nᵢ(x) = Πₐ L⁽ᵃ⁾_{iₐ}(xₐ), with the per-axis indices
+  /// (i₀, …, i_{d−1}) = fall_n::util::unflatten<Ni...>(i), in which i₀ varies fastest. The
+  /// constructor is consteval, so a basis is built in a constant expression, for example as
+  /// the static constexpr member of a Lagrangian cell. The callables returned by
+  /// shape_function() and shape_derivative() keep a pointer to this basis and must not
+  /// outlive it.
+  ///
+  /// \tparam Ni  number of nodes along each axis, one value per spatial dimension
   template <std::size_t... Ni> 
   class LagrangeBasis{
 
-    template <std::size_t... Ns> // Helper para especialización parcial
+    /// First value N0 of the pack Ns, through partial specialization.
+    template <std::size_t... Ns>
     struct first;
 
     template <std::size_t N0, std::size_t... Ns>
     struct first<N0, Ns...> : std::integral_constant<std::size_t, N0> {};
 
-    static constexpr auto dim = sizeof...(Ni);
+    static constexpr auto dim = sizeof...(Ni);  ///< number of axes d
 
+    /// Coordinates of n nodes along one axis.
     template <std::size_t n> using Array = std::array<double, n>;
+    /// One-dimensional Lagrange basis on n nodes.
     template <std::size_t n> using Basis = math::LagrangeBasis1D<n>;
 
+    /// Type of nodes, one Array for d = 1 and a tuple of one Array per axis otherwise.
     using CoordinateType = std::conditional_t<dim == 1, Array<first<Ni...>::value>, std::tuple<Array<Ni>...>>;
+    /// Type of axes, one LagrangeBasis1D for d = 1 and a tuple of one per axis otherwise.
     using BasisType      = std::conditional_t<dim == 1, Basis<first<Ni...>::value>, std::tuple<Basis<Ni>...>>;
 
   public:
 
+    /// Node coordinates along each axis, as given to the constructor.
+    ///
+    /// For d = 1 this is the array of the N₀ node coordinates. Otherwise it is a tuple whose
+    /// element a holds the Nₐ node coordinates of axis a.
     CoordinateType nodes{};
+    /// One-dimensional Lagrange basis of each axis, built on nodes.
+    ///
+    /// For d = 1 this is a single LagrangeBasis1D. Otherwise it is a tuple whose element a is
+    /// the LagrangeBasis1D<Nₐ> of axis a.
     BasisType                  axes{};
     
+    /// Callable that evaluates the shape function Nᵢ(x) = Πₐ L⁽ᵃ⁾_{iₐ}(xₐ).
+    ///
+    /// \param i  flat node index, i < N₀ N₁ ⋯ N_{d−1}
+    /// \return   a callable double(const R& x) for a range x with at least d coordinates,
+    ///           read as x[0] … x[d−1]. It keeps a pointer to this basis.
     constexpr auto shape_function(std::size_t i) const noexcept {
 
       if constexpr (dim == 1){
@@ -165,7 +253,16 @@ namespace fall_n::geom {
       }
     };
 
-    constexpr auto shape_derivative(std::size_t i, std::size_t j) const noexcept{ // $frac{\partial h_i}{\partial x_j}$
+    /// Callable that evaluates the partial derivative ∂Nᵢ/∂x_j of a shape function.
+    ///
+    /// ∂Nᵢ/∂x_j = L⁽ʲ⁾′_{i_j}(x_j) Π_{a≠j} L⁽ᵃ⁾_{iₐ}(xₐ), the derivative of the axis-j factor
+    /// times the values of the other factors. For d = 1, j is ignored.
+    ///
+    /// \param i  flat node index, i < N₀ N₁ ⋯ N_{d−1}
+    /// \param j  coordinate direction of the derivative, j < d
+    /// \return   a callable double(const R& x) for a range x with at least d coordinates. It
+    ///           keeps a pointer to this basis.
+    constexpr auto shape_derivative(std::size_t i, std::size_t j) const noexcept{
       if constexpr (dim == 1){
         return [this, i](const std::ranges::range auto &x) -> double {
           return axes.derivative(i)(x[0]);
@@ -185,6 +282,11 @@ namespace fall_n::geom {
       }
     };
 
+    /// Interpolated value Σᵢ Fᵢ Nᵢ(X) of nodal values F at the point X.
+    ///
+    /// \param F  contiguous range of N₀ N₁ ⋯ N_{d−1} nodal values, in flat node order
+    /// \param X  point with d coordinates
+    /// \return   the interpolated value
     constexpr inline auto interpolate(const std::ranges::contiguous_range auto& F, const Array<dim> &X) const noexcept{
       
       double value{0.0};
@@ -205,7 +307,15 @@ namespace fall_n::geom {
       return value;
     };
 
-    // UNTESTED + UNUSED YET
+    /// Intended to evaluate the derivative ∂/∂X_j of the interpolant Σᵢ Fᵢ Nᵢ(X).
+    ///
+    /// \warning  Not used or tested in the library. The body calls LagrangeBasis1D::derivative
+    ///           with two arguments, which that class does not declare, so instantiating this
+    ///           member fails to compile. Use shape_derivative() instead.
+    ///
+    /// \param F  contiguous range of nodal values, in flat node order
+    /// \param X  point with d coordinates
+    /// \param j  coordinate direction of the derivative
     constexpr inline auto interpolate_derivative(const std::ranges::contiguous_range auto& F, const Array<dim> &X, std::size_t j) const noexcept{
       
       double value{0.0};  
@@ -220,9 +330,13 @@ namespace fall_n::geom {
       return value;
     };
 
+    /// Basis on the given node coordinates of each axis, built at compile time (consteval).
+    ///
+    /// \param xCoordinates  one array per axis a with its Nₐ node coordinates, pairwise distinct
     consteval LagrangeBasis(const Array<Ni> &...xCoordinates) noexcept
         : nodes{xCoordinates...}, axes{Basis<Ni>{xCoordinates}...} {};
 
+    /// Destructor, usable in constant expressions.
     constexpr ~LagrangeBasis() = default;
   
   };
@@ -232,10 +346,16 @@ namespace fall_n::geom {
 
 namespace fall_n::geom {
 
-  // ===================================================
+  /// Tensor-product Lagrange interpolant Σᵢ fᵢ Nᵢ(X) of nodal values on a regular grid.
+  ///
+  /// \warning  operator() reads basis.L, a member that fall_n::geom::LagrangeBasis does not
+  ///           declare (its per-axis bases are in axes), so instantiating operator() fails to
+  ///           compile. LagrangeBasis::interpolate() evaluates the same sum.
+  ///
+  /// \tparam Ni  number of nodes along each axis, one value per spatial dimension
   template <std::size_t... Ni>
   class LagrangeInterpolator
-  { // In regular grid (define as policy?)
+  {
 
     template <std::size_t n>
     using Array = std::array<double, n>;
@@ -246,9 +366,12 @@ namespace fall_n::geom {
     static constexpr std::size_t dim = sizeof...(Ni);
 
   public:
-    Basis<Ni...> basis{};
-    Array<(Ni * ...)> fValues{}; // posible usage for md_span
+    Basis<Ni...> basis{};  ///< tensor-product basis on the grid nodes
+    Array<(Ni * ...)> fValues{}; ///< nodal values fᵢ, in flat node order
 
+    /// Interpolated value Σᵢ fᵢ Nᵢ(X) at the point X (see the class warning).
+    ///
+    /// \param X  point with d coordinates
     constexpr auto operator()(const Array<dim> &X) const noexcept{
       std::floating_point auto value{0.0};
 
@@ -258,84 +381,23 @@ namespace fall_n::geom {
 
         value += [&]<std::size_t... I>(const auto &x, std::index_sequence<I...>) { // Templated Lambda
           return (fValues[i] * (std::get<I>(basis.axes)[md_index[I]](x[I]) * ...));   // Fold expression
-        }(                                                                         // Inmediate invocation
+        }(                                                                         // Immediate invocation
                      std::forward<const Array<dim> &>(X), std::make_index_sequence<dim>{});
       };
       return value;
     };
 
+    /// Interpolant of the nodal values fi_ on basis_, built at compile time (consteval).
+    ///
+    /// \param basis_  tensor-product basis on the grid nodes, copied
+    /// \param fi_     nodal values, in flat node order
     consteval LagrangeInterpolator(const Basis<Ni...> &basis_, Array<(Ni * ...)> fi_)
         : basis{basis_}, fValues{fi_} {};
 
+    /// Destructor, usable in constant expressions.
     constexpr ~LagrangeInterpolator() = default;
   };
 
-} // End of namespace interpolation
+}  // namespace fall_n::geom
 
-#endif // __LAGRANGE_INTERPOLATION_H__
-
-
-/*  TO TEST IN MAIN:
-
-    std::cout << "-- 1D INTERPOLATOR ---------------------------------" << std::endl;
-    //auto F = interpolation::LagrangeInterpolator_1D<2>{ interpolation::LagrangeBasis_1D<2>{{-10, 10}} , {2.0,4.0} };
-    auto F = interpolation::LagrangeInterpolator_1D<3>{ {-1.0, 0.0, 1.0} , {1.0, 0.0, 1.0} };
-
-    //auto f = interpolation::LagrangeInterpolator_ND<2>{ interpolation::LagrangeBasis_ND<2>{ {-10, 10}} , {2.0,4.0}};
-
-    // Legacy plotting snippets are kept only as commented pseudo-usage.
-    auto xx  = linspace(-1 , 1, 101);
-    //auto y  = transform(x, [=](double x) { return F(x); });
-
-    auto yy = transform(xx, [=](double xx) { return F.derivative(xx); });
-
-    //auto z = transform(x, [=](double x) { return f(std::array<double,1>{x}); }); //OK!
-    plot(xx, yy);
-    //plot(x, z);
-    show();
-*/
-/*
-    std::cout << "-- ND INTERPOLATOR ---------------------------------" << std::endl;
-
-    static constexpr interpolation::LagrangeBasis_ND <2,2> L2_2({0.0,1.0},{0.0, 1.0});
-
-    interpolation::LagrangeInterpolator_ND<2,2> F2_2(L2_2, {1.0, 0.5, -1.0, 2.0});
-    std::cout << F2_2({0.5,0.5}) << std::endl;
-    static constexpr interpolation::LagrangeBasis_ND <3,4> L3_4({-1.0,0.0,1.0},{-1.0, -2.0/3.0, 2.0/3.0, 1.0});
-    interpolation::LagrangeInterpolator_ND<3,4> F3_4(L3_4, {-4,2,4,
-                                                            5,-5,3,
-                                                            2,3,4,
-                                                            1,2,3})
-    // Legacy plotting snippets are kept only as commented pseudo-usage.
-    auto [X, Y] = meshgrid(linspace(-1, 1, 100), linspace(-1, 1, 100));
-    auto Z = transform(X, Y, [=](double x, double y) {
-        return F3_4({x,y});
-    });
-    surf(X, Y, Z);
-    show();
-*/
-
-
-// HELPERS
-
-/*
-// utility to avoid serializing function evaluation with comma operator (arguments of a function have no order of evaluation)
-template<class T>
-constexpr void evaluateFoldExpression(std::initializer_list<T>&&)
-{}
-
-// utility to expand integer sequence over a functor
-template<class F, class I, I... i>
-decltype(auto) constexpr unpackIntegerSequence(F&& f, std::integer_sequence<I, i...> sequence)
-{
-    return f(std::integral_constant<I, i>()...);
-}
-
-// utility to evaluate an index sequence at compile time (i.e. unfold a loop with templates)
-template<class I, I... i, class F>
-void forEach(std::integer_sequence<I, i...> sequence, F&& f){
-    unpackIntegerSequence([f](auto... is){
-        evaluateFoldExpression<int>({(f(std::integral_constant<I,i>()), 0)...});
-    }, sequence);
-}
-*/
+#endif // FN_LAGRANGE_INTERPOLATION_H

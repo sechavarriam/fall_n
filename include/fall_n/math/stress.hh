@@ -1,16 +1,12 @@
 #pragma once
 
-// =============================================================================
-//  stress.hh — Piola transformations and stress measures
-// =============================================================================
-//
-//  The Piola transformations between the stress measures (S ↔ σ ↔ P) and the
-//  push-forward of the material tangent (ℂ → 𝕔). The kinematic products C = FᵀF,
-//  b = FFᵀ and the polar decomposition F = R U = V R are in math/strain.hh.
-//
-//  All functions are in namespace fall_n::math.
-//
-// =============================================================================
+/// \file
+/// Piola transformations between stress measures, the spatial tangent and stress invariants.
+/// Converts between the Cauchy stress σ, the first and second Piola–Kirchhoff stresses P and
+/// S and the Kirchhoff stress τ with the deformation gradient F, forms the Mandel stress M,
+/// pushes the material tangent ℂ forward to the spatial tangent 𝕔, and evaluates the von Mises
+/// stress, the mean stress and the triaxiality. C = FᵀF, b = FFᵀ and F = RU = VR are in
+/// strain.hh.
 
 #include <cstddef>
 
@@ -26,23 +22,23 @@ namespace fall_n::math {
 //  Stress transformations (Piola transformations)
 // ─────────────────────────────────────────────────────────────────────────────
 //
-//  Given F with J = det(F):
-//
-//    Cauchy → 2nd Piola-Kirchhoff:  S = J F⁻¹ · σ · F⁻ᵀ   (pull-back)
-//    2nd PK → Cauchy:               σ = (1/J) F · S · Fᵀ   (push-forward)
-//
-//    Cauchy → Kirchhoff:            τ = J σ
-//    Kirchhoff → Cauchy:            σ = τ / J
-//
-//    2nd PK → 1st PK:              P = F · S    (two-point tensor)
-//    1st PK → 2nd PK:              S = F⁻¹ · P
-//
-//    Cauchy → 1st PK:              P = J σ · F⁻ᵀ
+//  With J = det F [BonetWood2008]
+//    S → σ   σ = J⁻¹ F S Fᵀ    Piola push-forward        cauchy_stress(S, F)
+//    σ → S   S = J F⁻¹ σ F⁻ᵀ   Piola pull-back           second_piola(σ, F)
+//    S → P   P = F S           push-forward of one leg   first_piola(S, F)
+//    P → S   S = F⁻¹ P         pull-back of one leg      second_piola(P, F)
+//    S → τ   τ = F S Fᵀ = J σ  push-forward              kirchhoff_stress(S, F)
 
-/// Cauchy stress from the second Piola–Kirchhoff stress S.
+/// Cauchy stress σ from the second Piola–Kirchhoff stress S [BonetWood2008].
 ///
 /// σ = J⁻¹ F S Fᵀ = J⁻¹ φ_*(S): the Piola push-forward of S to the current
-/// configuration, with J = det F.
+/// configuration, with J = det F. Inverse of second_piola(σ, F).
+///
+/// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+/// \param S     second Piola–Kirchhoff stress [F/L²]
+/// \param F     deformation gradient [-]
+/// \return      σ [F/L²], the symmetric part of J⁻¹ F S Fᵀ
+/// \pre         J = det F > 0 (assumed, not checked). J = 0 gives non-finite components.
 template <std::size_t dim>
 SymmetricTensor2<dim> cauchy_stress(const SymmetricTensor2<dim>& S,
                                     const Tensor2<dim>& F) {
@@ -55,10 +51,16 @@ SymmetricTensor2<dim> cauchy_stress(const SymmetricTensor2<dim>& S,
     return SymmetricTensor2<dim>{Tensor2<dim>{result}};
 }
 
-/// Second Piola–Kirchhoff stress from the Cauchy stress σ.
+/// Second Piola–Kirchhoff stress S from the Cauchy stress σ [BonetWood2008].
 ///
 /// S = J F⁻¹ σ F⁻ᵀ = J φ^*(σ): the Piola pull-back of σ to the reference
 /// configuration, with J = det F. Inverse of cauchy_stress(S, F).
+///
+/// \tparam dim    spatial dimension, 1 ≤ dim ≤ 3
+/// \param sigma   Cauchy stress σ [F/L²]
+/// \param F       deformation gradient [-]
+/// \return        S [F/L²], the symmetric part of J F⁻¹ σ F⁻ᵀ
+/// \pre           det F ≠ 0 (assumed, not checked)
 template <std::size_t dim>
 SymmetricTensor2<dim> second_piola(const SymmetricTensor2<dim>& sigma,
                                  const Tensor2<dim>& F) {
@@ -71,21 +73,32 @@ SymmetricTensor2<dim> second_piola(const SymmetricTensor2<dim>& sigma,
     return SymmetricTensor2<dim>{Tensor2<dim>{result}};
 }
 
-/// First Piola–Kirchhoff stress from the second Piola–Kirchhoff stress S.
+/// First Piola–Kirchhoff stress P from the second Piola–Kirchhoff stress S [BonetWood2008].
 ///
 /// P = F S: the push-forward of the first leg of S only, so P is a two-point tensor
-/// and in general not symmetric.
+/// and in general not symmetric. Equivalently P = J σ F⁻ᵀ.
+///
+/// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+/// \param S     second Piola–Kirchhoff stress [F/L²]
+/// \param F     deformation gradient [-]
+/// \return      P [F/L²], a general Tensor2
 template <std::size_t dim>
 Tensor2<dim> first_piola(const SymmetricTensor2<dim>& S,
                                       const Tensor2<dim>& F) {
     return Tensor2<dim>{(F.matrix() * S.matrix()).eval()};
 }
 
-/// Second Piola–Kirchhoff stress from the first Piola–Kirchhoff stress P.
+/// Second Piola–Kirchhoff stress S from the first Piola–Kirchhoff stress P [BonetWood2008].
 ///
 /// S = F⁻¹ P: the pull-back of the spatial leg of P to the reference configuration.
 /// The result keeps the symmetric part, which is exact when P comes from a
 /// symmetric S. Inverse of first_piola(S, F).
+///
+/// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+/// \param P     first Piola–Kirchhoff stress [F/L²]
+/// \param F     deformation gradient [-]
+/// \return      S [F/L²], the symmetric part of F⁻¹ P
+/// \pre         det F ≠ 0 (assumed, not checked)
 template <std::size_t dim>
 SymmetricTensor2<dim> second_piola(const Tensor2<dim>& P,
                                                const Tensor2<dim>& F) {
@@ -97,25 +110,23 @@ SymmetricTensor2<dim> second_piola(const Tensor2<dim>& P,
 // ─────────────────────────────────────────────────────────────────────────────
 //  Tangent tensor transformations
 // ─────────────────────────────────────────────────────────────────────────────
-//
-//  Push-forward of the material tangent ℂ (4th order):
-//    𝕔_ijkl = (1/J) F_iI F_jJ F_kK F_lL ℂ_IJKL
-//
-//  ℂ = ∂S/∂E is the material tangent. 𝕔 = J⁻¹ φ_*(ℂ) is the spatial tangent that
-//  relates the Truesdell rate of the Cauchy stress to the rate of deformation d,
-//  σ° = 𝕔 : d [Bonet and Wood 2008]. It is not a Jaumann-rate tangent.
-//
-//  In Voigt notation this is a congruence transformation 𝕔 = J⁻¹ M ℂ Mᵀ, with M
-//  the 6×6 matrix built from F. The function below contracts the four indices
-//  directly, which is slower and independent of the engineering-strain factors.
 
-/// Spatial tangent from the material tangent ℂ = ∂S/∂E.
+/// Spatial tangent 𝕔 from the material tangent ℂ = ∂S/∂E [BonetWood2008].
 ///
 /// 𝕔_ijkl = J⁻¹ F_iI F_jJ F_kK F_lL ℂ_IJKL, that is 𝕔 = J⁻¹ φ_*(ℂ): the Piola
 /// push-forward of ℂ to the current configuration. 𝕔 is the tangent of the
-/// Truesdell rate of σ (Truesdell-type), not of the Jaumann rate.
+/// Truesdell rate of σ, σ° = 𝕔 : d (Truesdell-type), not of the Jaumann rate.
 ///
-/// Works for any dim ∈ {1, 2, 3}.
+/// Both tensors use the Voigt convention of Tensor4 (entry (I, J) = ℂ_ijkl). In Voigt form
+/// the map is a congruence 𝕔 = J⁻¹ M ℂ Mᵀ with an N × N matrix M built from F. The function
+/// instead sums over the four indices of each entry, which costs O(N² dim⁴) operations and
+/// needs no engineering-shear factors. It works for any dim ∈ {1, 2, 3}.
+///
+/// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+/// \param CC    material tangent ℂ = ∂S/∂E [F/L²]
+/// \param F     deformation gradient [-]
+/// \return      𝕔 [F/L²]
+/// \pre         J = det F > 0 (assumed, not checked). J = 0 gives non-finite entries.
 template <std::size_t dim>
 Tensor4<dim> spatial_tangent(const Tensor4<dim>& CC,
                                    const Tensor2<dim>& F) {
@@ -151,43 +162,21 @@ Tensor4<dim> spatial_tangent(const Tensor4<dim>& CC,
 
 }  // namespace fall_n::math
 
-// =============================================================================
-//  Stress measures and invariants
-// =============================================================================
-//
-//  Stress measures in continuum mechanics, and the Piola transformations
-//  that relate them.  All transformations depend on F (deformation gradient):
-//
-//  ─── Reference-configuration stresses ───
-//    S   2nd Piola-Kirchhoff  (symmetric, work-conjugate to E_GL)
-//    P   1st Piola-Kirchhoff  (non-symmetric, two-point tensor, P = F·S)
-//    Tₘ  Mandel stress        (Tₘ = C·S, work-conjugate to Hencky E_H)
-//
-//  ─── Current-configuration stresses ───
-//    σ   Cauchy (true)        (symmetric, σ = (1/J) F·S·Fᵀ)
-//    τ   Kirchhoff            (τ = J·σ = F·S·Fᵀ, symmetric)
-//
-//  ─── Piola transformations (above in this file) ───
-//    cauchy_stress:  S → σ     σ = J⁻¹ F·S·Fᵀ = J⁻¹ φ_*(S)   (push-forward)
-//    second_piola:   σ → S     S = J F⁻¹·σ·F⁻ᵀ = J φ^*(σ)    (pull-back)
-//    first_piola:    S → P     P = F·S                       (push-forward of one leg)
-//    second_piola:   P → S     S = F⁻¹·P                     (pull-back of one leg)
-//
-//  This file: Kirchhoff from S (τ = F·S·Fᵀ = J σ), Mandel (Tₘ = C·S = Fᵀ·τ·F⁻ᵀ),
-//  von Mises, hydrostatic and triaxiality. All functions are in namespace fall_n::math.
-//
-// =============================================================================
-
 namespace fall_n::math {
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Kirchhoff stress
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Kirchhoff stress from the second Piola–Kirchhoff stress S.
+/// Kirchhoff stress τ from the second Piola–Kirchhoff stress S [BonetWood2008].
 ///
 /// τ = F S Fᵀ = φ_*(S) = J σ: the push-forward of S to the current configuration,
 /// without the factor J⁻¹ of the Cauchy stress.
+///
+/// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+/// \param S     second Piola–Kirchhoff stress [F/L²]
+/// \param F     deformation gradient [-]
+/// \return      τ [F/L²], the symmetric part of F S Fᵀ
 template <std::size_t dim>
 SymmetricTensor2<dim> kirchhoff_stress(const SymmetricTensor2<dim>& S,
                                           const Tensor2<dim>& F) {
@@ -200,15 +189,18 @@ SymmetricTensor2<dim> kirchhoff_stress(const SymmetricTensor2<dim>& S,
 //  Mandel stress
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Mandel stress:  Tₘ = C · S
+/// Symmetric part of the Mandel stress M = C S.
 ///
-/// Work-conjugate to the logarithmic (Hencky) strain rate Ḋ = dE_H/dt.
-/// The Mandel stress is symmetric for isotropic materials and naturally
-/// connects logarithmic stress-strain measures.
+/// The product of two symmetric tensors is in general not symmetric. The function returns
+/// sym(CS) = ½(CS + SC) and discards the skew part. The result is the full M exactly when C
+/// and S commute (coaxial tensors), as for an isotropic response. In that case M is
+/// work-conjugate to the Hencky strain E_H = ½ ln C. For an anisotropic response the
+/// discarded skew part is in general nonzero and the caller has to account for it.
 ///
-/// Returns a SymmetricTensor2 (true only for isotropic materials).
-/// For anisotropic materials the Mandel stress is generally non-symmetric,
-/// and one would need to return Tensor2 instead. The caller must be aware.
+/// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+/// \param S     second Piola–Kirchhoff stress [F/L²]
+/// \param C     right Cauchy–Green tensor C = FᵀF [-]
+/// \return      sym(CS) [F/L²]
 template <std::size_t dim>
 SymmetricTensor2<dim> mandel_stress(const SymmetricTensor2<dim>& S,
                               const SymmetricTensor2<dim>& C) {
@@ -218,22 +210,42 @@ SymmetricTensor2<dim> mandel_stress(const SymmetricTensor2<dim>& S,
     return SymmetricTensor2<dim>{Tensor2<dim>{result}};
 }
 
-/// Von Mises equivalent stress:  σ_eq = √(3/2) ‖dev(σ)‖
+/// Von Mises equivalent stress σ_eq = √(3/2) ‖dev σ‖.
 ///
-/// This is independent of the stress type — works for σ, S, or τ.
+/// ‖·‖ is the Frobenius norm and dev σ = σ − (tr σ / dim) I. For dim = 3 this is the
+/// usual equivalent stress. For dim < 3 it is the value of the dim × dim tensor, not of a
+/// plane-stress or plane-strain three-dimensional state. The formula applies to any
+/// symmetric stress measure passed in (σ, S or τ).
+///
+/// \tparam dim    spatial dimension, 1 ≤ dim ≤ 3
+/// \param sigma   symmetric stress [F/L²]
+/// \return        σ_eq [F/L²], non-negative
 template <std::size_t dim>
 double von_mises(const SymmetricTensor2<dim>& sigma) {
     auto sdev = sigma.deviatoric();
     return std::sqrt(1.5) * sdev.norm();
 }
 
-/// Mean (hydrostatic) stress:  p = (1/3) tr(σ)
+/// Mean (hydrostatic) stress p = tr σ / dim.
+///
+/// The trace is divided by dim, so p equals the three-dimensional mean stress tr σ / 3
+/// only for dim = 3.
+///
+/// \tparam dim    spatial dimension, 1 ≤ dim ≤ 3
+/// \param sigma   symmetric stress [F/L²]
+/// \return        p [F/L²], positive in tension
 template <std::size_t dim>
 double mean_stress(const SymmetricTensor2<dim>& sigma) {
     return sigma.trace() / static_cast<double>(dim);
 }
 
-/// Stress triaxiality:  η = p / σ_eq
+/// Stress triaxiality η = p / σ_eq, the ratio of mean_stress() to von_mises().
+///
+/// When σ_eq < 10⁻³⁰, in the units of σ, the function returns 0 instead of dividing.
+///
+/// \tparam dim    spatial dimension, 1 ≤ dim ≤ 3
+/// \param sigma   symmetric stress [F/L²]
+/// \return        η [-]
 template <std::size_t dim>
 double triaxiality(const SymmetricTensor2<dim>& sigma) {
     double seq = von_mises(sigma);
