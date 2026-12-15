@@ -1,6 +1,8 @@
 // Tests the structural reduction policy that reconstructs section and thickness fields of beams and shells.
 
 #include <cmath>
+#include <utility>
+#include <vector>
 
 #include "doctest.h"
 
@@ -78,6 +80,75 @@ TEST_CASE("beam reconstruction matches section theory") {
     CHECK(approx(site.generalized_strain[1], 0.02));
     CHECK(approx(field.strain_xx, 0.0));
     CHECK(approx(field.stress_xx, 0.0));
+}
+
+TEST_CASE("a fiber section of one elastic material reconstructs the stresses of the closed-form section") {
+    BeamFixture fixture;
+    auto exact = fixture.make_beam();
+
+    // Four fibers of area A/4 at (±y_f, ±z_f) with y_f² = I_z/A and z_f² = I_y/A have the area
+    // and the second moments of the closed-form section (A, I_y, I_z) = (0.5, 0.2, 0.3).
+    const double E = 200.0, G = 80.0, A = 0.5, k = 5.0 / 6.0;
+    const double y_f = std::sqrt(0.3 / A), z_f = std::sqrt(0.2 / A);
+    std::vector<fall_n::mat::Fiber> fibers;
+    for (const double y : {-y_f, y_f}) {
+        for (const double z : {-z_f, z_f}) {
+            fibers.emplace_back(y, z, 0.25 * A, fall_n::make_elastic_uniaxial_material(E));
+        }
+    }
+    fall_n::Material<fall_n::mat::Timoshenko3D> fiber_material{
+        fall_n::mat::InelasticMaterial<fall_n::mat::FiberSection3D>{
+            fall_n::mat::FiberSection3D{G, k, k, 0.1, std::move(fibers)}},
+        fall_n::mat::InelasticUpdate{}};
+    BeamElement<fall_n::mat::Timoshenko3D, 3> fiber_beam{&fixture.geom, fiber_material};
+
+    Eigen::Vector<double, 12> u = Eigen::Vector<double, 12>::Zero();
+    u[6] = 0.02;    // axial strain
+    u[7] = 0.03;    // shear in y
+    u[8] = -0.01;   // shear in z
+    u[10] = 0.04;   // curvature about y
+    u[11] = 0.05;   // curvature about z
+
+    using Policy =
+        fall_n::reconstruction::StructuralReductionPolicy<BeamElement<fall_n::mat::Timoshenko3D, 3>>;
+    const auto exact_site = Policy::material_site(exact, u, 0);
+    const auto fiber_site = Policy::material_site(fiber_beam, u, 0);
+    const auto a = Policy::reconstruct_section_point(exact, u, exact_site, 0.3, -0.4);
+    const auto b = Policy::reconstruct_section_point(fiber_beam, u, fiber_site, 0.3, -0.4);
+
+    for (int i = 0; i < 6; ++i) {
+        CHECK(approx(exact_site.generalized_resultant[i], fiber_site.generalized_resultant[i]));
+    }
+    REQUIRE(std::abs(a.stress_xx) > 1.0e-3);
+    REQUIRE(std::abs(a.stress_xy) > 1.0e-3);
+    REQUIRE(std::abs(a.stress_xz) > 1.0e-3);
+    CHECK(approx(a.stress_xx, b.stress_xx));
+    CHECK(approx(a.stress_xy, b.stress_xy));
+    CHECK(approx(a.stress_xz, b.stress_xz));
+    // V = k A τ, with the shear factor and area of the snapshot
+    const auto& beam = *fiber_site.section_snapshot.beam;
+    CHECK(approx(fiber_site.generalized_resultant[3], beam.shear_factor_y * beam.area * b.stress_xy));
+    CHECK(approx(fiber_site.generalized_resultant[4], beam.shear_factor_z * beam.area * b.stress_xz));
+}
+
+TEST_CASE("a fiber section without shear stiffness reconstructs zero shear stress") {
+    BeamFixture fixture;
+    std::vector<fall_n::mat::Fiber> fibers;
+    fibers.emplace_back(0.0, 0.0, 0.5, fall_n::make_elastic_uniaxial_material(200.0));
+    fall_n::Material<fall_n::mat::Timoshenko3D> fiber_material{
+        fall_n::mat::InelasticMaterial<fall_n::mat::FiberSection3D>{
+            fall_n::mat::FiberSection3D{0.0, 5.0 / 6.0, 5.0 / 6.0, 0.1, std::move(fibers)}},
+        fall_n::mat::InelasticUpdate{}};
+    BeamElement<fall_n::mat::Timoshenko3D, 3> beam{&fixture.geom, fiber_material};
+
+    Eigen::Vector<double, 12> u = Eigen::Vector<double, 12>::Zero();
+    u[7] = 0.03;
+    using Policy =
+        fall_n::reconstruction::StructuralReductionPolicy<BeamElement<fall_n::mat::Timoshenko3D, 3>>;
+    const auto site = Policy::material_site(beam, u, 0);
+    const auto field = Policy::reconstruct_section_point(beam, u, site, 0.1, 0.1);
+    CHECK(field.stress_xy == 0.0);
+    CHECK(field.stress_xz == 0.0);
 }
 
 TEST_CASE("shell through-thickness reconstruction is linear") {

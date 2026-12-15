@@ -310,7 +310,7 @@ TEST_CASE("sub-model pipeline builds the mesh and boundary displacements") {
         max_bc_B = std::max(max_bc_B, u.norm());
     CHECK(max_bc_B > tol);
 
-    // Free end centroid node displacement = R^T * u_local = (0, 0.005, 0);
+    // Free end centroid node displacement = R^T * u_local = (0, 0.005, 0),
     // the rotation adds an axial component proportional to the y offset,
     // so at least one BC differs from the centroid value.
     Eigen::Vector3d u_cent = R.transpose() * kin_B.u_local;
@@ -370,4 +370,54 @@ TEST_CASE("field transfer in a rotated beam frame") {
     // u_global = R^T * (0.009, 0, 0)
     Eigen::Vector3d exp2 = Rt * Eigen::Vector3d{0.009, 0.0, 0.0};
     CHECK((u_off - exp2).norm() < tol);
+}
+
+
+// =============================================================================
+//  Section moduli of the extracted kinematics
+// =============================================================================
+//
+//  In a section of one isotropic material E and G are the moduli of that material and
+//  ν = E/(2G) − 1. In a section of concrete and steel E = Σ E_f A_f / A mixes both materials
+//  while G is the modulus of the concrete, so the same expression is not a Poisson's ratio:
+//  here it would give 0.39 for a concrete with ν = 0.2. No value is derived then.
+
+TEST_CASE("section kinematics take E and G from the section and derive nu for one material only") {
+    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0}, n1{1, 2.0, 0.0, 0.0};
+    fall_n::mesh::Lagrange<3, 2> segment{std::array<fall_n::Node<3>*, 2>{&n0, &n1}};
+    fall_n::gauss::Legendre<2> rule;
+    fall_n::mesh::Cell<3> cell{segment, rule};
+    cell.set_plex_id(0);
+    Eigen::Vector<double, 12> u = Eigen::Vector<double, 12>::Zero();
+    u[6] = 0.002;
+
+    const double nu = 0.25, E = 200.0, G = E / (2.0 * (1.0 + nu));
+    fall_n::mat::TimoshenkoBeamMaterial3D elastic{E, G, 0.5, 0.2, 0.3, 0.1, 5.0 / 6.0, 5.0 / 6.0};
+    BeamElement<fall_n::mat::Timoshenko3D, 3> one_material{
+        &cell, fall_n::Material<fall_n::mat::Timoshenko3D>{elastic, fall_n::mat::ElasticUpdate{}}};
+    const auto homogeneous = fall_n::extract_section_kinematics(one_material, u, 0.0);
+    CHECK(std::abs(homogeneous.E - E) < tol);
+    CHECK(std::abs(homogeneous.G - G) < tol);
+    CHECK(std::abs(homogeneous.nu - nu) < tol);
+
+    // Concrete and steel with E_s = 8 E_c on 1/43 of the concrete area: E/E_c = 51/44.
+    const double Ec = 30000.0, Gc = Ec / 2.4, Ac = 0.43, As = 0.01, Es = 8.0 * Ec;
+    std::vector<fall_n::mat::Fiber> fibers;
+    fibers.emplace_back(0.0, 0.1, Ac, fall_n::make_elastic_uniaxial_material(Ec));
+    fibers.emplace_back(0.1, 0.0, As, fall_n::make_elastic_uniaxial_material(Es));
+    fall_n::mat::FiberSection3D section{Gc, 5.0 / 6.0, 5.0 / 6.0, 0.1, std::move(fibers)};
+    BeamElement<fall_n::mat::Timoshenko3D, 3> composite{
+        &cell,
+        fall_n::Material<fall_n::mat::Timoshenko3D>{
+            fall_n::mat::InelasticMaterial<fall_n::mat::FiberSection3D>{std::move(section)},
+            fall_n::mat::InelasticUpdate{}}};
+    const auto mixed = fall_n::extract_section_kinematics(composite, u, 0.0);
+    const double E_section = (Ec * Ac + Es * As) / (Ac + As);
+    CHECK(std::abs(mixed.E - E_section) < 1e-9 * E_section);
+    CHECK(std::abs(mixed.G - Gc) < tol);
+    CHECK(mixed.nu == 0.0);
+    // The elastic axial stress integrates to N = EA ε₀.
+    const double N = composite.sample_resultants_at_gp(0, u)[0];
+    CHECK(std::abs(fall_n::section_stress_at(mixed, 0.0, 0.0)[0] * (Ac + As) - N)
+          < 1e-9 * std::abs(N));
 }

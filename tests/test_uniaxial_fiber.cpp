@@ -1049,3 +1049,75 @@ TEST_CASE("uniaxial laws and fiber sections satisfy the constitutive concepts") 
 
     CHECK(fall_n::mat::InelasticLaw<fall_n::mat::FiberSection2D>);
 }
+
+
+// =============================================================================
+//  TEST 19: FiberSection — elastic moduli handed to the section snapshot
+// =============================================================================
+//
+//  A section of several materials has one axial rigidity EA = Σ E_f A_f and no single
+//  Young's modulus. The modulus of its snapshot is E = EA/A, the one for which
+//  N = E A ε₀ holds under a uniform elastic strain ε₀, and the shear factors are those of
+//  its own shear closure V = k G A γ.
+
+namespace {
+
+// Two concrete fibers and one steel bar, all off the centroid.
+std::vector<fall_n::mat::Fiber> two_material_fibers(double fpc, double Es, double fy) {
+    std::vector<fall_n::mat::Fiber> fibers;
+    fibers.emplace_back(-0.10, -0.15, 0.06,
+                        fall_n::make_unconfined_concrete(fpc, {.ft = 0.1 * fpc}));
+    fibers.emplace_back(0.10, 0.15, 0.06,
+                        fall_n::make_unconfined_concrete(fpc, {.ft = 0.1 * fpc}));
+    fibers.emplace_back(0.05, -0.20, 0.002,
+                        fall_n::make_steel_fiber_material(Es, fy, 0.01));
+    return fibers;
+}
+
+} // namespace
+
+TEST_CASE("fiber section modulus is the initial axial rigidity over the area") {
+    const double fpc = 30.0, Ec = 1000.0 * fpc, Es = 200000.0, fy = 420.0;
+    const double G = Ec / 2.4, ky = 0.80, kz = 0.70, J = 0.002;
+
+    fall_n::mat::InelasticMaterial<fall_n::mat::FiberSection3D> site{
+        fall_n::mat::FiberSection3D{G, ky, kz, J, two_material_fibers(fpc, Es, fy)}};
+    fall_n::Material<fall_n::mat::Timoshenko3D> material{site, fall_n::mat::InelasticUpdate{}};
+
+    const double A  = 0.12 + 0.002;
+    const double EA = Ec * 0.12 + Es * 0.002;
+
+    const auto beam = material.section_snapshot().beam;
+    REQUIRE(beam.has_value());
+    CHECK(approx(beam->area, A, 1e-12));
+    CHECK(approx(beam->young_modulus, EA / A, 1e-9));
+    CHECK(approx(beam->shear_modulus, G, 1e-12));
+    CHECK(approx(beam->shear_factor_y, ky, 1e-12));
+    CHECK(approx(beam->shear_factor_z, kz, 1e-12));
+
+    // N = E A ε₀ far below cracking and yield.
+    fall_n::mat::BeamStrain<6, 3> uniform;
+    uniform[0] = -1.0e-9;
+    const double N = material.stress(uniform)[0];
+    CHECK(std::abs(N - beam->young_modulus * A * uniform[0]) <= 1e-6 * std::abs(N));
+
+    // The modulus is the elastic one: cracking and yielding do not change it.
+    fall_n::mat::BeamStrain<6, 3> large;
+    large[0] = 0.01;
+    material.commit(large);
+    CHECK(approx(material.section_snapshot().beam->young_modulus, EA / A, 1e-9));
+}
+
+TEST_CASE("fiber section built fiber by fiber has the modulus and area of the list") {
+    const double G = 12500.0;
+    auto fibers = two_material_fibers(30.0, 200000.0, 420.0);
+    const fall_n::mat::FiberSection3D from_list{G, 5.0 / 6.0, 5.0 / 6.0, 0.001, fibers};
+
+    fall_n::mat::FiberSection3D grown{G, 5.0 / 6.0, 5.0 / 6.0, 0.001};
+    CHECK(grown.young_modulus() == 0.0);  // no fibers, no rigidity
+    for (const auto& fiber : fibers) grown.add_fiber(fiber);
+
+    CHECK(from_list.young_modulus() > 0.0);
+    CHECK(approx(grown.young_modulus(), from_list.young_modulus(), 1e-12));
+    CHECK(approx(grown.total_area(), from_list.total_area(), 1e-12));
+}

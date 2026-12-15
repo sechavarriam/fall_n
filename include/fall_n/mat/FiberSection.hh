@@ -10,6 +10,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <span>
 #include <vector>
 #include <iostream>
 #include <algorithm>
@@ -138,12 +139,20 @@ private:
     double J_{0.0};
     /// Total fiber area A = Σ A_f [L²], the area of the shear closure.
     double A_total_{0.0};
+    /// Initial axial rigidity EA = Σ E_f A_f [F], with E_f from initial_axial_rigidity().
+    double EA_{0.0};
 
     /// Summary of the last evaluation, written by the const evaluations.
     mutable SectionReport state_;
     /// Buffer behind the span that fiber_field_snapshot() returns.
     mutable std::vector<FiberSample> fiber_field_cache_;
 
+
+    /// Initial axial rigidity E_f A_f of one fiber, with E_f the tangent of its law at zero
+    /// strain [F].
+    static double initial_axial_rigidity(const Fiber& fiber) {
+        return fiber.material.tangent(Strain<1>{})(0, 0) * fiber.A;
+    }
 
     /// Strain of the fiber at (y, z) under plane sections.
     ///
@@ -348,11 +357,23 @@ public:
     [[nodiscard]] double      total_area()       const noexcept { return A_total_; }
     /// Total fiber area A = Σ A_f [L²], the name that section snapshots read.
     [[nodiscard]] double      area()             const noexcept { return A_total_; }
-    /// Always 0: a fiber section has no single Young's modulus. Present so that section snapshots
-    /// recognize the section as a beam section.
-    [[nodiscard]] double      young_modulus()    const noexcept { return 0.0; }
+    /// Axial modulus of the uncracked elastic section, E = EA/A = Σ E_f A_f / Σ A_f [F/L²]; zero
+    /// without fibers.
+    ///
+    /// E_f is the tangent at zero strain of the law of fiber f when the fiber enters the section,
+    /// so E does not change with the fiber histories. It satisfies N = E A ε₀ for a uniform
+    /// elastic strain ε₀, and E ε is the elastic stress estimate that section snapshots export.
+    /// In a section of several materials E is the modulus of none of them, and E/(2G) − 1 is not
+    /// a Poisson's ratio.
+    [[nodiscard]] double      young_modulus()    const noexcept {
+        return A_total_ > 0.0 ? EA_ / A_total_ : 0.0;
+    }
     /// Shear modulus G of the elastic shear and torsion closure [F/L²].
     [[nodiscard]] double      shear_modulus()    const noexcept { return G_; }
+    /// Shear correction factor k_y of the closure V_y = k_y G A γ_y [-]; the single factor k in 2D.
+    [[nodiscard]] double      shear_correction_y() const noexcept { return ky_; }
+    /// Shear correction factor k_z of the closure V_z = k_z G A γ_z [-]; the single factor k in 2D.
+    [[nodiscard]] double      shear_correction_z() const noexcept { return kz_; }
     /// Saint-Venant torsional constant J [L⁴].
     [[nodiscard]] double      torsional_constant() const noexcept { return J_; }
 
@@ -401,11 +422,12 @@ public:
     }
 
 
-    /// Appends a fiber and adds its area to the total area.
+    /// Appends a fiber and adds its area and its initial axial rigidity to those of the section.
     ///
     /// \param fiber  fiber to append, moved into the section
     void add_fiber(Fiber fiber) {
         A_total_ += fiber.A;
+        EA_ += initial_axial_rigidity(fiber);
         fibers_.push_back(std::move(fiber));
         state_.num_fibers = fibers_.size();
     }
@@ -433,9 +455,9 @@ public:
         : fibers_{std::move(fibers)},
           G_{G}, ky_{ky}, kz_{kz}, J_{J}
     {
-        A_total_ = 0.0;
         for (const auto& f : fibers_) {
             A_total_ += f.A;
+            EA_ += initial_axial_rigidity(f);
         }
         state_.num_fibers = fibers_.size();
     }
@@ -449,9 +471,9 @@ public:
         : fibers_{std::move(fibers)},
           G_{G}, ky_{k}, kz_{k}, J_{0.0}
     {
-        A_total_ = 0.0;
         for (const auto& f : fibers_) {
             A_total_ += f.A;
+            EA_ += initial_axial_rigidity(f);
         }
         state_.num_fibers = fibers_.size();
     }

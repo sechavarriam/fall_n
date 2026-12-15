@@ -82,7 +82,8 @@ struct FiberSample {
 /// Elastic properties of a beam section, for the reconstruction of point stresses and for
 /// export. A member stays zero when the section law does not provide it.
 struct BeamSnapshot {
-    /// Young's modulus E [F/L²]; zero for a fiber section, which has no single modulus.
+    /// Young's modulus E [F/L²]. For a fiber section it is the axial modulus Σ E_f A_f / Σ A_f of
+    /// the initial fiber moduli, so E ε is an elastic estimate and not the stress of a fiber.
     double young_modulus{0.0};
     double shear_modulus{0.0};     ///< shear modulus G [F/L²]
     double area{0.0};              ///< cross-section area A [L²]

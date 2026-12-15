@@ -107,7 +107,7 @@ struct SectionKinematics {
 
     // Material properties for stress reconstruction
     double E{0};    ///< Young's modulus
-    double nu{0};   ///< Poisson's ratio
+    double nu{0};   ///< Poisson's ratio; zero from a fiber section, which does not define one
     double G{0};    ///< Shear modulus
 };
 
@@ -161,7 +161,10 @@ SectionKinematics extract_section_kinematics(
         if (snapshot.has_beam()) {
             kin.E  = snapshot.beam->young_modulus;
             kin.G  = snapshot.beam->shear_modulus;
-            kin.nu = (kin.E > 0 && kin.G > 0)
+            // ν = E/(2G) − 1 needs E and G of one isotropic material. A fiber section gives the
+            // area-averaged E of its materials and the G of its shear closure, so ν stays zero
+            // and the caller sets the value of the material it models.
+            kin.nu = (!snapshot.has_fibers() && kin.E > 0 && kin.G > 0)
                    ? (kin.E / (2.0 * kin.G) - 1.0) : 0.0;
         }
     }
