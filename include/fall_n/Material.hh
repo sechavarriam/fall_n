@@ -133,8 +133,11 @@ public:
    /// Tangent D at zero strain with the stored internal variables.
    ///
    /// For a linear law this is the constant D. For an inelastic law it is the tangent at ε = 0
-   /// with the committed α, which differs from the tangent at strain(). The elements read it as
-   /// the stiffness of the reference configuration.
+   /// with the committed α, which is the initial elastic stiffness only before the first commit.
+   /// After a commit it is neither that stiffness nor tangent(strain()). A KentPark fiber that
+   /// committed a compressive strain, for example, returns 10⁻⁶ E_c. The elements assemble their
+   /// linear stiffness from it, so that matrix is the initial one only when it is assembled
+   /// before any commit.
    virtual tangent_type tangent() const = 0;
    /// Strain stored in the instance by the last set_strain or commit.
    virtual const strain_type& strain() const = 0;
