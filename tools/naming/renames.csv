@@ -1857,6 +1857,10 @@ kin:55+2,B5,member,evaluate_from_gradients,evaluate,class:UpdatedLagrangian,code
 kin:55+3,B5,member,evaluate_from_gradients,evaluate,class:Corotational,code,the protocol member of every formulation keeps one name; row kin:55 names it in the other classes,yes
 kin:61+1,B5,member,compute_geometric_stiffness,geometric_stiffness,class:UpdatedLagrangian,code,the protocol member of every formulation keeps one name; row kin:61 names it in the other classes,yes
 kin:216+1,B5,member,compute_frame,make_axes,class:Corotational,code,the protocol member of every formulation keeps one name; row kin:216 names it in the other classes,yes
+kin:dec1,B5,concept,KinematicPolicyConcept,fall_n::kin::Formulation,fall_n::kin,code,what a continuum formulation provides to an element (author 2026-12-14; plan C3),yes
+kin:dec2,B5,concept,BeamKinematicPolicyConcept,fall_n::kin::beam::Formulation,fall_n::kin::beam,code,what a beam formulation provides to a beam element (author 2026-12-14; plan C3),yes
+kin:dec3,B5,concept,ShellKinematicPolicyConcept,fall_n::kin::shell::Formulation,fall_n::kin::shell,code,what a shell formulation provides to a shell element (author 2026-12-14; plan C3),yes
+kin:dec4,B5,function,tangent_inverse_transpose_derivative,fall_n::kin::beam::detail::tangent_inverse_jacobian,fall_n::kin::beam::detail,code,Jacobian of theta -> T_s^-T(theta) m; the comment states d(T_s^-T m)/dtheta (author 2026-12-14),yes
 kin:224,B5w,type,SmallRotation,fall_n::kin::shell::SmallRotation,shell,code,fixed reference frame,yes
 kin:225,B5w,type,Corotational,fall_n::kin::shell::Corotational,shell,code,Gram-Schmidt frame at centre; heuristic stiffness,yes
 kin:236,B5w,function,in_plane_jacobian,fall_n::kin::shell::in_plane_jacobian,mitc,code,2x2 Jacobian in the e1-e2 plane,yes
