@@ -64,8 +64,9 @@ concept DofStorage = requires(S s, const S cs, std::size_t i) {
 /// that an assert catches in debug builds only.
 ///
 /// \tparam Capacity  largest number of degrees of freedom of a node [-]; at most 255, because
-///                   the size is a std::uint8_t (assumed, not checked)
+///                   the size is a std::uint8_t (constraint)
 template <std::size_t Capacity>
+    requires (Capacity <= 255)
 class InlineDofs {
     std::array<PetscInt, Capacity> buf_{};  ///< index storage; entries at and after size_ are unused
     std::uint8_t size_{0};                  ///< number of degrees of freedom held [-]
@@ -93,7 +94,7 @@ public:
     ///
     /// \pre n ≤ Capacity (checked by assert in debug builds only)
     void resize(std::size_t n) {
-        assert(n <= Capacity && "InlineDoFs: capacity exceeded");
+        assert(n <= Capacity && "mesh::InlineDofs: capacity exceeded");
         // New entries start at zero.
         for (std::size_t k = size_; k < n; ++k) buf_[k] = PetscInt{};
         size_ = static_cast<std::uint8_t>(n);
@@ -104,7 +105,7 @@ public:
     /// \pre last − first ≤ Capacity (checked by assert in debug builds only)
     void assign(const PetscInt* first, const PetscInt* last) {
         auto n = static_cast<std::size_t>(last - first);
-        assert(n <= Capacity && "InlineDoFs: capacity exceeded");
+        assert(n <= Capacity && "mesh::InlineDofs: capacity exceeded");
         std::copy(first, last, buf_.begin());
         size_ = static_cast<std::uint8_t>(n);
     }

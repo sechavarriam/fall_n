@@ -8,8 +8,11 @@
 /// degrees of freedom out on it with a PetscSection.
 
 #include <cstddef>
+#include <string>
 #include <string_view>
 #include <petsc.h>
+
+#include <fall_n/petsc/check.hh>
 
 namespace fall_n::mesh {
 
@@ -32,7 +35,9 @@ namespace fall_n::mesh {
 ///
 /// Known limitation: the DMPlex is never distributed. It lives on PETSC_COMM_WORLD and a
 /// single rank holds the whole mesh.
-/// Known limitation: the PETSc error codes of these calls are not checked.
+///
+/// Every PETSc call is checked with FALL_N_PETSC_CHECK and throws petsc::Error on failure; the
+/// destructor and the move assignment destroy the DM without a check, since they must not throw.
 class Plex {
 
 public:
@@ -50,9 +55,9 @@ public:
     /// \post dm is not null
     void ensure_created() {
         if (dm != nullptr) return;
-        DMCreate(PETSC_COMM_WORLD, &dm);
-        DMSetType(dm, DMPLEX);
-        DMSetBasicAdjacency(dm, PETSC_FALSE, PETSC_TRUE);
+        FALL_N_PETSC_CHECK(DMCreate(PETSC_COMM_WORLD, &dm));
+        FALL_N_PETSC_CHECK(DMSetType(dm, DMPLEX));
+        FALL_N_PETSC_CHECK(DMSetBasicAdjacency(dm, PETSC_FALSE, PETSC_TRUE));
     }
 
     /// Sets the chart of the plex, the range [0, N) of plex ids (DMPlexSetChart).
@@ -62,7 +67,7 @@ public:
     ///           N = num_cells() + num_nodes().
     void set_chart(PetscInt N){
         ensure_created();
-        DMPlexSetChart(dm, 0, N);
+        FALL_N_PETSC_CHECK(DMPlexSetChart(dm, 0, N));
     }
 
     /// Sets the topological dimension of the mesh (DMSetDimension).
@@ -71,7 +76,7 @@ public:
     ///             Domain::plex_dim()
     void set_dim(PetscInt dim) {
         ensure_created();
-        DMSetDimension(dm, dim);
+        FALL_N_PETSC_CHECK(DMSetDimension(dm, dim));
     }
 
     /// Allocates the cone storage (DMSetUp).
@@ -79,7 +84,7 @@ public:
     /// \pre the chart and the cone size of every entity are set (not checked)
     void set_up(){
         ensure_created();
-        DMSetUp(dm);
+        FALL_N_PETSC_CHECK(DMSetUp(dm));
         }
 
     /// Sets the number of entities in the cone of one entity (DMPlexSetConeSize).
@@ -91,7 +96,7 @@ public:
     /// \pre set_chart has run and set_up has not (not checked)
     void set_cone_size(PetscInt point_idx, PetscInt N){
         ensure_created();
-        DMPlexSetConeSize(dm, point_idx, N);
+        FALL_N_PETSC_CHECK(DMPlexSetConeSize(dm, point_idx, N));
     }
 
     /// Sets the cone of one entity, the plex ids of the entities that cover it (DMPlexSetCone).
@@ -102,7 +107,7 @@ public:
     /// \pre set_up has run (not checked)
     void set_sieve_cone(PetscInt point_idx, PetscInt *cone_idx){
         ensure_created();
-        DMPlexSetCone(dm, point_idx, cone_idx);
+        FALL_N_PETSC_CHECK(DMPlexSetCone(dm, point_idx, cone_idx));
     }
 
     /// Completes the incidence graph after the cones are set.
@@ -114,35 +119,36 @@ public:
     /// \pre every cone is set (not checked)
     void symmetrize(){
         ensure_created();
-        DMPlexSymmetrize(dm);
-        DMPlexStratify(dm);
+        FALL_N_PETSC_CHECK(DMPlexSymmetrize(dm));
+        FALL_N_PETSC_CHECK(DMPlexStratify(dm));
     }
 
     /// The DMLabel of the given name, created empty if the DM does not have it.
     ///
-    /// \param name  label name; its data() goes to the PETSc C interface, so it must be
-    ///              NUL-terminated, as a string literal is (not checked)
+    /// \param name  label name; it is copied to a NUL-terminated string before it reaches the
+    ///              PETSc C interface, so any view works
     /// \return a handle owned by the DM; the caller must not destroy it
     DMLabel label(std::string_view name) {
         ensure_created();
 
+        const std::string c_name{name};  // PETSc needs a NUL-terminated name
         DMLabel dm_label{nullptr};
-        DMGetLabel(dm, name.data(), &dm_label);
+        FALL_N_PETSC_CHECK(DMGetLabel(dm, c_name.c_str(), &dm_label));
         if (dm_label == nullptr) {
-            DMCreateLabel(dm, name.data());
-            DMGetLabel(dm, name.data(), &dm_label);
+            FALL_N_PETSC_CHECK(DMCreateLabel(dm, c_name.c_str()));
+            FALL_N_PETSC_CHECK(DMGetLabel(dm, c_name.c_str(), &dm_label));
         }
         return dm_label;
     }
 
     /// Writes a value of a DMLabel on one entity (DMLabelSetValue), creating the label if needed.
     ///
-    /// \param label_name  label name, NUL-terminated (see label)
+    /// \param label_name  label name
     /// \param point       plex id of the entity that receives the value
     /// \param value       label value [-]
     void set_label(std::string_view label_name, PetscInt point, PetscInt value) {
         auto dm_label = label(label_name);
-        DMLabelSetValue(dm_label, point, value);
+        FALL_N_PETSC_CHECK(DMLabelSetValue(dm_label, point, value));
     }
 
     /// Empty plex without a DM.

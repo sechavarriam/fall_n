@@ -108,10 +108,9 @@ namespace fall_n::geom {
 ///
 /// \tparam D      dimension of the simplex, 1 ≤ D ≤ 3. SimplexBasis does not check it;
 ///                SimplexCell does, through Point<D>.
-/// \tparam Order  polynomial degree, 1 or 2. Known limitation: no constraint enforces it. For
-///                any other degree shape_function and shape_function_derivative have no return
-///                statement, their deduced return type is void and every use fails to compile.
+/// \tparam Order  polynomial degree, 1 or 2 (constraint)
 template <std::size_t D, std::size_t Order>
+    requires (Order == 1 || Order == 2)
 class SimplexBasis {
 public:
     /// Dimension D of the simplex.
@@ -271,8 +270,9 @@ public:
 /// vertex except v_f.
 ///
 /// \tparam D      dimension of the simplex, 1 ≤ D ≤ 3 (math::Embeddable, enforced by Point<D>)
-/// \tparam Order  polynomial degree, 1 or 2 (see the known limitation of SimplexBasis)
+/// \tparam Order  polynomial degree, 1 or 2 (constraint)
 template <std::size_t D, std::size_t Order>
+    requires (Order == 1 || Order == 2)
 class SimplexCell {
 public:
     /// Dimension D of the simplex, its topological dimension.

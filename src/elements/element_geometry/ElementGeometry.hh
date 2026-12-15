@@ -734,16 +734,27 @@ public:
     /// \param f                     face index, f < num_faces() (not checked)
     /// \param tag                   identifier of the face cell, its id()
     /// \param face_global_node_ids  mesh-wide node ids of the face nodes, entry k equal to
-    ///                              node(face_nodes(f)[k]). It must hold exactly
-    ///                              num_face_nodes(f) ids (not checked; a longer span writes
-    ///                              past the node ids of the face cell).
+    ///                              node(face_nodes(f)[k]), exactly num_face_nodes(f) of them
     /// \return the face cell
-    /// \throws std::logic_error when tdim() == 1, whose faces are points
+    /// \throws std::invalid_argument when face_global_node_ids does not hold num_face_nodes(f)
+    ///         ids
+    /// \throws std::logic_error when tdim() == 1, whose faces are points, or when the cell type
+    ///         builds no face cells
     Cell make_face(std::size_t f, std::size_t tag,
                                        std::span<PetscInt> face_global_node_ids) const {
+        if (tdim() == 1) {
+            throw std::logic_error("mesh::Cell::make_face: a cell of topological dimension 1 has "
+                                   "points as faces, not face cells.");
+        }
+        if (face_global_node_ids.size() != num_face_nodes(f)) {
+            throw std::invalid_argument("mesh::Cell::make_face: face " + std::to_string(f)
+                                        + " has " + std::to_string(num_face_nodes(f))
+                                        + " nodes, got " + std::to_string(face_global_node_ids.size())
+                                        + " node ids.");
+        }
         auto face_pimpl = pimpl_->make_face_geometry(f, tag, face_global_node_ids);
         if (!face_pimpl) {
-            throw std::logic_error("ElementGeometry cannot create a null face geometry.");
+            throw std::logic_error("mesh::Cell::make_face: the cell type builds no face cells.");
         }
         return Cell(std::move(face_pimpl));
     }

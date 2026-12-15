@@ -8,6 +8,7 @@
 /// numbers with the moduli E and G. Models: geom::Rectangle, geom::Circle and
 /// geom::GenericSection, whose values the user supplies.
 
+#include <algorithm>
 #include <concepts>
 #include <cmath>
 #include <numbers>
@@ -55,16 +56,15 @@ concept SectionShape = requires(const G& g) {
 ///
 /// Both shear correction factors are k = 5/6, independent of b/h and of Poisson's ratio.
 ///
-/// Known limitation: the members have no default initializers. A default-initialized
-/// Rectangle (Rectangle r;) holds indeterminate values; Rectangle{} holds zeros.
+/// A default-constructed Rectangle has every dimension and property zero.
 class Rectangle {
-    double b_;   ///< width b along the local y axis [L]
-    double h_;   ///< height h along the local z axis [L]
+    double b_ = 0.0;   ///< width b along the local y axis [L]
+    double h_ = 0.0;   ///< height h along the local z axis [L]
 
-    double area_; ///< area A = b h [L²]
-    double Iy_;   ///< second moment of area I_y = b h³/12 about y [L⁴]
-    double Iz_;   ///< second moment of area I_z = h b³/12 about z [L⁴]
-    double J_;    ///< St-Venant torsion constant J [L⁴]
+    double area_ = 0.0; ///< area A = b h [L²]
+    double Iy_ = 0.0;   ///< second moment of area I_y = b h³/12 about y [L⁴]
+    double Iz_ = 0.0;   ///< second moment of area I_z = h b³/12 about z [L⁴]
+    double J_ = 0.0;    ///< St-Venant torsion constant J [L⁴]
 
     /// Computes area_, Iy_, Iz_ and J_ from b_ and h_. The constructor calls it.
     constexpr void compute() noexcept {
@@ -122,14 +122,13 @@ public:
 /// is 6(1 + ν)/(7 + 6ν), which runs from 6/7 at ν = 0 through 0.886 at ν = 0.3 to 9/10 at
 /// ν = 1/2. The constant 9/10 is the upper end of that range.
 ///
-/// Known limitation: the members have no default initializers. A default-initialized Circle
-/// (Circle c;) holds indeterminate values; Circle{} holds zeros.
+/// A default-constructed Circle has radius and every property zero.
 class Circle {
-    double r_;    ///< radius r [L]
+    double r_ = 0.0;    ///< radius r [L]
 
-    double area_; ///< area A = π r² [L²]
-    double I_;    ///< second moment of area I_y = I_z = π r⁴/4 [L⁴]
-    double J_;    ///< St-Venant torsion constant J = π r⁴/2 [L⁴]
+    double area_ = 0.0; ///< area A = π r² [L²]
+    double I_ = 0.0;    ///< second moment of area I_y = I_z = π r⁴/4 [L⁴]
+    double J_ = 0.0;    ///< St-Venant torsion constant J = π r⁴/2 [L⁴]
 
     /// Computes area_, I_ and J_ from r_. The constructor calls it.
     constexpr void compute() noexcept {
@@ -216,11 +215,11 @@ public:
 
 // Every shape of this header models SectionShape.
 static_assert(SectionShape<Rectangle>,
-              "RectangularSection must satisfy SectionGeometryLike.");
+              "geom::Rectangle must model geom::SectionShape.");
 static_assert(SectionShape<Circle>,
-              "CircularSection must satisfy SectionGeometryLike.");
+              "geom::Circle must model geom::SectionShape.");
 static_assert(SectionShape<GenericSection>,
-              "GenericSection must satisfy SectionGeometryLike.");
+              "geom::GenericSection must model geom::SectionShape.");
 
 }  // namespace fall_n::geom
 

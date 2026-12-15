@@ -17,6 +17,8 @@
 #include <span>
 #include <type_traits>
 
+#include <Eigen/Dense>
+
 #include "../Node.hh"
 
 #include "../../geometry/SerendipityCell.hh"
