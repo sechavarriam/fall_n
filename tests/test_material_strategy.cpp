@@ -1,5 +1,6 @@
 // Tests Material<> type erasure with injected constitutive integrators, state storage policies and borrowed views.
 
+#include <type_traits>
 #include <utility>
 #include <cmath>
 
@@ -67,6 +68,12 @@ struct KinematicOnlyCommitIntegrator {
         fall_n::mat::detail::revert_storage(site);
     }
 };
+
+// An assignment ends the holder of a view before it builds the new one, so it must not throw.
+static_assert(std::is_nothrow_copy_constructible_v<fall_n::MaterialRef<fall_n::mat::Solid3D>>);
+static_assert(std::is_nothrow_copy_assignable_v<fall_n::MaterialRef<fall_n::mat::Solid3D>>);
+static_assert(std::is_nothrow_copy_constructible_v<fall_n::MaterialConstRef<fall_n::mat::Solid3D>>);
+static_assert(std::is_nothrow_copy_assignable_v<fall_n::MaterialConstRef<fall_n::mat::Solid3D>>);
 
 // ─── Test 1: Elastic material through type-erasure ───────────────────────────
 
@@ -364,6 +371,51 @@ TEST_CASE("read-only handle taken from a const MaterialRef views the same instan
         const auto sigma_seen = seen->stress(eps_np);
         CHECK((sigma_seen.components() - sigma_committed.components()).norm() == 0.0);
     }
+}
+
+// The two views hold different holder types (linear law with ElasticUpdate, J2 law with
+// InelasticUpdate). After the assignment both refer to the J2 instance, and the linear one
+// keeps its state.
+TEST_CASE("assignment rebinds a borrowed view to another instance") {
+
+    fall_n::Material<fall_n::mat::Solid3D> elastic{
+        fall_n::mat::ContinuumIsotropicElasticMaterial{100.0, 0.2}, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::Solid3D> plastic{
+        fall_n::mat::J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0}, fall_n::mat::InelasticUpdate{}};
+
+    fall_n::mat::Strain<6> eps;
+    eps.set_strain(
+        (Eigen::Vector<double, 6>() << 0.01, -0.003, -0.003, 0.0, 0.0, 0.0)
+            .finished());
+    const auto sigma_elastic = elastic.stress(eps);
+    const auto sigma_plastic = plastic.stress(eps);
+    REQUIRE((sigma_elastic.components() - sigma_plastic.components()).norm() > 1e-3);
+
+    fall_n::MaterialRef<fall_n::mat::Solid3D> view{elastic};
+    const fall_n::MaterialRef<fall_n::mat::Solid3D> plastic_view{plastic};
+    view = plastic_view;
+    CHECK(&view.strain() == &plastic.strain());
+    const auto sigma_view = view.stress(eps);
+    CHECK((sigma_view.components() - sigma_plastic.components()).norm() == 0.0);
+    view.commit(eps);
+    CHECK((plastic.strain().components() - eps.components()).norm() == 0.0);
+    CHECK(elastic.strain().components().norm() == 0.0);
+
+    fall_n::MaterialConstRef<fall_n::mat::Solid3D> const_view{elastic};
+    const_view = plastic.cref();
+    CHECK(&const_view.strain() == &plastic.strain());
+    const_view = elastic.cref();
+    CHECK(&const_view.strain() == &elastic.strain());
+    const auto sigma_const_view = const_view.stress(eps);
+    CHECK((sigma_const_view.components() - sigma_elastic.components()).norm() == 0.0);
+
+    // Self-assignment keeps the view.
+    const auto& same_view = view;
+    view = same_view;
+    CHECK(&view.strain() == &plastic.strain());
+    const auto& same_const_view = const_view;
+    const_view = same_const_view;
+    CHECK(&const_view.strain() == &elastic.strain());
 }
 
 // ─── Test 6: Constitutive state-storage policies ────────────────────────────

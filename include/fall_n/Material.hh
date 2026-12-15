@@ -12,6 +12,7 @@
 #include <concepts>
 #include <cstddef>
 #include <memory>
+#include <new>
 #include <stdexcept>
 #include <type_traits>
 #include <typeinfo>
@@ -88,6 +89,11 @@ namespace mat::detail {
 template<class MaterialPolicy>
 class Interface;
 
+/// Size in bytes of the inline buffer of MaterialRef and MaterialConstRef, three pointers
+/// (vtable, instance, update). The constructors of ConstRefHolder and RefHolder check at compile
+/// time that the holder fits in it and needs no more than the alignment of void*.
+inline constexpr std::size_t ref_buffer_size = 3U * sizeof(void*);
+
 /// Read-only virtual interface of the erased material, for evaluation, snapshots and cloning.
 ///
 /// MaterialConstRef calls through it. Interface extends it for Material and MaterialRef.
@@ -117,10 +123,12 @@ public:
    virtual std::unique_ptr<Interface<MaterialPolicy>> clone_owned() const = 0;
    /// Builds in memory a ConstRefHolder that views the same instance and update.
    ///
+   /// It cannot throw, so MaterialConstRef replaces its holder in place.
+   ///
    /// \param memory  inline buffer of a MaterialConstRef, not owned. It receives the holder
-   /// \pre  memory is aligned for void*, spans three pointers and holds no live object
+   /// \pre  memory is aligned for void*, spans ref_buffer_size bytes and holds no live object
    ///       (not checked)
-   virtual void clone_const_ref(ConstInterface* memory) const = 0;
+   virtual void clone_const_ref(void* memory) const noexcept = 0;
 
    /// Tangent D at zero strain with the stored internal variables.
    ///
@@ -184,10 +192,12 @@ class Interface : public ConstInterface<MaterialPolicy> {
 public:
    /// Builds in memory a RefHolder that views the same instance and update.
    ///
+   /// It cannot throw, so MaterialRef replaces its holder in place.
+   ///
    /// \param memory  inline buffer of a MaterialRef, not owned. It receives the holder
-   /// \pre  memory is aligned for void*, spans three pointers and holds no live object
+   /// \pre  memory is aligned for void*, spans ref_buffer_size bytes and holds no live object
    ///       (not checked)
-   virtual void clone_ref(Interface* memory) const = 0;
+   virtual void clone_ref(void* memory) const noexcept = 0;
    /// Stores strain state in the instance. The internal variables do not change.
    virtual void set_strain(const strain_type& state) = 0;
    /// Stores strain state in the instance by move. The internal variables do not change.
@@ -542,7 +552,7 @@ public:
    }
 
    /// Builds in memory a read-only view of this holder's instance and update.
-   void clone_const_ref(ConstInterface<space_type>* memory) const override {
+   void clone_const_ref(void* memory) const noexcept override {
       using Model = ConstRefHolder<const MaterialType, const ConstitutiveIntegratorT>;
       std::construct_at(static_cast<Model*>(memory), material_, integrator_);
    }
@@ -551,7 +561,7 @@ public:
    ///
    /// The const_cast is sound because the only caller is MaterialRef(Material&), which holds the
    /// owning Material as non-const.
-   void clone_ref(Interface<space_type>* memory) const override {
+   void clone_ref(void* memory) const noexcept override {
       using Model = RefHolder<MaterialType, ConstitutiveIntegratorT>;
       std::construct_at(
          static_cast<Model*>(memory),
@@ -562,7 +572,7 @@ public:
 
 /// Non-owning read-only holder with pointers to an instance and an update owned elsewhere.
 ///
-/// It is three pointers in size (vtable, instance, update), which is the inline buffer of
+/// It is three pointers in size (vtable, instance, update) and lives in the inline buffer of
 /// MaterialConstRef.
 ///
 /// \tparam MaterialType  instance type, const-qualified when built from a const instance
@@ -590,10 +600,15 @@ class ConstRefHolder
 
 public:
    /// View of material and integrator. Both must outlive the holder (not checked).
-   ConstRefHolder(MaterialType& material, ConstitutiveIntegratorT& integrator)
+   ConstRefHolder(MaterialType& material, ConstitutiveIntegratorT& integrator) noexcept
       : material_{std::addressof(material)}
       , integrator_{std::addressof(integrator)}
-   {}
+   {
+      static_assert(sizeof(ConstRefHolder) <= ref_buffer_size,
+                    "ConstRefHolder does not fit in the inline buffer of MaterialConstRef");
+      static_assert(alignof(ConstRefHolder) <= alignof(void*),
+                    "ConstRefHolder needs more alignment than the buffer of MaterialConstRef has");
+   }
 
    /// Tangent of the update at a zero strain, see ConstInterface::tangent().
    tangent_type tangent() const override {
@@ -644,14 +659,14 @@ public:
    }
 
    /// Copies this view into memory.
-   void clone_const_ref(ConstInterface<space_type>* memory) const override {
+   void clone_const_ref(void* memory) const noexcept override {
       std::construct_at(static_cast<ConstRefHolder*>(memory), *this);
    }
 };
 
 /// Non-owning mutable holder with pointers to an instance and an update owned elsewhere.
 ///
-/// It is three pointers in size (vtable, instance, update), which is the inline buffer of
+/// It is three pointers in size (vtable, instance, update) and lives in the inline buffer of
 /// MaterialRef.
 ///
 /// \tparam MaterialType  instance type
@@ -679,10 +694,15 @@ class RefHolder
 
 public:
    /// View of material and integrator. Both must outlive the holder (not checked).
-   RefHolder(MaterialType& material, ConstitutiveIntegratorT& integrator)
+   RefHolder(MaterialType& material, ConstitutiveIntegratorT& integrator) noexcept
       : material_{std::addressof(material)}
       , integrator_{std::addressof(integrator)}
-   {}
+   {
+      static_assert(sizeof(RefHolder) <= ref_buffer_size,
+                    "RefHolder does not fit in the inline buffer of MaterialRef");
+      static_assert(alignof(RefHolder) <= alignof(void*),
+                    "RefHolder needs more alignment than the buffer of MaterialRef has");
+   }
 
    /// Tangent of the update at a zero strain, see ConstInterface::tangent().
    tangent_type tangent() const override {
@@ -789,13 +809,13 @@ public:
    }
 
    /// Builds in memory a read-only view of the same instance and update.
-   void clone_const_ref(ConstInterface<space_type>* memory) const override {
+   void clone_const_ref(void* memory) const noexcept override {
       using ConstModel = ConstRefHolder<const MaterialType, const ConstitutiveIntegratorT>;
       std::construct_at(static_cast<ConstModel*>(memory), *material_, *integrator_);
    }
 
    /// Copies this view into memory.
-   void clone_ref(Interface<space_type>* memory) const override {
+   void clone_ref(void* memory) const noexcept override {
       std::construct_at(static_cast<RefHolder*>(memory), *this);
    }
 };
@@ -819,19 +839,23 @@ class MaterialConstRef {
    /// Square tangent matrix with one row and one column per strain component.
    using tangent_type = Eigen::Matrix<double, strain_type::num_components, strain_type::num_components>;
 
-   /// Size of the inline buffer in bytes, three pointers, the size of every reference holder.
-   static constexpr std::size_t buffer_size = 3U * sizeof(void*);
    /// Inline storage of the ConstRefHolder, aligned for void*.
-   alignas(void*) std::array<std::byte, buffer_size> buffer_{};
+   alignas(void*) std::array<std::byte, mat::detail::ref_buffer_size> buffer_{};
 
-   /// The holder living in buffer_.
-   mat::detail::ConstInterface<MaterialPolicy>* pimpl() {
-      return reinterpret_cast<mat::detail::ConstInterface<MaterialPolicy>*>(buffer_.data());
+   /// Address where the holder is built.
+   void* storage() noexcept { return buffer_.data(); }
+
+   /// The holder living in buffer_. std::launder because an assignment ends one holder and
+   /// builds another, possibly of another type, at the same address.
+   mat::detail::ConstInterface<MaterialPolicy>* pimpl() noexcept {
+      return std::launder(
+         reinterpret_cast<mat::detail::ConstInterface<MaterialPolicy>*>(buffer_.data()));
    }
 
    /// The holder living in buffer_, read-only.
-   const mat::detail::ConstInterface<MaterialPolicy>* pimpl() const {
-      return reinterpret_cast<const mat::detail::ConstInterface<MaterialPolicy>*>(buffer_.data());
+   const mat::detail::ConstInterface<MaterialPolicy>* pimpl() const noexcept {
+      return std::launder(
+         reinterpret_cast<const mat::detail::ConstInterface<MaterialPolicy>*>(buffer_.data()));
    }
 
 public:
@@ -848,9 +872,7 @@ public:
    template <typename MaterialType, typename ConstitutiveIntegratorT>
    MaterialConstRef(MaterialType& material, ConstitutiveIntegratorT& integrator) {
       using Model = mat::detail::ConstRefHolder<const MaterialType, const ConstitutiveIntegratorT>;
-      static_assert(sizeof(Model) == buffer_size, "Invalid non-owning material const-ref size");
-      static_assert(alignof(Model) == alignof(void*), "Invalid non-owning material const-ref alignment");
-      std::construct_at(static_cast<Model*>(pimpl()), material, integrator);
+      std::construct_at(static_cast<Model*>(storage()), material, integrator);
    }
 
    /// View of the instance and update that other owns.
@@ -862,18 +884,19 @@ public:
    MaterialConstRef(const MaterialRef<MaterialPolicy>& other);
 
    /// Copy of the view. Both handles refer to the same objects.
-   MaterialConstRef(const MaterialConstRef& other) {
-      other.pimpl()->clone_const_ref(pimpl());
+   MaterialConstRef(const MaterialConstRef& other) noexcept {
+      other.pimpl()->clone_const_ref(storage());
    }
 
-   /// Replaces the view with a copy of other's.
+   /// Replaces the view with a copy of other's. Self-assignment changes nothing.
    ///
-   /// Swaps the buffer bytes with a temporary copy, whose destructor then ends the previous
-   /// holder. This relies on every reference holder being movable by a byte copy, which holds
-   /// for a vtable pointer and two pointers.
-   MaterialConstRef& operator=(const MaterialConstRef& other) {
-      MaterialConstRef copy(other);
-      buffer_.swap(copy.buffer_);
+   /// Ends the holder and builds a copy of other's in the same buffer. Building a reference
+   /// holder copies two pointers and cannot throw, so the handle is never left without one.
+   MaterialConstRef& operator=(const MaterialConstRef& other) noexcept {
+      if (this != &other) {
+         std::destroy_at(pimpl());
+         other.pimpl()->clone_const_ref(storage());
+      }
       return *this;
    }
 
@@ -926,19 +949,22 @@ class MaterialRef {
    /// Square tangent matrix with one row and one column per strain component.
    using tangent_type = Eigen::Matrix<double, strain_type::num_components, strain_type::num_components>;
 
-   /// Size of the inline buffer in bytes, three pointers, the size of every reference holder.
-   static constexpr std::size_t buffer_size = 3U * sizeof(void*);
    /// Inline storage of the RefHolder, aligned for void*.
-   alignas(void*) std::array<std::byte, buffer_size> buffer_{};
+   alignas(void*) std::array<std::byte, mat::detail::ref_buffer_size> buffer_{};
 
-   /// The holder living in buffer_.
-   mat::detail::Interface<MaterialPolicy>* pimpl() {
-      return reinterpret_cast<mat::detail::Interface<MaterialPolicy>*>(buffer_.data());
+   /// Address where the holder is built.
+   void* storage() noexcept { return buffer_.data(); }
+
+   /// The holder living in buffer_, laundered as MaterialConstRef does.
+   mat::detail::Interface<MaterialPolicy>* pimpl() noexcept {
+      return std::launder(
+         reinterpret_cast<mat::detail::Interface<MaterialPolicy>*>(buffer_.data()));
    }
 
    /// The holder living in buffer_, read-only.
-   const mat::detail::Interface<MaterialPolicy>* pimpl() const {
-      return reinterpret_cast<const mat::detail::Interface<MaterialPolicy>*>(buffer_.data());
+   const mat::detail::Interface<MaterialPolicy>* pimpl() const noexcept {
+      return std::launder(
+         reinterpret_cast<const mat::detail::Interface<MaterialPolicy>*>(buffer_.data()));
    }
 
 public:
@@ -955,23 +981,24 @@ public:
    template <typename MaterialType, typename ConstitutiveIntegratorT>
    MaterialRef(MaterialType& material, ConstitutiveIntegratorT& integrator) {
       using Model = mat::detail::RefHolder<MaterialType, ConstitutiveIntegratorT>;
-      static_assert(sizeof(Model) == buffer_size, "Invalid non-owning material ref size");
-      static_assert(alignof(Model) == alignof(void*), "Invalid non-owning material ref alignment");
-      std::construct_at(static_cast<Model*>(pimpl()), material, integrator);
+      std::construct_at(static_cast<Model*>(storage()), material, integrator);
    }
 
    /// Mutable view of the instance and update that other owns.
    MaterialRef(Material<MaterialPolicy>& other);
 
    /// Copy of the view. Both handles refer to the same objects.
-   MaterialRef(const MaterialRef& other) {
-      other.pimpl()->clone_ref(pimpl());
+   MaterialRef(const MaterialRef& other) noexcept {
+      other.pimpl()->clone_ref(storage());
    }
 
-   /// Replaces the view with a copy of other's, by the byte swap of MaterialConstRef.
-   MaterialRef& operator=(const MaterialRef& other) {
-      MaterialRef copy(other);
-      buffer_.swap(copy.buffer_);
+   /// Replaces the view with a copy of other's, in place as MaterialConstRef does.
+   /// Self-assignment changes nothing.
+   MaterialRef& operator=(const MaterialRef& other) noexcept {
+      if (this != &other) {
+         std::destroy_at(pimpl());
+         other.pimpl()->clone_ref(storage());
+      }
       return *this;
    }
 
@@ -1149,22 +1176,22 @@ public:
 
 template<class MaterialPolicy>
 MaterialConstRef<MaterialPolicy>::MaterialConstRef(Material<MaterialPolicy>& other) {
-   other.holder_->clone_const_ref(pimpl());
+   other.holder_->clone_const_ref(storage());
 }
 
 template<class MaterialPolicy>
 MaterialConstRef<MaterialPolicy>::MaterialConstRef(const Material<MaterialPolicy>& other) {
-   other.holder_->clone_const_ref(pimpl());
+   other.holder_->clone_const_ref(storage());
 }
 
 template<class MaterialPolicy>
 MaterialConstRef<MaterialPolicy>::MaterialConstRef(const MaterialRef<MaterialPolicy>& other) {
-   other.pimpl()->clone_const_ref(pimpl());
+   other.pimpl()->clone_const_ref(storage());
 }
 
 template<class MaterialPolicy>
 MaterialRef<MaterialPolicy>::MaterialRef(Material<MaterialPolicy>& other) {
-   other.holder_->clone_ref(pimpl());
+   other.holder_->clone_ref(storage());
 }
 
 /// Alias of Material<ConstitutiveSpace>.
