@@ -1,15 +1,12 @@
 #ifndef FALL_N_SRC_MATERIALS_MATERIAL_BRANCH_HH
 #define FALL_N_SRC_MATERIALS_MATERIAL_BRANCH_HH
 
-// =============================================================================
-//  Branch and mode enums of constitutive laws seen by post-processing
-// =============================================================================
-//
-//  InternalFieldSnapshot carries these values out of the constitutive laws,
-//  so they live in a header without the laws themselves. Each enum has a
-//  label table (utils/Label.hh) that gives the text written to output files.
-//
-// =============================================================================
+/// \file
+/// Branch and mode enumerations of constitutive laws that FieldSnapshot carries to
+/// post-processing, kept apart from the laws so the snapshot does not include them:
+/// KentParkBranch [KentPark1971_FlexuralMembersConfinedConcrete], KoBathe3DSolutionMode
+/// [Ko-Bathe2026_NewConcreteMaterialModel] and PeakMeasure [BazantOh1983_CrackBandConcrete].
+/// Each has a label table (fall_n/util/Label.hh) with the text written to output files.
 
 #include <array>
 #include <cstdint>
@@ -19,18 +16,18 @@
 
 namespace fall_n::mat {
 
-// Branch of the Kent-Park uniaxial concrete law after the last commit.
-//   virgin                     no strain committed yet
-//   compression_envelope       new compressive minimum: on the envelope
-//   compression_unload_reload  compressive strain above the minimum
-//   tension                    positive strain: tension envelope or cracked
+/// Branch of the Kent–Park uniaxial concrete law after the last commit
+/// [KentPark1971_FlexuralMembersConfinedConcrete].
 enum class KentParkBranch : std::uint8_t {
-    virgin,
-    compression_envelope,
-    compression_unload_reload,
-    tension
+    virgin,                     ///< no strain committed yet
+    compression_envelope,       ///< a new most compressive strain: on the compression envelope
+    compression_unload_reload,  ///< non-positive strain above the most compressive one
+    tension                     ///< positive strain: on the tension envelope or cracked
 };
 
+/// Text of each KentParkBranch written to output files: the enumerator names.
+///
+/// A static assertion checks that the table covers every enumerator.
 [[nodiscard]] constexpr std::array<fall_n::util::Label<KentParkBranch>, 4>
 labels(KentParkBranch) noexcept
 {
@@ -42,14 +39,28 @@ labels(KentParkBranch) noexcept
 }
 static_assert(fall_n::util::is_complete(labels(KentParkBranch{})));
 
-// Return-mapping path taken by the last Ko-Bathe 3D stress update.
+/// Path taken by the last stress update of the Ko–Bathe 3D law
+/// [Ko-Bathe2026_NewConcreteMaterialModel].
+///
+/// The update computes the octahedral stresses σ_o and τ_o of the uncracked secant stress and
+/// chooses the path from them; the tension and unloading paths are the no-flow updates.
 enum class KoBathe3DSolutionMode {
+    /// Elastic predictor only: the value before any update.
     predictor,
+    /// No-flow update in a tensile state, σ_o ≥ 0.
     tension,
+    /// No-flow update in compression without loading: σ_o < 0 and τ_o not above its
+    /// committed peak.
     unloading,
+    /// Compressive loading, σ_o < 0 and τ_o above its committed peak: the plastic
+    /// correction runs.
     flow
 };
 
+/// Text of each KoBathe3DSolutionMode written to output files: predictor_only,
+/// no_flow_tension, no_flow_compression_unloading and compressive_flow.
+///
+/// A static assertion checks that the table covers every enumerator.
 [[nodiscard]] constexpr std::array<fall_n::util::Label<KoBathe3DSolutionMode>, 4>
 labels(KoBathe3DSolutionMode) noexcept
 {
@@ -61,17 +72,21 @@ labels(KoBathe3DSolutionMode) noexcept
 }
 static_assert(fall_n::util::is_complete(labels(KoBathe3DSolutionMode{})));
 
-// Meaning of the fracture history pair (sigma_o_max, tau_o_max) of a law.
-//   octahedral_peak  Ko-Bathe laws: the most compressive octahedral normal
-//                    stress and the largest octahedral shear stress reached
-//   principal_peak   crack-band laws: the largest value reached by the
-//                    tensile principal stress max(sigma_1, 0) and by the
-//                    Tresca radius (sigma_1 - sigma_3) / 2
+/// Meaning of the fracturing history pair (FieldSnapshot::peak_normal,
+/// FieldSnapshot::peak_shear) that a law exports.
 enum class PeakMeasure : std::uint8_t {
+    /// Ko–Bathe laws [Ko-Bathe2026_NewConcreteMaterialModel]: the most compressive octahedral
+    /// normal stress σ_o and the largest octahedral shear stress τ_o reached.
     octahedral_peak,
+    /// Crack-band laws [BazantOh1983_CrackBandConcrete] and the componentwise Kent–Park 3D
+    /// law: the largest values reached by the tensile principal stress max(σ₁, 0) and by the
+    /// Tresca radius (σ₁ − σ₃)/2, with σ₁ ≥ σ₂ ≥ σ₃ the principal stresses.
     principal_peak
 };
 
+/// Text of each PeakMeasure written to output files: the enumerator names.
+///
+/// A static assertion checks that the table covers every enumerator.
 [[nodiscard]] constexpr std::array<fall_n::util::Label<PeakMeasure>, 2>
 labels(PeakMeasure) noexcept
 {
