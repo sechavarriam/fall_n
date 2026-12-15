@@ -6,7 +6,9 @@
 
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <random>
+#include <stdexcept>
 
 #include "doctest.h"
 
@@ -651,4 +653,26 @@ TEST_CASE("parameter access from E and nu") {
     CHECK(approx(nh.mu(), mu_ref, 1e-10));
     CHECK(approx(nh.young_modulus(), E_ref, 1e-10));
     CHECK(approx(nh.poisson_ratio(), nu_ref, 1e-10));
+}
+
+
+namespace {
+
+/// Whether `Model m;`, with no initializer, has λ = μ = 0. An indeterminate parameter is not a
+/// constant expression, so the static_assert below also rejects a read of one.
+template <typename Model>
+constexpr bool default_initialization_zeroes_the_parameters() {
+    Model model;
+    return model.lam() == 0.0 && model.mu() == 0.0;
+}
+
+} // anonymous namespace
+
+TEST_CASE("a model declared without initializer has zero parameters") {
+    static_assert(default_initialization_zeroes_the_parameters<SaintVenantKirchhoff<3>>());
+    static_assert(default_initialization_zeroes_the_parameters<NeoHookean<3>>());
+
+    const HyperelasticRelation<NeoHookean<3>> relation;
+    CHECK(relation.potential().lam() == 0.0);
+    CHECK(relation.potential().mu() == 0.0);
 }

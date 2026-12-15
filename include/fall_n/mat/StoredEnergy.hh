@@ -60,16 +60,15 @@ concept StoredEnergy =
 /// compressive strain is not physical. It suits large rotations with moderate strains.
 ///
 /// For dim < 3, E is the in-plane (or axial) block of a three-dimensional strain whose other
-/// components vanish: plane strain for dim = 2, uniaxial strain for dim = 1. Default
-/// initialization leaves λ and μ indeterminate; value initialization (`{}`) sets both to zero.
+/// components vanish: plane strain for dim = 2, uniaxial strain for dim = 1.
 ///
 /// \tparam dim  spatial dimension, models math::Embeddable (1 ≤ dim ≤ 3)
 template <std::size_t dim>
     requires fall_n::math::Embeddable<dim>
 class SaintVenantKirchhoff {
 
-    double lam_;   ///< first Lamé parameter λ [F/L²]
-    double mu_;       ///< shear modulus μ, the second Lamé parameter [F/L²]
+    double lam_{0.0};  ///< first Lamé parameter λ [F/L²]
+    double mu_{0.0};   ///< shear modulus μ, the second Lamé parameter [F/L²]
 
 public:
     /// Spatial dimension dim, read by StoredEnergy and HyperelasticRelation.
@@ -100,7 +99,7 @@ public:
         return SaintVenantKirchhoff{lam, mu};
     }
 
-    /// Model with indeterminate λ and μ under default initialization, zero under `{}`.
+    /// Model with λ = μ = 0, which has no stiffness; assign a constructed model before use.
     constexpr SaintVenantKirchhoff() noexcept = default;
 
     /// Stored energy W = λ/2 (tr E)² + μ E : E per unit reference volume.
@@ -173,16 +172,15 @@ public:
 ///
 /// For dim < 3 the model is the three-dimensional one with unit out-of-plane stretch (plane
 /// strain for dim = 2, uniaxial strain for dim = 1), for which tr C − dim and det C equal their
-/// three-dimensional values. Default initialization leaves λ and μ indeterminate; value
-/// initialization (`{}`) sets both to zero.
+/// three-dimensional values.
 ///
 /// \tparam dim  spatial dimension, models math::Embeddable (1 ≤ dim ≤ 3)
 template <std::size_t dim>
     requires fall_n::math::Embeddable<dim>
 class NeoHookean {
 
-    double lam_;  ///< first Lamé parameter λ [F/L²]
-    double mu_;   ///< shear modulus μ, the second Lamé parameter [F/L²]
+    double lam_{0.0};  ///< first Lamé parameter λ [F/L²]
+    double mu_{0.0};   ///< shear modulus μ, the second Lamé parameter [F/L²]
 
 public:
     /// Spatial dimension dim, read by StoredEnergy and HyperelasticRelation.
@@ -213,7 +211,7 @@ public:
         return NeoHookean{lam, mu};
     }
 
-    /// Model with indeterminate λ and μ under default initialization, zero under `{}`.
+    /// Model with λ = μ = 0, which has no stiffness; assign a constructed model before use.
     constexpr NeoHookean() noexcept = default;
 
     /// Stored energy W = μ/2 (tr C − dim) − μ ln J + λ/2 (ln J)² per unit reference volume.
