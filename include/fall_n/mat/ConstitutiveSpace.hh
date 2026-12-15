@@ -64,9 +64,6 @@ using UniaxialConstitutiveSpace         = ContinuumConstitutiveSpace<1>;
 /// Plane continuum space (plane stress or plane strain): components xx, yy, xy. Which of the
 /// two plane states holds is a property of the law, not of the space.
 using PlaneConstitutiveSpace            = ContinuumConstitutiveSpace<3>;
-/// Axisymmetric continuum space with four components. Not usable: Strain<4> violates the
-/// constraint N ∈ {1, 3, 6} of VoigtVector, and no law or element of the library uses it.
-using AxisymmetricConstitutiveSpace     = ContinuumConstitutiveSpace<4>;
 /// Three-dimensional continuum space: components xx, yy, zz, yz, xz, xy.
 using ThreeDimensionalConstitutiveSpace = ContinuumConstitutiveSpace<6>;
 
@@ -74,8 +71,6 @@ using ThreeDimensionalConstitutiveSpace = ContinuumConstitutiveSpace<6>;
 using Uniaxial          = UniaxialConstitutiveSpace;
 /// Short name of PlaneConstitutiveSpace: two-dimensional continuum laws.
 using Plane2D             = PlaneConstitutiveSpace;
-/// Short name of AxisymmetricConstitutiveSpace (see its limitation).
-using AxisymmetricMaterial      = AxisymmetricConstitutiveSpace;
 /// Short name of ThreeDimensionalConstitutiveSpace: three-dimensional continuum laws.
 using Solid3D  = ThreeDimensionalConstitutiveSpace;
 
