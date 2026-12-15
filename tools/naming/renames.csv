@@ -239,33 +239,33 @@ elem-model:286,B8,member,compute_reference_length_,measure_length,class:TrussEle
 elem-model:287,B8,member,commit_material_state_,commit_fixed,class:TrussElement,code,rename,yes
 elem-model:288,B8,member,collect_gauss_fields_,fields_fixed,class:TrussElement,code,rename,yes
 elem-model:290,B8w,type,MaterialSection,fall_n::elem::MaterialSection,,code,rename,yes
-elem-model:292,B8,member,ConstitutiveSpace,space_type,class:MaterialSection,code,rename; N6b and N19,yes
-elem-model:293,B8,member,update_state,set_strain,class:MaterialSection,code,rename; follows mat strain setter (assumption),yes
-elem-model:294,B8,member,current_state,strain,class:MaterialSection,code,rename; returns current generalized strain,yes
+elem-model:292,B6a,member,ConstitutiveSpace,space_type,class:MaterialSection,code,"[mirror of Material, moved from B8] rename; N6b and N19",yes
+elem-model:293,B6a,member,update_state,set_strain,class:MaterialSection,code,"[mirror of Material, moved from B8] rename; follows mat strain setter (assumption)",yes
+elem-model:294,B6a,member,current_state,strain,class:MaterialSection,code,"[mirror of Material, moved from B8] rename; returns current generalized strain",yes
 elem-model:296,B8,member,set_tangent_override,override_tangent,class:MaterialSection,code,rename,yes
 elem-model:297,B8,member,set_force_override,override_forces,class:MaterialSection,code,"rename; (f, eps_ref) overload",yes
-elem-model:299,B8,member,C,tangent,class:MaterialSection,code,rename; no-argument overload; F uses D,yes
+elem-model:299,B6a,member,C,tangent,class:MaterialSection,code,"[mirror of Material, moved from B8] rename; no-argument overload; F uses D",yes
 elem-model:300,B8,member,bind_integration_point,bind,class:MaterialSection,code,rename,yes
 elem-model:301,B8,member,has_integration_point,is_bound,class:MaterialSection,code,rename; 0 callers,yes
 elem-model:302,B8,member,section_snapshot,snapshot,class:MaterialSection,code,rename; returns mat::SectionSnapshot,yes
 elem-model:306,B8,member,MaterialT,material_type,class:MaterialSection,code,rename,yes
-elem-model:307,B8,member,StateVariableT,strain_type,class:MaterialSection,code,[R68] rename,yes
-elem-model:308,B8,member,StressT,stress_type,class:MaterialSection,code,rename,yes
+elem-model:307,B6a,member,StateVariableT,strain_type,class:MaterialSection,code,"[mirror of Material, moved from B8] [R68] rename",yes
+elem-model:308,B6a,member,StressT,stress_type,class:MaterialSection,code,"[mirror of Material, moved from B8] rename",yes
 elem-model:309,B8,member,TangentMatrixT,tangent_type,class:MaterialSection,code,rename,yes
 elem-model:310,B8,member,num_strain_components,num_components,class:MaterialSection,code,rename; vocabulary C,yes
 elem-model:314,B8w,type,MaterialPoint,fall_n::elem::MaterialPoint,,code,rename,yes
-elem-model:318,B8,member,ConstitutiveSpace,space_type,class:MaterialPoint,code,rename; N6b and N19,yes
-elem-model:319,B8,member,update_state,set_strain,class:MaterialPoint,code,rename; follows mat strain setter (assumption),yes
-elem-model:320,B8,member,current_state,strain,class:MaterialPoint,code,rename; returns current strain,yes
-elem-model:322,B8,member,inject_internal_state,set_state,class:MaterialPoint,code,rename; takes mat::StateRef,yes
-elem-model:323,B8,member,supports_state_injection,can_set_state,class:MaterialPoint,code,rename,yes
+elem-model:318,B6a,member,ConstitutiveSpace,space_type,class:MaterialPoint,code,"[mirror of Material, moved from B8] rename; N6b and N19",yes
+elem-model:319,B6a,member,update_state,set_strain,class:MaterialPoint,code,"[mirror of Material, moved from B8] rename; follows mat strain setter (assumption)",yes
+elem-model:320,B6a,member,current_state,strain,class:MaterialPoint,code,"[mirror of Material, moved from B8] rename; returns current strain",yes
+elem-model:322,B6a,member,inject_internal_state,set_state,class:MaterialPoint,code,"[mirror of Material, moved from B8] rename; takes mat::StateRef",yes
+elem-model:323,B6a,member,supports_state_injection,can_set_state,class:MaterialPoint,code,"[mirror of Material, moved from B8] rename",yes
 elem-model:324,B8,member,internal_field_snapshot,snapshot,class:MaterialPoint,code,rename; returns mat::FieldSnapshot,yes
 elem-model:327,B8,member,bind_integration_point,bind,class:MaterialPoint,code,rename,yes
-elem-model:328,B8,member,C,tangent,class:MaterialPoint,code,rename; no-argument overload; F uses D,yes
+elem-model:328,B6a,member,C,tangent,class:MaterialPoint,code,"[mirror of Material, moved from B8] rename; no-argument overload; F uses D",yes
 elem-model:329,B8,member,gauss_point_,point_,class:MaterialPoint,code,rename,yes
 elem-model:331,B8,member,MaterialT,material_type,class:MaterialPoint,code,rename,yes
-elem-model:332,B8,member,StateVariableT,strain_type,class:MaterialPoint,code,[R68] rename,yes
-elem-model:333,B8,member,StressT,stress_type,class:MaterialPoint,code,rename,yes
+elem-model:332,B6a,member,StateVariableT,strain_type,class:MaterialPoint,code,"[mirror of Material, moved from B8] [R68] rename",yes
+elem-model:333,B6a,member,StressT,stress_type,class:MaterialPoint,code,"[mirror of Material, moved from B8] rename",yes
 elem-model:353,B8w,type,StructuralModelBuilder,fall_n::elem::StructuralModelBuilder,fall_n,code,rename,yes
 elem-model:353,B8,type,StructuralModelBuilder,fall_n::elem::FrameBuilder,fall_n::elem,code,rename,yes
 elem-model:358,B8w,type,Model,fall_n::Model,,code,rename,yes
@@ -2182,7 +2182,6 @@ mat-laws:5,B6a,member,KinematicT,strain_type,class:ElasticRelation,code,N19; spe
 mat-laws:5,B6a,member,ConjugateT,stress_type,class:ElasticRelation,code,N19; spelling owned by mat::Law (mat-core),yes
 mat-laws:5,B6a,member,TangentT,tangent_type,class:ElasticRelation,code,N19; spelling owned by mat::Law (mat-core),yes
 mat-laws:8,B6a,member,stiffness_matrix_,D_,class:ElasticRelation,code,material tangent symbol D,yes
-mat-laws:14,B6a,member,ElasticRelation,UniaxialElastic,class:ElasticRelation,code,parameter uses symbol E,yes
 mat-laws:16,B6aw,type,ContinuumIsotropicRelation,fall_n::mat::ContinuumIsotropicRelation,,code,"3D isotropic linear elastic law (E, nu)",yes
 mat-laws:16,B6a,type,ContinuumIsotropicRelation,fall_n::mat::LinearElastic3D,fall_n::mat,code,"3D isotropic linear elastic law (E, nu)",yes
 mat-laws:19,B6a,member,v_,nu_,class:ContinuumIsotropicRelation,code,Poisson ratio symbol nu,yes
@@ -4561,3 +4560,42 @@ cmp:B6a:MatrixT:NonOwningMaterialConstModel,B6a,member,MatrixT,tangent_type,clas
 cmp:B6a:MatrixT:NonOwningMaterialModel,B6a,member,MatrixT,tangent_type,class:NonOwningMaterialModel,code,[completeness] the protocol member MatrixT keeps one name in every class that declares it,yes
 cmp:B6a:MatrixT:OwningMaterialModel,B6a,member,MatrixT,tangent_type,class:OwningMaterialModel,code,[completeness] the protocol member MatrixT keeps one name in every class that declares it,yes
 cmp:B6b:update_section_stiffness:TimoshenkoBeamSection2D,B6a,member,update_section_stiffness,build_tangent,class:TimoshenkoBeamSection2D,code,[completeness] mat-laws:45 says same in 2D,yes
+cmp2:B6a:commit_trial:ConstitutiveState,B6a,member,commit_trial,commit,class:ConstitutiveState,code,[completeness] forwards the state-policy protocol (mat-core:261-289); the probes on constitutive_state() reach it,yes
+cmp2:B6a:revert_trial:ConstitutiveState,B6a,member,revert_trial,revert,class:ConstitutiveState,code,[completeness] forwards the state-policy protocol (mat-core:261-289); the probes on constitutive_state() reach it,yes
+cmp2:B6a:has_trial_value:ConstitutiveState,B6a,member,has_trial_value,has_trial,class:ConstitutiveState,code,[completeness] forwards the state-policy protocol (mat-core:261-289); the probes on constitutive_state() reach it,yes
+cmp2:B6a:committed_value:ConstitutiveState,B6a,member,committed_value,committed,class:ConstitutiveState,code,[completeness] forwards the state-policy protocol (mat-core:261-289); the probes on constitutive_state() reach it,yes
+cmp2:B6a:trial_value:ConstitutiveState,B6a,member,trial_value,trial,class:ConstitutiveState,code,[completeness] forwards the state-policy protocol (mat-core:261-289); the probes on constitutive_state() reach it,yes
+cmp2:B6a:current_value:ConstitutiveState,B6a,member,current_value,current,class:ConstitutiveState,code,[completeness] forwards the state-policy protocol (mat-core:261-289); the probes on constitutive_state() reach it,yes
+cmp2:B6a:update:ConstitutiveState,B6a,member,update,push,class:ConstitutiveState,code,[completeness] forwards the state-policy protocol (mat-core:261-289); the probes on constitutive_state() reach it,yes
+cmp2:B6a:commit_trial:MaterialState,B6a,member,commit_trial,commit,class:MaterialState,code,[completeness] forwards the state-policy protocol (mat-core:261-289); the probes on constitutive_state() reach it,yes
+cmp2:B6a:revert_trial:MaterialState,B6a,member,revert_trial,revert,class:MaterialState,code,[completeness] forwards the state-policy protocol (mat-core:261-289); the probes on constitutive_state() reach it,yes
+cmp2:B6a:has_trial_value:MaterialState,B6a,member,has_trial_value,has_trial,class:MaterialState,code,[completeness] forwards the state-policy protocol (mat-core:261-289); the probes on constitutive_state() reach it,yes
+cmp2:B6a:committed_value:MaterialState,B6a,member,committed_value,committed,class:MaterialState,code,[completeness] forwards the state-policy protocol (mat-core:261-289); the probes on constitutive_state() reach it,yes
+cmp2:B6a:trial_value:MaterialState,B6a,member,trial_value,trial,class:MaterialState,code,[completeness] forwards the state-policy protocol (mat-core:261-289); the probes on constitutive_state() reach it,yes
+cmp2:B6a:current_value:MaterialState,B6a,member,current_value,current,class:MaterialState,code,[completeness] forwards the state-policy protocol (mat-core:261-289); the probes on constitutive_state() reach it,yes
+cmp2:B6a:update:MaterialState,B6a,member,update,push,class:MaterialState,code,[completeness] forwards the state-policy protocol (mat-core:261-289); the probes on constitutive_state() reach it,yes
+cmp2:B6a:update:ComponentwiseKentParkConcrete3D,B6a,member,update,commit,class:ComponentwiseKentParkConcrete3D,code,"[completeness] the inelastic-law protocol (mat-core:104, keyed on the concept); I7",yes
+cmp2:B6a:update:CyclicCrackBandConcrete3D,B6a,member,update,commit,class:CyclicCrackBandConcrete3D,code,"[completeness] the inelastic-law protocol (mat-core:104, keyed on the concept); I7",yes
+cmp2:B6a:update:FiberSection,B6a,member,update,commit,class:FiberSection,code,"[completeness] the inelastic-law protocol (mat-core:104, keyed on the concept); I7",yes
+cmp2:B6a:update:FiniteStrainDamageRelation,B6a,member,update,commit,class:FiniteStrainDamageRelation,code,"[completeness] the inelastic-law protocol (mat-core:104, keyed on the concept); I7",yes
+cmp2:B6a:update:FixedCrackBandConcrete3D,B6a,member,update,commit,class:FixedCrackBandConcrete3D,code,"[completeness] the inelastic-law protocol (mat-core:104, keyed on the concept); I7",yes
+cmp2:B6a:update:KentParkConcrete,B6a,member,update,commit,class:KentParkConcrete,code,"[completeness] the inelastic-law protocol (mat-core:104, keyed on the concept); I7",yes
+cmp2:B6a:update:KoBatheConcrete,B6a,member,update,commit,class:KoBatheConcrete,code,"[completeness] the inelastic-law protocol (mat-core:104, keyed on the concept); I7",yes
+cmp2:B6a:update:MenegottoPintoSteel,B6a,member,update,commit,class:MenegottoPintoSteel,code,"[completeness] the inelastic-law protocol (mat-core:104, keyed on the concept); I7",yes
+cmp2:B6a:update:PlasticityRelation,B6a,member,update,commit,class:PlasticityRelation,code,"[completeness] the inelastic-law protocol (mat-core:104, keyed on the concept); I7",yes
+cmp2:B6a:update:TensileCrackBandDamageConcreteProxy3D,B6a,member,update,commit,class:TensileCrackBandDamageConcreteProxy3D,code,"[completeness] the inelastic-law protocol (mat-core:104, keyed on the concept); I7",yes
+cmp2:B6a:stiffness_matrix_:ContinuumIsotropicRelation,B6a,member,stiffness_matrix_,D_,class:ContinuumIsotropicRelation,code,[completeness] the derived class writes the base member (mat-laws:8),yes
+cmp2:B6a:stiffness_matrix_:TimoshenkoBeamSection3D,B6a,member,stiffness_matrix_,D_,class:TimoshenkoBeamSection3D,code,[completeness] the derived class writes the base member (mat-laws:8),yes
+cmp2:B6a:stiffness_matrix_:TimoshenkoBeamSection2D,B6a,member,stiffness_matrix_,D_,class:TimoshenkoBeamSection2D,code,[completeness] the derived class writes the base member (mat-laws:8),yes
+cmp2:B6a:stiffness_matrix_:MindlinShellSection,B6a,member,stiffness_matrix_,D_,class:MindlinShellSection,code,[completeness] the derived class writes the base member (mat-laws:8),yes
+dec2:B6a:D1:sigma:ComponentwiseKentParkConcrete3DState,B6a,member,sigma_o_max,max_principal,class:ComponentwiseKentParkConcrete3DState,code,"author decision D1 2026-12-15: peak of max(sigma1, 0)",yes
+dec2:B6a:D1:tau:ComponentwiseKentParkConcrete3DState,B6a,member,tau_o_max,max_shear,class:ComponentwiseKentParkConcrete3DState,code,author decision D1 2026-12-15: peak of (sigma1 - sigma3)/2,yes
+dec2:B6a:D1:sigma:TensileCrackBandDamageConcreteProxy3DState,B6a,member,sigma_o_max,max_principal,class:TensileCrackBandDamageConcreteProxy3DState,code,"author decision D1 2026-12-15: peak of max(sigma1, 0)",yes
+dec2:B6a:D1:tau:TensileCrackBandDamageConcreteProxy3DState,B6a,member,tau_o_max,max_shear,class:TensileCrackBandDamageConcreteProxy3DState,code,author decision D1 2026-12-15: peak of (sigma1 - sigma3)/2,yes
+dec2:B6a:D2:sigma:CrackRecord,B6a,member,sigma_o_max,peak_normal,class:CrackRecord,code,author decision D2 2026-12-15: the generic pair; PeakMeasure says which,yes
+dec2:B6a:D2:tau:CrackRecord,B6a,member,tau_o_max,peak_shear,class:CrackRecord,code,author decision D2 2026-12-15: the generic pair; PeakMeasure says which,yes
+dec2:B6a:D2:sigma:InternalFieldSnapshot,B6a,member,sigma_o_max,peak_normal,class:InternalFieldSnapshot,code,author decision D2 2026-12-15: the generic pair; PeakMeasure says which,yes
+dec2:B6a:D2:tau:InternalFieldSnapshot,B6a,member,tau_o_max,peak_shear,class:InternalFieldSnapshot,code,author decision D2 2026-12-15: the generic pair; PeakMeasure says which,yes
+dec2:B6a:D3:CyclicCrackBandConcrete3D,B6a,member,crack_onset_strain,cracking_strain,class:CyclicCrackBandConcrete3D,code,author decision D3 2026-12-15: f_t/E as in CrackShearTransferInput,yes
+dec2:B6a:D3:FixedCrackBandConcrete3D,B6a,member,crack_onset_strain,cracking_strain,class:FixedCrackBandConcrete3D,code,author decision D3 2026-12-15: f_t/E as in CrackShearTransferInput,yes
+dec2:B6a:D3:TensileCrackBandDamageConcreteProxy3D,B6a,member,crack_onset_strain,cracking_strain,class:TensileCrackBandDamageConcreteProxy3D,code,author decision D3 2026-12-15: f_t/E as in CrackShearTransferInput,yes
