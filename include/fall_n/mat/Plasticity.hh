@@ -11,7 +11,9 @@
 
 #include <cmath>
 #include <cstddef>
+#include <format>
 #include <iostream>
+#include <stdexcept>
 #include <type_traits>
 
 #include <Eigen/Dense>
@@ -26,6 +28,7 @@
 #include <fall_n/mat/YieldFunction.hh>
 #include <fall_n/mat/ConsistencyResidual.hh>
 #include <fall_n/mat/ReturnMapping.hh>
+#include <fall_n/mat/detail/poisson_ratio.hh>
 
 namespace fall_n::mat::detail {
 
@@ -422,7 +425,8 @@ public:
     ///
     /// \param yield_overstress   f_trial > 0 [F/L²]
     /// \param hardening_modulus  H [F/L²]
-    /// \pre consistency_modulus(H) ≠ 0 (not checked)
+    /// \pre consistency_modulus(H) > 0; the constructor checks it at the virgin state, which
+    ///      covers every state of a LinearHardening
     [[nodiscard]] double consistency_increment(
         double yield_overstress,
         double hardening_modulus) const noexcept
@@ -487,7 +491,8 @@ public:
     /// \param delta_gamma            consistency parameter Δγ [-]
     /// \param hardening_modulus      H at the updated state [F/L²]
     /// \param flow_direction         unit flow direction n̂ [-]
-    /// \pre 2G + ⅔H ≠ 0 in three dimensions and E + H ≠ 0 in uniaxial stress (not checked)
+    /// \pre 3G + H > 0 in three dimensions and E + H > 0 in uniaxial stress, the precondition of
+    ///      consistency_increment
     [[nodiscard]] tangent_type consistent_tangent(
         [[maybe_unused]] const trial_type& effective_trial_state,
         [[maybe_unused]] double delta_gamma,
@@ -676,14 +681,20 @@ public:
 
     /// Law from isotropic elastic constants and its parts, with a virgin owned state.
     ///
+    /// Softening as steep as the elastic unloading, H ≤ −3G in three dimensions or H ≤ −E in
+    /// uniaxial stress, leaves the consistency condition without a root Δγ > 0: the overstress
+    /// does not decrease along the return. The constructor rejects such an H at the virgin
+    /// state. A hardening law whose modulus falls that low later is not detected here.
+    ///
     /// \param E                 Young's modulus [F/L²]
-    /// \param nu                Poisson's ratio ν [-]
+    /// \param nu                Poisson's ratio ν [-]; the uniaxial response does not depend on it
     /// \param hardening         hardening law
     /// \param yield             yield criterion
     /// \param flow              flow rule
     /// \param yield_function    yield function
     /// \param return_algorithm  return algorithm
-    /// \pre E > 0 and −1 < ν < ½ (not checked; ν = ½ divides by zero in κ and λ)
+    /// \throws std::invalid_argument  unless E > 0, −1 < ν < ½ in three dimensions, and
+    ///         3G + H > 0 (E + H > 0 in uniaxial stress) at the virgin state
     constexpr Plasticity(
         double E, double nu,
         Hardening hardening,
@@ -701,6 +712,21 @@ public:
           yield_{std::move(yield_function)},
           return_{std::move(return_algorithm)}
     {
+        if (!(E > 0.0)) {
+            throw std::invalid_argument(std::format(
+                "Plasticity: Young's modulus is {} and must be positive", E));
+        }
+        if constexpr (num_components == 6) {
+            detail::require_poisson_ratio("Plasticity", nu);
+        }
+        const double H = hardening_.modulus(HardeningStateT{});
+        if (!(consistency_modulus(H) > 0.0)) {
+            throw std::invalid_argument(std::format(
+                "Plasticity: the hardening modulus {} softens as fast as the elastic unloading "
+                "or faster, and the stress cannot return to the yield surface; use a modulus "
+                "above {}",
+                H, num_components == 1 ? -E_ : -3.0 * G_));
+        }
         build_elastic_tangent();
     }
 
@@ -713,6 +739,7 @@ public:
     /// \param nu        Poisson's ratio ν [-]
     /// \param sigma_y0  initial yield stress σ_y0 [F/L²]
     /// \param H         hardening modulus [F/L²]
+    /// \throws std::invalid_argument  as the constructor from the parts does
     constexpr Plasticity(double E, double nu, double sigma_y0, double H)
         requires std::constructible_from<Hardening, double, double>
               && std::default_initializable<YieldF>

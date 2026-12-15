@@ -12,6 +12,7 @@
 #include <cmath>
 #include <concepts>
 
+#include <fall_n/mat/detail/poisson_ratio.hh>
 #include <fall_n/math/SymmetricTensor2.hh>
 #include <fall_n/math/Tensor4.hh>
 #include <fall_n/math/stress.hh>
@@ -92,8 +93,9 @@ public:
     /// \param E   Young's modulus (not the Green–Lagrange strain) [F/L²]
     /// \param nu  Poisson's ratio ν [-]
     /// \return    the model with these λ and μ
-    /// \pre       −1 < ν < ½ (not checked); ν = ½ divides by zero
-    static constexpr SaintVenantKirchhoff from_E_nu(double E, double nu) noexcept {
+    /// \throws std::invalid_argument  unless −1 < ν < ½
+    static constexpr SaintVenantKirchhoff from_E_nu(double E, double nu) {
+        detail::require_poisson_ratio("SaintVenantKirchhoff", nu);
         double lam = E * nu / ((1.0 + nu) * (1.0 - 2.0 * nu));
         double mu  = E / (2.0 * (1.0 + nu));
         return SaintVenantKirchhoff{lam, mu};
@@ -204,8 +206,9 @@ public:
     /// \param E   Young's modulus (not the Green–Lagrange strain) [F/L²]
     /// \param nu  Poisson's ratio ν [-]
     /// \return    the model with these λ and μ
-    /// \pre       −1 < ν < ½ (not checked); ν = ½ divides by zero
-    static constexpr NeoHookean from_E_nu(double E, double nu) noexcept {
+    /// \throws std::invalid_argument  unless −1 < ν < ½
+    static constexpr NeoHookean from_E_nu(double E, double nu) {
+        detail::require_poisson_ratio("NeoHookean", nu);
         double lam = E * nu / ((1.0 + nu) * (1.0 - 2.0 * nu));
         double mu  = E / (2.0 * (1.0 + nu));
         return NeoHookean{lam, mu};

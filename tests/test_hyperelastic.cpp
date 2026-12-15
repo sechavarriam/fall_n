@@ -676,3 +676,12 @@ TEST_CASE("a model declared without initializer has zero parameters") {
     CHECK(relation.potential().lam() == 0.0);
     CHECK(relation.potential().mu() == 0.0);
 }
+
+TEST_CASE("a Poisson ratio outside (-1, 1/2) is rejected") {
+    for (const double nu : {0.5, 0.7, -1.0, std::numeric_limits<double>::quiet_NaN()}) {
+        CHECK_THROWS_AS(
+            (void)SaintVenantKirchhoff<3>::from_E_nu(E_ref, nu), std::invalid_argument);
+        CHECK_THROWS_AS((void)NeoHookean<3>::from_E_nu(E_ref, nu), std::invalid_argument);
+    }
+    CHECK_NOTHROW((void)NeoHookean<3>::from_E_nu(E_ref, 0.499));
+}

@@ -1391,4 +1391,30 @@ TEST_CASE("the finite-difference Jacobian stays at admissible multipliers") {
 }
 
 
-/
+// ─── Elastic constants and softening a return can integrate ──────────────────
+
+TEST_CASE("constants without a response are rejected at construction") {
+    using Law3D = fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>;
+    using Law1D = fall_n::mat::J2Plasticity<fall_n::mat::Uniaxial>;
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+
+    for (const double nu : {0.5, 0.6, -1.0, nan}) {
+        CHECK_THROWS_AS((Law3D{200.0, nu, 0.250, 10.0}), std::invalid_argument);
+    }
+    for (const double E : {0.0, -200.0, nan}) {
+        CHECK_THROWS_AS((Law3D{E, 0.3, 0.250, 10.0}), std::invalid_argument);
+        CHECK_THROWS_AS((Law1D{E, 0.3, 0.250, 10.0}), std::invalid_argument);
+    }
+
+    // Softening as steep as the elastic unloading: H = -3G in three dimensions and H = -E in
+    // uniaxial stress leave the consistency equation without a root.
+    const double E = 200.0;
+    const double three_G = 3.0 * E / (2.0 * 1.3);
+    CHECK_THROWS_AS((Law3D{E, 0.3, 0.250, -three_G}), std::invalid_argument);
+    CHECK_THROWS_AS((Law1D{E, 0.3, 0.250, -E}), std::invalid_argument);
+
+    // Milder softening and perfect plasticity are integrated.
+    CHECK_NOTHROW((Law3D{E, 0.3, 0.250, -0.9 * three_G}));
+    CHECK_NOTHROW((Law1D{E, 0.3, 0.250, -0.9 * E}));
+    CHECK_NOTHROW((Law3D{E, 0.499, 0.250, 0.0}));
+}
