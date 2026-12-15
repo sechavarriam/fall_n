@@ -180,8 +180,9 @@ def head_info(texts):
         elif angle == 0 and x in ("(", "=", "{", "[", ";"):
             break
         j += 1
-    if j == 0 or j >= n:
+    if j == 0:
         return []
+    # j == n: the head was cut at a braced initializer, `T name{...};`
     m = j - 1
     if texts[m] in (">", ">>"):
         # a partial or explicit specialization of a variable template: is_x<T<U>> = true
@@ -213,7 +214,7 @@ def head_info(texts):
             quals.insert(0, texts[q])
         else:
             break
-    return [("function" if texts[j] == "(" else "variable", name, quals)]
+    return [("function" if j < n and texts[j] == "(" else "variable", name, quals)]
 
 
 def parse(text):

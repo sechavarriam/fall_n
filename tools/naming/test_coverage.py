@@ -15,6 +15,7 @@ FILES = {
     "src/a/A.hh": """#pragma once
 namespace old {
 struct Kept {};
+inline constexpr std::array<int, 2> table{1, 2};
 inline int forgotten() { return 0; }
 namespace detail { inline int helper() { return 1; } }
 }
@@ -65,6 +66,8 @@ def main() -> int:
         expect = [
             (out.returncode == 1, "exit code 1 with a gap"),
             ("function forgotten stays in old" in text, "reports the declaration without a row"),
+            ("variable table stays in old" in text,
+             "a constant with a braced initializer is a declaration"),
             ("Kept stays" not in text, "a wrapped declaration is not reported"),
             ("function helper stays in old::detail" in text,
              "a nested detail block needs rows of its own"),
@@ -77,7 +80,8 @@ def main() -> int:
         # Close the gap: the check passes.
         table.write_text(TABLE_HEAD + ROWS +
                          "r5,Xw,function,forgotten,fall_n::x::forgotten,old,code,,yes\n"
-                         "r6,Xw,function,helper,fall_n::x::detail::helper,old::detail,code,,yes\n",
+                         "r6,Xw,function,helper,fall_n::x::detail::helper,old::detail,code,,yes\n"
+                         "r7,Xw,constant,table,fall_n::x::table,old,code,,yes\n",
                          encoding="utf-8", newline="\n")
         (root / "tools/naming/destinations.csv").write_text(
             FILES["tools/naming/destinations.csv"] + "c/C.hh,x/C.hh,x,public\n",
