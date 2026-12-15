@@ -28,7 +28,7 @@
 #include <fall_n/math/strain.hh>
 #include <fall_n/kin/StrainMeasure.hh>
 #include "FormulationScopeAudit.hh"
-#include "KinematicPolicy.hh"
+#include <fall_n/kin.hh>
 #include <fall_n/kin/Measures.hh>
 #include "HyperelasticModel.hh"
 #include "FiniteStrainDamageLocalProblem.hh"

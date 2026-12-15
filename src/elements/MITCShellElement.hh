@@ -43,8 +43,7 @@
 #include <fall_n/mesh/Cell.hh>
 #include "section/MaterialSection.hh"
 #include "assembly/AssemblyPolicy.hh"
-#include "MITCShellPolicy.hh"
-#include "ShellKinematicPolicy.hh"
+#include <fall_n/kin.hh>
 #include "../materials/Material.hh"
 
 template <

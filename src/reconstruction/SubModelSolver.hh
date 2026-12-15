@@ -60,7 +60,7 @@
 
 #include "../model/Model.hh"
 #include "../model/ReinforcedDomainBuilder.hh"   // RebarElementRange
-#include "../continuum/KinematicPolicy.hh"
+#include <fall_n/kin.hh>
 #include "../elements/ContinuumElement.hh"
 #include "../elements/TrussElement.hh"
 #include "../elements/FEM_Element.hh"

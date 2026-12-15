@@ -8,7 +8,7 @@
 #include "XFEMEnrichment.hh"
 
 #include "../continuum/FormulationScopeAudit.hh"
-#include "../continuum/KinematicPolicy.hh"
+#include <fall_n/kin.hh>
 #include <fall_n/mesh/Cell.hh>
 #include "../materials/Material.hh"
 #include "../model/MaterialPoint.hh"

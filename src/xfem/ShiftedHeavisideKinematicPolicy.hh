@@ -1,7 +1,7 @@
 #ifndef FALL_N_XFEM_SHIFTED_HEAVISIDE_KINEMATIC_POLICY_HH
 #define FALL_N_XFEM_SHIFTED_HEAVISIDE_KINEMATIC_POLICY_HH
 
-#include "../continuum/KinematicPolicy.hh"
+#include <fall_n/kin.hh>
 
 #include <Eigen/Dense>
 

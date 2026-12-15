@@ -14,9 +14,7 @@
 #include "src/analysis/AnalysisRouteAudit.hh"
 #include "src/continuum/Continuum.hh"
 #include "src/continuum/DiscreteVariationalSemantics.hh"
-#include "src/elements/BeamKinematicPolicy.hh"
-#include "src/elements/MITCShellPolicy.hh"
-#include "src/elements/ShellKinematicPolicy.hh"
+#include <fall_n/kin.hh>
 
 using namespace continuum;
 

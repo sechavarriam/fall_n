@@ -19,7 +19,7 @@
 #include <fall_n/bc/traction.hh>
 #include "../elements/StructuralMassPolicy.hh"
 
-#include "../continuum/KinematicPolicy.hh"
+#include <fall_n/kin.hh>
 
 #include "MaterialPoint.hh"
 #include <fall_n/bc/Selector.hh>

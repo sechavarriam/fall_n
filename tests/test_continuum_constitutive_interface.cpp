@@ -10,9 +10,7 @@
 #include "src/analysis/AnalysisRouteAudit.hh"
 #include "src/continuum/Continuum.hh"
 #include "src/continuum/HyperelasticRelation.hh"
-#include "src/elements/BeamKinematicPolicy.hh"
-#include "src/elements/MITCShellPolicy.hh"
-#include "src/elements/ShellKinematicPolicy.hh"
+#include <fall_n/kin.hh>
 #include "src/materials/LinealElasticMaterial.hh"
 #include "src/materials/Material.hh"
 

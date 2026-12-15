@@ -51,7 +51,7 @@
 #include "section/MaterialSection.hh"
 #include <fall_n/geom/SectionShape.hh>
 #include "assembly/AssemblyPolicy.hh"
-#include "BeamKinematicPolicy.hh"
+#include <fall_n/kin.hh>
 
 #include "../materials/Material.hh"
 

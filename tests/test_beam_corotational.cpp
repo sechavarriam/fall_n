@@ -22,7 +22,7 @@
 
 #include <Eigen/Dense>
 
-#include "src/elements/BeamKinematicPolicy.hh"
+#include <fall_n/kin.hh>
 
 #include "record.hh"
 

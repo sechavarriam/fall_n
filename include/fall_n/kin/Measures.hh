@@ -13,7 +13,12 @@
 
 #include <Eigen/Dense>
 
-#include "src/continuum/KinematicPolicy.hh"
+#include <fall_n/kin/Formulation.hh>
+#include <fall_n/kin/Evaluation.hh>
+#include <fall_n/kin/SmallStrain.hh>
+#include <fall_n/kin/TotalLagrangian.hh>
+#include <fall_n/kin/UpdatedLagrangian.hh>
+#include <fall_n/kin/Corotational.hh>
 #include <fall_n/kin/StrainMeasure.hh>
 
 namespace fall_n::kin {

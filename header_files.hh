@@ -64,8 +64,7 @@
 #include "src/elements/BeamElement.hh"
 #include "src/elements/TimoshenkoBeamN.hh"
 #include "src/elements/ShellElement.hh"
-#include "src/elements/MITCShellPolicy.hh"
-#include "src/elements/ShellKinematicPolicy.hh"
+#include <fall_n/kin.hh>
 #include "src/elements/MITCShellElement.hh"
 #include "src/elements/ElementPolicy.hh"
 

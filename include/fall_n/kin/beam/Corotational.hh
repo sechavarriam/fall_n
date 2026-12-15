@@ -1,359 +1,26 @@
-#ifndef FALL_N_BEAM_KINEMATIC_POLICY_HH
-#define FALL_N_BEAM_KINEMATIC_POLICY_HH
+#pragma once
 
 /// \file
-/// Kinematic formulations of the 2-node beam element, passed to BeamElement as a template argument.
-/// A formulation maps the global element DOFs to the DOFs of a linear local beam on the reference
-/// length L₀ and maps the local internal force and tangent back to global ones. Provides the
-/// concept Formulation, the frame Axes, SmallRotation, Corotational and the SO(3) maps exp, log and
-/// T_s. Implements [Crisfield1991_NLFEA_Vol1, Sec. 7.3] in 2D and Battini and Pacoste (2002) in 3D.
+/// Corotational kinematics of the 2-node beam element, kin::beam::Corotational, with exponential
+/// and logarithmic maps and a consistent tangent, with its State<3> and Kinematics<2|3>
+/// specializations, its BeamKinematicFormulationTraits record and its registration for the
+/// beam_1d family. Implements [Crisfield1991_NLFEA_Vol1, Sec. 7.3] in 2D and Battini and Pacoste
+/// (2002) in 3D.
 
 #include <array>
 #include <cstddef>
 #include <cmath>
-#include <concepts>
 #include <numbers>
 
 #include <Eigen/Dense>
 
-#include "../continuum/FormulationScopeAudit.hh"
+#include <fall_n/kin/beam/Formulation.hh>
+#include <fall_n/kin/beam/Axes.hh>
+#include <fall_n/kin/beam/SmallRotation.hh>
+#include <fall_n/kin/beam/detail/rotation.hh>
+#include "src/continuum/FormulationScopeAudit.hh"
 
 namespace fall_n::kin::beam {
-
-/// Compile-time flags that BeamElement requires from a beam formulation P.
-///
-/// The concept checks only the two flags. BeamElement also uses the following members, which the
-/// compiler checks when the element is instantiated (Dim = 2 or 3, n = 6 or 12 element DOFs):
-/// - `P::State<Dim>`: history kept between converged steps;
-/// - `P::Kinematics<Dim>`: result of `evaluate`, with members `frame` (Axes) and `local` (n DOFs);
-/// - `P::make_axes<Dim>(x0, x1)`: reference frame from the reference node positions;
-/// - `P::evaluate<Dim>(frame0, state, x0, x1, u)`: kinematics for the global element DOFs u;
-/// - `P::global_force<Dim>(k, f_local)`: global internal force from the local one;
-/// - `P::global_tangent<Dim>(k, K_local, f_local)`: global tangent from the local tangent and force;
-/// - `P::commit<Dim>(state, u)`: update of `State<Dim>` at a converged configuration.
-/// The global DOFs of a node are (u_x, u_y, θ_z) in 2D and (u_x, u_y, u_z, θ_x, θ_y, θ_z) in 3D;
-/// the local DOFs have the same order, in the local axes.
-/// \tparam P formulation type; `P::is_linear` and `P::has_geometric_stiffness` convert to bool.
-template <typename P>
-concept Formulation = requires {
-    { P::is_linear }   -> std::convertible_to<bool>;
-    { P::has_geometric_stiffness } -> std::convertible_to<bool>;
-};
-
-
-/// Element frame of a beam: the triad of local axes and the chord length.
-///
-/// Row i of R is the local axis e_i in global components, so R is orthogonal and maps global to
-/// local components, v_local = R v_global. A reference frame has length L₀; the current frame of
-/// the corotational beam has the current chord length l.
-/// \tparam Dim space dimension, 2 or 3.
-template <std::size_t Dim>
-struct Axes {
-    Eigen::Matrix<double, Dim, Dim> R;   ///< rows: local axes e_i in global components [-]
-    double length{0.0};                   ///< chord length between the two nodes [L]
-};
-
-/// Empty history for formulations that keep none between converged steps.
-/// \tparam Dim space dimension, 2 or 3.
-template <std::size_t Dim>
-struct NoState {};
-
-
-/// SO(3) helpers of the 3D corotational beam.
-///
-/// θ is a rotation vector with angle φ = |θ| [rad] about the axis θ/φ, and S = skew(θ). exp maps θ
-/// to its rotation matrix and log is its inverse for φ ≤ π. tangent(θ) is T_s(θ), defined by
-/// d exp(θ) = skew(T_s(θ) dθ) exp(θ): it maps a variation of θ to the spatial spin of exp(θ).
-/// The closed forms of exp, tangent and inverse_coefficients divide by powers of φ, so below a
-/// threshold each of them uses a Taylor series.
-namespace detail {
-
-/// Skew-symmetric matrix of v (hat map): skew(v) w = v × w for every w.
-/// \param v vector in any frame and unit.
-/// \return the 3×3 skew-symmetric matrix of v, in the unit of v.
-inline Eigen::Matrix3d skew(const Eigen::Vector3d& v)
-{
-    Eigen::Matrix3d S;
-    S <<  0.0, -v[2],  v[1],
-         v[2],   0.0, -v[0],
-        -v[1],  v[0],   0.0;
-    return S;
-}
-
-/// Rotation matrix of the rotation vector θ (exponential map, Rodrigues formula).
-///
-/// exp(θ) = I + a S + b S², with a = sin φ / φ and b = (1 − cos φ) / φ². For φ < 1e-4 it uses
-/// a = 1 − φ²/6 and b = 1/2 − φ²/24: the omitted terms φ⁴/120 and φ⁴/720 are below 1e-18 there,
-/// while the closed form of b loses digits by cancellation.
-/// \param theta rotation vector θ [rad].
-/// \return the rotation matrix exp(θ) [-], orthogonal with determinant 1.
-inline Eigen::Matrix3d exp(const Eigen::Vector3d& theta)
-{
-    const double phi = theta.norm();
-    const Eigen::Matrix3d S = skew(theta);
-    double a, b;   // R = I + a S + b S²
-    if (phi < 1.0e-4) {
-        const double p2 = phi * phi;
-        a = 1.0 - p2 / 6.0;
-        b = 0.5 - p2 / 24.0;
-    } else {
-        a = std::sin(phi) / phi;
-        b = (1.0 - std::cos(phi)) / (phi * phi);
-    }
-    return Eigen::Matrix3d::Identity() + a * S + b * S * S;
-}
-
-/// Rotation vector of a rotation matrix (logarithmic map), with angle in [0, π].
-///
-/// Inverse of exp for |θ| ≤ π: exp(log(R)) = R. Eigen::AngleAxisd computes it through a unit
-/// quaternion q with angle 2 atan2(|q_v|, |q_w|), which needs no series near 0 and stays accurate
-/// near π. At angle π the sign of the returned axis is not unique.
-/// \param R rotation matrix [-].
-/// \return the rotation vector θ, with |θ| in [0, π] [rad].
-/// \pre R is orthogonal with det R = 1 (not checked).
-inline Eigen::Vector3d log(const Eigen::Matrix3d& R)
-{
-    const Eigen::AngleAxisd aa(R);
-    return aa.angle() * aa.axis();
-}
-
-/// Tangent operator T_s(θ) of the exponential map: it maps dθ to the spatial spin of exp(θ).
-///
-/// d exp(θ) = skew(T_s(θ) dθ) exp(θ), with T_s(θ) = I + a S + b S², a = (1 − cos φ)/φ² and
-/// b = (φ − sin φ)/φ³. T_s(0) = I, and T_s is singular at φ = 2π. For φ < 1e-4 it uses
-/// a = 1/2 − φ²/24 and b = 1/6 − φ²/120: the omitted terms φ⁴/720 and φ⁴/5040 are below 1e-18
-/// there.
-/// \param theta rotation vector θ [rad].
-/// \return T_s(θ) [-].
-inline Eigen::Matrix3d tangent(const Eigen::Vector3d& theta)
-{
-    const double phi = theta.norm();
-    const Eigen::Matrix3d S = skew(theta);
-    double a, b;   // T_s = I + a S + b S²
-    if (phi < 1.0e-4) {
-        const double p2 = phi * phi;
-        a = 0.5 - p2 / 24.0;
-        b = 1.0 / 6.0 - p2 / 120.0;
-    } else {
-        a = (1.0 - std::cos(phi)) / (phi * phi);
-        b = (phi - std::sin(phi)) / (phi * phi * phi);
-    }
-    return Eigen::Matrix3d::Identity() + a * S + b * S * S;
-}
-
-/// Coefficient α(φ) of T_s⁻¹ = I − S/2 + α S² and the ratio α'(φ)/φ that its derivative needs.
-///
-/// α(φ) = (1 − (φ/2) cot(φ/2)) / φ². The ratio α'/φ gives ∂α/∂θ = (α'/φ) θᵀ and is regular at
-/// φ = 0. For φ < 1e-3 it uses α = 1/12 + φ²/720 + φ⁴/30240 and α'/φ = 1/360 + φ²/7560: the
-/// omitted terms φ⁶/1209600 and φ⁴/201600 are below 1e-17 there.
-/// Limitation: just above the threshold the closed form of α'/φ loses digits by cancellation
-/// (relative error up to about 8e-2 for φ slightly above 1e-3, below 1e-5 from φ = 1e-2). The term
-/// it multiplies in tangent_inverse_jacobian scales with φ³, so the error there stays below
-/// 1e-12 |m|.
-/// \param phi rotation angle φ [rad].
-/// \return {α(φ), α'(φ)/φ}, both [-] with φ in radians.
-/// \pre 0 ≤ φ < 2π, where cot(φ/2) is finite (not checked); the beam passes |θ̄_I| ≤ π.
-inline std::array<double, 2> inverse_coefficients(double phi)
-{
-    if (phi < 1.0e-3) {
-        const double p2 = phi * phi;
-        return {1.0 / 12.0 + p2 / 720.0 + p2 * p2 / 30240.0,
-                1.0 / 360.0 + p2 / 7560.0};
-    }
-    const double half = 0.5 * phi;
-    const double c = half / std::tan(half);
-    const double dc = 0.5 / std::tan(half) - 0.25 * phi / (std::sin(half) * std::sin(half));
-    const double alpha = (1.0 - c) / (phi * phi);
-    const double dalpha = -dc / (phi * phi) - 2.0 * (1.0 - c) / (phi * phi * phi);
-    return {alpha, dalpha / phi};
-}
-
-/// Inverse T_s⁻¹(θ) of the tangent operator of the exponential map: dθ = T_s⁻¹(θ) w for a spin w.
-///
-/// T_s⁻¹(θ) = I − S/2 + α(φ) S², with α from inverse_coefficients (series for φ < 1e-3).
-/// \param theta rotation vector θ [rad].
-/// \return T_s⁻¹(θ) [-].
-/// \pre |θ| < 2π (not checked).
-inline Eigen::Matrix3d tangent_inverse(const Eigen::Vector3d& theta)
-{
-    const Eigen::Matrix3d S = skew(theta);
-    const double alpha = inverse_coefficients(theta.norm())[0];
-    return Eigen::Matrix3d::Identity() - 0.5 * S + alpha * S * S;
-}
-
-/// Jacobian of θ ↦ T_s⁻ᵀ(θ) m for a fixed vector m.
-///
-/// With T_s⁻ᵀ(θ) m = m + θ×m/2 + α θ×(θ×m) and ∂α/∂θ = (α'/φ) θᵀ:
-/// ∂(T_s⁻ᵀ(θ) m)/∂θ = −skew(m)/2 + (α'/φ) (θ×(θ×m)) θᵀ + α ((θ·m) I + θ mᵀ − 2 m θᵀ).
-/// The corotational beam uses it for the variation of n_I = T_s⁻ᵀ(θ̄_I) m̄_I at fixed m̄_I.
-/// \param theta rotation vector θ [rad].
-/// \param m fixed vector in the frame of θ; in the beam, the local nodal moment m̄_I [F·L].
-/// \return the Jacobian ∂(T_s⁻ᵀ(θ) m)/∂θ of θ ↦ T_s⁻ᵀ(θ) m for the fixed vector m, in the unit of
-///         m per radian.
-/// \pre |θ| < 2π (not checked).
-inline Eigen::Matrix3d tangent_inverse_jacobian(const Eigen::Vector3d& theta,
-                                                            const Eigen::Vector3d& m)
-{
-    const double phi = theta.norm();
-    const auto [alpha, dalpha_phi] = inverse_coefficients(phi);
-    const double tm = theta.dot(m);
-    const Eigen::Vector3d ttm = theta * tm - phi * phi * m;   // θ×(θ×m)
-    return -0.5 * skew(m)
-           + dalpha_phi * ttm * theta.transpose()
-           + alpha * (tm * Eigen::Matrix3d::Identity() + theta * m.transpose()
-                      - 2.0 * m * theta.transpose());
-}
-
-}  // namespace detail
-
-
-/// Geometrically linear beam kinematics: the reference frame is the local frame at every state.
-///
-/// The local DOFs are u_local = T u, with T the block-diagonal rotation of the reference frame,
-/// and the global force and tangent are Tᵀ f_local and Tᵀ K_local T. Rigid rotations are not
-/// filtered, so the formulation holds for small rotations only. It keeps no history.
-struct SmallRotation {
-
-    /// The local DOFs are linear in the global DOFs; the global tangent needs no internal force.
-    static constexpr bool is_linear    = true;
-    /// No geometric stiffness: global_tangent ignores the local internal force.
-    static constexpr bool has_geometric_stiffness  = false;
-
-    /// No history between steps.
-    /// \tparam Dim space dimension, 2 or 3.
-    template <std::size_t Dim>
-    using State = NoState<Dim>;
-
-    /// Reference frame of the element from the reference positions of its two nodes.
-    ///
-    /// 2D: e₁ = (x₁ − x₀)/L₀ and e₂ is e₁ turned by +90°.
-    /// 3D: e₁ = (x₁ − x₀)/L₀, e₂ = (z × e₁)/|z × e₁| with z the global z axis, and e₃ = e₁ × e₂.
-    /// When |e₁·z| > 0.99 (chord within about 8° of z) the global x axis replaces z, which keeps
-    /// the norm of the cross product above 0.14. The local axes e₂ and e₃ are the section axes y
-    /// and z; no orientation vector is taken.
-    /// \tparam Dim space dimension, 2 or 3.
-    /// \param x0 reference position of the first node [L].
-    /// \param x1 reference position of the second node [L].
-    /// \return the frame with rows e₁, e₂ (and e₃ in 3D) and length L₀ = |x₁ − x₀| [L].
-    /// \pre x1 ≠ x0 (not checked; a zero length gives non-finite axes).
-    template <std::size_t Dim>
-    static Axes<Dim> make_axes(
-        const Eigen::Vector<double, Dim>& x0,
-        const Eigen::Vector<double, Dim>& x1)
-    {
-        Axes<Dim> fd;
-        const Eigen::Vector<double, Dim> dx = x1 - x0;
-        fd.length = dx.norm();
-        const Eigen::Vector<double, Dim> e1 = dx / fd.length;
-
-        if constexpr (Dim == 2) {
-            fd.R.row(0) = e1.transpose();
-            fd.R(1, 0) = -e1[1];
-            fd.R(1, 1) =  e1[0];
-        } else {
-            Eigen::Vector3d ref = Eigen::Vector3d::UnitZ();
-            if (std::abs(e1.dot(ref)) > 0.99)
-                ref = Eigen::Vector3d::UnitX();
-            const Eigen::Vector3d e2 = ref.cross(e1).normalized();
-            const Eigen::Vector3d e3 = e1.cross(e2);
-            fd.R.row(0) = e1.transpose();
-            fd.R.row(1) = e2.transpose();
-            fd.R.row(2) = e3.transpose();
-        }
-        return fd;
-    }
-
-    /// Block-diagonal rotation T of the element DOFs from global to local components.
-    ///
-    /// 2D: T = blkdiag(R, 1, R, 1), since θ_z is the same in both frames.
-    /// 3D: T = blkdiag(R, R, R, R) over the translations and rotations of the two nodes.
-    /// \tparam Dim space dimension, 2 or 3.
-    /// \param R rotation with rows the local axes in global components [-].
-    /// \return T, 6×6 in 2D or 12×12 in 3D [-].
-    template <std::size_t Dim>
-    static auto transformation(const Eigen::Matrix<double, Dim, Dim>& R)
-    {
-        constexpr int n = (Dim == 2) ? 6 : 12;
-        Eigen::Matrix<double, n, n> T = Eigen::Matrix<double, n, n>::Zero();
-        if constexpr (Dim == 2) {
-            for (int node = 0; node < 2; ++node) {
-                T.template block<2, 2>(3 * node, 3 * node) = R;
-                T(3 * node + 2, 3 * node + 2) = 1.0;
-            }
-        } else {
-            for (int block = 0; block < 4; ++block)
-                T.template block<3, 3>(3 * block, 3 * block) = R;
-        }
-        return T;
-    }
-
-    /// Kinematics of the small-rotation beam for given global DOFs.
-    /// \tparam Dim space dimension, 2 or 3.
-    template <std::size_t Dim>
-    struct Kinematics {
-        static constexpr int n = (Dim == 2) ? 6 : 12;   ///< number of element DOFs
-        Axes<Dim> frame;                    ///< reference frame; it does not follow the motion
-        Eigen::Vector<double, n> local;     ///< local DOFs T u [L, rad]
-        Eigen::Matrix<double, n, n> T;      ///< DOF rotation from global to local components [-]
-    };
-
-    /// Local DOFs u_local = T u in the reference frame.
-    /// \tparam Dim space dimension, 2 or 3.
-    /// \tparam Vector Eigen vector of n = 6 (2D) or 12 (3D) entries.
-    /// \param frame0 reference frame from make_axes.
-    /// \param state unused (no history).
-    /// \param x0, x1 unused reference node positions [L].
-    /// \param u global element DOFs, node by node [L, rad].
-    /// \return the kinematics with frame = frame0, T = transformation(frame0.R) and local = T u.
-    template <std::size_t Dim, typename Vector>
-    static Kinematics<Dim> evaluate(
-        const Axes<Dim>& frame0, const State<Dim>& /*state*/,
-        const Eigen::Vector<double, Dim>& /*x0*/, const Eigen::Vector<double, Dim>& /*x1*/,
-        const Vector& u)
-    {
-        Kinematics<Dim> k;
-        k.frame = frame0;
-        k.T = transformation<Dim>(frame0.R);
-        k.local = k.T * u;
-        return k;
-    }
-
-    /// Global internal force Tᵀ f_local.
-    /// \tparam Dim space dimension, 2 or 3.
-    /// \tparam Vector Eigen vector of n entries.
-    /// \param k kinematics from evaluate.
-    /// \param f_local local internal force in local DOF order [F, F·L].
-    /// \return the global internal force [F, F·L].
-    template <std::size_t Dim, typename Vector>
-    static auto global_force(const Kinematics<Dim>& k, const Vector& f_local)
-    {
-        return (k.T.transpose() * f_local).eval();
-    }
-
-    /// Global tangent Tᵀ K_local T; the local internal force is not used.
-    /// \tparam Dim space dimension, 2 or 3.
-    /// \tparam Matrix Eigen matrix of n×n entries.
-    /// \tparam Vector Eigen vector of n entries.
-    /// \param k kinematics from evaluate.
-    /// \param K_local local tangent stiffness in local DOF order.
-    /// \param f_local unused.
-    /// \return the global tangent stiffness, n×n.
-    template <std::size_t Dim, typename Matrix, typename Vector>
-    static auto global_tangent(const Kinematics<Dim>& k, const Matrix& K_local,
-                               const Vector& /*f_local*/)
-    {
-        return (k.T.transpose() * K_local * k.T).eval();
-    }
-
-    /// No history to update.
-    /// \tparam Dim space dimension, 2 or 3.
-    /// \tparam Vector Eigen vector of n entries.
-    template <std::size_t Dim, typename Vector>
-    static void commit(State<Dim>& /*state*/, const Vector& /*u*/) {}
-};
-
-static_assert(Formulation<SmallRotation>);
-
 
 /// Corotational beam kinematics with exponential and logarithmic maps and a consistent tangent.
 ///
@@ -807,23 +474,6 @@ struct Corotational::Kinematics<3> {
 
 static_assert(Formulation<Corotational>);
 
-/// Formulation kind of a beam formulation and its declared support scope for the beam family.
-template <typename Policy>
-struct BeamKinematicFormulationTraits;
-
-/// The small-rotation beam is a small-strain formulation.
-template <>
-struct BeamKinematicFormulationTraits<SmallRotation> {
-    /// Formulation kind: small strain.
-    static constexpr FormulationKind formulation_kind =
-        FormulationKind::small_strain;
-    /// Declared support scope of this formulation for the beam_1d family.
-    static constexpr FamilyFormulationAuditScope audit_scope =
-        canonical_family_formulation_audit_scope(
-            ElementFamilyKind::beam_1d,
-            formulation_kind);
-};
-
 /// The corotational beam is a corotational formulation.
 template <>
 struct BeamKinematicFormulationTraits<Corotational> {
@@ -841,16 +491,6 @@ struct BeamKinematicFormulationTraits<Corotational> {
 
 namespace fall_n::kin {
 
-/// Registers SmallRotation as a kinematic formulation of the beam_1d element family.
-template <>
-struct FamilyKinematicPolicyAuditTraits<ElementFamilyKind::beam_1d, beam::SmallRotation> {
-    /// The formulation can be used with the beam_1d family.
-    static constexpr bool available = true;
-    /// Declared support scope, taken from BeamKinematicFormulationTraits.
-    static constexpr FamilyFormulationAuditScope audit_scope =
-        beam::BeamKinematicFormulationTraits<beam::SmallRotation>::audit_scope;
-};
-
 /// Registers Corotational as a kinematic formulation of the beam_1d element family.
 template <>
 struct FamilyKinematicPolicyAuditTraits<ElementFamilyKind::beam_1d, beam::Corotational> {
@@ -862,5 +502,3 @@ struct FamilyKinematicPolicyAuditTraits<ElementFamilyKind::beam_1d, beam::Corota
 };
 
 }  // namespace fall_n::kin
-
-#endif // FALL_N_BEAM_KINEMATIC_POLICY_HH
