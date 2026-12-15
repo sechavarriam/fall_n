@@ -1,37 +1,12 @@
 #ifndef FALL_N_MITC_SHELL_POLICY_HH
 #define FALL_N_MITC_SHELL_POLICY_HH
 
-// =============================================================================
-//  MITCShellPolicy.hh — Assumed-strain policies for MITC shell elements
-// =============================================================================
-//
-//  Mixed Interpolation of Tensorial Components (MITC) policies for
-//  eliminating transverse shear locking in Mindlin-Reissner shell
-//  elements of different polynomial orders:
-//
-//    MITC4   — 4-node bilinear     (Bathe & Dvorkin, 1986)
-//    MITC9   — 9-node biquadratic  (Bucalem & Bathe, 1993)
-//    MITC16  — 16-node bicubic     (Bucalem & Bathe, 1993)
-//
-//  Each policy implements a static method:
-//
-//    compute_assumed_shear(xi, eta, geometry, R,
-//                          dofs_per_node, B_shear)
-//
-//  that fills the two shear rows of the B-matrix (γ₁₃, γ₂₃) using
-//  the tying-point interpolation scheme specific to the element order.
-//
-//  References:
-//    [1] Bathe, K.-J. & Dvorkin, E.N. (1986).
-//        "A formulation of general shell elements — the use of mixed
-//         interpolation of tensorial components."
-//        Int. J. Numer. Meth. Engng., 22, 697–722.
-//
-//    [2] Bucalem, M.L. & Bathe, K.-J. (1993).
-//        "Higher-order MITC general shell elements."
-//        Int. J. Numer. Meth. Engng., 36, 3729–3754.
-//
-// =============================================================================
+/// \file
+/// Assumed transverse shear interpolations (MITC, mixed interpolation of tensorial components)
+/// of the flat Mindlin–Reissner shell element MITCShellElement: kin::shell::MITC4Shear (4 nodes,
+/// Dvorkin and Bathe 1984, Bathe and Dvorkin 1986), MITC9Shear and MITC16Shear (9 and 16 nodes,
+/// after Bucalem and Bathe 1993), and the in-plane Jacobian kin::shell::in_plane_jacobian that
+/// they share [bathe2014_FiniteElementProcedures]. Only the transverse shear strains are assumed.
 
 #include <array>
 #include <cstddef>
@@ -42,18 +17,21 @@
 
 namespace fall_n::kin::shell {
 
-// =============================================================================
-//  Helper: evaluate in-plane Jacobian at a parametric point
-//
-//  j(i, a) = e_i · ∂x/∂ξ_a: rows are the local Cartesian axes e₁, e₂ and
-//  columns are the natural directions ξ, η.  With β = (θ₂, −θ₁) the
-//  covariant transverse shear strain along ξ_a reads
-//
-//    e_a3 = ∂w/∂ξ_a + β · ∂x/∂ξ_a = ∂w/∂ξ_a + j(0,a)·θ₂ − j(1,a)·θ₁
-//
-//  and the local Cartesian strains are [γ₁₃, γ₂₃]ᵀ = j⁻ᵀ · [e_ξ3, e_η3]ᵀ.
-// =============================================================================
-
+/// In-plane Jacobian j = [e₁ e₂]ᵀ J of the surface map at (ξ, η), in the axes of the frame R.
+///
+/// j(i, a) = e_i · ∂x/∂ξ_a: rows are the local Cartesian axes e₁, e₂ (rows 0 and 1 of R) and
+/// columns are the natural directions ξ, η. With the rotations β = (θ₂, −θ₁) of the
+/// Mindlin–Reissner director, the covariant transverse shear strain along ξ_a (engineering
+/// component, twice the tensor component) reads
+///   e_a3 = ∂u₃/∂ξ_a + β · ∂x/∂ξ_a = ∂u₃/∂ξ_a + j(0,a) θ₂ − j(1,a) θ₁
+/// and the local Cartesian strains are [γ₁₃, γ₂₃]ᵀ = j⁻ᵀ [e_ξ3, e_η3]ᵀ. The component of ∂x/∂ξ_a
+/// along e₃ is discarded, so a warped element enters through its projection on the e₁–e₂ plane.
+///
+/// \param geometry  surface cell (tdim 2 in 3D). Non-owning, not null (not checked)
+/// \param R         element frame, rows e₁, e₂, e₃ in global components [-]
+/// \param xi        natural coordinate ξ of the point [-]
+/// \param eta       natural coordinate η of the point [-]
+/// \return j [L], with det j > 0 when e₃ has the orientation of ∂x/∂ξ × ∂x/∂η
 inline Eigen::Matrix2d in_plane_jacobian(
     fall_n::mesh::Cell<3>* geometry,
     const Eigen::Matrix3d& R,
@@ -69,32 +47,50 @@ inline Eigen::Matrix2d in_plane_jacobian(
 }
 
 
-// =============================================================================
-//  MITC4 — 4-node bilinear (Bathe & Dvorkin, 1986)
-// =============================================================================
-//
-//  Tying points:
-//    A = (0, −1), B = (0, +1)   →  for e_ξ3 component
-//    C = (−1, 0), D = (+1, 0)   →  for e_η3 component
-//
-//  Assumed strain:
-//    e_ξ3(ξ,η) = ½(1−η)·e_ξ3(A) + ½(1+η)·e_ξ3(B)
-//    e_η3(ξ,η) = ½(1−ξ)·e_η3(C) + ½(1+ξ)·e_η3(D)
-//
-// =============================================================================
-
+/// Assumed transverse shear of the 4-node MITC4 shell, tied at the four edge midpoints.
+///
+/// The covariant shear strains e_ξ3 and e_η3 (defined at in_plane_jacobian) are evaluated from
+/// the displacement interpolation at the tying points and interpolated linearly across the
+/// element (Dvorkin and Bathe 1984, Bathe and Dvorkin 1986) [bathe2014_FiniteElementProcedures]:
+///   tying points  A = (0, −1), B = (0, +1) for e_ξ3 and C = (−1, 0), D = (+1, 0) for e_η3
+///   e_ξ3(ξ, η) = ½(1 − η) e_ξ3(A) + ½(1 + η) e_ξ3(B)
+///   e_η3(ξ, η) = ½(1 − ξ) e_η3(C) + ½(1 + ξ) e_η3(D)
+/// e_ξ3 is constant along ξ and e_η3 along η, which removes the transverse shear locking of the
+/// bilinear element. The local Cartesian strains are [γ₁₃, γ₂₃]ᵀ = j⁻ᵀ(ξ, η) [e_ξ3, e_η3]ᵀ, with
+/// j at the evaluation point.
+/// Deviation from Dvorkin and Bathe (1984): they evaluate the covariant strains with the base
+/// vectors of a degenerated three-dimensional shell. Here the element is flat in the plane of
+/// the frame R, so the tangents ∂x/∂ξ_a enter through their projection on e₁ and e₂ and the
+/// rotations are the local θ₁, θ₂.
 struct MITC4Shear {
 
+    /// Number of element nodes, in tensor-product order (−1,−1), (+1,−1), (−1,+1), (+1,+1).
     static constexpr std::size_t num_nodes = 4;
 
-    // Shape function values & parametric derivatives at a point
+    /// Shape functions, natural derivatives and in-plane Jacobian of the 4-node element at a point.
     struct Sample {
+        /// Natural coordinates ξ, η of the point [-].
         double xi, eta;
+        /// Bilinear shape functions N_I at the point, tensor-product node order [-].
         std::array<double, 4> N;
+        /// Natural derivatives ∂N_I/∂ξ and ∂N_I/∂η at the point [-].
         std::array<double, 4> dN_dxi, dN_deta;
-        Eigen::Matrix2d j; // local in-plane Jacobian
+        /// In-plane Jacobian j at the point (see in_plane_jacobian) [L].
+        Eigen::Matrix2d j;
     };
 
+    /// Evaluates a Sample at the tying point (ξ_t, η_t).
+    ///
+    /// N and its natural derivatives are the closed-form bilinear functions in tensor-product
+    /// node order. j comes from the geometry, so the two agree only when the cell numbers its
+    /// nodes in that order.
+    ///
+    /// \param xi_t      natural coordinate ξ of the tying point [-]
+    /// \param eta_t     natural coordinate η of the tying point [-]
+    /// \param geometry  4-node surface cell. Non-owning, not null (not checked)
+    /// \param R         element frame, rows e₁, e₂, e₃ in global components [-]
+    /// \return the Sample at (ξ_t, η_t)
+    /// \pre  the cell has 4 nodes in tensor-product order (not checked)
     static Sample make_sample(
         double xi_t, double eta_t,
         fall_n::mesh::Cell<3>* geometry,
@@ -122,6 +118,23 @@ struct MITC4Shear {
         return td;
     }
 
+    /// Fills B_shear with the MITC4 assumed transverse shear rows at (ξ, η).
+    ///
+    /// Row 0 gives γ₁₃ and row 1 gives γ₂₃, the engineering transverse shear strains in the local
+    /// axes e₁, e₂ of R, as linear functions of the element DOFs in the frame R. For node I the
+    /// columns c + 2, c + 3 and c + 4, with c = I·dofs_per_node, hold the coefficients of u₃, θ₁
+    /// and θ₂. Every other column is zero.
+    ///
+    /// \tparam TotalDofs  number of columns of B_shear, at least 4·dofs_per_node
+    /// \param xi             natural coordinate ξ of the evaluation point [-]
+    /// \param eta            natural coordinate η of the evaluation point [-]
+    /// \param geometry       4-node surface cell in tensor-product node order (not checked).
+    ///                       Non-owning, not null (not checked)
+    /// \param R              element frame, rows e₁, e₂, e₃ in global components [-]
+    /// \param dofs_per_node  DOFs per node in the element vector, at least 5 (not checked)
+    /// \param[out] B_shear   2 × TotalDofs rows (γ₁₃, γ₂₃). Columns of u₃ in [1/L], columns of
+    ///                       θ₁ and θ₂ in [-]
+    /// \pre  j(ξ, η) is invertible (not checked)
     template <int TotalDofs>
     static void compute_assumed_shear(
         double xi, double eta,
@@ -142,7 +155,7 @@ struct MITC4Shear {
         const double fC = 0.5 * (1.0 - xi);
         const double fD = 0.5 * (1.0 + xi);
 
-        // Build interpolated covariant shear B-rows
+        // Interpolated covariant shear rows (e_ξ3, e_η3)
         Eigen::Matrix<double, 2, TotalDofs> B_cov =
             Eigen::Matrix<double, 2, TotalDofs>::Zero();
 
@@ -169,44 +182,64 @@ struct MITC4Shear {
 };
 
 
-// =============================================================================
-//  MITC9 — 9-node biquadratic (Bucalem & Bathe, 1993)
-// =============================================================================
-//
-//  Tying points for the assumed transverse shear strain field:
-//
-//  For e_ξ3 (6 tying points on lines ξ = ±1/√3):
-//    A₁ = (−a, −1),  A₂ = (−a, 0),  A₃ = (−a, +1)
-//    B₁ = (+a, −1),  B₂ = (+a, 0),  B₃ = (+a, +1)
-//    where a = 1/√3
-//
-//  For e_η3 (6 tying points on lines η = ±1/√3):
-//    C₁ = (−1, −a),  C₂ = (0, −a),  C₃ = (+1, −a)
-//    D₁ = (−1, +a),  D₂ = (0, +a),  D₃ = (+1, +a)
-//
-//  Assumed strain interpolation uses biquadratic interpolation
-//  in one direction and linear in the other.
-//
-// =============================================================================
-
+/// Assumed transverse shear of the 9-node MITC9 shell, linear × quadratic on six tying points.
+///
+/// Each covariant shear strain (defined at in_plane_jacobian) is tied at six points and
+/// interpolated linearly along its own natural direction and quadratically across it, after
+/// the MITC9 element of Bucalem and Bathe (1993) [bathe2014_FiniteElementProcedures]. With
+/// a = 1/√3 the tying points and interpolations of this implementation are
+///   e_ξ3(ξ, η) = Σ_k Σ_m ℓ_k(ξ) L_m(η) e_ξ3(ξ_k, η_m),  ξ_k = ±a,  η_m = −1, 0, +1
+///   e_η3(ξ, η) = Σ_k Σ_m L_m(ξ) ℓ_k(η) e_η3(ξ_m, η_k),  ξ_m = −1, 0, +1,  η_k = ±a
+/// where ℓ_k is the linear Lagrange basis on {−a, +a} (la_neg, la_pos) and L_m the quadratic
+/// Lagrange basis on {−1, 0, +1} (L0, L1, L2). The local Cartesian strains are
+/// [γ₁₃, γ₂₃]ᵀ = j⁻ᵀ(ξ, η) [e_ξ3, e_η3]ᵀ. The strains at the tying points use the shape functions
+/// of the cell, so any node order of the 9-node cell is accepted.
+/// Deviation from Bucalem and Bathe (1993): they also assume the in-plane covariant strains,
+/// which MITCShellElement takes from the displacement interpolation, and they work with the
+/// three-dimensional geometry of a curved shell, where this element projects the tangents on the
+/// plane of the single frame R (see MITC4Shear).
 struct MITC9Shear {
 
+    /// Number of element nodes.
     static constexpr std::size_t n_nodes = 9;
 
-    // 1D quadratic Lagrange basis on nodes -1, 0, +1
+    /// Quadratic Lagrange basis function of the node s = −1 on {−1, 0, +1} [-].
     static constexpr double L0(double s) { return  0.5 * s * (s - 1.0); }
+    /// Quadratic Lagrange basis function of the node s = 0 on {−1, 0, +1} [-].
     static constexpr double L1(double s) { return  1.0 - s * s; }
+    /// Quadratic Lagrange basis function of the node s = +1 on {−1, 0, +1} [-].
     static constexpr double L2(double s) { return  0.5 * s * (s + 1.0); }
 
-    // 1D linear basis on ±a
+    /// Linear Lagrange basis function of the point s = −a on {−a, +a} [-].
     static constexpr double la_neg(double s, double a) { return 0.5 * (1.0 - s / a); }
+    /// Linear Lagrange basis function of the point s = +a on {−a, +a} [-].
     static constexpr double la_pos(double s, double a) { return 0.5 * (1.0 + s / a); }
 
-    // Derivative of 1D quadratic Lagrange basis
+    /// Derivative dL0/ds [-]. compute_assumed_shear does not use it.
     static constexpr double dL0(double s) { return s - 0.5; }
+    /// Derivative dL1/ds [-]. compute_assumed_shear does not use it.
     static constexpr double dL1(double s) { return -2.0 * s; }
+    /// Derivative dL2/ds [-]. compute_assumed_shear does not use it.
     static constexpr double dL2(double s) { return s + 0.5; }
 
+    /// Fills B_shear with the MITC9 assumed transverse shear rows at (ξ, η).
+    ///
+    /// Row 0 gives γ₁₃ and row 1 gives γ₂₃, the engineering transverse shear strains in the local
+    /// axes e₁, e₂ of R, as linear functions of the element DOFs in the frame R. For node I the
+    /// columns c + 2, c + 3 and c + 4, with c = I·dofs_per_node, hold the coefficients of u₃, θ₁
+    /// and θ₂. Every other column is zero. A tying point whose interpolation weight is below
+    /// 1e-15 in magnitude is skipped. The weights are products of Lagrange basis values of order
+    /// one, so a skipped term is below rounding.
+    ///
+    /// \tparam TotalDofs  number of columns of B_shear, at least 9·dofs_per_node
+    /// \param xi             natural coordinate ξ of the evaluation point [-]
+    /// \param eta            natural coordinate η of the evaluation point [-]
+    /// \param geometry       9-node surface cell. Non-owning, not null (not checked)
+    /// \param R              element frame, rows e₁, e₂, e₃ in global components [-]
+    /// \param dofs_per_node  DOFs per node in the element vector, at least 5 (not checked)
+    /// \param[out] B_shear   2 × TotalDofs rows (γ₁₃, γ₂₃). Columns of u₃ in [1/L], columns of
+    ///                       θ₁ and θ₂ in [-]
+    /// \pre  j(ξ, η) is invertible (not checked)
     template <int TotalDofs>
     static void compute_assumed_shear(
         double xi, double eta,
@@ -223,11 +256,11 @@ struct MITC9Shear {
         //
         // Tying points: (ξ_t, η_t) with η_t ∈ {-1, 0, +1} and ξ_t ∈ {-a, +a}
         //
-        // Interpolation (Bucalem & Bathe eq. 19):
+        // Interpolation:
         //   e_ξ3(ξ,η) = Σ_{j=0}^{2} Σ_{k=0}^{1} L_j(η) · ℓ_k(ξ) · e_ξ3(ξ_k, η_j)
         //
-        // where L_j is quadratic Lagrange in η on {-1,0,+1}
-        //       ℓ_k is linear Lagrange in ξ on {-a, +a}
+        // where L_j is the quadratic Lagrange basis in η on the points −1, 0, +1
+        // and ℓ_k the linear Lagrange basis in ξ on the points ±a
 
         struct TyPt { double xi, eta; };
 
@@ -265,7 +298,7 @@ struct MITC9Shear {
                     w_eta3[k * 3 + j] = Lx[j] * le[k];
         }
 
-        // Build covariant shear B-rows via tying point interpolation
+        // Covariant shear rows by tying-point interpolation
         Eigen::Matrix<double, 2, TotalDofs> B_cov =
             Eigen::Matrix<double, 2, TotalDofs>::Zero();
 
@@ -284,8 +317,8 @@ struct MITC9Shear {
                 const double N_I = geometry->shape(I, pt);
                 const double dN_dxi_I = geometry->shape_derivative(I, 0, pt);
 
-                // e_ξ3 at tying point for node I:
-                //   dN_I/dξ · w_I + N_I · (j(0,0)·θ₂ − j(1,0)·θ₁)
+                // e_ξ3 at the tying point, contribution of node I:
+                //   ∂N_I/∂ξ · u₃I + N_I · (j(0,0)·θ₂I − j(1,0)·θ₁I)
                 B_cov(0, c + 2) += w * dN_dxi_I;
                 B_cov(0, c + 3) += w * (-j_t(1,0)) * N_I;
                 B_cov(0, c + 4) += w * ( j_t(0,0)) * N_I;
@@ -322,55 +355,75 @@ struct MITC9Shear {
 };
 
 
-// =============================================================================
-//  MITC16 — 16-node bicubic (Bucalem & Bathe, 1993)
-// =============================================================================
-//
-//  Tying points for the assumed transverse shear strain field:
-//
-//  For e_ξ3 (12 tying points):
-//    3 lines in ξ at ξ = {-b, 0, +b} where b = √(3/5)
-//    4 points in η at η = {-1, -1/3, +1/3, +1} on each line
-//
-//  For e_η3 (12 tying points):
-//    3 lines in η at η = {-b, 0, +b}
-//    4 points in ξ at ξ = {-1, -1/3, +1/3, +1} on each line
-//
-//  Interpolation:
-//    e_ξ3: cubic Lagrange in η (4 pts) × quadratic Lagrange in ξ (3 pts)
-//    e_η3: cubic Lagrange in ξ (4 pts) × quadratic Lagrange in η (3 pts)
-//
-// =============================================================================
-
+/// Assumed transverse shear of the 16-node MITC16 shell, quadratic × cubic on twelve tying points.
+///
+/// Each covariant shear strain (defined at in_plane_jacobian) is tied at twelve points and
+/// interpolated quadratically along its own natural direction and cubically across it, after
+/// the MITC16 element of Bucalem and Bathe (1993) [bathe2014_FiniteElementProcedures]. With
+/// b = √(3/5) the tying points and interpolations of this implementation are
+///   e_ξ3(ξ, η) = Σ_k Σ_m Q_k(ξ) C_m(η) e_ξ3(ξ_k, η_m),  ξ_k = −b, 0, +b,  η_m = ±1, ±1/3
+///   e_η3(ξ, η) = Σ_k Σ_m C_m(ξ) Q_k(η) e_η3(ξ_m, η_k),  ξ_m = ±1, ±1/3,  η_k = −b, 0, +b
+/// where Q_k is the quadratic Lagrange basis on {−b, 0, +b} (Q0, Q1, Q2) and C_m the cubic
+/// Lagrange basis on {−1, −1/3, +1/3, +1} (C0 to C3). The local Cartesian strains are
+/// [γ₁₃, γ₂₃]ᵀ = j⁻ᵀ(ξ, η) [e_ξ3, e_η3]ᵀ. The strains at the tying points use the shape functions
+/// of the cell, so any node order of the 16-node cell is accepted.
+/// Deviation from Bucalem and Bathe (1993): they also assume the in-plane covariant strains,
+/// which MITCShellElement takes from the displacement interpolation, and they work with the
+/// three-dimensional geometry of a curved shell, where this element projects the tangents on the
+/// plane of the single frame R (see MITC4Shear).
 struct MITC16Shear {
 
+    /// Number of element nodes.
     static constexpr std::size_t n_nodes = 16;
 
-    // 1D cubic Lagrange on nodes {-1, -1/3, +1/3, +1}
+    /// Cubic Lagrange basis function of the node s = −1 on {−1, −1/3, +1/3, +1} [-].
     static constexpr double C0(double s) {
         return -9.0/16.0 * (s + 1.0/3.0) * (s - 1.0/3.0) * (s - 1.0);
     }
+    /// Cubic Lagrange basis function of the node s = −1/3 on {−1, −1/3, +1/3, +1} [-].
     static constexpr double C1(double s) {
         return 27.0/16.0 * (s + 1.0) * (s - 1.0/3.0) * (s - 1.0);
     }
+    /// Cubic Lagrange basis function of the node s = +1/3 on {−1, −1/3, +1/3, +1} [-].
     static constexpr double C2(double s) {
         return -27.0/16.0 * (s + 1.0) * (s + 1.0/3.0) * (s - 1.0);
     }
+    /// Cubic Lagrange basis function of the node s = +1 on {−1, −1/3, +1/3, +1} [-].
     static constexpr double C3(double s) {
         return 9.0/16.0 * (s + 1.0) * (s + 1.0/3.0) * (s - 1.0/3.0);
     }
 
-    // 1D quadratic Lagrange on {-b, 0, +b} where b = √(3/5)
+    /// Quadratic Lagrange basis function of the point s = −b on {−b, 0, +b} [-].
     static double Q0(double s, double b) {
         return  s * (s - b) / (2.0 * b * b);
     }
+    /// Quadratic Lagrange basis function of the point s = 0 on {−b, 0, +b} [-].
     static double Q1(double s, double b) {
         return -(s - b) * (s + b) / (b * b);
     }
+    /// Quadratic Lagrange basis function of the point s = +b on {−b, 0, +b} [-].
     static double Q2(double s, double b) {
         return  s * (s + b) / (2.0 * b * b);
     }
 
+    /// Fills B_shear with the MITC16 assumed transverse shear rows at (ξ, η).
+    ///
+    /// Row 0 gives γ₁₃ and row 1 gives γ₂₃, the engineering transverse shear strains in the local
+    /// axes e₁, e₂ of R, as linear functions of the element DOFs in the frame R. For node I the
+    /// columns c + 2, c + 3 and c + 4, with c = I·dofs_per_node, hold the coefficients of u₃, θ₁
+    /// and θ₂. Every other column is zero. A tying point whose interpolation weight is below
+    /// 1e-15 in magnitude is skipped. The weights are products of Lagrange basis values of order
+    /// one, so a skipped term is below rounding.
+    ///
+    /// \tparam TotalDofs  number of columns of B_shear, at least 16·dofs_per_node
+    /// \param xi             natural coordinate ξ of the evaluation point [-]
+    /// \param eta            natural coordinate η of the evaluation point [-]
+    /// \param geometry       16-node surface cell. Non-owning, not null (not checked)
+    /// \param R              element frame, rows e₁, e₂, e₃ in global components [-]
+    /// \param dofs_per_node  DOFs per node in the element vector, at least 5 (not checked)
+    /// \param[out] B_shear   2 × TotalDofs rows (γ₁₃, γ₂₃). Columns of u₃ in [1/L], columns of
+    ///                       θ₁ and θ₂ in [-]
+    /// \pre  j(ξ, η) is invertible (not checked)
     template <int TotalDofs>
     static void compute_assumed_shear(
         double xi, double eta,
@@ -391,7 +444,7 @@ struct MITC16Shear {
         struct TyPt { double xi, eta; };
 
         // ── 12 tying points for e_ξ3 ──
-        // 3 ξ-lines × 4 η-points
+        // 3 ξ-lines × 4 η-points, index k * 4 + j
         std::array<TyPt, 12> tp_xi3;
         std::array<double, 3> xi_lines = {-b, 0.0, b};
         for (int k = 0; k < 3; ++k)
@@ -399,7 +452,7 @@ struct MITC16Shear {
                 tp_xi3[k * 4 + j] = {xi_lines[k], eta_nodes[j]};
 
         // 12 tying points for e_η3
-        // 3 η-lines × 4 ξ-points
+        // 3 η-lines × 4 ξ-points, index k * 4 + j
         std::array<TyPt, 12> tp_eta3;
         std::array<double, 3> eta_lines = {-b, 0.0, b};
         for (int k = 0; k < 3; ++k)
@@ -426,7 +479,7 @@ struct MITC16Shear {
                     w_eta3[k * 4 + j] = Cx[j] * Qe[k];
         }
 
-        // Build covariant shear B-rows
+        // Covariant shear rows by tying-point interpolation
         Eigen::Matrix<double, 2, TotalDofs> B_cov =
             Eigen::Matrix<double, 2, TotalDofs>::Zero();
 
