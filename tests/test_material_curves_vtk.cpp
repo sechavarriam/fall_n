@@ -91,7 +91,7 @@ std::vector<fall_n::mat::CurveSample> sample_kent_park_curve() {
 }
 
 std::vector<fall_n::mat::CurveSample> sample_j2_curve() {
-    fall_n::mat::Instance<fall_n::mat::J2PlasticityRelation<fall_n::mat::Uniaxial>, fall_n::mat::LastStrain> j2{
+    fall_n::mat::Instance<fall_n::mat::J2Plasticity<fall_n::mat::Uniaxial>, fall_n::mat::LastStrain> j2{
         200000.0, 0.0, 420.0, 5000.0
     };
 

@@ -37,7 +37,7 @@
 namespace fall_n::mat {
 
 template <class MaterialPolicy>
-using J2PlasticityRelation = fall_n::mat::Plasticity<
+using J2Plasticity = fall_n::mat::Plasticity<
     MaterialPolicy, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening, fall_n::mat::AssociatedFlow>;
 
 
@@ -58,11 +58,11 @@ using J2InternalVariables = fall_n::mat::PlasticState<N, IsotropicHardeningState
 // =============================================================================
 
 static_assert(
-    fall_n::mat::Law<J2PlasticityRelation<fall_n::mat::Solid3D>>,
+    fall_n::mat::Law<J2Plasticity<fall_n::mat::Solid3D>>,
     "J2PlasticityRelation<3D> must satisfy ConstitutiveRelation");
 
 static_assert(
-    fall_n::mat::InelasticLaw<J2PlasticityRelation<fall_n::mat::Solid3D>>,
+    fall_n::mat::InelasticLaw<J2Plasticity<fall_n::mat::Solid3D>>,
     "J2PlasticityRelation<3D> must satisfy InelasticConstitutiveRelation");
 
 }  // namespace fall_n::mat

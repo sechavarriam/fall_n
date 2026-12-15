@@ -308,7 +308,7 @@ TEST_CASE("plasticity relation return mapping and consistent tangent") {
 
 TEST_CASE("J2 aliases match the composed plasticity relation") {
     // Alias construction: J2PlasticityRelation<3D>{E, ν, σ_y0, H}
-    fall_n::mat::J2PlasticityRelation<fall_n::mat::Solid3D> alias_relation{200.0, 0.3, 0.250, 10.0};
+    fall_n::mat::J2Plasticity<fall_n::mat::Solid3D> alias_relation{200.0, 0.3, 0.250, 10.0};
 
     // Explicit composition
     fall_n::mat::Plasticity<fall_n::mat::Solid3D, fall_n::mat::VonMises,
@@ -724,7 +724,7 @@ TEST_CASE("Newton consistency algorithms match the standard radial return") {
 }
 
 TEST_CASE("uniaxial J2 is a uniaxial-stress law") {
-    using RadialRel = fall_n::mat::J2PlasticityRelation<fall_n::mat::Uniaxial>;
+    using RadialRel = fall_n::mat::J2Plasticity<fall_n::mat::Uniaxial>;
     using NewtonRel = fall_n::mat::Plasticity<
         fall_n::mat::Uniaxial,
         fall_n::mat::VonMises,
@@ -774,7 +774,7 @@ TEST_CASE("uniaxial J2 is a uniaxial-stress law") {
 }
 
 TEST_CASE("a committed plastic step with shear is reproduced at its strain") {
-    using PlRel = fall_n::mat::J2PlasticityRelation<fall_n::mat::Solid3D>;
+    using PlRel = fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>;
     const PlRel rel{200000.0, 0.3, 250.0, 1000.0};
 
     fall_n::mat::Strain<6> eps;

@@ -431,8 +431,8 @@ using MindlinShellMaterial = ElasticMaterial<ElasticShellSection>;
 //  Named material aliases — Inelastic (J2 Plasticity)
 // =============================================================================
 
-using J2PlasticMaterial3D  = InelasticMaterial<J2PlasticityRelation<Solid3D>>;
-using J2PlasticMaterial1D  = InelasticMaterial<J2PlasticityRelation<Uniaxial>>;
+using J2PlasticMaterial3D  = InelasticMaterial<J2Plasticity<Solid3D>>;
+using J2PlasticMaterial1D  = InelasticMaterial<J2Plasticity<Uniaxial>>;
 
 
 // =============================================================================

@@ -38,7 +38,7 @@ template class fall_n::mat::Instance<fall_n::mat::ElasticShellSection>;
 template class fall_n::mat::Instance<fall_n::mat::KoBathe3D>;
 template class fall_n::mat::Instance<fall_n::mat::KentPark>;
 template class fall_n::mat::Instance<fall_n::mat::MenegottoPinto>;
-template class fall_n::mat::Instance<::fall_n::mat::J2PlasticityRelation<fall_n::mat::Solid3D>>;
+template class fall_n::mat::Instance<::fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>>;
 template class fall_n::mat::detail::Holder<fall_n::mat::Instance<fall_n::mat::LinearElastic3D>,
                                            fall_n::mat::ElasticUpdate>;
 template class fall_n::mat::detail::Holder<fall_n::mat::Instance<fall_n::mat::KoBathe3D>,

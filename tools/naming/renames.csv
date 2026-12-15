@@ -4644,5 +4644,5 @@ cmp5:B6a:ReturnMapResultT:ScalarReturnRelation,B6a,member,ReturnMapResultT,respo
 cmp5:B6a:ContextT:AffineTwoEquationProblem,B6a,member,ContextT,context_type,class:AffineTwoEquationProblem,code,[completeness] nested context type of a test double; the concepts ask for context_type (UpperCamel nested name left for W13b),yes
 cmp6:B6a:alpha_new:ReturnMapResultT,B6a,member,alpha_new,state,class:ReturnMapResultT,code,[completeness] result struct of the scalar test relation; the return algorithms write out.state as for ReturnMapResult (mat-laws:223),yes
 j2:1,B6jw,alias,J2PlasticityRelation,fall_n::mat::J2PlasticityRelation,,code,J2 plasticity composed from mat::Plasticity; the wrap left it in the global namespace,yes
-j2:1,B6j,alias,J2PlasticityRelation,fall_n::mat::J2Plasticity,fall_n::mat,code,plan A4 name: J2 plasticity with von Mises yield, linear isotropic hardening and associated flow,yes
+j2:1,B6j,alias,J2PlasticityRelation,fall_n::mat::J2Plasticity,fall_n::mat,code,"plan A4 name: J2 plasticity with von Mises yield, linear isotropic hardening and associated flow",yes
 j2:2,B6jw,alias,J2InternalVariables,fall_n::mat::J2InternalVariables,,code,internal variables of J2 plasticity (plastic strain and hardening state); the wrap left it in the global namespace; final name pending (question 29),yes
