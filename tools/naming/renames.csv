@@ -4397,7 +4397,6 @@ cov:B6aw:110,B6aw,function,throw_local_solve_failure,fall_n::mat::throw_local_so
 cov:B6aw:111,B6aw,alias,MindlinReissnerShellStrain3D,fall_n::mat::MindlinReissnerShellStrain3D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B6aw:112,B6aw,alias,MindlinReissnerShellResultants,fall_n::mat::MindlinReissnerShellResultants,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cmp:B6a:C:MaterialConstConcept,B6a,member,C,tangent,class:MaterialConstConcept,code,[completeness] the protocol member C keeps one name in every class that declares it,yes
-cmp:B6a:C:MaterialInstance,B6a,member,C,tangent,class:MaterialInstance,code,[completeness] the protocol member C keeps one name in every class that declares it,yes
 cmp:B6a:C:NonOwningMaterialConstModel,B6a,member,C,tangent,class:NonOwningMaterialConstModel,code,[completeness] the protocol member C keeps one name in every class that declares it,yes
 cmp:B6a:C:NonOwningMaterialModel,B6a,member,C,tangent,class:NonOwningMaterialModel,code,[completeness] the protocol member C keeps one name in every class that declares it,yes
 cmp:B6a:C:OwningMaterialModel,B6a,member,C,tangent,class:OwningMaterialModel,code,[completeness] the protocol member C keeps one name in every class that declares it,yes
@@ -4594,8 +4593,6 @@ dec2:B6a:D2:sigma:CrackRecord,B6a,member,sigma_o_max,peak_normal,class:CrackReco
 dec2:B6a:D2:tau:CrackRecord,B6a,member,tau_o_max,peak_shear,class:CrackRecord,code,author decision D2 2026-12-15: the generic pair; PeakMeasure says which,yes
 dec2:B6a:D2:sigma:InternalFieldSnapshot,B6a,member,sigma_o_max,peak_normal,class:InternalFieldSnapshot,code,author decision D2 2026-12-15: the generic pair; PeakMeasure says which,yes
 dec2:B6a:D2:tau:InternalFieldSnapshot,B6a,member,tau_o_max,peak_shear,class:InternalFieldSnapshot,code,author decision D2 2026-12-15: the generic pair; PeakMeasure says which,yes
-dec2:B6a:D3:CyclicCrackBandConcrete3D,B6a,member,crack_onset_strain,cracking_strain,class:CyclicCrackBandConcrete3D,code,author decision D3 2026-12-15: f_t/E as in CrackShearTransferInput,yes
-dec2:B6a:D3:FixedCrackBandConcrete3D,B6a,member,crack_onset_strain,cracking_strain,class:FixedCrackBandConcrete3D,code,author decision D3 2026-12-15: f_t/E as in CrackShearTransferInput,yes
 dec2:B6a:D3:TensileCrackBandDamageConcreteProxy3D,B6a,member,crack_onset_strain,cracking_strain,class:TensileCrackBandDamageConcreteProxy3D,code,author decision D3 2026-12-15: f_t/E as in CrackShearTransferInput,yes
 cmp3:B6a:update_state:MaterialConcept,B6a,member,update_state,set_strain,class:MaterialConcept,code,[completeness] the type-erasure interface and its models forward Material::update_state (mat-core:143),yes
 cmp3:B6a:update_state:OwningMaterialModel,B6a,member,update_state,set_strain,class:OwningMaterialModel,code,[completeness] the type-erasure interface and its models forward Material::update_state (mat-core:143),yes
