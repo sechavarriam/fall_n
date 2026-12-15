@@ -8,10 +8,10 @@
 #include "src/xfem/XFEMDofManager.hh"
 #include "src/xfem/XFEMEnrichedApproximation.hh"
 #include "src/xfem/XFEMEnrichment.hh"
-#include "src/domain/Domain.hh"
+#include <fall_n/Domain.hh>
 #include "src/elements/ContinuumElement.hh"
 #include "src/elements/ElementPolicy.hh"
-#include "src/elements/element_geometry/LagrangeElement.hh"
+#include <fall_n/mesh/Lagrange.hh>
 #include "src/materials/LinealElasticMaterial.hh"
 #include "src/materials/Material.hh"
 #include "src/materials/MaterialPolicy.hh"

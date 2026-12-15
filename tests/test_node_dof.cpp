@@ -9,8 +9,8 @@
 
 #include "doctest.h"
 
-#include "src/model/DoFStorage.hh"
-#include "src/elements/Node.hh"
+#include <fall_n/mesh/DofStorage.hh>
+#include <fall_n/Node.hh>
 
 // ─── InlineDoFs ──────────────────────────────────────────────────────────────
 

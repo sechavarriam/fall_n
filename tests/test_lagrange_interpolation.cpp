@@ -8,7 +8,7 @@
 #include <array>
 #include <cstddef>
 
-#include "src/numerics/Interpolation/LagrangeInterpolation.hh"
+#include <fall_n/geom/LagrangeBasis.hh>
 
 namespace {
 

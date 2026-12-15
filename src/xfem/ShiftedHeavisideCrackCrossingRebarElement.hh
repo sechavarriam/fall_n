@@ -5,7 +5,7 @@
 #include "XFEMEnrichment.hh"
 
 #include "../continuum/KinematicPolicy.hh"
-#include "../elements/element_geometry/ElementGeometry.hh"
+#include <fall_n/mesh/Cell.hh>
 #include "../materials/InternalFieldSnapshot.hh"
 #include "../materials/Material.hh"
 #include "../materials/MaterialPolicy.hh"

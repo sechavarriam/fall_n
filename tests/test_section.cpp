@@ -7,7 +7,7 @@
 
 #include "doctest.h"
 
-#include "src/elements/section/SectionGeometry.hh"
+#include <fall_n/geom/SectionShape.hh>
 #include "src/elements/section/MaterialSection.hh"
 #include "src/utils/SectionProperties.hh"
 

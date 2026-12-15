@@ -14,7 +14,7 @@
 
 #include "doctest.h"
 
-#include "src/mesh/gmsh/GmshDomainBuilder.hh"
+#include <fall_n/mesh/msh/DomainBuilder.hh>
 
 namespace {
 

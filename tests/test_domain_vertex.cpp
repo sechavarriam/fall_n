@@ -6,7 +6,7 @@
 
 #include "doctest.h"
 
-#include "src/domain/Domain.hh"
+#include <fall_n/Domain.hh>
 
 TEST_CASE("domain stores vertices canonically") {
     fall_n::Domain<3> domain;

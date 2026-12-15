@@ -31,7 +31,7 @@
 #include <array>
 
 #include "../../materials/Material.hh"
-#include "../../geometry/IntegrationPoint.hh"
+#include <fall_n/geom/IntegrationPoint.hh>
 
 template <class MaterialPolicy, std::size_t PointDim = MaterialPolicy::dim>
 class MaterialSection {

@@ -45,7 +45,7 @@
 #include "src/materials/Material.hh"
 #include "src/materials/MaterialPolicy.hh"
 #include "src/model/Model.hh"
-#include "src/model/PrismaticDomainBuilder.hh"
+#include <fall_n/mesh/box.hh>
 #include "src/post-processing/VTK/VTKModelExporter.hh"
 #include "src/reconstruction/LocalCrackData.hh"
 #include "src/reconstruction/LocalModelVTKSnapshot.hh"

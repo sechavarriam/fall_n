@@ -5,7 +5,7 @@
 #include <memory>
 
 #include "../materials/Material.hh"
-#include "../geometry/IntegrationPoint.hh"
+#include <fall_n/geom/IntegrationPoint.hh>
 #include "../continuum/ConstitutiveKinematics.hh"
 
 template<class MaterialPolicy> 

@@ -47,9 +47,9 @@
 
 #include <fall_n/petsc/element_matrix.hh>
 #include <fall_n/petsc/check.hh>
-#include "element_geometry/ElementGeometry.hh"
+#include <fall_n/mesh/Cell.hh>
 #include "section/MaterialSection.hh"
-#include "section/SectionGeometry.hh"
+#include <fall_n/geom/SectionShape.hh>
 #include "assembly/AssemblyPolicy.hh"
 #include "BeamKinematicPolicy.hh"
 

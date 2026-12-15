@@ -38,7 +38,7 @@
 
 #include <Eigen/Dense>
 
-#include "element_geometry/ElementGeometry.hh"
+#include <fall_n/mesh/Cell.hh>
 
 namespace mitc {
 

@@ -17,7 +17,7 @@
 
 #include "src/continuum/Continuum.hh"
 
-#include "src/domain/Domain.hh"
+#include <fall_n/Domain.hh>
 
 #include "src/elements/BeamElement.hh"
 #include "src/elements/ContinuumElement.hh"
@@ -27,7 +27,7 @@
 #include "src/elements/StructuralElement.hh"
 #include "src/elements/TimoshenkoBeamN.hh"
 #include "src/elements/TrussElement.hh"
-#include "src/elements/element_geometry/LagrangeElement.hh"
+#include <fall_n/mesh/Lagrange.hh>
 
 #include "src/materials/LinealElasticMaterial.hh"
 #include "src/materials/Material.hh"
@@ -38,7 +38,7 @@
 #include "src/materials/update_strategy/IntegrationStrategy.hh"
 
 #include "src/model/Model.hh"
-#include "src/model/PrismaticDomainBuilder.hh"
+#include <fall_n/mesh/box.hh>
 #include "src/model/StructuralModelBuilder.hh"
 
 #include <fall_n/gauss/Legendre.hh>

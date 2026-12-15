@@ -8,9 +8,9 @@
 #include "doctest.h"
 
 #include "src/analysis/IncrementalControl.hh"
-#include "src/domain/Domain.hh"
+#include <fall_n/Domain.hh>
 #include "src/elements/ContinuumElement.hh"
-#include "src/elements/element_geometry/LagrangeElement.hh"
+#include <fall_n/mesh/Lagrange.hh>
 #include "src/materials/LinealElasticMaterial.hh"
 #include "src/materials/Material.hh"
 #include "src/materials/update_strategy/lineal/ElasticUpdate.hh"

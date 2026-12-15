@@ -1,6 +1,6 @@
 #include "src/validation/ReducedRCColumnTrussBaseline.hh"
 
-#include "src/domain/Domain.hh"
+#include <fall_n/Domain.hh>
 #include "src/elements/TrussElement.hh"
 #include "src/materials/FiberSectionFactory.hh"
 #include <fall_n/gauss/Legendre.hh>

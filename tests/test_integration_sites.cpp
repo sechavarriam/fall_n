@@ -4,8 +4,8 @@
 
 #include "doctest.h"
 
-#include "src/geometry/Point.hh"
-#include "src/geometry/IntegrationPoint.hh"
+#include <fall_n/geom/Point.hh>
+#include <fall_n/geom/IntegrationPoint.hh>
 #include "src/model/MaterialPoint.hh"
 #include "src/elements/section/MaterialSection.hh"
 #include "src/materials/LinealElasticMaterial.hh"

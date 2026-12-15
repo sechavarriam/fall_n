@@ -6,7 +6,7 @@
 
 #include "doctest.h"
 
-#include "../src/geometry/Point.hh"
+#include <fall_n/geom/Point.hh>
 
 namespace {
 

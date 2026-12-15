@@ -9,7 +9,7 @@
 #include <optional>
 #include <type_traits>
 
-#include "../domain/Domain.hh"
+#include <fall_n/Domain.hh>
 
 #include "../materials/Material.hh"
 #include "../materials/MaterialPolicy.hh"

@@ -9,7 +9,7 @@
 
 #include "../continuum/FormulationScopeAudit.hh"
 #include "../continuum/KinematicPolicy.hh"
-#include "../elements/element_geometry/ElementGeometry.hh"
+#include <fall_n/mesh/Cell.hh>
 #include "../materials/Material.hh"
 #include "../model/MaterialPoint.hh"
 #include "../reconstruction/LocalCrackData.hh"

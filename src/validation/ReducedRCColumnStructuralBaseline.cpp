@@ -2,10 +2,10 @@
 
 #include "src/analysis/IncrementalControl.hh"
 #include "src/analysis/NLAnalysis.hh"
-#include "src/domain/Domain.hh"
+#include <fall_n/Domain.hh>
 #include "src/elements/ElementPolicy.hh"
 #include "src/elements/TimoshenkoBeamN.hh"
-#include "src/elements/element_geometry/LagrangeElement.hh"
+#include <fall_n/mesh/Lagrange.hh>
 #include "src/model/Model.hh"
 #include "src/post-processing/StateQuery.hh"
 #include "src/post-processing/VTK/PVDWriter.hh"

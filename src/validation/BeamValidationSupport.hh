@@ -20,11 +20,11 @@
 // =============================================================================
 
 #include "../elements/BeamElement.hh"
-#include "../elements/Node.hh"
+#include <fall_n/Node.hh>
 #include "../elements/TimoshenkoBeamN.hh"
-#include "../elements/element_geometry/ElementGeometry.hh"
-#include "../elements/element_geometry/LagrangeElement.hh"
-#include "../geometry/Vertex.hh"
+#include <fall_n/mesh/Cell.hh>
+#include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/geom/Vertex.hh>
 #include "../materials/LinealElasticMaterial.hh"
 #include <fall_n/gauss/Family.hh>
 #include <fall_n/gauss/Legendre.hh>

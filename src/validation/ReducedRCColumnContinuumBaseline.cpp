@@ -15,7 +15,7 @@
 #include <fall_n/optim/KnowledgeSource.hh>
 #include <fall_n/optim/BoxSpace.hh>
 #include <fall_n/optim/cma_es.hh>
-#include "src/domain/Domain.hh"
+#include <fall_n/Domain.hh>
 #include "src/elements/ContinuumElement.hh"
 #include "src/elements/ElementPolicy.hh"
 #include "src/elements/TrussElement.hh"

@@ -24,7 +24,7 @@
 
 #include <petsc.h>
 
-#include "PrismaticDomainBuilder.hh"
+#include <fall_n/mesh/box.hh>
 
 // ═══════════════════════════════════════════════════════════════════════
 //  Reinforced Prismatic Domain — hex8 mesh + embedded rebar line elements

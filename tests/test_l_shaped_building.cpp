@@ -6,7 +6,7 @@
 
 #include "doctest.h"
 
-#include "../src/model/BuildingDomainBuilder.hh"
+#include <fall_n/mesh/building.hh>
 
 // ─────────────────────────────────────────────────────────────────────
 //  Rectangular building (no cutout), the baseline

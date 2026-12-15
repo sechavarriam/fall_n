@@ -9,7 +9,7 @@
 
 #include "src/model/NodeSelector.hh"
 #include "src/model/ModelState.hh"
-#include "src/model/PrismaticDomainBuilder.hh"
+#include <fall_n/mesh/box.hh>
 
 #include "doctest.h"
 

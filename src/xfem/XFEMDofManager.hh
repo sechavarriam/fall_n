@@ -8,7 +8,7 @@
 #include <petscis.h>
 #include <petscsection.h>
 
-#include "../domain/Domain.hh"
+#include <fall_n/Domain.hh>
 
 namespace fall_n::xfem {
 

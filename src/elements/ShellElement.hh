@@ -33,7 +33,7 @@
 
 #include <fall_n/petsc/element_matrix.hh>
 #include <fall_n/petsc/check.hh>
-#include "element_geometry/ElementGeometry.hh"
+#include <fall_n/mesh/Cell.hh>
 #include "section/MaterialSection.hh"
 #include "assembly/AssemblyPolicy.hh"
 #include "../materials/Material.hh"

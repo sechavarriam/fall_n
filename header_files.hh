@@ -46,17 +46,17 @@
 //================================================================================
 
 #include <fall_n/math/Embeddable.hh>
-#include "src/geometry/Cell.hh"
-#include "src/geometry/SerendipityCell.hh"
-#include "src/geometry/SimplexCell.hh"
-#include "src/geometry/Point.hh"
-#include "src/geometry/Vertex.hh"
+#include <fall_n/geom/LagrangeCell.hh>
+#include <fall_n/geom/SerendipityCell.hh>
+#include <fall_n/geom/SimplexCell.hh>
+#include <fall_n/geom/Point.hh>
+#include <fall_n/geom/Vertex.hh>
 
 //================================================================================
 // Elements Module
 //================================================================================
 
-#include "src/elements/Node.hh"
+#include <fall_n/Node.hh>
 
 #include "src/elements/FEM_Element.hh"
 #include "src/elements/ContinuumElement.hh"
@@ -69,17 +69,17 @@
 #include "src/elements/MITCShellElement.hh"
 #include "src/elements/ElementPolicy.hh"
 
-#include "src/elements/element_geometry/ElementGeometry.hh"
-#include "src/elements/element_geometry/LagrangeElement.hh"
-#include "src/elements/element_geometry/SerendipityElement.hh"
-#include "src/elements/element_geometry/SimplexElement.hh"
+#include <fall_n/mesh/Cell.hh>
+#include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/mesh/Serendipity.hh>
+#include <fall_n/mesh/Simplex.hh>
 
 
 // =================================================================================
 // Numerics Module
 // =================================================================================
 
-#include "src/numerics/Interpolation/LagrangeInterpolation.hh"
+#include <fall_n/geom/LagrangeBasis.hh>
 
 #include <fall_n/gauss/detail/PointTable.hh>
 #include <fall_n/gauss/detail/legendre.hh>
@@ -177,7 +177,7 @@
 
 #include "src/continuum/Continuum.hh"
 
-#include "src/model/DoFStorage.hh"
+#include <fall_n/mesh/DofStorage.hh>
 #include "src/model/NodeSelector.hh"
 #include "src/model/ModelCheckpoint.hh"
 #include "src/model/ModelState.hh"
@@ -187,11 +187,11 @@
 // --- Load application utilities ---
 
 // --- Building domain + structural model builders (Phase 3) ---
-#include "src/model/BuildingDomainBuilder.hh"
+#include <fall_n/mesh/building.hh>
 #include "src/model/StructuralModelBuilder.hh"
 
 // --- Prismatic hex mesh builder (Phase 3) ---
-#include "src/model/PrismaticDomainBuilder.hh"
+#include <fall_n/mesh/box.hh>
 
 // --- Ground motion record parser (seismic analysis) ---
 #include "src/model/GroundMotionRecord.hh"
@@ -238,10 +238,10 @@
 // =================================================================================
 // Mesh Module
 // =================================================================================
-#include "src/mesh/Mesh.hh"
+#include <fall_n/mesh/Plex.hh>
 
-#include "src/mesh/gmsh/ReadGmsh.hh"
-#include "src/mesh/gmsh/GmshDomainBuilder.hh"
+#include <fall_n/mesh/msh/detail/Reader.hh>
+#include <fall_n/mesh/msh/DomainBuilder.hh>
 
 // =================================================================================
 // Post-processing Module

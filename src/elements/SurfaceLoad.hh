@@ -36,7 +36,7 @@
 #include <Eigen/Dense>
 #include <petsc.h>
 
-#include "element_geometry/ElementGeometry.hh"
+#include <fall_n/mesh/Cell.hh>
 
 
 namespace surface_load {

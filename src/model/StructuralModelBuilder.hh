@@ -33,7 +33,7 @@
 #include <utility>
 #include <vector>
 
-#include "../domain/Domain.hh"
+#include <fall_n/Domain.hh>
 #include "../elements/BeamElement.hh"
 #include "../elements/ElementPolicy.hh"
 #include "../elements/ShellElement.hh"

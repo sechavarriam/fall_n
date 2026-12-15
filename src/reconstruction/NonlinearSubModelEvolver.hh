@@ -94,7 +94,7 @@
 #include "../analysis/ArcLengthSolver.hh"
 
 #include "../model/Model.hh"
-#include "../model/PrismaticDomainBuilder.hh"
+#include <fall_n/mesh/box.hh>
 #include "../continuum/KinematicPolicy.hh"
 #include "../elements/ContinuumElement.hh"
 #include "../elements/TrussElement.hh"
