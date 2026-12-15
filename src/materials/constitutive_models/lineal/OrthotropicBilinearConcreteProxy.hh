@@ -1,96 +1,105 @@
 #ifndef FALL_N_CONSTITUTIVE_ORTHOTROPIC_BILINEAR_CONCRETE_PROXY_HH
 #define FALL_N_CONSTITUTIVE_ORTHOTROPIC_BILINEAR_CONCRETE_PROXY_HH
 
+/// \file
+/// Path-independent bilinear bimodular law for a 3D concrete host. OrthotropicBilinearConcreteProxy
+/// adds to the law of OrthotropicBimodularConcreteProxy a knee in tension and a knee in compression
+/// on each normal axis, past which the slope drops to a fraction of the initial modulus. The
+/// response is a function of the current strain only. The law is defined in this library and has
+/// no bibliography source.
+
 #include "ElasticRelation.hh"
 
 #include <array>
 #include <algorithm>
 #include <cmath>
 
-// =============================================================================
-//  OrthotropicBilinearConcreteProxy
-// =============================================================================
-//
-//  Path-independent bilinear bimodular proxy for RC continuum pilots.
-//
-//  The intent is to complement OrthotropicBimodularConcreteProxy by adding a
-//  yield-like knee in tension and in compression on every normal axis, without
-//  introducing material history. The proxy stays cheap and reversible, so it
-//  can be used to audit the kinematic contract between host continuum and
-//  embedded steel before promoting a path-dependent crack-band law or a full
-//  Ko-Bathe host.
-//
-//  Per normal axis i in {0,1,2}, the uniaxial response is piecewise linear:
-//
-//      sigma_i(eps_i) =
-//          E_t_i * eps_i,                                  0 <= eps_i <= eps_yt_i
-//          sigma_yt_i + h_t_i * E_t_i * (eps_i - eps_yt_i),    eps_i  >  eps_yt_i
-//          E_c_i * eps_i,                                  -eps_yc_i <= eps_i < 0
-//         -sigma_yc_i + h_c_i * E_c_i * (eps_i + eps_yc_i),    eps_i  < -eps_yc_i
-//
-//  with eps_yt_i = sigma_yt_i / E_t_i  (tensile knee strain) and
-//       eps_yc_i = sigma_yc_i / E_c_i  (compressive knee strain).
-//
-//  The shear branch is linear elastic, tau_j = G_j * gamma_j.
-//
-//  There is no Poisson coupling. The tangent is diagonal in Voigt space and
-//  takes one of four values per normal axis depending on the sign and the
-//  magnitude of eps_i. The relation is path-independent and therefore lives in
-//  the lineal/ folder, even though the envelope is nonlinear: the response is
-//  a function of the current strain only, with no memory of previous states.
-//
-//  This proxy is not a replacement for the promoted Ko-Bathe host or for the
-//  crack-band damage proxy. It is a path-independent observer of the bilinear
-//  envelope and a sanity check between the elastic bimodular proxy and the
-//  path-dependent damage proxy.
-//
-// =============================================================================
-
+/// Bilinear bimodular concrete law, a function of the current strain with no internal variables.
+///
+/// On each normal axis i ∈ {xx, yy, zz}, with the knee strains ε_yt,i = σ_yt,i/E_t,i and
+/// ε_yc,i = σ_yc,i/E_c,i,
+///
+///   σᵢ = E_t,i εᵢ                               for 0 ≤ εᵢ ≤ ε_yt,i
+///   σᵢ = σ_yt,i + h_t,i E_t,i (εᵢ − ε_yt,i)     for εᵢ > ε_yt,i
+///   σᵢ = E_c,i εᵢ                               for −ε_yc,i ≤ εᵢ < 0
+///   σᵢ = −σ_yc,i + h_c,i E_c,i (εᵢ + ε_yc,i)    for εᵢ < −ε_yc,i
+///
+/// and each engineering shear strain γⱼ with j ∈ {yz, xz, xy} gives τⱼ = Gⱼ γⱼ. The knee stresses
+/// σ_yt,i and σ_yc,i are positive magnitudes and the slope ratios h_t,i and h_c,i lie in [0, 1], so
+/// both branches keep a non-negative slope past the knee and the law does not soften. D is
+/// diagonal, with one of four moduli on each normal axis and no Poisson coupling. Unloading
+/// retraces loading, so the law has no hysteresis. It serves the purpose of
+/// OrthotropicBimodularConcreteProxy with a strength limit added on each axis. Moduli and stresses
+/// are in MPa, as the member names state.
 class OrthotropicBilinearConcreteProxy {
 
 public:
+    /// Constitutive space, mat::Solid3D.
     using space_type = fall_n::mat::Solid3D;
+    /// Strain<6> in engineering Voigt order {xx, yy, zz, yz, xz, xy} [-].
     using strain_type = typename space_type::strain_type;
+    /// Stress<6> in the same order [F/L²].
     using stress_type = typename space_type::stress_type;
+    /// 6 × 6 tangent D [F/L²].
     using tangent_type = fall_n::mat::TangentMatrix<strain_type, stress_type>;
 
+    /// Alias of strain_type.
     using StrainT = strain_type;
+    /// Alias of stress_type.
     using StressT = stress_type;
+    /// Storage of the last committed strain at one site, CommittedConstitutiveState<strain_type>.
     using storage_type = CommittedConstitutiveState<strain_type>;
+    /// Alias of storage_type.
     using MaterialStateT = storage_type;
+    /// Value that storage_type keeps, the same type as strain_type.
     using StateVariableT = typename storage_type::StateVariableT;
 
+    /// Spatial dimension, 3.
     static constexpr std::size_t dim = strain_type::dim;
+    /// Number of Voigt components, 6.
     static constexpr std::size_t num_components = strain_type::num_components;
 
 private:
-    // Initial elastic moduli per normal axis (compression / tension, MPa).
+    /// Initial compression moduli E_c,i of the normal axes xx, yy, zz [F/L²].
     std::array<double, 3> compression_initial_moduli_mpa_{};
+    /// Initial tension moduli E_t,i of the normal axes xx, yy, zz [F/L²].
     std::array<double, 3> tension_initial_moduli_mpa_{};
 
-    // Yield-like stress thresholds per normal axis (positive magnitudes, MPa).
+    /// Compression knee stresses σ_yc,i, positive magnitudes [F/L²].
     std::array<double, 3> compression_yield_stress_mpa_{};
+    /// Tension knee stresses σ_yt,i, positive magnitudes [F/L²].
     std::array<double, 3> tension_yield_stress_mpa_{};
 
-    // Post-yield modulus ratios per normal axis (dimensionless, in [0, 1]).
-    // h_c_i: post-compressive-yield modulus scale relative to E_c_i.
-    // h_t_i: post-tensile-yield modulus scale relative to E_t_i.
+    /// Ratios h_c,i ∈ [0, 1] of the slope past the compression knee to E_c,i [-].
     std::array<double, 3> compression_hardening_ratio_{};
+    /// Ratios h_t,i ∈ [0, 1] of the slope past the tension knee to E_t,i [-].
     std::array<double, 3> tension_hardening_ratio_{};
 
-    // Shear moduli per shear component (MPa).
+    /// Shear moduli Gⱼ of the shear components yz, xz, xy [F/L²].
     std::array<double, 3> shear_moduli_mpa_{};
 
+    /// Clamps a slope ratio to [0, 1].
     [[nodiscard]] static double clamp_ratio(double value) noexcept
     {
         return std::clamp(value, 0.0, 1.0);
     }
 
+    /// Stress and tangent of one normal axis.
     struct AxisResponse {
-        double stress{0.0};
-        double tangent{0.0};
+        double stress{0.0};   ///< Normal stress σᵢ [F/L²].
+        double tangent{0.0};  ///< Tangent dσᵢ/dεᵢ [F/L²].
     };
 
+    /// Evaluates the bilinear envelope of one normal axis.
+    ///
+    /// At εᵢ = 0 the tension branch applies, and at a knee the slope before the knee. A zero
+    /// initial modulus sets the knee strain to zero, so that axis jumps to ±σ_y with a zero
+    /// tangent for any nonzero strain of that sign.
+    ///
+    /// \param axis              normal axis index 0, 1 or 2 (xx, yy, zz)
+    /// \param strain_component  normal strain εᵢ [-]
+    /// \return                  σᵢ and dσᵢ/dεᵢ [F/L²]
+    /// \pre   axis < 3 (not checked)
     [[nodiscard]] AxisResponse axis_response(
         std::size_t axis,
         double strain_component) const noexcept
@@ -120,9 +129,21 @@ private:
     }
 
 public:
+    /// Law with all parameters zero, so σ = 0 and D = 0.
     OrthotropicBilinearConcreteProxy() = default;
 
-    // Explicit axis-wise constructor.
+    /// Law with parameters given per axis.
+    ///
+    /// Moduli and knee stresses are stored as given; the slope ratios are clamped to [0, 1].
+    ///
+    /// \param compression_initial_moduli_mpa  E_c,i of the normal axes xx, yy, zz [F/L²]
+    /// \param tension_initial_moduli_mpa      E_t,i of the normal axes xx, yy, zz [F/L²]
+    /// \param compression_yield_stress_mpa    σ_yc,i, positive magnitudes [F/L²]
+    /// \param tension_yield_stress_mpa        σ_yt,i, positive magnitudes [F/L²]
+    /// \param compression_hardening_ratio     h_c,i [-]
+    /// \param tension_hardening_ratio         h_t,i [-]
+    /// \param shear_moduli_mpa                Gⱼ of the shear components yz, xz, xy [F/L²]
+    /// \pre   moduli and knee stresses positive (not checked)
     OrthotropicBilinearConcreteProxy(
         const std::array<double, 3>& compression_initial_moduli_mpa,
         const std::array<double, 3>& tension_initial_moduli_mpa,
@@ -145,16 +166,22 @@ public:
         }
     }
 
-    // Convenience isotropic-like constructor.
-    //
-    // Mirrors the OrthotropicBimodularConcreteProxy ergonomics. The
-    // compression branch follows the cylindrical strength fc_mpa, the tension
-    // branch follows tension_ratio * E_c with an independent tensile knee
-    // tensile_strength_mpa. Post-yield slopes are governed by
-    // compression_hardening and tension_softening (small positive number such
-    // as 1.0e-2 to model residual tensile carry-over without a numerical zero
-    // tangent). The shear modulus is computed from a Poisson-like scale on the
-    // initial compressive modulus.
+    /// Law with the same parameters on every axis, in the form of the bimodular constructor.
+    ///
+    /// Sets E_c,i = E_c and E_t,i = r E_c with r clamped to [0, 1], the knee stresses to
+    /// max(σ_y, 0), the slope ratios clamped to [0, 1], and Gⱼ = max(s E_c/(2(1 + ν)), 0) with ν
+    /// clamped to [−0.99, 0.49]. ν enters only through Gⱼ, since the law has no Poisson coupling.
+    ///
+    /// \param compression_modulus_mpa       compression modulus E_c [F/L²]
+    /// \param compression_yield_stress_mpa  compression knee stress σ_yc [F/L²]
+    /// \param compression_hardening         slope ratio h_c past the compression knee [-]
+    /// \param tension_modulus_ratio         ratio r = E_t/E_c [-]
+    /// \param tension_yield_stress_mpa      tension knee stress σ_yt [F/L²]
+    /// \param tension_softening             slope ratio h_t past the tension knee [-]; clamped to
+    ///                                      [0, 1], so the tensile slope stays non-negative, and a
+    ///                                      small value such as 1e-2 keeps a nonzero tangent
+    /// \param poisson_like_ratio            ratio ν that sets the shear modulus [-], 0.20 by default
+    /// \param shear_scale                   factor s on the isotropic shear modulus [-], 1 by default
     OrthotropicBilinearConcreteProxy(
         double compression_modulus_mpa,
         double compression_yield_stress_mpa,
@@ -187,41 +214,52 @@ public:
         shear_moduli_mpa_.fill(shear_modulus);
     }
 
+    /// Initial compression moduli E_c,i of the normal axes xx, yy, zz [F/L²].
     [[nodiscard]] const auto& compression_initial_moduli_mpa() const noexcept
     {
         return compression_initial_moduli_mpa_;
     }
 
+    /// Initial tension moduli E_t,i of the normal axes xx, yy, zz [F/L²].
     [[nodiscard]] const auto& tension_initial_moduli_mpa() const noexcept
     {
         return tension_initial_moduli_mpa_;
     }
 
+    /// Compression knee stresses σ_yc,i [F/L²].
     [[nodiscard]] const auto& compression_yield_stress_mpa() const noexcept
     {
         return compression_yield_stress_mpa_;
     }
 
+    /// Tension knee stresses σ_yt,i [F/L²].
     [[nodiscard]] const auto& tension_yield_stress_mpa() const noexcept
     {
         return tension_yield_stress_mpa_;
     }
 
+    /// Slope ratios h_c,i past the compression knee [-].
     [[nodiscard]] const auto& compression_hardening_ratio() const noexcept
     {
         return compression_hardening_ratio_;
     }
 
+    /// Slope ratios h_t,i past the tension knee [-].
     [[nodiscard]] const auto& tension_hardening_ratio() const noexcept
     {
         return tension_hardening_ratio_;
     }
 
+    /// Shear moduli Gⱼ of the shear components yz, xz, xy [F/L²].
     [[nodiscard]] const auto& shear_moduli_mpa() const noexcept
     {
         return shear_moduli_mpa_;
     }
 
+    /// Diagonal tangent D at the given strain: the envelope slopes on the normal axes, Gⱼ in shear.
+    ///
+    /// \param strain  strain ε in engineering Voigt order [-]
+    /// \return        6 × 6 diagonal tangent [F/L²]
     [[nodiscard]] tangent_type tangent(const strain_type& strain) const
     {
         tangent_type C = tangent_type::Zero();
@@ -234,6 +272,10 @@ public:
         return C;
     }
 
+    /// Stress σ: the bilinear envelope on the normal axes and τⱼ = Gⱼ γⱼ in shear.
+    ///
+    /// \param strain  strain ε in engineering Voigt order [-]
+    /// \return        stress σ [F/L²]
     [[nodiscard]] stress_type stress(const strain_type& strain) const
     {
         stress_type stress;
@@ -249,6 +291,7 @@ public:
     }
 };
 
+// Compile-time check that the law models mat::Law.
 static_assert(
     fall_n::mat::Law<OrthotropicBilinearConcreteProxy>,
     "OrthotropicBilinearConcreteProxy must satisfy ConstitutiveRelation");
