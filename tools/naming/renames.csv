@@ -2542,7 +2542,7 @@ mat-laws:352,B6aw,concept,FiniteStrainDamageRelationLike,fall_n::mat::detail::Fi
 mat-laws:352,B6b,concept,FiniteStrainDamageRelationLike,fall_n::mat::detail::DamageLaw,fall_n::mat::detail,code,Like suffix; constrains DamageProblem only,yes
 mat-laws:353,B6aw,type,RateIndependentDamageLocalProblem,fall_n::mat::RateIndependentDamageLocalProblem,continuum::damage,code,local update of kappa and d,yes
 mat-laws:353,B6b,type,RateIndependentDamageLocalProblem,fall_n::mat::DamageProblem,fall_n::mat,code,local update of kappa and d,yes
-mat-laws:357,B6aw,enum,CrackShearTransferLawKind,fall_n::mat::ShearRetention::CrackShearTransferLawKind,fall_n::fracture,code,seed name,yes
+mat-laws:357,B6aw,enum,CrackShearTransferLawKind,fall_n::mat::CrackShearTransferLawKind,fall_n::fracture,code,seed name; the wrap keeps it at namespace scope (nesting into ShearRetention is an interface step),yes
 mat-laws:357,B6b,enum,CrackShearTransferLawKind,fall_n::mat::ShearRetention::Kind,fall_n::mat::ShearRetention,code,seed name,yes
 mat-laws:358,B6b,enumerator,constant_residual,constant,enum:CrackShearTransferLawKind,code,≤16 chars; to_string labels stay frozen,yes
 mat-laws:358,B6b,enumerator,opening_exponential,exponential,enum:CrackShearTransferLawKind,code,≤16 chars; to_string labels stay frozen,yes
@@ -2553,7 +2553,7 @@ mat-laws:360,B6b,type,CrackShearTransferLawParameters,fall_n::mat::ShearRetentio
 mat-laws:361,B6b,member,closure_reference_strain_multiplier,closure_scale,class:CrackShearTransferLawParameters,code,N11: ≤20 chars,yes
 mat-laws:361,B6b,member,strut_shield_reference_strain,shield_strain,class:CrackShearTransferLawParameters,code,N11: ≤20 chars,yes
 mat-laws:361,B6b,member,strut_shield_max_ratio,shield_ratio,class:CrackShearTransferLawParameters,code,N11: ≤20 chars,yes
-mat-laws:362,B6aw,type,CrackShearTransferInput,fall_n::mat::ShearRetention::CrackShearTransferInput,fall_n::fracture,code,"opening, normal strain, damage, onset, strut",yes
+mat-laws:362,B6aw,type,CrackShearTransferInput,fall_n::mat::CrackShearTransferInput,fall_n::fracture,code,"opening, normal strain, damage, onset, strut; the wrap keeps it at namespace scope (nesting into ShearRetention is an interface step)",yes
 mat-laws:362,B6b,type,CrackShearTransferInput,fall_n::mat::ShearRetention::Input,fall_n::mat::ShearRetention,code,"opening, normal strain, damage, onset, strut",yes
 mat-laws:363,B6b,member,crack_onset_strain,cracking_strain,class:CrackShearTransferInput,code,[R94] N11; strut_strain is the current minimum principal strain,yes
 mat-laws:363,B6b,member,strut_compression_strain,strut_strain,class:CrackShearTransferInput,code,N11; strut_strain is the current minimum principal strain,yes
