@@ -60,7 +60,9 @@ import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from check import CPP_KEYWORDS  # noqa: E402
+from check import CPP_KEYWORDS, NAMESPACES, SUBNAMESPACES  # noqa: E402
+# namespaces a member name can coincide with: `mesh::Cell` names the namespace
+QUALIFIER_NAMESPACES = frozenset(NAMESPACES) | frozenset(SUBNAMESPACES)
 
 NAMESPACE_KINDS = {"type", "concept", "alias", "enum", "function", "constant", "macro",
                    "namespace"}
@@ -1298,6 +1300,12 @@ def rename_text(text: str, rel: str, rows: list[Row], forced=None, owners=None,
         if ns_rows and not mem_rows and not site.qualifiers and not site.member_access \
                 and any(a <= t.line <= b for a, b in locals_.get(t.text, ())):
             continue                               # a local variable hides a namespace entity
+        if mem_rows and not ns_rows and t.text in QUALIFIER_NAMESPACES:
+            nxt = next((x for x in toks[site.index + 1:]
+                        if x.kind not in ("ws", "lc", "bc")), None)
+            if nxt is not None and nxt.text == "::":
+                continue                           # `mesh::Cell` names the namespace mesh,
+                                                   # not a member called mesh
         if mem_rows:
             covered = {r.scope.split(":", 1)[1].split("::")[-1] for r in mem_rows}
             row = resolve_member(

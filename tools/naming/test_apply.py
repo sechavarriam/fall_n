@@ -691,6 +691,45 @@ def check_member_same():
 
 
 
+QUALIFIER = {
+    "src/dom.hh": """#pragma once
+namespace fall_n::mesh { template <int d> struct Cell {}; struct Plex {}; }
+namespace fall_n {
+class Domain {
+    mesh::Plex mesh_store;
+public:
+    mesh::Plex& mesh() { return mesh_store; }
+    mesh::Cell<3> first() const { return mesh::Cell<3>{}; }
+};
+inline mesh::Plex& plex_of(Domain& d) { return d.mesh(); }
+}
+""",
+    "tools/naming/renames.csv": """id,batch,kind,old,new,scope,docs,note,approved
+1,Q,member,mesh,plex,class:Domain,code,,yes
+""",
+}
+
+
+def check_qualifier():
+    """A member row does not rename a namespace qualifier with the same name (`mesh::Cell`)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp)
+        for rel, text in QUALIFIER.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text, encoding="utf-8", newline="\n")
+        p = run(root, "Q")
+        text = (root / "src/dom.hh").read_text(encoding="utf-8")
+        want = ["mesh::Plex& plex() { return mesh_store; }",
+                "mesh::Cell<3> first() const { return mesh::Cell<3>{}; }",
+                "inline mesh::Plex& plex_of(Domain& d) { return d.plex(); }"]
+        missing = [w for w in want if w not in text]
+        if p.returncode != 0 or missing:
+            print(f"batch Q: missing {missing}\n{p.stdout}{text}")
+            return 1
+    return 0
+
+
+
 def run(root, batch, write=True):
     cmd = [sys.executable, str(HERE / "apply.py"), "--root", str(root), "--batch", batch]
     if write:
@@ -734,6 +773,7 @@ def main():
     failures += check_locals()
     failures += check_shadow()
     failures += check_member_same()
+    failures += check_qualifier()
     print("ok" if not failures else f"{failures} failures")
     return 1 if failures else 0
 
