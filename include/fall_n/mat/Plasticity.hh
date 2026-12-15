@@ -6,7 +6,8 @@
 /// three-dimensional space (6 Voigt components) and uniaxial stress (1 component). Implements
 /// the elastic predictor, the plastic corrector and the consistent tangent of J₂ flow theory
 /// with isotropic hardening [SimoHughes1998_ComputationalInelasticity,
-/// SimoTaylor1985_ConsistentTangent].
+/// SimoTaylor1985_ConsistentTangent]. J2Plasticity and J2InternalVariables name the von Mises
+/// composition with linear isotropic hardening and associated flow, and its state.
 
 #include <cmath>
 #include <cstddef>
@@ -779,11 +780,8 @@ static_assert(
 
 }  // namespace fall_n::mat
 
-/// \file
-/// Short names of the J₂ composition of mat::Plasticity: J2Plasticity (von Mises,
-/// linear isotropic hardening, associative flow, radial return) and J2InternalVariables, its
-/// state. Both aliases are declared in fall_n::mat. Implements J₂ flow theory with
-/// linear isotropic hardening [SimoHughes1998_ComputationalInelasticity].
+// J₂ composition: short names of mat::Plasticity with von Mises yield, linear isotropic
+// hardening, associated flow and radial return, and of its state.
 
 namespace fall_n::mat {
 
