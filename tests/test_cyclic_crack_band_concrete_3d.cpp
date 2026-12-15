@@ -1,7 +1,7 @@
 // Unit tests for the 3D cyclic crack-band concrete model.
 
-#include "../src/materials/ConstitutiveRelation.hh"
-#include "../src/materials/constitutive_models/non_lineal/CyclicCrackBandConcrete3D.hh"
+#include <fall_n/mat/Law.hh>
+#include <fall_n/mat/CyclicCrackBand3D.hh>
 
 #include <Eigen/Dense>
 

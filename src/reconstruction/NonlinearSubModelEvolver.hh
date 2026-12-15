@@ -76,16 +76,16 @@
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/check.hh>
 
-#include "../materials/MaterialPolicy.hh"
-#include "../materials/Material.hh"
-#include "../materials/InternalFieldSnapshot.hh"
+#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/mat/FieldSnapshot.hh>
 #include "../materials/SubmodelMaterialFactory.hh"
 #include "../materials/SubmodelMaterialFactoryDefaults.hh"
 
 #include "BoundaryReactionHomogenizer.hh"
 #include "HomogenizedSection.hh"
 #include "LocalBoundaryConditionApplicator.hh"
-#include "LocalCrackData.hh"
+#include <fall_n/mat/CrackRecord.hh>
 #include "LocalCrackDiagnostics.hh"
 #include "LocalModelAdapter.hh"
 #include "LocalModelVTKSnapshot.hh"

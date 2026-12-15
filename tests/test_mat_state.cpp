@@ -27,12 +27,12 @@
 #include "header_files.hh"
 #include "src/elements/TrussElement.hh"
 #include "src/materials/constitutive_models/non_lineal/ComponentwiseKentParkConcrete3D.hh"
-#include "src/materials/constitutive_models/non_lineal/CyclicCrackBandConcrete3D.hh"
-#include "src/materials/constitutive_models/non_lineal/FixedCrackBandConcrete3D.hh"
-#include "src/materials/constitutive_models/non_lineal/KoBatheConcrete.hh"
-#include "src/materials/constitutive_models/non_lineal/KoBatheConcrete3D.hh"
+#include <fall_n/mat/CyclicCrackBand3D.hh>
+#include <fall_n/mat/FixedCrackBand3D.hh>
+#include <fall_n/mat/KoBathePlaneStress.hh>
+#include <fall_n/mat/KoBathe3D.hh>
 #include "src/materials/constitutive_models/non_lineal/TensileCrackBandDamageConcreteProxy3D.hh"
-#include "src/continuum/FiniteStrainDamageRelation.hh"
+#include <fall_n/mat/FiniteStrainDamage.hh>
 
 #include "check.hh"
 #include "doctest.h"

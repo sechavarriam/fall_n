@@ -35,7 +35,7 @@
 
 #include <Eigen/Dense>
 
-#include "src/reconstruction/LocalCrackData.hh"
+#include <fall_n/mat/CrackRecord.hh>
 #include "src/reconstruction/LocalVTKOutputProfile.hh"
 #include "src/validation/ReducedRCManagedLocalModelReplay.hh"
 #include "src/validation/ReducedRCManagedXfemLocalModelAdapter.hh"

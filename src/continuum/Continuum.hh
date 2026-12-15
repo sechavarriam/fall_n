@@ -30,8 +30,8 @@
 #include "FormulationScopeAudit.hh"
 #include <fall_n/kin.hh>
 #include <fall_n/kin/Measures.hh>
-#include "HyperelasticModel.hh"
-#include "FiniteStrainDamageLocalProblem.hh"
-#include "FiniteStrainDamageRelation.hh"
+#include <fall_n/mat/StoredEnergy.hh>
+#include <fall_n/mat/DamageProblem.hh>
+#include <fall_n/mat/FiniteStrainDamage.hh>
 
 #endif // FALL_N_CONTINUUM_HH

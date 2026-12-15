@@ -14,7 +14,7 @@
 #include "../elements/TimoshenkoBeamN.hh"
 #include "../elements/ShellElement.hh"
 #include "../elements/MITCShellElement.hh"
-#include "../materials/SectionConstitutiveSnapshot.hh"
+#include <fall_n/mat/SectionSnapshot.hh>
 
 namespace fall_n::reconstruction {
 

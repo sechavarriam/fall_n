@@ -1,6 +1,6 @@
 // Tests for the orthotropic bilinear concrete proxy: knees, post-yield slopes, shear and path independence.
 
-#include "../src/materials/ConstitutiveRelation.hh"
+#include <fall_n/mat/Law.hh>
 #include "../src/materials/constitutive_models/lineal/OrthotropicBilinearConcreteProxy.hh"
 #include "../src/materials/constitutive_models/lineal/OrthotropicBimodularConcreteProxy.hh"
 

@@ -29,12 +29,12 @@
 #include "src/elements/TrussElement.hh"
 #include <fall_n/mesh/Lagrange.hh>
 
-#include "src/materials/LinealElasticMaterial.hh"
-#include "src/materials/Material.hh"
-#include "src/materials/MaterialPolicy.hh"
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/mat/ConstitutiveSpace.hh>
 #include "src/materials/RCSectionBuilder.hh"
-#include "src/materials/constitutive_models/non_lineal/KoBatheConcrete3D.hh"
-#include "src/materials/constitutive_models/non_lineal/MenegottoPintoSteel.hh"
+#include <fall_n/mat/KoBathe3D.hh>
+#include <fall_n/mat/MenegottoPinto.hh>
 #include "src/materials/update_strategy/IntegrationStrategy.hh"
 
 #include "src/model/Model.hh"

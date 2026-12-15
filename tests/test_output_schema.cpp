@@ -36,10 +36,10 @@
 #include "src/analysis/NonlinearSolvePolicy.hh"
 #include "src/analysis/Observers.hh"
 #include <fall_n/kin/StrainMeasure.hh>
-#include "src/fracture/CrackShearTransferLaw.hh"
-#include "src/materials/MaterialBranch.hh"
+#include <fall_n/mat/ShearRetention.hh>
+#include <fall_n/mat/Branch.hh>
 #include "src/materials/RCSectionLayout.hh"
-#include "src/materials/SectionConstitutiveSnapshot.hh"
+#include <fall_n/mat/SectionSnapshot.hh>
 #include "src/model/ReinforcedDomainBuilder.hh"
 #include <fall_n/gauss/Family.hh>
 #include "src/post-processing/VTK/VTKConstitutiveCurveWriter.hh"

@@ -2,7 +2,7 @@
 #define FALL_N_XFEM_COHESIVE_CRACK_LAW_HH
 
 #include "CrackKinematics.hh"
-#include "../fracture/CrackShearTransferLaw.hh"
+#include <fall_n/mat/ShearRetention.hh>
 
 #include <Eigen/Dense>
 

@@ -1,6 +1,6 @@
 // Tests that the componentwise 3D Kent-Park concrete reproduces the uniaxial law axis by axis.
 
-#include "../src/materials/ConstitutiveRelation.hh"
+#include <fall_n/mat/Law.hh>
 #include "../src/materials/constitutive_models/non_lineal/ComponentwiseKentParkConcrete3D.hh"
 
 #include <Eigen/Dense>

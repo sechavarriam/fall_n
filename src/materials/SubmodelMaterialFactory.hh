@@ -17,8 +17,8 @@
 
 #include <memory>
 
-#include "Material.hh"
-#include "MaterialPolicy.hh"
+#include <fall_n/Material.hh>
+#include <fall_n/mat/ConstitutiveSpace.hh>
 
 namespace fall_n {
 

@@ -44,7 +44,7 @@
 #include "section/MaterialSection.hh"
 #include "assembly/AssemblyPolicy.hh"
 #include <fall_n/kin.hh>
-#include "../materials/Material.hh"
+#include <fall_n/Material.hh>
 
 template <
     std::size_t       NNodes,

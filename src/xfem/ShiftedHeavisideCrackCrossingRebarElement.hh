@@ -6,9 +6,9 @@
 
 #include <fall_n/kin.hh>
 #include <fall_n/mesh/Cell.hh>
-#include "../materials/InternalFieldSnapshot.hh"
-#include "../materials/Material.hh"
-#include "../materials/MaterialPolicy.hh"
+#include <fall_n/mat/FieldSnapshot.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/mat/ConstitutiveSpace.hh>
 
 #include <Eigen/Dense>
 #include <petsc.h>

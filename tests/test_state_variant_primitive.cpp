@@ -8,7 +8,7 @@
 
 #include "doctest.h"
 
-#include "src/materials/MaterialStateSerialization.hh"
+#include <fall_n/mat/serialize.hh>
 #include "src/reconstruction/LocalModelKind.hh"
 
 namespace {

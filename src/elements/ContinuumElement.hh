@@ -20,8 +20,8 @@
 #include <fall_n/mesh/Cell.hh>
 
 #include "../model/MaterialPoint.hh"
-#include "../materials/Material.hh"
-#include "../materials/DeformationLaw.hh"
+#include <fall_n/Material.hh>
+#include <fall_n/mat/DeformationLaw.hh>
 #include <fall_n/kin.hh>
 
 template <typename MaterialPolicy, std::size_t ndof,

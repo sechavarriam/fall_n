@@ -8,13 +8,13 @@
 /// fiber section with KentPark share the concrete backbone, so a difference between them comes
 /// from kinematics, discretization, boundary conditions or the transfer to embedded steel.
 
-#include "../../ConstitutiveRelation.hh"
+#include <fall_n/mat/Law.hh>
 #include "../../ConstitutiveState.hh"
-#include "../../MaterialPolicy.hh"
-#include "../../MaterialBranch.hh"
-#include "../../InternalFieldSnapshot.hh"
-#include "../../DeformationLaw.hh"
-#include "KentParkConcrete.hh"
+#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/Branch.hh>
+#include <fall_n/mat/FieldSnapshot.hh>
+#include <fall_n/mat/DeformationLaw.hh>
+#include <fall_n/mat/KentPark.hh>
 
 #include <algorithm>
 #include <array>

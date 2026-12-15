@@ -40,7 +40,7 @@
 
 #include <Eigen/Dense>
 
-#include "../materials/MaterialStateSerialization.hh"
+#include <fall_n/mat/serialize.hh>
 #include "MultiscaleTypes.hh"
 #include <fall_n/util/Label.hh>
 

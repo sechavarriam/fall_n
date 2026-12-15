@@ -12,9 +12,9 @@
 
 #include "header_files.hh"
 
-#include "src/materials/constitutive_models/non_lineal/MenegottoPintoSteel.hh"
-#include "src/materials/constitutive_models/non_lineal/KentParkConcrete.hh"
-#include "src/materials/constitutive_models/non_lineal/FiberSection.hh"
+#include <fall_n/mat/MenegottoPinto.hh>
+#include <fall_n/mat/KentPark.hh>
+#include <fall_n/mat/FiberSection.hh>
 
 
 namespace {

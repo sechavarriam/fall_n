@@ -4,7 +4,7 @@
 
 #include "doctest.h"
 
-#include "src/fracture/CrackShearTransferLaw.hh"
+#include <fall_n/mat/ShearRetention.hh>
 
 using namespace fall_n::mat;
 

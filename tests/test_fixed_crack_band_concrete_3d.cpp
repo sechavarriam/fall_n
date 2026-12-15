@@ -1,8 +1,8 @@
 // Tests for FixedCrackBandConcrete3D: compression envelope, crack onset, fixed crack
 // normals, shear degradation, crack closure and rotation back to global axes.
 
-#include "../src/materials/ConstitutiveRelation.hh"
-#include "../src/materials/constitutive_models/non_lineal/FixedCrackBandConcrete3D.hh"
+#include <fall_n/mat/Law.hh>
+#include <fall_n/mat/FixedCrackBand3D.hh>
 
 #include <Eigen/Dense>
 

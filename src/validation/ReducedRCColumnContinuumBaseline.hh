@@ -3,7 +3,7 @@
 
 #include <fall_n/mesh/box.hh>
 #include "src/analysis/LocalModelTaxonomy.hh"
-#include "src/fracture/CrackShearTransferLaw.hh"
+#include <fall_n/mat/ShearRetention.hh>
 #include "src/validation/ReducedRCColumnReferenceSpec.hh"
 #include "src/validation/ReducedRCColumnSolveControl.hh"
 #include "src/validation/TableCyclicValidationAPI.hh"

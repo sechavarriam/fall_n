@@ -40,7 +40,7 @@
 
 #include "FiniteElementConcept.hh"
 #include "StructuralMassPolicy.hh"
-#include "../materials/SectionConstitutiveSnapshot.hh"
+#include <fall_n/mat/SectionSnapshot.hh>
 
 
 class StructuralElement {

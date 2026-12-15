@@ -22,7 +22,7 @@
 #include "../post-processing/VTK/VTKLabelArrays.hh"
 #include "../post-processing/VTK/VTKModelExporter.hh"
 #include "../xfem/XFEMEnrichment.hh"
-#include "LocalCrackData.hh"
+#include <fall_n/mat/CrackRecord.hh>
 #include "LocalVTKOutputProfile.hh"
 
 namespace fall_n {

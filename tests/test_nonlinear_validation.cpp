@@ -39,7 +39,7 @@
 // ── Project headers ──────────────────────────────────────────────────────────
 
 #include "header_files.hh"                        // Domain, Model, etc.
-#include "src/continuum/HyperelasticRelation.hh"  // SVKRelation, NeoHookeanRelation
+#include <fall_n/mat/Hyperelastic.hh>  // SVKRelation, NeoHookeanRelation
 
 // =============================================================================
 //  Constants

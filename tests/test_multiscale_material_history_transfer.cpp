@@ -6,7 +6,7 @@
 #include "doctest.h"
 
 #include "src/analysis/MultiscaleMaterialHistoryTransfer.hh"
-#include "src/materials/constitutive_models/non_lineal/MenegottoPintoSteel.hh"
+#include <fall_n/mat/MenegottoPinto.hh>
 
 using namespace fall_n;
 

@@ -12,7 +12,7 @@
 #include "src/utils/SectionProperties.hh"
 
 // For the MaterialSection tests we need a concrete material
-#include "src/materials/LinealElasticMaterial.hh"
+#include <fall_n/mat/Instance.hh>
 #include "src/materials/update_strategy/IntegrationStrategy.hh"
 
 // Passes when |a - b| <= tol, the rule the original assertions used.

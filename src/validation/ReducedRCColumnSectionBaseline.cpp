@@ -1,6 +1,6 @@
 #include "src/validation/ReducedRCColumnSectionBaseline.hh"
 
-#include "src/materials/beam/BeamGeneralizedStrain.hh"
+#include <fall_n/mat/BeamStrain.hh>
 #include <fall_n/util/Timer.hh>
 
 #include <cmath>

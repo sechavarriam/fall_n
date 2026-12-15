@@ -29,27 +29,26 @@
 
 #include "doctest.h"
 
-#include "src/materials/LinealElasticMaterial.hh"
-#include "src/materials/Material.hh"
-#include "src/materials/constitutive_models/lineal/ElasticRelation.hh"
-#include "src/materials/constitutive_models/lineal/IsotropicRelation.hh"
-#include "src/materials/constitutive_models/lineal/MindlinShellSection.hh"
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/mat/detail/LinearElastic.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
+#include <fall_n/mat/ElasticShellSection.hh>
 #include "src/materials/constitutive_models/lineal/OrthotropicBilinearConcreteProxy.hh"
 #include "src/materials/constitutive_models/lineal/OrthotropicBimodularConcreteProxy.hh"
-#include "src/materials/constitutive_models/lineal/TimoshenkoBeamSection.hh"
+#include <fall_n/mat/ElasticSection3D.hh>
 #include "src/materials/constitutive_models/non_lineal/ComponentwiseKentParkConcrete3D.hh"
-#include "src/materials/constitutive_models/non_lineal/CyclicCrackBandConcrete3D.hh"
-#include "src/materials/constitutive_models/non_lineal/FiberSection.hh"
-#include "src/materials/constitutive_models/non_lineal/FixedCrackBandConcrete3D.hh"
-#include "src/materials/constitutive_models/non_lineal/InelasticRelation.hh"
-#include "src/materials/constitutive_models/non_lineal/KentParkConcrete.hh"
-#include "src/materials/constitutive_models/non_lineal/KoBatheConcrete.hh"
-#include "src/materials/constitutive_models/non_lineal/KoBatheConcrete3D.hh"
-#include "src/materials/constitutive_models/non_lineal/MenegottoPintoSteel.hh"
-#include "src/materials/constitutive_models/non_lineal/PlasticityRelation.hh"
+#include <fall_n/mat/CyclicCrackBand3D.hh>
+#include <fall_n/mat/FiberSection.hh>
+#include <fall_n/mat/FixedCrackBand3D.hh>
+#include <fall_n/mat/Plasticity.hh>
+#include <fall_n/mat/KentPark.hh>
+#include <fall_n/mat/KoBathePlaneStress.hh>
+#include <fall_n/mat/KoBathe3D.hh>
+#include <fall_n/mat/MenegottoPinto.hh>
 #include "src/materials/constitutive_models/non_lineal/TensileCrackBandDamageConcreteProxy3D.hh"
-#include "src/continuum/FiniteStrainDamageRelation.hh"
-#include "src/continuum/HyperelasticRelation.hh"
+#include <fall_n/mat/FiniteStrainDamage.hh>
+#include <fall_n/mat/Hyperelastic.hh>
 
 namespace {
 

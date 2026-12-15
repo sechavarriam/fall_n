@@ -12,7 +12,7 @@
 #include <type_traits>
 #include <utility>
 
-#include "MaterialStatePolicy.hh"
+#include <fall_n/mat/StateStorage.hh>
 
 
 /// Stores a value of type StateVariableT through StateStoragePolicy and forwards its members.

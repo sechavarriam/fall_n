@@ -22,7 +22,7 @@
 #include <vtkXMLPolyDataWriter.h>
 #include <vtkXMLTableWriter.h>
 
-#include "../../materials/ConstitutiveProtocol.hh"
+#include <fall_n/mat/sample_curve.hh>
 #include "VTKLabelArrays.hh"
 
 namespace fall_n::vtk {

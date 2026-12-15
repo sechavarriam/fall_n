@@ -7,7 +7,7 @@
 /// normal strain, and each shear component its own shear modulus, with no Poisson coupling. The
 /// law is defined in this library and has no bibliography source.
 
-#include "ElasticRelation.hh"
+#include <fall_n/mat/detail/LinearElastic.hh>
 
 #include <array>
 #include <algorithm>

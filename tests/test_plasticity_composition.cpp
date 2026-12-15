@@ -9,28 +9,27 @@
 #include "doctest.h"
 
 // Building blocks (directly)
-#include "../src/materials/constitutive_models/non_lineal/plasticity/PlasticityConcepts.hh"
-#include "../src/materials/constitutive_models/non_lineal/plasticity/VonMises.hh"
-#include "../src/materials/constitutive_models/non_lineal/plasticity/IsotropicHardening.hh"
-#include "../src/materials/constitutive_models/non_lineal/plasticity/AssociatedFlow.hh"
+#include <fall_n/mat/YieldCriterion.hh>
+#include <fall_n/mat/VonMises.hh>
+#include <fall_n/mat/LinearIsotropicHardening.hh>
+#include <fall_n/mat/AssociatedFlow.hh>
 
 // Composed relation
-#include "../src/materials/constitutive_models/non_lineal/PlasticityRelation.hh"
+#include <fall_n/mat/Plasticity.hh>
 
 // J2 aliases (J2PlasticityRelation, J2InternalVariables)
-#include "../src/materials/constitutive_models/non_lineal/InelasticRelation.hh"
 
 // MaterialInstance + named aliases
-#include "../src/materials/LinealElasticMaterial.hh"
+#include <fall_n/mat/Instance.hh>
 
 // Type-erasure + strategies
-#include "../src/materials/Material.hh"
+#include <fall_n/Material.hh>
 #include "../src/materials/update_strategy/IntegrationStrategy.hh"
-#include "../src/materials/local_problem/LocalLinearSolver.hh"
-#include "../src/materials/local_problem/LocalStepControl.hh"
-#include "../src/materials/local_problem/LocalNonlinearProblem.hh"
-#include "../src/materials/local_problem/NewtonLocalSolver.hh"
-#include "../src/materials/constitutive_models/non_lineal/plasticity/ScalarConsistencyProblem.hh"
+#include <fall_n/mat/LinearSolver.hh>
+#include <fall_n/mat/StepControl.hh>
+#include <fall_n/mat/PointProblem.hh>
+#include <fall_n/mat/Newton.hh>
+#include <fall_n/mat/ConsistencyProblem.hh>
 #include <fall_n/util/DomainError.hh>
 
 

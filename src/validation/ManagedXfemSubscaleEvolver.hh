@@ -30,7 +30,7 @@
 #include "src/post-processing/VTK/PVDWriter.hh"
 #include "src/reconstruction/FieldTransfer.hh"
 #include "src/reconstruction/LocalModelAdapter.hh"
-#include "src/reconstruction/LocalCrackData.hh"
+#include <fall_n/mat/CrackRecord.hh>
 #include "src/reconstruction/SubModelSolver.hh"
 #include "src/validation/ReducedRCManagedXfemLocalModelAdapter.hh"
 

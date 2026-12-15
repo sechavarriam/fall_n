@@ -8,7 +8,7 @@
 /// response is a function of the current strain only. The law is defined in this library and has
 /// no bibliography source.
 
-#include "ElasticRelation.hh"
+#include <fall_n/mat/detail/LinearElastic.hh>
 
 #include <array>
 #include <algorithm>

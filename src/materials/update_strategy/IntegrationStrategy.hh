@@ -7,7 +7,7 @@
 // `materials/ConstitutiveIntegrator.hh`.  The old name is kept because the
 // existing codebase still includes `update_strategy/IntegrationStrategy.hh`.
 
-#include "../ConstitutiveIntegrator.hh"
+#include <fall_n/mat/StressUpdate.hh>
 
 template <typename Strategy, typename MaterialType>
 concept IntegrationStrategyConcept =

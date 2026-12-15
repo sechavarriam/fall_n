@@ -17,10 +17,10 @@
 #include "FiniteElementConcept.hh"
 #include <fall_n/mesh/Cell.hh>
 
-#include "../materials/InternalFieldSnapshot.hh"
-#include "../materials/Material.hh"
-#include "../materials/MaterialPolicy.hh"
-#include "../materials/Strain.hh"
+#include <fall_n/mat/FieldSnapshot.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/Strain.hh>
 
 template <std::size_t Dim = 3, std::size_t NNodes = 2>
 class TrussElement {

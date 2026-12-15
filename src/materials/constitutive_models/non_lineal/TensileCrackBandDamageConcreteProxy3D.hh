@@ -7,12 +7,12 @@
 /// of Mazars, and exponential softening regularized by a crack-band width
 /// [BazantOh1983_CrackBandConcrete]. Compression stays linear elastic.
 
-#include "../../ConstitutiveRelation.hh"
+#include <fall_n/mat/Law.hh>
 #include "../../ConstitutiveState.hh"
-#include "../../MaterialPolicy.hh"
-#include "../../MaterialBranch.hh"
-#include "../../InternalFieldSnapshot.hh"
-#include "../../DeformationLaw.hh"
+#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/Branch.hh>
+#include <fall_n/mat/FieldSnapshot.hh>
+#include <fall_n/mat/DeformationLaw.hh>
 
 #include <algorithm>
 #include <array>

@@ -10,9 +10,9 @@
 #include "../continuum/FormulationScopeAudit.hh"
 #include <fall_n/kin.hh>
 #include <fall_n/mesh/Cell.hh>
-#include "../materials/Material.hh"
+#include <fall_n/Material.hh>
 #include "../model/MaterialPoint.hh"
-#include "../reconstruction/LocalCrackData.hh"
+#include <fall_n/mat/CrackRecord.hh>
 
 #include <Eigen/Dense>
 #include <petsc.h>

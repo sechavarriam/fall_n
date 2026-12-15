@@ -11,8 +11,8 @@
 
 #include <fall_n/Domain.hh>
 
-#include "../materials/Material.hh"
-#include "../materials/MaterialPolicy.hh"
+#include <fall_n/Material.hh>
+#include <fall_n/mat/ConstitutiveSpace.hh>
 
 #include "../elements/ContinuumElement.hh" // Se usa este por ahora mientras se define la interfaz del wrapper.
 #include "../elements/ElementPolicy.hh"

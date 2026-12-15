@@ -1,0 +1,263 @@
+#pragma once
+
+/// \file
+/// Return algorithms of mat::Plasticity as policies: the concept ReturnMapping,
+/// mat::RadialReturn (closed-form multiplier), mat::ProblemReturn (any PointProblem solved by a
+/// ProblemSolver) and mat::NewtonReturn (Newton on the scalar consistency equation). They
+/// implement the elastic-predictor, plastic-corrector return map of
+/// [SimoHughes1998_ComputationalInelasticity].
+
+#include <concepts>
+#include <cmath>
+
+#include <fall_n/mat/Newton.hh>
+#include <fall_n/mat/YieldCriterion.hh>
+#include <fall_n/mat/ConsistencyResidual.hh>
+#include <fall_n/mat/ConsistencyProblem.hh>
+
+namespace fall_n::mat {
+
+/// An algorithm that integrates a plasticity relation over one step.
+///
+/// algorithm.integrate(relation, ε, α) returns the relation's response_type at total strain ε
+/// from the committed state α: stress, consistent tangent, updated state and plastic flag. The
+/// relation and α are taken by const reference, and the algorithm is static, without virtual
+/// dispatch. An algorithm may also offer integrate_committed, which mat::Plasticity uses to
+/// commit.
+///
+/// \tparam A         the algorithm
+/// \tparam Relation  relation with vector_type, state_type and response_type, such as
+///                   mat::Plasticity
+template <typename A, typename Relation>
+concept ReturnMapping = requires(
+    const A& algorithm,
+    const Relation& relation,
+    const typename Relation::vector_type& total_strain,
+    const typename Relation::state_type& alpha)
+{
+    { algorithm.integrate(relation, total_strain, alpha) }
+        -> std::same_as<typename Relation::response_type>;
+};
+
+
+/// Backward-Euler radial return with the closed-form multiplier, the default of mat::Plasticity.
+///
+/// Elastic predictor σ_trial = Dᵉ (ε − εᵖ); if f_trial ≤ 0 the step is elastic. Otherwise
+/// Δγ = f_trial / consistency_modulus(H(α)), n̂ is the flow direction at the effective trial
+/// state, and stress, consistent tangent and state follow from the relation's corrector
+/// [SimoHughes1998_ComputationalInelasticity]. The multiplier is exact for linear hardening,
+/// where f is linear in Δγ. For a hardening law whose modulus varies it is the first Newton
+/// iterate from Δγ = 0 and leaves f ≠ 0; NewtonReturn solves that case. Never throws.
+struct RadialReturn {
+    /// Return map at total strain ε from the committed state α.
+    ///
+    /// \param relation      the plasticity relation
+    /// \param total_strain  total strain ε, engineering Voigt [-]
+    /// \param alpha         committed state α (not modified)
+    /// \return stress, tangent, updated state and plastic flag
+    template <typename Relation>
+    [[nodiscard]] auto integrate(
+        const Relation& relation,
+        const typename Relation::vector_type& total_strain,
+        const typename Relation::state_type& alpha) const
+        -> typename Relation::response_type
+    {
+        auto trial = relation.elastic_predictor(total_strain, alpha);
+        auto eff = relation.effective_trial(trial, alpha);
+        const double f_trial = relation.yield_value(eff, alpha);
+
+        if (f_trial <= 0.0) {
+            return relation.elastic_response(trial, alpha);
+        }
+
+        const double H_mod = relation.hardening_modulus(alpha);
+        const double delta_gamma = relation.consistency_increment(f_trial, H_mod);
+        const auto n_hat = relation.flow_direction(eff);
+
+        typename Relation::response_type out{};
+        out.stress = relation.corrected_stress(trial, delta_gamma, n_hat);
+        out.tangent = relation.consistent_tangent(eff, delta_gamma, H_mod, n_hat);
+        out.state = relation.evolve_state(alpha, delta_gamma, n_hat);
+        out.plastic = true;
+        return out;
+    }
+};
+
+
+/// Return map whose plastic correction solves a local problem with an injected solver.
+///
+/// After the elastic predictor and the trial check, it builds the problem's context from
+/// (trial, effective trial, α, n̂, f_trial), in that order, solves for Δγ, and assembles the
+/// response from the relation's corrector, with the consistent tangent at H(α(Δγ)). The local
+/// unknown is the scalar Δγ: the solution is passed to the relation as a double.
+///
+/// \tparam LocalProblemT  models PointProblem for the relation and its context_type; its
+///                        context must be aggregate-initializable from the five values above.
+///                        ConsistencyProblem<> by default
+/// \tparam LocalSolverT   models ProblemSolver for LocalProblemT; Newton<> by default
+template <
+    typename LocalProblemT = ConsistencyProblem<>,
+    typename LocalSolverT = Newton<>
+>
+struct ProblemReturn {
+    /// Local problem, the consistency equation and its policies.
+    [[no_unique_address]] LocalProblemT problem{};
+    /// Local nonlinear solver.
+    [[no_unique_address]] LocalSolverT solver{};
+
+    /// Return map of a trial state.
+    ///
+    /// \param relation      the plasticity relation
+    /// \param total_strain  total strain ε, engineering Voigt [-]
+    /// \param alpha         committed state α (not modified)
+    /// \throws fall_n::util::DomainError  when the local solve ends without an acceptable
+    ///         solution (see local_solve_acceptable), so the global solver shortens the step
+    ///         instead of using the iterate
+    template <typename Relation>
+        requires PointProblem<
+                     LocalProblemT,
+                     Relation,
+                     typename LocalProblemT::template context_type<Relation>> &&
+                 ProblemSolver<
+                     LocalSolverT,
+                     LocalProblemT,
+                     Relation,
+                     typename LocalProblemT::template context_type<Relation>>
+    [[nodiscard]] auto integrate(
+        const Relation& relation,
+        const typename Relation::vector_type& total_strain,
+        const typename Relation::state_type& alpha) const
+        -> typename Relation::response_type
+    {
+        return integrate_(relation, total_strain, alpha, /*report_failure=*/true);
+    }
+
+    /// Return map of a state the global solver has accepted (the commit).
+    ///
+    /// A local solve that stops early keeps its last iterate and throws nothing, so the commit
+    /// of a converged step cannot fail.
+    ///
+    /// \param relation      the plasticity relation
+    /// \param total_strain  converged total strain ε, engineering Voigt [-]
+    /// \param alpha         committed state α (not modified)
+    template <typename Relation>
+        requires PointProblem<
+                     LocalProblemT,
+                     Relation,
+                     typename LocalProblemT::template context_type<Relation>> &&
+                 ProblemSolver<
+                     LocalSolverT,
+                     LocalProblemT,
+                     Relation,
+                     typename LocalProblemT::template context_type<Relation>>
+    [[nodiscard]] auto integrate_committed(
+        const Relation& relation,
+        const typename Relation::vector_type& total_strain,
+        const typename Relation::state_type& alpha) const
+        -> typename Relation::response_type
+    {
+        return integrate_(relation, total_strain, alpha, /*report_failure=*/false);
+    }
+
+private:
+    /// Body of integrate and integrate_committed; report_failure selects whether an
+    /// unacceptable local solve throws fall_n::util::DomainError.
+    template <typename Relation>
+    [[nodiscard]] auto integrate_(
+        const Relation& relation,
+        const typename Relation::vector_type& total_strain,
+        const typename Relation::state_type& alpha,
+        bool report_failure) const
+        -> typename Relation::response_type
+    {
+        auto trial = relation.elastic_predictor(total_strain, alpha);
+        auto eff = relation.effective_trial(trial, alpha);
+        const double f_trial = relation.yield_value(eff, alpha);
+
+        if (f_trial <= 0.0) {
+            return relation.elastic_response(trial, alpha);
+        }
+
+        const auto n_hat = relation.flow_direction(eff);
+        typename LocalProblemT::template context_type<Relation> context{
+            trial, eff, alpha, n_hat, f_trial
+        };
+
+        const auto solve_result =
+            solver.solve(problem, relation, context);
+        if (report_failure && !local_solve_acceptable(solve_result)) {
+            throw_failure("plastic consistency return", solve_result);
+        }
+        const double delta_gamma = solve_result.solution;
+        const auto alpha_new =
+            relation.evolve_state(alpha, delta_gamma, n_hat);
+        const double H_mod = relation.hardening_modulus(alpha_new);
+
+        typename Relation::response_type out{};
+        out.stress = relation.corrected_stress(trial, delta_gamma, n_hat);
+        out.tangent = relation.consistent_tangent(eff, delta_gamma, H_mod, n_hat);
+        out.state = alpha_new;
+        out.plastic = true;
+        return out;
+    }
+};
+
+
+/// Return map that solves the scalar consistency equation r(Δγ) = 0 by Newton.
+///
+/// It is ProblemReturn over ConsistencyProblem<ResidualPolicyT, JacobianPolicyT> with
+/// Newton<MaxIterations>, so the equation and the solver can be changed independently. Newton
+/// starts from the closed-form radial-return multiplier, the root for linear hardening.
+///
+/// \tparam ResidualPolicyT  models ConsistencyResidual; YieldResidual by default
+/// \tparam JacobianPolicyT  models ConsistencyJacobian; AnalyticJacobian by default
+/// \tparam MaxIterations    Newton iteration cap, > 0 (checked at compile time by Newton)
+template <
+    typename ResidualPolicyT = YieldResidual,
+    typename JacobianPolicyT = AnalyticJacobian,
+    int MaxIterations = 20
+>
+struct NewtonReturn {
+    /// Local problem, ConsistencyProblem<ResidualPolicyT, JacobianPolicyT>.
+    using problem_type =
+        ConsistencyProblem<ResidualPolicyT, JacobianPolicyT>;
+    /// Local solver, Newton<MaxIterations> with direct solve and full step.
+    using solver_type = Newton<MaxIterations>;
+
+    /// Local problem instance.
+    [[no_unique_address]] problem_type problem{};
+    /// Local solver instance, whose atol sets the residual tolerance.
+    [[no_unique_address]] solver_type solver{};
+
+    /// Return map of a trial state; see ProblemReturn::integrate.
+    ///
+    /// \throws fall_n::util::DomainError  when the local solve ends without an acceptable
+    ///         solution
+    template <typename Relation>
+    [[nodiscard]] auto integrate(
+        const Relation& relation,
+        const typename Relation::vector_type& total_strain,
+        const typename Relation::state_type& alpha) const
+        -> typename Relation::response_type
+    {
+        return ProblemReturn<problem_type, solver_type>{
+            problem, solver
+        }.integrate(relation, total_strain, alpha);
+    }
+
+    /// Return map of an accepted state; see ProblemReturn::integrate_committed. Never throws
+    /// for a local solve that stops early.
+    template <typename Relation>
+    [[nodiscard]] auto integrate_committed(
+        const Relation& relation,
+        const typename Relation::vector_type& total_strain,
+        const typename Relation::state_type& alpha) const
+        -> typename Relation::response_type
+    {
+        return ProblemReturn<problem_type, solver_type>{
+            problem, solver
+        }.integrate_committed(relation, total_strain, alpha);
+    }
+};
+
+}  // namespace fall_n::mat

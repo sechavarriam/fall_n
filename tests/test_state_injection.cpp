@@ -1,13 +1,13 @@
 // Tests that extracted material states injected into fresh materials reproduce the original response.
 
 #include "header_files.hh"
-#include "src/materials/constitutive_models/non_lineal/MenegottoPintoSteel.hh"
-#include "src/materials/constitutive_models/non_lineal/KoBatheConcrete3D.hh"
-#include "src/materials/ConstitutiveRelation.hh"
-#include "src/materials/Material.hh"
-#include "src/materials/ConstitutiveIntegrator.hh"
-#include "src/materials/MaterialPolicy.hh"
-#include "src/materials/LinealElasticMaterial.hh"
+#include <fall_n/mat/MenegottoPinto.hh>
+#include <fall_n/mat/KoBathe3D.hh>
+#include <fall_n/mat/Law.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/Instance.hh>
 
 #include <cmath>
 

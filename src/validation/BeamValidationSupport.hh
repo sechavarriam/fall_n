@@ -25,7 +25,7 @@
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/geom/Vertex.hh>
-#include "../materials/LinealElasticMaterial.hh"
+#include <fall_n/mat/Instance.hh>
 #include <fall_n/gauss/Family.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/gauss/Lobatto.hh>

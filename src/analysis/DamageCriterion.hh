@@ -36,7 +36,7 @@
 #include <utility>
 #include <vector>
 
-#include "../materials/SectionConstitutiveSnapshot.hh"
+#include <fall_n/mat/SectionSnapshot.hh>
 #include "../elements/StructuralElement.hh"
 #include "AnalysisObserver.hh"
 

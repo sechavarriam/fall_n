@@ -67,7 +67,7 @@
 #include "assembly/AssemblyPolicy.hh"
 #include "StructuralMassPolicy.hh"
 
-#include "../materials/Material.hh"
+#include <fall_n/Material.hh>
 #include <fall_n/geom/LagrangeBasis.hh>
 
 

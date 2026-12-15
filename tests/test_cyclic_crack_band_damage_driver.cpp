@@ -2,8 +2,8 @@
 // cyclic crack-band concrete: default parity, de Vree identities at nu = 0, the sticky
 // compression shield, the strut shear shield and retention of the kappa ratchet.
 
-#include "../src/materials/ConstitutiveRelation.hh"
-#include "../src/materials/constitutive_models/non_lineal/CyclicCrackBandConcrete3D.hh"
+#include <fall_n/mat/Law.hh>
+#include <fall_n/mat/CyclicCrackBand3D.hh>
 
 #include <Eigen/Dense>
 

@@ -90,8 +90,8 @@
 #include <vtkUnstructuredGrid.h>
 #include <vtkXMLUnstructuredGridWriter.h>
 
-#include "../../materials/InternalFieldSnapshot.hh"
-#include "../../materials/MaterialBranch.hh"
+#include <fall_n/mat/FieldSnapshot.hh>
+#include <fall_n/mat/Branch.hh>
 #include "VTKLabelArrays.hh"
 #include "VTKTensorFieldDerivatives.hh"
 #include "src/reconstruction/LocalVTKOutputProfile.hh"

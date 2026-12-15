@@ -50,8 +50,8 @@
 #include <petsc.h>
 
 #include "../model/ReinforcedDomainBuilder.hh"
-#include "../materials/constitutive_models/non_lineal/FiberSection.hh"
-#include "../materials/Strain.hh"
+#include <fall_n/mat/FiberSection.hh>
+#include <fall_n/mat/Strain.hh>
 
 
 namespace fall_n {

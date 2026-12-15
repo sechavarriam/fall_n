@@ -13,11 +13,11 @@
 
 #include "src/materials/FiberSectionFactory.hh"
 #include "src/materials/RCSectionBuilder.hh"
-#include "src/materials/Material.hh"
-#include "src/materials/constitutive_models/non_lineal/KentParkConcrete.hh"
-#include "src/materials/constitutive_models/non_lineal/MenegottoPintoSteel.hh"
-#include "src/materials/constitutive_models/non_lineal/FiberSection.hh"
-#include "src/materials/beam/BeamGeneralizedStrain.hh"
+#include <fall_n/Material.hh>
+#include <fall_n/mat/KentPark.hh>
+#include <fall_n/mat/MenegottoPinto.hh>
+#include <fall_n/mat/FiberSection.hh>
+#include <fall_n/mat/BeamStrain.hh>
 
 #include <cmath>
 #include <algorithm>

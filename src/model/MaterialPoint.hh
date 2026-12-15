@@ -4,7 +4,7 @@
 #include <optional> 
 #include <memory>
 
-#include "../materials/Material.hh"
+#include <fall_n/Material.hh>
 #include <fall_n/geom/IntegrationPoint.hh>
 #include <fall_n/kin/Measures.hh>
 

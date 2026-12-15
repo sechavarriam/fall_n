@@ -38,7 +38,7 @@
 #include "../elements/ElementPolicy.hh"
 #include "../elements/ShellElement.hh"
 #include "../elements/StructuralElement.hh"
-#include "../materials/Material.hh"
+#include <fall_n/Material.hh>
 
 namespace fall_n {
 

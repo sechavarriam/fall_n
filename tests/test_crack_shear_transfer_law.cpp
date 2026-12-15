@@ -1,6 +1,6 @@
 // Tests for the retained crack shear transfer laws: opening decay and compression gating.
 
-#include "../src/fracture/CrackShearTransferLaw.hh"
+#include <fall_n/mat/ShearRetention.hh>
 
 #include "doctest.h"
 

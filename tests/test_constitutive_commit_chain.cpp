@@ -10,7 +10,7 @@
 #include "doctest.h"
 
 #include "header_files.hh"
-#include "src/continuum/HyperelasticRelation.hh"
+#include <fall_n/mat/Hyperelastic.hh>
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 

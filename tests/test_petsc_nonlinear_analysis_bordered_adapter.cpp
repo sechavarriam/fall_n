@@ -11,8 +11,8 @@
 #include <fall_n/Domain.hh>
 #include "src/elements/ContinuumElement.hh"
 #include <fall_n/mesh/Lagrange.hh>
-#include "src/materials/LinealElasticMaterial.hh"
-#include "src/materials/Material.hh"
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/Material.hh>
 #include "src/materials/update_strategy/lineal/ElasticUpdate.hh"
 #include "src/model/Model.hh"
 #include <fall_n/gauss/Legendre.hh>

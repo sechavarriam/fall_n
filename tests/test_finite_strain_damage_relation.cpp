@@ -10,10 +10,10 @@
 #include "doctest.h"
 
 #include "src/continuum/Continuum.hh"
-#include "src/materials/ConstitutiveIntegrator.hh"
-#include "src/materials/LinealElasticMaterial.hh"
-#include "src/materials/Material.hh"
-#include "src/materials/local_problem/NewtonLocalSolver.hh"
+#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/mat/Newton.hh>
 #include "src/model/MaterialPoint.hh"
 
 using namespace fall_n::mat;

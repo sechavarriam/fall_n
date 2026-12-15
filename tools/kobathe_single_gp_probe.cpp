@@ -7,7 +7,7 @@
 //  Uso: kobathe_single_gp_probe [lb_mm] [eta_n] [eta_s] [emax] [n] [Gf]
 // =============================================================================
 
-#include "../src/materials/constitutive_models/non_lineal/KoBatheConcrete3D.hh"
+#include <fall_n/mat/KoBathe3D.hh>
 #include "../src/validation/KoBathe3DEnvironmentOptions.hh"
 
 #include <cstdio>

@@ -17,11 +17,11 @@
 #include "src/elements/FEM_Element.hh"
 #include "src/elements/FiniteElementConcept.hh"
 
-#include "src/materials/MaterialPolicy.hh"
-#include "src/materials/Material.hh"
-#include "src/materials/LinealElasticMaterial.hh"
+#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/mat/Instance.hh>
 #include "src/materials/update_strategy/IntegrationStrategy.hh"
-#include "src/materials/constitutive_models/non_lineal/MenegottoPintoSteel.hh"
+#include <fall_n/mat/MenegottoPinto.hh>
 
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

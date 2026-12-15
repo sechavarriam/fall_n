@@ -35,7 +35,7 @@
 
 #include "FiniteElementConcept.hh"
 #include "StructuralMassPolicy.hh"
-#include "../materials/InternalFieldSnapshot.hh"
+#include <fall_n/mat/FieldSnapshot.hh>
 
 
 // =============================================================================

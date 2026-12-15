@@ -45,7 +45,7 @@
 #include "AnalysisObserver.hh"
 #include "../post-processing/StateQuery.hh"
 #include "../post-processing/VTK/PVDWriter.hh"
-#include "../materials/SectionConstitutiveSnapshot.hh"
+#include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/util/Label.hh>
 
 

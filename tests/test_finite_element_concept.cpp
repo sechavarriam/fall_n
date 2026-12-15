@@ -11,7 +11,7 @@
 #include "src/elements/ElementPolicy.hh"
 #include "src/elements/ContinuumElement.hh"
 #include "src/elements/StructuralElement.hh"
-#include "src/materials/MaterialPolicy.hh"
+#include <fall_n/mat/ConstitutiveSpace.hh>
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 //  Mock elements (minimal FiniteElement implementations)

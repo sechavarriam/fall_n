@@ -12,9 +12,9 @@
 #include "src/elements/ContinuumElement.hh"
 #include "src/elements/ElementPolicy.hh"
 #include <fall_n/mesh/Lagrange.hh>
-#include "src/materials/LinealElasticMaterial.hh"
-#include "src/materials/Material.hh"
-#include "src/materials/MaterialPolicy.hh"
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/mat/ConstitutiveSpace.hh>
 #include "src/analysis/IncrementalControl.hh"
 #include "src/analysis/NLAnalysis.hh"
 #include "src/model/Model.hh"

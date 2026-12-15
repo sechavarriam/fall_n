@@ -9,10 +9,10 @@
 
 #include "src/analysis/AnalysisRouteAudit.hh"
 #include "src/continuum/Continuum.hh"
-#include "src/continuum/HyperelasticRelation.hh"
+#include <fall_n/mat/Hyperelastic.hh>
 #include <fall_n/kin.hh>
-#include "src/materials/LinealElasticMaterial.hh"
-#include "src/materials/Material.hh"
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/Material.hh>
 
 using namespace fall_n::mat;
 

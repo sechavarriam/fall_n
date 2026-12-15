@@ -10,7 +10,7 @@
 #include <utility>
 
 #include "MaterialState.hh"
-#include "MaterialStatePolicy.hh"
+#include <fall_n/mat/StateStorage.hh>
 
 /// Strain container of one material point, the storage_type of mat::Instance.
 ///

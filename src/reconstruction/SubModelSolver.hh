@@ -53,8 +53,8 @@
 #include "../analysis/MultiscaleCoordinator.hh"       // MultiscaleSubModel
 #include "../analysis/PenaltyCoupling.hh"
 
-#include "../materials/MaterialPolicy.hh"
-#include "../materials/Material.hh"
+#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/Material.hh>
 #include "../materials/SubmodelMaterialFactory.hh"
 #include "../materials/SubmodelMaterialFactoryDefaults.hh"
 

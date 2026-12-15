@@ -5,7 +5,7 @@
 // response: both use the same internal state, and the check confirms the accessor is
 // a derivative rather than a secant.
 
-#include "../src/materials/constitutive_models/non_lineal/KoBatheConcrete.hh"
+#include <fall_n/mat/KoBathePlaneStress.hh>
 
 #include <Eigen/Dense>
 

@@ -5,9 +5,9 @@
 
 #include "doctest.h"
 
-#include "../src/materials/LinealElasticMaterial.hh"
-#include "../src/materials/Material.hh"
-#include "../src/materials/ConstitutiveIntegrator.hh"
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/mat/StressUpdate.hh>
 
 static_assert(std::same_as<fall_n::mat::ThreeDimensionalConstitutiveSpace, fall_n::mat::Solid3D>);
 static_assert(std::same_as<fall_n::mat::TimoshenkoBeamConstitutiveSpace3D, fall_n::mat::Timoshenko3D>);

@@ -11,7 +11,7 @@
 
 #include "doctest.h"
 
-#include "src/materials/constitutive_models/non_lineal/MenegottoPintoSteel.hh"
+#include <fall_n/mat/MenegottoPinto.hh>
 
 namespace {
 

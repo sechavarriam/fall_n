@@ -36,7 +36,7 @@
 #include <fall_n/mesh/Cell.hh>
 #include "section/MaterialSection.hh"
 #include "assembly/AssemblyPolicy.hh"
-#include "../materials/Material.hh"
+#include <fall_n/Material.hh>
 
 template <typename ShellPolicy,
           typename AsmPolicy = assembly::DirectAssembly>

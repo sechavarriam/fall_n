@@ -1,6 +1,6 @@
 // Tests for the 3D tensile crack-band damage concrete proxy: compression, cracking, unloading and closure.
 
-#include "../src/materials/ConstitutiveRelation.hh"
+#include <fall_n/mat/Law.hh>
 #include "../src/materials/constitutive_models/non_lineal/TensileCrackBandDamageConcreteProxy3D.hh"
 
 #include <Eigen/Dense>

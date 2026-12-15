@@ -34,7 +34,7 @@
 
 #include "header_files.hh"
 #include "src/materials/SubmodelMaterialFactoryDefaults.hh"
-#include "src/materials/constitutive_models/non_lineal/CyclicCrackBandConcrete3D.hh"
+#include <fall_n/mat/CyclicCrackBand3D.hh>
 #include "src/validation/KoBathe3DEnvironmentOptions.hh"
 #include "src/validation/ReducedRCColumnProtocolCsv.hh"
 #include "src/validation/ReducedRCColumnReferenceSpec.hh"

@@ -23,7 +23,7 @@
 #include "../elements/MITCShellElement.hh"
 #include "../elements/TimoshenkoBeamN.hh"
 #include "../elements/ElementPolicy.hh"
-#include "../materials/MaterialPolicy.hh"
+#include <fall_n/mat/ConstitutiveSpace.hh>
 #include "../model/Model.hh"
 #include "ArcLengthSolver.hh"
 #include "ComputationalModelSliceAudit.hh"

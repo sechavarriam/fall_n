@@ -8,16 +8,16 @@
 #include "doctest.h"
 
 #include "src/continuum/Continuum.hh"
-#include "src/materials/ConstitutiveRelation.hh"
-#include "src/materials/ConstitutiveIntegrator.hh"
-#include "src/materials/LinealElasticMaterial.hh"
-#include "src/materials/Material.hh"
-#include "src/materials/MaterialPolicy.hh"
-#include "src/materials/Strain.hh"
-#include "src/materials/Stress.hh"
-#include "src/materials/local_problem/ContinuumLocalProblem.hh"
-#include "src/materials/local_problem/LocalLinearSolver.hh"
-#include "src/materials/local_problem/NewtonLocalSolver.hh"
+#include <fall_n/mat/Law.hh>
+#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/Strain.hh>
+#include <fall_n/mat/Stress.hh>
+#include <fall_n/mat/ContinuumProblem.hh>
+#include <fall_n/mat/LinearSolver.hh>
+#include <fall_n/mat/Newton.hh>
 #include "src/model/MaterialPoint.hh"
 
 using namespace fall_n::mat;

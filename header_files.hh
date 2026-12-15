@@ -95,68 +95,67 @@
 // =================================================================================
 
 // --- Low-level types (Voigt notation, beam measures) ---
-#include "src/materials/VoigtVector.hh"
-#include "src/materials/Strain.hh"
-#include "src/materials/Stress.hh"
+#include <fall_n/mat/VoigtVector.hh>
+#include <fall_n/mat/Strain.hh>
+#include <fall_n/mat/Stress.hh>
 
-#include "src/materials/beam/BeamGeneralizedStrain.hh"
-#include "src/materials/beam/BeamSectionForces.hh"
+#include <fall_n/mat/BeamStrain.hh>
+#include <fall_n/mat/BeamResultants.hh>
 
-#include "src/materials/shell/ShellGeneralizedStrain.hh"
-#include "src/materials/shell/ShellResultants.hh"
+#include <fall_n/mat/ShellStrain.hh>
+#include <fall_n/mat/ShellResultants.hh>
 
 // --- Policy / State infrastructure ---
-#include "src/materials/MaterialPolicy.hh"
-#include "src/materials/MaterialStatePolicy.hh"
+#include <fall_n/mat/ConstitutiveSpace.hh>
+#include <fall_n/mat/StateStorage.hh>
 #include "src/materials/MaterialState.hh"
 #include "src/materials/ConstitutiveState.hh"
-#include "src/materials/ConstitutiveIntegrator.hh"
-#include "src/materials/ConstitutiveProtocol.hh"
-#include "src/materials/local_problem/LocalLinearSolver.hh"
-#include "src/materials/local_problem/LocalStepControl.hh"
-#include "src/materials/local_problem/LocalNonlinearProblem.hh"
-#include "src/materials/local_problem/ContinuumLocalProblem.hh"
-#include "src/materials/local_problem/NewtonLocalSolver.hh"
-#include "src/materials/SectionConstitutiveSnapshot.hh"
+#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/sample_curve.hh>
+#include <fall_n/mat/LinearSolver.hh>
+#include <fall_n/mat/StepControl.hh>
+#include <fall_n/mat/PointProblem.hh>
+#include <fall_n/mat/ContinuumProblem.hh>
+#include <fall_n/mat/Newton.hh>
+#include <fall_n/mat/SectionSnapshot.hh>
 
 // --- Concept hierarchy ---
-#include "src/materials/ConstitutiveRelation.hh"
+#include <fall_n/mat/Law.hh>
 
 // --- Concrete constitutive relations (elastic) ---
-#include "src/materials/constitutive_models/lineal/ElasticRelation.hh"
-#include "src/materials/constitutive_models/lineal/IsotropicRelation.hh"
-#include "src/materials/constitutive_models/lineal/TimoshenkoBeamSection.hh"
-#include "src/materials/constitutive_models/lineal/MindlinShellSection.hh"
+#include <fall_n/mat/detail/LinearElastic.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
+#include <fall_n/mat/ElasticSection3D.hh>
+#include <fall_n/mat/ElasticShellSection.hh>
 
 // --- Plasticity building blocks ---
-#include "src/materials/constitutive_models/non_lineal/plasticity/PlasticityConcepts.hh"
-#include "src/materials/constitutive_models/non_lineal/plasticity/VonMises.hh"
-#include "src/materials/constitutive_models/non_lineal/plasticity/IsotropicHardening.hh"
-#include "src/materials/constitutive_models/non_lineal/plasticity/AssociatedFlow.hh"
-#include "src/materials/constitutive_models/non_lineal/plasticity/YieldFunction.hh"
-#include "src/materials/constitutive_models/non_lineal/plasticity/ConsistencyFunction.hh"
-#include "src/materials/constitutive_models/non_lineal/plasticity/ScalarConsistencyProblem.hh"
-#include "src/materials/constitutive_models/non_lineal/plasticity/ReturnAlgorithm.hh"
+#include <fall_n/mat/YieldCriterion.hh>
+#include <fall_n/mat/VonMises.hh>
+#include <fall_n/mat/LinearIsotropicHardening.hh>
+#include <fall_n/mat/AssociatedFlow.hh>
+#include <fall_n/mat/YieldFunction.hh>
+#include <fall_n/mat/ConsistencyResidual.hh>
+#include <fall_n/mat/ConsistencyProblem.hh>
+#include <fall_n/mat/ReturnMapping.hh>
 
 // --- Composed plasticity relation + backward-compat aliases ---
-#include "src/materials/constitutive_models/non_lineal/PlasticityRelation.hh"
-#include "src/materials/constitutive_models/non_lineal/InelasticRelation.hh"
+#include <fall_n/mat/Plasticity.hh>
 
 // --- Uniaxial cyclic materials (Phase 2) ---
-#include "src/materials/constitutive_models/non_lineal/MenegottoPintoSteel.hh"
-#include "src/materials/constitutive_models/non_lineal/KentParkConcrete.hh"
+#include <fall_n/mat/MenegottoPinto.hh>
+#include <fall_n/mat/KentPark.hh>
 
 // --- Fiber section (Phase 3) ---
-#include "src/materials/constitutive_models/non_lineal/FiberSection.hh"
+#include <fall_n/mat/FiberSection.hh>
 
 // --- Material instance (MaterialInstance<R, StatePolicy>) + aliases ---
-#include "src/materials/LinealElasticMaterial.hh"
+#include <fall_n/mat/Instance.hh>
 
 // --- Integration strategies (ElasticUpdate, InelasticUpdate) ---
 #include "src/materials/update_strategy/IntegrationStrategy.hh"
 
 // --- Type-erased wrapper (Material<Policy>) ---
-#include "src/materials/Material.hh"
+#include <fall_n/Material.hh>
 
 // --- Arena allocator for bulk Material creation (Phase 6) ---
 

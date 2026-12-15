@@ -9,7 +9,7 @@
 #include <petsc.h>
 
 #include "../analysis/MultiscaleCoordinator.hh"
-#include "LocalCrackData.hh"
+#include <fall_n/mat/CrackRecord.hh>
 
 namespace fall_n {
 
