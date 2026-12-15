@@ -32,9 +32,6 @@ struct CurveSample {
 
 /// Commits strain k on site through site.commit(k).
 ///
-/// The second branch repeats the first and is never taken. A site without commit(k) reaches the
-/// static_assert.
-///
 /// \tparam SiteT  instance with commit(k) (checked at compile time)
 /// \tparam KinematicT  strain type of the site
 /// \param site  instance whose internal variables and stored strain advance
@@ -43,11 +40,9 @@ template <typename SiteT, typename KinematicT>
 inline void commit_protocol_step(SiteT& site, const KinematicT& k) {
     if constexpr (requires { site.commit(k); }) {
         site.commit(k);
-    } else if constexpr (requires { site.commit(k); }) {
-        site.commit(k);
     } else {
         static_assert(std::is_void_v<SiteT>,
-                      "Constitutive protocol requires either commit(k) or update(k).");
+                      "commit_protocol_step requires a site with commit(k).");
     }
 }
 
