@@ -111,7 +111,7 @@ TEST_CASE("free vibration oscillates and its period is measured from zero crossi
 
     fall_n::DynamicAnalysis<Policy> dyn(&M);
 
-    BoundaryConditionSet<DIM> bcs;
+    fall_n::bc::BoundaryConditionSet<DIM> bcs;
     for (auto nid : X1_NODES)
         bcs.add_initial_condition({nid, {0.001, 0.0, 0.0}, {0.0, 0.0, 0.0}});
     dyn.set_initial_conditions(bcs);
@@ -182,7 +182,7 @@ TEST_CASE("undamped free vibration conserves the amplitude") {
     fall_n::DynamicAnalysis<Policy> dyn(&M);
 
     constexpr double u0 = 0.001;
-    BoundaryConditionSet<DIM> bcs;
+    fall_n::bc::BoundaryConditionSet<DIM> bcs;
     for (auto nid : X1_NODES)
         bcs.add_initial_condition({nid, {u0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
     dyn.set_initial_conditions(bcs);
@@ -232,7 +232,7 @@ TEST_CASE("Rayleigh damping makes the amplitude decay") {
     fall_n::DynamicAnalysis<Policy> dyn(&M);
 
     constexpr double u0 = 0.001;
-    BoundaryConditionSet<DIM> bcs;
+    fall_n::bc::BoundaryConditionSet<DIM> bcs;
     for (auto nid : X1_NODES)
         bcs.add_initial_condition({nid, {u0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
     dyn.set_initial_conditions(bcs);
@@ -328,8 +328,8 @@ TEST_CASE("ground motion pulse gives a seismic response") {
     double omega_g = 30.0;
     double t_pulse = 0.2;
 
-    BoundaryConditionSet<DIM> bcs;
-    GroundMotionBC gm;
+    fall_n::bc::BoundaryConditionSet<DIM> bcs;
+    fall_n::bc::GroundMotionBC gm;
     gm.direction = 0;  // x-direction
     gm.acceleration = [=](double t) -> double {
         return (t <= t_pulse) ? A0 * std::sin(omega_g * t) : 0.0;
@@ -390,16 +390,16 @@ TEST_CASE("simultaneous x and z ground motion excites both directions") {
     double omega_x = 20.0, omega_z = 35.0;
     double t_pulse = 0.15;
 
-    BoundaryConditionSet<DIM> bcs;
+    fall_n::bc::BoundaryConditionSet<DIM> bcs;
 
-    GroundMotionBC gm_x;
+    fall_n::bc::GroundMotionBC gm_x;
     gm_x.direction = 0;
     gm_x.acceleration = [=](double t) -> double {
         return (t <= t_pulse) ? A_x * std::sin(omega_x * t) : 0.0;
     };
     bcs.add_ground_motion(std::move(gm_x));
 
-    GroundMotionBC gm_z;
+    fall_n::bc::GroundMotionBC gm_z;
     gm_z.direction = 2;
     gm_z.acceleration = [=](double t) -> double {
         return (t <= t_pulse) ? A_z * std::sin(omega_z * t) : 0.0;
@@ -451,11 +451,11 @@ TEST_CASE("harmonic nodal forces drive a forced vibration") {
 
     double force_per_node = F0 / static_cast<double>(X1_NODES.size());
 
-    BoundaryConditionSet<DIM> bcs;
+    fall_n::bc::BoundaryConditionSet<DIM> bcs;
     for (auto nid : X1_NODES) {
-        NodalForceBC<DIM> fbc;
+        fall_n::bc::NodalForceBC<DIM> fbc;
         fbc.node_id = nid;
-        fbc.components[0] = time_fn::harmonic(force_per_node, omega_f);
+        fbc.components[0] = fall_n::bc::harmonic(force_per_node, omega_f);
         bcs.add_force(std::move(fbc));
     }
     dyn.set_boundary_conditions(bcs);
@@ -513,7 +513,7 @@ TEST_CASE("J2 plasticity under dynamic loading stays bounded") {
     fall_n::DynamicAnalysis<Policy> dyn(&M);
 
     constexpr double u0_large = 0.01;
-    BoundaryConditionSet<DIM> bcs;
+    fall_n::bc::BoundaryConditionSet<DIM> bcs;
     for (auto nid : X1_NODES)
         bcs.add_initial_condition({nid, {u0_large, 0.0, 0.0}, {0.0, 0.0, 0.0}});
     dyn.set_initial_conditions(bcs);
@@ -561,7 +561,7 @@ TEST_CASE("generalized-alpha runs with spectral radius 1 and 0") {
         TSAlpha2SetRadius(dyn.get_ts(), rho_inf);
 
         constexpr double u0 = 0.001;
-        BoundaryConditionSet<DIM> bcs;
+        fall_n::bc::BoundaryConditionSet<DIM> bcs;
         for (auto nid : X1_NODES)
             bcs.add_initial_condition({nid, {u0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
         dyn.set_initial_conditions(bcs);

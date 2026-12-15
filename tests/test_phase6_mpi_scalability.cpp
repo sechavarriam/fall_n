@@ -277,7 +277,7 @@ TEST_CASE("TS solve on PETSC_COMM_WORLD") {
 
     fall_n::DynamicAnalysis<Policy> dyn(&M);
 
-    BoundaryConditionSet<DIM> bcs;
+    fall_n::bc::BoundaryConditionSet<DIM> bcs;
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
         bcs.add_initial_condition({id, {0.001, 0.0, 0.0}, {0.0, 0.0, 0.0}});
     dyn.set_initial_conditions(bcs);

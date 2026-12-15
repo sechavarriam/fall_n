@@ -69,6 +69,8 @@
 //  Wraps std::function<double(double)> with value semantics.
 //  A null/empty TimeFunction evaluates to 0.0 for any t.
 
+namespace fall_n::bc {
+
 using TimeFunction = std::function<double(double)>;
 
 
@@ -76,7 +78,7 @@ using TimeFunction = std::function<double(double)>;
 //  time_fn — Factory functions for common time patterns
 // =============================================================================
 
-namespace time_fn {
+
 
 /// Constant:  v(t) = val  ∀t
 inline TimeFunction constant(double val) {
@@ -150,7 +152,7 @@ inline TimeFunction exponential_decay(double amplitude, double decay_rate) {
     };
 }
 
-} // namespace time_fn
+
 
 
 // =============================================================================
@@ -398,6 +400,8 @@ class BoundaryConditionSet {
 
 
 };
+
+}  // namespace fall_n::bc
 
 
 #endif // FN_BOUNDARY_CONDITION_HH

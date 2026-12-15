@@ -54,33 +54,33 @@ static void create_unit_cube(fall_n::Domain<DIM>& D) {
 // =============================================================================
 
 TEST_CASE("time function factories") {
-    auto f_const = time_fn::constant(3.14);
+    auto f_const = fall_n::bc::constant(3.14);
     CHECK(std::abs(f_const(0.0) - 3.14) < 1e-12);
     CHECK(std::abs(f_const(99.0) - 3.14) < 1e-12);
 
-    auto f_ramp = time_fn::linear_ramp(1.0, 3.0, 0.0, 10.0);
+    auto f_ramp = fall_n::bc::linear_ramp(1.0, 3.0, 0.0, 10.0);
     CHECK(std::abs(f_ramp(0.5) - 0.0) < 1e-12);
     CHECK(std::abs(f_ramp(2.0) - 5.0) < 1e-12);
     CHECK(std::abs(f_ramp(5.0) - 10.0) < 1e-12);
 
     double omega = 2.0 * M_PI;
-    auto f_harm = time_fn::harmonic(1.0, omega);
+    auto f_harm = fall_n::bc::harmonic(1.0, omega);
     CHECK(std::abs(f_harm(0.0)) < 1e-12);
     CHECK(std::abs(f_harm(0.25) - 1.0) < 1e-10);
 
-    auto f_cos = time_fn::cosine(2.0, omega);
+    auto f_cos = fall_n::bc::cosine(2.0, omega);
     CHECK(std::abs(f_cos(0.0) - 2.0) < 1e-12);
 
-    auto f_step = time_fn::step(1.0, 0.0, 5.0);
+    auto f_step = fall_n::bc::step(1.0, 0.0, 5.0);
     CHECK(std::abs(f_step(0.5) - 0.0) < 1e-12);
     CHECK(std::abs(f_step(1.5) - 5.0) < 1e-12);
 
-    auto f_pulse = time_fn::pulse(1.0, 2.0, 7.0);
+    auto f_pulse = fall_n::bc::pulse(1.0, 2.0, 7.0);
     CHECK(std::abs(f_pulse(0.5)) < 1e-12);
     CHECK(std::abs(f_pulse(1.5) - 7.0) < 1e-12);
     CHECK(std::abs(f_pulse(3.0)) < 1e-12);
 
-    auto f_exp = time_fn::exponential_decay(10.0, 1.0);
+    auto f_exp = fall_n::bc::exponential_decay(10.0, 1.0);
     CHECK(std::abs(f_exp(0.0) - 10.0) < 1e-10);
     CHECK(std::abs(f_exp(1.0) - 10.0 * std::exp(-1.0)) < 1e-10);
 }
@@ -91,13 +91,13 @@ TEST_CASE("time function factories") {
 // =============================================================================
 
 TEST_CASE("time function combinators") {
-    auto f = time_fn::constant(3.0);
-    auto g = time_fn::constant(4.0);
+    auto f = fall_n::bc::constant(3.0);
+    auto g = fall_n::bc::constant(4.0);
 
-    TimeFunction fg = [f, g](double t) { return f(t) * g(t); };
+    fall_n::bc::TimeFunction fg = [f, g](double t) { return f(t) * g(t); };
     CHECK(std::abs(fg(0.0) - 12.0) < 1e-12);
 
-    TimeFunction fpg = [f, g](double t) { return f(t) + g(t); };
+    fall_n::bc::TimeFunction fpg = [f, g](double t) { return f(t) + g(t); };
     CHECK(std::abs(fpg(0.0) - 7.0) < 1e-12);
 }
 
@@ -110,7 +110,7 @@ TEST_CASE("piecewise-linear time function") {
     std::vector<std::pair<double, double>> data = {
         {0.0, 0.0}, {1.0, 10.0}, {2.0, 5.0}, {3.0, 15.0}
     };
-    auto f = time_fn::piecewise_linear(data);
+    auto f = fall_n::bc::piecewise_linear(data);
 
     CHECK(std::abs(f(-1.0) - 0.0) < 1e-12);
     CHECK(std::abs(f(0.5) - 5.0) < 1e-12);
@@ -128,12 +128,12 @@ TEST_CASE("boundary condition force evaluation") {
     // Checks the BoundaryConditionSet data structure only; PETSc assembly is
     // exercised by the vibration tests.
 
-    BoundaryConditionSet<3> bcs;
+    fall_n::bc::BoundaryConditionSet<3> bcs;
 
-    NodalForceBC<3> bc1;
+    fall_n::bc::NodalForceBC<3> bc1;
     bc1.node_id = 5;
-    bc1.components[0] = time_fn::constant(100.0);
-    bc1.components[1] = time_fn::harmonic(50.0, 2.0 * M_PI);
+    bc1.components[0] = fall_n::bc::constant(100.0);
+    bc1.components[1] = fall_n::bc::harmonic(50.0, 2.0 * M_PI);
     bcs.add_force(std::move(bc1));
 
     REQUIRE(bcs.forces().size() == 1);
@@ -152,12 +152,12 @@ TEST_CASE("boundary condition force evaluation") {
 // =============================================================================
 
 TEST_CASE("prescribed displacement boundary condition") {
-    BoundaryConditionSet<3> bcs;
+    fall_n::bc::BoundaryConditionSet<3> bcs;
 
-    PrescribedBC pbc;
+    fall_n::bc::PrescribedBC pbc;
     pbc.node_id = 3;
     pbc.local_dof = 0;
-    pbc.displacement = time_fn::linear_ramp(0.0, 1.0, 0.0, 0.01);
+    pbc.displacement = fall_n::bc::linear_ramp(0.0, 1.0, 0.0, 0.01);
 
     bcs.add_prescribed(std::move(pbc));
     REQUIRE(bcs.has_prescribed());
@@ -170,7 +170,7 @@ TEST_CASE("prescribed displacement boundary condition") {
 // =============================================================================
 
 TEST_CASE("initial conditions") {
-    BoundaryConditionSet<3> bcs;
+    fall_n::bc::BoundaryConditionSet<3> bcs;
     bcs.add_initial_condition({1, {0.01, 0.0, 0.0}, {0.0, 0.0, 0.0}});
     bcs.add_initial_condition({3, {0.01, 0.0, 0.0}, {0.0, 0.0, 0.0}});
 
@@ -324,7 +324,7 @@ TEST_CASE("free vibration with generalized-alpha") {
 
     // ── Set initial conditions: u₀ = 0.001 at x=1 face ─────────────
 
-    BoundaryConditionSet<3> bcs;
+    fall_n::bc::BoundaryConditionSet<3> bcs;
     // Initial displacement: 0.001 in x at nodes 1,3,5,7
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
         bcs.add_initial_condition({id, {0.001, 0.0, 0.0}, {0.0, 0.0, 0.0}});
@@ -383,7 +383,7 @@ TEST_CASE("free vibration with Rayleigh damping") {
 
     fall_n::DynamicAnalysis<ThreeDimensionalMaterial> dyn(&M);
 
-    BoundaryConditionSet<3> bcs;
+    fall_n::bc::BoundaryConditionSet<3> bcs;
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
         bcs.add_initial_condition({id, {0.001, 0.0, 0.0}, {0.0, 0.0, 0.0}});
     }
@@ -434,11 +434,11 @@ TEST_CASE("forced harmonic vibration") {
     double F0 = 0.1;   // force amplitude per node
     double omega_f = 10.0;  // forcing frequency
 
-    BoundaryConditionSet<3> bcs;
+    fall_n::bc::BoundaryConditionSet<3> bcs;
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
-        NodalForceBC<3> fbc;
+        fall_n::bc::NodalForceBC<3> fbc;
         fbc.node_id = id;
-        fbc.components[0] = time_fn::harmonic(F0, omega_f);
+        fbc.components[0] = fall_n::bc::harmonic(F0, omega_f);
         bcs.add_force(std::move(fbc));
     }
 
@@ -530,10 +530,10 @@ TEST_CASE("damping assemblers and mass method concepts") {
 // =============================================================================
 
 TEST_CASE("ground motion boundary condition") {
-    BoundaryConditionSet<3> bcs;
-    GroundMotionBC gm;
+    fall_n::bc::BoundaryConditionSet<3> bcs;
+    fall_n::bc::GroundMotionBC gm;
     gm.direction = 0;  // x-direction
-    gm.acceleration = time_fn::harmonic(9.81, 2.0 * M_PI);  // 1 Hz shaking
+    gm.acceleration = fall_n::bc::harmonic(9.81, 2.0 * M_PI);  // 1 Hz shaking
 
     bcs.add_ground_motion(std::move(gm));
     CHECK(bcs.has_ground_motion());

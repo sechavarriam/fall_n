@@ -181,7 +181,7 @@ static void run_seismic(Formulation formulation) {
     // ─────────────────────────────────────────────────────────────────────
     //  1. Parse earthquake record
     // ─────────────────────────────────────────────────────────────────────
-    auto eq_record = fall_n::GroundMotionRecord::from_file(
+    auto eq_record = fall_n::bc::GroundMotionRecord::from_file(
         EQ_FILE, GRAVITY_ACCEL);  // scale g → m/s²
 
     std::println("Earthquake record: {}", eq_record.name());
@@ -270,7 +270,7 @@ static void run_seismic(Formulation formulation) {
     model.fix_z(0.0);
     model.setup();
 
-    BoundaryConditionSet<3> bcs;
+    fall_n::bc::BoundaryConditionSet<3> bcs;
     bcs.add_ground_motion({0, eq_record.as_time_function()},3);  // X-direction
 
     // ─────────────────────────────────────────────────────────────────────

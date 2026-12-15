@@ -340,7 +340,7 @@ make_structural_section_material(const ReducedRCColumnStructuralRunSpec& spec)
     }
 
     const int cyclic_segments =
-        fall_n::cyclic_segment_count(cfg.amplitudes_m.size());
+        bc::cyclic_segment_count(cfg.amplitudes_m.size());
     const int baseline_segment_steps = std::max(cfg.steps_per_segment, 1);
 
     int continuation_segment_steps = baseline_segment_steps;

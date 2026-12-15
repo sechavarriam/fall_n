@@ -450,7 +450,7 @@ TEST_CASE("dynamic analysis records its timer phases") {
     fall_n::DynamicAnalysis<ThreeDimensionalMaterial> dyn(&M);
 
     // Small initial displacement to trigger dynamics
-    BoundaryConditionSet<3> bcs;
+    fall_n::bc::BoundaryConditionSet<3> bcs;
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
         bcs.add_initial_condition({id, {0.001, 0.0, 0.0}, {0.0, 0.0, 0.0}});
     }

@@ -189,7 +189,7 @@ private:
     // Ground motion influence vectors (one per direction with ground motion)
     struct GroundMotionInfo {
         std::size_t direction;
-        TimeFunction accel_fn;
+        bc::TimeFunction accel_fn;
         petsc::OwnedVec influence;   // M·ĝ_dir (precomputed)
     };
     std::vector<GroundMotionInfo> ground_motions_;
@@ -725,7 +725,7 @@ public:
     ///
     /// Convenience method that creates force and prescribed evaluators
     /// from the BC set.
-    void set_boundary_conditions(const BoundaryConditionSet<dim>& bcs) {
+    void set_boundary_conditions(const bc::BoundaryConditionSet<dim>& bcs) {
         // Force evaluator: evaluate all NodalForceBCs at time t
         if (!bcs.forces().empty()) {
             force_evaluator_ = [this, &bcs](double t, Vec f_ext_global) {
@@ -875,7 +875,7 @@ public:
     }
 
     /// Set initial conditions from a BoundaryConditionSet.
-    void set_initial_conditions(const BoundaryConditionSet<dim>& bcs) {
+    void set_initial_conditions(const bc::BoundaryConditionSet<dim>& bcs) {
         DM dm = model_->get_plex();
 
         if (!U_) FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, U_.ptr()));

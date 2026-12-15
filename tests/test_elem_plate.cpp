@@ -184,7 +184,7 @@ Deflection solve_plate(int cells, double t) {
     std::vector<double> load(static_cast<std::size_t>(count * count), 0.0);
     for (std::size_t e = 0; e < conns.size(); ++e) {
         const Eigen::VectorXd f =
-            surface_load::consistent_nodal_forces(D.cell(e), std::array<double, 3>{0.0, 0.0, pressure});
+            fall_n::bc::detail::consistent_nodal_forces(D.cell(e), std::array<double, 3>{0.0, 0.0, pressure});
         for (std::size_t a = 0; a < conns[e].size(); ++a) {
             load[static_cast<std::size_t>(conns[e][a])] += f[static_cast<Eigen::Index>(3 * a + 2)];
         }
@@ -340,12 +340,12 @@ TEST_CASE("surface traction on six-DOF shell nodes loads only the translations")
     model.setup();
     REQUIRE(D.node(0).dofs().size() == 6);
 
-    surface_load::apply_traction<3>(D.cells(), std::array<double, 3>{0.0, 0.0, pressure},
+    fall_n::bc::apply_traction<3>(D.cells(), std::array<double, 3>{0.0, 0.0, pressure},
                                     model.force_vector());
 
     std::vector<double> expected(static_cast<std::size_t>(count * count), 0.0);
     for (std::size_t e = 0; e < D.num_cells(); ++e) {
-        const Eigen::VectorXd f = surface_load::consistent_nodal_forces(
+        const Eigen::VectorXd f = fall_n::bc::detail::consistent_nodal_forces(
             D.cell(e), std::array<double, 3>{0.0, 0.0, pressure});
         for (std::size_t a = 0; a < D.cell(e).num_nodes(); ++a)
             expected[static_cast<std::size_t>(D.cell(e).node(a))] +=

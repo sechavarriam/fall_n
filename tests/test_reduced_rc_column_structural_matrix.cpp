@@ -593,7 +593,7 @@ bool reversal_guarded_continuation_refines_the_cyclic_history()
 
     const auto expected_history_points =
         static_cast<std::size_t>(
-            fall_n::cyclic_segment_count(cfg.amplitudes_m.size()) *
+            fall_n::bc::cyclic_segment_count(cfg.amplitudes_m.size()) *
                 cfg.steps_per_segment * 2 +
             1);
 

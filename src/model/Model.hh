@@ -473,8 +473,8 @@ public:
     //    M.constrain_dof_where(fn::PlaneSelector{0, 0.0}, 0);  // fix u_x only
     //    M.fix_x(0.0);  // fixes u_x, u_y, u_z (clamped)
 
-    void fix_x(const double val, const double tol = 1.0e-6) noexcept { constrain_where(fn::PlaneSelector{0, val, tol}); }
-    void fix_z(const double val, const double tol = 1.0e-6) noexcept { constrain_where(fn::PlaneSelector{2, val, tol}); }
+    void fix_x(const double val, const double tol = 1.0e-6) noexcept { constrain_where(fall_n::bc::PlaneSelector{0, val, tol}); }
+    void fix_z(const double val, const double tol = 1.0e-6) noexcept { constrain_where(fall_n::bc::PlaneSelector{2, val, tol}); }
 
     void apply_node_force(std::size_t node_idx, auto... force_components)
     requires (std::is_convertible_v<decltype(force_components), PetscScalar> && ...){
@@ -526,7 +526,7 @@ public:
         }
 
         std::array<double, dim> traction = {static_cast<double>(traction_components)...};
-        surface_load::apply_traction<dim>(surf_elems, traction, nodal_forces_.get());
+        fall_n::bc::apply_traction<dim>(surf_elems, traction, nodal_forces_.get());
     }
 
     // ═══════════════════════════════════════════════════════════════════

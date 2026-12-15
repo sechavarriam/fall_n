@@ -211,7 +211,7 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[1] Loading earthquake record: {}", EQ_NS);
 
-    auto eq_full = GroundMotionRecord::from_knet(EQ_NS);
+    auto eq_full = bc::GroundMotionRecord::from_knet(EQ_NS);
     // Skip P-wave zone: trim to [T_SKIP, T_SKIP+T_MAX]; times reset to start at 0
     auto eq = eq_full.trim(T_SKIP, T_SKIP + T_MAX);
 
@@ -327,7 +327,7 @@ int main(int argc, char* argv[]) {
     solver.set_rayleigh_damping(OMEGA_1, OMEGA_3, XI_DAMP);
     solver.set_force_function([](double /*t*/, Vec /*f*/) {});  // seismic only
 
-    BoundaryConditionSet<3> bcs;
+    bc::BoundaryConditionSet<3> bcs;
     bcs.add_ground_motion({0, eq.as_time_function()}, eq_scale);
     solver.set_boundary_conditions(bcs);
 

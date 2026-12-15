@@ -142,7 +142,7 @@ static void recompute_protocol_counts()
             static_cast<int>(PRESCRIBED_HISTORY_M.size()) - 1;
     } else {
         LATERAL_STEPS =
-            fall_n::cyclic_step_count(AMPLITUDES_M.size(), STEPS_PER_SEGMENT)
+            bc::cyclic_step_count(AMPLITUDES_M.size(), STEPS_PER_SEGMENT)
             * SEGMENT_SUBSTEP_FACTOR;
     }
     TOTAL_STEPS = AXIAL_PRELOAD_STEPS + LATERAL_STEPS;
@@ -564,11 +564,11 @@ void print_usage(const char* prog)
 [[nodiscard]] double target_drift(double runtime_p) noexcept
 {
     if (PRESCRIBED_HISTORY_M.size() >= 2u) {
-        return fall_n::sampled_displacement(
+        return bc::sampled_displacement(
             lateral_progress(runtime_p),
             std::span<const double>{PRESCRIBED_HISTORY_M});
     }
-    return fall_n::cyclic_displacement(
+    return bc::cyclic_displacement(
         lateral_progress(runtime_p),
         std::span<const double>{AMPLITUDES_M});
 }

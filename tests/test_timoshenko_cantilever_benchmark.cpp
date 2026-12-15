@@ -442,7 +442,7 @@ static void test_2_continuum_tip_load_z() {
     // ─── Diagnostic: verify face area via numerical integration ───
     {
         auto tip_elems = D.faces("Tip");
-        double tip_area = surface_load::compute_surface_area<DIM>(tip_elems);
+        double tip_area = fall_n::mesh::compute_surface_area<DIM>(tip_elems);
         std::cout << "  [DIAG] Tip face elements: " << tip_elems.size()
                   << "  Computed tip area: " << tip_area
                   << "  Expected: " << face_area
@@ -809,7 +809,7 @@ static void test_9_tet4_tip_load_z() {
 
     {
         auto tip_elems = D.faces("Tip");
-        double tip_area = surface_load::compute_surface_area<DIM>(tip_elems);
+        double tip_area = fall_n::mesh::compute_surface_area<DIM>(tip_elems);
         std::cout << "  [DIAG] Tip face elements: " << tip_elems.size()
                   << "  Computed tip area: " << tip_area
                   << "  Expected: " << face_area << "\n";
@@ -949,7 +949,7 @@ static void test_11_tet10_tip_load_z() {
 
     {
         auto tip_elems = D.faces("Tip");
-        double tip_area = surface_load::compute_surface_area<DIM>(tip_elems);
+        double tip_area = fall_n::mesh::compute_surface_area<DIM>(tip_elems);
         std::cout << "  [DIAG] Tip face elements: " << tip_elems.size()
                   << "  Computed tip area: " << tip_area
                   << "  Expected: " << face_area << "\n";

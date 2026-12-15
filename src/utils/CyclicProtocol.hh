@@ -17,7 +17,7 @@
 #include <cstddef>
 #include <span>
 
-namespace fall_n {
+namespace fall_n::bc {
 
 inline constexpr std::array<double, 4> kLegacyCyclicAmplitudesM{
     0.0025, 0.0050, 0.0100, 0.0200
@@ -97,4 +97,4 @@ inline double sampled_displacement(double p, std::span<const double> samples_m)
     return samples_m[seg] + f * (samples_m[seg + 1u] - samples_m[seg]);
 }
 
-} // namespace fall_n
+}  // namespace fall_n::bc

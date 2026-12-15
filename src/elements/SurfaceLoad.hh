@@ -39,7 +39,7 @@
 #include <fall_n/mesh/Cell.hh>
 
 
-namespace surface_load {
+namespace fall_n::bc::detail {
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Core: compute consistent nodal force vector for ONE surface element.
@@ -78,6 +78,10 @@ Eigen::VectorXd consistent_nodal_forces(
 }
 
 
+}  // namespace fall_n::bc::detail
+
+namespace fall_n::bc {
+
 // ─────────────────────────────────────────────────────────────────────────────
 //  Assemble consistent nodal forces from a collection of surface elements
 //  into a PETSc local vector (ADD_VALUES).
@@ -96,7 +100,7 @@ void apply_traction(
     Vec nodal_forces_local)
 {
     for (auto& surf_geo : surface_elements) {
-        Eigen::VectorXd f_e = consistent_nodal_forces<dim>(surf_geo, traction);
+        Eigen::VectorXd f_e = detail::consistent_nodal_forces<dim>(surf_geo, traction);
 
         const auto n_nodes = surf_geo.num_nodes();
 
@@ -128,6 +132,10 @@ void apply_traction(
 }
 
 
+}  // namespace fall_n::bc
+
+namespace fall_n::mesh {
+
 // ─────────────────────────────────────────────────────────────────────────────
 //  Convenience: compute total surface area of a set of surface elements.
 //  Useful for verification:  Area of face = L^2  for a cube of side L.
@@ -142,6 +150,6 @@ double compute_surface_area(std::span<fall_n::mesh::Cell<dim>> surface_elements)
     return total_area;
 }
 
-} // namespace surface_load
+}  // namespace fall_n::mesh
 
 #endif // FN_SURFACE_LOAD_HH

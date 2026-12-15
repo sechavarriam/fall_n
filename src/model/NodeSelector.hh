@@ -51,7 +51,7 @@
 #include <initializer_list>
 #include <utility>
 
-namespace fn {
+namespace fall_n::bc {
 
 // ─── Concept ─────────────────────────────────────────────────────────────────
 //
@@ -204,6 +204,6 @@ constexpr auto select_not(S s) {
     return SelectorNot<S>{std::move(s)};
 }
 
-} // namespace fn
+}  // namespace fall_n::bc
 
 #endif // FALL_N_NODE_SELECTOR_HH

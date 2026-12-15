@@ -21,7 +21,7 @@ void check_endpoints(Fn&& fn) {
 
 template <typename Fn>
 void check_peak_amplitudes(std::span<const double> amps, Fn&& fn) {
-    const int n_seg = fall_n::cyclic_segment_count(amps.size());
+    const int n_seg = fall_n::bc::cyclic_segment_count(amps.size());
     for (std::size_t k = 0; k < amps.size(); ++k) {
         const double A = amps[k];
         const double p_pos = static_cast<double>(3 * static_cast<int>(k) + 1) / n_seg;
@@ -35,7 +35,7 @@ void check_peak_amplitudes(std::span<const double> amps, Fn&& fn) {
 
 template <typename Fn>
 void check_cycle_symmetry(std::span<const double> amps, Fn&& fn) {
-    const int n_seg = fall_n::cyclic_segment_count(amps.size());
+    const int n_seg = fall_n::bc::cyclic_segment_count(amps.size());
     for (std::size_t k = 0; k < amps.size(); ++k) {
         const double p_asc = (3.0 * static_cast<double>(k) + 0.5) / static_cast<double>(n_seg);
         const double p_desc = (3.0 * static_cast<double>(k) + 1.25) / static_cast<double>(n_seg);
@@ -46,7 +46,7 @@ void check_cycle_symmetry(std::span<const double> amps, Fn&& fn) {
 template <typename Fn>
 void check_monotonicity(std::span<const double> amps, Fn&& fn) {
     constexpr int N = 4000;
-    const int n_seg = fall_n::cyclic_segment_count(amps.size());
+    const int n_seg = fall_n::bc::cyclic_segment_count(amps.size());
     // ascending, descending and returning branch of each cycle
     for (std::size_t k = 0; k < amps.size(); ++k) {
         for (int branch = 0; branch < 3; ++branch) {
@@ -64,14 +64,14 @@ void check_monotonicity(std::span<const double> amps, Fn&& fn) {
     }
 }
 
-constexpr auto legacy = std::span<const double>{fall_n::kLegacyCyclicAmplitudesM};
-constexpr auto extended = std::span<const double>{fall_n::kExtendedValidationAmplitudesM};
+constexpr auto legacy = std::span<const double>{fall_n::bc::kLegacyCyclicAmplitudesM};
+constexpr auto extended = std::span<const double>{fall_n::bc::kExtendedValidationAmplitudesM};
 
 }  // namespace
 
 TEST_CASE("protocol shape") {
-    auto legacy_fn = [](double p) { return fall_n::cyclic_displacement(p, legacy); };
-    auto extended_fn = [](double p) { return fall_n::cyclic_displacement(p, extended); };
+    auto legacy_fn = [](double p) { return fall_n::bc::cyclic_displacement(p, legacy); };
+    auto extended_fn = [](double p) { return fall_n::bc::cyclic_displacement(p, extended); };
 
     SUBCASE("20 amplitudes") {
         check_endpoints(legacy_fn);
@@ -88,13 +88,13 @@ TEST_CASE("protocol shape") {
 }
 
 TEST_CASE("known values") {
-    CHECK(approx(fall_n::cyclic_displacement(1.0 / 24.0, legacy), 0.00125));
-    CHECK(approx(fall_n::cyclic_displacement(1.0 / 12.0, legacy), 0.0025));
-    CHECK(approx(fall_n::cyclic_displacement(11.0 / 12.0, legacy), -0.020));
+    CHECK(approx(fall_n::bc::cyclic_displacement(1.0 / 24.0, legacy), 0.00125));
+    CHECK(approx(fall_n::bc::cyclic_displacement(1.0 / 12.0, legacy), 0.0025));
+    CHECK(approx(fall_n::bc::cyclic_displacement(11.0 / 12.0, legacy), -0.020));
 
-    const int n_seg = fall_n::cyclic_segment_count(extended.size());
+    const int n_seg = fall_n::bc::cyclic_segment_count(extended.size());
     const double p_pos_50 = static_cast<double>(3 * 5 + 1) / n_seg;
     const double p_neg_50 = static_cast<double>(3 * 5 + 2) / n_seg;
-    CHECK(approx(fall_n::cyclic_displacement(p_pos_50, extended), 0.050));
-    CHECK(approx(fall_n::cyclic_displacement(p_neg_50, extended), -0.050));
+    CHECK(approx(fall_n::bc::cyclic_displacement(p_pos_50, extended), 0.050));
+    CHECK(approx(fall_n::bc::cyclic_displacement(p_neg_50, extended), -0.050));
 }

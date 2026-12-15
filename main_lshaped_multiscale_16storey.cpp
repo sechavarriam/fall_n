@@ -968,7 +968,7 @@ template <typename ModelT>
 static void write_linear_newmark_audit(ModelT& model,
                                        Mat mass_matrix,
                                        Mat damping_matrix,
-                                       const std::array<TimeFunction, 3>& ground_accel,
+                                       const std::array<bc::TimeFunction, 3>& ground_accel,
                                        double eq_scale,
                                        double dt,
                                        double duration,
@@ -2939,9 +2939,9 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[1] Loading 3-component earthquake records...");
 
-    auto eq_ns_full = GroundMotionRecord::from_knet(EQ_NS);
-    auto eq_ew_full = GroundMotionRecord::from_knet(EQ_EW);
-    auto eq_ud_full = GroundMotionRecord::from_knet(EQ_UD);
+    auto eq_ns_full = bc::GroundMotionRecord::from_knet(EQ_NS);
+    auto eq_ew_full = bc::GroundMotionRecord::from_knet(EQ_EW);
+    auto eq_ud_full = bc::GroundMotionRecord::from_knet(EQ_UD);
 
     auto eq_ns = eq_ns_full.trim(start_time, start_time + duration);
     auto eq_ew = eq_ew_full.trim(start_time, start_time + duration);
@@ -3196,7 +3196,7 @@ int main(int argc, char* argv[]) {
         solver.set_initial_velocity(zero_velocity.get());
     }
 
-    BoundaryConditionSet<3> bcs;
+    bc::BoundaryConditionSet<3> bcs;
     bcs.add_ground_motion({0, eq_ns.as_time_function()}, eq_scale);  // X (NS)
     bcs.add_ground_motion({1, eq_ew.as_time_function()}, eq_scale);  // Y (EW)
     bcs.add_ground_motion({2, eq_ud.as_time_function()}, eq_scale);  // Z (UD)
@@ -3461,7 +3461,7 @@ int main(int argc, char* argv[]) {
 
     if (linear_newmark_audit_only) {
         std::println("\n[Audit] Running internal linear Newmark average-acceleration reference...");
-        const std::array<TimeFunction, 3> ground_accel = {
+        const std::array<bc::TimeFunction, 3> ground_accel = {
             eq_ns.as_time_function(),
             eq_ew.as_time_function(),
             eq_ud.as_time_function(),

@@ -89,16 +89,16 @@ struct CyclicValidationRunConfig {
             return static_cast<int>(
                 prescribed_displacement_history_m.size()) - 1;
         }
-        return fall_n::cyclic_step_count(amplitudes_m.size(), steps_per_segment);
+        return bc::cyclic_step_count(amplitudes_m.size(), steps_per_segment);
     }
 
     [[nodiscard]] double displacement(double p) const {
         if (has_prescribed_history()) {
-            return fall_n::sampled_displacement(
+            return bc::sampled_displacement(
                 p,
                 std::span<const double>{prescribed_displacement_history_m});
         }
-        return fall_n::cyclic_displacement(
+        return bc::cyclic_displacement(
             p, std::span<const double>{amplitudes_m});
     }
 
@@ -127,8 +127,8 @@ make_validation_config(ValidationProtocolPreset preset)
         return CyclicValidationRunConfig{
             .protocol_name = "legacy20",
             .execution_profile_name = "default",
-            .amplitudes_m = {fall_n::kLegacyCyclicAmplitudesM.begin(),
-                             fall_n::kLegacyCyclicAmplitudesM.end()},
+            .amplitudes_m = {bc::kLegacyCyclicAmplitudesM.begin(),
+                             bc::kLegacyCyclicAmplitudesM.end()},
             .steps_per_segment = 10,
             .max_steps = 0,
             .max_bisections = 6,
@@ -174,8 +174,8 @@ make_validation_config(ValidationProtocolPreset preset)
         return CyclicValidationRunConfig{
             .protocol_name = "extended100",
             .execution_profile_name = "default",
-            .amplitudes_m = {fall_n::kExtended100ValidationAmplitudesM.begin(),
-                             fall_n::kExtended100ValidationAmplitudesM.end()},
+            .amplitudes_m = {bc::kExtended100ValidationAmplitudesM.begin(),
+                             bc::kExtended100ValidationAmplitudesM.end()},
             .steps_per_segment = 10,
             .max_steps = 0,
             .max_bisections = 10,
@@ -220,8 +220,8 @@ make_validation_config(ValidationProtocolPreset preset)
     return CyclicValidationRunConfig{
         .protocol_name = "extended50",
         .execution_profile_name = "default",
-        .amplitudes_m = {fall_n::kExtendedValidationAmplitudesM.begin(),
-                         fall_n::kExtendedValidationAmplitudesM.end()},
+        .amplitudes_m = {bc::kExtendedValidationAmplitudesM.begin(),
+                         bc::kExtendedValidationAmplitudesM.end()},
         .steps_per_segment = 10,
         .max_steps = 0,
         .max_bisections = 8,

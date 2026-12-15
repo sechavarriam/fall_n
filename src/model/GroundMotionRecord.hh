@@ -52,7 +52,7 @@
 #include "BoundaryCondition.hh"   // TimeFunction, time_fn::piecewise_linear
 
 
-namespace fall_n {
+namespace fall_n::bc {
 
 // =============================================================================
 //  GroundMotionRecord — Stores a parsed acceleration time-history
@@ -109,7 +109,7 @@ public:
         // Ensure decay to zero after record ends
         data.emplace_back(times_.back() + 1.0, 0.0);
 
-        return time_fn::piecewise_linear(std::move(data));
+        return piecewise_linear(std::move(data));
     }
 
     // ── Post-processing ──────────────────────────────────────────────
@@ -575,6 +575,6 @@ private:
 };
 
 
-} // namespace fall_n
+}  // namespace fall_n::bc
 
 #endif // FALL_N_GROUND_MOTION_RECORD_HH

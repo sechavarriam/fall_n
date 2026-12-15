@@ -149,7 +149,7 @@ Run integrate(double dt) {
     model.inject_K(stiffness);
 
     fall_n::DynamicAnalysis<Policy> analysis(&model);
-    BoundaryConditionSet<3> conditions;
+    fall_n::bc::BoundaryConditionSet<3> conditions;
     conditions.add_initial_condition({free_node, {amplitude, 0.0, 0.0}, {0.0, 0.0, 0.0}});
     analysis.set_initial_conditions(conditions);
     analysis.setup();

@@ -42,7 +42,7 @@ TEST_CASE("K-NET parse of the Shiogama MYG012 EW component") {
     }
 
     // scale = 0.01 → cm/s² (gal) → m/s²
-    auto record = fall_n::GroundMotionRecord::from_knet(path, 0.01);
+    auto record = fall_n::bc::GroundMotionRecord::from_knet(path, 0.01);
 
     // Header: sampling frequency 100 Hz → dt = 0.01 s
     CHECK(std::abs(record.dt() - 0.01) < 1e-6);
@@ -64,7 +64,7 @@ TEST_CASE("K-NET loads all three components") {
     const char* suffixes[] = {"EW", "NS", "UD"};
     for (const auto* s : suffixes) {
         auto path = dir / ("MYG0121103111446." + std::string(s));
-        auto record = fall_n::GroundMotionRecord::from_knet(path, 0.01);
+        auto record = fall_n::bc::GroundMotionRecord::from_knet(path, 0.01);
         INFO("component " << s);
         CHECK(record.num_points() > 1000);
     }
@@ -78,7 +78,7 @@ TEST_CASE("K-NET parse of the Tsukidate MYG004 EW component") {
         return;
     }
 
-    auto record = fall_n::GroundMotionRecord::from_knet(path, 0.01);
+    auto record = fall_n::bc::GroundMotionRecord::from_knet(path, 0.01);
 
     CHECK(record.num_points() > 1000);
     // Strong motion
@@ -94,7 +94,7 @@ TEST_CASE("COSMOS V2 parse of the Chile 2010 Angol record") {
     }
 
     // scale = 0.01 → cm/s² → m/s²
-    auto record = fall_n::GroundMotionRecord::from_cosmos_v2(path, 0.01);
+    auto record = fall_n::bc::GroundMotionRecord::from_cosmos_v2(path, 0.01);
 
     // Header: 18001 points, dt = 0.010 s, duration ≈ 180 s
     CHECK(std::abs(record.dt() - 0.01) < 1e-6);
@@ -107,7 +107,7 @@ TEST_CASE("COSMOS V2 parse of the Chile 2010 Angol record") {
 
 TEST_CASE("trim extracts a time window from El Centro") {
     auto path = eq_dir() / "el_centro_1940_ns.dat";
-    auto record = fall_n::GroundMotionRecord::from_file(path, 1.0);
+    auto record = fall_n::bc::GroundMotionRecord::from_file(path, 1.0);
 
     auto trimmed = record.trim(2.0, 8.0);
 
@@ -124,7 +124,7 @@ TEST_CASE("trim extracts a time window from El Centro") {
 
 
 TEST_CASE("trim edge cases") {
-    auto record = fall_n::GroundMotionRecord::from_vectors(
+    auto record = fall_n::bc::GroundMotionRecord::from_vectors(
         {0.0, 1.0, 2.0, 3.0, 4.0},
         {1.0, 2.0, 3.0, 4.0, 5.0},
         "test");
@@ -148,13 +148,13 @@ TEST_CASE("trim edge cases") {
 TEST_CASE("from_auto detects the record format") {
     // Two-column → from_file
     auto path_tc = eq_dir() / "el_centro_1940_ns.dat";
-    auto rec_tc = fall_n::GroundMotionRecord::from_auto(path_tc, 1.0);
+    auto rec_tc = fall_n::bc::GroundMotionRecord::from_auto(path_tc, 1.0);
     CHECK(rec_tc.num_points() > 100);
 
     // K-NET → detected by "Origin Time"
     auto path_knet = eq_dir() / "Japan2011" / "Shiogama-MYG012" / "MYG0121103111446.EW";
     if (std::filesystem::exists(path_knet)) {
-        auto rec_knet = fall_n::GroundMotionRecord::from_auto(path_knet, 0.01);
+        auto rec_knet = fall_n::bc::GroundMotionRecord::from_auto(path_knet, 0.01);
         CHECK(rec_knet.num_points() > 1000);
         CHECK(std::abs(rec_knet.dt() - 0.01) < 1e-6);
     } else {
@@ -164,7 +164,7 @@ TEST_CASE("from_auto detects the record format") {
     // COSMOS V2 → detected by "CORRECTED ACCELEROGRAM"
     auto path_cos = eq_dir() / "Chile2010" / "angol1002271.v2";
     if (std::filesystem::exists(path_cos)) {
-        auto rec_cos = fall_n::GroundMotionRecord::from_auto(path_cos, 0.01);
+        auto rec_cos = fall_n::bc::GroundMotionRecord::from_auto(path_cos, 0.01);
         CHECK(rec_cos.num_points() > 1000);
         CHECK(std::abs(rec_cos.dt() - 0.01) < 1e-6);
     } else {
@@ -180,7 +180,7 @@ TEST_CASE("trimmed K-NET record as a time function") {
         return;
     }
 
-    auto record = fall_n::GroundMotionRecord::from_knet(path, 0.01);
+    auto record = fall_n::bc::GroundMotionRecord::from_knet(path, 0.01);
 
     // The most intense 30 s window
     auto trimmed = record.trim(50.0, 80.0);
