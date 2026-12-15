@@ -203,14 +203,14 @@ public:
             sub.kin_A = ek.kin_A;
             sub.kin_B = ek.kin_B;
 
-            auto pspec = mesh::align_to_beam(
+            auto pspec = mesh::BoxSpec::along(
                 ek.endpoint_A, ek.endpoint_B, ek.up_direction,
-                spec.section_width, spec.section_height,
-                spec.nx, spec.ny, spec.nz,
-                "solid", spec.hex_order);
-            pspec.longitudinal_bias_power = spec.longitudinal_bias_power;
-            pspec.longitudinal_bias_location =
-                spec.longitudinal_bias_location;
+                {.width = spec.section_width,
+                 .height = spec.section_height,
+                 .nx = spec.nx, .ny = spec.ny, .nz = spec.nz,
+                 .hex = spec.hex_order,
+                 .longitudinal_bias_power = spec.longitudinal_bias_power,
+                 .longitudinal_bias_location = spec.longitudinal_bias_location});
 
             if (spec.has_rebar()) {
                 // Pass physical (y,z) bar positions directly — the rebar

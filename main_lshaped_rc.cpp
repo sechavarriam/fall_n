@@ -215,9 +215,9 @@ static std::vector<MultiscaleSubModel> build_reinforced_sub_models(
 
     // Phase 1 (sequential): build reinforced prismatic domains
     for (const auto& ek : critical_elements) {
-        auto pspec = mesh::align_to_beam(
+        auto pspec = mesh::BoxSpec::along(
             ek.endpoint_A, ek.endpoint_B, ek.up_direction,
-            COL_B, COL_H, SUB_NX, SUB_NY, SUB_NZ);
+            {.width = COL_B, .height = COL_H, .nx = SUB_NX, .ny = SUB_NY, .nz = SUB_NZ});
 
         auto rd =
             make_reinforced_prismatic_domain(pspec, rebar_spec);

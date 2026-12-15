@@ -274,7 +274,7 @@ TEST_CASE("rotated beam element") {
 
     // R maps global→local: beam axis (global Y) → local X
     // local x = global Y, local y = global Z, local z = -global X
-    // (depends on align_to_beam cross product convention)
+    // (depends on the cross product convention of mesh::BoxSpec::along)
     // A general R consistent with up=Z, axis=Y
     Eigen::Matrix3d Rt;  // R^T: local→global
     Rt.col(0) = Eigen::Vector3d(0.0, 1.0, 0.0);   // local x → global Y

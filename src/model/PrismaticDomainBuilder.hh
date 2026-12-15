@@ -232,7 +232,8 @@ struct BoxGrid {
 struct BoxSpec {
     double width;    // X-extent
     double height;   // Y-extent
-    double length;   // Z-extent (beam axis direction)
+    double length = 0.0;  // Z-extent (beam axis direction); set it, or let BoxSpec::along
+                          // set it. make_box rejects a length that is not positive.
     int    nx;       // elements in X
     int    ny;       // elements in Y
     int    nz;       // elements in Z
@@ -263,6 +264,55 @@ struct BoxSpec {
     std::array<double, 3> e_z = {0.0, 0.0, 1.0};
 
     std::string group = "solid";
+
+    /// The box `cross` laid along the segment from `a` to `b`, the axis of a beam element.
+    ///
+    /// The result keeps every field of `cross` (width along e_x, height along e_y,
+    /// divisions, cell type, bias, corner levels, group) and replaces the placement:
+    ///
+    ///     e_z = (b − a) / |b − a|            beam axis
+    ///     e_x = (up × e_z) / |up × e_z|      weak axis
+    ///     e_y = e_z × e_x                     strong axis, the part of `up` normal to e_z
+    ///     length = |b − a|,  origin = a
+    ///
+    /// The origin is the end `a` and not the midpoint, because the box spans local
+    /// z in [0, length] from face A.
+    ///
+    /// \param a, b   end points of the axis [L], distinct
+    /// \param up     reference direction of the strong axis, not parallel to b − a
+    /// \param cross  section and mesh of the box; its length, origin and frame are ignored
+    /// \return the placed box
+    /// \throws std::invalid_argument if a = b or `up` is parallel to b − a
+    [[nodiscard]] static BoxSpec along(const std::array<double, 3>& a,
+                                       const std::array<double, 3>& b,
+                                       const std::array<double, 3>& up,
+                                       BoxSpec cross)
+    {
+        const std::array<double, 3> ab{b[0] - a[0], b[1] - a[1], b[2] - a[2]};
+        const double L = std::sqrt(ab[0] * ab[0] + ab[1] * ab[1] + ab[2] * ab[2]);
+        if (!(L > 0.0))
+            throw std::invalid_argument("mesh::BoxSpec::along: the end points coincide");
+        const std::array<double, 3> ez{ab[0] / L, ab[1] / L, ab[2] / L};
+
+        std::array<double, 3> ex{up[1] * ez[2] - up[2] * ez[1],
+                                 up[2] * ez[0] - up[0] * ez[2],
+                                 up[0] * ez[1] - up[1] * ez[0]};
+        const double norm_x = std::sqrt(ex[0] * ex[0] + ex[1] * ex[1] + ex[2] * ex[2]);
+        if (!(norm_x > 0.0))
+            throw std::invalid_argument("mesh::BoxSpec::along: `up` is parallel to the axis");
+        ex = {ex[0] / norm_x, ex[1] / norm_x, ex[2] / norm_x};
+
+        const std::array<double, 3> ey{ez[1] * ex[2] - ez[2] * ex[1],
+                                       ez[2] * ex[0] - ez[0] * ex[2],
+                                       ez[0] * ex[1] - ez[1] * ex[0]};
+
+        cross.length = L;
+        cross.origin = a;
+        cross.e_x = ex;
+        cross.e_y = ey;
+        cross.e_z = ez;
+        return cross;
+    }
 };
 
 inline std::vector<double>
@@ -275,6 +325,10 @@ bias_axis(
     if (subdivisions <= 0) {
         throw std::invalid_argument(
             "PrismaticDomainBuilder requires positive longitudinal subdivisions.");
+    }
+    if (!(length > 0.0)) {
+        throw std::invalid_argument(
+            "PrismaticDomainBuilder requires a positive length.");
     }
     if (!(bias_power > 0.0)) {
         throw std::invalid_argument(
@@ -586,66 +640,6 @@ make_box(const BoxSpec& spec)
     domain.build();
 
     return {std::move(domain), std::move(grid)};
-}
-
-
-// ─────────────────────────────────────────────────────────────────────
-//  align_to_beam — build a PrismaticSpec aligned to a beam element
-// ─────────────────────────────────────────────────────────────────────
-//
-//  Given two endpoint coordinates (node A and node B of a beam) and a
-//  reference "up" vector, returns a PrismaticSpec whose Z-axis is
-//  aligned with the beam axis, Y with the strong-axis (up), and X
-//  with the cross product.
-//
-//  width/height define the cross-section extents; length is set to
-//  the distance |B − A|.
-//
-inline BoxSpec align_to_beam(
-    std::array<double, 3> A,
-    std::array<double, 3> B,
-    std::array<double, 3> up,
-    double width, double height,
-    int nx, int ny, int nz,
-    const std::string& group = "solid",
-    Hex hex_order = Hex::hex8)
-{
-    // e_z = beam axis (A → B normalised)
-    std::array<double, 3> ab{B[0]-A[0], B[1]-A[1], B[2]-A[2]};
-    double L = std::sqrt(ab[0]*ab[0] + ab[1]*ab[1] + ab[2]*ab[2]);
-    std::array<double, 3> ez{ab[0]/L, ab[1]/L, ab[2]/L};
-
-    // e_x = up × e_z (weak axis)
-    std::array<double, 3> ex{
-        up[1]*ez[2] - up[2]*ez[1],
-        up[2]*ez[0] - up[0]*ez[2],
-        up[0]*ez[1] - up[1]*ez[0]
-    };
-    double nex = std::sqrt(ex[0]*ex[0] + ex[1]*ex[1] + ex[2]*ex[2]);
-    ex = {ex[0]/nex, ex[1]/nex, ex[2]/nex};
-
-    // e_y = e_z × e_x (strong axis, ≈ up direction)
-    std::array<double, 3> ey{
-        ez[1]*ex[2] - ez[2]*ex[1],
-        ez[2]*ex[0] - ez[0]*ex[2],
-        ez[0]*ex[1] - ez[1]*ex[0]
-    };
-
-    // The prismatic mesh uses local z in [0,L], so the placement
-    // origin must be face A. Using the midpoint shifts every local
-    // continuous column by L/2 along the macro element axis.
-    std::array<double, 3> origin{A[0], A[1], A[2]};
-
-    return BoxSpec{
-        .width  = width,
-        .height = height,
-        .length = L,
-        .nx = nx, .ny = ny, .nz = nz,
-        .hex = hex_order,
-        .origin = origin,
-        .e_x = ex, .e_y = ey, .e_z = ez,
-        .group = group
-    };
 }
 
 }  // namespace fall_n::mesh

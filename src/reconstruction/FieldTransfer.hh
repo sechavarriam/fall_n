@@ -503,11 +503,13 @@ SubModelResult build_beam_submodel(
     std::array<double, 3> up{R(1, 0), R(1, 1), R(1, 2)};
 
     // Build prismatic mesh
-    auto pspec = mesh::align_to_beam(A, B, up,
-                               spec.section_width, spec.section_height,
-                               spec.nx, spec.ny, spec.nz);
-    pspec.longitudinal_bias_power = spec.longitudinal_bias_power;
-    pspec.longitudinal_bias_location = spec.longitudinal_bias_location;
+    auto pspec = mesh::BoxSpec::along(
+        A, B, up,
+        {.width = spec.section_width,
+         .height = spec.section_height,
+         .nx = spec.nx, .ny = spec.ny, .nz = spec.nz,
+         .longitudinal_bias_power = spec.longitudinal_bias_power,
+         .longitudinal_bias_location = spec.longitudinal_bias_location});
     auto [domain, grid] = mesh::make_box(pspec);
 
     // Extract section kinematics at both ends

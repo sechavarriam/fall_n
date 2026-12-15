@@ -4398,7 +4398,7 @@ int main(int argc, char* argv[]) {
         ek.kin_B        = kin_B;
         ek.endpoint_A   = beam->geometry().position(std::array{-1.0});
         ek.endpoint_B   = beam->geometry().position(std::array{+1.0});
-        // align_to_beam() tiende `section_width` sobre `up x eje` y
+        // BoxSpec::along() tiende `section_width` sobre `up x eje` y
         // `section_height` sobre `up`.  La seccion de fibras coloca b sobre el
         // eje local y de la viga-columna y h sobre su eje local z
         // (RCSectionBuilder: y_edge = b/2, z_edge = h/2), de modo que `up` debe

@@ -7,6 +7,7 @@
 #include <memory>
 #include <vector>
 #include <array>
+#include <stdexcept>
 
 #include <petsc.h>
 #include <Eigen/Dense>
@@ -202,12 +203,50 @@ TEST_CASE("boundary displacements map to continuum nodes") {
 // =============================================================================
 //
 //  Exercises the same composition that build_beam_submodel performs:
-//    align_to_beam → make_prismatic_domain → compute_boundary_displacements
+//    BoxSpec::along → make_box → compute_boundary_displacements
 //  using manually constructed SectionKinematics (no real beam solve).
 //
 //  Beam: cantilever along global X, L=2, section 0.3×0.5.
 //  Clamped end (A, x=0) has zero displacement.
 //  Free end   (B, x=2) has transverse displacement and rotation.
+
+TEST_CASE("BoxSpec::along lays the box on the beam axis") {
+    using fall_n::mesh::BoxSpec;
+    using fall_n::mesh::Hex;
+    const std::array<double, 3> a{1.0, 2.0, 3.0};
+    const std::array<double, 3> b{5.0, 2.0, 3.0};  // axis along +X, length 4
+    const std::array<double, 3> up{0.0, 1.0, 0.0};
+
+    const BoxSpec box = BoxSpec::along(
+        a, b, up,
+        {.width = 0.3, .height = 0.5, .nx = 2, .ny = 3, .nz = 4, .hex = Hex::hex27,
+         .longitudinal_bias_power = 1.5, .group = "core"});
+
+    // e_z = (b - a)/|b - a|, e_x = up x e_z, e_y = e_z x e_x
+    CHECK(box.length == doctest::Approx(4.0));
+    CHECK(box.origin == a);
+    CHECK(box.e_z == std::array<double, 3>{1.0, 0.0, 0.0});
+    CHECK(box.e_x == std::array<double, 3>{0.0, 0.0, -1.0});
+    CHECK(box.e_y == std::array<double, 3>{0.0, 1.0, 0.0});
+    // the section and the mesh come from the argument unchanged
+    CHECK(box.width == 0.3);
+    CHECK(box.height == 0.5);
+    CHECK(box.nx == 2);
+    CHECK(box.ny == 3);
+    CHECK(box.nz == 4);
+    CHECK(box.hex == Hex::hex27);
+    CHECK(box.longitudinal_bias_power == 1.5);
+    CHECK(box.group == "core");
+
+    // degenerate input throws instead of returning a frame of NaN
+    CHECK_THROWS_AS((void)BoxSpec::along(a, a, up, {.width = 0.3, .height = 0.5, .nx = 1, .ny = 1, .nz = 1}),
+                    std::invalid_argument);
+    CHECK_THROWS_AS((void)BoxSpec::along(a, b, {2.0, 0.0, 0.0}, {.width = 0.3, .height = 0.5, .nx = 1, .ny = 1, .nz = 1}),
+                    std::invalid_argument);
+    // a box whose length was never set is rejected by make_box
+    CHECK_THROWS_AS((void)fall_n::mesh::make_box({.width = 0.3, .height = 0.5, .nx = 1, .ny = 1, .nz = 1}),
+                    std::invalid_argument);
+}
 
 TEST_CASE("sub-model pipeline builds the mesh and boundary displacements") {
     const double b = 0.3;   // section width  (y-direction in beam local)
@@ -220,7 +259,8 @@ TEST_CASE("sub-model pipeline builds the mesh and boundary displacements") {
     std::array<double, 3> up{0.0, 1.0, 0.0};  // local y = global Y
 
     // Create prismatic hex mesh aligned to the beam
-    auto pspec = fall_n::mesh::align_to_beam(A, B, up, b, h, 2, 2, 4);
+    auto pspec = fall_n::mesh::BoxSpec::along(
+        A, B, up, {.width = b, .height = h, .nx = 2, .ny = 2, .nz = 4});
     auto [domain, grid] = fall_n::mesh::make_box(pspec);
 
     CHECK(grid.num_nodes() == 3 * 3 * 5);
