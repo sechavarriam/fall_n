@@ -310,7 +310,7 @@ inline void fields(const KoBatheState& s, InternalFieldSnapshot& out)
     set_plastic_strain(out, s.eps_p());
     out.equivalent_plastic_strain = s.eps_bar_p();
     set_cracks(out, s);
-    set_fracture_history(out, s);
+    set_fracture_history(out, s.sigma_o_max, s.tau_o_max, s.fracture_history_measure);
 }
 static_assert(FieldSource<KoBatheState>);
 

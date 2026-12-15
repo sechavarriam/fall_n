@@ -229,12 +229,15 @@ void set_cracks(InternalFieldSnapshot& out, const State& s)
 }
 
 /// Fracturing history invariants and the measure they refer to.
-template <class State>
-void set_fracture_history(InternalFieldSnapshot& out, const State& s)
+///
+/// The caller passes the two peaks of its own state: each law names them by what they
+/// measure, and `measure` says which pair they are.
+inline void set_fracture_history(InternalFieldSnapshot& out, double normal, double shear,
+                                 FractureHistoryMeasure measure)
 {
-    out.sigma_o_max = s.sigma_o_max;
-    out.tau_o_max = s.tau_o_max;
-    out.fracture_history_measure = State::fracture_history_measure;
+    out.sigma_o_max = normal;
+    out.tau_o_max = shear;
+    out.fracture_history_measure = measure;
 }
 
 

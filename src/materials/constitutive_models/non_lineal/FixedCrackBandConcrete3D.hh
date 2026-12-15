@@ -81,7 +81,7 @@ inline void fields(const FixedCrackBandConcrete3DState& s, InternalFieldSnapshot
 {
     out.damage = s.d();
     set_cracks(out, s);
-    set_fracture_history(out, s);
+    set_fracture_history(out, s.sigma_o_max, s.tau_o_max, s.fracture_history_measure);
 }
 static_assert(FieldSource<FixedCrackBandConcrete3DState>);
 

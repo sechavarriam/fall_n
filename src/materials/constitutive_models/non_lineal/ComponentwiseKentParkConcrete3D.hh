@@ -78,7 +78,7 @@ inline void fields(const ComponentwiseKentParkConcrete3DState& s, InternalFieldS
 {
     out.damage = s.d();
     set_cracks(out, s);
-    set_fracture_history(out, s);
+    set_fracture_history(out, s.sigma_o_max, s.tau_o_max, s.fracture_history_measure);
 }
 static_assert(FieldSource<ComponentwiseKentParkConcrete3DState>);
 

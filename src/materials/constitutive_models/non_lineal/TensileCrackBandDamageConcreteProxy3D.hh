@@ -80,7 +80,7 @@ inline void fields(const TensileCrackBandDamageConcreteProxy3DState& s, Internal
 {
     out.damage = s.damage;
     set_cracks(out, s);
-    set_fracture_history(out, s);
+    set_fracture_history(out, s.sigma_o_max, s.tau_o_max, s.fracture_history_measure);
 }
 static_assert(FieldSource<TensileCrackBandDamageConcreteProxy3DState>);
 
