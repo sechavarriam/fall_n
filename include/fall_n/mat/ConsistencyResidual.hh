@@ -63,9 +63,9 @@ concept ConsistencyJacobian = requires(
 /// and f is relation.yield_value at the effective (back-stress-shifted) corrected state. The
 /// flow direction stays at its trial value n̂, which is exact for the von Mises radial return,
 /// where the deviator keeps its direction during the correction
-/// [SimoHughes1998_ComputationalInelasticity]; for a criterion whose normal rotates along the
-/// return it is an approximation (not checked). The yield function is evaluated afresh rather
-/// than through a closed-form slope, so the residual holds for any hardening law.
+/// [SimoHughes1998_ComputationalInelasticity], the only one mat::Plasticity admits
+/// (VonMisesComposition). The yield function is evaluated afresh rather than through a
+/// closed-form slope, so the residual holds for any hardening law.
 struct YieldResidual {
     /// r(Δγ) [F/L²].
     ///
@@ -99,8 +99,7 @@ struct YieldResidual {
 ///
 /// That is −√(2/3)(3G + H) in three dimensions and −√(2/3)(E + H) in uniaxial stress, with H
 /// evaluated at the evolved state, so it is the exact derivative of YieldResidual for von
-/// Mises with associative flow and isotropic hardening, linear or not. For another
-/// composition it is the von Mises slope (not checked).
+/// Mises with associative flow and isotropic hardening, linear or not.
 struct AnalyticJacobian {
     /// dr/dΔγ at Δγ [F/L²]; the residual policy and the trial state are not read.
     ///

@@ -48,6 +48,8 @@ bool approx_equal(const Eigen::MatrixBase<D1>& a,
 
 template <int OffsetMilliUnits>
 struct OffsetYieldFunction {
+    static constexpr bool has_unit_slopes = true;
+
     template <std::size_t N, typename YieldCriterionT, typename HardeningT>
     [[nodiscard]] double value(const YieldCriterionT& yield,
                                const fall_n::mat::ElasticTrial<N>& trial,
@@ -1417,4 +1419,127 @@ TEST_CASE("constants without a response are rejected at construction") {
     CHECK_NOTHROW((Law3D{E, 0.3, 0.250, -0.9 * three_G}));
     CHECK_NOTHROW((Law1D{E, 0.3, 0.250, -0.9 * E}));
     CHECK_NOTHROW((Law3D{E, 0.499, 0.250, 0.0}));
+}
+
+
+// ─── Compositions the closed forms cover ─────────────────────────────────────
+
+namespace {
+
+// Hydrostatic-pressure criterion, q = |p| with the normal along the identity.
+struct PressureCriterion {
+    template <std::size_t N>
+    [[nodiscard]] double equivalent_stress(const fall_n::mat::ElasticTrial<N>& trial) const {
+        return std::abs(trial.hydrostatic);
+    }
+    template <std::size_t N>
+    [[nodiscard]] Eigen::Vector<double, N> gradient(
+        const fall_n::mat::ElasticTrial<N>&) const {
+        Eigen::Vector<double, N> n = Eigen::Vector<double, N>::Zero();
+        n.template head<3>().setConstant(1.0 / std::sqrt(3.0));
+        return n;
+    }
+};
+
+// Flow along the first axis, whatever the criterion.
+struct AxialFlow {
+    template <std::size_t N, typename YieldF>
+    [[nodiscard]] Eigen::Vector<double, N> direction(
+        const YieldF&, const fall_n::mat::ElasticTrial<N>&) const {
+        return Eigen::Vector<double, N>::Unit(0);
+    }
+};
+
+// Yield function in squared form, f = q^2 - s_y^2, whose slopes depend on the stress.
+struct SquaredYield {
+    template <std::size_t N, typename YieldCriterionT, typename HardeningT>
+    [[nodiscard]] double value(
+        const YieldCriterionT& yield,
+        const fall_n::mat::ElasticTrial<N>& trial,
+        const HardeningT& hardening,
+        const typename HardeningT::state_type& state) const {
+        const double q = yield.equivalent_stress(trial);
+        const double s_y = hardening.yield_stress(state);
+        return q * q - s_y * s_y;
+    }
+};
+
+using fall_n::mat::AssociatedFlow;
+using fall_n::mat::EquivalentYield;
+using fall_n::mat::LinearIsotropicHardening;
+using fall_n::mat::VonMises;
+
+template <class Criterion, class Flow, class YieldFn>
+concept Composes = requires {
+    typename fall_n::mat::Plasticity<
+        fall_n::mat::Solid3D, Criterion, LinearIsotropicHardening, Flow, YieldFn>;
+};
+
+// Each part models the concept of its slot...
+static_assert(fall_n::mat::YieldCriterion<PressureCriterion, 6>);
+static_assert(fall_n::mat::FlowRule<AxialFlow, 6, VonMises>);
+static_assert(fall_n::mat::YieldFunction<SquaredYield, 6, VonMises, LinearIsotropicHardening>);
+
+// ...and the return map and the tangent of the law hold for none of them.
+static_assert(Composes<VonMises, AssociatedFlow, EquivalentYield>);
+static_assert(Composes<VonMises, AssociatedFlow, OffsetYieldFunction<50>>);
+static_assert(!Composes<PressureCriterion, AssociatedFlow, EquivalentYield>);
+static_assert(!Composes<VonMises, AxialFlow, EquivalentYield>);
+static_assert(!Composes<VonMises, AssociatedFlow, SquaredYield>);
+
+// Linear hardening about a yield surface whose center is not the origin.
+struct ShiftedCenterHardening {
+    struct state_type {
+        double eps_bar_p{0.0};
+        Eigen::Vector<double, 6> backstress =
+            (Eigen::Vector<double, 6>() << 40.0, -30.0, -10.0, 5.0, 0.0, 20.0).finished();
+    };
+    static constexpr bool has_constant_modulus = true;
+
+    double s0{250.0};
+    double H{2000.0};
+
+    [[nodiscard]] double yield_stress(const state_type& a) const {
+        return s0 + H * a.eps_bar_p;
+    }
+    [[nodiscard]] double modulus(const state_type&) const { return H; }
+    [[nodiscard]] state_type evolve(const state_type& a, double dg) const {
+        return {a.eps_bar_p + std::sqrt(2.0 / 3.0) * dg, a.backstress};
+    }
+};
+
+} // namespace
+
+TEST_CASE("a yield surface with a fixed center keeps the closed forms exact") {
+    using Law = VonMisesLaw<
+        fall_n::mat::Solid3D, ShiftedCenterHardening, fall_n::mat::RadialReturn>;
+    const Law law{200.0e3, 0.3, ShiftedCenterHardening{}};
+    const Law::state_type virgin{};
+
+    const auto stress_at = [&law, &virgin](const Eigen::Vector<double, 6>& strain) {
+        fall_n::mat::Strain<6> eps;
+        eps.set_strain(strain);
+        const auto sigma = law.stress(eps, virgin);
+        return Eigen::Vector<double, 6>{sigma.components()};
+    };
+
+    const Eigen::Vector<double, 6> strain = sheared_strain();
+    fall_n::mat::Strain<6> eps;
+    eps.set_strain(strain);
+    auto alpha = virgin;
+    law.commit(alpha, eps);
+
+    // |s - beta| reaches the hardened yield stress.
+    const auto corrected = law.effective_trial(law.make_trial(stress_at(strain)), alpha);
+    CHECK(VonMises::equivalent_stress(corrected)
+          == doctest::Approx(law.yield_stress(alpha)).epsilon(1e-12));
+
+    const double h = 1.0e-8;
+    Eigen::Matrix<double, 6, 6> C_fd;
+    for (int j = 0; j < 6; ++j) {
+        const Eigen::Vector<double, 6> step = h * Eigen::Vector<double, 6>::Unit(j);
+        C_fd.col(j) = (stress_at(strain + step) - stress_at(strain - step)) / (2.0 * h);
+    }
+    const Eigen::Matrix<double, 6, 6> C = law.tangent(eps, virgin);
+    CHECK((C - C_fd).norm() < 1.0e-6 * C_fd.norm());
 }

@@ -10,6 +10,7 @@
 /// composition with linear isotropic hardening and associated flow, and its state.
 
 #include <cmath>
+#include <concepts>
 #include <cstddef>
 #include <format>
 #include <iostream>
@@ -34,9 +35,12 @@ namespace fall_n::mat::detail {
 
 /// Whether a hardening state carries a back stress β, the center of the yield surface.
 ///
-/// A state with a member `backstress` convertible to Eigen::VectorXd (tensor Voigt components,
-/// [F/L²]) makes Plasticity::effective_trial evaluate the criterion on s − β instead of s. No
-/// hardening law of the library has such a state, so the shift is compiled out.
+/// A state with a member `backstress` convertible to Eigen::VectorXd (a deviator in tensor Voigt
+/// components, [F/L²]) makes Plasticity::effective_trial evaluate the criterion on s − β instead
+/// of s. The return map and its tangent hold for a β that evolve leaves unchanged. Known
+/// limitation: evolve does not receive the flow direction, so β cannot follow the plastic flow
+/// and kinematic hardening cannot be expressed. No hardening law of the library has such a
+/// state, so the shift is compiled out.
 ///
 /// \tparam StateT  the state_type of a HardeningLaw
 template <typename StateT>
@@ -47,6 +51,26 @@ concept HasBackstress = requires(const StateT& s) {
 }  // namespace fall_n::mat::detail
 
 namespace fall_n::mat {
+
+/// Composition whose return map and consistent tangent are the closed forms of Plasticity.
+///
+/// consistency_modulus, corrected_stress and consistent_tangent are written for the von Mises
+/// criterion, plastic flow along its normal and a yield function with unit slopes in q and σ_y
+/// [SimoHughes1998_ComputationalInelasticity]. The criterion and the flow rule are VonMises and
+/// AssociatedFlow or types derived from them.
+///
+/// Known limitation: a criterion whose normal turns along the return, a non-associative flow or
+/// a yield function of another form needs its own corrector and tangent, which the parts of
+/// Plasticity do not provide.
+///
+/// \tparam YieldF   the yield criterion
+/// \tparam Flow     the flow rule
+/// \tparam YieldFn  the yield function
+template <typename YieldF, typename Flow, typename YieldFn>
+concept VonMisesComposition =
+    std::derived_from<YieldF, VonMises> &&
+    std::derived_from<Flow, AssociatedFlow> &&
+    UnitSlopeYield<YieldFn>;
 
 /// Rate-independent small-strain plasticity law assembled from interchangeable parts.
 ///
@@ -74,22 +98,22 @@ namespace fall_n::mat {
 /// components do not carry, and plane stress needs a return whose flow direction changes
 /// during the correction, which the radial return does not provide.
 ///
-/// Known limitation: corrected_stress, consistency_modulus and consistent_tangent are the
+/// Supported compositions. corrected_stress, consistency_modulus and consistent_tangent are the
 /// closed forms of the von Mises criterion with associative flow and isotropic hardening
-/// [SimoHughes1998_ComputationalInelasticity]. Another composition compiles, and its results
-/// are correct only where these closed forms still hold (not checked).
+/// [SimoHughes1998_ComputationalInelasticity], and the concept VonMisesComposition admits only
+/// the criteria, flow rules and yield functions they hold for. The hardening law is free: any
+/// σ_y(ε̄ᵖ) with NewtonReturn, and a LinearHardening also with RadialReturn.
 ///
 /// The J₂ composition in three dimensions models Law, InelasticLaw and DrivenLaw (checked by
 /// the static assertions at the end of this file).
 ///
 /// \tparam MaterialPolicy  ContinuumSpace<6> (Solid3D) or ContinuumSpace<1> (Uniaxial)
 ///                         (checked by a static_assert)
-/// \tparam YieldF          models YieldCriterion for num_components components, e.g. VonMises
+/// \tparam YieldF          models YieldCriterion for num_components components: VonMises
 /// \tparam Hardening       models HardeningLaw, e.g. LinearIsotropicHardening
-/// \tparam Flow            models FlowRule for num_components and YieldF; AssociatedFlow by
-///                         default
-/// \tparam YieldFn         models YieldFunction for num_components, YieldF and Hardening;
-///                         EquivalentYield (f = q − σ_y) by default
+/// \tparam Flow            models FlowRule for num_components and YieldF: AssociatedFlow
+/// \tparam YieldFn         models YieldFunction for num_components, YieldF and Hardening, and
+///                         UnitSlopeYield; EquivalentYield (f = q − σ_y) by default
 /// \tparam ReturnAlg       models ReturnMapping for this law (checked by a static_assert where
 ///                         stress, tangent or commit is instantiated); RadialReturn by default,
 ///                         which needs a LinearHardening
@@ -108,6 +132,7 @@ template <
                                  MaterialPolicy::strain_type::num_components,
                                  YieldF,
                                  Hardening>
+          && VonMisesComposition<YieldF, Flow, YieldFn>
 class Plasticity {
 
     static_assert(MaterialPolicy::strain_type::num_components == 6 ||
