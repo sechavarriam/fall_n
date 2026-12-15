@@ -291,8 +291,9 @@ reconstruction::BeamFieldPoint3D reconstruct_beam_point(
     const Eigen::Vector3d x_ref_mid = Eigen::Map<const Eigen::Vector3d>(x_ref.data());
     const Eigen::Vector3d offset_local{0.0, y, z};
 
-    const auto theta = element.sample_rotation_vector_local(xi, u_loc);
-    const auto u_local = element.sample_centerline_translation_local(xi, u_loc)
+    // Written types: with auto both would be Eigen expressions over temporaries that end here.
+    const Eigen::Vector3d theta = element.sample_rotation_vector_local(xi, u_loc);
+    const Eigen::Vector3d u_local = element.sample_centerline_translation_local(xi, u_loc)
         + theta.cross(offset_local);
     const auto e = element.sample_generalized_strain_local(xi, u_loc);
 

@@ -162,6 +162,11 @@ fall_n_add_test(TARGET fall_n_structural_vtm_test
     NAME structural_vtm_export  SOURCE tests/test_structural_vtm_export.cpp
     LIBS FULL  LABEL unit  DOCTEST)
 
+fall_n_add_test(TARGET fall_n_structural_vtm_beam_section_displacement_test
+    NAME structural_vtm_beam_section_displacement
+    SOURCE tests/test_structural_vtm_beam_section_displacement.cpp
+    LIBS FULL  LABEL unit  DOCTEST)
+
 fall_n_add_test(TARGET fall_n_structural_mixed_vtm_test
     NAME structural_mixed_vtm_export  SOURCE tests/test_structural_mixed_vtm_export.cpp
     LIBS FULL  LABEL unit  DOCTEST)
