@@ -35,7 +35,7 @@
 #include "src/analysis/MultiscaleTypes.hh"
 #include "src/analysis/NonlinearSolvePolicy.hh"
 #include "src/analysis/Observers.hh"
-#include "src/continuum/ContinuumSemantics.hh"
+#include <fall_n/kin/StrainMeasure.hh>
 #include "src/fracture/CrackShearTransferLaw.hh"
 #include "src/materials/MaterialBranch.hh"
 #include "src/materials/RCSectionLayout.hh"

@@ -55,7 +55,7 @@
 #include "../materials/Stress.hh"
 #include "../materials/ConstitutiveRelation.hh"
 
-#include "ConstitutiveKinematics.hh"
+#include <fall_n/kin/Measures.hh>
 #include "HyperelasticModel.hh"
 #include <fall_n/math/stress.hh>
 

@@ -17,7 +17,7 @@
 
 #include <Eigen/Dense>
 
-#include "../continuum/ConstitutiveKinematics.hh"
+#include <fall_n/kin/Measures.hh>
 #include "ConstitutiveRelation.hh"
 
 namespace continuum {

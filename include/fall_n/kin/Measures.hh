@@ -1,5 +1,4 @@
-#ifndef FALL_N_CONTINUUM_CONSTITUTIVE_KINEMATICS_HH
-#define FALL_N_CONTINUUM_CONSTITUTIVE_KINEMATICS_HH
+#pragma once
 
 /// \file
 /// The carrier a finite-strain constitutive law reads at one integration point of a continuum
@@ -14,8 +13,8 @@
 
 #include <Eigen/Dense>
 
-#include "KinematicPolicy.hh"
-#include "ContinuumSemantics.hh"
+#include "src/continuum/KinematicPolicy.hh"
+#include <fall_n/kin/StrainMeasure.hh>
 
 namespace fall_n::kin {
 
@@ -324,5 +323,3 @@ template <typename Policy, std::size_t dim>
 }
 
 }  // namespace fall_n::kin
-
-#endif // FALL_N_CONTINUUM_CONSTITUTIVE_KINEMATICS_HH

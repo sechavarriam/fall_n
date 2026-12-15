@@ -26,10 +26,10 @@
 #include <fall_n/math/Tensor4.hh>
 #include <fall_n/math/stress.hh>
 #include <fall_n/math/strain.hh>
-#include "ContinuumSemantics.hh"
+#include <fall_n/kin/StrainMeasure.hh>
 #include "FormulationScopeAudit.hh"
 #include "KinematicPolicy.hh"
-#include "ConstitutiveKinematics.hh"
+#include <fall_n/kin/Measures.hh>
 #include "HyperelasticModel.hh"
 #include "FiniteStrainDamageLocalProblem.hh"
 #include "FiniteStrainDamageRelation.hh"

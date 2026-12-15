@@ -28,7 +28,7 @@
 #include <cstddef>
 #include <string_view>
 
-#include "../continuum/ContinuumSemantics.hh"
+#include <fall_n/kin/StrainMeasure.hh>
 #include <fall_n/gauss/Family.hh>
 
 namespace fall_n {

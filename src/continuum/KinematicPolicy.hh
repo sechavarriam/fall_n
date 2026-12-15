@@ -19,7 +19,7 @@
 #include <fall_n/math/SymmetricTensor2.hh>
 #include <fall_n/math/stress.hh>
 #include <fall_n/math/strain.hh>
-#include "ContinuumSemantics.hh"
+#include <fall_n/kin/StrainMeasure.hh>
 #include "FormulationScopeAudit.hh"
 
 namespace fall_n::mesh {

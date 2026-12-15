@@ -1,5 +1,4 @@
-#ifndef FALL_N_CONTINUUM_SEMANTICS_HH
-#define FALL_N_CONTINUUM_SEMANTICS_HH
+#pragma once
 
 /// \file
 /// Strain and stress measures of continuum mechanics and their work-conjugate pairing: the enums
@@ -708,5 +707,3 @@ canonical_formulation_audit_scope(FormulationKind formulation_kind) noexcept
 }
 
 }  // namespace fall_n::kin
-
-#endif // FALL_N_CONTINUUM_SEMANTICS_HH

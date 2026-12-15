@@ -6,7 +6,7 @@
 
 #include "../materials/Material.hh"
 #include <fall_n/geom/IntegrationPoint.hh>
-#include "../continuum/ConstitutiveKinematics.hh"
+#include <fall_n/kin/Measures.hh>
 
 template<class MaterialPolicy> 
 class MaterialPoint{// Legacy name for a continuum constitutive site.

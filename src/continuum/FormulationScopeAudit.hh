@@ -23,7 +23,7 @@
 #include <optional>
 #include <string_view>
 
-#include "ContinuumSemantics.hh"
+#include <fall_n/kin/StrainMeasure.hh>
 
 namespace fall_n::kin {
 
