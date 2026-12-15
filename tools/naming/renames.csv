@@ -2325,7 +2325,7 @@ mat-laws:172,B6b,member,softening_law,softening,class:KoBathe3DCrackStabilizatio
 mat-laws:172,B6b,member,damage_strain_rate_cap,damage_rate_cap,class:KoBathe3DCrackStabilization,code,bool and the −1 sentinel become std::optional,yes
 mat-laws:174,B6b,member,paper_reference,paper,class:KoBathe3DCrackStabilization,code,static named constructor,yes
 mat-laws:175,B6b,member,legacy_stabilized,constant_slope,class:KoBathe3DCrackStabilization,code,banned word legacy,yes
-mat-laws:176,B6aw,enum,KoBathe3DSolutionMode,fall_n::mat::KoBathe3D::KoBathe3DSolutionMode,,code,regime taken by the last evaluation,yes
+mat-laws:176,B6aw,enum,KoBathe3DSolutionMode,fall_n::mat::KoBathe3DSolutionMode,,code,regime taken by the last evaluation; the wrap keeps it at namespace scope with its labels overload (nesting into KoBathe3D is an interface step),yes
 mat-laws:176,B6b,enum,KoBathe3DSolutionMode,fall_n::mat::KoBathe3D::Branch,fall_n::mat::KoBathe3D,code,regime taken by the last evaluation,yes
 mat-laws:177,B6b,enumerator,PredictorOnly,predictor,enum:KoBathe3DSolutionMode,code,order kept: integer export at Material.hh:269,yes
 mat-laws:177,B6b,enumerator,NoFlowTension,tension,enum:KoBathe3DSolutionMode,code,order kept: integer export at Material.hh:269,yes
