@@ -421,8 +421,7 @@ void dispatch_commit(
 ///
 /// \tparam MaterialType  instance type, normally mat::Instance<Law, Storage>. It provides
 ///                       MaterialPolicy, strain(), set_strain() and law()
-/// \tparam ConstitutiveIntegratorT  stress update modeling StressUpdate for MaterialType and
-///                                  offering revert(instance)
+/// \tparam ConstitutiveIntegratorT  stress update modeling StressUpdate for MaterialType
 template <typename MaterialType, typename ConstitutiveIntegratorT>
 class Holder : public Interface<typename MaterialType::MaterialPolicy> {
    /// Constitutive space of the instance.
@@ -974,11 +973,12 @@ public:
    /// Mutable view of material and integrator.
    ///
    /// \tparam MaterialType  instance type whose MaterialPolicy is the handle's
-   /// \tparam ConstitutiveIntegratorT  stress update for MaterialType
+   /// \tparam ConstitutiveIntegratorT  stress update modeling StressUpdate for MaterialType
    /// \param material  instance to view, not owned
    /// \param integrator  stress update to view, not owned
    /// \pre  material and integrator outlive the handle (not checked)
    template <typename MaterialType, typename ConstitutiveIntegratorT>
+      requires mat::StressUpdate<ConstitutiveIntegratorT, MaterialType>
    MaterialRef(MaterialType& material, ConstitutiveIntegratorT& integrator) {
       using Model = mat::detail::RefHolder<MaterialType, ConstitutiveIntegratorT>;
       std::construct_at(static_cast<Model*>(storage()), material, integrator);
@@ -1085,11 +1085,12 @@ public:
    /// \tparam MaterialType  instance type, normally mat::Instance<Law, Storage>. Its
    ///                       MaterialPolicy must be the handle's (checked at compile time by the
    ///                       conversion of the holder pointer)
-   /// \tparam ConstitutiveIntegratorT  stress update for the instance, ElasticUpdate,
-   ///                                  InelasticUpdate or ProblemUpdate
+   /// \tparam ConstitutiveIntegratorT  stress update modeling StressUpdate for the instance,
+   ///                                  ElasticUpdate, InelasticUpdate or ProblemUpdate
    /// \param material  instance, moved into the holder
    /// \param integrator  stress update, moved into the holder
    template <typename MaterialType, typename ConstitutiveIntegratorT>
+      requires mat::StressUpdate<ConstitutiveIntegratorT, MaterialType>
    Material(MaterialType material, ConstitutiveIntegratorT integrator) {
       using Model = mat::detail::Holder<MaterialType, ConstitutiveIntegratorT>;
       holder_ = std::make_unique<Model>(std::move(material), std::move(integrator));

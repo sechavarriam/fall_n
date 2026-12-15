@@ -19,8 +19,8 @@ namespace fall_n::mat {
 /// A stress update for the instance type ConstitutiveSiteT.
 ///
 /// stress(instance, k) and tangent(instance, k) on a const update and a const instance, and
-/// commit(instance, k). revert(instance) is not part of the concept. The holders of Material.hh
-/// call it, so an update without revert fails to compile once wrapped in a Material.
+/// commit(instance, k) and revert(instance) on a mutable instance. Material and MaterialRef
+/// require the concept of the update they receive.
 ///
 /// \tparam Integrator  stress update type
 /// \tparam ConstitutiveSiteT  instance type with strain_type, stress_type and tangent_type
@@ -35,6 +35,7 @@ concept StressUpdate = requires(
     { cintegrator.tangent(csite, k) }
         -> std::same_as<typename ConstitutiveSiteT::tangent_type>;
     { integrator.commit(site, k) };
+    { integrator.revert(site) };
 };
 
 namespace detail {

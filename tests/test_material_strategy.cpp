@@ -1,5 +1,6 @@
 // Tests Material<> type erasure with injected constitutive integrators, state storage policies and borrowed views.
 
+#include <concepts>
 #include <type_traits>
 #include <utility>
 #include <cmath>
@@ -74,6 +75,50 @@ static_assert(std::is_nothrow_copy_constructible_v<fall_n::MaterialRef<fall_n::m
 static_assert(std::is_nothrow_copy_assignable_v<fall_n::MaterialRef<fall_n::mat::Solid3D>>);
 static_assert(std::is_nothrow_copy_constructible_v<fall_n::MaterialConstRef<fall_n::mat::Solid3D>>);
 static_assert(std::is_nothrow_copy_assignable_v<fall_n::MaterialConstRef<fall_n::mat::Solid3D>>);
+
+// Same update without revert. The holders call revert, so the concept must reject it and the
+// handles must not accept it.
+struct UpdateWithoutRevert {
+    template <typename ConstitutiveSiteT>
+    [[nodiscard]] auto stress(
+        const ConstitutiveSiteT& site,
+        const typename ConstitutiveSiteT::strain_type& k) const
+        -> typename ConstitutiveSiteT::stress_type
+    {
+        return site.law().stress(k);
+    }
+
+    template <typename ConstitutiveSiteT>
+    [[nodiscard]] auto tangent(
+        const ConstitutiveSiteT& site,
+        const typename ConstitutiveSiteT::strain_type& k) const
+        -> typename ConstitutiveSiteT::tangent_type
+    {
+        return site.law().tangent(k);
+    }
+
+    template <typename ConstitutiveSiteT>
+    void commit(
+        ConstitutiveSiteT& site,
+        const typename ConstitutiveSiteT::strain_type& k) const
+    {
+        fall_n::mat::detail::commit_storage(site, k);
+    }
+};
+
+static_assert(fall_n::mat::StressUpdate<KinematicOnlyCommitIntegrator,
+                                        fall_n::mat::J2PlasticMaterial3D>);
+static_assert(!fall_n::mat::StressUpdate<UpdateWithoutRevert,
+                                         fall_n::mat::J2PlasticMaterial3D>);
+static_assert(std::constructible_from<fall_n::Material<fall_n::mat::Solid3D>,
+                                      fall_n::mat::J2PlasticMaterial3D,
+                                      KinematicOnlyCommitIntegrator>);
+static_assert(!std::constructible_from<fall_n::Material<fall_n::mat::Solid3D>,
+                                       fall_n::mat::J2PlasticMaterial3D,
+                                       UpdateWithoutRevert>);
+static_assert(!std::constructible_from<fall_n::MaterialRef<fall_n::mat::Solid3D>,
+                                       fall_n::mat::J2PlasticMaterial3D&,
+                                       UpdateWithoutRevert&>);
 
 // ─── Test 1: Elastic material through type-erasure ───────────────────────────
 
