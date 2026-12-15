@@ -16,8 +16,8 @@ static_assert(std::same_as<fall_n::ConstitutiveHandle<fall_n::mat::ThreeDimensio
 static_assert(std::same_as<fall_n::mat::ElasticConstitutiveSite<fall_n::mat::LinearElastic3D>,
                            fall_n::mat::ContinuumIsotropicElasticMaterial>);
 static_assert(std::same_as<fall_n::mat::LastStrain<fall_n::mat::Strain<6>>, fall_n::mat::LastStrain<fall_n::mat::Strain<6>>>);
-static_assert(std::same_as<fall_n::mat::HistoryTrackedInelasticMaterial<J2PlasticityRelation<fall_n::mat::Solid3D>>,
-                           fall_n::mat::HistoryTrackingConstitutiveSite<J2PlasticityRelation<fall_n::mat::Solid3D>>>);
+static_assert(std::same_as<fall_n::mat::HistoryTrackedInelasticMaterial<fall_n::mat::J2PlasticityRelation<fall_n::mat::Solid3D>>,
+                           fall_n::mat::HistoryTrackingConstitutiveSite<fall_n::mat::J2PlasticityRelation<fall_n::mat::Solid3D>>>);
 static_assert(fall_n::mat::detail::HistoryBuffer<fall_n::mat::detail::RingBuffer<fall_n::mat::Strain<6>, 2>, fall_n::mat::Strain<6>>);
 static_assert(std::same_as<CommittedConstitutiveState<fall_n::mat::Strain<6>>,
                            ConstitutiveState<fall_n::mat::LastStrain, fall_n::mat::Strain<6>>>);
@@ -466,7 +466,7 @@ TEST_CASE("constitutive state storage policies") {
     }
 
     {
-        fall_n::mat::InelasticConstitutiveSite<J2PlasticityRelation<fall_n::mat::Solid3D>> mat{
+        fall_n::mat::InelasticConstitutiveSite<fall_n::mat::J2PlasticityRelation<fall_n::mat::Solid3D>> mat{
             200.0, 0.3, 0.250, 10.0};
         mat.set_strain(eps_a);
         mat.set_strain(eps_b);
@@ -477,7 +477,7 @@ TEST_CASE("constitutive state storage policies") {
     }
 
     {
-        fall_n::mat::HistoryTrackingConstitutiveSite<J2PlasticityRelation<fall_n::mat::Solid3D>> mat{
+        fall_n::mat::HistoryTrackingConstitutiveSite<fall_n::mat::J2PlasticityRelation<fall_n::mat::Solid3D>> mat{
             200.0, 0.3, 0.250, 10.0};
         mat.set_strain(eps_a);
         mat.set_strain(eps_b);
@@ -486,7 +486,7 @@ TEST_CASE("constitutive state storage policies") {
     }
 
     {
-        fall_n::mat::CircularHistoryConstitutiveSite<J2PlasticityRelation<fall_n::mat::Solid3D>, 2> mat{
+        fall_n::mat::CircularHistoryConstitutiveSite<fall_n::mat::J2PlasticityRelation<fall_n::mat::Solid3D>, 2> mat{
             200.0, 0.3, 0.250, 10.0};
         fall_n::mat::Strain<6> eps_c;
         eps_c.set_strain(

@@ -141,7 +141,7 @@ materials/constitutive_models/non_lineal/ComponentwiseKentParkConcrete3D.hh,mat/
 materials/constitutive_models/non_lineal/CyclicCrackBandConcrete3D.hh,mat/CyclicCrackBand3D.hh,mat,public
 materials/constitutive_models/non_lineal/FiberSection.hh,mat/FiberSection.hh,mat,public
 materials/constitutive_models/non_lineal/FixedCrackBandConcrete3D.hh,mat/FixedCrackBand3D.hh,mat,public
-materials/constitutive_models/non_lineal/InelasticRelation.hh,-,-,delete
+materials/constitutive_models/non_lineal/InelasticRelation.hh,mat/Plasticity.hh,mat,public
 materials/constitutive_models/non_lineal/KentParkConcrete.hh,mat/KentPark.hh,mat,public
 materials/constitutive_models/non_lineal/KoBatheConcrete.hh,mat/KoBathePlaneStress.hh,mat,public
 materials/constitutive_models/non_lineal/KoBatheConcrete3D.hh,mat/KoBathe3D.hh,mat,public

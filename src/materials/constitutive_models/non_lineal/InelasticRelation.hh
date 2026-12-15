@@ -34,6 +34,8 @@
 //
 // Preserves the old 4-arg constructor:  J2PlasticityRelation<3D>{E, ν, σ_y0, H}
 
+namespace fall_n::mat {
+
 template <class MaterialPolicy>
 using J2PlasticityRelation = fall_n::mat::Plasticity<
     MaterialPolicy, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening, fall_n::mat::AssociatedFlow>;
@@ -62,6 +64,8 @@ static_assert(
 static_assert(
     fall_n::mat::InelasticLaw<J2PlasticityRelation<fall_n::mat::Solid3D>>,
     "J2PlasticityRelation<3D> must satisfy InelasticConstitutiveRelation");
+
+}  // namespace fall_n::mat
 
 
 #endif // INELASTIC_RELATION_HH

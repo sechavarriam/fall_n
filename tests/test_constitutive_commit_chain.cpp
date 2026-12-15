@@ -99,7 +99,7 @@ TEST_CASE("J2 plasticity commit chain") {
 
     double E = 200.0, nu = 0.3, sigma_y = 0.250, H = 10.0;
 
-    J2PlasticityRelation<Policy> plasticity(E, nu, sigma_y, H);
+    fall_n::mat::J2PlasticityRelation<Policy> plasticity(E, nu, sigma_y, H);
 
     // ── Step 1: apply elastic strain (below yield) ──
     StateT strain_elastic{};
