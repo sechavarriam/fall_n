@@ -123,3 +123,35 @@ TEST_CASE("pure shear gives an elastic shear response and no normal stress")
            std::abs(stress[1]) < 1.0e-12 &&
            std::abs(stress[2]) < 1.0e-12));
 }
+
+TEST_CASE("exported crack k carries the values of the axis of its normal")
+{
+    ComponentwiseKentParkConcrete3D concrete{30.0, tension, 0.20};
+    const double eps_cr = concrete.normal_law().cracking_strain();
+    auto state = ComponentwiseKentParkConcrete3DState{};
+
+    // Only z cracks: crack 1 has normal z and the opening of z.
+    concrete.commit(state, make_strain(0.2 * eps_cr, 0.0, 5.0 * eps_cr));
+    fall_n::mat::FieldSnapshot z_open;
+    fields(state, z_open);
+    REQUIRE(z_open.num_cracks == 1);
+    CHECK(std::abs((*z_open.crack_normal_1)[2]) == 1.0);
+    CHECK(close(*z_open.crack_strain_1 / eps_cr, 4.0));
+    CHECK(close(*z_open.crack_strain_max_1 / eps_cr, 4.0));
+    CHECK(*z_open.crack_closed_1 == 0.0);
+
+    // Then x cracks and z closes. Each crack keeps the values of its own normal.
+    concrete.commit(state, make_strain(3.0 * eps_cr, 0.0, -1.0 * eps_cr));
+    fall_n::mat::FieldSnapshot x_open;
+    fields(state, x_open);
+    REQUIRE(x_open.num_cracks == 2);
+    CHECK(std::abs((*x_open.crack_normal_1)[0]) == 1.0);
+    CHECK(close(*x_open.crack_strain_1 / eps_cr, 2.0));
+    CHECK(close(*x_open.crack_strain_max_1 / eps_cr, 2.0));
+    CHECK(*x_open.crack_closed_1 == 0.0);
+    CHECK(std::abs((*x_open.crack_normal_2)[2]) == 1.0);
+    // The current opening of a closed crack is zero, its largest opening stays.
+    CHECK(*x_open.crack_strain_2 == 0.0);
+    CHECK(close(*x_open.crack_strain_max_2 / eps_cr, 4.0));
+    CHECK(*x_open.crack_closed_2 == 1.0);
+}

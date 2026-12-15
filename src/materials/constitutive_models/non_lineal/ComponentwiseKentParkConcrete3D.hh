@@ -26,8 +26,9 @@
 ///
 /// Each normal component keeps its own KentParkState. The crack fields describe smeared cracks
 /// normal to the coordinate axes, for output only: an axis is cracked once its uniaxial history
-/// has reached the cracking strain. crack_strain, crack_strain_max and crack_closed are indexed
-/// by axis (x, y, z), while crack_normals lists the cracked axes first, in that order.
+/// has reached the cracking strain. Entry k of crack_normals, crack_strain, crack_strain_max and
+/// crack_closed is the k-th cracked axis in the order x, y, z, so a crack changes its number when
+/// an axis before it cracks.
 struct ComponentwiseKentParkConcrete3DState {
     /// Voigt vector of six components.
     using Vec6 = Eigen::Matrix<double, 6, 1>;
@@ -47,12 +48,12 @@ struct ComponentwiseKentParkConcrete3DState {
         Eigen::Vector3d::UnitX(),
         Eigen::Vector3d::UnitY(),
         Eigen::Vector3d::UnitZ()};
-    /// Tensile strain past cracking per axis, max(ε_t,max − ε_cr, 0) [-]. It is computed from
-    /// the largest committed tensile strain, so it does not decrease when the crack closes.
+    /// Tensile strain past cracking of each crack at the last commit, max(ε − ε_cr, 0) with ε the
+    /// normal strain of its axis [-].
     std::array<double, 3> crack_strain{0.0, 0.0, 0.0};
-    /// Running maximum of crack_strain per axis [-].
+    /// Largest tensile strain past cracking of each crack, max(ε_t,max − ε_cr, 0) [-].
     std::array<double, 3> crack_strain_max{0.0, 0.0, 0.0};
-    /// Per axis: cracked and the committed normal strain of the axis is ≤ 0.
+    /// Per crack: the committed normal strain of its axis is ≤ 0.
     std::array<bool, 3> crack_closed{false, false, false};
 
     /// Meaning of max_principal and max_shear: peaks of the principal stresses.
@@ -220,24 +221,21 @@ private:
         const Vec6& stress) const
     {
         next.num_cracks = 0;
-        const std::array<Eigen::Vector3d, 3> axes{
-            Eigen::Vector3d::UnitX(),
-            Eigen::Vector3d::UnitY(),
-            Eigen::Vector3d::UnitZ()};
+        next.crack_strain = {0.0, 0.0, 0.0};
+        next.crack_strain_max = {0.0, 0.0, 0.0};
+        next.crack_closed = {false, false, false};
+        const double eps_cr = normal_law_.cracking_strain();
 
-        for (int i = 0; i < 3; ++i) {
-            const auto& st = next.normal_states[i];
-            const double opening =
-                std::max(st.eps_t_max - normal_law_.cracking_strain(),
-                         0.0);
-            next.crack_strain[i] = opening;
-            next.crack_strain_max[i] =
-                std::max(next.crack_strain_max[i], opening);
-            next.crack_closed[i] = st.cracked && st.eps_committed <= 0.0;
-            if (st.cracked && next.num_cracks < 3) {
-                next.crack_normals[next.num_cracks] = axes[i];
-                ++next.num_cracks;
+        for (int axis = 0; axis < 3; ++axis) {
+            const auto& st = next.normal_states[axis];
+            if (!st.cracked) {
+                continue;
             }
+            const int k = next.num_cracks++;
+            next.crack_normals[k] = Eigen::Vector3d::Unit(axis);
+            next.crack_strain[k] = std::max(st.eps_committed - eps_cr, 0.0);
+            next.crack_strain_max[k] = std::max(st.eps_t_max - eps_cr, 0.0);
+            next.crack_closed[k] = st.eps_committed <= 0.0;
         }
 
         // Eigenvalues in ascending order: principal(2) = σ₁, principal(0) = σ₃.
