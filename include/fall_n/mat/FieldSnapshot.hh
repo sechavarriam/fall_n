@@ -163,8 +163,8 @@ struct FieldSnapshot {
 ///
 /// Elements fill it in collect_gauss_fields through the type-erased element interface. The
 /// span plastic_strain of the snapshot views pstrain_storage, so the record does not depend on
-/// the constitutive state. Limitation: moving a record keeps that view valid, copying does not
-/// (the copy still views the storage of the source).
+/// the constitutive state. A copy views its own storage and a move hands the storage over, so
+/// the record is valid after its source is destroyed. A view of other storage is copied as it is.
 struct GaussFieldRecord {
     /// Stress at the point in Voigt notation as the element reports it [F/L²]; a truss writes
     /// six components with the axial stress first.
@@ -176,6 +176,37 @@ struct GaussFieldRecord {
     std::vector<double>     pstrain_storage;
     /// Internal fields of the material point.
     FieldSnapshot   snapshot;
+
+    /// Empty record.
+    GaussFieldRecord() = default;
+    /// Destructor.
+    ~GaussFieldRecord() = default;
+
+    /// Copies the data. A plastic strain view of the storage of other becomes a view of the
+    /// storage of the copy.
+    GaussFieldRecord(const GaussFieldRecord& other)
+        : stress(other.stress),
+          strain(other.strain),
+          pstrain_storage(other.pstrain_storage),
+          snapshot(other.snapshot)
+    {
+        auto& view = snapshot.plastic_strain;
+        if (view && view->data() == other.pstrain_storage.data()) {
+            view = std::span<const double>{pstrain_storage.data(), view->size()};
+        }
+    }
+    /// Copies the data as the copy constructor does.
+    GaussFieldRecord& operator=(const GaussFieldRecord& other) {
+        if (this != &other) {
+            *this = GaussFieldRecord{other};
+        }
+        return *this;
+    }
+
+    /// Takes the storage of the source, which the view keeps pointing at.
+    GaussFieldRecord(GaussFieldRecord&&) noexcept = default;
+    /// Takes the storage of the source, which the view keeps pointing at.
+    GaussFieldRecord& operator=(GaussFieldRecord&&) noexcept = default;
 };
 
 
