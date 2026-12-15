@@ -22,8 +22,8 @@
 ///
 /// The active branch is the Menegotto–Pinto curve that starts at the reversal point (ε_r, σ_r)
 /// and tends to the hardening asymptote past the asymptote intersection (ε₀, σ₀). A
-/// value-initialized state is the virgin material (direction = 0). eps_r_prev, sigma_r_prev and
-/// yielded are records for output and do not affect the stress.
+/// value-initialized state is the virgin material (direction = 0). yielded is a record for output
+/// and does not affect the stress.
 struct MenegottoPintoState {
     /// Strain at the last reversal ε_r [-].
     double eps_r{0.0};
@@ -35,11 +35,6 @@ struct MenegottoPintoState {
     double eps_0{0.0};
     /// Stress σ₀ at the intersection of the asymptotes of the active branch [F/L²].
     double sigma_0{0.0};
-
-    /// Strain at the reversal before the last one [-].
-    double eps_r_prev{0.0};
-    /// Stress at the reversal before the last one [F/L²].
-    double sigma_r_prev{0.0};
 
     /// Largest |ε − σ/E₀| over the committed points, the strain that drives the isotropic
     /// hardening [-].
@@ -249,9 +244,6 @@ private:
     /// \param s        state to update
     /// \param new_dir  direction d = ±1 of the branch that starts
     void start_reversed_branch_(MenegottoPintoState& s, int new_dir) const {
-        s.eps_r_prev = s.eps_r;
-        s.sigma_r_prev = s.sigma_r;
-
         s.eps_r = s.eps_committed;
         s.sigma_r = s.sigma_committed;
 

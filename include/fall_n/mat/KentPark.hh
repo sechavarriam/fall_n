@@ -22,9 +22,9 @@
 /// Committed history of one fall_n::mat::KentPark material point (a fiber or a component).
 ///
 /// Strain is positive in tension; every stress carries the sign of its strain. The stress depends
-/// on eps_min, sigma_at_min, eps_pl, eps_t_max and sigma_t_max. eps_unload, sigma_unload, branch,
-/// eps_committed, sigma_committed and cracked are records for output and do not affect the
-/// stress. A value-initialized state is the virgin material.
+/// on eps_min, sigma_at_min, eps_pl, eps_t_max and sigma_t_max. branch, eps_committed,
+/// sigma_committed and cracked are records for output and do not affect the stress. A
+/// value-initialized state is the virgin material.
 struct KentParkState {
     /// Most compressive committed strain ε_min ≤ 0 [-].
     double eps_min{0.0};
@@ -34,10 +34,6 @@ struct KentParkState {
     /// Strain where the unloading line from (ε_min, σ_min) with slope E_c reaches zero stress,
     /// ε_pl = ε_min − σ_min/E_c ≤ 0 [-].
     double eps_pl{0.0};
-    /// Strain committed by the commit before the last one [-].
-    double eps_unload{0.0};
-    /// Stress committed by the commit before the last one [F/L²].
-    double sigma_unload{0.0};
 
     /// Branch of the law selected by the last commit.
     fall_n::mat::KentParkBranch branch{fall_n::mat::KentParkBranch::virgin};
@@ -407,7 +403,7 @@ private:
     ///
     /// A strain below ε_min moves (ε_min, σ_min) along the envelope and sets
     /// ε_pl = ε_min − σ_min/E_c. A strain above ε_t,max moves (ε_t,max, σ_t,max) along the
-    /// tension envelope. The point of the last commit moves to (eps_unload, sigma_unload).
+    /// tension envelope.
     ///
     /// \param state  committed state, updated in place
     /// \param eps    converged strain ε [-]
@@ -436,8 +432,6 @@ private:
             state.branch = KentParkBranch::tension;
         }
 
-        state.eps_unload = state.eps_committed;
-        state.sigma_unload = state.sigma_committed;
         state.eps_committed = eps;
         state.sigma_committed = sig;
     }
