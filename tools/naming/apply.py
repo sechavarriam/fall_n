@@ -433,12 +433,23 @@ def walk(toks, wanted: set[str], pp_lines: set[int], types=frozenset()):
 
 # --- spelling --------------------------------------------------------------------------
 
-def spell(row: Row, site: Site) -> str:
-    """Shortest spelling of row.new that lookup finds at the site."""
+def spell(row: Row, site: Site, hidden: bool = False) -> str:
+    """Shortest spelling of row.new that lookup finds at the site.
+
+    `hidden`: an enclosing class of the site declares a member with the new leaf, so the
+    bare leaf would name that member (`struct S { static J jac(); ... old::jac(x) }` must
+    not become `jac(x)`, which calls itself). The site then keeps the last component of the
+    target namespace, which lookup from inside it still finds."""
     target_ns, leaf = row.new_ns, row.new_leaf
     if site.leading:
         return "::" + row.new
     ns = site.ns
+    if hidden:
+        if not target_ns:
+            return "::" + leaf
+        inner = target_ns.rsplit("::", 1)[-1]
+        if ns == target_ns or ns.startswith(target_ns + "::") or target_ns in site.usings:
+            return inner + "::" + leaf
     # inside the target namespace or one nested in it
     if target_ns and (ns == target_ns or ns.startswith(target_ns + "::")):
         return leaf
@@ -1326,7 +1337,10 @@ def rename_text(text: str, rel: str, rows: list[Row], forced=None, owners=None,
                     edits.append((t.start, t.start + len(t.text), row.new_leaf))
                 else:
                     start = toks[site.qual_start].start
-                    edits.append((start, t.start + len(t.text), spell(row, site)))
+                    hidden = owners is not None and row.new_leaf not in site.classes \
+                        and any(c in owners.get(row.new_leaf, ()) for c in site.classes)
+                    # (inside class X the bare X is the injected class name: the same entity)
+                    edits.append((start, t.start + len(t.text), spell(row, site, hidden)))
                 per_row[row.id] += 1
                 continue
         if ns_rows or mem_rows:

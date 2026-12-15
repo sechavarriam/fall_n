@@ -641,6 +641,56 @@ def check_requires():
     return 0
 
 
+MEMBER_SAME = {
+    "src/jac.hh": """#pragma once
+namespace fall_n::old {
+inline double jac(double x) { return 2.0 * x; }
+}
+namespace fall_n::kin {
+struct Shell {
+    static double jac(double x) { return old::jac(x); }
+    static double twice(double x) { return jac(x) + old::jac(x); }
+};
+inline double free_use(double x) { return old::jac(x); }
+}
+namespace fall_n::old {
+struct Box {
+    double side;
+    explicit Box(double s) : side(s) {}
+    Box twice() const { return Box(2.0 * side); }
+};
+}
+""",
+    "tools/naming/renames.csv": """id,batch,kind,old,new,scope,docs,note,approved
+1,M,function,jac,fall_n::kin::jac,fall_n::old,code,,yes
+2,M,type,Box,fall_n::old::Box,fall_n::old,code,,yes
+""",
+}
+
+
+def check_member_same():
+    """A shortened spelling inside a class that declares a member with the new leaf would
+    name the member: the site keeps one namespace qualifier."""
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp)
+        for rel, text in MEMBER_SAME.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text, encoding="utf-8", newline="\n")
+        p = run(root, "M")
+        text = (root / "src/jac.hh").read_text(encoding="utf-8")
+        want = ["static double jac(double x) { return kin::jac(x); }",
+                "static double twice(double x) { return jac(x) + kin::jac(x); }",
+                "inline double free_use(double x) { return jac(x); }",
+                "explicit Box(double s) : side(s) {}",
+                "Box twice() const { return Box(2.0 * side); }"]
+        missing = [w for w in want if w not in text]
+        if p.returncode != 0 or missing:
+            print(f"batch M: missing {missing}\n{p.stdout}{text}")
+            return 1
+    return 0
+
+
+
 def run(root, batch, write=True):
     cmd = [sys.executable, str(HERE / "apply.py"), "--root", str(root), "--batch", batch]
     if write:
@@ -683,6 +733,7 @@ def main():
     failures += check_requires()
     failures += check_locals()
     failures += check_shadow()
+    failures += check_member_same()
     print("ok" if not failures else f"{failures} failures")
     return 1 if failures else 0
 
