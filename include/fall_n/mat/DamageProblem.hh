@@ -535,9 +535,6 @@ struct DamageProblem {
 
     /// True when the trial damage d(κₙ₊₁) exceeds dₙ by more than 10⁻¹⁴, a round-off margin on
     /// d ∈ [0, 1]; the local solve runs only then.
-    ///
-    /// When it is false, elastic_result keeps κₙ, so a growth of κ that leaves d unchanged
-    /// (below κ₀, or with d saturated) is not recorded in the returned state.
     template <typename Relation>
         requires detail::DamageLaw<Relation>
     [[nodiscard]] bool is_inelastic(
@@ -548,20 +545,18 @@ struct DamageProblem {
                context.committed_state.damage + 1.0e-14;
     }
 
-    /// Result without damage growth: the stress and tangent of the relation at the committed
-    /// state, the committed state itself and inelastic = false.
+    /// Result without damage growth: finalize at the explicit solution x₀, with
+    /// inelastic = false.
+    ///
+    /// κ can grow while d does not (below κ₀, or with d saturated), so the returned state holds
+    /// κₙ₊₁ = max(κₙ, Yₙ₊₁) and not κₙ.
     template <typename Relation>
         requires detail::DamageLaw<Relation>
     [[nodiscard]] result_type<Relation> elastic_result(
         const Relation& relation,
         const context_type<Relation>& context) const
     {
-        return {
-            relation.stress(context.measures, context.committed_state),
-            relation.tangent(context.measures, context.committed_state),
-            context.committed_state,
-            false
-        };
+        return finalize(relation, context, initial_guess(relation, context));
     }
 
     /// Result from the solved unknown x = (κ, d).

@@ -449,3 +449,35 @@ TEST_CASE("the tangent at a committed state is the derivative of the stress it r
     INFO("directional derivative " << slope(0) << ", tangent " << predicted(0));
     CHECK((predicted - slope).norm() < 1.0e-4 * slope.norm());
 }
+
+// ─── History of a step without damage growth ─────────────────────────────────
+
+TEST_CASE("the local problem records the history of a step whose damage does not grow") {
+    // Softening scale so short that damage saturates at d = 1 in double precision.
+    const DamageRelation brittle{
+        NeoHookean<3>::from_E_nu(30000.0, 0.20),
+        PositiveStrainNorm<3>{},
+        ExponentialDamageEvolution{0.020, 1.0e-4, 1.0e-6}};
+    using Algorithm = ContinuumLocalIntegrationAlgorithm<DamageLocalProblem, Newton<8>>;
+
+    const auto check_history = [&](const DamageRelation& law,
+                                   const DamageRelation::state_type& committed,
+                                   double E11) {
+        const auto kin = make_green_lagrange_reference_kinematics(E11);
+        auto expected = committed;
+        law.commit(expected, kin);
+        const auto result = Algorithm{}.integrate(law, kin, committed);
+        INFO("E11 = " << E11 << ": kappa = " << result.state.kappa
+                      << ", expected " << expected.kappa);
+        CHECK_FALSE(result.inelastic);
+        CHECK(result.state.kappa == expected.kappa);
+        CHECK(result.state.damage == expected.damage);
+    };
+
+    // Below the threshold 0.020, and beyond saturation.
+    check_history(make_relation(), DamageRelation::state_type{}, 0.010);
+    DamageRelation::state_type saturated{};
+    brittle.commit(saturated, make_green_lagrange_reference_kinematics(0.060));
+    REQUIRE(saturated.damage == 1.0);
+    check_history(brittle, saturated, 0.080);
+}
