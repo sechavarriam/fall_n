@@ -189,10 +189,10 @@ public:
     /// Sets the Young's modulus E [F/L²]. Same effect as set_parameter().
     constexpr void update_elasticity(double young_mod) { E_ = young_mod; }
 
-    /// Law with Young's modulus E. Not explicit, so a double converts to the law.
+    /// Law with Young's modulus E.
     ///
     /// \param young_modulus  Young's modulus E [F/L²]
-    constexpr LinearElastic(double young_modulus) : E_{young_modulus} {}
+    constexpr explicit LinearElastic(double young_modulus) : E_{young_modulus} {}
     /// Law with E = 0.
     constexpr LinearElastic() = default;
     /// Destructor.
