@@ -4080,118 +4080,6 @@ dvs:B5w:11,B5w,function,canonical_family_formulation_discrete_variational_row,fa
 dvs:B5w:12,B5w,function,canonical_family_formulation_discrete_variational_table,fall_n::kin::canonical_family_formulation_discrete_variational_table,continuum,code,[narrative] continuum/DiscreteVariationalSemantics.hh leaves with the campaign code (W12); it is wrapped with the formulation audit it builds on so its to_string overloads stay next to their enums; name kept,yes
 dvs:B5w:13,B5w,function,count_structural_reduction_discrete_variational_paths,fall_n::kin::count_structural_reduction_discrete_variational_paths,continuum,code,[narrative] continuum/DiscreteVariationalSemantics.hh leaves with the campaign code (W12); it is wrapped with the formulation audit it builds on so its to_string overloads stay next to their enums; name kept,yes
 dvs:B5w:14,B5w,function,count_effective_operator_augmentation_paths,fall_n::kin::count_effective_operator_augmentation_paths,continuum,code,[narrative] continuum/DiscreteVariationalSemantics.hh leaves with the campaign code (W12); it is wrapped with the formulation audit it builds on so its to_string overloads stay next to their enums; name kept,yes
-cov:B6aw:4,B6aw,function,fields,fall_n::mat::fields,continuum::damage,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B6aw:5,B6aw,type,ExponentialDamageEvolution,fall_n::mat::ExponentialDamageEvolution,continuum::damage,code,"[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change, status delete",yes
-cov:B6aw:6,B6aw,alias,SVKDamageRelation,fall_n::mat::SVKDamageRelation,continuum,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:7,B6aw,type,HyperelasticRelation,fall_n::mat::HyperelasticRelation,continuum,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
-cov:B6aw:8,B6aw,alias,SVKRelation,fall_n::mat::SVKRelation,continuum,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B6aw:9,B6aw,alias,NeoHookeanRelation,fall_n::mat::NeoHookeanRelation,continuum,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B6aw:10,B6aw,function,labels,fall_n::mat::labels,fall_n::fracture,code,"[adl] label table of an enum, found by argument-dependent lookup; [coverage] leaf kept; namespace from the file's rows and destinations.csv",yes
-cov:B6aw:11,B6aw,function,to_string,fall_n::mat::to_string,fall_n::fracture,code,"[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete, status leaves, status merge, status open",yes
-cov:B6aw:12,B6aw,function,bounded_crack_shear_transfer_parameters,fall_n::mat::bounded_crack_shear_transfer_parameters,fall_n::fracture,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
-cov:B6aw:13,B6aw,function,opening_exponential_shear_floor,fall_n::mat::opening_exponential_shear_floor,fall_n::fracture,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
-cov:B6aw:14,B6aw,function,retained_crack_shear_floor,fall_n::mat::retained_crack_shear_floor,fall_n::fracture,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
-cov:B6aw:15,B6aw,function,retained_crack_shear_ratio,fall_n::mat::retained_crack_shear_ratio,fall_n::fracture,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
-cov:B6aw:16,B6aw,alias,ElasticConstitutiveIntegrator,fall_n::mat::ElasticConstitutiveIntegrator,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:17,B6aw,alias,EmbeddedInelasticConstitutiveIntegrator,fall_n::mat::EmbeddedInelasticConstitutiveIntegrator,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:18,B6aw,alias,ElasticUpdate,fall_n::mat::ElasticUpdate,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B6aw:19,B6aw,alias,InelasticUpdate,fall_n::mat::InelasticUpdate,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B6aw:20,B6aw,alias,RelationType,fall_n::mat::detail::RelationType,constitutive_integrators,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:21,B6aw,alias,ContinuumKinematicsT,fall_n::mat::detail::ContinuumKinematicsT,constitutive_integrators,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:22,B6aw,function,commit_protocol_step,fall_n::mat::commit_protocol_step,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:23,B6aw,function,requires,fall_n::mat::requires,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B6aw:24,B6aw,type,NoInternalState,fall_n::mat::NoInternalState,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:25,B6aw,type,InternalStateOf,fall_n::mat::InternalStateOf,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:26,B6aw,alias,InternalStateOf_t,fall_n::mat::InternalStateOf_t,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:27,B6aw,concept,HasSeparatedInternalState,fall_n::mat::HasSeparatedInternalState,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:28,B6aw,type,GaussFieldRecord,fall_n::mat::GaussFieldRecord,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B6aw:29,B6aw,concept,FieldSource,fall_n::mat::FieldSource,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B6aw:30,B6aw,function,set_plastic_strain,fall_n::mat::set_plastic_strain,field_export,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B6aw:31,B6aw,function,set_cracks,fall_n::mat::set_cracks,field_export,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B6aw:32,B6aw,function,set_fracture_history,fall_n::mat::set_fracture_history,field_export,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B6aw:33,B6aw,alias,ConstitutiveSite,fall_n::mat::ConstitutiveSite,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:34,B6aw,alias,ElasticConstitutiveSite,fall_n::mat::ElasticConstitutiveSite,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:35,B6aw,alias,InelasticConstitutiveSite,fall_n::mat::InelasticConstitutiveSite,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:36,B6aw,alias,HistoryTrackingConstitutiveSite,fall_n::mat::HistoryTrackingConstitutiveSite,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:37,B6aw,alias,CircularHistoryConstitutiveSite,fall_n::mat::CircularHistoryConstitutiveSite,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:38,B6aw,alias,TrialConstitutiveSite,fall_n::mat::TrialConstitutiveSite,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:39,B6aw,alias,ElasticMaterial,fall_n::mat::ElasticMaterial,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:40,B6aw,alias,InelasticMaterial,fall_n::mat::InelasticMaterial,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:41,B6aw,alias,HistoryTrackedInelasticMaterial,fall_n::mat::HistoryTrackedInelasticMaterial,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:42,B6aw,alias,CircularHistoryInelasticMaterial,fall_n::mat::CircularHistoryInelasticMaterial,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:43,B6aw,alias,ContinuumIsotropicElasticMaterial,fall_n::mat::ContinuumIsotropicElasticMaterial,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:44,B6aw,alias,ContinuumOrthotropicBimodularConcreteProxyMaterial,fall_n::mat::ContinuumOrthotropicBimodularConcreteProxyMaterial,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:45,B6aw,alias,ContinuumOrthotropicBilinearConcreteProxyMaterial,fall_n::mat::ContinuumOrthotropicBilinearConcreteProxyMaterial,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:46,B6aw,alias,ContinuumTensileCrackBandDamageConcreteProxyMaterial,fall_n::mat::ContinuumTensileCrackBandDamageConcreteProxyMaterial,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:47,B6aw,alias,ContinuumCyclicCrackBandConcreteMaterial,fall_n::mat::ContinuumCyclicCrackBandConcreteMaterial,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:48,B6aw,alias,ContinuumFixedCrackBandConcreteMaterial,fall_n::mat::ContinuumFixedCrackBandConcreteMaterial,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:49,B6aw,alias,ContinuumComponentwiseKentParkConcreteMaterial,fall_n::mat::ContinuumComponentwiseKentParkConcreteMaterial,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:50,B6aw,alias,UniaxialIsotropicElasticMaterial,fall_n::mat::UniaxialIsotropicElasticMaterial,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:51,B6aw,alias,TimoshenkoBeamMaterial3D,fall_n::mat::TimoshenkoBeamMaterial3D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:52,B6aw,alias,TimoshenkoBeamMaterial2D,fall_n::mat::TimoshenkoBeamMaterial2D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:53,B6aw,alias,MindlinShellMaterial,fall_n::mat::MindlinShellMaterial,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:54,B6aw,alias,J2PlasticMaterial3D,fall_n::mat::J2PlasticMaterial3D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:55,B6aw,alias,J2PlasticMaterial1D,fall_n::mat::J2PlasticMaterial1D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:56,B6aw,alias,NeoHookeanDamageMaterial3D,fall_n::mat::NeoHookeanDamageMaterial3D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:57,B6aw,alias,NeoHookeanDamageMaterial2D,fall_n::mat::NeoHookeanDamageMaterial2D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:58,B6aw,alias,SVKDamageMaterial3D,fall_n::mat::SVKDamageMaterial3D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:59,B6aw,alias,SVKDamageMaterial2D,fall_n::mat::SVKDamageMaterial2D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:60,B6aw,alias,ConstitutiveHandle,fall_n::ConstitutiveHandle,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:61,B6aw,alias,ConstitutiveConstHandleRef,fall_n::ConstitutiveConstHandleRef,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:62,B6aw,alias,ConstitutiveHandleRef,fall_n::ConstitutiveHandleRef,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:63,B6aw,concept,HasSetInternalState,fall_n::mat::detail::HasSetInternalState,impl,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B6aw:64,B6aw,concept,WrapsInjectableRelation,fall_n::mat::detail::WrapsInjectableRelation,impl,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:65,B6aw,type,KentParkBranch,fall_n::mat::KentParkBranch,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B6aw:66,B6aw,function,labels,fall_n::mat::labels,,code,"[adl] label table of an enum, found by argument-dependent lookup; [coverage] leaf kept; namespace from the file's rows and destinations.csv",yes
-cov:B6aw:67,B6aw,type,FractureHistoryMeasure,fall_n::mat::FractureHistoryMeasure,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B6aw:68,B6aw,alias,ContinuumConstitutiveSpace,fall_n::mat::ContinuumConstitutiveSpace,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:69,B6aw,alias,UniaxialConstitutiveSpace,fall_n::mat::UniaxialConstitutiveSpace,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B6aw:70,B6aw,alias,PlaneConstitutiveSpace,fall_n::mat::PlaneConstitutiveSpace,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B6aw:71,B6aw,alias,AxisymmetricConstitutiveSpace,fall_n::mat::AxisymmetricConstitutiveSpace,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:72,B6aw,alias,ThreeDimensionalConstitutiveSpace,fall_n::mat::ThreeDimensionalConstitutiveSpace,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B6aw:73,B6aw,alias,AxisymmetricMaterial,fall_n::mat::AxisymmetricMaterial,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:74,B6aw,alias,BeamConstitutiveSpace,fall_n::mat::BeamConstitutiveSpace,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:75,B6aw,alias,TimoshenkoBeamConstitutiveSpace3D,fall_n::mat::TimoshenkoBeamConstitutiveSpace3D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B6aw:76,B6aw,alias,TimoshenkoBeamConstitutiveSpace2D,fall_n::mat::TimoshenkoBeamConstitutiveSpace2D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B6aw:77,B6aw,alias,EulerBernoulliBeamConstitutiveSpace2D,fall_n::mat::EulerBernoulliBeamConstitutiveSpace2D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B6aw:78,B6aw,alias,ShellConstitutiveSpace,fall_n::mat::ShellConstitutiveSpace,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:79,B6aw,alias,MindlinReissnerShellConstitutiveSpace3D,fall_n::mat::MindlinReissnerShellConstitutiveSpace3D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B6aw:80,B6aw,concept,MemoryPolicyFor,fall_n::mat::MemoryPolicyFor,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:81,B6aw,alias,HistoryState,fall_n::mat::HistoryState,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B6aw:82,B6aw,alias,CircularHistoryState,fall_n::mat::CircularHistoryState,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:83,B6aw,concept,HasSerializationTag,fall_n::mat::HasSerializationTag,fall_n::materials,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:84,B6aw,function,to_string,fall_n::mat::to_string,,code,"[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete, status leaves, status merge, status open",yes
-cov:B6aw:85,B6aw,alias,TimoshenkoBeamStrain3D,fall_n::mat::TimoshenkoBeamStrain3D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:86,B6aw,alias,TimoshenkoBeamStrain2D,fall_n::mat::TimoshenkoBeamStrain2D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:87,B6aw,alias,EulerBernoulliBeamStrain2D,fall_n::mat::EulerBernoulliBeamStrain2D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:88,B6aw,alias,TimoshenkoBeamForces3D,fall_n::mat::TimoshenkoBeamForces3D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:89,B6aw,alias,TimoshenkoBeamForces2D,fall_n::mat::TimoshenkoBeamForces2D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:90,B6aw,alias,EulerBernoulliBeamForces2D,fall_n::mat::EulerBernoulliBeamForces2D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:91,B6aw,alias,UniaxialIsotropicRelation,fall_n::mat::UniaxialIsotropicRelation,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B6aw:92,B6aw,type,FromPoissonTag,fall_n::mat::FromPoissonTag,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:93,B6aw,function,fields,fall_n::mat::fields,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B6aw:94,B6aw,type,CyclicCrackBandConcrete3DTangentMode,fall_n::mat::CyclicCrackBandConcrete3DTangentMode,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B6aw:95,B6aw,alias,FiberSection3D,fall_n::mat::FiberSection3D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B6aw:96,B6aw,alias,FiberSection2D,fall_n::mat::FiberSection2D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B6aw:97,B6aw,type,KoBatheParameters,fall_n::mat::KoBatheParameters,,code,"[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change, status delete",yes
-cov:B6aw:98,B6aw,function,ko_bathe_hydrostatic_multiplier,fall_n::mat::ko_bathe_hydrostatic_multiplier,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B6aw:99,B6aw,type,KoBatheSurfaceMultiplier,fall_n::mat::KoBatheSurfaceMultiplier,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B6aw:100,B6aw,function,ko_bathe_surface_multiplier,fall_n::mat::ko_bathe_surface_multiplier,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B6aw:101,B6aw,type,KoBathe3DOptions,fall_n::mat::KoBathe3DOptions,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B6aw:102,B6aw,constant,kKoBathe3DDefaultCrackAngleCos,fall_n::mat::kKoBathe3DDefaultCrackAngleCos,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B6aw:103,B6aw,function,kobathe3d_crack_angle_threshold_cos,fall_n::mat::kobathe3d_crack_angle_threshold_cos,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B6aw:104,B6aw,alias,J2_3D_Check_,fall_n::mat::J2_3D_Check_,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:105,B6aw,type,ContinuumLocalIntegrationAlgorithm,fall_n::mat::ContinuumLocalIntegrationAlgorithm,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
-cov:B6aw:106,B6aw,function,residual_norm,fall_n::mat::detail::residual_norm,local_nonlinear_problem,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:107,B6aw,function,norm,fall_n::mat::detail::norm,local_nonlinear_problem,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B6aw:108,B6aw,function,solve_linearized_update,fall_n::mat::detail::solve_linearized_update,local_nonlinear_problem,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:109,B6aw,function,local_solve_acceptable,fall_n::mat::local_solve_acceptable,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B6aw:110,B6aw,function,throw_local_solve_failure,fall_n::mat::throw_local_solve_failure,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B6aw:111,B6aw,alias,MindlinReissnerShellStrain3D,fall_n::mat::MindlinReissnerShellStrain3D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:112,B6aw,alias,MindlinReissnerShellResultants,fall_n::mat::MindlinReissnerShellResultants,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:113,B6aw,constant,local_newton_step_tolerance,fall_n::mat::local_newton_step_tolerance,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B6aw:114,B6aw,function,local_newton_stalled_at_precision,fall_n::mat::local_newton_stalled_at_precision,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B6aw:115,B6aw,function,throw_local_newton_failure,fall_n::mat::throw_local_newton_failure,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 cov:B7w:1,B7w,type,PenaltyDofTieEntry,fall_n::rc::PenaltyDofTieEntry,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status open,yes
 cov:B7w:2,B7w,function,penalty_coupling_local_dof_index,fall_n::rc::penalty_coupling_local_dof_index,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
 cov:B7w:3,B7w,function,penalty_coupling_global_dof_index,fall_n::rc::penalty_coupling_global_dof_index,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
@@ -4369,8 +4257,8 @@ b2c:3,B2c,member,dir_eval_coords,axis_points,class:CellRule,code,math-gauss:151 
 b2c:4,B2c,member,dir_weights,axis_weights,class:CellRule,code,math-gauss:152 with the class name after B2w,yes
 b2c:5,B2c,member,set_weights,fill_weights,class:CellRule,code,math-gauss:153 with the class name after B2w,yes
 b2c:6,B2c,member,set_integration_points,fill_points,class:CellRule,code,math-gauss:154 with the class name after B2w,yes
-b2c:7,B2c,member,get_point_coords,xi,class:CellRule,code,"math-gauss:155 with the class name after B2w; the uninstantiated branches of SimplexRule follow",yes
-b2c:8,B2c,member,get_point_weight,weight,class:CellRule,code,"math-gauss:156 with the class name after B2w; the uninstantiated branches of SimplexRule follow",yes
+b2c:7,B2c,member,get_point_coords,xi,class:CellRule,code,math-gauss:155 with the class name after B2w; the uninstantiated branches of SimplexRule follow,yes
+b2c:8,B2c,member,get_point_weight,weight,class:CellRule,code,math-gauss:156 with the class name after B2w; the uninstantiated branches of SimplexRule follow,yes
 rc:196,B7w,type,RebarSpec,fall_n::rc::RebarSpec,fall_n,code,longitudinal bars of a reinforced box,yes
 rc:196,B7,type,RebarSpec,fall_n::rc::LongitudinalBars,fall_n::rc,code,longitudinal bars of a reinforced box (author 2026-12-14),yes
 rc:197,B7w,type,EmbeddedRebarSpec,fall_n::rc::EmbeddedRebarSpec,fall_n,code,embedded paths (ties; stirrup legs) of a reinforced box,yes
@@ -4387,3 +4275,129 @@ b3:58,B3,type,LagrangeInterpolator_ND,fall_n::geom::LagrangeInterpolator,fall_n:
 b3:188t,B3w,constant,is_lagrange_element,fall_n::mesh::detail::is_lagrange_element,,code,trait behind the LagrangeFamily concept (replaces the friend-tester idiom),yes
 b3:222t,B3w,constant,is_serendipity_element,fall_n::mesh::detail::is_serendipity_element,,code,trait behind the SerendipityFamily concept (replaces the friend-tester idiom),yes
 b3:256t,B3w,constant,is_simplex_element,fall_n::mesh::detail::is_simplex_element,,code,trait behind the SimplexFamily concept (replaces the friend-tester idiom),yes
+cov:B6aw:1,B6aw,function,fields,fall_n::mat::fields,continuum::damage,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B6aw:2,B6aw,type,ExponentialDamageEvolution,fall_n::mat::ExponentialDamageEvolution,continuum::damage,code,"[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change, status delete",yes
+cov:B6aw:3,B6aw,alias,SVKDamageRelation,fall_n::mat::SVKDamageRelation,continuum,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:4,B6aw,type,HyperelasticRelation,fall_n::mat::HyperelasticRelation,continuum,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
+cov:B6aw:5,B6aw,alias,SVKRelation,fall_n::mat::SVKRelation,continuum,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B6aw:6,B6aw,alias,NeoHookeanRelation,fall_n::mat::NeoHookeanRelation,continuum,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B6aw:7,B6aw,function,labels,fall_n::mat::labels,fall_n::fracture,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B6aw:8,B6aw,function,to_string,fall_n::mat::to_string,fall_n::fracture,code,"[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete, status leaves, status merge, status open",yes
+dec:B6a:bounded_crack_shear_transfer_parameters,B6a,function,bounded_crack_shear_transfer_parameters,fall_n::mat::admissible,fall_n::mat,code,author decision 2026-12-14: the shear-retention law with each parameter clamped to its admissible range,yes
+cov:B6aw:9,B6aw,function,bounded_crack_shear_transfer_parameters,fall_n::mat::bounded_crack_shear_transfer_parameters,fall_n::fracture,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
+dec:B6a:opening_exponential_shear_floor,B6a,function,opening_exponential_shear_floor,fall_n::mat::opening_floor,fall_n::mat,code,author decision 2026-12-14: retention floor that decays exponentially with the crack opening,yes
+cov:B6aw:10,B6aw,function,opening_exponential_shear_floor,fall_n::mat::opening_exponential_shear_floor,fall_n::fracture,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
+dec:B6a:retained_crack_shear_floor,B6a,function,retained_crack_shear_floor,fall_n::mat::retention_floor,fall_n::mat,code,author decision 2026-12-14: retention floor for the kind of law,yes
+cov:B6aw:11,B6aw,function,retained_crack_shear_floor,fall_n::mat::retained_crack_shear_floor,fall_n::fracture,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
+dec:B6a:retained_crack_shear_ratio,B6a,function,retained_crack_shear_ratio,fall_n::mat::retention,fall_n::mat,code,author decision 2026-12-14: shear retention factor beta,yes
+cov:B6aw:12,B6aw,function,retained_crack_shear_ratio,fall_n::mat::retained_crack_shear_ratio,fall_n::fracture,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
+cov:B6aw:13,B6aw,alias,ElasticConstitutiveIntegrator,fall_n::mat::ElasticConstitutiveIntegrator,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:14,B6aw,alias,EmbeddedInelasticConstitutiveIntegrator,fall_n::mat::EmbeddedInelasticConstitutiveIntegrator,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:15,B6aw,alias,ElasticUpdate,fall_n::mat::ElasticUpdate,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B6aw:16,B6aw,alias,InelasticUpdate,fall_n::mat::InelasticUpdate,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B6aw:17,B6aw,alias,RelationType,fall_n::mat::detail::RelationType,constitutive_integrators,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:18,B6aw,alias,ContinuumKinematicsT,fall_n::mat::detail::ContinuumKinematicsT,constitutive_integrators,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:19,B6aw,function,commit_protocol_step,fall_n::mat::commit_protocol_step,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:20,B6aw,function,requires,fall_n::mat::requires,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B6aw:21,B6aw,type,NoInternalState,fall_n::mat::NoInternalState,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:22,B6aw,type,InternalStateOf,fall_n::mat::InternalStateOf,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:23,B6aw,alias,InternalStateOf_t,fall_n::mat::InternalStateOf_t,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:24,B6aw,concept,HasSeparatedInternalState,fall_n::mat::HasSeparatedInternalState,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:25,B6aw,type,GaussFieldRecord,fall_n::mat::GaussFieldRecord,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B6aw:26,B6aw,concept,FieldSource,fall_n::mat::FieldSource,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B6aw:27,B6aw,function,set_plastic_strain,fall_n::mat::set_plastic_strain,field_export,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B6aw:28,B6aw,function,set_cracks,fall_n::mat::set_cracks,field_export,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B6aw:29,B6aw,function,set_fracture_history,fall_n::mat::set_fracture_history,field_export,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B6aw:30,B6aw,alias,ConstitutiveSite,fall_n::mat::ConstitutiveSite,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:31,B6aw,alias,ElasticConstitutiveSite,fall_n::mat::ElasticConstitutiveSite,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:32,B6aw,alias,InelasticConstitutiveSite,fall_n::mat::InelasticConstitutiveSite,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:33,B6aw,alias,HistoryTrackingConstitutiveSite,fall_n::mat::HistoryTrackingConstitutiveSite,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:34,B6aw,alias,CircularHistoryConstitutiveSite,fall_n::mat::CircularHistoryConstitutiveSite,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:35,B6aw,alias,TrialConstitutiveSite,fall_n::mat::TrialConstitutiveSite,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:36,B6aw,alias,ElasticMaterial,fall_n::mat::ElasticMaterial,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:37,B6aw,alias,InelasticMaterial,fall_n::mat::InelasticMaterial,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:38,B6aw,alias,HistoryTrackedInelasticMaterial,fall_n::mat::HistoryTrackedInelasticMaterial,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:39,B6aw,alias,CircularHistoryInelasticMaterial,fall_n::mat::CircularHistoryInelasticMaterial,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:40,B6aw,alias,ContinuumIsotropicElasticMaterial,fall_n::mat::ContinuumIsotropicElasticMaterial,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:41,B6aw,alias,ContinuumOrthotropicBimodularConcreteProxyMaterial,fall_n::mat::ContinuumOrthotropicBimodularConcreteProxyMaterial,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:42,B6aw,alias,ContinuumOrthotropicBilinearConcreteProxyMaterial,fall_n::mat::ContinuumOrthotropicBilinearConcreteProxyMaterial,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:43,B6aw,alias,ContinuumTensileCrackBandDamageConcreteProxyMaterial,fall_n::mat::ContinuumTensileCrackBandDamageConcreteProxyMaterial,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:44,B6aw,alias,ContinuumCyclicCrackBandConcreteMaterial,fall_n::mat::ContinuumCyclicCrackBandConcreteMaterial,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:45,B6aw,alias,ContinuumFixedCrackBandConcreteMaterial,fall_n::mat::ContinuumFixedCrackBandConcreteMaterial,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:46,B6aw,alias,ContinuumComponentwiseKentParkConcreteMaterial,fall_n::mat::ContinuumComponentwiseKentParkConcreteMaterial,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:47,B6aw,alias,UniaxialIsotropicElasticMaterial,fall_n::mat::UniaxialIsotropicElasticMaterial,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:48,B6aw,alias,TimoshenkoBeamMaterial3D,fall_n::mat::TimoshenkoBeamMaterial3D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:49,B6aw,alias,TimoshenkoBeamMaterial2D,fall_n::mat::TimoshenkoBeamMaterial2D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:50,B6aw,alias,MindlinShellMaterial,fall_n::mat::MindlinShellMaterial,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:51,B6aw,alias,J2PlasticMaterial3D,fall_n::mat::J2PlasticMaterial3D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:52,B6aw,alias,J2PlasticMaterial1D,fall_n::mat::J2PlasticMaterial1D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:53,B6aw,alias,NeoHookeanDamageMaterial3D,fall_n::mat::NeoHookeanDamageMaterial3D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:54,B6aw,alias,NeoHookeanDamageMaterial2D,fall_n::mat::NeoHookeanDamageMaterial2D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:55,B6aw,alias,SVKDamageMaterial3D,fall_n::mat::SVKDamageMaterial3D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:56,B6aw,alias,SVKDamageMaterial2D,fall_n::mat::SVKDamageMaterial2D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:57,B6aw,alias,ConstitutiveHandle,fall_n::ConstitutiveHandle,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:58,B6aw,alias,ConstitutiveConstHandleRef,fall_n::ConstitutiveConstHandleRef,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:59,B6aw,alias,ConstitutiveHandleRef,fall_n::ConstitutiveHandleRef,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:60,B6aw,concept,HasSetInternalState,fall_n::mat::detail::HasSetInternalState,impl,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B6aw:61,B6aw,concept,WrapsInjectableRelation,fall_n::mat::detail::WrapsInjectableRelation,impl,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:62,B6aw,type,KentParkBranch,fall_n::mat::KentParkBranch,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B6aw:63,B6aw,function,labels,fall_n::mat::labels,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+dec:B6a:FractureHistoryMeasure,B6a,type,FractureHistoryMeasure,fall_n::mat::PeakMeasure,fall_n::mat,code,author decision 2026-12-14: meaning of the peak pair (octahedral or principal),yes
+cov:B6aw:64,B6aw,type,FractureHistoryMeasure,fall_n::mat::FractureHistoryMeasure,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B6aw:65,B6aw,alias,ContinuumConstitutiveSpace,fall_n::mat::ContinuumConstitutiveSpace,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:66,B6aw,alias,UniaxialConstitutiveSpace,fall_n::mat::UniaxialConstitutiveSpace,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B6aw:67,B6aw,alias,PlaneConstitutiveSpace,fall_n::mat::PlaneConstitutiveSpace,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B6aw:68,B6aw,alias,AxisymmetricConstitutiveSpace,fall_n::mat::AxisymmetricConstitutiveSpace,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:69,B6aw,alias,ThreeDimensionalConstitutiveSpace,fall_n::mat::ThreeDimensionalConstitutiveSpace,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B6aw:70,B6aw,alias,AxisymmetricMaterial,fall_n::mat::AxisymmetricMaterial,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:71,B6aw,alias,BeamConstitutiveSpace,fall_n::mat::BeamConstitutiveSpace,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:72,B6aw,alias,TimoshenkoBeamConstitutiveSpace3D,fall_n::mat::TimoshenkoBeamConstitutiveSpace3D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B6aw:73,B6aw,alias,TimoshenkoBeamConstitutiveSpace2D,fall_n::mat::TimoshenkoBeamConstitutiveSpace2D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B6aw:74,B6aw,alias,EulerBernoulliBeamConstitutiveSpace2D,fall_n::mat::EulerBernoulliBeamConstitutiveSpace2D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B6aw:75,B6aw,alias,ShellConstitutiveSpace,fall_n::mat::ShellConstitutiveSpace,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:76,B6aw,alias,MindlinReissnerShellConstitutiveSpace3D,fall_n::mat::MindlinReissnerShellConstitutiveSpace3D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B6aw:77,B6aw,concept,MemoryPolicyFor,fall_n::mat::MemoryPolicyFor,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:78,B6aw,alias,HistoryState,fall_n::mat::HistoryState,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B6aw:79,B6aw,alias,CircularHistoryState,fall_n::mat::CircularHistoryState,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:80,B6aw,concept,HasSerializationTag,fall_n::mat::HasSerializationTag,fall_n::materials,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:81,B6aw,function,to_string,fall_n::mat::to_string,,code,"[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete, status leaves, status merge, status open",yes
+cov:B6aw:82,B6aw,alias,TimoshenkoBeamStrain3D,fall_n::mat::TimoshenkoBeamStrain3D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:83,B6aw,alias,TimoshenkoBeamStrain2D,fall_n::mat::TimoshenkoBeamStrain2D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:84,B6aw,alias,EulerBernoulliBeamStrain2D,fall_n::mat::EulerBernoulliBeamStrain2D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:85,B6aw,alias,TimoshenkoBeamForces3D,fall_n::mat::TimoshenkoBeamForces3D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:86,B6aw,alias,TimoshenkoBeamForces2D,fall_n::mat::TimoshenkoBeamForces2D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:87,B6aw,alias,EulerBernoulliBeamForces2D,fall_n::mat::EulerBernoulliBeamForces2D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:88,B6aw,alias,UniaxialIsotropicRelation,fall_n::mat::UniaxialIsotropicRelation,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B6aw:89,B6aw,type,FromPoissonTag,fall_n::mat::FromPoissonTag,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:90,B6aw,function,fields,fall_n::mat::fields,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B6aw:91,B6aw,type,CyclicCrackBandConcrete3DTangentMode,fall_n::mat::CyclicCrackBandConcrete3DTangentMode,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+cov:B6aw:92,B6aw,alias,FiberSection3D,fall_n::mat::FiberSection3D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B6aw:93,B6aw,alias,FiberSection2D,fall_n::mat::FiberSection2D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B6aw:94,B6aw,type,KoBatheParameters,fall_n::mat::KoBatheParameters,,code,"[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change, status delete",yes
+dec:B6a:ko_bathe_hydrostatic_multiplier,B6a,function,ko_bathe_hydrostatic_multiplier,fall_n::mat::hydrostatic_multiplier,fall_n::mat,code,author decision 2026-12-14: the header is the Ko-Bathe one,yes
+cov:B6aw:95,B6aw,function,ko_bathe_hydrostatic_multiplier,fall_n::mat::ko_bathe_hydrostatic_multiplier,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+dec:B6a:KoBatheSurfaceMultiplier,B6a,type,KoBatheSurfaceMultiplier,fall_n::mat::SurfaceMultiplier,fall_n::mat,code,author decision 2026-12-14: the header is the Ko-Bathe one,yes
+cov:B6aw:96,B6aw,type,KoBatheSurfaceMultiplier,fall_n::mat::KoBatheSurfaceMultiplier,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+dec:B6a:ko_bathe_surface_multiplier,B6a,function,ko_bathe_surface_multiplier,fall_n::mat::surface_multiplier,fall_n::mat,code,author decision 2026-12-14: the header is the Ko-Bathe one,yes
+cov:B6aw:97,B6aw,function,ko_bathe_surface_multiplier,fall_n::mat::ko_bathe_surface_multiplier,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B6aw:98,B6aw,type,KoBathe3DOptions,fall_n::mat::KoBathe3DOptions,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+dec:B6a:kKoBathe3DDefaultCrackAngleCos,B6a,constant,kKoBathe3DDefaultCrackAngleCos,fall_n::mat::default_crack_cos,fall_n::mat,code,author decision 2026-12-14: N15 drops the k prefix; cos of the default 30 degree crack angle,yes
+cov:B6aw:99,B6aw,constant,kKoBathe3DDefaultCrackAngleCos,fall_n::mat::kKoBathe3DDefaultCrackAngleCos,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+dec:B6a:kobathe3d_crack_angle_threshold_cos,B6a,function,kobathe3d_crack_angle_threshold_cos,fall_n::mat::crack_angle_cos,fall_n::mat,code,author decision 2026-12-14: cosine of the crack angle threshold in degrees,yes
+cov:B6aw:100,B6aw,function,kobathe3d_crack_angle_threshold_cos,fall_n::mat::kobathe3d_crack_angle_threshold_cos,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B6aw:101,B6aw,alias,J2_3D_Check_,fall_n::mat::J2_3D_Check_,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:102,B6aw,type,ContinuumLocalIntegrationAlgorithm,fall_n::mat::ContinuumLocalIntegrationAlgorithm,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
+dec:B6a:local_newton_step_tolerance,B6a,constant,local_newton_step_tolerance,fall_n::mat::step_rtol,fall_n::mat,code,author decision 2026-12-14: vocabulary of tolerances; the -snes_stol of PETSc,yes
+cov:B6aw:103,B6aw,constant,local_newton_step_tolerance,fall_n::mat::local_newton_step_tolerance,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+dec:B6a:local_newton_stalled_at_precision,B6a,function,local_newton_stalled_at_precision,fall_n::mat::is_stalled,fall_n::mat,code,author decision 2026-12-14: predicate (N9),yes
+cov:B6aw:104,B6aw,function,local_newton_stalled_at_precision,fall_n::mat::local_newton_stalled_at_precision,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+dec:B6a:throw_local_newton_failure,B6a,function,throw_local_newton_failure,fall_n::mat::detail::throw_failure,fall_n::mat,code,author decision 2026-12-14: only called by mat::throw_failure,yes
+cov:B6aw:105,B6aw,function,throw_local_newton_failure,fall_n::mat::throw_local_newton_failure,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B6aw:106,B6aw,function,residual_norm,fall_n::mat::detail::residual_norm,local_nonlinear_problem,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:107,B6aw,function,norm,fall_n::mat::detail::norm,local_nonlinear_problem,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B6aw:108,B6aw,function,solve_linearized_update,fall_n::mat::detail::solve_linearized_update,local_nonlinear_problem,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:109,B6aw,function,local_solve_acceptable,fall_n::mat::local_solve_acceptable,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+dec:B6a:throw_local_solve_failure,B6a,function,throw_local_solve_failure,fall_n::mat::throw_failure,fall_n::mat,code,author decision 2026-12-14: reports a local solve without an acceptable solution,yes
+cov:B6aw:110,B6aw,function,throw_local_solve_failure,fall_n::mat::throw_local_solve_failure,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
+cov:B6aw:111,B6aw,alias,MindlinReissnerShellStrain3D,fall_n::mat::MindlinReissnerShellStrain3D,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
+cov:B6aw:112,B6aw,alias,MindlinReissnerShellResultants,fall_n::mat::MindlinReissnerShellResultants,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
