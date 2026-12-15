@@ -58,19 +58,19 @@ TEST_CASE("bar_modulus_MPa is the 200 000 MPa of ACI 318-19 and NSR-10 C.8.5.2")
 
 TEST_CASE("arguments outside their range throw")
 {
-    CHECK_THROWS_AS(aci_modulus(0.0), std::invalid_argument);
-    CHECK_THROWS_AS(aci_modulus(-28.0), std::invalid_argument);
-    CHECK_THROWS_AS(nsr10_modulus(0.0, Aggregate::igneous), std::invalid_argument);
+    CHECK_THROWS_AS((void)aci_modulus(0.0), std::invalid_argument);
+    CHECK_THROWS_AS((void)aci_modulus(-28.0), std::invalid_argument);
+    CHECK_THROWS_AS((void)nsr10_modulus(0.0, Aggregate::igneous), std::invalid_argument);
 
     // the code expression holds up to 2560 kg/m³, the NSR-10 correlation up to 2460
-    CHECK_NOTHROW(aci_modulus(fc, 2500.0));
-    CHECK_THROWS_AS(nsr10_modulus(fc, 2500.0, Aggregate::metamorphic), std::invalid_argument);
-    CHECK_THROWS_AS(aci_modulus(fc, 1400.0), std::invalid_argument);
-    CHECK_THROWS_AS(aci_modulus(fc, 2600.0), std::invalid_argument);
+    CHECK_NOTHROW((void)aci_modulus(fc, 2500.0));
+    CHECK_THROWS_AS((void)nsr10_modulus(fc, 2500.0, Aggregate::metamorphic), std::invalid_argument);
+    CHECK_THROWS_AS((void)aci_modulus(fc, 1400.0), std::invalid_argument);
+    CHECK_THROWS_AS((void)aci_modulus(fc, 2600.0), std::invalid_argument);
 
     // a strength and a unit mass passed in the wrong order are caught by the ranges
-    CHECK_THROWS_AS(aci_modulus(2400.0, 28.0), std::invalid_argument);
-    CHECK_THROWS_AS(nsr10_modulus(2400.0, 28.0, Aggregate::unspecified), std::invalid_argument);
+    CHECK_THROWS_AS((void)aci_modulus(2400.0, 28.0), std::invalid_argument);
+    CHECK_THROWS_AS((void)nsr10_modulus(2400.0, 28.0, Aggregate::unspecified), std::invalid_argument);
 }
 
 TEST_CASE("Aggregate has a label for every enumerator")
