@@ -1,37 +1,12 @@
 #ifndef FALL_N_GROUND_MOTION_RECORD_HH
 #define FALL_N_GROUND_MOTION_RECORD_HH
 
-// =============================================================================
-//  GroundMotionRecord — Parser and interpolator for earthquake acceleration
-//                       time-history records.
-// =============================================================================
-//
-//  Reads acceleration time-history files in several formats and produces a
-//  TimeFunction suitable for GroundMotionBC or DynamicAnalysis.
-//
-//  Supported formats:
-//    - Two-column:         "time  accel" per line (e.g. El Centro .dat).
-//    - Single-column:      one value per line, fixed dt provided externally.
-//    - K-NET:              Japanese K-NET/KiK-net integer-count format with
-//                          17-line key-value header and scale factor.
-//    - COSMOS V2:          COSMOS/PEER Volume 2 corrected accelerogram
-//                          (e.g. Chile RENADIC, PEER NGA files).
-//    - Auto-detection:     from_auto() sniffs the first header line.
-//
-//  Post-processing:
-//    - trim(t0, t1):       Extract a time sub-window.
-//
-//  Usage:
-//    auto record = fall_n::GroundMotionRecord::from_file(
-//        "el_centro_1940_ns.dat", 9.81);  // scale g → m/s²
-//    bcs.add_ground_motion({0, record.as_time_function()});
-//
-//    auto knet = fall_n::GroundMotionRecord::from_knet(
-//        "MYG0121103111446.EW", 0.01);  // → m/s² (gal/100)
-//
-//    auto trimmed = record.trim(2.0, 8.0);  // 6 s sub-window
-//
-// =============================================================================
+/// \file
+/// Recorded ground acceleration, bc::Accelerogram: samples (t_i, a_i) read from a two-column or
+/// a single-column text file, from a K-NET file of the NIED strong-motion networks
+/// [NIED_KNET_KIKNET] or from a COSMOS Volume 2 record, or built from vectors. trim cuts a
+/// time window and as_time_function gives the history of a UniformExcitation. Each reader
+/// multiplies the file values by a scale factor, the only unit conversion of this file.
 
 #include <algorithm>
 #include <charconv>
@@ -49,34 +24,71 @@
 #include <utility>
 #include <vector>
 
-#include "BoundaryCondition.hh"   // TimeFunction, time_fn::piecewise_linear
+#include "BoundaryCondition.hh"   // TimeFunction, piecewise_linear
 
 
 namespace fall_n::bc {
 
-// =============================================================================
-//  GroundMotionRecord — Stores a parsed acceleration time-history
-// =============================================================================
-
+/// Sampled ground acceleration history: the times t_i, the accelerations a_i = a_g(t_i) and a
+/// name.
+///
+/// The times are in the time unit of the source [T], seconds in K-NET and COSMOS files. The
+/// accelerations are the source values multiplied by the scale factor of the factory [L/T²],
+/// so the caller chooses their unit through that factor. The library imposes no unit system:
+/// a record in g becomes m/s² with scale 9.81, and a record in cm/s² (gal) with scale 0.01.
+///
+/// Every factory returns at least two samples, with one time per value. The readers that
+/// generate the times (from_single_column, from_knet, from_cosmos_v2) start at t = 0 with a
+/// constant step. from_file and from_vectors keep the given times, unchecked for order and
+/// spacing.
+///
+/// Known limitation: the class is default-constructible, and a default record is empty. Its
+/// duration, pga_time and as_time_function then read an element of an empty vector. Records
+/// should come from the factories only.
+///
+/// \code
+/// // "t a" lines with a in g; the scale 9.81 gives a record in m/s²
+/// auto record = fall_n::bc::Accelerogram::from_file("record.dat", 9.81);
+/// auto window = record.trim(2.0, 8.0);  // the 6 s from t = 2 s, shifted to start at 0
+/// pattern.add_ground_motion({.axis = 0, .acceleration = window.as_time_function()});
+/// \endcode
 class Accelerogram {
 public:
-    // ── Query ────────────────────────────────────────────────────────
-
+    /// Sample times t_i [T], in the order of the source. The view is valid while the record
+    /// lives and is not assigned to.
     [[nodiscard]] std::span<const double> times()         const noexcept { return times_; }
+    /// Ground accelerations a_i = a_g(t_i) [L/T²]: the source values times the scale factor of
+    /// the factory. Entry i belongs to times()[i].
     [[nodiscard]] std::span<const double> values() const noexcept { return values_; }
+    /// Sampling interval Δt [T] as the source gives it: the dt argument of from_single_column,
+    /// 1/f_s for K-NET and the step of the COSMOS data header. from_file, from_vectors and
+    /// trim take t_1 − t_0 and do not check that the other intervals match. The class itself
+    /// interpolates on times() and does not use dt.
     [[nodiscard]] double                  dt()            const noexcept { return dt_; }
+    /// Time of the last sample [T], times().back(). It is measured from t = 0, not from the
+    /// first sample, so it is the length of the record when the record starts at t = 0.
+    /// \pre the record holds a sample (true for every factory result; not checked)
     [[nodiscard]] double                  duration()      const noexcept { return times_.back(); }
+    /// Number of samples n, the size of times() and of values() [-].
     [[nodiscard]] std::size_t             num_samples()    const noexcept { return times_.size(); }
+    /// Label of the record: the file stem for the readers, the given name for from_vectors,
+    /// and the name of the source with the suffix _trim for trim.
     [[nodiscard]] const std::string&      name()          const noexcept { return name_; }
 
-    /// Peak ground acceleration (absolute value) in stored units.
+    /// Peak ground acceleration, PGA = max_i |a_i| [L/T²], in the unit of values().
+    ///
+    /// \return the peak, or 0 for an empty record
     [[nodiscard]] double pga() const noexcept {
         double peak = 0.0;
         for (double a : values_) peak = std::max(peak, std::abs(a));
         return peak;
     }
 
-    /// Time of peak ground acceleration.
+    /// Time of the peak ground acceleration [T]: t_i of the first sample where |a_i| is largest.
+    ///
+    /// When every a_i is zero it returns times()[0].
+    ///
+    /// \pre the record holds a sample (true for every factory result; not checked)
     [[nodiscard]] double pga_time() const noexcept {
         double peak = 0.0;
         std::size_t idx = 0;
@@ -89,15 +101,24 @@ public:
         return times_[idx];
     }
 
-    // ── Convert to TimeFunction for BoundaryCondition integration ───
-
-    /// Produces a piecewise-linear TimeFunction that returns acceleration
-    /// at any time t (clamped to zero outside the record range).
+    /// Piecewise-linear interpolant of the samples, the history for
+    /// UniformExcitation::acceleration [L/T²].
+    ///
+    /// Between t_0 and t_last it interpolates the samples linearly. Outside the record it ramps
+    /// linearly to zero and stays there. Before the record the ramp runs from (0, 0), or from
+    /// (−1, 0) when t_0 ≤ 10⁻¹², up to the first sample; the tolerance 10⁻¹² [T] reads a first
+    /// time within round-off of zero as zero. After the record the ramp falls from the last
+    /// sample to (t_last + 1, 0), so a record in seconds fades out over one second instead of
+    /// ending with a jump.
+    ///
+    /// \return the interpolant, which owns a copy of the samples (see piecewise_linear)
+    /// \pre the record holds a sample and t_0 > −1 (not checked). The readers that generate
+    ///      the times start at t_0 = 0.
     [[nodiscard]] TimeFunction as_time_function() const {
         std::vector<std::pair<double, double>> data;
         data.reserve(times_.size() + 2);
 
-        // Ensure zero before the record begins
+        // Zero before the record begins
         if (times_.front() > 1e-12)
             data.emplace_back(0.0, 0.0);
         else
@@ -106,16 +127,31 @@ public:
         for (std::size_t i = 0; i < times_.size(); ++i)
             data.emplace_back(times_[i], values_[i]);
 
-        // Ensure decay to zero after record ends
+        // Linear decay to zero over one time unit after the record ends
         data.emplace_back(times_.back() + 1.0, 0.0);
 
         return piecewise_linear(std::move(data));
     }
 
-    // ── Post-processing ──────────────────────────────────────────────
+    // ── Post-processing ─────────────────────────────────────────────
 
-    /// Extract a sub-window [t_start, t_end] from the record.
-    /// Times are shifted so the trimmed record starts at t = 0.
+    /// Time window [t_start, t_end] of the record, shifted so that t_start becomes t = 0.
+    ///
+    /// Keeps the samples with t_start − 10⁻¹² ≤ t_i ≤ t_end + 10⁻¹² and gives them the times
+    /// t_i − t_start; the tolerance 10⁻¹² [T] keeps a sample whose time differs from an end by
+    /// round-off. The first kept sample is at t = 0 only when t_start is a sample time, and
+    /// otherwise less than one interval after 0. The accelerations are copied unchanged, with
+    /// no taper at the cuts. The result takes dt from its first two samples and the name of
+    /// this record with the suffix _trim.
+    ///
+    /// This member windows a record. The private static strip(std::string_view) trims blanks
+    /// from a line of text.
+    ///
+    /// \param t_start  start of the window [T]
+    /// \param t_end    end of the window [T], greater than t_start
+    /// \return the windowed record
+    /// \throws std::invalid_argument if t_start ≥ t_end
+    /// \throws std::runtime_error if fewer than two samples fall in the window
     [[nodiscard]] Accelerogram trim(double t_start, double t_end) const {
         if (t_start >= t_end)
             throw std::invalid_argument(
@@ -140,12 +176,19 @@ public:
         return rec;
     }
 
-    // ── Factories ────────────────────────────────────────────────────
-
-    /// Read a two-column file: "time  acceleration" per line.
-    /// Lines starting with '#' are ignored.
-    /// @param scale  Multiply each acceleration value by this factor
-    ///               (e.g., 9.81 to convert from g to m/s²).
+    /// Reads a two-column text file, one sample "t a" per line.
+    ///
+    /// Blanks around a line are ignored, and so are empty lines and lines that start with '#'.
+    /// A line is a sample when its first two whitespace-separated fields parse as numbers; any
+    /// further field is ignored. A line that does not parse, such as a header, a line with
+    /// comma-separated values or a number with a leading '+' (which std::from_chars rejects), is
+    /// skipped without notice. The times are kept as read.
+    ///
+    /// \param path   the file; opened for reading
+    /// \param scale  factor applied to every acceleration [-], 1 by default; 9.81 turns g into
+    ///               m/s² and 0.01 turns cm/s² into m/s²
+    /// \return the record, named after the file stem, with dt = t_1 − t_0
+    /// \throws std::runtime_error if the file cannot be opened or holds fewer than two samples
     [[nodiscard]] static Accelerogram from_file(
         const std::filesystem::path& path,
         double scale = 1.0)
@@ -183,9 +226,17 @@ public:
         return rec;
     }
 
-    /// Build from a single-column acceleration file with constant dt.
-    /// @param dt     Time step between successive samples.
-    /// @param scale  Acceleration scale factor.
+    /// Reads a text file of accelerations, one per line, sampled at a constant interval dt.
+    ///
+    /// Empty lines and lines that start with '#' are ignored, and so is any text after the
+    /// first number of a line. A line whose first field does not parse is skipped. Sample i gets
+    /// the time t_i = i dt, accumulated by repeated addition of dt.
+    ///
+    /// \param path   the file; opened for reading
+    /// \param dt     sampling interval [T], positive (not checked)
+    /// \param scale  factor applied to every acceleration [-], 1 by default
+    /// \return the record, named after the file stem
+    /// \throws std::runtime_error if the file cannot be opened or holds fewer than two samples
     [[nodiscard]] static Accelerogram from_single_column(
         const std::filesystem::path& path,
         double dt,
@@ -225,18 +276,27 @@ public:
         return rec;
     }
 
-    // ── K-NET format (Japan NIED network) ────────────────────────────
-    //
-    //  Header: 17 key-value lines ("Key  value" separated by spaces).
-    //  Key fields:
-    //    Sampling Freq(Hz)  100Hz
-    //    Scale Factor       3920(gal)/6182761
-    //    Duration Time(s)   300
-    //  Data: 8 whitespace-separated integer counts per line.
-    //  Physical accel [gal] = count × numerator / denominator.
-    //
-    //  @param scale  Additional user scale (e.g. 0.01 to convert gal → m/s²).
-    //
+    /// Reads a K-NET or KiK-net ASCII file of the NIED strong-motion networks [NIED_KNET_KIKNET].
+    ///
+    /// The first 17 lines are the header, of "key  value" lines. Two keys are read. "Sampling
+    /// Freq(Hz)", for example 100Hz, gives the interval Δt = 1/f_s. "Scale Factor", for example
+    /// 3920(gal)/6182761, gives the acceleration of one count in gal (cm/s²), the numerator
+    /// over the denominator. Every integer token after the header is a count c_i, eight per
+    /// line in the format. Sample i gets t_i = i Δt and a_i = scale · c_i · numerator/denominator.
+    ///
+    /// Known limitation: the reader removes no offset. K-NET counts carry a constant offset,
+    /// which stays in the record; a base acceleration usually needs the mean of the pre-event
+    /// part subtracted. A header without "Scale Factor" is not detected and gives a zero record.
+    ///
+    /// \param path   the file; opened for reading
+    /// \param scale  factor from gal to the acceleration unit of the model [-]; 0.01 by default,
+    ///               which gives m/s²
+    /// \return the record, named after the file stem, with dt = Δt
+    /// \throws std::runtime_error if the file cannot be opened, if no positive sampling
+    ///         frequency is found, if the denominator of the scale factor is zero, or if fewer
+    ///         than two samples are read
+    /// \throws std::invalid_argument or std::out_of_range from std::stod if a header value
+    ///         read does not parse as a number
     [[nodiscard]] static Accelerogram from_knet(
         const std::filesystem::path& path,
         double scale = 0.01)          // default: gal → m/s²
@@ -253,7 +313,7 @@ public:
         double scale_num   = 0.0;
         double scale_den   = 1.0;
 
-        // Parse 17-line header
+        // Parse the 17-line header
         std::string line;
         for (int h = 0; h < 17 && std::getline(ifs, line); ++h) {
             if (line.find("Sampling Freq") != std::string::npos) {
@@ -261,7 +321,7 @@ public:
                 auto pos = line.find_last_of(' ');
                 if (pos != std::string::npos) {
                     auto val = line.substr(pos + 1);
-                    // Strip trailing "Hz"
+                    // Drop the trailing "Hz"
                     auto hz_pos = val.find("Hz");
                     if (hz_pos != std::string::npos)
                         val = val.substr(0, hz_pos);
@@ -295,13 +355,13 @@ public:
         rec.dt_ = 1.0 / sampling_hz;
         const double count_to_gal = scale_num / scale_den; // gal per count
 
-        // Parse integer data
+        // Parse the integer counts
         std::size_t sample_idx = 0;
         while (std::getline(ifs, line)) {
             auto sv = strip(line);
             if (sv.empty()) continue;
 
-            // Tokenize by whitespace
+            // Split at blanks and tabs
             std::size_t pos = 0;
             while (pos < sv.size()) {
                 auto start = sv.find_first_not_of(" \t", pos);
@@ -332,19 +392,25 @@ public:
     }
 
 
-    // ── COSMOS V2 format (PEER / RENADIC / COSMOS) ──────────────────
-    //
-    //  Volume 2 corrected accelerogram format.  Structure:
-    //    - ~21 lines of text header (event, station, processing info)
-    //    - Integer parameter block (5I format)
-    //    - Float parameter block (metadata: peaks, filter params)
-    //    - Data-block delimiter: "NNNNN POINTS OF ACCEL DATA ... AT dt SEC."
-    //    - Float data lines (8F10.x) — NPTS acceleration values
-    //    - Velocity/displacement blocks (same pattern, ignored)
-    //
-    //  Units in file are typically cm/s².  The user-supplied scale converts
-    //  from file units to the desired output (e.g. 0.01 for cm/s² → m/s²).
-    //
+    /// Reads the acceleration block of a COSMOS Volume 2 (V2) corrected record.
+    ///
+    /// A V2 file has a text header, an integer and a real parameter block, then one data block
+    /// each for acceleration, velocity and displacement. The reader looks for the line that
+    /// opens the acceleration block, such as "18001 POINTS OF ACCEL DATA EQUALLY SPACED AT
+    /// 0.010 SEC.": a line that contains "POINTS OF" and "ACCEL", starts with a positive
+    /// integer n and has a positive number Δt after " AT ". Header lines that count points of
+    /// acceleration without " AT Δt" are passed over. The values come from the lines after it,
+    /// read as fields 10 characters wide (Fortran 8F10.x) by parse_cosmos_data_line. Reading
+    /// stops after n values, at the next line that contains "POINTS OF" (the velocity block)
+    /// or at the end of the file; a shorter block is accepted as it is. Sample i gets
+    /// t_i = i Δt and a_i = scale · value_i.
+    ///
+    /// \param path   the file; opened for reading
+    /// \param scale  factor from the unit of the file, usually cm/s², to the unit of the model
+    ///               [-]; 0.01 by default, which turns cm/s² into m/s²
+    /// \return the record, named after the file stem, with dt = Δt
+    /// \throws std::runtime_error if the file cannot be opened, if no line opens an
+    ///         acceleration block, or if fewer than two samples are read
     [[nodiscard]] static Accelerogram from_cosmos_v2(
         const std::filesystem::path& path,
         double scale = 0.01)          // default: cm/s² → m/s²
@@ -361,12 +427,11 @@ public:
         int    npts = 0;
         double dt   = 0.0;
 
-        // Scan for the data-block delimiter line:
+        // Scan for the line that opens the acceleration block:
         //   "18001 POINTS OF ACCEL DATA EQUALLY SPACED AT 0.010 SEC."
-        // This line immediately precedes the actual acceleration data.
-        // Note: an earlier header line may also contain "POINTS OF" and "ACCEL"
-        // (e.g. "18001 POINTS OF INSTRUMENT- AND BASELINE-CORRECTED ACCEL..."),
-        // so we require BOTH npts AND dt to be parseable from the same line.
+        // The data follow it. An earlier header line may also contain "POINTS OF" and
+        // "ACCEL" (e.g. "18001 POINTS OF INSTRUMENT- AND BASELINE-CORRECTED ACCEL..."),
+        // so both npts and dt must parse from the same line.
         std::string line;
         while (std::getline(ifs, line)) {
             if (line.find("POINTS OF") == std::string::npos)
@@ -374,18 +439,18 @@ public:
             if (line.find("ACCEL") == std::string::npos)
                 continue;
 
-            // Try to extract NPTS
+            // Leading integer: the number of points
             auto sv = strip(line);
             int n = 0;
             auto [p1, ec1] = std::from_chars(
                 sv.data(), sv.data() + sv.size(), n);
             if (ec1 != std::errc{} || n <= 0)
-                continue;  // not the right line
+                continue;  // not the opening line
 
-            // Try to extract dt from "... AT  dt  SEC"
+            // Step dt from "... AT  dt  SEC"
             auto at_pos = line.find(" AT ");
             if (at_pos == std::string::npos)
-                continue;  // not the data-block delimiter
+                continue;  // not the opening line
 
             auto after = line.substr(at_pos + 4);
             auto sv2 = strip(after);
@@ -393,11 +458,11 @@ public:
             auto [p2, ec2] = std::from_chars(
                 sv2.data(), sv2.data() + sv2.size(), val);
             if (ec2 != std::errc{} || val <= 0.0)
-                continue;  // couldn't parse dt
+                continue;  // dt does not parse
 
             npts = n;
             dt   = val;
-            break;  // found the delimiter — data follows
+            break;  // found the opening line; the data follow
         }
 
         if (npts == 0)
@@ -411,21 +476,21 @@ public:
 
         rec.dt_ = dt;
 
-        // Parse float data lines immediately following the delimiter
+        // Read the data lines that follow the opening line
         while (rec.values_.size() < static_cast<std::size_t>(npts)
                && std::getline(ifs, line))
         {
-            // Stop at the next data-block delimiter (velocity/displacement)
+            // Stop at the line that opens the next block (velocity)
             if (line.find("POINTS OF") != std::string::npos)
                 break;
             parse_cosmos_data_line(line, rec.values_, scale);
         }
 
-        // Truncate to exactly npts if we overshot
+        // Keep exactly npts values if the last line held more
         if (rec.values_.size() > static_cast<std::size_t>(npts))
             rec.values_.resize(static_cast<std::size_t>(npts));
 
-        // Build time vector
+        // Times t_i = i dt
         rec.times_.resize(rec.values_.size());
         for (std::size_t i = 0; i < rec.times_.size(); ++i)
             rec.times_[i] = static_cast<double>(i) * dt;
@@ -439,13 +504,20 @@ public:
     }
 
 
-    // ── Auto-detection ───────────────────────────────────────────────
-    //
-    //  Sniffs the first non-empty line of the file to guess the format:
-    //    - Starts with "Origin Time"  → K-NET
-    //    - Contains "CORRECTED ACCELEROGRAM" or "COSMOS"  → COSMOS V2
-    //    - Otherwise → two-column (from_file)
-    //
+    /// Reads a record whose format is guessed from the first non-blank line of the file.
+    ///
+    /// A first line that contains "Origin Time" selects from_knet, one that contains
+    /// "CORRECTED ACCELEROGRAM" selects from_cosmos_v2, and any other line selects from_file.
+    ///
+    /// The default scale is 1, unlike the default 0.01 of from_knet and from_cosmos_v2, so
+    /// from_auto(path) keeps K-NET values in gal and COSMOS values in the unit of the file.
+    /// Pass the scale that suits the format of the file.
+    ///
+    /// \param path   the file; opened to read its first line, then by the selected reader
+    /// \param scale  factor passed to the selected reader [-], 1 by default
+    /// \return the record that the selected reader returns
+    /// \throws std::runtime_error if the file cannot be opened, and whatever the selected
+    ///         reader throws
     [[nodiscard]] static Accelerogram from_auto(
         const std::filesystem::path& path,
         double scale = 1.0)
@@ -464,11 +536,11 @@ public:
         }
         ifs.close();
 
-        // K-NET: header starts with "Origin Time"
+        // K-NET: the first header line contains "Origin Time"
         if (first_line.find("Origin Time") != std::string::npos)
             return from_knet(path, scale);
 
-        // COSMOS V2: header contains "CORRECTED ACCELEROGRAM"
+        // COSMOS V2: the first header line contains "CORRECTED ACCELEROGRAM"
         if (first_line.find("CORRECTED ACCELEROGRAM") != std::string::npos)
             return from_cosmos_v2(path, scale);
 
@@ -477,7 +549,13 @@ public:
     }
 
 
-    /// Build directly from time/acceleration vectors.
+    /// Builds a record from given times and accelerations, without scaling.
+    ///
+    /// \param times   sample times t_i [T], ascending (not checked); moved into the record
+    /// \param accels  ground accelerations a_i [L/T²], one per time; moved into the record
+    /// \param name    label of the record, "custom" by default
+    /// \return the record, with dt = t_1 − t_0
+    /// \throws std::invalid_argument if the sizes differ or fewer than two samples are given
     [[nodiscard]] static Accelerogram from_vectors(
         std::vector<double> times,
         std::vector<double> accels,
@@ -499,13 +577,18 @@ public:
     }
 
 private:
-    std::vector<double> times_;
-    std::vector<double> values_;
-    double              dt_{0.0};
-    std::string         name_;
+    std::vector<double> times_;   ///< sample times t_i [T]
+    std::vector<double> values_;  ///< ground accelerations a_i [L/T²], scale applied; one per time
+    double              dt_{0.0}; ///< sampling interval [T], see dt()
+    std::string         name_;    ///< label of the record, see name()
 
-    // ── Parsing helpers ──────────────────────────────────────────────
-
+    /// Removes leading and trailing blanks (space, tab, CR, LF) from a line of text.
+    ///
+    /// The readers use it on every line. It is unrelated to the public trim(t_start, t_end),
+    /// which windows a record.
+    ///
+    /// \param sv  the text
+    /// \return a view of the same characters without the blanks, empty when sv holds only blanks
     static std::string_view strip(std::string_view sv) {
         const auto start = sv.find_first_not_of(" \t\r\n");
         if (start == std::string_view::npos) return {};
@@ -513,6 +596,16 @@ private:
         return sv.substr(start, end - start + 1);
     }
 
+    /// Parses the first two whitespace-separated numbers of a line, the time and the
+    /// acceleration.
+    ///
+    /// The second field runs to the end of the line, and std::from_chars reads its leading
+    /// number, so further fields are ignored.
+    ///
+    /// \param sv  the line, already trimmed
+    /// \param t   receives the time [T]
+    /// \param a   receives the acceleration, unscaled
+    /// \return true when both numbers parse; t and a may change even when it returns false
     static bool parse_two_columns(std::string_view sv, double& t, double& a) {
         // Find whitespace separator
         const auto sep = sv.find_first_of(" \t");
@@ -534,15 +627,22 @@ private:
         return r1.ec == std::errc{} && r2.ec == std::errc{};
     }
 
-    /// Parse one line of COSMOS V2 float data (8F10.x fixed-width format).
-    /// Values may use Fortran-style notation or standard float format.
+    /// Appends the values of one COSMOS V2 data line, read as fields 10 characters wide
+    /// (Fortran 8F10.x), each multiplied by scale.
+    ///
+    /// Every full field, and a shorter field at the end of the line, is trimmed and parsed with
+    /// std::from_chars; an empty field or one without a leading number is skipped. A plain or E
+    /// exponent form parses. A Fortran D exponent does not: 1.0D+02 reads as 1.0.
+    ///
+    /// \param line   one data line
+    /// \param out    the values read so far; the new ones are appended
+    /// \param scale  factor applied to each value [-]
     static void parse_cosmos_data_line(
         const std::string& line,
         std::vector<double>& out,
         double scale)
     {
-        // COSMOS V2 uses 10-character fixed-width fields, 8 per line.
-        // Values are right-justified in each 10-char slot.
+        // Fields of 10 characters, 8 per line, right-justified.
         const std::size_t field_width = 10;
         for (std::size_t col = 0; col + field_width <= line.size();
              col += field_width)
@@ -557,7 +657,7 @@ private:
             if (ec == std::errc{})
                 out.push_back(val * scale);
         }
-        // Handle possible trailing field shorter than field_width
+        // A last field shorter than field_width
         std::size_t remainder_start =
             (line.size() / field_width) * field_width;
         if (remainder_start < line.size()) {

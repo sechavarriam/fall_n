@@ -1,31 +1,12 @@
 #ifndef FN_SURFACE_LOAD_HH
 #define FN_SURFACE_LOAD_HH
 
-// ═══════════════════════════════════════════════════════════════════════════════
-//  SurfaceLoad — Consistent nodal forces from distributed surface traction
-// ═══════════════════════════════════════════════════════════════════════════════
-//
-//  Given a uniform traction vector  t ∈ ℝ^dim  on a boundary surface Γ,
-//  the consistent nodal force vector is:
-//
-//      f_I = ∫_Γ  N_I(ξ,η) · t · dA
-//
-//  where N_I are the (scalar) shape functions of the surface element and
-//  dA = ‖∂x/∂ξ × ∂x/∂η‖ dξ dη  is the physical area element.
-//
-//  This is computed via Gauss quadrature on each surface ElementGeometry<3>
-//  (e.g., LagrangeElement<3,3,3> = quad9 in 3D space) and assembled into a
-//  PETSc local vector through the Node DOF indices.
-//
-//  Usage:
-//
-//    // Option 1: Given pre-built surface geometries
-//    surface_load::apply_traction(surface_geometries, traction, nodal_forces);
-//
-//    // Option 2: Integrated into Model (via GmshDomainBuilder)
-//    model.apply_surface_traction("Load", 0.0, 0.0, 100.0);
-//
-// ═══════════════════════════════════════════════════════════════════════════════
+/// \file
+/// Consistent nodal forces of a uniform traction on boundary cells: bc::apply_traction adds them
+/// into a PETSc force vector, bc::detail::integrate_traction computes them on one cell as
+/// f_a = ∫_Γ N_a t̄ dA [Hughes2000_FEMlinearStaticDynamic], and mesh::surface_area sums the
+/// measures of a set of cells. Model::apply_surface_traction applies a traction to a named
+/// group of faces through apply_traction.
 
 #include <array>
 #include <cstddef>
@@ -41,14 +22,27 @@
 
 namespace fall_n::bc::detail {
 
-// ─────────────────────────────────────────────────────────────────────────────
-//  Core: compute consistent nodal force vector for ONE surface element.
-//
-//  Returns a flat vector of size (dim × num_nodes) with the shape:
-//    [ f_{1x}, f_{1y}, f_{1z},  f_{2x}, f_{2y}, f_{2z},  ... ]
-//
-//  traction is the uniform traction vector  t ∈ ℝ^dim.
-// ─────────────────────────────────────────────────────────────────────────────
+/// Consistent nodal forces of a uniform traction t̄ on one boundary cell Γ_e,
+/// f_a = ∫_Γe N_a t̄ dA [Hughes2000_FEMlinearStaticDynamic].
+///
+/// The integral uses the integration rule of the cell,
+///
+///     f_a = Σ_g w_g J_e(ξ_g) N_a(ξ_g) t̄,
+///
+/// where J_e is the measure density of mesh::Cell::measure_density: ‖J₁ × J₂‖ on a surface in
+/// 3D and ‖J₁‖ on a line. The shape functions sum to one, so the forces sum to the resultant
+/// t̄ |Γ_e| whenever the rule integrates J_e exactly. A single nodal force need not point along
+/// t̄: on a flat face with 8-node serendipity interpolation each corner receives −1/12 of the
+/// resultant and each midside node 1/3 [Cook2002_FEAConcepts]. A resultant is therefore read
+/// from the integral, not from single nodal values.
+///
+/// \tparam dim         dimension of the ambient space, the number of traction components
+/// \param surface_geo  the boundary cell, a face of a solid or a boundary line of a plane
+///                     model; only read. Its nodes must be bound (not checked).
+/// \param traction     uniform traction t̄ in global components, force per unit measure of the
+///                     cell: [F/L²] on a surface, [F/L] on a line
+/// \return f_e of size dim · num_nodes(), node-major: entry a · dim + i is component i of
+///         f_a [F]
 template <std::size_t dim>
 Eigen::VectorXd integrate_traction(
     const fall_n::mesh::Cell<dim>& surface_geo,
@@ -63,7 +57,7 @@ Eigen::VectorXd integrate_traction(
     for (std::size_t gp = 0; gp < n_gp; ++gp) {
         auto   xi   = surface_geo.xi(gp);
         double w    = surface_geo.weight(gp);
-        double dA   = surface_geo.measure_density(xi);   // ‖J₁×J₂‖
+        double dA   = surface_geo.measure_density(xi);   // J_e(ξ), ‖J₁ × J₂‖ on a surface
 
         double wdA = w * dA;
 
@@ -82,17 +76,33 @@ Eigen::VectorXd integrate_traction(
 
 namespace fall_n::bc {
 
-// ─────────────────────────────────────────────────────────────────────────────
-//  Assemble consistent nodal forces from a collection of surface elements
-//  into a PETSc local vector (ADD_VALUES).
-//
-//  Each surface element's nodes must have their DOF indices already set
-//  (i.e., the model's set_sieve_layout + setup must have been called).
-//
-//  The traction loads the first dim DOFs of each node, its translations. Frame
-//  and shell nodes carry rotations after them and XFEM nodes carry enriched
-//  coefficients; neither is loaded by a surface traction.
-// ─────────────────────────────────────────────────────────────────────────────
+/// Adds the consistent nodal forces of a uniform traction on a set of boundary cells into a
+/// local force vector.
+///
+/// For each cell it computes f_e with detail::integrate_traction and adds component i of f_a
+/// at degree of freedom i of local node a (ADD_VALUES), so cells that share a node add their
+/// contributions; it then assembles the vector. The traction loads the first dim degrees of
+/// freedom of each node, its translations. Frame and shell nodes carry rotations after them
+/// and XFEM nodes carry enriched coefficients; neither is loaded by a surface traction.
+///
+/// \code
+/// fall_n::bc::apply_traction<3>(model.get_domain().faces("Load"), {0.0, 0.0, -1.0e3},
+///                               model.force_vector());
+/// // the same through the model:
+/// model.apply_surface_traction("Load", 0.0, 0.0, -1.0e3);
+/// \endcode
+///
+/// \tparam dim                dimension of the ambient space, the number of traction components
+/// \param surface_elements    the boundary cells, such as Domain::faces(name); only read
+/// \param traction            uniform traction t̄ in global components, [F/L²] on surfaces and
+///                            [F/L] on lines
+/// \param nodal_forces_local  local vector of the DM of the model, such as
+///                            Model::force_vector(); the forces [F] are added, not owned
+/// \pre the nodes of every cell carry their degree-of-freedom indices, so Model::setup has
+///      run (not checked)
+/// \throws std::invalid_argument if a node of a cell has fewer than dim degrees of freedom;
+///         the forces of the cells before it are then already added and the vector is not
+///         assembled
 template <std::size_t dim>
 void apply_traction(
     std::span<fall_n::mesh::Cell<dim>> surface_elements,
@@ -136,10 +146,14 @@ void apply_traction(
 
 namespace fall_n::mesh {
 
-// ─────────────────────────────────────────────────────────────────────────────
-//  Convenience: compute total surface area of a set of surface elements.
-//  Useful for verification:  Area of face = L^2  for a cube of side L.
-// ─────────────────────────────────────────────────────────────────────────────
+/// Total measure of a set of cells, Σ_e ∫_Ωe dA = Σ_e Σ_g w_g J_e(ξ_g): the area of surface
+/// cells and the length of line cells.
+///
+/// It checks a surface integration: the faces of one side of a cube of edge L sum to L².
+///
+/// \tparam dim               dimension of the ambient space
+/// \param surface_elements  the cells, such as Domain::faces(name); only read
+/// \return the sum of the measures [L^k], with k the topological dimension of the cells
 template <std::size_t dim>
 double surface_area(std::span<fall_n::mesh::Cell<dim>> surface_elements)
 {
