@@ -6,6 +6,7 @@
 /// ShellStrain [zienkiewicz2], with the alias MindlinReissnerShellResultants. It is the
 /// stress_type of ShellSpace and models ConjugateStress.
 
+#include <concepts>
 #include <cstddef>
 #include <type_traits>
 #include <Eigen/Dense>

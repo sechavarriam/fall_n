@@ -6,6 +6,7 @@
 /// sections, with the aliases TimoshenkoBeamStrain3D, TimoshenkoBeamStrain2D and
 /// EulerBernoulliBeamStrain2D. It is the strain_type of BeamSpace and models KinematicMeasure.
 
+#include <concepts>
 #include <cstddef>
 #include <Eigen/Dense>
 

@@ -6,6 +6,7 @@
 /// aliases TimoshenkoBeamForces3D, TimoshenkoBeamForces2D and EulerBernoulliBeamForces2D. It is
 /// the stress_type of BeamSpace and models ConjugateStress.
 
+#include <concepts>
 #include <cstddef>
 #include <Eigen/Dense>
 

@@ -6,6 +6,7 @@
 /// [bathe2014_FiniteElementProcedures], with the alias MindlinReissnerShellStrain3D. It is the
 /// strain_type of ShellSpace and models KinematicMeasure.
 
+#include <concepts>
 #include <cstddef>
 #include <type_traits>
 #include <Eigen/Dense>
