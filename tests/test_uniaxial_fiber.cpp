@@ -241,6 +241,29 @@ TEST_CASE("steel is symmetric in tension and compression") {
 }
 
 
+TEST_CASE("steel with a2 = 0 hardens at the first plastic strain") {
+    // f_y,eff = f_y [1 + a1 eps_p/(a2 + eps_p)] with a2 = 0 is f_y in the virgin state and
+    // f_y (1 + a1) as soon as a plastic strain has been committed.
+    const double E = 200000.0, fy = 420.0, b = 0.01, a1 = 0.1;
+    fall_n::mat::MenegottoPinto steel(E, fy, b, 20.0, 18.5, 0.15, a1, 0.0);
+    const fall_n::mat::MenegottoPinto plain(E, fy, b);
+    const double ey = fy / E;
+
+    fall_n::mat::Strain<1> strain;
+    strain.set_components(3.0 * ey);
+    const double first = steel.stress(strain).components();
+    // The virgin branch targets f_y, as without isotropic hardening
+    CHECK(first == doctest::Approx(plain.stress(strain).components()).epsilon(1e-12));
+
+    // The reversed branch targets the raised yield stress
+    steel.commit(strain);
+    strain.set_components(-20.0 * ey);
+    const double reversed = steel.stress(strain).components();
+    CHECK(std::isfinite(reversed));
+    CHECK(reversed < -(1.0 + 0.9 * a1) * fy);
+}
+
+
 // =============================================================================
 //  TEST 5: KentParkConcrete — Compression envelope (ascending)
 // =============================================================================

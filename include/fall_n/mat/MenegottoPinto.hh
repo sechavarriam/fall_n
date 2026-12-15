@@ -131,7 +131,8 @@ private:
 
     /// Isotropic hardening amplitude a₁ [-]; a₁ ≤ 0 switches the hardening off.
     double a1_{0.0};
-    /// Isotropic hardening saturation strain a₂ > 0 [-].
+    /// Isotropic hardening saturation strain a₂ ≥ 0 [-]; 0 applies the whole hardening at the
+    /// first plastic strain.
     double a2_{0.0};
 
     /// Yield strain ε_y = f_y/E₀ [-].
@@ -209,12 +210,11 @@ private:
     /// Effective yield stress f_y,eff = f_y [1 + a₁ ε_p,max/(a₂ + ε_p,max)] of a state.
     ///
     /// \param s  committed state that supplies ε_p,max
-    /// \return   f_y,eff [F/L²]; f_y when a₁ ≤ 0
-    /// \pre  a₂ > 0 when a₁ > 0 (not checked; a₂ = 0 gives 0/0 while ε_p,max = 0)
+    /// \return   f_y,eff [F/L²]; f_y when a₁ ≤ 0 and while ε_p,max = 0, also for a₂ = 0
     double yield_stress(const MenegottoPintoState& s) const {
-        if (a1_ <= 0.0) return fy_;
+        const double eps_max = s.eps_p_max;
+        if (a1_ <= 0.0 || eps_max <= 0.0) return fy_;
 
-        double eps_max = s.eps_p_max;
         double shift = a1_ * eps_max / (a2_ + eps_max);
         return fy_ * (1.0 + shift);
     }
@@ -425,7 +425,7 @@ public:
     /// \param cR2  curvature degradation constant c_R2 [-]
     /// \param a1   isotropic hardening amplitude a₁ [-]; a₁ ≤ 0 switches it off
     /// \param a2   isotropic hardening saturation strain a₂ [-]
-    /// \pre  E₀ > 0, f_y > 0, 0 ≤ b < 1, and a₂ > 0 when a₁ > 0 (not checked)
+    /// \pre  E₀ > 0, f_y > 0, 0 ≤ b < 1 and a₂ ≥ 0 (not checked)
     constexpr MenegottoPinto(
         double E0, double fy, double b,
         double R0  = 20.0,
