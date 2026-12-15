@@ -183,6 +183,10 @@ fall_n_add_test(TARGET fall_n_ground_motion_parsers_test
     NAME ground_motion_parsers  SOURCE tests/test_ground_motion_parsers.cpp
     LIBS FULL  LABEL unit  DOCTEST)
 
+fall_n_add_test(TARGET fall_n_kent_park_tension_test
+    NAME kent_park_tension  SOURCE tests/test_kent_park_tension.cpp
+    LIBS FULL  LABEL unit  DOCTEST)
+
 fall_n_add_test(TARGET fall_n_explicit_instantiation_test
     NAME explicit_instantiation  SOURCE tests/test_explicit_instantiation.cpp
     LIBS FULL  LABEL unit  DOCTEST)

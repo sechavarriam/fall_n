@@ -536,26 +536,27 @@ TEST_CASE("Kent-Park tangent is exact on its smooth branches")
     const double Ec = concrete.initial_modulus();
     const double h = kRelativeStep * 2.0e-3;
 
-    // Ec = 30000 MPa; crack onset 1e-4, end of the crack transition 3.5e-4,
+    // Ec = 30000 MPa; crack onset 1e-4, rounded peak on [8.9e-5, 1.14e-4],
     // zero tensile stress at 1.1e-3. After a committed -2.5e-3 the plastic
     // strain is -1.67e-3.
     const std::vector<UniaxialProbe> smooth{
         {"compression ascending branch", {}, -1.0e-3},
         {"compression descending branch", {}, -2.5e-3},
         {"tension before cracking", {}, 5.0e-5},
-        {"tension crack transition", {}, 2.0e-4},
+        {"tension rounded peak", {}, 1.0e-4},
         {"tension softening", {}, 6.0e-4},
         {"compression unloading", {-2.5e-3}, -2.0e-3},
         {"compression reloading", {-2.5e-3, -1.8e-3}, -2.2e-3},
         {"tension unloading after cracking", {6.0e-4}, 3.0e-4},
-        {"crack-closure bridge after compression and tension",
-         {-2.5e-3, 6.0e-4}, -5.0e-4}};
+        {"tension reloading after compression", {-2.5e-3, 6.0e-4}, 3.0e-4}};
     check_uniaxial_exact(concrete, smooth, h, 1.0e-3 * Ec);
 
-    // Two constant-stress branches report 1e-6 Ec instead of zero so the
+    // The constant-stress branches report 1e-6 Ec instead of zero so the
     // global matrix stays regular.
     const std::vector<UniaxialProbe> regularized{
         {"closed gap after compression", {-2.5e-3}, -1.0e-3},
+        {"open gap after compression and tension", {-2.5e-3, 6.0e-4}, -5.0e-4},
+        {"fully open crack", {2.0e-3}, 5.0e-4},
         {"residual compressive plateau", {}, -1.0e-2}};
     for (const auto& probe : regularized) {
         const auto state = replay_uniaxial(concrete, probe.history);

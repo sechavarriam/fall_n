@@ -48,7 +48,7 @@ Two calls matter and they play different roles. `compute_response`/`tangent` are
 
 ### Kent–Park concrete
 
-`KentParkConcrete` uses the parabolic ascending branch to $-f'_c$ at $\varepsilon_0 = -0.002$, a linear descending branch, and a residual compression floor of $0.2\,K f'_c$. Tension is elastic up to $f_t$ (default $0.10\,f'_c$) with an abrupt cutoff, or a linear softening branch if you pass a `KentParkConcreteTensionConfig`. Unloading follows a secant to the plastic strain, and a smooth reclosure bridge handles crack closing under cyclic strain paths. The initial modulus is derived from the parabola, $E_c = 2 f'_c / |\varepsilon_0|$.
+`KentParkConcrete` uses the parabolic ascending branch to $-f'_c$ at $\varepsilon_0 = -0.002$, a linear descending branch, and a residual compression floor of $0.2\,K f'_c$. Tension is elastic up to $f_t$ (default $0.10\,f'_c$) with an abrupt cutoff, or a linear softening branch if you pass a `KentParkConcreteTensionConfig`. Compression unloads along a secant to the plastic strain and leaves zero stress between that strain and the origin. An open crack unloads and reloads along the chord to the origin and recovers no stress it has shed. The initial modulus is derived from the parabola, $E_c = 2 f'_c / |\varepsilon_0|$.
 
 ```cpp
 #include "src/materials/constitutive_models/non_lineal/KentParkConcrete.hh"

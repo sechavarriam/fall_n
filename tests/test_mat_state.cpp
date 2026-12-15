@@ -381,7 +381,7 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
              fall_n::Material<fall_n::mat::Uniaxial>{fall_n::mat::InelasticMaterial<fall_n::mat::KentPark>{30.0, tension},
                                         fall_n::mat::InelasticUpdate{}},
              {strain1(-2.5e-3), strain1(6.0e-4)},
-             strain1(-5.0e-4),
+             strain1(-2.0e-3),  // on the unloading line, which a deeper compression moves
              strain1(-4.0e-3)});
     }
     SUBCASE("J2 plasticity, three-dimensional, radial return") {

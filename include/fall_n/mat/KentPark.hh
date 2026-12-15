@@ -86,9 +86,9 @@ struct KentParkParameters {
     /// Tangent on the zero-stress tension branch as a fraction of E_c [-]. It keeps the tangent
     /// nonzero after full softening; a negative value is taken as zero.
     double residual_tangent{1.0e-6};
-    /// Fraction of the softening branch replaced by the Hermite cubic that joins the elastic
-    /// line to the softening line with a continuous slope [-], clamped to [0, 1]. Zero keeps the
-    /// corner at f_t.
+    /// Rounding of the peak [-], clamped to [0, 1]: 0 keeps the corner at f_t and 1 is the widest
+    /// parabolic arc that keeps the strength f_t and the zero-stress strain ε_t0. It acts only on
+    /// a softening branch.
     double transition{0.0};
 };
 
@@ -110,29 +110,25 @@ struct KentParkParameters {
 ///
 /// Tension envelope: σ = E_c ε up to ε_cr = f_t/E_c, then the linear softening line
 /// σ = f_t − E_ts (ε − ε_cr) down to zero at ε_t0, and σ = 0 beyond it. With
-/// KentParkParameters::transition > 0 a Hermite cubic replaces the softening line on
-/// [ε_cr, ε_t1].
+/// KentParkParameters::transition > 0 a parabolic arc rounds the peak (see init_tension): the
+/// tangent is continuous, the largest stress is f_t and the stress still vanishes at ε_t0.
 ///
 /// Cyclic rules, in the order in which they are tested:
 ///  - ε ≤ ε_min: compression envelope.
-///  - with tensile history (ε_t,max > 0 and σ_t,max > 0) and ε ≥ min(ε_pl, 0): the tension
-///    envelope for ε ≥ ε_t,max, otherwise the reclosure cubic from zero stress at min(ε_pl, 0)
-///    with slope E_c to the envelope point (ε_t,max, σ_t,max) with the envelope slope there.
-///  - ε > 0: tension envelope.
+///  - 0 < ε < ε_t,max once ε_t,max has left the elastic line: the chord σ = σ_t,max ε/ε_t,max from
+///    the origin to the envelope point of the largest tensile strain, for unloading and
+///    reloading. A crack that has softened to zero carries no tension again.
+///  - any other ε > 0: tension envelope.
 ///  - ε_pl ≤ ε ≤ 0: zero stress, the open compression gap.
 ///  - ε_min < ε < ε_pl: unloading and reloading line σ = σ_min (ε − ε_pl)/(ε_min − ε_pl),
 ///    whose slope is E_c.
 ///
 /// Deviation from [KentPark1971_FlexuralMembersConfinedConcrete]: the reference gives the
-/// monotonic compression envelope only. The unloading line, the tension branch and the two
-/// Hermite cubics belong to this law; the cubics remove the corners at f_t and at reclosure so
-/// that the tangent is continuous there. On the residual plateau and in the open gap the stress
-/// is constant and the tangent is 10⁻⁶ E_c instead of zero, so the tangent stays nonzero.
-///
-/// Known limitation: σ_t,max is zero when the envelope has softened to zero at ε_t,max, which
-/// happens at the first crack under a cut-off. The tensile history is then ignored and a later
-/// tensile strain below ε_cr follows the elastic line σ = E_c ε up to f_t again; the cracked
-/// flag does not enter the stress.
+/// monotonic compression envelope only. The unloading line, the tension branch with its rounded
+/// peak and the chord belong to this law. The chord ends at the origin, where the tension
+/// envelope starts, so a closed strain cycle never returns more work than it took. On the
+/// residual plateau, in the open gap and on a fully open crack the stress is constant and the
+/// tangent is a small fraction of E_c instead of zero, so the tangent stays nonzero.
 class KentPark {
 public:
     /// One-dimensional constitutive space of the law.
@@ -175,21 +171,34 @@ private:
     double eps_t_crack_{0.0};
     /// Strain ε_t0 where the softening line reaches zero stress [-]; ε_cr under a cut-off.
     double eps_t_zero_{0.0};
-    /// Magnitude E_ts = f_t/(ε_t0 − ε_cr) of the softening slope [F/L²]; zero under a cut-off.
+    /// Magnitude E_ts = σ_x/(ε_t0 − ε_x) of the softening slope [F/L²]; zero under a cut-off.
     double Ets_{0.0};
+    /// Strain ε_x of the corner between the elastic and the softening lines [-]; ε_cr without
+    /// rounding, beyond it when the peak is rounded.
+    double eps_t_corner_{0.0};
+    /// Stress σ_x = E_c ε_x of that corner [F/L²]; f_t without rounding.
+    double sig_t_corner_{0.0};
     /// Softening length in units of ε_cr, KentParkParameters::softening clamped at zero [-].
     double softening_{0.0};
     /// Tangent on the zero-stress tension branch, residual_tangent · E_c [F/L²].
     double D_res_{0.0};
-    /// Fraction of the softening length covered by the peak cubic, in [0, 1] [-].
+    /// Rounding of the peak, KentParkParameters::transition clamped to [0, 1] [-].
     double transition_{0.0};
-    /// Strain ε_t1 where the peak cubic joins the softening line [-]; ε_cr without a cubic.
+    /// Strain where the envelope leaves the elastic line [-]; ε_cr without rounding.
+    double eps_t_start_{0.0};
+    /// Strain where the arc joins the softening line [-]; ε_cr without rounding.
     double eps_t_end_{0.0};
 
     /// Committed state read by the overloads that take no state argument.
     KentParkState state_{};
 
-    /// Sets f_t, ε_cr, the softening line and ε_t1 from the tension parameters.
+    /// Sets f_t, ε_cr, the softening line and the rounded peak from the tension parameters.
+    ///
+    /// The arc is a parabola on [ε_x − δ, ε_x + δ] with slope E_c at its start and −E_ts at its
+    /// end, tangent to the two lines that meet at the corner (ε_x, E_c ε_x). Its largest stress
+    /// is E_c ε_x (1 − δ/ε_t0), and setting it to f_t gives ε_x = ε_cr/(1 − δ/ε_t0). The widest
+    /// half width is δ = min(ε_t0 (1 − √(ε_cr/ε_t0)), ε_cr/2): the first bound ends the arc at
+    /// ε_t0 and the second keeps the first half of the elastic line.
     ///
     /// \param tension  tension parameters; needs f'c and E_c already set
     void init_tension(const KentParkParameters& tension) noexcept
@@ -201,6 +210,10 @@ private:
         transition_ =
             std::clamp(tension.transition, 0.0, 1.0);
         eps_t_crack_ = ft_ / std::max(Ec_, 1.0e-12);
+        eps_t_corner_ = eps_t_crack_;
+        sig_t_corner_ = ft_;
+        eps_t_start_ = eps_t_crack_;
+        eps_t_end_ = eps_t_crack_;
 
         if (softening_ > 0.0) {
             // The 1e-12 floor keeps E_ts finite for a vanishing softening length.
@@ -208,28 +221,35 @@ private:
                 std::max(softening_ * eps_t_crack_, 1.0e-12);
             eps_t_zero_ = eps_t_crack_ + softening_span;
             Ets_ = ft_ / softening_span;
-            eps_t_end_ = std::min(
-                eps_t_crack_ + transition_ * softening_span,
-                eps_t_zero_);
+            if (transition_ > 0.0) {
+                const double widest = std::min(
+                    eps_t_zero_ * (1.0 - std::sqrt(eps_t_crack_ / eps_t_zero_)),
+                    0.5 * eps_t_crack_);
+                const double delta = transition_ * widest;
+                eps_t_corner_ = eps_t_crack_ / (1.0 - delta / eps_t_zero_);
+                sig_t_corner_ = Ec_ * eps_t_corner_;
+                Ets_ = sig_t_corner_ / (eps_t_zero_ - eps_t_corner_);
+                eps_t_start_ = eps_t_corner_ - delta;
+                eps_t_end_ = eps_t_corner_ + delta;
+            }
         } else {
             eps_t_zero_ = eps_t_crack_;
             Ets_ = 0.0;
-            eps_t_end_ = eps_t_crack_;
         }
     }
 
-    /// Softening line past the cracking strain, and zero stress beyond it.
+    /// Softening line past the peak, and zero stress beyond it.
     ///
-    /// σ = max(f_t − E_ts (ε − ε_cr), 0) with D = −E_ts for ε < ε_t0; σ = 0 with D = D_res for
+    /// σ = max(σ_x − E_ts (ε − ε_x), 0) with D = −E_ts for ε < ε_t0; σ = 0 with D = D_res for
     /// ε ≥ ε_t0 and under a cut-off.
     ///
-    /// \param eps  tensile strain ε ≥ ε_cr [-]
+    /// \param eps  tensile strain past the peak [-]
     /// \param sig  receives σ [F/L²]
     /// \param Et   receives D = dσ/dε [F/L²]
     void softening(double eps, double& sig, double& Et) const noexcept
     {
         if (softening_ > 0.0 && eps < eps_t_zero_) {
-            sig = std::max(ft_ - Ets_ * (eps - eps_t_crack_), 0.0);
+            sig = std::max(sig_t_corner_ - Ets_ * (eps - eps_t_corner_), 0.0);
             Et = -Ets_;
             return;
         }
@@ -238,15 +258,12 @@ private:
         Et = D_res_;
     }
 
-    /// Hermite cubic on [ε_cr, ε_t1] that joins (ε_cr, f_t) with slope E_c to the softening line.
+    /// Parabolic arc of the rounded peak.
     ///
-    /// With Δ = ε_t1 − ε_cr and t = (ε − ε_cr)/Δ:
-    ///   σ = h₀₀ f_t + h₁₀ Δ E_c + h₀₁ σ(ε_t1) + h₁₁ Δ D(ε_t1),
-    ///   h₀₀ = 2t³ − 3t² + 1, h₁₀ = t³ − 2t² + t, h₀₁ = −2t³ + 3t², h₁₁ = t³ − t²,
-    /// and D is the derivative of σ with respect to ε. Because the cubic leaves ε_cr with slope
-    /// E_c, σ exceeds f_t inside the transition; the excess grows with softening × transition.
+    /// With x = ε − (ε_x − δ) ∈ [0, 2δ]: D = E_c − (E_c + E_ts) x/(2δ) and
+    /// σ = E_c ε − (E_c + E_ts) x²/(4δ).
     ///
-    /// \param eps  tensile strain in [ε_cr, ε_t1] [-]
+    /// \param eps  tensile strain in [ε_x − δ, ε_x + δ] [-]
     /// \param sig  receives σ [F/L²]
     /// \param Et   receives D = dσ/dε [F/L²]
     void transition(
@@ -254,43 +271,10 @@ private:
         double& sig,
         double& Et) const noexcept
     {
-        const double x0 = eps_t_crack_;
-        const double x1 = std::max(eps_t_end_, x0 + 1.0e-12);
-        const double span = x1 - x0;
-
-        if (span <= 1.0e-12) {
-            softening(eps, sig, Et);
-            return;
-        }
-
-        double sig1 = 0.0;
-        double Et1 = 0.0;
-        softening(x1, sig1, Et1);
-
-        const double t = std::clamp((eps - x0) / span, 0.0, 1.0);
-        const double t2 = t * t;
-        const double t3 = t2 * t;
-
-        const double h00 = 2.0 * t3 - 3.0 * t2 + 1.0;
-        const double h10 = t3 - 2.0 * t2 + t;
-        const double h01 = -2.0 * t3 + 3.0 * t2;
-        const double h11 = t3 - t2;
-
-        sig = h00 * ft_ +
-              h10 * span * Ec_ +
-              h01 * sig1 +
-              h11 * span * Et1;
-
-        const double dh00 = 6.0 * t2 - 6.0 * t;
-        const double dh10 = 3.0 * t2 - 4.0 * t + 1.0;
-        const double dh01 = -6.0 * t2 + 6.0 * t;
-        const double dh11 = 3.0 * t2 - 2.0 * t;
-
-        Et = (dh00 * ft_ +
-              dh10 * span * Ec_ +
-              dh01 * sig1 +
-              dh11 * span * Et1) /
-             span;
+        const double x = eps - eps_t_start_;
+        const double curvature = (Ec_ + Ets_) / (eps_t_end_ - eps_t_start_);
+        sig = Ec_ * eps - 0.5 * curvature * x * x;
+        Et = Ec_ - curvature * x;
     }
 
     /// Sets Z, the residual strength and ε_u of unconfined concrete (ε_50h = 0).
@@ -356,20 +340,20 @@ private:
         Et = 1.0e-6 * Ec_;
     }
 
-    /// Monotonic tension envelope: elastic up to ε_cr, then the peak cubic and the softening line.
+    /// Monotonic tension envelope: elastic line, rounded peak and softening line.
     ///
     /// \param eps  tensile strain ε ≥ 0 [-]
     /// \param sig  receives σ ≥ 0 [F/L²]
     /// \param Et   receives D = dσ/dε [F/L²]
     void tension_envelope(double eps, double& sig, double& Et) const noexcept
     {
-        if (eps <= eps_t_crack_) {
+        if (eps <= eps_t_start_) {
             sig = Ec_ * eps;
             Et = Ec_;
             return;
         }
 
-        if (eps_t_end_ > eps_t_crack_ && eps < eps_t_end_) {
+        if (eps < eps_t_end_) {
             transition(eps, sig, Et);
             return;
         }
@@ -377,82 +361,7 @@ private:
         softening(eps, sig, Et);
     }
 
-    /// Slope σ_min/(ε_min − ε_pl) of the compression unloading line, equal to E_c by the
-    /// definition of ε_pl; E_c when ε_min = ε_pl (no compression committed).
-    ///
-    /// \param local_state  committed state
-    /// \return             slope of the unloading line [F/L²]
-    [[nodiscard]] double unload_slope(
-        const KentParkState& local_state) const noexcept
-    {
-        const double denom = local_state.eps_min - local_state.eps_pl;
-        if (std::abs(denom) < 1.0e-30) {
-            return Ec_;
-        }
-        return local_state.sigma_at_min / denom;
-    }
-
-    /// Reclosure cubic between the compression closure point and the largest tensile point.
-    ///
-    /// Hermite cubic on [x₀, x₁] = [min(ε_pl, 0), ε_t,max] from zero stress with the unloading
-    /// slope to the tension envelope point at ε_t,max with the envelope slope there. The path is
-    /// the same for loading and unloading, so the law dissipates no energy inside it. A span
-    /// below 1e-12 falls back to the tension envelope.
-    ///
-    /// \param eps          trial strain in [x₀, x₁) [-]
-    /// \param local_state  committed state that supplies ε_pl, ε_min and ε_t,max
-    /// \param sig          receives σ [F/L²]
-    /// \param Et           receives D = dσ/dε [F/L²]
-    void reclosure(
-        double eps,
-        const KentParkState& local_state,
-        double& sig,
-        double& Et) const noexcept
-    {
-        const double x0 = std::min(local_state.eps_pl, 0.0);
-        const double x1 = std::max(local_state.eps_t_max, x0 + 1.0e-12);
-        const double span = x1 - x0;
-
-        if (span <= 1.0e-12) {
-            tension_envelope(std::max(eps, 0.0), sig, Et);
-            return;
-        }
-
-        double sig_t_max = 0.0;
-        double Et_t_max = 0.0;
-        tension_envelope(local_state.eps_t_max, sig_t_max, Et_t_max);
-
-        const double m0 = unload_slope(local_state);
-        const double m1 = Et_t_max;
-        const double t = std::clamp((eps - x0) / span, 0.0, 1.0);
-        const double t2 = t * t;
-        const double t3 = t2 * t;
-
-        const double h00 = 2.0 * t3 - 3.0 * t2 + 1.0;
-        const double h10 = t3 - 2.0 * t2 + t;
-        const double h01 = -2.0 * t3 + 3.0 * t2;
-        const double h11 = t3 - t2;
-
-        sig = h00 * 0.0 +
-              h10 * span * m0 +
-              h01 * sig_t_max +
-              h11 * span * m1;
-
-        const double dh00 = 6.0 * t2 - 6.0 * t;
-        const double dh10 = 3.0 * t2 - 4.0 * t + 1.0;
-        const double dh01 = -6.0 * t2 + 6.0 * t;
-        const double dh11 = 3.0 * t2 - 2.0 * t;
-
-        Et = (dh00 * 0.0 +
-              dh10 * span * m0 +
-              dh01 * sig_t_max +
-              dh11 * span * m1) /
-             span;
-    }
-
     /// Stress and tangent at a trial strain from a committed state, by the cyclic rules of the class.
-    ///
-    /// The tolerances 1e-14 absorb round-off at the branch limits ε_t,max and min(ε_pl, 0).
     ///
     /// \param eps          trial strain ε [-]
     /// \param sig          receives σ [F/L²]
@@ -465,22 +374,13 @@ private:
             return;
         }
 
-        const bool has_tension_history =
-            local_state.eps_t_max > 1.0e-14 &&
-            local_state.sigma_t_max > 1.0e-14;
-        const double closure_strain = std::min(local_state.eps_pl, 0.0);
-
-        if (has_tension_history && eps >= closure_strain - 1.0e-14) {
-            if (eps >= local_state.eps_t_max - 1.0e-14) {
-                tension_envelope(std::max(eps, 0.0), sig, Et);
+        if (eps > 0.0) {
+            if (eps < local_state.eps_t_max && local_state.eps_t_max > eps_t_start_) {
+                const double slope = local_state.sigma_t_max / local_state.eps_t_max;
+                sig = slope * eps;
+                Et = slope > 0.0 ? slope : D_res_;
                 return;
             }
-
-            reclosure(eps, local_state, sig, Et);
-            return;
-        }
-
-        if (eps > 0.0) {
             tension_envelope(eps, sig, Et);
             return;
         }
@@ -726,12 +626,12 @@ public:
     {
         return softening_;
     }
-    /// Fraction of the softening length covered by the peak cubic [-].
+    /// Rounding of the peak, from 0 (corner) to 1 (widest arc) [-].
     [[nodiscard]] double tension_crack_transition_multiplier() const noexcept
     {
         return transition_;
     }
-    /// Strain ε_t1 where the peak cubic joins the softening line [-].
+    /// Strain where the rounded peak joins the softening line [-]; ε_cr without rounding.
     [[nodiscard]] double transition_strain() const noexcept
     {
         return eps_t_end_;

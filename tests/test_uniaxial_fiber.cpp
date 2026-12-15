@@ -383,7 +383,7 @@ TEST_CASE("concrete tensile softening branch is smooth and stateful") {
     CHECK(std::abs(sig_reopen) < 1.0e-3 * fpc);
 }
 
-TEST_CASE("concrete reclosure bridge tangent matches finite differences") {
+TEST_CASE("concrete reloads a crack along the chord to the origin") {
     double fpc = 30.0;
     fall_n::mat::KentParkParameters tension{
         .ft = 0.02 * fpc,
@@ -395,37 +395,39 @@ TEST_CASE("concrete reclosure bridge tangent matches finite differences") {
 
     fall_n::mat::Strain<1> strain;
 
-    // Seed a compression history first so the closure strain eps_pl becomes
-    // meaningful and the later tension excursion has to bridge back into the
-    // compressive branch.
+    // A compression history leaves a closure strain eps_pl < 0; the gap between
+    // it and the origin is open.
     strain.set_components(-0.0015);
     concrete.commit(strain);
 
-    // Then open the tensile side so the model stores a positive eps_t_max.
+    // The tensile excursion ends on the softening branch.
     const double eps_t_peak = 0.75 * concrete.zero_stress_strain();
     strain.set_components(eps_t_peak);
     concrete.commit(strain);
 
     const auto& state = concrete.state();
-    const double closure_strain = std::min(state.eps_pl, 0.0);
-    const double bridge_probe = 0.5 * (closure_strain + state.eps_t_max);
+    REQUIRE(state.eps_pl < 0.0);
+    const double probe = 0.4 * state.eps_t_max;
 
-    strain.set_components(bridge_probe);
+    strain.set_components(probe);
     const double sig = concrete.stress(strain).components();
     const double Et = concrete.tangent(strain)(0, 0);
 
     const double h = 1.0e-8;
     fall_n::mat::Strain<1> plus, minus;
-    plus.set_components(bridge_probe + h);
-    minus.set_components(bridge_probe - h);
+    plus.set_components(probe + h);
+    minus.set_components(probe - h);
     const double sig_plus = concrete.stress(plus).components();
     const double sig_minus = concrete.stress(minus).components();
     const double Et_fd = (sig_plus - sig_minus) / (2.0 * h);
 
-    // Reclosure bridge keeps positive residual stress
-    CHECK(sig > 0.0);
-    // Reclosure bridge tangent matches finite differences
+    // The stress is proportional to the strain, up to the envelope point.
+    CHECK(sig == doctest::Approx(0.4 * state.sigma_t_max));
     CHECK(std::abs(Et - Et_fd) <= 1.0e-4 * std::max({1.0, std::abs(Et), std::abs(Et_fd)}));
+
+    // The open gap carries no stress.
+    strain.set_components(0.5 * state.eps_pl);
+    CHECK(concrete.stress(strain).components() == 0.0);
 }
 
 TEST_CASE("concrete crack transition tangent matches finite differences") {
