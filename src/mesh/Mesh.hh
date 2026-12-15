@@ -1,20 +1,53 @@
 #ifndef FALL_N_MESH_INTERFACE
 #define FALL_N_MESH_INTERFACE
 
+/// \file
+/// mesh::Plex, the owner of the PETSc DMPlex that stores the incidence graph of the mesh
+/// entities of a Domain [KnepleyKarpeev2009_DMPlex; PETSc]. The plex holds topology and
+/// labels only; the coordinates stay in the Domain. Domain::build fills it, and Model lays the
+/// degrees of freedom out on it with a PetscSection.
+
 #include <cstddef>
 #include <string_view>
 #include <petsc.h>
 
 namespace fall_n::mesh {
 
-//template <std::size_t dim>
-class Plex { // Thin DMPlex wrapper. The DM is created lazily so a geometry-only
-             // Domain can exist without immediately requiring PetscInitialize().
+/// Owner of one PETSc DMPlex, the incidence graph of the topological entities of a mesh.
+///
+/// A DMPlex numbers every topological entity of the mesh (cell, face, edge or vertex) with one
+/// integer of its chart [0, N) and stores, for each entity, its cone: the entities of lower
+/// dimension that cover it [KnepleyKarpeev2009_DMPlex]. An entity is not a geometric point
+/// and the plex stores no coordinates. The library calls the integer of an entity its plex
+/// id, and the depth level of an entity its stratum.
+///
+/// Domain::build makes a non-interpolated plex: the cone of a cell lists its vertices and the
+/// plex has no edge or face entities. The members below follow the order of that assembly:
+/// set_dim, set_chart, set_cone_size for every cell, set_up, set_sieve_cone for every cell,
+/// symmetrize, then set_label.
+///
+/// The DM is created on first use by any member, so a Domain that holds geometry only can
+/// exist before PetscInitialize. The Plex owns the DM, destroys it in its destructor and is
+/// movable but not copyable.
+///
+/// Known limitation: the DMPlex is never distributed. It lives on PETSC_COMM_WORLD and a
+/// single rank holds the whole mesh.
+/// Known limitation: the PETSc error codes of these calls are not checked.
+class Plex {
 
 public:
 
-    DM dm{nullptr}; // DMPLEX (created lazily)
+    /// The DMPlex handle, owned by this object; null until the first member call creates it.
+    DM dm{nullptr};
 
+    /// Creates the DM, of type DMPLEX on PETSC_COMM_WORLD, if it does not exist yet.
+    ///
+    /// The DM uses the finite-element adjacency of PETSc (DMSetBasicAdjacency with
+    /// useCone = false and useClosure = true): entity q is adjacent to p when q lies in the
+    /// closure of the star of p, that is, when both belong to a common cell [PETSc].
+    ///
+    /// \pre PetscInitialize has run (not checked)
+    /// \post dm is not null
     void ensure_created() {
         if (dm != nullptr) return;
         DMCreate(PETSC_COMM_WORLD, &dm);
@@ -22,37 +55,74 @@ public:
         DMSetBasicAdjacency(dm, PETSC_FALSE, PETSC_TRUE);
     }
 
-    void set_chart(PetscInt N){ // Number of DAG points = nodes + edges + faces + cells
+    /// Sets the chart of the plex, the range [0, N) of plex ids (DMPlexSetChart).
+    ///
+    /// \param N  number of topological entities [-]. Every cell, face, edge and vertex of an
+    ///           interpolated plex counts; the non-interpolated plex of Domain::build has
+    ///           N = num_cells() + num_nodes().
+    void set_chart(PetscInt N){
         ensure_created();
-        DMPlexSetChart(dm, 0, N); // Set the interval for all mesh points [pStart, pEnd) {0, 1, 2, ..., N-1}
+        DMPlexSetChart(dm, 0, N);
     }
 
+    /// Sets the topological dimension of the mesh (DMSetDimension).
+    ///
+    /// \param dim  largest topological dimension of the cells [-]; Domain::build passes
+    ///             Domain::plex_dim()
     void set_dim(PetscInt dim) {
         ensure_created();
         DMSetDimension(dm, dim);
     }
 
+    /// Allocates the cone storage (DMSetUp).
+    ///
+    /// \pre the chart and the cone size of every entity are set (not checked)
     void set_up(){
         ensure_created();
         DMSetUp(dm);
-        } // Setup the mesh
+        }
 
+    /// Sets the number of entities in the cone of one entity (DMPlexSetConeSize).
+    ///
+    /// \param point_idx  plex id of the entity, inside the chart; an index of the incidence
+    ///                   graph, not a geometric point
+    /// \param N          number of entities that cover it [-]; for a cell of the
+    ///                   non-interpolated plex, its number of nodes
+    /// \pre set_chart has run and set_up has not (not checked)
     void set_cone_size(PetscInt point_idx, PetscInt N){
         ensure_created();
-        DMPlexSetConeSize(dm, point_idx, N); // Set the number of points in the cone of a point
+        DMPlexSetConeSize(dm, point_idx, N);
     }
 
-    void set_sieve_cone(PetscInt point_idx, PetscInt *cone_idx){ 
+    /// Sets the cone of one entity, the plex ids of the entities that cover it (DMPlexSetCone).
+    ///
+    /// \param point_idx  plex id of the entity
+    /// \param cone_idx   array of as many plex ids as the cone size of point_idx; read and
+    ///                   copied into the DM, the caller keeps ownership
+    /// \pre set_up has run (not checked)
+    void set_sieve_cone(PetscInt point_idx, PetscInt *cone_idx){
         ensure_created();
-        DMPlexSetCone(dm, point_idx, cone_idx); // Set the cone of a point
+        DMPlexSetCone(dm, point_idx, cone_idx);
     }
 
+    /// Completes the incidence graph after the cones are set.
+    ///
+    /// DMPlexSymmetrize builds the support of every entity, the inverse relation of the cone,
+    /// and DMPlexStratify computes the strata. In the non-interpolated plex of Domain::build
+    /// every vertex has depth 0 and every cell depth 1, whatever its topological dimension.
+    ///
+    /// \pre every cone is set (not checked)
     void symmetrize(){
         ensure_created();
-        DMPlexSymmetrize(dm); // Symmetrize the sieve
-        DMPlexStratify(dm); // Stratify the mesh
+        DMPlexSymmetrize(dm);
+        DMPlexStratify(dm);
     }
 
+    /// The DMLabel of the given name, created empty if the DM does not have it.
+    ///
+    /// \param name  label name; its data() goes to the PETSc C interface, so it must be
+    ///              NUL-terminated, as a string literal is (not checked)
+    /// \return a handle owned by the DM; the caller must not destroy it
     DMLabel label(std::string_view name) {
         ensure_created();
 
@@ -65,20 +135,27 @@ public:
         return dm_label;
     }
 
+    /// Writes a value of a DMLabel on one entity (DMLabelSetValue), creating the label if needed.
+    ///
+    /// \param label_name  label name, NUL-terminated (see label)
+    /// \param point       plex id of the entity that receives the value
+    /// \param value       label value [-]
     void set_label(std::string_view label_name, PetscInt point, PetscInt value) {
         auto dm_label = label(label_name);
         DMLabelSetValue(dm_label, point, value);
     }
 
+    /// Empty plex without a DM.
     Plex() = default;
 
-    // Move constructor: transfer DM ownership, nullify source.
+    /// Takes over the DM of other and leaves other without a DM.
     Plex(Plex&& other) noexcept
         : dm(other.dm) {
         other.dm = nullptr;
     }
 
-    // Move assignment: destroy own DM, then take over source's.
+    /// Destroys the DM of this object, then takes over the DM of other and leaves other
+    /// without a DM. Self-assignment does nothing.
     Plex& operator=(Plex&& other) noexcept {
         if (this != &other) {
             if (dm != nullptr) DMDestroy(&dm);
@@ -88,10 +165,14 @@ public:
         return *this;
     }
 
-    // Copying a DM handle is unsafe (double-destroy).
+    /// Not copyable: two owners of one DM handle would destroy it twice.
     Plex(const Plex&) = delete;
+    /// Not copyable: two owners of one DM handle would destroy it twice.
     Plex& operator=(const Plex&) = delete;
 
+    /// Destroys the DM if this object holds one.
+    ///
+    /// \pre PetscFinalize has not run while a DM is held (not checked)
     ~Plex(){ if (dm != nullptr) DMDestroy(&dm); }
 
 

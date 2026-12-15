@@ -1,43 +1,12 @@
 #ifndef BUILDING_DOMAIN_BUILDER_HH
 #define BUILDING_DOMAIN_BUILDER_HH
 
-// ═══════════════════════════════════════════════════════════════════════
-//  BuildingDomainBuilder — Framed building domain construction
-// ═══════════════════════════════════════════════════════════════════════
-//
-//  Provides a declarative, spec-driven API for constructing the
-//  geometric domain of a framed building, including irregular
-//  floor plans with rectangular cutouts (L-shape, setbacks):
-//
-//    auto [domain, grid] = fall_n::make_building_domain({
-//        .x_axes       = {0.0, 6.0, 12.0, 18.0},
-//        .y_axes       = {0.0, 5.0, 10.0},
-//        .num_stories  = 5,
-//        .story_height = 3.20,
-//    });
-//
-//  L-shaped / setback example (cutout upper-right corner above story 0):
-//
-//    auto [domain, grid] = fall_n::make_building_domain({
-//        .x_axes       = {0.0, 6.0, 12.0, 18.0},
-//        .y_axes       = {0.0, 5.0, 10.0},
-//        .num_stories  = 5,
-//        .story_height = 3.20,
-//        .cutout_x_start = 2, .cutout_x_end = 3,
-//        .cutout_y_start = 1, .cutout_y_end = 2,
-//    });
-//
-//  The returned BuildingGrid holds immutable topology metadata and
-//  provides O(1) node_id() lookups for subsequent load application.
-//
-//  Design notes (scripting-friendliness):
-//  - All parameters are POD-like structs with designated initialisers.
-//  - No template parameters in the public API.
-//  - Physical group names are std::string (not enum), matching the
-//    Domain's string-based physical_group() tags.
-//  - return types are concrete (no type-erasure, no CRTP).
-//
-// ═══════════════════════════════════════════════════════════════════════
+/// \file
+/// Mesh generator for frame buildings: the input mesh::BuildingSpec, the builder
+/// mesh::make_building of a Domain<3> with column and beam line cells and optional slab
+/// quadrilaterals, its grid description mesh::BuildingGrid with an optional plan cutout for
+/// L-shaped and setback plans, the line-cell kind FrameCell, and the nodal self-weight loads
+/// mesh::SelfWeightSpec and mesh::apply_building_self_weight.
 
 #include <cstddef>
 #include <string>
@@ -53,31 +22,53 @@
 
 namespace fall_n::mesh {
 
-// ─────────────────────────────────────────────────────────────────────
-//  BuildingGrid — topology metadata for a (possibly L-shaped) grid
-// ─────────────────────────────────────────────────────────────────────
+/// Axis grid of a frame building: plan axes, floor levels, plan cutout, node ids and counts.
+///
+/// Columns stand where an x axis crosses a y axis. Level 0 is the ground and level k
+/// (1 … num_stories) is floor k at elevation k · story_height. Bay (ix, iy) is the plan
+/// rectangle between axes ix and ix + 1 along x and iy and iy + 1 along y. An optional cutout
+/// removes the bays [cutout_x_start, cutout_x_end) × [cutout_y_start, cutout_y_end) from every
+/// floor above cutout_above_story, which gives L-shaped plans and setbacks. A grid node is
+/// active, and make_building turns it into a node of the Domain, when it touches an active bay.
+///
+/// Node ids are dense over all grid positions, active or not, so inactive positions leave gaps.
+/// The interior nodes of line4 members are numbered after the grid (see make_building).
 struct BuildingGrid {
-    std::vector<double> x_axes;
-    std::vector<double> y_axes;
-    std::vector<double> z_levels;
-    int num_axes_x;
-    int num_axes_y;
-    int num_stories;
-    double story_height;
+    std::vector<double> x_axes;    ///< global x of the axes along x [L], one entry per axis
+    std::vector<double> y_axes;    ///< global y of the axes along y [L], one entry per axis
+    std::vector<double> z_levels;  ///< elevation of each level [L]: z_k = k · story_height
+    int num_axes_x;                ///< number of axes along x, x_axes.size() [-]
+    int num_axes_y;                ///< number of axes along y, y_axes.size() [-]
+    int num_stories;               ///< number of stories [-]; the grid has num_stories + 1 levels
+    double story_height;           ///< height of every story [L]
 
-    // Cutout specification (bay indices, 0-based).
-    // When cutout_x_start == cutout_x_end, no cutout (full rectangle).
+    /// Half-open range [cutout_x_start, cutout_x_end) of bay indices removed by the cutout along
+    /// x [-], 0-based. cutout_x_start ≥ cutout_x_end means no cutout.
     int cutout_x_start = 0, cutout_x_end = 0;
+    /// Half-open range of bay indices removed by the cutout along y [-], 0-based.
     int cutout_y_start = 0, cutout_y_end = 0;
+    /// Floors k > cutout_above_story lose the cutout bays [-]; 0 removes them from every floor.
     int cutout_above_story = 0;
 
-    // O(1) node ID from grid indices (dense numbering, independent of activity).
+    /// Id of the grid node (ix, iy) at a level, with x running fastest:
+    /// id = ix + N_x (iy + N_y · level), N_x = num_axes_x, N_y = num_axes_y.
+    ///
+    /// The numbering is dense: it ignores whether the node is active.
+    ///
+    /// \param ix, iy  axis indices along x and y (not checked)
+    /// \param level   level, 0 … num_stories (not checked)
     PetscInt node_id(int ix, int iy, int level) const noexcept {
         return static_cast<PetscInt>(
             level * num_axes_x * num_axes_y + iy * num_axes_x + ix);
     }
 
-    /// Is bay (ix, iy) active at floor level (1-based)?
+    /// Tells whether bay (ix, iy) exists at a floor level.
+    ///
+    /// True without a cutout, at every level up to cutout_above_story, and outside the cutout
+    /// ranges.
+    ///
+    /// \param ix, iy  bay indices along x and y
+    /// \param level   floor level, 1 … num_stories
     bool is_bay_active(int ix, int iy, int level) const noexcept {
         if (cutout_x_start >= cutout_x_end) return true;
         if (level <= cutout_above_story) return true;
@@ -85,8 +76,14 @@ struct BuildingGrid {
               && iy >= cutout_y_start && iy < cutout_y_end);
     }
 
-    /// Is grid node (ix, iy) active at level (0-based)?
-    /// Level 0 mirrors level 1 (columns must reach the ground).
+    /// Tells whether grid node (ix, iy) exists at a level.
+    ///
+    /// True when one of the up to four bays around the node is active at that level. The
+    /// ground (level 0) takes the bays of floor 1, so every node of floor 1 has a ground node
+    /// below it and the columns reach the ground.
+    ///
+    /// \param ix, iy  axis indices along x and y
+    /// \param level   level, 0 … num_stories
     bool is_node_active(int ix, int iy, int level) const noexcept {
         if (cutout_x_start >= cutout_x_end) return true;
         const int eff = (level == 0) ? 1 : level;
@@ -99,13 +96,20 @@ struct BuildingGrid {
         return false;
     }
 
+    /// Tells whether a cutout is set, that is cutout_x_start < cutout_x_end.
+    ///
+    /// An empty y range with a non-empty x range counts as a cutout that removes no bay.
     bool has_cutout() const noexcept {
         return cutout_x_start < cutout_x_end;
     }
 
+    /// Number of grid positions on one level, num_axes_x · num_axes_y [-].
     int num_plan_nodes()  const noexcept { return num_axes_x * num_axes_y; }
+    /// Number of levels, ground included: num_stories + 1 [-].
     int num_levels()      const noexcept { return num_stories + 1; }
 
+    /// Number of active grid nodes over all levels [-], the nodes that make_building creates
+    /// before the interior nodes of line4 members.
     int num_nodes() const noexcept {
         if (!has_cutout())
             return num_levels() * num_plan_nodes();
@@ -117,6 +121,7 @@ struct BuildingGrid {
         return c;
     }
 
+    /// Number of columns [-]: pairs of active nodes at one plan position on consecutive levels.
     std::size_t num_columns() const noexcept {
         if (!has_cutout())
             return static_cast<std::size_t>(num_stories * num_axes_x * num_axes_y);
@@ -130,6 +135,7 @@ struct BuildingGrid {
         return c;
     }
 
+    /// Number of beams [-]: pairs of active neighbor nodes along x or y on floors 1 … num_stories.
     std::size_t num_beams() const noexcept {
         if (!has_cutout())
             return static_cast<std::size_t>(
@@ -151,6 +157,8 @@ struct BuildingGrid {
         return c;
     }
 
+    /// Number of active bays over floors 1 … num_stories [-]. make_building makes one slab cell
+    /// per active bay only when BuildingSpec::slab_group is not empty.
     std::size_t num_slabs() const noexcept {
         if (!has_cutout())
             return static_cast<std::size_t>(
@@ -169,48 +177,76 @@ struct BuildingGrid {
 
 namespace fall_n {
 
-// ─────────────────────────────────────────────────────────────────────
-//  FrameCell — line cell of the column and beam members
-// ─────────────────────────────────────────────────────────────────────
-//    line2: 2-node line, 2 Gauss-Legendre points.
-//    line4: 4-node line with two interior nodes at the thirds of the
-//           member, 3 Gauss-Lobatto stations (Timoshenko N = 4 frames).
+/// Line cell of the columns and beams that make_building creates.
+///
+/// line2 is mesh::Lagrange<3, 2> with gauss::Legendre<2>: two end nodes and two Gauss–Legendre
+/// points. line4 is mesh::Lagrange<3, 4> with gauss::Lobatto<3>: the end nodes plus two
+/// interior nodes at the thirds of the member, and three Gauss–Lobatto points, the two ends and
+/// the midpoint, for four-node Timoshenko beam elements.
 enum class FrameCell { line2, line4 };
 
 }  // namespace fall_n
 
 namespace fall_n::mesh {
 
-// ─────────────────────────────────────────────────────────────────────
-//  FramedBuildingSpec — user-facing specification
-// ─────────────────────────────────────────────────────────────────────
+/// Input of make_building: plan axes, stories, group names, plan cutout and line-cell kind.
+///
+/// BuildingSpec is an aggregate. With designated initializers in declaration order,
+/// \code
+/// auto [domain, grid] = fall_n::mesh::make_building({
+///     .x_axes = {0.0, 6.0, 12.0, 18.0}, .y_axes = {0.0, 5.0, 10.0},
+///     .num_stories = 5, .story_height = 3.20,
+///     .cutout_x_start = 2, .cutout_x_end = 3, .cutout_y_start = 1, .cutout_y_end = 2});
+/// \endcode
+/// builds a five-story frame with an L-shaped plan: the corner bay x ∈ [12, 18], y ∈ [5, 10]
+/// is missing on every floor. make_building does not validate the fields.
 struct BuildingSpec {
-    std::vector<double> x_axes;
-    std::vector<double> y_axes;
-    int    num_stories;
-    double story_height;
+    std::vector<double> x_axes;  ///< global x of the axes along x [L], strictly increasing (not checked)
+    std::vector<double> y_axes;  ///< global y of the axes along y [L], strictly increasing (not checked)
+    int    num_stories;          ///< number of stories [-], at least 1 (not checked)
+    double story_height;         ///< height of every story [L], positive (not checked)
 
-    // Physical group names (defaults match common convention).
-    // An empty slab_group creates no slab (quad) geometries: frame-only
-    // analysis with beam and column elements only.
-    std::string column_group = "Columns";
-    std::string beam_group   = "Beams";
+    std::string column_group = "Columns";  ///< physical group name of the column cells
+    std::string beam_group   = "Beams";    ///< physical group name of the beam cells
+    /// Physical group name of the slab cells. Empty makes no slab cells, which leaves a bare
+    /// frame of beams and columns.
     std::string slab_group   = "Slabs";
 
-    // Optional cutout for L-shape / setback floor plans.
-    // Bays in [cutout_x_start, cutout_x_end) × [cutout_y_start, cutout_y_end)
-    // are removed at floor levels above cutout_above_story.
-    // Default: no cutout (start == end).
+    /// Plan cutout, as in BuildingGrid: the bays [cutout_x_start, cutout_x_end) ×
+    /// [cutout_y_start, cutout_y_end) are removed from the floors above cutout_above_story.
+    /// start = end, the default, means no cutout. Indices within the bays (not checked).
     int cutout_x_start = 0, cutout_x_end = 0;
+    /// Bay range of the cutout along y; see cutout_x_start.
     int cutout_y_start = 0, cutout_y_end = 0;
+    /// Floors k > cutout_above_story lose the cutout bays; 0 removes them from every floor.
     int cutout_above_story = 0;
 
+    /// Line cell of the columns and beams, line2 by default.
     FrameCell frame = FrameCell::line2;
 };
 
-// ─────────────────────────────────────────────────────────────────────
-//  make_building_domain — construct an assembled Domain<3> + grid
-// ─────────────────────────────────────────────────────────────────────
+/// Builds the Domain<3> of a frame building and the grid that indexes its axis nodes.
+///
+/// Nodes: one per active grid node, at (x_axes[ix], y_axes[iy], z_k), with id
+/// BuildingGrid::node_id. Cells, with ids 0, 1, … in this order:
+/// - columns, from the ground up, between one plan position on levels k and k + 1 when both
+///   nodes are active, in group column_group;
+/// - beams, floor by floor, first along x then along y, between active neighbor nodes, in
+///   group beam_group;
+/// - slabs, when slab_group is not empty: per active bay one mesh::Lagrange<3, 2, 2>
+///   quadrilateral with gauss::Legendre<2, 2> and nodes (ix, iy), (ix + 1, iy), (ix, iy + 1),
+///   (ix + 1, iy + 1), in group slab_group.
+///
+/// Columns and beams are line cells of the kind spec.frame, with end nodes a and b: a is the
+/// lower end of a column and the end with the lower axis index of a beam. A line4 member gets
+/// two new nodes at a + (b − a)/3 and a + 2(b − a)/3, with ids from
+/// num_levels() · num_plan_nodes() upward in member order, and its node order is a, the two new
+/// nodes, b. Finally Domain::build.
+///
+/// \param spec  the building; read only
+/// \return the built domain and the grid of its axis nodes
+/// \pre PetscInitialize has run, since Domain::build creates the DMPlex (not checked)
+/// \pre the fields of spec satisfy their stated conditions (not checked)
 inline std::pair<Domain<3>, BuildingGrid>
 make_building(const BuildingSpec& spec)
 {
@@ -219,7 +255,7 @@ make_building(const BuildingSpec& spec)
     const int ns = spec.num_stories;
     const int nl = ns + 1;
 
-    // Build z-levels
+    // Elevation of each level, z_k = k · story_height.
     std::vector<double> z_levels(static_cast<std::size_t>(nl));
     for (int k = 0; k < nl; ++k)
         z_levels[static_cast<std::size_t>(k)] = spec.story_height * static_cast<double>(k);
@@ -234,8 +270,7 @@ make_building(const BuildingSpec& spec)
 
     Domain<3> domain;
 
-    // ── Nodes ─────────────────────────────────────────────────────
-    // A line4 member adds two interior nodes to the grid nodes.
+    // Nodes: the active grid nodes; a line4 member adds two interior nodes.
     const auto frame_aux_nodes = (spec.frame == FrameCell::line4)
         ? static_cast<std::size_t>(2) * (grid.num_columns() + grid.num_beams())
         : std::size_t{0};
@@ -295,7 +330,7 @@ make_building(const BuildingSpec& spec)
         geom.set_group(physical_group);
     };
 
-    // ── Columns (vertical line elements) ─────────────────────────
+    // Columns: vertical line cells, story by story from the ground.
     for (int level = 0; level < ns; ++level) {
         for (int iy = 0; iy < ny; ++iy) {
             for (int ix = 0; ix < nx; ++ix) {
@@ -314,7 +349,7 @@ make_building(const BuildingSpec& spec)
         }
     }
 
-    // ── Beams (horizontal line elements, X then Y) ───────────────
+    // Beams: horizontal line cells on each floor, first along x, then along y.
     for (int level = 1; level <= ns; ++level) {
         const double z = z_levels[static_cast<std::size_t>(level)];
         for (int iy = 0; iy < ny; ++iy) {
@@ -355,7 +390,7 @@ make_building(const BuildingSpec& spec)
         }
     }
 
-    // ── Slabs (4-node quad elements) ─────────────────────────────
+    // Slabs: one four-node quadrilateral per active bay, nodes in tensor order (x fastest).
     if (!spec.slab_group.empty()) {
         for (int level = 1; level <= ns; ++level) {
             for (int iy = 0; iy < ny - 1; ++iy) {
@@ -382,24 +417,40 @@ make_building(const BuildingSpec& spec)
     return {std::move(domain), std::move(grid)};
 }
 
-// SelfWeightSpec -- parameters for gravity self-weight calculation
+/// Input of apply_building_self_weight: mass density, gravity and the member sizes.
+///
+/// The units must be consistent with the model; the examples are in MN, m and s, where a
+/// density of 2.4e-3 MN·s²/m⁴ is 2400 kg/m³.
 struct SelfWeightSpec {
-    double density;        // MN·s²/m⁴  (e.g. 2.4e-3 for RC)
-    double gravity;        // m/s²       (9.81)
-    double column_area;    // m²
-    double beam_area;      // m²
-    double slab_thickness; // m
+    double density;        ///< mass density ρ [F·T²/L⁴], e.g. 2.4e-3 MN·s²/m⁴ for reinforced concrete
+    double gravity;        ///< gravitational acceleration g [L/T²], e.g. 9.81 m/s²
+    double column_area;    ///< cross-section area A_col of every column [L²]
+    double beam_area;      ///< cross-section area A_beam of every beam [L²]
+    double slab_thickness; ///< slab thickness t [L]
 };
 
-// ─────────────────────────────────────────────────────────────────────
-//  apply_building_self_weight — nodal lumped gravity from tributary
-// ─────────────────────────────────────────────────────────────────────
-//
-//  Applies gravity self-weight as equivalent nodal forces (–Z):
-//    Columns : ½·ρ·g·A_col·H   at each end node
-//    Beams   : ½·ρ·g·A_beam·L  at each end node
-//    Slabs   : ¼·ρ·g·t·Lx·Ly   at each corner node
-//
+/// Adds the self-weight of the columns, beams and slabs as lumped nodal forces along −z.
+///
+/// The weight of each member goes in equal parts to its end grid nodes:
+///
+///     column  W = ρ g A_col H     ½ W at each end, H = story_height
+///     beam    W = ρ g A_beam L    ½ W at each end, L = distance between the two axes
+///     slab    W = ρ g t L_x L_y   ¼ W at each corner of the bay
+///
+/// The loops visit the members that make_building creates from the same grid, active nodes and
+/// bays only. Slab weight is added for every active bay even when the domain has no slab cells
+/// (empty slab_group). The interior nodes of line4 members get no load. Each call applies six
+/// components (0, 0, −w, 0, 0, 0): three forces and three moments.
+///
+/// \tparam ModelT  type with a member apply_node_force(id, fx, fy, fz, mx, my, mz) that adds a
+///                 nodal force; Model adds the values to its nodal force vector
+/// \param model    model built on the domain of make_building; modified
+/// \param grid     the grid returned with that domain; read only
+/// \param sw       density, gravity and member sizes; read only
+/// \pre the axes of grid are strictly increasing, so that L, L_x and L_y are positive (not
+///      checked)
+/// \throws whatever apply_node_force throws; Model throws std::runtime_error when a loaded
+///         node does not have six degrees of freedom
 template <typename ModelT>
 void apply_building_self_weight(
     ModelT& model,
