@@ -289,23 +289,23 @@ public:
 
 static_assert(
     Law<ElasticSection3D>,
-    "TimoshenkoBeamSection3D must satisfy ConstitutiveRelation");
+    "ElasticSection3D must satisfy Law");
 
 static_assert(
     LinearLaw<ElasticSection3D>,
-    "TimoshenkoBeamSection3D must satisfy ElasticConstitutiveRelation");
+    "ElasticSection3D must satisfy LinearLaw");
 
 static_assert(
     Law<ElasticSection2D>,
-    "TimoshenkoBeamSection2D must satisfy ConstitutiveRelation");
+    "ElasticSection2D must satisfy Law");
 
 static_assert(
     LinearLaw<ElasticSection2D>,
-    "TimoshenkoBeamSection2D must satisfy ElasticConstitutiveRelation");
+    "ElasticSection2D must satisfy LinearLaw");
 
 static_assert(
     LinearLaw<detail::LinearElastic<Timoshenko3D>>,
-    "ElasticRelation<TimoshenkoBeam3D> must satisfy ElasticConstitutiveRelation");
+    "LinearElastic<Timoshenko3D> must satisfy LinearLaw");
 
 }  // namespace fall_n::mat
 

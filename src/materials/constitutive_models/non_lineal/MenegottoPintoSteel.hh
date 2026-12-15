@@ -472,19 +472,19 @@ public:
 
 static_assert(
     Law<MenegottoPinto>,
-    "MenegottoPintoSteel must satisfy ConstitutiveRelation");
+    "MenegottoPinto must satisfy Law");
 
 static_assert(
     InelasticLaw<MenegottoPinto>,
-    "MenegottoPintoSteel must satisfy InelasticConstitutiveRelation");
+    "MenegottoPinto must satisfy InelasticLaw");
 
 static_assert(
     DrivenLaw<MenegottoPinto>,
-    "MenegottoPintoSteel must satisfy ExternallyStateDrivenConstitutiveRelation");
+    "MenegottoPinto must satisfy DrivenLaw");
 
 static_assert(
     InjectableLaw<MenegottoPinto>,
-    "MenegottoPintoSteel must satisfy ExternallyStateInjectable");
+    "MenegottoPinto must satisfy InjectableLaw");
 
 }  // namespace fall_n::mat
 

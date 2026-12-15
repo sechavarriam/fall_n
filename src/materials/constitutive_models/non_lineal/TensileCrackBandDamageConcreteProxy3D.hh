@@ -613,11 +613,11 @@ private:
 
 static_assert(
     fall_n::mat::Law<TensileCrackBandDamageConcreteProxy3D>,
-    "TensileCrackBandDamageConcreteProxy3D must satisfy ConstitutiveRelation");
+    "TensileCrackBandDamageConcreteProxy3D must satisfy Law");
 
 static_assert(
     fall_n::mat::InelasticLaw<TensileCrackBandDamageConcreteProxy3D>,
-    "TensileCrackBandDamageConcreteProxy3D must satisfy InelasticConstitutiveRelation");
+    "TensileCrackBandDamageConcreteProxy3D must satisfy InelasticLaw");
 
 static_assert(
     fall_n::mat::DrivenLaw<

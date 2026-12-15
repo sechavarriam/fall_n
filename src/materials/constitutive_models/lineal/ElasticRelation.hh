@@ -107,10 +107,10 @@ public:
 // Compile-time check that the 3D instantiation models mat::Law and mat::LinearLaw.
 static_assert(
     Law<LinearElastic<Solid3D>>,
-    "ElasticRelation<ThreeDimensionalMaterial> must satisfy ConstitutiveRelation");
+    "LinearElastic<Solid3D> must satisfy Law");
 static_assert(
     LinearLaw<LinearElastic<Solid3D>>,
-    "ElasticRelation<ThreeDimensionalMaterial> must satisfy ElasticConstitutiveRelation");
+    "LinearElastic<Solid3D> must satisfy LinearLaw");
 
 
 /// Uniaxial linear elastic law σ = E ε, storing the Young's modulus E as a scalar.
@@ -208,7 +208,7 @@ public:
 // Compile-time check that the uniaxial specialization models mat::LinearLaw.
 static_assert(
     LinearLaw<LinearElastic<Uniaxial>>,
-    "ElasticRelation<UniaxialMaterial> must satisfy ElasticConstitutiveRelation");
+    "LinearElastic<Uniaxial> must satisfy LinearLaw");
 
 }  // namespace fall_n::mat::detail
 

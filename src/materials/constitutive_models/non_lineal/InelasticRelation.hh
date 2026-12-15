@@ -38,11 +38,11 @@ using J2InternalVariables = fall_n::mat::PlasticState<N, IsotropicHardeningState
 
 static_assert(
     fall_n::mat::Law<J2Plasticity<fall_n::mat::Solid3D>>,
-    "J2PlasticityRelation<3D> must satisfy ConstitutiveRelation");
+    "J2Plasticity<3D> must satisfy Law");
 
 static_assert(
     fall_n::mat::InelasticLaw<J2Plasticity<fall_n::mat::Solid3D>>,
-    "J2PlasticityRelation<3D> must satisfy InelasticConstitutiveRelation");
+    "J2Plasticity<3D> must satisfy InelasticLaw");
 
 }  // namespace fall_n::mat
 

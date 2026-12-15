@@ -1398,15 +1398,15 @@ private:
 
 static_assert(
     Law<CyclicCrackBand3D>,
-    "CyclicCrackBandConcrete3D must satisfy ConstitutiveRelation");
+    "CyclicCrackBand3D must satisfy Law");
 
 static_assert(
     InelasticLaw<CyclicCrackBand3D>,
-    "CyclicCrackBandConcrete3D must satisfy InelasticConstitutiveRelation");
+    "CyclicCrackBand3D must satisfy InelasticLaw");
 
 static_assert(
     DrivenLaw<CyclicCrackBand3D>,
-    "CyclicCrackBandConcrete3D must support external state");
+    "CyclicCrackBand3D must support external state");
 
 }  // namespace fall_n::mat
 

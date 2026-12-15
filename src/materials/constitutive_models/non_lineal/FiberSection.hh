@@ -511,19 +511,19 @@ using FiberSection2D = FiberSection<Timoshenko2D>;
 
 static_assert(
     Law<FiberSection3D>,
-    "FiberSection3D must satisfy ConstitutiveRelation");
+    "FiberSection3D must satisfy Law");
 
 static_assert(
     InelasticLaw<FiberSection3D>,
-    "FiberSection3D must satisfy InelasticConstitutiveRelation");
+    "FiberSection3D must satisfy InelasticLaw");
 
 static_assert(
     Law<FiberSection2D>,
-    "FiberSection2D must satisfy ConstitutiveRelation");
+    "FiberSection2D must satisfy Law");
 
 static_assert(
     InelasticLaw<FiberSection2D>,
-    "FiberSection2D must satisfy InelasticConstitutiveRelation");
+    "FiberSection2D must satisfy InelasticLaw");
 
 }  // namespace fall_n::mat
 

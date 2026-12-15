@@ -761,15 +761,15 @@ public:
 
 static_assert(
     Law<KentPark>,
-    "KentParkConcrete must satisfy ConstitutiveRelation");
+    "KentPark must satisfy Law");
 
 static_assert(
     InelasticLaw<KentPark>,
-    "KentParkConcrete must satisfy InelasticConstitutiveRelation");
+    "KentPark must satisfy InelasticLaw");
 
 static_assert(
     DrivenLaw<KentPark>,
-    "KentParkConcrete must satisfy ExternallyStateDrivenConstitutiveRelation");
+    "KentPark must satisfy DrivenLaw");
 
 }  // namespace fall_n::mat
 

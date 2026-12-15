@@ -40,7 +40,7 @@ public:
            std::conditional_t<sizeof...(StateVariableTypes) == 1, SingleT, TupleT>;
 
     static_assert(fall_n::mat::StrainStorage<StateStoragePolicy, StateVariableT>,
-                  "StateStoragePolicy does not satisfy StateStoragePolicyFor<StateVariableT>");
+                  "StateStoragePolicy does not satisfy StrainStorage<StateVariableT>");
 
 private:
     /// The policy object that holds the value.

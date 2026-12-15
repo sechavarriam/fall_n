@@ -111,7 +111,7 @@ class Plasticity {
 
     static_assert(MaterialPolicy::strain_type::num_components == 6 ||
                   MaterialPolicy::strain_type::num_components == 1,
-                  "PlasticityRelation supports the three-dimensional space "
+                  "Plasticity supports the three-dimensional space "
                   "(6 Voigt components) and uniaxial stress (1 component). "
                   "Plane strain needs the out-of-plane stress and plane "
                   "stress a non-radial return, and three Voigt components "
@@ -771,22 +771,22 @@ using J2_3D_Check_ = Plasticity<
 
 static_assert(
     ReturnMapping<RadialReturn, J2_3D_Check_>,
-    "StandardRadialReturnAlgorithm must satisfy ReturnAlgorithmPolicy for J2");
+    "RadialReturn must satisfy ReturnMapping for J2");
 
 static_assert(
     Law<J2_3D_Check_>,
-    "PlasticityRelation<3D, VonMises, LinearIsoHard, Assoc> "
-    "must satisfy ConstitutiveRelation");
+    "Plasticity<3D, VonMises, LinearIsoHard, Assoc> "
+    "must satisfy Law");
 
 static_assert(
     InelasticLaw<J2_3D_Check_>,
-    "PlasticityRelation<3D, VonMises, LinearIsoHard, Assoc> "
-    "must satisfy InelasticConstitutiveRelation");
+    "Plasticity<3D, VonMises, LinearIsoHard, Assoc> "
+    "must satisfy InelasticLaw");
 
 static_assert(
     DrivenLaw<J2_3D_Check_>,
-    "PlasticityRelation<3D, VonMises, LinearIsoHard, Assoc> "
-    "must satisfy ExternallyStateDrivenConstitutiveRelation");
+    "Plasticity<3D, VonMises, LinearIsoHard, Assoc> "
+    "must satisfy DrivenLaw");
 
 }  // namespace fall_n::mat
 

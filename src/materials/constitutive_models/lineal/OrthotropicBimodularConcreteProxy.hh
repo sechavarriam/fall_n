@@ -182,6 +182,6 @@ public:
 // Compile-time check that the law models mat::Law.
 static_assert(
     fall_n::mat::Law<OrthotropicBimodularConcreteProxy>,
-    "OrthotropicBimodularConcreteProxy must satisfy ConstitutiveRelation");
+    "OrthotropicBimodularConcreteProxy must satisfy Law");
 
 #endif // FALL_N_CONSTITUTIVE_ORTHOTROPIC_BIMODULAR_CONCRETE_PROXY_HH

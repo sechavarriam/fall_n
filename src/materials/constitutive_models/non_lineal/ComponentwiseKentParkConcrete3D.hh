@@ -452,11 +452,11 @@ private:
 
 static_assert(
     fall_n::mat::Law<ComponentwiseKentParkConcrete3D>,
-    "ComponentwiseKentParkConcrete3D must satisfy ConstitutiveRelation");
+    "ComponentwiseKentParkConcrete3D must satisfy Law");
 
 static_assert(
     fall_n::mat::InelasticLaw<ComponentwiseKentParkConcrete3D>,
-    "ComponentwiseKentParkConcrete3D must satisfy InelasticConstitutiveRelation");
+    "ComponentwiseKentParkConcrete3D must satisfy InelasticLaw");
 
 static_assert(
     fall_n::mat::DrivenLaw<ComponentwiseKentParkConcrete3D>,

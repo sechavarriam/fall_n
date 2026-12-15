@@ -185,9 +185,9 @@ public:
 /// \tparam Capacity  number of kept values, greater than 0 (checked by static_assert)
 template <typename S, std::size_t Capacity>
 class RingBuffer {
-    static_assert(Capacity > 0, "CircularHistoryStorage requires Capacity > 0");
+    static_assert(Capacity > 0, "RingBuffer requires Capacity > 0");
     static_assert(std::default_initializable<S>,
-                  "CircularHistoryStorage currently requires default-initializable state variables");
+                  "RingBuffer currently requires default-initializable state variables");
 
     /// Circular storage. Slot next_ receives the next push.
     std::array<S, Capacity> values_{};

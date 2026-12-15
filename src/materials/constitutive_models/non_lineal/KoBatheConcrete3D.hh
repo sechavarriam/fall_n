@@ -2256,19 +2256,19 @@ public:
 // KoBathe3D models the constitutive concepts Law, InelasticLaw, DrivenLaw and InjectableLaw.
 static_assert(
     Law<KoBathe3D>,
-    "KoBatheConcrete3D must satisfy ConstitutiveRelation");
+    "KoBathe3D must satisfy Law");
 
 static_assert(
     InelasticLaw<KoBathe3D>,
-    "KoBatheConcrete3D must satisfy InelasticConstitutiveRelation");
+    "KoBathe3D must satisfy InelasticLaw");
 
 static_assert(
     DrivenLaw<KoBathe3D>,
-    "KoBatheConcrete3D must satisfy ExternallyStateDrivenConstitutiveRelation");
+    "KoBathe3D must satisfy DrivenLaw");
 
 static_assert(
     InjectableLaw<KoBathe3D>,
-    "KoBatheConcrete3D must satisfy ExternallyStateInjectable");
+    "KoBathe3D must satisfy InjectableLaw");
 
 }  // namespace fall_n::mat
 
