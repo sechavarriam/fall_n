@@ -61,6 +61,10 @@ fall_n_add_test(TARGET fall_n_menegotto_steel02_test
     NAME menegotto_steel02  SOURCE tests/test_menegotto_steel02.cpp
     LIBS EIGEN  LABEL unit  DOCTEST)
 
+fall_n_add_test(TARGET fall_n_voigt_vector_test
+    NAME voigt_vector  SOURCE tests/test_voigt_vector.cpp
+    LIBS EIGEN  LABEL unit  DOCTEST)
+
 fall_n_add_test(TARGET fall_n_gauss_field_record_test
     NAME gauss_field_record  SOURCE tests/test_gauss_field_record.cpp
     LIBS EIGEN  LABEL unit  DOCTEST)

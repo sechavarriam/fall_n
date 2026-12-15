@@ -34,8 +34,7 @@ class Strain : public VoigtVector<N> {
     ///
     /// \param s  strain components in Voigt order, shear as engineering strain [-].
     /// \pre s has N rows and one column (checked by Eigen: at compile time for a fixed size,
-    ///      by assertion in debug builds otherwise). For N = 1 the base takes a double, so this
-    ///      overload compiles only for an argument convertible to double.
+    ///      by assertion in debug builds otherwise).
     template <typename Derived>
     constexpr void set_strain(const Eigen::MatrixBase<Derived> &s) { VoigtVector<N>::set_components(s); }
 

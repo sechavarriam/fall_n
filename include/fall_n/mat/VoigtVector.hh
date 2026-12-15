@@ -95,11 +95,7 @@ class VoigtVector{
          }
          };
 
-    /// Read-only view of the N components, an alternative spelling of components().
-    ///
-    /// The member is a template on a type parameter Derived that no argument deduces, so a
-    /// call compiles only with an explicit template argument; callers use components().
-    template <typename Derived>
+    /// Read-only view of the N components, for lvalues only; same as components().
     Eigen::Ref<const vector_type> vector() const & { return components_; }
     /// Deleted: a view of a temporary would dangle.
     Eigen::Ref<const vector_type> vector() const && = delete;
@@ -146,8 +142,8 @@ class VoigtVector{
 /// Voigt carrier of a one-dimensional tensor: a single component xx stored as a double.
 ///
 /// The interface mirrors the general template with scalars in place of Eigen vectors:
-/// components(), vector() and set_components() take or return a double, and there is no
-/// matrix().
+/// components() and vector() return a double, set_components() takes a double or a 1 × 1 Eigen
+/// expression, and there is no matrix().
 template<>
 class VoigtVector<1>{
   public:
@@ -175,8 +171,18 @@ class VoigtVector<1>{
     const double* data() const && = delete;
     /// Overwrites the single component with v.
     constexpr void set_components(double v) { component_ = v; };
+    /// Overwrites the single component with the entry of a 1 × 1 Eigen expression, so that code
+    /// written for N components also serves N = 1.
+    /// \param v  expression with one row and one column.
+    /// \pre v is 1 × 1 (checked by Eigen: at compile time for a fixed size, by assertion in debug
+    ///      builds otherwise).
+    template <typename Derived>
+    constexpr void set_components(const Eigen::MatrixBase<Derived> &v) { component_ = v.value(); }
     /// Same as set_components.
     constexpr void set_vector(double v) { set_components(v); };
+    /// Same as set_components.
+    template <typename Derived>
+    constexpr void set_vector(const Eigen::MatrixBase<Derived> &v) { set_components(v); }
 
 
     /// Copies the component of e.
