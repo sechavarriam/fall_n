@@ -302,7 +302,7 @@ TEST_CASE("Navier series reproduces the tabulated deflection coefficient of a sq
                           "Timoshenko & Woinowsky-Krieger 1959, Ch. 5, Table 8"});
 }
 
-// surface_load::apply_traction on shell nodes, which carry six DOFs: the traction loads the
+// bc::apply_traction on shell nodes, which carry six DOFs: the traction loads the
 // three translations of each node with the consistent forces f_I = integral of N_I t dA,
 // and the rotations stay unloaded. The nodal forces of a uniform pressure q on the plate
 // add up to q times its area.

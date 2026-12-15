@@ -9,6 +9,7 @@
 #include <cstring>
 #include <vector>
 #include <array>
+#include <span>
 #include <numeric>
 #include <filesystem>
 
@@ -144,6 +145,70 @@ TEST_CASE("boundary condition force evaluation") {
 
     auto f_quarter = bcs.loads()[0].evaluate(0.25);
     CHECK(std::abs(f_quarter[1] - 50.0) < 1e-8);
+}
+
+namespace {
+
+// A node with six degrees of freedom, three translations and three rotations, as a frame or
+// shell node in 3D, with local dof indices 0..5.
+struct SixDofNode {
+    std::array<PetscInt, 6> ids{0, 1, 2, 3, 4, 5};
+    std::size_t num_dofs() const { return 6; }
+    std::span<const PetscInt> dofs() const { return ids; }
+};
+struct SixDofDomain {
+    SixDofNode n;
+    const SixDofNode& node(std::size_t) const { return n; }
+};
+struct SixDofModel {
+    SixDofDomain d;
+    SixDofDomain& get_domain() { return d; }
+};
+
+}  // namespace
+
+TEST_CASE("a nodal load on a node with rotations sets only the translations") {
+    Vec f;
+    REQUIRE(VecCreateSeq(PETSC_COMM_SELF, 6, &f) == 0);
+    ISLocalToGlobalMapping map;
+    const PetscInt identity[6] = {0, 1, 2, 3, 4, 5};
+    REQUIRE(ISLocalToGlobalMappingCreate(PETSC_COMM_SELF, 1, 6, identity, PETSC_COPY_VALUES, &map) == 0);
+    REQUIRE(VecSetLocalToGlobalMapping(f, map) == 0);
+
+    fall_n::bc::Pattern<3> bcs;
+    fall_n::bc::NodalLoad<3> load;
+    load.node = 0;
+    load.components = {fall_n::bc::constant(1.0), fall_n::bc::constant(2.0), fall_n::bc::constant(3.0)};
+    bcs.add_load(std::move(load));
+    bcs.add_initial_condition({0, {0.1, 0.2, 0.3}, {0.0, 0.0, 0.0}});
+
+    SixDofModel model;
+    bcs.evaluate_forces(0.0, f, model);
+    const PetscScalar* a;
+    REQUIRE(VecGetArrayRead(f, &a) == 0);
+    for (int k = 0; k < 3; ++k) CHECK(a[k] == doctest::Approx(k + 1.0));
+    for (int k = 3; k < 6; ++k) CHECK(a[k] == 0.0);
+    REQUIRE(VecRestoreArrayRead(f, &a) == 0);
+
+    REQUIRE(VecSet(f, 7.0) == 0);
+    bcs.apply_initial_displacement(f, model);
+    REQUIRE(VecGetArrayRead(f, &a) == 0);
+    for (int k = 0; k < 3; ++k) CHECK(a[k] == doctest::Approx(0.1 * (k + 1)));
+    for (int k = 3; k < 6; ++k) CHECK(a[k] == 7.0);   // rotations keep their values
+    REQUIRE(VecRestoreArrayRead(f, &a) == 0);
+
+    ISLocalToGlobalMappingDestroy(&map);
+    VecDestroy(&f);
+}
+
+TEST_CASE("piecewise_linear keeps the input order of points that share a time") {
+    // a drop at t = 1: (1, 5) then (1, 2)
+    auto g = fall_n::bc::piecewise_linear({{0.0, 0.0}, {1.0, 5.0}, {1.0, 2.0}, {2.0, 2.0}});
+    CHECK(g(0.5) == doctest::Approx(2.5));
+    CHECK(g(1.5) == doctest::Approx(2.0));
+    // points given out of time order are sorted by time
+    auto h = fall_n::bc::piecewise_linear({{2.0, 4.0}, {0.0, 0.0}});
+    CHECK(h(1.0) == doctest::Approx(2.0));
 }
 
 

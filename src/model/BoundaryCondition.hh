@@ -21,6 +21,8 @@
 
 #include <petsc.h>
 
+#include <fall_n/petsc/check.hh>
+
 
 namespace fall_n::bc {
 
@@ -112,13 +114,10 @@ inline TimeFunction pulse(double t_start, double t_end, double val = 1.0) {
 /// Piecewise-linear interpolant of the points (t_i, v_i), held constant beyond the first and
 /// the last point.
 ///
-/// The points are sorted first, so they may come in any order. For t_i ≤ t ≤ t_{i+1} the value
-/// is (1 − α) v_i + α v_{i+1} with α = (t − t_i)/(t_{i+1} − t_i). For t ≤ t_0 it is v_0 and
-/// for t ≥ t_last it is v_last.
-///
-/// Known limitation: the sort orders the pairs by time and then by value, so points that share
-/// a time end up with the smaller value first, whatever their input order. A jump at such a
-/// time always rises: a drop given as (t_j, high), (t_j, low) becomes a rise from low to high.
+/// The points are sorted by time first, so they may come in any order. The sort is stable, so
+/// points that share a time keep their input order: (t_j, high), (t_j, low) is a drop at t_j.
+/// For t_i ≤ t ≤ t_{i+1} the value is (1 − α) v_i + α v_{i+1} with
+/// α = (t − t_i)/(t_{i+1} − t_i). For t ≤ t_0 it is v_0 and for t ≥ t_last it is v_last.
 ///
 /// \param data  the points (t_i [T], v_i), at least two; taken by value and moved into the
 ///              result
@@ -126,8 +125,8 @@ inline TimeFunction pulse(double t_start, double t_end, double val = 1.0) {
 /// \throws std::invalid_argument if data holds fewer than two points
 inline TimeFunction piecewise_linear(std::vector<std::pair<double, double>> data) {
     if (data.size() < 2)
-        throw std::invalid_argument("time_fn::piecewise_linear requires ≥ 2 data points");
-    std::sort(data.begin(), data.end());
+        throw std::invalid_argument("bc::piecewise_linear requires at least two points");
+    std::ranges::stable_sort(data, {}, &std::pair<double, double>::first);
     return [data = std::move(data)](double t) -> double {
         if (t <= data.front().first) return data.front().second;
         if (t >= data.back().first)  return data.back().second;
@@ -337,14 +336,31 @@ class Pattern {
     }
 
 
+
+    /// Writes values[0..n) at the first n degrees of freedom of node, n = min(dim, num_dofs()).
+    ///
+    /// The bc records hold one value per spatial direction, so on a node that also carries
+    /// rotations (a frame or shell node) they set the translations and leave the rotations.
+    template <typename NodeT>
+    static void write_translations(Vec v, const NodeT& node,
+                                   const std::array<double, dim>& values, InsertMode mode)
+    {
+        const auto n = std::min(static_cast<PetscInt>(dim),
+                                static_cast<PetscInt>(node.num_dofs()));
+        std::array<PetscScalar, dim> vals{};
+        for (std::size_t i = 0; i < dim; ++i) vals[i] = values[i];
+        FALL_N_PETSC_CHECK(VecSetValuesLocal(v, n, node.dofs().data(), vals.data(), mode));
+    }
+
     /// Writes the nodal loads at time t into a local force vector, f = Σ f_load(t).
     ///
     /// Sets f_local to zero, adds the components of every load at the indices of its node
     /// (ADD_VALUES) and assembles the vector.
     ///
-    /// Known limitation: for each load the call passes node.num_dofs() values from an array of
-    /// dim values. A node with fewer degrees of freedom drops the extra components, and a node
-    /// with more, such as a frame or shell node with rotations, reads past the end of the array.
+    /// Each load sets the first min(dim, num_dofs()) degrees of freedom of its node: the
+    /// translations, also on a frame or shell node, whose rotations get no load.
+    ///
+    /// \throws petsc::Error when a PETSc call fails
     ///
     /// \tparam ModelT  model type whose get_domain().node(id) returns a Node, such as Model; no
     ///                 concept constrains it
@@ -355,23 +371,14 @@ class Pattern {
     template <typename ModelT>
     void evaluate_forces(double t, Vec f_local, ModelT& model) const
     {
-        VecSet(f_local, 0.0);
+        FALL_N_PETSC_CHECK(VecSet(f_local, 0.0));
 
-        for (const auto& bc : loads_) {
-            const auto& node = model.get_domain().node(bc.node);
-            auto f = bc.evaluate(t);
-            auto num_dofs = static_cast<PetscInt>(node.num_dofs());
-            const auto* dofs = node.dofs().data();
+        for (const auto& bc : loads_)
+            write_translations(f_local, model.get_domain().node(bc.node), bc.evaluate(t),
+                               ADD_VALUES);
 
-            std::array<PetscScalar, dim> vals{};
-            for (std::size_t i = 0; i < dim; ++i)
-                vals[i] = f[i];
-
-            VecSetValuesLocal(f_local, num_dofs, dofs, vals.data(), ADD_VALUES);
-        }
-
-        VecAssemblyBegin(f_local);
-        VecAssemblyEnd(f_local);
+        FALL_N_PETSC_CHECK(VecAssemblyBegin(f_local));
+        FALL_N_PETSC_CHECK(VecAssemblyEnd(f_local));
     }
 
 
@@ -410,10 +417,9 @@ class Pattern {
 
     /// Writes the initial displacements u_0 of the listed nodes into a local vector.
     ///
-    /// Inserts the values (INSERT_VALUES) and assembles the vector. Entries of other nodes keep
-    /// their values; the caller zeroes the vector first. The known limitation of
-    /// evaluate_forces applies: a node with more than dim degrees of freedom reads past the
-    /// array of dim values.
+    /// Inserts the values (INSERT_VALUES) at the first min(dim, num_dofs()) degrees of freedom
+    /// of each node and assembles the vector. Entries of other nodes keep their values; the
+    /// caller zeroes the vector first.
     ///
     /// \tparam ModelT   model type whose get_domain().node(id) returns a Node, such as Model
     /// \param u_local  local vector of the DM of the model [L]; modified, not owned
@@ -422,26 +428,18 @@ class Pattern {
     template <typename ModelT>
     void apply_initial_displacement(Vec u_local, ModelT& model) const
     {
-        for (const auto& ic : initial_conditions_) {
-            const auto& node = model.get_domain().node(ic.node);
-            auto num_dofs = static_cast<PetscInt>(node.num_dofs());
-            const auto* dofs = node.dofs().data();
+        for (const auto& ic : initial_conditions_)
+            write_translations(u_local, model.get_domain().node(ic.node), ic.displacement,
+                               INSERT_VALUES);
 
-            std::array<PetscScalar, dim> vals{};
-            for (std::size_t i = 0; i < dim; ++i)
-                vals[i] = ic.displacement[i];
-
-            VecSetValuesLocal(u_local, num_dofs, dofs, vals.data(), INSERT_VALUES);
-        }
-
-        VecAssemblyBegin(u_local);
-        VecAssemblyEnd(u_local);
+        FALL_N_PETSC_CHECK(VecAssemblyBegin(u_local));
+        FALL_N_PETSC_CHECK(VecAssemblyEnd(u_local));
     }
 
 
     /// Writes the initial velocities u̇_0 of the listed nodes into a local vector.
     ///
-    /// Same behavior and limitation as apply_initial_displacement.
+    /// Same behavior as apply_initial_displacement.
     ///
     /// \tparam ModelT   model type whose get_domain().node(id) returns a Node, such as Model
     /// \param v_local  local vector of the DM of the model [L/T]; modified, not owned
@@ -450,20 +448,12 @@ class Pattern {
     template <typename ModelT>
     void apply_initial_velocity(Vec v_local, ModelT& model) const
     {
-        for (const auto& ic : initial_conditions_) {
-            const auto& node = model.get_domain().node(ic.node);
-            auto num_dofs = static_cast<PetscInt>(node.num_dofs());
-            const auto* dofs = node.dofs().data();
+        for (const auto& ic : initial_conditions_)
+            write_translations(v_local, model.get_domain().node(ic.node), ic.velocity,
+                               INSERT_VALUES);
 
-            std::array<PetscScalar, dim> vals{};
-            for (std::size_t i = 0; i < dim; ++i)
-                vals[i] = ic.velocity[i];
-
-            VecSetValuesLocal(v_local, num_dofs, dofs, vals.data(), INSERT_VALUES);
-        }
-
-        VecAssemblyBegin(v_local);
-        VecAssemblyEnd(v_local);
+        FALL_N_PETSC_CHECK(VecAssemblyBegin(v_local));
+        FALL_N_PETSC_CHECK(VecAssemblyEnd(v_local));
     }
 
 

@@ -155,7 +155,7 @@ public:
     [[nodiscard]] Accelerogram trim(double t_start, double t_end) const {
         if (t_start >= t_end)
             throw std::invalid_argument(
-                "GroundMotionRecord::trim: t_start must be < t_end");
+                "bc::Accelerogram::trim: t_start must be < t_end");
 
         Accelerogram rec;
         rec.name_ = name_ + "_trim";
@@ -169,7 +169,7 @@ public:
 
         if (rec.times_.size() < 2)
             throw std::runtime_error(
-                "GroundMotionRecord::trim: fewer than 2 points in window [" +
+                "bc::Accelerogram::trim: fewer than 2 points in window [" +
                 std::to_string(t_start) + ", " + std::to_string(t_end) + "]");
 
         rec.dt_ = rec.times_[1] - rec.times_[0];
@@ -196,7 +196,7 @@ public:
         std::ifstream ifs(path);
         if (!ifs.is_open())
             throw std::runtime_error(
-                "GroundMotionRecord: cannot open '" + path.string() + "'");
+                "bc::Accelerogram: cannot open '" + path.string() + "'");
 
         Accelerogram rec;
         rec.name_ = path.stem().string();
@@ -218,7 +218,7 @@ public:
 
         if (rec.times_.size() < 2)
             throw std::runtime_error(
-                "GroundMotionRecord: need ≥ 2 data points in '" +
+                "bc::Accelerogram: need ≥ 2 data points in '" +
                 path.string() + "', got " +
                 std::to_string(rec.times_.size()));
 
@@ -245,7 +245,7 @@ public:
         std::ifstream ifs(path);
         if (!ifs.is_open())
             throw std::runtime_error(
-                "GroundMotionRecord: cannot open '" + path.string() + "'");
+                "bc::Accelerogram: cannot open '" + path.string() + "'");
 
         Accelerogram rec;
         rec.name_ = path.stem().string();
@@ -270,7 +270,7 @@ public:
 
         if (rec.times_.size() < 2)
             throw std::runtime_error(
-                "GroundMotionRecord: need ≥ 2 data points, got " +
+                "bc::Accelerogram: need ≥ 2 data points, got " +
                 std::to_string(rec.times_.size()));
 
         return rec;
@@ -286,15 +286,15 @@ public:
     ///
     /// Known limitation: the reader removes no offset. K-NET counts carry a constant offset,
     /// which stays in the record; a base acceleration usually needs the mean of the pre-event
-    /// part subtracted. A header without "Scale Factor" is not detected and gives a zero record.
+    /// part subtracted.
     ///
     /// \param path   the file; opened for reading
     /// \param scale  factor from gal to the acceleration unit of the model [-]; 0.01 by default,
     ///               which gives m/s²
     /// \return the record, named after the file stem, with dt = Δt
     /// \throws std::runtime_error if the file cannot be opened, if no positive sampling
-    ///         frequency is found, if the denominator of the scale factor is zero, or if fewer
-    ///         than two samples are read
+    ///         frequency is found, if no "Scale Factor" line with a nonzero numerator and
+    ///         denominator is found, or if fewer than two samples are read
     /// \throws std::invalid_argument or std::out_of_range from std::stod if a header value
     ///         read does not parse as a number
     [[nodiscard]] static Accelerogram from_knet(
@@ -304,7 +304,7 @@ public:
         std::ifstream ifs(path);
         if (!ifs.is_open())
             throw std::runtime_error(
-                "GroundMotionRecord::from_knet: cannot open '" + path.string() + "'");
+                "bc::Accelerogram::from_knet: cannot open '" + path.string() + "'");
 
         Accelerogram rec;
         rec.name_ = path.stem().string();
@@ -346,11 +346,12 @@ public:
 
         if (sampling_hz <= 0.0)
             throw std::runtime_error(
-                "GroundMotionRecord::from_knet: could not parse Sampling Freq from '" +
+                "bc::Accelerogram::from_knet: could not parse Sampling Freq from '" +
                 path.string() + "'");
-        if (scale_den == 0.0)
+        if (scale_num == 0.0 || scale_den == 0.0)
             throw std::runtime_error(
-                "GroundMotionRecord::from_knet: scale factor denominator is zero");
+                "bc::Accelerogram::from_knet: no valid Scale Factor line in '" +
+                path.string() + "'");
 
         rec.dt_ = 1.0 / sampling_hz;
         const double count_to_gal = scale_num / scale_den; // gal per count
@@ -385,7 +386,7 @@ public:
 
         if (rec.times_.size() < 2)
             throw std::runtime_error(
-                "GroundMotionRecord::from_knet: need ≥ 2 data points in '" +
+                "bc::Accelerogram::from_knet: need ≥ 2 data points in '" +
                 path.string() + "'");
 
         return rec;
@@ -418,7 +419,7 @@ public:
         std::ifstream ifs(path);
         if (!ifs.is_open())
             throw std::runtime_error(
-                "GroundMotionRecord::from_cosmos_v2: cannot open '" +
+                "bc::Accelerogram::from_cosmos_v2: cannot open '" +
                 path.string() + "'");
 
         Accelerogram rec;
@@ -467,11 +468,11 @@ public:
 
         if (npts == 0)
             throw std::runtime_error(
-                "GroundMotionRecord::from_cosmos_v2: could not find "
+                "bc::Accelerogram::from_cosmos_v2: could not find "
                 "accel data delimiter in '" + path.string() + "'");
         if (dt <= 0.0)
             throw std::runtime_error(
-                "GroundMotionRecord::from_cosmos_v2: could not parse dt "
+                "bc::Accelerogram::from_cosmos_v2: could not parse dt "
                 "from delimiter in '" + path.string() + "'");
 
         rec.dt_ = dt;
@@ -497,7 +498,7 @@ public:
 
         if (rec.times_.size() < 2)
             throw std::runtime_error(
-                "GroundMotionRecord::from_cosmos_v2: need ≥ 2 data points in '" +
+                "bc::Accelerogram::from_cosmos_v2: need ≥ 2 data points in '" +
                 path.string() + "'");
 
         return rec;
@@ -525,7 +526,7 @@ public:
         std::ifstream ifs(path);
         if (!ifs.is_open())
             throw std::runtime_error(
-                "GroundMotionRecord::from_auto: cannot open '" +
+                "bc::Accelerogram::from_auto: cannot open '" +
                 path.string() + "'");
 
         // Read first non-empty line
@@ -563,10 +564,10 @@ public:
     {
         if (times.size() != accels.size())
             throw std::invalid_argument(
-                "GroundMotionRecord: times and accels must have same size");
+                "bc::Accelerogram: times and accels must have same size");
         if (times.size() < 2)
             throw std::invalid_argument(
-                "GroundMotionRecord: need ≥ 2 data points");
+                "bc::Accelerogram: need ≥ 2 data points");
 
         Accelerogram rec;
         rec.name_   = std::move(name);

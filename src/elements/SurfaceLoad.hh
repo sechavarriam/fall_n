@@ -122,7 +122,7 @@ void apply_traction(
             const auto node_dofs = surf_geo.node_p(I).dofs();
             if (node_dofs.size() < dim) {
                 throw std::invalid_argument(
-                    "surface_load::apply_traction: a surface node has fewer DOFs "
+                    "bc::apply_traction: a surface node has fewer DOFs "
                     "than the traction has components");
             }
             for (std::size_t d = 0; d < dim; ++d) {
