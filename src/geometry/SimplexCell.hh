@@ -1,42 +1,11 @@
 #ifndef FALL_N_SIMPLEX_CELL_HH
 #define FALL_N_SIMPLEX_CELL_HH
 
-// =============================================================================
-//  SimplexCell.hh — Reference simplex with Lagrange basis
-// =============================================================================
-//
-//  The reference simplex in D dimensions is defined on the standard domain:
-//
-//    S_D = { (ξ₁, …, ξ_D) : ξ_i ≥ 0, ξ₁ + … + ξ_D ≤ 1 }
-//
-//  with vertices at the origin and the D unit vectors:
-//
-//    v₀ = (0,0,…,0),  v₁ = (1,0,…,0),  v₂ = (0,1,…,0),  …, v_D = (0,…,0,1)
-//
-//  ─── Barycentric coordinates ───────────────────────────────────────────
-//
-//    λ₀ = 1 − ξ₁ − ξ₂ − … − ξ_D
-//    λ_i = ξ_i   (i = 1, …, D)
-//
-//  ─── Lagrange shape functions ──────────────────────────────────────────
-//
-//  Order 1 (linear):  N_i = λ_i  (D+1 nodes = vertices)
-//
-//  Order 2 (quadratic):
-//    Vertices  (D+1):  N_i = λ_i (2λ_i − 1)
-//    Midpoints (D(D+1)/2):  N_{ij} = 4 λ_i λ_j  for i < j
-//    Total nodes: (D+1)(D+2)/2
-//
-//  ─── Subentity topology ────────────────────────────────────────────────
-//
-//  A simplex of dimension D has:
-//    C(D+1, k+1) sub-simplices of dimension k.
-//  Faces (codim 1): D+1 sub-simplices of dimension D-1.
-//
-//  The f-th face (f = 0..D) is the sub-simplex opposite vertex f,
-//  i.e. the face spanned by all vertices except v_f.
-//
-// =============================================================================
+/// \file
+/// Reference simplices S_D = {ξ ∈ ℝ^D : ξ_i ≥ 0, ξ_1 + … + ξ_D ≤ 1} of degree 1 and 2: the node
+/// table, the Lagrange basis geom::SimplexBasis in barycentric coordinates and the cell
+/// geom::SimplexCell with its faces. Degree 1 gives Line2, Tri3 and Tet4. Degree 2 adds the edge
+/// midpoints and gives Line3, Tri6 and Tet10 [Ciarlet1978_EllipticFEM].
 
 #include <array>
 #include <cstddef>
@@ -46,18 +15,20 @@
 namespace fall_n::geom::detail {
 
 
-// =============================================================================
-//  SimplexNodeLayout — compile-time node enumeration
-// =============================================================================
+// ── Node count and node table ──────────────────────────────────────────────────
 
-/// Number of nodes in a simplex of dimension D at Lagrange order p.
+/// Number of nodes of the Lagrange simplex of dimension D and degree p, C(D + p, D).
 ///
-///   nNodes(D, p)  = C(D + p, D)
+/// n(D, p) = C(D + p, D) = (D + p)! / (D! p!), the dimension of the space P_p of polynomials of
+/// total degree at most p in D variables [Ciarlet1978_EllipticFEM]. That is D + 1 vertices for
+/// p = 1 and (D + 1)(D + 2)/2 vertices and edge midpoints for p = 2.
 ///
-/// For p = 1:  D + 1           (vertices only)
-/// For p = 2:  (D+1)(D+2)/2    (vertices + edge midpoints)
+/// \param D  dimension of the simplex [-]
+/// \param p  polynomial degree [-]
+/// \return the node count
 consteval std::size_t num_simplex_nodes(std::size_t D, std::size_t p) {
-    // C(D + p, D) = C(D + p, p) = (D+p)! / (D! · p!)
+    // C(D + p, p) as a running product. After step i, result = C(D + p, i + 1), so each
+    // division is exact.
     std::size_t result = 1;
     for (std::size_t i = 0; i < p; ++i) {
         result = result * (D + p - i) / (i + 1);
@@ -66,17 +37,20 @@ consteval std::size_t num_simplex_nodes(std::size_t D, std::size_t p) {
 }
 
 
-// =============================================================================
-//  Reference node coordinates (compile-time)
-// =============================================================================
-
-/// Compute reference nodal coordinates for a D-simplex of order p.
+/// Natural coordinates ξ̂_i of the nodes of the Lagrange simplex of dimension D and degree Order.
 ///
-///   Order 1:  D+1 vertices.
-///   Order 2:  vertices + edge midpoints (total = (D+1)(D+2)/2).
+/// The vertices come first: node 0 at the origin v_0 = 0 and node i at the unit vector v_i = e_i,
+/// i = 1, …, D. For degree 2 the edge midpoints (v_a + v_b)/2 follow, one per pair a < b in the
+/// lexicographic order (0, 1), (0, 2), …, (D − 1, D). Tri6 thus has nodes 3, 4 and 5 at the
+/// midpoints of the edges 0–1, 0–2 and 1–2. mesh::Simplex binds mesh nodes in another order
+/// through its ordering permutation.
 ///
-/// Nodes are ordered: vertices first (same order as barycentric coords),
-/// then edge midpoints in lexicographic order of the vertex pairs.
+/// Known limitation: only degrees 1 and 2 are tabulated. For any other Order the function
+/// returns num_simplex_nodes(D, Order) points, all at the origin.
+///
+/// \tparam D      dimension of the simplex, 1 ≤ D ≤ 3 (math::Embeddable, enforced by Point<D>)
+/// \tparam Order  polynomial degree, 1 or 2
+/// \return the nodes as points of S_D
 template <std::size_t D, std::size_t Order>
 consteval auto simplex_nodes() {
     constexpr std::size_t N = num_simplex_nodes(D, Order);
@@ -117,28 +91,42 @@ consteval auto simplex_nodes() {
 }
 
 
-// =============================================================================
-//  SimplexBasis — Lagrange shape functions on the reference simplex
-// =============================================================================
-//
-//  Provides shape_function(i) and shape_function_derivative(i, j) as
-//  callables taking an std::array<double, D> (natural coordinates ξ).
-//
-
 }  // namespace fall_n::geom::detail
 
 namespace fall_n::geom {
 
+/// Lagrange shape functions of degree 1 or 2 on the reference simplex S_D.
+///
+/// The barycentric coordinates of ξ ∈ S_D are λ_0 = 1 − ξ_1 − … − ξ_D and λ_i = ξ_i for
+/// i = 1, …, D. They sum to 1, and λ_i is 1 at vertex v_i and 0 at the other vertices. The code
+/// stores ξ zero-based, so ξ_i = xi[i − 1]. The shape functions are [Ciarlet1978_EllipticFEM]
+/// - degree 1: N_i = λ_i for vertex i;
+/// - degree 2: N_i = λ_i (2λ_i − 1) for vertex i and N_ab = 4 λ_a λ_b for the midpoint of edge
+///   a–b, a < b, in the node order of detail::simplex_nodes.
+/// They satisfy N_i(ξ̂_j) = δ_ij and Σ_i N_i = 1. shape_function and shape_function_derivative
+/// return callables that capture only indices, so the callables may outlive the basis.
+///
+/// \tparam D      dimension of the simplex, 1 ≤ D ≤ 3. SimplexBasis does not check it;
+///                SimplexCell does, through Point<D>.
+/// \tparam Order  polynomial degree, 1 or 2. Known limitation: no constraint enforces it. For
+///                any other degree shape_function and shape_function_derivative have no return
+///                statement, their deduced return type is void and every use fails to compile.
 template <std::size_t D, std::size_t Order>
 class SimplexBasis {
 public:
+    /// Dimension D of the simplex.
     static constexpr std::size_t dim       = D;
+    /// Polynomial degree p, equal to Order.
     static constexpr std::size_t degree     = Order;
+    /// Number of nodes and of shape functions, num_simplex_nodes(D, p).
     static constexpr std::size_t num_nodes = detail::num_simplex_nodes(D, Order);
 
-    // ── Barycentric coordinates from natural coordinates ────────────
-    //   λ₀ = 1 − ξ₁ − … − ξ_D
-    //   λ_i = ξ_i  for i = 1..D
+    /// Barycentric coordinate λ_i(ξ) [-] of the point with natural coordinates xi.
+    ///
+    /// λ_0 = 1 − Σ_d ξ_d and λ_i = ξ_i = xi[i − 1] for i = 1, …, D.
+    ///
+    /// \param i   index of the vertex, 0 ≤ i ≤ D (assumed, not checked)
+    /// \param xi  natural coordinates ξ of the point [-]
     static constexpr double barycentric(std::size_t i, const std::array<double, D>& xi) noexcept {
         if (i == 0) {
             double sum = 0.0;
@@ -148,13 +136,26 @@ public:
         return xi[i - 1];
     }
 
-    // ── d(λ_i)/d(ξ_j) ──────────────────────────────────────────────
+    /// Derivative ∂λ_i/∂ξ_j of barycentric coordinate i, constant on S_D, with j zero-based.
+    ///
+    /// ∂λ_0/∂ξ_j = −1 for every j, and ∂λ_i/∂ξ_j = δ_{i, j+1} for i ≥ 1 since λ_i = xi[i − 1].
+    ///
+    /// \param i  index of the vertex, 0 ≤ i ≤ D (assumed, not checked)
+    /// \param j  index of the natural coordinate, 0 ≤ j < D (assumed, not checked)
     static constexpr double barycentric_derivative(std::size_t i, std::size_t j) noexcept {
         if (i == 0) return -1.0;   // dλ₀/dξ_j = −1  for all j
         return (i == j + 1) ? 1.0 : 0.0;  // dλ_i/dξ_j = δ_{i,j+1}
     }
 
-    // ── Shape function N_i(ξ) ───────────────────────────────────────
+    /// Callable that evaluates the shape function N_i(ξ).
+    ///
+    /// For degree 2 the edge a–b of a midpoint node is decoded once, when the callable is made.
+    /// The callable branches on vertex or midpoint when it is evaluated, so both kinds of node
+    /// share one closure type.
+    ///
+    /// \param i  node index, i < num_nodes (assumed, not checked)
+    /// \return a callable double(const std::array<double, D>& xi) that captures i, a and b by
+    ///         value and gives N_i [-]
     constexpr auto shape_function(std::size_t i) const noexcept {
         if constexpr (Order == 1) {
             // Linear: N_i = λ_i
@@ -163,11 +164,11 @@ public:
             };
         }
         else if constexpr (Order == 2) {
-            // Unified lambda: decode vertex vs midpoint at evaluation time
-            // to ensure a single return type.
+            // One closure type for vertices and midpoints: the branch on i is taken when the
+            // callable is evaluated.
             constexpr std::size_t num_verts = D + 1;
 
-            // Pre-decode edge midpoint (a, b) if applicable
+            // Vertices a < b of the edge whose midpoint is node i. Unused for a vertex node.
             std::size_t a = 0, b = 0;
             if (i >= num_verts) {
                 std::size_t mid_idx = i - num_verts;
@@ -192,7 +193,16 @@ public:
         }
     }
 
-    // ── Shape function derivative dN_i/dξ_j ────────────────────────
+    /// Callable that evaluates ∂N_i/∂ξ_j, the derivative with respect to natural coordinate j.
+    ///
+    /// Degree 1: ∂N_i/∂ξ_j = ∂λ_i/∂ξ_j, a constant. Degree 2: (4λ_i − 1) ∂λ_i/∂ξ_j for vertex i
+    /// and 4 (∂λ_a/∂ξ_j λ_b + λ_a ∂λ_b/∂ξ_j) for the midpoint of edge a–b. The gradient in physical
+    /// coordinates needs the inverse Jacobian of the cell map.
+    ///
+    /// \param i  node index, i < num_nodes (assumed, not checked)
+    /// \param j  index of the natural coordinate, 0 ≤ j < D (assumed, not checked)
+    /// \return a callable double(const std::array<double, D>& xi) that captures the indices by
+    ///         value and gives ∂N_i/∂ξ_j [-]
     constexpr auto shape_function_derivative(std::size_t i, std::size_t j) const noexcept {
         if constexpr (Order == 1) {
             // dN_i/dξ_j = dλ_i/dξ_j
@@ -201,7 +211,7 @@ public:
             };
         }
         else if constexpr (Order == 2) {
-            // Unified lambda: decode vertex vs midpoint at evaluation time
+            // One closure type for vertices and midpoints, as in shape_function.
             constexpr std::size_t num_verts = D + 1;
 
             std::size_t a = 0, b = 0;
@@ -229,7 +239,12 @@ public:
         }
     }
 
-    /// Interpolate a nodal field F at point xi.
+    /// Value Σ_i F[i] N_i(ξ) of the interpolant of the nodal values F at the point xi.
+    ///
+    /// \param F   nodal values in node order, indexable by i < num_nodes, entries convertible to
+    ///            double; read only
+    /// \param xi  natural coordinates ξ of the evaluation point [-]
+    /// \return the interpolated value, in the units of F
     constexpr double interpolate(const auto& F, const std::array<double, D>& xi) const noexcept {
         double val = 0.0;
         for (std::size_t i = 0; i < num_nodes; ++i) {
@@ -238,55 +253,73 @@ public:
         return val;
     }
 
+    /// Stateless basis.
     constexpr SimplexBasis() = default;
 };
 
 
-// =============================================================================
-//  SimplexCell — Reference simplex (analogous to LagrangianCell for hexes)
-// =============================================================================
-
+/// Lagrange reference simplex S_D of degree 1 or 2: nodes, basis and faces.
+///
+/// With its basis the cell is the Lagrange reference finite element (K̂, P̂, Σ̂) of
+/// [Ciarlet1978_EllipticFEM]: K̂ = S_D, P̂ = P_p (polynomials of total degree at most p) and Σ̂
+/// the evaluation at the reference nodes. S_D has the vertices v_0 = 0 and v_i = e_i and the
+/// volume 1/D!. A mesh cell (mesh::Simplex) maps S_D onto a physical cell with these shape
+/// functions. All members are static; the object holds no state.
+///
+/// A D-simplex has C(D + 1, k + 1) subsimplices of dimension k. Its faces are the D + 1
+/// subsimplices of dimension D − 1, and face f is the one opposite vertex f, spanned by every
+/// vertex except v_f.
+///
+/// \tparam D      dimension of the simplex, 1 ≤ D ≤ 3 (math::Embeddable, enforced by Point<D>)
+/// \tparam Order  polynomial degree, 1 or 2 (see the known limitation of SimplexBasis)
 template <std::size_t D, std::size_t Order>
 class SimplexCell {
 public:
+    /// Dimension D of the simplex, its topological dimension.
     static constexpr std::size_t dim       = D;
+    /// Polynomial degree p, equal to Order.
     static constexpr std::size_t degree     = Order;
+    /// Number of nodes, num_simplex_nodes(D, p).
     static constexpr std::size_t num_nodes = detail::num_simplex_nodes(D, Order);
 
+    /// Natural coordinates ξ̂_i of the nodes, in the order of detail::simplex_nodes.
     static constexpr auto reference_nodes = detail::simplex_nodes<D, Order>();
+    /// Shape functions of the cell, shared by every mesh cell of this type.
     static constexpr SimplexBasis<D, Order> basis{};
 
     // ── Subentity topology ──────────────────────────────────────────
-    //
-    //  Faces of a D-simplex: D+1 sub-simplices of dimension D-1.
-    //  The f-th face is opposite vertex f (all vertices except f).
-    //
+
+    /// Number of faces, D + 1. Face f is the subsimplex opposite vertex f.
     static constexpr std::size_t num_faces    = D + 1;
+    /// Number of vertices, D + 1.
     static constexpr std::size_t num_vertices = D + 1;
 
-    /// Number of nodes on the f-th face.
+    /// Number of nodes of each face, C(D − 1 + p, D − 1): D for degree 1 and D(D + 1)/2 for
+    /// degree 2.
     ///
-    ///   Order 1: D nodes per face   (just vertices)
-    ///   Order 2: simplex_num_nodes(D-1, 2) nodes per face
+    /// Every face has the same node count, so the face index f is ignored.
     static constexpr std::size_t num_face_nodes(std::size_t /*f*/) {
         return detail::num_simplex_nodes(D - 1, Order);
     }
 
-    /// Node indices of the f-th face (opposite vertex f).
-    ///
-    /// For order 1:
-    ///   face f → all vertex indices except f.
-    ///
-    /// For order 2:
-    ///   face f → all vertex indices except f, plus all
-    ///   edge midpoints whose defining pair does NOT include f.
-    ///
-    /// Returns a fixed-size array padded with zeros beyond the actual count.
+    /// Local node indices of one face, in an array of fixed capacity num_nodes.
     struct FaceNodeIndices {
+        /// Indices of the face nodes in entries [0, size). Later entries are 0.
         std::array<std::size_t, num_nodes> indices{};
+        /// Number of nodes of the face.
         std::size_t size = 0;
     };
 
+    /// Local node indices of face f, the face opposite vertex f.
+    ///
+    /// The vertices other than f come first, in increasing order. For degree 2 the midpoints of
+    /// the edges a–b with a ≠ f and b ≠ f follow, in the lexicographic order of (a, b). The list
+    /// is the node order of SimplexCell<D − 1, Order>, so a face can be bound to that cell
+    /// directly. It does not fix an orientation.
+    ///
+    /// \param f  face index, equal to the index of the opposite vertex
+    /// \pre   f ≤ D (assumed, not checked). A larger f lists every node of the cell.
+    /// \return the node indices and their count
     static constexpr FaceNodeIndices face_nodes(std::size_t f) {
         FaceNodeIndices result{};
 
@@ -317,6 +350,7 @@ public:
         return result;
     }
 
+    /// Stateless cell, constructible only in constant expressions.
     consteval SimplexCell() = default;
 };
 
