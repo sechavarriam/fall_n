@@ -527,6 +527,65 @@ def check_enums():
     return failures
 
 
+LOCALS = {
+    "src/holder.hh": """#pragma once
+namespace fall_n::mesh {
+template <class Rule> struct Holder {
+    Rule rule_;
+    double first() const { auto xi = rule_.xi(0); return xi + Rule::xi(1); }
+};
+}
+""",
+    "tools/naming/renames.csv": """id,batch,kind,old,new,scope,docs,note,approved
+1,L,local,xi,xi_p,file:src/holder.hh,code,,yes
+""",
+}
+
+
+def check_locals():
+    """A file-scoped local row never renames a member reached through `.`, `->` or `::`."""
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp)
+        for rel, text in LOCALS.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text, encoding="utf-8", newline="\n")
+        p = run(root, "L")
+        text = (root / "src/holder.hh").read_text(encoding="utf-8")
+        want = "auto xi_p = rule_.xi(0); return xi_p + Rule::xi(1);"
+        if p.returncode != 0 or want not in text:
+            print(f"batch L: expected {want!r}\n{p.stdout}{text}")
+            return 1
+    return 0
+
+
+REQUIRES_TEXT = """template <class G>
+concept Shape = requires(const G& g) {
+    { g.moment_y() } -> std::convertible_to<double>;
+};
+template <class E> struct Holder {
+    static constexpr auto tdim = [] {
+        if constexpr (requires { E::topological_dim; }) return E::topological_dim;
+        else return 0;
+    }();
+    static constexpr const char* label = "fall_n.physical_group";  // .setup() in a comment
+    double H(int i) const requires (E::dim == 3) { return geometry_->H(i); }
+    double J(int i) const requires Shape<E> { return element_.dH_dx(i); }
+};
+"""
+
+
+def check_requires():
+    """requires_members finds members named by requires-expressions, with their line."""
+    sys.path.insert(0, str(HERE))
+    import apply
+    found = sorted(set(apply.requires_members(REQUIRES_TEXT)))
+    want = [("dim", 11), ("moment_y", 3), ("topological_dim", 7)]
+    if found != want:
+        print(f"requires_members: expected {want}, got {found}")
+        return 1
+    return 0
+
+
 def run(root, batch, write=True):
     cmd = [sys.executable, str(HERE / "apply.py"), "--root", str(root), "--batch", batch]
     if write:
@@ -566,6 +625,8 @@ def main():
     failures += check_enums()
     failures += check_split()
     failures += check_hidden()
+    failures += check_requires()
+    failures += check_locals()
     print("ok" if not failures else f"{failures} failures")
     return 1 if failures else 0
 

@@ -949,16 +949,64 @@ def template_parameters(toks):
     return out
 
 
-def requires_members(text: str) -> set[str]:
-    names = set()
-    for m in re.finditer(r"\brequires\b[^{;]*\{", text):
-        depth, k = 1, m.end()
-        while k < len(text) and depth:
-            depth += {"{": 1, "}": -1}.get(text[k], 0)
+def blank_literals(text: str) -> str:
+    """`text` with comments and string or character literals turned into spaces.
+
+    Newlines stay, so line numbers and lengths are those of `text`. A label such as
+    "fall_n.topological_dim" or a comment that mentions `.setup()` is not code."""
+    pattern = re.compile(r'//[^\n]*|/\*.*?\*/|R"(?P<d>[^(\s]*)\(.*?\)(?P=d)"'
+                         r'|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', re.S)
+    return pattern.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
+
+
+# a requires-expression starts after one of these; after anything else `requires (` opens
+# the requires-clause of a declaration, whose braces are a function body
+EXPRESSION_LEAD = re.compile(r"(?:[=(,!?:{]|&&|\|\||\breturn|\brequires)\s*$")
+
+
+def requires_members(text: str) -> list[tuple[str, int]]:
+    """Members named by requires-expressions and requires-clauses: (name, line).
+
+    A member is named as `x.name`, `x->name` or `T::name`, a nested-name qualifier
+    (`T::name::`) excepted. For a requires-expression the whole body counts. For a
+    requires-clause only its parenthesized condition counts, never the function body
+    that follows it."""
+    code = blank_literals(text)
+    found = []
+
+    def balanced(i, opening, closing):
+        depth, k = 0, i
+        while k < len(code):
+            if code[k] == opening:
+                depth += 1
+            elif code[k] == closing:
+                depth -= 1
+                if depth == 0:
+                    return k + 1
             k += 1
-        body = re.sub(r"\}\s*->\s*[\w:]+", "}", text[m.end():k])   # { e } -> concept
-        names |= set(re.findall(r"(?:\.|->)\s*(?:template\s+)?([A-Za-z_]\w*)\b(?!\s*::)", body))
-    return names
+        return len(code)
+
+    for m in re.finditer(r"\brequires\b", code):
+        k = m.end()
+        while k < len(code) and code[k] in " \t\r\n":
+            k += 1
+        if k >= len(code) or code[k] not in "({":
+            continue                                   # requires Concept<...>
+        start = k
+        if code[k] == "(":
+            k = balanced(k, "(", ")")
+            after = k
+            while after < len(code) and code[after] in " \t\r\n":
+                after += 1
+            expression = bool(EXPRESSION_LEAD.search(code[max(0, m.start() - 40):m.start()]))
+            if expression and after < len(code) and code[after] == "{":
+                k = balanced(after, "{", "}")
+        else:
+            k = balanced(k, "{", "}")
+        body = re.sub(r"\}\s*->\s*[\w:]+", "}", code[start:k])   # { e } -> concept
+        for n in re.finditer(r"(?:\.|->|::)\s*(?:template\s+)?([A-Za-z_]\w*)\b(?!\s*::)", body):
+            found.append((n.group(1), text.count("\n", 0, start + n.start(1)) + 1))
+    return found
 
 
 def counts(text: str):
@@ -1117,7 +1165,8 @@ def rename_text(text: str, rel: str, rows: list[Row], forced=None, owners=None,
                 and any(a <= t.line <= b for a, b in params.get(t.text, ())):
             continue                               # a parameter of the enclosing function
         file_rows = [r for r in rs if r.kind in FILE_KINDS and r.scope == "file:" + rel]
-        if file_rows:
+        if file_rows and not site.member_access and not site.qualifiers:
+            # a local or a template parameter is never reached through `.`, `->` or `::`
             edits.append((t.start, t.start + len(t.text), file_rows[0].new))
             per_row[file_rows[0].id] += 1
             continue
@@ -1353,10 +1402,11 @@ def main(argv=None) -> int:
             changed[f] = new_text
         # a requires-expression that still names a member this batch renames would now
         # test a member that no longer exists, and its branch would flip without an error
-        for name in sorted(requires_members(new_text) & renamed_members):
-            msg = (f"{rel}: requires-expression still names {name}, which this batch "
-                   f"renames; check that branch")
-            (warnings if args.requires_warn else post_errors).append(msg)
+        for name, line in sorted(set(requires_members(new_text))):
+            if name in renamed_members:
+                msg = (f"{rel}:{line}: requires-expression still names {name}, which this "
+                       f"batch renames; check that branch")
+                (warnings if args.requires_warn else post_errors).append(msg)
     if args.ambiguous_out:
         with open(args.ambiguous_out, "w", encoding="utf-8", newline="\n") as fh:
             out = csv.writer(fh, lineterminator="\n")
