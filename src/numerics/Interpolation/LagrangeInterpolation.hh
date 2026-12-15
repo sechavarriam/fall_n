@@ -307,26 +307,32 @@ namespace fall_n::geom {
       return value;
     };
 
-    /// Intended to evaluate the derivative ∂/∂X_j of the interpolant Σᵢ Fᵢ Nᵢ(X).
+    /// Derivative ∂/∂X_j of the interpolant Σᵢ Fᵢ Nᵢ(X) at the point X.
     ///
-    /// \warning  Not used or tested in the library. The body calls LagrangeBasis1D::derivative
-    ///           with two arguments, which that class does not declare, so instantiating this
-    ///           member fails to compile. Use shape_derivative() instead.
+    /// With Nᵢ(X) = Π_k L_{a_k}(X_k), where (a_0, …, a_{d−1}) is the multi-index of node i,
     ///
-    /// \param F  contiguous range of nodal values, in flat node order
+    ///     ∂/∂X_j Σᵢ Fᵢ Nᵢ(X) = Σᵢ Fᵢ L'_{a_j}(X_j) Π_{k≠j} L_{a_k}(X_k).
+    ///
+    /// \param F  contiguous range of nodal values, in flat node order (first index fastest)
     /// \param X  point with d coordinates
-    /// \param j  coordinate direction of the derivative
-    constexpr inline auto interpolate_derivative(const std::ranges::contiguous_range auto& F, const Array<dim> &X, std::size_t j) const noexcept{
-      
-      double value{0.0};  
-      for (std::size_t i = 0; i < (Ni * ...); ++i){
-        auto md_index = fall_n::util::unflatten<Ni...>(i);
-
-        value += [&]<std::size_t... I>(const auto &x, std::index_sequence<I...>) { // Templated Lambda
-          return (F[i] * (std::get<I>(axes).derivative(md_index[I],j)(x[I]) * ...));   // Fold expression
-                  }( X , std::make_index_sequence<dim>{});
-      };
-
+    /// \param j  coordinate direction of the derivative, j < d (assumed, not checked)
+    /// \return   the derivative of the interpolant along X_j
+    constexpr inline auto interpolate_derivative(const std::ranges::contiguous_range auto& F, const Array<dim> &X,
+                                                 [[maybe_unused]] std::size_t j) const noexcept{
+      double value{0.0};
+      if constexpr (dim == 1){
+        for (std::size_t i = 0; i < (Ni * ...); ++i)
+          value += F[i] * axes.derivative(i)(X[0]);
+      }
+      else{
+        for (std::size_t i = 0; i < (Ni * ...); ++i){
+          auto md_index = fall_n::util::unflatten<Ni...>(i);
+          value += F[i] * [&]<std::size_t... I>(std::index_sequence<I...>) -> double {
+            return ((I != j ? std::get<I>(axes)[md_index[I]](X[I])
+                            : std::get<I>(axes).derivative(md_index[I])(X[I])) * ...);
+          }(std::make_index_sequence<dim>{});
+        }
+      }
       return value;
     };
 
@@ -348,9 +354,8 @@ namespace fall_n::geom {
 
   /// Tensor-product Lagrange interpolant Σᵢ fᵢ Nᵢ(X) of nodal values on a regular grid.
   ///
-  /// \warning  operator() reads basis.L, a member that fall_n::geom::LagrangeBasis does not
-  ///           declare (its per-axis bases are in axes), so instantiating operator() fails to
-  ///           compile. LagrangeBasis::interpolate() evaluates the same sum.
+  /// It pairs a geom::LagrangeBasis with the nodal values fᵢ and evaluates the sum with
+  /// LagrangeBasis::interpolate. Both are built at compile time (consteval constructors).
   ///
   /// \tparam Ni  number of nodes along each axis, one value per spatial dimension
   template <std::size_t... Ni>
@@ -369,22 +374,12 @@ namespace fall_n::geom {
     Basis<Ni...> basis{};  ///< tensor-product basis on the grid nodes
     Array<(Ni * ...)> fValues{}; ///< nodal values fᵢ, in flat node order
 
-    /// Interpolated value Σᵢ fᵢ Nᵢ(X) at the point X (see the class warning).
+    /// Interpolated value Σᵢ fᵢ Nᵢ(X) at the point X.
     ///
     /// \param X  point with d coordinates
-    constexpr auto operator()(const Array<dim> &X) const noexcept{
-      std::floating_point auto value{0.0};
-
-      for (std::size_t i = 0; i < (Ni * ...); ++i)
-      {
-        auto md_index = fall_n::util::unflatten<Ni...>(i);
-
-        value += [&]<std::size_t... I>(const auto &x, std::index_sequence<I...>) { // Templated Lambda
-          return (fValues[i] * (std::get<I>(basis.axes)[md_index[I]](x[I]) * ...));   // Fold expression
-        }(                                                                         // Immediate invocation
-                     std::forward<const Array<dim> &>(X), std::make_index_sequence<dim>{});
-      };
-      return value;
+    /// \return   the interpolant at X
+    constexpr double operator()(const Array<dim> &X) const noexcept{
+      return basis.interpolate(fValues, X);
     };
 
     /// Interpolant of the nodal values fi_ on basis_, built at compile time (consteval).
