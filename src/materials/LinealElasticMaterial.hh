@@ -1,13 +1,19 @@
 #ifndef FALL_N_MATERIAL_INSTANCE_HH
 #define FALL_N_MATERIAL_INSTANCE_HH
 
+/// \file
+/// mat::Instance, one constitutive law together with the strain stored at a material point and,
+/// for a driven law, its internal variables. Also the aliases that pair a law tier with a
+/// storage policy (ConstitutiveSite and its refinements) and named instances of the library's
+/// laws for solids, beams, shells, J2 plasticity and finite-strain damage. The commit follows
+/// the return-mapping discipline of [SimoHughes1998_ComputationalInelasticity].
+
 #include <memory>
 
 #include "ConstitutiveRelation.hh"
 #include "ConstitutiveState.hh"
 #include "MaterialStatePolicy.hh"
 
-// Specific relations — needed by convenience aliases at the bottom
 #include "constitutive_models/lineal/IsotropicRelation.hh"
 #include "constitutive_models/lineal/OrthotropicBimodularConcreteProxy.hh"
 #include "constitutive_models/lineal/OrthotropicBilinearConcreteProxy.hh"
@@ -24,20 +30,31 @@ namespace fall_n::mat {
 
 namespace detail {
 
+/// Empty base of an Instance whose law is not driven. Such a law keeps α inside itself.
+///
+/// \tparam Relation  law type
+/// \tparam HasExternalAlgorithmicState  true when Relation models DrivenLaw
 template <typename Relation, bool HasExternalAlgorithmicState =
     DrivenLaw<Relation>>
 struct StateHolder {
 };
 
+/// Storage of the committed internal variables α of a driven law. Instance inherits it privately.
+///
+/// \tparam Relation  law modeling DrivenLaw
 template <typename Relation>
 struct StateHolder<Relation, true> {
+    /// Internal-variable type of the law.
     using state_type = typename Relation::state_type;
+    /// Committed internal variables α, value-initialized.
     state_type state_{};
 
+    /// Committed internal variables α.
     [[nodiscard]] constexpr const state_type& state() const noexcept {
         return state_;
     }
 
+    /// Committed internal variables α, mutable.
     [[nodiscard]] constexpr state_type& state() noexcept {
         return state_;
     }
@@ -45,125 +62,68 @@ struct StateHolder<Relation, true> {
 
 }  // namespace detail
 
-// =============================================================================
-//  MaterialInstance<Relation, StatePolicy> / ConstitutiveSite<...>
-// =============================================================================
-//
-//  Universal stateful constitutive-site template.  It wraps:
-//    1. a constitutive relation handle,
-//    2. per-site kinematic storage,
-//    3. optional access to internal variables for inelastic models.
-//
-//  The legacy class name `MaterialInstance` is kept because it is already used
-//  widely across the library.  Semantically, however, this object already
-//  lives at the constitutive-site level rather than at the immutable material
-//  definition level.
-//
-//  ─── Template parameters ────────────────────────────────────────────────
-//
-//    Relation     Constrained by ConstitutiveRelation (Level 1).
-//                 Provides KinematicT, ConjugateT, TangentT, and
-//                 MaterialPolicyT (the trait bag needed by the
-//                 Material<> type-erasure layer).
-//
-//    StatePolicy  Storage strategy for the kinematic state variable.
-//                 Defaults to ElasticState / CommittedState
-//                 (single committed/current value).
-//                 Use HistoryState for unbounded explicit history, or
-//                 CircularHistoryPolicy<N>::Policy for a fixed compile-time
-//                 sliding window backed by a circular buffer.
-//
-//  ─── Conditional API ────────────────────────────────────────────────────
-//
-//    The interface adapts at compile time according to the concept level
-//    satisfied by Relation:
-//
-//      ConstitutiveRelation (Level 1 — always):
-//        compute_response(k) → ConjugateT
-//        tangent(k)          → TangentT
-//
-//      ElasticConstitutiveRelation (Level 2a — if satisfied):
-//        C()       → TangentT        (constant tangent, no argument)
-//        tangent() → TangentT        (     ""          ""         )
-//
-//      InelasticConstitutiveRelation (Level 2b — if satisfied):
-//        update(k)        — evolve internal variables
-//        internal_state() → const InternalVariablesT&
-//
-//  ─── Relation access ────────────────────────────────────────────────────
-//
-//    Instead of leaking ad-hoc wrappers (set_elasticity, etc.), the
-//    underlying relation is accessible via constitutive_relation():
-//
-//      mat.constitutive_relation().update_elasticity(210.0, 0.25);
-//      mat.constitutive_relation().update_section_stiffness(E, G, A, I, J);
-//
-//  ─── Universality ──────────────────────────────────────────────────────
-//
-//    Works uniformly for solids and structural elements:
-//
-//      MaterialInstance<ContinuumIsotropicRelation>       3D isotropic solid
-//      MaterialInstance<ElasticRelation<UniaxialMaterial>> uniaxial bar
-//      MaterialInstance<TimoshenkoBeamSection3D>          3D beam section
-//      MaterialInstance<VonMisesRelation, HistoryState> explicit unbounded history
-//      MaterialInstance<VonMisesRelation,
-//                       CircularHistoryPolicy<4>::Policy> fixed 4-step window
-//
-// =============================================================================
-
+/// One constitutive law with the strain stored at one material point and, for a driven law, the
+/// committed internal variables α.
+///
+/// The law sits behind a std::shared_ptr. The forwarding constructor builds a private law and
+/// the constructor from a shared_ptr shares an existing one on purpose. Copying an instance
+/// deep-copies the law, so copies never share it implicitly. For a driven law (DrivenLaw) the
+/// instance keeps α and passes it to the law as an argument, and the copy of α inside the law
+/// object is not read on that path. Any other inelastic law keeps α inside the law object.
+///
+/// The members depend on the tier of the law. stress(k) and tangent(k) exist always, tangent()
+/// and C() for a LinearLaw, commit(k) and state() for an InelasticLaw, algorithmic_state() for a
+/// DrivenLaw. Here σ and ε are the generalized stress and strain of the law's space and
+/// D = ∂σ/∂ε the tangent.
+///
+/// \tparam Relation  law modeling mat::Law
+/// \tparam StatePolicy  storage of the strain, a template modeling StrainStorage for
+///                      Relation::strain_type. LastStrain (the default), HistoryState,
+///                      StrainRing<n>::store_type or TrialStrain
 template <Law Relation, template<typename> class StatePolicy = LastStrain>
     requires StrainStorage<StatePolicy, typename Relation::strain_type>
 class Instance
     : private detail::StateHolder<Relation> {
 
 public:
-    // --- Aliases derived from concepts (not from legacy inheritance) ----------
-    //
-    //  ConstitutiveSpace — the measure-space descriptor
-    //                     (SolidMaterial<6>, BeamMaterial<6,3>, …)
-    //                     Required by Material.hh type-erasure layer.
-    //
-    //  MaterialPolicy    — legacy alias retained for compatibility.
-    //
-    //  KinematicT      — kinematic measure     (Strain<6>, BeamGeneralizedStrain<6,3>, …)
-    //  ConjugateT      — conjugate response    (Stress<6>, BeamSectionForces<6>, …)
-    //  TangentT        — tangent operator       (Eigen::Matrix<double, n, n>)
-    //  StateVariableT  — what is stored per point (≡ KinematicT for now)
-    //
-
+    /// Constitutive space of the law (ContinuumSpace, BeamSpace or ShellSpace).
     using space_type = typename Relation::space_type;
+    /// The law type, Relation.
     using law_type         = Relation;
+    /// Alias of space_type. The holders of Material.hh and the stress updates read it.
     using MaterialPolicy    = space_type;
+    /// Generalized strain ε of the law.
     using strain_type        = typename Relation::strain_type;
+    /// Generalized stress σ of the law.
     using stress_type        = typename Relation::stress_type;
+    /// Tangent matrix D = ∂σ/∂ε of the law.
     using tangent_type          = typename Relation::tangent_type;
+    /// Alias of strain_type, the value type the storage keeps.
     using StateVariableT    = strain_type;
+    /// Container of the stored strain, ConstitutiveState<StatePolicy, strain_type>.
     using storage_type = ConstitutiveState<StatePolicy, strain_type>;
+    /// Base that holds α for a driven law. Empty for any other law.
     using AlgorithmicStateHolderT =
         detail::StateHolder<Relation>;
 
+    /// Spatial dimension of the strain type.
     static constexpr std::size_t dim            = strain_type::dim;
+    /// Number of strain components.
     static constexpr std::size_t num_components = strain_type::num_components;
 
 private:
-    // Per-site kinematic constitutive state.  This semantic layer sits above
-    // the low-level storage adapter and is the next staging point toward an
-    // eventual explicit separation of law/state/integration algorithm.
+    /// Stored strain. The policy decides whether it keeps the last value, a history, a ring or a
+    /// trial next to a committed value.
     storage_type storage_{};
 
-    // Relation handle.
-    //
-    // The relation may be shared when the user explicitly builds the site from
-    // an external `std::shared_ptr<Relation>`.  Ordinary copy construction of
-    // MaterialInstance deep-copies the relation to preserve constitutive-site
-    // independence.  That distinction is important: explicit sharing is
-    // allowed, implicit sharing by copy is not.
+    /// The law, owned or shared as the constructor decides. Null only in a default-constructed
+    /// instance.
     std::shared_ptr<Relation> law_;
 
 public:
-    // ─── Universal interface (ConstitutiveRelation — Level 1) ────────────
-
-    // Compute the conjugate response σ = f(ε) given a kinematic state.
+    /// Stress σ(k) of the law at strain k. A driven law reads the stored α. Nothing changes.
+    ///
+    /// \pre  the instance has a law (not checked)
     [[nodiscard]] stress_type stress(const strain_type& k) const {
         if constexpr (DrivenLaw<Relation>) {
             return law_->stress(k, this->algorithmic_state());
@@ -172,9 +132,9 @@ public:
         }
     }
 
-    // Tangent operator ∂σ/∂ε evaluated at a given kinematic state.
-    // For linear-elastic materials the argument is ignored, but the signature
-    // remains general so that nonlinear materials work transparently.
+    /// Tangent D = ∂σ/∂ε of the law at strain k. A driven law reads the stored α.
+    ///
+    /// \pre  the instance has a law (not checked)
     [[nodiscard]] tangent_type tangent(const strain_type& k) const {
         if constexpr (DrivenLaw<Relation>) {
             return law_->tangent(k, this->algorithmic_state());
@@ -183,28 +143,29 @@ public:
         }
     }
 
-    // ─── Elastic-only interface (Level 2a) ──────────────────────────────
-
-    // Constant tangent operator (no kinematic argument).
-    // Available only when Relation satisfies ElasticConstitutiveRelation.
+    /// Constant tangent D of a linear law. Same as tangent().
     [[nodiscard]] tangent_type C() const
         requires LinearLaw<Relation>
     {
         return law_->tangent();
     }
 
+    /// Constant tangent D of a linear law, with no strain argument.
     [[nodiscard]] tangent_type tangent() const
         requires LinearLaw<Relation>
     {
         return law_->tangent();
     }
 
-    // ─── Inelastic-only interface (Level 2b) ─────────────────────────────
-
-    // Evolve internal state variables given the current kinematic state.
-    // This is the "return-mapping" update step:
-    //   1. compute_response(k) delivers the trial response   (const)
-    //   2. update(k) commits the irreversible state change   (non-const)
+    /// Accepts the converged strain k, the one meaning commit has across the library.
+    ///
+    /// A driven law advances the stored α through law.commit(α, k). Any other inelastic law is
+    /// called as law.update(k). The storage then keeps k as the committed strain. Known
+    /// limitation. InelasticLaw requires commit(k), not update(k), so for a law that is not
+    /// driven this member fails to compile once called. The stress updates call law.commit(k)
+    /// instead (detail::commit_law).
+    ///
+    /// \param k  converged strain
     void commit(const strain_type& k)
         requires InelasticLaw<Relation>
     {
@@ -219,6 +180,7 @@ public:
         }
     }
 
+    /// Committed internal variables α. The stored copy for a driven law, law.state() otherwise.
     [[nodiscard]] const auto& state() const
         requires InelasticLaw<Relation>
     {
@@ -229,38 +191,49 @@ public:
         }
     }
 
+    /// Committed internal variables α of a driven law, the object the law reads in stress,
+    /// tangent and commit.
     [[nodiscard]] const auto& algorithmic_state() const noexcept
         requires DrivenLaw<Relation>
     {
         return AlgorithmicStateHolderT::state();
     }
 
+    /// Committed internal variables α of a driven law, mutable for the stress updates and for
+    /// state injection.
     [[nodiscard]] auto& algorithmic_state() noexcept
         requires DrivenLaw<Relation>
     {
         return AlgorithmicStateHolderT::state();
     }
 
-    // ─── Per-point state access ──────────────────────────────────────────
-
+    /// Strain the storage holds. With TrialStrain a pending trial wins over the committed value.
+    ///
+    /// \pre  with HistoryState or a StrainRing storage at least one strain was stored (checked
+    ///       by an assertion in debug builds only)
     [[nodiscard]] const strain_type& strain() const noexcept {
         return storage_.current();
     }
 
+    /// The strain container.
     [[nodiscard]] const storage_type& storage() const noexcept {
         return storage_;
     }
 
+    /// The strain container, mutable.
     [[nodiscard]] storage_type& storage() noexcept {
         return storage_;
     }
 
+    /// Stores strain e as the committed strain. Neither α nor the law changes. With TrialStrain
+    /// the value is committed at once.
     void set_strain(const strain_type& e) {
         storage_.push(e);
         if constexpr (requires { storage_.commit(); }) {
             storage_.commit();
         }
     }
+    /// Stores strain e by move as the committed strain, as the copying overload does.
     void set_strain(strain_type&& e) {
         storage_.push(std::move(e));
         if constexpr (requires { storage_.commit(); }) {
@@ -268,65 +241,53 @@ public:
         }
     }
 
-    // ─── Constitutive relation access ────────────────────────────────────
-    //
-    //  Provides direct access to the underlying relation for parameter
-    //  queries or updates that are specific to a particular relation type.
-    //
-    //    mat.constitutive_relation().update_elasticity(210.0, 0.25);
-    //    mat.constitutive_relation().print_constitutive_parameters();
-    //    mat.constitutive_relation().update_section_stiffness(E, G, A, Iy, Iz, J);
-    //
-    //  This replaces ad-hoc wrappers like set_elasticity(), which leaked
-    //  relation-specific details into the material interface.
-
+    /// The law object, for parameter queries and updates specific to one law type.
+    ///
+    /// \pre  the instance has a law (not checked)
     [[nodiscard]] const Relation& law() const noexcept { return *law_; }
+    /// The law object, mutable. A change reaches every instance that shares the law.
+    ///
+    /// \pre  the instance has a law (not checked)
     [[nodiscard]]       Relation& law()       noexcept { return *law_; }
 
+    /// Read-only shared handle to the law. Null in a default-constructed instance.
     [[nodiscard]] std::shared_ptr<const Relation> shared_law() const noexcept {
         return law_;
     }
 
+    /// Same as shared_law().
     [[nodiscard]] std::shared_ptr<const Relation> shared_relation_handle() const noexcept {
         return law_;
     }
 
-    // ─── Constructors ────────────────────────────────────────────────────
-
-    // Perfect-forwarding constructor: builds a private relation in-place for
-    // this constitutive site.
-    //   e.g. MaterialInstance<ContinuumIsotropicRelation>{200.0, 0.3}
-    //        MaterialInstance<TimoshenkoBeamSection3D>{E, G, A, Iy, Iz, J}
-    //
-    // The constraint `constructible_from` both SFINAE-guards against
-    // hijacking copy/move and documents the constructor contract.
+    /// Builds a private law in place from args, for example Instance<LinearElastic3D>{E, ν}.
+    ///
+    /// The constraint keeps this template out of copy and move construction.
+    ///
+    /// \tparam Args  constructor arguments of Relation
     template <typename... Args>
         requires std::constructible_from<Relation, Args...>
     explicit Instance(Args&&... args)
         : law_{std::make_shared<Relation>(std::forward<Args>(args)...)}
     {}
 
-    // Construct from an existing shared relation handle.
-    // This is the explicit opt-in path for sharing a read-mostly relation
-    // object across several constitutive sites.
-    //   auto rel = std::make_shared<ContinuumIsotropicRelation>(200.0, 0.3);
-    //   MaterialInstance<ContinuumIsotropicRelation> m1{rel};
-    //   MaterialInstance<ContinuumIsotropicRelation> m2{rel}; // shares rel
+    /// Shares relation with every instance built from the same pointer.
+    ///
+    /// Committing an instance whose law is inelastic and not driven changes α inside the shared
+    /// law for all sharers. Share only linear or driven laws.
+    ///
+    /// \param relation  law to share. Null gives an instance without a law
     explicit Instance(std::shared_ptr<Relation> relation)
         : law_{std::move(relation)}
     {}
 
-    // ─── Special members ─────────────────────────────────────────────────
-    //
-    //  Copying deep-clones the relation so that the new constitutive site owns
-    //  an independent runtime object.  This keeps copy semantics semantically
-    //  local and avoids surprising cross-site coupling through implicit
-    //  sharing.  Shared relations remain available through the explicit
-    //  `std::shared_ptr<Relation>` constructor above.
-
+    /// Instance without a law. Every member that reads the law requires one (not checked).
     Instance()                                      = default;
+    /// Destroys the storage and releases the law handle.
     ~Instance()                                     = default;
 
+    /// Copies α and the storage and deep-copies the law, so the copy owns its own law even when
+    /// other shared one.
     Instance(const Instance& other)
         : AlgorithmicStateHolderT(static_cast<const AlgorithmicStateHolderT&>(other))
         , storage_(other.storage_)
@@ -335,8 +296,11 @@ public:
             : nullptr)
     {}
 
+    /// Takes the law handle, α and the storage of the source.
     Instance(Instance&&) noexcept            = default;
 
+    /// Copies α and the storage and deep-copies the law, as the copy constructor does.
+    /// Self-assignment changes nothing.
     Instance& operator=(const Instance& other) {
         if (this != &other) {
             static_cast<AlgorithmicStateHolderT&>(*this) =
@@ -349,99 +313,100 @@ public:
         return *this;
     }
 
+    /// Takes the law handle, α and the storage of the source.
     Instance& operator=(Instance&&) noexcept = default;
 };
 
 
-// =============================================================================
-//  Convenience constrained aliases
-// =============================================================================
-
+/// Alias of Instance<R, StatePolicy>.
 template <Law R, template<typename> class StatePolicy = LastStrain>
 using ConstitutiveSite = Instance<R, StatePolicy>;
 
+/// Instance of a linear law that stores the last strain.
 template <LinearLaw R>
 using ElasticConstitutiveSite = ConstitutiveSite<R, LastStrain>;
 
+/// Instance of an inelastic law that stores the last strain.
 template <InelasticLaw R>
 using InelasticConstitutiveSite = ConstitutiveSite<R, LastStrain>;
 
+/// Instance of an inelastic law that keeps every stored strain.
 template <InelasticLaw R>
 using HistoryTrackingConstitutiveSite = ConstitutiveSite<R, HistoryState>;
 
+/// Instance of an inelastic law that keeps the last Capacity stored strains.
 template <InelasticLaw R, std::size_t Capacity>
 using CircularHistoryConstitutiveSite =
     Instance<R, StrainRing<Capacity>::template store_type>;
 
+/// Instance of an inelastic law with a trial strain kept next to the committed one.
 template <InelasticLaw R>
 using TrialConstitutiveSite = ConstitutiveSite<R, TrialStrain>;
 
-// Legacy aliases kept for backward compatibility.
-// Elastic material: single committed/current state
+/// Alias of ElasticConstitutiveSite<R>.
 template <LinearLaw R>
 using ElasticMaterial = ElasticConstitutiveSite<R>;
 
-// Inelastic material: by default only the committed/current state is stored.
+/// Alias of InelasticConstitutiveSite<R>.
 template <InelasticLaw R>
 using InelasticMaterial = InelasticConstitutiveSite<R>;
 
+/// Alias of HistoryTrackingConstitutiveSite<R>.
 template <InelasticLaw R>
 using HistoryTrackedInelasticMaterial = HistoryTrackingConstitutiveSite<R>;
 
+/// Alias of CircularHistoryConstitutiveSite<R, Capacity>.
 template <InelasticLaw R, std::size_t Capacity>
 using CircularHistoryInelasticMaterial = CircularHistoryConstitutiveSite<R, Capacity>;
 
 
-// =============================================================================
-//  Named material aliases — Solids
-// =============================================================================
-
+/// Instance of the isotropic linear elastic law for 3D solids.
 using ContinuumIsotropicElasticMaterial = ElasticMaterial<LinearElastic3D>;
+/// Instance of the orthotropic bimodular concrete proxy, a path-independent 3D law.
 using ContinuumOrthotropicBimodularConcreteProxyMaterial =
     ConstitutiveSite<OrthotropicBimodularConcreteProxy, LastStrain>;
+/// Instance of the orthotropic bilinear concrete proxy, a path-independent 3D law.
 using ContinuumOrthotropicBilinearConcreteProxyMaterial =
     ConstitutiveSite<OrthotropicBilinearConcreteProxy, LastStrain>;
+/// Instance of the 3D tensile crack-band damage concrete proxy.
 using ContinuumTensileCrackBandDamageConcreteProxyMaterial =
     InelasticMaterial<TensileCrackBandDamageConcreteProxy3D>;
+/// Instance of the 3D cyclic crack-band concrete law.
 using ContinuumCyclicCrackBandConcreteMaterial =
     InelasticMaterial<CyclicCrackBand3D>;
+/// Instance of the 3D fixed crack-band concrete law.
 using ContinuumFixedCrackBandConcreteMaterial =
     InelasticMaterial<FixedCrackBand3D>;
+/// Instance of the 3D componentwise Kent–Park concrete law.
 using ContinuumComponentwiseKentParkConcreteMaterial =
     InelasticMaterial<ComponentwiseKentParkConcrete3D>;
+/// Instance of the uniaxial isotropic linear elastic law.
 using UniaxialIsotropicElasticMaterial  = ElasticMaterial<UniaxialIsotropicRelation>;
 
 
-// =============================================================================
-//  Named material aliases — Beams
-// =============================================================================
-
+/// Instance of the elastic Timoshenko beam section in 3D (six generalized strains).
 using TimoshenkoBeamMaterial3D = ElasticMaterial<ElasticSection3D>;
+/// Instance of the elastic Timoshenko beam section in 2D (three generalized strains).
 using TimoshenkoBeamMaterial2D = ElasticMaterial<ElasticSection2D>;
 
 
-// =============================================================================
-//  Named material aliases — Shells
-// =============================================================================
-
+/// Instance of the elastic Mindlin–Reissner shell section (eight generalized strains).
 using MindlinShellMaterial = ElasticMaterial<ElasticShellSection>;
 
 
-// =============================================================================
-//  Named material aliases — Inelastic (J2 Plasticity)
-// =============================================================================
-
+/// Instance of the J2 plasticity law for 3D solids.
 using J2PlasticMaterial3D  = InelasticMaterial<J2Plasticity<Solid3D>>;
+/// Instance of the J2 plasticity law for the uniaxial space (one strain component).
 using J2PlasticMaterial1D  = InelasticMaterial<J2Plasticity<Uniaxial>>;
 
 
-// =============================================================================
-//  Named material aliases — Inelastic (finite-strain continuum damage)
-// =============================================================================
-
+/// Instance of the finite-strain damage law over a neo-Hookean energy, 3D.
 using NeoHookeanDamageMaterial3D = InelasticMaterial<NeoHookeanDamage<3>>;
+/// Instance of the finite-strain damage law over a neo-Hookean energy, 2D.
 using NeoHookeanDamageMaterial2D = InelasticMaterial<NeoHookeanDamage<2>>;
+/// Instance of the finite-strain damage law over a Saint Venant–Kirchhoff energy, 3D.
 using SVKDamageMaterial3D        = InelasticMaterial<SVKDamageRelation<3>>;
+/// Instance of the finite-strain damage law over a Saint Venant–Kirchhoff energy, 2D.
 using SVKDamageMaterial2D        = InelasticMaterial<SVKDamageRelation<2>>;
 
 }  // namespace fall_n::mat

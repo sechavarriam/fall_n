@@ -1,6 +1,13 @@
 #ifndef FALL_N_CONSTITUTIVE_PROTOCOL_HH
 #define FALL_N_CONSTITUTIVE_PROTOCOL_HH
 
+/// \file
+/// Strain-driven sampling of a material instance along a prescribed strain path. sample_curve
+/// evaluates the stress at each strain, records a CurveSample (two scalar projections and the
+/// step index) and commits the strain before moving to the next one. The path is a plain range
+/// of strains and no global solver takes part. A force-controlled path would need an inverse
+/// local solve and is outside this header.
+
 #include <concepts>
 #include <cstddef>
 #include <functional>
@@ -10,34 +17,30 @@
 #include <utility>
 #include <vector>
 
-// =============================================================================
-//  ConstitutiveProtocol utilities
-// =============================================================================
-//
-//  Lightweight material-level sampling helpers used to exercise constitutive
-//  laws and constitutive sites under prescribed loading histories.
-//
-//  The design goal is to stay solver-independent and zero-overhead on the hot
-//  path:
-//    - the protocol is just a span/range of kinematic states;
-//    - the response is sampled through the existing constitutive interface;
-//    - commit is dispatched at compile time to either update(k) or commit(k).
-//
-//  This is intentionally strain/displacement-driven.  Force-controlled local
-//  protocols would require an additional inverse solve and are left as a higher
-//  level concern.
-//
-// =============================================================================
-
 namespace fall_n::mat {
 
+/// One point of a sampled curve.
 struct CurveSample {
+    /// Projection of the strain, as the abscissa projector returns it.
     double abscissa{0.0};
+    /// Projection of the stress, as the ordinate projector returns it.
     double ordinate{0.0};
+    /// Step index as a double [-].
     double path_parameter{0.0};
+    /// Index of the strain in the path, from 0.
     std::size_t step{0};
 };
 
+/// Commits strain k on site through site.commit(k).
+///
+/// Known limitation. The second branch repeats the test of the first, so the call site.update(k)
+/// it guards is unreachable. A site with update(k) and without commit(k) reaches the
+/// static_assert, whose message names update(k) as an alternative.
+///
+/// \tparam SiteT  instance with commit(k) (checked at compile time)
+/// \tparam KinematicT  strain type of the site
+/// \param site  instance whose internal variables and stored strain advance
+/// \param k  strain to commit
 template <typename SiteT, typename KinematicT>
 inline void commit_protocol_step(SiteT& site, const KinematicT& k) {
     if constexpr (requires { site.commit(k); }) {
@@ -50,6 +53,22 @@ inline void commit_protocol_step(SiteT& site, const KinematicT& k) {
     }
 }
 
+/// Drives site along history and returns one sample per strain.
+///
+/// For each strain k in order it computes σ = site.stress(k) with the internal variables
+/// committed so far, records (abscissa_of(k), ordinate_of(σ), step) and then commits k. The
+/// stress at a step therefore sees the history of the previous steps only.
+///
+/// \tparam SiteT  instance with stress(k) and commit(k)
+/// \tparam HistoryRange  range of strains usable with std::begin and std::end
+/// \tparam AbscissaProjector  callable from a strain to a number
+/// \tparam OrdinateProjector  callable from a stress to a number
+/// \param site  instance to drive. Its state advances by one commit per strain
+/// \param history  strain path
+/// \param abscissa_of  projection of each strain onto the abscissa
+/// \param ordinate_of  projection of each stress onto the ordinate
+/// \return  the samples in path order
+/// \post  site holds the last strain of history as committed
 template <typename SiteT,
           typename HistoryRange,
           typename AbscissaProjector,

@@ -1,16 +1,12 @@
 #ifndef FALL_N_MATERIALS_DEFORMATION_LAW_HH
 #define FALL_N_MATERIALS_DEFORMATION_LAW_HH
 
-// =============================================================================
-//  DeformationLaw.hh — constitutive laws that read the continuum carrier
-// =============================================================================
-//
-//  The law-side half of continuum/ConstitutiveKinematics.hh: the concepts a law
-//  satisfies when it evaluates from ConstitutiveKinematics<dim>, and the helper
-//  that builds a law's strain object from that carrier.  It lives with the
-//  materials because both pieces need the constitutive-relation concepts.
-//
-// =============================================================================
+/// \file
+/// The law side of the continuum carrier kin::Measures. make_strain builds a law's strain object
+/// from the active Voigt strain of a Measures, and the concepts DeformationLaw and
+/// DrivenDeformationLaw describe laws that evaluate a Measures directly. They live with the
+/// materials because they refine the law concepts of ConstitutiveRelation.hh. Strain and stress
+/// measures follow [BonetWood2008].
 
 #include <concepts>
 #include <cstddef>
@@ -22,6 +18,22 @@
 
 namespace fall_n::mat {
 
+/// A law's strain object built from the active strain of kin, in engineering Voigt form [-].
+///
+/// When KinematicT has voigt_size<dim>() components the active strain is copied whole. A
+/// one-component type receives it through set_components(double), any other type through
+/// set_strain(v) or, failing that, set_components(v). A type with another number of components
+/// receives the first min(n, voigt_size<dim>()) entries through set_components and zeros in the
+/// rest. That branch keeps the erased Measures overloads of Material well-formed for beam and
+/// shell spaces and has no mechanical meaning. A beam strain BeamStrain<6, 3> has six
+/// components and takes the first branch, again without mechanical meaning. Only continuum
+/// strain types give a physical result.
+///
+/// \tparam KinematicT  strain type modeling KinematicMeasure, with KinematicT::dim == dim and a
+///                     writable component interface (checked at compile time)
+/// \tparam dim  spatial dimension, modeling fall_n::math::Embeddable
+/// \param kin  kinematic carrier of a continuum point
+/// \return  the strain object
 template <typename KinematicT, std::size_t dim>
     requires (KinematicMeasure<KinematicT> &&
               fall_n::math::Embeddable<dim> &&
@@ -57,9 +69,6 @@ template <typename KinematicT, std::size_t dim>
                                 const Eigen::Vector<double, static_cast<int>(KinematicT::num_components)>& v) {
         s.set_components(v);
     }) {
-        // Keep the erased continuum hook well-formed even for structural
-        // constitutive spaces that should never consume a continuum carrier.
-        // The physically meaningful path is the exact-size branch above.
         Eigen::Vector<double, static_cast<int>(KinematicT::num_components)> padded =
             Eigen::Vector<double, static_cast<int>(KinematicT::num_components)>::Zero();
         constexpr auto M = (KinematicT::num_components < fall_n::math::voigt_size<dim>())
@@ -79,6 +88,12 @@ template <typename KinematicT, std::size_t dim>
     return state;
 }
 
+/// A law that also evaluates the carrier of a continuum point.
+///
+/// stress(kin) and tangent(kin) exist on a const law. The law reads the strain kin names and
+/// returns the stress measure kin.stress_measure asks for.
+///
+/// \tparam Relation  law type
 template <typename Relation>
 concept DeformationLaw =
     Law<Relation> &&
@@ -88,6 +103,12 @@ concept DeformationLaw =
         { r.tangent(kin) } -> std::same_as<typename Relation::tangent_type>;
     };
 
+/// A driven law that also evaluates and commits the carrier of a continuum point.
+///
+/// stress(kin, α) and tangent(kin, α) read the committed internal variables α on a const law,
+/// and commit(α, kin) advances α in place for the converged carrier kin.
+///
+/// \tparam Relation  law type
 template <typename Relation>
 concept DrivenDeformationLaw =
     DeformationLaw<Relation> &&
