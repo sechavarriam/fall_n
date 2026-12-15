@@ -4389,7 +4389,7 @@ dec:B6a:local_newton_step_tolerance,B6a,constant,local_newton_step_tolerance,fal
 cov:B6aw:103,B6aw,constant,local_newton_step_tolerance,fall_n::mat::local_newton_step_tolerance,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 dec:B6a:local_newton_stalled_at_precision,B6a,function,local_newton_stalled_at_precision,fall_n::mat::is_stalled,fall_n::mat,code,author decision 2026-12-14: predicate (N9),yes
 cov:B6aw:104,B6aw,function,local_newton_stalled_at_precision,fall_n::mat::local_newton_stalled_at_precision,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-dec:B6a:throw_local_newton_failure,B6a,function,throw_local_newton_failure,fall_n::mat::detail::throw_failure,fall_n::mat,code,author decision 2026-12-14: only called by mat::throw_failure,yes
+dec:B6a:throw_local_newton_failure,B6a,function,throw_local_newton_failure,fall_n::mat::detail::throw_failure,fall_n::mat::detail,code,author decision 2026-12-14: only called by mat::throw_failure,yes
 cov:B6aw:105,B6aw,function,throw_local_newton_failure,fall_n::mat::throw_local_newton_failure,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 cov:B6aw:106,B6aw,function,residual_norm,fall_n::mat::detail::residual_norm,local_nonlinear_problem,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B6aw:107,B6aw,function,norm,fall_n::mat::detail::norm,local_nonlinear_problem,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes

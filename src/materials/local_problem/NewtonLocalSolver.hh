@@ -101,7 +101,7 @@ template <typename ResultT>
     if constexpr (requires { result.residual_norm; }) {
         residual_norm = static_cast<double>(result.residual_norm);
     }
-    throw_local_newton_failure(where, iterations, residual_norm);
+    detail::throw_local_newton_failure(where, iterations, residual_norm);
 }
 
 template <

@@ -45,6 +45,8 @@ inline constexpr double local_newton_step_tolerance = 1.0e-8;
         && newton_correction_norm <= local_newton_step_tolerance * unknown_norm;
 }
 
+namespace detail {
+
 /// Reports a local Newton iteration that stopped without an acceptable
 /// solution.
 [[noreturn]] inline void throw_local_newton_failure(
@@ -56,6 +58,8 @@ inline constexpr double local_newton_step_tolerance = 1.0e-8;
         "{}: local Newton stopped after {} iterations with residual {:.3e}",
         where, iterations, residual_norm));
 }
+
+}  // namespace detail
 
 }  // namespace fall_n::mat
 
