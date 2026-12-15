@@ -91,7 +91,7 @@ constexpr double hand_rtol = 0.01;
 // to the rounding of an error that is still 1e-3 of EI on the finest preset.
 constexpr double order_tol = 1.0e-6;
 
-using SectionStrain = fall_n::mat::BeamGeneralizedStrain<6, 3>;
+using SectionStrain = fall_n::mat::BeamStrain<6, 3>;
 
 // Checks |observed - reference| <= tol and writes the verification record.
 void verify(const std::string& quantity, double observed, double reference, double tol,
@@ -193,23 +193,23 @@ CrackedSection cracked_first_yield()
 // section assumes. The library has no such law, and Kent-Park is curved from the origin.
 class NoTensionConcrete {
 public:
-    using MaterialPolicyT = fall_n::mat::UniaxialMaterial;
-    using KinematicT = fall_n::mat::Strain<1>;
-    using ConjugateT = fall_n::mat::Stress<1>;
-    using TangentT = Eigen::Matrix<double, 1, 1>;
+    using space_type = fall_n::mat::Uniaxial;
+    using strain_type = fall_n::mat::Strain<1>;
+    using stress_type = fall_n::mat::Stress<1>;
+    using tangent_type = Eigen::Matrix<double, 1, 1>;
 
     explicit NoTensionConcrete(double modulus) : modulus_{modulus} {}
 
-    [[nodiscard]] ConjugateT compute_response(const KinematicT& strain) const
+    [[nodiscard]] stress_type stress(const strain_type& strain) const
     {
-        ConjugateT stress;
+        stress_type stress;
         stress.set_components(modulus_ * std::min(strain.components(), 0.0));
         return stress;
     }
 
-    [[nodiscard]] TangentT tangent(const KinematicT& strain) const
+    [[nodiscard]] tangent_type tangent(const strain_type& strain) const
     {
-        TangentT C;
+        tangent_type C;
         C(0, 0) = strain.components() < 0.0 ? modulus_ : 0.0;
         return C;
     }
@@ -222,11 +222,11 @@ private:
 fall_n::mat::FiberSection3D cracked_section(const fall_n::RCColumnSpec& spec)
 {
     const auto concrete = [] {
-        return fall_n::Material<fall_n::mat::UniaxialMaterial>{fall_n::mat::MaterialInstance<NoTensionConcrete>{concrete_modulus},
+        return fall_n::Material<fall_n::mat::Uniaxial>{fall_n::mat::Instance<NoTensionConcrete>{concrete_modulus},
                                           fall_n::mat::ElasticUpdate{}};
     };
     const auto steel = [] { return fall_n::make_elastic_uniaxial_material(steel_modulus); };
-    return fall_n::mat::FiberSection3D{fall_n::mat::isotropic_shear_modulus(concrete_modulus, spec.nu),
+    return fall_n::mat::FiberSection3D{fall_n::mat::shear_modulus(concrete_modulus, spec.nu),
                           spec.kappa_y, spec.kappa_z,
                           fall_n::rectangular_torsion_constant(width, depth),
                           fall_n::build_rc_column_fibers(spec, concrete, concrete, steel)};
@@ -247,7 +247,7 @@ YieldState solve_first_yield(const fall_n::mat::FiberSection3D& section)
     double curvature = yield_strain / (0.5 * depth);
     for (int it = 0; it < 50; ++it) {
         const auto e = section_strain(yield_strain - z_bar * curvature, curvature, 0.0);
-        const auto response = section.compute_response(e);
+        const auto response = section.stress(e);
         const Eigen::Vector<double, 6> forces = response.components();
         if (std::abs(forces[0]) <= 1.0e-12 * force_scale) {
             return {yield_strain - z_bar * curvature, curvature, forces[1]};
@@ -344,9 +344,9 @@ TEST_CASE("RC column section: moment at first yield of the extreme bars")
     SUBCASE("uncracked section, every fiber linear elastic") {
         const auto section = fall_n::make_rc_column_section_elasticized(spec);
         const auto about_y =
-            section.compute_response(section_strain(0.0, yield_strain / z_bar, 0.0));
+            section.stress(section_strain(0.0, yield_strain / z_bar, 0.0));
         const auto about_z =
-            section.compute_response(section_strain(0.0, 0.0, yield_strain / y_bar));
+            section.stress(section_strain(0.0, 0.0, yield_strain / y_bar));
         verify("uncracked first-yield moment M_y [MN m]", about_y.components()[1],
                uncracked_moment_y, hand_rtol * uncracked_moment_y,
                "transformed section, fy I_tr / (n z_s)");

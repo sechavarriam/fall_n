@@ -25,21 +25,21 @@ namespace fall_n::mat {
 namespace detail {
 
 template <typename Relation, bool HasExternalAlgorithmicState =
-    ExternallyStateDrivenConstitutiveRelation<Relation>>
-struct AlgorithmicStateHolder {
+    DrivenLaw<Relation>>
+struct StateHolder {
 };
 
 template <typename Relation>
-struct AlgorithmicStateHolder<Relation, true> {
-    using AlgorithmicStateT = typename Relation::InternalVariablesT;
-    AlgorithmicStateT algorithmic_state_{};
+struct StateHolder<Relation, true> {
+    using state_type = typename Relation::state_type;
+    state_type state_{};
 
-    [[nodiscard]] constexpr const AlgorithmicStateT& algorithmic_state() const noexcept {
-        return algorithmic_state_;
+    [[nodiscard]] constexpr const state_type& state() const noexcept {
+        return state_;
     }
 
-    [[nodiscard]] constexpr AlgorithmicStateT& algorithmic_state() noexcept {
-        return algorithmic_state_;
+    [[nodiscard]] constexpr state_type& state() noexcept {
+        return state_;
     }
 };
 
@@ -111,10 +111,10 @@ struct AlgorithmicStateHolder<Relation, true> {
 //
 // =============================================================================
 
-template <ConstitutiveRelation Relation, template<typename> class StatePolicy = ElasticState>
-    requires StateStoragePolicyFor<StatePolicy, typename Relation::KinematicT>
-class MaterialInstance
-    : private detail::AlgorithmicStateHolder<Relation> {
+template <Law Relation, template<typename> class StatePolicy = LastStrain>
+    requires StrainStorage<StatePolicy, typename Relation::strain_type>
+class Instance
+    : private detail::StateHolder<Relation> {
 
 public:
     // --- Aliases derived from concepts (not from legacy inheritance) ----------
@@ -131,25 +131,25 @@ public:
     //  StateVariableT  — what is stored per point (≡ KinematicT for now)
     //
 
-    using ConstitutiveSpace = typename Relation::MaterialPolicyT;
-    using RelationT         = Relation;
-    using MaterialPolicy    = ConstitutiveSpace;
-    using KinematicT        = typename Relation::KinematicT;
-    using ConjugateT        = typename Relation::ConjugateT;
-    using TangentT          = typename Relation::TangentT;
-    using StateVariableT    = KinematicT;
-    using ConstitutiveStateT = ConstitutiveState<StatePolicy, KinematicT>;
+    using space_type = typename Relation::space_type;
+    using law_type         = Relation;
+    using MaterialPolicy    = space_type;
+    using strain_type        = typename Relation::strain_type;
+    using stress_type        = typename Relation::stress_type;
+    using tangent_type          = typename Relation::tangent_type;
+    using StateVariableT    = strain_type;
+    using storage_type = ConstitutiveState<StatePolicy, strain_type>;
     using AlgorithmicStateHolderT =
-        detail::AlgorithmicStateHolder<Relation>;
+        detail::StateHolder<Relation>;
 
-    static constexpr std::size_t dim            = KinematicT::dim;
-    static constexpr std::size_t num_components = KinematicT::num_components;
+    static constexpr std::size_t dim            = strain_type::dim;
+    static constexpr std::size_t num_components = strain_type::num_components;
 
 private:
     // Per-site kinematic constitutive state.  This semantic layer sits above
     // the low-level storage adapter and is the next staging point toward an
     // eventual explicit separation of law/state/integration algorithm.
-    ConstitutiveStateT constitutive_state_{};
+    storage_type storage_{};
 
     // Relation handle.
     //
@@ -158,28 +158,28 @@ private:
     // MaterialInstance deep-copies the relation to preserve constitutive-site
     // independence.  That distinction is important: explicit sharing is
     // allowed, implicit sharing by copy is not.
-    std::shared_ptr<Relation> relation_;
+    std::shared_ptr<Relation> law_;
 
 public:
     // ─── Universal interface (ConstitutiveRelation — Level 1) ────────────
 
     // Compute the conjugate response σ = f(ε) given a kinematic state.
-    [[nodiscard]] ConjugateT compute_response(const KinematicT& k) const {
-        if constexpr (ExternallyStateDrivenConstitutiveRelation<Relation>) {
-            return relation_->compute_response(k, this->algorithmic_state());
+    [[nodiscard]] stress_type stress(const strain_type& k) const {
+        if constexpr (DrivenLaw<Relation>) {
+            return law_->stress(k, this->algorithmic_state());
         } else {
-            return relation_->compute_response(k);
+            return law_->stress(k);
         }
     }
 
     // Tangent operator ∂σ/∂ε evaluated at a given kinematic state.
     // For linear-elastic materials the argument is ignored, but the signature
     // remains general so that nonlinear materials work transparently.
-    [[nodiscard]] TangentT tangent(const KinematicT& k) const {
-        if constexpr (ExternallyStateDrivenConstitutiveRelation<Relation>) {
-            return relation_->tangent(k, this->algorithmic_state());
+    [[nodiscard]] tangent_type tangent(const strain_type& k) const {
+        if constexpr (DrivenLaw<Relation>) {
+            return law_->tangent(k, this->algorithmic_state());
         } else {
-            return relation_->tangent(k);
+            return law_->tangent(k);
         }
     }
 
@@ -187,16 +187,16 @@ public:
 
     // Constant tangent operator (no kinematic argument).
     // Available only when Relation satisfies ElasticConstitutiveRelation.
-    [[nodiscard]] TangentT C() const
-        requires ElasticConstitutiveRelation<Relation>
+    [[nodiscard]] tangent_type C() const
+        requires LinearLaw<Relation>
     {
-        return relation_->tangent();
+        return law_->tangent();
     }
 
-    [[nodiscard]] TangentT tangent() const
-        requires ElasticConstitutiveRelation<Relation>
+    [[nodiscard]] tangent_type tangent() const
+        requires LinearLaw<Relation>
     {
-        return relation_->tangent();
+        return law_->tangent();
     }
 
     // ─── Inelastic-only interface (Level 2b) ─────────────────────────────
@@ -205,66 +205,66 @@ public:
     // This is the "return-mapping" update step:
     //   1. compute_response(k) delivers the trial response   (const)
     //   2. update(k) commits the irreversible state change   (non-const)
-    void update(const KinematicT& k)
-        requires InelasticConstitutiveRelation<Relation>
+    void commit(const strain_type& k)
+        requires InelasticLaw<Relation>
     {
-        if constexpr (ExternallyStateDrivenConstitutiveRelation<Relation>) {
-            relation_->commit(this->algorithmic_state(), k);
+        if constexpr (DrivenLaw<Relation>) {
+            law_->commit(this->algorithmic_state(), k);
         } else {
-            relation_->update(k);
+            law_->commit(k);
         }
-        constitutive_state_.update(k);
-        if constexpr (requires { constitutive_state_.commit_trial(); }) {
-            constitutive_state_.commit_trial();
+        storage_.push(k);
+        if constexpr (requires { storage_.commit(); }) {
+            storage_.commit();
         }
     }
 
-    [[nodiscard]] const auto& internal_state() const
-        requires InelasticConstitutiveRelation<Relation>
+    [[nodiscard]] const auto& state() const
+        requires InelasticLaw<Relation>
     {
-        if constexpr (ExternallyStateDrivenConstitutiveRelation<Relation>) {
+        if constexpr (DrivenLaw<Relation>) {
             return this->algorithmic_state();
         } else {
-            return relation_->internal_state();
+            return law_->state();
         }
     }
 
     [[nodiscard]] const auto& algorithmic_state() const noexcept
-        requires ExternallyStateDrivenConstitutiveRelation<Relation>
+        requires DrivenLaw<Relation>
     {
-        return AlgorithmicStateHolderT::algorithmic_state();
+        return AlgorithmicStateHolderT::state();
     }
 
     [[nodiscard]] auto& algorithmic_state() noexcept
-        requires ExternallyStateDrivenConstitutiveRelation<Relation>
+        requires DrivenLaw<Relation>
     {
-        return AlgorithmicStateHolderT::algorithmic_state();
+        return AlgorithmicStateHolderT::state();
     }
 
     // ─── Per-point state access ──────────────────────────────────────────
 
-    [[nodiscard]] const KinematicT& current_state() const noexcept {
-        return constitutive_state_.current_value();
+    [[nodiscard]] const strain_type& strain() const noexcept {
+        return storage_.current();
     }
 
-    [[nodiscard]] const ConstitutiveStateT& constitutive_state() const noexcept {
-        return constitutive_state_;
+    [[nodiscard]] const storage_type& storage() const noexcept {
+        return storage_;
     }
 
-    [[nodiscard]] ConstitutiveStateT& constitutive_state() noexcept {
-        return constitutive_state_;
+    [[nodiscard]] storage_type& storage() noexcept {
+        return storage_;
     }
 
-    void update_state(const KinematicT& e) {
-        constitutive_state_.update(e);
-        if constexpr (requires { constitutive_state_.commit_trial(); }) {
-            constitutive_state_.commit_trial();
+    void set_strain(const strain_type& e) {
+        storage_.push(e);
+        if constexpr (requires { storage_.commit(); }) {
+            storage_.commit();
         }
     }
-    void update_state(KinematicT&& e) {
-        constitutive_state_.update(std::move(e));
-        if constexpr (requires { constitutive_state_.commit_trial(); }) {
-            constitutive_state_.commit_trial();
+    void set_strain(strain_type&& e) {
+        storage_.push(std::move(e));
+        if constexpr (requires { storage_.commit(); }) {
+            storage_.commit();
         }
     }
 
@@ -280,15 +280,15 @@ public:
     //  This replaces ad-hoc wrappers like set_elasticity(), which leaked
     //  relation-specific details into the material interface.
 
-    [[nodiscard]] const Relation& constitutive_relation() const noexcept { return *relation_; }
-    [[nodiscard]]       Relation& constitutive_relation()       noexcept { return *relation_; }
+    [[nodiscard]] const Relation& law() const noexcept { return *law_; }
+    [[nodiscard]]       Relation& law()       noexcept { return *law_; }
 
-    [[nodiscard]] std::shared_ptr<const Relation> shared_relation() const noexcept {
-        return relation_;
+    [[nodiscard]] std::shared_ptr<const Relation> shared_law() const noexcept {
+        return law_;
     }
 
     [[nodiscard]] std::shared_ptr<const Relation> shared_relation_handle() const noexcept {
-        return relation_;
+        return law_;
     }
 
     // ─── Constructors ────────────────────────────────────────────────────
@@ -302,8 +302,8 @@ public:
     // hijacking copy/move and documents the constructor contract.
     template <typename... Args>
         requires std::constructible_from<Relation, Args...>
-    explicit MaterialInstance(Args&&... args)
-        : relation_{std::make_shared<Relation>(std::forward<Args>(args)...)}
+    explicit Instance(Args&&... args)
+        : law_{std::make_shared<Relation>(std::forward<Args>(args)...)}
     {}
 
     // Construct from an existing shared relation handle.
@@ -312,8 +312,8 @@ public:
     //   auto rel = std::make_shared<ContinuumIsotropicRelation>(200.0, 0.3);
     //   MaterialInstance<ContinuumIsotropicRelation> m1{rel};
     //   MaterialInstance<ContinuumIsotropicRelation> m2{rel}; // shares rel
-    explicit MaterialInstance(std::shared_ptr<Relation> relation)
-        : relation_{std::move(relation)}
+    explicit Instance(std::shared_ptr<Relation> relation)
+        : law_{std::move(relation)}
     {}
 
     // ─── Special members ─────────────────────────────────────────────────
@@ -324,32 +324,32 @@ public:
     //  sharing.  Shared relations remain available through the explicit
     //  `std::shared_ptr<Relation>` constructor above.
 
-    MaterialInstance()                                      = default;
-    ~MaterialInstance()                                     = default;
+    Instance()                                      = default;
+    ~Instance()                                     = default;
 
-    MaterialInstance(const MaterialInstance& other)
+    Instance(const Instance& other)
         : AlgorithmicStateHolderT(static_cast<const AlgorithmicStateHolderT&>(other))
-        , constitutive_state_(other.constitutive_state_)
-        , relation_(other.relation_
-            ? std::make_shared<Relation>(*other.relation_)
+        , storage_(other.storage_)
+        , law_(other.law_
+            ? std::make_shared<Relation>(*other.law_)
             : nullptr)
     {}
 
-    MaterialInstance(MaterialInstance&&) noexcept            = default;
+    Instance(Instance&&) noexcept            = default;
 
-    MaterialInstance& operator=(const MaterialInstance& other) {
+    Instance& operator=(const Instance& other) {
         if (this != &other) {
             static_cast<AlgorithmicStateHolderT&>(*this) =
                 static_cast<const AlgorithmicStateHolderT&>(other);
-            constitutive_state_ = other.constitutive_state_;
-            relation_ = other.relation_
-                ? std::make_shared<Relation>(*other.relation_)
+            storage_ = other.storage_;
+            law_ = other.law_
+                ? std::make_shared<Relation>(*other.law_)
                 : nullptr;
         }
         return *this;
     }
 
-    MaterialInstance& operator=(MaterialInstance&&) noexcept = default;
+    Instance& operator=(Instance&&) noexcept = default;
 };
 
 
@@ -357,38 +357,38 @@ public:
 //  Convenience constrained aliases
 // =============================================================================
 
-template <ConstitutiveRelation R, template<typename> class StatePolicy = ElasticState>
-using ConstitutiveSite = MaterialInstance<R, StatePolicy>;
+template <Law R, template<typename> class StatePolicy = LastStrain>
+using ConstitutiveSite = Instance<R, StatePolicy>;
 
-template <ElasticConstitutiveRelation R>
-using ElasticConstitutiveSite = ConstitutiveSite<R, CommittedState>;
+template <LinearLaw R>
+using ElasticConstitutiveSite = ConstitutiveSite<R, LastStrain>;
 
-template <InelasticConstitutiveRelation R>
-using InelasticConstitutiveSite = ConstitutiveSite<R, CommittedState>;
+template <InelasticLaw R>
+using InelasticConstitutiveSite = ConstitutiveSite<R, LastStrain>;
 
-template <InelasticConstitutiveRelation R>
+template <InelasticLaw R>
 using HistoryTrackingConstitutiveSite = ConstitutiveSite<R, HistoryState>;
 
-template <InelasticConstitutiveRelation R, std::size_t Capacity>
+template <InelasticLaw R, std::size_t Capacity>
 using CircularHistoryConstitutiveSite =
-    MaterialInstance<R, CircularHistoryPolicy<Capacity>::template Policy>;
+    Instance<R, StrainRing<Capacity>::template store_type>;
 
-template <InelasticConstitutiveRelation R>
-using TrialConstitutiveSite = ConstitutiveSite<R, TrialCommittedState>;
+template <InelasticLaw R>
+using TrialConstitutiveSite = ConstitutiveSite<R, TrialStrain>;
 
 // Legacy aliases kept for backward compatibility.
 // Elastic material: single committed/current state
-template <ElasticConstitutiveRelation R>
+template <LinearLaw R>
 using ElasticMaterial = ElasticConstitutiveSite<R>;
 
 // Inelastic material: by default only the committed/current state is stored.
-template <InelasticConstitutiveRelation R>
+template <InelasticLaw R>
 using InelasticMaterial = InelasticConstitutiveSite<R>;
 
-template <InelasticConstitutiveRelation R>
+template <InelasticLaw R>
 using HistoryTrackedInelasticMaterial = HistoryTrackingConstitutiveSite<R>;
 
-template <InelasticConstitutiveRelation R, std::size_t Capacity>
+template <InelasticLaw R, std::size_t Capacity>
 using CircularHistoryInelasticMaterial = CircularHistoryConstitutiveSite<R, Capacity>;
 
 
@@ -396,17 +396,17 @@ using CircularHistoryInelasticMaterial = CircularHistoryConstitutiveSite<R, Capa
 //  Named material aliases — Solids
 // =============================================================================
 
-using ContinuumIsotropicElasticMaterial = ElasticMaterial<ContinuumIsotropicRelation>;
+using ContinuumIsotropicElasticMaterial = ElasticMaterial<LinearElastic3D>;
 using ContinuumOrthotropicBimodularConcreteProxyMaterial =
-    ConstitutiveSite<OrthotropicBimodularConcreteProxy, CommittedState>;
+    ConstitutiveSite<OrthotropicBimodularConcreteProxy, LastStrain>;
 using ContinuumOrthotropicBilinearConcreteProxyMaterial =
-    ConstitutiveSite<OrthotropicBilinearConcreteProxy, CommittedState>;
+    ConstitutiveSite<OrthotropicBilinearConcreteProxy, LastStrain>;
 using ContinuumTensileCrackBandDamageConcreteProxyMaterial =
     InelasticMaterial<TensileCrackBandDamageConcreteProxy3D>;
 using ContinuumCyclicCrackBandConcreteMaterial =
-    InelasticMaterial<CyclicCrackBandConcrete3D>;
+    InelasticMaterial<CyclicCrackBand3D>;
 using ContinuumFixedCrackBandConcreteMaterial =
-    InelasticMaterial<FixedCrackBandConcrete3D>;
+    InelasticMaterial<FixedCrackBand3D>;
 using ContinuumComponentwiseKentParkConcreteMaterial =
     InelasticMaterial<ComponentwiseKentParkConcrete3D>;
 using UniaxialIsotropicElasticMaterial  = ElasticMaterial<UniaxialIsotropicRelation>;
@@ -416,31 +416,31 @@ using UniaxialIsotropicElasticMaterial  = ElasticMaterial<UniaxialIsotropicRelat
 //  Named material aliases — Beams
 // =============================================================================
 
-using TimoshenkoBeamMaterial3D = ElasticMaterial<TimoshenkoBeamSection3D>;
-using TimoshenkoBeamMaterial2D = ElasticMaterial<TimoshenkoBeamSection2D>;
+using TimoshenkoBeamMaterial3D = ElasticMaterial<ElasticSection3D>;
+using TimoshenkoBeamMaterial2D = ElasticMaterial<ElasticSection2D>;
 
 
 // =============================================================================
 //  Named material aliases — Shells
 // =============================================================================
 
-using MindlinShellMaterial = ElasticMaterial<MindlinShellSection>;
+using MindlinShellMaterial = ElasticMaterial<ElasticShellSection>;
 
 
 // =============================================================================
 //  Named material aliases — Inelastic (J2 Plasticity)
 // =============================================================================
 
-using J2PlasticMaterial3D  = InelasticMaterial<J2PlasticityRelation<ThreeDimensionalMaterial>>;
-using J2PlasticMaterial1D  = InelasticMaterial<J2PlasticityRelation<UniaxialMaterial>>;
+using J2PlasticMaterial3D  = InelasticMaterial<J2PlasticityRelation<Solid3D>>;
+using J2PlasticMaterial1D  = InelasticMaterial<J2PlasticityRelation<Uniaxial>>;
 
 
 // =============================================================================
 //  Named material aliases — Inelastic (finite-strain continuum damage)
 // =============================================================================
 
-using NeoHookeanDamageMaterial3D = InelasticMaterial<NeoHookeanDamageRelation<3>>;
-using NeoHookeanDamageMaterial2D = InelasticMaterial<NeoHookeanDamageRelation<2>>;
+using NeoHookeanDamageMaterial3D = InelasticMaterial<NeoHookeanDamage<3>>;
+using NeoHookeanDamageMaterial2D = InelasticMaterial<NeoHookeanDamage<2>>;
 using SVKDamageMaterial3D        = InelasticMaterial<SVKDamageRelation<3>>;
 using SVKDamageMaterial2D        = InelasticMaterial<SVKDamageRelation<2>>;
 

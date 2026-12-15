@@ -96,7 +96,7 @@ static const std::vector<std::size_t> X1_NODES = {1, 3, 5, 7};
 //  Tracks zero-crossings via monitor to measure oscillation period.
 
 TEST_CASE("free vibration oscillates and its period is measured from zero crossings") {
-    using Policy = fall_n::mat::ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
@@ -166,7 +166,7 @@ TEST_CASE("free vibration oscillates and its period is measured from zero crossi
 // =============================================================================
 
 TEST_CASE("undamped free vibration conserves the amplitude") {
-    using Policy = fall_n::mat::ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
@@ -216,7 +216,7 @@ TEST_CASE("undamped free vibration conserves the amplitude") {
 // =============================================================================
 
 TEST_CASE("Rayleigh damping makes the amplitude decay") {
-    using Policy = fall_n::mat::ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
@@ -308,7 +308,7 @@ TEST_CASE("damping factories return a damping model except none") {
 // =============================================================================
 
 TEST_CASE("ground motion pulse gives a seismic response") {
-    using Policy = fall_n::mat::ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
@@ -371,7 +371,7 @@ TEST_CASE("ground motion pulse gives a seismic response") {
 // =============================================================================
 
 TEST_CASE("simultaneous x and z ground motion excites both directions") {
-    using Policy = fall_n::mat::ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
@@ -431,7 +431,7 @@ TEST_CASE("simultaneous x and z ground motion excites both directions") {
 // =============================================================================
 
 TEST_CASE("harmonic nodal forces drive a forced vibration") {
-    using Policy = fall_n::mat::ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
@@ -492,7 +492,7 @@ TEST_CASE("harmonic nodal forces drive a forced vibration") {
 // =============================================================================
 
 TEST_CASE("J2 plasticity under dynamic loading stays bounded") {
-    using Policy = fall_n::mat::ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
@@ -543,7 +543,7 @@ TEST_CASE("J2 plasticity under dynamic loading stays bounded") {
 // =============================================================================
 
 TEST_CASE("generalized-alpha runs with spectral radius 1 and 0") {
-    using Policy = fall_n::mat::ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::Solid3D;
 
     auto run_with_radius = [](double rho_inf) {
         fall_n::Domain<DIM> D;

@@ -134,12 +134,12 @@ using ReducedRCManagedXfemLocalVTKSnapshot = LocalModelVTKSnapshot;
 class ReducedRCManagedXfemLocalModelAdapter {
 public:
     using XFEMElement =
-        fall_n::xfem::ShiftedHeavisideSolidElement<mat::ThreeDimensionalMaterial>;
+        fall_n::xfem::ShiftedHeavisideSolidElement<mat::Solid3D>;
     using XFEMPolicy = SingleElementPolicy<XFEMElement>;
     using XFEMModel =
-        Model<mat::ThreeDimensionalMaterial, kin::SmallStrain, 3, XFEMPolicy>;
+        Model<mat::Solid3D, kin::SmallStrain, 3, XFEMPolicy>;
     using XFEMAnalysis =
-        fall_n::NonlinearAnalysis<mat::ThreeDimensionalMaterial,
+        fall_n::NonlinearAnalysis<mat::Solid3D,
                           kin::SmallStrain,
                           3,
                           XFEMPolicy>;
@@ -404,7 +404,7 @@ public:
             mat::ContinuumIsotropicElasticMaterial mat_site{
                 options_.concrete_elastic_modulus_mpa,
                 options_.concrete_poisson_ratio};
-            Material<mat::ThreeDimensionalMaterial> material{
+            Material<mat::Solid3D> material{
                 mat_site,
                 mat::ElasticUpdate{}};
 
@@ -743,11 +743,11 @@ public:
         return grid_ ? &(*grid_) : nullptr;
     }
 
-    [[nodiscard]] fe2::LocalCrackState local_crack_state()
+    [[nodiscard]] fe2::CrackSnapshot local_crack_state()
     {
-        fe2::LocalCrackState state{};
+        fe2::CrackSnapshot state{};
         state.cracks = collect_crack_records_();
-        state.summary = summarize_crack_records_(state.cracks);
+        state.report = summarize_crack_records_(state.cracks);
         return state;
     }
 
@@ -1138,18 +1138,18 @@ private:
         return records;
     }
 
-    [[nodiscard]] static mat::CrackSummary summarize_crack_records_(
+    [[nodiscard]] static mat::CrackReport summarize_crack_records_(
         const std::vector<mat::CrackRecord>& records) noexcept
     {
-        mat::CrackSummary summary{};
-        summary.total_cracks = 0;
-        summary.num_cracked_gps = 0;
+        mat::CrackReport summary{};
+        summary.num_cracks = 0;
+        summary.num_cracked_points = 0;
         for (const auto& record : records) {
             if (record.num_cracks <= 0) {
                 continue;
             }
-            ++summary.num_cracked_gps;
-            summary.total_cracks += record.num_cracks;
+            ++summary.num_cracked_points;
+            summary.num_cracks += record.num_cracks;
             if (record.damage_scalar_available) {
                 summary.damage_scalar_available = true;
                 if (!std::isfinite(summary.max_damage_scalar)) {
@@ -1164,9 +1164,9 @@ private:
                 record.fracture_history_available;
             summary.most_compressive_sigma_o_max = std::min(
                 summary.most_compressive_sigma_o_max,
-                record.sigma_o_max);
+                record.peak_normal);
             summary.max_tau_o_max =
-                std::max(summary.max_tau_o_max, record.tau_o_max);
+                std::max(summary.max_tau_o_max, record.peak_shear);
             summary.max_opening = std::max(
                 summary.max_opening,
                 std::abs(record.opening_1));
@@ -1758,13 +1758,13 @@ private:
                 static_cast<double>(parent_element_id));
             damage_arr->InsertNextValue(record.damage);
             const Eigen::Vector3d cohesive_traction =
-                record.sigma_o_max * normal;
+                record.peak_normal * normal;
             cohesive_traction_arr->InsertNextTuple3(
                 cohesive_traction.x(),
                 cohesive_traction.y(),
                 cohesive_traction.z());
-            traction_arr->InsertNextTuple2(record.sigma_o_max,
-                                           record.tau_o_max);
+            traction_arr->InsertNextTuple2(record.peak_normal,
+                                           record.peak_shear);
         };
 
         for (const auto& record : cracks) {
@@ -1774,11 +1774,11 @@ private:
                           record.opening_1,
                           record.opening_max_1,
                           record.closed_1,
-                          record.plane_id > 0 ? record.plane_id : 1,
-                          record.sequence_id > 0 ? record.sequence_id : 1,
+                          record.plane > 0 ? record.plane : 1,
+                          record.sequence > 0 ? record.sequence : 1,
                           record.activation_step,
                           record.activation_time,
-                          record.source_id);
+                          record.source);
             }
             if (record.num_cracks >= 2) {
                 add_crack(record,
@@ -1787,10 +1787,10 @@ private:
                           record.opening_max_2,
                           record.closed_2,
                           2,
-                          record.sequence_id > 0 ? record.sequence_id : 2,
+                          record.sequence > 0 ? record.sequence : 2,
                           record.activation_step,
                           record.activation_time,
-                          record.source_id);
+                          record.source);
             }
             if (record.num_cracks >= 3) {
                 add_crack(record,
@@ -1799,10 +1799,10 @@ private:
                           record.opening_max_3,
                           record.closed_3,
                           3,
-                          record.sequence_id > 0 ? record.sequence_id : 3,
+                          record.sequence > 0 ? record.sequence : 3,
                           record.activation_step,
                           record.activation_time,
-                          record.source_id);
+                          record.source);
             }
         }
 

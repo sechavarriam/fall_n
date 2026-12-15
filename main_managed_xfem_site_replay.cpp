@@ -559,7 +559,7 @@ void write_summary(const std::filesystem::path& path,
                    const std::string& status,
                    double last_time,
                    const fall_n::ReducedRCManagedLocalStepResult& last_step,
-                   const fall_n::mat::CrackSummary& crack_summary,
+                   const fall_n::mat::CrackReport& crack_summary,
                    const fall_n::ReducedRCManagedXfemLocalVTKSnapshot& vtk,
                    std::size_t sequence_record_count)
 {
@@ -585,9 +585,9 @@ void write_summary(const std::filesystem::path& path,
     out << "  \"last_residual_norm\": " << last_step.residual_norm << ",\n";
     out << "  \"last_elapsed_seconds\": " << last_step.elapsed_seconds
         << ",\n";
-    out << "  \"num_cracked_gps\": " << crack_summary.num_cracked_gps
+    out << "  \"num_cracked_gps\": " << crack_summary.num_cracked_points
         << ",\n";
-    out << "  \"total_cracks\": " << crack_summary.total_cracks << ",\n";
+    out << "  \"total_cracks\": " << crack_summary.num_cracks << ",\n";
     out << "  \"xfem_multiplane_mode\": \""
         << fall_n::to_string(patch.xfem_multiplane_mode) << "\",\n";
     out << "  \"active_crack_plane_count\": "
@@ -598,7 +598,7 @@ void write_summary(const std::filesystem::path& path,
         << sequence_record_count << ",\n";
     out << "  \"max_opening_m\": " << crack_summary.max_opening << ",\n";
     out << "  \"max_historical_opening_m\": "
-        << crack_summary.max_historical_opening << ",\n";
+        << crack_summary.max_opening << ",\n";
     out << "  \"cohesive_stiffness_scale\": "
         << args.cohesive_stiffness_scale << ",\n";
     out << "  \"cohesive_tensile_strength_scale\": "
@@ -713,7 +713,7 @@ int main(int argc, char* argv[])
         std::string status = "completed";
         double last_time = 0.0;
         fall_n::ReducedRCManagedLocalStepResult last_step{};
-        fall_n::mat::CrackSummary last_cracks{};
+        fall_n::mat::CrackReport last_cracks{};
 
         for (const auto& record : steps) {
             ++attempted;
@@ -730,7 +730,7 @@ int main(int argc, char* argv[])
 
             const auto crack_state = adapter.local_crack_state();
             last_step = step;
-            last_cracks = crack_state.summary;
+            last_cracks = crack_state.report;
 
             step_csv << record.row_index << "," << record.time << ","
                      << record.phase << "," << record.sample_index << ","
@@ -746,10 +746,10 @@ int main(int argc, char* argv[])
                      << step.nonlinear_iterations << ","
                      << step.residual_norm << ","
                      << step.elapsed_seconds << ","
-                     << crack_state.summary.num_cracked_gps << ","
-                     << crack_state.summary.total_cracks << ","
-                     << crack_state.summary.max_opening << ","
-                     << crack_state.summary.max_historical_opening << "\n";
+                     << crack_state.report.num_cracked_points << ","
+                     << crack_state.report.num_cracks << ","
+                     << crack_state.report.max_opening << ","
+                     << crack_state.report.max_opening << "\n";
 
             if (!step.converged) {
                 completed = false;

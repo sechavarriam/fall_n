@@ -34,11 +34,11 @@ TensileCrackBandDamageConcreteProxy3D make_concrete()
 } // namespace
 
 static_assert(
-    fall_n::mat::ConstitutiveRelation<TensileCrackBandDamageConcreteProxy3D>);
+    fall_n::mat::Law<TensileCrackBandDamageConcreteProxy3D>);
 static_assert(
-    fall_n::mat::InelasticConstitutiveRelation<TensileCrackBandDamageConcreteProxy3D>);
+    fall_n::mat::InelasticLaw<TensileCrackBandDamageConcreteProxy3D>);
 static_assert(
-    fall_n::mat::ExternallyStateDrivenConstitutiveRelation<
+    fall_n::mat::DrivenLaw<
         TensileCrackBandDamageConcreteProxy3D>);
 
 TEST_CASE("pure compression keeps the compression modulus and creates no damage") {
@@ -46,7 +46,7 @@ TEST_CASE("pure compression keeps the compression modulus and creates no damage"
     auto alpha = TensileCrackBandDamageConcreteProxy3DState{};
 
     const auto compression = make_strain(0.0, 0.0, -1.0e-3);
-    const auto stress = concrete.compute_response(compression, alpha);
+    const auto stress = concrete.stress(compression, alpha);
     concrete.commit(alpha, compression);
 
     CHECK((stress[2] < -29.0 && stress[2] > -31.0));
@@ -61,7 +61,7 @@ TEST_CASE("tensile cracking, unloading and crack closure") {
 
     // Subcritical tension stays undamaged and uses the tensile proxy modulus.
     const auto below_onset = make_strain(2.0e-4, 0.0, 0.0);
-    const auto stress_below = concrete.compute_response(below_onset, alpha);
+    const auto stress_below = concrete.stress(below_onset, alpha);
     concrete.commit(alpha, below_onset);
 
     CHECK(alpha.damage == 0.0);
@@ -70,7 +70,7 @@ TEST_CASE("tensile cracking, unloading and crack closure") {
     // Post-peak tension: strong scalar damage, one crack with positive opening,
     // and softened stress below the tensile strength scale.
     const auto cracked = make_strain(3.0e-3, 0.0, 0.0);
-    const auto stress = concrete.compute_response(cracked, alpha);
+    const auto stress = concrete.stress(cracked, alpha);
     concrete.commit(alpha, cracked);
 
     CHECK(alpha.damage > 0.90);
@@ -81,7 +81,7 @@ TEST_CASE("tensile cracking, unloading and crack closure") {
     // Unloading: damage is irreversible and the tensile stiffness stays degraded.
     const double committed_damage = alpha.damage;
     const auto unload = make_strain(2.0e-4, 0.0, 0.0);
-    const auto unload_stress = concrete.compute_response(unload, alpha);
+    const auto unload_stress = concrete.stress(unload, alpha);
     concrete.commit(alpha, unload);
 
     CHECK(alpha.damage >= committed_damage);
@@ -89,7 +89,7 @@ TEST_CASE("tensile cracking, unloading and crack closure") {
 
     // Compression closes the crack and recovers the normal compression stiffness.
     const auto closed = make_strain(-1.0e-3, 0.0, 0.0);
-    const auto closed_stress = concrete.compute_response(closed, alpha);
+    const auto closed_stress = concrete.stress(closed, alpha);
     concrete.commit(alpha, closed);
 
     CHECK((closed_stress[0] < -29.0 && closed_stress[0] > -31.0));

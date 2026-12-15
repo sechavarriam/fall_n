@@ -32,8 +32,8 @@ class KoBatheConcreteMaterialFactory final : public ConcreteMaterialFactory {
     double fracture_energy_Nmm_;
     double lb_;
     mat::KoBathe3DCrackStabilization crack_stabilization_{};
-    mat::KoBathe3DMaterialTangentMode material_tangent_mode_{
-        mat::KoBathe3DMaterialTangentMode::FractureSecant};
+    mat::Tangent material_tangent_mode_{
+        mat::Tangent::secant};
     mat::KoBathe3DOptions options_{};
 
 public:
@@ -53,20 +53,20 @@ public:
         , crack_stabilization_{crack_stabilization}
         , material_tangent_mode_{
               use_consistent_tangent
-                  ? mat::KoBathe3DMaterialTangentMode::
-                        AdaptiveCentralDifferenceWithSecantFallback
-                  : mat::KoBathe3DMaterialTangentMode::FractureSecant}
+                  ? mat::Tangent::
+                        central_fallback
+                  : mat::Tangent::secant}
         , options_{options}
     {}
 
-    Material<mat::ThreeDimensionalMaterial> create() const override
+    Material<mat::Solid3D> create() const override
     {
         const mat::KoBatheParameters params = parameters();
-        mat::KoBatheConcrete3D concrete_impl{params, crack_stabilization_, options_};
+        mat::KoBathe3D concrete_impl{params, crack_stabilization_, options_};
         concrete_impl.set_material_tangent_mode(material_tangent_mode_);
-        mat::InelasticMaterial<mat::KoBatheConcrete3D> mat_inst{
+        mat::InelasticMaterial<mat::KoBathe3D> mat_inst{
             std::move(concrete_impl)};
-        return Material<mat::ThreeDimensionalMaterial>{mat_inst, mat::InelasticUpdate{}};
+        return Material<mat::Solid3D>{mat_inst, mat::InelasticUpdate{}};
     }
 
     std::unique_ptr<ConcreteMaterialFactory> clone() const override
@@ -89,9 +89,9 @@ public:
     [[nodiscard]] bool use_consistent_tangent() const noexcept
     {
         return material_tangent_mode_
-            != mat::KoBathe3DMaterialTangentMode::FractureSecant;
+            != mat::Tangent::secant;
     }
-    [[nodiscard]] mat::KoBathe3DMaterialTangentMode material_tangent_mode() const noexcept
+    [[nodiscard]] mat::Tangent material_tangent_mode() const noexcept
     {
         return material_tangent_mode_;
     }
@@ -129,11 +129,11 @@ public:
         , cR2_{cR2}
     {}
 
-    Material<mat::UniaxialMaterial> create() const override
+    Material<mat::Uniaxial> create() const override
     {
-        mat::MenegottoPintoSteel steel_impl{E_, fy_, b_, R0_, cR1_, cR2_};
-        mat::InelasticMaterial<mat::MenegottoPintoSteel> steel_inst{std::move(steel_impl)};
-        return Material<mat::UniaxialMaterial>{
+        mat::MenegottoPinto steel_impl{E_, fy_, b_, R0_, cR1_, cR2_};
+        mat::InelasticMaterial<mat::MenegottoPinto> steel_inst{std::move(steel_impl)};
+        return Material<mat::Uniaxial>{
             std::move(steel_inst), mat::InelasticUpdate{}};
     }
 

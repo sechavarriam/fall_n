@@ -26,7 +26,7 @@
 
 namespace fall_n::mat {
 
-struct IsotropicDamageState {
+struct DamageState {
     double kappa{0.0};
     double damage{0.0};
 
@@ -34,18 +34,18 @@ struct IsotropicDamageState {
 };
 
 /// Exported field: the damage variable.
-inline void fields(const IsotropicDamageState& s, InternalFieldSnapshot& out)
+inline void fields(const DamageState& s, FieldSnapshot& out)
 {
     out.damage = s.damage;
 }
-static_assert(FieldSource<IsotropicDamageState>);
+static_assert(FieldSource<DamageState>);
 
 }  // namespace fall_n::mat
 
 
 namespace fall_n::mat::detail {
 
-struct DamageTrialState {
+struct DamageTrial {
     double driving_force{0.0};
     double target_kappa{0.0};
     double target_damage{0.0};
@@ -57,8 +57,8 @@ struct DamageTrialState {
 namespace fall_n::mat {
 
 template <std::size_t dim>
-struct PositiveGreenLagrangeEquivalentStrain {
-    using GradientVectorT = typename fall_n::kin::Measures<dim>::voigt_type;
+struct PositiveStrainNorm {
+    using gradient_type = typename fall_n::kin::Measures<dim>::voigt_type;
 
     [[nodiscard]] double operator()(
         const fall_n::kin::Measures<dim>& kin) const
@@ -90,7 +90,7 @@ struct PositiveGreenLagrangeEquivalentStrain {
         return gradient(E);
     }
 
-    [[nodiscard]] GradientVectorT gradient_wrt_engineering(
+    [[nodiscard]] gradient_type engineering_gradient(
         const fall_n::kin::Measures<dim>& kin) const
     {
         // The return value is the derivative with respect to the engineering
@@ -101,7 +101,7 @@ struct PositiveGreenLagrangeEquivalentStrain {
 
     template <typename KinematicT>
         requires (KinematicT::num_components == fall_n::math::voigt_size<dim>())
-    [[nodiscard]] GradientVectorT gradient_wrt_engineering(
+    [[nodiscard]] gradient_type engineering_gradient(
         const KinematicT& k) const
     {
         return gradient(k).voigt();
@@ -157,7 +157,7 @@ private:
 };
 
 template <typename DrivingForceT, std::size_t dim>
-concept DamageDrivingForcePolicy =
+concept DamageDriver =
     requires(const DrivingForceT& driving,
              const fall_n::kin::Measures<dim>& kin)
 {
@@ -165,13 +165,13 @@ concept DamageDrivingForcePolicy =
 };
 
 template <typename DrivingForceT, std::size_t dim>
-concept DifferentiableDamageDrivingForcePolicy =
-    DamageDrivingForcePolicy<DrivingForceT, dim> &&
+concept SmoothDamageDriver =
+    DamageDriver<DrivingForceT, dim> &&
     (
         requires(const DrivingForceT& driving,
                  const fall_n::kin::Measures<dim>& kin)
         {
-            { driving.gradient_wrt_engineering(kin) }
+            { driving.engineering_gradient(kin) }
                 -> std::convertible_to<typename fall_n::kin::Measures<dim>::voigt_type>;
         } ||
         requires(const DrivingForceT& driving,
@@ -243,7 +243,7 @@ private:
 };
 
 template <typename EvolutionT>
-concept DamageEvolutionPolicy =
+concept DamageEvolution =
     requires(const EvolutionT& evolution,
              double kappa,
              double damage)
@@ -254,8 +254,8 @@ concept DamageEvolutionPolicy =
 };
 
 template <typename EvolutionT>
-concept DifferentiableDamageEvolutionPolicy =
-    DamageEvolutionPolicy<EvolutionT> &&
+concept SmoothEvolution =
+    DamageEvolution<EvolutionT> &&
     requires(const EvolutionT& evolution,
              double kappa,
              double damage)
@@ -270,14 +270,14 @@ concept DifferentiableDamageEvolutionPolicy =
 namespace fall_n::mat::detail {
 
 template <typename Relation>
-concept FiniteStrainDamageRelationLike =
-    ExternallyStateDrivenContinuumRelation<Relation> &&
+concept DamageLaw =
+    DrivenDeformationLaw<Relation> &&
     requires(const Relation& relation,
-             const typename Relation::InternalVariablesT& alpha,
-             const fall_n::kin::Measures<Relation::MaterialPolicyT::dim>& kin)
+             const typename Relation::state_type& alpha,
+             const fall_n::kin::Measures<Relation::space_type::dim>& kin)
 {
-    { relation.driving_force()(kin) } -> std::convertible_to<double>;
-    { relation.damage_evolution().damage(alpha.kappa) } -> std::convertible_to<double>;
+    { relation.driver()(kin) } -> std::convertible_to<double>;
+    { relation.evolution().damage(alpha.kappa) } -> std::convertible_to<double>;
     { alpha.kappa } -> std::convertible_to<double>;
     { alpha.damage } -> std::convertible_to<double>;
 };
@@ -300,116 +300,116 @@ namespace fall_n::mat {
 // unknown to a fixed-size vector is architecturally important: it exercises
 // the same continuum-local machinery that coupled plasticity/damage or
 // finite-strain inelastic models will need later.
-struct RateIndependentDamageLocalProblem {
-    using UnknownT = Eigen::Vector2d;
-    using ResidualT = Eigen::Vector2d;
-    using JacobianT = Eigen::Matrix2d;
+struct DamageProblem {
+    using unknown_type = Eigen::Vector2d;
+    using residual_type = Eigen::Vector2d;
+    using jacobian_type = Eigen::Matrix2d;
 
     template <typename Relation>
-    using ContextT = Context<Relation, detail::DamageTrialState>;
+    using context_type = ProblemContext<Relation, detail::DamageTrial>;
 
     template <typename Relation>
-    using ResultT = UpdateResult<Relation>;
+    using result_type = Response<Relation>;
 
     template <typename Relation>
-        requires detail::FiniteStrainDamageRelationLike<Relation>
+        requires detail::DamageLaw<Relation>
     [[nodiscard]] auto make_context(
         const Relation& relation,
-        const fall_n::kin::Measures<Relation::MaterialPolicyT::dim>& kin,
-        const typename Relation::InternalVariablesT& alpha) const
-        -> ContextT<Relation>
+        const fall_n::kin::Measures<Relation::space_type::dim>& kin,
+        const typename Relation::state_type& alpha) const
+        -> context_type<Relation>
     {
-        ContextT<Relation> context{};
-        context.kinematics = kin;
+        context_type<Relation> context{};
+        context.measures = kin;
         context.committed_state = alpha;
-        context.trial_state.driving_force = relation.driving_force()(kin);
+        context.trial_state.driving_force = relation.driver()(kin);
         context.trial_state.target_kappa =
             std::max(context.committed_state.kappa, context.trial_state.driving_force);
         context.trial_state.target_damage =
-            relation.damage_evolution().damage(context.trial_state.target_kappa);
+            relation.evolution().damage(context.trial_state.target_kappa);
         return context;
     }
 
     template <typename Relation>
-    [[nodiscard]] UnknownT initial_guess(
+    [[nodiscard]] unknown_type initial_guess(
         const Relation&,
-        const ContextT<Relation>& context) const
+        const context_type<Relation>& context) const
     {
-        UnknownT guess = UnknownT::Zero();
+        unknown_type guess = unknown_type::Zero();
         guess(0) = context.trial_state.target_kappa;
         guess(1) = context.trial_state.target_damage;
         return guess;
     }
 
     template <typename Relation>
-    [[nodiscard]] ResidualT residual(
+    [[nodiscard]] residual_type residual(
         const Relation& relation,
-        const ContextT<Relation>& context,
-        const UnknownT& unknown) const
+        const context_type<Relation>& context,
+        const unknown_type& unknown) const
     {
-        ResidualT residual = ResidualT::Zero();
+        residual_type residual = residual_type::Zero();
         residual(0) = unknown(0) - context.trial_state.target_kappa;
-        residual(1) = unknown(1) - relation.damage_evolution().damage(unknown(0));
+        residual(1) = unknown(1) - relation.evolution().damage(unknown(0));
         return residual;
     }
 
     template <typename Relation>
-    [[nodiscard]] JacobianT jacobian(
+    [[nodiscard]] jacobian_type jacobian(
         const Relation& relation,
-        const ContextT<Relation>&,
-        const UnknownT& unknown) const
+        const context_type<Relation>&,
+        const unknown_type& unknown) const
     {
-        JacobianT jacobian = JacobianT::Identity();
-        if constexpr (DifferentiableDamageEvolutionPolicy<typename Relation::DamageEvolutionPolicyT>) {
-            jacobian(1, 0) = -relation.damage_evolution().damage_derivative(unknown(0));
+        jacobian_type jacobian = jacobian_type::Identity();
+        if constexpr (SmoothEvolution<typename Relation::evolution_type>) {
+            jacobian(1, 0) = -relation.evolution().damage_derivative(unknown(0));
         } else {
             const double h = 1.0e-8 * std::max(1.0, std::abs(unknown(0)));
-            const double d_plus = relation.damage_evolution().damage(unknown(0) + h);
-            const double d_minus = relation.damage_evolution().damage(unknown(0) - h);
+            const double d_plus = relation.evolution().damage(unknown(0) + h);
+            const double d_minus = relation.evolution().damage(unknown(0) - h);
             jacobian(1, 0) = -(d_plus - d_minus) / (2.0 * h);
         }
         return jacobian;
     }
 
-    [[nodiscard]] double residual_norm(const ResidualT& residual) const {
+    [[nodiscard]] double residual_norm(const residual_type& residual) const {
         return residual.norm();
     }
 
-    void project_iterate(UnknownT& unknown) const {
+    void project(unknown_type& unknown) const {
         unknown(0) = std::max(0.0, unknown(0));
         unknown(1) = std::clamp(unknown(1), 0.0, 1.0);
     }
 
     template <typename Relation>
-        requires detail::FiniteStrainDamageRelationLike<Relation>
+        requires detail::DamageLaw<Relation>
     [[nodiscard]] bool is_inelastic(
         [[maybe_unused]] const Relation& relation,
-        const ContextT<Relation>& context) const
+        const context_type<Relation>& context) const
     {
         return context.trial_state.target_damage >
                context.committed_state.damage + 1.0e-14;
     }
 
     template <typename Relation>
-        requires detail::FiniteStrainDamageRelationLike<Relation>
-    [[nodiscard]] ResultT<Relation> elastic_result(
+        requires detail::DamageLaw<Relation>
+    [[nodiscard]] result_type<Relation> elastic_result(
         const Relation& relation,
-        const ContextT<Relation>& context) const
+        const context_type<Relation>& context) const
     {
         return {
-            relation.compute_response(context.kinematics, context.committed_state),
-            relation.tangent(context.kinematics, context.committed_state),
+            relation.stress(context.measures, context.committed_state),
+            relation.tangent(context.measures, context.committed_state),
             context.committed_state,
             false
         };
     }
 
     template <typename Relation>
-        requires detail::FiniteStrainDamageRelationLike<Relation>
-    [[nodiscard]] ResultT<Relation> finalize(
+        requires detail::DamageLaw<Relation>
+    [[nodiscard]] result_type<Relation> finalize(
         const Relation& relation,
-        const ContextT<Relation>& context,
-        const UnknownT& unknown) const
+        const context_type<Relation>& context,
+        const unknown_type& unknown) const
     {
         auto alpha_new = context.committed_state;
         alpha_new.kappa = std::max(context.committed_state.kappa, unknown(0));
@@ -418,8 +418,8 @@ struct RateIndependentDamageLocalProblem {
             std::clamp(unknown(1), 0.0, 1.0));
 
         return {
-            relation.compute_response(context.kinematics, alpha_new),
-            relation.tangent(context.kinematics, alpha_new),
+            relation.stress(context.measures, alpha_new),
+            relation.tangent(context.measures, alpha_new),
             alpha_new,
             alpha_new.damage > context.committed_state.damage + 1.0e-14
         };

@@ -225,7 +225,7 @@ TEST_CASE("push-forward of stress in 1D, 2D and 3D") {
 
     // 3D: general F
     {
-        fall_n::mat::CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
+        NeoHookean<3> nh{lam_ref, mu_ref};
         Eigen::Matrix3d Fm;
         Fm << 1.08, 0.02, -0.01,
               0.03, 0.97,  0.015,
@@ -343,7 +343,7 @@ TEST_CASE("UL and TL give the same internal force and stiffness") {
 
     // 7. 2D CST NH — general deformation
     {
-        fall_n::mat::CompressibleNeoHookean<2> nh{lam_ref, mu_ref};
+        NeoHookean<2> nh{lam_ref, mu_ref};
         Eigen::VectorXd u(6);
         u << 0.0, 0.0, 0.08, -0.02, 0.03, 0.06;
         check_UL_TL_equivalence<2>("2D_NH", grad_cst_2d(), 2, u, nh);
@@ -362,7 +362,7 @@ TEST_CASE("UL and TL give the same internal force and stiffness") {
 
     // 9. 3D tet NH — general deformation
     {
-        fall_n::mat::CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
+        NeoHookean<3> nh{lam_ref, mu_ref};
         Eigen::VectorXd u(12);
         u << 0.0, 0.0, 0.0,
              0.06, -0.01, 0.02,
@@ -397,7 +397,7 @@ TEST_CASE("push-forward tangent properties") {
 
     // 11. For F = I, push-forward tangent should equal material tangent
     {
-        fall_n::mat::CompressibleNeoHookean<2> nh{lam_ref, mu_ref};
+        NeoHookean<2> nh{lam_ref, mu_ref};
         auto F = fall_n::math::Tensor2<2>::identity();
         auto E = fall_n::math::green_lagrange(F);   // = 0
         auto CC = nh.material_tangent(E);
@@ -445,7 +445,7 @@ TEST_CASE("Newton converges through the spatial pathway") {
     }
 
     SUBCASE("2D CST Neo-Hookean") {
-        fall_n::mat::CompressibleNeoHookean<2> nh{lam_ref, mu_ref};
+        NeoHookean<2> nh{lam_ref, mu_ref};
         auto grad = grad_cst_2d();
 
         Eigen::VectorXd f_ext = Eigen::VectorXd::Zero(6);
@@ -464,7 +464,7 @@ TEST_CASE("Newton converges through the spatial pathway") {
     }
 
     SUBCASE("3D tet Neo-Hookean") {
-        fall_n::mat::CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
+        NeoHookean<3> nh{lam_ref, mu_ref};
         auto grad = grad_tet_3d();
 
         Eigen::VectorXd f_ext = Eigen::VectorXd::Zero(12);
@@ -525,7 +525,7 @@ TEST_CASE("spatial patch test with uniform deformation") {
 
     // 16. 3D tet with diagonal F₀
     {
-        fall_n::mat::CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
+        NeoHookean<3> nh{lam_ref, mu_ref};
         auto grad = grad_tet_3d();
 
         Eigen::Matrix3d F0 = Eigen::Matrix3d::Identity();
@@ -566,7 +566,7 @@ TEST_CASE("spatial patch test with uniform deformation") {
 // =============================================================================
 
 TEST_CASE("pushed-forward tangent is symmetric and close to the material one") {
-    fall_n::mat::CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
+    NeoHookean<3> nh{lam_ref, mu_ref};
     Eigen::Matrix3d Fm;
     Fm << 1.1, 0.02, -0.01, 0.03, 0.96, 0.015, -0.02, 0.01, 1.04;
     auto F = fall_n::math::Tensor2<3>{Fm};
@@ -670,7 +670,7 @@ TEST_CASE("UL and TL agree at zero displacement") {
 // =============================================================================
 
 TEST_CASE("UL and TL agree under a large stretch") {
-    fall_n::mat::CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
+    NeoHookean<3> nh{lam_ref, mu_ref};
     auto grad = grad_tet_3d();
 
     // Large 20% uniaxial stretch at node 1, with Poisson contraction

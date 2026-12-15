@@ -34,24 +34,24 @@
 namespace fall_n::mat {
 
 template <typename Solver, typename Problem, typename Relation, typename ContextT>
-concept LocalNonlinearSolverPolicy = requires(
+concept ProblemSolver = requires(
     const Solver& solver,
     const Problem& problem,
     const Relation& relation,
     const ContextT& context)
 {
-    typename Problem::UnknownT;
+    typename Problem::unknown_type;
 
     requires std::same_as<
         std::remove_cvref_t<decltype(solver.solve(problem, relation, context).solution)>,
-        typename Problem::UnknownT>;
+        typename Problem::unknown_type>;
 };
 
 template <typename UnknownT>
-struct LocalNewtonSolveResult {
+struct PointReport {
     UnknownT solution{};
     bool converged{false};
-    int iterations{0};
+    int num_iter{0};
     double residual_norm{0.0};
     // Filled when the iteration cap is reached: the norm of the Newton
     // correction at the returned iterate and the norm of that iterate.
@@ -75,7 +75,7 @@ template <typename ResultT>
             result.newton_correction_norm;
             result.solution_norm;
         }) {
-            return local_newton_stalled_at_precision(
+            return is_stalled(
                 result.residual_norm,
                 result.newton_correction_norm,
                 result.solution_norm);
@@ -89,41 +89,41 @@ template <typename ResultT>
 
 /// Reports a local solve that local_solve_acceptable() rejects.
 template <typename ResultT>
-[[noreturn]] void throw_local_solve_failure(
+[[noreturn]] void throw_failure(
     std::string_view where,
     const ResultT& result)
 {
     int iterations = 0;
     double residual_norm = std::numeric_limits<double>::quiet_NaN();
-    if constexpr (requires { result.iterations; }) {
-        iterations = static_cast<int>(result.iterations);
+    if constexpr (requires { result.num_iter; }) {
+        iterations = static_cast<int>(result.num_iter);
     }
     if constexpr (requires { result.residual_norm; }) {
         residual_norm = static_cast<double>(result.residual_norm);
     }
-    detail::throw_local_newton_failure(where, iterations, residual_norm);
+    detail::throw_failure(where, iterations, residual_norm);
 }
 
 template <
     int MaxIterations = 20,
-    typename LinearSolvePolicyT = DefaultLocalLinearSolver,
-    typename StepControlPolicyT = FullStepControl
+    typename LinearSolvePolicyT = DirectSolver,
+    typename StepControlPolicyT = FullStep
 >
-struct NewtonLocalSolver {
+struct Newton {
     static_assert(MaxIterations > 0);
 
-    [[no_unique_address]] LinearSolvePolicyT linear_solver_{};
-    [[no_unique_address]] StepControlPolicyT step_control_{};
-    double tolerance_{1e-12};
+    [[no_unique_address]] LinearSolvePolicyT linear{};
+    [[no_unique_address]] StepControlPolicyT control{};
+    double atol{1e-12};
 
     template <typename Problem, typename Relation, typename ContextT>
-        requires LocalNonlinearProblem<Problem, Relation, ContextT> &&
-                 LocalLinearSolvePolicy<
+        requires PointProblem<Problem, Relation, ContextT> &&
+                 LinearSolver<
                      LinearSolvePolicyT,
-                     typename Problem::UnknownT,
-                     typename Problem::JacobianT,
-                     typename Problem::ResidualT> &&
-                 LocalStepControlPolicy<
+                     typename Problem::unknown_type,
+                     typename Problem::jacobian_type,
+                     typename Problem::residual_type> &&
+                 StepControl<
                      StepControlPolicyT,
                      Problem,
                      Relation,
@@ -132,21 +132,21 @@ struct NewtonLocalSolver {
         const Problem& problem,
         const Relation& relation,
         const ContextT& context) const
-        -> LocalNewtonSolveResult<typename Problem::UnknownT>
+        -> PointReport<typename Problem::unknown_type>
     {
-        using UnknownT = typename Problem::UnknownT;
+        using UnknownT = typename Problem::unknown_type;
 
         UnknownT unknown = problem.initial_guess(relation, context);
-        LocalNewtonSolveResult<UnknownT> out{};
+        PointReport<UnknownT> out{};
         out.solution = unknown;
 
         for (int iter = 0; iter < MaxIterations; ++iter) {
             const auto residual = problem.residual(relation, context, unknown);
             const double residual_norm = problem.residual_norm(residual);
 
-            out.iterations = iter;
+            out.num_iter = iter;
             out.residual_norm = residual_norm;
-            if (residual_norm < tolerance_) {
+            if (residual_norm < atol) {
                 out.converged = true;
                 out.solution = unknown;
                 return out;
@@ -154,25 +154,25 @@ struct NewtonLocalSolver {
 
             const auto jacobian = problem.jacobian(relation, context, unknown);
             const auto delta_unknown =
-                linear_solver_.solve(jacobian, residual);
+                linear.solve(jacobian, residual);
             const auto controlled_delta =
-                step_control_.compute(
+                control.compute(
                     problem, relation, context, unknown, delta_unknown, residual_norm);
-            detail::add_update(unknown, controlled_delta);
-            detail::project_iterate(problem, unknown);
+            detail::advance(unknown, controlled_delta);
+            detail::project(problem, unknown);
         }
 
         const auto residual = problem.residual(relation, context, unknown);
         out.solution = unknown;
         out.residual_norm = problem.residual_norm(residual);
-        out.converged = out.residual_norm < tolerance_;
-        out.iterations = MaxIterations;
+        out.converged = out.residual_norm < atol;
+        out.num_iter = MaxIterations;
         if (!out.converged) {
             // The Newton correction at the returned iterate estimates its
             // distance to the root (see local_solve_acceptable).
             const auto jacobian = problem.jacobian(relation, context, unknown);
             out.newton_correction_norm = detail::norm(
-                linear_solver_.solve(jacobian, residual));
+                linear.solve(jacobian, residual));
             out.solution_norm = detail::norm(unknown);
         }
         return out;

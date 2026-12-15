@@ -55,7 +55,7 @@ struct BeamFixtureN3 {
     fall_n::mesh::Cell<3> geom;
 
     fall_n::mat::TimoshenkoBeamMaterial3D mat_instance{200.0, 80.0, 0.01, 8.33e-6, 8.33e-6, 1.41e-5, 5.0/6.0, 5.0/6.0};
-    fall_n::Material<fall_n::mat::TimoshenkoBeam3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
 
     BeamFixtureN3(double L)
         : n0{0, 0.0, 0.0, 0.0}
@@ -78,7 +78,7 @@ struct BeamFixtureN4 {
     fall_n::mesh::Cell<3> geom;
 
     fall_n::mat::TimoshenkoBeamMaterial3D mat_instance{200.0, 80.0, 0.01, 8.33e-6, 8.33e-6, 1.41e-5, 5.0/6.0, 5.0/6.0};
-    fall_n::Material<fall_n::mat::TimoshenkoBeam3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
 
     BeamFixtureN4(double L)
         : n0{0, 0.0, 0.0, 0.0}

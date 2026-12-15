@@ -114,7 +114,7 @@ describe_reduced_rc_column_structural_steel_area(
     };
 }
 
-[[nodiscard]] inline Material<mat::TimoshenkoBeam3D>
+[[nodiscard]] inline Material<mat::Timoshenko3D>
 make_default_reduced_rc_column_section_material()
 {
     return make_rc_column_section(

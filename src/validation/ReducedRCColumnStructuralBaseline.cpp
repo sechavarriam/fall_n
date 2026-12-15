@@ -269,7 +269,7 @@ struct ReducedRCColumnStructuralSolveOutcome {
            target_drift_at(cfg, lateral_p) / height;
 }
 
-[[nodiscard]] Material<mat::TimoshenkoBeam3D>
+[[nodiscard]] Material<mat::Timoshenko3D>
 make_structural_section_material(const ReducedRCColumnStructuralRunSpec& spec)
 {
     const auto section_spec = to_rc_column_section_spec(spec.reference_spec);
@@ -820,7 +820,7 @@ extract_section_fiber_history_records(
                 const double raw_tangent_kyy_contribution =
                     fiber_state.tangent_xx * fiber_state.z * fiber_state.z *
                     fiber_state.area;
-                const auto& internal = fiber_state.internal_fields;
+                const auto& internal = fiber_state.fields;
 
                 records.push_back({
                     .step = step,
@@ -878,16 +878,16 @@ void append_records(std::vector<T>& into, const std::vector<T>& extra)
 template <typename SectionT>
 [[nodiscard]] auto evaluate_section_response_from_frozen_state(
     const SectionT& section,
-    const typename SectionT::ConstitutiveSpace::StateVariableT& strain)
+    const typename SectionT::space_type::StateVariableT& strain)
 {
     auto frozen_section = section;
-    return frozen_section.compute_response(strain);
+    return frozen_section.stress(strain);
 }
 
 template <typename SectionT>
 [[nodiscard]] auto evaluate_section_tangent_from_frozen_state(
     const SectionT& section,
-    const typename SectionT::ConstitutiveSpace::StateVariableT& strain)
+    const typename SectionT::space_type::StateVariableT& strain)
 {
     auto frozen_section = section;
     return frozen_section.tangent(strain);
@@ -1305,7 +1305,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
     using BeamElemT = TimoshenkoBeamN<N>;
     using BeamPolicy = SingleElementPolicy<BeamElemT>;
     using BeamModel =
-        Model<mat::TimoshenkoBeam3D, kin::SmallStrain, kReducedRCColumnNDoF, BeamPolicy>;
+        Model<mat::Timoshenko3D, kin::SmallStrain, kReducedRCColumnNDoF, BeamPolicy>;
 
     const auto& reference_spec = spec.reference_spec;
 
@@ -1368,7 +1368,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
     }
 
     using AnalysisT =
-        fall_n::NonlinearAnalysis<mat::TimoshenkoBeam3D,
+        fall_n::NonlinearAnalysis<mat::Timoshenko3D,
                           kin::SmallStrain,
                           kReducedRCColumnNDoF,
                           BeamPolicy>;

@@ -486,7 +486,7 @@ TEST_CASE("Saint Venant-Kirchhoff tangent matches finite differences") {
 TEST_CASE("neo-Hookean tangent matches finite differences") {
     // 2D CST
     {
-        fall_n::mat::CompressibleNeoHookean<2> nh{lam_ref, mu_ref};
+        NeoHookean<2> nh{lam_ref, mu_ref};
         auto grad = grad_cst_2d();
         Eigen::VectorXd u(6);
         u << 0.0, 0.0,  0.04, 0.01,  -0.005, 0.03;
@@ -499,7 +499,7 @@ TEST_CASE("neo-Hookean tangent matches finite differences") {
     }
     // 3D tet
     {
-        fall_n::mat::CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
+        NeoHookean<3> nh{lam_ref, mu_ref};
         auto grad = grad_tet_3d();
         Eigen::VectorXd u(12);
         u << 0.0, 0.0, 0.0,
@@ -541,7 +541,7 @@ TEST_CASE("internal force is the gradient of the stored energy") {
     }
     // 3D NH
     {
-        fall_n::mat::CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
+        NeoHookean<3> nh{lam_ref, mu_ref};
         auto grad = grad_tet_3d();
         Eigen::VectorXd u(12);
         u << 0.0, 0.0, 0.0,
@@ -590,7 +590,7 @@ TEST_CASE("geometric and total stiffness are symmetric") {
     }
     // K_total symmetry at a deformed state (NH, 3D) — hyperelastic ⟹ symmetric K
     {
-        fall_n::mat::CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
+        NeoHookean<3> nh{lam_ref, mu_ref};
         auto grad = grad_tet_3d();
         Eigen::VectorXd u(12);
         u << 0.0, 0.0, 0.0,
@@ -723,7 +723,7 @@ TEST_CASE("Q4 assembly with 2x2 Gauss points") {
 // =============================================================================
 
 TEST_CASE("neo-Hookean response under a large stretch") {
-    fall_n::mat::CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
+    NeoHookean<3> nh{lam_ref, mu_ref};
     auto grad = grad_tet_3d();
 
     // Pure uniaxial stretch λ = 2: F = diag(2, 1, 1)

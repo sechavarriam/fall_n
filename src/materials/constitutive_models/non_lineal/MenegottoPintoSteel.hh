@@ -121,18 +121,18 @@
 struct MenegottoPintoState {
     // ── Reversal point ────────────────────────────────────────────────
     double eps_r{0.0};       // strain at last reversal
-    double sig_r{0.0};       // stress at last reversal
+    double sigma_r{0.0};       // stress at last reversal
 
     // ── Asymptote intersection for current branch ─────────────────────
     double eps_0{0.0};       // strain at asymptote intersection
-    double sig_0{0.0};       // stress at asymptote intersection
+    double sigma_0{0.0};       // stress at asymptote intersection
 
     // ── Previous reversal points (needed for branch tracking) ─────────
     double eps_r_prev{0.0};  // reversal point from the branch before last
-    double sig_r_prev{0.0};
+    double sigma_r_prev{0.0};
 
     // ── Accumulated plastic excursion ─────────────────────────────────
-    double eps_max{0.0};     // max absolute accumulated plastic strain
+    double eps_p_max{0.0};     // max absolute accumulated plastic strain
     double xi{0.0};          // |ε_pl − ε_0| / ε_y, sets R of the current branch
 
     // ── Extreme strains at reversals (ε_pl uses them clamped to ±ε_y) ─
@@ -147,7 +147,7 @@ struct MenegottoPintoState {
 
     // ── Committed strain (for reversal detection) ─────────────────────
     double eps_committed{0.0};
-    double sig_committed{0.0};
+    double sigma_committed{0.0};
 
     // ── Flag: has the material ever yielded? ──────────────────────────
     bool   yielded{false};
@@ -160,23 +160,23 @@ struct MenegottoPintoState {
 
 namespace fall_n::mat {
 
-class MenegottoPintoSteel {
+class MenegottoPinto {
 
 public:
     // ── Concept-required type aliases ─────────────────────────────────
-    using MaterialPolicyT    = UniaxialMaterial;
-    using KinematicT         = Strain<1>;
-    using ConjugateT         = Stress<1>;
-    using TangentT           = Eigen::Matrix<double, 1, 1>;
-    using InternalVariablesT = MenegottoPintoState;
+    using space_type    = Uniaxial;
+    using strain_type         = Strain<1>;
+    using stress_type         = Stress<1>;
+    using tangent_type           = Eigen::Matrix<double, 1, 1>;
+    using state_type = MenegottoPintoState;
 
-    static constexpr std::size_t N   = 1;
+    static constexpr std::size_t num_components   = 1;
     static constexpr std::size_t dim = 1;
 
 private:
     // ── Material parameters (immutable after construction) ────────────
 
-    double E0_{0.0};    // Initial elastic modulus (Young's modulus)
+    double Es_{0.0};    // Initial elastic modulus (Young's modulus)
     double fy_{0.0};    // Yield stress
     double b_{0.0};     // Strain hardening ratio = E_h / E_0
 
@@ -233,7 +233,7 @@ private:
         //  purely elastic shortcut up to fy would be discontinuous at first
         //  yield, where σ would jump from fy to [b + (1 − b)·2^(−1/R0)]·fy.
         if (local_state.direction == 0) {
-            initialize_virgin_branch_(local_state, eps);
+            start_virgin(local_state, eps);
         }
 
         // ── Check for reversal ────────────────────────────────────────
@@ -255,8 +255,8 @@ private:
         double denom = local_state.eps_0 - local_state.eps_r;
         if (std::abs(denom) < 1e-30) {
             // Degenerate case: reversal and target coincide
-            sig = local_state.sig_r;
-            Et  = E0_;
+            sig = local_state.sigma_r;
+            Et  = Es_;
             return;
         }
 
@@ -279,8 +279,8 @@ private:
         double dsig_deps_star = b_ + (1.0 - b_) * bracket_inv / bracket;
 
         // ── De-normalize ──────────────────────────────────────────────
-        double sig_range = local_state.sig_0 - local_state.sig_r;
-        sig = sig_star * sig_range + local_state.sig_r;
+        double sig_range = local_state.sigma_0 - local_state.sigma_r;
+        sig = sig_star * sig_range + local_state.sigma_r;
         Et  = dsig_deps_star * sig_range / denom;
     }
 
@@ -289,24 +289,24 @@ private:
     //  Effective yield stress (with isotropic hardening)
     // =================================================================
 
-    double effective_yield_stress(const MenegottoPintoState& s) const {
+    double yield_stress(const MenegottoPintoState& s) const {
         if (a1_ <= 0.0) return fy_;
 
-        double eps_max = s.eps_max;
+        double eps_max = s.eps_p_max;
         double shift = a1_ * eps_max / (a2_ + eps_max);
         return fy_ * (1.0 + shift);
     }
 
     /// Starts the virgin Menegotto-Pinto branch toward the asymptote on the
     /// side of the current strain (Steel02 convention).
-    void initialize_virgin_branch_(MenegottoPintoState& s, double eps) const {
-        const double fy_eff = effective_yield_stress(s);
+    void start_virgin(MenegottoPintoState& s, double eps) const {
+        const double fy_eff = yield_stress(s);
         s.direction = (eps > 0.0) ? 1 : -1;
         s.eps_r     = 0.0;
-        s.sig_r     = 0.0;
+        s.sigma_r     = 0.0;
         const double sgn = static_cast<double>(s.direction);
-        s.eps_0 = sgn * fy_eff / E0_;
-        s.sig_0 = sgn * fy_eff;
+        s.eps_0 = sgn * fy_eff / Es_;
+        s.sigma_0 = sgn * fy_eff;
     }
 
     /// Starts a branch at a strain reversal.  The last committed point becomes
@@ -316,10 +316,10 @@ private:
     /// direction, as in Filippou et al. (1983) and Steel02.
     void start_reversed_branch_(MenegottoPintoState& s, int new_dir) const {
         s.eps_r_prev = s.eps_r;
-        s.sig_r_prev = s.sig_r;
+        s.sigma_r_prev = s.sigma_r;
 
         s.eps_r = s.eps_committed;
-        s.sig_r = s.sig_committed;
+        s.sigma_r = s.sigma_committed;
 
         // The target point (ε_0, σ_0) is the intersection of:
         //   Line 1: σ = E0·(ε − ε_r) + σ_r       (elastic from reversal)
@@ -328,11 +328,11 @@ private:
         // Solving:  ε_0 = [d·(1−b)·fy − σ_r + E0·ε_r] / (E0 − Eh)
         //           σ_0 = σ_r + E0·(ε_0 − ε_r)
         const double d = static_cast<double>(new_dir);
-        const double fy_eff = effective_yield_stress(s);
+        const double fy_eff = yield_stress(s);
         s.eps_0 = (d * (1.0 - b_) * fy_eff
-                 - s.sig_r
-                 + E0_ * s.eps_r) / (E0_ - Eh_);
-        s.sig_0 = s.sig_r + E0_ * (s.eps_0 - s.eps_r);
+                 - s.sigma_r
+                 + Es_ * s.eps_r) / (Es_ - Eh_);
+        s.sigma_0 = s.sigma_r + Es_ * (s.eps_0 - s.eps_r);
 
         s.direction = new_dir;
 
@@ -346,10 +346,10 @@ private:
         s.xi = std::abs(eps_pl - s.eps_0) / ey_;
     }
 
-    void commit_state(MenegottoPintoState& state, double eps, double sig) const {
+    void advance(MenegottoPintoState& state, double eps, double sig) const {
         const bool moved = std::abs(eps - state.eps_committed) >= 1e-20;
         if (state.direction == 0 && moved) {
-            initialize_virgin_branch_(state, eps);
+            start_virgin(state, eps);
         }
 
         int new_dir = (eps > state.eps_committed) ? 1 : -1;
@@ -360,7 +360,7 @@ private:
         // `yielded` keeps its meaning (|σ| has reached the effective yield
         // stress) for downstream diagnostics.  The branch logic no longer
         // depends on it, so reversals are tracked from the first loading.
-        if (!state.yielded && std::abs(sig) >= effective_yield_stress(state)) {
+        if (!state.yielded && std::abs(sig) >= yield_stress(state)) {
             state.yielded = true;
         }
 
@@ -368,11 +368,11 @@ private:
             start_reversed_branch_(state, new_dir);
         }
 
-        double eps_p = eps - sig / E0_;
-        state.eps_max = std::max(state.eps_max, std::abs(eps_p));
+        double eps_p = eps - sig / Es_;
+        state.eps_p_max = std::max(state.eps_p_max, std::abs(eps_p));
 
         state.eps_committed = eps;
-        state.sig_committed = sig;
+        state.sigma_committed = sig;
     }
 
 public:
@@ -381,55 +381,55 @@ public:
     //  ConstitutiveRelation interface (Level 1) — const
     // =================================================================
 
-    [[nodiscard]] ConjugateT compute_response(
-        const KinematicT& strain,
-        const InternalVariablesT& state) const
+    [[nodiscard]] stress_type stress(
+        const strain_type& strain,
+        const state_type& state) const
     {
         double eps = strain.components();
         double sig, Et;
         evaluate(eps, sig, Et, state);
 
-        ConjugateT stress;
+        stress_type stress;
         stress.set_components(sig);
         return stress;
     }
 
-    [[nodiscard]] TangentT tangent(
-        const KinematicT& strain,
-        const InternalVariablesT& state) const
+    [[nodiscard]] tangent_type tangent(
+        const strain_type& strain,
+        const state_type& state) const
     {
         double eps = strain.components();
         double sig, Et;
         evaluate(eps, sig, Et, state);
 
-        TangentT C;
+        tangent_type C;
         C(0, 0) = Et;
         return C;
     }
 
-    void commit(InternalVariablesT& state, const KinematicT& strain) const {
+    void commit(state_type& state, const strain_type& strain) const {
         double eps = strain.components();
         double sig, Et;
         evaluate(eps, sig, Et, state);
-        commit_state(state, eps, sig);
+        advance(state, eps, sig);
     }
 
-    [[nodiscard]] ConjugateT compute_response(const KinematicT& strain) const {
+    [[nodiscard]] stress_type stress(const strain_type& strain) const {
         double eps = strain.components();
         double sig, Et;
         evaluate(eps, sig, Et, state_);
 
-        ConjugateT stress;
+        stress_type stress;
         stress.set_components(sig);
         return stress;
     }
 
-    [[nodiscard]] TangentT tangent(const KinematicT& strain) const {
+    [[nodiscard]] tangent_type tangent(const strain_type& strain) const {
         double eps = strain.components();
         double sig, Et;
         evaluate(eps, sig, Et, state_);
 
-        TangentT C;
+        tangent_type C;
         C(0, 0) = Et;
         return C;
     }
@@ -438,19 +438,19 @@ public:
     //  InelasticConstitutiveRelation interface (Level 2b)
     // =================================================================
 
-    void update(const KinematicT& strain) {
+    void commit(const strain_type& strain) {
         double eps = strain.components();
         double sig, Et;
         evaluate(eps, sig, Et, state_);
-        commit_state(state_, eps, sig);
+        advance(state_, eps, sig);
     }
 
-    [[nodiscard]] const InternalVariablesT& internal_state() const {
+    [[nodiscard]] const state_type& state() const {
         return state_;
     }
 
     /// Replace the internal state wholesale (for FE² state injection).
-    void set_internal_state(const InternalVariablesT& s) {
+    void set_state(const state_type& s) {
         state_ = s;
     }
 
@@ -459,7 +459,7 @@ public:
     //  Parameter accessors
     // =================================================================
 
-    [[nodiscard]] double young_modulus()    const noexcept { return E0_; }
+    [[nodiscard]] double young_modulus()    const noexcept { return Es_; }
     [[nodiscard]] double yield_stress()    const noexcept { return fy_; }
     [[nodiscard]] double hardening_ratio() const noexcept { return b_;  }
     [[nodiscard]] double R0()              const noexcept { return R0_; }
@@ -481,26 +481,26 @@ public:
     ///  @param cR2   R-evolution parameter 2 (typically 0.15)
     ///  @param a1    Isotropic hardening amplitude (0 = none)
     ///  @param a2    Isotropic hardening saturation (0 = none)
-    constexpr MenegottoPintoSteel(
+    constexpr MenegottoPinto(
         double E0, double fy, double b,
         double R0  = 20.0,
         double cR1 = 18.5,
         double cR2 = 0.15,
         double a1  = 0.0,
         double a2  = 1.0)
-        : E0_{E0}, fy_{fy}, b_{b},
+        : Es_{E0}, fy_{fy}, b_{b},
           R0_{R0}, cR1_{cR1}, cR2_{cR2},
           a1_{a1}, a2_{a2},
           ey_{fy / E0}, Eh_{b * E0}
     {}
 
-    constexpr MenegottoPintoSteel() = default;
-    ~MenegottoPintoSteel() = default;
+    constexpr MenegottoPinto() = default;
+    ~MenegottoPinto() = default;
 
-    MenegottoPintoSteel(const MenegottoPintoSteel&)               = default;
-    MenegottoPintoSteel(MenegottoPintoSteel&&) noexcept           = default;
-    MenegottoPintoSteel& operator=(const MenegottoPintoSteel&)    = default;
-    MenegottoPintoSteel& operator=(MenegottoPintoSteel&&) noexcept = default;
+    MenegottoPinto(const MenegottoPinto&)               = default;
+    MenegottoPinto(MenegottoPinto&&) noexcept           = default;
+    MenegottoPinto& operator=(const MenegottoPinto&)    = default;
+    MenegottoPinto& operator=(MenegottoPinto&&) noexcept = default;
 
 
     // =================================================================
@@ -509,7 +509,7 @@ public:
 
     void print_constitutive_parameters() const {
         std::cout << "=== Menegotto-Pinto Steel ===" << std::endl;
-        std::cout << "E0 = " << E0_ << ",  fy = " << fy_ << std::endl;
+        std::cout << "E0 = " << Es_ << ",  fy = " << fy_ << std::endl;
         std::cout << "b  = " << b_  << ",  εy = " << ey_ << std::endl;
         std::cout << "R0 = " << R0_ << ",  cR1 = " << cR1_
                   << ",  cR2 = " << cR2_ << std::endl;
@@ -523,19 +523,19 @@ public:
 // =============================================================================
 
 static_assert(
-    ConstitutiveRelation<MenegottoPintoSteel>,
+    Law<MenegottoPinto>,
     "MenegottoPintoSteel must satisfy ConstitutiveRelation");
 
 static_assert(
-    InelasticConstitutiveRelation<MenegottoPintoSteel>,
+    InelasticLaw<MenegottoPinto>,
     "MenegottoPintoSteel must satisfy InelasticConstitutiveRelation");
 
 static_assert(
-    ExternallyStateDrivenConstitutiveRelation<MenegottoPintoSteel>,
+    DrivenLaw<MenegottoPinto>,
     "MenegottoPintoSteel must satisfy ExternallyStateDrivenConstitutiveRelation");
 
 static_assert(
-    ExternallyStateInjectable<MenegottoPintoSteel>,
+    InjectableLaw<MenegottoPinto>,
     "MenegottoPintoSteel must satisfy ExternallyStateInjectable");
 
 }  // namespace fall_n::mat

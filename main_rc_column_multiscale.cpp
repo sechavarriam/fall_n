@@ -171,10 +171,10 @@ static constexpr std::size_t HINGE_ELEMENT = 0;
 // ── Type aliases (table-driver pattern) ──────────────────────────────────────
 static constexpr std::size_t NDOF = 6;
 using StructPolicy = SingleElementPolicy<StructuralElement>;
-using StructModel  = Model<mat::TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
-using BeamElemT    = BeamElement<mat::TimoshenkoBeam3D, 3, kin::beam::SmallRotation>;
+using StructModel  = Model<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
+using BeamElemT    = BeamElement<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
 using ShellElemT   = MITC16Shell<>;
-using MacroSolver  = fall_n::NonlinearAnalysis<mat::TimoshenkoBeam3D, kin::SmallStrain,
+using MacroSolver  = fall_n::NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain,
                                        NDOF, StructPolicy>;
 using MacroBridge  = BeamMacroBridge<StructModel, BeamElemT>;
 using ColumnFE2Analysis = MultiscaleAnalysis<
@@ -230,20 +230,20 @@ public:
         : fpc_{fpc_eff_mpa}, ec_{ec_mpa}, nu_{nu}, ft_{ft_mpa}, gf_{gf_nmm},
           lc_{lc_mm}, eps0_{eps0}, z_slope_{z_slope} {}
 
-    Material<mat::ThreeDimensionalMaterial> create() const override
+    Material<mat::Solid3D> create() const override
     {
         //  Parameter set of the promoted PEER continuum runs
         //  (material_mode cyclic_crack_band_concrete): residual tension 1e-6,
         //  residual shear 0.20, open-crack compression transfer 0.05, residual
         //  compressive strength 0.20, large-opening shear 0.20, decay strain 1,
         //  opening-exponential shear transfer, closure shear gain 1.
-        mat::CyclicCrackBandConcrete3D impl{
+        mat::CyclicCrackBand3D impl{
             fpc_, ec_, nu_, ft_, gf_, lc_,
             1.0e-6, 0.20, 0.05, eps0_, 0.20, z_slope_, 0.20, 1.0,
-            mat::CrackShearTransferLawKind::opening_exponential,
+            mat::CrackShearTransferLawKind::exponential,
             1.0};
-        mat::InelasticMaterial<mat::CyclicCrackBandConcrete3D> mat_inst{std::move(impl)};
-        return Material<mat::ThreeDimensionalMaterial>{mat_inst, mat::InelasticUpdate{}};
+        mat::InelasticMaterial<mat::CyclicCrackBand3D> mat_inst{std::move(impl)};
+        return Material<mat::Solid3D>{mat_inst, mat::InelasticUpdate{}};
     }
     std::unique_ptr<ConcreteMaterialFactory> clone() const override
     {
@@ -644,7 +644,7 @@ static int run_column_fe2(const CliOptions& opts)
 
     auto builder = StructuralModelBuilder<
         BeamElemT, ShellElemT,
-        mat::TimoshenkoBeam3D, mat::MindlinReissnerShell3D>{};
+        mat::Timoshenko3D, mat::Shell3D>{};
     builder.set_frame_material("Columns", col_mat);
 
     StructModel model{domain, builder.build_elements(domain)};

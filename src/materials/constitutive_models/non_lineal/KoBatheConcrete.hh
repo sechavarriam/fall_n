@@ -84,20 +84,20 @@ struct KoBatheParameters {
     // Elastic moduli (Eq. A.1)
     double Ke;       // initial bulk modulus (MPa)
     double Ge;       // initial shear modulus (MPa)
-    double Ee;       // Young's modulus = 9Ke*Ge/(3Ke+Ge)
-    double nue;      // Poisson's ratio = (3Ke-2Ge)/(6Ke+2Ge)
+    double E;       // Young's modulus = 9Ke*Ge/(3Ke+Ge)
+    double nu;      // Poisson's ratio = (3Ke-2Ge)/(6Ke+2Ge)
 
     // Fracture moduli coefficients (Eqs. A.2–A.4)
-    double A_coeff;  // A in Ks rational formula
-    double b_coeff;  // b in Ks formula
-    double c_coeff;  // c in Gs formula
-    double d_coeff;  // d in Gs formula
+    double A;  // A in Ks rational formula
+    double b;  // b in Ks formula
+    double c;  // c in Gs formula
+    double d;  // d in Gs formula
 
     // Confining pressure coefficients (Eq. 10b: σid)
-    double k_coeff;  // k in σid
-    double l_coeff;  // l in σid
-    double m_coeff;  // m in σid
-    double n_coeff;  // n in σid
+    double k;  // k in σid
+    double l;  // l in σid
+    double m;  // m in σid
+    double n;  // n in σid
 
     // Tension parameters
     double tp;       // tensile strength ratio tp = ft/fc
@@ -131,29 +131,29 @@ struct KoBatheParameters {
         Ke = 11000.0 + 3.2 * fc;                                      // MPa
         Ge = 9224.0 + 136.0 * fc + 3296e-15 * std::pow(fc, 8.273);    // MPa
 
-        Ee  = 9.0 * Ke * Ge / (3.0 * Ke + Ge);
-        nue = (3.0 * Ke - 2.0 * Ge) / (2.0 * (3.0 * Ke + Ge));
+        E  = 9.0 * Ke * Ge / (3.0 * Ke + Ge);
+        nu = (3.0 * Ke - 2.0 * Ge) / (2.0 * (3.0 * Ke + Ge));
 
         // ── Fracture moduli coefficients (Eqs. A.2–A.4) ─────────────
         // Ks = Ke / [1 + A·(-σo/fc)^(b-1)]  (rational form, Eq. 10a)
         if (fc <= 31.7) {
-            A_coeff = 0.516;
-            c_coeff = 3.573;
-            d_coeff = 2.12 + 0.0183 * fc;
-            m_coeff = -2.415;
-            n_coeff = 1.0;
+            A = 0.516;
+            c = 3.573;
+            d = 2.12 + 0.0183 * fc;
+            m = -2.415;
+            n = 1.0;
         } else {
-            A_coeff = 0.516 / (1.0 + 0.0027 * std::pow(fc - 31.7, 2.397));
-            c_coeff = 3.573 / (1.0 + 0.0134 * std::pow(fc - 31.7, 1.414));
-            d_coeff = 2.7;
-            m_coeff = -3.531 + 0.0352 * fc;
-            n_coeff = -0.3124 + 0.0217 * fc;
+            A = 0.516 / (1.0 + 0.0027 * std::pow(fc - 31.7, 2.397));
+            c = 3.573 / (1.0 + 0.0134 * std::pow(fc - 31.7, 1.414));
+            d = 2.7;
+            m = -3.531 + 0.0352 * fc;
+            n = -0.3124 + 0.0217 * fc;
         }
 
         // All fc (Eq. A.4)
-        b_coeff = 2.0 + 1.81e-8 * std::pow(fc, 4.461);
-        k_coeff = 4.0 / (1.0 + 1.087 * std::pow(std::max(fc - 15.0, 0.1), 0.23));
-        l_coeff = 0.222 + 0.01086 * fc - 0.000122 * fc * fc;
+        b = 2.0 + 1.81e-8 * std::pow(fc, 4.461);
+        k = 4.0 / (1.0 + 1.087 * std::pow(std::max(fc - 15.0, 0.1), 0.23));
+        l = 0.222 + 0.01086 * fc - 0.000122 * fc * fc;
 
         // ── Tensile strength ratio ───────────────────────────────────
         // Paper: tp ∈ [0.05, 0.10].  Cuando el usuario fija tp
@@ -181,7 +181,7 @@ struct KoBatheParameters {
 ///   r(z) = ee1 − (z^p − ep1)/√(2/3) − K·z,  p = 1/(1−s),
 /// is smooth, concave and decreasing. Started right of the root, at z = ee1/K,
 /// Newton converges monotonically. Returns 0 when the surface is not active.
-[[nodiscard]] inline double ko_bathe_hydrostatic_multiplier(
+[[nodiscard]] inline double hydrostatic_multiplier(
     double ee1, double ep1, double fc, double tol = 1.0e-12, int max_iter = 50) noexcept
 {
     constexpr double s = KoBatheParameters::hydro_s;
@@ -202,7 +202,7 @@ struct KoBatheParameters {
 }
 
 /// Plastic multiplier of the uniaxial or the biaxial surface of Ko and Bathe.
-struct KoBatheSurfaceMultiplier {
+struct SurfaceMultiplier {
     double dlam{0.0};
     bool   converged{true};
 };
@@ -219,7 +219,7 @@ struct KoBatheSurfaceMultiplier {
 /// fall_n::local_newton_step_tolerance·dlam (a stall on round-off);
 /// otherwise converged is false and the caller reports the state.
 template <class FailureCurve, class FailureSlope>
-[[nodiscard]] KoBatheSurfaceMultiplier ko_bathe_surface_multiplier(
+[[nodiscard]] SurfaceMultiplier surface_multiplier(
     double ee, double ep, FailureCurve&& F, FailureSlope&& dF,
     double tol = 1.0e-12, int max_iter = 50)
 {
@@ -253,7 +253,7 @@ template <class FailureCurve, class FailureSlope>
     }
     next_iterate(res, correction);
     if (std::abs(res) < tol) return {dlam, true};
-    return {dlam, local_newton_stalled_at_precision(
+    return {dlam, is_stalled(
                       std::abs(res), correction, dlam)};
 }
 
@@ -267,10 +267,10 @@ template <class FailureCurve, class FailureSlope>
 struct KoBatheState {
 
     // ── Fracturing history ────────────────────────────────────────────
-    static constexpr fall_n::mat::FractureHistoryMeasure fracture_history_measure =
-        fall_n::mat::FractureHistoryMeasure::octahedral_peak;
-    double sigma_o_max{0.0};    // most compressive octahedral normal stress reached
-    double tau_o_max{0.0};      // largest octahedral shear stress reached
+    static constexpr fall_n::mat::PeakMeasure fracture_history_measure =
+        fall_n::mat::PeakMeasure::octahedral_peak;
+    double sigma_o_peak{0.0};    // most compressive octahedral normal stress reached
+    double tau_o_peak{0.0};      // largest octahedral shear stress reached
 
     // ── Plastic strains (Voigt: εxx, εyy, γxy) ──────────────────────
     Eigen::Vector3d eps_plastic = Eigen::Vector3d::Zero();
@@ -305,12 +305,12 @@ struct KoBatheState {
 namespace fall_n::mat {
 
 /// Exported fields: plastic strains, smeared cracks and fracturing history.
-inline void fields(const KoBatheState& s, InternalFieldSnapshot& out)
+inline void fields(const KoBatheState& s, FieldSnapshot& out)
 {
     set_plastic_strain(out, s.eps_p());
-    out.equivalent_plastic_strain = s.eps_bar_p();
+    out.eps_bar_p = s.eps_bar_p();
     set_cracks(out, s);
-    set_fracture_history(out, s.sigma_o_max, s.tau_o_max, s.fracture_history_measure);
+    set_fracture_history(out, s.sigma_o_peak, s.tau_o_peak, s.fracture_history_measure);
 }
 static_assert(FieldSource<KoBatheState>);
 
@@ -319,17 +319,17 @@ static_assert(FieldSource<KoBatheState>);
 //  KoBatheConcrete — Main constitutive relation class
 // =============================================================================
 
-class KoBatheConcrete {
+class KoBathePlaneStress {
 
 public:
     // ── Concept-required type aliases ─────────────────────────────────
-    using MaterialPolicyT    = PlaneConstitutiveSpace;
-    using KinematicT         = Strain<3>;
-    using ConjugateT         = Stress<3>;
-    using TangentT           = Eigen::Matrix<double, 3, 3>;
-    using InternalVariablesT = KoBatheState;
+    using space_type    = PlaneConstitutiveSpace;
+    using strain_type         = Strain<3>;
+    using stress_type         = Stress<3>;
+    using tangent_type           = Eigen::Matrix<double, 3, 3>;
+    using state_type = KoBatheState;
 
-    static constexpr std::size_t N   = 3;
+    static constexpr std::size_t num_components   = 3;
     static constexpr std::size_t dim = 2;
 
 private:
@@ -339,7 +339,7 @@ private:
     KoBatheState state_{};
 
     // Small tolerance for numerical comparisons
-    static constexpr double TOL = 1.0e-12;
+    static constexpr double atol = 1.0e-12;
 
     // =====================================================================
     //  Stress invariants (Eq. 2a–2b)
@@ -409,15 +409,15 @@ private:
                                                   double tau_o) const
     {
         const double fc = params_.fc;
-        const double A  = params_.A_coeff;
-        const double b  = params_.b_coeff;
-        const double c  = params_.c_coeff;
-        const double d  = params_.d_coeff;
+        const double A  = params_.A;
+        const double b  = params_.b;
+        const double c  = params_.c;
+        const double d  = params_.d;
 
         // ── Secant bulk modulus Ks (Eq. 10a) ─────────────────────────
         double Ks = params_.Ke;
         double Kc = params_.Ke;
-        if (sigma_o < -TOL) {
+        if (sigma_o < -atol) {
             const double ratio_s = std::abs(sigma_o) / fc;  // -σo/fc
             if (ratio_s <= 2.0) {
                 const double p_s = std::pow(ratio_s, b - 1.0);
@@ -437,7 +437,7 @@ private:
         // ── Secant shear modulus Gs (Eq. 10b) ────────────────────────
         double Gs = params_.Ge;
         double Gc = params_.Ge;
-        if (tau_o > TOL) {
+        if (tau_o > atol) {
             const double ratio_t = tau_o / fc;
             const double p_t = std::pow(ratio_t, d - 1.0);
             Gs = params_.Ge / (1.0 + c * p_t);
@@ -446,12 +446,12 @@ private:
 
         // ── Confining pressure σid (Eq. 10b) ────────────────────────
         double sigma_id = 0.0;
-        if (tau_o > TOL && sigma_o < -TOL) {
+        if (tau_o > atol && sigma_o < -atol) {
             const double ratio_s = std::abs(sigma_o) / fc;
-            const double k = params_.k_coeff;
-            const double l = params_.l_coeff;
-            const double m = params_.m_coeff;
-            const double n = params_.n_coeff;
+            const double k = params_.k;
+            const double l = params_.l;
+            const double m = params_.m;
+            const double n = params_.n;
             sigma_id = k * fc * std::pow(tau_o / fc, n)
                      / (1.0 + l * std::pow(ratio_s, m));
         }
@@ -476,12 +476,12 @@ private:
     //  Plane stress matrix:
     //    C = E/(1-ν²) · [[1, ν, 0], [ν, 1, 0], [0, 0, (1-ν)/2]]
 
-    [[nodiscard]] static TangentT plane_stress_tangent(double K, double G) {
+    [[nodiscard]] static tangent_type plane_stress_tangent(double K, double G) {
         const double E  = 9.0 * K * G / (3.0 * K + G);
         const double nu = (3.0 * K - 2.0 * G) / (2.0 * (3.0 * K + G));
         const double factor = E / (1.0 - nu * nu);
 
-        TangentT C = TangentT::Zero();
+        tangent_type C = tangent_type::Zero();
         C(0, 0) = factor;
         C(1, 1) = factor;
         C(0, 1) = factor * nu;
@@ -568,11 +568,11 @@ private:
         const double ecp2 = std::max(0.0, params_.Ke * ep1 - 0.45);
         const double ecp3 = std::max(0.0, params_.Ke * ep1 - 2.17);
 
-        const double alpha2 = 1.0 + 0.575 * std::pow(ecp2 + TOL, 0.315);
-        const double beta2  = 1.0 + 8.4  * std::pow(ecp2 + TOL, 0.25);
+        const double alpha2 = 1.0 + 0.575 * std::pow(ecp2 + atol, 0.315);
+        const double beta2  = 1.0 + 8.4  * std::pow(ecp2 + atol, 0.25);
 
-        const double alpha3 = 1.0 + 0.389 * std::pow(ecp3 + TOL, 0.315);
-        const double beta3  = 1.0 + 5.95  * std::pow(ecp3 + TOL, 0.25);
+        const double alpha3 = 1.0 + 0.389 * std::pow(ecp3 + atol, 0.315);
+        const double beta3  = 1.0 + 5.95  * std::pow(ecp3 + atol, 0.25);
 
         // m2 = 1/ln(√(2/3)·α2 / (β2·ε̂p2))
         const double arg2 = std::sqrt(2.0 / 3.0) * alpha2 / (beta2 * eps_p2);
@@ -606,14 +606,14 @@ private:
 
         // fp2: uniaxial (Eq. 15d) — exponential with peak
         double fp2 = 0.0;
-        if (ep2 > TOL) {
+        if (ep2 > atol) {
             const double r2 = ep2 / fcc.c2;
             fp2 = KoBatheParameters::cp2 * std::exp(-std::pow(r2, fcc.m2)) * ep2;
         }
 
         // fp3: biaxial (Eq. 15d) — exponential with peak
         double fp3 = 0.0;
-        if (ep3 > TOL) {
+        if (ep3 > atol) {
             const double r3 = ep3 / fcc.c3;
             fp3 = KoBatheParameters::cp3 * std::exp(-std::pow(r3, fcc.m3)) * ep3;
         }
@@ -655,7 +655,7 @@ private:
         const double eps2 = avg - R;
 
         double angle = 0.0;
-        if (R > TOL) {
+        if (R > atol) {
             angle = 0.5 * std::atan2(gxy, exx - eyy);
         }
 
@@ -673,14 +673,14 @@ private:
     // For stress: σ_local = T · σ_global
     // For strain: ε_local = T^{-T} · ε_global
 
-    [[nodiscard]] static TangentT rotation_matrix(double angle) {
+    [[nodiscard]] static tangent_type rotation_matrix(double angle) {
         const double c = std::cos(angle);
         const double s = std::sin(angle);
         const double c2 = c * c;
         const double s2 = s * s;
         const double cs = c * s;
 
-        TangentT T;
+        tangent_type T;
         T << c2,     s2,     2.0 * cs,
              s2,     c2,    -2.0 * cs,
             -cs,     cs,     c2 - s2;
@@ -708,7 +708,7 @@ private:
         const double tp = params_.tp;
 
         const double ratio = tp - sigma_o / fc;  // always positive when σ_o ≤ 0
-        if (ratio <= TOL) return -1.0;  // well inside compression, no crack
+        if (ratio <= atol) return -1.0;  // well inside compression, no crack
 
         // Eccentricity (Eq. 16)
         const double e = 0.670551 * std::pow(ratio, 0.133);
@@ -731,7 +731,7 @@ private:
         const double disc = 4.0 * (1.0 - e2) * ct2 + 5.0 * e2 - 4.0 * e;
         const double den = 2.0 * (1.0 - e2) * cos_theta
                          + (2.0 * e - 1.0) * std::sqrt(std::max(disc, 0.0));
-        const double w = (std::abs(den) > TOL) ? num / den : 1.0;
+        const double w = (std::abs(den) > atol) ? num / den : 1.0;
 
         // g > 0 → cracking
         return tau_o - 0.944 * fc / w * std::pow(ratio, 0.724);
@@ -761,7 +761,7 @@ private:
                             / (params_.Ke + 4.0 / 3.0 * params_.Ge);
         const double eps_tu = 2.0 * params_.Gf / (ft * params_.lb);
         double Cts = 0.0;
-        if (eps_tu > eps_tp + TOL) {
+        if (eps_tu > eps_tp + atol) {
             Cts = -ft / (eps_tp - eps_tu);  // negative (softening)
         }
         return {eps_tp, eps_tu, ft, Cts};
@@ -785,24 +785,24 @@ private:
     //  For crack closure:
     //    C_nn restored to full value
 
-    [[nodiscard]] TangentT cracked_tangent(
-        const TangentT& C_intact,
+    [[nodiscard]] tangent_type cracked_tangent(
+        const tangent_type& C_intact,
         const KoBatheState& st) const
     {
         if (st.num_cracks == 0) return C_intact;
 
-        TangentT C = C_intact;
+        tangent_type C = C_intact;
 
         for (int ic = 0; ic < st.num_cracks; ++ic) {
             const auto& n = st.crack_normals[ic];
             const double angle = std::atan2(n[1], n[0]);
 
             // Rotate to crack-local coordinates
-            TangentT T = rotation_matrix(angle);
-            TangentT Tinv = T.inverse();
+            tangent_type T = rotation_matrix(angle);
+            tangent_type Tinv = T.inverse();
 
             // C_local = T · C · T^T
-            TangentT C_local = T * C * T.transpose();
+            tangent_type C_local = T * C * T.transpose();
 
             // Determine stiffness across crack
             double Enn = 0.0; // normal stiffness across crack
@@ -814,7 +814,7 @@ private:
                 Enn = C_local(0, 0);
             } else if (st.crack_strain[ic] >= ts.eps_tp
                     && st.crack_strain[ic] <= ts.eps_tu
-                    && std::abs(ts.Cts) > TOL) {
+                    && std::abs(ts.Cts) > atol) {
                 // Tension softening branch
                 Enn = ts.Cts;
             } else {
@@ -860,7 +860,7 @@ private:
     };
 
     [[nodiscard]] double dfp2_dep(double ep2, const FailureCurveCoeffs& fcc) const {
-        if (ep2 < TOL) return params_.fc * KoBatheParameters::cp2;
+        if (ep2 < atol) return params_.fc * KoBatheParameters::cp2;
         const double r = ep2 / fcc.c2;
         const double rm = std::pow(r, fcc.m2);
         const double expr = std::exp(-rm);
@@ -870,7 +870,7 @@ private:
     }
 
     [[nodiscard]] double dfp3_dep(double ep3, const FailureCurveCoeffs& fcc) const {
-        if (ep3 < TOL) return params_.fc * KoBatheParameters::cp3;
+        if (ep3 < atol) return params_.fc * KoBatheParameters::cp3;
         const double r = ep3 / fcc.c3;
         const double rm = std::pow(r, fcc.m3);
         const double expr = std::exp(-rm);
@@ -886,13 +886,13 @@ private:
     }
 
     [[nodiscard]] double fc_fp2(double ep2, const FailureCurveCoeffs& fcc) const {
-        if (ep2 < TOL) return 0.0;
+        if (ep2 < atol) return 0.0;
         const double r = ep2 / fcc.c2;
         return params_.fc * KoBatheParameters::cp2 * std::exp(-std::pow(r, fcc.m2)) * ep2;
     }
 
     [[nodiscard]] double fc_fp3(double ep3, const FailureCurveCoeffs& fcc) const {
-        if (ep3 < TOL) return 0.0;
+        if (ep3 < atol) return 0.0;
         const double r = ep3 / fcc.c3;
         return params_.fc * KoBatheParameters::cp3 * std::exp(-std::pow(r, fcc.m3)) * ep3;
     }
@@ -921,7 +921,7 @@ private:
         double f2 = ee2 - fc_fp2(ep2, fcc);
         double f3 = ee3 - fc_fp3(ep3, fcc);
 
-        if (f1 <= TOL && f2 <= TOL && f3 <= TOL) {
+        if (f1 <= atol && f2 <= atol && f3 <= atol) {
             return {eps_plastic_old, ep1, ep2, ep3, false};
         }
 
@@ -934,8 +934,8 @@ private:
         double dlam1 = 0.0, dlam2 = 0.0, dlam3 = 0.0;
 
         // Surface 1: hydrostatic
-        if (f1 > TOL) {
-            dlam1 = ko_bathe_hydrostatic_multiplier(ee1, ep1, params_.fc, TOL, max_iter);
+        if (f1 > atol) {
+            dlam1 = hydrostatic_multiplier(ee1, ep1, params_.fc, atol, max_iter);
         }
 
         // Update ep1 for the other surfaces' coefficient computation
@@ -945,28 +945,28 @@ private:
         bool converged = true;
 
         // Surface 2: uniaxial
-        if (f2 > TOL) {
-            const auto uniaxial = ko_bathe_surface_multiplier(
+        if (f2 > atol) {
+            const auto uniaxial = surface_multiplier(
                 ee2, ep2,
                 [&](double ep) { return fc_fp2(ep, fcc); },
                 [&](double ep) { return dfp2_dep(ep, fcc); },
-                TOL, max_iter);
+                atol, max_iter);
             dlam2 = uniaxial.dlam;
             converged = converged && uniaxial.converged;
         }
 
         // Surface 3: biaxial
-        if (f3 > TOL) {
-            const auto biaxial = ko_bathe_surface_multiplier(
+        if (f3 > atol) {
+            const auto biaxial = surface_multiplier(
                 ee3, ep3,
                 [&](double ep) { return fc_fp3(ep, fcc); },
                 [&](double ep) { return dfp3_dep(ep, fcc); },
-                TOL, max_iter);
+                atol, max_iter);
             dlam3 = biaxial.dlam;
             converged = converged && biaxial.converged;
         }
 
-        if (dlam1 < TOL && dlam2 < TOL && dlam3 < TOL) {
+        if (dlam1 < atol && dlam2 < atol && dlam3 < atol) {
             return {eps_plastic_old, ep1, ep2, ep3, false, converged};
         }
 
@@ -1013,7 +1013,7 @@ private:
 
     struct EvalResult {
         Eigen::Vector3d stress;
-        TangentT        tangent;
+        tangent_type        tangent;
         KoBatheState     state_new;
         bool            plastic_return_converged{true};
     };
@@ -1031,11 +1031,11 @@ private:
         [[maybe_unused]] auto pd = principal_strains(eps_elastic);
 
         // ─── Step 3: Compute fracture moduli from previous history ───
-        auto fm = fracture_moduli(st.sigma_o_max, st.tau_o_max);
+        auto fm = fracture_moduli(st.sigma_o_peak, st.tau_o_peak);
 
         // ─── Step 4: Secant stress with σid (Eq. 9c) ────────────────
         //  σij = 2Gs·ee,dev + Ks·ee_kk·δij − σid·δij
-        TangentT Cc_sec = plane_stress_tangent(fm.Ks, fm.Gs);
+        tangent_type Cc_sec = plane_stress_tangent(fm.Ks, fm.Gs);
         Eigen::Vector3d sigma = Cc_sec * eps_elastic;
         // Add confining pressure correction: −σid on volumetric part
         sigma[0] -= fm.sigma_id;
@@ -1043,11 +1043,11 @@ private:
 
         // ─── Step 5: Update fracture history using secant stress ─────
         auto oct = octahedral(sigma);
-        st.sigma_o_max = std::min(st.sigma_o_max, oct.sigma_o);
-        st.tau_o_max   = std::max(st.tau_o_max,   oct.tau_o);
+        st.sigma_o_peak = std::min(st.sigma_o_peak, oct.sigma_o);
+        st.tau_o_peak   = std::max(st.tau_o_peak,   oct.tau_o);
 
         // Recompute with updated history
-        fm = fracture_moduli(st.sigma_o_max, st.tau_o_max);
+        fm = fracture_moduli(st.sigma_o_peak, st.tau_o_peak);
         Cc_sec = plane_stress_tangent(fm.Ks, fm.Gs);
         sigma = Cc_sec * eps_elastic;
         sigma[0] -= fm.sigma_id;
@@ -1058,9 +1058,9 @@ private:
         //  and sigma_id with the stress, and the tangent uses the tangent
         //  moduli Kc, Gc. An evaluation that advances neither keeps them at
         //  their history values (secant tangent after Step 8).
-        const bool fracture_loading = st.sigma_o_max < state.sigma_o_max
-                                   || st.tau_o_max   > state.tau_o_max;
-        TangentT Cc_tan = plane_stress_tangent(fm.Kc, fm.Gc);
+        const bool fracture_loading = st.sigma_o_peak < state.sigma_o_peak
+                                   || st.tau_o_peak   > state.tau_o_peak;
+        tangent_type Cc_tan = plane_stress_tangent(fm.Kc, fm.Gc);
 
         // ─── Step 7: Cracking check ─────────────────────────────────
         auto oct2 = octahedral(sigma);
@@ -1072,7 +1072,7 @@ private:
                                        + sxy_c * sxy_c);
             const double s1_max = s_avg_c + R_c;
 
-            if (st.num_cracks < 2 && s1_max > TOL) {
+            if (st.num_cracks < 2 && s1_max > atol) {
                 double g = crack_function(oct2.sigma_o, oct2.tau_o);
                 if (g > 0.0) {
                     double theta_p = 0.5 * std::atan2(2.0 * sxy_c, sxx_c - syy_c);
@@ -1106,11 +1106,11 @@ private:
         }
 
         // Apply cracking to tangent
-        TangentT C_tangent = cracked_tangent(Cc_tan, st);
+        tangent_type C_tangent = cracked_tangent(Cc_tan, st);
 
         // Recompute stress through cracked secant
         if (st.num_cracks > 0) {
-            TangentT Cc_sec_cracked = cracked_tangent(Cc_sec, st);
+            tangent_type Cc_sec_cracked = cracked_tangent(Cc_sec, st);
             sigma = Cc_sec_cracked * eps_elastic;
             sigma[0] -= fm.sigma_id;
             sigma[1] -= fm.sigma_id;
@@ -1129,7 +1129,7 @@ private:
             sigma[0] -= fm.sigma_id;
             sigma[1] -= fm.sigma_id;
             if (st.num_cracks > 0) {
-                TangentT Cc_sec_cracked2 = cracked_tangent(Cc_sec, st);
+                tangent_type Cc_sec_cracked2 = cracked_tangent(Cc_sec, st);
                 sigma = Cc_sec_cracked2 * eps_elastic;
                 sigma[0] -= fm.sigma_id;
                 sigma[1] -= fm.sigma_id;
@@ -1175,35 +1175,35 @@ public:
     //  ConstitutiveRelation interface (Level 1) — const
     // =====================================================================
 
-    [[nodiscard]] ConjugateT compute_response(
-        const KinematicT& strain,
-        const InternalVariablesT& alpha) const
+    [[nodiscard]] stress_type stress(
+        const strain_type& strain,
+        const state_type& alpha) const
     {
         auto result = evaluate_trial_(strain.components(), alpha);
-        ConjugateT stress;
+        stress_type stress;
         stress.set_components(result.stress);
         return stress;
     }
 
-    [[nodiscard]] TangentT tangent(
-        const KinematicT& strain,
-        const InternalVariablesT& alpha) const
+    [[nodiscard]] tangent_type tangent(
+        const strain_type& strain,
+        const state_type& alpha) const
     {
         return evaluate_trial_(strain.components(), alpha).tangent;
     }
 
-    void commit(InternalVariablesT& alpha, const KinematicT& strain) const {
+    void commit(state_type& alpha, const strain_type& strain) const {
         alpha = evaluate(strain.components(), alpha).state_new;
     }
 
-    [[nodiscard]] ConjugateT compute_response(const KinematicT& strain) const {
+    [[nodiscard]] stress_type stress(const strain_type& strain) const {
         auto result = evaluate_trial_(strain.components(), state_);
-        ConjugateT stress;
+        stress_type stress;
         stress.set_components(result.stress);
         return stress;
     }
 
-    [[nodiscard]] TangentT tangent(const KinematicT& strain) const {
+    [[nodiscard]] tangent_type tangent(const strain_type& strain) const {
         return evaluate_trial_(strain.components(), state_).tangent;
     }
 
@@ -1211,11 +1211,11 @@ public:
     //  InelasticConstitutiveRelation interface (Level 2b)
     // =====================================================================
 
-    void update(const KinematicT& strain) {
+    void commit(const strain_type& strain) {
         state_ = evaluate(strain.components(), state_).state_new;
     }
 
-    [[nodiscard]] const InternalVariablesT& internal_state() const {
+    [[nodiscard]] const state_type& state() const {
         return state_;
     }
 
@@ -1233,11 +1233,11 @@ public:
     }
 
     [[nodiscard]] double young_modulus() const noexcept {
-        return params_.Ee;
+        return params_.E;
     }
 
     [[nodiscard]] double poisson_ratio() const noexcept {
-        return params_.nue;
+        return params_.nu;
     }
 
 
@@ -1245,33 +1245,33 @@ public:
     //  Constructor
     // =====================================================================
 
-    explicit KoBatheConcrete(KoBatheParameters params)
+    explicit KoBathePlaneStress(KoBatheParameters params)
         : params_(std::move(params))
     {}
 
     /// Convenience: construct from f'c only (using all defaults)
-    explicit KoBatheConcrete(double fc_MPa)
-        : KoBatheConcrete(KoBatheParameters(fc_MPa))
+    explicit KoBathePlaneStress(double fc_MPa)
+        : KoBathePlaneStress(KoBatheParameters(fc_MPa))
     {}
 
-    KoBatheConcrete() : params_(30.0) {}  // default: 30 MPa concrete
+    KoBathePlaneStress() : params_(30.0) {}  // default: 30 MPa concrete
 
-    ~KoBatheConcrete() = default;
+    ~KoBathePlaneStress() = default;
 
-    KoBatheConcrete(const KoBatheConcrete&)               = default;
-    KoBatheConcrete(KoBatheConcrete&&) noexcept            = default;
-    KoBatheConcrete& operator=(const KoBatheConcrete&)     = default;
-    KoBatheConcrete& operator=(KoBatheConcrete&&) noexcept = default;
+    KoBathePlaneStress(const KoBathePlaneStress&)               = default;
+    KoBathePlaneStress(KoBathePlaneStress&&) noexcept            = default;
+    KoBathePlaneStress& operator=(const KoBathePlaneStress&)     = default;
+    KoBathePlaneStress& operator=(KoBathePlaneStress&&) noexcept = default;
 
 
     // =====================================================================
     //  Diagnostics
     // =====================================================================
 
-    friend std::ostream& operator<<(std::ostream& os, const KoBatheConcrete& m) {
+    friend std::ostream& operator<<(std::ostream& os, const KoBathePlaneStress& m) {
         os << "KoBatheConcrete(f'c = " << m.params_.fc << " MPa)\n"
            << "  Ke = " << m.params_.Ke << " MPa,  Ge = " << m.params_.Ge << " MPa\n"
-           << "  E  = " << m.params_.Ee << " MPa,  ν  = " << m.params_.nue << "\n"
+           << "  E  = " << m.params_.E << " MPa,  ν  = " << m.params_.nu << "\n"
            << "  tp = " << m.params_.tp << "  (ft = " << m.params_.tp * m.params_.fc << " MPa)\n"
            << "  Cracks: " << m.state_.num_cracks << "\n";
         return os;

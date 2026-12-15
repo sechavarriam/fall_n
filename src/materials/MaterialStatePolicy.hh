@@ -21,24 +21,24 @@
 namespace fall_n::mat {
 
 template <template <typename> class Policy, typename S>
-concept StateStoragePolicyFor = requires(Policy<S> p, const Policy<S> cp, const S& lv, S&& rv) {
-    { cp.current_value()   } -> std::same_as<const S&>;
+concept StrainStorage = requires(Policy<S> p, const Policy<S> cp, const S& lv, S&& rv) {
+    { cp.current()   } -> std::same_as<const S&>;
     { cp.current_value_p() } -> std::same_as<const S*>;
-    p.update(lv);
-    p.update(std::move(rv));
+    p.push(lv);
+    p.push(std::move(rv));
 };
 
 // Legacy alias kept while the module transitions away from "MemoryPolicy"
 // terminology toward the more accurate "state-storage policy".
 template <template <typename> class Policy, typename S>
-concept MemoryPolicyFor = StateStoragePolicyFor<Policy, S>;
+concept MemoryPolicyFor = StrainStorage<Policy, S>;
 
 }  // namespace fall_n::mat
 
 namespace fall_n::mat::detail {
 
 template <typename Storage, typename S>
-concept HistoryStorageFor = requires(Storage storage, const Storage cstorage,
+concept HistoryBuffer = requires(Storage storage, const Storage cstorage,
                                      const S& lv, S&& rv, std::size_t i) {
     { cstorage.empty() } -> std::convertible_to<bool>;
     { cstorage.size() } -> std::convertible_to<std::size_t>;
@@ -60,32 +60,32 @@ concept HistoryStorageFor = requires(Storage storage, const Storage cstorage,
 namespace fall_n::mat {
 
 template <typename S>
-class ElasticState {
+class LastStrain {
     S value_{};
 
 public:
-    constexpr const S& current_value()   const noexcept { return  value_; }
+    constexpr const S& current()   const noexcept { return  value_; }
     constexpr const S* current_value_p() const noexcept { return &value_; }
 
-    constexpr void update(const S& s) { value_ = s; }
-    constexpr void update(S&& s)      { value_ = std::move(s); }
+    constexpr void push(const S& s) { value_ = s; }
+    constexpr void push(S&& s)      { value_ = std::move(s); }
 
     // --- Rule of zero: all special members defaulted --------------------------
-    constexpr ElasticState() = default;
-    constexpr ~ElasticState() = default;
+    constexpr LastStrain() = default;
+    constexpr ~LastStrain() = default;
 
-    constexpr ElasticState(const ElasticState&) = default;
-    constexpr ElasticState(ElasticState&&) noexcept = default;
-    constexpr ElasticState& operator=(const ElasticState&) = default;
-    constexpr ElasticState& operator=(ElasticState&&) noexcept = default;
+    constexpr LastStrain(const LastStrain&) = default;
+    constexpr LastStrain(LastStrain&&) noexcept = default;
+    constexpr LastStrain& operator=(const LastStrain&) = default;
+    constexpr LastStrain& operator=(LastStrain&&) noexcept = default;
 
     // --- Converting constructors (explicit to prevent implicit conversions) ---
-    explicit constexpr ElasticState(const S& s) : value_{s} {}
-    explicit constexpr ElasticState(S&& s)      : value_{std::move(s)} {}
+    explicit constexpr LastStrain(const S& s) : value_{s} {}
+    explicit constexpr LastStrain(S&& s)      : value_{std::move(s)} {}
 };
 
 template <typename S>
-using CommittedState = ElasticState<S>;
+using CommittedState = LastStrain<S>;
 
 // =============================================================================
 // History storage backends
@@ -96,7 +96,7 @@ using CommittedState = ElasticState<S>;
 namespace fall_n::mat::detail {
 
 template <typename S, typename ContainerT = std::vector<S>>
-class DynamicHistoryStorage {
+class VectorBuffer {
     ContainerT values_{};
 
 public:
@@ -120,19 +120,19 @@ public:
         return values_[i];
     }
 
-    explicit constexpr DynamicHistoryStorage(const S& s) : values_{s} {}
-    explicit constexpr DynamicHistoryStorage(S&& s) { values_.emplace_back(std::move(s)); }
+    explicit constexpr VectorBuffer(const S& s) : values_{s} {}
+    explicit constexpr VectorBuffer(S&& s) { values_.emplace_back(std::move(s)); }
 
-    constexpr DynamicHistoryStorage() = default;
-    constexpr ~DynamicHistoryStorage() = default;
-    constexpr DynamicHistoryStorage(const DynamicHistoryStorage&) = default;
-    constexpr DynamicHistoryStorage(DynamicHistoryStorage&&) noexcept = default;
-    constexpr DynamicHistoryStorage& operator=(const DynamicHistoryStorage&) = default;
-    constexpr DynamicHistoryStorage& operator=(DynamicHistoryStorage&&) noexcept = default;
+    constexpr VectorBuffer() = default;
+    constexpr ~VectorBuffer() = default;
+    constexpr VectorBuffer(const VectorBuffer&) = default;
+    constexpr VectorBuffer(VectorBuffer&&) noexcept = default;
+    constexpr VectorBuffer& operator=(const VectorBuffer&) = default;
+    constexpr VectorBuffer& operator=(VectorBuffer&&) noexcept = default;
 };
 
 template <typename S, std::size_t Capacity>
-class CircularHistoryStorage {
+class RingBuffer {
     static_assert(Capacity > 0, "CircularHistoryStorage requires Capacity > 0");
     static_assert(std::default_initializable<S>,
                   "CircularHistoryStorage currently requires default-initializable state variables");
@@ -141,7 +141,7 @@ class CircularHistoryStorage {
     std::size_t size_{0};
     std::size_t next_{0};
 
-    [[nodiscard]] constexpr std::size_t logical_start_() const noexcept {
+    [[nodiscard]] constexpr std::size_t start() const noexcept {
         return size_ < Capacity ? 0 : next_;
     }
 
@@ -179,18 +179,18 @@ public:
 
     [[nodiscard]] constexpr const S& operator[](std::size_t i) const noexcept {
         assert(i < size_ && "CircularHistoryStorage index out of bounds");
-        return values_[(logical_start_() + i) % Capacity];
+        return values_[(start() + i) % Capacity];
     }
 
-    explicit constexpr CircularHistoryStorage(const S& s) { push_back(s); }
-    explicit constexpr CircularHistoryStorage(S&& s) { push_back(std::move(s)); }
+    explicit constexpr RingBuffer(const S& s) { push_back(s); }
+    explicit constexpr RingBuffer(S&& s) { push_back(std::move(s)); }
 
-    constexpr CircularHistoryStorage() = default;
-    constexpr ~CircularHistoryStorage() = default;
-    constexpr CircularHistoryStorage(const CircularHistoryStorage&) = default;
-    constexpr CircularHistoryStorage(CircularHistoryStorage&&) noexcept = default;
-    constexpr CircularHistoryStorage& operator=(const CircularHistoryStorage&) = default;
-    constexpr CircularHistoryStorage& operator=(CircularHistoryStorage&&) noexcept = default;
+    constexpr RingBuffer() = default;
+    constexpr ~RingBuffer() = default;
+    constexpr RingBuffer(const RingBuffer&) = default;
+    constexpr RingBuffer(RingBuffer&&) noexcept = default;
+    constexpr RingBuffer& operator=(const RingBuffer&) = default;
+    constexpr RingBuffer& operator=(RingBuffer&&) noexcept = default;
 };
 
 // =============================================================================
@@ -204,13 +204,13 @@ public:
 
 namespace fall_n::mat {
 
-template <typename S, typename StorageT = detail::DynamicHistoryStorage<S>>
-requires detail::HistoryStorageFor<StorageT, S>
-class MemoryState {
+template <typename S, typename StorageT = detail::VectorBuffer<S>>
+requires detail::HistoryBuffer<StorageT, S>
+class StrainHistory {
     StorageT value_{};
 
 public:
-    constexpr const S& current_value() const noexcept {
+    constexpr const S& current() const noexcept {
         return value_.back();
     }
 
@@ -225,33 +225,33 @@ public:
         return value_[i];
     }
 
-    constexpr void update(const S& s) { value_.push_back(s); }
-    constexpr void update(S&& s)      { value_.push_back(std::move(s)); }
+    constexpr void push(const S& s) { value_.push_back(s); }
+    constexpr void push(S&& s)      { value_.push_back(std::move(s)); }
 
     // --- Rule of zero ---------------------------------------------------------
-    constexpr MemoryState() = default;
-    constexpr ~MemoryState() = default;
+    constexpr StrainHistory() = default;
+    constexpr ~StrainHistory() = default;
 
-    constexpr MemoryState(const MemoryState&) = default;
-    constexpr MemoryState(MemoryState&&) noexcept = default;
-    constexpr MemoryState& operator=(const MemoryState&) = default;
-    constexpr MemoryState& operator=(MemoryState&&) noexcept = default;
+    constexpr StrainHistory(const StrainHistory&) = default;
+    constexpr StrainHistory(StrainHistory&&) noexcept = default;
+    constexpr StrainHistory& operator=(const StrainHistory&) = default;
+    constexpr StrainHistory& operator=(StrainHistory&&) noexcept = default;
 
     // --- Converting constructors ----------------------------------------------
-    explicit constexpr MemoryState(const S& s) : value_{s} {}
-    explicit constexpr MemoryState(S&& s) : value_{std::move(s)} {}
+    explicit constexpr StrainHistory(const S& s) : value_{s} {}
+    explicit constexpr StrainHistory(S&& s) : value_{std::move(s)} {}
 };
 
 template <typename S>
-using HistoryState = MemoryState<S>;
+using HistoryState = StrainHistory<S>;
 
 template <typename S, std::size_t Capacity>
-using CircularHistoryState = MemoryState<S, detail::CircularHistoryStorage<S, Capacity>>;
+using CircularHistoryState = StrainHistory<S, detail::RingBuffer<S, Capacity>>;
 
 template <std::size_t Capacity>
-struct CircularHistoryPolicy {
+struct StrainRing {
     template <typename S>
-    using Policy = CircularHistoryState<S, Capacity>;
+    using store_type = CircularHistoryState<S, Capacity>;
 };
 
 // =============================================================================
@@ -263,21 +263,21 @@ struct CircularHistoryPolicy {
 // need try/accept/reject workflows without coupling that logic to the law.
 
 template <typename S>
-class TrialCommittedState {
+class TrialStrain {
     S committed_{};
     S trial_{};
     bool has_trial_{false};
 
 public:
-    [[nodiscard]] constexpr const S& current_value() const noexcept {
+    [[nodiscard]] constexpr const S& current() const noexcept {
         return has_trial_ ? trial_ : committed_;
     }
 
     [[nodiscard]] constexpr const S* current_value_p() const noexcept {
-        return std::addressof(current_value());
+        return std::addressof(current());
     }
 
-    [[nodiscard]] constexpr const S& committed_value() const noexcept {
+    [[nodiscard]] constexpr const S& committed() const noexcept {
         return committed_;
     }
 
@@ -285,7 +285,7 @@ public:
         return std::addressof(committed_);
     }
 
-    [[nodiscard]] constexpr const S& trial_value() const noexcept {
+    [[nodiscard]] constexpr const S& trial() const noexcept {
         return has_trial_ ? trial_ : committed_;
     }
 
@@ -293,41 +293,41 @@ public:
         return has_trial_ ? std::addressof(trial_) : nullptr;
     }
 
-    [[nodiscard]] constexpr bool has_trial_value() const noexcept {
+    [[nodiscard]] constexpr bool has_trial() const noexcept {
         return has_trial_;
     }
 
-    constexpr void update(const S& s) {
+    constexpr void push(const S& s) {
         trial_ = s;
         has_trial_ = true;
     }
 
-    constexpr void update(S&& s) {
+    constexpr void push(S&& s) {
         trial_ = std::move(s);
         has_trial_ = true;
     }
 
-    constexpr void commit_trial() {
+    constexpr void commit() {
         if (has_trial_) {
             committed_ = trial_;
             has_trial_ = false;
         }
     }
 
-    constexpr void revert_trial() noexcept {
+    constexpr void revert() noexcept {
         has_trial_ = false;
     }
 
-    constexpr TrialCommittedState() = default;
-    constexpr ~TrialCommittedState() = default;
+    constexpr TrialStrain() = default;
+    constexpr ~TrialStrain() = default;
 
-    constexpr TrialCommittedState(const TrialCommittedState&) = default;
-    constexpr TrialCommittedState(TrialCommittedState&&) noexcept = default;
-    constexpr TrialCommittedState& operator=(const TrialCommittedState&) = default;
-    constexpr TrialCommittedState& operator=(TrialCommittedState&&) noexcept = default;
+    constexpr TrialStrain(const TrialStrain&) = default;
+    constexpr TrialStrain(TrialStrain&&) noexcept = default;
+    constexpr TrialStrain& operator=(const TrialStrain&) = default;
+    constexpr TrialStrain& operator=(TrialStrain&&) noexcept = default;
 
-    explicit constexpr TrialCommittedState(const S& s) : committed_{s} {}
-    explicit constexpr TrialCommittedState(S&& s) : committed_{std::move(s)} {}
+    explicit constexpr TrialStrain(const S& s) : committed_{s} {}
+    explicit constexpr TrialStrain(S&& s) : committed_{std::move(s)} {}
 };
 
 }  // namespace fall_n::mat

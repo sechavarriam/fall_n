@@ -175,18 +175,18 @@ struct KentParkCyclicResult {
 
 inline KentParkCyclicResult
 drive_kent_park_cyclic(double fpc,
-                       mat::KentParkConcreteTensionConfig tension,
+                       mat::KentParkParameters tension,
                        const std::vector<StrainPoint>& protocol,
                        double rho_s = 0.0,
                        double fyh = 0.0,
                        double h_prime = 0.0,
                        double sh = 0.0)
 {
-    if (tension.tensile_strength <= 0.0) {
-        tension.tensile_strength = 0.10 * fpc;
+    if (tension.ft <= 0.0) {
+        tension.ft = 0.10 * fpc;
     }
 
-    Material<mat::UniaxialMaterial> mat = (rho_s > 0.0)
+    Material<mat::Uniaxial> mat = (rho_s > 0.0)
         ? make_confined_concrete(fpc, tension, rho_s, fyh, h_prime, sh)
         : make_unconfined_concrete(fpc, tension);
 
@@ -205,8 +205,8 @@ drive_kent_park_cyclic(double fpc,
         mat::Strain<1> eps;
         eps[0] = pt.strain;
 
-        mat.update_state(eps);
-        double sig = mat.compute_response(eps).components();
+        mat.set_strain(eps);
+        double sig = mat.stress(eps).components();
         double Et  = mat.tangent(eps)(0, 0);
         mat.commit(eps);
 
@@ -239,8 +239,8 @@ drive_kent_park_cyclic(double fpc,
 {
     return drive_kent_park_cyclic(
         fpc,
-        mat::KentParkConcreteTensionConfig{
-            .tensile_strength = ft < 0.0 ? 0.10 * fpc : ft,
+        mat::KentParkParameters{
+            .ft = ft < 0.0 ? 0.10 * fpc : ft,
         },
         protocol,
         rho_s,
@@ -264,7 +264,7 @@ inline SteelCyclicResult
 drive_menegotto_pinto_cyclic(double E, double fy, double b,
                               const std::vector<StrainPoint>& protocol)
 {
-    Material<mat::UniaxialMaterial> mat = make_steel_fiber_material(E, fy, b);
+    Material<mat::Uniaxial> mat = make_steel_fiber_material(E, fy, b);
 
     SteelCyclicResult result;
     result.records.reserve(protocol.size() + 1);
@@ -281,8 +281,8 @@ drive_menegotto_pinto_cyclic(double E, double fy, double b,
         mat::Strain<1> eps;
         eps[0] = pt.strain;
 
-        mat.update_state(eps);
-        double sig = mat.compute_response(eps).components();
+        mat.set_strain(eps);
+        double sig = mat.stress(eps).components();
         double Et  = mat.tangent(eps)(0, 0);
         mat.commit(eps);
 
@@ -332,7 +332,7 @@ struct MomentCurvatureResult {
 /// The protocol provides curvature values; axial force = 0 (pure bending).
 /// Bending axis: z (strong axis) → curvature = kappa_y (index 1 in generalised strains)
 inline MomentCurvatureResult
-drive_moment_curvature(Material<mat::TimoshenkoBeam3D>& section_material,
+drive_moment_curvature(Material<mat::Timoshenko3D>& section_material,
                        const std::vector<StrainPoint>& curvature_protocol,
                        int bending_axis = 1)  // 1=strong(y), 2=weak(z)
 {
@@ -353,17 +353,17 @@ drive_moment_curvature(Material<mat::TimoshenkoBeam3D>& section_material,
     bool yield_detected = false;
 
     // Elastic tangent for yield detection
-    mat::BeamGeneralizedStrain<6, 3> zero_strain;
-    section_material.update_state(zero_strain);
+    mat::BeamStrain<6, 3> zero_strain;
+    section_material.set_strain(zero_strain);
     double EI_elastic = section_material.tangent(zero_strain)(bending_axis, bending_axis);
     section_material.revert();
 
     for (const auto& pt : curvature_protocol) {
-        mat::BeamGeneralizedStrain<6, 3> gen_strain;
+        mat::BeamStrain<6, 3> gen_strain;
         gen_strain[bending_axis] = pt.strain;  // curvature
 
-        section_material.update_state(gen_strain);
-        auto sigma = section_material.compute_response(gen_strain);
+        section_material.set_strain(gen_strain);
+        auto sigma = section_material.stress(gen_strain);
         auto D     = section_material.tangent(gen_strain);
         section_material.commit(gen_strain);
 

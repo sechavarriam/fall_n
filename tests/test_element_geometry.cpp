@@ -714,7 +714,7 @@ struct ShellFixture {
 
     // Material: E=200, ν=0.3, t=0.1
     fall_n::mat::MindlinShellMaterial mat_inst{200.0, 0.3, 0.1};
-    fall_n::Material<fall_n::mat::MindlinReissnerShell3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::Shell3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
     ShellFixture(double Lx = 1.0, double Ly = 1.0)
         : n0{0,  0.0, 0.0, 0.0}
@@ -728,7 +728,7 @@ struct ShellFixture {
     }
 
     auto make_shell() {
-        return ShellElement<fall_n::mat::MindlinReissnerShell3D>{&geom, mat};
+        return ShellElement<fall_n::mat::Shell3D>{&geom, mat};
     }
 };
 
@@ -741,7 +741,7 @@ struct ShellFixture {
 
 TEST_CASE("MITC4 shell constitutive matrix is block diagonal") {
     const double E = 200.0, nu = 0.3, t = 0.1;
-    fall_n::mat::MindlinShellSection sec(E, nu, t);
+    fall_n::mat::ElasticShellSection sec(E, nu, t);
 
     auto D = sec.stiffness_matrix();
 

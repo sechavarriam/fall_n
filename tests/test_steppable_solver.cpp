@@ -45,7 +45,7 @@ static void create_unit_cube(fall_n::Domain<DIM>& D) {
     D.build();
 }
 
-using Policy = fall_n::mat::ThreeDimensionalMaterial;
+using Policy = fall_n::mat::Solid3D;
 using LinA   = fall_n::LinearAnalysis<Policy, fall_n::kin::SmallStrain>;
 using NLA    = fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain>;
 using NLA_TL = fall_n::NonlinearAnalysis<Policy, fall_n::kin::TotalLagrangian>;
@@ -60,22 +60,22 @@ using ArcTL  = fall_n::ArcLengthSolver<Policy, fall_n::kin::TotalLagrangian>;
 using ContSmallElem = ContinuumElement<Policy, NDOF, fall_n::kin::SmallStrain>;
 using ContTLElem    = ContinuumElement<Policy, NDOF, fall_n::kin::TotalLagrangian>;
 using ContULElem    = ContinuumElement<Policy, NDOF, fall_n::kin::UpdatedLagrangian>;
-using BeamCRElem    = BeamElement<fall_n::mat::TimoshenkoBeam3D, 3, fall_n::kin::beam::Corotational>;
-using BeamSRElem    = BeamElement<fall_n::mat::TimoshenkoBeam3D, 3, fall_n::kin::beam::SmallRotation>;
+using BeamCRElem    = BeamElement<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational>;
+using BeamSRElem    = BeamElement<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>;
 using ShellSRElem   = MITC4Shell<>;
-using ShellCRElem   = MITC4Shell<fall_n::mat::MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>;
+using ShellCRElem   = MITC4Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>;
 using BeamCRPolicy  = SingleElementPolicy<BeamCRElem>;
 using BeamSRPolicy  = SingleElementPolicy<BeamSRElem>;
 using ShellSRPolicy = SingleElementPolicy<ShellSRElem>;
 using ShellCRPolicy = SingleElementPolicy<ShellCRElem>;
-using BeamSRModel   = Model<fall_n::mat::TimoshenkoBeam3D, fall_n::kin::beam::SmallRotation, 6, BeamSRPolicy>;
-using BeamCRModel   = Model<fall_n::mat::TimoshenkoBeam3D, fall_n::kin::beam::Corotational, 6, BeamCRPolicy>;
-using ShellSRModel  = Model<fall_n::mat::MindlinReissnerShell3D, fall_n::kin::shell::SmallRotation, 6, ShellSRPolicy>;
-using ShellCRModel  = Model<fall_n::mat::MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational, 6, ShellCRPolicy>;
-using BeamSRLin     = fall_n::LinearAnalysis<fall_n::mat::TimoshenkoBeam3D, fall_n::kin::beam::SmallRotation, 6, BeamSRPolicy>;
-using BeamCRNLA     = fall_n::NonlinearAnalysis<fall_n::mat::TimoshenkoBeam3D, fall_n::kin::beam::Corotational, 6, BeamCRPolicy>;
-using ShellSRLin    = fall_n::LinearAnalysis<fall_n::mat::MindlinReissnerShell3D, fall_n::kin::shell::SmallRotation, 6, ShellSRPolicy>;
-using ShellCRNLA    = fall_n::NonlinearAnalysis<fall_n::mat::MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational, 6, ShellCRPolicy>;
+using BeamSRModel   = Model<fall_n::mat::Timoshenko3D, fall_n::kin::beam::SmallRotation, 6, BeamSRPolicy>;
+using BeamCRModel   = Model<fall_n::mat::Timoshenko3D, fall_n::kin::beam::Corotational, 6, BeamCRPolicy>;
+using ShellSRModel  = Model<fall_n::mat::Shell3D, fall_n::kin::shell::SmallRotation, 6, ShellSRPolicy>;
+using ShellCRModel  = Model<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational, 6, ShellCRPolicy>;
+using BeamSRLin     = fall_n::LinearAnalysis<fall_n::mat::Timoshenko3D, fall_n::kin::beam::SmallRotation, 6, BeamSRPolicy>;
+using BeamCRNLA     = fall_n::NonlinearAnalysis<fall_n::mat::Timoshenko3D, fall_n::kin::beam::Corotational, 6, BeamCRPolicy>;
+using ShellSRLin    = fall_n::LinearAnalysis<fall_n::mat::Shell3D, fall_n::kin::shell::SmallRotation, 6, ShellSRPolicy>;
+using ShellCRNLA    = fall_n::NonlinearAnalysis<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational, 6, ShellCRPolicy>;
 
 // The analyses hand PETSc pointers into themselves as callback contexts
 // (SNES function/Jacobian, TS I2Function/I2Jacobian/monitor), so they are

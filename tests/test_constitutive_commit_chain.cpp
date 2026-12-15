@@ -22,35 +22,35 @@ static constexpr std::size_t NDOF = DIM;
 // =============================================================================
 
 TEST_CASE("trial committed state semantics") {
-    fall_n::mat::TrialCommittedState<double> state;
+    fall_n::mat::TrialStrain<double> state;
 
     // Initial: no trial, committed = 0, current = committed
-    CHECK(!state.has_trial_value());
-    CHECK(state.committed_value() == 0.0);
-    CHECK(state.current_value() == 0.0);
+    CHECK(!state.has_trial());
+    CHECK(state.committed() == 0.0);
+    CHECK(state.current() == 0.0);
 
     // Update sets the trial; committed is unchanged and current = trial
-    state.update(42.0);
-    CHECK(state.has_trial_value());
-    CHECK(state.trial_value() == 42.0);
-    CHECK(state.committed_value() == 0.0);
-    CHECK(state.current_value() == 42.0);
+    state.push(42.0);
+    CHECK(state.has_trial());
+    CHECK(state.trial() == 42.0);
+    CHECK(state.committed() == 0.0);
+    CHECK(state.current() == 42.0);
 
     // Commit trial
-    state.commit_trial();
-    CHECK(!state.has_trial_value());
-    CHECK(state.committed_value() == 42.0);
-    CHECK(state.current_value() == 42.0);
+    state.commit();
+    CHECK(!state.has_trial());
+    CHECK(state.committed() == 42.0);
+    CHECK(state.current() == 42.0);
 
     // Update again, then revert
-    state.update(99.0);
-    CHECK(state.trial_value() == 99.0);
-    CHECK(state.committed_value() == 42.0);
+    state.push(99.0);
+    CHECK(state.trial() == 99.0);
+    CHECK(state.committed() == 42.0);
 
-    state.revert_trial();
-    CHECK(!state.has_trial_value());
-    CHECK(state.committed_value() == 42.0);
-    CHECK(state.current_value() == 42.0);
+    state.revert();
+    CHECK(!state.has_trial());
+    CHECK(state.committed() == 42.0);
+    CHECK(state.current() == 42.0);
 }
 
 // =============================================================================
@@ -58,7 +58,7 @@ TEST_CASE("trial committed state semantics") {
 // =============================================================================
 
 TEST_CASE("elastic material commit with the pass-through integrator") {
-    using Policy  = fall_n::mat::ThreeDimensionalMaterial;
+    using Policy  = fall_n::mat::Solid3D;
     using StateT  = typename Policy::StateVariableT;
     using MatrixT = Eigen::Matrix<double, StateT::num_components,
                                           StateT::num_components>;
@@ -84,7 +84,7 @@ TEST_CASE("elastic material commit with the pass-through integrator") {
     CHECK((C0 - C2).norm() < 1e-12);
 
     // Positive strain gives positive stress
-    auto sigma = mat.compute_response(strain1);
+    auto sigma = mat.stress(strain1);
     double sigma_xx = sigma[0];
     CHECK(sigma_xx > 0.0);
 }
@@ -94,7 +94,7 @@ TEST_CASE("elastic material commit with the pass-through integrator") {
 // =============================================================================
 
 TEST_CASE("J2 plasticity commit chain") {
-    using Policy = fall_n::mat::ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::Solid3D;
     using StateT = typename Policy::StateVariableT;
 
     double E = 200.0, nu = 0.3, sigma_y = 0.250, H = 10.0;
@@ -105,12 +105,12 @@ TEST_CASE("J2 plasticity commit chain") {
     StateT strain_elastic{};
     strain_elastic[0] = 0.0005;  // small uniaxial strain
 
-    auto sigma_e = plasticity.compute_response(strain_elastic);
+    auto sigma_e = plasticity.stress(strain_elastic);
     CHECK(sigma_e[0] > 0.0);
 
     // ── Step 2: update internal variables at elastic strain ──
-    plasticity.update(strain_elastic);
-    auto alpha_before = plasticity.internal_state();
+    plasticity.commit(strain_elastic);
+    auto alpha_before = plasticity.state();
     double eps_p_before = alpha_before.eps_bar_p();
     CHECK(std::abs(eps_p_before) < 1e-14);
 
@@ -118,9 +118,9 @@ TEST_CASE("J2 plasticity commit chain") {
     StateT strain_plastic{};
     strain_plastic[0] = 0.01;  // large uniaxial strain -> yielding
 
-    (void)plasticity.compute_response(strain_plastic);
-    plasticity.update(strain_plastic);
-    auto alpha_after = plasticity.internal_state();
+    (void)plasticity.stress(strain_plastic);
+    plasticity.commit(strain_plastic);
+    auto alpha_after = plasticity.state();
     double eps_p_after = alpha_after.eps_bar_p();
     CHECK(eps_p_after > 1e-6);
 
@@ -133,7 +133,7 @@ TEST_CASE("J2 plasticity commit chain") {
 // =============================================================================
 
 TEST_CASE("type-erased material with plasticity commit") {
-    using Policy = fall_n::mat::ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::Solid3D;
     using StateT = typename Policy::StateVariableT;
 
     double E = 200.0, nu = 0.3, sigma_y = 0.250, H = 10.0;
@@ -146,20 +146,20 @@ TEST_CASE("type-erased material with plasticity commit") {
     // ── Evaluate at elastic strain ──
     StateT strain_e{};
     strain_e[0] = 0.0005;
-    auto sigma_e = mat.compute_response(strain_e);
+    auto sigma_e = mat.stress(strain_e);
     CHECK(sigma_e[0] > 0.0);
 
     // ── Evaluate at plastic strain (side-effect free) ──
     StateT strain_p{};
     strain_p[0] = 0.01;
-    (void)mat.compute_response(strain_p);
+    (void)mat.stress(strain_p);
 
     // ── Commit the plastic strain ──
     mat.commit(strain_p);
 
     // After commit, unloading to the elastic strain should give a different
     // stress because the committed eps_p is nonzero.
-    auto sigma_after = mat.compute_response(strain_e);
+    auto sigma_after = mat.stress(strain_e);
     double stress_diff = std::abs(sigma_after[0] - sigma_e[0]);
     CHECK(stress_diff > 1e-6);
 }
@@ -190,7 +190,7 @@ static void create_unit_cube(fall_n::Domain<DIM>& D) {
 // =============================================================================
 
 TEST_CASE("SNES single-step solve with commit") {
-    using Policy = fall_n::mat::ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
@@ -232,7 +232,7 @@ TEST_CASE("SNES single-step solve with commit") {
 // =============================================================================
 
 TEST_CASE("incremental solve commit chain over three steps") {
-    using Policy = fall_n::mat::ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<DIM> D;
     create_unit_cube(D);

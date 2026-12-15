@@ -33,19 +33,19 @@
 class OrthotropicBimodularConcreteProxy {
 
 public:
-    using MaterialPolicyT = fall_n::mat::ThreeDimensionalMaterial;
-    using KinematicT = typename MaterialPolicyT::StrainT;
-    using ConjugateT = typename MaterialPolicyT::StressT;
-    using TangentT = fall_n::mat::TangentMatrix<KinematicT, ConjugateT>;
+    using space_type = fall_n::mat::Solid3D;
+    using strain_type = typename space_type::strain_type;
+    using stress_type = typename space_type::stress_type;
+    using tangent_type = fall_n::mat::TangentMatrix<strain_type, stress_type>;
 
-    using StrainT = KinematicT;
-    using StressT = ConjugateT;
-    using ConstitutiveStateT = CommittedConstitutiveState<StrainT>;
-    using MaterialStateT = ConstitutiveStateT;
-    using StateVariableT = typename ConstitutiveStateT::StateVariableT;
+    using StrainT = strain_type;
+    using StressT = stress_type;
+    using storage_type = CommittedConstitutiveState<strain_type>;
+    using MaterialStateT = storage_type;
+    using StateVariableT = typename storage_type::StateVariableT;
 
-    static constexpr std::size_t dim = KinematicT::dim;
-    static constexpr std::size_t num_components = KinematicT::num_components;
+    static constexpr std::size_t dim = strain_type::dim;
+    static constexpr std::size_t num_components = strain_type::num_components;
 
 private:
     std::array<double, 3> compression_moduli_mpa_{};
@@ -111,9 +111,9 @@ public:
         return shear_moduli_mpa_;
     }
 
-    [[nodiscard]] TangentT tangent(const KinematicT& strain) const
+    [[nodiscard]] tangent_type tangent(const strain_type& strain) const
     {
-        TangentT C = TangentT::Zero();
+        tangent_type C = tangent_type::Zero();
         C(0, 0) = normal_modulus_for_axis(0, strain[0]);
         C(1, 1) = normal_modulus_for_axis(1, strain[1]);
         C(2, 2) = normal_modulus_for_axis(2, strain[2]);
@@ -123,16 +123,16 @@ public:
         return C;
     }
 
-    [[nodiscard]] ConjugateT compute_response(const KinematicT& strain) const
+    [[nodiscard]] stress_type stress(const strain_type& strain) const
     {
-        ConjugateT stress;
+        stress_type stress;
         stress.set_components(tangent(strain) * strain.components());
         return stress;
     }
 };
 
 static_assert(
-    fall_n::mat::ConstitutiveRelation<OrthotropicBimodularConcreteProxy>,
+    fall_n::mat::Law<OrthotropicBimodularConcreteProxy>,
     "OrthotropicBimodularConcreteProxy must satisfy ConstitutiveRelation");
 
 #endif // FALL_N_CONSTITUTIVE_ORTHOTROPIC_BIMODULAR_CONCRETE_PROXY_HH

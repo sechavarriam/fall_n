@@ -1623,11 +1623,11 @@ public:
                 record.position = mapped_point_(sp.xi);
                 record.displacement = jump;
                 const auto& plane_descriptor = crack_planes_[plane];
-                record.plane_id = plane_descriptor.plane_id;
-                record.sequence_id = plane_descriptor.sequence_id;
+                record.plane = plane_descriptor.plane_id;
+                record.sequence = plane_descriptor.sequence_id;
                 record.activation_step = plane_descriptor.activation_step;
                 record.activation_time = plane_descriptor.activation_time;
-                record.source_id = source_id(plane_descriptor.source);
+                record.source = source_id(plane_descriptor.source);
                 record.num_cracks = 1;
                 record.normal_1 = traction_measure.normal;
                 record.opening_1 = split.normal_opening;
@@ -1636,11 +1636,11 @@ public:
                 record.damage = response.damage;
                 record.damage_scalar_available = true;
                 record.fracture_history_available = true;
-                record.sigma_o_max =
+                record.peak_normal =
                     response.traction.dot(traction_measure.normal);
-                record.tau_o_max =
+                record.peak_shear =
                     (response.traction -
-                     record.sigma_o_max * traction_measure.normal).norm();
+                     record.peak_normal * traction_measure.normal).norm();
                 records.push_back(record);
             }
         }
@@ -1697,7 +1697,7 @@ public:
             const double Jdet = geometry_->measure_density(ref_pt);
             const auto kin = shifted_heaviside_kinematics_(xi, u_e);
             const auto strain = strain_state_(kin.strain);
-            const auto sigma = material_points_[gp].compute_response(strain);
+            const auto sigma = material_points_[gp].stress(strain);
             const auto sigma_assembly =
                 kin::assembly_stress_voigt<KinematicPolicy, dim>(
                     sigma.components(),
@@ -1905,7 +1905,7 @@ public:
             const auto kin = shifted_heaviside_kinematics_(xi, u_e);
             const auto strain = strain_state_(kin.strain);
             material_points_[gp].commit(strain);
-            material_points_[gp].update_state(strain);
+            material_points_[gp].set_strain(strain);
         }
         add_cohesive_terms_(u_e, nullptr, nullptr, true);
     }

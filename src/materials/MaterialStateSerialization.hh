@@ -43,7 +43,7 @@ namespace fall_n::mat {
 /// A state struct is trivially serializable iff it is trivially copyable
 /// and standard-layout (so its byte representation is well-defined).
 template <typename T>
-concept TriviallySerializableState =
+concept Serializable =
     std::is_trivially_copyable_v<T> &&
     std::is_standard_layout_v<T> &&
     !std::is_pointer_v<T>;
@@ -61,18 +61,18 @@ concept HasSerializationTag = requires {
 
 namespace fall_n::mat::detail {
 
-struct MaterialStateBlobHeader {
-    static constexpr std::uint32_t kMagic   = 0x464E5330u; // "FNS0"
-    static constexpr std::uint32_t kVersion = 1u;
+struct BlobHeader {
+    static constexpr std::uint32_t magic_value   = 0x464E5330u; // "FNS0"
+    static constexpr std::uint32_t format_version = 1u;
 
-    std::uint32_t magic{kMagic};
-    std::uint32_t version{kVersion};
+    std::uint32_t magic{magic_value};
+    std::uint32_t version{format_version};
     std::uint32_t payload_bytes{0};
     std::uint32_t type_hash{0};   // FNV-1a of the serialization tag
 };
 
 [[nodiscard]] constexpr std::uint32_t
-fnv1a_hash_32(std::string_view s) noexcept
+fnv1a(std::string_view s) noexcept
 {
     std::uint32_t h = 0x811C9DC5u;
     for (char c : s) {
@@ -88,25 +88,25 @@ fnv1a_hash_32(std::string_view s) noexcept
 
 namespace fall_n::mat {
 
-template <TriviallySerializableState T>
-[[nodiscard]] constexpr std::size_t serialized_size_of() noexcept
+template <Serializable T>
+[[nodiscard]] constexpr std::size_t serialized_size() noexcept
 {
-    return sizeof(detail::MaterialStateBlobHeader) + sizeof(T);
+    return sizeof(detail::BlobHeader) + sizeof(T);
 }
 
 /// Write `state` into `dst`. Returns the number of bytes written, or
 /// 0 if the buffer is too small.
-template <TriviallySerializableState T>
-std::size_t serialize_state_bytes(const T& state,
+template <Serializable T>
+std::size_t serialize(const T& state,
                                   std::span<std::byte> dst,
                                   std::string_view tag = {}) noexcept
 {
-    constexpr std::size_t total = sizeof(detail::MaterialStateBlobHeader) + sizeof(T);
+    constexpr std::size_t total = sizeof(detail::BlobHeader) + sizeof(T);
     if (dst.size() < total) return 0;
 
-    detail::MaterialStateBlobHeader hdr{};
+    detail::BlobHeader hdr{};
     hdr.payload_bytes = static_cast<std::uint32_t>(sizeof(T));
-    hdr.type_hash     = detail::fnv1a_hash_32(tag);
+    hdr.type_hash     = detail::fnv1a(tag);
 
     std::memcpy(dst.data(), &hdr, sizeof(hdr));
     std::memcpy(dst.data() + sizeof(hdr), &state, sizeof(T));
@@ -116,20 +116,20 @@ std::size_t serialize_state_bytes(const T& state,
 /// Read a state from `src`. Returns true on success and writes the
 /// state into `out`. Returns false if the magic, version, type hash, or
 /// payload size mismatches.
-template <TriviallySerializableState T>
-bool deserialize_state_bytes(std::span<const std::byte> src,
+template <Serializable T>
+bool deserialize(std::span<const std::byte> src,
                              T& out,
                              std::string_view tag = {}) noexcept
 {
-    constexpr std::size_t total = sizeof(detail::MaterialStateBlobHeader) + sizeof(T);
+    constexpr std::size_t total = sizeof(detail::BlobHeader) + sizeof(T);
     if (src.size() < total) return false;
 
-    detail::MaterialStateBlobHeader hdr{};
+    detail::BlobHeader hdr{};
     std::memcpy(&hdr, src.data(), sizeof(hdr));
-    if (hdr.magic != detail::MaterialStateBlobHeader::kMagic)   return false;
-    if (hdr.version != detail::MaterialStateBlobHeader::kVersion) return false;
+    if (hdr.magic != detail::BlobHeader::magic_value)   return false;
+    if (hdr.version != detail::BlobHeader::format_version) return false;
     if (hdr.payload_bytes != sizeof(T))                  return false;
-    if (hdr.type_hash != detail::fnv1a_hash_32(tag))             return false;
+    if (hdr.type_hash != detail::fnv1a(tag))             return false;
 
     std::memcpy(&out, src.data() + sizeof(hdr), sizeof(T));
     return true;

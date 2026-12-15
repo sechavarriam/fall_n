@@ -20,7 +20,7 @@
 namespace {
 
 static constexpr std::size_t dim = 3;
-using Policy = fall_n::mat::ThreeDimensionalMaterial;
+using Policy = fall_n::mat::Solid3D;
 
 void create_unit_cube(fall_n::Domain<dim>& domain)
 {

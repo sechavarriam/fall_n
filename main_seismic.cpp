@@ -117,8 +117,8 @@ static constexpr int    DAMAGE_INTERVAL   = 10;      // evaluate damage every 10
 
 // ── Type aliases ──────────────────────────────────────────────────────────────
 using StructuralPolicy = SingleElementPolicy<StructuralElement>;
-using StructuralModel  = Model<fall_n::mat::TimoshenkoBeam3D, fall_n::kin::SmallStrain, NDOF, StructuralPolicy>;
-using DynamicSolver    = fall_n::DynamicAnalysis<fall_n::mat::TimoshenkoBeam3D, fall_n::kin::SmallStrain, NDOF, StructuralPolicy>;
+using StructuralModel  = Model<fall_n::mat::Timoshenko3D, fall_n::kin::SmallStrain, NDOF, StructuralPolicy>;
+using DynamicSolver    = fall_n::DynamicAnalysis<fall_n::mat::Timoshenko3D, fall_n::kin::SmallStrain, NDOF, StructuralPolicy>;
 
 // ── Formulation selection ─────────────────────────────────────────────────────
 enum class Formulation { LinearElastic, NonlinearSmallStrain, Corotational };
@@ -152,7 +152,7 @@ static auto make_elastic_column_material() {
     const double J   = 0.1406 * COLUMN_B * std::pow(COLUMN_H, 3);
     const double k   = 5.0 / 6.0;
     fall_n::mat::TimoshenkoBeamMaterial3D rel{Ec, Gc, A, Iy, Iz, J, k, k};
-    return fall_n::Material<fall_n::mat::TimoshenkoBeam3D>{rel, fall_n::mat::ElasticUpdate{}};
+    return fall_n::Material<fall_n::mat::Timoshenko3D>{rel, fall_n::mat::ElasticUpdate{}};
 }
 
 static auto make_elastic_beam_material() {
@@ -164,7 +164,7 @@ static auto make_elastic_beam_material() {
     const double J   = 0.1406 * BEAM_B * std::pow(BEAM_H, 3);
     const double k   = 5.0 / 6.0;
     fall_n::mat::TimoshenkoBeamMaterial3D rel{Ec, Gc, A, Iy, Iz, J, k, k};
-    return fall_n::Material<fall_n::mat::TimoshenkoBeam3D>{rel, fall_n::mat::ElasticUpdate{}};
+    return fall_n::Material<fall_n::mat::Timoshenko3D>{rel, fall_n::mat::ElasticUpdate{}};
 }
 
 
@@ -208,7 +208,7 @@ static void run_seismic(Formulation formulation) {
 
     // Slab material — always elastic
     fall_n::mat::MindlinShellMaterial slab_relation{SLAB_E, NU_RC, SLAB_T};
-    const auto slab_material = fall_n::Material<fall_n::mat::MindlinReissnerShell3D>{slab_relation, fall_n::mat::ElasticUpdate{}};
+    const auto slab_material = fall_n::Material<fall_n::mat::Shell3D>{slab_relation, fall_n::mat::ElasticUpdate{}};
 
     // Frame materials — elastic or fiber depending on formulation
     std::vector<const fall_n::mesh::Cell<3>*> shell_geometries;
@@ -219,7 +219,7 @@ static void run_seismic(Formulation formulation) {
         const auto beam_mat = make_elastic_beam_material();
 
         elements = fall_n::StructuralModelBuilder<
-            BeamElem, ShellElem, fall_n::mat::TimoshenkoBeam3D, fall_n::mat::MindlinReissnerShell3D>{}
+            BeamElem, ShellElem, fall_n::mat::Timoshenko3D, fall_n::mat::Shell3D>{}
             .set_frame_material("Columns", col_mat)
             .set_frame_material("Beams",   beam_mat)
             .set_shell_material("Slabs",   slab_material)
@@ -252,7 +252,7 @@ static void run_seismic(Formulation formulation) {
         });
 
         elements = fall_n::StructuralModelBuilder<
-            BeamElem, ShellElem, fall_n::mat::TimoshenkoBeam3D, fall_n::mat::MindlinReissnerShell3D>{}
+            BeamElem, ShellElem, fall_n::mat::Timoshenko3D, fall_n::mat::Shell3D>{}
             .set_frame_material("Columns", column_material)
             .set_frame_material("Beams",   beam_material)
             .set_shell_material("Slabs",   slab_material)
@@ -496,10 +496,10 @@ int main(int argc, char** argv) {
                                      form = Formulation::Corotational;
     }
 
-    using SmallStrainBeam = BeamElement<fall_n::mat::TimoshenkoBeam3D, 3, fall_n::kin::beam::SmallRotation>;
-    using CorotBeam       = BeamElement<fall_n::mat::TimoshenkoBeam3D, 3, fall_n::kin::beam::Corotational>;
+    using SmallStrainBeam = BeamElement<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>;
+    using CorotBeam       = BeamElement<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational>;
     using SmallStrainShell = MITC4Shell<>;
-    using CorotShell       = MITC4Shell<fall_n::mat::MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>;
+    using CorotShell       = MITC4Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>;
 
     switch (form) {
         case Formulation::LinearElastic:

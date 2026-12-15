@@ -72,7 +72,7 @@
 
 
 template <std::size_t N,
-          typename BeamPolicy  = fall_n::mat::TimoshenkoBeam3D,
+          typename BeamPolicy  = fall_n::mat::Timoshenko3D,
           typename AsmPolicy   = assembly::DirectAssembly>
     requires (N >= 2)
 class TimoshenkoBeamN {
@@ -80,7 +80,7 @@ class TimoshenkoBeamN {
     // ========================= Constants & Types =============================
 
     static constexpr std::size_t dim           = 3; // always 3D
-    static constexpr std::size_t num_strains   = BeamPolicy::StrainT::num_components; // 6
+    static constexpr std::size_t num_strains   = BeamPolicy::strain_type::num_components; // 6
     static constexpr std::size_t dofs_per_node = 6;
     static constexpr std::size_t n_nodes       = N;
     static constexpr std::size_t total_dofs    = dofs_per_node * N;
@@ -347,7 +347,7 @@ public:
         std::size_t gp,
         const Eigen::Vector<double, total_dofs>& u_loc) const
     {
-        return sections_[gp].compute_response(sample_generalized_strain_at_gp(gp, u_loc));
+        return sections_[gp].stress(sample_generalized_strain_at_gp(gp, u_loc));
     }
 
     Eigen::Vector3d sample_centerline_translation_local(
@@ -396,7 +396,7 @@ public:
             const double ds_dx = geometry_->measure_density(xi_view);
 
             auto B_gp = B_local(xi_view[0], ds_dx);
-            auto C    = sections_[gp].C();
+            auto C    = sections_[gp].tangent();
 
             K_loc += w * ds_dx * (B_gp.transpose() * C * B_gp);
         }
@@ -431,7 +431,7 @@ public:
             StateVariableT strain;
             strain.set_components(B_gp * u_loc);
 
-            auto sigma = sections_[gp].compute_response(strain);
+            auto sigma = sections_[gp].stress(strain);
             f_loc += w * ds_dx * (B_gp.transpose() * sigma.components());
         }
 
@@ -501,7 +501,7 @@ public:
             strain.set_components(B_gp * u_loc);
 
             sections_[gp].commit(strain);
-            sections_[gp].update_state(strain);
+            sections_[gp].set_strain(strain);
         }
     }
 

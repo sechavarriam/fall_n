@@ -124,7 +124,7 @@ double first_entry(Mat a) {
 
 // Integrates the free vibration with step dt up to final_time.
 Run integrate(double dt) {
-    using Policy = fall_n::mat::ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<3> domain;
     build_cube(domain);

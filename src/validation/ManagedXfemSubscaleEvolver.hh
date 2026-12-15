@@ -202,7 +202,7 @@ public:
         SectionHomogenizedResponse committed_response{};
         ReducedRCManagedLocalStepResult last_step{};
         SubModelSolverResult last_result{};
-        mat::CrackSummary last_crack_summary{};
+        mat::CrackReport last_crack_summary{};
         MaterialHistoryTransferPacket trial_material_history{};
         MaterialHistoryTransferPacket committed_material_history{};
         std::optional<
@@ -465,13 +465,13 @@ public:
             make_section_material_history_packet_(trial_sample_, last_response_);
         has_trial_material_history_ = true;
         const auto crack_state = adapter_->local_crack_state();
-        if (crack_state.summary.total_cracks > 0 ||
-            crack_state.summary.fracture_history_available) {
-            last_crack_summary_ = crack_state.summary;
+        if (crack_state.report.num_cracks > 0 ||
+            crack_state.report.fracture_history_available) {
+            last_crack_summary_ = crack_state.report;
         } else {
-            last_crack_summary_.num_cracked_gps =
+            last_crack_summary_.num_cracked_points =
                 step.max_damage_indicator > 0.0 ? 1 : 0;
-            last_crack_summary_.total_cracks =
+            last_crack_summary_.num_cracks =
                 step.max_damage_indicator > 0.0 ? 1 : 0;
             last_crack_summary_.damage_scalar_available = true;
             last_crack_summary_.max_damage_scalar = step.max_damage_indicator;
@@ -685,7 +685,7 @@ public:
 
     [[nodiscard]] int step_count() const noexcept { return step_count_; }
 
-    [[nodiscard]] mat::CrackSummary crack_summary() const noexcept
+    [[nodiscard]] mat::CrackReport crack_summary() const noexcept
     {
         return last_crack_summary_;
     }
@@ -1250,7 +1250,7 @@ private:
     SectionHomogenizedResponse committed_response_{};
     ReducedRCManagedLocalStepResult last_step_{};
     SubModelSolverResult last_result_{};
-    mat::CrackSummary last_crack_summary_{};
+    mat::CrackReport last_crack_summary_{};
     bool initialized_{false};
     bool has_macro_state_{false};
     bool has_trial_sample_{false};

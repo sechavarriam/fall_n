@@ -12,76 +12,76 @@
 
 namespace fall_n::mat {
 
-enum class FiberSectionMaterialRole {
+enum class FiberRole {
     unknown,
-    unconfined_concrete,
-    confined_concrete,
-    reinforcing_steel,
+    unconfined,
+    confined,
+    steel,
 };
 
-[[nodiscard]] constexpr std::array<fall_n::util::Label<FiberSectionMaterialRole>, 4> labels(FiberSectionMaterialRole) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<FiberRole>, 4> labels(FiberRole) noexcept
 {
-    using enum FiberSectionMaterialRole;
+    using enum FiberRole;
     return {{{unknown, "unknown"},
-             {unconfined_concrete, "unconfined_concrete"},
-             {confined_concrete, "confined_concrete"},
-             {reinforcing_steel, "reinforcing_steel"}}};
+             {unconfined, "unconfined_concrete"},
+             {confined, "confined_concrete"},
+             {steel, "reinforcing_steel"}}};
 }
-static_assert(fall_n::util::is_complete(labels(FiberSectionMaterialRole{})));
+static_assert(fall_n::util::is_complete(labels(FiberRole{})));
 
-[[nodiscard]] constexpr std::string_view to_string(FiberSectionMaterialRole role) noexcept
+[[nodiscard]] constexpr std::string_view to_string(FiberRole role) noexcept
 {
     return fall_n::util::to_string(role);
 }
 
 [[nodiscard]] constexpr bool
-is_concrete(FiberSectionMaterialRole role) noexcept
+is_concrete(FiberRole role) noexcept
 {
-    return role == FiberSectionMaterialRole::unconfined_concrete ||
-           role == FiberSectionMaterialRole::confined_concrete;
+    return role == FiberRole::unconfined ||
+           role == FiberRole::confined;
 }
 
 [[nodiscard]] constexpr bool
-is_reinforcing_steel(FiberSectionMaterialRole role) noexcept
+is_steel(FiberRole role) noexcept
 {
-    return role == FiberSectionMaterialRole::reinforcing_steel;
+    return role == FiberRole::steel;
 }
 
-struct FiberSectionSample {
+struct FiberSample {
     std::size_t fiber_index{0};
     double y{0.0};
     double z{0.0};
     double area{0.0};
-    FiberSectionMaterialRole material_role{FiberSectionMaterialRole::unknown};
+    FiberRole role{FiberRole::unknown};
     double strain_xx{0.0};
     double stress_xx{0.0};
     double tangent_xx{0.0};
-    InternalFieldSnapshot internal_fields{};
+    FieldSnapshot fields{};
 };
 
-struct BeamSectionConstitutiveSnapshot {
+struct BeamSnapshot {
     double young_modulus{0.0};
     double shear_modulus{0.0};
     double area{0.0};
-    double moment_y{0.0};
-    double moment_z{0.0};
-    double torsion_J{0.0};
+    double inertia_y{0.0};
+    double inertia_z{0.0};
+    double torsion_constant{0.0};
     double shear_factor_y{0.0};
     double shear_factor_z{0.0};
 };
 
-struct ShellSectionConstitutiveSnapshot {
+struct ShellSnapshot {
     double young_modulus{0.0};
     double poisson_ratio{0.0};
     double shear_modulus{0.0};
     double thickness{0.0};
-    double shear_correction{0.0};
+    double shear_factor{0.0};
 };
 
-struct SectionConstitutiveSnapshot {
-    std::optional<BeamSectionConstitutiveSnapshot>  beam{};
-    std::optional<ShellSectionConstitutiveSnapshot> shell{};
-    std::span<const FiberSectionSample>             fibers{};
+struct SectionSnapshot {
+    std::optional<BeamSnapshot>  beam{};
+    std::optional<ShellSnapshot> shell{};
+    std::span<const FiberSample>             fibers{};
 
     [[nodiscard]] bool has_beam() const noexcept {
         return beam.has_value();

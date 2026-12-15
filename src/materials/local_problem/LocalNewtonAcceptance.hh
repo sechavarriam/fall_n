@@ -31,25 +31,25 @@
 
 namespace fall_n::mat {
 
-inline constexpr double local_newton_step_tolerance = 1.0e-8;
+inline constexpr double step_rtol = 1.0e-8;
 
 /// Whether an iterate left at the iteration cap is known to the precision its
 /// residual allows: a finite residual and a Newton correction at most
 /// local_newton_step_tolerance times the norm of the unknown.
-[[nodiscard]] inline bool local_newton_stalled_at_precision(
+[[nodiscard]] inline bool is_stalled(
     double residual_norm,
     double newton_correction_norm,
     double unknown_norm) noexcept
 {
     return std::isfinite(residual_norm)
-        && newton_correction_norm <= local_newton_step_tolerance * unknown_norm;
+        && newton_correction_norm <= step_rtol * unknown_norm;
 }
 
 namespace detail {
 
 /// Reports a local Newton iteration that stopped without an acceptable
 /// solution.
-[[noreturn]] inline void throw_local_newton_failure(
+[[noreturn]] inline void throw_failure(
     std::string_view where,
     int iterations,
     double residual_norm)

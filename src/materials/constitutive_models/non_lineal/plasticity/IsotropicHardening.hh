@@ -21,7 +21,7 @@
 // =============================================================================
 
 struct IsotropicHardeningState {
-    double equivalent_plastic_strain = 0.0;
+    double eps_bar_p = 0.0;
 
     // Trivially copyable — no need for explicit Rule of Five.
 };
@@ -62,7 +62,7 @@ namespace fall_n::mat {
 
 class LinearIsotropicHardening {
 public:
-    using StateT = IsotropicHardeningState;
+    using state_type = IsotropicHardeningState;
 
 private:
     double sigma_y0_{0.0};   // Initial yield stress
@@ -70,12 +70,12 @@ private:
 
 public:
     // Current yield stress:  σ_y = σ_y0 + H · ε̄^p
-    [[nodiscard]] double yield_stress(const StateT& state) const noexcept {
-        return sigma_y0_ + H_ * state.equivalent_plastic_strain;
+    [[nodiscard]] double yield_stress(const state_type& state) const noexcept {
+        return sigma_y0_ + H_ * state.eps_bar_p;
     }
 
     // Hardening modulus:  dσ_y/d(ε̄^p) = H  (constant for linear hardening)
-    [[nodiscard]] double modulus([[maybe_unused]] const StateT& state) const noexcept {
+    [[nodiscard]] double modulus([[maybe_unused]] const state_type& state) const noexcept {
         return H_;
     }
 
@@ -84,8 +84,8 @@ public:
     // The factor √(2/3) converts from the consistency parameter Δγ (which
     // lives in the n̂-direction in 6D Voigt space) to the equivalent plastic
     // strain increment Δε̄^p = √(2/3 · Δε^p : Δε^p).
-    [[nodiscard]] StateT evolve(const StateT& state, double delta_gamma) const {
-        return StateT{state.equivalent_plastic_strain
+    [[nodiscard]] state_type evolve(const state_type& state, double delta_gamma) const {
+        return state_type{state.eps_bar_p
                       + std::sqrt(2.0 / 3.0) * delta_gamma};
     }
 

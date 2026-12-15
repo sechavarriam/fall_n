@@ -70,7 +70,7 @@ struct FiberDamageInfo {
     std::size_t gp_index{0};
     std::size_t fiber_index{0};
     double      y{0.0}, z{0.0}, area{0.0};
-    mat::FiberSectionMaterialRole material_role{mat::FiberSectionMaterialRole::unknown};
+    mat::FiberRole material_role{mat::FiberRole::unknown};
     double      strain_xx{0.0};
     double      stress_xx{0.0};
     double      damage_index{0.0};
@@ -185,7 +185,7 @@ public:
                     .gp_index      = gp,
                     .fiber_index   = fi,
                     .y = f.y, .z = f.z, .area = f.area,
-                    .material_role = f.material_role,
+                    .material_role = f.role,
                     .strain_xx     = f.strain_xx,
                     .stress_xx     = f.stress_xx,
                     .damage_index  = std::abs(f.strain_xx) / eps_ref_
@@ -284,7 +284,7 @@ public:
                     .gp_index      = gp,
                     .fiber_index   = fi,
                     .y = f.y, .z = f.z, .area = f.area,
-                    .material_role = f.material_role,
+                    .material_role = f.role,
                     .strain_xx     = f.strain_xx,
                     .stress_xx     = f.stress_xx,
                     .damage_index  = d,
@@ -302,20 +302,20 @@ public:
 
 private:
     [[nodiscard]] std::pair<double, std::string>
-    fiber_index(const mat::FiberSectionSample& f) const
+    fiber_index(const mat::FiberSample& f) const
     {
-        if (mat::is_reinforcing_steel(f.material_role)) {
+        if (mat::is_steel(f.role)) {
             return {
                 std::abs(f.strain_xx) / steel_yield_strain_,
                 "reinforcing_steel_yield"
             };
         }
 
-        if (mat::is_concrete(f.material_role)) {
+        if (mat::is_concrete(f.role)) {
             if (f.strain_xx >= 0.0) {
                 return {
                     f.strain_xx / concrete_tension_cracking_strain_,
-                    f.material_role == mat::FiberSectionMaterialRole::confined_concrete
+                    f.role == mat::FiberRole::confined
                         ? "confined_concrete_tension_cracking"
                         : "unconfined_concrete_tension_cracking"
                 };
@@ -323,7 +323,7 @@ private:
 
             return {
                 std::abs(f.strain_xx) / concrete_compression_reference_strain_,
-                f.material_role == mat::FiberSectionMaterialRole::confined_concrete
+                f.role == mat::FiberRole::confined
                     ? "confined_concrete_compression_reference"
                     : "unconfined_concrete_compression_reference"
             };

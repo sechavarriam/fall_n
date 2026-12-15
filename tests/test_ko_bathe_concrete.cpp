@@ -25,13 +25,13 @@ bool approx_eq(double a, double b, double tol = 1e-6) {
 
 
 // The model satisfies the constitutive concepts.
-static_assert(fall_n::mat::ConstitutiveRelation<fall_n::mat::KoBatheConcrete>,
+static_assert(fall_n::mat::Law<fall_n::mat::KoBathePlaneStress>,
     "KoBatheConcrete must satisfy ConstitutiveRelation");
 
-static_assert(fall_n::mat::InelasticConstitutiveRelation<fall_n::mat::KoBatheConcrete>,
+static_assert(fall_n::mat::InelasticLaw<fall_n::mat::KoBathePlaneStress>,
     "KoBatheConcrete must satisfy InelasticConstitutiveRelation");
 
-static_assert(fall_n::mat::ExternallyStateDrivenConstitutiveRelation<fall_n::mat::KoBatheConcrete>,
+static_assert(fall_n::mat::DrivenLaw<fall_n::mat::KoBathePlaneStress>,
     "KoBatheConcrete must satisfy ExternallyStateDrivenConstitutiveRelation");
 
 
@@ -49,20 +49,20 @@ TEST_CASE("parameters derive from the compressive strength") {
 
     // E = 9*Ke*Ge / (3*Ke + Ge)
     double Ee_expected = 9.0 * p.Ke * p.Ge / (3.0 * p.Ke + p.Ge);
-    CHECK(approx_eq(p.Ee, Ee_expected, 1e-4));
+    CHECK(approx_eq(p.E, Ee_expected, 1e-4));
 
     // ν = (3K − 2G) / (2(3K + G))
     double nue_expected = (3.0 * p.Ke - 2.0 * p.Ge) / (2.0 * (3.0 * p.Ke + p.Ge));
-    CHECK(approx_eq(p.nue, nue_expected, 1e-6));
+    CHECK(approx_eq(p.nu, nue_expected, 1e-6));
 
     // Fracture coefficients in rational form; for fc = 30 ≤ 31.7:
     // A = 0.516, b = 2 + 1.81e-8*30^4.461, c = 3.573, d = 2.12 + 0.0183*30
-    CHECK(approx_eq(p.A_coeff, 0.516, 1e-4));
-    CHECK(p.b_coeff > 2.0);
-    CHECK(p.b_coeff < 3.0);
-    CHECK(approx_eq(p.c_coeff, 3.573, 1e-4));
-    CHECK(p.d_coeff > 2.0);
-    CHECK(p.d_coeff < 3.0);
+    CHECK(approx_eq(p.A, 0.516, 1e-4));
+    CHECK(p.b > 2.0);
+    CHECK(p.b < 3.0);
+    CHECK(approx_eq(p.c, 3.573, 1e-4));
+    CHECK(p.d > 2.0);
+    CHECK(p.d < 3.0);
 
     // Tensile strength ratio
     CHECK(p.tp > 0.05);
@@ -71,7 +71,7 @@ TEST_CASE("parameters derive from the compressive strength") {
 
 
 TEST_CASE("small-strain response and tangent") {
-    fall_n::mat::KoBatheConcrete model(30.0);
+    fall_n::mat::KoBathePlaneStress model(30.0);
     const auto& p = model.parameters();
 
     // Small uniaxial compression strain, well within the elastic range
@@ -80,12 +80,12 @@ TEST_CASE("small-strain response and tangent") {
     v << -1e-5, 0.0, 0.0;
     eps.set_components(v);
 
-    auto sigma = model.compute_response(eps);
+    auto sigma = model.stress(eps);
     auto C = model.tangent(eps);
 
     // Plane stress: σxx = E/(1-ν²) · εxx. The model lets plasticity act from
     // the origin, so the stress may be smaller in magnitude; check the ballpark.
-    double factor = p.Ee / (1.0 - p.nue * p.nue);
+    double factor = p.E / (1.0 - p.nu * p.nu);
     double sigma_xx_expected = factor * (-1e-5);
 
     CHECK(sigma[0] < 0.0);
@@ -110,7 +110,7 @@ TEST_CASE("uniaxial compression curve") {
     for (double fc : {21.0, 30.0}) {
         INFO("f'c = " << fc << " MPa");
 
-        fall_n::mat::KoBatheConcrete model(fc);
+        fall_n::mat::KoBathePlaneStress model(fc);
         KoBatheState state{};
 
         // Incremental uniaxial compression
@@ -128,7 +128,7 @@ TEST_CASE("uniaxial compression curve") {
             v << eps_xx, 0.0, 0.0;
             eps.set_components(v);
 
-            auto sigma = model.compute_response(eps, state);
+            auto sigma = model.stress(eps, state);
             model.commit(state, eps);
 
             double s_xx = sigma[0];
@@ -169,7 +169,7 @@ TEST_CASE("uniaxial compression curve") {
 // loading the peak stress should be about 1.16·f'c (Kupfer).
 TEST_CASE("biaxial compression") {
     const double fc = 32.0;
-    fall_n::mat::KoBatheConcrete model(fc);
+    fall_n::mat::KoBathePlaneStress model(fc);
 
     // Equibiaxial: ε₁ = ε₂
     {
@@ -186,7 +186,7 @@ TEST_CASE("biaxial compression") {
             v << eps_val, eps_val, 0.0;
             eps.set_components(v);
 
-            auto sigma = model.compute_response(eps, state);
+            auto sigma = model.stress(eps, state);
             model.commit(state, eps);
 
             double s_xx = sigma[0];
@@ -211,7 +211,7 @@ TEST_CASE("biaxial compression") {
             v << eps_val, 0.52 * eps_val, 0.0;
             eps.set_components(v);
 
-            auto sigma = model.compute_response(eps, state);
+            auto sigma = model.stress(eps, state);
             model.commit(state, eps);
 
             double s_xx = sigma[0];
@@ -225,7 +225,7 @@ TEST_CASE("biaxial compression") {
 
 
 TEST_CASE("tension cracking") {
-    fall_n::mat::KoBatheConcrete model(30.0);
+    fall_n::mat::KoBathePlaneStress model(30.0);
     const auto& p = model.parameters();
     const double ft = p.tp * p.fc;
 
@@ -247,7 +247,7 @@ TEST_CASE("tension cracking") {
         v << eps_xx, 0.0, 0.0;
         eps.set_components(v);
 
-        auto sigma = model.compute_response(eps, state);
+        auto sigma = model.stress(eps, state);
         model.commit(state, eps);
 
         double s_xx = sigma[0];
@@ -271,7 +271,7 @@ TEST_CASE("tension cracking") {
 
 
 TEST_CASE("tangent stiffness degrades under compression") {
-    fall_n::mat::KoBatheConcrete model(30.0);
+    fall_n::mat::KoBathePlaneStress model(30.0);
 
     // Tangent at zero strain is elastic
     fall_n::mat::Strain<3> eps0;
@@ -297,8 +297,8 @@ TEST_CASE("tangent stiffness degrades under compression") {
 
 
 TEST_CASE("internal and external state paths commit the same history") {
-    fall_n::mat::KoBatheConcrete model1(30.0); // uses internal state
-    fall_n::mat::KoBatheConcrete model2(30.0); // uses external state
+    fall_n::mat::KoBathePlaneStress model1(30.0); // uses internal state
+    fall_n::mat::KoBathePlaneStress model2(30.0); // uses external state
     KoBatheState ext_state{};
 
     // Apply and commit the same loading via both paths
@@ -314,11 +314,11 @@ TEST_CASE("internal and external state paths commit the same history") {
         eps.set_components(v);
 
         // Path 1: internal state
-        auto s1 = model1.compute_response(eps);
-        model1.update(eps);
+        auto s1 = model1.stress(eps);
+        model1.commit(eps);
 
         // Path 2: external state
-        auto s2 = model2.compute_response(eps, ext_state);
+        auto s2 = model2.stress(eps, ext_state);
         model2.commit(ext_state, eps);
 
         // The stresses are compared for information only.
@@ -333,9 +333,9 @@ TEST_CASE("internal and external state paths commit the same history") {
     }
 
     // The final states match.
-    const auto& st1 = model1.internal_state();
+    const auto& st1 = model1.state();
     CHECK(approx_eq(st1.eps_plastic[0], ext_state.eps_plastic[0], 1e-12));
-    CHECK(approx_eq(st1.sigma_o_max, ext_state.sigma_o_max, 1e-12));
+    CHECK(approx_eq(st1.sigma_o_peak, ext_state.sigma_o_peak, 1e-12));
     CHECK(st1.num_cracks == ext_state.num_cracks);
 }
 
@@ -347,13 +347,13 @@ TEST_CASE("3D compressive flow returns ep1 to the hydrostatic root") {
     // and the hardening variable becomes ep1 = sqrt(2/3) dlam.
     constexpr double fc = 30.0;
     constexpr double e = -3.0e-3;
-    fall_n::mat::KoBatheConcrete3D concrete(fc);
+    fall_n::mat::KoBathe3D concrete(fc);
     Eigen::Matrix<double, 6, 1> v = Eigen::Matrix<double, 6, 1>::Zero();
     v[0] = e;
     fall_n::mat::Strain<6> strain;
     strain.set_components(v);
-    concrete.update(strain);
-    const double ep1 = concrete.internal_state().ep1;
+    concrete.commit(strain);
+    const double ep1 = concrete.state().ep1;
     REQUIRE(ep1 > 0.0);
 
     const double s = fall_n::mat::KoBatheParameters::hydro_s;
@@ -371,8 +371,8 @@ TEST_CASE("3D compressive flow returns ep1 to the hydrostatic root") {
     CHECK(ep1 == doctest::Approx(sq23 * 0.5 * (lo + hi)).epsilon(1e-7));
 
     // A second commit at the same strain adds no plastic flow.
-    concrete.update(strain);
-    CHECK(concrete.internal_state().ep1 == doctest::Approx(ep1).epsilon(1e-7));
+    concrete.commit(strain);
+    CHECK(concrete.state().ep1 == doctest::Approx(ep1).epsilon(1e-7));
 }
 
 TEST_CASE("hydrostatic multiplier closes the yield condition") {
@@ -386,7 +386,7 @@ TEST_CASE("hydrostatic multiplier closes the yield condition") {
         for (double ep1 : {0.0, 5.0e-13, 1.0e-10, 1.0e-6}) {
             INFO("ee1 = " << ee1 << ", ep1 = " << ep1);
             const double f1 = ee1 - K * std::pow(ep1, 1.0 - s);
-            const double dlam = fall_n::mat::ko_bathe_hydrostatic_multiplier(ee1, ep1, fc);
+            const double dlam = fall_n::mat::hydrostatic_multiplier(ee1, ep1, fc);
             if (f1 <= 1.0e-12) {
                 CHECK(dlam == 0.0);
                 continue;
@@ -436,18 +436,18 @@ struct KoBathePathResponse {
     KoBatheState3D final_state{};
 };
 
-KoBathePathResponse run_ko_bathe_path(fall_n::mat::KoBatheConcrete3D model)
+KoBathePathResponse run_ko_bathe_path(fall_n::mat::KoBathe3D model)
 {
     KoBathePathResponse response;
     for (const auto& v : ko_bathe_options_path()) {
         fall_n::mat::Strain<6> strain;
         strain.set_components(v);
-        model.update(strain);
-        const auto stress = model.compute_response(strain);
+        model.commit(strain);
+        const auto stress = model.stress(strain);
         response.stress.push_back(stress.components());
         response.tangent.push_back(model.tangent(strain));
     }
-    response.final_state = model.internal_state();
+    response.final_state = model.state();
     return response;
 }
 
@@ -481,32 +481,32 @@ TEST_CASE("KoBathe3DOptions defaults reproduce the default constructor bit for b
     // the spelled-out values are the defaults
     CHECK(spelled_out == fall_n::mat::KoBathe3DOptions{});
 
-    const auto reference = run_ko_bathe_path(fall_n::mat::KoBatheConcrete3D{fc});
+    const auto reference = run_ko_bathe_path(fall_n::mat::KoBathe3D{fc});
     // the path cracks the material, so the former switches are reached
     REQUIRE(reference.final_state.num_cracks >= 1);
 
     // explicit default options through the strength constructor
     CHECK(same_response(
         reference,
-        run_ko_bathe_path(fall_n::mat::KoBatheConcrete3D{fc, stabilization, fall_n::mat::KoBathe3DOptions{}})));
+        run_ko_bathe_path(fall_n::mat::KoBathe3D{fc, stabilization, fall_n::mat::KoBathe3DOptions{}})));
     // spelled-out defaults through the parameters constructor
     CHECK(same_response(
         reference,
-        run_ko_bathe_path(fall_n::mat::KoBatheConcrete3D{
+        run_ko_bathe_path(fall_n::mat::KoBathe3D{
             fall_n::mat::KoBatheParameters(fc), stabilization, spelled_out})));
     // an unused threshold changes nothing while multi-crack stays off
     CHECK(same_response(
         reference,
-        run_ko_bathe_path(fall_n::mat::KoBatheConcrete3D{
+        run_ko_bathe_path(fall_n::mat::KoBathe3D{
             fc, stabilization, {.crack_angle_threshold_deg = 45.0}})));
 }
 
 TEST_CASE("each KoBathe3DOptions field reaches the 3D law") {
     constexpr double fc = 30.0;
     const auto stabilization = fall_n::mat::KoBathe3DCrackStabilization::stabilized_default();
-    const auto reference = run_ko_bathe_path(fall_n::mat::KoBatheConcrete3D{fc});
+    const auto reference = run_ko_bathe_path(fall_n::mat::KoBathe3D{fc});
     const auto with = [&](fall_n::mat::KoBathe3DOptions options) {
-        return run_ko_bathe_path(fall_n::mat::KoBatheConcrete3D{fc, stabilization, options});
+        return run_ko_bathe_path(fall_n::mat::KoBathe3D{fc, stabilization, options});
     };
 
     // a softer closed crack changes the unloading branch
@@ -520,25 +520,25 @@ TEST_CASE("each KoBathe3DOptions field reaches the 3D law") {
     // by default and lifting it raises the anchor of the first crack.
     const auto unclamped = with({.anchor_ft = false});
     const auto raised_cap = with({.anchor_cap_ratio = 2.0});
-    CHECK(unclamped.final_state.crack_ft_form[0]
-          > reference.final_state.crack_ft_form[0]);
-    CHECK(raised_cap.final_state.crack_ft_form[0]
-          > reference.final_state.crack_ft_form[0]);
+    CHECK(unclamped.final_state.anchor_stress[0]
+          > reference.final_state.anchor_stress[0]);
+    CHECK(raised_cap.final_state.anchor_stress[0]
+          > reference.final_state.anchor_stress[0]);
 }
 
 TEST_CASE("KoBathe3DOptions keeps the contracts of the removed readers") {
     const auto stabilization = fall_n::mat::KoBathe3DCrackStabilization::stabilized_default();
     // the ratchet factor is clamped to [0, 1] like the environment value was
-    CHECK(fall_n::mat::KoBatheConcrete3D{30.0, stabilization, {.viscous_ratchet_beta = 1.7}}
+    CHECK(fall_n::mat::KoBathe3D{30.0, stabilization, {.viscous_ratchet_beta = 1.7}}
               .options().viscous_ratchet_beta == 1.0);
-    CHECK(fall_n::mat::KoBatheConcrete3D{30.0, stabilization, {.viscous_ratchet_beta = -0.3}}
+    CHECK(fall_n::mat::KoBathe3D{30.0, stabilization, {.viscous_ratchet_beta = -0.3}}
               .options().viscous_ratchet_beta == 0.0);
     // the default threshold is the folded cos(30 deg) of the former macro
-    CHECK(fall_n::mat::kobathe3d_crack_angle_threshold_cos(30.0) == fall_n::mat::kKoBathe3DDefaultCrackAngleCos);
-    CHECK(fall_n::mat::kKoBathe3DDefaultCrackAngleCos
+    CHECK(fall_n::mat::crack_angle_cos(30.0) == fall_n::mat::default_crack_cos);
+    CHECK(fall_n::mat::default_crack_cos
           == doctest::Approx(std::sqrt(3.0) / 2.0).epsilon(1e-15));
     // other angles go through std::cos
-    CHECK(fall_n::mat::kobathe3d_crack_angle_threshold_cos(45.0)
+    CHECK(fall_n::mat::crack_angle_cos(45.0)
           == doctest::Approx(std::sqrt(0.5)).epsilon(1e-15));
 }
 
@@ -570,14 +570,14 @@ TEST_CASE("surface multiplier keeps the Newton iterates and reports a stop at th
         dlam = std::max(dlam, 0.0);
     }
 
-    const auto full = fall_n::mat::ko_bathe_surface_multiplier(ee, ep, F, dF);
+    const auto full = fall_n::mat::surface_multiplier(ee, ep, F, dF);
     REQUIRE(full.converged);
     CHECK(full.dlam == dlam);
     CHECK(std::abs(ee - full.dlam - F(ep + sq23 * full.dlam)) < 1.0e-12);
 
     // One Newton step leaves a residual of 1.3e-9 and a correction of 1.5e-12,
     // far above 1e-8 of dlam ≈ 1e-6: the multiplier is reported.
-    const auto capped = fall_n::mat::ko_bathe_surface_multiplier(ee, ep, F, dF, 1.0e-12, 1);
+    const auto capped = fall_n::mat::surface_multiplier(ee, ep, F, dF, 1.0e-12, 1);
     CHECK_FALSE(capped.converged);
 }
 
@@ -601,7 +601,7 @@ TEST_CASE("surface multiplier finds the root on a softening branch steeper than 
     const double ee = F(ep) + 6.0e-5;
     REQUIRE(-1.0 - sq23 * dF(ep) > 0.0);
 
-    const auto result = fall_n::mat::ko_bathe_surface_multiplier(ee, ep, F, dF);
+    const auto result = fall_n::mat::surface_multiplier(ee, ep, F, dF);
     REQUIRE(result.converged);
     CHECK(result.dlam > 0.0);
     CHECK(std::abs(ee - result.dlam - F(ep + sq23 * result.dlam)) < 1.0e-12);

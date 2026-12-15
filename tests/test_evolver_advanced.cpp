@@ -491,14 +491,14 @@ TEST_CASE_FIXTURE(QuietSolvers, "crack summary reports a missing damage scalar a
     // cracking reference case converges
     CHECK(solve.converged);
     // last attempted crack summary matches the committed summary after an accepted step
-    CHECK(attempted.total_cracks == summary.total_cracks);
+    CHECK(attempted.num_cracks == summary.num_cracks);
     // attempted crack summary preserves cracked GP counts
-    CHECK(attempted.num_cracked_gps == summary.num_cracked_gps);
+    CHECK(attempted.num_cracked_points == summary.num_cracked_points);
     // crack summary does not invent a scalar damage metric for Ko-Bathe 3D
     CHECK(!summary.damage_scalar_available);
     // missing scalar damage is encoded as NaN rather than zero
     CHECK(std::isnan(summary.max_damage_scalar));
-    if (summary.total_cracks > 0) {
+    if (summary.num_cracks > 0) {
         // when cracks are recorded, crack summary exposes fracture-history invariants
         CHECK(summary.fracture_history_available);
         // fracture-history shear invariant remains non-negative
@@ -710,7 +710,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "Ko-Bathe factory maps fracture energy and lengt
         180.0,
         0.11,
         0.08,
-        mat::KoBathe3DCrackStabilization::paper_reference());
+        mat::KoBathe3DCrackStabilization::paper());
     const auto& paper_stab = paper_like_factory.crack_stabilization();
     // factory can request the paper-reference normal crack retention
     CHECK(std::abs(paper_stab.eta_N - mat::KoBatheParameters::eta_N) < 1.0e-12);
@@ -722,7 +722,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "Ko-Bathe factory maps fracture energy and lengt
     CHECK(!paper_like_factory.use_consistent_tangent());
     // default factory mode remains the fracture-sec tangent
     CHECK(paper_like_factory.material_tangent_mode()
-              == mat::KoBathe3DMaterialTangentMode::FractureSecant);
+              == mat::Tangent::secant);
 
     KoBatheConcreteMaterialFactory consistent_factory(
         30.0,
@@ -735,8 +735,8 @@ TEST_CASE_FIXTURE(QuietSolvers, "Ko-Bathe factory maps fracture energy and lengt
     CHECK(consistent_factory.use_consistent_tangent());
     // factory maps the requested tangent audit mode to the validated adaptive path
     CHECK(consistent_factory.material_tangent_mode()
-              == mat::KoBathe3DMaterialTangentMode::
-                  AdaptiveCentralDifferenceWithSecantFallback);
+              == mat::Tangent::
+                  central_fallback);
 
     const double W = 0.20;
     const double H = 0.20;

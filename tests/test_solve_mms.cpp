@@ -123,8 +123,8 @@ struct Errors {
 };
 
 Errors solve_cube(fall_n::mesh::Hex order, int n, Field field, bool graded) {
-    using ModelT  = Model<fall_n::mat::ThreeDimensionalMaterial, fall_n::kin::SmallStrain, 3>;
-    using SolverT = fall_n::NonlinearAnalysis<fall_n::mat::ThreeDimensionalMaterial, fall_n::kin::SmallStrain>;
+    using ModelT  = Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, 3>;
+    using SolverT = fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>;
 
     fall_n::mesh::BoxSpec spec{.width = 1.0, .height = 1.0, .length = 1.0,
                                .nx = n, .ny = n, .nz = n, .hex = order};
@@ -136,7 +136,7 @@ Errors solve_cube(fall_n::mesh::Hex order, int n, Field field, bool graded) {
     auto [D, grid] = fall_n::mesh::make_box(spec);
 
     fall_n::mat::ContinuumIsotropicElasticMaterial site{modulus, poisson};
-    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> material{site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::Solid3D> material{site, fall_n::mat::ElasticUpdate{}};
     ModelT model{D, material};
 
     // The builder places the faces exactly at 0 and 1.

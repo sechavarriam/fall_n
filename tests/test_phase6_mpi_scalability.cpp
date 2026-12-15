@@ -66,9 +66,9 @@ TEST_CASE("DMPlex lives on PETSC_COMM_WORLD") {
     create_unit_cube(D);
 
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
-    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::Solid3D> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
-    Model<fall_n::mat::ThreeDimensionalMaterial> M{D, mat};
+    Model<fall_n::mat::Solid3D> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -93,9 +93,9 @@ TEST_CASE("local and global vector scatter") {
     create_unit_cube(D);
 
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
-    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::Solid3D> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
-    Model<fall_n::mat::ThreeDimensionalMaterial> M{D, mat};
+    Model<fall_n::mat::Solid3D> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -142,9 +142,9 @@ TEST_CASE("stiffness is assembled through the local-to-global mapping") {
     create_unit_cube(D);
 
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
-    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::Solid3D> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
-    Model<fall_n::mat::ThreeDimensionalMaterial> M{D, mat};
+    Model<fall_n::mat::Solid3D> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -222,7 +222,7 @@ TEST_CASE("stiffness is assembled through the local-to-global mapping") {
 
 
 TEST_CASE("SNES solve on PETSC_COMM_WORLD") {
-    using Policy = fall_n::mat::ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
@@ -262,7 +262,7 @@ TEST_CASE("SNES solve on PETSC_COMM_WORLD") {
 
 
 TEST_CASE("TS solve on PETSC_COMM_WORLD") {
-    using Policy = fall_n::mat::ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
@@ -304,7 +304,7 @@ TEST_CASE("TS solve on PETSC_COMM_WORLD") {
 
 
 TEST_CASE("consistent mass is assembled through the local-to-global mapping") {
-    using Policy = fall_n::mat::ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<DIM> D;
     create_unit_cube(D);

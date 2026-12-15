@@ -576,7 +576,7 @@ public:
                 std::size_t gp = 0;
                 for (const auto& mp : mps) {
                     typename ModelState<dim>::GaussPointData gpd;
-                    const auto& strain_state = mp.current_state();
+                    const auto& strain_state = mp.strain();
                     // Copy strain (Voigt) — num_components is a compile-time constant
                     constexpr std::size_t nc = std::remove_cvref_t<
                         decltype(strain_state)>::num_components;
@@ -594,7 +594,7 @@ public:
                     if constexpr (reports)
                         copy_stress(elements_[e].reported_stress(gp, u_e));
                     else
-                        copy_stress(mp.compute_response(strain_state));
+                        copy_stress(mp.stress(strain_state));
                     ++gp;
                     ed.gauss_points.push_back(gpd);
                 }

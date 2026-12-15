@@ -38,7 +38,7 @@ constexpr std::string_view tag = "fall_n::MenegottoPintoState:v1";
 
 // Drives a macro steel fiber along a cyclic strain path and records its history.
 struct MacroFiberHistory {
-    mat::MenegottoPintoSteel steel{E, fy, b};
+    mat::MenegottoPinto steel{E, fy, b};
     MenegottoPintoState state{};
     MaterialHistorySiteKey key = macro_site_key();
     std::vector<MaterialHistorySample> history;
@@ -50,7 +50,7 @@ struct MacroFiberHistory {
 
         for (std::size_t i = 0; i < eps_path.size(); ++i) {
             const auto e = strain(eps_path[i]);
-            const double sigma = steel.compute_response(e, state).components();
+            const double sigma = steel.stress(e, state).components();
             steel.commit(state, e);
             history.push_back(make_uniaxial_material_history_sample(
                 key, eps_path[i], sigma, state, tag,
@@ -86,7 +86,7 @@ TEST_CASE("last committed sample restores the macro steel state") {
     REQUIRE(restored_ok);
     CHECK(restored.yielded == macro.state.yielded);
     CHECK(std::abs(restored.eps_committed - macro.state.eps_committed) < 1e-14);
-    CHECK(std::abs(restored.sig_committed - macro.state.sig_committed) < 1e-8);
+    CHECK(std::abs(restored.sigma_committed - macro.state.sigma_committed) < 1e-8);
 
     // The seeded local rebar continues the same hysteretic branch; a virgin
     // state would not remember the same reversal point.
@@ -95,11 +95,11 @@ TEST_CASE("last committed sample restores the macro steel state") {
     auto local_seeded = restored;
     MenegottoPintoState virgin{};
     const double sigma_macro =
-        macro.steel.compute_response(next, macro_continued).components();
+        macro.steel.stress(next, macro_continued).components();
     const double sigma_local =
-        macro.steel.compute_response(next, local_seeded).components();
+        macro.steel.stress(next, local_seeded).components();
     const double sigma_virgin =
-        macro.steel.compute_response(next, virgin).components();
+        macro.steel.stress(next, virgin).components();
     CHECK(std::abs(sigma_macro - sigma_local) < 1e-10);
     CHECK(std::abs(sigma_macro - sigma_virgin) > 1.0);
 }

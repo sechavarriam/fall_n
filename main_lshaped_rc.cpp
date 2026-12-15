@@ -156,9 +156,9 @@ static constexpr int MAX_EVOL_STEPS      = 50;  // cap evolution to keep runtime
 // ── Type aliases ─────────────────────────────────────────────────────────────
 static constexpr std::size_t NDOF = 6;
 using StructPolicy = SingleElementPolicy<StructuralElement>;
-using StructModel  = Model<mat::TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
-using DynSolver    = fall_n::DynamicAnalysis<mat::TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
-using BeamElemT    = BeamElement<mat::TimoshenkoBeam3D, 3, kin::beam::SmallRotation>;
+using StructModel  = Model<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
+using DynSolver    = fall_n::DynamicAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
+using BeamElemT    = BeamElement<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
 using ShellElemT   = MITC4Shell<>;
 
 } // anonymous namespace
@@ -359,7 +359,7 @@ int main(int argc, char* argv[]) {
 
     // Slab: elastic Mindlin-Reissner
     mat::MindlinShellMaterial slab_relation{SLAB_E, NU_RC, SLAB_T};
-    const auto slab_mat = Material<mat::MindlinReissnerShell3D>{slab_relation, mat::ElasticUpdate{}};
+    const auto slab_mat = Material<mat::Shell3D>{slab_relation, mat::ElasticUpdate{}};
 
     std::println("  Columns : Kent-Park f'c={} MPa + Menegotto-Pinto fy={} MPa",
                  COL_FPC, STEEL_FY);
@@ -375,7 +375,7 @@ int main(int argc, char* argv[]) {
     std::vector<const mesh::Cell<3>*> shell_geoms;
     std::vector<StructuralElement> elements =
         StructuralModelBuilder<BeamElemT, ShellElemT,
-                               mat::TimoshenkoBeam3D, mat::MindlinReissnerShell3D>{}
+                               mat::Timoshenko3D, mat::Shell3D>{}
             .set_frame_material("Columns", col_mat)
             .set_frame_material("Beams",   bm_mat)
             .set_shell_material("Slabs",   slab_mat)

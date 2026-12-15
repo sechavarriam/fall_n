@@ -142,7 +142,7 @@ private:
     };
 
     mesh::Cell<dim>* geometry_{nullptr};
-    std::optional<Material<mat::UniaxialMaterial>> material_{};
+    std::optional<Material<mat::Uniaxial>> material_{};
     CrackCrossingRebarBridgeLawKind law_kind_{
         CrackCrossingRebarBridgeLawKind::material_strain};
     BoundedSlipBridgeParameters bounded_slip_parameters_{};
@@ -328,7 +328,7 @@ private:
                 "Material-backed crack-crossing bridge has no material.");
         }
         const auto eps = self.strain_state_(u_e);
-        const auto sigma = material_->compute_response(eps);
+        const auto sigma = material_->stress(eps);
         const double Et = material_->tangent(eps)(0, 0);
         return BridgeResponse{
             .force_mn = area_ * sigma.components(),
@@ -398,7 +398,7 @@ public:
 
     ShiftedHeavisideCrackCrossingRebarElement(
         mesh::Cell<dim>* geometry,
-        Material<mat::UniaxialMaterial> material,
+        Material<mat::Uniaxial> material,
         std::array<double, dim> local_coordinates,
         Eigen::Vector3d axis,
         double area,
@@ -436,7 +436,7 @@ public:
 
     ShiftedHeavisideCrackCrossingRebarElement(
         mesh::Cell<dim>* geometry,
-        Material<mat::UniaxialMaterial> material,
+        Material<mat::Uniaxial> material,
         std::array<double, dim> local_coordinates,
         Eigen::Vector3d axis,
         double area,
@@ -654,7 +654,7 @@ public:
         }
         const auto eps = strain_state_(u_e);
         material_->commit(eps);
-        material_->update_state(eps);
+        material_->set_strain(eps);
     }
 
     void revert_material_state()
@@ -688,7 +688,7 @@ public:
             0.0,
             0.0};
         if (material_.has_value()) {
-            rec.snapshot = material_->internal_field_snapshot();
+            rec.snapshot = material_->field_snapshot();
         }
         return {std::move(rec)};
     }

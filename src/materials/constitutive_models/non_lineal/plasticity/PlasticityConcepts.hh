@@ -27,7 +27,7 @@
 namespace fall_n::mat {
 
 template <std::size_t N>
-struct TrialState {
+struct ElasticTrial {
     Eigen::Vector<double, N> stress;              // σ_trial = C_e · (ε − ε^p)
     Eigen::Vector<double, N> deviatoric;          // s_trial = dev(σ_trial)
     double                   deviatoric_norm = 0; // ‖s_trial‖  (Voigt-weighted)
@@ -66,11 +66,11 @@ struct TrialState {
 // =============================================================================
 
 template <std::size_t N, typename HardeningStateT>
-struct PlasticInternalVariables {
+struct PlasticState {
     static constexpr std::size_t num_components = N;
 
     Eigen::Vector<double, N> plastic_strain = Eigen::Vector<double, N>::Zero();
-    HardeningStateT          hardening_state{};
+    HardeningStateT          hardening{};
 
     // ─── Named accessors ─────────────────────────────────────────────────
 
@@ -78,29 +78,29 @@ struct PlasticInternalVariables {
 
     // Backward-compat: equivalent plastic strain (when state carries one)
     [[nodiscard]] double eps_bar_p() const noexcept
-        requires requires(const HardeningStateT& h) { h.equivalent_plastic_strain; }
+        requires requires(const HardeningStateT& h) { h.eps_bar_p; }
     {
-        return hardening_state.equivalent_plastic_strain;
+        return hardening.eps_bar_p;
     }
 
     // ─── Rule of five (all defaulted) ────────────────────────────────────
 
-    PlasticInternalVariables()                                              = default;
-    ~PlasticInternalVariables()                                             = default;
-    PlasticInternalVariables(const PlasticInternalVariables&)               = default;
-    PlasticInternalVariables(PlasticInternalVariables&&) noexcept           = default;
-    PlasticInternalVariables& operator=(const PlasticInternalVariables&)    = default;
-    PlasticInternalVariables& operator=(PlasticInternalVariables&&) noexcept = default;
+    PlasticState()                                              = default;
+    ~PlasticState()                                             = default;
+    PlasticState(const PlasticState&)               = default;
+    PlasticState(PlasticState&&) noexcept           = default;
+    PlasticState& operator=(const PlasticState&)    = default;
+    PlasticState& operator=(PlasticState&&) noexcept = default;
 };
 
 /// Exported fields: plastic strain, and the equivalent plastic strain when the
 /// hardening state carries one.
 template <std::size_t N, typename HardeningStateT>
-void fields(const PlasticInternalVariables<N, HardeningStateT>& s, InternalFieldSnapshot& out)
+void fields(const PlasticState<N, HardeningStateT>& s, FieldSnapshot& out)
 {
     set_plastic_strain(out, s.eps_p());
     if constexpr (requires { s.eps_bar_p(); }) {
-        out.equivalent_plastic_strain = s.eps_bar_p();
+        out.eps_bar_p = s.eps_bar_p();
     }
 }
 
@@ -128,7 +128,7 @@ void fields(const PlasticInternalVariables<N, HardeningStateT>& s, InternalField
 // =============================================================================
 
 template <typename Y, std::size_t N>
-concept YieldCriterion = requires(const Y& y, const TrialState<N>& trial) {
+concept YieldCriterion = requires(const Y& y, const ElasticTrial<N>& trial) {
     { y.equivalent_stress(trial) } -> std::convertible_to<double>;
     { y.gradient(trial)          } -> std::same_as<Eigen::Vector<double, N>>;
 };
@@ -174,14 +174,14 @@ concept YieldCriterion = requires(const Y& y, const TrialState<N>& trial) {
 
 template <typename H>
 concept HardeningLaw = requires {
-    typename H::StateT;
-} && requires(const H& h, const typename H::StateT& state, double delta_gamma) {
+    typename H::state_type;
+} && requires(const H& h, const typename H::state_type& state, double delta_gamma) {
     { h.yield_stress(state)        } -> std::convertible_to<double>;
     { h.modulus(state)             } -> std::convertible_to<double>;
-    { h.evolve(state, delta_gamma) } -> std::same_as<typename H::StateT>;
+    { h.evolve(state, delta_gamma) } -> std::same_as<typename H::state_type>;
 } &&
-    std::default_initializable<typename H::StateT> &&
-    std::copyable<typename H::StateT>;
+    std::default_initializable<typename H::state_type> &&
+    std::copyable<typename H::state_type>;
 
 
 // =============================================================================
@@ -214,7 +214,7 @@ template <typename F, std::size_t N, typename Y>
 concept FlowRule = requires(
     const F& f,
     const Y& yield,
-    const TrialState<N>& trial)
+    const ElasticTrial<N>& trial)
 {
     { f.direction(yield, trial) } -> std::same_as<Eigen::Vector<double, N>>;
 };

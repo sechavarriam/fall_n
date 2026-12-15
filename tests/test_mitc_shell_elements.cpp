@@ -56,7 +56,7 @@ struct MITC4Fixture {
     fall_n::gauss::Legendre<2, 2> integrator;
     fall_n::mesh::Cell<3> geom;
     fall_n::mat::MindlinShellMaterial relation{E, nu, t};
-    fall_n::Material<fall_n::mat::MindlinReissnerShell3D> material{relation, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::Shell3D> material{relation, fall_n::mat::ElasticUpdate{}};
 
     MITC4Fixture()
         : element{std::array<fall_n::Node<3>*, 4>{&n0, &n1, &n2, &n3}}
@@ -65,9 +65,9 @@ struct MITC4Fixture {
         geom.set_plex_id(0);
     }
 
-    auto make_original() { return ShellElement<fall_n::mat::MindlinReissnerShell3D>{&geom, material}; }
+    auto make_original() { return ShellElement<fall_n::mat::Shell3D>{&geom, material}; }
     auto make_mitc4() { return MITC4Shell<>{&geom, material}; }
-    auto make_corot_mitc4() { return MITC4Shell<fall_n::mat::MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>{&geom, material}; }
+    auto make_corot_mitc4() { return MITC4Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>{&geom, material}; }
 };
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -92,7 +92,7 @@ struct MITC9Fixture {
     fall_n::gauss::Legendre<3, 3> integrator;  // 3×3 = 9 Gauss points
     fall_n::mesh::Cell<3> geom;
     fall_n::mat::MindlinShellMaterial relation{E, nu, t};
-    fall_n::Material<fall_n::mat::MindlinReissnerShell3D> material{relation, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::Shell3D> material{relation, fall_n::mat::ElasticUpdate{}};
 
     MITC9Fixture()
         : element{std::array<fall_n::Node<3>*, 9>{&n0, &n1, &n2, &n3, &n4, &n5, &n6, &n7, &n8}}
@@ -102,7 +102,7 @@ struct MITC9Fixture {
     }
 
     auto make_element() { return MITC9Shell<>{&geom, material}; }
-    auto make_corot() { return MITC9Shell<fall_n::mat::MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>{&geom, material}; }
+    auto make_corot() { return MITC9Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>{&geom, material}; }
 };
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -136,7 +136,7 @@ struct MITC16Fixture {
     fall_n::gauss::Legendre<4, 4> integrator;  // 4×4 = 16 Gauss points
     fall_n::mesh::Cell<3> geom;
     fall_n::mat::MindlinShellMaterial relation{E, nu, t};
-    fall_n::Material<fall_n::mat::MindlinReissnerShell3D> material{relation, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::Shell3D> material{relation, fall_n::mat::ElasticUpdate{}};
 
     MITC16Fixture()
         : element{std::array<fall_n::Node<3>*, 16>{
@@ -150,7 +150,7 @@ struct MITC16Fixture {
     }
 
     auto make_element() { return MITC16Shell<>{&geom, material}; }
-    auto make_corot() { return MITC16Shell<fall_n::mat::MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>{&geom, material}; }
+    auto make_corot() { return MITC16Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>{&geom, material}; }
 };
 
 // A free shell has 6 zero eigenvalues (rigid body modes) and no negative ones.
@@ -457,7 +457,7 @@ struct DistortedTiltedShellFixture {
     fall_n::gauss::Legendre<P, P> integrator;
     fall_n::mesh::Cell<3> geom;
     fall_n::mat::MindlinShellMaterial relation{E, nu, t};
-    fall_n::Material<fall_n::mat::MindlinReissnerShell3D> material{relation, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::Shell3D> material{relation, fall_n::mat::ElasticUpdate{}};
 
     DistortedTiltedShellFixture()
         : element{node_pointers()}
@@ -523,7 +523,7 @@ TEST_CASE("MITC16 rigid rotations about in-plane axes are force-free on a distor
 
 TEST_CASE("plain shell rigid rotations about in-plane axes are force-free on a distorted tilted element") {
     check_in_plane_rigid_rotations<
-        DistortedTiltedShellFixture<2, ShellElement<fall_n::mat::MindlinReissnerShell3D>>>();
+        DistortedTiltedShellFixture<2, ShellElement<fall_n::mat::Shell3D>>>();
 }
 
 
@@ -647,32 +647,32 @@ TEST_CASE("MITC16 internal force equals K u with drilling rotations on a distort
 
 TEST_CASE("plain shell internal force equals K u with drilling rotations on a distorted tilted element") {
     check_internal_force_is_K_u<
-        DistortedTiltedShellFixture<2, ShellElement<fall_n::mat::MindlinReissnerShell3D>>>();
+        DistortedTiltedShellFixture<2, ShellElement<fall_n::mat::Shell3D>>>();
 }
 
 TEST_CASE("corotational MITC4 tangent matches the internal force along the rotations") {
-    check_corotational_rotation_columns<DistortedTiltedShellFixture<2, MITC4Shell<fall_n::mat::MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>>>();
+    check_corotational_rotation_columns<DistortedTiltedShellFixture<2, MITC4Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
 }
 
 TEST_CASE("corotational MITC9 tangent matches the internal force along the rotations") {
-    check_corotational_rotation_columns<DistortedTiltedShellFixture<3, MITC9Shell<fall_n::mat::MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>>>();
+    check_corotational_rotation_columns<DistortedTiltedShellFixture<3, MITC9Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
 }
 
 TEST_CASE("corotational MITC16 tangent matches the internal force along the rotations") {
-    check_corotational_rotation_columns<DistortedTiltedShellFixture<4, MITC16Shell<fall_n::mat::MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>>>();
+    check_corotational_rotation_columns<DistortedTiltedShellFixture<4, MITC16Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
 }
 
 TEST_CASE("corotational MITC4 rigid rotation about the normal is force-free on a distorted tilted element") {
     check_corotational_rigid_rotation_about_normal<
-        DistortedTiltedShellFixture<2, MITC4Shell<fall_n::mat::MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>>>();
+        DistortedTiltedShellFixture<2, MITC4Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
 }
 
 TEST_CASE("corotational MITC9 rigid rotation about the normal is force-free on a distorted tilted element") {
     check_corotational_rigid_rotation_about_normal<
-        DistortedTiltedShellFixture<3, MITC9Shell<fall_n::mat::MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>>>();
+        DistortedTiltedShellFixture<3, MITC9Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
 }
 
 TEST_CASE("corotational MITC16 rigid rotation about the normal is force-free on a distorted tilted element") {
     check_corotational_rigid_rotation_about_normal<
-        DistortedTiltedShellFixture<4, MITC16Shell<fall_n::mat::MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>>>();
+        DistortedTiltedShellFixture<4, MITC16Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
 }

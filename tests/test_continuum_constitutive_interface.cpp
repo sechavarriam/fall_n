@@ -119,11 +119,11 @@ TEST_CASE("constitutive kinematics for updated Lagrangian") {
 }
 
 TEST_CASE("hyperelastic relations through the direct continuum interface") {
-    static_assert(fall_n::mat::ContinuumKinematicsAwareConstitutiveRelation<fall_n::mat::SVKRelation<3>>);
-    static_assert(fall_n::mat::ContinuumKinematicsAwareConstitutiveRelation<fall_n::mat::NeoHookeanRelation<3>>);
+    static_assert(DeformationLaw<fall_n::mat::SVKRelation<3>>);
+    static_assert(DeformationLaw<fall_n::mat::NeoHookeanRelation<3>>);
 
     auto svk_model = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(21000.0, 0.25);
-    auto nh_model  = fall_n::mat::CompressibleNeoHookean<3>::from_E_nu(21000.0, 0.25);
+    auto nh_model  = NeoHookean<3>::from_E_nu(21000.0, 0.25);
 
     fall_n::mat::SVKRelation<3> svk{svk_model};
     fall_n::mat::NeoHookeanRelation<3> nh{nh_model};
@@ -142,10 +142,10 @@ TEST_CASE("hyperelastic relations through the direct continuum interface") {
     fall_n::mat::Strain<6> voigt_strain;
     voigt_strain.set_strain(kin.active_strain_voigt());
 
-    auto svk_voigt = svk.compute_response(voigt_strain);
-    auto svk_kin = svk.compute_response(kin);
-    auto nh_voigt = nh.compute_response(voigt_strain);
-    auto nh_kin = nh.compute_response(kin);
+    auto svk_voigt = svk.stress(voigt_strain);
+    auto svk_kin = svk.stress(kin);
+    auto nh_voigt = nh.stress(voigt_strain);
+    auto nh_kin = nh.stress(kin);
 
     auto C_svk_voigt = svk.tangent(voigt_strain);
     auto C_svk_kin = svk.tangent(kin);
@@ -161,7 +161,7 @@ TEST_CASE("hyperelastic relations through the direct continuum interface") {
 
 TEST_CASE("hyperelastic relations through the direct spatial interface") {
     auto svk_model = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(21000.0, 0.25);
-    auto nh_model  = fall_n::mat::CompressibleNeoHookean<3>::from_E_nu(21000.0, 0.25);
+    auto nh_model  = NeoHookean<3>::from_E_nu(21000.0, 0.25);
 
     fall_n::mat::SVKRelation<3> svk{svk_model};
     fall_n::mat::NeoHookeanRelation<3> nh{nh_model};
@@ -186,8 +186,8 @@ TEST_CASE("hyperelastic relations through the direct spatial interface") {
     auto sigma_nh = fall_n::math::cauchy_stress(S_nh, F);
     auto c_nh = fall_n::math::spatial_tangent(nh_model.material_tangent(E), F);
 
-    auto svk_spatial = svk.compute_response(kin);
-    auto nh_spatial = nh.compute_response(kin);
+    auto svk_spatial = svk.stress(kin);
+    auto nh_spatial = nh.stress(kin);
 
     auto C_svk_spatial = svk.tangent(kin);
     auto C_nh_spatial = nh.tangent(kin);
@@ -200,8 +200,8 @@ TEST_CASE("hyperelastic relations through the direct spatial interface") {
 
 TEST_CASE("erased material continuum overload") {
     auto svk_model = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(21000.0, 0.25);
-    fall_n::mat::MaterialInstance<fall_n::mat::SVKRelation<3>> site{svk_model};
-    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{site, fall_n::mat::ElasticUpdate{}};
+    Instance<fall_n::mat::SVKRelation<3>> site{svk_model};
+    fall_n::Material<Solid3D> mat{site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::math::Tensor2<3> F;
     F(0,0)=1.03; F(0,1)=0.01; F(0,2)=0.00;
@@ -217,8 +217,8 @@ TEST_CASE("erased material continuum overload") {
     fall_n::mat::Strain<6> voigt_strain;
     voigt_strain.set_strain(kin.active_strain_voigt());
 
-    auto s_mat = mat.compute_response(kin);
-    auto s_voigt = mat.compute_response(voigt_strain);
+    auto s_mat = mat.stress(kin);
+    auto s_voigt = mat.stress(voigt_strain);
 
     // the kinematics overload matches the Voigt strain overload
     CHECK(max_abs_diff(s_mat.components(), s_voigt.components()) < 1e-12);
@@ -226,9 +226,9 @@ TEST_CASE("erased material continuum overload") {
 }
 
 TEST_CASE("erased material spatial overload") {
-    auto nh_model = fall_n::mat::CompressibleNeoHookean<3>::from_E_nu(21000.0, 0.25);
-    fall_n::mat::MaterialInstance<fall_n::mat::NeoHookeanRelation<3>> site{nh_model};
-    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{site, fall_n::mat::ElasticUpdate{}};
+    auto nh_model = NeoHookean<3>::from_E_nu(21000.0, 0.25);
+    Instance<fall_n::mat::NeoHookeanRelation<3>> site{nh_model};
+    fall_n::Material<Solid3D> mat{site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::math::Tensor2<3> F;
     F(0,0)=1.05; F(0,1)=0.02; F(0,2)=0.00;
@@ -244,7 +244,7 @@ TEST_CASE("erased material spatial overload") {
 
     auto sigma_ref = fall_n::math::cauchy_stress(nh_model.second_piola_kirchhoff(E), F);
     auto c_ref = fall_n::math::spatial_tangent(nh_model.material_tangent(E), F);
-    auto sigma_mat = mat.compute_response(kin);
+    auto sigma_mat = mat.stress(kin);
 
     CHECK(max_abs_diff(sigma_mat.components(), sigma_ref.voigt()) < 1e-10);
     CHECK(max_abs_diff_m(mat.tangent(kin), c_ref.matrix()) < 1e-10);

@@ -51,7 +51,7 @@ static std::vector<CurveSample> sample_curve(
     std::vector<CurveSample> curve;
     curve.reserve(protocol.size());
     for (const auto& eps : protocol) {
-        auto sig = site.compute_response(eps);
+        auto sig = site.stress(eps);
         curve.push_back({strain_scalar(eps), stress_scalar(sig)});
         fall_n::mat::commit_protocol_step(site, eps);
     }
@@ -99,7 +99,7 @@ TEST_CASE("Menegotto-Pinto steel under increasing-amplitude cycles") {
     constexpr double b  = 0.01;      // hardening ratio
     double ey = fy / E0;             // ~0.0021
 
-    fall_n::mat::MaterialInstance<fall_n::mat::MenegottoPintoSteel, fall_n::mat::CommittedState> steel{E0, fy, b};
+    fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::LastStrain> steel{E0, fy, b};
 
     // Increasing-amplitude protocol: ±1εy, ±2εy, ±4εy, ±8εy, ±12εy
     std::vector<double> anchors = {0.0};
@@ -157,7 +157,7 @@ TEST_CASE("Menegotto-Pinto steel under three constant-amplitude cycles") {
     constexpr double b  = 0.01;
     double ey = fy / E0;
 
-    fall_n::mat::MaterialInstance<fall_n::mat::MenegottoPintoSteel, fall_n::mat::CommittedState> steel{E0, fy, b};
+    fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::LastStrain> steel{E0, fy, b};
 
     double amp = 4.0 * ey;  // well into plastic range
     std::vector<double> anchors = {0.0};
@@ -221,7 +221,7 @@ TEST_CASE("Kent-Park concrete under cyclic compression and tension") {
     constexpr double fpc = 30.0;  // MPa (positive convention)
     constexpr double ft  = 3.0;   // tensile strength
 
-    fall_n::mat::MaterialInstance<fall_n::mat::KentParkConcrete, fall_n::mat::CommittedState> concrete{fpc, ft};
+    fall_n::mat::Instance<fall_n::mat::KentPark, fall_n::mat::LastStrain> concrete{fpc, ft};
 
     // Compression is negative strain. Protocol:
     //   0 → -0.001 → 0 → -0.003 → +0.0002 → -0.005 → 0
@@ -291,7 +291,7 @@ TEST_CASE("confined Kent-Park concrete has enhanced strength and ductility") {
     constexpr double h_prime = 300.0;
     constexpr double sh     = 100.0;
 
-    fall_n::mat::MaterialInstance<fall_n::mat::KentParkConcrete, fall_n::mat::CommittedState> concrete{
+    fall_n::mat::Instance<fall_n::mat::KentPark, fall_n::mat::LastStrain> concrete{
         fpc, ft, rho_s, fyh, h_prime, sh};
 
     auto protocol = make_uniaxial_protocol(
@@ -334,7 +334,7 @@ TEST_CASE("uniaxial J2 plasticity under symmetric cycles") {
     constexpr double H  = 5000.0;     // linear isotropic hardening
     double ey = sy / E;
 
-    fall_n::mat::MaterialInstance<J2PlasticityRelation<fall_n::mat::UniaxialMaterial>, fall_n::mat::CommittedState> j2{
+    fall_n::mat::Instance<J2PlasticityRelation<fall_n::mat::Uniaxial>, fall_n::mat::LastStrain> j2{
         E, nu, sy, H};
 
     // 3 symmetric cycles at ±3εy
@@ -384,28 +384,28 @@ TEST_CASE("uncommitted trials leave the cyclic state unchanged") {
     constexpr double b  = 0.01;
     double ey = fy / E0;
 
-    fall_n::mat::MaterialInstance<fall_n::mat::MenegottoPintoSteel, fall_n::mat::CommittedState> steel{E0, fy, b};
+    fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::LastStrain> steel{E0, fy, b};
 
     // One full cycle into plastic range
     auto protocol = make_uniaxial_protocol(
         {0.0, 3.0 * ey, -3.0 * ey, 0.0}, 20);
 
     for (const auto& eps : protocol) {
-        [[maybe_unused]] auto _ = steel.compute_response(eps);
+        [[maybe_unused]] auto _ = steel.stress(eps);
         fall_n::mat::commit_protocol_step(steel, eps);
     }
 
     // Response at a probe strain from the committed state
     fall_n::mat::Strain<1> probe;
     probe.set_components(ey);
-    auto sig_before = stress_scalar(steel.compute_response(probe));
+    auto sig_before = stress_scalar(steel.stress(probe));
 
     // A trial step without commit leaves the probe response unchanged
     // (compute_response is read-only on the committed state).
     fall_n::mat::Strain<1> trial;
     trial.set_components(5.0 * ey);
-    [[maybe_unused]] auto _ = steel.compute_response(trial);
-    auto sig_after = stress_scalar(steel.compute_response(probe));
+    [[maybe_unused]] auto _ = steel.stress(trial);
+    auto sig_after = stress_scalar(steel.stress(probe));
 
     INFO("sig_before = " << sig_before << ", sig_after = " << sig_after);
     CHECK(std::abs(sig_before - sig_after) < 1.0e-10);
@@ -413,7 +413,7 @@ TEST_CASE("uncommitted trials leave the cyclic state unchanged") {
     // Committing the large tensile trial changes the response at ε = εy
     // (path dependence).
     fall_n::mat::commit_protocol_step(steel, trial);
-    auto sig_post_commit = stress_scalar(steel.compute_response(probe));
+    auto sig_post_commit = stress_scalar(steel.stress(probe));
     INFO("sig_post_commit = " << sig_post_commit);
     CHECK(std::abs(sig_post_commit - sig_before) > 1.0);
 }
@@ -423,10 +423,10 @@ TEST_CASE("uncommitted trials leave the cyclic state unchanged") {
 // =============================================================================
 
 TEST_CASE("steel and concrete respond differently to the same protocol") {
-    fall_n::mat::MaterialInstance<fall_n::mat::MenegottoPintoSteel, fall_n::mat::CommittedState> steel{200000.0, 420.0, 0.01};
+    fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::LastStrain> steel{200000.0, 420.0, 0.01};
 
     // Unconfined concrete
-    fall_n::mat::MaterialInstance<fall_n::mat::KentParkConcrete, fall_n::mat::CommittedState> concrete{30.0, 3.0};
+    fall_n::mat::Instance<fall_n::mat::KentPark, fall_n::mat::LastStrain> concrete{30.0, 3.0};
 
     // Protocol reaching ±0.015 strain for both materials
     auto protocol = make_uniaxial_protocol(

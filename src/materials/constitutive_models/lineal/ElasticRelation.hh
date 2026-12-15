@@ -34,69 +34,69 @@
 namespace fall_n::mat::detail {
 
 template <class MaterialPolicy>
-class ElasticRelation {
+class LinearElastic {
 
 public:
     // --- Policy alias (exposes template parameter as nested type) -------------
-    using MaterialPolicyT = MaterialPolicy;
+    using space_type = MaterialPolicy;
 
     // --- Type aliases required by ConstitutiveRelation concept ----------------
-    using KinematicT = typename MaterialPolicy::StrainT;
-    using ConjugateT = typename MaterialPolicy::StressT;
-    using TangentT   = TangentMatrix<KinematicT, ConjugateT>;
+    using strain_type = typename MaterialPolicy::strain_type;
+    using stress_type = typename MaterialPolicy::stress_type;
+    using tangent_type   = TangentMatrix<strain_type, stress_type>;
 
     // --- Legacy aliases (kept for backward compatibility) ---------------------
-    using StrainT        = KinematicT;
-    using StressT        = ConjugateT;
-    using MatrixT        = TangentT;
-    using ConstitutiveStateT = CommittedConstitutiveState<StrainT>;
-    using MaterialStateT = ConstitutiveStateT; // legacy alias
-    using StateVariableT = typename ConstitutiveStateT::StateVariableT;
+    using StrainT        = strain_type;
+    using StressT        = stress_type;
+    using MatrixT        = tangent_type;
+    using storage_type = CommittedConstitutiveState<strain_type>;
+    using MaterialStateT = storage_type; // legacy alias
+    using StateVariableT = typename storage_type::StateVariableT;
 
-    static constexpr std::size_t dim           = KinematicT::dim;
-    static constexpr std::size_t num_strains_  = KinematicT::num_components;
-    static constexpr std::size_t num_stresses_ = ConjugateT::num_components;
+    static constexpr std::size_t dim           = strain_type::dim;
+    static constexpr std::size_t num_strains_  = strain_type::num_components;
+    static constexpr std::size_t num_stresses_ = stress_type::num_components;
 
 protected:
     // The tangent stiffness matrix C. Protected so that derived
     // classes (e.g. ContinuumIsotropicRelation) can populate it directly.
-    TangentT stiffness_matrix_ = TangentT::Zero();
+    tangent_type D_ = tangent_type::Zero();
 
 public:
     // --- ConstitutiveRelation interface --------------------------------------
 
     // compute_response(k): computes σ = C · ε
-    ConjugateT compute_response(const KinematicT& strain) const {
-        ConjugateT stress;
-        stress.set_components(stiffness_matrix_ * strain.components());
+    stress_type stress(const strain_type& strain) const {
+        stress_type stress;
+        stress.set_components(D_ * strain.components());
         return stress;
     }
 
     // tangent(k): returns ∂σ/∂ε evaluated at k. For linear elasticity,
     // the tangent is constant — the argument is ignored.
-    TangentT tangent([[maybe_unused]] const KinematicT& k) const {
-        return stiffness_matrix_;
+    tangent_type tangent([[maybe_unused]] const strain_type& k) const {
+        return D_;
     }
 
     // --- ElasticConstitutiveRelation interface --------------------------------
 
     // tangent(): returns the constant tangent operator (no kinematic argument).
-    TangentT tangent() const { return stiffness_matrix_; }
+    tangent_type tangent() const { return D_; }
 
     // Direct read access to the stiffness matrix.
-    const TangentT& stiffness_matrix() const { return stiffness_matrix_; }
+    const tangent_type& stiffness_matrix() const { return D_; }
 
     // --- Constructors --------------------------------------------------------
-    constexpr ElasticRelation() = default;
-    constexpr ~ElasticRelation() = default;
+    constexpr LinearElastic() = default;
+    constexpr ~LinearElastic() = default;
 };
 
 // Static verification that the general template satisfies concepts
 static_assert(
-    ConstitutiveRelation<ElasticRelation<ThreeDimensionalMaterial>>,
+    Law<LinearElastic<Solid3D>>,
     "ElasticRelation<ThreeDimensionalMaterial> must satisfy ConstitutiveRelation");
 static_assert(
-    ElasticConstitutiveRelation<ElasticRelation<ThreeDimensionalMaterial>>,
+    LinearLaw<LinearElastic<Solid3D>>,
     "ElasticRelation<ThreeDimensionalMaterial> must satisfy ElasticConstitutiveRelation");
 
 
@@ -110,29 +110,29 @@ static_assert(
 // -----------------------------------------------------------------------------
 
 template <>
-class ElasticRelation<UniaxialMaterial> {
+class LinearElastic<Uniaxial> {
 
 public:
     // --- Concept-required type aliases ----------------------------------------
-    using KinematicT     = Strain<1>;
-    using ConjugateT     = Stress<1>;
-    using TangentT       = Eigen::Matrix<double, 1, 1>;
+    using strain_type     = Strain<1>;
+    using stress_type     = Stress<1>;
+    using tangent_type       = Eigen::Matrix<double, 1, 1>;
 
     // --- Policy alias --------------------------------------------------------
-    using MaterialPolicyT = UniaxialMaterial;
+    using space_type = Uniaxial;
 
     // --- Legacy aliases ------------------------------------------------------
-    using MaterialPolicy = UniaxialMaterial;
-    using StrainT        = KinematicT;
-    using StressT        = ConjugateT;
-    using MatrixT        = TangentT;
-    using ConstitutiveStateT = CommittedConstitutiveState<StrainT>;
-    using MaterialStateT = ConstitutiveStateT; // legacy alias
-    using StateVariableT = StrainT;
+    using MaterialPolicy = Uniaxial;
+    using StrainT        = strain_type;
+    using StressT        = stress_type;
+    using MatrixT        = tangent_type;
+    using storage_type = CommittedConstitutiveState<strain_type>;
+    using MaterialStateT = storage_type; // legacy alias
+    using StateVariableT = strain_type;
 
-    static constexpr std::size_t dim           = KinematicT::dim;
-    static constexpr std::size_t num_strains_  = KinematicT::num_components;
-    static constexpr std::size_t num_stresses_ = ConjugateT::num_components;
+    static constexpr std::size_t dim           = strain_type::dim;
+    static constexpr std::size_t num_strains_  = strain_type::num_components;
+    static constexpr std::size_t num_stresses_ = stress_type::num_components;
 
 private:
     double E_{0.0};
@@ -140,22 +140,22 @@ private:
 public:
     // --- ConstitutiveRelation interface --------------------------------------
 
-    ConjugateT compute_response(const KinematicT& strain) const {
-        ConjugateT stress;
+    stress_type stress(const strain_type& strain) const {
+        stress_type stress;
         stress.set_components(E_ * strain.components());
         return stress;
     }
 
-    TangentT tangent([[maybe_unused]] const KinematicT& k) const {
-        TangentT C;
+    tangent_type tangent([[maybe_unused]] const strain_type& k) const {
+        tangent_type C;
         C(0, 0) = E_;
         return C;
     }
 
     // --- ElasticConstitutiveRelation interface --------------------------------
 
-    TangentT tangent() const {
-        TangentT C;
+    tangent_type tangent() const {
+        tangent_type C;
         C(0, 0) = E_;
         return C;
     }
@@ -167,9 +167,9 @@ public:
 
     // --- Constructors --------------------------------------------------------
 
-    constexpr ElasticRelation(double young_modulus) : E_{young_modulus} {}
-    constexpr ElasticRelation() = default;
-    constexpr ~ElasticRelation() = default;
+    constexpr LinearElastic(double young_modulus) : E_{young_modulus} {}
+    constexpr LinearElastic() = default;
+    constexpr ~LinearElastic() = default;
 
     // --- Testing -------------------------------------------------------------
 
@@ -180,7 +180,7 @@ public:
 
 // Static verification for the uniaxial specialization
 static_assert(
-    ElasticConstitutiveRelation<ElasticRelation<UniaxialMaterial>>,
+    LinearLaw<LinearElastic<Uniaxial>>,
     "ElasticRelation<UniaxialMaterial> must satisfy ElasticConstitutiveRelation");
 
 }  // namespace fall_n::mat::detail

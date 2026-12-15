@@ -412,14 +412,14 @@ parse_shear_law(std::string value)
 {
     std::ranges::replace(value, '_', '-');
     if (value == "constant-residual") {
-        return fall_n::mat::CrackShearTransferLawKind::constant_residual;
+        return fall_n::mat::CrackShearTransferLawKind::constant;
     }
     if (value == "opening-exponential") {
-        return fall_n::mat::CrackShearTransferLawKind::opening_exponential;
+        return fall_n::mat::CrackShearTransferLawKind::exponential;
     }
     if (value == "compression-gated-opening") {
         return fall_n::mat::CrackShearTransferLawKind::
-            compression_gated_opening;
+            closure_gated;
     }
     throw std::invalid_argument("Unsupported XFEM shear transfer law.");
 }
@@ -1235,7 +1235,7 @@ parse_crack_band_tangent_mode(std::string value)
         "Unsupported cyclic crack-band tangent mode: " + value);
 }
 
-[[nodiscard]] fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> make_global_xfem_concrete_material(
+[[nodiscard]] fall_n::Material<fall_n::mat::Solid3D> make_global_xfem_concrete_material(
     const Options& options,
     const ReducedRCColumnReferenceSpec& spec)
 {
@@ -1244,7 +1244,7 @@ parse_crack_band_tangent_mode(std::string value)
         normalized_material_token(options.global_xfem_concrete_material);
 
     if (token == "elastic" || token == "linear-elastic") {
-        return fall_n::Material<fall_n::mat::ThreeDimensionalMaterial>{
+        return fall_n::Material<fall_n::mat::Solid3D>{
             fall_n::mat::ContinuumIsotropicElasticMaterial{ec_mpa, spec.concrete_nu},
             fall_n::mat::ElasticUpdate{}};
     }
@@ -1252,7 +1252,7 @@ parse_crack_band_tangent_mode(std::string value)
     if (token == "cyclic-crack-band" || token == "cyclic-crackband") {
         const double ft_mpa =
             spec.concrete_ft_ratio * spec.concrete_fpc_mpa;
-        fall_n::mat::CyclicCrackBandConcrete3D relation{
+        fall_n::mat::CyclicCrackBand3D relation{
             spec.concrete_fpc_mpa,
             ec_mpa,
             spec.concrete_nu,
@@ -1275,7 +1275,7 @@ parse_crack_band_tangent_mode(std::string value)
         relation.set_material_tangent_mode(
             parse_crack_band_tangent_mode(
                 options.global_xfem_crack_band_tangent));
-        return fall_n::Material<fall_n::mat::ThreeDimensionalMaterial>{
+        return fall_n::Material<fall_n::mat::Solid3D>{
             fall_n::mat::ContinuumCyclicCrackBandConcreteMaterial{relation},
             fall_n::mat::InelasticUpdate{}};
     }
@@ -1283,19 +1283,19 @@ parse_crack_band_tangent_mode(std::string value)
     if (token == "componentwise-kent-park" ||
         token == "componentwise-kentpark" ||
         token == "kent-park-control") {
-        const fall_n::mat::KentParkConcreteTensionConfig tension{
-            .tensile_strength =
+        const fall_n::mat::KentParkParameters tension{
+            .ft =
                 spec.concrete_ft_ratio * spec.concrete_fpc_mpa,
-            .softening_multiplier =
+            .softening =
                 spec.concrete_tension_softening_multiplier,
-            .residual_tangent_ratio =
+            .residual_tangent =
                 std::clamp(
                     options.global_xfem_residual_tension_fraction,
                     1.0e-8,
                     1.0),
-            .crack_transition_multiplier =
+            .transition =
                 spec.concrete_tension_transition_multiplier};
-        return fall_n::Material<fall_n::mat::ThreeDimensionalMaterial>{
+        return fall_n::Material<fall_n::mat::Solid3D>{
             fall_n::mat::ContinuumComponentwiseKentParkConcreteMaterial{
                 spec.concrete_fpc_mpa,
                 tension,
@@ -1839,7 +1839,7 @@ make_bounded_slip_bridge_parameters(
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{
         4700.0 * std::sqrt(spec.concrete_fpc_mpa),
         spec.concrete_nu};
-    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> material{
+    fall_n::Material<fall_n::mat::Solid3D> material{
         mat_site,
         fall_n::mat::ElasticUpdate{}};
 
@@ -1857,7 +1857,7 @@ make_bounded_slip_bridge_parameters(
         0.05);
 
     using XFEMElement =
-        fall_n::xfem::ShiftedHeavisideSolidElement<fall_n::mat::ThreeDimensionalMaterial>;
+        fall_n::xfem::ShiftedHeavisideSolidElement<fall_n::mat::Solid3D>;
     std::vector<XFEMElement> elements;
     elements.reserve(domain.num_cells());
     for (auto& geometry : domain.cells()) {
@@ -1865,7 +1865,7 @@ make_bounded_slip_bridge_parameters(
     }
 
     using XFEMModel = Model<
-        fall_n::mat::ThreeDimensionalMaterial,
+        fall_n::mat::Solid3D,
         fall_n::kin::SmallStrain,
         3,
         SingleElementPolicy<XFEMElement>>;
@@ -3091,12 +3091,12 @@ template <typename GlobalXFEMKinematicPolicy>
             summary);
 
         const double ec_mpa = 4700.0 * std::sqrt(spec.concrete_fpc_mpa);
-        fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> material =
+        fall_n::Material<fall_n::mat::Solid3D> material =
             make_global_xfem_concrete_material(options, spec);
 
         using XFEMElement =
             fall_n::xfem::ShiftedHeavisideSolidElement<
-                fall_n::mat::ThreeDimensionalMaterial,
+                fall_n::mat::Solid3D,
                 GlobalXFEMKinematicPolicy>;
         fall_n::xfem::ShiftedHeavisideSolidOptions xfem_solid_options;
         xfem_solid_options.cohesive_surface_tangent_mode =
@@ -3105,9 +3105,9 @@ template <typename GlobalXFEMKinematicPolicy>
         xfem_solid_options.cohesive_traction_measure_kind =
             parse_global_xfem_cohesive_traction_measure(
                 options.global_xfem_cohesive_traction_measure);
-        fall_n::Material<fall_n::mat::UniaxialMaterial> rebar_material{
-            fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPintoSteel>{
-                fall_n::mat::MenegottoPintoSteel{
+        fall_n::Material<fall_n::mat::Uniaxial> rebar_material{
+            fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPinto>{
+                fall_n::mat::MenegottoPinto{
                     spec.steel_E_mpa,
                     spec.steel_fy_mpa,
                     spec.steel_b}},
@@ -3217,7 +3217,7 @@ template <typename GlobalXFEMKinematicPolicy>
             crack_crossing_rebar_last - crack_crossing_rebar_first);
 
         using XFEMModel = Model<
-            fall_n::mat::ThreeDimensionalMaterial,
+            fall_n::mat::Solid3D,
             GlobalXFEMKinematicPolicy,
             3,
             MultiElementPolicy>;
@@ -3345,7 +3345,7 @@ template <typename GlobalXFEMKinematicPolicy>
             protocol.size() > 1 ? protocol.size() - 1 : 1);
 
         using XFEMAnalysis = fall_n::NonlinearAnalysis<
-            fall_n::mat::ThreeDimensionalMaterial,
+            fall_n::mat::Solid3D,
             GlobalXFEMKinematicPolicy,
             3,
             MultiElementPolicy>;
@@ -4327,7 +4327,7 @@ int main(int argc, char** argv)
         const auto section_spec = to_rc_column_section_spec(spec);
         const auto bar_positions = rc_column_longitudinal_bar_positions(section_spec);
         const double bar_area_m2 = rc_column_longitudinal_bar_area(section_spec);
-        std::vector<fall_n::mat::MenegottoPintoSteel> steel_models;
+        std::vector<fall_n::mat::MenegottoPinto> steel_models;
         steel_models.reserve(bar_positions.size());
         for (std::size_t i = 0; i < bar_positions.size(); ++i) {
             steel_models.emplace_back(spec.steel_E_mpa, spec.steel_fy_mpa, spec.steel_b);
@@ -4511,8 +4511,8 @@ int main(int argc, char** argv)
                 fall_n::mat::Strain<1> strain;
                 strain.set_components(steel_strain);
                 const double stress_mpa =
-                    steel_models[bar].compute_response(strain).components();
-                steel_models[bar].update(strain);
+                    steel_models[bar].stress(strain).components();
+                steel_models[bar].commit(strain);
                 const double force_mn = stress_mpa * bar_area_m2;
                 steel_moment += force_mn * x;
                 max_abs_steel_stress =

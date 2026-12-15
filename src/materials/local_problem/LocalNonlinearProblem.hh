@@ -39,35 +39,35 @@
 namespace fall_n::mat {
 
 template <typename Problem, typename Relation, typename ContextT>
-concept LocalNonlinearProblem = requires(
+concept PointProblem = requires(
     const Problem& problem,
     const Relation& relation,
     const ContextT& context,
-    const typename Problem::UnknownT& unknown,
-    const typename Problem::ResidualT& residual)
+    const typename Problem::unknown_type& unknown,
+    const typename Problem::residual_type& residual)
 {
-    typename Problem::UnknownT;
-    typename Problem::ResidualT;
-    typename Problem::JacobianT;
+    typename Problem::unknown_type;
+    typename Problem::residual_type;
+    typename Problem::jacobian_type;
 
     { problem.initial_guess(relation, context) }
-        -> std::same_as<typename Problem::UnknownT>;
+        -> std::same_as<typename Problem::unknown_type>;
     { problem.residual(relation, context, unknown) }
-        -> std::same_as<typename Problem::ResidualT>;
+        -> std::same_as<typename Problem::residual_type>;
     { problem.jacobian(relation, context, unknown) }
-        -> std::same_as<typename Problem::JacobianT>;
+        -> std::same_as<typename Problem::jacobian_type>;
     { problem.residual_norm(residual) } -> std::convertible_to<double>;
 };
 
 namespace detail {
 
 template <typename T>
-concept ScalarLike = std::is_arithmetic_v<std::remove_cvref_t<T>>;
+concept Scalar = std::is_arithmetic_v<std::remove_cvref_t<T>>;
 
 template <typename ResidualT>
 [[nodiscard]] inline double residual_norm(const ResidualT& residual)
 {
-    if constexpr (ScalarLike<ResidualT>) {
+    if constexpr (Scalar<ResidualT>) {
         return std::abs(residual);
     } else {
         return residual.norm();
@@ -78,7 +78,7 @@ template <typename ResidualT>
 template <typename T>
 [[nodiscard]] inline double norm(const T& value)
 {
-    if constexpr (ScalarLike<T>) {
+    if constexpr (Scalar<T>) {
         return std::abs(value);
     } else {
         return value.norm();
@@ -90,7 +90,7 @@ template <typename UnknownT, typename JacobianT, typename ResidualT>
     const JacobianT& jacobian,
     const ResidualT& residual)
 {
-    if constexpr (ScalarLike<UnknownT>) {
+    if constexpr (Scalar<UnknownT>) {
         return -residual / jacobian;
     } else {
         return jacobian.fullPivLu().solve(-residual);
@@ -98,16 +98,16 @@ template <typename UnknownT, typename JacobianT, typename ResidualT>
 }
 
 template <typename UnknownT>
-inline void add_update(UnknownT& unknown, const UnknownT& delta_unknown)
+inline void advance(UnknownT& unknown, const UnknownT& delta_unknown)
 {
     unknown += delta_unknown;
 }
 
 template <typename Problem, typename UnknownT>
-inline void project_iterate(const Problem& problem, UnknownT& unknown)
+inline void project(const Problem& problem, UnknownT& unknown)
 {
-    if constexpr (requires { problem.project_iterate(unknown); }) {
-        problem.project_iterate(unknown);
+    if constexpr (requires { problem.project(unknown); }) {
+        problem.project(unknown);
     }
 }
 

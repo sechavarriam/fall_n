@@ -29,7 +29,7 @@ struct StructuralMaterialSiteSample3D {
     Eigen::Matrix3d frame              = Eigen::Matrix3d::Identity();
     StateT          generalized_strain{};
     ResultantT      generalized_resultant{};
-    mat::SectionConstitutiveSnapshot section_snapshot{};
+    mat::SectionSnapshot section_snapshot{};
     std::size_t     site_index{0};
     double          weight{0.0};
 };
@@ -80,7 +80,7 @@ template <typename BeamPolicy, typename AsmPolicy>
 struct StructuralReductionPolicy<BeamElement<BeamPolicy, 3, AsmPolicy>> {
     using ElementT      = BeamElement<BeamPolicy, 3, AsmPolicy>;
     using StateT        = typename BeamPolicy::StateVariableT;
-    using ResultantT    = typename BeamPolicy::StressT;
+    using ResultantT    = typename BeamPolicy::stress_type;
     using LocalStateT   = Eigen::Vector<double, 12>;
     using SiteSampleT   = StructuralMaterialSiteSample3D<StateT, ResultantT>;
 
@@ -173,7 +173,7 @@ template <std::size_t N, typename BeamPolicy, typename AsmPolicy>
 struct StructuralReductionPolicy<TimoshenkoBeamN<N, BeamPolicy, AsmPolicy>> {
     using ElementT      = TimoshenkoBeamN<N, BeamPolicy, AsmPolicy>;
     using StateT        = typename BeamPolicy::StateVariableT;
-    using ResultantT    = typename BeamPolicy::StressT;
+    using ResultantT    = typename BeamPolicy::stress_type;
     using LocalStateT   = Eigen::Vector<double, 6 * N>;
     using SiteSampleT   = StructuralMaterialSiteSample3D<StateT, ResultantT>;
 
@@ -258,7 +258,7 @@ struct StructuralReductionPolicy<TimoshenkoBeamN<N, BeamPolicy, AsmPolicy>> {
         const ElementT& element,
         const LocalStateT& u_loc,
         const SiteSampleT& site,
-        const mat::FiberSectionSample& fiber)
+        const mat::FiberSample& fiber)
     {
         FiberFieldPoint3D out;
         const auto& R = element.rotation_matrix();
@@ -285,7 +285,7 @@ template <typename ShellPolicy, typename AsmPolicy>
 struct StructuralReductionPolicy<ShellElement<ShellPolicy, AsmPolicy>> {
     using ElementT      = ShellElement<ShellPolicy, AsmPolicy>;
     using StateT        = typename ShellPolicy::StateVariableT;
-    using ResultantT    = typename ShellPolicy::StressT;
+    using ResultantT    = typename ShellPolicy::stress_type;
     using LocalStateT   = Eigen::Vector<double, 24>;
     using SiteSampleT   = StructuralMaterialSiteSample3D<StateT, ResultantT>;
 
@@ -394,7 +394,7 @@ struct StructuralReductionPolicy<
 {
     using ElementT      = MITCShellElement<NNodes, ShellPolicy, MITCPolicy, KinematicPolicy, AsmPolicy>;
     using StateT        = typename ShellPolicy::StateVariableT;
-    using ResultantT    = typename ShellPolicy::StressT;
+    using ResultantT    = typename ShellPolicy::stress_type;
     using LocalStateT   = Eigen::Vector<double, 6 * NNodes>;
     using SiteSampleT   = StructuralMaterialSiteSample3D<StateT, ResultantT>;
 

@@ -37,7 +37,7 @@ static void create_unit_cube(fall_n::Domain<DIM>& D) {
     D.build();
 }
 
-using Policy = fall_n::mat::ThreeDimensionalMaterial;
+using Policy = fall_n::mat::Solid3D;
 
 // =============================================================================
 //  LoadControl

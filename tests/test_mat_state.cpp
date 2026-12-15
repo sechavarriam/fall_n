@@ -132,7 +132,7 @@ template <typename Policy>
 std::vector<double> respond(const fall_n::Material<Policy>& material,
                             const typename Policy::StateVariableT& strain) {
     constexpr std::size_t n = Policy::StateVariableT::num_components;
-    const auto stress = material.compute_response(strain);
+    const auto stress = material.stress(strain);
     const auto tangent = material.tangent(strain);
     std::vector<double> out;
     out.reserve(n + n * n);
@@ -192,23 +192,23 @@ fall_n::mat::FiberSection3D fiber_section() {
     constexpr double depth = 0.50;
     constexpr int ny = 4;
     constexpr int nz = 6;
-    const fall_n::mat::KentParkConcreteTensionConfig tension{
-        .tensile_strength = 3.0, .softening_multiplier = 10.0, .residual_tangent_ratio = 0.0};
+    const fall_n::mat::KentParkParameters tension{
+        .ft = 3.0, .softening = 10.0, .residual_tangent = 0.0};
     std::vector<fall_n::mat::Fiber> fibers;
     for (int iy = 0; iy < ny; ++iy) {
         for (int iz = 0; iz < nz; ++iz) {
             const double y = -0.5 * width + (iy + 0.5) * width / ny;
             const double z = -0.5 * depth + (iz + 0.5) * depth / nz;
-            fall_n::Material<fall_n::mat::UniaxialMaterial> concrete{
-                fall_n::mat::MaterialInstance<fall_n::mat::KentParkConcrete, fall_n::mat::MemoryState>{30.0, tension},
+            fall_n::Material<fall_n::mat::Uniaxial> concrete{
+                fall_n::mat::Instance<fall_n::mat::KentPark, fall_n::mat::StrainHistory>{30.0, tension},
                 fall_n::mat::InelasticUpdate{}};
             fibers.emplace_back(y, z, width * depth / (ny * nz), std::move(concrete));
         }
     }
     for (const double y : {-0.11, 0.11}) {
         for (const double z : {-0.21, 0.21}) {
-            fall_n::Material<fall_n::mat::UniaxialMaterial> steel{
-                fall_n::mat::MaterialInstance<fall_n::mat::MenegottoPintoSteel, fall_n::mat::MemoryState>{200000.0, 420.0, 0.01},
+            fall_n::Material<fall_n::mat::Uniaxial> steel{
+                fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::StrainHistory>{200000.0, 420.0, 0.01},
                 fall_n::mat::InelasticUpdate{}};
             fibers.emplace_back(y, z, 3.1416e-4, std::move(steel));
         }
@@ -217,8 +217,8 @@ fall_n::mat::FiberSection3D fiber_section() {
 }
 
 std::vector<double> section_respond(const fall_n::mat::FiberSection3D& section,
-                                    const fall_n::mat::BeamGeneralizedStrain<6, 3>& strain) {
-    const auto forces = section.compute_response(strain);
+                                    const fall_n::mat::BeamStrain<6, 3>& strain) {
+    const auto forces = section.stress(strain);
     const auto tangent = section.tangent(strain);
     std::vector<double> out;
     for (std::size_t i = 0; i < 6; ++i) out.push_back(forces[i]);
@@ -228,8 +228,8 @@ std::vector<double> section_respond(const fall_n::mat::FiberSection3D& section,
     return out;
 }
 
-fall_n::mat::BeamGeneralizedStrain<6, 3> section_strain(const VecN<6>& v) {
-    fall_n::mat::BeamGeneralizedStrain<6, 3> e;
+fall_n::mat::BeamStrain<6, 3> section_strain(const VecN<6>& v) {
+    fall_n::mat::BeamStrain<6, 3> e;
     e.set_components(v);
     return e;
 }
@@ -260,12 +260,12 @@ constexpr double closed_form_tol = 1.0e-15;
 // second. Each threshold is passed by at least 8 %, so the outcome is robust.
 constexpr int newton_limit = 2;
 
-using TrussModel = Model<fall_n::mat::ThreeDimensionalMaterial, fall_n::kin::SmallStrain, 3, MultiElementPolicy>;
-using TrussSolver = fall_n::NonlinearAnalysis<fall_n::mat::ThreeDimensionalMaterial, fall_n::kin::SmallStrain,
+using TrussModel = Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, 3, MultiElementPolicy>;
+using TrussSolver = fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::SmallStrain,
                                               3, MultiElementPolicy>;
 
-fall_n::Material<fall_n::mat::UniaxialMaterial> bar_material(double yield) {
-    return fall_n::Material<fall_n::mat::UniaxialMaterial>{fall_n::mat::J2PlasticMaterial1D{bar_modulus, 0.3, yield, hardening},
+fall_n::Material<fall_n::mat::Uniaxial> bar_material(double yield) {
+    return fall_n::Material<fall_n::mat::Uniaxial>{fall_n::mat::J2PlasticMaterial1D{bar_modulus, 0.3, yield, hardening},
                                       fall_n::mat::InelasticUpdate{}};
 }
 
@@ -364,21 +364,21 @@ void check_same_path(const char* how, const Outcome& run, const Outcome& direct)
 TEST_CASE("evaluating an inelastic law without commit leaves its committed state unchanged") {
     SUBCASE("Menegotto-Pinto steel") {
         const double ey = 420.0 / 200000.0;
-        check_law<fall_n::mat::UniaxialMaterial>(
+        check_law<fall_n::mat::Uniaxial>(
             {"Menegotto-Pinto steel",
-             fall_n::Material<fall_n::mat::UniaxialMaterial>{fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPintoSteel>{200000.0, 420.0, 0.01},
+             fall_n::Material<fall_n::mat::Uniaxial>{fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPinto>{200000.0, 420.0, 0.01},
                                         fall_n::mat::InelasticUpdate{}},
              {strain1(3.0 * ey), strain1(-2.0 * ey)},
              strain1(0.5 * ey),
              strain1(-5.0 * ey)});
     }
     SUBCASE("Kent-Park concrete") {
-        const fall_n::mat::KentParkConcreteTensionConfig tension{
-            .tensile_strength = 3.0, .softening_multiplier = 10.0,
-            .crack_transition_multiplier = 0.25};
-        check_law<fall_n::mat::UniaxialMaterial>(
+        const fall_n::mat::KentParkParameters tension{
+            .ft = 3.0, .softening = 10.0,
+            .transition = 0.25};
+        check_law<fall_n::mat::Uniaxial>(
             {"Kent-Park concrete",
-             fall_n::Material<fall_n::mat::UniaxialMaterial>{fall_n::mat::InelasticMaterial<fall_n::mat::KentParkConcrete>{30.0, tension},
+             fall_n::Material<fall_n::mat::Uniaxial>{fall_n::mat::InelasticMaterial<fall_n::mat::KentPark>{30.0, tension},
                                         fall_n::mat::InelasticUpdate{}},
              {strain1(-2.5e-3), strain1(6.0e-4)},
              strain1(-5.0e-4),
@@ -386,22 +386,22 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
     }
     SUBCASE("J2 plasticity, three-dimensional, radial return") {
         const fall_n::mat::Strain<6> p = strain6(4.0e-3, -1.5e-3, -1.0e-3, 1.0e-3, 0.0, 5.0e-4);
-        check_law<fall_n::mat::ThreeDimensionalMaterial>(
+        check_law<fall_n::mat::Solid3D>(
             {"J2 plasticity 3D, radial return",
-             fall_n::Material<fall_n::mat::ThreeDimensionalMaterial>{fall_n::mat::J2PlasticMaterial3D{200000.0, 0.3, 250.0, 1000.0},
+             fall_n::Material<fall_n::mat::Solid3D>{fall_n::mat::J2PlasticMaterial3D{200000.0, 0.3, 250.0, 1000.0},
                                                 fall_n::mat::InelasticUpdate{}},
              {p, scaled(p, 0.5)},
              scaled(p, 1.2),
              scaled(p, -1.0)});
     }
     SUBCASE("J2 plasticity, three-dimensional, Newton return") {
-        using Law = fall_n::mat::PlasticityRelation<fall_n::mat::ThreeDimensionalMaterial, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening,
-                                       fall_n::mat::AssociatedFlow, fall_n::mat::StandardYieldFunction,
-                                       fall_n::mat::NewtonConsistencyReturnAlgorithm<>>;
+        using Law = fall_n::mat::Plasticity<fall_n::mat::Solid3D, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening,
+                                       fall_n::mat::AssociatedFlow, fall_n::mat::EquivalentYield,
+                                       fall_n::mat::NewtonReturn<>>;
         const fall_n::mat::Strain<6> p = strain6(4.0e-3, -1.5e-3, -1.0e-3, 1.0e-3, 0.0, 5.0e-4);
-        check_law<fall_n::mat::ThreeDimensionalMaterial>(
+        check_law<fall_n::mat::Solid3D>(
             {"J2 plasticity 3D, Newton return",
-             fall_n::Material<fall_n::mat::ThreeDimensionalMaterial>{fall_n::mat::InelasticMaterial<Law>{200000.0, 0.3, 250.0, 1000.0},
+             fall_n::Material<fall_n::mat::Solid3D>{fall_n::mat::InelasticMaterial<Law>{200000.0, 0.3, 250.0, 1000.0},
                                                 fall_n::mat::InelasticUpdate{}},
              {p, scaled(p, 0.5)},
              scaled(p, 1.2),
@@ -409,9 +409,9 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
     }
     SUBCASE("J2 plasticity, uniaxial stress") {
         const double ey = 250.0 / 200000.0;
-        check_law<fall_n::mat::UniaxialMaterial>(
+        check_law<fall_n::mat::Uniaxial>(
             {"J2 plasticity uniaxial",
-             fall_n::Material<fall_n::mat::UniaxialMaterial>{fall_n::mat::J2PlasticMaterial1D{200000.0, 0.3, 250.0, 20000.0},
+             fall_n::Material<fall_n::mat::Uniaxial>{fall_n::mat::J2PlasticMaterial1D{200000.0, 0.3, 250.0, 20000.0},
                                         fall_n::mat::InelasticUpdate{}},
              {strain1(3.0 * ey), strain1(1.5 * ey)},
              strain1(3.6 * ey),
@@ -422,13 +422,13 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
         // compressive envelope that the reloading at A follows. (A tensile B leaves the
         // response at A unchanged: the crack closes and the compressive branch is kept.)
         const fall_n::mat::Strain<6> crushed = strain6(-2.5e-3, -1.0e-3, -1.2e-3, 0.0, 0.0, 0.0);
-        check_law<fall_n::mat::ThreeDimensionalMaterial>(
+        check_law<fall_n::mat::Solid3D>(
             {"componentwise Kent-Park 3D",
-             fall_n::Material<fall_n::mat::ThreeDimensionalMaterial>{
+             fall_n::Material<fall_n::mat::Solid3D>{
                  fall_n::mat::InelasticMaterial<ComponentwiseKentParkConcrete3D>{
                      30.0,
-                     fall_n::mat::KentParkConcreteTensionConfig{.tensile_strength = 3.0,
-                                                   .softening_multiplier = 10.0},
+                     fall_n::mat::KentParkParameters{.ft = 3.0,
+                                                   .softening = 10.0},
                      0.2},
                  fall_n::mat::InelasticUpdate{}},
              {crushed, strain6(-1.5e-3, -5.0e-4, -7.0e-4, 0.0, 0.0, 0.0)},
@@ -437,9 +437,9 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
     }
     SUBCASE("tensile crack-band proxy 3D") {
         const fall_n::mat::Strain<6> opened = strain6(4.0e-4, 5.0e-5, 5.0e-5, 0.0, 0.0, 2.0e-5);
-        check_law<fall_n::mat::ThreeDimensionalMaterial>(
+        check_law<fall_n::mat::Solid3D>(
             {"tensile crack-band proxy 3D",
-             fall_n::Material<fall_n::mat::ThreeDimensionalMaterial>{
+             fall_n::Material<fall_n::mat::Solid3D>{
                  fall_n::mat::InelasticMaterial<TensileCrackBandDamageConcreteProxy3D>{
                      30000.0, 1.0, 0.2, 3.0, 0.1, 100.0},
                  fall_n::mat::InelasticUpdate{}},
@@ -449,10 +449,10 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
     }
     SUBCASE("cyclic crack-band concrete 3D") {
         const fall_n::mat::Strain<6> opened = strain6(4.0e-4, 5.0e-5, 5.0e-5, 0.0, 0.0, 2.0e-5);
-        check_law<fall_n::mat::ThreeDimensionalMaterial>(
+        check_law<fall_n::mat::Solid3D>(
             {"cyclic crack-band concrete 3D",
-             fall_n::Material<fall_n::mat::ThreeDimensionalMaterial>{
-                 fall_n::mat::InelasticMaterial<fall_n::mat::CyclicCrackBandConcrete3D>{30.0, 30000.0, 0.2, 3.0, 0.1, 100.0},
+             fall_n::Material<fall_n::mat::Solid3D>{
+                 fall_n::mat::InelasticMaterial<fall_n::mat::CyclicCrackBand3D>{30.0, 30000.0, 0.2, 3.0, 0.1, 100.0},
                  fall_n::mat::InelasticUpdate{}},
              {scaled(opened, 0.5)},
              scaled(opened, 0.25),
@@ -460,28 +460,28 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
     }
     SUBCASE("fixed crack-band concrete 3D") {
         const fall_n::mat::Strain<6> opened = strain6(4.0e-4, 5.0e-5, 4.0e-5, 1.0e-5, 2.0e-5, 3.0e-5);
-        check_law<fall_n::mat::ThreeDimensionalMaterial>(
+        check_law<fall_n::mat::Solid3D>(
             {"fixed crack-band concrete 3D",
-             fall_n::Material<fall_n::mat::ThreeDimensionalMaterial>{
-                 fall_n::mat::InelasticMaterial<fall_n::mat::FixedCrackBandConcrete3D>{30.0, 30000.0, 0.2, 3.0, 0.1, 100.0},
+             fall_n::Material<fall_n::mat::Solid3D>{
+                 fall_n::mat::InelasticMaterial<fall_n::mat::FixedCrackBand3D>{30.0, 30000.0, 0.2, 3.0, 0.1, 100.0},
                  fall_n::mat::InelasticUpdate{}},
              {opened},
              scaled(opened, 0.5),
              scaled(opened, 2.0)});
     }
     SUBCASE("Ko-Bathe plane stress") {
-        check_law<fall_n::mat::PlaneMaterial>(
+        check_law<fall_n::mat::Plane2D>(
             {"Ko-Bathe plane stress",
-             fall_n::Material<fall_n::mat::PlaneMaterial>{fall_n::mat::InelasticMaterial<fall_n::mat::KoBatheConcrete>{21.0}, fall_n::mat::InelasticUpdate{}},
+             fall_n::Material<fall_n::mat::Plane2D>{fall_n::mat::InelasticMaterial<fall_n::mat::KoBathePlaneStress>{21.0}, fall_n::mat::InelasticUpdate{}},
              {strain3(-3.0e-4, -0.9e-4, 0.0)},
              strain3(-1.5e-4, -0.45e-4, 0.0),
              strain3(-1.2e-3, -3.6e-4, 1.0e-4)});
     }
     SUBCASE("Ko-Bathe 3D") {
         const fall_n::mat::Strain<6> crushed = strain6(-6.0e-4, -1.5e-4, -1.5e-4, 0.0, 0.0, 5.0e-5);
-        check_law<fall_n::mat::ThreeDimensionalMaterial>(
+        check_law<fall_n::mat::Solid3D>(
             {"Ko-Bathe 3D",
-             fall_n::Material<fall_n::mat::ThreeDimensionalMaterial>{fall_n::mat::InelasticMaterial<fall_n::mat::KoBatheConcrete3D>{30.0},
+             fall_n::Material<fall_n::mat::Solid3D>{fall_n::mat::InelasticMaterial<fall_n::mat::KoBathe3D>{30.0},
                                                 fall_n::mat::InelasticUpdate{}},
              {crushed},
              scaled(crushed, 0.5),
@@ -489,11 +489,11 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
     }
     SUBCASE("finite-strain neo-Hookean damage") {
         const fall_n::mat::Strain<6> loaded = strain6(2.0e-3, -8.0e-4, -6.0e-4, 2.0e-4, 1.0e-4, 4.0e-4);
-        check_law<fall_n::mat::ThreeDimensionalMaterial>(
+        check_law<fall_n::mat::Solid3D>(
             {"finite-strain neo-Hookean damage",
-             fall_n::Material<fall_n::mat::ThreeDimensionalMaterial>{
+             fall_n::Material<fall_n::mat::Solid3D>{
                  fall_n::mat::NeoHookeanDamageMaterial3D{
-                     fall_n::mat::CompressibleNeoHookean<3>::from_E_nu(30000.0, 0.2)},
+                     fall_n::mat::NeoHookean<3>::from_E_nu(30000.0, 0.2)},
                  fall_n::mat::InelasticUpdate{}},
              {scaled(loaded, 0.5)},
              scaled(loaded, 0.25),
@@ -504,8 +504,8 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
         VecN<6> bent;
         bent << -5.0e-4, 6.0e-3, 0.0, 1.0e-4, -5.0e-5, 2.0e-4;
         fall_n::mat::FiberSection3D section = fiber_section();
-        section.update(section_strain(0.6 * bent));
-        section.update(section_strain(bent));
+        section.commit(section_strain(0.6 * bent));
+        section.commit(section_strain(bent));
         const auto trial = section_strain(0.7 * bent);
         const auto other = section_strain(-1.5 * bent);
 
@@ -515,7 +515,7 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
                         compare(section_respond(section, trial), base));
 
         const fall_n::mat::FiberSection3D saved = section;
-        section.update(other);
+        section.commit(other);
         CHECK_FALSE(compare(section_respond(section, trial), base).identical);
         section = saved;
         check_identical(state_test, "fiber section: response at A after commit of B and restore",

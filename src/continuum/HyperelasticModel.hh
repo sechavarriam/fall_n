@@ -65,7 +65,7 @@ namespace fall_n::mat {
 //  Used to constrain the HyperelasticRelation template parameter.
 
 template <typename M>
-concept HyperelasticModelConcept =
+concept StoredEnergy =
     fall_n::math::Embeddable<M::dimension> &&
     requires(const M& m, const fall_n::math::SymmetricTensor2<M::dimension>& E) {
         { m.energy(E)                   } -> std::convertible_to<double>;
@@ -101,18 +101,18 @@ template <std::size_t dim>
     requires fall_n::math::Embeddable<dim>
 class SaintVenantKirchhoff {
 
-    double lambda_;   ///< 1st Lamé parameter
+    double lam_;   ///< 1st Lamé parameter
     double mu_;       ///< 2nd Lamé parameter (shear modulus)
 
 public:
     static constexpr std::size_t dimension       = dim;
-    static constexpr bool        constant_tangent = true;
+    static constexpr bool        has_constant_tangent = true;
 
     // ── Constructors ─────────────────────────────────────────────────────────
 
     /// Construct from Lamé parameters (λ, μ).
     constexpr SaintVenantKirchhoff(double lambda, double mu) noexcept
-        : lambda_{lambda}, mu_{mu} {}
+        : lam_{lambda}, mu_{mu} {}
 
     /// Named constructor from Young's modulus E and Poisson's ratio ν.
     static constexpr SaintVenantKirchhoff from_E_nu(double E, double nu) noexcept {
@@ -130,7 +130,7 @@ public:
     [[nodiscard]] double energy(const fall_n::math::SymmetricTensor2<dim>& E) const noexcept {
         const double trE = E.trace();
         const double E_E = E.double_contract(E);
-        return 0.5 * lambda_ * trE * trE + mu_ * E_E;
+        return 0.5 * lam_ * trE * trE + mu_ * E_E;
     }
 
     // ── 2nd Piola-Kirchhoff stress ───────────────────────────────────────────
@@ -139,7 +139,7 @@ public:
 
     [[nodiscard]] fall_n::math::SymmetricTensor2<dim>
     second_piola_kirchhoff(const fall_n::math::SymmetricTensor2<dim>& E) const noexcept {
-        return fall_n::math::SymmetricTensor2<dim>::identity() * (lambda_ * E.trace())
+        return fall_n::math::SymmetricTensor2<dim>::identity() * (lam_ * E.trace())
              + E * (2.0 * mu_);
     }
 
@@ -152,26 +152,26 @@ public:
 
     [[nodiscard]] fall_n::math::Tensor4<dim>
     material_tangent([[maybe_unused]] const fall_n::math::SymmetricTensor2<dim>& E) const noexcept {
-        return fall_n::math::Tensor4<dim>::isotropic_lame(lambda_, mu_);
+        return fall_n::math::Tensor4<dim>::isotropic_lame(lam_, mu_);
     }
 
     /// No-argument overload (constant tangent).
     [[nodiscard]] fall_n::math::Tensor4<dim> material_tangent() const noexcept {
-        return fall_n::math::Tensor4<dim>::isotropic_lame(lambda_, mu_);
+        return fall_n::math::Tensor4<dim>::isotropic_lame(lam_, mu_);
     }
 
     // ── Parameter access ─────────────────────────────────────────────────────
 
-    [[nodiscard]] constexpr double lambda()        const noexcept { return lambda_; }
+    [[nodiscard]] constexpr double lam()        const noexcept { return lam_; }
     [[nodiscard]] constexpr double mu()            const noexcept { return mu_; }
     [[nodiscard]] constexpr double shear_modulus()  const noexcept { return mu_; }
 
     [[nodiscard]] constexpr double young_modulus() const noexcept {
-        return mu_ * (3.0 * lambda_ + 2.0 * mu_) / (lambda_ + mu_);
+        return mu_ * (3.0 * lam_ + 2.0 * mu_) / (lam_ + mu_);
     }
 
     [[nodiscard]] constexpr double poisson_ratio() const noexcept {
-        return lambda_ / (2.0 * (lambda_ + mu_));
+        return lam_ / (2.0 * (lam_ + mu_));
     }
 };
 
@@ -207,29 +207,29 @@ public:
 
 template <std::size_t dim>
     requires fall_n::math::Embeddable<dim>
-class CompressibleNeoHookean {
+class NeoHookean {
 
-    double lambda_;
+    double lam_;
     double mu_;
 
 public:
     static constexpr std::size_t dimension       = dim;
-    static constexpr bool        constant_tangent = false;
+    static constexpr bool        has_constant_tangent = false;
 
     // ── Constructors ─────────────────────────────────────────────────────────
 
     /// Construct from Lamé parameters (λ, μ).
-    constexpr CompressibleNeoHookean(double lambda, double mu) noexcept
-        : lambda_{lambda}, mu_{mu} {}
+    constexpr NeoHookean(double lambda, double mu) noexcept
+        : lam_{lambda}, mu_{mu} {}
 
     /// Named constructor from Young's modulus E and Poisson's ratio ν.
-    static constexpr CompressibleNeoHookean from_E_nu(double E, double nu) noexcept {
+    static constexpr NeoHookean from_E_nu(double E, double nu) noexcept {
         double lam = E * nu / ((1.0 + nu) * (1.0 - 2.0 * nu));
         double mu  = E / (2.0 * (1.0 + nu));
-        return CompressibleNeoHookean{lam, mu};
+        return NeoHookean{lam, mu};
     }
 
-    constexpr CompressibleNeoHookean() noexcept = default;
+    constexpr NeoHookean() noexcept = default;
 
     // ── Stored-energy density ────────────────────────────────────────────────
     //
@@ -243,7 +243,7 @@ public:
 
         return 0.5 * mu_ * (I1 - static_cast<double>(dim))
              - mu_ * lnJ
-             + 0.5 * lambda_ * lnJ * lnJ;
+             + 0.5 * lam_ * lnJ * lnJ;
     }
 
     // ── 2nd Piola-Kirchhoff stress ───────────────────────────────────────────
@@ -259,7 +259,7 @@ public:
         double lnJ = std::log(J);
 
         // S = μ(I − C⁻¹) + λ ln(J) C⁻¹
-        return (I - C_inv) * mu_ + C_inv * (lambda_ * lnJ);
+        return (I - C_inv) * mu_ + C_inv * (lam_ * lnJ);
     }
 
     // ── Material tangent ─────────────────────────────────────────────────────
@@ -281,7 +281,7 @@ public:
         auto C_inv = C.inverse();
         double J   = std::sqrt(C.determinant());
         double lnJ = std::log(J);
-        double alpha = mu_ - lambda_ * lnJ;
+        double alpha = mu_ - lam_ * lnJ;
 
         constexpr std::size_t N = fall_n::math::voigt_size<dim>();
         using VoigtMatT = Eigen::Matrix<double, static_cast<int>(N),
@@ -295,7 +295,7 @@ public:
 
                 CC(static_cast<Eigen::Index>(A),
                    static_cast<Eigen::Index>(B))
-                    = lambda_ * C_inv(i, j) * C_inv(k, l)
+                    = lam_ * C_inv(i, j) * C_inv(k, l)
                     + alpha   * (C_inv(i, k) * C_inv(j, l)
                                + C_inv(i, l) * C_inv(j, k));
             }
@@ -306,16 +306,16 @@ public:
 
     // ── Parameter access ─────────────────────────────────────────────────────
 
-    [[nodiscard]] constexpr double lambda()        const noexcept { return lambda_; }
+    [[nodiscard]] constexpr double lam()        const noexcept { return lam_; }
     [[nodiscard]] constexpr double mu()            const noexcept { return mu_; }
     [[nodiscard]] constexpr double shear_modulus()  const noexcept { return mu_; }
 
     [[nodiscard]] constexpr double young_modulus() const noexcept {
-        return mu_ * (3.0 * lambda_ + 2.0 * mu_) / (lambda_ + mu_);
+        return mu_ * (3.0 * lam_ + 2.0 * mu_) / (lam_ + mu_);
     }
 
     [[nodiscard]] constexpr double poisson_ratio() const noexcept {
-        return lambda_ / (2.0 * (lambda_ + mu_));
+        return lam_ / (2.0 * (lam_ + mu_));
     }
 };
 
@@ -324,13 +324,13 @@ public:
 //  Static concept verification
 // =============================================================================
 
-static_assert(HyperelasticModelConcept<SaintVenantKirchhoff<1>>);
-static_assert(HyperelasticModelConcept<SaintVenantKirchhoff<2>>);
-static_assert(HyperelasticModelConcept<SaintVenantKirchhoff<3>>);
+static_assert(StoredEnergy<SaintVenantKirchhoff<1>>);
+static_assert(StoredEnergy<SaintVenantKirchhoff<2>>);
+static_assert(StoredEnergy<SaintVenantKirchhoff<3>>);
 
-static_assert(HyperelasticModelConcept<CompressibleNeoHookean<1>>);
-static_assert(HyperelasticModelConcept<CompressibleNeoHookean<2>>);
-static_assert(HyperelasticModelConcept<CompressibleNeoHookean<3>>);
+static_assert(StoredEnergy<NeoHookean<1>>);
+static_assert(StoredEnergy<NeoHookean<2>>);
+static_assert(StoredEnergy<NeoHookean<3>>);
 
 
 }  // namespace fall_n::mat

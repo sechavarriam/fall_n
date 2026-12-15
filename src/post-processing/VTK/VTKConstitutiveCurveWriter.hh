@@ -34,7 +34,7 @@ struct ConstitutiveCurveSeries {
     std::string name;
     std::string abscissa_name{"strain"};
     std::string ordinate_name{"stress"};
-    std::vector<mat::ConstitutiveCurveSample> samples;
+    std::vector<mat::CurveSample> samples;
 };
 
 namespace detail {

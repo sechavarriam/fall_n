@@ -43,10 +43,10 @@
 namespace fall_n {
 
 template <
-    typename FrameElemT   = BeamElement<mat::TimoshenkoBeam3D, 3, kin::beam::Corotational>,
-    typename ShellElemT   = ShellElement<mat::MindlinReissnerShell3D>,
-    typename FrameMatPol  = mat::TimoshenkoBeam3D,
-    typename ShellMatPol  = mat::MindlinReissnerShell3D>
+    typename FrameElemT   = BeamElement<mat::Timoshenko3D, 3, kin::beam::Corotational>,
+    typename ShellElemT   = ShellElement<mat::Shell3D>,
+    typename FrameMatPol  = mat::Timoshenko3D,
+    typename ShellMatPol  = mat::Shell3D>
 class StructuralModelBuilder {
 public:
     using frame_material_type = Material<FrameMatPol>;

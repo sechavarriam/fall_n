@@ -39,10 +39,10 @@ class VoigtVector{
                                           }()};
   private:
   
-    using MatrixT = Eigen::Matrix<double, dim, dim>;
-    using VectorT = Eigen::Matrix<double, N, 1>;
+    using matrix_type = Eigen::Matrix<double, dim, dim>;
+    using vector_type = Eigen::Matrix<double, N, 1>;
 
-    VectorT components_ = VectorT::Zero();
+    vector_type components_ = vector_type::Zero();
 
   public:
     
@@ -51,14 +51,14 @@ class VoigtVector{
 
     // Accessors are only valid on lvalues. This prevents dangling references
     // when called on temporaries (e.g. current_state() returning by value).
-    Eigen::Ref<const VectorT> components() const & { return components_; }
-    Eigen::Ref<const VectorT> components() const && = delete;
+    Eigen::Ref<const vector_type> components() const & { return components_; }
+    Eigen::Ref<const vector_type> components() const && = delete;
 
     const double* data() const & { return components_.data(); }
     const double* data() const && = delete;
 
-    constexpr MatrixT matrix() const {
-        MatrixT m = MatrixT::Zero();
+    constexpr matrix_type matrix() const {
+        matrix_type m = matrix_type::Zero();
         if constexpr (dim == 1){
             m(0,0) = components_[0];
             return m;
@@ -81,8 +81,8 @@ class VoigtVector{
     // =======================================================================/
     // To deprecate ======================================================== //
     //vector()                                                             ////
-    Eigen::Ref<const VectorT> vector() const & { return components_; }     ////
-    Eigen::Ref<const VectorT> vector() const && = delete;                  ////
+    Eigen::Ref<const vector_type> vector() const & { return components_; }     ////
+    Eigen::Ref<const vector_type> vector() const && = delete;                  ////
     // ===================================================================== //
     // =======================================================================/
 

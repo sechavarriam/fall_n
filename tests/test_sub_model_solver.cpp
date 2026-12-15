@@ -24,10 +24,10 @@ class ElasticConcreteFactory final : public fall_n::ConcreteMaterialFactory {
 public:
     ElasticConcreteFactory(double E, double nu) : E_{E}, nu_{nu} {}
 
-    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> create() const override
+    fall_n::Material<fall_n::mat::Solid3D> create() const override
     {
         fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{E_, nu_};
-        return fall_n::Material<fall_n::mat::ThreeDimensionalMaterial>{
+        return fall_n::Material<fall_n::mat::Solid3D>{
             mat_site, fall_n::mat::ElasticUpdate{}};
     }
 

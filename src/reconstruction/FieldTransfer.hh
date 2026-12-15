@@ -303,7 +303,7 @@ Eigen::Vector<double, 6> reconstruct_3d_stress(
     Eigen::Vector<double, 6> sig = Eigen::Vector<double, 6>::Zero();
 
     // Build the beam generalized strain vector for the FiberSection
-    using StrainT = typename mat::FiberSection<BeamPolicy>::KinematicT;
+    using StrainT = typename mat::FiberSection<BeamPolicy>::strain_type;
     StrainT beam_strain{};
 
     if constexpr (StrainT::num_components == 6) {
@@ -322,7 +322,7 @@ Eigen::Vector<double, 6> reconstruct_3d_stress(
     }
 
     // Evaluate the fiber section's stress response (uses committed state)
-    auto section_stress = section.compute_response(beam_strain);
+    auto section_stress = section.stress(beam_strain);
 
     // The section stress is in generalized forces [N, M_y, M_z, V_y, V_z, T].
     // For point-wise 3D stress we instead compute the local fiber strain
@@ -345,7 +345,7 @@ Eigen::Vector<double, 6> reconstruct_3d_stress(
             best_dist = dist;
             // Query fiber material at the local fiber strain
             mat::Strain<1> fiber_strain(eps_fiber);
-            auto fiber_stress = f.material.compute_response(fiber_strain);
+            auto fiber_stress = f.material.stress(fiber_strain);
             sigma_xx = fiber_stress[0];
         }
     }

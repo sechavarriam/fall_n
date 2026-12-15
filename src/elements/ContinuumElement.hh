@@ -58,7 +58,7 @@ class ContinuumElement
                 "ContinuumElement carries one displacement DOF per spatial direction");
   static constexpr auto topological_dim = dim; // continuum elements are full-dimensional, so the topological dimension is the same as the spatial dimension.
 
-  static constexpr auto num_strains = MaterialPolicy::StrainT::num_components;
+  static constexpr auto num_strains = MaterialPolicy::strain_type::num_components;
 
   using StrainMatrixT = Eigen::Matrix<double, num_strains, Eigen::Dynamic>;
   using InterpMatrixT = Eigen::Matrix<double, dim        , Eigen::Dynamic>;
@@ -158,10 +158,10 @@ public:
           for (std::size_t k = 0; k < dim; ++k) Xi[k] = ref_pt[k];
           const auto kin = KinematicPolicy::template evaluate<dim>(
               geometry_, num_nodes(), ndof, Xi, u_e);
-          return mp.compute_response(
+          return mp.stress(
               fall_n::kin::make_measures<KinematicPolicy>(kin));
       } else {
-          return mp.compute_response(mp.current_state());
+          return mp.stress(mp.strain());
       }
   }
 
@@ -193,7 +193,7 @@ public:
           const auto& mp = material_points_[gp];
           fall_n::mat::GaussFieldRecord rec;
 
-          const auto& state = mp.current_state();
+          const auto& state = mp.strain();
           rec.strain.assign(state.data(), state.data() + num_strains);
 
           auto sigma = reported_stress(gp, u_e);
@@ -272,7 +272,7 @@ public:
 
   inline Eigen::MatrixXd BtCB(std::size_t gp, const Array &X){
     auto B_x = B(X);
-    return B_x.transpose() * material_points_[gp].C() * B_x;
+    return B_x.transpose() * material_points_[gp].tangent() * B_x;
   };
 
   Eigen::MatrixXd K(){
@@ -325,7 +325,7 @@ public:
               geometry_, num_nodes(), ndof, Xi, u_e);
           auto constitutive_kin =
               fall_n::kin::make_measures<KinematicPolicy>(kin);
-          auto sigma = material_points_[gp].compute_response(constitutive_kin);
+          auto sigma = material_points_[gp].stress(constitutive_kin);
           auto sigma_assembly =
               fall_n::kin::assembly_stress_voigt<KinematicPolicy, dim>(
                   sigma.components(), kin);
@@ -368,7 +368,7 @@ public:
 
           // Geometric stiffness K_σ (only for nonlinear formulations)
           if constexpr (KinematicPolicy::has_geometric_stiffness) {
-              auto sigma = material_points_[gp].compute_response(constitutive_kin);
+              auto sigma = material_points_[gp].stress(constitutive_kin);
 
               constexpr auto NV = fall_n::math::voigt_size<dim>();
               Eigen::Vector<double, static_cast<int>(NV)> S_voigt;
@@ -505,8 +505,8 @@ public:
               fall_n::kin::make_measures<KinematicPolicy>(kin);
           material_points_[gp].commit(constitutive_kin);
           auto strain =
-              fall_n::mat::make_kinematic_measure<StateVariableT>(constitutive_kin);
-          material_points_[gp].update_state(std::move(strain));
+              fall_n::mat::make_strain<StateVariableT>(constitutive_kin);
+          material_points_[gp].set_strain(std::move(strain));
       }
   }
 
@@ -522,19 +522,19 @@ public:
   /// @param gp   Gauss point index (0-based)
   /// @param state  StateRef referencing the correct InternalVariablesT
   void inject_material_state(std::size_t gp, fall_n::mat::StateRef state) {
-      material_points_[gp].inject_internal_state(state);
+      material_points_[gp].set_state(state);
   }
 
   /// Inject the same state into ALL Gauss points.
   void inject_material_state(const std::vector<fall_n::mat::StateRef>& states) {
       for (std::size_t gp = 0; gp < material_points_.size(); ++gp) {
-          material_points_[gp].inject_internal_state(states[gp]);
+          material_points_[gp].set_state(states[gp]);
       }
   }
 
   [[nodiscard]] bool supports_state_injection() const noexcept {
       if (material_points_.empty()) return false;
-      return material_points_.front().supports_state_injection();
+      return material_points_.front().can_set_state();
   }
 
 // =================================== Solution manipulation =====================================
@@ -561,7 +561,7 @@ public:
         geometry_, num_nodes(), ndof, X, u_h);
     auto constitutive_kin =
         fall_n::kin::make_measures<KinematicPolicy>(kin);
-    e_h = fall_n::mat::make_kinematic_measure<StateVariableT>(constitutive_kin);
+    e_h = fall_n::mat::make_strain<StateVariableT>(constitutive_kin);
 
     return e_h; 
   };
@@ -580,8 +580,8 @@ public:
         auto constitutive_kin =
             fall_n::kin::make_measures<KinematicPolicy>(kin);
         auto strain =
-            fall_n::mat::make_kinematic_measure<StateVariableT>(constitutive_kin);
-        material_points_[gp].update_state(std::move(strain));
+            fall_n::mat::make_strain<StateVariableT>(constitutive_kin);
+        material_points_[gp].set_strain(std::move(strain));
     }
   };
 

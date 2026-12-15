@@ -19,16 +19,16 @@
 
 namespace fall_n::mat {
 
-class ContinuumIsotropicRelation : public detail::ElasticRelation<ThreeDimensionalMaterial> {
+class LinearElastic3D : public detail::LinearElastic<Solid3D> {
 
 public:
-    using MaterialPolicy = ThreeDimensionalMaterial;
+    using MaterialPolicy = Solid3D;
 
     // Inherit concept-conforming aliases from base
-    using Base = detail::ElasticRelation<ThreeDimensionalMaterial>;
-    using Base::KinematicT;
-    using Base::ConjugateT;
-    using Base::TangentT;
+    using Base = detail::LinearElastic<Solid3D>;
+    using Base::strain_type;
+    using Base::stress_type;
+    using Base::tangent_type;
 
     using MaterialStateT = Base::MaterialStateT;
     using StateVariableT = Base::StateVariableT;
@@ -37,65 +37,65 @@ public:
 
 private:
     double E_{0.0};
-    double v_{0.0};
+    double nu_{0.0};
 
 public:
     // --- Elastic parameter accessors -----------------------------------------
 
     constexpr void set_E(double E) { E_ = E; }
-    constexpr void set_v(double v) { v_ = v; }
+    constexpr void set_v(double v) { nu_ = v; }
 
     constexpr double young_modulus()  const { return E_; }
-    constexpr double poisson_ratio()  const { return v_; }
+    constexpr double poisson_ratio()  const { return nu_; }
 
-    constexpr double c11()    const { return E_ * (1.0 - v_) / ((1.0 + v_) * (1.0 - 2.0 * v_)); }
-    constexpr double c12()    const { return E_ * v_         / ((1.0 + v_) * (1.0 - 2.0 * v_)); }
-    constexpr double G()      const { return E_ / (2.0 * (1.0 + v_)); }
-    constexpr double k()      const { return E_ / (3.0 * (1.0 - 2.0 * v_)); }
-    constexpr double lambda() const { return E_ * v_ / ((1.0 + v_) * (1.0 - 2.0 * v_)); }
-    constexpr double mu()     const { return E_ / (2.0 * (1.0 + v_)); }
+    constexpr double c11()    const { return E_ * (1.0 - nu_) / ((1.0 + nu_) * (1.0 - 2.0 * nu_)); }
+    constexpr double c12()    const { return E_ * nu_         / ((1.0 + nu_) * (1.0 - 2.0 * nu_)); }
+    constexpr double G()      const { return E_ / (2.0 * (1.0 + nu_)); }
+    constexpr double bulk_modulus()      const { return E_ / (3.0 * (1.0 - 2.0 * nu_)); }
+    constexpr double lam() const { return E_ * nu_ / ((1.0 + nu_) * (1.0 - 2.0 * nu_)); }
+    constexpr double mu()     const { return E_ / (2.0 * (1.0 + nu_)); }
 
     // --- Build the tangent matrix from E, ν ----------------------------------
 
-    constexpr void update_elasticity() {
-        stiffness_matrix_(0, 0) = c11();
-        stiffness_matrix_(1, 1) = c11();
-        stiffness_matrix_(2, 2) = c11();
-        stiffness_matrix_(3, 3) = (c11() - c12()) / 2.0;
-        stiffness_matrix_(4, 4) = (c11() - c12()) / 2.0;
-        stiffness_matrix_(5, 5) = (c11() - c12()) / 2.0;
-        stiffness_matrix_(0, 1) = c12();
-        stiffness_matrix_(0, 2) = c12();
-        stiffness_matrix_(1, 0) = c12();
-        stiffness_matrix_(1, 2) = c12();
-        stiffness_matrix_(2, 0) = c12();
-        stiffness_matrix_(2, 1) = c12();
+    constexpr void build_tangent() {
+        D_(0, 0) = c11();
+        D_(1, 1) = c11();
+        D_(2, 2) = c11();
+        D_(3, 3) = (c11() - c12()) / 2.0;
+        D_(4, 4) = (c11() - c12()) / 2.0;
+        D_(5, 5) = (c11() - c12()) / 2.0;
+        D_(0, 1) = c12();
+        D_(0, 2) = c12();
+        D_(1, 0) = c12();
+        D_(1, 2) = c12();
+        D_(2, 0) = c12();
+        D_(2, 1) = c12();
     }
 
-    constexpr void update_elasticity(double young_modulus, double poisson_ratio) {
+    constexpr void build_tangent(double young_modulus, double poisson_ratio) {
         E_ = young_modulus;
-        v_ = poisson_ratio;
-        update_elasticity();
+        nu_ = poisson_ratio;
+        build_tangent();
     }
 
     // --- Testing -------------------------------------------------------------
 
     void print_constitutive_parameters() const {
-        std::cout << "E = " << E_ << ", ν = " << v_ << std::endl;
+        std::cout << "E = " << E_ << ", ν = " << nu_ << std::endl;
     }
 
     // --- Constructors --------------------------------------------------------
 
-    constexpr ContinuumIsotropicRelation(double young_modulus, double poisson_ratio)
-        : E_{young_modulus}, v_{poisson_ratio}
+    constexpr LinearElastic3D(double young_modulus, double poisson_ratio)
+        : E_{young_modulus}, nu_{poisson_ratio}
     {
-        update_elasticity();
+        build_tangent();
     }
 
-    constexpr ContinuumIsotropicRelation() = default;
+    constexpr LinearElastic3D() = default;
 };
 
-using UniaxialIsotropicRelation = detail::ElasticRelation<UniaxialMaterial>;
+using UniaxialIsotropicRelation = detail::LinearElastic<Uniaxial>;
 
 }  // namespace fall_n::mat
 

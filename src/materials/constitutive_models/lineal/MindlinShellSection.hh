@@ -38,19 +38,19 @@
 
 namespace fall_n::mat {
 
-class MindlinShellSection : public detail::ElasticRelation<MindlinReissnerShell3D> {
+class ElasticShellSection : public detail::LinearElastic<Shell3D> {
 
 public:
-    using Base = detail::ElasticRelation<MindlinReissnerShell3D>;
-    using Base::KinematicT;
-    using Base::ConjugateT;
-    using Base::TangentT;
+    using Base = detail::LinearElastic<Shell3D>;
+    using Base::strain_type;
+    using Base::stress_type;
+    using Base::tangent_type;
 
 private:
     double E_{0.0};               // Young's modulus
     double nu_{0.0};              // Poisson's ratio
     double t_{0.0};               // Shell thickness
-    double kappa_{5.0 / 6.0};    // Transverse shear correction factor
+    double k_{5.0 / 6.0};    // Transverse shear correction factor
 
 public:
     // --- Parameter accessors -------------------------------------------------
@@ -58,71 +58,71 @@ public:
     constexpr double young_modulus()          const { return E_;     }
     constexpr double poisson_ratio()         const { return nu_;    }
     constexpr double thickness()             const { return t_;     }
-    constexpr double shear_correction()      const { return kappa_; }
+    constexpr double shear_factor()      const { return k_; }
 
     constexpr double shear_modulus()         const { return E_ / (2.0 * (1.0 + nu_)); }
 
     // Derived stiffnesses
-    constexpr double membrane_modulus()      const { return E_ * t_ / (1.0 - nu_ * nu_); }
-    constexpr double bending_modulus()       const { return E_ * t_ * t_ * t_ / (12.0 * (1.0 - nu_ * nu_)); }
-    constexpr double shear_stiffness()       const { return kappa_ * shear_modulus() * t_; }
+    constexpr double membrane_stiffness()      const { return E_ * t_ / (1.0 - nu_ * nu_); }
+    constexpr double bending_stiffness()       const { return E_ * t_ * t_ * t_ / (12.0 * (1.0 - nu_ * nu_)); }
+    constexpr double shear_stiffness()       const { return k_ * shear_modulus() * t_; }
 
     // --- Build the section stiffness matrix ----------------------------------
 
-    constexpr void update_section_stiffness() {
-        stiffness_matrix_.setZero();
+    constexpr void build_tangent() {
+        D_.setZero();
 
-        const double Dm = membrane_modulus();
-        const double Db = bending_modulus();
+        const double Dm = membrane_stiffness();
+        const double Db = bending_stiffness();
         const double Ds = shear_stiffness();
 
         // Membrane block A (rows/cols 0..2)
-        stiffness_matrix_(0, 0) = Dm;
-        stiffness_matrix_(0, 1) = Dm * nu_;
-        stiffness_matrix_(1, 0) = Dm * nu_;
-        stiffness_matrix_(1, 1) = Dm;
-        stiffness_matrix_(2, 2) = Dm * (1.0 - nu_) / 2.0;
+        D_(0, 0) = Dm;
+        D_(0, 1) = Dm * nu_;
+        D_(1, 0) = Dm * nu_;
+        D_(1, 1) = Dm;
+        D_(2, 2) = Dm * (1.0 - nu_) / 2.0;
 
         // Bending block D_b (rows/cols 3..5)
-        stiffness_matrix_(3, 3) = Db;
-        stiffness_matrix_(3, 4) = Db * nu_;
-        stiffness_matrix_(4, 3) = Db * nu_;
-        stiffness_matrix_(4, 4) = Db;
-        stiffness_matrix_(5, 5) = Db * (1.0 - nu_) / 2.0;
+        D_(3, 3) = Db;
+        D_(3, 4) = Db * nu_;
+        D_(4, 3) = Db * nu_;
+        D_(4, 4) = Db;
+        D_(5, 5) = Db * (1.0 - nu_) / 2.0;
 
         // Transverse shear block S (rows/cols 6..7)
-        stiffness_matrix_(6, 6) = Ds;
-        stiffness_matrix_(7, 7) = Ds;
+        D_(6, 6) = Ds;
+        D_(7, 7) = Ds;
     }
 
-    constexpr void update_section_stiffness(
+    constexpr void build_tangent(
         double E, double nu, double t, double kappa = 5.0 / 6.0)
     {
-        E_ = E;  nu_ = nu;  t_ = t;  kappa_ = kappa;
-        update_section_stiffness();
+        E_ = E;  nu_ = nu;  t_ = t;  k_ = kappa;
+        build_tangent();
     }
 
     // --- Allow direct full-matrix assignment (for composites/laminates) ------
 
-    void set_matrix(const TangentT& D) { stiffness_matrix_ = D; }
+    void set_matrix(const tangent_type& D) { D_ = D; }
 
     // --- Constructors --------------------------------------------------------
 
-    constexpr MindlinShellSection(
+    constexpr ElasticShellSection(
         double E, double nu, double t, double kappa = 5.0 / 6.0)
-        : E_{E}, nu_{nu}, t_{t}, kappa_{kappa}
+        : E_{E}, nu_{nu}, t_{t}, k_{kappa}
     {
-        update_section_stiffness();
+        build_tangent();
     }
 
-    constexpr MindlinShellSection() = default;
+    constexpr ElasticShellSection() = default;
 
     // --- Testing / debugging -------------------------------------------------
 
     void print_section_properties() const {
         std::cout << "=== Mindlin-Reissner Shell Section ===" << std::endl;
         std::cout << "E = " << E_ << "  nu = " << nu_ << "  t = " << t_ << std::endl;
-        std::cout << "kappa = " << kappa_ << std::endl;
+        std::cout << "kappa = " << k_ << std::endl;
         std::cout << std::endl;
         std::cout << "Section stiffness matrix D_s:" << std::endl;
         std::cout << stiffness_matrix() << std::endl;

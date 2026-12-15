@@ -26,7 +26,7 @@ template <typename KinematicT, std::size_t dim>
     requires (KinematicMeasure<KinematicT> &&
               fall_n::math::Embeddable<dim> &&
               KinematicT::dim == dim)
-[[nodiscard]] inline KinematicT make_kinematic_measure(
+[[nodiscard]] inline KinematicT make_strain(
     const fall_n::kin::Measures<dim>& kin)
 {
     KinematicT state{};
@@ -80,24 +80,24 @@ template <typename KinematicT, std::size_t dim>
 }
 
 template <typename Relation>
-concept ContinuumKinematicsAwareConstitutiveRelation =
-    ConstitutiveRelation<Relation> &&
+concept DeformationLaw =
+    Law<Relation> &&
     requires(const Relation r,
-             const fall_n::kin::Measures<Relation::MaterialPolicyT::dim>& kin) {
-        { r.compute_response(kin) } -> std::same_as<typename Relation::ConjugateT>;
-        { r.tangent(kin) } -> std::same_as<typename Relation::TangentT>;
+             const fall_n::kin::Measures<Relation::space_type::dim>& kin) {
+        { r.stress(kin) } -> std::same_as<typename Relation::stress_type>;
+        { r.tangent(kin) } -> std::same_as<typename Relation::tangent_type>;
     };
 
 template <typename Relation>
-concept ExternallyStateDrivenContinuumRelation =
-    ContinuumKinematicsAwareConstitutiveRelation<Relation> &&
-    ExternallyStateDrivenConstitutiveRelation<Relation> &&
+concept DrivenDeformationLaw =
+    DeformationLaw<Relation> &&
+    DrivenLaw<Relation> &&
     requires(const Relation r,
-             typename Relation::InternalVariablesT& alpha,
-             const typename Relation::InternalVariablesT& calpha,
-             const fall_n::kin::Measures<Relation::MaterialPolicyT::dim>& kin) {
-        { r.compute_response(kin, calpha) } -> std::same_as<typename Relation::ConjugateT>;
-        { r.tangent(kin, calpha) } -> std::same_as<typename Relation::TangentT>;
+             typename Relation::state_type& alpha,
+             const typename Relation::state_type& calpha,
+             const fall_n::kin::Measures<Relation::space_type::dim>& kin) {
+        { r.stress(kin, calpha) } -> std::same_as<typename Relation::stress_type>;
+        { r.tangent(kin, calpha) } -> std::same_as<typename Relation::tangent_type>;
         { r.commit(alpha, kin) };
     };
 

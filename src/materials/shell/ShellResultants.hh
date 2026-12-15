@@ -30,10 +30,10 @@ class ShellResultants {
 public:
     static constexpr std::size_t num_components{N};
 
-    using VectorT = Eigen::Vector<double, N>;
+    using vector_type = Eigen::Vector<double, N>;
 
 private:
-    VectorT components_ = VectorT::Zero();
+    vector_type components_ = vector_type::Zero();
 
 public:
     // --- Component access ----------------------------------------------------
@@ -41,8 +41,8 @@ public:
     constexpr double  operator[](std::size_t i) const { return components_[i]; }
     constexpr double& operator[](std::size_t i)       { return components_[i]; }
 
-    Eigen::Ref<const VectorT> components() const &  { return components_; }
-    Eigen::Ref<const VectorT> components() const && = delete;
+    Eigen::Ref<const vector_type> components() const &  { return components_; }
+    Eigen::Ref<const vector_type> components() const && = delete;
 
     const double* data() const &  { return components_.data(); }
     const double* data() const && = delete;

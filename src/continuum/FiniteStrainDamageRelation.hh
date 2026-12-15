@@ -36,119 +36,119 @@
 namespace fall_n::mat {
 
 template <
-    HyperelasticModelConcept Model,
-    typename DrivingForceT = PositiveGreenLagrangeEquivalentStrain<Model::dimension>,
+    StoredEnergy Model,
+    typename DrivingForceT = PositiveStrainNorm<Model::dimension>,
     typename DamageEvolutionT = ExponentialDamageEvolution
 >
-    requires DamageDrivingForcePolicy<DrivingForceT, Model::dimension> &&
-             DamageEvolutionPolicy<DamageEvolutionT>
-class FiniteStrainDamageRelation {
+    requires DamageDriver<DrivingForceT, Model::dimension> &&
+             DamageEvolution<DamageEvolutionT>
+class FiniteStrainDamage {
 public:
     static constexpr std::size_t dim = Model::dimension;
-    static constexpr std::size_t N = fall_n::math::voigt_size<dim>();
+    static constexpr std::size_t num_components = fall_n::math::voigt_size<dim>();
 
-    using MaterialPolicyT = SolidMaterial<N>;
-    using MaterialPolicy = MaterialPolicyT;
-    using KinematicT = Strain<N>;
-    using ConjugateT = Stress<N>;
-    using TangentT = TangentMatrix<KinematicT, ConjugateT>;
-    using InternalVariablesT = IsotropicDamageState;
-    using HyperelasticModelT = Model;
-    using DrivingForcePolicyT = DrivingForceT;
-    using DamageEvolutionPolicyT = DamageEvolutionT;
-    using GradientVectorT = typename fall_n::kin::Measures<dim>::voigt_type;
+    using space_type = ContinuumSpace<num_components>;
+    using MaterialPolicy = space_type;
+    using strain_type = Strain<num_components>;
+    using stress_type = Stress<num_components>;
+    using tangent_type = TangentMatrix<strain_type, stress_type>;
+    using state_type = DamageState;
+    using potential_type = Model;
+    using driver_type = DrivingForceT;
+    using evolution_type = DamageEvolutionT;
+    using gradient_type = typename fall_n::kin::Measures<dim>::voigt_type;
 
-    constexpr FiniteStrainDamageRelation() noexcept = default;
+    constexpr FiniteStrainDamage() noexcept = default;
 
-    constexpr explicit FiniteStrainDamageRelation(
+    constexpr explicit FiniteStrainDamage(
         Model model,
         DrivingForceT driving_force = {},
         DamageEvolutionT damage_evolution = {}) noexcept
-        : model_{std::move(model)}
-        , driving_force_{std::move(driving_force)}
-        , damage_evolution_{std::move(damage_evolution)}
+        : potential_{std::move(model)}
+        , driver_{std::move(driving_force)}
+        , evolution_{std::move(damage_evolution)}
     {}
 
-    [[nodiscard]] ConjugateT compute_response(const KinematicT& strain) const {
-        return compute_response(strain, embedded_state_);
+    [[nodiscard]] stress_type stress(const strain_type& strain) const {
+        return stress(strain, state_);
     }
 
-    [[nodiscard]] TangentT tangent(const KinematicT& strain) const {
-        return tangent(strain, embedded_state_);
+    [[nodiscard]] tangent_type tangent(const strain_type& strain) const {
+        return tangent(strain, state_);
     }
 
-    void update(const KinematicT& strain) {
-        commit(embedded_state_, strain);
+    void commit(const strain_type& strain) {
+        commit(state_, strain);
     }
 
-    [[nodiscard]] const InternalVariablesT& internal_state() const noexcept {
-        return embedded_state_;
+    [[nodiscard]] const state_type& state() const noexcept {
+        return state_;
     }
 
-    [[nodiscard]] ConjugateT compute_response(
-        const KinematicT& strain,
-        const InternalVariablesT& alpha) const
+    [[nodiscard]] stress_type stress(
+        const strain_type& strain,
+        const state_type& alpha) const
     {
-        const auto E = strain_eng_to_tensor<dim>(strain);
-        return tensor_to_stress<dim>(
-            undamaged_second_piola(E) * degradation(alpha));
+        const auto E = to_tensor<dim>(strain);
+        return to_stress<dim>(
+            intact_stress(E) * degradation(alpha));
     }
 
-    [[nodiscard]] TangentT tangent(
-        const KinematicT& strain,
-        const InternalVariablesT& alpha) const
+    [[nodiscard]] tangent_type tangent(
+        const strain_type& strain,
+        const state_type& alpha) const
     {
-        const auto E = strain_eng_to_tensor<dim>(strain);
-        const double Y = evaluate_driving_force(strain);
-        return consistent_reference_tangent(
+        const auto E = to_tensor<dim>(strain);
+        const double Y = driving_force(strain);
+        return reference_tangent(
             E,
             alpha,
             Y,
-            evaluate_driving_force_gradient_wrt_engineering(strain));
+            driver_gradient(strain));
     }
 
-    void commit(InternalVariablesT& alpha, const KinematicT& strain) const {
+    void commit(state_type& alpha, const strain_type& strain) const {
         const double kappa_trial =
-            std::max(alpha.kappa, evaluate_driving_force(strain));
+            std::max(alpha.kappa, driving_force(strain));
         alpha.kappa = kappa_trial;
-        alpha.damage = damage_evolution_.damage(kappa_trial);
+        alpha.damage = evolution_.damage(kappa_trial);
     }
 
-    [[nodiscard]] ConjugateT compute_response(
+    [[nodiscard]] stress_type stress(
         const fall_n::kin::Measures<dim>& kin) const
     {
-        return compute_response(kin, embedded_state_);
+        return stress(kin, state_);
     }
 
-    [[nodiscard]] TangentT tangent(
+    [[nodiscard]] tangent_type tangent(
         const fall_n::kin::Measures<dim>& kin) const
     {
-        return tangent(kin, embedded_state_);
+        return tangent(kin, state_);
     }
 
-    [[nodiscard]] ConjugateT compute_response(
+    [[nodiscard]] stress_type stress(
         const fall_n::kin::Measures<dim>& kin,
-        const InternalVariablesT& alpha) const
+        const state_type& alpha) const
     {
         const auto S_eff =
-            undamaged_second_piola(kin.green_lagrange) * degradation(alpha);
+            intact_stress(kin.green_lagrange) * degradation(alpha);
 
         if (kin.stress_measure == fall_n::kin::StressMeasure::second_piola) {
-            return tensor_to_stress<dim>(S_eff);
+            return to_stress<dim>(S_eff);
         }
 
-        return tensor_to_stress<dim>(fall_n::math::cauchy_stress(S_eff, kin.F));
+        return to_stress<dim>(fall_n::math::cauchy_stress(S_eff, kin.F));
     }
 
-    [[nodiscard]] TangentT tangent(
+    [[nodiscard]] tangent_type tangent(
         const fall_n::kin::Measures<dim>& kin,
-        const InternalVariablesT& alpha) const
+        const state_type& alpha) const
     {
-        const auto C_ref = consistent_reference_tangent(
+        const auto C_ref = reference_tangent(
             kin.green_lagrange,
             alpha,
-            driving_force_(kin),
-            evaluate_driving_force_gradient_wrt_engineering(kin));
+            driver_(kin),
+            driver_gradient(kin));
 
         if (kin.stress_measure == fall_n::kin::StressMeasure::second_piola) {
             return C_ref;
@@ -158,67 +158,67 @@ public:
     }
 
     void commit(
-        InternalVariablesT& alpha,
+        state_type& alpha,
         const fall_n::kin::Measures<dim>& kin) const
     {
         const double kappa_trial =
-            std::max(alpha.kappa, driving_force_(kin));
+            std::max(alpha.kappa, driver_(kin));
         alpha.kappa = kappa_trial;
-        alpha.damage = damage_evolution_.damage(kappa_trial);
+        alpha.damage = evolution_.damage(kappa_trial);
     }
 
-    [[nodiscard]] const Model& model() const noexcept { return model_; }
-    [[nodiscard]] const DrivingForceT& driving_force() const noexcept { return driving_force_; }
-    [[nodiscard]] const DamageEvolutionT& damage_evolution() const noexcept {
-        return damage_evolution_;
+    [[nodiscard]] const Model& potential() const noexcept { return potential_; }
+    [[nodiscard]] const DrivingForceT& driver() const noexcept { return driver_; }
+    [[nodiscard]] const DamageEvolutionT& evolution() const noexcept {
+        return evolution_;
     }
 
 private:
     // The continuum path is the primary one for this relation.  The legacy
     // Strain<N> overload remains available so existing small-strain callers can
     // still talk to the law without manufacturing a full continuum carrier.
-    [[nodiscard]] double evaluate_driving_force(const KinematicT& strain) const {
-        if constexpr (requires { driving_force_(strain); }) {
-            return driving_force_(strain);
+    [[nodiscard]] double driving_force(const strain_type& strain) const {
+        if constexpr (requires { driver_(strain); }) {
+            return driver_(strain);
         } else {
-            return driving_force_(make_reference_kinematics(strain_eng_to_tensor<dim>(strain)));
+            return driver_(reference_measures(to_tensor<dim>(strain)));
         }
     }
 
-    [[nodiscard]] GradientVectorT evaluate_driving_force_gradient_wrt_engineering(
-        const KinematicT& strain) const
+    [[nodiscard]] gradient_type driver_gradient(
+        const strain_type& strain) const
     {
         if constexpr (requires {
-            driving_force_.gradient_wrt_engineering(strain);
+            driver_.engineering_gradient(strain);
         }) {
-            return driving_force_.gradient_wrt_engineering(strain);
+            return driver_.engineering_gradient(strain);
         } else {
-            return evaluate_driving_force_gradient_wrt_engineering(
-                make_reference_kinematics(strain_eng_to_tensor<dim>(strain)));
+            return driver_gradient(
+                reference_measures(to_tensor<dim>(strain)));
         }
     }
 
-    [[nodiscard]] GradientVectorT evaluate_driving_force_gradient_wrt_engineering(
+    [[nodiscard]] gradient_type driver_gradient(
         const fall_n::kin::Measures<dim>& kin) const
     {
         if constexpr (requires {
-            driving_force_.gradient_wrt_engineering(kin);
+            driver_.engineering_gradient(kin);
         }) {
-            return driving_force_.gradient_wrt_engineering(kin);
+            return driver_.engineering_gradient(kin);
         } else if constexpr (requires {
-            driving_force_.gradient(kin);
+            driver_.gradient(kin);
         }) {
-            return driving_force_.gradient(kin).voigt();
+            return driver_.gradient(kin).voigt();
         } else {
-            return GradientVectorT::Zero();
+            return gradient_type::Zero();
         }
     }
 
-    [[nodiscard]] double degradation(const InternalVariablesT& alpha) const {
-        return damage_evolution_.degradation(alpha.damage);
+    [[nodiscard]] double degradation(const state_type& alpha) const {
+        return evolution_.degradation(alpha.damage);
     }
 
-    [[nodiscard]] static fall_n::kin::Measures<dim> make_reference_kinematics(
+    [[nodiscard]] static fall_n::kin::Measures<dim> reference_measures(
         const fall_n::math::SymmetricTensor2<dim>& E)
     {
         fall_n::kin::Measures<dim> kin;
@@ -233,33 +233,33 @@ private:
         return kin;
     }
 
-    [[nodiscard]] bool is_active_damage_loading(
+    [[nodiscard]] bool is_loading(
         double driving_force,
-        const InternalVariablesT& alpha) const
+        const state_type& alpha) const
     {
         const double tol = 1.0e-10 * std::max(
             1.0,
             std::max(std::abs(driving_force), std::abs(alpha.kappa)));
-        return alpha.kappa > damage_evolution_.threshold() + tol &&
+        return alpha.kappa > evolution_.threshold() + tol &&
                std::abs(alpha.kappa - driving_force) <= tol;
     }
 
-    [[nodiscard]] TangentT consistent_reference_tangent(
+    [[nodiscard]] tangent_type reference_tangent(
         const fall_n::math::SymmetricTensor2<dim>& E,
-        const InternalVariablesT& alpha,
+        const state_type& alpha,
         double driving_force,
-        const GradientVectorT& driving_force_gradient) const
+        const gradient_type& driving_force_gradient) const
     {
-        TangentT tangent = degradation(alpha) *
-                           undamaged_material_tangent(E).matrix();
+        tangent_type tangent = degradation(alpha) *
+                           intact_tangent(E).matrix();
 
-        if constexpr (DifferentiableDamageDrivingForcePolicy<DrivingForceT, dim> &&
-                      DifferentiableDamageEvolutionPolicy<DamageEvolutionT>) {
-            if (is_active_damage_loading(driving_force, alpha)) {
-                const auto S0 = undamaged_second_piola(E).voigt();
+        if constexpr (SmoothDamageDriver<DrivingForceT, dim> &&
+                      SmoothEvolution<DamageEvolutionT>) {
+            if (is_loading(driving_force, alpha)) {
+                const auto S0 = intact_stress(E).voigt();
                 const double dg_dk =
-                    damage_evolution_.degradation_derivative(alpha.damage) *
-                    damage_evolution_.damage_derivative(alpha.kappa);
+                    evolution_.degradation_derivative(alpha.damage) *
+                    evolution_.damage_derivative(alpha.kappa);
 
                 // S = g(d(kappa(E))) S0(E); during active loading the scalar
                 // correction is rank-one in engineering-Voigt form.
@@ -270,39 +270,39 @@ private:
         return tangent;
     }
 
-    [[nodiscard]] fall_n::math::SymmetricTensor2<dim> undamaged_second_piola(
+    [[nodiscard]] fall_n::math::SymmetricTensor2<dim> intact_stress(
         const fall_n::math::SymmetricTensor2<dim>& E) const
     {
-        return model_.second_piola_kirchhoff(E);
+        return potential_.second_piola_kirchhoff(E);
     }
 
-    [[nodiscard]] fall_n::math::Tensor4<dim> undamaged_material_tangent(
+    [[nodiscard]] fall_n::math::Tensor4<dim> intact_tangent(
         const fall_n::math::SymmetricTensor2<dim>& E) const
     {
-        return model_.material_tangent(E);
+        return potential_.material_tangent(E);
     }
 
-    Model model_{};
-    DrivingForceT driving_force_{};
-    DamageEvolutionT damage_evolution_{};
-    InternalVariablesT embedded_state_{};
+    Model potential_{};
+    DrivingForceT driver_{};
+    DamageEvolutionT evolution_{};
+    state_type state_{};
 };
 
 template <std::size_t dim>
-using NeoHookeanDamageRelation = FiniteStrainDamageRelation<CompressibleNeoHookean<dim>>;
+using NeoHookeanDamage = FiniteStrainDamage<NeoHookean<dim>>;
 
 template <std::size_t dim>
-using SVKDamageRelation = FiniteStrainDamageRelation<SaintVenantKirchhoff<dim>>;
+using SVKDamageRelation = FiniteStrainDamage<SaintVenantKirchhoff<dim>>;
 
-static_assert(ConstitutiveRelation<NeoHookeanDamageRelation<3>>);
-static_assert(InelasticConstitutiveRelation<NeoHookeanDamageRelation<3>>);
-static_assert(ExternallyStateDrivenConstitutiveRelation<NeoHookeanDamageRelation<3>>);
-static_assert(ContinuumKinematicsAwareConstitutiveRelation<NeoHookeanDamageRelation<3>>);
-static_assert(ExternallyStateDrivenContinuumRelation<NeoHookeanDamageRelation<3>>);
+static_assert(Law<NeoHookeanDamage<3>>);
+static_assert(InelasticLaw<NeoHookeanDamage<3>>);
+static_assert(DrivenLaw<NeoHookeanDamage<3>>);
+static_assert(DeformationLaw<NeoHookeanDamage<3>>);
+static_assert(DrivenDeformationLaw<NeoHookeanDamage<3>>);
 static_assert(
-    ContinuumLocalProblemPolicy<
-        RateIndependentDamageLocalProblem,
-        NeoHookeanDamageRelation<3>>);
+    ContinuumProblem<
+        DamageProblem,
+        NeoHookeanDamage<3>>);
 
 }  // namespace fall_n::mat
 

@@ -35,15 +35,15 @@ namespace fall_n::mat {
 
 template <std::size_t N>
     requires (N > 0)
-class BeamSectionForces {
+class BeamResultants {
 
 public:
     static constexpr std::size_t num_components{N};
 
-    using VectorT = Eigen::Vector<double, N>;
+    using vector_type = Eigen::Vector<double, N>;
 
 private:
-    VectorT components_ = VectorT::Zero();
+    vector_type components_ = vector_type::Zero();
 
 public:
     // --- Component access (const) --------------------------------------------
@@ -51,8 +51,8 @@ public:
     constexpr double  operator[](std::size_t i) const { return components_[i]; }
     constexpr double& operator[](std::size_t i)       { return components_[i]; }
 
-    Eigen::Ref<const VectorT> components() const &  { return components_; }
-    Eigen::Ref<const VectorT> components() const && = delete;
+    Eigen::Ref<const vector_type> components() const &  { return components_; }
+    Eigen::Ref<const vector_type> components() const && = delete;
 
     const double* data() const &  { return components_.data(); }
     const double* data() const && = delete;
@@ -89,18 +89,18 @@ public:
 
     // --- Constructors --------------------------------------------------------
 
-    constexpr BeamSectionForces() = default;
-    constexpr ~BeamSectionForces() = default;
+    constexpr BeamResultants() = default;
+    constexpr ~BeamResultants() = default;
 
-    constexpr BeamSectionForces(const BeamSectionForces&) = default;
-    constexpr BeamSectionForces(BeamSectionForces&&) noexcept = default;
-    constexpr BeamSectionForces& operator=(const BeamSectionForces&) = default;
-    constexpr BeamSectionForces& operator=(BeamSectionForces&&) noexcept = default;
+    constexpr BeamResultants(const BeamResultants&) = default;
+    constexpr BeamResultants(BeamResultants&&) noexcept = default;
+    constexpr BeamResultants& operator=(const BeamResultants&) = default;
+    constexpr BeamResultants& operator=(BeamResultants&&) noexcept = default;
 
     // Variadic constructor for direct initialization
     template <typename... S>
         requires (sizeof...(S) == N && (std::convertible_to<S, double> && ...))
-    constexpr BeamSectionForces(S... s) : components_{ static_cast<double>(s)... } {}
+    constexpr BeamResultants(S... s) : components_{ static_cast<double>(s)... } {}
 };
 
 
@@ -108,9 +108,9 @@ public:
 //  Convenience aliases
 // =============================================================================
 
-using TimoshenkoBeamForces3D      = BeamSectionForces<6>;
-using TimoshenkoBeamForces2D      = BeamSectionForces<3>;
-using EulerBernoulliBeamForces2D  = BeamSectionForces<2>;
+using TimoshenkoBeamForces3D      = BeamResultants<6>;
+using TimoshenkoBeamForces2D      = BeamResultants<3>;
+using EulerBernoulliBeamForces2D  = BeamResultants<2>;
 
 }  // namespace fall_n::mat
 

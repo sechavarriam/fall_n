@@ -11,11 +11,11 @@ namespace fall_n::mat {
 struct CrackRecord {
     Eigen::Vector3d position;
     Eigen::Vector3d displacement{Eigen::Vector3d::Zero()};
-    int             plane_id{0};
-    int             sequence_id{0};
+    int             plane{0};
+    int             sequence{0};
     int             activation_step{0};
     double          activation_time{0.0};
-    int             source_id{0};
+    int             source{0};
     int             num_cracks{0};
     Eigen::Vector3d normal_1{Eigen::Vector3d::Zero()};
     Eigen::Vector3d normal_2{Eigen::Vector3d::Zero()};
@@ -32,29 +32,29 @@ struct CrackRecord {
     double          damage{0};
     bool            damage_scalar_available{false};
     bool            fracture_history_available{false};
-    double          sigma_o_max{0.0};
-    double          tau_o_max{0.0};
+    double          peak_normal{0.0};
+    double          peak_shear{0.0};
 };
 
-struct CrackSummary {
-    int    num_cracked_gps{0};
-    int    total_cracks{0};
+struct CrackReport {
+    int    num_cracked_points{0};
+    int    num_cracks{0};
     bool   damage_scalar_available{false};
     double max_damage_scalar{std::numeric_limits<double>::quiet_NaN()};
     bool   fracture_history_available{false};
     double most_compressive_sigma_o_max{0.0};
     double max_tau_o_max{0.0};
+    double max_current_opening{0.0};
     double max_opening{0.0};
-    double max_historical_opening{0.0};
 };
 
 }  // namespace fall_n::mat
 
 namespace fall_n::fe2 {
 
-struct LocalCrackState {
+struct CrackSnapshot {
     std::vector<mat::CrackRecord> cracks{};
-    mat::CrackSummary summary{};
+    mat::CrackReport report{};
 };
 
 }  // namespace fall_n::fe2

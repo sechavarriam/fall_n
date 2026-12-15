@@ -108,7 +108,7 @@ TEST_CASE("material section stiffness") {
     SectionConstitutiveSite<fall_n::mat::TimoshenkoBeamConstitutiveSpace3D> ms(std::move(mat));
 
     // The section stiffness matrix should be 6×6
-    auto C = ms.C();
+    auto C = ms.tangent();
     CHECK(C.rows() == 6);
     CHECK(C.cols() == 6);
 

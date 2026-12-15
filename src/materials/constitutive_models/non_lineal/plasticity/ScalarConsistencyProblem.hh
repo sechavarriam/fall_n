@@ -28,39 +28,39 @@
 namespace fall_n::mat {
 
 template <typename Relation>
-struct ScalarConsistencyContext {
-    using TrialStateT = typename Relation::TrialStateT;
-    using InternalVariablesT = typename Relation::InternalVariablesT;
-    using StrainVectorT = typename Relation::StrainVectorT;
+struct ConsistencyContext {
+    using trial_type = typename Relation::trial_type;
+    using state_type = typename Relation::state_type;
+    using vector_type = typename Relation::vector_type;
 
-    TrialStateT trial{};
-    TrialStateT effective_trial{};
-    InternalVariablesT alpha{};
-    StrainVectorT flow_direction = StrainVectorT::Zero();
+    trial_type trial{};
+    trial_type effective_trial{};
+    state_type alpha{};
+    vector_type flow_direction = vector_type::Zero();
     double trial_overstress{0.0};
 };
 
 template <
-    typename ResidualPolicyT = StandardConsistencyResidual,
-    typename JacobianPolicyT = StandardConsistencyJacobian
+    typename ResidualPolicyT = YieldResidual,
+    typename JacobianPolicyT = AnalyticJacobian
 >
-struct ScalarConsistencyProblem {
-    using UnknownT = double;
-    using ResidualT = double;
-    using JacobianT = double;
+struct ConsistencyProblem {
+    using unknown_type = double;
+    using residual_type = double;
+    using jacobian_type = double;
 
     [[no_unique_address]] ResidualPolicyT residual_{};
     [[no_unique_address]] JacobianPolicyT jacobian_{};
 
     template <typename Relation>
-    using ContextT = ScalarConsistencyContext<Relation>;
+    using context_type = ConsistencyContext<Relation>;
 
     template <typename Relation>
-        requires ConsistencyResidualPolicy<ResidualPolicyT, Relation> &&
-                 ConsistencyJacobianPolicy<JacobianPolicyT, ResidualPolicyT, Relation>
+        requires ConsistencyResidual<ResidualPolicyT, Relation> &&
+                 ConsistencyJacobian<JacobianPolicyT, ResidualPolicyT, Relation>
     [[nodiscard]] double initial_guess(
         const Relation& relation,
-        const ContextT<Relation>& context) const
+        const context_type<Relation>& context) const
     {
         return relation.consistency_increment(
             context.trial_overstress,
@@ -73,10 +73,10 @@ struct ScalarConsistencyProblem {
     }
 
     template <typename Relation>
-        requires ConsistencyResidualPolicy<ResidualPolicyT, Relation>
+        requires ConsistencyResidual<ResidualPolicyT, Relation>
     [[nodiscard]] double residual(
         const Relation& relation,
-        const ContextT<Relation>& context,
+        const context_type<Relation>& context,
         double delta_gamma) const
     {
         return residual_.value(
@@ -88,10 +88,10 @@ struct ScalarConsistencyProblem {
     }
 
     template <typename Relation>
-        requires ConsistencyJacobianPolicy<JacobianPolicyT, ResidualPolicyT, Relation>
+        requires ConsistencyJacobian<JacobianPolicyT, ResidualPolicyT, Relation>
     [[nodiscard]] double jacobian(
         const Relation& relation,
-        const ContextT<Relation>& context,
+        const context_type<Relation>& context,
         double delta_gamma) const
     {
         return jacobian_.value(
@@ -106,7 +106,7 @@ struct ScalarConsistencyProblem {
     // The plastic multiplier must remain admissible for classical
     // rate-independent return-mapping.  More general local problems can choose
     // a different projection or none at all.
-    void project_iterate(double& delta_gamma) const noexcept
+    void project(double& delta_gamma) const noexcept
     {
         if (delta_gamma < 0.0) {
             delta_gamma = 0.0;

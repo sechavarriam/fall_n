@@ -136,7 +136,7 @@ struct QuadraticTrussFixture {
     QuadraticTrussFixture(
         double length_m,
         double area_m2,
-        Material<mat::UniaxialMaterial> material)
+        Material<mat::Uniaxial> material)
         : element{
               [&]() -> mesh::Cell<3>* {
                   domain.add_node(0, 0.0, 0.0, 0.0);

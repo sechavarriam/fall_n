@@ -44,20 +44,20 @@ static_assert(fall_n::util::is_complete(labels(KentParkBranch{})));
 
 // Return-mapping path taken by the last Ko-Bathe 3D stress update.
 enum class KoBathe3DSolutionMode {
-    PredictorOnly,
-    NoFlowTension,
-    NoFlowCompressionUnloading,
-    CompressiveFlow
+    predictor,
+    tension,
+    unloading,
+    flow
 };
 
 [[nodiscard]] constexpr std::array<fall_n::util::Label<KoBathe3DSolutionMode>, 4>
 labels(KoBathe3DSolutionMode) noexcept
 {
     using enum KoBathe3DSolutionMode;
-    return {{{PredictorOnly, "predictor_only"},
-             {NoFlowTension, "no_flow_tension"},
-             {NoFlowCompressionUnloading, "no_flow_compression_unloading"},
-             {CompressiveFlow, "compressive_flow"}}};
+    return {{{predictor, "predictor_only"},
+             {tension, "no_flow_tension"},
+             {unloading, "no_flow_compression_unloading"},
+             {flow, "compressive_flow"}}};
 }
 static_assert(fall_n::util::is_complete(labels(KoBathe3DSolutionMode{})));
 
@@ -67,19 +67,19 @@ static_assert(fall_n::util::is_complete(labels(KoBathe3DSolutionMode{})));
 //   principal_peak   crack-band laws: the largest value reached by the
 //                    tensile principal stress max(sigma_1, 0) and by the
 //                    Tresca radius (sigma_1 - sigma_3) / 2
-enum class FractureHistoryMeasure : std::uint8_t {
+enum class PeakMeasure : std::uint8_t {
     octahedral_peak,
     principal_peak
 };
 
-[[nodiscard]] constexpr std::array<fall_n::util::Label<FractureHistoryMeasure>, 2>
-labels(FractureHistoryMeasure) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<PeakMeasure>, 2>
+labels(PeakMeasure) noexcept
 {
-    using enum FractureHistoryMeasure;
+    using enum PeakMeasure;
     return {{{octahedral_peak, "octahedral_peak"},
              {principal_peak, "principal_peak"}}};
 }
-static_assert(fall_n::util::is_complete(labels(FractureHistoryMeasure{})));
+static_assert(fall_n::util::is_complete(labels(PeakMeasure{})));
 
 }  // namespace fall_n::mat
 

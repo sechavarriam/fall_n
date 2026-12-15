@@ -46,7 +46,7 @@ static void create_unit_cube(fall_n::Domain<DIM>& D) {
     D.build();
 }
 
-using Policy = fall_n::mat::ThreeDimensionalMaterial;
+using Policy = fall_n::mat::Solid3D;
 
 /// Unit-cube model with clamped x=0 face and density, ready for a DynamicAnalysis.
 struct TestFixture {

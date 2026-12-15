@@ -38,11 +38,11 @@ class MaterialSection {
 
     using ConstitutiveHandleT = fall_n::Material<MaterialPolicy>;
     using MaterialT           = ConstitutiveHandleT; // legacy local alias
-    using StateVariableT      = typename MaterialPolicy::StateVariableT;
-    using StressT             = typename MaterialPolicy::StressT;
+    using strain_type      = typename MaterialPolicy::StateVariableT;
+    using stress_type             = typename MaterialPolicy::stress_type;
 
     static constexpr std::size_t num_strain_components =
-        StateVariableT::num_components;
+        strain_type::num_components;
     using TangentMatrixT = Eigen::Matrix<double,
         num_strain_components, num_strain_components>;
 
@@ -71,7 +71,7 @@ class MaterialSection {
 public:
 
     static constexpr std::size_t dim = PointDim;
-    using ConstitutiveSpace = MaterialPolicy;
+    using space_type = MaterialPolicy;
 
     // ── Coordinate access (from the integration point) ──────────────────
 
@@ -83,20 +83,20 @@ public:
 
     // ── State management ────────────────────────────────────────────────
 
-    void update_state(const StateVariableT& state) noexcept {
-        material_.update_state(state);
+    void set_strain(const strain_type& state) noexcept {
+        material_.set_strain(state);
     }
-    void update_state(StateVariableT&& state) noexcept {
-        material_.update_state(std::forward<StateVariableT>(state));
+    void set_strain(strain_type&& state) noexcept {
+        material_.set_strain(std::forward<strain_type>(state));
     }
 
-    decltype(auto) current_state() const noexcept {
-        return material_.current_state();
+    decltype(auto) strain() const noexcept {
+        return material_.strain();
     }
 
     // ── Constitutive interface (strategy-mediated) ──────────────────────
 
-    [[nodiscard]] auto compute_response(const StateVariableT& k) const {
+    [[nodiscard]] auto stress(const strain_type& k) const {
         if (force_override_) {
             // Linearized response: sigma = sigma_0 + D_hom * (epsilon - epsilon_0)
             Eigen::Vector<double, num_strain_components> sigma_vec = *force_override_;
@@ -104,14 +104,14 @@ public:
                 Eigen::Vector<double, num_strain_components> eps = k.components();
                 sigma_vec += (*tangent_override_) * (eps - *strain_override_);
             }
-            StressT sigma;
+            stress_type sigma;
             sigma.set_components(sigma_vec);
             return sigma;
         }
-        return material_.compute_response(k);
+        return material_.stress(k);
     }
 
-    [[nodiscard]] auto tangent(const StateVariableT& k) const {
+    [[nodiscard]] auto tangent(const strain_type& k) const {
         if (tangent_override_) return *tangent_override_;
         return material_.tangent(k);
     }
@@ -147,7 +147,7 @@ public:
         return tangent_override_.has_value();
     }
 
-    void commit(const StateVariableT& k) {
+    void commit(const strain_type& k) {
         material_.commit(k);
     }
 
@@ -157,7 +157,7 @@ public:
 
     // ── Section stiffness matrix (legacy interface) ─────────────────────
 
-    auto C() { return material_.C(); }
+    auto tangent() { return material_.tangent(); }
 
     // ── Binding ─────────────────────────────────────────────────────────
 
@@ -170,7 +170,7 @@ public:
     [[nodiscard]] fall_n::geom::IntegrationPoint<PointDim>*       integration_point()       noexcept { return integration_point_; }
     [[nodiscard]] const fall_n::geom::IntegrationPoint<PointDim>* integration_point() const noexcept { return integration_point_; }
 
-    [[nodiscard]] fall_n::mat::SectionConstitutiveSnapshot section_snapshot() const {
+    [[nodiscard]] fall_n::mat::SectionSnapshot section_snapshot() const {
         return material_.section_snapshot();
     }
 

@@ -26,15 +26,15 @@ int main(int argc, char** argv)
     const fall_n::mat::KoBathe3DCrackStabilization stab{
         .eta_N = eta_n,
         .eta_S = eta_s,
-        .closure_transition_strain = 1.0e-5,
+        .closure_strain = 1.0e-5,
         .smooth_closure = true,
     };
 
-    fall_n::mat::KoBatheConcrete3D mat{
+    fall_n::mat::KoBathe3D mat{
         params, stab, fall_n::kobathe3d_options_from_environment()};
 
     std::printf("# fc=30 tp_eff=%.4f ft=%.4f MPa  Ee=%.1f MPa\n",
-                params.tp, params.tp * params.fc, params.Ee);
+                params.tp, params.tp * params.fc, params.E);
     std::printf("# lb=%.1f mm Gf=%.3f N/mm  eta_N=%.4g eta_S=%.4g\n",
                 lb_mm, params.Gf, eta_n, eta_s);
     {
@@ -46,7 +46,7 @@ int main(int argc, char** argv)
                     eps_tp, eps_tu, eps_tu > eps_tp ? "VALIDA" : "VACIA");
     }
 
-    using Strain6 = fall_n::mat::KoBatheConcrete3D::KinematicT;
+    using Strain6 = fall_n::mat::KoBathe3D::strain_type;
 
     // Protocolo: carga uniaxial (deformación impuesta solo en xx) hasta 3e-3,
     // descarga a 0, recarga a 3e-3. 30 pasos por tramo.
@@ -62,9 +62,9 @@ int main(int argc, char** argv)
             c[0] = e;
             strain.set_components(c);
 
-            mat.update(strain);   // evalúa con check_new_cracks=true y compromete
-            const auto& st = mat.internal_state();
-            const auto stress = mat.compute_response(strain);
+            mat.commit(strain);   // evalúa con check_new_cracks=true y compromete
+            const auto& st = mat.state();
+            const auto stress = mat.stress(strain);
             const auto s = stress.components();
 
             std::printf("%s,%d,%.6e,%.6e,%d,%.6e,%.6e,%d\n",
@@ -72,7 +72,7 @@ int main(int argc, char** argv)
                         st.num_cracks,
                         st.num_cracks > 0 ? st.crack_strain[0] : 0.0,
                         st.num_cracks > 0 ? st.crack_strain_max[0] : 0.0,
-                        static_cast<int>(st.last_solution_mode));
+                        static_cast<int>(st.last_branch));
         }
     };
 

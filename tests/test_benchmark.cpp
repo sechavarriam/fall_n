@@ -364,9 +364,9 @@ TEST_CASE("linear analysis records its timer phases") {
     create_unit_cube(D);
 
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_modulus, nu_poisson};
-    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
-    Model<fall_n::mat::ThreeDimensionalMaterial> M{D, mat};
+    Model<fall_n::mat::Solid3D> M{D, mat};
 
     // Fix x=0 face
     M.fix_x(0.0);
@@ -376,7 +376,7 @@ TEST_CASE("linear analysis records its timer phases") {
     D.create_boundary_from_plane("LoadX1", 0, 1.0);
     M.apply_surface_traction("LoadX1", 10.0, 0.0, 0.0);
 
-    fall_n::LinearAnalysis<fall_n::mat::ThreeDimensionalMaterial> lin{&M};
+    fall_n::LinearAnalysis<fall_n::mat::Solid3D> lin{&M};
     lin.solve();
 
     const auto& timer = lin.timer();
@@ -405,16 +405,16 @@ TEST_CASE("nonlinear analysis records its timer phases") {
     create_unit_cube(D);
 
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_modulus, nu_poisson};
-    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
-    Model<fall_n::mat::ThreeDimensionalMaterial> M{D, mat};
+    Model<fall_n::mat::Solid3D> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
     D.create_boundary_from_plane("LoadX1", 0, 1.0);
     M.apply_surface_traction("LoadX1", 10.0, 0.0, 0.0);
 
-    fall_n::NonlinearAnalysis<fall_n::mat::ThreeDimensionalMaterial> nl{&M};
+    fall_n::NonlinearAnalysis<fall_n::mat::Solid3D> nl{&M};
     bool ok = nl.solve();
 
     CHECK(ok);
@@ -440,14 +440,14 @@ TEST_CASE("dynamic analysis records its timer phases") {
     create_unit_cube(D);
 
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_modulus, nu_poisson};
-    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
-    Model<fall_n::mat::ThreeDimensionalMaterial> M{D, mat};
+    Model<fall_n::mat::Solid3D> M{D, mat};
     M.fix_x(0.0);
     M.setup();
     M.set_density(rho_density);
 
-    fall_n::DynamicAnalysis<fall_n::mat::ThreeDimensionalMaterial> dyn(&M);
+    fall_n::DynamicAnalysis<fall_n::mat::Solid3D> dyn(&M);
 
     // Small initial displacement to trigger dynamics
     fall_n::bc::Pattern<3> bcs;

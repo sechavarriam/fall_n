@@ -24,13 +24,13 @@ namespace fall_n {
 
 struct ConcreteMaterialFactory {
     virtual ~ConcreteMaterialFactory() = default;
-    virtual Material<mat::ThreeDimensionalMaterial> create() const = 0;
+    virtual Material<mat::Solid3D> create() const = 0;
     virtual std::unique_ptr<ConcreteMaterialFactory> clone() const = 0;
 };
 
 struct RebarMaterialFactory {
     virtual ~RebarMaterialFactory() = default;
-    virtual Material<mat::UniaxialMaterial> create() const = 0;
+    virtual Material<mat::Uniaxial> create() const = 0;
     virtual std::unique_ptr<RebarMaterialFactory> clone() const = 0;
 };
 

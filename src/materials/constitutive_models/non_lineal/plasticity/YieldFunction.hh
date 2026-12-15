@@ -33,14 +33,14 @@
 namespace fall_n::mat {
 
 template <typename F, std::size_t N, typename Y, typename H>
-concept YieldFunctionPolicy =
+concept YieldFunction =
     YieldCriterion<Y, N> &&
     HardeningLaw<H> &&
     requires(const F& f,
              const Y& yield,
-             const TrialState<N>& trial,
+             const ElasticTrial<N>& trial,
              const H& hardening,
-             const typename H::StateT& state)
+             const typename H::state_type& state)
 {
     { f.value(yield, trial, hardening, state) } -> std::convertible_to<double>;
 };
@@ -59,13 +59,13 @@ concept YieldFunctionPolicy =
 //
 // =============================================================================
 
-struct StandardYieldFunction {
+struct EquivalentYield {
     template <std::size_t N, typename YieldCriterionT, typename HardeningT>
     [[nodiscard]] constexpr double value(
         const YieldCriterionT& yield,
-        const TrialState<N>& trial,
+        const ElasticTrial<N>& trial,
         const HardeningT& hardening,
-        const typename HardeningT::StateT& state) const
+        const typename HardeningT::state_type& state) const
     {
         return yield.equivalent_stress(trial) - hardening.yield_stress(state);
     }

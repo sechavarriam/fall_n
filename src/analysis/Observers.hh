@@ -397,7 +397,7 @@ public:
                     rec.area = sec.area;
                     rec.Iy   = sec.moment_y;
                     rec.Iz   = sec.moment_z;
-                    rec.J    = sec.torsion_J;
+                    rec.J    = sec.torsion_constant;
                 }
             }
 

@@ -663,10 +663,10 @@ static constexpr std::size_t N_CRITICAL = 3;
 static constexpr std::size_t NDOF = 6;
 static constexpr std::size_t MACRO_BEAM_N = 4;
 using StructPolicy = SingleElementPolicy<StructuralElement>;
-using StructModel  = Model<mat::TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
-using DynSolver    = fall_n::DynamicAnalysis<mat::TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
-using StaticSolver = fall_n::NonlinearAnalysis<mat::TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
-using BeamElemT    = TimoshenkoBeamN<MACRO_BEAM_N, mat::TimoshenkoBeam3D>;
+using StructModel  = Model<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
+using DynSolver    = fall_n::DynamicAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
+using StaticSolver = fall_n::NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
+using BeamElemT    = TimoshenkoBeamN<MACRO_BEAM_N, mat::Timoshenko3D>;
 using ShellElemT   = MITC4Shell<>;
 
 class PetscSessionGuard {
@@ -3085,7 +3085,7 @@ int main(int argc, char* argv[]) {
 
     auto builder = StructuralModelBuilder<
         BeamElemT, ShellElemT,
-        mat::TimoshenkoBeam3D, mat::MindlinReissnerShell3D>{};
+        mat::Timoshenko3D, mat::Shell3D>{};
     for (int r = 0; r < NUM_RANGES; ++r)
         builder.set_frame_material(COL_GROUPS[r], col_mats[static_cast<std::size_t>(r)]);
     builder.set_frame_material("Beams", bm_mat);
@@ -4867,7 +4867,7 @@ int main(int argc, char* argv[]) {
           stabilization.eta_S = kobathe_crack_eta_s_override;
         }
         if (kobathe_crack_closure_transition_strain_override >= 0.0) {
-          stabilization.closure_transition_strain =
+          stabilization.closure_strain =
               kobathe_crack_closure_transition_strain_override;
         }
         if (kobathe_crack_smooth_closure_override >= 0) {
@@ -5161,7 +5161,7 @@ int main(int argc, char* argv[]) {
             crack_stab.eta_S = kobathe_crack_eta_s_override;
         }
         if (kobathe_crack_closure_transition_strain_override >= 0.0) {
-            crack_stab.closure_transition_strain =
+            crack_stab.closure_strain =
                 kobathe_crack_closure_transition_strain_override;
         }
         if (kobathe_crack_smooth_closure_override >= 0) {
@@ -5172,7 +5172,7 @@ int main(int argc, char* argv[]) {
                      "closure_transition={:.3e}, smooth={}",
                      crack_stab.eta_N,
                      crack_stab.eta_S,
-                     crack_stab.closure_transition_strain,
+                     crack_stab.closure_strain,
                      crack_stab.smooth_closure ? "on" : "off");
         std::println("  Ko-Bathe adaptive : arc_length={}, subsequent={}, "
                      "skip_full_step={}, initial_frac={:.3f}, "
@@ -5579,8 +5579,8 @@ int main(int argc, char* argv[]) {
                 to_string(local_vtk_gauss_field_profile),
                 to_string(local_vtk_placement_frame),
                 local_vtk_snapshot.crack_record_count,
-                cs.num_cracked_gps,
-                cs.total_cracks,
+                cs.num_cracked_points,
+                cs.num_cracks,
                 local_vtk_snapshot.active_crack_plane_count,
                 local_vtk_snapshot.last_active_crack_plane_id)});
         last_indexed_local_steps[i] = local_step;
@@ -6119,12 +6119,12 @@ int main(int argc, char* argv[]) {
         double step_max_crack_damage =
             std::numeric_limits<double>::quiet_NaN();
         double step_max_opening          = 0.0;
-        std::vector<mat::CrackSummary> step_summaries;
+        std::vector<mat::CrackReport> step_summaries;
         for (auto& ev : analysis.model().local_models()) {
             auto cs = ev.crack_summary();
             step_summaries.push_back(cs);
-            step_cracked_gps  += cs.num_cracked_gps;
-            step_total_cracks += cs.total_cracks;
+            step_cracked_gps  += cs.num_cracked_points;
+            step_total_cracks += cs.num_cracks;
             if (cs.damage_scalar_available) {
                 if (!step_damage_scalar_available) {
                     step_max_crack_damage = cs.max_damage_scalar;
@@ -6149,8 +6149,8 @@ int main(int argc, char* argv[]) {
                                  step_max_crack_damage)
                   << "," << step_max_opening;
         for (const auto& cs : step_summaries)
-            crack_csv << "," << cs.num_cracked_gps
-                      << "," << cs.total_cracks
+            crack_csv << "," << cs.num_cracked_points
+                      << "," << cs.num_cracks
                       << "," << (cs.damage_scalar_available ? 1 : 0)
                       << "," << csv_scalar_or_nan(
                                      cs.damage_scalar_available,
@@ -6259,8 +6259,8 @@ int main(int argc, char* argv[]) {
                         to_string(local_vtk_gauss_field_profile),
                         to_string(local_vtk_placement_frame),
                         local_vtk_snapshot.crack_record_count,
-                        cs.num_cracked_gps,
-                        cs.total_cracks,
+                        cs.num_cracked_points,
+                        cs.num_cracks,
                         local_vtk_snapshot.active_crack_plane_count,
                         local_vtk_snapshot.last_active_crack_plane_id)});
                 last_indexed_local_steps[i] = local_step;
@@ -6478,8 +6478,8 @@ int main(int argc, char* argv[]) {
                     to_string(local_vtk_gauss_field_profile),
                     to_string(local_vtk_placement_frame),
                     local_vtk_snapshot.crack_record_count,
-                    cs.num_cracked_gps,
-                    cs.total_cracks,
+                    cs.num_cracked_points,
+                    cs.num_cracks,
                     local_vtk_snapshot.active_crack_plane_count,
                     local_vtk_snapshot.last_active_crack_plane_id)});
             last_indexed_local_steps[i] = local_step;

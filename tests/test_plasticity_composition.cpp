@@ -47,10 +47,10 @@ template <int OffsetMilliUnits>
 struct OffsetYieldFunction {
     template <std::size_t N, typename YieldCriterionT, typename HardeningT>
     [[nodiscard]] double value(const YieldCriterionT& yield,
-                               const fall_n::mat::TrialState<N>& trial,
+                               const fall_n::mat::ElasticTrial<N>& trial,
                                const HardeningT& hardening,
-                               const typename HardeningT::StateT& state) const {
-        return fall_n::mat::StandardYieldFunction{}.value(yield, trial, hardening, state)
+                               const typename HardeningT::state_type& state) const {
+        return fall_n::mat::EquivalentYield{}.value(yield, trial, hardening, state)
              - static_cast<double>(OffsetMilliUnits) * 1.0e-3;
     }
 };
@@ -59,16 +59,16 @@ struct HalfStepReturnAlgorithm {
     template <typename Relation>
     [[nodiscard]] auto integrate(
         const Relation& relation,
-        const typename Relation::StrainVectorT& total_strain,
-        const typename Relation::InternalVariablesT& alpha) const
-        -> typename Relation::ReturnMapResultT
+        const typename Relation::vector_type& total_strain,
+        const typename Relation::state_type& alpha) const
+        -> typename Relation::response_type
     {
         auto trial = relation.elastic_predictor(total_strain, alpha);
         auto eff = relation.effective_trial(trial, alpha);
-        const double f_trial = relation.evaluate_yield_function(eff, alpha);
+        const double f_trial = relation.yield_value(eff, alpha);
 
         if (f_trial <= 0.0) {
-            return relation.make_elastic_result(trial, alpha);
+            return relation.elastic_response(trial, alpha);
         }
 
         const double H_mod = relation.hardening_modulus(alpha);
@@ -76,10 +76,10 @@ struct HalfStepReturnAlgorithm {
             0.5 * relation.consistency_increment(f_trial, H_mod);
         const auto n_hat = relation.flow_direction(eff);
 
-        typename Relation::ReturnMapResultT out{};
+        typename Relation::response_type out{};
         out.stress = relation.corrected_stress(trial, delta_gamma, n_hat);
         out.tangent = relation.consistent_tangent(eff, delta_gamma, H_mod, n_hat);
-        out.alpha_new = relation.evolve_internal_variables(alpha, delta_gamma, n_hat);
+        out.state = relation.evolve_state(alpha, delta_gamma, n_hat);
         out.plastic = true;
         return out;
     }
@@ -90,12 +90,12 @@ struct OffsetConsistencyResidual {
     template <typename Relation>
     [[nodiscard]] double value(
         const Relation& relation,
-        const typename Relation::TrialStateT& trial,
-        const typename Relation::InternalVariablesT& alpha,
+        const typename Relation::trial_type& trial,
+        const typename Relation::state_type& alpha,
         double delta_gamma,
-        const typename Relation::StrainVectorT& flow_direction) const
+        const typename Relation::vector_type& flow_direction) const
     {
-        return fall_n::mat::StandardConsistencyResidual{}.value(
+        return fall_n::mat::YieldResidual{}.value(
                    relation, trial, alpha, delta_gamma, flow_direction)
              - static_cast<double>(OffsetMilliUnits) * 1.0e-3;
     }
@@ -109,54 +109,54 @@ struct HalfStepControl {
         const Problem&,
         const Relation&,
         const ContextT&,
-        const typename Problem::UnknownT&,
-        const typename Problem::UnknownT& delta_unknown,
+        const typename Problem::unknown_type&,
+        const typename Problem::unknown_type& delta_unknown,
         double) const
-        -> typename Problem::UnknownT
+        -> typename Problem::unknown_type
     {
         return 0.5 * delta_unknown;
     }
 };
 
 struct AffineTwoEquationProblem {
-    using UnknownT = Eigen::Vector2d;
-    using ResidualT = Eigen::Vector2d;
-    using JacobianT = Eigen::Matrix2d;
+    using unknown_type = Eigen::Vector2d;
+    using residual_type = Eigen::Vector2d;
+    using jacobian_type = Eigen::Matrix2d;
 
-    struct ContextT {
+    struct context_type {
         Eigen::Vector2d rhs{Eigen::Vector2d::Zero()};
     };
 
-    [[nodiscard]] UnknownT initial_guess(
+    [[nodiscard]] unknown_type initial_guess(
         const DummyLocalRelation&,
-        const ContextT&) const
+        const context_type&) const
     {
-        return UnknownT::Zero();
+        return unknown_type::Zero();
     }
 
-    [[nodiscard]] ResidualT residual(
+    [[nodiscard]] residual_type residual(
         const DummyLocalRelation&,
-        const ContextT& context,
-        const UnknownT& x) const
+        const context_type& context,
+        const unknown_type& x) const
     {
-        ResidualT r;
+        residual_type r;
         r[0] = x[0] + x[1] - context.rhs[0];
         r[1] = x[0] - x[1] - context.rhs[1];
         return r;
     }
 
-    [[nodiscard]] JacobianT jacobian(
+    [[nodiscard]] jacobian_type jacobian(
         const DummyLocalRelation&,
-        const ContextT&,
-        const UnknownT&) const
+        const context_type&,
+        const unknown_type&) const
     {
-        JacobianT J;
+        jacobian_type J;
         J << 1.0, 1.0,
              1.0, -1.0;
         return J;
     }
 
-    [[nodiscard]] double residual_norm(const ResidualT& r) const
+    [[nodiscard]] double residual_norm(const residual_type& r) const
     {
         return r.norm();
     }
@@ -169,7 +169,7 @@ TEST_CASE("von Mises yield criterion") {
     fall_n::mat::VonMises vm;
 
     // Build a TrialState manually: uniaxial stress σ = [σ_11, 0, 0, 0, 0, 0]
-    fall_n::mat::TrialState<6> trial;
+    fall_n::mat::ElasticTrial<6> trial;
     double sigma_11 = 300.0;
     trial.stress     = (Eigen::Vector<double, 6>() << sigma_11, 0, 0, 0, 0, 0).finished();
     trial.deviatoric = trial.stress;
@@ -195,7 +195,7 @@ TEST_CASE("von Mises yield criterion") {
     CHECK(std::abs(n_norm - 1.0) < 1e-10);
 
     // Zero stress → zero gradient (no crash)
-    fall_n::mat::TrialState<6> trial_zero{};
+    fall_n::mat::ElasticTrial<6> trial_zero{};
     auto n_zero = vm.gradient(trial_zero);
     CHECK(n_zero.norm() < 1e-30);
 }
@@ -219,11 +219,11 @@ TEST_CASE("linear isotropic hardening") {
     double expected_eps_bar_p = std::sqrt(2.0 / 3.0) * delta_gamma;
     double expected_sigma_y   = sigma_y0 + H * expected_eps_bar_p;
 
-    CHECK(std::abs(state2.equivalent_plastic_strain - expected_eps_bar_p) < 1e-15);
+    CHECK(std::abs(state2.eps_bar_p - expected_eps_bar_p) < 1e-15);
     CHECK(std::abs(hard.yield_stress(state2) - expected_sigma_y) < 1e-12);
 
     // evolve does not mutate the source state (functional style)
-    CHECK(std::abs(state.equivalent_plastic_strain) < 1e-30);
+    CHECK(std::abs(state.eps_bar_p) < 1e-30);
 }
 
 
@@ -234,7 +234,7 @@ TEST_CASE("associated flow direction equals the yield gradient") {
     fall_n::mat::AssociatedFlow flow;
 
     // Some arbitrary trial state
-    fall_n::mat::TrialState<6> trial;
+    fall_n::mat::ElasticTrial<6> trial;
     trial.stress     = (Eigen::Vector<double, 6>() << 200, -50, -50, 30, 0, 10).finished();
     trial.deviatoric = trial.stress;
     double p = (trial.stress[0] + trial.stress[1] + trial.stress[2]) / 3.0;
@@ -258,8 +258,8 @@ TEST_CASE("associated flow direction equals the yield gradient") {
 // ─── PlasticityRelation — full return mapping ────────────────────────────────
 
 TEST_CASE("plasticity relation return mapping and consistent tangent") {
-    using PlRel = fall_n::mat::PlasticityRelation<
-        fall_n::mat::ThreeDimensionalMaterial, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening, fall_n::mat::AssociatedFlow>;
+    using PlRel = fall_n::mat::Plasticity<
+        fall_n::mat::Solid3D, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening, fall_n::mat::AssociatedFlow>;
 
     PlRel rel{200.0, 0.3, 0.250, 10.0};
 
@@ -268,7 +268,7 @@ TEST_CASE("plasticity relation return mapping and consistent tangent") {
     eps_small.set_strain(
         (Eigen::Vector<double, 6>() << 1e-6, -3e-7, -3e-7, 0, 0, 0).finished());
 
-    (void)rel.compute_response(eps_small);  // populate cache
+    (void)rel.stress(eps_small);  // populate cache
     auto C_e = rel.elastic_tangent();
     auto C_t = rel.tangent(eps_small);
     CHECK(approx_equal(C_t, C_e, 1e-6));
@@ -278,27 +278,27 @@ TEST_CASE("plasticity relation return mapping and consistent tangent") {
     eps_large.set_strain(
         (Eigen::Vector<double, 6>() << 0.01, -0.003, -0.003, 0, 0, 0).finished());
 
-    (void)rel.compute_response(eps_large);  // populate cache
+    (void)rel.stress(eps_large);  // populate cache
     auto C_ep = rel.tangent(eps_large);
     double diff = (C_ep - C_e).norm();
     CHECK(diff > 1e-6);
 
     // update (commit) evolves the internal variables: ε̄^p starts at zero and grows.
-    CHECK(rel.internal_state().eps_bar_p() < 1e-30);
+    CHECK(rel.state().eps_bar_p() < 1e-30);
 
-    rel.update(eps_large);
-    double eps_bar_p = rel.internal_state().eps_bar_p();
+    rel.commit(eps_large);
+    double eps_bar_p = rel.state().eps_bar_p();
     CHECK(eps_bar_p > 1e-6);
 
     // The yield stress increases with hardening.
-    double sy_now = rel.current_yield_stress();
+    double sy_now = rel.yield_stress();
     double sy_init = rel.initial_yield_stress();
     CHECK(sy_now > sy_init);
 
     // Component accessors
     [[maybe_unused]] const auto& yf = rel.yield_criterion();
-    [[maybe_unused]] const auto& hl = rel.hardening_law();
-    [[maybe_unused]] const auto& fr = rel.flow_rule();
+    [[maybe_unused]] const auto& hl = rel.hardening();
+    [[maybe_unused]] const auto& fr = rel.flow();
     CHECK(rel.young_modulus()  == 200.0);
     CHECK(rel.poisson_ratio()  == 0.3);
 }
@@ -308,10 +308,10 @@ TEST_CASE("plasticity relation return mapping and consistent tangent") {
 
 TEST_CASE("J2 aliases match the composed plasticity relation") {
     // Alias construction: J2PlasticityRelation<3D>{E, ν, σ_y0, H}
-    J2PlasticityRelation<fall_n::mat::ThreeDimensionalMaterial> alias_relation{200.0, 0.3, 0.250, 10.0};
+    J2PlasticityRelation<fall_n::mat::Solid3D> alias_relation{200.0, 0.3, 0.250, 10.0};
 
     // Explicit composition
-    fall_n::mat::PlasticityRelation<fall_n::mat::ThreeDimensionalMaterial, fall_n::mat::VonMises,
+    fall_n::mat::Plasticity<fall_n::mat::Solid3D, fall_n::mat::VonMises,
                        fall_n::mat::LinearIsotropicHardening, fall_n::mat::AssociatedFlow>
         composed{200.0, 0.3, 0.250, 10.0};
 
@@ -320,8 +320,8 @@ TEST_CASE("J2 aliases match the composed plasticity relation") {
     eps.set_strain(
         (Eigen::Vector<double, 6>() << 0.01, -0.003, -0.003, 0, 0, 0).finished());
 
-    auto sigma_alias = alias_relation.compute_response(eps);
-    auto sigma_composed = composed.compute_response(eps);
+    auto sigma_alias = alias_relation.stress(eps);
+    auto sigma_composed = composed.stress(eps);
 
     CHECK(approx_equal(sigma_alias.components(), sigma_composed.components()));
 
@@ -331,13 +331,13 @@ TEST_CASE("J2 aliases match the composed plasticity relation") {
 
     // Named material alias through MaterialInstance
     fall_n::mat::J2PlasticMaterial3D mat{200.0, 0.3, 0.250, 10.0};
-    auto sigma_via_instance = mat.compute_response(eps);
+    auto sigma_via_instance = mat.stress(eps);
     CHECK(approx_equal(sigma_via_instance.components(), sigma_composed.components()));
 
     // J2InternalVariables alias accessors
     J2InternalVariables<6> iv;
     iv.plastic_strain = Eigen::Vector<double, 6>::Ones() * 0.001;
-    iv.hardening_state.equivalent_plastic_strain = 0.05;
+    iv.hardening.eps_bar_p = 0.05;
     CHECK(std::abs(iv.eps_bar_p() - 0.05) < 1e-15);
     CHECK(std::abs(iv.eps_p()[0] - 0.001) < 1e-15);
 }
@@ -346,8 +346,8 @@ TEST_CASE("J2 aliases match the composed plasticity relation") {
 // ─── Orthogonal composition — different hardening parameters ─────────────────
 
 TEST_CASE("same yield criterion with different hardening gives different responses") {
-    using Rel = fall_n::mat::PlasticityRelation<
-        fall_n::mat::ThreeDimensionalMaterial, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening, fall_n::mat::AssociatedFlow>;
+    using Rel = fall_n::mat::Plasticity<
+        fall_n::mat::Solid3D, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening, fall_n::mat::AssociatedFlow>;
 
     // Same elastic + yield, different hardening
     Rel soft{200.0, 0.3, fall_n::mat::LinearIsotropicHardening{0.250, 0.0}};   // perfect plasticity
@@ -357,8 +357,8 @@ TEST_CASE("same yield criterion with different hardening gives different respons
     eps.set_strain(
         (Eigen::Vector<double, 6>() << 0.01, -0.003, -0.003, 0, 0, 0).finished());
 
-    auto sigma_soft = soft.compute_response(eps);
-    auto sigma_hard = hard.compute_response(eps);
+    auto sigma_soft = soft.stress(eps);
+    auto sigma_hard = hard.stress(eps);
 
     double diff = (sigma_hard.components() - sigma_soft.components()).norm();
     CHECK(diff > 1e-6);
@@ -382,17 +382,17 @@ TEST_CASE("same yield criterion with different hardening gives different respons
 // ─── YieldFunction customization point ──────────────────────────────────────
 
 TEST_CASE("a custom yield function changes the response") {
-    using StandardRel = fall_n::mat::PlasticityRelation<
-        fall_n::mat::ThreeDimensionalMaterial, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening, fall_n::mat::AssociatedFlow>;
-    using ShiftedRel = fall_n::mat::PlasticityRelation<
-        fall_n::mat::ThreeDimensionalMaterial,
+    using StandardRel = fall_n::mat::Plasticity<
+        fall_n::mat::Solid3D, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening, fall_n::mat::AssociatedFlow>;
+    using ShiftedRel = fall_n::mat::Plasticity<
+        fall_n::mat::Solid3D,
         fall_n::mat::VonMises,
         fall_n::mat::LinearIsotropicHardening,
         fall_n::mat::AssociatedFlow,
         OffsetYieldFunction<50>>;
 
-    static_assert(fall_n::mat::YieldFunctionPolicy<fall_n::mat::StandardYieldFunction, 6, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening>);
-    static_assert(fall_n::mat::YieldFunctionPolicy<OffsetYieldFunction<50>, 6, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening>);
+    static_assert(fall_n::mat::YieldFunction<fall_n::mat::EquivalentYield, 6, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening>);
+    static_assert(fall_n::mat::YieldFunction<OffsetYieldFunction<50>, 6, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening>);
 
     StandardRel standard{200.0, 0.3, 0.250, 10.0};
     ShiftedRel shifted{200.0, 0.3, 0.250, 10.0};
@@ -401,8 +401,8 @@ TEST_CASE("a custom yield function changes the response") {
     eps.set_strain(
         (Eigen::Vector<double, 6>() << 0.0013, -0.00039, -0.00039, 0, 0, 0).finished());
 
-    auto sigma_standard = standard.compute_response(eps);
-    auto sigma_shifted = shifted.compute_response(eps);
+    auto sigma_standard = standard.stress(eps);
+    auto sigma_shifted = shifted.stress(eps);
     auto C_standard = standard.tangent(eps);
     auto C_shifted = shifted.tangent(eps);
 
@@ -414,25 +414,25 @@ TEST_CASE("a custom yield function changes the response") {
     CHECK(stress_diff > 1e-6);
     CHECK(tangent_diff > 1e-6);
 
-    [[maybe_unused]] const auto& yf = shifted.yield_function();
+    [[maybe_unused]] const auto& yf = shifted.yield();
 }
 
 
 // ─── ReturnAlgorithm customization point ────────────────────────────────────
 
 TEST_CASE("a custom return algorithm changes the response") {
-    using StandardRel = fall_n::mat::PlasticityRelation<
-        fall_n::mat::ThreeDimensionalMaterial, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening, fall_n::mat::AssociatedFlow>;
-    using HalfStepRel = fall_n::mat::PlasticityRelation<
-        fall_n::mat::ThreeDimensionalMaterial,
+    using StandardRel = fall_n::mat::Plasticity<
+        fall_n::mat::Solid3D, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening, fall_n::mat::AssociatedFlow>;
+    using HalfStepRel = fall_n::mat::Plasticity<
+        fall_n::mat::Solid3D,
         fall_n::mat::VonMises,
         fall_n::mat::LinearIsotropicHardening,
         fall_n::mat::AssociatedFlow,
-        fall_n::mat::StandardYieldFunction,
+        fall_n::mat::EquivalentYield,
         HalfStepReturnAlgorithm>;
 
-    static_assert(fall_n::mat::ReturnAlgorithmPolicy<fall_n::mat::StandardRadialReturnAlgorithm, StandardRel>);
-    static_assert(fall_n::mat::ReturnAlgorithmPolicy<HalfStepReturnAlgorithm, HalfStepRel>);
+    static_assert(fall_n::mat::ReturnMapping<fall_n::mat::RadialReturn, StandardRel>);
+    static_assert(fall_n::mat::ReturnMapping<HalfStepReturnAlgorithm, HalfStepRel>);
 
     StandardRel standard{200.0, 0.3, 0.250, 10.0};
     HalfStepRel half_step{200.0, 0.3, 0.250, 10.0};
@@ -441,8 +441,8 @@ TEST_CASE("a custom return algorithm changes the response") {
     eps.set_strain(
         (Eigen::Vector<double, 6>() << 0.01, -0.003, -0.003, 0, 0, 0).finished());
 
-    auto sigma_standard = standard.compute_response(eps);
-    auto sigma_half_step = half_step.compute_response(eps);
+    auto sigma_standard = standard.stress(eps);
+    auto sigma_half_step = half_step.stress(eps);
     auto C_standard = standard.tangent(eps);
     auto C_half_step = half_step.tangent(eps);
 
@@ -454,7 +454,7 @@ TEST_CASE("a custom return algorithm changes the response") {
     CHECK(stress_diff > 1e-6);
     CHECK(tangent_diff > 1e-6);
 
-    [[maybe_unused]] const auto& ra = half_step.return_algorithm();
+    [[maybe_unused]] const auto& ra = half_step.return_mapping();
 }
 
 
@@ -462,26 +462,26 @@ TEST_CASE("a custom return algorithm changes the response") {
 
 TEST_CASE("plasticity relation through Material type erasure") {
     // Explicit PlasticityRelation spelling
-    using PlRel = fall_n::mat::PlasticityRelation<
-        fall_n::mat::ThreeDimensionalMaterial, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening>;
+    using PlRel = fall_n::mat::Plasticity<
+        fall_n::mat::Solid3D, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening>;
 
-    using MatInst = fall_n::mat::MaterialInstance<PlRel, fall_n::mat::MemoryState>;
+    using MatInst = fall_n::mat::Instance<PlRel, fall_n::mat::StrainHistory>;
 
     MatInst instance{200.0, 0.3, 0.250, 10.0};
 
     // Wrap in type-erasure
-    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{instance, fall_n::mat::InelasticUpdate{}};
+    fall_n::Material<fall_n::mat::Solid3D> mat{instance, fall_n::mat::InelasticUpdate{}};
 
     fall_n::mat::Strain<6> eps;
     eps.set_strain(
         (Eigen::Vector<double, 6>() << 0.01, -0.003, -0.003, 0, 0, 0).finished());
 
-    auto sigma = mat.compute_response(eps);
+    auto sigma = mat.stress(eps);
 
     // Compare with the J2PlasticMaterial3D alias
-    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat_j2{
+    fall_n::Material<fall_n::mat::Solid3D> mat_j2{
         fall_n::mat::J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0}, fall_n::mat::InelasticUpdate{}};
-    auto sigma_j2 = mat_j2.compute_response(eps);
+    auto sigma_j2 = mat_j2.stress(eps);
 
     CHECK(approx_equal(sigma.components(), sigma_j2.components()));
 
@@ -489,7 +489,7 @@ TEST_CASE("plasticity relation through Material type erasure") {
     // purely-normal strain must return the same corrected stress
     // (return-mapping idempotent when Ce·n̂ = 2G·n̂ for normal strains).
     mat.commit(eps);
-    auto sigma_after = mat.compute_response(eps);
+    auto sigma_after = mat.stress(eps);
     double diff = (sigma_after.components() - sigma.components()).norm();
     CHECK(diff < 1e-10);
 
@@ -499,9 +499,9 @@ TEST_CASE("plasticity relation through Material type erasure") {
     fall_n::mat::Strain<6> eps_np;
     eps_np.set_strain(
         (Eigen::Vector<double, 6>() << 0.005, 0.005, -0.010, 0, 0, 0).finished());
-    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat_fresh{MatInst{200.0, 0.3, 0.250, 10.0}, fall_n::mat::InelasticUpdate{}};
-    auto sigma_committed = mat.compute_response(eps_np);
-    auto sigma_fresh_val = mat_fresh.compute_response(eps_np);
+    fall_n::Material<fall_n::mat::Solid3D> mat_fresh{MatInst{200.0, 0.3, 0.250, 10.0}, fall_n::mat::InelasticUpdate{}};
+    auto sigma_committed = mat.stress(eps_np);
+    auto sigma_fresh_val = mat_fresh.stress(eps_np);
     double state_diff = (sigma_committed.components()
                        - sigma_fresh_val.components()).norm();
     CHECK(state_diff > 1e-10);
@@ -514,14 +514,14 @@ TEST_CASE("plasticity relation through Material type erasure") {
     // Here we verify that TWO independently-constructed instances wrapped
     // in type-erasure evolve independently after divergent commits.
 
-    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat_a{
+    fall_n::Material<fall_n::mat::Solid3D> mat_a{
         MatInst{200.0, 0.3, 0.250, 10.0}, fall_n::mat::InelasticUpdate{}};
-    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat_b{
+    fall_n::Material<fall_n::mat::Solid3D> mat_b{
         MatInst{200.0, 0.3, 0.250, 10.0}, fall_n::mat::InelasticUpdate{}};
 
     // Before any commit, they must agree
-    auto sigma_a0 = mat_a.compute_response(eps);
-    auto sigma_b0 = mat_b.compute_response(eps);
+    auto sigma_a0 = mat_a.stress(eps);
+    auto sigma_b0 = mat_b.stress(eps);
     CHECK(approx_equal(sigma_a0.components(), sigma_b0.components()));
 
     // Commit a at eps, b at a larger strain
@@ -532,8 +532,8 @@ TEST_CASE("plasticity relation through Material type erasure") {
     mat_b.commit(eps2);
 
     // After divergent commits they differ at any common probe
-    auto sigma_a1 = mat_a.compute_response(eps);
-    auto sigma_b1 = mat_b.compute_response(eps);
+    auto sigma_a1 = mat_a.stress(eps);
+    auto sigma_b1 = mat_b.stress(eps);
     double clone_diff = (sigma_b1.components() - sigma_a1.components()).norm();
     CHECK(clone_diff > 1e-10);
 }
@@ -542,13 +542,13 @@ TEST_CASE("plasticity relation through Material type erasure") {
 // ─── External algorithmic-state path ────────────────────────────────────────
 
 TEST_CASE("external algorithmic state path") {
-    using PlRel = fall_n::mat::PlasticityRelation<
-        fall_n::mat::ThreeDimensionalMaterial, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening, fall_n::mat::AssociatedFlow>;
+    using PlRel = fall_n::mat::Plasticity<
+        fall_n::mat::Solid3D, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening, fall_n::mat::AssociatedFlow>;
 
-    static_assert(fall_n::mat::ExternallyStateDrivenConstitutiveRelation<PlRel>);
+    static_assert(fall_n::mat::DrivenLaw<PlRel>);
 
     PlRel rel{200.0, 0.3, 0.250, 10.0};
-    typename PlRel::InternalVariablesT alpha{};
+    typename PlRel::state_type alpha{};
 
     fall_n::mat::Strain<6> eps_large;
     eps_large.set_strain(
@@ -559,24 +559,24 @@ TEST_CASE("external algorithmic state path") {
 
     // The external state evolves; the relation-owned state stays untouched.
     CHECK(alpha.eps_bar_p() > 1e-6);
-    CHECK(rel.internal_state().eps_bar_p() < 1e-30);
+    CHECK(rel.state().eps_bar_p() < 1e-30);
 
     // A typed constitutive site stores the algorithmic state at the site
     // level, not inside the relation.
-    using MatInst = fall_n::mat::MaterialInstance<PlRel, fall_n::mat::CommittedState>;
+    using MatInst = fall_n::mat::Instance<PlRel, fall_n::mat::LastStrain>;
     MatInst site{200.0, 0.3, 0.250, 10.0};
-    site.update(eps_large);
+    site.commit(eps_large);
 
-    CHECK(site.internal_state().eps_bar_p() > 1e-6);
-    CHECK(site.constitutive_relation().internal_state().eps_bar_p() < 1e-30);
+    CHECK(site.state().eps_bar_p() > 1e-6);
+    CHECK(site.law().state().eps_bar_p() < 1e-30);
 
     fall_n::mat::Strain<6> eps_np;
     eps_np.set_strain(
         (Eigen::Vector<double, 6>() << 0.005, 0.005, -0.010, 0, 0, 0).finished());
 
-    auto sigma_site = site.compute_response(eps_np);
+    auto sigma_site = site.stress(eps_np);
     MatInst fresh_site{200.0, 0.3, 0.250, 10.0};
-    auto sigma_fresh = fresh_site.compute_response(eps_np);
+    auto sigma_fresh = fresh_site.stress(eps_np);
 
     // The site-level state affects the subsequent response.
     double diff = (sigma_site.components() - sigma_fresh.components()).norm();
@@ -591,7 +591,7 @@ TEST_CASE("plasticity building blocks satisfy their concepts") {
     static_assert(fall_n::mat::YieldCriterion<fall_n::mat::VonMises, 6>);
     static_assert(fall_n::mat::YieldCriterion<fall_n::mat::VonMises, 3>);
     static_assert(fall_n::mat::YieldCriterion<fall_n::mat::VonMises, 1>);
-    static_assert(fall_n::mat::YieldFunctionPolicy<fall_n::mat::StandardYieldFunction, 6, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening>);
+    static_assert(fall_n::mat::YieldFunction<fall_n::mat::EquivalentYield, 6, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening>);
 
     static_assert(fall_n::mat::HardeningLaw<fall_n::mat::LinearIsotropicHardening>);
 
@@ -599,90 +599,90 @@ TEST_CASE("plasticity building blocks satisfy their concepts") {
     static_assert(fall_n::mat::FlowRule<fall_n::mat::AssociatedFlow, 3, fall_n::mat::VonMises>);
     static_assert(fall_n::mat::FlowRule<fall_n::mat::AssociatedFlow, 1, fall_n::mat::VonMises>);
 
-    using J2_3D = fall_n::mat::PlasticityRelation<
-        fall_n::mat::ThreeDimensionalMaterial, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening, fall_n::mat::AssociatedFlow>;
-    static_assert(fall_n::mat::ConstitutiveRelation<J2_3D>);
-    static_assert(fall_n::mat::InelasticConstitutiveRelation<J2_3D>);
-    static_assert(fall_n::mat::ReturnAlgorithmPolicy<fall_n::mat::StandardRadialReturnAlgorithm, J2_3D>);
-    static_assert(fall_n::mat::ConsistencyResidualPolicy<fall_n::mat::StandardConsistencyResidual, J2_3D>);
-    static_assert(fall_n::mat::ConsistencyJacobianPolicy<
-        fall_n::mat::StandardConsistencyJacobian, fall_n::mat::StandardConsistencyResidual, J2_3D>);
-    static_assert(fall_n::mat::ConsistencyJacobianPolicy<
-        fall_n::mat::FiniteDifferenceConsistencyJacobian<>, fall_n::mat::StandardConsistencyResidual, J2_3D>);
-    static_assert(fall_n::mat::LocalNonlinearProblem<
-        fall_n::mat::ScalarConsistencyProblem<>,
+    using J2_3D = fall_n::mat::Plasticity<
+        fall_n::mat::Solid3D, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening, fall_n::mat::AssociatedFlow>;
+    static_assert(fall_n::mat::Law<J2_3D>);
+    static_assert(fall_n::mat::InelasticLaw<J2_3D>);
+    static_assert(fall_n::mat::ReturnMapping<fall_n::mat::RadialReturn, J2_3D>);
+    static_assert(fall_n::mat::ConsistencyResidual<fall_n::mat::YieldResidual, J2_3D>);
+    static_assert(fall_n::mat::ConsistencyJacobian<
+        fall_n::mat::AnalyticJacobian, fall_n::mat::YieldResidual, J2_3D>);
+    static_assert(fall_n::mat::ConsistencyJacobian<
+        fall_n::mat::FdJacobian<>, fall_n::mat::YieldResidual, J2_3D>);
+    static_assert(fall_n::mat::PointProblem<
+        fall_n::mat::ConsistencyProblem<>,
         J2_3D,
-        fall_n::mat::ScalarConsistencyProblem<>::ContextT<J2_3D>>);
-    static_assert(fall_n::mat::LocalNonlinearProblem<
+        fall_n::mat::ConsistencyProblem<>::context_type<J2_3D>>);
+    static_assert(fall_n::mat::PointProblem<
         AffineTwoEquationProblem,
         DummyLocalRelation,
-        AffineTwoEquationProblem::ContextT>);
-    static_assert(fall_n::mat::LocalNonlinearSolverPolicy<
-        fall_n::mat::NewtonLocalSolver<>,
+        AffineTwoEquationProblem::context_type>);
+    static_assert(fall_n::mat::ProblemSolver<
+        fall_n::mat::Newton<>,
         AffineTwoEquationProblem,
         DummyLocalRelation,
-        AffineTwoEquationProblem::ContextT>);
-    static_assert(fall_n::mat::LocalLinearSolvePolicy<
-        fall_n::mat::DefaultLocalLinearSolver,
+        AffineTwoEquationProblem::context_type>);
+    static_assert(fall_n::mat::LinearSolver<
+        fall_n::mat::DirectSolver,
         Eigen::Vector2d,
         Eigen::Matrix2d,
         Eigen::Vector2d>);
-    static_assert(fall_n::mat::LocalStepControlPolicy<
-        fall_n::mat::FullStepControl,
+    static_assert(fall_n::mat::StepControl<
+        fall_n::mat::FullStep,
         AffineTwoEquationProblem,
         DummyLocalRelation,
-        AffineTwoEquationProblem::ContextT>);
-    static_assert(fall_n::mat::LocalStepControlPolicy<
-        fall_n::mat::BacktrackingResidualStepControl<>,
+        AffineTwoEquationProblem::context_type>);
+    static_assert(fall_n::mat::StepControl<
+        fall_n::mat::Backtracking<>,
         AffineTwoEquationProblem,
         DummyLocalRelation,
-        AffineTwoEquationProblem::ContextT>);
-    static_assert(fall_n::mat::LocalStepControlPolicy<
+        AffineTwoEquationProblem::context_type>);
+    static_assert(fall_n::mat::StepControl<
         HalfStepControl,
         AffineTwoEquationProblem,
         DummyLocalRelation,
-        AffineTwoEquationProblem::ContextT>);
+        AffineTwoEquationProblem::context_type>);
 
-    using J2_1D = fall_n::mat::PlasticityRelation<
-        fall_n::mat::UniaxialMaterial, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening, fall_n::mat::AssociatedFlow>;
-    static_assert(fall_n::mat::ConstitutiveRelation<J2_1D>);
-    static_assert(fall_n::mat::InelasticConstitutiveRelation<J2_1D>);
+    using J2_1D = fall_n::mat::Plasticity<
+        fall_n::mat::Uniaxial, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening, fall_n::mat::AssociatedFlow>;
+    static_assert(fall_n::mat::Law<J2_1D>);
+    static_assert(fall_n::mat::InelasticLaw<J2_1D>);
 }
 
 TEST_CASE("Newton consistency algorithms match the standard radial return") {
-    using StandardRel = fall_n::mat::PlasticityRelation<
-        fall_n::mat::ThreeDimensionalMaterial, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening, fall_n::mat::AssociatedFlow>;
-    using NewtonRel = fall_n::mat::PlasticityRelation<
-        fall_n::mat::ThreeDimensionalMaterial,
+    using StandardRel = fall_n::mat::Plasticity<
+        fall_n::mat::Solid3D, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening, fall_n::mat::AssociatedFlow>;
+    using NewtonRel = fall_n::mat::Plasticity<
+        fall_n::mat::Solid3D,
         fall_n::mat::VonMises,
         fall_n::mat::LinearIsotropicHardening,
         fall_n::mat::AssociatedFlow,
-        fall_n::mat::StandardYieldFunction,
-        fall_n::mat::NewtonConsistencyReturnAlgorithm<>>;
-    using NewtonFDRel = fall_n::mat::PlasticityRelation<
-        fall_n::mat::ThreeDimensionalMaterial,
+        fall_n::mat::EquivalentYield,
+        fall_n::mat::NewtonReturn<>>;
+    using NewtonFDRel = fall_n::mat::Plasticity<
+        fall_n::mat::Solid3D,
         fall_n::mat::VonMises,
         fall_n::mat::LinearIsotropicHardening,
         fall_n::mat::AssociatedFlow,
-        fall_n::mat::StandardYieldFunction,
-        fall_n::mat::NewtonConsistencyReturnAlgorithm<
-            fall_n::mat::StandardConsistencyResidual,
-            fall_n::mat::FiniteDifferenceConsistencyJacobian<>>>;
-    using GenericLocalRel = fall_n::mat::PlasticityRelation<
-        fall_n::mat::ThreeDimensionalMaterial,
+        fall_n::mat::EquivalentYield,
+        fall_n::mat::NewtonReturn<
+            fall_n::mat::YieldResidual,
+            fall_n::mat::FdJacobian<>>>;
+    using GenericLocalRel = fall_n::mat::Plasticity<
+        fall_n::mat::Solid3D,
         fall_n::mat::VonMises,
         fall_n::mat::LinearIsotropicHardening,
         fall_n::mat::AssociatedFlow,
-        fall_n::mat::StandardYieldFunction,
-        fall_n::mat::LocalNonlinearReturnAlgorithm<>>;
+        fall_n::mat::EquivalentYield,
+        fall_n::mat::ProblemReturn<>>;
 
-    static_assert(fall_n::mat::ReturnAlgorithmPolicy<fall_n::mat::NewtonConsistencyReturnAlgorithm<>, NewtonRel>);
-    static_assert(fall_n::mat::ReturnAlgorithmPolicy<
-        fall_n::mat::NewtonConsistencyReturnAlgorithm<
-            fall_n::mat::StandardConsistencyResidual,
-            fall_n::mat::FiniteDifferenceConsistencyJacobian<>>,
+    static_assert(fall_n::mat::ReturnMapping<fall_n::mat::NewtonReturn<>, NewtonRel>);
+    static_assert(fall_n::mat::ReturnMapping<
+        fall_n::mat::NewtonReturn<
+            fall_n::mat::YieldResidual,
+            fall_n::mat::FdJacobian<>>,
         NewtonFDRel>);
-    static_assert(fall_n::mat::ReturnAlgorithmPolicy<fall_n::mat::LocalNonlinearReturnAlgorithm<>, GenericLocalRel>);
+    static_assert(fall_n::mat::ReturnMapping<fall_n::mat::ProblemReturn<>, GenericLocalRel>);
 
     StandardRel standard{200.0, 0.3, 0.250, 10.0};
     NewtonRel newton{200.0, 0.3, 0.250, 10.0};
@@ -693,10 +693,10 @@ TEST_CASE("Newton consistency algorithms match the standard radial return") {
     eps.set_strain(
         (Eigen::Vector<double, 6>() << 0.01, -0.003, -0.003, 0, 0, 0).finished());
 
-    auto sigma_standard = standard.compute_response(eps);
-    auto sigma_newton = newton.compute_response(eps);
-    auto sigma_newton_fd = newton_fd.compute_response(eps);
-    auto sigma_generic_local = generic_local.compute_response(eps);
+    auto sigma_standard = standard.stress(eps);
+    auto sigma_newton = newton.stress(eps);
+    auto sigma_newton_fd = newton_fd.stress(eps);
+    auto sigma_generic_local = generic_local.stress(eps);
 
     auto C_standard = standard.tangent(eps);
     auto C_newton = newton.tangent(eps);
@@ -724,14 +724,14 @@ TEST_CASE("Newton consistency algorithms match the standard radial return") {
 }
 
 TEST_CASE("uniaxial J2 is a uniaxial-stress law") {
-    using RadialRel = J2PlasticityRelation<fall_n::mat::UniaxialMaterial>;
-    using NewtonRel = fall_n::mat::PlasticityRelation<
-        fall_n::mat::UniaxialMaterial,
+    using RadialRel = J2PlasticityRelation<fall_n::mat::Uniaxial>;
+    using NewtonRel = fall_n::mat::Plasticity<
+        fall_n::mat::Uniaxial,
         fall_n::mat::VonMises,
         fall_n::mat::LinearIsotropicHardening,
         fall_n::mat::AssociatedFlow,
-        fall_n::mat::StandardYieldFunction,
-        fall_n::mat::NewtonConsistencyReturnAlgorithm<>>;
+        fall_n::mat::EquivalentYield,
+        fall_n::mat::NewtonReturn<>>;
 
     constexpr double E = 200000.0;
     constexpr double sigma_y = 250.0;
@@ -748,11 +748,11 @@ TEST_CASE("uniaxial J2 is a uniaxial-stress law") {
         fall_n::mat::Strain<1> eps;
         eps.set_components(sign * 3.0 * eps_y);
 
-        RadialRel::InternalVariablesT alpha{};
-        const NewtonRel::InternalVariablesT virgin{};
-        const double sigma = radial.compute_response(eps, alpha).components();
+        RadialRel::state_type alpha{};
+        const NewtonRel::state_type virgin{};
+        const double sigma = radial.stress(eps, alpha).components();
         const double sigma_newton =
-            newton.compute_response(eps, virgin).components();
+            newton.stress(eps, virgin).components();
 
         // Bilinear response from the virgin state, the same for both returns.
         const double expected = sign * (sigma_y + E_t * 2.0 * eps_y);
@@ -763,29 +763,29 @@ TEST_CASE("uniaxial J2 is a uniaxial-stress law") {
         // axial plastic strain equals the equivalent plastic strain.
         radial.commit(alpha, eps);
         CHECK(std::abs(sigma) ==
-              doctest::Approx(radial.current_yield_stress(alpha)).epsilon(1e-12));
+              doctest::Approx(radial.yield_stress(alpha)).epsilon(1e-12));
         CHECK(sign * alpha.plastic_strain[0] ==
               doctest::Approx(alpha.eps_bar_p()).epsilon(1e-12));
 
         // The committed strain is reproduced elastically.
-        CHECK(radial.compute_response(eps, alpha).components() ==
+        CHECK(radial.stress(eps, alpha).components() ==
               doctest::Approx(sigma).epsilon(1e-12));
     }
 }
 
 TEST_CASE("a committed plastic step with shear is reproduced at its strain") {
-    using PlRel = J2PlasticityRelation<fall_n::mat::ThreeDimensionalMaterial>;
+    using PlRel = J2PlasticityRelation<fall_n::mat::Solid3D>;
     const PlRel rel{200000.0, 0.3, 250.0, 1000.0};
 
     fall_n::mat::Strain<6> eps;
     eps.set_strain((Eigen::Vector<double, 6>()
                     << 4.0e-3, -1.5e-3, -1.0e-3, 1.0e-3, 0.0, 5.0e-4).finished());
 
-    PlRel::InternalVariablesT alpha{};
-    const auto trial = rel.compute_response(eps, alpha);
+    PlRel::state_type alpha{};
+    const auto trial = rel.stress(eps, alpha);
     const Eigen::Vector<double, 6> sigma = trial.components();
     rel.commit(alpha, eps);
-    const auto committed = rel.compute_response(eps, alpha);
+    const auto committed = rel.stress(eps, alpha);
     const Eigen::Vector<double, 6> sigma_committed = committed.components();
 
     // The total strain carries engineering shear, so the stored plastic
@@ -794,25 +794,25 @@ TEST_CASE("a committed plastic step with shear is reproduced at its strain") {
 }
 
 TEST_CASE("a custom consistency residual changes the response") {
-    using NewtonRel = fall_n::mat::PlasticityRelation<
-        fall_n::mat::ThreeDimensionalMaterial,
+    using NewtonRel = fall_n::mat::Plasticity<
+        fall_n::mat::Solid3D,
         fall_n::mat::VonMises,
         fall_n::mat::LinearIsotropicHardening,
         fall_n::mat::AssociatedFlow,
-        fall_n::mat::StandardYieldFunction,
-        fall_n::mat::NewtonConsistencyReturnAlgorithm<>>;
+        fall_n::mat::EquivalentYield,
+        fall_n::mat::NewtonReturn<>>;
 
-    using ShiftedResidualRel = fall_n::mat::PlasticityRelation<
-        fall_n::mat::ThreeDimensionalMaterial,
+    using ShiftedResidualRel = fall_n::mat::Plasticity<
+        fall_n::mat::Solid3D,
         fall_n::mat::VonMises,
         fall_n::mat::LinearIsotropicHardening,
         fall_n::mat::AssociatedFlow,
-        fall_n::mat::StandardYieldFunction,
-        fall_n::mat::NewtonConsistencyReturnAlgorithm<
+        fall_n::mat::EquivalentYield,
+        fall_n::mat::NewtonReturn<
             OffsetConsistencyResidual<5>,
-            fall_n::mat::FiniteDifferenceConsistencyJacobian<>>>;
+            fall_n::mat::FdJacobian<>>>;
 
-    static_assert(fall_n::mat::ConsistencyResidualPolicy<OffsetConsistencyResidual<5>, ShiftedResidualRel>);
+    static_assert(fall_n::mat::ConsistencyResidual<OffsetConsistencyResidual<5>, ShiftedResidualRel>);
 
     NewtonRel standard{200.0, 0.3, 0.250, 10.0};
     ShiftedResidualRel shifted{200.0, 0.3, 0.250, 10.0};
@@ -821,8 +821,8 @@ TEST_CASE("a custom consistency residual changes the response") {
     eps.set_strain(
         (Eigen::Vector<double, 6>() << 0.01, -0.003, -0.003, 0, 0, 0).finished());
 
-    auto sigma_standard = standard.compute_response(eps);
-    auto sigma_shifted = shifted.compute_response(eps);
+    auto sigma_standard = standard.stress(eps);
+    auto sigma_shifted = shifted.stress(eps);
     auto C_standard = standard.tangent(eps);
     auto C_shifted = shifted.tangent(eps);
 
@@ -835,15 +835,15 @@ TEST_CASE("a custom consistency residual changes the response") {
 }
 
 TEST_CASE("generic local Newton solver solves a fixed-size vector problem") {
-    static_assert(fall_n::mat::LocalNonlinearProblem<
+    static_assert(fall_n::mat::PointProblem<
         AffineTwoEquationProblem,
         DummyLocalRelation,
-        AffineTwoEquationProblem::ContextT>);
+        AffineTwoEquationProblem::context_type>);
 
     DummyLocalRelation relation{};
     AffineTwoEquationProblem problem{};
-    fall_n::mat::NewtonLocalSolver<4> solver{};
-    AffineTwoEquationProblem::ContextT context;
+    fall_n::mat::Newton<4> solver{};
+    AffineTwoEquationProblem::context_type context;
     context.rhs << 3.0, 1.0;
 
     const auto result = solver.solve(problem, relation, context);
@@ -857,11 +857,11 @@ TEST_CASE("generic local Newton solver solves a fixed-size vector problem") {
 TEST_CASE("Newton sub-policies are injectable") {
     DummyLocalRelation relation{};
     AffineTwoEquationProblem problem{};
-    AffineTwoEquationProblem::ContextT context;
+    AffineTwoEquationProblem::context_type context;
     context.rhs << 3.0, 1.0;
 
-    fall_n::mat::NewtonLocalSolver<32, fall_n::mat::DefaultLocalLinearSolver, HalfStepControl> half_step_solver{};
-    half_step_solver.tolerance_ = 1e-8;
+    fall_n::mat::Newton<32, fall_n::mat::DirectSolver, HalfStepControl> half_step_solver{};
+    half_step_solver.atol = 1e-8;
     const auto half_step_result = half_step_solver.solve(problem, relation, context);
 
     // A custom step-control policy still converges.
@@ -869,7 +869,7 @@ TEST_CASE("Newton sub-policies are injectable") {
     CHECK(std::abs(half_step_result.solution[0] - 2.0) < 1e-6);
     CHECK(std::abs(half_step_result.solution[1] - 1.0) < 1e-6);
     // The damped path needs iterations instead of one exact update.
-    CHECK(half_step_result.iterations > 0);
+    CHECK(half_step_result.num_iter > 0);
 }
 
 
@@ -880,27 +880,27 @@ namespace {
 // Scalar return map: stress = trial − Δγ, internal variable α + Δγ, yield
 // at 1. The consistency equation is the local problem's own residual.
 struct ScalarReturnRelation {
-    using StrainVectorT = double;
-    using TrialStateT = double;
-    using InternalVariablesT = double;
+    using vector_type = double;
+    using trial_type = double;
+    using state_type = double;
 
-    struct ReturnMapResultT {
+    struct response_type {
         double stress{0.0};
         double tangent{0.0};
-        double alpha_new{0.0};
+        double state{0.0};
         bool plastic{false};
     };
 
     [[nodiscard]] double elastic_predictor(double strain, double) const { return strain; }
     [[nodiscard]] double effective_trial(double trial, double) const { return trial; }
-    [[nodiscard]] double evaluate_yield_function(double trial, double) const {
+    [[nodiscard]] double yield_value(double trial, double) const {
         return trial - 1.0;
     }
-    [[nodiscard]] ReturnMapResultT make_elastic_result(double trial, double alpha) const {
+    [[nodiscard]] response_type elastic_response(double trial, double alpha) const {
         return {trial, 1.0, alpha, false};
     }
     [[nodiscard]] double flow_direction(double) const { return 1.0; }
-    [[nodiscard]] double evolve_internal_variables(double alpha, double dg, double) const {
+    [[nodiscard]] double evolve_state(double alpha, double dg, double) const {
         return alpha + dg;
     }
     [[nodiscard]] double hardening_modulus(double) const { return 0.0; }
@@ -923,23 +923,23 @@ struct ScalarReturnContext {
 
 // r(x) = x³ − 8, root 2, Newton from x = 10.
 struct CubicLocalProblem {
-    using UnknownT = double;
-    using ResidualT = double;
-    using JacobianT = double;
+    using unknown_type = double;
+    using residual_type = double;
+    using jacobian_type = double;
 
     template <typename Relation>
-    using ContextT = ScalarReturnContext<Relation>;
+    using context_type = ScalarReturnContext<Relation>;
 
     template <typename Relation>
-    [[nodiscard]] double initial_guess(const Relation&, const ContextT<Relation>&) const {
+    [[nodiscard]] double initial_guess(const Relation&, const context_type<Relation>&) const {
         return 10.0;
     }
     template <typename Relation>
-    [[nodiscard]] double residual(const Relation&, const ContextT<Relation>&, double x) const {
+    [[nodiscard]] double residual(const Relation&, const context_type<Relation>&, double x) const {
         return x * x * x - 8.0;
     }
     template <typename Relation>
-    [[nodiscard]] double jacobian(const Relation&, const ContextT<Relation>&, double x) const {
+    [[nodiscard]] double jacobian(const Relation&, const context_type<Relation>&, double x) const {
         return 3.0 * x * x;
     }
     [[nodiscard]] double residual_norm(double r) const noexcept { return std::abs(r); }
@@ -949,23 +949,23 @@ struct CubicLocalProblem {
 // apart, so |r| cannot drop below about 9e-11: Newton stalls on round-off
 // above the 1e-12 tolerance, with corrections of about 1e-16.
 struct RoundOffFloorProblem {
-    using UnknownT = double;
-    using ResidualT = double;
-    using JacobianT = double;
+    using unknown_type = double;
+    using residual_type = double;
+    using jacobian_type = double;
 
     template <typename Relation>
-    using ContextT = ScalarReturnContext<Relation>;
+    using context_type = ScalarReturnContext<Relation>;
 
     template <typename Relation>
-    [[nodiscard]] double initial_guess(const Relation&, const ContextT<Relation>&) const {
+    [[nodiscard]] double initial_guess(const Relation&, const context_type<Relation>&) const {
         return 10.0;
     }
     template <typename Relation>
-    [[nodiscard]] double residual(const Relation&, const ContextT<Relation>&, double x) const {
+    [[nodiscard]] double residual(const Relation&, const context_type<Relation>&, double x) const {
         return 1.0e6 * (x - 2.0) + 1.0e-6;
     }
     template <typename Relation>
-    [[nodiscard]] double jacobian(const Relation&, const ContextT<Relation>&, double) const {
+    [[nodiscard]] double jacobian(const Relation&, const context_type<Relation>&, double) const {
         return 1.0e6;
     }
     [[nodiscard]] double residual_norm(double r) const noexcept { return std::abs(r); }
@@ -976,29 +976,29 @@ struct RoundOffFloorProblem {
 TEST_CASE("a local Newton stopped at its cap is reported instead of accepted") {
     const ScalarReturnRelation relation{};
     const CubicLocalProblem problem{};
-    const CubicLocalProblem::ContextT<ScalarReturnRelation> context{};
+    const CubicLocalProblem::context_type<ScalarReturnRelation> context{};
 
     // Two Newton steps from 10 leave x = 4.5 with a correction of 1.4.
-    const auto stopped = fall_n::mat::NewtonLocalSolver<2>{}.solve(problem, relation, context);
+    const auto stopped = fall_n::mat::Newton<2>{}.solve(problem, relation, context);
     CHECK_FALSE(stopped.converged);
     CHECK_FALSE(fall_n::mat::local_solve_acceptable(stopped));
 
-    const auto solved = fall_n::mat::NewtonLocalSolver<40>{}.solve(problem, relation, context);
+    const auto solved = fall_n::mat::Newton<40>{}.solve(problem, relation, context);
     REQUIRE(solved.converged);
     CHECK(fall_n::mat::local_solve_acceptable(solved));
     CHECK(std::abs(solved.solution - 2.0) < 1e-12);
 
     // The return map of a trial state reports the capped solve...
-    using CappedReturn = fall_n::mat::LocalNonlinearReturnAlgorithm<CubicLocalProblem, fall_n::mat::NewtonLocalSolver<2>>;
+    using CappedReturn = fall_n::mat::ProblemReturn<CubicLocalProblem, fall_n::mat::Newton<2>>;
     CHECK_THROWS_AS((void)CappedReturn{}.integrate(relation, 3.0, 0.0), fall_n::util::DomainError);
 
     // ...and the return map of an accepted state (commit) keeps the iterate.
-    ScalarReturnRelation::ReturnMapResultT committed{};
+    ScalarReturnRelation::response_type committed{};
     CHECK_NOTHROW(committed = CappedReturn{}.integrate_committed(relation, 3.0, 0.0));
-    CHECK(committed.alpha_new == doctest::Approx(stopped.solution));
+    CHECK(committed.state == doctest::Approx(stopped.solution));
 
     // With enough iterations the trial return goes through: Δγ = 2.
-    using FullReturn = fall_n::mat::LocalNonlinearReturnAlgorithm<CubicLocalProblem, fall_n::mat::NewtonLocalSolver<40>>;
+    using FullReturn = fall_n::mat::ProblemReturn<CubicLocalProblem, fall_n::mat::Newton<40>>;
     const auto returned = FullReturn{}.integrate(relation, 3.0, 0.0);
     CHECK(returned.plastic);
     CHECK(returned.stress == doctest::Approx(1.0));
@@ -1007,18 +1007,18 @@ TEST_CASE("a local Newton stopped at its cap is reported instead of accepted") {
 TEST_CASE("a local Newton that stalls on round-off is accepted") {
     const ScalarReturnRelation relation{};
     const RoundOffFloorProblem problem{};
-    const RoundOffFloorProblem::ContextT<ScalarReturnRelation> context{};
+    const RoundOffFloorProblem::context_type<ScalarReturnRelation> context{};
 
-    const auto result = fall_n::mat::NewtonLocalSolver<20>{}.solve(problem, relation, context);
+    const auto result = fall_n::mat::Newton<20>{}.solve(problem, relation, context);
 
     // The residual never reaches 1e-12, but the iterate is at the precision
     // of doubles: the iteration is not reported.
     CHECK_FALSE(result.converged);
     CHECK(result.residual_norm < 1.0e-9);
     CHECK(result.newton_correction_norm
-          <= fall_n::mat::local_newton_step_tolerance * result.solution_norm);
+          <= fall_n::mat::step_rtol * result.solution_norm);
     CHECK(fall_n::mat::local_solve_acceptable(result));
 
-    using Return = fall_n::mat::LocalNonlinearReturnAlgorithm<RoundOffFloorProblem, fall_n::mat::NewtonLocalSolver<20>>;
+    using Return = fall_n::mat::ProblemReturn<RoundOffFloorProblem, fall_n::mat::Newton<20>>;
     CHECK_NOTHROW((void)Return{}.integrate(relation, 3.0, 0.0));
 }

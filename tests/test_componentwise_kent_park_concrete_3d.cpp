@@ -38,37 +38,37 @@ bool close(double lhs, double rhs, double scale = 1.0)
     return std::abs(lhs - rhs) <= 1.0e-10 * std::max(scale, 1.0);
 }
 
-const fall_n::mat::KentParkConcreteTensionConfig tension{
-    .tensile_strength = 0.02 * 30.0,
-    .softening_multiplier = 0.50,
-    .residual_tangent_ratio = 1.0e-6,
-    .crack_transition_multiplier = 0.50,
+const fall_n::mat::KentParkParameters tension{
+    .ft = 0.02 * 30.0,
+    .softening = 0.50,
+    .residual_tangent = 1.0e-6,
+    .transition = 0.50,
 };
 
 } // namespace
 
-static_assert(fall_n::mat::ConstitutiveRelation<ComponentwiseKentParkConcrete3D>);
-static_assert(fall_n::mat::InelasticConstitutiveRelation<ComponentwiseKentParkConcrete3D>);
+static_assert(fall_n::mat::Law<ComponentwiseKentParkConcrete3D>);
+static_assert(fall_n::mat::InelasticLaw<ComponentwiseKentParkConcrete3D>);
 static_assert(
-    fall_n::mat::ExternallyStateDrivenConstitutiveRelation<
+    fall_n::mat::DrivenLaw<
         ComponentwiseKentParkConcrete3D>);
 
 TEST_CASE("loaded axis follows the uniaxial Kent-Park law over a cyclic history")
 {
-    fall_n::mat::KentParkConcrete uniaxial{30.0, tension};
+    fall_n::mat::KentPark uniaxial{30.0, tension};
     ComponentwiseKentParkConcrete3D concrete{30.0, tension, 0.20};
 
     auto one_d_state = KentParkState{};
     auto three_d_state = ComponentwiseKentParkConcrete3DState{};
     const std::vector<double> history{
         0.0,
-        0.5 * uniaxial.tensile_cracking_strain(),
-        1.25 * uniaxial.tensile_cracking_strain(),
+        0.5 * uniaxial.cracking_strain(),
+        1.25 * uniaxial.cracking_strain(),
         0.0,
         -5.0e-4,
         -2.0e-3,
         -5.0e-4,
-        2.0 * uniaxial.tensile_cracking_strain()};
+        2.0 * uniaxial.cracking_strain()};
 
     bool stress_matches = true;
     bool positive_tangent_policy_holds = true;
@@ -78,9 +78,9 @@ TEST_CASE("loaded axis follows the uniaxial Kent-Park law over a cyclic history"
         const auto eps3 = make_strain(eps, 0.0, 0.0);
 
         const double sig1 =
-            uniaxial.compute_response(eps1, one_d_state).components();
+            uniaxial.stress(eps1, one_d_state).components();
         const double sig3 =
-            concrete.compute_response(eps3, three_d_state)[0];
+            concrete.stress(eps3, three_d_state)[0];
         const double et1 = uniaxial.tangent(eps1, one_d_state)(0, 0);
         const double et3 = concrete.tangent(eps3, three_d_state)(0, 0);
 
@@ -117,7 +117,7 @@ TEST_CASE("pure shear gives an elastic shear response and no normal stress")
     ComponentwiseKentParkConcrete3D concrete{30.0, tension, 0.20};
 
     const auto shear = make_strain(0.0, 0.0, 0.0, 1.0e-3);
-    const auto stress = concrete.compute_response(shear, {});
+    const auto stress = concrete.stress(shear, {});
     CHECK(stress[3] > 0.0);
     CHECK((std::abs(stress[0]) < 1.0e-12 &&
            std::abs(stress[1]) < 1.0e-12 &&

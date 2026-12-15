@@ -56,94 +56,94 @@ template <
     typename TrialStateT = std::monostate,
     typename AuxiliaryT = std::monostate
 >
-struct Context {
-    static constexpr std::size_t dim = Relation::MaterialPolicyT::dim;
+struct ProblemContext {
+    static constexpr std::size_t dim = Relation::space_type::dim;
 
-    using KinematicsT = fall_n::kin::Measures<dim>;
-    using AlgorithmicStateT = typename Relation::InternalVariablesT;
-    using TrialStateType = TrialStateT;
-    using AuxiliaryType = AuxiliaryT;
+    using measures_type = fall_n::kin::Measures<dim>;
+    using state_type = typename Relation::state_type;
+    using trial_type = TrialStateT;
+    using auxiliary_type = AuxiliaryT;
 
-    KinematicsT kinematics{};
-    AlgorithmicStateT committed_state{};
+    measures_type measures{};
+    state_type committed_state{};
     [[no_unique_address]] TrialStateT trial_state{};
     [[no_unique_address]] AuxiliaryT auxiliary{};
 };
 
 template <typename Relation>
-struct UpdateResult {
-    using ConjugateT = typename Relation::ConjugateT;
-    using TangentT = typename Relation::TangentT;
-    using AlgorithmicStateT = typename Relation::InternalVariablesT;
+struct Response {
+    using stress_type = typename Relation::stress_type;
+    using tangent_type = typename Relation::tangent_type;
+    using state_type = typename Relation::state_type;
 
-    ConjugateT response{};
-    TangentT tangent{};
-    AlgorithmicStateT algorithmic_state{};
+    stress_type stress{};
+    tangent_type tangent{};
+    state_type state{};
     bool inelastic{false};
 };
 
 
 
 template <typename Problem, typename Relation>
-concept ContinuumLocalProblemPolicy =
-    ExternallyStateDrivenContinuumRelation<Relation> &&
+concept ContinuumProblem =
+    DrivenDeformationLaw<Relation> &&
     requires {
-        typename Problem::UnknownT;
-        typename Problem::ResidualT;
-        typename Problem::JacobianT;
-        typename Problem::template ContextT<Relation>;
-        typename Problem::template ResultT<Relation>;
+        typename Problem::unknown_type;
+        typename Problem::residual_type;
+        typename Problem::jacobian_type;
+        typename Problem::template context_type<Relation>;
+        typename Problem::template result_type<Relation>;
     } &&
-    LocalNonlinearProblem<Problem, Relation, typename Problem::template ContextT<Relation>> &&
-    requires(const typename Problem::template ContextT<Relation>& context) {
+    PointProblem<Problem, Relation, typename Problem::template context_type<Relation>> &&
+    requires(const typename Problem::template context_type<Relation>& context) {
         requires std::same_as<
-            std::remove_cvref_t<decltype(context.kinematics)>,
-            fall_n::kin::Measures<Relation::MaterialPolicyT::dim>>;
+            std::remove_cvref_t<decltype(context.measures)>,
+            fall_n::kin::Measures<Relation::space_type::dim>>;
         requires std::same_as<
             std::remove_cvref_t<decltype(context.committed_state)>,
-            typename Relation::InternalVariablesT>;
+            typename Relation::state_type>;
     } &&
     requires(
         const Problem& problem,
         const Relation& relation,
-        const typename Problem::template ContextT<Relation>& context,
-        const typename Problem::UnknownT& unknown,
-        const fall_n::kin::Measures<Relation::MaterialPolicyT::dim>& kin,
-        const typename Relation::InternalVariablesT& alpha)
+        const typename Problem::template context_type<Relation>& context,
+        const typename Problem::unknown_type& unknown,
+        const fall_n::kin::Measures<Relation::space_type::dim>& kin,
+        const typename Relation::state_type& alpha)
     {
         { problem.make_context(relation, kin, alpha) }
-            -> std::same_as<typename Problem::template ContextT<Relation>>;
+            -> std::same_as<typename Problem::template context_type<Relation>>;
         { problem.is_inelastic(relation, context) } -> std::convertible_to<bool>;
         { problem.elastic_result(relation, context) }
-            -> std::same_as<typename Problem::template ResultT<Relation>>;
+            -> std::same_as<typename Problem::template result_type<Relation>>;
         { problem.finalize(relation, context, unknown) }
-            -> std::same_as<typename Problem::template ResultT<Relation>>;
+            -> std::same_as<typename Problem::template result_type<Relation>>;
     };
 
 template <
     typename LocalProblemT,
-    typename LocalSolverT = NewtonLocalSolver<>
+    typename LocalSolverT = Newton<>
 >
 struct ContinuumLocalIntegrationAlgorithm {
-    [[no_unique_address]] LocalProblemT local_problem_{};
-    [[no_unique_address]] LocalSolverT local_solver_{};
+    [[no_unique_address]] LocalProblemT problem{};
+    [[no_unique_address]] LocalSolverT solver{};
 
     /// Local update of a trial state. A local solve that ends without an
     /// acceptable solution (see local_solve_acceptable) throws
     /// fall_n::DomainError, so the global solver shortens the step instead of
     /// using the iterate.
     template <typename Relation>
-        requires ContinuumLocalProblemPolicy<LocalProblemT, Relation> &&
-                 LocalNonlinearSolverPolicy<
+        requires ContinuumProblem<LocalProblemT, Relation> &&
+                 ProblemSolver<
                      LocalSolverT,
                      LocalProblemT,
                      Relation,
-                     typename LocalProblemT::template ContextT<Relation>>
+                     typename LocalProblemT::template context_type<Relation>>
     [[nodiscard]] auto integrate(
         const Relation& relation,
-        const fall_n::kin::Measures<Relation::MaterialPolicyT::dim>& kin,
-        const typename Relation::InternalVariablesT& alpha) const
-        -> typename LocalProblemT::template ResultT<Relation>
+        const fall_n::kin::Measures<Relation::space_type::dim>& kin,
+        const typename Relation::state_type& alpha) const
+        -> typename LocalProblemT::template result_type<Relation>
     {
         return integrate_(relation, kin, alpha, /*report_failure=*/true);
     }
@@ -152,17 +152,17 @@ struct ContinuumLocalIntegrationAlgorithm {
     /// throws nothing for a local solve that stops early and keeps the
     /// iterate: the commit of a converged step cannot fail.
     template <typename Relation>
-        requires ContinuumLocalProblemPolicy<LocalProblemT, Relation> &&
-                 LocalNonlinearSolverPolicy<
+        requires ContinuumProblem<LocalProblemT, Relation> &&
+                 ProblemSolver<
                      LocalSolverT,
                      LocalProblemT,
                      Relation,
-                     typename LocalProblemT::template ContextT<Relation>>
+                     typename LocalProblemT::template context_type<Relation>>
     [[nodiscard]] auto integrate_committed(
         const Relation& relation,
-        const fall_n::kin::Measures<Relation::MaterialPolicyT::dim>& kin,
-        const typename Relation::InternalVariablesT& alpha) const
-        -> typename LocalProblemT::template ResultT<Relation>
+        const fall_n::kin::Measures<Relation::space_type::dim>& kin,
+        const typename Relation::state_type& alpha) const
+        -> typename LocalProblemT::template result_type<Relation>
     {
         return integrate_(relation, kin, alpha, /*report_failure=*/false);
     }
@@ -171,22 +171,22 @@ private:
     template <typename Relation>
     [[nodiscard]] auto integrate_(
         const Relation& relation,
-        const fall_n::kin::Measures<Relation::MaterialPolicyT::dim>& kin,
-        const typename Relation::InternalVariablesT& alpha,
+        const fall_n::kin::Measures<Relation::space_type::dim>& kin,
+        const typename Relation::state_type& alpha,
         bool report_failure) const
-        -> typename LocalProblemT::template ResultT<Relation>
+        -> typename LocalProblemT::template result_type<Relation>
     {
-        const auto context = local_problem_.make_context(relation, kin, alpha);
-        if (!local_problem_.is_inelastic(relation, context)) {
-            return local_problem_.elastic_result(relation, context);
+        const auto context = problem.make_context(relation, kin, alpha);
+        if (!problem.is_inelastic(relation, context)) {
+            return problem.elastic_result(relation, context);
         }
 
         const auto solve_result =
-            local_solver_.solve(local_problem_, relation, context);
+            solver.solve(problem, relation, context);
         if (report_failure && !local_solve_acceptable(solve_result)) {
-            throw_local_solve_failure("continuum local problem", solve_result);
+            throw_failure("continuum local problem", solve_result);
         }
-        return local_problem_.finalize(relation, context, solve_result.solution);
+        return problem.finalize(relation, context, solve_result.solution);
     }
 };
 

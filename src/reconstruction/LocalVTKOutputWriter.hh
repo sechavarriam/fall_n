@@ -216,11 +216,11 @@ class LocalVTKOutputWriter {
                          cr.opening_1,
                          cr.opening_max_1,
                          cr.closed_1,
-                         cr.plane_id > 0 ? cr.plane_id : 1,
-                         cr.sequence_id > 0 ? cr.sequence_id : 1,
+                         cr.plane > 0 ? cr.plane : 1,
+                         cr.sequence > 0 ? cr.sequence : 1,
                          cr.activation_step,
                          cr.activation_time,
-                         cr.source_id);
+                         cr.source);
             }
             if (cr.num_cracks >= 2) {
                 add_quad(cr.normal_2,
@@ -228,10 +228,10 @@ class LocalVTKOutputWriter {
                          cr.opening_max_2,
                          cr.closed_2,
                          2,
-                         cr.sequence_id > 0 ? cr.sequence_id : 2,
+                         cr.sequence > 0 ? cr.sequence : 2,
                          cr.activation_step,
                          cr.activation_time,
-                         cr.source_id);
+                         cr.source);
             }
             if (cr.num_cracks >= 3) {
                 add_quad(cr.normal_3,
@@ -239,10 +239,10 @@ class LocalVTKOutputWriter {
                          cr.opening_max_3,
                          cr.closed_3,
                          3,
-                         cr.sequence_id > 0 ? cr.sequence_id : 3,
+                         cr.sequence > 0 ? cr.sequence : 3,
                          cr.activation_step,
                          cr.activation_time,
-                         cr.source_id);
+                         cr.source);
             }
         }
 

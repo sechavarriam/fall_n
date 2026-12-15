@@ -41,16 +41,16 @@
 namespace fall_n::mat {
 
 template <std::size_t N, std::size_t Dim> requires (N > 0 && Dim > 0 && Dim <= 3)
-class BeamGeneralizedStrain {
+class BeamStrain {
 
 public:
     static constexpr std::size_t num_components{N};
     static constexpr std::size_t dim{Dim};
 
-    using VectorT = Eigen::Vector<double, N>;
+    using vector_type = Eigen::Vector<double, N>;
 
 private:
-    VectorT components_ = VectorT::Zero();
+    vector_type components_ = vector_type::Zero();
 
 public:
     // --- Component access (const) --------------------------------------------
@@ -58,8 +58,8 @@ public:
     constexpr double  operator[](std::size_t i) const { return components_[i]; }
     constexpr double& operator[](std::size_t i)       { return components_[i]; }
 
-    Eigen::Ref<const VectorT> components() const &  { return components_; }
-    Eigen::Ref<const VectorT> components() const && = delete;
+    Eigen::Ref<const vector_type> components() const &  { return components_; }
+    Eigen::Ref<const vector_type> components() const && = delete;
 
     const double* data() const &  { return components_.data(); }
     const double* data() const && = delete;
@@ -99,19 +99,19 @@ public:
 
     // --- Constructors --------------------------------------------------------
 
-    constexpr BeamGeneralizedStrain() = default;
-    constexpr ~BeamGeneralizedStrain() = default;
+    constexpr BeamStrain() = default;
+    constexpr ~BeamStrain() = default;
 
-    constexpr BeamGeneralizedStrain(const BeamGeneralizedStrain&) = default;
-    constexpr BeamGeneralizedStrain(BeamGeneralizedStrain&&) noexcept = default;
-    constexpr BeamGeneralizedStrain& operator=(const BeamGeneralizedStrain&) = default;
-    constexpr BeamGeneralizedStrain& operator=(BeamGeneralizedStrain&&) noexcept = default;
+    constexpr BeamStrain(const BeamStrain&) = default;
+    constexpr BeamStrain(BeamStrain&&) noexcept = default;
+    constexpr BeamStrain& operator=(const BeamStrain&) = default;
+    constexpr BeamStrain& operator=(BeamStrain&&) noexcept = default;
 
     // Variadic constructor for direct initialization
     //   e.g. BeamGeneralizedStrain<6,3> e{eps, ky, kz, gy, gz, tw};
     template <typename... S>
         requires (sizeof...(S) == N && (std::convertible_to<S, double> && ...))
-    constexpr BeamGeneralizedStrain(S... s) : components_{ static_cast<double>(s)... } {}
+    constexpr BeamStrain(S... s) : components_{ static_cast<double>(s)... } {}
 };
 
 
@@ -121,15 +121,15 @@ public:
 
 // 3D Timoshenko beam: 6 generalized strains in 3D space
 //   { ε, κ_y, κ_z, γ_y, γ_z, θ' }
-using TimoshenkoBeamStrain3D = BeamGeneralizedStrain<6, 3>;
+using TimoshenkoBeamStrain3D = BeamStrain<6, 3>;
 
 // 2D Timoshenko beam: 3 generalized strains in 2D space
 //   { ε, κ, γ }
-using TimoshenkoBeamStrain2D = BeamGeneralizedStrain<3, 2>;
+using TimoshenkoBeamStrain2D = BeamStrain<3, 2>;
 
 // 2D Euler-Bernoulli beam: 2 generalized strains in 2D space (no shear)
 //   { ε, κ }
-using EulerBernoulliBeamStrain2D = BeamGeneralizedStrain<2, 2>;
+using EulerBernoulliBeamStrain2D = BeamStrain<2, 2>;
 
 }  // namespace fall_n::mat
 

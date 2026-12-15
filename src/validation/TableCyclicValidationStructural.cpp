@@ -16,7 +16,7 @@ std::vector<StepRecord> run_case0(const std::string& out_dir,
     constexpr std::size_t N = 3;
     using BeamPolicy = SingleElementPolicy<TimoshenkoBeamN<N>>;
     using BeamModel  =
-        Model<mat::TimoshenkoBeam3D, kin::SmallStrain, NDOF, BeamPolicy>;
+        Model<mat::Timoshenko3D, kin::SmallStrain, NDOF, BeamPolicy>;
 
     Domain<3> domain;
     PetscInt tag = 0;
@@ -47,7 +47,7 @@ std::vector<StepRecord> run_case0(const std::string& out_dir,
     const double k  = 5.0 / 6.0;
 
     mat::TimoshenkoBeamMaterial3D rel{Ec, Gc, A, Iy, Iz, J, k, k};
-    auto col_mat = Material<mat::TimoshenkoBeam3D>{rel, mat::ElasticUpdate{}};
+    auto col_mat = Material<mat::Timoshenko3D>{rel, mat::ElasticUpdate{}};
 
     TimoshenkoBeamN<N> beam_elem{&geom, col_mat};
     std::vector<TimoshenkoBeamN<N>> elems;
@@ -65,7 +65,7 @@ std::vector<StepRecord> run_case0(const std::string& out_dir,
     PetscOptionsSetValue(nullptr, "-ksp_type", "preonly");
     PetscOptionsSetValue(nullptr, "-pc_type", "lu");
 
-    fall_n::NonlinearAnalysis<mat::TimoshenkoBeam3D, kin::SmallStrain, NDOF,
+    fall_n::NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF,
                       BeamPolicy>
         nl{&model};
 
@@ -116,7 +116,7 @@ static std::vector<StepRecord> run_case1_impl(
 
     using BeamPolicy = SingleElementPolicy<TimoshenkoBeamN<N>>;
     using BeamModel  =
-        Model<mat::TimoshenkoBeam3D, kin::SmallStrain, NDOF, BeamPolicy>;
+        Model<mat::Timoshenko3D, kin::SmallStrain, NDOF, BeamPolicy>;
 
     Domain<3> domain;
     PetscInt tag = 0;
@@ -168,7 +168,7 @@ static std::vector<StepRecord> run_case1_impl(
     PetscOptionsSetValue(nullptr, "-ksp_type", "preonly");
     PetscOptionsSetValue(nullptr, "-pc_type", "lu");
 
-    fall_n::NonlinearAnalysis<mat::TimoshenkoBeam3D, kin::SmallStrain, NDOF,
+    fall_n::NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF,
                       BeamPolicy>
         nl{&model};
 
@@ -268,24 +268,24 @@ static std::vector<StepRecord> run_case2_impl(
     auto& domain = result.domain;
     auto& grid = result.grid;
 
-    mat::KoBatheConcrete3D concrete_impl{
+    mat::KoBathe3D concrete_impl{
         COL_FPC,
         mat::KoBathe3DCrackStabilization::stabilized_default(),
         kobathe3d_options_from_environment()};
     concrete_impl.set_consistent_tangent(true);
-    mat::InelasticMaterial<mat::KoBatheConcrete3D> concrete_inst{std::move(concrete_impl)};
-    Material<mat::ThreeDimensionalMaterial> concrete_mat{concrete_inst,
+    mat::InelasticMaterial<mat::KoBathe3D> concrete_inst{std::move(concrete_impl)};
+    Material<mat::Solid3D> concrete_mat{concrete_inst,
                                                     mat::InelasticUpdate{}};
 
-    mat::MenegottoPintoSteel steel_impl{STEEL_E, STEEL_FY, STEEL_B};
-    mat::InelasticMaterial<mat::MenegottoPintoSteel> steel_inst{std::move(steel_impl)};
-    Material<mat::UniaxialMaterial> steel_mat{std::move(steel_inst),
+    mat::MenegottoPinto steel_impl{STEEL_E, STEEL_FY, STEEL_B};
+    mat::InelasticMaterial<mat::MenegottoPinto> steel_inst{std::move(steel_impl)};
+    Material<mat::Uniaxial> steel_mat{std::move(steel_inst),
                                          mat::InelasticUpdate{}};
 
     using HexElem =
-        ContinuumElement<mat::ThreeDimensionalMaterial, 3, kin::SmallStrain>;
+        ContinuumElement<mat::Solid3D, 3, kin::SmallStrain>;
     using MixedModel =
-        Model<mat::ThreeDimensionalMaterial, kin::SmallStrain, 3,
+        Model<mat::Solid3D, kin::SmallStrain, 3,
               MultiElementPolicy>;
 
     std::vector<FEM_Element> elements;
@@ -353,7 +353,7 @@ static std::vector<StepRecord> run_case2_impl(
     PetscOptionsSetValue(nullptr, "-ksp_type", "preonly");
     PetscOptionsSetValue(nullptr, "-pc_type", "lu");
 
-    fall_n::NonlinearAnalysis<mat::ThreeDimensionalMaterial, kin::SmallStrain, 3,
+    fall_n::NonlinearAnalysis<mat::Solid3D, kin::SmallStrain, 3,
                       MultiElementPolicy>
         nl{&model};
 
@@ -523,11 +523,11 @@ std::vector<StepRecord> run_case3(const std::string& out_dir,
 
     mat::MindlinShellMaterial slab_relation{SLAB_E, NU_RC, SLAB_T};
     const auto slab_mat =
-        Material<mat::MindlinReissnerShell3D>{slab_relation, mat::ElasticUpdate{}};
+        Material<mat::Shell3D>{slab_relation, mat::ElasticUpdate{}};
 
     auto builder =
-        StructuralModelBuilder<BeamElemT2, ShellElemT, mat::TimoshenkoBeam3D,
-                               mat::MindlinReissnerShell3D>{};
+        StructuralModelBuilder<BeamElemT2, ShellElemT, mat::Timoshenko3D,
+                               mat::Shell3D>{};
     builder.set_frame_material("Columns", col_mat);
     builder.set_shell_material("Slabs", slab_mat);
 
@@ -551,7 +551,7 @@ std::vector<StepRecord> run_case3(const std::string& out_dir,
     PetscOptionsSetValue(nullptr, "-ksp_type", "preonly");
     PetscOptionsSetValue(nullptr, "-pc_type", "lu");
 
-    fall_n::NonlinearAnalysis<mat::TimoshenkoBeam3D, kin::SmallStrain, NDOF,
+    fall_n::NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF,
                       StructPolicy>
         nl{&model};
     std::filesystem::create_directories(out_dir + "/recorders");

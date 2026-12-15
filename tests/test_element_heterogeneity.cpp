@@ -206,7 +206,7 @@ TEST_CASE("MultiElementPolicy holds and iterates heterogeneous elements") {
 // =============================================================================
 
 TEST_CASE("Material revert through type erasure") {
-    using Policy = fall_n::mat::ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::Solid3D;
     using StateT = typename Policy::StateVariableT;
 
     // Elastic material: revert fully restores the state.
@@ -233,7 +233,7 @@ TEST_CASE("Material revert through type erasure") {
     fall_n::mat::J2PlasticMaterial3D plastic_site{E, nu, sigma_y, H};
     fall_n::Material<Policy> mat_p{plastic_site, fall_n::mat::InelasticUpdate{}};
 
-    (void)mat_p.compute_response(strain);
+    (void)mat_p.stress(strain);
     mat_p.commit(strain);
     CHECK_NOTHROW(mat_p.revert());
 }
@@ -243,7 +243,7 @@ TEST_CASE("Material revert through type erasure") {
 // =============================================================================
 
 TEST_CASE("elastic material revert is a no-op") {
-    using Policy = fall_n::mat::ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::Solid3D;
     using StateT = typename Policy::StateVariableT;
 
     fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
@@ -267,7 +267,7 @@ TEST_CASE("elastic material revert is a no-op") {
 // =============================================================================
 
 TEST_CASE("ContinuumElement commit and revert chain") {
-    using Policy = fall_n::mat::ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
@@ -303,7 +303,7 @@ TEST_CASE("ContinuumElement commit and revert chain") {
 // =============================================================================
 
 TEST_CASE("revert after a converged SNES solve") {
-    using Policy = fall_n::mat::ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
@@ -343,7 +343,7 @@ TEST_CASE("revert after a converged SNES solve") {
 
 TEST_CASE("ElementPolicy type traits") {
     using HomoPolicy = SingleElementPolicy<
-        ContinuumElement<fall_n::mat::ThreeDimensionalMaterial, NDOF, fall_n::kin::SmallStrain>>;
+        ContinuumElement<fall_n::mat::Solid3D, NDOF, fall_n::kin::SmallStrain>>;
 
     static_assert(ElementPolicyLike<HomoPolicy>,
         "SingleElementPolicy must satisfy ElementPolicyLike");

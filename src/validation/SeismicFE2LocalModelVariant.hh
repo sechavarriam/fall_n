@@ -401,7 +401,7 @@ public:
         }, model_);
     }
 
-    [[nodiscard]] mat::CrackSummary crack_summary() const noexcept
+    [[nodiscard]] mat::CrackReport crack_summary() const noexcept
     {
         return std::visit([](const auto& model) {
             return model.crack_summary();
@@ -460,7 +460,7 @@ public:
         }, model_);
     }
 
-    [[nodiscard]] mat::CrackSummary last_attempted_crack_summary() const noexcept
+    [[nodiscard]] mat::CrackReport last_attempted_crack_summary() const noexcept
     {
         return std::visit([](const auto& model) {
             if constexpr (requires {

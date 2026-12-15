@@ -84,7 +84,7 @@ concept KinematicMeasure = requires {
 //   BeamInternalForces<N>, ShellResultants<N>, ...
 
 template <typename T>
-concept TensionalConjugate = requires {
+concept ConjugateStress = requires {
     { T::num_components } -> std::convertible_to<std::size_t>;
 } && requires(const T t, std::size_t i) {
     { t[i]           } -> std::convertible_to<double>;
@@ -107,7 +107,7 @@ concept TensionalConjugate = requires {
 template <typename K, typename T>
 concept ConjugatePair =
     KinematicMeasure<K> &&
-    TensionalConjugate<T> &&
+    ConjugateStress<T> &&
     (K::num_components == T::num_components);
 
 
@@ -142,15 +142,15 @@ concept ConjugatePair =
 // -----------------------------------------------------------------------------
 
 template <typename R>
-concept ConstitutiveRelation = requires {
-    typename R::KinematicT;
-    typename R::ConjugateT;
-    typename R::TangentT;
+concept Law = requires {
+    typename R::strain_type;
+    typename R::stress_type;
+    typename R::tangent_type;
 } &&
-    ConjugatePair<typename R::KinematicT, typename R::ConjugateT> &&
-    requires(const R r, const typename R::KinematicT& k) {
-        { r.compute_response(k) } -> std::same_as<typename R::ConjugateT>;
-        { r.tangent(k)          } -> std::same_as<typename R::TangentT>;
+    ConjugatePair<typename R::strain_type, typename R::stress_type> &&
+    requires(const R r, const typename R::strain_type& k) {
+        { r.stress(k) } -> std::same_as<typename R::stress_type>;
+        { r.tangent(k)          } -> std::same_as<typename R::tangent_type>;
     };
 
 
@@ -172,10 +172,10 @@ concept ConstitutiveRelation = requires {
 // -----------------------------------------------------------------------------
 
 template <typename R>
-concept ElasticConstitutiveRelation =
-    ConstitutiveRelation<R> &&
+concept LinearLaw =
+    Law<R> &&
     requires(const R r) {
-        { r.tangent() } -> std::same_as<typename R::TangentT>;
+        { r.tangent() } -> std::same_as<typename R::tangent_type>;
     };
 
 
@@ -201,14 +201,14 @@ concept ElasticConstitutiveRelation =
 // -----------------------------------------------------------------------------
 
 template <typename R>
-concept InelasticConstitutiveRelation =
-    ConstitutiveRelation<R> &&
+concept InelasticLaw =
+    Law<R> &&
     requires {
-        typename R::InternalVariablesT;
+        typename R::state_type;
     } &&
-    requires(R r, const R cr, const typename R::KinematicT& k) {
-        { r.update(k) };
-        { cr.internal_state() } -> std::same_as<const typename R::InternalVariablesT&>;
+    requires(R r, const R cr, const typename R::strain_type& k) {
+        { r.commit(k) };
+        { cr.state() } -> std::same_as<const typename R::state_type&>;
     };
 
 
@@ -235,13 +235,13 @@ concept InelasticConstitutiveRelation =
 // -----------------------------------------------------------------------------
 
 template <typename R>
-concept ExternallyStateDrivenConstitutiveRelation =
-    InelasticConstitutiveRelation<R> &&
-    requires(const R cr, typename R::InternalVariablesT& alpha,
-             const typename R::InternalVariablesT& calpha,
-             const typename R::KinematicT& k) {
-        { cr.compute_response(k, calpha) } -> std::same_as<typename R::ConjugateT>;
-        { cr.tangent(k, calpha) } -> std::same_as<typename R::TangentT>;
+concept DrivenLaw =
+    InelasticLaw<R> &&
+    requires(const R cr, typename R::state_type& alpha,
+             const typename R::state_type& calpha,
+             const typename R::strain_type& k) {
+        { cr.stress(k, calpha) } -> std::same_as<typename R::stress_type>;
+        { cr.tangent(k, calpha) } -> std::same_as<typename R::tangent_type>;
         { cr.commit(alpha, k) };
     };
 
@@ -264,10 +264,10 @@ concept ExternallyStateDrivenConstitutiveRelation =
 // -----------------------------------------------------------------------------
 
 template <typename R>
-concept ExternallyStateInjectable =
-    InelasticConstitutiveRelation<R> &&
-    requires(R r, const typename R::InternalVariablesT& alpha) {
-        { r.set_internal_state(alpha) };
+concept InjectableLaw =
+    InelasticLaw<R> &&
+    requires(R r, const typename R::state_type& alpha) {
+        { r.set_state(alpha) };
     };
 
 
@@ -315,8 +315,8 @@ struct InternalStateOf {
 
 /// Specialization: inelastic relations expose InternalVariablesT.
 template <typename R>
-struct InternalStateOf<R, std::void_t<typename R::InternalVariablesT>> {
-    using type = typename R::InternalVariablesT;
+struct InternalStateOf<R, std::void_t<typename R::state_type>> {
+    using type = typename R::state_type;
 };
 
 /// Convenience alias.

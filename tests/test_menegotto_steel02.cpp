@@ -40,7 +40,7 @@ constexpr int targets[] = {20, -20, 40, 16, 48, -12, 8};
 // Drives the law along the path with a commit at each step and returns σ.
 [[nodiscard]] std::vector<double> stresses(double E, double f_y)
 {
-    const fall_n::mat::MenegottoPintoSteel steel{E, f_y, b};
+    const fall_n::mat::MenegottoPinto steel{E, f_y, b};
     MenegottoPintoState state{};
     const double h = (f_y / E) / 4.0;
 
@@ -48,7 +48,7 @@ constexpr int targets[] = {20, -20, 40, 16, 48, -12, 8};
     for (const int n : strain_steps()) {
         fall_n::mat::Strain<1> eps;
         eps.set_components(n * h);
-        sigma.push_back(steel.compute_response(eps, state).components());
+        sigma.push_back(steel.stress(eps, state).components());
         steel.commit(state, eps);
     }
     return sigma;

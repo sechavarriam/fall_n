@@ -26,7 +26,7 @@
 namespace fall_n::mat {
 
 template <typename Solver, typename UnknownT, typename JacobianT, typename ResidualT>
-concept LocalLinearSolvePolicy = requires(
+concept LinearSolver = requires(
     const Solver& solver,
     const JacobianT& jacobian,
     const ResidualT& residual)
@@ -34,7 +34,7 @@ concept LocalLinearSolvePolicy = requires(
     { solver.solve(jacobian, residual) } -> std::same_as<UnknownT>;
 };
 
-struct DefaultLocalLinearSolver {
+struct DirectSolver {
     template <typename JacobianT, typename ResidualT>
     [[nodiscard]] auto solve(
         const JacobianT& jacobian,

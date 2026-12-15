@@ -164,9 +164,9 @@ static constexpr int    COUPLING_START_STEP = 10;      // begin coupling after 1
 // ── Type aliases (small-strain, NDOF=6) ─────────────────────────────────────
 static constexpr std::size_t NDOF = 6;
 using StructPolicy = SingleElementPolicy<StructuralElement>;
-using StructModel  = Model<mat::TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
-using DynSolver    = fall_n::DynamicAnalysis<mat::TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
-using BeamElemT    = BeamElement<mat::TimoshenkoBeam3D, 3, kin::beam::SmallRotation>;
+using StructModel  = Model<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
+using DynSolver    = fall_n::DynamicAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
+using BeamElemT    = BeamElement<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
 using ShellElemT   = MITC4Shell<>;
 
 } // anonymous namespace
@@ -299,7 +299,7 @@ int main(int argc, char* argv[]) {
     std::vector<StructuralElement> elements =
         StructuralModelBuilder<
             BeamElemT, ShellElemT,
-            mat::TimoshenkoBeam3D, mat::MindlinReissnerShell3D>{}
+            mat::Timoshenko3D, mat::Shell3D>{}
             .set_frame_material("Columns", col_mat)
             .set_frame_material("Beams",   bm_mat)
             .build_elements(domain, &shell_geoms);
@@ -691,12 +691,12 @@ int main(int argc, char* argv[]) {
         double step_max_crack_damage =
             std::numeric_limits<double>::quiet_NaN();
         double step_max_opening      = 0.0;
-        std::vector<mat::CrackSummary> step_summaries;
+        std::vector<mat::CrackReport> step_summaries;
         for (auto& ev : analysis.model().local_models()) {
             auto cs = ev.crack_summary();
             step_summaries.push_back(cs);
-            step_cracked_gps  += cs.num_cracked_gps;
-            step_total_cracks += cs.total_cracks;
+            step_cracked_gps  += cs.num_cracked_points;
+            step_total_cracks += cs.num_cracks;
             if (cs.damage_scalar_available) {
                 if (!step_damage_scalar_available) {
                     step_max_crack_damage = cs.max_damage_scalar;
@@ -721,8 +721,8 @@ int main(int argc, char* argv[]) {
                                  step_max_crack_damage)
                   << "," << step_max_opening;
         for (const auto& cs : step_summaries)
-            crack_csv << "," << cs.num_cracked_gps
-                      << "," << cs.total_cracks
+            crack_csv << "," << cs.num_cracked_points
+                      << "," << cs.num_cracks
                       << "," << (cs.damage_scalar_available ? 1 : 0)
                       << "," << csv_scalar_or_nan(
                                      cs.damage_scalar_available,

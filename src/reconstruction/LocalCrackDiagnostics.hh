@@ -21,14 +21,14 @@ class LocalCrackDiagnostics {
     };
 
 public:
-    [[nodiscard]] static fe2::LocalCrackState collect(
+    [[nodiscard]] static fe2::CrackSnapshot collect(
         ModelT& model,
         const MultiscaleSubModel& sub,
         Vec displacement,
         double min_crack_opening,
         bool retain_detail)
     {
-        fe2::LocalCrackState state;
+        fe2::CrackSnapshot state;
 
         DM dm = model.get_plex();
         Vec u_local;
@@ -100,40 +100,40 @@ public:
                         max_open_history > min_crack_opening;
 
                     if (visible) {
-                        ++state.summary.num_cracked_gps;
-                        state.summary.total_cracks += snap.num_cracks;
-                        state.summary.max_opening =
-                            std::max(state.summary.max_opening, max_open);
-                        state.summary.max_historical_opening =
-                            std::max(state.summary.max_historical_opening,
+                        ++state.report.num_cracked_points;
+                        state.report.num_cracks += snap.num_cracks;
+                        state.report.max_opening =
+                            std::max(state.report.max_opening, max_open);
+                        state.report.max_opening =
+                            std::max(state.report.max_opening,
                                      max_open_history);
 
                         if (snap.damage_scalar_available) {
-                            if (!state.summary.damage_scalar_available) {
-                                state.summary.max_damage_scalar = snap.damage;
+                            if (!state.report.damage_scalar_available) {
+                                state.report.max_damage_scalar = snap.damage;
                             } else {
-                                state.summary.max_damage_scalar =
-                                    std::max(state.summary.max_damage_scalar,
+                                state.report.max_damage_scalar =
+                                    std::max(state.report.max_damage_scalar,
                                              snap.damage);
                             }
-                            state.summary.damage_scalar_available = true;
+                            state.report.damage_scalar_available = true;
                         }
 
                         if (snap.fracture_history_available) {
-                            if (!state.summary.fracture_history_available) {
-                                state.summary.most_compressive_sigma_o_max =
+                            if (!state.report.fracture_history_available) {
+                                state.report.most_compressive_sigma_o_max =
                                     snap.sigma_o_max;
                             } else {
-                                state.summary.most_compressive_sigma_o_max =
+                                state.report.most_compressive_sigma_o_max =
                                     std::min(
-                                        state.summary
+                                        state.report
                                             .most_compressive_sigma_o_max,
                                         snap.sigma_o_max);
                             }
-                            state.summary.max_tau_o_max =
-                                std::max(state.summary.max_tau_o_max,
+                            state.report.max_tau_o_max =
+                                std::max(state.report.max_tau_o_max,
                                          snap.tau_o_max);
-                            state.summary.fracture_history_available = true;
+                            state.report.fracture_history_available = true;
                         }
                     }
 
@@ -147,8 +147,8 @@ public:
                                 snap.damage_scalar_available;
                             cr.fracture_history_available =
                                 snap.fracture_history_available;
-                            cr.sigma_o_max = snap.sigma_o_max;
-                            cr.tau_o_max = snap.tau_o_max;
+                            cr.peak_normal = snap.sigma_o_max;
+                            cr.peak_shear = snap.tau_o_max;
 
                             cr.normal_1 = snap.crack_normals[0];
                             cr.opening_1 = snap.crack_openings[0];

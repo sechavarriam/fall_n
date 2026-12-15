@@ -34,27 +34,27 @@
 namespace fall_n::mat {
 
 template <typename R, typename Relation>
-concept ConsistencyResidualPolicy = requires(
+concept ConsistencyResidual = requires(
     const R& residual,
     const Relation& relation,
-    const typename Relation::TrialStateT& trial,
-    const typename Relation::InternalVariablesT& alpha,
+    const typename Relation::trial_type& trial,
+    const typename Relation::state_type& alpha,
     double delta_gamma,
-    const typename Relation::StrainVectorT& flow_direction)
+    const typename Relation::vector_type& flow_direction)
 {
     { residual.value(relation, trial, alpha, delta_gamma, flow_direction) }
         -> std::convertible_to<double>;
 };
 
 template <typename J, typename Residual, typename Relation>
-concept ConsistencyJacobianPolicy = requires(
+concept ConsistencyJacobian = requires(
     const J& jacobian,
     const Residual& residual,
     const Relation& relation,
-    const typename Relation::TrialStateT& trial,
-    const typename Relation::InternalVariablesT& alpha,
+    const typename Relation::trial_type& trial,
+    const typename Relation::state_type& alpha,
     double delta_gamma,
-    const typename Relation::StrainVectorT& flow_direction)
+    const typename Relation::vector_type& flow_direction)
 {
     { jacobian.value(relation, residual, trial, alpha, delta_gamma, flow_direction) }
         -> std::convertible_to<double>;
@@ -79,24 +79,24 @@ concept ConsistencyJacobianPolicy = requires(
 //
 // =============================================================================
 
-struct StandardConsistencyResidual {
+struct YieldResidual {
     template <typename Relation>
     [[nodiscard]] double value(
         const Relation& relation,
-        const typename Relation::TrialStateT& trial,
-        const typename Relation::InternalVariablesT& alpha,
+        const typename Relation::trial_type& trial,
+        const typename Relation::state_type& alpha,
         double delta_gamma,
-        const typename Relation::StrainVectorT& flow_direction) const
+        const typename Relation::vector_type& flow_direction) const
     {
         const auto corrected_stress =
             relation.corrected_stress(trial, delta_gamma, flow_direction);
         const auto alpha_new =
-            relation.evolve_internal_variables(alpha, delta_gamma, flow_direction);
+            relation.evolve_state(alpha, delta_gamma, flow_direction);
         const auto corrected_trial =
-            relation.trial_state_from_stress(corrected_stress);
+            relation.make_trial(corrected_stress);
         const auto effective_trial =
             relation.effective_trial(corrected_trial, alpha_new);
-        return relation.evaluate_yield_function(effective_trial, alpha_new);
+        return relation.yield_value(effective_trial, alpha_new);
     }
 };
 
@@ -115,18 +115,18 @@ struct StandardConsistencyResidual {
 //
 // =============================================================================
 
-struct StandardConsistencyJacobian {
+struct AnalyticJacobian {
     template <typename Relation, typename ResidualPolicyT>
     [[nodiscard]] double value(
         const Relation& relation,
         const ResidualPolicyT&,
-        const typename Relation::TrialStateT&,
-        const typename Relation::InternalVariablesT& alpha,
+        const typename Relation::trial_type&,
+        const typename Relation::state_type& alpha,
         double delta_gamma,
-        const typename Relation::StrainVectorT& flow_direction) const
+        const typename Relation::vector_type& flow_direction) const
     {
         const auto alpha_new =
-            relation.evolve_internal_variables(alpha, delta_gamma, flow_direction);
+            relation.evolve_state(alpha, delta_gamma, flow_direction);
         return -relation.consistency_modulus(relation.hardening_modulus(alpha_new));
     }
 };
@@ -147,17 +147,17 @@ struct StandardConsistencyJacobian {
 // =============================================================================
 
 template <int StepScale = 1000000>
-struct FiniteDifferenceConsistencyJacobian {
+struct FdJacobian {
     static_assert(StepScale > 0);
 
     template <typename Relation, typename ResidualPolicyT>
     [[nodiscard]] double value(
         const Relation& relation,
         const ResidualPolicyT& residual,
-        const typename Relation::TrialStateT& trial,
-        const typename Relation::InternalVariablesT& alpha,
+        const typename Relation::trial_type& trial,
+        const typename Relation::state_type& alpha,
         double delta_gamma,
-        const typename Relation::StrainVectorT& flow_direction) const
+        const typename Relation::vector_type& flow_direction) const
     {
         const double h = 1.0 / static_cast<double>(StepScale);
         const double rp =

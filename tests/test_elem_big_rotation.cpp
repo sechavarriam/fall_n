@@ -126,10 +126,10 @@ Run roll_up(ModelT& model, std::size_t lateral, double top, const std::vector<do
 
 // Clamped at x = 0, moment about the out-of-plane axis at x = L.
 Run run_plane(double top, const std::vector<double>& levels) {
-    using ElemT   = BeamElement<fall_n::mat::TimoshenkoBeam2D, 2, fall_n::kin::beam::Corotational>;
+    using ElemT   = BeamElement<fall_n::mat::Timoshenko2D, 2, fall_n::kin::beam::Corotational>;
     using PolicyT = SingleElementPolicy<ElemT>;
-    using ModelT  = Model<fall_n::mat::TimoshenkoBeam2D, fall_n::kin::beam::Corotational, 3, PolicyT>;
-    using SolverT = fall_n::NonlinearAnalysis<fall_n::mat::TimoshenkoBeam2D, fall_n::kin::beam::Corotational, 3, PolicyT>;
+    using ModelT  = Model<fall_n::mat::Timoshenko2D, fall_n::kin::beam::Corotational, 3, PolicyT>;
+    using SolverT = fall_n::NonlinearAnalysis<fall_n::mat::Timoshenko2D, fall_n::kin::beam::Corotational, 3, PolicyT>;
 
     fall_n::Domain<2> D;
     for (int i = 0; i <= elements; ++i) {
@@ -144,7 +144,7 @@ Run run_plane(double top, const std::vector<double>& levels) {
     D.build();
 
     fall_n::mat::TimoshenkoBeamMaterial2D section{young, shear, area, inertia, shear_factor};
-    fall_n::Material<fall_n::mat::TimoshenkoBeam2D> material{section, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::Timoshenko2D> material{section, fall_n::mat::ElasticUpdate{}};
     ModelT model{D, material};
     model.fix_x(0.0);
     model.setup();
@@ -156,10 +156,10 @@ Run run_plane(double top, const std::vector<double>& levels) {
 // The same cantilever along x in 3D, bent in the x-z plane by a moment about -y. The
 // reference frame of the elements has e2 = y, which stays normal to the bending plane.
 Run run_space(double top, const std::vector<double>& levels) {
-    using ElemT   = BeamElement<fall_n::mat::TimoshenkoBeam3D, 3, fall_n::kin::beam::Corotational>;
+    using ElemT   = BeamElement<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational>;
     using PolicyT = SingleElementPolicy<ElemT>;
-    using ModelT  = Model<fall_n::mat::TimoshenkoBeam3D, fall_n::kin::beam::Corotational, 6, PolicyT>;
-    using SolverT = fall_n::NonlinearAnalysis<fall_n::mat::TimoshenkoBeam3D, fall_n::kin::beam::Corotational, 6, PolicyT>;
+    using ModelT  = Model<fall_n::mat::Timoshenko3D, fall_n::kin::beam::Corotational, 6, PolicyT>;
+    using SolverT = fall_n::NonlinearAnalysis<fall_n::mat::Timoshenko3D, fall_n::kin::beam::Corotational, 6, PolicyT>;
 
     fall_n::Domain<3> D;
     for (int i = 0; i <= elements; ++i) {
@@ -174,7 +174,7 @@ Run run_space(double top, const std::vector<double>& levels) {
 
     fall_n::mat::TimoshenkoBeamMaterial3D section{young,   shear,   area,         inertia,
                                      inertia, torsion, shear_factor, shear_factor};
-    fall_n::Material<fall_n::mat::TimoshenkoBeam3D> material{section, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::Timoshenko3D> material{section, fall_n::mat::ElasticUpdate{}};
     ModelT model{D, material};
     model.fix_x(0.0);
     model.setup();

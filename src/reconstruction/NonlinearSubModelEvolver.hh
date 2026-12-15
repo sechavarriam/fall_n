@@ -142,7 +142,7 @@ enum class LocalSolveEngine {
 template <typename KinematicPolicyT = kin::SmallStrain>
 class BasicNonlinearSubModelEvolver {
 
-    using Policy = mat::ThreeDimensionalMaterial;
+    using Policy = mat::Solid3D;
     using KinematicPolicy = KinematicPolicyT;
     static constexpr std::size_t NDOF = 3;
     using ContElem   = ContinuumElement<Policy, NDOF, KinematicPolicy>;
@@ -214,8 +214,8 @@ class BasicNonlinearSubModelEvolver {
 
     //  Crack history 
     std::vector<mat::CrackRecord> latest_cracks_;
-    mat::CrackSummary latest_crack_summary_{};
-    mat::CrackSummary last_attempted_crack_summary_{};
+    mat::CrackReport latest_crack_summary_{};
+    mat::CrackReport last_attempted_crack_summary_{};
     SubModelSolverResult last_solve_result_{};
 
     //  NL solver parameters 
@@ -1761,7 +1761,7 @@ public:
             last_attempted_crack_summary_ =
                 LocalCrackDiagnostics<MixedModel>::collect(
                     *model_, *sub_, U_, min_crack_opening_, false)
-                    .summary;
+                    .report;
         } else {
             last_attempted_crack_summary_ = {};
         }
@@ -1849,11 +1849,11 @@ public:
         return last_solve_result_;
     }
 
-    [[nodiscard]] mat::CrackSummary crack_summary() const noexcept {
+    [[nodiscard]] mat::CrackReport crack_summary() const noexcept {
         return latest_crack_summary_;
     }
 
-    [[nodiscard]] mat::CrackSummary last_attempted_crack_summary() const noexcept {
+    [[nodiscard]] mat::CrackReport last_attempted_crack_summary() const noexcept {
         return last_attempted_crack_summary_;
     }
 
@@ -2191,7 +2191,7 @@ private:
 
         // Optional rebar truss elements
         if (sub_->has_rebar()) {
-            Material<mat::UniaxialMaterial> steel_mat = rebar_factory_->create();
+            Material<mat::Uniaxial> steel_mat = rebar_factory_->create();
 
             const int nz = sub_->grid.nz;
             std::size_t bar_idx = 0;
@@ -2647,8 +2647,8 @@ private:
             LocalCrackDiagnostics<MixedModel>::collect(
                 *model_, *sub_, U_, min_crack_opening_, retain_detail);
         latest_cracks_ = crack_state.cracks;
-        latest_crack_summary_ = crack_state.summary;
-        last_attempted_crack_summary_ = crack_state.summary;
+        latest_crack_summary_ = crack_state.report;
+        last_attempted_crack_summary_ = crack_state.report;
     }
 
 

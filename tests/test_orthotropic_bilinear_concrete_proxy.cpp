@@ -52,7 +52,7 @@ OrthotropicBilinearConcreteProxy make_proxy()
 
 } // namespace
 
-static_assert(fall_n::mat::ConstitutiveRelation<OrthotropicBilinearConcreteProxy>);
+static_assert(fall_n::mat::Law<OrthotropicBilinearConcreteProxy>);
 
 TEST_CASE("pre-yield tangent matches the bimodular elastic proxy") {
     auto proxy = make_proxy();
@@ -78,8 +78,8 @@ TEST_CASE("stress is continuous across the tensile knee") {
     const double delta = 1.0e-12;
     const auto eps_minus = make_strain(eps_yt - delta);
     const auto eps_plus  = make_strain(eps_yt + delta);
-    const double s_minus = proxy.compute_response(eps_minus)[0];
-    const double s_plus  = proxy.compute_response(eps_plus)[0];
+    const double s_minus = proxy.stress(eps_minus)[0];
+    const double s_plus  = proxy.stress(eps_plus)[0];
     CHECK(close(s_minus, s_plus, ft, 1.0e-6));
     // The tensile yield stress is reached at eps_yt.
     CHECK(close(s_minus, ft, ft, 1.0e-6));
@@ -89,8 +89,8 @@ TEST_CASE("post-yield tensile slope equals h_t * E_t") {
     auto proxy = make_proxy();
     const auto eps_a = make_strain(2.0 * eps_yt);
     const auto eps_b = make_strain(3.0 * eps_yt);
-    const double s_a = proxy.compute_response(eps_a)[0];
-    const double s_b = proxy.compute_response(eps_b)[0];
+    const double s_a = proxy.stress(eps_a)[0];
+    const double s_b = proxy.stress(eps_b)[0];
     const double slope = (s_b - s_a) / (eps_b[0] - eps_a[0]);
     const double expected = ht * Ec;
     CHECK(close(slope, expected, std::abs(expected), 1.0e-6));
@@ -100,8 +100,8 @@ TEST_CASE("post-yield compressive slope equals h_c * E_c") {
     auto proxy = make_proxy();
     const auto eps_a = make_strain(-2.0 * eps_yc);
     const auto eps_b = make_strain(-3.0 * eps_yc);
-    const double s_a = proxy.compute_response(eps_a)[0];
-    const double s_b = proxy.compute_response(eps_b)[0];
+    const double s_a = proxy.stress(eps_a)[0];
+    const double s_b = proxy.stress(eps_b)[0];
     const double slope = (s_b - s_a) / (eps_b[0] - eps_a[0]);
     const double expected = hc * Ec;
     CHECK(close(slope, expected, std::abs(expected), 1.0e-6));
@@ -126,7 +126,7 @@ TEST_CASE("shear is linear elastic and decoupled from the normal axes") {
     const double gxy = 1.5e-4;
     const auto eps = make_strain(0.0, 0.0, 0.0, 0.0, 0.0, gxy);
     const double G = proxy.shear_moduli_mpa()[2];
-    const auto stress = proxy.compute_response(eps);
+    const auto stress = proxy.stress(eps);
     CHECK(close(stress[5], G * gxy, std::abs(G * gxy)));
     CHECK((std::abs(stress[0]) < 1.0e-12
            && std::abs(stress[1]) < 1.0e-12
@@ -145,7 +145,7 @@ TEST_CASE("proxy is path independent across cyclic excursions") {
     double s_last = 0.0;
     for (std::size_t k = 0; k < history.size(); ++k) {
         const auto eps = make_strain(history[k]);
-        const double s = proxy.compute_response(eps)[0];
+        const double s = proxy.stress(eps)[0];
         if (k == 1) s_first = s;
         if (k + 1 == history.size()) s_last = s;
     }

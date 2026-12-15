@@ -24,55 +24,55 @@
 namespace fall_n::mat {
 
 template <typename Policy, typename Problem, typename Relation, typename ContextT>
-concept LocalStepControlPolicy = requires(
+concept StepControl = requires(
     const Policy& policy,
     const Problem& problem,
     const Relation& relation,
     const ContextT& context,
-    const typename Problem::UnknownT& unknown,
-    const typename Problem::UnknownT& delta_unknown,
+    const typename Problem::unknown_type& unknown,
+    const typename Problem::unknown_type& delta_unknown,
     double residual_norm)
 {
     { policy.compute(problem, relation, context, unknown, delta_unknown, residual_norm) }
-        -> std::same_as<typename Problem::UnknownT>;
+        -> std::same_as<typename Problem::unknown_type>;
 };
 
-struct FullStepControl {
+struct FullStep {
     template <typename Problem, typename Relation, typename ContextT>
     [[nodiscard]] auto compute(
         const Problem&,
         const Relation&,
         const ContextT&,
-        const typename Problem::UnknownT&,
-        const typename Problem::UnknownT& delta_unknown,
+        const typename Problem::unknown_type&,
+        const typename Problem::unknown_type& delta_unknown,
         double) const
-        -> typename Problem::UnknownT
+        -> typename Problem::unknown_type
     {
         return delta_unknown;
     }
 };
 
 template <int MaxBacktracks = 8>
-struct BacktrackingResidualStepControl {
+struct Backtracking {
     static_assert(MaxBacktracks > 0);
 
-    double contraction_{0.5};
+    double contraction{0.5};
 
     template <typename Problem, typename Relation, typename ContextT>
-        requires LocalNonlinearProblem<Problem, Relation, ContextT>
+        requires PointProblem<Problem, Relation, ContextT>
     [[nodiscard]] auto compute(
         const Problem& problem,
         const Relation& relation,
         const ContextT& context,
-        const typename Problem::UnknownT& unknown,
-        const typename Problem::UnknownT& delta_unknown,
+        const typename Problem::unknown_type& unknown,
+        const typename Problem::unknown_type& delta_unknown,
         double current_residual_norm) const
-        -> typename Problem::UnknownT
+        -> typename Problem::unknown_type
     {
         double scale = 1.0;
         for (int i = 0; i < MaxBacktracks; ++i) {
             auto candidate_unknown = unknown + scale * delta_unknown;
-            detail::project_iterate(problem, candidate_unknown);
+            detail::project(problem, candidate_unknown);
             const auto candidate_residual =
                 problem.residual(relation, context, candidate_unknown);
             const double candidate_norm =
@@ -80,7 +80,7 @@ struct BacktrackingResidualStepControl {
             if (candidate_norm < current_residual_norm) {
                 return scale * delta_unknown;
             }
-            scale *= contraction_;
+            scale *= contraction;
         }
         return scale * delta_unknown;
     }

@@ -17,7 +17,7 @@
 namespace {
 
 [[nodiscard]] Eigen::Matrix3d
-finite_difference_tangent(fall_n::mat::KoBatheConcrete model,
+finite_difference_tangent(fall_n::mat::KoBathePlaneStress model,
                           const Eigen::Vector3d& eps0,
                           double h)
 {
@@ -28,8 +28,8 @@ finite_difference_tangent(fall_n::mat::KoBatheConcrete model,
         fall_n::mat::Strain<3> sp; sp.set_components(ep);
         fall_n::mat::Strain<3> sm; sm.set_components(em);
         // Use copies of the model so committed state is not advanced.
-        auto plus = fall_n::mat::KoBatheConcrete{model}.compute_response(sp);
-        auto minus = fall_n::mat::KoBatheConcrete{model}.compute_response(sm);
+        auto plus = fall_n::mat::KoBathePlaneStress{model}.stress(sp);
+        auto minus = fall_n::mat::KoBathePlaneStress{model}.stress(sm);
         Eigen::Vector3d sigma_plus;
         Eigen::Vector3d sigma_minus;
         sigma_plus << plus[0], plus[1], plus[2];
@@ -51,7 +51,7 @@ relative_frobenius_error(const Eigen::Matrix3d& A,
 void run_grid(double fc, double max_strain_abs, int nsteps,
               double h, double max_rel_err_gate)
 {
-    fall_n::mat::KoBatheConcrete model{fc};
+    fall_n::mat::KoBathePlaneStress model{fc};
     int n_pass = 0;
     int n_total = 0;
     double max_err_seen = 0.0;
@@ -128,18 +128,18 @@ TEST_CASE("tangent is the secant slope on unloading and reloading below the peak
         return s;
     };
 
-    fall_n::mat::KoBatheConcrete model{fc};
+    fall_n::mat::KoBathePlaneStress model{fc};
     double sigma_xx_peak = 0.0;
     for (int i = 1; i <= n_load; ++i) {
         const fall_n::mat::Strain<3> s = strain_at(
             peak * static_cast<double>(i) / static_cast<double>(n_load));
-        sigma_xx_peak = model.compute_response(s)[0];
-        model.update(s);
+        sigma_xx_peak = model.stress(s)[0];
+        model.commit(s);
     }
     REQUIRE(sigma_xx_peak < -0.9 * fc);
-    REQUIRE(model.internal_state().eps_bar_p() > 0.0);
+    REQUIRE(model.state().eps_bar_p() > 0.0);
 
-    model.update(strain_at(0.5 * peak));
+    model.commit(strain_at(0.5 * peak));
 
     for (const double fraction : {0.5, 0.8}) {
         const Eigen::Vector3d eps = fraction * peak * direction;

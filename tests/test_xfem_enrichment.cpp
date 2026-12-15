@@ -422,13 +422,13 @@ TEST_CASE("bilinear cohesive law") {
     auto contact_cohesive = cohesive;
     contact_cohesive.shear_transfer_law = {
         .kind = fall_n::mat::CrackShearTransferLawKind::
-            compression_gated_opening,
+            closure_gated,
         .residual_ratio = 0.05,
         .large_opening_ratio = 0.05,
         .opening_decay_strain = 0.01,
         .closure_shear_gain = 1.0,
         .max_closed_ratio = 1.0,
-        .closure_reference_strain_multiplier = 1.0};
+        .closure_scale = 1.0};
     contact_cohesive.residual_shear_fraction = 0.05;
     const auto open_sliding = evaluate_bilinear_cohesive_law(
         contact_cohesive,
@@ -457,13 +457,13 @@ TEST_CASE("active-set cohesive tangent follows the stirrup shear floor") {
         .residual_shear_fraction = 0.0,
         .tangent_mode = CohesiveCrackTangentMode::active_set_consistent};
     law.shear_transfer_law = {
-        .kind = fall_n::mat::CrackShearTransferLawKind::stirrup_informed,
+        .kind = fall_n::mat::CrackShearTransferLawKind::stirrup_floor,
         .residual_ratio = 0.05,
         .large_opening_ratio = 0.15,
         .opening_decay_strain = 0.01,
         .closure_shear_gain = 1.0,
         .max_closed_ratio = 1.0,
-        .closure_reference_strain_multiplier = 1.0};
+        .closure_scale = 1.0};
     const Eigen::Vector3d n = Eigen::Vector3d::UnitX();
 
     // Linear softening from delta0 = 0.01 to deltaf = 0.02, so on loading
@@ -546,14 +546,14 @@ TEST_CASE("shifted Heaviside DOF layout in a model") {
     make_unit_hex8_domain(domain);
 
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{200.0, 0.25};
-    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> material{
+    fall_n::Material<fall_n::mat::Solid3D> material{
         mat_site,
         fall_n::mat::ElasticUpdate{}};
     std::vector<bool> enriched_mask(domain.num_nodes(), false);
     enriched_mask[0] = true;
     enriched_mask[1] = true;
 
-    Model<fall_n::mat::ThreeDimensionalMaterial> model{
+    Model<fall_n::mat::Solid3D> model{
         domain,
         material,
         [&](fall_n::Domain<3>& dof_domain) {
@@ -616,7 +616,7 @@ TEST_CASE("XFEM solid element on a horizontally cut cell") {
     make_unit_hex8_domain(domain);
 
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{200.0, 0.25};
-    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> material{
+    fall_n::Material<fall_n::mat::Solid3D> material{
         mat_site,
         fall_n::mat::ElasticUpdate{}};
     const PlaneCrackLevelSet mid_height_crack{
@@ -633,7 +633,7 @@ TEST_CASE("XFEM solid element on a horizontally cut cell") {
 
     using XFEMElement =
         fall_n::xfem::ShiftedHeavisideSolidElement<
-            fall_n::mat::ThreeDimensionalMaterial>;
+            fall_n::mat::Solid3D>;
     std::vector<XFEMElement> elements;
     for (auto& geometry : domain.cells()) {
         elements.emplace_back(
@@ -644,7 +644,7 @@ TEST_CASE("XFEM solid element on a horizontally cut cell") {
     }
 
     using XFEMModel = Model<
-        fall_n::mat::ThreeDimensionalMaterial,
+        fall_n::mat::Solid3D,
         fall_n::kin::SmallStrain,
         3,
         SingleElementPolicy<XFEMElement>>;
@@ -693,7 +693,7 @@ TEST_CASE("multi-plane XFEM solid element") {
     make_unit_hex8_domain(domain);
 
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{200.0, 0.25};
-    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> material{
+    fall_n::Material<fall_n::mat::Solid3D> material{
         mat_site,
         fall_n::mat::ElasticUpdate{}};
     std::vector<XFEMCrackPlane> cracks{
@@ -728,7 +728,7 @@ TEST_CASE("multi-plane XFEM solid element") {
 
     using XFEMElement =
         fall_n::xfem::ShiftedHeavisideSolidElement<
-            fall_n::mat::ThreeDimensionalMaterial>;
+            fall_n::mat::Solid3D>;
     std::vector<XFEMElement> elements;
     for (auto& geometry : domain.cells()) {
         elements.emplace_back(
@@ -739,7 +739,7 @@ TEST_CASE("multi-plane XFEM solid element") {
     }
 
     using XFEMModel = Model<
-        fall_n::mat::ThreeDimensionalMaterial,
+        fall_n::mat::Solid3D,
         fall_n::kin::SmallStrain,
         3,
         SingleElementPolicy<XFEMElement>>;
@@ -785,20 +785,20 @@ TEST_CASE("multi-plane XFEM solid element") {
     for (const auto& record : records) {
         saw_first_plane =
             saw_first_plane ||
-            (record.plane_id == 10 && record.sequence_id == 2);
+            (record.plane == 10 && record.sequence == 2);
         saw_second_plane =
             saw_second_plane ||
-            (record.plane_id == 25 && record.sequence_id == 5);
+            (record.plane == 25 && record.sequence == 5);
         saw_oblique_normal =
             saw_oblique_normal ||
-            (record.plane_id == 25 &&
+            (record.plane == 25 &&
              std::abs(std::abs(record.normal_1.z()) - 1.0) > 1.0e-6);
         saw_activation_metadata =
             saw_activation_metadata ||
-            (record.plane_id == 10 &&
+            (record.plane == 10 &&
              record.activation_step == 7 &&
              std::abs(record.activation_time - 0.25) < 1.0e-14 &&
-             record.source_id ==
+             record.source ==
                  fall_n::xfem::source_id(
                      XFEMCrackPlaneSource::prescribed));
     }
@@ -815,7 +815,7 @@ TEST_CASE("total Lagrangian XFEM cohesive surface tangents") {
     make_unit_hex8_domain(domain);
 
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{1.0e-6, 0.25};
-    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> material{
+    fall_n::Material<fall_n::mat::Solid3D> material{
         mat_site,
         fall_n::mat::ElasticUpdate{}};
     const PlaneCrackLevelSet mid_height_crack{
@@ -842,7 +842,7 @@ TEST_CASE("total Lagrangian XFEM cohesive surface tangents") {
 
     using XFEMElement =
         fall_n::xfem::ShiftedHeavisideSolidElement<
-            fall_n::mat::ThreeDimensionalMaterial,
+            fall_n::mat::Solid3D,
             fall_n::kin::TotalLagrangian>;
     std::vector<XFEMElement> elements;
     for (auto& geometry : domain.cells()) {
@@ -855,7 +855,7 @@ TEST_CASE("total Lagrangian XFEM cohesive surface tangents") {
     }
 
     using XFEMModel = Model<
-        fall_n::mat::ThreeDimensionalMaterial,
+        fall_n::mat::Solid3D,
         fall_n::kin::TotalLagrangian,
         3,
         SingleElementPolicy<XFEMElement>>;
@@ -950,9 +950,9 @@ TEST_CASE("crack-crossing rebar bridge") {
     fall_n::Domain<3> domain;
     make_unit_hex8_domain(domain);
 
-    fall_n::mat::MaterialInstance<fall_n::mat::detail::ElasticRelation<fall_n::mat::UniaxialMaterial>> elastic_steel{
+    fall_n::mat::Instance<fall_n::mat::detail::LinearElastic<fall_n::mat::Uniaxial>> elastic_steel{
         200000.0};
-    fall_n::Material<fall_n::mat::UniaxialMaterial> steel{
+    fall_n::Material<fall_n::mat::Uniaxial> steel{
         std::move(elastic_steel),
         fall_n::mat::ElasticUpdate{}};
     ShiftedHeavisideCrackCrossingRebarElement bridge{
@@ -1135,7 +1135,7 @@ TEST_CASE("XFEM solid element in a displacement-control solve") {
     make_unit_hex8_domain(domain);
 
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{200.0, 0.25};
-    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> material{
+    fall_n::Material<fall_n::mat::Solid3D> material{
         mat_site,
         fall_n::mat::ElasticUpdate{}};
     const PlaneCrackLevelSet mid_height_crack{
@@ -1152,7 +1152,7 @@ TEST_CASE("XFEM solid element in a displacement-control solve") {
 
     using XFEMElement =
         fall_n::xfem::ShiftedHeavisideSolidElement<
-            fall_n::mat::ThreeDimensionalMaterial>;
+            fall_n::mat::Solid3D>;
     std::vector<XFEMElement> elements;
     for (auto& geometry : domain.cells()) {
         elements.emplace_back(
@@ -1164,7 +1164,7 @@ TEST_CASE("XFEM solid element in a displacement-control solve") {
 
     using XFEMPolicy = SingleElementPolicy<XFEMElement>;
     using XFEMModel = Model<
-        fall_n::mat::ThreeDimensionalMaterial,
+        fall_n::mat::Solid3D,
         fall_n::kin::SmallStrain,
         3,
         XFEMPolicy>;
@@ -1183,7 +1183,7 @@ TEST_CASE("XFEM solid element in a displacement-control solve") {
     model.setup();
 
     fall_n::NonlinearAnalysis<
-        fall_n::mat::ThreeDimensionalMaterial,
+        fall_n::mat::Solid3D,
         fall_n::kin::SmallStrain,
         3,
         XFEMPolicy> analysis{&model};
@@ -1229,14 +1229,14 @@ void check_prescribed_opening(const BilinearCohesiveLawParameters& law,
     make_unit_hex8_domain(domain);
 
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{200.0, 0.25};
-    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> material{
+    fall_n::Material<fall_n::mat::Solid3D> material{
         mat_site,
         fall_n::mat::ElasticUpdate{}};
     const PlaneCrackLevelSet crack{plane_point, plane_normal};
 
     using XFEMElement =
         fall_n::xfem::ShiftedHeavisideSolidElement<
-            fall_n::mat::ThreeDimensionalMaterial>;
+            fall_n::mat::Solid3D>;
     std::vector<XFEMElement> elements;
     for (auto& geometry : domain.cells()) {
         elements.emplace_back(
@@ -1246,7 +1246,7 @@ void check_prescribed_opening(const BilinearCohesiveLawParameters& law,
             law);
     }
     using XFEMModel = Model<
-        fall_n::mat::ThreeDimensionalMaterial,
+        fall_n::mat::Solid3D,
         fall_n::kin::SmallStrain,
         3,
         SingleElementPolicy<XFEMElement>>;
@@ -1329,7 +1329,7 @@ void check_direct_tension_bvp(const BilinearCohesiveLawParameters& law,
     make_unit_hex8_domain(domain);
 
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{host_modulus, 0.0};
-    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> material{
+    fall_n::Material<fall_n::mat::Solid3D> material{
         mat_site,
         fall_n::mat::ElasticUpdate{}};
     const PlaneCrackLevelSet mid_height_crack{
@@ -1338,7 +1338,7 @@ void check_direct_tension_bvp(const BilinearCohesiveLawParameters& law,
 
     using XFEMElement =
         fall_n::xfem::ShiftedHeavisideSolidElement<
-            fall_n::mat::ThreeDimensionalMaterial>;
+            fall_n::mat::Solid3D>;
     std::vector<XFEMElement> elements;
     for (auto& geometry : domain.cells()) {
         elements.emplace_back(
@@ -1350,7 +1350,7 @@ void check_direct_tension_bvp(const BilinearCohesiveLawParameters& law,
 
     using XFEMPolicy = SingleElementPolicy<XFEMElement>;
     using XFEMModel = Model<
-        fall_n::mat::ThreeDimensionalMaterial,
+        fall_n::mat::Solid3D,
         fall_n::kin::SmallStrain,
         3,
         XFEMPolicy>;
@@ -1374,7 +1374,7 @@ void check_direct_tension_bvp(const BilinearCohesiveLawParameters& law,
     model.setup();
 
     fall_n::NonlinearAnalysis<
-        fall_n::mat::ThreeDimensionalMaterial,
+        fall_n::mat::Solid3D,
         fall_n::kin::SmallStrain,
         3,
         XFEMPolicy> analysis{&model};

@@ -129,7 +129,7 @@ class FEM_Element {
 
         // Material snapshots without stress recomputation. This preserves
         // the last constitutive-evaluation diagnostics from the Newton path.
-        virtual std::vector<fall_n::mat::InternalFieldSnapshot>
+        virtual std::vector<fall_n::mat::FieldSnapshot>
             material_point_snapshots() const { return {}; }
 
         // Multiscale: per-GP state snapshot (crack data, damage, stress/strain)
@@ -223,10 +223,10 @@ class FEM_Element {
                 return {};
         }
 
-        std::vector<fall_n::mat::InternalFieldSnapshot>
+        std::vector<fall_n::mat::FieldSnapshot>
         material_point_snapshots() const override {
             if constexpr (requires { element_.material_points(); }) {
-                std::vector<fall_n::mat::InternalFieldSnapshot> out;
+                std::vector<fall_n::mat::FieldSnapshot> out;
                 const auto& mps = element_.material_points();
                 out.reserve(mps.size());
                 for (const auto& mp : mps) {
@@ -281,7 +281,7 @@ class FEM_Element {
 
                     // Stress/strain from current material state (the updated
                     // Lagrangian continuum reports σ, see reported_stress)
-                    const auto& state = mp.current_state();
+                    const auto& state = mp.strain();
                     auto put_stress = [&snap](const auto& response) {
                         const auto& sv = response.components();
                         for (int i = 0; i < std::min<int>(6, sv.size()); ++i)
@@ -290,7 +290,7 @@ class FEM_Element {
                     if constexpr (reports) {
                         put_stress(element_.reported_stress(gp_idx, u_e));
                     } else {
-                        put_stress(mp.compute_response(state));
+                        put_stress(mp.stress(state));
                     }
                     const auto& ev = state.components();
                     for (int i = 0; i < std::min<int>(6, ev.size()); ++i)
@@ -303,8 +303,8 @@ class FEM_Element {
                     snap.num_cracks = ifs.num_cracks.value_or(0);
                     snap.fracture_history_available =
                         ifs.has_fracture_history();
-                    snap.sigma_o_max = ifs.sigma_o_max.value_or(0.0);
-                    snap.tau_o_max   = ifs.tau_o_max.value_or(0.0);
+                    snap.sigma_o_max = ifs.peak_normal.value_or(0.0);
+                    snap.tau_o_max   = ifs.peak_shear.value_or(0.0);
 
                     auto to_vec = [](const auto& opt) -> Eigen::Vector3d {
                         if (!opt) return Eigen::Vector3d::Zero();
@@ -413,7 +413,7 @@ public:
     }
 
     [[nodiscard]] auto material_point_snapshots() const
-        -> std::vector<fall_n::mat::InternalFieldSnapshot>
+        -> std::vector<fall_n::mat::FieldSnapshot>
     {
         return pimpl_->material_point_snapshots();
     }

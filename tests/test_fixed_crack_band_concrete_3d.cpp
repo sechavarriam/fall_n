@@ -26,24 +26,24 @@ fall_n::mat::Strain<6> make_strain(double exx,
     return strain;
 }
 
-fall_n::mat::FixedCrackBandConcrete3D make_concrete()
+fall_n::mat::FixedCrackBand3D make_concrete()
 {
-    return fall_n::mat::FixedCrackBandConcrete3D{30.0, 30000.0, 0.20, 2.0, 0.06, 100.0};
+    return fall_n::mat::FixedCrackBand3D{30.0, 30000.0, 0.20, 2.0, 0.06, 100.0};
 }
 
 } // namespace
 
-static_assert(fall_n::mat::ConstitutiveRelation<fall_n::mat::FixedCrackBandConcrete3D>);
-static_assert(fall_n::mat::InelasticConstitutiveRelation<fall_n::mat::FixedCrackBandConcrete3D>);
+static_assert(fall_n::mat::Law<fall_n::mat::FixedCrackBand3D>);
+static_assert(fall_n::mat::InelasticLaw<fall_n::mat::FixedCrackBand3D>);
 static_assert(
-    fall_n::mat::ExternallyStateDrivenConstitutiveRelation<fall_n::mat::FixedCrackBandConcrete3D>);
+    fall_n::mat::DrivenLaw<fall_n::mat::FixedCrackBand3D>);
 
 TEST_CASE("pure compression reaches the peak without cracking") {
     const auto concrete = make_concrete();
     auto alpha = FixedCrackBandConcrete3DState{};
 
     const auto peak_compression = make_strain(0.0, 0.0, -2.0e-3);
-    const auto stress = concrete.compute_response(peak_compression, alpha);
+    const auto stress = concrete.stress(peak_compression, alpha);
     concrete.commit(alpha, peak_compression);
 
     // fpc is reached at eps0
@@ -57,12 +57,12 @@ TEST_CASE("tension cracks, degrades shear, closes and stores a second normal") {
     // The steps share the committed state, so they run in sequence.
     const auto concrete = make_concrete();
     auto alpha = FixedCrackBandConcrete3DState{};
-    const double eps_crack = concrete.tensile_cracking_strain();
+    const double eps_crack = concrete.cracking_strain();
     const double intact_shear_modulus = 30000.0 / (2.0 * (1.0 + 0.20));
 
     {
         const auto below_onset = make_strain(0.5 * eps_crack, 0.0, 0.0);
-        const auto stress = concrete.compute_response(below_onset, alpha);
+        const auto stress = concrete.stress(below_onset, alpha);
         concrete.commit(alpha, below_onset);
 
         // subcritical tension stays undamaged with the full initial stiffness
@@ -72,7 +72,7 @@ TEST_CASE("tension cracks, degrades shear, closes and stores a second normal") {
 
     {
         const auto cracked = make_strain(1.0e-3, 0.0, 0.0);
-        const auto stress = concrete.compute_response(cracked, alpha);
+        const auto stress = concrete.stress(cracked, alpha);
         concrete.commit(alpha, cracked);
 
         // uniaxial tension stores one fixed crack normal along the tensile direction
@@ -90,7 +90,7 @@ TEST_CASE("tension cracks, degrades shear, closes and stores a second normal") {
 
         // a closed fixed crack recovers the compression envelope
         const auto closed = make_strain(-2.0e-3, 0.0, 0.0);
-        const auto closed_stress = concrete.compute_response(closed, alpha);
+        const auto closed_stress = concrete.stress(closed, alpha);
         concrete.commit(alpha, closed);
         CHECK((closed_stress[0] < -29.5 && closed_stress[0] > -30.5));
         CHECK(alpha.crack_closed[0]);
@@ -109,7 +109,7 @@ TEST_CASE("rotated tension follows the principal direction") {
     auto rotated_state = FixedCrackBandConcrete3DState{};
     const double e = 1.0e-3;
     const auto rotated = make_strain(0.5 * e, 0.5 * e, 0.0, 0.0, 0.0, e);
-    const auto stress = concrete.compute_response(rotated, rotated_state);
+    const auto stress = concrete.stress(rotated, rotated_state);
     concrete.commit(rotated_state, rotated);
     const Eigen::Vector3d n =
         Eigen::Vector3d{1.0, 1.0, 0.0}.normalized();

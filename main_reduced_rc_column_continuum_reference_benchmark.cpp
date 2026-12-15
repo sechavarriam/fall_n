@@ -337,14 +337,14 @@ parse_crack_shear_transfer_law(std::string value)
     value = to_lower_copy(std::move(value));
     if (value == "constant-residual" || value == "constant_residual" ||
         value == "constant") {
-        return fall_n::mat::CrackShearTransferLawKind::constant_residual;
+        return fall_n::mat::CrackShearTransferLawKind::constant;
     }
     if (value == "opening-exponential" ||
         value == "opening_exponential" ||
         value == "exponential" ||
         value == "rots") {
         return fall_n::mat::CrackShearTransferLawKind::
-            opening_exponential;
+            exponential;
     }
     if (value == "compression-gated-opening" ||
         value == "compression_gated_opening" ||
@@ -353,7 +353,7 @@ parse_crack_shear_transfer_law(std::string value)
         value == "aggregate-interlock-proxy" ||
         value == "aggregate_interlock_proxy") {
         return fall_n::mat::CrackShearTransferLawKind::
-            compression_gated_opening;
+            closure_gated;
     }
     throw std::invalid_argument(
         "Unsupported --concrete-crack-band-shear-transfer-law value.");

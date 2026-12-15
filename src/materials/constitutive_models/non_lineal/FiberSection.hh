@@ -140,25 +140,25 @@ struct Fiber {
     double y;   // y-coordinate from centroid (local section axes)
     double z;   // z-coordinate from centroid
     double A;   // tributary area of this fiber
-    FiberSectionMaterialRole material_role{FiberSectionMaterialRole::unknown};
+    FiberRole role{FiberRole::unknown};
 
-    Material<UniaxialMaterial> material;   // type-erased uniaxial material
+    Material<Uniaxial> material;   // type-erased uniaxial material
     //                                       (MenegottoPinto, KentPark, etc.)
 
     // ── Convenience constructor ───────────────────────────────────────
     Fiber(double y_,
           double z_,
           double A_,
-          Material<UniaxialMaterial> mat,
-          FiberSectionMaterialRole role = FiberSectionMaterialRole::unknown)
-        : y{y_}, z{z_}, A{A_}, material_role{role}, material{std::move(mat)} {}
+          Material<Uniaxial> mat,
+          FiberRole role = FiberRole::unknown)
+        : y{y_}, z{z_}, A{A_}, role{role}, material{std::move(mat)} {}
 
     // 2D convenience: z = 0 (fibers only along y)
     Fiber(double y_,
           double A_,
-          Material<UniaxialMaterial> mat,
-          FiberSectionMaterialRole role = FiberSectionMaterialRole::unknown)
-        : y{y_}, z{0.0}, A{A_}, material_role{role}, material{std::move(mat)} {}
+          Material<Uniaxial> mat,
+          FiberRole role = FiberRole::unknown)
+        : y{y_}, z{0.0}, A{A_}, role{role}, material{std::move(mat)} {}
 };
 
 
@@ -170,7 +170,7 @@ struct Fiber {
 //  this struct provides section-level summary information useful for
 //  post-processing and diagnostics.
 
-struct FiberSectionState {
+struct SectionReport {
     std::size_t num_fibers{0};       // number of fibers
     double      max_fiber_strain{0}; // maximum fiber strain (tension)
     double      min_fiber_strain{0}; // minimum fiber strain (compression)
@@ -196,16 +196,16 @@ class FiberSection {
 
 public:
     // ── Concept-required type aliases ─────────────────────────────────
-    using MaterialPolicyT    = BeamPolicy;
-    using KinematicT         = typename BeamPolicy::StrainT;
-    using ConjugateT         = typename BeamPolicy::StressT;
-    using TangentT           = Eigen::Matrix<double,
-                                   KinematicT::num_components,
-                                   KinematicT::num_components>;
-    using InternalVariablesT = FiberSectionState;
+    using space_type    = BeamPolicy;
+    using strain_type         = typename BeamPolicy::strain_type;
+    using stress_type         = typename BeamPolicy::stress_type;
+    using tangent_type           = Eigen::Matrix<double,
+                                   strain_type::num_components,
+                                   strain_type::num_components>;
+    using state_type = SectionReport;
 
-    static constexpr std::size_t N   = KinematicT::num_components;
-    static constexpr std::size_t dim = KinematicT::dim;
+    static constexpr std::size_t num_components   = strain_type::num_components;
+    static constexpr std::size_t dim = strain_type::dim;
 
 private:
     // ── Fiber data ────────────────────────────────────────────────────
@@ -226,8 +226,8 @@ private:
     double A_total_{0.0};  // Σ A_i (for shear stiffness)
 
     // ── Section-level internal state ──────────────────────────────────
-    mutable FiberSectionState state_;
-    mutable std::vector<FiberSectionSample> fiber_field_cache_;
+    mutable SectionReport state_;
+    mutable std::vector<FiberSample> fiber_field_cache_;
 
 
     // =================================================================
@@ -240,11 +240,11 @@ private:
     //  2D (N=3): ε_fiber = e[0] + y·e[1]
     //               i.e.  ε₀   + y·κ
 
-    static double fiber_strain(const KinematicT& e,
+    static double fiber_strain(const strain_type& e,
                                double y, double z) {
-        if constexpr (N == 6) {
+        if constexpr (num_components == 6) {
             return e[0] - z * e[1] + y * e[2];
-        } else if constexpr (N == 3) {
+        } else if constexpr (num_components == 3) {
             return e[0] + y * e[1];
         } else {
             // N == 2 (Euler-Bernoulli): ε_fiber = ε₀ + y·κ
@@ -265,12 +265,12 @@ private:
     //  const because it only calls const methods on fiber materials
     //  (compute_response, tangent).
 
-    void integrate_fibers(const KinematicT& e,
-                          ConjugateT& forces,
-                          TangentT& D) const
+    void integrate_fibers(const strain_type& e,
+                          stress_type& forces,
+                          tangent_type& D) const
     {
         // Zero outputs
-        Eigen::Vector<double, N> f = Eigen::Vector<double, N>::Zero();
+        Eigen::Vector<double, num_components> f = Eigen::Vector<double, num_components>::Zero();
         D.setZero();
 
         double max_eps = -1e30;
@@ -287,7 +287,7 @@ private:
             strain_1d.set_components(eps_f);
 
             // ── Fiber stress ──────────────────────────────────────────
-            Stress<1> stress_1d = fiber.material.compute_response(strain_1d);
+            Stress<1> stress_1d = fiber.material.stress(strain_1d);
             double sig_f = stress_1d.components();  // scalar for VoigtVector<1>
 
             // ── Fiber tangent modulus ─────────────────────────────────
@@ -299,12 +299,12 @@ private:
             double z = fiber.z;
 
             // ── Accumulate section forces ─────────────────────────────
-            if constexpr (N == 6) {
+            if constexpr (num_components == 6) {
                 f[0] +=  sig_f * A;           // N
                 f[1] += -sig_f * z * A;       // M_y  = Σ σ·(-z)·A
                 f[2] +=  sig_f * y * A;       // M_z  = Σ σ·y·A
                 // f[3], f[4], f[5] are shear/torsion (handled below)
-            } else if constexpr (N == 3) {
+            } else if constexpr (num_components == 3) {
                 f[0] += sig_f * A;            // N
                 f[1] += sig_f * y * A;        // M  = Σ σ·y·A
                 // f[2] is shear (handled below)
@@ -321,7 +321,7 @@ private:
             //  For 2D:  dε_f/de = [1, y, 0]
             //  For EB:  dε_f/de = [1, y]
 
-            if constexpr (N == 6) {
+            if constexpr (num_components == 6) {
                 double EtA  = Et * A;
                 double EtAz = Et * A * z;
                 double EtAy = Et * A * y;
@@ -335,7 +335,7 @@ private:
                 D(2, 0) +=  EtAy;            // symmetric
                 D(2, 1) += -EtAy * z;        // symmetric
                 D(2, 2) +=  EtAy * y;        // Σ Et·y²·A
-            } else if constexpr (N == 3) {
+            } else if constexpr (num_components == 3) {
                 double EtA  = Et * A;
                 double EtAy = Et * A * y;
 
@@ -354,7 +354,7 @@ private:
         }
 
         // ── Add elastic shear and torsion ─────────────────────────────
-        if constexpr (N == 6) {
+        if constexpr (num_components == 6) {
             double GA = G_ * A_total_;
             f[3] = ky_ * GA * e[3];   // V_y = k_y·GA·γ_y
             f[4] = kz_ * GA * e[4];   // V_z = k_z·GA·γ_z
@@ -363,7 +363,7 @@ private:
             D(3, 3) = ky_ * GA;
             D(4, 4) = kz_ * GA;
             D(5, 5) = G_ * J_;
-        } else if constexpr (N == 3) {
+        } else if constexpr (num_components == 3) {
             double kGA = ky_ * G_ * A_total_;
             f[2] = kGA * e[2];        // V = k·GA·γ
 
@@ -379,10 +379,10 @@ private:
         state_.max_fiber_strain = max_eps;
         state_.min_fiber_strain = min_eps;
         state_.axial_force      = f[0];
-        if constexpr (N == 6) {
+        if constexpr (num_components == 6) {
             state_.moment_y = f[1];
             state_.moment_z = f[2];
-        } else if constexpr (N == 3) {
+        } else if constexpr (num_components == 3) {
             state_.moment_y = f[1];
             state_.moment_z = 0.0;
         }
@@ -395,16 +395,16 @@ public:
     //  ConstitutiveRelation interface (Level 1) — const
     // =================================================================
 
-    [[nodiscard]] ConjugateT compute_response(const KinematicT& e) const {
-        ConjugateT forces;
-        TangentT   D;
+    [[nodiscard]] stress_type stress(const strain_type& e) const {
+        stress_type forces;
+        tangent_type   D;
         integrate_fibers(e, forces, D);
         return forces;
     }
 
-    [[nodiscard]] TangentT tangent(const KinematicT& e) const {
-        ConjugateT forces;
-        TangentT   D;
+    [[nodiscard]] tangent_type tangent(const strain_type& e) const {
+        stress_type forces;
+        tangent_type   D;
         integrate_fibers(e, forces, D);
         return D;
     }
@@ -420,7 +420,7 @@ public:
     /// method propagates the converged strains to each fiber material,
     /// which then commits its internal variables (reversal points,
     /// plastic strains, damage, etc.).
-    void update(const KinematicT& e) {
+    void commit(const strain_type& e) {
         for (auto& fiber : fibers_) {
             double eps_f = fiber_strain(e, fiber.y, fiber.z);
             Strain<1> strain_1d;
@@ -432,7 +432,7 @@ public:
         state_.num_fibers = fibers_.size();
     }
 
-    [[nodiscard]] const InternalVariablesT& internal_state() const {
+    [[nodiscard]] const state_type& state() const {
         return state_;
     }
 
@@ -451,7 +451,7 @@ public:
     [[nodiscard]] const std::vector<Fiber>& fibers() const noexcept { return fibers_; }
     [[nodiscard]]       std::vector<Fiber>& fibers()       noexcept { return fibers_; }
 
-    [[nodiscard]] std::span<const FiberSectionSample> fiber_field_snapshot(const KinematicT& e) const {
+    [[nodiscard]] std::span<const FiberSample> fiber_field_snapshot(const strain_type& e) const {
         if (fiber_field_cache_.size() != fibers_.size()) {
             fiber_field_cache_.resize(fibers_.size());
         }
@@ -462,19 +462,19 @@ public:
 
             Strain<1> strain_1d;
             strain_1d.set_components(eps_f);
-            const auto stress_1d = fiber.material.compute_response(strain_1d);
+            const auto stress_1d = fiber.material.stress(strain_1d);
             const auto tangent_1d = fiber.material.tangent(strain_1d);
 
-            fiber_field_cache_[i] = FiberSectionSample{
+            fiber_field_cache_[i] = FiberSample{
                     .fiber_index = i,
                     .y = fiber.y,
                     .z = fiber.z,
                     .area = fiber.A,
-                    .material_role = fiber.material_role,
+                    .role = fiber.role,
                     .strain_xx = eps_f,
                     .stress_xx = stress_1d.components(),
                     .tangent_xx = tangent_1d(0, 0),
-                    .internal_fields = fiber.material.internal_field_snapshot(),
+                    .fields = fiber.material.field_snapshot(),
                 };
         }
         return fiber_field_cache_;
@@ -491,7 +491,7 @@ public:
         state_.num_fibers = fibers_.size();
     }
 
-    void add_fiber(double y, double z, double A, Material<UniaxialMaterial> mat) {
+    void add_fiber(double y, double z, double A, Material<Uniaxial> mat) {
         add_fiber(Fiber{y, z, A, std::move(mat)});
     }
 
@@ -580,8 +580,8 @@ public:
 //  Convenience aliases
 // =============================================================================
 
-using FiberSection3D = FiberSection<TimoshenkoBeam3D>;
-using FiberSection2D = FiberSection<TimoshenkoBeam2D>;
+using FiberSection3D = FiberSection<Timoshenko3D>;
+using FiberSection2D = FiberSection<Timoshenko2D>;
 
 
 // =============================================================================
@@ -593,19 +593,19 @@ using FiberSection2D = FiberSection<TimoshenkoBeam2D>;
 // concrete BeamPolicy.  We verify the two standard cases here.
 
 static_assert(
-    ConstitutiveRelation<FiberSection3D>,
+    Law<FiberSection3D>,
     "FiberSection3D must satisfy ConstitutiveRelation");
 
 static_assert(
-    InelasticConstitutiveRelation<FiberSection3D>,
+    InelasticLaw<FiberSection3D>,
     "FiberSection3D must satisfy InelasticConstitutiveRelation");
 
 static_assert(
-    ConstitutiveRelation<FiberSection2D>,
+    Law<FiberSection2D>,
     "FiberSection2D must satisfy ConstitutiveRelation");
 
 static_assert(
-    InelasticConstitutiveRelation<FiberSection2D>,
+    InelasticLaw<FiberSection2D>,
     "FiberSection2D must satisfy InelasticConstitutiveRelation");
 
 }  // namespace fall_n::mat

@@ -97,7 +97,7 @@ class StructuralElement {
         virtual void* raw_ptr() noexcept = 0;
 
         // Section constitutive snapshots (for observers, damage tracking, etc.)
-        virtual std::vector<fall_n::mat::SectionConstitutiveSnapshot> section_snapshots() const {
+        virtual std::vector<fall_n::mat::SectionSnapshot> section_snapshots() const {
             return {};
         }
     };
@@ -174,10 +174,10 @@ class StructuralElement {
         const void* raw_ptr() const noexcept override { return &element_; }
         void* raw_ptr() noexcept override { return &element_; }
 
-        std::vector<fall_n::mat::SectionConstitutiveSnapshot> section_snapshots() const override {
+        std::vector<fall_n::mat::SectionSnapshot> section_snapshots() const override {
             if constexpr (requires { element_.sections(); }) {
                 const auto& secs = element_.sections();
-                std::vector<fall_n::mat::SectionConstitutiveSnapshot> result;
+                std::vector<fall_n::mat::SectionSnapshot> result;
                 result.reserve(secs.size());
                 for (const auto& s : secs)
                     result.push_back(s.section_snapshot());
@@ -247,7 +247,7 @@ public:
 
     /// Section constitutive snapshots across all integration points.
     /// Empty if the element doesn't expose sections (e.g., pure continuum).
-    [[nodiscard]] std::vector<fall_n::mat::SectionConstitutiveSnapshot> section_snapshots() const {
+    [[nodiscard]] std::vector<fall_n::mat::SectionSnapshot> section_snapshots() const {
         return pimpl_->section_snapshots();
     }
 

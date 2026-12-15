@@ -15,8 +15,8 @@ class MaterialPoint{// Legacy name for a continuum constitutive site.
     private:
         using ConstitutiveHandleT = fall_n::Material<MaterialPolicy>;
         using MaterialT           = ConstitutiveHandleT; // legacy local alias
-        using StateVariableT      = MaterialPolicy::StateVariableT;
-        using StressT             = MaterialPolicy::StressT;
+        using strain_type      = MaterialPolicy::StateVariableT;
+        using stress_type             = MaterialPolicy::stress_type;
 
         std::size_t id_; // Unique identifier for the material point.
 
@@ -31,7 +31,7 @@ class MaterialPoint{// Legacy name for a continuum constitutive site.
     public:
 
         static constexpr std::size_t dim = MaterialPolicy::dim;
-        using ConstitutiveSpace = MaterialPolicy;
+        using space_type = MaterialPolicy;
 
         [[nodiscard]] const std::array<double, dim>& coord() const noexcept { return gauss_point_->coord(); }
         [[nodiscard]] double coord(std::size_t i) const noexcept { return gauss_point_->coord(i); }
@@ -39,25 +39,25 @@ class MaterialPoint{// Legacy name for a continuum constitutive site.
         [[nodiscard]] double* data() noexcept { return gauss_point_->data(); }
         [[nodiscard]] double weight() const noexcept { return gauss_point_->weight(); }
 
-        void update_state(const StateVariableT& state) noexcept {material_.update_state(state);};
-        void update_state(StateVariableT&& state) noexcept {material_.update_state(std::forward<StateVariableT>(state));};
+        void set_strain(const strain_type& state) noexcept {material_.set_strain(state);};
+        void set_strain(strain_type&& state) noexcept {material_.set_strain(std::forward<strain_type>(state));};
         
-        decltype(auto) current_state() const noexcept { return material_.current_state(); };
+        decltype(auto) strain() const noexcept { return material_.strain(); };
 
         // ─── Constitutive interface (Strategy-mediated) ─────────────
         //  These methods delegate through the type-erased Material<>,
         //  which routes through the injected UpdateStrategy.
 
-        [[nodiscard]] auto compute_response(const StateVariableT& k) const {
-            return material_.compute_response(k);
+        [[nodiscard]] auto stress(const strain_type& k) const {
+            return material_.stress(k);
         }
 
-        [[nodiscard]] auto compute_response(
+        [[nodiscard]] auto stress(
             const fall_n::kin::Measures<dim>& kin) const {
-            return material_.compute_response(kin);
+            return material_.stress(kin);
         }
 
-        [[nodiscard]] auto tangent(const StateVariableT& k) const {
+        [[nodiscard]] auto tangent(const strain_type& k) const {
             return material_.tangent(k);
         }
 
@@ -66,7 +66,7 @@ class MaterialPoint{// Legacy name for a continuum constitutive site.
             return material_.tangent(kin);
         }
 
-        void commit(const StateVariableT& k) {
+        void commit(const strain_type& k) {
             material_.commit(k);
         }
 
@@ -79,17 +79,17 @@ class MaterialPoint{// Legacy name for a continuum constitutive site.
         }
 
         // ─── State injection (FE² state transfer) ───────────────
-        void inject_internal_state(fall_n::mat::StateRef state) {
-            material_.inject_internal_state(state);
+        void set_state(fall_n::mat::StateRef state) {
+            material_.set_state(state);
         }
 
-        [[nodiscard]] bool supports_state_injection() const noexcept {
-            return material_.supports_state_injection();
+        [[nodiscard]] bool can_set_state() const noexcept {
+            return material_.can_set_state();
         }
 
         // ─── Internal state export (post-processing) ────────────
-        [[nodiscard]] fall_n::mat::InternalFieldSnapshot internal_field_snapshot() const {
-            return material_.internal_field_snapshot();
+        [[nodiscard]] fall_n::mat::FieldSnapshot internal_field_snapshot() const {
+            return material_.field_snapshot();
         }
 
         [[nodiscard]] fall_n::MaterialConstRef<MaterialPolicy> material_cref() const {
@@ -116,7 +116,7 @@ class MaterialPoint{// Legacy name for a continuum constitutive site.
         [[nodiscard]] const fall_n::geom::IntegrationPoint<dim>* integration_point() const noexcept { return gauss_point_; }
 
 
-        Eigen::Matrix<double, StateVariableT::num_components, StateVariableT::num_components> C() {return material_.C();}; 
+        Eigen::Matrix<double, strain_type::num_components, strain_type::num_components> tangent() {return material_.tangent();}; 
         //C() const {return material_.C();}; 
 
         MaterialPoint(MaterialT material)   : material_{material} {};

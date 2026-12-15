@@ -310,7 +310,7 @@ public:
     SubModelSolverResult solve(MultiscaleSubModel& sub,
                                const std::string& vtk_prefix = "") {
 
-        using Policy  = mat::ThreeDimensionalMaterial;
+        using Policy  = mat::Solid3D;
         constexpr std::size_t NDOF = 3;
 
         // ── 1. Build material through the factory contract ──
@@ -387,8 +387,8 @@ public:
 
         for (const auto& elem : M.elements()) {
             for (const auto& mp : elem.material_points()) {
-                const auto& strain = mp.current_state();
-                const auto  stress = mp.compute_response(strain);
+                const auto& strain = mp.strain();
+                const auto  stress = mp.stress(strain);
 
                 const auto& sv = stress.components();
                 const auto& ev = strain.components();
@@ -459,12 +459,12 @@ public:
             int nz,
             const std::string& vtk_prefix = "")
     {
-        using Policy  = mat::ThreeDimensionalMaterial;
+        using Policy  = mat::Solid3D;
         constexpr std::size_t NDOF = 3;
 
         // ── 1. Build materials ─────────────────────────────────────
         Material<Policy> concrete_mat = clone_concrete_factory_()->create();
-        Material<mat::UniaxialMaterial> rebar_mat =
+        Material<mat::Uniaxial> rebar_mat =
             make_rebar_factory_(steel)->create();
 
         // ── 2. Build heterogeneous element vector ──────────────────

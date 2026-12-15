@@ -21,14 +21,14 @@ using ProtocolKind = ReducedRCColumnMaterialProtocolKind;
 using StrainPoint = fall_n::cyclic_driver::StrainPoint;
 using UniaxialRecord = fall_n::cyclic_driver::UniaxialRecord;
 
-[[nodiscard]] mat::KentParkConcreteTensionConfig
+[[nodiscard]] mat::KentParkParameters
 to_concrete_tension_config(const ReducedRCColumnReferenceSpec& spec) noexcept
 {
-    return mat::KentParkConcreteTensionConfig{
-        .tensile_strength = spec.concrete_ft_ratio * spec.concrete_fpc_mpa,
-        .softening_multiplier = spec.concrete_tension_softening_multiplier,
-        .residual_tangent_ratio = spec.concrete_tension_residual_tangent_ratio,
-        .crack_transition_multiplier =
+    return mat::KentParkParameters{
+        .ft = spec.concrete_ft_ratio * spec.concrete_fpc_mpa,
+        .softening = spec.concrete_tension_softening_multiplier,
+        .residual_tangent = spec.concrete_tension_residual_tangent_ratio,
+        .transition =
             spec.concrete_tension_transition_multiplier,
     };
 }

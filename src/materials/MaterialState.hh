@@ -21,18 +21,18 @@ public:
            std::conditional_t<sizeof...(StateVariableTypes) == 1, SingleT, TupleT>;
 
     // Verify that the chosen storage policy satisfies the concept contract.
-    static_assert(fall_n::mat::StateStoragePolicyFor<StateStoragePolicy, StateVariableT>,
+    static_assert(fall_n::mat::StrainStorage<StateStoragePolicy, StateVariableT>,
                   "StateStoragePolicy does not satisfy StateStoragePolicyFor<StateVariableT>");
 
 private:
     StateStoragePolicy<StateVariableT> value_;
 
 public:
-    constexpr const StateVariableT& current_value() const noexcept { return value_.current_value(); }
+    constexpr const StateVariableT& current() const noexcept { return value_.current(); }
     constexpr const StateVariableT* current_value_p() const noexcept { return value_.current_value_p(); }
 
-    constexpr void update(const StateVariableT& s) { value_.update(s); }
-    constexpr void update(StateVariableT&& s) { value_.update(std::move(s)); }
+    constexpr void push(const StateVariableT& s) { value_.push(s); }
+    constexpr void push(StateVariableT&& s) { value_.push(std::move(s)); }
 
     [[nodiscard]] constexpr bool empty() const noexcept
         requires requires { { value_.empty() } -> std::convertible_to<bool>; }
@@ -52,28 +52,28 @@ public:
         return value_[i];
     }
 
-    constexpr void commit_trial()
-        requires requires { value_.commit_trial(); }
+    constexpr void commit()
+        requires requires { value_.commit(); }
     {
-        value_.commit_trial();
+        value_.commit();
     }
 
-    constexpr void revert_trial()
-        requires requires { value_.revert_trial(); }
+    constexpr void revert()
+        requires requires { value_.revert(); }
     {
-        value_.revert_trial();
+        value_.revert();
     }
 
-    [[nodiscard]] constexpr bool has_trial_value() const noexcept
-        requires requires { { value_.has_trial_value() } -> std::same_as<bool>; }
+    [[nodiscard]] constexpr bool has_trial() const noexcept
+        requires requires { { value_.has_trial() } -> std::same_as<bool>; }
     {
-        return value_.has_trial_value();
+        return value_.has_trial();
     }
 
-    [[nodiscard]] constexpr const StateVariableT& committed_value() const noexcept
-        requires requires { value_.committed_value(); }
+    [[nodiscard]] constexpr const StateVariableT& committed() const noexcept
+        requires requires { value_.committed(); }
     {
-        return value_.committed_value();
+        return value_.committed();
     }
 
     [[nodiscard]] constexpr const StateVariableT* committed_value_p() const noexcept
@@ -82,10 +82,10 @@ public:
         return value_.committed_value_p();
     }
 
-    [[nodiscard]] constexpr const StateVariableT& trial_value() const noexcept
-        requires requires { value_.trial_value(); }
+    [[nodiscard]] constexpr const StateVariableT& trial() const noexcept
+        requires requires { value_.trial(); }
     {
-        return value_.trial_value();
+        return value_.trial();
     }
 
     [[nodiscard]] constexpr const StateVariableT* trial_value_p() const noexcept

@@ -47,7 +47,7 @@ struct CyclicCrackBandConcrete3DState {
 
     double kappa{0.0};
     double damage{0.0};
-    double compression_strain_min{0.0};
+    double eps_min{0.0};
 
     Vec6 eps_committed = Vec6::Zero();
     Vec6 sigma_committed = Vec6::Zero();
@@ -62,10 +62,10 @@ struct CyclicCrackBandConcrete3DState {
     std::array<bool, 3> crack_closed{false, false, false};
 
     // Running maxima of max(sigma_1, 0) and of the Tresca radius.
-    static constexpr fall_n::mat::FractureHistoryMeasure fracture_history_measure =
-        fall_n::mat::FractureHistoryMeasure::principal_peak;
-    double sigma_o_max{0.0};
-    double tau_o_max{0.0};
+    static constexpr fall_n::mat::PeakMeasure fracture_history_measure =
+        fall_n::mat::PeakMeasure::principal_peak;
+    double max_principal{0.0};
+    double max_shear{0.0};
 
     [[nodiscard]] double d() const noexcept { return damage; }
 };
@@ -73,11 +73,11 @@ struct CyclicCrackBandConcrete3DState {
 namespace fall_n::mat {
 
 /// Exported fields: damage, smeared cracks and fracturing history.
-inline void fields(const CyclicCrackBandConcrete3DState& s, InternalFieldSnapshot& out)
+inline void fields(const CyclicCrackBandConcrete3DState& s, FieldSnapshot& out)
 {
     out.damage = s.damage;
     set_cracks(out, s);
-    set_fracture_history(out, s.sigma_o_max, s.tau_o_max, s.fracture_history_measure);
+    set_fracture_history(out, s.max_principal, s.max_shear, s.fracture_history_measure);
 }
 static_assert(FieldSource<CyclicCrackBandConcrete3DState>);
 
@@ -94,36 +94,36 @@ enum class CyclicCrackBandConcrete3DTangentMode {
 // Driver de deformacion equivalente del dano (fase 4 CAMP-F5.1). El
 // default reproduce la norma Mazars historica bit-identica; las
 // alternativas blindan la zona comprimida contra el dano por splitting.
-enum class CyclicCrackBandDamageDriver {
+enum class EquivalentStrain {
     // Norma Mazars de deformaciones principales positivas (historica).
-    mazars_positive_principal,
+    mazars,
     // von Mises modificado (de Vree 1995), k = fc/ft, nu de calibracion 0
     // (esta ley es diagonal: sus estados uniaxiales son de deformacion).
-    de_vree_modified_von_mises,
+    de_vree,
     // Norma Mazars por gamma(eps_min PEGAJOSO): correccion de triaxialidad
     // estilo Code_Aster/mu-model; gamma -> residual bajo compresion
     // principal fuerte, con memoria en compression_strain_min para cerrar
     // la fuga de ratchet de carga temprana.
-    mazars_compression_shielded
+    mazars_shielded
 };
 
-class CyclicCrackBandConcrete3D {
+class CyclicCrackBand3D {
 
 public:
-    using MaterialPolicyT = ThreeDimensionalMaterial;
-    using KinematicT = typename MaterialPolicyT::StrainT;
-    using ConjugateT = typename MaterialPolicyT::StressT;
-    using TangentT = TangentMatrix<KinematicT, ConjugateT>;
-    using InternalVariablesT = CyclicCrackBandConcrete3DState;
+    using space_type = Solid3D;
+    using strain_type = typename space_type::strain_type;
+    using stress_type = typename space_type::stress_type;
+    using tangent_type = TangentMatrix<strain_type, stress_type>;
+    using state_type = CyclicCrackBandConcrete3DState;
 
-    using StrainT = KinematicT;
-    using StressT = ConjugateT;
-    using ConstitutiveStateT = CommittedConstitutiveState<StrainT>;
-    using MaterialStateT = ConstitutiveStateT;
-    using StateVariableT = typename ConstitutiveStateT::StateVariableT;
+    using StrainT = strain_type;
+    using StressT = stress_type;
+    using storage_type = CommittedConstitutiveState<strain_type>;
+    using MaterialStateT = storage_type;
+    using StateVariableT = typename storage_type::StateVariableT;
 
-    static constexpr std::size_t dim = KinematicT::dim;
-    static constexpr std::size_t num_components = KinematicT::num_components;
+    static constexpr std::size_t dim = strain_type::dim;
+    static constexpr std::size_t num_components = strain_type::num_components;
 
 private:
     using Vec6 = Eigen::Matrix<double, 6, 1>;
@@ -139,7 +139,7 @@ private:
 
     double fpc_mpa_{30.0};
     double elastic_modulus_mpa_{30000.0};
-    double shear_modulus_mpa_{12500.0};
+    double G_{12500.0};
     double tensile_strength_mpa_{0.6};
     double fracture_energy_nmm_{0.06};
     double characteristic_length_mm_{100.0};
@@ -150,14 +150,14 @@ private:
     double large_opening_residual_shear_stiffness_ratio_{0.20};
     double shear_retention_decay_strain_{1.0};
     CrackShearTransferLawKind shear_transfer_law_kind_{
-        CrackShearTransferLawKind::opening_exponential};
+        CrackShearTransferLawKind::exponential};
     double crack_closure_shear_gain_{1.0};
     double open_crack_compression_transfer_ratio_{0.05};
     double crack_closure_strain_floor_multiplier_{1.0};
     double kent_park_z_slope_{0.0};
     double stirrup_shear_floor_ratio_{0.0};
-    CyclicCrackBandDamageDriver damage_driver_{
-        CyclicCrackBandDamageDriver::mazars_positive_principal};
+    EquivalentStrain damage_driver_{
+        EquivalentStrain::mazars};
     double de_vree_k_ratio_{10.0};
     double compression_shield_strain_{1.0e-3};
     double compression_shield_residual_{0.0};
@@ -169,7 +169,7 @@ private:
     double numerical_tangent_validation_tolerance_{0.50};
 
     [[nodiscard]] static Mat3 strain_tensor_from_voigt(
-        const KinematicT& strain) noexcept
+        const strain_type& strain) noexcept
     {
         Mat3 eps = Mat3::Zero();
         eps(0, 0) = strain[0];
@@ -239,20 +239,20 @@ private:
     // ratchet de carga temprana sin estado nuevo.
     [[nodiscard]] double effective_equivalent_strain(
         const PrincipalStrainState& principal,
-        const InternalVariablesT& alpha) const noexcept
+        const state_type& alpha) const noexcept
     {
         if (damage_driver_ !=
-            CyclicCrackBandDamageDriver::mazars_compression_shielded) {
+            EquivalentStrain::mazars_shielded) {
             return principal.equivalent_tensile_strain;
         }
         const double sticky_min = std::min(
-            alpha.compression_strain_min, principal.values(0));
+            alpha.eps_min, principal.values(0));
         return compression_shield_factor(sticky_min) *
                principal.equivalent_tensile_strain;
     }
 
     [[nodiscard]] PrincipalStrainState principal_strain_state(
-        const KinematicT& strain) const
+        const strain_type& strain) const
     {
         PrincipalStrainState out;
         Eigen::SelfAdjointEigenSolver<Mat3> solver{
@@ -265,7 +265,7 @@ private:
 
         out.equivalent_tensile_strain =
             damage_driver_ ==
-                    CyclicCrackBandDamageDriver::de_vree_modified_von_mises
+                    EquivalentStrain::de_vree
                 ? de_vree_equivalent_strain(out.values)
                 : mazars_equivalent_strain(out.values);
         return out;
@@ -307,8 +307,8 @@ private:
     }
 
     [[nodiscard]] double trial_damage(
-        const KinematicT& strain,
-        const InternalVariablesT& alpha) const
+        const strain_type& strain,
+        const state_type& alpha) const
     {
         const auto principal = principal_strain_state(strain);
         return damage_from_kappa(std::max(
@@ -316,8 +316,8 @@ private:
     }
 
     [[nodiscard]] double trial_kappa(
-        const KinematicT& strain,
-        const InternalVariablesT& alpha) const
+        const strain_type& strain,
+        const state_type& alpha) const
     {
         const auto principal = principal_strain_state(strain);
         return std::max(
@@ -476,15 +476,15 @@ private:
     [[nodiscard]] double residual_shear_stiffness_ratio(
         double kappa) const noexcept
     {
-        return opening_exponential_shear_floor(
+        return opening_floor(
             shear_transfer_parameters(),
             {.opening_strain = std::max(kappa - crack_onset_strain(), 0.0),
              .normal_strain = std::max(kappa - crack_onset_strain(), 0.0),
              .damage = damage_from_kappa(kappa),
-             .crack_onset_strain = crack_onset_strain()});
+             .cracking_strain = crack_onset_strain()});
     }
 
-    [[nodiscard]] CrackShearTransferLawParameters
+    [[nodiscard]] ShearRetention
     shear_transfer_parameters() const noexcept
     {
         return {
@@ -495,11 +495,11 @@ private:
             .opening_decay_strain = shear_retention_decay_strain_,
             .closure_shear_gain = crack_closure_shear_gain_,
             .max_closed_ratio = 1.0,
-            .closure_reference_strain_multiplier =
+            .closure_scale =
                 crack_closure_strain_floor_multiplier_,
             .stirrup_floor_ratio = stirrup_shear_floor_ratio_,
-            .strut_shield_reference_strain = strut_shield_reference_strain_,
-            .strut_shield_max_ratio = strut_shield_max_ratio_};
+            .shield_strain = strut_shield_reference_strain_,
+            .shield_ratio = strut_shield_max_ratio_};
     }
 
     // La fisura de esta ley es rotante: mientras exista traccion principal
@@ -510,9 +510,9 @@ private:
     // normal confirmada en el paso anterior, la confirmacion la reorientaba,
     // y las tensiones de cortante del estado convergido cambiaban al
     // confirmar sin que cambiara la deformacion.
-    [[nodiscard]] static bool crack_normal_follows_principal_direction(
+    [[nodiscard]] static bool follows_principal(
         const PrincipalStrainState& principal,
-        const InternalVariablesT& alpha) noexcept
+        const state_type& alpha) noexcept
     {
         return principal.max_principal_strain > 0.0 || alpha.num_cracks <= 0;
     }
@@ -520,11 +520,11 @@ private:
     // Deformacion normal a la fisura con la normal que la confirmacion de
     // este mismo estado dejaria guardada.
     [[nodiscard]] double crack_normal_strain(
-        const KinematicT& strain,
+        const strain_type& strain,
         const PrincipalStrainState& principal,
-        const InternalVariablesT& alpha) const
+        const state_type& alpha) const
     {
-        if (crack_normal_follows_principal_direction(principal, alpha)) {
+        if (follows_principal(principal, alpha)) {
             return principal.max_principal_strain;
         }
         const Eigen::Vector3d n = alpha.crack_normals[0].normalized();
@@ -534,8 +534,8 @@ private:
     [[nodiscard]] double damaged_shear_modulus(
         double damage,
         double kappa,
-        const KinematicT& strain,
-        const InternalVariablesT& alpha) const
+        const strain_type& strain,
+        const state_type& alpha) const
     {
         const double opening = std::max(kappa - crack_onset_strain(), 0.0);
         // Solo la compuerta de compresion y el escudo de puntal leen el
@@ -543,7 +543,7 @@ private:
         const bool gate_reads_normal_strain =
             shear_transfer_law_kind_ ==
             CrackShearTransferLawKind::
-                compression_gated_opening;
+                closure_gated;
         const bool strut_shield_armed = strut_shield_reference_strain_ > 0.0;
         double normal_strain = 0.0;
         // El escudo de puntal se alimenta de la deformacion principal
@@ -561,23 +561,23 @@ private:
             }
         }
         const double retained_fraction =
-            retained_crack_shear_ratio(
+            retention(
                 shear_transfer_parameters(),
                 {.opening_strain = opening,
                  .normal_strain = normal_strain,
                  .damage = damage,
-                 .crack_onset_strain = crack_onset_strain(),
-                 .strut_compression_strain = strut_strain});
-        return retained_fraction * shear_modulus_mpa_;
+                 .cracking_strain = crack_onset_strain(),
+                 .strut_strain = strut_strain});
+        return retained_fraction * G_;
     }
 
-    [[nodiscard]] TangentT secant_tangent(
-        const KinematicT& strain,
-        const InternalVariablesT& alpha,
+    [[nodiscard]] tangent_type secant_tangent(
+        const strain_type& strain,
+        const state_type& alpha,
         double damage,
         double kappa) const
     {
-        TangentT C = TangentT::Zero();
+        tangent_type C = tangent_type::Zero();
         C(0, 0) = normal_algorithmic_modulus(strain[0], damage, kappa);
         C(1, 1) = normal_algorithmic_modulus(strain[1], damage, kappa);
         C(2, 2) = normal_algorithmic_modulus(strain[2], damage, kappa);
@@ -594,33 +594,33 @@ private:
         return values.allFinite();
     }
 
-    [[nodiscard]] static bool is_finite_matrix(const TangentT& values) noexcept
+    [[nodiscard]] static bool is_finite_matrix(const tangent_type& values) noexcept
     {
         return values.allFinite();
     }
 
-    [[nodiscard]] KinematicT perturbed_strain(
-        const KinematicT& strain,
+    [[nodiscard]] strain_type perturbed_strain(
+        const strain_type& strain,
         std::size_t component,
         double perturbation) const
     {
         Vec6 values = strain.components();
         values(static_cast<Eigen::Index>(component)) += perturbation;
-        KinematicT out;
+        strain_type out;
         out.set_components(values);
         return out;
     }
 
     [[nodiscard]] Vec6 central_difference_column(
-        const KinematicT& strain,
-        const InternalVariablesT& alpha,
+        const strain_type& strain,
+        const state_type& alpha,
         std::size_t component,
         double step) const
     {
-        const auto plus_stress = compute_response(
+        const auto plus_stress = stress(
             perturbed_strain(strain, component, step),
             alpha);
-        const auto minus_stress = compute_response(
+        const auto minus_stress = stress(
             perturbed_strain(strain, component, -step),
             alpha);
         const Vec6 plus = plus_stress.components();
@@ -628,15 +628,15 @@ private:
         return (plus - minus) / (2.0 * step);
     }
 
-    [[nodiscard]] TangentT adaptive_central_tangent(
-        const KinematicT& strain,
-        const InternalVariablesT& alpha,
+    [[nodiscard]] tangent_type adaptive_central_tangent(
+        const strain_type& strain,
+        const state_type& alpha,
         bool allow_secant_fallback) const
     {
         const double damage = trial_damage(strain, alpha);
         const double kappa = trial_kappa(strain, alpha);
-        const TangentT secant = secant_tangent(strain, alpha, damage, kappa);
-        TangentT tangent = secant;
+        const tangent_type secant = secant_tangent(strain, alpha, damage, kappa);
+        tangent_type tangent = secant;
 
         const double strain_scale_floor =
             std::max({crack_onset_strain(), 1.0e-6, alpha.kappa});
@@ -677,8 +677,8 @@ private:
     }
 
     [[nodiscard]] Vec6 stress_components(
-        const KinematicT& strain,
-        const InternalVariablesT& alpha,
+        const strain_type& strain,
+        const state_type& alpha,
         double damage,
         double kappa) const
     {
@@ -694,9 +694,9 @@ private:
         return stress;
     }
 
-    [[nodiscard]] InternalVariablesT evolved_state(
-        const KinematicT& strain,
-        const InternalVariablesT& alpha) const
+    [[nodiscard]] state_type evolved_state(
+        const strain_type& strain,
+        const state_type& alpha) const
     {
         auto next = alpha;
         const auto principal = principal_strain_state(strain);
@@ -705,8 +705,8 @@ private:
             alpha.kappa,
             effective_equivalent_strain(principal, alpha));
         next.damage = damage_from_kappa(next.kappa);
-        next.compression_strain_min =
-            std::min(alpha.compression_strain_min, principal.values(0));
+        next.eps_min =
+            std::min(alpha.eps_min, principal.values(0));
 
         const Vec6 stress =
             stress_components(strain, next, next.damage, next.kappa);
@@ -717,7 +717,7 @@ private:
             next.num_cracks = 1;
             // Misma regla que crack_normal_strain: asi la tension evaluada
             // antes y despues de confirmar el mismo estado coincide.
-            if (crack_normal_follows_principal_direction(principal, alpha)) {
+            if (follows_principal(principal, alpha)) {
                 next.crack_normals[0] = principal.max_principal_direction;
             }
             next.crack_strain[0] =
@@ -745,19 +745,19 @@ private:
         const double sigma_o = std::max(stress_principal(2), 0.0);
         const double tau_o =
             0.5 * std::max(stress_principal(2) - stress_principal(0), 0.0);
-        next.sigma_o_max = std::max(alpha.sigma_o_max, sigma_o);
-        next.tau_o_max = std::max(alpha.tau_o_max, tau_o);
+        next.max_principal = std::max(alpha.max_principal, sigma_o);
+        next.max_shear = std::max(alpha.max_shear, tau_o);
 
         return next;
     }
 
 public:
-    CyclicCrackBandConcrete3D()
+    CyclicCrackBand3D()
     {
-        initialize_kent_park_descent();
+        init_z_slope();
     }
 
-    CyclicCrackBandConcrete3D(
+    CyclicCrackBand3D(
         double fpc_mpa,
         double elastic_modulus_mpa,
         double poisson_like_ratio,
@@ -775,7 +775,7 @@ public:
         CrackShearTransferLawKind
             shear_transfer_law_kind =
                 CrackShearTransferLawKind::
-                    opening_exponential,
+                    exponential,
         double crack_closure_shear_gain = 1.0)
         : fpc_mpa_{std::max(fpc_mpa, 1.0e-12)},
           elastic_modulus_mpa_{std::max(elastic_modulus_mpa, 1.0e-12)},
@@ -807,16 +807,16 @@ public:
     {
         const double bounded_poisson =
             std::clamp(poisson_like_ratio, -0.99, 0.49);
-        shear_modulus_mpa_ =
+        G_ =
             elastic_modulus_mpa_ / (2.0 * (1.0 + bounded_poisson));
         if (kent_park_z_slope > 0.0 && std::isfinite(kent_park_z_slope)) {
             kent_park_z_slope_ = kent_park_z_slope;
         } else {
-            initialize_kent_park_descent();
+            init_z_slope();
         }
     }
 
-    void initialize_kent_park_descent() noexcept
+    void init_z_slope() noexcept
     {
         const double eps_50u = std::max(
             (3.0 + 0.29 * fpc_mpa_) / (145.0 * fpc_mpa_ - 1000.0),
@@ -848,7 +848,7 @@ public:
         return characteristic_length_mm_;
     }
 
-    [[nodiscard]] double tensile_cracking_strain() const noexcept
+    [[nodiscard]] double cracking_strain() const noexcept
     {
         return crack_onset_strain();
     }
@@ -874,25 +874,25 @@ public:
         return large_opening_residual_shear_stiffness_ratio_;
     }
 
-    [[nodiscard]] double equivalent_crack_opening_mm(
-        const InternalVariablesT& alpha) const noexcept
+    [[nodiscard]] double crack_opening(
+        const state_type& alpha) const noexcept
     {
         return std::max(alpha.kappa - crack_onset_strain(), 0.0) *
                characteristic_length_mm_;
     }
 
-    [[nodiscard]] double retained_shear_stiffness_ratio(
-        const InternalVariablesT& alpha) const noexcept
+    [[nodiscard]] double shear_ratio(
+        const state_type& alpha) const noexcept
     {
         return std::max(
-            retained_crack_shear_floor(
+            retention_floor(
                 shear_transfer_parameters(),
                 {.opening_strain =
                      std::max(alpha.kappa - crack_onset_strain(), 0.0),
                  .normal_strain =
                      std::max(alpha.kappa - crack_onset_strain(), 0.0),
                  .damage = alpha.damage,
-                 .crack_onset_strain = crack_onset_strain()}),
+                 .cracking_strain = crack_onset_strain()}),
             1.0 - alpha.damage);
     }
 
@@ -901,16 +901,16 @@ public:
         return shear_retention_decay_strain_;
     }
 
-    [[nodiscard]] double kent_park_z_slope() const noexcept
+    [[nodiscard]] double z_slope() const noexcept
     {
         return kent_park_z_slope_;
     }
 
-    [[nodiscard]] ConjugateT compute_response(
-        const KinematicT& strain,
-        const InternalVariablesT& alpha) const
+    [[nodiscard]] stress_type stress(
+        const strain_type& strain,
+        const state_type& alpha) const
     {
-        ConjugateT stress;
+        stress_type stress;
         stress.set_components(
             stress_components(
                 strain,
@@ -920,9 +920,9 @@ public:
         return stress;
     }
 
-    [[nodiscard]] TangentT tangent(
-        const KinematicT& strain,
-        const InternalVariablesT& alpha) const
+    [[nodiscard]] tangent_type tangent(
+        const strain_type& strain,
+        const state_type& alpha) const
     {
         switch (tangent_mode_) {
         case CyclicCrackBandConcrete3DTangentMode::
@@ -973,7 +973,7 @@ public:
 
     // Driver de deformacion equivalente (fase 4). El default reproduce la
     // norma Mazars historica bit-identica.
-    void set_damage_driver(CyclicCrackBandDamageDriver driver) noexcept
+    void set_damage_driver(EquivalentStrain driver) noexcept
     {
         damage_driver_ = driver;
     }
@@ -1032,93 +1032,93 @@ public:
         }
     }
 
-    void commit(InternalVariablesT& alpha, const KinematicT& strain) const
+    void commit(state_type& alpha, const strain_type& strain) const
     {
         alpha = evolved_state(strain, alpha);
     }
 
-    [[nodiscard]] ConjugateT compute_response(
+    [[nodiscard]] stress_type stress(
         const fall_n::kin::Measures<3>& kin,
-        const InternalVariablesT& alpha) const
+        const state_type& alpha) const
     {
-        return compute_response(
-            make_kinematic_measure<KinematicT>(kin),
+        return stress(
+            make_strain<strain_type>(kin),
             alpha);
     }
 
-    [[nodiscard]] TangentT tangent(
+    [[nodiscard]] tangent_type tangent(
         const fall_n::kin::Measures<3>& kin,
-        const InternalVariablesT& alpha) const
+        const state_type& alpha) const
     {
         return tangent(
-            make_kinematic_measure<KinematicT>(kin),
+            make_strain<strain_type>(kin),
             alpha);
     }
 
     void commit(
-        InternalVariablesT& alpha,
+        state_type& alpha,
         const fall_n::kin::Measures<3>& kin) const
     {
-        commit(alpha, make_kinematic_measure<KinematicT>(kin));
+        commit(alpha, make_strain<strain_type>(kin));
     }
 
-    [[nodiscard]] ConjugateT compute_response(const KinematicT& strain) const
+    [[nodiscard]] stress_type stress(const strain_type& strain) const
     {
-        return compute_response(strain, state_);
+        return stress(strain, state_);
     }
 
-    [[nodiscard]] TangentT tangent(const KinematicT& strain) const
+    [[nodiscard]] tangent_type tangent(const strain_type& strain) const
     {
         return tangent(strain, state_);
     }
 
-    [[nodiscard]] ConjugateT compute_response(
+    [[nodiscard]] stress_type stress(
         const fall_n::kin::Measures<3>& kin) const
     {
-        return compute_response(
-            make_kinematic_measure<KinematicT>(kin));
+        return stress(
+            make_strain<strain_type>(kin));
     }
 
-    [[nodiscard]] TangentT tangent(
+    [[nodiscard]] tangent_type tangent(
         const fall_n::kin::Measures<3>& kin) const
     {
-        return tangent(make_kinematic_measure<KinematicT>(kin));
+        return tangent(make_strain<strain_type>(kin));
     }
 
-    void update(const KinematicT& strain)
+    void commit(const strain_type& strain)
     {
         commit(state_, strain);
     }
 
-    void update(const fall_n::kin::Measures<3>& kin)
+    void commit(const fall_n::kin::Measures<3>& kin)
     {
-        update(make_kinematic_measure<KinematicT>(kin));
+        commit(make_strain<strain_type>(kin));
     }
 
-    [[nodiscard]] const InternalVariablesT& internal_state() const
+    [[nodiscard]] const state_type& state() const
     {
         return state_;
     }
 
-    void set_internal_state(const InternalVariablesT& state)
+    void set_state(const state_type& state)
     {
         state_ = state;
     }
 
 private:
-    InternalVariablesT state_{};
+    state_type state_{};
 };
 
 static_assert(
-    ConstitutiveRelation<CyclicCrackBandConcrete3D>,
+    Law<CyclicCrackBand3D>,
     "CyclicCrackBandConcrete3D must satisfy ConstitutiveRelation");
 
 static_assert(
-    InelasticConstitutiveRelation<CyclicCrackBandConcrete3D>,
+    InelasticLaw<CyclicCrackBand3D>,
     "CyclicCrackBandConcrete3D must satisfy InelasticConstitutiveRelation");
 
 static_assert(
-    ExternallyStateDrivenConstitutiveRelation<CyclicCrackBandConcrete3D>,
+    DrivenLaw<CyclicCrackBand3D>,
     "CyclicCrackBandConcrete3D must support external state");
 
 }  // namespace fall_n::mat

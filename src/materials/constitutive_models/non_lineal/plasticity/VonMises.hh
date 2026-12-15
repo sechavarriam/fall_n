@@ -33,7 +33,7 @@ struct VonMises {
 
     // Equivalent (von Mises) stress:  σ_eq = √(3/2) ‖s‖
     template <std::size_t N>
-    [[nodiscard]] static double equivalent_stress(const TrialState<N>& trial) {
+    [[nodiscard]] static double equivalent_stress(const ElasticTrial<N>& trial) {
         if constexpr (N == 1) {
             // Uniaxial: σ_eq = |σ|  (J2 simplifies to this)
             return std::abs(trial.deviatoric[0]);
@@ -49,7 +49,7 @@ struct VonMises {
     // uses n̂ directly (the √(3/2) factor is absorbed into the consistency
     // parameter computation).
     template <std::size_t N>
-    [[nodiscard]] static Eigen::Vector<double, N> gradient(const TrialState<N>& trial) {
+    [[nodiscard]] static Eigen::Vector<double, N> gradient(const ElasticTrial<N>& trial) {
         if (trial.deviatoric_norm > 1e-30) {
             return trial.deviatoric / trial.deviatoric_norm;
         }

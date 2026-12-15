@@ -413,12 +413,12 @@ private:
         std::vector<double> max_principal_peak;
         std::vector<double> max_shear_peak;
 
-        void push(const mat::InternalFieldSnapshot& snap)
+        void push(const mat::FieldSnapshot& snap)
         {
-            const double sigma = snap.sigma_o_max.value();
-            const double tau = snap.tau_o_max.value();
+            const double sigma = snap.peak_normal.value();
+            const double tau = snap.peak_shear.value();
             const bool principal = snap.fracture_history_measure ==
-                mat::FractureHistoryMeasure::principal_peak;
+                mat::PeakMeasure::principal_peak;
             has_principal = has_principal || principal;
             has_octahedral = has_octahedral || !principal;
             sigma_o_peak.push_back(principal ? 0.0 : sigma);
@@ -1663,7 +1663,7 @@ public:
                 for (const auto& mp : mat_points) {
 
                     // ── Strain (always available) ────────────────────────
-                    const auto& state = mp.current_state();
+                    const auto& state = mp.strain();
                     const auto* sdata = state.data();
                     for (int c = 0; c < nvoigt; ++c)
                         strain_buf.push_back(sdata[c]);
@@ -1677,7 +1677,7 @@ public:
                     if constexpr (reports)
                         push_stress(element.reported_stress(gp, u_e));
                     else
-                        push_stress(mp.compute_response(state));
+                        push_stress(mp.stress(state));
                     ++gp;
 
                     // ── Inelastic internal state (runtime dispatch via
@@ -1695,7 +1695,7 @@ public:
                     if (snap.has_equivalent_plastic_strain()) {
                         has_eps_bar_p = true;
                         eps_bar_p_buf.push_back(
-                            snap.equivalent_plastic_strain.value());
+                            snap.eps_bar_p.value());
                     }
 
                     if (snap.has_damage()) {
@@ -2010,7 +2010,7 @@ public:
                     if (snap.has_equivalent_plastic_strain()) {
                         has_eps_bar_p = true;
                         eps_bar_p_buf.push_back(
-                            snap.equivalent_plastic_strain.value());
+                            snap.eps_bar_p.value());
                     }
                     if (snap.has_damage()) {
                         has_damage = true;

@@ -31,14 +31,14 @@
 namespace fall_n::mat {
 
 template <typename A, typename Relation>
-concept ReturnAlgorithmPolicy = requires(
+concept ReturnMapping = requires(
     const A& algorithm,
     const Relation& relation,
-    const typename Relation::StrainVectorT& total_strain,
-    const typename Relation::InternalVariablesT& alpha)
+    const typename Relation::vector_type& total_strain,
+    const typename Relation::state_type& alpha)
 {
     { algorithm.integrate(relation, total_strain, alpha) }
-        -> std::same_as<typename Relation::ReturnMapResultT>;
+        -> std::same_as<typename Relation::response_type>;
 };
 
 
@@ -53,30 +53,30 @@ concept ReturnAlgorithmPolicy = requires(
 //
 // =============================================================================
 
-struct StandardRadialReturnAlgorithm {
+struct RadialReturn {
     template <typename Relation>
     [[nodiscard]] auto integrate(
         const Relation& relation,
-        const typename Relation::StrainVectorT& total_strain,
-        const typename Relation::InternalVariablesT& alpha) const
-        -> typename Relation::ReturnMapResultT
+        const typename Relation::vector_type& total_strain,
+        const typename Relation::state_type& alpha) const
+        -> typename Relation::response_type
     {
         auto trial = relation.elastic_predictor(total_strain, alpha);
         auto eff = relation.effective_trial(trial, alpha);
-        const double f_trial = relation.evaluate_yield_function(eff, alpha);
+        const double f_trial = relation.yield_value(eff, alpha);
 
         if (f_trial <= 0.0) {
-            return relation.make_elastic_result(trial, alpha);
+            return relation.elastic_response(trial, alpha);
         }
 
         const double H_mod = relation.hardening_modulus(alpha);
         const double delta_gamma = relation.consistency_increment(f_trial, H_mod);
         const auto n_hat = relation.flow_direction(eff);
 
-        typename Relation::ReturnMapResultT out{};
+        typename Relation::response_type out{};
         out.stress = relation.corrected_stress(trial, delta_gamma, n_hat);
         out.tangent = relation.consistent_tangent(eff, delta_gamma, H_mod, n_hat);
-        out.alpha_new = relation.evolve_internal_variables(alpha, delta_gamma, n_hat);
+        out.state = relation.evolve_state(alpha, delta_gamma, n_hat);
         out.plastic = true;
         return out;
     }
@@ -96,32 +96,32 @@ struct StandardRadialReturnAlgorithm {
 // =============================================================================
 
 template <
-    typename LocalProblemT = ScalarConsistencyProblem<>,
-    typename LocalSolverT = NewtonLocalSolver<>
+    typename LocalProblemT = ConsistencyProblem<>,
+    typename LocalSolverT = Newton<>
 >
-struct LocalNonlinearReturnAlgorithm {
-    [[no_unique_address]] LocalProblemT local_problem_{};
-    [[no_unique_address]] LocalSolverT local_solver_{};
+struct ProblemReturn {
+    [[no_unique_address]] LocalProblemT problem{};
+    [[no_unique_address]] LocalSolverT solver{};
 
     /// Return map of a trial state. A local solve that ends without an
     /// acceptable solution (see local_solve_acceptable) throws
     /// fall_n::DomainError, so the global solver shortens the step instead of
     /// using the iterate.
     template <typename Relation>
-        requires LocalNonlinearProblem<
+        requires PointProblem<
                      LocalProblemT,
                      Relation,
-                     typename LocalProblemT::template ContextT<Relation>> &&
-                 LocalNonlinearSolverPolicy<
+                     typename LocalProblemT::template context_type<Relation>> &&
+                 ProblemSolver<
                      LocalSolverT,
                      LocalProblemT,
                      Relation,
-                     typename LocalProblemT::template ContextT<Relation>>
+                     typename LocalProblemT::template context_type<Relation>>
     [[nodiscard]] auto integrate(
         const Relation& relation,
-        const typename Relation::StrainVectorT& total_strain,
-        const typename Relation::InternalVariablesT& alpha) const
-        -> typename Relation::ReturnMapResultT
+        const typename Relation::vector_type& total_strain,
+        const typename Relation::state_type& alpha) const
+        -> typename Relation::response_type
     {
         return integrate_(relation, total_strain, alpha, /*report_failure=*/true);
     }
@@ -130,20 +130,20 @@ struct LocalNonlinearReturnAlgorithm {
     /// throws nothing for a local solve that stops early and keeps the
     /// iterate: the commit of a converged step cannot fail.
     template <typename Relation>
-        requires LocalNonlinearProblem<
+        requires PointProblem<
                      LocalProblemT,
                      Relation,
-                     typename LocalProblemT::template ContextT<Relation>> &&
-                 LocalNonlinearSolverPolicy<
+                     typename LocalProblemT::template context_type<Relation>> &&
+                 ProblemSolver<
                      LocalSolverT,
                      LocalProblemT,
                      Relation,
-                     typename LocalProblemT::template ContextT<Relation>>
+                     typename LocalProblemT::template context_type<Relation>>
     [[nodiscard]] auto integrate_committed(
         const Relation& relation,
-        const typename Relation::StrainVectorT& total_strain,
-        const typename Relation::InternalVariablesT& alpha) const
-        -> typename Relation::ReturnMapResultT
+        const typename Relation::vector_type& total_strain,
+        const typename Relation::state_type& alpha) const
+        -> typename Relation::response_type
     {
         return integrate_(relation, total_strain, alpha, /*report_failure=*/false);
     }
@@ -152,38 +152,38 @@ private:
     template <typename Relation>
     [[nodiscard]] auto integrate_(
         const Relation& relation,
-        const typename Relation::StrainVectorT& total_strain,
-        const typename Relation::InternalVariablesT& alpha,
+        const typename Relation::vector_type& total_strain,
+        const typename Relation::state_type& alpha,
         bool report_failure) const
-        -> typename Relation::ReturnMapResultT
+        -> typename Relation::response_type
     {
         auto trial = relation.elastic_predictor(total_strain, alpha);
         auto eff = relation.effective_trial(trial, alpha);
-        const double f_trial = relation.evaluate_yield_function(eff, alpha);
+        const double f_trial = relation.yield_value(eff, alpha);
 
         if (f_trial <= 0.0) {
-            return relation.make_elastic_result(trial, alpha);
+            return relation.elastic_response(trial, alpha);
         }
 
         const auto n_hat = relation.flow_direction(eff);
-        typename LocalProblemT::template ContextT<Relation> context{
+        typename LocalProblemT::template context_type<Relation> context{
             trial, eff, alpha, n_hat, f_trial
         };
 
         const auto solve_result =
-            local_solver_.solve(local_problem_, relation, context);
+            solver.solve(problem, relation, context);
         if (report_failure && !local_solve_acceptable(solve_result)) {
-            throw_local_solve_failure("plastic consistency return", solve_result);
+            throw_failure("plastic consistency return", solve_result);
         }
         const double delta_gamma = solve_result.solution;
         const auto alpha_new =
-            relation.evolve_internal_variables(alpha, delta_gamma, n_hat);
+            relation.evolve_state(alpha, delta_gamma, n_hat);
         const double H_mod = relation.hardening_modulus(alpha_new);
 
-        typename Relation::ReturnMapResultT out{};
+        typename Relation::response_type out{};
         out.stress = relation.corrected_stress(trial, delta_gamma, n_hat);
         out.tangent = relation.consistent_tangent(eff, delta_gamma, H_mod, n_hat);
-        out.alpha_new = alpha_new;
+        out.state = alpha_new;
         out.plastic = true;
         return out;
     }
@@ -210,39 +210,39 @@ private:
 // =============================================================================
 
 template <
-    typename ResidualPolicyT = StandardConsistencyResidual,
-    typename JacobianPolicyT = StandardConsistencyJacobian,
+    typename ResidualPolicyT = YieldResidual,
+    typename JacobianPolicyT = AnalyticJacobian,
     int MaxIterations = 20
 >
-struct NewtonConsistencyReturnAlgorithm {
-    using LocalProblemT =
-        ScalarConsistencyProblem<ResidualPolicyT, JacobianPolicyT>;
-    using LocalSolverT = NewtonLocalSolver<MaxIterations>;
+struct NewtonReturn {
+    using problem_type =
+        ConsistencyProblem<ResidualPolicyT, JacobianPolicyT>;
+    using solver_type = Newton<MaxIterations>;
 
-    [[no_unique_address]] LocalProblemT local_problem_{};
-    [[no_unique_address]] LocalSolverT local_solver_{};
+    [[no_unique_address]] problem_type problem{};
+    [[no_unique_address]] solver_type solver{};
 
     template <typename Relation>
     [[nodiscard]] auto integrate(
         const Relation& relation,
-        const typename Relation::StrainVectorT& total_strain,
-        const typename Relation::InternalVariablesT& alpha) const
-        -> typename Relation::ReturnMapResultT
+        const typename Relation::vector_type& total_strain,
+        const typename Relation::state_type& alpha) const
+        -> typename Relation::response_type
     {
-        return LocalNonlinearReturnAlgorithm<LocalProblemT, LocalSolverT>{
-            local_problem_, local_solver_
+        return ProblemReturn<problem_type, solver_type>{
+            problem, solver
         }.integrate(relation, total_strain, alpha);
     }
 
     template <typename Relation>
     [[nodiscard]] auto integrate_committed(
         const Relation& relation,
-        const typename Relation::StrainVectorT& total_strain,
-        const typename Relation::InternalVariablesT& alpha) const
-        -> typename Relation::ReturnMapResultT
+        const typename Relation::vector_type& total_strain,
+        const typename Relation::state_type& alpha) const
+        -> typename Relation::response_type
     {
-        return LocalNonlinearReturnAlgorithm<LocalProblemT, LocalSolverT>{
-            local_problem_, local_solver_
+        return ProblemReturn<problem_type, solver_type>{
+            problem, solver
         }.integrate_committed(relation, total_strain, alpha);
     }
 };

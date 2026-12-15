@@ -31,7 +31,7 @@
 
 namespace fall_n::mat {
 
-struct ConstitutiveCurveSample {
+struct CurveSample {
     double abscissa{0.0};
     double ordinate{0.0};
     double path_parameter{0.0};
@@ -42,8 +42,8 @@ template <typename SiteT, typename KinematicT>
 inline void commit_protocol_step(SiteT& site, const KinematicT& k) {
     if constexpr (requires { site.commit(k); }) {
         site.commit(k);
-    } else if constexpr (requires { site.update(k); }) {
-        site.update(k);
+    } else if constexpr (requires { site.commit(k); }) {
+        site.commit(k);
     } else {
         static_assert(std::is_void_v<SiteT>,
                       "Constitutive protocol requires either commit(k) or update(k).");
@@ -58,18 +58,18 @@ requires requires(const HistoryRange& history) {
     std::begin(history);
     std::end(history);
 }
-inline std::vector<ConstitutiveCurveSample> sample_constitutive_protocol(
+inline std::vector<CurveSample> sample_curve(
     SiteT& site,
     const HistoryRange& history,
     AbscissaProjector&& abscissa_of,
     OrdinateProjector&& ordinate_of)
 {
-    std::vector<ConstitutiveCurveSample> out;
+    std::vector<CurveSample> out;
 
     std::size_t step = 0;
     for (const auto& k : history) {
-        const auto response = site.compute_response(k);
-        out.push_back(ConstitutiveCurveSample{
+        const auto response = site.stress(k);
+        out.push_back(CurveSample{
             .abscissa = static_cast<double>(std::invoke(abscissa_of, k)),
             .ordinate = static_cast<double>(std::invoke(ordinate_of, response)),
             .path_parameter = static_cast<double>(step),

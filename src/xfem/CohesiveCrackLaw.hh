@@ -44,15 +44,15 @@ struct BilinearCohesiveLawParameters {
     double shear_traction_cap{std::numeric_limits<double>::infinity()};
     CohesiveCrackTangentMode tangent_mode{
         CohesiveCrackTangentMode::secant_positive};
-    mat::CrackShearTransferLawParameters shear_transfer_law{
+    mat::ShearRetention shear_transfer_law{
         .kind = mat::CrackShearTransferLawKind::
-            opening_exponential,
+            exponential,
         .residual_ratio = 0.0,
         .large_opening_ratio = 0.0,
         .opening_decay_strain = 1.0,
         .closure_shear_gain = 1.0,
         .max_closed_ratio = 1.0,
-        .closure_reference_strain_multiplier = 1.0};
+        .closure_scale = 1.0};
     // Los tres campos siguientes solo los lee la forma two_line. El valor
     // por defecto (linear) deja la ley historica bit a bit.
     CohesiveSofteningShape softening_shape{CohesiveSofteningShape::linear};
@@ -297,7 +297,7 @@ retained_crack_shear_ratio_differential(
         raw_shear_transfer.large_opening_ratio,
         p.residual_shear_fraction);
     const auto parameters =
-        mat::bounded_crack_shear_transfer_parameters(
+        mat::admissible(
             raw_shear_transfer);
 
     const Eigen::Vector3d& n = split.normal;
@@ -308,7 +308,7 @@ retained_crack_shear_ratio_differential(
     double open_floor = parameters.residual_ratio;
     Eigen::Vector3d open_floor_gradient = Eigen::Vector3d::Zero();
     if (parameters.kind !=
-        mat::CrackShearTransferLawKind::constant_residual &&
+        mat::CrackShearTransferLawKind::constant &&
         opening > 0.0 &&
         std::abs(parameters.large_opening_ratio -
                  parameters.residual_ratio) > 1.0e-14) {
@@ -327,7 +327,7 @@ retained_crack_shear_ratio_differential(
     double floor = open_floor;
     Eigen::Vector3d floor_gradient = open_floor_gradient;
     if (parameters.kind ==
-        mat::CrackShearTransferLawKind::stirrup_informed) {
+        mat::CrackShearTransferLawKind::stirrup_floor) {
         // The stirrup contribution is a constant added to the open floor
         // and the sum is capped at one. Below the cap the floor keeps the
         // slope of the open floor, and on the cap it is flat.
@@ -342,10 +342,10 @@ retained_crack_shear_ratio_differential(
     }
     if (parameters.kind ==
             mat::CrackShearTransferLawKind::
-                compression_gated_opening &&
+                closure_gated &&
         split.normal_opening < 0.0) {
         const double reference_floor =
-            parameters.closure_reference_strain_multiplier *
+            parameters.closure_scale *
             std::max(
                 p.tensile_strength /
                     std::max(p.normal_stiffness, 1.0e-12),
@@ -440,12 +440,12 @@ retained_crack_shear_ratio_differential(
         shear_transfer.large_opening_ratio,
         p.residual_shear_fraction);
     const double shear_ratio =
-        mat::retained_crack_shear_ratio(
+        mat::retention(
             shear_transfer,
             {.opening_strain = std::max(split.normal_opening, 0.0),
              .normal_strain = split.normal_opening,
              .damage = out.damage,
-             .crack_onset_strain =
+             .cracking_strain =
                  p.tensile_strength / std::max(p.normal_stiffness, 1.0e-12)});
     const double shear_scale = shear_ratio * p.shear_stiffness;
     const double slip = split.tangential_jump.norm();

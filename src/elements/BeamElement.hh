@@ -79,7 +79,7 @@ public:
 
 private:
     static constexpr auto dim          = Dim;
-    static constexpr auto num_strains  = BeamPolicy::StrainT::num_components;
+    static constexpr auto num_strains  = BeamPolicy::strain_type::num_components;
     static constexpr auto topological_dim = 1; // beam = 1D topology
 
     using StateVariableT  = typename BeamPolicy::StateVariableT;
@@ -183,7 +183,7 @@ private:
             const auto B_gp = B_local(xi_view[0]);
             StateVariableT strain;
             strain.set_components(B_gp * u_loc);
-            const auto sigma = sections_[gp].compute_response(strain);
+            const auto sigma = sections_[gp].stress(strain);
             f += w * dm * (B_gp.transpose() * sigma.components());
         }
         return f;
@@ -204,7 +204,7 @@ private:
             strain.set_components(B_gp * u_loc);
             K += w * dm * (B_gp.transpose() * sections_[gp].tangent(strain) * B_gp);
             if constexpr (!KinematicPolicy::is_linear) {
-                const auto sigma = sections_[gp].compute_response(strain);
+                const auto sigma = sections_[gp].stress(strain);
                 f += w * dm * (B_gp.transpose() * sigma.components());
             }
         }
@@ -381,7 +381,7 @@ public:
         std::size_t gp,
         const Eigen::Vector<double, total_dofs>& u_loc) const
     {
-        return sections_[gp].compute_response(sample_generalized_strain_at_gp(gp, u_loc));
+        return sections_[gp].stress(sample_generalized_strain_at_gp(gp, u_loc));
     }
 
     Eigen::Vector<double, Dim> sample_centerline_translation_local(
@@ -463,7 +463,7 @@ public:
             const double w  = geometry_->weight(gp);
             const double dm = geometry_->measure_density(xi_view);
             const auto B_gp = B_local(xi_view[0]);
-            K_loc += w * dm * (B_gp.transpose() * sections_[gp].C() * B_gp);
+            K_loc += w * dm * (B_gp.transpose() * sections_[gp].tangent() * B_gp);
         }
         return KinematicPolicy::template global_tangent<Dim>(k, K_loc, LocalVectorT::Zero());
     }
@@ -518,7 +518,7 @@ public:
             StateVariableT strain;
             strain.set_components(B_local(xi_view[0]) * k.local);
             sections_[gp].commit(strain);
-            sections_[gp].update_state(strain);
+            sections_[gp].set_strain(strain);
         }
         const LocalVectorT u = u_e.template head<total_dofs>();
         KinematicPolicy::template commit<Dim>(kinematic_state_, u);
@@ -620,11 +620,11 @@ public:
 #include "FiniteElementConcept.hh"
 
 // 2D Timoshenko beam
-static_assert(FiniteElement<BeamElement<fall_n::mat::TimoshenkoBeam2D, 2>>,
+static_assert(FiniteElement<BeamElement<fall_n::mat::Timoshenko2D, 2>>,
     "BeamElement<TimoshenkoBeam2D, 2> must satisfy FiniteElement");
 
 // 3D Timoshenko beam
-static_assert(FiniteElement<BeamElement<fall_n::mat::TimoshenkoBeam3D, 3>>,
+static_assert(FiniteElement<BeamElement<fall_n::mat::Timoshenko3D, 3>>,
     "BeamElement<TimoshenkoBeam3D, 3> must satisfy FiniteElement");
 
 

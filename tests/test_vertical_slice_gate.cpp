@@ -76,7 +76,7 @@ struct CurveRun {
 
 // Elastic reference: 20 load steps up to a total load of 1.
 static CurveRun run_elastic_reference() {
-    using Policy = fall_n::mat::ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
@@ -106,7 +106,7 @@ static CurveRun run_elastic_reference() {
 
 // J2 plasticity: 20 load steps with up to 4 bisection levels, same load.
 static CurveRun run_j2_incremental() {
-    using Policy = fall_n::mat::ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
@@ -258,7 +258,7 @@ TEST_CASE("load-displacement table") {
 // =============================================================================
 
 TEST_CASE("internal field snapshot exposes the plastic strain") {
-    using Policy = fall_n::mat::ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
@@ -289,7 +289,7 @@ TEST_CASE("internal field snapshot exposes the plastic strain") {
 
         if (snap.has_equivalent_plastic_strain()) {
             // Yielding occurred
-            double eps_bar_p = *snap.equivalent_plastic_strain;
+            double eps_bar_p = *snap.eps_bar_p;
             CHECK(eps_bar_p > 0.0);
         }
 
@@ -309,7 +309,7 @@ TEST_CASE("internal field snapshot exposes the plastic strain") {
 // =============================================================================
 
 TEST_CASE("explicit revert after commit preserves the committed state") {
-    using Policy = fall_n::mat::ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
@@ -336,7 +336,7 @@ TEST_CASE("explicit revert after commit preserves the committed state") {
     auto& elem0 = M.elements()[0];
     auto  snap_before = elem0.get_material_point(0).internal_field_snapshot();
     double eps_p_before = snap_before.has_equivalent_plastic_strain()
-                        ? *snap_before.equivalent_plastic_strain : 0.0;
+                        ? *snap_before.eps_bar_p : 0.0;
 
     // ── Explicit revert ──
     for (auto& elem : M.elements()) {
@@ -347,7 +347,7 @@ TEST_CASE("explicit revert after commit preserves the committed state") {
     // committed, so nothing changes (idempotent).
     auto snap_after = elem0.get_material_point(0).internal_field_snapshot();
     double eps_p_after = snap_after.has_equivalent_plastic_strain()
-                       ? *snap_after.equivalent_plastic_strain : 0.0;
+                       ? *snap_after.eps_bar_p : 0.0;
 
     INFO("eps_p_before = " << eps_p_before << ", eps_p_after = " << eps_p_after);
     CHECK(std::abs(eps_p_after - eps_p_before) < 1e-12);
@@ -358,7 +358,7 @@ TEST_CASE("explicit revert after commit preserves the committed state") {
 // =============================================================================
 
 TEST_CASE("loading leaves accumulated plastic strain") {
-    using Policy = fall_n::mat::ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
@@ -382,7 +382,7 @@ TEST_CASE("loading leaves accumulated plastic strain") {
     // plastic strain that would remain as residual deformation.
     auto  snap = M.elements()[0].get_material_point(0).internal_field_snapshot();
     double eps_bar_p = snap.has_equivalent_plastic_strain()
-                     ? *snap.equivalent_plastic_strain : 0.0;
+                     ? *snap.eps_bar_p : 0.0;
     INFO("eps_bar_p = " << eps_bar_p);
     CHECK(eps_bar_p > 0.0);
 }
@@ -392,7 +392,7 @@ TEST_CASE("loading leaves accumulated plastic strain") {
 // =============================================================================
 
 TEST_CASE("PETSc RAII wrappers are destroyed without abort") {
-    using Policy = fall_n::mat::ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::Solid3D;
 
     // All PETSc objects are created and destroyed within this scope.
     {

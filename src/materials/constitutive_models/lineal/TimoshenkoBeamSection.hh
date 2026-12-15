@@ -58,15 +58,15 @@ struct FromPoissonTag {};
 //  3D Timoshenko beam section (6 generalized strains, dim = 3)
 // ---------------------------------------------------------------------------
 
-class TimoshenkoBeamSection3D : public detail::ElasticRelation<TimoshenkoBeam3D> {
+class ElasticSection3D : public detail::LinearElastic<Timoshenko3D> {
 
 public:
-    using Base = detail::ElasticRelation<TimoshenkoBeam3D>;
+    using Base = detail::LinearElastic<Timoshenko3D>;
 
     // Inherit concept-conforming aliases
-    using Base::KinematicT;
-    using Base::ConjugateT;
-    using Base::TangentT;
+    using Base::strain_type;
+    using Base::stress_type;
+    using Base::tangent_type;
 
 private:
     // Material properties
@@ -110,17 +110,17 @@ public:
 
     // --- Build/update the section stiffness matrix ---------------------------
 
-    constexpr void update_section_stiffness() {
-        stiffness_matrix_.setZero();
-        stiffness_matrix_(0, 0) = axial_stiffness();        //  EA
-        stiffness_matrix_(1, 1) = bending_stiffness_y();    //  EI_y
-        stiffness_matrix_(2, 2) = bending_stiffness_z();    //  EI_z
-        stiffness_matrix_(3, 3) = shear_stiffness_y();      //  k_y · GA
-        stiffness_matrix_(4, 4) = shear_stiffness_z();      //  k_z · GA
-        stiffness_matrix_(5, 5) = torsional_stiffness();    //  GJ
+    constexpr void build_tangent() {
+        D_.setZero();
+        D_(0, 0) = axial_stiffness();        //  EA
+        D_(1, 1) = bending_stiffness_y();    //  EI_y
+        D_(2, 2) = bending_stiffness_z();    //  EI_z
+        D_(3, 3) = shear_stiffness_y();      //  k_y · GA
+        D_(4, 4) = shear_stiffness_z();      //  k_z · GA
+        D_(5, 5) = torsional_stiffness();    //  GJ
     }
 
-    constexpr void update_section_stiffness(
+    constexpr void build_tangent(
         double E,  double G,
         double A,  double Iy, double Iz, double J,
         double ky = 5.0 / 6.0, double kz = 5.0 / 6.0)
@@ -128,38 +128,38 @@ public:
         E_ = E;  G_ = G;
         A_ = A;  Iy_ = Iy;  Iz_ = Iz;  J_ = J;
         ky_ = ky;  kz_ = kz;
-        update_section_stiffness();
+        build_tangent();
     }
 
     // --- Allow direct full-matrix assignment (for coupled sections) ----------
 
-    void set_matrix(const TangentT& D) { stiffness_matrix_ = D; }
+    void set_matrix(const tangent_type& D) { D_ = D; }
 
     // --- Constructors --------------------------------------------------------
 
     // Full constructor: material + section properties
-    constexpr TimoshenkoBeamSection3D(
+    constexpr ElasticSection3D(
         double E,  double G,
         double A,  double Iy, double Iz, double J,
         double ky = 5.0 / 6.0, double kz = 5.0 / 6.0)
         : E_{E}, G_{G}, A_{A}, Iy_{Iy}, Iz_{Iz}, J_{J}, ky_{ky}, kz_{kz}
     {
-        update_section_stiffness();
+        build_tangent();
     }
 
     // Constructor from material properties + Poisson's ratio
     //   G is computed as  E / (2·(1 + ν))
-    constexpr TimoshenkoBeamSection3D(
+    constexpr ElasticSection3D(
         double E,  double nu,
         double A,  double Iy, double Iz, double J,
         double ky, double kz,
         FromPoissonTag)
         : E_{E}, G_{E / (2.0 * (1.0 + nu))}, A_{A}, Iy_{Iy}, Iz_{Iz}, J_{J}, ky_{ky}, kz_{kz}
     {
-        update_section_stiffness();
+        build_tangent();
     }
 
-    constexpr TimoshenkoBeamSection3D() = default;
+    constexpr ElasticSection3D() = default;
 
     // --- Testing / debugging -------------------------------------------------
 
@@ -181,13 +181,13 @@ public:
 //  2D Timoshenko beam section (3 generalized strains, dim = 2)
 // ---------------------------------------------------------------------------
 
-class TimoshenkoBeamSection2D : public detail::ElasticRelation<TimoshenkoBeam2D> {
+class ElasticSection2D : public detail::LinearElastic<Timoshenko2D> {
 
 public:
-    using Base = detail::ElasticRelation<TimoshenkoBeam2D>;
-    using Base::KinematicT;
-    using Base::ConjugateT;
-    using Base::TangentT;
+    using Base = detail::LinearElastic<Timoshenko2D>;
+    using Base::strain_type;
+    using Base::stress_type;
+    using Base::tangent_type;
 
 private:
     double E_{0.0};
@@ -201,38 +201,38 @@ public:
     constexpr double shear_modulus()      const { return G_; }
     constexpr double area()              const { return A_; }
     constexpr double moment_of_inertia() const { return I_; }
-    constexpr double shear_correction()  const { return k_; }
+    constexpr double shear_factor()  const { return k_; }
 
     constexpr double axial_stiffness()   const { return E_ * A_; }
     constexpr double bending_stiffness() const { return E_ * I_; }
     constexpr double shear_stiffness()   const { return k_ * G_ * A_; }
 
-    constexpr void update_section_stiffness() {
-        stiffness_matrix_.setZero();
-        stiffness_matrix_(0, 0) = axial_stiffness();
-        stiffness_matrix_(1, 1) = bending_stiffness();
-        stiffness_matrix_(2, 2) = shear_stiffness();
+    constexpr void build_tangent() {
+        D_.setZero();
+        D_(0, 0) = axial_stiffness();
+        D_(1, 1) = bending_stiffness();
+        D_(2, 2) = shear_stiffness();
     }
 
-    constexpr void update_section_stiffness(
+    constexpr void build_tangent(
         double E,  double G,
         double A,  double I,
         double k = 5.0 / 6.0)
     {
         E_ = E;  G_ = G;  A_ = A;  I_ = I;  k_ = k;
-        update_section_stiffness();
+        build_tangent();
     }
 
-    constexpr TimoshenkoBeamSection2D(
+    constexpr ElasticSection2D(
         double E,  double G,
         double A,  double I,
         double k = 5.0 / 6.0)
         : E_{E}, G_{G}, A_{A}, I_{I}, k_{k}
     {
-        update_section_stiffness();
+        build_tangent();
     }
 
-    constexpr TimoshenkoBeamSection2D() = default;
+    constexpr ElasticSection2D() = default;
 
     void print_section_properties() const {
         std::cout << "=== Timoshenko Beam Section 2D ===" << std::endl;
@@ -250,24 +250,24 @@ public:
 // =============================================================================
 
 static_assert(
-    ConstitutiveRelation<TimoshenkoBeamSection3D>,
+    Law<ElasticSection3D>,
     "TimoshenkoBeamSection3D must satisfy ConstitutiveRelation");
 
 static_assert(
-    ElasticConstitutiveRelation<TimoshenkoBeamSection3D>,
+    LinearLaw<ElasticSection3D>,
     "TimoshenkoBeamSection3D must satisfy ElasticConstitutiveRelation");
 
 static_assert(
-    ConstitutiveRelation<TimoshenkoBeamSection2D>,
+    Law<ElasticSection2D>,
     "TimoshenkoBeamSection2D must satisfy ConstitutiveRelation");
 
 static_assert(
-    ElasticConstitutiveRelation<TimoshenkoBeamSection2D>,
+    LinearLaw<ElasticSection2D>,
     "TimoshenkoBeamSection2D must satisfy ElasticConstitutiveRelation");
 
 // Verify that the base ElasticRelation also satisfies (redundant but documents intent)
 static_assert(
-    ElasticConstitutiveRelation<detail::ElasticRelation<TimoshenkoBeam3D>>,
+    LinearLaw<detail::LinearElastic<Timoshenko3D>>,
     "ElasticRelation<TimoshenkoBeam3D> must satisfy ElasticConstitutiveRelation");
 
 }  // namespace fall_n::mat

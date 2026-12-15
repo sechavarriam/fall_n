@@ -52,7 +52,7 @@
 
 namespace fall_n::mat {
 
-struct InternalFieldSnapshot {
+struct FieldSnapshot {
 
     // ── Inelastic strain tensor (Voigt notation) ─────────────────────────
     //  Populated when the constitutive model has plastic_strain / eps_p().
@@ -62,7 +62,7 @@ struct InternalFieldSnapshot {
 
     // ── Equivalent plastic strain scalar (ε̄ᵖ) ──────────────────────────
     //  Populated when the hardening state carries equivalent_plastic_strain.
-    std::optional<double> equivalent_plastic_strain{};
+    std::optional<double> eps_bar_p{};
 
     // ── (Future) backstress tensor β — for kinematic hardening ───────────
     //  std::optional<std::span<const double>> backstress{};
@@ -106,9 +106,9 @@ struct InternalFieldSnapshot {
     // ── Fracturing history invariants — for concrete models ─────────────
     //  The meaning of the pair depends on the law; fracture_history_measure
     //  names it (see MaterialBranch.hh).
-    std::optional<double> sigma_o_max{};
-    std::optional<double> tau_o_max{};
-    std::optional<FractureHistoryMeasure> fracture_history_measure{};
+    std::optional<double> peak_normal{};
+    std::optional<double> peak_shear{};
+    std::optional<PeakMeasure> fracture_history_measure{};
     std::optional<KoBathe3DSolutionMode> solution_mode{};
     std::optional<double> trial_sigma_o{};
     std::optional<double> trial_tau_o{};
@@ -133,15 +133,15 @@ struct InternalFieldSnapshot {
 
     // ── Query helpers ────────────────────────────────────────────────────
     [[nodiscard]] bool has_plastic_strain()            const noexcept { return plastic_strain.has_value(); }
-    [[nodiscard]] bool has_equivalent_plastic_strain()  const noexcept { return equivalent_plastic_strain.has_value(); }
+    [[nodiscard]] bool has_equivalent_plastic_strain()  const noexcept { return eps_bar_p.has_value(); }
     [[nodiscard]] bool has_damage()                     const noexcept { return damage.has_value(); }
     [[nodiscard]] bool has_cracks()                     const noexcept { return num_cracks.has_value(); }
-    [[nodiscard]] bool has_fracture_history()            const noexcept { return sigma_o_max.has_value(); }
-    [[nodiscard]] bool has_no_flow_diagnostics()         const noexcept {
+    [[nodiscard]] bool has_fracture_history()            const noexcept { return peak_normal.has_value(); }
+    [[nodiscard]] bool has_report()         const noexcept {
         return no_flow_stabilization_iterations.has_value()
             || no_flow_stabilized.has_value();
     }
-    [[nodiscard]] bool has_uniaxial_concrete_history()    const noexcept {
+    [[nodiscard]] bool has_uniaxial()    const noexcept {
         return kent_park_branch.has_value()
             || history_closure_strain.has_value()
             || history_max_tensile_strain.has_value();
@@ -165,7 +165,7 @@ struct GaussFieldRecord {
     std::vector<double>     stress;           // Voigt notation
     std::vector<double>     strain;           // Voigt notation
     std::vector<double>     pstrain_storage;  // owned copy of plastic strain
-    InternalFieldSnapshot   snapshot;         // internal state (cracks, etc.)
+    FieldSnapshot   snapshot;         // internal state (cracks, etc.)
 };
 
 
@@ -180,13 +180,13 @@ struct GaussFieldRecord {
 // ═══════════════════════════════════════════════════════════════════════════
 
 template <class State>
-concept FieldSource = requires(const State& s, InternalFieldSnapshot& out) { fields(s, out); };
+concept FieldSource = requires(const State& s, FieldSnapshot& out) { fields(s, out); };
 
 
 
 /// Plastic strain (Voigt) as a view into the state.
 template <class Vector>
-void set_plastic_strain(InternalFieldSnapshot& out, const Vector& eps_p)
+void set_plastic_strain(FieldSnapshot& out, const Vector& eps_p)
 {
     out.plastic_strain = std::span<const double>(eps_p.data(), eps_p.size());
 }
@@ -195,7 +195,7 @@ void set_plastic_strain(InternalFieldSnapshot& out, const Vector& eps_p)
 /// crack_strain_max and crack_closed: normals are promoted to 3D (z = 0 for a
 /// plane state) for the glyph export of up to three cracks.
 template <class State>
-void set_cracks(InternalFieldSnapshot& out, const State& s)
+void set_cracks(FieldSnapshot& out, const State& s)
 {
     out.num_cracks = s.num_cracks;
     using Normal = std::remove_cvref_t<decltype(s.crack_normals[0])>;
@@ -232,11 +232,11 @@ void set_cracks(InternalFieldSnapshot& out, const State& s)
 ///
 /// The caller passes the two peaks of its own state: each law names them by what they
 /// measure, and `measure` says which pair they are.
-inline void set_fracture_history(InternalFieldSnapshot& out, double normal, double shear,
-                                 FractureHistoryMeasure measure)
+inline void set_fracture_history(FieldSnapshot& out, double normal, double shear,
+                                 PeakMeasure measure)
 {
-    out.sigma_o_max = normal;
-    out.tau_o_max = shear;
+    out.peak_normal = normal;
+    out.peak_shear = shear;
     out.fracture_history_measure = measure;
 }
 

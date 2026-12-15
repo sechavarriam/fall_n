@@ -65,12 +65,12 @@ FE2CaseContext build_fe2_case_context(
     });
 
     mat::MindlinShellMaterial slab_relation{SLAB_E, NU_RC, SLAB_T};
-    const auto slab_mat = Material<mat::MindlinReissnerShell3D>{
+    const auto slab_mat = Material<mat::Shell3D>{
         slab_relation, mat::ElasticUpdate{}};
 
     auto builder = StructuralModelBuilder<
         BeamElemT2, ShellElemT,
-        mat::TimoshenkoBeam3D, mat::MindlinReissnerShell3D>{};
+        mat::Timoshenko3D, mat::Shell3D>{};
     builder.set_frame_material("Columns", col_mat);
     builder.set_shell_material("Slabs", slab_mat);
 

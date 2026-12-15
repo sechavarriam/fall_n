@@ -49,8 +49,8 @@ FE2StepDiagnostics collect_fe2_step_diagnostics(
             diagnostics.max_num_cracks_at_point,
             solve.max_num_cracks_at_point);
         const auto cs = ev.crack_summary();
-        diagnostics.total_cracked_gps += cs.num_cracked_gps;
-        diagnostics.total_cracks += cs.total_cracks;
+        diagnostics.total_cracked_gps += cs.num_cracked_points;
+        diagnostics.total_cracks += cs.num_cracks;
         if (cs.damage_scalar_available) {
             if (!diagnostics.damage_scalar_available) {
                 diagnostics.peak_submodel_damage_scalar = cs.max_damage_scalar;
@@ -77,7 +77,7 @@ FE2StepDiagnostics collect_fe2_step_diagnostics(
         }
         diagnostics.max_opening = std::max(
             diagnostics.max_opening, cs.max_opening);
-        diagnostics.submodel_cracks.push_back(cs.total_cracks);
+        diagnostics.submodel_cracks.push_back(cs.num_cracks);
     }
 
     diagnostics.peak_damage =
@@ -107,8 +107,8 @@ FE2StepDiagnostics collect_fe2_failed_step_diagnostics(
         }
 
         const auto cs = ev.last_attempted_crack_summary();
-        diagnostics.total_cracked_gps += cs.num_cracked_gps;
-        diagnostics.total_cracks += cs.total_cracks;
+        diagnostics.total_cracked_gps += cs.num_cracked_points;
+        diagnostics.total_cracks += cs.num_cracks;
         if (cs.damage_scalar_available) {
             if (!diagnostics.damage_scalar_available) {
                 diagnostics.peak_submodel_damage_scalar = cs.max_damage_scalar;
@@ -135,7 +135,7 @@ FE2StepDiagnostics collect_fe2_failed_step_diagnostics(
         }
         diagnostics.max_opening = std::max(
             diagnostics.max_opening, cs.max_opening);
-        diagnostics.submodel_cracks.push_back(cs.total_cracks);
+        diagnostics.submodel_cracks.push_back(cs.num_cracks);
     }
 
     return diagnostics;

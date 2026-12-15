@@ -49,7 +49,7 @@ TEST_CASE("material point forwards the coordinate view") {
     CHECK(mp.data() == gp.data());
     CHECK(approx(mp.coord(1), 0.5));
     CHECK(approx(mp.weight(), 2.0));
-    CHECK(approx(mp.constitutive_cref().C()(0, 0), material.C()(0, 0)));
+    CHECK(approx(mp.constitutive_cref().tangent()(0, 0), material.tangent()(0, 0)));
 }
 
 TEST_CASE("material section forwards the integration point view") {
@@ -62,7 +62,7 @@ TEST_CASE("material section forwards the integration point view") {
     gp.set_weight(1.5);
     ms.bind_integration_point(gp);
 
-    static_assert(fall_n::geom::AffinePoint<MaterialSection<fall_n::mat::TimoshenkoBeam3D>>);
+    static_assert(fall_n::geom::AffinePoint<MaterialSection<fall_n::mat::Timoshenko3D>>);
     CHECK(ms.integration_point() == &gp);
     CHECK(ms.data() == gp.data());
     CHECK(approx(ms.coord(0), 0.75));

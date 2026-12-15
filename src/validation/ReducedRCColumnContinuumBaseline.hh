@@ -369,7 +369,7 @@ struct ReducedRCColumnContinuumRunSpec {
     mat::CrackShearTransferLawKind
         concrete_crack_band_shear_transfer_law_kind{
             mat::CrackShearTransferLawKind::
-                opening_exponential};
+                exponential};
     double concrete_crack_band_closure_shear_gain{1.0};
     double concrete_crack_band_open_compression_transfer_ratio{0.05};
     double kobathe_crack_eta_n_override{-1.0};

@@ -46,9 +46,9 @@ static constexpr double E_STEEL  = 200000.0;  // MPa
 static constexpr double FY_HIGH  = 1.0e12;    // MPa (effectively infinite yield)
 static constexpr double B_HARD   = 0.01;      // hardening ratio (irrelevant)
 
-fall_n::Material<fall_n::mat::UniaxialMaterial> make_elastic_steel() {
-    fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPintoSteel> inst{E_STEEL, FY_HIGH, B_HARD};
-    return fall_n::Material<fall_n::mat::UniaxialMaterial>{std::move(inst), fall_n::mat::InelasticUpdate{}};
+fall_n::Material<fall_n::mat::Uniaxial> make_elastic_steel() {
+    fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPinto> inst{E_STEEL, FY_HIGH, B_HARD};
+    return fall_n::Material<fall_n::mat::Uniaxial>{std::move(inst), fall_n::mat::InelasticUpdate{}};
 }
 
 
@@ -72,7 +72,7 @@ struct TrussTestFixture {
         domain.build();
     }
 
-    TrussElement<3> make_truss(fall_n::Material<fall_n::mat::UniaxialMaterial> mat) {
+    TrussElement<3> make_truss(fall_n::Material<fall_n::mat::Uniaxial> mat) {
         return TrussElement<3>{&domain.cell(0), std::move(mat), area};
     }
 };
@@ -99,7 +99,7 @@ struct QuadraticTrussTestFixture {
         domain.build();
     }
 
-    TrussElement<3, 3> make_truss(fall_n::Material<fall_n::mat::UniaxialMaterial> mat)
+    TrussElement<3, 3> make_truss(fall_n::Material<fall_n::mat::Uniaxial> mat)
     {
         return TrussElement<3, 3>{&domain.cell(0), std::move(mat), area};
     }
@@ -594,7 +594,7 @@ TEST_CASE("commit and revert of the material state") {
     truss.commit_material_state(u1);
 
     // Check committed state
-    auto state1 = truss.material().current_state();
+    auto state1 = truss.material().strain();
     CHECK(approx_eq(state1[0], 0.001, 1e-8));
 
     // Step 2: commit with ε = 0.005
@@ -603,13 +603,13 @@ TEST_CASE("commit and revert of the material state") {
     VecAssemblyEnd(u1);
 
     truss.commit_material_state(u1);
-    auto state2 = truss.material().current_state();
+    auto state2 = truss.material().strain();
     CHECK(approx_eq(state2[0], 0.005, 1e-8));
 
     // Step 3: revert. After commit(0.005) the committed state is 0.005,
     // so revert keeps it at 0.005.
     truss.revert_material_state();
-    auto state3 = truss.material().current_state();
+    auto state3 = truss.material().strain();
     CHECK(approx_eq(state3[0], 0.005, 1e-8));
 
     VecDestroy(&u1);

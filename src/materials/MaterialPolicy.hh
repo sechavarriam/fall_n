@@ -32,23 +32,23 @@
 namespace fall_n::mat {
 
 template <std::size_t N>
-class SolidMaterial {
+class ContinuumSpace {
 public:
-    using StrainT        = Strain<N>;
-    using StressT        = Stress<N>;
-    using StateVariableT = StrainT;
+    using strain_type        = Strain<N>;
+    using stress_type        = Stress<N>;
+    using StateVariableT = strain_type;
 
-    static constexpr std::size_t dim = StrainT::dim;
-    static constexpr bool is_continuum_space = true;
+    static constexpr std::size_t dim = strain_type::dim;
+    static constexpr bool is_continuum = true;
     static constexpr bool is_structural_space = false;
 
 private:
-    constexpr SolidMaterial()  = default;
-    constexpr ~SolidMaterial() = default;
+    constexpr ContinuumSpace()  = default;
+    constexpr ~ContinuumSpace() = default;
 };
 
 template <std::size_t N>
-using ContinuumConstitutiveSpace = SolidMaterial<N>;
+using ContinuumConstitutiveSpace = ContinuumSpace<N>;
 
 using UniaxialConstitutiveSpace         = ContinuumConstitutiveSpace<1>;
 using PlaneConstitutiveSpace            = ContinuumConstitutiveSpace<3>; // Plane Stress or Plane Strain
@@ -56,10 +56,10 @@ using AxisymmetricConstitutiveSpace     = ContinuumConstitutiveSpace<4>;
 using ThreeDimensionalConstitutiveSpace = ContinuumConstitutiveSpace<6>;
 
 // Legacy aliases kept for backward compatibility.
-using UniaxialMaterial          = UniaxialConstitutiveSpace;
-using PlaneMaterial             = PlaneConstitutiveSpace;
+using Uniaxial          = UniaxialConstitutiveSpace;
+using Plane2D             = PlaneConstitutiveSpace;
 using AxisymmetricMaterial      = AxisymmetricConstitutiveSpace;
-using ThreeDimensionalMaterial  = ThreeDimensionalConstitutiveSpace;
+using Solid3D  = ThreeDimensionalConstitutiveSpace;
 
 
 // =============================================================================
@@ -77,24 +77,24 @@ using ThreeDimensionalMaterial  = ThreeDimensionalConstitutiveSpace;
 //
     
 template <std::size_t N, std::size_t Dim> requires (N > 0 && Dim > 0 && Dim <= 3)
-class BeamMaterial {
+class BeamSpace {
 public:
-    using StrainT        = BeamGeneralizedStrain<N, Dim>;
-    using StressT        = BeamSectionForces<N>;
-    using StateVariableT = StrainT;
+    using strain_type        = BeamStrain<N, Dim>;
+    using stress_type        = BeamResultants<N>;
+    using StateVariableT = strain_type;
 
     static constexpr std::size_t dim = Dim;
-    static constexpr bool is_continuum_space = false;
+    static constexpr bool is_continuum = false;
     static constexpr bool is_structural_space = true;
 
 private:
-    constexpr BeamMaterial()  = default;
-    constexpr ~BeamMaterial() = default;
+    constexpr BeamSpace()  = default;
+    constexpr ~BeamSpace() = default;
 };
 
 // 3D Timoshenko beam: 6 generalized strains {ε, κ_y, κ_z, γ_y, γ_z, θ'}
 template <std::size_t N, std::size_t Dim>
-using BeamConstitutiveSpace = BeamMaterial<N, Dim>;
+using BeamConstitutiveSpace = BeamSpace<N, Dim>;
 
 using TimoshenkoBeamConstitutiveSpace3D = BeamConstitutiveSpace<6, 3>;
 
@@ -105,9 +105,9 @@ using TimoshenkoBeamConstitutiveSpace2D = BeamConstitutiveSpace<3, 2>;
 using EulerBernoulliBeamConstitutiveSpace2D = BeamConstitutiveSpace<2, 2>;
 
 // Legacy aliases kept for backward compatibility.
-using TimoshenkoBeam3D       = TimoshenkoBeamConstitutiveSpace3D;
-using TimoshenkoBeam2D       = TimoshenkoBeamConstitutiveSpace2D;
-using EulerBernoulliBeam2D   = EulerBernoulliBeamConstitutiveSpace2D;
+using Timoshenko3D       = TimoshenkoBeamConstitutiveSpace3D;
+using Timoshenko2D       = TimoshenkoBeamConstitutiveSpace2D;
+using EulerBernoulli2D   = EulerBernoulliBeamConstitutiveSpace2D;
 
 
 // =============================================================================
@@ -126,30 +126,30 @@ using EulerBernoulliBeam2D   = EulerBernoulliBeamConstitutiveSpace2D;
 
 template <std::size_t N, std::size_t Dim>
     requires (N > 0 && Dim > 0 && Dim <= 3)
-class ShellMaterial {
+class ShellSpace {
 public:
-    using StrainT        = ShellGeneralizedStrain<N, Dim>;
-    using StressT        = ShellResultants<N>;
-    using StateVariableT = StrainT;
+    using strain_type        = ShellStrain<N, Dim>;
+    using stress_type        = ShellResultants<N>;
+    using StateVariableT = strain_type;
 
     static constexpr std::size_t dim = Dim;
-    static constexpr bool is_continuum_space = false;
+    static constexpr bool is_continuum = false;
     static constexpr bool is_structural_space = true;
 
 private:
-    constexpr ShellMaterial()  = default;
-    constexpr ~ShellMaterial() = default;
+    constexpr ShellSpace()  = default;
+    constexpr ~ShellSpace() = default;
 };
 
 // Mindlin-Reissner shell in 3D: 8 generalized strains
 //   { ε₁₁, ε₂₂, γ₁₂, κ₁₁, κ₂₂, κ₁₂, γ₁₃, γ₂₃ }
 template <std::size_t N, std::size_t Dim>
-using ShellConstitutiveSpace = ShellMaterial<N, Dim>;
+using ShellConstitutiveSpace = ShellSpace<N, Dim>;
 
 using MindlinReissnerShellConstitutiveSpace3D = ShellConstitutiveSpace<8, 3>;
 
 // Legacy alias kept for backward compatibility.
-using MindlinReissnerShell3D = MindlinReissnerShellConstitutiveSpace3D;
+using Shell3D = MindlinReissnerShellConstitutiveSpace3D;
 
 }  // namespace fall_n::mat
 

@@ -49,19 +49,19 @@
 class OrthotropicBilinearConcreteProxy {
 
 public:
-    using MaterialPolicyT = fall_n::mat::ThreeDimensionalMaterial;
-    using KinematicT = typename MaterialPolicyT::StrainT;
-    using ConjugateT = typename MaterialPolicyT::StressT;
-    using TangentT = fall_n::mat::TangentMatrix<KinematicT, ConjugateT>;
+    using space_type = fall_n::mat::Solid3D;
+    using strain_type = typename space_type::strain_type;
+    using stress_type = typename space_type::stress_type;
+    using tangent_type = fall_n::mat::TangentMatrix<strain_type, stress_type>;
 
-    using StrainT = KinematicT;
-    using StressT = ConjugateT;
-    using ConstitutiveStateT = CommittedConstitutiveState<StrainT>;
-    using MaterialStateT = ConstitutiveStateT;
-    using StateVariableT = typename ConstitutiveStateT::StateVariableT;
+    using StrainT = strain_type;
+    using StressT = stress_type;
+    using storage_type = CommittedConstitutiveState<strain_type>;
+    using MaterialStateT = storage_type;
+    using StateVariableT = typename storage_type::StateVariableT;
 
-    static constexpr std::size_t dim = KinematicT::dim;
-    static constexpr std::size_t num_components = KinematicT::num_components;
+    static constexpr std::size_t dim = strain_type::dim;
+    static constexpr std::size_t num_components = strain_type::num_components;
 
 private:
     // Initial elastic moduli per normal axis (compression / tension, MPa).
@@ -222,9 +222,9 @@ public:
         return shear_moduli_mpa_;
     }
 
-    [[nodiscard]] TangentT tangent(const KinematicT& strain) const
+    [[nodiscard]] tangent_type tangent(const strain_type& strain) const
     {
-        TangentT C = TangentT::Zero();
+        tangent_type C = tangent_type::Zero();
         C(0, 0) = axis_response(0, strain[0]).tangent;
         C(1, 1) = axis_response(1, strain[1]).tangent;
         C(2, 2) = axis_response(2, strain[2]).tangent;
@@ -234,9 +234,9 @@ public:
         return C;
     }
 
-    [[nodiscard]] ConjugateT compute_response(const KinematicT& strain) const
+    [[nodiscard]] stress_type stress(const strain_type& strain) const
     {
-        ConjugateT stress;
+        stress_type stress;
         Eigen::Matrix<double, 6, 1> s = Eigen::Matrix<double, 6, 1>::Zero();
         s[0] = axis_response(0, strain[0]).stress;
         s[1] = axis_response(1, strain[1]).stress;
@@ -250,7 +250,7 @@ public:
 };
 
 static_assert(
-    fall_n::mat::ConstitutiveRelation<OrthotropicBilinearConcreteProxy>,
+    fall_n::mat::Law<OrthotropicBilinearConcreteProxy>,
     "OrthotropicBilinearConcreteProxy must satisfy ConstitutiveRelation");
 
 #endif // FALL_N_CONSTITUTIVE_ORTHOTROPIC_BILINEAR_CONCRETE_PROXY_HH

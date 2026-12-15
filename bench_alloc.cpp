@@ -144,12 +144,12 @@ int main(int argc, char** argv)
     std::println("Hex27 cell: {} nodes, {} integration points, {} dof", nn, ngp, ndof);
     std::println("");
 
-    Material<mat::ThreeDimensionalMaterial> material{
+    Material<mat::Solid3D> material{
         mat::ContinuumCyclicCrackBandConcreteMaterial{
-            mat::CyclicCrackBandConcrete3D{30.0, 30000.0, 0.2, 3.0, 0.06, 60.0}},
+            mat::CyclicCrackBand3D{30.0, 30000.0, 0.2, 3.0, 0.06, 60.0}},
         mat::InelasticUpdate{}};
 
-    using ContElem = ContinuumElement<mat::ThreeDimensionalMaterial, 3, kin::SmallStrain>;
+    using ContElem = ContinuumElement<mat::Solid3D, 3, kin::SmallStrain>;
     ContElem elem{&geo, material};
 
     Eigen::VectorXd u_e(static_cast<Eigen::Index>(ndof));
@@ -187,7 +187,7 @@ int main(int argc, char** argv)
     }
     {
         reset();
-        auto ct = elem.get_material_point(0).C();
+        auto ct = elem.get_material_point(0).tangent();
         report("material tangent call, one Gauss point");
         if (ct(0, 0) == 12345.0) std::println("");
     }
@@ -209,8 +209,8 @@ int main(int argc, char** argv)
     report("copy of one FEM_Element (type-erased checkpoint)");
 
     reset();
-    { Material<mat::ThreeDimensionalMaterial> mcopy = material;
-      if (mcopy.supports_state_injection() && false) std::println(""); }
+    { Material<mat::Solid3D> mcopy = material;
+      if (mcopy.can_set_state() && false) std::println(""); }
     report("copy of one Material<> (one Gauss point)");
 
     // Does the "persistent scratch" in NLAnalysis::FormJacobian actually reuse

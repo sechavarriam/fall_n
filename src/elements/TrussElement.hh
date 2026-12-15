@@ -47,7 +47,7 @@ class TrussElement {
     };
 
     fall_n::mesh::Cell<Dim>* geometry_{};
-    std::vector<fall_n::Material<fall_n::mat::UniaxialMaterial>> materials_{};
+    std::vector<fall_n::Material<fall_n::mat::Uniaxial>> materials_{};
     double area_{0.0};
     double reference_length_{0.0};
     double density_{0.0};
@@ -75,7 +75,7 @@ class TrussElement {
         }
     }
 
-    void initialize_material_sites_(fall_n::Material<fall_n::mat::UniaxialMaterial> prototype)
+    void initialize_material_sites_(fall_n::Material<fall_n::mat::Uniaxial> prototype)
     {
         materials_.clear();
         materials_.reserve(geometry_->num_points());
@@ -218,7 +218,7 @@ class TrussElement {
             const auto state = evaluate_quadrature_state_(gp, u_e);
             fall_n::mat::Strain<1> strain(state.strain);
             materials_[gp].commit(strain);
-            materials_[gp].update_state(std::move(strain));
+            materials_[gp].set_strain(std::move(strain));
         }
     }
 
@@ -230,12 +230,12 @@ class TrussElement {
         for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
             const auto state = evaluate_quadrature_state_(gp, u_e);
             const auto sigma =
-                materials_[gp].compute_response(fall_n::mat::Strain<1>{state.strain});
+                materials_[gp].stress(fall_n::mat::Strain<1>{state.strain});
 
             fall_n::mat::GaussFieldRecord rec;
             rec.strain = {state.strain, 0.0, 0.0, 0.0, 0.0, 0.0};
             rec.stress = {sigma.components(), 0.0, 0.0, 0.0, 0.0, 0.0};
-            rec.snapshot = materials_[gp].internal_field_snapshot();
+            rec.snapshot = materials_[gp].field_snapshot();
             records.push_back(std::move(rec));
         }
         return records;
@@ -244,7 +244,7 @@ class TrussElement {
 public:
     TrussElement(
         fall_n::mesh::Cell<Dim>* geometry,
-        fall_n::Material<fall_n::mat::UniaxialMaterial> material,
+        fall_n::Material<fall_n::mat::Uniaxial> material,
         double area)
         : geometry_{geometry}
         , area_{area}
@@ -283,23 +283,23 @@ public:
         return use_green_lagrange_strain_;
     }
 
-    [[nodiscard]] const fall_n::Material<fall_n::mat::UniaxialMaterial>& material() const noexcept
+    [[nodiscard]] const fall_n::Material<fall_n::mat::Uniaxial>& material() const noexcept
     {
         return materials_.front();
     }
 
-    [[nodiscard]] fall_n::Material<fall_n::mat::UniaxialMaterial>& material() noexcept
+    [[nodiscard]] fall_n::Material<fall_n::mat::Uniaxial>& material() noexcept
     {
         return materials_.front();
     }
 
-    [[nodiscard]] const std::vector<fall_n::Material<fall_n::mat::UniaxialMaterial>>& materials() const
+    [[nodiscard]] const std::vector<fall_n::Material<fall_n::mat::Uniaxial>>& materials() const
         noexcept
     {
         return materials_;
     }
 
-    [[nodiscard]] std::vector<fall_n::Material<fall_n::mat::UniaxialMaterial>>& materials() noexcept
+    [[nodiscard]] std::vector<fall_n::Material<fall_n::mat::Uniaxial>>& materials() noexcept
     {
         return materials_;
     }
@@ -337,7 +337,7 @@ public:
         for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
             const auto state =
                 evaluate_quadrature_state_(gp, FVectorT::Zero());
-            const double E = materials_[gp].C()(0, 0);
+            const double E = materials_[gp].tangent()(0, 0);
             K_e += (area_ * state.weight_measure * E) *
                    (state.B.transpose() * state.B);
         }
@@ -353,7 +353,7 @@ public:
         for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
             const auto state = evaluate_quadrature_state_(gp, u_e);
             const auto sigma =
-                materials_[gp].compute_response(fall_n::mat::Strain<1>{state.strain});
+                materials_[gp].stress(fall_n::mat::Strain<1>{state.strain});
             f_e += (area_ * state.weight_measure * sigma.components()) *
                    state.B.transpose();
         }
@@ -379,7 +379,7 @@ public:
         for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
             const auto state = evaluate_quadrature_state_(gp, u_e);
             const auto sigma =
-                materials_[gp].compute_response(fall_n::mat::Strain<1>{state.strain});
+                materials_[gp].stress(fall_n::mat::Strain<1>{state.strain});
             f_e += (area_ * state.weight_measure * sigma.components()) *
                    state.B.transpose();
         }
@@ -401,7 +401,7 @@ public:
             K_e += (area_ * state.weight_measure * Et) *
                    (state.B.transpose() * state.B);
             const auto sigma =
-                materials_[gp].compute_response(fall_n::mat::Strain<1>{state.strain});
+                materials_[gp].stress(fall_n::mat::Strain<1>{state.strain});
             add_green_lagrange_geometric_stiffness_(
                 K_e, state, sigma.components());
         }
@@ -426,7 +426,7 @@ public:
             K_e += (area_ * state.weight_measure * Et) *
                    (state.B.transpose() * state.B);
             const auto sigma =
-                materials_[gp].compute_response(fall_n::mat::Strain<1>{state.strain});
+                materials_[gp].stress(fall_n::mat::Strain<1>{state.strain});
             add_green_lagrange_geometric_stiffness_(
                 K_e, state, sigma.components());
         }
@@ -468,7 +468,7 @@ public:
     void inject_material_state(fall_n::mat::StateRef state)
     {
         for (auto& material : materials_) {
-            material.inject_internal_state(state);
+            material.set_state(state);
         }
     }
 
@@ -478,7 +478,7 @@ public:
                std::ranges::all_of(
                    materials_,
                    [](const auto& material) {
-                       return material.supports_state_injection();
+                       return material.can_set_state();
                    });
     }
 

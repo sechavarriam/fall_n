@@ -52,7 +52,7 @@ struct AssociatedFlow {
     template <std::size_t N, typename YieldF>
     [[nodiscard]] Eigen::Vector<double, N> direction(
         const YieldF& yield,
-        const TrialState<N>& trial) const
+        const ElasticTrial<N>& trial) const
     {
         return yield.gradient(trial);
     }

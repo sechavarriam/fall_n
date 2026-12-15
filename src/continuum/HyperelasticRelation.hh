@@ -72,7 +72,7 @@ namespace fall_n::mat {
 /// Normal components are unchanged.
 template <std::size_t dim>
     requires fall_n::math::Embeddable<dim>
-fall_n::math::SymmetricTensor2<dim> strain_eng_to_tensor(
+fall_n::math::SymmetricTensor2<dim> to_tensor(
         const Strain<fall_n::math::voigt_size<dim>()>& strain) noexcept {
     constexpr std::size_t N = fall_n::math::voigt_size<dim>();
     Eigen::Matrix<double, static_cast<int>(N), 1> v;
@@ -91,7 +91,7 @@ fall_n::math::SymmetricTensor2<dim> strain_eng_to_tensor(
 /// as SymmetricTensor2::voigt().  A direct component copy suffices.
 template <std::size_t dim>
     requires fall_n::math::Embeddable<dim>
-Stress<fall_n::math::voigt_size<dim>()> tensor_to_stress(
+Stress<fall_n::math::voigt_size<dim>()> to_stress(
         const fall_n::math::SymmetricTensor2<dim>& S) noexcept {
     Stress<fall_n::math::voigt_size<dim>()> stress;
     for (std::size_t k = 0; k < fall_n::math::voigt_size<dim>(); ++k)
@@ -104,27 +104,27 @@ Stress<fall_n::math::voigt_size<dim>()> tensor_to_stress(
 //  HyperelasticRelation<Model>
 // =============================================================================
 
-template <HyperelasticModelConcept Model>
+template <StoredEnergy Model>
 class HyperelasticRelation {
 
 public:
     // ── Constants ────────────────────────────────────────────────────────────
 
     static constexpr std::size_t dim = Model::dimension;
-    static constexpr std::size_t N   = fall_n::math::voigt_size<dim>();
+    static constexpr std::size_t num_components   = fall_n::math::voigt_size<dim>();
 
     // ── Type aliases required by ConstitutiveRelation concept ─────────────────
 
-    using MaterialPolicyT = SolidMaterial<N>;
-    using MaterialPolicy  = MaterialPolicyT;    // alias for Material<> type-erasure (OwningMaterialModel)
-    using KinematicT      = Strain<N>;
-    using ConjugateT      = Stress<N>;
-    using TangentT        = TangentMatrix<KinematicT, ConjugateT>;
+    using space_type = ContinuumSpace<num_components>;
+    using MaterialPolicy  = space_type;    // alias for Material<> type-erasure (OwningMaterialModel)
+    using strain_type      = Strain<num_components>;
+    using stress_type      = Stress<num_components>;
+    using tangent_type        = TangentMatrix<strain_type, stress_type>;
 
     // Legacy aliases for backward compatibility
-    using StrainT        = KinematicT;
-    using StressT        = ConjugateT;
-    using StateVariableT = KinematicT;
+    using StrainT        = strain_type;
+    using StressT        = stress_type;
+    using StateVariableT = strain_type;
 
     // ── ConstitutiveRelation interface (Level 1) ─────────────────────────────
 
@@ -133,21 +133,21 @@ public:
     /// The input strain is in engineering Voigt form (γ = 2ε on shears),
     /// as produced by KinematicPolicy::evaluate().  Internally converts
     /// to tensor Voigt, evaluates S = ∂W/∂E, and converts back.
-    [[nodiscard]] ConjugateT
-    compute_response(const KinematicT& strain) const {
-        auto E = strain_eng_to_tensor<dim>(strain);
-        auto S = model_.second_piola_kirchhoff(E);
-        return tensor_to_stress<dim>(S);
+    [[nodiscard]] stress_type
+    stress(const strain_type& strain) const {
+        auto E = to_tensor<dim>(strain);
+        auto S = potential_.second_piola_kirchhoff(E);
+        return to_stress<dim>(S);
     }
 
     /// Material tangent evaluated at the given engineering Voigt strain.
     ///
     /// Returns the mixed Voigt tangent (N × N matrix) that maps engineering
     /// strain to tensor stress:  S_tensor = ℂ_mixed · ε_engineering.
-    [[nodiscard]] TangentT
-    tangent(const KinematicT& strain) const {
-        auto E = strain_eng_to_tensor<dim>(strain);
-        return model_.material_tangent(E).matrix();
+    [[nodiscard]] tangent_type
+    tangent(const strain_type& strain) const {
+        auto E = to_tensor<dim>(strain);
+        return potential_.material_tangent(E).matrix();
     }
 
     /// Direct continuum carrier overload for finite-strain continuum elements.
@@ -156,20 +156,20 @@ public:
     /// Material<> erasure while allowing the constitutive driver to pass a
     /// richer continuum bundle containing F, detF and explicit strain tensors.
     /// Hyperelastic models consume the Green-Lagrange strain directly.
-    [[nodiscard]] ConjugateT
-    compute_response(const fall_n::kin::Measures<dim>& kin) const {
-        auto S = model_.second_piola_kirchhoff(kin.green_lagrange);
+    [[nodiscard]] stress_type
+    stress(const fall_n::kin::Measures<dim>& kin) const {
+        auto S = potential_.second_piola_kirchhoff(kin.green_lagrange);
         if (kin.stress_measure == fall_n::kin::StressMeasure::second_piola) {
-            return tensor_to_stress<dim>(S);
+            return to_stress<dim>(S);
         }
         auto sigma = fall_n::math::cauchy_stress(S, kin.F);
-        return tensor_to_stress<dim>(sigma);
+        return to_stress<dim>(sigma);
     }
 
     /// Tangent evaluated from the continuum carrier.
-    [[nodiscard]] TangentT
+    [[nodiscard]] tangent_type
     tangent(const fall_n::kin::Measures<dim>& kin) const {
-        auto C = model_.material_tangent(kin.green_lagrange);
+        auto C = potential_.material_tangent(kin.green_lagrange);
         if (kin.stress_measure == fall_n::kin::StressMeasure::second_piola) {
             return C.matrix();
         }
@@ -181,29 +181,29 @@ public:
     //  Available only when the model has a constant tangent (e.g. SVK).
     //  This enables MaterialInstance<SVKRelation<3>>::C() and tangent().
 
-    [[nodiscard]] TangentT tangent() const
-        requires (Model::constant_tangent)
+    [[nodiscard]] tangent_type tangent() const
+        requires (Model::has_constant_tangent)
     {
-        return model_.material_tangent().matrix();
+        return potential_.material_tangent().matrix();
     }
 
     // ── Energy evaluation ────────────────────────────────────────────────────
 
     /// Stored-energy density from engineering Voigt strain.
-    [[nodiscard]] double energy(const KinematicT& strain) const {
-        auto E = strain_eng_to_tensor<dim>(strain);
-        return model_.energy(E);
+    [[nodiscard]] double energy(const strain_type& strain) const {
+        auto E = to_tensor<dim>(strain);
+        return potential_.energy(E);
     }
 
     /// Stored-energy density from the continuum carrier.
     [[nodiscard]] double energy(const fall_n::kin::Measures<dim>& kin) const {
-        return model_.energy(kin.green_lagrange);
+        return potential_.energy(kin.green_lagrange);
     }
 
     // ── Model access ─────────────────────────────────────────────────────────
 
-    [[nodiscard]] const Model& model() const noexcept { return model_; }
-    [[nodiscard]]       Model& model()       noexcept { return model_; }
+    [[nodiscard]] const Model& potential() const noexcept { return potential_; }
+    [[nodiscard]]       Model& potential()       noexcept { return potential_; }
 
     // ── Constructors ─────────────────────────────────────────────────────────
 
@@ -212,18 +212,18 @@ public:
     template <typename... Args>
         requires std::constructible_from<Model, Args...>
     explicit constexpr HyperelasticRelation(Args&&... args)
-        : model_{std::forward<Args>(args)...} {}
+        : potential_{std::forward<Args>(args)...} {}
 
     /// Copy from a pre-built model.
     ///   auto svk = SVK<3>::from_E_nu(200.0, 0.3);
     ///   HyperelasticRelation<SVK<3>> rel{svk};
-    explicit constexpr HyperelasticRelation(const Model& m) : model_{m} {}
-    explicit constexpr HyperelasticRelation(Model&& m) : model_{std::move(m)} {}
+    explicit constexpr HyperelasticRelation(const Model& m) : potential_{m} {}
+    explicit constexpr HyperelasticRelation(Model&& m) : potential_{std::move(m)} {}
 
     constexpr HyperelasticRelation() noexcept = default;
 
 private:
-    Model model_{};
+    Model potential_{};
 };
 
 
@@ -235,7 +235,7 @@ template <std::size_t dim>
 using SVKRelation = HyperelasticRelation<SaintVenantKirchhoff<dim>>;
 
 template <std::size_t dim>
-using NeoHookeanRelation = HyperelasticRelation<CompressibleNeoHookean<dim>>;
+using NeoHookeanRelation = HyperelasticRelation<NeoHookean<dim>>;
 
 
 // =============================================================================
@@ -243,17 +243,17 @@ using NeoHookeanRelation = HyperelasticRelation<CompressibleNeoHookean<dim>>;
 // =============================================================================
 
 // SVK — constant tangent → satisfies ElasticConstitutiveRelation
-static_assert(ConstitutiveRelation<SVKRelation<1>>);
-static_assert(ConstitutiveRelation<SVKRelation<2>>);
-static_assert(ConstitutiveRelation<SVKRelation<3>>);
-static_assert(ElasticConstitutiveRelation<SVKRelation<1>>);
-static_assert(ElasticConstitutiveRelation<SVKRelation<2>>);
-static_assert(ElasticConstitutiveRelation<SVKRelation<3>>);
+static_assert(Law<SVKRelation<1>>);
+static_assert(Law<SVKRelation<2>>);
+static_assert(Law<SVKRelation<3>>);
+static_assert(LinearLaw<SVKRelation<1>>);
+static_assert(LinearLaw<SVKRelation<2>>);
+static_assert(LinearLaw<SVKRelation<3>>);
 
 // Neo-Hookean — state-dependent tangent → only ConstitutiveRelation
-static_assert(ConstitutiveRelation<NeoHookeanRelation<1>>);
-static_assert(ConstitutiveRelation<NeoHookeanRelation<2>>);
-static_assert(ConstitutiveRelation<NeoHookeanRelation<3>>);
+static_assert(Law<NeoHookeanRelation<1>>);
+static_assert(Law<NeoHookeanRelation<2>>);
+static_assert(Law<NeoHookeanRelation<3>>);
 
 
 }  // namespace fall_n::mat

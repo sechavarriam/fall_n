@@ -76,7 +76,7 @@ public:
 
 private:
     static constexpr std::size_t dim         = 3;
-    static constexpr std::size_t num_strains = ShellPolicy::StrainT::num_components; // 8
+    static constexpr std::size_t num_strains = ShellPolicy::strain_type::num_components; // 8
 
     using StateVariableT   = typename ShellPolicy::StateVariableT;
     using MaterialT        = fall_n::Material<ShellPolicy>;
@@ -271,7 +271,7 @@ private:
             const double dm = geometry_->measure_density(xi_view);
 
             auto B_gp = B_local(xi_view[0], xi_view[1]);
-            auto C    = sections_[gp].C();
+            auto C    = sections_[gp].tangent();
 
             K_loc += w * dm * (B_gp.transpose() * C * B_gp);
         }
@@ -358,7 +358,7 @@ public:
         std::size_t gp,
         const Eigen::Vector<double, total_dofs>& u_loc) const
     {
-        return sections_[gp].compute_response(sample_generalized_strain_at_gp(gp, u_loc));
+        return sections_[gp].stress(sample_generalized_strain_at_gp(gp, u_loc));
     }
 
     Eigen::Vector3d sample_mid_surface_translation_local(
@@ -434,7 +434,7 @@ public:
             const double dm  = geometry_->measure_density(xi_view);
 
             auto B_gp = B_local(xi, eta);
-            auto C    = sections_[gp].C();
+            auto C    = sections_[gp].tangent();
 
             K_loc += w * dm * (B_gp.transpose() * C * B_gp);
         }
@@ -484,7 +484,7 @@ public:
             StateVariableT strain;
             strain.set_components(B_gp * u_loc);
 
-            auto sigma = sections_[gp].compute_response(strain);
+            auto sigma = sections_[gp].stress(strain);
             f_loc += w * dm * (B_gp.transpose() * sigma.components());
         }
 
@@ -523,7 +523,7 @@ public:
             K_loc += w * dm * (B_gp.transpose() * C_t * B_gp);
 
             if constexpr (!KinematicPolicy::is_linear) {
-                auto sigma = sections_[gp].compute_response(strain);
+                auto sigma = sections_[gp].stress(strain);
                 f_loc += w * dm * (B_gp.transpose() * sigma.components());
             }
         }
@@ -580,7 +580,7 @@ public:
             strain.set_components(B_gp * u_loc);
 
             sections_[gp].commit(strain);
-            sections_[gp].update_state(strain);
+            sections_[gp].set_strain(strain);
         }
     }
 
@@ -664,17 +664,17 @@ public:
 // =============================================================================
 
 // MITC4: 4-node bilinear (backward-compatible with original ShellElement)
-template <typename ShellPolicy = fall_n::mat::MindlinReissnerShell3D,
+template <typename ShellPolicy = fall_n::mat::Shell3D,
           typename KinPolicy   = fall_n::kin::shell::SmallRotation>
 using MITC4Shell = MITCShellElement<4, ShellPolicy, fall_n::kin::shell::MITC4Shear, KinPolicy>;
 
 // MITC9: 9-node biquadratic
-template <typename ShellPolicy = fall_n::mat::MindlinReissnerShell3D,
+template <typename ShellPolicy = fall_n::mat::Shell3D,
           typename KinPolicy   = fall_n::kin::shell::SmallRotation>
 using MITC9Shell = MITCShellElement<9, ShellPolicy, fall_n::kin::shell::MITC9Shear, KinPolicy>;
 
 // MITC16: 16-node bicubic
-template <typename ShellPolicy = fall_n::mat::MindlinReissnerShell3D,
+template <typename ShellPolicy = fall_n::mat::Shell3D,
           typename KinPolicy   = fall_n::kin::shell::SmallRotation>
 using MITC16Shell = MITCShellElement<16, ShellPolicy, fall_n::kin::shell::MITC16Shear, KinPolicy>;
 
@@ -693,7 +693,7 @@ static_assert(FiniteElement<MITC9Shell<>>,
 static_assert(FiniteElement<MITC16Shell<>>,
     "MITC16Shell must satisfy FiniteElement");
 
-static_assert(FiniteElement<MITC4Shell<fall_n::mat::MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>>,
+static_assert(FiniteElement<MITC4Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>,
     "MITC4Shell with the corotational shell implementation must satisfy FiniteElement");
 
 

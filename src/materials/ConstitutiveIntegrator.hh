@@ -35,37 +35,37 @@
 namespace fall_n::mat {
 
 template <typename Integrator, typename ConstitutiveSiteT>
-concept ConstitutiveIntegratorConcept = requires(
+concept StressUpdate = requires(
     Integrator& integrator, const Integrator& cintegrator,
     ConstitutiveSiteT& site, const ConstitutiveSiteT& csite,
-    const typename ConstitutiveSiteT::KinematicT& k)
+    const typename ConstitutiveSiteT::strain_type& k)
 {
-    { cintegrator.compute_response(csite, k) }
-        -> std::same_as<typename ConstitutiveSiteT::ConjugateT>;
+    { cintegrator.stress(csite, k) }
+        -> std::same_as<typename ConstitutiveSiteT::stress_type>;
     { cintegrator.tangent(csite, k) }
-        -> std::same_as<typename ConstitutiveSiteT::TangentT>;
+        -> std::same_as<typename ConstitutiveSiteT::tangent_type>;
     { integrator.commit(site, k) };
 };
 
 namespace detail {
 
 template <typename ConstitutiveSiteT>
-inline void commit_constitutive_state(
+inline void commit_storage(
     ConstitutiveSiteT& site,
-    const typename ConstitutiveSiteT::KinematicT& k)
+    const typename ConstitutiveSiteT::strain_type& k)
 {
-    site.constitutive_state().update(k);
+    site.storage().push(k);
 
-    if constexpr (requires { site.constitutive_state().commit_trial(); }) {
-        site.constitutive_state().commit_trial();
+    if constexpr (requires { site.storage().commit(); }) {
+        site.storage().commit();
     }
 }
 
 template <typename ConstitutiveSiteT>
-inline void revert_constitutive_state(ConstitutiveSiteT& site)
+inline void revert_storage(ConstitutiveSiteT& site)
 {
-    if constexpr (requires { site.constitutive_state().revert_trial(); }) {
-        site.constitutive_state().revert_trial();
+    if constexpr (requires { site.storage().revert(); }) {
+        site.storage().revert();
     }
 }
 
@@ -74,91 +74,91 @@ inline void revert_constitutive_state(ConstitutiveSiteT& site)
 namespace detail {
 
 template <typename ConstitutiveSiteT>
-using RelationType = std::remove_cvref_t<decltype(std::declval<const ConstitutiveSiteT&>().constitutive_relation())>;
+using RelationType = std::remove_cvref_t<decltype(std::declval<const ConstitutiveSiteT&>().law())>;
 
 template <typename ConstitutiveSiteT, std::size_t dim>
 using ContinuumKinematicsT = fall_n::kin::Measures<dim>;
 
 template <typename ConstitutiveSiteT, std::size_t dim>
-[[nodiscard]] inline auto fallback_continuum_response(
+[[nodiscard]] inline auto continuum_stress(
     const ConstitutiveSiteT& site,
     const ContinuumKinematicsT<ConstitutiveSiteT, dim>& kin)
-    -> typename ConstitutiveSiteT::ConjugateT
+    -> typename ConstitutiveSiteT::stress_type
 {
     if constexpr (requires {
         site.algorithmic_state();
-        site.constitutive_relation().compute_response(kin, site.algorithmic_state());
+        site.law().stress(kin, site.algorithmic_state());
     }) {
-        return site.constitutive_relation().compute_response(kin, site.algorithmic_state());
+        return site.law().stress(kin, site.algorithmic_state());
     } else if constexpr (requires {
-        site.constitutive_relation().compute_response(kin);
+        site.law().stress(kin);
     }) {
-        return site.constitutive_relation().compute_response(kin);
+        return site.law().stress(kin);
     } else {
-        return site.constitutive_relation().compute_response(
-            make_kinematic_measure<typename ConstitutiveSiteT::KinematicT>(kin));
+        return site.law().stress(
+            make_strain<typename ConstitutiveSiteT::strain_type>(kin));
     }
 }
 
 template <typename ConstitutiveSiteT, std::size_t dim>
-[[nodiscard]] inline auto fallback_continuum_tangent(
+[[nodiscard]] inline auto continuum_tangent(
     const ConstitutiveSiteT& site,
     const ContinuumKinematicsT<ConstitutiveSiteT, dim>& kin)
-    -> typename ConstitutiveSiteT::TangentT
+    -> typename ConstitutiveSiteT::tangent_type
 {
     if constexpr (requires {
         site.algorithmic_state();
-        site.constitutive_relation().tangent(kin, site.algorithmic_state());
+        site.law().tangent(kin, site.algorithmic_state());
     }) {
-        return site.constitutive_relation().tangent(kin, site.algorithmic_state());
+        return site.law().tangent(kin, site.algorithmic_state());
     } else if constexpr (requires {
-        site.constitutive_relation().tangent(kin);
+        site.law().tangent(kin);
     }) {
-        return site.constitutive_relation().tangent(kin);
+        return site.law().tangent(kin);
     } else {
-        return site.constitutive_relation().tangent(
-            make_kinematic_measure<typename ConstitutiveSiteT::KinematicT>(kin));
+        return site.law().tangent(
+            make_strain<typename ConstitutiveSiteT::strain_type>(kin));
     }
 }
 
 template <typename ConstitutiveSiteT>
-inline void fallback_small_strain_commit(
+inline void commit_law(
     ConstitutiveSiteT& site,
-    const typename ConstitutiveSiteT::KinematicT& k)
+    const typename ConstitutiveSiteT::strain_type& k)
 {
     if constexpr (requires {
         site.algorithmic_state();
-        site.constitutive_relation().commit(site.algorithmic_state(), k);
+        site.law().commit(site.algorithmic_state(), k);
     }) {
-        site.constitutive_relation().commit(site.algorithmic_state(), k);
-    } else if constexpr (requires { site.constitutive_relation().update(k); }) {
-        site.constitutive_relation().update(k);
+        site.law().commit(site.algorithmic_state(), k);
+    } else if constexpr (requires { site.law().commit(k); }) {
+        site.law().commit(k);
     }
 
-    commit_constitutive_state(site, k);
+    commit_storage(site, k);
 }
 
 template <typename ConstitutiveSiteT, std::size_t dim>
-inline void fallback_continuum_commit(
+inline void commit_continuum(
     ConstitutiveSiteT& site,
     const ContinuumKinematicsT<ConstitutiveSiteT, dim>& kin)
 {
     if constexpr (requires {
         site.algorithmic_state();
-        site.constitutive_relation().commit(site.algorithmic_state(), kin);
+        site.law().commit(site.algorithmic_state(), kin);
     }) {
-        site.constitutive_relation().commit(site.algorithmic_state(), kin);
-    } else if constexpr (requires { site.constitutive_relation().update(kin); }) {
-        site.constitutive_relation().update(kin);
+        site.law().commit(site.algorithmic_state(), kin);
+    } else if constexpr (requires { site.law().commit(kin); }) {
+        site.law().commit(kin);
     } else {
-        auto k = make_kinematic_measure<typename ConstitutiveSiteT::KinematicT>(kin);
-        fallback_small_strain_commit(site, k);
+        auto k = make_strain<typename ConstitutiveSiteT::strain_type>(kin);
+        commit_law(site, k);
         return;
     }
 
-    commit_constitutive_state(
+    commit_storage(
         site,
-        make_kinematic_measure<typename ConstitutiveSiteT::KinematicT>(kin));
+        make_strain<typename ConstitutiveSiteT::strain_type>(kin));
 }
 
 }  // namespace detail
@@ -176,69 +176,69 @@ inline void fallback_continuum_commit(
 struct ElasticUpdate {
 
     template <typename ConstitutiveSiteT>
-    [[nodiscard]] auto compute_response(
+    [[nodiscard]] auto stress(
         const ConstitutiveSiteT& site,
-        const typename ConstitutiveSiteT::KinematicT& k) const
-        -> typename ConstitutiveSiteT::ConjugateT
+        const typename ConstitutiveSiteT::strain_type& k) const
+        -> typename ConstitutiveSiteT::stress_type
     {
         if constexpr (requires {
             site.algorithmic_state();
-            site.constitutive_relation().compute_response(k, site.algorithmic_state());
+            site.law().stress(k, site.algorithmic_state());
         }) {
-            return site.constitutive_relation().compute_response(k, site.algorithmic_state());
+            return site.law().stress(k, site.algorithmic_state());
         } else {
-            return site.constitutive_relation().compute_response(k);
+            return site.law().stress(k);
         }
     }
 
     template <typename ConstitutiveSiteT>
     [[nodiscard]] auto tangent(
         const ConstitutiveSiteT& site,
-        const typename ConstitutiveSiteT::KinematicT& k) const
-        -> typename ConstitutiveSiteT::TangentT
+        const typename ConstitutiveSiteT::strain_type& k) const
+        -> typename ConstitutiveSiteT::tangent_type
     {
         if constexpr (requires {
             site.algorithmic_state();
-            site.constitutive_relation().tangent(k, site.algorithmic_state());
+            site.law().tangent(k, site.algorithmic_state());
         }) {
-            return site.constitutive_relation().tangent(k, site.algorithmic_state());
+            return site.law().tangent(k, site.algorithmic_state());
         } else {
-            return site.constitutive_relation().tangent(k);
+            return site.law().tangent(k);
         }
     }
 
     template <typename ConstitutiveSiteT, std::size_t dim>
-        requires (ConstitutiveSiteT::MaterialPolicy::is_continuum_space &&
+        requires (ConstitutiveSiteT::MaterialPolicy::is_continuum &&
                   ConstitutiveSiteT::dim == dim)
-    [[nodiscard]] auto compute_response(
+    [[nodiscard]] auto stress(
         const ConstitutiveSiteT& site,
         const fall_n::kin::Measures<dim>& kin) const
-        -> typename ConstitutiveSiteT::ConjugateT
+        -> typename ConstitutiveSiteT::stress_type
     {
-        return detail::fallback_continuum_response(site, kin);
+        return detail::continuum_stress(site, kin);
     }
 
     template <typename ConstitutiveSiteT, std::size_t dim>
-        requires (ConstitutiveSiteT::MaterialPolicy::is_continuum_space &&
+        requires (ConstitutiveSiteT::MaterialPolicy::is_continuum &&
                   ConstitutiveSiteT::dim == dim)
     [[nodiscard]] auto tangent(
         const ConstitutiveSiteT& site,
         const fall_n::kin::Measures<dim>& kin) const
-        -> typename ConstitutiveSiteT::TangentT
+        -> typename ConstitutiveSiteT::tangent_type
     {
-        return detail::fallback_continuum_tangent(site, kin);
+        return detail::continuum_tangent(site, kin);
     }
 
     template <typename ConstitutiveSiteT>
     void commit(
         ConstitutiveSiteT&,
-        const typename ConstitutiveSiteT::KinematicT&) const
+        const typename ConstitutiveSiteT::strain_type&) const
     {
         // No-op by design: preserves the legacy elastic workflow.
     }
 
     template <typename ConstitutiveSiteT, std::size_t dim>
-        requires (ConstitutiveSiteT::MaterialPolicy::is_continuum_space &&
+        requires (ConstitutiveSiteT::MaterialPolicy::is_continuum &&
                   ConstitutiveSiteT::dim == dim)
     void commit(
         ConstitutiveSiteT&,
@@ -268,86 +268,86 @@ struct ElasticUpdate {
 struct InelasticUpdate {
 
     template <typename ConstitutiveSiteT>
-    [[nodiscard]] auto compute_response(
+    [[nodiscard]] auto stress(
         const ConstitutiveSiteT& site,
-        const typename ConstitutiveSiteT::KinematicT& k) const
-        -> typename ConstitutiveSiteT::ConjugateT
+        const typename ConstitutiveSiteT::strain_type& k) const
+        -> typename ConstitutiveSiteT::stress_type
     {
         if constexpr (requires {
             site.algorithmic_state();
-            site.constitutive_relation().compute_response(k, site.algorithmic_state());
+            site.law().stress(k, site.algorithmic_state());
         }) {
-            return site.constitutive_relation().compute_response(k, site.algorithmic_state());
+            return site.law().stress(k, site.algorithmic_state());
         } else {
-            return site.constitutive_relation().compute_response(k);
+            return site.law().stress(k);
         }
     }
 
     template <typename ConstitutiveSiteT>
     [[nodiscard]] auto tangent(
         const ConstitutiveSiteT& site,
-        const typename ConstitutiveSiteT::KinematicT& k) const
-        -> typename ConstitutiveSiteT::TangentT
+        const typename ConstitutiveSiteT::strain_type& k) const
+        -> typename ConstitutiveSiteT::tangent_type
     {
         if constexpr (requires {
             site.algorithmic_state();
-            site.constitutive_relation().tangent(k, site.algorithmic_state());
+            site.law().tangent(k, site.algorithmic_state());
         }) {
-            return site.constitutive_relation().tangent(k, site.algorithmic_state());
+            return site.law().tangent(k, site.algorithmic_state());
         } else {
-            return site.constitutive_relation().tangent(k);
+            return site.law().tangent(k);
         }
     }
 
     template <typename ConstitutiveSiteT, std::size_t dim>
-        requires (ConstitutiveSiteT::MaterialPolicy::is_continuum_space &&
+        requires (ConstitutiveSiteT::MaterialPolicy::is_continuum &&
                   ConstitutiveSiteT::dim == dim)
-    [[nodiscard]] auto compute_response(
+    [[nodiscard]] auto stress(
         const ConstitutiveSiteT& site,
         const fall_n::kin::Measures<dim>& kin) const
-        -> typename ConstitutiveSiteT::ConjugateT
+        -> typename ConstitutiveSiteT::stress_type
     {
-        return detail::fallback_continuum_response(site, kin);
+        return detail::continuum_stress(site, kin);
     }
 
     template <typename ConstitutiveSiteT, std::size_t dim>
-        requires (ConstitutiveSiteT::MaterialPolicy::is_continuum_space &&
+        requires (ConstitutiveSiteT::MaterialPolicy::is_continuum &&
                   ConstitutiveSiteT::dim == dim)
     [[nodiscard]] auto tangent(
         const ConstitutiveSiteT& site,
         const fall_n::kin::Measures<dim>& kin) const
-        -> typename ConstitutiveSiteT::TangentT
+        -> typename ConstitutiveSiteT::tangent_type
     {
-        return detail::fallback_continuum_tangent(site, kin);
+        return detail::continuum_tangent(site, kin);
     }
 
     template <typename ConstitutiveSiteT>
     void commit(
         ConstitutiveSiteT& site,
-        const typename ConstitutiveSiteT::KinematicT& k) const
+        const typename ConstitutiveSiteT::strain_type& k) const
     {
-        detail::fallback_small_strain_commit(site, k);
+        detail::commit_law(site, k);
     }
 
     template <typename ConstitutiveSiteT, std::size_t dim>
-        requires (ConstitutiveSiteT::MaterialPolicy::is_continuum_space &&
+        requires (ConstitutiveSiteT::MaterialPolicy::is_continuum &&
                   ConstitutiveSiteT::dim == dim)
     void commit(
         ConstitutiveSiteT& site,
         const fall_n::kin::Measures<dim>& kin) const
     {
-        detail::fallback_continuum_commit(site, kin);
+        detail::commit_continuum(site, kin);
     }
 
     template <typename ConstitutiveSiteT>
     void revert(ConstitutiveSiteT& site) const
     {
         if constexpr (requires {
-            site.constitutive_relation().revert(site.algorithmic_state());
+            site.law().revert(site.algorithmic_state());
         }) {
-            site.constitutive_relation().revert(site.algorithmic_state());
+            site.law().revert(site.algorithmic_state());
         }
-        detail::revert_constitutive_state(site);
+        detail::revert_storage(site);
     }
 };
 
@@ -370,125 +370,125 @@ struct InelasticUpdate {
 
 template <
     typename LocalProblemT,
-    typename LocalSolverT = NewtonLocalSolver<>
+    typename LocalSolverT = Newton<>
 >
-struct ContinuumLocalProblemIntegrator {
-    [[no_unique_address]] LocalProblemT local_problem_{};
-    [[no_unique_address]] LocalSolverT local_solver_{};
+struct ProblemUpdate {
+    [[no_unique_address]] LocalProblemT problem{};
+    [[no_unique_address]] LocalSolverT solver{};
 
     template <typename ConstitutiveSiteT>
-    [[nodiscard]] auto compute_response(
+    [[nodiscard]] auto stress(
         const ConstitutiveSiteT& site,
-        const typename ConstitutiveSiteT::KinematicT& k) const
-        -> typename ConstitutiveSiteT::ConjugateT
+        const typename ConstitutiveSiteT::strain_type& k) const
+        -> typename ConstitutiveSiteT::stress_type
     {
         if constexpr (requires {
             site.algorithmic_state();
-            site.constitutive_relation().compute_response(k, site.algorithmic_state());
+            site.law().stress(k, site.algorithmic_state());
         }) {
-            return site.constitutive_relation().compute_response(k, site.algorithmic_state());
+            return site.law().stress(k, site.algorithmic_state());
         } else {
-            return site.constitutive_relation().compute_response(k);
+            return site.law().stress(k);
         }
     }
 
     template <typename ConstitutiveSiteT>
     [[nodiscard]] auto tangent(
         const ConstitutiveSiteT& site,
-        const typename ConstitutiveSiteT::KinematicT& k) const
-        -> typename ConstitutiveSiteT::TangentT
+        const typename ConstitutiveSiteT::strain_type& k) const
+        -> typename ConstitutiveSiteT::tangent_type
     {
         if constexpr (requires {
             site.algorithmic_state();
-            site.constitutive_relation().tangent(k, site.algorithmic_state());
+            site.law().tangent(k, site.algorithmic_state());
         }) {
-            return site.constitutive_relation().tangent(k, site.algorithmic_state());
+            return site.law().tangent(k, site.algorithmic_state());
         } else {
-            return site.constitutive_relation().tangent(k);
+            return site.law().tangent(k);
         }
     }
 
     template <typename ConstitutiveSiteT, std::size_t dim>
-        requires (ConstitutiveSiteT::MaterialPolicy::is_continuum_space &&
+        requires (ConstitutiveSiteT::MaterialPolicy::is_continuum &&
                   ConstitutiveSiteT::dim == dim)
-    [[nodiscard]] auto compute_response(
+    [[nodiscard]] auto stress(
         const ConstitutiveSiteT& site,
         const fall_n::kin::Measures<dim>& kin) const
-        -> typename ConstitutiveSiteT::ConjugateT
+        -> typename ConstitutiveSiteT::stress_type
     {
-        using RelationT = typename ConstitutiveSiteT::RelationT;
-        if constexpr (ContinuumLocalProblemPolicy<LocalProblemT, RelationT> &&
-                      LocalNonlinearSolverPolicy<
+        using law_type = typename ConstitutiveSiteT::law_type;
+        if constexpr (ContinuumProblem<LocalProblemT, law_type> &&
+                      ProblemSolver<
                           LocalSolverT,
                           LocalProblemT,
-                          RelationT,
-                          typename LocalProblemT::template ContextT<RelationT>>) {
+                          law_type,
+                          typename LocalProblemT::template context_type<law_type>>) {
             auto result = ContinuumLocalIntegrationAlgorithm<LocalProblemT, LocalSolverT>{
-                local_problem_, local_solver_
-            }.integrate(site.constitutive_relation(), kin, site.algorithmic_state());
-            return result.response;
+                problem, solver
+            }.integrate(site.law(), kin, site.algorithmic_state());
+            return result.stress;
         } else {
-            return detail::fallback_continuum_response(site, kin);
+            return detail::continuum_stress(site, kin);
         }
     }
 
     template <typename ConstitutiveSiteT, std::size_t dim>
-        requires (ConstitutiveSiteT::MaterialPolicy::is_continuum_space &&
+        requires (ConstitutiveSiteT::MaterialPolicy::is_continuum &&
                   ConstitutiveSiteT::dim == dim)
     [[nodiscard]] auto tangent(
         const ConstitutiveSiteT& site,
         const fall_n::kin::Measures<dim>& kin) const
-        -> typename ConstitutiveSiteT::TangentT
+        -> typename ConstitutiveSiteT::tangent_type
     {
-        using RelationT = typename ConstitutiveSiteT::RelationT;
-        if constexpr (ContinuumLocalProblemPolicy<LocalProblemT, RelationT> &&
-                      LocalNonlinearSolverPolicy<
+        using law_type = typename ConstitutiveSiteT::law_type;
+        if constexpr (ContinuumProblem<LocalProblemT, law_type> &&
+                      ProblemSolver<
                           LocalSolverT,
                           LocalProblemT,
-                          RelationT,
-                          typename LocalProblemT::template ContextT<RelationT>>) {
+                          law_type,
+                          typename LocalProblemT::template context_type<law_type>>) {
             auto result = ContinuumLocalIntegrationAlgorithm<LocalProblemT, LocalSolverT>{
-                local_problem_, local_solver_
-            }.integrate(site.constitutive_relation(), kin, site.algorithmic_state());
+                problem, solver
+            }.integrate(site.law(), kin, site.algorithmic_state());
             return result.tangent;
         } else {
-            return detail::fallback_continuum_tangent(site, kin);
+            return detail::continuum_tangent(site, kin);
         }
     }
 
     template <typename ConstitutiveSiteT>
     void commit(
         ConstitutiveSiteT& site,
-        const typename ConstitutiveSiteT::KinematicT& k) const
+        const typename ConstitutiveSiteT::strain_type& k) const
     {
-        detail::fallback_small_strain_commit(site, k);
+        detail::commit_law(site, k);
     }
 
     template <typename ConstitutiveSiteT, std::size_t dim>
-        requires (ConstitutiveSiteT::MaterialPolicy::is_continuum_space &&
+        requires (ConstitutiveSiteT::MaterialPolicy::is_continuum &&
                   ConstitutiveSiteT::dim == dim)
     void commit(
         ConstitutiveSiteT& site,
         const fall_n::kin::Measures<dim>& kin) const
     {
-        using RelationT = typename ConstitutiveSiteT::RelationT;
-        if constexpr (ContinuumLocalProblemPolicy<LocalProblemT, RelationT> &&
-                      LocalNonlinearSolverPolicy<
+        using law_type = typename ConstitutiveSiteT::law_type;
+        if constexpr (ContinuumProblem<LocalProblemT, law_type> &&
+                      ProblemSolver<
                           LocalSolverT,
                           LocalProblemT,
-                          RelationT,
-                          typename LocalProblemT::template ContextT<RelationT>>) {
+                          law_type,
+                          typename LocalProblemT::template context_type<law_type>>) {
             // The global solver has accepted this state: the commit keeps
             // the local iterate and never throws.
             auto result = ContinuumLocalIntegrationAlgorithm<LocalProblemT, LocalSolverT>{
-                local_problem_, local_solver_
-            }.integrate_committed(site.constitutive_relation(), kin, site.algorithmic_state());
-            site.algorithmic_state() = result.algorithmic_state;
-            detail::commit_constitutive_state(
+                problem, solver
+            }.integrate_committed(site.law(), kin, site.algorithmic_state());
+            site.algorithmic_state() = result.state;
+            detail::commit_storage(
                 site,
-                make_kinematic_measure<typename ConstitutiveSiteT::KinematicT>(kin));
+                make_strain<typename ConstitutiveSiteT::strain_type>(kin));
         } else {
-            detail::fallback_continuum_commit(site, kin);
+            detail::commit_continuum(site, kin);
         }
     }
 
@@ -496,11 +496,11 @@ struct ContinuumLocalProblemIntegrator {
     void revert(ConstitutiveSiteT& site) const
     {
         if constexpr (requires {
-            site.constitutive_relation().revert(site.algorithmic_state());
+            site.law().revert(site.algorithmic_state());
         }) {
-            site.constitutive_relation().revert(site.algorithmic_state());
+            site.law().revert(site.algorithmic_state());
         }
-        detail::revert_constitutive_state(site);
+        detail::revert_storage(site);
     }
 };
 

@@ -45,7 +45,7 @@ class ShellElement {
     // ========================= Constants & Types =============================
 
     static constexpr std::size_t dim         = 3;  // shells live in 3D
-    static constexpr std::size_t num_strains = ShellPolicy::StrainT::num_components; // 8
+    static constexpr std::size_t num_strains = ShellPolicy::strain_type::num_components; // 8
 
     using StateVariableT  = typename ShellPolicy::StateVariableT;
     using MaterialT       = fall_n::Material<ShellPolicy>;
@@ -399,7 +399,7 @@ private:
             const double dm = geometry_->measure_density(xi_view);
 
             auto B_gp = B_local(xi_view[0], xi_view[1]);
-            auto C    = sections_[gp].C();
+            auto C    = sections_[gp].tangent();
 
             K_loc += w * dm * (B_gp.transpose() * C * B_gp);
         }
@@ -486,7 +486,7 @@ public:
         std::size_t gp,
         const Eigen::Vector<double, total_dofs>& u_loc) const
     {
-        return sections_[gp].compute_response(sample_generalized_strain_at_gp(gp, u_loc));
+        return sections_[gp].stress(sample_generalized_strain_at_gp(gp, u_loc));
     }
 
     Eigen::Vector3d sample_mid_surface_translation_local(
@@ -538,7 +538,7 @@ public:
             const double dm  = geometry_->measure_density(xi_view);
 
             auto B_gp = B_local(xi, eta);
-            auto C    = sections_[gp].C();
+            auto C    = sections_[gp].tangent();
 
             K_loc += w * dm * (B_gp.transpose() * C * B_gp);
         }
@@ -581,7 +581,7 @@ public:
             StateVariableT strain;
             strain.set_components(B_gp * u_loc);
 
-            auto sigma = sections_[gp].compute_response(strain);
+            auto sigma = sections_[gp].stress(strain);
             f_loc += w * dm * (B_gp.transpose() * sigma.components());
         }
 
@@ -639,7 +639,7 @@ public:
             StateVariableT strain;
             strain.set_components(B_gp * u_loc);
 
-            auto sigma = sections_[gp].compute_response(strain);
+            auto sigma = sections_[gp].stress(strain);
             f_loc += w * dm * (B_gp.transpose() * sigma.components());
         }
 
@@ -700,7 +700,7 @@ public:
             strain.set_components(B_gp * u_loc);
 
             sections_[gp].commit(strain);
-            sections_[gp].update_state(strain);
+            sections_[gp].set_strain(strain);
         }
     }
 
@@ -787,7 +787,7 @@ public:
 
 #include "FiniteElementConcept.hh"
 
-static_assert(FiniteElement<ShellElement<fall_n::mat::MindlinReissnerShell3D>>,
+static_assert(FiniteElement<ShellElement<fall_n::mat::Shell3D>>,
     "ShellElement<MindlinReissnerShell3D> must satisfy FiniteElement");
 
 

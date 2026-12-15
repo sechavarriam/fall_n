@@ -140,13 +140,13 @@ inline vtkSmartPointer<vtkPolyData> make_empty_block() {
 }
 
 template <typename BeamProfileT>
-BeamProfileT profile_from_snapshot(const mat::SectionConstitutiveSnapshot& snapshot,
+BeamProfileT profile_from_snapshot(const mat::SectionSnapshot& snapshot,
                                    const BeamProfileT& fallback) {
     if constexpr (reconstruction::is_rectangular_section_profile_v<BeamProfileT>) {
         if (snapshot.has_beam()) {
             const auto& sec = *snapshot.beam;
-            if (sec.area > 0.0 && sec.moment_y > 0.0 && sec.moment_z > 0.0) {
-                const double aspect = std::sqrt(sec.moment_y / sec.moment_z);
+            if (sec.area > 0.0 && sec.inertia_y > 0.0 && sec.inertia_z > 0.0) {
+                const double aspect = std::sqrt(sec.inertia_y / sec.inertia_z);
                 if (std::isfinite(aspect) && aspect > 0.0) {
                     const double width = std::sqrt(sec.area / aspect);
                     const double height = std::sqrt(sec.area * aspect);
@@ -279,7 +279,7 @@ reconstruction::BeamFieldPoint3D reconstruct_beam_point(
     double xi,
     double y,
     double z,
-    const mat::SectionConstitutiveSnapshot& snapshot,
+    const mat::SectionSnapshot& snapshot,
     Vec u_petsc = nullptr)
 {
     reconstruction::BeamFieldPoint3D out;
@@ -544,15 +544,15 @@ protected:
         return poly;
     }
 
-    static mat::SectionConstitutiveSnapshot first_section_snapshot(const ElementT& element) {
+    static mat::SectionSnapshot first_section_snapshot(const ElementT& element) {
         return element.sections().empty()
-            ? mat::SectionConstitutiveSnapshot{}
+            ? mat::SectionSnapshot{}
             : element.sections().front().section_snapshot();
     }
 
-    static mat::SectionConstitutiveSnapshot last_section_snapshot(const ElementT& element) {
+    static mat::SectionSnapshot last_section_snapshot(const ElementT& element) {
         return element.sections().empty()
-            ? mat::SectionConstitutiveSnapshot{}
+            ? mat::SectionSnapshot{}
             : element.sections().back().section_snapshot();
     }
 
@@ -575,7 +575,7 @@ protected:
         for (const auto& element : model_->elements()) {
             const auto u_loc = accessor(element);
 
-            std::vector<std::pair<double, mat::SectionConstitutiveSnapshot>> stations;
+            std::vector<std::pair<double, mat::SectionSnapshot>> stations;
             stations.reserve(element.num_integration_points() + 2);
             stations.emplace_back(-1.0, first_section_snapshot(element));
             for (std::size_t gp = 0; gp < element.num_integration_points(); ++gp) {
@@ -659,7 +659,7 @@ protected:
         for (const auto& element : model_->elements()) {
             const auto u_loc = accessor(element);
 
-            auto append_ring = [&](double xi, SectionRole role, const mat::SectionConstitutiveSnapshot& sec_snapshot) {
+            auto append_ring = [&](double xi, SectionRole role, const mat::SectionSnapshot& sec_snapshot) {
                 const auto profile = profile_from_snapshot(sec_snapshot, beam_profile_);
                 const auto ring_size = profile.num_boundary_points();
                 std::vector<vtkIdType> ring;
@@ -1130,11 +1130,11 @@ protected:
 
 template <typename F>
 void dispatch_supported_structural(const StructuralElement& element, F&& visitor) {
-    if (const auto* beam = element.template as<BeamElement<mat::TimoshenkoBeam3D, 3>>()) {
+    if (const auto* beam = element.template as<BeamElement<mat::Timoshenko3D, 3>>()) {
         visitor(*beam);
         return;
     }
-    if (const auto* beam = element.template as<BeamElement<mat::TimoshenkoBeam3D, 3, kin::beam::Corotational>>()) {
+    if (const auto* beam = element.template as<BeamElement<mat::Timoshenko3D, 3, kin::beam::Corotational>>()) {
         visitor(*beam);
         return;
     }
@@ -1150,7 +1150,7 @@ void dispatch_supported_structural(const StructuralElement& element, F&& visitor
         visitor(*beam);
         return;
     }
-    if (const auto* shell = element.template as<ShellElement<mat::MindlinReissnerShell3D>>()) {
+    if (const auto* shell = element.template as<ShellElement<mat::Shell3D>>()) {
         visitor(*shell);
         return;
     }
@@ -1158,9 +1158,9 @@ void dispatch_supported_structural(const StructuralElement& element, F&& visitor
     if (const auto* s = element.template as<MITC4Shell<>>()) { visitor(*s); return; }
     if (const auto* s = element.template as<MITC9Shell<>>()) { visitor(*s); return; }
     if (const auto* s = element.template as<MITC16Shell<>>()) { visitor(*s); return; }
-    if (const auto* s = element.template as<MITC4Shell<mat::MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>>()) { visitor(*s); return; }
-    if (const auto* s = element.template as<MITC9Shell<mat::MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>>()) { visitor(*s); return; }
-    if (const auto* s = element.template as<MITC16Shell<mat::MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>>()) { visitor(*s); return; }
+    if (const auto* s = element.template as<MITC4Shell<mat::Shell3D, fall_n::kin::shell::detail::Corotational>>()) { visitor(*s); return; }
+    if (const auto* s = element.template as<MITC9Shell<mat::Shell3D, fall_n::kin::shell::detail::Corotational>>()) { visitor(*s); return; }
+    if (const auto* s = element.template as<MITC16Shell<mat::Shell3D, fall_n::kin::shell::detail::Corotational>>()) { visitor(*s); return; }
     throw std::runtime_error(
         std::string("StructuralVTMExporter: unsupported structural element type '")
         + element.concrete_type().name() + "'.");
@@ -1406,13 +1406,13 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
 
                 if constexpr (detail::is_beam_element<ElementT>::value) {
                     auto first_snapshot = element.sections().empty()
-                        ? mat::SectionConstitutiveSnapshot{}
+                        ? mat::SectionSnapshot{}
                         : element.sections().front().section_snapshot();
                     auto last_snapshot = element.sections().empty()
-                        ? mat::SectionConstitutiveSnapshot{}
+                        ? mat::SectionSnapshot{}
                         : element.sections().back().section_snapshot();
 
-                    std::vector<std::pair<double, mat::SectionConstitutiveSnapshot>> stations;
+                    std::vector<std::pair<double, mat::SectionSnapshot>> stations;
                     stations.reserve(element.num_integration_points() + 2);
                     stations.emplace_back(-1.0, first_snapshot);
                     for (std::size_t gp = 0; gp < element.num_integration_points(); ++gp) {
@@ -1564,15 +1564,15 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
 
                 if constexpr (detail::is_beam_element<ElementT>::value) {
                     auto first_snapshot = element.sections().empty()
-                        ? mat::SectionConstitutiveSnapshot{}
+                        ? mat::SectionSnapshot{}
                         : element.sections().front().section_snapshot();
                     auto last_snapshot = element.sections().empty()
-                        ? mat::SectionConstitutiveSnapshot{}
+                        ? mat::SectionSnapshot{}
                         : element.sections().back().section_snapshot();
 
                     auto append_ring = [&](double xi,
                                            SectionRole role,
-                                           const mat::SectionConstitutiveSnapshot& snapshot) {
+                                           const mat::SectionSnapshot& snapshot) {
                         const auto profile =
                             detail::profile_from_snapshot(snapshot, beam_profile_);
                         const auto ring_size = profile.num_boundary_points();

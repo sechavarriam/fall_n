@@ -34,20 +34,20 @@ private:
     StorageAdapterT storage_{};
 
 public:
-    [[nodiscard]] constexpr const StateVariableT& current_value() const noexcept {
-        return storage_.current_value();
+    [[nodiscard]] constexpr const StateVariableT& current() const noexcept {
+        return storage_.current();
     }
 
     [[nodiscard]] constexpr const StateVariableT* current_value_p() const noexcept {
         return storage_.current_value_p();
     }
 
-    constexpr void update(const StateVariableT& s) {
-        storage_.update(s);
+    constexpr void push(const StateVariableT& s) {
+        storage_.push(s);
     }
 
-    constexpr void update(StateVariableT&& s) {
-        storage_.update(std::move(s));
+    constexpr void push(StateVariableT&& s) {
+        storage_.push(std::move(s));
     }
 
     [[nodiscard]] constexpr bool empty() const noexcept
@@ -68,28 +68,28 @@ public:
         return storage_[i];
     }
 
-    constexpr void commit_trial()
-        requires requires { storage_.commit_trial(); }
+    constexpr void commit()
+        requires requires { storage_.commit(); }
     {
-        storage_.commit_trial();
+        storage_.commit();
     }
 
-    constexpr void revert_trial()
-        requires requires { storage_.revert_trial(); }
+    constexpr void revert()
+        requires requires { storage_.revert(); }
     {
-        storage_.revert_trial();
+        storage_.revert();
     }
 
-    [[nodiscard]] constexpr bool has_trial_value() const noexcept
-        requires requires { storage_.has_trial_value(); }
+    [[nodiscard]] constexpr bool has_trial() const noexcept
+        requires requires { storage_.has_trial(); }
     {
-        return storage_.has_trial_value();
+        return storage_.has_trial();
     }
 
-    [[nodiscard]] constexpr const StateVariableT& committed_value() const noexcept
-        requires requires { storage_.committed_value(); }
+    [[nodiscard]] constexpr const StateVariableT& committed() const noexcept
+        requires requires { storage_.committed(); }
     {
-        return storage_.committed_value();
+        return storage_.committed();
     }
 
     [[nodiscard]] constexpr const StateVariableT* committed_value_p() const noexcept
@@ -98,10 +98,10 @@ public:
         return storage_.committed_value_p();
     }
 
-    [[nodiscard]] constexpr const StateVariableT& trial_value() const noexcept
-        requires requires { storage_.trial_value(); }
+    [[nodiscard]] constexpr const StateVariableT& trial() const noexcept
+        requires requires { storage_.trial(); }
     {
-        return storage_.trial_value();
+        return storage_.trial();
     }
 
     [[nodiscard]] constexpr const StateVariableT* trial_value_p() const noexcept
@@ -136,16 +136,16 @@ public:
 };
 
 template <typename S>
-using CommittedConstitutiveState = ConstitutiveState<fall_n::mat::CommittedState, S>;
+using CommittedConstitutiveState = ConstitutiveState<fall_n::mat::LastStrain, S>;
 
 template <typename S>
 using HistoryConstitutiveState = ConstitutiveState<fall_n::mat::HistoryState, S>;
 
 template <typename S, std::size_t Capacity>
 using CircularHistoryConstitutiveState =
-    ConstitutiveState<fall_n::mat::CircularHistoryPolicy<Capacity>::template Policy, S>;
+    ConstitutiveState<fall_n::mat::StrainRing<Capacity>::template store_type, S>;
 
 template <typename S>
-using TrialCommittedConstitutiveState = ConstitutiveState<fall_n::mat::TrialCommittedState, S>;
+using TrialCommittedConstitutiveState = ConstitutiveState<fall_n::mat::TrialStrain, S>;
 
 #endif // FALL_N_CONSTITUTIVE_STATE_HH

@@ -31,16 +31,16 @@ namespace fall_n::mat {
 
 template <std::size_t N, std::size_t Dim>
     requires (N > 0 && Dim > 0 && Dim <= 3)
-class ShellGeneralizedStrain {
+class ShellStrain {
 
 public:
     static constexpr std::size_t num_components{N};
     static constexpr std::size_t dim{Dim};
 
-    using VectorT = Eigen::Vector<double, N>;
+    using vector_type = Eigen::Vector<double, N>;
 
 private:
-    VectorT components_ = VectorT::Zero();
+    vector_type components_ = vector_type::Zero();
 
 public:
     // --- Component access ----------------------------------------------------
@@ -48,8 +48,8 @@ public:
     constexpr double  operator[](std::size_t i) const { return components_[i]; }
     constexpr double& operator[](std::size_t i)       { return components_[i]; }
 
-    Eigen::Ref<const VectorT> components() const &  { return components_; }
-    Eigen::Ref<const VectorT> components() const && = delete;
+    Eigen::Ref<const vector_type> components() const &  { return components_; }
+    Eigen::Ref<const vector_type> components() const && = delete;
 
     const double* data() const &  { return components_.data(); }
     const double* data() const && = delete;
@@ -83,17 +83,17 @@ public:
 
     // --- Constructors --------------------------------------------------------
 
-    constexpr ShellGeneralizedStrain() = default;
-    constexpr ~ShellGeneralizedStrain() = default;
+    constexpr ShellStrain() = default;
+    constexpr ~ShellStrain() = default;
 
-    constexpr ShellGeneralizedStrain(const ShellGeneralizedStrain&) = default;
-    constexpr ShellGeneralizedStrain(ShellGeneralizedStrain&&) noexcept = default;
-    constexpr ShellGeneralizedStrain& operator=(const ShellGeneralizedStrain&) = default;
-    constexpr ShellGeneralizedStrain& operator=(ShellGeneralizedStrain&&) noexcept = default;
+    constexpr ShellStrain(const ShellStrain&) = default;
+    constexpr ShellStrain(ShellStrain&&) noexcept = default;
+    constexpr ShellStrain& operator=(const ShellStrain&) = default;
+    constexpr ShellStrain& operator=(ShellStrain&&) noexcept = default;
 
     template <typename... S>
         requires (sizeof...(S) == N && (std::convertible_to<S, double> && ...))
-    constexpr ShellGeneralizedStrain(S... s) : components_{ static_cast<double>(s)... } {}
+    constexpr ShellStrain(S... s) : components_{ static_cast<double>(s)... } {}
 };
 
 
@@ -102,7 +102,7 @@ public:
 // =============================================================================
 
 // Mindlin-Reissner shell: 8 generalized strains (3 membrane + 3 bending + 2 shear)
-using MindlinReissnerShellStrain3D = ShellGeneralizedStrain<8, 3>;
+using MindlinReissnerShellStrain3D = ShellStrain<8, 3>;
 
 }  // namespace fall_n::mat
 
