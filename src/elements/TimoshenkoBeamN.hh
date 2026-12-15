@@ -72,7 +72,7 @@
 
 
 template <std::size_t N,
-          typename BeamPolicy  = TimoshenkoBeam3D,
+          typename BeamPolicy  = fall_n::mat::TimoshenkoBeam3D,
           typename AsmPolicy   = assembly::DirectAssembly>
     requires (N >= 2)
 class TimoshenkoBeamN {
@@ -87,7 +87,7 @@ class TimoshenkoBeamN {
     static constexpr std::size_t n_gp          = N - 1; // section stations / tying points
 
     using StateVariableT   = typename BeamPolicy::StateVariableT;
-    using MaterialT        = Material<BeamPolicy>;
+    using MaterialT        = fall_n::Material<BeamPolicy>;
     using MaterialSectionT = MaterialSection<BeamPolicy, dim>;
 
     using BMatrixT = Eigen::Matrix<double, num_strains, total_dofs>;

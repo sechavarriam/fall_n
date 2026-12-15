@@ -1535,10 +1535,10 @@ public:
         return last;
     }
 
-    [[nodiscard]] std::vector<fall_n::CrackRecord>
+    [[nodiscard]] std::vector<mat::CrackRecord>
     collect_crack_records(Vec u_local)
     {
-        std::vector<fall_n::CrackRecord> records;
+        std::vector<mat::CrackRecord> records;
         if (!has_enrichment_()) {
             return records;
         }
@@ -1619,7 +1619,7 @@ public:
                     split.normal_opening,
                     split.tangential_jump);
 
-                fall_n::CrackRecord record{};
+                mat::CrackRecord record{};
                 record.position = mapped_point_(sp.xi);
                 record.displacement = jump;
                 const auto& plane_descriptor = crack_planes_[plane];

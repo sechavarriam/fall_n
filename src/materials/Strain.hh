@@ -6,6 +6,8 @@
 
 #include "VoigtVector.hh"
 
+namespace fall_n::mat {
+
 template <std::size_t N> requires(N > 0)
 class Strain : public VoigtVector<N> {
     
@@ -19,6 +21,8 @@ class Strain : public VoigtVector<N> {
     constexpr  Strain() = default;  
     constexpr ~Strain() = default;
 };
+
+}  // namespace fall_n::mat
 
 
 #endif

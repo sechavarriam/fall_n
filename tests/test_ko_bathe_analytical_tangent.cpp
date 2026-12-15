@@ -17,7 +17,7 @@
 namespace {
 
 [[nodiscard]] Eigen::Matrix3d
-finite_difference_tangent(KoBatheConcrete model,
+finite_difference_tangent(fall_n::mat::KoBatheConcrete model,
                           const Eigen::Vector3d& eps0,
                           double h)
 {
@@ -25,11 +25,11 @@ finite_difference_tangent(KoBatheConcrete model,
     for (int j = 0; j < 3; ++j) {
         Eigen::Vector3d ep = eps0; ep(j) += h;
         Eigen::Vector3d em = eps0; em(j) -= h;
-        Strain<3> sp; sp.set_components(ep);
-        Strain<3> sm; sm.set_components(em);
+        fall_n::mat::Strain<3> sp; sp.set_components(ep);
+        fall_n::mat::Strain<3> sm; sm.set_components(em);
         // Use copies of the model so committed state is not advanced.
-        auto plus = KoBatheConcrete{model}.compute_response(sp);
-        auto minus = KoBatheConcrete{model}.compute_response(sm);
+        auto plus = fall_n::mat::KoBatheConcrete{model}.compute_response(sp);
+        auto minus = fall_n::mat::KoBatheConcrete{model}.compute_response(sm);
         Eigen::Vector3d sigma_plus;
         Eigen::Vector3d sigma_minus;
         sigma_plus << plus[0], plus[1], plus[2];
@@ -51,7 +51,7 @@ relative_frobenius_error(const Eigen::Matrix3d& A,
 void run_grid(double fc, double max_strain_abs, int nsteps,
               double h, double max_rel_err_gate)
 {
-    KoBatheConcrete model{fc};
+    fall_n::mat::KoBatheConcrete model{fc};
     int n_pass = 0;
     int n_total = 0;
     double max_err_seen = 0.0;
@@ -65,7 +65,7 @@ void run_grid(double fc, double max_strain_abs, int nsteps,
         // Skip exact origin where 0/0 ambiguity makes the comparison
         // numerically uninteresting.
         if (eps.norm() < 1.0e-12) continue;
-        Strain<3> s;
+        fall_n::mat::Strain<3> s;
         s.set_components(eps);
         const Eigen::Matrix3d C_analytical = model.tangent(s);
         const Eigen::Matrix3d C_fd =
@@ -123,15 +123,15 @@ TEST_CASE("tangent is the secant slope on unloading and reloading below the peak
     direction << -1.0, -0.3, 0.0;
     const auto strain_at = [&direction](double magnitude) {
         const Eigen::Vector3d v = magnitude * direction;
-        Strain<3> s;
+        fall_n::mat::Strain<3> s;
         s.set_components(v);
         return s;
     };
 
-    KoBatheConcrete model{fc};
+    fall_n::mat::KoBatheConcrete model{fc};
     double sigma_xx_peak = 0.0;
     for (int i = 1; i <= n_load; ++i) {
-        const Strain<3> s = strain_at(
+        const fall_n::mat::Strain<3> s = strain_at(
             peak * static_cast<double>(i) / static_cast<double>(n_load));
         sigma_xx_peak = model.compute_response(s)[0];
         model.update(s);

@@ -59,7 +59,7 @@
 #include "HyperelasticModel.hh"
 #include <fall_n/math/stress.hh>
 
-namespace continuum {
+namespace fall_n::mat {
 
 
 // =============================================================================
@@ -256,6 +256,6 @@ static_assert(ConstitutiveRelation<NeoHookeanRelation<2>>);
 static_assert(ConstitutiveRelation<NeoHookeanRelation<3>>);
 
 
-} // namespace continuum
+}  // namespace fall_n::mat
 
 #endif // FALL_N_HYPERELASTIC_RELATION_HH

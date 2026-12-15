@@ -164,10 +164,10 @@ public:
     ElasticContinuumFactory(double young, double poisson)
         : young_{young}, poisson_{poisson} {}
 
-    Material<ThreeDimensionalMaterial> create() const override
+    Material<mat::ThreeDimensionalMaterial> create() const override
     {
-        ContinuumIsotropicElasticMaterial site{young_, poisson_};
-        return Material<ThreeDimensionalMaterial>{site, ElasticUpdate{}};
+        mat::ContinuumIsotropicElasticMaterial site{young_, poisson_};
+        return Material<mat::ThreeDimensionalMaterial>{site, mat::ElasticUpdate{}};
     }
 
     std::unique_ptr<ConcreteMaterialFactory> clone() const override
@@ -281,9 +281,9 @@ constexpr std::size_t kCoupledElement = 1;  // an interior element, x in [0.5, 1
 constexpr int kLoadSteps = 2;
 
 using StructPolicy = SingleElementPolicy<StructuralElement>;
-using StructModel = Model<TimoshenkoBeam3D, kin::SmallStrain, kBeamDofs, StructPolicy>;
-using BeamElemT = BeamElement<TimoshenkoBeam3D, 3, kin::beam::SmallRotation>;
-using MacroSolver = fall_n::NonlinearAnalysis<TimoshenkoBeam3D,
+using StructModel = Model<mat::TimoshenkoBeam3D, kin::SmallStrain, kBeamDofs, StructPolicy>;
+using BeamElemT = BeamElement<mat::TimoshenkoBeam3D, 3, kin::beam::SmallRotation>;
+using MacroSolver = fall_n::NonlinearAnalysis<mat::TimoshenkoBeam3D,
                                               kin::SmallStrain,
                                               kBeamDofs,
                                               StructPolicy>;
@@ -309,10 +309,10 @@ void build_cantilever_mesh(Domain<3>& domain)
 [[nodiscard]] StructPolicy::container_type elastic_beam_elements(Domain<3>& domain)
 {
     const SectionProperties section{};
-    TimoshenkoBeamMaterial3D section_law{
+    mat::TimoshenkoBeamMaterial3D section_law{
         kYoung, kShearModulus, section.area, section.inertia_y, section.inertia_z,
         section.torsion, kShearCoefficient, kShearCoefficient};
-    Material<TimoshenkoBeam3D> material{section_law, ElasticUpdate{}};
+    Material<mat::TimoshenkoBeam3D> material{section_law, mat::ElasticUpdate{}};
 
     StructPolicy::container_type elements;
     elements.reserve(domain.num_cells());

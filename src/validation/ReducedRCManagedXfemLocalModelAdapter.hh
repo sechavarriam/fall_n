@@ -134,12 +134,12 @@ using ReducedRCManagedXfemLocalVTKSnapshot = LocalModelVTKSnapshot;
 class ReducedRCManagedXfemLocalModelAdapter {
 public:
     using XFEMElement =
-        fall_n::xfem::ShiftedHeavisideSolidElement<ThreeDimensionalMaterial>;
+        fall_n::xfem::ShiftedHeavisideSolidElement<mat::ThreeDimensionalMaterial>;
     using XFEMPolicy = SingleElementPolicy<XFEMElement>;
     using XFEMModel =
-        Model<ThreeDimensionalMaterial, kin::SmallStrain, 3, XFEMPolicy>;
+        Model<mat::ThreeDimensionalMaterial, kin::SmallStrain, 3, XFEMPolicy>;
     using XFEMAnalysis =
-        fall_n::NonlinearAnalysis<ThreeDimensionalMaterial,
+        fall_n::NonlinearAnalysis<mat::ThreeDimensionalMaterial,
                           kin::SmallStrain,
                           3,
                           XFEMPolicy>;
@@ -401,12 +401,12 @@ public:
             domain_ = std::make_unique<Domain<3>>(std::move(domain));
             grid_ = std::move(grid);
 
-            ContinuumIsotropicElasticMaterial mat_site{
+            mat::ContinuumIsotropicElasticMaterial mat_site{
                 options_.concrete_elastic_modulus_mpa,
                 options_.concrete_poisson_ratio};
-            Material<ThreeDimensionalMaterial> material{
+            Material<mat::ThreeDimensionalMaterial> material{
                 mat_site,
-                ElasticUpdate{}};
+                mat::ElasticUpdate{}};
 
             if (patch_.crack_planes.empty()) {
                 const double requested_crack_ratio =
@@ -743,9 +743,9 @@ public:
         return grid_ ? &(*grid_) : nullptr;
     }
 
-    [[nodiscard]] LocalCrackState local_crack_state()
+    [[nodiscard]] fe2::LocalCrackState local_crack_state()
     {
-        LocalCrackState state{};
+        fe2::LocalCrackState state{};
         state.cracks = collect_crack_records_();
         state.summary = summarize_crack_records_(state.cracks);
         return state;
@@ -1122,9 +1122,9 @@ private:
         }
     }
 
-    [[nodiscard]] std::vector<CrackRecord> collect_crack_records_()
+    [[nodiscard]] std::vector<mat::CrackRecord> collect_crack_records_()
     {
-        std::vector<CrackRecord> records;
+        std::vector<mat::CrackRecord> records;
         if (!model_) {
             return records;
         }
@@ -1138,10 +1138,10 @@ private:
         return records;
     }
 
-    [[nodiscard]] static CrackSummary summarize_crack_records_(
-        const std::vector<CrackRecord>& records) noexcept
+    [[nodiscard]] static mat::CrackSummary summarize_crack_records_(
+        const std::vector<mat::CrackRecord>& records) noexcept
     {
-        CrackSummary summary{};
+        mat::CrackSummary summary{};
         summary.total_cracks = 0;
         summary.num_cracked_gps = 0;
         for (const auto& record : records) {
@@ -1581,7 +1581,7 @@ private:
 
     static void write_crack_records_vtu_(
         const std::string& filename,
-        const std::vector<CrackRecord>& cracks,
+        const std::vector<mat::CrackRecord>& cracks,
         const mesh::BoxGrid& grid,
         std::size_t site_id,
         std::size_t parent_element_id,
@@ -1687,7 +1687,7 @@ private:
             return patch.vtk_global_placement ? basis * v : v;
         };
 
-        auto add_crack = [&](const CrackRecord& record,
+        auto add_crack = [&](const mat::CrackRecord& record,
                              const Eigen::Vector3d& normal_raw,
                              double opening,
                              double opening_max,

@@ -36,6 +36,8 @@
 //
 // =============================================================================
 
+namespace fall_n::mat {
+
 template <typename Problem, typename Relation, typename ContextT>
 concept LocalNonlinearProblem = requires(
     const Problem& problem,
@@ -57,7 +59,7 @@ concept LocalNonlinearProblem = requires(
     { problem.residual_norm(residual) } -> std::convertible_to<double>;
 };
 
-namespace local_nonlinear_problem {
+namespace detail {
 
 template <typename T>
 concept ScalarLike = std::is_arithmetic_v<std::remove_cvref_t<T>>;
@@ -109,6 +111,8 @@ inline void project_iterate(const Problem& problem, UnknownT& unknown)
     }
 }
 
-} // namespace local_nonlinear_problem
+}  // namespace detail
+
+}  // namespace fall_n::mat
 
 #endif // FALL_N_LOCAL_NONLINEAR_PROBLEM_HH

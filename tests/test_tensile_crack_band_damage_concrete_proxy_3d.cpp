@@ -11,7 +11,7 @@
 
 namespace {
 
-Strain<6> make_strain(double exx,
+fall_n::mat::Strain<6> make_strain(double exx,
                       double eyy,
                       double ezz,
                       double gyz = 0.0,
@@ -20,7 +20,7 @@ Strain<6> make_strain(double exx,
 {
     Eigen::Matrix<double, 6, 1> v;
     v << exx, eyy, ezz, gyz, gxz, gxy;
-    Strain<6> strain;
+    fall_n::mat::Strain<6> strain;
     strain.set_components(v);
     return strain;
 }
@@ -34,11 +34,11 @@ TensileCrackBandDamageConcreteProxy3D make_concrete()
 } // namespace
 
 static_assert(
-    ConstitutiveRelation<TensileCrackBandDamageConcreteProxy3D>);
+    fall_n::mat::ConstitutiveRelation<TensileCrackBandDamageConcreteProxy3D>);
 static_assert(
-    InelasticConstitutiveRelation<TensileCrackBandDamageConcreteProxy3D>);
+    fall_n::mat::InelasticConstitutiveRelation<TensileCrackBandDamageConcreteProxy3D>);
 static_assert(
-    ExternallyStateDrivenConstitutiveRelation<
+    fall_n::mat::ExternallyStateDrivenConstitutiveRelation<
         TensileCrackBandDamageConcreteProxy3D>);
 
 TEST_CASE("pure compression keeps the compression modulus and creates no damage") {

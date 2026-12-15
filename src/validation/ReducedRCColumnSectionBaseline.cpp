@@ -16,7 +16,7 @@ namespace fall_n::validation_reboot {
 
 namespace {
 
-using BeamSectionStrain = BeamGeneralizedStrain<6, 3>;
+using BeamSectionStrain = mat::BeamGeneralizedStrain<6, 3>;
 
 struct SectionProtocolPoint {
     int step{0};
@@ -24,7 +24,7 @@ struct SectionProtocolPoint {
     double curvature_y{0.0};
 };
 
-[[nodiscard]] Material<TimoshenkoBeam3D> make_section_material(
+[[nodiscard]] Material<mat::TimoshenkoBeam3D> make_section_material(
     const ReducedRCColumnSectionBaselineRunSpec& spec)
 {
     const auto section_spec = to_rc_column_section_spec(spec.reference_spec);
@@ -254,7 +254,7 @@ void write_section_tangent_diagnostics_csv(
 }
 
 void append_section_fiber_history_records(
-    const Material<TimoshenkoBeam3D>& section_material,
+    const Material<mat::TimoshenkoBeam3D>& section_material,
     const std::vector<RCSectionFiberLayoutRecord>& layout,
     const ReducedRCColumnSectionBaselineRecord& step_record,
     std::vector<ReducedRCColumnSectionFiberRecord>& out_records)
@@ -457,7 +457,7 @@ void write_section_control_trace_csv(
 }
 
 [[nodiscard]] ReducedRCColumnSectionBaselineRecord solve_section_step(
-    Material<TimoshenkoBeam3D>& section_material,
+    Material<mat::TimoshenkoBeam3D>& section_material,
     const ReducedRCColumnSectionBaselineRunSpec& spec,
     const SectionProtocolPoint& point,
     double starting_axial_strain)
@@ -472,7 +472,7 @@ void write_section_control_trace_csv(
     double axial_strain = starting_axial_strain;
     int iterations = 0;
     double residual = 0.0;
-    BeamSectionForces<6> response{};
+    mat::BeamSectionForces<6> response{};
     Eigen::Matrix<double, 6, 6> tangent = Eigen::Matrix<double, 6, 6>::Zero();
 
     for (iterations = 1; iterations <= spec.axial_force_newton_max_iterations;

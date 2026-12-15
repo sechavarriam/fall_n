@@ -134,6 +134,8 @@
 //  Each fiber represents a sub-area of the section located at (y, z) from
 //  the centroid, with area A and an independent uniaxial material.
 
+namespace fall_n::mat {
+
 struct Fiber {
     double y;   // y-coordinate from centroid (local section axes)
     double z;   // z-coordinate from centroid
@@ -605,6 +607,8 @@ static_assert(
 static_assert(
     InelasticConstitutiveRelation<FiberSection2D>,
     "FiberSection2D must satisfy InelasticConstitutiveRelation");
+
+}  // namespace fall_n::mat
 
 
 #endif // FN_FIBER_SECTION_HH

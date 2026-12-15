@@ -96,13 +96,13 @@ static const std::vector<std::size_t> X1_NODES = {1, 3, 5, 7};
 //  Tracks zero-crossings via monitor to measure oscillation period.
 
 TEST_CASE("free vibration oscillates and its period is measured from zero crossings") {
-    using Policy = ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::ThreeDimensionalMaterial;
 
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
-    Material<Policy> mat{mat_site, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
+    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     Model<Policy> M{D, mat};
     M.fix_x(0.0);
@@ -166,13 +166,13 @@ TEST_CASE("free vibration oscillates and its period is measured from zero crossi
 // =============================================================================
 
 TEST_CASE("undamped free vibration conserves the amplitude") {
-    using Policy = ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::ThreeDimensionalMaterial;
 
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
-    Material<Policy> mat{mat_site, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
+    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     Model<Policy> M{D, mat};
     M.fix_x(0.0);
@@ -216,13 +216,13 @@ TEST_CASE("undamped free vibration conserves the amplitude") {
 // =============================================================================
 
 TEST_CASE("Rayleigh damping makes the amplitude decay") {
-    using Policy = ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::ThreeDimensionalMaterial;
 
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
-    Material<Policy> mat{mat_site, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
+    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     Model<Policy> M{D, mat};
     M.fix_x(0.0);
@@ -308,13 +308,13 @@ TEST_CASE("damping factories return a damping model except none") {
 // =============================================================================
 
 TEST_CASE("ground motion pulse gives a seismic response") {
-    using Policy = ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::ThreeDimensionalMaterial;
 
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
-    Material<Policy> mat{mat_site, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
+    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     Model<Policy> M{D, mat};
     M.fix_x(0.0);
@@ -371,13 +371,13 @@ TEST_CASE("ground motion pulse gives a seismic response") {
 // =============================================================================
 
 TEST_CASE("simultaneous x and z ground motion excites both directions") {
-    using Policy = ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::ThreeDimensionalMaterial;
 
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
-    Material<Policy> mat{mat_site, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
+    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     Model<Policy> M{D, mat};
     M.fix_x(0.0);
@@ -431,13 +431,13 @@ TEST_CASE("simultaneous x and z ground motion excites both directions") {
 // =============================================================================
 
 TEST_CASE("harmonic nodal forces drive a forced vibration") {
-    using Policy = ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::ThreeDimensionalMaterial;
 
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
-    Material<Policy> mat{mat_site, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
+    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     Model<Policy> M{D, mat};
     M.fix_x(0.0);
@@ -492,7 +492,7 @@ TEST_CASE("harmonic nodal forces drive a forced vibration") {
 // =============================================================================
 
 TEST_CASE("J2 plasticity under dynamic loading stays bounded") {
-    using Policy = ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::ThreeDimensionalMaterial;
 
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
@@ -502,8 +502,8 @@ TEST_CASE("J2 plasticity under dynamic loading stays bounded") {
     double sy      = 0.05;
     double H       = 5.0;
 
-    J2PlasticMaterial3D j2_site{E_soft, nu_soft, sy, H};
-    Material<Policy> mat{j2_site, InelasticUpdate{}};
+    fall_n::mat::J2PlasticMaterial3D j2_site{E_soft, nu_soft, sy, H};
+    fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
 
     Model<Policy> M{D, mat};
     M.fix_x(0.0);
@@ -543,14 +543,14 @@ TEST_CASE("J2 plasticity under dynamic loading stays bounded") {
 // =============================================================================
 
 TEST_CASE("generalized-alpha runs with spectral radius 1 and 0") {
-    using Policy = ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::ThreeDimensionalMaterial;
 
     auto run_with_radius = [](double rho_inf) {
         fall_n::Domain<DIM> D;
         create_unit_cube(D);
 
-        ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
-        Material<Policy> mat{mat_site, ElasticUpdate{}};
+        fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
+        fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
         Model<Policy> M{D, mat};
         M.fix_x(0.0);

@@ -21,8 +21,8 @@
 
 namespace fall_n {
 
-[[nodiscard]] inline KoBathe3DOptions
-kobathe3d_options_from_environment(KoBathe3DOptions options = {})
+[[nodiscard]] inline mat::KoBathe3DOptions
+kobathe3d_options_from_environment(mat::KoBathe3DOptions options = {})
 {
     const auto read = [](const char* name, double fallback) {
         const char* v = std::getenv(name);

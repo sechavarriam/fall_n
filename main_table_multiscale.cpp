@@ -144,9 +144,9 @@ static constexpr int    COUPLING_START_STEP = 3;
 // ── Type aliases ─────────────────────────────────────────────────────────────
 static constexpr std::size_t NDOF = 6;
 using StructPolicy = SingleElementPolicy<StructuralElement>;
-using StructModel  = Model<TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
-using DynSolver    = fall_n::DynamicAnalysis<TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
-using BeamElemT    = BeamElement<TimoshenkoBeam3D, 3, kin::beam::SmallRotation>;
+using StructModel  = Model<mat::TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
+using DynSolver    = fall_n::DynamicAnalysis<mat::TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
+using BeamElemT    = BeamElement<mat::TimoshenkoBeam3D, 3, kin::beam::SmallRotation>;
 using ShellElemT   = MITC16Shell<>;
 
 } // anonymous namespace
@@ -298,8 +298,8 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[4] Building elastic shell material (slab)...");
 
-    MindlinShellMaterial slab_relation{SLAB_E, NU_RC, SLAB_T};
-    const auto slab_mat = Material<MindlinReissnerShell3D>{slab_relation, ElasticUpdate{}};
+    mat::MindlinShellMaterial slab_relation{SLAB_E, NU_RC, SLAB_T};
+    const auto slab_mat = Material<mat::MindlinReissnerShell3D>{slab_relation, mat::ElasticUpdate{}};
 
     std::println("  Thickness : {} m,  Ec = {:.0f} MPa", SLAB_T, SLAB_E);
 
@@ -312,7 +312,7 @@ int main(int argc, char* argv[]) {
 
     auto builder = StructuralModelBuilder<
         BeamElemT, ShellElemT,
-        TimoshenkoBeam3D, MindlinReissnerShell3D>{};
+        mat::TimoshenkoBeam3D, mat::MindlinReissnerShell3D>{};
     builder.set_frame_material("Columns", col_mat);
     builder.set_shell_material("Slabs",   slab_mat);
 
@@ -778,7 +778,7 @@ int main(int argc, char* argv[]) {
         double step_max_crack_damage =
             std::numeric_limits<double>::quiet_NaN();
         double step_max_opening          = 0.0;
-        std::vector<CrackSummary> step_summaries;
+        std::vector<mat::CrackSummary> step_summaries;
         for (auto& ev : analysis.model().local_models()) {
             auto cs = ev.crack_summary();
             step_summaries.push_back(cs);

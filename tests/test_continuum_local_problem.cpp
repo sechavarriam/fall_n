@@ -20,7 +20,7 @@
 #include "src/materials/local_problem/NewtonLocalSolver.hh"
 #include "src/model/MaterialPoint.hh"
 
-using namespace continuum;
+using namespace fall_n::mat;
 
 namespace {
 
@@ -40,10 +40,10 @@ struct FiniteStrainToyState {
 
 class FiniteStrainToyRelation {
 public:
-    using MaterialPolicyT = ThreeDimensionalConstitutiveSpace;
-    using KinematicT = Strain<6>;
-    using ConjugateT = Stress<6>;
-    using TangentT = TangentMatrix<KinematicT, ConjugateT>;
+    using MaterialPolicyT = fall_n::mat::ThreeDimensionalConstitutiveSpace;
+    using KinematicT = fall_n::mat::Strain<6>;
+    using ConjugateT = fall_n::mat::Stress<6>;
+    using TangentT = fall_n::mat::TangentMatrix<KinematicT, ConjugateT>;
     using InternalVariablesT = FiniteStrainToyState;
 
     [[nodiscard]] ConjugateT compute_response(const KinematicT& k) const {
@@ -162,11 +162,11 @@ private:
     InternalVariablesT embedded_state_{};
 };
 
-static_assert(ConstitutiveRelation<FiniteStrainToyRelation>);
-static_assert(InelasticConstitutiveRelation<FiniteStrainToyRelation>);
-static_assert(ExternallyStateDrivenConstitutiveRelation<FiniteStrainToyRelation>);
-static_assert(ContinuumKinematicsAwareConstitutiveRelation<FiniteStrainToyRelation>);
-static_assert(ExternallyStateDrivenContinuumRelation<FiniteStrainToyRelation>);
+static_assert(fall_n::mat::ConstitutiveRelation<FiniteStrainToyRelation>);
+static_assert(fall_n::mat::InelasticConstitutiveRelation<FiniteStrainToyRelation>);
+static_assert(fall_n::mat::ExternallyStateDrivenConstitutiveRelation<FiniteStrainToyRelation>);
+static_assert(fall_n::mat::ContinuumKinematicsAwareConstitutiveRelation<FiniteStrainToyRelation>);
+static_assert(fall_n::mat::ExternallyStateDrivenContinuumRelation<FiniteStrainToyRelation>);
 
 struct FiniteStrainToyLocalProblem {
     using UnknownT = Eigen::Vector2d;
@@ -175,11 +175,11 @@ struct FiniteStrainToyLocalProblem {
 
     template <typename Relation>
     using ContextT =
-        continuum_local_problem::Context<Relation, Eigen::Vector2d>;
+        fall_n::mat::Context<Relation, Eigen::Vector2d>;
 
     template <typename Relation>
     using ResultT =
-        continuum_local_problem::UpdateResult<Relation>;
+        fall_n::mat::UpdateResult<Relation>;
 
     template <typename Relation>
     [[nodiscard]] ContextT<Relation> make_context(
@@ -265,7 +265,7 @@ struct FiniteStrainToyLocalProblem {
     }
 };
 
-static_assert(ContinuumLocalProblemPolicy<
+static_assert(fall_n::mat::ContinuumLocalProblemPolicy<
     FiniteStrainToyLocalProblem,
     FiniteStrainToyRelation>);
 
@@ -275,17 +275,17 @@ struct DirectSingleStepLocalSolver {
         const Problem& problem,
         const Relation& relation,
         const ContextT& context) const
-        -> LocalNewtonSolveResult<typename Problem::UnknownT>
+        -> fall_n::mat::LocalNewtonSolveResult<typename Problem::UnknownT>
     {
         using UnknownT = typename Problem::UnknownT;
 
         UnknownT unknown = problem.initial_guess(relation, context);
         const auto residual = problem.residual(relation, context, unknown);
         const auto jacobian = problem.jacobian(relation, context, unknown);
-        const auto delta = DefaultLocalLinearSolver{}.solve(jacobian, residual);
+        const auto delta = fall_n::mat::DefaultLocalLinearSolver{}.solve(jacobian, residual);
 
-        local_nonlinear_problem::add_update(unknown, delta);
-        local_nonlinear_problem::project_iterate(problem, unknown);
+        fall_n::mat::detail::add_update(unknown, delta);
+        fall_n::mat::detail::project_iterate(problem, unknown);
 
         const auto final_residual = problem.residual(relation, context, unknown);
         return {
@@ -299,7 +299,7 @@ struct DirectSingleStepLocalSolver {
 
 template <typename Problem, typename Relation>
 concept DirectContinuumSolverPolicy =
-    LocalNonlinearSolverPolicy<
+    fall_n::mat::LocalNonlinearSolverPolicy<
         DirectSingleStepLocalSolver,
         Problem,
         Relation,
@@ -317,7 +317,7 @@ struct TrackingSolver {
         const Problem&,
         const Relation&,
         const ContextT&) const
-        -> LocalNewtonSolveResult<typename Problem::UnknownT>
+        -> fall_n::mat::LocalNewtonSolveResult<typename Problem::UnknownT>
     {
         if (called != nullptr) {
             *called = true;
@@ -326,9 +326,9 @@ struct TrackingSolver {
     }
 };
 
-using ToyNewtonIntegrator = ContinuumLocalProblemIntegrator<
+using ToyNewtonIntegrator = fall_n::mat::ContinuumLocalProblemIntegrator<
     FiniteStrainToyLocalProblem,
-    NewtonLocalSolver<12>>;
+    fall_n::mat::NewtonLocalSolver<12>>;
 
 [[nodiscard]] fall_n::kin::Measures<3> make_finite_strain_kinematics() {
     fall_n::math::Tensor2<3> F;
@@ -346,9 +346,9 @@ using ToyNewtonIntegrator = ContinuumLocalProblemIntegrator<
 } // namespace
 
 TEST_CASE("Newton local solver integrates the finite-strain toy problem") {
-    using AlgorithmT = ContinuumLocalIntegrationAlgorithm<
+    using AlgorithmT = fall_n::mat::ContinuumLocalIntegrationAlgorithm<
         FiniteStrainToyLocalProblem,
-        NewtonLocalSolver<12>>;
+        fall_n::mat::NewtonLocalSolver<12>>;
 
     FiniteStrainToyRelation relation{};
     const auto kin = make_finite_strain_kinematics();
@@ -370,10 +370,10 @@ TEST_CASE("Newton local solver integrates the finite-strain toy problem") {
 }
 
 TEST_CASE("direct single-step solver matches Newton") {
-    using NewtonAlgorithmT = ContinuumLocalIntegrationAlgorithm<
+    using NewtonAlgorithmT = fall_n::mat::ContinuumLocalIntegrationAlgorithm<
         FiniteStrainToyLocalProblem,
-        NewtonLocalSolver<12>>;
-    using DirectAlgorithmT = ContinuumLocalIntegrationAlgorithm<
+        fall_n::mat::NewtonLocalSolver<12>>;
+    using DirectAlgorithmT = fall_n::mat::ContinuumLocalIntegrationAlgorithm<
         FiniteStrainToyLocalProblem,
         DirectSingleStepLocalSolver>;
 
@@ -390,7 +390,7 @@ TEST_CASE("direct single-step solver matches Newton") {
 }
 
 TEST_CASE("elastic step skips the local solver") {
-    using AlgorithmT = ContinuumLocalIntegrationAlgorithm<
+    using AlgorithmT = fall_n::mat::ContinuumLocalIntegrationAlgorithm<
         FiniteStrainToyLocalProblem,
         TrackingSolver>;
 
@@ -417,8 +417,8 @@ TEST_CASE("elastic step skips the local solver") {
 }
 
 TEST_CASE("integration through the Material handle") {
-    MaterialInstance<FiniteStrainToyRelation> site{FiniteStrainToyRelation{}};
-    Material<ThreeDimensionalMaterial> material{site, ToyNewtonIntegrator{}};
+    fall_n::mat::MaterialInstance<FiniteStrainToyRelation> site{FiniteStrainToyRelation{}};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> material{site, ToyNewtonIntegrator{}};
 
     const auto kin = make_finite_strain_kinematics();
     const auto state_before = material.current_state().components();
@@ -438,7 +438,7 @@ TEST_CASE("integration through the Material handle") {
     CHECK(max_abs_diff(state_before, state_after_prediction) < 1e-14);
     CHECK(max_abs_diff(material.current_state().components(), kin.active_strain_voigt()) < 1e-12);
 
-    MaterialInstance<FiniteStrainToyRelation> committed_site{FiniteStrainToyRelation{}};
+    fall_n::mat::MaterialInstance<FiniteStrainToyRelation> committed_site{FiniteStrainToyRelation{}};
     committed_site.algorithmic_state().q = expected_state;
     const auto expected_stress =
         committed_site.constitutive_relation().compute_response(
@@ -448,9 +448,9 @@ TEST_CASE("integration through the Material handle") {
 }
 
 TEST_CASE("integration through a MaterialPoint") {
-    MaterialInstance<FiniteStrainToyRelation> site{FiniteStrainToyRelation{}};
-    Material<ThreeDimensionalMaterial> material{site, ToyNewtonIntegrator{}};
-    MaterialPoint<ThreeDimensionalMaterial> point{material};
+    fall_n::mat::MaterialInstance<FiniteStrainToyRelation> site{FiniteStrainToyRelation{}};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> material{site, ToyNewtonIntegrator{}};
+    MaterialPoint<fall_n::mat::ThreeDimensionalMaterial> point{material};
 
     fall_n::geom::IntegrationPoint<3> gp;
     gp.set_coord(std::array<double, 3>{0.25, 0.5, 0.75});

@@ -202,7 +202,7 @@ public:
         SectionHomogenizedResponse committed_response{};
         ReducedRCManagedLocalStepResult last_step{};
         SubModelSolverResult last_result{};
-        CrackSummary last_crack_summary{};
+        mat::CrackSummary last_crack_summary{};
         MaterialHistoryTransferPacket trial_material_history{};
         MaterialHistoryTransferPacket committed_material_history{};
         std::optional<
@@ -685,7 +685,7 @@ public:
 
     [[nodiscard]] int step_count() const noexcept { return step_count_; }
 
-    [[nodiscard]] CrackSummary crack_summary() const noexcept
+    [[nodiscard]] mat::CrackSummary crack_summary() const noexcept
     {
         return last_crack_summary_;
     }
@@ -1250,7 +1250,7 @@ private:
     SectionHomogenizedResponse committed_response_{};
     ReducedRCManagedLocalStepResult last_step_{};
     SubModelSolverResult last_result_{};
-    CrackSummary last_crack_summary_{};
+    mat::CrackSummary last_crack_summary_{};
     bool initialized_{false};
     bool has_macro_state_{false};
     bool has_trial_sample_{false};

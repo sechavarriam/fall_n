@@ -12,7 +12,7 @@
 
 namespace {
 
-Strain<6> make_strain(double exx,
+fall_n::mat::Strain<6> make_strain(double exx,
                       double eyy,
                       double ezz,
                       double gyz = 0.0,
@@ -21,27 +21,27 @@ Strain<6> make_strain(double exx,
 {
     Eigen::Matrix<double, 6, 1> v;
     v << exx, eyy, ezz, gyz, gxz, gxy;
-    Strain<6> strain;
+    fall_n::mat::Strain<6> strain;
     strain.set_components(v);
     return strain;
 }
 
-CyclicCrackBandConcrete3D::TangentT finite_difference_tangent(
-    const CyclicCrackBandConcrete3D& concrete,
-    const Strain<6>& strain,
+fall_n::mat::CyclicCrackBandConcrete3D::TangentT finite_difference_tangent(
+    const fall_n::mat::CyclicCrackBandConcrete3D& concrete,
+    const fall_n::mat::Strain<6>& strain,
     const CyclicCrackBandConcrete3DState& alpha,
     double step)
 {
-    CyclicCrackBandConcrete3D::TangentT tangent =
-        CyclicCrackBandConcrete3D::TangentT::Zero();
+    fall_n::mat::CyclicCrackBandConcrete3D::TangentT tangent =
+        fall_n::mat::CyclicCrackBandConcrete3D::TangentT::Zero();
     for (Eigen::Index j = 0; j < 6; ++j) {
         Eigen::Matrix<double, 6, 1> plus_values = strain.components();
         Eigen::Matrix<double, 6, 1> minus_values = strain.components();
         plus_values(j) += step;
         minus_values(j) -= step;
 
-        Strain<6> plus;
-        Strain<6> minus;
+        fall_n::mat::Strain<6> plus;
+        fall_n::mat::Strain<6> minus;
         plus.set_components(plus_values);
         minus.set_components(minus_values);
 
@@ -54,17 +54,17 @@ CyclicCrackBandConcrete3D::TangentT finite_difference_tangent(
     return tangent;
 }
 
-CyclicCrackBandConcrete3D reference_concrete()
+fall_n::mat::CyclicCrackBandConcrete3D reference_concrete()
 {
-    return CyclicCrackBandConcrete3D{30.0, 30000.0, 0.20, 2.0, 0.06, 100.0};
+    return fall_n::mat::CyclicCrackBandConcrete3D{30.0, 30000.0, 0.20, 2.0, 0.06, 100.0};
 }
 
 } // namespace
 
-static_assert(ConstitutiveRelation<CyclicCrackBandConcrete3D>);
-static_assert(InelasticConstitutiveRelation<CyclicCrackBandConcrete3D>);
+static_assert(fall_n::mat::ConstitutiveRelation<fall_n::mat::CyclicCrackBandConcrete3D>);
+static_assert(fall_n::mat::InelasticConstitutiveRelation<fall_n::mat::CyclicCrackBandConcrete3D>);
 static_assert(
-    ExternallyStateDrivenConstitutiveRelation<CyclicCrackBandConcrete3D>);
+    fall_n::mat::ExternallyStateDrivenConstitutiveRelation<fall_n::mat::CyclicCrackBandConcrete3D>);
 
 TEST_CASE("pure compression follows Kent-Park without crack damage") {
     auto concrete = reference_concrete();
@@ -139,9 +139,9 @@ TEST_CASE("tension cracks, unloads with degraded stiffness and closes in compres
 }
 
 TEST_CASE("larger crack-band length softens faster at fixed strain") {
-    CyclicCrackBandConcrete3D short_band{
+    fall_n::mat::CyclicCrackBandConcrete3D short_band{
         30.0, 30000.0, 0.20, 2.0, 0.06, 50.0};
-    CyclicCrackBandConcrete3D long_band{
+    fall_n::mat::CyclicCrackBandConcrete3D long_band{
         30.0, 30000.0, 0.20, 2.0, 0.06, 200.0};
     auto short_state = CyclicCrackBandConcrete3DState{};
     auto long_state = CyclicCrackBandConcrete3DState{};
@@ -161,7 +161,7 @@ TEST_CASE("confined concrete follows the confined Kent-Park envelope") {
     const double eps50h = 0.75 * 0.015 * std::sqrt(0.19 / 0.08);
     const double z_slope =
         0.5 / std::max(eps50u + eps50h + confined_eps0, 1.0e-6);
-    CyclicCrackBandConcrete3D confined{
+    fall_n::mat::CyclicCrackBandConcrete3D confined{
         confined_fpc,
         30000.0,
         0.20,
@@ -189,7 +189,7 @@ TEST_CASE("confined concrete follows the confined Kent-Park envelope") {
 }
 
 TEST_CASE("open-crack shear retention decays with crack opening") {
-    CyclicCrackBandConcrete3D degrading_shear{
+    fall_n::mat::CyclicCrackBandConcrete3D degrading_shear{
         30.0,
         30000.0,
         0.20,
@@ -218,7 +218,7 @@ TEST_CASE("open-crack shear retention decays with crack opening") {
 }
 
 TEST_CASE("adaptive central-difference tangent in a cracked state") {
-    CyclicCrackBandConcrete3D tangent_checked{
+    fall_n::mat::CyclicCrackBandConcrete3D tangent_checked{
         30.0,
         30000.0,
         0.20,
@@ -236,7 +236,7 @@ TEST_CASE("adaptive central-difference tangent in a cracked state") {
         make_strain(6.0e-4, 1.5e-4, -2.5e-4, 1.3e-4, 0.5e-4, 0.2e-4);
 
     tangent_checked.set_material_tangent_mode(
-        CyclicCrackBandConcrete3DTangentMode::
+        fall_n::mat::CyclicCrackBandConcrete3DTangentMode::
             AdaptiveCentralDifference);
     const auto consistent = tangent_checked.tangent(trial, state);
     const auto reference =
@@ -260,7 +260,7 @@ TEST_CASE("adaptive central-difference tangent in a cracked state") {
 
     // The variant with a secant fallback stays finite as well.
     tangent_checked.set_material_tangent_mode(
-        CyclicCrackBandConcrete3DTangentMode::
+        fall_n::mat::CyclicCrackBandConcrete3DTangentMode::
             AdaptiveCentralDifferenceWithSecantFallback);
     const auto fallback_tangent =
         tangent_checked.tangent(trial, state);
@@ -270,17 +270,17 @@ TEST_CASE("adaptive central-difference tangent in a cracked state") {
 TEST_CASE("compression gate with a rotating crack keeps committed stresses") {
     // Committing a state must not change its stress, even when the principal
     // direction has rotated since the previous step.
-    using fall_n::fracture::CrackShearTransferLawKind;
-    const auto make_concrete = [](CrackShearTransferLawKind kind) {
-        return CyclicCrackBandConcrete3D{
+    using fall_n::mat::CrackShearTransferLawKind;
+    const auto make_concrete = [](fall_n::mat::CrackShearTransferLawKind kind) {
+        return fall_n::mat::CyclicCrackBandConcrete3D{
             30.0, 30000.0, 0.20, 2.0, 0.06, 100.0,
             1.0e-6, 0.05, 0.05, -0.002, 0.20, 0.0, -1.0, 1.0,
             kind, 1.0};
     };
     const auto gated =
-        make_concrete(CrackShearTransferLawKind::compression_gated_opening);
+        make_concrete(fall_n::mat::CrackShearTransferLawKind::compression_gated_opening);
     const auto ungated =
-        make_concrete(CrackShearTransferLawKind::opening_exponential);
+        make_concrete(fall_n::mat::CrackShearTransferLawKind::opening_exponential);
     const double shear_modulus = 30000.0 / (2.0 * 1.20);
 
     // First cracking stores the principal tension direction.

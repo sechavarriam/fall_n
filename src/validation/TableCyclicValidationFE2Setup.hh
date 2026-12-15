@@ -9,7 +9,7 @@
 namespace fall_n::table_cyclic_validation {
 
 using ValidationNlAnalysis = fall_n::NonlinearAnalysis<
-    TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
+    mat::TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
 using ValidationMacroBridge = BeamMacroBridge<StructModel, BeamElemT2>;
 using ValidationMicroExecutor = SerialExecutor;
 using ValidationAnalysis = MultiscaleAnalysis<

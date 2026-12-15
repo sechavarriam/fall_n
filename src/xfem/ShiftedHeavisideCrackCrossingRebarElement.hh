@@ -142,7 +142,7 @@ private:
     };
 
     mesh::Cell<dim>* geometry_{nullptr};
-    std::optional<Material<UniaxialMaterial>> material_{};
+    std::optional<Material<mat::UniaxialMaterial>> material_{};
     CrackCrossingRebarBridgeLawKind law_kind_{
         CrackCrossingRebarBridgeLawKind::material_strain};
     BoundedSlipBridgeParameters bounded_slip_parameters_{};
@@ -294,9 +294,9 @@ private:
         return slip_gradient_(u_e).dot(u_e);
     }
 
-    [[nodiscard]] Strain<1> strain_state_(const Eigen::VectorXd& u_e)
+    [[nodiscard]] mat::Strain<1> strain_state_(const Eigen::VectorXd& u_e)
     {
-        return Strain<1>{slip_(u_e) / gauge_length_};
+        return mat::Strain<1>{slip_(u_e) / gauge_length_};
     }
 
     struct BridgeResponse {
@@ -398,7 +398,7 @@ public:
 
     ShiftedHeavisideCrackCrossingRebarElement(
         mesh::Cell<dim>* geometry,
-        Material<UniaxialMaterial> material,
+        Material<mat::UniaxialMaterial> material,
         std::array<double, dim> local_coordinates,
         Eigen::Vector3d axis,
         double area,
@@ -436,7 +436,7 @@ public:
 
     ShiftedHeavisideCrackCrossingRebarElement(
         mesh::Cell<dim>* geometry,
-        Material<UniaxialMaterial> material,
+        Material<mat::UniaxialMaterial> material,
         std::array<double, dim> local_coordinates,
         Eigen::Vector3d axis,
         double area,
@@ -670,7 +670,7 @@ public:
         return dof_indices_;
     }
 
-    [[nodiscard]] std::vector<GaussFieldRecord> collect_gauss_fields(
+    [[nodiscard]] std::vector<mat::GaussFieldRecord> collect_gauss_fields(
         const Eigen::VectorXd& u_e) const
     {
         auto& self =
@@ -678,7 +678,7 @@ public:
         const auto eps = self.strain_state_(u_e);
         const auto response = self.bridge_response_(u_e);
 
-        GaussFieldRecord rec;
+        mat::GaussFieldRecord rec;
         rec.strain = {eps.components(), 0.0, 0.0, 0.0, 0.0, 0.0};
         rec.stress = {
             response.equivalent_stress_mpa,
@@ -693,7 +693,7 @@ public:
         return {std::move(rec)};
     }
 
-    [[nodiscard]] std::vector<GaussFieldRecord> collect_gauss_fields(
+    [[nodiscard]] std::vector<mat::GaussFieldRecord> collect_gauss_fields(
         Vec u_local) const
     {
         auto& self =

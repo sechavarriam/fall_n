@@ -124,8 +124,8 @@ struct Deflection {
 template <typename ElemT, std::size_t P>
 Deflection solve_plate(int cells, double t) {
     using PolicyT = SingleElementPolicy<ElemT>;
-    using ModelT  = Model<MindlinReissnerShell3D, fall_n::kin::shell::SmallRotation, 6, PolicyT>;
-    using SolverT = fall_n::LinearAnalysis<MindlinReissnerShell3D, fall_n::kin::shell::SmallRotation, 6, PolicyT>;
+    using ModelT  = Model<fall_n::mat::MindlinReissnerShell3D, fall_n::kin::shell::SmallRotation, 6, PolicyT>;
+    using SolverT = fall_n::LinearAnalysis<fall_n::mat::MindlinReissnerShell3D, fall_n::kin::shell::SmallRotation, 6, PolicyT>;
     using Conn    = std::array<PetscInt, (P + 1) * (P + 1)>;
 
     REQUIRE(cells % 2 == 0);  // a node at the centre
@@ -158,8 +158,8 @@ Deflection solve_plate(int cells, double t) {
     }
     D.build();
 
-    MindlinShellMaterial section{young, poisson, t};
-    Material<MindlinReissnerShell3D> material{section, ElasticUpdate{}};
+    fall_n::mat::MindlinShellMaterial section{young, poisson, t};
+    fall_n::Material<fall_n::mat::MindlinReissnerShell3D> material{section, fall_n::mat::ElasticUpdate{}};
     ModelT model{D, material};
 
     // Hard simple support: w and the slope along the edge vanish. The rotations act through
@@ -308,7 +308,7 @@ TEST_CASE("Navier series reproduces the tabulated deflection coefficient of a sq
 // add up to q times its area.
 TEST_CASE("surface traction on six-DOF shell nodes loads only the translations") {
     using PolicyT = SingleElementPolicy<MITC4Shell<>>;
-    using ModelT  = Model<MindlinReissnerShell3D, fall_n::kin::shell::SmallRotation, 6, PolicyT>;
+    using ModelT  = Model<fall_n::mat::MindlinReissnerShell3D, fall_n::kin::shell::SmallRotation, 6, PolicyT>;
     constexpr int cells = 2;
     constexpr int count = cells + 1;
     constexpr auto ref = fall_n::geom::LagrangeCell<2, 2>::reference_nodes;
@@ -334,8 +334,8 @@ TEST_CASE("surface traction on six-DOF shell nodes loads only the translations")
         }
     }
     D.build();
-    MindlinShellMaterial section{young, poisson, thick};
-    Material<MindlinReissnerShell3D> material{section, ElasticUpdate{}};
+    fall_n::mat::MindlinShellMaterial section{young, poisson, thick};
+    fall_n::Material<fall_n::mat::MindlinReissnerShell3D> material{section, fall_n::mat::ElasticUpdate{}};
     ModelT model{D, material};
     model.setup();
     REQUIRE(D.node(0).dofs().size() == 6);

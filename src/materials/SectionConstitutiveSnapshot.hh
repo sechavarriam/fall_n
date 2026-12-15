@@ -10,6 +10,8 @@
 #include "InternalFieldSnapshot.hh"
 #include <fall_n/util/Label.hh>
 
+namespace fall_n::mat {
+
 enum class FiberSectionMaterialRole {
     unknown,
     unconfined_concrete,
@@ -93,5 +95,7 @@ struct SectionConstitutiveSnapshot {
         return !fibers.empty();
     }
 };
+
+}  // namespace fall_n::mat
 
 #endif // FALL_N_SECTION_CONSTITUTIVE_SNAPSHOT_HH

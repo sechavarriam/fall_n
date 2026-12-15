@@ -27,6 +27,8 @@
 #include <type_traits>
 #include <Eigen/Dense>
 
+namespace fall_n::mat {
+
 template <std::size_t N, std::size_t Dim>
     requires (N > 0 && Dim > 0 && Dim <= 3)
 class ShellGeneralizedStrain {
@@ -101,6 +103,8 @@ public:
 
 // Mindlin-Reissner shell: 8 generalized strains (3 membrane + 3 bending + 2 shear)
 using MindlinReissnerShellStrain3D = ShellGeneralizedStrain<8, 3>;
+
+}  // namespace fall_n::mat
 
 
 #endif // FALL_N_SHELL_GENERALIZED_STRAIN_HH

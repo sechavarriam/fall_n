@@ -29,7 +29,7 @@ struct StructuralMaterialSiteSample3D {
     Eigen::Matrix3d frame              = Eigen::Matrix3d::Identity();
     StateT          generalized_strain{};
     ResultantT      generalized_resultant{};
-    SectionConstitutiveSnapshot section_snapshot{};
+    mat::SectionConstitutiveSnapshot section_snapshot{};
     std::size_t     site_index{0};
     double          weight{0.0};
 };
@@ -258,7 +258,7 @@ struct StructuralReductionPolicy<TimoshenkoBeamN<N, BeamPolicy, AsmPolicy>> {
         const ElementT& element,
         const LocalStateT& u_loc,
         const SiteSampleT& site,
-        const FiberSectionSample& fiber)
+        const mat::FiberSectionSample& fiber)
     {
         FiberFieldPoint3D out;
         const auto& R = element.rotation_matrix();

@@ -29,6 +29,8 @@
 //
 // =============================================================================
 
+namespace fall_n::mat {
+
 struct ConstitutiveCurveSample {
     double abscissa{0.0};
     double ordinate{0.0};
@@ -79,5 +81,7 @@ inline std::vector<ConstitutiveCurveSample> sample_constitutive_protocol(
 
     return out;
 }
+
+}  // namespace fall_n::mat
 
 #endif // FALL_N_CONSTITUTIVE_PROTOCOL_HH

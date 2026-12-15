@@ -164,9 +164,9 @@ static constexpr int    COUPLING_START_STEP = 10;      // begin coupling after 1
 // ── Type aliases (small-strain, NDOF=6) ─────────────────────────────────────
 static constexpr std::size_t NDOF = 6;
 using StructPolicy = SingleElementPolicy<StructuralElement>;
-using StructModel  = Model<TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
-using DynSolver    = fall_n::DynamicAnalysis<TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
-using BeamElemT    = BeamElement<TimoshenkoBeam3D, 3, kin::beam::SmallRotation>;
+using StructModel  = Model<mat::TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
+using DynSolver    = fall_n::DynamicAnalysis<mat::TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
+using BeamElemT    = BeamElement<mat::TimoshenkoBeam3D, 3, kin::beam::SmallRotation>;
 using ShellElemT   = MITC4Shell<>;
 
 } // anonymous namespace
@@ -299,7 +299,7 @@ int main(int argc, char* argv[]) {
     std::vector<StructuralElement> elements =
         StructuralModelBuilder<
             BeamElemT, ShellElemT,
-            TimoshenkoBeam3D, MindlinReissnerShell3D>{}
+            mat::TimoshenkoBeam3D, mat::MindlinReissnerShell3D>{}
             .set_frame_material("Columns", col_mat)
             .set_frame_material("Beams",   bm_mat)
             .build_elements(domain, &shell_geoms);
@@ -691,7 +691,7 @@ int main(int argc, char* argv[]) {
         double step_max_crack_damage =
             std::numeric_limits<double>::quiet_NaN();
         double step_max_opening      = 0.0;
-        std::vector<CrackSummary> step_summaries;
+        std::vector<mat::CrackSummary> step_summaries;
         for (auto& ev : analysis.model().local_models()) {
             auto cs = ev.crack_summary();
             step_summaries.push_back(cs);

@@ -23,8 +23,8 @@ struct DummyMenegottoState {
     int32_t branch{0};
     bool    has_yielded{false};
 };
-static_assert(fall_n::materials::TriviallySerializableState<DummyMenegottoState>);
-static_assert(fall_n::materials::HasSerializationTag<DummyMenegottoState>);
+static_assert(fall_n::mat::TriviallySerializableState<DummyMenegottoState>);
+static_assert(fall_n::mat::HasSerializationTag<DummyMenegottoState>);
 
 }  // namespace
 
@@ -56,15 +56,15 @@ TEST_CASE("trivially serializable state round trip") {
     };
 
     constexpr std::size_t total =
-        fall_n::materials::serialized_size_of<DummyMenegottoState>();
+        fall_n::mat::serialized_size_of<DummyMenegottoState>();
     std::array<std::byte, total> buf{};
 
-    const auto written = fall_n::materials::serialize_state_bytes(
+    const auto written = fall_n::mat::serialize_state_bytes(
         in, std::span<std::byte>{buf}, DummyMenegottoState::serialization_tag);
     CHECK(written == total);
 
     DummyMenegottoState out{};
-    const bool ok = fall_n::materials::deserialize_state_bytes(
+    const bool ok = fall_n::mat::deserialize_state_bytes(
         std::span<const std::byte>{buf}, out,
         DummyMenegottoState::serialization_tag);
     CHECK(ok);
@@ -77,7 +77,7 @@ TEST_CASE("trivially serializable state round trip") {
 
     // Tag mismatch must be rejected.
     DummyMenegottoState out2{};
-    const bool wrong_tag = fall_n::materials::deserialize_state_bytes(
+    const bool wrong_tag = fall_n::mat::deserialize_state_bytes(
         std::span<const std::byte>{buf}, out2, "not_my_tag/v1");
     CHECK(!wrong_tag);
 }

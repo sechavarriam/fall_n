@@ -16,7 +16,7 @@
 #include "src/materials/local_problem/NewtonLocalSolver.hh"
 #include "src/model/MaterialPoint.hh"
 
-using namespace continuum;
+using namespace fall_n::mat;
 
 namespace {
 
@@ -72,7 +72,7 @@ struct ExactDamageLocalSolver {
         const Problem&,
         const Relation&,
         const ContextT& context) const
-        -> LocalNewtonSolveResult<typename Problem::UnknownT>
+        -> fall_n::mat::LocalNewtonSolveResult<typename Problem::UnknownT>
     {
         using UnknownT = typename Problem::UnknownT;
         UnknownT target = UnknownT::Zero();
@@ -82,32 +82,32 @@ struct ExactDamageLocalSolver {
     }
 };
 
-using DamageRelation = NeoHookeanDamageRelation<3>;
-using DamageLocalProblem = damage::RateIndependentDamageLocalProblem;
-using DamageNewtonIntegrator = ContinuumLocalProblemIntegrator<
+using DamageRelation = fall_n::mat::NeoHookeanDamageRelation<3>;
+using DamageLocalProblem = fall_n::mat::RateIndependentDamageLocalProblem;
+using DamageNewtonIntegrator = fall_n::mat::ContinuumLocalProblemIntegrator<
     DamageLocalProblem,
-    NewtonLocalSolver<8>>;
-using DamageExactIntegrator = ContinuumLocalProblemIntegrator<
+    fall_n::mat::NewtonLocalSolver<8>>;
+using DamageExactIntegrator = fall_n::mat::ContinuumLocalProblemIntegrator<
     DamageLocalProblem,
     ExactDamageLocalSolver>;
 
-static_assert(ConstitutiveRelation<DamageRelation>);
-static_assert(InelasticConstitutiveRelation<DamageRelation>);
-static_assert(ExternallyStateDrivenConstitutiveRelation<DamageRelation>);
-static_assert(ContinuumKinematicsAwareConstitutiveRelation<DamageRelation>);
-static_assert(ExternallyStateDrivenContinuumRelation<DamageRelation>);
-static_assert(ContinuumLocalProblemPolicy<DamageLocalProblem, DamageRelation>);
-static_assert(LocalNonlinearSolverPolicy<
+static_assert(fall_n::mat::ConstitutiveRelation<DamageRelation>);
+static_assert(fall_n::mat::InelasticConstitutiveRelation<DamageRelation>);
+static_assert(fall_n::mat::ExternallyStateDrivenConstitutiveRelation<DamageRelation>);
+static_assert(fall_n::mat::ContinuumKinematicsAwareConstitutiveRelation<DamageRelation>);
+static_assert(fall_n::mat::ExternallyStateDrivenContinuumRelation<DamageRelation>);
+static_assert(fall_n::mat::ContinuumLocalProblemPolicy<DamageLocalProblem, DamageRelation>);
+static_assert(fall_n::mat::LocalNonlinearSolverPolicy<
     ExactDamageLocalSolver,
     DamageLocalProblem,
     DamageRelation,
     DamageLocalProblem::ContextT<DamageRelation>>);
 
 [[nodiscard]] DamageRelation make_relation() {
-    const auto model = CompressibleNeoHookean<3>::from_E_nu(30000.0, 0.20);
+    const auto model = fall_n::mat::CompressibleNeoHookean<3>::from_E_nu(30000.0, 0.20);
     const auto evolution =
-        damage::ExponentialDamageEvolution{0.020, 0.050, 1.0e-6};
-    return DamageRelation{model, damage::PositiveGreenLagrangeEquivalentStrain<3>{}, evolution};
+        fall_n::mat::ExponentialDamageEvolution{0.020, 0.050, 1.0e-6};
+    return DamageRelation{model, fall_n::mat::PositiveGreenLagrangeEquivalentStrain<3>{}, evolution};
 }
 
 } // namespace
@@ -116,7 +116,7 @@ TEST_CASE("damage remains inactive below the threshold") {
     auto relation = make_relation();
     auto alpha = DamageRelation::InternalVariablesT{};
     const auto kin = make_total_lagrangian_kinematics(1.01);
-    const auto undamaged = HyperelasticRelation{relation.model()};
+    const auto undamaged = fall_n::mat::HyperelasticRelation{relation.model()};
 
     relation.commit(alpha, kin);
     const auto stress = relation.compute_response(kin, alpha);
@@ -141,7 +141,7 @@ TEST_CASE("damage grows under tension and unloading does not heal it") {
 
     const auto damaged_stress = relation.compute_response(kin_high, alpha);
     const auto undamaged_stress =
-        HyperelasticRelation{relation.model()}.compute_response(kin_high);
+        fall_n::mat::HyperelasticRelation{relation.model()}.compute_response(kin_high);
 
     const auto kin_unload = make_total_lagrangian_kinematics(1.02);
     relation.commit(alpha, kin_unload);
@@ -167,7 +167,7 @@ TEST_CASE("spatial path returns the degraded Cauchy stress and tangent") {
     const auto S0 = relation.model().second_piola_kirchhoff(kin_ul.green_lagrange);
     const auto sigma_expected = fall_n::math::cauchy_stress(S0 * g, kin_ul.F);
     const auto sigma_actual = relation.compute_response(kin_ul, alpha);
-    const auto sigma_expected_voigt = tensor_to_stress<3>(sigma_expected);
+    const auto sigma_expected_voigt = fall_n::mat::tensor_to_stress<3>(sigma_expected);
 
     // Evaluate into a concrete matrix: .voigt_matrix() returns a temporary,
     // so an `auto` scaled expression would dangle past this statement.
@@ -188,17 +188,17 @@ TEST_CASE("active-loading tangent matches a finite difference of the integrated 
     const auto kin = make_green_lagrange_reference_kinematics(0.060);
 
     const auto result =
-        ContinuumLocalIntegrationAlgorithm<DamageLocalProblem, NewtonLocalSolver<8>>{}
+        fall_n::mat::ContinuumLocalIntegrationAlgorithm<DamageLocalProblem, fall_n::mat::NewtonLocalSolver<8>>{}
             .integrate(relation, kin, alpha0);
 
     const double h = 1.0e-7;
     auto kin_p = make_green_lagrange_reference_kinematics(0.060 + h);
     auto kin_m = make_green_lagrange_reference_kinematics(0.060 - h);
     const auto result_p =
-        ContinuumLocalIntegrationAlgorithm<DamageLocalProblem, NewtonLocalSolver<8>>{}
+        fall_n::mat::ContinuumLocalIntegrationAlgorithm<DamageLocalProblem, fall_n::mat::NewtonLocalSolver<8>>{}
             .integrate(relation, kin_p, alpha0);
     const auto result_m =
-        ContinuumLocalIntegrationAlgorithm<DamageLocalProblem, NewtonLocalSolver<8>>{}
+        fall_n::mat::ContinuumLocalIntegrationAlgorithm<DamageLocalProblem, fall_n::mat::NewtonLocalSolver<8>>{}
             .integrate(relation, kin_m, alpha0);
 
     // Evaluate into a concrete vector: .components() returns an Eigen::Ref view
@@ -216,12 +216,12 @@ TEST_CASE("unloading tangent reduces to the secant") {
 
     const auto kin_peak = make_green_lagrange_reference_kinematics(0.080);
     const auto peak_result =
-        ContinuumLocalIntegrationAlgorithm<DamageLocalProblem, NewtonLocalSolver<8>>{}
+        fall_n::mat::ContinuumLocalIntegrationAlgorithm<DamageLocalProblem, fall_n::mat::NewtonLocalSolver<8>>{}
             .integrate(relation, kin_peak, alpha0);
 
     const auto kin_unload = make_green_lagrange_reference_kinematics(0.030);
     const auto unload_result =
-        ContinuumLocalIntegrationAlgorithm<DamageLocalProblem, NewtonLocalSolver<8>>{}
+        fall_n::mat::ContinuumLocalIntegrationAlgorithm<DamageLocalProblem, fall_n::mat::NewtonLocalSolver<8>>{}
             .integrate(relation, kin_unload, peak_result.algorithmic_state);
 
     const double g =
@@ -239,10 +239,10 @@ TEST_CASE("Newton local solve matches an exact injected solver") {
     const auto kin = make_total_lagrangian_kinematics(1.07);
     const auto alpha0 = DamageRelation::InternalVariablesT{};
 
-    using NewtonAlgorithm = ContinuumLocalIntegrationAlgorithm<
+    using NewtonAlgorithm = fall_n::mat::ContinuumLocalIntegrationAlgorithm<
         DamageLocalProblem,
-        NewtonLocalSolver<8>>;
-    using ExactAlgorithm = ContinuumLocalIntegrationAlgorithm<
+        fall_n::mat::NewtonLocalSolver<8>>;
+    using ExactAlgorithm = fall_n::mat::ContinuumLocalIntegrationAlgorithm<
         DamageLocalProblem,
         ExactDamageLocalSolver>;
 
@@ -260,8 +260,8 @@ TEST_CASE("Newton local solve matches an exact injected solver") {
 }
 
 TEST_CASE("damage integrates through the material handle and its snapshot") {
-    NeoHookeanDamageMaterial3D site{make_relation()};
-    Material<ThreeDimensionalMaterial> material{site, DamageNewtonIntegrator{}};
+    fall_n::mat::NeoHookeanDamageMaterial3D site{make_relation()};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> material{site, DamageNewtonIntegrator{}};
     const auto kin = make_total_lagrangian_kinematics(1.075);
 
     const auto state_before = material.current_state().components();
@@ -281,9 +281,9 @@ TEST_CASE("damage integrates through the material handle and its snapshot") {
 }
 
 TEST_CASE("damage integrates through a material point") {
-    NeoHookeanDamageMaterial3D site{make_relation()};
-    Material<ThreeDimensionalMaterial> material{site, DamageExactIntegrator{}};
-    MaterialPoint<ThreeDimensionalMaterial> point{material};
+    fall_n::mat::NeoHookeanDamageMaterial3D site{make_relation()};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> material{site, DamageExactIntegrator{}};
+    MaterialPoint<fall_n::mat::ThreeDimensionalMaterial> point{material};
 
     fall_n::geom::IntegrationPoint<3> gp;
     gp.set_coord(std::array<double, 3>{0.2, 0.3, 0.4});

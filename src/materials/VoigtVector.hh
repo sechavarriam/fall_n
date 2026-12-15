@@ -26,6 +26,8 @@
 
 #include <Eigen/Dense>
 
+namespace fall_n::mat {
+
 template<std::size_t N> requires (N == 1 || N == 3 || N == 6) 
 class VoigtVector{
   public: 
@@ -149,5 +151,7 @@ class VoigtVector<1>{
     VoigtVector()  = default;
     ~VoigtVector() = default;
 };
+
+}  // namespace fall_n::mat
 
 #endif // VOIGTVECTOR_HH

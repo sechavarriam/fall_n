@@ -31,6 +31,8 @@
 //
 // -----------------------------------------------------------------------------
 
+namespace fall_n::mat::detail {
+
 template <class MaterialPolicy>
 class ElasticRelation {
 
@@ -180,6 +182,8 @@ public:
 static_assert(
     ElasticConstitutiveRelation<ElasticRelation<UniaxialMaterial>>,
     "ElasticRelation<UniaxialMaterial> must satisfy ElasticConstitutiveRelation");
+
+}  // namespace fall_n::mat::detail
 
 
 #endif // FALL_N_CONSTITUTIVE_LINEAL_RELATION

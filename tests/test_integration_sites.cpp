@@ -34,9 +34,9 @@ TEST_CASE("integration point satisfies the point view") {
 }
 
 TEST_CASE("material point forwards the coordinate view") {
-    using Policy = ThreeDimensionalConstitutiveSpace;
+    using Policy = fall_n::mat::ThreeDimensionalConstitutiveSpace;
 
-    ConstitutiveHandle<Policy> material{ContinuumIsotropicElasticMaterial{200.0e9, 0.3}, ElasticUpdate{}};
+    fall_n::ConstitutiveHandle<Policy> material{fall_n::mat::ContinuumIsotropicElasticMaterial{200.0e9, 0.3}, fall_n::mat::ElasticUpdate{}};
     ContinuumConstitutiveSite<Policy> mp(material);
 
     fall_n::geom::IntegrationPoint<3> gp;
@@ -53,16 +53,16 @@ TEST_CASE("material point forwards the coordinate view") {
 }
 
 TEST_CASE("material section forwards the integration point view") {
-    TimoshenkoBeamMaterial3D mat_instance{200e9, 80e9, 0.01, 8.33e-6, 8.33e-6, 1.41e-5};
-    ConstitutiveHandle<TimoshenkoBeamConstitutiveSpace3D> material{mat_instance, ElasticUpdate{}};
-    SectionConstitutiveSite<TimoshenkoBeamConstitutiveSpace3D> ms(std::move(material));
+    fall_n::mat::TimoshenkoBeamMaterial3D mat_instance{200e9, 80e9, 0.01, 8.33e-6, 8.33e-6, 1.41e-5};
+    fall_n::ConstitutiveHandle<fall_n::mat::TimoshenkoBeamConstitutiveSpace3D> material{mat_instance, fall_n::mat::ElasticUpdate{}};
+    SectionConstitutiveSite<fall_n::mat::TimoshenkoBeamConstitutiveSpace3D> ms(std::move(material));
 
     fall_n::geom::IntegrationPoint<3> gp;
     gp.set_coord(std::array<double, 3>{0.75, 0.0, 0.0});
     gp.set_weight(1.5);
     ms.bind_integration_point(gp);
 
-    static_assert(fall_n::geom::AffinePoint<MaterialSection<TimoshenkoBeam3D>>);
+    static_assert(fall_n::geom::AffinePoint<MaterialSection<fall_n::mat::TimoshenkoBeam3D>>);
     CHECK(ms.integration_point() == &gp);
     CHECK(ms.data() == gp.data());
     CHECK(approx(ms.coord(0), 0.75));

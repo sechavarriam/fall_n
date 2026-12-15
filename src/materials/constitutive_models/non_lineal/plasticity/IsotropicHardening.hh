@@ -58,6 +58,8 @@ struct IsotropicHardeningState {
 //
 // =============================================================================
 
+namespace fall_n::mat {
+
 class LinearIsotropicHardening {
 public:
     using StateT = IsotropicHardeningState;
@@ -105,6 +107,8 @@ public:
 
 static_assert(HardeningLaw<LinearIsotropicHardening>,
               "LinearIsotropicHardening must satisfy HardeningLaw");
+
+}  // namespace fall_n::mat
 
 
 #endif // FN_ISOTROPIC_HARDENING_HH

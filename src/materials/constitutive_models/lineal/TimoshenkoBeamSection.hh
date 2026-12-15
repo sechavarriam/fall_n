@@ -3,6 +3,8 @@
 
 #include "ElasticRelation.hh"
 
+namespace fall_n::mat {
+
 // Tag type for constructor disambiguation (Poisson's ratio → G)
 struct FromPoissonTag {};
 
@@ -56,10 +58,10 @@ struct FromPoissonTag {};
 //  3D Timoshenko beam section (6 generalized strains, dim = 3)
 // ---------------------------------------------------------------------------
 
-class TimoshenkoBeamSection3D : public ElasticRelation<TimoshenkoBeam3D> {
+class TimoshenkoBeamSection3D : public detail::ElasticRelation<TimoshenkoBeam3D> {
 
 public:
-    using Base = ElasticRelation<TimoshenkoBeam3D>;
+    using Base = detail::ElasticRelation<TimoshenkoBeam3D>;
 
     // Inherit concept-conforming aliases
     using Base::KinematicT;
@@ -179,10 +181,10 @@ public:
 //  2D Timoshenko beam section (3 generalized strains, dim = 2)
 // ---------------------------------------------------------------------------
 
-class TimoshenkoBeamSection2D : public ElasticRelation<TimoshenkoBeam2D> {
+class TimoshenkoBeamSection2D : public detail::ElasticRelation<TimoshenkoBeam2D> {
 
 public:
-    using Base = ElasticRelation<TimoshenkoBeam2D>;
+    using Base = detail::ElasticRelation<TimoshenkoBeam2D>;
     using Base::KinematicT;
     using Base::ConjugateT;
     using Base::TangentT;
@@ -265,8 +267,10 @@ static_assert(
 
 // Verify that the base ElasticRelation also satisfies (redundant but documents intent)
 static_assert(
-    ElasticConstitutiveRelation<ElasticRelation<TimoshenkoBeam3D>>,
+    ElasticConstitutiveRelation<detail::ElasticRelation<TimoshenkoBeam3D>>,
     "ElasticRelation<TimoshenkoBeam3D> must satisfy ElasticConstitutiveRelation");
+
+}  // namespace fall_n::mat
 
 
 #endif // FALL_N_TIMOSHENKO_BEAM_SECTION_HH

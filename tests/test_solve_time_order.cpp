@@ -124,12 +124,12 @@ double first_entry(Mat a) {
 
 // Integrates the free vibration with step dt up to final_time.
 Run integrate(double dt) {
-    using Policy = ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::ThreeDimensionalMaterial;
 
     fall_n::Domain<3> domain;
     build_cube(domain);
-    ContinuumIsotropicElasticMaterial site{young, poisson};
-    Material<Policy> material{site, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial site{young, poisson};
+    fall_n::Material<Policy> material{site, fall_n::mat::ElasticUpdate{}};
     Model<Policy> model{domain, material};
     for (std::size_t id = 0; id < 8; ++id) {
         if (id != free_node) model.fix_node(id);

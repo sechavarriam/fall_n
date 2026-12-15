@@ -18,6 +18,8 @@
 //   - P<S> must expose current_value_p() → const S*
 //   - P<S> must accept update(const S&) and update(S&&)
 
+namespace fall_n::mat {
+
 template <template <typename> class Policy, typename S>
 concept StateStoragePolicyFor = requires(Policy<S> p, const Policy<S> cp, const S& lv, S&& rv) {
     { cp.current_value()   } -> std::same_as<const S&>;
@@ -30,6 +32,10 @@ concept StateStoragePolicyFor = requires(Policy<S> p, const Policy<S> cp, const 
 // terminology toward the more accurate "state-storage policy".
 template <template <typename> class Policy, typename S>
 concept MemoryPolicyFor = StateStoragePolicyFor<Policy, S>;
+
+}  // namespace fall_n::mat
+
+namespace fall_n::mat::detail {
 
 template <typename Storage, typename S>
 concept HistoryStorageFor = requires(Storage storage, const Storage cstorage,
@@ -48,6 +54,10 @@ concept HistoryStorageFor = requires(Storage storage, const Storage cstorage,
 // =============================================================================
 // Stores a single value of type S. Each update() overwrites the previous one.
 // Suitable for path-independent materials (linear elasticity).
+
+}  // namespace fall_n::mat::detail
+
+namespace fall_n::mat {
 
 template <typename S>
 class ElasticState {
@@ -80,6 +90,10 @@ using CommittedState = ElasticState<S>;
 // =============================================================================
 // History storage backends
 // =============================================================================
+
+}  // namespace fall_n::mat
+
+namespace fall_n::mat::detail {
 
 template <typename S, typename ContainerT = std::vector<S>>
 class DynamicHistoryStorage {
@@ -186,8 +200,12 @@ public:
 // current_value() returns the most recent entry.
 // Suitable for path-dependent materials (plasticity, damage, etc.).
 
-template <typename S, typename StorageT = DynamicHistoryStorage<S>>
-requires HistoryStorageFor<StorageT, S>
+}  // namespace fall_n::mat::detail
+
+namespace fall_n::mat {
+
+template <typename S, typename StorageT = detail::DynamicHistoryStorage<S>>
+requires detail::HistoryStorageFor<StorageT, S>
 class MemoryState {
     StorageT value_{};
 
@@ -228,7 +246,7 @@ template <typename S>
 using HistoryState = MemoryState<S>;
 
 template <typename S, std::size_t Capacity>
-using CircularHistoryState = MemoryState<S, CircularHistoryStorage<S, Capacity>>;
+using CircularHistoryState = MemoryState<S, detail::CircularHistoryStorage<S, Capacity>>;
 
 template <std::size_t Capacity>
 struct CircularHistoryPolicy {
@@ -311,5 +329,7 @@ public:
     explicit constexpr TrialCommittedState(const S& s) : committed_{s} {}
     explicit constexpr TrialCommittedState(S&& s) : committed_{std::move(s)} {}
 };
+
+}  // namespace fall_n::mat
 
 #endif // MATERIALSTATEPOLICY_HH

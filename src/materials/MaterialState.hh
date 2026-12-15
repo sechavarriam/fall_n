@@ -21,7 +21,7 @@ public:
            std::conditional_t<sizeof...(StateVariableTypes) == 1, SingleT, TupleT>;
 
     // Verify that the chosen storage policy satisfies the concept contract.
-    static_assert(StateStoragePolicyFor<StateStoragePolicy, StateVariableT>,
+    static_assert(fall_n::mat::StateStoragePolicyFor<StateStoragePolicy, StateVariableT>,
                   "StateStoragePolicy does not satisfy StateStoragePolicyFor<StateVariableT>");
 
 private:

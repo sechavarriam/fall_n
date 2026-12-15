@@ -269,7 +269,7 @@ struct ReducedRCColumnStructuralSolveOutcome {
            target_drift_at(cfg, lateral_p) / height;
 }
 
-[[nodiscard]] Material<TimoshenkoBeam3D>
+[[nodiscard]] Material<mat::TimoshenkoBeam3D>
 make_structural_section_material(const ReducedRCColumnStructuralRunSpec& spec)
 {
     const auto section_spec = to_rc_column_section_spec(spec.reference_spec);
@@ -847,7 +847,7 @@ extract_section_fiber_history_records(
                     .raw_tangent_k0y_contribution = raw_tangent_k0y_contribution,
                     .raw_tangent_kyy_contribution = raw_tangent_kyy_contribution,
                     .history_state_code = fall_n::util::code_of(
-                        internal.kent_park_branch.value_or(KentParkBranch::virgin)),
+                        internal.kent_park_branch.value_or(mat::KentParkBranch::virgin)),
                     .history_min_strain = internal.history_min_strain.value_or(0.0),
                     .history_min_stress = internal.history_min_stress.value_or(0.0),
                     .history_closure_strain =
@@ -1305,7 +1305,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
     using BeamElemT = TimoshenkoBeamN<N>;
     using BeamPolicy = SingleElementPolicy<BeamElemT>;
     using BeamModel =
-        Model<TimoshenkoBeam3D, kin::SmallStrain, kReducedRCColumnNDoF, BeamPolicy>;
+        Model<mat::TimoshenkoBeam3D, kin::SmallStrain, kReducedRCColumnNDoF, BeamPolicy>;
 
     const auto& reference_spec = spec.reference_spec;
 
@@ -1368,7 +1368,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
     }
 
     using AnalysisT =
-        fall_n::NonlinearAnalysis<TimoshenkoBeam3D,
+        fall_n::NonlinearAnalysis<mat::TimoshenkoBeam3D,
                           kin::SmallStrain,
                           kReducedRCColumnNDoF,
                           BeamPolicy>;

@@ -13,7 +13,7 @@ class MaterialPoint{// Legacy name for a continuum constitutive site.
         static constexpr std::size_t counter{0};
 
     private:
-        using ConstitutiveHandleT = Material<MaterialPolicy>;
+        using ConstitutiveHandleT = fall_n::Material<MaterialPolicy>;
         using MaterialT           = ConstitutiveHandleT; // legacy local alias
         using StateVariableT      = MaterialPolicy::StateVariableT;
         using StressT             = MaterialPolicy::StressT;
@@ -79,7 +79,7 @@ class MaterialPoint{// Legacy name for a continuum constitutive site.
         }
 
         // ─── State injection (FE² state transfer) ───────────────
-        void inject_internal_state(impl::StateRef state) {
+        void inject_internal_state(fall_n::mat::StateRef state) {
             material_.inject_internal_state(state);
         }
 
@@ -88,23 +88,23 @@ class MaterialPoint{// Legacy name for a continuum constitutive site.
         }
 
         // ─── Internal state export (post-processing) ────────────
-        [[nodiscard]] InternalFieldSnapshot internal_field_snapshot() const {
+        [[nodiscard]] fall_n::mat::InternalFieldSnapshot internal_field_snapshot() const {
             return material_.internal_field_snapshot();
         }
 
-        [[nodiscard]] MaterialConstRef<MaterialPolicy> material_cref() const {
+        [[nodiscard]] fall_n::MaterialConstRef<MaterialPolicy> material_cref() const {
             return constitutive_cref();
         }
 
-        [[nodiscard]] MaterialRef<MaterialPolicy> material_ref() {
+        [[nodiscard]] fall_n::MaterialRef<MaterialPolicy> material_ref() {
             return constitutive_ref();
         }
 
-        [[nodiscard]] MaterialConstRef<MaterialPolicy> constitutive_cref() const {
+        [[nodiscard]] fall_n::MaterialConstRef<MaterialPolicy> constitutive_cref() const {
             return material_.cref();
         }
 
-        [[nodiscard]] MaterialRef<MaterialPolicy> constitutive_ref() {
+        [[nodiscard]] fall_n::MaterialRef<MaterialPolicy> constitutive_ref() {
             return material_.ref();
         }
 

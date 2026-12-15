@@ -281,12 +281,12 @@ template <typename StateT>
 [[nodiscard]] MaterialHistoryStateBlob make_material_history_state_blob(
     const StateT& state,
     std::string_view tag)
-requires materials::TriviallySerializableState<StateT>
+requires mat::TriviallySerializableState<StateT>
 {
     MaterialHistoryStateBlob blob;
     blob.type_tag = std::string(tag);
-    blob.bytes.resize(materials::serialized_size_of<StateT>());
-    const auto written = materials::serialize_state_bytes(
+    blob.bytes.resize(mat::serialized_size_of<StateT>());
+    const auto written = mat::serialize_state_bytes(
         state, std::span<std::byte>(blob.bytes.data(), blob.bytes.size()), tag);
     if (written == 0) {
         blob.bytes.clear();
@@ -299,12 +299,12 @@ template <typename StateT>
     const MaterialHistoryStateBlob& blob,
     StateT& state,
     std::string_view expected_tag)
-requires materials::TriviallySerializableState<StateT>
+requires mat::TriviallySerializableState<StateT>
 {
     if (blob.type_tag != expected_tag || blob.bytes.empty()) {
         return false;
     }
-    return materials::deserialize_state_bytes(
+    return mat::deserialize_state_bytes(
         std::span<const std::byte>(blob.bytes.data(), blob.bytes.size()),
         state,
         expected_tag);
@@ -371,7 +371,7 @@ template <typename StateT>
     std::string_view state_tag,
     double pseudo_time = 0.0,
     double physical_time = 0.0)
-requires materials::TriviallySerializableState<StateT>
+requires mat::TriviallySerializableState<StateT>
 {
     auto sample = make_uniaxial_material_history_sample(
         key, strain, stress, pseudo_time, physical_time);

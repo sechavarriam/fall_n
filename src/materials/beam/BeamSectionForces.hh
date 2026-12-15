@@ -31,6 +31,8 @@
 #include <cstddef>
 #include <Eigen/Dense>
 
+namespace fall_n::mat {
+
 template <std::size_t N>
     requires (N > 0)
 class BeamSectionForces {
@@ -109,6 +111,8 @@ public:
 using TimoshenkoBeamForces3D      = BeamSectionForces<6>;
 using TimoshenkoBeamForces2D      = BeamSectionForces<3>;
 using EulerBernoulliBeamForces2D  = BeamSectionForces<2>;
+
+}  // namespace fall_n::mat
 
 
 #endif // FALL_N_BEAM_SECTION_FORCES_HH

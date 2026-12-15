@@ -158,6 +158,8 @@ struct MenegottoPintoState {
 //  MenegottoPintoSteel
 // =============================================================================
 
+namespace fall_n::mat {
+
 class MenegottoPintoSteel {
 
 public:
@@ -535,6 +537,8 @@ static_assert(
 static_assert(
     ExternallyStateInjectable<MenegottoPintoSteel>,
     "MenegottoPintoSteel must satisfy ExternallyStateInjectable");
+
+}  // namespace fall_n::mat
 
 
 #endif // FN_MENEGOTTO_PINTO_STEEL_HH

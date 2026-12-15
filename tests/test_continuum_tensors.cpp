@@ -11,7 +11,7 @@
 // ── Include the full continuum module ────────────────────────────────────────
 #include "src/continuum/Continuum.hh"
 
-using namespace continuum;
+using namespace fall_n::mat;
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 

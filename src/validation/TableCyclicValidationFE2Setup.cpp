@@ -64,13 +64,13 @@ FE2CaseContext build_fe2_case_context(
         .tie_fy = TIE_FY,
     });
 
-    MindlinShellMaterial slab_relation{SLAB_E, NU_RC, SLAB_T};
-    const auto slab_mat = Material<MindlinReissnerShell3D>{
-        slab_relation, ElasticUpdate{}};
+    mat::MindlinShellMaterial slab_relation{SLAB_E, NU_RC, SLAB_T};
+    const auto slab_mat = Material<mat::MindlinReissnerShell3D>{
+        slab_relation, mat::ElasticUpdate{}};
 
     auto builder = StructuralModelBuilder<
         BeamElemT2, ShellElemT,
-        TimoshenkoBeam3D, MindlinReissnerShell3D>{};
+        mat::TimoshenkoBeam3D, mat::MindlinReissnerShell3D>{};
     builder.set_frame_material("Columns", col_mat);
     builder.set_shell_material("Slabs", slab_mat);
 

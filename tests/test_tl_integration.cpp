@@ -24,7 +24,7 @@
 
 #include "src/continuum/Continuum.hh"
 
-using namespace continuum;
+using namespace fall_n::mat;
 
 
 namespace {
@@ -230,7 +230,7 @@ Eigen::VectorXd numerical_energy_gradient(
 // =============================================================================
 
 TEST_CASE("1D bar matches the analytical Saint Venant-Kirchhoff pipeline") {
-    SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
+    fall_n::mat::SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
     auto grad = grad_bar_1d(2.0);  // L = 2, grad = [-0.5, 0.5]
 
     // Apply uniaxial displacement: u₁=0, u₂=0.2  →  F = 1 + 0.2/2 = 1.1
@@ -304,7 +304,7 @@ TEST_CASE("TL stiffness at zero displacement equals the small-strain stiffness")
 
     // 1D
     {
-        SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
+        fall_n::mat::SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
         auto grad = grad_bar_1d();
         Eigen::VectorXd u = Eigen::VectorXd::Zero(2);
         auto [f, K_tl, W, E, S, F] = compute_gp<1>(grad, 1, u, svk);
@@ -318,7 +318,7 @@ TEST_CASE("TL stiffness at zero displacement equals the small-strain stiffness")
     }
     // 2D
     {
-        SaintVenantKirchhoff<2> svk{lam_ref, mu_ref};
+        fall_n::mat::SaintVenantKirchhoff<2> svk{lam_ref, mu_ref};
         auto grad = grad_cst_2d();
         Eigen::VectorXd u = Eigen::VectorXd::Zero(6);
         auto [f, K_tl, W, E, S, F] = compute_gp<2>(grad, 2, u, svk);
@@ -332,7 +332,7 @@ TEST_CASE("TL stiffness at zero displacement equals the small-strain stiffness")
     }
     // 3D
     {
-        SaintVenantKirchhoff<3> svk{lam_ref, mu_ref};
+        fall_n::mat::SaintVenantKirchhoff<3> svk{lam_ref, mu_ref};
         auto grad = grad_tet_3d();
         Eigen::VectorXd u = Eigen::VectorXd::Zero(12);
         auto [f, K_tl, W, E, S, F] = compute_gp<3>(grad, 3, u, svk);
@@ -357,7 +357,7 @@ TEST_CASE("rigid body rotation gives zero strain, stress, force and energy") {
 
     // ── 2D CST: nodes at (0,0), (1,0), (0,1) ────────────────────────────
     {
-        SaintVenantKirchhoff<2> svk{lam_ref, mu_ref};
+        fall_n::mat::SaintVenantKirchhoff<2> svk{lam_ref, mu_ref};
         auto grad = grad_cst_2d();
 
         // u_I = (R − I) · X_I
@@ -398,7 +398,7 @@ TEST_CASE("rigid body rotation gives zero strain, stress, force and energy") {
     // ── 3D tet: nodes at (0,0,0), (1,0,0), (0,1,0), (0,0,1) ────────────
     // Rotation about z-axis by θ
     {
-        SaintVenantKirchhoff<3> svk{lam_ref, mu_ref};
+        fall_n::mat::SaintVenantKirchhoff<3> svk{lam_ref, mu_ref};
         auto grad = grad_tet_3d();
 
         Eigen::VectorXd u(12);
@@ -436,7 +436,7 @@ TEST_CASE("rigid body rotation gives zero strain, stress, force and energy") {
 TEST_CASE("Saint Venant-Kirchhoff tangent matches finite differences") {
     // 1D
     {
-        SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
+        fall_n::mat::SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
         auto grad = grad_bar_1d();
         Eigen::VectorXd u(2);
         u << 0.0, 0.15;   // moderate stretch
@@ -449,7 +449,7 @@ TEST_CASE("Saint Venant-Kirchhoff tangent matches finite differences") {
     }
     // 2D CST
     {
-        SaintVenantKirchhoff<2> svk{lam_ref, mu_ref};
+        fall_n::mat::SaintVenantKirchhoff<2> svk{lam_ref, mu_ref};
         auto grad = grad_cst_2d();
         Eigen::VectorXd u(6);
         u << 0.0, 0.0,  0.05, 0.01,  -0.01, 0.04;
@@ -462,7 +462,7 @@ TEST_CASE("Saint Venant-Kirchhoff tangent matches finite differences") {
     }
     // 3D tet
     {
-        SaintVenantKirchhoff<3> svk{lam_ref, mu_ref};
+        fall_n::mat::SaintVenantKirchhoff<3> svk{lam_ref, mu_ref};
         auto grad = grad_tet_3d();
         Eigen::VectorXd u(12);
         u << 0.0, 0.0, 0.0,
@@ -486,7 +486,7 @@ TEST_CASE("Saint Venant-Kirchhoff tangent matches finite differences") {
 TEST_CASE("neo-Hookean tangent matches finite differences") {
     // 2D CST
     {
-        CompressibleNeoHookean<2> nh{lam_ref, mu_ref};
+        fall_n::mat::CompressibleNeoHookean<2> nh{lam_ref, mu_ref};
         auto grad = grad_cst_2d();
         Eigen::VectorXd u(6);
         u << 0.0, 0.0,  0.04, 0.01,  -0.005, 0.03;
@@ -499,7 +499,7 @@ TEST_CASE("neo-Hookean tangent matches finite differences") {
     }
     // 3D tet
     {
-        CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
+        fall_n::mat::CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
         auto grad = grad_tet_3d();
         Eigen::VectorXd u(12);
         u << 0.0, 0.0, 0.0,
@@ -528,7 +528,7 @@ TEST_CASE("neo-Hookean tangent matches finite differences") {
 TEST_CASE("internal force is the gradient of the stored energy") {
     // 1D SVK
     {
-        SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
+        fall_n::mat::SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
         auto grad = grad_bar_1d();
         Eigen::VectorXd u(2);
         u << 0.0, 0.15;
@@ -541,7 +541,7 @@ TEST_CASE("internal force is the gradient of the stored energy") {
     }
     // 3D NH
     {
-        CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
+        fall_n::mat::CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
         auto grad = grad_tet_3d();
         Eigen::VectorXd u(12);
         u << 0.0, 0.0, 0.0,
@@ -590,7 +590,7 @@ TEST_CASE("geometric and total stiffness are symmetric") {
     }
     // K_total symmetry at a deformed state (NH, 3D) — hyperelastic ⟹ symmetric K
     {
-        CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
+        fall_n::mat::CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
         auto grad = grad_tet_3d();
         Eigen::VectorXd u(12);
         u << 0.0, 0.0, 0.0,
@@ -622,7 +622,7 @@ TEST_CASE("Q4 assembly with 2x2 Gauss points") {
     constexpr std::size_t n_nodes = 4;
     constexpr std::size_t total_dof = ndof * n_nodes;
 
-    SaintVenantKirchhoff<2> svk{lam_ref, mu_ref};
+    fall_n::mat::SaintVenantKirchhoff<2> svk{lam_ref, mu_ref};
 
     // 2×2 Gauss points on [-1,1]²
     const double g = 1.0 / std::sqrt(3.0);
@@ -723,7 +723,7 @@ TEST_CASE("Q4 assembly with 2x2 Gauss points") {
 // =============================================================================
 
 TEST_CASE("neo-Hookean response under a large stretch") {
-    CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
+    fall_n::mat::CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
     auto grad = grad_tet_3d();
 
     // Pure uniaxial stretch λ = 2: F = diag(2, 1, 1)

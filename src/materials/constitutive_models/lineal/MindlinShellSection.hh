@@ -36,10 +36,12 @@
 //
 // =============================================================================
 
-class MindlinShellSection : public ElasticRelation<MindlinReissnerShell3D> {
+namespace fall_n::mat {
+
+class MindlinShellSection : public detail::ElasticRelation<MindlinReissnerShell3D> {
 
 public:
-    using Base = ElasticRelation<MindlinReissnerShell3D>;
+    using Base = detail::ElasticRelation<MindlinReissnerShell3D>;
     using Base::KinematicT;
     using Base::ConjugateT;
     using Base::TangentT;
@@ -126,6 +128,8 @@ public:
         std::cout << stiffness_matrix() << std::endl;
     }
 };
+
+}  // namespace fall_n::mat
 
 
 #endif // FALL_N_MINDLIN_SHELL_SECTION_HH

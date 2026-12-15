@@ -14,7 +14,7 @@
 #include "src/materials/LinealElasticMaterial.hh"
 #include "src/materials/Material.hh"
 
-using namespace continuum;
+using namespace fall_n::mat;
 
 namespace {
 
@@ -119,14 +119,14 @@ TEST_CASE("constitutive kinematics for updated Lagrangian") {
 }
 
 TEST_CASE("hyperelastic relations through the direct continuum interface") {
-    static_assert(ContinuumKinematicsAwareConstitutiveRelation<SVKRelation<3>>);
-    static_assert(ContinuumKinematicsAwareConstitutiveRelation<NeoHookeanRelation<3>>);
+    static_assert(fall_n::mat::ContinuumKinematicsAwareConstitutiveRelation<fall_n::mat::SVKRelation<3>>);
+    static_assert(fall_n::mat::ContinuumKinematicsAwareConstitutiveRelation<fall_n::mat::NeoHookeanRelation<3>>);
 
-    auto svk_model = SaintVenantKirchhoff<3>::from_E_nu(21000.0, 0.25);
-    auto nh_model  = CompressibleNeoHookean<3>::from_E_nu(21000.0, 0.25);
+    auto svk_model = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(21000.0, 0.25);
+    auto nh_model  = fall_n::mat::CompressibleNeoHookean<3>::from_E_nu(21000.0, 0.25);
 
-    SVKRelation<3> svk{svk_model};
-    NeoHookeanRelation<3> nh{nh_model};
+    fall_n::mat::SVKRelation<3> svk{svk_model};
+    fall_n::mat::NeoHookeanRelation<3> nh{nh_model};
 
     fall_n::math::Tensor2<3> F;
     F(0,0)=1.08; F(0,1)=0.03; F(0,2)=-0.01;
@@ -139,7 +139,7 @@ TEST_CASE("hyperelastic relations through the direct continuum interface") {
     gp.strain = fall_n::math::green_lagrange(F).voigt_engineering();
     auto kin = fall_n::kin::make_measures<fall_n::kin::TotalLagrangian>(gp);
 
-    Strain<6> voigt_strain;
+    fall_n::mat::Strain<6> voigt_strain;
     voigt_strain.set_strain(kin.active_strain_voigt());
 
     auto svk_voigt = svk.compute_response(voigt_strain);
@@ -160,11 +160,11 @@ TEST_CASE("hyperelastic relations through the direct continuum interface") {
 }
 
 TEST_CASE("hyperelastic relations through the direct spatial interface") {
-    auto svk_model = SaintVenantKirchhoff<3>::from_E_nu(21000.0, 0.25);
-    auto nh_model  = CompressibleNeoHookean<3>::from_E_nu(21000.0, 0.25);
+    auto svk_model = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(21000.0, 0.25);
+    auto nh_model  = fall_n::mat::CompressibleNeoHookean<3>::from_E_nu(21000.0, 0.25);
 
-    SVKRelation<3> svk{svk_model};
-    NeoHookeanRelation<3> nh{nh_model};
+    fall_n::mat::SVKRelation<3> svk{svk_model};
+    fall_n::mat::NeoHookeanRelation<3> nh{nh_model};
 
     fall_n::math::Tensor2<3> F;
     F(0,0)=1.06; F(0,1)=0.02; F(0,2)=-0.01;
@@ -199,9 +199,9 @@ TEST_CASE("hyperelastic relations through the direct spatial interface") {
 }
 
 TEST_CASE("erased material continuum overload") {
-    auto svk_model = SaintVenantKirchhoff<3>::from_E_nu(21000.0, 0.25);
-    MaterialInstance<SVKRelation<3>> site{svk_model};
-    Material<ThreeDimensionalMaterial> mat{site, ElasticUpdate{}};
+    auto svk_model = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(21000.0, 0.25);
+    fall_n::mat::MaterialInstance<fall_n::mat::SVKRelation<3>> site{svk_model};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::math::Tensor2<3> F;
     F(0,0)=1.03; F(0,1)=0.01; F(0,2)=0.00;
@@ -214,7 +214,7 @@ TEST_CASE("erased material continuum overload") {
     gp.strain = fall_n::math::green_lagrange(F).voigt_engineering();
     auto kin = fall_n::kin::make_measures<fall_n::kin::TotalLagrangian>(gp);
 
-    Strain<6> voigt_strain;
+    fall_n::mat::Strain<6> voigt_strain;
     voigt_strain.set_strain(kin.active_strain_voigt());
 
     auto s_mat = mat.compute_response(kin);
@@ -226,9 +226,9 @@ TEST_CASE("erased material continuum overload") {
 }
 
 TEST_CASE("erased material spatial overload") {
-    auto nh_model = CompressibleNeoHookean<3>::from_E_nu(21000.0, 0.25);
-    MaterialInstance<NeoHookeanRelation<3>> site{nh_model};
-    Material<ThreeDimensionalMaterial> mat{site, ElasticUpdate{}};
+    auto nh_model = fall_n::mat::CompressibleNeoHookean<3>::from_E_nu(21000.0, 0.25);
+    fall_n::mat::MaterialInstance<fall_n::mat::NeoHookeanRelation<3>> site{nh_model};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::math::Tensor2<3> F;
     F(0,0)=1.05; F(0,1)=0.02; F(0,2)=0.00;

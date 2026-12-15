@@ -32,6 +32,8 @@
 //
 // =============================================================================
 
+namespace fall_n::mat {
+
 template <typename Integrator, typename ConstitutiveSiteT>
 concept ConstitutiveIntegratorConcept = requires(
     Integrator& integrator, const Integrator& cintegrator,
@@ -45,7 +47,7 @@ concept ConstitutiveIntegratorConcept = requires(
     { integrator.commit(site, k) };
 };
 
-namespace constitutive_integrators {
+namespace detail {
 
 template <typename ConstitutiveSiteT>
 inline void commit_constitutive_state(
@@ -67,9 +69,9 @@ inline void revert_constitutive_state(ConstitutiveSiteT& site)
     }
 }
 
-} // namespace constitutive_integrators
+}  // namespace detail
 
-namespace constitutive_integrators {
+namespace detail {
 
 template <typename ConstitutiveSiteT>
 using RelationType = std::remove_cvref_t<decltype(std::declval<const ConstitutiveSiteT&>().constitutive_relation())>;
@@ -94,7 +96,7 @@ template <typename ConstitutiveSiteT, std::size_t dim>
         return site.constitutive_relation().compute_response(kin);
     } else {
         return site.constitutive_relation().compute_response(
-            continuum::make_kinematic_measure<typename ConstitutiveSiteT::KinematicT>(kin));
+            make_kinematic_measure<typename ConstitutiveSiteT::KinematicT>(kin));
     }
 }
 
@@ -115,7 +117,7 @@ template <typename ConstitutiveSiteT, std::size_t dim>
         return site.constitutive_relation().tangent(kin);
     } else {
         return site.constitutive_relation().tangent(
-            continuum::make_kinematic_measure<typename ConstitutiveSiteT::KinematicT>(kin));
+            make_kinematic_measure<typename ConstitutiveSiteT::KinematicT>(kin));
     }
 }
 
@@ -149,17 +151,17 @@ inline void fallback_continuum_commit(
     } else if constexpr (requires { site.constitutive_relation().update(kin); }) {
         site.constitutive_relation().update(kin);
     } else {
-        auto k = continuum::make_kinematic_measure<typename ConstitutiveSiteT::KinematicT>(kin);
+        auto k = make_kinematic_measure<typename ConstitutiveSiteT::KinematicT>(kin);
         fallback_small_strain_commit(site, k);
         return;
     }
 
     commit_constitutive_state(
         site,
-        continuum::make_kinematic_measure<typename ConstitutiveSiteT::KinematicT>(kin));
+        make_kinematic_measure<typename ConstitutiveSiteT::KinematicT>(kin));
 }
 
-} // namespace constitutive_integrators
+}  // namespace detail
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PassThroughIntegrator
@@ -213,7 +215,7 @@ struct PassThroughIntegrator {
         const fall_n::kin::Measures<dim>& kin) const
         -> typename ConstitutiveSiteT::ConjugateT
     {
-        return constitutive_integrators::fallback_continuum_response(site, kin);
+        return detail::fallback_continuum_response(site, kin);
     }
 
     template <typename ConstitutiveSiteT, std::size_t dim>
@@ -224,7 +226,7 @@ struct PassThroughIntegrator {
         const fall_n::kin::Measures<dim>& kin) const
         -> typename ConstitutiveSiteT::TangentT
     {
-        return constitutive_integrators::fallback_continuum_tangent(site, kin);
+        return detail::fallback_continuum_tangent(site, kin);
     }
 
     template <typename ConstitutiveSiteT>
@@ -305,7 +307,7 @@ struct EmbeddedRelationIntegrator {
         const fall_n::kin::Measures<dim>& kin) const
         -> typename ConstitutiveSiteT::ConjugateT
     {
-        return constitutive_integrators::fallback_continuum_response(site, kin);
+        return detail::fallback_continuum_response(site, kin);
     }
 
     template <typename ConstitutiveSiteT, std::size_t dim>
@@ -316,7 +318,7 @@ struct EmbeddedRelationIntegrator {
         const fall_n::kin::Measures<dim>& kin) const
         -> typename ConstitutiveSiteT::TangentT
     {
-        return constitutive_integrators::fallback_continuum_tangent(site, kin);
+        return detail::fallback_continuum_tangent(site, kin);
     }
 
     template <typename ConstitutiveSiteT>
@@ -324,7 +326,7 @@ struct EmbeddedRelationIntegrator {
         ConstitutiveSiteT& site,
         const typename ConstitutiveSiteT::KinematicT& k) const
     {
-        constitutive_integrators::fallback_small_strain_commit(site, k);
+        detail::fallback_small_strain_commit(site, k);
     }
 
     template <typename ConstitutiveSiteT, std::size_t dim>
@@ -334,7 +336,7 @@ struct EmbeddedRelationIntegrator {
         ConstitutiveSiteT& site,
         const fall_n::kin::Measures<dim>& kin) const
     {
-        constitutive_integrators::fallback_continuum_commit(site, kin);
+        detail::fallback_continuum_commit(site, kin);
     }
 
     template <typename ConstitutiveSiteT>
@@ -345,7 +347,7 @@ struct EmbeddedRelationIntegrator {
         }) {
             site.constitutive_relation().revert(site.algorithmic_state());
         }
-        constitutive_integrators::revert_constitutive_state(site);
+        detail::revert_constitutive_state(site);
     }
 };
 
@@ -426,7 +428,7 @@ struct ContinuumLocalProblemIntegrator {
             }.integrate(site.constitutive_relation(), kin, site.algorithmic_state());
             return result.response;
         } else {
-            return constitutive_integrators::fallback_continuum_response(site, kin);
+            return detail::fallback_continuum_response(site, kin);
         }
     }
 
@@ -450,7 +452,7 @@ struct ContinuumLocalProblemIntegrator {
             }.integrate(site.constitutive_relation(), kin, site.algorithmic_state());
             return result.tangent;
         } else {
-            return constitutive_integrators::fallback_continuum_tangent(site, kin);
+            return detail::fallback_continuum_tangent(site, kin);
         }
     }
 
@@ -459,7 +461,7 @@ struct ContinuumLocalProblemIntegrator {
         ConstitutiveSiteT& site,
         const typename ConstitutiveSiteT::KinematicT& k) const
     {
-        constitutive_integrators::fallback_small_strain_commit(site, k);
+        detail::fallback_small_strain_commit(site, k);
     }
 
     template <typename ConstitutiveSiteT, std::size_t dim>
@@ -482,11 +484,11 @@ struct ContinuumLocalProblemIntegrator {
                 local_problem_, local_solver_
             }.integrate_committed(site.constitutive_relation(), kin, site.algorithmic_state());
             site.algorithmic_state() = result.algorithmic_state;
-            constitutive_integrators::commit_constitutive_state(
+            detail::commit_constitutive_state(
                 site,
-                continuum::make_kinematic_measure<typename ConstitutiveSiteT::KinematicT>(kin));
+                make_kinematic_measure<typename ConstitutiveSiteT::KinematicT>(kin));
         } else {
-            constitutive_integrators::fallback_continuum_commit(site, kin);
+            detail::fallback_continuum_commit(site, kin);
         }
     }
 
@@ -498,7 +500,7 @@ struct ContinuumLocalProblemIntegrator {
         }) {
             site.constitutive_relation().revert(site.algorithmic_state());
         }
-        constitutive_integrators::revert_constitutive_state(site);
+        detail::revert_constitutive_state(site);
     }
 };
 
@@ -509,5 +511,7 @@ using EmbeddedInelasticConstitutiveIntegrator = EmbeddedRelationIntegrator;
 // Legacy aliases retained for compatibility across the codebase.
 using ElasticUpdate = PassThroughIntegrator;
 using InelasticUpdate = EmbeddedRelationIntegrator;
+
+}  // namespace fall_n::mat
 
 #endif // FALL_N_CONSTITUTIVE_INTEGRATOR_HH

@@ -1,0 +1,14 @@
+path,line,old,new,column
+main_reduced_rc_column_continuum_reference_benchmark.cpp,1663,fracture,mat,20
+src/continuum/FiniteStrainDamageLocalProblem.hh,309,DamageTrialState,detail::DamageTrialState,65
+src/continuum/FiniteStrainDamageLocalProblem.hh,315,FiniteStrainDamageRelationLike,detail::FiniteStrainDamageRelationLike,18
+src/continuum/FiniteStrainDamageLocalProblem.hh,384,FiniteStrainDamageRelationLike,detail::FiniteStrainDamageRelationLike,18
+src/continuum/FiniteStrainDamageLocalProblem.hh,394,FiniteStrainDamageRelationLike,detail::FiniteStrainDamageRelationLike,18
+src/continuum/FiniteStrainDamageLocalProblem.hh,408,FiniteStrainDamageRelationLike,detail::FiniteStrainDamageRelationLike,18
+src/materials/MaterialStateSerialization.hh,94,MaterialStateBlobHeader,detail::MaterialStateBlobHeader,19
+src/materials/MaterialStateSerialization.hh,104,MaterialStateBlobHeader,detail::MaterialStateBlobHeader,42
+src/materials/MaterialStateSerialization.hh,107,MaterialStateBlobHeader,detail::MaterialStateBlobHeader,5
+src/materials/MaterialStateSerialization.hh,124,MaterialStateBlobHeader,detail::MaterialStateBlobHeader,42
+src/materials/MaterialStateSerialization.hh,127,MaterialStateBlobHeader,detail::MaterialStateBlobHeader,5
+src/materials/MaterialStateSerialization.hh,129,MaterialStateBlobHeader,detail::MaterialStateBlobHeader,22
+src/materials/MaterialStateSerialization.hh,130,MaterialStateBlobHeader,detail::MaterialStateBlobHeader,24

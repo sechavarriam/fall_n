@@ -6,7 +6,7 @@
 
 #include "src/fracture/CrackShearTransferLaw.hh"
 
-using namespace fall_n::fracture;
+using namespace fall_n::mat;
 
 namespace {
 

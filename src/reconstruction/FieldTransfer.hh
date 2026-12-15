@@ -297,13 +297,13 @@ inline Eigen::Vector<double, 6> reconstruct_3d_strain(
 template <typename BeamPolicy>
 Eigen::Vector<double, 6> reconstruct_3d_stress(
     const SectionKinematics& kin,
-    const FiberSection<BeamPolicy>& section,
+    const mat::FiberSection<BeamPolicy>& section,
     double y, double z)
 {
     Eigen::Vector<double, 6> sig = Eigen::Vector<double, 6>::Zero();
 
     // Build the beam generalized strain vector for the FiberSection
-    using StrainT = typename FiberSection<BeamPolicy>::KinematicT;
+    using StrainT = typename mat::FiberSection<BeamPolicy>::KinematicT;
     StrainT beam_strain{};
 
     if constexpr (StrainT::num_components == 6) {
@@ -344,7 +344,7 @@ Eigen::Vector<double, 6> reconstruct_3d_stress(
         if (dist < best_dist) {
             best_dist = dist;
             // Query fiber material at the local fiber strain
-            Strain<1> fiber_strain(eps_fiber);
+            mat::Strain<1> fiber_strain(eps_fiber);
             auto fiber_stress = f.material.compute_response(fiber_strain);
             sigma_xx = fiber_stress[0];
         }

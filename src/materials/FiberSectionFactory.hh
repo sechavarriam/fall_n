@@ -40,10 +40,10 @@ namespace fall_n {
 /// and must return `Material<UniaxialMaterial>`.
 template <typename Factory>
 void add_patch_fibers(
-    std::vector<Fiber>& fibers,
+    std::vector<mat::Fiber>& fibers,
     double y_min, double y_max, int ny,
     double z_min, double z_max, int nz,
-    FiberSectionMaterialRole material_role,
+    mat::FiberSectionMaterialRole material_role,
     Factory&& material_factory)
 {
     const double dy = (y_max - y_min) / static_cast<double>(ny);
@@ -61,14 +61,14 @@ void add_patch_fibers(
 
 template <typename Factory>
 void add_patch_fibers(
-    std::vector<Fiber>& fibers,
+    std::vector<mat::Fiber>& fibers,
     double y_min, double y_max, int ny,
     double z_min, double z_max, int nz,
     Factory&& material_factory)
 {
     add_patch_fibers(
         fibers, y_min, y_max, ny, z_min, z_max, nz,
-        FiberSectionMaterialRole::unknown,
+        mat::FiberSectionMaterialRole::unknown,
         std::forward<Factory>(material_factory));
 }
 
@@ -78,10 +78,10 @@ void add_patch_fibers(
 /// material from the factory.
 template <std::size_t N, typename Factory>
 void add_rebar_fibers(
-    std::vector<Fiber>& fibers,
+    std::vector<mat::Fiber>& fibers,
     const std::array<std::pair<double, double>, N>& positions,
     double area,
-    FiberSectionMaterialRole material_role,
+    mat::FiberSectionMaterialRole material_role,
     Factory&& material_factory)
 {
     for (const auto& [y, z] : positions) {
@@ -93,10 +93,10 @@ void add_rebar_fibers(
 //  (8-bar canonical, 12-bar PEER patterns) arrive as vectors.
 template <typename Factory>
 void add_rebar_fibers(
-    std::vector<Fiber>& fibers,
+    std::vector<mat::Fiber>& fibers,
     const std::vector<std::pair<double, double>>& positions,
     double area,
-    FiberSectionMaterialRole material_role,
+    mat::FiberSectionMaterialRole material_role,
     Factory&& material_factory)
 {
     for (const auto& [y, z] : positions) {
@@ -106,14 +106,14 @@ void add_rebar_fibers(
 
 template <std::size_t N, typename Factory>
 void add_rebar_fibers(
-    std::vector<Fiber>& fibers,
+    std::vector<mat::Fiber>& fibers,
     const std::array<std::pair<double, double>, N>& positions,
     double area,
     Factory&& material_factory)
 {
     add_rebar_fibers(
         fibers, positions, area,
-        FiberSectionMaterialRole::unknown,
+        mat::FiberSectionMaterialRole::unknown,
         std::forward<Factory>(material_factory));
 }
 
@@ -123,40 +123,40 @@ void add_rebar_fibers(
 // ═════════════════════════════════════════════════════════════════════════
 
 /// Create a Menegotto-Pinto cyclic steel material.
-inline Material<UniaxialMaterial>
+inline Material<mat::UniaxialMaterial>
 make_steel_fiber_material(double E, double fy, double b) {
-    return Material<UniaxialMaterial>{
-        InelasticMaterial<MenegottoPintoSteel>{E, fy, b},
-        InelasticUpdate{}
+    return Material<mat::UniaxialMaterial>{
+        mat::InelasticMaterial<mat::MenegottoPintoSteel>{E, fy, b},
+        mat::InelasticUpdate{}
     };
 }
 
 /// Create a linear-elastic uniaxial fiber material.
-inline Material<UniaxialMaterial>
+inline Material<mat::UniaxialMaterial>
 make_elastic_uniaxial_material(double E) {
-    MaterialInstance<ElasticRelation<UniaxialMaterial>> elastic_inst(E);
-    return Material<UniaxialMaterial>{std::move(elastic_inst), ElasticUpdate{}};
+    mat::MaterialInstance<mat::detail::ElasticRelation<mat::UniaxialMaterial>> elastic_inst(E);
+    return Material<mat::UniaxialMaterial>{std::move(elastic_inst), mat::ElasticUpdate{}};
 }
 
 /// Create an unconfined Kent-Park concrete material.
 ///
 /// Residual strength = 10% of f'c.
-inline Material<UniaxialMaterial>
+inline Material<mat::UniaxialMaterial>
 make_unconfined_concrete(double fpc) {
-    return Material<UniaxialMaterial>{
-        InelasticMaterial<KentParkConcrete>{fpc, 0.10 * fpc},
-        InelasticUpdate{}
+    return Material<mat::UniaxialMaterial>{
+        mat::InelasticMaterial<mat::KentParkConcrete>{fpc, 0.10 * fpc},
+        mat::InelasticUpdate{}
     };
 }
 
-inline Material<UniaxialMaterial>
-make_unconfined_concrete(double fpc, KentParkConcreteTensionConfig tension) {
+inline Material<mat::UniaxialMaterial>
+make_unconfined_concrete(double fpc, mat::KentParkConcreteTensionConfig tension) {
     if (tension.tensile_strength <= 0.0) {
         tension.tensile_strength = 0.10 * fpc;
     }
-    return Material<UniaxialMaterial>{
-        InelasticMaterial<KentParkConcrete>{fpc, tension},
-        InelasticUpdate{}
+    return Material<mat::UniaxialMaterial>{
+        mat::InelasticMaterial<mat::KentParkConcrete>{fpc, tension},
+        mat::InelasticUpdate{}
     };
 }
 
@@ -167,18 +167,18 @@ make_unconfined_concrete(double fpc, KentParkConcreteTensionConfig tension) {
 /// @param fyh         Yield strength of transverse reinforcement (MPa)
 /// @param h_prime     Core dimension to centre-lines of perimeter hoops (m)
 /// @param sh          Spacing of hoops (m)
-inline Material<UniaxialMaterial>
+inline Material<mat::UniaxialMaterial>
 make_confined_concrete(double fpc, double rho_s,
                        double fyh, double h_prime, double sh) {
-    return Material<UniaxialMaterial>{
-        InelasticMaterial<KentParkConcrete>{fpc, 0.10 * fpc, rho_s, fyh, h_prime, sh},
-        InelasticUpdate{}
+    return Material<mat::UniaxialMaterial>{
+        mat::InelasticMaterial<mat::KentParkConcrete>{fpc, 0.10 * fpc, rho_s, fyh, h_prime, sh},
+        mat::InelasticUpdate{}
     };
 }
 
-inline Material<UniaxialMaterial>
+inline Material<mat::UniaxialMaterial>
 make_confined_concrete(double fpc,
-                       KentParkConcreteTensionConfig tension,
+                       mat::KentParkConcreteTensionConfig tension,
                        double rho_s,
                        double fyh,
                        double h_prime,
@@ -186,10 +186,10 @@ make_confined_concrete(double fpc,
     if (tension.tensile_strength <= 0.0) {
         tension.tensile_strength = 0.10 * fpc;
     }
-    return Material<UniaxialMaterial>{
-        InelasticMaterial<KentParkConcrete>{
+    return Material<mat::UniaxialMaterial>{
+        mat::InelasticMaterial<mat::KentParkConcrete>{
             fpc, tension, rho_s, fyh, h_prime, sh},
-        InelasticUpdate{}
+        mat::InelasticUpdate{}
     };
 }
 

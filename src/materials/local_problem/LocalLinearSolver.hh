@@ -23,6 +23,8 @@
 //
 // =============================================================================
 
+namespace fall_n::mat {
+
 template <typename Solver, typename UnknownT, typename JacobianT, typename ResidualT>
 concept LocalLinearSolvePolicy = requires(
     const Solver& solver,
@@ -45,5 +47,7 @@ struct DefaultLocalLinearSolver {
         }
     }
 };
+
+}  // namespace fall_n::mat
 
 #endif // FALL_N_LOCAL_LINEAR_SOLVER_HH

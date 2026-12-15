@@ -25,6 +25,8 @@
 //
 // =============================================================================
 
+namespace fall_n::mat {
+
 template <typename Relation>
 struct ScalarConsistencyContext {
     using TrialStateT = typename Relation::TrialStateT;
@@ -111,5 +113,7 @@ struct ScalarConsistencyProblem {
         }
     }
 };
+
+}  // namespace fall_n::mat
 
 #endif // FALL_N_SCALAR_CONSISTENCY_PROBLEM_HH

@@ -331,19 +331,19 @@ parse_continuum_kinematics(std::string value)
     throw std::invalid_argument("Unsupported --material-mode value.");
 }
 
-[[nodiscard]] fall_n::fracture::CrackShearTransferLawKind
+[[nodiscard]] fall_n::mat::CrackShearTransferLawKind
 parse_crack_shear_transfer_law(std::string value)
 {
     value = to_lower_copy(std::move(value));
     if (value == "constant-residual" || value == "constant_residual" ||
         value == "constant") {
-        return fall_n::fracture::CrackShearTransferLawKind::constant_residual;
+        return fall_n::mat::CrackShearTransferLawKind::constant_residual;
     }
     if (value == "opening-exponential" ||
         value == "opening_exponential" ||
         value == "exponential" ||
         value == "rots") {
-        return fall_n::fracture::CrackShearTransferLawKind::
+        return fall_n::mat::CrackShearTransferLawKind::
             opening_exponential;
     }
     if (value == "compression-gated-opening" ||
@@ -352,7 +352,7 @@ parse_crack_shear_transfer_law(std::string value)
         value == "closure_gated_opening" ||
         value == "aggregate-interlock-proxy" ||
         value == "aggregate_interlock_proxy") {
-        return fall_n::fracture::CrackShearTransferLawKind::
+        return fall_n::mat::CrackShearTransferLawKind::
             compression_gated_opening;
     }
     throw std::invalid_argument(
@@ -1660,7 +1660,7 @@ void write_runtime_manifest(
         << "  \"concrete_crack_band_shear_retention_decay_strain\": "
         << spec.concrete_crack_band_shear_retention_decay_strain << ",\n"
         << "  \"concrete_crack_band_shear_transfer_law\": \""
-        << fall_n::fracture::to_string(
+        << fall_n::mat::to_string(
                spec.concrete_crack_band_shear_transfer_law_kind)
         << "\",\n"
         << "  \"concrete_crack_band_closure_shear_gain\": "

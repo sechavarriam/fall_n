@@ -17,9 +17,9 @@ constexpr double fy = 420.0;
 constexpr double b = 0.01;
 constexpr std::string_view tag = "fall_n::MenegottoPintoState:v1";
 
-[[nodiscard]] Strain<1> strain(double eps)
+[[nodiscard]] mat::Strain<1> strain(double eps)
 {
-    Strain<1> e;
+    mat::Strain<1> e;
     e.set_components(eps);
     return e;
 }
@@ -38,7 +38,7 @@ constexpr std::string_view tag = "fall_n::MenegottoPintoState:v1";
 
 // Drives a macro steel fiber along a cyclic strain path and records its history.
 struct MacroFiberHistory {
-    MenegottoPintoSteel steel{E, fy, b};
+    mat::MenegottoPintoSteel steel{E, fy, b};
     MenegottoPintoState state{};
     MaterialHistorySiteKey key = macro_site_key();
     std::vector<MaterialHistorySample> history;

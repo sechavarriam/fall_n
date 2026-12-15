@@ -142,7 +142,7 @@ enum class LocalSolveEngine {
 template <typename KinematicPolicyT = kin::SmallStrain>
 class BasicNonlinearSubModelEvolver {
 
-    using Policy = ThreeDimensionalMaterial;
+    using Policy = mat::ThreeDimensionalMaterial;
     using KinematicPolicy = KinematicPolicyT;
     static constexpr std::size_t NDOF = 3;
     using ContElem   = ContinuumElement<Policy, NDOF, KinematicPolicy>;
@@ -213,9 +213,9 @@ class BasicNonlinearSubModelEvolver {
     bool         trace_solves_{false};
 
     //  Crack history 
-    std::vector<CrackRecord> latest_cracks_;
-    CrackSummary latest_crack_summary_{};
-    CrackSummary last_attempted_crack_summary_{};
+    std::vector<mat::CrackRecord> latest_cracks_;
+    mat::CrackSummary latest_crack_summary_{};
+    mat::CrackSummary last_attempted_crack_summary_{};
     SubModelSolverResult last_solve_result_{};
 
     //  NL solver parameters 
@@ -1842,18 +1842,18 @@ public:
         return *sub_;
     }
     [[nodiscard]] MultiscaleSubModel& sub_model() noexcept { return *sub_; }
-    [[nodiscard]] const std::vector<CrackRecord>& latest_cracks() const noexcept {
+    [[nodiscard]] const std::vector<mat::CrackRecord>& latest_cracks() const noexcept {
         return latest_cracks_;
     }
     [[nodiscard]] const SubModelSolverResult& last_solve_result() const noexcept {
         return last_solve_result_;
     }
 
-    [[nodiscard]] CrackSummary crack_summary() const noexcept {
+    [[nodiscard]] mat::CrackSummary crack_summary() const noexcept {
         return latest_crack_summary_;
     }
 
-    [[nodiscard]] CrackSummary last_attempted_crack_summary() const noexcept {
+    [[nodiscard]] mat::CrackSummary last_attempted_crack_summary() const noexcept {
         return last_attempted_crack_summary_;
     }
 
@@ -2191,7 +2191,7 @@ private:
 
         // Optional rebar truss elements
         if (sub_->has_rebar()) {
-            Material<UniaxialMaterial> steel_mat = rebar_factory_->create();
+            Material<mat::UniaxialMaterial> steel_mat = rebar_factory_->create();
 
             const int nz = sub_->grid.nz;
             std::size_t bar_idx = 0;

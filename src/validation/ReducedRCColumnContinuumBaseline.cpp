@@ -2292,19 +2292,19 @@ make_concrete_profile_details(
     }
 
     double requested_tp_ratio = 0.0;
-    KoBathe3DCrackStabilization crack_stabilization =
-        KoBathe3DCrackStabilization::stabilized_default();
+    mat::KoBathe3DCrackStabilization crack_stabilization =
+        mat::KoBathe3DCrackStabilization::stabilized_default();
 
     switch (spec.concrete_profile) {
         case ReducedRCColumnContinuumConcreteProfile::benchmark_reference:
             requested_tp_ratio = spec.reference_spec.concrete_ft_ratio;
             crack_stabilization =
-                KoBathe3DCrackStabilization::paper_reference();
+                mat::KoBathe3DCrackStabilization::paper_reference();
             break;
         case ReducedRCColumnContinuumConcreteProfile::production_stabilized:
             requested_tp_ratio = 0.0;
             crack_stabilization =
-                KoBathe3DCrackStabilization::stabilized_default();
+                mat::KoBathe3DCrackStabilization::stabilized_default();
             break;
     }
 
@@ -2325,15 +2325,15 @@ make_concrete_profile_details(
     if (spec.kobathe_crack_softening_law_override >= 0) {
         crack_stabilization.softening_law =
             spec.kobathe_crack_softening_law_override != 0
-                ? KoBathe3DCrackSofteningLaw::damage_secant
-                : KoBathe3DCrackSofteningLaw::legacy_constant_slope;
+                ? mat::KoBathe3DCrackSofteningLaw::damage_secant
+                : mat::KoBathe3DCrackSofteningLaw::legacy_constant_slope;
     }
     if (spec.kobathe_crack_damage_strain_rate_cap > 0.0) {
         crack_stabilization.damage_strain_rate_cap =
             spec.kobathe_crack_damage_strain_rate_cap;
     }
 
-    const KoBatheParameters params{
+    const mat::KoBatheParameters params{
         spec.reference_spec.concrete_fpc_mpa,
         requested_tp_ratio,
         spec.concrete_fracture_energy_nmm,
@@ -2352,7 +2352,7 @@ make_concrete_profile_details(
         .smooth_closure = crack_stabilization.smooth_closure,
         .damage_secant_softening =
             crack_stabilization.softening_law
-                == KoBathe3DCrackSofteningLaw::damage_secant,
+                == mat::KoBathe3DCrackSofteningLaw::damage_secant,
         .damage_strain_rate_cap =
             crack_stabilization.damage_strain_rate_cap,
         .tangent_mode = spec.concrete_tangent_mode,
@@ -2361,52 +2361,52 @@ make_concrete_profile_details(
     };
 }
 
-[[nodiscard]] KoBathe3DMaterialTangentMode resolve_kobathe_tangent_mode(
+[[nodiscard]] mat::KoBathe3DMaterialTangentMode resolve_kobathe_tangent_mode(
     ReducedRCColumnContinuumConcreteTangentMode mode) noexcept
 {
     switch (mode) {
         case ReducedRCColumnContinuumConcreteTangentMode::fracture_secant:
-            return KoBathe3DMaterialTangentMode::FractureSecant;
+            return mat::KoBathe3DMaterialTangentMode::FractureSecant;
         case ReducedRCColumnContinuumConcreteTangentMode::legacy_forward_difference:
-            return KoBathe3DMaterialTangentMode::LegacyForwardDifference;
+            return mat::KoBathe3DMaterialTangentMode::LegacyForwardDifference;
         case ReducedRCColumnContinuumConcreteTangentMode::adaptive_central_difference:
-            return KoBathe3DMaterialTangentMode::AdaptiveCentralDifference;
+            return mat::KoBathe3DMaterialTangentMode::AdaptiveCentralDifference;
         case ReducedRCColumnContinuumConcreteTangentMode::
             adaptive_central_difference_with_secant_fallback:
-            return KoBathe3DMaterialTangentMode::
+            return mat::KoBathe3DMaterialTangentMode::
                 AdaptiveCentralDifferenceWithSecantFallback;
     }
-    return KoBathe3DMaterialTangentMode::FractureSecant;
+    return mat::KoBathe3DMaterialTangentMode::FractureSecant;
 }
 
-[[nodiscard]] KoBatheConcrete3D
+[[nodiscard]] mat::KoBatheConcrete3D
 make_kobathe_concrete_impl(const ReducedRCColumnContinuumRunSpec& spec,
                            const mesh::BoxGrid& grid)
 {
     const auto profile = make_concrete_profile_details(spec, &grid);
-    const KoBatheParameters params{
+    const mat::KoBatheParameters params{
         spec.reference_spec.concrete_fpc_mpa,
         profile.requested_tp_ratio,
         profile.fracture_energy_nmm,
         profile.characteristic_length_mm};
-    const KoBathe3DCrackStabilization crack_stabilization{
+    const mat::KoBathe3DCrackStabilization crack_stabilization{
         .eta_N = profile.eta_n,
         .eta_S = profile.eta_s,
         .closure_transition_strain = profile.closure_transition_strain,
         .smooth_closure = profile.smooth_closure,
         .softening_law = profile.damage_secant_softening
-            ? KoBathe3DCrackSofteningLaw::damage_secant
-            : KoBathe3DCrackSofteningLaw::legacy_constant_slope,
+            ? mat::KoBathe3DCrackSofteningLaw::damage_secant
+            : mat::KoBathe3DCrackSofteningLaw::legacy_constant_slope,
         .damage_strain_rate_cap = profile.damage_strain_rate_cap,
     };
 
     //  The campaign launchers (scripts/f6_*.sh, scripts/kobathe_ca_tuner.sh)
     //  still steer the material through KOBATHE_CLOSURE_STIFF_FRAC and its
     //  siblings.  Latched once per process, as the library used to do.
-    static const KoBathe3DOptions environment_options =
+    static const mat::KoBathe3DOptions environment_options =
         kobathe3d_options_from_environment();
     auto concrete =
-        KoBatheConcrete3D{params, crack_stabilization, environment_options};
+        mat::KoBatheConcrete3D{params, crack_stabilization, environment_options};
     concrete.set_material_tangent_mode(
         resolve_kobathe_tangent_mode(spec.concrete_tangent_mode));
     return concrete;
@@ -2421,7 +2421,7 @@ with_effective_concrete_strength(
     return spec;
 }
 
-[[nodiscard]] Material<ThreeDimensionalMaterial>
+[[nodiscard]] Material<mat::ThreeDimensionalMaterial>
 make_concrete_material_for_role(
     const ReducedRCColumnContinuumRunSpec& spec,
     const mesh::BoxGrid& grid,
@@ -2437,24 +2437,24 @@ make_concrete_material_for_role(
     if (spec.material_mode == ReducedRCColumnContinuumMaterialMode::elasticized) {
         const double ec_mpa =
             4700.0 * std::sqrt(effective_spec.reference_spec.concrete_fpc_mpa);
-        return Material<ThreeDimensionalMaterial>{
-            ContinuumIsotropicElasticMaterial{
+        return Material<mat::ThreeDimensionalMaterial>{
+            mat::ContinuumIsotropicElasticMaterial{
                 ec_mpa,
                 effective_spec.reference_spec.concrete_nu},
-            ElasticUpdate{}};
+            mat::ElasticUpdate{}};
     }
 
     if (spec.material_mode ==
         ReducedRCColumnContinuumMaterialMode::orthotropic_bimodular_proxy) {
         const double ec_mpa =
             4700.0 * std::sqrt(effective_spec.reference_spec.concrete_fpc_mpa);
-        return Material<ThreeDimensionalMaterial>{
-            ContinuumOrthotropicBimodularConcreteProxyMaterial{
+        return Material<mat::ThreeDimensionalMaterial>{
+            mat::ContinuumOrthotropicBimodularConcreteProxyMaterial{
                 OrthotropicBimodularConcreteProxy{
                     ec_mpa,
                     spec.concrete_tension_stiffness_ratio,
                     effective_spec.reference_spec.concrete_nu}},
-            ElasticUpdate{}};
+            mat::ElasticUpdate{}};
     }
 
     if (spec.material_mode ==
@@ -2463,8 +2463,8 @@ make_concrete_material_for_role(
         const double ec_mpa =
             4700.0 * std::sqrt(effective_spec.reference_spec.concrete_fpc_mpa);
         const auto profile = make_concrete_profile_details(effective_spec, &grid);
-        return Material<ThreeDimensionalMaterial>{
-            ContinuumTensileCrackBandDamageConcreteProxyMaterial{
+        return Material<mat::ThreeDimensionalMaterial>{
+            mat::ContinuumTensileCrackBandDamageConcreteProxyMaterial{
                 TensileCrackBandDamageConcreteProxy3D{
                     ec_mpa,
                     spec.concrete_tension_stiffness_ratio,
@@ -2472,7 +2472,7 @@ make_concrete_material_for_role(
                     profile.tensile_strength_mpa,
                     profile.fracture_energy_nmm,
                     profile.characteristic_length_mm}},
-            InelasticUpdate{}};
+            mat::InelasticUpdate{}};
     }
 
     if (spec.material_mode ==
@@ -2494,9 +2494,9 @@ make_concrete_material_for_role(
         // low-cost RC bridge before promoting a full fixed-crack law. The
         // compression branch uses the same Kent-Park confinement quantities as
         // the structural section: K*f'c, eps0(K), and the eps50h descent slope.
-        return Material<ThreeDimensionalMaterial>{
-            ContinuumCyclicCrackBandConcreteMaterial{
-                CyclicCrackBandConcrete3D{
+        return Material<mat::ThreeDimensionalMaterial>{
+            mat::ContinuumCyclicCrackBandConcreteMaterial{
+                mat::CyclicCrackBandConcrete3D{
                     confinement.effective_fpc_mpa,
                     kent_park_matched_ec_mpa,
                     effective_spec.reference_spec.concrete_nu,
@@ -2513,7 +2513,7 @@ make_concrete_material_for_role(
                     spec.concrete_crack_band_shear_retention_decay_strain,
                     spec.concrete_crack_band_shear_transfer_law_kind,
                     spec.concrete_crack_band_closure_shear_gain}},
-            InelasticUpdate{}};
+            mat::InelasticUpdate{}};
     }
 
     if (spec.material_mode ==
@@ -2533,9 +2533,9 @@ make_concrete_material_for_role(
         // but the degradation directions are fixed material crack normals
         // instead of host-axis components.  This is the last cheap smeared
         // branch before moving to enriched discontinuity/XFEM kinematics.
-        return Material<ThreeDimensionalMaterial>{
-            ContinuumFixedCrackBandConcreteMaterial{
-                FixedCrackBandConcrete3D{
+        return Material<mat::ThreeDimensionalMaterial>{
+            mat::ContinuumFixedCrackBandConcreteMaterial{
+                mat::FixedCrackBandConcrete3D{
                     confinement.effective_fpc_mpa,
                     kent_park_matched_ec_mpa,
                     effective_spec.reference_spec.concrete_nu,
@@ -2552,14 +2552,14 @@ make_concrete_material_for_role(
                     spec.concrete_crack_band_shear_retention_decay_strain,
                     spec.concrete_crack_band_shear_transfer_law_kind,
                     spec.concrete_crack_band_closure_shear_gain}},
-            InelasticUpdate{}};
+            mat::InelasticUpdate{}};
     }
 
     if (spec.material_mode ==
         ReducedRCColumnContinuumMaterialMode::
             componentwise_kent_park_concrete) {
         const auto& ref = spec.reference_spec;
-        const KentParkConcreteTensionConfig concrete_tension{
+        const mat::KentParkConcreteTensionConfig concrete_tension{
             .tensile_strength = ref.concrete_ft_ratio * ref.concrete_fpc_mpa,
             .softening_multiplier =
                 ref.concrete_tension_softening_multiplier,
@@ -2572,8 +2572,8 @@ make_concrete_material_for_role(
         if (material_role == RCSectionMaterialRole::confined_concrete) {
             const double y_core = 0.5 * ref.section_b_m - ref.cover_m;
             const double z_core = 0.5 * ref.section_h_m - ref.cover_m;
-            return Material<ThreeDimensionalMaterial>{
-                ContinuumComponentwiseKentParkConcreteMaterial{
+            return Material<mat::ThreeDimensionalMaterial>{
+                mat::ContinuumComponentwiseKentParkConcreteMaterial{
                     ComponentwiseKentParkConcrete3D{
                         ref.concrete_fpc_mpa,
                         concrete_tension,
@@ -2582,40 +2582,40 @@ make_concrete_material_for_role(
                         2.0 * std::min(y_core, z_core),
                         ref.tie_spacing_m,
                         ref.concrete_nu}},
-                InelasticUpdate{}};
+                mat::InelasticUpdate{}};
         }
 
-        return Material<ThreeDimensionalMaterial>{
-            ContinuumComponentwiseKentParkConcreteMaterial{
+        return Material<mat::ThreeDimensionalMaterial>{
+            mat::ContinuumComponentwiseKentParkConcreteMaterial{
                 ComponentwiseKentParkConcrete3D{
                     ref.concrete_fpc_mpa,
                     concrete_tension,
                     ref.concrete_nu}},
-            InelasticUpdate{}};
+            mat::InelasticUpdate{}};
     }
 
     auto concrete = make_kobathe_concrete_impl(effective_spec, grid);
-    return Material<ThreeDimensionalMaterial>{
-        InelasticMaterial<KoBatheConcrete3D>{std::move(concrete)},
-        InelasticUpdate{}};
+    return Material<mat::ThreeDimensionalMaterial>{
+        mat::InelasticMaterial<mat::KoBatheConcrete3D>{std::move(concrete)},
+        mat::InelasticUpdate{}};
 }
 
-[[nodiscard]] Material<UniaxialMaterial>
+[[nodiscard]] Material<mat::UniaxialMaterial>
 make_rebar_material(const ReducedRCColumnContinuumRunSpec& spec)
 {
     if (spec.material_mode == ReducedRCColumnContinuumMaterialMode::elasticized) {
-        return Material<UniaxialMaterial>{
-            UniaxialIsotropicElasticMaterial{spec.reference_spec.steel_E_mpa},
-            ElasticUpdate{}};
+        return Material<mat::UniaxialMaterial>{
+            mat::UniaxialIsotropicElasticMaterial{spec.reference_spec.steel_E_mpa},
+            mat::ElasticUpdate{}};
     }
 
-    return Material<UniaxialMaterial>{
-        InelasticMaterial<MenegottoPintoSteel>{
-            MenegottoPintoSteel{
+    return Material<mat::UniaxialMaterial>{
+        mat::InelasticMaterial<mat::MenegottoPintoSteel>{
+            mat::MenegottoPintoSteel{
                 spec.reference_spec.steel_E_mpa,
                 spec.reference_spec.steel_fy_mpa,
                 spec.reference_spec.steel_b}},
-        InelasticUpdate{}};
+        mat::InelasticUpdate{}};
 }
 
 template <typename ModelT>
@@ -3063,20 +3063,20 @@ run_reduced_rc_column_continuum_case_result_impl(
             spec, grid, RCSectionMaterialRole::confined_concrete);
     const auto rebar_material = make_rebar_material(spec);
     const auto transverse_rebar_material =
-        Material<UniaxialMaterial>{
-            InelasticMaterial<MenegottoPintoSteel>{
-                MenegottoPintoSteel{
+        Material<mat::UniaxialMaterial>{
+            mat::InelasticMaterial<mat::MenegottoPintoSteel>{
+                mat::MenegottoPintoSteel{
                     spec.reference_spec.steel_E_mpa,
                     spec.reference_spec.tie_fy_mpa,
                     spec.reference_spec.steel_b}},
-            InelasticUpdate{}};
+            mat::InelasticUpdate{}};
 
     using ContinuumElemT =
-        ContinuumElement<ThreeDimensionalMaterial, 3, KinematicPolicy>;
+        ContinuumElement<mat::ThreeDimensionalMaterial, 3, KinematicPolicy>;
     using ModelT =
-        Model<ThreeDimensionalMaterial, KinematicPolicy, 3, MultiElementPolicy>;
+        Model<mat::ThreeDimensionalMaterial, KinematicPolicy, 3, MultiElementPolicy>;
     using AnalysisT =
-        fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, KinematicPolicy, 3, MultiElementPolicy>;
+        fall_n::NonlinearAnalysis<mat::ThreeDimensionalMaterial, KinematicPolicy, 3, MultiElementPolicy>;
 
     std::vector<FEM_Element> elements;
     elements.reserve(domain.num_cells());
@@ -3934,7 +3934,7 @@ run_reduced_rc_column_continuum_case_result_impl(
             return (v != nullptr && v[0] != '\0') ? std::atof(v) : def;
         };
         using DynA =
-            fall_n::DynamicAnalysis<ThreeDimensionalMaterial, KinematicPolicy, 3,
+            fall_n::DynamicAnalysis<mat::ThreeDimensionalMaterial, KinematicPolicy, 3,
                             MultiElementPolicy>;
 
         const double rho     = env_d("KOBATHE_DYN_RHO", 2.4e-3);

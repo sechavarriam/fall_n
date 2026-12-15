@@ -663,10 +663,10 @@ static constexpr std::size_t N_CRITICAL = 3;
 static constexpr std::size_t NDOF = 6;
 static constexpr std::size_t MACRO_BEAM_N = 4;
 using StructPolicy = SingleElementPolicy<StructuralElement>;
-using StructModel  = Model<TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
-using DynSolver    = fall_n::DynamicAnalysis<TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
-using StaticSolver = fall_n::NonlinearAnalysis<TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
-using BeamElemT    = TimoshenkoBeamN<MACRO_BEAM_N, TimoshenkoBeam3D>;
+using StructModel  = Model<mat::TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
+using DynSolver    = fall_n::DynamicAnalysis<mat::TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
+using StaticSolver = fall_n::NonlinearAnalysis<mat::TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
+using BeamElemT    = TimoshenkoBeamN<MACRO_BEAM_N, mat::TimoshenkoBeam3D>;
 using ShellElemT   = MITC4Shell<>;
 
 class PetscSessionGuard {
@@ -3085,7 +3085,7 @@ int main(int argc, char* argv[]) {
 
     auto builder = StructuralModelBuilder<
         BeamElemT, ShellElemT,
-        TimoshenkoBeam3D, MindlinReissnerShell3D>{};
+        mat::TimoshenkoBeam3D, mat::MindlinReissnerShell3D>{};
     for (int r = 0; r < NUM_RANGES; ++r)
         builder.set_frame_material(COL_GROUPS[r], col_mats[static_cast<std::size_t>(r)]);
     builder.set_frame_material("Beams", bm_mat);
@@ -4858,8 +4858,8 @@ int main(int argc, char* argv[]) {
       std::filesystem::create_directories(continuum_dir);
 
       auto make_kobathe_crack_stabilization = [&]() {
-        KoBathe3DCrackStabilization stabilization =
-            KoBathe3DCrackStabilization::stabilized_default();
+        mat::KoBathe3DCrackStabilization stabilization =
+            mat::KoBathe3DCrackStabilization::stabilized_default();
         if (kobathe_crack_eta_n_override >= 0.0) {
           stabilization.eta_N = kobathe_crack_eta_n_override;
         }
@@ -5152,8 +5152,8 @@ int main(int argc, char* argv[]) {
                      kobathe_bond_slip_residual_ratio,
                      kobathe_bond_slip_adaptive_reference_max_factor,
                      kobathe_bond_slip_adaptive_residual_ratio_floor);
-        KoBathe3DCrackStabilization crack_stab =
-            KoBathe3DCrackStabilization::stabilized_default();
+        mat::KoBathe3DCrackStabilization crack_stab =
+            mat::KoBathe3DCrackStabilization::stabilized_default();
         if (kobathe_crack_eta_n_override >= 0.0) {
             crack_stab.eta_N = kobathe_crack_eta_n_override;
         }
@@ -6119,7 +6119,7 @@ int main(int argc, char* argv[]) {
         double step_max_crack_damage =
             std::numeric_limits<double>::quiet_NaN();
         double step_max_opening          = 0.0;
-        std::vector<CrackSummary> step_summaries;
+        std::vector<mat::CrackSummary> step_summaries;
         for (auto& ev : analysis.model().local_models()) {
             auto cs = ev.crack_summary();
             step_summaries.push_back(cs);

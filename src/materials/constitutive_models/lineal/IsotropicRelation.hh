@@ -17,13 +17,15 @@
 //
 // -----------------------------------------------------------------------------
 
-class ContinuumIsotropicRelation : public ElasticRelation<ThreeDimensionalMaterial> {
+namespace fall_n::mat {
+
+class ContinuumIsotropicRelation : public detail::ElasticRelation<ThreeDimensionalMaterial> {
 
 public:
     using MaterialPolicy = ThreeDimensionalMaterial;
 
     // Inherit concept-conforming aliases from base
-    using Base = ElasticRelation<ThreeDimensionalMaterial>;
+    using Base = detail::ElasticRelation<ThreeDimensionalMaterial>;
     using Base::KinematicT;
     using Base::ConjugateT;
     using Base::TangentT;
@@ -93,6 +95,8 @@ public:
     constexpr ContinuumIsotropicRelation() = default;
 };
 
-using UniaxialIsotropicRelation = ElasticRelation<UniaxialMaterial>;
+using UniaxialIsotropicRelation = detail::ElasticRelation<UniaxialMaterial>;
+
+}  // namespace fall_n::mat
 
 #endif // FALL_N_CONSTITUTIVE_ISOTROPIC_LINEAL_RELATION

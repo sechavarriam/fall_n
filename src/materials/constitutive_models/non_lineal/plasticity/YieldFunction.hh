@@ -30,6 +30,8 @@
 //
 // =============================================================================
 
+namespace fall_n::mat {
+
 template <typename F, std::size_t N, typename Y, typename H>
 concept YieldFunctionPolicy =
     YieldCriterion<Y, N> &&
@@ -68,5 +70,7 @@ struct StandardYieldFunction {
         return yield.equivalent_stress(trial) - hardening.yield_stress(state);
     }
 };
+
+}  // namespace fall_n::mat
 
 #endif // FN_YIELD_FUNCTION_HH

@@ -82,15 +82,15 @@ enum class Law { svk, neo_hookean };
 const char* law_name(Law law) { return law == Law::svk ? "svk" : "neo-Hookean"; }
 const char* law_source(Law law) { return law == Law::svk ? source_svk : source_nh; }
 
-Material<ThreeDimensionalMaterial> make_material(Law law) {
+fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> make_material(Law law) {
     if (law == Law::svk) {
-        MaterialInstance<continuum::SVKRelation<3>> site{
-            continuum::SaintVenantKirchhoff<3>{lambda, mu}};
-        return Material<ThreeDimensionalMaterial>{site, ElasticUpdate{}};
+        fall_n::mat::MaterialInstance<fall_n::mat::SVKRelation<3>> site{
+            fall_n::mat::SaintVenantKirchhoff<3>{lambda, mu}};
+        return fall_n::Material<fall_n::mat::ThreeDimensionalMaterial>{site, fall_n::mat::ElasticUpdate{}};
     }
-    MaterialInstance<continuum::NeoHookeanRelation<3>> site{
-        continuum::CompressibleNeoHookean<3>{lambda, mu}};
-    return Material<ThreeDimensionalMaterial>{site, ElasticUpdate{}};
+    fall_n::mat::MaterialInstance<fall_n::mat::NeoHookeanRelation<3>> site{
+        fall_n::mat::CompressibleNeoHookean<3>{lambda, mu}};
+    return fall_n::Material<fall_n::mat::ThreeDimensionalMaterial>{site, fall_n::mat::ElasticUpdate{}};
 }
 
 // ── Closed-form states ──────────────────────────────────────────────────────────
@@ -252,7 +252,7 @@ void build_hex(fall_n::Domain<3>& D, const Corners& x) {
 }
 
 template <typename Policy>
-using Element = ContinuumElement<ThreeDimensionalMaterial, 3, Policy>;
+using Element = ContinuumElement<fall_n::mat::ThreeDimensionalMaterial, 3, Policy>;
 
 // Element DOF vector of the motion x = F X + c (node-major, three components per node).
 Eigen::VectorXd nodal_motion(const fall_n::mesh::Cell<3>& g, const Mat3& F, const Vec3& c) {
@@ -493,8 +493,8 @@ struct BlockResult {
 // TL, Almansi and sigma for UL).
 template <typename Policy>
 BlockResult solve_block(Law law, const Mat3& F) {
-    using ModelT  = Model<ThreeDimensionalMaterial, Policy, 3>;
-    using SolverT = fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, Policy>;
+    using ModelT  = Model<fall_n::mat::ThreeDimensionalMaterial, Policy, 3>;
+    using SolverT = fall_n::NonlinearAnalysis<fall_n::mat::ThreeDimensionalMaterial, Policy>;
     constexpr bool total = std::same_as<Policy, fall_n::kin::TotalLagrangian>;
 
     fall_n::Domain<3> D;

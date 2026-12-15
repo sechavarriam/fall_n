@@ -31,11 +31,13 @@
 #include "MaterialPolicy.hh"
 #include "SectionConstitutiveSnapshot.hh"
 
+namespace fall_n {
+
 template<class MaterialPolicy> class Material;
 template<class MaterialPolicy> class MaterialConstRef;
 template<class MaterialPolicy> class MaterialRef;
 
-namespace impl {
+namespace mat {
 
 // ─── StateRef: lightweight non-owning type-erased reference ──────────────
 //
@@ -68,6 +70,10 @@ struct StateRef {
 
    [[nodiscard]] constexpr explicit operator bool() const noexcept { return data_ != nullptr; }
 };
+
+}  // namespace mat
+
+namespace mat::detail {
 
 template<class MaterialPolicy>
 class MaterialConcept;
@@ -260,7 +266,7 @@ auto dispatch_response(
     } else {
         return integrator.compute_response(
             material,
-            continuum::make_kinematic_measure<StateVariableT>(kin));
+            make_kinematic_measure<StateVariableT>(kin));
     }
 }
 
@@ -275,7 +281,7 @@ auto dispatch_tangent(
     } else {
         return integrator.tangent(
             material,
-            continuum::make_kinematic_measure<StateVariableT>(kin));
+            make_kinematic_measure<StateVariableT>(kin));
     }
 }
 
@@ -290,7 +296,7 @@ void dispatch_commit(
     } else {
         integrator.commit(
             material,
-            continuum::make_kinematic_measure<StateVariableT>(kin));
+            make_kinematic_measure<StateVariableT>(kin));
     }
 }
 
@@ -582,7 +588,7 @@ public:
    }
 };
 
-} // namespace impl
+}  // namespace mat::detail
 
 template<class MaterialPolicy>
 class MaterialConstRef {
@@ -593,12 +599,12 @@ class MaterialConstRef {
    static constexpr std::size_t MODEL_SIZE = 3U * sizeof(void*);
    alignas(void*) std::array<std::byte, MODEL_SIZE> raw_{};
 
-   impl::MaterialConstConcept<MaterialPolicy>* pimpl() {
-      return reinterpret_cast<impl::MaterialConstConcept<MaterialPolicy>*>(raw_.data());
+   mat::detail::MaterialConstConcept<MaterialPolicy>* pimpl() {
+      return reinterpret_cast<mat::detail::MaterialConstConcept<MaterialPolicy>*>(raw_.data());
    }
 
-   const impl::MaterialConstConcept<MaterialPolicy>* pimpl() const {
-      return reinterpret_cast<const impl::MaterialConstConcept<MaterialPolicy>*>(raw_.data());
+   const mat::detail::MaterialConstConcept<MaterialPolicy>* pimpl() const {
+      return reinterpret_cast<const mat::detail::MaterialConstConcept<MaterialPolicy>*>(raw_.data());
    }
 
 public:
@@ -606,7 +612,7 @@ public:
 
    template <typename MaterialType, typename ConstitutiveIntegratorT>
    MaterialConstRef(MaterialType& material, ConstitutiveIntegratorT& integrator) {
-      using Model = impl::NonOwningMaterialConstModel<const MaterialType, const ConstitutiveIntegratorT>;
+      using Model = mat::detail::NonOwningMaterialConstModel<const MaterialType, const ConstitutiveIntegratorT>;
       static_assert(sizeof(Model) == MODEL_SIZE, "Invalid non-owning material const-ref size");
       static_assert(alignof(Model) == alignof(void*), "Invalid non-owning material const-ref alignment");
       std::construct_at(static_cast<Model*>(pimpl()), material, integrator);
@@ -642,8 +648,8 @@ public:
       const fall_n::kin::Measures<MaterialPolicy::dim>& kin) const {
       return pimpl()->tangent(kin);
    }
-   [[nodiscard]] InternalFieldSnapshot internal_field_snapshot() const { return pimpl()->internal_field_snapshot(); }
-   [[nodiscard]] SectionConstitutiveSnapshot section_snapshot() const { return pimpl()->section_snapshot(); }
+   [[nodiscard]] mat::InternalFieldSnapshot internal_field_snapshot() const { return pimpl()->internal_field_snapshot(); }
+   [[nodiscard]] mat::SectionConstitutiveSnapshot section_snapshot() const { return pimpl()->section_snapshot(); }
 
    friend class Material<MaterialPolicy>;
    friend class MaterialRef<MaterialPolicy>;
@@ -658,12 +664,12 @@ class MaterialRef {
    static constexpr std::size_t MODEL_SIZE = 3U * sizeof(void*);
    alignas(void*) std::array<std::byte, MODEL_SIZE> raw_{};
 
-   impl::MaterialConcept<MaterialPolicy>* pimpl() {
-      return reinterpret_cast<impl::MaterialConcept<MaterialPolicy>*>(raw_.data());
+   mat::detail::MaterialConcept<MaterialPolicy>* pimpl() {
+      return reinterpret_cast<mat::detail::MaterialConcept<MaterialPolicy>*>(raw_.data());
    }
 
-   const impl::MaterialConcept<MaterialPolicy>* pimpl() const {
-      return reinterpret_cast<const impl::MaterialConcept<MaterialPolicy>*>(raw_.data());
+   const mat::detail::MaterialConcept<MaterialPolicy>* pimpl() const {
+      return reinterpret_cast<const mat::detail::MaterialConcept<MaterialPolicy>*>(raw_.data());
    }
 
 public:
@@ -671,7 +677,7 @@ public:
 
    template <typename MaterialType, typename ConstitutiveIntegratorT>
    MaterialRef(MaterialType& material, ConstitutiveIntegratorT& integrator) {
-      using Model = impl::NonOwningMaterialModel<MaterialType, ConstitutiveIntegratorT>;
+      using Model = mat::detail::NonOwningMaterialModel<MaterialType, ConstitutiveIntegratorT>;
       static_assert(sizeof(Model) == MODEL_SIZE, "Invalid non-owning material ref size");
       static_assert(alignof(Model) == alignof(void*), "Invalid non-owning material ref alignment");
       std::construct_at(static_cast<Model*>(pimpl()), material, integrator);
@@ -712,10 +718,10 @@ public:
       pimpl()->commit(kin);
    }
    void revert() { pimpl()->revert(); }
-   void inject_internal_state(impl::StateRef state) { pimpl()->inject_internal_state(state); }
+   void inject_internal_state(mat::StateRef state) { pimpl()->inject_internal_state(state); }
    [[nodiscard]] bool supports_state_injection() const noexcept { return pimpl()->supports_state_injection(); }
-   [[nodiscard]] InternalFieldSnapshot internal_field_snapshot() const { return pimpl()->internal_field_snapshot(); }
-   [[nodiscard]] SectionConstitutiveSnapshot section_snapshot() const { return pimpl()->section_snapshot(); }
+   [[nodiscard]] mat::InternalFieldSnapshot internal_field_snapshot() const { return pimpl()->internal_field_snapshot(); }
+   [[nodiscard]] mat::SectionConstitutiveSnapshot section_snapshot() const { return pimpl()->section_snapshot(); }
    [[nodiscard]] MaterialConstRef<MaterialPolicy> cref() const { return MaterialConstRef<MaterialPolicy>(*this); }
 
    friend class Material<MaterialPolicy>;
@@ -728,14 +734,14 @@ class Material {
    using StressT = typename MaterialPolicy::StressT;
    using MatrixT = Eigen::Matrix<double, StateVariableT::num_components, StateVariableT::num_components>;
 
-   std::unique_ptr<impl::MaterialConcept<MaterialPolicy>> pimpl_;
+   std::unique_ptr<mat::detail::MaterialConcept<MaterialPolicy>> pimpl_;
 
 public:
    using ConstitutiveSpace = MaterialPolicy;
 
    template <typename MaterialType, typename ConstitutiveIntegratorT>
    Material(MaterialType material, ConstitutiveIntegratorT integrator) {
-      using Model = impl::OwningMaterialModel<MaterialType, ConstitutiveIntegratorT>;
+      using Model = mat::detail::OwningMaterialModel<MaterialType, ConstitutiveIntegratorT>;
       pimpl_ = std::make_unique<Model>(std::move(material), std::move(integrator));
    }
 
@@ -776,10 +782,10 @@ public:
       pimpl_->commit(kin);
    }
    void revert() { pimpl_->revert(); }
-   void inject_internal_state(impl::StateRef state) { pimpl_->inject_internal_state(state); }
+   void inject_internal_state(mat::StateRef state) { pimpl_->inject_internal_state(state); }
    [[nodiscard]] bool supports_state_injection() const noexcept { return pimpl_->supports_state_injection(); }
-   [[nodiscard]] InternalFieldSnapshot internal_field_snapshot() const { return pimpl_->internal_field_snapshot(); }
-   [[nodiscard]] SectionConstitutiveSnapshot section_snapshot() const { return pimpl_->section_snapshot(); }
+   [[nodiscard]] mat::InternalFieldSnapshot internal_field_snapshot() const { return pimpl_->internal_field_snapshot(); }
+   [[nodiscard]] mat::SectionConstitutiveSnapshot section_snapshot() const { return pimpl_->section_snapshot(); }
    [[nodiscard]] MaterialConstRef<MaterialPolicy> cref() const { return MaterialConstRef<MaterialPolicy>(*this); }
    [[nodiscard]] MaterialRef<MaterialPolicy> ref() { return MaterialRef<MaterialPolicy>(*this); }
 
@@ -819,5 +825,7 @@ using ConstitutiveConstHandleRef = MaterialConstRef<ConstitutiveSpace>;
 
 template<class ConstitutiveSpace>
 using ConstitutiveHandleRef = MaterialRef<ConstitutiveSpace>;
+
+}  // namespace fall_n
 
 #endif

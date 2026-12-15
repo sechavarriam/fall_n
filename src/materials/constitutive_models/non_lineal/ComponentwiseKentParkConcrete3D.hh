@@ -60,8 +60,8 @@ struct ComponentwiseKentParkConcrete3DState {
     std::array<bool, 3> crack_closed{false, false, false};
 
     // Running maxima of max(sigma_1, 0) and of the Tresca radius.
-    static constexpr FractureHistoryMeasure fracture_history_measure =
-        FractureHistoryMeasure::principal_peak;
+    static constexpr fall_n::mat::FractureHistoryMeasure fracture_history_measure =
+        fall_n::mat::FractureHistoryMeasure::principal_peak;
     double sigma_o_max{0.0};
     double tau_o_max{0.0};
 
@@ -71,21 +71,25 @@ struct ComponentwiseKentParkConcrete3DState {
     }
 };
 
+namespace fall_n::mat {
+
 /// Exported fields: damage, smeared cracks and fracturing history.
 inline void fields(const ComponentwiseKentParkConcrete3DState& s, InternalFieldSnapshot& out)
 {
     out.damage = s.d();
-    field_export::set_cracks(out, s);
-    field_export::set_fracture_history(out, s);
+    set_cracks(out, s);
+    set_fracture_history(out, s);
 }
 static_assert(FieldSource<ComponentwiseKentParkConcrete3DState>);
 
+}  // namespace fall_n::mat
+
 class ComponentwiseKentParkConcrete3D {
 public:
-    using MaterialPolicyT = ThreeDimensionalMaterial;
+    using MaterialPolicyT = fall_n::mat::ThreeDimensionalMaterial;
     using KinematicT = typename MaterialPolicyT::StrainT;
     using ConjugateT = typename MaterialPolicyT::StressT;
-    using TangentT = TangentMatrix<KinematicT, ConjugateT>;
+    using TangentT = fall_n::mat::TangentMatrix<KinematicT, ConjugateT>;
     using InternalVariablesT = ComponentwiseKentParkConcrete3DState;
 
     using StrainT = KinematicT;
@@ -101,13 +105,13 @@ private:
     using Vec6 = Eigen::Matrix<double, 6, 1>;
     using Mat3 = Eigen::Matrix3d;
 
-    KentParkConcrete normal_law_{};
+    fall_n::mat::KentParkConcrete normal_law_{};
     double shear_modulus_mpa_{12500.0};
     double tangent_floor_ratio_{1.0e-6};
 
-    [[nodiscard]] static Strain<1> uniaxial_strain(double eps) noexcept
+    [[nodiscard]] static fall_n::mat::Strain<1> uniaxial_strain(double eps) noexcept
     {
-        Strain<1> out;
+        fall_n::mat::Strain<1> out;
         out.set_components(eps);
         return out;
     }
@@ -208,7 +212,7 @@ public:
 
     ComponentwiseKentParkConcrete3D(
         double fpc_mpa,
-        KentParkConcreteTensionConfig tension,
+        fall_n::mat::KentParkConcreteTensionConfig tension,
         double poisson_like_ratio)
         : normal_law_{fpc_mpa, tension}
     {
@@ -221,7 +225,7 @@ public:
 
     ComponentwiseKentParkConcrete3D(
         double fpc_mpa,
-        KentParkConcreteTensionConfig tension,
+        fall_n::mat::KentParkConcreteTensionConfig tension,
         double rho_s,
         double fyh,
         double h_prime,
@@ -236,7 +240,7 @@ public:
             (2.0 * (1.0 + bounded_poisson));
     }
 
-    [[nodiscard]] const KentParkConcrete& normal_law() const noexcept
+    [[nodiscard]] const fall_n::mat::KentParkConcrete& normal_law() const noexcept
     {
         return normal_law_;
     }
@@ -288,7 +292,7 @@ public:
         const InternalVariablesT& alpha) const
     {
         return compute_response(
-            continuum::make_kinematic_measure<KinematicT>(kin),
+            fall_n::mat::make_kinematic_measure<KinematicT>(kin),
             alpha);
     }
 
@@ -297,7 +301,7 @@ public:
         const InternalVariablesT& alpha) const
     {
         return tangent(
-            continuum::make_kinematic_measure<KinematicT>(kin),
+            fall_n::mat::make_kinematic_measure<KinematicT>(kin),
             alpha);
     }
 
@@ -305,7 +309,7 @@ public:
         InternalVariablesT& alpha,
         const fall_n::kin::Measures<3>& kin) const
     {
-        commit(alpha, continuum::make_kinematic_measure<KinematicT>(kin));
+        commit(alpha, fall_n::mat::make_kinematic_measure<KinematicT>(kin));
     }
 
     [[nodiscard]] ConjugateT compute_response(const KinematicT& strain) const
@@ -338,15 +342,15 @@ private:
 };
 
 static_assert(
-    ConstitutiveRelation<ComponentwiseKentParkConcrete3D>,
+    fall_n::mat::ConstitutiveRelation<ComponentwiseKentParkConcrete3D>,
     "ComponentwiseKentParkConcrete3D must satisfy ConstitutiveRelation");
 
 static_assert(
-    InelasticConstitutiveRelation<ComponentwiseKentParkConcrete3D>,
+    fall_n::mat::InelasticConstitutiveRelation<ComponentwiseKentParkConcrete3D>,
     "ComponentwiseKentParkConcrete3D must satisfy InelasticConstitutiveRelation");
 
 static_assert(
-    ExternallyStateDrivenConstitutiveRelation<ComponentwiseKentParkConcrete3D>,
+    fall_n::mat::ExternallyStateDrivenConstitutiveRelation<ComponentwiseKentParkConcrete3D>,
     "ComponentwiseKentParkConcrete3D must support external state");
 
 #endif // FALL_N_COMPONENTWISE_KENT_PARK_CONCRETE_3D_HH

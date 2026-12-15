@@ -20,7 +20,7 @@
 #include <fall_n/kin/Measures.hh>
 #include "ConstitutiveRelation.hh"
 
-namespace continuum {
+namespace fall_n::mat {
 
 template <typename KinematicT, std::size_t dim>
     requires (KinematicMeasure<KinematicT> &&
@@ -101,6 +101,6 @@ concept ExternallyStateDrivenContinuumRelation =
         { r.commit(alpha, kin) };
     };
 
-} // namespace continuum
+}  // namespace fall_n::mat
 
 #endif // FALL_N_MATERIALS_DEFORMATION_LAW_HH

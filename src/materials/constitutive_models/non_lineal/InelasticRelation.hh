@@ -35,8 +35,8 @@
 // Preserves the old 4-arg constructor:  J2PlasticityRelation<3D>{E, ν, σ_y0, H}
 
 template <class MaterialPolicy>
-using J2PlasticityRelation = PlasticityRelation<
-    MaterialPolicy, VonMises, LinearIsotropicHardening, AssociatedFlow>;
+using J2PlasticityRelation = fall_n::mat::PlasticityRelation<
+    MaterialPolicy, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening, fall_n::mat::AssociatedFlow>;
 
 
 // J2InternalVariables<N>  ≡  PlasticInternalVariables<N, IsotropicHardeningState>
@@ -48,7 +48,7 @@ using J2PlasticityRelation = PlasticityRelation<
 //   alpha.hardening_state.equivalent_plastic_strain  (full path)
 
 template <std::size_t N>
-using J2InternalVariables = PlasticInternalVariables<N, IsotropicHardeningState>;
+using J2InternalVariables = fall_n::mat::PlasticInternalVariables<N, IsotropicHardeningState>;
 
 
 // =============================================================================
@@ -56,11 +56,11 @@ using J2InternalVariables = PlasticInternalVariables<N, IsotropicHardeningState>
 // =============================================================================
 
 static_assert(
-    ConstitutiveRelation<J2PlasticityRelation<ThreeDimensionalMaterial>>,
+    fall_n::mat::ConstitutiveRelation<J2PlasticityRelation<fall_n::mat::ThreeDimensionalMaterial>>,
     "J2PlasticityRelation<3D> must satisfy ConstitutiveRelation");
 
 static_assert(
-    InelasticConstitutiveRelation<J2PlasticityRelation<ThreeDimensionalMaterial>>,
+    fall_n::mat::InelasticConstitutiveRelation<J2PlasticityRelation<fall_n::mat::ThreeDimensionalMaterial>>,
     "J2PlasticityRelation<3D> must satisfy InelasticConstitutiveRelation");
 
 

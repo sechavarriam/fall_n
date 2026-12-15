@@ -11,6 +11,6 @@
 
 template <typename Strategy, typename MaterialType>
 concept IntegrationStrategyConcept =
-    ConstitutiveIntegratorConcept<Strategy, MaterialType>;
+    fall_n::mat::ConstitutiveIntegratorConcept<Strategy, MaterialType>;
 
 #endif // FN_INTEGRATION_STRATEGY_HH

@@ -294,22 +294,22 @@ struct Options {
     return value;
 }
 
-[[nodiscard]] fall_n::fracture::CrackShearTransferLawKind
+[[nodiscard]] fall_n::mat::CrackShearTransferLawKind
 parse_shear_law(std::string value)
 {
     value = normalized_token(std::move(value));
     if (value == "constant-residual") {
-        return fall_n::fracture::CrackShearTransferLawKind::constant_residual;
+        return fall_n::mat::CrackShearTransferLawKind::constant_residual;
     }
     if (value == "opening-exponential") {
-        return fall_n::fracture::CrackShearTransferLawKind::opening_exponential;
+        return fall_n::mat::CrackShearTransferLawKind::opening_exponential;
     }
     if (value == "compression-gated-opening") {
-        return fall_n::fracture::CrackShearTransferLawKind::
+        return fall_n::mat::CrackShearTransferLawKind::
             compression_gated_opening;
     }
     if (value == "stirrup-informed") {
-        return fall_n::fracture::CrackShearTransferLawKind::
+        return fall_n::mat::CrackShearTransferLawKind::
             stirrup_informed;
     }
     throw std::invalid_argument("Unsupported shear transfer law.");
@@ -346,18 +346,18 @@ parse_shear_law(std::string value)
     throw std::invalid_argument("Unsupported bias location.");
 }
 
-[[nodiscard]] CyclicCrackBandConcrete3DTangentMode parse_crack_band_tangent(
+[[nodiscard]] fall_n::mat::CyclicCrackBandConcrete3DTangentMode parse_crack_band_tangent(
     std::string value)
 {
     value = normalized_token(std::move(value));
     if (value == "secant") {
-        return CyclicCrackBandConcrete3DTangentMode::SecantPositive;
+        return fall_n::mat::CyclicCrackBandConcrete3DTangentMode::SecantPositive;
     }
     if (value == "central") {
-        return CyclicCrackBandConcrete3DTangentMode::
+        return fall_n::mat::CyclicCrackBandConcrete3DTangentMode::
             AdaptiveCentralDifference;
     }
-    return CyclicCrackBandConcrete3DTangentMode::
+    return fall_n::mat::CyclicCrackBandConcrete3DTangentMode::
         AdaptiveCentralDifferenceWithSecantFallback;
 }
 
@@ -867,7 +867,7 @@ int run_beam_trial(const Options& options)
     // penalizaciones) debe usar LAS MISMAS para no divergir.
     const bool kobathe_bulk =
         normalized_token(options.concrete_material) == "kobathe";
-    const KoBatheParameters kobathe_params{
+    const fall_n::mat::KoBatheParameters kobathe_params{
         sp.fpc_mpa,
         0.0,   // tp automatico = clamp(0.3*fc^-1/3, 0.05, 0.10)
         options.fracture_energy_nmm,
@@ -885,9 +885,9 @@ int run_beam_trial(const Options& options)
         const std::string token =
             normalized_token(options.concrete_material);
         if (token == "elastic") {
-            return Material<ThreeDimensionalMaterial>{
-                ContinuumIsotropicElasticMaterial{ec_mpa, 0.2},
-                ElasticUpdate{}};
+            return fall_n::Material<fall_n::mat::ThreeDimensionalMaterial>{
+                fall_n::mat::ContinuumIsotropicElasticMaterial{ec_mpa, 0.2},
+                fall_n::mat::ElasticUpdate{}};
         }
         if (token == "kobathe") {
             // G3: palancas de la banda sin receptor en KoBathe — rechazo
@@ -903,40 +903,40 @@ int run_beam_trial(const Options& options)
             }
             // Convenciones de campana KoBathe (kobathe_ladder.sh):
             // production-stabilized, damage-secant, eta_N 0.01, eta_S 0.25.
-            const KoBathe3DCrackStabilization stabilization{
+            const fall_n::mat::KoBathe3DCrackStabilization stabilization{
                 .eta_N = 0.01,
                 .eta_S = 0.25,
                 .closure_transition_strain = 1.0e-4,
                 .smooth_closure = true,
-                .softening_law = KoBathe3DCrackSofteningLaw::damage_secant,
+                .softening_law = fall_n::mat::KoBathe3DCrackSofteningLaw::damage_secant,
                 .damage_strain_rate_cap = options.kobathe_damage_rate_cap};
-            KoBatheConcrete3D relation{
+            fall_n::mat::KoBatheConcrete3D relation{
                 kobathe_params, stabilization,
                 fall_n::kobathe3d_options_from_environment()};
             const auto tangent_token = normalized_token(options.kobathe_tangent);
             if (tangent_token == "secant") {
                 relation.set_material_tangent_mode(
-                    KoBathe3DMaterialTangentMode::FractureSecant);
+                    fall_n::mat::KoBathe3DMaterialTangentMode::FractureSecant);
             } else if (tangent_token == "forward") {
                 relation.set_material_tangent_mode(
-                    KoBathe3DMaterialTangentMode::LegacyForwardDifference);
+                    fall_n::mat::KoBathe3DMaterialTangentMode::LegacyForwardDifference);
             } else if (tangent_token == "central") {
                 relation.set_material_tangent_mode(
-                    KoBathe3DMaterialTangentMode::AdaptiveCentralDifference);
+                    fall_n::mat::KoBathe3DMaterialTangentMode::AdaptiveCentralDifference);
             } else if (tangent_token == "central-fallback") {
                 relation.set_material_tangent_mode(
-                    KoBathe3DMaterialTangentMode::
+                    fall_n::mat::KoBathe3DMaterialTangentMode::
                         AdaptiveCentralDifferenceWithSecantFallback);
             } else {
                 throw std::invalid_argument(
                     "--kobathe-tangent must be secant|forward|central|"
                     "central-fallback");
             }
-            return Material<ThreeDimensionalMaterial>{
-                InelasticMaterial<KoBatheConcrete3D>{std::move(relation)},
-                InelasticUpdate{}};
+            return fall_n::Material<fall_n::mat::ThreeDimensionalMaterial>{
+                fall_n::mat::InelasticMaterial<fall_n::mat::KoBatheConcrete3D>{std::move(relation)},
+                fall_n::mat::InelasticUpdate{}};
         }
-        CyclicCrackBandConcrete3D relation{
+        fall_n::mat::CyclicCrackBandConcrete3D relation{
             fpc_eff_mpa,
             ec_mpa,
             0.2,
@@ -960,14 +960,14 @@ int run_beam_trial(const Options& options)
             normalized_token(options.damage_driver);
         if (driver_token == "devree") {
             relation.set_damage_driver(
-                CyclicCrackBandDamageDriver::de_vree_modified_von_mises);
+                fall_n::mat::CyclicCrackBandDamageDriver::de_vree_modified_von_mises);
             relation.set_de_vree_k_ratio(
                 std::isfinite(options.devree_k)
                     ? options.devree_k
                     : fpc_eff_mpa / std::max(ft_mpa, 1.0e-12));
         } else if (driver_token == "mazars-shielded") {
             relation.set_damage_driver(
-                CyclicCrackBandDamageDriver::mazars_compression_shielded);
+                fall_n::mat::CyclicCrackBandDamageDriver::mazars_compression_shielded);
             relation.set_compression_shield(
                 std::isfinite(options.compression_shield_strain)
                     ? options.compression_shield_strain
@@ -983,7 +983,7 @@ int run_beam_trial(const Options& options)
                 options.strut_shear_shield_max);
         }
         if (parse_shear_law(options.shear_transfer_law) ==
-            fall_n::fracture::CrackShearTransferLawKind::stirrup_informed) {
+            fall_n::mat::CrackShearTransferLawKind::stirrup_informed) {
             // E1 (nota-diseno-estribos-vtk.md): piso de celosia
             // rho_v*fy_v/tau_ref con tau_ref = f_t de la banda. Anclado a
             // fisica del especimen, sin calibracion contra la curva.
@@ -996,11 +996,11 @@ int run_beam_trial(const Options& options)
             relation.set_stirrup_shear_floor_ratio(
                 rho_v * sp.stirrup_fy_mpa / std::max(ft_mpa, 1.0e-12));
         }
-        return Material<ThreeDimensionalMaterial>{
-            ContinuumCyclicCrackBandConcreteMaterial{relation},
-            InelasticUpdate{}};
+        return fall_n::Material<fall_n::mat::ThreeDimensionalMaterial>{
+            fall_n::mat::ContinuumCyclicCrackBandConcreteMaterial{relation},
+            fall_n::mat::InelasticUpdate{}};
     };
-    Material<ThreeDimensionalMaterial> concrete =
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> concrete =
         make_concrete(sp.fpc_mpa, -0.002, 0.0);
 
     // ── E3: confinamiento Kent-Park del nucleo (convenciones del
@@ -1042,20 +1042,20 @@ int run_beam_trial(const Options& options)
             : 0.0;
     const double conf_z =
         0.5 / std::max(conf_eps50u + conf_eps50h + conf_eps0, 1.0e-6);
-    Material<ThreeDimensionalMaterial> concrete_core =
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> concrete_core =
         zoning_core ? make_concrete(conf_k * sp.fpc_mpa, conf_eps0, conf_z)
                     : concrete;
-    Material<UniaxialMaterial> long_steel{
-        InelasticMaterial<MenegottoPintoSteel>{
-            MenegottoPintoSteel{sp.steel_E_mpa, sp.fy_long_mpa, sp.steel_b}},
-        InelasticUpdate{}};
-    Material<UniaxialMaterial> stirrup_steel{
-        InelasticMaterial<MenegottoPintoSteel>{
-            MenegottoPintoSteel{
+    fall_n::Material<fall_n::mat::UniaxialMaterial> long_steel{
+        fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPintoSteel>{
+            fall_n::mat::MenegottoPintoSteel{sp.steel_E_mpa, sp.fy_long_mpa, sp.steel_b}},
+        fall_n::mat::InelasticUpdate{}};
+    fall_n::Material<fall_n::mat::UniaxialMaterial> stirrup_steel{
+        fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPintoSteel>{
+            fall_n::mat::MenegottoPintoSteel{
                 sp.steel_E_mpa,
                 sp.has_stirrups ? sp.stirrup_fy_mpa : sp.fy_long_mpa,
                 sp.steel_b}},
-        InelasticUpdate{}};
+        fall_n::mat::InelasticUpdate{}};
 
     // ley cohesiva (salto en metros)
     auto cohesive = fall_n::xfem::
@@ -1148,7 +1148,7 @@ int run_beam_trial(const Options& options)
 
     // elementos
     using XFEMElement = fall_n::xfem::ShiftedHeavisideSolidElement<
-        ThreeDimensionalMaterial,
+        fall_n::mat::ThreeDimensionalMaterial,
         KinematicPolicy>;
     fall_n::xfem::ShiftedHeavisideSolidOptions xfem_solid_options;
 
@@ -1247,17 +1247,17 @@ int run_beam_trial(const Options& options)
     // Seccion elastica del estribo para el modo beam: barra circular
     // equivalente al area del preset. La rigidez transversal (GA_k, EI)
     // aporta el dowel de rama que el truss axial no puede representar.
-    Material<TimoshenkoBeam3D> stirrup_beam_section = [&]() {
+    fall_n::Material<fall_n::mat::TimoshenkoBeam3D> stirrup_beam_section = [&]() {
         const double area = std::max(sp.stirrup_area_m2, 1.0e-12);
         const double diameter = std::sqrt(4.0 * area / std::numbers::pi);
         const double inertia =
             std::numbers::pi * std::pow(diameter, 4) / 64.0;
         const double e_mpa = 200000.0;
         const double g_mpa = e_mpa / (2.0 * (1.0 + 0.3));
-        return Material<TimoshenkoBeam3D>{
-            TimoshenkoBeamMaterial3D{
+        return fall_n::Material<fall_n::mat::TimoshenkoBeam3D>{
+            fall_n::mat::TimoshenkoBeamMaterial3D{
                 e_mpa, g_mpa, area, inertia, inertia, 2.0 * inertia},
-            ElasticUpdate{}};
+            fall_n::mat::ElasticUpdate{}};
     }();
     for (std::size_t e = reinforced.embedded_rebar_range.first;
          e < reinforced.embedded_rebar_range.last;
@@ -1296,7 +1296,7 @@ int run_beam_trial(const Options& options)
     const std::size_t bridge_last = elements.size();
 
     using BeamModel = Model<
-        ThreeDimensionalMaterial,
+        fall_n::mat::ThreeDimensionalMaterial,
         KinematicPolicy,
         3,
         MultiElementPolicy>;
@@ -1505,7 +1505,7 @@ int run_beam_trial(const Options& options)
 
     // ── analisis ──────────────────────────────────────────────────────────
     using BeamAnalysis = fall_n::NonlinearAnalysis<
-        ThreeDimensionalMaterial,
+        fall_n::mat::ThreeDimensionalMaterial,
         KinematicPolicy,
         3,
         MultiElementPolicy>;
@@ -2039,7 +2039,7 @@ int run_beam_trial(const Options& options)
         //  SNES son las del perfil; la aceptacion de residuo pequeno del
         //  cuasi-estatico no se aplica aqui (TS rechaza toda divergencia).
         using BeamDynamics = fall_n::DynamicAnalysis<
-            ThreeDimensionalMaterial,
+            fall_n::mat::ThreeDimensionalMaterial,
             KinematicPolicy,
             3,
             MultiElementPolicy>;

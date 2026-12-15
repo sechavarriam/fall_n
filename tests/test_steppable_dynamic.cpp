@@ -46,13 +46,13 @@ static void create_unit_cube(fall_n::Domain<DIM>& D) {
     D.build();
 }
 
-using Policy = ThreeDimensionalMaterial;
+using Policy = fall_n::mat::ThreeDimensionalMaterial;
 
 /// Unit-cube model with clamped x=0 face and density, ready for a DynamicAnalysis.
 struct TestFixture {
     fall_n::Domain<DIM>                       domain;
-    ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
-    Material<Policy>                  mat{mat_site, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
+    fall_n::Material<Policy>                  mat{mat_site, fall_n::mat::ElasticUpdate{}};
     std::unique_ptr<Model<Policy>>    model;
 
     TestFixture() {

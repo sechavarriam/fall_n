@@ -20,7 +20,9 @@
 #include "constitutive_models/non_lineal/TensileCrackBandDamageConcreteProxy3D.hh"
 #include "../continuum/FiniteStrainDamageRelation.hh"
 
-namespace constitutive_site_detail {
+namespace fall_n::mat {
+
+namespace detail {
 
 template <typename Relation, bool HasExternalAlgorithmicState =
     ExternallyStateDrivenConstitutiveRelation<Relation>>
@@ -41,7 +43,7 @@ struct AlgorithmicStateHolder<Relation, true> {
     }
 };
 
-} // namespace constitutive_site_detail
+}  // namespace detail
 
 // =============================================================================
 //  MaterialInstance<Relation, StatePolicy> / ConstitutiveSite<...>
@@ -112,7 +114,7 @@ struct AlgorithmicStateHolder<Relation, true> {
 template <ConstitutiveRelation Relation, template<typename> class StatePolicy = ElasticState>
     requires StateStoragePolicyFor<StatePolicy, typename Relation::KinematicT>
 class MaterialInstance
-    : private constitutive_site_detail::AlgorithmicStateHolder<Relation> {
+    : private detail::AlgorithmicStateHolder<Relation> {
 
 public:
     // --- Aliases derived from concepts (not from legacy inheritance) ----------
@@ -138,7 +140,7 @@ public:
     using StateVariableT    = KinematicT;
     using ConstitutiveStateT = ConstitutiveState<StatePolicy, KinematicT>;
     using AlgorithmicStateHolderT =
-        constitutive_site_detail::AlgorithmicStateHolder<Relation>;
+        detail::AlgorithmicStateHolder<Relation>;
 
     static constexpr std::size_t dim            = KinematicT::dim;
     static constexpr std::size_t num_components = KinematicT::num_components;
@@ -437,10 +439,12 @@ using J2PlasticMaterial1D  = InelasticMaterial<J2PlasticityRelation<UniaxialMate
 //  Named material aliases — Inelastic (finite-strain continuum damage)
 // =============================================================================
 
-using NeoHookeanDamageMaterial3D = InelasticMaterial<continuum::NeoHookeanDamageRelation<3>>;
-using NeoHookeanDamageMaterial2D = InelasticMaterial<continuum::NeoHookeanDamageRelation<2>>;
-using SVKDamageMaterial3D        = InelasticMaterial<continuum::SVKDamageRelation<3>>;
-using SVKDamageMaterial2D        = InelasticMaterial<continuum::SVKDamageRelation<2>>;
+using NeoHookeanDamageMaterial3D = InelasticMaterial<NeoHookeanDamageRelation<3>>;
+using NeoHookeanDamageMaterial2D = InelasticMaterial<NeoHookeanDamageRelation<2>>;
+using SVKDamageMaterial3D        = InelasticMaterial<SVKDamageRelation<3>>;
+using SVKDamageMaterial2D        = InelasticMaterial<SVKDamageRelation<2>>;
+
+}  // namespace fall_n::mat
 
 
 #endif // FALL_N_MATERIAL_INSTANCE_HH

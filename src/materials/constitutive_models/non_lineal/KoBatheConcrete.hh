@@ -75,6 +75,8 @@
 //  All experimentally-fit coefficients from Appendix A of the paper.
 //  Computed once at construction from the single parameter f'c.
 
+namespace fall_n::mat {
+
 struct KoBatheParameters {
 
     double fc;       // compressive strength f'c (positive, MPa)
@@ -251,7 +253,7 @@ template <class FailureCurve, class FailureSlope>
     }
     next_iterate(res, correction);
     if (std::abs(res) < tol) return {dlam, true};
-    return {dlam, fall_n::local_newton_stalled_at_precision(
+    return {dlam, local_newton_stalled_at_precision(
                       std::abs(res), correction, dlam)};
 }
 
@@ -260,11 +262,13 @@ template <class FailureCurve, class FailureSlope>
 //  KoBatheState — Internal history variables
 // =============================================================================
 
+}  // namespace fall_n::mat
+
 struct KoBatheState {
 
     // ── Fracturing history ────────────────────────────────────────────
-    static constexpr FractureHistoryMeasure fracture_history_measure =
-        FractureHistoryMeasure::octahedral_peak;
+    static constexpr fall_n::mat::FractureHistoryMeasure fracture_history_measure =
+        fall_n::mat::FractureHistoryMeasure::octahedral_peak;
     double sigma_o_max{0.0};    // most compressive octahedral normal stress reached
     double tau_o_max{0.0};      // largest octahedral shear stress reached
 
@@ -298,13 +302,15 @@ struct KoBatheState {
     }
 };
 
+namespace fall_n::mat {
+
 /// Exported fields: plastic strains, smeared cracks and fracturing history.
 inline void fields(const KoBatheState& s, InternalFieldSnapshot& out)
 {
-    field_export::set_plastic_strain(out, s.eps_p());
+    set_plastic_strain(out, s.eps_p());
     out.equivalent_plastic_strain = s.eps_bar_p();
-    field_export::set_cracks(out, s);
-    field_export::set_fracture_history(out, s);
+    set_cracks(out, s);
+    set_fracture_history(out, s);
 }
 static_assert(FieldSource<KoBatheState>);
 
@@ -1271,6 +1277,8 @@ public:
         return os;
     }
 };
+
+}  // namespace fall_n::mat
 
 
 #endif // FN_KO_BATHE_CONCRETE_HH

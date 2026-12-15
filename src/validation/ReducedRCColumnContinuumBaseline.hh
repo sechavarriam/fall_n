@@ -366,9 +366,9 @@ struct ReducedRCColumnContinuumRunSpec {
     double concrete_crack_band_large_opening_residual_shear_stiffness_ratio{
         -1.0};
     double concrete_crack_band_shear_retention_decay_strain{1.0};
-    fall_n::fracture::CrackShearTransferLawKind
+    mat::CrackShearTransferLawKind
         concrete_crack_band_shear_transfer_law_kind{
-            fall_n::fracture::CrackShearTransferLawKind::
+            mat::CrackShearTransferLawKind::
                 opening_exponential};
     double concrete_crack_band_closure_shear_gain{1.0};
     double concrete_crack_band_open_compression_transfer_ratio{0.05};

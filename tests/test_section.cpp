@@ -101,11 +101,11 @@ TEST_CASE("section shapes satisfy the concept") {
 
 TEST_CASE("material section stiffness") {
     // Build a Timoshenko beam section constitutive site using the legacy alias.
-    TimoshenkoBeamMaterial3D mat_instance{200.0e9, 80.0e9, 0.01, 8.33e-6, 8.33e-6, 1.41e-5};
+    fall_n::mat::TimoshenkoBeamMaterial3D mat_instance{200.0e9, 80.0e9, 0.01, 8.33e-6, 8.33e-6, 1.41e-5};
 
-    ConstitutiveHandle<TimoshenkoBeamConstitutiveSpace3D> mat{mat_instance, ElasticUpdate{}};
+    fall_n::ConstitutiveHandle<fall_n::mat::TimoshenkoBeamConstitutiveSpace3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
 
-    SectionConstitutiveSite<TimoshenkoBeamConstitutiveSpace3D> ms(std::move(mat));
+    SectionConstitutiveSite<fall_n::mat::TimoshenkoBeamConstitutiveSpace3D> ms(std::move(mat));
 
     // The section stiffness matrix should be 6×6
     auto C = ms.C();
@@ -118,11 +118,11 @@ TEST_CASE("material section stiffness") {
 }
 
 TEST_CASE("material section binds an integration point") {
-    TimoshenkoBeamMaterial3D mat_instance{200e9, 80e9, 0.01, 8.33e-6, 8.33e-6, 1.41e-5};
+    fall_n::mat::TimoshenkoBeamMaterial3D mat_instance{200e9, 80e9, 0.01, 8.33e-6, 8.33e-6, 1.41e-5};
 
-    ConstitutiveHandle<TimoshenkoBeamConstitutiveSpace3D> mat{mat_instance, ElasticUpdate{}};
+    fall_n::ConstitutiveHandle<fall_n::mat::TimoshenkoBeamConstitutiveSpace3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
 
-    SectionConstitutiveSite<TimoshenkoBeamConstitutiveSpace3D> ms(std::move(mat));
+    SectionConstitutiveSite<fall_n::mat::TimoshenkoBeamConstitutiveSpace3D> ms(std::move(mat));
 
     fall_n::geom::IntegrationPoint<3> gp;
     std::array<double, 3> coord{0.5, 0.0, 0.0};

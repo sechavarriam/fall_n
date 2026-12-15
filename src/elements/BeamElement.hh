@@ -83,7 +83,7 @@ private:
     static constexpr auto topological_dim = 1; // beam = 1D topology
 
     using StateVariableT  = typename BeamPolicy::StateVariableT;
-    using MaterialT       = Material<BeamPolicy>;
+    using MaterialT       = fall_n::Material<BeamPolicy>;
     using MaterialSectionT = MaterialSection<BeamPolicy, Dim>;
 
     // DOFs per node: in 2D = 3 (u,v,θ), in 3D = 6 (u,v,w,θx,θy,θz)
@@ -620,11 +620,11 @@ public:
 #include "FiniteElementConcept.hh"
 
 // 2D Timoshenko beam
-static_assert(FiniteElement<BeamElement<TimoshenkoBeam2D, 2>>,
+static_assert(FiniteElement<BeamElement<fall_n::mat::TimoshenkoBeam2D, 2>>,
     "BeamElement<TimoshenkoBeam2D, 2> must satisfy FiniteElement");
 
 // 3D Timoshenko beam
-static_assert(FiniteElement<BeamElement<TimoshenkoBeam3D, 3>>,
+static_assert(FiniteElement<BeamElement<fall_n::mat::TimoshenkoBeam3D, 3>>,
     "BeamElement<TimoshenkoBeam3D, 3> must satisfy FiniteElement");
 
 

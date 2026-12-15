@@ -36,17 +36,17 @@ TEST_CASE("steel virgin branch below yield") {
     double fy = 420.0;     // MPa
     double b  = 0.01;      // hardening ratio
 
-    MenegottoPintoSteel steel(E, fy, b);
+    fall_n::mat::MenegottoPintoSteel steel(E, fy, b);
 
     double ey = fy / E;  // yield strain = 0.0021
 
     // Test at 50% of yield strain.  The virgin branch is the Menegotto-Pinto
     // curve (R0 = 20, as in Steel02), practically elastic this far below
     // yield: σ*(0.5) departs from 0.5 by about 5e-8 in relative terms.
-    Strain<1> strain;
+    fall_n::mat::Strain<1> strain;
     strain.set_components(0.5 * ey);
 
-    Stress<1> stress = steel.compute_response(strain);
+    fall_n::mat::Stress<1> stress = steel.compute_response(strain);
     double sig = stress.components();
 
     const double R0 = 20.0;
@@ -73,11 +73,11 @@ TEST_CASE("steel virgin branch below yield") {
 
 TEST_CASE("steel virgin branch is continuous at first yield") {
     const double E = 200000.0, fy = 420.0, b = 0.01, R0 = 20.0;
-    const MenegottoPintoSteel steel(E, fy, b);
+    const fall_n::mat::MenegottoPintoSteel steel(E, fy, b);
     const double ey = fy / E;
 
     const auto sig_at = [&](double eps) {
-        Strain<1> s;
+        fall_n::mat::Strain<1> s;
         s.set_components(eps);
         return steel.compute_response(s).components();
     };
@@ -119,19 +119,19 @@ TEST_CASE("steel monotonic tension beyond yield") {
     double fy = 420.0;
     double b  = 0.01;
 
-    MenegottoPintoSteel steel(E, fy, b);
+    fall_n::mat::MenegottoPintoSteel steel(E, fy, b);
 
     // Push to 10× yield strain
     double ey = fy / E;
     double eps = 10.0 * ey;
 
-    Strain<1> strain;
+    fall_n::mat::Strain<1> strain;
     strain.set_components(eps);
 
     // First update to commit initial yield
     steel.update(strain);
 
-    Stress<1> stress = steel.compute_response(strain);
+    fall_n::mat::Stress<1> stress = steel.compute_response(strain);
     double sig = stress.components();
 
     // Stress should be between fy and fy + b*E*(eps - ey) ≈ 420 + 0.01*200000*0.0189 = 457.8
@@ -160,13 +160,13 @@ TEST_CASE("steel cyclic reversal shows the Bauschinger effect") {
     double fy = 420.0;
     double b  = 0.01;
 
-    MenegottoPintoSteel steel(E, fy, b);
+    fall_n::mat::MenegottoPintoSteel steel(E, fy, b);
 
     double ey = fy / E;
 
     // Step 1: Load to 5 × yield strain
     {
-        Strain<1> s; s.set_components(5.0 * ey);
+        fall_n::mat::Strain<1> s; s.set_components(5.0 * ey);
         steel.update(s);
     }
 
@@ -174,16 +174,16 @@ TEST_CASE("steel cyclic reversal shows the Bauschinger effect") {
     {
         // Intermediate steps to ensure proper reversal detection
         for (double eps = 4.0 * ey; eps >= -3.0 * ey; eps -= ey) {
-            Strain<1> s; s.set_components(eps);
+            fall_n::mat::Strain<1> s; s.set_components(eps);
             steel.update(s);
         }
     }
 
     // Evaluate at -3×ey (in compression after reversal)
-    Strain<1> strain;
+    fall_n::mat::Strain<1> strain;
     strain.set_components(-3.0 * ey);
 
-    Stress<1> stress = steel.compute_response(strain);
+    fall_n::mat::Stress<1> stress = steel.compute_response(strain);
     double sig = stress.components();
 
     // Due to Bauschinger effect, the stress should be compressive
@@ -208,8 +208,8 @@ TEST_CASE("steel is symmetric in tension and compression") {
     double b  = 0.01;
 
     // Two identical materials, loaded in opposite directions
-    MenegottoPintoSteel steel_pos(E, fy, b);
-    MenegottoPintoSteel steel_neg(E, fy, b);
+    fall_n::mat::MenegottoPintoSteel steel_pos(E, fy, b);
+    fall_n::mat::MenegottoPintoSteel steel_neg(E, fy, b);
 
     double ey = fy / E;
     double eps_target = 5.0 * ey;
@@ -217,7 +217,7 @@ TEST_CASE("steel is symmetric in tension and compression") {
     // Load positive to yield
     {
         for (double eps = 0.0; eps <= eps_target; eps += ey) {
-            Strain<1> s; s.set_components(eps);
+            fall_n::mat::Strain<1> s; s.set_components(eps);
             steel_pos.update(s);
         }
     }
@@ -225,13 +225,13 @@ TEST_CASE("steel is symmetric in tension and compression") {
     // Load negative to yield
     {
         for (double eps = 0.0; eps >= -eps_target; eps -= ey) {
-            Strain<1> s; s.set_components(eps);
+            fall_n::mat::Strain<1> s; s.set_components(eps);
             steel_neg.update(s);
         }
     }
 
-    Strain<1> s_pos; s_pos.set_components(eps_target);
-    Strain<1> s_neg; s_neg.set_components(-eps_target);
+    fall_n::mat::Strain<1> s_pos; s_pos.set_components(eps_target);
+    fall_n::mat::Strain<1> s_neg; s_neg.set_components(-eps_target);
 
     double sig_pos = steel_pos.compute_response(s_pos).components();
     double sig_neg = steel_neg.compute_response(s_neg).components();
@@ -248,13 +248,13 @@ TEST_CASE("steel is symmetric in tension and compression") {
 TEST_CASE("concrete ascending compression envelope") {
     double fpc = 30.0;  // MPa (positive value)
 
-    KentParkConcrete concrete(fpc);
+    fall_n::mat::KentParkConcrete concrete(fpc);
 
     // At peak strain ε₀ = −0.002, stress should be −f'c
-    Strain<1> strain;
+    fall_n::mat::Strain<1> strain;
     strain.set_components(-0.002);
 
-    Stress<1> stress = concrete.compute_response(strain);
+    fall_n::mat::Stress<1> stress = concrete.compute_response(strain);
     double sig = stress.components();
 
     // Peak stress at ε₀ = −f'c
@@ -278,16 +278,16 @@ TEST_CASE("concrete ascending compression envelope") {
 TEST_CASE("concrete descending compression envelope") {
     double fpc = 30.0;
 
-    KentParkConcrete concrete(fpc);
+    fall_n::mat::KentParkConcrete concrete(fpc);
 
     // Go beyond peak: ε = −0.004 (descending branch)
-    Strain<1> strain;
+    fall_n::mat::Strain<1> strain;
     strain.set_components(-0.004);
 
     // Must update first to track the envelope
     concrete.update(strain);
 
-    Stress<1> stress = concrete.compute_response(strain);
+    fall_n::mat::Stress<1> stress = concrete.compute_response(strain);
     double sig = stress.components();
 
     // Stress should be less than peak (in magnitude) since we're on descending branch
@@ -312,15 +312,15 @@ TEST_CASE("concrete tension cutoff") {
     double fpc = 30.0;
     double ft  = 3.0;   // 10% of f'c
 
-    KentParkConcrete concrete(fpc, ft);
+    fall_n::mat::KentParkConcrete concrete(fpc, ft);
 
     // At small tension: σ = E_c · ε  (linear elastic)
-    Strain<1> strain;
+    fall_n::mat::Strain<1> strain;
     double Ec = concrete.initial_modulus();
     double eps_t = 0.5 * ft / Ec;  // half of cracking strain
     strain.set_components(eps_t);
 
-    Stress<1> stress = concrete.compute_response(strain);
+    fall_n::mat::Stress<1> stress = concrete.compute_response(strain);
     double sig = stress.components();
 
     // Tension elastic σ = E·ε
@@ -344,19 +344,19 @@ TEST_CASE("concrete tension cutoff") {
 
 TEST_CASE("concrete tensile softening branch is smooth and stateful") {
     double fpc = 30.0;
-    KentParkConcreteTensionConfig tension{
+    fall_n::mat::KentParkConcreteTensionConfig tension{
         .tensile_strength = 0.02 * fpc,
         .softening_multiplier = 0.50,
         .residual_tangent_ratio = 1.0e-6,
     };
 
-    KentParkConcrete concrete(fpc, tension);
+    fall_n::mat::KentParkConcrete concrete(fpc, tension);
 
     const double eps_crack = concrete.tensile_cracking_strain();
     const double eps_zero = concrete.tensile_zero_stress_strain();
     const double eps_mid = 0.5 * (eps_crack + eps_zero);
 
-    Strain<1> strain;
+    fall_n::mat::Strain<1> strain;
     strain.set_components(eps_mid);
 
     const double sig_mid = concrete.compute_response(strain).components();
@@ -370,13 +370,13 @@ TEST_CASE("concrete tensile softening branch is smooth and stateful") {
 
     concrete.update(strain);
 
-    Strain<1> unload;
+    fall_n::mat::Strain<1> unload;
     unload.set_components(0.25 * eps_mid);
     const double sig_unload = concrete.compute_response(unload).components();
     // Softened unloading still carries positive residual stress
     CHECK(sig_unload > 0.0);
 
-    Strain<1> reopen;
+    fall_n::mat::Strain<1> reopen;
     reopen.set_components(eps_zero * 1.10);
     const double sig_reopen = concrete.compute_response(reopen).components();
     // Softened branch reaches near-zero stress beyond zero-crossing
@@ -385,15 +385,15 @@ TEST_CASE("concrete tensile softening branch is smooth and stateful") {
 
 TEST_CASE("concrete reclosure bridge tangent matches finite differences") {
     double fpc = 30.0;
-    KentParkConcreteTensionConfig tension{
+    fall_n::mat::KentParkConcreteTensionConfig tension{
         .tensile_strength = 0.02 * fpc,
         .softening_multiplier = 0.50,
         .residual_tangent_ratio = 1.0e-6,
     };
 
-    KentParkConcrete concrete(fpc, tension);
+    fall_n::mat::KentParkConcrete concrete(fpc, tension);
 
-    Strain<1> strain;
+    fall_n::mat::Strain<1> strain;
 
     // Seed a compression history first so the closure strain eps_pl becomes
     // meaningful and the later tension excursion has to bridge back into the
@@ -415,7 +415,7 @@ TEST_CASE("concrete reclosure bridge tangent matches finite differences") {
     const double Et = concrete.tangent(strain)(0, 0);
 
     const double h = 1.0e-8;
-    Strain<1> plus, minus;
+    fall_n::mat::Strain<1> plus, minus;
     plus.set_components(bridge_probe + h);
     minus.set_components(bridge_probe - h);
     const double sig_plus = concrete.compute_response(plus).components();
@@ -430,27 +430,27 @@ TEST_CASE("concrete reclosure bridge tangent matches finite differences") {
 
 TEST_CASE("concrete crack transition tangent matches finite differences") {
     double fpc = 30.0;
-    KentParkConcreteTensionConfig tension{
+    fall_n::mat::KentParkConcreteTensionConfig tension{
         .tensile_strength = 0.02 * fpc,
         .softening_multiplier = 0.50,
         .residual_tangent_ratio = 1.0e-6,
         .crack_transition_multiplier = 0.50,
     };
 
-    KentParkConcrete concrete(fpc, tension);
+    fall_n::mat::KentParkConcrete concrete(fpc, tension);
 
     const double eps_crack = concrete.tensile_cracking_strain();
     const double eps_transition_end = concrete.tension_transition_end_strain();
     const double probe = eps_crack + 0.4 * (eps_transition_end - eps_crack);
 
-    Strain<1> strain;
+    fall_n::mat::Strain<1> strain;
     strain.set_components(probe);
 
     const double sig = concrete.compute_response(strain).components();
     const double Et = concrete.tangent(strain)(0, 0);
 
     const double h = 1.0e-9;
-    Strain<1> plus, minus;
+    fall_n::mat::Strain<1> plus, minus;
     plus.set_components(probe + h);
     minus.set_components(probe - h);
     const double sig_plus = concrete.compute_response(plus).components();
@@ -471,10 +471,10 @@ TEST_CASE("concrete crack transition tangent matches finite differences") {
 TEST_CASE("concrete unloading and reloading") {
     double fpc = 30.0;
 
-    KentParkConcrete concrete(fpc);
+    fall_n::mat::KentParkConcrete concrete(fpc);
 
     // Load to ε = −0.003 (past peak)
-    Strain<1> strain;
+    fall_n::mat::Strain<1> strain;
     strain.set_components(-0.003);
     concrete.update(strain);
 
@@ -482,7 +482,7 @@ TEST_CASE("concrete unloading and reloading") {
     // the unloading line should give a compressive stress)
     strain.set_components(-0.0028);
 
-    Stress<1> stress = concrete.compute_response(strain);
+    fall_n::mat::Stress<1> stress = concrete.compute_response(strain);
     double sig = stress.components();
 
     // Upon partial unloading, stress should still be compressive
@@ -514,7 +514,7 @@ TEST_CASE("confined concrete") {
     double hp   = 250.0;   // mm core width
     double sh   = 100.0;   // mm tie spacing
 
-    KentParkConcrete confined(fpc, ft, rhos, fyh, hp, sh);
+    fall_n::mat::KentParkConcrete confined(fpc, ft, rhos, fyh, hp, sh);
 
     double K = confined.confinement_factor();
     // K > 1 for confined
@@ -522,10 +522,10 @@ TEST_CASE("confined concrete") {
 
     // Peak stress should be K * f'c
     double eps0 = confined.strain_at_peak();
-    Strain<1> strain;
+    fall_n::mat::Strain<1> strain;
     strain.set_components(eps0);
 
-    Stress<1> stress = confined.compute_response(strain);
+    fall_n::mat::Stress<1> stress = confined.compute_response(strain);
     double sig = stress.components();
 
     // Confined peak stress ≈ K·f'c
@@ -546,9 +546,9 @@ TEST_CASE("steel with an external algorithmic state") {
     double fy = 420.0;
     double b  = 0.01;
 
-    MenegottoPintoSteel steel(E, fy, b);
+    fall_n::mat::MenegottoPintoSteel steel(E, fy, b);
 
-    Strain<1> preload;
+    fall_n::mat::Strain<1> preload;
     preload.set_components(5.0 * fy / E);
 
     MenegottoPintoState alpha{};
@@ -562,7 +562,7 @@ TEST_CASE("steel with an external algorithmic state") {
     CHECK(!steel.internal_state().yielded);
     CHECK(approx(steel.internal_state().eps_committed, 0.0, 1e-12));
 
-    MaterialInstance<MenegottoPintoSteel, CommittedState> site{E, fy, b};
+    fall_n::mat::MaterialInstance<fall_n::mat::MenegottoPintoSteel, fall_n::mat::CommittedState> site{E, fy, b};
     site.update(preload);
 
     // Algorithmic state is stored at the constitutive site
@@ -582,9 +582,9 @@ TEST_CASE("steel with an external algorithmic state") {
 TEST_CASE("concrete with an external algorithmic state") {
     double fpc = 30.0;
 
-    KentParkConcrete concrete(fpc);
+    fall_n::mat::KentParkConcrete concrete(fpc);
 
-    Strain<1> preload;
+    fall_n::mat::Strain<1> preload;
     preload.set_components(-0.003);
 
     KentParkState alpha{};
@@ -599,7 +599,7 @@ TEST_CASE("concrete with an external algorithmic state") {
     CHECK(approx(concrete.internal_state().eps_min, 0.0, 1e-12));
     CHECK(!concrete.internal_state().cracked);
 
-    Strain<1> unload;
+    fall_n::mat::Strain<1> unload;
     unload.set_components(-0.001);
     const double unloaded_sig = concrete.compute_response(unload, alpha).components();
     const double virgin_sig = concrete.compute_response(unload).components();
@@ -607,7 +607,7 @@ TEST_CASE("concrete with an external algorithmic state") {
     // Explicit external state changes the unloading response
     CHECK(std::abs(unloaded_sig) < std::abs(virgin_sig));
 
-    MaterialInstance<KentParkConcrete, CommittedState> site{fpc};
+    fall_n::mat::MaterialInstance<fall_n::mat::KentParkConcrete, fall_n::mat::CommittedState> site{fpc};
     site.update(preload);
 
     // Algorithmic state is stored at the constitutive site
@@ -654,7 +654,7 @@ TEST_CASE("elastic 3D fiber section matches the exact section stiffness") {
     double dy = b / ny;
     double dz = h / nz;
 
-    std::vector<Fiber> fibers;
+    std::vector<fall_n::mat::Fiber> fibers;
     for (int iy = 0; iy < ny; ++iy) {
         for (int iz = 0; iz < nz; ++iz) {
             double y_c = -b/2.0 + (iy + 0.5) * dy;  // centroid of patch
@@ -662,19 +662,19 @@ TEST_CASE("elastic 3D fiber section matches the exact section stiffness") {
             double A_f = dy * dz;
 
             // Elastic material: use ElasticRelation<UniaxialMaterial>
-            MaterialInstance<ElasticRelation<UniaxialMaterial>> elastic_inst(E);
-            Material<UniaxialMaterial> mat(
+            fall_n::mat::MaterialInstance<fall_n::mat::detail::ElasticRelation<fall_n::mat::UniaxialMaterial>> elastic_inst(E);
+            fall_n::Material<fall_n::mat::UniaxialMaterial> mat(
                 std::move(elastic_inst),
-                ElasticUpdate{}
+                fall_n::mat::ElasticUpdate{}
             );
             fibers.emplace_back(y_c, z_c, A_f, std::move(mat));
         }
     }
 
-    FiberSection3D section(G, ky, kz, J, std::move(fibers));
+    fall_n::mat::FiberSection3D section(G, ky, kz, J, std::move(fibers));
 
     // ── Evaluate tangent at zero strain ──────────────────────────────
-    BeamGeneralizedStrain<6, 3> zero_strain;
+    fall_n::mat::BeamGeneralizedStrain<6, 3> zero_strain;
     auto D = section.tangent(zero_strain);
 
     // Check axial stiffness: D[0,0] = Σ Et·A = E·A_total
@@ -736,24 +736,24 @@ TEST_CASE("3D fiber section under pure elastic bending") {
     double J = a_max * b_min * b_min * b_min
              * (1.0/3.0 - 0.21 * r * (1.0 - r*r*r*r / 12.0));
 
-    std::vector<Fiber> fibers;
+    std::vector<fall_n::mat::Fiber> fibers;
     for (int iy = 0; iy < ny; ++iy) {
         for (int iz = 0; iz < nz; ++iz) {
             double y_c = -b/2.0 + (iy + 0.5) * dy;
             double z_c = -h/2.0 + (iz + 0.5) * dz;
             double A_f = dy * dz;
 
-            MaterialInstance<ElasticRelation<UniaxialMaterial>> elastic_inst(E);
-            Material<UniaxialMaterial> mat(std::move(elastic_inst), ElasticUpdate{});
+            fall_n::mat::MaterialInstance<fall_n::mat::detail::ElasticRelation<fall_n::mat::UniaxialMaterial>> elastic_inst(E);
+            fall_n::Material<fall_n::mat::UniaxialMaterial> mat(std::move(elastic_inst), fall_n::mat::ElasticUpdate{});
             fibers.emplace_back(y_c, z_c, A_f, std::move(mat));
         }
     }
 
-    FiberSection3D section(G, 5.0/6.0, 5.0/6.0, J, std::move(fibers));
+    fall_n::mat::FiberSection3D section(G, 5.0/6.0, 5.0/6.0, J, std::move(fibers));
 
     // Apply pure curvature about y: κ_y = 0.001 rad/m
     double kappa_y = 0.001;
-    BeamGeneralizedStrain<6, 3> strain;
+    fall_n::mat::BeamGeneralizedStrain<6, 3> strain;
     strain[1] = kappa_y;   // κ_y
 
     auto forces = section.compute_response(strain);
@@ -790,20 +790,20 @@ TEST_CASE("3D fiber section reaches the plastic moment") {
     int nz = 20;
     double dz = H / nz;
 
-    std::vector<Fiber> fibers;
+    std::vector<fall_n::mat::Fiber> fibers;
     for (int iz = 0; iz < nz; ++iz) {
         double z_c = -H/2.0 + (iz + 0.5) * dz;
         double A_f = B * dz;
 
-        Material<UniaxialMaterial> mat{
-            MaterialInstance<MenegottoPintoSteel, MemoryState>{E, fy, b_h},
-            InelasticUpdate{}
+        fall_n::Material<fall_n::mat::UniaxialMaterial> mat{
+            fall_n::mat::MaterialInstance<fall_n::mat::MenegottoPintoSteel, fall_n::mat::MemoryState>{E, fy, b_h},
+            fall_n::mat::InelasticUpdate{}
         };
         fibers.emplace_back(0.0, z_c, A_f, std::move(mat));
     }
 
     double J = 0.001;  // arbitrary (not used for bending test)
-    FiberSection3D section(G, 5.0/6.0, 5.0/6.0, J, std::move(fibers));
+    fall_n::mat::FiberSection3D section(G, 5.0/6.0, 5.0/6.0, J, std::move(fibers));
 
     // Push curvature to well past yield (ε_y = fy/E = 0.00125)
     // For full plastification: κ ≥ 2·ε_y / (H/2) = 2·0.00125 / 0.2 = 0.0125
@@ -814,12 +814,12 @@ TEST_CASE("3D fiber section reaches the plastic moment") {
     int n_steps = 10;
     for (int i = 1; i <= n_steps; ++i) {
         double k = kappa * i / n_steps;
-        BeamGeneralizedStrain<6, 3> strain;
+        fall_n::mat::BeamGeneralizedStrain<6, 3> strain;
         strain[1] = k;  // κ_y
         section.update(strain);
     }
 
-    BeamGeneralizedStrain<6, 3> final_strain;
+    fall_n::mat::BeamGeneralizedStrain<6, 3> final_strain;
     final_strain[1] = kappa;
 
     auto forces = section.compute_response(final_strain);
@@ -857,19 +857,19 @@ TEST_CASE("elastic 2D fiber section") {
     int nf = 20;
     double dy = H / nf;
 
-    std::vector<Fiber> fibers;
+    std::vector<fall_n::mat::Fiber> fibers;
     for (int i = 0; i < nf; ++i) {
         double y_c = -H/2.0 + (i + 0.5) * dy;
         double A_f = B * dy;
 
-        MaterialInstance<ElasticRelation<UniaxialMaterial>> elastic_inst(E);
-        Material<UniaxialMaterial> mat(std::move(elastic_inst), ElasticUpdate{});
+        fall_n::mat::MaterialInstance<fall_n::mat::detail::ElasticRelation<fall_n::mat::UniaxialMaterial>> elastic_inst(E);
+        fall_n::Material<fall_n::mat::UniaxialMaterial> mat(std::move(elastic_inst), fall_n::mat::ElasticUpdate{});
         fibers.emplace_back(y_c, A_f, std::move(mat));  // 2D constructor (z=0)
     }
 
-    FiberSection2D section(G, 5.0/6.0, std::move(fibers));
+    fall_n::mat::FiberSection2D section(G, 5.0/6.0, std::move(fibers));
 
-    BeamGeneralizedStrain<3, 2> zero;
+    fall_n::mat::BeamGeneralizedStrain<3, 2> zero;
     auto D = section.tangent(zero);
 
     // EA matches
@@ -906,7 +906,7 @@ TEST_CASE("reinforced concrete fiber section") {
     double b_sec = 0.3, h_sec = 0.5;
 
     // Create section
-    std::vector<Fiber> fibers;
+    std::vector<fall_n::mat::Fiber> fibers;
 
     // Concrete fibers (10 × 10 grid minus rebar holes)
     int ny = 10, nz = 10;
@@ -919,9 +919,9 @@ TEST_CASE("reinforced concrete fiber section") {
             double z_c = -h_sec/2.0 + (iz + 0.5) * dz;
             double A_f = dy * dz;
 
-            Material<UniaxialMaterial> mat{
-                MaterialInstance<KentParkConcrete, MemoryState>{fpc},
-                InelasticUpdate{}
+            fall_n::Material<fall_n::mat::UniaxialMaterial> mat{
+                fall_n::mat::MaterialInstance<fall_n::mat::KentParkConcrete, fall_n::mat::MemoryState>{fpc},
+                fall_n::mat::InelasticUpdate{}
             };
             fibers.emplace_back(y_c, z_c, A_f, std::move(mat));
         }
@@ -938,9 +938,9 @@ TEST_CASE("reinforced concrete fiber section") {
     }};
 
     for (auto [y, z] : rebar_pos) {
-        Material<UniaxialMaterial> mat{
-            MaterialInstance<MenegottoPintoSteel, MemoryState>{Es, fy, bs},
-            InelasticUpdate{}
+        fall_n::Material<fall_n::mat::UniaxialMaterial> mat{
+            fall_n::mat::MaterialInstance<fall_n::mat::MenegottoPintoSteel, fall_n::mat::MemoryState>{Es, fy, bs},
+            fall_n::mat::InelasticUpdate{}
         };
         fibers.emplace_back(y, z, A_bar, std::move(mat));
     }
@@ -952,13 +952,13 @@ TEST_CASE("reinforced concrete fiber section") {
     double J = a_max * b_min * b_min * b_min
              * (1.0/3.0 - 0.21 * r * (1.0 - r*r*r*r / 12.0));
 
-    FiberSection3D section(G, 5.0/6.0, 5.0/6.0, J, std::move(fibers));
+    fall_n::mat::FiberSection3D section(G, 5.0/6.0, 5.0/6.0, J, std::move(fibers));
 
     // Created with 104 fibers
     CHECK(section.num_fibers() == 104);  // 100 concrete + 4 steel
 
     // ── Test elastic stiffness ────────────────────────────────────────
-    BeamGeneralizedStrain<6, 3> zero;
+    fall_n::mat::BeamGeneralizedStrain<6, 3> zero;
     auto D = section.tangent(zero);
 
     // EA should be approximately: Ec·A_concrete + Es·A_steel
@@ -972,7 +972,7 @@ TEST_CASE("reinforced concrete fiber section") {
     CHECK(approx(D(0, 0), EA_approx, 0.05));
 
     // ── Test that section can handle pure compression ─────────────────
-    BeamGeneralizedStrain<6, 3> comp_strain;
+    fall_n::mat::BeamGeneralizedStrain<6, 3> comp_strain;
     comp_strain[0] = -0.001;  // compression
 
     auto forces = section.compute_response(comp_strain);
@@ -993,23 +993,23 @@ TEST_CASE("fiber section update reaches the fibers") {
     double b  = 0.01;
     double G  = 80000.0;
 
-    std::vector<Fiber> fibers;
+    std::vector<fall_n::mat::Fiber> fibers;
     for (int i = 0; i < 4; ++i) {
         double y = (i < 2) ? -0.1 : 0.1;
         double z = (i % 2 == 0) ? -0.2 : 0.2;
         double A = 0.0001;
 
-        Material<UniaxialMaterial> mat{
-            MaterialInstance<MenegottoPintoSteel, MemoryState>{E, fy, b},
-            InelasticUpdate{}
+        fall_n::Material<fall_n::mat::UniaxialMaterial> mat{
+            fall_n::mat::MaterialInstance<fall_n::mat::MenegottoPintoSteel, fall_n::mat::MemoryState>{E, fy, b},
+            fall_n::mat::InelasticUpdate{}
         };
         fibers.emplace_back(y, z, A, std::move(mat));
     }
 
-    FiberSection3D section(G, 5.0/6.0, 5.0/6.0, 0.001, std::move(fibers));
+    fall_n::mat::FiberSection3D section(G, 5.0/6.0, 5.0/6.0, 0.001, std::move(fibers));
 
     // Apply and commit curvature
-    BeamGeneralizedStrain<6, 3> strain;
+    fall_n::mat::BeamGeneralizedStrain<6, 3> strain;
     strain[1] = 0.01;  // large κ_y
 
     section.update(strain);
@@ -1029,23 +1029,23 @@ TEST_CASE("fiber section update reaches the fibers") {
 //  we document them here as explicit test points.
 
 TEST_CASE("uniaxial laws and fiber sections satisfy the constitutive concepts") {
-    CHECK(ConstitutiveRelation<MenegottoPintoSteel>);
+    CHECK(fall_n::mat::ConstitutiveRelation<fall_n::mat::MenegottoPintoSteel>);
 
-    CHECK(InelasticConstitutiveRelation<MenegottoPintoSteel>);
+    CHECK(fall_n::mat::InelasticConstitutiveRelation<fall_n::mat::MenegottoPintoSteel>);
 
-    CHECK(ExternallyStateDrivenConstitutiveRelation<MenegottoPintoSteel>);
+    CHECK(fall_n::mat::ExternallyStateDrivenConstitutiveRelation<fall_n::mat::MenegottoPintoSteel>);
 
-    CHECK(ConstitutiveRelation<KentParkConcrete>);
+    CHECK(fall_n::mat::ConstitutiveRelation<fall_n::mat::KentParkConcrete>);
 
-    CHECK(InelasticConstitutiveRelation<KentParkConcrete>);
+    CHECK(fall_n::mat::InelasticConstitutiveRelation<fall_n::mat::KentParkConcrete>);
 
-    CHECK(ExternallyStateDrivenConstitutiveRelation<KentParkConcrete>);
+    CHECK(fall_n::mat::ExternallyStateDrivenConstitutiveRelation<fall_n::mat::KentParkConcrete>);
 
-    CHECK(ConstitutiveRelation<FiberSection3D>);
+    CHECK(fall_n::mat::ConstitutiveRelation<fall_n::mat::FiberSection3D>);
 
-    CHECK(InelasticConstitutiveRelation<FiberSection3D>);
+    CHECK(fall_n::mat::InelasticConstitutiveRelation<fall_n::mat::FiberSection3D>);
 
-    CHECK(ConstitutiveRelation<FiberSection2D>);
+    CHECK(fall_n::mat::ConstitutiveRelation<fall_n::mat::FiberSection2D>);
 
-    CHECK(InelasticConstitutiveRelation<FiberSection2D>);
+    CHECK(fall_n::mat::InelasticConstitutiveRelation<fall_n::mat::FiberSection2D>);
 }

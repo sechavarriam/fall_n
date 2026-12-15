@@ -21,7 +21,7 @@ make_table_submodel_concrete_factory(const MultiscaleSubModel& sub,
         lb_mm,
         0.06,
         0.0,
-        KoBathe3DCrackStabilization::stabilized_default(),
+        mat::KoBathe3DCrackStabilization::stabilized_default(),
         cfg.submodel_use_consistent_material_tangent,
         kobathe3d_options_from_environment());
 }

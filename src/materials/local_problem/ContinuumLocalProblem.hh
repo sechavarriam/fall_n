@@ -47,7 +47,9 @@
 //
 // =============================================================================
 
-namespace continuum_local_problem {
+namespace fall_n::mat {
+
+
 
 template <
     typename Relation,
@@ -80,11 +82,11 @@ struct UpdateResult {
     bool inelastic{false};
 };
 
-} // namespace continuum_local_problem
+
 
 template <typename Problem, typename Relation>
 concept ContinuumLocalProblemPolicy =
-    continuum::ExternallyStateDrivenContinuumRelation<Relation> &&
+    ExternallyStateDrivenContinuumRelation<Relation> &&
     requires {
         typename Problem::UnknownT;
         typename Problem::ResidualT;
@@ -187,5 +189,7 @@ private:
         return local_problem_.finalize(relation, context, solve_result.solution);
     }
 };
+
+}  // namespace fall_n::mat
 
 #endif // FALL_N_CONTINUUM_LOCAL_PROBLEM_HH

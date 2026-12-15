@@ -6,7 +6,7 @@
 
 #include <Eigen/Dense>
 
-namespace fall_n {
+namespace fall_n::mat {
 
 struct CrackRecord {
     Eigen::Vector3d position;
@@ -48,11 +48,15 @@ struct CrackSummary {
     double max_historical_opening{0.0};
 };
 
+}  // namespace fall_n::mat
+
+namespace fall_n::fe2 {
+
 struct LocalCrackState {
-    std::vector<CrackRecord> cracks{};
-    CrackSummary summary{};
+    std::vector<mat::CrackRecord> cracks{};
+    mat::CrackSummary summary{};
 };
 
-} // namespace fall_n
+}  // namespace fall_n::fe2
 
 #endif // FALL_N_SRC_RECONSTRUCTION_LOCAL_CRACK_DATA_HH

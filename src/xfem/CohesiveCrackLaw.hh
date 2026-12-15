@@ -44,8 +44,8 @@ struct BilinearCohesiveLawParameters {
     double shear_traction_cap{std::numeric_limits<double>::infinity()};
     CohesiveCrackTangentMode tangent_mode{
         CohesiveCrackTangentMode::secant_positive};
-    fall_n::fracture::CrackShearTransferLawParameters shear_transfer_law{
-        .kind = fall_n::fracture::CrackShearTransferLawKind::
+    mat::CrackShearTransferLawParameters shear_transfer_law{
+        .kind = mat::CrackShearTransferLawKind::
             opening_exponential,
         .residual_ratio = 0.0,
         .large_opening_ratio = 0.0,
@@ -297,7 +297,7 @@ retained_crack_shear_ratio_differential(
         raw_shear_transfer.large_opening_ratio,
         p.residual_shear_fraction);
     const auto parameters =
-        fall_n::fracture::bounded_crack_shear_transfer_parameters(
+        mat::bounded_crack_shear_transfer_parameters(
             raw_shear_transfer);
 
     const Eigen::Vector3d& n = split.normal;
@@ -308,7 +308,7 @@ retained_crack_shear_ratio_differential(
     double open_floor = parameters.residual_ratio;
     Eigen::Vector3d open_floor_gradient = Eigen::Vector3d::Zero();
     if (parameters.kind !=
-        fall_n::fracture::CrackShearTransferLawKind::constant_residual &&
+        mat::CrackShearTransferLawKind::constant_residual &&
         opening > 0.0 &&
         std::abs(parameters.large_opening_ratio -
                  parameters.residual_ratio) > 1.0e-14) {
@@ -327,7 +327,7 @@ retained_crack_shear_ratio_differential(
     double floor = open_floor;
     Eigen::Vector3d floor_gradient = open_floor_gradient;
     if (parameters.kind ==
-        fall_n::fracture::CrackShearTransferLawKind::stirrup_informed) {
+        mat::CrackShearTransferLawKind::stirrup_informed) {
         // The stirrup contribution is a constant added to the open floor
         // and the sum is capped at one. Below the cap the floor keeps the
         // slope of the open floor, and on the cap it is flat.
@@ -341,7 +341,7 @@ retained_crack_shear_ratio_differential(
         }
     }
     if (parameters.kind ==
-            fall_n::fracture::CrackShearTransferLawKind::
+            mat::CrackShearTransferLawKind::
                 compression_gated_opening &&
         split.normal_opening < 0.0) {
         const double reference_floor =
@@ -440,7 +440,7 @@ retained_crack_shear_ratio_differential(
         shear_transfer.large_opening_ratio,
         p.residual_shear_fraction);
     const double shear_ratio =
-        fall_n::fracture::retained_crack_shear_ratio(
+        mat::retained_crack_shear_ratio(
             shear_transfer,
             {.opening_strain = std::max(split.normal_opening, 0.0),
              .normal_strain = split.normal_opening,

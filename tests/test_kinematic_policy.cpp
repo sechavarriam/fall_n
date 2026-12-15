@@ -16,7 +16,7 @@
 #include "src/continuum/DiscreteVariationalSemantics.hh"
 #include <fall_n/kin.hh>
 
-using namespace continuum;
+using namespace fall_n::mat;
 
 namespace {
 

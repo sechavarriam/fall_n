@@ -21,19 +21,19 @@
 
 namespace {
 
-using BeamElem = BeamElement<TimoshenkoBeam3D, 3>;
-using ShellElem = ShellElement<MindlinReissnerShell3D>;
+using BeamElem = BeamElement<fall_n::mat::TimoshenkoBeam3D, 3>;
+using ShellElem = ShellElement<fall_n::mat::MindlinReissnerShell3D>;
 
 struct BeamFixture {
     fall_n::Node<3> n0, n1;
     fall_n::mesh::Lagrange<3, 2> element;
     fall_n::gauss::Legendre<2> integrator;
     fall_n::mesh::Cell<3> geom;
-    TimoshenkoBeamMaterial3D relation{200.0, 80.0, 0.4 * 0.8,
+    fall_n::mat::TimoshenkoBeamMaterial3D relation{200.0, 80.0, 0.4 * 0.8,
                                       0.4 * 0.8 * 0.8 * 0.8 / 12.0,
                                       0.8 * 0.4 * 0.4 * 0.4 / 12.0,
                                       0.05, 5.0 / 6.0, 5.0 / 6.0};
-    Material<TimoshenkoBeam3D> material{relation, ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::TimoshenkoBeam3D> material{relation, fall_n::mat::ElasticUpdate{}};
 
     BeamFixture()
         : n0{0, 0.0, 0.0, 0.0}
@@ -52,8 +52,8 @@ struct ShellFixture {
     fall_n::mesh::Lagrange<3, 2, 2> element;
     fall_n::gauss::Legendre<2, 2> integrator;
     fall_n::mesh::Cell<3> geom;
-    MindlinShellMaterial relation{100.0, 0.25, 0.2};
-    Material<MindlinReissnerShell3D> material{relation, ElasticUpdate{}};
+    fall_n::mat::MindlinShellMaterial relation{100.0, 0.25, 0.2};
+    fall_n::Material<fall_n::mat::MindlinReissnerShell3D> material{relation, fall_n::mat::ElasticUpdate{}};
 
     ShellFixture()
         : n0{0, 0.0, 0.0, 0.0}

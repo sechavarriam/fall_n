@@ -21,7 +21,7 @@
 
 #include "src/continuum/Continuum.hh"
 
-using namespace continuum;
+using namespace fall_n::mat;
 
 
 namespace {
@@ -249,7 +249,7 @@ double estimate_convergence_order(const std::vector<double>& res,
 // =============================================================================
 
 TEST_CASE("1D bar SVK force-controlled Newton") {
-    SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
+    fall_n::mat::SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
     auto grad = grad_bar_1d();
 
     // Fix u₀ = 0, apply P at node 1.   DOF: [u₀, u₁].   Free: {1}.
@@ -277,7 +277,7 @@ TEST_CASE("1D bar SVK force-controlled Newton") {
 // =============================================================================
 
 TEST_CASE("1D bar SVK Newton converges quadratically") {
-    SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
+    fall_n::mat::SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
     auto grad = grad_bar_1d();
 
     Eigen::VectorXd f_ext = Eigen::VectorXd::Zero(2);
@@ -300,7 +300,7 @@ TEST_CASE("1D bar SVK Newton converges quadratically") {
 // =============================================================================
 
 TEST_CASE("1D bar SVK displacement-controlled reaction") {
-    SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
+    fall_n::mat::SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
     auto grad = grad_bar_1d();  // L = 2
 
     // Prescribe u₁ = 0.2 → F = 1.1, E = 0.105
@@ -328,7 +328,7 @@ TEST_CASE("1D bar SVK displacement-controlled reaction") {
 // =============================================================================
 
 TEST_CASE("2D CST SVK force-controlled Newton") {
-    SaintVenantKirchhoff<2> svk{lam_ref, mu_ref};
+    fall_n::mat::SaintVenantKirchhoff<2> svk{lam_ref, mu_ref};
     auto grad = grad_cst_2d();
 
     // Fix node 0: DOFs {0,1}.  Fix v₁ = 0: DOF {3}.
@@ -361,7 +361,7 @@ TEST_CASE("2D CST SVK force-controlled Newton") {
 // =============================================================================
 
 TEST_CASE("2D CST Neo-Hookean force-controlled Newton") {
-    CompressibleNeoHookean<2> nh{lam_ref, mu_ref};
+    fall_n::mat::CompressibleNeoHookean<2> nh{lam_ref, mu_ref};
     auto grad = grad_cst_2d();
 
     Eigen::VectorXd f_ext = Eigen::VectorXd::Zero(6);
@@ -384,7 +384,7 @@ TEST_CASE("2D CST Neo-Hookean force-controlled Newton") {
 // =============================================================================
 
 TEST_CASE("3D tet Neo-Hookean force-controlled Newton") {
-    CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
+    fall_n::mat::CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
     auto grad = grad_tet_3d();
 
     // Fix node 0: DOFs {0,1,2}.  Fix u₁ᵧ,u₁_z: {4,5}.  Fix u₂_z: {8}.
@@ -419,7 +419,7 @@ TEST_CASE("3D tet Neo-Hookean force-controlled Newton") {
 // =============================================================================
 
 TEST_CASE("3D tet Neo-Hookean Newton converges quadratically") {
-    CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
+    fall_n::mat::CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
     auto grad = grad_tet_3d();
 
     Eigen::VectorXd f_ext = Eigen::VectorXd::Zero(12);
@@ -444,7 +444,7 @@ TEST_CASE("3D tet Neo-Hookean Newton converges quadratically") {
 // =============================================================================
 
 TEST_CASE("Q4 multi-point SVK force-controlled Newton") {
-    SaintVenantKirchhoff<2> svk{lam_ref, mu_ref};
+    fall_n::mat::SaintVenantKirchhoff<2> svk{lam_ref, mu_ref};
 
     // Fix node 0: DOFs {0,1}.  Fix v₁ = 0: DOF {3}.
     // Free: {2, 4, 5, 6, 7}.
@@ -486,7 +486,7 @@ TEST_CASE("Q4 multi-point SVK force-controlled Newton") {
 // =============================================================================
 
 TEST_CASE("incremental loading of a 3D tet Neo-Hookean") {
-    CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
+    fall_n::mat::CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
     auto grad = grad_tet_3d();
 
     const double P_total = 40.0;       // total force per node in x
@@ -552,7 +552,7 @@ TEST_CASE("patch test with uniform deformation") {
     // 2D CST: Apply uniform F₀ = [[1.1, 0.05], [−0.02, 0.95]]
     // u_I = (F₀ − I) · X_I
     {
-        SaintVenantKirchhoff<2> svk{lam_ref, mu_ref};
+        fall_n::mat::SaintVenantKirchhoff<2> svk{lam_ref, mu_ref};
         auto grad = grad_cst_2d();
 
         Eigen::Matrix2d F0;
@@ -591,7 +591,7 @@ TEST_CASE("patch test with uniform deformation") {
 
     // 3D tet: Apply uniform F₀ = diag(1.08, 0.97, 1.03)
     {
-        CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
+        fall_n::mat::CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
         auto grad = grad_tet_3d();
 
         Eigen::Matrix3d F0 = Eigen::Matrix3d::Identity();

@@ -31,10 +31,10 @@ class KoBatheConcreteMaterialFactory final : public ConcreteMaterialFactory {
     double tp_ratio_;
     double fracture_energy_Nmm_;
     double lb_;
-    KoBathe3DCrackStabilization crack_stabilization_{};
-    KoBathe3DMaterialTangentMode material_tangent_mode_{
-        KoBathe3DMaterialTangentMode::FractureSecant};
-    KoBathe3DOptions options_{};
+    mat::KoBathe3DCrackStabilization crack_stabilization_{};
+    mat::KoBathe3DMaterialTangentMode material_tangent_mode_{
+        mat::KoBathe3DMaterialTangentMode::FractureSecant};
+    mat::KoBathe3DOptions options_{};
 
 public:
     explicit KoBatheConcreteMaterialFactory(
@@ -42,10 +42,10 @@ public:
         double lb_mm = 100.0,
         double fracture_energy_Nmm = 0.06,
         double tp_ratio = 0.0,
-        KoBathe3DCrackStabilization crack_stabilization =
-            KoBathe3DCrackStabilization::stabilized_default(),
+        mat::KoBathe3DCrackStabilization crack_stabilization =
+            mat::KoBathe3DCrackStabilization::stabilized_default(),
         bool use_consistent_tangent = false,
-        KoBathe3DOptions options = {})
+        mat::KoBathe3DOptions options = {})
         : fc_{fc_MPa}
         , tp_ratio_{tp_ratio}
         , fracture_energy_Nmm_{fracture_energy_Nmm}
@@ -53,20 +53,20 @@ public:
         , crack_stabilization_{crack_stabilization}
         , material_tangent_mode_{
               use_consistent_tangent
-                  ? KoBathe3DMaterialTangentMode::
+                  ? mat::KoBathe3DMaterialTangentMode::
                         AdaptiveCentralDifferenceWithSecantFallback
-                  : KoBathe3DMaterialTangentMode::FractureSecant}
+                  : mat::KoBathe3DMaterialTangentMode::FractureSecant}
         , options_{options}
     {}
 
-    Material<ThreeDimensionalMaterial> create() const override
+    Material<mat::ThreeDimensionalMaterial> create() const override
     {
-        const KoBatheParameters params = parameters();
-        KoBatheConcrete3D concrete_impl{params, crack_stabilization_, options_};
+        const mat::KoBatheParameters params = parameters();
+        mat::KoBatheConcrete3D concrete_impl{params, crack_stabilization_, options_};
         concrete_impl.set_material_tangent_mode(material_tangent_mode_);
-        InelasticMaterial<KoBatheConcrete3D> mat_inst{
+        mat::InelasticMaterial<mat::KoBatheConcrete3D> mat_inst{
             std::move(concrete_impl)};
-        return Material<ThreeDimensionalMaterial>{mat_inst, InelasticUpdate{}};
+        return Material<mat::ThreeDimensionalMaterial>{mat_inst, mat::InelasticUpdate{}};
     }
 
     std::unique_ptr<ConcreteMaterialFactory> clone() const override
@@ -81,7 +81,7 @@ public:
         return fracture_energy_Nmm_;
     }
     [[nodiscard]] double length_scale_mm() const noexcept { return lb_; }
-    [[nodiscard]] const KoBathe3DCrackStabilization&
+    [[nodiscard]] const mat::KoBathe3DCrackStabilization&
     crack_stabilization() const noexcept
     {
         return crack_stabilization_;
@@ -89,19 +89,19 @@ public:
     [[nodiscard]] bool use_consistent_tangent() const noexcept
     {
         return material_tangent_mode_
-            != KoBathe3DMaterialTangentMode::FractureSecant;
+            != mat::KoBathe3DMaterialTangentMode::FractureSecant;
     }
-    [[nodiscard]] KoBathe3DMaterialTangentMode material_tangent_mode() const noexcept
+    [[nodiscard]] mat::KoBathe3DMaterialTangentMode material_tangent_mode() const noexcept
     {
         return material_tangent_mode_;
     }
-    [[nodiscard]] const KoBathe3DOptions& options() const noexcept
+    [[nodiscard]] const mat::KoBathe3DOptions& options() const noexcept
     {
         return options_;
     }
-    [[nodiscard]] KoBatheParameters parameters() const noexcept
+    [[nodiscard]] mat::KoBatheParameters parameters() const noexcept
     {
-        return KoBatheParameters{
+        return mat::KoBatheParameters{
             fc_, tp_ratio_, fracture_energy_Nmm_, lb_};
     }
 };
@@ -129,12 +129,12 @@ public:
         , cR2_{cR2}
     {}
 
-    Material<UniaxialMaterial> create() const override
+    Material<mat::UniaxialMaterial> create() const override
     {
-        MenegottoPintoSteel steel_impl{E_, fy_, b_, R0_, cR1_, cR2_};
-        InelasticMaterial<MenegottoPintoSteel> steel_inst{std::move(steel_impl)};
-        return Material<UniaxialMaterial>{
-            std::move(steel_inst), InelasticUpdate{}};
+        mat::MenegottoPintoSteel steel_impl{E_, fy_, b_, R0_, cR1_, cR2_};
+        mat::InelasticMaterial<mat::MenegottoPintoSteel> steel_inst{std::move(steel_impl)};
+        return Material<mat::UniaxialMaterial>{
+            std::move(steel_inst), mat::InelasticUpdate{}};
     }
 
     std::unique_ptr<RebarMaterialFactory> clone() const override
@@ -154,14 +154,14 @@ public:
 make_default_submodel_concrete_factory(double fc_MPa,
                                        double lb_mm = 100.0,
                                        bool use_consistent_tangent = false,
-                                       KoBathe3DOptions options = {})
+                                       mat::KoBathe3DOptions options = {})
 {
     return std::make_unique<KoBatheConcreteMaterialFactory>(
         fc_MPa,
         lb_mm,
         0.06,
         0.0,
-        KoBathe3DCrackStabilization::stabilized_default(),
+        mat::KoBathe3DCrackStabilization::stabilized_default(),
         use_consistent_tangent,
         options);
 }

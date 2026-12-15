@@ -17,6 +17,8 @@
 
 #include <fall_n/util/Label.hh>
 
+namespace fall_n::mat {
+
 // Branch of the Kent-Park uniaxial concrete law after the last commit.
 //   virgin                     no strain committed yet
 //   compression_envelope       new compressive minimum: on the envelope
@@ -78,5 +80,7 @@ labels(FractureHistoryMeasure) noexcept
              {principal_peak, "principal_peak"}}};
 }
 static_assert(fall_n::util::is_complete(labels(FractureHistoryMeasure{})));
+
+}  // namespace fall_n::mat
 
 #endif // FALL_N_SRC_MATERIALS_MATERIAL_BRANCH_HH

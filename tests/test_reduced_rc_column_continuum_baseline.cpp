@@ -41,13 +41,13 @@ void check(bool condition, const char* message)
     }
 }
 
-Material<UniaxialMaterial> make_elastic_steel_for_embedding()
+Material<mat::UniaxialMaterial> make_elastic_steel_for_embedding()
 {
     constexpr double E_STEEL = 200000.0;
     constexpr double FY_HIGH = 1.0e12;
     constexpr double B_HARD = 0.01;
-    InelasticMaterial<MenegottoPintoSteel> inst{E_STEEL, FY_HIGH, B_HARD};
-    return Material<UniaxialMaterial>{std::move(inst), InelasticUpdate{}};
+    mat::InelasticMaterial<mat::MenegottoPintoSteel> inst{E_STEEL, FY_HIGH, B_HARD};
+    return Material<mat::UniaxialMaterial>{std::move(inst), mat::InelasticUpdate{}};
 }
 
 RebarSpec make_structural_matched_eight_bar_rebar(
@@ -288,9 +288,9 @@ LinearizedPreloadSolveSummary solve_linearized_preload_slice(
     ReducedRCColumnContinuumAxialPreloadTransferMode transfer_mode)
 {
     using ContinuumElemT =
-        ContinuumElement<ThreeDimensionalMaterial, 3, kin::SmallStrain>;
+        ContinuumElement<mat::ThreeDimensionalMaterial, 3, kin::SmallStrain>;
     using ModelT =
-        Model<ThreeDimensionalMaterial, kin::SmallStrain, 3, MultiElementPolicy>;
+        Model<mat::ThreeDimensionalMaterial, kin::SmallStrain, 3, MultiElementPolicy>;
 
     const ReducedRCColumnReferenceSpec spec{};
     const auto rebar = make_structural_matched_eight_bar_rebar(spec);
@@ -312,12 +312,12 @@ LinearizedPreloadSolveSummary solve_linearized_preload_slice(
     auto& domain = reinforced.domain;
 
     const double ec_mpa = 4700.0 * std::sqrt(spec.concrete_fpc_mpa);
-    auto concrete_material = Material<ThreeDimensionalMaterial>{
-        ContinuumIsotropicElasticMaterial{ec_mpa, spec.concrete_nu},
-        ElasticUpdate{}};
-    auto rebar_material = Material<UniaxialMaterial>{
-        UniaxialIsotropicElasticMaterial{spec.steel_E_mpa},
-        ElasticUpdate{}};
+    auto concrete_material = Material<mat::ThreeDimensionalMaterial>{
+        mat::ContinuumIsotropicElasticMaterial{ec_mpa, spec.concrete_nu},
+        mat::ElasticUpdate{}};
+    auto rebar_material = Material<mat::UniaxialMaterial>{
+        mat::UniaxialIsotropicElasticMaterial{spec.steel_E_mpa},
+        mat::ElasticUpdate{}};
 
     std::vector<FEM_Element> elements;
     elements.reserve(domain.num_cells());
@@ -1326,9 +1326,9 @@ int main()
 
     {
         using ContinuumElemT =
-            ContinuumElement<ThreeDimensionalMaterial, 3, kin::SmallStrain>;
+            ContinuumElement<mat::ThreeDimensionalMaterial, 3, kin::SmallStrain>;
         using ModelT =
-            Model<ThreeDimensionalMaterial, kin::SmallStrain, 3, MultiElementPolicy>;
+            Model<mat::ThreeDimensionalMaterial, kin::SmallStrain, 3, MultiElementPolicy>;
 
         mesh::BoxSpec prism{
             .width = 0.3,
@@ -1341,9 +1341,9 @@ int main()
             .group = "Host",
         };
         auto [domain, grid] = mesh::make_box(prism);
-        auto concrete_material = Material<ThreeDimensionalMaterial>{
-            ContinuumIsotropicElasticMaterial{25000.0, 0.2},
-            ElasticUpdate{}};
+        auto concrete_material = Material<mat::ThreeDimensionalMaterial>{
+            mat::ContinuumIsotropicElasticMaterial{25000.0, 0.2},
+            mat::ElasticUpdate{}};
 
         std::vector<FEM_Element> elements;
         elements.reserve(domain.num_cells());

@@ -62,20 +62,22 @@ struct CyclicCrackBandConcrete3DState {
     std::array<bool, 3> crack_closed{false, false, false};
 
     // Running maxima of max(sigma_1, 0) and of the Tresca radius.
-    static constexpr FractureHistoryMeasure fracture_history_measure =
-        FractureHistoryMeasure::principal_peak;
+    static constexpr fall_n::mat::FractureHistoryMeasure fracture_history_measure =
+        fall_n::mat::FractureHistoryMeasure::principal_peak;
     double sigma_o_max{0.0};
     double tau_o_max{0.0};
 
     [[nodiscard]] double d() const noexcept { return damage; }
 };
 
+namespace fall_n::mat {
+
 /// Exported fields: damage, smeared cracks and fracturing history.
 inline void fields(const CyclicCrackBandConcrete3DState& s, InternalFieldSnapshot& out)
 {
     out.damage = s.damage;
-    field_export::set_cracks(out, s);
-    field_export::set_fracture_history(out, s);
+    set_cracks(out, s);
+    set_fracture_history(out, s);
 }
 static_assert(FieldSource<CyclicCrackBandConcrete3DState>);
 
@@ -147,8 +149,8 @@ private:
     double residual_shear_stiffness_ratio_{0.20};
     double large_opening_residual_shear_stiffness_ratio_{0.20};
     double shear_retention_decay_strain_{1.0};
-    fall_n::fracture::CrackShearTransferLawKind shear_transfer_law_kind_{
-        fall_n::fracture::CrackShearTransferLawKind::opening_exponential};
+    CrackShearTransferLawKind shear_transfer_law_kind_{
+        CrackShearTransferLawKind::opening_exponential};
     double crack_closure_shear_gain_{1.0};
     double open_crack_compression_transfer_ratio_{0.05};
     double crack_closure_strain_floor_multiplier_{1.0};
@@ -474,7 +476,7 @@ private:
     [[nodiscard]] double residual_shear_stiffness_ratio(
         double kappa) const noexcept
     {
-        return fall_n::fracture::opening_exponential_shear_floor(
+        return opening_exponential_shear_floor(
             shear_transfer_parameters(),
             {.opening_strain = std::max(kappa - crack_onset_strain(), 0.0),
              .normal_strain = std::max(kappa - crack_onset_strain(), 0.0),
@@ -482,7 +484,7 @@ private:
              .crack_onset_strain = crack_onset_strain()});
     }
 
-    [[nodiscard]] fall_n::fracture::CrackShearTransferLawParameters
+    [[nodiscard]] CrackShearTransferLawParameters
     shear_transfer_parameters() const noexcept
     {
         return {
@@ -540,7 +542,7 @@ private:
         // estado principal actual. Las demas leyes no pagan el eigensolve.
         const bool gate_reads_normal_strain =
             shear_transfer_law_kind_ ==
-            fall_n::fracture::CrackShearTransferLawKind::
+            CrackShearTransferLawKind::
                 compression_gated_opening;
         const bool strut_shield_armed = strut_shield_reference_strain_ > 0.0;
         double normal_strain = 0.0;
@@ -559,7 +561,7 @@ private:
             }
         }
         const double retained_fraction =
-            fall_n::fracture::retained_crack_shear_ratio(
+            retained_crack_shear_ratio(
                 shear_transfer_parameters(),
                 {.opening_strain = opening,
                  .normal_strain = normal_strain,
@@ -770,9 +772,9 @@ public:
         double kent_park_z_slope = 0.0,
         double large_opening_residual_shear_stiffness_ratio = -1.0,
         double shear_retention_decay_strain = 1.0,
-        fall_n::fracture::CrackShearTransferLawKind
+        CrackShearTransferLawKind
             shear_transfer_law_kind =
-                fall_n::fracture::CrackShearTransferLawKind::
+                CrackShearTransferLawKind::
                     opening_exponential,
         double crack_closure_shear_gain = 1.0)
         : fpc_mpa_{std::max(fpc_mpa, 1.0e-12)},
@@ -883,7 +885,7 @@ public:
         const InternalVariablesT& alpha) const noexcept
     {
         return std::max(
-            fall_n::fracture::retained_crack_shear_floor(
+            retained_crack_shear_floor(
                 shear_transfer_parameters(),
                 {.opening_strain =
                      std::max(alpha.kappa - crack_onset_strain(), 0.0),
@@ -1040,7 +1042,7 @@ public:
         const InternalVariablesT& alpha) const
     {
         return compute_response(
-            continuum::make_kinematic_measure<KinematicT>(kin),
+            make_kinematic_measure<KinematicT>(kin),
             alpha);
     }
 
@@ -1049,7 +1051,7 @@ public:
         const InternalVariablesT& alpha) const
     {
         return tangent(
-            continuum::make_kinematic_measure<KinematicT>(kin),
+            make_kinematic_measure<KinematicT>(kin),
             alpha);
     }
 
@@ -1057,7 +1059,7 @@ public:
         InternalVariablesT& alpha,
         const fall_n::kin::Measures<3>& kin) const
     {
-        commit(alpha, continuum::make_kinematic_measure<KinematicT>(kin));
+        commit(alpha, make_kinematic_measure<KinematicT>(kin));
     }
 
     [[nodiscard]] ConjugateT compute_response(const KinematicT& strain) const
@@ -1074,13 +1076,13 @@ public:
         const fall_n::kin::Measures<3>& kin) const
     {
         return compute_response(
-            continuum::make_kinematic_measure<KinematicT>(kin));
+            make_kinematic_measure<KinematicT>(kin));
     }
 
     [[nodiscard]] TangentT tangent(
         const fall_n::kin::Measures<3>& kin) const
     {
-        return tangent(continuum::make_kinematic_measure<KinematicT>(kin));
+        return tangent(make_kinematic_measure<KinematicT>(kin));
     }
 
     void update(const KinematicT& strain)
@@ -1090,7 +1092,7 @@ public:
 
     void update(const fall_n::kin::Measures<3>& kin)
     {
-        update(continuum::make_kinematic_measure<KinematicT>(kin));
+        update(make_kinematic_measure<KinematicT>(kin));
     }
 
     [[nodiscard]] const InternalVariablesT& internal_state() const
@@ -1118,5 +1120,7 @@ static_assert(
 static_assert(
     ExternallyStateDrivenConstitutiveRelation<CyclicCrackBandConcrete3D>,
     "CyclicCrackBandConcrete3D must support external state");
+
+}  // namespace fall_n::mat
 
 #endif // FALL_N_CYCLIC_CRACK_BAND_CONCRETE_3D_HH

@@ -21,7 +21,7 @@ struct KentParkState {
     double eps_unload{0.0};
     double sig_unload{0.0};
 
-    KentParkBranch branch{KentParkBranch::virgin};
+    fall_n::mat::KentParkBranch branch{fall_n::mat::KentParkBranch::virgin};
 
     double eps_committed{0.0};
     double sig_committed{0.0};
@@ -30,6 +30,8 @@ struct KentParkState {
     double eps_t_max{0.0};
     double sig_at_eps_t_max{0.0};
 };
+
+namespace fall_n::mat {
 
 /// Exported fields: branch and the history points of the uniaxial law.
 inline void fields(const KentParkState& s, InternalFieldSnapshot& out)
@@ -524,5 +526,7 @@ static_assert(
 static_assert(
     ExternallyStateDrivenConstitutiveRelation<KentParkConcrete>,
     "KentParkConcrete must satisfy ExternallyStateDrivenConstitutiveRelation");
+
+}  // namespace fall_n::mat
 
 #endif // FN_KENT_PARK_CONCRETE_HH

@@ -136,16 +136,16 @@ public:
 };
 
 template <typename S>
-using CommittedConstitutiveState = ConstitutiveState<CommittedState, S>;
+using CommittedConstitutiveState = ConstitutiveState<fall_n::mat::CommittedState, S>;
 
 template <typename S>
-using HistoryConstitutiveState = ConstitutiveState<HistoryState, S>;
+using HistoryConstitutiveState = ConstitutiveState<fall_n::mat::HistoryState, S>;
 
 template <typename S, std::size_t Capacity>
 using CircularHistoryConstitutiveState =
-    ConstitutiveState<CircularHistoryPolicy<Capacity>::template Policy, S>;
+    ConstitutiveState<fall_n::mat::CircularHistoryPolicy<Capacity>::template Policy, S>;
 
 template <typename S>
-using TrialCommittedConstitutiveState = ConstitutiveState<TrialCommittedState, S>;
+using TrialCommittedConstitutiveState = ConstitutiveState<fall_n::mat::TrialCommittedState, S>;
 
 #endif // FALL_N_CONSTITUTIVE_STATE_HH

@@ -22,7 +22,7 @@
 
 #include "src/continuum/Continuum.hh"
 
-using namespace continuum;
+using namespace fall_n::mat;
 
 namespace {
 
@@ -189,7 +189,7 @@ double estimate_convergence_order(const std::vector<double>& res,
 TEST_CASE("push-forward of stress in 1D, 2D and 3D") {
     // 1D: F = [1.15], S₁₁ = (λ+2μ)·E₁₁
     {
-        SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
+        fall_n::mat::SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
         auto F = fall_n::math::Tensor2<1>::identity();
         F(0, 0) = 1.15;
         auto E = fall_n::math::green_lagrange(F);
@@ -204,7 +204,7 @@ TEST_CASE("push-forward of stress in 1D, 2D and 3D") {
 
     // 2D: general F
     {
-        SaintVenantKirchhoff<2> svk{lam_ref, mu_ref};
+        fall_n::mat::SaintVenantKirchhoff<2> svk{lam_ref, mu_ref};
         Eigen::Matrix2d Fm;
         Fm << 1.1, 0.05, -0.02, 0.95;
         auto F = fall_n::math::Tensor2<2>{Fm};
@@ -225,7 +225,7 @@ TEST_CASE("push-forward of stress in 1D, 2D and 3D") {
 
     // 3D: general F
     {
-        CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
+        fall_n::mat::CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
         Eigen::Matrix3d Fm;
         Fm << 1.08, 0.02, -0.01,
               0.03, 0.97,  0.015,
@@ -327,7 +327,7 @@ void check_UL_TL_equivalence(
 TEST_CASE("UL and TL give the same internal force and stiffness") {
     // 5. 1D bar SVK — moderate stretch
     {
-        SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
+        fall_n::mat::SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
         Eigen::VectorXd u(2);
         u << 0.0, 0.3;
         check_UL_TL_equivalence<1>("1D_SVK", grad_bar_1d(), 1, u, svk);
@@ -335,7 +335,7 @@ TEST_CASE("UL and TL give the same internal force and stiffness") {
 
     // 6. 2D CST SVK — general deformation
     {
-        SaintVenantKirchhoff<2> svk{lam_ref, mu_ref};
+        fall_n::mat::SaintVenantKirchhoff<2> svk{lam_ref, mu_ref};
         Eigen::VectorXd u(6);
         u << 0.0, 0.0, 0.08, -0.02, 0.03, 0.06;
         check_UL_TL_equivalence<2>("2D_SVK", grad_cst_2d(), 2, u, svk);
@@ -343,7 +343,7 @@ TEST_CASE("UL and TL give the same internal force and stiffness") {
 
     // 7. 2D CST NH — general deformation
     {
-        CompressibleNeoHookean<2> nh{lam_ref, mu_ref};
+        fall_n::mat::CompressibleNeoHookean<2> nh{lam_ref, mu_ref};
         Eigen::VectorXd u(6);
         u << 0.0, 0.0, 0.08, -0.02, 0.03, 0.06;
         check_UL_TL_equivalence<2>("2D_NH", grad_cst_2d(), 2, u, nh);
@@ -351,7 +351,7 @@ TEST_CASE("UL and TL give the same internal force and stiffness") {
 
     // 8. 3D tet SVK — general deformation
     {
-        SaintVenantKirchhoff<3> svk{lam_ref, mu_ref};
+        fall_n::mat::SaintVenantKirchhoff<3> svk{lam_ref, mu_ref};
         Eigen::VectorXd u(12);
         u << 0.0, 0.0, 0.0,
              0.06, -0.01, 0.02,
@@ -362,7 +362,7 @@ TEST_CASE("UL and TL give the same internal force and stiffness") {
 
     // 9. 3D tet NH — general deformation
     {
-        CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
+        fall_n::mat::CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
         Eigen::VectorXd u(12);
         u << 0.0, 0.0, 0.0,
              0.06, -0.01, 0.02,
@@ -380,7 +380,7 @@ TEST_CASE("UL and TL give the same internal force and stiffness") {
 TEST_CASE("push-forward tangent properties") {
     // 10. Major symmetry preserved by push-forward
     {
-        SaintVenantKirchhoff<3> svk{lam_ref, mu_ref};
+        fall_n::mat::SaintVenantKirchhoff<3> svk{lam_ref, mu_ref};
         Eigen::Matrix3d Fm;
         Fm << 1.1, 0.03, -0.02,
               0.01, 0.95, 0.02,
@@ -397,7 +397,7 @@ TEST_CASE("push-forward tangent properties") {
 
     // 11. For F = I, push-forward tangent should equal material tangent
     {
-        CompressibleNeoHookean<2> nh{lam_ref, mu_ref};
+        fall_n::mat::CompressibleNeoHookean<2> nh{lam_ref, mu_ref};
         auto F = fall_n::math::Tensor2<2>::identity();
         auto E = fall_n::math::green_lagrange(F);   // = 0
         auto CC = nh.material_tangent(E);
@@ -414,7 +414,7 @@ TEST_CASE("push-forward tangent properties") {
 
 TEST_CASE("Newton converges through the spatial pathway") {
     SUBCASE("1D bar SVK") {
-        SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
+        fall_n::mat::SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
         auto grad = grad_bar_1d();
 
         Eigen::VectorXd f_ext = Eigen::VectorXd::Zero(2);
@@ -434,7 +434,7 @@ TEST_CASE("Newton converges through the spatial pathway") {
         CHECK(q > 1.7);
 
         // Solution must match TL Newton
-        SaintVenantKirchhoff<1> svk2{lam_ref, mu_ref};
+        fall_n::mat::SaintVenantKirchhoff<1> svk2{lam_ref, mu_ref};
         auto result_TL = solve_newton(
             [&](const Eigen::VectorXd& u) {
                 return assemble_TL<1>(grad, 1, u, svk2);
@@ -445,7 +445,7 @@ TEST_CASE("Newton converges through the spatial pathway") {
     }
 
     SUBCASE("2D CST Neo-Hookean") {
-        CompressibleNeoHookean<2> nh{lam_ref, mu_ref};
+        fall_n::mat::CompressibleNeoHookean<2> nh{lam_ref, mu_ref};
         auto grad = grad_cst_2d();
 
         Eigen::VectorXd f_ext = Eigen::VectorXd::Zero(6);
@@ -464,7 +464,7 @@ TEST_CASE("Newton converges through the spatial pathway") {
     }
 
     SUBCASE("3D tet Neo-Hookean") {
-        CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
+        fall_n::mat::CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
         auto grad = grad_tet_3d();
 
         Eigen::VectorXd f_ext = Eigen::VectorXd::Zero(12);
@@ -495,7 +495,7 @@ TEST_CASE("Newton converges through the spatial pathway") {
 TEST_CASE("spatial patch test with uniform deformation") {
     // 15. 2D CST with uniform F₀
     {
-        SaintVenantKirchhoff<2> svk{lam_ref, mu_ref};
+        fall_n::mat::SaintVenantKirchhoff<2> svk{lam_ref, mu_ref};
         auto grad = grad_cst_2d();
 
         Eigen::Matrix2d F0;
@@ -525,7 +525,7 @@ TEST_CASE("spatial patch test with uniform deformation") {
 
     // 16. 3D tet with diagonal F₀
     {
-        CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
+        fall_n::mat::CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
         auto grad = grad_tet_3d();
 
         Eigen::Matrix3d F0 = Eigen::Matrix3d::Identity();
@@ -566,7 +566,7 @@ TEST_CASE("spatial patch test with uniform deformation") {
 // =============================================================================
 
 TEST_CASE("pushed-forward tangent is symmetric and close to the material one") {
-    CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
+    fall_n::mat::CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
     Eigen::Matrix3d Fm;
     Fm << 1.1, 0.02, -0.01, 0.03, 0.96, 0.015, -0.02, 0.01, 1.04;
     auto F = fall_n::math::Tensor2<3>{Fm};
@@ -651,7 +651,7 @@ TEST_CASE("UpdatedLagrangian::evaluate returns Almansi strain and the spatial B"
 // =============================================================================
 
 TEST_CASE("UL and TL agree at zero displacement") {
-    SaintVenantKirchhoff<3> svk{lam_ref, mu_ref};
+    fall_n::mat::SaintVenantKirchhoff<3> svk{lam_ref, mu_ref};
     auto grad = grad_tet_3d();
     Eigen::VectorXd u = Eigen::VectorXd::Zero(12);
 
@@ -670,7 +670,7 @@ TEST_CASE("UL and TL agree at zero displacement") {
 // =============================================================================
 
 TEST_CASE("UL and TL agree under a large stretch") {
-    CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
+    fall_n::mat::CompressibleNeoHookean<3> nh{lam_ref, mu_ref};
     auto grad = grad_tet_3d();
 
     // Large 20% uniaxial stretch at node 1, with Poisson contraction

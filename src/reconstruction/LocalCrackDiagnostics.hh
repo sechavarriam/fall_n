@@ -21,14 +21,14 @@ class LocalCrackDiagnostics {
     };
 
 public:
-    [[nodiscard]] static LocalCrackState collect(
+    [[nodiscard]] static fe2::LocalCrackState collect(
         ModelT& model,
         const MultiscaleSubModel& sub,
         Vec displacement,
         double min_crack_opening,
         bool retain_detail)
     {
-        LocalCrackState state;
+        fe2::LocalCrackState state;
 
         DM dm = model.get_plex();
         Vec u_local;
@@ -138,7 +138,7 @@ public:
                     }
 
                     if (retain_detail && flat_gp < gp_info.size()) {
-                            CrackRecord cr;
+                            mat::CrackRecord cr;
                             cr.position = gp_info[flat_gp].pos;
                             cr.displacement = gp_info[flat_gp].disp;
                             cr.num_cracks = snap.num_cracks;

@@ -34,8 +34,8 @@ struct Beam2DFixture {
     // Section properties:  C = diag(EA, EI, kGA)
     //   E=10, G=5, A=10, I=1, k=1.0
     //   → EA=100, EI=10, kGA=50
-    TimoshenkoBeamMaterial2D mat_instance{10.0, 5.0, 10.0, 1.0, 1.0};
-    Material<TimoshenkoBeam2D> mat{mat_instance, ElasticUpdate{}};
+    fall_n::mat::TimoshenkoBeamMaterial2D mat_instance{10.0, 5.0, 10.0, 1.0, 1.0};
+    fall_n::Material<fall_n::mat::TimoshenkoBeam2D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
 
     Beam2DFixture(double x0, double y0, double x1, double y1)
         : n0{0, x0, y0}
@@ -47,7 +47,7 @@ struct Beam2DFixture {
     }
 
     auto make_beam() {
-        return BeamElement<TimoshenkoBeam2D, 2>{&geom, mat};
+        return BeamElement<fall_n::mat::TimoshenkoBeam2D, 2>{&geom, mat};
     }
 };
 
@@ -60,8 +60,8 @@ struct Beam3DFixture {
 
     // Section properties for 3D Timoshenko
     //   E=200, G=80, A=0.01, Iy=8.33e-6, Iz=8.33e-6, J=1.41e-5, ky=5/6, kz=5/6
-    TimoshenkoBeamMaterial3D mat_instance{200.0, 80.0, 0.01, 8.33e-6, 8.33e-6, 1.41e-5, 5.0/6.0, 5.0/6.0};
-    Material<TimoshenkoBeam3D> mat{mat_instance, ElasticUpdate{}};
+    fall_n::mat::TimoshenkoBeamMaterial3D mat_instance{200.0, 80.0, 0.01, 8.33e-6, 8.33e-6, 1.41e-5, 5.0/6.0, 5.0/6.0};
+    fall_n::Material<fall_n::mat::TimoshenkoBeam3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
 
     Beam3DFixture(double x0, double y0, double z0,
                   double x1, double y1, double z1)
@@ -74,7 +74,7 @@ struct Beam3DFixture {
     }
 
     auto make_beam() {
-        return BeamElement<TimoshenkoBeam3D, 3>{&geom, mat};
+        return BeamElement<fall_n::mat::TimoshenkoBeam3D, 3>{&geom, mat};
     }
 };
 
@@ -87,8 +87,8 @@ struct Beam2DVertexFixture {
     fall_n::gauss::Legendre<2> integrator;
     fall_n::mesh::Cell<2> geom;
 
-    TimoshenkoBeamMaterial2D mat_instance{10.0, 5.0, 10.0, 1.0, 1.0};
-    Material<TimoshenkoBeam2D> mat{mat_instance, ElasticUpdate{}};
+    fall_n::mat::TimoshenkoBeamMaterial2D mat_instance{10.0, 5.0, 10.0, 1.0, 1.0};
+    fall_n::Material<fall_n::mat::TimoshenkoBeam2D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
 
     Beam2DVertexFixture(double x0, double y0, double x1, double y1)
         : v0{0, x0, y0}
@@ -102,7 +102,7 @@ struct Beam2DVertexFixture {
     }
 
     auto make_beam() {
-        return BeamElement<TimoshenkoBeam2D, 2>{&geom, mat};
+        return BeamElement<fall_n::mat::TimoshenkoBeam2D, 2>{&geom, mat};
     }
 };
 
@@ -306,7 +306,7 @@ TEST_CASE("corotational P-delta term of a stretched 3D beam matches a finite dif
     // translations. Those entries must match the derivative of the internal
     // force. With the term L times too large they missed it by about 1.5 %.
     Beam3DFixture f(0.0, 0.0, 0.0, 2.0, 0.0, 0.0);
-    BeamElement<TimoshenkoBeam3D, 3, fall_n::kin::beam::Corotational> cr{&f.geom, f.mat};
+    BeamElement<fall_n::mat::TimoshenkoBeam3D, 3, fall_n::kin::beam::Corotational> cr{&f.geom, f.mat};
 
     Eigen::VectorXd u = Eigen::VectorXd::Zero(12);
     u[6] = 0.01;
@@ -327,7 +327,7 @@ TEST_CASE("2D corotational tangent at rest matches a finite difference") {
     // one: its internal force has to resist a transverse displacement, not
     // amplify it.
     Beam2DFixture f(0.0, 0.0, 2.0, 0.0);
-    BeamElement<TimoshenkoBeam2D, 2, fall_n::kin::beam::Corotational> cr{&f.geom, f.mat};
+    BeamElement<fall_n::mat::TimoshenkoBeam2D, 2, fall_n::kin::beam::Corotational> cr{&f.geom, f.mat};
 
     const Eigen::VectorXd u = Eigen::VectorXd::Zero(6);
     const Eigen::MatrixXd K = cr.compute_tangent_stiffness_matrix(u);

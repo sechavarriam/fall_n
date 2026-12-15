@@ -46,9 +46,9 @@ static constexpr double E_STEEL  = 200000.0;  // MPa
 static constexpr double FY_HIGH  = 1.0e12;    // MPa (effectively infinite yield)
 static constexpr double B_HARD   = 0.01;      // hardening ratio (irrelevant)
 
-Material<UniaxialMaterial> make_elastic_steel() {
-    InelasticMaterial<MenegottoPintoSteel> inst{E_STEEL, FY_HIGH, B_HARD};
-    return Material<UniaxialMaterial>{std::move(inst), InelasticUpdate{}};
+fall_n::Material<fall_n::mat::UniaxialMaterial> make_elastic_steel() {
+    fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPintoSteel> inst{E_STEEL, FY_HIGH, B_HARD};
+    return fall_n::Material<fall_n::mat::UniaxialMaterial>{std::move(inst), fall_n::mat::InelasticUpdate{}};
 }
 
 
@@ -72,7 +72,7 @@ struct TrussTestFixture {
         domain.build();
     }
 
-    TrussElement<3> make_truss(Material<UniaxialMaterial> mat) {
+    TrussElement<3> make_truss(fall_n::Material<fall_n::mat::UniaxialMaterial> mat) {
         return TrussElement<3>{&domain.cell(0), std::move(mat), area};
     }
 };
@@ -99,7 +99,7 @@ struct QuadraticTrussTestFixture {
         domain.build();
     }
 
-    TrussElement<3, 3> make_truss(Material<UniaxialMaterial> mat)
+    TrussElement<3, 3> make_truss(fall_n::Material<fall_n::mat::UniaxialMaterial> mat)
     {
         return TrussElement<3, 3>{&domain.cell(0), std::move(mat), area};
     }

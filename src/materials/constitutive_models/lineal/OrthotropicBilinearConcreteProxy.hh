@@ -49,10 +49,10 @@
 class OrthotropicBilinearConcreteProxy {
 
 public:
-    using MaterialPolicyT = ThreeDimensionalMaterial;
+    using MaterialPolicyT = fall_n::mat::ThreeDimensionalMaterial;
     using KinematicT = typename MaterialPolicyT::StrainT;
     using ConjugateT = typename MaterialPolicyT::StressT;
-    using TangentT = TangentMatrix<KinematicT, ConjugateT>;
+    using TangentT = fall_n::mat::TangentMatrix<KinematicT, ConjugateT>;
 
     using StrainT = KinematicT;
     using StressT = ConjugateT;
@@ -250,7 +250,7 @@ public:
 };
 
 static_assert(
-    ConstitutiveRelation<OrthotropicBilinearConcreteProxy>,
+    fall_n::mat::ConstitutiveRelation<OrthotropicBilinearConcreteProxy>,
     "OrthotropicBilinearConcreteProxy must satisfy ConstitutiveRelation");
 
 #endif // FALL_N_CONSTITUTIVE_ORTHOTROPIC_BILINEAR_CONCRETE_PROXY_HH

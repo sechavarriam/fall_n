@@ -29,7 +29,7 @@
 
 #include <fall_n/util/DomainError.hh>
 
-namespace fall_n {
+namespace fall_n::mat {
 
 inline constexpr double local_newton_step_tolerance = 1.0e-8;
 
@@ -57,6 +57,6 @@ inline constexpr double local_newton_step_tolerance = 1.0e-8;
         where, iterations, residual_norm));
 }
 
-} // namespace fall_n
+}  // namespace fall_n::mat
 
 #endif // FALL_N_LOCAL_NEWTON_ACCEPTANCE_HH

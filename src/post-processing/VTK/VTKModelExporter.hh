@@ -413,12 +413,12 @@ private:
         std::vector<double> max_principal_peak;
         std::vector<double> max_shear_peak;
 
-        void push(const InternalFieldSnapshot& snap)
+        void push(const mat::InternalFieldSnapshot& snap)
         {
             const double sigma = snap.sigma_o_max.value();
             const double tau = snap.tau_o_max.value();
             const bool principal = snap.fracture_history_measure ==
-                FractureHistoryMeasure::principal_peak;
+                mat::FractureHistoryMeasure::principal_peak;
             has_principal = has_principal || principal;
             has_octahedral = has_octahedral || !principal;
             sigma_o_peak.push_back(principal ? 0.0 : sigma);

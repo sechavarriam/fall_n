@@ -136,7 +136,7 @@ struct QuadraticTrussFixture {
     QuadraticTrussFixture(
         double length_m,
         double area_m2,
-        Material<UniaxialMaterial> material)
+        Material<mat::UniaxialMaterial> material)
         : element{
               [&]() -> mesh::Cell<3>* {
                   domain.add_node(0, 0.0, 0.0, 0.0);
@@ -361,7 +361,7 @@ ReducedRCColumnTrussBaselineResult run_reduced_rc_column_truss_baseline(
                     .axial_strain = fields[gp].strain[0],
                     .axial_stress_mpa = fields[gp].stress[0],
                     .tangent_mpa = fixture.element.materials()[gp]
-                                       .tangent(Strain<1>{fields[gp].strain[0]})(0, 0),
+                                       .tangent(mat::Strain<1>{fields[gp].strain[0]})(0, 0),
                 });
         }
         truss_records.push_back(
@@ -409,7 +409,7 @@ ReducedRCColumnTrussBaselineResult run_reduced_rc_column_truss_baseline(
             const double stress_mpa = fields[gp].stress[0];
             const double tangent_mpa =
                 fixture.element.materials()[gp]
-                    .tangent(Strain<1>{strain})(0, 0);
+                    .tangent(mat::Strain<1>{strain})(0, 0);
             gp_strains.push_back(strain);
             gp_stresses.push_back(stress_mpa);
             gp_tangents.push_back(tangent_mpa);

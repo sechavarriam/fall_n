@@ -73,6 +73,8 @@
 //  unset.  The struct is an aggregate, so a caller sets only what it changes:
 //      KoBatheConcrete3D c{params, stabilization, {.closure_stiffness_fraction = 0.6}};
 
+namespace fall_n::mat {
+
 struct KoBathe3DOptions {
     // EXPERIMENTAL fixed multi-directional cracking with an angular threshold
     // (de Borst & Nauta 1985).  The default freezes crack_normals[] at
@@ -218,11 +220,13 @@ struct KoBathe3DCrackStabilization {
 //  KoBatheState3D — Internal history variables for 3D
 // =============================================================================
 
+}  // namespace fall_n::mat
+
 struct KoBatheState3D {
 
     // ── Fracturing history ────────────────────────────────────────────
-    static constexpr FractureHistoryMeasure fracture_history_measure =
-        FractureHistoryMeasure::octahedral_peak;
+    static constexpr fall_n::mat::FractureHistoryMeasure fracture_history_measure =
+        fall_n::mat::FractureHistoryMeasure::octahedral_peak;
     double sigma_o_max{0.0};
     double tau_o_max{0.0};
 
@@ -260,8 +264,8 @@ struct KoBatheState3D {
     Eigen::Matrix<double, 6, 1> sigma_committed =
         Eigen::Matrix<double, 6, 1>::Zero();
 
-    KoBathe3DSolutionMode last_solution_mode{
-        KoBathe3DSolutionMode::PredictorOnly};
+    fall_n::mat::KoBathe3DSolutionMode last_solution_mode{
+        fall_n::mat::KoBathe3DSolutionMode::PredictorOnly};
     double last_trial_sigma_o{0.0};
     double last_trial_tau_o{0.0};
     double last_no_flow_coupling_update_norm{0.0};
@@ -279,14 +283,16 @@ struct KoBatheState3D {
     }
 };
 
+namespace fall_n::mat {
+
 /// Exported fields: plastic strains, smeared cracks, fracturing history and the
 /// solution diagnostics of the last update.
 inline void fields(const KoBatheState3D& s, InternalFieldSnapshot& out)
 {
-    field_export::set_plastic_strain(out, s.eps_p());
+    set_plastic_strain(out, s.eps_p());
     out.equivalent_plastic_strain = s.eps_bar_p();
-    field_export::set_cracks(out, s);
-    field_export::set_fracture_history(out, s);
+    set_cracks(out, s);
+    set_fracture_history(out, s);
     out.solution_mode = s.last_solution_mode;
     out.trial_sigma_o = s.last_trial_sigma_o;
     out.trial_tau_o = s.last_trial_tau_o;
@@ -1998,6 +2004,8 @@ static_assert(
 static_assert(
     ExternallyStateInjectable<KoBatheConcrete3D>,
     "KoBatheConcrete3D must satisfy ExternallyStateInjectable");
+
+}  // namespace fall_n::mat
 
 
 #endif // FN_KO_BATHE_CONCRETE_3D_HH

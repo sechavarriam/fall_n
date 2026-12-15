@@ -206,12 +206,12 @@ TEST_CASE("MultiElementPolicy holds and iterates heterogeneous elements") {
 // =============================================================================
 
 TEST_CASE("Material revert through type erasure") {
-    using Policy = ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::ThreeDimensionalMaterial;
     using StateT = typename Policy::StateVariableT;
 
     // Elastic material: revert fully restores the state.
-    ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
-    Material<Policy> mat{elastic_site, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
+    fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
     StateT zero_strain{};
     auto C_initial = mat.tangent(zero_strain);
@@ -230,8 +230,8 @@ TEST_CASE("Material revert through type erasure") {
     // (TrialCommittedState) even where the relation's internal hardening
     // histories are not revertible; the call must not fail.
     double E = 200.0, nu = 0.3, sigma_y = 0.5, H = 10.0;
-    J2PlasticMaterial3D plastic_site{E, nu, sigma_y, H};
-    Material<Policy> mat_p{plastic_site, InelasticUpdate{}};
+    fall_n::mat::J2PlasticMaterial3D plastic_site{E, nu, sigma_y, H};
+    fall_n::Material<Policy> mat_p{plastic_site, fall_n::mat::InelasticUpdate{}};
 
     (void)mat_p.compute_response(strain);
     mat_p.commit(strain);
@@ -243,11 +243,11 @@ TEST_CASE("Material revert through type erasure") {
 // =============================================================================
 
 TEST_CASE("elastic material revert is a no-op") {
-    using Policy = ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::ThreeDimensionalMaterial;
     using StateT = typename Policy::StateVariableT;
 
-    ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
-    Material<Policy> mat{elastic_site, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
+    fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
     StateT zero{};
     auto C_before = mat.tangent(zero);
@@ -267,13 +267,13 @@ TEST_CASE("elastic material revert is a no-op") {
 // =============================================================================
 
 TEST_CASE("ContinuumElement commit and revert chain") {
-    using Policy = ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::ThreeDimensionalMaterial;
 
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
-    Material<Policy> mat{elastic_site, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
+    fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
     Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_x(0.0);
@@ -303,13 +303,13 @@ TEST_CASE("ContinuumElement commit and revert chain") {
 // =============================================================================
 
 TEST_CASE("revert after a converged SNES solve") {
-    using Policy = ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::ThreeDimensionalMaterial;
 
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
-    Material<Policy> mat{elastic_site, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
+    fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
     Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_x(0.0);
@@ -343,7 +343,7 @@ TEST_CASE("revert after a converged SNES solve") {
 
 TEST_CASE("ElementPolicy type traits") {
     using HomoPolicy = SingleElementPolicy<
-        ContinuumElement<ThreeDimensionalMaterial, NDOF, fall_n::kin::SmallStrain>>;
+        ContinuumElement<fall_n::mat::ThreeDimensionalMaterial, NDOF, fall_n::kin::SmallStrain>>;
 
     static_assert(ElementPolicyLike<HomoPolicy>,
         "SingleElementPolicy must satisfy ElementPolicyLike");

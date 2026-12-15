@@ -144,12 +144,12 @@ int main(int argc, char** argv)
     std::println("Hex27 cell: {} nodes, {} integration points, {} dof", nn, ngp, ndof);
     std::println("");
 
-    Material<ThreeDimensionalMaterial> material{
-        ContinuumCyclicCrackBandConcreteMaterial{
-            CyclicCrackBandConcrete3D{30.0, 30000.0, 0.2, 3.0, 0.06, 60.0}},
-        InelasticUpdate{}};
+    Material<mat::ThreeDimensionalMaterial> material{
+        mat::ContinuumCyclicCrackBandConcreteMaterial{
+            mat::CyclicCrackBandConcrete3D{30.0, 30000.0, 0.2, 3.0, 0.06, 60.0}},
+        mat::InelasticUpdate{}};
 
-    using ContElem = ContinuumElement<ThreeDimensionalMaterial, 3, kin::SmallStrain>;
+    using ContElem = ContinuumElement<mat::ThreeDimensionalMaterial, 3, kin::SmallStrain>;
     ContElem elem{&geo, material};
 
     Eigen::VectorXd u_e(static_cast<Eigen::Index>(ndof));
@@ -209,7 +209,7 @@ int main(int argc, char** argv)
     report("copy of one FEM_Element (type-erased checkpoint)");
 
     reset();
-    { Material<ThreeDimensionalMaterial> mcopy = material;
+    { Material<mat::ThreeDimensionalMaterial> mcopy = material;
       if (mcopy.supports_state_injection() && false) std::println(""); }
     report("copy of one Material<> (one Gauss point)");
 

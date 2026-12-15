@@ -31,6 +31,8 @@
 //
 // =============================================================================
 
+namespace fall_n::mat {
+
 template <typename R, typename Relation>
 concept ConsistencyResidualPolicy = requires(
     const R& residual,
@@ -165,5 +167,7 @@ struct FiniteDifferenceConsistencyJacobian {
         return (rp - rm) / (2.0 * h);
     }
 };
+
+}  // namespace fall_n::mat
 
 #endif // FN_CONSISTENCY_FUNCTION_HH

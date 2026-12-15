@@ -54,7 +54,7 @@
 #include <fall_n/math/Tensor4.hh>
 #include <fall_n/math/stress.hh>
 
-namespace continuum {
+namespace fall_n::mat {
 
 
 // =============================================================================
@@ -333,6 +333,6 @@ static_assert(HyperelasticModelConcept<CompressibleNeoHookean<2>>);
 static_assert(HyperelasticModelConcept<CompressibleNeoHookean<3>>);
 
 
-} // namespace continuum
+}  // namespace fall_n::mat
 
 #endif // FALL_N_HYPERELASTIC_MODEL_HH

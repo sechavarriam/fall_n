@@ -65,30 +65,34 @@ struct TensileCrackBandDamageConcreteProxy3DState {
     std::array<bool, 3> crack_closed{false, false, false};
 
     // Running maxima of max(sigma_1, 0) and of the Tresca radius.
-    static constexpr FractureHistoryMeasure fracture_history_measure =
-        FractureHistoryMeasure::principal_peak;
+    static constexpr fall_n::mat::FractureHistoryMeasure fracture_history_measure =
+        fall_n::mat::FractureHistoryMeasure::principal_peak;
     double sigma_o_max{0.0};
     double tau_o_max{0.0};
 
     [[nodiscard]] double d() const noexcept { return damage; }
 };
 
+namespace fall_n::mat {
+
 /// Exported fields: damage, smeared cracks and fracturing history.
 inline void fields(const TensileCrackBandDamageConcreteProxy3DState& s, InternalFieldSnapshot& out)
 {
     out.damage = s.damage;
-    field_export::set_cracks(out, s);
-    field_export::set_fracture_history(out, s);
+    set_cracks(out, s);
+    set_fracture_history(out, s);
 }
 static_assert(FieldSource<TensileCrackBandDamageConcreteProxy3DState>);
+
+}  // namespace fall_n::mat
 
 class TensileCrackBandDamageConcreteProxy3D {
 
 public:
-    using MaterialPolicyT = ThreeDimensionalMaterial;
+    using MaterialPolicyT = fall_n::mat::ThreeDimensionalMaterial;
     using KinematicT = typename MaterialPolicyT::StrainT;
     using ConjugateT = typename MaterialPolicyT::StressT;
-    using TangentT = TangentMatrix<KinematicT, ConjugateT>;
+    using TangentT = fall_n::mat::TangentMatrix<KinematicT, ConjugateT>;
     using InternalVariablesT = TensileCrackBandDamageConcreteProxy3DState;
 
     using StrainT = KinematicT;
@@ -395,7 +399,7 @@ public:
         const InternalVariablesT& alpha) const
     {
         return compute_response(
-            continuum::make_kinematic_measure<KinematicT>(kin),
+            fall_n::mat::make_kinematic_measure<KinematicT>(kin),
             alpha);
     }
 
@@ -404,7 +408,7 @@ public:
         const InternalVariablesT& alpha) const
     {
         return tangent(
-            continuum::make_kinematic_measure<KinematicT>(kin),
+            fall_n::mat::make_kinematic_measure<KinematicT>(kin),
             alpha);
     }
 
@@ -412,7 +416,7 @@ public:
         InternalVariablesT& alpha,
         const fall_n::kin::Measures<3>& kin) const
     {
-        commit(alpha, continuum::make_kinematic_measure<KinematicT>(kin));
+        commit(alpha, fall_n::mat::make_kinematic_measure<KinematicT>(kin));
     }
 
     [[nodiscard]] ConjugateT compute_response(const KinematicT& strain) const
@@ -429,13 +433,13 @@ public:
         const fall_n::kin::Measures<3>& kin) const
     {
         return compute_response(
-            continuum::make_kinematic_measure<KinematicT>(kin));
+            fall_n::mat::make_kinematic_measure<KinematicT>(kin));
     }
 
     [[nodiscard]] TangentT tangent(
         const fall_n::kin::Measures<3>& kin) const
     {
-        return tangent(continuum::make_kinematic_measure<KinematicT>(kin));
+        return tangent(fall_n::mat::make_kinematic_measure<KinematicT>(kin));
     }
 
     void update(const KinematicT& strain)
@@ -445,7 +449,7 @@ public:
 
     void update(const fall_n::kin::Measures<3>& kin)
     {
-        update(continuum::make_kinematic_measure<KinematicT>(kin));
+        update(fall_n::mat::make_kinematic_measure<KinematicT>(kin));
     }
 
     [[nodiscard]] const InternalVariablesT& internal_state() const
@@ -463,15 +467,15 @@ private:
 };
 
 static_assert(
-    ConstitutiveRelation<TensileCrackBandDamageConcreteProxy3D>,
+    fall_n::mat::ConstitutiveRelation<TensileCrackBandDamageConcreteProxy3D>,
     "TensileCrackBandDamageConcreteProxy3D must satisfy ConstitutiveRelation");
 
 static_assert(
-    InelasticConstitutiveRelation<TensileCrackBandDamageConcreteProxy3D>,
+    fall_n::mat::InelasticConstitutiveRelation<TensileCrackBandDamageConcreteProxy3D>,
     "TensileCrackBandDamageConcreteProxy3D must satisfy InelasticConstitutiveRelation");
 
 static_assert(
-    ExternallyStateDrivenConstitutiveRelation<
+    fall_n::mat::ExternallyStateDrivenConstitutiveRelation<
         TensileCrackBandDamageConcreteProxy3D>,
     "TensileCrackBandDamageConcreteProxy3D must support external state");
 

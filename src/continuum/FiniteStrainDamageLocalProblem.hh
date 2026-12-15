@@ -23,9 +23,8 @@
 #include "../materials/DeformationLaw.hh"
 #include "../materials/local_problem/ContinuumLocalProblem.hh"
 
-namespace continuum {
 
-namespace damage {
+namespace fall_n::mat {
 
 struct IsotropicDamageState {
     double kappa{0.0};
@@ -41,11 +40,21 @@ inline void fields(const IsotropicDamageState& s, InternalFieldSnapshot& out)
 }
 static_assert(FieldSource<IsotropicDamageState>);
 
+}  // namespace fall_n::mat
+
+
+namespace fall_n::mat::detail {
+
 struct DamageTrialState {
     double driving_force{0.0};
     double target_kappa{0.0};
     double target_damage{0.0};
 };
+
+}  // namespace fall_n::mat::detail
+
+
+namespace fall_n::mat {
 
 template <std::size_t dim>
 struct PositiveGreenLagrangeEquivalentStrain {
@@ -255,6 +264,11 @@ concept DifferentiableDamageEvolutionPolicy =
     { evolution.degradation_derivative(damage) } -> std::convertible_to<double>;
 };
 
+}  // namespace fall_n::mat
+
+
+namespace fall_n::mat::detail {
+
 template <typename Relation>
 concept FiniteStrainDamageRelationLike =
     ExternallyStateDrivenContinuumRelation<Relation> &&
@@ -267,6 +281,11 @@ concept FiniteStrainDamageRelationLike =
     { alpha.kappa } -> std::convertible_to<double>;
     { alpha.damage } -> std::convertible_to<double>;
 };
+
+}  // namespace fall_n::mat::detail
+
+
+namespace fall_n::mat {
 
 // Local rate-independent damage update:
 //   kappa_{n+1} = max(kappa_n, Y(kin_{n+1}))
@@ -287,13 +306,13 @@ struct RateIndependentDamageLocalProblem {
     using JacobianT = Eigen::Matrix2d;
 
     template <typename Relation>
-    using ContextT = continuum_local_problem::Context<Relation, DamageTrialState>;
+    using ContextT = Context<Relation, detail::DamageTrialState>;
 
     template <typename Relation>
-    using ResultT = continuum_local_problem::UpdateResult<Relation>;
+    using ResultT = UpdateResult<Relation>;
 
     template <typename Relation>
-        requires FiniteStrainDamageRelationLike<Relation>
+        requires detail::FiniteStrainDamageRelationLike<Relation>
     [[nodiscard]] auto make_context(
         const Relation& relation,
         const fall_n::kin::Measures<Relation::MaterialPolicyT::dim>& kin,
@@ -362,7 +381,7 @@ struct RateIndependentDamageLocalProblem {
     }
 
     template <typename Relation>
-        requires FiniteStrainDamageRelationLike<Relation>
+        requires detail::FiniteStrainDamageRelationLike<Relation>
     [[nodiscard]] bool is_inelastic(
         [[maybe_unused]] const Relation& relation,
         const ContextT<Relation>& context) const
@@ -372,7 +391,7 @@ struct RateIndependentDamageLocalProblem {
     }
 
     template <typename Relation>
-        requires FiniteStrainDamageRelationLike<Relation>
+        requires detail::FiniteStrainDamageRelationLike<Relation>
     [[nodiscard]] ResultT<Relation> elastic_result(
         const Relation& relation,
         const ContextT<Relation>& context) const
@@ -386,7 +405,7 @@ struct RateIndependentDamageLocalProblem {
     }
 
     template <typename Relation>
-        requires FiniteStrainDamageRelationLike<Relation>
+        requires detail::FiniteStrainDamageRelationLike<Relation>
     [[nodiscard]] ResultT<Relation> finalize(
         const Relation& relation,
         const ContextT<Relation>& context,
@@ -407,8 +426,7 @@ struct RateIndependentDamageLocalProblem {
     }
 };
 
-} // namespace damage
+}  // namespace fall_n::mat
 
-} // namespace continuum
 
 #endif // FALL_N_FINITE_STRAIN_DAMAGE_LOCAL_PROBLEM_HH

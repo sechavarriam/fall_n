@@ -79,7 +79,7 @@ private:
     static constexpr std::size_t num_strains = ShellPolicy::StrainT::num_components; // 8
 
     using StateVariableT   = typename ShellPolicy::StateVariableT;
-    using MaterialT        = Material<ShellPolicy>;
+    using MaterialT        = fall_n::Material<ShellPolicy>;
     using MaterialSectionT = MaterialSection<ShellPolicy, dim>;
 
     static constexpr std::size_t dofs_per_node = 6;
@@ -664,17 +664,17 @@ public:
 // =============================================================================
 
 // MITC4: 4-node bilinear (backward-compatible with original ShellElement)
-template <typename ShellPolicy = MindlinReissnerShell3D,
+template <typename ShellPolicy = fall_n::mat::MindlinReissnerShell3D,
           typename KinPolicy   = fall_n::kin::shell::SmallRotation>
 using MITC4Shell = MITCShellElement<4, ShellPolicy, fall_n::kin::shell::MITC4Shear, KinPolicy>;
 
 // MITC9: 9-node biquadratic
-template <typename ShellPolicy = MindlinReissnerShell3D,
+template <typename ShellPolicy = fall_n::mat::MindlinReissnerShell3D,
           typename KinPolicy   = fall_n::kin::shell::SmallRotation>
 using MITC9Shell = MITCShellElement<9, ShellPolicy, fall_n::kin::shell::MITC9Shear, KinPolicy>;
 
 // MITC16: 16-node bicubic
-template <typename ShellPolicy = MindlinReissnerShell3D,
+template <typename ShellPolicy = fall_n::mat::MindlinReissnerShell3D,
           typename KinPolicy   = fall_n::kin::shell::SmallRotation>
 using MITC16Shell = MITCShellElement<16, ShellPolicy, fall_n::kin::shell::MITC16Shear, KinPolicy>;
 
@@ -693,7 +693,7 @@ static_assert(FiniteElement<MITC9Shell<>>,
 static_assert(FiniteElement<MITC16Shell<>>,
     "MITC16Shell must satisfy FiniteElement");
 
-static_assert(FiniteElement<MITC4Shell<MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>>,
+static_assert(FiniteElement<MITC4Shell<fall_n::mat::MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>>,
     "MITC4Shell with the corotational shell implementation must satisfy FiniteElement");
 
 

@@ -27,6 +27,8 @@
 //
 // =============================================================================
 
+namespace fall_n::mat {
+
 struct VonMises {
 
     // Equivalent (von Mises) stress:  σ_eq = √(3/2) ‖s‖
@@ -61,6 +63,8 @@ struct VonMises {
 static_assert(YieldCriterion<VonMises, 6>, "VonMises must satisfy YieldCriterion<6>");
 static_assert(YieldCriterion<VonMises, 3>, "VonMises must satisfy YieldCriterion<3>");
 static_assert(YieldCriterion<VonMises, 1>, "VonMises must satisfy YieldCriterion<1>");
+
+}  // namespace fall_n::mat
 
 
 #endif // FN_VON_MISES_HH

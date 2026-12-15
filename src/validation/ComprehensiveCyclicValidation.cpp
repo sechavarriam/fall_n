@@ -29,7 +29,7 @@ namespace fall_n::table_cyclic_validation {
 // ─────────────────────────────────────────────────────────────────────────────
 //  Helper: build the V2 RC column section material
 // ─────────────────────────────────────────────────────────────────────────────
-static Material<TimoshenkoBeam3D> make_v2_column_section()
+static Material<mat::TimoshenkoBeam3D> make_v2_column_section()
 {
     return make_rc_rect_column_section({
         .bx = v2::COL_BX,
@@ -214,7 +214,7 @@ static std::vector<StepRecord> run_v2_beam_impl(
 
     using BeamPolicy = SingleElementPolicy<TimoshenkoBeamN<N>>;
     using BeamModel  =
-        Model<TimoshenkoBeam3D, kin::SmallStrain, NDOF, BeamPolicy>;
+        Model<mat::TimoshenkoBeam3D, kin::SmallStrain, NDOF, BeamPolicy>;
 
     Domain<3> domain;
     PetscInt tag = 0;
@@ -254,7 +254,7 @@ static std::vector<StepRecord> run_v2_beam_impl(
     PetscOptionsSetValue(nullptr, "-ksp_type", "preonly");
     PetscOptionsSetValue(nullptr, "-pc_type", "lu");
 
-    fall_n::NonlinearAnalysis<TimoshenkoBeam3D, kin::SmallStrain, NDOF,
+    fall_n::NonlinearAnalysis<mat::TimoshenkoBeam3D, kin::SmallStrain, NDOF,
                       BeamPolicy>
         nl{&model};
 
@@ -373,24 +373,24 @@ static std::vector<StepRecord> run_v2_continuum_impl(
     auto& domain = result.domain;
     auto& grid   = result.grid;
 
-    KoBatheConcrete3D concrete_impl{
+    mat::KoBatheConcrete3D concrete_impl{
         v2::COL_FPC,
-        KoBathe3DCrackStabilization::stabilized_default(),
+        mat::KoBathe3DCrackStabilization::stabilized_default(),
         kobathe3d_options_from_environment()};
     concrete_impl.set_consistent_tangent(true);
-    InelasticMaterial<KoBatheConcrete3D> concrete_inst{std::move(concrete_impl)};
-    Material<ThreeDimensionalMaterial> concrete_mat{concrete_inst,
-                                                    InelasticUpdate{}};
+    mat::InelasticMaterial<mat::KoBatheConcrete3D> concrete_inst{std::move(concrete_impl)};
+    Material<mat::ThreeDimensionalMaterial> concrete_mat{concrete_inst,
+                                                    mat::InelasticUpdate{}};
 
-    MenegottoPintoSteel steel_impl{v2::STEEL_E, v2::STEEL_FY, v2::STEEL_B};
-    InelasticMaterial<MenegottoPintoSteel> steel_inst{std::move(steel_impl)};
-    Material<UniaxialMaterial> steel_mat{std::move(steel_inst),
-                                         InelasticUpdate{}};
+    mat::MenegottoPintoSteel steel_impl{v2::STEEL_E, v2::STEEL_FY, v2::STEEL_B};
+    mat::InelasticMaterial<mat::MenegottoPintoSteel> steel_inst{std::move(steel_impl)};
+    Material<mat::UniaxialMaterial> steel_mat{std::move(steel_inst),
+                                         mat::InelasticUpdate{}};
 
     using HexElem =
-        ContinuumElement<ThreeDimensionalMaterial, 3, kin::SmallStrain>;
+        ContinuumElement<mat::ThreeDimensionalMaterial, 3, kin::SmallStrain>;
     using MixedModel =
-        Model<ThreeDimensionalMaterial, kin::SmallStrain, 3,
+        Model<mat::ThreeDimensionalMaterial, kin::SmallStrain, 3,
               MultiElementPolicy>;
 
     std::vector<FEM_Element> elements;
@@ -457,7 +457,7 @@ static std::vector<StepRecord> run_v2_continuum_impl(
     PetscOptionsSetValue(nullptr, "-ksp_type", "preonly");
     PetscOptionsSetValue(nullptr, "-pc_type", "lu");
 
-    fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, kin::SmallStrain, 3,
+    fall_n::NonlinearAnalysis<mat::ThreeDimensionalMaterial, kin::SmallStrain, 3,
                       MultiElementPolicy>
         nl{&model};
 
@@ -601,7 +601,7 @@ std::vector<StepRecord> run_v2_fe2(
 
     using BeamPolicy = SingleElementPolicy<TimoshenkoBeamN<N_MACRO>>;
     using BeamModel  =
-        Model<TimoshenkoBeam3D, kin::SmallStrain, NDOF, BeamPolicy>;
+        Model<mat::TimoshenkoBeam3D, kin::SmallStrain, NDOF, BeamPolicy>;
 
     // --- Macro model ---
     Domain<3> macro_domain;
@@ -758,7 +758,7 @@ std::vector<StepRecord> run_v2_fe2(
         evolver.set_min_crack_opening(cfg.min_crack_opening);
 
         // --- Macro NL analysis with step-by-step control ---
-        fall_n::NonlinearAnalysis<TimoshenkoBeam3D, kin::SmallStrain, NDOF,
+        fall_n::NonlinearAnalysis<mat::TimoshenkoBeam3D, kin::SmallStrain, NDOF,
                           BeamPolicy>
             nl{&model};
 

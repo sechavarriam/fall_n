@@ -241,7 +241,7 @@ private:
         // Build a lookup: for each target element, get snapshots once
         struct ElemSnap {
             std::size_t elem_idx;
-            std::vector<SectionConstitutiveSnapshot> snaps;
+            std::vector<mat::SectionConstitutiveSnapshot> snaps;
         };
         std::vector<ElemSnap> snap_cache;
         snap_cache.reserve(target_elements_.size());

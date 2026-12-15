@@ -76,13 +76,13 @@ struct CurveRun {
 
 // Elastic reference: 20 load steps up to a total load of 1.
 static CurveRun run_elastic_reference() {
-    using Policy = ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::ThreeDimensionalMaterial;
 
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
-    ContinuumIsotropicElasticMaterial elastic_site{E_mod, nu};
-    Material<Policy> mat{elastic_site, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{E_mod, nu};
+    fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
     Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_z(0.0);
@@ -106,13 +106,13 @@ static CurveRun run_elastic_reference() {
 
 // J2 plasticity: 20 load steps with up to 4 bisection levels, same load.
 static CurveRun run_j2_incremental() {
-    using Policy = ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::ThreeDimensionalMaterial;
 
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
-    J2PlasticMaterial3D j2_site{E_mod, nu, sigma_y, H_hard};
-    Material<Policy> mat{j2_site, InelasticUpdate{}};
+    fall_n::mat::J2PlasticMaterial3D j2_site{E_mod, nu, sigma_y, H_hard};
+    fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
 
     Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_z(0.0);
@@ -258,13 +258,13 @@ TEST_CASE("load-displacement table") {
 // =============================================================================
 
 TEST_CASE("internal field snapshot exposes the plastic strain") {
-    using Policy = ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::ThreeDimensionalMaterial;
 
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
-    J2PlasticMaterial3D j2_site{E_mod, nu, sigma_y, H_hard};
-    Material<Policy> mat{j2_site, InelasticUpdate{}};
+    fall_n::mat::J2PlasticMaterial3D j2_site{E_mod, nu, sigma_y, H_hard};
+    fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
 
     Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_z(0.0);
@@ -309,13 +309,13 @@ TEST_CASE("internal field snapshot exposes the plastic strain") {
 // =============================================================================
 
 TEST_CASE("explicit revert after commit preserves the committed state") {
-    using Policy = ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::ThreeDimensionalMaterial;
 
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
-    J2PlasticMaterial3D j2_site{E_mod, nu, sigma_y, H_hard};
-    Material<Policy> mat{j2_site, InelasticUpdate{}};
+    fall_n::mat::J2PlasticMaterial3D j2_site{E_mod, nu, sigma_y, H_hard};
+    fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
 
     Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_z(0.0);
@@ -358,13 +358,13 @@ TEST_CASE("explicit revert after commit preserves the committed state") {
 // =============================================================================
 
 TEST_CASE("loading leaves accumulated plastic strain") {
-    using Policy = ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::ThreeDimensionalMaterial;
 
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
-    J2PlasticMaterial3D j2_site{E_mod, nu, sigma_y, H_hard};
-    Material<Policy> mat{j2_site, InelasticUpdate{}};
+    fall_n::mat::J2PlasticMaterial3D j2_site{E_mod, nu, sigma_y, H_hard};
+    fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
 
     Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_z(0.0);
@@ -392,15 +392,15 @@ TEST_CASE("loading leaves accumulated plastic strain") {
 // =============================================================================
 
 TEST_CASE("PETSc RAII wrappers are destroyed without abort") {
-    using Policy = ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::ThreeDimensionalMaterial;
 
     // All PETSc objects are created and destroyed within this scope.
     {
         fall_n::Domain<DIM> D;
         fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
-        ContinuumIsotropicElasticMaterial elastic_site{E_mod, nu};
-        Material<Policy> mat{elastic_site, ElasticUpdate{}};
+        fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{E_mod, nu};
+        fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
         Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
         M.fix_z(0.0);

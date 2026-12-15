@@ -259,7 +259,7 @@ std::vector<StepRecord> run_case(
     PetscOptionsSetValue(nullptr, "-ksp_type",  "preonly");
     PetscOptionsSetValue(nullptr, "-pc_type",   "lu");
 
-    fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, kin::SmallStrain, 3,
+    fall_n::NonlinearAnalysis<mat::ThreeDimensionalMaterial, kin::SmallStrain, 3,
                       ElemPolicyT> nl{&model};
 
     // Capture full imposed-solution snapshot
@@ -425,13 +425,13 @@ int main(int argc, char** argv)
         auto [domain, grid] = mesh::make_box(spec);
 
         // Material
-        InelasticMaterial<KoBatheConcrete3D> mat_inst{
-            cfg.fc, KoBathe3DCrackStabilization::stabilized_default(),
+        mat::InelasticMaterial<mat::KoBatheConcrete3D> mat_inst{
+            cfg.fc, mat::KoBathe3DCrackStabilization::stabilized_default(),
             kobathe3d_options_from_environment()};
-        Material<ThreeDimensionalMaterial> mat{mat_inst, InelasticUpdate{}};
+        Material<mat::ThreeDimensionalMaterial> mat{mat_inst, mat::InelasticUpdate{}};
 
         // Model
-        using Policy = ThreeDimensionalMaterial;
+        using Policy = mat::ThreeDimensionalMaterial;
         Model<Policy, kin::SmallStrain, 3> model{domain, mat};
 
         // BCs: fix MinZ face, impose rotation on MaxZ face
@@ -478,20 +478,20 @@ int main(int argc, char** argv)
         auto& rebar_range = rd.rebar_range;
 
         // ── Build heterogeneous element vector ──────────────────────
-        InelasticMaterial<KoBatheConcrete3D> concrete_inst{
-            cfg.fc, KoBathe3DCrackStabilization::stabilized_default(),
+        mat::InelasticMaterial<mat::KoBatheConcrete3D> concrete_inst{
+            cfg.fc, mat::KoBathe3DCrackStabilization::stabilized_default(),
             kobathe3d_options_from_environment()};
-        Material<ThreeDimensionalMaterial> concrete_mat{
-            concrete_inst, InelasticUpdate{}};
+        Material<mat::ThreeDimensionalMaterial> concrete_mat{
+            concrete_inst, mat::InelasticUpdate{}};
 
         RebarSteelConfig steel_cfg{cfg.E_s, cfg.fy, cfg.b_s,
                                    cfg.R0, cfg.cR1, cfg.cR2};
-        InelasticMaterial<MenegottoPintoSteel> steel_inst{
+        mat::InelasticMaterial<mat::MenegottoPintoSteel> steel_inst{
             steel_cfg.E_s, steel_cfg.fy, steel_cfg.b,
             steel_cfg.R0, steel_cfg.cR1, steel_cfg.cR2};
-        Material<UniaxialMaterial> rebar_mat{steel_inst, InelasticUpdate{}};
+        Material<mat::UniaxialMaterial> rebar_mat{steel_inst, mat::InelasticUpdate{}};
 
-        using HexElem = ContinuumElement<ThreeDimensionalMaterial, 3,
+        using HexElem = ContinuumElement<mat::ThreeDimensionalMaterial, 3,
                                          kin::SmallStrain>;
 
         std::vector<FEM_Element> elements;
@@ -514,7 +514,7 @@ int main(int argc, char** argv)
         }
 
         // ── Build model with MultiElementPolicy ────────────────────
-        Model<ThreeDimensionalMaterial, kin::SmallStrain, 3,
+        Model<mat::ThreeDimensionalMaterial, kin::SmallStrain, 3,
               MultiElementPolicy> model{domain, std::move(elements)};
 
         // BCs: fix MinZ face, impose rotation on MaxZ face

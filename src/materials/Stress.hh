@@ -9,6 +9,8 @@
 
 
 
+namespace fall_n::mat {
+
 template <std::size_t N> requires(N > 0)
 class Stress : public VoigtVector<N> {
 
@@ -23,6 +25,8 @@ class Stress : public VoigtVector<N> {
     constexpr ~Stress() = default;
     
 };
+
+}  // namespace fall_n::mat
 
 
 

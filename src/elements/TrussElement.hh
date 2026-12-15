@@ -47,7 +47,7 @@ class TrussElement {
     };
 
     fall_n::mesh::Cell<Dim>* geometry_{};
-    std::vector<Material<UniaxialMaterial>> materials_{};
+    std::vector<fall_n::Material<fall_n::mat::UniaxialMaterial>> materials_{};
     double area_{0.0};
     double reference_length_{0.0};
     double density_{0.0};
@@ -75,7 +75,7 @@ class TrussElement {
         }
     }
 
-    void initialize_material_sites_(Material<UniaxialMaterial> prototype)
+    void initialize_material_sites_(fall_n::Material<fall_n::mat::UniaxialMaterial> prototype)
     {
         materials_.clear();
         materials_.reserve(geometry_->num_points());
@@ -216,23 +216,23 @@ class TrussElement {
     {
         for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
             const auto state = evaluate_quadrature_state_(gp, u_e);
-            Strain<1> strain(state.strain);
+            fall_n::mat::Strain<1> strain(state.strain);
             materials_[gp].commit(strain);
             materials_[gp].update_state(std::move(strain));
         }
     }
 
-    [[nodiscard]] std::vector<GaussFieldRecord> collect_gauss_fields_(
+    [[nodiscard]] std::vector<fall_n::mat::GaussFieldRecord> collect_gauss_fields_(
         const FVectorT& u_e) const
     {
-        std::vector<GaussFieldRecord> records;
+        std::vector<fall_n::mat::GaussFieldRecord> records;
         records.reserve(materials_.size());
         for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
             const auto state = evaluate_quadrature_state_(gp, u_e);
             const auto sigma =
-                materials_[gp].compute_response(Strain<1>{state.strain});
+                materials_[gp].compute_response(fall_n::mat::Strain<1>{state.strain});
 
-            GaussFieldRecord rec;
+            fall_n::mat::GaussFieldRecord rec;
             rec.strain = {state.strain, 0.0, 0.0, 0.0, 0.0, 0.0};
             rec.stress = {sigma.components(), 0.0, 0.0, 0.0, 0.0, 0.0};
             rec.snapshot = materials_[gp].internal_field_snapshot();
@@ -244,7 +244,7 @@ class TrussElement {
 public:
     TrussElement(
         fall_n::mesh::Cell<Dim>* geometry,
-        Material<UniaxialMaterial> material,
+        fall_n::Material<fall_n::mat::UniaxialMaterial> material,
         double area)
         : geometry_{geometry}
         , area_{area}
@@ -283,23 +283,23 @@ public:
         return use_green_lagrange_strain_;
     }
 
-    [[nodiscard]] const Material<UniaxialMaterial>& material() const noexcept
+    [[nodiscard]] const fall_n::Material<fall_n::mat::UniaxialMaterial>& material() const noexcept
     {
         return materials_.front();
     }
 
-    [[nodiscard]] Material<UniaxialMaterial>& material() noexcept
+    [[nodiscard]] fall_n::Material<fall_n::mat::UniaxialMaterial>& material() noexcept
     {
         return materials_.front();
     }
 
-    [[nodiscard]] const std::vector<Material<UniaxialMaterial>>& materials() const
+    [[nodiscard]] const std::vector<fall_n::Material<fall_n::mat::UniaxialMaterial>>& materials() const
         noexcept
     {
         return materials_;
     }
 
-    [[nodiscard]] std::vector<Material<UniaxialMaterial>>& materials() noexcept
+    [[nodiscard]] std::vector<fall_n::Material<fall_n::mat::UniaxialMaterial>>& materials() noexcept
     {
         return materials_;
     }
@@ -353,7 +353,7 @@ public:
         for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
             const auto state = evaluate_quadrature_state_(gp, u_e);
             const auto sigma =
-                materials_[gp].compute_response(Strain<1>{state.strain});
+                materials_[gp].compute_response(fall_n::mat::Strain<1>{state.strain});
             f_e += (area_ * state.weight_measure * sigma.components()) *
                    state.B.transpose();
         }
@@ -379,7 +379,7 @@ public:
         for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
             const auto state = evaluate_quadrature_state_(gp, u_e);
             const auto sigma =
-                materials_[gp].compute_response(Strain<1>{state.strain});
+                materials_[gp].compute_response(fall_n::mat::Strain<1>{state.strain});
             f_e += (area_ * state.weight_measure * sigma.components()) *
                    state.B.transpose();
         }
@@ -397,11 +397,11 @@ public:
         for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
             const auto state = evaluate_quadrature_state_(gp, u_e);
             const double Et =
-                materials_[gp].tangent(Strain<1>{state.strain})(0, 0);
+                materials_[gp].tangent(fall_n::mat::Strain<1>{state.strain})(0, 0);
             K_e += (area_ * state.weight_measure * Et) *
                    (state.B.transpose() * state.B);
             const auto sigma =
-                materials_[gp].compute_response(Strain<1>{state.strain});
+                materials_[gp].compute_response(fall_n::mat::Strain<1>{state.strain});
             add_green_lagrange_geometric_stiffness_(
                 K_e, state, sigma.components());
         }
@@ -422,11 +422,11 @@ public:
         for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
             const auto state = evaluate_quadrature_state_(gp, u_e);
             const double Et =
-                materials_[gp].tangent(Strain<1>{state.strain})(0, 0);
+                materials_[gp].tangent(fall_n::mat::Strain<1>{state.strain})(0, 0);
             K_e += (area_ * state.weight_measure * Et) *
                    (state.B.transpose() * state.B);
             const auto sigma =
-                materials_[gp].compute_response(Strain<1>{state.strain});
+                materials_[gp].compute_response(fall_n::mat::Strain<1>{state.strain});
             add_green_lagrange_geometric_stiffness_(
                 K_e, state, sigma.components());
         }
@@ -465,7 +465,7 @@ public:
         }
     }
 
-    void inject_material_state(impl::StateRef state)
+    void inject_material_state(fall_n::mat::StateRef state)
     {
         for (auto& material : materials_) {
             material.inject_internal_state(state);
@@ -482,14 +482,14 @@ public:
                    });
     }
 
-    [[nodiscard]] std::vector<GaussFieldRecord> collect_gauss_fields(Vec u_local) const
+    [[nodiscard]] std::vector<fall_n::mat::GaussFieldRecord> collect_gauss_fields(Vec u_local) const
     {
         auto& self = const_cast<TrussElement&>(*this);
         const FVectorT u_e = self.extract_element_dofs_fixed_(u_local);
         return collect_gauss_fields_(u_e);
     }
 
-    [[nodiscard]] std::vector<GaussFieldRecord> collect_gauss_fields(
+    [[nodiscard]] std::vector<fall_n::mat::GaussFieldRecord> collect_gauss_fields(
         const Eigen::VectorXd& u_e_dyn) const
     {
         if (u_e_dyn.size() != TD) {

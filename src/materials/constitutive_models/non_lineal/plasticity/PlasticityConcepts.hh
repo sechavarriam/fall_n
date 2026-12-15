@@ -24,6 +24,8 @@
 //
 // =============================================================================
 
+namespace fall_n::mat {
+
 template <std::size_t N>
 struct TrialState {
     Eigen::Vector<double, N> stress;              // σ_trial = C_e · (ε − ε^p)
@@ -96,7 +98,7 @@ struct PlasticInternalVariables {
 template <std::size_t N, typename HardeningStateT>
 void fields(const PlasticInternalVariables<N, HardeningStateT>& s, InternalFieldSnapshot& out)
 {
-    field_export::set_plastic_strain(out, s.eps_p());
+    set_plastic_strain(out, s.eps_p());
     if constexpr (requires { s.eps_bar_p(); }) {
         out.equivalent_plastic_strain = s.eps_bar_p();
     }
@@ -216,6 +218,8 @@ concept FlowRule = requires(
 {
     { f.direction(yield, trial) } -> std::same_as<Eigen::Vector<double, N>>;
 };
+
+}  // namespace fall_n::mat
 
 
 #endif // FN_PLASTICITY_CONCEPTS_HH

@@ -12,7 +12,7 @@
 
 namespace {
 
-Strain<6> make_strain(double exx,
+fall_n::mat::Strain<6> make_strain(double exx,
                       double eyy,
                       double ezz,
                       double gyz = 0.0,
@@ -21,14 +21,14 @@ Strain<6> make_strain(double exx,
 {
     Eigen::Matrix<double, 6, 1> v;
     v << exx, eyy, ezz, gyz, gxz, gxy;
-    Strain<6> strain;
+    fall_n::mat::Strain<6> strain;
     strain.set_components(v);
     return strain;
 }
 
-Strain<1> make_uniaxial(double eps)
+fall_n::mat::Strain<1> make_uniaxial(double eps)
 {
-    Strain<1> strain;
+    fall_n::mat::Strain<1> strain;
     strain.set_components(eps);
     return strain;
 }
@@ -38,7 +38,7 @@ bool close(double lhs, double rhs, double scale = 1.0)
     return std::abs(lhs - rhs) <= 1.0e-10 * std::max(scale, 1.0);
 }
 
-const KentParkConcreteTensionConfig tension{
+const fall_n::mat::KentParkConcreteTensionConfig tension{
     .tensile_strength = 0.02 * 30.0,
     .softening_multiplier = 0.50,
     .residual_tangent_ratio = 1.0e-6,
@@ -47,15 +47,15 @@ const KentParkConcreteTensionConfig tension{
 
 } // namespace
 
-static_assert(ConstitutiveRelation<ComponentwiseKentParkConcrete3D>);
-static_assert(InelasticConstitutiveRelation<ComponentwiseKentParkConcrete3D>);
+static_assert(fall_n::mat::ConstitutiveRelation<ComponentwiseKentParkConcrete3D>);
+static_assert(fall_n::mat::InelasticConstitutiveRelation<ComponentwiseKentParkConcrete3D>);
 static_assert(
-    ExternallyStateDrivenConstitutiveRelation<
+    fall_n::mat::ExternallyStateDrivenConstitutiveRelation<
         ComponentwiseKentParkConcrete3D>);
 
 TEST_CASE("loaded axis follows the uniaxial Kent-Park law over a cyclic history")
 {
-    KentParkConcrete uniaxial{30.0, tension};
+    fall_n::mat::KentParkConcrete uniaxial{30.0, tension};
     ComponentwiseKentParkConcrete3D concrete{30.0, tension, 0.20};
 
     auto one_d_state = KentParkState{};

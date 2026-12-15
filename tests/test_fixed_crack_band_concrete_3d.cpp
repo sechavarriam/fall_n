@@ -12,7 +12,7 @@
 
 namespace {
 
-Strain<6> make_strain(double exx,
+fall_n::mat::Strain<6> make_strain(double exx,
                       double eyy,
                       double ezz,
                       double gyz = 0.0,
@@ -21,22 +21,22 @@ Strain<6> make_strain(double exx,
 {
     Eigen::Matrix<double, 6, 1> v;
     v << exx, eyy, ezz, gyz, gxz, gxy;
-    Strain<6> strain;
+    fall_n::mat::Strain<6> strain;
     strain.set_components(v);
     return strain;
 }
 
-FixedCrackBandConcrete3D make_concrete()
+fall_n::mat::FixedCrackBandConcrete3D make_concrete()
 {
-    return FixedCrackBandConcrete3D{30.0, 30000.0, 0.20, 2.0, 0.06, 100.0};
+    return fall_n::mat::FixedCrackBandConcrete3D{30.0, 30000.0, 0.20, 2.0, 0.06, 100.0};
 }
 
 } // namespace
 
-static_assert(ConstitutiveRelation<FixedCrackBandConcrete3D>);
-static_assert(InelasticConstitutiveRelation<FixedCrackBandConcrete3D>);
+static_assert(fall_n::mat::ConstitutiveRelation<fall_n::mat::FixedCrackBandConcrete3D>);
+static_assert(fall_n::mat::InelasticConstitutiveRelation<fall_n::mat::FixedCrackBandConcrete3D>);
 static_assert(
-    ExternallyStateDrivenConstitutiveRelation<FixedCrackBandConcrete3D>);
+    fall_n::mat::ExternallyStateDrivenConstitutiveRelation<fall_n::mat::FixedCrackBandConcrete3D>);
 
 TEST_CASE("pure compression reaches the peak without cracking") {
     const auto concrete = make_concrete();

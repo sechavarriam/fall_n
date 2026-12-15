@@ -28,6 +28,8 @@
 //
 // =============================================================================
 
+namespace fall_n::mat {
+
 template <typename A, typename Relation>
 concept ReturnAlgorithmPolicy = requires(
     const A& algorithm,
@@ -244,5 +246,7 @@ struct NewtonConsistencyReturnAlgorithm {
         }.integrate_committed(relation, total_strain, alpha);
     }
 };
+
+}  // namespace fall_n::mat
 
 #endif // FN_RETURN_ALGORITHM_HH

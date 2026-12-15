@@ -33,15 +33,15 @@
 #include "HyperelasticRelation.hh"
 #include <fall_n/math/stress.hh>
 
-namespace continuum {
+namespace fall_n::mat {
 
 template <
     HyperelasticModelConcept Model,
-    typename DrivingForceT = damage::PositiveGreenLagrangeEquivalentStrain<Model::dimension>,
-    typename DamageEvolutionT = damage::ExponentialDamageEvolution
+    typename DrivingForceT = PositiveGreenLagrangeEquivalentStrain<Model::dimension>,
+    typename DamageEvolutionT = ExponentialDamageEvolution
 >
-    requires damage::DamageDrivingForcePolicy<DrivingForceT, Model::dimension> &&
-             damage::DamageEvolutionPolicy<DamageEvolutionT>
+    requires DamageDrivingForcePolicy<DrivingForceT, Model::dimension> &&
+             DamageEvolutionPolicy<DamageEvolutionT>
 class FiniteStrainDamageRelation {
 public:
     static constexpr std::size_t dim = Model::dimension;
@@ -52,7 +52,7 @@ public:
     using KinematicT = Strain<N>;
     using ConjugateT = Stress<N>;
     using TangentT = TangentMatrix<KinematicT, ConjugateT>;
-    using InternalVariablesT = damage::IsotropicDamageState;
+    using InternalVariablesT = IsotropicDamageState;
     using HyperelasticModelT = Model;
     using DrivingForcePolicyT = DrivingForceT;
     using DamageEvolutionPolicyT = DamageEvolutionT;
@@ -253,8 +253,8 @@ private:
         TangentT tangent = degradation(alpha) *
                            undamaged_material_tangent(E).matrix();
 
-        if constexpr (damage::DifferentiableDamageDrivingForcePolicy<DrivingForceT, dim> &&
-                      damage::DifferentiableDamageEvolutionPolicy<DamageEvolutionT>) {
+        if constexpr (DifferentiableDamageDrivingForcePolicy<DrivingForceT, dim> &&
+                      DifferentiableDamageEvolutionPolicy<DamageEvolutionT>) {
             if (is_active_damage_loading(driving_force, alpha)) {
                 const auto S0 = undamaged_second_piola(E).voigt();
                 const double dg_dk =
@@ -301,9 +301,9 @@ static_assert(ContinuumKinematicsAwareConstitutiveRelation<NeoHookeanDamageRelat
 static_assert(ExternallyStateDrivenContinuumRelation<NeoHookeanDamageRelation<3>>);
 static_assert(
     ContinuumLocalProblemPolicy<
-        damage::RateIndependentDamageLocalProblem,
+        RateIndependentDamageLocalProblem,
         NeoHookeanDamageRelation<3>>);
 
-} // namespace continuum
+}  // namespace fall_n::mat
 
 #endif // FALL_N_FINITE_STRAIN_DAMAGE_RELATION_HH

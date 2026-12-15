@@ -44,11 +44,11 @@ void append_linear_segment(std::vector<StrainT>& out,
     }
 }
 
-std::vector<Strain<1>> make_uniaxial_protocol(const std::vector<double>& anchors,
+std::vector<fall_n::mat::Strain<1>> make_uniaxial_protocol(const std::vector<double>& anchors,
                                               int subdivisions_per_segment)
 {
     CHECK(anchors.size() >= 2);
-    std::vector<Strain<1>> protocol;
+    std::vector<fall_n::mat::Strain<1>> protocol;
     for (std::size_t i = 1; i < anchors.size(); ++i) {
         append_linear_segment(protocol,
                               anchors[i - 1],
@@ -58,16 +58,16 @@ std::vector<Strain<1>> make_uniaxial_protocol(const std::vector<double>& anchors
     return protocol;
 }
 
-double strain_scalar(const Strain<1>& strain) {
+double strain_scalar(const fall_n::mat::Strain<1>& strain) {
     return strain.components();
 }
 
-double stress_scalar(const Stress<1>& stress) {
+double stress_scalar(const fall_n::mat::Stress<1>& stress) {
     return stress.components();
 }
 
-std::vector<ConstitutiveCurveSample> sample_menegotto_curve() {
-    MaterialInstance<MenegottoPintoSteel, CommittedState> steel{
+std::vector<fall_n::mat::ConstitutiveCurveSample> sample_menegotto_curve() {
+    fall_n::mat::MaterialInstance<fall_n::mat::MenegottoPintoSteel, fall_n::mat::CommittedState> steel{
         200000.0, 420.0, 0.01
     };
 
@@ -75,23 +75,23 @@ std::vector<ConstitutiveCurveSample> sample_menegotto_curve() {
         {0.0, 0.012, -0.010, 0.018, -0.006, 0.0},
         20);
 
-    return sample_constitutive_protocol(
+    return fall_n::mat::sample_constitutive_protocol(
         steel, protocol, strain_scalar, stress_scalar);
 }
 
-std::vector<ConstitutiveCurveSample> sample_kent_park_curve() {
-    MaterialInstance<KentParkConcrete, CommittedState> concrete{30.0, 3.0};
+std::vector<fall_n::mat::ConstitutiveCurveSample> sample_kent_park_curve() {
+    fall_n::mat::MaterialInstance<fall_n::mat::KentParkConcrete, fall_n::mat::CommittedState> concrete{30.0, 3.0};
 
     const auto protocol = make_uniaxial_protocol(
         {0.0, -0.0045, -0.0010, 0.0003, -0.0060, 0.0},
         20);
 
-    return sample_constitutive_protocol(
+    return fall_n::mat::sample_constitutive_protocol(
         concrete, protocol, strain_scalar, stress_scalar);
 }
 
-std::vector<ConstitutiveCurveSample> sample_j2_curve() {
-    MaterialInstance<J2PlasticityRelation<UniaxialMaterial>, CommittedState> j2{
+std::vector<fall_n::mat::ConstitutiveCurveSample> sample_j2_curve() {
+    fall_n::mat::MaterialInstance<J2PlasticityRelation<fall_n::mat::UniaxialMaterial>, fall_n::mat::CommittedState> j2{
         200000.0, 0.0, 420.0, 5000.0
     };
 
@@ -99,7 +99,7 @@ std::vector<ConstitutiveCurveSample> sample_j2_curve() {
         {0.0, 0.0008, 0.0018, 0.0035, 0.0050},
         20);
 
-    return sample_constitutive_protocol(
+    return fall_n::mat::sample_constitutive_protocol(
         j2, protocol, strain_scalar, stress_scalar);
 }
 

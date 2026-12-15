@@ -17,9 +17,9 @@ namespace {
 
 constexpr std::size_t NDOF = 6;
 
-using BeamElem = BeamElement<TimoshenkoBeam3D, 3>;
+using BeamElem = BeamElement<fall_n::mat::TimoshenkoBeam3D, 3>;
 using StructuralPolicy = SingleElementPolicy<StructuralElement>;
-using BeamModel = Model<TimoshenkoBeam3D, fall_n::kin::SmallStrain, NDOF, StructuralPolicy>;
+using BeamModel = Model<fall_n::mat::TimoshenkoBeam3D, fall_n::kin::SmallStrain, NDOF, StructuralPolicy>;
 
 constexpr double NU_RC = 0.20;
 constexpr double FPC   = 30.0;      // MPa = MN/m²
@@ -53,23 +53,23 @@ constexpr double bar_area(double d) noexcept {
     return std::numbers::pi * d * d / 4.0;
 }
 
-Material<UniaxialMaterial> make_steel() {
-    return Material<UniaxialMaterial>{
-        InelasticMaterial<MenegottoPintoSteel>{ES, FY, BH},
-        InelasticUpdate{}
+fall_n::Material<fall_n::mat::UniaxialMaterial> make_steel() {
+    return fall_n::Material<fall_n::mat::UniaxialMaterial>{
+        fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPintoSteel>{ES, FY, BH},
+        fall_n::mat::InelasticUpdate{}
     };
 }
 
-Material<UniaxialMaterial> make_concrete() {
-    return Material<UniaxialMaterial>{
-        InelasticMaterial<KentParkConcrete>{FPC, 0.10 * FPC},
-        InelasticUpdate{}
+fall_n::Material<fall_n::mat::UniaxialMaterial> make_concrete() {
+    return fall_n::Material<fall_n::mat::UniaxialMaterial>{
+        fall_n::mat::InelasticMaterial<fall_n::mat::KentParkConcrete>{FPC, 0.10 * FPC},
+        fall_n::mat::InelasticUpdate{}
     };
 }
 
 template <typename Factory>
 void add_patch(
-    std::vector<Fiber>& fibers,
+    std::vector<fall_n::mat::Fiber>& fibers,
     double y_min,
     double y_max,
     int ny,
@@ -90,11 +90,11 @@ void add_patch(
     }
 }
 
-Material<TimoshenkoBeam3D> make_rc_beam_material() {
+fall_n::Material<fall_n::mat::TimoshenkoBeam3D> make_rc_beam_material() {
     const double Ec = concrete_initial_modulus(FPC);
     const double Gc = shear_modulus(Ec, NU_RC);
 
-    std::vector<Fiber> fibers;
+    std::vector<fall_n::mat::Fiber> fibers;
     fibers.reserve(32);
 
     add_patch(
@@ -116,10 +116,10 @@ Material<TimoshenkoBeam3D> make_rc_beam_material() {
         fibers.emplace_back(y, z, A_bar, make_steel());
     }
 
-    FiberSection3D section(Gc, KAPPA, KAPPA, torsion_constant(B, H), std::move(fibers));
-    return Material<TimoshenkoBeam3D>{
-        InelasticMaterial<FiberSection3D>{std::move(section)},
-        InelasticUpdate{}
+    fall_n::mat::FiberSection3D section(Gc, KAPPA, KAPPA, torsion_constant(B, H), std::move(fibers));
+    return fall_n::Material<fall_n::mat::TimoshenkoBeam3D>{
+        fall_n::mat::InelasticMaterial<fall_n::mat::FiberSection3D>{std::move(section)},
+        fall_n::mat::InelasticUpdate{}
     };
 }
 
@@ -163,7 +163,7 @@ TEST_CASE("RC fiber cantilever converges with incremental SNES") {
     model.setup();
     model.apply_node_force(1, 0.0, 0.0, -0.05, 0.0, 0.0, 0.0);
 
-    fall_n::NonlinearAnalysis<TimoshenkoBeam3D, fall_n::kin::SmallStrain, NDOF, StructuralPolicy>
+    fall_n::NonlinearAnalysis<fall_n::mat::TimoshenkoBeam3D, fall_n::kin::SmallStrain, NDOF, StructuralPolicy>
         solver{&model};
     const bool ok = solver.solve_incremental(8, 4);
 

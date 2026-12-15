@@ -8,7 +8,7 @@
 
 #include <fall_n/util/Label.hh>
 
-namespace fall_n::fracture {
+namespace fall_n::mat {
 
 enum class CrackShearTransferLawKind {
     constant_residual,
@@ -68,11 +68,19 @@ struct CrackShearTransferInput {
     double strut_compression_strain{0.0};
 };
 
+}  // namespace fall_n::mat
+
+namespace fall_n::mat::detail {
+
 [[nodiscard]] inline double smoothstep01(double value) noexcept
 {
     const double t = std::clamp(value, 0.0, 1.0);
     return t * t * (3.0 - 2.0 * t);
 }
+
+}  // namespace fall_n::mat::detail
+
+namespace fall_n::mat {
 
 [[nodiscard]] inline CrackShearTransferLawParameters
 bounded_crack_shear_transfer_parameters(
@@ -156,7 +164,7 @@ bounded_crack_shear_transfer_parameters(
     }
 
     const double closure =
-        smoothstep01((-input.normal_strain) / reference_strain);
+        detail::smoothstep01((-input.normal_strain) / reference_strain);
     const double closed_target = std::min(
         parameters.max_closed_ratio,
         open_floor + parameters.closure_shear_gain * (1.0 - open_floor));
@@ -178,7 +186,7 @@ bounded_crack_shear_transfer_parameters(
         input.strut_compression_strain >= 0.0) {
         return base;
     }
-    const double engagement = smoothstep01(
+    const double engagement = detail::smoothstep01(
         -input.strut_compression_strain /
         parameters.strut_shield_reference_strain);
     const double target =
@@ -186,6 +194,6 @@ bounded_crack_shear_transfer_parameters(
     return base + (target - base) * engagement;
 }
 
-} // namespace fall_n::fracture
+}  // namespace fall_n::mat
 
 #endif // FALL_N_FRACTURE_CRACK_SHEAR_TRANSFER_LAW_HH

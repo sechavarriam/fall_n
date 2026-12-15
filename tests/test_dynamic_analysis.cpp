@@ -258,10 +258,10 @@ TEST_CASE("consistent mass matrix of a unit hex8") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
-    Material<ThreeDimensionalMaterial> mat{linear_mat, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial> M{D, mat};
+    Model<fall_n::mat::ThreeDimensionalMaterial> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -299,10 +299,10 @@ TEST_CASE("lumped mass vector") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
-    Material<ThreeDimensionalMaterial> mat{linear_mat, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial> M{D, mat};
+    Model<fall_n::mat::ThreeDimensionalMaterial> M{D, mat};
     M.fix_x(0.0);
     M.setup();
     M.set_density(rho_density);
@@ -330,10 +330,10 @@ TEST_CASE("mass matrix assembly in the model") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
-    Material<ThreeDimensionalMaterial> mat{linear_mat, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial> M{D, mat};
+    Model<fall_n::mat::ThreeDimensionalMaterial> M{D, mat};
     M.fix_x(0.0);
     M.setup();
     M.set_density(rho_density);
@@ -375,17 +375,17 @@ TEST_CASE("free vibration with generalized-alpha") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
-    Material<ThreeDimensionalMaterial> mat{linear_mat, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial> M{D, mat};
+    Model<fall_n::mat::ThreeDimensionalMaterial> M{D, mat};
     M.fix_x(0.0);
     M.setup();
     M.set_density(rho_density);
 
     // ── Create DynamicAnalysis ──────────────────────────────────────
 
-    fall_n::DynamicAnalysis<ThreeDimensionalMaterial> dyn(&M);
+    fall_n::DynamicAnalysis<fall_n::mat::ThreeDimensionalMaterial> dyn(&M);
 
     // ── Set initial conditions: u₀ = 0.001 at x=1 face ─────────────
 
@@ -438,15 +438,15 @@ TEST_CASE("free vibration with Rayleigh damping") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
-    Material<ThreeDimensionalMaterial> mat{linear_mat, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial> M{D, mat};
+    Model<fall_n::mat::ThreeDimensionalMaterial> M{D, mat};
     M.fix_x(0.0);
     M.setup();
     M.set_density(rho_density);
 
-    fall_n::DynamicAnalysis<ThreeDimensionalMaterial> dyn(&M);
+    fall_n::DynamicAnalysis<fall_n::mat::ThreeDimensionalMaterial> dyn(&M);
 
     fall_n::bc::Pattern<3> bcs;
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
@@ -485,15 +485,15 @@ TEST_CASE("forced harmonic vibration") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
-    Material<ThreeDimensionalMaterial> mat{linear_mat, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial> M{D, mat};
+    Model<fall_n::mat::ThreeDimensionalMaterial> M{D, mat};
     M.fix_x(0.0);
     M.setup();
     M.set_density(rho_density);
 
-    fall_n::DynamicAnalysis<ThreeDimensionalMaterial> dyn(&M);
+    fall_n::DynamicAnalysis<fall_n::mat::ThreeDimensionalMaterial> dyn(&M);
 
     // Apply harmonic force at x=1 face
     double F0 = 0.1;   // force amplitude per node
@@ -575,7 +575,7 @@ TEST_CASE("damping assemblers and mass method concepts") {
     CHECK(!static_cast<bool>(da_none));
 
     // ContinuumElement has mass methods (compile-time check)
-    using ElemT = ContinuumElement<ThreeDimensionalMaterial, 3, fall_n::kin::SmallStrain>;
+    using ElemT = ContinuumElement<fall_n::mat::ThreeDimensionalMaterial, 3, fall_n::kin::SmallStrain>;
     static_assert(requires(ElemT e) { e.set_density(1.0); },
                   "ContinuumElement has set_density");
     static_assert(requires(ElemT e) { e.density(); },

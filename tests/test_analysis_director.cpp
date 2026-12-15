@@ -40,7 +40,7 @@ static void create_unit_cube(fall_n::Domain<DIM>& D) {
     D.build();
 }
 
-using Policy = ThreeDimensionalMaterial;
+using Policy = fall_n::mat::ThreeDimensionalMaterial;
 using NLA    = fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain>;
 using ModelT = Model<Policy, fall_n::kin::SmallStrain, NDOF>;
 using DynA   = fall_n::DynamicAnalysis<Policy>;
@@ -48,8 +48,8 @@ using DynA   = fall_n::DynamicAnalysis<Policy>;
 /// NL fixture: elastic unit cube, x=0 clamped, x=1 loaded.
 struct NLFixture {
     fall_n::Domain<DIM>                               domain;
-    ContinuumIsotropicElasticMaterial         mat_site{200.0, 0.3};
-    Material<Policy>                          mat{mat_site, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial         mat_site{200.0, 0.3};
+    fall_n::Material<Policy>                          mat{mat_site, fall_n::mat::ElasticUpdate{}};
     std::unique_ptr<ModelT>                   model;
 
     NLFixture() {
@@ -67,8 +67,8 @@ struct NLFixture {
 /// Dynamic fixture: elastic unit cube with mass, x=0 clamped.
 struct DynFixture {
     fall_n::Domain<DIM>                               domain;
-    ContinuumIsotropicElasticMaterial         mat_site{1000.0, 0.0};
-    Material<Policy>                          mat{mat_site, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial         mat_site{1000.0, 0.0};
+    fall_n::Material<Policy>                          mat{mat_site, fall_n::mat::ElasticUpdate{}};
     std::unique_ptr<Model<Policy>>            model;
 
     DynFixture() {
@@ -184,8 +184,8 @@ TEST_CASE("static preload followed by dynamic excitation") {
     // We achieve this by constructing the NLA outside the callbacks.
 
     fall_n::Domain<DIM>                       domain;
-    ContinuumIsotropicElasticMaterial mat_site{200.0, 0.3};
-    Material<Policy>                  mat{mat_site, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{200.0, 0.3};
+    fall_n::Material<Policy>                  mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelT>(domain, mat);
@@ -397,8 +397,8 @@ TEST_CASE("report summary counts succeeded and failed phases") {
 TEST_CASE("three-phase pipeline") {
     // All three phases share the same domain/model so vectors are compatible.
     fall_n::Domain<DIM>                       domain;
-    ContinuumIsotropicElasticMaterial mat_site{200.0, 0.3};
-    Material<Policy>                  mat{mat_site, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{200.0, 0.3};
+    fall_n::Material<Policy>                  mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelT>(domain, mat);

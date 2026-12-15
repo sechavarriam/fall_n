@@ -124,12 +124,12 @@ class FEM_Element {
         }
 
         // Post-processing: Gauss-point field export for VTK
-        virtual std::vector<GaussFieldRecord>
+        virtual std::vector<fall_n::mat::GaussFieldRecord>
             collect_gauss_fields(Vec /*u_local*/) const { return {}; }
 
         // Material snapshots without stress recomputation. This preserves
         // the last constitutive-evaluation diagnostics from the Newton path.
-        virtual std::vector<InternalFieldSnapshot>
+        virtual std::vector<fall_n::mat::InternalFieldSnapshot>
             material_point_snapshots() const { return {}; }
 
         // Multiscale: per-GP state snapshot (crack data, damage, stress/strain)
@@ -215,7 +215,7 @@ class FEM_Element {
                 return fall_n::StructuralMassPolicy::consistent;
         }
 
-        std::vector<GaussFieldRecord>
+        std::vector<fall_n::mat::GaussFieldRecord>
         collect_gauss_fields(Vec u_local) const override {
             if constexpr (requires { element_.collect_gauss_fields(u_local); })
                 return element_.collect_gauss_fields(u_local);
@@ -223,10 +223,10 @@ class FEM_Element {
                 return {};
         }
 
-        std::vector<InternalFieldSnapshot>
+        std::vector<fall_n::mat::InternalFieldSnapshot>
         material_point_snapshots() const override {
             if constexpr (requires { element_.material_points(); }) {
-                std::vector<InternalFieldSnapshot> out;
+                std::vector<fall_n::mat::InternalFieldSnapshot> out;
                 const auto& mps = element_.material_points();
                 out.reserve(mps.size());
                 for (const auto& mp : mps) {
@@ -400,7 +400,7 @@ public:
 
     // Post-processing: type-erased Gauss-point field export
     auto collect_gauss_fields(Vec u_local) const
-        -> std::vector<GaussFieldRecord>
+        -> std::vector<fall_n::mat::GaussFieldRecord>
     {
         return pimpl_->collect_gauss_fields(u_local);
     }
@@ -413,7 +413,7 @@ public:
     }
 
     [[nodiscard]] auto material_point_snapshots() const
-        -> std::vector<InternalFieldSnapshot>
+        -> std::vector<fall_n::mat::InternalFieldSnapshot>
     {
         return pimpl_->material_point_snapshots();
     }

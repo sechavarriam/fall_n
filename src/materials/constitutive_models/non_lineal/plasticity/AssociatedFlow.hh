@@ -45,6 +45,8 @@
 //
 // =============================================================================
 
+namespace fall_n::mat {
+
 struct AssociatedFlow {
 
     template <std::size_t N, typename YieldF>
@@ -55,6 +57,8 @@ struct AssociatedFlow {
         return yield.gradient(trial);
     }
 };
+
+}  // namespace fall_n::mat
 
 
 // ─── Concept verification ────────────────────────────────────────────────────

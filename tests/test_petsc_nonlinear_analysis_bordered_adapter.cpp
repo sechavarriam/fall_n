@@ -20,7 +20,7 @@
 namespace {
 
 static constexpr std::size_t dim = 3;
-using Policy = ThreeDimensionalMaterial;
+using Policy = fall_n::mat::ThreeDimensionalMaterial;
 
 void create_unit_cube(fall_n::Domain<dim>& domain)
 {
@@ -47,9 +47,9 @@ TEST_CASE("fixed-control bordered adapter closes an elastic load step")
     fall_n::Domain<dim> domain;
     create_unit_cube(domain);
 
-    Material<Policy> material{
-        ContinuumIsotropicElasticMaterial{200.0, 0.30},
-        ElasticUpdate{}};
+    fall_n::Material<Policy> material{
+        fall_n::mat::ContinuumIsotropicElasticMaterial{200.0, 0.30},
+        fall_n::mat::ElasticUpdate{}};
     Model<Policy, fall_n::kin::SmallStrain, dim> model{domain, material};
     model.fix_x(0.0);
     model.setup();

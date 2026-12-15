@@ -41,7 +41,7 @@ static void create_unit_cube(fall_n::Domain<DIM>& D) {
     D.build();
 }
 
-using Policy = ThreeDimensionalMaterial;
+using Policy = fall_n::mat::ThreeDimensionalMaterial;
 using ModelT = Model<Policy, fall_n::kin::SmallStrain, NDOF>;
 using DynA   = fall_n::DynamicAnalysis<Policy>;
 using NLA    = fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain>;
@@ -53,8 +53,8 @@ using NLA    = fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain>;
 
 TEST_CASE("displacement threshold director pauses dynamic analysis") {
     fall_n::Domain<DIM>                       domain;
-    ContinuumIsotropicElasticMaterial mat_site{200.0, 0.3};
-    Material<Policy>                  mat{mat_site, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{200.0, 0.3};
+    fall_n::Material<Policy>                  mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelT>(domain, mat);
@@ -109,8 +109,8 @@ TEST_CASE("displacement threshold director pauses dynamic analysis") {
 
 TEST_CASE("transition report captures the trigger details") {
     fall_n::Domain<DIM>                       domain;
-    ContinuumIsotropicElasticMaterial mat_site{100.0, 0.25};
-    Material<Policy>                  mat{mat_site, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{100.0, 0.25};
+    fall_n::Material<Policy>                  mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelT>(domain, mat);
@@ -160,8 +160,8 @@ TEST_CASE("transition report captures the trigger details") {
 TEST_CASE("state transfer between two models") {
     // Model A: soft elastic (E=100)
     fall_n::Domain<DIM>                       domain_a;
-    ContinuumIsotropicElasticMaterial mat_site_a{100.0, 0.25};
-    Material<Policy>                  mat_a{mat_site_a, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site_a{100.0, 0.25};
+    fall_n::Material<Policy>                  mat_a{mat_site_a, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain_a);
     auto model_a = std::make_unique<ModelT>(domain_a, mat_a);
@@ -171,8 +171,8 @@ TEST_CASE("state transfer between two models") {
 
     // Model B: stiff elastic (E=500) — same domain topology
     fall_n::Domain<DIM>                       domain_b;
-    ContinuumIsotropicElasticMaterial mat_site_b{500.0, 0.25};
-    Material<Policy>                  mat_b{mat_site_b, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site_b{500.0, 0.25};
+    fall_n::Material<Policy>                  mat_b{mat_site_b, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain_b);
     auto model_b = std::make_unique<ModelT>(domain_b, mat_b);
@@ -242,8 +242,8 @@ TEST_CASE("state transfer between two models") {
 TEST_CASE("analysis director pipeline with a threshold transition") {
     // Shared domain and models
     fall_n::Domain<DIM>                       domain;
-    ContinuumIsotropicElasticMaterial mat_site{200.0, 0.3};
-    Material<Policy>                  mat{mat_site, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{200.0, 0.3};
+    fall_n::Material<Policy>                  mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelT>(domain, mat);
@@ -323,8 +323,8 @@ TEST_CASE("analysis director pipeline with a threshold transition") {
 
 TEST_CASE("exceedance report identifies the affected nodes") {
     fall_n::Domain<DIM>                       domain;
-    ContinuumIsotropicElasticMaterial mat_site{200.0, 0.3};
-    Material<Policy>                  mat{mat_site, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{200.0, 0.3};
+    fall_n::Material<Policy>                  mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelT>(domain, mat);
@@ -398,8 +398,8 @@ TEST_CASE("exceedance report identifies the affected nodes") {
 
 TEST_CASE("three-phase pipeline of preload, elastic dynamics and continuation") {
     fall_n::Domain<DIM>                       domain;
-    ContinuumIsotropicElasticMaterial mat_site{200.0, 0.3};
-    Material<Policy>                  mat{mat_site, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{200.0, 0.3};
+    fall_n::Material<Policy>                  mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelT>(domain, mat);
@@ -480,8 +480,8 @@ TEST_CASE("three-phase pipeline of preload, elastic dynamics and continuation") 
 
 TEST_CASE("analysis completes when the threshold is not reached") {
     fall_n::Domain<DIM>                       domain;
-    ContinuumIsotropicElasticMaterial mat_site{200.0, 0.3};
-    Material<Policy>                  mat{mat_site, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{200.0, 0.3};
+    fall_n::Material<Policy>                  mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelT>(domain, mat);

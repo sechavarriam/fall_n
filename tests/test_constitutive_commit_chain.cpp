@@ -22,7 +22,7 @@ static constexpr std::size_t NDOF = DIM;
 // =============================================================================
 
 TEST_CASE("trial committed state semantics") {
-    TrialCommittedState<double> state;
+    fall_n::mat::TrialCommittedState<double> state;
 
     // Initial: no trial, committed = 0, current = committed
     CHECK(!state.has_trial_value());
@@ -58,13 +58,13 @@ TEST_CASE("trial committed state semantics") {
 // =============================================================================
 
 TEST_CASE("elastic material commit with the pass-through integrator") {
-    using Policy  = ThreeDimensionalMaterial;
+    using Policy  = fall_n::mat::ThreeDimensionalMaterial;
     using StateT  = typename Policy::StateVariableT;
     using MatrixT = Eigen::Matrix<double, StateT::num_components,
                                           StateT::num_components>;
 
-    ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
-    Material<Policy> mat{elastic_site, PassThroughIntegrator{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
+    fall_n::Material<Policy> mat{elastic_site, fall_n::mat::PassThroughIntegrator{}};
 
     // Compute tangent at zero strain
     StateT zero_strain{};
@@ -94,7 +94,7 @@ TEST_CASE("elastic material commit with the pass-through integrator") {
 // =============================================================================
 
 TEST_CASE("J2 plasticity commit chain") {
-    using Policy = ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::ThreeDimensionalMaterial;
     using StateT = typename Policy::StateVariableT;
 
     double E = 200.0, nu = 0.3, sigma_y = 0.250, H = 10.0;
@@ -133,15 +133,15 @@ TEST_CASE("J2 plasticity commit chain") {
 // =============================================================================
 
 TEST_CASE("type-erased material with plasticity commit") {
-    using Policy = ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::ThreeDimensionalMaterial;
     using StateT = typename Policy::StateVariableT;
 
     double E = 200.0, nu = 0.3, sigma_y = 0.250, H = 10.0;
 
-    J2PlasticMaterial3D site{E, nu, sigma_y, H};
+    fall_n::mat::J2PlasticMaterial3D site{E, nu, sigma_y, H};
 
     // Type-erase through Material<>
-    Material<Policy> mat(std::move(site), InelasticUpdate{});
+    fall_n::Material<Policy> mat(std::move(site), fall_n::mat::InelasticUpdate{});
 
     // ── Evaluate at elastic strain ──
     StateT strain_e{};
@@ -190,13 +190,13 @@ static void create_unit_cube(fall_n::Domain<DIM>& D) {
 // =============================================================================
 
 TEST_CASE("SNES single-step solve with commit") {
-    using Policy = ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::ThreeDimensionalMaterial;
 
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
-    Material<Policy> mat{elastic_site, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
+    fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
     Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_x(0.0);
@@ -232,13 +232,13 @@ TEST_CASE("SNES single-step solve with commit") {
 // =============================================================================
 
 TEST_CASE("incremental solve commit chain over three steps") {
-    using Policy = ThreeDimensionalMaterial;
+    using Policy = fall_n::mat::ThreeDimensionalMaterial;
 
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
-    Material<Policy> mat{elastic_site, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
+    fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
     Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_x(0.0);

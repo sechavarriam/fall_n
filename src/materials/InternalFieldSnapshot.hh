@@ -50,6 +50,8 @@
 
 #include "MaterialBranch.hh"
 
+namespace fall_n::mat {
+
 struct InternalFieldSnapshot {
 
     // ── Inelastic strain tensor (Voigt notation) ─────────────────────────
@@ -180,7 +182,7 @@ struct GaussFieldRecord {
 template <class State>
 concept FieldSource = requires(const State& s, InternalFieldSnapshot& out) { fields(s, out); };
 
-namespace field_export {
+
 
 /// Plastic strain (Voigt) as a view into the state.
 template <class Vector>
@@ -235,6 +237,8 @@ void set_fracture_history(InternalFieldSnapshot& out, const State& s)
     out.fracture_history_measure = State::fracture_history_measure;
 }
 
-}  // namespace field_export
+
+
+}  // namespace fall_n::mat
 
 #endif // FALL_N_INTERNAL_FIELD_SNAPSHOT_HH

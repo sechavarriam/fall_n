@@ -710,32 +710,32 @@ TEST_CASE_FIXTURE(QuietSolvers, "Ko-Bathe factory maps fracture energy and lengt
         180.0,
         0.11,
         0.08,
-        KoBathe3DCrackStabilization::paper_reference());
+        mat::KoBathe3DCrackStabilization::paper_reference());
     const auto& paper_stab = paper_like_factory.crack_stabilization();
     // factory can request the paper-reference normal crack retention
-    CHECK(std::abs(paper_stab.eta_N - KoBatheParameters::eta_N) < 1.0e-12);
+    CHECK(std::abs(paper_stab.eta_N - mat::KoBatheParameters::eta_N) < 1.0e-12);
     // factory can request the paper-reference shear crack retention
-    CHECK(std::abs(paper_stab.eta_S - KoBatheParameters::eta_S) < 1.0e-12);
+    CHECK(std::abs(paper_stab.eta_S - mat::KoBatheParameters::eta_S) < 1.0e-12);
     // factory preserves the requested hard closure semantics
     CHECK(!paper_stab.smooth_closure);
     // factory keeps the default material tangent mode unless requested
     CHECK(!paper_like_factory.use_consistent_tangent());
     // default factory mode remains the fracture-sec tangent
     CHECK(paper_like_factory.material_tangent_mode()
-              == KoBathe3DMaterialTangentMode::FractureSecant);
+              == mat::KoBathe3DMaterialTangentMode::FractureSecant);
 
     KoBatheConcreteMaterialFactory consistent_factory(
         30.0,
         180.0,
         0.11,
         0.08,
-        KoBathe3DCrackStabilization::stabilized_default(),
+        mat::KoBathe3DCrackStabilization::stabilized_default(),
         true);
     // factory can request the adaptive numerical tangent audit mode for 3D Ko-Bathe
     CHECK(consistent_factory.use_consistent_tangent());
     // factory maps the requested tangent audit mode to the validated adaptive path
     CHECK(consistent_factory.material_tangent_mode()
-              == KoBathe3DMaterialTangentMode::
+              == mat::KoBathe3DMaterialTangentMode::
                   AdaptiveCentralDifferenceWithSecantFallback);
 
     const double W = 0.20;

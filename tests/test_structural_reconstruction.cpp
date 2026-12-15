@@ -17,8 +17,8 @@ struct BeamFixture {
     fall_n::mesh::Lagrange<3, 2> element;
     fall_n::gauss::Legendre<2> integrator;
     fall_n::mesh::Cell<3> geom;
-    TimoshenkoBeamMaterial3D mat_instance{200.0, 80.0, 0.5, 0.2, 0.3, 0.1, 5.0 / 6.0, 5.0 / 6.0};
-    Material<TimoshenkoBeam3D> mat{mat_instance, ElasticUpdate{}};
+    fall_n::mat::TimoshenkoBeamMaterial3D mat_instance{200.0, 80.0, 0.5, 0.2, 0.3, 0.1, 5.0 / 6.0, 5.0 / 6.0};
+    fall_n::Material<fall_n::mat::TimoshenkoBeam3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
 
     BeamFixture()
         : n0{0, 0.0, 0.0, 0.0}
@@ -30,7 +30,7 @@ struct BeamFixture {
     }
 
     auto make_beam() {
-        return BeamElement<TimoshenkoBeam3D, 3>{&geom, mat};
+        return BeamElement<fall_n::mat::TimoshenkoBeam3D, 3>{&geom, mat};
     }
 };
 
@@ -39,8 +39,8 @@ struct ShellFixture {
     fall_n::mesh::Lagrange<3, 2, 2> element;
     fall_n::gauss::Legendre<2, 2> integrator;
     fall_n::mesh::Cell<3> geom;
-    MindlinShellMaterial mat_instance{100.0, 0.25, 0.2};
-    Material<MindlinReissnerShell3D> mat{mat_instance, ElasticUpdate{}};
+    fall_n::mat::MindlinShellMaterial mat_instance{100.0, 0.25, 0.2};
+    fall_n::Material<fall_n::mat::MindlinReissnerShell3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
 
     ShellFixture()
         : n0{0, 0.0, 0.0, 0.0}
@@ -54,7 +54,7 @@ struct ShellFixture {
     }
 
     auto make_shell() {
-        return ShellElement<MindlinReissnerShell3D>{&geom, mat};
+        return ShellElement<fall_n::mat::MindlinReissnerShell3D>{&geom, mat};
     }
 };
 
@@ -69,7 +69,7 @@ TEST_CASE("beam reconstruction matches section theory") {
     u[10] = 0.04;  // theta_y at node 2 -> curvature_y = 0.02
 
     using Policy =
-        fall_n::reconstruction::StructuralReductionPolicy<BeamElement<TimoshenkoBeam3D, 3>>;
+        fall_n::reconstruction::StructuralReductionPolicy<BeamElement<fall_n::mat::TimoshenkoBeam3D, 3>>;
     const auto site = Policy::material_site(beam, u, 0);
     const auto field = Policy::reconstruct_section_point(beam, u, site, 0.0, 0.5);
 
@@ -95,7 +95,7 @@ TEST_CASE("shell through-thickness reconstruction is linear") {
     u[22] = 0.1;
 
     using Policy =
-        fall_n::reconstruction::StructuralReductionPolicy<ShellElement<MindlinReissnerShell3D>>;
+        fall_n::reconstruction::StructuralReductionPolicy<ShellElement<fall_n::mat::MindlinReissnerShell3D>>;
     const auto top = Policy::reconstruct_thickness_point(shell, u, {0.0, 0.0}, 0.5);
     const auto bottom = Policy::reconstruct_thickness_point(shell, u, {0.0, 0.0}, -0.5);
 

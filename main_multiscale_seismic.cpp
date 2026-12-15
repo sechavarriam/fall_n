@@ -136,11 +136,11 @@ static constexpr int EVOL_PRINT_INTERVAL = 500;   // progress every 500 steps (=
 // ── Type aliases (small-strain, NDOF=6) ─────────────────────────────────────
 static constexpr std::size_t NDOF = 6;
 using StructPolicy = SingleElementPolicy<StructuralElement>;
-using StructModel  = Model<TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
-using DynSolver    = fall_n::DynamicAnalysis<TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
+using StructModel  = Model<mat::TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
+using DynSolver    = fall_n::DynamicAnalysis<mat::TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
 
 // Concrete beam element type stored inside StructuralElement
-using BeamElemT = BeamElement<TimoshenkoBeam3D, 3, kin::beam::SmallRotation>;
+using BeamElemT = BeamElement<mat::TimoshenkoBeam3D, 3, kin::beam::SmallRotation>;
 // Concrete shell element type stored inside StructuralElement
 using ShellElemT = MITC4Shell<>;
 
@@ -304,8 +304,8 @@ int main(int argc, char* argv[]) {
         StructuralModelBuilder<
             BeamElemT,
             ShellElemT,
-            TimoshenkoBeam3D,
-            MindlinReissnerShell3D>{}
+            mat::TimoshenkoBeam3D,
+            mat::MindlinReissnerShell3D>{}
             .set_frame_material("Columns", col_mat)
             .set_frame_material("Beams",   bm_mat)
             // No shell material — frame-only

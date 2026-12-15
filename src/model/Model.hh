@@ -50,7 +50,7 @@ public:
     using material_policy_type = MaterialPolicy;
     using kinematic_policy_type = KinematicPolicy;
     using element_policy_type  = ElemPolicy;
-    using MaterialT         = Material<MaterialPolicy>;
+    using MaterialT         = fall_n::Material<MaterialPolicy>;
     using element_type      = typename ElemPolicy::element_type;
     using container_type    = typename ElemPolicy::container_type;
     using ConstraintDofInfo = std::map<PetscInt, std::pair<std::vector<PetscInt>, std::vector<PetscScalar>>>; 

@@ -37,7 +37,7 @@ static void create_unit_cube(fall_n::Domain<DIM>& D) {
     D.build();
 }
 
-using Policy = ThreeDimensionalMaterial;
+using Policy = fall_n::mat::ThreeDimensionalMaterial;
 
 // =============================================================================
 //  LoadControl
@@ -47,8 +47,8 @@ TEST_CASE("default load control solves the load steps") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
-    Material<Policy> mat{elastic, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
+    fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
     Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_x(0.0);
@@ -73,8 +73,8 @@ TEST_CASE("explicit load control solves the load steps") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
-    Material<Policy> mat{elastic, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
+    fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
     Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_x(0.0);
@@ -102,8 +102,8 @@ TEST_CASE("displacement control on a single dof") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
-    Material<Policy> mat{elastic, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
+    fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
     Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
 
@@ -168,8 +168,8 @@ TEST_CASE("displacement control on several dofs") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
-    Material<Policy> mat{elastic, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
+    fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
     Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
 
@@ -200,8 +200,8 @@ TEST_CASE("displacement control on several dofs") {
 TEST_CASE("a constrained dof removes one PETSc global unknown") {
     fall_n::Domain<DIM> D_ref;
     create_unit_cube(D_ref);
-    ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
-    Material<Policy> mat{elastic, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
+    fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
     Model<Policy, fall_n::kin::SmallStrain, NDOF> M_ref{D_ref, mat};
     M_ref.fix_x(0.0);
@@ -233,8 +233,8 @@ TEST_CASE("batched imposed-value edits are visible after one finalization") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
-    Material<Policy> mat{elastic, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
+    fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
     Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_x(0.0);
@@ -263,8 +263,8 @@ TEST_CASE("custom control from a lambda") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
-    Material<Policy> mat{elastic, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
+    fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
     Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_x(0.0);
@@ -333,8 +333,8 @@ TEST_CASE("trial residual and tangent evaluation") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
-    Material<Policy> mat{elastic, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
+    fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
     Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_x(0.0);

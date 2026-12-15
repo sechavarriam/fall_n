@@ -21,6 +21,8 @@
 //
 // =============================================================================
 
+namespace fall_n::mat {
+
 template <typename Policy, typename Problem, typename Relation, typename ContextT>
 concept LocalStepControlPolicy = requires(
     const Policy& policy,
@@ -70,7 +72,7 @@ struct BacktrackingResidualStepControl {
         double scale = 1.0;
         for (int i = 0; i < MaxBacktracks; ++i) {
             auto candidate_unknown = unknown + scale * delta_unknown;
-            local_nonlinear_problem::project_iterate(problem, candidate_unknown);
+            detail::project_iterate(problem, candidate_unknown);
             const auto candidate_residual =
                 problem.residual(relation, context, candidate_unknown);
             const double candidate_norm =
@@ -83,5 +85,7 @@ struct BacktrackingResidualStepControl {
         return scale * delta_unknown;
     }
 };
+
+}  // namespace fall_n::mat
 
 #endif // FALL_N_LOCAL_STEP_CONTROL_HH

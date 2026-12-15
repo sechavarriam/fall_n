@@ -68,8 +68,8 @@ static_assert(!FiniteElement<int>);
 static_assert( FiniteElement<FEM_Element>);
 
 // 3. ContinuumElement satisfies FiniteElement for all solid policies
-static_assert( FiniteElement<ContinuumElement<ThreeDimensionalMaterial, 3>>);
-static_assert( FiniteElement<ContinuumElement<PlaneMaterial, 2>>);
+static_assert( FiniteElement<ContinuumElement<fall_n::mat::ThreeDimensionalMaterial, 3>>);
+static_assert( FiniteElement<ContinuumElement<fall_n::mat::PlaneMaterial, 2>>);
 
 // 4. Element policies satisfy ElementPolicyLike
 static_assert( ElementPolicyLike<SingleElementPolicy<MockContinuum>>);

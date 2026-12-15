@@ -100,8 +100,8 @@ inline constexpr int COUPLING_START_STEP = 1;
 static constexpr std::size_t NDOF = 6;
 using StructPolicy = SingleElementPolicy<StructuralElement>;
 using StructModel  =
-    Model<TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
-using BeamElemT2 = BeamElement<TimoshenkoBeam3D, 3, kin::beam::SmallRotation>;
+    Model<mat::TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
+using BeamElemT2 = BeamElement<mat::TimoshenkoBeam3D, 3, kin::beam::SmallRotation>;
 using ShellElemT = MITC16Shell<>;
 
 inline void write_csv(const std::string& path,

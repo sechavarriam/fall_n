@@ -13,7 +13,7 @@
 
 namespace {
 
-Strain<6> make_strain(double exx,
+fall_n::mat::Strain<6> make_strain(double exx,
                       double eyy = 0.0,
                       double ezz = 0.0,
                       double gyz = 0.0,
@@ -22,7 +22,7 @@ Strain<6> make_strain(double exx,
 {
     Eigen::Matrix<double, 6, 1> v;
     v << exx, eyy, ezz, gyz, gxz, gxy;
-    Strain<6> strain;
+    fall_n::mat::Strain<6> strain;
     strain.set_components(v);
     return strain;
 }
@@ -52,7 +52,7 @@ OrthotropicBilinearConcreteProxy make_proxy()
 
 } // namespace
 
-static_assert(ConstitutiveRelation<OrthotropicBilinearConcreteProxy>);
+static_assert(fall_n::mat::ConstitutiveRelation<OrthotropicBilinearConcreteProxy>);
 
 TEST_CASE("pre-yield tangent matches the bimodular elastic proxy") {
     auto proxy = make_proxy();

@@ -36,7 +36,7 @@
 template <class MaterialPolicy, std::size_t PointDim = MaterialPolicy::dim>
 class MaterialSection {
 
-    using ConstitutiveHandleT = Material<MaterialPolicy>;
+    using ConstitutiveHandleT = fall_n::Material<MaterialPolicy>;
     using MaterialT           = ConstitutiveHandleT; // legacy local alias
     using StateVariableT      = typename MaterialPolicy::StateVariableT;
     using StressT             = typename MaterialPolicy::StressT;
@@ -170,23 +170,23 @@ public:
     [[nodiscard]] fall_n::geom::IntegrationPoint<PointDim>*       integration_point()       noexcept { return integration_point_; }
     [[nodiscard]] const fall_n::geom::IntegrationPoint<PointDim>* integration_point() const noexcept { return integration_point_; }
 
-    [[nodiscard]] SectionConstitutiveSnapshot section_snapshot() const {
+    [[nodiscard]] fall_n::mat::SectionConstitutiveSnapshot section_snapshot() const {
         return material_.section_snapshot();
     }
 
-    [[nodiscard]] MaterialConstRef<MaterialPolicy> material_cref() const {
+    [[nodiscard]] fall_n::MaterialConstRef<MaterialPolicy> material_cref() const {
         return constitutive_cref();
     }
 
-    [[nodiscard]] MaterialRef<MaterialPolicy> material_ref() {
+    [[nodiscard]] fall_n::MaterialRef<MaterialPolicy> material_ref() {
         return constitutive_ref();
     }
 
-    [[nodiscard]] MaterialConstRef<MaterialPolicy> constitutive_cref() const {
+    [[nodiscard]] fall_n::MaterialConstRef<MaterialPolicy> constitutive_cref() const {
         return material_.cref();
     }
 
-    [[nodiscard]] MaterialRef<MaterialPolicy> constitutive_ref() {
+    [[nodiscard]] fall_n::MaterialRef<MaterialPolicy> constitutive_ref() {
         return material_.ref();
     }
 

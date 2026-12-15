@@ -36,7 +36,7 @@
 #include <string_view>
 #include <type_traits>
 
-namespace fall_n::materials {
+namespace fall_n::mat {
 
 // ─── Concepts ───────────────────────────────────────────────────────────
 
@@ -56,6 +56,10 @@ concept HasSerializationTag = requires {
 };
 
 // ─── Versioned header ────────────────────────────────────────────────────
+
+}  // namespace fall_n::mat
+
+namespace fall_n::mat::detail {
 
 struct MaterialStateBlobHeader {
     static constexpr std::uint32_t kMagic   = 0x464E5330u; // "FNS0"
@@ -80,10 +84,14 @@ fnv1a_hash_32(std::string_view s) noexcept
 
 // ─── Serialize / deserialize ─────────────────────────────────────────────
 
+}  // namespace fall_n::mat::detail
+
+namespace fall_n::mat {
+
 template <TriviallySerializableState T>
 [[nodiscard]] constexpr std::size_t serialized_size_of() noexcept
 {
-    return sizeof(MaterialStateBlobHeader) + sizeof(T);
+    return sizeof(detail::MaterialStateBlobHeader) + sizeof(T);
 }
 
 /// Write `state` into `dst`. Returns the number of bytes written, or
@@ -93,12 +101,12 @@ std::size_t serialize_state_bytes(const T& state,
                                   std::span<std::byte> dst,
                                   std::string_view tag = {}) noexcept
 {
-    constexpr std::size_t total = sizeof(MaterialStateBlobHeader) + sizeof(T);
+    constexpr std::size_t total = sizeof(detail::MaterialStateBlobHeader) + sizeof(T);
     if (dst.size() < total) return 0;
 
-    MaterialStateBlobHeader hdr{};
+    detail::MaterialStateBlobHeader hdr{};
     hdr.payload_bytes = static_cast<std::uint32_t>(sizeof(T));
-    hdr.type_hash     = fnv1a_hash_32(tag);
+    hdr.type_hash     = detail::fnv1a_hash_32(tag);
 
     std::memcpy(dst.data(), &hdr, sizeof(hdr));
     std::memcpy(dst.data() + sizeof(hdr), &state, sizeof(T));
@@ -113,20 +121,20 @@ bool deserialize_state_bytes(std::span<const std::byte> src,
                              T& out,
                              std::string_view tag = {}) noexcept
 {
-    constexpr std::size_t total = sizeof(MaterialStateBlobHeader) + sizeof(T);
+    constexpr std::size_t total = sizeof(detail::MaterialStateBlobHeader) + sizeof(T);
     if (src.size() < total) return false;
 
-    MaterialStateBlobHeader hdr{};
+    detail::MaterialStateBlobHeader hdr{};
     std::memcpy(&hdr, src.data(), sizeof(hdr));
-    if (hdr.magic != MaterialStateBlobHeader::kMagic)   return false;
-    if (hdr.version != MaterialStateBlobHeader::kVersion) return false;
+    if (hdr.magic != detail::MaterialStateBlobHeader::kMagic)   return false;
+    if (hdr.version != detail::MaterialStateBlobHeader::kVersion) return false;
     if (hdr.payload_bytes != sizeof(T))                  return false;
-    if (hdr.type_hash != fnv1a_hash_32(tag))             return false;
+    if (hdr.type_hash != detail::fnv1a_hash_32(tag))             return false;
 
     std::memcpy(&out, src.data() + sizeof(hdr), sizeof(T));
     return true;
 }
 
-}  // namespace fall_n::materials
+}  // namespace fall_n::mat
 
 #endif  // FALL_N_SRC_MATERIALS_MATERIAL_STATE_SERIALIZATION_HH

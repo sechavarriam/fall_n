@@ -31,6 +31,8 @@
 //
 // =============================================================================
 
+namespace fall_n::mat {
+
 template <typename Solver, typename Problem, typename Relation, typename ContextT>
 concept LocalNonlinearSolverPolicy = requires(
     const Solver& solver,
@@ -73,7 +75,7 @@ template <typename ResultT>
             result.newton_correction_norm;
             result.solution_norm;
         }) {
-            return fall_n::local_newton_stalled_at_precision(
+            return local_newton_stalled_at_precision(
                 result.residual_norm,
                 result.newton_correction_norm,
                 result.solution_norm);
@@ -99,7 +101,7 @@ template <typename ResultT>
     if constexpr (requires { result.residual_norm; }) {
         residual_norm = static_cast<double>(result.residual_norm);
     }
-    fall_n::throw_local_newton_failure(where, iterations, residual_norm);
+    throw_local_newton_failure(where, iterations, residual_norm);
 }
 
 template <
@@ -156,8 +158,8 @@ struct NewtonLocalSolver {
             const auto controlled_delta =
                 step_control_.compute(
                     problem, relation, context, unknown, delta_unknown, residual_norm);
-            local_nonlinear_problem::add_update(unknown, controlled_delta);
-            local_nonlinear_problem::project_iterate(problem, unknown);
+            detail::add_update(unknown, controlled_delta);
+            detail::project_iterate(problem, unknown);
         }
 
         const auto residual = problem.residual(relation, context, unknown);
@@ -169,12 +171,14 @@ struct NewtonLocalSolver {
             // The Newton correction at the returned iterate estimates its
             // distance to the root (see local_solve_acceptable).
             const auto jacobian = problem.jacobian(relation, context, unknown);
-            out.newton_correction_norm = local_nonlinear_problem::norm(
+            out.newton_correction_norm = detail::norm(
                 linear_solver_.solve(jacobian, residual));
-            out.solution_norm = local_nonlinear_problem::norm(unknown);
+            out.solution_norm = detail::norm(unknown);
         }
         return out;
     }
 };
+
+}  // namespace fall_n::mat
 
 #endif // FALL_N_NEWTON_LOCAL_SOLVER_HH

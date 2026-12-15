@@ -107,15 +107,15 @@ const std::vector<double>& reference_solution() {
         fall_n::Domain<DIM> D;
         create_unit_cube(D);
 
-        ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
-        Material<ThreeDimensionalMaterial> mat{linear_mat, ElasticUpdate{}};
+        fall_n::mat::ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
+        fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
-        Model<ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF> M{D, mat};
+        Model<fall_n::mat::ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF> M{D, mat};
         M.fix_x(0.0);
         M.setup();
         apply_uniaxial_tension(M, 0.02);
 
-        fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, fall_n::kin::SmallStrain> nl{&M};
+        fall_n::NonlinearAnalysis<fall_n::mat::ThreeDimensionalMaterial, fall_n::kin::SmallStrain> nl{&M};
         nl.solve();
         return extract_solution(M);
     }();
@@ -132,15 +132,15 @@ TEST_CASE("small strain linear elastic SNES solve") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
-    Material<ThreeDimensionalMaterial> mat{linear_mat, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF> M{D, mat};
+    Model<fall_n::mat::ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_x(0.0);
     M.setup();
     apply_uniaxial_tension(M, 0.02);
 
-    fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, fall_n::kin::SmallStrain> nl{&M};
+    fall_n::NonlinearAnalysis<fall_n::mat::ThreeDimensionalMaterial, fall_n::kin::SmallStrain> nl{&M};
     nl.solve();
 
     auto reason = nl.converged_reason();
@@ -171,16 +171,16 @@ TEST_CASE("small strain SVK through type erasure matches linear elasticity") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    auto svk_model = continuum::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
-    MaterialInstance<continuum::SVKRelation<3>> svk_inst{svk_model};
-    Material<ThreeDimensionalMaterial> mat{svk_inst, ElasticUpdate{}};
+    auto svk_model = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
+    fall_n::mat::MaterialInstance<fall_n::mat::SVKRelation<3>> svk_inst{svk_model};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{svk_inst, fall_n::mat::ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF> M{D, mat};
+    Model<fall_n::mat::ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_x(0.0);
     M.setup();
     apply_uniaxial_tension(M, 0.02);
 
-    fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, fall_n::kin::SmallStrain> nl{&M};
+    fall_n::NonlinearAnalysis<fall_n::mat::ThreeDimensionalMaterial, fall_n::kin::SmallStrain> nl{&M};
     nl.solve();
 
     REQUIRE(nl.converged_reason() > 0);
@@ -199,16 +199,16 @@ TEST_CASE("total Lagrangian SVK is close to small strain for a small load") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    auto svk_model = continuum::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
-    MaterialInstance<continuum::SVKRelation<3>> svk_inst{svk_model};
-    Material<ThreeDimensionalMaterial> mat{svk_inst, ElasticUpdate{}};
+    auto svk_model = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
+    fall_n::mat::MaterialInstance<fall_n::mat::SVKRelation<3>> svk_inst{svk_model};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{svk_inst, fall_n::mat::ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian, NDOF> M{D, mat};
+    Model<fall_n::mat::ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian, NDOF> M{D, mat};
     M.fix_x(0.0);
     M.setup();
     apply_uniaxial_tension(M, 0.02);
 
-    fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian> nl{&M};
+    fall_n::NonlinearAnalysis<fall_n::mat::ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian> nl{&M};
     nl.solve();
 
     REQUIRE(nl.converged_reason() > 0);
@@ -231,16 +231,16 @@ TEST_CASE("total Lagrangian Neo-Hookean is close to small strain for a small loa
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    auto nh_model = continuum::CompressibleNeoHookean<3>::from_E_nu(E_modulus, nu_poisson);
-    MaterialInstance<continuum::NeoHookeanRelation<3>> nh_inst{nh_model};
-    Material<ThreeDimensionalMaterial> mat{nh_inst, ElasticUpdate{}};
+    auto nh_model = fall_n::mat::CompressibleNeoHookean<3>::from_E_nu(E_modulus, nu_poisson);
+    fall_n::mat::MaterialInstance<fall_n::mat::NeoHookeanRelation<3>> nh_inst{nh_model};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{nh_inst, fall_n::mat::ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian, NDOF> M{D, mat};
+    Model<fall_n::mat::ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian, NDOF> M{D, mat};
     M.fix_x(0.0);
     M.setup();
     apply_uniaxial_tension(M, 0.02);
 
-    fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian> nl{&M};
+    fall_n::NonlinearAnalysis<fall_n::mat::ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian> nl{&M};
     nl.solve();
 
     REQUIRE(nl.converged_reason() > 0);
@@ -263,17 +263,17 @@ TEST_CASE("total Lagrangian SVK converges under incremental loading") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    auto svk_model = continuum::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
-    MaterialInstance<continuum::SVKRelation<3>> svk_inst{svk_model};
-    Material<ThreeDimensionalMaterial> mat{svk_inst, ElasticUpdate{}};
+    auto svk_model = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
+    fall_n::mat::MaterialInstance<fall_n::mat::SVKRelation<3>> svk_inst{svk_model};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{svk_inst, fall_n::mat::ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian, NDOF> M{D, mat};
+    Model<fall_n::mat::ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian, NDOF> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
     apply_uniaxial_tension(M, 2.0);
 
-    fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian> nl{&M};
+    fall_n::NonlinearAnalysis<fall_n::mat::ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian> nl{&M};
     nl.solve_incremental(5);  // 5 load steps
 
     REQUIRE(nl.converged_reason() > 0);
@@ -291,17 +291,17 @@ TEST_CASE("total Lagrangian Neo-Hookean converges under incremental loading") {
     fall_n::Domain<DIM> D;
     create_unit_cube(D);
 
-    auto nh_model = continuum::CompressibleNeoHookean<3>::from_E_nu(E_modulus, nu_poisson);
-    MaterialInstance<continuum::NeoHookeanRelation<3>> nh_inst{nh_model};
-    Material<ThreeDimensionalMaterial> mat{nh_inst, ElasticUpdate{}};
+    auto nh_model = fall_n::mat::CompressibleNeoHookean<3>::from_E_nu(E_modulus, nu_poisson);
+    fall_n::mat::MaterialInstance<fall_n::mat::NeoHookeanRelation<3>> nh_inst{nh_model};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{nh_inst, fall_n::mat::ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian, NDOF> M{D, mat};
+    Model<fall_n::mat::ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian, NDOF> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
     apply_uniaxial_tension(M, 2.0);
 
-    fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian> nl{&M};
+    fall_n::NonlinearAnalysis<fall_n::mat::ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian> nl{&M};
     nl.solve_incremental(5);
 
     REQUIRE(nl.converged_reason() > 0);
@@ -323,16 +323,16 @@ TEST_CASE("two identical runs give identical solutions") {
     {
         fall_n::Domain<DIM> D;
         create_unit_cube(D);
-        auto svk = continuum::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
-        MaterialInstance<continuum::SVKRelation<3>> inst{svk};
-        Material<ThreeDimensionalMaterial> mat{inst, ElasticUpdate{}};
+        auto svk = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
+        fall_n::mat::MaterialInstance<fall_n::mat::SVKRelation<3>> inst{svk};
+        fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{inst, fall_n::mat::ElasticUpdate{}};
 
-        Model<ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian, NDOF> M{D, mat};
+        Model<fall_n::mat::ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian, NDOF> M{D, mat};
         M.fix_x(0.0);
         M.setup();
         apply_uniaxial_tension(M, 0.5);
 
-        fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian> nl{&M};
+        fall_n::NonlinearAnalysis<fall_n::mat::ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian> nl{&M};
         nl.solve();
         sol1 = extract_solution(M);
     }
@@ -341,16 +341,16 @@ TEST_CASE("two identical runs give identical solutions") {
     {
         fall_n::Domain<DIM> D;
         create_unit_cube(D);
-        auto svk = continuum::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
-        MaterialInstance<continuum::SVKRelation<3>> inst{svk};
-        Material<ThreeDimensionalMaterial> mat{inst, ElasticUpdate{}};
+        auto svk = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
+        fall_n::mat::MaterialInstance<fall_n::mat::SVKRelation<3>> inst{svk};
+        fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{inst, fall_n::mat::ElasticUpdate{}};
 
-        Model<ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian, NDOF> M{D, mat};
+        Model<fall_n::mat::ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian, NDOF> M{D, mat};
         M.fix_x(0.0);
         M.setup();
         apply_uniaxial_tension(M, 0.5);
 
-        fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian> nl{&M};
+        fall_n::NonlinearAnalysis<fall_n::mat::ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian> nl{&M};
         nl.solve();
         sol2 = extract_solution(M);
     }

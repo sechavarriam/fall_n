@@ -411,11 +411,11 @@ static void test_2_continuum_tip_load_z() {
     fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
     // 2. Isotropic linear-elastic material (3D, 6 Voigt components)
-    ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
-    Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
     // 3. Continuum model: SmallStrain kinematics, 3 DOFs per node (u,v,w)
-    Model<ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
+    Model<fall_n::mat::ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
 
     // 4. Boundary conditions: clamp all DOFs on the x = 0 face
     M.fix_x(0.0);
@@ -465,7 +465,7 @@ static void test_2_continuum_tip_load_z() {
     }
 
     // 6. Solve K·u = f with PETSc direct LU
-    fall_n::LinearAnalysis<ThreeDimensionalMaterial> solver{&M};
+    fall_n::LinearAnalysis<fall_n::mat::ThreeDimensionalMaterial> solver{&M};
     solver.solve();
 
     // 7. Extract maximum z-displacement at the tip face (x ≈ L)
@@ -497,10 +497,10 @@ static void test_3_continuum_tip_load_y() {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
-    ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
-    Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
+    Model<fall_n::mat::ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -510,7 +510,7 @@ static void test_3_continuum_tip_load_y() {
     D.create_boundary_from_plane("Tip", 0, L);
     M.apply_surface_traction("Tip", 0.0, ty, 0.0);
 
-    fall_n::LinearAnalysis<ThreeDimensionalMaterial> solver{&M};
+    fall_n::LinearAnalysis<fall_n::mat::ThreeDimensionalMaterial> solver{&M};
     solver.solve();
 
     double dy = tip_displacement(M, 1, L, NDOF_CONT);
@@ -556,7 +556,7 @@ static constexpr int N_NODES_BEAM = NEL_BEAM + 1;     // 11 nodes (2-node elemen
 // Type aliases for the beam model template chain
 using BeamElemType  = TimoshenkoBeamN<2>;                                 // 2-node beam element
 using BeamElemPolicy = SingleElementPolicy<BeamElemType>;                 // single element type
-using BeamModelT = Model<TimoshenkoBeam3D, fall_n::kin::SmallStrain,
+using BeamModelT = Model<fall_n::mat::TimoshenkoBeam3D, fall_n::kin::SmallStrain,
                          NDOF_BEAM, BeamElemPolicy>;                      // full model type
 
 static void test_4_beam_N2_tip_load_z() {
@@ -581,8 +581,8 @@ static void test_4_beam_N2_tip_load_z() {
     D.build(); // build DMPlex sieve from connectivity
 
     // Timoshenko beam section: E, G, A, I_y, I_z, J, κ_y, κ_z
-    TimoshenkoBeamMaterial3D mat_inst{E_mod, G_mod, A, Iy, Iz, J_tor, kappa, kappa};
-    Material<TimoshenkoBeam3D> mat{mat_inst, ElasticUpdate{}};
+    fall_n::mat::TimoshenkoBeamMaterial3D mat_inst{E_mod, G_mod, A, Iy, Iz, J_tor, kappa, kappa};
+    fall_n::Material<fall_n::mat::TimoshenkoBeam3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
     BeamModelT M{D, mat};
     M.fix_x(0.0);  // clamp 6 DOFs at node x=0
@@ -592,7 +592,7 @@ static void test_4_beam_N2_tip_load_z() {
     // Beam DOFs per node: (u, v, w, θ_x, θ_y, θ_z) — w is DOF index 2.
     M.apply_node_force(NEL_BEAM, 0.0, 0.0, P, 0.0, 0.0, 0.0);
 
-    fall_n::LinearAnalysis<TimoshenkoBeam3D, fall_n::kin::SmallStrain, NDOF_BEAM, BeamElemPolicy> solver{&M};
+    fall_n::LinearAnalysis<fall_n::mat::TimoshenkoBeam3D, fall_n::kin::SmallStrain, NDOF_BEAM, BeamElemPolicy> solver{&M};
     solver.solve();
 
     // Read tip w-displacement (DOF index 2 at the last node, x = L)
@@ -637,8 +637,8 @@ static void test_5_beam_N2_tip_load_y() {
 
     D.build();
 
-    TimoshenkoBeamMaterial3D mat_inst{E_mod, G_mod, A, Iy, Iz, J_tor, kappa, kappa};
-    Material<TimoshenkoBeam3D> mat{mat_inst, ElasticUpdate{}};
+    fall_n::mat::TimoshenkoBeamMaterial3D mat_inst{E_mod, G_mod, A, Iy, Iz, J_tor, kappa, kappa};
+    fall_n::Material<fall_n::mat::TimoshenkoBeam3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
     BeamModelT M{D, mat};
     M.fix_x(0.0);
@@ -647,7 +647,7 @@ static void test_5_beam_N2_tip_load_y() {
     // Apply tip load P in y at last node (DOF index 1 = v)
     M.apply_node_force(NEL_BEAM, 0.0, P, 0.0, 0.0, 0.0, 0.0);
 
-    fall_n::LinearAnalysis<TimoshenkoBeam3D, fall_n::kin::SmallStrain, NDOF_BEAM, BeamElemPolicy> solver{&M};
+    fall_n::LinearAnalysis<fall_n::mat::TimoshenkoBeam3D, fall_n::kin::SmallStrain, NDOF_BEAM, BeamElemPolicy> solver{&M};
     solver.solve();
 
     double dy = tip_displacement(M, 1, L, NDOF_BEAM, 0.1);
@@ -686,7 +686,7 @@ static constexpr int N_NODES_QUAD = 2 * NEL_QUAD + 1;     // 11 nodes
 
 using BeamN3Type    = TimoshenkoBeamN<3>;                              // 3-node beam element
 using BeamN3Policy  = SingleElementPolicy<BeamN3Type>;
-using BeamN3ModelT  = Model<TimoshenkoBeam3D, fall_n::kin::SmallStrain,
+using BeamN3ModelT  = Model<fall_n::mat::TimoshenkoBeam3D, fall_n::kin::SmallStrain,
                             NDOF_BEAM, BeamN3Policy>;
 
 static void test_6_beam_N3_tip_load_z() {
@@ -710,8 +710,8 @@ static void test_6_beam_N3_tip_load_z() {
 
     D.build();
 
-    TimoshenkoBeamMaterial3D mat_inst{E_mod, G_mod, A, Iy, Iz, J_tor, kappa, kappa};
-    Material<TimoshenkoBeam3D> mat{mat_inst, ElasticUpdate{}};
+    fall_n::mat::TimoshenkoBeamMaterial3D mat_inst{E_mod, G_mod, A, Iy, Iz, J_tor, kappa, kappa};
+    fall_n::Material<fall_n::mat::TimoshenkoBeam3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
     BeamN3ModelT M{D, mat};
     M.fix_x(0.0);
@@ -720,7 +720,7 @@ static void test_6_beam_N3_tip_load_z() {
     // Tip load at the last node (index N_NODES_QUAD−1 = 10, x = 10.0)
     M.apply_node_force(N_NODES_QUAD - 1, 0.0, 0.0, P, 0.0, 0.0, 0.0);
 
-    fall_n::LinearAnalysis<TimoshenkoBeam3D, fall_n::kin::SmallStrain, NDOF_BEAM, BeamN3Policy> solver{&M};
+    fall_n::LinearAnalysis<fall_n::mat::TimoshenkoBeam3D, fall_n::kin::SmallStrain, NDOF_BEAM, BeamN3Policy> solver{&M};
     solver.solve();
 
     double dz = tip_displacement(M, 2, L, NDOF_BEAM, 0.1);
@@ -755,10 +755,10 @@ static void test_9_tet4_tip_load_z() {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder builder(MESH_TET4, D);
 
-    ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
-    Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
+    Model<fall_n::mat::ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
 
     // ─── Diagnostic: check node num_dof propagation ───
     {
@@ -832,7 +832,7 @@ static void test_9_tet4_tip_load_z() {
         std::cout << "  [DIAG] Total DOFs: " << fn << "\n";
     }
 
-    fall_n::LinearAnalysis<ThreeDimensionalMaterial> solver{&M};
+    fall_n::LinearAnalysis<fall_n::mat::ThreeDimensionalMaterial> solver{&M};
     solver.solve();
 
     double dz = tip_displacement(M, 2, L, NDOF_CONT);
@@ -854,10 +854,10 @@ static void test_10_tet4_tip_load_y() {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder builder(MESH_TET4, D);
 
-    ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
-    Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
+    Model<fall_n::mat::ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
 
     // ─── Diagnostic: check node num_dof propagation ───
     {
@@ -894,7 +894,7 @@ static void test_10_tet4_tip_load_y() {
     D.create_boundary_from_plane("Tip", 0, L);
     M.apply_surface_traction("Tip", 0.0, ty, 0.0);
 
-    fall_n::LinearAnalysis<ThreeDimensionalMaterial> solver{&M};
+    fall_n::LinearAnalysis<fall_n::mat::ThreeDimensionalMaterial> solver{&M};
     solver.solve();
 
     double dy = tip_displacement(M, 1, L, NDOF_CONT);
@@ -927,10 +927,10 @@ static void test_11_tet10_tip_load_z() {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder builder(MESH_TET10, D);
 
-    ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
-    Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
+    Model<fall_n::mat::ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -972,7 +972,7 @@ static void test_11_tet10_tip_load_z() {
         std::cout << "  [DIAG] Total DOFs: " << fn << "\n";
     }
 
-    fall_n::LinearAnalysis<ThreeDimensionalMaterial> solver{&M};
+    fall_n::LinearAnalysis<fall_n::mat::ThreeDimensionalMaterial> solver{&M};
     solver.solve();
 
     // ─── TET10 Strain diagnostic ─────────────────────────────────────────
@@ -1036,10 +1036,10 @@ static void test_12_tet10_tip_load_y() {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder builder(MESH_TET10, D);
 
-    ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
-    Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
+    Model<fall_n::mat::ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -1048,7 +1048,7 @@ static void test_12_tet10_tip_load_y() {
     D.create_boundary_from_plane("Tip", 0, L);
     M.apply_surface_traction("Tip", 0.0, ty, 0.0);
 
-    fall_n::LinearAnalysis<ThreeDimensionalMaterial> solver{&M};
+    fall_n::LinearAnalysis<fall_n::mat::ThreeDimensionalMaterial> solver{&M};
     solver.solve();
 
     double dy = tip_displacement(M, 1, L, NDOF_CONT);
@@ -1094,10 +1094,10 @@ static void test_7_cross_validation() {
         fall_n::Domain<DIM> D;
         fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
-        ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
-        Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
+        fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+        fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
-        Model<ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
+        Model<fall_n::mat::ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
         M.fix_x(0.0);
         M.setup();
 
@@ -1106,7 +1106,7 @@ static void test_7_cross_validation() {
         D.create_boundary_from_plane("Tip", 0, L);
         M.apply_surface_traction("Tip", 0.0, 0.0, tz);
 
-        fall_n::LinearAnalysis<ThreeDimensionalMaterial> solver{&M};
+        fall_n::LinearAnalysis<fall_n::mat::ThreeDimensionalMaterial> solver{&M};
         solver.solve();
 
         continuum_dz_cache = std::abs(tip_displacement(M, 2, L, NDOF_CONT));
@@ -1128,15 +1128,15 @@ static void test_7_cross_validation() {
         }
         D.build();
 
-        TimoshenkoBeamMaterial3D mat_inst{E_mod, G_mod, A, Iy, Iz, J_tor, kappa, kappa};
-        Material<TimoshenkoBeam3D> mat{mat_inst, ElasticUpdate{}};
+        fall_n::mat::TimoshenkoBeamMaterial3D mat_inst{E_mod, G_mod, A, Iy, Iz, J_tor, kappa, kappa};
+        fall_n::Material<fall_n::mat::TimoshenkoBeam3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
         BeamModelT M{D, mat};
         M.fix_x(0.0);
         M.setup();
         M.apply_node_force(NEL_BEAM, 0.0, 0.0, P, 0.0, 0.0, 0.0);
 
-        fall_n::LinearAnalysis<TimoshenkoBeam3D, fall_n::kin::SmallStrain, NDOF_BEAM, BeamElemPolicy> solver{&M};
+        fall_n::LinearAnalysis<fall_n::mat::TimoshenkoBeam3D, fall_n::kin::SmallStrain, NDOF_BEAM, BeamElemPolicy> solver{&M};
         solver.solve();
 
         beam_N2_dz_cache = std::abs(tip_displacement(M, 2, L, NDOF_BEAM, 0.1));
@@ -1196,10 +1196,10 @@ static void test_8_deflection_curve() {
     fall_n::Domain<DIM> D;
     fall_n::mesh::msh::GmshDomainBuilder builder(MESH_FILE, D);
 
-    ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
-    Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
+    fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
+    Model<fall_n::mat::ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -1208,7 +1208,7 @@ static void test_8_deflection_curve() {
     D.create_boundary_from_plane("Tip", 0, L);
     M.apply_surface_traction("Tip", 0.0, 0.0, tz);
 
-    fall_n::LinearAnalysis<ThreeDimensionalMaterial> solver{&M};
+    fall_n::LinearAnalysis<fall_n::mat::ThreeDimensionalMaterial> solver{&M};
     solver.solve();
 
     // ─── Compare at 5 stations ───

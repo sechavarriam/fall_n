@@ -38,6 +38,8 @@
 #include <cstddef>
 #include <Eigen/Dense>
 
+namespace fall_n::mat {
+
 template <std::size_t N, std::size_t Dim> requires (N > 0 && Dim > 0 && Dim <= 3)
 class BeamGeneralizedStrain {
 
@@ -128,6 +130,8 @@ using TimoshenkoBeamStrain2D = BeamGeneralizedStrain<3, 2>;
 // 2D Euler-Bernoulli beam: 2 generalized strains in 2D space (no shear)
 //   { ε, κ }
 using EulerBernoulliBeamStrain2D = BeamGeneralizedStrain<2, 2>;
+
+}  // namespace fall_n::mat
 
 
 #endif // FALL_N_BEAM_GENERALIZED_STRAIN_HH

@@ -22,15 +22,15 @@ int main(int argc, char** argv)
     const int    n_arg  = (argc > 5) ? std::atoi(argv[5]) : 30;
     const double gf_arg = (argc > 6) ? std::atof(argv[6]) : 0.06;
 
-    const KoBatheParameters params{30.0, 0.0, gf_arg, lb_mm};
-    const KoBathe3DCrackStabilization stab{
+    const fall_n::mat::KoBatheParameters params{30.0, 0.0, gf_arg, lb_mm};
+    const fall_n::mat::KoBathe3DCrackStabilization stab{
         .eta_N = eta_n,
         .eta_S = eta_s,
         .closure_transition_strain = 1.0e-5,
         .smooth_closure = true,
     };
 
-    KoBatheConcrete3D mat{
+    fall_n::mat::KoBatheConcrete3D mat{
         params, stab, fall_n::kobathe3d_options_from_environment()};
 
     std::printf("# fc=30 tp_eff=%.4f ft=%.4f MPa  Ee=%.1f MPa\n",
@@ -46,7 +46,7 @@ int main(int argc, char** argv)
                     eps_tp, eps_tu, eps_tu > eps_tp ? "VALIDA" : "VACIA");
     }
 
-    using Strain6 = KoBatheConcrete3D::KinematicT;
+    using Strain6 = fall_n::mat::KoBatheConcrete3D::KinematicT;
 
     // Protocolo: carga uniaxial (deformación impuesta solo en xx) hasta 3e-3,
     // descarga a 0, recarga a 3e-3. 30 pasos por tramo.

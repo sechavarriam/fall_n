@@ -83,9 +83,9 @@ constexpr double kSymmetryTolerance = 1.0e-10;
     return v;
 }
 
-[[nodiscard]] Strain<1> strain1(double eps)
+[[nodiscard]] fall_n::mat::Strain<1> strain1(double eps)
 {
-    Strain<1> s;
+    fall_n::mat::Strain<1> s;
     s.set_components(eps);
     return s;
 }
@@ -345,40 +345,40 @@ template <typename Law>
 
 // 0.30 m x 0.50 m section: 4 x 6 Kent-Park fibers and four 20 mm bars.
 // Units MN and m, so stresses are in MPa.
-[[nodiscard]] FiberSection3D reinforced_concrete_section()
+[[nodiscard]] fall_n::mat::FiberSection3D reinforced_concrete_section()
 {
     constexpr double width = 0.30;
     constexpr double depth = 0.50;
     constexpr int ny = 4;
     constexpr int nz = 6;
     // Linear tension softening that ends at zero stress with a zero slope.
-    const KentParkConcreteTensionConfig tension{
+    const fall_n::mat::KentParkConcreteTensionConfig tension{
         .tensile_strength = 3.0,
         .softening_multiplier = 10.0,
         .residual_tangent_ratio = 0.0};
 
-    std::vector<Fiber> fibers;
+    std::vector<fall_n::mat::Fiber> fibers;
     for (int iy = 0; iy < ny; ++iy) {
         for (int iz = 0; iz < nz; ++iz) {
             const double y = -0.5 * width + (iy + 0.5) * width / ny;
             const double z = -0.5 * depth + (iz + 0.5) * depth / nz;
-            Material<UniaxialMaterial> concrete{
-                MaterialInstance<KentParkConcrete, MemoryState>{30.0, tension},
-                InelasticUpdate{}};
+            fall_n::Material<fall_n::mat::UniaxialMaterial> concrete{
+                fall_n::mat::MaterialInstance<fall_n::mat::KentParkConcrete, fall_n::mat::MemoryState>{30.0, tension},
+                fall_n::mat::InelasticUpdate{}};
             fibers.emplace_back(
                 y, z, width * depth / (ny * nz), std::move(concrete));
         }
     }
     for (const double y : {-0.11, 0.11}) {
         for (const double z : {-0.21, 0.21}) {
-            Material<UniaxialMaterial> steel{
-                MaterialInstance<MenegottoPintoSteel, MemoryState>{
+            fall_n::Material<fall_n::mat::UniaxialMaterial> steel{
+                fall_n::mat::MaterialInstance<fall_n::mat::MenegottoPintoSteel, fall_n::mat::MemoryState>{
                     200000.0, 420.0, 0.01},
-                InelasticUpdate{}};
+                fall_n::mat::InelasticUpdate{}};
             fibers.emplace_back(y, z, 3.1416e-4, std::move(steel));
         }
     }
-    return FiberSection3D{
+    return fall_n::mat::FiberSection3D{
         30000.0 / 2.4, 5.0 / 6.0, 5.0 / 6.0, 2.8e-3, std::move(fibers)};
 }
 
@@ -391,7 +391,7 @@ template <typename Law>
 TEST_CASE("uniaxial linear elastic tangent is exact")
 {
     constexpr double E = 200000.0;
-    const ElasticRelation<UniaxialMaterial> law{E};
+    const fall_n::mat::detail::ElasticRelation<fall_n::mat::UniaxialMaterial> law{E};
     const double h = kRelativeStep * 2.0e-3;
     for (const double eps : {-1.5e-3, 0.0, 2.5e-3}) {
         const double C = law.tangent(strain1(eps))(0, 0);
@@ -406,7 +406,7 @@ TEST_CASE("uniaxial linear elastic tangent is exact")
 
 TEST_CASE("isotropic linear elastic tangent is exact")
 {
-    using Law = ContinuumIsotropicRelation;
+    using Law = fall_n::mat::ContinuumIsotropicRelation;
     const Law law{30000.0, 0.2};
     const std::vector<StrainPoint<Law>> points{
         {"triaxial with shear",
@@ -417,7 +417,7 @@ TEST_CASE("isotropic linear elastic tangent is exact")
 
 TEST_CASE("Timoshenko 3D beam section tangent is exact")
 {
-    using Law = TimoshenkoBeamSection3D;
+    using Law = fall_n::mat::TimoshenkoBeamSection3D;
     const Law law{30000.0, 12500.0, 0.15, 3.125e-3, 1.125e-3, 2.8e-3};
     const std::vector<StrainPoint<Law>> points{
         {"axial, bending, shear and twist",
@@ -427,7 +427,7 @@ TEST_CASE("Timoshenko 3D beam section tangent is exact")
 
 TEST_CASE("Timoshenko 2D beam section tangent is exact")
 {
-    using Law = TimoshenkoBeamSection2D;
+    using Law = fall_n::mat::TimoshenkoBeamSection2D;
     const Law law{30000.0, 12500.0, 0.15, 3.125e-3};
     const std::vector<StrainPoint<Law>> points{
         {"axial, bending and shear", voigt3(-2.0e-4, 3.0e-3, 1.0e-4)}};
@@ -436,7 +436,7 @@ TEST_CASE("Timoshenko 2D beam section tangent is exact")
 
 TEST_CASE("Mindlin shell section tangent is exact")
 {
-    using Law = MindlinShellSection;
+    using Law = fall_n::mat::MindlinShellSection;
     const Law law{30000.0, 0.2, 0.2};
     VecN<8> strain;
     strain << 2.0e-4, -1.0e-4, 5.0e-5, 1.0e-3, -2.0e-3, 5.0e-4, 1.0e-4, -2.0e-4;
@@ -474,7 +474,7 @@ TEST_CASE("bilinear concrete proxy tangent is exact away from its knees")
 
 TEST_CASE("Saint Venant-Kirchhoff tangent is exact")
 {
-    using Law = continuum::SVKRelation<3>;
+    using Law = fall_n::mat::SVKRelation<3>;
     constexpr double E = 200.0;
     constexpr double nu = 0.3;
     const Law law{E * nu / ((1.0 + nu) * (1.0 - 2.0 * nu)),
@@ -489,7 +489,7 @@ TEST_CASE("Saint Venant-Kirchhoff tangent is exact")
 
 TEST_CASE("compressible neo-Hookean tangent is exact")
 {
-    using Law = continuum::NeoHookeanRelation<3>;
+    using Law = fall_n::mat::NeoHookeanRelation<3>;
     constexpr double E = 200.0;
     constexpr double nu = 0.3;
     const Law law{E * nu / ((1.0 + nu) * (1.0 - 2.0 * nu)),
@@ -513,7 +513,7 @@ TEST_CASE("Menegotto-Pinto tangent is exact on every branch")
     // branch chosen from the committed reversal point.
     constexpr double E0 = 200000.0;
     constexpr double fy = 420.0;
-    const MenegottoPintoSteel steel{E0, fy, 0.01};
+    const fall_n::mat::MenegottoPintoSteel steel{E0, fy, 0.01};
     const double ey = fy / E0;
     const std::vector<UniaxialProbe> probes{
         {"virgin branch below yield", {}, 0.5 * ey},
@@ -528,9 +528,9 @@ TEST_CASE("Menegotto-Pinto tangent is exact on every branch")
 
 TEST_CASE("Kent-Park tangent is exact on its smooth branches")
 {
-    const KentParkConcrete concrete{
+    const fall_n::mat::KentParkConcrete concrete{
         30.0,
-        KentParkConcreteTensionConfig{
+        fall_n::mat::KentParkConcreteTensionConfig{
             .tensile_strength = 3.0,
             .softening_multiplier = 10.0,
             .crack_transition_multiplier = 0.25}};
@@ -574,20 +574,20 @@ TEST_CASE("Kent-Park tangent is exact on its smooth branches")
 
 TEST_CASE("J2 radial return tangent is consistent")
 {
-    using Law = J2PlasticityRelation<ThreeDimensionalMaterial>;
+    using Law = J2PlasticityRelation<fall_n::mat::ThreeDimensionalMaterial>;
     const Law law{200000.0, 0.3, 250.0, 1000.0};
     check_exact(law, j2_probes<Law>(), kRelativeStep * 1.25e-3, 200.0);
 }
 
 TEST_CASE("J2 Newton consistency return keeps the consistent tangent")
 {
-    using Law = PlasticityRelation<
-        ThreeDimensionalMaterial,
-        VonMises,
-        LinearIsotropicHardening,
-        AssociatedFlow,
-        StandardYieldFunction,
-        NewtonConsistencyReturnAlgorithm<>>;
+    using Law = fall_n::mat::PlasticityRelation<
+        fall_n::mat::ThreeDimensionalMaterial,
+        fall_n::mat::VonMises,
+        fall_n::mat::LinearIsotropicHardening,
+        fall_n::mat::AssociatedFlow,
+        fall_n::mat::StandardYieldFunction,
+        fall_n::mat::NewtonConsistencyReturnAlgorithm<>>;
     const Law law{200000.0, 0.3, 250.0, 1000.0};
     check_exact(law, j2_probes<Law>(), kRelativeStep * 1.25e-3, 200.0);
 }
@@ -597,7 +597,7 @@ TEST_CASE("J2 Newton consistency return keeps the consistent tangent")
 // at this step.
 TEST_CASE("J2 uniaxial-stress radial return tangent is consistent")
 {
-    using Law = J2PlasticityRelation<UniaxialMaterial>;
+    using Law = J2PlasticityRelation<fall_n::mat::UniaxialMaterial>;
     constexpr double E = 200000.0;
     const Law law{E, 0.3, 250.0, 20000.0};
     check_uniaxial_exact(law, j2_uniaxial_probes(250.0 / E),
@@ -606,13 +606,13 @@ TEST_CASE("J2 uniaxial-stress radial return tangent is consistent")
 
 TEST_CASE("J2 uniaxial-stress Newton consistency return keeps the consistent tangent")
 {
-    using Law = PlasticityRelation<
-        UniaxialMaterial,
-        VonMises,
-        LinearIsotropicHardening,
-        AssociatedFlow,
-        StandardYieldFunction,
-        NewtonConsistencyReturnAlgorithm<>>;
+    using Law = fall_n::mat::PlasticityRelation<
+        fall_n::mat::UniaxialMaterial,
+        fall_n::mat::VonMises,
+        fall_n::mat::LinearIsotropicHardening,
+        fall_n::mat::AssociatedFlow,
+        fall_n::mat::StandardYieldFunction,
+        fall_n::mat::NewtonConsistencyReturnAlgorithm<>>;
     constexpr double E = 200000.0;
     const Law law{E, 0.3, 250.0, 20000.0};
     check_uniaxial_exact(law, j2_uniaxial_probes(250.0 / E),
@@ -628,7 +628,7 @@ TEST_CASE("componentwise Kent-Park 3D tangent is exact except on tension softeni
     using Law = ComponentwiseKentParkConcrete3D;
     const Law law{
         30.0,
-        KentParkConcreteTensionConfig{
+        fall_n::mat::KentParkConcreteTensionConfig{
             .tensile_strength = 3.0, .softening_multiplier = 10.0},
         0.2};
     const double h = kRelativeStep * 2.0e-3;
@@ -682,7 +682,7 @@ TEST_CASE("tensile crack-band proxy returns a secant tangent")
 
 TEST_CASE("cyclic crack-band concrete returns a secant tangent by default")
 {
-    using Law = CyclicCrackBandConcrete3D;
+    using Law = fall_n::mat::CyclicCrackBandConcrete3D;
     const Law law{30.0, 30000.0, 0.2, 3.0, 0.1, 100.0};
     const double h = kRelativeStep * 1.0e-3;
 
@@ -709,13 +709,13 @@ TEST_CASE("cyclic crack-band concrete returns a secant tangent by default")
     // order (step / softening scale)^2, about 1e-8.
     Law numerical = law;
     numerical.set_material_tangent_mode(
-        CyclicCrackBandConcrete3DTangentMode::AdaptiveCentralDifference);
+        fall_n::mat::CyclicCrackBandConcrete3DTangentMode::AdaptiveCentralDifference);
     check_exact(numerical, loading, h, 30.0, 1.0e-5);
 }
 
 TEST_CASE("fixed crack-band concrete returns a secant tangent")
 {
-    using Law = FixedCrackBandConcrete3D;
+    using Law = fall_n::mat::FixedCrackBandConcrete3D;
     const Law law{30.0, 30000.0, 0.2, 3.0, 0.1, 100.0};
     const double h = kRelativeStep * 1.0e-3;
 
@@ -745,12 +745,12 @@ TEST_CASE("Ko-Bathe plane-stress tangent is approximate")
     // is the worst-point bound of the grid test; the states are points of
     // that grid and the step is its step, set by the local plastic Newton
     // that stops at |r| < 1e-12.
-    const KoBatheConcrete model{21.0};
+    const fall_n::mat::KoBatheConcrete model{21.0};
     const double h = 1.0e-8;
     const KoBatheState virgin{};
     for (const double s : {-1.0, -0.5, -1.0 / 6.0, 1.0 / 6.0, 0.5, 1.0}) {
         const VecN<3> eps = voigt3(s * 3.0e-4, 0.3 * s * 3.0e-4, 0.0);
-        const auto C = model.tangent(kinematic<Strain<3>>(eps), virgin);
+        const auto C = model.tangent(kinematic<fall_n::mat::Strain<3>>(eps), virgin);
         const auto C_fd = frozen_difference(model, virgin, eps, h);
         const double gap = relative_gap(C, C_fd, 1.0e-12);
         INFO("grid scale " << s << ": relative gap " << gap);
@@ -763,7 +763,7 @@ TEST_CASE("Ko-Bathe plane-stress tangent is approximate")
 
     // On unloading below both octahedral maxima, without plastic flow, the
     // stress is linear with the secant moduli and the tangent is C(Ks, Gs).
-    const std::vector<Probe<KoBatheConcrete>> unloading{
+    const std::vector<Probe<fall_n::mat::KoBatheConcrete>> unloading{
         {"biaxial compression unloading",
          {voigt3(-3.0e-4, -0.9e-4, 0.0)},
          voigt3(-1.5e-4, -0.45e-4, 0.0)}};
@@ -772,7 +772,7 @@ TEST_CASE("Ko-Bathe plane-stress tangent is approximate")
 
 TEST_CASE("Ko-Bathe 3D fracture-secant tangent")
 {
-    const KoBatheConcrete3D model{30.0};
+    const fall_n::mat::KoBatheConcrete3D model{30.0};
     const double h = kRelativeStep * 1.0e-3;
     const double floor = 1.0e-3 * model.young_modulus();
 
@@ -785,7 +785,7 @@ TEST_CASE("Ko-Bathe 3D fracture-secant tangent")
     // Uncracked no-flow branches: stress = committed stress + C (strain
     // step) with C fixed by the history, so the returned C is the
     // derivative.
-    const std::vector<Probe<KoBatheConcrete3D>> no_flow{
+    const std::vector<Probe<fall_n::mat::KoBatheConcrete3D>> no_flow{
         {"uncracked tension from the virgin state", {},
          voigt6(4.0e-5, 1.0e-5, 1.0e-5, 1.0e-5, 0.0, 2.0e-5)},
         {"compression unloading", {crushed}, 0.5 * crushed},
@@ -796,7 +796,7 @@ TEST_CASE("Ko-Bathe 3D fracture-secant tangent")
     // Compressive flow: the tangent is C(Kc, Gc), not the derivative of the
     // plastic return; only symmetry and positivity are checked.
     const KoBatheState3D virgin{};
-    const auto C_flow = model.tangent(kinematic<Strain<6>>(crushed), virgin);
+    const auto C_flow = model.tangent(kinematic<fall_n::mat::Strain<6>>(crushed), virgin);
     CHECK(asymmetry(C_flow) <= kSymmetryTolerance);
     CHECK(positive_definite(C_flow));
 
@@ -805,7 +805,7 @@ TEST_CASE("Ko-Bathe 3D fracture-secant tangent")
     const auto cracked = replay(model, {stretched});
     REQUIRE(cracked.num_cracks >= 1);
     const VecN<6> trial = 0.25 * stretched;
-    const auto k = kinematic<Strain<6>>(trial);
+    const auto k = kinematic<fall_n::mat::Strain<6>>(trial);
     auto stepped = cracked;
     model.commit(stepped, k);
     REQUIRE(stepped.num_cracks == cracked.num_cracks);
@@ -823,10 +823,10 @@ TEST_CASE("Ko-Bathe 3D fracture-secant tangent")
 
 TEST_CASE("finite-strain damage tangent is consistent with its local update")
 {
-    using Law = continuum::NeoHookeanDamageRelation<3>;
+    using Law = fall_n::mat::NeoHookeanDamageRelation<3>;
     using State = Law::InternalVariablesT;
     const Law law{
-        continuum::CompressibleNeoHookean<3>::from_E_nu(30000.0, 0.2)};
+        fall_n::mat::CompressibleNeoHookean<3>::from_E_nu(30000.0, 0.2)};
     const double h = kRelativeStep * 2.0e-3;
 
     // The const response degrades with the damage it is given. The stepped
@@ -836,7 +836,7 @@ TEST_CASE("finite-strain damage tangent is consistent with its local update")
     const auto stepped_stress =
         [&law](const State& committed, const VecN<6>& x) {
             State trial_state = committed;
-            const auto k = kinematic<Strain<6>>(x);
+            const auto k = kinematic<fall_n::mat::Strain<6>>(x);
             law.commit(trial_state, k);
             const auto s = law.compute_response(k, trial_state);
             const VecN<6> out = s.components();
@@ -860,7 +860,7 @@ TEST_CASE("finite-strain damage tangent is consistent with its local update")
     for (const auto& probe : probes) {
         const State committed = replay(law, probe.history);
         State trial_state = committed;
-        const auto k = kinematic<Strain<6>>(probe.trial);
+        const auto k = kinematic<fall_n::mat::Strain<6>>(probe.trial);
         law.commit(trial_state, k);
         const auto C = law.tangent(k, trial_state);
         const MatN<6> C_fd = central_difference<6>(
@@ -880,7 +880,7 @@ TEST_CASE("finite-strain damage tangent is consistent with its local update")
 
 TEST_CASE("fiber section tangent is exact")
 {
-    using SectionStrain = BeamGeneralizedStrain<6, 3>;
+    using SectionStrain = fall_n::mat::BeamGeneralizedStrain<6, 3>;
     const double h = kRelativeStep * 1.0e-3;
 
     // Generalized strain: axial strain, curvatures about y and z, shear
@@ -889,7 +889,7 @@ TEST_CASE("fiber section tangent is exact")
     // -1.75e-3 and the bars below yield, clear of every Kent-Park kink; no
     // fiber reaches the closed gap or the residual plateau.
     const VecN<6> bent = voigt6(-5.0e-4, 6.0e-3, 0.0, 1.0e-4, -5.0e-5, 2.0e-4);
-    const std::vector<Probe<FiberSection3D>> probes{
+    const std::vector<Probe<fall_n::mat::FiberSection3D>> probes{
         {"elastic from the virgin state", {},
          voigt6(-1.0e-4, 2.0e-4, 1.0e-4, 1.0e-4, 0.0, 1.0e-4)},
         {"loading past cracking", {0.6 * bent}, bent},
@@ -898,7 +898,7 @@ TEST_CASE("fiber section tangent is exact")
         {"reversed bending", {bent}, -0.5 * bent}};
 
     for (const auto& probe : probes) {
-        FiberSection3D section = reinforced_concrete_section();
+        fall_n::mat::FiberSection3D section = reinforced_concrete_section();
         for (const auto& e : probe.history) {
             section.update(kinematic<SectionStrain>(e));
         }

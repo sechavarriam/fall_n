@@ -30,20 +30,20 @@ namespace fall_n {
 template <typename UnconfinedFactory,
           typename ConfinedFactory,
           typename SteelFactory>
-[[nodiscard]] inline std::vector<Fiber>
+[[nodiscard]] inline std::vector<mat::Fiber>
 build_rc_column_fibers(const RCColumnSpec& s,
                        UnconfinedFactory&& make_unconfined,
                        ConfinedFactory&& make_confined,
                        SteelFactory&& make_steel)
 {
-    std::vector<Fiber> fibers;
+    std::vector<mat::Fiber> fibers;
     fibers.reserve(rc_column_fiber_count(s));
 
     for (const auto& patch : rc_column_patch_layout(s)) {
         const auto fiber_role =
             patch.material_role == RCSectionMaterialRole::confined_concrete
-                ? FiberSectionMaterialRole::confined_concrete
-                : FiberSectionMaterialRole::unconfined_concrete;
+                ? mat::FiberSectionMaterialRole::confined_concrete
+                : mat::FiberSectionMaterialRole::unconfined_concrete;
         add_patch_fibers(
             fibers,
             patch.y_min,
@@ -65,7 +65,7 @@ build_rc_column_fibers(const RCColumnSpec& s,
         fibers,
         rc_column_longitudinal_bar_layout(s),
         rc_column_longitudinal_bar_area(s),
-        FiberSectionMaterialRole::reinforcing_steel,
+        mat::FiberSectionMaterialRole::reinforcing_steel,
         make_steel);
     return fibers;
 }
@@ -73,14 +73,14 @@ build_rc_column_fibers(const RCColumnSpec& s,
 /// Build a nonlinear fiber-section material for a rectangular RC column.
 ///
 /// Layout: 4 cover patches + 1 confined core + 8 longitudinal bars.
-inline Material<TimoshenkoBeam3D>
+inline Material<mat::TimoshenkoBeam3D>
 make_rc_column_section(const RCColumnSpec& s) {
     const double Ec = concrete_initial_modulus(s.fpc);
-    const double Gc = isotropic_shear_modulus(Ec, s.nu);
+    const double Gc = mat::isotropic_shear_modulus(Ec, s.nu);
     const double J  = rectangular_torsion_constant(s.b, s.h);
     const double y_core = 0.5 * s.b - s.cover;
     const double z_core = 0.5 * s.h - s.cover;
-    const KentParkConcreteTensionConfig concrete_tension{
+    const mat::KentParkConcreteTensionConfig concrete_tension{
         .tensile_strength = s.concrete_ft_ratio * s.fpc,
         .softening_multiplier = s.concrete_tension_softening_multiplier,
         .residual_tangent_ratio = s.concrete_tension_residual_tangent_ratio,
@@ -104,10 +104,10 @@ make_rc_column_section(const RCColumnSpec& s) {
                 s.steel_E, s.steel_fy, s.steel_b);
         });
 
-    FiberSection3D section(Gc, s.kappa_y, s.kappa_z, J, std::move(fibers));
-    return Material<TimoshenkoBeam3D>{
-        InelasticMaterial<FiberSection3D>{std::move(section)},
-        InelasticUpdate{}
+    mat::FiberSection3D section(Gc, s.kappa_y, s.kappa_z, J, std::move(fibers));
+    return Material<mat::TimoshenkoBeam3D>{
+        mat::InelasticMaterial<mat::FiberSection3D>{std::move(section)},
+        mat::InelasticUpdate{}
     };
 }
 
@@ -122,10 +122,10 @@ make_rc_column_section(const RCColumnSpec& s) {
 /// column section exactly; only the constitutive fibers collapse to linear
 /// elastic laws. This is useful as a parity slice when comparing section-level
 /// observables against external tools.
-inline Material<TimoshenkoBeam3D>
+inline Material<mat::TimoshenkoBeam3D>
 make_rc_column_section_elasticized(const RCColumnSpec& s) {
     const double Ec = concrete_initial_modulus(s.fpc);
-    const double Gc = isotropic_shear_modulus(Ec, s.nu);
+    const double Gc = mat::isotropic_shear_modulus(Ec, s.nu);
     const double J  = rectangular_torsion_constant(s.b, s.h);
 
     auto fibers = build_rc_column_fibers(
@@ -134,10 +134,10 @@ make_rc_column_section_elasticized(const RCColumnSpec& s) {
         [&] { return make_elastic_uniaxial_material(Ec); },
         [&] { return make_elastic_uniaxial_material(s.steel_E); });
 
-    FiberSection3D section(Gc, s.kappa_y, s.kappa_z, J, std::move(fibers));
-    return Material<TimoshenkoBeam3D>{
-        InelasticMaterial<FiberSection3D>{std::move(section)},
-        InelasticUpdate{}
+    mat::FiberSection3D section(Gc, s.kappa_y, s.kappa_z, J, std::move(fibers));
+    return Material<mat::TimoshenkoBeam3D>{
+        mat::InelasticMaterial<mat::FiberSection3D>{std::move(section)},
+        mat::InelasticUpdate{}
     };
 }
 
@@ -175,13 +175,13 @@ struct RCRectColumnSpec {
 /// y_bar (uneven spacing); each face normal to y carries one more bar at
 /// z = 0. The concrete patches cover the full bx × by: the area displaced
 /// by the bars is not deducted.
-inline Material<TimoshenkoBeam3D>
+inline Material<mat::TimoshenkoBeam3D>
 make_rc_rect_column_section(const RCRectColumnSpec& s) {
     const double Ec = concrete_initial_modulus(s.fpc);
-    const double Gc = isotropic_shear_modulus(Ec, s.nu);
+    const double Gc = mat::isotropic_shear_modulus(Ec, s.nu);
     const double J  = rectangular_torsion_constant(s.bx, s.by);
 
-    std::vector<Fiber> fibers;
+    std::vector<mat::Fiber> fibers;
     fibers.reserve(80);
 
     const double y_edge = 0.5 * s.bx;
@@ -193,18 +193,18 @@ make_rc_rect_column_section(const RCRectColumnSpec& s) {
     auto unconfined = [&] { return make_unconfined_concrete(s.fpc); };
 
     add_patch_fibers(fibers, -y_edge, y_edge, 10, -z_edge, -z_core, 2,
-                     FiberSectionMaterialRole::unconfined_concrete, unconfined);
+                     mat::FiberSectionMaterialRole::unconfined_concrete, unconfined);
     add_patch_fibers(fibers, -y_edge, y_edge, 10,  z_core,  z_edge, 2,
-                     FiberSectionMaterialRole::unconfined_concrete, unconfined);
+                     mat::FiberSectionMaterialRole::unconfined_concrete, unconfined);
     add_patch_fibers(fibers, -y_edge, -y_core, 2, -z_core, z_core, 4,
-                     FiberSectionMaterialRole::unconfined_concrete, unconfined);
+                     mat::FiberSectionMaterialRole::unconfined_concrete, unconfined);
     add_patch_fibers(fibers,  y_core,  y_edge, 2, -z_core, z_core, 4,
-                     FiberSectionMaterialRole::unconfined_concrete, unconfined);
+                     mat::FiberSectionMaterialRole::unconfined_concrete, unconfined);
 
     // Confined core
     add_patch_fibers(
         fibers, -y_core, y_core, 8, -z_core, z_core, 6,
-        FiberSectionMaterialRole::confined_concrete,
+        mat::FiberSectionMaterialRole::confined_concrete,
         [&] {
             return make_confined_concrete(
                 s.fpc, s.rho_s, s.tie_fy,
@@ -242,13 +242,13 @@ make_rc_rect_column_section(const RCRectColumnSpec& s) {
 
     add_rebar_fibers(
         fibers, bars, A_bar,
-        FiberSectionMaterialRole::reinforcing_steel,
+        mat::FiberSectionMaterialRole::reinforcing_steel,
         [&] { return make_steel_fiber_material(s.steel_E, s.steel_fy, s.steel_b); });
 
-    FiberSection3D section(Gc, s.kappa_y, s.kappa_z, J, std::move(fibers));
-    return Material<TimoshenkoBeam3D>{
-        InelasticMaterial<FiberSection3D>{std::move(section)},
-        InelasticUpdate{}
+    mat::FiberSection3D section(Gc, s.kappa_y, s.kappa_z, J, std::move(fibers));
+    return Material<mat::TimoshenkoBeam3D>{
+        mat::InelasticMaterial<mat::FiberSection3D>{std::move(section)},
+        mat::InelasticUpdate{}
     };
 }
 
@@ -282,13 +282,13 @@ struct RCBeamSpec {
 ///
 /// Layout: 4 cover patches + 1 unconfined core + 6 longitudinal bars
 /// (3 top + 3 bottom).
-inline Material<TimoshenkoBeam3D>
+inline Material<mat::TimoshenkoBeam3D>
 make_rc_beam_section(const RCBeamSpec& s) {
     const double Ec = concrete_initial_modulus(s.fpc);
-    const double Gc = isotropic_shear_modulus(Ec, s.nu);
+    const double Gc = mat::isotropic_shear_modulus(Ec, s.nu);
     const double J  = rectangular_torsion_constant(s.b, s.h);
 
-    std::vector<Fiber> fibers;
+    std::vector<mat::Fiber> fibers;
     fibers.reserve(42);
 
     const double y_edge = 0.5 * s.b;
@@ -300,15 +300,15 @@ make_rc_beam_section(const RCBeamSpec& s) {
 
     // Cover and core — all unconfined for beams
     add_patch_fibers(fibers, -y_edge, y_edge, 6, -z_edge, -z_core, 2,
-                     FiberSectionMaterialRole::unconfined_concrete, unconfined);
+                     mat::FiberSectionMaterialRole::unconfined_concrete, unconfined);
     add_patch_fibers(fibers, -y_edge, y_edge, 6,  z_core,  z_edge, 2,
-                     FiberSectionMaterialRole::unconfined_concrete, unconfined);
+                     mat::FiberSectionMaterialRole::unconfined_concrete, unconfined);
     add_patch_fibers(fibers, -y_edge, -y_core, 2, -z_core, z_core, 6,
-                     FiberSectionMaterialRole::unconfined_concrete, unconfined);
+                     mat::FiberSectionMaterialRole::unconfined_concrete, unconfined);
     add_patch_fibers(fibers,  y_core,  y_edge, 2, -z_core, z_core, 6,
-                     FiberSectionMaterialRole::unconfined_concrete, unconfined);
+                     mat::FiberSectionMaterialRole::unconfined_concrete, unconfined);
     add_patch_fibers(fibers, -y_core,  y_core, 4, -z_core, z_core, 6,
-                     FiberSectionMaterialRole::unconfined_concrete, unconfined);
+                     mat::FiberSectionMaterialRole::unconfined_concrete, unconfined);
 
     // 6-bar reinforcement: 3 bottom + 3 top
     const double y_bar = y_edge - s.cover;
@@ -322,13 +322,13 @@ make_rc_beam_section(const RCBeamSpec& s) {
 
     add_rebar_fibers(
         fibers, bars, A_bar,
-        FiberSectionMaterialRole::reinforcing_steel,
+        mat::FiberSectionMaterialRole::reinforcing_steel,
         [&] { return make_steel_fiber_material(s.steel_E, s.steel_fy, s.steel_b); });
 
-    FiberSection3D section(Gc, s.kappa_y, s.kappa_z, J, std::move(fibers));
-    return Material<TimoshenkoBeam3D>{
-        InelasticMaterial<FiberSection3D>{std::move(section)},
-        InelasticUpdate{}
+    mat::FiberSection3D section(Gc, s.kappa_y, s.kappa_z, J, std::move(fibers));
+    return Material<mat::TimoshenkoBeam3D>{
+        mat::InelasticMaterial<mat::FiberSection3D>{std::move(section)},
+        mat::InelasticUpdate{}
     };
 }
 
@@ -338,13 +338,13 @@ make_rc_beam_section(const RCBeamSpec& s) {
 /// make_rc_beam_section(); only the uniaxial fiber laws are replaced by
 /// linear elastic materials.  This keeps the section geometry identical for
 /// global parity checks against external elastic frame models.
-inline Material<TimoshenkoBeam3D>
+inline Material<mat::TimoshenkoBeam3D>
 make_rc_beam_section_elasticized(const RCBeamSpec& s) {
     const double Ec = concrete_initial_modulus(s.fpc);
-    const double Gc = isotropic_shear_modulus(Ec, s.nu);
+    const double Gc = mat::isotropic_shear_modulus(Ec, s.nu);
     const double J  = rectangular_torsion_constant(s.b, s.h);
 
-    std::vector<Fiber> fibers;
+    std::vector<mat::Fiber> fibers;
     fibers.reserve(42);
 
     const double y_edge = 0.5 * s.b;
@@ -355,15 +355,15 @@ make_rc_beam_section_elasticized(const RCBeamSpec& s) {
     auto concrete = [&] { return make_elastic_uniaxial_material(Ec); };
 
     add_patch_fibers(fibers, -y_edge, y_edge, 6, -z_edge, -z_core, 2,
-                     FiberSectionMaterialRole::unconfined_concrete, concrete);
+                     mat::FiberSectionMaterialRole::unconfined_concrete, concrete);
     add_patch_fibers(fibers, -y_edge, y_edge, 6,  z_core,  z_edge, 2,
-                     FiberSectionMaterialRole::unconfined_concrete, concrete);
+                     mat::FiberSectionMaterialRole::unconfined_concrete, concrete);
     add_patch_fibers(fibers, -y_edge, -y_core, 2, -z_core, z_core, 6,
-                     FiberSectionMaterialRole::unconfined_concrete, concrete);
+                     mat::FiberSectionMaterialRole::unconfined_concrete, concrete);
     add_patch_fibers(fibers,  y_core,  y_edge, 2, -z_core, z_core, 6,
-                     FiberSectionMaterialRole::unconfined_concrete, concrete);
+                     mat::FiberSectionMaterialRole::unconfined_concrete, concrete);
     add_patch_fibers(fibers, -y_core,  y_core, 4, -z_core, z_core, 6,
-                     FiberSectionMaterialRole::unconfined_concrete, concrete);
+                     mat::FiberSectionMaterialRole::unconfined_concrete, concrete);
 
     const double y_bar = y_edge - s.cover;
     const double z_bar = z_edge - s.cover;
@@ -376,13 +376,13 @@ make_rc_beam_section_elasticized(const RCBeamSpec& s) {
 
     add_rebar_fibers(
         fibers, bars, A_bar,
-        FiberSectionMaterialRole::reinforcing_steel,
+        mat::FiberSectionMaterialRole::reinforcing_steel,
         [&] { return make_elastic_uniaxial_material(s.steel_E); });
 
-    FiberSection3D section(Gc, s.kappa_y, s.kappa_z, J, std::move(fibers));
-    return Material<TimoshenkoBeam3D>{
-        InelasticMaterial<FiberSection3D>{std::move(section)},
-        InelasticUpdate{}
+    mat::FiberSection3D section(Gc, s.kappa_y, s.kappa_z, J, std::move(fibers));
+    return Material<mat::TimoshenkoBeam3D>{
+        mat::InelasticMaterial<mat::FiberSection3D>{std::move(section)},
+        mat::InelasticUpdate{}
     };
 }
 

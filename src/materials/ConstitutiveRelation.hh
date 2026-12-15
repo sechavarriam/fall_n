@@ -46,6 +46,8 @@
 // Future types that will satisfy it:
 //   BeamCurvature<N>, BeamDeformation<N>, ShellStrain<N>, ...
 
+namespace fall_n::mat {
+
 template <typename K>
 concept KinematicMeasure = requires {
     // Compile-time constants
@@ -325,6 +327,8 @@ using InternalStateOf_t = typename InternalStateOf<R>::type;
 template <typename R>
 concept HasSeparatedInternalState =
     !std::same_as<InternalStateOf_t<R>, NoInternalState>;
+
+}  // namespace fall_n::mat
 
 
 #endif // FN_CONSTITUTIVE_RELATION

@@ -559,7 +559,7 @@ void write_summary(const std::filesystem::path& path,
                    const std::string& status,
                    double last_time,
                    const fall_n::ReducedRCManagedLocalStepResult& last_step,
-                   const fall_n::CrackSummary& crack_summary,
+                   const fall_n::mat::CrackSummary& crack_summary,
                    const fall_n::ReducedRCManagedXfemLocalVTKSnapshot& vtk,
                    std::size_t sequence_record_count)
 {
@@ -713,7 +713,7 @@ int main(int argc, char* argv[])
         std::string status = "completed";
         double last_time = 0.0;
         fall_n::ReducedRCManagedLocalStepResult last_step{};
-        fall_n::CrackSummary last_cracks{};
+        fall_n::mat::CrackSummary last_cracks{};
 
         for (const auto& record : steps) {
             ++attempted;

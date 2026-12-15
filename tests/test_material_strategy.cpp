@@ -9,22 +9,22 @@
 #include "../src/materials/Material.hh"
 #include "../src/materials/ConstitutiveIntegrator.hh"
 
-static_assert(std::same_as<ThreeDimensionalConstitutiveSpace, ThreeDimensionalMaterial>);
-static_assert(std::same_as<TimoshenkoBeamConstitutiveSpace3D, TimoshenkoBeam3D>);
-static_assert(std::same_as<ConstitutiveHandle<ThreeDimensionalConstitutiveSpace>,
-                           Material<ThreeDimensionalMaterial>>);
-static_assert(std::same_as<ElasticConstitutiveSite<ContinuumIsotropicRelation>,
-                           ContinuumIsotropicElasticMaterial>);
-static_assert(std::same_as<CommittedState<Strain<6>>, ElasticState<Strain<6>>>);
-static_assert(std::same_as<HistoryTrackedInelasticMaterial<J2PlasticityRelation<ThreeDimensionalMaterial>>,
-                           HistoryTrackingConstitutiveSite<J2PlasticityRelation<ThreeDimensionalMaterial>>>);
-static_assert(HistoryStorageFor<CircularHistoryStorage<Strain<6>, 2>, Strain<6>>);
-static_assert(std::same_as<CommittedConstitutiveState<Strain<6>>,
-                           ConstitutiveState<CommittedState, Strain<6>>>);
-static_assert(ConstitutiveIntegratorConcept<ElasticConstitutiveIntegrator,
-                                           ContinuumIsotropicElasticMaterial>);
-static_assert(ConstitutiveIntegratorConcept<EmbeddedInelasticConstitutiveIntegrator,
-                                           J2PlasticMaterial3D>);
+static_assert(std::same_as<fall_n::mat::ThreeDimensionalConstitutiveSpace, fall_n::mat::ThreeDimensionalMaterial>);
+static_assert(std::same_as<fall_n::mat::TimoshenkoBeamConstitutiveSpace3D, fall_n::mat::TimoshenkoBeam3D>);
+static_assert(std::same_as<fall_n::ConstitutiveHandle<fall_n::mat::ThreeDimensionalConstitutiveSpace>,
+                           fall_n::Material<fall_n::mat::ThreeDimensionalMaterial>>);
+static_assert(std::same_as<fall_n::mat::ElasticConstitutiveSite<fall_n::mat::ContinuumIsotropicRelation>,
+                           fall_n::mat::ContinuumIsotropicElasticMaterial>);
+static_assert(std::same_as<fall_n::mat::CommittedState<fall_n::mat::Strain<6>>, fall_n::mat::ElasticState<fall_n::mat::Strain<6>>>);
+static_assert(std::same_as<fall_n::mat::HistoryTrackedInelasticMaterial<J2PlasticityRelation<fall_n::mat::ThreeDimensionalMaterial>>,
+                           fall_n::mat::HistoryTrackingConstitutiveSite<J2PlasticityRelation<fall_n::mat::ThreeDimensionalMaterial>>>);
+static_assert(fall_n::mat::detail::HistoryStorageFor<fall_n::mat::detail::CircularHistoryStorage<fall_n::mat::Strain<6>, 2>, fall_n::mat::Strain<6>>);
+static_assert(std::same_as<CommittedConstitutiveState<fall_n::mat::Strain<6>>,
+                           ConstitutiveState<fall_n::mat::CommittedState, fall_n::mat::Strain<6>>>);
+static_assert(fall_n::mat::ConstitutiveIntegratorConcept<fall_n::mat::ElasticConstitutiveIntegrator,
+                                           fall_n::mat::ContinuumIsotropicElasticMaterial>);
+static_assert(fall_n::mat::ConstitutiveIntegratorConcept<fall_n::mat::EmbeddedInelasticConstitutiveIntegrator,
+                                           fall_n::mat::J2PlasticMaterial3D>);
 
 // Helper: approximate equality for Eigen objects
 template <typename D1, typename D2>
@@ -58,13 +58,13 @@ struct KinematicOnlyCommitIntegrator {
         ConstitutiveSiteT& site,
         const typename ConstitutiveSiteT::KinematicT& k) const
     {
-        constitutive_integrators::commit_constitutive_state(site, k);
+        fall_n::mat::detail::commit_constitutive_state(site, k);
     }
 
     template <typename ConstitutiveSiteT>
     void revert(ConstitutiveSiteT& site) const
     {
-        constitutive_integrators::revert_constitutive_state(site);
+        fall_n::mat::detail::revert_constitutive_state(site);
     }
 };
 
@@ -72,13 +72,13 @@ struct KinematicOnlyCommitIntegrator {
 
 TEST_CASE("elastic material through ElasticUpdate") {
 
-    ContinuumIsotropicElasticMaterial mat_instance{200.0, 0.3};
+    fall_n::mat::ContinuumIsotropicElasticMaterial mat_instance{200.0, 0.3};
 
     // Wrap in type-erasure with ElasticUpdate strategy
-    Material<ThreeDimensionalMaterial> mat{mat_instance, ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
 
     // Create a uniaxial-like test strain
-    Strain<6> eps;
+    fall_n::mat::Strain<6> eps;
     eps.set_strain(
         (Eigen::Vector<double, 6>() << 0.001, -0.0003, -0.0003, 0.0, 0.0, 0.0)
             .finished());
@@ -112,15 +112,15 @@ TEST_CASE("elastic material through ElasticUpdate") {
 TEST_CASE("J2 plasticity through InelasticUpdate") {
 
     // J2 with E=200, ν=0.3, σ_y0=0.250, H=10
-    J2PlasticMaterial3D mat_instance{200.0, 0.3, 0.250, 10.0};
+    fall_n::mat::J2PlasticMaterial3D mat_instance{200.0, 0.3, 0.250, 10.0};
 
     // Wrap with InelasticUpdate strategy
-    Material<ThreeDimensionalMaterial> mat{mat_instance, InelasticUpdate{}};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{mat_instance, fall_n::mat::InelasticUpdate{}};
 
     // ── 2a: Elastic regime (small strain, below yield) ─────────
 
 
-    Strain<6> eps_small;
+    fall_n::mat::Strain<6> eps_small;
     eps_small.set_strain(
         (Eigen::Vector<double, 6>() << 1e-6, -3e-7, -3e-7, 0.0, 0.0, 0.0)
             .finished());
@@ -138,7 +138,7 @@ TEST_CASE("J2 plasticity through InelasticUpdate") {
     // ── 2b: Plastic regime (large strain, above yield) ─────────
 
 
-    Strain<6> eps_large;
+    fall_n::mat::Strain<6> eps_large;
     eps_large.set_strain(
         (Eigen::Vector<double, 6>() << 0.01, -0.003, -0.003, 0.0, 0.0, 0.0)
             .finished());
@@ -177,13 +177,13 @@ TEST_CASE("J2 plasticity through InelasticUpdate") {
     // loading with linear isotropic hardening the return mapping is path-
     // independent, so we must change deviatoric direction to reveal the
     // committed plastic strain.
-    Strain<6> eps_np;
+    fall_n::mat::Strain<6> eps_np;
     eps_np.set_strain(
         (Eigen::Vector<double, 6>() << 0.005, 0.005, -0.010, 0.0, 0.0, 0.0)
             .finished());
 
-    Material<ThreeDimensionalMaterial> mat_fresh{
-        J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0}, InelasticUpdate{}};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat_fresh{
+        fall_n::mat::J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0}, fall_n::mat::InelasticUpdate{}};
     auto sigma_fresh    = mat_fresh.compute_response(eps_np);
     auto sigma_commited = mat.compute_response(eps_np);
     double evolution_diff = (sigma_commited.components()
@@ -192,7 +192,7 @@ TEST_CASE("J2 plasticity through InelasticUpdate") {
     CHECK(evolution_diff > 1e-10);
 
     // Second commit at a non-proportional strain — again self-consistent
-    Strain<6> eps_larger;
+    fall_n::mat::Strain<6> eps_larger;
     eps_larger.set_strain(
         (Eigen::Vector<double, 6>() << 0.02, -0.006, -0.006, 0.0, 0.0, 0.0)
             .finished());
@@ -210,13 +210,13 @@ TEST_CASE("J2 plasticity through InelasticUpdate") {
 
 TEST_CASE("copies through type erasure are deep clones") {
 
-    Material<ThreeDimensionalMaterial> mat1{
-        ContinuumIsotropicElasticMaterial{200.0, 0.3}, ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat1{
+        fall_n::mat::ContinuumIsotropicElasticMaterial{200.0, 0.3}, fall_n::mat::ElasticUpdate{}};
 
     // Copy: should deep-clone via the Prototype pattern (clone())
-    Material<ThreeDimensionalMaterial> mat2 = mat1;
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat2 = mat1;
 
-    Strain<6> eps;
+    fall_n::mat::Strain<6> eps;
     eps.set_strain(
         (Eigen::Vector<double, 6>() << 0.001, 0.0, 0.0, 0.0, 0.0, 0.0)
             .finished());
@@ -245,9 +245,9 @@ TEST_CASE("update strategies combine with elastic and inelastic materials") {
 
     // ElasticUpdate with elastic material → OK
     {
-        Material<ThreeDimensionalMaterial> mat{
-            ContinuumIsotropicElasticMaterial{200.0, 0.3}, ElasticUpdate{}};
-        Strain<6> eps;
+        fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{
+            fall_n::mat::ContinuumIsotropicElasticMaterial{200.0, 0.3}, fall_n::mat::ElasticUpdate{}};
+        fall_n::mat::Strain<6> eps;
         eps.set_strain(
             (Eigen::Vector<double, 6>() << 0.001, 0.0, 0.0, 0.0, 0.0, 0.0)
                 .finished());
@@ -257,9 +257,9 @@ TEST_CASE("update strategies combine with elastic and inelastic materials") {
 
     // InelasticUpdate with inelastic material → OK
     {
-        Material<ThreeDimensionalMaterial> mat{
-            J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0}, InelasticUpdate{}};
-        Strain<6> eps;
+        fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{
+            fall_n::mat::J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0}, fall_n::mat::InelasticUpdate{}};
+        fall_n::mat::Strain<6> eps;
         eps.set_strain(
             (Eigen::Vector<double, 6>() << 0.01, -0.003, -0.003, 0.0, 0.0, 0.0)
                 .finished());
@@ -270,9 +270,9 @@ TEST_CASE("update strategies combine with elastic and inelastic materials") {
     // ElasticUpdate with inelastic material → Strategy is no-op commit
     // (valid: you can use an inelastic model without committing state)
     {
-        Material<ThreeDimensionalMaterial> mat{
-            J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0}, ElasticUpdate{}};
-        Strain<6> eps;
+        fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> mat{
+            fall_n::mat::J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0}, fall_n::mat::ElasticUpdate{}};
+        fall_n::mat::Strain<6> eps;
         eps.set_strain(
             (Eigen::Vector<double, 6>() << 0.01, -0.003, -0.003, 0.0, 0.0, 0.0)
                 .finished());
@@ -286,46 +286,46 @@ TEST_CASE("update strategies combine with elastic and inelastic materials") {
 
 TEST_CASE("non-owning MaterialRef and MaterialConstRef views") {
 
-    Material<ThreeDimensionalMaterial> owner{
-        J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0}, InelasticUpdate{}};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> owner{
+        fall_n::mat::J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0}, fall_n::mat::InelasticUpdate{}};
 
-    Strain<6> eps;
+    fall_n::mat::Strain<6> eps;
     eps.set_strain(
         (Eigen::Vector<double, 6>() << 0.01, -0.003, -0.003, 0.0, 0.0, 0.0)
             .finished());
 
     auto owner_sigma = owner.compute_response(eps);
 
-    MaterialConstRef<ThreeDimensionalMaterial> cref{owner};
+    fall_n::MaterialConstRef<fall_n::mat::ThreeDimensionalMaterial> cref{owner};
     auto cref_sigma = cref.compute_response(eps);
     // MaterialConstRef must observe the same constitutive response
     CHECK(approx_equal(owner_sigma.components(), cref_sigma.components()));
 
-    MaterialRef<ThreeDimensionalMaterial> ref{owner};
+    fall_n::MaterialRef<fall_n::mat::ThreeDimensionalMaterial> ref{owner};
     ref.commit(eps);
 
-    Strain<6> eps_np;
+    fall_n::mat::Strain<6> eps_np;
     eps_np.set_strain(
         (Eigen::Vector<double, 6>() << 0.005, 0.005, -0.010, 0.0, 0.0, 0.0)
             .finished());
 
     auto sigma_after_ref_commit = owner.compute_response(eps_np);
-    Material<ThreeDimensionalMaterial> fresh{
-        J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0}, InelasticUpdate{}};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> fresh{
+        fall_n::mat::J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0}, fall_n::mat::InelasticUpdate{}};
     auto sigma_fresh = fresh.compute_response(eps_np);
     // MaterialRef must mutate the borrowed owner state
     CHECK((sigma_after_ref_commit.components() - sigma_fresh.components()).norm() > 1e-10);
 
-    Material<ThreeDimensionalMaterial> clone_from_view{cref};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> clone_from_view{cref};
     clone_from_view.update_state(eps_np);
     // Cloning from MaterialConstRef must produce independent owning state
     CHECK((clone_from_view.current_state().components() - owner.current_state().components()).norm() > 1e-10);
 
     // Direct borrowed view over a concrete material + strategy without
     // first materializing a heap-owning Material<> wrapper.
-    ElasticConstitutiveSite<ContinuumIsotropicRelation> typed_material{200.0, 0.3};
-    ElasticUpdate typed_strategy{};
-    ConstitutiveConstHandleRef<ThreeDimensionalConstitutiveSpace> typed_cref{typed_material, typed_strategy};
+    fall_n::mat::ElasticConstitutiveSite<fall_n::mat::ContinuumIsotropicRelation> typed_material{200.0, 0.3};
+    fall_n::mat::ElasticUpdate typed_strategy{};
+    fall_n::ConstitutiveConstHandleRef<fall_n::mat::ThreeDimensionalConstitutiveSpace> typed_cref{typed_material, typed_strategy};
     auto typed_sigma = typed_cref.compute_response(eps);
     auto typed_expected = typed_material.compute_response(eps);
     // Borrowed view over concrete material + strategy must be valid
@@ -336,17 +336,17 @@ TEST_CASE("non-owning MaterialRef and MaterialConstRef views") {
 
 TEST_CASE("constitutive state storage policies") {
 
-    Strain<6> eps_a;
+    fall_n::mat::Strain<6> eps_a;
     eps_a.set_strain(
         (Eigen::Vector<double, 6>() << 0.001, 0.0, 0.0, 0.0, 0.0, 0.0)
             .finished());
-    Strain<6> eps_b;
+    fall_n::mat::Strain<6> eps_b;
     eps_b.set_strain(
         (Eigen::Vector<double, 6>() << 0.002, 0.0, 0.0, 0.0, 0.0, 0.0)
             .finished());
 
     {
-        CommittedConstitutiveState<Strain<6>> state;
+        CommittedConstitutiveState<fall_n::mat::Strain<6>> state;
         state.update(eps_a);
         state.update(eps_b);
         // CommittedConstitutiveState must expose the latest committed value
@@ -354,7 +354,7 @@ TEST_CASE("constitutive state storage policies") {
     }
 
     {
-        MaterialState<CommittedState, Strain<6>> state;
+        MaterialState<fall_n::mat::CommittedState, fall_n::mat::Strain<6>> state;
         state.update(eps_a);
         state.update(eps_b);
         // CommittedState must keep only the latest committed/current value
@@ -362,7 +362,7 @@ TEST_CASE("constitutive state storage policies") {
     }
 
     {
-        HistoryConstitutiveState<Strain<6>> history;
+        HistoryConstitutiveState<fall_n::mat::Strain<6>> history;
         history.update(eps_a);
         history.update(eps_b);
         // HistoryConstitutiveState must preserve the full explicit history
@@ -374,7 +374,7 @@ TEST_CASE("constitutive state storage policies") {
     }
 
     {
-        HistoryState<Strain<6>> history;
+        fall_n::mat::HistoryState<fall_n::mat::Strain<6>> history;
         history.update(eps_a);
         history.update(eps_b);
         // HistoryState must preserve the full explicit history
@@ -384,11 +384,11 @@ TEST_CASE("constitutive state storage policies") {
     }
 
     {
-        CircularHistoryStorage<Strain<6>, 2> storage;
+        fall_n::mat::detail::CircularHistoryStorage<fall_n::mat::Strain<6>, 2> storage;
         storage.push_back(eps_a);
         storage.push_back(eps_b);
 
-        Strain<6> eps_c;
+        fall_n::mat::Strain<6> eps_c;
         eps_c.set_strain(
             (Eigen::Vector<double, 6>() << 0.003, 0.0, 0.0, 0.0, 0.0, 0.0)
                 .finished());
@@ -405,9 +405,9 @@ TEST_CASE("constitutive state storage policies") {
     }
 
     {
-        MaterialState<CircularHistoryPolicy<2>::template Policy, Strain<6>> state;
+        MaterialState<fall_n::mat::CircularHistoryPolicy<2>::template Policy, fall_n::mat::Strain<6>> state;
 
-        Strain<6> eps_c;
+        fall_n::mat::Strain<6> eps_c;
         eps_c.set_strain(
             (Eigen::Vector<double, 6>() << 0.003, 0.0, 0.0, 0.0, 0.0, 0.0)
                 .finished());
@@ -425,7 +425,7 @@ TEST_CASE("constitutive state storage policies") {
     }
 
     {
-        TrialCommittedConstitutiveState<Strain<6>> state;
+        TrialCommittedConstitutiveState<fall_n::mat::Strain<6>> state;
         // TrialCommittedConstitutiveState must start without a staged trial state
         CHECK(!state.has_trial_value());
         state.update(eps_a);
@@ -437,7 +437,7 @@ TEST_CASE("constitutive state storage policies") {
     }
 
     {
-        MaterialState<TrialCommittedState, Strain<6>> state;
+        MaterialState<fall_n::mat::TrialCommittedState, fall_n::mat::Strain<6>> state;
         // TrialCommittedState must start without a staged trial state
         CHECK(!state.has_trial_value());
 
@@ -466,7 +466,7 @@ TEST_CASE("constitutive state storage policies") {
     }
 
     {
-        InelasticConstitutiveSite<J2PlasticityRelation<ThreeDimensionalMaterial>> mat{
+        fall_n::mat::InelasticConstitutiveSite<J2PlasticityRelation<fall_n::mat::ThreeDimensionalMaterial>> mat{
             200.0, 0.3, 0.250, 10.0};
         mat.update_state(eps_a);
         mat.update_state(eps_b);
@@ -477,7 +477,7 @@ TEST_CASE("constitutive state storage policies") {
     }
 
     {
-        HistoryTrackingConstitutiveSite<J2PlasticityRelation<ThreeDimensionalMaterial>> mat{
+        fall_n::mat::HistoryTrackingConstitutiveSite<J2PlasticityRelation<fall_n::mat::ThreeDimensionalMaterial>> mat{
             200.0, 0.3, 0.250, 10.0};
         mat.update_state(eps_a);
         mat.update_state(eps_b);
@@ -486,9 +486,9 @@ TEST_CASE("constitutive state storage policies") {
     }
 
     {
-        CircularHistoryConstitutiveSite<J2PlasticityRelation<ThreeDimensionalMaterial>, 2> mat{
+        fall_n::mat::CircularHistoryConstitutiveSite<J2PlasticityRelation<fall_n::mat::ThreeDimensionalMaterial>, 2> mat{
             200.0, 0.3, 0.250, 10.0};
-        Strain<6> eps_c;
+        fall_n::mat::Strain<6> eps_c;
         eps_c.set_strain(
             (Eigen::Vector<double, 6>() << 0.003, 0.0, 0.0, 0.0, 0.0, 0.0)
                 .finished());
@@ -509,22 +509,22 @@ TEST_CASE("constitutive state storage policies") {
 
 TEST_CASE("custom constitutive integrator injection") {
 
-    Strain<6> eps;
+    fall_n::mat::Strain<6> eps;
     eps.set_strain(
         (Eigen::Vector<double, 6>() << 0.01, -0.003, -0.003, 0.0, 0.0, 0.0)
             .finished());
 
-    Strain<6> eps_np;
+    fall_n::mat::Strain<6> eps_np;
     eps_np.set_strain(
         (Eigen::Vector<double, 6>() << 0.005, 0.005, -0.010, 0.0, 0.0, 0.0)
             .finished());
 
-    Material<ThreeDimensionalMaterial> embedded{
-        J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0},
-        EmbeddedInelasticConstitutiveIntegrator{}};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> embedded{
+        fall_n::mat::J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0},
+        fall_n::mat::EmbeddedInelasticConstitutiveIntegrator{}};
 
-    Material<ThreeDimensionalMaterial> kinematic_only{
-        J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0},
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> kinematic_only{
+        fall_n::mat::J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0},
         KinematicOnlyCommitIntegrator{}};
 
     embedded.commit(eps);
@@ -533,9 +533,9 @@ TEST_CASE("custom constitutive integrator injection") {
     auto sigma_embedded = embedded.compute_response(eps_np);
     auto sigma_kinematic_only = kinematic_only.compute_response(eps_np);
 
-    Material<ThreeDimensionalMaterial> fresh{
-        J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0},
-        EmbeddedInelasticConstitutiveIntegrator{}};
+    fall_n::Material<fall_n::mat::ThreeDimensionalMaterial> fresh{
+        fall_n::mat::J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0},
+        fall_n::mat::EmbeddedInelasticConstitutiveIntegrator{}};
     auto sigma_fresh = fresh.compute_response(eps_np);
 
     // Embedded integrator must evolve the relation internal state

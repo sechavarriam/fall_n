@@ -102,6 +102,8 @@
 
 // ─── Trait: does a HardeningState carry a backstress tensor? ─────────────────
 
+namespace fall_n::mat::detail {
+
 template <typename StateT>
 concept HasBackstress = requires(const StateT& s) {
     { s.backstress } -> std::convertible_to<Eigen::VectorXd>;
@@ -109,6 +111,10 @@ concept HasBackstress = requires(const StateT& s) {
 
 
 // ─── PlasticityRelation ─────────────────────────────────────────────────────
+
+}  // namespace fall_n::mat::detail
+
+namespace fall_n::mat {
 
 template <
     class    MaterialPolicy,
@@ -379,7 +385,7 @@ public:
         const TrialStateT& trial,
         const InternalVariablesT& alpha) const
     {
-        if constexpr (HasBackstress<HardeningStateT>) {
+        if constexpr (detail::HasBackstress<HardeningStateT>) {
             TrialStateT eff = trial;
             eff.deviatoric -= alpha.hardening_state.backstress;
             eff.deviatoric_norm = voigt_deviatoric_norm(eff.deviatoric);
@@ -710,6 +716,8 @@ static_assert(
     ExternallyStateDrivenConstitutiveRelation<J2_3D_Check_>,
     "PlasticityRelation<3D, VonMises, LinearIsoHard, Assoc> "
     "must satisfy ExternallyStateDrivenConstitutiveRelation");
+
+}  // namespace fall_n::mat
 
 
 #endif // FN_PLASTICITY_RELATION_HH

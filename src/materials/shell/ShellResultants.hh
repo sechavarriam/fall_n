@@ -21,6 +21,8 @@
 #include <type_traits>
 #include <Eigen/Dense>
 
+namespace fall_n::mat {
+
 template <std::size_t N>
     requires (N > 0)
 class ShellResultants {
@@ -90,6 +92,8 @@ public:
 // =============================================================================
 
 using MindlinReissnerShellResultants = ShellResultants<8>;
+
+}  // namespace fall_n::mat
 
 
 #endif // FALL_N_SHELL_RESULTANTS_HH

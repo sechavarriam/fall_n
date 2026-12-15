@@ -29,6 +29,8 @@
 //  SolidMaterial<N> — legacy name for a continuum constitutive space
 // =============================================================================
 
+namespace fall_n::mat {
+
 template <std::size_t N>
 class SolidMaterial {
 public:
@@ -148,6 +150,8 @@ using MindlinReissnerShellConstitutiveSpace3D = ShellConstitutiveSpace<8, 3>;
 
 // Legacy alias kept for backward compatibility.
 using MindlinReissnerShell3D = MindlinReissnerShellConstitutiveSpace3D;
+
+}  // namespace fall_n::mat
 
 
 #endif // FALL_N_MATERIAL_POLICY_HH

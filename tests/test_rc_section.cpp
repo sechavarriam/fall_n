@@ -91,7 +91,7 @@ constexpr double hand_rtol = 0.01;
 // to the rounding of an error that is still 1e-3 of EI on the finest preset.
 constexpr double order_tol = 1.0e-6;
 
-using SectionStrain = BeamGeneralizedStrain<6, 3>;
+using SectionStrain = fall_n::mat::BeamGeneralizedStrain<6, 3>;
 
 // Checks |observed - reference| <= tol and writes the verification record.
 void verify(const std::string& quantity, double observed, double reference, double tol,
@@ -193,9 +193,9 @@ CrackedSection cracked_first_yield()
 // section assumes. The library has no such law, and Kent-Park is curved from the origin.
 class NoTensionConcrete {
 public:
-    using MaterialPolicyT = UniaxialMaterial;
-    using KinematicT = Strain<1>;
-    using ConjugateT = Stress<1>;
+    using MaterialPolicyT = fall_n::mat::UniaxialMaterial;
+    using KinematicT = fall_n::mat::Strain<1>;
+    using ConjugateT = fall_n::mat::Stress<1>;
     using TangentT = Eigen::Matrix<double, 1, 1>;
 
     explicit NoTensionConcrete(double modulus) : modulus_{modulus} {}
@@ -219,14 +219,14 @@ private:
 };
 
 // The fiber layout of make_rc_column_section with no-tension concrete and elastic steel.
-FiberSection3D cracked_section(const fall_n::RCColumnSpec& spec)
+fall_n::mat::FiberSection3D cracked_section(const fall_n::RCColumnSpec& spec)
 {
     const auto concrete = [] {
-        return Material<UniaxialMaterial>{MaterialInstance<NoTensionConcrete>{concrete_modulus},
-                                          ElasticUpdate{}};
+        return fall_n::Material<fall_n::mat::UniaxialMaterial>{fall_n::mat::MaterialInstance<NoTensionConcrete>{concrete_modulus},
+                                          fall_n::mat::ElasticUpdate{}};
     };
     const auto steel = [] { return fall_n::make_elastic_uniaxial_material(steel_modulus); };
-    return FiberSection3D{fall_n::isotropic_shear_modulus(concrete_modulus, spec.nu),
+    return fall_n::mat::FiberSection3D{fall_n::mat::isotropic_shear_modulus(concrete_modulus, spec.nu),
                           spec.kappa_y, spec.kappa_z,
                           fall_n::rectangular_torsion_constant(width, depth),
                           fall_n::build_rc_column_fibers(spec, concrete, concrete, steel)};
@@ -241,7 +241,7 @@ struct YieldState {
 // Pure bending about y with the bottom bar row (z = -z_bar) at eps_y: e0 = eps_y - z_bar ky,
 // and ky solves N(ky) = 0 by Newton with dN/dky = -z_bar D00 + D01 from the section tangent.
 // N is piecewise linear in ky, so Newton stops after a few steps.
-YieldState solve_first_yield(const FiberSection3D& section)
+YieldState solve_first_yield(const fall_n::mat::FiberSection3D& section)
 {
     const double force_scale = steel_modulus * 8.0 * bar_area * yield_strain;
     double curvature = yield_strain / (0.5 * depth);

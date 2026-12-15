@@ -80,7 +80,7 @@ class LocalVTKOutputWriter {
 
     void write_crack_planes_vtu_(const std::string& filename,
                                  const MultiscaleSubModel& sub,
-                                 const std::vector<CrackRecord>& cracks,
+                                 const std::vector<mat::CrackRecord>& cracks,
                                  double min_crack_opening,
                                  bool visible_only) const
     {
@@ -904,7 +904,7 @@ public:
                         const std::array<double, 3>& local_ex,
                         const std::array<double, 3>& local_ey,
                         const std::array<double, 3>& local_ez,
-                        const std::vector<CrackRecord>& cracks,
+                        const std::vector<mat::CrackRecord>& cracks,
                         double min_crack_opening,
                         const std::vector<PenaltyCouplingEntry>*
                             penalty_couplings = nullptr,

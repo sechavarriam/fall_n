@@ -35,10 +35,18 @@ constexpr double bar_area(double diameter) noexcept {
     return std::numbers::pi * diameter * diameter / 4.0;
 }
 
+}  // namespace fall_n
+
+namespace fall_n::mat {
+
 /// Isotropic shear modulus: G = E / (2·(1+ν)).
 constexpr double isotropic_shear_modulus(double E, double nu) noexcept {
     return E / (2.0 * (1.0 + nu));
 }
+
+}  // namespace fall_n::mat
+
+namespace fall_n {
 
 /// Initial elastic modulus of concrete in the Kent–Park law: Ec = 1000·f'c,
 /// the initial slope 2·f'c/ε0 of the parabola with ε0 = 0.002 (f'c in MPa).

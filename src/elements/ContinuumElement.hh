@@ -46,7 +46,7 @@ class ContinuumElement
   using StateVariableT = typename MaterialPolicy::StateVariableT;
 
   using MaterialPointT = MaterialPoint<MaterialPolicy>;
-  using MaterialT      = Material     <MaterialPolicy>;
+  using MaterialT      = fall_n::Material     <MaterialPolicy>;
   using Array          = std::array<double, MaterialPolicy::dim>;
 
 
@@ -185,13 +185,13 @@ public:
       }
   }
 
-  std::vector<GaussFieldRecord> collect_gauss_fields(Vec u_local) const {
-      std::vector<GaussFieldRecord> records;
+  std::vector<fall_n::mat::GaussFieldRecord> collect_gauss_fields(Vec u_local) const {
+      std::vector<fall_n::mat::GaussFieldRecord> records;
       records.reserve(material_points_.size());
       const Eigen::VectorXd u_e = reported_stress_input(u_local);
       for (std::size_t gp = 0; gp < material_points_.size(); ++gp) {
           const auto& mp = material_points_[gp];
-          GaussFieldRecord rec;
+          fall_n::mat::GaussFieldRecord rec;
 
           const auto& state = mp.current_state();
           rec.strain.assign(state.data(), state.data() + num_strains);
@@ -505,7 +505,7 @@ public:
               fall_n::kin::make_measures<KinematicPolicy>(kin);
           material_points_[gp].commit(constitutive_kin);
           auto strain =
-              continuum::make_kinematic_measure<StateVariableT>(constitutive_kin);
+              fall_n::mat::make_kinematic_measure<StateVariableT>(constitutive_kin);
           material_points_[gp].update_state(std::move(strain));
       }
   }
@@ -521,12 +521,12 @@ public:
   /// Inject type-erased internal state at a specific Gauss point.
   /// @param gp   Gauss point index (0-based)
   /// @param state  StateRef referencing the correct InternalVariablesT
-  void inject_material_state(std::size_t gp, impl::StateRef state) {
+  void inject_material_state(std::size_t gp, fall_n::mat::StateRef state) {
       material_points_[gp].inject_internal_state(state);
   }
 
   /// Inject the same state into ALL Gauss points.
-  void inject_material_state(const std::vector<impl::StateRef>& states) {
+  void inject_material_state(const std::vector<fall_n::mat::StateRef>& states) {
       for (std::size_t gp = 0; gp < material_points_.size(); ++gp) {
           material_points_[gp].inject_internal_state(states[gp]);
       }
@@ -561,7 +561,7 @@ public:
         geometry_, num_nodes(), ndof, X, u_h);
     auto constitutive_kin =
         fall_n::kin::make_measures<KinematicPolicy>(kin);
-    e_h = continuum::make_kinematic_measure<StateVariableT>(constitutive_kin);
+    e_h = fall_n::mat::make_kinematic_measure<StateVariableT>(constitutive_kin);
 
     return e_h; 
   };
@@ -580,7 +580,7 @@ public:
         auto constitutive_kin =
             fall_n::kin::make_measures<KinematicPolicy>(kin);
         auto strain =
-            continuum::make_kinematic_measure<StateVariableT>(constitutive_kin);
+            fall_n::mat::make_kinematic_measure<StateVariableT>(constitutive_kin);
         material_points_[gp].update_state(std::move(strain));
     }
   };
