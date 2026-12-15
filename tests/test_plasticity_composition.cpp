@@ -1334,4 +1334,61 @@ TEST_CASE("the consistency solve converges relative to the yield stress") {
 }
 
 
+// ─── Finite-difference consistency Jacobian ──────────────────────────────────
+
+namespace {
+
+// YieldResidual that records the smallest multiplier it is asked for.
+struct RecordingResidual {
+    double* smallest{nullptr};
+
+    template <typename Relation>
+    [[nodiscard]] double value(
+        const Relation& relation,
+        const typename Relation::trial_type& trial,
+        const typename Relation::state_type& alpha,
+        double delta_gamma,
+        const typename Relation::vector_type& flow_direction) const
+    {
+        *smallest = std::min(*smallest, delta_gamma);
+        return fall_n::mat::YieldResidual{}.value(
+            relation, trial, alpha, delta_gamma, flow_direction);
+    }
+};
+
+} // namespace
+
+TEST_CASE("the finite-difference Jacobian stays at admissible multipliers") {
+    const auto check = [](const auto& law, const auto& strain) {
+        using Law = std::remove_cvref_t<decltype(law)>;
+        const typename Law::state_type alpha{};
+        const auto trial = law.elastic_predictor(strain, alpha);
+        const auto n = law.flow_direction(trial);
+
+        for (const double dg : {0.0, 1.0e-12, 1.0e-9, 1.0e-7, 1.0e-5, 1.0e-3}) {
+            double smallest = std::numeric_limits<double>::infinity();
+            const RecordingResidual residual{&smallest};
+            const double fd =
+                fall_n::mat::FdJacobian<>{}.value(law, residual, trial, alpha, dg, n);
+            const double exact =
+                fall_n::mat::AnalyticJacobian{}.value(law, residual, trial, alpha, dg, n);
+            INFO("multiplier " << dg << ": smallest evaluated " << smallest << ", slope " << fd
+                               << " against " << exact);
+            CHECK(smallest >= 0.0);
+            CHECK(fd == doctest::Approx(exact).epsilon(1e-8));
+        }
+    };
+
+    // The same material in Pa and in GPa, where the hardening saturates over a multiplier
+    // of about 1e-4.
+    VoceHardening fast{250.0e6, 400.0e6, 2.0e4};
+    check(Voce3D<fall_n::mat::NewtonReturn<>>{200.0e9, 0.3, fast}, sheared_strain());
+    VoceHardening fast_GPa{0.250, 0.400, 2.0e4};
+    check(Voce3D<fall_n::mat::NewtonReturn<>>{200.0, 0.3, fast_GPa}, sheared_strain());
+    check(VonMisesLaw<fall_n::mat::Uniaxial, VoceHardening, fall_n::mat::NewtonReturn<>>{
+              200.0e9, 0.3, fast},
+          Eigen::Vector<double, 1>{6.0e-3});
+}
+
+
 /

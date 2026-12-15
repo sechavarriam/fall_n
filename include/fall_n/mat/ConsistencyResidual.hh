@@ -4,7 +4,7 @@
 /// The scalar consistency equation r(Δγ) = 0 of a return map and its derivative, as policies
 /// separate from the solver: the concepts ConsistencyResidual and ConsistencyJacobian,
 /// mat::YieldResidual (the yield function at the corrected state), mat::AnalyticJacobian (the
-/// closed-form derivative) and mat::FdJacobian (a central difference)
+/// closed-form derivative) and mat::FdJacobian (a finite difference)
 /// [SimoHughes1998_ComputationalInelasticity].
 
 #include <concepts>
@@ -124,24 +124,28 @@ struct AnalyticJacobian {
 };
 
 
-/// Central-difference derivative dr/dΔγ ≈ (r(Δγ + h) − r(Δγ − h)) / (2h) [F/L²].
+/// Finite-difference derivative dr/dΔγ with an error O(h²) [F/L²].
 ///
 /// It serves any residual policy and is the reference against which an analytic derivative
-/// can be checked. The step h = 1/StepScale is absolute in Δγ (1e-6 by default) and does not
-/// scale with Δγ; the truncation error is O(h²) and the round-off error about
-/// ε_mach |r| / h. The residual at Δγ − h may be evaluated at a negative Δγ, without
-/// projection.
+/// can be checked:
+///     dr/dΔγ ≈ (r(Δγ + h) − r(Δγ − h)) / (2h)               for Δγ ≥ h
+///     dr/dΔγ ≈ (−3 r(Δγ) + 4 r(Δγ + h) − r(Δγ + 2h)) / (2h)  for Δγ < h
+/// so the residual is evaluated only at admissible multipliers, Δγ ≥ 0. The step is
+/// h = Δγ₀/StepScale, where Δγ₀ = consistency_increment(q_trial, 0) is the multiplier that takes
+/// the trial stress to the hydrostatic axis. It bounds the multiplier of every return to a
+/// surface with σ_y ≥ 0, so h follows the size of Δγ and not the units of stress or a fixed
+/// strain. With the default step the round-off error is about 1e-9 of the slope.
 ///
-/// \tparam StepScale  inverse of the step h, > 0 (checked at compile time)
+/// \tparam StepScale  ratio Δγ₀/h, > 0 (checked at compile time)
 template <int StepScale = 1000000>
 struct FdJacobian {
     static_assert(StepScale > 0);
 
-    /// dr/dΔγ at Δγ by two evaluations of the residual policy [F/L²].
+    /// dr/dΔγ at Δγ by two or three evaluations of the residual policy [F/L²].
     ///
-    /// \param relation        relation passed to the residual
+    /// \param relation        relation passed to the residual; its criterion gives q_trial
     /// \param residual        residual policy to differentiate
-    /// \param trial           elastic trial state
+    /// \param trial           elastic trial state, with q_trial > 0
     /// \param alpha           committed state α
     /// \param delta_gamma     consistency parameter Δγ [-]
     /// \param flow_direction  unit flow direction n̂ [-]
@@ -154,12 +158,18 @@ struct FdJacobian {
         double delta_gamma,
         const typename Relation::vector_type& flow_direction) const
     {
-        const double h = 1.0 / static_cast<double>(StepScale);
-        const double rp =
-            residual.value(relation, trial, alpha, delta_gamma + h, flow_direction);
-        const double rm =
-            residual.value(relation, trial, alpha, delta_gamma - h, flow_direction);
-        return (rp - rm) / (2.0 * h);
+        const double q_trial = relation.yield_criterion().equivalent_stress(trial);
+        const double h =
+            relation.consistency_increment(q_trial, 0.0) / static_cast<double>(StepScale);
+        const auto r = [&](double multiplier) -> double {
+            return residual.value(relation, trial, alpha, multiplier, flow_direction);
+        };
+
+        if (delta_gamma < h) {
+            return (-3.0 * r(delta_gamma) + 4.0 * r(delta_gamma + h)
+                    - r(delta_gamma + 2.0 * h)) / (2.0 * h);
+        }
+        return (r(delta_gamma + h) - r(delta_gamma - h)) / (2.0 * h);
     }
 };
 
