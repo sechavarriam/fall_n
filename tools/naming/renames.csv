@@ -1293,7 +1293,7 @@ geom-mesh:109,B3,member,moment_z,inertia_z,class:GenericSection,code,user-suppli
 geom-mesh:110,B3,member,torsion_J,torsion_constant,class:GenericSection,code,user-supplied torsion constant,yes
 geom-mesh:117,B7w,function,bar_area,fall_n::rc::bar_area,fall_n,code,[R42] pi d^2/4; rc is the only caller,yes
 geom-mesh:118,B6aw,function,isotropic_shear_modulus,fall_n::mat::isotropic_shear_modulus,fall_n,code,[R42] G = E/(2(1+nu)); file name is an assumption,yes
-geom-mesh:118,B6b,function,isotropic_shear_modulus,fall_n::mat::shear_modulus,fall_n::mat,code,[R42] G = E/(2(1+nu)); file name is an assumption,yes
+geom-mesh:118,B6a,function,isotropic_shear_modulus,fall_n::mat::shear_modulus,fall_n::mat,code,[R42] G = E/(2(1+nu)); file name is an assumption,yes
 geom-mesh:119,B7w,function,concrete_initial_modulus,fall_n::rc::concrete_initial_modulus,fall_n,code,[R42] Ec = 1000 fc; the name states which modulus it is,yes
 geom-mesh:119,B7,function,concrete_initial_modulus,fall_n::rc::kent_park_modulus,fall_n::rc,code,[R42] Ec = 1000 fc; the name states which modulus it is,yes
 geom-mesh:121,B3w,type,Node,fall_n::Node,,code,"root type, rank 6, sublayer 6.1",yes
@@ -2176,401 +2176,401 @@ mat-core:449,B6a,member,linear_solver_,linear,class:NewtonLocalSolver,code,publi
 mat-core:450,B6a,member,step_control_,control,class:NewtonLocalSolver,code,public field had private suffix,yes
 mat-core:451,B6a,member,tolerance_,atol,class:NewtonLocalSolver,code,absolute tolerance on residual norm,yes
 mat-laws:3,B6aw,type,ElasticRelation,fall_n::mat::detail::ElasticRelation,,code,base only; matrix filled by subclasses,yes
-mat-laws:3,B6b,type,ElasticRelation,fall_n::mat::detail::LinearElastic,fall_n::mat::detail,code,base only; matrix filled by subclasses,yes
-mat-laws:5,B6b,member,MaterialPolicyT,space_type,class:ElasticRelation,code,N19; spelling owned by mat::Law (mat-core),yes
-mat-laws:5,B6b,member,KinematicT,strain_type,class:ElasticRelation,code,N19; spelling owned by mat::Law (mat-core),yes
-mat-laws:5,B6b,member,ConjugateT,stress_type,class:ElasticRelation,code,N19; spelling owned by mat::Law (mat-core),yes
-mat-laws:5,B6b,member,TangentT,tangent_type,class:ElasticRelation,code,N19; spelling owned by mat::Law (mat-core),yes
-mat-laws:8,B6b,member,stiffness_matrix_,D_,class:ElasticRelation,code,material tangent symbol D,yes
-mat-laws:14,B6b,member,ElasticRelation,UniaxialElastic,class:ElasticRelation,code,parameter uses symbol E,yes
+mat-laws:3,B6a,type,ElasticRelation,fall_n::mat::detail::LinearElastic,fall_n::mat::detail,code,base only; matrix filled by subclasses,yes
+mat-laws:5,B6a,member,MaterialPolicyT,space_type,class:ElasticRelation,code,N19; spelling owned by mat::Law (mat-core),yes
+mat-laws:5,B6a,member,KinematicT,strain_type,class:ElasticRelation,code,N19; spelling owned by mat::Law (mat-core),yes
+mat-laws:5,B6a,member,ConjugateT,stress_type,class:ElasticRelation,code,N19; spelling owned by mat::Law (mat-core),yes
+mat-laws:5,B6a,member,TangentT,tangent_type,class:ElasticRelation,code,N19; spelling owned by mat::Law (mat-core),yes
+mat-laws:8,B6a,member,stiffness_matrix_,D_,class:ElasticRelation,code,material tangent symbol D,yes
+mat-laws:14,B6a,member,ElasticRelation,UniaxialElastic,class:ElasticRelation,code,parameter uses symbol E,yes
 mat-laws:16,B6aw,type,ContinuumIsotropicRelation,fall_n::mat::ContinuumIsotropicRelation,,code,"3D isotropic linear elastic law (E, nu)",yes
-mat-laws:16,B6b,type,ContinuumIsotropicRelation,fall_n::mat::LinearElastic3D,fall_n::mat,code,"3D isotropic linear elastic law (E, nu)",yes
-mat-laws:19,B6b,member,v_,nu_,class:ContinuumIsotropicRelation,code,Poisson ratio symbol nu,yes
-mat-laws:21,B6b,member,update_elasticity,build_tangent,class:ContinuumIsotropicRelation,code,private builder of D_,yes
-mat-laws:24,B6b,member,k,bulk_modulus,class:ContinuumIsotropicRelation,code,k means shear correction in sections,yes
-mat-laws:25,B6b,member,lambda,lam,class:ContinuumIsotropicRelation,code,section F: lam is Lamé; lambda is continuation,yes
+mat-laws:16,B6a,type,ContinuumIsotropicRelation,fall_n::mat::LinearElastic3D,fall_n::mat,code,"3D isotropic linear elastic law (E, nu)",yes
+mat-laws:19,B6a,member,v_,nu_,class:ContinuumIsotropicRelation,code,Poisson ratio symbol nu,yes
+mat-laws:21,B6a,member,update_elasticity,build_tangent,class:ContinuumIsotropicRelation,code,private builder of D_,yes
+mat-laws:24,B6a,member,k,bulk_modulus,class:ContinuumIsotropicRelation,code,k means shear correction in sections,yes
+mat-laws:25,B6a,member,lambda,lam,class:ContinuumIsotropicRelation,code,section F: lam is Lamé; lambda is continuation,yes
 mat-laws:28,B6aw,type,MindlinShellSection,fall_n::mat::MindlinShellSection,,code,seed name; elastic Mindlin–Reissner section,yes
-mat-laws:28,B6b,type,MindlinShellSection,fall_n::mat::ElasticShellSection,fall_n::mat,code,seed name; elastic Mindlin–Reissner section,yes
-mat-laws:30,B6b,member,kappa_,k_,class:MindlinShellSection,code,shear correction; kappa means curvature/damage elsewhere,yes
-mat-laws:31,B6b,member,membrane_modulus,membrane_stiffness,class:MindlinShellSection,code,"computes E·t/(1−nu²), a rigidity",yes
-mat-laws:32,B6b,member,bending_modulus,bending_stiffness,class:MindlinShellSection,code,"computes E·t³/(12(1−nu²)), a rigidity",yes
-mat-laws:33,B6b,member,update_section_stiffness,build_tangent,class:MindlinShellSection,code,private builder,yes
+mat-laws:28,B6a,type,MindlinShellSection,fall_n::mat::ElasticShellSection,fall_n::mat,code,seed name; elastic Mindlin–Reissner section,yes
+mat-laws:30,B6a,member,kappa_,k_,class:MindlinShellSection,code,shear correction; kappa means curvature/damage elsewhere,yes
+mat-laws:31,B6a,member,membrane_modulus,membrane_stiffness,class:MindlinShellSection,code,"computes E·t/(1−nu²), a rigidity",yes
+mat-laws:32,B6a,member,bending_modulus,bending_stiffness,class:MindlinShellSection,code,"computes E·t³/(12(1−nu²)), a rigidity",yes
+mat-laws:33,B6a,member,update_section_stiffness,build_tangent,class:MindlinShellSection,code,private builder,yes
 mat-laws:40,B6aw,type,TimoshenkoBeamSection3D,fall_n::mat::TimoshenkoBeamSection3D,,code,seed name,yes
-mat-laws:40,B6b,type,TimoshenkoBeamSection3D,fall_n::mat::ElasticSection3D,fall_n::mat,code,seed name,yes
+mat-laws:40,B6a,type,TimoshenkoBeamSection3D,fall_n::mat::ElasticSection3D,fall_n::mat,code,seed name,yes
 mat-laws:41,B6aw,type,TimoshenkoBeamSection2D,fall_n::mat::TimoshenkoBeamSection2D,,code,parallel to 3D,yes
-mat-laws:41,B6b,type,TimoshenkoBeamSection2D,fall_n::mat::ElasticSection2D,fall_n::mat,code,parallel to 3D,yes
-mat-laws:45,B6b,member,update_section_stiffness,build_tangent,class:TimoshenkoBeamSection3D,code,setter overload deleted; same in 2D,yes
-mat-laws:69,B6b,member,shear_modulus_mpa_,G_,class:ComponentwiseKentParkConcrete3D,code,symbol G,yes
+mat-laws:41,B6a,type,TimoshenkoBeamSection2D,fall_n::mat::ElasticSection2D,fall_n::mat,code,parallel to 3D,yes
+mat-laws:45,B6a,member,update_section_stiffness,build_tangent,class:TimoshenkoBeamSection3D,code,setter overload deleted; same in 2D,yes
+mat-laws:69,B6a,member,shear_modulus_mpa_,G_,class:ComponentwiseKentParkConcrete3D,code,symbol G,yes
 mat-laws:71,B6aw,type,CyclicCrackBandConcrete3DState,fall_n::mat::CyclicCrackBand3D::CyclicCrackBandConcrete3DState,,code,nested state,yes
-mat-laws:71,B6b,type,CyclicCrackBandConcrete3DState,fall_n::mat::CyclicCrackBand3D::State,fall_n::mat::CyclicCrackBand3D,code,nested state,yes
-mat-laws:72,B6b,member,compression_strain_min,eps_min,class:CyclicCrackBandConcrete3DState,code,sticky minimum principal strain; 22 chars today,yes
-mat-laws:73,B6b,member,sigma_o_max,max_principal,class:CyclicCrackBandConcrete3DState,code,"hold max principal stress and Tresca shear, not octahedral",yes
-mat-laws:73,B6b,member,tau_o_max,max_shear,class:CyclicCrackBandConcrete3DState,code,"hold max principal stress and Tresca shear, not octahedral",yes
+mat-laws:71,B6a,type,CyclicCrackBandConcrete3DState,fall_n::mat::CyclicCrackBand3D::State,fall_n::mat::CyclicCrackBand3D,code,nested state,yes
+mat-laws:72,B6a,member,compression_strain_min,eps_min,class:CyclicCrackBandConcrete3DState,code,sticky minimum principal strain; 22 chars today,yes
+mat-laws:73,B6a,member,sigma_o_max,max_principal,class:CyclicCrackBandConcrete3DState,code,"hold max principal stress and Tresca shear, not octahedral",yes
+mat-laws:73,B6a,member,tau_o_max,max_shear,class:CyclicCrackBandConcrete3DState,code,"hold max principal stress and Tresca shear, not octahedral",yes
 mat-laws:77,B6aw,enum,CyclicCrackBandDamageDriver,fall_n::mat::CyclicCrackBandDamageDriver,,code,choice of damage equivalent strain,yes
-mat-laws:77,B6b,enum,CyclicCrackBandDamageDriver,fall_n::mat::EquivalentStrain,fall_n::mat,code,choice of damage equivalent strain,yes
-mat-laws:78,B6b,enumerator,mazars_positive_principal,mazars,enum:CyclicCrackBandDamageDriver,code,N16 ≤16 chars,yes
-mat-laws:78,B6b,enumerator,de_vree_modified_von_mises,de_vree,enum:CyclicCrackBandDamageDriver,code,N16 ≤16 chars,yes
-mat-laws:78,B6b,enumerator,mazars_compression_shielded,mazars_shielded,enum:CyclicCrackBandDamageDriver,code,N16 ≤16 chars,yes
+mat-laws:77,B6a,enum,CyclicCrackBandDamageDriver,fall_n::mat::EquivalentStrain,fall_n::mat,code,choice of damage equivalent strain,yes
+mat-laws:78,B6a,enumerator,mazars_positive_principal,mazars,enum:CyclicCrackBandDamageDriver,code,N16 ≤16 chars,yes
+mat-laws:78,B6a,enumerator,de_vree_modified_von_mises,de_vree,enum:CyclicCrackBandDamageDriver,code,N16 ≤16 chars,yes
+mat-laws:78,B6a,enumerator,mazars_compression_shielded,mazars_shielded,enum:CyclicCrackBandDamageDriver,code,N16 ≤16 chars,yes
 mat-laws:79,B6aw,type,CyclicCrackBandConcrete3D,fall_n::mat::CyclicCrackBandConcrete3D,,code,seed name,yes
-mat-laws:79,B6b,type,CyclicCrackBandConcrete3D,fall_n::mat::CyclicCrackBand3D,fall_n::mat,code,seed name,yes
-mat-laws:80,B6b,member,MaterialPolicyT,space_type,class:CyclicCrackBandConcrete3D,code,N19,yes
-mat-laws:80,B6b,member,KinematicT,strain_type,class:CyclicCrackBandConcrete3D,code,N19,yes
-mat-laws:80,B6b,member,ConjugateT,stress_type,class:CyclicCrackBandConcrete3D,code,N19,yes
-mat-laws:80,B6b,member,TangentT,tangent_type,class:CyclicCrackBandConcrete3D,code,N19,yes
-mat-laws:80,B6b,member,InternalVariablesT,state_type,class:CyclicCrackBandConcrete3D,code,N19,yes
-mat-laws:84,B6b,member,kent_park_z_slope,z_slope,class:CyclicCrackBandConcrete3D,code,resolved Kent–Park descending slope Z,yes
-mat-laws:85,B6b,member,tensile_cracking_strain,cracking_strain,class:CyclicCrackBandConcrete3D,code,[R94] returns ft/E,yes
-mat-laws:86,B6b,member,equivalent_crack_opening_mm,crack_opening,class:CyclicCrackBandConcrete3D,code,"(kappa − onset)·lc, in the length unit of lc",yes
-mat-laws:87,B6b,member,retained_shear_stiffness_ratio,shear_ratio,class:CyclicCrackBandConcrete3D,code,retained shear fraction for a state,yes
-mat-laws:88,B6b,member,initialize_kent_park_descent,init_z_slope,class:CyclicCrackBandConcrete3D,code,public today; becomes private,yes
-mat-laws:92,B6b,member,crack_normal_follows_principal_direction,follows_principal,class:CyclicCrackBandConcrete3D,code,private; 40 chars,yes
+mat-laws:79,B6a,type,CyclicCrackBandConcrete3D,fall_n::mat::CyclicCrackBand3D,fall_n::mat,code,seed name,yes
+mat-laws:80,B6a,member,MaterialPolicyT,space_type,class:CyclicCrackBandConcrete3D,code,N19,yes
+mat-laws:80,B6a,member,KinematicT,strain_type,class:CyclicCrackBandConcrete3D,code,N19,yes
+mat-laws:80,B6a,member,ConjugateT,stress_type,class:CyclicCrackBandConcrete3D,code,N19,yes
+mat-laws:80,B6a,member,TangentT,tangent_type,class:CyclicCrackBandConcrete3D,code,N19,yes
+mat-laws:80,B6a,member,InternalVariablesT,state_type,class:CyclicCrackBandConcrete3D,code,N19,yes
+mat-laws:84,B6a,member,kent_park_z_slope,z_slope,class:CyclicCrackBandConcrete3D,code,resolved Kent–Park descending slope Z,yes
+mat-laws:85,B6a,member,tensile_cracking_strain,cracking_strain,class:CyclicCrackBandConcrete3D,code,[R94] returns ft/E,yes
+mat-laws:86,B6a,member,equivalent_crack_opening_mm,crack_opening,class:CyclicCrackBandConcrete3D,code,"(kappa − onset)·lc, in the length unit of lc",yes
+mat-laws:87,B6a,member,retained_shear_stiffness_ratio,shear_ratio,class:CyclicCrackBandConcrete3D,code,retained shear fraction for a state,yes
+mat-laws:88,B6a,member,initialize_kent_park_descent,init_z_slope,class:CyclicCrackBandConcrete3D,code,public today; becomes private,yes
+mat-laws:92,B6a,member,crack_normal_follows_principal_direction,follows_principal,class:CyclicCrackBandConcrete3D,code,private; 40 chars,yes
 mat-laws:94,B6aw,type,Fiber,fall_n::mat::Fiber,,code,leaf kept,yes
-mat-laws:95,B6b,member,material_role,role,class:Fiber,code,type mat::FiberRole (mat-core),yes
+mat-laws:95,B6a,member,material_role,role,class:Fiber,code,type mat::FiberRole (mat-core),yes
 mat-laws:97,B6aw,type,FiberSectionState,fall_n::mat::FiberSectionState,,code,"state of FiberSection<Space>, already at namespace scope (N20)",yes
 mat-laws:98,B6aw,type,FiberSection,fall_n::mat::FiberSection,,code,leaf kept,yes
-mat-laws:100,B6b,member,MaterialPolicyT,space_type,class:FiberSection,code,N19,yes
-mat-laws:100,B6b,member,KinematicT,strain_type,class:FiberSection,code,N19,yes
-mat-laws:100,B6b,member,ConjugateT,stress_type,class:FiberSection,code,N19,yes
-mat-laws:100,B6b,member,TangentT,tangent_type,class:FiberSection,code,N19,yes
-mat-laws:100,B6b,member,InternalVariablesT,state_type,class:FiberSection,code,N19,yes
+mat-laws:100,B6a,member,MaterialPolicyT,space_type,class:FiberSection,code,N19,yes
+mat-laws:100,B6a,member,KinematicT,strain_type,class:FiberSection,code,N19,yes
+mat-laws:100,B6a,member,ConjugateT,stress_type,class:FiberSection,code,N19,yes
+mat-laws:100,B6a,member,TangentT,tangent_type,class:FiberSection,code,N19,yes
+mat-laws:100,B6a,member,InternalVariablesT,state_type,class:FiberSection,code,N19,yes
 mat-laws:110,B6aw,type,FixedCrackBandConcrete3DState,fall_n::mat::FixedCrackBand3D::FixedCrackBandConcrete3DState,,code,nested state,yes
-mat-laws:110,B6b,type,FixedCrackBandConcrete3DState,fall_n::mat::FixedCrackBand3D::State,fall_n::mat::FixedCrackBand3D,code,nested state,yes
-mat-laws:111,B6b,member,compression_strain_min,eps_min,class:FixedCrackBandConcrete3DState,code,sticky minimum principal strain,yes
-mat-laws:112,B6b,member,sigma_o_max,max_principal,class:FixedCrackBandConcrete3DState,code,"hold max principal stress and Tresca shear, not octahedral",yes
-mat-laws:112,B6b,member,tau_o_max,max_shear,class:FixedCrackBandConcrete3DState,code,"hold max principal stress and Tresca shear, not octahedral",yes
+mat-laws:110,B6a,type,FixedCrackBandConcrete3DState,fall_n::mat::FixedCrackBand3D::State,fall_n::mat::FixedCrackBand3D,code,nested state,yes
+mat-laws:111,B6a,member,compression_strain_min,eps_min,class:FixedCrackBandConcrete3DState,code,sticky minimum principal strain,yes
+mat-laws:112,B6a,member,sigma_o_max,max_principal,class:FixedCrackBandConcrete3DState,code,"hold max principal stress and Tresca shear, not octahedral",yes
+mat-laws:112,B6a,member,tau_o_max,max_shear,class:FixedCrackBandConcrete3DState,code,"hold max principal stress and Tresca shear, not octahedral",yes
 mat-laws:113,B6aw,type,FixedCrackBandConcrete3D,fall_n::mat::FixedCrackBandConcrete3D,,code,seed name,yes
-mat-laws:113,B6b,type,FixedCrackBandConcrete3D,fall_n::mat::FixedCrackBand3D,fall_n::mat,code,seed name,yes
-mat-laws:114,B6b,member,MaterialPolicyT,space_type,class:FixedCrackBandConcrete3D,code,N19,yes
-mat-laws:114,B6b,member,KinematicT,strain_type,class:FixedCrackBandConcrete3D,code,N19,yes
-mat-laws:114,B6b,member,ConjugateT,stress_type,class:FixedCrackBandConcrete3D,code,N19,yes
-mat-laws:114,B6b,member,TangentT,tangent_type,class:FixedCrackBandConcrete3D,code,N19,yes
-mat-laws:114,B6b,member,InternalVariablesT,state_type,class:FixedCrackBandConcrete3D,code,N19,yes
-mat-laws:118,B6b,member,kent_park_z_slope,z_slope,class:FixedCrackBandConcrete3D,code,resolved Kent–Park slope Z,yes
-mat-laws:119,B6b,member,tensile_cracking_strain,cracking_strain,class:FixedCrackBandConcrete3D,code,[R94] returns ft/E,yes
-mat-laws:120,B6b,member,initialize_kent_park_descent,init_z_slope,class:FixedCrackBandConcrete3D,code,public today; becomes private,yes
-mat-laws:121,B6b,member,secondary_crack_orthogonality_limit_,max_alignment,class:FixedCrackBandConcrete3D,code,max abs cosine to an existing normal; default 0.35,yes
+mat-laws:113,B6a,type,FixedCrackBandConcrete3D,fall_n::mat::FixedCrackBand3D,fall_n::mat,code,seed name,yes
+mat-laws:114,B6a,member,MaterialPolicyT,space_type,class:FixedCrackBandConcrete3D,code,N19,yes
+mat-laws:114,B6a,member,KinematicT,strain_type,class:FixedCrackBandConcrete3D,code,N19,yes
+mat-laws:114,B6a,member,ConjugateT,stress_type,class:FixedCrackBandConcrete3D,code,N19,yes
+mat-laws:114,B6a,member,TangentT,tangent_type,class:FixedCrackBandConcrete3D,code,N19,yes
+mat-laws:114,B6a,member,InternalVariablesT,state_type,class:FixedCrackBandConcrete3D,code,N19,yes
+mat-laws:118,B6a,member,kent_park_z_slope,z_slope,class:FixedCrackBandConcrete3D,code,resolved Kent–Park slope Z,yes
+mat-laws:119,B6a,member,tensile_cracking_strain,cracking_strain,class:FixedCrackBandConcrete3D,code,[R94] returns ft/E,yes
+mat-laws:120,B6a,member,initialize_kent_park_descent,init_z_slope,class:FixedCrackBandConcrete3D,code,public today; becomes private,yes
+mat-laws:121,B6a,member,secondary_crack_orthogonality_limit_,max_alignment,class:FixedCrackBandConcrete3D,code,max abs cosine to an existing normal; default 0.35,yes
 mat-laws:126,B6aw,type,KentParkState,fall_n::mat::KentPark::KentParkState,,code,nested state,yes
-mat-laws:126,B6b,type,KentParkState,fall_n::mat::KentPark::State,fall_n::mat::KentPark,code,nested state,yes
-mat-laws:128,B6b,member,sig_at_eps_min,sigma_at_min,class:KentParkState,code,symbol sigma; rename together with Material.hh:164-174 probes,yes
-mat-laws:128,B6b,member,sig_unload,sigma_unload,class:KentParkState,code,symbol sigma; rename together with Material.hh:164-174 probes,yes
-mat-laws:128,B6b,member,sig_committed,sigma_committed,class:KentParkState,code,symbol sigma; rename together with Material.hh:164-174 probes,yes
-mat-laws:128,B6b,member,sig_at_eps_t_max,sigma_t_max,class:KentParkState,code,[R73] symbol sigma; rename together with Material.hh:164-174 probes,yes
+mat-laws:126,B6a,type,KentParkState,fall_n::mat::KentPark::State,fall_n::mat::KentPark,code,nested state,yes
+mat-laws:128,B6a,member,sig_at_eps_min,sigma_at_min,class:KentParkState,code,symbol sigma; rename together with Material.hh:164-174 probes,yes
+mat-laws:128,B6a,member,sig_unload,sigma_unload,class:KentParkState,code,symbol sigma; rename together with Material.hh:164-174 probes,yes
+mat-laws:128,B6a,member,sig_committed,sigma_committed,class:KentParkState,code,symbol sigma; rename together with Material.hh:164-174 probes,yes
+mat-laws:128,B6a,member,sig_at_eps_t_max,sigma_t_max,class:KentParkState,code,[R73] symbol sigma; rename together with Material.hh:164-174 probes,yes
 mat-laws:129,B6aw,type,KentParkConcreteTensionConfig,fall_n::mat::KentParkConcreteTensionConfig,,code,[R17] Config retired; fields join Parameters and Options,yes
-mat-laws:129,B6b,type,KentParkConcreteTensionConfig,fall_n::mat::KentParkParameters,fall_n::mat,code,[R17] Config retired; fields join Parameters and Options,yes
-mat-laws:130,B6b,member,tensile_strength,ft,class:KentParkConcreteTensionConfig,code,ft optional; a 0 sentinel meant 0.10 fc,yes
-mat-laws:130,B6b,member,softening_multiplier,softening,class:KentParkConcreteTensionConfig,code,ft optional; a 0 sentinel meant 0.10 fc,yes
-mat-laws:130,B6b,member,crack_transition_multiplier,transition,class:KentParkConcreteTensionConfig,code,ft optional; a 0 sentinel meant 0.10 fc,yes
-mat-laws:131,B6b,member,residual_tangent_ratio,residual_tangent,class:KentParkConcreteTensionConfig,code,numerical floor × Ec; default 1e-6,yes
+mat-laws:129,B6a,type,KentParkConcreteTensionConfig,fall_n::mat::KentParkParameters,fall_n::mat,code,[R17] Config retired; fields join Parameters and Options,yes
+mat-laws:130,B6a,member,tensile_strength,ft,class:KentParkConcreteTensionConfig,code,ft optional; a 0 sentinel meant 0.10 fc,yes
+mat-laws:130,B6a,member,softening_multiplier,softening,class:KentParkConcreteTensionConfig,code,ft optional; a 0 sentinel meant 0.10 fc,yes
+mat-laws:130,B6a,member,crack_transition_multiplier,transition,class:KentParkConcreteTensionConfig,code,ft optional; a 0 sentinel meant 0.10 fc,yes
+mat-laws:131,B6a,member,residual_tangent_ratio,residual_tangent,class:KentParkConcreteTensionConfig,code,numerical floor × Ec; default 1e-6,yes
 mat-laws:132,B6aw,type,KentParkConcrete,fall_n::mat::KentParkConcrete,,code,seed name,yes
-mat-laws:132,B6b,type,KentParkConcrete,fall_n::mat::KentPark,fall_n::mat,code,seed name,yes
-mat-laws:133,B6b,member,MaterialPolicyT,space_type,class:KentParkConcrete,code,N19,yes
-mat-laws:133,B6b,member,KinematicT,strain_type,class:KentParkConcrete,code,N19,yes
-mat-laws:133,B6b,member,ConjugateT,stress_type,class:KentParkConcrete,code,N19,yes
-mat-laws:133,B6b,member,TangentT,tangent_type,class:KentParkConcrete,code,N19,yes
-mat-laws:133,B6b,member,InternalVariablesT,state_type,class:KentParkConcrete,code,N19,yes
-mat-laws:135,B6b,member,peak_compressive_strength,peak_strength,class:KentParkConcrete,code,25 chars today,yes
-mat-laws:136,B6b,member,tensile_cracking_strain,cracking_strain,class:KentParkConcrete,code,returns ft/Ec,yes
-mat-laws:137,B6b,member,tensile_zero_stress_strain,zero_stress_strain,class:KentParkConcrete,code,26 chars today,yes
-mat-laws:138,B6b,member,tension_softening_stiffness,tension_slope,class:KentParkConcrete,code,magnitude of the tension softening slope,yes
-mat-laws:139,B6b,member,softening_slope,z_slope,class:KentParkConcrete,code,"returns compression descending slope Z, not tension",yes
-mat-laws:140,B6b,member,tension_transition_end_strain,transition_strain,class:KentParkConcrete,code,end of the Hermite tension transition,yes
-mat-laws:143,B6b,member,initialize_tension_branch,init_tension,class:KentParkConcrete,code,private; up to 40 chars today,yes
-mat-laws:143,B6b,member,initialize_compression_branch_unconfined,init_unconfined,class:KentParkConcrete,code,private; up to 40 chars today,yes
-mat-laws:143,B6b,member,initialize_compression_branch_confined,init_confined,class:KentParkConcrete,code,private; up to 40 chars today,yes
-mat-laws:144,B6b,member,tensile_softening_response,softening,class:KentParkConcrete,code,private helpers,yes
-mat-laws:144,B6b,member,tension_crack_transition_response,transition,class:KentParkConcrete,code,private helpers,yes
-mat-laws:144,B6b,member,compression_unloading_slope,unload_slope,class:KentParkConcrete,code,private helpers,yes
-mat-laws:144,B6b,member,tension_reclosure_bridge,reclosure,class:KentParkConcrete,code,private helpers,yes
-mat-laws:144,B6b,member,commit_state,advance,class:KentParkConcrete,code,private helpers,yes
-mat-laws:146,B6b,member,fpc_,fc_,class:KentParkConcrete,code,symbols fc and D (section F),yes
-mat-laws:146,B6b,member,Zslope_,Z_,class:KentParkConcrete,code,symbols fc and D (section F),yes
-mat-laws:146,B6b,member,fpc_residual_,fc_res_,class:KentParkConcrete,code,symbols fc and D (section F),yes
-mat-laws:146,B6b,member,tension_softening_multiplier_,softening_,class:KentParkConcrete,code,symbols fc and D (section F),yes
-mat-laws:146,B6b,member,tension_residual_tangent_,D_res_,class:KentParkConcrete,code,symbols fc and D (section F),yes
-mat-laws:146,B6b,member,crack_transition_multiplier_,transition_,class:KentParkConcrete,code,symbols fc and D (section F),yes
-mat-laws:146,B6b,member,eps_t_transition_end_,eps_t_end_,class:KentParkConcrete,code,symbols fc and D (section F),yes
-mat-laws:151,B6b,member,Ee,E,class:KoBatheParameters,code,derived Appendix A fits; drift if edited,yes
-mat-laws:151,B6b,member,nue,nu,class:KoBatheParameters,code,derived Appendix A fits; drift if edited,yes
-mat-laws:151,B6b,member,A_coeff,A,class:KoBatheParameters,code,derived Appendix A fits; drift if edited,yes
-mat-laws:151,B6b,member,b_coeff,b,class:KoBatheParameters,code,derived Appendix A fits; drift if edited,yes
-mat-laws:151,B6b,member,c_coeff,c,class:KoBatheParameters,code,derived Appendix A fits; drift if edited,yes
-mat-laws:151,B6b,member,d_coeff,d,class:KoBatheParameters,code,derived Appendix A fits; drift if edited,yes
-mat-laws:151,B6b,member,k_coeff,k,class:KoBatheParameters,code,derived Appendix A fits; drift if edited,yes
-mat-laws:151,B6b,member,l_coeff,l,class:KoBatheParameters,code,derived Appendix A fits; drift if edited,yes
-mat-laws:151,B6b,member,m_coeff,m,class:KoBatheParameters,code,derived Appendix A fits; drift if edited,yes
-mat-laws:151,B6b,member,n_coeff,n,class:KoBatheParameters,code,derived Appendix A fits; drift if edited,yes
+mat-laws:132,B6a,type,KentParkConcrete,fall_n::mat::KentPark,fall_n::mat,code,seed name,yes
+mat-laws:133,B6a,member,MaterialPolicyT,space_type,class:KentParkConcrete,code,N19,yes
+mat-laws:133,B6a,member,KinematicT,strain_type,class:KentParkConcrete,code,N19,yes
+mat-laws:133,B6a,member,ConjugateT,stress_type,class:KentParkConcrete,code,N19,yes
+mat-laws:133,B6a,member,TangentT,tangent_type,class:KentParkConcrete,code,N19,yes
+mat-laws:133,B6a,member,InternalVariablesT,state_type,class:KentParkConcrete,code,N19,yes
+mat-laws:135,B6a,member,peak_compressive_strength,peak_strength,class:KentParkConcrete,code,25 chars today,yes
+mat-laws:136,B6a,member,tensile_cracking_strain,cracking_strain,class:KentParkConcrete,code,returns ft/Ec,yes
+mat-laws:137,B6a,member,tensile_zero_stress_strain,zero_stress_strain,class:KentParkConcrete,code,26 chars today,yes
+mat-laws:138,B6a,member,tension_softening_stiffness,tension_slope,class:KentParkConcrete,code,magnitude of the tension softening slope,yes
+mat-laws:139,B6a,member,softening_slope,z_slope,class:KentParkConcrete,code,"returns compression descending slope Z, not tension",yes
+mat-laws:140,B6a,member,tension_transition_end_strain,transition_strain,class:KentParkConcrete,code,end of the Hermite tension transition,yes
+mat-laws:143,B6a,member,initialize_tension_branch,init_tension,class:KentParkConcrete,code,private; up to 40 chars today,yes
+mat-laws:143,B6a,member,initialize_compression_branch_unconfined,init_unconfined,class:KentParkConcrete,code,private; up to 40 chars today,yes
+mat-laws:143,B6a,member,initialize_compression_branch_confined,init_confined,class:KentParkConcrete,code,private; up to 40 chars today,yes
+mat-laws:144,B6a,member,tensile_softening_response,softening,class:KentParkConcrete,code,private helpers,yes
+mat-laws:144,B6a,member,tension_crack_transition_response,transition,class:KentParkConcrete,code,private helpers,yes
+mat-laws:144,B6a,member,compression_unloading_slope,unload_slope,class:KentParkConcrete,code,private helpers,yes
+mat-laws:144,B6a,member,tension_reclosure_bridge,reclosure,class:KentParkConcrete,code,private helpers,yes
+mat-laws:144,B6a,member,commit_state,advance,class:KentParkConcrete,code,private helpers,yes
+mat-laws:146,B6a,member,fpc_,fc_,class:KentParkConcrete,code,symbols fc and D (section F),yes
+mat-laws:146,B6a,member,Zslope_,Z_,class:KentParkConcrete,code,symbols fc and D (section F),yes
+mat-laws:146,B6a,member,fpc_residual_,fc_res_,class:KentParkConcrete,code,symbols fc and D (section F),yes
+mat-laws:146,B6a,member,tension_softening_multiplier_,softening_,class:KentParkConcrete,code,symbols fc and D (section F),yes
+mat-laws:146,B6a,member,tension_residual_tangent_,D_res_,class:KentParkConcrete,code,symbols fc and D (section F),yes
+mat-laws:146,B6a,member,crack_transition_multiplier_,transition_,class:KentParkConcrete,code,symbols fc and D (section F),yes
+mat-laws:146,B6a,member,eps_t_transition_end_,eps_t_end_,class:KentParkConcrete,code,symbols fc and D (section F),yes
+mat-laws:151,B6a,member,Ee,E,class:KoBatheParameters,code,derived Appendix A fits; drift if edited,yes
+mat-laws:151,B6a,member,nue,nu,class:KoBatheParameters,code,derived Appendix A fits; drift if edited,yes
+mat-laws:151,B6a,member,A_coeff,A,class:KoBatheParameters,code,derived Appendix A fits; drift if edited,yes
+mat-laws:151,B6a,member,b_coeff,b,class:KoBatheParameters,code,derived Appendix A fits; drift if edited,yes
+mat-laws:151,B6a,member,c_coeff,c,class:KoBatheParameters,code,derived Appendix A fits; drift if edited,yes
+mat-laws:151,B6a,member,d_coeff,d,class:KoBatheParameters,code,derived Appendix A fits; drift if edited,yes
+mat-laws:151,B6a,member,k_coeff,k,class:KoBatheParameters,code,derived Appendix A fits; drift if edited,yes
+mat-laws:151,B6a,member,l_coeff,l,class:KoBatheParameters,code,derived Appendix A fits; drift if edited,yes
+mat-laws:151,B6a,member,m_coeff,m,class:KoBatheParameters,code,derived Appendix A fits; drift if edited,yes
+mat-laws:151,B6a,member,n_coeff,n,class:KoBatheParameters,code,derived Appendix A fits; drift if edited,yes
 mat-laws:153,B6aw,type,KoBatheState,fall_n::mat::KoBathePlane::KoBatheState,,code,nested state,yes
-mat-laws:153,B6b,type,KoBatheState,fall_n::mat::KoBathePlaneStress::State,fall_n::mat::KoBathePlane,code,nested state,yes
-mat-laws:154,B6b,member,sigma_o_max,sigma_o_peak,class:KoBatheState,code,"sigma_o holds the signed minimum (most compressive), not a maximum",yes
-mat-laws:154,B6b,member,tau_o_max,tau_o_peak,class:KoBatheState,code,"sigma_o holds the signed minimum (most compressive), not a maximum",yes
+mat-laws:153,B6a,type,KoBatheState,fall_n::mat::KoBathePlaneStress::State,fall_n::mat::KoBathePlane,code,nested state,yes
+mat-laws:154,B6a,member,sigma_o_max,sigma_o_peak,class:KoBatheState,code,"sigma_o holds the signed minimum (most compressive), not a maximum",yes
+mat-laws:154,B6a,member,tau_o_max,tau_o_peak,class:KoBatheState,code,"sigma_o holds the signed minimum (most compressive), not a maximum",yes
 mat-laws:155,B6aw,type,KoBatheConcrete,fall_n::mat::KoBatheConcrete,,code,seed name; plane stress,yes
-mat-laws:155,B6b,type,KoBatheConcrete,fall_n::mat::KoBathePlaneStress,fall_n::mat,code,seed name; plane stress,yes
-mat-laws:156,B6b,member,MaterialPolicyT,space_type,class:KoBatheConcrete,code,N19,yes
-mat-laws:156,B6b,member,KinematicT,strain_type,class:KoBatheConcrete,code,N19,yes
-mat-laws:156,B6b,member,ConjugateT,stress_type,class:KoBatheConcrete,code,N19,yes
-mat-laws:156,B6b,member,TangentT,tangent_type,class:KoBatheConcrete,code,N19,yes
-mat-laws:156,B6b,member,InternalVariablesT,state_type,class:KoBatheConcrete,code,N19,yes
-mat-laws:157,B6b,member,TOL,atol,class:KoBatheConcrete,code,[R107] N15 snake_case,yes
+mat-laws:155,B6a,type,KoBatheConcrete,fall_n::mat::KoBathePlaneStress,fall_n::mat,code,seed name; plane stress,yes
+mat-laws:156,B6a,member,MaterialPolicyT,space_type,class:KoBatheConcrete,code,N19,yes
+mat-laws:156,B6a,member,KinematicT,strain_type,class:KoBatheConcrete,code,N19,yes
+mat-laws:156,B6a,member,ConjugateT,stress_type,class:KoBatheConcrete,code,N19,yes
+mat-laws:156,B6a,member,TangentT,tangent_type,class:KoBatheConcrete,code,N19,yes
+mat-laws:156,B6a,member,InternalVariablesT,state_type,class:KoBatheConcrete,code,N19,yes
+mat-laws:157,B6a,member,TOL,atol,class:KoBatheConcrete,code,[R107] N15 snake_case,yes
 mat-laws:166,B6aw,constant,kCosThetaThr,fall_n::mat::KoBathe3D::kCosThetaThr,,code,:86-87; cosine computed once at construction,yes
-mat-laws:166,B6b,constant,kCosThetaThr,fall_n::mat::KoBathe3D::crack_cos_,fall_n::mat::KoBathe3D,code,:86-87; cosine computed once at construction,yes
-mat-laws:167,B6b,member,closure_stiff_frac,closure_stiffness,class:cracked_tangent_3d,code,getenv KOBATHE_CLOSURE_STIFF_FRAC :877 removed; default 1.0,yes
-mat-laws:168,B6b,member,viscous_beta,ratchet_relaxation,class:update_crack_kinematics_3d,code,getenv KOBATHE_VISCOUS_RATCHET_BETA :1121 removed; default 1.0,yes
+mat-laws:166,B6a,constant,kCosThetaThr,fall_n::mat::KoBathe3D::crack_cos_,fall_n::mat::KoBathe3D,code,:86-87; cosine computed once at construction,yes
+mat-laws:167,B6a,member,closure_stiff_frac,closure_stiffness,class:cracked_tangent_3d,code,getenv KOBATHE_CLOSURE_STIFF_FRAC :877 removed; default 1.0,yes
+mat-laws:168,B6a,member,viscous_beta,ratchet_relaxation,class:update_crack_kinematics_3d,code,getenv KOBATHE_VISCOUS_RATCHET_BETA :1121 removed; default 1.0,yes
 mat-laws:169,B6aw,enum,KoBathe3DCrackSofteningLaw,fall_n::mat::KoBathe3DCrackSofteningLaw,,code,crack-normal softening law,yes
-mat-laws:169,B6b,enum,KoBathe3DCrackSofteningLaw,fall_n::mat::Softening,fall_n::mat,code,crack-normal softening law,yes
-mat-laws:170,B6b,enumerator,legacy_constant_slope,constant_slope,enum:KoBathe3DCrackSofteningLaw,code,banned word legacy,yes
+mat-laws:169,B6a,enum,KoBathe3DCrackSofteningLaw,fall_n::mat::Softening,fall_n::mat,code,crack-normal softening law,yes
+mat-laws:170,B6a,enumerator,legacy_constant_slope,constant_slope,enum:KoBathe3DCrackSofteningLaw,code,banned word legacy,yes
 mat-laws:171,B6aw,type,KoBathe3DCrackStabilization,fall_n::mat::KoBathe3DCrackStabilization,,code,"[R15] I4 namespace scope; also takes knobs, getenv reads, macros",yes
-mat-laws:171,B6b,type,KoBathe3DCrackStabilization,fall_n::mat::KoBathe3DOptions,fall_n::mat,code,"[R15] I4 namespace scope; also takes knobs, getenv reads, macros",yes
-mat-laws:172,B6b,member,closure_transition_strain,closure_strain,class:KoBathe3DCrackStabilization,code,bool and the −1 sentinel become std::optional,yes
-mat-laws:172,B6b,member,softening_law,softening,class:KoBathe3DCrackStabilization,code,bool and the −1 sentinel become std::optional,yes
-mat-laws:172,B6b,member,damage_strain_rate_cap,damage_rate_cap,class:KoBathe3DCrackStabilization,code,bool and the −1 sentinel become std::optional,yes
-mat-laws:174,B6b,member,paper_reference,paper,class:KoBathe3DCrackStabilization,code,static named constructor,yes
-mat-laws:175,B6b,member,legacy_stabilized,constant_slope,class:KoBathe3DCrackStabilization,code,banned word legacy,yes
+mat-laws:171,B6a,type,KoBathe3DCrackStabilization,fall_n::mat::KoBathe3DCrackStabilization,fall_n::mat,code,"[question 28] leaf kept: KoBathe3DOptions is taken by the options struct of the environment knobs; W13 may merge the two; [R15] I4 namespace scope; also takes knobs, getenv reads, macros",yes
+mat-laws:172,B6a,member,closure_transition_strain,closure_strain,class:KoBathe3DCrackStabilization,code,bool and the −1 sentinel become std::optional,yes
+mat-laws:172,B6a,member,softening_law,softening,class:KoBathe3DCrackStabilization,code,bool and the −1 sentinel become std::optional,yes
+mat-laws:172,B6a,member,damage_strain_rate_cap,damage_rate_cap,class:KoBathe3DCrackStabilization,code,bool and the −1 sentinel become std::optional,yes
+mat-laws:174,B6a,member,paper_reference,paper,class:KoBathe3DCrackStabilization,code,static named constructor,yes
+mat-laws:175,B6a,member,legacy_stabilized,constant_slope,class:KoBathe3DCrackStabilization,code,banned word legacy,yes
 mat-laws:176,B6aw,enum,KoBathe3DSolutionMode,fall_n::mat::KoBathe3DSolutionMode,,code,regime taken by the last evaluation; the wrap keeps it at namespace scope with its labels overload (nesting into KoBathe3D is an interface step),yes
-mat-laws:176,B6b,enum,KoBathe3DSolutionMode,fall_n::mat::KoBathe3D::Branch,fall_n::mat::KoBathe3D,code,regime taken by the last evaluation,yes
-mat-laws:177,B6b,enumerator,PredictorOnly,predictor,enum:KoBathe3DSolutionMode,code,order kept: integer export at Material.hh:269,yes
-mat-laws:177,B6b,enumerator,NoFlowTension,tension,enum:KoBathe3DSolutionMode,code,order kept: integer export at Material.hh:269,yes
-mat-laws:177,B6b,enumerator,NoFlowCompressionUnloading,unloading,enum:KoBathe3DSolutionMode,code,order kept: integer export at Material.hh:269,yes
-mat-laws:177,B6b,enumerator,CompressiveFlow,flow,enum:KoBathe3DSolutionMode,code,order kept: integer export at Material.hh:269,yes
+mat-laws:176,B6a,enum,KoBathe3DSolutionMode,fall_n::mat::KoBathe3D::Branch,fall_n::mat::KoBathe3D,code,regime taken by the last evaluation,yes
+mat-laws:177,B6a,enumerator,PredictorOnly,predictor,enum:KoBathe3DSolutionMode,code,order kept: integer export at Material.hh:269,yes
+mat-laws:177,B6a,enumerator,NoFlowTension,tension,enum:KoBathe3DSolutionMode,code,order kept: integer export at Material.hh:269,yes
+mat-laws:177,B6a,enumerator,NoFlowCompressionUnloading,unloading,enum:KoBathe3DSolutionMode,code,order kept: integer export at Material.hh:269,yes
+mat-laws:177,B6a,enumerator,CompressiveFlow,flow,enum:KoBathe3DSolutionMode,code,order kept: integer export at Material.hh:269,yes
 mat-laws:178,B6aw,type,KoBatheState3D,fall_n::mat::KoBathe3D::KoBatheState3D,,code,nested state (seed),yes
-mat-laws:178,B6b,type,KoBatheState3D,fall_n::mat::KoBathe3D::State,fall_n::mat::KoBathe3D,code,nested state (seed),yes
-mat-laws:179,B6b,member,sigma_o_max,sigma_o_peak,class:KoBatheState3D,code,sigma_o_max holds the signed minimum sigma_o (most compressive),yes
-mat-laws:179,B6b,member,tau_o_max,tau_o_peak,class:KoBatheState3D,code,sigma_o_max holds the signed minimum sigma_o (most compressive),yes
-mat-laws:180,B6b,member,crack_ft_form,anchor_stress,class:KoBatheState3D,code,normal stress and strain at crack formation,yes
-mat-laws:180,B6b,member,crack_eps_form,anchor_strain,class:KoBatheState3D,code,normal stress and strain at crack formation,yes
-mat-laws:181,B6b,member,last_solution_mode,last_branch,class:KoBatheState3D,code,[w9 g] interim flat leaf for B6b; W13 groups it as last.branch N11 sub-struct KoBathe3D::Report; probes at Material.hh:255-279,yes
-mat-laws:181,B6b,member,last_trial_sigma_o,last_sigma_o,class:KoBatheState3D,code,[w9 g] interim flat leaf for B6b; W13 groups it as last.sigma_o N11 sub-struct KoBathe3D::Report; probes at Material.hh:255-279,yes
-mat-laws:181,B6b,member,last_trial_tau_o,last_tau_o,class:KoBatheState3D,code,[w9 g] interim flat leaf for B6b; W13 groups it as last.tau_o N11 sub-struct KoBathe3D::Report; probes at Material.hh:255-279,yes
-mat-laws:181,B6b,member,last_no_flow_coupling_update_norm,last_update_norm,class:KoBatheState3D,code,[w9 g] interim flat leaf for B6b; W13 groups it as last.update_norm N11 sub-struct KoBathe3D::Report; probes at Material.hh:255-279,yes
-mat-laws:181,B6b,member,last_no_flow_recovery_residual,last_residual,class:KoBatheState3D,code,[w9 g] interim flat leaf for B6b; W13 groups it as last.residual N11 sub-struct KoBathe3D::Report; probes at Material.hh:255-279,yes
-mat-laws:181,B6b,member,last_no_flow_stabilization_iterations,last_num_iter,class:KoBatheState3D,code,[w9 g] interim flat leaf for B6b; W13 groups it as last.num_iter N11 sub-struct KoBathe3D::Report; probes at Material.hh:255-279,yes
-mat-laws:181,B6b,member,last_no_flow_crack_state_switches,last_num_switches,class:KoBatheState3D,code,[w9 g] interim flat leaf for B6b; W13 groups it as last.num_switches N11 sub-struct KoBathe3D::Report; probes at Material.hh:255-279,yes
-mat-laws:181,B6b,member,last_no_flow_stabilized,last_stabilized,class:KoBatheState3D,code,[w9 g] interim flat leaf for B6b; W13 groups it as last.stabilized N11 sub-struct KoBathe3D::Report; probes at Material.hh:255-279,yes
+mat-laws:178,B6a,type,KoBatheState3D,fall_n::mat::KoBathe3D::State,fall_n::mat::KoBathe3D,code,nested state (seed),yes
+mat-laws:179,B6a,member,sigma_o_max,sigma_o_peak,class:KoBatheState3D,code,sigma_o_max holds the signed minimum sigma_o (most compressive),yes
+mat-laws:179,B6a,member,tau_o_max,tau_o_peak,class:KoBatheState3D,code,sigma_o_max holds the signed minimum sigma_o (most compressive),yes
+mat-laws:180,B6a,member,crack_ft_form,anchor_stress,class:KoBatheState3D,code,normal stress and strain at crack formation,yes
+mat-laws:180,B6a,member,crack_eps_form,anchor_strain,class:KoBatheState3D,code,normal stress and strain at crack formation,yes
+mat-laws:181,B6a,member,last_solution_mode,last_branch,class:KoBatheState3D,code,[w9 g] interim flat leaf for B6b; W13 groups it as last.branch N11 sub-struct KoBathe3D::Report; probes at Material.hh:255-279,yes
+mat-laws:181,B6a,member,last_trial_sigma_o,last_sigma_o,class:KoBatheState3D,code,[w9 g] interim flat leaf for B6b; W13 groups it as last.sigma_o N11 sub-struct KoBathe3D::Report; probes at Material.hh:255-279,yes
+mat-laws:181,B6a,member,last_trial_tau_o,last_tau_o,class:KoBatheState3D,code,[w9 g] interim flat leaf for B6b; W13 groups it as last.tau_o N11 sub-struct KoBathe3D::Report; probes at Material.hh:255-279,yes
+mat-laws:181,B6a,member,last_no_flow_coupling_update_norm,last_update_norm,class:KoBatheState3D,code,[w9 g] interim flat leaf for B6b; W13 groups it as last.update_norm N11 sub-struct KoBathe3D::Report; probes at Material.hh:255-279,yes
+mat-laws:181,B6a,member,last_no_flow_recovery_residual,last_residual,class:KoBatheState3D,code,[w9 g] interim flat leaf for B6b; W13 groups it as last.residual N11 sub-struct KoBathe3D::Report; probes at Material.hh:255-279,yes
+mat-laws:181,B6a,member,last_no_flow_stabilization_iterations,last_num_iter,class:KoBatheState3D,code,[w9 g] interim flat leaf for B6b; W13 groups it as last.num_iter N11 sub-struct KoBathe3D::Report; probes at Material.hh:255-279,yes
+mat-laws:181,B6a,member,last_no_flow_crack_state_switches,last_num_switches,class:KoBatheState3D,code,[w9 g] interim flat leaf for B6b; W13 groups it as last.num_switches N11 sub-struct KoBathe3D::Report; probes at Material.hh:255-279,yes
+mat-laws:181,B6a,member,last_no_flow_stabilized,last_stabilized,class:KoBatheState3D,code,[w9 g] interim flat leaf for B6b; W13 groups it as last.stabilized N11 sub-struct KoBathe3D::Report; probes at Material.hh:255-279,yes
 mat-laws:182,B6aw,enum,KoBathe3DMaterialTangentMode,fall_n::mat::KoBathe3DMaterialTangentMode,,code,[R14] shared with CyclicCrackBand3D,yes
-mat-laws:182,B6b,enum,KoBathe3DMaterialTangentMode,fall_n::mat::Tangent,fall_n::mat,code,[R14] shared with CyclicCrackBand3D,yes
-mat-laws:183,B6b,enumerator,FractureSecant,secant,enum:KoBathe3DMaterialTangentMode,code,N16 ≤16 chars; banned word legacy,yes
-mat-laws:183,B6b,enumerator,LegacyForwardDifference,forward_fd,enum:KoBathe3DMaterialTangentMode,code,N16 ≤16 chars; banned word legacy,yes
-mat-laws:183,B6b,enumerator,AdaptiveCentralDifference,central_fd,enum:KoBathe3DMaterialTangentMode,code,N16 ≤16 chars; banned word legacy,yes
-mat-laws:183,B6b,enumerator,AdaptiveCentralDifferenceWithSecantFallback,central_fallback,enum:KoBathe3DMaterialTangentMode,code,N16 ≤16 chars; banned word legacy,yes
+mat-laws:182,B6a,enum,KoBathe3DMaterialTangentMode,fall_n::mat::Tangent,fall_n::mat,code,[R14] shared with CyclicCrackBand3D,yes
+mat-laws:183,B6a,enumerator,FractureSecant,secant,enum:KoBathe3DMaterialTangentMode,code,N16 ≤16 chars; banned word legacy,yes
+mat-laws:183,B6a,enumerator,LegacyForwardDifference,forward_fd,enum:KoBathe3DMaterialTangentMode,code,N16 ≤16 chars; banned word legacy,yes
+mat-laws:183,B6a,enumerator,AdaptiveCentralDifference,central_fd,enum:KoBathe3DMaterialTangentMode,code,N16 ≤16 chars; banned word legacy,yes
+mat-laws:183,B6a,enumerator,AdaptiveCentralDifferenceWithSecantFallback,central_fallback,enum:KoBathe3DMaterialTangentMode,code,N16 ≤16 chars; banned word legacy,yes
 mat-laws:184,B6aw,type,KoBatheConcrete3D,fall_n::mat::KoBatheConcrete3D,,code,seed name,yes
-mat-laws:184,B6b,type,KoBatheConcrete3D,fall_n::mat::KoBathe3D,fall_n::mat,code,seed name,yes
-mat-laws:185,B6b,member,MaterialPolicyT,space_type,class:KoBatheConcrete3D,code,N19,yes
-mat-laws:185,B6b,member,KinematicT,strain_type,class:KoBatheConcrete3D,code,N19,yes
-mat-laws:185,B6b,member,ConjugateT,stress_type,class:KoBatheConcrete3D,code,N19,yes
-mat-laws:185,B6b,member,TangentT,tangent_type,class:KoBatheConcrete3D,code,N19,yes
-mat-laws:185,B6b,member,InternalVariablesT,state_type,class:KoBatheConcrete3D,code,N19,yes
-mat-laws:186,B6b,member,TOL,atol,class:KoBatheConcrete3D,code,[R107] N15: no ALL_CAPS,yes
-mat-laws:186,B6b,member,SQ2,sqrt2,class:KoBatheConcrete3D,code,N15: no ALL_CAPS,yes
-mat-laws:186,B6b,member,SQ3,sqrt3,class:KoBatheConcrete3D,code,N15: no ALL_CAPS,yes
-mat-laws:188,B6b,member,crack_stabilization_,options_,class:KoBatheConcrete3D,code,holds KoBathe3DOptions,yes
-mat-laws:189,B6b,member,crack_stabilization,options,class:KoBatheConcrete3D,code,returns KoBathe3DOptions,yes
-mat-laws:197,B6b,member,solution_mode_name_,to_string,class:KoBatheConcrete3D,code,N8: to_string for KoBathe3D::Branch; labels frozen,yes
-mat-laws:198,B6b,member,legacy_forward_numerical_tangent_,forward_fd_tangent,class:KoBatheConcrete3D,code,private; banned word legacy,yes
-mat-laws:198,B6b,member,adaptive_central_numerical_tangent_,central_fd_tangent,class:KoBatheConcrete3D,code,private; banned word legacy,yes
-mat-laws:198,B6b,member,central_difference_column_,fd_column,class:KoBatheConcrete3D,code,private; banned word legacy,yes
-mat-laws:198,B6b,member,tangent_fd_step_,fd_step,class:KoBatheConcrete3D,code,private; banned word legacy,yes
-mat-laws:198,B6b,member,material_tangent_,tangent_at,class:KoBatheConcrete3D,code,private; banned word legacy,yes
-mat-laws:199,B6b,member,elastic_strain_recovery_from_stress_,recover_strain,class:KoBatheConcrete3D,code,private functions lose the trailing _ (N12),yes
-mat-laws:199,B6b,member,apply_no_flow_coupling_update_,no_flow_update,class:KoBatheConcrete3D,code,private functions lose the trailing _ (N12),yes
-mat-laws:199,B6b,member,no_flow_constitutive_matrix_,no_flow_tangent,class:KoBatheConcrete3D,code,private functions lose the trailing _ (N12),yes
-mat-laws:199,B6b,member,update_crack_kinematics_3d,update_cracks,class:KoBatheConcrete3D,code,private functions lose the trailing _ (N12),yes
-mat-laws:199,B6b,member,crack_state_changed_,cracks_changed,class:KoBatheConcrete3D,code,private functions lose the trailing _ (N12),yes
-mat-laws:201,B6b,member,PrincipalDecomp3D,Principal,class:KoBatheConcrete3D,code,private; the 3D suffix repeats the class,yes
-mat-laws:201,B6b,member,CompressionCoords3D,Coords,class:KoBatheConcrete3D,code,private; the 3D suffix repeats the class,yes
-mat-laws:201,B6b,member,NoFlowUpdate3D,NoFlowUpdate,class:KoBatheConcrete3D,code,private; the 3D suffix repeats the class,yes
-mat-laws:201,B6b,member,ElasticRecovery3D,Recovery,class:KoBatheConcrete3D,code,private; the 3D suffix repeats the class,yes
-mat-laws:201,B6b,member,PlasticResult3D,PlasticUpdate,class:KoBatheConcrete3D,code,private; the 3D suffix repeats the class,yes
-mat-laws:201,B6b,member,EvalResult3D,Evaluation,class:KoBatheConcrete3D,code,private; the 3D suffix repeats the class,yes
-mat-laws:201,B6b,member,NumericalColumnEstimate,FdColumn,class:KoBatheConcrete3D,code,private; the 3D suffix repeats the class,yes
-mat-laws:201,B6b,member,FailureCurveCoeffs,FailureCurve,class:KoBatheConcrete3D,code,private; the 3D suffix repeats the class,yes
+mat-laws:184,B6a,type,KoBatheConcrete3D,fall_n::mat::KoBathe3D,fall_n::mat,code,seed name,yes
+mat-laws:185,B6a,member,MaterialPolicyT,space_type,class:KoBatheConcrete3D,code,N19,yes
+mat-laws:185,B6a,member,KinematicT,strain_type,class:KoBatheConcrete3D,code,N19,yes
+mat-laws:185,B6a,member,ConjugateT,stress_type,class:KoBatheConcrete3D,code,N19,yes
+mat-laws:185,B6a,member,TangentT,tangent_type,class:KoBatheConcrete3D,code,N19,yes
+mat-laws:185,B6a,member,InternalVariablesT,state_type,class:KoBatheConcrete3D,code,N19,yes
+mat-laws:186,B6a,member,TOL,atol,class:KoBatheConcrete3D,code,[R107] N15: no ALL_CAPS,yes
+mat-laws:186,B6a,member,SQ2,sqrt2,class:KoBatheConcrete3D,code,N15: no ALL_CAPS,yes
+mat-laws:186,B6a,member,SQ3,sqrt3,class:KoBatheConcrete3D,code,N15: no ALL_CAPS,yes
+mat-laws:188,B6a,member,crack_stabilization_,options_,class:KoBatheConcrete3D,code,holds KoBathe3DOptions,yes
+mat-laws:189,B6a,member,crack_stabilization,options,class:KoBatheConcrete3D,code,returns KoBathe3DOptions,yes
+mat-laws:197,B6a,member,solution_mode_name_,to_string,class:KoBatheConcrete3D,code,N8: to_string for KoBathe3D::Branch; labels frozen,yes
+mat-laws:198,B6a,member,legacy_forward_numerical_tangent_,forward_fd_tangent,class:KoBatheConcrete3D,code,private; banned word legacy,yes
+mat-laws:198,B6a,member,adaptive_central_numerical_tangent_,central_fd_tangent,class:KoBatheConcrete3D,code,private; banned word legacy,yes
+mat-laws:198,B6a,member,central_difference_column_,fd_column,class:KoBatheConcrete3D,code,private; banned word legacy,yes
+mat-laws:198,B6a,member,tangent_fd_step_,fd_step,class:KoBatheConcrete3D,code,private; banned word legacy,yes
+mat-laws:198,B6a,member,material_tangent_,tangent_at,class:KoBatheConcrete3D,code,private; banned word legacy,yes
+mat-laws:199,B6a,member,elastic_strain_recovery_from_stress_,recover_strain,class:KoBatheConcrete3D,code,private functions lose the trailing _ (N12),yes
+mat-laws:199,B6a,member,apply_no_flow_coupling_update_,no_flow_update,class:KoBatheConcrete3D,code,private functions lose the trailing _ (N12),yes
+mat-laws:199,B6a,member,no_flow_constitutive_matrix_,no_flow_tangent,class:KoBatheConcrete3D,code,private functions lose the trailing _ (N12),yes
+mat-laws:199,B6a,member,update_crack_kinematics_3d,update_cracks,class:KoBatheConcrete3D,code,private functions lose the trailing _ (N12),yes
+mat-laws:199,B6a,member,crack_state_changed_,cracks_changed,class:KoBatheConcrete3D,code,private functions lose the trailing _ (N12),yes
+mat-laws:201,B6a,member,PrincipalDecomp3D,Principal,class:KoBatheConcrete3D,code,private; the 3D suffix repeats the class,yes
+mat-laws:201,B6a,member,CompressionCoords3D,Coords,class:KoBatheConcrete3D,code,private; the 3D suffix repeats the class,yes
+mat-laws:201,B6a,member,NoFlowUpdate3D,NoFlowUpdate,class:KoBatheConcrete3D,code,private; the 3D suffix repeats the class,yes
+mat-laws:201,B6a,member,ElasticRecovery3D,Recovery,class:KoBatheConcrete3D,code,private; the 3D suffix repeats the class,yes
+mat-laws:201,B6a,member,PlasticResult3D,PlasticUpdate,class:KoBatheConcrete3D,code,private; the 3D suffix repeats the class,yes
+mat-laws:201,B6a,member,EvalResult3D,Evaluation,class:KoBatheConcrete3D,code,private; the 3D suffix repeats the class,yes
+mat-laws:201,B6a,member,NumericalColumnEstimate,FdColumn,class:KoBatheConcrete3D,code,private; the 3D suffix repeats the class,yes
+mat-laws:201,B6a,member,FailureCurveCoeffs,FailureCurve,class:KoBatheConcrete3D,code,private; the 3D suffix repeats the class,yes
 mat-laws:203,B6aw,type,MenegottoPintoState,fall_n::mat::MenegottoPinto::MenegottoPintoState,,code,nested state; serialization tag string unchanged,yes
-mat-laws:203,B6b,type,MenegottoPintoState,fall_n::mat::MenegottoPinto::State,fall_n::mat::MenegottoPinto,code,nested state; serialization tag string unchanged,yes
-mat-laws:204,B6b,member,sig_r,sigma_r,class:MenegottoPintoState,code,symbol sigma (section F),yes
-mat-laws:204,B6b,member,sig_0,sigma_0,class:MenegottoPintoState,code,symbol sigma (section F),yes
-mat-laws:204,B6b,member,sig_r_prev,sigma_r_prev,class:MenegottoPintoState,code,symbol sigma (section F),yes
-mat-laws:204,B6b,member,sig_committed,sigma_committed,class:MenegottoPintoState,code,symbol sigma (section F),yes
-mat-laws:205,B6b,member,eps_max,eps_p_max,class:MenegottoPintoState,code,"peak abs plastic strain, not accumulated",yes
+mat-laws:203,B6a,type,MenegottoPintoState,fall_n::mat::MenegottoPinto::State,fall_n::mat::MenegottoPinto,code,nested state; serialization tag string unchanged,yes
+mat-laws:204,B6a,member,sig_r,sigma_r,class:MenegottoPintoState,code,symbol sigma (section F),yes
+mat-laws:204,B6a,member,sig_0,sigma_0,class:MenegottoPintoState,code,symbol sigma (section F),yes
+mat-laws:204,B6a,member,sig_r_prev,sigma_r_prev,class:MenegottoPintoState,code,symbol sigma (section F),yes
+mat-laws:204,B6a,member,sig_committed,sigma_committed,class:MenegottoPintoState,code,symbol sigma (section F),yes
+mat-laws:205,B6a,member,eps_max,eps_p_max,class:MenegottoPintoState,code,"peak abs plastic strain, not accumulated",yes
 mat-laws:206,B6aw,type,MenegottoPintoSteel,fall_n::mat::MenegottoPintoSteel,,code,seed name,yes
-mat-laws:206,B6b,type,MenegottoPintoSteel,fall_n::mat::MenegottoPinto,fall_n::mat,code,seed name,yes
-mat-laws:207,B6b,member,MaterialPolicyT,space_type,class:MenegottoPintoSteel,code,N19,yes
-mat-laws:207,B6b,member,KinematicT,strain_type,class:MenegottoPintoSteel,code,N19,yes
-mat-laws:207,B6b,member,ConjugateT,stress_type,class:MenegottoPintoSteel,code,N19,yes
-mat-laws:207,B6b,member,TangentT,tangent_type,class:MenegottoPintoSteel,code,N19,yes
-mat-laws:207,B6b,member,InternalVariablesT,state_type,class:MenegottoPintoSteel,code,N19,yes
-mat-laws:212,B6b,member,E0_,Es_,class:MenegottoPintoSteel,code,steel modulus symbol Es (E0 in the paper),yes
-mat-laws:215,B6b,member,effective_yield_stress,yield_stress,class:MenegottoPintoSteel,code,private helpers,yes
-mat-laws:215,B6b,member,initialize_virgin_branch_,start_virgin,class:MenegottoPintoSteel,code,private helpers,yes
-mat-laws:215,B6b,member,commit_state,advance,class:MenegottoPintoSteel,code,private helpers,yes
+mat-laws:206,B6a,type,MenegottoPintoSteel,fall_n::mat::MenegottoPinto,fall_n::mat,code,seed name,yes
+mat-laws:207,B6a,member,MaterialPolicyT,space_type,class:MenegottoPintoSteel,code,N19,yes
+mat-laws:207,B6a,member,KinematicT,strain_type,class:MenegottoPintoSteel,code,N19,yes
+mat-laws:207,B6a,member,ConjugateT,stress_type,class:MenegottoPintoSteel,code,N19,yes
+mat-laws:207,B6a,member,TangentT,tangent_type,class:MenegottoPintoSteel,code,N19,yes
+mat-laws:207,B6a,member,InternalVariablesT,state_type,class:MenegottoPintoSteel,code,N19,yes
+mat-laws:212,B6a,member,E0_,Es_,class:MenegottoPintoSteel,code,steel modulus symbol Es (E0 in the paper),yes
+mat-laws:215,B6a,member,effective_yield_stress,yield_stress,class:MenegottoPintoSteel,code,private helpers,yes
+mat-laws:215,B6a,member,initialize_virgin_branch_,start_virgin,class:MenegottoPintoSteel,code,private helpers,yes
+mat-laws:215,B6a,member,commit_state,advance,class:MenegottoPintoSteel,code,private helpers,yes
 mat-laws:217,B6aw,concept,HasBackstress,fall_n::mat::detail::HasBackstress,,code,internal trait for kinematic hardening,yes
 mat-laws:218,B6aw,type,PlasticityRelation,fall_n::mat::PlasticityRelation,,code,seed name,yes
-mat-laws:218,B6b,type,PlasticityRelation,fall_n::mat::Plasticity,fall_n::mat,code,seed name,yes
-mat-laws:220,B6b,member,MaterialPolicyT,space_type,class:PlasticityRelation,code,StrainVectorT also holds stresses; N19,yes
-mat-laws:220,B6b,member,KinematicT,strain_type,class:PlasticityRelation,code,StrainVectorT also holds stresses; N19,yes
-mat-laws:220,B6b,member,ConjugateT,stress_type,class:PlasticityRelation,code,StrainVectorT also holds stresses; N19,yes
-mat-laws:220,B6b,member,TangentT,tangent_type,class:PlasticityRelation,code,StrainVectorT also holds stresses; N19,yes
-mat-laws:220,B6b,member,InternalVariablesT,state_type,class:PlasticityRelation,code,StrainVectorT also holds stresses; N19,yes
-mat-laws:220,B6b,member,TrialStateT,trial_type,class:PlasticityRelation,code,StrainVectorT also holds stresses; N19,yes
-mat-laws:220,B6b,member,StrainVectorT,vector_type,class:PlasticityRelation,code,StrainVectorT also holds stresses; N19,yes
-mat-laws:220,B6b,member,ReturnMapResultT,response_type,class:PlasticityRelation,code,StrainVectorT also holds stresses; N19,yes
-mat-laws:222,B6b,member,ReturnMapResult,Response,class:PlasticityRelation,code,depends on parameters; stays nested (N20),yes
-mat-laws:223,B6b,member,alpha_new,state,class:ReturnMapResult,code,new plastic state,yes
-mat-laws:224,B6b,member,lambda_,lam_,class:PlasticityRelation,code,section F symbols; members named after slots,yes
-mat-laws:224,B6b,member,Ce_,De_,class:PlasticityRelation,code,section F symbols; members named after slots,yes
-mat-laws:224,B6b,member,yield_,criterion_,class:PlasticityRelation,code,section F symbols; members named after slots,yes
-mat-laws:224,B6b,member,yield_function_,yield_,class:PlasticityRelation,code,section F symbols; members named after slots,yes
-mat-laws:224,B6b,member,return_algorithm_,return_,class:PlasticityRelation,code,section F symbols; members named after slots,yes
-mat-laws:225,B6b,member,yield_criterion,yield_criterion,class:PlasticityRelation,code,accessors named after slots,yes
-mat-laws:225,B6b,member,hardening_law,hardening,class:PlasticityRelation,code,accessors named after slots,yes
-mat-laws:225,B6b,member,flow_rule,flow,class:PlasticityRelation,code,accessors named after slots,yes
-mat-laws:225,B6b,member,yield_function,yield,class:PlasticityRelation,code,accessors named after slots,yes
-mat-laws:225,B6b,member,return_algorithm,return_mapping,class:PlasticityRelation,code,accessors named after slots,yes
-mat-laws:226,B6b,member,trial_state_from_stress,make_trial,class:PlasticityRelation,code,_from_ sentence pattern,yes
-mat-laws:227,B6b,member,evaluate_yield_function,yield_value,class:PlasticityRelation,code,overstress f = q − sigma_y,yes
-mat-laws:228,B6b,member,evolve_internal_variables,evolve_state,class:PlasticityRelation,code,25 chars today,yes
-mat-laws:229,B6b,member,make_elastic_result,elastic_response,class:PlasticityRelation,code,vocabulary: Response,yes
-mat-laws:230,B6b,member,current_yield_stress,yield_stress,class:PlasticityRelation,code,current sigma_y,yes
-mat-laws:231,B6b,member,integrate_local_response,integrate,class:PlasticityRelation,code,private,yes
+mat-laws:218,B6a,type,PlasticityRelation,fall_n::mat::Plasticity,fall_n::mat,code,seed name,yes
+mat-laws:220,B6a,member,MaterialPolicyT,space_type,class:PlasticityRelation,code,StrainVectorT also holds stresses; N19,yes
+mat-laws:220,B6a,member,KinematicT,strain_type,class:PlasticityRelation,code,StrainVectorT also holds stresses; N19,yes
+mat-laws:220,B6a,member,ConjugateT,stress_type,class:PlasticityRelation,code,StrainVectorT also holds stresses; N19,yes
+mat-laws:220,B6a,member,TangentT,tangent_type,class:PlasticityRelation,code,StrainVectorT also holds stresses; N19,yes
+mat-laws:220,B6a,member,InternalVariablesT,state_type,class:PlasticityRelation,code,StrainVectorT also holds stresses; N19,yes
+mat-laws:220,B6a,member,TrialStateT,trial_type,class:PlasticityRelation,code,StrainVectorT also holds stresses; N19,yes
+mat-laws:220,B6a,member,StrainVectorT,vector_type,class:PlasticityRelation,code,StrainVectorT also holds stresses; N19,yes
+mat-laws:220,B6a,member,ReturnMapResultT,response_type,class:PlasticityRelation,code,StrainVectorT also holds stresses; N19,yes
+mat-laws:222,B6a,member,ReturnMapResult,Response,class:PlasticityRelation,code,depends on parameters; stays nested (N20),yes
+mat-laws:223,B6a,member,alpha_new,state,class:ReturnMapResult,code,new plastic state,yes
+mat-laws:224,B6a,member,lambda_,lam_,class:PlasticityRelation,code,section F symbols; members named after slots,yes
+mat-laws:224,B6a,member,Ce_,De_,class:PlasticityRelation,code,section F symbols; members named after slots,yes
+mat-laws:224,B6a,member,yield_,criterion_,class:PlasticityRelation,code,section F symbols; members named after slots,yes
+mat-laws:224,B6a,member,yield_function_,yield_,class:PlasticityRelation,code,section F symbols; members named after slots,yes
+mat-laws:224,B6a,member,return_algorithm_,return_,class:PlasticityRelation,code,section F symbols; members named after slots,yes
+mat-laws:225,B6a,member,yield_criterion,yield_criterion,class:PlasticityRelation,code,accessors named after slots,yes
+mat-laws:225,B6a,member,hardening_law,hardening,class:PlasticityRelation,code,accessors named after slots,yes
+mat-laws:225,B6a,member,flow_rule,flow,class:PlasticityRelation,code,accessors named after slots,yes
+mat-laws:225,B6a,member,yield_function,yield,class:PlasticityRelation,code,accessors named after slots,yes
+mat-laws:225,B6a,member,return_algorithm,return_mapping,class:PlasticityRelation,code,accessors named after slots,yes
+mat-laws:226,B6a,member,trial_state_from_stress,make_trial,class:PlasticityRelation,code,_from_ sentence pattern,yes
+mat-laws:227,B6a,member,evaluate_yield_function,yield_value,class:PlasticityRelation,code,overstress f = q − sigma_y,yes
+mat-laws:228,B6a,member,evolve_internal_variables,evolve_state,class:PlasticityRelation,code,25 chars today,yes
+mat-laws:229,B6a,member,make_elastic_result,elastic_response,class:PlasticityRelation,code,vocabulary: Response,yes
+mat-laws:230,B6a,member,current_yield_stress,yield_stress,class:PlasticityRelation,code,current sigma_y,yes
+mat-laws:231,B6a,member,integrate_local_response,integrate,class:PlasticityRelation,code,private,yes
 mat-laws:247,B6aw,type,AssociatedFlow,fall_n::mat::AssociatedFlow,,code,leaf kept,yes
 mat-laws:250,B6aw,concept,ConsistencyResidualPolicy,fall_n::mat::ConsistencyResidualPolicy,,code,N6: no Policy suffix,yes
-mat-laws:250,B6b,concept,ConsistencyResidualPolicy,fall_n::mat::ConsistencyResidual,fall_n::mat,code,N6: no Policy suffix,yes
+mat-laws:250,B6a,concept,ConsistencyResidualPolicy,fall_n::mat::ConsistencyResidual,fall_n::mat,code,N6: no Policy suffix,yes
 mat-laws:252,B6aw,concept,ConsistencyJacobianPolicy,fall_n::mat::ConsistencyJacobianPolicy,,code,N6,yes
-mat-laws:252,B6b,concept,ConsistencyJacobianPolicy,fall_n::mat::ConsistencyJacobian,fall_n::mat,code,N6,yes
+mat-laws:252,B6a,concept,ConsistencyJacobianPolicy,fall_n::mat::ConsistencyJacobian,fall_n::mat,code,N6,yes
 mat-laws:254,B6aw,type,StandardConsistencyResidual,fall_n::mat::StandardConsistencyResidual,,code,r(dgamma) = f on the corrected state,yes
-mat-laws:254,B6b,type,StandardConsistencyResidual,fall_n::mat::YieldResidual,fall_n::mat,code,[N9] r(dgamma) = f on the corrected state,yes
+mat-laws:254,B6a,type,StandardConsistencyResidual,fall_n::mat::YieldResidual,fall_n::mat,code,[N9] r(dgamma) = f on the corrected state,yes
 mat-laws:255,B6aw,type,StandardConsistencyJacobian,fall_n::mat::StandardConsistencyJacobian,,code,closed-form J2 derivative,yes
-mat-laws:255,B6b,type,StandardConsistencyJacobian,fall_n::mat::AnalyticJacobian,fall_n::mat,code,[N9] closed-form J2 derivative,yes
+mat-laws:255,B6a,type,StandardConsistencyJacobian,fall_n::mat::AnalyticJacobian,fall_n::mat,code,[N9] closed-form J2 derivative,yes
 mat-laws:256,B6aw,type,FiniteDifferenceConsistencyJacobian,fall_n::mat::FiniteDifferenceConsistencyJacobian,,code,seed name,yes
-mat-laws:256,B6b,type,FiniteDifferenceConsistencyJacobian,fall_n::mat::FdJacobian,fall_n::mat,code,seed name,yes
+mat-laws:256,B6a,type,FiniteDifferenceConsistencyJacobian,fall_n::mat::FdJacobian,fall_n::mat,code,seed name,yes
 mat-laws:259,B6aw,type,IsotropicHardeningState,fall_n::mat::LinearIsotropicHardening::IsotropicHardeningState,,code,nested scalar hardening state,yes
-mat-laws:259,B6b,type,IsotropicHardeningState,fall_n::mat::LinearIsotropicHardening::State,fall_n::mat::LinearIsotropicHardening,code,nested scalar hardening state,yes
+mat-laws:259,B6a,type,IsotropicHardeningState,fall_n::mat::LinearIsotropicHardening::State,fall_n::mat::LinearIsotropicHardening,code,nested scalar hardening state,yes
 mat-laws:262,B6aw,type,LinearIsotropicHardening,fall_n::mat::LinearIsotropicHardening,,code,"registry exception, 24 chars",yes
-mat-laws:263,B6b,member,StateT,state_type,class:LinearIsotropicHardening,code,N19; the HardeningLaw concept follows,yes
+mat-laws:263,B6a,member,StateT,state_type,class:LinearIsotropicHardening,code,N19; the HardeningLaw concept follows,yes
 mat-laws:265,B6aw,type,TrialState,fall_n::mat::TrialState,,code,elastic trial stress bundle; trial state means commit,yes
-mat-laws:265,B6b,type,TrialState,fall_n::mat::ElasticTrial,fall_n::mat,code,elastic trial stress bundle; trial state means commit,yes
+mat-laws:265,B6a,type,TrialState,fall_n::mat::ElasticTrial,fall_n::mat,code,elastic trial stress bundle; trial state means commit,yes
 mat-laws:267,B6aw,type,PlasticInternalVariables,fall_n::mat::PlasticInternalVariables,,code,"{plastic_strain, hardening}; 24 chars today",yes
-mat-laws:267,B6b,type,PlasticInternalVariables,fall_n::mat::PlasticState,fall_n::mat,code,"{plastic_strain, hardening}; 24 chars today",yes
-mat-laws:269,B6b,member,hardening_state,hardening,class:PlasticInternalVariables,code,state of the hardening law,yes
+mat-laws:267,B6a,type,PlasticInternalVariables,fall_n::mat::PlasticState,fall_n::mat,code,"{plastic_strain, hardening}; 24 chars today",yes
+mat-laws:269,B6a,member,hardening_state,hardening,class:PlasticInternalVariables,code,state of the hardening law,yes
 mat-laws:271,B6aw,concept,YieldCriterion,fall_n::mat::YieldCriterion,,code,leaf kept,yes
 mat-laws:273,B6aw,concept,HardeningLaw,fall_n::mat::HardeningLaw,,code,kept: a parameter named Hardening would hide mat::Hardening,yes
 mat-laws:275,B6aw,concept,FlowRule,fall_n::mat::FlowRule,,code,leaf kept,yes
 mat-laws:278,B6aw,concept,ReturnAlgorithmPolicy,fall_n::mat::ReturnAlgorithmPolicy,,code,seed name,yes
-mat-laws:278,B6b,concept,ReturnAlgorithmPolicy,fall_n::mat::ReturnMapping,fall_n::mat,code,seed name,yes
+mat-laws:278,B6a,concept,ReturnAlgorithmPolicy,fall_n::mat::ReturnMapping,fall_n::mat,code,seed name,yes
 mat-laws:280,B6aw,type,StandardRadialReturnAlgorithm,fall_n::mat::StandardRadialReturnAlgorithm,,code,closed-form backward-Euler radial return,yes
-mat-laws:280,B6b,type,StandardRadialReturnAlgorithm,fall_n::mat::RadialReturn,fall_n::mat,code,closed-form backward-Euler radial return,yes
+mat-laws:280,B6a,type,StandardRadialReturnAlgorithm,fall_n::mat::RadialReturn,fall_n::mat,code,closed-form backward-Euler radial return,yes
 mat-laws:281,B6aw,type,LocalNonlinearReturnAlgorithm,fall_n::mat::LocalNonlinearReturnAlgorithm,,code,local reserved for fe2; return through a LocalProblem,yes
-mat-laws:281,B6b,type,LocalNonlinearReturnAlgorithm,fall_n::mat::ProblemReturn,fall_n::mat,code,local reserved for fe2; return through a LocalProblem,yes
-mat-laws:283,B6b,member,local_problem_,problem,class:LocalNonlinearReturnAlgorithm,code,public fields must not end in _,yes
-mat-laws:283,B6b,member,local_solver_,solver,class:LocalNonlinearReturnAlgorithm,code,public fields must not end in _,yes
+mat-laws:281,B6a,type,LocalNonlinearReturnAlgorithm,fall_n::mat::ProblemReturn,fall_n::mat,code,local reserved for fe2; return through a LocalProblem,yes
+mat-laws:283,B6a,member,local_problem_,problem,class:LocalNonlinearReturnAlgorithm,code,public fields must not end in _,yes
+mat-laws:283,B6a,member,local_solver_,solver,class:LocalNonlinearReturnAlgorithm,code,public fields must not end in _,yes
 mat-laws:284,B6aw,type,NewtonConsistencyReturnAlgorithm,fall_n::mat::NewtonConsistencyReturnAlgorithm,,code,seed name,yes
-mat-laws:284,B6b,type,NewtonConsistencyReturnAlgorithm,fall_n::mat::NewtonReturn,fall_n::mat,code,seed name,yes
-mat-laws:286,B6b,member,LocalProblemT,problem_type,class:NewtonConsistencyReturnAlgorithm,code,N19,yes
-mat-laws:286,B6b,member,LocalSolverT,solver_type,class:NewtonConsistencyReturnAlgorithm,code,N19,yes
-mat-laws:287,B6b,member,local_problem_,problem,class:NewtonConsistencyReturnAlgorithm,code,public fields must not end in _,yes
-mat-laws:287,B6b,member,local_solver_,solver,class:NewtonConsistencyReturnAlgorithm,code,public fields must not end in _,yes
+mat-laws:284,B6a,type,NewtonConsistencyReturnAlgorithm,fall_n::mat::NewtonReturn,fall_n::mat,code,seed name,yes
+mat-laws:286,B6a,member,LocalProblemT,problem_type,class:NewtonConsistencyReturnAlgorithm,code,N19,yes
+mat-laws:286,B6a,member,LocalSolverT,solver_type,class:NewtonConsistencyReturnAlgorithm,code,N19,yes
+mat-laws:287,B6a,member,local_problem_,problem,class:NewtonConsistencyReturnAlgorithm,code,public fields must not end in _,yes
+mat-laws:287,B6a,member,local_solver_,solver,class:NewtonConsistencyReturnAlgorithm,code,public fields must not end in _,yes
 mat-laws:289,B6aw,type,ScalarConsistencyContext,fall_n::mat::ScalarConsistencyContext,,code,context of the scalar consistency solve,yes
-mat-laws:289,B6b,type,ScalarConsistencyContext,fall_n::mat::ConsistencyContext,fall_n::mat,code,context of the scalar consistency solve,yes
-mat-laws:291,B6b,member,TrialStateT,trial_type,class:ScalarConsistencyContext,code,N19,yes
-mat-laws:291,B6b,member,InternalVariablesT,state_type,class:ScalarConsistencyContext,code,N19,yes
-mat-laws:291,B6b,member,StrainVectorT,vector_type,class:ScalarConsistencyContext,code,N19,yes
+mat-laws:289,B6a,type,ScalarConsistencyContext,fall_n::mat::ConsistencyContext,fall_n::mat,code,context of the scalar consistency solve,yes
+mat-laws:291,B6a,member,TrialStateT,trial_type,class:ScalarConsistencyContext,code,N19,yes
+mat-laws:291,B6a,member,InternalVariablesT,state_type,class:ScalarConsistencyContext,code,N19,yes
+mat-laws:291,B6a,member,StrainVectorT,vector_type,class:ScalarConsistencyContext,code,N19,yes
 mat-laws:292,B6aw,type,ScalarConsistencyProblem,fall_n::mat::ScalarConsistencyProblem,,code,LocalProblem whose unknown is dgamma,yes
-mat-laws:292,B6b,type,ScalarConsistencyProblem,fall_n::mat::ConsistencyProblem,fall_n::mat,code,LocalProblem whose unknown is dgamma,yes
+mat-laws:292,B6a,type,ScalarConsistencyProblem,fall_n::mat::ConsistencyProblem,fall_n::mat,code,LocalProblem whose unknown is dgamma,yes
 mat-laws:297,B6aw,type,VonMises,fall_n::mat::VonMises,,code,leaf kept,yes
 mat-laws:300,B6aw,concept,YieldFunctionPolicy,fall_n::mat::YieldFunctionPolicy,,code,seed name,yes
-mat-laws:300,B6b,concept,YieldFunctionPolicy,fall_n::mat::YieldFunction,fall_n::mat,code,seed name,yes
+mat-laws:300,B6a,concept,YieldFunctionPolicy,fall_n::mat::YieldFunction,fall_n::mat,code,seed name,yes
 mat-laws:302,B6aw,type,StandardYieldFunction,fall_n::mat::StandardYieldFunction,,code,f = q − sigma_y,yes
-mat-laws:302,B6b,type,StandardYieldFunction,fall_n::mat::EquivalentYield,fall_n::mat,code,[N9] f = q − sigma_y,yes
+mat-laws:302,B6a,type,StandardYieldFunction,fall_n::mat::EquivalentYield,fall_n::mat,code,[N9] f = q − sigma_y,yes
 mat-laws:306,B6aw,concept,HyperelasticModelConcept,fall_n::mat::HyperelasticModelConcept,continuum,code,N6: no Concept suffix,yes
-mat-laws:306,B6b,concept,HyperelasticModelConcept,fall_n::mat::StoredEnergy,fall_n::mat,code,N6: no Concept suffix,yes
+mat-laws:306,B6a,concept,HyperelasticModelConcept,fall_n::mat::StoredEnergy,fall_n::mat,code,N6: no Concept suffix,yes
 mat-laws:308,B6aw,type,SaintVenantKirchhoff,fall_n::mat::SaintVenantKirchhoff,continuum,code,stored energy W(E); keeps the proper name,yes
 mat-laws:309,B6aw,type,CompressibleNeoHookean,fall_n::mat::CompressibleNeoHookean,continuum,code,only the compressible variant exists,yes
-mat-laws:309,B6b,type,CompressibleNeoHookean,fall_n::mat::NeoHookean,fall_n::mat,code,only the compressible variant exists,yes
-mat-laws:310,B6b,member,constant_tangent,has_constant_tangent,class:CompressibleNeoHookean,code,N9 predicate,yes
-mat-laws:311,B6b,member,lambda,lam,class:CompressibleNeoHookean,code,section F: lam is Lamé,yes
+mat-laws:309,B6a,type,CompressibleNeoHookean,fall_n::mat::NeoHookean,fall_n::mat,code,only the compressible variant exists,yes
+mat-laws:310,B6a,member,constant_tangent,has_constant_tangent,class:CompressibleNeoHookean,code,N9 predicate,yes
+mat-laws:311,B6a,member,lambda,lam,class:CompressibleNeoHookean,code,section F: lam is Lamé,yes
 mat-laws:314,B6aw,function,strain_eng_to_tensor,fall_n::mat::strain_eng_to_tensor,continuum,code,_to_ sentence pattern; engineering to tensor Voigt,yes
-mat-laws:314,B6b,function,strain_eng_to_tensor,fall_n::mat::to_tensor,fall_n::mat,code,_to_ sentence pattern; engineering to tensor Voigt,yes
+mat-laws:314,B6a,function,strain_eng_to_tensor,fall_n::mat::to_tensor,fall_n::mat,code,_to_ sentence pattern; engineering to tensor Voigt,yes
 mat-laws:315,B6aw,function,tensor_to_stress,fall_n::mat::tensor_to_stress,continuum,code,1 test caller,yes
-mat-laws:315,B6b,function,tensor_to_stress,fall_n::mat::to_stress,fall_n::mat,code,1 test caller,yes
-mat-laws:318,B6b,member,MaterialPolicyT,space_type,class:HyperelasticRelation,code,N19,yes
-mat-laws:318,B6b,member,KinematicT,strain_type,class:HyperelasticRelation,code,N19,yes
-mat-laws:318,B6b,member,ConjugateT,stress_type,class:HyperelasticRelation,code,N19,yes
-mat-laws:318,B6b,member,TangentT,tangent_type,class:HyperelasticRelation,code,N19,yes
-mat-laws:320,B6b,member,N,num_components,class:HyperelasticRelation,code,vocabulary: Voigt size,yes
-mat-laws:321,B6b,member,model,potential,class:HyperelasticRelation,code,matches parameter Potential,yes
+mat-laws:315,B6a,function,tensor_to_stress,fall_n::mat::to_stress,fall_n::mat,code,1 test caller,yes
+mat-laws:318,B6a,member,MaterialPolicyT,space_type,class:HyperelasticRelation,code,N19,yes
+mat-laws:318,B6a,member,KinematicT,strain_type,class:HyperelasticRelation,code,N19,yes
+mat-laws:318,B6a,member,ConjugateT,stress_type,class:HyperelasticRelation,code,N19,yes
+mat-laws:318,B6a,member,TangentT,tangent_type,class:HyperelasticRelation,code,N19,yes
+mat-laws:320,B6a,member,N,num_components,class:HyperelasticRelation,code,vocabulary: Voigt size,yes
+mat-laws:321,B6a,member,model,potential,class:HyperelasticRelation,code,matches parameter Potential,yes
 mat-laws:325,B6aw,type,FiniteStrainDamageRelation,fall_n::mat::FiniteStrainDamageRelation,continuum,code,seed name,yes
-mat-laws:325,B6b,type,FiniteStrainDamageRelation,fall_n::mat::FiniteStrainDamage,fall_n::mat,code,seed name,yes
-mat-laws:327,B6b,member,MaterialPolicyT,space_type,class:FiniteStrainDamageRelation,code,N19,yes
-mat-laws:327,B6b,member,KinematicT,strain_type,class:FiniteStrainDamageRelation,code,N19,yes
-mat-laws:327,B6b,member,ConjugateT,stress_type,class:FiniteStrainDamageRelation,code,N19,yes
-mat-laws:327,B6b,member,TangentT,tangent_type,class:FiniteStrainDamageRelation,code,N19,yes
-mat-laws:327,B6b,member,InternalVariablesT,state_type,class:FiniteStrainDamageRelation,code,N19,yes
-mat-laws:327,B6b,member,HyperelasticModelT,potential_type,class:FiniteStrainDamageRelation,code,N19,yes
-mat-laws:327,B6b,member,DrivingForcePolicyT,driver_type,class:FiniteStrainDamageRelation,code,N19,yes
-mat-laws:327,B6b,member,DamageEvolutionPolicyT,evolution_type,class:FiniteStrainDamageRelation,code,N19,yes
-mat-laws:327,B6b,member,GradientVectorT,gradient_type,class:FiniteStrainDamageRelation,code,N19,yes
-mat-laws:329,B6b,member,model,potential,class:FiniteStrainDamageRelation,code,accessors named after slots,yes
-mat-laws:329,B6b,member,driving_force,driver,class:FiniteStrainDamageRelation,code,accessors named after slots,yes
-mat-laws:329,B6b,member,damage_evolution,evolution,class:FiniteStrainDamageRelation,code,accessors named after slots,yes
-mat-laws:330,B6b,member,evaluate_driving_force_gradient_wrt_engineering,driver_gradient,class:FiniteStrainDamageRelation,code,private; 47 chars today,yes
-mat-laws:331,B6b,member,evaluate_driving_force,driving_force,class:FiniteStrainDamageRelation,code,private helpers,yes
-mat-laws:331,B6b,member,consistent_reference_tangent,reference_tangent,class:FiniteStrainDamageRelation,code,private helpers,yes
-mat-laws:331,B6b,member,undamaged_second_piola,intact_stress,class:FiniteStrainDamageRelation,code,private helpers,yes
-mat-laws:331,B6b,member,undamaged_material_tangent,intact_tangent,class:FiniteStrainDamageRelation,code,private helpers,yes
-mat-laws:331,B6b,member,make_reference_kinematics,reference_measures,class:FiniteStrainDamageRelation,code,private helpers,yes
-mat-laws:331,B6b,member,is_active_damage_loading,is_loading,class:FiniteStrainDamageRelation,code,private helpers,yes
-mat-laws:332,B6b,member,model_,potential_,class:FiniteStrainDamageRelation,code,match the slot names,yes
-mat-laws:332,B6b,member,driving_force_,driver_,class:FiniteStrainDamageRelation,code,match the slot names,yes
-mat-laws:332,B6b,member,damage_evolution_,evolution_,class:FiniteStrainDamageRelation,code,match the slot names,yes
-mat-laws:332,B6b,member,embedded_state_,state_,class:FiniteStrainDamageRelation,code,match the slot names,yes
+mat-laws:325,B6a,type,FiniteStrainDamageRelation,fall_n::mat::FiniteStrainDamage,fall_n::mat,code,seed name,yes
+mat-laws:327,B6a,member,MaterialPolicyT,space_type,class:FiniteStrainDamageRelation,code,N19,yes
+mat-laws:327,B6a,member,KinematicT,strain_type,class:FiniteStrainDamageRelation,code,N19,yes
+mat-laws:327,B6a,member,ConjugateT,stress_type,class:FiniteStrainDamageRelation,code,N19,yes
+mat-laws:327,B6a,member,TangentT,tangent_type,class:FiniteStrainDamageRelation,code,N19,yes
+mat-laws:327,B6a,member,InternalVariablesT,state_type,class:FiniteStrainDamageRelation,code,N19,yes
+mat-laws:327,B6a,member,HyperelasticModelT,potential_type,class:FiniteStrainDamageRelation,code,N19,yes
+mat-laws:327,B6a,member,DrivingForcePolicyT,driver_type,class:FiniteStrainDamageRelation,code,N19,yes
+mat-laws:327,B6a,member,DamageEvolutionPolicyT,evolution_type,class:FiniteStrainDamageRelation,code,N19,yes
+mat-laws:327,B6a,member,GradientVectorT,gradient_type,class:FiniteStrainDamageRelation,code,N19,yes
+mat-laws:329,B6a,member,model,potential,class:FiniteStrainDamageRelation,code,accessors named after slots,yes
+mat-laws:329,B6a,member,driving_force,driver,class:FiniteStrainDamageRelation,code,accessors named after slots,yes
+mat-laws:329,B6a,member,damage_evolution,evolution,class:FiniteStrainDamageRelation,code,accessors named after slots,yes
+mat-laws:330,B6a,member,evaluate_driving_force_gradient_wrt_engineering,driver_gradient,class:FiniteStrainDamageRelation,code,private; 47 chars today,yes
+mat-laws:331,B6a,member,evaluate_driving_force,driving_force,class:FiniteStrainDamageRelation,code,private helpers,yes
+mat-laws:331,B6a,member,consistent_reference_tangent,reference_tangent,class:FiniteStrainDamageRelation,code,private helpers,yes
+mat-laws:331,B6a,member,undamaged_second_piola,intact_stress,class:FiniteStrainDamageRelation,code,private helpers,yes
+mat-laws:331,B6a,member,undamaged_material_tangent,intact_tangent,class:FiniteStrainDamageRelation,code,private helpers,yes
+mat-laws:331,B6a,member,make_reference_kinematics,reference_measures,class:FiniteStrainDamageRelation,code,private helpers,yes
+mat-laws:331,B6a,member,is_active_damage_loading,is_loading,class:FiniteStrainDamageRelation,code,private helpers,yes
+mat-laws:332,B6a,member,model_,potential_,class:FiniteStrainDamageRelation,code,match the slot names,yes
+mat-laws:332,B6a,member,driving_force_,driver_,class:FiniteStrainDamageRelation,code,match the slot names,yes
+mat-laws:332,B6a,member,damage_evolution_,evolution_,class:FiniteStrainDamageRelation,code,match the slot names,yes
+mat-laws:332,B6a,member,embedded_state_,state_,class:FiniteStrainDamageRelation,code,match the slot names,yes
 mat-laws:333,B6aw,alias,NeoHookeanDamageRelation,fall_n::mat::NeoHookeanDamageRelation,continuum,code,1 test plus 2 Instance aliases,yes
-mat-laws:333,B6b,alias,NeoHookeanDamageRelation,fall_n::mat::NeoHookeanDamage,fall_n::mat,code,1 test plus 2 Instance aliases,yes
+mat-laws:333,B6a,alias,NeoHookeanDamageRelation,fall_n::mat::NeoHookeanDamage,fall_n::mat,code,1 test plus 2 Instance aliases,yes
 mat-laws:337,B6aw,type,IsotropicDamageState,fall_n::mat::IsotropicDamageState,continuum::damage,code,"{kappa, damage}",yes
-mat-laws:337,B6b,type,IsotropicDamageState,fall_n::mat::DamageState,fall_n::mat,code,"{kappa, damage}",yes
+mat-laws:337,B6a,type,IsotropicDamageState,fall_n::mat::DamageState,fall_n::mat,code,"{kappa, damage}",yes
 mat-laws:338,B6aw,type,DamageTrialState,fall_n::mat::detail::DamageTrialState,continuum::damage,code,trial values of the local update,yes
-mat-laws:338,B6b,type,DamageTrialState,fall_n::mat::detail::DamageTrial,fall_n::mat::detail,code,trial values of the local update,yes
+mat-laws:338,B6a,type,DamageTrialState,fall_n::mat::detail::DamageTrial,fall_n::mat::detail,code,trial values of the local update,yes
 mat-laws:339,B6aw,type,PositiveGreenLagrangeEquivalentStrain,fall_n::mat::PositiveGreenLagrangeEquivalentStrain,continuum::damage,code,Y = norm of the positive spectral part of E,yes
-mat-laws:339,B6b,type,PositiveGreenLagrangeEquivalentStrain,fall_n::mat::PositiveStrainNorm,fall_n::mat,code,Y = norm of the positive spectral part of E,yes
-mat-laws:340,B6b,member,GradientVectorT,gradient_type,class:PositiveGreenLagrangeEquivalentStrain,code,N19,yes
-mat-laws:341,B6b,member,gradient_wrt_engineering,engineering_gradient,class:PositiveGreenLagrangeEquivalentStrain,code,derivative with respect to engineering Voigt strain,yes
+mat-laws:339,B6a,type,PositiveGreenLagrangeEquivalentStrain,fall_n::mat::PositiveStrainNorm,fall_n::mat,code,Y = norm of the positive spectral part of E,yes
+mat-laws:340,B6a,member,GradientVectorT,gradient_type,class:PositiveGreenLagrangeEquivalentStrain,code,N19,yes
+mat-laws:341,B6a,member,gradient_wrt_engineering,engineering_gradient,class:PositiveGreenLagrangeEquivalentStrain,code,derivative with respect to engineering Voigt strain,yes
 mat-laws:343,B6aw,concept,DamageDrivingForcePolicy,fall_n::mat::DamageDrivingForcePolicy,continuum::damage,code,N6; concept shares the file with its model,yes
-mat-laws:343,B6b,concept,DamageDrivingForcePolicy,fall_n::mat::DamageDriver,fall_n::mat,code,N6; concept shares the file with its model,yes
+mat-laws:343,B6a,concept,DamageDrivingForcePolicy,fall_n::mat::DamageDriver,fall_n::mat,code,N6; concept shares the file with its model,yes
 mat-laws:345,B6aw,concept,DifferentiableDamageDrivingForcePolicy,fall_n::mat::DifferentiableDamageDrivingForcePolicy,continuum::damage,code,driving force that has a gradient,yes
-mat-laws:345,B6b,concept,DifferentiableDamageDrivingForcePolicy,fall_n::mat::SmoothDamageDriver,fall_n::mat,code,driving force that has a gradient,yes
+mat-laws:345,B6a,concept,DifferentiableDamageDrivingForcePolicy,fall_n::mat::SmoothDamageDriver,fall_n::mat,code,driving force that has a gradient,yes
 mat-laws:349,B6aw,concept,DamageEvolutionPolicy,fall_n::mat::DamageEvolutionPolicy,continuum::damage,code,N6,yes
-mat-laws:349,B6b,concept,DamageEvolutionPolicy,fall_n::mat::DamageEvolution,fall_n::mat,code,N6,yes
+mat-laws:349,B6a,concept,DamageEvolutionPolicy,fall_n::mat::DamageEvolution,fall_n::mat,code,N6,yes
 mat-laws:351,B6aw,concept,DifferentiableDamageEvolutionPolicy,fall_n::mat::DifferentiableDamageEvolutionPolicy,continuum::damage,code,evolution that has derivatives,yes
-mat-laws:351,B6b,concept,DifferentiableDamageEvolutionPolicy,fall_n::mat::SmoothEvolution,fall_n::mat,code,evolution that has derivatives,yes
+mat-laws:351,B6a,concept,DifferentiableDamageEvolutionPolicy,fall_n::mat::SmoothEvolution,fall_n::mat,code,evolution that has derivatives,yes
 mat-laws:352,B6aw,concept,FiniteStrainDamageRelationLike,fall_n::mat::detail::FiniteStrainDamageRelationLike,continuum::damage,code,Like suffix; constrains DamageProblem only,yes
-mat-laws:352,B6b,concept,FiniteStrainDamageRelationLike,fall_n::mat::detail::DamageLaw,fall_n::mat::detail,code,Like suffix; constrains DamageProblem only,yes
+mat-laws:352,B6a,concept,FiniteStrainDamageRelationLike,fall_n::mat::detail::DamageLaw,fall_n::mat::detail,code,Like suffix; constrains DamageProblem only,yes
 mat-laws:353,B6aw,type,RateIndependentDamageLocalProblem,fall_n::mat::RateIndependentDamageLocalProblem,continuum::damage,code,local update of kappa and d,yes
-mat-laws:353,B6b,type,RateIndependentDamageLocalProblem,fall_n::mat::DamageProblem,fall_n::mat,code,local update of kappa and d,yes
+mat-laws:353,B6a,type,RateIndependentDamageLocalProblem,fall_n::mat::DamageProblem,fall_n::mat,code,local update of kappa and d,yes
 mat-laws:357,B6aw,enum,CrackShearTransferLawKind,fall_n::mat::CrackShearTransferLawKind,fall_n::fracture,code,seed name; the wrap keeps it at namespace scope (nesting into ShearRetention is an interface step),yes
-mat-laws:357,B6b,enum,CrackShearTransferLawKind,fall_n::mat::ShearRetention::Kind,fall_n::mat::ShearRetention,code,seed name,yes
-mat-laws:358,B6b,enumerator,constant_residual,constant,enum:CrackShearTransferLawKind,code,≤16 chars; to_string labels stay frozen,yes
-mat-laws:358,B6b,enumerator,opening_exponential,exponential,enum:CrackShearTransferLawKind,code,≤16 chars; to_string labels stay frozen,yes
-mat-laws:358,B6b,enumerator,compression_gated_opening,closure_gated,enum:CrackShearTransferLawKind,code,≤16 chars; to_string labels stay frozen,yes
-mat-laws:358,B6b,enumerator,stirrup_informed,stirrup_floor,enum:CrackShearTransferLawKind,code,≤16 chars; to_string labels stay frozen,yes
+mat-laws:357,B6a,enum,CrackShearTransferLawKind,fall_n::mat::ShearRetention::Kind,fall_n::mat::ShearRetention,code,seed name,yes
+mat-laws:358,B6a,enumerator,constant_residual,constant,enum:CrackShearTransferLawKind,code,≤16 chars; to_string labels stay frozen,yes
+mat-laws:358,B6a,enumerator,opening_exponential,exponential,enum:CrackShearTransferLawKind,code,≤16 chars; to_string labels stay frozen,yes
+mat-laws:358,B6a,enumerator,compression_gated_opening,closure_gated,enum:CrackShearTransferLawKind,code,≤16 chars; to_string labels stay frozen,yes
+mat-laws:358,B6a,enumerator,stirrup_informed,stirrup_floor,enum:CrackShearTransferLawKind,code,≤16 chars; to_string labels stay frozen,yes
 mat-laws:360,B6aw,type,CrackShearTransferLawParameters,fall_n::mat::CrackShearTransferLawParameters,fall_n::fracture,code,retention law constants and evaluation,yes
-mat-laws:360,B6b,type,CrackShearTransferLawParameters,fall_n::mat::ShearRetention,fall_n::mat,code,retention law constants and evaluation,yes
-mat-laws:361,B6b,member,closure_reference_strain_multiplier,closure_scale,class:CrackShearTransferLawParameters,code,N11: ≤20 chars,yes
-mat-laws:361,B6b,member,strut_shield_reference_strain,shield_strain,class:CrackShearTransferLawParameters,code,N11: ≤20 chars,yes
-mat-laws:361,B6b,member,strut_shield_max_ratio,shield_ratio,class:CrackShearTransferLawParameters,code,N11: ≤20 chars,yes
+mat-laws:360,B6a,type,CrackShearTransferLawParameters,fall_n::mat::ShearRetention,fall_n::mat,code,retention law constants and evaluation,yes
+mat-laws:361,B6a,member,closure_reference_strain_multiplier,closure_scale,class:CrackShearTransferLawParameters,code,N11: ≤20 chars,yes
+mat-laws:361,B6a,member,strut_shield_reference_strain,shield_strain,class:CrackShearTransferLawParameters,code,N11: ≤20 chars,yes
+mat-laws:361,B6a,member,strut_shield_max_ratio,shield_ratio,class:CrackShearTransferLawParameters,code,N11: ≤20 chars,yes
 mat-laws:362,B6aw,type,CrackShearTransferInput,fall_n::mat::CrackShearTransferInput,fall_n::fracture,code,"opening, normal strain, damage, onset, strut; the wrap keeps it at namespace scope (nesting into ShearRetention is an interface step)",yes
-mat-laws:362,B6b,type,CrackShearTransferInput,fall_n::mat::ShearRetention::Input,fall_n::mat::ShearRetention,code,"opening, normal strain, damage, onset, strut",yes
-mat-laws:363,B6b,member,crack_onset_strain,cracking_strain,class:CrackShearTransferInput,code,[R94] N11; strut_strain is the current minimum principal strain,yes
-mat-laws:363,B6b,member,strut_compression_strain,strut_strain,class:CrackShearTransferInput,code,N11; strut_strain is the current minimum principal strain,yes
+mat-laws:362,B6a,type,CrackShearTransferInput,fall_n::mat::ShearRetention::Input,fall_n::mat::ShearRetention,code,"opening, normal strain, damage, onset, strut",yes
+mat-laws:363,B6a,member,crack_onset_strain,cracking_strain,class:CrackShearTransferInput,code,[R94] N11; strut_strain is the current minimum principal strain,yes
+mat-laws:363,B6a,member,strut_compression_strain,strut_strain,class:CrackShearTransferInput,code,N11; strut_strain is the current minimum principal strain,yes
 mat-laws:364,B6aw,function,smoothstep01,fall_n::mat::detail::smoothstep01,fall_n::fracture,code,internal helper,yes
-mat-laws:364,B6b,function,smoothstep01,fall_n::mat::detail::smoothstep,fall_n::mat::detail,code,internal helper,yes
+mat-laws:364,B6a,function,smoothstep01,fall_n::mat::detail::smoothstep,fall_n::mat::detail,code,internal helper,yes
 mat-laws:371,B6aw,type,CrackRecord,fall_n::mat::CrackRecord,fall_n,code,"seed; adds mat::Crack {normal, opening, peak_opening, closed}",yes
-mat-laws:374+1,B6b,member,plane_id,plane,class:CrackRecord,code,[R121] uncovered declaration (LocalCrackData.hh:14); matches fe2::PlaneRecord,yes
-mat-laws:374+2,B6b,member,sequence_id,sequence,class:CrackRecord,code,[R121] uncovered declaration (LocalCrackData.hh:16),yes
-mat-laws:374+3,B6b,member,source_id,source,class:CrackRecord,code,[R121] uncovered declaration (LocalCrackData.hh:18); a label under N0,yes
+mat-laws:374+1,B6a,member,plane_id,plane,class:CrackRecord,code,[R121] uncovered declaration (LocalCrackData.hh:14); matches fe2::PlaneRecord,yes
+mat-laws:374+2,B6a,member,sequence_id,sequence,class:CrackRecord,code,[R121] uncovered declaration (LocalCrackData.hh:16),yes
+mat-laws:374+3,B6a,member,source_id,source,class:CrackRecord,code,[R121] uncovered declaration (LocalCrackData.hh:18); a label under N0,yes
 mat-laws:375,B6aw,type,CrackSummary,fall_n::mat::CrackSummary,fall_n,code,Summary is retired vocabulary,yes
-mat-laws:375,B6b,type,CrackSummary,fall_n::mat::CrackReport,fall_n::mat,code,Summary is retired vocabulary,yes
-mat-laws:376,B6b,member,num_cracked_gps,num_cracked_points,class:CrackSummary,code,GP banned; N10 counts,yes
-mat-laws:376,B6b,member,total_cracks,num_cracks,class:CrackSummary,code,GP banned; N10 counts,yes
-mat-laws:379,B6b,member,max_historical_opening,max_opening,class:CrackSummary,code,[w9 i] largest historical opening over cracked points = B2 max_opening (peak_opening is retired) N11: ≤20 chars,yes
+mat-laws:375,B6a,type,CrackSummary,fall_n::mat::CrackReport,fall_n::mat,code,Summary is retired vocabulary,yes
+mat-laws:376,B6a,member,num_cracked_gps,num_cracked_points,class:CrackSummary,code,GP banned; N10 counts,yes
+mat-laws:376,B6a,member,total_cracks,num_cracks,class:CrackSummary,code,GP banned; N10 counts,yes
+mat-laws:379,B6a,member,max_historical_opening,max_opening,class:CrackSummary,code,[w9 i] largest historical opening over cracked points = B2 max_opening (peak_opening is retired) N11: ≤20 chars,yes
 mat-laws:380,B6aw,type,LocalCrackState,fall_n::fe2::LocalCrackState,fall_n,code,local only in fe2; read-only copy,yes
-mat-laws:380,B6b,type,LocalCrackState,fall_n::fe2::CrackSnapshot,fall_n::fe2,code,local only in fe2; read-only copy,yes
-mat-laws:381,B6b,member,summary,report,class:LocalCrackState,code,follows CrackReport,yes
+mat-laws:380,B6a,type,LocalCrackState,fall_n::fe2::CrackSnapshot,fall_n::fe2,code,local only in fe2; read-only copy,yes
+mat-laws:381,B6a,member,summary,report,class:LocalCrackState,code,follows CrackReport,yes
 math-gauss:3,B2w,concept,ValidDim,fall_n::math::ValidDim,continuum,code,1 <= dim <= 3; 16 requires-clauses outside,yes
 math-gauss:3,B2,concept,ValidDim,fall_n::math::Embeddable,fall_n::math,code,1 <= dim <= 3; 16 requires-clauses outside,yes
 math-gauss:5,B2w,type,Tensor2,fall_n::math::Tensor2,continuum,code,same leaf; general dim x dim tensor,yes
@@ -3790,7 +3790,6 @@ kin:162,B5w,adl,to_string(FormulationKind),fall_n::kin::to_string,continuum,code
 kin:231,B5,member,geometric_stiffness,tension_stiffness,class:Corotational,code,"[w9 c] shell::Corotational declaration (:329); needs kin:230 (SmallRotation::geometric_stiffness, :108, 0 callers) deleted first",yes
 elem-model:295,B6a,member,compute_response,stress,class:MaterialSection,code,[w9 h] moved from B8 so every declaration of the protocol renames in one batch; rename; returns section resultants,yes
 elem-model:321,B6a,member,compute_response,stress,class:MaterialPoint,code,[w9 h] moved from B8 so every declaration of the protocol renames in one batch; rename; two overloads,yes
-mat-laws:382+1,B6a,member,compute_response,stress,class:KoBatheConcrete3D,code,"[w9 h] returns ConjugateT (Stress<6>) (KoBatheConcrete3D.hh:1749,1770): rename",yes
 mat-laws:382+2,B6a,member,compute_response,stress,class:KoBatheConcrete,code,"[w9 h] returns ConjugateT (plane stress) (KoBatheConcrete.hh:1059,1080): rename",yes
 mat-laws:382+3,B6a,member,compute_response,stress,class:CyclicCrackBandConcrete3D,code,"[w9 h] returns ConjugateT (CyclicCrackBandConcrete3D.hh:893,1024,1049,1059): rename",yes
 mat-laws:382+4,B6a,member,compute_response,stress,class:FixedCrackBandConcrete3D,code,"[w9 h] returns ConjugateT (FixedCrackBandConcrete3D.hh:714,749,774,784): rename",yes
@@ -3811,7 +3810,7 @@ mat-core:99+1,B6a,member,compute_response,stress,class:MaterialConstConcept,code
 mat-core:99+2,B6a,member,compute_response,stress,class:OwningMaterialModel,code,"[w9 h] type-erasure layer, returns StressT (Material.hh:465,469 (override)); without it Material::stress would call a virtual that no longer exists",yes
 mat-core:99+3,B6a,member,compute_response,stress,class:NonOwningMaterialConstModel,code,"[w9 h] type-erasure layer, returns StressT (Material.hh:573,577 (override)); without it Material::stress would call a virtual that no longer exists",yes
 mat-core:99+4,B6a,member,compute_response,stress,class:NonOwningMaterialModel,code,"[w9 h] type-erasure layer, returns StressT (Material.hh:644,648 (override)); without it Material::stress would call a virtual that no longer exists",yes
-mat-laws:379+1,B6b,member,max_opening,max_current_opening,class:CrackSummary,code,"[w9 i] largest current |opening| over cracked points (LocalCrackDiagnostics.hh:105, ReducedRCManagedXfemLocalModelAdapter.hh:1170); the token max_opening changes meaning: port.py maps it to max_current_opening",yes
+mat-laws:379+1,B6a,member,max_opening,max_current_opening,class:CrackSummary,code,"[w9 i] largest current |opening| over cracked points (LocalCrackDiagnostics.hh:105, ReducedRCManagedXfemLocalModelAdapter.hh:1170); the token max_opening changes meaning: port.py maps it to max_current_opening",yes
 mat-laws:260,B6a,member,equivalent_plastic_strain,eps_bar_p,class:IsotropicHardeningState,code,"[w9 extra] same token as mat-core:346 (B6a); both rows must land together or B6a rewrites state.equivalent_plastic_strain (IsotropicHardening.hh:77, 91; PlasticityConcepts.hh:78-80) before B6b renames the field. Needs IsotropicHardeningState::eps_bar_p() (:27, 0 direct callers) deleted first: a field and a function cannot share the name, and requires { h.eps_bar_p; } on a function is silently false",yes
 solve-core:125+1,B10a,local,residual_norm,norm,file:src/analysis/NLAnalysis.hh,code,"[w9 extra] locals and parameters named residual_norm (:335, 534, 1201, 1370) would hide the renamed member residual_norm() (solve-core:125): `residual_norm = function_norm();` at :1207 and :1390 becomes a call on a double",yes
 geom-mesh:168+1,B3,local,xi,xi_p,file:src/elements/element_geometry/ElementGeometry.hh,code,"[w9 extra] `auto xi = reference_integration_point(i);` (:473, :482) becomes `auto xi = xi(i);`, ill-formed; all 7 xi tokens of the file are locals",yes
@@ -3830,11 +3829,11 @@ mat-core:420,B6aw,concept,LocalNonlinearProblem,fall_n::mat::LocalNonlinearProbl
 mat-core:420,B6a,concept,LocalNonlinearProblem,fall_n::mat::PointProblem,fall_n::mat,code,[w9 open] row mat-core:420; src/materials/local_problem/LocalNonlinearProblem.hh:40; consistency #58 already pairs mat::PointReport with PointProblem; header_files.hh:121 also names it (leaves); the B7 seed exception LocalProblem becomes unused,yes
 mat-core:447,B6aw,type,NewtonLocalSolver,fall_n::mat::NewtonLocalSolver,,code,"[w9 open] row mat-core:447; src/materials/local_problem/NewtonLocalSolver.hh:58; mat-core.tsv:448 already makes the parameter list mat::Newton<max_iter, Linear, Control>; no N4 clash (solve::bordered::newton is a function); the B7 seed exception LocalNewton becomes unused",yes
 mat-core:447,B6a,type,NewtonLocalSolver,fall_n::mat::Newton,fall_n::mat,code,"[w9 open] row mat-core:447; src/materials/local_problem/NewtonLocalSolver.hh:58; mat-core.tsv:448 already makes the parameter list mat::Newton<max_iter, Linear, Control>; no N4 clash (solve::bordered::newton is a function); the B7 seed exception LocalNewton becomes unused",yes
-mat-laws:294,B6b,member,"UnknownT, ResidualT, JacobianT, ContextT","unknown_type, residual_type, jacobian_type, context_type",class:ScalarConsistencyProblem,code,[w9 open] row mat-laws:294; src/materials/constitutive_models/non_lineal/plasticity/ScalarConsistencyProblem.hh:46-54; same member aliases as mat::PointProblem (mat-core.tsv:422-424) and mat::ContinuumProblem::context_type (mat-core.tsv:410),yes
-mat-laws:354,B6b,member,"UnknownT, ResidualT, JacobianT, ContextT, ResultT","unknown_type, residual_type, jacobian_type, context_type, result_type",class:RateIndependentDamageLocalProblem,code,[w9 open] row mat-laws:354; src/continuum/FiniteStrainDamageLocalProblem.hh:277-285; follows mat-core.tsv:410-411 and 422-424,yes
-mat-laws:382,B6b,member,compute_response ,stress ,class:KoBatheConcrete3D,code,"[w9 open] row mat-laws:382; src/materials/constitutive_models/non_lineal/KoBatheConcrete3D.hh:1749,1770; mat-core.tsv:99 (mat::Law::stress) and the mat-core Q4 ruling (stress for every law); bundle row: expand to one row per law when building renames; rename probed names in the Material.hh commit (mat-laws sheet sec. 9.4)",yes
-mat-laws:383,B6b,member,update ,commit ,class:KoBatheConcrete3D,code,[w9 open] row mat-laws:383; KoBatheConcrete3D.hh:1785; mat-core.tsv:104 (mat::InelasticLaw::commit); I7 and C5; bundle row: one row per law,yes
-mat-laws:384,B6b,member,internal_state ,state ,class:KoBatheConcrete3D,code,[w9 open] row mat-laws:384; KoBatheConcrete3D.hh:1789; mat-core.tsv:105 (mat::InelasticLaw::state); C5 pairs state() with set_state(s); bundle row: one row per law,yes
+mat-laws:294,B6a,member,"UnknownT, ResidualT, JacobianT, ContextT","unknown_type, residual_type, jacobian_type, context_type",class:ScalarConsistencyProblem,code,[w9 open] row mat-laws:294; src/materials/constitutive_models/non_lineal/plasticity/ScalarConsistencyProblem.hh:46-54; same member aliases as mat::PointProblem (mat-core.tsv:422-424) and mat::ContinuumProblem::context_type (mat-core.tsv:410),yes
+mat-laws:354,B6a,member,"UnknownT, ResidualT, JacobianT, ContextT, ResultT","unknown_type, residual_type, jacobian_type, context_type, result_type",class:RateIndependentDamageLocalProblem,code,[w9 open] row mat-laws:354; src/continuum/FiniteStrainDamageLocalProblem.hh:277-285; follows mat-core.tsv:410-411 and 422-424,yes
+mat-laws:382,B6a,member,compute_response ,stress ,class:KoBatheConcrete3D,code,"[w9 open] row mat-laws:382; src/materials/constitutive_models/non_lineal/KoBatheConcrete3D.hh:1749,1770; mat-core.tsv:99 (mat::Law::stress) and the mat-core Q4 ruling (stress for every law); bundle row: expand to one row per law when building renames; rename probed names in the Material.hh commit (mat-laws sheet sec. 9.4)",yes
+mat-laws:383,B6a,member,update ,commit ,class:KoBatheConcrete3D,code,[w9 open] row mat-laws:383; KoBatheConcrete3D.hh:1785; mat-core.tsv:104 (mat::InelasticLaw::commit); I7 and C5; bundle row: one row per law,yes
+mat-laws:384,B6a,member,internal_state ,state ,class:KoBatheConcrete3D,code,[w9 open] row mat-laws:384; KoBatheConcrete3D.hh:1789; mat-core.tsv:105 (mat::InelasticLaw::state); C5 pairs state() with set_state(s); bundle row: one row per law,yes
 solve-continuation:27,B10b,member,set_global_residual_hook,set_global_hook,class:ArcLengthSolver,code,[w9 open] row solve-continuation:27; src/analysis/ArcLengthSolver.hh:278; matches NonlinearAnalysis::set_global_hook (solve-core.tsv:123),yes
 solve-core:275,B10aw,enum,ArcLengthVariant,fall_n::solve::ArcLengthVariant,fall_n,code,"[w9 open] row solve-core:275; src/analysis/IncrementalControl.hh:191; consistency S3 and #39 (solve-continuation wins); duplicate claim of solve-continuation.tsv:32, keep one row when building renames (renames-v2 R39 dropped this one); moves to solve/ArcLength.hh",yes
 solve-core:275,B10a,enum,ArcLengthVariant,fall_n::solve::ArcConstraint,fall_n::solve,code,"[w9 open] row solve-core:275; src/analysis/IncrementalControl.hh:191; consistency S3 and #39 (solve-continuation wins); duplicate claim of solve-continuation.tsv:32, keep one row when building renames (renames-v2 R39 dropped this one); moves to solve/ArcLength.hh",yes
@@ -3866,7 +3865,7 @@ math-gauss:83,B2,function,kirchhoff_from_2pk,fall_n::math::kirchhoff_stress,fall
 math-gauss:55,B2,function,push_forward,fall_n::math::cauchy_stress,fall_n::math,code,"Piola: F S F^T / det F; doc comment: Piola push-forward of S, sigma = J^-1 F S F^T = J^-1 phi_*(S)",yes
 math-gauss:56,B2,function,pull_back,fall_n::math::second_piola,fall_n::math,code,"det F F^-1 sigma F^-T; doc comment: Piola pull-back of sigma, S = J F^-1 sigma F^-T = J phi^*(sigma)",yes
 math-gauss:88,B2,function,mandel,fall_n::math::mandel_stress,fall_n::math,code,"sym(C S); exact only when C, S commute",yes
-mat-laws:97,B6b,type,FiberSectionState,fall_n::mat::SectionReport,,code,"state of FiberSection<Space>, already at namespace scope (N20)",yes
+mat-laws:97,B6a,type,FiberSectionState,fall_n::mat::SectionReport,,code,"state of FiberSection<Space>, already at namespace scope (N20)",yes
 cov:B1w:1,B1w,type,CmaEsResult,fall_n::optim::CmaEsResult,fall_n::algorithms,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
 dec:B1:jacobi_symmetric_eigen,B1,function,jacobi_symmetric_eigen,fall_n::optim::detail::jacobi_eigenpairs,fall_n::optim::detail,code,author decision 2026-12-13: eigenpairs by Jacobi rotations; the rule reads eigen as the Eigen library,yes
 cov:B1w:2,B1w,function,jacobi_symmetric_eigen,fall_n::optim::detail::jacobi_symmetric_eigen,fall_n::algorithms::detail,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
@@ -4444,19 +4443,19 @@ cmp:B6a:MaterialPolicyT:OrthotropicBilinearConcreteProxy,B6a,member,MaterialPoli
 cmp:B6a:MaterialPolicyT:OrthotropicBimodularConcreteProxy,B6a,member,MaterialPolicyT,space_type,class:OrthotropicBimodularConcreteProxy,code,[completeness] the protocol member MaterialPolicyT keeps one name in every class that declares it,yes
 cmp:B6a:MaterialPolicyT:OwningMaterialModel,B6a,member,MaterialPolicyT,space_type,class:OwningMaterialModel,code,[completeness] the protocol member MaterialPolicyT keeps one name in every class that declares it,yes
 cmp:B6a:MaterialPolicyT:TensileCrackBandDamageConcreteProxy3D,B6a,member,MaterialPolicyT,space_type,class:TensileCrackBandDamageConcreteProxy3D,code,[completeness] the protocol member MaterialPolicyT keeps one name in every class that declares it,yes
-cmp:B6b:N:FiberSection,B6b,member,N,num_components,class:FiberSection,code,[completeness] the protocol member N keeps one name in every class that declares it,yes
-cmp:B6b:N:FiniteStrainDamageRelation,B6b,member,N,num_components,class:FiniteStrainDamageRelation,code,[completeness] the protocol member N keeps one name in every class that declares it,yes
-cmp:B6b:N:KentParkConcrete,B6b,member,N,num_components,class:KentParkConcrete,code,[completeness] the protocol member N keeps one name in every class that declares it,yes
-cmp:B6b:N:KoBatheConcrete,B6b,member,N,num_components,class:KoBatheConcrete,code,[completeness] the protocol member N keeps one name in every class that declares it,yes
-cmp:B6b:N:KoBatheConcrete3D,B6b,member,N,num_components,class:KoBatheConcrete3D,code,[completeness] the protocol member N keeps one name in every class that declares it,yes
-cmp:B6b:N:MenegottoPintoSteel,B6b,member,N,num_components,class:MenegottoPintoSteel,code,[completeness] the protocol member N keeps one name in every class that declares it,yes
-cmp:B6b:N:PlasticityRelation,B6b,member,N,num_components,class:PlasticityRelation,code,[completeness] the protocol member N keeps one name in every class that declares it,yes
+cmp:B6b:N:FiberSection,B6a,member,N,num_components,class:FiberSection,code,[completeness] the protocol member N keeps one name in every class that declares it,yes
+cmp:B6b:N:FiniteStrainDamageRelation,B6a,member,N,num_components,class:FiniteStrainDamageRelation,code,[completeness] the protocol member N keeps one name in every class that declares it,yes
+cmp:B6b:N:KentParkConcrete,B6a,member,N,num_components,class:KentParkConcrete,code,[completeness] the protocol member N keeps one name in every class that declares it,yes
+cmp:B6b:N:KoBatheConcrete,B6a,member,N,num_components,class:KoBatheConcrete,code,[completeness] the protocol member N keeps one name in every class that declares it,yes
+cmp:B6b:N:KoBatheConcrete3D,B6a,member,N,num_components,class:KoBatheConcrete3D,code,[completeness] the protocol member N keeps one name in every class that declares it,yes
+cmp:B6b:N:MenegottoPintoSteel,B6a,member,N,num_components,class:MenegottoPintoSteel,code,[completeness] the protocol member N keeps one name in every class that declares it,yes
+cmp:B6b:N:PlasticityRelation,B6a,member,N,num_components,class:PlasticityRelation,code,[completeness] the protocol member N keeps one name in every class that declares it,yes
 cmp:B6a:ResidualT:RateIndependentDamageLocalProblem,B6a,member,ResidualT,residual_type,class:RateIndependentDamageLocalProblem,code,[completeness] the protocol member ResidualT keeps one name in every class that declares it,yes
 cmp:B6a:ResidualT:ScalarConsistencyProblem,B6a,member,ResidualT,residual_type,class:ScalarConsistencyProblem,code,[completeness] the protocol member ResidualT keeps one name in every class that declares it,yes
 cmp:B6a:ResultT:RateIndependentDamageLocalProblem,B6a,member,ResultT,result_type,class:RateIndependentDamageLocalProblem,code,[completeness] the protocol member ResultT keeps one name in every class that declares it,yes
-cmp:B6b:ReturnMapResultT:LocalNonlinearReturnAlgorithm,B6b,member,ReturnMapResultT,response_type,class:LocalNonlinearReturnAlgorithm,code,[completeness] the protocol member ReturnMapResultT keeps one name in every class that declares it,yes
-cmp:B6b:ReturnMapResultT:NewtonConsistencyReturnAlgorithm,B6b,member,ReturnMapResultT,response_type,class:NewtonConsistencyReturnAlgorithm,code,[completeness] the protocol member ReturnMapResultT keeps one name in every class that declares it,yes
-cmp:B6b:ReturnMapResultT:StandardRadialReturnAlgorithm,B6b,member,ReturnMapResultT,response_type,class:StandardRadialReturnAlgorithm,code,[completeness] the protocol member ReturnMapResultT keeps one name in every class that declares it,yes
+cmp:B6b:ReturnMapResultT:LocalNonlinearReturnAlgorithm,B6a,member,ReturnMapResultT,response_type,class:LocalNonlinearReturnAlgorithm,code,[completeness] the protocol member ReturnMapResultT keeps one name in every class that declares it,yes
+cmp:B6b:ReturnMapResultT:NewtonConsistencyReturnAlgorithm,B6a,member,ReturnMapResultT,response_type,class:NewtonConsistencyReturnAlgorithm,code,[completeness] the protocol member ReturnMapResultT keeps one name in every class that declares it,yes
+cmp:B6b:ReturnMapResultT:StandardRadialReturnAlgorithm,B6a,member,ReturnMapResultT,response_type,class:StandardRadialReturnAlgorithm,code,[completeness] the protocol member ReturnMapResultT keeps one name in every class that declares it,yes
 cmp:B6a:StateVariableT:BeamMaterial,B6a,member,StateVariableT,strain_type,class:BeamMaterial,code,[completeness] the protocol member StateVariableT keeps one name in every class that declares it,yes
 cmp:B6a:StateVariableT:ComponentwiseKentParkConcrete3D,B6a,member,StateVariableT,strain_type,class:ComponentwiseKentParkConcrete3D,code,[completeness] the protocol member StateVariableT keeps one name in every class that declares it,yes
 cmp:B6a:StateVariableT:ContinuumIsotropicRelation,B6a,member,StateVariableT,strain_type,class:ContinuumIsotropicRelation,code,[completeness] the protocol member StateVariableT keeps one name in every class that declares it,yes
@@ -4512,7 +4511,7 @@ cmp:B6a:UnknownT:BacktrackingResidualStepControl,B6a,member,UnknownT,unknown_typ
 cmp:B6a:UnknownT:FullStepControl,B6a,member,UnknownT,unknown_type,class:FullStepControl,code,[completeness] the protocol member UnknownT keeps one name in every class that declares it,yes
 cmp:B6a:UnknownT:RateIndependentDamageLocalProblem,B6a,member,UnknownT,unknown_type,class:RateIndependentDamageLocalProblem,code,[completeness] the protocol member UnknownT keeps one name in every class that declares it,yes
 cmp:B6a:UnknownT:ScalarConsistencyProblem,B6a,member,UnknownT,unknown_type,class:ScalarConsistencyProblem,code,[completeness] the protocol member UnknownT keeps one name in every class that declares it,yes
-cmp:B6b:constant_tangent:SaintVenantKirchhoff,B6b,member,constant_tangent,has_constant_tangent,class:SaintVenantKirchhoff,code,[completeness] the protocol member constant_tangent keeps one name in every class that declares it,yes
+cmp:B6b:constant_tangent:SaintVenantKirchhoff,B6a,member,constant_tangent,has_constant_tangent,class:SaintVenantKirchhoff,code,[completeness] the protocol member constant_tangent keeps one name in every class that declares it,yes
 cmp:B6a:current_state:MaterialConstConcept,B6a,member,current_state,strain,class:MaterialConstConcept,code,[completeness] the protocol member current_state keeps one name in every class that declares it,yes
 cmp:B6a:current_state:NonOwningMaterialConstModel,B6a,member,current_state,strain,class:NonOwningMaterialConstModel,code,[completeness] the protocol member current_state keeps one name in every class that declares it,yes
 cmp:B6a:current_state:NonOwningMaterialModel,B6a,member,current_state,strain,class:NonOwningMaterialModel,code,[completeness] the protocol member current_state keeps one name in every class that declares it,yes
@@ -4531,16 +4530,15 @@ cmp:B6a:internal_state:FiniteStrainDamageRelation,B6a,member,internal_state,stat
 cmp:B6a:internal_state:FixedCrackBandConcrete3D,B6a,member,internal_state,state,class:FixedCrackBandConcrete3D,code,[completeness] the protocol member internal_state keeps one name in every class that declares it,yes
 cmp:B6a:internal_state:KentParkConcrete,B6a,member,internal_state,state,class:KentParkConcrete,code,[completeness] the protocol member internal_state keeps one name in every class that declares it,yes
 cmp:B6a:internal_state:KoBatheConcrete,B6a,member,internal_state,state,class:KoBatheConcrete,code,[completeness] the protocol member internal_state keeps one name in every class that declares it,yes
-cmp:B6a:internal_state:KoBatheConcrete3D,B6a,member,internal_state,state,class:KoBatheConcrete3D,code,[completeness] the protocol member internal_state keeps one name in every class that declares it,yes
 cmp:B6a:internal_state:MenegottoPintoSteel,B6a,member,internal_state,state,class:MenegottoPintoSteel,code,[completeness] the protocol member internal_state keeps one name in every class that declares it,yes
 cmp:B6a:internal_state:PlasticityRelation,B6a,member,internal_state,state,class:PlasticityRelation,code,[completeness] the protocol member internal_state keeps one name in every class that declares it,yes
 cmp:B6a:internal_state:TensileCrackBandDamageConcreteProxy3D,B6a,member,internal_state,state,class:TensileCrackBandDamageConcreteProxy3D,code,[completeness] the protocol member internal_state keeps one name in every class that declares it,yes
-cmp:B6b:lambda:SaintVenantKirchhoff,B6b,member,lambda,lam,class:SaintVenantKirchhoff,code,[completeness] the protocol member lambda keeps one name in every class that declares it,yes
-cmp:B6b:lambda_:CompressibleNeoHookean,B6b,member,lambda_,lam_,class:CompressibleNeoHookean,code,[completeness] the protocol member lambda_ keeps one name in every class that declares it,yes
-cmp:B6b:lambda_:SaintVenantKirchhoff,B6b,member,lambda_,lam_,class:SaintVenantKirchhoff,code,[completeness] the protocol member lambda_ keeps one name in every class that declares it,yes
+cmp:B6b:lambda:SaintVenantKirchhoff,B6a,member,lambda,lam,class:SaintVenantKirchhoff,code,[completeness] the protocol member lambda keeps one name in every class that declares it,yes
+cmp:B6b:lambda_:CompressibleNeoHookean,B6a,member,lambda_,lam_,class:CompressibleNeoHookean,code,[completeness] the protocol member lambda_ keeps one name in every class that declares it,yes
+cmp:B6b:lambda_:SaintVenantKirchhoff,B6a,member,lambda_,lam_,class:SaintVenantKirchhoff,code,[completeness] the protocol member lambda_ keeps one name in every class that declares it,yes
 cmp:B6a:local_problem_:ContinuumLocalIntegrationAlgorithm,B6a,member,local_problem_,problem,class:ContinuumLocalIntegrationAlgorithm,code,[completeness] the protocol member local_problem_ keeps one name in every class that declares it,yes
 cmp:B6a:local_solver_:ContinuumLocalIntegrationAlgorithm,B6a,member,local_solver_,solver,class:ContinuumLocalIntegrationAlgorithm,code,[completeness] the protocol member local_solver_ keeps one name in every class that declares it,yes
-cmp:B6b:model_:HyperelasticRelation,B6b,member,model_,potential_,class:HyperelasticRelation,code,[completeness] the protocol member model_ keeps one name in every class that declares it,yes
+cmp:B6b:model_:HyperelasticRelation,B6a,member,model_,potential_,class:HyperelasticRelation,code,[completeness] the protocol member model_ keeps one name in every class that declares it,yes
 cmp:B6a:project_iterate:RateIndependentDamageLocalProblem,B6a,member,project_iterate,project,class:RateIndependentDamageLocalProblem,code,[completeness] the protocol member project_iterate keeps one name in every class that declares it,yes
 cmp:B6a:project_iterate:ScalarConsistencyProblem,B6a,member,project_iterate,project,class:ScalarConsistencyProblem,code,[completeness] the protocol member project_iterate keeps one name in every class that declares it,yes
 cmp:B6a:set_internal_state:ComponentwiseKentParkConcrete3D,B6a,member,set_internal_state,set_state,class:ComponentwiseKentParkConcrete3D,code,[completeness] the protocol member set_internal_state keeps one name in every class that declares it,yes
@@ -4551,9 +4549,9 @@ cmp:B6a:set_internal_state:MenegottoPintoSteel,B6a,member,set_internal_state,set
 cmp:B6a:set_internal_state:TensileCrackBandDamageConcreteProxy3D,B6a,member,set_internal_state,set_state,class:TensileCrackBandDamageConcreteProxy3D,code,[completeness] the protocol member set_internal_state keeps one name in every class that declares it,yes
 cmp:B6a:shear_correction:MindlinShellSection,B6a,member,shear_correction,shear_factor,class:MindlinShellSection,code,[completeness] the protocol member shear_correction keeps one name in every class that declares it,yes
 cmp:B6a:shear_correction:TimoshenkoBeamSection2D,B6a,member,shear_correction,shear_factor,class:TimoshenkoBeamSection2D,code,[completeness] the protocol member shear_correction keeps one name in every class that declares it,yes
-cmp:B6b:shear_modulus_mpa_:CyclicCrackBandConcrete3D,B6b,member,shear_modulus_mpa_,G_,class:CyclicCrackBandConcrete3D,code,[completeness] the protocol member shear_modulus_mpa_ keeps one name in every class that declares it,yes
-cmp:B6b:shear_modulus_mpa_:FixedCrackBandConcrete3D,B6b,member,shear_modulus_mpa_,G_,class:FixedCrackBandConcrete3D,code,[completeness] the protocol member shear_modulus_mpa_ keeps one name in every class that declares it,yes
-cmp:B6b:shear_modulus_mpa_:TensileCrackBandDamageConcreteProxy3D,B6b,member,shear_modulus_mpa_,G_,class:TensileCrackBandDamageConcreteProxy3D,code,[completeness] the protocol member shear_modulus_mpa_ keeps one name in every class that declares it,yes
+cmp:B6b:shear_modulus_mpa_:CyclicCrackBandConcrete3D,B6a,member,shear_modulus_mpa_,G_,class:CyclicCrackBandConcrete3D,code,[completeness] the protocol member shear_modulus_mpa_ keeps one name in every class that declares it,yes
+cmp:B6b:shear_modulus_mpa_:FixedCrackBandConcrete3D,B6a,member,shear_modulus_mpa_,G_,class:FixedCrackBandConcrete3D,code,[completeness] the protocol member shear_modulus_mpa_ keeps one name in every class that declares it,yes
+cmp:B6b:shear_modulus_mpa_:TensileCrackBandDamageConcreteProxy3D,B6a,member,shear_modulus_mpa_,G_,class:TensileCrackBandDamageConcreteProxy3D,code,[completeness] the protocol member shear_modulus_mpa_ keeps one name in every class that declares it,yes
 cmp:B6a:supports_state_injection:MaterialConcept,B6a,member,supports_state_injection,can_set_state,class:MaterialConcept,code,[completeness] the protocol member supports_state_injection keeps one name in every class that declares it,yes
 cmp:B6a:supports_state_injection:NonOwningMaterialModel,B6a,member,supports_state_injection,can_set_state,class:NonOwningMaterialModel,code,[completeness] the protocol member supports_state_injection keeps one name in every class that declares it,yes
 cmp:B6a:supports_state_injection:OwningMaterialModel,B6a,member,supports_state_injection,can_set_state,class:OwningMaterialModel,code,[completeness] the protocol member supports_state_injection keeps one name in every class that declares it,yes
@@ -4562,4 +4560,4 @@ cmp:B6a:MatrixT:MaterialConstConcept,B6a,member,MatrixT,tangent_type,class:Mater
 cmp:B6a:MatrixT:NonOwningMaterialConstModel,B6a,member,MatrixT,tangent_type,class:NonOwningMaterialConstModel,code,[completeness] the protocol member MatrixT keeps one name in every class that declares it,yes
 cmp:B6a:MatrixT:NonOwningMaterialModel,B6a,member,MatrixT,tangent_type,class:NonOwningMaterialModel,code,[completeness] the protocol member MatrixT keeps one name in every class that declares it,yes
 cmp:B6a:MatrixT:OwningMaterialModel,B6a,member,MatrixT,tangent_type,class:OwningMaterialModel,code,[completeness] the protocol member MatrixT keeps one name in every class that declares it,yes
-cmp:B6b:update_section_stiffness:TimoshenkoBeamSection2D,B6b,member,update_section_stiffness,build_tangent,class:TimoshenkoBeamSection2D,code,[completeness] mat-laws:45 says same in 2D,yes
+cmp:B6b:update_section_stiffness:TimoshenkoBeamSection2D,B6a,member,update_section_stiffness,build_tangent,class:TimoshenkoBeamSection2D,code,[completeness] mat-laws:45 says same in 2D,yes
