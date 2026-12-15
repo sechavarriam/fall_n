@@ -211,7 +211,7 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[1] Loading earthquake record: {}", EQ_NS);
 
-    auto eq_full = bc::GroundMotionRecord::from_knet(EQ_NS);
+    auto eq_full = bc::Accelerogram::from_knet(EQ_NS);
     // Skip P-wave zone: trim to [T_SKIP, T_SKIP+T_MAX]; times reset to start at 0
     auto eq = eq_full.trim(T_SKIP, T_SKIP + T_MAX);
 
@@ -222,7 +222,7 @@ int main(int argc, char* argv[]) {
     std::println("  Duration    : {:.1f} s  (trimmed [{:.0f}s, {:.0f}s] of original {:.1f}s)",
                  eq.duration(), T_SKIP, T_SKIP + T_MAX, eq_full.duration());
     std::println("  PGA (window): {:.3f} m/s^2  ({:.3f} g)  at t={:.2f} s (eq. t={:.2f} s)",
-                 eq.pga(), eq.pga() / 9.81, eq.time_of_pga(), eq.time_of_pga() + T_SKIP);
+                 eq.pga(), eq.pga() / 9.81, eq.pga_time(), eq.pga_time() + T_SKIP);
     std::println("  Scale factor: {:.2f}  -> effective PGA = {:.3f} m/s^2 ({:.3f} g)",
                  eq_scale, eq_scale * eq.pga(), eq_scale * eq.pga() / 9.81);
 
@@ -327,7 +327,7 @@ int main(int argc, char* argv[]) {
     solver.set_rayleigh_damping(OMEGA_1, OMEGA_3, XI_DAMP);
     solver.set_force_function([](double /*t*/, Vec /*f*/) {});  // seismic only
 
-    bc::BoundaryConditionSet<3> bcs;
+    bc::Pattern<3> bcs;
     bcs.add_ground_motion({0, eq.as_time_function()}, eq_scale);
     solver.set_boundary_conditions(bcs);
 

@@ -50,7 +50,7 @@ namespace fall_n::bc::detail {
 //  traction is the uniform traction vector  t ∈ ℝ^dim.
 // ─────────────────────────────────────────────────────────────────────────────
 template <std::size_t dim>
-Eigen::VectorXd consistent_nodal_forces(
+Eigen::VectorXd integrate_traction(
     const fall_n::mesh::Cell<dim>& surface_geo,
     const std::array<double, dim>& traction)
 {
@@ -100,7 +100,7 @@ void apply_traction(
     Vec nodal_forces_local)
 {
     for (auto& surf_geo : surface_elements) {
-        Eigen::VectorXd f_e = detail::consistent_nodal_forces<dim>(surf_geo, traction);
+        Eigen::VectorXd f_e = detail::integrate_traction<dim>(surf_geo, traction);
 
         const auto n_nodes = surf_geo.num_nodes();
 
@@ -141,7 +141,7 @@ namespace fall_n::mesh {
 //  Useful for verification:  Area of face = L^2  for a cube of side L.
 // ─────────────────────────────────────────────────────────────────────────────
 template <std::size_t dim>
-double compute_surface_area(std::span<fall_n::mesh::Cell<dim>> surface_elements)
+double surface_area(std::span<fall_n::mesh::Cell<dim>> surface_elements)
 {
     double total_area = 0.0;
     for (auto& surf_geo : surface_elements) {

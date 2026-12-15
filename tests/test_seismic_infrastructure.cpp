@@ -51,20 +51,20 @@ std::filesystem::path el_centro_path() {
 
 
 TEST_CASE("GroundMotionRecord parses the El Centro two-column file") {
-    auto record = fall_n::bc::GroundMotionRecord::from_file(el_centro_path(), 1.0);
+    auto record = fall_n::bc::Accelerogram::from_file(el_centro_path(), 1.0);
 
-    INFO("PGA = " << record.pga() << " g at t = " << record.time_of_pga()
-         << " s (" << record.num_points() << " points)");
-    CHECK(record.num_points() >= 400);
+    INFO("PGA = " << record.pga() << " g at t = " << record.pga_time()
+         << " s (" << record.num_samples() << " points)");
+    CHECK(record.num_samples() >= 400);
     CHECK(std::abs(record.dt() - 0.02) < 0.001);
     CHECK(std::abs(record.duration() - 10.0) < 0.1);
     CHECK(std::abs(record.pga() - 0.3194) < 0.02);
-    CHECK(std::abs(record.time_of_pga() - 4.80) < 0.1);
+    CHECK(std::abs(record.pga_time() - 4.80) < 0.1);
 }
 
 
 TEST_CASE("GroundMotionRecord time function is piecewise linear") {
-    auto record = fall_n::bc::GroundMotionRecord::from_vectors(
+    auto record = fall_n::bc::Accelerogram::from_vectors(
         {0.0, 1.0, 2.0},
         {0.0, 5.0, -3.0},
         "test_record");
@@ -81,7 +81,7 @@ TEST_CASE("GroundMotionRecord time function is piecewise linear") {
 
 
 TEST_CASE("GroundMotionRecord scale factor converts g to m/s^2") {
-    auto record = fall_n::bc::GroundMotionRecord::from_file(el_centro_path(), 9.81);
+    auto record = fall_n::bc::Accelerogram::from_file(el_centro_path(), 9.81);
     INFO("PGA (scaled) = " << record.pga() << " m/s^2");
     CHECK(std::abs(record.pga() - 0.3194 * 9.81) < 0.2);
 }
@@ -191,10 +191,10 @@ TEST_CASE("CallableDamageCriterion injects a user criterion") {
 
 
 TEST_CASE("ground motion from file enters a BoundaryConditionSet") {
-    const auto record = fall_n::bc::GroundMotionRecord::from_file(el_centro_path(), 9.81);
-    fall_n::bc::GroundMotionBC gm{0, record.as_time_function()};
+    const auto record = fall_n::bc::Accelerogram::from_file(el_centro_path(), 9.81);
+    fall_n::bc::UniformExcitation gm{0, record.as_time_function()};
 
-    CHECK(gm.direction == 0);
+    CHECK(gm.axis == 0);
     CHECK(gm.acceleration != nullptr);
 
     double a_peak = gm.acceleration(4.80);
@@ -202,10 +202,10 @@ TEST_CASE("ground motion from file enters a BoundaryConditionSet") {
     // Near the PGA time the scaled acceleration is large.
     CHECK(std::abs(a_peak) > 2.0);
 
-    fall_n::bc::BoundaryConditionSet<3> bcs;
+    fall_n::bc::Pattern<3> bcs;
     bcs.add_ground_motion(std::move(gm));
-    CHECK(bcs.has_ground_motion());
-    CHECK(bcs.ground_motions().size() == 1);
+    CHECK(bcs.has_excitation());
+    CHECK(bcs.excitations().size() == 1);
 }
 
 

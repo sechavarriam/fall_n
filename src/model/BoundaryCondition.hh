@@ -169,8 +169,8 @@ inline TimeFunction exponential_decay(double amplitude, double decay_rate) {
 //    bc.components[0] = time_fn::harmonic(1000.0, 2*M_PI*5.0);  // 5 Hz
 
 template <std::size_t dim>
-struct NodalForceBC {
-    std::size_t node_id;
+struct NodalLoad {
+    std::size_t node;
     std::array<TimeFunction, dim> components;
 
     /// Evaluate all components at time t
@@ -193,11 +193,11 @@ struct NodalForceBC {
 //
 //  For ground motion input, use GroundMotionBC instead.
 
-struct PrescribedBC {
-    std::size_t  node_id;
-    std::size_t  local_dof;      // 0-based within the node
+struct Prescribed {
+    std::size_t  node;
+    std::size_t  dof;      // 0-based within the node
 
-    TimeFunction displacement;    // u_D(t)
+    TimeFunction value;    // u_D(t)
 };
 
 
@@ -218,8 +218,8 @@ struct PrescribedBC {
 //
 //  Direction: 0 = x,  1 = y,  2 = z
 
-struct GroundMotionBC {
-    std::size_t  direction;       // DOF direction (0, 1, or 2)
+struct UniformExcitation {
+    std::size_t  axis;       // DOF direction (0, 1, or 2)
     TimeFunction acceleration;    // a_g(t) — ground acceleration
 };
 
@@ -232,8 +232,8 @@ struct GroundMotionBC {
 //  Nodes without an explicit IC start from zero.
 
 template <std::size_t dim>
-struct NodalInitialCondition {
-    std::size_t node_id;
+struct InitialCondition {
+    std::size_t node;
     std::array<double, dim> displacement{};
     std::array<double, dim> velocity{};
 };
@@ -258,45 +258,45 @@ struct NodalInitialCondition {
 //    DynamicAnalysis analysis(model, bcs);
 
 template <std::size_t dim>
-class BoundaryConditionSet {
+class Pattern {
 
-    std::vector<NodalForceBC<dim>>          forces_;
-    std::vector<PrescribedBC>               prescribed_;
-    std::vector<GroundMotionBC>             ground_motions_;
-    std::vector<NodalInitialCondition<dim>> initial_conditions_;
+    std::vector<NodalLoad<dim>>          loads_;
+    std::vector<Prescribed>               prescribed_;
+    std::vector<UniformExcitation>             excitations_;
+    std::vector<InitialCondition<dim>> initial_conditions_;
 
     public:
 
     // ── Add boundary conditions ──────────────────────────────────────
 
-    void add_force(NodalForceBC<dim> bc)          { forces_.push_back(std::move(bc)); }
-    void add_prescribed(PrescribedBC bc)           { prescribed_.push_back(std::move(bc)); }
+    void add_load(NodalLoad<dim> bc)          { loads_.push_back(std::move(bc)); }
+    void prescribe(Prescribed bc)           { prescribed_.push_back(std::move(bc)); }
 
-    void add_ground_motion(GroundMotionBC gm, double factor = 1.0) {
+    void add_ground_motion(UniformExcitation gm, double factor = 1.0) {
         if (factor != 1.0) {
             gm.acceleration = [factor, a = std::move(gm.acceleration)](double t) {
                 return factor * a(t);
             };
         }
-        ground_motions_.push_back(std::move(gm));
+        excitations_.push_back(std::move(gm));
     }
 
-    void add_initial_condition(NodalInitialCondition<dim> ic) { initial_conditions_.push_back(std::move(ic)); }
+    void add_initial_condition(InitialCondition<dim> ic) { initial_conditions_.push_back(std::move(ic)); }
 
 
     // ── Accessors ────────────────────────────────────────────────────
 
-    const auto& forces()             const noexcept { return forces_; }
+    const auto& loads()             const noexcept { return loads_; }
     const auto& prescribed()         const noexcept { return prescribed_; }
-    const auto& ground_motions()     const noexcept { return ground_motions_; }
+    const auto& excitations()     const noexcept { return excitations_; }
     const auto& initial_conditions() const noexcept { return initial_conditions_; }
 
-    bool has_ground_motion() const noexcept { return !ground_motions_.empty(); }
+    bool has_excitation() const noexcept { return !excitations_.empty(); }
     bool has_prescribed()    const noexcept { return !prescribed_.empty(); }
 
     bool empty() const noexcept {
-        return forces_.empty() && prescribed_.empty() &&
-               ground_motions_.empty() && initial_conditions_.empty();
+        return loads_.empty() && prescribed_.empty() &&
+               excitations_.empty() && initial_conditions_.empty();
     }
 
 
@@ -312,8 +312,8 @@ class BoundaryConditionSet {
     {
         VecSet(f_local, 0.0);
 
-        for (const auto& bc : forces_) {
-            const auto& node = model.get_domain().node(bc.node_id);
+        for (const auto& bc : loads_) {
+            const auto& node = model.get_domain().node(bc.node);
             auto f = bc.evaluate(t);
             auto num_dofs = static_cast<PetscInt>(node.num_dofs());
             const auto* dofs = node.dofs().data();
@@ -342,9 +342,9 @@ class BoundaryConditionSet {
         VecSet(u_imposed, 0.0);
 
         for (const auto& bc : prescribed_) {
-            const auto& node = model.get_domain().node(bc.node_id);
-            PetscInt dof_idx = node.dofs()[bc.local_dof];
-            PetscScalar val = bc.displacement ? bc.displacement(t) : 0.0;
+            const auto& node = model.get_domain().node(bc.node);
+            PetscInt dof_idx = node.dofs()[bc.dof];
+            PetscScalar val = bc.value ? bc.value(t) : 0.0;
 
             VecSetValueLocal(u_imposed, dof_idx, val, INSERT_VALUES);
         }
@@ -360,7 +360,7 @@ class BoundaryConditionSet {
     void apply_initial_displacement(Vec u_local, ModelT& model) const
     {
         for (const auto& ic : initial_conditions_) {
-            const auto& node = model.get_domain().node(ic.node_id);
+            const auto& node = model.get_domain().node(ic.node);
             auto num_dofs = static_cast<PetscInt>(node.num_dofs());
             const auto* dofs = node.dofs().data();
 
@@ -382,7 +382,7 @@ class BoundaryConditionSet {
     void apply_initial_velocity(Vec v_local, ModelT& model) const
     {
         for (const auto& ic : initial_conditions_) {
-            const auto& node = model.get_domain().node(ic.node_id);
+            const auto& node = model.get_domain().node(ic.node);
             auto num_dofs = static_cast<PetscInt>(node.num_dofs());
             const auto* dofs = node.dofs().data();
 

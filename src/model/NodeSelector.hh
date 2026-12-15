@@ -75,12 +75,12 @@ concept NodeSelector = requires(const S& s, const NodeT& n) {
 
 struct PlaneSelector {
     int    axis;
-    double value;
-    double tolerance = 1.0e-6;
+    double at;
+    double atol = 1.0e-6;
 
     template <typename NodeT>
     constexpr bool operator()(const NodeT& node) const {
-        return std::abs(node.coord(axis) - value) < tolerance;
+        return std::abs(node.coord(axis) - at) < atol;
     }
 };
 
@@ -92,15 +92,15 @@ struct PlaneSelector {
 
 template <std::size_t dim>
 struct BoxSelector {
-    std::array<double, dim> min_corner;
-    std::array<double, dim> max_corner;
-    double tolerance = 1.0e-6;
+    std::array<double, dim> lo;
+    std::array<double, dim> hi;
+    double atol = 1.0e-6;
 
     template <typename NodeT>
     constexpr bool operator()(const NodeT& node) const {
         for (std::size_t i = 0; i < dim; ++i) {
-            if (node.coord(i) < min_corner[i] - tolerance ||
-                node.coord(i) > max_corner[i] + tolerance)
+            if (node.coord(i) < lo[i] - atol ||
+                node.coord(i) > hi[i] + atol)
                 return false;
         }
         return true;
@@ -116,7 +116,7 @@ template <std::size_t dim>
 struct SphereSelector {
     std::array<double, dim> center;
     double radius;
-    double tolerance = 1.0e-6;
+    double atol = 1.0e-6;
 
     template <typename NodeT>
     constexpr bool operator()(const NodeT& node) const {
@@ -125,7 +125,7 @@ struct SphereSelector {
             double d = node.coord(i) - center[i];
             r2 += d * d;
         }
-        return std::sqrt(r2) <= radius + tolerance;
+        return std::sqrt(r2) <= radius + atol;
     }
 };
 
@@ -134,13 +134,13 @@ struct SphereSelector {
 //
 //  Selects nodes by their ID from an explicit set.
 
-struct NodeIdSelector {
+struct Ids {
     std::vector<std::size_t> ids;
 
-    NodeIdSelector(std::initializer_list<std::size_t> id_list)
+    Ids(std::initializer_list<std::size_t> id_list)
         : ids(id_list) {}
 
-    explicit NodeIdSelector(std::vector<std::size_t> id_vec)
+    explicit Ids(std::vector<std::size_t> id_vec)
         : ids(std::move(id_vec)) {}
 
     template <typename NodeT>

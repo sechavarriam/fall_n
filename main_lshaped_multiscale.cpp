@@ -208,9 +208,9 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[1] Loading 3-component earthquake records...");
 
-    auto eq_ns_full = bc::GroundMotionRecord::from_knet(EQ_NS);
-    auto eq_ew_full = bc::GroundMotionRecord::from_knet(EQ_EW);
-    auto eq_ud_full = bc::GroundMotionRecord::from_knet(EQ_UD);
+    auto eq_ns_full = bc::Accelerogram::from_knet(EQ_NS);
+    auto eq_ew_full = bc::Accelerogram::from_knet(EQ_EW);
+    auto eq_ud_full = bc::Accelerogram::from_knet(EQ_UD);
 
     auto eq_ns = eq_ns_full.trim(T_SKIP, T_SKIP + T_MAX);
     auto eq_ew = eq_ew_full.trim(T_SKIP, T_SKIP + T_MAX);
@@ -221,11 +221,11 @@ int main(int argc, char* argv[]) {
     std::println("  Window        : [{:.0f} s, {:.0f} s] of original {:.1f} s",
                  T_SKIP, T_SKIP + T_MAX, eq_ns_full.duration());
     std::println("  PGA (NS)      : {:.3f} m/s² ({:.3f} g) at t={:.2f} s",
-                 eq_ns.pga(), eq_ns.pga() / 9.81, eq_ns.time_of_pga());
+                 eq_ns.pga(), eq_ns.pga() / 9.81, eq_ns.pga_time());
     std::println("  PGA (EW)      : {:.3f} m/s² ({:.3f} g) at t={:.2f} s",
-                 eq_ew.pga(), eq_ew.pga() / 9.81, eq_ew.time_of_pga());
+                 eq_ew.pga(), eq_ew.pga() / 9.81, eq_ew.pga_time());
     std::println("  PGA (UD)      : {:.3f} m/s² ({:.3f} g) at t={:.2f} s",
-                 eq_ud.pga(), eq_ud.pga() / 9.81, eq_ud.time_of_pga());
+                 eq_ud.pga(), eq_ud.pga() / 9.81, eq_ud.pga_time());
     std::println("  Scale factor  : {:.2f}", eq_scale);
 
     // ─────────────────────────────────────────────────────────────────────
@@ -320,7 +320,7 @@ int main(int argc, char* argv[]) {
     solver.set_rayleigh_damping(OMEGA_1, OMEGA_3, XI_DAMP);
     solver.set_force_function([](double, Vec) {});
 
-    bc::BoundaryConditionSet<3> bcs;
+    bc::Pattern<3> bcs;
     bcs.add_ground_motion({0, eq_ns.as_time_function()}, eq_scale);  // X (NS)
     bcs.add_ground_motion({1, eq_ew.as_time_function()}, eq_scale);  // Y (EW)
     bcs.add_ground_motion({2, eq_ud.as_time_function()}, eq_scale);  // Z (UD)

@@ -725,9 +725,9 @@ public:
     ///
     /// Convenience method that creates force and prescribed evaluators
     /// from the BC set.
-    void set_boundary_conditions(const bc::BoundaryConditionSet<dim>& bcs) {
+    void set_boundary_conditions(const bc::Pattern<dim>& bcs) {
         // Force evaluator: evaluate all NodalForceBCs at time t
-        if (!bcs.forces().empty()) {
+        if (!bcs.loads().empty()) {
             force_evaluator_ = [this, &bcs](double t, Vec f_ext_global) {
                 DM dm = model_->get_plex();
                 Vec f_local;
@@ -746,8 +746,8 @@ public:
         }
 
         // Ground motions — store for setup_ground_motion_influence()
-        for (const auto& gm : bcs.ground_motions()) {
-            ground_motions_.push_back({gm.direction, gm.acceleration, {}});
+        for (const auto& gm : bcs.excitations()) {
+            ground_motions_.push_back({gm.axis, gm.acceleration, {}});
         }
     }
 
@@ -875,7 +875,7 @@ public:
     }
 
     /// Set initial conditions from a BoundaryConditionSet.
-    void set_initial_conditions(const bc::BoundaryConditionSet<dim>& bcs) {
+    void set_initial_conditions(const bc::Pattern<dim>& bcs) {
         DM dm = model_->get_plex();
 
         if (!U_) FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, U_.ptr()));

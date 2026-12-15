@@ -58,31 +58,31 @@ namespace fall_n::bc {
 //  GroundMotionRecord — Stores a parsed acceleration time-history
 // =============================================================================
 
-class GroundMotionRecord {
+class Accelerogram {
 public:
     // ── Query ────────────────────────────────────────────────────────
 
     [[nodiscard]] std::span<const double> times()         const noexcept { return times_; }
-    [[nodiscard]] std::span<const double> accelerations() const noexcept { return accels_; }
+    [[nodiscard]] std::span<const double> values() const noexcept { return values_; }
     [[nodiscard]] double                  dt()            const noexcept { return dt_; }
     [[nodiscard]] double                  duration()      const noexcept { return times_.back(); }
-    [[nodiscard]] std::size_t             num_points()    const noexcept { return times_.size(); }
+    [[nodiscard]] std::size_t             num_samples()    const noexcept { return times_.size(); }
     [[nodiscard]] const std::string&      name()          const noexcept { return name_; }
 
     /// Peak ground acceleration (absolute value) in stored units.
     [[nodiscard]] double pga() const noexcept {
         double peak = 0.0;
-        for (double a : accels_) peak = std::max(peak, std::abs(a));
+        for (double a : values_) peak = std::max(peak, std::abs(a));
         return peak;
     }
 
     /// Time of peak ground acceleration.
-    [[nodiscard]] double time_of_pga() const noexcept {
+    [[nodiscard]] double pga_time() const noexcept {
         double peak = 0.0;
         std::size_t idx = 0;
-        for (std::size_t i = 0; i < accels_.size(); ++i) {
-            if (std::abs(accels_[i]) > peak) {
-                peak = std::abs(accels_[i]);
+        for (std::size_t i = 0; i < values_.size(); ++i) {
+            if (std::abs(values_[i]) > peak) {
+                peak = std::abs(values_[i]);
                 idx = i;
             }
         }
@@ -104,7 +104,7 @@ public:
             data.emplace_back(-1.0, 0.0);
 
         for (std::size_t i = 0; i < times_.size(); ++i)
-            data.emplace_back(times_[i], accels_[i]);
+            data.emplace_back(times_[i], values_[i]);
 
         // Ensure decay to zero after record ends
         data.emplace_back(times_.back() + 1.0, 0.0);
@@ -116,18 +116,18 @@ public:
 
     /// Extract a sub-window [t_start, t_end] from the record.
     /// Times are shifted so the trimmed record starts at t = 0.
-    [[nodiscard]] GroundMotionRecord trim(double t_start, double t_end) const {
+    [[nodiscard]] Accelerogram trim(double t_start, double t_end) const {
         if (t_start >= t_end)
             throw std::invalid_argument(
                 "GroundMotionRecord::trim: t_start must be < t_end");
 
-        GroundMotionRecord rec;
+        Accelerogram rec;
         rec.name_ = name_ + "_trim";
 
         for (std::size_t i = 0; i < times_.size(); ++i) {
             if (times_[i] >= t_start - 1e-12 && times_[i] <= t_end + 1e-12) {
                 rec.times_.push_back(times_[i] - t_start);
-                rec.accels_.push_back(accels_[i]);
+                rec.values_.push_back(values_[i]);
             }
         }
 
@@ -146,7 +146,7 @@ public:
     /// Lines starting with '#' are ignored.
     /// @param scale  Multiply each acceleration value by this factor
     ///               (e.g., 9.81 to convert from g to m/s²).
-    [[nodiscard]] static GroundMotionRecord from_file(
+    [[nodiscard]] static Accelerogram from_file(
         const std::filesystem::path& path,
         double scale = 1.0)
     {
@@ -155,13 +155,13 @@ public:
             throw std::runtime_error(
                 "GroundMotionRecord: cannot open '" + path.string() + "'");
 
-        GroundMotionRecord rec;
+        Accelerogram rec;
         rec.name_ = path.stem().string();
 
         std::string line;
         while (std::getline(ifs, line)) {
             // Skip comments and blank lines
-            auto sv = trim(line);
+            auto sv = strip(line);
             if (sv.empty() || sv.front() == '#')
                 continue;
 
@@ -170,7 +170,7 @@ public:
                 continue;   // skip malformed lines
 
             rec.times_.push_back(t);
-            rec.accels_.push_back(a * scale);
+            rec.values_.push_back(a * scale);
         }
 
         if (rec.times_.size() < 2)
@@ -186,7 +186,7 @@ public:
     /// Build from a single-column acceleration file with constant dt.
     /// @param dt     Time step between successive samples.
     /// @param scale  Acceleration scale factor.
-    [[nodiscard]] static GroundMotionRecord from_single_column(
+    [[nodiscard]] static Accelerogram from_single_column(
         const std::filesystem::path& path,
         double dt,
         double scale = 1.0)
@@ -196,14 +196,14 @@ public:
             throw std::runtime_error(
                 "GroundMotionRecord: cannot open '" + path.string() + "'");
 
-        GroundMotionRecord rec;
+        Accelerogram rec;
         rec.name_ = path.stem().string();
         rec.dt_   = dt;
 
         std::string line;
         double t = 0.0;
         while (std::getline(ifs, line)) {
-            auto sv = trim(line);
+            auto sv = strip(line);
             if (sv.empty() || sv.front() == '#')
                 continue;
 
@@ -213,7 +213,7 @@ public:
                 continue;
 
             rec.times_.push_back(t);
-            rec.accels_.push_back(a * scale);
+            rec.values_.push_back(a * scale);
             t += dt;
         }
 
@@ -237,7 +237,7 @@ public:
     //
     //  @param scale  Additional user scale (e.g. 0.01 to convert gal → m/s²).
     //
-    [[nodiscard]] static GroundMotionRecord from_knet(
+    [[nodiscard]] static Accelerogram from_knet(
         const std::filesystem::path& path,
         double scale = 0.01)          // default: gal → m/s²
     {
@@ -246,7 +246,7 @@ public:
             throw std::runtime_error(
                 "GroundMotionRecord::from_knet: cannot open '" + path.string() + "'");
 
-        GroundMotionRecord rec;
+        Accelerogram rec;
         rec.name_ = path.stem().string();
 
         double sampling_hz = 0.0;
@@ -298,7 +298,7 @@ public:
         // Parse integer data
         std::size_t sample_idx = 0;
         while (std::getline(ifs, line)) {
-            auto sv = trim(line);
+            auto sv = strip(line);
             if (sv.empty()) continue;
 
             // Tokenize by whitespace
@@ -316,7 +316,7 @@ public:
                 if (ec == std::errc{}) {
                     double a_gal = static_cast<double>(count) * count_to_gal;
                     rec.times_.push_back(rec.dt_ * static_cast<double>(sample_idx));
-                    rec.accels_.push_back(a_gal * scale);
+                    rec.values_.push_back(a_gal * scale);
                     ++sample_idx;
                 }
                 pos = end;
@@ -345,7 +345,7 @@ public:
     //  Units in file are typically cm/s².  The user-supplied scale converts
     //  from file units to the desired output (e.g. 0.01 for cm/s² → m/s²).
     //
-    [[nodiscard]] static GroundMotionRecord from_cosmos_v2(
+    [[nodiscard]] static Accelerogram from_cosmos_v2(
         const std::filesystem::path& path,
         double scale = 0.01)          // default: cm/s² → m/s²
     {
@@ -355,7 +355,7 @@ public:
                 "GroundMotionRecord::from_cosmos_v2: cannot open '" +
                 path.string() + "'");
 
-        GroundMotionRecord rec;
+        Accelerogram rec;
         rec.name_ = path.stem().string();
 
         int    npts = 0;
@@ -375,7 +375,7 @@ public:
                 continue;
 
             // Try to extract NPTS
-            auto sv = trim(line);
+            auto sv = strip(line);
             int n = 0;
             auto [p1, ec1] = std::from_chars(
                 sv.data(), sv.data() + sv.size(), n);
@@ -388,7 +388,7 @@ public:
                 continue;  // not the data-block delimiter
 
             auto after = line.substr(at_pos + 4);
-            auto sv2 = trim(after);
+            auto sv2 = strip(after);
             double val = 0.0;
             auto [p2, ec2] = std::from_chars(
                 sv2.data(), sv2.data() + sv2.size(), val);
@@ -412,21 +412,21 @@ public:
         rec.dt_ = dt;
 
         // Parse float data lines immediately following the delimiter
-        while (rec.accels_.size() < static_cast<std::size_t>(npts)
+        while (rec.values_.size() < static_cast<std::size_t>(npts)
                && std::getline(ifs, line))
         {
             // Stop at the next data-block delimiter (velocity/displacement)
             if (line.find("POINTS OF") != std::string::npos)
                 break;
-            parse_cosmos_data_line(line, rec.accels_, scale);
+            parse_cosmos_data_line(line, rec.values_, scale);
         }
 
         // Truncate to exactly npts if we overshot
-        if (rec.accels_.size() > static_cast<std::size_t>(npts))
-            rec.accels_.resize(static_cast<std::size_t>(npts));
+        if (rec.values_.size() > static_cast<std::size_t>(npts))
+            rec.values_.resize(static_cast<std::size_t>(npts));
 
         // Build time vector
-        rec.times_.resize(rec.accels_.size());
+        rec.times_.resize(rec.values_.size());
         for (std::size_t i = 0; i < rec.times_.size(); ++i)
             rec.times_[i] = static_cast<double>(i) * dt;
 
@@ -446,7 +446,7 @@ public:
     //    - Contains "CORRECTED ACCELEROGRAM" or "COSMOS"  → COSMOS V2
     //    - Otherwise → two-column (from_file)
     //
-    [[nodiscard]] static GroundMotionRecord from_auto(
+    [[nodiscard]] static Accelerogram from_auto(
         const std::filesystem::path& path,
         double scale = 1.0)
     {
@@ -459,7 +459,7 @@ public:
         // Read first non-empty line
         std::string first_line;
         while (std::getline(ifs, first_line)) {
-            auto sv = trim(first_line);
+            auto sv = strip(first_line);
             if (!sv.empty()) break;
         }
         ifs.close();
@@ -478,7 +478,7 @@ public:
 
 
     /// Build directly from time/acceleration vectors.
-    [[nodiscard]] static GroundMotionRecord from_vectors(
+    [[nodiscard]] static Accelerogram from_vectors(
         std::vector<double> times,
         std::vector<double> accels,
         std::string name = "custom")
@@ -490,23 +490,23 @@ public:
             throw std::invalid_argument(
                 "GroundMotionRecord: need ≥ 2 data points");
 
-        GroundMotionRecord rec;
+        Accelerogram rec;
         rec.name_   = std::move(name);
         rec.times_  = std::move(times);
-        rec.accels_ = std::move(accels);
+        rec.values_ = std::move(accels);
         rec.dt_     = rec.times_[1] - rec.times_[0];
         return rec;
     }
 
 private:
     std::vector<double> times_;
-    std::vector<double> accels_;
+    std::vector<double> values_;
     double              dt_{0.0};
     std::string         name_;
 
     // ── Parsing helpers ──────────────────────────────────────────────
 
-    static std::string_view trim(std::string_view sv) {
+    static std::string_view strip(std::string_view sv) {
         const auto start = sv.find_first_not_of(" \t\r\n");
         if (start == std::string_view::npos) return {};
         const auto end = sv.find_last_not_of(" \t\r\n");
@@ -548,7 +548,7 @@ private:
              col += field_width)
         {
             auto field = std::string_view(line).substr(col, field_width);
-            auto sv = trim(field);
+            auto sv = strip(field);
             if (sv.empty()) continue;
 
             double val = 0.0;
@@ -562,7 +562,7 @@ private:
             (line.size() / field_width) * field_width;
         if (remainder_start < line.size()) {
             auto field = std::string_view(line).substr(remainder_start);
-            auto sv = trim(field);
+            auto sv = strip(field);
             if (!sv.empty()) {
                 double val = 0.0;
                 auto [ptr, ec] = std::from_chars(

@@ -181,16 +181,16 @@ static void run_seismic(Formulation formulation) {
     // ─────────────────────────────────────────────────────────────────────
     //  1. Parse earthquake record
     // ─────────────────────────────────────────────────────────────────────
-    auto eq_record = fall_n::bc::GroundMotionRecord::from_file(
+    auto eq_record = fall_n::bc::Accelerogram::from_file(
         EQ_FILE, GRAVITY_ACCEL);  // scale g → m/s²
 
     std::println("Earthquake record: {}", eq_record.name());
-    std::println("  Points         : {}", eq_record.num_points());
+    std::println("  Points         : {}", eq_record.num_samples());
     std::println("  Duration       : {} s", eq_record.duration());
     std::println("  dt             : {} s", eq_record.dt());
     std::println("  PGA            : {:.4f} m/s² ({:.4f} g)",
                  eq_record.pga(), eq_record.pga() / GRAVITY_ACCEL);
-    std::println("  Time of PGA    : {:.2f} s\n", eq_record.time_of_pga());
+    std::println("  Time of PGA    : {:.2f} s\n", eq_record.pga_time());
 
     // ─────────────────────────────────────────────────────────────────────
     //  2. Build the geometric domain
@@ -270,7 +270,7 @@ static void run_seismic(Formulation formulation) {
     model.fix_z(0.0);
     model.setup();
 
-    fall_n::bc::BoundaryConditionSet<3> bcs;
+    fall_n::bc::Pattern<3> bcs;
     bcs.add_ground_motion({0, eq_record.as_time_function()},3);  // X-direction
 
     // ─────────────────────────────────────────────────────────────────────

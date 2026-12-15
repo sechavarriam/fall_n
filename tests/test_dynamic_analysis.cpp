@@ -128,21 +128,21 @@ TEST_CASE("boundary condition force evaluation") {
     // Checks the BoundaryConditionSet data structure only; PETSc assembly is
     // exercised by the vibration tests.
 
-    fall_n::bc::BoundaryConditionSet<3> bcs;
+    fall_n::bc::Pattern<3> bcs;
 
-    fall_n::bc::NodalForceBC<3> bc1;
-    bc1.node_id = 5;
+    fall_n::bc::NodalLoad<3> bc1;
+    bc1.node = 5;
     bc1.components[0] = fall_n::bc::constant(100.0);
     bc1.components[1] = fall_n::bc::harmonic(50.0, 2.0 * M_PI);
-    bcs.add_force(std::move(bc1));
+    bcs.add_load(std::move(bc1));
 
-    REQUIRE(bcs.forces().size() == 1);
-    auto f = bcs.forces()[0].evaluate(0.0);
+    REQUIRE(bcs.loads().size() == 1);
+    auto f = bcs.loads()[0].evaluate(0.0);
     CHECK(std::abs(f[0] - 100.0) < 1e-12);
     CHECK(std::abs(f[1]) < 1e-10);
     CHECK(std::abs(f[2]) < 1e-12);
 
-    auto f_quarter = bcs.forces()[0].evaluate(0.25);
+    auto f_quarter = bcs.loads()[0].evaluate(0.25);
     CHECK(std::abs(f_quarter[1] - 50.0) < 1e-8);
 }
 
@@ -152,16 +152,16 @@ TEST_CASE("boundary condition force evaluation") {
 // =============================================================================
 
 TEST_CASE("prescribed displacement boundary condition") {
-    fall_n::bc::BoundaryConditionSet<3> bcs;
+    fall_n::bc::Pattern<3> bcs;
 
-    fall_n::bc::PrescribedBC pbc;
-    pbc.node_id = 3;
-    pbc.local_dof = 0;
-    pbc.displacement = fall_n::bc::linear_ramp(0.0, 1.0, 0.0, 0.01);
+    fall_n::bc::Prescribed pbc;
+    pbc.node = 3;
+    pbc.dof = 0;
+    pbc.value = fall_n::bc::linear_ramp(0.0, 1.0, 0.0, 0.01);
 
-    bcs.add_prescribed(std::move(pbc));
+    bcs.prescribe(std::move(pbc));
     REQUIRE(bcs.has_prescribed());
-    CHECK(std::abs(bcs.prescribed()[0].displacement(0.5) - 0.005) < 1e-12);
+    CHECK(std::abs(bcs.prescribed()[0].value(0.5) - 0.005) < 1e-12);
 }
 
 
@@ -170,7 +170,7 @@ TEST_CASE("prescribed displacement boundary condition") {
 // =============================================================================
 
 TEST_CASE("initial conditions") {
-    fall_n::bc::BoundaryConditionSet<3> bcs;
+    fall_n::bc::Pattern<3> bcs;
     bcs.add_initial_condition({1, {0.01, 0.0, 0.0}, {0.0, 0.0, 0.0}});
     bcs.add_initial_condition({3, {0.01, 0.0, 0.0}, {0.0, 0.0, 0.0}});
 
@@ -324,7 +324,7 @@ TEST_CASE("free vibration with generalized-alpha") {
 
     // ── Set initial conditions: u₀ = 0.001 at x=1 face ─────────────
 
-    fall_n::bc::BoundaryConditionSet<3> bcs;
+    fall_n::bc::Pattern<3> bcs;
     // Initial displacement: 0.001 in x at nodes 1,3,5,7
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
         bcs.add_initial_condition({id, {0.001, 0.0, 0.0}, {0.0, 0.0, 0.0}});
@@ -383,7 +383,7 @@ TEST_CASE("free vibration with Rayleigh damping") {
 
     fall_n::DynamicAnalysis<ThreeDimensionalMaterial> dyn(&M);
 
-    fall_n::bc::BoundaryConditionSet<3> bcs;
+    fall_n::bc::Pattern<3> bcs;
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
         bcs.add_initial_condition({id, {0.001, 0.0, 0.0}, {0.0, 0.0, 0.0}});
     }
@@ -434,12 +434,12 @@ TEST_CASE("forced harmonic vibration") {
     double F0 = 0.1;   // force amplitude per node
     double omega_f = 10.0;  // forcing frequency
 
-    fall_n::bc::BoundaryConditionSet<3> bcs;
+    fall_n::bc::Pattern<3> bcs;
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
-        fall_n::bc::NodalForceBC<3> fbc;
-        fbc.node_id = id;
+        fall_n::bc::NodalLoad<3> fbc;
+        fbc.node = id;
         fbc.components[0] = fall_n::bc::harmonic(F0, omega_f);
-        bcs.add_force(std::move(fbc));
+        bcs.add_load(std::move(fbc));
     }
 
     dyn.set_boundary_conditions(bcs);
@@ -530,15 +530,15 @@ TEST_CASE("damping assemblers and mass method concepts") {
 // =============================================================================
 
 TEST_CASE("ground motion boundary condition") {
-    fall_n::bc::BoundaryConditionSet<3> bcs;
-    fall_n::bc::GroundMotionBC gm;
-    gm.direction = 0;  // x-direction
+    fall_n::bc::Pattern<3> bcs;
+    fall_n::bc::UniformExcitation gm;
+    gm.axis = 0;  // x-direction
     gm.acceleration = fall_n::bc::harmonic(9.81, 2.0 * M_PI);  // 1 Hz shaking
 
     bcs.add_ground_motion(std::move(gm));
-    CHECK(bcs.has_ground_motion());
-    REQUIRE(bcs.ground_motions().size() == 1);
+    CHECK(bcs.has_excitation());
+    REQUIRE(bcs.excitations().size() == 1);
 
-    double ag = bcs.ground_motions()[0].acceleration(0.25);
+    double ag = bcs.excitations()[0].acceleration(0.25);
     CHECK(std::abs(ag - 9.81) < 1e-8);
 }

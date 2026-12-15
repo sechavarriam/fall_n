@@ -283,8 +283,8 @@ int main(int argc, char* argv[]) {
     // =====================================================================
     std::println("\n[1] Loading earthquake records...");
 
-    auto eq_ns_full = bc::GroundMotionRecord::from_knet(EQ_NS);
-    auto eq_ew_full = bc::GroundMotionRecord::from_knet(EQ_EW);
+    auto eq_ns_full = bc::Accelerogram::from_knet(EQ_NS);
+    auto eq_ew_full = bc::Accelerogram::from_knet(EQ_EW);
 
     auto eq_ns = eq_ns_full.trim(T_SKIP, T_SKIP + T_WINDOW);
     auto eq_ew = eq_ew_full.trim(T_SKIP, T_SKIP + T_WINDOW);
@@ -397,7 +397,7 @@ int main(int argc, char* argv[]) {
     solver.set_rayleigh_damping(OMEGA_1, OMEGA_3, XI_DAMP);
     solver.set_force_function([](double, Vec) {});
 
-    bc::BoundaryConditionSet<3> bcs;
+    bc::Pattern<3> bcs;
     bcs.add_ground_motion({0, eq_ns.as_time_function()}, eq_scale);  // X = NS
     bcs.add_ground_motion({1, eq_ew.as_time_function()}, eq_scale);  // Y = EW
     solver.set_boundary_conditions(bcs);

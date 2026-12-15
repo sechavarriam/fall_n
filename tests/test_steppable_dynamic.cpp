@@ -67,7 +67,7 @@ struct TestFixture {
 static constexpr double u0 = 0.001;
 
 static void apply_ic(fall_n::DynamicAnalysis<Policy>& dyn) {
-    fall_n::bc::BoundaryConditionSet<DIM> bcs;
+    fall_n::bc::Pattern<DIM> bcs;
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
         bcs.add_initial_condition({id, {u0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
     }

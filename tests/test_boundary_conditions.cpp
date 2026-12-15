@@ -145,7 +145,7 @@ TEST_CASE("node id selector") {
     fall_n::Node<3> n1{1, 1.0, 0.0, 0.0};
     fall_n::Node<3> n5{5, 5.0, 0.0, 0.0};
 
-    fall_n::bc::NodeIdSelector sel{0ul, 5ul};  // size_t literals
+    fall_n::bc::Ids sel{0ul, 5ul};  // size_t literals
 
     CHECK(sel(n0) == true);
     CHECK(sel(n1) == false);
