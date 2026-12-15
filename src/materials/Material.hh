@@ -25,7 +25,7 @@
 //
 // ============================================================================
 
-#include "../continuum/ConstitutiveKinematics.hh"
+#include "DeformationLaw.hh"
 #include "ConstitutiveIntegrator.hh"
 #include "InternalFieldSnapshot.hh"
 #include "MaterialPolicy.hh"

@@ -20,7 +20,7 @@
 #include <Eigen/Dense>
 
 #include "../materials/InternalFieldSnapshot.hh"
-#include "ConstitutiveKinematics.hh"
+#include "../materials/DeformationLaw.hh"
 #include "../materials/local_problem/ContinuumLocalProblem.hh"
 
 namespace continuum {

@@ -27,7 +27,7 @@
 #include "../materials/Strain.hh"
 #include "../materials/Stress.hh"
 #include "../materials/ConstitutiveRelation.hh"
-#include "ConstitutiveKinematics.hh"
+#include "../materials/DeformationLaw.hh"
 #include "FiniteStrainDamageLocalProblem.hh"
 #include "HyperelasticModel.hh"
 #include "HyperelasticRelation.hh"

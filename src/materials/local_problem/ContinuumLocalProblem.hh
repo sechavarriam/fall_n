@@ -5,7 +5,7 @@
 #include <type_traits>
 #include <variant>
 
-#include "../../continuum/ConstitutiveKinematics.hh"
+#include "../DeformationLaw.hh"
 #include "../ConstitutiveRelation.hh"
 #include "LocalNonlinearProblem.hh"
 #include "NewtonLocalSolver.hh"

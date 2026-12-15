@@ -49,14 +49,15 @@ analysis/PenaltyCoupling.hh,rc/BondSlip.hh,rc,public
 analysis/PetscBorderedMixedControlNewton.hh,solve/bordered/newton.hh,solve,public
 analysis/PetscNonlinearAnalysisBorderedAdapter.hh,solve/bordered/linearize.hh,solve,public
 analysis/RegularizedNewtonContinuation.hh,solve/RegularizedNewton.hh,solve,public
+analysis/SectionTangentAlgebra.hh,fe2/tangent_floor.hh,fe2,public
 analysis/StepDirector.hh,solve/StepDirector.hh,solve,public
 analysis/SteppableSolver.hh,solve/Steppable.hh,solve,public
 analysis/SubscaleModelConcepts.hh,fe2/LocalModel.hh,fe2,merge
 analysis/TaoEnergyContinuation.hh,solve/EnergyMinimizer.hh,solve,public
 analysis/TransitionDirector.hh,solve/Trigger.hh,solve,public
-continuum/ConstitutiveKinematics.hh,mat/Kinematics.hh,mat,public
+continuum/ConstitutiveKinematics.hh,kin/Measures.hh,kin,public
 continuum/Continuum.hh,-,-,delete
-continuum/ContinuumSemantics.hh,kin/Measures.hh,kin,merge
+continuum/ContinuumSemantics.hh,kin/StrainMeasure.hh,kin,public
 continuum/DiscreteVariationalSemantics.hh,-,-,leaves
 continuum/FiniteStrainDamageLocalProblem.hh,mat/DamageProblem.hh,mat,public
 continuum/FiniteStrainDamageRelation.hh,mat/FiniteStrainDamage.hh,mat,public
@@ -110,6 +111,7 @@ materials/ConstitutiveIntegrator.hh,mat/StressUpdate.hh,mat,public
 materials/ConstitutiveProtocol.hh,mat/sample_curve.hh,mat,public
 materials/ConstitutiveRelation.hh,mat/Law.hh,mat,public
 materials/ConstitutiveState.hh,-,-,delete
+materials/DeformationLaw.hh,mat/DeformationLaw.hh,mat,public
 materials/FiberSectionFactory.hh,rc/sections.hh,rc,merge
 materials/InternalFieldSnapshot.hh,mat/FieldSnapshot.hh,mat,public
 materials/LinealElasticMaterial.hh,mat/Instance.hh,mat,public
@@ -156,6 +158,7 @@ materials/constitutive_models/non_lineal/plasticity/VonMises.hh,mat/VonMises.hh,
 materials/constitutive_models/non_lineal/plasticity/YieldFunction.hh,mat/YieldFunction.hh,mat,public
 materials/local_problem/ContinuumLocalProblem.hh,mat/ContinuumProblem.hh,mat,public
 materials/local_problem/LocalLinearSolver.hh,mat/LinearSolver.hh,mat,public
+materials/local_problem/LocalNewtonAcceptance.hh,mat/detail/newton_acceptance.hh,mat,detail
 materials/local_problem/LocalNonlinearProblem.hh,mat/PointProblem.hh,mat,public
 materials/local_problem/LocalStepControl.hh,mat/StepControl.hh,mat,public
 materials/local_problem/NewtonLocalSolver.hh,mat/Newton.hh,mat,public
@@ -180,6 +183,7 @@ mesh/gmsh/PartitionedEntitiesInfo.hh,-,-,delete
 mesh/gmsh/PeriodicInfo.hh,-,-,delete
 mesh/gmsh/PhysicalNamesInfo.hh,mesh/msh/detail/NameSection.hh,mesh,detail
 mesh/gmsh/ReadGmsh.hh,mesh/msh/detail/Reader.hh,mesh,detail
+mesh/gmsh/ReadNumber.hh,mesh/msh/detail/read_number.hh,mesh,detail
 model/BoundaryCondition.hh,bc/Pattern.hh,bc,public
 model/BuildingDomainBuilder.hh,mesh/building.hh,mesh,public
 model/DoFStorage.hh,mesh/DofStorage.hh,mesh,public
@@ -214,6 +218,8 @@ numerics/numerical_integration/QuadratureStrategy.hh,gauss/Rule.hh,gauss,public
 numerics/numerical_integration/SimplexIntegrator.hh,gauss/SimplexRule.hh,gauss,public
 numerics/numerical_integration/SimplexQuadrature.hh,gauss/detail/simplex.hh,gauss,detail
 numerics/numerical_integration/StroudConicalProduct.hh,gauss/ConicalProduct.hh,gauss,public
+petsc/DMLocalVector.hh,petsc/DMLocalVector.hh,petsc,public
+petsc/ElementMatrix.hh,petsc/element_matrix.hh,petsc,public
 petsc/KspCompatibility.hh,petsc/ksp.hh,petsc,public
 petsc/OwnedHandle.hh,petsc/OwnedHandle.hh,petsc,public
 petsc/OwnedKSP.hh,petsc/OwnedHandle.hh,petsc,merge
@@ -258,11 +264,13 @@ reconstruction/SubModelEvolver.hh,-,-,delete
 reconstruction/SubModelSolver.hh,fe2/SolveReport.hh,fe2,public
 utils/Benchmark.hh,util/Timer.hh,util,public
 utils/CyclicProtocol.hh,bc/Cyclic.hh,bc,public
+utils/DomainError.hh,util/DomainError.hh,util,public
 utils/Label.hh,util/Label.hh,util,public
 utils/PythonPlotter.hh,-,-,leaves
 utils/SectionProperties.hh,rc/SectionProperties.hh,rc,public
 utils/SolverConfig.hh,-,-,leaves
 utils/index.hh,util/index.hh,util,public
+utils/parallel_for.hh,util/parallel_for.hh,util,public
 utils/small_math.hh,-,-,delete
 utils/tuple.hh,-,-,delete
 validation/ReducedRCColumnReferenceSpec.hh,rc/ColumnSpec.hh,rc,merge
@@ -276,10 +284,3 @@ xfem/ShiftedHeavisideSolidElement.hh,xfem/Continuum.hh,xfem,public
 xfem/XFEMDofManager.hh,xfem/DofLayout.hh,xfem,public
 xfem/XFEMEnrichedApproximation.hh,-,-,delete
 xfem/XFEMEnrichment.hh,xfem/PlaneLevelSet.hh,xfem,public
-analysis/SectionTangentAlgebra.hh,fe2/tangent_floor.hh,fe2,public
-materials/local_problem/LocalNewtonAcceptance.hh,mat/detail/newton_acceptance.hh,mat,detail
-mesh/gmsh/ReadNumber.hh,mesh/msh/detail/read_number.hh,mesh,detail
-petsc/DMLocalVector.hh,petsc/DMLocalVector.hh,petsc,public
-petsc/ElementMatrix.hh,petsc/element_matrix.hh,petsc,public
-utils/DomainError.hh,util/DomainError.hh,util,public
-utils/parallel_for.hh,util/parallel_for.hh,util,public

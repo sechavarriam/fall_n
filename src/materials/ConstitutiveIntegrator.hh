@@ -5,7 +5,7 @@
 #include <type_traits>
 #include <utility>
 
-#include "../continuum/ConstitutiveKinematics.hh"
+#include "DeformationLaw.hh"
 #include "local_problem/ContinuumLocalProblem.hh"
 
 // =============================================================================

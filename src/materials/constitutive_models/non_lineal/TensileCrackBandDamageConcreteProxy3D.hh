@@ -6,7 +6,7 @@
 #include "../../MaterialPolicy.hh"
 #include "../../MaterialBranch.hh"
 #include "../../InternalFieldSnapshot.hh"
-#include "../../../continuum/ConstitutiveKinematics.hh"
+#include "../../DeformationLaw.hh"
 
 #include <algorithm>
 #include <array>

@@ -21,7 +21,7 @@
 
 #include "../model/MaterialPoint.hh"
 #include "../materials/Material.hh"
-#include "../continuum/ConstitutiveKinematics.hh"
+#include "../materials/DeformationLaw.hh"
 #include "../continuum/KinematicPolicy.hh"
 
 template <typename MaterialPolicy, std::size_t ndof,

@@ -4028,9 +4028,6 @@ cov:B5w:45,B5w,function,tangent_inverse_transpose_derivative,fall_n::kin::beam::
 cov:B5w:46,B5w,type,BeamKinematicFormulationTraits,fall_n::kin::beam::BeamKinematicFormulationTraits,beam,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B5w:47,B5w,concept,ShellKinematicPolicyConcept,fall_n::kin::shell::ShellKinematicPolicyConcept,shell,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
 cov:B5w:48,B5w,type,ShellKinematicFormulationTraits,fall_n::kin::shell::ShellKinematicFormulationTraits,shell,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:1,B6aw,type,ConstitutiveKinematics,fall_n::mat::ConstitutiveKinematics,continuum,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B6aw:2,B6aw,function,engineering_voigt_to_tensor,fall_n::mat::engineering_voigt_to_tensor,continuum,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B6aw:3,B6aw,function,make_constitutive_kinematics,fall_n::mat::make_constitutive_kinematics,continuum,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 cov:B6aw:4,B6aw,function,fields,fall_n::mat::fields,continuum::damage,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 cov:B6aw:5,B6aw,type,ExponentialDamageEvolution,fall_n::mat::ExponentialDamageEvolution,continuum::damage,code,"[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change, status delete",yes
 cov:B6aw:6,B6aw,alias,SVKDamageRelation,fall_n::mat::SVKDamageRelation,continuum,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
