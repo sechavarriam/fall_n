@@ -819,7 +819,8 @@ def declares(toks, i: int) -> bool:
     """Whether identifier toks[i] is the declarator of a variable: the tokens between the start
     of its statement and it spell only a type (identifiers that are not keywords of an
     expression, `::`, balanced template arguments, and `*`, `&` or `&&`), at least one of
-    them. `std::normal_distribution<double> step(0.0, s)` declares step; `-1 + i * spacing(n)`,
+    them. `std::normal_distribution<double> step(0.0, s)` and `const auto step = ...` declare
+    step; `-1 + i * spacing(n)`,
     `return step(t)` and `f(a, step(t))` do not."""
     k, angle, seen_type = i - 1, 0, False
     while k >= 0:
@@ -843,8 +844,8 @@ def declares(toks, i: int) -> bool:
         elif kind == "id":
             if tx in NOT_A_TYPE:
                 return False
-            if angle == 0 and tx not in DECL_SPECIFIERS:
-                seen_type = True
+            if angle == 0 and (tx not in DECL_SPECIFIERS or tx == "auto"):
+                seen_type = True               # `auto` is the placeholder type itself
         elif angle > 0 and kind in ("num", "number", "int", "lit"):
             pass                                # a non-type template argument
         else:

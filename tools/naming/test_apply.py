@@ -578,6 +578,11 @@ inline double jitter(std::mt19937& rng, double t) {
     return x + old::step(t);
 }
 inline double later(double t) { return old::step(t); }
+inline double table(double t) {
+    const auto step = [](int i, int j) { return double(i + j); };
+    double z = step(1, 2);
+    return z + old::step(t);
+}
 }
 """,
     "tools/naming/renames.csv": """id,batch,kind,old,new,scope,docs,note,approved
@@ -598,7 +603,8 @@ def check_shadow():
         text += (root / "src/time.hh").read_text(encoding="utf-8")
         want = ["double x = step(rng);", "std::normal_distribution<double> step(0.0, 1.0);",
                 "return x + bc::step(t);", "inline double later(double t) { return bc::step(t); }",
-                "double y = -1 + i * bc::step(t);", "return y + (t > bc::step(t) ? 1.0 : 0.0);"]
+                "double y = -1 + i * bc::step(t);", "return y + (t > bc::step(t) ? 1.0 : 0.0);",
+                "double z = step(1, 2);", "return z + bc::step(t);"]
         missing = [w for w in want if w not in text]
         if p.returncode != 0 or missing:
             print(f"batch S: missing {missing}\n{p.stdout}{text}")
