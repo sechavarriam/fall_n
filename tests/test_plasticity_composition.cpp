@@ -3,8 +3,12 @@
 // compile-time customization points, type erasure, the external algorithmic-state path and
 // the generic local nonlinear solver. Pure material-level tests.
 
-#include <utility>
+#include <algorithm>
 #include <cmath>
+#include <concepts>
+#include <limits>
+#include <stdexcept>
+#include <utility>
 
 #include "doctest.h"
 
@@ -1021,3 +1025,159 @@ TEST_CASE("a local Newton that stalls on round-off is accepted") {
     using Return = fall_n::mat::ProblemReturn<RoundOffFloorProblem, fall_n::mat::Newton<20>>;
     CHECK_NOTHROW((void)Return{}.integrate(relation, 3.0, 0.0));
 }
+
+
+// ─── Backtracking on the residual norm ───────────────────────────────────────
+
+namespace {
+
+// r(x) = atan(x), root 0. The full Newton step from x = 1.39174 lands at about -x, so it lowers
+// the residual by less than one part in ten thousand.
+struct ArcTangentProblem {
+    using unknown_type = double;
+    using residual_type = double;
+    using jacobian_type = double;
+    struct context_type {};
+
+    double start{1.39174};
+
+    [[nodiscard]] double initial_guess(const DummyLocalRelation&, const context_type&) const {
+        return start;
+    }
+    [[nodiscard]] double residual(
+        const DummyLocalRelation&, const context_type&, double x) const {
+        return std::atan(x);
+    }
+    [[nodiscard]] double jacobian(
+        const DummyLocalRelation&, const context_type&, double x) const {
+        return 1.0 / (1.0 + x * x);
+    }
+    [[nodiscard]] double residual_norm(double r) const { return std::abs(r); }
+};
+
+// r(x) = x with a Jacobian of the wrong sign: the correction points away from the root, and no
+// step along it lowers the residual.
+struct AscentDirectionProblem {
+    using unknown_type = double;
+    using residual_type = double;
+    using jacobian_type = double;
+    struct context_type {};
+
+    [[nodiscard]] double initial_guess(const DummyLocalRelation&, const context_type&) const {
+        return 1.0;
+    }
+    [[nodiscard]] double residual(
+        const DummyLocalRelation&, const context_type&, double x) const {
+        return x;
+    }
+    [[nodiscard]] double jacobian(
+        const DummyLocalRelation&, const context_type&, double) const {
+        return -1.0;
+    }
+    [[nodiscard]] double residual_norm(double r) const { return std::abs(r); }
+};
+
+// r(x) = x - a in the plane, with the admissible set x >= 0. It records the smallest component
+// at which the residual was evaluated.
+struct HalfSpaceProblem {
+    using unknown_type = Eigen::Vector2d;
+    using residual_type = Eigen::Vector2d;
+    using jacobian_type = Eigen::Matrix2d;
+    struct context_type {};
+
+    Eigen::Vector2d root{-1.0, 0.5};
+    double* smallest{nullptr};
+
+    [[nodiscard]] unknown_type initial_guess(
+        const DummyLocalRelation&, const context_type&) const {
+        return {1.0, 1.0};
+    }
+    [[nodiscard]] residual_type residual(
+        const DummyLocalRelation&, const context_type&, const unknown_type& x) const {
+        *smallest = std::min(*smallest, x.minCoeff());
+        return x - root;
+    }
+    [[nodiscard]] jacobian_type jacobian(
+        const DummyLocalRelation&, const context_type&, const unknown_type&) const {
+        return jacobian_type::Identity();
+    }
+    [[nodiscard]] double residual_norm(const residual_type& r) const { return r.norm(); }
+    void project(unknown_type& x) const { x = x.cwiseMax(0.0); }
+};
+
+} // namespace
+
+TEST_CASE("backtracking takes only steps with sufficient decrease") {
+    const DummyLocalRelation relation{};
+    const ArcTangentProblem problem{};
+    const ArcTangentProblem::context_type context{};
+    const double c1 = 1.0e-4;
+
+    const double x = problem.start;
+    const double r = problem.residual(relation, context, x);
+    const double newton_step = -r / problem.jacobian(relation, context, x);
+
+    // The full step lowers the norm, by less than the Armijo test asks.
+    const double full = std::abs(problem.residual(relation, context, x + newton_step));
+    REQUIRE(full < std::abs(r));
+    REQUIRE(full > (1.0 - c1) * std::abs(r));
+
+    const double step = fall_n::mat::Backtracking<>{}.compute(
+        problem, relation, context, x, newton_step, std::abs(r));
+    const double scale = step / newton_step;
+    INFO("accepted scale " << scale);
+    CHECK(scale == 0.5);
+    CHECK(std::abs(problem.residual(relation, context, x + step))
+          <= (1.0 - c1 * scale) * std::abs(r));
+
+    // Undamped Newton diverges from x = 2, beyond the critical point 1.3917 of atan.
+    const ArcTangentProblem far{2.0};
+    CHECK_FALSE(fall_n::mat::Newton<40>{}.solve(far, relation, context).converged);
+    const auto solved =
+        fall_n::mat::Newton<40, fall_n::mat::DirectSolver, fall_n::mat::Backtracking<>>{}.solve(
+            far, relation, context);
+    CHECK(solved.converged);
+    CHECK(std::abs(solved.solution) < 1.0e-12);
+}
+
+TEST_CASE("backtracking that finds no decrease leaves the iterate and is reported") {
+    const DummyLocalRelation relation{};
+    const AscentDirectionProblem problem{};
+    const AscentDirectionProblem::context_type context{};
+
+    const double step =
+        fall_n::mat::Backtracking<>{}.compute(problem, relation, context, 1.0, 1.0, 1.0);
+    CHECK(step == 0.0);
+
+    // The correction of a singular Jacobian is infinite, and the step is still zero.
+    CHECK(fall_n::mat::Backtracking<>{}.compute(
+              problem, relation, context, 1.0, std::numeric_limits<double>::infinity(), 1.0)
+          == 0.0);
+
+    const auto result =
+        fall_n::mat::Newton<20, fall_n::mat::DirectSolver, fall_n::mat::Backtracking<>>{}.solve(
+            problem, relation, context);
+    INFO("solution " << result.solution << " after " << result.num_iter << " corrections");
+    CHECK_FALSE(result.converged);
+    CHECK(result.solution == 1.0);
+    CHECK(result.residual_norm == 1.0);
+    CHECK(result.num_iter == 0);
+    CHECK_FALSE(fall_n::mat::local_solve_acceptable(result));
+}
+
+TEST_CASE("backtracking evaluates the projected candidates the solver would take") {
+    double smallest = std::numeric_limits<double>::infinity();
+    const DummyLocalRelation relation{};
+    const HalfSpaceProblem problem{.smallest = &smallest};
+    const HalfSpaceProblem::context_type context{};
+
+    const Eigen::Vector2d x{1.0, 1.0};
+    const Eigen::Vector2d r = x - problem.root;
+    const Eigen::Vector2d step = fall_n::mat::Backtracking<>{}.compute(
+        problem, relation, context, x, Eigen::Vector2d{-r}, r.norm());
+    CHECK(smallest == 0.0);
+    CHECK((step + r).norm() == 0.0);
+}
+
+
+/

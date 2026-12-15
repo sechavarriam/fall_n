@@ -3,7 +3,7 @@
 /// \file
 /// Step control of the local Newton solver, which decides how much of the Newton correction
 /// Δx is applied: the concept StepControl, mat::FullStep (the whole correction) and
-/// mat::Backtracking (step halving until the residual norm decreases).
+/// mat::Backtracking (step halving until the residual norm passes the Armijo test).
 
 #include <concepts>
 
@@ -14,7 +14,8 @@ namespace fall_n::mat {
 /// A policy that turns a Newton correction Δx into the step the solver applies.
 ///
 /// policy.compute(problem, relation, context, x, Δx, ‖r(x)‖) returns the step, of the
-/// problem's unknown_type. The solver adds it to x and then projects x through the problem.
+/// problem's unknown_type. The solver adds it to x and then projects x through the problem. A
+/// zero step says that the policy found no acceptable one, and the solver stops at x.
 ///
 /// \tparam Policy    the step-control policy
 /// \tparam Problem   the local problem (PointProblem)
@@ -51,12 +52,15 @@ struct FullStep {
     }
 };
 
-/// Backtracking on the residual norm: the longest step s·Δx, s ∈ {1, c, c², …}, that lowers it.
+/// Backtracking line search with the Armijo sufficient-decrease test [Armijo1966_Minimization].
 ///
-/// Deviation from the Armijo rule [Armijo1966_Minimization]: a candidate is accepted on any
-/// strict decrease of the residual norm, without a sufficient-decrease term, and when none of
-/// the MaxBacktracks candidates decreases it the policy returns c^MaxBacktracks·Δx, a step
-/// that was not tested, instead of rejecting the iteration.
+/// The merit function is the norm the solver drives to zero, m(s) = ‖r(x + s·Δx)‖. Along the
+/// Newton correction r(x + s·Δx) = (1 − s) r(x) + O(s²), so m′(0) = −‖r(x)‖ in any norm, and
+/// the test on the longest of the steps s ∈ {1, c, c², …} is
+///     ‖r(x + s·Δx)‖ ≤ (1 − c₁ s) ‖r(x)‖,
+/// a monotonicity test of damped Newton methods [Deuflhard2011_NewtonMethods]. Near a regular
+/// root the full step passes, so the quadratic convergence stays. When no candidate passes, the
+/// policy returns a zero step, and Newton stops at x and reports it as not converged.
 ///
 /// \tparam MaxBacktracks  number of candidate steps, > 0 (checked at compile time)
 template <int MaxBacktracks = 8>
@@ -65,11 +69,17 @@ struct Backtracking {
 
     /// Contraction factor c of the step, 0 < c < 1 (not checked) [-].
     double contraction{0.5};
+    /// Sufficient-decrease constant c₁, 0 < c₁ < 1 (not checked) [-].
+    ///
+    /// The default 1e-4 is the usual value, small enough to accept nearly every decrease and
+    /// large enough to reject steps that barely make one [NocedalWright2006_NumericalOptimization].
+    double sufficient_decrease{1.0e-4};
 
     /// Step s·Δx for the first s = cᵏ, k = 0, …, MaxBacktracks − 1, whose projected candidate
-    /// x + s·Δx has residual norm below current_residual_norm; c^MaxBacktracks·Δx otherwise.
+    /// x + s·Δx passes the test; zero when none does.
     ///
-    /// The returned step is not projected; the solver projects after adding it.
+    /// The returned step is not projected; the solver projects after adding it, which gives the
+    /// candidate that was tested.
     ///
     /// \param problem                local problem, evaluated at each candidate
     /// \param relation               relation passed to the problem
@@ -90,18 +100,24 @@ struct Backtracking {
     {
         double scale = 1.0;
         for (int i = 0; i < MaxBacktracks; ++i) {
-            auto candidate_unknown = unknown + scale * delta_unknown;
+            typename Problem::unknown_type candidate_unknown = unknown + scale * delta_unknown;
             detail::project(problem, candidate_unknown);
             const auto candidate_residual =
                 problem.residual(relation, context, candidate_unknown);
             const double candidate_norm =
                 problem.residual_norm(candidate_residual);
-            if (candidate_norm < current_residual_norm) {
+            if (candidate_norm <=
+                (1.0 - sufficient_decrease * scale) * current_residual_norm) {
                 return scale * delta_unknown;
             }
             scale *= contraction;
         }
-        return scale * delta_unknown;
+        // Zero by value: 0·Δx is NaN for the infinite correction of a singular Jacobian.
+        if constexpr (detail::Scalar<typename Problem::unknown_type>) {
+            return 0.0;
+        } else {
+            return Problem::unknown_type::Zero();
+        }
     }
 };
 
