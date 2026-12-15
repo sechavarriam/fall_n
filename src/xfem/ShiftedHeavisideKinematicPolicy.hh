@@ -1,7 +1,14 @@
 #ifndef FALL_N_XFEM_SHIFTED_HEAVISIDE_KINEMATIC_POLICY_HH
 #define FALL_N_XFEM_SHIFTED_HEAVISIDE_KINEMATIC_POLICY_HH
 
-#include <fall_n/kin.hh>
+#include <fall_n/kin/Formulation.hh>
+#include <fall_n/kin/Evaluation.hh>
+#include <fall_n/kin/gradients.hh>
+#include <fall_n/kin/SmallStrain.hh>
+#include <fall_n/kin/TotalLagrangian.hh>
+#include <fall_n/kin/UpdatedLagrangian.hh>
+#include <fall_n/kin/Corotational.hh>
+#include <fall_n/kin/assembly.hh>
 
 #include <Eigen/Dense>
 

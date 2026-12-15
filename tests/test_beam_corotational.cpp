@@ -22,7 +22,11 @@
 
 #include <Eigen/Dense>
 
-#include <fall_n/kin.hh>
+#include <fall_n/kin/beam/Formulation.hh>
+#include <fall_n/kin/beam/Axes.hh>
+#include <fall_n/kin/beam/detail/rotation.hh>
+#include <fall_n/kin/beam/SmallRotation.hh>
+#include <fall_n/kin/beam/Corotational.hh>
 
 #include "record.hh"
 
