@@ -1,4 +1,4 @@
-// Simply supported square plate under uniform pressure: MITC4 and MITC9 shells against the
+// Simply supported square plate under uniform pressure: MITC4, MITC9 and MITC16 shells against the
 // Navier series of plate theory.
 //
 // A square plate of side a and thickness t = a / 100 carries a uniform pressure q and is
@@ -120,7 +120,7 @@ struct Deflection {
 };
 
 // The plate on a cells x cells mesh of P-th order MITC shells (P = 1 for MITC4, P = 2 for
-// MITC9), under hard simple support and consistent nodal loads.
+// MITC9, P = 3 for MITC16), under hard simple support and consistent nodal loads.
 template <typename ElemT, std::size_t P>
 Deflection solve_plate(int cells, double t) {
     using PolicyT = SingleElementPolicy<ElemT>;
@@ -259,7 +259,7 @@ void run_refinement(const char* name) {
 
     // The error against the limit of the discretization falls with every refinement.
     for (std::size_t k = 1; k < meshes.size(); ++k) {
-        INFO(name << ": error " << error[k - 1] << " on " << meshes[k - 1] << "x" << meshes[k - 1]
+        INFO(std::string{name} << ": error " << error[k - 1] << " on " << meshes[k - 1] << "x" << meshes[k - 1]
                   << ", " << error[k] << " on " << meshes[k] << "x" << meshes[k]);
         CHECK(error[k] < error[k - 1]);
     }
@@ -390,4 +390,16 @@ TEST_CASE("MITC4 plate deflection is mirror-symmetric") {
 // weights indexed like the tying points the element is symmetric under reflections.
 TEST_CASE("MITC9 plate deflection is mirror-symmetric") {
     run_mirror<MITC9Shell<>, 2>("MITC9");
+}
+
+TEST_CASE("MITC16 simply supported plate converges to the Navier solution without locking") {
+    run_refinement<MITC16Shell<>, 3>("MITC16");
+}
+
+TEST_CASE("MITC16 coarse mesh does not lock on a very thin plate") {
+    run_thin<MITC16Shell<>, 3>("MITC16");
+}
+
+TEST_CASE("MITC16 plate deflection is mirror-symmetric") {
+    run_mirror<MITC16Shell<>, 3>("MITC16");
 }

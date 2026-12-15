@@ -21,12 +21,15 @@ namespace fall_n::kin::shell {
 ///
 /// Each covariant shear strain (defined at in_plane_jacobian) is tied at twelve points and
 /// interpolated quadratically along its own natural direction and cubically across it, after
-/// the MITC16 element of Bucalem and Bathe (1993) [bathe2014_FiniteElementProcedures]. With
-/// b = √(3/5) the tying points and interpolations of this implementation are
-///   e_ξ3(ξ, η) = Σ_k Σ_m Q_k(ξ) C_m(η) e_ξ3(ξ_k, η_m),  ξ_k = −b, 0, +b,  η_m = ±1, ±1/3
-///   e_η3(ξ, η) = Σ_k Σ_m C_m(ξ) Q_k(η) e_η3(ξ_m, η_k),  ξ_m = ±1, ±1/3,  η_k = −b, 0, +b
+/// the MITC16 element of Bucalem and Bathe (1993) [bathe2014_FiniteElementProcedures]. The tying
+/// points are the 3-point Gauss positions along the component's direction and the 4-point Gauss
+/// positions across it, as in Fig. 8.10 of Chapelle and Bathe, The Finite Element Analysis of
+/// Shells – Fundamentals (2011). With b = √(3/5), g₁ = √((3 − 2√(6/5))/7) ≈ 0.33998 and
+/// g₂ = √((3 + 2√(6/5))/7) ≈ 0.86114,
+///   e_ξ3(ξ, η) = Σ_k Σ_m Q_k(ξ) C_m(η) e_ξ3(ξ_k, η_m),  ξ_k = −b, 0, +b,  η_m = ±g₂, ±g₁
+///   e_η3(ξ, η) = Σ_k Σ_m C_m(ξ) Q_k(η) e_η3(ξ_m, η_k),  ξ_m = ±g₂, ±g₁,  η_k = −b, 0, +b
 /// where Q_k is the quadratic Lagrange basis on {−b, 0, +b} (Q0, Q1, Q2) and C_m the cubic
-/// Lagrange basis on {−1, −1/3, +1/3, +1} (C0 to C3). The local Cartesian strains are
+/// Lagrange basis on {−g₂, −g₁, +g₁, +g₂} (C0 to C3). The local Cartesian strains are
 /// [γ₁₃, γ₂₃]ᵀ = j⁻ᵀ(ξ, η) [e_ξ3, e_η3]ᵀ. The strains at the tying points use the shape functions
 /// of the cell, so any node order of the 16-node cell is accepted.
 /// Deviation from Bucalem and Bathe (1993): they also assume the in-plane covariant strains,
@@ -38,21 +41,25 @@ struct MITC16Shear {
     /// Number of element nodes.
     static constexpr std::size_t n_nodes = 16;
 
-    /// Cubic Lagrange basis function of the node s = −1 on {−1, −1/3, +1/3, +1} [-].
+    /// 4-point Gauss–Legendre positions g₁ < g₂ on (0, 1): the cross-direction tying points ±g₁, ±g₂.
+    static constexpr double g1 = 0.33998104358485626;   // √((3 − 2√(6/5))/7)
+    static constexpr double g2 = 0.86113631159405258;   // √((3 + 2√(6/5))/7)
+
+    /// Cubic Lagrange basis function of the point s = −g₂ on {−g₂, −g₁, +g₁, +g₂} [-].
     static constexpr double C0(double s) {
-        return -9.0/16.0 * (s + 1.0/3.0) * (s - 1.0/3.0) * (s - 1.0);
+        return (s + g1) * (s - g1) * (s - g2) / ((-g2 + g1) * (-g2 - g1) * (-g2 - g2));
     }
-    /// Cubic Lagrange basis function of the node s = −1/3 on {−1, −1/3, +1/3, +1} [-].
+    /// Cubic Lagrange basis function of the point s = −g₁ on {−g₂, −g₁, +g₁, +g₂} [-].
     static constexpr double C1(double s) {
-        return 27.0/16.0 * (s + 1.0) * (s - 1.0/3.0) * (s - 1.0);
+        return (s + g2) * (s - g1) * (s - g2) / ((-g1 + g2) * (-g1 - g1) * (-g1 - g2));
     }
-    /// Cubic Lagrange basis function of the node s = +1/3 on {−1, −1/3, +1/3, +1} [-].
+    /// Cubic Lagrange basis function of the point s = +g₁ on {−g₂, −g₁, +g₁, +g₂} [-].
     static constexpr double C2(double s) {
-        return -27.0/16.0 * (s + 1.0) * (s + 1.0/3.0) * (s - 1.0);
+        return (s + g2) * (s + g1) * (s - g2) / ((g1 + g2) * (g1 + g1) * (g1 - g2));
     }
-    /// Cubic Lagrange basis function of the node s = +1 on {−1, −1/3, +1/3, +1} [-].
+    /// Cubic Lagrange basis function of the point s = +g₂ on {−g₂, −g₁, +g₁, +g₂} [-].
     static constexpr double C3(double s) {
-        return 9.0/16.0 * (s + 1.0) * (s + 1.0/3.0) * (s - 1.0/3.0);
+        return (s + g2) * (s + g1) * (s - g1) / ((g2 + g2) * (g2 + g1) * (g2 - g1));
     }
 
     /// Quadratic Lagrange basis function of the point s = −b on {−b, 0, +b} [-].
@@ -98,10 +105,10 @@ struct MITC16Shear {
 
         static const double b = std::sqrt(3.0 / 5.0); // ≈ 0.7746
 
-        // η nodes for cubic interpolation
-        static constexpr std::array<double, 4> eta_nodes = {-1.0, -1.0/3.0, 1.0/3.0, 1.0};
-        // ξ nodes for cubic interpolation
-        static constexpr std::array<double, 4> xi_nodes  = {-1.0, -1.0/3.0, 1.0/3.0, 1.0};
+        // η positions of the cubic interpolation of e_ξ3: the 4-point Gauss positions
+        static constexpr std::array<double, 4> eta_nodes = {-g2, -g1, g1, g2};
+        // ξ positions of the cubic interpolation of e_η3: the 4-point Gauss positions
+        static constexpr std::array<double, 4> xi_nodes  = {-g2, -g1, g1, g2};
 
         struct TyPt { double xi, eta; };
 
