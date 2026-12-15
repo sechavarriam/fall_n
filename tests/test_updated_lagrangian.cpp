@@ -86,7 +86,7 @@ assemble_TL(
     const Eigen::VectorXd& u_e,
     const Model& model)
 {
-    auto kin = TotalLagrangian::evaluate_from_gradients<dim>(grad, ndof, u_e);
+    auto kin = fall_n::kin::TotalLagrangian::evaluate_from_gradients<dim>(grad, ndof, u_e);
     auto E_tensor = fall_n::math::green_lagrange(kin.F);
     auto S = model.second_piola_kirchhoff(E_tensor);
     auto C_T4 = model.material_tangent(E_tensor);
@@ -99,9 +99,9 @@ assemble_TL(
     Eigen::VectorXd f = kin.B.transpose() * S_voigt;
     Eigen::MatrixXd K_mat = kin.B.transpose() * C_T4.matrix() * kin.B;
 
-    auto S_matrix = TotalLagrangian::stress_voigt_to_matrix<dim>(S_voigt);
+    auto S_matrix = fall_n::kin::TotalLagrangian::stress_voigt_to_matrix<dim>(S_voigt);
     Eigen::MatrixXd K_sigma =
-        TotalLagrangian::compute_geometric_stiffness_from_gradients<dim>(
+        fall_n::kin::TotalLagrangian::compute_geometric_stiffness_from_gradients<dim>(
             grad, ndof, S_matrix);
 
     return {f, K_mat + K_sigma};
@@ -257,7 +257,7 @@ TEST_CASE("spatial gradients satisfy grad_x · F = grad_X") {
         Fm << 1.12, 0.04, -0.03, 0.96;
         auto F = fall_n::math::Tensor2<2>{Fm};
 
-        auto grad_x_dyn = UpdatedLagrangian::compute_spatial_gradients<2>(
+        auto grad_x_dyn = fall_n::kin::UpdatedLagrangian::compute_spatial_gradients<2>(
             grad_X.cast<double>(), F);
 
         // Verify: grad_x · F ≈ grad_X
@@ -275,7 +275,7 @@ TEST_CASE("spatial gradients satisfy grad_x · F = grad_X") {
              -0.02, 0.01,  1.03;
         auto F = fall_n::math::Tensor2<3>{Fm};
 
-        auto grad_x = UpdatedLagrangian::compute_spatial_gradients<3>(
+        auto grad_x = fall_n::kin::UpdatedLagrangian::compute_spatial_gradients<3>(
             grad_X.cast<double>(), F);
 
         Eigen::MatrixXd recovered = grad_x * F.matrix();
@@ -289,7 +289,7 @@ TEST_CASE("spatial gradients satisfy grad_x · F = grad_X") {
         auto F = fall_n::math::Tensor2<1>::identity();
         F(0, 0) = 1.2;
 
-        auto grad_x = UpdatedLagrangian::compute_spatial_gradients<1>(
+        auto grad_x = fall_n::kin::UpdatedLagrangian::compute_spatial_gradients<1>(
             grad_X.cast<double>(), F);
 
         // grad_x(I,0) = grad_X(I,0) / F₁₁
@@ -313,7 +313,7 @@ void check_UL_TL_equivalence(
     double tol = 1e-10)
 {
     auto [f_TL, K_TL] = assemble_TL<dim>(grad, ndof, u_e, model);
-    auto [f_UL, K_UL] = UpdatedLagrangian::assemble_spatial_from_gradients<dim>(
+    auto [f_UL, K_UL] = fall_n::kin::UpdatedLagrangian::assemble_spatial_from_gradients<dim>(
         grad, ndof, u_e, model);
 
     double f_err = (f_TL - f_UL).cwiseAbs().maxCoeff();
@@ -422,7 +422,7 @@ TEST_CASE("Newton converges through the spatial pathway") {
 
         auto result = solve_newton(
             [&](const Eigen::VectorXd& u) {
-                return UpdatedLagrangian::assemble_spatial_from_gradients<1>(
+                return fall_n::kin::UpdatedLagrangian::assemble_spatial_from_gradients<1>(
                     grad, 1, u, svk);
             },
             f_ext, {1}, Eigen::VectorXd::Zero(2));
@@ -454,7 +454,7 @@ TEST_CASE("Newton converges through the spatial pathway") {
 
         auto result = solve_newton(
             [&](const Eigen::VectorXd& u) {
-                return UpdatedLagrangian::assemble_spatial_from_gradients<2>(
+                return fall_n::kin::UpdatedLagrangian::assemble_spatial_from_gradients<2>(
                     grad, 2, u, nh);
             },
             f_ext, {2, 4, 5}, Eigen::VectorXd::Zero(6));
@@ -474,7 +474,7 @@ TEST_CASE("Newton converges through the spatial pathway") {
 
         auto result = solve_newton(
             [&](const Eigen::VectorXd& u) {
-                return UpdatedLagrangian::assemble_spatial_from_gradients<3>(
+                return fall_n::kin::UpdatedLagrangian::assemble_spatial_from_gradients<3>(
                     grad, 3, u, nh);
             },
             f_ext, {3, 6, 7, 9, 10, 11}, Eigen::VectorXd::Zero(12));
@@ -509,7 +509,7 @@ TEST_CASE("spatial patch test with uniform deformation") {
         u(4) = dF(0, 1); u(5) = dF(1, 1);
 
         auto [f_UL, K_UL] =
-            UpdatedLagrangian::assemble_spatial_from_gradients<2>(
+            fall_n::kin::UpdatedLagrangian::assemble_spatial_from_gradients<2>(
                 grad, 2, u, svk);
 
         // Net force = 0 (uniform stress → no nodal imbalance)
@@ -542,7 +542,7 @@ TEST_CASE("spatial patch test with uniform deformation") {
         }
 
         auto [f_UL, K_UL] =
-            UpdatedLagrangian::assemble_spatial_from_gradients<3>(
+            fall_n::kin::UpdatedLagrangian::assemble_spatial_from_gradients<3>(
                 grad, 3, u, nh);
 
         double fx = 0.0, fy = 0.0, fz = 0.0;
@@ -631,11 +631,11 @@ TEST_CASE("UpdatedLagrangian::evaluate returns Almansi strain and the spatial B"
          0.04,  0.01,
         -0.01,  0.06;
 
-    auto kin = UpdatedLagrangian::evaluate_from_gradients<2>(grad, 2, u);
-    auto F = TotalLagrangian::compute_F_from_gradients<2>(grad, u);
+    auto kin = fall_n::kin::UpdatedLagrangian::evaluate_from_gradients<2>(grad, 2, u);
+    auto F = fall_n::kin::TotalLagrangian::compute_F_from_gradients<2>(grad, u);
     auto e = fall_n::math::almansi(F);
-    auto grad_x = UpdatedLagrangian::compute_spatial_gradients<2>(grad, F);
-    auto b = UpdatedLagrangian::compute_spatial_B_from_gradients<2>(grad_x, 2);
+    auto grad_x = fall_n::kin::UpdatedLagrangian::compute_spatial_gradients<2>(grad, F);
+    auto b = fall_n::kin::UpdatedLagrangian::compute_spatial_B_from_gradients<2>(grad_x, 2);
 
     double strain_err =
         (kin.strain_voigt - e.voigt_engineering()).cwiseAbs().maxCoeff();
@@ -657,7 +657,7 @@ TEST_CASE("UL and TL agree at zero displacement") {
 
     auto [f_TL, K_TL] = assemble_TL<3>(grad, 3, u, svk);
     auto [f_UL, K_UL] =
-        UpdatedLagrangian::assemble_spatial_from_gradients<3>(grad, 3, u, svk);
+        fall_n::kin::UpdatedLagrangian::assemble_spatial_from_gradients<3>(grad, 3, u, svk);
 
     CHECK(f_TL.norm() < 1e-14);
     CHECK(f_UL.norm() < 1e-14);
@@ -682,7 +682,7 @@ TEST_CASE("UL and TL agree under a large stretch") {
 
     auto [f_TL, K_TL] = assemble_TL<3>(grad, 3, u, nh);
     auto [f_UL, K_UL] =
-        UpdatedLagrangian::assemble_spatial_from_gradients<3>(grad, 3, u, nh);
+        fall_n::kin::UpdatedLagrangian::assemble_spatial_from_gradients<3>(grad, 3, u, nh);
 
     double f_err = (f_TL - f_UL).cwiseAbs().maxCoeff();
     double K_err = (K_TL - K_UL).cwiseAbs().maxCoeff();

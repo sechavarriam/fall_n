@@ -44,7 +44,7 @@
 #include <fall_n/mesh/Cell.hh>
 #include "MITCShellPolicy.hh"
 
-namespace shell {
+namespace fall_n::kin::shell {
 
 // =============================================================================
 //  ShellKinematicPolicyConcept
@@ -391,7 +391,7 @@ private:
         const Eigen::Matrix3d& R,
         double xi, double eta)
     {
-        return mitc::in_plane_jacobian(geometry, R, xi, eta);
+        return shell::in_plane_jacobian(geometry, R, xi, eta);
     }
 };
 
@@ -402,27 +402,27 @@ struct ShellKinematicFormulationTraits;
 
 template <>
 struct ShellKinematicFormulationTraits<SmallRotation> {
-    static constexpr continuum::FormulationKind formulation_kind =
-        continuum::FormulationKind::small_strain;
-    static constexpr continuum::FamilyFormulationAuditScope audit_scope =
-        continuum::canonical_family_formulation_audit_scope(
-            continuum::ElementFamilyKind::shell_2d,
+    static constexpr FormulationKind formulation_kind =
+        FormulationKind::small_strain;
+    static constexpr FamilyFormulationAuditScope audit_scope =
+        canonical_family_formulation_audit_scope(
+            ElementFamilyKind::shell_2d,
             formulation_kind);
 };
 
 template <>
 struct ShellKinematicFormulationTraits<Corotational> {
-    static constexpr continuum::FormulationKind formulation_kind =
-        continuum::FormulationKind::corotational;
-    static constexpr continuum::FamilyFormulationAuditScope audit_scope =
-        continuum::canonical_family_formulation_audit_scope(
-            continuum::ElementFamilyKind::shell_2d,
+    static constexpr FormulationKind formulation_kind =
+        FormulationKind::corotational;
+    static constexpr FamilyFormulationAuditScope audit_scope =
+        canonical_family_formulation_audit_scope(
+            ElementFamilyKind::shell_2d,
             formulation_kind);
 };
 
-} // namespace shell
+}  // namespace fall_n::kin::shell
 
-namespace continuum {
+namespace fall_n::kin {
 
 template <>
 struct FamilyKinematicPolicyAuditTraits<ElementFamilyKind::shell_2d, shell::SmallRotation> {
@@ -438,6 +438,6 @@ struct FamilyKinematicPolicyAuditTraits<ElementFamilyKind::shell_2d, shell::Coro
         shell::ShellKinematicFormulationTraits<shell::Corotational>::audit_scope;
 };
 
-} // namespace continuum
+}  // namespace fall_n::kin
 
 #endif // FALL_N_SHELL_KINEMATIC_POLICY_HH

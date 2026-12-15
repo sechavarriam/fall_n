@@ -6083,16 +6083,16 @@ run_reduced_rc_column_continuum_case_result(
     switch (spec.kinematic_policy_kind) {
         case ReducedRCColumnContinuumKinematicPolicyKind::small_strain:
             return run_reduced_rc_column_continuum_case_result_impl<
-                continuum::SmallStrain>(spec, out_dir, cfg);
+                kin::SmallStrain>(spec, out_dir, cfg);
         case ReducedRCColumnContinuumKinematicPolicyKind::total_lagrangian:
             return run_reduced_rc_column_continuum_case_result_impl<
-                continuum::TotalLagrangian>(spec, out_dir, cfg);
+                kin::TotalLagrangian>(spec, out_dir, cfg);
         case ReducedRCColumnContinuumKinematicPolicyKind::updated_lagrangian:
             return run_reduced_rc_column_continuum_case_result_impl<
-                continuum::UpdatedLagrangian>(spec, out_dir, cfg);
+                kin::UpdatedLagrangian>(spec, out_dir, cfg);
         case ReducedRCColumnContinuumKinematicPolicyKind::corotational:
             return run_reduced_rc_column_continuum_case_result_impl<
-                continuum::Corotational>(spec, out_dir, cfg);
+                kin::Corotational>(spec, out_dir, cfg);
     }
 
     throw std::invalid_argument(

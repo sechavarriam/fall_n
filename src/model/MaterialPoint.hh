@@ -53,7 +53,7 @@ class MaterialPoint{// Legacy name for a continuum constitutive site.
         }
 
         [[nodiscard]] auto compute_response(
-            const continuum::ConstitutiveKinematics<dim>& kin) const {
+            const fall_n::kin::ConstitutiveKinematics<dim>& kin) const {
             return material_.compute_response(kin);
         }
 
@@ -62,7 +62,7 @@ class MaterialPoint{// Legacy name for a continuum constitutive site.
         }
 
         [[nodiscard]] auto tangent(
-            const continuum::ConstitutiveKinematics<dim>& kin) const {
+            const fall_n::kin::ConstitutiveKinematics<dim>& kin) const {
             return material_.tangent(kin);
         }
 
@@ -70,7 +70,7 @@ class MaterialPoint{// Legacy name for a continuum constitutive site.
             material_.commit(k);
         }
 
-        void commit(const continuum::ConstitutiveKinematics<dim>& kin) {
+        void commit(const fall_n::kin::ConstitutiveKinematics<dim>& kin) {
             material_.commit(kin);
         }
 

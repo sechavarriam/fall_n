@@ -391,7 +391,7 @@ public:
     }
 
     [[nodiscard]] ConjugateT compute_response(
-        const continuum::ConstitutiveKinematics<3>& kin,
+        const fall_n::kin::ConstitutiveKinematics<3>& kin,
         const InternalVariablesT& alpha) const
     {
         return compute_response(
@@ -400,7 +400,7 @@ public:
     }
 
     [[nodiscard]] TangentT tangent(
-        const continuum::ConstitutiveKinematics<3>& kin,
+        const fall_n::kin::ConstitutiveKinematics<3>& kin,
         const InternalVariablesT& alpha) const
     {
         return tangent(
@@ -410,7 +410,7 @@ public:
 
     void commit(
         InternalVariablesT& alpha,
-        const continuum::ConstitutiveKinematics<3>& kin) const
+        const fall_n::kin::ConstitutiveKinematics<3>& kin) const
     {
         commit(alpha, continuum::make_kinematic_measure<KinematicT>(kin));
     }
@@ -426,14 +426,14 @@ public:
     }
 
     [[nodiscard]] ConjugateT compute_response(
-        const continuum::ConstitutiveKinematics<3>& kin) const
+        const fall_n::kin::ConstitutiveKinematics<3>& kin) const
     {
         return compute_response(
             continuum::make_kinematic_measure<KinematicT>(kin));
     }
 
     [[nodiscard]] TangentT tangent(
-        const continuum::ConstitutiveKinematics<3>& kin) const
+        const fall_n::kin::ConstitutiveKinematics<3>& kin) const
     {
         return tangent(continuum::make_kinematic_measure<KinematicT>(kin));
     }
@@ -443,7 +443,7 @@ public:
         commit(state_, strain);
     }
 
-    void update(const continuum::ConstitutiveKinematics<3>& kin)
+    void update(const fall_n::kin::ConstitutiveKinematics<3>& kin)
     {
         update(continuum::make_kinematic_measure<KinematicT>(kin));
     }

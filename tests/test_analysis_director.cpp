@@ -41,8 +41,8 @@ static void create_unit_cube(fall_n::Domain<DIM>& D) {
 }
 
 using Policy = ThreeDimensionalMaterial;
-using NLA    = fall_n::NonlinearAnalysis<Policy, continuum::SmallStrain>;
-using ModelT = Model<Policy, continuum::SmallStrain, NDOF>;
+using NLA    = fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain>;
+using ModelT = Model<Policy, fall_n::kin::SmallStrain, NDOF>;
 using DynA   = fall_n::DynamicAnalysis<Policy>;
 
 /// NL fixture: elastic unit cube, x=0 clamped, x=1 loaded.

@@ -468,7 +468,7 @@ void write_case_rows_csv(
         ofs << row.case_id << ","
             << row.beam_nodes << ","
             << beam_axis_quadrature_family_key(row.beam_axis_quadrature_family) << ","
-            << continuum::to_string(row.formulation_kind) << ","
+            << kin::to_string(row.formulation_kind) << ","
             << to_string(row.baseline_continuation_kind) << ","
             << row.baseline_continuation_segment_substep_factor << ","
             << (row.baseline_execution_ok ? 1 : 0) << ","

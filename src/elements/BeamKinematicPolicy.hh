@@ -56,7 +56,7 @@
 
 #include "../continuum/FormulationScopeAudit.hh"
 
-namespace beam {
+namespace fall_n::kin::beam {
 
 // =============================================================================
 //  BeamKinematicPolicyConcept — minimal compile-time interface
@@ -92,7 +92,7 @@ struct NoState {};
 //  tangent(θ) is T_s(θ), defined by d exp(θ) = (T_s(θ) dθ)^ exp(θ) (spatial
 //  spin); tangent_inverse(θ) is its inverse. Small angles use Taylor series.
 
-namespace rotation {
+namespace detail {
 
 inline Eigen::Matrix3d skew(const Eigen::Vector3d& v)
 {
@@ -179,7 +179,7 @@ inline Eigen::Matrix3d tangent_inverse_transpose_derivative(const Eigen::Vector3
                       - 2.0 * m * theta.transpose());
 }
 
-}  // namespace rotation
+}  // namespace detail
 
 
 // =============================================================================
@@ -378,7 +378,7 @@ struct Corotational {
         for (int I = 0; I < 2; ++I) {
             k.dtheta[I] = Eigen::Vector3d{u[6 * I + 3], u[6 * I + 4], u[6 * I + 5]}
                         - state.theta[I];
-            R[I] = rotation::exp(k.dtheta[I]) * state.R[I];
+            R[I] = detail::exp(k.dtheta[I]) * state.R[I];
         }
 
         // Corotated frame.
@@ -401,7 +401,7 @@ struct Corotational {
 
         // Local rotations θ̄_I = log(R_rᵀ R_I R₀).
         for (int I = 0; I < 2; ++I)
-            k.theta[I] = rotation::log(k.Rr.transpose() * R[I] * R0);
+            k.theta[I] = detail::log(k.Rr.transpose() * R[I] * R0);
 
         // Spin of the corotated frame, w̄_r = Gᵀ Eᵀ δp (local components), from
         // r₁ = Δx/l and r₃ ∝ r₁ × q; η = q̄₁/q̄₂ and η_Ij = q̄_Ij/q̄₂ (q̄₃ = 0).
@@ -439,7 +439,7 @@ struct Corotational {
         // B = [rᵀ; T_s⁻¹(θ̄₁) P₁ Eᵀ; T_s⁻¹(θ̄₂) P₂ Eᵀ], for spin variations.
         k.B.row(0) = k.r.transpose();
         for (int I = 0; I < 2; ++I) {
-            k.Tinv[I] = rotation::tangent_inverse(k.theta[I]);
+            k.Tinv[I] = detail::tangent_inverse(k.theta[I]);
             k.B.template block<3, 12>(1 + 3 * I, 0) =
                 k.Tinv[I] * k.P.template block<3, 12>(3 * I, 0) * k.E.transpose();
         }
@@ -477,7 +477,7 @@ struct Corotational {
                + (M / (k.l * k.l)) * (k.r * k.z.transpose() + k.z * k.r.transpose());
             return K;
         } else {
-            using rotation::skew;
+            using detail::skew;
             const double N = f_l[0];
             const double l = k.l;
             const Eigen::Vector3d mb1 = f_l.template segment<3>(1);
@@ -501,7 +501,7 @@ struct Corotational {
             // Variation of E at fixed Pᵀn: −E Q Gᵀ Eᵀ, Q = [skew(y_b)] by blocks.
             Eigen::Matrix<double, 12, 3> Q;
             for (int b = 0; b < 4; ++b)
-                Q.template block<3, 3>(3 * b, 0) = skew(y.template segment<3>(3 * b));
+                Q.template block<3, 3>(3 * b, 0) = detail::skew(y.template segment<3>(3 * b));
             Km -= k.E * Q * k.Gt * k.E.transpose();
 
             // Variation of P through the 1/l of G at fixed n: (1/l) E g rᵀ.
@@ -516,9 +516,9 @@ struct Corotational {
             // δq̄_I = −skew(q̄_I) P_I δp̄.
             const double q2 = k.qb[1];
             const Eigen::Matrix<double, 3, 12> M1 =
-                -skew(k.qI[0]) * k.P.template block<3, 12>(0, 0);
+                -detail::skew(k.qI[0]) * k.P.template block<3, 12>(0, 0);
             const Eigen::Matrix<double, 3, 12> M2 =
-                -skew(k.qI[1]) * k.P.template block<3, 12>(3, 0);
+                -detail::skew(k.qI[1]) * k.P.template block<3, 12>(3, 0);
             const Eigen::Matrix<double, 3, 12> Mq = 0.5 * (M1 + M2);
             Eigen::Matrix<double, 5, 12> J;
             J.row(0) = (Mq.row(0) - k.eta * Mq.row(1)) / q2;                // η
@@ -538,17 +538,17 @@ struct Corotational {
             // Variation of T_s⁻ᵀ(θ̄_I) at fixed m̄_I.
             Eigen::Matrix<double, 6, 6> Kh = Eigen::Matrix<double, 6, 6>::Zero();
             Kh.template block<3, 3>(0, 0) =
-                rotation::tangent_inverse_transpose_derivative(k.theta[0], mb1) * k.Tinv[0];
+                detail::tangent_inverse_transpose_derivative(k.theta[0], mb1) * k.Tinv[0];
             Kh.template block<3, 3>(3, 3) =
-                rotation::tangent_inverse_transpose_derivative(k.theta[1], mb2) * k.Tinv[1];
+                detail::tangent_inverse_transpose_derivative(k.theta[1], mb2) * k.Tinv[1];
             Km += k.E * k.P.transpose() * Kh * k.P * k.E.transpose();
 
             K += Km;
 
             // Spin variations to additive DOF variations: δw_I = T_s(Δθ_I) δθ_I.
             Eigen::Matrix<double, 12, 12> Dt = Eigen::Matrix<double, 12, 12>::Identity();
-            Dt.template block<3, 3>(3, 3) = rotation::tangent(k.dtheta[0]);
-            Dt.template block<3, 3>(9, 9) = rotation::tangent(k.dtheta[1]);
+            Dt.template block<3, 3>(3, 3) = detail::tangent(k.dtheta[0]);
+            Dt.template block<3, 3>(9, 9) = detail::tangent(k.dtheta[1]);
             return (K * Dt).eval();
         }
     }
@@ -559,7 +559,7 @@ struct Corotational {
         if constexpr (Dim == 3) {
             for (int I = 0; I < 2; ++I) {
                 const Eigen::Vector3d theta{u[6 * I + 3], u[6 * I + 4], u[6 * I + 5]};
-                state.R[I] = rotation::exp(theta - state.theta[I]) * state.R[I];
+                state.R[I] = detail::exp(theta - state.theta[I]) * state.R[I];
                 state.theta[I] = theta;
             }
         }
@@ -644,27 +644,27 @@ struct BeamKinematicFormulationTraits;
 
 template <>
 struct BeamKinematicFormulationTraits<SmallRotation> {
-    static constexpr continuum::FormulationKind formulation_kind =
-        continuum::FormulationKind::small_strain;
-    static constexpr continuum::FamilyFormulationAuditScope audit_scope =
-        continuum::canonical_family_formulation_audit_scope(
-            continuum::ElementFamilyKind::beam_1d,
+    static constexpr FormulationKind formulation_kind =
+        FormulationKind::small_strain;
+    static constexpr FamilyFormulationAuditScope audit_scope =
+        canonical_family_formulation_audit_scope(
+            ElementFamilyKind::beam_1d,
             formulation_kind);
 };
 
 template <>
 struct BeamKinematicFormulationTraits<Corotational> {
-    static constexpr continuum::FormulationKind formulation_kind =
-        continuum::FormulationKind::corotational;
-    static constexpr continuum::FamilyFormulationAuditScope audit_scope =
-        continuum::canonical_family_formulation_audit_scope(
-            continuum::ElementFamilyKind::beam_1d,
+    static constexpr FormulationKind formulation_kind =
+        FormulationKind::corotational;
+    static constexpr FamilyFormulationAuditScope audit_scope =
+        canonical_family_formulation_audit_scope(
+            ElementFamilyKind::beam_1d,
             formulation_kind);
 };
 
-} // namespace beam
+}  // namespace fall_n::kin::beam
 
-namespace continuum {
+namespace fall_n::kin {
 
 template <>
 struct FamilyKinematicPolicyAuditTraits<ElementFamilyKind::beam_1d, beam::SmallRotation> {
@@ -680,6 +680,6 @@ struct FamilyKinematicPolicyAuditTraits<ElementFamilyKind::beam_1d, beam::Corota
         beam::BeamKinematicFormulationTraits<beam::Corotational>::audit_scope;
 };
 
-} // namespace continuum
+}  // namespace fall_n::kin
 
 #endif // FALL_N_BEAM_KINEMATIC_POLICY_HH

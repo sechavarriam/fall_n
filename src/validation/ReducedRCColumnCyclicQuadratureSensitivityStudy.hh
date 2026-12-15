@@ -62,8 +62,8 @@ struct ReducedRCColumnCyclicQuadratureSensitivityCaseRow {
     std::size_t beam_nodes{0};
     gauss::Family beam_axis_quadrature_family{
         gauss::Family::legendre};
-    continuum::FormulationKind formulation_kind{
-        continuum::FormulationKind::small_strain};
+    kin::FormulationKind formulation_kind{
+        kin::FormulationKind::small_strain};
     ReducedRCColumnContinuationKind continuation_kind{
         ReducedRCColumnContinuationKind::
             monolithic_incremental_displacement_control};

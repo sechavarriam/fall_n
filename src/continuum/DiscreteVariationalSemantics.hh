@@ -37,7 +37,7 @@
 
 #include "FormulationScopeAudit.hh"
 
-namespace continuum {
+namespace fall_n::kin {
 
 enum class DiscreteKinematicCarrierKind {
     unavailable,
@@ -626,6 +626,6 @@ count_effective_operator_augmentation_paths(
     return count;
 }
 
-} // namespace continuum
+}  // namespace fall_n::kin
 
 #endif // FALL_N_DISCRETE_VARIATIONAL_SEMANTICS_HH

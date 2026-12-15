@@ -50,7 +50,7 @@ TEST_CASE("default load control solves the load steps") {
     ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
     Material<Policy> mat{elastic, ElasticUpdate{}};
 
-    Model<Policy, continuum::SmallStrain, NDOF> M{D, mat};
+    Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -58,7 +58,7 @@ TEST_CASE("default load control solves the load steps") {
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
         M.apply_node_force(id, f_per_node, 0.0, 0.0);
 
-    fall_n::NonlinearAnalysis<Policy, continuum::SmallStrain> nl{&M};
+    fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
 
     // The overload without a scheme uses pure load scaling.
     bool ok = nl.solve_incremental(3);
@@ -76,7 +76,7 @@ TEST_CASE("explicit load control solves the load steps") {
     ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
     Material<Policy> mat{elastic, ElasticUpdate{}};
 
-    Model<Policy, continuum::SmallStrain, NDOF> M{D, mat};
+    Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -84,7 +84,7 @@ TEST_CASE("explicit load control solves the load steps") {
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
         M.apply_node_force(id, f_per_node, 0.0, 0.0);
 
-    fall_n::NonlinearAnalysis<Policy, continuum::SmallStrain> nl{&M};
+    fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
 
     bool ok = nl.solve_incremental(3, 4, fall_n::LoadControl{});
     CHECK(ok);
@@ -105,7 +105,7 @@ TEST_CASE("displacement control on a single dof") {
     ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
     Material<Policy> mat{elastic, ElasticUpdate{}};
 
-    Model<Policy, continuum::SmallStrain, NDOF> M{D, mat};
+    Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
 
     // Fix left face (x = 0)
     M.fix_x(0.0);
@@ -117,7 +117,7 @@ TEST_CASE("displacement control on a single dof") {
     M.setup();
 
     // No external forces — pure displacement control
-    fall_n::NonlinearAnalysis<Policy, continuum::SmallStrain> nl{&M};
+    fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
 
     const double target_disp = 0.005;
     std::vector<double> imposed_vs_total_state_mismatch;
@@ -171,7 +171,7 @@ TEST_CASE("displacement control on several dofs") {
     ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
     Material<Policy> mat{elastic, ElasticUpdate{}};
 
-    Model<Policy, continuum::SmallStrain, NDOF> M{D, mat};
+    Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
 
     // Fix left face
     M.fix_x(0.0);
@@ -188,7 +188,7 @@ TEST_CASE("displacement control on several dofs") {
         0.0  // no proportional load
     };
 
-    fall_n::NonlinearAnalysis<Policy, continuum::SmallStrain> nl{&M};
+    fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
     bool ok = nl.solve_incremental(4, 4, dc);
     CHECK(ok);
 
@@ -203,7 +203,7 @@ TEST_CASE("a constrained dof removes one PETSc global unknown") {
     ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
     Material<Policy> mat{elastic, ElasticUpdate{}};
 
-    Model<Policy, continuum::SmallStrain, NDOF> M_ref{D_ref, mat};
+    Model<Policy, fall_n::kin::SmallStrain, NDOF> M_ref{D_ref, mat};
     M_ref.fix_x(0.0);
     M_ref.setup();
 
@@ -215,7 +215,7 @@ TEST_CASE("a constrained dof removes one PETSc global unknown") {
 
     fall_n::Domain<DIM> D_ctrl;
     create_unit_cube(D_ctrl);
-    Model<Policy, continuum::SmallStrain, NDOF> M_ctrl{D_ctrl, mat};
+    Model<Policy, fall_n::kin::SmallStrain, NDOF> M_ctrl{D_ctrl, mat};
     M_ctrl.fix_x(0.0);
     M_ctrl.constrain_dof(1, 0, 0.0);
     M_ctrl.setup();
@@ -236,7 +236,7 @@ TEST_CASE("batched imposed-value edits are visible after one finalization") {
     ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
     Material<Policy> mat{elastic, ElasticUpdate{}};
 
-    Model<Policy, continuum::SmallStrain, NDOF> M{D, mat};
+    Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_x(0.0);
     M.constrain_dof(1, 0, 0.0);
     M.constrain_dof(3, 0, 0.0);
@@ -266,7 +266,7 @@ TEST_CASE("custom control from a lambda") {
     ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
     Material<Policy> mat{elastic, ElasticUpdate{}};
 
-    Model<Policy, continuum::SmallStrain, NDOF> M{D, mat};
+    Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -274,7 +274,7 @@ TEST_CASE("custom control from a lambda") {
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
         M.apply_node_force(id, f_per_node, 0.0, 0.0);
 
-    fall_n::NonlinearAnalysis<Policy, continuum::SmallStrain> nl{&M};
+    fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
 
     // Custom: sqrt ramping of the load
     auto scheme = fall_n::make_control(
@@ -336,7 +336,7 @@ TEST_CASE("trial residual and tangent evaluation") {
     ContinuumIsotropicElasticMaterial elastic{200.0, 0.3};
     Material<Policy> mat{elastic, ElasticUpdate{}};
 
-    Model<Policy, continuum::SmallStrain, NDOF> M{D, mat};
+    Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -344,7 +344,7 @@ TEST_CASE("trial residual and tangent evaluation") {
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
         M.apply_node_force(id, f_per_node, 0.0, 0.0);
 
-    fall_n::NonlinearAnalysis<Policy, continuum::SmallStrain> nl{&M};
+    fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
     nl.begin_incremental(4, 2, fall_n::LoadControl{});
 
     auto trial_u = nl.clone_solution_vector();
@@ -373,7 +373,7 @@ TEST_CASE("trial residual and tangent evaluation") {
 // =============================================================================
 
 TEST_CASE("control schemes satisfy the incremental control concept") {
-    using ModelT = Model<Policy, continuum::SmallStrain, NDOF>;
+    using ModelT = Model<Policy, fall_n::kin::SmallStrain, NDOF>;
 
     // LoadControl
     static_assert(fall_n::IncrementalControlPolicy<fall_n::LoadControl, ModelT>,

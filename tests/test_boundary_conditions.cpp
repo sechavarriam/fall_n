@@ -48,7 +48,7 @@ constexpr double nu    = 0.3;
 constexpr double X_FIXED = 0.0;
 constexpr double X_TIP   = 10.0;
 
-using BeamModel = Model<ThreeDimensionalMaterial, continuum::SmallStrain, NDOF>;
+using BeamModel = Model<ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF>;
 
 // Largest |u_i| over the local solution vector.
 template <typename ModelT>

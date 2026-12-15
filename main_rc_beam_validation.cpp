@@ -259,7 +259,7 @@ std::vector<StepRecord> run_case(
     PetscOptionsSetValue(nullptr, "-ksp_type",  "preonly");
     PetscOptionsSetValue(nullptr, "-pc_type",   "lu");
 
-    fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, continuum::SmallStrain, 3,
+    fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, kin::SmallStrain, 3,
                       ElemPolicyT> nl{&model};
 
     // Capture full imposed-solution snapshot
@@ -432,7 +432,7 @@ int main(int argc, char** argv)
 
         // Model
         using Policy = ThreeDimensionalMaterial;
-        Model<Policy, continuum::SmallStrain, 3> model{domain, mat};
+        Model<Policy, kin::SmallStrain, 3> model{domain, mat};
 
         // BCs: fix MinZ face, impose rotation on MaxZ face
         auto face_min = grid.face_nodes(mesh::BoxFace::z_min);
@@ -448,7 +448,7 @@ int main(int argc, char** argv)
         model.setup();
 
         auto records = run_case<SingleElementPolicy<
-            ContinuumElement<Policy, 3, continuum::SmallStrain>>>(
+            ContinuumElement<Policy, 3, kin::SmallStrain>>>(
                 model, domain, grid, cfg, vtk_dir, "plain");
 
         write_csv(base_dir + "/moment_rotation_plain.csv", records);
@@ -492,7 +492,7 @@ int main(int argc, char** argv)
         Material<UniaxialMaterial> rebar_mat{steel_inst, InelasticUpdate{}};
 
         using HexElem = ContinuumElement<ThreeDimensionalMaterial, 3,
-                                         continuum::SmallStrain>;
+                                         kin::SmallStrain>;
 
         std::vector<FEM_Element> elements;
         elements.reserve(domain.num_cells());
@@ -514,7 +514,7 @@ int main(int argc, char** argv)
         }
 
         // ── Build model with MultiElementPolicy ────────────────────
-        Model<ThreeDimensionalMaterial, continuum::SmallStrain, 3,
+        Model<ThreeDimensionalMaterial, kin::SmallStrain, 3,
               MultiElementPolicy> model{domain, std::move(elements)};
 
         // BCs: fix MinZ face, impose rotation on MaxZ face

@@ -44,7 +44,7 @@ struct RepresentativeComputationalSliceMatrixRow {
     std::string_view solver_label{};
     ComputationalModelSliceAuditScope audit_scope{};
 
-    [[nodiscard]] constexpr continuum::FamilyFormulationSupportLevel
+    [[nodiscard]] constexpr kin::FamilyFormulationSupportLevel
     family_support_level() const noexcept
     {
         return audit_scope.element_solver_scope.family_formulation_scope.support_level;

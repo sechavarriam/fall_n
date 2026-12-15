@@ -317,7 +317,7 @@ public:
         Material<Policy> mat = clone_concrete_factory_()->create();
 
         // ── 2. Build model from the sub-model's domain ─────────────────
-        Model<Policy, continuum::SmallStrain, NDOF> M{sub.domain, mat};
+        Model<Policy, kin::SmallStrain, NDOF> M{sub.domain, mat};
 
         // ── 3. Apply Dirichlet BCs from beam kinematics (both end faces)
         for (const auto& [nid, u] : sub.bc_min_z)
@@ -341,7 +341,7 @@ public:
         // Solver configuration comes from the typed NonlinearSolveProfile that
         // solve_incremental applies on every attempt (newton + backtracking,
         // KSPPREONLY + PCLU); no global PETSc options are mutated here.
-        fall_n::NonlinearAnalysis<Policy, continuum::SmallStrain, NDOF> nl{&M};
+        fall_n::NonlinearAnalysis<Policy, kin::SmallStrain, NDOF> nl{&M};
 
         // Save a snapshot of the full imposed displacement vector
         Vec u_full;
@@ -468,7 +468,7 @@ public:
             make_rebar_factory_(steel)->create();
 
         // ── 2. Build heterogeneous element vector ──────────────────
-        using HexElement = ContinuumElement<Policy, NDOF, continuum::SmallStrain>;
+        using HexElement = ContinuumElement<Policy, NDOF, kin::SmallStrain>;
 
         std::vector<FEM_Element> all_elements;
         all_elements.reserve(sub.domain.num_cells());
@@ -489,7 +489,7 @@ public:
         }
 
         // ── 3. Build model with MultiElementPolicy ─────────────────
-        Model<Policy, continuum::SmallStrain, NDOF, MultiElementPolicy>
+        Model<Policy, kin::SmallStrain, NDOF, MultiElementPolicy>
             M{sub.domain, std::move(all_elements)};
 
         // ── 4. Apply Dirichlet BCs ─────────────────────────────────
@@ -515,7 +515,7 @@ public:
         // Solver configuration comes from the typed NonlinearSolveProfile that
         // solve_incremental applies on every attempt (newton + backtracking,
         // KSPPREONLY + PCLU); no global PETSc options are mutated here.
-        fall_n::NonlinearAnalysis<Policy, continuum::SmallStrain, NDOF,
+        fall_n::NonlinearAnalysis<Policy, kin::SmallStrain, NDOF,
                           MultiElementPolicy> nl{&M};
 
         if (!sub.rebar_embeddings.empty()) {

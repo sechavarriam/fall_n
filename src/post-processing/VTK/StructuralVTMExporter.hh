@@ -1134,7 +1134,7 @@ void dispatch_supported_structural(const StructuralElement& element, F&& visitor
         visitor(*beam);
         return;
     }
-    if (const auto* beam = element.template as<BeamElement<TimoshenkoBeam3D, 3, beam::Corotational>>()) {
+    if (const auto* beam = element.template as<BeamElement<TimoshenkoBeam3D, 3, kin::beam::Corotational>>()) {
         visitor(*beam);
         return;
     }

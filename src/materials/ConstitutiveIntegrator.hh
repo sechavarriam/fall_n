@@ -75,7 +75,7 @@ template <typename ConstitutiveSiteT>
 using RelationType = std::remove_cvref_t<decltype(std::declval<const ConstitutiveSiteT&>().constitutive_relation())>;
 
 template <typename ConstitutiveSiteT, std::size_t dim>
-using ContinuumKinematicsT = continuum::ConstitutiveKinematics<dim>;
+using ContinuumKinematicsT = fall_n::kin::ConstitutiveKinematics<dim>;
 
 template <typename ConstitutiveSiteT, std::size_t dim>
 [[nodiscard]] inline auto fallback_continuum_response(
@@ -210,7 +210,7 @@ struct PassThroughIntegrator {
                   ConstitutiveSiteT::dim == dim)
     [[nodiscard]] auto compute_response(
         const ConstitutiveSiteT& site,
-        const continuum::ConstitutiveKinematics<dim>& kin) const
+        const fall_n::kin::ConstitutiveKinematics<dim>& kin) const
         -> typename ConstitutiveSiteT::ConjugateT
     {
         return constitutive_integrators::fallback_continuum_response(site, kin);
@@ -221,7 +221,7 @@ struct PassThroughIntegrator {
                   ConstitutiveSiteT::dim == dim)
     [[nodiscard]] auto tangent(
         const ConstitutiveSiteT& site,
-        const continuum::ConstitutiveKinematics<dim>& kin) const
+        const fall_n::kin::ConstitutiveKinematics<dim>& kin) const
         -> typename ConstitutiveSiteT::TangentT
     {
         return constitutive_integrators::fallback_continuum_tangent(site, kin);
@@ -240,7 +240,7 @@ struct PassThroughIntegrator {
                   ConstitutiveSiteT::dim == dim)
     void commit(
         ConstitutiveSiteT&,
-        const continuum::ConstitutiveKinematics<dim>&) const
+        const fall_n::kin::ConstitutiveKinematics<dim>&) const
     {
         // No-op by design: preserves the legacy elastic workflow.
     }
@@ -302,7 +302,7 @@ struct EmbeddedRelationIntegrator {
                   ConstitutiveSiteT::dim == dim)
     [[nodiscard]] auto compute_response(
         const ConstitutiveSiteT& site,
-        const continuum::ConstitutiveKinematics<dim>& kin) const
+        const fall_n::kin::ConstitutiveKinematics<dim>& kin) const
         -> typename ConstitutiveSiteT::ConjugateT
     {
         return constitutive_integrators::fallback_continuum_response(site, kin);
@@ -313,7 +313,7 @@ struct EmbeddedRelationIntegrator {
                   ConstitutiveSiteT::dim == dim)
     [[nodiscard]] auto tangent(
         const ConstitutiveSiteT& site,
-        const continuum::ConstitutiveKinematics<dim>& kin) const
+        const fall_n::kin::ConstitutiveKinematics<dim>& kin) const
         -> typename ConstitutiveSiteT::TangentT
     {
         return constitutive_integrators::fallback_continuum_tangent(site, kin);
@@ -332,7 +332,7 @@ struct EmbeddedRelationIntegrator {
                   ConstitutiveSiteT::dim == dim)
     void commit(
         ConstitutiveSiteT& site,
-        const continuum::ConstitutiveKinematics<dim>& kin) const
+        const fall_n::kin::ConstitutiveKinematics<dim>& kin) const
     {
         constitutive_integrators::fallback_continuum_commit(site, kin);
     }
@@ -411,7 +411,7 @@ struct ContinuumLocalProblemIntegrator {
                   ConstitutiveSiteT::dim == dim)
     [[nodiscard]] auto compute_response(
         const ConstitutiveSiteT& site,
-        const continuum::ConstitutiveKinematics<dim>& kin) const
+        const fall_n::kin::ConstitutiveKinematics<dim>& kin) const
         -> typename ConstitutiveSiteT::ConjugateT
     {
         using RelationT = typename ConstitutiveSiteT::RelationT;
@@ -435,7 +435,7 @@ struct ContinuumLocalProblemIntegrator {
                   ConstitutiveSiteT::dim == dim)
     [[nodiscard]] auto tangent(
         const ConstitutiveSiteT& site,
-        const continuum::ConstitutiveKinematics<dim>& kin) const
+        const fall_n::kin::ConstitutiveKinematics<dim>& kin) const
         -> typename ConstitutiveSiteT::TangentT
     {
         using RelationT = typename ConstitutiveSiteT::RelationT;
@@ -467,7 +467,7 @@ struct ContinuumLocalProblemIntegrator {
                   ConstitutiveSiteT::dim == dim)
     void commit(
         ConstitutiveSiteT& site,
-        const continuum::ConstitutiveKinematics<dim>& kin) const
+        const fall_n::kin::ConstitutiveKinematics<dim>& kin) const
     {
         using RelationT = typename ConstitutiveSiteT::RelationT;
         if constexpr (ContinuumLocalProblemPolicy<LocalProblemT, RelationT> &&

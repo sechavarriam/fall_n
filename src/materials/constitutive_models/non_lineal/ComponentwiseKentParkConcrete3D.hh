@@ -284,7 +284,7 @@ public:
     }
 
     [[nodiscard]] ConjugateT compute_response(
-        const continuum::ConstitutiveKinematics<3>& kin,
+        const fall_n::kin::ConstitutiveKinematics<3>& kin,
         const InternalVariablesT& alpha) const
     {
         return compute_response(
@@ -293,7 +293,7 @@ public:
     }
 
     [[nodiscard]] TangentT tangent(
-        const continuum::ConstitutiveKinematics<3>& kin,
+        const fall_n::kin::ConstitutiveKinematics<3>& kin,
         const InternalVariablesT& alpha) const
     {
         return tangent(
@@ -303,7 +303,7 @@ public:
 
     void commit(
         InternalVariablesT& alpha,
-        const continuum::ConstitutiveKinematics<3>& kin) const
+        const fall_n::kin::ConstitutiveKinematics<3>& kin) const
     {
         commit(alpha, continuum::make_kinematic_measure<KinematicT>(kin));
     }

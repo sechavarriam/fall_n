@@ -32,7 +32,7 @@ constexpr auto matrix =
 constexpr bool reduced_rc_column_matrix_counts_are_honest()
 {
     using fall_n::ReducedRCColumnStructuralSupportKind;
-    using continuum::FormulationKind;
+    using fall_n::kin::FormulationKind;
 
     return matrix.size() == 144 &&
            fall_n::canonical_reduced_rc_column_phase3_baseline_case_count_v == 36 &&
@@ -43,28 +43,28 @@ constexpr bool reduced_rc_column_matrix_counts_are_honest()
            fall_n::canonical_reduced_rc_column_structural_case_count_v<
                ReducedRCColumnStructuralSupportKind::unavailable_in_current_family> == 72 &&
            fall_n::canonical_reduced_rc_column_structural_formulation_count_v<
-               FormulationKind::small_strain> == 36 &&
+               fall_n::kin::FormulationKind::small_strain> == 36 &&
            fall_n::canonical_reduced_rc_column_structural_formulation_count_v<
-               FormulationKind::corotational> == 36 &&
+               fall_n::kin::FormulationKind::corotational> == 36 &&
            fall_n::canonical_reduced_rc_column_structural_formulation_count_v<
-               FormulationKind::total_lagrangian> == 36 &&
+               fall_n::kin::FormulationKind::total_lagrangian> == 36 &&
            fall_n::canonical_reduced_rc_column_structural_formulation_count_v<
-               FormulationKind::updated_lagrangian> == 36;
+               fall_n::kin::FormulationKind::updated_lagrangian> == 36;
 }
 
 constexpr bool only_small_strain_cases_can_anchor_the_current_phase3_baseline()
 {
-    using continuum::FormulationKind;
+    using fall_n::kin::FormulationKind;
 
     for (const auto& row : matrix) {
         if (row.is_current_baseline_case()) {
-            if (row.formulation_kind != FormulationKind::small_strain ||
+            if (row.formulation_kind != fall_n::kin::FormulationKind::small_strain ||
                 !row.has_runtime_path ||
                 !row.keeps_compile_time_hot_path_static) {
                 return false;
             }
         } else {
-            if (row.formulation_kind == FormulationKind::small_strain &&
+            if (row.formulation_kind == fall_n::kin::FormulationKind::small_strain &&
                 row.has_runtime_path &&
                 !row.can_anchor_phase3_structural_baseline) {
                 return false;
@@ -77,28 +77,28 @@ constexpr bool only_small_strain_cases_can_anchor_the_current_phase3_baseline()
 
 constexpr bool blocked_rows_distinguish_corotational_extension_from_tl_ul_absence()
 {
-    using continuum::FormulationKind;
+    using fall_n::kin::FormulationKind;
 
     bool found_corotational = false;
     bool found_tl = false;
     bool found_ul = false;
 
     for (const auto& row : matrix) {
-        if (row.formulation_kind == FormulationKind::corotational) {
+        if (row.formulation_kind == fall_n::kin::FormulationKind::corotational) {
             found_corotational = true;
             if (!row.requires_new_kinematic_extension ||
                 row.requires_new_beam_family_or_formulation ||
                 row.has_runtime_path) {
                 return false;
             }
-        } else if (row.formulation_kind == FormulationKind::total_lagrangian) {
+        } else if (row.formulation_kind == fall_n::kin::FormulationKind::total_lagrangian) {
             found_tl = true;
             if (row.requires_new_kinematic_extension ||
                 !row.requires_new_beam_family_or_formulation ||
                 row.has_runtime_path) {
                 return false;
             }
-        } else if (row.formulation_kind == FormulationKind::updated_lagrangian) {
+        } else if (row.formulation_kind == fall_n::kin::FormulationKind::updated_lagrangian) {
             found_ul = true;
             if (row.requires_new_kinematic_extension ||
                 !row.requires_new_beam_family_or_formulation ||

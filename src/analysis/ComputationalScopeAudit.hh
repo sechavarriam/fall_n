@@ -33,33 +33,33 @@ namespace fall_n {
 template <typename ElementT>
 concept AuditedFiniteElementType = requires {
     { std::remove_cvref_t<ElementT>::element_family_kind } ->
-        std::convertible_to<continuum::ElementFamilyKind>;
+        std::convertible_to<kin::ElementFamilyKind>;
     { std::remove_cvref_t<ElementT>::formulation_kind } ->
-        std::convertible_to<continuum::FormulationKind>;
+        std::convertible_to<kin::FormulationKind>;
     { std::remove_cvref_t<ElementT>::family_formulation_audit_scope.supports_normatively() } ->
         std::convertible_to<bool>;
 };
 
 template <AuditedFiniteElementType ElementT>
-inline constexpr continuum::ElementFamilyKind element_family_kind_v =
+inline constexpr kin::ElementFamilyKind element_family_kind_v =
     std::remove_cvref_t<ElementT>::element_family_kind;
 
 template <AuditedFiniteElementType ElementT>
-inline constexpr continuum::FormulationKind element_formulation_kind_v =
+inline constexpr kin::FormulationKind element_formulation_kind_v =
     std::remove_cvref_t<ElementT>::formulation_kind;
 
 template <AuditedFiniteElementType ElementT>
-inline constexpr continuum::FamilyFormulationAuditScope element_family_formulation_audit_scope_v =
+inline constexpr kin::FamilyFormulationAuditScope element_family_formulation_audit_scope_v =
     std::remove_cvref_t<ElementT>::family_formulation_audit_scope;
 
 struct ElementAnalysisRouteAuditScope {
-    continuum::ElementFamilyKind element_family{
-        continuum::ElementFamilyKind::continuum_solid_3d};
-    continuum::FormulationKind formulation_kind{
-        continuum::FormulationKind::small_strain};
+    kin::ElementFamilyKind element_family{
+        kin::ElementFamilyKind::continuum_solid_3d};
+    kin::FormulationKind formulation_kind{
+        kin::FormulationKind::small_strain};
     AnalysisRouteKind route_kind{AnalysisRouteKind::linear_static};
 
-    continuum::FamilyFormulationAuditScope family_formulation_scope{};
+    kin::FamilyFormulationAuditScope family_formulation_scope{};
     AnalysisRouteAuditScope route_scope{};
     FamilyFormulationAnalysisRouteAuditScope family_formulation_route_scope{};
 

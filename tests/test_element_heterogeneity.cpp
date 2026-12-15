@@ -275,7 +275,7 @@ TEST_CASE("ContinuumElement commit and revert chain") {
     ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
     Material<Policy> mat{elastic_site, ElasticUpdate{}};
 
-    Model<Policy, continuum::SmallStrain, NDOF> M{D, mat};
+    Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -311,7 +311,7 @@ TEST_CASE("revert after a converged SNES solve") {
     ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
     Material<Policy> mat{elastic_site, ElasticUpdate{}};
 
-    Model<Policy, continuum::SmallStrain, NDOF> M{D, mat};
+    Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -320,7 +320,7 @@ TEST_CASE("revert after a converged SNES solve") {
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
         M.apply_node_force(id, f_per_node, 0.0, 0.0);
 
-    fall_n::NonlinearAnalysis<Policy, continuum::SmallStrain> nl{&M};
+    fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
     bool ok = nl.solve_incremental(2);
     REQUIRE(ok);
 
@@ -343,7 +343,7 @@ TEST_CASE("revert after a converged SNES solve") {
 
 TEST_CASE("ElementPolicy type traits") {
     using HomoPolicy = SingleElementPolicy<
-        ContinuumElement<ThreeDimensionalMaterial, NDOF, continuum::SmallStrain>>;
+        ContinuumElement<ThreeDimensionalMaterial, NDOF, fall_n::kin::SmallStrain>>;
 
     static_assert(ElementPolicyLike<HomoPolicy>,
         "SingleElementPolicy must satisfy ElementPolicyLike");

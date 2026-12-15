@@ -149,7 +149,7 @@ beam_axis_quadrature_family_label(gauss::Family family) noexcept
 [[nodiscard]] std::string make_case_id(
     std::size_t beam_nodes,
     gauss::Family family,
-    continuum::FormulationKind formulation_kind)
+    kin::FormulationKind formulation_kind)
 {
     std::string case_id = "n";
     if (beam_nodes < 10) {
@@ -159,7 +159,7 @@ beam_axis_quadrature_family_label(gauss::Family family) noexcept
     case_id += "_";
     case_id += beam_axis_quadrature_family_key(family);
     case_id += "_";
-    case_id += continuum::to_string(formulation_kind);
+    case_id += kin::to_string(formulation_kind);
     return case_id;
 }
 
@@ -258,7 +258,7 @@ void write_case_rows_csv(
             << row.reference_case_id << ","
             << row.beam_nodes << ","
             << beam_axis_quadrature_family_key(row.beam_axis_quadrature_family) << ","
-            << continuum::to_string(row.formulation_kind) << ","
+            << kin::to_string(row.formulation_kind) << ","
             << (row.execution_ok ? 1 : 0) << ","
             << row.positive_branch_point_count << ","
             << row.overlap_point_count << ","
@@ -661,7 +661,7 @@ ReducedRCColumnNodeRefinementResult run_reduced_rc_column_node_refinement_study(
                 payload.row.beam_nodes,
                 beam_axis_quadrature_family_label(
                     payload.row.beam_axis_quadrature_family),
-                continuum::to_string(payload.row.formulation_kind));
+                kin::to_string(payload.row.formulation_kind));
         }
 
         try {

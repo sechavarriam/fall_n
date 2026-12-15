@@ -273,7 +273,7 @@ Voigt point_stress(Element<Policy>& elem, std::size_t gp, const Eigen::VectorXd&
     const auto ref = g->xi(gp);
     const std::array<double, 3> xi{ref[0], ref[1], ref[2]};
     const auto kin = Policy::template evaluate<3>(g, g->num_nodes(), 3, xi, u);
-    const auto constitutive = continuum::make_constitutive_kinematics<Policy>(kin);
+    const auto constitutive = fall_n::kin::make_constitutive_kinematics<Policy>(kin);
     const auto stress = elem.get_material_point(gp).compute_response(constitutive);
     return stress.components();
 }
@@ -328,8 +328,8 @@ void check_state(Law law, const State& state, const Mat3& sigma) {
     const auto material = make_material(law);
     fall_n::Domain<3> D;
     build_hex(D, distorted_corners());
-    Element<continuum::TotalLagrangian> tl{&D.cell(0), material};
-    Element<continuum::UpdatedLagrangian> ul{&D.cell(0), material};
+    Element<fall_n::kin::TotalLagrangian> tl{&D.cell(0), material};
+    Element<fall_n::kin::UpdatedLagrangian> ul{&D.cell(0), material};
 
     // The plain state and the same state followed by a rigid rotation Q: F -> Q F leaves S
     // unchanged and turns sigma into Q sigma Q^T.
@@ -375,8 +375,8 @@ void check_forces(Law law) {
     // Distorted element: the two policies against each other.
     fall_n::Domain<3> D;
     build_hex(D, distorted_corners());
-    Element<continuum::TotalLagrangian> tl{&D.cell(0), material};
-    Element<continuum::UpdatedLagrangian> ul{&D.cell(0), material};
+    Element<fall_n::kin::TotalLagrangian> tl{&D.cell(0), material};
+    Element<fall_n::kin::UpdatedLagrangian> ul{&D.cell(0), material};
     const Eigen::VectorXd u = nodal_motion(D.cell(0), F, translation);
     const Eigen::VectorXd f_tl = tl.compute_internal_force_vector(u);
     const Eigen::VectorXd f_ul = ul.compute_internal_force_vector(u);
@@ -386,8 +386,8 @@ void check_forces(Law law) {
     // Box element: both policies against the analytical reaction.
     fall_n::Domain<3> B;
     build_hex(B, box_corners());
-    Element<continuum::TotalLagrangian> tl_box{&B.cell(0), material};
-    Element<continuum::UpdatedLagrangian> ul_box{&B.cell(0), material};
+    Element<fall_n::kin::TotalLagrangian> tl_box{&B.cell(0), material};
+    Element<fall_n::kin::UpdatedLagrangian> ul_box{&B.cell(0), material};
     const Eigen::VectorXd u_box = nodal_motion(B.cell(0), F, translation);
     const Eigen::VectorXd reaction = box_reaction(F * second_piola(law, F));
 
@@ -495,7 +495,7 @@ template <typename Policy>
 BlockResult solve_block(Law law, const Mat3& F) {
     using ModelT  = Model<ThreeDimensionalMaterial, Policy, 3>;
     using SolverT = fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, Policy>;
-    constexpr bool total = std::same_as<Policy, continuum::TotalLagrangian>;
+    constexpr bool total = std::same_as<Policy, fall_n::kin::TotalLagrangian>;
 
     fall_n::Domain<3> D;
     build_block(D);
@@ -600,8 +600,8 @@ TEST_CASE("total and updated Lagrangian assemble the same force for a homogeneou
 
 TEST_CASE("rigid rotations about a skew axis give no stress and no internal force") {
     for (const double degrees : {30.0, 90.0}) {
-        check_rigid<continuum::TotalLagrangian>("TL", degrees);
-        check_rigid<continuum::UpdatedLagrangian>("UL", degrees);
+        check_rigid<fall_n::kin::TotalLagrangian>("TL", degrees);
+        check_rigid<fall_n::kin::UpdatedLagrangian>("UL", degrees);
     }
 }
 
@@ -611,7 +611,7 @@ TEST_CASE("rigid rotations about a skew axis give no stress and no internal forc
 
 TEST_CASE("total Lagrangian block recovers the homogeneous state and reports E and S") {
     for (const Law law : {Law::svk, Law::neo_hookean}) {
-        const BlockResult r = solve_block<continuum::TotalLagrangian>(law, block_gradient());
+        const BlockResult r = solve_block<fall_n::kin::TotalLagrangian>(law, block_gradient());
         const std::string prefix = std::string{law_name(law)} + " TL block";
         report(prefix + ", centre node displacement error over |u|", r.displacement,
                state_tol, "exact: homogeneous motion");
@@ -624,7 +624,7 @@ TEST_CASE("total Lagrangian block recovers the homogeneous state and reports E a
 
 TEST_CASE("updated Lagrangian block recovers the homogeneous state and reports e") {
     for (const Law law : {Law::svk, Law::neo_hookean}) {
-        const BlockResult r = solve_block<continuum::UpdatedLagrangian>(law, block_gradient());
+        const BlockResult r = solve_block<fall_n::kin::UpdatedLagrangian>(law, block_gradient());
         const std::string prefix = std::string{law_name(law)} + " UL block";
         report(prefix + ", centre node displacement error over |u|", r.displacement,
                state_tol, "exact: homogeneous motion");
@@ -640,7 +640,7 @@ TEST_CASE("updated Lagrangian block recovers the homogeneous state and reports e
 // where 2 e + I is not positive definite for this motion.
 TEST_CASE("updated Lagrangian model state reports the Cauchy stress") {
     for (const Law law : {Law::svk, Law::neo_hookean}) {
-        const BlockResult r = solve_block<continuum::UpdatedLagrangian>(law, block_gradient());
+        const BlockResult r = solve_block<fall_n::kin::UpdatedLagrangian>(law, block_gradient());
         report(std::string{law_name(law)} +
                    " UL block, model-state stress against sigma, largest error over max |sigma|",
                r.stress, state_tol, law_source(law));
@@ -655,14 +655,14 @@ TEST_CASE("stress queries without a displacement vector") {
     fall_n::Domain<3> D;
     build_hex(D, distorted_corners());
 
-    Element<continuum::TotalLagrangian> tl{&D.cell(0), material};
+    Element<fall_n::kin::TotalLagrangian> tl{&D.cell(0), material};
     CHECK(tl.reported_stress_input(nullptr).size() == 0);
     const FEM_Element wrapped{tl};
     std::vector<GaussPointSnapshot> snapshots;
     CHECK_NOTHROW(snapshots = wrapped.gauss_point_snapshots(nullptr));
     CHECK(snapshots.size() == tl.num_integration_points());
 
-    Element<continuum::UpdatedLagrangian> ul{&D.cell(0), material};
+    Element<fall_n::kin::UpdatedLagrangian> ul{&D.cell(0), material};
     CHECK_THROWS_AS(static_cast<void>(ul.reported_stress_input(nullptr)),
                     std::invalid_argument);
 }

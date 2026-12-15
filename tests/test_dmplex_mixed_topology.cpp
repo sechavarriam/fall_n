@@ -12,7 +12,7 @@ using BeamElem = BeamElement<TimoshenkoBeam3D, 3>;
 using ShellElem = ShellElement<MindlinReissnerShell3D>;
 using StructuralPolicy = SingleElementPolicy<StructuralElement>;
 using StructuralModel =
-    Model<TimoshenkoBeam3D, continuum::SmallStrain, 6, StructuralPolicy>;
+    Model<TimoshenkoBeam3D, fall_n::kin::SmallStrain, 6, StructuralPolicy>;
 
 // One two-node beam and one four-node shell sharing an edge.
 fall_n::Domain<3> make_mixed_domain() {

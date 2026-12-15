@@ -2501,7 +2501,7 @@ int main(int argc, char** argv)
     int status = 1;
     try {
         const Options options = parse_args(argc, argv);
-        status = run_beam_trial<continuum::Corotational>(options);
+        status = run_beam_trial<fall_n::kin::Corotational>(options);
     } catch (const std::exception& error) {
         std::cerr << "beam benchmark error: " << error.what() << "\n";
         status = 2;

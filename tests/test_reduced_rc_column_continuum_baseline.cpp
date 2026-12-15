@@ -288,9 +288,9 @@ LinearizedPreloadSolveSummary solve_linearized_preload_slice(
     ReducedRCColumnContinuumAxialPreloadTransferMode transfer_mode)
 {
     using ContinuumElemT =
-        ContinuumElement<ThreeDimensionalMaterial, 3, continuum::SmallStrain>;
+        ContinuumElement<ThreeDimensionalMaterial, 3, kin::SmallStrain>;
     using ModelT =
-        Model<ThreeDimensionalMaterial, continuum::SmallStrain, 3, MultiElementPolicy>;
+        Model<ThreeDimensionalMaterial, kin::SmallStrain, 3, MultiElementPolicy>;
 
     const ReducedRCColumnReferenceSpec spec{};
     const auto rebar = make_structural_matched_eight_bar_rebar(spec);
@@ -1326,9 +1326,9 @@ int main()
 
     {
         using ContinuumElemT =
-            ContinuumElement<ThreeDimensionalMaterial, 3, continuum::SmallStrain>;
+            ContinuumElement<ThreeDimensionalMaterial, 3, kin::SmallStrain>;
         using ModelT =
-            Model<ThreeDimensionalMaterial, continuum::SmallStrain, 3, MultiElementPolicy>;
+            Model<ThreeDimensionalMaterial, kin::SmallStrain, 3, MultiElementPolicy>;
 
         mesh::BoxSpec prism{
             .width = 0.3,

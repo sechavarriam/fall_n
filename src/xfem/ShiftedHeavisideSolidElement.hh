@@ -102,7 +102,7 @@ struct XFEMEnrichedCellIntegrationAudit {
 // with arbitrary normals; each plane receives its own enriched vector block
 // and its own cohesive-surface state.
 template <typename MaterialPolicy,
-          typename KinematicPolicy = continuum::SmallStrain>
+          typename KinematicPolicy = kin::SmallStrain>
     requires ShiftedHeavisideKinematicPolicy<KinematicPolicy>
 class ShiftedHeavisideSolidElement {
 public:
@@ -119,14 +119,14 @@ public:
 
     static constexpr std::size_t dim = 3;
     static constexpr std::size_t standard_dofs = dim;
-    static constexpr continuum::ElementFamilyKind element_family_kind =
-        continuum::ElementFamilyKind::continuum_solid_3d;
-    static constexpr continuum::FormulationKind formulation_kind =
-        continuum::KinematicFormulationTraits<KinematicPolicy>::
+    static constexpr kin::ElementFamilyKind element_family_kind =
+        kin::ElementFamilyKind::continuum_solid_3d;
+    static constexpr kin::FormulationKind formulation_kind =
+        kin::KinematicFormulationTraits<KinematicPolicy>::
             formulation_kind;
-    static constexpr continuum::FamilyFormulationAuditScope
+    static constexpr kin::FamilyFormulationAuditScope
         family_formulation_audit_scope =
-            continuum::KinematicFormulationTraits<
+            kin::KinematicFormulationTraits<
                 KinematicPolicy>::family_audit_scope;
 
 private:
@@ -327,7 +327,7 @@ private:
     [[nodiscard]] Eigen::Matrix<double, Eigen::Dynamic, 3>
     physical_gradients_(const std::array<double, 3>& xi) const
     {
-        return continuum::detail::physical_gradients<dim>(
+        return kin::physical_gradients<dim>(
             geometry_,
             num_nodes(),
             xi);
@@ -358,7 +358,7 @@ private:
             slot_at);
     }
 
-    [[nodiscard]] continuum::GPKinematics<dim> shifted_heaviside_kinematics_(
+    [[nodiscard]] kin::GPKinematics<dim> shifted_heaviside_kinematics_(
         const std::array<double, 3>& xi,
         const Eigen::VectorXd& u_e) const
     {
@@ -1699,7 +1699,7 @@ public:
             const auto strain = strain_state_(kin.strain_voigt);
             const auto sigma = material_points_[gp].compute_response(strain);
             const auto sigma_assembly =
-                continuum::assembly_stress_voigt<KinematicPolicy, dim>(
+                kin::assembly_stress_voigt<KinematicPolicy, dim>(
                     sigma.components(),
                     kin);
             const double volume_factor =
@@ -1730,7 +1730,7 @@ public:
             const auto strain = strain_state_(kin.strain_voigt);
             const auto C = material_points_[gp].tangent(strain);
             const auto C_assembly =
-                continuum::assembly_tangent_matrix<KinematicPolicy, dim>(
+                kin::assembly_tangent_matrix<KinematicPolicy, dim>(
                     C,
                     kin);
             const double volume_factor =

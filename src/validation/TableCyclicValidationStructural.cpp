@@ -16,7 +16,7 @@ std::vector<StepRecord> run_case0(const std::string& out_dir,
     constexpr std::size_t N = 3;
     using BeamPolicy = SingleElementPolicy<TimoshenkoBeamN<N>>;
     using BeamModel  =
-        Model<TimoshenkoBeam3D, continuum::SmallStrain, NDOF, BeamPolicy>;
+        Model<TimoshenkoBeam3D, kin::SmallStrain, NDOF, BeamPolicy>;
 
     Domain<3> domain;
     PetscInt tag = 0;
@@ -65,7 +65,7 @@ std::vector<StepRecord> run_case0(const std::string& out_dir,
     PetscOptionsSetValue(nullptr, "-ksp_type", "preonly");
     PetscOptionsSetValue(nullptr, "-pc_type", "lu");
 
-    fall_n::NonlinearAnalysis<TimoshenkoBeam3D, continuum::SmallStrain, NDOF,
+    fall_n::NonlinearAnalysis<TimoshenkoBeam3D, kin::SmallStrain, NDOF,
                       BeamPolicy>
         nl{&model};
 
@@ -116,7 +116,7 @@ static std::vector<StepRecord> run_case1_impl(
 
     using BeamPolicy = SingleElementPolicy<TimoshenkoBeamN<N>>;
     using BeamModel  =
-        Model<TimoshenkoBeam3D, continuum::SmallStrain, NDOF, BeamPolicy>;
+        Model<TimoshenkoBeam3D, kin::SmallStrain, NDOF, BeamPolicy>;
 
     Domain<3> domain;
     PetscInt tag = 0;
@@ -168,7 +168,7 @@ static std::vector<StepRecord> run_case1_impl(
     PetscOptionsSetValue(nullptr, "-ksp_type", "preonly");
     PetscOptionsSetValue(nullptr, "-pc_type", "lu");
 
-    fall_n::NonlinearAnalysis<TimoshenkoBeam3D, continuum::SmallStrain, NDOF,
+    fall_n::NonlinearAnalysis<TimoshenkoBeam3D, kin::SmallStrain, NDOF,
                       BeamPolicy>
         nl{&model};
 
@@ -283,9 +283,9 @@ static std::vector<StepRecord> run_case2_impl(
                                          InelasticUpdate{}};
 
     using HexElem =
-        ContinuumElement<ThreeDimensionalMaterial, 3, continuum::SmallStrain>;
+        ContinuumElement<ThreeDimensionalMaterial, 3, kin::SmallStrain>;
     using MixedModel =
-        Model<ThreeDimensionalMaterial, continuum::SmallStrain, 3,
+        Model<ThreeDimensionalMaterial, kin::SmallStrain, 3,
               MultiElementPolicy>;
 
     std::vector<FEM_Element> elements;
@@ -353,7 +353,7 @@ static std::vector<StepRecord> run_case2_impl(
     PetscOptionsSetValue(nullptr, "-ksp_type", "preonly");
     PetscOptionsSetValue(nullptr, "-pc_type", "lu");
 
-    fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, continuum::SmallStrain, 3,
+    fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, kin::SmallStrain, 3,
                       MultiElementPolicy>
         nl{&model};
 
@@ -551,7 +551,7 @@ std::vector<StepRecord> run_case3(const std::string& out_dir,
     PetscOptionsSetValue(nullptr, "-ksp_type", "preonly");
     PetscOptionsSetValue(nullptr, "-pc_type", "lu");
 
-    fall_n::NonlinearAnalysis<TimoshenkoBeam3D, continuum::SmallStrain, NDOF,
+    fall_n::NonlinearAnalysis<TimoshenkoBeam3D, kin::SmallStrain, NDOF,
                       StructPolicy>
         nl{&model};
     std::filesystem::create_directories(out_dir + "/recorders");

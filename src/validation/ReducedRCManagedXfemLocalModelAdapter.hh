@@ -137,10 +137,10 @@ public:
         fall_n::xfem::ShiftedHeavisideSolidElement<ThreeDimensionalMaterial>;
     using XFEMPolicy = SingleElementPolicy<XFEMElement>;
     using XFEMModel =
-        Model<ThreeDimensionalMaterial, continuum::SmallStrain, 3, XFEMPolicy>;
+        Model<ThreeDimensionalMaterial, kin::SmallStrain, 3, XFEMPolicy>;
     using XFEMAnalysis =
         fall_n::NonlinearAnalysis<ThreeDimensionalMaterial,
-                          continuum::SmallStrain,
+                          kin::SmallStrain,
                           3,
                           XFEMPolicy>;
 

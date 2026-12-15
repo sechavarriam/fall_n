@@ -145,14 +145,14 @@ to_string(IncrementalStateManagementKind kind) noexcept
 }
 
 struct ComputationalVariationalSliceAuditScope {
-    continuum::ElementFamilyKind element_family{
-        continuum::ElementFamilyKind::continuum_solid_3d};
-    continuum::FormulationKind formulation_kind{
-        continuum::FormulationKind::small_strain};
+    kin::ElementFamilyKind element_family{
+        kin::ElementFamilyKind::continuum_solid_3d};
+    kin::FormulationKind formulation_kind{
+        kin::FormulationKind::small_strain};
     AnalysisRouteKind route_kind{AnalysisRouteKind::linear_static};
 
     ComputationalModelSliceAuditScope model_solver_slice{};
-    continuum::DiscreteVariationalSemantics discrete_variational_semantics{};
+    kin::DiscreteVariationalSemantics discrete_variational_semantics{};
 
     GlobalResidualOperatorKind global_residual_operator{
         GlobalResidualOperatorKind::unavailable};
@@ -175,17 +175,17 @@ struct ComputationalVariationalSliceAuditScope {
     has_well_defined_discrete_variational_statement() const noexcept
     {
         return discrete_variational_semantics.kinematic_carrier !=
-                   continuum::DiscreteKinematicCarrierKind::unavailable &&
+                   kin::DiscreteKinematicCarrierKind::unavailable &&
                discrete_variational_semantics.stress_carrier !=
-                   continuum::DiscreteStressCarrierKind::unavailable &&
+                   kin::DiscreteStressCarrierKind::unavailable &&
                discrete_variational_semantics.integration_domain !=
-                   continuum::DiscreteIntegrationDomainKind::unavailable &&
+                   kin::DiscreteIntegrationDomainKind::unavailable &&
                discrete_variational_semantics.residual_construction !=
-                   continuum::DiscreteResidualConstructionKind::unavailable &&
+                   kin::DiscreteResidualConstructionKind::unavailable &&
                discrete_variational_semantics.tangent_composition !=
-                   continuum::DiscreteTangentCompositionKind::unavailable &&
+                   kin::DiscreteTangentCompositionKind::unavailable &&
                discrete_variational_semantics.algorithmic_tangent_source !=
-                   continuum::AlgorithmicTangentSourceKind::unavailable &&
+                   kin::AlgorithmicTangentSourceKind::unavailable &&
                global_residual_operator != GlobalResidualOperatorKind::unavailable &&
                global_tangent_operator != GlobalTangentOperatorKind::unavailable &&
                global_control_semantics != GlobalControlSemanticsKind::unavailable &&
@@ -236,7 +236,7 @@ canonical_computational_variational_slice_audit_scope() noexcept
     const auto model_solver_slice =
         canonical_model_solver_slice_audit_scope<ModelT, SolverT>();
     const auto discrete_variational_semantics =
-        continuum::canonical_family_formulation_discrete_variational_semantics(
+        kin::canonical_family_formulation_discrete_variational_semantics(
             element_family, formulation_kind);
     const auto& route_scope =
         model_solver_slice.element_solver_scope.family_formulation_route_scope;

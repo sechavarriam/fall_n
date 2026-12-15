@@ -58,11 +58,11 @@
 
 template <typename BeamPolicy,
           std::size_t Dim = BeamPolicy::dim,
-          typename KinematicPolicy = beam::SmallRotation,
+          typename KinematicPolicy = fall_n::kin::beam::SmallRotation,
           typename AsmPolicy = assembly::DirectAssembly>
-    requires beam::BeamKinematicPolicyConcept<KinematicPolicy> &&
-             continuum::FamilyNormativelySupportedKinematicPolicy<
-                 continuum::ElementFamilyKind::beam_1d,
+    requires fall_n::kin::beam::BeamKinematicPolicyConcept<KinematicPolicy> &&
+             fall_n::kin::FamilyNormativelySupportedKinematicPolicy<
+                 fall_n::kin::ElementFamilyKind::beam_1d,
                  KinematicPolicy>
 class BeamElement {
 
@@ -70,12 +70,12 @@ class BeamElement {
 
 public:
     using kinematic_policy_type = KinematicPolicy;
-    static constexpr continuum::ElementFamilyKind element_family_kind =
-        continuum::ElementFamilyKind::beam_1d;
-    static constexpr continuum::FormulationKind formulation_kind =
-        beam::BeamKinematicFormulationTraits<KinematicPolicy>::formulation_kind;
-    static constexpr continuum::FamilyFormulationAuditScope family_formulation_audit_scope =
-        beam::BeamKinematicFormulationTraits<KinematicPolicy>::audit_scope;
+    static constexpr fall_n::kin::ElementFamilyKind element_family_kind =
+        fall_n::kin::ElementFamilyKind::beam_1d;
+    static constexpr fall_n::kin::FormulationKind formulation_kind =
+        fall_n::kin::beam::BeamKinematicFormulationTraits<KinematicPolicy>::formulation_kind;
+    static constexpr fall_n::kin::FamilyFormulationAuditScope family_formulation_audit_scope =
+        fall_n::kin::beam::BeamKinematicFormulationTraits<KinematicPolicy>::audit_scope;
 
 private:
     static constexpr auto dim          = Dim;
@@ -104,8 +104,8 @@ private:
     double density_{0.0};  ///< Mass density ρ [force·s²/length⁴] for dynamics
 
     // Element frame (rotation matrix: local → global is Rᵀ)
-    beam::FrameData<Dim> frame0_{};  ///< Reference-configuration frame
-    beam::FrameData<Dim> frame_n_{}; ///< Frame of the last evaluated configuration
+    fall_n::kin::beam::FrameData<Dim> frame0_{};  ///< Reference-configuration frame
+    fall_n::kin::beam::FrameData<Dim> frame_n_{}; ///< Frame of the last evaluated configuration
 
     using KinematicsT = typename KinematicPolicy::template Kinematics<Dim>;
     using LocalVectorT = Eigen::Vector<double, total_dofs>;
@@ -579,7 +579,7 @@ public:
         }
 
         // Transform to global coordinates
-        auto T = beam::SmallRotation::transformation<Dim>(frame0_.R);
+        auto T = fall_n::kin::beam::SmallRotation::transformation<Dim>(frame0_.R);
         return T.transpose() * M_e * T;
     }
 

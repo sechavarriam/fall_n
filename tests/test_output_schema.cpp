@@ -112,9 +112,9 @@ void for_each_table(Visit&& visit)
     visit.template operator()<::FractureHistoryMeasure>("FractureHistoryMeasure");
     visit.template operator()<::KentParkBranch>("KentParkBranch");
     visit.template operator()<::KoBathe3DSolutionMode>("KoBathe3DSolutionMode");
-    visit.template operator()<continuum::FormulationKind>("continuum::FormulationKind");
-    visit.template operator()<continuum::StrainMeasureKind>("continuum::StrainMeasureKind");
-    visit.template operator()<continuum::StressMeasureKind>("continuum::StressMeasureKind");
+    visit.template operator()<fall_n::kin::FormulationKind>("continuum::FormulationKind");
+    visit.template operator()<fall_n::kin::StrainMeasureKind>("continuum::StrainMeasureKind");
+    visit.template operator()<fall_n::kin::StressMeasureKind>("continuum::StressMeasureKind");
 
     // VTK
     visit.template operator()<fall_n::vtk::CrackState>("fall_n::vtk::CrackState");

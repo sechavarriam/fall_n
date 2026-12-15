@@ -1866,7 +1866,7 @@ make_bounded_slip_bridge_parameters(
 
     using XFEMModel = Model<
         ThreeDimensionalMaterial,
-        continuum::SmallStrain,
+        fall_n::kin::SmallStrain,
         3,
         SingleElementPolicy<XFEMElement>>;
     XFEMModel model{domain, std::move(elements)};
@@ -4062,18 +4062,18 @@ template <typename GlobalXFEMKinematicPolicy>
         options.global_xfem_kinematic_formulation);
     if (formulation == "corotational") {
         return run_global_xfem_newton_column_trial_impl<
-            continuum::Corotational>(options, spec, protocol, cohesive);
+            fall_n::kin::Corotational>(options, spec, protocol, cohesive);
     }
     if (formulation == "total-lagrangian") {
         return run_global_xfem_newton_column_trial_impl<
-            continuum::TotalLagrangian>(options, spec, protocol, cohesive);
+            fall_n::kin::TotalLagrangian>(options, spec, protocol, cohesive);
     }
     if (formulation == "updated-lagrangian") {
         return run_global_xfem_newton_column_trial_impl<
-            continuum::UpdatedLagrangian>(options, spec, protocol, cohesive);
+            fall_n::kin::UpdatedLagrangian>(options, spec, protocol, cohesive);
     }
     return run_global_xfem_newton_column_trial_impl<
-        continuum::SmallStrain>(options, spec, protocol, cohesive);
+        fall_n::kin::SmallStrain>(options, spec, protocol, cohesive);
 }
 
 void write_hysteresis_csv(

@@ -51,11 +51,11 @@ template <
     std::size_t       NNodes,
     typename          ShellPolicy,
     typename          MITCPolicy,
-    typename          KinematicPolicy = shell::SmallRotation,
+    typename          KinematicPolicy = fall_n::kin::shell::SmallRotation,
     typename          AsmPolicy       = assembly::DirectAssembly>
-requires shell::ShellKinematicPolicyConcept<KinematicPolicy> &&
-         continuum::FamilyNormativelySupportedKinematicPolicy<
-             continuum::ElementFamilyKind::shell_2d,
+requires fall_n::kin::shell::ShellKinematicPolicyConcept<KinematicPolicy> &&
+         fall_n::kin::FamilyNormativelySupportedKinematicPolicy<
+             fall_n::kin::ElementFamilyKind::shell_2d,
              KinematicPolicy>
 class MITCShellElement {
 
@@ -63,12 +63,12 @@ class MITCShellElement {
 
 public:
     using kinematic_policy_type = KinematicPolicy;
-    static constexpr continuum::ElementFamilyKind element_family_kind =
-        continuum::ElementFamilyKind::shell_2d;
-    static constexpr continuum::FormulationKind formulation_kind =
-        shell::ShellKinematicFormulationTraits<KinematicPolicy>::formulation_kind;
-    static constexpr continuum::FamilyFormulationAuditScope family_formulation_audit_scope =
-        shell::ShellKinematicFormulationTraits<KinematicPolicy>::audit_scope;
+    static constexpr fall_n::kin::ElementFamilyKind element_family_kind =
+        fall_n::kin::ElementFamilyKind::shell_2d;
+    static constexpr fall_n::kin::FormulationKind formulation_kind =
+        fall_n::kin::shell::ShellKinematicFormulationTraits<KinematicPolicy>::formulation_kind;
+    static constexpr fall_n::kin::FamilyFormulationAuditScope family_formulation_audit_scope =
+        fall_n::kin::shell::ShellKinematicFormulationTraits<KinematicPolicy>::audit_scope;
 
 private:
     static constexpr std::size_t dim         = 3;
@@ -661,28 +661,28 @@ public:
 
 // MITC4: 4-node bilinear (backward-compatible with original ShellElement)
 template <typename ShellPolicy = MindlinReissnerShell3D,
-          typename KinPolicy   = shell::SmallRotation>
-using MITC4Shell = MITCShellElement<4, ShellPolicy, mitc::MITC4, KinPolicy>;
+          typename KinPolicy   = fall_n::kin::shell::SmallRotation>
+using MITC4Shell = MITCShellElement<4, ShellPolicy, fall_n::kin::shell::MITC4, KinPolicy>;
 
 // MITC9: 9-node biquadratic
 template <typename ShellPolicy = MindlinReissnerShell3D,
-          typename KinPolicy   = shell::SmallRotation>
-using MITC9Shell = MITCShellElement<9, ShellPolicy, mitc::MITC9, KinPolicy>;
+          typename KinPolicy   = fall_n::kin::shell::SmallRotation>
+using MITC9Shell = MITCShellElement<9, ShellPolicy, fall_n::kin::shell::MITC9, KinPolicy>;
 
 // MITC16: 16-node bicubic
 template <typename ShellPolicy = MindlinReissnerShell3D,
-          typename KinPolicy   = shell::SmallRotation>
-using MITC16Shell = MITCShellElement<16, ShellPolicy, mitc::MITC16, KinPolicy>;
+          typename KinPolicy   = fall_n::kin::shell::SmallRotation>
+using MITC16Shell = MITCShellElement<16, ShellPolicy, fall_n::kin::shell::MITC16, KinPolicy>;
 
 // Corotational variants
 template <typename ShellPolicy = MindlinReissnerShell3D>
-using CorotationalMITC4Shell = MITCShellElement<4, ShellPolicy, mitc::MITC4, shell::Corotational>;
+using CorotationalMITC4Shell = MITCShellElement<4, ShellPolicy, fall_n::kin::shell::MITC4, fall_n::kin::shell::Corotational>;
 
 template <typename ShellPolicy = MindlinReissnerShell3D>
-using CorotationalMITC9Shell = MITCShellElement<9, ShellPolicy, mitc::MITC9, shell::Corotational>;
+using CorotationalMITC9Shell = MITCShellElement<9, ShellPolicy, fall_n::kin::shell::MITC9, fall_n::kin::shell::Corotational>;
 
 template <typename ShellPolicy = MindlinReissnerShell3D>
-using CorotationalMITC16Shell = MITCShellElement<16, ShellPolicy, mitc::MITC16, shell::Corotational>;
+using CorotationalMITC16Shell = MITCShellElement<16, ShellPolicy, fall_n::kin::shell::MITC16, fall_n::kin::shell::Corotational>;
 
 
 // =============================================================================

@@ -40,7 +40,7 @@
 
 #include <fall_n/mesh/Cell.hh>
 
-namespace mitc {
+namespace fall_n::kin::shell {
 
 // =============================================================================
 //  Helper: evaluate in-plane Jacobian at a parametric point
@@ -481,6 +481,6 @@ struct MITC16 {
 };
 
 
-} // namespace mitc
+}  // namespace fall_n::kin::shell
 
 #endif // FALL_N_MITC_SHELL_POLICY_HH

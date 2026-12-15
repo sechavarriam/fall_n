@@ -136,11 +136,11 @@ static constexpr int EVOL_PRINT_INTERVAL = 500;   // progress every 500 steps (=
 // ── Type aliases (small-strain, NDOF=6) ─────────────────────────────────────
 static constexpr std::size_t NDOF = 6;
 using StructPolicy = SingleElementPolicy<StructuralElement>;
-using StructModel  = Model<TimoshenkoBeam3D, continuum::SmallStrain, NDOF, StructPolicy>;
-using DynSolver    = fall_n::DynamicAnalysis<TimoshenkoBeam3D, continuum::SmallStrain, NDOF, StructPolicy>;
+using StructModel  = Model<TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
+using DynSolver    = fall_n::DynamicAnalysis<TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
 
 // Concrete beam element type stored inside StructuralElement
-using BeamElemT = BeamElement<TimoshenkoBeam3D, 3, beam::SmallRotation>;
+using BeamElemT = BeamElement<TimoshenkoBeam3D, 3, kin::beam::SmallRotation>;
 // Concrete shell element type stored inside StructuralElement
 using ShellElemT = MITC4Shell<>;
 

@@ -248,7 +248,7 @@ private:
         }
 
         Eigen::Matrix3d F = Eigen::Matrix3d::Identity();
-        const auto grad = continuum::detail::physical_gradients<dim>(
+        const auto grad = kin::physical_gradients<dim>(
             geometry_,
             num_nodes(),
             local_coordinates_);
@@ -266,7 +266,7 @@ private:
             }
         }
 
-        const auto R = continuum::Corotational::extract_rotation<dim>(
+        const auto R = kin::Corotational::extract_rotation<dim>(
             math::Tensor2<dim>{F});
         return (R.matrix() * axis_).normalized();
     }

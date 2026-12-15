@@ -50,7 +50,7 @@ TEST_CASE("fixed-control bordered adapter closes an elastic load step")
     Material<Policy> material{
         ContinuumIsotropicElasticMaterial{200.0, 0.30},
         ElasticUpdate{}};
-    Model<Policy, continuum::SmallStrain, dim> model{domain, material};
+    Model<Policy, fall_n::kin::SmallStrain, dim> model{domain, material};
     model.fix_x(0.0);
     model.setup();
 
@@ -58,7 +58,7 @@ TEST_CASE("fixed-control bordered adapter closes an elastic load step")
         model.apply_node_force(node_id, 0.25, 0.0, 0.0);
     }
 
-    fall_n::NonlinearAnalysis<Policy, continuum::SmallStrain> analysis{&model};
+    fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> analysis{&model};
     analysis.begin_incremental(1, 0, fall_n::LoadControl{});
 
     auto initial = analysis.clone_solution_vector();
@@ -100,7 +100,7 @@ TEST_CASE("fixed-control bordered adapter closes an elastic load step")
     analysis.accept_external_solution_step(
         result.unknowns.get(),
         result.load_parameter,
-        fall_n::NonlinearAnalysis<Policy, continuum::SmallStrain>::
+        fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain>::
             IncrementStepDiagnostics{
                 .total_newton_iterations = result.iterations,
                 .last_function_norm = result.residual_norm,

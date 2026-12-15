@@ -117,8 +117,8 @@ static constexpr int    DAMAGE_INTERVAL   = 10;      // evaluate damage every 10
 
 // ── Type aliases ──────────────────────────────────────────────────────────────
 using StructuralPolicy = SingleElementPolicy<StructuralElement>;
-using StructuralModel  = Model<TimoshenkoBeam3D, continuum::SmallStrain, NDOF, StructuralPolicy>;
-using DynamicSolver    = fall_n::DynamicAnalysis<TimoshenkoBeam3D, continuum::SmallStrain, NDOF, StructuralPolicy>;
+using StructuralModel  = Model<TimoshenkoBeam3D, fall_n::kin::SmallStrain, NDOF, StructuralPolicy>;
+using DynamicSolver    = fall_n::DynamicAnalysis<TimoshenkoBeam3D, fall_n::kin::SmallStrain, NDOF, StructuralPolicy>;
 
 // ── Formulation selection ─────────────────────────────────────────────────────
 enum class Formulation { LinearElastic, NonlinearSmallStrain, Corotational };
@@ -496,8 +496,8 @@ int main(int argc, char** argv) {
                                      form = Formulation::Corotational;
     }
 
-    using SmallStrainBeam = BeamElement<TimoshenkoBeam3D, 3, beam::SmallRotation>;
-    using CorotBeam       = BeamElement<TimoshenkoBeam3D, 3, beam::Corotational>;
+    using SmallStrainBeam = BeamElement<TimoshenkoBeam3D, 3, fall_n::kin::beam::SmallRotation>;
+    using CorotBeam       = BeamElement<TimoshenkoBeam3D, 3, fall_n::kin::beam::Corotational>;
     using SmallStrainShell = MITC4Shell<>;
     using CorotShell       = CorotationalMITC4Shell<>;
 

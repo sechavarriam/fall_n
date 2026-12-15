@@ -1305,7 +1305,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
     using BeamElemT = TimoshenkoBeamN<N>;
     using BeamPolicy = SingleElementPolicy<BeamElemT>;
     using BeamModel =
-        Model<TimoshenkoBeam3D, continuum::SmallStrain, kReducedRCColumnNDoF, BeamPolicy>;
+        Model<TimoshenkoBeam3D, kin::SmallStrain, kReducedRCColumnNDoF, BeamPolicy>;
 
     const auto& reference_spec = spec.reference_spec;
 
@@ -1369,7 +1369,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
 
     using AnalysisT =
         fall_n::NonlinearAnalysis<TimoshenkoBeam3D,
-                          continuum::SmallStrain,
+                          kin::SmallStrain,
                           kReducedRCColumnNDoF,
                           BeamPolicy>;
 

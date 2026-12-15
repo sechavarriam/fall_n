@@ -171,10 +171,10 @@ static constexpr std::size_t HINGE_ELEMENT = 0;
 // ── Type aliases (table-driver pattern) ──────────────────────────────────────
 static constexpr std::size_t NDOF = 6;
 using StructPolicy = SingleElementPolicy<StructuralElement>;
-using StructModel  = Model<TimoshenkoBeam3D, continuum::SmallStrain, NDOF, StructPolicy>;
-using BeamElemT    = BeamElement<TimoshenkoBeam3D, 3, beam::SmallRotation>;
+using StructModel  = Model<TimoshenkoBeam3D, kin::SmallStrain, NDOF, StructPolicy>;
+using BeamElemT    = BeamElement<TimoshenkoBeam3D, 3, kin::beam::SmallRotation>;
 using ShellElemT   = MITC16Shell<>;
-using MacroSolver  = fall_n::NonlinearAnalysis<TimoshenkoBeam3D, continuum::SmallStrain,
+using MacroSolver  = fall_n::NonlinearAnalysis<TimoshenkoBeam3D, kin::SmallStrain,
                                        NDOF, StructPolicy>;
 using MacroBridge  = BeamMacroBridge<StructModel, BeamElemT>;
 using ColumnFE2Analysis = MultiscaleAnalysis<

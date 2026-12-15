@@ -57,8 +57,8 @@ struct ReducedRCColumnStructuralMatrixRow {
     std::size_t beam_nodes{2};
     gauss::Family beam_axis_quadrature_family{
         gauss::Family::legendre};
-    continuum::FormulationKind formulation_kind{
-        continuum::FormulationKind::small_strain};
+    kin::FormulationKind formulation_kind{
+        kin::FormulationKind::small_strain};
     ReducedRCColumnStructuralSupportKind support_kind{
         ReducedRCColumnStructuralSupportKind::unavailable_in_current_family};
 
@@ -101,23 +101,23 @@ canonical_reduced_rc_column_beam_axis_quadrature_families_v{
     gauss::Family::radau_right
 };
 
-inline constexpr std::array<continuum::FormulationKind, 4>
+inline constexpr std::array<kin::FormulationKind, 4>
 canonical_reduced_rc_column_formulation_kinds_v{
-    continuum::FormulationKind::small_strain,
-    continuum::FormulationKind::corotational,
-    continuum::FormulationKind::total_lagrangian,
-    continuum::FormulationKind::updated_lagrangian
+    kin::FormulationKind::small_strain,
+    kin::FormulationKind::corotational,
+    kin::FormulationKind::total_lagrangian,
+    kin::FormulationKind::updated_lagrangian
 };
 
 [[nodiscard]] constexpr ReducedRCColumnStructuralMatrixRow
 make_reduced_rc_column_structural_matrix_row(
     std::size_t beam_nodes,
     gauss::Family beam_axis_quadrature_family,
-    continuum::FormulationKind formulation_kind) noexcept
+    kin::FormulationKind formulation_kind) noexcept
 {
-    using continuum::FormulationKind;
+    using kin::FormulationKind;
 
-    if (formulation_kind == FormulationKind::small_strain) {
+    if (formulation_kind == kin::FormulationKind::small_strain) {
         return {
             .beam_nodes = beam_nodes,
             .beam_axis_quadrature_family = beam_axis_quadrature_family,
@@ -136,7 +136,7 @@ make_reduced_rc_column_structural_matrix_row(
         };
     }
 
-    if (formulation_kind == FormulationKind::corotational) {
+    if (formulation_kind == kin::FormulationKind::corotational) {
         return {
             .beam_nodes = beam_nodes,
             .beam_axis_quadrature_family = beam_axis_quadrature_family,
@@ -223,7 +223,7 @@ template <std::size_t N>
 [[nodiscard]] constexpr std::size_t
 count_reduced_rc_column_structural_cases_for_formulation(
     const std::array<ReducedRCColumnStructuralMatrixRow, N>& rows,
-    continuum::FormulationKind formulation_kind) noexcept
+    kin::FormulationKind formulation_kind) noexcept
 {
     std::size_t count = 0;
     for (const auto& row : rows) {
@@ -259,7 +259,7 @@ canonical_reduced_rc_column_structural_case_count_v =
     count_reduced_rc_column_structural_cases(
         canonical_reduced_rc_column_structural_matrix_v, SupportKind);
 
-template <continuum::FormulationKind FormulationKindV>
+template <kin::FormulationKind FormulationKindV>
 inline constexpr std::size_t
 canonical_reduced_rc_column_structural_formulation_count_v =
     count_reduced_rc_column_structural_cases_for_formulation(

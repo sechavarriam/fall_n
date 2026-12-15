@@ -40,7 +40,7 @@
 // The KinematicPolicy selects the kinematic formulation (SmallStrain by default).
 template <
     typename MaterialPolicy,
-    typename KinematicPolicy = continuum::SmallStrain,
+    typename KinematicPolicy = fall_n::kin::SmallStrain,
     std::size_t ndofs = MaterialPolicy::dim, //Default: Solid Model with "dim" displacements per node.
     typename ElemPolicy = SingleElementPolicy<ContinuumElement<MaterialPolicy, ndofs, KinematicPolicy>>
     >
@@ -57,11 +57,11 @@ public:
     
     static constexpr std::size_t dim{MaterialPolicy::dim};
     using DofLayoutHook     = std::function<void(fall_n::Domain<dim>&)>;
-    static constexpr continuum::ElementFamilyKind element_family_kind =
+    static constexpr fall_n::kin::ElementFamilyKind element_family_kind =
         element_type::element_family_kind;
-    static constexpr continuum::FormulationKind formulation_kind =
+    static constexpr fall_n::kin::FormulationKind formulation_kind =
         element_type::formulation_kind;
-    static constexpr continuum::FamilyFormulationAuditScope family_formulation_audit_scope =
+    static constexpr fall_n::kin::FamilyFormulationAuditScope family_formulation_audit_scope =
         element_type::family_formulation_audit_scope;
     using checkpoint_type   = ModelCheckpoint<dim, container_type>;
 

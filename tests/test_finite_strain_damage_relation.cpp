@@ -30,33 +30,33 @@ double max_abs_diff_m(const MatA& a, const MatB& b) {
     return (a - b).cwiseAbs().maxCoeff();
 }
 
-[[nodiscard]] ConstitutiveKinematics<3> make_total_lagrangian_kinematics(double lambda_x) {
+[[nodiscard]] fall_n::kin::ConstitutiveKinematics<3> make_total_lagrangian_kinematics(double lambda_x) {
     fall_n::math::Tensor2<3> F = fall_n::math::Tensor2<3>::identity();
     F(0, 0) = lambda_x;
 
-    GPKinematics<3> gp;
+    fall_n::kin::GPKinematics<3> gp;
     gp.F = F;
     gp.detF = F.determinant();
     gp.strain_voigt = fall_n::math::green_lagrange(F).voigt_engineering();
-    return make_constitutive_kinematics<TotalLagrangian>(gp);
+    return fall_n::kin::make_constitutive_kinematics<fall_n::kin::TotalLagrangian>(gp);
 }
 
-[[nodiscard]] ConstitutiveKinematics<3> make_updated_lagrangian_kinematics(double lambda_x) {
+[[nodiscard]] fall_n::kin::ConstitutiveKinematics<3> make_updated_lagrangian_kinematics(double lambda_x) {
     fall_n::math::Tensor2<3> F = fall_n::math::Tensor2<3>::identity();
     F(0, 0) = lambda_x;
 
-    GPKinematics<3> gp;
+    fall_n::kin::GPKinematics<3> gp;
     gp.F = F;
     gp.detF = F.determinant();
     gp.strain_voigt = fall_n::math::green_lagrange(F).voigt_engineering();
-    return make_constitutive_kinematics<UpdatedLagrangian>(gp);
+    return fall_n::kin::make_constitutive_kinematics<fall_n::kin::UpdatedLagrangian>(gp);
 }
 
-[[nodiscard]] ConstitutiveKinematics<3> make_green_lagrange_reference_kinematics(
+[[nodiscard]] fall_n::kin::ConstitutiveKinematics<3> make_green_lagrange_reference_kinematics(
     double E11) {
-    ConstitutiveKinematics<3> kin;
-    kin.active_strain_measure = StrainMeasureKind::green_lagrange;
-    kin.conjugate_stress_measure = StressMeasureKind::second_piola_kirchhoff;
+    fall_n::kin::ConstitutiveKinematics<3> kin;
+    kin.active_strain_measure = fall_n::kin::StrainMeasureKind::green_lagrange;
+    kin.conjugate_stress_measure = fall_n::kin::StressMeasureKind::second_piola_kirchhoff;
     kin.green_lagrange_strain = fall_n::math::SymmetricTensor2<3>{E11, 0.0, 0.0, 0.0, 0.0, 0.0};
     kin.infinitesimal_strain = kin.green_lagrange_strain;
     kin.almansi_strain = kin.green_lagrange_strain;

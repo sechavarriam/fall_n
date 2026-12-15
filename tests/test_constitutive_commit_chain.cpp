@@ -198,7 +198,7 @@ TEST_CASE("SNES single-step solve with commit") {
     ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
     Material<Policy> mat{elastic_site, ElasticUpdate{}};
 
-    Model<Policy, continuum::SmallStrain, NDOF> M{D, mat};
+    Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -213,7 +213,7 @@ TEST_CASE("SNES single-step solve with commit") {
     CHECK(init_norm < 1e-12);
 
     // Solve
-    fall_n::NonlinearAnalysis<Policy, continuum::SmallStrain> nl{&M};
+    fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
     bool converged = nl.solve();
 
     REQUIRE(converged);
@@ -240,7 +240,7 @@ TEST_CASE("incremental solve commit chain over three steps") {
     ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
     Material<Policy> mat{elastic_site, ElasticUpdate{}};
 
-    Model<Policy, continuum::SmallStrain, NDOF> M{D, mat};
+    Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -249,7 +249,7 @@ TEST_CASE("incremental solve commit chain over three steps") {
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
         M.apply_node_force(id, f_per_node, 0.0, 0.0);
 
-    fall_n::NonlinearAnalysis<Policy, continuum::SmallStrain> nl{&M};
+    fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
     bool all_ok = nl.solve_incremental(3);
     CHECK(all_ok);
 

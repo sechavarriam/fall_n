@@ -91,7 +91,7 @@ constexpr bool discrete_semantics_match_family_formulation_rows()
 {
     for (const auto& row : variational_slice_matrix) {
         const auto expected =
-            continuum::canonical_family_formulation_discrete_variational_semantics(
+            fall_n::kin::canonical_family_formulation_discrete_variational_semantics(
                 row.audit_scope.element_family,
                 row.audit_scope.formulation_kind);
         const auto actual = row.audit_scope.discrete_variational_semantics;
@@ -189,7 +189,7 @@ constexpr bool family_topology_matches_reduction_kind()
 {
     for (const auto& row : variational_slice_matrix) {
         switch (row.audit_scope.element_family) {
-            case continuum::ElementFamilyKind::continuum_solid_3d:
+            case fall_n::kin::ElementFamilyKind::continuum_solid_3d:
                 if (row.audit_scope.is_structural_reduction_path() ||
                     row.audit_scope.discrete_variational_semantics
                             .uses_structural_resultants) {
@@ -197,8 +197,8 @@ constexpr bool family_topology_matches_reduction_kind()
                 }
                 break;
 
-            case continuum::ElementFamilyKind::beam_1d:
-            case continuum::ElementFamilyKind::shell_2d:
+            case fall_n::kin::ElementFamilyKind::beam_1d:
+            case fall_n::kin::ElementFamilyKind::shell_2d:
                 if (!row.audit_scope.is_structural_reduction_path() ||
                     !row.audit_scope.discrete_variational_semantics
                          .uses_structural_resultants ||
@@ -220,7 +220,7 @@ constexpr bool operator_injection_scope_is_honest()
     for (const auto& row : variational_slice_matrix) {
         if (row.audit_scope.admits_effective_operator_predictor_injection) {
             found_predictor_injection = true;
-            if (row.audit_scope.element_family != continuum::ElementFamilyKind::beam_1d ||
+            if (row.audit_scope.element_family != fall_n::kin::ElementFamilyKind::beam_1d ||
                 row.audit_scope.route_kind !=
                     fall_n::AnalysisRouteKind::nonlinear_incremental_newton ||
                 !row.audit_scope.discrete_variational_semantics

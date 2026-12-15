@@ -42,8 +42,8 @@ make_representative_analysis_route_audit_row(
     std::string_view family_label,
     std::string_view formulation_label,
     std::string_view route_label,
-    continuum::ElementFamilyKind family,
-    continuum::FormulationKind formulation_kind,
+    kin::ElementFamilyKind family,
+    kin::FormulationKind formulation_kind,
     AnalysisRouteKind route_kind) noexcept
 {
     return {
@@ -59,72 +59,72 @@ make_representative_analysis_route_audit_row(
 [[nodiscard]] constexpr auto
 canonical_representative_family_formulation_analysis_route_audit_table() noexcept
 {
-    using continuum::ElementFamilyKind;
-    using continuum::FormulationKind;
+    using kin::ElementFamilyKind;
+    using kin::FormulationKind;
 
     return std::to_array({
         make_representative_analysis_route_audit_row(
             "continuum_solid_3d",
             "small_strain",
             "linear_static",
-            ElementFamilyKind::continuum_solid_3d,
-            FormulationKind::small_strain,
+            kin::ElementFamilyKind::continuum_solid_3d,
+            kin::FormulationKind::small_strain,
             AnalysisRouteKind::linear_static),
         make_representative_analysis_route_audit_row(
             "continuum_solid_3d",
             "total_lagrangian",
             "nonlinear_incremental_newton",
-            ElementFamilyKind::continuum_solid_3d,
-            FormulationKind::total_lagrangian,
+            kin::ElementFamilyKind::continuum_solid_3d,
+            kin::FormulationKind::total_lagrangian,
             AnalysisRouteKind::nonlinear_incremental_newton),
         make_representative_analysis_route_audit_row(
             "continuum_solid_3d",
             "updated_lagrangian",
             "nonlinear_incremental_newton",
-            ElementFamilyKind::continuum_solid_3d,
-            FormulationKind::updated_lagrangian,
+            kin::ElementFamilyKind::continuum_solid_3d,
+            kin::FormulationKind::updated_lagrangian,
             AnalysisRouteKind::nonlinear_incremental_newton),
         make_representative_analysis_route_audit_row(
             "continuum_solid_3d",
             "total_lagrangian",
             "implicit_second_order_dynamics",
-            ElementFamilyKind::continuum_solid_3d,
-            FormulationKind::total_lagrangian,
+            kin::ElementFamilyKind::continuum_solid_3d,
+            kin::FormulationKind::total_lagrangian,
             AnalysisRouteKind::implicit_second_order_dynamics),
         make_representative_analysis_route_audit_row(
             "continuum_solid_3d",
             "total_lagrangian",
             "arc_length_continuation",
-            ElementFamilyKind::continuum_solid_3d,
-            FormulationKind::total_lagrangian,
+            kin::ElementFamilyKind::continuum_solid_3d,
+            kin::FormulationKind::total_lagrangian,
             AnalysisRouteKind::arc_length_continuation),
         make_representative_analysis_route_audit_row(
             "beam_1d",
             "small_strain",
             "linear_static",
-            ElementFamilyKind::beam_1d,
-            FormulationKind::small_strain,
+            kin::ElementFamilyKind::beam_1d,
+            kin::FormulationKind::small_strain,
             AnalysisRouteKind::linear_static),
         make_representative_analysis_route_audit_row(
             "beam_1d",
             "corotational",
             "nonlinear_incremental_newton",
-            ElementFamilyKind::beam_1d,
-            FormulationKind::corotational,
+            kin::ElementFamilyKind::beam_1d,
+            kin::FormulationKind::corotational,
             AnalysisRouteKind::nonlinear_incremental_newton),
         make_representative_analysis_route_audit_row(
             "shell_2d",
             "small_strain",
             "linear_static",
-            ElementFamilyKind::shell_2d,
-            FormulationKind::small_strain,
+            kin::ElementFamilyKind::shell_2d,
+            kin::FormulationKind::small_strain,
             AnalysisRouteKind::linear_static),
         make_representative_analysis_route_audit_row(
             "shell_2d",
             "corotational",
             "nonlinear_incremental_newton",
-            ElementFamilyKind::shell_2d,
-            FormulationKind::corotational,
+            kin::ElementFamilyKind::shell_2d,
+            kin::FormulationKind::corotational,
             AnalysisRouteKind::nonlinear_incremental_newton)
     });
 }

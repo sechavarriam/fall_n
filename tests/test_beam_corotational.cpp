@@ -28,9 +28,9 @@
 
 namespace {
 
-using beam::Corotational;
-using beam::rotation::exp;
-using beam::rotation::log;
+using fall_n::kin::beam::Corotational;
+using fall_n::kin::beam::detail::exp;
+using fall_n::kin::beam::detail::log;
 
 // Tangent against the central difference of the force, relative to the norm of the
 // difference matrix: truncation h² ~ 1e-12 and rounding eps/h ~ 2e-10 with h = 1e-6
@@ -43,7 +43,7 @@ template <std::size_t Dim>
 struct Element {
     static constexpr int n = (Dim == 2) ? 6 : 12;
     Eigen::Vector<double, Dim> x0, x1;
-    beam::FrameData<Dim> frame0;
+    fall_n::kin::beam::FrameData<Dim> frame0;
     Corotational::State<Dim> state{};
     Eigen::Matrix<double, n, n> A;   // synthetic local tangent
 
@@ -152,7 +152,7 @@ TEST_CASE("3D corotational tangent matches the difference of the force at large 
     Element<3> e({0.1, 0.2, -0.3}, {1.9, 0.6, 0.4});
     const Eigen::Vector3d axis = Eigen::Vector3d{1.0, 2.0, 3.0}.normalized();
 
-    Eigen::Vector<double, 12> u = rigid_3d(e.x0, e.x1, exp(1.2 * axis), {0.2, -0.1, 0.3},
+    Eigen::Vector<double, 12> u = rigid_3d(e.x0, e.x1, fall_n::kin::beam::detail::exp(1.2 * axis), {0.2, -0.1, 0.3},
                                            1.2 * axis);
     u.segment<3>(3) += Eigen::Vector3d{0.05, -0.08, 0.11};   // bending and twist
     u.segment<3>(9) += Eigen::Vector3d{-0.04, 0.09, -0.06};
@@ -177,16 +177,16 @@ TEST_CASE("3D corotational rigid motion gives zero local DOFs, also beyond pi")
 
     SUBCASE("one step") {
         const Eigen::Vector<double, 12> u =
-            rigid_3d(e.x0, e.x1, exp(2.0 * axis), t, 2.0 * axis);
+            rigid_3d(e.x0, e.x1, fall_n::kin::beam::detail::exp(2.0 * axis), t, 2.0 * axis);
         CHECK(e.kinematics(u).local.cwiseAbs().maxCoeff() <= rigid_atol);
     }
     SUBCASE("1.6 pi in two committed steps") {
         const double half = 0.8 * std::numbers::pi;
         Corotational::commit<3>(e.state,
-                                rigid_3d(e.x0, e.x1, exp(half * axis), t, half * axis));
+                                rigid_3d(e.x0, e.x1, fall_n::kin::beam::detail::exp(half * axis), t, half * axis));
         // The DOFs accumulate the two incremental rotation vectors.
         const Eigen::Vector<double, 12> u =
-            rigid_3d(e.x0, e.x1, exp(2.0 * half * axis), t, 2.0 * half * axis);
+            rigid_3d(e.x0, e.x1, fall_n::kin::beam::detail::exp(2.0 * half * axis), t, 2.0 * half * axis);
         const double local = e.kinematics(u).local.cwiseAbs().maxCoeff();
         CHECK(local <= rigid_atol);
         record_check("3D local DOFs of a rigid rotation of 1.6 pi", local, rigid_atol);
@@ -213,12 +213,12 @@ TEST_CASE("3D corotational force rotates with a superposed rigid rotation")
     const Eigen::Vector<double, 12> f = e.force(u);
 
     // Rotated configuration: x_I + u_I -> Q (x_I + u_I), R_I -> Q R_I.
-    const Eigen::Matrix3d Q = exp(Eigen::Vector3d{0.7, -0.4, 0.9});
+    const Eigen::Matrix3d Q = fall_n::kin::beam::detail::exp(Eigen::Vector3d{0.7, -0.4, 0.9});
     Eigen::Vector<double, 12> uq;
     uq.segment<3>(0) = Q * (e.x0 + u.segment<3>(0)) - e.x0;
     uq.segment<3>(6) = Q * (e.x1 + u.segment<3>(6)) - e.x1;
-    uq.segment<3>(3) = log(Q * exp(u.segment<3>(3)));
-    uq.segment<3>(9) = log(Q * exp(u.segment<3>(9)));
+    uq.segment<3>(3) = fall_n::kin::beam::detail::log(Q * exp(u.segment<3>(3)));
+    uq.segment<3>(9) = fall_n::kin::beam::detail::log(Q * exp(u.segment<3>(9)));
     const Eigen::Vector<double, 12> fq = e.force(uq);
 
     Eigen::Vector<double, 12> f_rotated;

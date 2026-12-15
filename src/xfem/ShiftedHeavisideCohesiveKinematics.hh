@@ -158,7 +158,7 @@ evaluate_shifted_heaviside_cohesive_surface_work_audit(
 [[nodiscard]] inline ShiftedHeavisideCohesiveSurfaceDifferential
 evaluate_nanson_cohesive_surface_differential(
     const Eigen::Vector3d& reference_normal,
-    const continuum::GPKinematics<3>& gp,
+    const kin::GPKinematics<3>& gp,
     const Eigen::Matrix3d& dF)
 {
     const Eigen::Vector3d n0 = normalized_cohesive_normal(reference_normal);
@@ -197,13 +197,13 @@ template <typename KinematicPolicy>
 [[nodiscard]] inline ShiftedHeavisideCohesiveSurfaceDifferential
 evaluate_shifted_heaviside_cohesive_surface_differential(
     const Eigen::Vector3d& reference_normal,
-    const continuum::GPKinematics<3>& gp,
+    const kin::GPKinematics<3>& gp,
     const Eigen::Matrix3d& dF)
 {
     if constexpr (std::same_as<KinematicPolicy,
-                               continuum::TotalLagrangian> ||
+                               kin::TotalLagrangian> ||
                   std::same_as<KinematicPolicy,
-                               continuum::UpdatedLagrangian>) {
+                               kin::UpdatedLagrangian>) {
         return evaluate_nanson_cohesive_surface_differential(
             reference_normal,
             gp,
@@ -224,11 +224,11 @@ template <typename KinematicPolicy>
 [[nodiscard]] inline ShiftedHeavisideCohesiveSurfaceKinematics
 evaluate_shifted_heaviside_cohesive_surface_kinematics(
     const Eigen::Vector3d& reference_normal,
-    const continuum::GPKinematics<3>& gp)
+    const kin::GPKinematics<3>& gp)
 {
     const Eigen::Vector3d n0 = normalized_cohesive_normal(reference_normal);
 
-    if constexpr (std::same_as<KinematicPolicy, continuum::Corotational>) {
+    if constexpr (std::same_as<KinematicPolicy, kin::Corotational>) {
         const Eigen::Vector3d n =
             gp.corotational_rotation.matrix() * n0;
         return {
@@ -240,9 +240,9 @@ evaluate_shifted_heaviside_cohesive_surface_kinematics(
             .geometric_tangent_is_complete = false,
             .finite_measure_guard_required = false};
     } else if constexpr (std::same_as<KinematicPolicy,
-                                      continuum::TotalLagrangian> ||
+                                      kin::TotalLagrangian> ||
                          std::same_as<KinematicPolicy,
-                                      continuum::UpdatedLagrangian>) {
+                                      kin::UpdatedLagrangian>) {
         if (!(gp.detF > 0.0)) {
             throw std::runtime_error(
                 "Shifted-Heaviside finite cohesive surface received det(F) <= 0.");

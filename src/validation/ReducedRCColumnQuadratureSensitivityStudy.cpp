@@ -138,7 +138,7 @@ beam_axis_quadrature_family_key(gauss::Family family) noexcept
 [[nodiscard]] std::string make_case_id(
     std::size_t beam_nodes,
     gauss::Family family,
-    continuum::FormulationKind formulation_kind)
+    kin::FormulationKind formulation_kind)
 {
     std::string case_id = "n";
     if (beam_nodes < 10) {
@@ -148,7 +148,7 @@ beam_axis_quadrature_family_key(gauss::Family family) noexcept
     case_id += "_";
     case_id += beam_axis_quadrature_family_key(family);
     case_id += "_";
-    case_id += continuum::to_string(formulation_kind);
+    case_id += kin::to_string(formulation_kind);
     return case_id;
 }
 
@@ -273,7 +273,7 @@ void write_case_rows_csv(
             << row.reference_case_id << ","
             << row.beam_nodes << ","
             << beam_axis_quadrature_family_key(row.beam_axis_quadrature_family) << ","
-            << continuum::to_string(row.formulation_kind) << ","
+            << kin::to_string(row.formulation_kind) << ","
             << (row.execution_ok ? 1 : 0) << ","
             << row.positive_branch_point_count << ","
             << row.overlap_point_count << ","
@@ -438,7 +438,7 @@ void write_summary_csv(
 [[nodiscard]] const QuadratureSensitivityCasePayload* find_reference_case(
     const std::vector<QuadratureSensitivityCasePayload>& payloads,
     std::size_t beam_nodes,
-    continuum::FormulationKind formulation_kind,
+    kin::FormulationKind formulation_kind,
     gauss::Family reference_family)
 {
     for (const auto& payload : payloads) {
@@ -694,7 +694,7 @@ build_reference_rows(
         const auto* reference = find_reference_case(
             payloads,
             beam_nodes,
-            continuum::FormulationKind::small_strain,
+            kin::FormulationKind::small_strain,
             reference_family);
         if (!reference) {
             continue;
@@ -710,7 +710,7 @@ build_reference_rows(
                     return payload.row.execution_ok &&
                            payload.row.beam_nodes == beam_nodes &&
                            payload.row.formulation_kind ==
-                               continuum::FormulationKind::small_strain;
+                               kin::FormulationKind::small_strain;
                 })),
             .reference_max_curvature_y =
                 reference->closure_records.empty()

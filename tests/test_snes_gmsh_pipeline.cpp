@@ -170,12 +170,12 @@ static void test_1_gmsh_small_strain_linear() {
     ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
     Material<ThreeDimensionalMaterial> mat{linear_mat, ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, continuum::SmallStrain, NDOF> M{D, mat};
+    Model<ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_z(0.0);
     M.setup();
     apply_z_traction(M, 5.0);
 
-    fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, continuum::SmallStrain> nl{&M};
+    fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, fall_n::kin::SmallStrain> nl{&M};
     nl.solve();
 
     auto reason = nl.converged_reason();
@@ -209,12 +209,12 @@ static void test_2_gmsh_tl_svk() {
     MaterialInstance<continuum::SVKRelation<3>> inst{svk};
     Material<ThreeDimensionalMaterial> mat{inst, ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, continuum::TotalLagrangian, NDOF> M{D, mat};
+    Model<ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian, NDOF> M{D, mat};
     M.fix_z(0.0);
     M.setup();
     apply_z_traction(M, 5.0);
 
-    fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, continuum::TotalLagrangian> nl{&M};
+    fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian> nl{&M};
     nl.solve();
 
     auto reason = nl.converged_reason();
@@ -242,12 +242,12 @@ static void test_3_gmsh_tl_svk_incremental() {
     MaterialInstance<continuum::SVKRelation<3>> inst{svk};
     Material<ThreeDimensionalMaterial> mat{inst, ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, continuum::TotalLagrangian, NDOF> M{D, mat};
+    Model<ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian, NDOF> M{D, mat};
     M.fix_z(0.0);
     M.setup();
     apply_z_traction(M, 50.0);  // 10× larger load → geometric NL matters
 
-    fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, continuum::TotalLagrangian> nl{&M};
+    fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian> nl{&M};
     nl.solve_incremental(5);
 
     auto reason = nl.converged_reason();
@@ -272,12 +272,12 @@ static void test_4_gmsh_tl_nh_incremental() {
     MaterialInstance<continuum::NeoHookeanRelation<3>> inst{nh};
     Material<ThreeDimensionalMaterial> mat{inst, ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, continuum::TotalLagrangian, NDOF> M{D, mat};
+    Model<ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian, NDOF> M{D, mat};
     M.fix_z(0.0);
     M.setup();
     apply_z_traction(M, 50.0);
 
-    fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, continuum::TotalLagrangian> nl{&M};
+    fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian> nl{&M};
     nl.solve_incremental(5);
 
     auto reason = nl.converged_reason();
@@ -309,12 +309,12 @@ static void test_5_gmsh_ul_svk() {
         MaterialInstance<continuum::SVKRelation<3>> inst{svk};
         Material<ThreeDimensionalMaterial> mat{inst, ElasticUpdate{}};
 
-        Model<ThreeDimensionalMaterial, continuum::TotalLagrangian, NDOF> M{D, mat};
+        Model<ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian, NDOF> M{D, mat};
         M.fix_z(0.0);
         M.setup();
         apply_z_traction(M, 5.0);
 
-        fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, continuum::TotalLagrangian> nl{&M};
+        fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian> nl{&M};
         nl.solve();
         tl_sol = extract_solution(M);
     }
@@ -329,12 +329,12 @@ static void test_5_gmsh_ul_svk() {
         MaterialInstance<continuum::SVKRelation<3>> inst{svk};
         Material<ThreeDimensionalMaterial> mat{inst, ElasticUpdate{}};
 
-        Model<ThreeDimensionalMaterial, continuum::UpdatedLagrangian, NDOF> M{D, mat};
+        Model<ThreeDimensionalMaterial, fall_n::kin::UpdatedLagrangian, NDOF> M{D, mat};
         M.fix_z(0.0);
         M.setup();
         apply_z_traction(M, 5.0);
 
-        fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, continuum::UpdatedLagrangian> nl{&M};
+        fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, fall_n::kin::UpdatedLagrangian> nl{&M};
         nl.solve();
 
         check(nl.converged_reason() > 0, "SNES converged (UL)");
@@ -360,12 +360,12 @@ static void test_6_gmsh_ul_nh_incremental() {
     MaterialInstance<continuum::NeoHookeanRelation<3>> inst{nh};
     Material<ThreeDimensionalMaterial> mat{inst, ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, continuum::UpdatedLagrangian, NDOF> M{D, mat};
+    Model<ThreeDimensionalMaterial, fall_n::kin::UpdatedLagrangian, NDOF> M{D, mat};
     M.fix_z(0.0);
     M.setup();
     apply_z_traction(M, 50.0);
 
-    fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, continuum::UpdatedLagrangian> nl{&M};
+    fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, fall_n::kin::UpdatedLagrangian> nl{&M};
     nl.solve_incremental(5);
 
     auto reason = nl.converged_reason();
@@ -393,7 +393,7 @@ static void test_7_gmsh_j2_small_strain() {
     J2PlasticMaterial3D j2_inst{E_modulus, nu_poisson, sigma_y0, H_hardening};
     Material<ThreeDimensionalMaterial> mat{j2_inst, InelasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, continuum::SmallStrain, NDOF> M{D, mat};
+    Model<ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_z(0.0);
     M.setup();
 
@@ -403,7 +403,7 @@ static void test_7_gmsh_j2_small_strain() {
     //   constraint from clamped face (von Mises equivalent reduced)
     apply_z_traction(M, 100.0);
 
-    fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, continuum::SmallStrain> nl{&M};
+    fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, fall_n::kin::SmallStrain> nl{&M};
     nl.solve_incremental(20);
 
     auto reason = nl.converged_reason();
@@ -436,12 +436,12 @@ static void test_8_gmsh_tl_j2_incremental() {
     J2PlasticMaterial3D j2_inst{E_modulus, nu_poisson, sigma_y0, H_hardening};
     Material<ThreeDimensionalMaterial> mat{j2_inst, InelasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, continuum::TotalLagrangian, NDOF> M{D, mat};
+    Model<ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian, NDOF> M{D, mat};
     M.fix_z(0.0);
     M.setup();
     apply_z_traction(M, 100.0);
 
-    fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, continuum::TotalLagrangian> nl{&M};
+    fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, fall_n::kin::TotalLagrangian> nl{&M};
     nl.solve_incremental(20);
 
     auto reason = nl.converged_reason();
@@ -474,12 +474,12 @@ static void test_9_elastic_vs_plastic() {
         ContinuumIsotropicElasticMaterial linear_mat{E_modulus, nu_poisson};
         Material<ThreeDimensionalMaterial> mat{linear_mat, ElasticUpdate{}};
 
-        Model<ThreeDimensionalMaterial, continuum::SmallStrain, NDOF> M{D, mat};
+        Model<ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF> M{D, mat};
         M.fix_z(0.0);
         M.setup();
         apply_z_traction(M, 100.0);
 
-        fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, continuum::SmallStrain> nl{&M};
+        fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, fall_n::kin::SmallStrain> nl{&M};
         nl.solve();
         max_uz_elastic = max_z_displacement(M);
     }
@@ -493,12 +493,12 @@ static void test_9_elastic_vs_plastic() {
         J2PlasticMaterial3D j2_inst{E_modulus, nu_poisson, sigma_y0, H_hardening};
         Material<ThreeDimensionalMaterial> mat{j2_inst, InelasticUpdate{}};
 
-        Model<ThreeDimensionalMaterial, continuum::SmallStrain, NDOF> M{D, mat};
+        Model<ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF> M{D, mat};
         M.fix_z(0.0);
         M.setup();
         apply_z_traction(M, 100.0);
 
-        fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, continuum::SmallStrain> nl{&M};
+        fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, fall_n::kin::SmallStrain> nl{&M};
         nl.solve_incremental(20);
         check(nl.converged_reason() > 0, "Plastic solve converged");
         max_uz_plastic = max_z_displacement(M);

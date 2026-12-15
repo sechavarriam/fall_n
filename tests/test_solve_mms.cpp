@@ -123,8 +123,8 @@ struct Errors {
 };
 
 Errors solve_cube(fall_n::mesh::Hex order, int n, Field field, bool graded) {
-    using ModelT  = Model<ThreeDimensionalMaterial, continuum::SmallStrain, 3>;
-    using SolverT = fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, continuum::SmallStrain>;
+    using ModelT  = Model<ThreeDimensionalMaterial, fall_n::kin::SmallStrain, 3>;
+    using SolverT = fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, fall_n::kin::SmallStrain>;
 
     fall_n::mesh::BoxSpec spec{.width = 1.0, .height = 1.0, .length = 1.0,
                                .nx = n, .ny = n, .nz = n, .hex = order};

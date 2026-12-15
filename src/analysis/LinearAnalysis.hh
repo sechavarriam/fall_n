@@ -44,7 +44,7 @@
 namespace fall_n {
 
 template <typename MaterialPolicy,
-          typename KinematicPolicy = continuum::SmallStrain,
+          typename KinematicPolicy = kin::SmallStrain,
           std::size_t ndofs = MaterialPolicy::dim,
           typename ElemPolicy = SingleElementPolicy<ContinuumElement<MaterialPolicy, ndofs, KinematicPolicy>>>
 class LinearAnalysis

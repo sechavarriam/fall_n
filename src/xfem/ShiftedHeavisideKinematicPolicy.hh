@@ -38,7 +38,7 @@ struct ShiftedHeavisideKinematicPolicyTraits {
 };
 
 template <>
-struct ShiftedHeavisideKinematicPolicyTraits<continuum::SmallStrain> {
+struct ShiftedHeavisideKinematicPolicyTraits<kin::SmallStrain> {
     static constexpr bool available = true;
     static constexpr bool corotates_bulk = false;
     static constexpr bool corotates_crack_frame = false;
@@ -46,7 +46,7 @@ struct ShiftedHeavisideKinematicPolicyTraits<continuum::SmallStrain> {
 };
 
 template <>
-struct ShiftedHeavisideKinematicPolicyTraits<continuum::Corotational> {
+struct ShiftedHeavisideKinematicPolicyTraits<kin::Corotational> {
     static constexpr bool available = true;
     static constexpr bool corotates_bulk = true;
     static constexpr bool corotates_crack_frame = true;
@@ -54,7 +54,7 @@ struct ShiftedHeavisideKinematicPolicyTraits<continuum::Corotational> {
 };
 
 template <>
-struct ShiftedHeavisideKinematicPolicyTraits<continuum::TotalLagrangian> {
+struct ShiftedHeavisideKinematicPolicyTraits<kin::TotalLagrangian> {
     static constexpr bool available = true;
     static constexpr bool corotates_bulk = false;
     static constexpr bool corotates_crack_frame = false;
@@ -62,7 +62,7 @@ struct ShiftedHeavisideKinematicPolicyTraits<continuum::TotalLagrangian> {
 };
 
 template <>
-struct ShiftedHeavisideKinematicPolicyTraits<continuum::UpdatedLagrangian> {
+struct ShiftedHeavisideKinematicPolicyTraits<kin::UpdatedLagrangian> {
     static constexpr bool available = true;
     static constexpr bool corotates_bulk = false;
     static constexpr bool corotates_crack_frame = false;
@@ -71,7 +71,7 @@ struct ShiftedHeavisideKinematicPolicyTraits<continuum::UpdatedLagrangian> {
 
 template <typename Policy>
 concept ShiftedHeavisideKinematicPolicy =
-    continuum::KinematicPolicyConcept<Policy> &&
+    kin::KinematicPolicyConcept<Policy> &&
     ShiftedHeavisideKinematicPolicyTraits<Policy>::available;
 
 template <typename>
@@ -251,26 +251,26 @@ compute_shifted_heaviside_deformation_gradient_from_gradients(
 
 template <typename KinematicPolicy, std::size_t dim, typename SlotProvider>
     requires ShiftedHeavisideKinematicPolicy<KinematicPolicy>
-[[nodiscard]] inline continuum::GPKinematics<dim>
+[[nodiscard]] inline kin::GPKinematics<dim>
 evaluate_shifted_heaviside_kinematics_from_slot_provider(
     const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
     std::size_t slot_count,
     SlotProvider&& slot_at,
     const Eigen::VectorXd& u_e)
 {
-    continuum::GPKinematics<dim> gp;
+    kin::GPKinematics<dim> gp;
     gp.B = compute_shifted_heaviside_B_from_slot_provider<dim>(
         grad,
         slot_count,
         slot_at);
 
-    if constexpr (std::same_as<KinematicPolicy, continuum::SmallStrain>) {
+    if constexpr (std::same_as<KinematicPolicy, kin::SmallStrain>) {
         gp.strain_voigt = gp.B * u_e;
         gp.F = math::Tensor2<dim>::identity();
         gp.detF = 1.0;
         return gp;
     } else if constexpr (std::same_as<KinematicPolicy,
-                                      continuum::Corotational>) {
+                                      kin::Corotational>) {
         gp.F =
             compute_shifted_heaviside_deformation_gradient_from_slot_provider<
                 dim>(
@@ -280,15 +280,15 @@ evaluate_shifted_heaviside_kinematics_from_slot_provider(
                 u_e);
         gp.detF = gp.F.determinant();
         gp.corotational_rotation =
-            continuum::Corotational::extract_rotation<dim>(gp.F);
+            kin::Corotational::extract_rotation<dim>(gp.F);
         gp.strain_voigt =
-            continuum::Corotational::compute_corotated_strain<dim>(
+            kin::Corotational::compute_corotated_strain<dim>(
                 gp.F,
                 gp.corotational_rotation)
                 .voigt_engineering();
         return gp;
     } else if constexpr (std::same_as<KinematicPolicy,
-                                      continuum::TotalLagrangian>) {
+                                      kin::TotalLagrangian>) {
         gp.F =
             compute_shifted_heaviside_deformation_gradient_from_slot_provider<
                 dim>(
@@ -307,7 +307,7 @@ evaluate_shifted_heaviside_kinematics_from_slot_provider(
             gp.F);
         return gp;
     } else if constexpr (std::same_as<KinematicPolicy,
-                                      continuum::UpdatedLagrangian>) {
+                                      kin::UpdatedLagrangian>) {
         gp.F =
             compute_shifted_heaviside_deformation_gradient_from_slot_provider<
                 dim>(
@@ -317,7 +317,7 @@ evaluate_shifted_heaviside_kinematics_from_slot_provider(
                 u_e);
         gp.detF = gp.F.determinant();
         const auto grad_x =
-            continuum::UpdatedLagrangian::compute_spatial_gradients<dim>(
+            kin::UpdatedLagrangian::compute_spatial_gradients<dim>(
                 grad,
                 gp.F);
         gp.strain_voigt =
@@ -336,7 +336,7 @@ evaluate_shifted_heaviside_kinematics_from_slot_provider(
 
 template <typename KinematicPolicy, std::size_t dim>
     requires ShiftedHeavisideKinematicPolicy<KinematicPolicy>
-[[nodiscard]] inline continuum::GPKinematics<dim>
+[[nodiscard]] inline kin::GPKinematics<dim>
 evaluate_shifted_heaviside_kinematics_from_gradients(
     const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
     std::span<const ShiftedHeavisideKinematicSlot> slots,

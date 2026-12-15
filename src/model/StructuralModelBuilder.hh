@@ -43,7 +43,7 @@
 namespace fall_n {
 
 template <
-    typename FrameElemT   = BeamElement<TimoshenkoBeam3D, 3, beam::Corotational>,
+    typename FrameElemT   = BeamElement<TimoshenkoBeam3D, 3, kin::beam::Corotational>,
     typename ShellElemT   = ShellElement<MindlinReissnerShell3D>,
     typename FrameMatPol  = TimoshenkoBeam3D,
     typename ShellMatPol  = MindlinReissnerShell3D>

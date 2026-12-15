@@ -98,7 +98,7 @@ TEST_CASE("section_snapshots of a fiber beam carry fibers") {
         .tie_fy = 420.0,
     });
 
-    BeamElement<TimoshenkoBeam3D, 3, beam::Corotational> beam{&fix.geom, col_section};
+    BeamElement<TimoshenkoBeam3D, 3, fall_n::kin::beam::Corotational> beam{&fix.geom, col_section};
     StructuralElement se{beam};
 
     auto snapshots = se.section_snapshots();
@@ -122,7 +122,7 @@ TEST_CASE("section_snapshots of an elastic beam carry beam data and no fibers") 
     TimoshenkoBeamMaterial3D mat_inst{200000.0, 80000.0, 0.01, 8.33e-6, 8.33e-6, 1.41e-5, 5.0/6.0, 5.0/6.0};
     Material<TimoshenkoBeam3D> material{mat_inst, ElasticUpdate{}};
 
-    BeamElement<TimoshenkoBeam3D, 3, beam::SmallRotation> beam{&fix.geom, material};
+    BeamElement<TimoshenkoBeam3D, 3, fall_n::kin::beam::SmallRotation> beam{&fix.geom, material};
     StructuralElement se{beam};
 
     auto snapshots = se.section_snapshots();
@@ -145,7 +145,7 @@ TEST_CASE("MaxStrainDamageCriterion reports no damage at zero displacement") {
         .tie_fy = 420.0,
     });
 
-    BeamElement<TimoshenkoBeam3D, 3, beam::Corotational> beam{&fix.geom, col_section};
+    BeamElement<TimoshenkoBeam3D, 3, fall_n::kin::beam::Corotational> beam{&fix.geom, col_section};
     StructuralElement se{beam};
 
     const double eps_y = 420.0 / 200000.0;
@@ -176,7 +176,7 @@ TEST_CASE("CallableDamageCriterion injects a user criterion") {
     BeamFixture3D fix;
     TimoshenkoBeamMaterial3D mat_inst{200000.0, 80000.0, 0.01, 8.33e-6, 8.33e-6, 1.41e-5, 5.0/6.0, 5.0/6.0};
     Material<TimoshenkoBeam3D> material{mat_inst, ElasticUpdate{}};
-    BeamElement<TimoshenkoBeam3D, 3, beam::SmallRotation> beam{&fix.geom, material};
+    BeamElement<TimoshenkoBeam3D, 3, fall_n::kin::beam::SmallRotation> beam{&fix.geom, material};
     StructuralElement se{beam};
 
     auto info = custom.evaluate_element(se, 42, nullptr);

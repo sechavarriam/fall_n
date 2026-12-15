@@ -149,7 +149,7 @@ int main(int argc, char** argv)
             CyclicCrackBandConcrete3D{30.0, 30000.0, 0.2, 3.0, 0.06, 60.0}},
         InelasticUpdate{}};
 
-    using ContElem = ContinuumElement<ThreeDimensionalMaterial, 3, continuum::SmallStrain>;
+    using ContElem = ContinuumElement<ThreeDimensionalMaterial, 3, kin::SmallStrain>;
     ContElem elem{&geo, material};
 
     Eigen::VectorXd u_e(static_cast<Eigen::Index>(ndof));
@@ -169,19 +169,19 @@ int main(int argc, char** argv)
 
     {
         reset();
-        auto g = continuum::detail::physical_gradients<DIM>(&geo, nn, Xi0);
+        auto g = kin::physical_gradients<DIM>(&geo, nn, Xi0);
         report("physical_gradients, one Gauss point");
         if (g(0, 0) == 12345.0) std::println("");
     }
     {
         reset();
-        auto B = continuum::SmallStrain::compute_B<DIM>(&geo, nn, DIM, Xi0);
+        auto B = kin::SmallStrain::compute_B<DIM>(&geo, nn, DIM, Xi0);
         report("compute_B, one Gauss point");
         if (B(0, 0) == 12345.0) std::println("");
     }
     {
         reset();
-        auto kin = continuum::SmallStrain::evaluate<DIM>(&geo, nn, DIM, Xi0, u_e);
+        auto kin = kin::SmallStrain::evaluate<DIM>(&geo, nn, DIM, Xi0, u_e);
         report("SmallStrain::evaluate, one Gauss point");
         if (kin.detF == 12345.0) std::println("");
     }
@@ -274,12 +274,12 @@ int main(int argc, char** argv)
     };
 
     auto material_C = [&](std::size_t gp, const auto& B) {
-        continuum::GPKinematics<DIM> kin;
+        kin::GPKinematics<DIM> kin;
         kin.B = B;
         kin.strain_voigt = B * u_e;
         kin.F = math::Tensor2<DIM>::identity();
         kin.detF = 1.0;
-        auto ckin = continuum::make_constitutive_kinematics<continuum::SmallStrain>(kin);
+        auto ckin = kin::make_constitutive_kinematics<kin::SmallStrain>(kin);
         return elem.get_material_point(gp).tangent(ckin);
     };
 

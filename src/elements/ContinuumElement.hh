@@ -25,9 +25,9 @@
 #include "../continuum/KinematicPolicy.hh"
 
 template <typename MaterialPolicy, std::size_t ndof,
-          typename KinematicPolicy = continuum::SmallStrain>
-    requires continuum::FamilyRuntimeKinematicPolicy<
-        continuum::ElementFamilyKind::continuum_solid_3d,
+          typename KinematicPolicy = fall_n::kin::SmallStrain>
+    requires fall_n::kin::FamilyRuntimeKinematicPolicy<
+        fall_n::kin::ElementFamilyKind::continuum_solid_3d,
         KinematicPolicy>
 class ContinuumElement
 {
@@ -35,12 +35,12 @@ class ContinuumElement
 
   public:
   using kinematic_policy_type = KinematicPolicy;
-  static constexpr continuum::ElementFamilyKind element_family_kind =
-      continuum::ElementFamilyKind::continuum_solid_3d;
-  static constexpr continuum::FormulationKind formulation_kind =
-      continuum::KinematicFormulationTraits<KinematicPolicy>::formulation_kind;
-  static constexpr continuum::FamilyFormulationAuditScope family_formulation_audit_scope =
-      continuum::KinematicFormulationTraits<KinematicPolicy>::family_audit_scope;
+  static constexpr fall_n::kin::ElementFamilyKind element_family_kind =
+      fall_n::kin::ElementFamilyKind::continuum_solid_3d;
+  static constexpr fall_n::kin::FormulationKind formulation_kind =
+      fall_n::kin::KinematicFormulationTraits<KinematicPolicy>::formulation_kind;
+  static constexpr fall_n::kin::FamilyFormulationAuditScope family_formulation_audit_scope =
+      fall_n::kin::KinematicFormulationTraits<KinematicPolicy>::family_audit_scope;
 
   private:
   using StateVariableT = typename MaterialPolicy::StateVariableT;
@@ -152,14 +152,14 @@ public:
   /// policy (see needs_displacement); the others accept an empty vector.
   [[nodiscard]] auto reported_stress(std::size_t gp, const Eigen::VectorXd& u_e) const {
       const auto& mp = material_points_[gp];
-      if constexpr (std::same_as<KinematicPolicy, continuum::UpdatedLagrangian>) {
+      if constexpr (std::same_as<KinematicPolicy, fall_n::kin::UpdatedLagrangian>) {
           const auto ref_pt = geometry_->xi(gp);
           Array Xi{};
           for (std::size_t k = 0; k < dim; ++k) Xi[k] = ref_pt[k];
           const auto kin = KinematicPolicy::template evaluate<dim>(
               geometry_, num_nodes(), ndof, Xi, u_e);
           return mp.compute_response(
-              continuum::make_constitutive_kinematics<KinematicPolicy>(kin));
+              fall_n::kin::make_constitutive_kinematics<KinematicPolicy>(kin));
       } else {
           return mp.compute_response(mp.current_state());
       }
@@ -169,7 +169,7 @@ public:
   /// updated Lagrangian policy. Callers extract `u_e` only in that case, so a query
   /// made without a displacement vector stays valid for the other policies.
   static constexpr bool needs_displacement =
-      std::same_as<KinematicPolicy, continuum::UpdatedLagrangian>;
+      std::same_as<KinematicPolicy, fall_n::kin::UpdatedLagrangian>;
 
   /// Element displacements for reported_stress: extracted from `u_local` when the policy
   /// reads them, empty otherwise. Throws std::invalid_argument when the policy needs them
@@ -324,10 +324,10 @@ public:
           auto kin = KinematicPolicy::template evaluate<dim>(
               geometry_, num_nodes(), ndof, Xi, u_e);
           auto constitutive_kin =
-              continuum::make_constitutive_kinematics<KinematicPolicy>(kin);
+              fall_n::kin::make_constitutive_kinematics<KinematicPolicy>(kin);
           auto sigma = material_points_[gp].compute_response(constitutive_kin);
           auto sigma_assembly =
-              continuum::assembly_stress_voigt<KinematicPolicy, dim>(
+              fall_n::kin::assembly_stress_voigt<KinematicPolicy, dim>(
                   sigma.components(), kin);
           const double volume_factor =
               KinematicPolicy::needs_current_volume_factor ? kin.detF : 1.0;
@@ -353,10 +353,10 @@ public:
           auto kin = KinematicPolicy::template evaluate<dim>(
               geometry_, num_nodes(), ndof, Xi, u_e);
           auto constitutive_kin =
-              continuum::make_constitutive_kinematics<KinematicPolicy>(kin);
+              fall_n::kin::make_constitutive_kinematics<KinematicPolicy>(kin);
           auto C_t = material_points_[gp].tangent(constitutive_kin);
           auto C_assembly =
-              continuum::assembly_tangent_matrix<KinematicPolicy, dim>(C_t, kin);
+              fall_n::kin::assembly_tangent_matrix<KinematicPolicy, dim>(C_t, kin);
           const double volume_factor =
               KinematicPolicy::needs_current_volume_factor ? kin.detF : 1.0;
 
@@ -376,20 +376,20 @@ public:
                   S_voigt(static_cast<Eigen::Index>(i)) = sigma[i];
 
               Eigen::MatrixXd K_sigma;
-              if constexpr (std::same_as<KinematicPolicy, continuum::UpdatedLagrangian>) {
+              if constexpr (std::same_as<KinematicPolicy, fall_n::kin::UpdatedLagrangian>) {
                   auto sigma_mat =
-                      continuum::TotalLagrangian::stress_voigt_to_matrix<dim>(S_voigt);
+                      fall_n::kin::TotalLagrangian::stress_voigt_to_matrix<dim>(S_voigt);
                   auto grad_X =
-                      continuum::detail::physical_gradients<dim>(geometry_, num_nodes(), Xi);
+                      fall_n::kin::physical_gradients<dim>(geometry_, num_nodes(), Xi);
                   auto grad_x =
-                      continuum::UpdatedLagrangian::compute_spatial_gradients<dim>(grad_X, kin.F);
+                      fall_n::kin::UpdatedLagrangian::compute_spatial_gradients<dim>(grad_X, kin.F);
                   K_sigma =
-                      continuum::UpdatedLagrangian::compute_spatial_geometric_stiffness<dim>(
+                      fall_n::kin::UpdatedLagrangian::compute_spatial_geometric_stiffness<dim>(
                           grad_x, ndof, sigma_mat);
               }
               else {
                   auto S_mat =
-                      continuum::TotalLagrangian::stress_voigt_to_matrix<dim>(S_voigt);
+                      fall_n::kin::TotalLagrangian::stress_voigt_to_matrix<dim>(S_voigt);
                   K_sigma = KinematicPolicy::template compute_geometric_stiffness<dim>(
                       geometry_, num_nodes(), ndof, Xi, S_mat);
               }
@@ -502,7 +502,7 @@ public:
           auto kin = KinematicPolicy::template evaluate<dim>(
               geometry_, num_nodes(), ndof, Xi, u_e);
           auto constitutive_kin =
-              continuum::make_constitutive_kinematics<KinematicPolicy>(kin);
+              fall_n::kin::make_constitutive_kinematics<KinematicPolicy>(kin);
           material_points_[gp].commit(constitutive_kin);
           auto strain =
               continuum::make_kinematic_measure<StateVariableT>(constitutive_kin);
@@ -560,7 +560,7 @@ public:
     auto kin = KinematicPolicy::template evaluate<dim>(
         geometry_, num_nodes(), ndof, X, u_h);
     auto constitutive_kin =
-        continuum::make_constitutive_kinematics<KinematicPolicy>(kin);
+        fall_n::kin::make_constitutive_kinematics<KinematicPolicy>(kin);
     e_h = continuum::make_kinematic_measure<StateVariableT>(constitutive_kin);
 
     return e_h; 
@@ -578,7 +578,7 @@ public:
         auto kin = KinematicPolicy::template evaluate<dim>(
             geometry_, num_nodes(), ndof, Xi, u_e);
         auto constitutive_kin =
-            continuum::make_constitutive_kinematics<KinematicPolicy>(kin);
+            fall_n::kin::make_constitutive_kinematics<KinematicPolicy>(kin);
         auto strain =
             continuum::make_kinematic_measure<StateVariableT>(constitutive_kin);
         material_points_[gp].update_state(std::move(strain));

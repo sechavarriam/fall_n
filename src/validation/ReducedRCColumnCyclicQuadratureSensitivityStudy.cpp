@@ -256,7 +256,7 @@ beam_axis_quadrature_family_key(gauss::Family family) noexcept
 [[nodiscard]] std::string make_case_id(
     std::size_t beam_nodes,
     gauss::Family family,
-    continuum::FormulationKind formulation_kind)
+    kin::FormulationKind formulation_kind)
 {
     std::string case_id = "n";
     if (beam_nodes < 10) {
@@ -266,7 +266,7 @@ beam_axis_quadrature_family_key(gauss::Family family) noexcept
     case_id += "_";
     case_id += beam_axis_quadrature_family_key(family);
     case_id += "_";
-    case_id += continuum::to_string(formulation_kind);
+    case_id += kin::to_string(formulation_kind);
     return case_id;
 }
 
@@ -405,7 +405,7 @@ void write_case_rows_csv(
             << row.beam_nodes << ","
             << beam_axis_quadrature_family_key(row.beam_axis_quadrature_family)
             << ","
-            << continuum::to_string(row.formulation_kind) << ","
+            << kin::to_string(row.formulation_kind) << ","
             << to_string(row.continuation_kind) << ","
             << row.continuation_segment_substep_factor << ","
             << (row.execution_ok ? 1 : 0) << ","

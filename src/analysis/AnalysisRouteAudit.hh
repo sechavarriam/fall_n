@@ -98,7 +98,7 @@ inline constexpr std::array<AnalysisRouteKind, 4> canonical_analysis_route_kinds
 struct AnalysisRouteAuditScope {
     AnalysisRouteKind route_kind{AnalysisRouteKind::linear_static};
     AnalysisRouteSupportLevel support_level{AnalysisRouteSupportLevel::unavailable};
-    continuum::AuditEvidenceLevel evidence_level{continuum::AuditEvidenceLevel::none};
+    kin::AuditEvidenceLevel evidence_level{kin::AuditEvidenceLevel::none};
     bool has_runtime_path{false};
     bool supports_manual_step_control{false};
     bool supports_checkpoint_restart{false};
@@ -111,9 +111,9 @@ struct AnalysisRouteAuditScope {
     bool default_reference_route{false};
 
     [[nodiscard]] constexpr bool has_validation_evidence() const noexcept {
-        return evidence_level == continuum::AuditEvidenceLevel::regression_tested ||
-               evidence_level == continuum::AuditEvidenceLevel::validation_benchmarked ||
-               evidence_level == continuum::AuditEvidenceLevel::reference_baseline;
+        return evidence_level == kin::AuditEvidenceLevel::regression_tested ||
+               evidence_level == kin::AuditEvidenceLevel::validation_benchmarked ||
+               evidence_level == kin::AuditEvidenceLevel::reference_baseline;
     }
 
     [[nodiscard]] constexpr bool supports_normatively() const noexcept {
@@ -135,11 +135,11 @@ struct AnalysisRouteAuditScope {
 };
 
 struct FamilyFormulationAnalysisRouteAuditScope {
-    continuum::ElementFamilyKind element_family{continuum::ElementFamilyKind::continuum_solid_3d};
-    continuum::FormulationKind formulation_kind{continuum::FormulationKind::small_strain};
+    kin::ElementFamilyKind element_family{kin::ElementFamilyKind::continuum_solid_3d};
+    kin::FormulationKind formulation_kind{kin::FormulationKind::small_strain};
     AnalysisRouteKind route_kind{AnalysisRouteKind::linear_static};
     AnalysisRouteSupportLevel support_level{AnalysisRouteSupportLevel::unavailable};
-    continuum::AuditEvidenceLevel evidence_level{continuum::AuditEvidenceLevel::none};
+    kin::AuditEvidenceLevel evidence_level{kin::AuditEvidenceLevel::none};
     bool has_runtime_path{false};
     bool family_formulation_normatively_supported{false};
     bool has_dedicated_route_regression_tests{false};
@@ -153,9 +153,9 @@ struct FamilyFormulationAnalysisRouteAuditScope {
     bool default_reference_route_for_scope{false};
 
     [[nodiscard]] constexpr bool has_validation_evidence() const noexcept {
-        return evidence_level == continuum::AuditEvidenceLevel::regression_tested ||
-               evidence_level == continuum::AuditEvidenceLevel::validation_benchmarked ||
-               evidence_level == continuum::AuditEvidenceLevel::reference_baseline;
+        return evidence_level == kin::AuditEvidenceLevel::regression_tested ||
+               evidence_level == kin::AuditEvidenceLevel::validation_benchmarked ||
+               evidence_level == kin::AuditEvidenceLevel::reference_baseline;
     }
 
     [[nodiscard]] constexpr bool supports_normatively() const noexcept {
@@ -180,14 +180,14 @@ struct FamilyFormulationAnalysisRouteAuditScope {
 [[nodiscard]] constexpr AnalysisRouteAuditScope
 canonical_analysis_route_audit_scope(AnalysisRouteKind route_kind) noexcept
 {
-    using continuum::AuditEvidenceLevel;
+    using kin::AuditEvidenceLevel;
 
     switch (route_kind) {
         case AnalysisRouteKind::linear_static:
             return {
                 route_kind,
                 AnalysisRouteSupportLevel::reference_baseline,
-                AuditEvidenceLevel::regression_tested,
+                kin::AuditEvidenceLevel::regression_tested,
                 true,
                 false,
                 false,
@@ -204,7 +204,7 @@ canonical_analysis_route_audit_scope(AnalysisRouteKind route_kind) noexcept
             return {
                 route_kind,
                 AnalysisRouteSupportLevel::reference_baseline,
-                AuditEvidenceLevel::reference_baseline,
+                kin::AuditEvidenceLevel::reference_baseline,
                 true,
                 true,
                 true,
@@ -221,7 +221,7 @@ canonical_analysis_route_audit_scope(AnalysisRouteKind route_kind) noexcept
             return {
                 route_kind,
                 AnalysisRouteSupportLevel::implemented,
-                AuditEvidenceLevel::regression_tested,
+                kin::AuditEvidenceLevel::regression_tested,
                 true,
                 true,
                 true,
@@ -238,7 +238,7 @@ canonical_analysis_route_audit_scope(AnalysisRouteKind route_kind) noexcept
             return {
                 route_kind,
                 AnalysisRouteSupportLevel::partial,
-                AuditEvidenceLevel::interface_declared,
+                kin::AuditEvidenceLevel::interface_declared,
                 true,
                 true,
                 false,
@@ -261,21 +261,21 @@ inline constexpr AnalysisRouteAuditScope canonical_analysis_route_audit_scope_v 
 
 [[nodiscard]] constexpr FamilyFormulationAnalysisRouteAuditScope
 canonical_family_formulation_analysis_route_audit_scope(
-    continuum::ElementFamilyKind family,
-    continuum::FormulationKind formulation_kind,
+    kin::ElementFamilyKind family,
+    kin::FormulationKind formulation_kind,
     AnalysisRouteKind route_kind) noexcept
 {
-    using continuum::AuditEvidenceLevel;
-    using continuum::ElementFamilyKind;
-    using continuum::FormulationKind;
+    using kin::AuditEvidenceLevel;
+    using kin::ElementFamilyKind;
+    using kin::FormulationKind;
 
     const auto family_formulation_scope =
-        continuum::canonical_family_formulation_audit_scope(family, formulation_kind);
+        kin::canonical_family_formulation_audit_scope(family, formulation_kind);
 
     const auto make_scope =
         [family, formulation_kind, route_kind, family_formulation_scope](
             AnalysisRouteSupportLevel support_level,
-            AuditEvidenceLevel evidence_level,
+            kin::AuditEvidenceLevel evidence_level,
             bool has_runtime_path,
             bool has_dedicated_route_regression_tests,
             bool supports_checkpoint_restart,
@@ -313,256 +313,256 @@ canonical_family_formulation_analysis_route_audit_scope(
         };
 
     switch (family) {
-        case ElementFamilyKind::continuum_solid_3d:
+        case kin::ElementFamilyKind::continuum_solid_3d:
             switch (formulation_kind) {
-                case FormulationKind::small_strain:
+                case kin::FormulationKind::small_strain:
                     switch (route_kind) {
                         case AnalysisRouteKind::linear_static:
                             return make_scope(
                                 AnalysisRouteSupportLevel::reference_baseline,
-                                AuditEvidenceLevel::regression_tested,
+                                kin::AuditEvidenceLevel::regression_tested,
                                 true, true,
                                 false, false, false, false, false, false,
                                 true, true);
                         case AnalysisRouteKind::nonlinear_incremental_newton:
                             return make_scope(
                                 AnalysisRouteSupportLevel::implemented,
-                                AuditEvidenceLevel::regression_tested,
+                                kin::AuditEvidenceLevel::regression_tested,
                                 true, true,
                                 true, true, true, true, false, false,
                                 true, true);
                         case AnalysisRouteKind::implicit_second_order_dynamics:
                             return make_scope(
                                 AnalysisRouteSupportLevel::reference_baseline,
-                                AuditEvidenceLevel::regression_tested,
+                                kin::AuditEvidenceLevel::regression_tested,
                                 true, true,
                                 true, true, true, false, false, true,
                                 true, true);
                         case AnalysisRouteKind::arc_length_continuation:
                             return make_scope(
                                 AnalysisRouteSupportLevel::partial,
-                                AuditEvidenceLevel::interface_declared,
+                                kin::AuditEvidenceLevel::interface_declared,
                                 true, false,
                                 false, true, false, true, true, false,
                                 false, false);
                     }
                     break;
 
-                case FormulationKind::total_lagrangian:
+                case kin::FormulationKind::total_lagrangian:
                     switch (route_kind) {
                         case AnalysisRouteKind::linear_static:
                             return make_scope(
                                 AnalysisRouteSupportLevel::unavailable,
-                                AuditEvidenceLevel::none,
+                                kin::AuditEvidenceLevel::none,
                                 false, false,
                                 false, false, false, false, false, false,
                                 false, false);
                         case AnalysisRouteKind::nonlinear_incremental_newton:
                             return make_scope(
                                 AnalysisRouteSupportLevel::reference_baseline,
-                                AuditEvidenceLevel::reference_baseline,
+                                kin::AuditEvidenceLevel::reference_baseline,
                                 true, true,
                                 true, true, true, true, false, false,
                                 true, true);
                         case AnalysisRouteKind::implicit_second_order_dynamics:
                             return make_scope(
                                 AnalysisRouteSupportLevel::interface_declared,
-                                AuditEvidenceLevel::interface_declared,
+                                kin::AuditEvidenceLevel::interface_declared,
                                 true, false,
                                 true, true, true, false, false, true,
                                 false, false);
                         case AnalysisRouteKind::arc_length_continuation:
                             return make_scope(
                                 AnalysisRouteSupportLevel::partial,
-                                AuditEvidenceLevel::interface_declared,
+                                kin::AuditEvidenceLevel::interface_declared,
                                 true, false,
                                 false, true, false, true, true, false,
                                 false, false);
                     }
                     break;
 
-                case FormulationKind::updated_lagrangian:
+                case kin::FormulationKind::updated_lagrangian:
                     switch (route_kind) {
                         case AnalysisRouteKind::linear_static:
                             return make_scope(
                                 AnalysisRouteSupportLevel::unavailable,
-                                AuditEvidenceLevel::none,
+                                kin::AuditEvidenceLevel::none,
                                 false, false,
                                 false, false, false, false, false, false,
                                 false, false);
                         case AnalysisRouteKind::nonlinear_incremental_newton:
                             return make_scope(
                                 AnalysisRouteSupportLevel::partial,
-                                AuditEvidenceLevel::regression_tested,
+                                kin::AuditEvidenceLevel::regression_tested,
                                 true, true,
                                 true, true, true, true, false, false,
                                 false, false);
                         case AnalysisRouteKind::implicit_second_order_dynamics:
                             return make_scope(
                                 AnalysisRouteSupportLevel::interface_declared,
-                                AuditEvidenceLevel::interface_declared,
+                                kin::AuditEvidenceLevel::interface_declared,
                                 true, false,
                                 true, true, true, false, false, true,
                                 false, false);
                         case AnalysisRouteKind::arc_length_continuation:
                             return make_scope(
                                 AnalysisRouteSupportLevel::partial,
-                                AuditEvidenceLevel::interface_declared,
+                                kin::AuditEvidenceLevel::interface_declared,
                                 true, false,
                                 false, true, false, true, true, false,
                                 false, false);
                     }
                     break;
 
-                case FormulationKind::corotational:
+                case kin::FormulationKind::corotational:
                     break;
             }
             break;
 
-        case ElementFamilyKind::beam_1d:
+        case kin::ElementFamilyKind::beam_1d:
             switch (formulation_kind) {
-                case FormulationKind::small_strain:
+                case kin::FormulationKind::small_strain:
                     switch (route_kind) {
                         case AnalysisRouteKind::linear_static:
                             return make_scope(
                                 AnalysisRouteSupportLevel::implemented,
-                                AuditEvidenceLevel::regression_tested,
+                                kin::AuditEvidenceLevel::regression_tested,
                                 true, false,
                                 false, false, false, false, false, false,
                                 true, true);
                         case AnalysisRouteKind::nonlinear_incremental_newton:
                             return make_scope(
                                 AnalysisRouteSupportLevel::implemented,
-                                AuditEvidenceLevel::regression_tested,
+                                kin::AuditEvidenceLevel::regression_tested,
                                 true, true,
                                 true, true, true, true, false, false,
                                 true, true);
                         case AnalysisRouteKind::implicit_second_order_dynamics:
                             return make_scope(
                                 AnalysisRouteSupportLevel::interface_declared,
-                                AuditEvidenceLevel::interface_declared,
+                                kin::AuditEvidenceLevel::interface_declared,
                                 true, false,
                                 true, true, true, false, false, true,
                                 false, false);
                         case AnalysisRouteKind::arc_length_continuation:
                             return make_scope(
                                 AnalysisRouteSupportLevel::interface_declared,
-                                AuditEvidenceLevel::interface_declared,
+                                kin::AuditEvidenceLevel::interface_declared,
                                 true, false,
                                 false, true, false, true, true, false,
                                 false, false);
                     }
                     break;
 
-                case FormulationKind::corotational:
+                case kin::FormulationKind::corotational:
                     switch (route_kind) {
                         case AnalysisRouteKind::linear_static:
                             return make_scope(
                                 AnalysisRouteSupportLevel::unavailable,
-                                AuditEvidenceLevel::none,
+                                kin::AuditEvidenceLevel::none,
                                 false, false,
                                 false, false, false, false, false, false,
                                 false, false);
                         case AnalysisRouteKind::nonlinear_incremental_newton:
                             return make_scope(
                                 AnalysisRouteSupportLevel::partial,
-                                AuditEvidenceLevel::interface_declared,
+                                kin::AuditEvidenceLevel::interface_declared,
                                 true, false,
                                 true, true, true, true, false, false,
                                 false, false);
                         case AnalysisRouteKind::implicit_second_order_dynamics:
                             return make_scope(
                                 AnalysisRouteSupportLevel::interface_declared,
-                                AuditEvidenceLevel::interface_declared,
+                                kin::AuditEvidenceLevel::interface_declared,
                                 true, false,
                                 true, true, true, false, false, true,
                                 false, false);
                         case AnalysisRouteKind::arc_length_continuation:
                             return make_scope(
                                 AnalysisRouteSupportLevel::interface_declared,
-                                AuditEvidenceLevel::interface_declared,
+                                kin::AuditEvidenceLevel::interface_declared,
                                 true, false,
                                 false, true, false, true, true, false,
                                 false, false);
                     }
                     break;
 
-                case FormulationKind::total_lagrangian:
-                case FormulationKind::updated_lagrangian:
+                case kin::FormulationKind::total_lagrangian:
+                case kin::FormulationKind::updated_lagrangian:
                     break;
             }
             break;
 
-        case ElementFamilyKind::shell_2d:
+        case kin::ElementFamilyKind::shell_2d:
             switch (formulation_kind) {
-                case FormulationKind::small_strain:
+                case kin::FormulationKind::small_strain:
                     switch (route_kind) {
                         case AnalysisRouteKind::linear_static:
                             return make_scope(
                                 AnalysisRouteSupportLevel::implemented,
-                                AuditEvidenceLevel::regression_tested,
+                                kin::AuditEvidenceLevel::regression_tested,
                                 true, false,
                                 false, false, false, false, false, false,
                                 true, true);
                         case AnalysisRouteKind::nonlinear_incremental_newton:
                             return make_scope(
                                 AnalysisRouteSupportLevel::interface_declared,
-                                AuditEvidenceLevel::interface_declared,
+                                kin::AuditEvidenceLevel::interface_declared,
                                 true, false,
                                 true, true, true, true, false, false,
                                 false, false);
                         case AnalysisRouteKind::implicit_second_order_dynamics:
                             return make_scope(
                                 AnalysisRouteSupportLevel::interface_declared,
-                                AuditEvidenceLevel::interface_declared,
+                                kin::AuditEvidenceLevel::interface_declared,
                                 true, false,
                                 true, true, true, false, false, true,
                                 false, false);
                         case AnalysisRouteKind::arc_length_continuation:
                             return make_scope(
                                 AnalysisRouteSupportLevel::interface_declared,
-                                AuditEvidenceLevel::interface_declared,
+                                kin::AuditEvidenceLevel::interface_declared,
                                 true, false,
                                 false, true, false, true, true, false,
                                 false, false);
                     }
                     break;
 
-                case FormulationKind::corotational:
+                case kin::FormulationKind::corotational:
                     switch (route_kind) {
                         case AnalysisRouteKind::linear_static:
                             return make_scope(
                                 AnalysisRouteSupportLevel::unavailable,
-                                AuditEvidenceLevel::none,
+                                kin::AuditEvidenceLevel::none,
                                 false, false,
                                 false, false, false, false, false, false,
                                 false, false);
                         case AnalysisRouteKind::nonlinear_incremental_newton:
                             return make_scope(
                                 AnalysisRouteSupportLevel::partial,
-                                AuditEvidenceLevel::interface_declared,
+                                kin::AuditEvidenceLevel::interface_declared,
                                 true, false,
                                 true, true, true, true, false, false,
                                 false, false);
                         case AnalysisRouteKind::implicit_second_order_dynamics:
                             return make_scope(
                                 AnalysisRouteSupportLevel::interface_declared,
-                                AuditEvidenceLevel::interface_declared,
+                                kin::AuditEvidenceLevel::interface_declared,
                                 true, false,
                                 true, true, true, false, false, true,
                                 false, false);
                         case AnalysisRouteKind::arc_length_continuation:
                             return make_scope(
                                 AnalysisRouteSupportLevel::interface_declared,
-                                AuditEvidenceLevel::interface_declared,
+                                kin::AuditEvidenceLevel::interface_declared,
                                 true, false,
                                 false, true, false, true, true, false,
                                 false, false);
                     }
                     break;
 
-                case FormulationKind::total_lagrangian:
-                case FormulationKind::updated_lagrangian:
+                case kin::FormulationKind::total_lagrangian:
+                case kin::FormulationKind::updated_lagrangian:
                     break;
             }
             break;
@@ -570,14 +570,14 @@ canonical_family_formulation_analysis_route_audit_scope(
 
     return make_scope(
         AnalysisRouteSupportLevel::unavailable,
-        continuum::AuditEvidenceLevel::none,
+        kin::AuditEvidenceLevel::none,
         false, false,
         false, false, false, false, false, false,
         false, false);
 }
 
-template <continuum::ElementFamilyKind Family,
-          continuum::FormulationKind Formulation,
+template <kin::ElementFamilyKind Family,
+          kin::FormulationKind Formulation,
           AnalysisRouteKind Route>
 inline constexpr FamilyFormulationAnalysisRouteAuditScope
     canonical_family_formulation_analysis_route_audit_scope_v =
@@ -585,8 +585,8 @@ inline constexpr FamilyFormulationAnalysisRouteAuditScope
             Family, Formulation, Route);
 
 [[nodiscard]] constexpr auto canonical_family_formulation_analysis_route_row(
-    continuum::ElementFamilyKind family,
-    continuum::FormulationKind formulation_kind) noexcept
+    kin::ElementFamilyKind family,
+    kin::FormulationKind formulation_kind) noexcept
     -> std::array<FamilyFormulationAnalysisRouteAuditScope, canonical_analysis_route_kinds.size()>
 {
     std::array<FamilyFormulationAnalysisRouteAuditScope, canonical_analysis_route_kinds.size()> row{};
@@ -599,18 +599,18 @@ inline constexpr FamilyFormulationAnalysisRouteAuditScope
 
 [[nodiscard]] constexpr auto canonical_family_formulation_analysis_route_table() noexcept
     -> std::array<FamilyFormulationAnalysisRouteAuditScope,
-                  continuum::canonical_element_family_kinds.size() *
-                  continuum::canonical_formulation_kinds.size() *
+                  kin::canonical_element_family_kinds.size() *
+                  kin::canonical_formulation_kinds.size() *
                   canonical_analysis_route_kinds.size()>
 {
     std::array<FamilyFormulationAnalysisRouteAuditScope,
-               continuum::canonical_element_family_kinds.size() *
-               continuum::canonical_formulation_kinds.size() *
+               kin::canonical_element_family_kinds.size() *
+               kin::canonical_formulation_kinds.size() *
                canonical_analysis_route_kinds.size()> table{};
 
     std::size_t cursor = 0;
-    for (const auto family : continuum::canonical_element_family_kinds) {
-        for (const auto formulation_kind : continuum::canonical_formulation_kinds) {
+    for (const auto family : kin::canonical_element_family_kinds) {
+        for (const auto formulation_kind : kin::canonical_formulation_kinds) {
             for (const auto route_kind : canonical_analysis_route_kinds) {
                 table[cursor++] =
                     canonical_family_formulation_analysis_route_audit_scope(
@@ -622,8 +622,8 @@ inline constexpr FamilyFormulationAnalysisRouteAuditScope
 }
 
 [[nodiscard]] constexpr std::size_t count_normatively_supported_analysis_routes(
-    continuum::ElementFamilyKind family,
-    continuum::FormulationKind formulation_kind) noexcept
+    kin::ElementFamilyKind family,
+    kin::FormulationKind formulation_kind) noexcept
 {
     const auto row = canonical_family_formulation_analysis_route_row(family, formulation_kind);
     return std::ranges::count_if(
@@ -631,8 +631,8 @@ inline constexpr FamilyFormulationAnalysisRouteAuditScope
 }
 
 [[nodiscard]] constexpr std::size_t count_runtime_declared_analysis_routes(
-    continuum::ElementFamilyKind family,
-    continuum::FormulationKind formulation_kind) noexcept
+    kin::ElementFamilyKind family,
+    kin::FormulationKind formulation_kind) noexcept
 {
     const auto row = canonical_family_formulation_analysis_route_row(family, formulation_kind);
     return std::ranges::count_if(

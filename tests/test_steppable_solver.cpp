@@ -46,36 +46,36 @@ static void create_unit_cube(fall_n::Domain<DIM>& D) {
 }
 
 using Policy = ThreeDimensionalMaterial;
-using LinA   = fall_n::LinearAnalysis<Policy, continuum::SmallStrain>;
-using NLA    = fall_n::NonlinearAnalysis<Policy, continuum::SmallStrain>;
-using NLA_TL = fall_n::NonlinearAnalysis<Policy, continuum::TotalLagrangian>;
-using NLA_UL = fall_n::NonlinearAnalysis<Policy, continuum::UpdatedLagrangian>;
-using ModelT = Model<Policy, continuum::SmallStrain, NDOF>;
-using ModelTL = Model<Policy, continuum::TotalLagrangian, NDOF>;
-using ModelUL = Model<Policy, continuum::UpdatedLagrangian, NDOF>;
+using LinA   = fall_n::LinearAnalysis<Policy, fall_n::kin::SmallStrain>;
+using NLA    = fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain>;
+using NLA_TL = fall_n::NonlinearAnalysis<Policy, fall_n::kin::TotalLagrangian>;
+using NLA_UL = fall_n::NonlinearAnalysis<Policy, fall_n::kin::UpdatedLagrangian>;
+using ModelT = Model<Policy, fall_n::kin::SmallStrain, NDOF>;
+using ModelTL = Model<Policy, fall_n::kin::TotalLagrangian, NDOF>;
+using ModelUL = Model<Policy, fall_n::kin::UpdatedLagrangian, NDOF>;
 using DynA   = fall_n::DynamicAnalysis<Policy>;
-using DynTL  = fall_n::DynamicAnalysis<Policy, continuum::TotalLagrangian>;
-using ArcTL  = fall_n::ArcLengthSolver<Policy, continuum::TotalLagrangian>;
+using DynTL  = fall_n::DynamicAnalysis<Policy, fall_n::kin::TotalLagrangian>;
+using ArcTL  = fall_n::ArcLengthSolver<Policy, fall_n::kin::TotalLagrangian>;
 
-using ContSmallElem = ContinuumElement<Policy, NDOF, continuum::SmallStrain>;
-using ContTLElem    = ContinuumElement<Policy, NDOF, continuum::TotalLagrangian>;
-using ContULElem    = ContinuumElement<Policy, NDOF, continuum::UpdatedLagrangian>;
-using BeamCRElem    = BeamElement<TimoshenkoBeam3D, 3, beam::Corotational>;
-using BeamSRElem    = BeamElement<TimoshenkoBeam3D, 3, beam::SmallRotation>;
+using ContSmallElem = ContinuumElement<Policy, NDOF, fall_n::kin::SmallStrain>;
+using ContTLElem    = ContinuumElement<Policy, NDOF, fall_n::kin::TotalLagrangian>;
+using ContULElem    = ContinuumElement<Policy, NDOF, fall_n::kin::UpdatedLagrangian>;
+using BeamCRElem    = BeamElement<TimoshenkoBeam3D, 3, fall_n::kin::beam::Corotational>;
+using BeamSRElem    = BeamElement<TimoshenkoBeam3D, 3, fall_n::kin::beam::SmallRotation>;
 using ShellSRElem   = MITC4Shell<>;
 using ShellCRElem   = CorotationalMITC4Shell<>;
 using BeamCRPolicy  = SingleElementPolicy<BeamCRElem>;
 using BeamSRPolicy  = SingleElementPolicy<BeamSRElem>;
 using ShellSRPolicy = SingleElementPolicy<ShellSRElem>;
 using ShellCRPolicy = SingleElementPolicy<ShellCRElem>;
-using BeamSRModel   = Model<TimoshenkoBeam3D, beam::SmallRotation, 6, BeamSRPolicy>;
-using BeamCRModel   = Model<TimoshenkoBeam3D, beam::Corotational, 6, BeamCRPolicy>;
-using ShellSRModel  = Model<MindlinReissnerShell3D, shell::SmallRotation, 6, ShellSRPolicy>;
-using ShellCRModel  = Model<MindlinReissnerShell3D, shell::Corotational, 6, ShellCRPolicy>;
-using BeamSRLin     = fall_n::LinearAnalysis<TimoshenkoBeam3D, beam::SmallRotation, 6, BeamSRPolicy>;
-using BeamCRNLA     = fall_n::NonlinearAnalysis<TimoshenkoBeam3D, beam::Corotational, 6, BeamCRPolicy>;
-using ShellSRLin    = fall_n::LinearAnalysis<MindlinReissnerShell3D, shell::SmallRotation, 6, ShellSRPolicy>;
-using ShellCRNLA    = fall_n::NonlinearAnalysis<MindlinReissnerShell3D, shell::Corotational, 6, ShellCRPolicy>;
+using BeamSRModel   = Model<TimoshenkoBeam3D, fall_n::kin::beam::SmallRotation, 6, BeamSRPolicy>;
+using BeamCRModel   = Model<TimoshenkoBeam3D, fall_n::kin::beam::Corotational, 6, BeamCRPolicy>;
+using ShellSRModel  = Model<MindlinReissnerShell3D, fall_n::kin::shell::SmallRotation, 6, ShellSRPolicy>;
+using ShellCRModel  = Model<MindlinReissnerShell3D, fall_n::kin::shell::Corotational, 6, ShellCRPolicy>;
+using BeamSRLin     = fall_n::LinearAnalysis<TimoshenkoBeam3D, fall_n::kin::beam::SmallRotation, 6, BeamSRPolicy>;
+using BeamCRNLA     = fall_n::NonlinearAnalysis<TimoshenkoBeam3D, fall_n::kin::beam::Corotational, 6, BeamCRPolicy>;
+using ShellSRLin    = fall_n::LinearAnalysis<MindlinReissnerShell3D, fall_n::kin::shell::SmallRotation, 6, ShellSRPolicy>;
+using ShellCRNLA    = fall_n::NonlinearAnalysis<MindlinReissnerShell3D, fall_n::kin::shell::Corotational, 6, ShellCRPolicy>;
 
 // The analyses hand PETSc pointers into themselves as callback contexts
 // (SNES function/Jacobian, TS I2Function/I2Jacobian/monitor), so they are
@@ -312,7 +312,7 @@ TEST_CASE("solver, element and model types satisfy the audited concepts") {
         fall_n::canonical_representative_computational_slice_matrix_scope_disclaimer_count_v ==
         5);
     static_assert(representative_computational_slice_matrix[1].family_support_level() ==
-                  continuum::FamilyFormulationSupportLevel::reference_baseline);
+                  fall_n::kin::FamilyFormulationSupportLevel::reference_baseline);
     static_assert(representative_computational_slice_matrix[1].route_support_level() ==
                   fall_n::AnalysisRouteSupportLevel::reference_baseline);
     static_assert(representative_computational_slice_matrix[1].slice_support_level() ==
@@ -321,7 +321,7 @@ TEST_CASE("solver, element and model types satisfy the audited concepts") {
                   fall_n::AnalysisRouteSupportLevel::interface_declared);
     static_assert(representative_computational_slice_matrix[3].requires_scope_disclaimer());
     static_assert(representative_computational_slice_matrix[6].family_support_level() ==
-                  continuum::FamilyFormulationSupportLevel::reference_baseline);
+                  fall_n::kin::FamilyFormulationSupportLevel::reference_baseline);
     static_assert(representative_computational_slice_matrix[6].requires_scope_disclaimer());
     // Model and solver types compose into audited computational slices.
     CHECK(true);
@@ -383,10 +383,10 @@ TEST_CASE("solver, element and model types satisfy the audited concepts") {
                       .audit_scope.admits_effective_operator_predictor_injection);
     static_assert(representative_computational_variational_slice_matrix[7]
                       .audit_scope.discrete_variational_semantics.stress_carrier ==
-                  continuum::DiscreteStressCarrierKind::shell_section_resultants);
+                  fall_n::kin::DiscreteStressCarrierKind::shell_section_resultants);
     static_assert(representative_computational_variational_slice_matrix[8]
                       .audit_scope.discrete_variational_semantics.integration_domain ==
-                  continuum::DiscreteIntegrationDomainKind::corotated_surface);
+                  fall_n::kin::DiscreteIntegrationDomainKind::corotated_surface);
     // Computational slices expose audited discrete variational semantics.
     CHECK(true);
 }

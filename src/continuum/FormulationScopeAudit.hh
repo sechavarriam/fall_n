@@ -25,7 +25,7 @@
 
 #include "ContinuumSemantics.hh"
 
-namespace continuum {
+namespace fall_n::kin {
 
 enum class ElementFamilyKind {
     continuum_solid_3d,
@@ -376,6 +376,6 @@ count_normatively_supported_family_formulations(ElementFamilyKind family) noexce
     return count;
 }
 
-} // namespace continuum
+}  // namespace fall_n::kin
 
 #endif // FALL_N_FORMULATION_SCOPE_AUDIT_HH

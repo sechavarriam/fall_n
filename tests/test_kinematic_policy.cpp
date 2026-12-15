@@ -40,74 +40,74 @@ double rand_small() { return dist(rng); }
 
 TEST_CASE("policy traits and audit tables") {
     // SmallStrain
-    static_assert(SmallStrain::is_geometrically_linear);
-    static_assert(!SmallStrain::needs_geometric_stiffness);
-    static_assert(KinematicPolicyConcept<SmallStrain>);
+    static_assert(fall_n::kin::SmallStrain::is_geometrically_linear);
+    static_assert(!fall_n::kin::SmallStrain::needs_geometric_stiffness);
+    static_assert(fall_n::kin::KinematicPolicyConcept<fall_n::kin::SmallStrain>);
 
     // TotalLagrangian
-    static_assert(!TotalLagrangian::is_geometrically_linear);
-    static_assert(TotalLagrangian::needs_geometric_stiffness);
-    static_assert(KinematicPolicyConcept<TotalLagrangian>);
+    static_assert(!fall_n::kin::TotalLagrangian::is_geometrically_linear);
+    static_assert(fall_n::kin::TotalLagrangian::needs_geometric_stiffness);
+    static_assert(fall_n::kin::KinematicPolicyConcept<fall_n::kin::TotalLagrangian>);
 
     // Additional policy slots
-    static_assert(KinematicPolicyConcept<UpdatedLagrangian>);
-    static_assert(KinematicPolicyConcept<Corotational>);
-    static_assert(KinematicFormulationTraits<SmallStrain>::maturity == FormulationMaturity::implemented);
-    static_assert(KinematicFormulationTraits<TotalLagrangian>::maturity == FormulationMaturity::implemented);
-    static_assert(KinematicFormulationTraits<UpdatedLagrangian>::maturity == FormulationMaturity::partial);
-    static_assert(KinematicFormulationTraits<Corotational>::maturity == FormulationMaturity::partial);
-    static_assert(KinematicFormulationTraits<SmallStrain>::virtual_work_compatibility ==
-                  VirtualWorkCompatibilityKind::linearized_equivalent);
-    static_assert(KinematicFormulationTraits<TotalLagrangian>::virtual_work_compatibility ==
-                  VirtualWorkCompatibilityKind::exact);
-    static_assert(KinematicFormulationTraits<UpdatedLagrangian>::virtual_work_compatibility ==
-                  VirtualWorkCompatibilityKind::exact);
-    static_assert(KinematicFormulationTraits<Corotational>::virtual_work_compatibility ==
-                  VirtualWorkCompatibilityKind::unaudited_placeholder);
-    static_assert(KinematicFormulationTraits<TotalLagrangian>::audit_scope.is_reference_finite_kinematics_path());
-    static_assert(KinematicFormulationTraits<UpdatedLagrangian>::audit_scope.requires_finite_kinematics_scope_disclaimer());
-    static_assert(!KinematicFormulationTraits<SmallStrain>::audit_scope.supports_finite_kinematics);
-    static_assert(KinematicFormulationTraits<Corotational>::audit_scope.has_runtime_path());
-    static_assert(KinematicFormulationTraits<TotalLagrangian>::family_audit_scope.is_reference_geometric_nonlinearity_path());
-    static_assert(KinematicFormulationTraits<UpdatedLagrangian>::family_audit_scope.requires_geometric_nonlinearity_scope_disclaimer());
-    static_assert(beam::BeamKinematicFormulationTraits<beam::Corotational>::audit_scope.is_reference_geometric_nonlinearity_path());
-    static_assert(shell::ShellKinematicFormulationTraits<shell::Corotational>::audit_scope.requires_geometric_nonlinearity_scope_disclaimer());
-    static_assert(FamilyNormativelySupportedKinematicPolicy<ElementFamilyKind::continuum_solid_3d, SmallStrain>);
-    static_assert(FamilyNormativelySupportedKinematicPolicy<ElementFamilyKind::continuum_solid_3d, TotalLagrangian>);
-    static_assert(FamilyNormativelySupportedKinematicPolicy<ElementFamilyKind::continuum_solid_3d, UpdatedLagrangian>);
-    static_assert(!FamilyNormativelySupportedKinematicPolicy<ElementFamilyKind::continuum_solid_3d, Corotational>);
-    static_assert(FamilyReferenceGeometricNonlinearityKinematicPolicy<ElementFamilyKind::continuum_solid_3d, TotalLagrangian>);
-    static_assert(FamilyNormativelySupportedKinematicPolicy<ElementFamilyKind::beam_1d, beam::SmallRotation>);
-    static_assert(FamilyNormativelySupportedKinematicPolicy<ElementFamilyKind::beam_1d, beam::Corotational>);
-    static_assert(!FamilyNormativelySupportedKinematicPolicy<ElementFamilyKind::beam_1d, TotalLagrangian>);
-    static_assert(FamilyReferenceGeometricNonlinearityKinematicPolicy<ElementFamilyKind::beam_1d, beam::Corotational>);
-    static_assert(FamilyNormativelySupportedKinematicPolicy<ElementFamilyKind::shell_2d, shell::SmallRotation>);
-    static_assert(FamilyNormativelySupportedKinematicPolicy<ElementFamilyKind::shell_2d, shell::Corotational>);
-    static_assert(!FamilyNormativelySupportedKinematicPolicy<ElementFamilyKind::shell_2d, UpdatedLagrangian>);
-    static_assert(!canonical_family_formulation_audit_scope(
-        ElementFamilyKind::beam_1d, FormulationKind::total_lagrangian).supports_normatively());
-    static_assert(!canonical_family_formulation_audit_scope(
-        ElementFamilyKind::shell_2d, FormulationKind::updated_lagrangian).supports_normatively());
-    static_assert(canonical_family_formulation_audit_row(ElementFamilyKind::continuum_solid_3d).size() == 4);
-    static_assert(canonical_family_formulation_audit_table().size() == 12);
-    static_assert(count_normatively_supported_family_formulations(ElementFamilyKind::continuum_solid_3d) == 3);
-    static_assert(count_normatively_supported_family_formulations(ElementFamilyKind::beam_1d) == 2);
-    static_assert(count_normatively_supported_family_formulations(ElementFamilyKind::shell_2d) == 2);
-    static_assert(find_family_linear_reference_path(ElementFamilyKind::continuum_solid_3d).has_value());
-    static_assert(find_family_geometric_nonlinearity_reference_path(ElementFamilyKind::continuum_solid_3d)
+    static_assert(fall_n::kin::KinematicPolicyConcept<fall_n::kin::UpdatedLagrangian>);
+    static_assert(fall_n::kin::KinematicPolicyConcept<fall_n::kin::Corotational>);
+    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::SmallStrain>::maturity == fall_n::kin::FormulationMaturity::implemented);
+    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::TotalLagrangian>::maturity == fall_n::kin::FormulationMaturity::implemented);
+    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::UpdatedLagrangian>::maturity == fall_n::kin::FormulationMaturity::partial);
+    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::Corotational>::maturity == fall_n::kin::FormulationMaturity::partial);
+    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::SmallStrain>::virtual_work_compatibility ==
+                  fall_n::kin::VirtualWorkCompatibilityKind::linearized_equivalent);
+    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::TotalLagrangian>::virtual_work_compatibility ==
+                  fall_n::kin::VirtualWorkCompatibilityKind::exact);
+    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::UpdatedLagrangian>::virtual_work_compatibility ==
+                  fall_n::kin::VirtualWorkCompatibilityKind::exact);
+    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::Corotational>::virtual_work_compatibility ==
+                  fall_n::kin::VirtualWorkCompatibilityKind::unaudited_placeholder);
+    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::TotalLagrangian>::audit_scope.is_reference_finite_kinematics_path());
+    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::UpdatedLagrangian>::audit_scope.requires_finite_kinematics_scope_disclaimer());
+    static_assert(!fall_n::kin::KinematicFormulationTraits<fall_n::kin::SmallStrain>::audit_scope.supports_finite_kinematics);
+    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::Corotational>::audit_scope.has_runtime_path());
+    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::TotalLagrangian>::family_audit_scope.is_reference_geometric_nonlinearity_path());
+    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::UpdatedLagrangian>::family_audit_scope.requires_geometric_nonlinearity_scope_disclaimer());
+    static_assert(fall_n::kin::beam::BeamKinematicFormulationTraits<fall_n::kin::beam::Corotational>::audit_scope.is_reference_geometric_nonlinearity_path());
+    static_assert(fall_n::kin::shell::ShellKinematicFormulationTraits<fall_n::kin::shell::Corotational>::audit_scope.requires_geometric_nonlinearity_scope_disclaimer());
+    static_assert(fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::continuum_solid_3d, fall_n::kin::SmallStrain>);
+    static_assert(fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::continuum_solid_3d, fall_n::kin::TotalLagrangian>);
+    static_assert(fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::continuum_solid_3d, fall_n::kin::UpdatedLagrangian>);
+    static_assert(!fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::continuum_solid_3d, fall_n::kin::Corotational>);
+    static_assert(fall_n::kin::FamilyReferenceGeometricNonlinearityKinematicPolicy<fall_n::kin::ElementFamilyKind::continuum_solid_3d, fall_n::kin::TotalLagrangian>);
+    static_assert(fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::beam_1d, fall_n::kin::beam::SmallRotation>);
+    static_assert(fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::beam_1d, fall_n::kin::beam::Corotational>);
+    static_assert(!fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::beam_1d, fall_n::kin::TotalLagrangian>);
+    static_assert(fall_n::kin::FamilyReferenceGeometricNonlinearityKinematicPolicy<fall_n::kin::ElementFamilyKind::beam_1d, fall_n::kin::beam::Corotational>);
+    static_assert(fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::shell_2d, fall_n::kin::shell::SmallRotation>);
+    static_assert(fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::shell_2d, fall_n::kin::shell::Corotational>);
+    static_assert(!fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::shell_2d, fall_n::kin::UpdatedLagrangian>);
+    static_assert(!fall_n::kin::canonical_family_formulation_audit_scope(
+        fall_n::kin::ElementFamilyKind::beam_1d, fall_n::kin::FormulationKind::total_lagrangian).supports_normatively());
+    static_assert(!fall_n::kin::canonical_family_formulation_audit_scope(
+        fall_n::kin::ElementFamilyKind::shell_2d, fall_n::kin::FormulationKind::updated_lagrangian).supports_normatively());
+    static_assert(fall_n::kin::canonical_family_formulation_audit_row(fall_n::kin::ElementFamilyKind::continuum_solid_3d).size() == 4);
+    static_assert(fall_n::kin::canonical_family_formulation_audit_table().size() == 12);
+    static_assert(fall_n::kin::count_normatively_supported_family_formulations(fall_n::kin::ElementFamilyKind::continuum_solid_3d) == 3);
+    static_assert(fall_n::kin::count_normatively_supported_family_formulations(fall_n::kin::ElementFamilyKind::beam_1d) == 2);
+    static_assert(fall_n::kin::count_normatively_supported_family_formulations(fall_n::kin::ElementFamilyKind::shell_2d) == 2);
+    static_assert(fall_n::kin::find_family_linear_reference_path(fall_n::kin::ElementFamilyKind::continuum_solid_3d).has_value());
+    static_assert(fall_n::kin::find_family_geometric_nonlinearity_reference_path(fall_n::kin::ElementFamilyKind::continuum_solid_3d)
                       .has_value());
-    static_assert(find_family_geometric_nonlinearity_reference_path(ElementFamilyKind::continuum_solid_3d)
-                      ->formulation_kind == FormulationKind::total_lagrangian);
-    static_assert(find_family_geometric_nonlinearity_reference_path(ElementFamilyKind::beam_1d)
+    static_assert(fall_n::kin::find_family_geometric_nonlinearity_reference_path(fall_n::kin::ElementFamilyKind::continuum_solid_3d)
+                      ->formulation_kind == fall_n::kin::FormulationKind::total_lagrangian);
+    static_assert(fall_n::kin::find_family_geometric_nonlinearity_reference_path(fall_n::kin::ElementFamilyKind::beam_1d)
                       .has_value());
-    static_assert(find_family_geometric_nonlinearity_reference_path(ElementFamilyKind::beam_1d)
-                      ->formulation_kind == FormulationKind::corotational);
-    static_assert(!find_family_geometric_nonlinearity_reference_path(ElementFamilyKind::shell_2d)
+    static_assert(fall_n::kin::find_family_geometric_nonlinearity_reference_path(fall_n::kin::ElementFamilyKind::beam_1d)
+                      ->formulation_kind == fall_n::kin::FormulationKind::corotational);
+    static_assert(!fall_n::kin::find_family_geometric_nonlinearity_reference_path(fall_n::kin::ElementFamilyKind::shell_2d)
                        .has_value());
-    static_assert(ReferencePlacement<3>::from_configuration == ConfigurationKind::material_body);
-    static_assert(ReferencePlacement<3>::to_configuration == ConfigurationKind::reference);
-    static_assert(CurrentPlacement<3>::to_configuration == ConfigurationKind::current);
-    static_assert(CorotatedPlacement<3>::to_configuration == ConfigurationKind::corotated);
+    static_assert(fall_n::kin::ReferencePlacement<3>::from_configuration == fall_n::kin::ConfigurationKind::material_body);
+    static_assert(fall_n::kin::ReferencePlacement<3>::to_configuration == fall_n::kin::ConfigurationKind::reference);
+    static_assert(fall_n::kin::CurrentPlacement<3>::to_configuration == fall_n::kin::ConfigurationKind::current);
+    static_assert(fall_n::kin::CorotatedPlacement<3>::to_configuration == fall_n::kin::ConfigurationKind::corotated);
     static_assert(canonical_analysis_route_audit_scope(
                       fall_n::AnalysisRouteKind::nonlinear_incremental_newton)
                       .supports_checkpoint_restart);
@@ -118,136 +118,136 @@ TEST_CASE("policy traits and audit tables") {
                       fall_n::AnalysisRouteKind::arc_length_continuation)
                       .requires_scope_disclaimer());
     static_assert(fall_n::canonical_family_formulation_analysis_route_row(
-                      ElementFamilyKind::continuum_solid_3d,
-                      FormulationKind::total_lagrangian).size() == 4);
+                      fall_n::kin::ElementFamilyKind::continuum_solid_3d,
+                      fall_n::kin::FormulationKind::total_lagrangian).size() == 4);
     static_assert(fall_n::canonical_family_formulation_analysis_route_table().size() == 48);
     static_assert(fall_n::count_normatively_supported_analysis_routes(
-                      ElementFamilyKind::continuum_solid_3d,
-                      FormulationKind::total_lagrangian) == 1);
+                      fall_n::kin::ElementFamilyKind::continuum_solid_3d,
+                      fall_n::kin::FormulationKind::total_lagrangian) == 1);
     static_assert(fall_n::count_runtime_declared_analysis_routes(
-                      ElementFamilyKind::continuum_solid_3d,
-                      FormulationKind::total_lagrangian) == 3);
+                      fall_n::kin::ElementFamilyKind::continuum_solid_3d,
+                      fall_n::kin::FormulationKind::total_lagrangian) == 3);
     static_assert(canonical_family_formulation_analysis_route_audit_scope(
-                      ElementFamilyKind::continuum_solid_3d,
-                      FormulationKind::total_lagrangian,
+                      fall_n::kin::ElementFamilyKind::continuum_solid_3d,
+                      fall_n::kin::FormulationKind::total_lagrangian,
                       fall_n::AnalysisRouteKind::nonlinear_incremental_newton)
                       .is_reference_route_for_scope());
     static_assert(canonical_family_formulation_analysis_route_audit_scope(
-                      ElementFamilyKind::continuum_solid_3d,
-                      FormulationKind::total_lagrangian,
+                      fall_n::kin::ElementFamilyKind::continuum_solid_3d,
+                      fall_n::kin::FormulationKind::total_lagrangian,
                       fall_n::AnalysisRouteKind::implicit_second_order_dynamics)
                       .requires_scope_disclaimer());
     static_assert(canonical_family_formulation_analysis_route_audit_scope(
-                      ElementFamilyKind::beam_1d,
-                      FormulationKind::corotational,
+                      fall_n::kin::ElementFamilyKind::beam_1d,
+                      fall_n::kin::FormulationKind::corotational,
                       fall_n::AnalysisRouteKind::nonlinear_incremental_newton)
                       .has_runtime_path);
     static_assert(!canonical_family_formulation_analysis_route_audit_scope(
-                       ElementFamilyKind::beam_1d,
-                       FormulationKind::corotational,
+                       fall_n::kin::ElementFamilyKind::beam_1d,
+                       fall_n::kin::FormulationKind::corotational,
                        fall_n::AnalysisRouteKind::nonlinear_incremental_newton)
                        .supports_normatively());
     static_assert(canonical_family_formulation_analysis_route_audit_scope(
-                      ElementFamilyKind::shell_2d,
-                      FormulationKind::small_strain,
+                      fall_n::kin::ElementFamilyKind::shell_2d,
+                      fall_n::kin::FormulationKind::small_strain,
                       fall_n::AnalysisRouteKind::linear_static)
                       .is_reference_route_for_scope());
-    static_assert(canonical_family_formulation_discrete_variational_table().size() == 12);
-    static_assert(count_structural_reduction_discrete_variational_paths(
-                      ElementFamilyKind::continuum_solid_3d) == 0);
-    static_assert(count_structural_reduction_discrete_variational_paths(
-                      ElementFamilyKind::beam_1d) == 2);
-    static_assert(count_structural_reduction_discrete_variational_paths(
-                      ElementFamilyKind::shell_2d) == 2);
-    static_assert(count_effective_operator_augmentation_paths(
-                      ElementFamilyKind::beam_1d) == 2);
-    static_assert(count_effective_operator_augmentation_paths(
-                      ElementFamilyKind::shell_2d) == 0);
+    static_assert(fall_n::kin::canonical_family_formulation_discrete_variational_table().size() == 12);
+    static_assert(fall_n::kin::count_structural_reduction_discrete_variational_paths(
+                      fall_n::kin::ElementFamilyKind::continuum_solid_3d) == 0);
+    static_assert(fall_n::kin::count_structural_reduction_discrete_variational_paths(
+                      fall_n::kin::ElementFamilyKind::beam_1d) == 2);
+    static_assert(fall_n::kin::count_structural_reduction_discrete_variational_paths(
+                      fall_n::kin::ElementFamilyKind::shell_2d) == 2);
+    static_assert(fall_n::kin::count_effective_operator_augmentation_paths(
+                      fall_n::kin::ElementFamilyKind::beam_1d) == 2);
+    static_assert(fall_n::kin::count_effective_operator_augmentation_paths(
+                      fall_n::kin::ElementFamilyKind::shell_2d) == 0);
 
     constexpr auto continuum_tl_discrete =
-        canonical_family_formulation_discrete_variational_semantics(
-            ElementFamilyKind::continuum_solid_3d,
-            FormulationKind::total_lagrangian);
+        fall_n::kin::canonical_family_formulation_discrete_variational_semantics(
+            fall_n::kin::ElementFamilyKind::continuum_solid_3d,
+            fall_n::kin::FormulationKind::total_lagrangian);
     static_assert(continuum_tl_discrete.kinematic_carrier ==
-                  DiscreteKinematicCarrierKind::green_lagrange_tensor);
+                  fall_n::kin::DiscreteKinematicCarrierKind::green_lagrange_tensor);
     static_assert(continuum_tl_discrete.stress_carrier ==
-                  DiscreteStressCarrierKind::second_piola_kirchhoff_like_tensor);
+                  fall_n::kin::DiscreteStressCarrierKind::second_piola_kirchhoff_like_tensor);
     static_assert(continuum_tl_discrete.integration_domain ==
-                  DiscreteIntegrationDomainKind::reference_volume);
+                  fall_n::kin::DiscreteIntegrationDomainKind::reference_volume);
     static_assert(continuum_tl_discrete.residual_construction ==
-                  DiscreteResidualConstructionKind::continuum_domain_virtual_work);
+                  fall_n::kin::DiscreteResidualConstructionKind::continuum_domain_virtual_work);
     static_assert(continuum_tl_discrete.tangent_composition ==
-                  DiscreteTangentCompositionKind::pointwise_constitutive_plus_geometric);
+                  fall_n::kin::DiscreteTangentCompositionKind::pointwise_constitutive_plus_geometric);
     static_assert(continuum_tl_discrete.history_topology ==
-                  HistoryVariableTopologyKind::point_material_history);
+                  fall_n::kin::HistoryVariableTopologyKind::point_material_history);
     static_assert(continuum_tl_discrete.algorithmic_tangent_source ==
-                  AlgorithmicTangentSourceKind::point_material_constitutive_update);
+                  fall_n::kin::AlgorithmicTangentSourceKind::point_material_constitutive_update);
     static_assert(continuum_tl_discrete.is_normatively_coherent());
     static_assert(!continuum_tl_discrete.requires_scope_disclaimer());
 
     constexpr auto continuum_ul_discrete =
-        canonical_family_formulation_discrete_variational_semantics(
-            ElementFamilyKind::continuum_solid_3d,
-            FormulationKind::updated_lagrangian);
+        fall_n::kin::canonical_family_formulation_discrete_variational_semantics(
+            fall_n::kin::ElementFamilyKind::continuum_solid_3d,
+            fall_n::kin::FormulationKind::updated_lagrangian);
     static_assert(continuum_ul_discrete.kinematic_carrier ==
-                  DiscreteKinematicCarrierKind::almansi_tensor);
+                  fall_n::kin::DiscreteKinematicCarrierKind::almansi_tensor);
     static_assert(continuum_ul_discrete.integration_domain ==
-                  DiscreteIntegrationDomainKind::current_volume);
+                  fall_n::kin::DiscreteIntegrationDomainKind::current_volume);
     static_assert(continuum_ul_discrete.integrates_on_current_like_domain());
     static_assert(continuum_ul_discrete.is_normatively_coherent());
     static_assert(continuum_ul_discrete.requires_scope_disclaimer());
 
     constexpr auto beam_cr_discrete =
-        canonical_family_formulation_discrete_variational_semantics(
-            ElementFamilyKind::beam_1d,
-            FormulationKind::corotational);
+        fall_n::kin::canonical_family_formulation_discrete_variational_semantics(
+            fall_n::kin::ElementFamilyKind::beam_1d,
+            fall_n::kin::FormulationKind::corotational);
     static_assert(beam_cr_discrete.kinematic_carrier ==
-                  DiscreteKinematicCarrierKind::beam_generalized_section_strain);
+                  fall_n::kin::DiscreteKinematicCarrierKind::beam_generalized_section_strain);
     static_assert(beam_cr_discrete.stress_carrier ==
-                  DiscreteStressCarrierKind::beam_section_resultants);
+                  fall_n::kin::DiscreteStressCarrierKind::beam_section_resultants);
     static_assert(beam_cr_discrete.integration_domain ==
-                  DiscreteIntegrationDomainKind::corotated_line);
+                  fall_n::kin::DiscreteIntegrationDomainKind::corotated_line);
     static_assert(beam_cr_discrete.residual_construction ==
-                  DiscreteResidualConstructionKind::beam_section_virtual_work);
+                  fall_n::kin::DiscreteResidualConstructionKind::beam_section_virtual_work);
     static_assert(beam_cr_discrete.tangent_composition ==
-                  DiscreteTangentCompositionKind::sectional_constitutive_plus_geometric);
+                  fall_n::kin::DiscreteTangentCompositionKind::sectional_constitutive_plus_geometric);
     static_assert(beam_cr_discrete.has_sectional_or_fiber_history());
     static_assert(beam_cr_discrete.is_structural_reduction_path());
     static_assert(beam_cr_discrete.admits_effective_operator_injection);
     static_assert(beam_cr_discrete.is_normatively_coherent());
 
     constexpr auto shell_sr_discrete =
-        canonical_family_formulation_discrete_variational_semantics(
-            ElementFamilyKind::shell_2d,
-            FormulationKind::small_strain);
+        fall_n::kin::canonical_family_formulation_discrete_variational_semantics(
+            fall_n::kin::ElementFamilyKind::shell_2d,
+            fall_n::kin::FormulationKind::small_strain);
     static_assert(shell_sr_discrete.kinematic_carrier ==
-                  DiscreteKinematicCarrierKind::shell_generalized_section_strain);
+                  fall_n::kin::DiscreteKinematicCarrierKind::shell_generalized_section_strain);
     static_assert(shell_sr_discrete.stress_carrier ==
-                  DiscreteStressCarrierKind::shell_section_resultants);
+                  fall_n::kin::DiscreteStressCarrierKind::shell_section_resultants);
     static_assert(shell_sr_discrete.integration_domain ==
-                  DiscreteIntegrationDomainKind::reference_surface);
+                  fall_n::kin::DiscreteIntegrationDomainKind::reference_surface);
     static_assert(shell_sr_discrete.residual_construction ==
-                  DiscreteResidualConstructionKind::shell_section_virtual_work);
+                  fall_n::kin::DiscreteResidualConstructionKind::shell_section_virtual_work);
     static_assert(shell_sr_discrete.tangent_composition ==
-                  DiscreteTangentCompositionKind::sectional_constitutive);
+                  fall_n::kin::DiscreteTangentCompositionKind::sectional_constitutive);
     static_assert(shell_sr_discrete.is_structural_reduction_path());
     static_assert(!shell_sr_discrete.admits_effective_operator_injection);
 
     constexpr auto continuum_corotational_discrete =
-        canonical_family_formulation_discrete_variational_semantics(
-            ElementFamilyKind::continuum_solid_3d,
-            FormulationKind::corotational);
+        fall_n::kin::canonical_family_formulation_discrete_variational_semantics(
+            fall_n::kin::ElementFamilyKind::continuum_solid_3d,
+            fall_n::kin::FormulationKind::corotational);
     static_assert(continuum_corotational_discrete.kinematic_carrier ==
-                  DiscreteKinematicCarrierKind::corotated_infinitesimal_strain_tensor);
+                  fall_n::kin::DiscreteKinematicCarrierKind::corotated_infinitesimal_strain_tensor);
     static_assert(!continuum_corotational_discrete.is_normatively_coherent());
     static_assert(continuum_corotational_discrete.requires_scope_disclaimer());
 
     constexpr auto beam_tl_discrete =
-        canonical_family_formulation_discrete_variational_semantics(
-            ElementFamilyKind::beam_1d,
-            FormulationKind::total_lagrangian);
+        fall_n::kin::canonical_family_formulation_discrete_variational_semantics(
+            fall_n::kin::ElementFamilyKind::beam_1d,
+            fall_n::kin::FormulationKind::total_lagrangian);
     static_assert(beam_tl_discrete.kinematic_carrier ==
-                  DiscreteKinematicCarrierKind::unavailable);
+                  fall_n::kin::DiscreteKinematicCarrierKind::unavailable);
     static_assert(!beam_tl_discrete.family_formulation_scope.has_runtime_path);
 
     // One runtime marker per group of static_asserts above.
@@ -271,7 +271,7 @@ TEST_CASE("SmallStrain B matrix in 1D") {
     grad(0, 0) = -0.5;  // dN₁/dx
     grad(1, 0) =  0.5;  // dN₂/dx
 
-    auto B = SmallStrain::compute_B_from_gradients<1>(grad, 1);
+    auto B = fall_n::kin::SmallStrain::compute_B_from_gradients<1>(grad, 1);
 
     REQUIRE((B.rows() == 1 && B.cols() == 2));
     CHECK((approx(B(0,0), -0.5) && approx(B(0,1), 0.5)));
@@ -288,7 +288,7 @@ TEST_CASE("SmallStrain B matrix in 2D") {
              1.0,  0.0,
              0.0,  1.0;
 
-    auto B = SmallStrain::compute_B_from_gradients<2>(grad, 2);
+    auto B = fall_n::kin::SmallStrain::compute_B_from_gradients<2>(grad, 2);
 
     // B should be 3×6:  Voigt {ε₁₁, ε₂₂, γ₁₂}
     REQUIRE((B.rows() == 3 && B.cols() == 6));
@@ -315,7 +315,7 @@ TEST_CASE("SmallStrain B matrix in 3D") {
              0.0,  1.0,  0.0,   // Node 3
              0.0,  0.0,  1.0;   // Node 4
 
-    auto B = SmallStrain::compute_B_from_gradients<3>(grad, 3);
+    auto B = fall_n::kin::SmallStrain::compute_B_from_gradients<3>(grad, 3);
 
     // B should be 6×12
     REQUIRE((B.rows() == 6 && B.cols() == 12));
@@ -346,7 +346,7 @@ TEST_CASE("SmallStrain evaluate in 2D") {
     Eigen::VectorXd u_e(6);
     u_e << 0.0, 0.0,  0.01, 0.0,  0.0, 0.0;
 
-    auto gp = SmallStrain::evaluate_from_gradients<2>(grad, 2, u_e);
+    auto gp = fall_n::kin::SmallStrain::evaluate_from_gradients<2>(grad, 2, u_e);
 
     // ε₁₁ = du₁/dx₁ = 0.01
     CHECK(approx(gp.strain_voigt(0), 0.01, 1e-12));
@@ -378,7 +378,7 @@ TEST_CASE("TotalLagrangian deformation gradient in 2D") {
     Eigen::VectorXd u_e(6);
     u_e << 0.0, 0.0,  0.0, 0.0,  0.1, 0.0;
 
-    auto F = TotalLagrangian::compute_F_from_gradients<2>(grad, u_e);
+    auto F = fall_n::kin::TotalLagrangian::compute_F_from_gradients<2>(grad, u_e);
 
     // F = I + ∂u/∂X:
     //   F₁₁ = 1 + ∂u_x/∂X₁ = 1 + 0 = 1
@@ -408,7 +408,7 @@ TEST_CASE("TotalLagrangian deformation gradient in 3D") {
     Eigen::VectorXd u_e(12);
     u_e << 0.0, 0.0, 0.0,   0.05, 0.0, 0.0,   0.0, 0.0, 0.0,   0.0, 0.0, 0.0;
 
-    auto F = TotalLagrangian::compute_F_from_gradients<3>(grad, u_e);
+    auto F = fall_n::kin::TotalLagrangian::compute_F_from_gradients<3>(grad, u_e);
 
     // F = diag(1.05, 1, 1)
     CHECK(approx(F(0,0), 1.05, 1e-12));
@@ -431,8 +431,8 @@ TEST_CASE("TotalLagrangian B_NL at F = I reduces to the linear B in 1D") {
     grad(0, 0) = -0.5;
     grad(1, 0) =  0.5;
 
-    auto B_ss  = SmallStrain::compute_B_from_gradients<1>(grad, 1);
-    auto B_nl  = TotalLagrangian::compute_B_NL_from_gradients<1>(
+    auto B_ss  = fall_n::kin::SmallStrain::compute_B_from_gradients<1>(grad, 1);
+    auto B_nl  = fall_n::kin::TotalLagrangian::compute_B_NL_from_gradients<1>(
                      grad, 1, fall_n::math::Tensor2<1>::identity());
 
     double max_diff = (B_ss - B_nl).cwiseAbs().maxCoeff();
@@ -445,8 +445,8 @@ TEST_CASE("TotalLagrangian B_NL at F = I reduces to the linear B in 2D") {
              1.0,  0.0,
              0.0,  1.0;
 
-    auto B_ss  = SmallStrain::compute_B_from_gradients<2>(grad, 2);
-    auto B_nl  = TotalLagrangian::compute_B_NL_from_gradients<2>(
+    auto B_ss  = fall_n::kin::SmallStrain::compute_B_from_gradients<2>(grad, 2);
+    auto B_nl  = fall_n::kin::TotalLagrangian::compute_B_NL_from_gradients<2>(
                      grad, 2, fall_n::math::Tensor2<2>::identity());
 
     double max_diff = (B_ss - B_nl).cwiseAbs().maxCoeff();
@@ -460,8 +460,8 @@ TEST_CASE("TotalLagrangian B_NL at F = I reduces to the linear B in 3D") {
              0.0,  1.0,  0.0,
              0.0,  0.0,  1.0;
 
-    auto B_ss  = SmallStrain::compute_B_from_gradients<3>(grad, 3);
-    auto B_nl  = TotalLagrangian::compute_B_NL_from_gradients<3>(
+    auto B_ss  = fall_n::kin::SmallStrain::compute_B_from_gradients<3>(grad, 3);
+    auto B_nl  = fall_n::kin::TotalLagrangian::compute_B_NL_from_gradients<3>(
                      grad, 3, fall_n::math::Tensor2<3>::identity());
 
     double max_diff = (B_ss - B_nl).cwiseAbs().maxCoeff();
@@ -484,8 +484,8 @@ TEST_CASE("TotalLagrangian B_NL matches a finite difference in 1D") {
     Eigen::VectorXd u_e(2);
     u_e << 0.02, 0.05;  // Specific values for 1D
 
-    auto F = TotalLagrangian::compute_F_from_gradients<1>(grad, u_e);
-    auto B_NL = TotalLagrangian::compute_B_NL_from_gradients<1>(grad, 1, F);
+    auto F = fall_n::kin::TotalLagrangian::compute_F_from_gradients<1>(grad, u_e);
+    auto B_NL = fall_n::kin::TotalLagrangian::compute_B_NL_from_gradients<1>(grad, 1, F);
 
     const double h = 1e-7;
     double max_err = 0.0;
@@ -496,9 +496,9 @@ TEST_CASE("TotalLagrangian B_NL matches a finite difference in 1D") {
         u_m(dof) -= h;
 
         auto E_p = fall_n::math::green_lagrange(
-            TotalLagrangian::compute_F_from_gradients<1>(grad, u_p)).voigt_engineering();
+            fall_n::kin::TotalLagrangian::compute_F_from_gradients<1>(grad, u_p)).voigt_engineering();
         auto E_m = fall_n::math::green_lagrange(
-            TotalLagrangian::compute_F_from_gradients<1>(grad, u_m)).voigt_engineering();
+            fall_n::kin::TotalLagrangian::compute_F_from_gradients<1>(grad, u_m)).voigt_engineering();
 
         Eigen::Vector<double, 1> dE_num = (E_p - E_m) / (2.0 * h);
 
@@ -518,8 +518,8 @@ TEST_CASE("TotalLagrangian B_NL matches a finite difference in 2D") {
     Eigen::VectorXd u_e(6);
     for (int i = 0; i < 6; ++i) u_e(i) = rand_small();
 
-    auto F = TotalLagrangian::compute_F_from_gradients<2>(grad, u_e);
-    auto B_NL = TotalLagrangian::compute_B_NL_from_gradients<2>(grad, 2, F);
+    auto F = fall_n::kin::TotalLagrangian::compute_F_from_gradients<2>(grad, u_e);
+    auto B_NL = fall_n::kin::TotalLagrangian::compute_B_NL_from_gradients<2>(grad, 2, F);
 
     // Numerical derivative of E_eng_voigt w.r.t. each DOF
     const double h = 1e-7;
@@ -528,12 +528,12 @@ TEST_CASE("TotalLagrangian B_NL matches a finite difference in 2D") {
     for (int dof = 0; dof < 6; ++dof) {
         Eigen::VectorXd u_p = u_e;
         u_p(dof) += h;
-        auto F_p = TotalLagrangian::compute_F_from_gradients<2>(grad, u_p);
+        auto F_p = fall_n::kin::TotalLagrangian::compute_F_from_gradients<2>(grad, u_p);
         auto E_p = fall_n::math::green_lagrange(F_p).voigt_engineering();
 
         Eigen::VectorXd u_m = u_e;
         u_m(dof) -= h;
-        auto F_m = TotalLagrangian::compute_F_from_gradients<2>(grad, u_m);
+        auto F_m = fall_n::kin::TotalLagrangian::compute_F_from_gradients<2>(grad, u_m);
         auto E_m = fall_n::math::green_lagrange(F_m).voigt_engineering();
 
         Eigen::Vector<double, 3> dE_num = (E_p - E_m) / (2.0 * h);
@@ -556,8 +556,8 @@ TEST_CASE("TotalLagrangian B_NL matches a finite difference in 3D") {
     Eigen::VectorXd u_e(12);
     for (int i = 0; i < 12; ++i) u_e(i) = rand_small();
 
-    auto F = TotalLagrangian::compute_F_from_gradients<3>(grad, u_e);
-    auto B_NL = TotalLagrangian::compute_B_NL_from_gradients<3>(grad, 3, F);
+    auto F = fall_n::kin::TotalLagrangian::compute_F_from_gradients<3>(grad, u_e);
+    auto B_NL = fall_n::kin::TotalLagrangian::compute_B_NL_from_gradients<3>(grad, 3, F);
 
     const double h = 1e-7;
     double max_err = 0.0;
@@ -568,9 +568,9 @@ TEST_CASE("TotalLagrangian B_NL matches a finite difference in 3D") {
         u_m(dof) -= h;
 
         auto E_p = fall_n::math::green_lagrange(
-            TotalLagrangian::compute_F_from_gradients<3>(grad, u_p)).voigt_engineering();
+            fall_n::kin::TotalLagrangian::compute_F_from_gradients<3>(grad, u_p)).voigt_engineering();
         auto E_m = fall_n::math::green_lagrange(
-            TotalLagrangian::compute_F_from_gradients<3>(grad, u_m)).voigt_engineering();
+            fall_n::kin::TotalLagrangian::compute_F_from_gradients<3>(grad, u_m)).voigt_engineering();
 
         Eigen::Vector<double, 6> dE_num = (E_p - E_m) / (2.0 * h);
 
@@ -596,7 +596,7 @@ TEST_CASE("TotalLagrangian evaluate uses the Green-Lagrange strain in 2D") {
     Eigen::VectorXd u_e(6);
     for (int i = 0; i < 6; ++i) u_e(i) = rand_small();
 
-    auto gp = TotalLagrangian::evaluate_from_gradients<2>(grad, 2, u_e);
+    auto gp = fall_n::kin::TotalLagrangian::evaluate_from_gradients<2>(grad, 2, u_e);
 
     // Verify: B_NL · u_e should equal the strain_voigt
     [[maybe_unused]] Eigen::Vector<double, 3> E_from_B = gp.B * u_e;
@@ -624,7 +624,7 @@ TEST_CASE("TotalLagrangian evaluate uses the Green-Lagrange strain in 3D") {
     Eigen::VectorXd u_e(12);
     for (int i = 0; i < 12; ++i) u_e(i) = rand_small();
 
-    auto gp = TotalLagrangian::evaluate_from_gradients<3>(grad, 3, u_e);
+    auto gp = fall_n::kin::TotalLagrangian::evaluate_from_gradients<3>(grad, 3, u_e);
 
     auto E_expected = fall_n::math::green_lagrange(gp.F).voigt_engineering();
     double err = (gp.strain_voigt - E_expected).cwiseAbs().maxCoeff();
@@ -648,7 +648,7 @@ TEST_CASE("geometric stiffness is symmetric in 2D") {
     S << 100.0, 30.0,
           30.0, 50.0;
 
-    auto K_sigma = TotalLagrangian::compute_geometric_stiffness_from_gradients<2>(
+    auto K_sigma = fall_n::kin::TotalLagrangian::compute_geometric_stiffness_from_gradients<2>(
         grad, 2, S);
 
     // K_σ must be symmetric
@@ -671,7 +671,7 @@ TEST_CASE("geometric stiffness is symmetric in 3D") {
           30.0, 100.0,  20.0,
          -10.0,  20.0, 150.0;
 
-    auto K_sigma = TotalLagrangian::compute_geometric_stiffness_from_gradients<3>(
+    auto K_sigma = fall_n::kin::TotalLagrangian::compute_geometric_stiffness_from_gradients<3>(
         grad, 3, S);
 
     double asym = (K_sigma - K_sigma.transpose()).cwiseAbs().maxCoeff();
@@ -691,7 +691,7 @@ TEST_CASE("geometric stiffness has scalar-identity node blocks in 2D") {
     S << 100.0, 30.0,
           30.0, 50.0;
 
-    auto K_sigma = TotalLagrangian::compute_geometric_stiffness_from_gradients<2>(
+    auto K_sigma = fall_n::kin::TotalLagrangian::compute_geometric_stiffness_from_gradients<2>(
         grad, 2, S);
 
     // For nodes I=0, J=1: block is K_sigma(0:2, 2:4)
@@ -710,7 +710,7 @@ TEST_CASE("geometric stiffness vanishes for zero stress") {
 
     Eigen::Matrix2d S = Eigen::Matrix2d::Zero();
 
-    auto K_sigma = TotalLagrangian::compute_geometric_stiffness_from_gradients<2>(
+    auto K_sigma = fall_n::kin::TotalLagrangian::compute_geometric_stiffness_from_gradients<2>(
         grad, 2, S);
 
     CHECK(K_sigma.cwiseAbs().maxCoeff() < 1e-15);
@@ -728,7 +728,7 @@ TEST_CASE("geometric stiffness matches a finite difference in 2D") {
     for (int i = 0; i < 6; ++i) u_e(i) = rand_small();
 
     // Compute stress at current state (F used implicitly by B_NL below)
-    [[maybe_unused]] auto F = TotalLagrangian::compute_F_from_gradients<2>(grad, u_e);
+    [[maybe_unused]] auto F = fall_n::kin::TotalLagrangian::compute_F_from_gradients<2>(grad, u_e);
     Eigen::Matrix2d S;
     S << 100.0, 25.0,
           25.0, 80.0;
@@ -738,7 +738,7 @@ TEST_CASE("geometric stiffness matches a finite difference in 2D") {
     S_voigt << S(0,0), S(1,1), S(0,1);
 
     // Analytical K_σ
-    auto K_sigma_a = TotalLagrangian::compute_geometric_stiffness_from_gradients<2>(
+    auto K_sigma_a = fall_n::kin::TotalLagrangian::compute_geometric_stiffness_from_gradients<2>(
         grad, 2, S);
 
     // Numerical K_σ via finite differences on B_NLᵀ·S
@@ -750,11 +750,11 @@ TEST_CASE("geometric stiffness matches a finite difference in 2D") {
         u_p(j) += h;
         u_m(j) -= h;
 
-        auto F_p = TotalLagrangian::compute_F_from_gradients<2>(grad, u_p);
-        auto F_m = TotalLagrangian::compute_F_from_gradients<2>(grad, u_m);
+        auto F_p = fall_n::kin::TotalLagrangian::compute_F_from_gradients<2>(grad, u_p);
+        auto F_m = fall_n::kin::TotalLagrangian::compute_F_from_gradients<2>(grad, u_m);
 
-        auto B_p = TotalLagrangian::compute_B_NL_from_gradients<2>(grad, 2, F_p);
-        auto B_m = TotalLagrangian::compute_B_NL_from_gradients<2>(grad, 2, F_m);
+        auto B_p = fall_n::kin::TotalLagrangian::compute_B_NL_from_gradients<2>(grad, 2, F_p);
+        auto B_m = fall_n::kin::TotalLagrangian::compute_B_NL_from_gradients<2>(grad, 2, F_m);
 
         Eigen::VectorXd f_p = B_p.transpose() * S_voigt;
         Eigen::VectorXd f_m = B_m.transpose() * S_voigt;
@@ -774,14 +774,14 @@ TEST_CASE("geometric stiffness matches a finite difference in 2D") {
 TEST_CASE("stress_voigt_to_matrix in 1D") {
     Eigen::Vector<double, 1> S_v;
     S_v << 42.0;
-    auto S = TotalLagrangian::stress_voigt_to_matrix<1>(S_v);
+    auto S = fall_n::kin::TotalLagrangian::stress_voigt_to_matrix<1>(S_v);
     CHECK(approx(S(0,0), 42.0));
 }
 
 TEST_CASE("stress_voigt_to_matrix in 2D") {
     Eigen::Vector3d S_v;
     S_v << 100.0, 50.0, 25.0;  // {S₁₁, S₂₂, S₁₂}
-    auto S = TotalLagrangian::stress_voigt_to_matrix<2>(S_v);
+    auto S = fall_n::kin::TotalLagrangian::stress_voigt_to_matrix<2>(S_v);
 
     CHECK((approx(S(0,0), 100.0) && approx(S(1,1), 50.0)
         && approx(S(0,1), 25.0)  && approx(S(1,0), 25.0)));
@@ -790,7 +790,7 @@ TEST_CASE("stress_voigt_to_matrix in 2D") {
 TEST_CASE("stress_voigt_to_matrix in 3D") {
     Eigen::Vector<double, 6> S_v;
     S_v << 100.0, 200.0, 300.0, 23.0, 13.0, 12.0;
-    auto S = TotalLagrangian::stress_voigt_to_matrix<3>(S_v);
+    auto S = fall_n::kin::TotalLagrangian::stress_voigt_to_matrix<3>(S_v);
 
     CHECK((approx(S(0,0), 100.0) && approx(S(1,1), 200.0) && approx(S(2,2), 300.0)));
     CHECK((approx(S(1,2), 23.0) && approx(S(2,1), 23.0)
@@ -804,12 +804,12 @@ TEST_CASE("stress_voigt_to_matrix in 3D") {
 // =============================================================================
 
 TEST_CASE("GPKinematics sizes and determinant") {
-    GPKinematics<2> gp2;
+    fall_n::kin::GPKinematics<2> gp2;
     gp2.F = fall_n::math::Tensor2<2>::identity();
     gp2.detF = 1.0;
-    CHECK(GPKinematics<2>::N == 3);
-    CHECK(GPKinematics<3>::N == 6);
-    CHECK(GPKinematics<1>::N == 1);
+    CHECK(fall_n::kin::GPKinematics<2>::N == 3);
+    CHECK(fall_n::kin::GPKinematics<3>::N == 6);
+    CHECK(fall_n::kin::GPKinematics<1>::N == 1);
     CHECK(approx(gp2.detF, 1.0));
 }
 
@@ -820,15 +820,15 @@ TEST_CASE("GPKinematics sizes and determinant") {
 
 TEST_CASE("compatible formulation concept") {
     // Continuum alias
-    static_assert(CompatibleFormulation<SmallStrain, SmallStrain>);
-    static_assert(CompatibleFormulation<TotalLagrangian, TotalLagrangian>);
-    static_assert(!CompatibleFormulation<Corotational, Corotational>);
+    static_assert(fall_n::kin::CompatibleFormulation<fall_n::kin::SmallStrain, fall_n::kin::SmallStrain>);
+    static_assert(fall_n::kin::CompatibleFormulation<fall_n::kin::TotalLagrangian, fall_n::kin::TotalLagrangian>);
+    static_assert(!fall_n::kin::CompatibleFormulation<fall_n::kin::Corotational, fall_n::kin::Corotational>);
 
     // Family-aware constraints are the normative compile-time path.
-    static_assert(FamilyNormativelySupportedKinematicPolicy<ElementFamilyKind::beam_1d, beam::Corotational>);
-    static_assert(!FamilyNormativelySupportedKinematicPolicy<ElementFamilyKind::beam_1d, UpdatedLagrangian>);
-    static_assert(FamilyNormativelySupportedKinematicPolicy<ElementFamilyKind::shell_2d, shell::SmallRotation>);
-    static_assert(!FamilyNormativelySupportedKinematicPolicy<ElementFamilyKind::shell_2d, TotalLagrangian>);
+    static_assert(fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::beam_1d, fall_n::kin::beam::Corotational>);
+    static_assert(!fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::beam_1d, fall_n::kin::UpdatedLagrangian>);
+    static_assert(fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::shell_2d, fall_n::kin::shell::SmallRotation>);
+    static_assert(!fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::shell_2d, fall_n::kin::TotalLagrangian>);
     // Runtime marker for the static_asserts above.
     CHECK(true);
 }
@@ -860,7 +860,7 @@ TEST_CASE("TotalLagrangian uniform extension in 3D") {
            0.0, 0.0, 0.0,   // Node 3: X=(0,1,0)
            0.0, 0.0, 0.0;   // Node 4: X=(0,0,1)
 
-    auto gp = TotalLagrangian::evaluate_from_gradients<3>(grad, 3, u_e);
+    auto gp = fall_n::kin::TotalLagrangian::evaluate_from_gradients<3>(grad, 3, u_e);
 
     // F = diag(1.1, 1, 1)
     CHECK(approx(gp.F(0,0), 1.1, 1e-12));
@@ -891,7 +891,7 @@ TEST_CASE("TotalLagrangian simple shear in 2D") {
     Eigen::VectorXd u_e(6);
     u_e << 0.0, 0.0,  0.0, 0.0,  gamma, 0.0;
 
-    auto gp = TotalLagrangian::evaluate_from_gradients<2>(grad, 2, u_e);
+    auto gp = fall_n::kin::TotalLagrangian::evaluate_from_gradients<2>(grad, 2, u_e);
 
     // E₁₁ = 0, E₂₂ = γ²/2, 2E₁₂ = 2·γ/2 = γ
     CHECK(approx(gp.strain_voigt(0), 0.0, 1e-12));
@@ -915,8 +915,8 @@ TEST_CASE("SmallStrain and TotalLagrangian agree for small deformation in 2D") {
     Eigen::VectorXd u_e(6);
     u_e << 0.0, 0.0,  1e-8, 0.0,  0.0, 5e-9;
 
-    auto gp_ss = SmallStrain::evaluate_from_gradients<2>(grad, 2, u_e);
-    auto gp_tl = TotalLagrangian::evaluate_from_gradients<2>(grad, 2, u_e);
+    auto gp_ss = fall_n::kin::SmallStrain::evaluate_from_gradients<2>(grad, 2, u_e);
+    auto gp_tl = fall_n::kin::TotalLagrangian::evaluate_from_gradients<2>(grad, 2, u_e);
 
     // Strains should be very close (differ by O(u²))
     double max_diff = (gp_ss.strain_voigt - gp_tl.strain_voigt).cwiseAbs().maxCoeff();
@@ -933,8 +933,8 @@ TEST_CASE("SmallStrain and TotalLagrangian agree for small deformation in 3D") {
     Eigen::VectorXd u_e(12);
     u_e << 0.0, 0.0, 0.0,  1e-8, 0.0, 0.0,  0.0, 2e-9, 0.0,  0.0, 0.0, 3e-9;
 
-    auto gp_ss = SmallStrain::evaluate_from_gradients<3>(grad, 3, u_e);
-    auto gp_tl = TotalLagrangian::evaluate_from_gradients<3>(grad, 3, u_e);
+    auto gp_ss = fall_n::kin::SmallStrain::evaluate_from_gradients<3>(grad, 3, u_e);
+    auto gp_tl = fall_n::kin::TotalLagrangian::evaluate_from_gradients<3>(grad, 3, u_e);
 
     double max_diff = (gp_ss.strain_voigt - gp_tl.strain_voigt).cwiseAbs().maxCoeff();
     CHECK(max_diff < 1e-14);
@@ -963,7 +963,7 @@ TEST_CASE("TotalLagrangian rigid rotation gives zero strain in 2D") {
     Eigen::VectorXd u_e(6);
     u_e << 0.0, 0.0,  c-1.0, s,  -s, c-1.0;
 
-    auto gp = TotalLagrangian::evaluate_from_gradients<2>(grad, 2, u_e);
+    auto gp = fall_n::kin::TotalLagrangian::evaluate_from_gradients<2>(grad, 2, u_e);
 
     // F should be the rotation matrix R
     CHECK(approx(gp.detF, 1.0, 1e-10));
@@ -992,7 +992,7 @@ TEST_CASE("TotalLagrangian rigid rotation gives zero strain in 3D") {
            -s, c-1.0, 0.0,         // Node 3 (0,1,0) → (-s,c,0)
            0.0, 0.0, 0.0;          // Node 4 (0,0,1) → (0,0,1)
 
-    auto gp = TotalLagrangian::evaluate_from_gradients<3>(grad, 3, u_e);
+    auto gp = fall_n::kin::TotalLagrangian::evaluate_from_gradients<3>(grad, 3, u_e);
 
     CHECK(approx(gp.detF, 1.0, 1e-10));
 
@@ -1015,7 +1015,7 @@ TEST_CASE("Corotational rotation filter and assembly transforms") {
           -s, c - 1.0;
 
     // A rigid rotation leaves no corotated strain and an orthogonal rotation.
-    auto gp = Corotational::evaluate_from_gradients<2>(grad, 2, u_e);
+    auto gp = fall_n::kin::Corotational::evaluate_from_gradients<2>(grad, 2, u_e);
     CHECK(approx(gp.detF, 1.0, 1e-10));
     CHECK(gp.strain_voigt.cwiseAbs().maxCoeff() < 1e-10);
     CHECK((gp.corotational_rotation.matrix().transpose() *
@@ -1026,7 +1026,7 @@ TEST_CASE("Corotational rotation filter and assembly transforms") {
     Eigen::Vector3d sigma_hat = Eigen::Vector3d::Zero();
     sigma_hat(0) = 1.0;
     const auto sigma_global =
-        Corotational::rotate_stress_to_global<2>(
+        fall_n::kin::Corotational::rotate_stress_to_global<2>(
             sigma_hat, gp.corotational_rotation);
     CHECK((approx(sigma_global(0), 0.0, 1e-10) &&
            approx(sigma_global(1), 1.0, 1e-10) &&
@@ -1035,7 +1035,7 @@ TEST_CASE("Corotational rotation filter and assembly transforms") {
     // The rotated tangent stays finite and symmetric.
     auto C_hat = Eigen::Matrix3d::Identity();
     const auto C_global =
-        Corotational::rotate_tangent_to_global<2>(
+        fall_n::kin::Corotational::rotate_tangent_to_global<2>(
             C_hat, gp.corotational_rotation);
     CHECK((C_global.allFinite() &&
            (C_global - C_global.transpose()).norm() < 1e-10));
@@ -1054,8 +1054,8 @@ TEST_CASE("Corotational agrees with SmallStrain for small deformation in 3D") {
            0.0, 2.0e-9, 0.0,
            0.0, 0.0, 3.0e-9;
 
-    const auto gp_ss = SmallStrain::evaluate_from_gradients<3>(grad, 3, u_e);
-    const auto gp_cr = Corotational::evaluate_from_gradients<3>(grad, 3, u_e);
+    const auto gp_ss = fall_n::kin::SmallStrain::evaluate_from_gradients<3>(grad, 3, u_e);
+    const auto gp_cr = fall_n::kin::Corotational::evaluate_from_gradients<3>(grad, 3, u_e);
     const double max_diff =
         (gp_ss.strain_voigt - gp_cr.strain_voigt).cwiseAbs().maxCoeff();
     CHECK(max_diff < 1e-14);
@@ -1086,9 +1086,9 @@ TEST_CASE("Corotational strain is invariant under a superposed rotation in 3D") 
     Q(0, 0) = c;  Q(0, 1) = -s;
     Q(1, 0) = s;  Q(1, 1) = c;
 
-    const auto gp_unrotated = Corotational::evaluate_from_gradients<3>(
+    const auto gp_unrotated = fall_n::kin::Corotational::evaluate_from_gradients<3>(
         grad, 3, nodal_displacements_from_F(U));
-    const auto gp_superposed = Corotational::evaluate_from_gradients<3>(
+    const auto gp_superposed = fall_n::kin::Corotational::evaluate_from_gradients<3>(
         grad, 3, nodal_displacements_from_F(Q * U));
 
     // The Biot strain of U survives the rotation, which is extracted as Q.
@@ -1118,17 +1118,17 @@ TEST_CASE("Corotational tangent action matches the rotated stress increment in 3
     C_hat(4, 5) = C_hat(5, 4) = 0.15;
 
     const auto C_global =
-        Corotational::rotate_tangent_to_global<3>(C_hat, rotation);
+        fall_n::kin::Corotational::rotate_tangent_to_global<3>(C_hat, rotation);
 
     Eigen::Vector<double, 6> delta_eps_global;
     delta_eps_global << 0.003, -0.002, 0.001, 0.004, -0.005, 0.002;
 
     const auto delta_eps_hat =
-        Corotational::rotate_engineering_strain_to_corotated<3>(
+        fall_n::kin::Corotational::rotate_engineering_strain_to_corotated<3>(
             delta_eps_global, rotation);
     const auto delta_sigma_hat = C_hat * delta_eps_hat;
     const auto delta_sigma_global =
-        Corotational::rotate_stress_to_global<3>(
+        fall_n::kin::Corotational::rotate_stress_to_global<3>(
             delta_sigma_hat, rotation);
 
     CHECK((C_global * delta_eps_global - delta_sigma_global)

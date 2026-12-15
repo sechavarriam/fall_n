@@ -415,7 +415,7 @@ static void test_2_continuum_tip_load_z() {
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
 
     // 3. Continuum model: SmallStrain kinematics, 3 DOFs per node (u,v,w)
-    Model<ThreeDimensionalMaterial, continuum::SmallStrain, NDOF_CONT> M{D, mat};
+    Model<ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
 
     // 4. Boundary conditions: clamp all DOFs on the x = 0 face
     M.fix_x(0.0);
@@ -500,7 +500,7 @@ static void test_3_continuum_tip_load_y() {
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, continuum::SmallStrain, NDOF_CONT> M{D, mat};
+    Model<ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -556,7 +556,7 @@ static constexpr int N_NODES_BEAM = NEL_BEAM + 1;     // 11 nodes (2-node elemen
 // Type aliases for the beam model template chain
 using BeamElemType  = TimoshenkoBeamN<2>;                                 // 2-node beam element
 using BeamElemPolicy = SingleElementPolicy<BeamElemType>;                 // single element type
-using BeamModelT = Model<TimoshenkoBeam3D, continuum::SmallStrain,
+using BeamModelT = Model<TimoshenkoBeam3D, fall_n::kin::SmallStrain,
                          NDOF_BEAM, BeamElemPolicy>;                      // full model type
 
 static void test_4_beam_N2_tip_load_z() {
@@ -592,7 +592,7 @@ static void test_4_beam_N2_tip_load_z() {
     // Beam DOFs per node: (u, v, w, θ_x, θ_y, θ_z) — w is DOF index 2.
     M.apply_node_force(NEL_BEAM, 0.0, 0.0, P, 0.0, 0.0, 0.0);
 
-    fall_n::LinearAnalysis<TimoshenkoBeam3D, continuum::SmallStrain, NDOF_BEAM, BeamElemPolicy> solver{&M};
+    fall_n::LinearAnalysis<TimoshenkoBeam3D, fall_n::kin::SmallStrain, NDOF_BEAM, BeamElemPolicy> solver{&M};
     solver.solve();
 
     // Read tip w-displacement (DOF index 2 at the last node, x = L)
@@ -647,7 +647,7 @@ static void test_5_beam_N2_tip_load_y() {
     // Apply tip load P in y at last node (DOF index 1 = v)
     M.apply_node_force(NEL_BEAM, 0.0, P, 0.0, 0.0, 0.0, 0.0);
 
-    fall_n::LinearAnalysis<TimoshenkoBeam3D, continuum::SmallStrain, NDOF_BEAM, BeamElemPolicy> solver{&M};
+    fall_n::LinearAnalysis<TimoshenkoBeam3D, fall_n::kin::SmallStrain, NDOF_BEAM, BeamElemPolicy> solver{&M};
     solver.solve();
 
     double dy = tip_displacement(M, 1, L, NDOF_BEAM, 0.1);
@@ -686,7 +686,7 @@ static constexpr int N_NODES_QUAD = 2 * NEL_QUAD + 1;     // 11 nodes
 
 using BeamN3Type    = TimoshenkoBeamN<3>;                              // 3-node beam element
 using BeamN3Policy  = SingleElementPolicy<BeamN3Type>;
-using BeamN3ModelT  = Model<TimoshenkoBeam3D, continuum::SmallStrain,
+using BeamN3ModelT  = Model<TimoshenkoBeam3D, fall_n::kin::SmallStrain,
                             NDOF_BEAM, BeamN3Policy>;
 
 static void test_6_beam_N3_tip_load_z() {
@@ -720,7 +720,7 @@ static void test_6_beam_N3_tip_load_z() {
     // Tip load at the last node (index N_NODES_QUAD−1 = 10, x = 10.0)
     M.apply_node_force(N_NODES_QUAD - 1, 0.0, 0.0, P, 0.0, 0.0, 0.0);
 
-    fall_n::LinearAnalysis<TimoshenkoBeam3D, continuum::SmallStrain, NDOF_BEAM, BeamN3Policy> solver{&M};
+    fall_n::LinearAnalysis<TimoshenkoBeam3D, fall_n::kin::SmallStrain, NDOF_BEAM, BeamN3Policy> solver{&M};
     solver.solve();
 
     double dz = tip_displacement(M, 2, L, NDOF_BEAM, 0.1);
@@ -758,7 +758,7 @@ static void test_9_tet4_tip_load_z() {
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, continuum::SmallStrain, NDOF_CONT> M{D, mat};
+    Model<ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
 
     // ─── Diagnostic: check node num_dof propagation ───
     {
@@ -857,7 +857,7 @@ static void test_10_tet4_tip_load_y() {
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, continuum::SmallStrain, NDOF_CONT> M{D, mat};
+    Model<ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
 
     // ─── Diagnostic: check node num_dof propagation ───
     {
@@ -930,7 +930,7 @@ static void test_11_tet10_tip_load_z() {
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, continuum::SmallStrain, NDOF_CONT> M{D, mat};
+    Model<ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -1039,7 +1039,7 @@ static void test_12_tet10_tip_load_y() {
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, continuum::SmallStrain, NDOF_CONT> M{D, mat};
+    Model<ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -1097,7 +1097,7 @@ static void test_7_cross_validation() {
         ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
         Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
 
-        Model<ThreeDimensionalMaterial, continuum::SmallStrain, NDOF_CONT> M{D, mat};
+        Model<ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
         M.fix_x(0.0);
         M.setup();
 
@@ -1136,7 +1136,7 @@ static void test_7_cross_validation() {
         M.setup();
         M.apply_node_force(NEL_BEAM, 0.0, 0.0, P, 0.0, 0.0, 0.0);
 
-        fall_n::LinearAnalysis<TimoshenkoBeam3D, continuum::SmallStrain, NDOF_BEAM, BeamElemPolicy> solver{&M};
+        fall_n::LinearAnalysis<TimoshenkoBeam3D, fall_n::kin::SmallStrain, NDOF_BEAM, BeamElemPolicy> solver{&M};
         solver.solve();
 
         beam_N2_dz_cache = std::abs(tip_displacement(M, 2, L, NDOF_BEAM, 0.1));
@@ -1199,7 +1199,7 @@ static void test_8_deflection_curve() {
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
 
-    Model<ThreeDimensionalMaterial, continuum::SmallStrain, NDOF_CONT> M{D, mat};
+    Model<ThreeDimensionalMaterial, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 

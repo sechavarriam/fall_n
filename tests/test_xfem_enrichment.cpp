@@ -645,7 +645,7 @@ TEST_CASE("XFEM solid element on a horizontally cut cell") {
 
     using XFEMModel = Model<
         ThreeDimensionalMaterial,
-        continuum::SmallStrain,
+        fall_n::kin::SmallStrain,
         3,
         SingleElementPolicy<XFEMElement>>;
     XFEMModel model{domain, std::move(elements)};
@@ -740,7 +740,7 @@ TEST_CASE("multi-plane XFEM solid element") {
 
     using XFEMModel = Model<
         ThreeDimensionalMaterial,
-        continuum::SmallStrain,
+        fall_n::kin::SmallStrain,
         3,
         SingleElementPolicy<XFEMElement>>;
     XFEMModel model{domain, std::move(elements)};
@@ -843,7 +843,7 @@ TEST_CASE("total Lagrangian XFEM cohesive surface tangents") {
     using XFEMElement =
         fall_n::xfem::ShiftedHeavisideSolidElement<
             ThreeDimensionalMaterial,
-            continuum::TotalLagrangian>;
+            fall_n::kin::TotalLagrangian>;
     std::vector<XFEMElement> elements;
     for (auto& geometry : domain.cells()) {
         elements.emplace_back(
@@ -856,7 +856,7 @@ TEST_CASE("total Lagrangian XFEM cohesive surface tangents") {
 
     using XFEMModel = Model<
         ThreeDimensionalMaterial,
-        continuum::TotalLagrangian,
+        fall_n::kin::TotalLagrangian,
         3,
         SingleElementPolicy<XFEMElement>>;
     XFEMModel model{domain, std::move(elements)};
@@ -1165,7 +1165,7 @@ TEST_CASE("XFEM solid element in a displacement-control solve") {
     using XFEMPolicy = SingleElementPolicy<XFEMElement>;
     using XFEMModel = Model<
         ThreeDimensionalMaterial,
-        continuum::SmallStrain,
+        fall_n::kin::SmallStrain,
         3,
         XFEMPolicy>;
     XFEMModel model{domain, std::move(elements)};
@@ -1184,7 +1184,7 @@ TEST_CASE("XFEM solid element in a displacement-control solve") {
 
     fall_n::NonlinearAnalysis<
         ThreeDimensionalMaterial,
-        continuum::SmallStrain,
+        fall_n::kin::SmallStrain,
         3,
         XFEMPolicy> analysis{&model};
     const bool ok = analysis.solve_incremental(
@@ -1247,7 +1247,7 @@ void check_prescribed_opening(const BilinearCohesiveLawParameters& law,
     }
     using XFEMModel = Model<
         ThreeDimensionalMaterial,
-        continuum::SmallStrain,
+        fall_n::kin::SmallStrain,
         3,
         SingleElementPolicy<XFEMElement>>;
     XFEMModel model{domain, std::move(elements)};
@@ -1351,7 +1351,7 @@ void check_direct_tension_bvp(const BilinearCohesiveLawParameters& law,
     using XFEMPolicy = SingleElementPolicy<XFEMElement>;
     using XFEMModel = Model<
         ThreeDimensionalMaterial,
-        continuum::SmallStrain,
+        fall_n::kin::SmallStrain,
         3,
         XFEMPolicy>;
     XFEMModel model{domain, std::move(elements)};
@@ -1375,7 +1375,7 @@ void check_direct_tension_bvp(const BilinearCohesiveLawParameters& law,
 
     fall_n::NonlinearAnalysis<
         ThreeDimensionalMaterial,
-        continuum::SmallStrain,
+        fall_n::kin::SmallStrain,
         3,
         XFEMPolicy> analysis{&model};
 

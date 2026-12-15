@@ -36,7 +36,7 @@
 #include "KinematicPolicy.hh"
 #include "ContinuumSemantics.hh"
 
-namespace continuum {
+namespace fall_n::kin {
 
 template <std::size_t dim>
 struct ConstitutiveKinematics {
@@ -136,6 +136,10 @@ struct ConstitutiveKinematics {
     }
 };
 
+}  // namespace fall_n::kin
+
+namespace fall_n::kin::detail {
+
 template <std::size_t dim>
     requires fall_n::math::Embeddable<dim>
 [[nodiscard]] inline fall_n::math::SymmetricTensor2<dim> engineering_voigt_to_tensor(
@@ -145,6 +149,10 @@ template <std::size_t dim>
     tensor.set_voigt_engineering(engineering_voigt);
     return tensor;
 }
+
+}  // namespace fall_n::kin::detail
+
+namespace fall_n::kin {
 
 template <typename Policy, std::size_t dim>
     requires fall_n::math::Embeddable<dim>
@@ -187,7 +195,7 @@ template <typename Policy, std::size_t dim>
     };
 
     if constexpr (std::same_as<Policy, SmallStrain>) {
-        kin.infinitesimal_strain = engineering_voigt_to_tensor<dim>(gp.strain_voigt);
+        kin.infinitesimal_strain = detail::engineering_voigt_to_tensor<dim>(gp.strain_voigt);
         kin.green_lagrange_strain = kin.infinitesimal_strain;
         kin.almansi_strain = kin.infinitesimal_strain;
     }
@@ -204,14 +212,14 @@ template <typename Policy, std::size_t dim>
     }
     else if constexpr (std::same_as<Policy, Corotational>) {
         kin.has_corotational_frame = true;
-        kin.infinitesimal_strain = engineering_voigt_to_tensor<dim>(gp.strain_voigt);
+        kin.infinitesimal_strain = detail::engineering_voigt_to_tensor<dim>(gp.strain_voigt);
         kin.green_lagrange_strain = fall_n::math::green_lagrange(gp.F);
         kin.almansi_strain = fall_n::math::almansi(gp.F);
     }
     else {
         // Future continuum policies should at least keep all diagnostic strain
         // measures populated until they get a dedicated constitutive branch.
-        kin.infinitesimal_strain = engineering_voigt_to_tensor<dim>(gp.strain_voigt);
+        kin.infinitesimal_strain = detail::engineering_voigt_to_tensor<dim>(gp.strain_voigt);
         kin.green_lagrange_strain = fall_n::math::green_lagrange(gp.F);
         kin.almansi_strain = fall_n::math::almansi(gp.F);
     }
@@ -219,6 +227,6 @@ template <typename Policy, std::size_t dim>
     return kin;
 }
 
-} // namespace continuum
+}  // namespace fall_n::kin
 
 #endif // FALL_N_CONTINUUM_CONSTITUTIVE_KINEMATICS_HH

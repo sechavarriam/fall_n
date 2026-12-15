@@ -19,7 +19,7 @@ constexpr std::size_t NDOF = 6;
 
 using BeamElem = BeamElement<TimoshenkoBeam3D, 3>;
 using StructuralPolicy = SingleElementPolicy<StructuralElement>;
-using BeamModel = Model<TimoshenkoBeam3D, continuum::SmallStrain, NDOF, StructuralPolicy>;
+using BeamModel = Model<TimoshenkoBeam3D, fall_n::kin::SmallStrain, NDOF, StructuralPolicy>;
 
 constexpr double NU_RC = 0.20;
 constexpr double FPC   = 30.0;      // MPa = MN/m²
@@ -163,7 +163,7 @@ TEST_CASE("RC fiber cantilever converges with incremental SNES") {
     model.setup();
     model.apply_node_force(1, 0.0, 0.0, -0.05, 0.0, 0.0, 0.0);
 
-    fall_n::NonlinearAnalysis<TimoshenkoBeam3D, continuum::SmallStrain, NDOF, StructuralPolicy>
+    fall_n::NonlinearAnalysis<TimoshenkoBeam3D, fall_n::kin::SmallStrain, NDOF, StructuralPolicy>
         solver{&model};
     const bool ok = solver.solve_incremental(8, 4);
 

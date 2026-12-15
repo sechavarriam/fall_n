@@ -124,8 +124,8 @@ struct Deflection {
 template <typename ElemT, std::size_t P>
 Deflection solve_plate(int cells, double t) {
     using PolicyT = SingleElementPolicy<ElemT>;
-    using ModelT  = Model<MindlinReissnerShell3D, shell::SmallRotation, 6, PolicyT>;
-    using SolverT = fall_n::LinearAnalysis<MindlinReissnerShell3D, shell::SmallRotation, 6, PolicyT>;
+    using ModelT  = Model<MindlinReissnerShell3D, fall_n::kin::shell::SmallRotation, 6, PolicyT>;
+    using SolverT = fall_n::LinearAnalysis<MindlinReissnerShell3D, fall_n::kin::shell::SmallRotation, 6, PolicyT>;
     using Conn    = std::array<PetscInt, (P + 1) * (P + 1)>;
 
     REQUIRE(cells % 2 == 0);  // a node at the centre
@@ -308,7 +308,7 @@ TEST_CASE("Navier series reproduces the tabulated deflection coefficient of a sq
 // add up to q times its area.
 TEST_CASE("surface traction on six-DOF shell nodes loads only the translations") {
     using PolicyT = SingleElementPolicy<MITC4Shell<>>;
-    using ModelT  = Model<MindlinReissnerShell3D, shell::SmallRotation, 6, PolicyT>;
+    using ModelT  = Model<MindlinReissnerShell3D, fall_n::kin::shell::SmallRotation, 6, PolicyT>;
     constexpr int cells = 2;
     constexpr int count = cells + 1;
     constexpr auto ref = fall_n::geom::LagrangeCell<2, 2>::reference_nodes;

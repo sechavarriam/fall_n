@@ -575,7 +575,7 @@ TEST_CASE("damping assemblers and mass method concepts") {
     CHECK(!static_cast<bool>(da_none));
 
     // ContinuumElement has mass methods (compile-time check)
-    using ElemT = ContinuumElement<ThreeDimensionalMaterial, 3, continuum::SmallStrain>;
+    using ElemT = ContinuumElement<ThreeDimensionalMaterial, 3, fall_n::kin::SmallStrain>;
     static_assert(requires(ElemT e) { e.set_density(1.0); },
                   "ContinuumElement has set_density");
     static_assert(requires(ElemT e) { e.density(); },

@@ -30,7 +30,7 @@
 #include <fall_n/math/Tensor2.hh>
 #include <fall_n/util/Label.hh>
 
-namespace continuum {
+namespace fall_n::kin {
 
 enum class StrainMeasureKind {
     infinitesimal,
@@ -521,6 +521,6 @@ canonical_formulation_audit_scope(FormulationKind formulation_kind) noexcept
     return {};
 }
 
-} // namespace continuum
+}  // namespace fall_n::kin
 
 #endif // FALL_N_CONTINUUM_SEMANTICS_HH

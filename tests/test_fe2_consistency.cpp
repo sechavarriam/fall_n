@@ -281,10 +281,10 @@ constexpr std::size_t kCoupledElement = 1;  // an interior element, x in [0.5, 1
 constexpr int kLoadSteps = 2;
 
 using StructPolicy = SingleElementPolicy<StructuralElement>;
-using StructModel = Model<TimoshenkoBeam3D, continuum::SmallStrain, kBeamDofs, StructPolicy>;
-using BeamElemT = BeamElement<TimoshenkoBeam3D, 3, beam::SmallRotation>;
+using StructModel = Model<TimoshenkoBeam3D, kin::SmallStrain, kBeamDofs, StructPolicy>;
+using BeamElemT = BeamElement<TimoshenkoBeam3D, 3, kin::beam::SmallRotation>;
 using MacroSolver = fall_n::NonlinearAnalysis<TimoshenkoBeam3D,
-                                              continuum::SmallStrain,
+                                              kin::SmallStrain,
                                               kBeamDofs,
                                               StructPolicy>;
 using MacroBridge = BeamMacroBridge<StructModel, BeamElemT>;

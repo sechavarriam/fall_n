@@ -73,7 +73,7 @@ constexpr bool structural_evidence_stays_on_reduced_structural_slices()
 
         if (!row.audit_scope.is_structural_reduction_path() ||
             row.audit_scope.element_family ==
-                continuum::ElementFamilyKind::continuum_solid_3d ||
+                fall_n::kin::ElementFamilyKind::continuum_solid_3d ||
             !row.audit_scope.discrete_variational_semantics.uses_structural_resultants) {
             return false;
         }

@@ -39,50 +39,50 @@ using continuum_material_policy = ThreeDimensionalMaterial;
 static constexpr std::size_t continuum_ndofs = 3;
 
 using continuum_small_strain_model =
-    Model<continuum_material_policy, continuum::SmallStrain, continuum_ndofs>;
+    Model<continuum_material_policy, kin::SmallStrain, continuum_ndofs>;
 using continuum_total_lagrangian_model =
-    Model<continuum_material_policy, continuum::TotalLagrangian, continuum_ndofs>;
+    Model<continuum_material_policy, kin::TotalLagrangian, continuum_ndofs>;
 using continuum_updated_lagrangian_model =
-    Model<continuum_material_policy, continuum::UpdatedLagrangian, continuum_ndofs>;
+    Model<continuum_material_policy, kin::UpdatedLagrangian, continuum_ndofs>;
 
 using continuum_linear_analysis =
-    fall_n::LinearAnalysis<continuum_material_policy, continuum::SmallStrain, continuum_ndofs>;
+    fall_n::LinearAnalysis<continuum_material_policy, kin::SmallStrain, continuum_ndofs>;
 using continuum_total_lagrangian_newton =
-    fall_n::NonlinearAnalysis<continuum_material_policy, continuum::TotalLagrangian, continuum_ndofs>;
+    fall_n::NonlinearAnalysis<continuum_material_policy, kin::TotalLagrangian, continuum_ndofs>;
 using continuum_updated_lagrangian_newton =
-    fall_n::NonlinearAnalysis<continuum_material_policy, continuum::UpdatedLagrangian, continuum_ndofs>;
+    fall_n::NonlinearAnalysis<continuum_material_policy, kin::UpdatedLagrangian, continuum_ndofs>;
 using continuum_total_lagrangian_dynamics =
-    fall_n::DynamicAnalysis<continuum_material_policy, continuum::TotalLagrangian>;
+    fall_n::DynamicAnalysis<continuum_material_policy, kin::TotalLagrangian>;
 using continuum_total_lagrangian_arc_length =
-    ArcLengthSolver<continuum_material_policy, continuum::TotalLagrangian>;
+    ArcLengthSolver<continuum_material_policy, kin::TotalLagrangian>;
 
 using beam_small_rotation_element =
-    BeamElement<TimoshenkoBeam3D, 3, beam::SmallRotation>;
+    BeamElement<TimoshenkoBeam3D, 3, kin::beam::SmallRotation>;
 using beam_corotational_element =
-    BeamElement<TimoshenkoBeam3D, 3, beam::Corotational>;
+    BeamElement<TimoshenkoBeam3D, 3, kin::beam::Corotational>;
 using beam_small_rotation_policy = SingleElementPolicy<beam_small_rotation_element>;
 using beam_corotational_policy = SingleElementPolicy<beam_corotational_element>;
 using beam_small_rotation_model =
-    Model<TimoshenkoBeam3D, beam::SmallRotation, 6, beam_small_rotation_policy>;
+    Model<TimoshenkoBeam3D, kin::beam::SmallRotation, 6, beam_small_rotation_policy>;
 using beam_corotational_model =
-    Model<TimoshenkoBeam3D, beam::Corotational, 6, beam_corotational_policy>;
+    Model<TimoshenkoBeam3D, kin::beam::Corotational, 6, beam_corotational_policy>;
 using beam_small_rotation_linear =
-    fall_n::LinearAnalysis<TimoshenkoBeam3D, beam::SmallRotation, 6, beam_small_rotation_policy>;
+    fall_n::LinearAnalysis<TimoshenkoBeam3D, kin::beam::SmallRotation, 6, beam_small_rotation_policy>;
 using beam_corotational_newton =
-    fall_n::NonlinearAnalysis<TimoshenkoBeam3D, beam::Corotational, 6, beam_corotational_policy>;
+    fall_n::NonlinearAnalysis<TimoshenkoBeam3D, kin::beam::Corotational, 6, beam_corotational_policy>;
 
 using shell_small_rotation_element = MITC4Shell<>;
 using shell_corotational_element = CorotationalMITC4Shell<>;
 using shell_small_rotation_policy = SingleElementPolicy<shell_small_rotation_element>;
 using shell_corotational_policy = SingleElementPolicy<shell_corotational_element>;
 using shell_small_rotation_model =
-    Model<MindlinReissnerShell3D, shell::SmallRotation, 6, shell_small_rotation_policy>;
+    Model<MindlinReissnerShell3D, kin::shell::SmallRotation, 6, shell_small_rotation_policy>;
 using shell_corotational_model =
-    Model<MindlinReissnerShell3D, shell::Corotational, 6, shell_corotational_policy>;
+    Model<MindlinReissnerShell3D, kin::shell::Corotational, 6, shell_corotational_policy>;
 using shell_small_rotation_linear =
-    fall_n::LinearAnalysis<MindlinReissnerShell3D, shell::SmallRotation, 6, shell_small_rotation_policy>;
+    fall_n::LinearAnalysis<MindlinReissnerShell3D, kin::shell::SmallRotation, 6, shell_small_rotation_policy>;
 using shell_corotational_newton =
-    fall_n::NonlinearAnalysis<MindlinReissnerShell3D, shell::Corotational, 6, shell_corotational_policy>;
+    fall_n::NonlinearAnalysis<MindlinReissnerShell3D, kin::shell::Corotational, 6, shell_corotational_policy>;
 
 } // namespace representative_model_solver_slices
 

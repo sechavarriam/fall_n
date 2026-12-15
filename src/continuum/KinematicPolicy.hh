@@ -65,7 +65,7 @@ class Cell;
 
 }  // namespace fall_n::mesh
 
-namespace continuum {
+namespace fall_n::kin {
 
 
 // =============================================================================
@@ -125,7 +125,7 @@ concept KinematicPolicyConcept = requires {
 //
 // -----------------------------------------------------------------------------
 
-namespace detail {
+
 
 template <std::size_t dim>
 inline Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>
@@ -151,7 +151,7 @@ physical_gradients(
     return dN_dxi * J.inverse();
 }
 
-} // namespace detail
+
 
 
 // =============================================================================
@@ -237,7 +237,7 @@ struct SmallStrain {
         const std::array<double, dim>& Xi)
         -> Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>
     {
-        auto grad = detail::physical_gradients<dim>(geo, num_nodes, Xi);
+        auto grad = physical_gradients<dim>(geo, num_nodes, Xi);
         return compute_B_from_gradients<dim>(grad, ndof);
     }
 
@@ -357,7 +357,7 @@ struct TotalLagrangian {
         const std::array<double, dim>& Xi,
         const Eigen::VectorXd& u_e)
     {
-        auto grad = detail::physical_gradients<dim>(geo, num_nodes, Xi);
+        auto grad = physical_gradients<dim>(geo, num_nodes, Xi);
         return compute_F_from_gradients<dim>(grad, u_e);
     }
 
@@ -447,7 +447,7 @@ struct TotalLagrangian {
         const fall_n::math::Tensor2<dim>& F)
         -> Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>
     {
-        auto grad = detail::physical_gradients<dim>(geo, num_nodes, Xi);
+        auto grad = physical_gradients<dim>(geo, num_nodes, Xi);
         return compute_B_NL_from_gradients<dim>(grad, ndof, F);
     }
 
@@ -521,7 +521,7 @@ struct TotalLagrangian {
         const std::array<double, dim>& Xi,
         const Eigen::Matrix<double, static_cast<int>(dim), static_cast<int>(dim)>& S_matrix)
     {
-        auto grad = detail::physical_gradients<dim>(geo, num_nodes, Xi);
+        auto grad = physical_gradients<dim>(geo, num_nodes, Xi);
         return compute_geometric_stiffness_from_gradients<dim>(grad, ndof, S_matrix);
     }
 
@@ -777,7 +777,7 @@ struct UpdatedLagrangian {
         const std::array<double, dim>& Xi,
         const Eigen::VectorXd& u_e)
     {
-        auto grad_X = detail::physical_gradients<dim>(geo, num_nodes, Xi);
+        auto grad_X = physical_gradients<dim>(geo, num_nodes, Xi);
         return evaluate_from_gradients<dim>(grad_X, ndof, u_e);
     }
 };
@@ -888,7 +888,7 @@ struct Corotational {
         const std::array<double, dim>& Xi,
         const Eigen::VectorXd& u_e)
     {
-        auto grad = detail::physical_gradients<dim>(geo, num_nodes, Xi);
+        auto grad = physical_gradients<dim>(geo, num_nodes, Xi);
         return evaluate_from_gradients<dim>(grad, ndof, u_e);
     }
 
@@ -1196,6 +1196,6 @@ concept CompatibleFormulation =
                                               KinPolicy>;
 
 
-} // namespace continuum
+}  // namespace fall_n::kin
 
 #endif // FALL_N_KINEMATIC_POLICY_HH

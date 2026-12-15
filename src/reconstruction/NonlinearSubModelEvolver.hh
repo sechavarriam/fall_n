@@ -139,7 +139,7 @@ enum class LocalSolveEngine {
 //  BasicNonlinearSubModelEvolver
 // =============================================================================
 
-template <typename KinematicPolicyT = continuum::SmallStrain>
+template <typename KinematicPolicyT = kin::SmallStrain>
 class BasicNonlinearSubModelEvolver {
 
     using Policy = ThreeDimensionalMaterial;
@@ -2709,13 +2709,13 @@ public:
 };
 
 using NonlinearSubModelEvolver =
-    BasicNonlinearSubModelEvolver<continuum::SmallStrain>;
+    BasicNonlinearSubModelEvolver<kin::SmallStrain>;
 using TotalLagrangianNonlinearSubModelEvolver =
-    BasicNonlinearSubModelEvolver<continuum::TotalLagrangian>;
+    BasicNonlinearSubModelEvolver<kin::TotalLagrangian>;
 using UpdatedLagrangianNonlinearSubModelEvolver =
-    BasicNonlinearSubModelEvolver<continuum::UpdatedLagrangian>;
+    BasicNonlinearSubModelEvolver<kin::UpdatedLagrangian>;
 using CorotationalNonlinearSubModelEvolver =
-    BasicNonlinearSubModelEvolver<continuum::Corotational>;
+    BasicNonlinearSubModelEvolver<kin::Corotational>;
 
 static_assert(LocalModelAdapter<NonlinearSubModelEvolver>,
     "NonlinearSubModelEvolver must satisfy the LocalModelAdapter concept");
