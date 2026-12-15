@@ -46,6 +46,7 @@ import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from check import CPP_KEYWORDS  # noqa: E402
 from apply import (NAMESPACE_KINDS, Row, load_rows, preprocessor_lines,  # noqa: E402
                    source_files, tokenize)
 
@@ -193,8 +194,9 @@ def head_info(texts):
                 break
             r -= 1
         m = r - 1
-    if m < 0 or not re.match(r"[A-Za-z_]\w*$", texts[m]) or texts[m] in SPECIFIERS:
-        return []
+    if m < 0 or not re.match(r"[A-Za-z_]\w*$", texts[m]) or texts[m] in SPECIFIERS \
+            or texts[m] in CPP_KEYWORDS:
+        return []                           # `requires requires(...)` is no function named requires
     name, quals = texts[m], []
     q = m
     while q >= 2 and texts[q - 1] == "::":

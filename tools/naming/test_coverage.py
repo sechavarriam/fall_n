@@ -96,10 +96,29 @@ def main() -> int:
         if failures:
             print(text)
             print(out2.stdout)
+    if check_keyword_head():
+        failures.append("a requires-expression read as a function named requires")
     for f in failures:
         print("FAIL", f)
     print(f"test_coverage: {len(failures)} failures")
     return 1 if failures else 0
+
+
+def check_keyword_head():
+    """A requires-expression in a template head is not a function named requires."""
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    import coverage
+    text = """template <typename H>
+requires requires(const H& h) {
+    std::begin(h);
+}
+inline int sample(const H& h) { return 0; }
+"""
+    found = coverage.declarations(text)
+    if ("", "function", "requires") in found or ("", "function", "sample") not in found:
+        print(f"keyword head: got {found}")
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
