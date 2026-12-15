@@ -141,3 +141,38 @@ TEST_CASE("the pressure of the 3D law grows without a kink past -2 f'c") {
     CHECK(pressure >= 3.0 * fc);
     CHECK(kink < 0.01);
 }
+
+TEST_CASE("the plane law cracks at the envelope of its Lode angle") {
+    const KoBatheParameters p{fc};
+    for (const int num_tensions : {1, 2}) {
+        // One tension: ε = (e, −ν e, 0) keeps σ_yy ≈ 0. Two tensions: ε = (e, e, 0).
+        KoBathePlaneStress law{fc};
+        const double ratio = num_tensions == 1 ? -p.nu : 1.0;
+        double reached = 0.0;  // largest stress before the crack
+        for (int i = 1; i <= 4000 && law.state().num_cracks == 0; ++i) {
+            const double e = i * 1.0e-7;
+            const Strain<3> strain = plane_strain({e, ratio * e, 0.0});
+            const double sigma = law.stress(strain)[0];
+            law.commit(strain);
+            if (law.state().num_cracks == 0) {
+                reached = sigma;
+            }
+        }
+        const double onset = onset_stress(p, num_tensions);
+        INFO(num_tensions << " tensions, onset/f_t " << onset / (p.tp * p.fc) << ", reached/f_t "
+             << reached / (p.tp * p.fc));
+        CHECK(law.state().num_cracks > 0);
+        CHECK(reached == doctest::Approx(onset).epsilon(0.02));
+    }
+}
+
+TEST_CASE("equal triaxial tension past f_t opens a crack") {
+    // τ_o = 0 on this path, so only the vertex of the envelope at σ_o = f_t can fire.
+    KoBathe3D law{fc, KoBathe3DCrackStabilization::constant_slope()};
+    const KoBatheParameters& p = law.parameters();
+    const double e_vertex = p.tp * p.fc / (3.0 * p.Ke);
+    law.commit(solid_strain(0.95 * e_vertex * Eigen::Matrix3d::Identity()));
+    CHECK(law.state().num_cracks == 0);
+    law.commit(solid_strain(1.05 * e_vertex * Eigen::Matrix3d::Identity()));
+    CHECK(law.state().num_cracks > 0);
+}

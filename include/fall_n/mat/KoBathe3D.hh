@@ -242,7 +242,7 @@ struct KoBatheState3D {
     /// σ_anchor, normal stress on the crack plane when the crack formed, clamped as
     /// KoBathe3DOptions::anchor_ft states [F/L²]; 0 means no anchor and the nominal envelope.
     ///
-    /// The octahedral criterion fires above f_t (about 1.32·f_t in uniaxial tension). An
+    /// The octahedral criterion fires above f_t (about 1.21·f_t in uniaxial tension). An
     /// envelope that starts at f_t would then unload about 30 % of the transmitted stress in one
     /// iteration, a material discontinuity that no step bisection crosses. With the anchor the
     /// envelope starts from the intact state through the continuity bridge.
@@ -764,65 +764,6 @@ private:
         return params_.fc * KoBatheParameters::cp3 * std::exp(-rm) * (1.0 - fcc.m3 * rm);
     }
 
-    /// Constants of the tension-softening band.
-    struct TensionSoftening {
-        double eps_tp, eps_tu, ft, Cts;  ///< ε_TP, ε_TU [-], f_t [F/L²] and C_TS > 0 [F/L²].
-    };
-
-    /// Tension-softening constants of the crack band, as KoBathePlaneStress::tension_softening
-    /// [Ko-Bathe2026_NewConcreteMaterialModel, App. A].
-    ///
-    /// \return ε_TP = f_t/(K_e + 4G_e/3), ε_TU = 2G_f/(f_t·l_b), f_t = t_p·f'c and
-    ///         C_TS = f_t/(ε_TU − ε_TP), or 0 for an empty band.
-    [[nodiscard]] TensionSoftening tension_softening() const {
-        const double ft = params_.tp * params_.fc;
-        const double eps_tp = params_.fc * params_.tp
-                            / (params_.Ke + 4.0 / 3.0 * params_.Ge);
-        const double eps_tu = 2.0 * params_.Gf / (ft * params_.lb);
-        double Cts = 0.0;
-        if (eps_tu > eps_tp + atol) {
-            Cts = -ft / (eps_tp - eps_tu);
-        }
-        return {eps_tp, eps_tu, ft, Cts};
-    }
-
-    /// Crack envelope g(σ_o, τ_o, θ) of [Ko-Bathe2026_NewConcreteMaterialModel] with the Lode
-    /// angle of the stress; a crack forms where g > 0.
-    ///
-    /// θ = acos(cos 3θ)/3 ∈ [0, π/3], and g is the expression of KoBathePlaneStress::crack_function
-    /// with that θ, including the return of −1 at or beyond the tensile vertex σ_o = f_t.
-    ///
-    /// \param sigma_o   σ_o [F/L²] in MPa.
-    /// \param tau_o     τ_o [F/L²] in MPa.
-    /// \param cos3theta cos 3θ [-].
-    /// \return g [F/L²] in MPa, or −1.
-    [[nodiscard]] double crack_function_3d(double sigma_o, double tau_o,
-                                            double cos3theta) const
-    {
-        const double fc = params_.fc;
-        const double tp = params_.tp;
-
-        const double ratio = tp - sigma_o / fc;
-        if (ratio <= atol) return -1.0;
-
-        const double e = 0.670551 * std::pow(ratio, 0.133);
-
-        // Lode angle: θ = (1/3)·acos(cos3θ)
-        const double theta = std::acos(std::clamp(cos3theta, -1.0, 1.0)) / 3.0;
-        const double cos_theta = std::cos(theta);
-
-        // Elliptic function w(e)
-        const double e2 = e * e;
-        const double ct2 = cos_theta * cos_theta;
-        const double num = 4.0 * (1.0 - e2) * ct2 + (2.0 * e - 1.0) * (2.0 * e - 1.0);
-        const double disc = 4.0 * (1.0 - e2) * ct2 + 5.0 * e2 - 4.0 * e;
-        const double den = 2.0 * (1.0 - e2) * cos_theta
-                         + (2.0 * e - 1.0) * std::sqrt(std::max(disc, 0.0));
-        const double w = (std::abs(den) > atol) ? num / den : 1.0;
-
-        return tau_o - 0.944 * fc / w * std::pow(ratio, 0.724);
-    }
-
     /// Reduces a 3D matrix across each crack of the state under the crack policy
     /// [Ko-Bathe2026_NewConcreteMaterialModel].
     ///
@@ -879,7 +820,7 @@ private:
             // decoupling, so that formation adds no jump of the shear or the lateral stresses.
             // The constant-slope law keeps dmg = 1.
             double dmg = 1.0;
-            const auto ts = tension_softening();
+            const auto ts = params_.tension_softening();
             if (crack_stabilization_.softening
                 == Softening::constant_slope) {
                 // Constant slope: C_TS as a secant inside the band, η_N·E₀ outside it.
@@ -915,7 +856,7 @@ private:
                     std::max(st.crack_strain_max[ic], eps_tp);
                 const double band = std::max(eps_tu - eps_tp, atol);
                 // Nominal envelope from f_t with a continuity bridge. The octahedral criterion
-                // fires above f_t (about 1.32·f_t in uniaxial tension); anchoring the whole
+                // fires above f_t (about 1.21·f_t in uniaxial tension); anchoring the whole
                 // envelope at that overshoot sustains it along the tension chord and roughly
                 // doubles the lateral stiffness of a column. The bridge adds
                 // σ_anchor − σ_nom(e_form) and decays it to zero over the short window w_drop:
@@ -1657,7 +1598,7 @@ struct Evaluation {
     ///     and the secant stress is recomputed with the moduli of the advanced peaks.
     ///  2. Solution mode from those trial invariants: flow when σ_o < −atol and τ_o exceeds the
     ///     committed τ_o,peak by atol, tension when σ_o ≥ −atol, unloading otherwise.
-    ///  3. Crack formation, with fewer than three cracks and σ₁ > atol, when crack_function_3d
+    ///  3. Crack formation, with fewer than three cracks and σ₁ > atol, when the crack function
     ///     > 0 or, under damage_secant, σ₁ ≥ f_t. damage_secant forms cracks in every
     ///     evaluation; constant_slope only with check_new_cracks. The normal follows the major
     ///     principal stress (see KoBathe3DOptions::multi_crack_angle for cracks 2 and 3), and
@@ -1757,9 +1698,9 @@ struct Evaluation {
                 || crack_stabilization_.softening
                        == Softening::damage_secant;
             if (allow_formation && st.num_cracks < 3 && s1_max > atol) {
-                double g = crack_function_3d(oct2.sigma_o, oct2.tau_o, oct2.cos3theta);
+                double g = params_.crack_function(oct2.sigma_o, oct2.tau_o, oct2.cos3theta);
                 // Rankine gate of the damage-secant law. The octahedral criterion fires at
-                // σ₁ ≈ 1.32·f_t in uniaxial tension, an overshoot the envelope cannot sustain:
+                // σ₁ ≈ 1.21·f_t in uniaxial tension, an overshoot the envelope cannot sustain:
                 // unloading it within the step sets off chains of formations that the solver
                 // does not cross, and anchoring it overloads the section (about twice the lateral
                 // stiffness). Forming the crack when σ₁ reaches f_t aligns the anchor with the
@@ -1767,7 +1708,7 @@ struct Evaluation {
                 const bool rankine_fire =
                     crack_stabilization_.softening
                             == Softening::damage_secant
-                        && s1_max >= tension_softening().ft;
+                        && s1_max >= params_.tension_softening().ft;
                 if (g > 0.0 || rankine_fire) {
                     Vec3 normal = n1_dir.normalized();
                     bool form_crack = true;
@@ -1825,7 +1766,7 @@ struct Evaluation {
                             options_.anchor_ft
                                 ? std::clamp(sig_n, 0.0,
                                              options_.anchor_cap_ratio *
-                                                 tension_softening().ft)
+                                                 params_.tension_softening().ft)
                                 : std::max(sig_n, 0.0);
                         st.anchor_strain[ic_new] = std::max(eps_n, 0.0);
                         st.num_cracks++;

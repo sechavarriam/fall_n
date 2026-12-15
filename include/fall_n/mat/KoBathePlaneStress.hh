@@ -231,6 +231,76 @@ struct KoBatheParameters {
 
         return {Ks, Gs, Kc, Gc, sigma_id};
     }
+
+    /// Crack envelope g(σ_o, τ_o, θ); a crack forms where g > 0.
+    ///
+    /// Envelope of [Ko-Bathe2026_NewConcreteMaterialModel, Eq. (16)],
+    /// g = τ_o − 0.944·f'c·(t_p − σ_o/f'c)^0.724/w, with the eccentricity
+    /// e = 0.670551·(t_p − σ_o/f'c)^0.133 and the elliptic function of the Lode angle θ
+    ///   w = [4(1 − e²)cos²θ + (2e − 1)²]/[2(1 − e²)cos θ + (2e − 1)·√(4(1 − e²)cos²θ + 5e² − 4e)],
+    /// the deviatoric trace of the Menetrey–Willam surface; w = 1 when its denominator vanishes.
+    /// θ = acos(cos 3θ)/3 ∈ [0, π/3], 0 for one tension and π/3 for two equal tensions.
+    ///
+    /// The envelope ends at its tensile vertex, σ_o = f_t with τ_o = 0. Past σ_o = f_t the source
+    /// leaves g undefined and this function returns g = τ_o + (σ_o − f_t), continuous at
+    /// σ_o = f_t and positive beyond it, so that equal triaxial tension above f_t cracks.
+    ///
+    /// \param sigma_o   σ_o [F/L²] in MPa.
+    /// \param tau_o     τ_o [F/L²] in MPa.
+    /// \param cos3theta cos 3θ [-]; clamped to [−1, 1].
+    /// \return g [F/L²] in MPa.
+    [[nodiscard]] double crack_function(double sigma_o, double tau_o, double cos3theta) const
+    {
+        const double ratio = tp - sigma_o / fc;  // positive while σ_o < f_t
+        if (ratio <= atol) return tau_o + (sigma_o - tp * fc);
+
+        const double e = 0.670551 * std::pow(ratio, 0.133);
+
+        // Lode angle θ = acos(cos 3θ)/3.
+        const double theta = std::acos(std::clamp(cos3theta, -1.0, 1.0)) / 3.0;
+        const double cos_theta = std::cos(theta);
+
+        const double e2 = e * e;
+        const double ct2 = cos_theta * cos_theta;
+        const double num = 4.0 * (1.0 - e2) * ct2 + (2.0 * e - 1.0) * (2.0 * e - 1.0);
+        const double disc = 4.0 * (1.0 - e2) * ct2 + 5.0 * e2 - 4.0 * e;
+        const double den = 2.0 * (1.0 - e2) * cos_theta
+                         + (2.0 * e - 1.0) * std::sqrt(std::max(disc, 0.0));
+        const double w = (std::abs(den) > atol) ? num / den : 1.0;
+
+        return tau_o - 0.944 * fc / w * std::pow(ratio, 0.724);
+    }
+
+    /// Constants of the tension-softening band.
+    struct TensionSoftening {
+        double eps_tp;  ///< ε_TP, strain at the tensile strength [-].
+        double eps_tu;  ///< ε_TU, strain at the end of the band, where the stress reaches zero [-].
+        double ft;      ///< f_t = t_p·f'c, tensile strength [F/L²] in MPa.
+        double Cts;     ///< C_TS = f_t/(ε_TU − ε_TP) > 0, slope magnitude; 0 if no band [F/L²].
+    };
+
+    /// Tension-softening constants of the crack band.
+    ///
+    /// [Ko-Bathe2026_NewConcreteMaterialModel, Eqs. (22) and (23)]: f_t = t_p·f'c,
+    /// ε_TP = f_t/(K_e + 4G_e/3) (the constrained modulus) and ε_TU = 2G_f/(f_t·l_b), so that
+    /// the triangle of height f_t and base ε_TU holds G_f/l_b per unit volume
+    /// [BazantOh1983_CrackBandConcrete]. C_TS = f_t/(ε_TU − ε_TP) when ε_TU > ε_TP + atol, else 0.
+    /// The stress across the crack descends from f_t at ε_TP to zero at ε_TU with the slope
+    /// −C_TS; Eq. (23) prints the difference ε_TP − ε_TU in the denominator of both the stress
+    /// and the slope, which would give a negative stress inside the band.
+    ///
+    /// \return ε_TP, ε_TU, f_t and C_TS.
+    [[nodiscard]] TensionSoftening tension_softening() const
+    {
+        const double ft = tp * fc;
+        const double eps_tp = fc * tp / (Ke + 4.0 / 3.0 * Ge);
+        const double eps_tu = 2.0 * Gf / (ft * lb);
+        double Cts = 0.0;
+        if (eps_tu > eps_tp + atol) {
+            Cts = ft / (eps_tu - eps_tp);
+        }
+        return {eps_tp, eps_tu, ft, Cts};
+    }
 };
 
 /// Plastic multiplier Δλ₁ of the hydrostatic surface [Ko-Bathe2026_NewConcreteMaterialModel].
@@ -446,18 +516,20 @@ private:
 
     /// Octahedral invariants of a stress.
     struct OctahedralStress {
-        double sigma_o;  ///< σ_o = tr σ/3, octahedral normal stress [F/L²].
-        double tau_o;    ///< τ_o = √(2J₂/3), octahedral shear stress [F/L²].
+        double sigma_o;    ///< σ_o = tr σ/3, octahedral normal stress [F/L²].
+        double tau_o;      ///< τ_o = √(2J₂/3), octahedral shear stress [F/L²].
+        double cos3theta;  ///< cos 3θ of the Lode angle θ, in [−1, 1] [-].
     };
 
     /// Octahedral invariants of a plane-stress state, σ_zz = 0.
     ///
     /// Invariants of [Ko-Bathe2026_NewConcreteMaterialModel]. With the principal stresses σ₁,
-    /// σ₂ of the plane: σ_o = (σ₁ + σ₂)/3, J₂ = (σ₁² + σ₂² − σ₁σ₂)/3 and
-    /// τ_o = √(2J₂/3) = √(s : s/3), s the deviatoric stress.
+    /// σ₂ of the plane: σ_o = (σ₁ + σ₂)/3, J₂ = (σ₁² + σ₂² − σ₁σ₂)/3,
+    /// τ_o = √(2J₂/3) = √(s : s/3), s the deviatoric stress, J₃ = det s and
+    /// cos 3θ = (3√3/2)·J₃/J₂^(3/2), clamped to [−1, 1]; cos 3θ = 0 when J₂ ≤ atol².
     ///
     /// \param stress Voigt stress (σ_xx, σ_yy, τ_xy) [F/L²].
-    /// \return σ_o and τ_o [F/L²].
+    /// \return σ_o, τ_o [F/L²] and cos 3θ [-].
     [[nodiscard]] static OctahedralStress octahedral(
         const Eigen::Vector3d& stress)
     {
@@ -481,7 +553,14 @@ private:
         // τ_o = √(2J₂/3), the octahedral shear stress.
         const double tau_o = std::sqrt(std::max(2.0 * J2 / 3.0, 0.0));
 
-        return {sigma_o, tau_o};
+        // cos 3θ = (3√3/2)·J₃/J₂^(3/2) with J₃ = (s1 − σ_o)(s2 − σ_o)(−σ_o).
+        const double J3 = -(s1 - sigma_o) * (s2 - sigma_o) * sigma_o;
+        double cos3theta = 0.0;
+        if (J2 > atol * atol) {
+            cos3theta = std::clamp(1.5 * std::numbers::sqrt3 * J3 / std::pow(J2, 1.5), -1.0, 1.0);
+        }
+
+        return {sigma_o, tau_o, cos3theta};
     }
 
     /// Isotropic plane-stress matrix of a bulk modulus K and a shear modulus G.
@@ -697,75 +776,6 @@ private:
         return T;
     }
 
-    /// Crack envelope g(σ_o, τ_o); a crack forms where g > 0.
-    ///
-    /// Envelope of [Ko-Bathe2026_NewConcreteMaterialModel],
-    /// g = τ_o − 0.944·f'c·(t_p − σ_o/f'c)^0.724/w, with the eccentricity
-    /// e = 0.670551·(t_p − σ_o/f'c)^0.133 and the elliptic function of the Lode angle θ
-    ///   w = [4(1 − e²)cos²θ + (2e − 1)²]/[2(1 − e²)cos θ + (2e − 1)·√(4(1 − e²)cos²θ + 5e² − 4e)],
-    /// the deviatoric trace of the Menetrey–Willam surface. Returns −1, no crack, when
-    /// t_p − σ_o/f'c ≤ atol, that is, when the octahedral normal stress reaches the tensile
-    /// vertex σ_o = f_t; w = 1 when its denominator vanishes. Known limitation: a state at or
-    /// beyond the vertex (equal triaxial tension above f_t) never satisfies g > 0.
-    ///
-    /// Deviation from [Ko-Bathe2026_NewConcreteMaterialModel]: the plane-stress law takes the
-    /// tensile meridian θ = 0 for every state instead of the Lode angle of the stress (biaxial
-    /// tension would have θ = 60°). The 3D law uses the Lode angle.
-    ///
-    /// \param sigma_o σ_o [F/L²] in MPa.
-    /// \param tau_o   τ_o [F/L²] in MPa.
-    /// \return g [F/L²] in MPa, or −1.
-    [[nodiscard]] double crack_function(double sigma_o, double tau_o) const {
-        const double fc = params_.fc;
-        const double tp = params_.tp;
-
-        const double ratio = tp - sigma_o / fc;  // positive while σ_o < f_t
-        if (ratio <= atol) return -1.0;
-
-        const double e = 0.670551 * std::pow(ratio, 0.133);
-
-        // Tensile meridian, θ = 0.
-        const double cos_theta = 1.0;
-
-        const double e2 = e * e;
-        const double ct2 = cos_theta * cos_theta;
-        const double num = 4.0 * (1.0 - e2) * ct2 + (2.0 * e - 1.0) * (2.0 * e - 1.0);
-        const double disc = 4.0 * (1.0 - e2) * ct2 + 5.0 * e2 - 4.0 * e;
-        const double den = 2.0 * (1.0 - e2) * cos_theta
-                         + (2.0 * e - 1.0) * std::sqrt(std::max(disc, 0.0));
-        const double w = (std::abs(den) > atol) ? num / den : 1.0;
-
-        return tau_o - 0.944 * fc / w * std::pow(ratio, 0.724);
-    }
-
-    /// Constants of the tension-softening band.
-    struct TensionSoftening {
-        double eps_tp;  ///< ε_TP, strain at the tensile strength [-].
-        double eps_tu;  ///< ε_TU, strain at the end of the band, where the stress reaches zero [-].
-        double ft;      ///< f_t = t_p·f'c, tensile strength [F/L²] in MPa.
-        double Cts;     ///< C_TS = f_t/(ε_TU − ε_TP) > 0, slope magnitude; 0 if no band [F/L²].
-    };
-
-    /// Tension-softening constants of the crack band.
-    ///
-    /// [Ko-Bathe2026_NewConcreteMaterialModel, App. A]: f_t = t_p·f'c,
-    /// ε_TP = f_t/(K_e + 4G_e/3) (the constrained modulus) and ε_TU = 2G_f/(f_t·l_b), so that
-    /// the triangle of height f_t and base ε_TU holds G_f/l_b per unit volume
-    /// [BazantOh1983_CrackBandConcrete]. C_TS = f_t/(ε_TU − ε_TP) when ε_TU > ε_TP + atol, else 0.
-    ///
-    /// \return ε_TP, ε_TU, f_t and C_TS.
-    [[nodiscard]] TensionSoftening tension_softening() const {
-        const double ft = params_.tp * params_.fc;
-        const double eps_tp = params_.fc * params_.tp
-                            / (params_.Ke + 4.0 / 3.0 * params_.Ge);
-        const double eps_tu = 2.0 * params_.Gf / (ft * params_.lb);
-        double Cts = 0.0;
-        if (eps_tu > eps_tp + atol) {
-            Cts = -ft / (eps_tp - eps_tu);  // positive, the magnitude of the slope
-        }
-        return {eps_tp, eps_tu, ft, Cts};
-    }
-
     /// Reduces a plane-stress matrix across each crack of the state.
     ///
     /// Crack model of [Ko-Bathe2026_NewConcreteMaterialModel]. For each crack, in the frame of
@@ -806,7 +816,7 @@ private:
             // Normal stiffness across the crack.
             double Enn = 0.0;
 
-            const auto ts = tension_softening();
+            const auto ts = params_.tension_softening();
             if (st.crack_closed[ic]) {
                 // Closed crack: full normal stiffness.
                 Enn = C_local(0, 0);
@@ -1107,7 +1117,7 @@ private:
             const double s1_max = s_avg_c + R_c;
 
             if (st.num_cracks < 2 && s1_max > atol) {
-                double g = crack_function(oct2.sigma_o, oct2.tau_o);
+                double g = params_.crack_function(oct2.sigma_o, oct2.tau_o, oct2.cos3theta);
                 if (g > 0.0) {
                     // Normal along the major principal stress; a second crack takes the
                     // normal of the first rotated by 90°.
