@@ -9,6 +9,7 @@
 
 #include <string_view>
 #include <string>
+#include <stdexcept>
 #include <iostream>
 
 #include <vector>
@@ -58,14 +59,13 @@ namespace fall_n::mesh::msh::detail {
         ///
         /// \param keword_info  text of the section, from the line after the $PhysicalNames
         ///                     keyword to the $EndPhysicalNames keyword
-        /// \pre the section has numPhysicalNames records, one per line; one space separates
-        ///      physicalTag from the opening quote; the name contains no double quote and has
-        ///      its closing quote. Assumed, not checked.
+        /// \pre the section has numPhysicalNames records, one per line, and a name contains no
+        ///      double quote. Assumed, not checked.
         /// \throws std::runtime_error from read_number when numPhysicalNames, a dimension or a
-        ///         physicalTag is not an int.
+        ///         physicalTag is not an int, and when a record has no name between two double
+        ///         quotes on its line.
         NameSection(std::string_view keword_info)
         {
-            auto pos{keword_info.data()};
             std::size_t char_pos{0};
             auto get_number = [&](auto &number)
             {
@@ -83,9 +83,15 @@ namespace fall_n::mesh::msh::detail {
                 get_number(dimension);
                 get_number(physicalTag);
 
-                auto name_limit = keword_info.find_first_of("\"", char_pos+1);
-
-                auto name = std::string(pos + char_pos +1, name_limit - char_pos-1); // +1, -1 to remove the quotes.
+                const auto open = keword_info.find('"', char_pos);
+                const auto close = open == std::string_view::npos
+                                       ? std::string_view::npos
+                                       : keword_info.find('"', open + 1);
+                if (open == std::string_view::npos || close == std::string_view::npos
+                    || (line_limit != std::string_view::npos && close > line_limit))
+                    throw std::runtime_error("mesh::msh::Reader: a $PhysicalNames record has no "
+                                             "quoted name on its line");
+                auto name = std::string(keword_info.substr(open + 1, close - open - 1));
 
                 names.emplace_back(
                   std::make_tuple(dimension, physicalTag, std::move(name))

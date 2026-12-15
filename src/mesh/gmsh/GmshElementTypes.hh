@@ -45,6 +45,6 @@ namespace fall_n::mesh::msh {
         wedge15  = 18, ///< 15-node second-order prism: 6 vertex nodes and 9 edge nodes.
         pyramid13  = 19, ///< 13-node second-order pyramid: 5 vertex nodes and 8 edge nodes.
     };
-};
+}
 
 #endif // GMSH_ELEMENT_TYPES_HH

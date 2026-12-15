@@ -74,27 +74,25 @@ class GmshDomainBuilder
     /// $PhysicalNames gives the entity the name of that record; when several do, the last tag
     /// in the entity's list wins.
     ///
-    /// Known limitation: the record is looked up by physicalTag alone, while Gmsh identifies a
-    /// physical group by (dimension, physicalTag). When groups of different dimensions share a
-    /// tag, the record listed last in $PhysicalNames names every entity with that tag, so a
-    /// surface can receive the name of a volume group and the other way round.
+    /// The record is looked up by (dimension, physicalTag), the pair that identifies a physical
+    /// group in Gmsh: a surface group and a volume group may share a tag.
     ///
     /// Known limitation: point and curve entities get no name.
     void map_groups() {
         if (!mesh_info_.names.has_value()) return;
         if (!mesh_info_.entities.has_value())       return;
 
-        // physical tag → (dimension, name)
-        std::map<int, std::pair<int, std::string>> phys_tag_map;
+        // (dimension, physical tag) → name
+        std::map<std::pair<int, int>, std::string> phys_tag_map;
         for (const auto& [pdim, ptag, pname] : mesh_info_.names->names) {
-            phys_tag_map[ptag] = {pdim, pname};
+            phys_tag_map[{pdim, ptag}] = pname;
         }
 
         // Surfaces: entity tag → physical name
         for (const auto& surf : mesh_info_.entities->surfaces) {
             for (int ptag : surf.physical_tags) {
-                if (auto it = phys_tag_map.find(ptag); it != phys_tag_map.end()) {
-                    groups_[2][surf.tag] = it->second.second;
+                if (auto it = phys_tag_map.find({2, ptag}); it != phys_tag_map.end()) {
+                    groups_[2][surf.tag] = it->second;
                 }
             }
         }
@@ -102,8 +100,8 @@ class GmshDomainBuilder
         // Volumes: entity tag → physical name
         for (const auto& vol : mesh_info_.entities->volumes) {
             for (int ptag : vol.physical_tags) {
-                if (auto it = phys_tag_map.find(ptag); it != phys_tag_map.end()) {
-                    groups_[3][vol.tag] = it->second.second;
+                if (auto it = phys_tag_map.find({3, ptag}); it != phys_tag_map.end()) {
+                    groups_[3][vol.tag] = it->second;
                 }
             }
         }
@@ -117,8 +115,7 @@ public:
     /// point of the plex), including the edge, face and interior nodes of second-order cells.
     /// The constructor calls it once; a second call adds every node again.
     ///
-    /// \pre every node tag is positive. Assumed, not checked: tag 0 gives the id −1 converted
-    ///      to std::size_t.
+    /// \throws std::runtime_error when a node tag is not positive (MSH node tags start at 1).
     /// \post the domain holds numNodes more vertices.
     void add_nodes(){
         // Reserve vertex storage for all numNodes nodes before the insertion loop.
@@ -128,6 +125,10 @@ public:
         {
             for (std::size_t node = 0; node < block.num_nodes; node++)
             {
+                if (block.tags[node] <= 0)
+                    throw std::runtime_error("mesh::msh::DomainBuilder: node tag "
+                                             + std::to_string(block.tags[node])
+                                             + " is not positive");
                 domain_->add_node(
                     block.tags[node] - 1, // MSH node tags start at 1, fall_n node ids at 0.
                     block.coordinates[node][0],
@@ -165,9 +166,9 @@ public:
     /// permutation.
     ///
     /// \pre map_groups has run. The constructor ensures it.
-    /// \pre each element record has at least as many node tags as its type has nodes, and
-    ///      every node tag appears in $Nodes. Assumed, not checked: the node tags are read
-    ///      without bounds check.
+    /// \pre every node tag of an element appears in $Nodes. Assumed, not checked.
+    /// \throws std::runtime_error when an element record does not have exactly as many node
+    ///         tags as its type has nodes, or has a node tag that is not positive.
     /// \throws std::runtime_error when a 3- or 2-dimensional block has an element type that
     ///         the table above lacks; the message gives the type code and the entity tag.
     ///         The cells built before the throw stay in the domain.
@@ -176,8 +177,15 @@ public:
         // Connectivity of a fall_n cell: entry k is the node id (nodeTag − 1) of the node that
         // Gmsh lists at local position i_k of the element.
         auto index_ordering = [&](auto& tags, std::integral auto... i) {
+            if (tags.size() != sizeof...(i))
+                throw std::runtime_error("mesh::msh::DomainBuilder: element with "
+                                         + std::to_string(tags.size()) + " node tags where its type has "
+                                         + std::to_string(sizeof...(i)));
+            for (auto t : tags)
+                if (t == 0)
+                    throw std::runtime_error("mesh::msh::DomainBuilder: node tag 0 in an element");
             return std::array{static_cast<PetscInt>(tags[i] - 1)...};
-             };
+        };
 
         for (auto &block : mesh_info_.elements.blocks){
             if (block.entity_dim == 3){ // 3-dimensional block: volume cells
@@ -256,14 +264,13 @@ public:
                         if (!vol_group.empty()) elem.set_group(vol_group);
                         break;
                         }
-                    // CellType::hex20 (code 17) → Serendipity<3,3,2>, identity permutation.
-                    // Serendipity<3,3,2> (geom::detail::serendipity_nodes) has the vertex order
-                    // of Gmsh. Known limitation: its edge-node order differs. fall_n places the
-                    // edge nodes on edges (0,1), (1,2), (2,3), (3,0), (4,5), (5,6), (6,7),
-                    // (7,4), (0,4), (1,5), (2,6), (3,7); Gmsh lists them on edges (0,1), (0,3),
-                    // (0,4), (1,2), (1,5), (2,3), (2,6), (3,7), (4,5), (4,7), (5,6), (6,7), the
-                    // order that the hex27 permutation also assumes. With the identity, 11 of
-                    // the 12 edge nodes reach the shape function of another edge.
+                    // CellType::hex20 (code 17) → Serendipity<3,3,2>. The vertices keep the order
+                    // of Gmsh (geom::detail::serendipity_nodes). The edge nodes do not: fall_n
+                    // places them on edges (0,1), (1,2), (2,3), (3,0), (4,5), (5,6), (6,7),
+                    // (7,4), (0,4), (1,5), (2,6), (3,7), and Gmsh lists them on edges (0,1),
+                    // (0,3), (0,4), (1,2), (1,5), (2,3), (2,6), (3,7), (4,5), (4,7), (5,6),
+                    // (6,7), the order the hex27 permutation also assumes. Entry k is the Gmsh
+                    // position of the node on fall_n's edge k − 8.
                     case 17:
                         {
                         auto integrator = fall_n::gauss::Legendre<3,3,3>{};
@@ -273,8 +280,8 @@ public:
                             static_cast<std::size_t>(element_tag),
                             index_ordering(node_tags,
                                 0, 1, 2, 3, 4, 5, 6, 7,
-                                8, 9, 10, 11, 12, 13, 14, 15,
-                                16, 17, 18, 19).data()
+                                8, 11, 13, 9, 16, 18, 19, 17,
+                                10, 12, 14, 15).data()
                         );
                         if (!vol_group.empty()) elem.set_group(vol_group);
                         break;
@@ -299,11 +306,9 @@ public:
 
                 for (auto &[element_tag, node_tags] : block.elements) {
                     switch (block.elementType) {
-                    // CellType::quad4 (code 3) → Lagrange<3,2,2>, identity permutation.
-                    // Known limitation: Lagrange<3,2,2> numbers its nodes lexicographically,
-                    // (−1,−1), (1,−1), (−1,1), (1,1), while Gmsh numbers them counterclockwise,
-                    // (−1,−1), (1,−1), (1,1), (−1,1). With the identity, nodes 2 and 3 trade
-                    // places and the bilinear map of the boundary cell crosses itself.
+                    // CellType::quad4 (code 3) → Lagrange<3,2,2>. Lagrange<3,2,2> numbers its
+                    // nodes lexicographically, (−1,−1), (1,−1), (−1,1), (1,1), and Gmsh
+                    // counterclockwise, (−1,−1), (1,−1), (1,1), (−1,1), so nodes 2 and 3 swap.
                     case 3:
                         {
                         auto integrator = fall_n::gauss::Legendre<2,2>{};
@@ -311,7 +316,7 @@ public:
                             group_name,
                             std::move(integrator),
                             static_cast<std::size_t>(element_tag),
-                            index_ordering(node_tags, 0, 1, 2, 3).data()
+                            index_ordering(node_tags, 0, 1, 3, 2).data()
                         );
                         break;
                         }

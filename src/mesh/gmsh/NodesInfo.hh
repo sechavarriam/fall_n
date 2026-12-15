@@ -18,6 +18,8 @@
 #include <vector>
 #include <tuple>
 
+#include <stdexcept>
+
 #include "ReadNumber.hh"
 
 namespace fall_n::mesh::msh::detail {
@@ -47,8 +49,8 @@ namespace fall_n::mesh::msh::detail {
         /// node, a point of the affine space of the model; there are three entries also for
         /// plane and line meshes.
         ///
-        /// Known limitation: parametric coordinates are not stored, and the parser reads only
-        /// files with parametric == 0 (see NodeSection).
+        /// Parametric coordinates are not stored: the parser rejects a block with parametric ≠ 0
+        /// (see NodeSection).
         std::vector<std::array<double, 3>> coordinates;
     };
 
@@ -96,10 +98,9 @@ namespace fall_n::mesh::msh::detail {
         ///
         /// \param keword_info  text of the section, from the line after the $Nodes keyword
         ///                     to the $EndNodes keyword
-        /// \pre parametric == 0 in every block. Assumed, not checked: with parametric == 1 the
-        ///      parametric coordinates are read as coordinates of the next nodes and every
-        ///      later field shifts.
         /// \pre the section has numEntityBlocks blocks. Assumed, not checked.
+        /// \throws std::runtime_error when a block has parametric ≠ 0, because parametric
+        ///         coordinates are not read.
         /// \throws std::runtime_error from read_number when a field is not a number of its
         ///         type, for instance a node tag outside the range of int or a coordinate
         ///         that is not a double.
@@ -132,6 +133,10 @@ namespace fall_n::mesh::msh::detail {
                 get_number(entityTag);
                 get_number(parametric);
                 get_number(numNodesInBlock);
+                if (parametric != 0)
+                    throw std::runtime_error("mesh::msh::Reader: $Nodes block of entity "
+                                             + std::to_string(entityTag)
+                                             + " has parametric coordinates, which are not read");
 
                 int node_tag{};
                 double x{}, y{}, z{};

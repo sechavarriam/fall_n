@@ -48,17 +48,14 @@ namespace fall_n::mesh::msh::detail {
     /// $Parametrizations, $NodeData, $ElementData, $ElementNodeData and $InterpolationScheme)
     /// are located but not parsed.
     ///
-    /// Known limitation: only the ASCII form of MSH 4.1 is read. msh::MeshFormatInfo rejects
-    /// neither binary files nor other versions (for a version below 4.1 it only writes to
-    /// std::cerr); the section parsers then throw std::runtime_error or misread the file.
+    /// Only the ASCII form of MSH 4.1 is read: msh::MeshFormatInfo throws std::runtime_error
+    /// for a binary file or another version.
     ///
     /// Known limitation: each keyword is found by a plain text search from the start of the
     /// file, so a keyword string inside a physical name that precedes the section misleads it.
     ///
-    /// Known limitation: on platforms whose std::ifstream keeps CRLF line ends (POSIX), a CRLF
-    /// file is rejected: each section text then starts with the '\n' of the keyword line, and
-    /// the first section parser that calls read_number throws std::runtime_error. On Windows
-    /// the text-mode stream converts CRLF to LF before the search.
+    /// The reader drops every carriage return of the file, so CRLF and LF line ends read alike
+    /// on every platform.
     class Reader
     {
         /// Parsed $MeshFormat section.
@@ -170,7 +167,7 @@ namespace fall_n::mesh::msh::detail {
         [[nodiscard]] std::string_view required_section() const
         {
             if (const auto text = view_keyword_info<N>()) return *text;
-            throw std::runtime_error("MSHReader: section " + std::string{keywords[N]}
+            throw std::runtime_error("mesh::msh::Reader: section " + std::string{keywords[N]}
                                      + " missing in '" + path_ + "'");
         }
 
@@ -189,10 +186,13 @@ namespace fall_n::mesh::msh::detail {
             std::ifstream in(path_);
             if (!in) {
                 throw std::runtime_error(
-                    "MSHReader: cannot open file '" + std::string(path_) + "'");
+                    "mesh::msh::Reader: cannot open file '" + std::string(path_) + "'");
             }
 
             text_ = std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            // Carriage returns are dropped, so a file with CRLF line ends reads like one with
+            // LF ends whatever the platform's text mode does.
+            std::erase(text_, '\r');
 
             // First occurrence of each keyword; a keyword the file lacks keeps npos.
             std::size_t i = 0;
@@ -212,6 +212,6 @@ namespace fall_n::mesh::msh::detail {
         };
     };
 
-};// namespace fall_n::mesh::msh::detail
+}  // namespace fall_n::mesh::msh::detail
 
 #endif // FALL_N_READ_GMSH

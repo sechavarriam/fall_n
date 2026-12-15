@@ -8,7 +8,7 @@
 
 #include <string>
 #include <fstream>
-#include <iostream>
+#include <stdexcept>
 #include <string_view>
 
 #include <cstdlib>
@@ -17,6 +17,8 @@
 #include <array>
 #include <map>
 #include <vector>
+
+#include "ReadNumber.hh"
 
 namespace fall_n::mesh::msh {
     /// Contents of the $MeshFormat section: format version, file type and data size.
@@ -44,65 +46,34 @@ namespace fall_n::mesh::msh {
         /// Section not read: version 0.0, file_type −1 and data_size −1.
         MeshFormatInfo() = default;
 
-        /// Parses the text of a $MeshFormat section.
+        /// Parses the text of a $MeshFormat section and checks that the reader can read the file.
         ///
-        /// Reads the version from at most the first three characters of the text, then the
-        /// file type from the one character after the next separator, then the data size from
-        /// the one character after the following separator. A field that does not parse keeps
-        /// its default value, and the next field is then read from one character after the
-        /// start of the failed one.
-        ///
-        /// The constructor never throws. It writes a message to std::cerr when a field does
-        /// not parse and when the version is lower than 4.1 (an unparsed version counts as
-        /// 0.0), and then returns normally, so the caller continues with the values it holds.
-        ///
-        /// Known limitation: file_type is not checked. A binary file, or a file of a version
-        /// other than 4.1, is not rejected here; the section parsers that read the rest of the
-        /// file then throw std::runtime_error or misread it.
+        /// Reads the version, the file type and the data size with read_number, so each field
+        /// must be one number followed by one separator.
         ///
         /// \param keword_info  text of the section, from the line after the $MeshFormat keyword
         ///                     to the $EndMeshFormat keyword
-        /// \pre the version field has three characters, such as "4.1", and the file-type and
-        ///      data-size fields have one digit each, each field followed by one separator.
-        ///      Assumed, not checked: a longer field is read only in part.
+        /// \throws std::runtime_error from read_number when a field is not a number; when the
+        ///         version is not 4.x with x ≥ 1 (the reader reads MSH 4.1); when file_type is not
+        ///         0, because the reader reads only the ASCII form of the format.
         MeshFormatInfo(std::string_view keword_info)
         {
-            auto pos{keword_info.data()};
+            std::size_t char_pos{0};
+            detail::read_number(keword_info, char_pos, version, "$MeshFormat");
+            detail::read_number(keword_info, char_pos, file_type, "$MeshFormat");
+            detail::read_number(keword_info, char_pos, data_size, "$MeshFormat");
 
-            auto [ptr, ec] = std::from_chars(pos, pos + 3, version);
-            if (ptr == pos)
-            {
-                std::cerr << "Error parsing MSH file format version.  " << std::endl;
-            }
-
-            if (version < 4.1)
-            {
-                std::cerr << "Error: Gmsh version must be 4.1 or higher.  " << std::endl;
-            }
-
-            pos = ptr + 1; // skip the space character
-            auto [ptr2, ec2] = std::from_chars(pos, pos + 1, file_type);
-            if (ptr2 == pos)
-            {
-                std::cerr << "Error parsing MSH file format file type.  " << std::endl;
-            }
-
-            pos = ptr2 + 1; // skip the space character
-            auto [ptr3, ec3] = std::from_chars(pos, pos + 1, data_size);
-            if (ptr3 == pos)
-            {
-                std::cerr << "Error parsing MSH file format data size.  " << std::endl;
-            }
-        };
+            if (!(version >= 4.1 && version < 5.0))
+                throw std::runtime_error("mesh::msh::Reader: MSH format version "
+                                         + std::to_string(version)
+                                         + " is not read; save the mesh in MSH 4.1");
+            if (file_type != 0)
+                throw std::runtime_error("mesh::msh::Reader: binary MSH files are not read; "
+                                         "save the mesh in ASCII form");
+        }
     };
 
 
 }  // namespace fall_n::mesh::msh
-
-
-
-
-
-
 
 #endif // GMSH_MSH_FILE_FORMAT_INFO_HH

@@ -124,12 +124,12 @@ namespace fall_n::mesh::msh::detail {
 
                 std::size_t e_tag{}; // element tag
                 std::size_t n_tag{}; // node tag
-                std::vector<std::size_t> node_tags;
 
                 line_limit = keword_info.find_first_of('\n', char_pos);
                 for (std::size_t j = 0; j < numElementsInBlock; ++j)
                 {
                     get_number(e_tag);
+                    std::vector<std::size_t> node_tags; // the node tags of this element
                     do
                     {
                         node_tags.push_back(get_number(n_tag));
@@ -137,8 +137,6 @@ namespace fall_n::mesh::msh::detail {
 
                     char_pos = line_limit + 1; // next line
                     line_limit = keword_info.find_first_of('\n', char_pos);
-                    // node_tags is not cleared: the next element relies on the move having
-                    // left it empty.
                     elementTags.emplace(std::move(e_tag), std::move(node_tags));
                 }
                 blocks.emplace_back(ElementBlock{numElementsInBlock,entityDim, entityTag, elementType, elementTags});
