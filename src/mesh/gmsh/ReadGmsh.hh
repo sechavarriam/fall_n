@@ -1,21 +1,12 @@
 #ifndef FALL_N_READ_GMSH
 #define FALL_N_READ_GMSH
 
-// =============================================================================
-//  ReadGmsh.hh — Gmsh MSH 4.1 ASCII reader
-// =============================================================================
-//
-//  Reads a Gmsh MSH file (format 4.1, ASCII) into typed section views and
-//  builds a Domain. Each MSH section has its own info struct
-//  (MeshFormatInfo, PhysicalNamesInfo, EntitiesInfo, NodesInfo, ElementInfo,
-//  ...); the reader locates the section keywords and hands each block to its
-//  parser. Binary MSH and legacy MSH 2.x are not supported.
-//
-//  $MeshFormat, $Nodes and $Elements are required: a file without one of
-//  them is rejected with std::runtime_error. $PhysicalNames and $Entities
-//  are optional and stay empty (std::nullopt) when the file omits them.
-//
-// =============================================================================
+/// \file
+/// msh::detail::Reader, the reader of a Gmsh MSH 4.1 ASCII file. It loads the file, locates
+/// the section keywords and parses $MeshFormat, $PhysicalNames, $Entities, $Nodes and
+/// $Elements into msh::MeshFormatInfo, msh::detail::NameSection, msh::detail::EntitySection,
+/// msh::detail::NodeSection and msh::detail::ElementSection. It builds no Domain;
+/// msh::GmshDomainBuilder does that from its result.
 
 #include <string>
 #include <fstream>
@@ -41,30 +32,64 @@
 #include "NodesInfo.hh"
 #include "ElementInfo.hh"
 
-// namespace mesh {
 namespace fall_n::mesh::msh::detail {
+    /// Reader of a Gmsh MSH 4.1 ASCII file into one parsed object per section.
+    ///
+    /// The constructor reads the whole file into text_, records in keyword_position_ where
+    /// each section keyword of the format first occurs, and parses five sections:
+    /// - $MeshFormat into format (required);
+    /// - $PhysicalNames into names (optional, std::nullopt when absent);
+    /// - $Entities into entities (optional, std::nullopt when absent);
+    /// - $Nodes into nodes (required);
+    /// - $Elements into elements (required).
+    ///
+    /// The text of a section runs from the line after its keyword to its end keyword. The
+    /// other sections of the format ($PartitionedEntities, $Periodic, $GhostElements,
+    /// $Parametrizations, $NodeData, $ElementData, $ElementNodeData and $InterpolationScheme)
+    /// are located but not parsed.
+    ///
+    /// Known limitation: only the ASCII form of MSH 4.1 is read. msh::MeshFormatInfo rejects
+    /// neither binary files nor other versions (for a version below 4.1 it only writes to
+    /// std::cerr); the section parsers then throw std::runtime_error or misread the file.
+    ///
+    /// Known limitation: each keyword is found by a plain text search from the start of the
+    /// file, so a keyword string inside a physical name that precedes the section misleads it.
+    ///
+    /// Known limitation: on platforms whose std::ifstream keeps CRLF line ends (POSIX), a CRLF
+    /// file is rejected: each section text then starts with the '\n' of the keyword line, and
+    /// the first section parser that calls read_number throws std::runtime_error. On Windows
+    /// the text-mode stream converts CRLF to LF before the search.
     class Reader
     {
+        /// Parsed $MeshFormat section.
         using MeshFormat          = MeshFormatInfo;
+        /// Parsed $PhysicalNames section, std::nullopt when the file has none.
         using PhysicalNames       = std::optional<NameSection>;
+        /// Parsed $Entities section, std::nullopt when the file has none.
         using Entities            = std::optional<EntitySection>;
+        /// Parsed $Nodes section.
         using Nodes               = NodeSection;
+        /// Parsed $Elements section.
         using Elements            = ElementSection;
 
-                // https://stackoverflow.com/questions/71882752/c-constexpr-stdarray-of-string-literals
+        /// Section keywords of the MSH 4.1 format: each opening keyword at an even index N is
+        /// followed by its end keyword at N + 1.
+        ///
+        /// view_keyword_info<N> and required_section<N> take N from this table: 0 is
+        /// $MeshFormat, 2 $PhysicalNames, 4 $Entities, 8 $Nodes and 10 $Elements.
         static constexpr std::array keywords{
-            "$MeshFormat",             // 0  //required always
-            "$EndMeshFormat",          // 1  //required always
+            "$MeshFormat",             // 0, required
+            "$EndMeshFormat",          // 1, required
             "$PhysicalNames",          // 2
             "$EndPhysicalNames",       // 3
             "$Entities",               // 4
             "$EndEntities",            // 5
             "$PartitionedEntities",    // 6
             "$EndPartitionedEntities", // 7
-            "$Nodes",                  // 8  //required always
-            "$EndNodes",               // 9  //required always
-            "$Elements",               // 10 //required always
-            "$EndElements",            // 11 //required always
+            "$Nodes",                  // 8, required
+            "$EndNodes",               // 9, required
+            "$Elements",               // 10, required
+            "$EndElements",            // 11, required
             "$Periodic",               // 12
             "$EndPeriodic",            // 13
             "$GhostElements",          // 14
@@ -82,14 +107,24 @@ namespace fall_n::mesh::msh::detail {
         };
 
     public:
+        /// The $MeshFormat section: format version, file type and data size.
         MeshFormat          format;
+        /// The $PhysicalNames section: dimension, tag and name of each physical group;
+        /// std::nullopt when the file has no such section.
         PhysicalNames       names;
+        /// The $Entities section: points, curves, surfaces and volumes with their physical
+        /// tags; std::nullopt when the file has no such section.
         Entities            entities;
+        /// The $Nodes section: node tags and coordinates, by entity block.
         Nodes               nodes;
+        /// The $Elements section: element type, element tags and node tags, by entity block.
         Elements            elements;
-    
 
-        // Position of each keyword in the buffer; npos when the file omits it.
+
+        /// Offset in text_ of the first occurrence of each keyword of keywords.
+        ///
+        /// Entry i belongs to keywords[i]; it is std::string::npos when the file does not
+        /// contain that keyword.
         std::array<std::size_t, keywords.size()> keyword_position_{
             []() {
                 std::array<std::size_t, keywords.size()> arr{};
@@ -97,12 +132,22 @@ namespace fall_n::mesh::msh::detail {
                 return arr;
             }()};
 
+        /// Path of the file as given to the constructor; the error messages quote it.
         std::string path_;
-        std::string text_; // Podría ser un char*
+        /// The whole content of the file, as read by a text-mode std::ifstream. The section
+        /// views that the parsers receive point into it.
+        std::string text_;
 
     private:
-        /// Text between the keyword N and its end keyword N + 1, without the
-        /// newline after the keyword; std::nullopt when either is missing.
+        /// Text of section N, or std::nullopt when keyword N or N + 1 is missing.
+        ///
+        /// The text starts one character after keyword N, which skips the newline of an LF
+        /// keyword line, and ends where keyword N + 1 starts.
+        ///
+        /// \tparam N  index of an opening keyword in keywords
+        /// \return a view into text_; std::nullopt when keyword N or keyword N + 1 is absent,
+        ///         or when keyword N + 1 starts before the text of section N would start
+        /// \pre N + 1 < keywords.size(). Assumed, not checked.
         template <std::size_t N>
         [[nodiscard]] std::optional<std::string_view> view_keyword_info() const
         {
@@ -114,7 +159,13 @@ namespace fall_n::mesh::msh::detail {
             return std::string_view{text_}.substr(pos, end - pos);
         }
 
-        /// A required section, or std::runtime_error naming the file.
+        /// Text of the required section N.
+        ///
+        /// \tparam N  index of an opening keyword in keywords
+        /// \return the view that view_keyword_info<N> returns
+        /// \throws std::runtime_error when view_keyword_info<N> returns std::nullopt, that is
+        ///         when the file lacks keyword N or its end keyword N + 1. The message names
+        ///         the keyword and the file.
         template <std::size_t N>
         [[nodiscard]] std::string_view required_section() const
         {
@@ -124,9 +175,17 @@ namespace fall_n::mesh::msh::detail {
         }
 
     public:
+        /// Reads and parses the MSH file at `filename`.
+        ///
+        /// \param filename  path of the MSH file, absolute or relative to the working directory
+        /// \post format, nodes and elements hold the parsed sections; names and entities hold
+        ///       theirs when the file has them and std::nullopt otherwise.
+        /// \throws std::runtime_error when the file cannot be opened; when $MeshFormat, $Nodes
+        ///         or $Elements, or its end keyword, is missing; and when a section parser
+        ///         meets a malformed number (read_number). msh::MeshFormatInfo does not throw;
+        ///         it reports its problems on std::cerr.
         Reader(std::string_view filename) : path_(filename)
         {
-            // https://stackoverflow.com/questions/18398167/how-to-copy-a-txt-file-to-a-char-array-in-c
             std::ifstream in(path_);
             if (!in) {
                 throw std::runtime_error(
@@ -135,10 +194,11 @@ namespace fall_n::mesh::msh::detail {
 
             text_ = std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 
+            // First occurrence of each keyword; a keyword the file lacks keeps npos.
             std::size_t i = 0;
             for (auto const &keyword : keywords)
-            {                                            // TODO: factor into a set_positions() helper.
-                std::size_t pos = text_.find(keyword); // Could exploit the keyword order to be more efficient.
+            {
+                std::size_t pos = text_.find(keyword);
                 if (pos != std::string::npos) keyword_position_[i] = pos;
                 ++i;
             }
@@ -152,6 +212,6 @@ namespace fall_n::mesh::msh::detail {
         };
     };
 
-};// namespace gmsh
+};// namespace fall_n::mesh::msh::detail
 
 #endif // FALL_N_READ_GMSH

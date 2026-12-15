@@ -1,7 +1,11 @@
 #ifndef FALL_N_MESH_GMSH_READ_NUMBER_HH
 #define FALL_N_MESH_GMSH_READ_NUMBER_HH
 
-// Reads one number of a section of an MSH 4.1 file.
+/// \file
+/// msh::detail::read_number, the field reader shared by the section parsers of the MSH 4.1
+/// ASCII reader ($PhysicalNames, $Entities, $Nodes and $Elements). It converts one field of
+/// a section text with std::from_chars and rejects a malformed field with std::runtime_error,
+/// so a parser never continues with a partial or garbage value.
 
 #include <charconv>
 #include <cstddef>
@@ -12,11 +16,34 @@
 
 namespace fall_n::mesh::msh::detail {
 
-/// Reads the number that starts at `at` in `text` and ends at the next space or
-/// newline, stores it in `number`, moves `at` past the separator and returns the number.
+/// Reads the number field that starts at offset `at` of a section text and moves `at` past it.
 ///
-/// \throws std::runtime_error naming `section` when the characters there are not a
-///         number of the requested type.  A trailing '\r' of a CRLF file is accepted.
+/// The field runs from `at` to the next space or newline, or to the end of `text` when no
+/// separator follows. std::from_chars converts the whole field to Number, in the syntax it
+/// accepts: decimal digits, a leading '-' only for signed and floating-point types, no
+/// leading '+', and for floating-point types also a fraction and an exponent. One '\r' at
+/// the end of the field is accepted, so a field that ends a CRLF line reads like one that
+/// ends an LF line. On success the value is stored in `number` and `at` moves one character
+/// past the separator.
+///
+/// Known limitation: fields are separated by exactly one space or one newline. A leading
+/// space, two separators in a row or a tab leave a field that does not parse, and the read
+/// throws.
+///
+/// \tparam Number   arithmetic type that std::from_chars accepts, such as int, std::size_t or
+///                  double
+/// \param  text     the section text being parsed
+/// \param  at       [in,out] offset in `text` of the first character of the field
+/// \param  number   [out] receives the value read
+/// \param  section  section keyword, such as "$Nodes"; used only in the error message
+/// \return the value read, a copy of `number`
+/// \pre    at ≤ text.size(). Assumed, not checked.
+/// \post   `at` is one past the separator that ends the field, or text.size() + 1 when the
+///         field ends the text.
+/// \throws std::runtime_error when the field is empty, is not a number of type Number, is out
+///         of the range of Number, or has characters after the number other than one final
+///         '\r'. The message quotes the field and names `section`. Then `at` is unchanged
+///         and `number` may hold a partial value.
 template <class Number>
 Number read_number(std::string_view text, std::size_t& at, Number& number,
                    std::string_view section)
