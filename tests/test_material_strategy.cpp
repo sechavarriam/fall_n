@@ -332,6 +332,40 @@ TEST_CASE("non-owning MaterialRef and MaterialConstRef views") {
     CHECK(approx_equal(typed_sigma.components(), typed_expected.components()));
 }
 
+// The handle must view the instance of the original, so a change made through the original is
+// seen through the handle: same stored strain and same stress after the commit.
+TEST_CASE("read-only handle taken from a const MaterialRef views the same instance") {
+
+    fall_n::Material<fall_n::mat::Solid3D> owner{
+        fall_n::mat::J2PlasticMaterial3D{200.0, 0.3, 0.250, 10.0}, fall_n::mat::InelasticUpdate{}};
+    const fall_n::MaterialRef<fall_n::mat::Solid3D> view{owner};
+
+    const auto handle = view.cref();
+    const fall_n::MaterialConstRef<fall_n::mat::Solid3D> from_temporary{owner.ref()};
+    CHECK(&handle.strain() == &owner.strain());
+    CHECK(&from_temporary.strain() == &owner.strain());
+
+    fall_n::mat::Strain<6> eps;
+    eps.set_strain(
+        (Eigen::Vector<double, 6>() << 0.01, -0.003, -0.003, 0.0, 0.0, 0.0)
+            .finished());
+    fall_n::mat::Strain<6> eps_np;
+    eps_np.set_strain(
+        (Eigen::Vector<double, 6>() << 0.005, 0.005, -0.010, 0.0, 0.0, 0.0)
+            .finished());
+    const auto sigma_virgin = owner.stress(eps_np);
+
+    owner.commit(eps);
+    const auto sigma_committed = owner.stress(eps_np);
+    REQUIRE((sigma_committed.components() - sigma_virgin.components()).norm() > 1e-10);
+
+    for (const auto* seen : {&handle, &from_temporary}) {
+        CHECK((seen->strain().components() - eps.components()).norm() == 0.0);
+        const auto sigma_seen = seen->stress(eps_np);
+        CHECK((sigma_seen.components() - sigma_committed.components()).norm() == 0.0);
+    }
+}
+
 // ─── Test 6: Constitutive state-storage policies ────────────────────────────
 
 TEST_CASE("constitutive state storage policies") {

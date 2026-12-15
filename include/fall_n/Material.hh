@@ -857,8 +857,9 @@ public:
    MaterialConstRef(Material<MaterialPolicy>& other);
    /// View of the instance and update that other owns.
    MaterialConstRef(const Material<MaterialPolicy>& other);
-   /// View of the instance and update that other refers to.
-   MaterialConstRef(MaterialRef<MaterialPolicy>& other);
+   /// View of the instance and update that other refers to. A const or temporary other is enough,
+   /// because the view keeps no reference to the handle itself.
+   MaterialConstRef(const MaterialRef<MaterialPolicy>& other);
 
    /// Copy of the view. Both handles refer to the same objects.
    MaterialConstRef(const MaterialConstRef& other) {
@@ -1019,12 +1020,8 @@ public:
    [[nodiscard]] mat::FieldSnapshot field_snapshot() const { return pimpl()->field_snapshot(); }
    /// Section properties and fiber samples of the instance for output.
    [[nodiscard]] mat::SectionSnapshot section_snapshot() const { return pimpl()->section_snapshot(); }
-   /// Read-only handle built from *this.
-   ///
-   /// Known limitation. *this is const here, so the only viable constructor is
-   /// MaterialConstRef(const Material&), reached through an implicit deep copy into a temporary
-   /// Material. The returned handle refers to that temporary, which is destroyed when the call
-   /// returns. Build the read-only handle from a non-const MaterialRef instead.
+   /// Read-only handle to the same instance and update. It stays valid after *this ends, for as
+   /// long as the referred objects live.
    [[nodiscard]] MaterialConstRef<MaterialPolicy> cref() const { return MaterialConstRef<MaterialPolicy>(*this); }
 
    friend class Material<MaterialPolicy>;
@@ -1161,7 +1158,7 @@ MaterialConstRef<MaterialPolicy>::MaterialConstRef(const Material<MaterialPolicy
 }
 
 template<class MaterialPolicy>
-MaterialConstRef<MaterialPolicy>::MaterialConstRef(MaterialRef<MaterialPolicy>& other) {
+MaterialConstRef<MaterialPolicy>::MaterialConstRef(const MaterialRef<MaterialPolicy>& other) {
    other.pimpl()->clone_const_ref(pimpl());
 }
 
