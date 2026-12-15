@@ -6,6 +6,7 @@
 /// mat::ConsistencyProblem (residual and Jacobian policies, closed-form initial guess and the
 /// projection Δγ ≥ 0) [SimoHughes1998_ComputationalInelasticity].
 
+#include <algorithm>
 #include <cmath>
 
 #include <fall_n/mat/PointProblem.hh>
@@ -46,7 +47,8 @@ struct ConsistencyContext {
 ///
 /// The unknown is the consistency parameter Δγ [-], the residual r [F/L²] and its derivative
 /// dr/dΔγ [F/L²]. Newton starts from the closed-form radial-return multiplier and projects
-/// each iterate onto Δγ ≥ 0.
+/// each iterate onto Δγ ≥ 0. Convergence is judged against the yield stress (residual_scale),
+/// so it does not depend on the units of stress.
 ///
 /// \tparam ResidualPolicyT  models ConsistencyResidual; YieldResidual by default
 /// \tparam JacobianPolicyT  models ConsistencyJacobian for ResidualPolicyT; AnalyticJacobian
@@ -85,6 +87,24 @@ struct ConsistencyProblem {
         return relation.consistency_increment(
             context.trial_overstress,
             relation.hardening_modulus(context.alpha));
+    }
+
+    /// Scale of the residual, max(σ_y(α), f_trial) [F/L²].
+    ///
+    /// r is a difference of stresses, the equivalent stress and the yield stress, neither of
+    /// which exceeds twice this value along the return. It stays positive for a law whose
+    /// σ_y has softened to zero, because f_trial > 0.
+    ///
+    /// \param relation  relation that provides yield_stress
+    /// \param context   context of the return map
+    template <typename Relation>
+    [[nodiscard]] double residual_scale(
+        const Relation& relation,
+        const context_type<Relation>& context) const
+    {
+        return std::max(
+            static_cast<double>(relation.yield_stress(context.alpha)),
+            context.trial_overstress);
     }
 
     /// Norm |r| of the residual, compared with the solver tolerance [F/L²].

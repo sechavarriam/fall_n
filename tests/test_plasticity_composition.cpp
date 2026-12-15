@@ -1279,4 +1279,59 @@ TEST_CASE("the Newton return puts the stress on the yield surface of nonlinear h
 }
 
 
+// ─── Convergence of the consistency equation in Pa ───────────────────────────
+
+TEST_CASE("the consistency solve converges relative to the yield stress") {
+    using Newton = fall_n::mat::Newton<>;
+    const fall_n::mat::ConsistencyProblem<> problem{};
+
+    // Solves one step from the virgin state and returns the report and the trial state.
+    const auto solve = [&problem](const auto& law, double scale) {
+        using Law = std::remove_cvref_t<decltype(law)>;
+        const typename Law::state_type alpha{};
+        const typename Law::vector_type strain = scale * sheared_strain();
+        const auto trial = law.elastic_predictor(strain, alpha);
+        const fall_n::mat::ConsistencyContext<Law> context{
+            trial, trial, alpha, law.flow_direction(trial), law.yield_value(trial, alpha)};
+        REQUIRE(context.trial_overstress > 0.0);
+        return std::pair{Newton{}.solve(problem, law, context), trial};
+    };
+
+    const VonMisesLaw<fall_n::mat::Solid3D, fall_n::mat::LinearIsotropicHardening,
+                      fall_n::mat::NewtonReturn<>>
+        linear{200.0e9, 0.3, 250.0e6, 10.0e9};
+    const VoceHardening hardening{};
+    const Voce3D<fall_n::mat::NewtonReturn<>> voce{200.0e9, 0.3, hardening};
+
+    for (const double scale : {0.3, 0.7, 1.0, 1.9, 4.3}) {
+        // Linear hardening: the closed form is the starting point and already the root.
+        const auto [linear_report, linear_trial] = solve(linear, scale);
+        INFO("linear hardening: " << linear_report.num_iter << " corrections, residual "
+                                  << linear_report.residual_norm << " Pa");
+        CHECK(linear_report.converged);
+        CHECK(linear_report.num_iter == 0);
+
+        // Voce hardening: quadratic convergence from the linearized multiplier.
+        const auto [voce_report, voce_trial] = solve(voce, scale);
+        INFO("Voce hardening: " << voce_report.num_iter << " corrections, residual "
+                                << voce_report.residual_norm << " Pa");
+        CHECK(voce_report.converged);
+        CHECK(voce_report.num_iter <= 5);
+
+        const double exact = voce_multiplier(
+            fall_n::mat::VonMises::equivalent_stress(voce_trial), voce.shear_modulus(),
+            hardening);
+        CHECK(voce_report.solution == doctest::Approx(exact).epsilon(1e-13));
+
+        // The stress of both multipliers, to the round-off of the trial stress.
+        const double sigma =
+            voce.corrected_stress(voce_trial, voce_report.solution,
+                                  voce.flow_direction(voce_trial))[0];
+        const double sigma_exact =
+            voce.corrected_stress(voce_trial, exact, voce.flow_direction(voce_trial))[0];
+        CHECK(std::abs(sigma - sigma_exact) <= 1.0e-14 * voce_trial.stress.norm());
+    }
+}
+
+
 /

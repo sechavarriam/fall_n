@@ -228,7 +228,7 @@ struct NewtonReturn {
 
     /// Local problem instance.
     [[no_unique_address]] problem_type problem{};
-    /// Local solver instance, whose atol sets the residual tolerance.
+    /// Local solver instance, whose rtol and atol set the residual tolerance.
     [[no_unique_address]] solver_type solver{};
 
     /// Return map of a trial state; see ProblemReturn::integrate.

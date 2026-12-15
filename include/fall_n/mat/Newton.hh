@@ -6,6 +6,7 @@
 /// report mat::throw_failure and the solver mat::Newton with its linear-solve and step-control
 /// policies [Deuflhard2011_NewtonMethods].
 
+#include <algorithm>
 #include <concepts>
 #include <limits>
 #include <string_view>
@@ -45,7 +46,7 @@ template <typename UnknownT>
 struct PointReport {
     /// Returned iterate x, the root when converged.
     UnknownT solution{};
-    /// True when residual_norm < atol at solution.
+    /// True when residual_norm is below the solver's tolerance at solution.
     bool converged{false};
     /// Newton corrections applied before solution, at most the iteration cap.
     int num_iter{0};
@@ -117,14 +118,14 @@ template <typename ResultT>
 /// Newton's method for a PointProblem, with injected linear solve and step control.
 ///
 /// From x₀ = initial_guess, each iteration evaluates r(x); it stops with converged = true when
-/// residual_norm(r) < atol, and otherwise solves (∂r/∂x) Δx = −r with the linear policy, scales
-/// Δx with the step-control policy, adds it to x and projects x through the problem. After
-/// MaxIterations corrections, or at a zero step, which would repeat the same iterate, it
-/// evaluates the residual once more; when that is still not below atol it also records the norm
-/// of the Newton correction and of x at the returned iterate for local_solve_acceptable. With
-/// the exact Jacobian the iteration converges quadratically near a regular root
-/// [Deuflhard2011_NewtonMethods]. solve does not throw on non-convergence: the caller decides
-/// with local_solve_acceptable.
+/// residual_norm(r) < max(atol, rtol·scale), with scale the residual_scale of the problem, and
+/// otherwise solves (∂r/∂x) Δx = −r with the linear policy, scales Δx with the step-control
+/// policy, adds it to x and projects x through the problem. After MaxIterations corrections, or
+/// at a zero step, which would repeat the same iterate, it evaluates the residual once more;
+/// when that is still not below the tolerance it also records the norm of the Newton correction
+/// and of x at the returned iterate for local_solve_acceptable. With the exact Jacobian the
+/// iteration converges quadratically near a regular root [Deuflhard2011_NewtonMethods]. solve
+/// does not throw on non-convergence: the caller decides with local_solve_acceptable.
 ///
 /// \tparam MaxIterations       iteration cap, > 0 (checked at compile time)
 /// \tparam LinearSolvePolicyT  models LinearSolver for the problem's types; DirectSolver by
@@ -142,11 +143,17 @@ struct Newton {
     [[no_unique_address]] LinearSolvePolicyT linear{};
     /// Step-control policy that scales Δx.
     [[no_unique_address]] StepControlPolicyT control{};
-    /// Absolute tolerance on Problem::residual_norm, in the residual's units.
+    /// Absolute tolerance on Problem::residual_norm, in the residual's units; the floor of the
+    /// tolerance, and all of it for a problem without residual_scale.
     ///
-    /// The default 1e-12 suits residuals of order one. A residual in Pa usually stops at its
-    /// round-off above it, and local_solve_acceptable then accepts the stalled iterate.
+    /// The default 1e-12 suits residuals of order one.
     double atol{1e-12};
+    /// Tolerance relative to the problem's residual_scale [-].
+    ///
+    /// The default 1e-14 is about ten times the round-off of evaluating a residual of that
+    /// scale, so the iteration ends by convergence and not at its cap, and the root is as good
+    /// as the arithmetic allows.
+    double rtol{1e-14};
 
     /// Solves r(x) = 0 for one material point.
     ///
@@ -175,6 +182,9 @@ struct Newton {
     {
         using UnknownT = typename Problem::unknown_type;
 
+        const double tolerance =
+            std::max(atol, rtol * detail::residual_scale(problem, relation, context));
+
         UnknownT unknown = problem.initial_guess(relation, context);
         PointReport<UnknownT> out{};
         out.solution = unknown;
@@ -186,7 +196,7 @@ struct Newton {
 
             out.num_iter = iter;
             out.residual_norm = residual_norm;
-            if (residual_norm < atol) {
+            if (residual_norm < tolerance) {
                 out.converged = true;
                 out.solution = unknown;
                 return out;
@@ -208,7 +218,7 @@ struct Newton {
         const auto residual = problem.residual(relation, context, unknown);
         out.solution = unknown;
         out.residual_norm = problem.residual_norm(residual);
-        out.converged = out.residual_norm < atol;
+        out.converged = out.residual_norm < tolerance;
         out.num_iter = iter;
         if (!out.converged) {
             // The Newton correction at the returned iterate estimates its

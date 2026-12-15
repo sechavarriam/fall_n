@@ -21,7 +21,8 @@ namespace fall_n::mat {
 /// residual_norm(r), the norm the solver compares with its tolerance. The context holds what
 /// stays fixed during the solve, such as the trial state and the committed state. A problem
 /// may also provide project(x), which maps an iterate back to its admissible set after each
-/// update (see detail::project).
+/// update (see detail::project), and residual_scale(relation, context), the size of r in its
+/// own units, against which the solver judges convergence (see detail::residual_scale).
 ///
 /// \tparam Problem   the local problem
 /// \tparam Relation  the constitutive relation the problem evaluates
@@ -95,6 +96,21 @@ template <typename UnknownT>
 inline void advance(UnknownT& unknown, const UnknownT& delta_unknown)
 {
     unknown += delta_unknown;
+}
+
+/// Value of problem.residual_scale(relation, context) when the problem declares it, in the
+/// residual's units; 0 otherwise, which leaves the solver with its absolute tolerance.
+template <typename Problem, typename Relation, typename ContextT>
+[[nodiscard]] inline double residual_scale(
+    const Problem& problem,
+    const Relation& relation,
+    const ContextT& context)
+{
+    if constexpr (requires { problem.residual_scale(relation, context); }) {
+        return problem.residual_scale(relation, context);
+    } else {
+        return 0.0;
+    }
 }
 
 /// Calls problem.project(x) when the problem declares it; leaves x unchanged otherwise.
