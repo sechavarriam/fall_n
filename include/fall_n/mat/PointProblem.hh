@@ -3,7 +3,7 @@
 /// \file
 /// The compile-time contract of a constitutive local problem r(x) = 0 at one material point,
 /// the concept PointProblem, and the helpers in mat::detail that the Newton solver uses on
-/// scalar and fixed-size vector unknowns (norms, linearized update, update and projection).
+/// scalar and fixed-size vector unknowns (norm, residual scale, update and projection).
 /// The scalar plastic consistency equation and the finite-strain damage update model it.
 
 #include <cmath>
@@ -54,18 +54,6 @@ namespace detail {
 template <typename T>
 concept Scalar = std::is_arithmetic_v<std::remove_cvref_t<T>>;
 
-/// Default residual norm: |r| for a scalar, the Euclidean norm for a vector. The Newton
-/// solver calls Problem::residual_norm instead.
-template <typename ResidualT>
-[[nodiscard]] inline double residual_norm(const ResidualT& residual)
-{
-    if constexpr (Scalar<ResidualT>) {
-        return std::abs(residual);
-    } else {
-        return residual.norm();
-    }
-}
-
 /// Euclidean norm of a local unknown or of a correction to it.
 template <typename T>
 [[nodiscard]] inline double norm(const T& value)
@@ -74,20 +62,6 @@ template <typename T>
         return std::abs(value);
     } else {
         return value.norm();
-    }
-}
-
-/// Newton correction Δx = −(∂r/∂x)⁻¹ r by division or full-pivot LU, the computation of
-/// DirectSolver; the Newton solver calls its LinearSolver policy instead.
-template <typename UnknownT, typename JacobianT, typename ResidualT>
-[[nodiscard]] inline UnknownT solve_linearized_update(
-    const JacobianT& jacobian,
-    const ResidualT& residual)
-{
-    if constexpr (Scalar<UnknownT>) {
-        return -residual / jacobian;
-    } else {
-        return jacobian.fullPivLu().solve(-residual);
     }
 }
 
