@@ -1,95 +1,12 @@
 #ifndef FN_MENEGOTTO_PINTO_STEEL_HH
 #define FN_MENEGOTTO_PINTO_STEEL_HH
 
-// =============================================================================
-//  MenegottoPintoSteel — Uniaxial cyclic steel model
-// =============================================================================
-//
-//  Implementation of the Menegotto-Pinto (1973) model with isotropic strain
-//  hardening, as modified by Filippou, Popov & Bertero (1983).
-//
-//  ─── Constitutive law ───────────────────────────────────────────────────
-//
-//  The model describes the monotonic and cyclic stress-strain behavior of
-//  reinforcing steel.  The stress-strain curve transitions smoothly between
-//  two asymptotes (initial elastic and post-yield) using a curved transition
-//  controlled by the parameter R:
-//
-//    σ* = b·ε* + (1 − b)·ε* / (1 + |ε*|^R)^(1/R)
-//
-//  where σ* and ε* are normalized stress and strain measured from the last
-//  reversal point:
-//
-//    ε* = (ε − ε_r) / (ε_0 − ε_r)
-//    σ* = (σ − σ_r) / (σ_0 − σ_r)
-//
-//  Here:
-//    (ε_r, σ_r) = last reversal point (where loading direction changed)
-//    (ε_0, σ_0) = intersection of the two asymptotes for the current branch
-//    b           = strain hardening ratio = E_h / E_0
-//    R           = curvature parameter (controls roundedness of the knee)
-//
-//  ─── R parameter evolution (Filippou et al. 1983) ───────────────────────
-//
-//  R decreases with the plastic excursion of the earlier branches, which
-//  produces the Bauschinger effect observed in cyclic tests:
-//
-//    R(ξ) = R_0 − cR₁·ξ / (cR₂ + ξ),    ξ = |ε_pl − ε_0| / ε_y
-//
-//  ε_0 is the asymptote intersection of the new branch and ε_pl the extreme
-//  strain reached at an earlier reversal in the new loading direction,
-//  initially ±ε_y.  ξ is dimensionless and is updated at each reversal.  This
-//  is the definition of Filippou et al. (1983) and of OpenSees Steel02, whose
-//  cR₁ is the fraction cR₁ / R_0 of the one used here.
-//
-//  Typical values for reinforcing steel:
-//    R_0  = 20     (initial curvature — large means sharp knee)
-//    cR₁  = 18.5   (calibration parameter 1)
-//    cR₂  = 0.15   (calibration parameter 2)
-//
-//  ─── Isotropic hardening (optional) ─────────────────────────────────────
-//
-//  The yield stress can grow symmetrically with accumulated plastic strain:
-//
-//    σ_y,shifted = σ_y · [1 + a₁·ε_max / (a₂ + ε_max)]
-//
-//  where ε_max = max |ε_p| accumulated.  Parameters:
-//    a₁ = isotropic hardening amplitude   (default = 0 → no isotropic hardening)
-//    a₂ = isotropic hardening saturation parameter
-//
-//  Deviation from [2] and Steel02: their isotropic hardening shifts the
-//  asymptote with the strain range of the earlier cycles.  The rule above is
-//  this implementation's own and is off by default.
-//
-//  ─── Satisfies ──────────────────────────────────────────────────────────
-//
-//    ConstitutiveRelation (Level 1):
-//      KinematicT = Strain<1>,  ConjugateT = Stress<1>,  TangentT = Matrix<1,1>
-//      compute_response(ε) → σ   [const]
-//      tangent(ε)          → C_t [const]
-//
-//    InelasticConstitutiveRelation (Level 2b):
-//      InternalVariablesT  → MenegottoPintoState
-//      update(ε)           → commit internal variables
-//      internal_state()    → const MenegottoPintoState&
-//
-//    ExternallyStateDrivenConstitutiveRelation (Level 3):
-//      compute_response(ε, α) → σ
-//      tangent(ε, α)          → C_t
-//      commit(α, ε)           → evolve an explicit external α
-//
-//  ─── References ─────────────────────────────────────────────────────────
-//
-//  [1] Menegotto, M. and Pinto, P.E. (1973). "Method of analysis for
-//      cyclically loaded reinforced concrete plane frames including changes
-//      in geometry and non-elastic behavior of elements under combined
-//      normal force and bending." Proc. IABSE Symposium, Lisbon.
-//
-//  [2] Filippou, F.C., Popov, E.P. and Bertero, V.V. (1983). "Effects of
-//      bond deterioration on hysteretic behavior of reinforced concrete
-//      joints." Report EERC 83-19, UC Berkeley.
-//
-// =============================================================================
+/// \file
+/// Uniaxial cyclic steel law fall_n::mat::MenegottoPinto and its history MenegottoPintoState:
+/// the Menegotto–Pinto transition curve between an elastic and a hardening asymptote
+/// [MenegottoPinto1973_SteelHysteresis], the curvature degradation R(ξ) of Filippou, Popov and
+/// Bertero [hystereticDeteriorarionRC_filippou1983], an optional isotropic hardening of the yield
+/// stress, and the branch rules of OpenSees Steel02 [Mazzoni2006_OpenSeesManual].
 
 #include <cmath>
 #include <cstddef>
@@ -102,159 +19,175 @@
 #include "../../ConstitutiveRelation.hh"
 
 
-// =============================================================================
-//  MenegottoPintoState — Internal variables for history tracking
-// =============================================================================
-//
-//  Stores the full state needed to reconstruct the cyclic stress-strain
-//  response across arbitrary loading histories.  Each Gauss point (or fiber)
-//  owns an independent copy.
-//
-//  The state is organized into three groups:
-//    1. Reversal point (ε_r, σ_r) — where the loading direction last changed
-//    2. Target point (ε_0, σ_0)   — asymptote intersection for current branch
-//    3. Accumulated history (ε_max, ξ, extreme reversal strains) — for
-//       R-evolution and isotropic hardening
-//
-// =============================================================================
-
+/// Committed history of one fall_n::mat::MenegottoPinto material point (a fiber or a bar).
+///
+/// The active branch is the Menegotto–Pinto curve that starts at the reversal point (ε_r, σ_r)
+/// and tends to the hardening asymptote past the asymptote intersection (ε₀, σ₀). A
+/// value-initialized state is the virgin material (direction = 0). eps_r_prev, sigma_r_prev and
+/// yielded are records for output and do not affect the stress.
 struct MenegottoPintoState {
-    // ── Reversal point ────────────────────────────────────────────────
-    double eps_r{0.0};       // strain at last reversal
-    double sigma_r{0.0};       // stress at last reversal
+    /// Strain at the last reversal ε_r [-].
+    double eps_r{0.0};
+    /// Stress at the last reversal σ_r [F/L²].
+    double sigma_r{0.0};
 
-    // ── Asymptote intersection for current branch ─────────────────────
-    double eps_0{0.0};       // strain at asymptote intersection
-    double sigma_0{0.0};       // stress at asymptote intersection
+    /// Strain ε₀ at the intersection of the elastic and hardening asymptotes of the active
+    /// branch [-].
+    double eps_0{0.0};
+    /// Stress σ₀ at the intersection of the asymptotes of the active branch [F/L²].
+    double sigma_0{0.0};
 
-    // ── Previous reversal points (needed for branch tracking) ─────────
-    double eps_r_prev{0.0};  // reversal point from the branch before last
+    /// Strain at the reversal before the last one [-].
+    double eps_r_prev{0.0};
+    /// Stress at the reversal before the last one [F/L²].
     double sigma_r_prev{0.0};
 
-    // ── Accumulated plastic excursion ─────────────────────────────────
-    double eps_p_max{0.0};     // max absolute accumulated plastic strain
-    double xi{0.0};          // |ε_pl − ε_0| / ε_y, sets R of the current branch
+    /// Largest |ε − σ/E₀| over the committed points, the strain that drives the isotropic
+    /// hardening [-].
+    double eps_p_max{0.0};
+    /// ξ = |ε_pl − ε₀|/ε_y of the active branch, which sets its curvature R(ξ) [-].
+    double xi{0.0};
 
-    // ── Extreme strains at reversals (ε_pl uses them clamped to ±ε_y) ─
-    double eps_peak_pos{0.0}; // largest strain at a reversal from tension
-    double eps_peak_neg{0.0}; // smallest strain at a reversal from compression
+    /// Largest strain at a reversal where the strain starts to decrease [-]. ε_pl reads it
+    /// raised to at least ε_y.
+    double eps_peak_pos{0.0};
+    /// Smallest strain at a reversal where the strain starts to increase [-]. ε_pl reads it
+    /// lowered to at most −ε_y.
+    double eps_peak_neg{0.0};
 
-    // ── Loading direction ─────────────────────────────────────────────
-    //   +1 = loading (tension)
-    //   −1 = unloading (compression)
-    //    0 = initial (virgin state)
+    /// Sign of the strain increment along the active branch: +1 increasing, −1 decreasing,
+    /// 0 for the virgin material.
     int    direction{0};
 
-    // ── Committed strain (for reversal detection) ─────────────────────
+    /// Strain of the last commit, the reference for detecting a reversal [-].
     double eps_committed{0.0};
+    /// Stress of the last commit [F/L²].
     double sigma_committed{0.0};
 
-    // ── Flag: has the material ever yielded? ──────────────────────────
+    /// True once a committed |σ| has reached the effective yield stress f_y,eff.
     bool   yielded{false};
 };
 
 
-// =============================================================================
-//  MenegottoPintoSteel
-// =============================================================================
-
 namespace fall_n::mat {
 
+/// Uniaxial cyclic steel: Menegotto–Pinto curve with the curvature degradation of Filippou et al.
+///
+/// With (ε_r, σ_r) the last reversal and (ε₀, σ₀) the intersection of the asymptotes of the
+/// active branch [MenegottoPinto1973_SteelHysteresis]:
+///   ε* = (ε − ε_r)/(ε₀ − ε_r),   σ* = (σ − σ_r)/(σ₀ − σ_r),
+///   σ* = b ε* + (1 − b) ε* / (1 + |ε*|^R)^(1/R),
+///   D  = (σ₀ − σ_r)/(ε₀ − ε_r) · [b + (1 − b) (1 + |ε*|^R)^(−1/R − 1)],
+/// with b = E_h/E₀ and D = dσ/dε. The curvature decays with the plastic excursion of earlier
+/// branches [hystereticDeteriorarionRC_filippou1983]:
+///   R(ξ) = R₀ − c_R1 ξ/(c_R2 + ξ),   ξ = |ε_pl − ε₀|/ε_y,
+/// where ε_pl is the extreme strain of an earlier reversal on the side toward which the active
+/// branch moves, at least ε_y in magnitude. OpenSees Steel02 [Mazzoni2006_OpenSeesManual] writes
+/// R = R₀ (1 − c_R1 ξ/(c_R2 + ξ)), so its c_R1 is c_R1/R₀ of the one used here.
+///
+/// Branch rules, as in Steel02: the virgin branch starts at the origin toward the asymptote
+/// intersection (±f_y,eff/E₀, ±f_y,eff) on the side of the first strain. A trial strain that
+/// moves against the direction of the active branch starts a branch at the last committed point;
+/// its target (ε₀, σ₀) is the intersection of the elastic line through that point with the
+/// hardening asymptote σ = d f_y,eff + E_h (ε − d f_y,eff/E₀), d = ±1 the sign of the motion.
+/// stress() and tangent() detect the reversal on a copy of the state; commit() records it.
+///
+/// Isotropic hardening (off by default, a₁ = 0):
+///   f_y,eff = f_y [1 + a₁ ε_p,max/(a₂ + ε_p,max)],   ε_p,max = max |ε − σ/E₀|.
+/// Deviation from [hystereticDeteriorarionRC_filippou1983] and Steel02: their isotropic hardening
+/// shifts the hardening asymptote with the strain range of earlier cycles; this law scales the
+/// yield stress by a saturating function of ε_p,max instead.
+///
+/// Deviation from [hystereticDeteriorarionRC_filippou1983]: R is bounded below by 1, which keeps
+/// the curve defined when c_R1 ≥ R₀. With the default parameters R tends to R₀ − c_R1 = 1.5 and
+/// the bound does not act.
 class MenegottoPinto {
 
 public:
-    // ── Concept-required type aliases ─────────────────────────────────
+    /// One-dimensional constitutive space of the law.
     using space_type    = Uniaxial;
+    /// Axial strain ε [-].
     using strain_type         = Strain<1>;
+    /// Axial stress σ [F/L²].
     using stress_type         = Stress<1>;
+    /// Tangent D = dσ/dε as a 1×1 matrix [F/L²].
     using tangent_type           = Eigen::Matrix<double, 1, 1>;
+    /// Committed history of one material point.
     using state_type = MenegottoPintoState;
 
+    /// Number of strain components, one.
     static constexpr std::size_t num_components   = 1;
+    /// Dimension of the constitutive space, one.
     static constexpr std::size_t dim = 1;
 
 private:
-    // ── Material parameters (immutable after construction) ────────────
+    /// Initial elastic modulus E₀ [F/L²].
+    double Es_{0.0};
+    /// Initial yield stress f_y > 0 [F/L²].
+    double fy_{0.0};
+    /// Hardening ratio b = E_h/E₀ [-].
+    double b_{0.0};
 
-    double Es_{0.0};    // Initial elastic modulus (Young's modulus)
-    double fy_{0.0};    // Yield stress
-    double b_{0.0};     // Strain hardening ratio = E_h / E_0
+    /// Curvature R₀ of the virgin branch [-].
+    double R0_{0.0};
+    /// Curvature degradation amplitude c_R1 of R(ξ) [-].
+    double cR1_{0.0};
+    /// Curvature degradation constant c_R2 of R(ξ) [-].
+    double cR2_{0.0};
 
-    // R-evolution parameters (Filippou et al.)
-    double R0_{0.0};    // Initial R parameter
-    double cR1_{0.0};   // Calibration parameter 1
-    double cR2_{0.0};   // Calibration parameter 2
+    /// Isotropic hardening amplitude a₁ [-]; a₁ ≤ 0 switches the hardening off.
+    double a1_{0.0};
+    /// Isotropic hardening saturation strain a₂ > 0 [-].
+    double a2_{0.0};
 
-    // Isotropic hardening parameters (optional)
-    double a1_{0.0};    // Amplitude
-    double a2_{0.0};    // Saturation
+    /// Yield strain ε_y = f_y/E₀ [-].
+    double ey_{0.0};
+    /// Hardening modulus E_h = b E₀ [F/L²].
+    double Eh_{0.0};
 
-    // Derived constants
-    double ey_{0.0};    // Yield strain = fy / E0
-    double Eh_{0.0};    // Hardening modulus = b * E0
-
-    // ── Internal state (per material point) ───────────────────────────
+    /// Committed state read by the overloads that take no state argument.
     MenegottoPintoState state_{};
 
-    // (Cache removed: const methods are now truly const and thread-safe.
-    //  The 2-arg overloads used through MaterialInstance never needed it.)
 
-
-    // =================================================================
-    //  Core: evaluate stress and tangent at given strain
-    // =================================================================
-    //
-    //  This is the heart of the model.  Given the current total strain ε
-    //  and the internal state (reversal points, direction), it computes:
-    //    σ  = stress
-    //    Et = tangent modulus (dσ/dε)
-    //
-    //  The algorithm:
-    //    1. Detect if a reversal has occurred (direction change)
-    //    2. If reversal: update state (new reversal point, target point)
-    //    3. Compute normalized strain ε* = (ε − ε_r) / (ε_0 − ε_r)
-    //    4. Compute normalized stress σ* via the Menegotto-Pinto curve
-    //    5. De-normalize to get physical σ and Et
-    //
-    //  This method is const and does NOT modify state_ — it uses a
-    //  local copy of the state to simulate what would happen at ε.
-    //  The actual state update happens in update(ε).
-
+    /// Stress and tangent at a trial strain from a committed state, by the rules of the class.
+    ///
+    /// Works on local_state, a copy: it starts the virgin branch when direction = 0, starts a
+    /// reversed branch when ε moves against the active direction, then evaluates the curve with
+    /// R(ξ). A strain change below 1e-20 keeps the active direction.
+    ///
+    /// \param eps          trial strain ε [-]
+    /// \param sig          receives σ [F/L²]
+    /// \param Et           receives D = dσ/dε [F/L²]
+    /// \param local_state  committed state, taken by value and not returned
     void evaluate(double eps, double& sig, double& Et,
                   MenegottoPintoState local_state) const
     {
-        // ── Virgin state: Menegotto-Pinto branch from the origin ──────
-        //
-        //  As in OpenSees Steel02, the first loading branch already follows
-        //  the Menegotto-Pinto curve, with reversal point at the origin and
-        //  target point at the intersection (±εy, ±fy) of the elastic and
-        //  hardening asymptotes.  The curve is tangent to E0 at the origin,
-        //  so the response stays practically elastic well below yield.  A
-        //  purely elastic shortcut up to fy would be discontinuous at first
-        //  yield, where σ would jump from fy to [b + (1 − b)·2^(−1/R0)]·fy.
+        // The virgin branch already follows the curve from the origin toward (±ε_y, ±f_y). The
+        // curve is tangent to E₀ at the origin, so the response stays almost elastic well below
+        // yield, and it is continuous at first yield. An elastic line up to f_y followed by the
+        // curve would jump at ε_y from f_y to [b + (1 − b) 2^(−1/R₀)] f_y.
         if (local_state.direction == 0) {
             start_virgin(local_state, eps);
         }
 
-        // ── Check for reversal ────────────────────────────────────────
+        // Reversal: the trial strain moves against the active direction.
         int new_dir = (eps > local_state.eps_committed) ? 1 : -1;
         if (std::abs(eps - local_state.eps_committed) < 1e-20) {
-            new_dir = local_state.direction;  // no movement
+            new_dir = local_state.direction;
         }
 
         if (local_state.direction != 0 && new_dir != local_state.direction) {
             start_reversed_branch_(local_state, new_dir);
         }
 
-        // ── Compute R for current branch ──────────────────────────────
+        // Curvature of the active branch, bounded below by 1.
         double xi = local_state.xi;
         double R = R0_ - cR1_ * xi / (cR2_ + xi);
-        R = std::max(R, 1.0);  // R must be > 0 (clamp to 1 for stability)
+        R = std::max(R, 1.0);
 
-        // ── Compute normalized strain ε* ──────────────────────────────
+        // Coincident reversal and target points: the branch has no extent.
         double denom = local_state.eps_0 - local_state.eps_r;
         if (std::abs(denom) < 1e-30) {
-            // Degenerate case: reversal and target coincide
             sig = local_state.sigma_r;
             Et  = Es_;
             return;
@@ -262,12 +195,7 @@ private:
 
         double eps_star = (eps - local_state.eps_r) / denom;
 
-        // ── Menegotto-Pinto curve ─────────────────────────────────────
-        //
-        //   σ* = b·ε* + (1 − b)·ε* / (1 + |ε*|^R)^(1/R)
-        //
-        //   dσ*/dε* = b + (1 − b) / (1 + |ε*|^R)^(1 + 1/R)
-
+        // σ* = b ε* + (1 − b) ε* (1 + |ε*|^R)^(−1/R) and dσ*/dε* = b + (1 − b) (1 + |ε*|^R)^(−1/R − 1).
         double abs_eps_star = std::abs(eps_star);
         double pow_term     = std::pow(abs_eps_star, R);
         double bracket      = 1.0 + pow_term;
@@ -275,20 +203,20 @@ private:
 
         double sig_star = b_ * eps_star + (1.0 - b_) * eps_star * bracket_inv;
 
-        // Derivative  dσ*/dε*
         double dsig_deps_star = b_ + (1.0 - b_) * bracket_inv / bracket;
 
-        // ── De-normalize ──────────────────────────────────────────────
+        // Back to physical stress and tangent.
         double sig_range = local_state.sigma_0 - local_state.sigma_r;
         sig = sig_star * sig_range + local_state.sigma_r;
         Et  = dsig_deps_star * sig_range / denom;
     }
 
 
-    // =================================================================
-    //  Effective yield stress (with isotropic hardening)
-    // =================================================================
-
+    /// Effective yield stress f_y,eff = f_y [1 + a₁ ε_p,max/(a₂ + ε_p,max)] of a state.
+    ///
+    /// \param s  committed state that supplies ε_p,max
+    /// \return   f_y,eff [F/L²]; f_y when a₁ ≤ 0
+    /// \pre  a₂ > 0 when a₁ > 0 (not checked; a₂ = 0 gives 0/0 while ε_p,max = 0)
     double yield_stress(const MenegottoPintoState& s) const {
         if (a1_ <= 0.0) return fy_;
 
@@ -297,8 +225,10 @@ private:
         return fy_ * (1.0 + shift);
     }
 
-    /// Starts the virgin Menegotto-Pinto branch toward the asymptote on the
-    /// side of the current strain (Steel02 convention).
+    /// Starts the virgin branch at the origin toward (±f_y,eff/E₀, ±f_y,eff) on the side of ε.
+    ///
+    /// \param s    state to set: direction, reversal point and target
+    /// \param eps  first strain ε [-]; ε ≤ 0 selects the compressive side
     void start_virgin(MenegottoPintoState& s, double eps) const {
         const double fy_eff = yield_stress(s);
         s.direction = (eps > 0.0) ? 1 : -1;
@@ -309,11 +239,16 @@ private:
         s.sigma_0 = sgn * fy_eff;
     }
 
-    /// Starts a branch at a strain reversal.  The last committed point becomes
-    /// the reversal point and the target point is the intersection of the
-    /// elastic line through it with the hardening asymptote.  ξ is measured
-    /// from the extreme strain reached at an earlier reversal in the new
-    /// direction, as in Filippou et al. (1983) and Steel02.
+    /// Starts a branch at a strain reversal located at the last committed point.
+    ///
+    /// The committed point becomes (ε_r, σ_r) and the target (ε₀, σ₀) is the intersection of the
+    /// elastic line through it with the hardening asymptote on the side d:
+    ///   ε₀ = [d (1 − b) f_y,eff − σ_r + E₀ ε_r]/(E₀ − E_h),   σ₀ = σ_r + E₀ (ε₀ − ε_r).
+    /// The reversal strain updates eps_peak_pos or eps_peak_neg, and ξ is measured from the
+    /// extreme reversal strain ε_pl on the side d [hystereticDeteriorarionRC_filippou1983].
+    ///
+    /// \param s        state to update
+    /// \param new_dir  direction d = ±1 of the branch that starts
     void start_reversed_branch_(MenegottoPintoState& s, int new_dir) const {
         s.eps_r_prev = s.eps_r;
         s.sigma_r_prev = s.sigma_r;
@@ -321,12 +256,6 @@ private:
         s.eps_r = s.eps_committed;
         s.sigma_r = s.sigma_committed;
 
-        // The target point (ε_0, σ_0) is the intersection of:
-        //   Line 1: σ = E0·(ε − ε_r) + σ_r       (elastic from reversal)
-        //   Line 2: σ = d·fy + Eh·(ε − d·εy)      (hardening through ±yield)
-        //
-        // Solving:  ε_0 = [d·(1−b)·fy − σ_r + E0·ε_r] / (E0 − Eh)
-        //           σ_0 = σ_r + E0·(ε_0 − ε_r)
         const double d = static_cast<double>(new_dir);
         const double fy_eff = yield_stress(s);
         s.eps_0 = (d * (1.0 - b_) * fy_eff
@@ -346,6 +275,14 @@ private:
         s.xi = std::abs(eps_pl - s.eps_0) / ey_;
     }
 
+    /// Advances a committed state to a converged strain and the stress evaluated there.
+    ///
+    /// Repeats the branch decisions of evaluate() on the state itself, sets yielded, updates
+    /// ε_p,max with |ε − σ/E₀| and records (ε, σ) as the committed point.
+    ///
+    /// \param state  committed state, updated in place
+    /// \param eps    converged strain ε [-]
+    /// \param sig    stress σ evaluated at ε from state [F/L²]
     void advance(MenegottoPintoState& state, double eps, double sig) const {
         const bool moved = std::abs(eps - state.eps_committed) >= 1e-20;
         if (state.direction == 0 && moved) {
@@ -357,9 +294,7 @@ private:
             new_dir = state.direction;
         }
 
-        // `yielded` keeps its meaning (|σ| has reached the effective yield
-        // stress) for downstream diagnostics.  The branch logic no longer
-        // depends on it, so reversals are tracked from the first loading.
+        // yielded is a record for output; the branch rules do not read it.
         if (!state.yielded && std::abs(sig) >= yield_stress(state)) {
             state.yielded = true;
         }
@@ -377,10 +312,11 @@ private:
 
 public:
 
-    // =================================================================
-    //  ConstitutiveRelation interface (Level 1) — const
-    // =================================================================
-
+    /// Stress at a trial strain from a committed state, which is not changed.
+    ///
+    /// \param strain  trial strain ε [-]
+    /// \param state   committed history
+    /// \return        stress σ [F/L²]
     [[nodiscard]] stress_type stress(
         const strain_type& strain,
         const state_type& state) const
@@ -394,6 +330,11 @@ public:
         return stress;
     }
 
+    /// Tangent at a trial strain from a committed state, which is not changed.
+    ///
+    /// \param strain  trial strain ε [-]
+    /// \param state   committed history
+    /// \return        D = dσ/dε [F/L²]
     [[nodiscard]] tangent_type tangent(
         const strain_type& strain,
         const state_type& state) const
@@ -407,6 +348,10 @@ public:
         return C;
     }
 
+    /// Advances a committed state to a converged strain.
+    ///
+    /// \param state   committed history, updated in place
+    /// \param strain  converged strain ε [-]
     void commit(state_type& state, const strain_type& strain) const {
         double eps = strain.components();
         double sig, Et;
@@ -414,6 +359,10 @@ public:
         advance(state, eps, sig);
     }
 
+    /// Stress at a trial strain from the law's own committed state.
+    ///
+    /// \param strain  trial strain ε [-]
+    /// \return        stress σ [F/L²]
     [[nodiscard]] stress_type stress(const strain_type& strain) const {
         double eps = strain.components();
         double sig, Et;
@@ -424,6 +373,10 @@ public:
         return stress;
     }
 
+    /// Tangent at a trial strain from the law's own committed state.
+    ///
+    /// \param strain  trial strain ε [-]
+    /// \return        D = dσ/dε [F/L²]
     [[nodiscard]] tangent_type tangent(const strain_type& strain) const {
         double eps = strain.components();
         double sig, Et;
@@ -434,10 +387,9 @@ public:
         return C;
     }
 
-    // =================================================================
-    //  InelasticConstitutiveRelation interface (Level 2b)
-    // =================================================================
-
+    /// Advances the law's own committed state to a converged strain.
+    ///
+    /// \param strain  converged strain ε [-]
     void commit(const strain_type& strain) {
         double eps = strain.components();
         double sig, Et;
@@ -445,42 +397,44 @@ public:
         advance(state_, eps, sig);
     }
 
+    /// The law's own committed state.
     [[nodiscard]] const state_type& state() const {
         return state_;
     }
 
-    /// Replace the internal state wholesale (for FE² state injection).
+    /// Replaces the law's own committed state, for example with a state built by another model.
+    ///
+    /// \param s  committed state to copy
     void set_state(const state_type& s) {
         state_ = s;
     }
 
 
-    // =================================================================
-    //  Parameter accessors
-    // =================================================================
-
+    /// Initial elastic modulus E₀ [F/L²].
     [[nodiscard]] double young_modulus()    const noexcept { return Es_; }
+    /// Initial yield stress f_y, without isotropic hardening [F/L²].
     [[nodiscard]] double yield_stress()    const noexcept { return fy_; }
+    /// Hardening ratio b = E_h/E₀ [-].
     [[nodiscard]] double hardening_ratio() const noexcept { return b_;  }
+    /// Curvature R₀ of the virgin branch [-].
     [[nodiscard]] double R0()              const noexcept { return R0_; }
+    /// Curvature degradation amplitude c_R1 [-].
     [[nodiscard]] double cR1()             const noexcept { return cR1_; }
+    /// Curvature degradation constant c_R2 [-].
     [[nodiscard]] double cR2()             const noexcept { return cR2_; }
 
 
-    // =================================================================
-    //  Constructors
-    // =================================================================
-
-    /// Full constructor with all parameters.
+    /// Steel with all parameters; the defaults are typical of reinforcing bars.
     ///
-    ///  @param E0    Initial elastic modulus
-    ///  @param fy    Yield stress (positive)
-    ///  @param b     Strain hardening ratio (E_h / E_0, typically 0.005–0.02)
-    ///  @param R0    Initial curvature parameter (typically 15–25)
-    ///  @param cR1   R-evolution parameter 1 (typically 18.5)
-    ///  @param cR2   R-evolution parameter 2 (typically 0.15)
-    ///  @param a1    Isotropic hardening amplitude (0 = none)
-    ///  @param a2    Isotropic hardening saturation (0 = none)
+    /// \param E0   initial elastic modulus E₀ > 0 [F/L²]
+    /// \param fy   initial yield stress f_y > 0 [F/L²]
+    /// \param b    hardening ratio b = E_h/E₀, typically 0.005 to 0.02 [-]
+    /// \param R0   curvature R₀ of the virgin branch, typically 15 to 25 [-]
+    /// \param cR1  curvature degradation amplitude c_R1 [-]
+    /// \param cR2  curvature degradation constant c_R2 [-]
+    /// \param a1   isotropic hardening amplitude a₁ [-]; a₁ ≤ 0 switches it off
+    /// \param a2   isotropic hardening saturation strain a₂ [-]
+    /// \pre  E₀ > 0, f_y > 0, 0 ≤ b < 1, and a₂ > 0 when a₁ > 0 (not checked)
     constexpr MenegottoPinto(
         double E0, double fy, double b,
         double R0  = 20.0,
@@ -494,19 +448,17 @@ public:
           ey_{fy / E0}, Eh_{b * E0}
     {}
 
+    /// Zero-parameter law (E₀ = f_y = 0); assign a constructed law before evaluating.
     constexpr MenegottoPinto() = default;
-    ~MenegottoPinto() = default;
+    ~MenegottoPinto() = default;                                   ///< Destroys the law.
 
-    MenegottoPinto(const MenegottoPinto&)               = default;
-    MenegottoPinto(MenegottoPinto&&) noexcept           = default;
-    MenegottoPinto& operator=(const MenegottoPinto&)    = default;
-    MenegottoPinto& operator=(MenegottoPinto&&) noexcept = default;
+    MenegottoPinto(const MenegottoPinto&)               = default;  ///< Copies parameters and state.
+    MenegottoPinto(MenegottoPinto&&) noexcept           = default;  ///< Moves parameters and state.
+    MenegottoPinto& operator=(const MenegottoPinto&)    = default;  ///< Copies parameters and state.
+    MenegottoPinto& operator=(MenegottoPinto&&) noexcept = default; ///< Moves parameters and state.
 
 
-    // =================================================================
-    //  Diagnostics
-    // =================================================================
-
+    /// Writes the parameters to std::cout.
     void print_constitutive_parameters() const {
         std::cout << "=== Menegotto-Pinto Steel ===" << std::endl;
         std::cout << "E0 = " << Es_ << ",  fy = " << fy_ << std::endl;
@@ -517,10 +469,6 @@ public:
     }
 };
 
-
-// =============================================================================
-//  Static concept verification
-// =============================================================================
 
 static_assert(
     Law<MenegottoPinto>,
