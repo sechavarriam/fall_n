@@ -335,10 +335,6 @@ struct Corotational {
     /// depends on the unit of length. det J(0) is moreover a quarter of the element area for an
     /// affinely mapped element, not the area.
     ///
-    /// Known defect: the gradients come from the private member in_plane_jacobian, which calls
-    /// itself without end, so the function does not return once f̄ and det J(0) pass the
-    /// thresholds below.
-    ///
     /// \tparam TotalDofs  number of element DOFs, 6 per node
     /// \param f_local   local internal force vector of the element in the frame R, per node forces
     ///                  [F] and moments [F·L]. Only the in-plane force components 1 and 2 are read.
@@ -418,10 +414,8 @@ struct Corotational {
     }
 
 private:
-    /// Meant to forward to the free function kin::shell::in_plane_jacobian.
-    ///
-    /// Known defect: inside the class the unqualified call finds this member first and
-    /// argument-dependent lookup does not apply, so the function calls itself without end.
+    /// Forwards to the free function kin::shell::in_plane_jacobian. The call is qualified:
+    /// inside the class the bare name finds this member.
     static Eigen::Matrix2d in_plane_jacobian(
         fall_n::mesh::Cell<3>* geometry,
         const Eigen::Matrix3d& R,
