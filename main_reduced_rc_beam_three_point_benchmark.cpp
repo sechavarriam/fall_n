@@ -908,7 +908,6 @@ int run_beam_trial(const Options& options)
                 .eta_S = 0.25,
                 .closure_strain = 1.0e-4,
                 .smooth_closure = true,
-                .softening = fall_n::mat::Softening::damage_secant,
                 .damage_rate_cap = options.kobathe_damage_rate_cap};
             fall_n::mat::KoBathe3D relation{
                 kobathe_params, stabilization,

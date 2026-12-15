@@ -1,7 +1,8 @@
 // Fracture and cracking of the Ko–Bathe laws against the equations of their source
 // [Ko-Bathe2026_NewConcreteMaterialModel]: the bulk response past σ_o = −2f'c, Eq. (10a); the
 // crack envelope with its Lode angle and its tensile vertex, Eq. (16); one crack per direction,
-// Eq. (17); and the descending tension band with the energy G_f/l_b, Eqs. (22) and (23).
+// Eq. (17); and the descending tension band with the energy G_f/l_b, Eqs. (22) and (23). The plane
+// cases run the 3D law condensed to plane stress.
 
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/KoBathePlaneStress.hh>
@@ -142,37 +143,183 @@ TEST_CASE("the pressure of the 3D law grows without a kink past -2 f'c") {
     CHECK(kink < 0.01);
 }
 
-TEST_CASE("the plane law cracks at the envelope of its Lode angle") {
-    const KoBatheParameters p{fc};
-    for (const int num_tensions : {1, 2}) {
-        // One tension: ε = (e, −ν e, 0) keeps σ_yy ≈ 0. Two tensions: ε = (e, e, 0).
-        KoBathePlaneStress law{fc};
-        const double ratio = num_tensions == 1 ? -p.nu : 1.0;
-        double reached = 0.0;  // largest stress before the crack
-        for (int i = 1; i <= 4000 && law.state().num_cracks == 0; ++i) {
-            const double e = i * 1.0e-7;
-            const Strain<3> strain = plane_strain({e, ratio * e, 0.0});
-            const double sigma = law.stress(strain)[0];
-            law.commit(strain);
-            if (law.state().num_cracks == 0) {
-                reached = sigma;
+TEST_CASE("an open crack sheds its stress along the tension band") {
+    // Plane strain state (e, 0, 0) past the end of the band, in plane stress. The crack forms at
+    // f_t and the stress follows the line from f_t at ε_TP to zero at ε_TU, moved by the strain at
+    // which the crack forms: in plane stress it is f_t·(1 − ν²)/E and not ε_TP.
+    KoBathePlaneStress law{fc};
+    const Band band{law.parameters()};
+    constexpr int num_steps = 2000;
+    const double de = 1.5 * band.eps_tu / num_steps;
+
+    double largest = 0.0;
+    double energy = 0.0;    // ∫σ de from zero to ε_TU
+    double worst = 0.0;     // largest distance to the band, relative to f_t
+    double previous = 0.0;
+    double residual = 0.0;  // largest stress past ε_TU
+    for (int i = 1; i <= num_steps; ++i) {
+        const double e = i * de;
+        const Strain<3> strain = plane_strain({e, 0.0, 0.0});
+        const double sigma = law.stress(strain)[0];
+        law.commit(strain);
+        largest = std::max(largest, sigma);
+        if (e < band.eps_tu) {
+            energy += 0.5 * (sigma + previous) * de;
+            if (law.state().solid.num_cracks > 0) {
+                worst = std::max(worst, std::abs(sigma - band.stress(e)) / band.ft);
             }
+        } else if (e > 1.05 * band.eps_tu) {
+            residual = std::max(residual, sigma);
         }
-        const double onset = onset_stress(p, num_tensions);
-        INFO(num_tensions << " tensions, onset/f_t " << onset / (p.tp * p.fc) << ", reached/f_t "
-             << reached / (p.tp * p.fc));
-        CHECK(law.state().num_cracks > 0);
-        CHECK(reached == doctest::Approx(onset).epsilon(0.02));
+        previous = sigma;
+    }
+    const double released = law.parameters().Gf / law.parameters().lb;
+    INFO("largest stress/f_t " << largest / band.ft << ", worst distance/f_t " << worst
+         << ", residual/f_t " << residual / band.ft << ", energy/(G_f/l_b) " << energy / released);
+    CHECK(law.state().solid.num_cracks == 1);
+    CHECK(largest == doctest::Approx(band.ft).epsilon(0.01));
+    CHECK(worst < 0.08);
+    CHECK(residual < 1.0e-3 * band.ft);
+    CHECK(energy == doctest::Approx(released).epsilon(0.05));
+}
+
+TEST_CASE("an open crack unloads along the secant to the origin") {
+    KoBathePlaneStress law{fc};
+    const Band band{law.parameters()};
+    const double e = 0.5 * (band.eps_tp + band.eps_tu);
+    for (int i = 1; i <= 200; ++i) {
+        law.commit(plane_strain({e * i / 200.0, 0.0, 0.0}));
+    }
+    REQUIRE(law.state().solid.num_cracks == 1);
+    const double sigma = law.stress(plane_strain({e, 0.0, 0.0}))[0];
+    CHECK(sigma == doctest::Approx(band.stress(e)).epsilon(0.05));
+    for (const double fraction : {0.75, 0.5, 0.1}) {
+        const double unloaded = law.stress(plane_strain({fraction * e, 0.0, 0.0}))[0];
+        CHECK(unloaded == doctest::Approx(fraction * sigma).epsilon(0.02));
     }
 }
 
+TEST_CASE("the crack envelope is the one of the source and ends at its vertex") {
+    const KoBatheParameters p{fc};
+    const double ft = p.tp * p.fc;
+    for (const double sigma_o : {-1.5 * fc, -0.3 * fc, 0.0, 0.3 * ft, 0.9 * ft}) {
+        for (const double theta : {0.0, 0.4, std::numbers::pi / 3.0}) {
+            const double tau_o = 0.2 * fc;
+            CHECK(p.crack_function(sigma_o, tau_o, std::cos(3.0 * theta))
+                  == doctest::Approx(envelope(p, sigma_o, tau_o, theta)).epsilon(1.0e-12));
+        }
+    }
+    // One tension reaches it at 1.21·f_t and two equal tensions at 1.17·f_t.
+    CHECK(onset_stress(p, 1) == doctest::Approx(1.21 * ft).epsilon(0.005));
+    CHECK(onset_stress(p, 2) == doctest::Approx(1.17 * ft).epsilon(0.005));
+    // Past σ_o = f_t every stress cracks, and g is continuous there.
+    CHECK(p.crack_function(1.001 * ft, 0.0, 0.0) > 0.0);
+    CHECK(p.crack_function((1.0 - 1.0e-12) * ft, 0.1, 1.0)
+          == doctest::Approx(p.crack_function((1.0 + 1.0e-12) * ft, 0.1, 1.0)).epsilon(1.0e-5));
+}
+
 TEST_CASE("equal triaxial tension past f_t opens a crack") {
-    // τ_o = 0 on this path, so only the vertex of the envelope at σ_o = f_t can fire.
-    KoBathe3D law{fc, KoBathe3DCrackStabilization::constant_slope()};
+    KoBathe3D law{fc};
     const KoBatheParameters& p = law.parameters();
     const double e_vertex = p.tp * p.fc / (3.0 * p.Ke);
     law.commit(solid_strain(0.95 * e_vertex * Eigen::Matrix3d::Identity()));
     CHECK(law.state().num_cracks == 0);
     law.commit(solid_strain(1.05 * e_vertex * Eigen::Matrix3d::Identity()));
     CHECK(law.state().num_cracks > 0);
+}
+
+TEST_CASE("tension along one direction opens one crack") {
+    SUBCASE("plane law") {
+        for (const double degrees : {0.0, 17.0, 45.0, 71.0}) {
+            const double angle = degrees * std::numbers::pi / 180.0;
+            const double c = std::cos(angle);
+            const double s = std::sin(angle);
+            KoBathePlaneStress law{fc};
+            const Band band{law.parameters()};
+            for (int i = 1; i <= 200; ++i) {
+                const double e = 1.2 * band.eps_tu * i / 200.0;
+                law.commit(plane_strain({e * c * c, e * s * s, 2.0 * e * c * s}));
+            }
+            INFO("direction " << degrees << " deg");
+            CHECK(law.state().solid.num_cracks == 1);
+        }
+    }
+    SUBCASE("3D law") {
+        for (const auto& policy : {KoBathe3DCrackStabilization::stabilized_default(),
+                                   KoBathe3DCrackStabilization::paper()}) {
+            for (const Eigen::Vector3d& direction :
+                 {Eigen::Vector3d{1.0, 0.0, 0.0}, Eigen::Vector3d{1.0, 2.0, 3.0},
+                  Eigen::Vector3d{-2.0, 0.3, 1.0}}) {
+                const Eigen::Vector3d n = direction.normalized();
+                KoBathe3D law{fc, policy};
+                const Band band{law.parameters()};
+                for (int i = 1; i <= 200; ++i) {
+                    const double e = 1.2 * band.eps_tu * i / 200.0;
+                    law.commit(solid_strain(e * n * n.transpose()));
+                }
+                INFO("direction " << direction.transpose() << ", eta_N " << policy.eta_N);
+                CHECK(law.state().num_cracks == 1);
+                CHECK(std::abs(law.state().crack_normals[0].dot(n)) > 1.0 - 1.0e-8);
+            }
+        }
+    }
+}
+
+TEST_CASE("the cracked 3D response does not depend on the axes") {
+    // Tension along the first axis past the band, then tension along the second one, in the
+    // reference axes and in axes rotated by R. An objective law gives σ(R·ε·Rᵀ) = R·σ(ε)·Rᵀ.
+    const Eigen::Matrix3d R =
+        (Eigen::AngleAxisd(0.7, Eigen::Vector3d::UnitZ())
+         * Eigen::AngleAxisd(-0.4, Eigen::Vector3d::UnitX())
+         * Eigen::AngleAxisd(1.1, Eigen::Vector3d::UnitY()))
+            .toRotationMatrix();
+    for (const auto& policy : {KoBathe3DCrackStabilization::stabilized_default(),
+                               KoBathe3DCrackStabilization::paper()}) {
+        KoBathe3D reference{fc, policy};
+        KoBathe3D rotated{fc, policy};
+        const Band band{reference.parameters()};
+        double worst = 0.0;
+        for (int i = 1; i <= 400; ++i) {
+            const double first = 1.2 * band.eps_tu * std::min(i, 200) / 200.0;
+            const double second = 1.2 * band.eps_tu * std::max(i - 200, 0) / 200.0;
+            const Eigen::Matrix3d eps =
+                Eigen::Vector3d{first, second, 0.2 * second}.asDiagonal();
+            const Eigen::Matrix3d eps_rotated = R * eps * R.transpose();
+            const Eigen::Matrix3d sigma = solid_stress(reference, eps);
+            const Eigen::Matrix3d sigma_rotated = solid_stress(rotated, eps_rotated);
+            worst = std::max(worst, (sigma_rotated - R * sigma * R.transpose()).norm() / band.ft);
+            reference.commit(solid_strain(eps));
+            rotated.commit(solid_strain(eps_rotated));
+        }
+        INFO("eta_N " << policy.eta_N << ", worst difference/f_t " << worst << ", cracks "
+             << reference.state().num_cracks << " and " << rotated.state().num_cracks);
+        CHECK(reference.state().num_cracks == rotated.state().num_cracks);
+        CHECK(worst < 1.0e-6);
+    }
+}
+
+TEST_CASE("a second crack of the 3D law opens across the largest tension left") {
+    // Crack 1 opens along x. Then ε_yy and ε_zz grow with ε_yy = 2ε_zz, so the largest stress
+    // in the plane of crack 1 acts along y and crack 2 is normal to y.
+    KoBathe3D law{fc, KoBathe3DCrackStabilization::paper()};
+    const Band band{law.parameters()};
+    Eigen::Vector3d eps = Eigen::Vector3d::Zero();
+    for (int i = 1; i <= 100; ++i) {
+        eps[0] = 1.2 * band.eps_tu * i / 100.0;
+        law.commit(solid_strain(eps.asDiagonal()));
+    }
+    REQUIRE(law.state().num_cracks == 1);
+    double carried = 0.0;  // largest σ_yy before crack 2
+    for (int i = 1; i <= 400 && law.state().num_cracks == 1; ++i) {
+        eps[1] = band.eps_tu * i / 400.0;
+        eps[2] = 0.5 * eps[1];
+        const Eigen::Matrix3d sigma = solid_stress(law, eps.asDiagonal());
+        law.commit(solid_strain(eps.asDiagonal()));
+        if (law.state().num_cracks == 1) {
+            carried = std::max(carried, sigma(1, 1));
+        }
+    }
+    REQUIRE(law.state().num_cracks == 2);
+    CHECK(std::abs(law.state().crack_normals[1][1]) == doctest::Approx(1.0).epsilon(1.0e-10));
+    CHECK(carried == doctest::Approx(band.ft).epsilon(0.02));
 }

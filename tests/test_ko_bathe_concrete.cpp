@@ -142,9 +142,10 @@ TEST_CASE("uniaxial compression curve") {
             }
         }
 
-        // The peak stress magnitude is in the right ballpark.
-        CHECK(std::abs(peak_stress) > 0.3 * fc);
-        CHECK(std::abs(peak_stress) < 3.0 * fc);
+        // The strain across the load is zero, which raises the strength over f'c as biaxial
+        // compression does.
+        CHECK(std::abs(peak_stress) > 1.0 * fc);
+        CHECK(std::abs(peak_stress) < 1.4 * fc);
 
         // The initial slope approximates the plane-stress modulus; some
         // plasticity may occur even at small strain.
@@ -193,7 +194,8 @@ TEST_CASE("biaxial compression") {
             if (s_xx < peak) peak = s_xx;
         }
 
-        CHECK(std::abs(peak) > 0.5 * fc);
+        CHECK(std::abs(peak) > 1.1 * fc);
+        CHECK(std::abs(peak) < 1.4 * fc);
     }
 
     // Biaxial: ε₂ = 0.52 ε₁, on the same model instance
@@ -218,8 +220,10 @@ TEST_CASE("biaxial compression") {
             if (s_xx < peak) peak = s_xx;
         }
 
-        // Confinement lifts the peak above f'c.
-        CHECK(std::abs(peak) > fc);
+        // Biaxial compression lifts the peak above f'c. Tests give up to 1.27·f'c; the surfaces
+        // of the law, independent of each other, give about 1.5.
+        CHECK(std::abs(peak) > 1.2 * fc);
+        CHECK(std::abs(peak) < 1.6 * fc);
     }
 }
 
@@ -253,20 +257,20 @@ TEST_CASE("tension cracking") {
         double s_xx = sigma[0];
         if (s_xx > peak_tensile) peak_tensile = s_xx;
 
-        if (state.num_cracks > 0 && crack_step < 0) {
+        if (state.solid.num_cracks > 0 && crack_step < 0) {
             crack_step = i;
         }
 
         // After cracking, stress should decrease
-        if (state.num_cracks > 0 && s_xx < 0.5 * peak_tensile) {
+        if (state.solid.num_cracks > 0 && s_xx < 0.5 * peak_tensile) {
             softened = true;
         }
     }
 
     CHECK(peak_tensile > 0.0);
-    CHECK(state.num_cracks > 0);
-    // Peak tensile stress stays below 2·ft.
-    CHECK(peak_tensile < 2.0 * ft);
+    CHECK(state.solid.num_cracks > 0);
+    // The crack forms at ft.
+    CHECK(peak_tensile <= 1.001 * ft);
 }
 
 
@@ -334,17 +338,17 @@ TEST_CASE("internal and external state paths commit the same history") {
 
     // The final states match.
     const auto& st1 = model1.state();
-    CHECK(approx_eq(st1.eps_plastic[0], ext_state.eps_plastic[0], 1e-12));
-    CHECK(approx_eq(st1.sigma_o_peak, ext_state.sigma_o_peak, 1e-12));
-    CHECK(st1.num_cracks == ext_state.num_cracks);
+    CHECK(approx_eq(st1.solid.eps_plastic[0], ext_state.solid.eps_plastic[0], 1e-12));
+    CHECK(approx_eq(st1.solid.sigma_o_peak, ext_state.solid.sigma_o_peak, 1e-12));
+    CHECK(st1.solid.num_cracks == ext_state.solid.num_cracks);
 }
 
 TEST_CASE("3D compressive flow returns ep1 to the hydrostatic root") {
     // A compressive strain e along x, applied in one step from the virgin
     // state, puts the material in compressive flow. Each surface is returned
     // on its own, so the hydrostatic one solves, with ee1 = |e|/sqrt(3),
-    //   ee1 - dlam - K (sqrt(2/3) dlam)^(1-s) = 0,  K = fc cp1 a^s,
-    // and the hardening variable becomes ep1 = sqrt(2/3) dlam.
+    //   ee1 - dlam - fc cp1 (1 + ep/a)^(-s) ep = 0,  ep = sqrt(2/3) dlam,
+    // and the hardening variable becomes ep1 = ep.
     constexpr double fc = 30.0;
     constexpr double e = -3.0e-3;
     fall_n::mat::KoBathe3D concrete(fc);
@@ -357,11 +361,13 @@ TEST_CASE("3D compressive flow returns ep1 to the hydrostatic root") {
     REQUIRE(ep1 > 0.0);
 
     const double s = fall_n::mat::KoBatheParameters::hydro_s;
-    const double K = fc * fall_n::mat::KoBatheParameters::cp1 * std::pow(fall_n::mat::KoBatheParameters::hydro_a, s);
+    const double a = fall_n::mat::KoBatheParameters::hydro_a;
+    const double cp1 = fall_n::mat::KoBatheParameters::cp1;
     const double sq23 = std::sqrt(2.0 / 3.0);
     const double ee1 = std::abs(e) / std::sqrt(3.0);
     auto residual = [&](double dlam) {
-        return ee1 - dlam - K * std::pow(sq23 * dlam, 1.0 - s);
+        const double ep = sq23 * dlam;
+        return ee1 - dlam - fc * cp1 * std::pow(1.0 + ep / a, -s) * ep;
     };
     double lo = 0.0, hi = ee1;  // residual(lo) > 0 > residual(hi)
     for (int i = 0; i < 200; ++i) {
@@ -373,29 +379,6 @@ TEST_CASE("3D compressive flow returns ep1 to the hydrostatic root") {
     // A second commit at the same strain adds no plastic flow.
     concrete.commit(strain);
     CHECK(concrete.state().ep1 == doctest::Approx(ep1).epsilon(1e-7));
-}
-
-TEST_CASE("hydrostatic multiplier closes the yield condition") {
-    // The states that defeated Newton in dlam: ee1 below the value of fc·fp1
-    // just above ep = 0, and a hardening variable between 0 and 1e-12.
-    constexpr double fc = 30.0;
-    const double s = fall_n::mat::KoBatheParameters::hydro_s;
-    const double K = fc * fall_n::mat::KoBatheParameters::cp1 * std::pow(fall_n::mat::KoBatheParameters::hydro_a, s);
-    const double sq23 = std::sqrt(2.0 / 3.0);
-    for (double ee1 : {1.0e-5, 5.0e-5, 1.0e-4, 1.0e-3, 1.0e-2}) {
-        for (double ep1 : {0.0, 5.0e-13, 1.0e-10, 1.0e-6}) {
-            INFO("ee1 = " << ee1 << ", ep1 = " << ep1);
-            const double f1 = ee1 - K * std::pow(ep1, 1.0 - s);
-            const double dlam = fall_n::mat::hydrostatic_multiplier(ee1, ep1, fc);
-            if (f1 <= 1.0e-12) {
-                CHECK(dlam == 0.0);
-                continue;
-            }
-            CHECK(dlam > 0.0);
-            const double r = ee1 - dlam - K * std::pow(ep1 + sq23 * dlam, 1.0 - s);
-            CHECK(std::abs(r) < 1.0e-11);
-        }
-    }
 }
 
 namespace {
@@ -473,8 +456,6 @@ TEST_CASE("KoBathe3DOptions defaults reproduce the default constructor bit for b
     const fall_n::mat::KoBathe3DOptions spelled_out{
         .multi_crack_angle = false,
         .crack_angle_threshold_deg = 30.0,
-        .anchor_ft = true,
-        .anchor_cap_ratio = 1.0,
         .closure_stiffness_fraction = 1.0,
         .viscous_ratchet_beta = 1.0};
 
@@ -516,14 +497,6 @@ TEST_CASE("each KoBathe3DOptions field reaches the 3D law") {
     // angular multi-cracking changes the second crack
     CHECK_FALSE(same_response(reference, with({.multi_crack_angle = true})));
 
-    // The anchor overshoots f_t at formation (finite step), so the clamp bites
-    // by default and lifting it raises the anchor of the first crack.
-    const auto unclamped = with({.anchor_ft = false});
-    const auto raised_cap = with({.anchor_cap_ratio = 2.0});
-    CHECK(unclamped.final_state.anchor_stress[0]
-          > reference.final_state.anchor_stress[0]);
-    CHECK(raised_cap.final_state.anchor_stress[0]
-          > reference.final_state.anchor_stress[0]);
 }
 
 TEST_CASE("KoBathe3DOptions keeps the contracts of the removed readers") {

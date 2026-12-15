@@ -736,72 +736,41 @@ TEST_CASE("fixed crack-band concrete returns a secant tangent")
     check_secant(law, secant);
 }
 
-TEST_CASE("Ko-Bathe plane-stress tangent is approximate")
+TEST_CASE("Ko-Bathe tangents: consistent without cracks, secant with them")
 {
-    // The tangent is built from the tangent moduli Kc, Gc. The response uses
-    // secant moduli fed by the trial stress, the confining pressure
-    // sigma_id, cracking and a plastic correction, none of which the tangent
-    // linearizes, so no pointwise bound follows from the code. The gate 1.0
-    // is the worst-point bound of the grid test; the states are points of
-    // that grid and the step is its step, set by the local plastic Newton
-    // that stops at |r| < 1e-12.
-    const fall_n::mat::KoBathePlaneStress model{21.0};
-    const double h = 1.0e-8;
-    const KoBatheState virgin{};
-    for (const double s : {-1.0, -0.5, -1.0 / 6.0, 1.0 / 6.0, 0.5, 1.0}) {
-        const VecN<3> eps = voigt3(s * 3.0e-4, 0.3 * s * 3.0e-4, 0.0);
-        const auto C = model.tangent(kinematic<fall_n::mat::Strain<3>>(eps), virgin);
-        const auto C_fd = frozen_difference(model, virgin, eps, h);
-        const double gap = relative_gap(C, C_fd, 1.0e-12);
-        INFO("grid scale " << s << ": relative gap " << gap);
-        CHECK(gap < 1.0);
-        CHECK(asymmetry(C) <= kSymmetryTolerance);
-        if (s < 0.0) {
-            CHECK(positive_definite(C));
-        }
-    }
-
-    // On unloading below both octahedral maxima, without plastic flow, the
-    // stress is linear with the secant moduli and the tangent is C(Ks, Gs).
-    const std::vector<Probe<fall_n::mat::KoBathePlaneStress>> unloading{
-        {"biaxial compression unloading",
-         {voigt3(-3.0e-4, -0.9e-4, 0.0)},
-         voigt3(-1.5e-4, -0.45e-4, 0.0)}};
-    check_exact(model, unloading, h, 1.0e-12);
-}
-
-TEST_CASE("Ko-Bathe 3D fracture-secant tangent")
-{
-    const fall_n::mat::KoBathe3D model{30.0};
+    fall_n::mat::KoBathe3D model{30.0};
     const double h = kRelativeStep * 1.0e-3;
     const double floor = 1.0e-3 * model.young_modulus();
 
-    // All principal stresses of the compression state stay negative; the
-    // tension state opens one crack normal to x (8.3 MPa against ft 2.9).
+    // The crushed point flows on the three surfaces; the stretched one opens one crack normal to x
+    // (8.3 MPa without it against f_t = 2.9).
     const VecN<6> crushed =
         voigt6(-6.0e-4, -1.5e-4, -1.5e-4, 0.0, 0.0, 5.0e-5);
     const VecN<6> stretched = voigt6(3.0e-4, 2.0e-5, 2.0e-5, 0.0, 0.0, 0.0);
 
-    // Uncracked no-flow branches: stress = committed stress + C (strain
-    // step) with C fixed by the history, so the returned C is the
-    // derivative.
-    const std::vector<Probe<fall_n::mat::KoBathe3D>> no_flow{
+    const std::vector<Probe<fall_n::mat::KoBathe3D>> uncracked{
         {"uncracked tension from the virgin state", {},
          voigt6(4.0e-5, 1.0e-5, 1.0e-5, 1.0e-5, 0.0, 2.0e-5)},
+        {"compression from the virgin state", {}, crushed},
+        {"compression past a committed step", {0.5 * crushed}, crushed},
+        {"compression past the peak", {5.0 * crushed}, 6.0 * crushed},
         {"compression unloading", {crushed}, 0.5 * crushed},
         {"compression reloading below the previous peak",
          {crushed, 0.4 * crushed}, 0.8 * crushed}};
-    check_exact(model, no_flow, h, floor);
+    model.set_material_tangent_mode(fall_n::mat::Tangent::consistent);
+    check_exact(model, uncracked, h, floor);
 
-    // Compressive flow: the tangent is C(Kc, Gc), not the derivative of the
-    // plastic return; only symmetry and positivity are checked.
+    // Below both octahedral peaks and without flow the secant matrix is the derivative. It stays
+    // symmetric and positive definite where the point flows, where it is not.
+    model.set_material_tangent_mode(fall_n::mat::Tangent::secant);
+    check_exact(model, {uncracked[4], uncracked[5]}, h, floor);
     const KoBatheState3D virgin{};
     const auto C_flow = model.tangent(kinematic<fall_n::mat::Strain<6>>(crushed), virgin);
     CHECK(asymmetry(C_flow) <= kSymmetryTolerance);
     CHECK(positive_definite(C_flow));
 
-    // Cracked no-flow branch: the tangent is the secant of the elastic strain
-    // the update settles on, stress = C (strain - plastic strain).
+    // Cracked point: the tangent is the secant of the elastic strain, stress = C (strain - plastic
+    // strain), while the crack does not open further.
     const auto cracked = replay(model, {stretched});
     REQUIRE(cracked.num_cracks >= 1);
     const VecN<6> trial = 0.25 * stretched;
@@ -815,6 +784,21 @@ TEST_CASE("Ko-Bathe 3D fracture-secant tangent")
     const VecN<6> elastic_strain = trial - stepped.eps_plastic;
     CHECK(asymmetry(C) <= kSymmetryTolerance);
     CHECK(relative_gap(C * elastic_strain, sigma, 1.0e-12) <= 1.0e-10);
+}
+
+TEST_CASE("Ko-Bathe plane-stress tangent condenses the one of the 3D law")
+{
+    fall_n::mat::KoBathePlaneStress model{21.0};
+    const double h = 1.0e-8;
+    const std::vector<Probe<fall_n::mat::KoBathePlaneStress>> probes{
+        {"tension before the crack", {}, voigt3(5.0e-5, 1.5e-5, 1.0e-5)},
+        {"biaxial compression", {}, voigt3(-3.0e-4, -0.9e-4, 2.0e-5)},
+        {"biaxial compression past the peak", {}, voigt3(-4.0e-3, -1.2e-3, 2.0e-4)},
+        {"biaxial compression unloading",
+         {voigt3(-3.0e-4, -0.9e-4, 0.0)},
+         voigt3(-1.5e-4, -0.45e-4, 0.0)}};
+    model.set_material_tangent_mode(fall_n::mat::Tangent::consistent);
+    check_exact(model, probes, h, 1.0e-3 * model.young_modulus());
 }
 
 // ===========================================================================

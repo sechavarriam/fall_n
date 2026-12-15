@@ -25,14 +25,12 @@ former macros fails with an `#error` that names the field replacing it.
 |---|---|---|---|
 | `multi_crack_angle` | `false` | macro `KOBATHE_MULTI_CRACK` | Enables the experimental fixed multi-directional crack model with an angular threshold (de Borst & Nauta 1985) instead of the forced-orthogonality crack system. |
 | `crack_angle_threshold_deg` | `30.0` | macro `KOBATHE_CRACK_ANGLE_DEG` | Angular threshold in degrees for opening a new non-orthogonal crack when `multi_crack_angle` is set. |
-| `anchor_ft` | `true` | macro `KOBATHE_ANCHOR_FT` | Clamps the continuity-bridge formation anchor to `anchor_cap_ratio * f_t` ("fix C"). `false` reproduces the pre-fix behavior for controlled A/B runs. |
-| `anchor_cap_ratio` | `1.0` | env `KOBATHE_ANCHOR_CAP_RATIO` | Ceiling of the formation-anchor clamp in units of `f_t`. `1.0` is the calibrated fix and large values progressively restore the original octahedral overshoot (over-stiff envelope). |
 | `closure_stiffness_fraction` | `1.0` | env `KOBATHE_CLOSURE_STIFF_FRAC` | Fraction of the elastic normal stiffness recovered when a crack closes. Values below 1 damp the reversal spike and soften the closed crack in compression. The loading branch is unchanged. |
 | `viscous_ratchet_beta` | `1.0` (clamped to `[0,1]`) | env `KOBATHE_VISCOUS_RATCHET_BETA` | Duvaut–Lions viscous relaxation factor of the crack-strain ratchet. `1.0` reproduces the rate-independent original and smaller values smooth the C0 kinks that create reversal multi-equilibria. |
 
 ### Environment variables still honored by the drivers
 
-The three former material variables keep working for the executables whose
+Two former material variables keep working for the executables whose
 drivers call `kobathe3d_options_from_environment()`
 (`src/validation/KoBathe3DEnvironmentOptions.hh`). Among them are the
 reduced RC-column continuum benchmark, the FE² column, table and L-shaped
@@ -43,7 +41,6 @@ constructor, the tests) always use the defaults.
 
 | Variable | Type | Default | Field |
 |---|---|---|---|
-| `KOBATHE_ANCHOR_CAP_RATIO` | double | `1.0` | `anchor_cap_ratio` |
 | `KOBATHE_CLOSURE_STIFF_FRAC` | double | `1.0` | `closure_stiffness_fraction` |
 | `KOBATHE_VISCOUS_RATCHET_BETA` | double | `1.0` (clamped to `[0,1]`) | `viscous_ratchet_beta` |
 

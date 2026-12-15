@@ -2,25 +2,39 @@
 
 This group exercises the concrete-oriented constitutive relations in `fall_n`: the Ko–Bathe plastic-fracturing continuum model, the family of crack-band-regularized damage/plasticity laws (tensile-only, cyclic, fixed-crack, and componentwise Kent–Park variants), the piecewise-linear orthotropic proxies used as cheap concrete surrogates, and the standalone aggregate-interlock shear-transfer laws. Every test is a self-contained material-point program (no mesh, no PETSc, except the FE2 kinematic-variant smoke test) that drives a single Gauss point through prescribed strain histories and checks the resulting stress, damage, crack bookkeeping, and consistent tangent. Collectively they pin down the uniaxial/biaxial envelopes, the irreversibility and closure of cracks, the mesh-objectivity of softening via crack-band regularization, and the analytical correctness of the material Jacobians on which the global Newton solver depends.
 
-## test_ko_bathe_concrete
+## ko_bathe_concrete
 
 File: `tests/test_ko_bathe_concrete.cpp`.
 
-**Implementation.** Builds `KoBatheConcrete` at several `f'c` values and runs eight blocks. Compile-time `static_assert`s confirm it models `ConstitutiveRelation`, `InelasticConstitutiveRelation`, and `ExternallyStateDrivenConstitutiveRelation`. Test 2 checks the Appendix-A parameter derivation from `f'c = 30 MPa`: bulk modulus $K_e = 11000 + 3.2\,f_c = 11096$, a shear modulus $G_e = 9224 + 136 f_c + 3296\!\times\!10^{-15} f_c^{8.273}$, and the derived isotropic constants $E_e = 9 K_e G_e/(3K_e+G_e)$, $\nu_e = (3K_e-2G_e)/(2(3K_e+G_e))$, plus the rational fracture coefficients $A,b,c,d$ and tensile ratio $t_p$. Later blocks push a `Strain<3>` (plane-stress vector form) through uniaxial compression ($\varepsilon_{xx}$ to $-0.005$ in 200 steps, peak within $[0.3,3]\,f_c$, initial slope near the plane-stress modulus), equibiaxial and $0.52$-ratio biaxial compression (confinement raises the peak past $f_c$), incremental tension (a crack forms, `num_cracks>0`, peak tensile stress $< 2 f_t$), tangent degradation under compression ($C_{00}$ at $\varepsilon=-10^{-3}$ does not exceed the elastic $C_{00}$), and an internal-vs-external state path that must produce bitwise-close stresses and identical committed plastic strain, `sigma_o_max`, and crack count.
+**Implementation.** Checks the coefficients that `KoBatheParameters` derives from $f'_c$ (Appendix A of the source), the elastic response at small strain, the order of magnitude of the plane-stress response in compression and tension, the equality of the owned and the external state, the hydrostatic return, the effect of each field of `KoBathe3DOptions`, and the scalar solver `surface_multiplier` on regular and steep softening branches.
 
-**Motivation.** Guards the entire Ko–Bathe implementation against regressions in parameter derivation, elastic symmetry ($C_{ij}=C_{ji}$), envelope shape, and — critically — the equivalence of the two state-management paths (`update` on internal state vs `commit` on caller-owned `KoBatheState`), which the FE2 driver relies on.
+**Motivation.** Guards the parameters, the two state paths that the local models rely on, and the scalar solver of the plastic return.
 
-**Theory.** The model is a plastic-fracturing formulation (Ko & Bathe) in which an isotropic elastic predictor is corrected by a plasticity return and a fracture (stiffness-degradation) update. The isotropic relations $E=9KG/(3K+G)$ and $\nu=(3K-2G)/(2(3K+G))$ are exact inversions of $K=E/3(1-2\nu)$, $G=E/2(1+\nu)$. Under multiaxial compression the octahedral shear $\tau_o=\tfrac13\sqrt{(\sigma_1-\sigma_2)^2+(\sigma_2-\sigma_3)^2+(\sigma_3-\sigma_1)^2}$ governs the nonlinear tangent moduli $K_c,G_c$ (Kotsovos-type empirical forms), which is why equibiaxial strength rises to roughly $1.16\,f_c$, the classical Kupfer 1969 result. Tensile cracking initiates when the maximum principal stress reaches $f_t = t_p f_c$, after which the fracture moduli soften.
+## ko_bathe_compression
 
-## test_ko_bathe_analytical_tangent
+File: `tests/test_ko_bathe_compression.cpp`.
+
+**Implementation.** Drives one 3D point with stress-free lateral faces. The uniaxial curves for $f'_c$ = 21, 30 and 35 MPa are compared with points read from Fig. 9 of the source, within 20 %, and the strength must lie within 10 % of $f'_c$ and be followed by a descending branch. Equal biaxial compression must be 1.1 to 1.4 times as strong as uniaxial compression. The other cases check that the curve does not depend on the step, that previous compression does not raise the tensile strength, that a closed crack recovers the compression curve, that the stress is a continuous function of the trial strain from states that visited tension, cracks, flow and the descending branch, that closed strain cycles take work, and that the consistent tangent equals the central difference of the stress.
+
+**Motivation.** These are the properties that the equilibrium of a cyclic column needs from the law. A bound of $[0.3, 3]\,f'_c$ on the peak, for example, lets a law without a compressive strength through.
+
+**Theory.** The elastic strain returns to three surfaces $f_j = e_j - f'_c f_{pj}(\hat e_{pj})$ in the compression coordinates $e_1 = |D_1|/\sqrt3$, $e_2 = \sqrt{2D_2}\cos(\pi/3-\theta)$, $e_3 = \sqrt{2D_2}\sin(\pi/3-\theta)$ of Ko and Bathe (2026), and the stress follows with the secant moduli $K_s(\sigma_o)$ and $G_s(\tau_o)$. The printed equations give an ascending branch up to 18 % stiffer than the figure.
+
+## ko_bathe_fracture
+
+File: `tests/test_ko_bathe_fracture.cpp`.
+
+**Implementation.** Checks the two branches of $K_s$ at $\sigma_o = -2f'_c$, the crack envelope against its formula, its onset at $1.21f_t$ for one tension and $1.17f_t$ for two, and its tensile vertex; the softening of an open crack along the band, with the energy $G_f/l_b$ within 5 %, and its unloading to the origin; one crack per direction of tension whatever the axes; the objectivity of the cracked response under a rotation of the axes; and the onset of a second crack at $f_t$ across the largest tension left.
+
+**Motivation.** A law that decides later cracks with the stress of the uncracked point opens three cracks in one direction of tension, and its response then depends on the axes.
+
+## ko_bathe_analytical_tangent
 
 File: `tests/test_ko_bathe_analytical_tangent.cpp`.
 
-**Implementation.** For each strain sample on a symmetric grid (biaxial-ish $\varepsilon=(s\,\varepsilon_{\max},\,0.3 s\,\varepsilon_{\max},\,0)$), it compares the model's analytical `tangent(eps)` against a centered-difference Jacobian built column-by-column from fresh copies of the model (so committed state never advances), using the relative Frobenius error $\lVert C_{\text{an}}-C_{\text{fd}}\rVert / \max(\lVert C_{\text{fd}}\rVert,10^{-12})$. Two grids run: an elastic-dominated one (`f'c=30`, $\varepsilon_{\max}=5\times10^{-5}$, gate 5%) and one entering the nonlinear range (`f'c=21`, $\varepsilon_{\max}=3\times10^{-4}$, gate 20%). It `assert`s at least 90% of points pass the gate and that the worst error stays below 1 (no runaway secant).
+**Implementation.** Compares the consistent tangent of the plane-stress law with central differences in tension, along compression to past the peak and for three lateral ratios, within $10^{-4}E$, and checks that the secant tangent is symmetric, positive definite and exact on unloading.
 
-**Motivation.** Confirms the tangent accessor is a genuine analytical derivative of `compute_response`, not a secant approximation — a prerequisite for quadratic Newton convergence. The banner and inline comment are explicit that the compressive-flow gate was recalibrated from 10% to 20% after the octahedral-$\tau_o$ correction, because the compressive tangent uses the empirical Kotsovos moduli $K_c,G_c$ rather than the exact derivative of the implicit secant law.
-
-**Theory.** A centered difference $\partial\sigma_i/\partial\varepsilon_j \approx (\sigma_i(\varepsilon+h e_j)-\sigma_i(\varepsilon-h e_j))/2h$ is second-order accurate ($O(h^2)$), so agreement to a few percent certifies the closed-form Jacobian. The residual gap in the compressive regime is a modelling choice, not an implementation bug: the prescribed tangent moduli are empirical and only approximately consistent with the two-pass secant update, so an exact algorithmic tangent would require differentiating the return map — offered instead through the `AdaptiveCentralDifference` mode.
+**Motivation.** `Tangent::consistent` is the derivative of the stress of a point without cracks; `Tangent::secant` trades that for symmetry and positive definiteness.
 
 ## test_kobathe_kinematic_variants
 

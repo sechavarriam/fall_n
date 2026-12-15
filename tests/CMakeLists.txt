@@ -235,6 +235,10 @@ fall_n_add_test(TARGET fall_n_ko_bathe_concrete_test
     NAME ko_bathe_concrete  SOURCE tests/test_ko_bathe_concrete.cpp
     LIBS FULL  LABEL unit  DOCTEST)
 
+fall_n_add_test(TARGET fall_n_ko_bathe_compression_test
+    NAME ko_bathe_compression  SOURCE tests/test_ko_bathe_compression.cpp
+    LIBS FULL  LABEL unit  DOCTEST)
+
 fall_n_add_test(TARGET fall_n_ko_bathe_fracture_test
     NAME ko_bathe_fracture  SOURCE tests/test_ko_bathe_fracture.cpp
     LIBS FULL  LABEL unit  DOCTEST)

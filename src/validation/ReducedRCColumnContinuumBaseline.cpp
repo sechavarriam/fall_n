@@ -2322,11 +2322,11 @@ make_concrete_profile_details(
         crack_stabilization.smooth_closure =
             spec.kobathe_crack_smooth_closure_override != 0;
     }
-    if (spec.kobathe_crack_softening_law_override >= 0) {
-        crack_stabilization.softening =
-            spec.kobathe_crack_softening_law_override != 0
-                ? mat::Softening::damage_secant
-                : mat::Softening::constant_slope;
+    if (spec.kobathe_crack_softening_law_override == 0) {
+        throw std::invalid_argument(
+            "ReducedRCColumnContinuumBaseline: the constant-slope softening of "
+            "the Ko-Bathe law no longer exists; the tag campaigns-2026-09 "
+            "reproduces the results computed with it.");
     }
     if (spec.kobathe_crack_damage_strain_rate_cap > 0.0) {
         crack_stabilization.damage_rate_cap =
@@ -2350,9 +2350,7 @@ make_concrete_profile_details(
         .closure_transition_strain =
             crack_stabilization.closure_strain,
         .smooth_closure = crack_stabilization.smooth_closure,
-        .damage_secant_softening =
-            crack_stabilization.softening
-                == mat::Softening::damage_secant,
+        .damage_secant_softening = true,
         .damage_strain_rate_cap =
             crack_stabilization.damage_rate_cap,
         .tangent_mode = spec.concrete_tangent_mode,
@@ -2394,9 +2392,6 @@ make_kobathe_concrete_impl(const ReducedRCColumnContinuumRunSpec& spec,
         .eta_S = profile.eta_s,
         .closure_strain = profile.closure_transition_strain,
         .smooth_closure = profile.smooth_closure,
-        .softening = profile.damage_secant_softening
-            ? mat::Softening::damage_secant
-            : mat::Softening::constant_slope,
         .damage_rate_cap = profile.damage_strain_rate_cap,
     };
 

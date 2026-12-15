@@ -1,9 +1,5 @@
-// Tests that KoBatheConcrete::tangent(eps) agrees with the centered finite-difference
-// Jacobian of its own compute_response(eps) over elastic and nonlinear strain grids.
-//
-// This is a consistency check between the model's tangent() accessor and its own
-// response: both use the same internal state, and the check confirms the accessor is
-// a derivative rather than a secant.
+// Tangent of the plane-stress Ko–Bathe law against central differences of its stress, over a grid
+// of compression, in tension before cracking and on unloading.
 
 #include <fall_n/mat/KoBathePlaneStress.hh>
 
@@ -48,64 +44,44 @@ relative_frobenius_error(const Eigen::Matrix3d& A,
     return num / den;
 }
 
-void run_grid(double fc, double max_strain_abs, int nsteps,
-              double h, double max_rel_err_gate)
+fall_n::mat::Strain<3> plane_strain(const Eigen::Vector3d& eps)
 {
-    fall_n::mat::KoBathePlaneStress model{fc};
-    int n_pass = 0;
-    int n_total = 0;
-    double max_err_seen = 0.0;
-    for (int i = -nsteps; i <= nsteps; ++i) {
-        const double scale = static_cast<double>(i) /
-                             static_cast<double>(nsteps);
-        Eigen::Vector3d eps;
-        eps << scale * max_strain_abs,
-               0.3 * scale * max_strain_abs,
-               0.0;
-        // Skip exact origin where 0/0 ambiguity makes the comparison
-        // numerically uninteresting.
-        if (eps.norm() < 1.0e-12) continue;
-        fall_n::mat::Strain<3> s;
-        s.set_components(eps);
-        const Eigen::Matrix3d C_analytical = model.tangent(s);
-        const Eigen::Matrix3d C_fd =
-            finite_difference_tangent(model, eps, h);
-        const double err = relative_frobenius_error(C_analytical, C_fd);
-        max_err_seen = std::max(max_err_seen, err);
-        if (err <= max_rel_err_gate) {
-            ++n_pass;
-        }
-        ++n_total;
-    }
-    INFO("fc = " << fc << " MPa, eps_max = " << max_strain_abs
-         << ", nsteps = " << nsteps << ", h = " << h
-         << ", pass = " << n_pass << "/" << n_total
-         << ", max relative error = " << max_err_seen
-         << ", gate = " << max_rel_err_gate);
-    // At least 90% of grid points within the gate.
-    CHECK(n_pass >= (9 * n_total) / 10);
-    // Sanity bound on the worst point (not a runaway secant).
-    CHECK(max_err_seen < 1.0);
+    fall_n::mat::Strain<3> strain;
+    strain.set_components(eps);
+    return strain;
 }
 
 }  // namespace
 
-TEST_CASE("tangent matches finite differences in the elastic range") {
-    // Elastic-dominated grid (well below f_c/E ~ 0.001 for fc=30 MPa)
-    run_grid(/*fc=*/30.0, /*max_strain_abs=*/5.0e-5,
-             /*nsteps=*/8, /*h=*/1.0e-9,
-             /*max_rel_err_gate=*/0.05);
+TEST_CASE("the consistent tangent matches central differences") {
+    for (const double fc : {21.0, 30.0}) {
+        fall_n::mat::KoBathePlaneStress model{fc};
+        model.set_material_tangent_mode(fall_n::mat::Tangent::consistent);
+        // Tension below f_t and compression to past the peak, each in one step from the virgin
+        // state.
+        for (const double strain : {5.0e-5, -5.0e-5, -3.0e-4, -1.0e-3, -2.0e-3, -4.0e-3}) {
+            for (const double ratio : {-0.2, 0.3, 0.8}) {
+                const Eigen::Vector3d eps{strain, ratio * strain, 0.2 * strain};
+                const Eigen::Matrix3d C = model.tangent(plane_strain(eps));
+                const Eigen::Matrix3d C_fd = finite_difference_tangent(model, eps, 1.0e-8);
+                const double error = (C - C_fd).norm() / model.young_modulus();
+                INFO("fc = " << fc << " MPa, strain " << eps.transpose() << ", error " << error);
+                CHECK(error < 1.0e-4);
+            }
+        }
+    }
 }
 
-TEST_CASE("tangent matches finite differences entering the nonlinear range") {
-    // In compressive flow the tangent uses the tangential moduli Kc/Gc that
-    // Ko and Bathe prescribe after their Eq. (10), an empirical Kotsovos form
-    // rather than the exact derivative of the implicit secant law. Its
-    // deviation from the finite-difference Jacobian reaches about 15.5 % on
-    // this grid, hence the 0.20 gate.
-    run_grid(/*fc=*/21.0, /*max_strain_abs=*/3.0e-4,
-             /*nsteps=*/6, /*h=*/1.0e-8,
-             /*max_rel_err_gate=*/0.20);
+TEST_CASE("the secant tangent is symmetric and positive definite") {
+    // It leaves out the plastic return and the descent of a crack, which the derivative has.
+    const fall_n::mat::KoBathePlaneStress model{30.0};
+    for (const double strain : {3.0e-4, 5.0e-5, -3.0e-4, -2.0e-3, -4.0e-3}) {
+        const Eigen::Matrix3d C =
+            model.tangent(plane_strain({strain, 0.3 * strain, 0.2 * strain}));
+        INFO("strain " << strain);
+        CHECK((C - C.transpose()).norm() <= 1.0e-10 * C.norm());
+        CHECK(Eigen::SelfAdjointEigenSolver<Eigen::Matrix3d>(C).eigenvalues().minCoeff() > 0.0);
+    }
 }
 
 TEST_CASE("tangent is the secant slope on unloading and reloading below the peak") {
@@ -137,7 +113,7 @@ TEST_CASE("tangent is the secant slope on unloading and reloading below the peak
         model.commit(s);
     }
     REQUIRE(sigma_xx_peak < -0.9 * fc);
-    REQUIRE(model.state().eps_bar_p() > 0.0);
+    REQUIRE(model.state().solid.eps_bar_p() > 0.0);
 
     model.commit(strain_at(0.5 * peak));
 
