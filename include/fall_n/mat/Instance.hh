@@ -8,6 +8,7 @@
 /// the return-mapping discipline of [SimoHughes1998_ComputationalInelasticity].
 
 #include <memory>
+#include <stdexcept>
 
 #include <fall_n/mat/Law.hh>
 #include "src/materials/ConstitutiveState.hh"
@@ -66,9 +67,10 @@ struct StateHolder<Relation, true> {
 ///
 /// The law sits behind a std::shared_ptr. The forwarding constructor builds a private law and
 /// the constructor from a shared_ptr shares an existing one on purpose. Copying an instance
-/// deep-copies the law, so copies never share it implicitly. For a driven law (DrivenLaw) the
-/// instance keeps α and passes it to the law as an argument, and the copy of α inside the law
-/// object is not read on that path. Any other inelastic law keeps α inside the law object.
+/// deep-copies the law, so copies never share it implicitly. Every constructor leaves the
+/// instance with a law, and only a move takes it away. For a driven law (DrivenLaw) the instance
+/// keeps α and passes it to the law as an argument, and the copy of α inside the law object is
+/// not read on that path. Any other inelastic law keeps α inside the law object.
 ///
 /// The members depend on the tier of the law. stress(k) and tangent(k) exist always, tangent()
 /// and C() for a LinearLaw, commit(k) and state() for an InelasticLaw, algorithmic_state() for a
@@ -115,14 +117,13 @@ private:
     /// trial next to a committed value.
     storage_type storage_{};
 
-    /// The law, owned or shared as the constructor decides. Null only in a default-constructed
-    /// instance.
+    /// The law, owned or shared as the constructor decides. Null only in a moved-from instance.
     std::shared_ptr<Relation> law_;
 
 public:
     /// Stress σ(k) of the law at strain k. A driven law reads the stored α. Nothing changes.
     ///
-    /// \pre  the instance has a law (not checked)
+    /// \pre  the instance was not moved from (not checked)
     [[nodiscard]] stress_type stress(const strain_type& k) const {
         if constexpr (DrivenLaw<Relation>) {
             return law_->stress(k, this->algorithmic_state());
@@ -133,7 +134,7 @@ public:
 
     /// Tangent D = ∂σ/∂ε of the law at strain k. A driven law reads the stored α.
     ///
-    /// \pre  the instance has a law (not checked)
+    /// \pre  the instance was not moved from (not checked)
     [[nodiscard]] tangent_type tangent(const strain_type& k) const {
         if constexpr (DrivenLaw<Relation>) {
             return law_->tangent(k, this->algorithmic_state());
@@ -239,14 +240,14 @@ public:
 
     /// The law object, for parameter queries and updates specific to one law type.
     ///
-    /// \pre  the instance has a law (not checked)
+    /// \pre  the instance was not moved from (not checked)
     [[nodiscard]] const Relation& law() const noexcept { return *law_; }
     /// The law object, mutable. A change reaches every instance that shares the law.
     ///
-    /// \pre  the instance has a law (not checked)
+    /// \pre  the instance was not moved from (not checked)
     [[nodiscard]]       Relation& law()       noexcept { return *law_; }
 
-    /// Read-only shared handle to the law. Null in a default-constructed instance.
+    /// Read-only shared handle to the law. Null only in a moved-from instance.
     [[nodiscard]] std::shared_ptr<const Relation> shared_law() const noexcept {
         return law_;
     }
@@ -272,13 +273,20 @@ public:
     /// Committing an instance whose law is inelastic and not driven changes α inside the shared
     /// law for all sharers. Share only linear or driven laws.
     ///
-    /// \param relation  law to share. Null gives an instance without a law
+    /// \param relation  law to share, not null
+    /// \throws std::invalid_argument  when relation is null
     explicit Instance(std::shared_ptr<Relation> relation)
         : law_{std::move(relation)}
-    {}
+    {
+        if (!law_) {
+            throw std::invalid_argument(
+                "mat::Instance: the shared law is null. Pass a pointer to a constructed law.");
+        }
+    }
 
-    /// Instance without a law. Every member that reads the law requires one (not checked).
-    Instance()                                      = default;
+    /// An instance needs a law, so it has no default constructor, not even for a law that has
+    /// one. Those laws start with zero parameters and would answer with zero stress.
+    Instance()                                      = delete;
     /// Destroys the storage and releases the law handle.
     ~Instance()                                     = default;
 

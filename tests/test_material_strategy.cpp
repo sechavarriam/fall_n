@@ -1,6 +1,8 @@
 // Tests Material<> type erasure with injected constitutive integrators, state storage policies and borrowed views.
 
 #include <concepts>
+#include <memory>
+#include <stdexcept>
 #include <type_traits>
 #include <utility>
 #include <cmath>
@@ -119,6 +121,12 @@ static_assert(!std::constructible_from<fall_n::Material<fall_n::mat::Solid3D>,
 static_assert(!std::constructible_from<fall_n::MaterialRef<fall_n::mat::Solid3D>,
                                        fall_n::mat::J2PlasticMaterial3D&,
                                        UpdateWithoutRevert&>);
+
+// An instance always has a law that the caller chose, even when the law type has a default
+// constructor, which leaves its parameters at zero.
+static_assert(std::default_initializable<fall_n::mat::LinearElastic3D>);
+static_assert(!std::default_initializable<fall_n::mat::ContinuumIsotropicElasticMaterial>);
+static_assert(!std::default_initializable<fall_n::mat::J2PlasticMaterial3D>);
 
 // ─── Test 1: Elastic material through type-erasure ───────────────────────────
 
@@ -461,6 +469,13 @@ TEST_CASE("assignment rebinds a borrowed view to another instance") {
     const auto& same_const_view = const_view;
     const_view = same_const_view;
     CHECK(&const_view.strain() == &elastic.strain());
+}
+
+TEST_CASE("an instance rejects a null shared law") {
+    CHECK_THROWS_AS(
+        fall_n::mat::ContinuumIsotropicElasticMaterial{
+            std::shared_ptr<fall_n::mat::LinearElastic3D>{}},
+        std::invalid_argument);
 }
 
 // ─── Test 6: Constitutive state-storage policies ────────────────────────────
