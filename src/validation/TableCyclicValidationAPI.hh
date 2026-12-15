@@ -1,7 +1,7 @@
 #ifndef FALL_N_SRC_VALIDATION_TABLE_CYCLIC_VALIDATION_API_HH
 #define FALL_N_SRC_VALIDATION_TABLE_CYCLIC_VALIDATION_API_HH
 
-#include "src/utils/CyclicProtocol.hh"
+#include <fall_n/bc/Cyclic.hh>
 
 #include <algorithm>
 #include <cmath>

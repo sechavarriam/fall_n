@@ -7,7 +7,7 @@
 
 #include "header_files.hh"
 
-#include "src/model/NodeSelector.hh"
+#include <fall_n/bc/Selector.hh>
 #include "src/model/ModelState.hh"
 #include <fall_n/mesh/box.hh>
 

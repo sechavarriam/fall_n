@@ -16,13 +16,13 @@
 
 #include "../elements/ContinuumElement.hh" // Se usa este por ahora mientras se define la interfaz del wrapper.
 #include "../elements/ElementPolicy.hh"
-#include "../elements/SurfaceLoad.hh"
+#include <fall_n/bc/traction.hh>
 #include "../elements/StructuralMassPolicy.hh"
 
 #include "../continuum/KinematicPolicy.hh"
 
 #include "MaterialPoint.hh"
-#include "NodeSelector.hh"
+#include <fall_n/bc/Selector.hh>
 #include "ModelCheckpoint.hh"
 #include "ModelState.hh"
 

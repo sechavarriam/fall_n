@@ -178,11 +178,11 @@
 #include "src/continuum/Continuum.hh"
 
 #include <fall_n/mesh/DofStorage.hh>
-#include "src/model/NodeSelector.hh"
+#include <fall_n/bc/Selector.hh>
 #include "src/model/ModelCheckpoint.hh"
 #include "src/model/ModelState.hh"
 #include "src/model/Model.hh"
-#include "src/model/BoundaryCondition.hh"
+#include <fall_n/bc/Pattern.hh>
 
 // --- Load application utilities ---
 
@@ -194,7 +194,7 @@
 #include <fall_n/mesh/box.hh>
 
 // --- Ground motion record parser (seismic analysis) ---
-#include "src/model/GroundMotionRecord.hh"
+#include <fall_n/bc/Accelerogram.hh>
 
 // =================================================================================
 // Reconstruction Module
@@ -215,7 +215,7 @@
 // =================================================================================
 
 #include <fall_n/util/Timer.hh>
-#include "src/utils/CyclicProtocol.hh"
+#include <fall_n/bc/Cyclic.hh>
 
 // =================================================================================
 // Analysis Module

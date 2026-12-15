@@ -1,5 +1,4 @@
-#ifndef FALL_N_NODE_SELECTOR_HH
-#define FALL_N_NODE_SELECTOR_HH
+#pragma once
 
 /// \file
 /// Node selectors of namespace fall_n::bc: the concept NodeSelector, the geometric predicates
@@ -233,5 +232,3 @@ constexpr auto select_not(S s) {
 }
 
 }  // namespace fall_n::bc
-
-#endif // FALL_N_NODE_SELECTOR_HH

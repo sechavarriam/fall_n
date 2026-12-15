@@ -1,5 +1,4 @@
-#ifndef FN_BOUNDARY_CONDITION_HH
-#define FN_BOUNDARY_CONDITION_HH
+#pragma once
 
 /// \file
 /// Time-dependent actions on a model, in namespace fall_n::bc: the scalar history TimeFunction
@@ -461,6 +460,3 @@ class Pattern {
 };
 
 }  // namespace fall_n::bc
-
-
-#endif // FN_BOUNDARY_CONDITION_HH

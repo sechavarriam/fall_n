@@ -1,5 +1,4 @@
-#ifndef FALL_N_GROUND_MOTION_RECORD_HH
-#define FALL_N_GROUND_MOTION_RECORD_HH
+#pragma once
 
 /// \file
 /// Recorded ground acceleration, bc::Accelerogram: samples (t_i, a_i) read from a two-column or
@@ -24,7 +23,7 @@
 #include <utility>
 #include <vector>
 
-#include "BoundaryCondition.hh"   // TimeFunction, piecewise_linear
+#include <fall_n/bc/Pattern.hh>   // TimeFunction, piecewise_linear
 
 
 namespace fall_n::bc {
@@ -677,5 +676,3 @@ private:
 
 
 }  // namespace fall_n::bc
-
-#endif // FALL_N_GROUND_MOTION_RECORD_HH

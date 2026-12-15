@@ -1,5 +1,4 @@
-#ifndef FN_SURFACE_LOAD_HH
-#define FN_SURFACE_LOAD_HH
+#pragma once
 
 /// \file
 /// Consistent nodal forces of a uniform traction on boundary cells: bc::apply_traction adds them
@@ -165,5 +164,3 @@ double surface_area(std::span<fall_n::mesh::Cell<dim>> surface_elements)
 }
 
 }  // namespace fall_n::mesh
-
-#endif // FN_SURFACE_LOAD_HH

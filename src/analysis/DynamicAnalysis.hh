@@ -86,7 +86,7 @@
 
 #include <fall_n/petsc/element_matrix.hh>
 #include "../model/Model.hh"
-#include "../model/BoundaryCondition.hh"
+#include <fall_n/bc/Pattern.hh>
 #include "../petsc/PetscRaii.hh"
 #include <fall_n/petsc/check.hh>
 #include <fall_n/util/Timer.hh>

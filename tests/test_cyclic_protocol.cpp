@@ -1,6 +1,6 @@
 // Unit tests for the parameterised triangular cyclic displacement protocol.
 
-#include "../src/utils/CyclicProtocol.hh"
+#include <fall_n/bc/Cyclic.hh>
 
 #include "doctest.h"
 
