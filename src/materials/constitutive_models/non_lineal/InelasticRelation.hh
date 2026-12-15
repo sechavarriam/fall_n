@@ -1,61 +1,40 @@
 #ifndef INELASTIC_RELATION_HH
 #define INELASTIC_RELATION_HH
 
-// =============================================================================
-//  InelasticRelation.hh — Backward-compatibility header
-// =============================================================================
-//
-//  This file originally contained the monolithic J2PlasticityRelation<Policy>.
-//
-//  That implementation has been decomposed into orthogonal building blocks:
-//
-//    PlasticityConcepts.hh      — TrialState, PlasticInternalVariables,
-//                                 concepts: YieldCriterion, HardeningLaw, FlowRule
-//    VonMises.hh                — J₂ yield criterion (stateless)
-//    IsotropicHardening.hh      — LinearIsotropicHardening (σ_y = σ_y0 + H·ε̄^p)
-//    AssociatedFlow.hh          — Associated flow rule (m̂ = ∂f/∂σ)
-//    PlasticityRelation.hh      — Generic template <Policy, YieldF, Hardening, Flow>
-//
-//  This header provides backward-compatible aliases so that existing code
-//  using J2PlasticityRelation<Policy> and J2InternalVariables<N> continues
-//  to compile without changes.
-//
-// =============================================================================
+/// \file
+/// Short names of the J₂ composition of mat::Plasticity: J2Plasticity (von Mises,
+/// linear isotropic hardening, associative flow, radial return) and J2InternalVariables, its
+/// state. Both aliases are declared in fall_n::mat. Implements J₂ flow theory with
+/// linear isotropic hardening [SimoHughes1998_ComputationalInelasticity].
 
 #include "PlasticityRelation.hh"
 
 
-// =============================================================================
-//  Backward-compatible aliases
-// =============================================================================
-
-// J2PlasticityRelation<Policy>  ≡  PlasticityRelation<Policy, VonMises,
-//                                      LinearIsotropicHardening, AssociatedFlow>
-//
-// Preserves the old 4-arg constructor:  J2PlasticityRelation<3D>{E, ν, σ_y0, H}
-
 namespace fall_n::mat {
 
+/// J₂ plasticity: mat::Plasticity with VonMises, LinearIsotropicHardening and AssociatedFlow.
+///
+/// The yield function is EquivalentYield (f = q − σ_y) and the return algorithm RadialReturn,
+/// the defaults of mat::Plasticity. The law is constructible as
+/// J2Plasticity<P>{E, ν, σ_y0, H}.
+///
+/// \tparam MaterialPolicy  Solid3D (ContinuumSpace<6>) or Uniaxial (ContinuumSpace<1>)
 template <class MaterialPolicy>
 using J2Plasticity = fall_n::mat::Plasticity<
     MaterialPolicy, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening, fall_n::mat::AssociatedFlow>;
 
 
-// J2InternalVariables<N>  ≡  PlasticInternalVariables<N, IsotropicHardeningState>
-//
-// Access patterns that still work:
-//   alpha.plastic_strain                         (direct member)
-//   alpha.eps_p()                                (named accessor)
-//   alpha.eps_bar_p()                            (constrained accessor → hardening_state)
-//   alpha.hardening_state.equivalent_plastic_strain  (full path)
-
+/// State of J2Plasticity: plastic strain εᵖ and the equivalent plastic strain ε̄ᵖ.
+///
+/// alpha.plastic_strain and alpha.eps_p() give εᵖ in engineering Voigt form;
+/// alpha.hardening.eps_bar_p and alpha.eps_bar_p() give ε̄ᵖ.
+///
+/// \tparam N  number of Voigt components, 6 or 1
 template <std::size_t N>
 using J2InternalVariables = fall_n::mat::PlasticState<N, IsotropicHardeningState>;
 
 
-// =============================================================================
-//  Static concept verification — backward-compat types
-// =============================================================================
+// Compile-time checks: J2Plasticity<Solid3D> models Law and InelasticLaw.
 
 static_assert(
     fall_n::mat::Law<J2Plasticity<fall_n::mat::Solid3D>>,

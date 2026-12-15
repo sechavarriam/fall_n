@@ -1,6 +1,13 @@
 #ifndef FN_RETURN_ALGORITHM_HH
 #define FN_RETURN_ALGORITHM_HH
 
+/// \file
+/// Return algorithms of mat::Plasticity as policies: the concept ReturnMapping,
+/// mat::RadialReturn (closed-form multiplier), mat::ProblemReturn (any PointProblem solved by a
+/// ProblemSolver) and mat::NewtonReturn (Newton on the scalar consistency equation). They
+/// implement the elastic-predictor, plastic-corrector return map of
+/// [SimoHughes1998_ComputationalInelasticity].
+
 #include <concepts>
 #include <cmath>
 
@@ -9,27 +16,19 @@
 #include "ConsistencyFunction.hh"
 #include "ScalarConsistencyProblem.hh"
 
-// =============================================================================
-//  ReturnAlgorithmPolicy<A, Relation>
-// =============================================================================
-//
-//  Separates the local constitutive integration algorithm from the constitutive
-//  ingredients that define the plasticity model itself:
-//
-//    - YieldCriterion   : geometry of the admissible surface
-//    - HardeningLaw     : evolution of admissibility
-//    - FlowRule         : plastic flow direction
-//    - YieldFunction    : scalar overstress evaluation
-//    - ReturnAlgorithm  : local nonlinear solve / correction strategy
-//
-//  The policy acts on a concrete PlasticityRelation kernel and an explicit
-//  algorithmic state alpha.  This keeps the hot path fully static and avoids
-//  virtual dispatch in local constitutive updates.
-//
-// =============================================================================
-
 namespace fall_n::mat {
 
+/// An algorithm that integrates a plasticity relation over one step.
+///
+/// algorithm.integrate(relation, ε, α) returns the relation's response_type at total strain ε
+/// from the committed state α: stress, consistent tangent, updated state and plastic flag. The
+/// relation and α are taken by const reference, and the algorithm is static, without virtual
+/// dispatch. An algorithm may also offer integrate_committed, which mat::Plasticity uses to
+/// commit.
+///
+/// \tparam A         the algorithm
+/// \tparam Relation  relation with vector_type, state_type and response_type, such as
+///                   mat::Plasticity
 template <typename A, typename Relation>
 concept ReturnMapping = requires(
     const A& algorithm,
@@ -42,18 +41,21 @@ concept ReturnMapping = requires(
 };
 
 
-// =============================================================================
-//  StandardRadialReturnAlgorithm
-// =============================================================================
-//
-//  Default backward-Euler radial return used by the existing J2 path.  The
-//  algorithm is now factored out of PlasticityRelation so that alternative local
-//  schemes such as substepping, cutting-plane, viscoplastic updates, or capped
-//  corrections can be added as compile-time policies without changing the law.
-//
-// =============================================================================
-
+/// Backward-Euler radial return with the closed-form multiplier, the default of mat::Plasticity.
+///
+/// Elastic predictor σ_trial = Dᵉ (ε − εᵖ); if f_trial ≤ 0 the step is elastic. Otherwise
+/// Δγ = f_trial / consistency_modulus(H(α)), n̂ is the flow direction at the effective trial
+/// state, and stress, consistent tangent and state follow from the relation's corrector
+/// [SimoHughes1998_ComputationalInelasticity]. The multiplier is exact for linear hardening,
+/// where f is linear in Δγ. For a hardening law whose modulus varies it is the first Newton
+/// iterate from Δγ = 0 and leaves f ≠ 0; NewtonReturn solves that case. Never throws.
 struct RadialReturn {
+    /// Return map at total strain ε from the committed state α.
+    ///
+    /// \param relation      the plasticity relation
+    /// \param total_strain  total strain ε, engineering Voigt [-]
+    /// \param alpha         committed state α (not modified)
+    /// \return stress, tangent, updated state and plastic flag
     template <typename Relation>
     [[nodiscard]] auto integrate(
         const Relation& relation,
@@ -83,30 +85,35 @@ struct RadialReturn {
 };
 
 
-// =============================================================================
-//  LocalNonlinearReturnAlgorithm
-// =============================================================================
-//
-//  Generic bridge between a constitutive return-mapping context and an abstract
-//  local nonlinear problem.  The current scalar consistency update is one
-//  instance through ScalarConsistencyProblem<...>, but the same return wrapper
-//  is meant to survive when the local unknown becomes vector-valued in
-//  finite-strain plasticity or damage.
-//
-// =============================================================================
-
+/// Return map whose plastic correction solves a local problem with an injected solver.
+///
+/// After the elastic predictor and the trial check, it builds the problem's context from
+/// (trial, effective trial, α, n̂, f_trial), in that order, solves for Δγ, and assembles the
+/// response from the relation's corrector, with the consistent tangent at H(α(Δγ)). The local
+/// unknown is the scalar Δγ: the solution is passed to the relation as a double.
+///
+/// \tparam LocalProblemT  models PointProblem for the relation and its context_type; its
+///                        context must be aggregate-initializable from the five values above.
+///                        ConsistencyProblem<> by default
+/// \tparam LocalSolverT   models ProblemSolver for LocalProblemT; Newton<> by default
 template <
     typename LocalProblemT = ConsistencyProblem<>,
     typename LocalSolverT = Newton<>
 >
 struct ProblemReturn {
+    /// Local problem, the consistency equation and its policies.
     [[no_unique_address]] LocalProblemT problem{};
+    /// Local nonlinear solver.
     [[no_unique_address]] LocalSolverT solver{};
 
-    /// Return map of a trial state. A local solve that ends without an
-    /// acceptable solution (see local_solve_acceptable) throws
-    /// fall_n::DomainError, so the global solver shortens the step instead of
-    /// using the iterate.
+    /// Return map of a trial state.
+    ///
+    /// \param relation      the plasticity relation
+    /// \param total_strain  total strain ε, engineering Voigt [-]
+    /// \param alpha         committed state α (not modified)
+    /// \throws fall_n::util::DomainError  when the local solve ends without an acceptable
+    ///         solution (see local_solve_acceptable), so the global solver shortens the step
+    ///         instead of using the iterate
     template <typename Relation>
         requires PointProblem<
                      LocalProblemT,
@@ -126,9 +133,14 @@ struct ProblemReturn {
         return integrate_(relation, total_strain, alpha, /*report_failure=*/true);
     }
 
-    /// Return map of a state the global solver has accepted (commit). It
-    /// throws nothing for a local solve that stops early and keeps the
-    /// iterate: the commit of a converged step cannot fail.
+    /// Return map of a state the global solver has accepted (the commit).
+    ///
+    /// A local solve that stops early keeps its last iterate and throws nothing, so the commit
+    /// of a converged step cannot fail.
+    ///
+    /// \param relation      the plasticity relation
+    /// \param total_strain  converged total strain ε, engineering Voigt [-]
+    /// \param alpha         committed state α (not modified)
     template <typename Relation>
         requires PointProblem<
                      LocalProblemT,
@@ -149,6 +161,8 @@ struct ProblemReturn {
     }
 
 private:
+    /// Body of integrate and integrate_committed; report_failure selects whether an
+    /// unacceptable local solve throws fall_n::util::DomainError.
     template <typename Relation>
     [[nodiscard]] auto integrate_(
         const Relation& relation,
@@ -190,38 +204,36 @@ private:
 };
 
 
-// =============================================================================
-//  NewtonConsistencyReturnAlgorithm
-// =============================================================================
-//
-//  Generic Newton solver for the local scalar consistency equation:
-//
-//      r(Δγ) = 0
-//
-//  This algorithm is intentionally separate from the residual and Jacobian
-//  definitions.  That is the architectural point of this file: new material
-//  models should be free to keep the same nonlinear solver while changing the
-//  local equation, or to keep the same equation while changing the solver.
-//
-//  The default initial guess reuses the closed-form estimate from the current
-//  J2 radial-return path.  This gives good behaviour for the existing models
-//  while leaving the surrounding contract open for more general future laws.
-//
-// =============================================================================
-
+/// Return map that solves the scalar consistency equation r(Δγ) = 0 by Newton.
+///
+/// It is ProblemReturn over ConsistencyProblem<ResidualPolicyT, JacobianPolicyT> with
+/// Newton<MaxIterations>, so the equation and the solver can be changed independently. Newton
+/// starts from the closed-form radial-return multiplier, the root for linear hardening.
+///
+/// \tparam ResidualPolicyT  models ConsistencyResidual; YieldResidual by default
+/// \tparam JacobianPolicyT  models ConsistencyJacobian; AnalyticJacobian by default
+/// \tparam MaxIterations    Newton iteration cap, > 0 (checked at compile time by Newton)
 template <
     typename ResidualPolicyT = YieldResidual,
     typename JacobianPolicyT = AnalyticJacobian,
     int MaxIterations = 20
 >
 struct NewtonReturn {
+    /// Local problem, ConsistencyProblem<ResidualPolicyT, JacobianPolicyT>.
     using problem_type =
         ConsistencyProblem<ResidualPolicyT, JacobianPolicyT>;
+    /// Local solver, Newton<MaxIterations> with direct solve and full step.
     using solver_type = Newton<MaxIterations>;
 
+    /// Local problem instance.
     [[no_unique_address]] problem_type problem{};
+    /// Local solver instance, whose atol sets the residual tolerance.
     [[no_unique_address]] solver_type solver{};
 
+    /// Return map of a trial state; see ProblemReturn::integrate.
+    ///
+    /// \throws fall_n::util::DomainError  when the local solve ends without an acceptable
+    ///         solution
     template <typename Relation>
     [[nodiscard]] auto integrate(
         const Relation& relation,
@@ -234,6 +246,8 @@ struct NewtonReturn {
         }.integrate(relation, total_strain, alpha);
     }
 
+    /// Return map of an accepted state; see ProblemReturn::integrate_committed. Never throws
+    /// for a local solve that stops early.
     template <typename Relation>
     [[nodiscard]] auto integrate_committed(
         const Relation& relation,

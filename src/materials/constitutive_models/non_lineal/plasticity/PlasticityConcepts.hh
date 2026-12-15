@@ -1,6 +1,12 @@
 #ifndef FN_PLASTICITY_CONCEPTS_HH
 #define FN_PLASTICITY_CONCEPTS_HH
 
+/// \file
+/// Vocabulary of the composable plasticity law mat::Plasticity: ElasticTrial (the elastic
+/// predictor), PlasticState (the internal variables α = (εᵖ, hardening state)) with its field
+/// export, and the concepts YieldCriterion, HardeningLaw and FlowRule that the law composes.
+/// Follows the return-map structure of [SimoHughes1998_ComputationalInelasticity].
+
 #include <concepts>
 #include "../../../InternalFieldSnapshot.hh"
 #include <cstddef>
@@ -8,93 +14,77 @@
 
 #include <Eigen/Dense>
 
-// =============================================================================
-//  TrialState<N> — Elastic predictor result
-// =============================================================================
-//
-//  Gathers the quantities produced by the elastic trial step before yield
-//  checking.  Consumed by YieldCriterion, FlowRule, and the consistent
-//  tangent computation.
-//
-//  N = number of Voigt components (1, 3, or 6).
-//
-//  The deviatoric decomposition and Voigt-weighted norm are computed once
-//  by the PlasticityRelation and cached here so that yield criteria and
-//  flow rules do not re-derive them.
-//
-// =============================================================================
-
 namespace fall_n::mat {
 
+/// Stress state under evaluation by a return map, with its deviatoric split computed once.
+///
+/// elastic_predictor fills it with the trial stress σ_trial = Dᵉ (ε − εᵖ); make_trial fills it
+/// with any stress, such as a corrected one. Yield criteria, flow rules and the consistent
+/// tangent read the cached deviator and norm instead of recomputing them. The relation that
+/// fills it fixes the conventions; mat::Plasticity stores σ itself in deviatoric for N = 1.
+///
+/// \tparam N  number of Voigt components, 1, 3 or 6
 template <std::size_t N>
 struct ElasticTrial {
-    Eigen::Vector<double, N> stress;              // σ_trial = C_e · (ε − ε^p)
-    Eigen::Vector<double, N> deviatoric;          // s_trial = dev(σ_trial)
-    double                   deviatoric_norm = 0; // ‖s_trial‖  (Voigt-weighted)
-    double                   hydrostatic     = 0; // p = tr(σ_trial) / 3
+    /// Stress σ (σ_trial for the predictor) in tensor Voigt components [F/L²].
+    Eigen::Vector<double, N> stress;
+    /// Deviator s = dev σ in tensor Voigt components [F/L²]; σ itself for N = 1.
+    Eigen::Vector<double, N> deviatoric;
+    /// Tensor norm ‖s‖ = √(s : s), shear terms counted twice [F/L²]; |σ| for N = 1.
+    double                   deviatoric_norm = 0;
+    /// Mean stress p = tr σ / 3 [F/L²].
+    double                   hydrostatic     = 0;
 };
 
-// =============================================================================
-//  PlasticInternalVariables<N, HardeningStateT>
-// =============================================================================
-//
-//  Composes the plastic strain tensor with the hardening law's state.
-//  This is the α vector in standard return-mapping formulations:
-//
-//      α = { ε^p , hardening_state }
-//
-//  The HardeningStateT is opaque here; its shape depends on the hardening
-//  law chosen by the user:
-//
-//    ┌─────────────────────────────────┬───────────────────────────────────┐
-//    │  HardeningStateT                │  Physical meaning                 │
-//    ├─────────────────────────────────┼───────────────────────────────────┤
-//    │  IsotropicHardeningState        │  scalar ε̄^p  (yield surface       │
-//    │                                 │  expands uniformly)               │
-//    ├─────────────────────────────────┼───────────────────────────────────┤
-//    │  KinematicHardeningState<N>     │  backstress tensor β (yield       │
-//    │  (future)                       │  surface translates — Bauschinger │
-//    │                                 │  effect for hysteretic models)    │
-//    ├─────────────────────────────────┼───────────────────────────────────┤
-//    │  MixedHardeningState<N>         │  {ε̄^p, β}  (both isotropic        │
-//    │  (future)                       │  expansion + kinematic shift)     │
-//    ├─────────────────────────────────┼───────────────────────────────────┤
-//    │  DamageHardeningState<N>        │  {ε̄^p, d, β}  (hysteretic with    │
-//    │  (future)                       │  stiffness/strength degradation)  │
-//    └─────────────────────────────────┴───────────────────────────────────┘
-//
-// =============================================================================
-
+/// Internal variables α = (εᵖ, hardening state) of a point governed by mat::Plasticity.
+///
+/// The hardening state is opaque here; its type is the state_type of the HardeningLaw.
+/// IsotropicHardeningState holds ε̄ᵖ. A state with a member backstress makes the law translate
+/// the surface (see detail::HasBackstress). The default state is the virgin material: zero
+/// plastic strain and the default hardening state.
+///
+/// \tparam N                number of Voigt components, 6 or 1
+/// \tparam HardeningStateT  state_type of the hardening law
 template <std::size_t N, typename HardeningStateT>
 struct PlasticState {
+    /// Number of Voigt components N.
     static constexpr std::size_t num_components = N;
 
+    /// Plastic strain εᵖ in engineering Voigt form (shear γ = 2ε), like the total strain [-].
     Eigen::Vector<double, N> plastic_strain = Eigen::Vector<double, N>::Zero();
+    /// State of the hardening law.
     HardeningStateT          hardening{};
 
-    // ─── Named accessors ─────────────────────────────────────────────────
-
+    /// Plastic strain εᵖ, the member plastic_strain [-].
     [[nodiscard]] const auto& eps_p() const noexcept { return plastic_strain; }
 
-    // Backward-compat: equivalent plastic strain (when state carries one)
+    /// Equivalent plastic strain ε̄ᵖ [-]; available when the hardening state has a member
+    /// eps_bar_p.
     [[nodiscard]] double eps_bar_p() const noexcept
         requires requires(const HardeningStateT& h) { h.eps_bar_p; }
     {
         return hardening.eps_bar_p;
     }
 
-    // ─── Rule of five (all defaulted) ────────────────────────────────────
-
+    /// Virgin state: zero plastic strain and the default hardening state.
     PlasticState()                                              = default;
+    /// Destroys the state.
     ~PlasticState()                                             = default;
+    /// Copies plastic strain and hardening state.
     PlasticState(const PlasticState&)               = default;
+    /// Moves plastic strain and hardening state.
     PlasticState(PlasticState&&) noexcept           = default;
+    /// Copy assignment of plastic strain and hardening state.
     PlasticState& operator=(const PlasticState&)    = default;
+    /// Move assignment of plastic strain and hardening state.
     PlasticState& operator=(PlasticState&&) noexcept = default;
 };
 
-/// Exported fields: plastic strain, and the equivalent plastic strain when the
-/// hardening state carries one.
+/// Exports the fields of a plastic state: εᵖ, and ε̄ᵖ when the hardening state carries one.
+///
+/// \param s    state to export
+/// \param out  snapshot; out.plastic_strain views the storage of s.plastic_strain, so s must
+///             outlive the use of out (not checked)
 template <std::size_t N, typename HardeningStateT>
 void fields(const PlasticState<N, HardeningStateT>& s, FieldSnapshot& out)
 {
@@ -105,28 +95,17 @@ void fields(const PlasticState<N, HardeningStateT>& s, FieldSnapshot& out)
 }
 
 
-// =============================================================================
-//  YieldCriterion<Y, N> — Concept
-// =============================================================================
-//
-//  Defines a yield surface geometry in stress space.
-//
-//    equivalent_stress(trial) → scalar stress measure
-//        e.g. σ_eq = √(3J₂) for von Mises
-//             q = α·I₁ + √J₂  for Drucker-Prager
-//
-//    gradient(trial) → ∂f/∂σ ∈ ℝ^N  (unit normal, Voigt notation)
-//        Used as the associated flow direction and in the consistent tangent.
-//
-//  The yield function value  f = q − σ_y  is computed externally by the
-//  PlasticityRelation, where σ_y comes from the HardeningLaw.
-//
-//  The YieldCriterion is stateless for simple criteria (von Mises, Tresca).
-//  Pressure-dependent criteria (Drucker-Prager, Mohr-Coulomb) will store
-//  material-level parameters (friction angle, cohesion).
-//
-// =============================================================================
-
+/// Geometry of a yield surface in stress space: an equivalent stress and a unit normal.
+///
+/// y.equivalent_stress(trial) returns the scalar measure q compared with the yield stress,
+/// e.g. q = √(3J₂) = √(3/2)‖s‖ for von Mises [F/L²]. y.gradient(trial) returns the unit normal
+/// n̂ to the surface through the trial state, in tensor Voigt components [-]; associative flow
+/// uses it as the flow direction. The yield function f = q − σ_y is formed by a YieldFunction
+/// policy, with σ_y from the HardeningLaw, so a criterion holds no hardening state. A
+/// pressure-dependent criterion would store its material parameters.
+///
+/// \tparam Y  the criterion
+/// \tparam N  number of Voigt components
 template <typename Y, std::size_t N>
 concept YieldCriterion = requires(const Y& y, const ElasticTrial<N>& trial) {
     { y.equivalent_stress(trial) } -> std::convertible_to<double>;
@@ -134,44 +113,19 @@ concept YieldCriterion = requires(const Y& y, const ElasticTrial<N>& trial) {
 };
 
 
-// =============================================================================
-//  HardeningLaw<H> — Concept
-// =============================================================================
-//
-//  Governs the evolution of the yield surface size (isotropic), position
-//  (kinematic), or both (mixed).
-//
-//    StateT                     — type representing the hardening state
-//    yield_stress(state)        → current σ_y(α)
-//    modulus(state)             → H_iso = dσ_y/d(ε̄^p)
-//    evolve(state, Δγ)          → updated state (functional, no mutation)
-//
-//  ─── Functional style ──────────────────────────────────────────────────
-//
-//  evolve() returns a NEW state rather than mutating in-place.  This keeps
-//  the return-mapping algorithm clean: a tentative update is computed and
-//  only committed after global Newton convergence.
-//
-//  ─── Extensibility for hysteretic / dynamic models ─────────────────────
-//
-//  Future hardening laws will add richer StateT types:
-//
-//    KinematicHardening (Armstrong-Frederick, Chaboche):
-//      StateT carries backstress β.  The PlasticityRelation shifts the
-//      effective deviatoric stress  s_eff = s − β  before evaluating the
-//      yield criterion → Bauschinger effect for cyclic loading.
-//
-//    NonlinearIsotropicHardening (Voce, Ramberg-Osgood):
-//      StateT remains scalar, but yield_stress() is nonlinear in ε̄^p.
-//      Defines the monotonic backbone curve.
-//
-//    DamageHardening:
-//      StateT augmented with damage variable d ∈ [0,1].
-//      yield_stress() → (1−d)·σ_y  (degraded yield).
-//      Interacts with backbone curves for hysteretic models.
-//
-// =============================================================================
-
+/// Evolution of the yield stress with the plastic history.
+///
+/// H::state_type is the hardening state; its default value is the virgin state and it must be
+/// copyable. h.yield_stress(state) returns σ_y [F/L²], h.modulus(state) the modulus
+/// H = dσ_y/dε̄ᵖ [F/L²], and h.evolve(state, Δγ) the state after a plastic correction of
+/// consistency parameter Δγ [-]. evolve returns the updated state by value and leaves its
+/// argument unchanged, so a trial update never touches the committed state.
+///
+/// Known limitation: evolve receives Δγ and not the flow direction, so a law whose state
+/// evolves along n̂, such as the back stress of kinematic hardening, cannot be expressed
+/// through this concept.
+///
+/// \tparam H  the hardening law
 template <typename H>
 concept HardeningLaw = requires {
     typename H::state_type;
@@ -184,32 +138,18 @@ concept HardeningLaw = requires {
     std::copyable<typename H::state_type>;
 
 
-// =============================================================================
-//  FlowRule<F, N, Y> — Concept
-// =============================================================================
-//
-//  Determines the direction of plastic strain increment:
-//
-//    direction(yield, trial) → m̂ ∈ ℝ^N  (unit flow vector, Voigt notation)
-//
-//  The YieldCriterion is passed as argument (not stored by reference) so
-//  that associated flow can delegate to yield.gradient() without lifetime
-//  issues, and non-associated flow can ignore it.
-//
-//  ─── Associated plasticity ─────────────────────────────────────────────
-//
-//    m̂ = ∂f/∂σ   (plastic potential g ≡ yield function f)
-//    → Symmetric consistent tangent, maximum dissipation, Drucker stability.
-//
-//  ─── Non-associated plasticity (future) ────────────────────────────────
-//
-//    m̂ = ∂g/∂σ   where g(σ) ≠ f(σ)
-//    → Drucker-Prager dilation, non-symmetric tangent.
-//    Implemented as NonAssociatedFlow<PotentialF>, which stores its own
-//    potential function and ignores the yield argument.
-//
-// =============================================================================
-
+/// Direction of the plastic strain increment.
+///
+/// f.direction(yield, trial) returns the unit flow direction n̂ in tensor Voigt components [-].
+/// In three dimensions the plastic strain tensor grows by Δγ n̂. The criterion is an argument
+/// rather than a stored reference, so associative flow returns its gradient without holding a
+/// pointer that a copy would invalidate, and a non-associative rule returns the normal of its
+/// own plastic potential and ignores the argument. Associative flow gives a symmetric
+/// consistent tangent [SimoHughes1998_ComputationalInelasticity].
+///
+/// \tparam F  the flow rule
+/// \tparam N  number of Voigt components
+/// \tparam Y  the yield criterion passed to direction
 template <typename F, std::size_t N, typename Y>
 concept FlowRule = requires(
     const F& f,

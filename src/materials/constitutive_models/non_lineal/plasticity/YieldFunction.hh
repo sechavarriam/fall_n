@@ -1,37 +1,27 @@
 #ifndef FN_YIELD_FUNCTION_HH
 #define FN_YIELD_FUNCTION_HH
 
-#include "PlasticityConcepts.hh"
+/// \file
+/// The scalar yield function of mat::Plasticity as a policy, separate from the surface
+/// geometry (YieldCriterion) and the yield stress (HardeningLaw): the concept YieldFunction
+/// and its default mat::EquivalentYield, f = q − σ_y.
 
-// =============================================================================
-//  YieldFunctionPolicy<F, N, Y, H>
-// =============================================================================
-//
-//  Separates the scalar yield-function evaluation from:
-//    - the yield-surface geometry              (YieldCriterion)
-//    - the evolution of the admissible radius  (HardeningLaw)
-//
-//  In the current rate-independent plasticity kernel, the local return mapping
-//  still assumes a standard overstress form driven by:
-//
-//      f = q(trial) - sigma_y(alpha)
-//
-//  where q(trial) is supplied by the YieldCriterion and sigma_y(alpha) by the
-//  HardeningLaw.  Making this scalar map explicit is useful for two reasons:
-//
-//    1. it gives the architecture an unambiguous compile-time customization
-//       point called "YieldFunction", distinct from the yield-surface geometry;
-//    2. it allows alternative but still compatible scalar laws to be injected
-//       without reworking PlasticityRelation itself.
-//
-//  The customization point is intentionally narrow.  It returns only the
-//  scalar overstress used by the current return-mapping algorithm.  More
-//  general inelastic kernels may later enlarge this contract.
-//
-// =============================================================================
+#include "PlasticityConcepts.hh"
 
 namespace fall_n::mat {
 
+/// Scalar overstress f of a trial state; f ≤ 0 is admissible and f > 0 calls for a return.
+///
+/// f.value(criterion, trial, hardening, state) returns f [F/L²] from the criterion's
+/// equivalent stress and the hardening law's yield stress at state. Known limitation: the
+/// closed forms of mat::Plasticity (consistency_modulus, consistent_tangent) assume
+/// f = q − σ_y, so with another yield function the closed-form multiplier, the analytic
+/// consistency Jacobian and the tangent do not match f (not checked).
+///
+/// \tparam F  the yield function
+/// \tparam N  number of Voigt components
+/// \tparam Y  models YieldCriterion for N components
+/// \tparam H  models HardeningLaw
 template <typename F, std::size_t N, typename Y, typename H>
 concept YieldFunction =
     YieldCriterion<Y, N> &&
@@ -46,20 +36,14 @@ concept YieldFunction =
 };
 
 
-// =============================================================================
-//  StandardYieldFunction
-// =============================================================================
-//
-//  Default scalar yield function used throughout the existing return-mapping
-//  implementation:
-//
-//      f = q(trial) - sigma_y(alpha)
-//
-//  with q supplied by the yield criterion and sigma_y by the hardening law.
-//
-// =============================================================================
-
+/// Yield function in equivalent-stress form, f = q(trial) − σ_y(state).
 struct EquivalentYield {
+    /// Overstress f = q − σ_y [F/L²].
+    ///
+    /// \param yield      criterion that gives the equivalent stress q
+    /// \param trial      effective trial state
+    /// \param hardening  hardening law that gives σ_y
+    /// \param state      hardening state at which σ_y is evaluated
     template <std::size_t N, typename YieldCriterionT, typename HardeningT>
     [[nodiscard]] constexpr double value(
         const YieldCriterionT& yield,
