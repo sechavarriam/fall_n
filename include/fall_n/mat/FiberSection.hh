@@ -380,13 +380,9 @@ public:
     /// Saint-Venant torsional constant J [L⁴].
     [[nodiscard]] double      torsional_constant() const noexcept { return J_; }
 
-    /// Read access to the fibers.
+    /// Fibers of the section, read-only: add_fiber() is the way to add one, so that the area and
+    /// the axial rigidity stay the sums over the fibers.
     [[nodiscard]] const std::vector<Fiber>& fibers() const noexcept { return fibers_; }
-    /// Write access to the fibers.
-    ///
-    /// Adding or removing fibers or changing their areas through this reference leaves
-    /// total_area() and the shear closure unchanged; add_fiber() keeps them consistent.
-    [[nodiscard]]       std::vector<Fiber>& fibers()       noexcept { return fibers_; }
 
     /// Strain, stress, tangent and internal fields of every fiber at the section strain e.
     ///

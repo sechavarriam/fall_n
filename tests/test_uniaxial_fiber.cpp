@@ -1150,6 +1150,9 @@ namespace {
 template <class Space>
 concept HasFiberSection = requires { typename fall_n::mat::FiberSection<Space>; };
 
+template <class Section>
+concept WritableFibers = requires(Section& s, fall_n::mat::Fiber f) { s.fibers().push_back(f); };
+
 } // namespace
 
 TEST_CASE("fiber section accepts beam spaces only") {
@@ -1160,4 +1163,9 @@ TEST_CASE("fiber section accepts beam spaces only") {
     CHECK_FALSE(HasFiberSection<fall_n::mat::Solid3D>);
     CHECK_FALSE(HasFiberSection<fall_n::mat::Plane2D>);
     CHECK_FALSE(HasFiberSection<fall_n::mat::Shell3D>);
+}
+
+TEST_CASE("fibers of a section are read-only, so A and EA stay the sums over the fibers") {
+    CHECK_FALSE(WritableFibers<fall_n::mat::FiberSection3D>);
+    CHECK_FALSE(WritableFibers<fall_n::mat::FiberSection2D>);
 }
