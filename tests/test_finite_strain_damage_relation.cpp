@@ -301,3 +301,151 @@ TEST_CASE("damage integrates through a material point") {
     CHECK((snap.has_damage() && snap.damage.value() > 1.0e-10));
     CHECK(stress.components().norm() > 1.0e-12);
 }
+
+// ─── Response at the committed state (InelasticUpdate) ───────────────────────
+
+namespace {
+
+using Voigt = Eigen::Matrix<double, 6, 1>;
+
+[[nodiscard]] Strain<6> strain_of(const Voigt& components) {
+    Strain<6> strain;
+    strain.set_strain(components);
+    return strain;
+}
+
+[[nodiscard]] Voigt voigt(double a, double b, double c, double d, double e, double f) {
+    return (Voigt() << a, b, c, d, e, f).finished();
+}
+
+[[nodiscard]] DamageRelation::state_type committed_at(
+    const DamageRelation& law, const Voigt& strain) {
+    DamageRelation::state_type alpha{};
+    law.commit(alpha, strain_of(strain));
+    return alpha;
+}
+
+// Central difference of the stress the law returns from the committed state alpha.
+[[nodiscard]] Eigen::Matrix<double, 6, 6> difference_tangent(
+    const DamageRelation& law,
+    const DamageRelation::state_type& alpha,
+    const Voigt& strain,
+    double h) {
+    Eigen::Matrix<double, 6, 6> C;
+    for (int j = 0; j < 6; ++j) {
+        Voigt plus = strain;
+        Voigt minus = strain;
+        plus(j) += h;
+        minus(j) -= h;
+        const auto s_plus = law.stress(strain_of(plus), alpha);
+        const auto s_minus = law.stress(strain_of(minus), alpha);
+        C.col(j) = (s_plus.components() - s_minus.components()) / (2.0 * h);
+    }
+    return C;
+}
+
+} // namespace
+
+TEST_CASE("the stress at a trial strain carries the damage that strain produces") {
+    const auto law = make_relation();
+    const auto& evolution = law.evolution();
+
+    // Uniaxial strain E11 = e > 0, for which Y = e: S = g(d(max(kappa_n, e))) S0(e).
+    const auto closed_form = [&](double kappa_n, double e) {
+        const double g = evolution.degradation(evolution.damage(std::max(kappa_n, e)));
+        const auto S0 = law.potential().second_piola_kirchhoff(
+            fall_n::math::SymmetricTensor2<3>{e, 0.0, 0.0, 0.0, 0.0, 0.0});
+        return Voigt{g * S0.voigt()};
+    };
+
+    for (const double kappa_n : {0.0, 0.030, 0.060}) {
+        const auto alpha = kappa_n > 0.0
+            ? committed_at(law, voigt(kappa_n, 0, 0, 0, 0, 0))
+            : DamageRelation::state_type{};
+        for (const double e : {0.010, 0.030, 0.050, 0.080}) {
+            const auto stress = law.stress(strain_of(voigt(e, 0, 0, 0, 0, 0)), alpha);
+            const Voigt expected = closed_form(kappa_n, e);
+            INFO("kappa_n = " << kappa_n << ", E11 = " << e << ": S11 = "
+                              << stress[0] << ", expected " << expected(0));
+            CHECK(max_abs_diff(stress.components(), expected) <= 1.0e-12 * expected.norm());
+        }
+    }
+}
+
+TEST_CASE("a direct update returns the stress it commits, as the local problem does") {
+    fall_n::Material<Solid3D> direct{
+        fall_n::mat::NeoHookeanDamageMaterial3D{make_relation()}, InelasticUpdate{}};
+    fall_n::Material<Solid3D> solved{
+        fall_n::mat::NeoHookeanDamageMaterial3D{make_relation()}, DamageNewtonIntegrator{}};
+
+    for (const double stretch : {1.01, 1.04, 1.08, 1.05, 1.10}) {
+        for (const bool spatial : {false, true}) {
+            const auto kin = spatial ? make_updated_lagrangian_kinematics(stretch)
+                                     : make_total_lagrangian_kinematics(stretch);
+            const auto predicted = direct.stress(kin);
+            const auto reference = solved.stress(kin);
+            INFO("stretch " << stretch << ", spatial " << spatial << ": "
+                            << predicted[0] << " against " << reference[0]);
+            CHECK(max_abs_diff(predicted.components(), reference.components()) < 1.0e-10);
+            CHECK(max_abs_diff_m(direct.tangent(kin), solved.tangent(kin)) < 1.0e-8);
+        }
+        const auto kin = make_total_lagrangian_kinematics(stretch);
+        const auto predicted = direct.stress(kin);
+        direct.commit(kin);
+        solved.commit(kin);
+        const auto committed = direct.stress(kin);
+        CHECK(max_abs_diff(predicted.components(), committed.components()) < 1.0e-10);
+    }
+}
+
+TEST_CASE("the tangent at a committed state is the derivative of the stress it returns") {
+    const auto law = make_relation();
+    const Voigt loaded = voigt(0.050, -0.010, -0.008, 0.006, 0.004, 0.010);
+
+    // Y is homogeneous of degree one in the strain, so scale(y) reaches Y = y along loaded.
+    const double Y_loaded = law.driver()(strain_of(loaded));
+    const auto scaled_to = [&](double y) { return Voigt{loaded * (y / Y_loaded)}; };
+    const double kappa0 = law.evolution().threshold();
+    const DamageRelation::state_type virgin{};
+    const auto damaged = committed_at(law, loaded);
+
+    struct Case {
+        const char* name;
+        DamageRelation::state_type alpha;
+        Voigt strain;
+    };
+    const Case cases[] = {
+        {"elastic below the threshold", virgin, scaled_to(0.5 * kappa0)},
+        {"just below the threshold", virgin, scaled_to((1.0 - 1.0e-3) * kappa0)},
+        {"just above the threshold", virgin, scaled_to((1.0 + 1.0e-3) * kappa0)},
+        {"loading from the virgin state", virgin, loaded},
+        {"loading past the committed history", damaged, 1.3 * loaded},
+        {"unloading", damaged, 0.6 * loaded},
+        {"reversed strain", damaged, -0.2 * loaded}};
+
+    for (const auto& c : cases) {
+        const Eigen::Matrix<double, 6, 6> C = law.tangent(strain_of(c.strain), c.alpha);
+        const auto C_fd = difference_tangent(law, c.alpha, c.strain, 1.0e-7);
+        const double gap = (C - C_fd).norm() / C_fd.norm();
+        INFO(c.name << ": relative gap " << gap);
+        CHECK(gap < 1.0e-6);
+    }
+
+    // At the threshold itself the response has a corner. The tangent is the elastic one, the
+    // derivative from below.
+    const Voigt corner = scaled_to(kappa0);
+    const auto C0 = law.potential().material_tangent(to_tensor<3>(strain_of(corner)));
+    const double g0 = law.evolution().degradation(0.0);
+    const Eigen::Matrix<double, 6, 6> C_corner = law.tangent(strain_of(corner), virgin);
+    CHECK((C_corner - g0 * C0.matrix()).norm() < 1.0e-9 * C0.matrix().norm());
+
+    // At the committed strain (Y = kappa_n) the response has another corner, and the tangent is
+    // the derivative for further loading. The strain direction loaded increases Y.
+    const double h = 1.0e-6;
+    const auto at_rest = law.stress(strain_of(loaded), damaged);
+    const auto ahead = law.stress(strain_of((1.0 + h) * loaded), damaged);
+    const Voigt slope = (ahead.components() - at_rest.components()) / h;
+    const Voigt predicted = law.tangent(strain_of(loaded), damaged) * loaded;
+    INFO("directional derivative " << slope(0) << ", tangent " << predicted(0));
+    CHECK((predicted - slope).norm() < 1.0e-4 * slope.norm());
+}
