@@ -4646,3 +4646,4 @@ cmp6:B6a:alpha_new:ReturnMapResultT,B6a,member,alpha_new,state,class:ReturnMapRe
 j2:1,B6jw,alias,J2PlasticityRelation,fall_n::mat::J2PlasticityRelation,,code,J2 plasticity composed from mat::Plasticity; the wrap left it in the global namespace,yes
 j2:1,B6j,alias,J2PlasticityRelation,fall_n::mat::J2Plasticity,fall_n::mat,code,"plan A4 name: J2 plasticity with von Mises yield, linear isotropic hardening and associated flow",yes
 j2:2,B6jw,alias,J2InternalVariables,fall_n::mat::J2InternalVariables,,code,internal variables of J2 plasticity (plastic strain and hardening state); the wrap left it in the global namespace; final name pending (question 29),yes
+j2:2,B6k,alias,J2InternalVariables,fall_n::mat::J2State,fall_n::mat,code,history of J2 plasticity: plastic strain and isotropic hardening state (author decision of 2026-12-15),yes
