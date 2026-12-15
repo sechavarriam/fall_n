@@ -3,8 +3,9 @@
 /// \file
 /// The concepts of a constitutive law. KinematicMeasure and ConjugateStress describe a strain
 /// and its work-conjugate stress, and ConjugatePair binds them. Law, LinearLaw, InelasticLaw,
-/// DrivenLaw and InjectableLaw are the law tiers. TangentMatrix names the tangent type of a pair,
-/// and InternalStateOf the internal-variable type of a law. Work-conjugate pairs follow
+/// DrivenLaw and InjectableLaw are the law tiers, and ShareableLaw tells whether one law object
+/// can serve several instances. TangentMatrix names the tangent type of a pair, and
+/// InternalStateOf the internal-variable type of a law. Work-conjugate pairs follow
 /// [BonetWood2008] and the commit protocol [SimoHughes1998_ComputationalInelasticity].
 
 #include <concepts>
@@ -144,6 +145,21 @@ concept DrivenLaw =
         { cr.tangent(k, calpha) } -> std::same_as<typename R::tangent_type>;
         { cr.commit(alpha, k) };
     };
+
+
+/// A law that one object can serve to several instances.
+///
+/// A commit at one material point must not change the response at another. The concept holds for
+/// a law without commit(k), which has no internal variables to advance, and for a DrivenLaw,
+/// whose α lives in each mat::Instance. An inelastic law that keeps α inside itself, such as
+/// FiberSection, does not model it.
+///
+/// \tparam R  law type
+template <typename R>
+concept ShareableLaw =
+    Law<R> &&
+    (DrivenLaw<R> ||
+     !requires(R& r, const typename R::strain_type& k) { r.commit(k); });
 
 
 /// An inelastic law whose internal variables can be replaced wholesale through r.set_state(α).

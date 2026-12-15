@@ -66,11 +66,12 @@ struct StateHolder<Relation, true> {
 /// committed internal variables α.
 ///
 /// The law sits behind a std::shared_ptr. The forwarding constructor builds a private law and
-/// the constructor from a shared_ptr shares an existing one on purpose. Copying an instance
-/// deep-copies the law, so copies never share it implicitly. Every constructor leaves the
-/// instance with a law, and only a move takes it away. For a driven law (DrivenLaw) the instance
-/// keeps α and passes it to the law as an argument, and the copy of α inside the law object is
-/// not read on that path. Any other inelastic law keeps α inside the law object.
+/// the constructor from a shared_ptr, which takes a ShareableLaw only, shares an existing one on
+/// purpose. Copying an instance deep-copies the law, so copies never share it implicitly. Every
+/// constructor leaves the instance with a law, and only a move takes it away. For a driven law
+/// (DrivenLaw) the instance keeps α and passes it to the law as an argument, and the copy of α
+/// inside the law object is not read on that path. Any other inelastic law keeps α inside the
+/// law object.
 ///
 /// The members depend on the tier of the law. stress(k) and tangent(k) exist always, tangent()
 /// and C() for a LinearLaw, commit(k) and state() for an InelasticLaw, algorithmic_state() for a
@@ -270,12 +271,13 @@ public:
 
     /// Shares relation with every instance built from the same pointer.
     ///
-    /// Committing an instance whose law is inelastic and not driven changes α inside the shared
-    /// law for all sharers. Share only linear or driven laws.
+    /// Exists only for a ShareableLaw. An inelastic law that is not driven keeps α inside the
+    /// law object, where a commit of one instance would change it for all sharers.
     ///
     /// \param relation  law to share, not null
     /// \throws std::invalid_argument  when relation is null
     explicit Instance(std::shared_ptr<Relation> relation)
+        requires ShareableLaw<Relation>
         : law_{std::move(relation)}
     {
         if (!law_) {
