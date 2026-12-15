@@ -58,10 +58,10 @@ analysis/TransitionDirector.hh,solve/Trigger.hh,solve,public
 continuum/ConstitutiveKinematics.hh,kin/Measures.hh,kin,public
 continuum/Continuum.hh,-,-,delete
 continuum/ContinuumSemantics.hh,kin/StrainMeasure.hh,kin,public
-continuum/DiscreteVariationalSemantics.hh,-,-,leaves
+continuum/DiscreteVariationalSemantics.hh,-,kin,leaves
 continuum/FiniteStrainDamageLocalProblem.hh,mat/DamageProblem.hh,mat,public
 continuum/FiniteStrainDamageRelation.hh,mat/FiniteStrainDamage.hh,mat,public
-continuum/FormulationScopeAudit.hh,-,-,leaves
+continuum/FormulationScopeAudit.hh,-,kin,leaves
 continuum/HyperelasticModel.hh,mat/StoredEnergy.hh,mat,public
 continuum/HyperelasticRelation.hh,mat/Hyperelastic.hh,mat,public
 continuum/KinematicPolicy.hh,"kin/{Formulation,Evaluation,SmallStrain,TotalLagrangian,UpdatedLagrangian,Corotational,gradients,assembly}.hh",kin,public
