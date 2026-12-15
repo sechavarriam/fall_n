@@ -1,48 +1,13 @@
 #ifndef FALL_N_KINEMATIC_POLICY_HH
 #define FALL_N_KINEMATIC_POLICY_HH
 
-// =============================================================================
-//  KinematicPolicy.hh — Compile-time kinematic formulation strategies
-// =============================================================================
-//
-//  A KinematicPolicy encapsulates the element-level kinematic description:
-//  how nodal displacements are converted into strain measures and how
-//  internal-force and tangent-stiffness contributions are assembled.
-//
-//  Available policies:
-//
-//    SmallStrain       — (default) Infinitesimal strain ε = ∇ˢu.
-//                        Linear B operator, no geometric stiffness.
-//
-//    TotalLagrangian   — Reference-configuration formulation.
-//                        Green-Lagrange E = ½(FᵀF − I), 2nd Piola-Kirchhoff S.
-//                        Nonlinear B(F), geometric stiffness K_σ.
-//
-//    UpdatedLagrangian — Current-configuration formulation.
-//                        Implemented as a spatial pathway, but still treated
-//                        as partially validated at the scientific level.
-//    Corotational      — Corotated small-strain continuum path with a
-//                        frozen-rotation tangent. Beam/shell corotational
-//                        paths are tracked separately and are more mature.
-//
-//  ─── Integration pattern ───
-//
-//  Each policy is a struct with static methods that operate at a single
-//  Gauss point.  ContinuumElement<MaterialPolicy, ndof, KinematicPolicy>
-//  calls these inside its quadrature loop, dispatching at compile-time
-//  via `if constexpr` on the policy's boolean traits.
-//
-//  ─── Voigt convention ───
-//
-//  All strain/stress Voigt vectors follow engineering notation:
-//    3D:  {ε₁₁, ε₂₂, ε₃₃, γ₂₃, γ₁₃, γ₁₂}  with γ = 2ε (shear)
-//    2D:  {ε₁₁, ε₂₂, γ₁₂}
-//    1D:  {ε₁₁}
-//
-//  This convention is consistent with the existing VoigtVector<N>, Strain<N>,
-//  Stress<N> infrastructure and the linear B matrix in ContinuumElement.
-//
-// =============================================================================
+/// \file
+/// Continuum kinematic formulations: point strain, strain–displacement matrix B and stiffness K_σ.
+/// Provides kin::Evaluation, kin::material_gradients, the concept kin::Formulation and the
+/// formulations kin::SmallStrain, kin::TotalLagrangian (E with S on Ω₀), kin::UpdatedLagrangian
+/// (e with σ on Ω) and the experimental kin::Corotational (ε̂ = sym(RᵀF) − I with R σ̂ Rᵀ).
+/// Strain vectors use engineering shear in the Voigt order {11, 22, 33, 23, 13, 12}, stress vectors
+/// tensor shear [bathe2014_FiniteElementProcedures], [BonetWood2008], [Crisfield1997_Vol2].
 
 #include <cstddef>
 #include <concepts>
@@ -59,7 +24,7 @@
 
 namespace fall_n::mesh {
 
-// Forward-declare ElementGeometry (used only through pointer/reference).
+// Forward declaration: the formulations use mesh::Cell only through a pointer.
 template <std::size_t dim>
 class Cell;
 
@@ -68,41 +33,50 @@ class Cell;
 namespace fall_n::kin {
 
 
-// =============================================================================
-//  GPKinematics  — result bundle from a Gauss-point kinematic evaluation
-// =============================================================================
-//
-//  Packages the strain-displacement operator B and the strain vector in
-//  engineering Voigt notation, computed by a KinematicPolicy at a single
-//  integration point.
-//
-//  For geometrically nonlinear formulations the deformation gradient F
-//  and its determinant are also stored (used for stress transforms,
-//  geometric stiffness, etc.).
-//
-// -----------------------------------------------------------------------------
-
+/// Kinematic state of a formulation at one integration point, the result of evaluate().
+///
+/// Each formulation fills the members with its own measures:
+///  - SmallStrain: B = B₀ from ∂N/∂X, strain ε = B₀ u_e, F = I, det F = 1.
+///  - TotalLagrangian: B = B(F) with δE = B(F) δu, strain E = ½(FᵀF − I), F and det F.
+///  - UpdatedLagrangian: B = B_x from ∂N/∂x, strain e = ½(I − b⁻¹) (Almansi), F and det F.
+///  - Corotational: B = B₀ from ∂N/∂X, strain ε̂ = sym(RᵀF) − I, F, det F and R.
+/// The strain is an engineering-shear Voigt vector, {ε₁₁, ε₂₂, ε₃₃, γ₂₃, γ₁₃, γ₁₂} with γ = 2ε in
+/// 3D, {ε₁₁, ε₂₂, γ₁₂} in 2D and {ε₁₁} in 1D. The rows of B follow the same order. The columns of
+/// B follow u_e node by node: entry I·dim + a holds component a of node I (zero-based I, a).
+///
+/// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3 (models Embeddable)
 template <std::size_t dim>
     requires fall_n::math::Embeddable<dim>
 struct Evaluation {
+    /// Number N = voigt_size<dim>() of Voigt components (1, 3 or 6), the number of rows of B.
     static constexpr std::size_t num_components = fall_n::math::voigt_size<dim>();
 
+    /// Eigen type of B, N rows and a run-time number ndof · num_nodes of columns.
     using b_matrix_type  = Eigen::Matrix<double, static_cast<int>(num_components), Eigen::Dynamic>;
+    /// Eigen column vector with N Voigt components.
     using voigt_type = Eigen::Vector<double, static_cast<int>(num_components)>;
 
-    b_matrix_type    B;              ///< Strain-displacement operator (N × n_dof)
-    voigt_type   strain;   ///< Strain in engineering Voigt notation
-    fall_n::math::Tensor2<dim> F;             ///< Deformation gradient (I for SmallStrain)
+    /// Strain–displacement matrix of the formulation [1/L]: B₀, B(F) or B_x (see above).
+    b_matrix_type    B;
+    /// Strain of the formulation [-] in engineering Voigt form: ε, E, e or ε̂ (see above).
+    voigt_type   strain;
+    /// Deformation gradient F = I + ∂u/∂X [-]. SmallStrain sets F = I whatever u_e is.
+    fall_n::math::Tensor2<dim> F;
+    /// Rotation R of F = RU [-], set by the corotational formulation; the others leave R = I.
     fall_n::math::Tensor2<dim> rotation = fall_n::math::Tensor2<dim>::identity();
-                                ///< Rotation extracted from F for corotated policies
-    double       detF{1.0};     ///< det(F) — volume ratio
+    /// det F, the ratio dv/dV of current to reference volume [-]. SmallStrain sets 1.
+    double       detF{1.0};
 };
 
 
-// =============================================================================
-//  KinematicPolicyConcept  — minimal compile-time interface
-// =============================================================================
-
+/// Minimal compile-time requirement on a continuum formulation: the traits is_linear and
+/// has_geometric_stiffness, both convertible to bool.
+///
+/// Every formulation of this file also provides is_spatial, b_matrix, evaluate and, when
+/// has_geometric_stiffness is true, geometric_stiffness. ContinuumElement calls those members, but
+/// the concept does not list them, so a missing one shows up only when the element is instantiated.
+///
+/// \tparam P  candidate formulation type
 template <typename P>
 concept Formulation = requires {
     { P::is_linear }   -> std::convertible_to<bool>;
@@ -110,23 +84,18 @@ concept Formulation = requires {
 };
 
 
-// =============================================================================
-//  detail::physical_gradients — ∂N/∂x from ElementGeometry
-// =============================================================================
-//
-//  geo->dH_dx(I, j, Xi) returns reference-coordinate derivatives ∂N_I/∂ξ_j.
-//  Physical-space derivatives require the Jacobian inverse:
-//
-//      ∂N_I/∂x_j = ∑_k (J⁻¹)_{kj} · ∂N_I/∂ξ_k
-//
-//  In matrix form:  grad_phys = dN_dxi · J⁻¹
-//
-//  This helper collects the reference gradients and transforms them.
-//
-// -----------------------------------------------------------------------------
-
-
-
+/// Material gradients ∂N/∂X of the shape functions of a cell at one natural point.
+///
+/// The natural derivatives ∂N_I/∂ξ_k are mapped with the inverse Jacobian of the isoparametric map,
+/// ∂N_I/∂X_j = Σ_k (∂N_I/∂ξ_k)(J⁻¹)_kj with J = ∂X/∂ξ [bathe2014_FiniteElementProcedures]. The cell
+/// holds the reference coordinates X, so every formulation starts from this reference gradient.
+///
+/// \tparam dim       spatial dimension, 1 ≤ dim ≤ 3
+/// \param geo        cell that maps ξ to X; non-owning, not null (not checked)
+/// \param num_nodes  number of nodes of the cell, the number of rows of the result
+/// \param Xi         natural coordinates ξ of the point [-]
+/// \return           num_nodes × dim matrix whose row I is (∂N_I/∂X)ᵀ [1/L]
+/// \pre              the cell is full-dimensional and det J ≠ 0 at Xi (not checked)
 template <std::size_t dim>
 inline Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>
 material_gradients(
@@ -137,49 +106,52 @@ material_gradients(
     constexpr auto D = static_cast<int>(dim);
     const auto N = static_cast<Eigen::Index>(num_nodes);
 
-    // Collect reference gradients ∂N/∂ξ
+    // Natural derivatives ∂N/∂ξ, num_nodes × dim.
     Eigen::Matrix<double, Eigen::Dynamic, D> dN_dxi(N, D);
     for (std::size_t I = 0; I < num_nodes; ++I)
         for (std::size_t j = 0; j < dim; ++j)
             dN_dxi(static_cast<Eigen::Index>(I), static_cast<Eigen::Index>(j))
                 = geo->shape_derivative(I, j, Xi);
 
-    // J = ∂x/∂ξ  (dim × dim for volume elements)
+    // J = ∂X/∂ξ, dim × dim for a full-dimensional cell.
     auto J = geo->jacobian(Xi);
 
-    // ∂N/∂x = ∂N/∂ξ · J⁻¹   (num_nodes × dim)
+    // ∂N/∂X = (∂N/∂ξ) J⁻¹, num_nodes × dim.
     return dN_dxi * J.inverse();
 }
 
 
 
 
-// =============================================================================
-//  SmallStrain  — default kinematic policy (backward-compatible)
-// =============================================================================
-//
-//  Infinitesimal strain assumption.  The B matrix is the classical
-//  symmetric-gradient operator ∇ˢ in Voigt notation, identical to the
-//  original hardcoded ContinuumElement::B().
-//
-//  ε = B · u_e          (engineering Voigt)
-//  f_int = ∫ Bᵀ σ dV
-//  K     = ∫ Bᵀ C B dV
-//
-//  No geometric stiffness.  No deformation gradient required.
-//
-// -----------------------------------------------------------------------------
-
+/// Small-strain formulation: ε = sym(∇u) with the linear matrix B₀ on the reference domain Ω₀.
+///
+/// The strain is linear in the nodal displacements, ε = B₀ u_e, with B₀ built from ∂N/∂X. The
+/// element integrates f = ∫_Ω₀ B₀ᵀ σ dV and K_T = ∫_Ω₀ B₀ᵀ D B₀ dV with no geometric stiffness
+/// [bathe2014_FiniteElementProcedures]. Reference and current configurations are identified, so
+/// F = I and det F = 1, and σ is the stress of the linearized theory. ContinuumElement uses this
+/// formulation when none is given.
 struct SmallStrain {
 
+    /// True: B₀ does not depend on u_e and the strain is linear in u_e.
     static constexpr bool is_linear    = true;
+    /// False: the element adds no initial-stress stiffness K_σ.
     static constexpr bool has_geometric_stiffness  = false;
+    /// False: the integrand is per unit reference volume; the element does not multiply by det F.
     static constexpr bool is_spatial = false;
 
-    // ── Gradient-based B matrix (testable without ElementGeometry) ───────────
-    //
-    //  grad(I, j) = ∂N_I/∂X_j   (num_nodes × dim matrix)
-    //
+    /// Linear strain–displacement matrix B₀ built from shape-function gradients.
+    ///
+    /// For node I, row ε_ii holds ∂N_I/∂X_i in the column of u_i, and row γ_ij (i ≠ j) holds
+    /// ∂N_I/∂X_j in the column of u_i and ∂N_I/∂X_i in the column of u_j, so B₀ u_e is the
+    /// engineering Voigt vector of sym(∇u) [bathe2014_FiniteElementProcedures]. The rows are
+    /// {ε₁₁, ε₂₂, ε₃₃, γ₂₃, γ₁₃, γ₁₂} in 3D, {ε₁₁, ε₂₂, γ₁₂} in 2D and {ε₁₁} in 1D. Given spatial
+    /// gradients ∂N/∂x, the same layout gives the matrix B_x of UpdatedLagrangian.
+    ///
+    /// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+    /// \param grad  num_nodes × dim matrix, grad(I, j) = ∂N_I/∂X_j (or ∂N_I/∂x_j) [1/L]
+    /// \param ndof  displacement DOFs per node; the result has ndof · num_nodes columns
+    /// \return      N × ndof·num_nodes matrix [1/L], N = voigt_size<dim>()
+    /// \pre         ndof == dim, because the column of u_a of node I is I·dim + a (not checked)
     template <std::size_t dim>
     static auto b_matrix(
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
@@ -228,7 +200,16 @@ struct SmallStrain {
         return B;
     }
 
-    // ── Build B from ElementGeometry (delegates to gradient-based version) ──
+    /// Linear strain–displacement matrix B₀ at a natural point of a cell.
+    ///
+    /// Computes material_gradients() and passes them to b_matrix(grad, ndof).
+    ///
+    /// \tparam dim       spatial dimension, 1 ≤ dim ≤ 3
+    /// \param geo        cell of the element; non-owning, not null (not checked)
+    /// \param num_nodes  number of nodes of the cell
+    /// \param ndof       displacement DOFs per node, equal to dim (not checked)
+    /// \param Xi         natural coordinates ξ of the point [-]
+    /// \return           N × ndof·num_nodes matrix B₀ [1/L]
     template <std::size_t dim>
     static auto b_matrix(
         fall_n::mesh::Cell<dim>* geo,
@@ -241,7 +222,13 @@ struct SmallStrain {
         return b_matrix<dim>(grad, ndof);
     }
 
-    // ── Evaluate from gradient data (testable without ElementGeometry) ──────
+    /// Small-strain evaluation from material gradients: B = B₀, ε = B₀ u_e, F = I, det F = 1.
+    ///
+    /// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+    /// \param grad  num_nodes × dim matrix of ∂N_I/∂X_j [1/L]
+    /// \param ndof  displacement DOFs per node, equal to dim (not checked)
+    /// \param u_e   element displacements [L], node by node, ndof · num_nodes entries (not checked)
+    /// \return      the point evaluation; rotation stays I
     template <std::size_t dim>
     static Evaluation<dim> evaluate(
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
@@ -256,7 +243,15 @@ struct SmallStrain {
         return gp;
     }
 
-    // ── Evaluate kinematics at a Gauss point (ElementGeometry variant) ──────
+    /// Small-strain evaluation at a natural point of a cell: B = B₀, ε = B₀ u_e, F = I, det F = 1.
+    ///
+    /// \tparam dim       spatial dimension, 1 ≤ dim ≤ 3
+    /// \param geo        cell of the element; non-owning, not null (not checked)
+    /// \param num_nodes  number of nodes of the cell
+    /// \param ndof       displacement DOFs per node, equal to dim (not checked)
+    /// \param Xi         natural coordinates ξ of the point [-]
+    /// \param u_e        element displacements [L], node by node (size not checked)
+    /// \return           the point evaluation; rotation stays I
     template <std::size_t dim>
     static Evaluation<dim> evaluate(
         fall_n::mesh::Cell<dim>* geo,
@@ -277,55 +272,33 @@ struct SmallStrain {
 static_assert(Formulation<SmallStrain>);
 
 
-// =============================================================================
-//  TotalLagrangian  — reference-configuration nonlinear formulation
-// =============================================================================
-//
-//  All integrals are evaluated over the reference (undeformed) domain Ω₀.
-//  The strain measure is Green-Lagrange:
-//
-//      E = ½(FᵀF − I)
-//
-//  and its work-conjugate stress is the 2nd Piola-Kirchhoff tensor S.
-//
-//  The strain-displacement relation is nonlinear through the deformation
-//  gradient  F = I + ∂u/∂X :
-//
-//      δE = B_NL(F) · δu
-//
-//  where B_NL is the "nonlinear B matrix" — a generalization of the
-//  linear B matrix with the Kronecker δ replaced by F:
-//
-//    Normal rows (i = j):
-//      B_NL[voigt_row, I·d + k]  =  F[k,i] · ∂N_I/∂X_i
-//
-//    Shear rows (i ≠ j, engineering factor of 2 already absorbed):
-//      B_NL[voigt_row, I·d + k]  =  F[k,i] · ∂N_I/∂X_j  +  F[k,j] · ∂N_I/∂X_i
-//
-//  For F = I, this reduces exactly to the SmallStrain B matrix.
-//
-//  ─── Tangent stiffness ───
-//
-//    K_t = K_mat + K_σ
-//
-//    K_mat = ∫ B_NL(F)ᵀ · C · B_NL(F) dV₀       (material stiffness)
-//    K_σ   = ∫ Σ_{IJ} (g_I · S · g_J) · I_dim    (geometric/initial-stress)
-//
-//    where g_I = [∂N_I/∂X₁, …, ∂N_I/∂X_d]ᵀ is the reference gradient
-//    and S is the 2nd Piola-Kirchhoff stress in matrix form.
-//
-// -----------------------------------------------------------------------------
-
+/// Total Lagrangian formulation: Green–Lagrange strain E with second Piola–Kirchhoff S on Ω₀.
+///
+/// With F = I + ∂u/∂X and E = ½(FᵀF − I), the internal virtual work ∫_Ω₀ S : δE dV gives
+///     δE = B(F) δu,   f = ∫_Ω₀ B(F)ᵀ S dV,   K_T = ∫_Ω₀ B(F)ᵀ D B(F) dV + K_σ,
+///     K_σ = ∫_Ω₀ Gᵀ Ŝ G dV,
+/// where D = ∂S/∂E is the material tangent, G maps δu to the components ∂δu_a/∂X_j of the
+/// displacement gradient and Ŝ = diag(S, …, S) holds one copy of S per displacement component
+/// [bathe2014_FiniteElementProcedures], [BonetWood2008]. All integrals use the reference volume dV,
+/// and the material receives E and returns S and D.
 struct TotalLagrangian {
 
+    /// False: B(F) and E depend on u_e.
     static constexpr bool is_linear    = false;
+    /// True: the element adds K_σ from geometric_stiffness() with the stress S.
     static constexpr bool has_geometric_stiffness  = true;
+    /// False: the integrand is per unit reference volume; the element does not multiply by det F.
     static constexpr bool is_spatial = false;
 
-    // ── Deformation gradient from gradient data (testable) ──────────────────
-    //
-    //  F_ij = δ_ij + Σ_I  u_{iI} · grad(I, j)
-    //
+    /// Deformation gradient F = I + Σ_I u_I ⊗ ∂N_I/∂X from material gradients.
+    ///
+    /// In components F_aj = δ_aj + Σ_I u_aI ∂N_I/∂X_j, where u_aI = u_e[I·dim + a] (zero-based).
+    ///
+    /// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+    /// \param grad  num_nodes × dim matrix of ∂N_I/∂X_j [1/L]
+    /// \param u_e   element displacements [L], node by node
+    /// \return      F [-]
+    /// \pre         u_e has at least dim · num_nodes entries (not checked)
     template <std::size_t dim>
     static fall_n::math::Tensor2<dim> deformation_gradient(
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
@@ -349,7 +322,14 @@ struct TotalLagrangian {
         return fall_n::math::Tensor2<dim>(F_mat);
     }
 
-    // ── Deformation gradient from ElementGeometry ───────────────────────────
+    /// Deformation gradient F = I + Σ_I u_I ⊗ ∂N_I/∂X at a natural point of a cell.
+    ///
+    /// \tparam dim       spatial dimension, 1 ≤ dim ≤ 3
+    /// \param geo        cell of the element; non-owning, not null (not checked)
+    /// \param num_nodes  number of nodes of the cell
+    /// \param Xi         natural coordinates ξ of the point [-]
+    /// \param u_e        element displacements [L], node by node (size not checked)
+    /// \return           F [-]
     template <std::size_t dim>
     static fall_n::math::Tensor2<dim> deformation_gradient(
         fall_n::mesh::Cell<dim>* geo,
@@ -361,8 +341,17 @@ struct TotalLagrangian {
         return deformation_gradient<dim>(grad, u_e);
     }
 
-    // Linearized setup seed. Nonlinear TL assembly uses evaluate() and B_NL;
-    // model setup paths still need a displacement-independent B on Omega_0.
+    /// Displacement-independent matrix B₀ = B(I) on Ω₀, the small-strain matrix of SmallStrain.
+    ///
+    /// ContinuumElement uses it for the initial stiffness ∫_Ω₀ B₀ᵀ D B₀ dV, which needs no
+    /// displacement state. The residual and the tangent use evaluate() and b_nl_matrix().
+    ///
+    /// \tparam dim       spatial dimension, 1 ≤ dim ≤ 3
+    /// \param geo        cell of the element; non-owning, not null (not checked)
+    /// \param num_nodes  number of nodes of the cell
+    /// \param ndof       displacement DOFs per node, equal to dim (not checked)
+    /// \param Xi         natural coordinates ξ of the point [-]
+    /// \return           N × ndof·num_nodes matrix B₀ [1/L]
     template <std::size_t dim>
     static auto b_matrix(
         fall_n::mesh::Cell<dim>* geo,
@@ -374,10 +363,20 @@ struct TotalLagrangian {
         return SmallStrain::b_matrix<dim>(geo, num_nodes, ndof, Xi);
     }
 
-    // ── Nonlinear B matrix from gradient data (testable) ────────────────────
-    //
-    //  B_NL[row, I·d + k] = F[k,i] · grad(I, j)   (with Voigt symmetrization)
-    //
+    /// Green–Lagrange strain–displacement matrix B(F), with δE = B(F) δu in engineering Voigt form.
+    ///
+    /// For node I and displacement component a, row E_ii holds F_ai ∂N_I/∂X_i and row 2E_ij
+    /// (i ≠ j) holds F_ai ∂N_I/∂X_j + F_aj ∂N_I/∂X_i in the column of u_a of node I, with the rows
+    /// in the order of Evaluation [bathe2014_FiniteElementProcedures]. Despite the name, the result
+    /// is the whole operator B(F) = B₀ + B_NL(u), where B_NL is linear in u, and B(I) = B₀. The
+    /// geometric stiffness does not use it; geometric_stiffness() builds K_σ directly.
+    ///
+    /// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+    /// \param grad  num_nodes × dim matrix of ∂N_I/∂X_j [1/L]
+    /// \param ndof  displacement DOFs per node; the result has ndof · num_nodes columns
+    /// \param F     deformation gradient at the point [-]
+    /// \return      N × ndof·num_nodes matrix B(F) [1/L]
+    /// \pre         ndof == dim, because the column of u_a of node I is I·dim + a (not checked)
     template <std::size_t dim>
     static auto b_nl_matrix(
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
@@ -437,7 +436,15 @@ struct TotalLagrangian {
         return B_NL;
     }
 
-    // ── Nonlinear B matrix from ElementGeometry ─────────────────────────────
+    /// Green–Lagrange strain–displacement matrix B(F) at a natural point of a cell.
+    ///
+    /// \tparam dim       spatial dimension, 1 ≤ dim ≤ 3
+    /// \param geo        cell of the element; non-owning, not null (not checked)
+    /// \param num_nodes  number of nodes of the cell
+    /// \param ndof       displacement DOFs per node, equal to dim (not checked)
+    /// \param Xi         natural coordinates ξ of the point [-]
+    /// \param F          deformation gradient at the point [-]
+    /// \return           N × ndof·num_nodes matrix B(F) [1/L]
     template <std::size_t dim>
     static auto b_nl_matrix(
         fall_n::mesh::Cell<dim>* geo,
@@ -451,7 +458,13 @@ struct TotalLagrangian {
         return b_nl_matrix<dim>(grad, ndof, F);
     }
 
-    // ── Evaluate from gradient data (testable) ──────────────────────────────
+    /// Total Lagrangian evaluation from material gradients: F, det F, strain E and B = B(F).
+    ///
+    /// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+    /// \param grad  num_nodes × dim matrix of ∂N_I/∂X_j [1/L]
+    /// \param ndof  displacement DOFs per node, equal to dim (not checked)
+    /// \param u_e   element displacements [L], node by node (size not checked)
+    /// \return      the point evaluation, strain E = ½(FᵀF − I) in engineering Voigt form
     template <std::size_t dim>
     static Evaluation<dim> evaluate(
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
@@ -467,7 +480,15 @@ struct TotalLagrangian {
         return gp;
     }
 
-    // ── Evaluate kinematics at a Gauss point (ElementGeometry variant) ──────
+    /// Total Lagrangian evaluation at a natural point of a cell: F, det F, strain E and B = B(F).
+    ///
+    /// \tparam dim       spatial dimension, 1 ≤ dim ≤ 3
+    /// \param geo        cell of the element; non-owning, not null (not checked)
+    /// \param num_nodes  number of nodes of the cell
+    /// \param ndof       displacement DOFs per node, equal to dim (not checked)
+    /// \param Xi         natural coordinates ξ of the point [-]
+    /// \param u_e        element displacements [L], node by node (size not checked)
+    /// \return           the point evaluation, strain E in engineering Voigt form
     template <std::size_t dim>
     static Evaluation<dim> evaluate(
         fall_n::mesh::Cell<dim>* geo,
@@ -485,7 +506,20 @@ struct TotalLagrangian {
         return gp;
     }
 
-    // ── Geometric stiffness from gradient data (testable) ───────────────────
+    /// Initial-stress stiffness integrand at one point, (K_σ)_{Ia,Jb} = δ_ab g_Iᵀ S g_J.
+    ///
+    /// g_I is row I of grad, transposed. It is the integrand of K_σ = ∫ Gᵀ Ŝ G dV with
+    /// Ŝ = diag(S, …, S) [bathe2014_FiniteElementProcedures]; the caller multiplies it by the
+    /// weight w · det J. With ∂N/∂X and S it is the total Lagrangian K_σ per unit reference
+    /// volume. With ∂N/∂x and σ it is the updated Lagrangian K_σ per unit current volume, which
+    /// UpdatedLagrangian reuses.
+    ///
+    /// \tparam dim       spatial dimension, 1 ≤ dim ≤ 3
+    /// \param grad       num_nodes × dim matrix of shape-function gradients [1/L]
+    /// \param ndof       displacement DOFs per node; the result is ndof · num_nodes square
+    /// \param S_matrix   stress as a dim × dim matrix [F/L²], S or σ to match grad
+    /// \return           K_σ integrand [F/L⁴], symmetric when S_matrix is symmetric
+    /// \pre              ndof == dim, because the row of u_a of node I is I·dim + a (not checked)
     template <std::size_t dim>
     static Eigen::MatrixXd geometric_stiffness(
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
@@ -512,7 +546,15 @@ struct TotalLagrangian {
         return K_sigma;
     }
 
-    // ── Geometric stiffness from ElementGeometry ────────────────────────────
+    /// Integrand of the total Lagrangian K_σ at a natural point of a cell, from ∂N/∂X and S.
+    ///
+    /// \tparam dim       spatial dimension, 1 ≤ dim ≤ 3
+    /// \param geo        cell of the element; non-owning, not null (not checked)
+    /// \param num_nodes  number of nodes of the cell
+    /// \param ndof       displacement DOFs per node, equal to dim (not checked)
+    /// \param Xi         natural coordinates ξ of the point [-]
+    /// \param S_matrix   second Piola–Kirchhoff stress S as a dim × dim matrix [F/L²]
+    /// \return           K_σ integrand per unit reference volume [F/L⁴]
     template <std::size_t dim>
     static Eigen::MatrixXd geometric_stiffness(
         fall_n::mesh::Cell<dim>* geo,
@@ -526,11 +568,15 @@ struct TotalLagrangian {
     }
 
 
-    // ── Helper: convert stress Voigt vector to dim × dim matrix ─────────────
-    //
-    //  The stress stored in Stress<N> uses tensor-component Voigt (no factor 2).
-    //  This helper reconstructs the full symmetric matrix for K_σ computation.
-    //
+    /// Symmetric dim × dim matrix of a stress given as a tensor-shear Voigt vector.
+    ///
+    /// The input order is {S₁₁, S₂₂, S₃₃, S₂₃, S₁₃, S₁₂} in 3D, {S₁₁, S₂₂, S₁₂} in 2D and
+    /// {S₁₁} in 1D, with no factor 2 on shear, the layout of Stress<N>. ContinuumElement uses it
+    /// for S and for σ before calling geometric_stiffness().
+    ///
+    /// \tparam dim     spatial dimension, 1 ≤ dim ≤ 3
+    /// \param S_voigt  stress in tensor-shear Voigt form [F/L²]
+    /// \return         the symmetric dim × dim matrix [F/L²]
     template <std::size_t dim>
     static Eigen::Matrix<double, static_cast<int>(dim), static_cast<int>(dim)>
     stress_voigt_to_matrix(
@@ -564,51 +610,32 @@ struct TotalLagrangian {
 static_assert(Formulation<TotalLagrangian>);
 
 
-// =============================================================================
-//  UpdatedLagrangian  — current-configuration (spatial) formulation
-// =============================================================================
-//
-//  All integrals can be evaluated equivalently over either the current
-//  domain Ωₙ or the reference domain Ω₀.  For hyperelastic materials
-//  both pathways give identical results; the spatial pathway becomes
-//  essential for:
-//
-//    • Spatial constitutive models (Cauchy/Almansi-based plasticity)
-//    • ALE / remeshing (updating the reference configuration)
-//    • Coupled problems requiring Cauchy stress (contact, FSI)
-//
-//  ─── Spatial-pathway assembly (integrated over Ω₀) ───
-//
-//    Spatial gradients:     ∂N_I/∂x_j  =  Σ_J (∂N_I/∂X_J) · F⁻¹_{Jj}
-//    Cauchy stress:         σ = (1/J) F · S · Fᵀ
-//    Spatial tangent:       𝕔_ijkl = (1/J) F_iI F_jJ ℂ_IJKL F_kK F_lL
-//    Spatial B (linear):    same structure as SmallStrain B but with ∂N/∂x
-//
-//    f_int  = J · bᵀ · σ̃              (tensor Voigt)
-//    K_mat  = J · bᵀ · 𝕔̃ · b
-//    k_σ    = J · Σ_{IJ} (grad_x_I · σ_mat · grad_x_Jᵀ) · I_d
-//    K      = K_mat + k_σ
-//
-//  ─── ContinuumElement integration ───
-//
-//    evaluate() / evaluate_from_gradients() return GPKinematics with the
-//    Almansi strain e (engineering Voigt) and the spatial B built from
-//    grad_x. ContinuumElement has its own updated Lagrangian branch for the
-//    stress and the geometric stiffness; assemble_spatial_from_gradients()
-//    gives the same spatial operators for direct testing.
-//
-// -----------------------------------------------------------------------------
-
+/// Updated Lagrangian formulation: Almansi strain e with Cauchy stress σ on the current domain Ω.
+///
+/// The gradients are pushed to the current configuration, ∂N/∂x = (∂N/∂X) F⁻¹, and the linear
+/// matrix B_x built with them gives the engineering Voigt form of the virtual rate of deformation,
+/// δd = sym(∂δu/∂x) = B_x δu. With dv = det F dV the element integrates
+///     f = ∫_Ω B_xᵀ σ dv,   K_T = ∫_Ω B_xᵀ 𝕔 B_x dv + K_σ,   K_σ = ∫_Ω Gᵀ diag(σ, …, σ) G dv,
+/// where 𝕔 = (det F)⁻¹ φ_*(∂S/∂E) is the spatial tangent of math::spatial_tangent and G maps δu
+/// to ∂δu_a/∂x_j [BonetWood2008], [Belytschko2014_NonlinearFEM]. The element runs the reference
+/// quadrature and multiplies each integrand by det F, as is_spatial requests. The point strain is
+/// e = ½(I − b⁻¹), and the material returns σ and 𝕔. Known limitation:
+/// KinematicFormulationTraits<UpdatedLagrangian> records the maturity FormulationMaturity::partial.
 struct UpdatedLagrangian {
+    /// False: B_x and e depend on u_e.
     static constexpr bool is_linear    = false;
+    /// True: the element adds the spatial K_σ built from σ and ∂N/∂x.
     static constexpr bool has_geometric_stiffness  = true;
+    /// True: the integrand is per unit current volume, so the element multiplies it by det F.
     static constexpr bool is_spatial = true;
 
-    // ── Spatial gradients: ∂N_I/∂x_j = (∂N_I/∂X) · F⁻¹ ────────────────────
-    //
-    //  grad_X is (num_nodes × dim):  grad_X(I, J) = ∂N_I/∂X_J
-    //  Returns  (num_nodes × dim):  grad_x(I, j) = ∂N_I/∂x_j
-    //
+    /// Spatial gradients ∂N/∂x = (∂N/∂X) F⁻¹, that is ∂N_I/∂x_j = Σ_J (∂N_I/∂X_J)(F⁻¹)_Jj.
+    ///
+    /// \tparam dim    spatial dimension, 1 ≤ dim ≤ 3
+    /// \param grad_X  num_nodes × dim matrix of ∂N_I/∂X_J [1/L]
+    /// \param F       deformation gradient at the point [-]
+    /// \return        num_nodes × dim matrix of ∂N_I/∂x_j [1/L]
+    /// \pre           det F ≠ 0 (not checked)
     template <std::size_t dim>
     static Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>
     spatial_gradients(
@@ -622,11 +649,14 @@ struct UpdatedLagrangian {
         return (grad_X * F_inv).eval();
     }
 
-    // ── Spatial B matrix (linear, using ∂N/∂x) ─────────────────────────────
-    //
-    //  Identical structure to SmallStrain::compute_B_from_gradients, but
-    //  operating on spatial gradients.  Delegates to the SmallStrain builder.
-    //
+    /// Spatial strain–displacement matrix B_x, the layout of SmallStrain::b_matrix with ∂N/∂x.
+    ///
+    /// B_x δu is the engineering Voigt vector of δd = sym(∂δu/∂x).
+    ///
+    /// \tparam dim    spatial dimension, 1 ≤ dim ≤ 3
+    /// \param grad_x  num_nodes × dim matrix of ∂N_I/∂x_j [1/L]
+    /// \param ndof    displacement DOFs per node, equal to dim (not checked)
+    /// \return        N × ndof·num_nodes matrix B_x [1/L]
     template <std::size_t dim>
     static auto spatial_b_matrix(
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad_x,
@@ -636,13 +666,18 @@ struct UpdatedLagrangian {
         return SmallStrain::b_matrix<dim>(grad_x, ndof);
     }
 
-    // ── Spatial geometric stiffness using ∂N/∂x and σ ──────────────────────
-    //
-    //  k_σ,IaJa = (∂N_I/∂x · σ · ∂N_J/∂xᵀ) · δ_{ab}
-    //
-    //  Same formula as TotalLagrangian::compute_geometric_stiffness_from_gradients
-    //  but with spatial gradients and Cauchy stress.
-    //
+    /// Integrand of the spatial K_σ, (K_σ)_{Ia,Jb} = δ_ab (∂N_I/∂x)ᵀ σ (∂N_J/∂x).
+    ///
+    /// It is the integrand per unit current volume of K_σ = ∫_Ω Gᵀ diag(σ, …, σ) G dv
+    /// [BonetWood2008], computed by TotalLagrangian::geometric_stiffness() with spatial gradients
+    /// and σ. The caller multiplies it by det F · w · det J. ContinuumElement calls this overload
+    /// for UpdatedLagrangian.
+    ///
+    /// \tparam dim        spatial dimension, 1 ≤ dim ≤ 3
+    /// \param grad_x      num_nodes × dim matrix of ∂N_I/∂x_j [1/L]
+    /// \param ndof        displacement DOFs per node, equal to dim (not checked)
+    /// \param sigma_mat   Cauchy stress σ as a dim × dim matrix [F/L²]
+    /// \return            K_σ integrand per unit current volume [F/L⁴]
     template <std::size_t dim>
     static Eigen::MatrixXd geometric_stiffness(
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad_x,
@@ -653,12 +688,19 @@ struct UpdatedLagrangian {
             grad_x, ndof, sigma_mat);
     }
 
-    // ── Geometric stiffness from ElementGeometry (ContinuumElement interface) ─
-    //
-    //  Delegates to TotalLagrangian::compute_geometric_stiffness (reference
-    //  gradients and S). ContinuumElement does not call it for UpdatedLagrangian:
-    //  its own branch builds the spatial geometric stiffness from sigma.
-    //
+    /// Integrand of K_σ in reference form, TotalLagrangian::geometric_stiffness() with ∂N/∂X and S.
+    ///
+    /// Because ∂N/∂X = Fᵀ ∂N/∂x and F S Fᵀ = det F σ, the result equals det F times the spatial
+    /// integrand when S is the pull-back of σ. It keeps the cell signature of the other
+    /// formulations; ContinuumElement does not call it for UpdatedLagrangian.
+    ///
+    /// \tparam dim       spatial dimension, 1 ≤ dim ≤ 3
+    /// \param geo        cell of the element; non-owning, not null (not checked)
+    /// \param num_nodes  number of nodes of the cell
+    /// \param ndof       displacement DOFs per node, equal to dim (not checked)
+    /// \param Xi         natural coordinates ξ of the point [-]
+    /// \param S_matrix   second Piola–Kirchhoff stress S as a dim × dim matrix [F/L²]
+    /// \return           K_σ integrand per unit reference volume [F/L⁴]
     template <std::size_t dim>
     static Eigen::MatrixXd geometric_stiffness(
         fall_n::mesh::Cell<dim>* geo,
@@ -671,8 +713,17 @@ struct UpdatedLagrangian {
             geo, num_nodes, ndof, Xi, S_matrix);
     }
 
-    // Linearized setup seed. The nonlinear UL path uses evaluate() with
-    // spatial gradients; setup occurs before a displacement state exists.
+    /// Displacement-independent matrix B₀ on Ω₀, the small-strain matrix of SmallStrain.
+    ///
+    /// ContinuumElement uses it for the initial stiffness, which needs no displacement state. It
+    /// equals B_x at u = 0. The residual and the tangent use evaluate().
+    ///
+    /// \tparam dim       spatial dimension, 1 ≤ dim ≤ 3
+    /// \param geo        cell of the element; non-owning, not null (not checked)
+    /// \param num_nodes  number of nodes of the cell
+    /// \param ndof       displacement DOFs per node, equal to dim (not checked)
+    /// \param Xi         natural coordinates ξ of the point [-]
+    /// \return           N × ndof·num_nodes matrix B₀ [1/L]
     template <std::size_t dim>
     static auto b_matrix(
         fall_n::mesh::Cell<dim>* geo,
@@ -684,22 +735,24 @@ struct UpdatedLagrangian {
         return SmallStrain::b_matrix<dim>(geo, num_nodes, ndof, Xi);
     }
 
-    // ── Spatial assembly: f_int + K_total from reference gradients ──────────
-    //
-    //  Full Updated Lagrangian pathway at a single Gauss point:
-    //
-    //    1.  F  from  grad_X + u_e   (same as TL)
-    //    2.  E, S, ℂ  from hyperelastic model  (material-level, same as TL)
-    //    3.  Push forward:  σ = J⁻¹ φ_*(S) = cauchy_stress(S, F),  𝕔 = J⁻¹ φ_*(ℂ) = spatial_tangent(ℂ, F)
-    //    4.  Spatial gradients:  grad_x = grad_X · F⁻¹
-    //    5.  Spatial B:  b = linear B(grad_x)
-    //    6.  f_int  = J · bᵀ · σ̃
-    //    7.  K_mat  = J · bᵀ · 𝕔̃ · b
-    //    8.  k_σ    = J · Σ (grad_x · σ_mat · grad_xᵀ) · I_d
-    //    9.  K      = K_mat + k_σ
-    //
-    //  Returns {f_int, K_total} — must agree with TL for hyperelastic.
-    //
+    /// Updated Lagrangian force and tangent integrands at one point for a hyperelastic model.
+    ///
+    /// The steps are: F from ∂N/∂X and u_e; E = ½(FᵀF − I), S and ℂ = ∂S/∂E from the model; the
+    /// push-forward σ = (det F)⁻¹ F S Fᵀ and 𝕔 = (det F)⁻¹ φ_*(ℂ); ∂N/∂x and B_x; then
+    ///     f = det F B_xᵀ σ,   K = det F (B_xᵀ 𝕔 B_x + K_σ(σ))   [BonetWood2008].
+    /// Both are per unit reference volume, so the caller multiplies them by w · det J. For the same
+    /// F they equal the total Lagrangian integrands B(F)ᵀ S and B(F)ᵀ ℂ B(F) + K_σ(S) up to
+    /// round-off. The element does not call this function.
+    ///
+    /// \tparam dim    spatial dimension, 1 ≤ dim ≤ 3
+    /// \tparam Model  hyperelastic model with second_piola_kirchhoff(E) returning S and
+    ///                material_tangent(E) returning ℂ (not constrained)
+    /// \param grad_X  num_nodes × dim matrix of ∂N_I/∂X_J [1/L]
+    /// \param ndof    displacement DOFs per node, equal to dim (not checked)
+    /// \param u_e     element displacements [L], node by node (size not checked)
+    /// \param model   the hyperelastic model, read only
+    /// \return        the pair (f [F/L³], K [F/L⁴]) of integrands per unit reference volume
+    /// \pre           det F > 0 (not checked)
     template <std::size_t dim, typename Model>
     static std::pair<Eigen::VectorXd, Eigen::MatrixXd>
     assemble_spatial_from_gradients(
@@ -708,38 +761,38 @@ struct UpdatedLagrangian {
         const Eigen::VectorXd& u_e,
         const Model& model)
     {
-        // 1. Deformation gradient
+        // 1. Deformation gradient F and det F.
         auto F = TotalLagrangian::deformation_gradient<dim>(grad_X, u_e);
         const double J = F.determinant();
 
-        // 2. Green-Lagrange E, 2nd PK S, material tangent ℂ
+        // 2. Green–Lagrange E, second Piola–Kirchhoff S, material tangent ℂ.
         auto E    = fall_n::math::green_lagrange(F);
         auto S    = model.second_piola_kirchhoff(E);
         auto CC   = model.material_tangent(E);
 
-        // 3. Push forward: σ = (1/J)F·S·Fᵀ,  𝕔 = (1/J) F⊗F : ℂ : Fᵀ⊗Fᵀ
+        // 3. Push-forward: σ = (det F)⁻¹ F S Fᵀ, 𝕔 = (det F)⁻¹ φ_*(ℂ).
         auto sigma = fall_n::math::cauchy_stress(S, F);
         auto cc    = fall_n::math::spatial_tangent(CC, F);
 
-        // 4. Spatial gradients: grad_x = grad_X · F⁻¹
+        // 4. Spatial gradients ∂N/∂x = (∂N/∂X) F⁻¹.
         auto grad_x = spatial_gradients<dim>(grad_X, F);
 
-        // 5. Spatial B matrix (standard linear B with ∂N/∂x)
+        // 5. Spatial matrix B_x, the small-strain layout with ∂N/∂x.
         auto b = spatial_b_matrix<dim>(grad_x, ndof);
 
-        // 6. σ in tensor Voigt form
+        // 6. σ as a tensor-shear Voigt vector.
         constexpr auto NV = fall_n::math::voigt_size<dim>();
         Eigen::Vector<double, static_cast<int>(NV)> sigma_voigt;
         for (std::size_t k = 0; k < NV; ++k)
             sigma_voigt(static_cast<Eigen::Index>(k)) = sigma[k];
 
-        // 7. Internal force: f_int = J · bᵀ · σ̃
+        // 7. Internal force integrand det F B_xᵀ σ.
         Eigen::VectorXd f = J * (b.transpose() * sigma_voigt);
 
-        // 8. Material stiffness: K_mat = J · bᵀ · 𝕔̃ · b
+        // 8. Material stiffness integrand det F B_xᵀ 𝕔 B_x.
         Eigen::MatrixXd K_mat = J * (b.transpose() * cc.matrix() * b);
 
-        // 9. Spatial geometric stiffness: k_σ = J · Σ(grad_x·σ·grad_xᵀ)·I_d
+        // 9. Geometric stiffness integrand det F K_σ(σ) with ∂N/∂x.
         auto sigma_mat = TotalLagrangian::stress_voigt_to_matrix<dim>(sigma_voigt);
         Eigen::MatrixXd k_sigma = J *
             geometric_stiffness<dim>(grad_x, ndof, sigma_mat);
@@ -747,11 +800,14 @@ struct UpdatedLagrangian {
         return {f, K_mat + k_sigma};
     }
 
-    // ── Evaluate from gradient data (ContinuumElement-compatible) ───────────
-    //
-    //  Returns GPKinematics with F, det F, the Almansi strain e (engineering
-    //  Voigt) and the spatial B from grad_x.
-    //
+    /// Updated Lagrangian evaluation from material gradients: F, det F, strain e and B = B_x.
+    ///
+    /// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+    /// \param grad  num_nodes × dim matrix of ∂N_I/∂X_j [1/L]
+    /// \param ndof  displacement DOFs per node, equal to dim (not checked)
+    /// \param u_e   element displacements [L], node by node (size not checked)
+    /// \return      the point evaluation, strain e = ½(I − b⁻¹) in engineering Voigt form
+    /// \pre         det F ≠ 0 (not checked)
     template <std::size_t dim>
     static Evaluation<dim> evaluate(
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
@@ -768,7 +824,16 @@ struct UpdatedLagrangian {
         return gp;
     }
 
-    // ── Evaluate kinematics at a Gauss point (ElementGeometry variant) ──────
+    /// Updated Lagrangian evaluation at a natural point of a cell: F, det F, strain e and B = B_x.
+    ///
+    /// \tparam dim       spatial dimension, 1 ≤ dim ≤ 3
+    /// \param geo        cell of the element; non-owning, not null (not checked)
+    /// \param num_nodes  number of nodes of the cell
+    /// \param ndof       displacement DOFs per node, equal to dim (not checked)
+    /// \param Xi         natural coordinates ξ of the point [-]
+    /// \param u_e        element displacements [L], node by node (size not checked)
+    /// \return           the point evaluation, strain e in engineering Voigt form
+    /// \pre              det F ≠ 0 (not checked)
     template <std::size_t dim>
     static Evaluation<dim> evaluate(
         fall_n::mesh::Cell<dim>* geo,
@@ -785,27 +850,38 @@ struct UpdatedLagrangian {
 static_assert(Formulation<UpdatedLagrangian>);
 
 
-// =============================================================================
-//  Corotational  — corotated small-strain continuum formulation
-// =============================================================================
-//
-//  Extracts the rotation R from the polar decomposition F = R*U and evaluates
-//  a Biot-like strain e_hat = sym(R^T F) - I in the corotated frame. The
-//  material stress and tangent are then rotated back to the assembly frame.
-//
-//  The tangent currently freezes R during the linearization. This is useful
-//  for benchmarking rigid-rotation filtering, but TL remains the reference
-//  finite-kinematics solid formulation until dR/du terms are audited.
-//
-// -----------------------------------------------------------------------------
-
 namespace detail {
 
+/// Corotational formulation: small strain in the polar frame R of F, stresses rotated back by R.
+///
+/// At each point R is the rotation of F = RU and the corotated strain is ε̂ = sym(RᵀF) − I, which
+/// for det F > 0 is the Biot strain U − I [Holzapfel2000]. The material works in the corotated
+/// frame with ε̂, σ̂ and D̂. The element then assembles on the reference domain
+///     f = ∫_Ω₀ B₀ᵀ (R σ̂ Rᵀ) dV,   K_T = ∫_Ω₀ B₀ᵀ (T_σ D̂ T_ε) B₀ dV,
+/// with the small-strain matrix B₀ from ∂N/∂X and the Voigt rotations T_σ = stress_rotation(R) and
+/// T_ε = strain_rotation(R) [Crisfield1997_Vol2], [Belytschko2014_NonlinearFEM].
+/// Deviation from [Crisfield1997_Vol2]: the formulation reuses B₀ and a frozen-R tangent. The
+/// tangent has no ∂R/∂u term and no K_σ. The residual also differs: at fixed R,
+/// δε̂ : σ̂ = δF : (R σ̂), so node I should receive ∫ R σ̂ ∂N_I/∂X dV, while B₀ᵀ (R σ̂ Rᵀ) gives
+/// ∫ R σ̂ Rᵀ ∂N_I/∂X dV. The two agree only for R = I. Known limitation T3: the formulation is
+/// not verified; its public name is the warning alias kin::Corotational.
 struct Corotational {
+    /// False: R and ε̂ depend on u_e through F.
     static constexpr bool is_linear    = false;
+    /// False: the element adds no initial-stress stiffness K_σ.
     static constexpr bool has_geometric_stiffness  = false;
+    /// False: the integrand is per unit reference volume; the element does not multiply by det F.
     static constexpr bool is_spatial = false;
 
+    /// Rotation R of the polar decomposition F = RU, from the singular value decomposition.
+    ///
+    /// With F = W Σ Vᵀ, R = W Vᵀ. If det(W Vᵀ) < 0, which happens when det F < 0, the column of
+    /// W of the smallest singular value is negated, so R is the proper rotation nearest to F and
+    /// not a polar factor; the inversion stays visible in det F. In 1D the function returns I.
+    ///
+    /// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+    /// \param F     deformation gradient [-]
+    /// \return      R [-], with RᵀR = I and det R = +1
     template <std::size_t dim>
     static fall_n::math::Tensor2<dim> extract_rotation(const fall_n::math::Tensor2<dim>& F)
     {
@@ -822,8 +898,9 @@ struct Corotational {
             const MatrixT V = svd.matrixV();
             MatrixT R = U * V.transpose();
 
-            // Keep the extracted frame proper. If det(F) is negative, the
-            // inversion remains visible through gp.detF diagnostics.
+            // Keep R proper: negate the left singular vector of the smallest
+            // singular value (the last one, as JacobiSVD sorts them in
+            // decreasing order). A negative det F stays visible in gp.detF.
             if (R.determinant() < 0.0) {
                 U.col(static_cast<Eigen::Index>(dim - 1)) *= -1.0;
                 R = U * V.transpose();
@@ -832,6 +909,16 @@ struct Corotational {
         }
     }
 
+    /// Corotated strain ε̂ = sym(RᵀF) − I.
+    ///
+    /// With R the polar rotation of F, RᵀF = U and ε̂ = U − I, the Biot strain [Holzapfel2000]. The
+    /// symmetric part matters when R is not the polar factor of F, as for det F < 0 or for an R
+    /// that the caller takes from another source.
+    ///
+    /// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+    /// \param F     deformation gradient [-]
+    /// \param R     rotation of the corotated frame [-]
+    /// \return      ε̂ [-], tensor shear (no factor 2)
     template <std::size_t dim>
     static fall_n::math::SymmetricTensor2<dim> corotated_strain(
         const fall_n::math::Tensor2<dim>& F,
@@ -845,6 +932,14 @@ struct Corotational {
         return fall_n::math::SymmetricTensor2<dim>{fall_n::math::Tensor2<dim>{e_hat}};
     }
 
+    /// Reference small-strain matrix B₀ at a natural point of a cell (SmallStrain::b_matrix).
+    ///
+    /// \tparam dim       spatial dimension, 1 ≤ dim ≤ 3
+    /// \param geo        cell of the element; non-owning, not null (not checked)
+    /// \param num_nodes  number of nodes of the cell
+    /// \param ndof       displacement DOFs per node, equal to dim (not checked)
+    /// \param Xi         natural coordinates ξ of the point [-]
+    /// \return           N × ndof·num_nodes matrix B₀ [1/L]
     template <std::size_t dim>
     static auto b_matrix(
         fall_n::mesh::Cell<dim>* geo,
@@ -856,6 +951,12 @@ struct Corotational {
         return SmallStrain::b_matrix<dim>(geo, num_nodes, ndof, Xi);
     }
 
+    /// Reference small-strain matrix B₀ from material gradients (SmallStrain::b_matrix).
+    ///
+    /// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+    /// \param grad  num_nodes × dim matrix of ∂N_I/∂X_j [1/L]
+    /// \param ndof  displacement DOFs per node, equal to dim (not checked)
+    /// \return      N × ndof·num_nodes matrix B₀ [1/L]
     template <std::size_t dim>
     static auto b_matrix(
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
@@ -865,6 +966,16 @@ struct Corotational {
         return SmallStrain::b_matrix<dim>(grad, ndof);
     }
 
+    /// Corotational evaluation from material gradients: F, det F, R, strain ε̂ and B = B₀.
+    ///
+    /// The strain lives in the corotated frame and B₀ in the reference frame, so B₀ δu is not
+    /// δε̂; see the deviation note of the struct.
+    ///
+    /// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+    /// \param grad  num_nodes × dim matrix of ∂N_I/∂X_j [1/L]
+    /// \param ndof  displacement DOFs per node, equal to dim (not checked)
+    /// \param u_e   element displacements [L], node by node (size not checked)
+    /// \return      the point evaluation, strain ε̂ in engineering Voigt form and rotation R
     template <std::size_t dim>
     static Evaluation<dim> evaluate(
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
@@ -882,6 +993,15 @@ struct Corotational {
         return gp;
     }
 
+    /// Corotational evaluation at a natural point of a cell: F, det F, R, strain ε̂ and B = B₀.
+    ///
+    /// \tparam dim       spatial dimension, 1 ≤ dim ≤ 3
+    /// \param geo        cell of the element; non-owning, not null (not checked)
+    /// \param num_nodes  number of nodes of the cell
+    /// \param ndof       displacement DOFs per node, equal to dim (not checked)
+    /// \param Xi         natural coordinates ξ of the point [-]
+    /// \param u_e        element displacements [L], node by node (size not checked)
+    /// \return           the point evaluation, strain ε̂ in engineering Voigt form and rotation R
     template <std::size_t dim>
     static Evaluation<dim> evaluate(
         fall_n::mesh::Cell<dim>* geo,
@@ -894,6 +1014,13 @@ struct Corotational {
         return evaluate<dim>(grad, ndof, u_e);
     }
 
+    /// Stress rotated from the corotated frame to the assembly frame, σ = R σ̂ Rᵀ.
+    ///
+    /// \tparam dim               spatial dimension, 1 ≤ dim ≤ 3
+    /// \tparam Derived           Eigen expression type with voigt_size<dim>() entries
+    /// \param stress_hat_voigt   corotated stress σ̂ in tensor-shear Voigt form [F/L²]
+    /// \param R                  rotation of the corotated frame [-]
+    /// \return                   σ in tensor-shear Voigt form [F/L²]
     template <std::size_t dim, typename Derived>
     static Eigen::Vector<double, static_cast<int>(fall_n::math::voigt_size<dim>())>
     rotate_stress(
@@ -911,6 +1038,13 @@ struct Corotational {
         return fall_n::math::SymmetricTensor2<dim>{stress_global}.voigt();
     }
 
+    /// Strain rotated from the assembly frame to the corotated frame, ε̂ = Rᵀ ε R.
+    ///
+    /// \tparam dim                  spatial dimension, 1 ≤ dim ≤ 3
+    /// \tparam Derived              Eigen expression type with voigt_size<dim>() entries
+    /// \param strain_global_voigt   strain ε in the assembly frame, engineering Voigt form [-]
+    /// \param R                     rotation of the corotated frame [-]
+    /// \return                      ε̂ in engineering Voigt form [-]
     template <std::size_t dim, typename Derived>
     static Eigen::Vector<double, static_cast<int>(fall_n::math::voigt_size<dim>())>
     corotate_strain(
@@ -927,6 +1061,13 @@ struct Corotational {
         return fall_n::math::SymmetricTensor2<dim>{strain_hat}.voigt_engineering();
     }
 
+    /// Voigt matrix T_σ of rotate_stress(), σ = T_σ σ̂ for tensor-shear vectors.
+    ///
+    /// Column j is rotate_stress() applied to the j-th unit vector.
+    ///
+    /// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+    /// \param R     rotation of the corotated frame [-]
+    /// \return      N × N matrix T_σ [-]
     template <std::size_t dim>
     static Eigen::Matrix<double,
                          static_cast<int>(fall_n::math::voigt_size<dim>()),
@@ -948,6 +1089,13 @@ struct Corotational {
         return T;
     }
 
+    /// Voigt matrix T_ε of corotate_strain(), ε̂ = T_ε ε for engineering-shear vectors.
+    ///
+    /// Column j is corotate_strain() applied to the j-th unit vector.
+    ///
+    /// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+    /// \param R     rotation of the corotated frame [-]
+    /// \return      N × N matrix T_ε [-]
     template <std::size_t dim>
     static Eigen::Matrix<double,
                          static_cast<int>(fall_n::math::voigt_size<dim>()),
@@ -969,6 +1117,17 @@ struct Corotational {
         return T;
     }
 
+    /// Material tangent rotated to the assembly frame, D = T_σ D̂ T_ε, at fixed R.
+    ///
+    /// D̂ maps the corotated engineering strain to the corotated tensor stress, and D maps the
+    /// assembly-frame engineering strain to the assembly-frame tensor stress through
+    /// ε̂ = Rᵀ ε R and σ = R σ̂ Rᵀ. The variation of R is not included.
+    ///
+    /// \tparam dim      spatial dimension, 1 ≤ dim ≤ 3
+    /// \tparam Derived  Eigen expression type of an N × N matrix
+    /// \param C_hat     corotated tangent D̂ [F/L²]
+    /// \param R         rotation of the corotated frame [-]
+    /// \return          N × N tangent D in the assembly frame [F/L²]
     template <std::size_t dim, typename Derived>
     static Eigen::Matrix<double,
                          static_cast<int>(fall_n::math::voigt_size<dim>()),
@@ -986,15 +1145,14 @@ struct Corotational {
 
 } // namespace detail
 
-/// \brief Corotational continuum formulation: experimental in fall_n 0.1.
+/// Corotational continuum formulation, experimental in fall_n 0.1.
 ///
-/// Known limitation T3: this formulation has no verification against a reference
-/// solution, and its tangent freezes the rotation R during the linearization. Every use
-/// of this name raises a compile-time warning that points here; the run-time warning
-/// arrives with the message log. For verified results use kin::SmallStrain,
-/// kin::TotalLagrangian or kin::UpdatedLagrangian. The implementation is
-/// kin::detail::Corotational, which the library uses internally so that only a request
-/// for the formulation warns.
+/// Known limitation T3: this formulation has no verification against a reference solution, and
+/// its tangent freezes the rotation R during the linearization. Every use of this name raises a
+/// compile-time warning that points here; the header itself issues no run-time warning. For
+/// verified results use kin::SmallStrain, kin::TotalLagrangian or kin::UpdatedLagrangian. The
+/// implementation is kin::detail::Corotational, which the library uses internally so that only a
+/// request for the formulation warns.
 using Corotational [[deprecated(
     "experimental: the continuum corotational formulation is not verified in fall_n 0.1 "
     "(known limitation T3, docs/known-limitations); use kin::SmallStrain, "
@@ -1004,6 +1162,17 @@ using Corotational [[deprecated(
 
 static_assert(Formulation<detail::Corotational>);
 
+/// Stress that the element contracts with B: R σ̂ Rᵀ for the corotational formulation.
+///
+/// For the other formulations the material stress is already in the assembly frame and is
+/// returned unchanged: σ for SmallStrain and UpdatedLagrangian, S for TotalLagrangian.
+///
+/// \tparam Policy   continuum formulation (not constrained)
+/// \tparam dim      spatial dimension, 1 ≤ dim ≤ 3 (models Embeddable)
+/// \tparam Derived  Eigen expression type with voigt_size<dim>() entries
+/// \param stress_voigt  material stress in tensor-shear Voigt form [F/L²], σ̂ when corotational
+/// \param gp            point evaluation; only gp.rotation is read
+/// \return              the assembly-frame stress in tensor-shear Voigt form [F/L²]
 template <typename Policy, std::size_t dim, typename Derived>
     requires fall_n::math::Embeddable<dim>
 [[nodiscard]] inline Eigen::Vector<double, static_cast<int>(fall_n::math::voigt_size<dim>())>
@@ -1020,6 +1189,17 @@ assembly_stress_voigt(
     }
 }
 
+/// Tangent that the element places between Bᵀ and B: T_σ D̂ T_ε for the corotational formulation.
+///
+/// For the other formulations the material tangent is returned unchanged: D for SmallStrain,
+/// ∂S/∂E for TotalLagrangian and 𝕔 for UpdatedLagrangian.
+///
+/// \tparam Policy   continuum formulation (not constrained)
+/// \tparam dim      spatial dimension, 1 ≤ dim ≤ 3 (models Embeddable)
+/// \tparam Derived  Eigen expression type of an N × N matrix
+/// \param tangent_matrix  material tangent, engineering strain to tensor stress [F/L²]
+/// \param gp              point evaluation; only gp.rotation is read
+/// \return                the assembly-frame tangent [F/L²]
 template <typename Policy, std::size_t dim, typename Derived>
     requires fall_n::math::Embeddable<dim>
 [[nodiscard]] inline Eigen::Matrix<double,
@@ -1039,13 +1219,11 @@ assembly_tangent_matrix(
 }
 
 
-// =============================================================================
-//  KinematicFormulationTraits — honest formulation-level semantics and maturity
-// =============================================================================
-
+/// Compile-time record of a formulation's measure pair, configurations and maturity.
 template <typename Policy>
 struct KinematicFormulationTraits;
 
+/// Record of SmallStrain: pair (ε, σ), reference assembly and volume, maturity implemented.
 template <>
 struct KinematicFormulationTraits<SmallStrain> {
     static constexpr FormulationKind kind = FormulationKind::small_strain;
@@ -1077,6 +1255,7 @@ struct KinematicFormulationTraits<SmallStrain> {
                                                  kind);
 };
 
+/// Record of TotalLagrangian: pair (E, S) on the reference configuration, maturity implemented.
 template <>
 struct KinematicFormulationTraits<TotalLagrangian> {
     static constexpr FormulationKind kind = FormulationKind::total;
@@ -1108,6 +1287,7 @@ struct KinematicFormulationTraits<TotalLagrangian> {
                                                  kind);
 };
 
+/// Record of UpdatedLagrangian: pair (e, σ) on the current configuration, maturity partial.
 template <>
 struct KinematicFormulationTraits<UpdatedLagrangian> {
     static constexpr FormulationKind kind = FormulationKind::updated;
@@ -1139,6 +1319,7 @@ struct KinematicFormulationTraits<UpdatedLagrangian> {
                                                  kind);
 };
 
+/// Record of the corotational formulation: pair (ε̂, σ̂) in the corotated frame, maturity partial.
 template <>
 struct KinematicFormulationTraits<detail::Corotational> {
     static constexpr FormulationKind kind = FormulationKind::corotational;
@@ -1170,6 +1351,7 @@ struct KinematicFormulationTraits<detail::Corotational> {
                                                  kind);
 };
 
+/// Registers SmallStrain as available for the continuum solid family, with its family scope.
 template <>
 struct FamilyKinematicPolicyAuditTraits<ElementFamilyKind::continuum_solid_3d, SmallStrain> {
     static constexpr bool available = true;
@@ -1177,6 +1359,7 @@ struct FamilyKinematicPolicyAuditTraits<ElementFamilyKind::continuum_solid_3d, S
         KinematicFormulationTraits<SmallStrain>::family_audit_scope;
 };
 
+/// Registers TotalLagrangian as available for the continuum solid family, with its family scope.
 template <>
 struct FamilyKinematicPolicyAuditTraits<ElementFamilyKind::continuum_solid_3d, TotalLagrangian> {
     static constexpr bool available = true;
@@ -1184,6 +1367,7 @@ struct FamilyKinematicPolicyAuditTraits<ElementFamilyKind::continuum_solid_3d, T
         KinematicFormulationTraits<TotalLagrangian>::family_audit_scope;
 };
 
+/// Registers UpdatedLagrangian as available for the continuum solid family, with its family scope.
 template <>
 struct FamilyKinematicPolicyAuditTraits<ElementFamilyKind::continuum_solid_3d, UpdatedLagrangian> {
     static constexpr bool available = true;
@@ -1191,6 +1375,7 @@ struct FamilyKinematicPolicyAuditTraits<ElementFamilyKind::continuum_solid_3d, U
         KinematicFormulationTraits<UpdatedLagrangian>::family_audit_scope;
 };
 
+/// Registers the corotational formulation as available for the continuum solid family.
 template <>
 struct FamilyKinematicPolicyAuditTraits<ElementFamilyKind::continuum_solid_3d, detail::Corotational> {
     static constexpr bool available = true;
@@ -1199,16 +1384,7 @@ struct FamilyKinematicPolicyAuditTraits<ElementFamilyKind::continuum_solid_3d, d
 };
 
 
-// =============================================================================
-//  CompatibleFormulation  — concept restricting invalid policy combinations
-// =============================================================================
-//
-//  Legacy continuum alias kept for compatibility with older tests and code.
-//  The stronger family-aware concepts live in FormulationScopeAudit.hh and are
-//  now the preferred route for element-level constraints.
-//
-// -----------------------------------------------------------------------------
-
+/// Formulation the continuum solid family supports normatively; the material policy is not checked.
 template <typename KinPolicy, typename MatPolicy>
 concept CompatibleFormulation =
     Formulation<KinPolicy> &&
