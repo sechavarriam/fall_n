@@ -3977,6 +3977,9 @@ cov:B4w:31,B4w,function,cyclic_segment_count,fall_n::bc::cyclic_segment_count,fa
 cov:B4w:32,B4w,function,cyclic_step_count,fall_n::bc::cyclic_step_count,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves,yes
 cov:B4w:33,B4w,function,cyclic_displacement,fall_n::bc::cyclic_displacement,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B4w:34,B4w,function,sampled_displacement,fall_n::bc::sampled_displacement,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves,yes
+cov:B4w:35,B4w,constant,kLegacyCyclicAmplitudesM,fall_n::bc::kLegacyCyclicAmplitudesM,fall_n,code,[coverage] leaf kept; amplitude table of the cyclic protocol; name pending (N15),yes
+cov:B4w:36,B4w,constant,kExtendedValidationAmplitudesM,fall_n::bc::kExtendedValidationAmplitudesM,fall_n,code,[coverage] leaf kept; amplitude table of the cyclic protocol; name pending (N15),yes
+cov:B4w:37,B4w,constant,kExtended100ValidationAmplitudesM,fall_n::bc::kExtended100ValidationAmplitudesM,fall_n,code,[coverage] leaf kept; amplitude table of the cyclic protocol; name pending (N15),yes
 cov:B5w:1,B5w,type,ConfigurationKind,fall_n::kin::ConfigurationKind,continuum,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves,yes
 cov:B5w:2,B5w,type,KinematicDescriptionKind,fall_n::kin::KinematicDescriptionKind,continuum,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves,yes
 cov:B5w:3,B5w,type,FormulationMaturity,fall_n::kin::FormulationMaturity,continuum,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves,yes
