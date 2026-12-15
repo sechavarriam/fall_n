@@ -45,17 +45,19 @@ concept ReturnMapping = requires(
 /// Elastic predictor σ_trial = Dᵉ (ε − εᵖ); if f_trial ≤ 0 the step is elastic. Otherwise
 /// Δγ = f_trial / consistency_modulus(H(α)), n̂ is the flow direction at the effective trial
 /// state, and stress, consistent tangent and state follow from the relation's corrector
-/// [SimoHughes1998_ComputationalInelasticity]. The multiplier is exact for linear hardening,
-/// where f is linear in Δγ. For a hardening law whose modulus varies it is the first Newton
-/// iterate from Δγ = 0 and leaves f ≠ 0; NewtonReturn solves that case. Never throws.
+/// [SimoHughes1998_ComputationalInelasticity]. The multiplier is the root of the consistency
+/// condition only where f is linear in Δγ, so the algorithm accepts a relation whose hardening
+/// models LinearHardening. NewtonReturn integrates any other hardening law. Never throws.
 struct RadialReturn {
     /// Return map at total strain ε from the committed state α.
     ///
+    /// \tparam Relation    relation whose hardening_type models LinearHardening
     /// \param relation      the plasticity relation
     /// \param total_strain  total strain ε, engineering Voigt [-]
     /// \param alpha         committed state α (not modified)
     /// \return stress, tangent, updated state and plastic flag
     template <typename Relation>
+        requires LinearHardening<typename Relation::hardening_type>
     [[nodiscard]] auto integrate(
         const Relation& relation,
         const typename Relation::vector_type& total_strain,

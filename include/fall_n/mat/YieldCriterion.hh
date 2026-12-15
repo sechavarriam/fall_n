@@ -3,7 +3,8 @@
 /// \file
 /// Vocabulary of the composable plasticity law mat::Plasticity: ElasticTrial (the elastic
 /// predictor), PlasticState (the internal variables α = (εᵖ, hardening state)) with its field
-/// export, and the concepts YieldCriterion, HardeningLaw and FlowRule that the law composes.
+/// export, and the concepts YieldCriterion, HardeningLaw, LinearHardening and FlowRule that the
+/// law composes.
 /// Follows the return-map structure of [SimoHughes1998_ComputationalInelasticity].
 
 #include <concepts>
@@ -135,6 +136,20 @@ concept HardeningLaw = requires {
 } &&
     std::default_initializable<typename H::state_type> &&
     std::copyable<typename H::state_type>;
+
+
+/// Hardening law whose modulus H is the same at every state, so σ_y is linear in ε̄ᵖ.
+///
+/// The law declares it with `static constexpr bool has_constant_modulus = true`. The consistency
+/// condition is then linear in Δγ and has the closed form of RadialReturn. A law without the
+/// member counts as nonlinear, and needs a return that solves the condition, such as
+/// NewtonReturn.
+///
+/// \tparam H  the hardening law
+template <typename H>
+concept LinearHardening = HardeningLaw<H> && requires {
+    requires H::has_constant_modulus;
+};
 
 
 /// Direction of the plastic strain increment.

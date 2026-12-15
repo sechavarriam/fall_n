@@ -87,9 +87,9 @@ namespace fall_n::mat {
 ///                         default
 /// \tparam YieldFn         models YieldFunction for num_components, YieldF and Hardening;
 ///                         EquivalentYield (f = q − σ_y) by default
-/// \tparam ReturnAlg       models ReturnMapping for this law; RadialReturn by default (not
-///                         checked as a concept; a mismatch fails to compile where stress,
-///                         tangent or commit is instantiated)
+/// \tparam ReturnAlg       models ReturnMapping for this law (checked by a static_assert where
+///                         stress, tangent or commit is instantiated); RadialReturn by default,
+///                         which needs a LinearHardening
 template <
     class    MaterialPolicy,
     typename YieldF,
@@ -126,6 +126,8 @@ public:
     /// N × N matrix of the tangent D, mapping engineering strain to stress [F/L²].
     using tangent_type   = TangentMatrix<strain_type, stress_type>;
 
+    /// Hardening law, the template argument; RadialReturn requires it to model LinearHardening.
+    using hardening_type = Hardening;
     /// State type of the hardening law, Hardening::state_type.
     using HardeningStateT    = typename Hardening::state_type;
     /// Internal variables α: plastic strain εᵖ and hardening state (PlasticState).
@@ -535,6 +537,10 @@ private:
         const vector_type& total_strain,
         const state_type& alpha) const
     {
+        static_assert(ReturnMapping<ReturnAlg, Plasticity>,
+                      "ReturnAlg cannot integrate this law. RadialReturn, the default, is the "
+                      "closed form of linear hardening; for a hardening law whose modulus "
+                      "varies pass NewtonReturn<> as the return algorithm.");
         return return_.integrate(*this, total_strain, alpha);
     }
 

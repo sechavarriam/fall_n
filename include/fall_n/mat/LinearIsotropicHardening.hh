@@ -27,6 +27,8 @@ class LinearIsotropicHardening {
 public:
     /// Hardening state, the equivalent plastic strain ε̄ᵖ.
     using state_type = IsotropicHardeningState;
+    /// True: H does not depend on the state, which makes the law a LinearHardening.
+    static constexpr bool has_constant_modulus = true;
 
 private:
     /// Initial yield stress σ_y0 [F/L²].
@@ -72,9 +74,9 @@ public:
 };
 
 
-// Compile-time check that LinearIsotropicHardening models HardeningLaw.
+// Compile-time check that LinearIsotropicHardening models HardeningLaw and LinearHardening.
 
-static_assert(HardeningLaw<LinearIsotropicHardening>,
-              "LinearIsotropicHardening must satisfy HardeningLaw");
+static_assert(LinearHardening<LinearIsotropicHardening>,
+              "LinearIsotropicHardening must satisfy HardeningLaw with a constant modulus");
 
 }  // namespace fall_n::mat

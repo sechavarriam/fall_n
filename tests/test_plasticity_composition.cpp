@@ -1180,4 +1180,103 @@ TEST_CASE("backtracking evaluates the projected candidates the solver would take
 }
 
 
+// ─── Nonlinear hardening ─────────────────────────────────────────────────────
+
+namespace {
+
+// Voce hardening, s_y = s_inf - (s_inf - s_0) exp(-delta ep), written for this test.
+struct VoceHardening {
+    using state_type = IsotropicHardeningState;
+
+    double s0{250.0e6};
+    double s_inf{400.0e6};
+    double delta{60.0};
+
+    [[nodiscard]] double yield_stress(const state_type& a) const {
+        return s_inf - (s_inf - s0) * std::exp(-delta * a.eps_bar_p);
+    }
+    [[nodiscard]] double modulus(const state_type& a) const {
+        return delta * (s_inf - s0) * std::exp(-delta * a.eps_bar_p);
+    }
+    [[nodiscard]] state_type evolve(const state_type& a, double dg) const {
+        return {a.eps_bar_p + std::sqrt(2.0 / 3.0) * dg};
+    }
+};
+
+template <class Space, class Hardening, class Return>
+using VonMisesLaw = fall_n::mat::Plasticity<
+    Space, fall_n::mat::VonMises, Hardening, fall_n::mat::AssociatedFlow,
+    fall_n::mat::EquivalentYield, Return>;
+
+template <class Return>
+using Voce3D = VonMisesLaw<fall_n::mat::Solid3D, VoceHardening, Return>;
+
+[[nodiscard]] Eigen::Vector<double, 6> sheared_strain() {
+    return (Eigen::Vector<double, 6>() << 6.0e-3, -2.0e-3, -2.5e-3, 1.0e-3, 5.0e-4, 2.0e-3)
+        .finished();
+}
+
+// Root of sqrt(3/2)|s_trial| - sqrt(2/3) 3G dg - s_y(sqrt(2/3) dg) = 0 from the virgin state, by
+// Newton in extended precision on the increment of equivalent plastic strain.
+[[nodiscard]] double voce_multiplier(double q_trial, double G, const VoceHardening& h) {
+    long double p = 0.0L;
+    for (int i = 0; i < 60; ++i) {
+        const long double decay = std::exp(-static_cast<long double>(h.delta) * p);
+        const long double f = q_trial - 3.0L * G * p - h.s_inf + (h.s_inf - h.s0) * decay;
+        p += f / (3.0L * G + h.delta * (h.s_inf - h.s0) * decay);
+    }
+    return static_cast<double>(p * std::sqrt(1.5L));
+}
+
+} // namespace
+
+// The closed-form multiplier is the root of the consistency condition for linear hardening only.
+// With Voce hardening it would leave the stress of sheared_strain() 1.7 % off the yield surface,
+// so RadialReturn does not integrate that law.
+static_assert(fall_n::mat::LinearHardening<fall_n::mat::LinearIsotropicHardening>);
+static_assert(fall_n::mat::HardeningLaw<VoceHardening>);
+static_assert(!fall_n::mat::LinearHardening<VoceHardening>);
+static_assert(!fall_n::mat::ReturnMapping<
+              fall_n::mat::RadialReturn, Voce3D<fall_n::mat::RadialReturn>>);
+static_assert(fall_n::mat::ReturnMapping<
+              fall_n::mat::NewtonReturn<>, Voce3D<fall_n::mat::NewtonReturn<>>>);
+
+TEST_CASE("the Newton return puts the stress on the yield surface of nonlinear hardening") {
+    using Law = Voce3D<fall_n::mat::NewtonReturn<>>;
+    const VoceHardening hardening{};
+    const Law law{200.0e9, 0.3, hardening};
+
+    Law::state_type alpha{};
+    for (const double scale : {0.4, 1.0, 1.7}) {
+        const Eigen::Vector<double, 6> strain = scale * sheared_strain();
+        fall_n::mat::Strain<6> eps;
+        eps.set_strain(strain);
+
+        // Consistent tangent against central differences of the stress at the same state.
+        const double h = 1.0e-8;
+        Eigen::Matrix<double, 6, 6> C_fd;
+        for (int j = 0; j < 6; ++j) {
+            fall_n::mat::Strain<6> plus;
+            fall_n::mat::Strain<6> minus;
+            Eigen::Vector<double, 6> x = strain;
+            x(j) += h;
+            plus.set_strain(x);
+            x(j) -= 2.0 * h;
+            minus.set_strain(x);
+            const auto s_plus = law.stress(plus, alpha);
+            const auto s_minus = law.stress(minus, alpha);
+            C_fd.col(j) = (s_plus.components() - s_minus.components()) / (2.0 * h);
+        }
+        const Eigen::Matrix<double, 6, 6> C = law.tangent(eps, alpha);
+        CHECK((C - C_fd).norm() < 1.0e-6 * C_fd.norm());
+
+        const auto sigma = law.stress(eps, alpha);
+        const Eigen::Vector<double, 6> s = sigma.components();
+        law.commit(alpha, eps);
+        const double q = fall_n::mat::VonMises::equivalent_stress(law.make_trial(s));
+        CHECK(q == doctest::Approx(law.yield_stress(alpha)).epsilon(1e-11));
+    }
+}
+
+
 /
