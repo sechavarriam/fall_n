@@ -13,7 +13,9 @@ namespace is selected, parses the result and reports
   - every header under src/ (outside src/validation) that has no row in destinations.csv;
   - every wrap error, as wrap.py would print it.
 
-Out-of-line member definitions (Foo::bar) follow their class and are not reported.
+Out-of-line member definitions (Foo::bar) follow their class and are not reported. The
+overloads of customization points (labels(E), to_string(E)) go where wrap.py sends them,
+with the namespace of the type they take.
 Headers whose status is delete, leaves or open are skipped. Two cases are listed apart and
 do not fail the check: a declaration that a row moves into a class (a manual move of the
 interface step), and a declaration that a row sends to the namespace of another directory
@@ -33,8 +35,8 @@ import pathlib
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from apply import load_rows                      # noqa: E402
-from wrap import parse, wrap_text                # noqa: E402
+from apply import load_rows, source_files       # noqa: E402
+from wrap import TypeIndex, customization_rows, parse, wrap_text  # noqa: E402
 
 MOVING = {"public", "detail", "merge"}
 SKIPPED_KINDS = {"namespace", "using-directive", "static_assert", "asm", "empty", ""}
@@ -87,7 +89,7 @@ def main(argv=None) -> int:
     root = pathlib.Path(args.root)
     table = pathlib.Path(args.table)
     table = table if table.is_absolute() else root / table
-    rows = [r for b in args.batch for r in load_rows(table, b)]
+    rows = customization_rows([r for b in args.batch for r in load_rows(table, b)])
     roots = root_names(table)
     dest = destination_rows(root)
     known = {"src/" + r["current_file"] for r in dest}
@@ -101,13 +103,16 @@ def main(argv=None) -> int:
                 if r["status"] in MOVING and r["namespace"] in args.namespaces]
     manual = {r.old for r in rows if r.new_ns.rsplit("::", 1)[-1][:1].isupper()}
     explicit = {(r.new_ns, r.old) for r in rows}
+    types = TypeIndex({f.relative_to(root).as_posix(): f.read_text(encoding="utf-8",
+                                                                   errors="replace")
+                       for f in source_files(root) if f.suffix in (".hh", ".h", ".hpp")})
     errors, left, by_hand, misfiled = [], [], [], []
     for rel, ns in selected:
         f = root / rel
         if not f.exists():
             continue
         text = f.read_text(encoding="utf-8", errors="replace")
-        new_text, _, errs = wrap_text(text, rel, rows)
+        new_text, _, errs = wrap_text(text, rel, rows, types=types)
         errors += errs
         for path, kind, name in declarations(new_text):
             if placed(path, name, ns, roots):

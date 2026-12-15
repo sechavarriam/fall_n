@@ -20,20 +20,41 @@ that the block does not contain, when one statement would move to two namespaces
 new namespace does not nest in the enclosing one, or when, after the edit, a declaration
 of a row is not in the row's new namespace.
 
+Customization points. A row whose note contains [adl], or a row of kind adl (old written
+`to_string(E)`; apply.py qualifies no use of either), marks its name in its scope as a
+function found by argument-dependent lookup, such as labels(E) and to_string(E) of
+include/fall_n/util/Label.hh. Lookup finds such an overload only in the namespace of its
+parameter's type, so each overload of that name in that scope goes where the type of its
+single parameter is after the batch: the target of the row of the batch that moves that
+class or enum, else the namespace that declares it now. The type is looked up as written
+(LocalVTKOutputProfile, vtk::Profile, Options::Mode follows the class Options), from the
+overload's namespace outward, in the file itself and in every header read. The target of
+the rows is only a fallback, used when the overload has no such parameter (a template
+parameter, two parameters, a type that no header declares); a row of kind adl is the
+fallback of the overloads that take its type. The tool prints a note for every overload:
+the type it follows, or the row it falls back to. Its comment and the statements without
+a declaration after it (a static_assert on its table) go with it, and runs of statements
+that go to one namespace share one block. A row of such a name and scope that has no
+[adl] in its note is reported: apply.py qualifies its uses.
+
 The headers of the batch move declarations: the files of src/ whose row in
 tools/naming/destinations.csv names one of the batch's namespaces (by default the
 namespaces under fall_n:: that the rows move to; --namespaces overrides). Another file
 moves them only when every name it would move is declared in that file alone (a header
 that several namespaces share, such as PenaltyCoupling.hh). Otherwise a declaration with
 a row's name there is another entity, for instance an overload of a customization point
-such as labels(E) next to an enum of another module. A forward declaration of a class in
-the row's old namespace is the same entity wherever it is, so it always moves with the
-class and does not count as a declaration elsewhere.
+such as labels(E) next to an enum of another module; when the type of such an overload
+moves, the tool says so and leaves the overload to be moved by hand. A forward
+declaration of a class in the row's old namespace is the same entity wherever it is, so
+it always moves with the class and does not count as a declaration elsewhere.
 
 Usage
   py -3.12 tools/naming/wrap.py --table tools/naming/renames.csv --batch B1w [--write]
          [--paths src tests ...] [--namespaces util petsc ...]
-Without --write the tool reports what it would change and writes nothing.
+  py -3.12 tools/naming/wrap.py --batch B12aw B12bw [--write]
+Without --write the tool reports what it would change and writes nothing. Several batches
+are wrapped as one: give them together when one holds the [adl] row of an overload and
+another batch of its lot moves the type it takes (B12aw and B12bw; the tool says so).
 """
 from __future__ import annotations
 
@@ -119,11 +140,9 @@ def _skip_requires(texts, k):
     return k
 
 
-def head_info(texts):
-    """What a namespace-level statement declares: list of (kind, name, qualifiers).
-
-    `texts` are the code-token texts of the statement up to its body or its end.
-    """
+def _head_start(texts):
+    """Index of the first token after the attributes, template heads and requires-clauses
+    that open a declaration."""
     k, n = 0, len(texts)
     while k < n:
         if texts[k] == "[" and k + 1 < n and texts[k + 1] == "[":
@@ -134,6 +153,15 @@ def head_info(texts):
             k = _skip_requires(texts, k + 1)
         else:
             break
+    return k
+
+
+def head_info(texts):
+    """What a namespace-level statement declares: list of (kind, name, qualifiers).
+
+    `texts` are the code-token texts of the statement up to its body or its end.
+    """
+    k, n = _head_start(texts), len(texts)
     if k >= n:
         return []
     t = texts[k]
@@ -400,6 +428,215 @@ def assign_targets(blocks, rows, errors, rel):
             elif targets:
                 t = targets.pop()
                 s.target = t if t != b.path else None
+
+
+# --- customization points --------------------------------------------------------------
+
+IDENT = re.compile(r"[A-Za-z_]\w*$")
+TYPE_KINDS = {"type", "enum"}
+DECORATIONS = {"const", "volatile", "&", "*", "enum", "class", "struct", "union", "typename"}
+TYPE_HEAD = re.compile(r"\b(?:class|struct|union|enum)\s+(?:(?:class|struct)\s+)?"
+                       r"(?:\[\[[^\]]*\]\]\s*)?([A-Za-z_]\w*)")
+
+
+@dataclasses.dataclass
+class AdlRow(Row):
+    """A row of kind adl, read as a function row of the name it marks."""
+    param: str = ""            # the parameter type it names: to_string(E) -> E
+
+
+def customization_rows(rows):
+    """The rows, with those of kind adl (old written `to_string(E)`) turned into function rows
+    of the name they mark."""
+    out = []
+    for r in rows:
+        if r.kind == "adl":
+            name, _, rest = r.old.partition("(")
+            fields = {f: getattr(r, f) for f in Row.__dataclass_fields__}
+            fields.update(kind="function", old=name.strip())
+            r = AdlRow(**fields, param=rest.rpartition(")")[0].strip())
+        out.append(r)
+    return out
+
+
+def is_adl(r) -> bool:
+    return isinstance(r, AdlRow) or "[adl]" in r.note
+
+
+def adl_keys(rows):
+    """(name, scope) of the declarations that rows mark as customization points."""
+    return {(r.old, r.scope) for r in rows if is_adl(r)}
+
+
+def _spell(tokens):
+    out = []
+    for t in tokens:
+        if out and re.match(r"\w", t) and re.match(r"\w", out[-1][-1]):
+            out.append(" ")
+        out.append(t)
+    return "".join(out)
+
+
+def parameter_type(texts, name):
+    """The type of the one parameter of the function `name` that `texts` declare:
+    (spelling, (leading ::, [qualifier, ..., name])) for a plain, possibly qualified name,
+    or (spelling, reason) when there is none."""
+    k, n = _head_start(texts), len(texts)
+    tparams = set(texts[:k])
+    angle, j = 0, k
+    while j < n:
+        x = texts[j]
+        if x == "<" and j > 0 and IDENT.match(texts[j - 1]):
+            angle += 1
+        elif x in (">", ">>") and angle:
+            angle = max(0, angle - len(x))
+        elif x == "(" and angle == 0:
+            break
+        j += 1
+    if j >= n or texts[j - 1] != name:
+        return "", "no parameter list"
+    params, depth = [[]], 0
+    for x in texts[j + 1:_skip_balanced(texts, j, "(", ")") - 1]:
+        if x == "," and depth == 0:
+            params.append([])
+            continue
+        depth += (x in ("(", "<", "[", "{")) - (x in (")", ">", "]", "}"))
+        params[-1].append(x)
+    spelling = ", ".join(_spell(p) for p in params)
+    if not params[0]:
+        return spelling, "no parameter"
+    if len(params) > 1:
+        return spelling, f"{len(params)} parameters"
+    t = params[0]
+    if "=" in t:
+        t = t[:t.index("=")]                             # a default argument
+    t = [x for x in t if x not in DECORATIONS]
+    if len(t) >= 2 and IDENT.match(t[-1]) and IDENT.match(t[-2]):
+        t = t[:-1]                                       # the parameter's own name
+    glob = t[:1] == ["::"]
+    t = t[1:] if glob else t
+    words = t[0::2]
+    if len(t) % 2 == 0 or any(x != "::" for x in t[1::2]) \
+            or not all(IDENT.match(w) for w in words):
+        return spelling, "not a plain type name"
+    spelling = ("::" if glob else "") + "::".join(words)
+    if words[0] in tparams:
+        return spelling, f"{words[0]} is a template parameter"
+    return spelling, (glob, words)
+
+
+def type_declarations(blocks):
+    """(namespace path, name) of the classes and enums declared at namespace scope."""
+    return {(b.path, name) for b in blocks for s in b.stmts
+            for kind, name, quals in s.declares if kind == "type" and not quals}
+
+
+class TypeIndex:
+    """The namespaces that declare a class or an enum, read from a set of files. A file is
+    parsed only when its text declares the name asked for."""
+
+    def __init__(self, texts):
+        self.texts = texts                               # rel -> text
+        self.heads = {rel: set(TYPE_HEAD.findall(t)) for rel, t in texts.items()}
+        self.decls = {}                                  # rel -> type_declarations
+
+    def declares(self, ns, name):
+        for rel, heads in self.heads.items():
+            if name in heads:
+                if rel not in self.decls:
+                    self.decls[rel] = type_declarations(parse(self.texts[rel])[2])
+                if (ns, name) in self.decls[rel]:
+                    return True
+        return False
+
+
+def enclosing(path):
+    """A namespace and the namespaces around it, innermost first, the global one last."""
+    parts = path.split("::") if path else []
+    return ["::".join(parts[:k]) for k in range(len(parts), -1, -1)]
+
+
+def type_home(glob, words, scope, declared):
+    """(namespace, name) of the namespace-level class or enum that a type written in
+    namespace `scope` names, or that holds it (Options::Mode), looked up from `scope`
+    outward as the compiler does."""
+    for base in [""] if glob else enclosing(scope):
+        for k in reversed(range(len(words))):
+            ns = join(base, "::".join(words[:k]))
+            if declared(ns, words[k]):
+                return ns, words[k]
+    return None
+
+
+def home_after(ns, name, rows):
+    """Namespace of a class or enum after the batch: the target of its row, else where it is."""
+    for r in rows:
+        if r.kind in TYPE_KINDS and r.old == name and r.scope == ns \
+                and not is_class_scope(r.new_ns):
+            return r.new_ns
+    return ns
+
+
+@dataclasses.dataclass
+class Route:
+    """Where an overload of a customization point goes."""
+    name: str
+    sig: str                   # labels(Profile)
+    now: str                   # its namespace before the wrap
+    target: str
+    how: str                   # what placed it, for the notes
+    owner: tuple | None = None  # (namespace, name) of the type it takes, when found
+
+
+def route_adl(toks, code, blocks, rows, rel, declared, errors, routes):
+    """Targets of the overloads of customization points. Argument-dependent lookup finds
+    labels(E) and to_string(E) only in the namespace of E, so each overload goes where the
+    class or enum it takes is after the batch. The target of its rows is the fallback, used
+    when that type cannot be found; a row of kind adl is the fallback of the overloads that
+    take its type. Each overload is recorded in `routes` as a Route."""
+    keyed = collections.defaultdict(list)
+    for r in rows:
+        if r.kind in NAMESPACE_KINDS:
+            keyed[(r.old, r.scope)].append(r)
+    keys = {k for k, rs in keyed.items() if any(is_adl(r) for r in rs)}
+    for b in blocks:
+        for s in b.stmts:
+            hits = [(kind, name) for kind, name, quals in s.declares
+                    if (name, b.path) in keys and not quals]
+            if not hits:
+                continue
+            kind, name = hits[0]
+            texts = [toks[c].text for c in code[s.first:s.last + 1]]
+            spelling, written = parameter_type(texts, name) if kind == "function" \
+                else ("", f"a {kind}, not a function")
+            leaf, found = None, None
+            if isinstance(written, tuple):
+                glob, words = written
+                leaf = words[-1]
+                found = type_home(glob, words, b.path, declared)
+                reason = f"no class or enum {spelling} around '{b.path}' in the files read"
+            else:
+                reason = written
+            sig = f"{name}({spelling})"
+            rs = keyed[(name, b.path)]
+            typed = [r for r in rs if getattr(r, "param", "")
+                     and r.param.rsplit("::", 1)[-1] == leaf]
+            if found:
+                target, owner = home_after(*found, rows), join(*found)
+                how = f"follows {owner} to {target}" if target != b.path \
+                    else f"stays in '{target}' with {owner}"
+                how += "".join(f" (row {r.id} said {r.new_ns})" for r in typed
+                               if r.new_ns != target)
+            else:
+                fallback = typed or [r for r in rs if not getattr(r, "param", "")] or rs
+                targets = sorted({r.new_ns for r in fallback})
+                if len(targets) > 1:
+                    errors.append(f"{rel}: {sig} ({reason}) has rows to {targets}")
+                    continue
+                target = targets[0]
+                how = f"follows row {fallback[0].id} to {target} (fallback: {reason})"
+            s.target = target if target != b.path else None
+            routes.append(Route(name, sig, b.path, target, how, found))
 
 
 def closer_span(text, b):
@@ -689,26 +926,36 @@ def declaration_counts(text, rows):
     return out
 
 
-def misplaced(old_text, new_text, rows):
+def misplaced(old_text, new_text, rows, adl_moves=()):
     """Names whose declarations did not land where the rows send them.
 
     For each name, every path that a row moves away from must be empty after the edit and
     every target must hold what it held before plus what its rows moved in. Rows that go
-    into a class are interface steps and are left out.
+    into a class are interface steps and are left out. The overloads of customization
+    points move one by one: `adl_moves` lists them as (name, namespace now, target).
     """
     before, after = declaration_counts(old_text, rows), declaration_counts(new_text, rows)
+    keys = adl_keys(rows)
     by_name = collections.defaultdict(list)
     for r in rows:
-        if r.kind in NAMESPACE_KINDS and r.scope != r.new_ns and not is_class_scope(r.new_ns):
+        if r.kind in NAMESPACE_KINDS and r.scope != r.new_ns and not is_class_scope(r.new_ns) \
+                and (r.old, r.scope) not in keys:
             by_name[r.old].append(r)
+    moves = collections.defaultdict(list)
+    for name, source, target in adl_moves:
+        moves[name].append((source, target))
     bad = []
-    for name, rs in by_name.items():
+    for name in list(by_name) + [n for n in moves if n not in by_name]:
+        rs = by_name.get(name, [])
         sources = {r.scope for r in rs}
         expect = collections.Counter()
-        for path in sources | {r.new_ns for r in rs}:
+        for path in sources | {r.new_ns for r in rs} | {p for m in moves[name] for p in m}:
             expect[path] = 0 if path in sources else before[(name, path)]
         for r in rs:
             expect[r.new_ns] += before[(name, r.scope)]
+        for source, target in moves[name]:
+            expect[source] -= 1
+            expect[target] += 1
         for path, n in expect.items():
             if after[(name, path)] != n:
                 bad.append(f"{name}: expected {n} declarations in '{path}' after the edit, "
@@ -722,11 +969,15 @@ def is_forward(toks, code, s) -> bool:
     return "{" not in texts and any(t in ("class", "struct", "union") for t in texts)
 
 
-def wrap_text(text, rel, rows, notes=None, forward=None):
+def wrap_text(text, rel, rows, notes=None, forward=None, types=None, routes=None):
     """Wrap one file. Returns (new_text, moved_names, errors). `forward`, when given, is
-    filled with the moved names that this file only forward-declares."""
+    filled with the moved names that this file only forward-declares. `types`, a TypeIndex,
+    finds the classes and enums of other files that customization points take; `routes`,
+    when given, is filled as route_adl does."""
     errors = []
     notes = [] if notes is None else notes
+    routes = [] if routes is None else routes
+    rows = customization_rows(rows)
     names = {r.old for r in rows if r.kind in NAMESPACE_KINDS}
     if not names & set(re.findall(r"[A-Za-z_]\w*", text)):
         return text, [], []
@@ -734,7 +985,13 @@ def wrap_text(text, rel, rows, notes=None, forward=None):
     for b in blocks:
         for s in b.stmts:
             attach_extents(text, toks, code, s)
-    assign_targets(blocks, rows, errors, rel)
+    keys = adl_keys(rows)
+    assign_targets(blocks, [r for r in rows if (r.old, r.scope) not in keys], errors, rel)
+    local = type_declarations(blocks)
+
+    def declared(ns, name):
+        return (ns, name) in local or (types is not None and types.declares(ns, name))
+    route_adl(toks, code, blocks, rows, rel, declared, errors, routes)
     planner = Planner(text, rel, errors, notes)
     for b in blocks:                               # pre-order: outer blocks first
         planner.plan(b)
@@ -752,10 +1009,17 @@ def wrap_text(text, rel, rows, notes=None, forward=None):
         new_text = drop_empty_namespaces(text, apply_edits(text, planner.edits))
     except ValueError as e:
         return text, [], [f"{rel}: {e}"]
-    left = misplaced(text, new_text, rows)
+    left = misplaced(text, new_text, rows, [(r.name, r.now, r.target) for r in routes
+                                            if r.target != r.now
+                                            and not is_class_scope(r.target)])
     if left:
         return text, [], [f"{rel}: {m}" for m in left]
     return new_text, moved, []
+
+
+def lot_of(batch):
+    """The lot of a batch: B12aw and B12bw (and B12a) belong to B12."""
+    return re.sub(r"[a-z]*$", "", batch)
 
 
 def batch_headers(root: pathlib.Path, spaces: set[str]) -> set[str]:
@@ -771,10 +1035,18 @@ def batch_headers(root: pathlib.Path, spaces: set[str]) -> set[str]:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(
+        description=__doc__.split("\n")[0],
+        epilog="Customization points: a row with [adl] in its note, or a row of kind adl "
+               "(old written to_string(E)), marks its name in its scope as found by "
+               "argument-dependent lookup. Each overload then goes to the namespace of its "
+               "parameter's type after the batch; the row's target is only the fallback. "
+               "See the module docstring.")
     ap.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parents[2]))
     ap.add_argument("--table", default="tools/naming/renames.csv")
-    ap.add_argument("--batch", required=True)
+    ap.add_argument("--batch", nargs="+", required=True,
+                    help="the wrap batch; several (B12aw B12bw) are wrapped as one, so that "
+                         "an overload whose type the other batch moves follows it")
     ap.add_argument("--paths", nargs="*")
     ap.add_argument("--namespaces", nargs="*",
                     help="namespaces whose headers the batch wraps (default: from the rows)")
@@ -782,9 +1054,11 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     root = pathlib.Path(args.root)
     table = pathlib.Path(args.table)
-    rows = load_rows(table if table.is_absolute() else root / table, args.batch)
+    table = table if table.is_absolute() else root / table
+    rows = customization_rows([r for b in args.batch for r in load_rows(table, b)])
+    batch = " ".join(args.batch)
     if not rows:
-        print(f"no rows for batch {args.batch}")
+        print(f"no rows for batch {batch}")
         return 2
     unapproved = [r.id for r in rows if r.approved.lower() not in ("yes", "y", "1", "true")]
     if unapproved and args.write:
@@ -794,33 +1068,63 @@ def main(argv=None) -> int:
                  {r.new_ns.split("::")[1] for r in rows if r.new_ns.startswith("fall_n::")})
     batch_files = batch_headers(root, spaces)
     changed, errors, notes, moved = {}, [], [], collections.Counter()
-    results, declared_in = [], collections.Counter()
+    results, declared_in, routed = [], collections.Counter(), collections.Counter()
+    keys = adl_keys(rows)
+    notes += [f"row {r.id}: {r.old} in '{r.scope}' is a customization point (another row "
+              f"says so) but its note has no [adl]: apply.py will qualify its uses with "
+              f"{r.new_ns}" for r in rows if (r.old, r.scope) in keys and not is_adl(r)]
+    # other batches of the lot (B12bw for B12aw), whose rows may move the type of an overload
+    lots = {lot_of(b) for b in args.batch}
+    others = [r for r in customization_rows(load_rows(table, None))
+              if r.batch not in args.batch and lot_of(r.batch) in lots]
+    moved_later = {(r.scope, r.old): r for r in others if r.kind in TYPE_KINDS
+                   and r.new_ns != r.scope and not is_class_scope(r.new_ns)}
+    adl_later = {(r.old, r.scope, r.batch) for r in others if is_adl(r)}
+    texts = {}
     for f in source_files(root, args.paths):
-        rel = f.relative_to(root).as_posix()
         with open(f, encoding="utf-8", errors="replace", newline="") as fh:
-            text = fh.read()
-        file_notes, forward = [], set()
-        new_text, names, errs = wrap_text(text, rel, rows, file_notes, forward)
-        results.append((f, rel, text, new_text, list(names), errs, file_notes))
-        declared_in.update(set(names) - forward)    # a forward declaration is no other entity
-    for f, rel, text, new_text, names, errs, file_notes in results:
+            texts[f] = fh.read()
+    types = TypeIndex({f.relative_to(root).as_posix(): t for f, t in texts.items()
+                       if f.suffix in (".hh", ".h", ".hpp")})
+    for f, text in texts.items():
+        rel = f.relative_to(root).as_posix()
+        file_notes, forward, file_routes = [], set(), []
+        new_text, names, errs = wrap_text(text, rel, rows, file_notes, forward, types,
+                                          file_routes)
+        declares = set(names) | {r.name for r in file_routes}   # moved or staying overloads
+        results.append((f, rel, text, new_text, list(names), declares, errs, file_notes,
+                        file_routes))
+        declared_in.update(declares - forward)      # a forward declaration is no other entity
+    for f, rel, text, new_text, names, declares, errs, file_notes, file_routes in results:
         if rel not in batch_files and (errs or new_text != text):
-            shared = sorted({n for n in names if declared_in[n] > 1})
+            shared = sorted({n for n in declares if declared_in[n] > 1})
             if shared or errs:
                 if new_text != text or errs:
                     notes.append(f"{rel}: not a header of the batch; left alone "
                                  f"({', '.join(shared) or 'wrap errors'} also declared elsewhere)"
                                  if shared else f"{rel}: not a header of the batch; left alone")
+                    notes += [f"{rel}: {r.sig} {r.how}, but the file is left alone: move it "
+                              f"by hand" for r in file_routes if r.owner and r.target != r.now]
                 continue
         errors += errs
+        if rel in batch_files or new_text != text:
+            for r in file_routes:
+                notes.append(f"{rel}: {r.sig} {r.how}")
+                later = moved_later.get(r.owner) if r.target == r.now else None
+                if later and (r.name, r.now, later.batch) not in adl_later:
+                    notes.append(f"{rel}: {r.sig} stays behind when batch {later.batch} "
+                                 f"moves {join(*r.owner)} to {later.new_ns} (no [adl] row "
+                                 f"there): wrap the batches together, --batch {batch} "
+                                 f"{later.batch}")
         notes += file_notes
+        routed.update(r.name for r in file_routes)
         if new_text != text:
             changed[f] = new_text
             moved.update(names)
     manual = {r.old for r in rows if is_class_scope(r.new_ns)}
     missing = sorted(r.old for r in rows if r.kind in NAMESPACE_KINDS and moved[r.old] == 0
-                     and r.old not in manual)
-    print(f"batch {args.batch}: rows {len(rows)}  files changed {len(changed)}  "
+                     and r.old not in manual and r.old not in routed)
+    print(f"batch {batch}: rows {len(rows)}  files changed {len(changed)}  "
           f"declarations moved {sum(moved.values())}")
     for e in errors:
         print("  error   " + e)
