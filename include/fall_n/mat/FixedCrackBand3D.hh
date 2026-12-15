@@ -34,9 +34,6 @@ struct FixedCrackBandConcrete3DState {
     std::array<double, 3> kappa{0.0, 0.0, 0.0};
     /// Tensile damage d(κ_a) of each crack-basis axis [-].
     std::array<double, 3> damage{0.0, 0.0, 0.0};
-    /// Most compressive principal strain reached at a commit [-]. Recorded; the stress does not
-    /// depend on it.
-    double eps_min{0.0};
 
     /// Strain of the last commit, [ε_xx, ε_yy, ε_zz, γ_yz, γ_xz, γ_xy] with engineering shear [-].
     Vec6 eps_committed = Vec6::Zero();
@@ -236,15 +233,6 @@ private:
         return sig;
     }
 
-    /// Strain object that holds six Voigt components; the law does not call it.
-    [[nodiscard]] static strain_type strain_from_components(
-        const Vec6& components) noexcept
-    {
-        strain_type strain;
-        strain.set_components(components);
-        return strain;
-    }
-
     /// Voigt vector of a symmetric tensor with the shear entries copied, the stress convention.
     [[nodiscard]] static Vec6 voigt_from_tensor(
         const Mat3& tensor) noexcept
@@ -422,21 +410,6 @@ private:
         }
         return crack_closure_factor(strain_component, kappa) *
                compression_stress(strain_component);
-    }
-
-    /// Opening-dependent shear retention floor of an axis with largest strain κ [-]; the law does
-    /// not call it.
-    [[nodiscard]] double residual_shear_stiffness_ratio(
-        double kappa_pair) const noexcept
-    {
-        return opening_floor(
-            shear_transfer_parameters(),
-            {.opening_strain =
-                 std::max(kappa_pair - crack_onset_strain(), 0.0),
-             .normal_strain =
-                 std::max(kappa_pair - crack_onset_strain(), 0.0),
-             .damage = 1.0,
-             .cracking_strain = crack_onset_strain()});
     }
 
     /// Parameters of the crack shear transfer law, without stirrup floor and strut shield.
@@ -736,8 +709,6 @@ private:
                 next.crack_closed[static_cast<std::size_t>(i)] = eps_i <= 0.0;
             }
         }
-        next.eps_min =
-            std::min(alpha.eps_min, principal.values(0));
         return next;
     }
 

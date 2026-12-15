@@ -601,18 +601,6 @@ private:
                compression_stress(strain_component);
     }
 
-    /// Opening-dependent shear retention floor at κ [-]; the law does not call it.
-    [[nodiscard]] double residual_shear_stiffness_ratio(
-        double kappa) const noexcept
-    {
-        return opening_floor(
-            shear_transfer_parameters(),
-            {.opening_strain = std::max(kappa - crack_onset_strain(), 0.0),
-             .normal_strain = std::max(kappa - crack_onset_strain(), 0.0),
-             .damage = damage_from_kappa(kappa),
-             .cracking_strain = crack_onset_strain()});
-    }
-
     /// Parameters of the crack shear transfer law, with the stirrup floor and the strut shield.
     [[nodiscard]] ShearRetention
     shear_transfer_parameters() const noexcept
