@@ -793,6 +793,115 @@ CONTROL = frozenset({"if", "for", "while", "switch", "return", "sizeof", "aligno
                      "decltype", "noexcept", "requires", "static_assert", "alignas"})
 
 
+# words that can precede an expression, so `word name(` is not a declaration of name
+NOT_A_TYPE = frozenset({"return", "co_return", "co_yield", "co_await", "throw", "else", "case",
+                        "do", "new", "delete", "goto", "sizeof", "alignof", "typeid", "using",
+                        "namespace", "struct", "class", "enum", "union", "typename",
+                        "template", "operator", "public", "private", "protected", "if", "for",
+                        "while", "switch", "decltype", "noexcept", "requires",
+                        "static_assert", "and", "or", "not", "static_cast", "const_cast",
+                        "reinterpret_cast", "dynamic_cast"})
+# tokens before a '{' that opens a block of statements (a function body or a nested block)
+BLOCK_LEAD = frozenset({")", "else", "do", "try", ";", "{", "}", "const", "noexcept",
+                        "override", "final", "mutable"})
+
+
+# tokens that end the stretch before a declaration: the start of a statement or of a
+# for-init or condition
+STATEMENT_START = frozenset({"{", "}", ";", "("})
+# keywords that may precede the type of a declaration
+DECL_SPECIFIERS = frozenset({"const", "constexpr", "constinit", "static", "volatile",
+                             "unsigned", "signed", "long", "short", "inline", "thread_local",
+                             "auto", "mutable", "register", "typename"})
+
+
+def declares(toks, i: int) -> bool:
+    """Whether identifier toks[i] is the declarator of a variable: the tokens between the start
+    of its statement and it spell only a type (identifiers that are not keywords of an
+    expression, `::`, balanced template arguments, and `*`, `&` or `&&`), at least one of
+    them. `std::normal_distribution<double> step(0.0, s)` declares step; `-1 + i * spacing(n)`,
+    `return step(t)` and `f(a, step(t))` do not."""
+    k, angle, seen_type = i - 1, 0, False
+    while k >= 0:
+        tx, kind = toks[k].text, toks[k].kind
+        if angle == 0 and tx in STATEMENT_START:
+            break
+        if tx in (">", ">>"):
+            angle += 2 if tx == ">>" else 1
+        elif tx == "<":
+            if angle == 0:
+                return False                   # a comparison, not template arguments
+            angle -= 1
+        elif tx == ",":
+            if angle == 0:
+                return False                   # an argument list, not a type
+        elif tx in ("*", "&", "&&"):
+            if angle == 0 and seen_type:
+                return False                   # `a * b`: the operator follows an operand
+        elif tx == "::":
+            pass
+        elif kind == "id":
+            if tx in NOT_A_TYPE:
+                return False
+            if angle == 0 and tx not in DECL_SPECIFIERS:
+                seen_type = True
+        elif angle > 0 and kind in ("num", "number", "int", "lit"):
+            pass                                # a non-type template argument
+        else:
+            return False
+        k -= 1
+    if angle != 0:
+        return False
+    return seen_type
+
+
+def local_variable_scopes(text: str) -> dict:
+    """Map a name -> line ranges where it names a variable declared in a block: from the
+    declarator to the closing brace of the innermost enclosing block. Inside such a range an
+    unqualified use of the name is the variable, not a namespace entity of the same name
+    (`std::normal_distribution<double> step(0.0, s); x += step(rng);`). Member rows do not
+    use it: inside a class, a member row renames a local of the same name together with its
+    uses, which keeps the code consistent.
+
+    A declarator is an identifier that follows a type (an identifier that is not a keyword of
+    an expression, a closing '>', or '&', '&&' or '*' after one of these) and is followed by
+    '(', '{', '=', ';', ',', '[' or ':'. Only declarators inside a block count, so the
+    declarations of the entities themselves, at namespace or class scope, are not included."""
+    toks = [t for t in tokenize(text) if t.kind not in ("ws", "lc", "bc", "str", "chr", "raw")]
+    n = len(toks)
+    match, stack = {}, []
+    for i, t in enumerate(toks):
+        if t.text == "{":
+            stack.append(i)
+        elif t.text == "}" and stack:
+            match[stack.pop()] = i
+    out = collections.defaultdict(list)
+    opened = []                                  # every open brace: (index, is_block)
+    for i, t in enumerate(toks):
+        if t.text == "{":
+            is_block = i > 0 and toks[i - 1].text in BLOCK_LEAD
+            opened.append((i, is_block))
+            continue
+        if t.text == "}":
+            if opened:
+                opened.pop()
+            continue
+        if t.kind != "id" or not opened or not opened[-1][1] or i == 0 or i + 1 >= n:
+            continue
+        if toks[i + 1].text not in ("(", "{", "=", ";", ",", "[", ":"):
+            continue
+        if toks[i + 1].text == ":" and i + 2 < n and toks[i + 2].text == ":":
+            continue                             # name::member, not a declarator
+        if not declares(toks, i):
+            continue
+        brace = opened[-1][0]
+        end = match.get(brace)
+        if end is None:
+            continue
+        out[t.text].append((t.line, toks[end].line))
+    return out
+
+
 def parameter_scopes(text: str) -> dict:
     """Map a name -> line ranges where it names a parameter of a function or a lambda: from
     the opening parenthesis of the parameter list to the closing brace of the body. Inside
@@ -1144,6 +1253,7 @@ def rename_text(text: str, rel: str, rows: list[Row], forced=None, owners=None,
         return text, per_row, ambiguous, errors
     toks = tokenize(text)
     params = parameter_scopes(text)
+    locals_ = local_variable_scopes(text)
     splits = split_directives(text, rows, moves) if moves else {}
     edits = rewrite_namespace_names(text, toks, moves, splits) if moves else []
     local = local_scopes(text)
@@ -1163,15 +1273,19 @@ def rename_text(text: str, rel: str, rows: list[Row], forced=None, owners=None,
             continue
         ns_rows = [r for r in rs if r.kind in NAMESPACE_KINDS]
         mem_rows = [r for r in rs if r.kind in MEMBER_KINDS]
-        if (ns_rows or mem_rows) and not site.qualifiers and not site.member_access \
-                and any(a <= t.line <= b for a, b in params.get(t.text, ())):
-            continue                               # a parameter of the enclosing function
         file_rows = [r for r in rs if r.kind in FILE_KINDS and r.scope == "file:" + rel]
         if file_rows and not site.member_access and not site.qualifiers:
-            # a local or a template parameter is never reached through `.`, `->` or `::`
+            # a row for the locals of this file renames them, parameters included; a local or a
+            # template parameter is never reached through `.`, `->` or `::`
             edits.append((t.start, t.start + len(t.text), file_rows[0].new))
             per_row[file_rows[0].id] += 1
             continue
+        if (ns_rows or mem_rows) and not site.qualifiers and not site.member_access \
+                and any(a <= t.line <= b for a, b in params.get(t.text, ())):
+            continue                               # a parameter of the enclosing function
+        if ns_rows and not mem_rows and not site.qualifiers and not site.member_access \
+                and any(a <= t.line <= b for a, b in locals_.get(t.text, ())):
+            continue                               # a local variable hides a namespace entity
         if mem_rows:
             covered = {r.scope.split(":", 1)[1].split("::")[-1] for r in mem_rows}
             row = resolve_member(

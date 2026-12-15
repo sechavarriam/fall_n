@@ -558,6 +558,54 @@ def check_locals():
     return 0
 
 
+SHADOW = {
+    "src/time.hh": """#pragma once
+namespace fall_n::old {
+inline double step(double t) { return t > 0.0 ? 1.0 : 0.0; }
+inline double ramp(double t, double i) {
+    double y = -1 + i * step(t);
+    return y + (t > step(t) ? 1.0 : 0.0);
+}
+}
+""",
+    "src/user.hh": """#pragma once
+#include <random>
+#include "time.hh"
+namespace fall_n::optim {
+inline double jitter(std::mt19937& rng, double t) {
+    std::normal_distribution<double> step(0.0, 1.0);
+    double x = step(rng);
+    return x + old::step(t);
+}
+inline double later(double t) { return old::step(t); }
+}
+""",
+    "tools/naming/renames.csv": """id,batch,kind,old,new,scope,docs,note,approved
+1,S,function,step,fall_n::bc::step,fall_n::old,code,,yes
+""",
+}
+
+
+def check_shadow():
+    """A local variable named like a function of the batch hides it inside its block."""
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp)
+        for rel, text in SHADOW.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text, encoding="utf-8", newline="\n")
+        p = run(root, "S")
+        text = (root / "src/user.hh").read_text(encoding="utf-8")
+        text += (root / "src/time.hh").read_text(encoding="utf-8")
+        want = ["double x = step(rng);", "std::normal_distribution<double> step(0.0, 1.0);",
+                "return x + bc::step(t);", "inline double later(double t) { return bc::step(t); }",
+                "double y = -1 + i * bc::step(t);", "return y + (t > bc::step(t) ? 1.0 : 0.0);"]
+        missing = [w for w in want if w not in text]
+        if p.returncode != 0 or missing:
+            print(f"batch S: missing {missing}\n{p.stdout}{text}")
+            return 1
+    return 0
+
+
 REQUIRES_TEXT = """template <class G>
 concept Shape = requires(const G& g) {
     { g.area()     } -> std::convertible_to<double>;
@@ -628,6 +676,7 @@ def main():
     failures += check_hidden()
     failures += check_requires()
     failures += check_locals()
+    failures += check_shadow()
     print("ok" if not failures else f"{failures} failures")
     return 1 if failures else 0
 
