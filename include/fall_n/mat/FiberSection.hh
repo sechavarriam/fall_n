@@ -9,6 +9,7 @@
 /// [Spacone1996_FibreBeamColumnModel] and [Li2013_FiberSectionTimoshenkoElementOpenSees].
 
 #include <cmath>
+#include <concepts>
 #include <cstddef>
 #include <span>
 #include <vector>
@@ -70,8 +71,7 @@ struct Fiber {
 ///
 /// FiberSection::stress() and FiberSection::tangent() overwrite it on every call; commit() and
 /// add_fiber() update num_fibers only. It is the state_type that mat::InelasticLaw requires, while
-/// the fiber histories live in the Material of each fiber. The two-component (Euler–Bernoulli)
-/// space leaves moment_y and moment_z unwritten.
+/// the fiber histories live in the Material of each fiber.
 struct SectionReport {
     std::size_t num_fibers{0};       ///< Number of fibers of the section.
     double      max_fiber_strain{0}; ///< Largest fiber strain of the last evaluation [-].
@@ -101,9 +101,12 @@ struct SectionReport {
 /// methods, so concurrent calls on one object are not safe.
 ///
 /// \tparam BeamPolicy  beam constitutive space mat::BeamSpace<N, Dim>: mat::Timoshenko3D (N = 6),
-///                     mat::Timoshenko2D (N = 3) or mat::EulerBernoulli2D (N = 2). The template
-///                     is not constrained, and any N other than 6 and 3 takes the N = 2 rules.
+///                     mat::Timoshenko2D (N = 3) or mat::EulerBernoulli2D (N = 2). The fiber
+///                     strain above holds for these three spaces only, and no other is accepted.
 template <typename BeamPolicy>
+    requires (std::same_as<BeamPolicy, Timoshenko3D> ||
+              std::same_as<BeamPolicy, Timoshenko2D> ||
+              std::same_as<BeamPolicy, EulerBernoulli2D>)
 class FiberSection {
 
 public:
@@ -291,7 +294,7 @@ private:
         if constexpr (num_components == 6) {
             state_.moment_y = f[1];
             state_.moment_z = f[2];
-        } else if constexpr (num_components == 3) {
+        } else {
             state_.moment_y = f[1];
             state_.moment_z = 0.0;
         }

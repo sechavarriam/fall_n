@@ -1121,3 +1121,43 @@ TEST_CASE("fiber section built fiber by fiber has the modulus and area of the li
     CHECK(approx(grown.young_modulus(), from_list.young_modulus(), 1e-12));
     CHECK(approx(grown.total_area(), from_list.total_area(), 1e-12));
 }
+
+
+// =============================================================================
+//  TEST 20: FiberSection — Euler–Bernoulli space and the spaces it accepts
+// =============================================================================
+
+TEST_CASE("Euler-Bernoulli fiber section reports the moment it integrates") {
+    // Two fibers of area A at ±d: N = 2 E A ε₀ and M = 2 E A d² κ.
+    const double E = 30000.0, A = 0.05, d = 0.2, eps = 1.0e-4, kappa = 2.0e-3;
+    std::vector<fall_n::mat::Fiber> fibers;
+    fibers.emplace_back(-d, A, fall_n::make_elastic_uniaxial_material(E));
+    fibers.emplace_back(+d, A, fall_n::make_elastic_uniaxial_material(E));
+    const fall_n::mat::FiberSection<fall_n::mat::EulerBernoulli2D> section{
+        E / 2.4, 5.0 / 6.0, std::move(fibers)};
+
+    const auto s = section.stress(fall_n::mat::BeamStrain<2, 2>{eps, kappa});
+    CHECK(approx(s.components()(0), 2.0 * E * A * eps, 1e-12));
+    CHECK(approx(s.components()(1), 2.0 * E * A * d * d * kappa, 1e-12));
+
+    CHECK(approx(section.state().axial_force, 2.0 * E * A * eps, 1e-12));
+    CHECK(approx(section.state().moment_y, 2.0 * E * A * d * d * kappa, 1e-12));
+    CHECK(section.state().moment_z == 0.0);
+}
+
+namespace {
+
+template <class Space>
+concept HasFiberSection = requires { typename fall_n::mat::FiberSection<Space>; };
+
+} // namespace
+
+TEST_CASE("fiber section accepts beam spaces only") {
+    // A solid has six strain components too, but ε = ε₀ − z κ_y + y κ_z does not describe it.
+    CHECK(HasFiberSection<fall_n::mat::Timoshenko3D>);
+    CHECK(HasFiberSection<fall_n::mat::Timoshenko2D>);
+    CHECK(HasFiberSection<fall_n::mat::EulerBernoulli2D>);
+    CHECK_FALSE(HasFiberSection<fall_n::mat::Solid3D>);
+    CHECK_FALSE(HasFiberSection<fall_n::mat::Plane2D>);
+    CHECK_FALSE(HasFiberSection<fall_n::mat::Shell3D>);
+}
