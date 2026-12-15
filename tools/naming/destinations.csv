@@ -73,13 +73,13 @@ continuum/Tensor4.hh,math/Tensor4.hh,math,public
 continuum/TensorOperations.hh,math/stress.hh,math,merge
 domain/Domain.hh,Domain.hh,mesh,public
 elements/BeamElement.hh,elem/Beam.hh,elem,public
-elements/BeamKinematicPolicy.hh,"kin/beam/{Formulation,Frame,SmallRotation,Corotational}.hh",kin,public
+elements/BeamKinematicPolicy.hh,"kin/beam/{Formulation,Axes,SmallRotation,Corotational,detail/rotation}.hh",kin,public
 elements/ContinuumElement.hh,elem/Continuum.hh,elem,public
 elements/ElementPolicy.hh,-,-,delete
 elements/FEM_Element.hh,Element.hh,elem,merge
 elements/FiniteElementConcept.hh,FiniteElement.hh,elem,public
 elements/MITCShellElement.hh,elem/Shell.hh,elem,public
-elements/MITCShellPolicy.hh,"kin/shell/{Tying4,Tying9,Tying16,jacobian}.hh",kin,public
+elements/MITCShellPolicy.hh,"kin/shell/{MITC4Shear,MITC9Shear,MITC16Shear,jacobian}.hh",kin,public
 elements/Node.hh,Node.hh,mesh,public
 elements/ShellElement.hh,-,-,delete
 elements/ShellKinematicPolicy.hh,"kin/shell/{Formulation,SmallRotation,Corotational}.hh",kin,public

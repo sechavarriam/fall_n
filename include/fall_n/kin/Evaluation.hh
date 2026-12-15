@@ -39,7 +39,7 @@ struct Evaluation {
     /// Eigen column vector with N Voigt components.
     using voigt_type = Eigen::Vector<double, static_cast<int>(num_components)>;
 
-    /// Strain–displacement matrix of the formulation [1/L]: B₀, B(F) or B_x (see above).
+    /// Strain–displacement matrix of the formulation [1/L]: B₀, B(F), B_x or B_R (see above).
     b_matrix_type    B;
     /// Strain of the formulation [-] in engineering Voigt form: ε, E, e or ε̂ (see above).
     voigt_type   strain;
