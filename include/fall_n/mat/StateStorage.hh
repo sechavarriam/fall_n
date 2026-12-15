@@ -135,7 +135,7 @@ public:
     ///
     /// \pre  the buffer is not empty (checked by an assertion in debug builds only)
     [[nodiscard]] constexpr const S& back() const noexcept {
-        assert(!values_.empty() && "DynamicHistoryStorage::back() called on empty history");
+        assert(!values_.empty() && "VectorBuffer::back() called on an empty history");
         return values_.back();
     }
 
@@ -153,7 +153,7 @@ public:
     ///
     /// \pre  i < size() (checked by an assertion in debug builds only)
     [[nodiscard]] constexpr const S& operator[](std::size_t i) const noexcept {
-        assert(i < values_.size() && "DynamicHistoryStorage index out of bounds");
+        assert(i < values_.size() && "VectorBuffer index out of bounds");
         return values_[i];
     }
 
@@ -224,7 +224,7 @@ public:
     ///
     /// \pre  the buffer is not empty (checked by an assertion in debug builds only)
     [[nodiscard]] constexpr const S& back() const noexcept {
-        assert(size_ > 0 && "CircularHistoryStorage::back() called on empty history");
+        assert(size_ > 0 && "RingBuffer::back() called on an empty history");
         const auto index = (next_ + Capacity - 1) % Capacity;
         return values_[index];
     }
@@ -247,7 +247,7 @@ public:
     ///
     /// \pre  i < size() (checked by an assertion in debug builds only)
     [[nodiscard]] constexpr const S& operator[](std::size_t i) const noexcept {
-        assert(i < size_ && "CircularHistoryStorage index out of bounds");
+        assert(i < size_ && "RingBuffer index out of bounds");
         return values_[(start() + i) % Capacity];
     }
 

@@ -220,7 +220,8 @@ public:
    /// \throws std::runtime_error  always, unless a holder overrides it
    virtual void set_state(StateRef /*state*/) {
       throw std::runtime_error(
-         "inject_internal_state: material does not support state injection");
+         "set_state: the material does not accept injected internal variables. "
+         "Check can_set_state() before the call.");
    }
 
    /// True when set_state can inject into the concrete instance. The default is false.
@@ -526,7 +527,8 @@ public:
          }
       } else {
          throw std::runtime_error(
-            "inject_internal_state: concrete material lacks set_internal_state()");
+            "set_state: neither the instance nor its law has set_state(state_type). "
+            "Check can_set_state() before the call.");
       }
    }
 
@@ -782,7 +784,8 @@ public:
          }
       } else {
          throw std::runtime_error(
-            "inject_internal_state: concrete material lacks set_internal_state()");
+            "set_state: neither the instance nor its law has set_state(state_type). "
+            "Check can_set_state() before the call.");
       }
    }
 
