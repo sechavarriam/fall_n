@@ -51,6 +51,25 @@ namespace fall_n::bc {
 /// auto window = record.trim(2.0, 8.0);  // the 6 s from t = 2 s, shifted to start at 0
 /// pattern.add_ground_motion({.axis = 0, .acceleration = window.as_time_function()});
 /// \endcode
+/// How from_knet removes the constant offset that K-NET and KiK-net counts carry.
+enum class KnetBaseline {
+    none,       ///< keep the counts as they are (default)
+    pre_event,  ///< subtract the mean of the first KnetOptions::pre_event seconds
+    record,     ///< subtract the mean of the whole record, the convention of the NIED header
+                ///< value "Max. Acc."
+};
+
+/// Options of Accelerogram::from_knet.
+struct KnetOptions {
+    /// Factor from gal to the acceleration unit of the model [-]; 0.01 gives m/s².
+    double scale = 0.01;
+    /// Offset removal; none by default.
+    KnetBaseline baseline = KnetBaseline::none;
+    /// Length of the leading window whose mean is the offset, for KnetBaseline::pre_event [T].
+    /// The first seconds of a K-NET file precede the arrival of the P wave.
+    double pre_event = 5.0;
+};
+
 class Accelerogram {
 public:
     /// Sample times t_i [T], in the order of the source. The view is valid while the record
@@ -283,23 +302,31 @@ public:
     /// over the denominator. Every integer token after the header is a count c_i, eight per
     /// line in the format. Sample i gets t_i = i Δt and a_i = scale · c_i · numerator/denominator.
     ///
-    /// Known limitation: the reader removes no offset. K-NET counts carry a constant offset,
-    /// which stays in the record; a base acceleration usually needs the mean of the pre-event
-    /// part subtracted.
+    /// The counts carry a constant offset, which the reader keeps by default. With
+    /// KnetBaseline::pre_event it subtracts the mean of the first options.pre_event seconds,
+    /// the usual estimate of that offset (Boore and Bommer, Processing of strong-motion
+    /// accelerograms, 2005); with KnetBaseline::record it subtracts the mean of the whole
+    /// record, which reproduces the "Max. Acc." value of the NIED header to its printed
+    /// precision.
     ///
-    /// \param path   the file; opened for reading
-    /// \param scale  factor from gal to the acceleration unit of the model [-]; 0.01 by default,
-    ///               which gives m/s²
+    /// \param path     the file; opened for reading
+    /// \param options  unit scale, offset removal and pre-event window
     /// \return the record, named after the file stem, with dt = Δt
     /// \throws std::runtime_error if the file cannot be opened, if no positive sampling
     ///         frequency is found, if no "Scale Factor" line with a nonzero numerator and
     ///         denominator is found, or if fewer than two samples are read
+    /// \throws std::invalid_argument if options.pre_event is not positive with
+    ///         KnetBaseline::pre_event
     /// \throws std::invalid_argument or std::out_of_range from std::stod if a header value
     ///         read does not parse as a number
     [[nodiscard]] static Accelerogram from_knet(
         const std::filesystem::path& path,
-        double scale = 0.01)          // default: gal → m/s²
+        KnetOptions options = {})
     {
+        const double scale = options.scale;
+        if (options.baseline == KnetBaseline::pre_event && !(options.pre_event > 0.0))
+            throw std::invalid_argument(
+                "bc::Accelerogram::from_knet: the pre-event window must be positive");
         std::ifstream ifs(path);
         if (!ifs.is_open())
             throw std::runtime_error(
@@ -388,7 +415,27 @@ public:
                 "bc::Accelerogram::from_knet: need ≥ 2 data points in '" +
                 path.string() + "'");
 
+        if (options.baseline != KnetBaseline::none) {
+            std::size_t n = rec.values_.size();
+            if (options.baseline == KnetBaseline::pre_event) {
+                const auto window = static_cast<std::size_t>(
+                    std::llround(options.pre_event / rec.dt_));
+                n = std::clamp<std::size_t>(window, 1, rec.values_.size());
+            }
+            double offset = 0.0;
+            for (std::size_t i = 0; i < n; ++i) offset += rec.values_[i];
+            offset /= static_cast<double>(n);
+            for (double& a : rec.values_) a -= offset;
+        }
+
         return rec;
+    }
+
+    /// Reads a K-NET or KiK-net file with the unit factor `scale` (gal to the model unit [-])
+    /// and no offset removal; see from_knet(path, KnetOptions).
+    [[nodiscard]] static Accelerogram from_knet(const std::filesystem::path& path, double scale)
+    {
+        return from_knet(path, KnetOptions{.scale = scale});
     }
 
 

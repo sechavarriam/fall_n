@@ -10,6 +10,8 @@
 #include <cmath>
 #include <filesystem>
 #include <stdexcept>
+#include <algorithm>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -83,6 +85,83 @@ TEST_CASE("K-NET parse of the Tsukidate MYG004 EW component") {
     CHECK(record.num_samples() > 1000);
     // Strong motion
     CHECK(record.pga() > 10.0);
+}
+
+
+// The "Max. Acc." value of a K-NET header, in gal.
+double knet_header_max(const std::filesystem::path& path) {
+    std::ifstream in(path);
+    std::string line;
+    for (int h = 0; h < 17 && std::getline(in, line); ++h) {
+        if (line.find("Max. Acc.") != std::string::npos)
+            return std::stod(line.substr(line.find_last_of(' ') + 1));
+    }
+    return -1.0;
+}
+
+const char* const knet_records[] = {
+    "Tsukidate-MYG004/MYG0041103111446.NS", "Tsukidate-MYG004/MYG0041103111446.EW",
+    "Tsukidate-MYG004/MYG0041103111446.UD", "Shiogama-MYG012/MYG0121103111446.NS",
+    "Shiogama-MYG012/MYG0121103111446.EW", "Shiogama-MYG012/MYG0121103111446.UD"};
+
+// NIED prints "Max. Acc." after subtracting the mean of the whole record; with that
+// baseline the parsed peak reproduces the header to its printed precision (0.001 gal).
+TEST_CASE("K-NET whole-record baseline reproduces the NIED header maximum") {
+    for (const auto* rel : knet_records) {
+        const auto path = eq_dir() / "Japan2011" / rel;
+        if (!std::filesystem::exists(path)) {
+            MESSAGE("record not found, no checks run: " << path.string());
+            continue;
+        }
+        const auto record = fall_n::bc::Accelerogram::from_knet(
+            path, {.scale = 1.0, .baseline = fall_n::bc::KnetBaseline::record});
+        INFO(rel);
+        CHECK(std::abs(record.pga() - knet_header_max(path)) <= 1.0e-3);
+    }
+}
+
+// The pre-event baseline subtracts the mean of the first 5 s: that window then has zero mean,
+// and the peak stays within a few gal of the header (the pre-event and whole-record means
+// differ by up to 2 gal in these records).
+TEST_CASE("K-NET pre-event baseline removes the mean of the first seconds") {
+    for (const auto* rel : knet_records) {
+        const auto path = eq_dir() / "Japan2011" / rel;
+        if (!std::filesystem::exists(path)) {
+            MESSAGE("record not found, no checks run: " << path.string());
+            continue;
+        }
+        const auto record = fall_n::bc::Accelerogram::from_knet(
+            path, {.scale = 1.0, .baseline = fall_n::bc::KnetBaseline::pre_event});
+        const std::size_t n = 500;  // 5 s at 100 Hz
+        REQUIRE(std::abs(record.dt() - 0.01) < 1.0e-12);
+        double mean = 0.0;
+        for (std::size_t i = 0; i < n; ++i) mean += record.values()[i];
+        mean /= static_cast<double>(n);
+        INFO(rel);
+        CHECK(std::abs(mean) <= 1.0e-9);
+        CHECK(std::abs(record.pga() - knet_header_max(path)) <= 3.0);
+    }
+}
+
+// By default the counts keep their offset: the first 5 s of MYG012 EW average -21.823 gal,
+// with the default options and with the scale-only overload.
+TEST_CASE("K-NET keeps the offset of the counts by default") {
+    const auto path = eq_dir() / "Japan2011" / "Shiogama-MYG012" / "MYG0121103111446.EW";
+    if (!std::filesystem::exists(path)) {
+        MESSAGE("record not found, no checks run: " << path.string());
+        return;
+    }
+    const auto record = fall_n::bc::Accelerogram::from_knet(path, {.scale = 1.0});
+    const auto scaled = fall_n::bc::Accelerogram::from_knet(path, 1.0);
+    double mean = 0.0;
+    for (std::size_t i = 0; i < 500; ++i) mean += record.values()[i];
+    mean /= 500.0;
+    CHECK(std::abs(mean - (-21.823)) <= 1.0e-3);
+    CHECK(std::ranges::equal(scaled.values(), record.values()));
+    CHECK_THROWS_AS(static_cast<void>(fall_n::bc::Accelerogram::from_knet(
+                        path, {.baseline = fall_n::bc::KnetBaseline::pre_event,
+                               .pre_event = 0.0})),
+                    std::invalid_argument);
 }
 
 
