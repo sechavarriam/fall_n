@@ -1101,6 +1101,52 @@ TEST_CASE("Corotational strain is invariant under a superposed rotation in 3D") 
     CHECK((gp_superposed.rotation.matrix() - Q).norm() < 1e-10);
 }
 
+// With R held fixed the corotational virtual work gives f_I = ∫ R σ̂ ∂N_I/∂X dV: the forces of a
+// rotated element are the forces of the unrotated element turned by R, node by node, and the
+// tangent is blkdiag(R) B₀ᵀ D̂ B₀ blkdiag(Rᵀ). One integration point of the affine tetrahedron.
+TEST_CASE("Corotational forces and tangent of a rotated element are the rotated ones in 3D") {
+    Eigen::Matrix<double, Eigen::Dynamic, 3> grad(4, 3);
+    grad << -1.0, -1.0, -1.0,
+             1.0,  0.0,  0.0,
+             0.0,  1.0,  0.0,
+             0.0,  0.0,  1.0;
+    const Eigen::Matrix3d U = (Eigen::Vector3d{1.02, 0.99, 1.01}).asDiagonal();
+    const Eigen::Matrix3d Q =
+        Eigen::AngleAxisd(1.1, Eigen::Vector3d(1.0, 2.0, 2.0).normalized()).toRotationMatrix();
+    const Eigen::Matrix3d F = Q * U;
+    Eigen::VectorXd u_e = Eigen::VectorXd::Zero(12);
+    u_e.segment<3>(3) = F.col(0) - Eigen::Vector3d::UnitX();
+    u_e.segment<3>(6) = F.col(1) - Eigen::Vector3d::UnitY();
+    u_e.segment<3>(9) = F.col(2) - Eigen::Vector3d::UnitZ();
+
+    using Corot = fall_n::kin::detail::Corotational;
+    const auto gp = Corot::evaluate<3>(grad, 3, u_e);
+    REQUIRE((gp.rotation.matrix() - Q).norm() < 1e-10);
+
+    // isotropic elastic tangent in the corotated frame, engineering Voigt order
+    const double E = 30.0, nu = 0.2;
+    const double lam = E * nu / ((1.0 + nu) * (1.0 - 2.0 * nu)), mu = E / (2.0 * (1.0 + nu));
+    Eigen::Matrix<double, 6, 6> D_hat = Eigen::Matrix<double, 6, 6>::Zero();
+    D_hat.topLeftCorner<3, 3>().setConstant(lam);
+    D_hat.topLeftCorner<3, 3>() += 2.0 * mu * Eigen::Matrix3d::Identity();
+    D_hat.bottomRightCorner<3, 3>() = mu * Eigen::Matrix3d::Identity();
+    const Eigen::Vector<double, 6> sigma_hat = D_hat * gp.strain;
+
+    const Eigen::VectorXd f =
+        gp.B.transpose() * fall_n::kin::assembly_stress_voigt<Corot, 3>(sigma_hat, gp);
+    const Eigen::MatrixXd K =
+        gp.B.transpose() * fall_n::kin::assembly_tangent_matrix<Corot, 3>(D_hat, gp) * gp.B;
+
+    const auto B0 = fall_n::kin::SmallStrain::b_matrix<3>(grad, 3);
+    Eigen::MatrixXd T = Eigen::MatrixXd::Zero(12, 12);
+    for (int I = 0; I < 4; ++I) T.block<3, 3>(3 * I, 3 * I) = Q;
+    const Eigen::VectorXd f_expected = T * (B0.transpose() * sigma_hat);
+    const Eigen::MatrixXd K_expected = T * (B0.transpose() * D_hat * B0) * T.transpose();
+
+    CHECK((f - f_expected).norm() <= 1e-12 * f_expected.norm());
+    CHECK((K - K_expected).norm() <= 1e-12 * K_expected.norm());
+}
+
 TEST_CASE("Corotational tangent action matches the rotated stress increment in 3D") {
     const double theta = 0.41;
     const double c = std::cos(theta), s = std::sin(theta);

@@ -150,6 +150,32 @@ TEST_CASE("corotational path filters a rigid rotation") {
     CHECK(coro.B.rows() == 6);
 }
 
+// With R held fixed the corotational nodal forces are R σ̂ ∂N_I/∂X: B of the corotational path
+// applied to the rotated stress R σ̂ Rᵀ gives the forces of the unrotated element turned by R.
+TEST_CASE("corotational path turns the forces of the unrotated element by R") {
+    const Eigen::Matrix3d U = (Eigen::Vector3d{1.02, 0.99, 1.01}).asDiagonal();
+    const Eigen::Matrix3d Q =
+        Eigen::AngleAxisd(0.9, Eigen::Vector3d(2.0, -1.0, 2.0).normalized()).toRotationMatrix();
+    const Eigen::Matrix3d F = Q * U;
+    Eigen::VectorXd u = Eigen::VectorXd::Zero(12);
+    u.segment<3>(3) = F.col(0) - Eigen::Vector3d::UnitX();
+    u.segment<3>(6) = F.col(1) - Eigen::Vector3d::UnitY();
+    u.segment<3>(9) = F.col(2) - Eigen::Vector3d::UnitZ();
+
+    using Corot = fall_n::kin::detail::Corotational;
+    const auto coro = evaluate<Corot>(u);
+    const auto reference = evaluate<fall_n::kin::SmallStrain>(Eigen::VectorXd::Zero(12));
+    REQUIRE((coro.rotation.matrix() - Q).norm() < 1e-10);
+
+    const Eigen::Vector<double, 6> sigma_hat{3.0, -1.0, 2.0, 0.5, -0.25, 0.75};
+    const Eigen::VectorXd f =
+        coro.B.transpose() * fall_n::kin::assembly_stress_voigt<Corot, 3>(sigma_hat, coro);
+    Eigen::MatrixXd T = Eigen::MatrixXd::Zero(12, 12);
+    for (int I = 0; I < 4; ++I) T.block<3, 3>(3 * I, 3 * I) = Q;
+    const Eigen::VectorXd f_expected = T * (reference.B.transpose() * sigma_hat);
+    CHECK((f - f_expected).norm() <= 1e-12 * f_expected.norm());
+}
+
 TEST_CASE("total-Lagrangian path filters a rigid rotation") {
     const auto tl_rotation =
         evaluate<fall_n::kin::TotalLagrangian>(rigid_rotation_displacement());

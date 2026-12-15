@@ -856,15 +856,16 @@ namespace detail {
 ///
 /// At each point R is the rotation of F = RU and the corotated strain is ε̂ = sym(RᵀF) − I, which
 /// for det F > 0 is the Biot strain U − I [Holzapfel2000]. The material works in the corotated
-/// frame with ε̂, σ̂ and D̂. The element then assembles on the reference domain
-///     f = ∫_Ω₀ B₀ᵀ (R σ̂ Rᵀ) dV,   K_T = ∫_Ω₀ B₀ᵀ (T_σ D̂ T_ε) B₀ dV,
-/// with the small-strain matrix B₀ from ∂N/∂X and the Voigt rotations T_σ = stress_rotation(R) and
-/// T_ε = strain_rotation(R) [Crisfield1997_Vol2], [Belytschko2014_NonlinearFEM].
-/// Deviation from [Crisfield1997_Vol2]: the formulation reuses B₀ and a frozen-R tangent. The
-/// tangent has no ∂R/∂u term and no K_σ. The residual also differs: at fixed R,
-/// δε̂ : σ̂ = δF : (R σ̂), so node I should receive ∫ R σ̂ ∂N_I/∂X dV, while B₀ᵀ (R σ̂ Rᵀ) gives
-/// ∫ R σ̂ Rᵀ ∂N_I/∂X dV. The two agree only for R = I. Known limitation T3: the formulation is
-/// not verified; its public name is the warning alias kin::Corotational.
+/// frame with ε̂, σ̂ and D̂. With R held fixed, δε̂ = sym(Rᵀ ∇₀δu) and δε̂ : σ̂ = δF : (R σ̂), so
+/// node I receives f_I = ∫_Ω₀ R σ̂ ∂N_I/∂X dV. The element assembles
+///     f = ∫_Ω₀ B_Rᵀ (R σ̂ Rᵀ) dV,   K_T = ∫_Ω₀ B_Rᵀ (T_σ D̂ T_ε) B_R dV,
+/// where B_R is the small-strain matrix built from the rotated gradients R ∂N_I/∂X, and
+/// T_σ = stress_rotation(R) and T_ε = strain_rotation(R) are the Voigt rotations
+/// [Crisfield1997_Vol2], [Belytschko2014_NonlinearFEM]. Then B_Rᵀ voigt(R σ̂ Rᵀ) = R σ̂ ∂N_I/∂X
+/// node by node, and T_ε B_R δu = δε̂, so f and K_T are consistent at fixed R.
+/// Deviation from [Crisfield1997_Vol2]: the tangent freezes R, so it has no ∂R/∂u term and no
+/// K_σ. Known limitation T3: the formulation is not verified; its public name is the warning
+/// alias kin::Corotational.
 struct Corotational {
     /// False: R and ε̂ depend on u_e through F.
     static constexpr bool is_linear    = false;
@@ -966,10 +967,11 @@ struct Corotational {
         return SmallStrain::b_matrix<dim>(grad, ndof);
     }
 
-    /// Corotational evaluation from material gradients: F, det F, R, strain ε̂ and B = B₀.
+    /// Corotational evaluation from material gradients: F, det F, R, strain ε̂ and B = B_R.
     ///
-    /// The strain lives in the corotated frame and B₀ in the reference frame, so B₀ δu is not
-    /// δε̂; see the deviation note of the struct.
+    /// B_R is the small-strain matrix of the rotated gradients R ∂N_I/∂X, so that Bᵀ applied to
+    /// the rotated stress R σ̂ Rᵀ gives the nodal forces R σ̂ ∂N_I/∂X of the frozen-R virtual
+    /// work; see the struct.
     ///
     /// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
     /// \param grad  num_nodes × dim matrix of ∂N_I/∂X_j [1/L]
@@ -989,11 +991,13 @@ struct Corotational {
         gp.strain =
             corotated_strain<dim>(gp.F, gp.rotation)
                 .voigt_engineering();
-        gp.B = b_matrix<dim>(grad, ndof);
+        const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)> rotated_grad =
+            grad * gp.rotation.matrix().transpose();
+        gp.B = b_matrix<dim>(rotated_grad, ndof);
         return gp;
     }
 
-    /// Corotational evaluation at a natural point of a cell: F, det F, R, strain ε̂ and B = B₀.
+    /// Corotational evaluation at a natural point of a cell: F, det F, R, strain ε̂ and B = B_R.
     ///
     /// \tparam dim       spatial dimension, 1 ≤ dim ≤ 3
     /// \param geo        cell of the element; non-owning, not null (not checked)

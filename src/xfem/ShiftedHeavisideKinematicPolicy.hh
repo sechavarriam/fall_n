@@ -286,6 +286,13 @@ evaluate_shifted_heaviside_kinematics_from_slot_provider(
                 gp.F,
                 gp.rotation)
                 .voigt_engineering();
+        // B from the rotated gradients R ∂N/∂X, as in kin::detail::Corotational: with the
+        // stress rotated to R σ̂ Rᵀ, Bᵀ gives the frozen-R nodal forces R σ̂ ∂N_I/∂X.
+        gp.B = compute_shifted_heaviside_B_from_slot_provider<dim>(
+            Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>(
+                grad * gp.rotation.matrix().transpose()),
+            slot_count,
+            slot_at);
         return gp;
     } else if constexpr (std::same_as<KinematicPolicy,
                                       kin::TotalLagrangian>) {
