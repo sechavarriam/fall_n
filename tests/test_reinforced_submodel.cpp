@@ -22,7 +22,7 @@
 using namespace fall_n;
 
 TEST_CASE("reinforced domain builder") {
-    mesh::PrismaticSpec spec{
+    mesh::BoxSpec spec{
         .width  = 0.40,
         .height = 0.60,
         .length = 1.00,
@@ -50,13 +50,13 @@ TEST_CASE("reinforced domain builder") {
     const std::size_t num_rebar = 4 * static_cast<std::size_t>(spec.nz);
     const std::size_t num_total = num_hex + num_rebar;
 
-    CHECK(domain.num_elements() == num_total);
+    CHECK(domain.num_cells() == num_total);
     CHECK(range.first == num_hex);
     CHECK(range.last == num_total);
 
     // Rebar elements are 2-node lines, hex elements have 8 nodes.
-    CHECK(domain.element(range.first).num_nodes() == 2);
-    CHECK(domain.element(0).num_nodes() == 8);
+    CHECK(domain.cell(range.first).num_nodes() == 2);
+    CHECK(domain.cell(0).num_nodes() == 8);
 
     // Grid metadata
     CHECK(grid.nx == spec.nx);
@@ -71,7 +71,7 @@ TEST_CASE("reinforced domain builder") {
 
 
 TEST_CASE("reinforced solve converges and is stiffer than unreinforced") {
-    mesh::PrismaticSpec spec{
+    mesh::BoxSpec spec{
         .width  = 0.30,
         .height = 0.30,
         .length = 1.00,
@@ -88,8 +88,8 @@ TEST_CASE("reinforced solve converges and is stiffer than unreinforced") {
     unr_sub.domain = std::move(unr_rd.domain);
     unr_sub.grid   = std::move(unr_rd.grid);
 
-    auto face_min = unr_sub.grid.nodes_on_face(mesh::PrismFace::MinZ);
-    auto face_max = unr_sub.grid.nodes_on_face(mesh::PrismFace::MaxZ);
+    auto face_min = unr_sub.grid.face_nodes(mesh::BoxFace::z_min);
+    auto face_max = unr_sub.grid.face_nodes(mesh::BoxFace::z_max);
 
     for (auto nid : face_min)
         unr_sub.bc_min_z.emplace_back(static_cast<std::size_t>(nid),
@@ -122,8 +122,8 @@ TEST_CASE("reinforced solve converges and is stiffer than unreinforced") {
     rc_sub.rebar_embeddings = std::move(reinforced.embeddings);
     rc_sub.rebar_diameters  = std::move(reinforced.bar_diameters);
 
-    face_min = rc_sub.grid.nodes_on_face(mesh::PrismFace::MinZ);
-    face_max = rc_sub.grid.nodes_on_face(mesh::PrismFace::MaxZ);
+    face_min = rc_sub.grid.face_nodes(mesh::BoxFace::z_min);
+    face_max = rc_sub.grid.face_nodes(mesh::BoxFace::z_max);
 
     // Append rebar face-end nodes to BC lists
     {
@@ -186,7 +186,7 @@ TEST_CASE("reinforced solve converges and is stiffer than unreinforced") {
 // Ko-Bathe concrete model, write the VTK Gauss cloud, read it back, and check that the
 // stress, strain and crack point-data arrays are present.
 TEST_CASE("VTK Gauss-point export carries crack fields") {
-    mesh::PrismaticSpec spec{
+    mesh::BoxSpec spec{
         .width  = 0.30,
         .height = 0.30,
         .length = 1.00,
@@ -217,8 +217,8 @@ TEST_CASE("VTK Gauss-point export carries crack fields") {
     constexpr double eps_mean = 7.5e-5;
     constexpr double kappa    = 3.0e-4;   // strain gradient per metre of y
 
-    auto face_min = sub.grid.nodes_on_face(mesh::PrismFace::MinZ);
-    auto face_max = sub.grid.nodes_on_face(mesh::PrismFace::MaxZ);
+    auto face_min = sub.grid.face_nodes(mesh::BoxFace::z_min);
+    auto face_max = sub.grid.face_nodes(mesh::BoxFace::z_max);
 
     // Append rebar face-end nodes to BC lists
     {
@@ -237,14 +237,14 @@ TEST_CASE("VTK Gauss-point export carries crack fields") {
     // Structured grid ids follow nid = iz·NX·NY + iy·NX + ix, so iy (and its y) invert in
     // O(1). Rebar end nodes live past the structured range; the center bar sits at y = 0
     // and takes eps_mean directly.
-    const int nxn = sub.grid.nodes_x();
-    const int nyn = sub.grid.nodes_y();
-    const PetscInt structured_total = sub.grid.total_nodes();
+    const int nxn = sub.grid.num_nodes_x();
+    const int nyn = sub.grid.num_nodes_y();
+    const PetscInt structured_total = sub.grid.num_nodes();
     for (auto nid : face_max) {
         double y = 0.0;
         if (nid < structured_total) {
             const int iy = (static_cast<int>(nid) % (nxn * nyn)) / nxn;
-            y = sub.grid.y_coordinate(iy);
+            y = sub.grid.y(iy);
         }
         const double dz = (eps_mean + kappa * y) * spec.length;
         sub.bc_max_z.emplace_back(static_cast<std::size_t>(nid),

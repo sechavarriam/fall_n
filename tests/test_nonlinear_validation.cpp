@@ -141,7 +141,7 @@ template <typename ModelT>
 static void apply_z_traction(ModelT& M, double total_force) {
     double tz = total_force / A_face;  // uniform traction
     auto& D = M.get_domain();
-    if (!D.has_boundary_group("Load_z1")) {
+    if (!D.has_faces("Load_z1")) {
         D.create_boundary_from_plane("Load_z1", 2, L_cube);  // axis=2 (z), coord=L
     }
     M.apply_surface_traction("Load_z1", 0.0, 0.0, tz);
@@ -186,7 +186,7 @@ TEST_CASE("small-strain linear elastic reference") {
     CHECK(nl.num_iterations() <= 2);
 
     // 8 hex27 elements and 125 nodes loaded from Gmsh
-    CHECK(D.num_elements() == 8);
+    CHECK(D.num_cells() == 8);
     CHECK(D.num_nodes()   == 125);
 
     double max_uz = max_z_displacement(M);

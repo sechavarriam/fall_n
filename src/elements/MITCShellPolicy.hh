@@ -55,12 +55,12 @@ namespace mitc {
 // =============================================================================
 
 inline Eigen::Matrix2d in_plane_jacobian(
-    fall_n::mesh::ElementGeometry<3>* geometry,
+    fall_n::mesh::Cell<3>* geometry,
     const Eigen::Matrix3d& R,
     double xi, double eta)
 {
     const std::array<double, 2> pt = {xi, eta};
-    auto J = geometry->evaluate_jacobian(pt); // 3×2
+    auto J = geometry->jacobian(pt); // 3×2
 
     Eigen::Matrix<double, 2, 3> Tproj;
     Tproj.row(0) = R.row(0); // e₁
@@ -97,7 +97,7 @@ struct MITC4 {
 
     static TyingData make_tying(
         double xi_t, double eta_t,
-        fall_n::mesh::ElementGeometry<3>* geometry,
+        fall_n::mesh::Cell<3>* geometry,
         const Eigen::Matrix3d& R)
     {
         TyingData td;
@@ -125,7 +125,7 @@ struct MITC4 {
     template <int TotalDofs>
     static void compute_assumed_shear(
         double xi, double eta,
-        fall_n::mesh::ElementGeometry<3>* geometry,
+        fall_n::mesh::Cell<3>* geometry,
         const Eigen::Matrix3d& R,
         std::size_t dofs_per_node,
         Eigen::Matrix<double, 2, TotalDofs>& B_shear)
@@ -210,7 +210,7 @@ struct MITC9 {
     template <int TotalDofs>
     static void compute_assumed_shear(
         double xi, double eta,
-        fall_n::mesh::ElementGeometry<3>* geometry,
+        fall_n::mesh::Cell<3>* geometry,
         const Eigen::Matrix3d& R,
         std::size_t dofs_per_node,
         Eigen::Matrix<double, 2, TotalDofs>& B_shear)
@@ -281,8 +281,8 @@ struct MITC9 {
 
             for (std::size_t I = 0; I < n_nodes; ++I) {
                 const auto c = I * dofs_per_node;
-                const double N_I = geometry->H(I, pt);
-                const double dN_dxi_I = geometry->dH_dx(I, 0, pt);
+                const double N_I = geometry->shape(I, pt);
+                const double dN_dxi_I = geometry->shape_derivative(I, 0, pt);
 
                 // e_ξ3 at tying point for node I:
                 //   dN_I/dξ · w_I + N_I · (j(0,0)·θ₂ − j(1,0)·θ₁)
@@ -304,8 +304,8 @@ struct MITC9 {
 
             for (std::size_t I = 0; I < n_nodes; ++I) {
                 const auto c = I * dofs_per_node;
-                const double N_I = geometry->H(I, pt);
-                const double dN_deta_I = geometry->dH_dx(I, 1, pt);
+                const double N_I = geometry->shape(I, pt);
+                const double dN_deta_I = geometry->shape_derivative(I, 1, pt);
 
                 B_cov(1, c + 2) += w * dN_deta_I;
                 B_cov(1, c + 3) += w * (-j_t(1,1)) * N_I;
@@ -374,7 +374,7 @@ struct MITC16 {
     template <int TotalDofs>
     static void compute_assumed_shear(
         double xi, double eta,
-        fall_n::mesh::ElementGeometry<3>* geometry,
+        fall_n::mesh::Cell<3>* geometry,
         const Eigen::Matrix3d& R,
         std::size_t dofs_per_node,
         Eigen::Matrix<double, 2, TotalDofs>& B_shear)
@@ -442,8 +442,8 @@ struct MITC16 {
 
             for (std::size_t I = 0; I < n_nodes; ++I) {
                 const auto c = I * dofs_per_node;
-                const double N_I = geometry->H(I, pt);
-                const double dN_dxi_I = geometry->dH_dx(I, 0, pt);
+                const double N_I = geometry->shape(I, pt);
+                const double dN_dxi_I = geometry->shape_derivative(I, 0, pt);
 
                 B_cov(0, c + 2) += w * dN_dxi_I;
                 B_cov(0, c + 3) += w * (-j_t(1,0)) * N_I;
@@ -463,8 +463,8 @@ struct MITC16 {
 
             for (std::size_t I = 0; I < n_nodes; ++I) {
                 const auto c = I * dofs_per_node;
-                const double N_I = geometry->H(I, pt);
-                const double dN_deta_I = geometry->dH_dx(I, 1, pt);
+                const double N_I = geometry->shape(I, pt);
+                const double dN_deta_I = geometry->shape_derivative(I, 1, pt);
 
                 B_cov(1, c + 2) += w * dN_deta_I;
                 B_cov(1, c + 3) += w * (-j_t(1,1)) * N_I;

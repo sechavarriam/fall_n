@@ -9,7 +9,7 @@
 
 namespace fall_n::geom::detail {
 
-consteval std::size_t serendipity_num_nodes(std::size_t top_dim,
+consteval std::size_t num_serendipity_nodes(std::size_t top_dim,
                                             std::size_t order) {
     if (order == 1) {
         return std::size_t{1} << top_dim;
@@ -22,8 +22,8 @@ consteval std::size_t serendipity_num_nodes(std::size_t top_dim,
 
 template <std::size_t TopDim, std::size_t Order>
     requires (fall_n::math::Embeddable<TopDim> && (Order == 1 || Order == 2))
-consteval auto serendipity_reference_nodes() {
-    constexpr std::size_t num_nodes = serendipity_num_nodes(TopDim, Order);
+consteval auto serendipity_nodes() {
+    constexpr std::size_t num_nodes = num_serendipity_nodes(TopDim, Order);
     std::array<Point<TopDim>, num_nodes> nodes{};
 
     if constexpr (TopDim == 1) {
@@ -82,13 +82,13 @@ template <std::size_t TopDim, std::size_t Order>
 class SerendipityBasis {
 public:
     static constexpr std::size_t dim       = TopDim;
-    static constexpr std::size_t order     = Order;
-    static constexpr std::size_t num_nodes = detail::serendipity_num_nodes(TopDim, Order);
+    static constexpr std::size_t degree     = Order;
+    static constexpr std::size_t num_nodes = detail::num_serendipity_nodes(TopDim, Order);
 
-    using NaturalArray = std::array<double, TopDim>;
+    using xi_type = std::array<double, TopDim>;
 
 private:
-    static constexpr auto reference_nodes_ = detail::serendipity_reference_nodes<TopDim, Order>();
+    static constexpr auto reference_nodes_ = detail::serendipity_nodes<TopDim, Order>();
 
     static constexpr double inv_pow2(std::size_t exp) noexcept {
         double value = 1.0;
@@ -98,7 +98,7 @@ private:
         return value;
     }
 
-    static constexpr std::size_t zero_axis(const NaturalArray& r) noexcept {
+    static constexpr std::size_t zero_axis(const xi_type& r) noexcept {
         for (std::size_t j = 0; j < TopDim; ++j) {
             if (r[j] == 0.0) {
                 return j;
@@ -107,8 +107,8 @@ private:
         return TopDim;
     }
 
-    static constexpr double multilinear_shape(const NaturalArray& r,
-                                              const NaturalArray& x) noexcept {
+    static constexpr double multilinear_shape(const xi_type& r,
+                                              const xi_type& x) noexcept {
         double value = inv_pow2(TopDim);
         for (std::size_t j = 0; j < TopDim; ++j) {
             value *= (1.0 + r[j] * x[j]);
@@ -116,9 +116,9 @@ private:
         return value;
     }
 
-    static constexpr double multilinear_derivative(const NaturalArray& r,
+    static constexpr double multilinear_derivative(const xi_type& r,
                                                    std::size_t deriv_dir,
-                                                   const NaturalArray& x) noexcept {
+                                                   const xi_type& x) noexcept {
         double value = inv_pow2(TopDim) * r[deriv_dir];
         for (std::size_t j = 0; j < TopDim; ++j) {
             if (j == deriv_dir) {
@@ -129,8 +129,8 @@ private:
         return value;
     }
 
-    static constexpr double corner_shape(const NaturalArray& r,
-                                         const NaturalArray& x) noexcept {
+    static constexpr double corner_shape(const xi_type& r,
+                                         const xi_type& x) noexcept {
         double prod = 1.0;
         double sum  = 0.0;
         for (std::size_t j = 0; j < TopDim; ++j) {
@@ -140,9 +140,9 @@ private:
         return inv_pow2(TopDim) * prod * (1.0 + sum - static_cast<double>(TopDim));
     }
 
-    static constexpr double corner_derivative(const NaturalArray& r,
+    static constexpr double corner_derivative(const xi_type& r,
                                               std::size_t deriv_dir,
-                                              const NaturalArray& x) noexcept {
+                                              const xi_type& x) noexcept {
         double prod = 1.0;
         double prod_except = 1.0;
         double sum = 0.0;
@@ -159,9 +159,9 @@ private:
         return inv_pow2(TopDim) * signed_dir * (prod_except * tail + prod);
     }
 
-    static constexpr double edge_shape(const NaturalArray& r,
+    static constexpr double edge_shape(const xi_type& r,
                                        std::size_t axis,
-                                       const NaturalArray& x) noexcept {
+                                       const xi_type& x) noexcept {
         double value = inv_pow2(TopDim - 1) * (1.0 - x[axis] * x[axis]);
         for (std::size_t j = 0; j < TopDim; ++j) {
             if (j == axis) {
@@ -172,10 +172,10 @@ private:
         return value;
     }
 
-    static constexpr double edge_derivative(const NaturalArray& r,
+    static constexpr double edge_derivative(const xi_type& r,
                                             std::size_t axis,
                                             std::size_t deriv_dir,
-                                            const NaturalArray& x) noexcept {
+                                            const xi_type& x) noexcept {
         const double factor = inv_pow2(TopDim - 1);
         double value = 1.0;
 
@@ -201,7 +201,7 @@ private:
     }
 
 public:
-    constexpr double shape(std::size_t i, const NaturalArray& x) const noexcept {
+    constexpr double shape(std::size_t i, const xi_type& x) const noexcept {
         const auto r = reference_nodes_[i].coord();
 
         if constexpr (Order == 1) {
@@ -216,7 +216,7 @@ public:
     }
 
     constexpr double shape_derivative(std::size_t i, std::size_t deriv_dir,
-                                      const NaturalArray& x) const noexcept {
+                                      const xi_type& x) const noexcept {
         const auto r = reference_nodes_[i].coord();
 
         if constexpr (Order == 1) {
@@ -231,7 +231,7 @@ public:
     }
 
     constexpr double interpolate(const auto& F,
-                                 const NaturalArray& x) const noexcept {
+                                 const xi_type& x) const noexcept {
         double value = 0.0;
         for (std::size_t i = 0; i < num_nodes; ++i) {
             value += F[i] * shape(i, x);
@@ -247,11 +247,11 @@ template <std::size_t TopDim, std::size_t Order>
 class SerendipityCell {
 public:
     static constexpr std::size_t dim       = TopDim;
-    static constexpr std::size_t order     = Order;
-    static constexpr std::size_t num_nodes = detail::serendipity_num_nodes(TopDim, Order);
+    static constexpr std::size_t degree     = Order;
+    static constexpr std::size_t num_nodes = detail::num_serendipity_nodes(TopDim, Order);
     static constexpr std::size_t num_faces = 2 * TopDim;
 
-    static constexpr auto reference_nodes = detail::serendipity_reference_nodes<TopDim, Order>();
+    static constexpr auto reference_nodes = detail::serendipity_nodes<TopDim, Order>();
     static constexpr SerendipityBasis<TopDim, Order> basis{};
 
     struct FaceNodeIndices {
@@ -259,7 +259,7 @@ public:
         std::size_t size = 0;
     };
 
-    static constexpr std::size_t face_num_nodes(std::size_t) {
+    static constexpr std::size_t num_face_nodes(std::size_t) {
         if constexpr (TopDim == 1) {
             return 1;
         } else if constexpr (TopDim == 2) {
@@ -269,7 +269,7 @@ public:
         }
     }
 
-    static constexpr FaceNodeIndices face_node_indices(std::size_t f) {
+    static constexpr FaceNodeIndices face_nodes(std::size_t f) {
         FaceNodeIndices result{};
 
         if constexpr (TopDim == 1) {

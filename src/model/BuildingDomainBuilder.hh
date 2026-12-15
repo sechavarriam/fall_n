@@ -106,7 +106,7 @@ struct BuildingGrid {
     int num_plan_nodes()  const noexcept { return num_axes_x * num_axes_y; }
     int num_levels()      const noexcept { return num_stories + 1; }
 
-    int total_nodes() const noexcept {
+    int num_nodes() const noexcept {
         if (!has_cutout())
             return num_levels() * num_plan_nodes();
         int c = 0;
@@ -184,7 +184,7 @@ namespace fall_n::mesh {
 // ─────────────────────────────────────────────────────────────────────
 //  FramedBuildingSpec — user-facing specification
 // ─────────────────────────────────────────────────────────────────────
-struct FramedBuildingSpec {
+struct BuildingSpec {
     std::vector<double> x_axes;
     std::vector<double> y_axes;
     int    num_stories;
@@ -212,7 +212,7 @@ struct FramedBuildingSpec {
 //  make_building_domain — construct an assembled Domain<3> + grid
 // ─────────────────────────────────────────────────────────────────────
 inline std::pair<Domain<3>, BuildingGrid>
-make_building_domain(const FramedBuildingSpec& spec)
+make_building(const BuildingSpec& spec)
 {
     const int nx = static_cast<int>(spec.x_axes.size());
     const int ny = static_cast<int>(spec.y_axes.size());
@@ -240,7 +240,7 @@ make_building_domain(const FramedBuildingSpec& spec)
         ? static_cast<std::size_t>(2) * (grid.num_columns() + grid.num_beams())
         : std::size_t{0};
     domain.preallocate_node_capacity(
-        static_cast<std::size_t>(grid.total_nodes()) + frame_aux_nodes);
+        static_cast<std::size_t>(grid.num_nodes()) + frame_aux_nodes);
 
     for (int level = 0; level < nl; ++level) {
         for (int iy = 0; iy < ny; ++iy) {
@@ -272,9 +272,9 @@ make_building_domain(const FramedBuildingSpec& spec)
                           const std::string& physical_group) {
         if (spec.frame == FrameCell::line2) {
             PetscInt conn[2] = {node_a, node_b};
-            auto& geom = domain.make_element<LagrangeElement<3, 2>>(
+            auto& geom = domain.make_element<Lagrange<3, 2>>(
                 gauss::Legendre<2>{}, tag++, conn);
-            geom.set_physical_group(physical_group);
+            geom.set_group(physical_group);
             return;
         }
 
@@ -290,9 +290,9 @@ make_building_domain(const FramedBuildingSpec& spec)
                         az + 2.0 * (bz - az) / 3.0);
 
         PetscInt conn[4] = {node_a, node_i, node_j, node_b};
-        auto& geom = domain.make_element<LagrangeElement<3, 4>>(
+        auto& geom = domain.make_element<Lagrange<3, 4>>(
             gauss::Lobatto<3>{}, tag++, conn);
-        geom.set_physical_group(physical_group);
+        geom.set_group(physical_group);
     };
 
     // ── Columns (vertical line elements) ─────────────────────────
@@ -370,15 +370,15 @@ make_building_domain(const FramedBuildingSpec& spec)
                         grid.node_id(ix + 1, iy + 1, level)
                     };
                     auto& geom =
-                        domain.make_element<LagrangeElement<3, 2, 2>>(
+                        domain.make_element<Lagrange<3, 2, 2>>(
                             gauss::Legendre<2, 2>{}, tag++, conn);
-                    geom.set_physical_group(spec.slab_group);
+                    geom.set_group(spec.slab_group);
                 }
             }
         }
     }
 
-    domain.assemble_sieve();
+    domain.build();
     return {std::move(domain), std::move(grid)};
 }
 

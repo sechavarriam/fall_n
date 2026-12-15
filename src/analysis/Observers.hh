@@ -271,7 +271,7 @@ public:
         for (std::size_t i = 0; i < channels_.size(); ++i) {
             const auto& ch = channels_[i];
             const auto& node = model.get_domain().node(ch.node_id);
-            const auto  dofs = node.dof_index();
+            const auto  dofs = node.dofs();
 
             double val = 0.0;
             if (ch.dof < dofs.size()) {

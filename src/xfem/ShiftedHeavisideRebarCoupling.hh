@@ -91,7 +91,7 @@ private:
 public:
     void setup_longitudinal_bars(
         const Domain<3>& domain,
-        const mesh::PrismaticGrid& grid,
+        const mesh::BoxGrid& grid,
         const std::vector<RebarNodeEmbedding>& embeddings,
         std::size_t num_bars,
         double alpha,
@@ -116,7 +116,7 @@ public:
                     embeddings.at(bar * rebar_nodes_per_bar + iz);
                 const auto& rebar_node = domain.node(
                     static_cast<std::size_t>(embedding.rebar_node_id));
-                if (rebar_node.num_dof() == 0) {
+                if (rebar_node.num_dofs() == 0) {
                     continue;
                 }
 
@@ -124,7 +124,7 @@ public:
                     embedding.host_elem_iz * grid.nx * grid.ny +
                     embedding.host_elem_iy * grid.nx +
                     embedding.host_elem_ix);
-                const auto& geometry = domain.element(host_element_index);
+                const auto& geometry = domain.cell(host_element_index);
                 const std::array<double, 3> xi{
                     embedding.xi,
                     embedding.eta,
@@ -141,7 +141,7 @@ public:
                 entry.host_weights.reserve(geometry.num_nodes());
 
                 for (std::size_t a = 0; a < geometry.num_nodes(); ++a) {
-                    const double N = geometry.H(
+                    const double N = geometry.shape(
                         a,
                         std::span<const double>{xi.data(), xi.size()});
                     if (std::abs(N) <= 1.0e-14) {

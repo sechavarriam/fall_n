@@ -17,12 +17,12 @@ struct BeamFixture3D {
     fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
     fall_n::Node<3> n1{1, 0.0, 0.0, 3.0};
 
-    fall_n::mesh::LagrangeElement<3, 2> element{
+    fall_n::mesh::Lagrange<3, 2> element{
         std::array<fall_n::Node<3>*, 2>{&n0, &n1}};
     fall_n::gauss::Legendre<2> integrator{};
-    fall_n::mesh::ElementGeometry<3> geom{element, integrator};
+    fall_n::mesh::Cell<3> geom{element, integrator};
 
-    BeamFixture3D() { geom.set_sieve_id(0); }
+    BeamFixture3D() { geom.set_plex_id(0); }
 };
 
 struct ShellFixture3D {
@@ -31,12 +31,12 @@ struct ShellFixture3D {
     fall_n::Node<3> n2{2, 1.0, 1.0, 0.0};
     fall_n::Node<3> n3{3, 0.0, 1.0, 0.0};
 
-    fall_n::mesh::LagrangeElement<3, 2, 2> element{
+    fall_n::mesh::Lagrange<3, 2, 2> element{
         std::array<fall_n::Node<3>*, 4>{&n0, &n1, &n2, &n3}};
     fall_n::gauss::Legendre<2, 2> integrator{};
-    fall_n::mesh::ElementGeometry<3> geom{element, integrator};
+    fall_n::mesh::Cell<3> geom{element, integrator};
 
-    ShellFixture3D() { geom.set_sieve_id(0); }
+    ShellFixture3D() { geom.set_plex_id(0); }
 };
 
 std::filesystem::path el_centro_path() {
@@ -103,7 +103,7 @@ TEST_CASE("section_snapshots of a fiber beam carry fibers") {
 
     auto snapshots = se.section_snapshots();
     CHECK(!snapshots.empty());
-    auto ngp = fix.geom.num_integration_points();
+    auto ngp = fix.geom.num_points();
     // One snapshot per Gauss point.
     CHECK(snapshots.size() == ngp);
 

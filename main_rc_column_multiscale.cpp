@@ -157,8 +157,8 @@ static int SUB_NZ = 4;
 //  resolution. Infrastructure lives in PrismaticDomainBuilder and is already
 //  forwarded by MultiscaleCoordinator::build_sub_models via SubModelSpec.
 static double SUB_BIAS_POWER = 1.0;
-static mesh::LongitudinalBiasLocation SUB_BIAS_LOC =
-    mesh::LongitudinalBiasLocation::FixedEnd;
+static mesh::BiasEnd SUB_BIAS_LOC =
+    mesh::BiasEnd::z_min;
 
 // ── Macro node / element layout ──────────────────────────────────────────────
 //  N_ELEMS two-node elements stacked along z: nodes 0 (base) … N_ELEMS (top).
@@ -430,11 +430,11 @@ void print_usage(const char* prog)
         } else if (arg == "--sub-bias-location") {
             const auto value = next();
             if (value == "fixed-end")
-                SUB_BIAS_LOC = mesh::LongitudinalBiasLocation::FixedEnd;
+                SUB_BIAS_LOC = mesh::BiasEnd::z_min;
             else if (value == "loaded-end")
-                SUB_BIAS_LOC = mesh::LongitudinalBiasLocation::LoadedEnd;
+                SUB_BIAS_LOC = mesh::BiasEnd::z_max;
             else if (value == "both-ends")
-                SUB_BIAS_LOC = mesh::LongitudinalBiasLocation::BothEnds;
+                SUB_BIAS_LOC = mesh::BiasEnd::both;
             else throw std::invalid_argument(
                 "unknown --sub-bias-location: " + value +
                 " (use fixed-end|loaded-end|both-ends)");
@@ -589,7 +589,7 @@ void print_usage(const char* prog)
 
     PetscScalar val{};
     const PetscInt idx = static_cast<PetscInt>(
-        model.get_domain().node(BASE_NODE).dof_index()[0]);
+        model.get_domain().node(BASE_NODE).dofs()[0]);
     VecGetValues(f_int, 1, &idx, &val);
 
     VecDestroy(&f_int);
@@ -629,12 +629,12 @@ static int run_column_fe2(const CliOptions& opts)
 
     for (int e = 0; e < N_ELEMS; ++e) {
         PetscInt conn[2] = {e, e + 1};
-        auto& geom = domain.make_element<mesh::LagrangeElement<3, 2>>(
+        auto& geom = domain.make_element<mesh::Lagrange<3, 2>>(
             gauss::Legendre<1>{}, tag++, conn);
-        geom.set_physical_group("Columns");
+        geom.set_group("Columns");
     }
 
-    domain.assemble_sieve();
+    domain.build();
 
     // ─────────────────────────────────────────────────────────────────────
     //  2. Macro fiber-section material (reduced-column reference spec)
@@ -713,8 +713,8 @@ static int run_column_fe2(const CliOptions& opts)
             ek.element_id   = e_idx;
             ek.kin_A        = kin_A;
             ek.kin_B        = kin_B;
-            ek.endpoint_A   = beam->geometry().map_local_point(std::array{-1.0});
-            ek.endpoint_B   = beam->geometry().map_local_point(std::array{+1.0});
+            ek.endpoint_A   = beam->geometry().position(std::array{-1.0});
+            ek.endpoint_B   = beam->geometry().position(std::array{+1.0});
             ek.up_direction = std::array<double, 3>{1.0, 0.0, 0.0};
             return ek;
         };
@@ -746,7 +746,7 @@ static int run_column_fe2(const CliOptions& opts)
             .nx = SUB_NX,
             .ny = SUB_NY,
             .nz = SUB_NZ,
-            .hex_order = mesh::HexOrder::Quadratic,
+            .hex_order = mesh::Hex::hex27,
             .longitudinal_bias_power = SUB_BIAS_POWER,
             .longitudinal_bias_location = SUB_BIAS_LOC,
             .rebar_bars = std::move(bars),

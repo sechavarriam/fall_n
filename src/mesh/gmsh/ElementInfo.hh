@@ -30,25 +30,25 @@ $EndElements
 
     struct ElementBlock
     {
-        std::size_t numElementsInBlock{};
-        int entityDim{}, entityTag{}, elementType{};
+        std::size_t num_elements{};
+        int entity_dim{}, entity_tag{}, elementType{};
 
-        std::map<std::size_t, std::vector<std::size_t>> elementTags;
+        std::map<std::size_t, std::vector<std::size_t>> elements;
     };
 
-    struct ElementInfo
+    struct ElementSection
     {
-        std::size_t numEntityBlocks{};
-        std::size_t numElements{};
-        std::size_t minElementTag{};
-        std::size_t maxElementTag{};
+        std::size_t num_blocks{};
+        std::size_t num_elements{};
+        std::size_t min_tag{};
+        std::size_t max_tag{};
 
-        std::vector<ElementBlock> entityBlocks;
+        std::vector<ElementBlock> blocks;
 
         //Default constructor
-        ElementInfo() = default;
+        ElementSection() = default;
 
-        ElementInfo(std::string_view keword_info)
+        ElementSection(std::string_view keword_info)
         {
 
             std::size_t char_pos{0};
@@ -59,10 +59,10 @@ $EndElements
                 return read_number(keword_info, char_pos, number, "$Elements");
             };
 
-            get_number(numEntityBlocks);
-            get_number(numElements);
-            get_number(minElementTag);
-            get_number(maxElementTag);
+            get_number(num_blocks);
+            get_number(num_elements);
+            get_number(min_tag);
+            get_number(max_tag);
 
             auto parse_entity_block = [&]()
             {
@@ -93,9 +93,9 @@ $EndElements
                     elementTags.emplace(std::move(e_tag), std::move(node_tags));
                 }
                 //entityBlocks.emplace_back(std::move(ElementBlock{numElementsInBlock,entityDim, entityTag, elementType, elementTags}));
-                entityBlocks.emplace_back(ElementBlock{numElementsInBlock,entityDim, entityTag, elementType, elementTags});
+                blocks.emplace_back(ElementBlock{numElementsInBlock,entityDim, entityTag, elementType, elementTags});
             };
-            for (std::size_t i = 0; i < numEntityBlocks; ++i) parse_entity_block();
+            for (std::size_t i = 0; i < num_blocks; ++i) parse_entity_block();
         };
     };
 

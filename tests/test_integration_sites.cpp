@@ -20,9 +20,9 @@ bool approx(double a, double b, double tol = 1.0e-12) {
 } // namespace
 
 TEST_CASE("integration point satisfies the point view") {
-    static_assert(fall_n::geom::PointViewT<fall_n::geom::IntegrationPoint<1>>);
-    static_assert(fall_n::geom::PointViewT<fall_n::geom::IntegrationPoint<2>>);
-    static_assert(fall_n::geom::PointViewT<fall_n::geom::IntegrationPoint<3>>);
+    static_assert(fall_n::geom::AffinePoint<fall_n::geom::IntegrationPoint<1>>);
+    static_assert(fall_n::geom::AffinePoint<fall_n::geom::IntegrationPoint<2>>);
+    static_assert(fall_n::geom::AffinePoint<fall_n::geom::IntegrationPoint<3>>);
 
     fall_n::geom::IntegrationPoint<3> gp;
     gp.set_coord(std::array<double, 3>{1.0, 2.0, 3.0});
@@ -44,7 +44,7 @@ TEST_CASE("material point forwards the coordinate view") {
     gp.set_weight(2.0);
     mp.bind_integration_point(gp);
 
-    static_assert(fall_n::geom::PointViewT<MaterialPoint<Policy>>);
+    static_assert(fall_n::geom::AffinePoint<MaterialPoint<Policy>>);
     CHECK(mp.integration_point() == &gp);
     CHECK(mp.data() == gp.data());
     CHECK(approx(mp.coord(1), 0.5));
@@ -62,7 +62,7 @@ TEST_CASE("material section forwards the integration point view") {
     gp.set_weight(1.5);
     ms.bind_integration_point(gp);
 
-    static_assert(fall_n::geom::PointViewT<MaterialSection<TimoshenkoBeam3D>>);
+    static_assert(fall_n::geom::AffinePoint<MaterialSection<TimoshenkoBeam3D>>);
     CHECK(ms.integration_point() == &gp);
     CHECK(ms.data() == gp.data());
     CHECK(approx(ms.coord(0), 0.75));

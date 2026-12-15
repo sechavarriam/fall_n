@@ -21,10 +21,10 @@ class IntegrationPoint{
      // endpoints), because integration role and nodal-interpolation role are
      // not the same concept.
 
-     using Array = std::array<double, Dim>;
+     using coord_type = std::array<double, Dim>;
 
      vtkIdType   id_{0};
-     Array       coord_{};
+     coord_type       coord_{};
      double      weight_{0.0};
 
 public:
@@ -33,7 +33,7 @@ public:
      inline constexpr auto id()   const noexcept { return id_; };
      inline constexpr auto set_id(const std::size_t id) noexcept { id_ = id; }; // No deberia ser necesario puesto que el ID se asigna desde constructor.
 
-     inline constexpr const Array& coord() const noexcept { return coord_; };
+     inline constexpr const coord_type& coord() const noexcept { return coord_; };
      inline constexpr double coord(const std::size_t i) const noexcept { return coord_[i]; };
      inline constexpr const double* data() const noexcept { return coord_.data(); }
      inline constexpr double* data() noexcept { return coord_.data(); }
@@ -44,7 +44,7 @@ public:
           coord_ = {coord...};
      }
 
-     inline constexpr void set_coord(const Array &coord) noexcept{
+     inline constexpr void set_coord(const coord_type &coord) noexcept{
           coord_ = coord;
      }
 

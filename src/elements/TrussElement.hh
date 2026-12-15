@@ -46,7 +46,7 @@ class TrussElement {
         double weight_measure = 0.0;
     };
 
-    fall_n::mesh::ElementGeometry<Dim>* geometry_{};
+    fall_n::mesh::Cell<Dim>* geometry_{};
     std::vector<Material<UniaxialMaterial>> materials_{};
     double area_{0.0};
     double reference_length_{0.0};
@@ -61,7 +61,7 @@ class TrussElement {
         if (geometry_ == nullptr) {
             throw std::invalid_argument("TrussElement requires a valid geometry.");
         }
-        if (geometry_->topological_dimension() != 1) {
+        if (geometry_->tdim() != 1) {
             throw std::invalid_argument(
                 "TrussElement requires a one-dimensional geometry.");
         }
@@ -69,7 +69,7 @@ class TrussElement {
             throw std::invalid_argument(
                 "TrussElement geometry/node-count mismatch.");
         }
-        if (geometry_->num_integration_points() == 0) {
+        if (geometry_->num_points() == 0) {
             throw std::invalid_argument(
                 "TrussElement requires at least one integration point.");
         }
@@ -78,8 +78,8 @@ class TrussElement {
     void initialize_material_sites_(Material<UniaxialMaterial> prototype)
     {
         materials_.clear();
-        materials_.reserve(geometry_->num_integration_points());
-        for (std::size_t gp = 0; gp < geometry_->num_integration_points(); ++gp) {
+        materials_.reserve(geometry_->num_points());
+        for (std::size_t gp = 0; gp < geometry_->num_points(); ++gp) {
             materials_.push_back(prototype);
         }
     }
@@ -87,10 +87,10 @@ class TrussElement {
     void compute_reference_length_()
     {
         reference_length_ = 0.0;
-        for (std::size_t gp = 0; gp < geometry_->num_integration_points(); ++gp) {
-            const auto xi = geometry_->reference_integration_point(gp);
+        for (std::size_t gp = 0; gp < geometry_->num_points(); ++gp) {
+            const auto xi = geometry_->xi(gp);
             reference_length_ +=
-                geometry_->weight(gp) * geometry_->differential_measure(xi);
+                geometry_->weight(gp) * geometry_->measure_density(xi);
         }
     }
 
@@ -102,7 +102,7 @@ class TrussElement {
         dof_indices_.clear();
         dof_indices_.reserve(total_dofs_);
         for (std::size_t node = 0; node < num_nodes_; ++node) {
-            const auto node_dofs = geometry_->node_p(node).dof_index();
+            const auto node_dofs = geometry_->node_p(node).dofs();
             if (node_dofs.size() < Dim) {
                 throw std::runtime_error(
                     "TrussElement found a node with fewer translational DOFs than required.");
@@ -136,12 +136,12 @@ class TrussElement {
         const FVectorT& u_e) const
     {
         AxialQuadratureState state{};
-        const auto xi = geometry_->reference_integration_point(gp);
+        const auto xi = geometry_->xi(gp);
         state.weight = geometry_->weight(gp);
-        state.measure = geometry_->differential_measure(xi);
+        state.measure = geometry_->measure_density(xi);
         state.weight_measure = state.weight * state.measure;
 
-        const auto jacobian = geometry_->evaluate_jacobian(xi);
+        const auto jacobian = geometry_->jacobian(xi);
         if (jacobian.cols() < 1) {
             throw std::runtime_error(
                 "TrussElement Jacobian does not expose a line tangent.");
@@ -160,7 +160,7 @@ class TrussElement {
             Eigen::Matrix<double, static_cast<int>(Dim), 1>::Zero();
 
         for (std::size_t node = 0; node < num_nodes_; ++node) {
-            const double dN_ds = geometry_->dH_dx(node, 0, xi) / tangent_norm;
+            const double dN_ds = geometry_->shape_derivative(node, 0, xi) / tangent_norm;
             state.dN_ds[node] = dN_ds;
             for (std::size_t dim = 0; dim < Dim; ++dim) {
                 displacement_gradient[static_cast<Eigen::Index>(dim)] +=
@@ -243,7 +243,7 @@ class TrussElement {
 
 public:
     TrussElement(
-        fall_n::mesh::ElementGeometry<Dim>* geometry,
+        fall_n::mesh::Cell<Dim>* geometry,
         Material<UniaxialMaterial> material,
         double area)
         : geometry_{geometry}
@@ -264,10 +264,10 @@ public:
 
     [[nodiscard]] std::size_t num_integration_points() const noexcept
     {
-        return geometry_->num_integration_points();
+        return geometry_->num_points();
     }
 
-    [[nodiscard]] PetscInt sieve_id() const noexcept { return geometry_->sieve_id(); }
+    [[nodiscard]] PetscInt sieve_id() const noexcept { return geometry_->plex_id(); }
 
     [[nodiscard]] const auto& geometry() const noexcept { return *geometry_; }
     [[nodiscard]] double area() const noexcept { return area_; }
@@ -511,14 +511,14 @@ public:
         ensure_dof_cache();
 
         KMatrixT M_e = KMatrixT::Zero();
-        for (std::size_t gp = 0; gp < geometry_->num_integration_points(); ++gp) {
-            const auto xi = geometry_->reference_integration_point(gp);
+        for (std::size_t gp = 0; gp < geometry_->num_points(); ++gp) {
+            const auto xi = geometry_->xi(gp);
             const double weight_measure =
-                geometry_->weight(gp) * geometry_->differential_measure(xi);
+                geometry_->weight(gp) * geometry_->measure_density(xi);
             for (std::size_t a = 0; a < num_nodes_; ++a) {
-                const double Na = geometry_->H(a, xi);
+                const double Na = geometry_->shape(a, xi);
                 for (std::size_t b = 0; b < num_nodes_; ++b) {
-                    const double Nb = geometry_->H(b, xi);
+                    const double Nb = geometry_->shape(b, xi);
                     const double coeff = density_ * area_ * weight_measure * Na * Nb;
                     for (std::size_t dim = 0; dim < Dim; ++dim) {
                         const auto row =

@@ -330,8 +330,8 @@ static void part_b_two_elements() {
     for (std::size_t i = 0; i < coord.sub_models().size(); ++i) {
         const auto& s = coord.sub_models()[i];
         std::cout << "    element " << s.parent_element_id
-                  << " → " << s.grid.total_nodes()    << " nodes, "
-                            << s.grid.total_elements() << " elements\n";
+                  << " → " << s.grid.num_nodes()    << " nodes, "
+                            << s.grid.num_cells() << " elements\n";
     }
     std::cout << "\n";
 

@@ -49,9 +49,9 @@ void create_unit_cube(fall_n::Domain<DIM>& D) {
     D.add_node(7, 1.0, 1.0, 1.0);  // x=1 face
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    D.make_element<fall_n::mesh::LagrangeElement<3, 2, 2, 2>>(
+    D.make_element<fall_n::mesh::Lagrange<3, 2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
-    D.assemble_sieve();
+    D.build();
 }
 
 /// Extract full local solution vector from a model's state_vector().
@@ -68,7 +68,7 @@ std::vector<double> extract_solution(auto& model) {
 /// Extract displacement of a specific node from a model's current_state.
 std::array<double, DIM> node_displacement(auto& model, std::size_t node_idx) {
     auto& node = model.get_domain().node(node_idx);
-    auto dof_idx = node.dof_index();
+    auto dof_idx = node.dofs();
     std::array<double, DIM> u{};
     PetscInt idx[DIM];
     for (std::size_t i = 0; i < DIM; ++i)

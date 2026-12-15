@@ -83,13 +83,13 @@ public:
     //
     container_type build_elements(
         Domain<3>& domain,
-        std::vector<const mesh::ElementGeometry<3>*>* shell_geometries = nullptr) const
+        std::vector<const mesh::Cell<3>*>* shell_geometries = nullptr) const
     {
         container_type elements;
-        elements.reserve(domain.num_elements());
+        elements.reserve(domain.num_cells());
 
-        for (auto& geom : domain.elements()) {
-            const auto& group = geom.physical_group();
+        for (auto& geom : domain.cells()) {
+            const auto& group = geom.group();
 
             if (auto it = frame_materials_.find(group);
                 it != frame_materials_.end())

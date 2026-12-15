@@ -570,8 +570,8 @@ private:
             FALL_N_PETSC_CHECK(VecSet(g_local, 0.0));
 
             for (const auto& node : model_->get_domain().nodes()) {
-                if (node.num_dof() > gm.direction) {
-                    PetscInt dof_idx = node.dof_index()[gm.direction];
+                if (node.num_dofs() > gm.direction) {
+                    PetscInt dof_idx = node.dofs()[gm.direction];
                     PetscScalar one = 1.0;
                     FALL_N_PETSC_CHECK(VecSetValueLocal(g_local, dof_idx, one, INSERT_VALUES));
                 }
@@ -1300,9 +1300,9 @@ public:
         VecAXPY(u_local, 1.0, model_->imposed_solution());
 
         const auto& node = model_->get_domain().node(node_id);
-        auto num_dofs = node.num_dof();
+        auto num_dofs = node.num_dofs();
         std::vector<double> u(num_dofs);
-        std::vector<PetscInt> idx(node.dof_index().begin(), node.dof_index().end());
+        std::vector<PetscInt> idx(node.dofs().begin(), node.dofs().end());
         VecGetValues(u_local, static_cast<PetscInt>(num_dofs), idx.data(), u.data());
 
         DMRestoreLocalVector(dm, &u_local);

@@ -55,31 +55,31 @@ namespace fall_n::mesh {
 // ─────────────────────────────────────────────────────────────────────
 //  HexOrder — element polynomial order for prismatic meshes
 // ─────────────────────────────────────────────────────────────────────
-enum class HexOrder {
-    Linear,       // Hex8  — 8-node trilinear
-    Serendipity,  // Hex20 — 20-node serendipity (quadratic, no interior nodes)
-    Quadratic     // Hex27 — 27-node triquadratic
+enum class Hex {
+    hex8,       // Hex8  — 8-node trilinear
+    hex20,  // Hex20 — 20-node serendipity (quadratic, no interior nodes)
+    hex27     // Hex27 — 27-node triquadratic
 };
 
-enum class LongitudinalBiasLocation {
-    FixedEnd,
-    LoadedEnd,
-    BothEnds
+enum class BiasEnd {
+    z_min,
+    z_max,
+    both
 };
 
-[[nodiscard]] constexpr std::array<fall_n::util::Label<LongitudinalBiasLocation>, 3> labels(LongitudinalBiasLocation) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<BiasEnd>, 3> labels(BiasEnd) noexcept
 {
-    using enum LongitudinalBiasLocation;
-    return {{{FixedEnd, "fixed_end"},
-             {LoadedEnd, "loaded_end"},
-             {BothEnds, "both_ends"}}};
+    using enum BiasEnd;
+    return {{{z_min, "fixed_end"},
+             {z_max, "loaded_end"},
+             {both, "both_ends"}}};
 }
-static_assert(fall_n::util::is_complete(labels(LongitudinalBiasLocation{})));
+static_assert(fall_n::util::is_complete(labels(BiasEnd{})));
 
 // ─────────────────────────────────────────────────────────────────────
 //  Face identifiers for the six faces of the prism
 // ─────────────────────────────────────────────────────────────────────
-enum class PrismFace { MinX, MaxX, MinY, MaxY, MinZ, MaxZ };
+enum class BoxFace { x_min, x_max, y_min, y_max, z_min, z_max };
 
 // ─────────────────────────────────────────────────────────────────────
 //  PrismaticGrid — metadata for a structured hex mesh (any order)
@@ -95,26 +95,26 @@ enum class PrismFace { MinX, MaxX, MinY, MaxY, MinZ, MaxZ };
 //  the caller is responsible for only querying corner + mid-edge nodes
 //  in the serendipity case.
 //
-struct PrismaticGrid {
+struct BoxGrid {
     int nx, ny, nz;          // number of elements per direction
     int step;                // 1 for linear, 2 for quadratic
     double dx, dy, dz;       // nominal element sizes
     double width, height, length;
-    HexOrder hex_order;
+    Hex hex;
     double longitudinal_bias_power{1.0};
-    LongitudinalBiasLocation longitudinal_bias_location{
-        LongitudinalBiasLocation::FixedEnd};
+    BiasEnd longitudinal_bias_location{
+        BiasEnd::z_min};
     std::vector<double> x_coordinates{};
     std::vector<double> y_coordinates{};
     std::vector<double> z_coordinates{};
 
-    int nodes_x() const noexcept { return step * nx + 1; }
-    int nodes_y() const noexcept { return step * ny + 1; }
-    int nodes_z() const noexcept { return step * nz + 1; }
-    int total_nodes()    const noexcept { return nodes_x() * nodes_y() * nodes_z(); }
-    int total_elements() const noexcept { return nx * ny * nz; }
+    int num_nodes_x() const noexcept { return step * nx + 1; }
+    int num_nodes_y() const noexcept { return step * ny + 1; }
+    int num_nodes_z() const noexcept { return step * nz + 1; }
+    int num_nodes()    const noexcept { return num_nodes_x() * num_nodes_y() * num_nodes_z(); }
+    int num_cells() const noexcept { return nx * ny * nz; }
 
-    double x_coordinate(int ix) const noexcept {
+    double x(int ix) const noexcept {
         if (!x_coordinates.empty() &&
             ix >= 0 &&
             ix < static_cast<int>(x_coordinates.size())) {
@@ -124,7 +124,7 @@ struct PrismaticGrid {
                static_cast<double>(ix) * (dx / static_cast<double>(step));
     }
 
-    double y_coordinate(int iy) const noexcept {
+    double y(int iy) const noexcept {
         if (!y_coordinates.empty() &&
             iy >= 0 &&
             iy < static_cast<int>(y_coordinates.size())) {
@@ -134,7 +134,7 @@ struct PrismaticGrid {
                static_cast<double>(iy) * (dy / static_cast<double>(step));
     }
 
-    double z_coordinate(int iz) const noexcept {
+    double z(int iz) const noexcept {
         if (!z_coordinates.empty() &&
             iz >= 0 &&
             iz < static_cast<int>(z_coordinates.size())) {
@@ -148,14 +148,14 @@ struct PrismaticGrid {
     ///  For quadratic: ix ∈ [0, 2·nx], iy ∈ [0, 2·ny], iz ∈ [0, 2·nz]
     PetscInt node_id(int ix, int iy, int iz) const noexcept {
         return static_cast<PetscInt>(
-            iz * nodes_x() * nodes_y() + iy * nodes_x() + ix);
+            iz * num_nodes_x() * num_nodes_y() + iy * num_nodes_x() + ix);
     }
 
-    [[nodiscard]] bool active_node_for_order(int ix,
+    [[nodiscard]] bool is_active(int ix,
                                              int iy,
                                              int iz) const noexcept
     {
-        if (hex_order != HexOrder::Serendipity) {
+        if (hex != Hex::hex20) {
             return true;
         }
 
@@ -174,49 +174,49 @@ struct PrismaticGrid {
     ///  (corners + mid-edge + mid-face).  For Hex20 one should
     ///  filter out the mid-face nodes that don't exist, but in
     ///  practice all face nodes are needed for BC application.
-    std::vector<PetscInt> nodes_on_face(PrismFace face) const {
+    std::vector<PetscInt> face_nodes(BoxFace face) const {
         std::vector<PetscInt> ids;
         const auto push_if_active = [&](int ix, int iy, int iz) {
-            if (active_node_for_order(ix, iy, iz)) {
+            if (is_active(ix, iy, iz)) {
                 ids.push_back(node_id(ix, iy, iz));
             }
         };
-        const int gnx = nodes_x() - 1;  // max index in x
-        const int gny = nodes_y() - 1;
-        const int gnz = nodes_z() - 1;
+        const int gnx = num_nodes_x() - 1;  // max index in x
+        const int gny = num_nodes_y() - 1;
+        const int gnz = num_nodes_z() - 1;
         switch (face) {
-        case PrismFace::MinX:
-            ids.reserve(static_cast<std::size_t>(nodes_y() * nodes_z()));
+        case BoxFace::x_min:
+            ids.reserve(static_cast<std::size_t>(num_nodes_y() * num_nodes_z()));
             for (int iz = 0; iz <= gnz; ++iz)
                 for (int iy = 0; iy <= gny; ++iy)
                     push_if_active(0, iy, iz);
             break;
-        case PrismFace::MaxX:
-            ids.reserve(static_cast<std::size_t>(nodes_y() * nodes_z()));
+        case BoxFace::x_max:
+            ids.reserve(static_cast<std::size_t>(num_nodes_y() * num_nodes_z()));
             for (int iz = 0; iz <= gnz; ++iz)
                 for (int iy = 0; iy <= gny; ++iy)
                     push_if_active(gnx, iy, iz);
             break;
-        case PrismFace::MinY:
-            ids.reserve(static_cast<std::size_t>(nodes_x() * nodes_z()));
+        case BoxFace::y_min:
+            ids.reserve(static_cast<std::size_t>(num_nodes_x() * num_nodes_z()));
             for (int iz = 0; iz <= gnz; ++iz)
                 for (int ix = 0; ix <= gnx; ++ix)
                     push_if_active(ix, 0, iz);
             break;
-        case PrismFace::MaxY:
-            ids.reserve(static_cast<std::size_t>(nodes_x() * nodes_z()));
+        case BoxFace::y_max:
+            ids.reserve(static_cast<std::size_t>(num_nodes_x() * num_nodes_z()));
             for (int iz = 0; iz <= gnz; ++iz)
                 for (int ix = 0; ix <= gnx; ++ix)
                     push_if_active(ix, gny, iz);
             break;
-        case PrismFace::MinZ:
-            ids.reserve(static_cast<std::size_t>(nodes_x() * nodes_y()));
+        case BoxFace::z_min:
+            ids.reserve(static_cast<std::size_t>(num_nodes_x() * num_nodes_y()));
             for (int iy = 0; iy <= gny; ++iy)
                 for (int ix = 0; ix <= gnx; ++ix)
                     push_if_active(ix, iy, 0);
             break;
-        case PrismFace::MaxZ:
-            ids.reserve(static_cast<std::size_t>(nodes_x() * nodes_y()));
+        case BoxFace::z_max:
+            ids.reserve(static_cast<std::size_t>(num_nodes_x() * num_nodes_y()));
             for (int iy = 0; iy <= gny; ++iy)
                 for (int ix = 0; ix <= gnx; ++ix)
                     push_if_active(ix, iy, gnz);
@@ -229,7 +229,7 @@ struct PrismaticGrid {
 // ─────────────────────────────────────────────────────────────────────
 //  PrismaticSpec — user-facing specification
 // ─────────────────────────────────────────────────────────────────────
-struct PrismaticSpec {
+struct BoxSpec {
     double width;    // X-extent
     double height;   // Y-extent
     double length;   // Z-extent (beam axis direction)
@@ -238,19 +238,19 @@ struct PrismaticSpec {
     int    nz;       // elements in Z
 
     // Element polynomial order (default: linear Hex8)
-    HexOrder hex_order = HexOrder::Linear;
+    Hex hex = Hex::hex8;
 
     // Bias power for the longitudinal grid. 1.0 is uniform. Values > 1.0
     // cluster nodes near the selected longitudinal end(s) without changing
     // connectivity.
     double longitudinal_bias_power = 1.0;
-    LongitudinalBiasLocation longitudinal_bias_location =
-        LongitudinalBiasLocation::FixedEnd;
+    BiasEnd longitudinal_bias_location =
+        BiasEnd::z_min;
 
     // Optional user-supplied local corner levels in the cross-section.
     // When empty, the builder falls back to a uniform centred axis.
-    std::vector<double> x_corner_levels_local{};
-    std::vector<double> y_corner_levels_local{};
+    std::vector<double> x_levels{};
+    std::vector<double> y_levels{};
 
     // Optional origin and rotation (default: centred at origin, aligned
     // with global axes: X = width, Y = height, Z = length).
@@ -262,15 +262,15 @@ struct PrismaticSpec {
     std::array<double, 3> e_y = {0.0, 1.0, 0.0};
     std::array<double, 3> e_z = {0.0, 0.0, 1.0};
 
-    std::string physical_group = "solid";
+    std::string group = "solid";
 };
 
 inline std::vector<double>
-build_prismatic_corner_axis_levels(
+bias_axis(
     double length,
     int subdivisions,
     double bias_power,
-    LongitudinalBiasLocation bias_location = LongitudinalBiasLocation::FixedEnd)
+    BiasEnd bias_location = BiasEnd::z_min)
 {
     if (subdivisions <= 0) {
         throw std::invalid_argument(
@@ -287,13 +287,13 @@ build_prismatic_corner_axis_levels(
             static_cast<double>(i) / static_cast<double>(subdivisions);
         double biased_s = s;
         switch (bias_location) {
-            case LongitudinalBiasLocation::FixedEnd:
+            case BiasEnd::z_min:
                 biased_s = std::pow(s, bias_power);
                 break;
-            case LongitudinalBiasLocation::LoadedEnd:
+            case BiasEnd::z_max:
                 biased_s = 1.0 - std::pow(1.0 - s, bias_power);
                 break;
-            case LongitudinalBiasLocation::BothEnds:
+            case BiasEnd::both:
                 biased_s = s <= 0.5
                     ? 0.5 * std::pow(2.0 * s, bias_power)
                     : 1.0 - 0.5 * std::pow(2.0 * (1.0 - s), bias_power);
@@ -308,7 +308,7 @@ build_prismatic_corner_axis_levels(
 }
 
 inline std::vector<double>
-build_prismatic_uniform_corner_axis_levels(
+split_axis(
     double min_value,
     double max_value,
     int subdivisions)
@@ -334,7 +334,7 @@ build_prismatic_uniform_corner_axis_levels(
     return levels;
 }
 
-inline void validate_prismatic_corner_axis_levels(
+inline void check_axis(
     const std::vector<double>& levels,
     int subdivisions,
     std::string_view axis_name)
@@ -354,7 +354,7 @@ inline void validate_prismatic_corner_axis_levels(
     }
 }
 
-inline std::vector<double> expand_prismatic_axis_levels(
+inline std::vector<double> refine_axis(
     const std::vector<double>& corner_levels,
     int step)
 {
@@ -385,12 +385,12 @@ inline std::vector<double> expand_prismatic_axis_levels(
     return levels;
 }
 
-struct PrismaticAxisLocation {
-    int element_index{0};
-    double parent_coordinate{0.0};
+struct AxisLocation {
+    int cell{0};
+    double xi{0.0};
 };
 
-inline PrismaticAxisLocation locate_prismatic_axis_interval(
+inline AxisLocation find_interval(
     const std::vector<double>& corner_levels,
     double coordinate)
 {
@@ -422,45 +422,45 @@ inline PrismaticAxisLocation locate_prismatic_axis_interval(
 // ─────────────────────────────────────────────────────────────────────
 //  make_prismatic_domain — construct a structured hex mesh (Hex8/20/27)
 // ─────────────────────────────────────────────────────────────────────
-inline std::pair<Domain<3>, PrismaticGrid>
-make_prismatic_domain(const PrismaticSpec& spec)
+inline std::pair<Domain<3>, BoxGrid>
+make_box(const BoxSpec& spec)
 {
-    const int step = (spec.hex_order == HexOrder::Linear) ? 1 : 2;
+    const int step = (spec.hex == Hex::hex8) ? 1 : 2;
     const double dx = spec.width  / static_cast<double>(spec.nx);
     const double dy = spec.height / static_cast<double>(spec.ny);
     const double dz = spec.length / static_cast<double>(spec.nz);
-    const auto x_corner_levels = spec.x_corner_levels_local.empty()
-                                     ? build_prismatic_uniform_corner_axis_levels(
+    const auto x_corner_levels = spec.x_levels.empty()
+                                     ? split_axis(
                                            -0.5 * spec.width,
                                            0.5 * spec.width,
                                            spec.nx)
-                                     : spec.x_corner_levels_local;
-    validate_prismatic_corner_axis_levels(x_corner_levels, spec.nx, "x");
-    const auto y_corner_levels = spec.y_corner_levels_local.empty()
-                                     ? build_prismatic_uniform_corner_axis_levels(
+                                     : spec.x_levels;
+    check_axis(x_corner_levels, spec.nx, "x");
+    const auto y_corner_levels = spec.y_levels.empty()
+                                     ? split_axis(
                                            -0.5 * spec.height,
                                            0.5 * spec.height,
                                            spec.ny)
-                                     : spec.y_corner_levels_local;
-    validate_prismatic_corner_axis_levels(y_corner_levels, spec.ny, "y");
-    const auto z_corner_levels = build_prismatic_corner_axis_levels(
+                                     : spec.y_levels;
+    check_axis(y_corner_levels, spec.ny, "y");
+    const auto z_corner_levels = bias_axis(
         spec.length,
         spec.nz,
         spec.longitudinal_bias_power,
         spec.longitudinal_bias_location);
     const auto x_coordinates =
-        expand_prismatic_axis_levels(x_corner_levels, step);
+        refine_axis(x_corner_levels, step);
     const auto y_coordinates =
-        expand_prismatic_axis_levels(y_corner_levels, step);
+        refine_axis(y_corner_levels, step);
     const auto z_coordinates =
-        expand_prismatic_axis_levels(z_corner_levels, step);
+        refine_axis(z_corner_levels, step);
 
-    PrismaticGrid grid{
+    BoxGrid grid{
         spec.nx, spec.ny, spec.nz,
         step,
         dx, dy, dz,
         spec.width, spec.height, spec.length,
-        spec.hex_order,
+        spec.hex,
         spec.longitudinal_bias_power,
         spec.longitudinal_bias_location,
         x_coordinates,
@@ -476,16 +476,16 @@ make_prismatic_domain(const PrismaticSpec& spec)
     //
     //  All grid nodes are created, even for Hex20 where face-centre
     //  and body-centre positions are unused — they are harmless.
-    const auto total = static_cast<std::size_t>(grid.total_nodes());
+    const auto total = static_cast<std::size_t>(grid.num_nodes());
     domain.preallocate_node_capacity(total);
 
     // Local coordinates: x ∈ [-w/2, w/2], y ∈ [-h/2, h/2], z ∈ [0, L]
-    for (int iz = 0; iz < grid.nodes_z(); ++iz) {
-        for (int iy = 0; iy < grid.nodes_y(); ++iy) {
-            for (int ix = 0; ix < grid.nodes_x(); ++ix) {
-                const double lx = grid.x_coordinate(ix);
-                const double ly = grid.y_coordinate(iy);
-                const double lz = grid.z_coordinate(iz);
+    for (int iz = 0; iz < grid.num_nodes_z(); ++iz) {
+        for (int iy = 0; iy < grid.num_nodes_y(); ++iy) {
+            for (int ix = 0; ix < grid.num_nodes_x(); ++ix) {
+                const double lx = grid.x(ix);
+                const double ly = grid.y(iy);
+                const double lz = grid.z(iz);
 
                 const double gx = spec.origin[0]
                     + lx * spec.e_x[0] + ly * spec.e_y[0] + lz * spec.e_z[0];
@@ -502,7 +502,7 @@ make_prismatic_domain(const PrismaticSpec& spec)
     // ── Elements ──────────────────────────────────────────────────
     std::size_t tag = 0;
 
-    if (spec.hex_order == HexOrder::Linear) {
+    if (spec.hex == Hex::hex8) {
         // ── Hex8 — LagrangeElement<3,2,2,2> ──────────────────────
         for (int iz = 0; iz < spec.nz; ++iz) {
             for (int iy = 0; iy < spec.ny; ++iy) {
@@ -517,13 +517,13 @@ make_prismatic_domain(const PrismaticSpec& spec)
                         grid.node_id(ix,     iy + 1, iz + 1),
                         grid.node_id(ix + 1, iy + 1, iz + 1),
                     };
-                    auto& geom = domain.make_element<LagrangeElement<3, 2, 2, 2>>(
+                    auto& geom = domain.make_element<Lagrange<3, 2, 2, 2>>(
                         gauss::Legendre<2, 2, 2>{}, tag++, conn);
-                    geom.set_physical_group(spec.physical_group);
+                    geom.set_group(spec.group);
                 }
             }
         }
-    } else if (spec.hex_order == HexOrder::Serendipity) {
+    } else if (spec.hex == Hex::hex20) {
         // ── Hex20 — SerendipityElement<3,3,2> ────────────────────
         //  Connectivity follows SerendipityCell<3,2> node ordering:
         //    0–7   : corners   (even, even, even)
@@ -556,9 +556,9 @@ make_prismatic_domain(const PrismaticSpec& spec)
                         grid.node_id(bx+2, by+2, bz+1),   // 18 (+1,+1, 0)
                         grid.node_id(bx,   by+2, bz+1),   // 19 (-1,+1, 0)
                     };
-                    auto& geom = domain.make_element<SerendipityElement<3, 3, 2>>(
+                    auto& geom = domain.make_element<Serendipity<3, 3, 2>>(
                         gauss::Legendre<3, 3, 3>{}, tag++, conn);
-                    geom.set_physical_group(spec.physical_group);
+                    geom.set_group(spec.group);
                 }
             }
         }
@@ -575,15 +575,15 @@ make_prismatic_domain(const PrismaticSpec& spec)
                             for (int i0 = 0; i0 < 3; ++i0)
                                 conn[i0 + 3 * i1 + 9 * i2] =
                                     grid.node_id(bx + i0, by + i1, bz + i2);
-                    auto& geom = domain.make_element<LagrangeElement<3, 3, 3, 3>>(
+                    auto& geom = domain.make_element<Lagrange<3, 3, 3, 3>>(
                         gauss::Legendre<3, 3, 3>{}, tag++, conn);
-                    geom.set_physical_group(spec.physical_group);
+                    geom.set_group(spec.group);
                 }
             }
         }
     }
 
-    domain.assemble_sieve();
+    domain.build();
 
     return {std::move(domain), std::move(grid)};
 }
@@ -601,14 +601,14 @@ make_prismatic_domain(const PrismaticSpec& spec)
 //  width/height define the cross-section extents; length is set to
 //  the distance |B − A|.
 //
-inline PrismaticSpec align_to_beam(
+inline BoxSpec align_to_beam(
     std::array<double, 3> A,
     std::array<double, 3> B,
     std::array<double, 3> up,
     double width, double height,
     int nx, int ny, int nz,
     const std::string& group = "solid",
-    HexOrder hex_order = HexOrder::Linear)
+    Hex hex_order = Hex::hex8)
 {
     // e_z = beam axis (A → B normalised)
     std::array<double, 3> ab{B[0]-A[0], B[1]-A[1], B[2]-A[2]};
@@ -636,15 +636,15 @@ inline PrismaticSpec align_to_beam(
     // continuous column by L/2 along the macro element axis.
     std::array<double, 3> origin{A[0], A[1], A[2]};
 
-    return PrismaticSpec{
+    return BoxSpec{
         .width  = width,
         .height = height,
         .length = L,
         .nx = nx, .ny = ny, .nz = nz,
-        .hex_order = hex_order,
+        .hex = hex_order,
         .origin = origin,
         .e_x = ex, .e_y = ey, .e_z = ez,
-        .physical_group = group
+        .group = group
     };
 }
 

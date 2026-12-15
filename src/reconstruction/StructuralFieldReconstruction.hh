@@ -99,11 +99,11 @@ struct StructuralReductionPolicy<BeamElement<BeamPolicy, 3, AsmPolicy>> {
     {
         SiteSampleT sample;
         const auto& geom = element.geometry();
-        const auto xi = geom.reference_integration_point(gp);
+        const auto xi = geom.xi(gp);
         const auto& R = element.rotation_matrix();
 
         sample.reference_position = Eigen::Map<const Eigen::Vector3d>(
-            geom.map_local_point(xi).data());
+            geom.position(xi).data());
         sample.displacement = to_global(
             R, element.sample_centerline_translation_local(xi[0], u_loc));
         sample.frame = R.transpose();
@@ -126,7 +126,7 @@ struct StructuralReductionPolicy<BeamElement<BeamPolicy, 3, AsmPolicy>> {
         const auto& R = element.rotation_matrix();
         const Eigen::Vector3d offset_local{0.0, y, z};
         const auto theta = element.sample_rotation_vector_local(
-            element.geometry().reference_integration_point(site.site_index)[0], u_loc);
+            element.geometry().xi(site.site_index)[0], u_loc);
         //  Tipo EXPLICITO, no auto. Con auto, u_local era una expresion de
         //  Eigen (CwiseBinaryOp) que guardaba referencias a dos temporales,
         //  el vector devuelto por sample_centerline_translation_local y el
@@ -135,7 +135,7 @@ struct StructuralReductionPolicy<BeamElement<BeamPolicy, 3, AsmPolicy>> {
         //  lo marcaba con -Wdangling-pointer en test_structural_reconstruction.
         const Eigen::Vector3d u_local =
             element.sample_centerline_translation_local(
-                element.geometry().reference_integration_point(site.site_index)[0], u_loc)
+                element.geometry().xi(site.site_index)[0], u_loc)
             + theta.cross(offset_local);
 
         out.reference_position = site.reference_position + to_global(R, offset_local);
@@ -192,11 +192,11 @@ struct StructuralReductionPolicy<TimoshenkoBeamN<N, BeamPolicy, AsmPolicy>> {
     {
         SiteSampleT sample;
         const auto& geom = element.geometry();
-        const auto xi = geom.reference_integration_point(gp);
+        const auto xi = geom.xi(gp);
         const auto& R = element.rotation_matrix();
 
         sample.reference_position = Eigen::Map<const Eigen::Vector3d>(
-            geom.map_local_point(xi).data());
+            geom.position(xi).data());
         sample.displacement = to_global(
             R, element.sample_centerline_translation_local(xi[0], u_loc));
         sample.frame = R.transpose();
@@ -304,11 +304,11 @@ struct StructuralReductionPolicy<ShellElement<ShellPolicy, AsmPolicy>> {
     {
         SiteSampleT sample;
         const auto& geom = element.geometry();
-        const auto xi = geom.reference_integration_point(gp);
+        const auto xi = geom.xi(gp);
         const auto& R = element.rotation_matrix();
 
         sample.reference_position = Eigen::Map<const Eigen::Vector3d>(
-            geom.map_local_point(xi).data());
+            geom.position(xi).data());
         sample.displacement = to_global(
             R, element.sample_mid_surface_translation_local({xi[0], xi[1]}, u_loc));
         sample.frame = R.transpose();
@@ -331,7 +331,7 @@ struct StructuralReductionPolicy<ShellElement<ShellPolicy, AsmPolicy>> {
         const auto& R = element.rotation_matrix();
 
         out.reference_position = Eigen::Map<const Eigen::Vector3d>(
-            geom.map_local_point(xi).data());
+            geom.position(xi).data());
         auto mid_u = element.sample_mid_surface_translation_local(xi, u_loc);
         const auto theta = element.sample_rotation_vector_local(xi, u_loc);
         const auto membrane = element.sample_generalized_strain_local(xi, u_loc);
@@ -380,7 +380,7 @@ struct StructuralReductionPolicy<ShellElement<ShellPolicy, AsmPolicy>> {
         const SiteSampleT& site,
         double thickness_factor)
     {
-        const auto xi = element.geometry().reference_integration_point(site.site_index);
+        const auto xi = element.geometry().xi(site.site_index);
         return reconstruct_thickness_point(element, u_loc, {xi[0], xi[1]}, thickness_factor);
     }
 };
@@ -413,11 +413,11 @@ struct StructuralReductionPolicy<
     {
         SiteSampleT sample;
         const auto& geom = element.geometry();
-        const auto xi = geom.reference_integration_point(gp);
+        const auto xi = geom.xi(gp);
         const auto& R = element.rotation_matrix();
 
         sample.reference_position = Eigen::Map<const Eigen::Vector3d>(
-            geom.map_local_point(xi).data());
+            geom.position(xi).data());
         sample.displacement = to_global(
             R, element.sample_mid_surface_translation_local({xi[0], xi[1]}, u_loc));
         sample.frame = R.transpose();
@@ -440,7 +440,7 @@ struct StructuralReductionPolicy<
         const auto& R = element.rotation_matrix();
 
         out.reference_position = Eigen::Map<const Eigen::Vector3d>(
-            geom.map_local_point(xi).data());
+            geom.position(xi).data());
         auto mid_u = element.sample_mid_surface_translation_local(xi, u_loc);
         const auto theta = element.sample_rotation_vector_local(xi, u_loc);
         const auto membrane = element.sample_generalized_strain_local(xi, u_loc);
@@ -489,7 +489,7 @@ struct StructuralReductionPolicy<
         const SiteSampleT& site,
         double thickness_factor)
     {
-        const auto xi = element.geometry().reference_integration_point(site.site_index);
+        const auto xi = element.geometry().xi(site.site_index);
         return reconstruct_thickness_point(element, u_loc, {xi[0], xi[1]}, thickness_factor);
     }
 };

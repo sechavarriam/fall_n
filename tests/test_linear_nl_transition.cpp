@@ -36,9 +36,9 @@ static void create_unit_cube(fall_n::Domain<DIM>& D) {
     D.add_node(7, 1.0, 1.0, 1.0);
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    D.make_element<fall_n::mesh::LagrangeElement<3, 2, 2, 2>>(
+    D.make_element<fall_n::mesh::Lagrange<3, 2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
-    D.assemble_sieve();
+    D.build();
 }
 
 using Policy = ThreeDimensionalMaterial;
@@ -78,7 +78,7 @@ TEST_CASE("displacement threshold director pauses dynamic analysis") {
         VecSet(f_local, 0.0);
 
         for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
-            PetscInt dof = domain.node(id).dof_index()[0];
+            PetscInt dof = domain.node(id).dofs()[0];
             VecSetValueLocal(f_local, dof, f_per_node, ADD_VALUES);
         }
 
@@ -129,7 +129,7 @@ TEST_CASE("transition report captures the trigger details") {
         VecSet(f_local, 0.0);
 
         for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
-            PetscInt dof = domain.node(id).dof_index()[0];
+            PetscInt dof = domain.node(id).dofs()[0];
             VecSetValueLocal(f_local, dof, 1.0, ADD_VALUES);
         }
 
@@ -190,7 +190,7 @@ TEST_CASE("state transfer between two models") {
         VecSet(f_local, 0.0);
 
         for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
-            PetscInt dof = domain_a.node(id).dof_index()[0];
+            PetscInt dof = domain_a.node(id).dofs()[0];
             VecSetValueLocal(f_local, dof, 0.5, ADD_VALUES);
         }
 
@@ -273,7 +273,7 @@ TEST_CASE("analysis director pipeline with a threshold transition") {
             VecSet(f_local, 0.0);
 
             for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
-                PetscInt dof = domain.node(id).dof_index()[0];
+                PetscInt dof = domain.node(id).dofs()[0];
                 VecSetValueLocal(f_local, dof, 0.5, ADD_VALUES);
             }
 
@@ -342,7 +342,7 @@ TEST_CASE("exceedance report identifies the affected nodes") {
         VecSet(f_local, 0.0);
 
         for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
-            PetscInt dof = domain.node(id).dof_index()[0];
+            PetscInt dof = domain.node(id).dofs()[0];
             VecSetValueLocal(f_local, dof, 1.0, ADD_VALUES);
         }
 
@@ -500,7 +500,7 @@ TEST_CASE("analysis completes when the threshold is not reached") {
         VecSet(f_local, 0.0);
 
         for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
-            PetscInt dof = domain.node(id).dof_index()[0];
+            PetscInt dof = domain.node(id).dofs()[0];
             VecSetValueLocal(f_local, dof, 1e-6, ADD_VALUES);
         }
 

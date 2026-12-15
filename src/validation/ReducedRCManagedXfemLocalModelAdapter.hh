@@ -383,14 +383,14 @@ public:
         initialization_count_ += 1;
 
         try {
-            auto [domain, grid] = mesh::make_prismatic_domain(mesh::PrismaticSpec{
+            auto [domain, grid] = mesh::make_box(mesh::BoxSpec{
                 .width = patch.section_width_m,
                 .height = patch.section_depth_m,
                 .length = patch.characteristic_length_m,
                 .nx = static_cast<int>(patch.nx),
                 .ny = static_cast<int>(patch.ny),
                 .nz = static_cast<int>(patch.nz),
-                .hex_order = mesh::HexOrder::Linear,
+                .hex = mesh::Hex::hex8,
                 .longitudinal_bias_power =
                     effective_longitudinal_bias_power_,
                 .longitudinal_bias_location =
@@ -478,17 +478,17 @@ public:
                     options_.cohesive_residual_shear_fraction};
 
             std::vector<XFEMElement> elements;
-            elements.reserve(domain_->num_elements());
-            for (auto& geometry : domain_->elements()) {
+            elements.reserve(domain_->num_cells());
+            for (auto& geometry : domain_->cells()) {
                 elements.emplace_back(&geometry, material, crack_planes, cohesive);
             }
 
             model_ = std::make_unique<XFEMModel>(*domain_, std::move(elements));
 
-            for (PetscInt node_id : grid_->nodes_on_face(mesh::PrismFace::MinZ)) {
+            for (PetscInt node_id : grid_->face_nodes(mesh::BoxFace::z_min)) {
                 model_->fix_node(static_cast<std::size_t>(node_id));
             }
-            top_face_nodes_ = grid_->nodes_on_face(mesh::PrismFace::MaxZ);
+            top_face_nodes_ = grid_->face_nodes(mesh::BoxFace::z_max);
             for (PetscInt node_id : top_face_nodes_) {
                 const auto id = static_cast<std::size_t>(node_id);
                 model_->constrain_dof(id, 0, 0.0);
@@ -701,7 +701,7 @@ public:
 
     [[nodiscard]] std::size_t element_count() const noexcept
     {
-        return domain_ ? domain_->num_elements() : 0;
+        return domain_ ? domain_->num_cells() : 0;
     }
 
     [[nodiscard]] const ReducedRCManagedLocalBoundarySample&
@@ -738,7 +738,7 @@ public:
         return effective_mesh_refinement_location_;
     }
 
-    [[nodiscard]] const mesh::PrismaticGrid* prismatic_grid() const noexcept
+    [[nodiscard]] const mesh::BoxGrid* prismatic_grid() const noexcept
     {
         return grid_ ? &(*grid_) : nullptr;
     }
@@ -1342,7 +1342,7 @@ private:
         VecGetArrayRead(model_->state_vector(), &u_arr);
 
         const auto locate_element =
-            [](const mesh::PrismaticGrid& grid,
+            [](const mesh::BoxGrid& grid,
                int n_elem,
                double value,
                auto coord_at) {
@@ -1372,7 +1372,7 @@ private:
             }
             const auto& node =
                 domain_->node(static_cast<std::size_t>(node_id));
-            const auto dofs = node.dof_index();
+            const auto dofs = node.dofs();
             Eigen::Vector3d u = Eigen::Vector3d::Zero();
             for (std::size_t d = 0; d < 3 && d < dofs.size(); ++d) {
                 const PetscInt idx = dofs[d];
@@ -1388,13 +1388,13 @@ private:
             [&](const Eigen::Vector3d& p) -> Eigen::Vector3d {
             const int ix_e = locate_element(
                 *grid_, grid_->nx, p.x(),
-                [this](int i) { return grid_->x_coordinate(i); });
+                [this](int i) { return grid_->x(i); });
             const int iy_e = locate_element(
                 *grid_, grid_->ny, p.y(),
-                [this](int i) { return grid_->y_coordinate(i); });
+                [this](int i) { return grid_->y(i); });
             const int iz_e = locate_element(
                 *grid_, grid_->nz, p.z(),
-                [this](int i) { return grid_->z_coordinate(i); });
+                [this](int i) { return grid_->z(i); });
 
             const int step = std::max(1, grid_->step);
             const int ix0 = ix_e * step;
@@ -1412,11 +1412,11 @@ private:
                 return std::clamp((value - a) / denom, 0.0, 1.0);
             };
             const double rx = fraction(
-                p.x(), grid_->x_coordinate(ix0), grid_->x_coordinate(ix1));
+                p.x(), grid_->x(ix0), grid_->x(ix1));
             const double ry = fraction(
-                p.y(), grid_->y_coordinate(iy0), grid_->y_coordinate(iy1));
+                p.y(), grid_->y(iy0), grid_->y(iy1));
             const double rz = fraction(
-                p.z(), grid_->z_coordinate(iz0), grid_->z_coordinate(iz1));
+                p.z(), grid_->z(iz0), grid_->z(iz1));
 
             const double wx[2] = {1.0 - rx, rx};
             const double wy[2] = {1.0 - ry, ry};
@@ -1582,7 +1582,7 @@ private:
     static void write_crack_records_vtu_(
         const std::string& filename,
         const std::vector<CrackRecord>& cracks,
-        const mesh::PrismaticGrid& grid,
+        const mesh::BoxGrid& grid,
         std::size_t site_id,
         std::size_t parent_element_id,
         double min_abs_crack_opening,
@@ -1946,7 +1946,7 @@ private:
         for (std::size_t node_id = 0; node_id < domain_->num_nodes();
              ++node_id) {
             const auto& node = domain_->node(node_id);
-            const auto dofs = node.dof_index();
+            const auto dofs = node.dofs();
             state.values[node_id].assign(dofs.size(), 0.0);
             if (dofs.empty()) {
                 continue;
@@ -1982,7 +1982,7 @@ private:
         for (std::size_t node_id = 0; node_id < domain_->num_nodes();
              ++node_id) {
             const auto& node = domain_->node(node_id);
-            const auto dofs = node.dof_index();
+            const auto dofs = node.dofs();
             if (node_id >= old_state.values.size()) {
                 continue;
             }
@@ -2140,19 +2140,19 @@ private:
         }
     }
 
-    [[nodiscard]] static constexpr mesh::LongitudinalBiasLocation
+    [[nodiscard]] static constexpr mesh::BiasEnd
     to_prismatic_bias_location_(
         ReducedRCLocalLongitudinalBiasLocation location) noexcept
     {
         switch (location) {
             case ReducedRCLocalLongitudinalBiasLocation::fixed_end:
-                return mesh::LongitudinalBiasLocation::FixedEnd;
+                return mesh::BiasEnd::z_min;
             case ReducedRCLocalLongitudinalBiasLocation::loaded_end:
-                return mesh::LongitudinalBiasLocation::LoadedEnd;
+                return mesh::BiasEnd::z_max;
             case ReducedRCLocalLongitudinalBiasLocation::both_ends:
-                return mesh::LongitudinalBiasLocation::BothEnds;
+                return mesh::BiasEnd::both;
         }
-        return mesh::LongitudinalBiasLocation::FixedEnd;
+        return mesh::BiasEnd::z_min;
     }
 
     [[nodiscard]] double adjusted_crack_z_ratio_for_mesh_(
@@ -2400,7 +2400,7 @@ private:
         for (PetscInt node_id : top_face_nodes_) {
             const auto id = static_cast<std::size_t>(node_id);
             const auto& node = domain_->node(id);
-            const auto dofs = node.dof_index();
+            const auto dofs = node.dofs();
             if (dofs.size() < 3) {
                 continue;
             }
@@ -2486,7 +2486,7 @@ private:
         LocalVTKPlacementFrame::Reference};
     bool vtk_emit_volume_fields_{true};
     std::unique_ptr<Domain<3>> domain_{};
-    std::optional<mesh::PrismaticGrid> grid_{};
+    std::optional<mesh::BoxGrid> grid_{};
     std::unique_ptr<XFEMModel> model_{};
     std::vector<PetscInt> top_face_nodes_{};
     std::vector<ReducedRCManagedLocalCrackPlaneSequenceRecord>

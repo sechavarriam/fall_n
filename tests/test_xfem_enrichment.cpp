@@ -49,11 +49,11 @@ void make_unit_hex8_domain(fall_n::Domain<3>& domain)
     domain.add_node(7, 1.0, 1.0, 1.0);
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    domain.make_element<fall_n::mesh::LagrangeElement<3, 2, 2, 2>>(
+    domain.make_element<fall_n::mesh::Lagrange<3, 2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2, 2>{},
         0,
         conn.data());
-    domain.assemble_sieve();
+    domain.build();
 }
 
 using fall_n::xfem::HeavisideSide;
@@ -567,9 +567,9 @@ TEST_CASE("shifted Heaviside DOF layout in a model") {
     model.setup();
 
     // Enriched host node carries standard plus Heaviside DOFs.
-    CHECK(domain.node(0).num_dof() == 6);
+    CHECK(domain.node(0).num_dofs() == 6);
     // Unenriched host node keeps the standard displacement block.
-    CHECK(domain.node(2).num_dof() == 3);
+    CHECK(domain.node(2).num_dofs() == 3);
     // XFEM layout query detects enriched nodes.
     CHECK(node_has_shifted_heaviside_enrichment(domain.node(1)));
     // XFEM layout query rejects standard nodes.
@@ -635,7 +635,7 @@ TEST_CASE("XFEM solid element on a horizontally cut cell") {
         fall_n::xfem::ShiftedHeavisideSolidElement<
             ThreeDimensionalMaterial>;
     std::vector<XFEMElement> elements;
-    for (auto& geometry : domain.elements()) {
+    for (auto& geometry : domain.cells()) {
         elements.emplace_back(
             &geometry,
             material,
@@ -730,7 +730,7 @@ TEST_CASE("multi-plane XFEM solid element") {
         fall_n::xfem::ShiftedHeavisideSolidElement<
             ThreeDimensionalMaterial>;
     std::vector<XFEMElement> elements;
-    for (auto& geometry : domain.elements()) {
+    for (auto& geometry : domain.cells()) {
         elements.emplace_back(
             &geometry,
             material,
@@ -845,7 +845,7 @@ TEST_CASE("total Lagrangian XFEM cohesive surface tangents") {
             ThreeDimensionalMaterial,
             continuum::TotalLagrangian>;
     std::vector<XFEMElement> elements;
-    for (auto& geometry : domain.elements()) {
+    for (auto& geometry : domain.cells()) {
         elements.emplace_back(
             &geometry,
             material,
@@ -892,7 +892,7 @@ TEST_CASE("total Lagrangian XFEM cohesive surface tangents") {
             CohesiveSurfaceTangentMode::
                 nanson_geometric_surface_frame;
     std::vector<XFEMElement> nanson_elements;
-    for (auto& geometry : nanson_domain.elements()) {
+    for (auto& geometry : nanson_domain.cells()) {
         nanson_elements.emplace_back(
             &geometry,
             material,
@@ -919,7 +919,7 @@ TEST_CASE("total Lagrangian XFEM cohesive surface tangents") {
         fall_n::xfem::ShiftedHeavisideCohesiveTractionMeasureKind::
             reference_nominal;
     std::vector<XFEMElement> nominal_elements;
-    for (auto& geometry : nominal_domain.elements()) {
+    for (auto& geometry : nominal_domain.cells()) {
         nominal_elements.emplace_back(
             &geometry,
             material,
@@ -956,7 +956,7 @@ TEST_CASE("crack-crossing rebar bridge") {
         std::move(elastic_steel),
         ElasticUpdate{}};
     ShiftedHeavisideCrackCrossingRebarElement bridge{
-        &domain.element(0),
+        &domain.cell(0),
         steel,
         std::array<double, 3>{0.0, 0.0, 0.0},
         Eigen::Vector3d::UnitZ(),
@@ -966,7 +966,7 @@ TEST_CASE("crack-crossing rebar bridge") {
 
     int next_dof = 0;
     for (auto& node : domain.nodes()) {
-        std::vector<PetscInt> dofs(node.num_dof());
+        std::vector<PetscInt> dofs(node.num_dofs());
         for (auto& dof : dofs) {
             dof = next_dof++;
         }
@@ -974,7 +974,7 @@ TEST_CASE("crack-crossing rebar bridge") {
     }
 
     // Crack-crossing rebar bridge declares enriched host DOFs.
-    CHECK(domain.node(0).num_dof() == 6);
+    CHECK(domain.node(0).num_dofs() == 6);
     // Crack-crossing rebar bridge gathers only axial enriched components.
     CHECK(bridge.get_dof_indices().size() == 8);
 
@@ -1002,7 +1002,7 @@ TEST_CASE("bounded-slip crack-crossing rebar bridge") {
     make_unit_hex8_domain(domain);
 
     ShiftedHeavisideCrackCrossingRebarElement bridge{
-        &domain.element(0),
+        &domain.cell(0),
         std::array<double, 3>{0.0, 0.0, 0.0},
         Eigen::Vector3d::UnitZ(),
         1.0e-4,
@@ -1016,7 +1016,7 @@ TEST_CASE("bounded-slip crack-crossing rebar bridge") {
 
     int next_dof = 0;
     for (auto& node : domain.nodes()) {
-        std::vector<PetscInt> dofs(node.num_dof());
+        std::vector<PetscInt> dofs(node.num_dofs());
         for (auto& dof : dofs) {
             dof = next_dof++;
         }
@@ -1054,7 +1054,7 @@ TEST_CASE("corotational crack-crossing rebar bridge") {
         .hardening_ratio = 0.0,
         .force_cap_mn = 1.0};
     ShiftedHeavisideCrackCrossingRebarElement bridge{
-        &domain.element(0),
+        &domain.cell(0),
         std::array<double, 3>{0.0, 0.0, 0.0},
         Eigen::Vector3d::UnitX(),
         1.0e-4,
@@ -1068,7 +1068,7 @@ TEST_CASE("corotational crack-crossing rebar bridge") {
 
     int next_dof = 0;
     for (auto& node : domain.nodes()) {
-        std::vector<PetscInt> dofs(node.num_dof());
+        std::vector<PetscInt> dofs(node.num_dofs());
         for (auto& dof : dofs) {
             dof = next_dof++;
         }
@@ -1154,7 +1154,7 @@ TEST_CASE("XFEM solid element in a displacement-control solve") {
         fall_n::xfem::ShiftedHeavisideSolidElement<
             ThreeDimensionalMaterial>;
     std::vector<XFEMElement> elements;
-    for (auto& geometry : domain.elements()) {
+    for (auto& geometry : domain.cells()) {
         elements.emplace_back(
             &geometry,
             material,
@@ -1238,7 +1238,7 @@ void check_prescribed_opening(const BilinearCohesiveLawParameters& law,
         fall_n::xfem::ShiftedHeavisideSolidElement<
             ThreeDimensionalMaterial>;
     std::vector<XFEMElement> elements;
-    for (auto& geometry : domain.elements()) {
+    for (auto& geometry : domain.cells()) {
         elements.emplace_back(
             &geometry,
             material,
@@ -1340,7 +1340,7 @@ void check_direct_tension_bvp(const BilinearCohesiveLawParameters& law,
         fall_n::xfem::ShiftedHeavisideSolidElement<
             ThreeDimensionalMaterial>;
     std::vector<XFEMElement> elements;
-    for (auto& geometry : domain.elements()) {
+    for (auto& geometry : domain.cells()) {
         elements.emplace_back(
             &geometry,
             material,

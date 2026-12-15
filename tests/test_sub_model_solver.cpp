@@ -284,7 +284,7 @@ TEST_CASE("two-phase build of sub-models for identical elements") {
     CHECK(!s0.bc_max_z.empty());
 
     // Both sub-models have the same grid dimensions
-    CHECK(s0.grid.total_nodes() == s1.grid.total_nodes());
+    CHECK(s0.grid.num_nodes() == s1.grid.num_nodes());
 }
 
 

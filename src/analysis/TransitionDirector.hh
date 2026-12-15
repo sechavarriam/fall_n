@@ -228,7 +228,7 @@ ExceedanceReport compute_exceedance_report(
 
     for (const auto& node : domain.nodes()) {
         double norm_sq = 0.0;
-        for (auto idx : node.dof_index()) {
+        for (auto idx : node.dofs()) {
             if (idx >= 0 && idx < vec_size) {
                 double val = u_array[idx];
                 norm_sq += val * val;

@@ -130,7 +130,7 @@ Deflection solve_plate(int cells, double t) {
 
     REQUIRE(cells % 2 == 0);  // a node at the centre
     constexpr int order = static_cast<int>(P);
-    constexpr auto ref = fall_n::geom::LagrangianCell<P + 1, P + 1>::reference_nodes;
+    constexpr auto ref = fall_n::geom::LagrangeCell<P + 1, P + 1>::reference_nodes;
     const int count = order * cells + 1;  // nodes per side
     const double h = side / (order * cells);
     const auto id = [count](int i, int j) { return static_cast<std::size_t>(j * count + i); };
@@ -151,12 +151,12 @@ Deflection solve_plate(int cells, double t) {
                 const int oj = static_cast<int>(std::lround(0.5 * (ref[a].coord(1) + 1.0) * order));
                 conn[a] = static_cast<PetscInt>(id(order * ci + oi, order * cj + oj));
             }
-            D.template make_element<fall_n::mesh::LagrangeElement<3, P + 1, P + 1>>(
+            D.template make_element<fall_n::mesh::Lagrange<3, P + 1, P + 1>>(
                 fall_n::gauss::Legendre<P + 1, P + 1>{}, conns.size(), conn.data());
             conns.push_back(conn);
         }
     }
-    D.assemble_sieve();
+    D.build();
 
     MindlinShellMaterial section{young, poisson, t};
     Material<MindlinReissnerShell3D> material{section, ElasticUpdate{}};
@@ -184,7 +184,7 @@ Deflection solve_plate(int cells, double t) {
     std::vector<double> load(static_cast<std::size_t>(count * count), 0.0);
     for (std::size_t e = 0; e < conns.size(); ++e) {
         const Eigen::VectorXd f =
-            surface_load::consistent_nodal_forces(D.element(e), std::array<double, 3>{0.0, 0.0, pressure});
+            surface_load::consistent_nodal_forces(D.cell(e), std::array<double, 3>{0.0, 0.0, pressure});
         for (std::size_t a = 0; a < conns[e].size(); ++a) {
             load[static_cast<std::size_t>(conns[e][a])] += f[static_cast<Eigen::Index>(3 * a + 2)];
         }
@@ -208,7 +208,7 @@ Deflection solve_plate(int cells, double t) {
     const PetscScalar* values = nullptr;
     VecGetArrayRead(model.state_vector(), &values);
     for (std::size_t node = 0; node < w.size(); ++node) {
-        w[node] = static_cast<double>(values[model.get_domain().node(node).dof_index()[2]]);
+        w[node] = static_cast<double>(values[model.get_domain().node(node).dofs()[2]]);
     }
     VecRestoreArrayRead(model.state_vector(), &values);
 
@@ -311,7 +311,7 @@ TEST_CASE("surface traction on six-DOF shell nodes loads only the translations")
     using ModelT  = Model<MindlinReissnerShell3D, shell::SmallRotation, 6, PolicyT>;
     constexpr int cells = 2;
     constexpr int count = cells + 1;
-    constexpr auto ref = fall_n::geom::LagrangianCell<2, 2>::reference_nodes;
+    constexpr auto ref = fall_n::geom::LagrangeCell<2, 2>::reference_nodes;
     const double h = side / cells;
     const auto id = [](int i, int j) { return static_cast<std::size_t>(j * count + i); };
 
@@ -328,27 +328,27 @@ TEST_CASE("surface traction on six-DOF shell nodes loads only the translations")
                 const int oj = static_cast<int>(std::lround(0.5 * (ref[a].coord(1) + 1.0)));
                 conn[a] = static_cast<PetscInt>(id(ci + oi, cj + oj));
             }
-            D.template make_element<fall_n::mesh::LagrangeElement<3, 2, 2>>(
+            D.template make_element<fall_n::mesh::Lagrange<3, 2, 2>>(
                 fall_n::gauss::Legendre<2, 2>{}, static_cast<std::size_t>(cj * cells + ci),
                 conn.data());
         }
     }
-    D.assemble_sieve();
+    D.build();
     MindlinShellMaterial section{young, poisson, thick};
     Material<MindlinReissnerShell3D> material{section, ElasticUpdate{}};
     ModelT model{D, material};
     model.setup();
-    REQUIRE(D.node(0).dof_index().size() == 6);
+    REQUIRE(D.node(0).dofs().size() == 6);
 
-    surface_load::apply_traction<3>(D.elements(), std::array<double, 3>{0.0, 0.0, pressure},
+    surface_load::apply_traction<3>(D.cells(), std::array<double, 3>{0.0, 0.0, pressure},
                                     model.force_vector());
 
     std::vector<double> expected(static_cast<std::size_t>(count * count), 0.0);
-    for (std::size_t e = 0; e < D.num_elements(); ++e) {
+    for (std::size_t e = 0; e < D.num_cells(); ++e) {
         const Eigen::VectorXd f = surface_load::consistent_nodal_forces(
-            D.element(e), std::array<double, 3>{0.0, 0.0, pressure});
-        for (std::size_t a = 0; a < D.element(e).num_nodes(); ++a)
-            expected[static_cast<std::size_t>(D.element(e).node(a))] +=
+            D.cell(e), std::array<double, 3>{0.0, 0.0, pressure});
+        for (std::size_t a = 0; a < D.cell(e).num_nodes(); ++a)
+            expected[static_cast<std::size_t>(D.cell(e).node(a))] +=
                 f[static_cast<Eigen::Index>(3 * a + 2)];
     }
 
@@ -356,7 +356,7 @@ TEST_CASE("surface traction on six-DOF shell nodes loads only the translations")
     VecGetArrayRead(model.force_vector(), &values);
     double total = 0.0, worst_w = 0.0, worst_other = 0.0;
     for (std::size_t node = 0; node < expected.size(); ++node) {
-        const auto dofs = D.node(node).dof_index();
+        const auto dofs = D.node(node).dofs();
         const double fz = static_cast<double>(values[dofs[2]]);
         total += fz;
         worst_w = std::max(worst_w, std::abs(fz - expected[node]));

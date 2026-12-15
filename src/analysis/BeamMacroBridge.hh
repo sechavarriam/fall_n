@@ -87,8 +87,8 @@ public:
         ek.element_id = element_id;
         ek.kin_A = extract_section_kinematics(beam, u_loc, -1.0);
         ek.kin_B = extract_section_kinematics(beam, u_loc, +1.0);
-        ek.endpoint_A = beam.geometry().map_local_point(std::array{-1.0});
-        ek.endpoint_B = beam.geometry().map_local_point(std::array{+1.0});
+        ek.endpoint_A = beam.geometry().position(std::array{-1.0});
+        ek.endpoint_B = beam.geometry().position(std::array{+1.0});
 
         const auto up = beam.rotation_matrix().transpose().col(1);
         ek.up_direction = {up[0], up[1], up[2]};

@@ -125,7 +125,7 @@ Material<TimoshenkoBeam3D> make_rc_beam_material() {
 
 double tip_uz(const BeamModel& model, std::size_t node_id) {
     const auto& node = model.get_domain().node(node_id);
-    const auto dofs = node.dof_index();
+    const auto dofs = node.dofs();
 
     const PetscScalar* values = nullptr;
     VecGetArrayRead(model.state_vector(), &values);
@@ -150,10 +150,10 @@ TEST_CASE("RC fiber cantilever converges with incremental SNES") {
     domain.add_node(1, LENGTH, 0.0, 0.0);
 
     PetscInt conn[2] = {0, 1};
-    auto& geom = domain.make_element<fall_n::mesh::LagrangeElement<3, 2>>(
+    auto& geom = domain.make_element<fall_n::mesh::Lagrange<3, 2>>(
         fall_n::gauss::Legendre<2>{}, 0, conn);
-    geom.set_physical_group("RCBeam");
-    domain.assemble_sieve();
+    geom.set_group("RCBeam");
+    domain.build();
 
     StructuralPolicy::container_type elements;
     elements.emplace_back(BeamElem{&geom, make_rc_beam_material()});

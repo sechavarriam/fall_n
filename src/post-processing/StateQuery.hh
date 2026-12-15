@@ -34,7 +34,7 @@ namespace fall_n::query {
 template <typename ModelT>
 Eigen::Vector3d nodal_translation(const ModelT& model, std::size_t node_id) {
     const auto& node = model.get_domain().node(node_id);
-    const auto  dofs = node.dof_index();
+    const auto  dofs = node.dofs();
 
     const PetscScalar* values = nullptr;
     VecGetArrayRead(model.state_vector(), &values);
@@ -51,7 +51,7 @@ Eigen::Vector3d nodal_translation(const ModelT& model, std::size_t node_id) {
 template <typename ModelT>
 double nodal_dof_value(const ModelT& model, Vec vec, std::size_t node_id, std::size_t dof) {
     const auto& node = model.get_domain().node(node_id);
-    const auto  dofs = node.dof_index();
+    const auto  dofs = node.dofs();
     if (dof >= dofs.size()) return 0.0;
 
     PetscScalar val;

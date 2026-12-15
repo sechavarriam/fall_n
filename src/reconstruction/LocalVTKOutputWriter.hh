@@ -334,7 +334,7 @@ class LocalVTKOutputWriter {
              i < sub.rebar_range.last;
              ++i, ++bar_idx)
         {
-            auto& geom = domain.elements()[i];
+            auto& geom = domain.cells()[i];
             const std::size_t nn = geom.num_nodes();
             const double area =
                 sub.rebar_areas[bar_idx / static_cast<std::size_t>(nz)];
@@ -351,7 +351,7 @@ class LocalVTKOutputWriter {
 
                 Eigen::Vector3d disp = Eigen::Vector3d::Zero();
                 for (std::size_t d = 0; d < 3; ++d) {
-                    disp[d] = u_arr[nd.dof_index()[d]];
+                    disp[d] = u_arr[nd.dofs()[d]];
                 }
                 disp_arr->InsertNextTuple3(disp[0], disp[1], disp[2]);
             }
@@ -690,7 +690,7 @@ class LocalVTKOutputWriter {
              i < sub.rebar_range.last;
              ++i, ++bar_idx)
         {
-            auto& geom = domain.elements()[i];
+            auto& geom = domain.cells()[i];
             const std::size_t nn = geom.num_nodes();
             const std::size_t bar_b =
                 bar_idx / static_cast<std::size_t>(nz);
@@ -714,7 +714,7 @@ class LocalVTKOutputWriter {
                     nd.coord(0), nd.coord(1), nd.coord(2)};
                 Eigen::Vector3d disp = Eigen::Vector3d::Zero();
                 for (std::size_t d = 0; d < 3; ++d) {
-                    disp[d] = u_arr[nd.dof_index()[d]];
+                    disp[d] = u_arr[nd.dofs()[d]];
                 }
                 disps[vtk_k] = disp;
                 if (nd.sieve_id.has_value()) {

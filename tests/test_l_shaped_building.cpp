@@ -12,7 +12,7 @@
 //  Rectangular building (no cutout), the baseline
 // ─────────────────────────────────────────────────────────────────────
 TEST_CASE("rectangular baseline building") {
-    auto [domain, grid] = fall_n::mesh::make_building_domain({
+    auto [domain, grid] = fall_n::mesh::make_building({
         .x_axes       = {0.0, 6.0, 12.0, 18.0},
         .y_axes       = {0.0, 5.0, 10.0},
         .num_stories  = 3,
@@ -20,7 +20,7 @@ TEST_CASE("rectangular baseline building") {
     });
 
     // 4×3 grid, 3 stories → 4 levels × 12 nodes/level = 48 nodes
-    CHECK(grid.total_nodes() == 48);
+    CHECK(grid.num_nodes() == 48);
 
     // Columns: 3 stories × 12 intersections = 36
     CHECK(grid.num_columns() == 36);
@@ -37,7 +37,7 @@ TEST_CASE("rectangular baseline building") {
 
     // Domain element count = columns + beams + slabs
     std::size_t expected_elements = 36 + 51 + 18;
-    CHECK(domain.num_elements() == expected_elements);
+    CHECK(domain.num_cells() == expected_elements);
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -53,7 +53,7 @@ TEST_CASE("L-shaped building with a corner cutout") {
     //         └──┴──┴──┘
     //        x=0  1  2
     //
-    auto [domain, grid] = fall_n::mesh::make_building_domain({
+    auto [domain, grid] = fall_n::mesh::make_building({
         .x_axes       = {0.0, 6.0, 12.0, 18.0},
         .y_axes       = {0.0, 5.0, 10.0},
         .num_stories  = 3,
@@ -94,7 +94,7 @@ TEST_CASE("L-shaped building with a corner cutout") {
 
     // Active nodes per floor: 12 - 1 (node 3,2) = 11
     // Levels: 4 × 11 = 44
-    CHECK(grid.total_nodes() == 44);
+    CHECK(grid.num_nodes() == 44);
 
     // Columns: 3 stories × 11 active node positions = 33
     CHECK(grid.num_columns() == 33);
@@ -103,13 +103,13 @@ TEST_CASE("L-shaped building with a corner cutout") {
     std::size_t expected = grid.num_columns() + grid.num_beams() + grid.num_slabs();
     INFO(grid.num_columns() << " cols + " << grid.num_beams() << " beams + "
          << grid.num_slabs() << " slabs = " << expected);
-    CHECK(domain.num_elements() == expected);
+    CHECK(domain.num_cells() == expected);
 
     // The removed node ID appears in no element
     PetscInt removed_id = grid.node_id(3, 2, 1);
     bool found_removed = false;
-    for (std::size_t i = 0; i < domain.num_elements(); ++i) {
-        const auto& elem = domain.element(i);
+    for (std::size_t i = 0; i < domain.num_cells(); ++i) {
+        const auto& elem = domain.cell(i);
         for (std::size_t j = 0; j < elem.num_nodes(); ++j)
             if (elem.node(j) == removed_id) found_removed = true;
     }
@@ -126,7 +126,7 @@ TEST_CASE("setback building with a cutout above story 2") {
     //   Stories 3-4:   ┌──┐    (1 bay)
     //   Stories 1-2:   ├──┼──┤  (2 bays)
     //
-    auto [domain, grid] = fall_n::mesh::make_building_domain({
+    auto [domain, grid] = fall_n::mesh::make_building({
         .x_axes       = {0.0, 5.0, 10.0},
         .y_axes       = {0.0, 6.0},
         .num_stories  = 4,
@@ -138,7 +138,7 @@ TEST_CASE("setback building with a cutout above story 2") {
 
     // Levels 0-2: full rectangle (6 nodes each); levels 3-4: 4 nodes each
     // Total: 3×6 + 2×4 = 18 + 8 = 26
-    CHECK(grid.total_nodes() == 26);
+    CHECK(grid.num_nodes() == 26);
 
     // Bay activity at level 2 (within threshold)
     CHECK(grid.is_bay_active(1, 0, 2));
@@ -153,7 +153,7 @@ TEST_CASE("setback building with a cutout above story 2") {
     std::size_t expected = grid.num_columns() + grid.num_beams() + grid.num_slabs();
     INFO(grid.num_columns() << " cols + " << grid.num_beams() << " beams + "
          << grid.num_slabs() << " slabs");
-    CHECK(domain.num_elements() == expected);
+    CHECK(domain.num_cells() == expected);
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -170,7 +170,7 @@ TEST_CASE("large L-shaped building") {
     //        └──┴──┴──┴──┘
     //       x=0  1  2  3
     //
-    auto [domain, grid] = fall_n::mesh::make_building_domain({
+    auto [domain, grid] = fall_n::mesh::make_building({
         .x_axes       = {0.0, 5.0, 10.0, 15.0, 20.0},
         .y_axes       = {0.0, 5.0, 10.0, 15.0},
         .num_stories  = 2,
@@ -193,7 +193,7 @@ TEST_CASE("large L-shaped building") {
     std::size_t expected = grid.num_columns() + grid.num_beams() + grid.num_slabs();
     INFO(grid.num_columns() << " cols + " << grid.num_beams() << " beams + "
          << grid.num_slabs() << " slabs = " << expected);
-    CHECK(domain.num_elements() == expected);
+    CHECK(domain.num_cells() == expected);
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -207,7 +207,7 @@ TEST_CASE("beam count of an L-shaped building") {
     //        └──┴──┘
     //       x=0  1
     //
-    auto [domain, grid] = fall_n::mesh::make_building_domain({
+    auto [domain, grid] = fall_n::mesh::make_building({
         .x_axes       = {0.0, 5.0, 10.0},
         .y_axes       = {0.0, 5.0, 10.0},
         .num_stories  = 1,
@@ -220,7 +220,7 @@ TEST_CASE("beam count of an L-shaped building") {
     CHECK(!grid.is_node_active(2, 2, 1));
 
     // Active nodes at level 1: all 9 except (2,2) = 8, and level 0 mirrors level 1
-    CHECK(grid.total_nodes() == 16);
+    CHECK(grid.num_nodes() == 16);
 
     // Slabs = 1 × 3 = 3
     CHECK(grid.num_slabs() == 3);
@@ -244,11 +244,11 @@ TEST_CASE("beam count of an L-shaped building") {
     CHECK(grid.num_columns() == 8);
 
     std::size_t expected = 8 + 10 + 3;
-    CHECK(domain.num_elements() == expected);
+    CHECK(domain.num_cells() == expected);
 }
 
 TEST_CASE("Timoshenko N=4 frame domain with Lobatto stations") {
-    auto [domain, grid] = fall_n::mesh::make_building_domain({
+    auto [domain, grid] = fall_n::mesh::make_building({
         .x_axes       = {0.0, 6.0},
         .y_axes       = {0.0, 5.0},
         .num_stories  = 1,
@@ -259,20 +259,20 @@ TEST_CASE("Timoshenko N=4 frame domain with Lobatto stations") {
 
     const std::size_t frame_elements =
         grid.num_columns() + grid.num_beams();
-    CHECK(domain.num_elements() == frame_elements);
+    CHECK(domain.num_cells() == frame_elements);
     // The domain owns two interior nodes per frame element.
     CHECK(domain.num_nodes() ==
-              static_cast<std::size_t>(grid.total_nodes()) +
+              static_cast<std::size_t>(grid.num_nodes()) +
               2U * frame_elements);
 
     bool all_frame_elements_have_four_nodes = true;
     bool all_frame_elements_have_three_ips = true;
-    for (const auto& elem : domain.elements()) {
+    for (const auto& elem : domain.cells()) {
         all_frame_elements_have_four_nodes =
             all_frame_elements_have_four_nodes && elem.num_nodes() == 4;
         all_frame_elements_have_three_ips =
             all_frame_elements_have_three_ips &&
-            elem.num_integration_points() == 3;
+            elem.num_points() == 3;
     }
     CHECK(all_frame_elements_have_four_nodes);
     // Each frame geometry uses three Lobatto stations.

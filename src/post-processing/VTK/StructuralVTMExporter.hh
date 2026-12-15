@@ -287,7 +287,7 @@ reconstruction::BeamFieldPoint3D reconstruct_beam_point(
     const auto& R = element.rotation_matrix();
 
     const std::array<double, 1> xi_arr = {xi};
-    const auto x_ref = geom.map_local_point(xi_arr);
+    const auto x_ref = geom.position(xi_arr);
     const Eigen::Vector3d x_ref_mid = Eigen::Map<const Eigen::Vector3d>(x_ref.data());
     const Eigen::Vector3d offset_local{0.0, y, z};
 
@@ -462,7 +462,7 @@ protected:
                                       std::optional<std::size_t> gp_index,
                                       StationRole role) {
                 const std::array<double, 1> xi_arr = {xi};
-                const auto x_ref = element.geometry().map_local_point(xi_arr);
+                const auto x_ref = element.geometry().position(xi_arr);
                 const Eigen::Vector3d x = Eigen::Map<const Eigen::Vector3d>(x_ref.data());
 
                 Eigen::Vector3d u;
@@ -512,7 +512,7 @@ protected:
 
             append_station(-1.0, std::nullopt, StationRole::end_node);
             for (std::size_t gp = 0; gp < element.num_integration_points(); ++gp) {
-                append_station(element.geometry().reference_integration_point(gp)[0], gp,
+                append_station(element.geometry().xi(gp)[0], gp,
                                StationRole::integration_point);
             }
             append_station(1.0, std::nullopt, StationRole::end_node);
@@ -580,7 +580,7 @@ protected:
             stations.emplace_back(-1.0, first_section_snapshot(element));
             for (std::size_t gp = 0; gp < element.num_integration_points(); ++gp) {
                 stations.emplace_back(
-                    element.geometry().reference_integration_point(gp)[0],
+                    element.geometry().xi(gp)[0],
                     element.sections()[gp].section_snapshot());
             }
             stations.emplace_back(1.0, last_section_snapshot(element));
@@ -689,7 +689,7 @@ protected:
 
             append_ring(-1.0, SectionRole::end_section, first_section_snapshot(element));
             for (std::size_t gp = 0; gp < element.num_integration_points(); ++gp) {
-                append_ring(element.geometry().reference_integration_point(gp)[0],
+                append_ring(element.geometry().xi(gp)[0],
                             SectionRole::integration_point,
                             element.sections()[gp].section_snapshot());
             }
@@ -842,7 +842,7 @@ protected:
                     continue;
                 }
 
-                const auto xi = element.geometry().reference_integration_point(gp)[0];
+                const auto xi = element.geometry().xi(gp)[0];
                 const auto theta = element.sample_rotation_vector_local(xi, u_loc);
                 const auto u_center = element.sample_centerline_translation_local(xi, u_loc);
                 const auto& R = element.rotation_matrix();
@@ -917,7 +917,7 @@ protected:
 
             std::vector<vtkIdType> ids(grid.points.size());
             for (std::size_t i = 0; i < grid.points.size(); ++i) {
-                const auto x_ref = element.geometry().map_local_point(grid.points[i]);
+                const auto x_ref = element.geometry().position(grid.points[i]);
                 const Eigen::Vector3d x = Eigen::Map<const Eigen::Vector3d>(x_ref.data());
 
                 Eigen::Vector3d u;
@@ -1246,7 +1246,7 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                                               std::optional<std::size_t> gp_index,
                                               StationRole role) {
                         const std::array<double, 1> xi_arr = {xi};
-                        const auto x_ref = element.geometry().map_local_point(xi_arr);
+                        const auto x_ref = element.geometry().position(xi_arr);
                         const Eigen::Vector3d x =
                             Eigen::Map<const Eigen::Vector3d>(x_ref.data());
 
@@ -1301,7 +1301,7 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
 
                     append_station(-1.0, std::nullopt, StationRole::end_node);
                     for (std::size_t gp = 0; gp < element.num_integration_points(); ++gp) {
-                        append_station(element.geometry().reference_integration_point(gp)[0], gp,
+                        append_station(element.geometry().xi(gp)[0], gp,
                                        StationRole::integration_point);
                     }
                     append_station(1.0, std::nullopt, StationRole::end_node);
@@ -1313,7 +1313,7 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
 
                     std::vector<vtkIdType> ids(grid.points.size());
                     for (std::size_t i = 0; i < grid.points.size(); ++i) {
-                        const auto x_ref = element.geometry().map_local_point(grid.points[i]);
+                        const auto x_ref = element.geometry().position(grid.points[i]);
                         const Eigen::Vector3d x =
                             Eigen::Map<const Eigen::Vector3d>(x_ref.data());
 
@@ -1417,7 +1417,7 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                     stations.emplace_back(-1.0, first_snapshot);
                     for (std::size_t gp = 0; gp < element.num_integration_points(); ++gp) {
                         stations.emplace_back(
-                            element.geometry().reference_integration_point(gp)[0],
+                            element.geometry().xi(gp)[0],
                             element.sections()[gp].section_snapshot());
                     }
                     stations.emplace_back(1.0, last_snapshot);
@@ -1604,7 +1604,7 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
 
                     append_ring(-1.0, SectionRole::end_section, first_snapshot);
                     for (std::size_t gp = 0; gp < element.num_integration_points(); ++gp) {
-                        append_ring(element.geometry().reference_integration_point(gp)[0],
+                        append_ring(element.geometry().xi(gp)[0],
                                     SectionRole::integration_point,
                                     element.sections()[gp].section_snapshot());
                     }
@@ -1865,7 +1865,7 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                                 element, u_loc, gp);
                         if (!site.section_snapshot.has_fibers()) continue;
 
-                        const auto xi = element.geometry().reference_integration_point(gp)[0];
+                        const auto xi = element.geometry().xi(gp)[0];
                         const auto theta = element.sample_rotation_vector_local(xi, u_loc);
                         const auto u_center = element.sample_centerline_translation_local(xi, u_loc);
                         const auto& R = element.rotation_matrix();

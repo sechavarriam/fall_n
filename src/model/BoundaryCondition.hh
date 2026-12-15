@@ -313,8 +313,8 @@ class BoundaryConditionSet {
         for (const auto& bc : forces_) {
             const auto& node = model.get_domain().node(bc.node_id);
             auto f = bc.evaluate(t);
-            auto num_dofs = static_cast<PetscInt>(node.num_dof());
-            const auto* dofs = node.dof_index().data();
+            auto num_dofs = static_cast<PetscInt>(node.num_dofs());
+            const auto* dofs = node.dofs().data();
 
             std::array<PetscScalar, dim> vals{};
             for (std::size_t i = 0; i < dim; ++i)
@@ -341,7 +341,7 @@ class BoundaryConditionSet {
 
         for (const auto& bc : prescribed_) {
             const auto& node = model.get_domain().node(bc.node_id);
-            PetscInt dof_idx = node.dof_index()[bc.local_dof];
+            PetscInt dof_idx = node.dofs()[bc.local_dof];
             PetscScalar val = bc.displacement ? bc.displacement(t) : 0.0;
 
             VecSetValueLocal(u_imposed, dof_idx, val, INSERT_VALUES);
@@ -359,8 +359,8 @@ class BoundaryConditionSet {
     {
         for (const auto& ic : initial_conditions_) {
             const auto& node = model.get_domain().node(ic.node_id);
-            auto num_dofs = static_cast<PetscInt>(node.num_dof());
-            const auto* dofs = node.dof_index().data();
+            auto num_dofs = static_cast<PetscInt>(node.num_dofs());
+            const auto* dofs = node.dofs().data();
 
             std::array<PetscScalar, dim> vals{};
             for (std::size_t i = 0; i < dim; ++i)
@@ -381,8 +381,8 @@ class BoundaryConditionSet {
     {
         for (const auto& ic : initial_conditions_) {
             const auto& node = model.get_domain().node(ic.node_id);
-            auto num_dofs = static_cast<PetscInt>(node.num_dof());
-            const auto* dofs = node.dof_index().data();
+            auto num_dofs = static_cast<PetscInt>(node.num_dofs());
+            const auto* dofs = node.dofs().data();
 
             std::array<PetscScalar, dim> vals{};
             for (std::size_t i = 0; i < dim; ++i)

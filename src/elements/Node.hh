@@ -35,7 +35,7 @@
 
 namespace fall_n {
 
-template<std::size_t Dim, mesh::DoFStorageLike Storage = mesh::SmallDoFs<>>
+template<std::size_t Dim, mesh::DofStorage Storage = mesh::SmallDofs<>>
 class Node : public geom::Point<Dim> {
 
     std::size_t id_{};
@@ -51,9 +51,9 @@ public:
     // ── Identification ───────────────────────────────────────────────────
 
     [[nodiscard]] std::size_t id()      const noexcept { return id_; }
-    [[nodiscard]] std::size_t num_dof() const noexcept { return dof_indices_.size(); }
+    [[nodiscard]] std::size_t num_dofs() const noexcept { return dof_indices_.size(); }
 
-    constexpr void set_sieve_id(PetscInt id) noexcept { sieve_id = id; }
+    constexpr void set_plex_id(PetscInt id) noexcept { sieve_id = id; }
     constexpr void set_id(std::size_t id)    noexcept { id_ = id; }
 
     // ── DoF management ───────────────────────────────────────────────────
@@ -77,10 +77,10 @@ public:
     }
 
     // Contiguous view of DoF indices (const and mutable overloads)
-    [[nodiscard]] std::span<const PetscInt> dof_index() const noexcept {
+    [[nodiscard]] std::span<const PetscInt> dofs() const noexcept {
         return {dof_indices_.data(), dof_indices_.size()};
     }
-    [[nodiscard]] std::span<PetscInt> dof_index() noexcept {
+    [[nodiscard]] std::span<PetscInt> dofs() noexcept {
         return {dof_indices_.data(), dof_indices_.size()};
     }
 

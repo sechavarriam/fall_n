@@ -24,19 +24,19 @@ fall_n::Domain<3> make_mixed_domain() {
 
     {
         PetscInt conn[2] = {0, 1};
-        auto& beam = domain.make_element<fall_n::mesh::LagrangeElement<3, 2>>(
+        auto& beam = domain.make_element<fall_n::mesh::Lagrange<3, 2>>(
             fall_n::gauss::Legendre<2>{}, 0, conn);
-        beam.set_physical_group("beam");
+        beam.set_group("beam");
     }
 
     {
         PetscInt conn[4] = {0, 1, 2, 3};
-        auto& shell = domain.make_element<fall_n::mesh::LagrangeElement<3, 2, 2>>(
+        auto& shell = domain.make_element<fall_n::mesh::Lagrange<3, 2, 2>>(
             fall_n::gauss::Legendre<2, 2>{}, 1, conn);
-        shell.set_physical_group("shell");
+        shell.set_group("shell");
     }
 
-    domain.assemble_sieve();
+    domain.build();
     return domain;
 }
 
@@ -48,7 +48,7 @@ TEST_CASE("DMPlex labels capture the mixed topology") {
     PetscInt plex_dim = -1;
     DMGetDimension(domain.mesh.dm, &plex_dim);
     CHECK(plex_dim == 2);
-    CHECK(domain.plex_dimension() == 2);
+    CHECK(domain.plex_dim() == 2);
 
     PetscInt cStart = -1, cEnd = -1;
     PetscInt vStart = -1, vEnd = -1;
@@ -62,9 +62,9 @@ TEST_CASE("DMPlex labels capture the mixed topology") {
     DMLabel topo_dim{nullptr};
     DMLabel phys_group{nullptr};
 
-    DMGetLabel(domain.mesh.dm, fall_n::Domain<3>::point_role_label_name_.data(), &point_role);
-    DMGetLabel(domain.mesh.dm, fall_n::Domain<3>::topological_dim_label_name_.data(), &topo_dim);
-    DMGetLabel(domain.mesh.dm, fall_n::Domain<3>::physical_group_label_name_.data(), &phys_group);
+    DMGetLabel(domain.mesh.dm, fall_n::Domain<3>::stratum_label.data(), &point_role);
+    DMGetLabel(domain.mesh.dm, fall_n::Domain<3>::dim_label.data(), &topo_dim);
+    DMGetLabel(domain.mesh.dm, fall_n::Domain<3>::group_label.data(), &phys_group);
 
     REQUIRE(point_role != nullptr);
     REQUIRE(topo_dim != nullptr);
@@ -72,28 +72,28 @@ TEST_CASE("DMPlex labels capture the mixed topology") {
 
     // Point role: 1 for cells, 0 for vertices
     PetscInt value = -1;
-    DMLabelGetValue(point_role, domain.element(0).sieve_id(), &value);
+    DMLabelGetValue(point_role, domain.cell(0).plex_id(), &value);
     CHECK(value == 1);
     DMLabelGetValue(point_role, domain.node(0).sieve_id.value(), &value);
     CHECK(value == 0);
 
     // Topological dimension of each point
-    DMLabelGetValue(topo_dim, domain.element(0).sieve_id(), &value);
+    DMLabelGetValue(topo_dim, domain.cell(0).plex_id(), &value);
     CHECK(value == 1);
-    DMLabelGetValue(topo_dim, domain.element(1).sieve_id(), &value);
+    DMLabelGetValue(topo_dim, domain.cell(1).plex_id(), &value);
     CHECK(value == 2);
     DMLabelGetValue(topo_dim, domain.node(0).sieve_id.value(), &value);
     CHECK(value == 0);
 
-    const auto beam_group = domain.physical_group_id("beam");
-    const auto shell_group = domain.physical_group_id("shell");
+    const auto beam_group = domain.group_id("beam");
+    const auto shell_group = domain.group_id("shell");
     REQUIRE(beam_group.has_value());
     REQUIRE(shell_group.has_value());
     CHECK(beam_group != shell_group);
 
-    DMLabelGetValue(phys_group, domain.element(0).sieve_id(), &value);
+    DMLabelGetValue(phys_group, domain.cell(0).plex_id(), &value);
     CHECK(value == *beam_group);
-    DMLabelGetValue(phys_group, domain.element(1).sieve_id(), &value);
+    DMLabelGetValue(phys_group, domain.cell(1).plex_id(), &value);
     CHECK(value == *shell_group);
 }
 
@@ -112,8 +112,8 @@ TEST_CASE("structural model layout puts the DOFs on depth-zero vertices") {
     Material<MindlinReissnerShell3D> shell_material{shell_relation, ElasticUpdate{}};
 
     StructuralPolicy::container_type elements;
-    elements.emplace_back(BeamElem{std::addressof(domain.element(0)), beam_material});
-    elements.emplace_back(ShellElem{std::addressof(domain.element(1)), shell_material});
+    elements.emplace_back(BeamElem{std::addressof(domain.cell(0)), beam_material});
+    elements.emplace_back(ShellElem{std::addressof(domain.cell(1)), shell_material});
 
     StructuralModel model(domain, std::move(elements));
     model.setup();
@@ -136,9 +136,9 @@ TEST_CASE("structural model layout puts the DOFs on depth-zero vertices") {
         CHECK(ndof == 6);
     }
 
-    for (std::size_t e = 0; e < domain.num_elements(); ++e) {
+    for (std::size_t e = 0; e < domain.num_cells(); ++e) {
         PetscInt ndof = -1;
-        PetscSectionGetDof(local_section, domain.element(e).sieve_id(), &ndof);
+        PetscSectionGetDof(local_section, domain.cell(e).plex_id(), &ndof);
         CHECK(ndof == 0);
     }
 }

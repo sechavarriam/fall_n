@@ -146,7 +146,7 @@ private:
     static constexpr std::size_t no_plane_ =
         std::numeric_limits<std::size_t>::max();
 
-    mesh::ElementGeometry<dim>* geometry_{nullptr};
+    mesh::Cell<dim>* geometry_{nullptr};
     std::vector<MaterialPointT> material_points_{};
     std::vector<PlaneCrackLevelSet> cracks_{};
     std::vector<XFEMCrackPlane> crack_planes_{};
@@ -215,15 +215,15 @@ private:
 
     [[nodiscard]] Eigen::Vector3d node_position_(std::size_t i) const
     {
-        const auto& p = geometry_->point_p(i);
+        const auto& p = geometry_->node_point(i);
         return {p.coord(0), p.coord(1), p.coord(2)};
     }
 
     void initialize_material_sites_(MaterialT prototype)
     {
         material_points_.clear();
-        material_points_.reserve(geometry_->num_integration_points());
-        for (std::size_t i = 0; i < geometry_->num_integration_points(); ++i) {
+        material_points_.reserve(geometry_->num_points());
+        for (std::size_t i = 0; i < geometry_->num_points(); ++i) {
             material_points_.emplace_back(prototype);
         }
         bind_integration_points();
@@ -281,7 +281,7 @@ private:
         dof_indices_.reserve(num_nodes() * (1 + cracks_.size()) * dim);
 
         for (std::size_t node = 0; node < num_nodes(); ++node) {
-            const auto node_dofs = geometry_->node_p(node).dof_index();
+            const auto node_dofs = geometry_->node_p(node).dofs();
             if (node_dofs.size() < dim) {
                 throw std::runtime_error(
                     "XFEM solid found a node with fewer than three displacement DOFs.");
@@ -420,7 +420,7 @@ private:
     [[nodiscard]] Eigen::Vector3d mapped_point_(
         const std::array<double, 3>& xi) const
     {
-        const auto p = geometry_->map_local_point(
+        const auto p = geometry_->position(
             std::span<const double>{xi.data(), xi.size()});
         return {p[0], p[1], p[2]};
     }
@@ -430,14 +430,14 @@ private:
     {
         std::array<double, 3> xi{0.0, 0.0, 0.0};
         for (int iter = 0; iter < 12; ++iter) {
-            const auto mapped = geometry_->map_local_point(
+            const auto mapped = geometry_->position(
                 std::span<const double>{xi.data(), xi.size()});
             const Eigen::Vector3d x{mapped[0], mapped[1], mapped[2]};
             const Eigen::Vector3d residual = x - target;
             if (residual.norm() < 1.0e-11) {
                 return xi;
             }
-            const auto J = geometry_->evaluate_jacobian(
+            const auto J = geometry_->jacobian(
                 std::span<const double>{xi.data(), xi.size()});
             if (J.cols() != 3) {
                 return std::nullopt;
@@ -453,7 +453,7 @@ private:
             }
         }
 
-        const auto mapped = geometry_->map_local_point(
+        const auto mapped = geometry_->position(
             std::span<const double>{xi.data(), xi.size()});
         const Eigen::Vector3d x{mapped[0], mapped[1], mapped[2]};
         if ((x - target).norm() < 1.0e-8) {
@@ -490,7 +490,7 @@ private:
         // (aristas en hex8; semi-aristas corner-mid en hex27).
         const std::size_t nf = geometry_->num_faces();
         for (std::size_t f = 0; f < nf; ++f) {
-            const auto face_nodes = geometry_->face_node_indices(f);
+            const auto face_nodes = geometry_->face_nodes(f);
             if (face_nodes.size() < 3) {
                 continue;
             }
@@ -714,7 +714,7 @@ private:
                     if (!node_has_plane_enrichment_(plane, node)) {
                         continue;
                     }
-                    const double N = geometry_->H(
+                    const double N = geometry_->shape(
                         node,
                         std::span<const double>{sp.xi.data(),
                                                 sp.xi.size()});
@@ -936,7 +936,7 @@ private:
                     if (!node_has_plane_enrichment_(plane, node)) {
                         continue;
                     }
-                    const double N = geometry_->H(
+                    const double N = geometry_->shape(
                         node,
                         std::span<const double>{sp.xi.data(),
                                                 sp.xi.size()});
@@ -1184,7 +1184,7 @@ private:
                     if ((positive_side && phi >= 0.0) ||
                         (!positive_side && phi < 0.0)) {
                         volume += h * h * h *
-                                  geometry_->differential_measure(
+                                  geometry_->measure_density(
                                       std::span<const double>{xi.data(),
                                                               xi.size()});
                     }
@@ -1220,11 +1220,11 @@ private:
         double raw_positive = 0.0;
         double raw_negative = 0.0;
         for (std::size_t gp = 0; gp < num_integration_points(); ++gp) {
-            const auto ref_pt = geometry_->reference_integration_point(gp);
+            const auto ref_pt = geometry_->xi(gp);
             std::array<double, 3> xi{ref_pt[0], ref_pt[1], ref_pt[2]};
             const double weight =
                 geometry_->weight(gp) *
-                geometry_->differential_measure(ref_pt);
+                geometry_->measure_density(ref_pt);
             const double phi = crack.signed_distance(mapped_point_(xi));
             if (phi > options_.cut_tolerance) {
                 side[gp] = 1;
@@ -1305,7 +1305,7 @@ public:
     ShiftedHeavisideSolidElement() = delete;
 
     ShiftedHeavisideSolidElement(
-        mesh::ElementGeometry<dim>* geometry,
+        mesh::Cell<dim>* geometry,
         MaterialT material,
         PlaneCrackLevelSet crack,
         BilinearCohesiveLawParameters cohesive,
@@ -1320,7 +1320,7 @@ public:
     }
 
     ShiftedHeavisideSolidElement(
-        mesh::ElementGeometry<dim>* geometry,
+        mesh::Cell<dim>* geometry,
         MaterialT material,
         std::vector<PlaneCrackLevelSet> cracks,
         BilinearCohesiveLawParameters cohesive,
@@ -1335,7 +1335,7 @@ public:
     }
 
     ShiftedHeavisideSolidElement(
-        mesh::ElementGeometry<dim>* geometry,
+        mesh::Cell<dim>* geometry,
         MaterialT material,
         std::vector<XFEMCrackPlane> crack_planes,
         BilinearCohesiveLawParameters cohesive,
@@ -1378,7 +1378,7 @@ public:
     }
     constexpr auto& material_points() noexcept { return material_points_; }
 
-    [[nodiscard]] mesh::ElementGeometry<dim>* get_geometry() const noexcept
+    [[nodiscard]] mesh::Cell<dim>* get_geometry() const noexcept
     {
         return geometry_;
     }
@@ -1390,12 +1390,12 @@ public:
 
     [[nodiscard]] constexpr std::size_t num_integration_points() const noexcept
     {
-        return geometry_->num_integration_points();
+        return geometry_->num_points();
     }
 
     [[nodiscard]] constexpr PetscInt sieve_id() const noexcept
     {
-        return geometry_->sieve_id();
+        return geometry_->plex_id();
     }
 
     [[nodiscard]] bool is_cut_by_crack() const { return has_enrichment_(); }
@@ -1429,11 +1429,11 @@ public:
         const auto& crack = cracks_[plane];
         const auto volume_scales = plane_side_volume_scales_(plane);
         for (std::size_t gp = 0; gp < num_integration_points(); ++gp) {
-            const auto ref_pt = geometry_->reference_integration_point(gp);
+            const auto ref_pt = geometry_->xi(gp);
             std::array<double, 3> xi{ref_pt[0], ref_pt[1], ref_pt[2]};
             const double raw_weight =
                 geometry_->weight(gp) *
-                geometry_->differential_measure(ref_pt);
+                geometry_->measure_density(ref_pt);
             const double weight = raw_weight * volume_scales[gp];
             audit.total_volume += raw_weight;
             const double phi = crack.signed_distance(mapped_point_(xi));
@@ -1570,7 +1570,7 @@ public:
                     if (!node_has_plane_enrichment_(plane, node)) {
                         continue;
                     }
-                    const double N = geometry_->H(
+                    const double N = geometry_->shape(
                         node,
                         std::span<const double>{sp.xi.data(),
                                                 sp.xi.size()});
@@ -1664,7 +1664,7 @@ public:
                 node_has_any_enrichment_(i)
                     ? shifted_heaviside_total_dofs<dim>(cracks_.size())
                     : ShiftedHeavisideDofLayout<dim>::standard_dofs;
-            if (node.num_dof() < required) {
+            if (node.num_dofs() < required) {
                 node.set_num_dof(required);
             }
         }
@@ -1691,10 +1691,10 @@ public:
         const auto bulk_weight_scales = corrected_bulk_weight_scales_();
 
         for (std::size_t gp = 0; gp < num_integration_points(); ++gp) {
-            const auto ref_pt = geometry_->reference_integration_point(gp);
+            const auto ref_pt = geometry_->xi(gp);
             std::array<double, 3> xi{ref_pt[0], ref_pt[1], ref_pt[2]};
             const double w = geometry_->weight(gp);
-            const double Jdet = geometry_->differential_measure(ref_pt);
+            const double Jdet = geometry_->measure_density(ref_pt);
             const auto kin = shifted_heaviside_kinematics_(xi, u_e);
             const auto strain = strain_state_(kin.strain_voigt);
             const auto sigma = material_points_[gp].compute_response(strain);
@@ -1722,10 +1722,10 @@ public:
         const auto bulk_weight_scales = corrected_bulk_weight_scales_();
 
         for (std::size_t gp = 0; gp < num_integration_points(); ++gp) {
-            const auto ref_pt = geometry_->reference_integration_point(gp);
+            const auto ref_pt = geometry_->xi(gp);
             std::array<double, 3> xi{ref_pt[0], ref_pt[1], ref_pt[2]};
             const double w = geometry_->weight(gp);
-            const double Jdet = geometry_->differential_measure(ref_pt);
+            const double Jdet = geometry_->measure_density(ref_pt);
             const auto kin = shifted_heaviside_kinematics_(xi, u_e);
             const auto strain = strain_state_(kin.strain_voigt);
             const auto C = material_points_[gp].tangent(strain);
@@ -1841,10 +1841,10 @@ public:
         const auto bulk_weight_scales = corrected_bulk_weight_scales_();
         Eigen::VectorXd psi = Eigen::VectorXd::Zero(n);
         for (std::size_t gp = 0; gp < num_integration_points(); ++gp) {
-            const auto ref_pt = geometry_->reference_integration_point(gp);
+            const auto ref_pt = geometry_->xi(gp);
             std::array<double, 3> xi{ref_pt[0], ref_pt[1], ref_pt[2]};
             const double w = geometry_->weight(gp);
-            const double Jdet = geometry_->differential_measure(ref_pt);
+            const double Jdet = geometry_->measure_density(ref_pt);
             const auto x = mapped_point_(xi);
             for (std::size_t col = 0; col < dof_slots_.size(); ++col) {
                 const auto& slot = dof_slots_[col];
@@ -1856,7 +1856,7 @@ public:
                     scale = h_x - slot.node_heaviside;
                 }
                 psi[static_cast<Eigen::Index>(col)] =
-                    scale * geometry_->H(
+                    scale * geometry_->shape(
                                 slot.node,
                                 std::span<const double>{xi.data(), xi.size()});
             }
@@ -1900,7 +1900,7 @@ public:
     {
         auto u_e = extract_element_dofs(u_local);
         for (std::size_t gp = 0; gp < num_integration_points(); ++gp) {
-            const auto ref_pt = geometry_->reference_integration_point(gp);
+            const auto ref_pt = geometry_->xi(gp);
             std::array<double, 3> xi{ref_pt[0], ref_pt[1], ref_pt[2]};
             const auto kin = shifted_heaviside_kinematics_(xi, u_e);
             const auto strain = strain_state_(kin.strain_voigt);
@@ -1929,7 +1929,7 @@ public:
         XFEMPrincipalStrainPlaneCandidate best{};
         const auto u_e = extract_element_dofs(u_local);
         for (std::size_t gp = 0; gp < num_integration_points(); ++gp) {
-            const auto ref_pt = geometry_->reference_integration_point(gp);
+            const auto ref_pt = geometry_->xi(gp);
             std::array<double, 3> xi{ref_pt[0], ref_pt[1], ref_pt[2]};
             const auto kin = shifted_heaviside_kinematics_(xi, u_e);
             const Eigen::Matrix3d eps =

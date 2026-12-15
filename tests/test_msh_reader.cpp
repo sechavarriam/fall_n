@@ -50,33 +50,33 @@ std::string write_mesh(const std::string& name, const std::string& text) {
 TEST_CASE("sections the file omits stay absent") {
     const auto path =
         write_mesh("bare.msh", format_section + nodes_section + hexahedron);
-    const fall_n::mesh::msh::detail::MSHReader reader(path);
-    CHECK_FALSE(reader.physical_names_info_.has_value());
-    CHECK_FALSE(reader.entities_info_.has_value());
+    const fall_n::mesh::msh::detail::Reader reader(path);
+    CHECK_FALSE(reader.names.has_value());
+    CHECK_FALSE(reader.entities.has_value());
 }
 
 TEST_CASE("sections the file has are read") {
     const auto path = write_mesh(
         "full.msh", format_section + names_and_entities + nodes_section + hexahedron);
-    const fall_n::mesh::msh::detail::MSHReader reader(path);
-    REQUIRE(reader.physical_names_info_.has_value());
-    REQUIRE(reader.entities_info_.has_value());
-    CHECK(reader.physical_names_info_->physical_entities.empty());
-    CHECK(reader.entities_info_->volumes.size() == 1);
+    const fall_n::mesh::msh::detail::Reader reader(path);
+    REQUIRE(reader.names.has_value());
+    REQUIRE(reader.entities.has_value());
+    CHECK(reader.names->names.empty());
+    CHECK(reader.entities->volumes.size() == 1);
 }
 
 TEST_CASE("a file without a required section is rejected") {
     const auto no_elements = write_mesh("no_elements.msh", format_section + nodes_section);
-    CHECK_THROWS_AS(fall_n::mesh::msh::detail::MSHReader{no_elements}, std::runtime_error);
+    CHECK_THROWS_AS(fall_n::mesh::msh::detail::Reader{no_elements}, std::runtime_error);
     const auto no_nodes = write_mesh("no_nodes.msh", format_section + hexahedron);
-    CHECK_THROWS_AS(fall_n::mesh::msh::detail::MSHReader{no_nodes}, std::runtime_error);
+    CHECK_THROWS_AS(fall_n::mesh::msh::detail::Reader{no_nodes}, std::runtime_error);
 }
 
 TEST_CASE("a malformed number is rejected instead of read as garbage") {
     std::string bad_nodes = nodes_section;
     bad_nodes.replace(bad_nodes.find("1 0 0\n"), 6, "1 x 0\n");
     const auto path = write_mesh("bad_number.msh", format_section + bad_nodes + hexahedron);
-    CHECK_THROWS_AS(fall_n::mesh::msh::detail::MSHReader{path}, std::runtime_error);
+    CHECK_THROWS_AS(fall_n::mesh::msh::detail::Reader{path}, std::runtime_error);
 }
 
 TEST_CASE("the builder reads a hexahedron") {
@@ -84,7 +84,7 @@ TEST_CASE("the builder reads a hexahedron") {
         "hexahedron.msh", format_section + names_and_entities + nodes_section + hexahedron);
     fall_n::Domain<3> domain;
     fall_n::mesh::msh::GmshDomainBuilder builder(path, domain);
-    CHECK(domain.num_elements() == 1);
+    CHECK(domain.num_cells() == 1);
     CHECK(domain.num_nodes() == 8);
 }
 

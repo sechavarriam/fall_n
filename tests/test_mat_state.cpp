@@ -280,13 +280,13 @@ struct BarPair {
         domain.add_node(2, 1.0, 0.0, 0.0);
         std::array<PetscInt, 2> left{1, 0};
         std::array<PetscInt, 2> right{0, 2};
-        domain.make_element<fall_n::mesh::LagrangeElement<3, 2>>(fall_n::gauss::Legendre<2>{}, 0, left.data());
-        domain.make_element<fall_n::mesh::LagrangeElement<3, 2>>(fall_n::gauss::Legendre<2>{}, 1, right.data());
-        domain.assemble_sieve();
+        domain.make_element<fall_n::mesh::Lagrange<3, 2>>(fall_n::gauss::Legendre<2>{}, 0, left.data());
+        domain.make_element<fall_n::mesh::Lagrange<3, 2>>(fall_n::gauss::Legendre<2>{}, 1, right.data());
+        domain.build();
 
         std::vector<FEM_Element> elements;
-        elements.emplace_back(TrussElement<3>{&domain.element(0), bar_material(first_yield), bar_area});
-        elements.emplace_back(TrussElement<3>{&domain.element(1), bar_material(second_yield), bar_area});
+        elements.emplace_back(TrussElement<3>{&domain.cell(0), bar_material(first_yield), bar_area});
+        elements.emplace_back(TrussElement<3>{&domain.cell(1), bar_material(second_yield), bar_area});
         model = std::make_unique<TrussModel>(domain, std::move(elements));
         model->fix_node(1);
         model->fix_node(2);

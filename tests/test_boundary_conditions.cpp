@@ -231,7 +231,7 @@ TEST_CASE("ModelState data structure") {
 // =============================================================================
 
 TEST_CASE("fix_node replaces an earlier partial constraint") {
-    auto [D, grid] = fall_n::mesh::make_prismatic_domain(fall_n::mesh::PrismaticSpec{
+    auto [D, grid] = fall_n::mesh::make_box(fall_n::mesh::BoxSpec{
         .width = 1.0, .height = 1.0, .length = 1.0, .nx = 1, .ny = 1, .nz = 1});
 
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
@@ -556,7 +556,7 @@ TEST_CASE("roller support deflects more than a clamped support") {
 TEST_CASE("LinearAnalysis reproduces a linear field prescribed on the whole boundary") {
     // Hex8 block x in [-0.5, 0.5], y in [-0.4, 0.4], z in [0, 1.2], graded along z;
     // 5 x 5 x 7 nodes, of which 3 x 3 x 5 are interior.
-    auto [D, grid] = fall_n::mesh::make_prismatic_domain(fall_n::mesh::PrismaticSpec{
+    auto [D, grid] = fall_n::mesh::make_box(fall_n::mesh::BoxSpec{
         .width = 1.0, .height = 0.8, .length = 1.2, .nx = 4, .ny = 4, .nz = 6,
         .longitudinal_bias_power = 1.4});
 
@@ -581,16 +581,16 @@ TEST_CASE("LinearAnalysis reproduces a linear field prescribed on the whole boun
 
     std::vector<std::size_t> interior;
     double u_scale = 0.0;
-    for (int iz = 0; iz < grid.nodes_z(); ++iz) {
-        for (int iy = 0; iy < grid.nodes_y(); ++iy) {
-            for (int ix = 0; ix < grid.nodes_x(); ++ix) {
+    for (int iz = 0; iz < grid.num_nodes_z(); ++iz) {
+        for (int iy = 0; iy < grid.num_nodes_y(); ++iy) {
+            for (int ix = 0; ix < grid.num_nodes_x(); ++ix) {
                 const auto id = static_cast<std::size_t>(grid.node_id(ix, iy, iz));
                 const auto u = field(D.node(id));
                 for (const double c : u) u_scale = std::max(u_scale, std::abs(c));
                 const bool on_boundary = ix == 0 || iy == 0 || iz == 0 ||
-                                         ix == grid.nodes_x() - 1 ||
-                                         iy == grid.nodes_y() - 1 ||
-                                         iz == grid.nodes_z() - 1;
+                                         ix == grid.num_nodes_x() - 1 ||
+                                         iy == grid.num_nodes_y() - 1 ||
+                                         iz == grid.num_nodes_z() - 1;
                 if (on_boundary) {
                     M.constrain_node(id, u);
                 } else {
@@ -615,7 +615,7 @@ TEST_CASE("LinearAnalysis reproduces a linear field prescribed on the whole boun
     for (const std::size_t id : interior) {
         const auto& node = D.node(id);
         const auto u = field(node);
-        const auto dofs = node.dof_index();
+        const auto dofs = node.dofs();
         for (std::size_t c = 0; c < 3; ++c) {
             const double err = std::abs(static_cast<double>(uh[dofs[c]]) - u[c]);
             if (!(err <= worst)) {
@@ -667,7 +667,7 @@ double state_norm(BeamModel& M) {
 } // namespace
 
 TEST_CASE("LinearAnalysis leaves the model untouched when the linear solve fails") {
-    auto [D, grid] = fall_n::mesh::make_prismatic_domain(fall_n::mesh::PrismaticSpec{
+    auto [D, grid] = fall_n::mesh::make_box(fall_n::mesh::BoxSpec{
         .width = 1.0, .height = 0.8, .length = 1.2, .nx = 2, .ny = 2, .nz = 4});
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
@@ -675,7 +675,7 @@ TEST_CASE("LinearAnalysis leaves the model untouched when the linear solve fails
     M.constrain_where(fn::PlaneSelector{2, 0.0});
     M.setup();
     const auto tip = static_cast<std::size_t>(
-        grid.node_id(grid.nodes_x() - 1, grid.nodes_y() - 1, grid.nodes_z() - 1));
+        grid.node_id(grid.num_nodes_x() - 1, grid.num_nodes_y() - 1, grid.num_nodes_z() - 1));
     M.apply_node_force(tip, 0.0, 0.01, -0.01);
     REQUIRE(state_norm(M) == 0.0);
 
@@ -697,7 +697,7 @@ TEST_CASE("LinearAnalysis leaves the model untouched when the linear solve fails
 }
 
 TEST_CASE("LinearAnalysis gives the same field when solved twice") {
-    auto [D, grid] = fall_n::mesh::make_prismatic_domain(fall_n::mesh::PrismaticSpec{
+    auto [D, grid] = fall_n::mesh::make_box(fall_n::mesh::BoxSpec{
         .width = 1.0, .height = 0.8, .length = 1.2, .nx = 2, .ny = 2, .nz = 4});
     ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     Material<ThreeDimensionalMaterial> mat{mat_inst, ElasticUpdate{}};
@@ -705,7 +705,7 @@ TEST_CASE("LinearAnalysis gives the same field when solved twice") {
     M.constrain_where(fn::PlaneSelector{2, 0.0});
     M.setup();
     const auto tip = static_cast<std::size_t>(
-        grid.node_id(grid.nodes_x() - 1, grid.nodes_y() - 1, grid.nodes_z() - 1));
+        grid.node_id(grid.num_nodes_x() - 1, grid.num_nodes_y() - 1, grid.num_nodes_z() - 1));
     M.apply_node_force(tip, 0.0, 0.01, -0.01);
 
     fall_n::LinearAnalysis<ThreeDimensionalMaterial> solver{&M};

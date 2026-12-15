@@ -125,7 +125,7 @@ template <typename ModelT>
 static void apply_z_traction(ModelT& M, double total_force) {
     double traction_z = total_force / FACE_AREA;   // uniform traction
     auto& D = M.get_domain();
-    if (!D.has_boundary_group("Load_z10")) {
+    if (!D.has_faces("Load_z10")) {
         D.create_boundary_from_plane("Load_z10", 2, 10.0);
     }
     M.apply_surface_traction("Load_z10", 0.0, 0.0, traction_z);

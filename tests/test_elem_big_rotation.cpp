@@ -78,7 +78,7 @@ Tip arc_tip(double level) {
 // All DOF values of one node in the converged state vector.
 template <typename ModelT>
 std::vector<double> nodal_values(const ModelT& model, std::size_t node_id) {
-    const auto dofs = model.get_domain().node(node_id).dof_index();
+    const auto dofs = model.get_domain().node(node_id).dofs();
     const PetscScalar* values = nullptr;
     VecGetArrayRead(model.state_vector(), &values);
     std::vector<double> out(dofs.size());
@@ -138,10 +138,10 @@ Run run_plane(double top, const std::vector<double>& levels) {
     for (int e = 0; e < elements; ++e) {
         std::array<PetscInt, 2> conn{e, e + 1};
         // One section point: two would lock in shear under bending.
-        D.make_element<fall_n::mesh::LagrangeElement<2, 2>>(fall_n::gauss::Legendre<1>{},
+        D.make_element<fall_n::mesh::Lagrange<2, 2>>(fall_n::gauss::Legendre<1>{},
                                              static_cast<std::size_t>(e), conn.data());
     }
-    D.assemble_sieve();
+    D.build();
 
     TimoshenkoBeamMaterial2D section{young, shear, area, inertia, shear_factor};
     Material<TimoshenkoBeam2D> material{section, ElasticUpdate{}};
@@ -167,10 +167,10 @@ Run run_space(double top, const std::vector<double>& levels) {
     }
     for (int e = 0; e < elements; ++e) {
         std::array<PetscInt, 2> conn{e, e + 1};
-        D.make_element<fall_n::mesh::LagrangeElement<3, 2>>(fall_n::gauss::Legendre<1>{},
+        D.make_element<fall_n::mesh::Lagrange<3, 2>>(fall_n::gauss::Legendre<1>{},
                                              static_cast<std::size_t>(e), conn.data());
     }
-    D.assemble_sieve();
+    D.build();
 
     TimoshenkoBeamMaterial3D section{young,   shear,   area,         inertia,
                                      inertia, torsion, shear_factor, shear_factor};

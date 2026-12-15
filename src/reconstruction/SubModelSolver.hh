@@ -471,12 +471,12 @@ public:
         using HexElement = ContinuumElement<Policy, NDOF, continuum::SmallStrain>;
 
         std::vector<FEM_Element> all_elements;
-        all_elements.reserve(sub.domain.num_elements());
+        all_elements.reserve(sub.domain.num_cells());
 
         // Hex8 elements (indices [0, rebar_range.first))
         for (std::size_t i = 0; i < rebar_range.first; ++i) {
             all_elements.emplace_back(
-                HexElement{&sub.domain.element(i), concrete_mat});
+                HexElement{&sub.domain.cell(i), concrete_mat});
         }
 
         // TrussElements (indices [rebar_range.first, rebar_range.last))
@@ -485,7 +485,7 @@ public:
             std::size_t bar_idx = (i - rebar_range.first) / nz_sz;
             double area = rebar_areas[bar_idx];
             all_elements.emplace_back(
-                TrussElement<3>{&sub.domain.element(i), rebar_mat, area});
+                TrussElement<3>{&sub.domain.cell(i), rebar_mat, area});
         }
 
         // ── 3. Build model with MultiElementPolicy ─────────────────
@@ -507,7 +507,7 @@ public:
             const auto num_bars = sub.rebar_diameters.size();
             penalty.setup(sub.domain, sub.grid, sub.rebar_embeddings,
                           num_bars, penalty_alpha_(), /*skip_minz_maxz=*/true,
-                          sub.grid.hex_order);
+                          sub.grid.hex);
         }
 
         // ── 5. Nonlinear incremental solve ─────────────────────────
@@ -575,7 +575,7 @@ public:
         Eigen::Vector3d reaction = Eigen::Vector3d::Zero();
         for (const auto& [nid, u] : sub.bc_max_z) {
             auto& node = sub.domain.node(nid);
-            auto  dofs = node.dof_index();
+            auto  dofs = node.dofs();
             PetscScalar vals[3];
             PetscInt idx[3] = {
                 static_cast<PetscInt>(dofs[0]),

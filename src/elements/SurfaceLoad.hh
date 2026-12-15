@@ -51,24 +51,24 @@ namespace surface_load {
 // ─────────────────────────────────────────────────────────────────────────────
 template <std::size_t dim>
 Eigen::VectorXd consistent_nodal_forces(
-    const fall_n::mesh::ElementGeometry<dim>& surface_geo,
+    const fall_n::mesh::Cell<dim>& surface_geo,
     const std::array<double, dim>& traction)
 {
     const auto n_nodes = surface_geo.num_nodes();
-    const auto n_gp    = surface_geo.num_integration_points();
+    const auto n_gp    = surface_geo.num_points();
     const auto total   = dim * n_nodes;
 
     Eigen::VectorXd f_e = Eigen::VectorXd::Zero(static_cast<Eigen::Index>(total));
 
     for (std::size_t gp = 0; gp < n_gp; ++gp) {
-        auto   xi   = surface_geo.reference_integration_point(gp);
+        auto   xi   = surface_geo.xi(gp);
         double w    = surface_geo.weight(gp);
-        double dA   = surface_geo.differential_measure(xi);   // ‖J₁×J₂‖
+        double dA   = surface_geo.measure_density(xi);   // ‖J₁×J₂‖
 
         double wdA = w * dA;
 
         for (std::size_t I = 0; I < n_nodes; ++I) {
-            double N_I = surface_geo.H(I, xi);
+            double N_I = surface_geo.shape(I, xi);
             for (std::size_t d = 0; d < dim; ++d) {
                 f_e(static_cast<Eigen::Index>(I * dim + d)) += N_I * traction[d] * wdA;
             }
@@ -91,7 +91,7 @@ Eigen::VectorXd consistent_nodal_forces(
 // ─────────────────────────────────────────────────────────────────────────────
 template <std::size_t dim>
 void apply_traction(
-    std::span<fall_n::mesh::ElementGeometry<dim>> surface_elements,
+    std::span<fall_n::mesh::Cell<dim>> surface_elements,
     const std::array<double, dim>& traction,
     Vec nodal_forces_local)
 {
@@ -105,7 +105,7 @@ void apply_traction(
         std::vector<PetscInt> dof_indices;
         dof_indices.reserve(dim * n_nodes);
         for (std::size_t I = 0; I < n_nodes; ++I) {
-            const auto node_dofs = surf_geo.node_p(I).dof_index();
+            const auto node_dofs = surf_geo.node_p(I).dofs();
             if (node_dofs.size() < dim) {
                 throw std::invalid_argument(
                     "surface_load::apply_traction: a surface node has fewer DOFs "
@@ -133,7 +133,7 @@ void apply_traction(
 //  Useful for verification:  Area of face = L^2  for a cube of side L.
 // ─────────────────────────────────────────────────────────────────────────────
 template <std::size_t dim>
-double compute_surface_area(std::span<fall_n::mesh::ElementGeometry<dim>> surface_elements)
+double compute_surface_area(std::span<fall_n::mesh::Cell<dim>> surface_elements)
 {
     double total_area = 0.0;
     for (auto& surf_geo : surface_elements) {

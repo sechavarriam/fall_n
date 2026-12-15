@@ -56,7 +56,7 @@ namespace fall_n::geom::detail {
 ///
 /// For p = 1:  D + 1           (vertices only)
 /// For p = 2:  (D+1)(D+2)/2    (vertices + edge midpoints)
-consteval std::size_t simplex_num_nodes(std::size_t D, std::size_t p) {
+consteval std::size_t num_simplex_nodes(std::size_t D, std::size_t p) {
     // C(D + p, D) = C(D + p, p) = (D+p)! / (D! · p!)
     std::size_t result = 1;
     for (std::size_t i = 0; i < p; ++i) {
@@ -78,8 +78,8 @@ consteval std::size_t simplex_num_nodes(std::size_t D, std::size_t p) {
 /// Nodes are ordered: vertices first (same order as barycentric coords),
 /// then edge midpoints in lexicographic order of the vertex pairs.
 template <std::size_t D, std::size_t Order>
-consteval auto simplex_reference_nodes() {
-    constexpr std::size_t N = simplex_num_nodes(D, Order);
+consteval auto simplex_nodes() {
+    constexpr std::size_t N = num_simplex_nodes(D, Order);
     std::array<Point<D>, N> nodes{};
 
     if constexpr (Order == 1) {
@@ -133,13 +133,13 @@ template <std::size_t D, std::size_t Order>
 class SimplexBasis {
 public:
     static constexpr std::size_t dim       = D;
-    static constexpr std::size_t order     = Order;
-    static constexpr std::size_t num_nodes = detail::simplex_num_nodes(D, Order);
+    static constexpr std::size_t degree     = Order;
+    static constexpr std::size_t num_nodes = detail::num_simplex_nodes(D, Order);
 
     // ── Barycentric coordinates from natural coordinates ────────────
     //   λ₀ = 1 − ξ₁ − … − ξ_D
     //   λ_i = ξ_i  for i = 1..D
-    static constexpr double lambda(std::size_t i, const std::array<double, D>& xi) noexcept {
+    static constexpr double barycentric(std::size_t i, const std::array<double, D>& xi) noexcept {
         if (i == 0) {
             double sum = 0.0;
             for (std::size_t d = 0; d < D; ++d) sum += xi[d];
@@ -149,7 +149,7 @@ public:
     }
 
     // ── d(λ_i)/d(ξ_j) ──────────────────────────────────────────────
-    static constexpr double dlambda_dxi(std::size_t i, std::size_t j) noexcept {
+    static constexpr double barycentric_derivative(std::size_t i, std::size_t j) noexcept {
         if (i == 0) return -1.0;   // dλ₀/dξ_j = −1  for all j
         return (i == j + 1) ? 1.0 : 0.0;  // dλ_i/dξ_j = δ_{i,j+1}
     }
@@ -159,7 +159,7 @@ public:
         if constexpr (Order == 1) {
             // Linear: N_i = λ_i
             return [i](const std::array<double, D>& xi) -> double {
-                return lambda(i, xi);
+                return barycentric(i, xi);
             };
         }
         else if constexpr (Order == 2) {
@@ -183,10 +183,10 @@ public:
             return [i, a, b](const std::array<double, D>& xi) -> double {
                 constexpr std::size_t nv = D + 1;
                 if (i < nv) {
-                    double L = lambda(i, xi);
+                    double L = barycentric(i, xi);
                     return L * (2.0 * L - 1.0);
                 } else {
-                    return 4.0 * lambda(a, xi) * lambda(b, xi);
+                    return 4.0 * barycentric(a, xi) * barycentric(b, xi);
                 }
             };
         }
@@ -197,7 +197,7 @@ public:
         if constexpr (Order == 1) {
             // dN_i/dξ_j = dλ_i/dξ_j
             return [i, j](const std::array<double, D>& /*xi*/) -> double {
-                return dlambda_dxi(i, j);
+                return barycentric_derivative(i, j);
             };
         }
         else if constexpr (Order == 2) {
@@ -219,11 +219,11 @@ public:
             return [i, j, a, b](const std::array<double, D>& xi) -> double {
                 constexpr std::size_t nv = D + 1;
                 if (i < nv) {
-                    double L = lambda(i, xi);
-                    return (4.0 * L - 1.0) * dlambda_dxi(i, j);
+                    double L = barycentric(i, xi);
+                    return (4.0 * L - 1.0) * barycentric_derivative(i, j);
                 } else {
-                    return 4.0 * (dlambda_dxi(a, j) * lambda(b, xi) +
-                                  lambda(a, xi) * dlambda_dxi(b, j));
+                    return 4.0 * (barycentric_derivative(a, j) * barycentric(b, xi) +
+                                  barycentric(a, xi) * barycentric_derivative(b, j));
                 }
             };
         }
@@ -250,10 +250,10 @@ template <std::size_t D, std::size_t Order>
 class SimplexCell {
 public:
     static constexpr std::size_t dim       = D;
-    static constexpr std::size_t order     = Order;
-    static constexpr std::size_t num_nodes_value = detail::simplex_num_nodes(D, Order);
+    static constexpr std::size_t degree     = Order;
+    static constexpr std::size_t num_nodes = detail::num_simplex_nodes(D, Order);
 
-    static constexpr auto reference_nodes = detail::simplex_reference_nodes<D, Order>();
+    static constexpr auto reference_nodes = detail::simplex_nodes<D, Order>();
     static constexpr SimplexBasis<D, Order> basis{};
 
     // ── Subentity topology ──────────────────────────────────────────
@@ -268,8 +268,8 @@ public:
     ///
     ///   Order 1: D nodes per face   (just vertices)
     ///   Order 2: simplex_num_nodes(D-1, 2) nodes per face
-    static constexpr std::size_t face_num_nodes(std::size_t /*f*/) {
-        return detail::simplex_num_nodes(D - 1, Order);
+    static constexpr std::size_t num_face_nodes(std::size_t /*f*/) {
+        return detail::num_simplex_nodes(D - 1, Order);
     }
 
     /// Node indices of the f-th face (opposite vertex f).
@@ -283,11 +283,11 @@ public:
     ///
     /// Returns a fixed-size array padded with zeros beyond the actual count.
     struct FaceNodeIndices {
-        std::array<std::size_t, num_nodes_value> indices{};
+        std::array<std::size_t, num_nodes> indices{};
         std::size_t size = 0;
     };
 
-    static constexpr FaceNodeIndices face_node_indices(std::size_t f) {
+    static constexpr FaceNodeIndices face_nodes(std::size_t f) {
         FaceNodeIndices result{};
 
         if constexpr (Order == 1) {

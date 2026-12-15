@@ -31,14 +31,14 @@ std::array<PetscInt, NumNodes> consecutive_ids() {
 
 struct Hex20Fixture {
     static constexpr std::size_t dim = 3;
-    using ElementT = fall_n::mesh::SerendipityElement<3, 3, 2>;
+    using ElementT = fall_n::mesh::Serendipity<3, 3, 2>;
     using IntegratorT = fall_n::gauss::Legendre<3, 3, 3>;
 
     std::array<fall_n::Node<dim>, ElementT::num_nodes> nodes;
     std::array<PetscInt, ElementT::num_nodes> ids;
     ElementT element;
     IntegratorT integrator;
-    fall_n::mesh::ElementGeometry<dim> geom;
+    fall_n::mesh::Cell<dim> geom;
 
     static auto make_nodes() {
         constexpr auto ref_nodes = fall_n::geom::SerendipityCell<3, 2>::reference_nodes;
@@ -82,14 +82,14 @@ struct Hex20Fixture {
 
 struct Tet10Fixture {
     static constexpr std::size_t dim = 3;
-    using ElementT = fall_n::mesh::SimplexElement<3, 3, 2>;
+    using ElementT = fall_n::mesh::Simplex<3, 3, 2>;
     using IntegratorT = fall_n::gauss::SimplexRule<3, 2>;
 
     std::array<fall_n::Node<dim>, 10> nodes;
     std::array<PetscInt, 10> ids;
     ElementT element;
     IntegratorT integrator;
-    fall_n::mesh::ElementGeometry<dim> geom;
+    fall_n::mesh::Cell<dim> geom;
 
     static auto make_nodes() {
         constexpr auto ref_nodes = fall_n::geom::SimplexCell<3, 2>::reference_nodes;
@@ -123,17 +123,17 @@ struct Tet10Fixture {
 
 struct Hex27Fixture {
     static constexpr std::size_t dim = 3;
-    using ElementT = fall_n::mesh::LagrangeElement<3, 3, 3, 3>;
+    using ElementT = fall_n::mesh::Lagrange<3, 3, 3, 3>;
     using IntegratorT = fall_n::gauss::Legendre<3, 3, 3>;
 
     std::array<fall_n::Node<dim>, ElementT::num_nodes> nodes;
     std::array<PetscInt, ElementT::num_nodes> ids;
     ElementT element;
     IntegratorT integrator;
-    fall_n::mesh::ElementGeometry<dim> geom;
+    fall_n::mesh::Cell<dim> geom;
 
     static auto make_nodes() {
-        constexpr auto ref_nodes = fall_n::geom::LagrangianCell<3, 3, 3>::reference_nodes;
+        constexpr auto ref_nodes = fall_n::geom::LagrangeCell<3, 3, 3>::reference_nodes;
         std::array<fall_n::Node<dim>, ElementT::num_nodes> result{{
             fall_n::Node<dim>{0, 0.0, 0.0, 0.0}, fall_n::Node<dim>{1, 0.0, 0.0, 0.0},
             fall_n::Node<dim>{2, 0.0, 0.0, 0.0}, fall_n::Node<dim>{3, 0.0, 0.0, 0.0},
@@ -197,7 +197,7 @@ std::filesystem::path vtk_output_dir() {
 }
 
 template <typename NodesArray>
-void write_element_vtk(const fall_n::mesh::ElementGeometry<3>& geom,
+void write_element_vtk(const fall_n::mesh::Cell<3>& geom,
                        const NodesArray& nodes,
                        const std::string& prefix) {
     namespace fs = std::filesystem;
@@ -220,7 +220,7 @@ void write_element_vtk(const fall_n::mesh::ElementGeometry<3>& geom,
     vtkIdType ids[64];
     const auto nn = fall_n::vtk::ordered_node_ids(geom, ids);
     const auto ct = fall_n::vtk::cell_type_from(
-        geom.topological_dimension(), geom.num_nodes());
+        geom.tdim(), geom.num_nodes());
     mesh->InsertNextCell(ct, static_cast<vtkIdType>(nn), ids);
     attach_scalar_field(mesh, "nodal_sum_coords", nodal_scalar);
     fall_n::vtk::write_vtu(
@@ -250,13 +250,13 @@ void write_element_vtk(const fall_n::mesh::ElementGeometry<3>& geom,
 } // namespace
 
 TEST_CASE("serendipity and simplex node counts") {
-    CHECK(fall_n::geom::detail::serendipity_num_nodes(1, 1) == 2);
-    CHECK(fall_n::geom::detail::serendipity_num_nodes(1, 2) == 3);
-    CHECK(fall_n::geom::detail::serendipity_num_nodes(2, 1) == 4);
-    CHECK(fall_n::geom::detail::serendipity_num_nodes(2, 2) == 8);
-    CHECK(fall_n::geom::detail::serendipity_num_nodes(3, 1) == 8);
-    CHECK(fall_n::geom::detail::serendipity_num_nodes(3, 2) == 20);
-    CHECK(fall_n::geom::detail::simplex_num_nodes(3, 2) == 10);
+    CHECK(fall_n::geom::detail::num_serendipity_nodes(1, 1) == 2);
+    CHECK(fall_n::geom::detail::num_serendipity_nodes(1, 2) == 3);
+    CHECK(fall_n::geom::detail::num_serendipity_nodes(2, 1) == 4);
+    CHECK(fall_n::geom::detail::num_serendipity_nodes(2, 2) == 8);
+    CHECK(fall_n::geom::detail::num_serendipity_nodes(3, 1) == 8);
+    CHECK(fall_n::geom::detail::num_serendipity_nodes(3, 2) == 20);
+    CHECK(fall_n::geom::detail::num_simplex_nodes(3, 2) == 10);
 }
 
 TEST_CASE("Hex20 reference nodes") {
@@ -334,14 +334,14 @@ TEST_CASE("Hex20 basis reproduces a quadratic field") {
 TEST_CASE("Hex20 geometry integrates the unit cube") {
     Hex20Fixture fx;
 
-    CHECK(fx.geom.topological_dimension() == 3);
+    CHECK(fx.geom.tdim() == 3);
     CHECK(fx.geom.num_nodes() == 20);
-    CHECK(fx.geom.num_integration_points() == 27);
+    CHECK(fx.geom.num_points() == 27);
     CHECK(approx(fx.geom.integrate([](std::span<const double>) { return 1.0; }), 1.0, 1e-12));
 
     // ∫ x y over the unit cube = 1/4
     const double mixed = fx.geom.integrate([&](std::span<const double> xi) {
-        const auto X = fx.geom.map_local_point(xi);
+        const auto X = fx.geom.position(xi);
         return X[0] * X[1];
     });
     CHECK(approx(mixed, 0.25, 1e-12));
@@ -349,19 +349,19 @@ TEST_CASE("Hex20 geometry integrates the unit cube") {
 
 TEST_CASE("Hex20 face geometry is an 8-node unit square") {
     Hex20Fixture fx;
-    auto face_indices = fx.geom.face_node_indices(0);
+    auto face_indices = fx.geom.face_nodes(0);
     std::vector<PetscInt> face_ids;
     face_ids.reserve(face_indices.size());
     for (auto idx : face_indices) {
         face_ids.push_back(fx.geom.node(idx));
     }
 
-    auto face = fx.geom.make_face_geometry(0, 100, std::span<PetscInt>(face_ids));
+    auto face = fx.geom.make_face(0, 100, std::span<PetscInt>(face_ids));
     for (std::size_t i = 0; i < face_indices.size(); ++i) {
         face.bind_node(i, &fx.nodes[face_indices[i]]);
     }
 
-    CHECK(face.topological_dimension() == 2);
+    CHECK(face.tdim() == 2);
     CHECK(face.num_nodes() == 8);
     CHECK(approx(face.integrate([](std::span<const double>) { return 1.0; }), 1.0, 1e-12));
 }
@@ -390,7 +390,7 @@ TEST_CASE("quadratic simplex basis is a partition of unity") {
 TEST_CASE("Tet10 geometry integrates the unit tetrahedron") {
     Tet10Fixture fx;
 
-    CHECK(fx.geom.topological_dimension() == 3);
+    CHECK(fx.geom.tdim() == 3);
     CHECK(fx.geom.num_nodes() == 10);
     CHECK(approx(fx.geom.integrate([](std::span<const double>) { return 1.0; }), 1.0 / 6.0, 1e-12));
 }
@@ -424,9 +424,9 @@ TEST_CASE("repeated integration over the serendipity family accumulates exact vo
 
     std::array<fall_n::Node<3>, 10> tet_nodes = tet_ser.nodes;
     auto tet_ids = consecutive_ids<10>();
-    fall_n::mesh::SimplexElement<3, 3, 2> tet_lagrange(std::size_t{0}, std::span<PetscInt>(tet_ids));
+    fall_n::mesh::Simplex<3, 3, 2> tet_lagrange(std::size_t{0}, std::span<PetscInt>(tet_ids));
     fall_n::gauss::SimplexRule<3, 2> tet_integrator;
-    fall_n::mesh::ElementGeometry<3> tet_geom(tet_lagrange, tet_integrator);
+    fall_n::mesh::Cell<3> tet_geom(tet_lagrange, tet_integrator);
     for (std::size_t i = 0; i < tet_nodes.size(); ++i) {
         tet_geom.bind_node(i, &tet_nodes[i]);
     }

@@ -151,7 +151,7 @@ TEST_CASE("displacement at a global point projects onto the section") {
 
 TEST_CASE("boundary displacements map to continuum nodes") {
     // Create a small prismatic mesh: 2×2×1 (4 nodes on each z-face)
-    fall_n::mesh::PrismaticSpec pspec{
+    fall_n::mesh::BoxSpec pspec{
         .width  = 0.4,
         .height = 0.6,
         .length = 1.0,
@@ -161,7 +161,7 @@ TEST_CASE("boundary displacements map to continuum nodes") {
         .e_y = {0.0, 1.0, 0.0},
         .e_z = {0.0, 0.0, 1.0}
     };
-    auto [domain, grid] = fall_n::mesh::make_prismatic_domain(pspec);
+    auto [domain, grid] = fall_n::mesh::make_box(pspec);
 
     // Beam section kinematics at z=0 face
     fall_n::SectionKinematics kin;
@@ -174,7 +174,7 @@ TEST_CASE("boundary displacements map to continuum nodes") {
     kin.u_local = Eigen::Vector3d{0.001, 0.0, 0.0};  // axial (along z)
     kin.theta_local = Eigen::Vector3d::Zero();
 
-    auto face_min = grid.nodes_on_face(fall_n::mesh::PrismFace::MinZ);
+    auto face_min = grid.face_nodes(fall_n::mesh::BoxFace::z_min);
     auto bcs = fall_n::compute_boundary_displacements(kin, domain, face_min);
 
     // one BC per boundary node
@@ -221,10 +221,10 @@ TEST_CASE("sub-model pipeline builds the mesh and boundary displacements") {
 
     // Create prismatic hex mesh aligned to the beam
     auto pspec = fall_n::mesh::align_to_beam(A, B, up, b, h, 2, 2, 4);
-    auto [domain, grid] = fall_n::mesh::make_prismatic_domain(pspec);
+    auto [domain, grid] = fall_n::mesh::make_box(pspec);
 
-    CHECK(grid.total_nodes() == 3 * 3 * 5);
-    CHECK(grid.total_elements() == 2 * 2 * 4);
+    CHECK(grid.num_nodes() == 3 * 3 * 5);
+    CHECK(grid.num_cells() == 2 * 2 * 4);
 
     // Beam R matrix: beam axis = global X → local x = global X
     // R maps global→local, so R = I for an axis-aligned beam
@@ -247,8 +247,8 @@ TEST_CASE("sub-model pipeline builds the mesh and boundary displacements") {
     kin_B.E = 200.0;  kin_B.G = 80.0;  kin_B.nu = 0.25;
 
     // Compute boundary displacements at both faces
-    auto face_min = grid.nodes_on_face(fall_n::mesh::PrismFace::MinZ);
-    auto face_max = grid.nodes_on_face(fall_n::mesh::PrismFace::MaxZ);
+    auto face_min = grid.face_nodes(fall_n::mesh::BoxFace::z_min);
+    auto face_max = grid.face_nodes(fall_n::mesh::BoxFace::z_max);
 
     auto bc_A = fall_n::compute_boundary_displacements(kin_A, domain, face_min);
     auto bc_B = fall_n::compute_boundary_displacements(kin_B, domain, face_max);

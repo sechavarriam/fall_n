@@ -70,9 +70,9 @@ TEST_CASE("static dim member") {
 }
 
 TEST_CASE("Point satisfies the PointT concept") {
-    static_assert(fall_n::geom::PointT<fall_n::geom::Point<1>>);
-    static_assert(fall_n::geom::PointT<fall_n::geom::Point<2>>);
-    static_assert(fall_n::geom::PointT<fall_n::geom::Point<3>>);
+    static_assert(fall_n::geom::MutablePoint<fall_n::geom::Point<1>>);
+    static_assert(fall_n::geom::MutablePoint<fall_n::geom::Point<2>>);
+    static_assert(fall_n::geom::MutablePoint<fall_n::geom::Point<3>>);
 }
 
 TEST_CASE("Point is usable at compile time") {

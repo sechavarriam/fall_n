@@ -246,16 +246,16 @@ void build_hex(fall_n::Domain<3>& D, const Corners& x) {
         D.add_node(a, x[a][0], x[a][1], x[a][2]);
     }
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    D.make_element<fall_n::mesh::LagrangeElement<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{}, 0,
+    D.make_element<fall_n::mesh::Lagrange<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{}, 0,
                                                conn.data());
-    D.assemble_sieve();
+    D.build();
 }
 
 template <typename Policy>
 using Element = ContinuumElement<ThreeDimensionalMaterial, 3, Policy>;
 
 // Element DOF vector of the motion x = F X + c (node-major, three components per node).
-Eigen::VectorXd nodal_motion(const fall_n::mesh::ElementGeometry<3>& g, const Mat3& F, const Vec3& c) {
+Eigen::VectorXd nodal_motion(const fall_n::mesh::Cell<3>& g, const Mat3& F, const Vec3& c) {
     Eigen::VectorXd u(static_cast<Eigen::Index>(3 * g.num_nodes()));
     for (std::size_t i = 0; i < g.num_nodes(); ++i) {
         const auto& node = g.node_p(i);
@@ -270,7 +270,7 @@ Eigen::VectorXd nodal_motion(const fall_n::mesh::ElementGeometry<3>& g, const Ma
 template <typename Policy>
 Voigt point_stress(Element<Policy>& elem, std::size_t gp, const Eigen::VectorXd& u) {
     auto* g = elem.get_geometry();
-    const auto ref = g->reference_integration_point(gp);
+    const auto ref = g->xi(gp);
     const std::array<double, 3> xi{ref[0], ref[1], ref[2]};
     const auto kin = Policy::template evaluate<3>(g, g->num_nodes(), 3, xi, u);
     const auto constitutive = continuum::make_constitutive_kinematics<Policy>(kin);
@@ -328,8 +328,8 @@ void check_state(Law law, const State& state, const Mat3& sigma) {
     const auto material = make_material(law);
     fall_n::Domain<3> D;
     build_hex(D, distorted_corners());
-    Element<continuum::TotalLagrangian> tl{&D.element(0), material};
-    Element<continuum::UpdatedLagrangian> ul{&D.element(0), material};
+    Element<continuum::TotalLagrangian> tl{&D.cell(0), material};
+    Element<continuum::UpdatedLagrangian> ul{&D.cell(0), material};
 
     // The plain state and the same state followed by a rigid rotation Q: F -> Q F leaves S
     // unchanged and turns sigma into Q sigma Q^T.
@@ -337,7 +337,7 @@ void check_state(Law law, const State& state, const Mat3& sigma) {
     double tl_worst = 0.0;
     double ul_worst = 0.0;
     for (const Mat3& R : {Mat3(Mat3::Identity()), Q}) {
-        const Eigen::VectorXd u = nodal_motion(D.element(0), R * state.F, translation);
+        const Eigen::VectorXd u = nodal_motion(D.cell(0), R * state.F, translation);
         keep_largest(tl_worst, worst_point_error(tl, u, to_voigt(state.S)));
         keep_largest(ul_worst, worst_point_error(ul, u, to_voigt(R * sigma * R.transpose())));
     }
@@ -375,9 +375,9 @@ void check_forces(Law law) {
     // Distorted element: the two policies against each other.
     fall_n::Domain<3> D;
     build_hex(D, distorted_corners());
-    Element<continuum::TotalLagrangian> tl{&D.element(0), material};
-    Element<continuum::UpdatedLagrangian> ul{&D.element(0), material};
-    const Eigen::VectorXd u = nodal_motion(D.element(0), F, translation);
+    Element<continuum::TotalLagrangian> tl{&D.cell(0), material};
+    Element<continuum::UpdatedLagrangian> ul{&D.cell(0), material};
+    const Eigen::VectorXd u = nodal_motion(D.cell(0), F, translation);
     const Eigen::VectorXd f_tl = tl.compute_internal_force_vector(u);
     const Eigen::VectorXd f_ul = ul.compute_internal_force_vector(u);
     const Eigen::MatrixXd k_tl = tl.compute_tangent_stiffness_matrix(u);
@@ -386,9 +386,9 @@ void check_forces(Law law) {
     // Box element: both policies against the analytical reaction.
     fall_n::Domain<3> B;
     build_hex(B, box_corners());
-    Element<continuum::TotalLagrangian> tl_box{&B.element(0), material};
-    Element<continuum::UpdatedLagrangian> ul_box{&B.element(0), material};
-    const Eigen::VectorXd u_box = nodal_motion(B.element(0), F, translation);
+    Element<continuum::TotalLagrangian> tl_box{&B.cell(0), material};
+    Element<continuum::UpdatedLagrangian> ul_box{&B.cell(0), material};
+    const Eigen::VectorXd u_box = nodal_motion(B.cell(0), F, translation);
     const Eigen::VectorXd reaction = box_reaction(F * second_piola(law, F));
 
     const std::string prefix = law_name(law);
@@ -420,8 +420,8 @@ RigidResult rigid_response(Law law, double degrees) {
     const auto material = make_material(law);
     fall_n::Domain<3> D;
     build_hex(D, distorted_corners());
-    Element<Policy> elem{&D.element(0), material};
-    const Eigen::VectorXd u = nodal_motion(D.element(0), skew_rotation(degrees), translation);
+    Element<Policy> elem{&D.cell(0), material};
+    const Eigen::VectorXd u = nodal_motion(D.cell(0), skew_rotation(degrees), translation);
     constexpr double area = (1.0 * 0.8 + 1.0 * 1.2 + 0.8 * 1.2) / 3.0;
     return {largest_point_stress(elem, u) / modulus,
             largest_abs(elem.compute_internal_force_vector(u)) / (modulus * area)};
@@ -474,12 +474,12 @@ void build_block(fall_n::Domain<3>& D) {
                     conn[static_cast<std::size_t>(a)] = static_cast<PetscInt>(
                         (i + (a & 1)) + 3 * (j + ((a >> 1) & 1)) + 9 * (k + ((a >> 2) & 1)));
                 }
-                D.make_element<fall_n::mesh::LagrangeElement<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{},
+                D.make_element<fall_n::mesh::Lagrange<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{},
                                                            tag++, conn.data());
             }
         }
     }
-    D.assemble_sieve();
+    D.build();
 }
 
 struct BlockResult {
@@ -524,7 +524,7 @@ BlockResult solve_block(Law law, const Mat3& F) {
     BlockResult r;
     const auto& node = D.node(centre);
     const Vec3 u = motion(Vec3(node.coord(0), node.coord(1), node.coord(2)));
-    const auto dofs = node.dof_index();
+    const auto dofs = node.dofs();
     REQUIRE(dofs.size() == 3);
     const PetscScalar* values = nullptr;
     VecGetArrayRead(model.state_vector(), &values);
@@ -655,14 +655,14 @@ TEST_CASE("stress queries without a displacement vector") {
     fall_n::Domain<3> D;
     build_hex(D, distorted_corners());
 
-    Element<continuum::TotalLagrangian> tl{&D.element(0), material};
+    Element<continuum::TotalLagrangian> tl{&D.cell(0), material};
     CHECK(tl.reported_stress_input(nullptr).size() == 0);
     const FEM_Element wrapped{tl};
     std::vector<GaussPointSnapshot> snapshots;
     CHECK_NOTHROW(snapshots = wrapped.gauss_point_snapshots(nullptr));
     CHECK(snapshots.size() == tl.num_integration_points());
 
-    Element<continuum::UpdatedLagrangian> ul{&D.element(0), material};
+    Element<continuum::UpdatedLagrangian> ul{&D.cell(0), material};
     CHECK_THROWS_AS(static_cast<void>(ul.reported_stress_input(nullptr)),
                     std::invalid_argument);
 }

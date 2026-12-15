@@ -123,7 +123,7 @@ static_assert(fall_n::util::is_complete(labels(RebarLineInterpolation{})));
 }
 
 [[nodiscard]] inline std::size_t resolve_rebar_line_num_nodes(
-    mesh::HexOrder hex_order,
+    mesh::Hex hex_order,
     RebarLineInterpolation interpolation)
 {
     switch (interpolation) {
@@ -132,11 +132,11 @@ static_assert(fall_n::util::is_complete(labels(RebarLineInterpolation{})));
             // only promotes to 3-node interpolation for the full triquadratic
             // Hex27 host. Serendipity Hex20 keeps an explicit override path
             // for research probes, but not as the canonical baseline.
-            return hex_order == mesh::HexOrder::Quadratic ? 3u : 2u;
+            return hex_order == mesh::Hex::hex27 ? 3u : 2u;
         case RebarLineInterpolation::two_node_linear:
             return 2u;
         case RebarLineInterpolation::three_node_quadratic:
-            if (hex_order == mesh::HexOrder::Linear) {
+            if (hex_order == mesh::Hex::hex8) {
                 throw std::invalid_argument(
                     "Three-node embedded rebar interpolation requires a "
                     "quadratic host mesh.");
@@ -176,7 +176,7 @@ struct RebarElementRange {
 
 struct ReinforcedDomainResult {
     Domain<3>          domain;
-    mesh::PrismaticGrid      grid;
+    mesh::BoxGrid      grid;
     RebarElementRange  rebar_range;
     RebarElementRange  embedded_rebar_range{0, 0};
     RebarLineInterpolation rebar_line_interpolation{
@@ -196,7 +196,7 @@ struct ReinforcedDomainResult {
 };
 
 inline std::array<double, 3> prismatic_local_to_global(
-    const mesh::PrismaticSpec& spec,
+    const mesh::BoxSpec& spec,
     const std::array<double, 3>& local) noexcept
 {
     return {
@@ -217,64 +217,64 @@ inline RebarNodeEmbedding make_prismatic_point_embedding(
     const std::array<double, 3>& local)
 {
     const auto x_location =
-        mesh::locate_prismatic_axis_interval(x_corner_levels, local[0]);
+        mesh::find_interval(x_corner_levels, local[0]);
     const auto y_location =
-        mesh::locate_prismatic_axis_interval(y_corner_levels, local[1]);
+        mesh::find_interval(y_corner_levels, local[1]);
     const auto z_location =
-        mesh::locate_prismatic_axis_interval(z_corner_levels, local[2]);
+        mesh::find_interval(z_corner_levels, local[2]);
     return RebarNodeEmbedding{
         node_id,
-        x_location.element_index,
-        y_location.element_index,
-        z_location.element_index,
-        x_location.parent_coordinate,
-        y_location.parent_coordinate,
-        z_location.parent_coordinate};
+        x_location.cell,
+        y_location.cell,
+        z_location.cell,
+        x_location.xi,
+        y_location.xi,
+        z_location.xi};
 }
 
 inline ReinforcedDomainResult
-make_reinforced_prismatic_domain(const mesh::PrismaticSpec& spec,
+make_reinforced_prismatic_domain(const mesh::BoxSpec& spec,
                                  const RebarSpec& rebar,
                                  RebarLineInterpolation rebar_line_interpolation =
                                      RebarLineInterpolation::automatic,
                                  const EmbeddedRebarSpec& embedded_rebar = {})
 {
-    const int step = (spec.hex_order == mesh::HexOrder::Linear) ? 1 : 2;
+    const int step = (spec.hex == mesh::Hex::hex8) ? 1 : 2;
     const double dx = spec.width  / static_cast<double>(spec.nx);
     const double dy = spec.height / static_cast<double>(spec.ny);
     const double dz = spec.length / static_cast<double>(spec.nz);
-    const auto x_corner_levels = spec.x_corner_levels_local.empty()
-                                     ? mesh::build_prismatic_uniform_corner_axis_levels(
+    const auto x_corner_levels = spec.x_levels.empty()
+                                     ? mesh::split_axis(
                                            -0.5 * spec.width,
                                            0.5 * spec.width,
                                            spec.nx)
-                                     : spec.x_corner_levels_local;
-    mesh::validate_prismatic_corner_axis_levels(x_corner_levels, spec.nx, "x");
-    const auto y_corner_levels = spec.y_corner_levels_local.empty()
-                                     ? mesh::build_prismatic_uniform_corner_axis_levels(
+                                     : spec.x_levels;
+    mesh::check_axis(x_corner_levels, spec.nx, "x");
+    const auto y_corner_levels = spec.y_levels.empty()
+                                     ? mesh::split_axis(
                                            -0.5 * spec.height,
                                            0.5 * spec.height,
                                            spec.ny)
-                                     : spec.y_corner_levels_local;
-    mesh::validate_prismatic_corner_axis_levels(y_corner_levels, spec.ny, "y");
-    const auto z_corner_levels = mesh::build_prismatic_corner_axis_levels(
+                                     : spec.y_levels;
+    mesh::check_axis(y_corner_levels, spec.ny, "y");
+    const auto z_corner_levels = mesh::bias_axis(
         spec.length,
         spec.nz,
         spec.longitudinal_bias_power,
         spec.longitudinal_bias_location);
     const auto x_coordinates =
-        mesh::expand_prismatic_axis_levels(x_corner_levels, step);
+        mesh::refine_axis(x_corner_levels, step);
     const auto y_coordinates =
-        mesh::expand_prismatic_axis_levels(y_corner_levels, step);
+        mesh::refine_axis(y_corner_levels, step);
     const auto z_coordinates =
-        mesh::expand_prismatic_axis_levels(z_corner_levels, step);
+        mesh::refine_axis(z_corner_levels, step);
 
-    mesh::PrismaticGrid grid{
+    mesh::BoxGrid grid{
         spec.nx, spec.ny, spec.nz,
         step,
         dx, dy, dz,
         spec.width, spec.height, spec.length,
-        spec.hex_order,
+        spec.hex,
         spec.longitudinal_bias_power,
         spec.longitudinal_bias_location,
         x_coordinates,
@@ -285,7 +285,7 @@ make_reinforced_prismatic_domain(const mesh::PrismaticSpec& spec,
     Domain<3> domain;
 
     // ── Hex nodes (same scheme as make_prismatic_domain) ──────────
-    const auto total_hex_nodes = static_cast<std::size_t>(grid.total_nodes());
+    const auto total_hex_nodes = static_cast<std::size_t>(grid.num_nodes());
     const auto num_bars = rebar.bars.size();
     const auto rebar_nodes_per_bar =
         static_cast<std::size_t>(step * spec.nz + 1);
@@ -295,17 +295,17 @@ make_reinforced_prismatic_domain(const mesh::PrismaticSpec& spec,
         total_embedded_rebar_nodes += polyline.local_points.size();
     }
     const auto rebar_line_num_nodes =
-        resolve_rebar_line_num_nodes(spec.hex_order, rebar_line_interpolation);
+        resolve_rebar_line_num_nodes(spec.hex, rebar_line_interpolation);
 
     domain.preallocate_node_capacity(
         total_hex_nodes + total_rebar_nodes + total_embedded_rebar_nodes);
 
-    for (int iz = 0; iz < grid.nodes_z(); ++iz) {
-        for (int iy = 0; iy < grid.nodes_y(); ++iy) {
-            for (int ix = 0; ix < grid.nodes_x(); ++ix) {
-                const double lx = grid.x_coordinate(ix);
-                const double ly = grid.y_coordinate(iy);
-                const double lz = grid.z_coordinate(iz);
+    for (int iz = 0; iz < grid.num_nodes_z(); ++iz) {
+        for (int iy = 0; iy < grid.num_nodes_y(); ++iy) {
+            for (int ix = 0; ix < grid.num_nodes_x(); ++ix) {
+                const double lx = grid.x(ix);
+                const double ly = grid.y(iy);
+                const double lz = grid.z(iz);
 
                 const double gx = spec.origin[0]
                     + lx * spec.e_x[0] + ly * spec.e_y[0] + lz * spec.e_z[0];
@@ -322,7 +322,7 @@ make_reinforced_prismatic_domain(const mesh::PrismaticSpec& spec,
     // ── Hex elements (dispatched by order) ────────────────────────
     std::size_t tag = 0;
 
-    if (spec.hex_order == mesh::HexOrder::Linear) {
+    if (spec.hex == mesh::Hex::hex8) {
         for (int iz = 0; iz < spec.nz; ++iz) {
             for (int iy = 0; iy < spec.ny; ++iy) {
                 for (int ix = 0; ix < spec.nx; ++ix) {
@@ -336,13 +336,13 @@ make_reinforced_prismatic_domain(const mesh::PrismaticSpec& spec,
                         grid.node_id(ix,     iy + 1, iz + 1),
                         grid.node_id(ix + 1, iy + 1, iz + 1),
                     };
-                    auto& geom = domain.make_element<mesh::LagrangeElement<3, 2, 2, 2>>(
+                    auto& geom = domain.make_element<mesh::Lagrange<3, 2, 2, 2>>(
                         gauss::Legendre<2, 2, 2>{}, tag++, conn);
-                    geom.set_physical_group(spec.physical_group);
+                    geom.set_group(spec.group);
                 }
             }
         }
-    } else if (spec.hex_order == mesh::HexOrder::Serendipity) {
+    } else if (spec.hex == mesh::Hex::hex20) {
         for (int iz = 0; iz < spec.nz; ++iz) {
             for (int iy = 0; iy < spec.ny; ++iy) {
                 for (int ix = 0; ix < spec.nx; ++ix) {
@@ -369,9 +369,9 @@ make_reinforced_prismatic_domain(const mesh::PrismaticSpec& spec,
                         grid.node_id(bx+2, by+2, bz+1),
                         grid.node_id(bx,   by+2, bz+1),
                     };
-                    auto& geom = domain.make_element<mesh::SerendipityElement<3, 3, 2>>(
+                    auto& geom = domain.make_element<mesh::Serendipity<3, 3, 2>>(
                         gauss::Legendre<3, 3, 3>{}, tag++, conn);
-                    geom.set_physical_group(spec.physical_group);
+                    geom.set_group(spec.group);
                 }
             }
         }
@@ -386,9 +386,9 @@ make_reinforced_prismatic_domain(const mesh::PrismaticSpec& spec,
                             for (int i0 = 0; i0 < 3; ++i0)
                                 conn[i0 + 3 * i1 + 9 * i2] =
                                     grid.node_id(bx + i0, by + i1, bz + i2);
-                    auto& geom = domain.make_element<mesh::LagrangeElement<3, 3, 3, 3>>(
+                    auto& geom = domain.make_element<mesh::Lagrange<3, 3, 3, 3>>(
                         gauss::Legendre<3, 3, 3>{}, tag++, conn);
-                    geom.set_physical_group(spec.physical_group);
+                    geom.set_group(spec.group);
                 }
             }
         }
@@ -416,18 +416,18 @@ make_reinforced_prismatic_domain(const mesh::PrismaticSpec& spec,
         //   ly ∈ [-width/2, width/2] → X direction
         //   lz ∈ [-height/2, height/2] → Y direction
         const auto x_location =
-            mesh::locate_prismatic_axis_interval(x_corner_levels, bar.ly);
+            mesh::find_interval(x_corner_levels, bar.ly);
         const auto y_location =
-            mesh::locate_prismatic_axis_interval(y_corner_levels, bar.lz);
-        const int ix_host = x_location.element_index;
-        const int iy_host = y_location.element_index;
-        const double xi = x_location.parent_coordinate;
-        const double eta = y_location.parent_coordinate;
+            mesh::find_interval(y_corner_levels, bar.lz);
+        const int ix_host = x_location.cell;
+        const int iy_host = y_location.cell;
+        const double xi = x_location.xi;
+        const double eta = y_location.xi;
 
         // Create rebar nodes along the z-axis at each z sub-level
         for (std::size_t iz = 0; iz < rebar_nodes_per_bar; ++iz) {
             const PetscInt nid = rebar_base_id++;
-            const double lz_pos = grid.z_coordinate(static_cast<int>(iz));
+            const double lz_pos = grid.z(static_cast<int>(iz));
 
             const double gx = spec.origin[0]
                 + bar.ly * spec.e_x[0] + bar.lz * spec.e_y[0]
@@ -458,7 +458,7 @@ make_reinforced_prismatic_domain(const mesh::PrismaticSpec& spec,
     //  Each bar produces nz line elements connecting consecutive
     //  rebar nodes.  For quadratic (step=2) meshes, line elements
     //  connect every-other rebar node (corner nodes of each z-layer).
-    const std::size_t rebar_first = domain.num_elements();
+    const std::size_t rebar_first = domain.num_cells();
     const PetscInt rebar_nodes_base =
         static_cast<PetscInt>(total_hex_nodes);
 
@@ -472,9 +472,9 @@ make_reinforced_prismatic_domain(const mesh::PrismaticSpec& spec,
                     bar_start + static_cast<PetscInt>(step * iz),
                     bar_start + static_cast<PetscInt>(step * (iz + 1)),
                 };
-                auto& geom = domain.make_element<mesh::LagrangeElement<3, 2>>(
+                auto& geom = domain.make_element<mesh::Lagrange<3, 2>>(
                     gauss::Legendre<2>{}, tag++, conn);
-                geom.set_physical_group(rebar.bars[b].group);
+                geom.set_group(rebar.bars[b].group);
                 continue;
             }
 
@@ -489,15 +489,15 @@ make_reinforced_prismatic_domain(const mesh::PrismaticSpec& spec,
                 bar_start + static_cast<PetscInt>(2 * iz + 1),
                 bar_start + static_cast<PetscInt>(2 * iz + 2),
             };
-            auto& geom = domain.make_element<mesh::LagrangeElement<3, 3>>(
+            auto& geom = domain.make_element<mesh::Lagrange<3, 3>>(
                 gauss::Legendre<3>{}, tag++, conn);
-            geom.set_physical_group(rebar.bars[b].group);
+            geom.set_group(rebar.bars[b].group);
         }
     }
 
-    const std::size_t rebar_last = domain.num_elements();
+    const std::size_t rebar_last = domain.num_cells();
 
-    const std::size_t embedded_rebar_first = domain.num_elements();
+    const std::size_t embedded_rebar_first = domain.num_cells();
     std::vector<RebarNodeEmbedding> embedded_rebar_embeddings;
     embedded_rebar_embeddings.reserve(total_embedded_rebar_nodes);
     std::vector<EmbeddedRebarElementMetadata> embedded_rebar_elements;
@@ -542,13 +542,13 @@ make_reinforced_prismatic_domain(const mesh::PrismaticSpec& spec,
                 polyline_node_ids[next],
             };
             if (polyline.line_integration_points == 1) {
-                auto& geom = domain.make_element<mesh::LagrangeElement<3, 2>>(
+                auto& geom = domain.make_element<mesh::Lagrange<3, 2>>(
                     gauss::Legendre<1>{}, tag++, conn);
-                geom.set_physical_group(polyline.group);
+                geom.set_group(polyline.group);
             } else {
-                auto& geom = domain.make_element<mesh::LagrangeElement<3, 2>>(
+                auto& geom = domain.make_element<mesh::Lagrange<3, 2>>(
                     gauss::Legendre<2>{}, tag++, conn);
-                geom.set_physical_group(polyline.group);
+                geom.set_group(polyline.group);
             }
             embedded_rebar_elements.push_back({
                 .polyline_index = p,
@@ -559,9 +559,9 @@ make_reinforced_prismatic_domain(const mesh::PrismaticSpec& spec,
         }
     }
 
-    const std::size_t embedded_rebar_last = domain.num_elements();
+    const std::size_t embedded_rebar_last = domain.num_cells();
 
-    domain.assemble_sieve();
+    domain.build();
 
     return {std::move(domain),
             std::move(grid),

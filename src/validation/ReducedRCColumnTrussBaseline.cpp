@@ -138,17 +138,17 @@ struct QuadraticTrussFixture {
         double area_m2,
         Material<UniaxialMaterial> material)
         : element{
-              [&]() -> mesh::ElementGeometry<3>* {
+              [&]() -> mesh::Cell<3>* {
                   domain.add_node(0, 0.0, 0.0, 0.0);
                   domain.add_node(1, 0.5 * length_m, 0.0, 0.0);
                   domain.add_node(2, length_m, 0.0, 0.0);
                   PetscInt conn[3] = {0, 1, 2};
-                  domain.make_element<mesh::LagrangeElement<3, 3>>(
+                  domain.make_element<mesh::Lagrange<3, 3>>(
                       gauss::Legendre<3>{},
                       0,
                       conn);
-                  domain.assemble_sieve();
-                  return &domain.element(0);
+                  domain.build();
+                  return &domain.cell(0);
               }(),
               std::move(material),
               area_m2}
@@ -357,7 +357,7 @@ ReducedRCColumnTrussBaselineResult run_reduced_rc_column_truss_baseline(
                     .step = 0,
                     .gauss_point = static_cast<int>(gp),
                     .xi =
-                        fixture.element.geometry().reference_integration_point(gp)[0],
+                        fixture.element.geometry().xi(gp)[0],
                     .axial_strain = fields[gp].strain[0],
                     .axial_stress_mpa = fields[gp].stress[0],
                     .tangent_mpa = fixture.element.materials()[gp]
@@ -419,7 +419,7 @@ ReducedRCColumnTrussBaselineResult run_reduced_rc_column_truss_baseline(
                     .step = point.step,
                     .gauss_point = static_cast<int>(gp),
                     .xi =
-                        fixture.element.geometry().reference_integration_point(gp)[0],
+                        fixture.element.geometry().xi(gp)[0],
                     .axial_strain = strain,
                     .axial_stress_mpa = stress_mpa,
                     .tangent_mpa = tangent_mpa,

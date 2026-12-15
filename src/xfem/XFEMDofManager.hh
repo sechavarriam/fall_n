@@ -59,7 +59,7 @@ template <std::size_t Dim>
 [[nodiscard]] constexpr bool
 node_has_shifted_heaviside_enrichment(const Node<Dim>& node) noexcept
 {
-    return node.num_dof() >= ShiftedHeavisideDofLayout<Dim>::total_dofs;
+    return node.num_dofs() >= ShiftedHeavisideDofLayout<Dim>::total_dofs;
 }
 
 template <std::size_t Dim, typename EnrichedMask>
@@ -79,11 +79,11 @@ std::size_t apply_shifted_heaviside_dof_layout(
         }
 
         auto& node = domain.node(node_id);
-        if (node.num_dof() < ShiftedHeavisideDofLayout<Dim>::standard_dofs) {
+        if (node.num_dofs() < ShiftedHeavisideDofLayout<Dim>::standard_dofs) {
             throw std::runtime_error(
                 "XFEM enrichment must be applied after standard element DOFs are declared.");
         }
-        if (node.num_dof() < ShiftedHeavisideDofLayout<Dim>::total_dofs) {
+        if (node.num_dofs() < ShiftedHeavisideDofLayout<Dim>::total_dofs) {
             node.set_num_dof(ShiftedHeavisideDofLayout<Dim>::total_dofs);
         }
         ++enriched_count;

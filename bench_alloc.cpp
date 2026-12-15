@@ -117,7 +117,7 @@ int main(int argc, char** argv)
     const int reps = argc > 1 ? std::atoi(argv[1]) : 1000;
 
     constexpr std::size_t DIM = 3;
-    using ElementT = mesh::LagrangeElement<3, 3, 3, 3>;
+    using ElementT = mesh::Lagrange<3, 3, 3, 3>;
     using IntegratorT = gauss::Legendre<3, 3, 3>;
 
     constexpr double h = 60.0;  // mm — the local models work in mm/MPa
@@ -134,10 +134,10 @@ int main(int argc, char** argv)
 
     ElementT cell{};
     for (std::size_t n = 0; n < 27; ++n) cell.bind_node(n, &nodes[n]);
-    mesh::ElementGeometry<DIM> geo{ElementT{cell}, IntegratorT{}};
+    mesh::Cell<DIM> geo{ElementT{cell}, IntegratorT{}};
     geo.setup_integration_points(0);
 
-    const std::size_t ngp = geo.num_integration_points();
+    const std::size_t ngp = geo.num_points();
     const std::size_t nn = geo.num_nodes();
     const std::size_t ndof = DIM * nn;
 
@@ -163,7 +163,7 @@ int main(int argc, char** argv)
 
     std::array<double, DIM> Xi0{};
     {
-        const auto xi = geo.reference_integration_point(0);
+        const auto xi = geo.xi(0);
         for (std::size_t k = 0; k < DIM; ++k) Xi0[k] = xi[k];
     }
 
@@ -251,8 +251,8 @@ int main(int argc, char** argv)
         for (std::size_t I = 0; I < nn; ++I)
             for (std::size_t j = 0; j < DIM; ++j)
                 grad_buf(static_cast<Eigen::Index>(I), static_cast<Eigen::Index>(j)) =
-                    geo.dH_dx(I, j, Xi);
-        auto J = geo.evaluate_jacobian(Xi);
+                    geo.shape_derivative(I, j, Xi);
+        auto J = geo.jacobian(Xi);
         return (grad_buf * J.inverse()).eval();
     };
 
@@ -287,9 +287,9 @@ int main(int argc, char** argv)
     auto assemble_fix_same = [&]() {
         K_fix_same.setZero();
         for (std::size_t gp = 0; gp < ngp; ++gp) {
-            const auto ref_pt = geo.reference_integration_point(gp);
+            const auto ref_pt = geo.xi(gp);
             const double w = geo.weight(gp);
-            const double Jdet = geo.differential_measure(ref_pt);
+            const double Jdet = geo.measure_density(ref_pt);
             std::array<double, DIM> Xi{};
             for (std::size_t k = 0; k < DIM; ++k) Xi[k] = ref_pt[k];
             auto gphys = fill_grad(Xi);
@@ -303,9 +303,9 @@ int main(int argc, char** argv)
     auto assemble_fix_hoist = [&]() {
         K_fix_hoist.setZero();
         for (std::size_t gp = 0; gp < ngp; ++gp) {
-            const auto ref_pt = geo.reference_integration_point(gp);
+            const auto ref_pt = geo.xi(gp);
             const double w = geo.weight(gp);
-            const double Jdet = geo.differential_measure(ref_pt);
+            const double Jdet = geo.measure_density(ref_pt);
             std::array<double, DIM> Xi{};
             for (std::size_t k = 0; k < DIM; ++k) Xi[k] = ref_pt[k];
             auto gphys = fill_grad(Xi);
@@ -322,9 +322,9 @@ int main(int argc, char** argv)
     auto assemble_map_same = [&]() {
         K_map.setZero();
         for (std::size_t gp = 0; gp < ngp; ++gp) {
-            const auto ref_pt = geo.reference_integration_point(gp);
+            const auto ref_pt = geo.xi(gp);
             const double w = geo.weight(gp);
-            const double Jdet = geo.differential_measure(ref_pt);
+            const double Jdet = geo.measure_density(ref_pt);
             std::array<double, DIM> Xi{};
             for (std::size_t k = 0; k < DIM; ++k) Xi[k] = ref_pt[k];
             auto gphys = fill_grad(Xi);
@@ -342,9 +342,9 @@ int main(int argc, char** argv)
     auto assemble_no_tmp = [&]() {
         K_noTmp.setZero();
         for (std::size_t gp = 0; gp < ngp; ++gp) {
-            const auto ref_pt = geo.reference_integration_point(gp);
+            const auto ref_pt = geo.xi(gp);
             const double w = geo.weight(gp);
-            const double Jdet = geo.differential_measure(ref_pt);
+            const double Jdet = geo.measure_density(ref_pt);
             std::array<double, DIM> Xi{};
             for (std::size_t k = 0; k < DIM; ++k) Xi[k] = ref_pt[k];
             auto gphys = fill_grad(Xi);

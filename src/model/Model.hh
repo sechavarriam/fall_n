@@ -195,7 +195,7 @@ public:
         // Elements simply keep 0 DOFs.
         FALL_N_PETSC_CHECK(PetscSectionSetChart(dof_section_.get(), pStart, pEnd));
         for (auto &node: domain_->nodes()) {
-            FALL_N_PETSC_CHECK(PetscSectionSetDof(dof_section_.get(), node.sieve_id.value(), node.num_dof())); 
+            FALL_N_PETSC_CHECK(PetscSectionSetDof(dof_section_.get(), node.sieve_id.value(), node.num_dofs())); 
             }
     };
 
@@ -286,7 +286,7 @@ public:
             if (it == constraints_.end()) continue;
 
             const auto& [dof_indices, values] = it->second;
-            auto all_dofs = node.dof_index();
+            auto all_dofs = node.dofs();
 
             for (std::size_t i = 0; i < dof_indices.size(); ++i) {
                 if (values[i] != 0.0) {
@@ -374,7 +374,7 @@ public:
         constrain_dof(node_idx, local_dof, value);
 
         auto& node = domain_->node(node_idx);
-        auto all_dofs = node.dof_index();
+        auto all_dofs = node.dofs();
         VecSetValueLocal(global_imposed_solution_.get(),
                          all_dofs[local_dof],
                          static_cast<PetscScalar>(value),
@@ -396,7 +396,7 @@ public:
     /// constraint on that node, partial or not.
     void fix_node(std::size_t node_idx) noexcept {
         auto& node = domain_->node(node_idx);
-        auto  num_dofs = node.num_dof();
+        auto  num_dofs = node.num_dofs();
         auto  plex_id  = node.sieve_id.value();
 
         auto dofs_idx = std::vector<PetscInt>(num_dofs);
@@ -518,7 +518,7 @@ public:
     requires (sizeof...(traction_components) == dim
               && (std::is_convertible_v<decltype(traction_components), double> && ...))
     {
-        auto surf_elems = domain_->boundary_elements(group_name);
+        auto surf_elems = domain_->faces(group_name);
         if (surf_elems.empty()) {
             std::cerr << "Warning: No boundary elements found for group '" 
                       << group_name << "'\n";
@@ -548,7 +548,7 @@ public:
         for (const auto& node : domain_->nodes()) {
             typename ModelState<dim>::NodalData nd;
             nd.node_id = node.id();
-            auto dofs = node.dof_index();
+            auto dofs = node.dofs();
             for (std::size_t d = 0; d < dim && d < dofs.size(); ++d)
                 nd.displacement[d] = u_arr[dofs[d]];
             state.nodes.push_back(nd);
@@ -730,19 +730,19 @@ public:
     Model(fall_n::Domain<dim> &domain,
           MaterialT default_mat,
           DofLayoutHook dof_layout_hook = {})
-        requires (std::constructible_from<element_type, fall_n::mesh::ElementGeometry<dim>*, MaterialT>)
+        requires (std::constructible_from<element_type, fall_n::mesh::Cell<dim>*, MaterialT>)
         : domain_(std::addressof(domain))
     {
-        elements_.reserve(domain_->num_elements()); // El dominio ya debe tener TODOS LOS ELEMENTOS GEOMETRICOS CREADOS!
+        elements_.reserve(domain_->num_cells()); // El dominio ya debe tener TODOS LOS ELEMENTOS GEOMETRICOS CREADOS!
 
         // GEOMETRIC ELEMENT WRAPPING        
-        for (auto &element : domain_->elements()){ //By now all elements are ContinuumElements
+        for (auto &element : domain_->cells()){ //By now all elements are ContinuumElements
             elements_.emplace_back(element_type{std::addressof(element), default_mat}); //By default, all elements have the same material
         }
 
         // PETSC SETUP
         DMSetVecType(domain_->mesh.dm, VECSTANDARD);        
-        DMSetDimension(domain_->mesh.dm, static_cast<PetscInt>(domain_->plex_dimension()));
+        DMSetDimension(domain_->mesh.dm, static_cast<PetscInt>(domain_->plex_dim()));
         DMSetBasicAdjacency(domain_->mesh.dm, PETSC_FALSE, PETSC_TRUE); // Set the adjacency information for the FEM mesh.
 
         set_num_dofs_in_elements(); // 1. Set standard element DOFs.
@@ -761,7 +761,7 @@ public:
     {
         // PETSC SETUP
         DMSetVecType(domain_->mesh.dm, VECSTANDARD);        
-        DMSetDimension(domain_->mesh.dm, static_cast<PetscInt>(domain_->plex_dimension()));
+        DMSetDimension(domain_->mesh.dm, static_cast<PetscInt>(domain_->plex_dim()));
         DMSetBasicAdjacency(domain_->mesh.dm, PETSC_FALSE, PETSC_TRUE);
 
         set_num_dofs_in_elements();
@@ -787,7 +787,7 @@ public:
           const std::map<std::string, MaterialT>& material_map,
           std::optional<MaterialT> default_mat = std::nullopt,
           DofLayoutHook dof_layout_hook = {})
-        requires (std::constructible_from<element_type, fall_n::mesh::ElementGeometry<dim>*, MaterialT>)
+        requires (std::constructible_from<element_type, fall_n::mesh::Cell<dim>*, MaterialT>)
         : domain_(std::addressof(domain))
     {
         elements_.reserve(domain_->num_elements());
@@ -808,7 +808,7 @@ public:
 
         // PETSC SETUP
         DMSetVecType(domain_->mesh.dm, VECSTANDARD);
-        DMSetDimension(domain_->mesh.dm, static_cast<PetscInt>(domain_->plex_dimension()));
+        DMSetDimension(domain_->mesh.dm, static_cast<PetscInt>(domain_->plex_dim()));
         DMSetBasicAdjacency(domain_->mesh.dm, PETSC_FALSE, PETSC_TRUE);
 
         set_num_dofs_in_elements();

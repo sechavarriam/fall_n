@@ -239,8 +239,8 @@ static std::vector<MultiscaleSubModel> build_reinforced_sub_models(
         const auto& ek  = critical_elements[i];
         auto&       sub = subs[i];
 
-        auto face_A = sub.grid.nodes_on_face(mesh::PrismFace::MinZ);
-        auto face_B = sub.grid.nodes_on_face(mesh::PrismFace::MaxZ);
+        auto face_A = sub.grid.face_nodes(mesh::BoxFace::z_min);
+        auto face_B = sub.grid.face_nodes(mesh::BoxFace::z_max);
 
         sub.bc_min_z = compute_boundary_displacements(
             ek.kin_A, sub.domain, face_A);
@@ -303,7 +303,7 @@ int main(int argc, char* argv[]) {
     // =====================================================================
     std::println("\n[2] Building L-shaped structural domain...");
 
-    auto [domain, grid] = mesh::make_building_domain({
+    auto [domain, grid] = mesh::make_building({
         .x_axes         = {X_GRID.begin(), X_GRID.end()},
         .y_axes         = {Y_GRID.begin(), Y_GRID.end()},
         .num_stories    = NUM_STORIES,
@@ -372,7 +372,7 @@ int main(int argc, char* argv[]) {
     // =====================================================================
     std::println("\n[4] Assembling structural model...");
 
-    std::vector<const mesh::ElementGeometry<3>*> shell_geoms;
+    std::vector<const mesh::Cell<3>*> shell_geoms;
     std::vector<StructuralElement> elements =
         StructuralModelBuilder<BeamElemT, ShellElemT,
                                TimoshenkoBeam3D, MindlinReissnerShell3D>{}
@@ -606,9 +606,9 @@ int main(int argc, char* argv[]) {
         ek.element_id   = e_idx;
         ek.kin_A        = kin_A;
         ek.kin_B        = kin_B;
-        ek.endpoint_A   = beam_ptr->geometry().map_local_point(
+        ek.endpoint_A   = beam_ptr->geometry().position(
                               std::array<double,1>{-1.0});
-        ek.endpoint_B   = beam_ptr->geometry().map_local_point(
+        ek.endpoint_B   = beam_ptr->geometry().position(
                               std::array<double,1>{+1.0});
         ek.up_direction = {1.0, 0.0, 0.0};
         return ek;
@@ -637,7 +637,7 @@ int main(int argc, char* argv[]) {
     std::size_t total_nodes = 0, total_elems = 0;
     for (const auto& s : sub_models) {
         total_nodes += s.domain.num_nodes();
-        total_elems += s.domain.num_elements();
+        total_elems += s.domain.num_cells();
     }
     std::println("  Sub-models        : {}", sub_models.size());
     std::println("  Total nodes       : {}", total_nodes);

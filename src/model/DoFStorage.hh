@@ -43,7 +43,7 @@ namespace fall_n::mesh {
 // =============================================================================
 
 template <typename S>
-concept DoFStorageLike = requires(S s, const S cs, std::size_t i) {
+concept DofStorage = requires(S s, const S cs, std::size_t i) {
     { cs.size()  } -> std::convertible_to<std::size_t>;
     { cs.empty() } -> std::convertible_to<bool>;
 
@@ -76,7 +76,7 @@ concept DoFStorageLike = requires(S s, const S cs, std::size_t i) {
 // =============================================================================
 
 template <std::size_t Capacity>
-class InlineDoFs {
+class InlineDofs {
     std::array<PetscInt, Capacity> buf_{};
     std::uint8_t size_{0};
 
@@ -122,7 +122,7 @@ public:
 //  DynamicDoFStorage — std::vector wrapper, unlimited capacity
 // =============================================================================
 
-class DynamicDoFStorage {
+class DynamicDofs {
     std::vector<PetscInt> v_;
 
 public:
@@ -165,7 +165,7 @@ public:
 // =============================================================================
 
 template <std::size_t InlineCapacity = 6>
-class SmallDoFs {
+class SmallDofs {
 
     // Internal buffer (used when size_ <= InlineCapacity)
     alignas(PetscInt) std::byte inline_buf_[InlineCapacity * sizeof(PetscInt)]{};
@@ -229,14 +229,14 @@ public:
 
     // ─── Special members ─────────────────────────────────────────────────
 
-    SmallDoFs() noexcept = default;
+    SmallDofs() noexcept = default;
 
-    ~SmallDoFs() {
+    ~SmallDofs() {
         if (!is_inline()) delete[] heap_;
     }
 
     // Copy
-    SmallDoFs(const SmallDoFs& other) : size_{other.size_}, capacity_{other.capacity_} {
+    SmallDofs(const SmallDofs& other) : size_{other.size_}, capacity_{other.capacity_} {
         if (other.is_inline()) {
             std::copy_n(other.inline_ptr(), size_, inline_ptr());
         } else {
@@ -245,7 +245,7 @@ public:
         }
     }
 
-    SmallDoFs& operator=(const SmallDoFs& other) {
+    SmallDofs& operator=(const SmallDofs& other) {
         if (this == &other) return *this;
         if (!is_inline()) delete[] heap_;
         heap_ = nullptr;
@@ -261,7 +261,7 @@ public:
     }
 
     // Move
-    SmallDoFs(SmallDoFs&& other) noexcept : size_{other.size_}, capacity_{other.capacity_} {
+    SmallDofs(SmallDofs&& other) noexcept : size_{other.size_}, capacity_{other.capacity_} {
         if (other.is_inline()) {
             std::copy_n(other.inline_ptr(), size_, inline_ptr());
         } else {
@@ -272,7 +272,7 @@ public:
         other.capacity_ = InlineCapacity;
     }
 
-    SmallDoFs& operator=(SmallDoFs&& other) noexcept {
+    SmallDofs& operator=(SmallDofs&& other) noexcept {
         if (this == &other) return *this;
         if (!is_inline()) delete[] heap_;
         heap_ = nullptr;
@@ -295,11 +295,11 @@ public:
 //  Static assertions: all three policies satisfy DoFStorageLike
 // =============================================================================
 
-static_assert(DoFStorageLike<InlineDoFs<3>>);
-static_assert(DoFStorageLike<InlineDoFs<6>>);
-static_assert(DoFStorageLike<DynamicDoFStorage>);
-static_assert(DoFStorageLike<SmallDoFs<3>>);
-static_assert(DoFStorageLike<SmallDoFs<6>>);
+static_assert(DofStorage<InlineDofs<3>>);
+static_assert(DofStorage<InlineDofs<6>>);
+static_assert(DofStorage<DynamicDofs>);
+static_assert(DofStorage<SmallDofs<3>>);
+static_assert(DofStorage<SmallDofs<6>>);
 
 }  // namespace fall_n::mesh
 

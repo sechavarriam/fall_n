@@ -102,7 +102,7 @@ void for_each_table(Visit&& visit)
     visit.template operator()<fall_n::SubModelSolveStage>("fall_n::SubModelSolveStage");
 
     // model, sections and materials
-    visit.template operator()<fall_n::mesh::LongitudinalBiasLocation>("fall_n::LongitudinalBiasLocation");
+    visit.template operator()<fall_n::mesh::BiasEnd>("fall_n::LongitudinalBiasLocation");
     visit.template operator()<fall_n::RCSectionMaterialRole>("fall_n::RCSectionMaterialRole");
     visit.template operator()<fall_n::RCSectionZoneKind>("fall_n::RCSectionZoneKind");
     visit.template operator()<fall_n::RebarLineInterpolation>("fall_n::RebarLineInterpolation");

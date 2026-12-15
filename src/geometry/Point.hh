@@ -60,7 +60,7 @@ namespace fall_n::geom {
   // Node, IntegrationPoint, MaterialPoint, and MaterialSection.
   // ---------------------------------------------------------------------------
   template <typename T>
-  concept PointViewT = requires(T point, const T cpoint) {
+  concept AffinePoint = requires(T point, const T cpoint) {
       { T::dim } -> std::convertible_to<std::size_t>;
       { cpoint.coord()              } -> std::same_as<const std::array<double, T::dim>&>;
       { cpoint.coord(std::size_t{}) } -> std::convertible_to<double>;
@@ -73,18 +73,18 @@ namespace fall_n::geom {
   // Refines PointViewT with coordinate mutation.
   // ---------------------------------------------------------------------------
   template <typename T>
-  concept PointT = PointViewT<T> && requires(T point) {
+  concept MutablePoint = AffinePoint<T> && requires(T point) {
       { point.set_coord(std::size_t{}, double{}) } -> std::same_as<void>;
       { point.set_coord(std::array<double, T::dim>{}) } -> std::same_as<void>;
   };
 
   // Verify that Point itself satisfies the concept.
-  static_assert(PointViewT<Point<1>>);
-  static_assert(PointViewT<Point<2>>);
-  static_assert(PointViewT<Point<3>>);
-  static_assert(PointT<Point<1>>);
-  static_assert(PointT<Point<2>>);
-  static_assert(PointT<Point<3>>);
+  static_assert(AffinePoint<Point<1>>);
+  static_assert(AffinePoint<Point<2>>);
+  static_assert(AffinePoint<Point<3>>);
+  static_assert(MutablePoint<Point<1>>);
+  static_assert(MutablePoint<Point<2>>);
+  static_assert(MutablePoint<Point<3>>);
 
 }  // namespace fall_n::geom
 

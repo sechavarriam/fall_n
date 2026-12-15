@@ -166,7 +166,7 @@ inline double extract_base_shear_x(const ModelT& model,
     for (auto nid : base_nodes) {
         PetscScalar val;
         PetscInt idx = static_cast<PetscInt>(
-            model.get_domain().node(nid).dof_index()[0]);
+            model.get_domain().node(nid).dofs()[0]);
         VecGetValues(f_int, 1, &idx, &val);
         shear += val;
     }

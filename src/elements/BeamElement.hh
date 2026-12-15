@@ -96,7 +96,7 @@ private:
 
     // ========================= Data ==========================================
 
-    fall_n::mesh::ElementGeometry<Dim>*          geometry_;
+    fall_n::mesh::Cell<Dim>*          geometry_;
     std::vector<MaterialSectionT>  sections_{};
 
     [[no_unique_address]] AsmPolicy assembly_;
@@ -128,7 +128,7 @@ private:
         dof_indices_.clear();
         dof_indices_.reserve(total);
         for (std::size_t i = 0; i < num_nodes(); ++i)
-            for (const auto idx : geometry_->node_p(i).dof_index())
+            for (const auto idx : geometry_->node_p(i).dofs())
                 dof_indices_.push_back(idx);
         dofs_cached_ = true;
     }
@@ -139,8 +139,8 @@ private:
 
     // Reference-configuration node coordinates.
     auto node_coords() const {
-        const auto& x0_ref = geometry_->point_p(0).coord();
-        const auto& x1_ref = geometry_->point_p(1).coord();
+        const auto& x0_ref = geometry_->node_point(0).coord();
+        const auto& x1_ref = geometry_->node_point(1).coord();
 
         Eigen::Vector<double, Dim> x0, x1;
         for (std::size_t i = 0; i < Dim; ++i) {
@@ -175,11 +175,11 @@ private:
     // Local internal force f = ∫ Bᵀ σ ds for local DOFs u_loc.
     LocalVectorT local_force(const LocalVectorT& u_loc) {
         LocalVectorT f = LocalVectorT::Zero();
-        const auto ngp = geometry_->num_integration_points();
+        const auto ngp = geometry_->num_points();
         for (std::size_t gp = 0; gp < ngp; ++gp) {
-            auto xi_view = geometry_->reference_integration_point(gp);
+            auto xi_view = geometry_->xi(gp);
             const double w  = geometry_->weight(gp);
-            const double dm = geometry_->differential_measure(xi_view);
+            const double dm = geometry_->measure_density(xi_view);
             const auto B_gp = B_local(xi_view[0]);
             StateVariableT strain;
             strain.set_components(B_gp * u_loc);
@@ -194,11 +194,11 @@ private:
     std::pair<KMatrixT, LocalVectorT> local_tangent(const LocalVectorT& u_loc) {
         KMatrixT K = KMatrixT::Zero();
         LocalVectorT f = LocalVectorT::Zero();
-        const auto ngp = geometry_->num_integration_points();
+        const auto ngp = geometry_->num_points();
         for (std::size_t gp = 0; gp < ngp; ++gp) {
-            auto xi_view = geometry_->reference_integration_point(gp);
+            auto xi_view = geometry_->xi(gp);
             const double w  = geometry_->weight(gp);
-            const double dm = geometry_->differential_measure(xi_view);
+            const double dm = geometry_->measure_density(xi_view);
             const auto B_gp = B_local(xi_view[0]);
             StateVariableT strain;
             strain.set_components(B_gp * u_loc);
@@ -296,8 +296,8 @@ public:
     // ── Topology queries (FiniteElement interface) ───────────────────────
 
     constexpr auto num_nodes()              const noexcept { return geometry_->num_nodes(); }
-    constexpr auto num_integration_points() const noexcept -> std::size_t { return geometry_->num_integration_points(); }
-    constexpr auto sieve_id()               const noexcept { return geometry_->sieve_id(); }
+    constexpr auto num_integration_points() const noexcept -> std::size_t { return geometry_->num_points(); }
+    constexpr auto sieve_id()               const noexcept { return geometry_->plex_id(); }
 
     constexpr void set_num_dof_in_nodes() noexcept {
         for (std::size_t i = 0; i < num_nodes(); ++i)
@@ -343,7 +343,7 @@ public:
     }
 
     [[nodiscard]] double section_gp_xi(std::size_t gp) const {
-        return geometry_->reference_integration_point(gp)[0];
+        return geometry_->xi(gp)[0];
     }
 
     /// Average generalized strain (midpoint ξ=0) from global DOF vector.
@@ -373,7 +373,7 @@ public:
         std::size_t gp,
         const Eigen::Vector<double, total_dofs>& u_loc) const
     {
-        const auto xi = geometry_->reference_integration_point(gp);
+        const auto xi = geometry_->xi(gp);
         return sample_generalized_strain_local(xi[0], u_loc);
     }
 
@@ -457,11 +457,11 @@ public:
     KMatrixT K() {
         const auto k = kinematics_of(Eigen::VectorXd::Zero(total_dofs));
         KMatrixT K_loc = KMatrixT::Zero();
-        const auto ngp = geometry_->num_integration_points();
+        const auto ngp = geometry_->num_points();
         for (std::size_t gp = 0; gp < ngp; ++gp) {
-            auto xi_view = geometry_->reference_integration_point(gp);
+            auto xi_view = geometry_->xi(gp);
             const double w  = geometry_->weight(gp);
-            const double dm = geometry_->differential_measure(xi_view);
+            const double dm = geometry_->measure_density(xi_view);
             const auto B_gp = B_local(xi_view[0]);
             K_loc += w * dm * (B_gp.transpose() * sections_[gp].C() * B_gp);
         }
@@ -512,9 +512,9 @@ public:
     void commit_material_state(Vec u_local) {
         const Eigen::VectorXd u_e = extract_element_dofs(u_local);
         const auto k = kinematics(u_e);
-        const auto ngp = geometry_->num_integration_points();
+        const auto ngp = geometry_->num_points();
         for (std::size_t gp = 0; gp < ngp; ++gp) {
-            const auto xi_view = geometry_->reference_integration_point(gp);
+            const auto xi_view = geometry_->xi(gp);
             StateVariableT strain;
             strain.set_components(B_local(xi_view[0]) * k.local);
             sections_[gp].commit(strain);
@@ -550,13 +550,13 @@ public:
         const double A = snap.beam ? snap.beam->area : 0.0;
         if (A <= 0.0) return M_e;
 
-        const auto ngp = geometry_->num_integration_points();
+        const auto ngp = geometry_->num_points();
 
         for (std::size_t gp = 0; gp < ngp; ++gp) {
-            auto xi_view = geometry_->reference_integration_point(gp);
+            auto xi_view = geometry_->xi(gp);
             const double xi = xi_view[0];
             const double w  = geometry_->weight(gp);
-            const double dm = geometry_->differential_measure(xi_view);
+            const double dm = geometry_->measure_density(xi_view);
 
             const double n1 = N1(xi);
             const double n2 = N2(xi);
@@ -594,10 +594,10 @@ public:
 
     BeamElement() = delete;
 
-    BeamElement(fall_n::mesh::ElementGeometry<Dim>* geometry, MaterialT section_material)
+    BeamElement(fall_n::mesh::Cell<Dim>* geometry, MaterialT section_material)
         : geometry_{geometry}
     {
-        const auto ngp = geometry_->num_integration_points();
+        const auto ngp = geometry_->num_points();
         if (geometry_->integration_points().size() != ngp) {
             geometry_->setup_integration_points(0);
         }

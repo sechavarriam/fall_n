@@ -32,11 +32,11 @@ std::vector<StepRecord> run_case0(const std::string& out_dir,
         conn[i] = static_cast<PetscInt>(i);
     }
 
-    auto& geom = domain.template make_element<mesh::LagrangeElement<3, N>>(
+    auto& geom = domain.template make_element<mesh::Lagrange<3, N>>(
         gauss::Legendre<N - 1>{}, tag++, conn);
-    geom.set_physical_group("Column");
+    geom.set_group("Column");
 
-    domain.assemble_sieve();
+    domain.build();
 
     const double Ec = 4700.0 * std::sqrt(COL_FPC);
     const double Gc = Ec / (2.0 * (1.0 + NU_RC));
@@ -132,11 +132,11 @@ static std::vector<StepRecord> run_case1_impl(
         conn[i] = static_cast<PetscInt>(i);
     }
 
-    auto& geom = domain.template make_element<mesh::LagrangeElement<3, N>>(
+    auto& geom = domain.template make_element<mesh::Lagrange<3, N>>(
         gauss::Legendre<N - 1>{}, tag++, conn);
-    geom.set_physical_group("Column");
+    geom.set_group("Column");
 
-    domain.assemble_sieve();
+    domain.build();
 
     const auto col_mat = make_rc_column_section({
         .b = COL_B,
@@ -224,16 +224,16 @@ std::vector<StepRecord> run_case1_by_nodes(
 }
 
 static std::vector<StepRecord> run_case2_impl(
-    mesh::HexOrder order,
+    mesh::Hex order,
     const std::string& out_dir,
     const CyclicValidationRunConfig& cfg)
 {
-    const char* label = (order == mesh::HexOrder::Linear)
+    const char* label = (order == mesh::Hex::hex8)
                       ? "Hex8"
-                      : (order == mesh::HexOrder::Serendipity ? "Hex20" : "Hex27");
-    const char sub = (order == mesh::HexOrder::Linear)
+                      : (order == mesh::Hex::hex20 ? "Hex20" : "Hex27");
+    const char sub = (order == mesh::Hex::hex8)
                    ? 'a'
-                   : (order == mesh::HexOrder::Serendipity ? 'b' : 'c');
+                   : (order == mesh::Hex::hex20 ? 'b' : 'c');
 
     std::println("\n  Case 2{}: {} reinforced column  ({}×{}×{} mesh)",
                  sub, label, C_NX, C_NY, C_NZ);
@@ -254,14 +254,14 @@ static std::vector<StepRecord> run_case2_impl(
         {y0, 0.0, bar_a, bar_d}, {y1, 0.0, bar_a, bar_d},
     };
 
-    mesh::PrismaticSpec spec{
+    mesh::BoxSpec spec{
         .width = COL_B,
         .height = COL_H,
         .length = H,
         .nx = C_NX,
         .ny = C_NY,
         .nz = C_NZ,
-        .hex_order = order,
+        .hex = order,
     };
 
     auto result = make_reinforced_prismatic_domain(spec, rebar_spec);
@@ -289,10 +289,10 @@ static std::vector<StepRecord> run_case2_impl(
               MultiElementPolicy>;
 
     std::vector<FEM_Element> elements;
-    elements.reserve(domain.num_elements());
+    elements.reserve(domain.num_cells());
 
     for (std::size_t i = 0; i < result.rebar_range.first; ++i) {
-        elements.emplace_back(HexElem{&domain.element(i), concrete_mat});
+        elements.emplace_back(HexElem{&domain.cell(i), concrete_mat});
     }
 
     const std::size_t num_bars = rebar_spec.bars.size();
@@ -302,14 +302,14 @@ static std::vector<StepRecord> run_case2_impl(
         const std::size_t bar_idx = (i - result.rebar_range.first) / nz;
         const double area = rebar_spec.bars[bar_idx].area;
         elements.emplace_back(
-            TrussElement<3>{&domain.element(i), steel_mat, area});
+            TrussElement<3>{&domain.cell(i), steel_mat, area});
     }
 
     MixedModel model{domain, std::move(elements)};
 
-    const auto face_min = grid.nodes_on_face(mesh::PrismFace::MinZ);
+    const auto face_min = grid.face_nodes(mesh::BoxFace::z_min);
     for (auto nid : face_min) {
-        if (domain.node(static_cast<std::size_t>(nid)).num_dof() == 0) {
+        if (domain.node(static_cast<std::size_t>(nid)).num_dofs() == 0) {
             continue;
         }
         model.constrain_node(static_cast<std::size_t>(nid), {0.0, 0.0, 0.0});
@@ -329,9 +329,9 @@ static std::vector<StepRecord> run_case2_impl(
         }
     }
 
-    const auto face_max = grid.nodes_on_face(mesh::PrismFace::MaxZ);
+    const auto face_max = grid.face_nodes(mesh::BoxFace::z_max);
     for (auto nid : face_max) {
-        if (domain.node(static_cast<std::size_t>(nid)).num_dof() == 0) {
+        if (domain.node(static_cast<std::size_t>(nid)).num_dofs() == 0) {
             continue;
         }
         model.constrain_dof(static_cast<std::size_t>(nid), 0, 0.0);
@@ -371,7 +371,7 @@ static std::vector<StepRecord> run_case2_impl(
     std::vector<std::size_t> base_nodes;
     base_nodes.reserve(face_min.size());
     for (auto nid : face_min) {
-        if (domain.node(static_cast<std::size_t>(nid)).num_dof() == 0) {
+        if (domain.node(static_cast<std::size_t>(nid)).num_dofs() == 0) {
             continue;
         }
         base_nodes.push_back(static_cast<std::size_t>(nid));
@@ -409,7 +409,7 @@ static std::vector<StepRecord> run_case2_impl(
     std::vector<std::size_t> top_nodes;
     top_nodes.reserve(face_max.size());
     for (auto nid : face_max) {
-        if (domain.node(static_cast<std::size_t>(nid)).num_dof() == 0) {
+        if (domain.node(static_cast<std::size_t>(nid)).num_dofs() == 0) {
             continue;
         }
         top_nodes.push_back(static_cast<std::size_t>(nid));
@@ -454,9 +454,9 @@ std::vector<StepRecord> run_case2_variant(
     const CyclicValidationRunConfig& cfg)
 {
     switch (variant) {
-    case 'a': return run_case2_impl(mesh::HexOrder::Linear, out_dir, cfg);
-    case 'b': return run_case2_impl(mesh::HexOrder::Serendipity, out_dir, cfg);
-    case 'c': return run_case2_impl(mesh::HexOrder::Quadratic, out_dir, cfg);
+    case 'a': return run_case2_impl(mesh::Hex::hex8, out_dir, cfg);
+    case 'b': return run_case2_impl(mesh::Hex::hex20, out_dir, cfg);
+    case 'c': return run_case2_impl(mesh::Hex::hex27, out_dir, cfg);
     default:
         throw std::invalid_argument(
             "Case 2 supports only variants a (Hex8), b (Hex20), c (Hex27).");
@@ -490,9 +490,9 @@ std::vector<StepRecord> run_case3(const std::string& out_dir,
     }};
     for (auto [base, top] : col_pairs) {
         PetscInt conn[2] = {base, top};
-        auto& g = domain.make_element<mesh::LagrangeElement<3, 2>>(
+        auto& g = domain.make_element<mesh::Lagrange<3, 2>>(
             gauss::Legendre<2>{}, tag++, conn);
-        g.set_physical_group("Columns");
+        g.set_group("Columns");
     }
 
     {
@@ -500,12 +500,12 @@ std::vector<StepRecord> run_case3(const std::string& out_dir,
         for (int i = 0; i < 16; ++i) {
             slab_conn[i] = 4 + i;
         }
-        auto& g = domain.make_element<mesh::LagrangeElement<3, 4, 4>>(
+        auto& g = domain.make_element<mesh::Lagrange<3, 4, 4>>(
             gauss::Legendre<4, 4>{}, tag++, slab_conn);
-        g.set_physical_group("Slabs");
+        g.set_group("Slabs");
     }
 
-    domain.assemble_sieve();
+    domain.build();
 
     const auto col_mat = make_rc_column_section({
         .b = COL_B,

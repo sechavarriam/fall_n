@@ -26,55 +26,55 @@ namespace fall_n::mesh::msh {
 class GmshDomainBuilder
 {
     using Domain3D = Domain<3>;
-    using GmshMesh = detail::MSHReader;
+    using reader_type = detail::Reader;
 
-    GmshMesh  mesh_info_;
+    reader_type  mesh_info_;
     Domain3D* domain_;
 
     // ── Physical-group support ──────────────────────────────────────────
     // Map: entityDim → (entityTag → physical group name)
     // Built from $PhysicalNames + $Entities sections.
-    std::map<int, std::map<int, std::string>> entity_to_physical_name_;
+    std::map<int, std::map<int, std::string>> groups_;
 
-    void build_physical_name_map() {
-        if (!mesh_info_.physical_names_info_.has_value()) return;
-        if (!mesh_info_.entities_info_.has_value())       return;
+    void map_groups() {
+        if (!mesh_info_.names.has_value()) return;
+        if (!mesh_info_.entities.has_value())       return;
 
         // physical tag → (dimension, name)
         std::map<int, std::pair<int, std::string>> phys_tag_map;
-        for (const auto& [pdim, ptag, pname] : mesh_info_.physical_names_info_->physical_entities) {
+        for (const auto& [pdim, ptag, pname] : mesh_info_.names->names) {
             phys_tag_map[ptag] = {pdim, pname};
         }
 
         // Surfaces: entity tag → physical name
-        for (const auto& surf : mesh_info_.entities_info_->surfaces) {
+        for (const auto& surf : mesh_info_.entities->surfaces) {
             for (int ptag : surf.physical_tags) {
                 if (auto it = phys_tag_map.find(ptag); it != phys_tag_map.end()) {
-                    entity_to_physical_name_[2][surf.tag] = it->second.second;
+                    groups_[2][surf.tag] = it->second.second;
                 }
             }
         }
 
         // Volumes: entity tag → physical name
-        for (const auto& vol : mesh_info_.entities_info_->volumes) {
+        for (const auto& vol : mesh_info_.entities->volumes) {
             for (int ptag : vol.physical_tags) {
                 if (auto it = phys_tag_map.find(ptag); it != phys_tag_map.end()) {
-                    entity_to_physical_name_[3][vol.tag] = it->second.second;
+                    groups_[3][vol.tag] = it->second.second;
                 }
             }
         }
     }
 
 public:
-    void aggregate_nodes(){
-        domain_->preallocate_node_capacity(mesh_info_.nodes_info_.numNodes); // IMPORTANT!!!!
+    void add_nodes(){
+        domain_->preallocate_node_capacity(mesh_info_.nodes.num_nodes); // IMPORTANT!!!!
 
-        for (auto &block : mesh_info_.nodes_info_.entityBlocks)
+        for (auto &block : mesh_info_.nodes.blocks)
         {
-            for (std::size_t node = 0; node < block.numNodesInBlock; node++)
+            for (std::size_t node = 0; node < block.num_nodes; node++)
             {
                 domain_->add_node(
-                    block.nodeTag[node] - 1, // Node tag starts at 1, but the vector starts at 0.
+                    block.tags[node] - 1, // Node tag starts at 1, but the vector starts at 0.
                     block.coordinates[node][0],
                     block.coordinates[node][1],
                     block.coordinates[node][2]);
@@ -82,32 +82,32 @@ public:
         }
     };
 
-    void aggregate_elements()
+    void add_cells()
     { // Processes both 3D (cells) and 2D (boundary facets) element blocks.
         auto index_ordering = [&](auto& tags, std::integral auto... i) {
             return std::array{static_cast<PetscInt>(tags[i] - 1)...};
              };
 
-        for (auto &block : mesh_info_.elements_info_.entityBlocks){          
-            if (block.entityDim == 3){ // 3D volume elements
+        for (auto &block : mesh_info_.elements.blocks){          
+            if (block.entity_dim == 3){ // 3D volume elements
                 // Resolve physical group name for this volume entity
                 std::string vol_group;
-                if (auto it = entity_to_physical_name_[3].find(block.entityTag);
-                    it != entity_to_physical_name_[3].end()) {
+                if (auto it = groups_[3].find(block.entity_tag);
+                    it != groups_[3].end()) {
                     vol_group = it->second;
                 }
 
-                for (auto &[element_tag, node_tags] : block.elementTags){
+                for (auto &[element_tag, node_tags] : block.elements){
                     switch (block.elementType){
                     case 4: // TET_4 — 4-node linear tetrahedron
                         {
                         auto integrator = fall_n::gauss::SimplexRule<3,1>{};
-                        auto& elem = domain_->make_element<SimplexElement<3,3,1>, decltype(integrator)>(
+                        auto& elem = domain_->make_element<Simplex<3,3,1>, decltype(integrator)>(
                             std::move(integrator),
                             static_cast<std::size_t>(element_tag),
                             index_ordering(node_tags, 0, 1, 2, 3).data()
                           );
-                        if (!vol_group.empty()) elem.set_physical_group(vol_group);
+                        if (!vol_group.empty()) elem.set_group(vol_group);
                         break;
                         }
                     case 11: // TET_10 — 10-node quadratic tetrahedron
@@ -115,12 +115,12 @@ public:
                         auto integrator = fall_n::gauss::ConicalProduct<3,3>{}; // 27-pt Stroud conical product (degree 5, all w>0)
                         // Gmsh edge midpoints: (0,1)=4, (1,2)=5, (0,2)=6, (0,3)=7, (2,3)=8, (1,3)=9
                         // fall_n edge midpoints (lexicographic): (0,1)=4, (0,2)=5, (0,3)=6, (1,2)=7, (1,3)=8, (2,3)=9
-                        auto& elem = domain_->make_element<SimplexElement<3,3,2>, decltype(integrator)>(
+                        auto& elem = domain_->make_element<Simplex<3,3,2>, decltype(integrator)>(
                             std::move(integrator),
                             static_cast<std::size_t>(element_tag),
                             index_ordering(node_tags, 0, 1, 2, 3, 4, 6, 7, 5, 9, 8).data()
                           );
-                        if (!vol_group.empty()) elem.set_physical_group(vol_group);
+                        if (!vol_group.empty()) elem.set_group(vol_group);
                         break;
                         }
                     // HEX_8 (Gmsh type 5) → fall_n LagrangeElement<3,2,2,2>.
@@ -133,12 +133,12 @@ public:
                         {
                         auto integrator = fall_n::gauss::Legendre<2,2,2>{}; // 2×2×2 full integration for HEX8
                            
-                        auto& elem = domain_->make_element<LagrangeElement<3,2,2,2>, decltype(integrator)>(
+                        auto& elem = domain_->make_element<Lagrange<3,2,2,2>, decltype(integrator)>(
                             std::move(integrator),
                             static_cast<std::size_t>(element_tag),
                             index_ordering(node_tags, 2, 6, 3, 7, 1, 5, 0, 4).data() 
                           );
-                        if (!vol_group.empty()) elem.set_physical_group(vol_group);
+                        if (!vol_group.empty()) elem.set_group(vol_group);
                         
                         break;
                         }
@@ -152,7 +152,7 @@ public:
                         {
                         auto integrator = fall_n::gauss::Legendre<3,3,3>{};
                            
-                        auto& elem = domain_->make_element<LagrangeElement<3,3,3,3>, decltype(integrator)>(
+                        auto& elem = domain_->make_element<Lagrange<3,3,3,3>, decltype(integrator)>(
                             std::move(integrator),
                             static_cast<std::size_t>(element_tag),
                             index_ordering(node_tags, 
@@ -161,14 +161,14 @@ public:
                               1,12, 5, 8,21,16,0,10, 4
                              ).data()
                           );
-                        if (!vol_group.empty()) elem.set_physical_group(vol_group);
+                        if (!vol_group.empty()) elem.set_group(vol_group);
                         break;
                         }
                     case 17: // HEX_20 — 20-node quadratic serendipity hexahedron
                         {
                         auto integrator = fall_n::gauss::Legendre<3,3,3>{};
 
-                        auto& elem = domain_->make_element<SerendipityElement<3,3,2>, decltype(integrator)>(
+                        auto& elem = domain_->make_element<Serendipity<3,3,2>, decltype(integrator)>(
                             std::move(integrator),
                             static_cast<std::size_t>(element_tag),
                             index_ordering(node_tags,
@@ -176,33 +176,33 @@ public:
                                 8, 9, 10, 11, 12, 13, 14, 15,
                                 16, 17, 18, 19).data()
                         );
-                        if (!vol_group.empty()) elem.set_physical_group(vol_group);
+                        if (!vol_group.empty()) elem.set_group(vol_group);
                         break;
                         }
                     default:
                         throw std::runtime_error(
                             "GmshDomainBuilder: volume element type "
                             + std::to_string(block.elementType) + " (entity "
-                            + std::to_string(block.entityTag) + ") is not supported");
+                            + std::to_string(block.entity_tag) + ") is not supported");
                     }
                 }
             }
-            else if (block.entityDim == 2) { // 2D surface elements (boundary facets)
+            else if (block.entity_dim == 2) { // 2D surface elements (boundary facets)
                 // Resolve physical group name for this surface entity
                 std::string group_name;
-                if (auto it = entity_to_physical_name_[2].find(block.entityTag);
-                    it != entity_to_physical_name_[2].end()) {
+                if (auto it = groups_[2].find(block.entity_tag);
+                    it != groups_[2].end()) {
                     group_name = it->second;
                 } else {
-                    group_name = "surface_" + std::to_string(block.entityTag);
+                    group_name = "surface_" + std::to_string(block.entity_tag);
                 }
 
-                for (auto &[element_tag, node_tags] : block.elementTags) {
+                for (auto &[element_tag, node_tags] : block.elements) {
                     switch (block.elementType) {
                     case 3: // QUA_4 — 4-node quad surface in 3D
                         {
                         auto integrator = fall_n::gauss::Legendre<2,2>{};
-                        domain_->make_boundary_element<LagrangeElement<3,2,2>, decltype(integrator)>(
+                        domain_->make_boundary_element<Lagrange<3,2,2>, decltype(integrator)>(
                             group_name,
                             std::move(integrator),
                             static_cast<std::size_t>(element_tag),
@@ -213,7 +213,7 @@ public:
                     case 10: // QUA_9 — 9-node quad surface in 3D
                         {
                         auto integrator = fall_n::gauss::Legendre<3,3>{};
-                        domain_->make_boundary_element<LagrangeElement<3,3,3>, decltype(integrator)>(
+                        domain_->make_boundary_element<Lagrange<3,3,3>, decltype(integrator)>(
                             group_name,
                             std::move(integrator),
                             static_cast<std::size_t>(element_tag),
@@ -224,7 +224,7 @@ public:
                     case 16: // QUA_8 — 8-node quadratic serendipity quadrilateral in 3D
                         {
                         auto integrator = fall_n::gauss::Legendre<3,3>{};
-                        domain_->make_boundary_element<SerendipityElement<3,2,2>, decltype(integrator)>(
+                        domain_->make_boundary_element<Serendipity<3,2,2>, decltype(integrator)>(
                             group_name,
                             std::move(integrator),
                             static_cast<std::size_t>(element_tag),
@@ -235,7 +235,7 @@ public:
                     case 2: // TRI_3 — 3-node triangle surface in 3D
                         {
                         auto integrator = fall_n::gauss::SimplexRule<2,1>{};
-                        domain_->make_boundary_element<SimplexElement<3,2,1>, decltype(integrator)>(
+                        domain_->make_boundary_element<Simplex<3,2,1>, decltype(integrator)>(
                             group_name,
                             std::move(integrator),
                             static_cast<std::size_t>(element_tag),
@@ -248,7 +248,7 @@ public:
                         auto integrator = fall_n::gauss::SimplexRule<2,2>{};
                         // Gmsh edge midpoints: (0,1)=3, (1,2)=4, (0,2)=5
                         // fall_n edge midpoints: (0,1)=3, (0,2)=4, (1,2)=5
-                        domain_->make_boundary_element<SimplexElement<3,2,2>, decltype(integrator)>(
+                        domain_->make_boundary_element<Simplex<3,2,2>, decltype(integrator)>(
                             group_name,
                             std::move(integrator),
                             static_cast<std::size_t>(element_tag),
@@ -260,7 +260,7 @@ public:
                         throw std::runtime_error(
                             "GmshDomainBuilder: boundary element type "
                             + std::to_string(block.elementType) + " (entity "
-                            + std::to_string(block.entityTag) + ") is not supported");
+                            + std::to_string(block.entity_tag) + ") is not supported");
                     }
                 }
             }
@@ -269,13 +269,13 @@ public:
 
     GmshDomainBuilder(std::string_view filename, Domain3D &domain) : mesh_info_(filename), domain_(std::addressof(domain))
     {
-        build_physical_name_map();   // Resolve entity → physical group name
-        aggregate_nodes();
-        aggregate_elements();        // Now processes both 3D and 2D blocks
+        map_groups();   // Resolve entity → physical group name
+        add_nodes();
+        add_cells();        // Now processes both 3D and 2D blocks
 
-        domain_->sort_vertices_by_id();
+        domain_->sort_vertices();
 
-        domain_->assemble_sieve(); // Assemble sieve (DAG) for the domain (DMPlex)
+        domain_->build(); // Assemble sieve (DAG) for the domain (DMPlex)
     };
 };
 

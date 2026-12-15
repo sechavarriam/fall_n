@@ -93,7 +93,7 @@ private:
 
     // ========================= Data ==========================================
 
-    fall_n::mesh::ElementGeometry<dim>*          geometry_;
+    fall_n::mesh::Cell<dim>*          geometry_;
     std::vector<MaterialSectionT>  sections_{};
 
     [[no_unique_address]] AsmPolicy assembly_;
@@ -127,7 +127,7 @@ private:
         dof_indices_.clear();
         dof_indices_.reserve(total);
         for (std::size_t i = 0; i < num_nodes(); ++i)
-            for (const auto idx : geometry_->node_p(i).dof_index())
+            for (const auto idx : geometry_->node_p(i).dofs())
                 dof_indices_.push_back(idx);
         dofs_cached_ = true;
     }
@@ -197,11 +197,11 @@ private:
 
         // Evaluate shape functions from the type-erased geometry
         for (std::size_t I = 0; I < n_nodes; ++I) {
-            sd.N[I] = geometry_->H(I, pt);
+            sd.N[I] = geometry_->shape(I, pt);
         }
 
         // In-plane Jacobian: j₂ₓ₂ = [e₁, e₂]ᵀ · J₃ₓ₂
-        auto J = geometry_->evaluate_jacobian(pt); // 3×2
+        auto J = geometry_->jacobian(pt); // 3×2
 
         Eigen::Matrix<double, 2, 3> Tproj;
         Tproj.row(0) = R_.row(0);
@@ -211,8 +211,8 @@ private:
 
         // ∂N/∂x_local = j⁻ᵀ · ∂N/∂ξ
         for (std::size_t I = 0; I < n_nodes; ++I) {
-            double dN_dxi  = geometry_->dH_dx(I, 0, pt);
-            double dN_deta = geometry_->dH_dx(I, 1, pt);
+            double dN_dxi  = geometry_->shape_derivative(I, 0, pt);
+            double dN_deta = geometry_->shape_derivative(I, 1, pt);
 
             sd.dN_dx1[I] = j_inv(0, 0) * dN_dxi + j_inv(1, 0) * dN_deta;
             sd.dN_dx2[I] = j_inv(0, 1) * dN_dxi + j_inv(1, 1) * dN_deta;
@@ -259,12 +259,12 @@ private:
     // reference frame (sections at zero strain).
     void set_drilling_stiffness() {
         KMatrixT K_loc = KMatrixT::Zero();
-        const auto ngp = geometry_->num_integration_points();
+        const auto ngp = geometry_->num_points();
 
         for (std::size_t gp = 0; gp < ngp; ++gp) {
-            auto xi_view = geometry_->reference_integration_point(gp);
+            auto xi_view = geometry_->xi(gp);
             const double w  = geometry_->weight(gp);
-            const double dm = geometry_->differential_measure(xi_view);
+            const double dm = geometry_->measure_density(xi_view);
 
             auto B_gp = B_local(xi_view[0], xi_view[1]);
             auto C    = sections_[gp].C();
@@ -311,8 +311,8 @@ public:
     // ── Topology queries (FiniteElement interface) ───────────────────────
 
     constexpr auto num_nodes()              const noexcept { return geometry_->num_nodes(); }
-    constexpr auto num_integration_points() const noexcept -> std::size_t { return geometry_->num_integration_points(); }
-    constexpr auto sieve_id()               const noexcept { return geometry_->sieve_id(); }
+    constexpr auto num_integration_points() const noexcept -> std::size_t { return geometry_->num_points(); }
+    constexpr auto sieve_id()               const noexcept { return geometry_->plex_id(); }
 
     constexpr void set_num_dof_in_nodes() noexcept {
         for (std::size_t i = 0; i < num_nodes(); ++i)
@@ -346,7 +346,7 @@ public:
         std::size_t gp,
         const Eigen::Vector<double, total_dofs>& u_loc) const
     {
-        const auto xi = geometry_->reference_integration_point(gp);
+        const auto xi = geometry_->xi(gp);
         return sample_generalized_strain_local({xi[0], xi[1]}, u_loc);
     }
 
@@ -365,7 +365,7 @@ public:
         Eigen::Vector3d u = Eigen::Vector3d::Zero();
         for (std::size_t i = 0; i < n_nodes; ++i) {
             const auto base = i * dofs_per_node;
-            const double h = geometry_->H(i, pt);
+            const double h = geometry_->shape(i, pt);
             u[0] += h * u_loc[base + 0];
             u[1] += h * u_loc[base + 1];
             u[2] += h * u_loc[base + 2];
@@ -392,7 +392,7 @@ public:
         Eigen::Vector3d u_glob = Eigen::Vector3d::Zero();
         for (std::size_t i = 0; i < n_nodes; ++i) {
             const auto base = i * dofs_per_node;
-            const double h = geometry_->H(i, xi);
+            const double h = geometry_->shape(i, xi);
             u_glob[0] += h * u_e[base + 0];
             u_glob[1] += h * u_e[base + 1];
             u_glob[2] += h * u_e[base + 2];
@@ -408,7 +408,7 @@ public:
         Eigen::Vector3d theta = Eigen::Vector3d::Zero();
         for (std::size_t i = 0; i < n_nodes; ++i) {
             const auto base = i * dofs_per_node;
-            const double h = geometry_->H(i, pt);
+            const double h = geometry_->shape(i, pt);
             theta[0] += h * u_loc[base + 3];
             theta[1] += h * u_loc[base + 4];
             theta[2] += h * u_loc[base + 5];
@@ -420,14 +420,14 @@ public:
 
     KMatrixT K() {
         KMatrixT K_loc = KMatrixT::Zero();
-        const auto ngp = geometry_->num_integration_points();
+        const auto ngp = geometry_->num_points();
 
         for (std::size_t gp = 0; gp < ngp; ++gp) {
-            auto xi_view = geometry_->reference_integration_point(gp);
+            auto xi_view = geometry_->xi(gp);
             const double xi  = xi_view[0];
             const double eta = xi_view[1];
             const double w   = geometry_->weight(gp);
-            const double dm  = geometry_->differential_measure(xi_view);
+            const double dm  = geometry_->measure_density(xi_view);
 
             auto B_gp = B_local(xi, eta);
             auto C    = sections_[gp].C();
@@ -466,14 +466,14 @@ public:
                 static_cast<Eigen::Vector<double, total_dofs>>(u_e), T);
 
         FVectorT f_loc = FVectorT::Zero();
-        const auto ngp = geometry_->num_integration_points();
+        const auto ngp = geometry_->num_points();
 
         for (std::size_t gp = 0; gp < ngp; ++gp) {
-            auto xi_view = geometry_->reference_integration_point(gp);
+            auto xi_view = geometry_->xi(gp);
             const double xi  = xi_view[0];
             const double eta = xi_view[1];
             const double w   = geometry_->weight(gp);
-            const double dm  = geometry_->differential_measure(xi_view);
+            const double dm  = geometry_->measure_density(xi_view);
 
             auto B_gp = B_local(xi, eta);
 
@@ -501,14 +501,14 @@ public:
 
         KMatrixT K_loc = KMatrixT::Zero();
         FVectorT f_loc = FVectorT::Zero();
-        const auto ngp = geometry_->num_integration_points();
+        const auto ngp = geometry_->num_points();
 
         for (std::size_t gp = 0; gp < ngp; ++gp) {
-            auto xi_view = geometry_->reference_integration_point(gp);
+            auto xi_view = geometry_->xi(gp);
             const double xi  = xi_view[0];
             const double eta = xi_view[1];
             const double w   = geometry_->weight(gp);
-            const double dm  = geometry_->differential_measure(xi_view);
+            const double dm  = geometry_->measure_density(xi_view);
 
             auto B_gp = B_local(xi, eta);
 
@@ -567,9 +567,9 @@ public:
             extract_local(
                 static_cast<Eigen::Vector<double, total_dofs>>(u_e), T);
 
-        const auto ngp = geometry_->num_integration_points();
+        const auto ngp = geometry_->num_points();
         for (std::size_t gp = 0; gp < ngp; ++gp) {
-            auto xi_view = geometry_->reference_integration_point(gp);
+            auto xi_view = geometry_->xi(gp);
             auto B_gp = B_local(xi_view[0], xi_view[1]);
 
             StateVariableT strain;
@@ -590,10 +590,10 @@ public:
 
     MITCShellElement() = delete;
 
-    MITCShellElement(fall_n::mesh::ElementGeometry<dim>* geometry, MaterialT section_material)
+    MITCShellElement(fall_n::mesh::Cell<dim>* geometry, MaterialT section_material)
         : geometry_{geometry}
     {
-        const auto ngp = geometry_->num_integration_points();
+        const auto ngp = geometry_->num_points();
         if (geometry_->integration_points().size() != ngp) {
             geometry_->setup_integration_points(0);
         }
@@ -622,16 +622,16 @@ public:
         const double thickness = snap.shell ? snap.shell->thickness : 0.0;
         if (thickness <= 0.0) return M_e;
 
-        for (std::size_t gp = 0; gp < geometry_->num_integration_points(); ++gp) {
-            auto xi_view = geometry_->reference_integration_point(gp);
+        for (std::size_t gp = 0; gp < geometry_->num_points(); ++gp) {
+            auto xi_view = geometry_->xi(gp);
             const double w  = geometry_->weight(gp);
-            const double Jdet = geometry_->differential_measure(xi_view);
+            const double Jdet = geometry_->measure_density(xi_view);
 
             Eigen::Matrix<double, 3, total_dofs> N_mat =
                 Eigen::Matrix<double, 3, total_dofs>::Zero();
 
             for (std::size_t a = 0; a < n_nodes; ++a) {
-                const double Na = geometry_->H(a, xi_view);
+                const double Na = geometry_->shape(a, xi_view);
                 const auto off = a * dofs_per_node;
                 N_mat(0, off + 0) = Na;
                 N_mat(1, off + 1) = Na;

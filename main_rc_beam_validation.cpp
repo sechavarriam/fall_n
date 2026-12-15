@@ -141,12 +141,12 @@ static RebarSpec make_rebar_layout(const BeamValidationConfig& cfg)
 static std::vector<std::pair<std::size_t, Eigen::Vector3d>>
 compute_face_rotation_bcs(
     const Domain<3>& domain,
-    const mesh::PrismaticGrid& grid,
-    mesh::PrismFace face,
+    const mesh::BoxGrid& grid,
+    mesh::BoxFace face,
     double theta_y,
     double x_centroid = 0.0)
 {
-    auto face_nodes = grid.nodes_on_face(face);
+    auto face_nodes = grid.face_nodes(face);
     std::vector<std::pair<std::size_t, Eigen::Vector3d>> bcs;
     bcs.reserve(face_nodes.size());
 
@@ -206,7 +206,7 @@ ReactionResult extract_face_reactions(
     ReactionResult result;
     for (auto nid : face_node_ids) {
         const auto& node = domain.node(static_cast<std::size_t>(nid));
-        auto dofs = node.dof_index();
+        auto dofs = node.dofs();
         PetscScalar vals[3];
         PetscInt idx[3] = {
             static_cast<PetscInt>(dofs[0]),
@@ -248,7 +248,7 @@ template <typename ElemPolicyT, typename ModelT>
 std::vector<StepRecord> run_case(
     ModelT& model,
     Domain<3>& domain,
-    const mesh::PrismaticGrid& grid,
+    const mesh::BoxGrid& grid,
     const BeamValidationConfig& cfg,
     const std::string& vtk_dir,
     const std::string& label)
@@ -275,7 +275,7 @@ std::vector<StepRecord> run_case(
     records.push_back({0, 0.0, 0.0, 0.0, 0.0, 0.0});
 
     // MaxZ face nodes for reaction extraction
-    auto face_max = grid.nodes_on_face(mesh::PrismFace::MaxZ);
+    auto face_max = grid.face_nodes(mesh::BoxFace::z_max);
 
     // Step callback: extract reactions at each converged increment
     nl.set_step_callback(
@@ -415,14 +415,14 @@ int main(int argc, char** argv)
               "  Case A: Plain concrete\n"
               "────────────────────────────────────────────────────\n");
 
-        mesh::PrismaticSpec spec{
+        mesh::BoxSpec spec{
             .width  = cfg.width,
             .height = cfg.height,
             .length = cfg.length,
             .nx = cfg.nx, .ny = cfg.ny, .nz = cfg.nz,
         };
 
-        auto [domain, grid] = mesh::make_prismatic_domain(spec);
+        auto [domain, grid] = mesh::make_box(spec);
 
         // Material
         InelasticMaterial<KoBatheConcrete3D> mat_inst{
@@ -435,13 +435,13 @@ int main(int argc, char** argv)
         Model<Policy, continuum::SmallStrain, 3> model{domain, mat};
 
         // BCs: fix MinZ face, impose rotation on MaxZ face
-        auto face_min = grid.nodes_on_face(mesh::PrismFace::MinZ);
+        auto face_min = grid.face_nodes(mesh::BoxFace::z_min);
         for (auto nid : face_min)
             model.constrain_node(static_cast<std::size_t>(nid),
                                  {0.0, 0.0, 0.0});
 
         auto rotation_bcs = compute_face_rotation_bcs(
-            domain, grid, mesh::PrismFace::MaxZ, cfg.theta_max);
+            domain, grid, mesh::BoxFace::z_max, cfg.theta_max);
         for (const auto& [nid, u] : rotation_bcs)
             model.constrain_node(nid, {u[0], u[1], u[2]});
 
@@ -463,7 +463,7 @@ int main(int argc, char** argv)
               "  Case B: Reinforced concrete\n"
               "────────────────────────────────────────────────────\n");
 
-        mesh::PrismaticSpec spec{
+        mesh::BoxSpec spec{
             .width  = cfg.width,
             .height = cfg.height,
             .length = cfg.length,
@@ -495,12 +495,12 @@ int main(int argc, char** argv)
                                          continuum::SmallStrain>;
 
         std::vector<FEM_Element> elements;
-        elements.reserve(domain.num_elements());
+        elements.reserve(domain.num_cells());
 
         // Hex8 concrete elements
         for (std::size_t i = 0; i < rebar_range.first; ++i) {
             elements.emplace_back(
-                HexElem{&domain.element(i), concrete_mat});
+                HexElem{&domain.cell(i), concrete_mat});
         }
 
         // Truss rebar elements
@@ -510,7 +510,7 @@ int main(int argc, char** argv)
             std::size_t bar_idx = (i - rebar_range.first) / nz_sz;
             double area = rebar.bars[bar_idx].area;
             elements.emplace_back(
-                TrussElement<3>{&domain.element(i), rebar_mat, area});
+                TrussElement<3>{&domain.cell(i), rebar_mat, area});
         }
 
         // ── Build model with MultiElementPolicy ────────────────────
@@ -518,13 +518,13 @@ int main(int argc, char** argv)
               MultiElementPolicy> model{domain, std::move(elements)};
 
         // BCs: fix MinZ face, impose rotation on MaxZ face
-        auto face_min = grid.nodes_on_face(mesh::PrismFace::MinZ);
+        auto face_min = grid.face_nodes(mesh::BoxFace::z_min);
         for (auto nid : face_min)
             model.constrain_node(static_cast<std::size_t>(nid),
                                  {0.0, 0.0, 0.0});
 
         auto rotation_bcs = compute_face_rotation_bcs(
-            domain, grid, mesh::PrismFace::MaxZ, cfg.theta_max);
+            domain, grid, mesh::BoxFace::z_max, cfg.theta_max);
         for (const auto& [nid, u] : rotation_bcs)
             model.constrain_node(nid, {u[0], u[1], u[2]});
 
@@ -536,7 +536,7 @@ int main(int argc, char** argv)
             "  A_bar = %.4e m2  (d=%.0f mm)\n\n",
             (int)rebar_range.first,
             (int)(rebar_range.last - rebar_range.first),
-            (int)domain.num_elements(),
+            (int)domain.num_cells(),
             (int)rebar.bars.size(),
             cfg.nz,
             (int)(rebar_range.last - rebar_range.first),

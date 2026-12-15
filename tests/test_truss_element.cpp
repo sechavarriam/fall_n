@@ -66,14 +66,14 @@ struct TrussTestFixture {
         domain.add_node(1, p1[0], p1[1], p1[2]);
 
         PetscInt conn[2] = {0, 1};
-        domain.make_element<fall_n::mesh::LagrangeElement<3, 2>>(
+        domain.make_element<fall_n::mesh::Lagrange<3, 2>>(
             fall_n::gauss::Legendre<2>{}, 0, conn);
 
-        domain.assemble_sieve();
+        domain.build();
     }
 
     TrussElement<3> make_truss(Material<UniaxialMaterial> mat) {
-        return TrussElement<3>{&domain.element(0), std::move(mat), area};
+        return TrussElement<3>{&domain.cell(0), std::move(mat), area};
     }
 };
 
@@ -93,15 +93,15 @@ struct QuadraticTrussTestFixture {
         domain.add_node(2, p2[0], p2[1], p2[2]);
 
         PetscInt conn[3] = {0, 1, 2};
-        domain.make_element<fall_n::mesh::LagrangeElement<3, 3>>(
+        domain.make_element<fall_n::mesh::Lagrange<3, 3>>(
             fall_n::gauss::Legendre<3>{}, 0, conn);
 
-        domain.assemble_sieve();
+        domain.build();
     }
 
     TrussElement<3, 3> make_truss(Material<UniaxialMaterial> mat)
     {
-        return TrussElement<3, 3>{&domain.element(0), std::move(mat), area};
+        return TrussElement<3, 3>{&domain.cell(0), std::move(mat), area};
     }
 };
 

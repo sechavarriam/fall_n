@@ -50,9 +50,9 @@ void check_exactness_family() {
 template <typename Integrator>
 struct BeamFixtureN3 {
     fall_n::Node<3> n0, n1, n2;
-    fall_n::mesh::LagrangeElement<3, 3> element;
+    fall_n::mesh::Lagrange<3, 3> element;
     Integrator integrator;
-    fall_n::mesh::ElementGeometry<3> geom;
+    fall_n::mesh::Cell<3> geom;
 
     TimoshenkoBeamMaterial3D mat_instance{200.0, 80.0, 0.01, 8.33e-6, 8.33e-6, 1.41e-5, 5.0/6.0, 5.0/6.0};
     Material<TimoshenkoBeam3D> mat{mat_instance, ElasticUpdate{}};
@@ -64,7 +64,7 @@ struct BeamFixtureN3 {
         , element{std::array<fall_n::Node<3>*, 3>{&n0, &n1, &n2}}
         , geom{element, integrator}
     {
-        geom.set_sieve_id(0);
+        geom.set_plex_id(0);
     }
 
     auto make_beam() { return TimoshenkoBeamN<3>{&geom, mat}; }
@@ -73,9 +73,9 @@ struct BeamFixtureN3 {
 template <typename Integrator>
 struct BeamFixtureN4 {
     fall_n::Node<3> n0, n1, n2, n3;
-    fall_n::mesh::LagrangeElement<3, 4> element;
+    fall_n::mesh::Lagrange<3, 4> element;
     Integrator integrator;
-    fall_n::mesh::ElementGeometry<3> geom;
+    fall_n::mesh::Cell<3> geom;
 
     TimoshenkoBeamMaterial3D mat_instance{200.0, 80.0, 0.01, 8.33e-6, 8.33e-6, 1.41e-5, 5.0/6.0, 5.0/6.0};
     Material<TimoshenkoBeam3D> mat{mat_instance, ElasticUpdate{}};
@@ -88,7 +88,7 @@ struct BeamFixtureN4 {
         , element{std::array<fall_n::Node<3>*, 4>{&n0, &n1, &n2, &n3}}
         , geom{element, integrator}
     {
-        geom.set_sieve_id(0);
+        geom.set_plex_id(0);
     }
 
     auto make_beam() { return TimoshenkoBeamN<4>{&geom, mat}; }
@@ -144,7 +144,7 @@ TEST_CASE("Lobatto Timoshenko beam shear basis tracks the station coordinates") 
     CHECK_WITHIN(basis.node(1),  1.0, 1e-14);
 
     for (std::size_t i = 0; i < basis.num_nodes(); ++i) {
-        CHECK_WITHIN(basis.node(i), beam.geometry().reference_integration_point(i)[0], 1e-14);
+        CHECK_WITHIN(basis.node(i), beam.geometry().xi(i)[0], 1e-14);
     }
 }
 
@@ -157,7 +157,7 @@ TEST_CASE("Radau Timoshenko beam shear basis tracks the station coordinates") {
     CHECK_WITHIN(basis.node(0), -1.0, 1e-14);
 
     for (std::size_t i = 0; i < basis.num_nodes(); ++i) {
-        CHECK_WITHIN(basis.node(i), beam.geometry().reference_integration_point(i)[0], 1e-14);
+        CHECK_WITHIN(basis.node(i), beam.geometry().xi(i)[0], 1e-14);
     }
 }
 

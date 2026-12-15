@@ -75,7 +75,7 @@ concept BeamInterpolable =
              const std::array<double, 1>& xi_arr)
     {
         // Geometry: map parametric coordinate to physical space
-        beam.geometry().map_local_point(xi_arr);
+        beam.geometry().position(xi_arr);
         // Frame: local-to-global rotation matrix
         { beam.rotation_matrix() };
         // Kinematic sampling at ξ ∈ [−1, 1]
@@ -135,7 +135,7 @@ SectionKinematics extract_section_kinematics(
 
     // Reference centroid position (global)
     const std::array<double, 1> xi_arr{xi};
-    auto x_ref = element.geometry().map_local_point(xi_arr);
+    auto x_ref = element.geometry().position(xi_arr);
     kin.centroid = Eigen::Map<const Eigen::Vector3d>(x_ref.data());
 
     // Rotation matrix
@@ -409,7 +409,7 @@ compute_boundary_displacements(
 
 struct SubModelResult {
     Domain<3>          domain;
-    mesh::PrismaticGrid      grid{};
+    mesh::BoxGrid      grid{};
     SectionKinematics  kin_min_z;   ///< Kinematics at the A end (ξ=-1 / z=0)
     SectionKinematics  kin_max_z;   ///< Kinematics at the B end (ξ=+1 / z=L)
 
@@ -436,10 +436,10 @@ struct SubModelSpec {
     double section_width;
     double section_height;
     int    nx, ny, nz;
-    mesh::HexOrder hex_order = mesh::HexOrder::Linear;
+    mesh::Hex hex_order = mesh::Hex::hex8;
     double longitudinal_bias_power = 1.0;
-    mesh::LongitudinalBiasLocation longitudinal_bias_location =
-        mesh::LongitudinalBiasLocation::FixedEnd;
+    mesh::BiasEnd longitudinal_bias_location =
+        mesh::BiasEnd::z_min;
 
     // ── Rebar configuration (optional — for MixedModel sub-models) ──
     //
@@ -491,8 +491,8 @@ SubModelResult build_beam_submodel(
     SubModelResult result;
 
     // Get beam endpoints in global coordinates
-    const auto x_A = element.geometry().map_local_point({-1.0});
-    const auto x_B = element.geometry().map_local_point({+1.0});
+    const auto x_A = element.geometry().position({-1.0});
+    const auto x_B = element.geometry().position({+1.0});
 
     std::array<double, 3> A{x_A[0], x_A[1], x_A[2]};
     std::array<double, 3> B{x_B[0], x_B[1], x_B[2]};
@@ -508,15 +508,15 @@ SubModelResult build_beam_submodel(
                                spec.nx, spec.ny, spec.nz);
     pspec.longitudinal_bias_power = spec.longitudinal_bias_power;
     pspec.longitudinal_bias_location = spec.longitudinal_bias_location;
-    auto [domain, grid] = mesh::make_prismatic_domain(pspec);
+    auto [domain, grid] = mesh::make_box(pspec);
 
     // Extract section kinematics at both ends
     result.kin_min_z = extract_section_kinematics(element, u_loc, -1.0);
     result.kin_max_z = extract_section_kinematics(element, u_loc, +1.0);
 
     // Compute boundary displacements
-    auto face_min = grid.nodes_on_face(mesh::PrismFace::MinZ);
-    auto face_max = grid.nodes_on_face(mesh::PrismFace::MaxZ);
+    auto face_min = grid.face_nodes(mesh::BoxFace::z_min);
+    auto face_max = grid.face_nodes(mesh::BoxFace::z_max);
 
     result.bc_min_z = compute_boundary_displacements(
         result.kin_min_z, domain, face_min);

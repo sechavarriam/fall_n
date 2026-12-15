@@ -52,9 +52,9 @@ struct MITC4Fixture {
     fall_n::Node<3> n2{2, 0.0, 1.0, 0.0};
     fall_n::Node<3> n3{3, 1.0, 1.0, 0.0};
 
-    fall_n::mesh::LagrangeElement<3, 2, 2> element;
+    fall_n::mesh::Lagrange<3, 2, 2> element;
     fall_n::gauss::Legendre<2, 2> integrator;
-    fall_n::mesh::ElementGeometry<3> geom;
+    fall_n::mesh::Cell<3> geom;
     MindlinShellMaterial relation{E, nu, t};
     Material<MindlinReissnerShell3D> material{relation, ElasticUpdate{}};
 
@@ -62,7 +62,7 @@ struct MITC4Fixture {
         : element{std::array<fall_n::Node<3>*, 4>{&n0, &n1, &n2, &n3}}
         , geom{element, integrator}
     {
-        geom.set_sieve_id(0);
+        geom.set_plex_id(0);
     }
 
     auto make_original() { return ShellElement<MindlinReissnerShell3D>{&geom, material}; }
@@ -88,9 +88,9 @@ struct MITC9Fixture {
     fall_n::Node<3> n7{7,  0.5, 1.0, 0.0};  // ( 0,+1) → (0.5,1)
     fall_n::Node<3> n8{8,  1.0, 1.0, 0.0};  // (+1,+1) → (1,1)
 
-    fall_n::mesh::LagrangeElement<3, 3, 3> element;
+    fall_n::mesh::Lagrange<3, 3, 3> element;
     fall_n::gauss::Legendre<3, 3> integrator;  // 3×3 = 9 Gauss points
-    fall_n::mesh::ElementGeometry<3> geom;
+    fall_n::mesh::Cell<3> geom;
     MindlinShellMaterial relation{E, nu, t};
     Material<MindlinReissnerShell3D> material{relation, ElasticUpdate{}};
 
@@ -98,7 +98,7 @@ struct MITC9Fixture {
         : element{std::array<fall_n::Node<3>*, 9>{&n0, &n1, &n2, &n3, &n4, &n5, &n6, &n7, &n8}}
         , geom{element, integrator}
     {
-        geom.set_sieve_id(0);
+        geom.set_plex_id(0);
     }
 
     auto make_element() { return MITC9Shell<>{&geom, material}; }
@@ -132,9 +132,9 @@ struct MITC16Fixture {
         fall_n::Node<3>{15, 1.0,     1.0,     0.0}
     };
 
-    fall_n::mesh::LagrangeElement<3, 4, 4> element;
+    fall_n::mesh::Lagrange<3, 4, 4> element;
     fall_n::gauss::Legendre<4, 4> integrator;  // 4×4 = 16 Gauss points
-    fall_n::mesh::ElementGeometry<3> geom;
+    fall_n::mesh::Cell<3> geom;
     MindlinShellMaterial relation{E, nu, t};
     Material<MindlinReissnerShell3D> material{relation, ElasticUpdate{}};
 
@@ -146,7 +146,7 @@ struct MITC16Fixture {
                   &nodes[12], &nodes[13], &nodes[14], &nodes[15]}}
         , geom{element, integrator}
     {
-        geom.set_sieve_id(0);
+        geom.set_plex_id(0);
     }
 
     auto make_element() { return MITC16Shell<>{&geom, material}; }
@@ -453,9 +453,9 @@ struct DistortedTiltedShellFixture {
     std::array<fall_n::Node<3>, n> nodes =
         make_distorted_tilted_nodes<P>(std::make_index_sequence<n>{});
 
-    fall_n::mesh::LagrangeElement<3, P, P> element;
+    fall_n::mesh::Lagrange<3, P, P> element;
     fall_n::gauss::Legendre<P, P> integrator;
-    fall_n::mesh::ElementGeometry<3> geom;
+    fall_n::mesh::Cell<3> geom;
     MindlinShellMaterial relation{E, nu, t};
     Material<MindlinReissnerShell3D> material{relation, ElasticUpdate{}};
 
@@ -463,7 +463,7 @@ struct DistortedTiltedShellFixture {
         : element{node_pointers()}
         , geom{element, integrator}
     {
-        geom.set_sieve_id(0);
+        geom.set_plex_id(0);
     }
 
     std::array<fall_n::Node<3>*, n> node_pointers() {

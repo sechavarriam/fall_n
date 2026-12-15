@@ -315,33 +315,33 @@ parse_shear_law(std::string value)
     throw std::invalid_argument("Unsupported shear transfer law.");
 }
 
-[[nodiscard]] fall_n::mesh::HexOrder parse_hex_order(std::string value)
+[[nodiscard]] fall_n::mesh::Hex parse_hex_order(std::string value)
 {
     value = normalized_token(std::move(value));
     if (value == "hex8" || value == "linear") {
-        return fall_n::mesh::HexOrder::Linear;
+        return fall_n::mesh::Hex::hex8;
     }
     if (value == "hex20" || value == "serendipity") {
-        return fall_n::mesh::HexOrder::Serendipity;
+        return fall_n::mesh::Hex::hex20;
     }
     if (value == "hex27" || value == "quadratic") {
-        return fall_n::mesh::HexOrder::Quadratic;
+        return fall_n::mesh::Hex::hex27;
     }
     throw std::invalid_argument("Unsupported hex order.");
 }
 
-[[nodiscard]] fall_n::mesh::LongitudinalBiasLocation parse_bias_location(
+[[nodiscard]] fall_n::mesh::BiasEnd parse_bias_location(
     std::string value)
 {
     value = normalized_token(std::move(value));
     if (value == "fixed-end") {
-        return fall_n::mesh::LongitudinalBiasLocation::FixedEnd;
+        return fall_n::mesh::BiasEnd::z_min;
     }
     if (value == "loaded-end") {
-        return fall_n::mesh::LongitudinalBiasLocation::LoadedEnd;
+        return fall_n::mesh::BiasEnd::z_max;
     }
     if (value == "both-ends") {
-        return fall_n::mesh::LongitudinalBiasLocation::BothEnds;
+        return fall_n::mesh::BiasEnd::both;
     }
     throw std::invalid_argument("Unsupported bias location.");
 }
@@ -695,7 +695,7 @@ template <typename ModelT>
     VecAssemblyEnd(f_int);
     double resultant = 0.0;
     for (const auto node_id : nodes) {
-        const auto dofs = model.get_domain().node(node_id).dof_index();
+        const auto dofs = model.get_domain().node(node_id).dofs();
         if (component >= dofs.size()) {
             continue;
         }
@@ -765,9 +765,9 @@ namespace {
 template <typename KinematicPolicy>
 int run_beam_trial(const Options& options)
 {
-    using fall_n::mesh::HexOrder;
-    using fall_n::mesh::PrismFace;
-    using fall_n::mesh::PrismaticSpec;
+    using fall_n::mesh::Hex;
+    using fall_n::mesh::BoxFace;
+    using fall_n::mesh::BoxSpec;
     using fall_n::RebarLineInterpolation;
     using fall_n::make_reinforced_prismatic_domain;
     using fall_n::xfem::PlaneCrackLevelSet;
@@ -821,19 +821,19 @@ int run_beam_trial(const Options& options)
     }
 
     auto reinforced = make_reinforced_prismatic_domain(
-        fall_n::mesh::PrismaticSpec{
+        fall_n::mesh::BoxSpec{
             .width = sp.b_m,
             .height = sp.h_m,
             .length = sp.span_m,
             .nx = std::max(options.nx, 1),
             .ny = std::max(options.ny, 1),
             .nz = std::max(options.nz, 2),
-            .hex_order = parse_hex_order(options.hex_order),
+            .hex = parse_hex_order(options.hex_order),
             .longitudinal_bias_power =
                 std::max(options.bias_power, 1.0e-6),
             .longitudinal_bias_location =
                 parse_bias_location(options.bias_location),
-            .physical_group = "BeamConcrete"},
+            .group = "BeamConcrete"},
         rebar,
         RebarLineInterpolation::two_node_linear,
         embedded);
@@ -1153,7 +1153,7 @@ int run_beam_trial(const Options& options)
     fall_n::xfem::ShiftedHeavisideSolidOptions xfem_solid_options;
 
     std::vector<FEM_Element> elements;
-    elements.reserve(domain.num_elements() + bridge_sites.size() * 2);
+    elements.reserve(domain.num_cells() + bridge_sites.size() * 2);
     // E3: clasificacion por centroide (precedente
     // ReducedRCColumnContinuumBaseline:3074-3099). Nucleo = huella de
     // estribos en seccion Y dentro del campo as-built de lazos en z
@@ -1171,12 +1171,12 @@ int run_beam_trial(const Options& options)
         const int ex = static_cast<int>(e) % grid.nx;
         const int ey = (static_cast<int>(e) / grid.nx) % grid.ny;
         const int ez = static_cast<int>(e) / (grid.nx * grid.ny);
-        const double cx = 0.5 * (grid.x_coordinate(grid.step * ex) +
-                                 grid.x_coordinate(grid.step * (ex + 1)));
-        const double cy = 0.5 * (grid.y_coordinate(grid.step * ey) +
-                                 grid.y_coordinate(grid.step * (ey + 1)));
-        const double cz = 0.5 * (grid.z_coordinate(grid.step * ez) +
-                                 grid.z_coordinate(grid.step * (ez + 1)));
+        const double cx = 0.5 * (grid.x(grid.step * ex) +
+                                 grid.x(grid.step * (ex + 1)));
+        const double cy = 0.5 * (grid.y(grid.step * ey) +
+                                 grid.y(grid.step * (ey + 1)));
+        const double cz = 0.5 * (grid.z(grid.step * ez) +
+                                 grid.z(grid.step * (ez + 1)));
         return std::abs(cx) <= 0.5 * conf_core_bx &&
                std::abs(cy) <= 0.5 * conf_core_by &&
                cz >= stirrup_z_min && cz <= stirrup_z_max;
@@ -1186,12 +1186,12 @@ int run_beam_trial(const Options& options)
         const int ey = (static_cast<int>(e) / grid.nx) % grid.ny;
         const int ez = static_cast<int>(e) / (grid.nx * grid.ny);
         return std::array<double, 6>{
-            grid.x_coordinate(grid.step * ex),
-            grid.x_coordinate(grid.step * (ex + 1)),
-            grid.y_coordinate(grid.step * ey),
-            grid.y_coordinate(grid.step * (ey + 1)),
-            grid.z_coordinate(grid.step * ez),
-            grid.z_coordinate(grid.step * (ez + 1))};
+            grid.x(grid.step * ex),
+            grid.x(grid.step * (ex + 1)),
+            grid.y(grid.step * ey),
+            grid.y(grid.step * (ey + 1)),
+            grid.z(grid.step * ez),
+            grid.z(grid.step * (ez + 1))};
     };
     auto core_volume_fraction = [&](std::size_t e) {
         const auto b = element_bounds_1d(e);
@@ -1220,7 +1220,7 @@ int run_beam_trial(const Options& options)
     };
     for (std::size_t e = 0; e < reinforced.rebar_range.first; ++e) {
         elements.emplace_back(XFEMElement{
-            &domain.element(e),
+            &domain.cell(e),
             concrete_for_element(e),
             crack_planes,
             cohesive,
@@ -1233,7 +1233,7 @@ int run_beam_trial(const Options& options)
             (e - reinforced.rebar_range.first) /
             static_cast<std::size_t>(grid.nz);
         elements.emplace_back(TrussElement<3, 2>{
-            &domain.element(e),
+            &domain.cell(e),
             long_steel,
             rebar.bars.at(bar_index).area});
     }
@@ -1266,13 +1266,13 @@ int run_beam_trial(const Options& options)
             // TimoshenkoBeamN<2> exige exactamente 1 estacion de seccion;
             // las lineas embebidas del mallador traen la cuadratura del
             // truss. Orden 0 => 1 punto.
-            domain.element(e).setup_integration_points(0);
+            domain.cell(e).setup_integration_points(0);
             elements.emplace_back(TimoshenkoBeamN<2>{
-                &domain.element(e),
+                &domain.cell(e),
                 stirrup_beam_section});
         } else {
             elements.emplace_back(TrussElement<3, 2>{
-                &domain.element(e),
+                &domain.cell(e),
                 stirrup_steel,
                 sp.stirrup_area_m2});
         }
@@ -1284,7 +1284,7 @@ int run_beam_trial(const Options& options)
         for (const auto& axis : bridge_axes) {
             elements.emplace_back(
                 fall_n::xfem::ShiftedHeavisideCrackCrossingRebarElement{
-                    &domain.element(site.host_element_index),
+                    &domain.cell(site.host_element_index),
                     site.local_coordinates,
                     axis,
                     site.area,
@@ -1320,7 +1320,7 @@ int run_beam_trial(const Options& options)
         // lineas superiores dentro de la huella |z - L/2| <= W (placa
         // rigida; huella simetrica para no sesgar el momento).
         for (int iz = 0; iz <= nzn; ++iz) {
-            if (std::abs(grid.z_coordinate(iz) - sp.span_m / 2.0) <=
+            if (std::abs(grid.z(iz) - sp.span_m / 2.0) <=
                 options.plate_half_width_m) {
                 load_levels.push_back(iz);
             }
@@ -1387,7 +1387,7 @@ int run_beam_trial(const Options& options)
         // El plano lejano no corta nada: los componentes enriquecidos de
         // los nodos solidos quedarian con rigidez nula. Se fijan a cero.
         for (std::size_t n = 0; n < solid_node_count; ++n) {
-            const auto num_dof = domain.node(n).num_dof();
+            const auto num_dof = domain.node(n).num_dofs();
             for (std::size_t c = 3; c < num_dof; ++c) {
                 model.constrain_dof(n, c, 0.0);
             }
@@ -1416,11 +1416,11 @@ int run_beam_trial(const Options& options)
                             for (int ly = 0; ly <= 1; ++ly) {
                                 for (int lz = 0; lz <= 1; ++lz) {
                                     const Eigen::Vector3d x{
-                                        grid.x_coordinate(
+                                        grid.x(
                                             (cx + lx) * grid.step),
-                                        grid.y_coordinate(
+                                        grid.y(
                                             (cy + ly) * grid.step),
-                                        grid.z_coordinate(
+                                        grid.z(
                                             (cz + lz) * grid.step)};
                                     const double d = ls.signed_distance(x);
                                     if (d > tol) {
@@ -1457,7 +1457,7 @@ int run_beam_trial(const Options& options)
             }
         }
         for (std::size_t n = 0; n < solid_node_count; ++n) {
-            const auto num_dof = domain.node(n).num_dof();
+            const auto num_dof = domain.node(n).num_dofs();
             if (num_dof <= 3) {
                 continue;
             }
@@ -1668,8 +1668,8 @@ int run_beam_trial(const Options& options)
         int damaged = 0;
         for (std::size_t e = 0; e < reinforced.rebar_range.first; ++e) {
             const int ey = (static_cast<int>(e) / grid.nx) % grid.ny;
-            const double cy = 0.5 * (grid.y_coordinate(grid.step * ey) +
-                                     grid.y_coordinate(grid.step * (ey + 1)));
+            const double cy = 0.5 * (grid.y(grid.step * ey) +
+                                     grid.y(grid.step * (ey + 1)));
             double band_max = 0.0;
             for (const auto& snapshot :
                  solved.elements()[e].material_point_snapshots()) {
@@ -2384,7 +2384,7 @@ int run_beam_trial(const Options& options)
                  << "  \"mesh\": \"" << options.hex_order << " "
                  << options.nx << "x" << options.ny << "x" << options.nz
                  << "\",\n"
-                 << "  \"element_count\": " << domain.num_elements()
+                 << "  \"element_count\": " << domain.num_cells()
                  << ",\n"
                  << "  \"node_count\": " << domain.num_nodes() << ",\n"
                  << "  \"continuation\": \"" << continuation << "\",\n";

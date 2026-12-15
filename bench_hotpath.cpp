@@ -57,7 +57,7 @@ int main(int argc, char** argv)
 
     // ── One Hex27 cell of the size the local models use (about 60 mm) ───────
     constexpr std::size_t DIM = 3;
-    using ElementT = mesh::LagrangeElement<3, 3, 3, 3>;
+    using ElementT = mesh::Lagrange<3, 3, 3, 3>;
     using IntegratorT = gauss::Legendre<3, 3, 3>;
 
     constexpr double h = 0.06;
@@ -79,9 +79,9 @@ int main(int argc, char** argv)
     for (std::size_t n = 0; n < 27; ++n) {
         cell.bind_node(n, &nodes[n]);
     }
-    mesh::ElementGeometry<DIM> geo{ElementT{cell}, IntegratorT{}};
+    mesh::Cell<DIM> geo{ElementT{cell}, IntegratorT{}};
 
-    const std::size_t ngp = geo.num_integration_points();
+    const std::size_t ngp = geo.num_points();
     const std::size_t nn = geo.num_nodes();
     const std::size_t ndof = DIM * nn;
 
@@ -92,10 +92,10 @@ int main(int argc, char** argv)
     double sink = 0.0;
     const double t_dh = time_it(reps, [&] {
         for (std::size_t gp = 0; gp < ngp; ++gp) {
-            const auto xi = geo.reference_integration_point(gp);
+            const auto xi = geo.xi(gp);
             for (std::size_t I = 0; I < nn; ++I) {
                 for (std::size_t j = 0; j < DIM; ++j) {
-                    sink += geo.dH_dx(I, j, xi);
+                    sink += geo.shape_derivative(I, j, xi);
                 }
             }
         }
@@ -104,8 +104,8 @@ int main(int argc, char** argv)
     // ── (2) Jacobian + determinant + B, as the element loop does it ────────
     const double t_geom = time_it(reps, [&] {
         for (std::size_t gp = 0; gp < ngp; ++gp) {
-            const auto xi = geo.reference_integration_point(gp);
-            sink += geo.differential_measure(xi);
+            const auto xi = geo.xi(gp);
+            sink += geo.measure_density(xi);
             std::array<double, DIM> Xi{};
             for (std::size_t k = 0; k < DIM; ++k) Xi[k] = xi[k];
             auto B = continuum::SmallStrain::compute_B<DIM>(&geo, nn, DIM, Xi);
@@ -119,11 +119,11 @@ int main(int argc, char** argv)
     B_cache.reserve(ngp);
     wJ_cache.reserve(ngp);
     for (std::size_t gp = 0; gp < ngp; ++gp) {
-        const auto xi = geo.reference_integration_point(gp);
+        const auto xi = geo.xi(gp);
         std::array<double, DIM> Xi{};
         for (std::size_t k = 0; k < DIM; ++k) Xi[k] = xi[k];
         B_cache.push_back(continuum::SmallStrain::compute_B<DIM>(&geo, nn, DIM, Xi));
-        wJ_cache.push_back(geo.weight(gp) * geo.differential_measure(xi));
+        wJ_cache.push_back(geo.weight(gp) * geo.measure_density(xi));
     }
     Eigen::Matrix<double, 6, 6> C = Eigen::Matrix<double, 6, 6>::Identity() * 3.0e4;
     Eigen::MatrixXd K_e(ndof, ndof);
@@ -140,9 +140,9 @@ int main(int argc, char** argv)
         Eigen::MatrixXd K(ndof, ndof);
         K.setZero();
         for (std::size_t gp = 0; gp < ngp; ++gp) {
-            const auto xi = geo.reference_integration_point(gp);
+            const auto xi = geo.xi(gp);
             const double w = geo.weight(gp);
-            const double Jdet = geo.differential_measure(xi);
+            const double Jdet = geo.measure_density(xi);
             std::array<double, DIM> Xi{};
             for (std::size_t k = 0; k < DIM; ++k) Xi[k] = xi[k];
             auto B = continuum::SmallStrain::compute_B<DIM>(&geo, nn, DIM, Xi);

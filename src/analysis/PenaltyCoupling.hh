@@ -78,13 +78,13 @@ inline double penalty_coupling_hex20_shape(
 
 inline std::vector<std::pair<PetscInt, double>> penalty_coupling_host_weights(
     const Domain<3>& domain,
-    const mesh::PrismaticGrid& grid,
+    const mesh::BoxGrid& grid,
     const RebarNodeEmbedding& emb,
-    mesh::HexOrder order)
+    mesh::Hex order)
 {
     const int step = grid.step;
     const int n_per = (step == 1) ? 2 : 3;
-    const bool is_serendipity = (order == mesh::HexOrder::Serendipity);
+    const bool is_serendipity = (order == mesh::Hex::hex20);
 
     std::vector<std::pair<PetscInt, double>> weights;
     weights.reserve(static_cast<std::size_t>(n_per * n_per * n_per));
@@ -523,12 +523,12 @@ public:
     PenaltyCoupling() = default;
 
     void setup(const Domain<3>& domain,
-               const mesh::PrismaticGrid& grid,
+               const mesh::BoxGrid& grid,
                const std::vector<RebarNodeEmbedding>& embeddings,
                std::size_t num_bars,
                double alpha,
                bool skip_minz_maxz = true,
-               mesh::HexOrder order = mesh::HexOrder::Quadratic)
+               mesh::Hex order = mesh::Hex::hex27)
     {
         alpha_ = alpha;
         couplings_.clear();
@@ -553,7 +553,7 @@ public:
                 // Line2 on a quadratic grid creates geometric midpoint records
                 // that intentionally carry no truss DOFs. Truss<3> midpoint
                 // nodes do carry DOFs and therefore remain coupled.
-                if (rebar_node.num_dof() == 0) {
+                if (rebar_node.num_dofs() == 0) {
                     continue;
                 }
 
@@ -572,10 +572,10 @@ public:
     }
 
     void setup_embedded_nodes(const Domain<3>& domain,
-                              const mesh::PrismaticGrid& grid,
+                              const mesh::BoxGrid& grid,
                               const std::vector<RebarNodeEmbedding>& embeddings,
                               double alpha,
-                              mesh::HexOrder order = mesh::HexOrder::Quadratic)
+                              mesh::Hex order = mesh::Hex::hex27)
     {
         alpha_ = alpha;
         couplings_.clear();
@@ -584,7 +584,7 @@ public:
         for (const auto& emb : embeddings) {
             const auto& rebar_node = domain.node(
                 static_cast<std::size_t>(emb.rebar_node_id));
-            if (rebar_node.num_dof() == 0) {
+            if (rebar_node.num_dofs() == 0) {
                 continue;
             }
 
@@ -783,7 +783,7 @@ public:
                 continue;
             }
             const auto& slave = domain.node(node_id);
-            if (slave.num_dof() == 0) {
+            if (slave.num_dofs() == 0) {
                 continue;
             }
             ties_.push_back(PenaltyDofTieEntry{

@@ -32,9 +32,9 @@ static void create_unit_cube(fall_n::Domain<DIM>& D) {
     D.add_node(7, 1.0, 1.0, 1.0);
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    D.make_element<fall_n::mesh::LagrangeElement<3, 2, 2, 2>>(
+    D.make_element<fall_n::mesh::Lagrange<3, 2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
-    D.assemble_sieve();
+    D.build();
 }
 
 using Policy = ThreeDimensionalMaterial;
@@ -145,7 +145,7 @@ TEST_CASE("displacement control on a single dof") {
     VecGetArrayRead(M.imposed_solution(), &vals);
 
     auto& node = D.node(1);
-    auto dof_idx = node.dof_index();
+    auto dof_idx = node.dofs();
     double imposed_x = std::abs(vals[dof_idx[0]]);
 
     VecRestoreArrayRead(M.imposed_solution(), &vals);

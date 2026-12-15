@@ -69,10 +69,10 @@ struct SmallRotation {
     /// Compute the local frame from the REFERENCE configuration.
     /// e₁ = tangent in ξ (normalized), e₃ = outward normal, e₂ = e₃ × e₁.
     static Eigen::Matrix3d compute_frame(
-        fall_n::mesh::ElementGeometry<3>* geometry)
+        fall_n::mesh::Cell<3>* geometry)
     {
         const std::array<double, 2> center = {0.0, 0.0};
-        auto J = geometry->evaluate_jacobian(center); // 3×2
+        auto J = geometry->jacobian(center); // 3×2
 
         Eigen::Vector3d e1 = J.col(0).normalized();
         Eigen::Vector3d e3 = J.col(0).cross(J.col(1)).normalized();
@@ -88,7 +88,7 @@ struct SmallRotation {
     /// Update frame — no-op for small rotation.
     static Eigen::Matrix3d update_frame(
         const Eigen::Matrix3d& R_ref,
-        [[maybe_unused]] fall_n::mesh::ElementGeometry<3>* geometry,
+        [[maybe_unused]] fall_n::mesh::Cell<3>* geometry,
         [[maybe_unused]] const Eigen::VectorXd& u_global)
     {
         return R_ref;
@@ -139,7 +139,7 @@ struct Corotational {
     static constexpr bool needs_geometric_stiffness = true;
 
     /// Initial frame from reference config.
-    static Eigen::Matrix3d compute_frame(fall_n::mesh::ElementGeometry<3>* geometry) {
+    static Eigen::Matrix3d compute_frame(fall_n::mesh::Cell<3>* geometry) {
         return SmallRotation::compute_frame(geometry);
     }
 
@@ -152,7 +152,7 @@ struct Corotational {
     /// rotation of the element.  A degenerate pair of tangents returns R_ref.
     static Eigen::Matrix3d update_frame(
         const Eigen::Matrix3d& R_ref,
-        fall_n::mesh::ElementGeometry<3>* geometry,
+        fall_n::mesh::Cell<3>* geometry,
         const Eigen::VectorXd& u_global)
     {
         // Number of nodes from the global DOF vector (6 DOFs per node)
@@ -165,8 +165,8 @@ struct Corotational {
         Eigen::Vector3d t2 = Eigen::Vector3d::Zero();
 
         for (std::size_t I = 0; I < n_nodes; ++I) {
-            double dN_dxi  = geometry->dH_dx(I, 0, center);
-            double dN_deta = geometry->dH_dx(I, 1, center);
+            double dN_dxi  = geometry->shape_derivative(I, 0, center);
+            double dN_deta = geometry->shape_derivative(I, 1, center);
 
             // Displacement part of the deformed Jacobian
             Eigen::Vector3d u_I(u_global[I * 6], u_global[I * 6 + 1], u_global[I * 6 + 2]);
@@ -176,7 +176,7 @@ struct Corotational {
         }
 
         // Deformed tangents = reference tangents + displacement gradient
-        auto J_ref = geometry->evaluate_jacobian(center); // 3×2
+        auto J_ref = geometry->jacobian(center); // 3×2
         Eigen::Vector3d t1_def = J_ref.col(0) + t1;
         Eigen::Vector3d t2_def = J_ref.col(1) + t2;
 
@@ -216,7 +216,7 @@ struct Corotational {
         [[maybe_unused]] const Eigen::Matrix<double, TotalDofs, TotalDofs>& T_current,
         const Eigen::Matrix3d& R_current,
         const Eigen::Matrix3d& R_ref,
-        fall_n::mesh::ElementGeometry<3>* geometry)
+        fall_n::mesh::Cell<3>* geometry)
     {
         constexpr int n_nodes = TotalDofs / 6;
         Eigen::Vector<double, TotalDofs> u_local = Eigen::Vector<double, TotalDofs>::Zero();
@@ -307,7 +307,7 @@ struct Corotational {
     static Eigen::Matrix<double, TotalDofs, TotalDofs> geometric_stiffness(
         const Eigen::VectorXd& f_local,
         const Eigen::Matrix<double, TotalDofs, TotalDofs>& T,
-        fall_n::mesh::ElementGeometry<3>* geometry,
+        fall_n::mesh::Cell<3>* geometry,
         const Eigen::Matrix3d& R)
     {
         Eigen::Matrix<double, TotalDofs, TotalDofs> K_g =
@@ -317,7 +317,7 @@ struct Corotational {
 
         // Compute element area for normalization
         const std::array<double, 2> center = {0.0, 0.0};
-        double area = geometry->differential_measure(center);
+        double area = geometry->measure_density(center);
 
         // Effective membrane forces from internal force vector
         // Use the average normal force per unit length along both directions
@@ -345,26 +345,26 @@ struct Corotational {
 
         // Build geometric stiffness coupling w-DOFs
         // K_σ(w_I, w_J) = σ · ∫ (∂N_I/∂x₁·∂N_J/∂x₁ + ∂N_I/∂x₂·∂N_J/∂x₂) dA
-        const auto ngp = geometry->num_integration_points();
+        const auto ngp = geometry->num_points();
         for (std::size_t gp = 0; gp < ngp; ++gp) {
-            auto xi_view = geometry->reference_integration_point(gp);
+            auto xi_view = geometry->xi(gp);
             const double w  = geometry->weight(gp);
-            const double dm = geometry->differential_measure(xi_view);
+            const double dm = geometry->measure_density(xi_view);
 
             // Shape function derivatives in local coords at this GP
             Eigen::Matrix2d j = in_plane_jacobian(geometry, R, xi_view[0], xi_view[1]);
             Eigen::Matrix2d j_inv = j.inverse();
 
             for (std::size_t I = 0; I < n_nodes; ++I) {
-                double dN_I_dxi  = geometry->dH_dx(I, 0, xi_view);
-                double dN_I_deta = geometry->dH_dx(I, 1, xi_view);
+                double dN_I_dxi  = geometry->shape_derivative(I, 0, xi_view);
+                double dN_I_deta = geometry->shape_derivative(I, 1, xi_view);
 
                 double dN_I_dx1 = j_inv(0,0)*dN_I_dxi + j_inv(1,0)*dN_I_deta;
                 double dN_I_dx2 = j_inv(0,1)*dN_I_dxi + j_inv(1,1)*dN_I_deta;
 
                 for (std::size_t J = I; J < n_nodes; ++J) {
-                    double dN_J_dxi  = geometry->dH_dx(J, 0, xi_view);
-                    double dN_J_deta = geometry->dH_dx(J, 1, xi_view);
+                    double dN_J_dxi  = geometry->shape_derivative(J, 0, xi_view);
+                    double dN_J_deta = geometry->shape_derivative(J, 1, xi_view);
 
                     double dN_J_dx1 = j_inv(0,0)*dN_J_dxi + j_inv(1,0)*dN_J_deta;
                     double dN_J_dx2 = j_inv(0,1)*dN_J_dxi + j_inv(1,1)*dN_J_deta;
@@ -387,7 +387,7 @@ struct Corotational {
 private:
     // Import the helper from MITCShellPolicy
     static Eigen::Matrix2d in_plane_jacobian(
-        fall_n::mesh::ElementGeometry<3>* geometry,
+        fall_n::mesh::Cell<3>* geometry,
         const Eigen::Matrix3d& R,
         double xi, double eta)
     {

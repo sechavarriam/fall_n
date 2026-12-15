@@ -34,11 +34,11 @@ namespace fall_n::geom {
 // ── Concept ─────────────────────────────────────────────────────────────────
 
 template <typename G>
-concept SectionGeometryLike = requires(const G& g) {
+concept SectionShape = requires(const G& g) {
     { g.area()           } -> std::convertible_to<double>;
-    { g.moment_y()       } -> std::convertible_to<double>;
-    { g.moment_z()       } -> std::convertible_to<double>;
-    { g.torsion_J()      } -> std::convertible_to<double>;
+    { g.inertia_y()       } -> std::convertible_to<double>;
+    { g.inertia_z()       } -> std::convertible_to<double>;
+    { g.torsion_constant()      } -> std::convertible_to<double>;
     { g.shear_factor_y() } -> std::convertible_to<double>;
     { g.shear_factor_z() } -> std::convertible_to<double>;
 };
@@ -55,7 +55,7 @@ concept SectionGeometryLike = requires(const G& g) {
 //    J   ≈ b·h³ · [1/3 – 0.21·(h/b)·(1 – (h/b)⁴/12)]  (St-Venant approximation)
 //    k   = 5/6         (Timoshenko shear factor for rectangles)
 
-class RectangularSection {
+class Rectangle {
     double b_;   // width
     double h_;   // height
 
@@ -78,9 +78,9 @@ class RectangularSection {
 
 public:
     constexpr double area()           const noexcept { return area_; }
-    constexpr double moment_y()       const noexcept { return Iy_; }
-    constexpr double moment_z()       const noexcept { return Iz_; }
-    constexpr double torsion_J()      const noexcept { return J_; }
+    constexpr double inertia_y()       const noexcept { return Iy_; }
+    constexpr double inertia_z()       const noexcept { return Iz_; }
+    constexpr double torsion_constant()      const noexcept { return J_; }
     constexpr double shear_factor_y() const noexcept { return 5.0 / 6.0; }
     constexpr double shear_factor_z() const noexcept { return 5.0 / 6.0; }
 
@@ -88,13 +88,13 @@ public:
     constexpr double width()  const noexcept { return b_; }
     constexpr double height() const noexcept { return h_; }
 
-    constexpr RectangularSection(double b, double h) : b_{b}, h_{h},
+    constexpr Rectangle(double b, double h) : b_{b}, h_{h},
         area_{0}, Iy_{0}, Iz_{0}, J_{0}
     {
         compute();
     }
 
-    constexpr RectangularSection() = default;
+    constexpr Rectangle() = default;
 };
 
 // ============================================================================
@@ -106,7 +106,7 @@ public:
 //    J   = π r⁴ / 2             (polar moment = 2·I for circle)
 //    k   ≈ 6(1+ν)/(7+6ν) ≈ 9/10 for ν=0.3; we use 9/10 as default
 
-class CircularSection {
+class Circle {
     double r_;
 
     double area_;
@@ -123,19 +123,19 @@ class CircularSection {
 
 public:
     constexpr double area()           const noexcept { return area_; }
-    constexpr double moment_y()       const noexcept { return I_; }
-    constexpr double moment_z()       const noexcept { return I_; }
-    constexpr double torsion_J()      const noexcept { return J_; }
+    constexpr double inertia_y()       const noexcept { return I_; }
+    constexpr double inertia_z()       const noexcept { return I_; }
+    constexpr double torsion_constant()      const noexcept { return J_; }
     constexpr double shear_factor_y() const noexcept { return 9.0 / 10.0; }
     constexpr double shear_factor_z() const noexcept { return 9.0 / 10.0; }
 
     constexpr double radius() const noexcept { return r_; }
 
-    constexpr CircularSection(double r) : r_{r}, area_{0}, I_{0}, J_{0} {
+    constexpr Circle(double r) : r_{r}, area_{0}, I_{0}, J_{0} {
         compute();
     }
 
-    constexpr CircularSection() = default;
+    constexpr Circle() = default;
 };
 
 // ============================================================================
@@ -155,9 +155,9 @@ class GenericSection {
 
 public:
     constexpr double area()           const noexcept { return A_; }
-    constexpr double moment_y()       const noexcept { return Iy_; }
-    constexpr double moment_z()       const noexcept { return Iz_; }
-    constexpr double torsion_J()      const noexcept { return J_; }
+    constexpr double inertia_y()       const noexcept { return Iy_; }
+    constexpr double inertia_z()       const noexcept { return Iz_; }
+    constexpr double torsion_constant()      const noexcept { return J_; }
     constexpr double shear_factor_y() const noexcept { return ky_; }
     constexpr double shear_factor_z() const noexcept { return kz_; }
 
@@ -170,11 +170,11 @@ public:
 
 // ── Static assertions ───────────────────────────────────────────────────────
 
-static_assert(SectionGeometryLike<RectangularSection>,
+static_assert(SectionShape<Rectangle>,
               "RectangularSection must satisfy SectionGeometryLike.");
-static_assert(SectionGeometryLike<CircularSection>,
+static_assert(SectionShape<Circle>,
               "CircularSection must satisfy SectionGeometryLike.");
-static_assert(SectionGeometryLike<GenericSection>,
+static_assert(SectionShape<GenericSection>,
               "GenericSection must satisfy SectionGeometryLike.");
 
 }  // namespace fall_n::geom

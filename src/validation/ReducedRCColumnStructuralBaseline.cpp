@@ -452,7 +452,7 @@ template <typename ModelT>
     for (auto nid : support_nodes) {
         PetscScalar val{};
         PetscInt idx = static_cast<PetscInt>(
-            model.get_domain().node(nid).dof_index()[component]);
+            model.get_domain().node(nid).dofs()[component]);
         VecGetValues(f_int, 1, &idx, &val);
         shear += val;
     }
@@ -702,8 +702,8 @@ template <typename BeamT>
     std::size_t gp,
     double column_height_m) noexcept
 {
-    const auto xi_view = beam.geometry().reference_integration_point(gp);
-    const auto point = beam.geometry().map_local_point(xi_view);
+    const auto xi_view = beam.geometry().xi(gp);
+    const auto point = beam.geometry().position(xi_view);
     if (!std::isfinite(column_height_m) || column_height_m <= 0.0) {
         return xi_view[0];
     }
@@ -1332,12 +1332,12 @@ run_reduced_rc_column_small_strain_beam_case_impl(
             conn[i] = static_cast<PetscInt>(first_node + i);
         }
 
-        auto& geom = domain.template make_element<mesh::LagrangeElement<3, N>>(
+        auto& geom = domain.template make_element<mesh::Lagrange<3, N>>(
             QuadratureT{}, tag++, conn);
-        geom.set_physical_group("ReducedRCColumn");
+        geom.set_group("ReducedRCColumn");
     }
 
-    domain.assemble_sieve();
+    domain.build();
 
     const auto col_mat = make_structural_section_material(spec);
     const auto section_layout =
@@ -1345,7 +1345,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
 
     std::vector<BeamElemT> elements;
     elements.reserve(structural_element_count);
-    for (auto& geom : domain.elements()) {
+    for (auto& geom : domain.cells()) {
         elements.emplace_back(&geom, col_mat);
     }
 

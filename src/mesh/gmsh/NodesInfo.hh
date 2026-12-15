@@ -34,26 +34,26 @@ $EndNodes
 */
     struct NodeBlock
     {
-        int entityDim{}, entityTag{}, parametric{};
-        std::size_t numNodesInBlock{};
+        int entity_dim{}, entity_tag{}, parametric{};
+        std::size_t num_nodes{};
 
-        std::vector<int> nodeTag;
+        std::vector<int> tags;
         std::vector<std::array<double, 3>> coordinates; // This should be another struct or tuple if parametric is allowed
     };
 
-    struct NodesInfo
+    struct NodeSection
     {
-        std::size_t numEntityBlocks{};
-        std::size_t numNodes{};
-        std::size_t minNodeTag{};
-        std::size_t maxNodeTag{};
+        std::size_t num_blocks{};
+        std::size_t num_nodes{};
+        std::size_t min_tag{};
+        std::size_t max_tag{};
 
-        std::vector<NodeBlock> entityBlocks;
+        std::vector<NodeBlock> blocks;
 
         //default constructor
-        NodesInfo() = default;
+        NodeSection() = default;
 
-        NodesInfo(std::string_view keword_info)
+        NodeSection(std::string_view keword_info)
         {
 
             std::size_t char_pos{0};
@@ -64,10 +64,10 @@ $EndNodes
                 return read_number(keword_info, char_pos, number, "$Nodes");
             };
 
-            get_number(numEntityBlocks);
-            get_number(numNodes);
-            get_number(minNodeTag);
-            get_number(maxNodeTag);
+            get_number(num_blocks);
+            get_number(num_nodes);
+            get_number(min_tag);
+            get_number(max_tag);
             char_pos = line_limit + 1;
 
             auto parse_entity_block = [&]()
@@ -94,9 +94,9 @@ $EndNodes
                     coordinates.push_back({x, y, z});
                 }
                 //entityBlocks.emplace_back(std::move(NodeBlock{entityDim, entityTag, parametric, numNodesInBlock, nodeTag, coordinates}));
-                entityBlocks.emplace_back(NodeBlock{entityDim, entityTag, parametric, numNodesInBlock, nodeTag, coordinates});
+                blocks.emplace_back(NodeBlock{entityDim, entityTag, parametric, numNodesInBlock, nodeTag, coordinates});
             };
-            for (std::size_t i = 0; i < numEntityBlocks; ++i) parse_entity_block();
+            for (std::size_t i = 0; i < num_blocks; ++i) parse_entity_block();
         };
         
     };

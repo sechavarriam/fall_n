@@ -14,9 +14,9 @@ constexpr bool approx(double a, double b, double tol = 1.0e-10) {
 
 struct BeamFixture {
     fall_n::Node<3> n0, n1;
-    fall_n::mesh::LagrangeElement<3, 2> element;
+    fall_n::mesh::Lagrange<3, 2> element;
     fall_n::gauss::Legendre<2> integrator;
-    fall_n::mesh::ElementGeometry<3> geom;
+    fall_n::mesh::Cell<3> geom;
     TimoshenkoBeamMaterial3D mat_instance{200.0, 80.0, 0.5, 0.2, 0.3, 0.1, 5.0 / 6.0, 5.0 / 6.0};
     Material<TimoshenkoBeam3D> mat{mat_instance, ElasticUpdate{}};
 
@@ -26,7 +26,7 @@ struct BeamFixture {
         , element{std::array<fall_n::Node<3>*, 2>{&n0, &n1}}
         , geom{element, integrator}
     {
-        geom.set_sieve_id(0);
+        geom.set_plex_id(0);
     }
 
     auto make_beam() {
@@ -36,9 +36,9 @@ struct BeamFixture {
 
 struct ShellFixture {
     fall_n::Node<3> n0, n1, n2, n3;
-    fall_n::mesh::LagrangeElement<3, 2, 2> element;
+    fall_n::mesh::Lagrange<3, 2, 2> element;
     fall_n::gauss::Legendre<2, 2> integrator;
-    fall_n::mesh::ElementGeometry<3> geom;
+    fall_n::mesh::Cell<3> geom;
     MindlinShellMaterial mat_instance{100.0, 0.25, 0.2};
     Material<MindlinReissnerShell3D> mat{mat_instance, ElasticUpdate{}};
 
@@ -50,7 +50,7 @@ struct ShellFixture {
         , element{std::array<fall_n::Node<3>*, 4>{&n0, &n1, &n2, &n3}}
         , geom{element, integrator}
     {
-        geom.set_sieve_id(0);
+        geom.set_plex_id(0);
     }
 
     auto make_shell() {

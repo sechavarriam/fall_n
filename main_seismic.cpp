@@ -195,7 +195,7 @@ static void run_seismic(Formulation formulation) {
     // ─────────────────────────────────────────────────────────────────────
     //  2. Build the geometric domain
     // ─────────────────────────────────────────────────────────────────────
-    auto [domain, grid] = fall_n::mesh::make_building_domain({
+    auto [domain, grid] = fall_n::mesh::make_building({
         .x_axes       = {X_GRID.begin(), X_GRID.end()},
         .y_axes       = {Y_GRID.begin(), Y_GRID.end()},
         .num_stories  = NUM_STORIES,
@@ -211,7 +211,7 @@ static void run_seismic(Formulation formulation) {
     const auto slab_material = Material<MindlinReissnerShell3D>{slab_relation, ElasticUpdate{}};
 
     // Frame materials — elastic or fiber depending on formulation
-    std::vector<const fall_n::mesh::ElementGeometry<3>*> shell_geometries;
+    std::vector<const fall_n::mesh::Cell<3>*> shell_geometries;
     std::vector<StructuralElement> elements;
 
     if (formulation == Formulation::LinearElastic) {
@@ -426,7 +426,7 @@ static void run_seismic(Formulation formulation) {
     std::println("  Columns ({})   : {}", beam_tag, grid.num_columns());
     std::println("  Beams   ({})   : {}", beam_tag, grid.num_beams());
     std::println("  Slabs   ({})   : {}", slab_tag, grid.num_slabs());
-    std::println("  Total elements     : {}", domain.num_elements());
+    std::println("  Total elements     : {}", domain.num_cells());
 
     std::println("\nMaterials");
     if (formulation == Formulation::LinearElastic) {

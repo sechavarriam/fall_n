@@ -22,7 +22,7 @@
 namespace fall_n::geom::detail {
 
 // HELPER FUNCTIONS ================================================================================
-static inline constexpr double delta_i(int n ) {
+static inline constexpr double spacing(int n ) {
   constexpr double interval_size = 2.0;
   if (n == 1)
     return 0.0;
@@ -31,31 +31,31 @@ static inline constexpr double delta_i(int n ) {
 
 template <std::size_t... dimensions> 
 static inline constexpr std::array<double, sizeof...(dimensions)>  
-coordinate_xi(std::array<std::size_t, sizeof...(dimensions)> index_ijk)
+node_xi(std::array<std::size_t, sizeof...(dimensions)> index_ijk)
 { 
   constexpr std::size_t dim =  sizeof...(dimensions);
 
   std::array<double,dim> coordinates{dimensions...};
 
   for(std::size_t position = 0; position < dim; ++position){
-    coordinates[position] = - 1 + index_ijk[position]*delta_i(coordinates[position]);
+    coordinates[position] = - 1 + index_ijk[position]*spacing(coordinates[position]);
   };
 
   return coordinates;
 };
 
 template <std::size_t Ni> // TODO: Redefine as policy.
-static inline constexpr auto equally_spaced_coordinates() 
+static inline constexpr auto even_nodes() 
 {
   std::array<double, Ni> coordinates;
-  for (std::size_t i = 0; i < Ni; ++i) coordinates[i] = -1 + i * delta_i(Ni);
+  for (std::size_t i = 0; i < Ni; ++i) coordinates[i] = -1 + i * spacing(Ni);
 
   return coordinates;
 };
 
 template <std::size_t... n>
-static inline constexpr Point<sizeof...(n)> node_ijk(std::array<std::size_t,sizeof...(n)> md_array){
-  return Point<sizeof...(n)>(coordinate_xi<n ...>(md_array));
+static inline constexpr Point<sizeof...(n)> lattice_point(std::array<std::size_t,sizeof...(n)> md_array){
+  return Point<sizeof...(n)>(node_xi<n ...>(md_array));
 };
 
 // =================================================================================================
@@ -80,7 +80,7 @@ static inline constexpr Point<sizeof...(n)> node_ijk(std::array<std::size_t,size
     // ── Combinatorial helpers (constexpr) ────────────────────────────────
 
     // Binomial coefficient C(n, k)
-    consteval std::size_t binom(std::size_t n_, std::size_t k_) {
+    consteval std::size_t binomial(std::size_t n_, std::size_t k_) {
         if (k_ > n_) return 0;
         if (k_ == 0 || k_ == n_) return 1;
         std::size_t result = 1;
@@ -96,7 +96,7 @@ static inline constexpr Point<sizeof...(n)> node_ijk(std::array<std::size_t,size
         std::size_t codim = top_dim - sub_dim;
         std::size_t pow2 = 1;
         for (std::size_t i = 0; i < codim; ++i) pow2 *= 2;
-        return binom(top_dim, codim) * pow2;
+        return binomial(top_dim, codim) * pow2;
     }
 
     // ── Subentity descriptor for tensor-product cells ────────────────────
@@ -111,7 +111,7 @@ static inline constexpr Point<sizeof...(n)> node_ijk(std::array<std::size_t,size
     //
     template <std::size_t sub_dim, std::size_t... N>
     requires (sub_dim < sizeof...(N))
-    struct SubentityDescriptor {
+    struct Subentities {
         
         static constexpr std::size_t top_dim    = sizeof...(N);
         static constexpr std::size_t codim      = top_dim - sub_dim;
@@ -133,7 +133,7 @@ static inline constexpr Point<sizeof...(n)> node_ijk(std::array<std::size_t,size
             // For simplicity, compute all and take the max.
             std::size_t max_n = 0;
             for (std::size_t i = 0; i < count; ++i) {
-                std::size_t nn = subentity_num_nodes(i);
+                std::size_t nn = num_nodes(i);
                 if (nn > max_n) max_n = nn;
             }
             return max_n;
@@ -148,14 +148,14 @@ static inline constexpr Point<sizeof...(n)> node_ijk(std::array<std::size_t,size
         //
         //  subentity_index = combo_index * 2^codim + side_bits
         //
-        struct FaceSpec {
+        struct FixedAxes {
             std::array<std::size_t, top_dim> fixed_axes{}; // which axes are fixed (first `codim` entries used)
             std::array<std::size_t, top_dim> sides{};      // at which side (0 or 1) each fixed axis is pinned
             std::size_t num_fixed = 0;
         };
 
-        static consteval FaceSpec decode(std::size_t subentity_index) {
-            FaceSpec spec{};
+        static consteval FixedAxes decode(std::size_t subentity_index) {
+            FixedAxes spec{};
             spec.num_fixed = codim;
 
             std::size_t pow2_codim = 1;
@@ -194,7 +194,7 @@ static inline constexpr Point<sizeof...(n)> node_ijk(std::array<std::size_t,size
         }
 
         // ── Number of nodes in the i-th subentity ────────────────────────
-        static consteval std::size_t subentity_num_nodes(std::size_t i) {
+        static consteval std::size_t num_nodes(std::size_t i) {
             auto spec = decode(i);
             std::size_t product = 1;
             for (std::size_t d = 0; d < top_dim; ++d) {
@@ -276,13 +276,13 @@ static inline constexpr Point<sizeof...(n)> node_ijk(std::array<std::size_t,size
         // ── Convenience: compile-time array of N_free for each subentity ─
         //    These are the dimensions of the sub-cell (for constructing
         //    the appropriate LagrangeElement / integrator).
-        struct SubDims {
+        struct FreeDims {
             std::array<std::size_t, top_dim> free_dims{};
             std::size_t num_free = 0;
         };
 
-        static consteval SubDims sub_dimensions(std::size_t subentity_idx) {
-            SubDims result{};
+        static consteval FreeDims free_dims(std::size_t subentity_idx) {
+            FreeDims result{};
             auto spec = decode(subentity_idx);
             for (std::size_t d = 0; d < top_dim; ++d) {
                 bool is_fixed = false;
@@ -306,49 +306,49 @@ static inline constexpr Point<sizeof...(n)> node_ijk(std::array<std::size_t,size
 namespace fall_n::geom {
 
 template <std::size_t... n> // n: Number of nodes per direction.
-class LagrangianCell {
+class LagrangeCell {
 
   static constexpr std::size_t dim    {sizeof...(n)};
   static constexpr std::size_t num_nodes_{(n*...)};
 
-  using Point = Point<dim>;
-  using Array = std::array<double, dim>;
+  using point_type = Point<dim>;
+  using coord_type = std::array<double, dim>;
   
   template<std::size_t... num_nodes_in_each_direction>
-  using Basis = fall_n::geom::LagrangeBasis<num_nodes_in_each_direction...>;
+  using basis_type = fall_n::geom::LagrangeBasis<num_nodes_in_each_direction...>;
 
 public:  
   // Lattice nodes in column-major order (see fall_n::util::unflatten).
-  static constexpr std::array<Point, num_nodes_> reference_nodes = []() consteval {
-    std::array<Point, num_nodes_> nodes;
-    for (std::size_t i = 0; i < num_nodes_; ++i) nodes[i] = detail::node_ijk<n...>(fall_n::util::unflatten<n...>(i));
+  static constexpr std::array<point_type, num_nodes_> reference_nodes = []() consteval {
+    std::array<point_type, num_nodes_> nodes;
+    for (std::size_t i = 0; i < num_nodes_; ++i) nodes[i] = detail::lattice_point<n...>(fall_n::util::unflatten<n...>(i));
     return nodes;
   }();
   
-  static constexpr Basis<n...> basis{detail::equally_spaced_coordinates<n>()...}; //n funtors that generate lambdas
+  static constexpr basis_type<n...> basis{detail::even_nodes<n>()...}; //n funtors that generate lambdas
 
   // ── Subentity topology (compile-time) ──────────────────────────────
   template <std::size_t sub_dim>
   requires (sub_dim < dim)
-  using Subentity = detail::SubentityDescriptor<sub_dim, n...>;
+  using subentity_type = detail::Subentities<sub_dim, n...>;
 
   // Codim-1 subentities (faces in 3D, edges in 2D, endpoints in 1D)
-  using Faces    = Subentity<dim - 1>;
+  using faces_type    = subentity_type<dim - 1>;
   // Codim-dim subentities (vertices)
-  using Vertices = Subentity<0>;
+  using vertices_type = subentity_type<0>;
 
   // Number of faces (codim-1 subentities)
-  static constexpr std::size_t num_faces    = Faces::count;
-  static constexpr std::size_t num_vertices = Vertices::count;
+  static constexpr std::size_t num_faces    = faces_type::count;
+  static constexpr std::size_t num_vertices = vertices_type::count;
 
   // Return compile-time node indices for the f-th face
-  static consteval auto face_node_indices(std::size_t f) { return Faces::node_indices(f); }
+  static consteval auto face_nodes(std::size_t f) { return faces_type::node_indices(f); }
   // Return compile-time sub-dimensions for the f-th face
-  static consteval auto face_sub_dimensions(std::size_t f) { return Faces::sub_dimensions(f); }
+  static consteval auto face_free_dims(std::size_t f) { return faces_type::free_dims(f); }
 
   // Constructor
-  consteval LagrangianCell() = default;
-  constexpr ~LagrangianCell() = default;
+  consteval LagrangeCell() = default;
+  constexpr ~LagrangeCell() = default;
 };
 
 

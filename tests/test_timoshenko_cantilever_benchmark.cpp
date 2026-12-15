@@ -313,7 +313,7 @@ static double tip_displacement(auto& model, int dof_dir, double x_target,
     for (const auto& node : nodes) {
         if (std::abs(node.coord(0) - x_target) < tol) {
             PetscInt base = -1;
-            for (const auto idx : node.dof_index()) {
+            for (const auto idx : node.dofs()) {
                 if (base < 0) base = idx;
             }
             if (base >= 0 && base + dof_dir < n) {
@@ -441,7 +441,7 @@ static void test_2_continuum_tip_load_z() {
 
     // ─── Diagnostic: verify face area via numerical integration ───
     {
-        auto tip_elems = D.boundary_elements("Tip");
+        auto tip_elems = D.faces("Tip");
         double tip_area = surface_load::compute_surface_area<DIM>(tip_elems);
         std::cout << "  [DIAG] Tip face elements: " << tip_elems.size()
                   << "  Computed tip area: " << tip_area
@@ -574,11 +574,11 @@ static void test_4_beam_N2_tip_load_z() {
     // 10 linear (2-node) beam elements with 1-point Gauss integration
     for (int e = 0; e < NEL_BEAM; ++e) {
         std::array<int, 2> conn = {e, e + 1};
-        D.template make_element<fall_n::mesh::LagrangeElement<3, 2>>(
+        D.template make_element<fall_n::mesh::Lagrange<3, 2>>(
             fall_n::gauss::Legendre<1>{}, e, conn.data());
     }
 
-    D.assemble_sieve(); // build DMPlex sieve from connectivity
+    D.build(); // build DMPlex sieve from connectivity
 
     // Timoshenko beam section: E, G, A, I_y, I_z, J, κ_y, κ_z
     TimoshenkoBeamMaterial3D mat_inst{E_mod, G_mod, A, Iy, Iz, J_tor, kappa, kappa};
@@ -631,11 +631,11 @@ static void test_5_beam_N2_tip_load_y() {
 
     for (int e = 0; e < NEL_BEAM; ++e) {
         std::array<int, 2> conn = {e, e + 1};
-        D.template make_element<fall_n::mesh::LagrangeElement<3, 2>>(
+        D.template make_element<fall_n::mesh::Lagrange<3, 2>>(
             fall_n::gauss::Legendre<1>{}, e, conn.data());
     }
 
-    D.assemble_sieve();
+    D.build();
 
     TimoshenkoBeamMaterial3D mat_inst{E_mod, G_mod, A, Iy, Iz, J_tor, kappa, kappa};
     Material<TimoshenkoBeam3D> mat{mat_inst, ElasticUpdate{}};
@@ -704,11 +704,11 @@ static void test_6_beam_N3_tip_load_z() {
     // Each element has 3 nodes; the mid-node is at the element centre.
     for (int e = 0; e < NEL_QUAD; ++e) {
         std::array<int, 3> conn = {2*e, 2*e+1, 2*e+2};
-        D.template make_element<fall_n::mesh::LagrangeElement<3, 3>>(
+        D.template make_element<fall_n::mesh::Lagrange<3, 3>>(
             fall_n::gauss::Legendre<2>{}, e, conn.data());
     }
 
-    D.assemble_sieve();
+    D.build();
 
     TimoshenkoBeamMaterial3D mat_inst{E_mod, G_mod, A, Iy, Iz, J_tor, kappa, kappa};
     Material<TimoshenkoBeam3D> mat{mat_inst, ElasticUpdate{}};
@@ -765,12 +765,12 @@ static void test_9_tet4_tip_load_z() {
         int zero_dofs = 0, ok_dofs = 0;
         PetscInt min_sieve = 999999, max_sieve = -1;
         for (const auto& nd : D.nodes()) {
-            if (nd.num_dof() == 0) {
+            if (nd.num_dofs() == 0) {
                 ++zero_dofs;
                 if (zero_dofs <= 5)
                     std::cout << "  [DIAG] Node id=" << nd.id()
                               << " sieve_id=" << nd.sieve_id.value()
-                              << " num_dof=" << nd.num_dof() << "\n";
+                              << " num_dof=" << nd.num_dofs() << "\n";
             } else {
                 ++ok_dofs;
             }
@@ -808,7 +808,7 @@ static void test_9_tet4_tip_load_z() {
     D.create_boundary_from_plane("Tip", 0, L);
 
     {
-        auto tip_elems = D.boundary_elements("Tip");
+        auto tip_elems = D.faces("Tip");
         double tip_area = surface_load::compute_surface_area<DIM>(tip_elems);
         std::cout << "  [DIAG] Tip face elements: " << tip_elems.size()
                   << "  Computed tip area: " << tip_area
@@ -863,12 +863,12 @@ static void test_10_tet4_tip_load_y() {
     {
         int zero_dofs = 0, ok_dofs = 0;
         for (const auto& nd : D.nodes()) {
-            if (nd.num_dof() == 0) {
+            if (nd.num_dofs() == 0) {
                 ++zero_dofs;
                 if (zero_dofs <= 5)
                     std::cout << "  [T10-DIAG] Node id=" << nd.id()
                               << " sieve_id=" << nd.sieve_id.value()
-                              << " num_dof=" << nd.num_dof()
+                              << " num_dof=" << nd.num_dofs()
                               << " coord=(" << nd.coord(0) << "," << nd.coord(1) << "," << nd.coord(2) << ")\n";
             } else {
                 ++ok_dofs;
@@ -948,7 +948,7 @@ static void test_11_tet10_tip_load_z() {
     D.create_boundary_from_plane("Tip", 0, L);
 
     {
-        auto tip_elems = D.boundary_elements("Tip");
+        auto tip_elems = D.faces("Tip");
         double tip_area = surface_load::compute_surface_area<DIM>(tip_elems);
         std::cout << "  [DIAG] Tip face elements: " << tip_elems.size()
                   << "  Computed tip area: " << tip_area
@@ -1123,10 +1123,10 @@ static void test_7_cross_validation() {
         }
         for (int e = 0; e < NEL_BEAM; ++e) {
             std::array<int, 2> conn = {e, e + 1};
-            D.template make_element<fall_n::mesh::LagrangeElement<3, 2>>(
+            D.template make_element<fall_n::mesh::Lagrange<3, 2>>(
                 fall_n::gauss::Legendre<1>{}, e, conn.data());
         }
-        D.assemble_sieve();
+        D.build();
 
         TimoshenkoBeamMaterial3D mat_inst{E_mod, G_mod, A, Iy, Iz, J_tor, kappa, kappa};
         Material<TimoshenkoBeam3D> mat{mat_inst, ElasticUpdate{}};
@@ -1237,7 +1237,7 @@ static void test_8_deflection_curve() {
         for (const auto& node : D.nodes()) {
             if (std::abs(node.coord(0) - x) < 0.5) {
                 PetscInt base = -1;
-                for (const auto idx : node.dof_index()) {
+                for (const auto idx : node.dofs()) {
                     if (base < 0) base = idx;
                 }
                 if (base >= 0 && base + 2 < n) {

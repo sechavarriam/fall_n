@@ -84,7 +84,7 @@ void check_worst(const Worst& w, double limit, const char* what) {
 // All DOF values of one node in the converged state vector.
 template <typename ModelT>
 std::vector<double> nodal_values(const ModelT& model, std::size_t node_id) {
-    const auto dofs = model.get_domain().node(node_id).dof_index();
+    const auto dofs = model.get_domain().node(node_id).dofs();
     const PetscScalar* values = nullptr;
     VecGetArrayRead(model.state_vector(), &values);
     std::vector<double> out(dofs.size());
@@ -237,7 +237,7 @@ MeshNodes build_hex_mesh(fall_n::Domain<3>& D, const VertexGrid& g, int p, const
         }
         D.template make_element<ElementT>(IntegratorT{}, tag++, conn.data());
     }
-    D.assemble_sieve();
+    D.build();
     return mesh;
 }
 
@@ -246,7 +246,7 @@ MeshNodes build_hex_mesh(fall_n::Domain<3>& D, const VertexGrid& g, int p, const
 // of every edge, so every tetrahedron is affine.
 template <std::size_t Order>
 MeshNodes build_tet_mesh(fall_n::Domain<3>& D, const VertexGrid& g) {
-    using ElementT    = fall_n::mesh::SimplexElement<3, 3, Order>;
+    using ElementT    = fall_n::mesh::Simplex<3, 3, Order>;
     using IntegratorT = fall_n::gauss::SimplexRule<3, Order>;
     using Index3      = std::array<int, 3>;
     constexpr std::size_t nn = ElementT::num_nodes;
@@ -340,7 +340,7 @@ MeshNodes build_tet_mesh(fall_n::Domain<3>& D, const VertexGrid& g) {
     for (auto& conn : conns) {
         D.template make_element<ElementT>(IntegratorT{}, tag++, conn.data());
     }
-    D.assemble_sieve();
+    D.build();
     return mesh;
 }
 
@@ -359,7 +359,7 @@ void run_continuum_patch(fall_n::Domain<3>& D, const MeshNodes& mesh) {
     double u_scale = 0.0;
     for (std::size_t id = 0; id < mesh.x.size(); ++id) {
         // Grid points outside every element carry no DOFs.
-        if (D.node(id).num_dof() == 0) continue;
+        if (D.node(id).num_dofs() == 0) continue;
         const Vec3 u = field(mesh.x[id]);
         u_scale = std::max(u_scale, u.cwiseAbs().maxCoeff());
         if (mesh.on_boundary[id]) {
@@ -395,7 +395,7 @@ void run_continuum_patch(fall_n::Domain<3>& D, const MeshNodes& mesh) {
     }
 
     const auto state = model.capture_state();
-    REQUIRE(state.num_elements() == D.num_elements());
+    REQUIRE(state.num_elements() == D.num_cells());
     Worst strain_err;
     Worst stress_err;
     std::size_t n_points = 0;
@@ -443,16 +443,16 @@ void run_truss_patch(const std::vector<double>& s) {
         for (std::size_t a = 0; a < NN; ++a) {
             conn[a] = static_cast<PetscInt>(e * (NN - 1) + a);
         }
-        D.template make_element<fall_n::mesh::LagrangeElement<3, NN>>(
+        D.template make_element<fall_n::mesh::Lagrange<3, NN>>(
             fall_n::gauss::Legendre<NN>{}, e, conn.data());
     }
-    D.assemble_sieve();
+    D.build();
 
     Material<UniaxialMaterial> bar{UniaxialIsotropicElasticMaterial{kE}, ElasticUpdate{}};
     std::vector<FEM_Element> elements;
     elements.reserve(ne);
     for (std::size_t e = 0; e < ne; ++e) {
-        elements.emplace_back(TrussElement<3, NN>{&D.element(e), bar, kTrussArea});
+        elements.emplace_back(TrussElement<3, NN>{&D.cell(e), bar, kTrussArea});
     }
     ModelT model{D, std::move(elements)};
 
@@ -540,7 +540,7 @@ BeamField twist_beam_field() {
 // quadratic in s and lies in the element space only for an affine map.
 template <std::size_t N, typename IntegratorT>
 std::vector<double> build_beam_chain(fall_n::Domain<3>& D, const std::vector<double>& s_end) {
-    constexpr auto ref = fall_n::geom::LagrangianCell<N>::reference_nodes;
+    constexpr auto ref = fall_n::geom::LagrangeCell<N>::reference_nodes;
     const Vec3 x0 = line_origin();
     const Vec3 t = line_axis();
     const std::size_t ne = s_end.size() - 1;
@@ -561,9 +561,9 @@ std::vector<double> build_beam_chain(fall_n::Domain<3>& D, const std::vector<dou
         for (std::size_t a = 0; a < N; ++a) {
             conn[a] = static_cast<PetscInt>(e * (N - 1) + a);
         }
-        D.template make_element<fall_n::mesh::LagrangeElement<3, N>>(IntegratorT{}, e, conn.data());
+        D.template make_element<fall_n::mesh::Lagrange<3, N>>(IntegratorT{}, e, conn.data());
     }
-    D.assemble_sieve();
+    D.build();
     return s;
 }
 
@@ -700,7 +700,7 @@ struct PlateNodes {
 template <std::size_t P>
 PlateNodes build_plate_mesh(fall_n::Domain<3>& D, const Plate& plate) {
     constexpr int q = static_cast<int>(P);
-    constexpr auto ref = fall_n::geom::LagrangianCell<P + 1, P + 1>::reference_nodes;
+    constexpr auto ref = fall_n::geom::LagrangeCell<P + 1, P + 1>::reference_nodes;
     const int m = q * plate.cells + 1;
 
     PlateNodes mesh;
@@ -726,11 +726,11 @@ PlateNodes build_plate_mesh(fall_n::Domain<3>& D, const Plate& plate) {
                 const int oj = static_cast<int>(std::lround(0.5 * (ref[a].coord(1) + 1.0) * q));
                 conn[a] = static_cast<PetscInt>((q * cj + oj) * m + (q * ci + oi));
             }
-            D.template make_element<fall_n::mesh::LagrangeElement<3, P + 1, P + 1>>(
+            D.template make_element<fall_n::mesh::Lagrange<3, P + 1, P + 1>>(
                 fall_n::gauss::Legendre<P + 1, P + 1>{}, tag++, conn.data());
         }
     }
-    D.assemble_sieve();
+    D.build();
     return mesh;
 }
 
@@ -899,15 +899,15 @@ void run_shell_patch(const Plate& plate, const ShellField& field) {
 TEST_CASE("Hex8 elements reproduce a linear field on a distorted mesh") {
     fall_n::Domain<3> D;
     const MeshNodes mesh =
-        build_hex_mesh<fall_n::mesh::LagrangeElement<3, 2, 2, 2>, fall_n::gauss::Legendre<2, 2, 2>>(
-            D, VertexGrid{.n = 3, .amplitude = 0.12}, 1, fall_n::geom::LagrangianCell<2, 2, 2>::reference_nodes);
+        build_hex_mesh<fall_n::mesh::Lagrange<3, 2, 2, 2>, fall_n::gauss::Legendre<2, 2, 2>>(
+            D, VertexGrid{.n = 3, .amplitude = 0.12}, 1, fall_n::geom::LagrangeCell<2, 2, 2>::reference_nodes);
     run_continuum_patch(D, mesh);
 }
 
 TEST_CASE("Hex20 elements reproduce a linear field on a distorted mesh") {
     fall_n::Domain<3> D;
     const MeshNodes mesh =
-        build_hex_mesh<fall_n::mesh::SerendipityElement<3, 3, 2>, fall_n::gauss::Legendre<3, 3, 3>>(
+        build_hex_mesh<fall_n::mesh::Serendipity<3, 3, 2>, fall_n::gauss::Legendre<3, 3, 3>>(
             D, VertexGrid{.n = 2, .amplitude = 0.15}, 2,
             fall_n::geom::SerendipityCell<3, 2>::reference_nodes);
     run_continuum_patch(D, mesh);
@@ -916,16 +916,16 @@ TEST_CASE("Hex20 elements reproduce a linear field on a distorted mesh") {
 TEST_CASE("Hex27 elements reproduce a linear field on a distorted mesh") {
     fall_n::Domain<3> D;
     const MeshNodes mesh =
-        build_hex_mesh<fall_n::mesh::LagrangeElement<3, 3, 3, 3>, fall_n::gauss::Legendre<3, 3, 3>>(
-            D, VertexGrid{.n = 2, .amplitude = 0.15}, 2, fall_n::geom::LagrangianCell<3, 3, 3>::reference_nodes);
+        build_hex_mesh<fall_n::mesh::Lagrange<3, 3, 3, 3>, fall_n::gauss::Legendre<3, 3, 3>>(
+            D, VertexGrid{.n = 2, .amplitude = 0.15}, 2, fall_n::geom::LagrangeCell<3, 3, 3>::reference_nodes);
     run_continuum_patch(D, mesh);
 }
 
 TEST_CASE("Hex20 elements reproduce a linear field on a graded prismatic mesh") {
-    auto built = fall_n::mesh::make_prismatic_domain(fall_n::mesh::PrismaticSpec{
+    auto built = fall_n::mesh::make_box(fall_n::mesh::BoxSpec{
         .width = 0.8, .height = 0.6, .length = 1.5,
         .nx = 2, .ny = 2, .nz = 3,
-        .hex_order = fall_n::mesh::HexOrder::Serendipity,
+        .hex = fall_n::mesh::Hex::hex20,
         .longitudinal_bias_power = 1.6,
     });
     fall_n::Domain<3>& D = built.first;

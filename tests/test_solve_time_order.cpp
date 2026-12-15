@@ -102,9 +102,9 @@ void build_cube(fall_n::Domain<3>& domain) {
     domain.add_node(6, 0.0, 1.0, 1.0);
     domain.add_node(7, 1.0, 1.0, 1.0);
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    domain.make_element<fall_n::mesh::LagrangeElement<3, 2, 2, 2>>(
+    domain.make_element<fall_n::mesh::Lagrange<3, 2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
-    domain.assemble_sieve();
+    domain.build();
 }
 
 double first_entry(Vec v) {

@@ -45,14 +45,14 @@ class Domain
 
     std::vector<geom::Vertex<dim>> vertices_;
     std::vector<Node<dim>>            nodes_cache_;
-    std::vector<mesh::ElementGeometry<dim>> elements_;
+    std::vector<mesh::Cell<dim>> elements_;
 
     // ── Boundary (surface) element storage ──────────────────────────────
     //  Keyed by physical group name (e.g., "Fixed", "Load").
     //  Each entry holds a vector of surface ElementGeometry objects
     //  whose geometry is bound to the same Vertex<dim> objects as the
     //  volume mesh and whose Node<dim> binding is optional.
-    std::map<std::string, std::vector<mesh::ElementGeometry<dim>>> boundary_elements_;
+    std::map<std::string, std::vector<mesh::Cell<dim>>> boundary_elements_;
 
     // ── O(1) lookup tables: direct-address tables (id → pointer) ───────
     //  vertices_ is the canonical geometric storage.
@@ -67,31 +67,31 @@ class Domain
     std::map<std::string, PetscInt, std::less<>> physical_group_ids_;
     mutable std::optional<std::size_t>        num_integration_points_;
 
-    enum class PlexPointRole : PetscInt {
+    enum class Stratum : PetscInt {
         vertex = 0,
         cell   = 1
     };
 
 public:
 
-    mesh::Mesh mesh;
+    mesh::Plex mesh;
 
     // Names of the DMLabels that assemble_sieve() writes on the plex points.
-    static constexpr std::string_view point_role_label_name_{"fall_n.point_role"};
-    static constexpr std::string_view topological_dim_label_name_{"fall_n.topological_dim"};
-    static constexpr std::string_view physical_group_label_name_{"fall_n.physical_group_id"};
+    static constexpr std::string_view stratum_label{"fall_n.point_role"};
+    static constexpr std::string_view dim_label{"fall_n.topological_dim"};
+    static constexpr std::string_view group_label{"fall_n.physical_group_id"};
 
     inline std::size_t num_nodes()    const { return vertices_.size(); };
-    inline std::size_t num_elements() const { return elements_.size(); };
-    inline std::size_t plex_dimension() const {
+    inline std::size_t num_cells() const { return elements_.size(); };
+    inline std::size_t plex_dim() const {
         std::size_t max_dim = 0;
-        for (const auto& element : elements_) {
-            max_dim = std::max(max_dim, element.topological_dimension());
+        for (const auto& cell : elements_) {
+            max_dim = std::max(max_dim, cell.tdim());
         }
         return max_dim;
     }
 
-    std::optional<PetscInt> physical_group_id(std::string_view group) const {
+    std::optional<PetscInt> group_id(std::string_view group) const {
         if (auto it = physical_group_ids_.find(group); it != physical_group_ids_.end()) {
             return it->second;
         }
@@ -102,7 +102,7 @@ public:
         if (!num_integration_points_.has_value()){
             std::size_t n = 0;
             for (const auto &e : elements_){
-                n += e.num_integration_points();
+                n += e.num_points();
             }
             num_integration_points_ = n;
         }
@@ -130,9 +130,9 @@ private:
     void rebuild_physical_group_ids() {
         physical_group_ids_.clear();
         PetscInt next_id = 1;
-        for (const auto& element : elements_) {
-            if (!element.has_physical_group()) continue;
-            const auto& group = element.physical_group();
+        for (const auto& cell : elements_) {
+            if (!cell.has_group()) continue;
+            const auto& group = cell.group();
             if (!physical_group_ids_.contains(group)) {
                 physical_group_ids_.emplace(group, next_id++);
             }
@@ -142,26 +142,26 @@ private:
     void label_mesh_points() {
         rebuild_physical_group_ids();
 
-        for (const auto& element : elements_) {
-            const auto sieve_id = element.sieve_id();
-            mesh.set_label_value(point_role_label_name_, sieve_id,
-                                 static_cast<PetscInt>(PlexPointRole::cell));
-            mesh.set_label_value(topological_dim_label_name_, sieve_id,
-                                 static_cast<PetscInt>(element.topological_dimension()));
+        for (const auto& cell : elements_) {
+            const auto sieve_id = cell.plex_id();
+            mesh.set_label(stratum_label, sieve_id,
+                                 static_cast<PetscInt>(Stratum::cell));
+            mesh.set_label(dim_label, sieve_id,
+                                 static_cast<PetscInt>(cell.tdim()));
 
-            if (element.has_physical_group()) {
-                if (const auto group_id = physical_group_ids_.find(element.physical_group());
+            if (cell.has_group()) {
+                if (const auto group_id = physical_group_ids_.find(cell.group());
                     group_id != physical_group_ids_.end()) {
-                    mesh.set_label_value(physical_group_label_name_, sieve_id, group_id->second);
+                    mesh.set_label(group_label, sieve_id, group_id->second);
                 }
             }
         }
 
         for (const auto& node : nodes_cache_) {
             const auto sieve_id = node.sieve_id.value();
-            mesh.set_label_value(point_role_label_name_, sieve_id,
-                                 static_cast<PetscInt>(PlexPointRole::vertex));
-            mesh.set_label_value(topological_dim_label_name_, sieve_id, 0);
+            mesh.set_label(stratum_label, sieve_id,
+                                 static_cast<PetscInt>(Stratum::vertex));
+            mesh.set_label(dim_label, sieve_id, 0);
         }
     }
 
@@ -250,13 +250,13 @@ public:
         self->ensure_node_cache();
         return std::span<const Node<dim>>(self->nodes_cache_);
     }
-    std::span<mesh::ElementGeometry<dim>>         elements()       { return std::span<mesh::ElementGeometry<dim>>(elements_); };
-    std::span<const mesh::ElementGeometry<dim>>   elements() const { return std::span<const mesh::ElementGeometry<dim>>(elements_); };
-    mesh::ElementGeometry<dim>&           element(std::size_t i) { return elements_[i]; };
-    const mesh::ElementGeometry<dim>&     element(std::size_t i) const { return elements_[i]; };
-    [[nodiscard]] bool has_materialized_nodes() const noexcept { return node_cache_valid_; }
+    std::span<mesh::Cell<dim>>         cells()       { return std::span<mesh::Cell<dim>>(elements_); };
+    std::span<const mesh::Cell<dim>>   cells() const { return std::span<const mesh::Cell<dim>>(elements_); };
+    mesh::Cell<dim>&           cell(std::size_t i) { return elements_[i]; };
+    const mesh::Cell<dim>&     cell(std::size_t i) const { return elements_[i]; };
+    [[nodiscard]] bool is_built() const noexcept { return node_cache_valid_; }
 
-    void sort_vertices_by_id() {
+    void sort_vertices() {
         std::sort(vertices_.begin(), vertices_.end(),
                   [](const geom::Vertex<dim>& a, const geom::Vertex<dim>& b) {
                       return a.id() < b.id();
@@ -266,17 +266,17 @@ public:
     }
 
     // ── Boundary access ─────────────────────────────────────────────────
-    bool has_boundary_group(const std::string& name) const {
+    bool has_faces(const std::string& name) const {
         return boundary_elements_.count(name) > 0;
     }
 
-    std::span<mesh::ElementGeometry<dim>> boundary_elements(const std::string& name) {
+    std::span<mesh::Cell<dim>> faces(const std::string& name) {
         auto it = boundary_elements_.find(name);
         if (it == boundary_elements_.end()) return {};
-        return std::span<mesh::ElementGeometry<dim>>(it->second);
+        return std::span<mesh::Cell<dim>>(it->second);
     }
 
-    std::vector<std::string> boundary_group_names() const {
+    std::vector<std::string> face_groups() const {
         std::vector<std::string> names;
         for (const auto& [name, _] : boundary_elements_) names.push_back(name);
         return names;
@@ -288,7 +288,7 @@ public:
                                 std::size_t tag, PetscInt node_ids[]) {
         auto& vec = boundary_elements_[group_name];
         vec.emplace_back(
-            mesh::ElementGeometry<dim>(
+            mesh::Cell<dim>(
                 ElementType(
                     tag,
                     std::span<PetscInt>(node_ids, ElementType::num_nodes)),
@@ -345,7 +345,7 @@ public:
             const auto nf = elem.num_faces();
 
             for (std::size_t f = 0; f < nf; ++f) {
-                auto local_indices = elem.face_node_indices(f);
+                auto local_indices = elem.face_nodes(f);
                 const auto fn = local_indices.size();
 
                 // Check if ALL face nodes lie on the plane
@@ -367,7 +367,7 @@ public:
 
                     // Create the surface element via the generic factory
                     auto& vec = boundary_elements_[group_name];
-                    vec.push_back(elem.make_face_geometry(
+                    vec.push_back(elem.make_face(
                         f, surf_tag++,
                         std::span<PetscInt>(face_node_ids.data(), fn)));
 
@@ -388,7 +388,7 @@ public:
     // ===========================================================================================================
 
     void setup_integration_points(){
-        link_geometry_to_elements();
+        bind_points();
         const auto ne = elements_.size();
 
         // 1. Pre-compute per-element offsets via prefix sum (serial — O(n) integers)
@@ -396,7 +396,7 @@ public:
         std::size_t total = 0;
         for (std::size_t i = 0; i < ne; ++i) {
             offsets[i] = total;
-            total += elements_[i].num_integration_points();
+            total += elements_[i].num_points();
         }
 
         // 2. Initialize integration points in parallel (each element is independent)
@@ -413,7 +413,7 @@ public:
     // boundary groups.  link_geometry_to_elements / link_nodes_to_elements
     // differ only in the lookup table and the bind target, passed as a callable.
     template <class Bind>
-    void bind_all_(Bind bind) {
+    void bind_all(Bind bind) {
         const auto ne = elements_.size();
         #ifdef _OPENMP
         #pragma omp parallel for schedule(static)
@@ -435,46 +435,46 @@ public:
 
     // Bind the purely geometric view first so mapping/Jacobians do not depend
     // on the analysis-node cache.
-    void link_geometry_to_elements() {
+    void bind_points() {
         if (!vertex_index_built_) build_vertex_index();
-        bind_all_([this](auto& el, std::size_t i) {
+        bind_all([this](auto& el, std::size_t i) {
             el.bind_point(i, vertex_by_id_[el.node(i)]);
         });
     }
 
-    void link_nodes_to_elements() {
+    void bind_nodes() {
         if (!node_index_built_) build_node_index();
-        bind_all_([this](auto& el, std::size_t i) {
+        bind_all([this](auto& el, std::size_t i) {
             el.bind_node(i, node_by_id_[el.node(i)]);
         });
     }
 
-    void assemble_sieve() {
+    void build() {
         ensure_node_cache();
-        link_geometry_to_elements();
-        link_nodes_to_elements();
+        bind_points();
+        bind_nodes();
         setup_integration_points();
 
         // Non-interpolated DMPlex by design for now: cells connect directly to
         // vertices. Mixed cell families are distinguished by labels rather
         // than by inserting explicit edges/faces into the DAG.
-        mesh.set_dimension(static_cast<PetscInt>(plex_dimension()));
-        mesh.set_size(PetscInt(num_nodes() + num_elements())); // Number of DAG points = nodes + edges + faces + cells
+        mesh.set_dim(static_cast<PetscInt>(plex_dim()));
+        mesh.set_chart(PetscInt(num_nodes() + num_cells())); // Number of DAG points = nodes + edges + faces + cells
         
         PetscInt sieve_point_idx = 0;
 
         for (auto &e : elements_){
-            e.set_sieve_id(sieve_point_idx);
-            mesh.set_sieve_cone_size(sieve_point_idx, e.num_nodes());
+            e.set_plex_id(sieve_point_idx);
+            mesh.set_cone_size(sieve_point_idx, e.num_nodes());
             ++sieve_point_idx;
         }
 
         for (auto &n : nodes_cache_){  // Para esto se requiere haber linkeado los nodos a los elementos primero.
-            n.set_sieve_id(sieve_point_idx);
+            n.set_plex_id(sieve_point_idx);
             ++sieve_point_idx;
         }
 
-        mesh.setup();
+        mesh.set_up();
 
         // Set the sieve cone of each cell; vertices cover no lower entity.
         // One buffer serves every cell and grows to the largest node count.
@@ -485,16 +485,16 @@ public:
             for (std::size_t i = 0; i < nn; ++i){
                 cone[i] = node_by_id_[e.node(i)]->sieve_id.value();
             }
-            mesh.set_sieve_cone(e.sieve_id(), cone.data());
+            mesh.set_sieve_cone(e.plex_id(), cone.data());
         }
-        mesh.symmetrize_sieve();
+        mesh.symmetrize();
         label_mesh_points();
     }
 
     template <typename ElementType, typename IntegrationStrategy>
     auto& make_element(IntegrationStrategy &&integrator, std::size_t tag, PetscInt node_ids[]){
         elements_.emplace_back(
-            mesh::ElementGeometry<dim>(
+            mesh::Cell<dim>(
                 ElementType( // Forward this?
                     tag,
                     std::span<PetscInt>(node_ids, ElementType::num_nodes)),
@@ -507,7 +507,7 @@ public:
     template <typename ElementType, typename IntegrationStrategy>
     auto& make_element(IntegrationStrategy &&integrator, std::size_t tag, PetscInt node_ids[], PetscInt local_ordering[]){
         elements_.emplace_back(
-            mesh::ElementGeometry<dim>(
+            mesh::Cell<dim>(
                 ElementType( // Forward this?
                     tag,
                     std::span<PetscInt>(node_ids      , ElementType::num_nodes),

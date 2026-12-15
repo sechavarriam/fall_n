@@ -247,9 +247,9 @@ private:
             static_cast<std::size_t>(n_local), -1);
 
         for (const auto& node : sub_->domain.nodes()) {
-            const auto dofs = node.dof_index();
+            const auto dofs = node.dofs();
             for (std::size_t local_dof = 0;
-                 local_dof < dofs.size() && local_dof < node.num_dof();
+                 local_dof < dofs.size() && local_dof < node.num_dofs();
                  ++local_dof)
             {
                 const auto idx =
@@ -289,7 +289,7 @@ private:
         for (const auto nid_raw : sub_->face_max_z_ids) {
             const auto nid = static_cast<std::size_t>(nid_raw);
             const auto& node = sub_->domain.node(nid);
-            if (node.num_dof() == 0) {
+            if (node.num_dofs() == 0) {
                 continue;
             }
 
@@ -309,7 +309,7 @@ private:
                 Eigen::Vector3d{0.0, -z,   y  },
             }};
 
-            const auto dofs = node.dof_index();
+            const auto dofs = node.dofs();
             for (std::size_t local_dof = 0;
                  local_dof < dofs.size() && local_dof < 3;
                  ++local_dof)

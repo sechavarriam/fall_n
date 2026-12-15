@@ -65,7 +65,7 @@ class ContinuumElement
 
   // =================================================================================================
 
-  fall_n::mesh::ElementGeometry<dim>*       geometry_         ;
+  fall_n::mesh::Cell<dim>*       geometry_         ;
   std::vector<MaterialPointT> material_points_{};
 
   double density_{0.0};  // Mass density ρ [kg/m³] — needed for dynamic analysis
@@ -85,7 +85,7 @@ class ContinuumElement
       dof_indices_.clear();
       dof_indices_.reserve(total);
       for (std::size_t i = 0; i < num_nodes(); ++i) {
-          const auto node_dofs = geometry_->node_p(i).dof_index();
+          const auto node_dofs = geometry_->node_p(i).dofs();
           if (node_dofs.size() < ndof) {
               throw std::runtime_error(
                   "ContinuumElement found a node with fewer standard displacement DOFs than required.");
@@ -129,7 +129,7 @@ public:
 
   constexpr auto get_geometry() const noexcept { return geometry_; };
 
-  constexpr auto sieve_id() const noexcept { return geometry_->sieve_id(); };
+  constexpr auto sieve_id() const noexcept { return geometry_->plex_id(); };
   constexpr auto node_p(std::size_t i) const noexcept { return geometry_->node_p(i); };
 
   const std::string& physical_group() const noexcept { return geometry_->physical_group(); }
@@ -153,7 +153,7 @@ public:
   [[nodiscard]] auto reported_stress(std::size_t gp, const Eigen::VectorXd& u_e) const {
       const auto& mp = material_points_[gp];
       if constexpr (std::same_as<KinematicPolicy, continuum::UpdatedLagrangian>) {
-          const auto ref_pt = geometry_->reference_integration_point(gp);
+          const auto ref_pt = geometry_->xi(gp);
           Array Xi{};
           for (std::size_t k = 0; k < dim; ++k) Xi[k] = ref_pt[k];
           const auto kin = KinematicPolicy::template evaluate<dim>(
@@ -220,7 +220,7 @@ public:
       geometry_->node_p(i).set_num_dof(dim);
   };
 
-  constexpr inline auto num_integration_points() const noexcept { return geometry_->num_integration_points(); };
+  constexpr inline auto num_integration_points() const noexcept { return geometry_->num_points(); };
 
   constexpr inline auto bind_integration_points() noexcept{
     std::size_t count{0};
@@ -249,9 +249,9 @@ public:
     }
     else if constexpr (dim == 3){
       for (i = 0; i < num_nodes(); ++i){
-        H(0, k    ) = geometry_->H(i, X);
-        H(1, k + 1) = geometry_->H(i, X);
-        H(2, k + 2) = geometry_->H(i, X);
+        H(0, k    ) = geometry_->shape(i, X);
+        H(1, k + 1) = geometry_->shape(i, X);
+        H(2, k + 2) = geometry_->shape(i, X);
         k += dim;
       }
     }
@@ -280,9 +280,9 @@ public:
     Eigen::MatrixXd K_e = Eigen::MatrixXd::Zero(n, n);
 
     for (std::size_t gp = 0; gp < num_integration_points(); ++gp) {
-        auto   ref_pt = geometry_->reference_integration_point(gp);
+        auto   ref_pt = geometry_->xi(gp);
         double w      = geometry_->weight(gp);
-        double Jdet   = geometry_->differential_measure(ref_pt);
+        double Jdet   = geometry_->measure_density(ref_pt);
 
         Array Xi{};
         for (std::size_t k = 0; k < dim; ++k) Xi[k] = ref_pt[k];
@@ -314,9 +314,9 @@ public:
       Eigen::VectorXd f_e = Eigen::VectorXd::Zero(dim * num_nodes());
 
       for (std::size_t gp = 0; gp < num_integration_points(); ++gp) {
-          auto   ref_pt = geometry_->reference_integration_point(gp);
+          auto   ref_pt = geometry_->xi(gp);
           double w      = geometry_->weight(gp);
-          double Jdet   = geometry_->differential_measure(ref_pt);
+          double Jdet   = geometry_->measure_density(ref_pt);
 
           Array Xi{};
           for (std::size_t k = 0; k < dim; ++k) Xi[k] = ref_pt[k];
@@ -343,9 +343,9 @@ public:
       Eigen::MatrixXd K_e = Eigen::MatrixXd::Zero(dim * num_nodes(), dim * num_nodes());
 
       for (std::size_t gp = 0; gp < num_integration_points(); ++gp) {
-          auto   ref_pt = geometry_->reference_integration_point(gp);
+          auto   ref_pt = geometry_->xi(gp);
           double w      = geometry_->weight(gp);
-          double Jdet   = geometry_->differential_measure(ref_pt);
+          double Jdet   = geometry_->measure_density(ref_pt);
 
           Array Xi{};
           for (std::size_t k = 0; k < dim; ++k) Xi[k] = ref_pt[k];
@@ -425,9 +425,9 @@ public:
       if (density_ <= 0.0) return M_e;  // no mass if density not set
 
       for (std::size_t gp = 0; gp < num_integration_points(); ++gp) {
-          auto   ref_pt = geometry_->reference_integration_point(gp);
+          auto   ref_pt = geometry_->xi(gp);
           double w      = geometry_->weight(gp);
-          double Jdet   = geometry_->differential_measure(ref_pt);
+          double Jdet   = geometry_->measure_density(ref_pt);
 
           Array Xi{};
           for (std::size_t k = 0; k < dim; ++k) Xi[k] = ref_pt[k];
@@ -494,7 +494,7 @@ public:
       Eigen::VectorXd u_e = extract_element_dofs(u_local);
 
       for (std::size_t gp = 0; gp < num_integration_points(); ++gp) {
-          auto ref_pt = geometry_->reference_integration_point(gp);
+          auto ref_pt = geometry_->xi(gp);
           Array Xi{};
           for (std::size_t k = 0; k < dim; ++k) Xi[k] = ref_pt[k];
 
@@ -571,7 +571,7 @@ public:
     Eigen::VectorXd u_e = extract_element_dofs(model.state_vector());
 
     for (std::size_t gp = 0; gp < num_integration_points(); ++gp) {
-        auto ref_pt = geometry_->reference_integration_point(gp);
+        auto ref_pt = geometry_->xi(gp);
         Array Xi{};
         for (std::size_t k = 0; k < dim; ++k) Xi[k] = ref_pt[k];
 
@@ -589,10 +589,10 @@ public:
   
   // ================================= Constructors and Destructor =================================
   ContinuumElement() = delete;
-  ContinuumElement(fall_n::mesh::ElementGeometry<dim> *geometry) : geometry_{geometry} {}; // Metodo para setear materiales debe ser llamado despues de la creacion de los elementos.
+  ContinuumElement(fall_n::mesh::Cell<dim> *geometry) : geometry_{geometry} {}; // Metodo para setear materiales debe ser llamado despues de la creacion de los elementos.
 
-  ContinuumElement(fall_n::mesh::ElementGeometry<dim> *geometry, MaterialT material) : geometry_{geometry}{
-    const auto n_gp = geometry_->num_integration_points();
+  ContinuumElement(fall_n::mesh::Cell<dim> *geometry, MaterialT material) : geometry_{geometry}{
+    const auto n_gp = geometry_->num_points();
     material_points_.reserve(n_gp);
     for (std::size_t i = 0; i < n_gp; ++i){
       material_points_.emplace_back(MaterialPointT{material});

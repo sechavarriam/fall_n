@@ -122,18 +122,18 @@ struct Errors {
     double scale = 0.0;        // largest nodal displacement component
 };
 
-Errors solve_cube(fall_n::mesh::HexOrder order, int n, Field field, bool graded) {
+Errors solve_cube(fall_n::mesh::Hex order, int n, Field field, bool graded) {
     using ModelT  = Model<ThreeDimensionalMaterial, continuum::SmallStrain, 3>;
     using SolverT = fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, continuum::SmallStrain>;
 
-    fall_n::mesh::PrismaticSpec spec{.width = 1.0, .height = 1.0, .length = 1.0,
-                               .nx = n, .ny = n, .nz = n, .hex_order = order};
+    fall_n::mesh::BoxSpec spec{.width = 1.0, .height = 1.0, .length = 1.0,
+                               .nx = n, .ny = n, .nz = n, .hex = order};
     spec.origin = {0.5, 0.5, 0.0};
     if (graded) {
-        spec.x_corner_levels_local = graded_levels(n, grade_x);
-        spec.y_corner_levels_local = graded_levels(n, grade_y);
+        spec.x_levels = graded_levels(n, grade_x);
+        spec.y_levels = graded_levels(n, grade_y);
     }
-    auto [D, grid] = fall_n::mesh::make_prismatic_domain(spec);
+    auto [D, grid] = fall_n::mesh::make_box(spec);
 
     ContinuumIsotropicElasticMaterial site{modulus, poisson};
     Material<ThreeDimensionalMaterial> material{site, ElasticUpdate{}};
@@ -144,7 +144,7 @@ Errors solve_cube(fall_n::mesh::HexOrder order, int n, Field field, bool graded)
     Errors e;
     std::vector<std::size_t> interior;
     for (const auto& node : D.nodes()) {
-        if (node.num_dof() == 0) continue;  // Hex20 grids keep unused face and body centres
+        if (node.num_dofs() == 0) continue;  // Hex20 grids keep unused face and body centres
         const Vec3 x(node.coord(0), node.coord(1), node.coord(2));
         const Vec3 u = field(x);
         keep_largest(e.scale, u.cwiseAbs().maxCoeff());
@@ -164,7 +164,7 @@ Errors solve_cube(fall_n::mesh::HexOrder order, int n, Field field, bool graded)
     const PetscScalar* values = nullptr;
     VecGetArrayRead(model.state_vector(), &values);
     for (const auto& node : D.nodes()) {
-        const auto dofs = node.dof_index();
+        const auto dofs = node.dofs();
         if (dofs.size() < 3) continue;
         uh[node.id()] = Vec3(values[dofs[0]], values[dofs[1]], values[dofs[2]]);
     }
@@ -192,13 +192,13 @@ Errors solve_cube(fall_n::mesh::HexOrder order, int n, Field field, bool graded)
             for (std::size_t b = 0; b < 4; ++b) {
                 for (std::size_t c = 0; c < 4; ++c) {
                     const std::array<double, 3> xi{point[a], point[b], point[c]};
-                    const auto x = g->map_local_point(xi);
+                    const auto x = g->position(xi);
                     Vec3 u_h = Vec3::Zero();
                     for (std::size_t i = 0; i < g->num_nodes(); ++i) {
-                        u_h += g->H(i, xi) * uh[g->node_p(i).id()];
+                        u_h += g->shape(i, xi) * uh[g->node_p(i).id()];
                     }
                     const Vec3 d = u_h - field(Vec3(x[0], x[1], x[2]));
-                    l2 += weight[a] * weight[b] * weight[c] * g->differential_measure(xi) *
+                    l2 += weight[a] * weight[b] * weight[c] * g->measure_density(xi) *
                           d.squaredNorm();
                 }
             }
@@ -213,12 +213,12 @@ Errors solve_cube(fall_n::mesh::HexOrder order, int n, Field field, bool graded)
     const int step = grid.step;
     double closed = 0.0;
     for (int i = 0; i < n; ++i) {
-        const double hx = grid.x_coordinate(step * (i + 1)) - grid.x_coordinate(step * i);
+        const double hx = grid.x(step * (i + 1)) - grid.x(step * i);
         for (int j = 0; j < n; ++j) {
-            const double hy = grid.y_coordinate(step * (j + 1)) - grid.y_coordinate(step * j);
+            const double hy = grid.y(step * (j + 1)) - grid.y(step * j);
             for (int k = 0; k < n; ++k) {
                 const double hz =
-                    grid.z_coordinate(step * (k + 1)) - grid.z_coordinate(step * k);
+                    grid.z(step * (k + 1)) - grid.z(step * k);
                 closed += hx * hy * hz * (std::pow(0.5 * hx, 6) + std::pow(0.5 * hy, 6)) *
                           8.0 / 105.0;
             }
@@ -228,7 +228,7 @@ Errors solve_cube(fall_n::mesh::HexOrder order, int n, Field field, bool graded)
     return e;
 }
 
-std::vector<Errors> refine(fall_n::mesh::HexOrder order, const std::vector<int>& sizes,
+std::vector<Errors> refine(fall_n::mesh::Hex order, const std::vector<int>& sizes,
                            Field field) {
     std::vector<Errors> out;
     for (const int n : sizes) out.push_back(solve_cube(order, n, field, true));
@@ -260,15 +260,15 @@ double finest_order(const std::vector<Errors>& errors, double Errors::*measure) 
     return fall_n::test::observed_order(errors[last - 1].*measure, errors[last].*measure, 2.0);
 }
 
-const char* family(fall_n::mesh::HexOrder order) {
-    return order == fall_n::mesh::HexOrder::Serendipity ? "hex20" : "hex27";
+const char* family(fall_n::mesh::Hex order) {
+    return order == fall_n::mesh::Hex::hex20 ? "hex20" : "hex27";
 }
 
 }  // namespace
 
 TEST_CASE("Hex20 and Hex27 reproduce a quadratic harmonic field on graded meshes") {
     const std::vector<int> sizes{2, 4};
-    for (const auto order : {fall_n::mesh::HexOrder::Serendipity, fall_n::mesh::HexOrder::Quadratic}) {
+    for (const auto order : {fall_n::mesh::Hex::hex20, fall_n::mesh::Hex::hex27}) {
         const auto errors = refine(order, sizes, quadratic_field);
         double nodal = 0.0;
         double l2 = 0.0;
@@ -287,7 +287,7 @@ TEST_CASE("Hex20 and Hex27 reproduce a quadratic harmonic field on graded meshes
 
 TEST_CASE("Hex8 converges at second order for a cubic harmonic field") {
     const std::vector<int> sizes{2, 4, 8, 16};
-    const auto errors = refine(fall_n::mesh::HexOrder::Linear, sizes, cubic_field);
+    const auto errors = refine(fall_n::mesh::Hex::hex8, sizes, cubic_field);
     INFO("hex8" << table(sizes, errors));
     report("hex8 cubic field, order in h of the L2 error, n = 8 to 16",
            finest_order(errors, &Errors::l2), 2.0, order_tol, source_l2);
@@ -307,7 +307,7 @@ TEST_CASE("Hex8 converges at second order for a cubic harmonic field") {
 // no order here; the L2 order is the theoretical 3.
 TEST_CASE("Hex20 and Hex27 converge at third order for a cubic harmonic field") {
     const std::vector<int> sizes{2, 4, 8};
-    for (const auto order : {fall_n::mesh::HexOrder::Serendipity, fall_n::mesh::HexOrder::Quadratic}) {
+    for (const auto order : {fall_n::mesh::Hex::hex20, fall_n::mesh::Hex::hex27}) {
         const auto errors = refine(order, sizes, cubic_field);
         double nodal = 0.0;
         double closed = 0.0;
@@ -336,7 +336,7 @@ TEST_CASE("Hex20 and Hex27 converge at third order for a cubic harmonic field") 
 // the nodal values solve the discrete equations. This is why the convergence cases above
 // use graded meshes.
 TEST_CASE("Hex8 is exact at the nodes of a uniform mesh for the cubic field") {
-    const Errors e = solve_cube(fall_n::mesh::HexOrder::Linear, 4, cubic_field, false);
+    const Errors e = solve_cube(fall_n::mesh::Hex::hex8, 4, cubic_field, false);
     report("hex8 cubic field, uniform n = 4, largest nodal error", e.nodal_max, 0.0,
            exact_tol * e.scale, "exact: symmetric stencil on a uniform grid");
 }

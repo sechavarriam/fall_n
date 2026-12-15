@@ -157,11 +157,11 @@ std::size_t lumped_projection_weights_into(const GeometryLike& geom, double* out
     const auto nn = geom.num_nodes();
     for (std::size_t i = 0; i < nn; ++i) out[i] = 0.0;
 
-    for (std::size_t g = 0; g < geom.num_integration_points(); ++g) {
-        const auto xi = geom.reference_integration_point(g);
-        const double wJ = geom.weight(g) * geom.differential_measure(xi);
+    for (std::size_t g = 0; g < geom.num_points(); ++g) {
+        const auto xi = geom.xi(g);
+        const double wJ = geom.weight(g) * geom.measure_density(xi);
         for (std::size_t i = 0; i < nn; ++i) {
-            out[i] += geom.H(i, xi) * wJ;
+            out[i] += geom.shape(i, xi) * wJ;
         }
     }
 
@@ -568,16 +568,16 @@ private:
         mesh_points_->Modified();
 
         // ── Elements ─────────────────────────────────────────────────────
-        mesh_grid_->Allocate(static_cast<vtkIdType>(domain.num_elements()));
+        mesh_grid_->Allocate(static_cast<vtkIdType>(domain.num_cells()));
         mesh_grid_->SetPoints(mesh_points_);
 
         constexpr std::size_t MAX_VTK_NODES = 64;
         vtkIdType ordered_ids[MAX_VTK_NODES];
 
-        for (auto& elem : domain.elements()) {
+        for (auto& elem : domain.cells()) {
             auto nn = fall_n::vtk::ordered_node_ids(elem, ordered_ids);
             auto ct = fall_n::vtk::cell_type_from(
-                elem.topological_dimension(), elem.num_nodes());
+                elem.tdim(), elem.num_nodes());
             mesh_grid_->InsertNextCell(
                 ct, static_cast<vtkIdType>(nn), ordered_ids);
         }
@@ -608,7 +608,7 @@ private:
                 }
             };
 
-        for (const auto& elem : domain.elements()) {
+        for (const auto& elem : domain.cells()) {
             for (const auto& gp : elem.integration_points()) {
                 const auto gp_id = static_cast<std::size_t>(gp.id());
                 if constexpr (dim == 3) {
@@ -636,7 +636,7 @@ private:
         gauss_grid_->Allocate(static_cast<vtkIdType>(n_gp));
         gauss_grid_->SetPoints(gauss_points_);
 
-        for (auto& elem : domain.elements()) {
+        for (auto& elem : domain.cells()) {
             for (auto& gp : elem.integration_points()) {
                 const vtkIdType point_id = gp.id();
                 gauss_grid_->InsertNextCell(VTK_VERTEX, 1, &point_id);
@@ -835,17 +835,17 @@ private:
         gauss_displacement.resize(domain.num_integration_points() * dim, 0.0);
 
         std::size_t gp_offset = 0;
-        for (const auto& geom : domain.elements()) {
+        for (const auto& geom : domain.cells()) {
             const auto nn  = geom.num_nodes();
-            const auto ngp = geom.num_integration_points();
+            const auto ngp = geom.num_points();
 
             for (std::size_t g = 0; g < ngp; ++g) {
-                const auto xi = geom.reference_integration_point(g);
+                const auto xi = geom.xi(g);
                 double* target =
                     gauss_displacement.data() + (gp_offset + g) * dim;
 
                 for (std::size_t i = 0; i < nn; ++i) {
-                    const double Ni = geom.H(i, xi);
+                    const double Ni = geom.shape(i, xi);
                     const auto node_id = static_cast<std::size_t>(geom.node(i));
                     const double* nodal_u =
                         displacement->data.data() + node_id * dim;
@@ -1065,13 +1065,13 @@ private:
             const auto ngp  = element.num_integration_points();
 
             for (std::size_t g = 0; g < ngp; ++g) {
-                auto   xi   = geom->reference_integration_point(g);
+                auto   xi   = geom->xi(g);
                 double w     = geom->weight(g);
-                double Jdet  = geom->differential_measure(xi);
+                double Jdet  = geom->measure_density(xi);
                 double wJ    = w * Jdet;
 
                 for (std::size_t i = 0; i < nn; ++i) {
-                    double Ni      = geom->H(i, xi);
+                    double Ni      = geom->shape(i, xi);
                     double contrib = Ni * wJ;
 
                     auto node_id = geom->node(i);
@@ -1147,9 +1147,9 @@ private:
             std::vector<double> f_bar(ncomp, 0.0);
 
             for (std::size_t g = 0; g < ngp; ++g) {
-                auto   xi   = geom->reference_integration_point(g);
+                auto   xi   = geom->xi(g);
                 double w    = geom->weight(g);
-                double Jdet = geom->differential_measure(xi);
+                double Jdet = geom->measure_density(xi);
                 double wJ   = w * Jdet;
                 Ve += wJ;
 
@@ -1210,17 +1210,17 @@ private:
 
         std::size_t gp_offset = 0;
 
-        for (const auto& geom : domain.elements()) {
+        for (const auto& geom : domain.cells()) {
             const auto nn   = geom.num_nodes();
-            const auto ngp  = geom.num_integration_points();
+            const auto ngp  = geom.num_points();
 
             double Ve = 0.0;
             std::vector<double> f_bar(ncomp, 0.0);
 
             for (std::size_t g = 0; g < ngp; ++g) {
-                auto   xi   = geom.reference_integration_point(g);
+                auto   xi   = geom.xi(g);
                 double w    = geom.weight(g);
-                double Jdet = geom.differential_measure(xi);
+                double Jdet = geom.measure_density(xi);
                 double wJ   = w * Jdet;
                 Ve += wJ;
 
@@ -1292,10 +1292,10 @@ private:
             const auto ngp = element.num_integration_points();
 
             for (std::size_t g = 0; g < ngp; ++g) {
-                const auto xi = geom->reference_integration_point(g);
-                const auto x = geom->map_local_point(xi);
+                const auto xi = geom->xi(g);
+                const auto x = geom->position(xi);
                 const double sample_weight =
-                    std::abs(geom->weight(g) * geom->differential_measure(xi));
+                    std::abs(geom->weight(g) * geom->measure_density(xi));
 
                 PatchRecoveryObservation<dim> observation{
                     .coord = x,
@@ -1532,7 +1532,7 @@ public:
             if (node_id >= model_->get_domain().num_nodes()) {
                 continue;
             }
-            const auto dofs = node.dof_index();
+            const auto dofs = node.dofs();
             for (std::size_t d = 0; d < dim && d < dofs.size(); ++d) {
                 const PetscInt idx = dofs[d];
                 if (idx < 0 || idx >= local_size) {
@@ -1951,7 +1951,7 @@ public:
             FractureHistoryBuffers fracture_history;
 
             const auto& model_elements = model_->elements();
-            const auto& domain_elements = domain.elements();
+            const auto& domain_elements = domain.cells();
 
             std::size_t elem_idx = 0;
             for (const auto& element : model_elements) {
@@ -1964,7 +1964,7 @@ public:
                 // TrussElement reports 1 material point but geometry
                 // has 2 quadrature points).
                 const auto ngp_geom =
-                    domain_elements[elem_idx].num_integration_points();
+                    domain_elements[elem_idx].num_points();
 
                 if (records.empty()) {
                     // Zero-fill for elements without export data
@@ -2326,7 +2326,7 @@ public:
             std::vector<double> parent_element_id(
                 n_gp, gauss_parent_element_id_);
 
-            for (const auto& elem : model_->get_domain().elements()) {
+            for (const auto& elem : model_->get_domain().cells()) {
                 for (const auto& gp : elem.integration_points()) {
                     const auto id = static_cast<std::size_t>(gp.id());
                     if (id >= n_gp) {

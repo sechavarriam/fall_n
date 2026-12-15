@@ -45,7 +45,7 @@ namespace fall_n::mesh::msh::detail {
     struct EntityPoint
     {
         int tag{};
-        double X{}, Y{}, Z{};
+        double x{}, y{}, z{};
         std::size_t num_physical_tags{};
         std::vector<int> physical_tags;
     };
@@ -58,11 +58,11 @@ namespace fall_n::mesh::msh::detail {
 
         std::size_t  num_physical_tags{};
         std::vector<int> physical_tags;
-        std::size_t  num_bounding_entities{}; // numBoundingPoints, numBoundingCurves, numBoundingSurfaces
-        std::vector<int> bounding_entities;
+        std::size_t  num_bounds{}; // numBoundingPoints, numBoundingCurves, numBoundingSurfaces
+        std::vector<int> bounds;
     };
 
-    struct EntitiesInfo
+    struct EntitySection
     {
         std::array<std::size_t, 4> num_entities{0, 0, 0, 0}; // numPoints(size_t) numCurves(size_t) numSurfaces(size_t) numVolumes(size_t)
 
@@ -71,7 +71,7 @@ namespace fall_n::mesh::msh::detail {
         std::vector<Entity>      surfaces;
         std::vector<Entity>      volumes;
 
-        EntitiesInfo(std::string_view keword_info)
+        EntitySection(std::string_view keword_info)
         {
             std::size_t char_pos{0};
             auto line_limit = keword_info.find_first_of('\n');

@@ -43,16 +43,16 @@
 
 // namespace mesh {
 namespace fall_n::mesh::msh::detail {
-    class MSHReader
+    class Reader
     {
         using MeshFormat          = MeshFormatInfo;
-        using PhysicalNames       = std::optional<PhysicalNamesInfo>;
-        using Entities            = std::optional<EntitiesInfo>;
-        using Nodes               = NodesInfo;
-        using Elements            = ElementInfo;
+        using PhysicalNames       = std::optional<NameSection>;
+        using Entities            = std::optional<EntitySection>;
+        using Nodes               = NodeSection;
+        using Elements            = ElementSection;
 
                 // https://stackoverflow.com/questions/71882752/c-constexpr-stdarray-of-string-literals
-        static constexpr std::array msh_keywords{
+        static constexpr std::array keywords{
             "$MeshFormat",             // 0  //required always
             "$EndMeshFormat",          // 1  //required always
             "$PhysicalNames",          // 2
@@ -82,23 +82,23 @@ namespace fall_n::mesh::msh::detail {
         };
 
     public:
-        MeshFormat          mesh_format_info_;
-        PhysicalNames       physical_names_info_;
-        Entities            entities_info_;
-        Nodes               nodes_info_;
-        Elements            elements_info_;
+        MeshFormat          format;
+        PhysicalNames       names;
+        Entities            entities;
+        Nodes               nodes;
+        Elements            elements;
     
 
         // Position of each keyword in the buffer; npos when the file omits it.
-        std::array<std::size_t, msh_keywords.size()> keyword_position_{
+        std::array<std::size_t, keywords.size()> keyword_position_{
             []() {
-                std::array<std::size_t, msh_keywords.size()> arr{};
+                std::array<std::size_t, keywords.size()> arr{};
                 arr.fill(std::string::npos);
                 return arr;
             }()};
 
-        std::string filename_;
-        std::string buffer_; // Podría ser un char*
+        std::string path_;
+        std::string text_; // Podría ser un char*
 
     private:
         /// Text between the keyword N and its end keyword N + 1, without the
@@ -109,9 +109,9 @@ namespace fall_n::mesh::msh::detail {
             const std::size_t begin = keyword_position_[N];
             const std::size_t end = keyword_position_[N + 1];
             if (begin == std::string::npos || end == std::string::npos) return std::nullopt;
-            const std::size_t pos = begin + std::string_view{msh_keywords[N]}.size() + 1;
+            const std::size_t pos = begin + std::string_view{keywords[N]}.size() + 1;
             if (end < pos) return std::nullopt;
-            return std::string_view{buffer_}.substr(pos, end - pos);
+            return std::string_view{text_}.substr(pos, end - pos);
         }
 
         /// A required section, or std::runtime_error naming the file.
@@ -119,35 +119,35 @@ namespace fall_n::mesh::msh::detail {
         [[nodiscard]] std::string_view required_section() const
         {
             if (const auto text = view_keyword_info<N>()) return *text;
-            throw std::runtime_error("MSHReader: section " + std::string{msh_keywords[N]}
-                                     + " missing in '" + filename_ + "'");
+            throw std::runtime_error("MSHReader: section " + std::string{keywords[N]}
+                                     + " missing in '" + path_ + "'");
         }
 
     public:
-        MSHReader(std::string_view filename) : filename_(filename)
+        Reader(std::string_view filename) : path_(filename)
         {
             // https://stackoverflow.com/questions/18398167/how-to-copy-a-txt-file-to-a-char-array-in-c
-            std::ifstream in(filename_);
+            std::ifstream in(path_);
             if (!in) {
                 throw std::runtime_error(
-                    "MSHReader: cannot open file '" + std::string(filename_) + "'");
+                    "MSHReader: cannot open file '" + std::string(path_) + "'");
             }
 
-            buffer_ = std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            text_ = std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 
             std::size_t i = 0;
-            for (auto const &keyword : msh_keywords)
+            for (auto const &keyword : keywords)
             {                                            // TODO: factor into a set_positions() helper.
-                std::size_t pos = buffer_.find(keyword); // Could exploit the keyword order to be more efficient.
+                std::size_t pos = text_.find(keyword); // Could exploit the keyword order to be more efficient.
                 if (pos != std::string::npos) keyword_position_[i] = pos;
                 ++i;
             }
 
-            mesh_format_info_ = MeshFormat(required_section<0>());
-            if (const auto text = view_keyword_info<2>()) physical_names_info_.emplace(*text);
-            if (const auto text = view_keyword_info<4>()) entities_info_.emplace(*text);
-            nodes_info_ = Nodes(required_section<8>());
-            elements_info_ = Elements(required_section<10>());
+            format = MeshFormat(required_section<0>());
+            if (const auto text = view_keyword_info<2>()) names.emplace(*text);
+            if (const auto text = view_keyword_info<4>()) entities.emplace(*text);
+            nodes = Nodes(required_section<8>());
+            elements = Elements(required_section<10>());
 
         };
     };

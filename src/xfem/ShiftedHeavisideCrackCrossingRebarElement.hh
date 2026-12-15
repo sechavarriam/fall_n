@@ -141,7 +141,7 @@ private:
         DofSlotKind kind{DofSlotKind::enriched_jump};
     };
 
-    mesh::ElementGeometry<dim>* geometry_{nullptr};
+    mesh::Cell<dim>* geometry_{nullptr};
     std::optional<Material<UniaxialMaterial>> material_{};
     CrackCrossingRebarBridgeLawKind law_kind_{
         CrackCrossingRebarBridgeLawKind::material_strain};
@@ -161,7 +161,7 @@ private:
 
     [[nodiscard]] double shape_(std::size_t node) const
     {
-        return geometry_->H(
+        return geometry_->shape(
             node,
             std::span<const double>{
                 local_coordinates_.data(),
@@ -181,7 +181,7 @@ private:
         dof_indices_.reserve(standard_slots + num_nodes() * dim);
 
         for (std::size_t node = 0; node < num_nodes(); ++node) {
-            const auto node_dofs = geometry_->node_p(node).dof_index();
+            const auto node_dofs = geometry_->node_p(node).dofs();
             if (axis_frame_kind_ ==
                 CrackCrossingRebarAxisFrameKind::corotational_host) {
                 if (node_dofs.size() < dim) {
@@ -397,7 +397,7 @@ public:
     ShiftedHeavisideCrackCrossingRebarElement() = delete;
 
     ShiftedHeavisideCrackCrossingRebarElement(
-        mesh::ElementGeometry<dim>* geometry,
+        mesh::Cell<dim>* geometry,
         Material<UniaxialMaterial> material,
         std::array<double, dim> local_coordinates,
         Eigen::Vector3d axis,
@@ -435,7 +435,7 @@ public:
     }
 
     ShiftedHeavisideCrackCrossingRebarElement(
-        mesh::ElementGeometry<dim>* geometry,
+        mesh::Cell<dim>* geometry,
         Material<UniaxialMaterial> material,
         std::array<double, dim> local_coordinates,
         Eigen::Vector3d axis,
@@ -452,7 +452,7 @@ public:
     {}
 
     ShiftedHeavisideCrackCrossingRebarElement(
-        mesh::ElementGeometry<dim>* geometry,
+        mesh::Cell<dim>* geometry,
         std::array<double, dim> local_coordinates,
         Eigen::Vector3d axis,
         double area,
@@ -494,7 +494,7 @@ public:
     }
 
     ShiftedHeavisideCrackCrossingRebarElement(
-        mesh::ElementGeometry<dim>* geometry,
+        mesh::Cell<dim>* geometry,
         std::array<double, dim> local_coordinates,
         Eigen::Vector3d axis,
         double area,
@@ -522,7 +522,7 @@ public:
 
     [[nodiscard]] constexpr PetscInt sieve_id() const noexcept
     {
-        return geometry_->sieve_id();
+        return geometry_->plex_id();
     }
 
     [[nodiscard]] double area() const noexcept { return area_; }
@@ -536,7 +536,7 @@ public:
                 continue;
             }
             auto& host = geometry_->node_p(node);
-            if (host.num_dof() <
+            if (host.num_dofs() <
                 ShiftedHeavisideDofLayout<dim>::total_dofs) {
                 host.set_num_dof(
                     ShiftedHeavisideDofLayout<dim>::total_dofs);

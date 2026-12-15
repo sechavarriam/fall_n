@@ -152,7 +152,7 @@ struct SectionProperties {
         .nx = 2,
         .ny = 2,
         .nz = kLayers,
-        .hex_order = mesh::HexOrder::Quadratic,
+        .hex_order = mesh::Hex::hex27,
     };
 }
 
@@ -225,15 +225,15 @@ using QuadratureWeights = std::vector<std::vector<double>>;
 [[nodiscard]] QuadratureWeights quadrature_weights(Domain<3>& domain)
 {
     QuadratureWeights weights;
-    weights.reserve(domain.num_elements());
-    for (auto& geometry : domain.elements()) {
+    weights.reserve(domain.num_cells());
+    for (auto& geometry : domain.cells()) {
         std::vector<double> element_weights;
-        element_weights.reserve(geometry.num_integration_points());
-        for (std::size_t gp = 0; gp < geometry.num_integration_points(); ++gp) {
+        element_weights.reserve(geometry.num_points());
+        for (std::size_t gp = 0; gp < geometry.num_points(); ++gp) {
             element_weights.push_back(
                 geometry.weight(gp)
-                * geometry.differential_measure(
-                    geometry.reference_integration_point(gp)));
+                * geometry.measure_density(
+                    geometry.xi(gp)));
         }
         weights.push_back(std::move(element_weights));
     }
@@ -300,10 +300,10 @@ void build_cantilever_mesh(Domain<3>& domain)
     }
     for (int e = 0; e < kBeamElements; ++e) {
         PetscInt conn[2] = {e, e + 1};
-        static_cast<void>(domain.make_element<mesh::LagrangeElement<3, 2>>(
+        static_cast<void>(domain.make_element<mesh::Lagrange<3, 2>>(
             gauss::Legendre<1>{}, static_cast<std::size_t>(e), conn));
     }
-    domain.assemble_sieve();
+    domain.build();
 }
 
 [[nodiscard]] StructPolicy::container_type elastic_beam_elements(Domain<3>& domain)
@@ -315,8 +315,8 @@ void build_cantilever_mesh(Domain<3>& domain)
     Material<TimoshenkoBeam3D> material{section_law, ElasticUpdate{}};
 
     StructPolicy::container_type elements;
-    elements.reserve(domain.num_elements());
-    for (auto& geometry : domain.elements()) {
+    elements.reserve(domain.num_cells());
+    for (auto& geometry : domain.cells()) {
         elements.emplace_back(BeamElemT{&geometry, material});
     }
     return elements;
@@ -339,7 +339,7 @@ void clamp_and_load(StructModel& model, const std::array<double, 6>& tip_load)
     const PetscScalar* values = nullptr;
     VecGetArrayRead(model.state_vector(), &values);
     std::size_t k = 0;
-    for (const auto index : node.dof_index()) {
+    for (const auto index : node.dofs()) {
         if (k < out.size()) {
             out[k++] = values[index];
         }

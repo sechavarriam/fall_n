@@ -161,7 +161,7 @@ std::size_t ordered_node_ids(const ElementLike& elem, vtkIdType* out) {
     constexpr std::size_t MAX = 64;
     vtkIdType perm[MAX];
     const auto nn = elem.num_nodes();
-    const auto td = elem.topological_dimension();
+    const auto td = elem.tdim();
     node_ordering_into(td, nn, perm);
 
     for (std::size_t i = 0; i < nn; ++i) {

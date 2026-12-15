@@ -231,7 +231,7 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[2] Building structural domain...");
 
-    auto [domain, grid] = mesh::make_building_domain({
+    auto [domain, grid] = mesh::make_building({
         .x_axes       = {X_GRID.begin(), X_GRID.end()},
         .y_axes       = {Y_GRID.begin(), Y_GRID.end()},
         .num_stories  = NUM_STORIES,
@@ -299,7 +299,7 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[4] Assembling structural model (frame-only, no slabs)...");
 
-    std::vector<const mesh::ElementGeometry<3>*> shell_geoms;
+    std::vector<const mesh::Cell<3>*> shell_geoms;
     std::vector<StructuralElement> elements =
         StructuralModelBuilder<
             BeamElemT,
@@ -536,8 +536,8 @@ int main(int argc, char* argv[]) {
         ek.element_id   = e_idx;
         ek.kin_A        = kin_A;
         ek.kin_B        = kin_B;
-        ek.endpoint_A   = beam_ptr->geometry().map_local_point(xi_end_A);
-        ek.endpoint_B   = beam_ptr->geometry().map_local_point(xi_end_B);
+        ek.endpoint_A   = beam_ptr->geometry().position(xi_end_A);
+        ek.endpoint_B   = beam_ptr->geometry().position(xi_end_B);
         ek.up_direction = std::array<double,3>{1.0, 0.0, 0.0};
         return ek;
     };

@@ -251,18 +251,18 @@ int main(int argc, char* argv[]) {
 
     for (auto [base, top] : col_pairs) {
         PetscInt conn[2] = {base, top};
-        auto& geom = domain.make_element<mesh::LagrangeElement<3, 2>>(
+        auto& geom = domain.make_element<mesh::Lagrange<3, 2>>(
             gauss::Legendre<2>{}, tag++, conn);
-        geom.set_physical_group("Columns");
+        geom.set_group("Columns");
     }
 
     // MITC16 slab: 16-node bicubic shell element
     {
         PetscInt slab_conn[16];
         for (int i = 0; i < 16; ++i) slab_conn[i] = 4 + i;
-        auto& geom = domain.make_element<mesh::LagrangeElement<3, 4, 4>>(
+        auto& geom = domain.make_element<mesh::Lagrange<3, 4, 4>>(
             gauss::Legendre<4, 4>{}, tag++, slab_conn);
-        geom.set_physical_group("Slabs");
+        geom.set_group("Slabs");
     }
 
     std::println("  Columns       : 4  (2-node beams)");
@@ -270,7 +270,7 @@ int main(int argc, char* argv[]) {
     std::println("  Plan          : {} × {} m,  height = {} m", LX, LY, H);
 
     // Finalize DMPlex sieve from the manually-built domain
-    domain.assemble_sieve();
+    domain.build();
 
     // ─────────────────────────────────────────────────────────────────────
     //  3. RC fiber section for columns
@@ -308,7 +308,7 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[5] Assembling structural model...");
 
-    std::vector<const mesh::ElementGeometry<3>*> shell_geoms;
+    std::vector<const mesh::Cell<3>*> shell_geoms;
 
     auto builder = StructuralModelBuilder<
         BeamElemT, ShellElemT,
@@ -569,8 +569,8 @@ int main(int argc, char* argv[]) {
         ek.element_id   = e_idx;
         ek.kin_A        = kin_A;
         ek.kin_B        = kin_B;
-        ek.endpoint_A   = beam->geometry().map_local_point(std::array{-1.0});
-        ek.endpoint_B   = beam->geometry().map_local_point(std::array{+1.0});
+        ek.endpoint_A   = beam->geometry().position(std::array{-1.0});
+        ek.endpoint_B   = beam->geometry().position(std::array{+1.0});
         ek.up_direction = std::array<double,3>{1.0, 0.0, 0.0};
         return ek;
     };
@@ -603,7 +603,7 @@ int main(int argc, char* argv[]) {
         .nx = SUB_NX,
         .ny = SUB_NY,
         .nz = SUB_NZ,
-        .hex_order = mesh::HexOrder::Quadratic,
+        .hex_order = mesh::Hex::hex27,
         .rebar_bars = std::move(bars),
         .rebar_E  = STEEL_E,
         .rebar_fy = STEEL_FY,

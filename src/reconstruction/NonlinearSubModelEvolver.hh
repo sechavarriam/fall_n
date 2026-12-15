@@ -334,10 +334,10 @@ class BasicNonlinearSubModelEvolver {
             auto& ids = layer_node_ids_[static_cast<std::size_t>(k)];
             const int iz = grid.step * k;
             ids.reserve(static_cast<std::size_t>(
-                grid.nodes_x() * grid.nodes_y()));
-            for (int iy = 0; iy < grid.nodes_y(); ++iy) {
-                for (int ix = 0; ix < grid.nodes_x(); ++ix) {
-                    if (grid.active_node_for_order(ix, iy, iz)) {
+                grid.num_nodes_x() * grid.num_nodes_y()));
+            for (int iy = 0; iy < grid.num_nodes_y(); ++iy) {
+                for (int ix = 0; ix < grid.num_nodes_x(); ++ix) {
+                    if (grid.is_active(ix, iy, iz)) {
                         ids.push_back(grid.node_id(ix, iy, iz));
                     }
                 }
@@ -1507,7 +1507,7 @@ public:
         stations.reserve(static_cast<std::size_t>(grid.nz) + 1u);
         for (int k = 0; k <= grid.nz; ++k) {
             stations.push_back(
-                2.0 * grid.z_coordinate(grid.step * k) / length - 1.0);
+                2.0 * grid.z(grid.step * k) / length - 1.0);
         }
         return stations;
     }
@@ -2178,11 +2178,11 @@ private:
         std::vector<FEM_Element> elems;
 
         const std::size_t rebar_first = sub_->has_rebar()
-            ? sub_->rebar_range.first : sub_->domain.num_elements();
+            ? sub_->rebar_range.first : sub_->domain.num_cells();
 
         {
             std::size_t idx = 0;
-            for (auto& geom : sub_->domain.elements()) {
+            for (auto& geom : sub_->domain.cells()) {
                 if (idx >= rebar_first) break;
                 elems.emplace_back(ContElem{&geom, mat});
                 ++idx;
@@ -2198,7 +2198,7 @@ private:
             for (std::size_t i = sub_->rebar_range.first;
                  i < sub_->rebar_range.last; ++i)
             {
-                auto& geom = sub_->domain.elements()[i];
+                auto& geom = sub_->domain.cells()[i];
                 double area = sub_->rebar_areas[bar_idx / static_cast<std::size_t>(nz)];
                 if (sub_->rebar_line_num_nodes == 3) {
                     elems.emplace_back(

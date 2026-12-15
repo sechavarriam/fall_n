@@ -233,7 +233,7 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[2] Building L-shaped structural domain...");
 
-    auto [domain, grid] = mesh::make_building_domain({
+    auto [domain, grid] = mesh::make_building({
         .x_axes          = {X_GRID.begin(), X_GRID.end()},
         .y_axes          = {Y_GRID.begin(), Y_GRID.end()},
         .num_stories     = NUM_STORIES,
@@ -295,7 +295,7 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[4] Assembling structural model (frame-only)...");
 
-    std::vector<const mesh::ElementGeometry<3>*> shell_geoms;
+    std::vector<const mesh::Cell<3>*> shell_geoms;
     std::vector<StructuralElement> elements =
         StructuralModelBuilder<
             BeamElemT, ShellElemT,
@@ -531,8 +531,8 @@ int main(int argc, char* argv[]) {
         ek.element_id  = e_idx;
         ek.kin_A       = kin_A;
         ek.kin_B       = kin_B;
-        ek.endpoint_A  = beam->geometry().map_local_point(std::array{-1.0});
-        ek.endpoint_B  = beam->geometry().map_local_point(std::array{+1.0});
+        ek.endpoint_A  = beam->geometry().position(std::array{-1.0});
+        ek.endpoint_B  = beam->geometry().position(std::array{+1.0});
         ek.up_direction = std::array<double,3>{1.0, 0.0, 0.0};
         return ek;
     };
@@ -549,7 +549,7 @@ int main(int argc, char* argv[]) {
         .nx = SUB_NX,
         .ny = SUB_NY,
         .nz = SUB_NZ,
-        .hex_order = mesh::HexOrder::Quadratic,  // Hex27
+        .hex_order = mesh::Hex::hex27,  // Hex27
     });
 
     const auto ms_report = coordinator.report();

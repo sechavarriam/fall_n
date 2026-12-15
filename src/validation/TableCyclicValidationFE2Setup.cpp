@@ -39,9 +39,9 @@ FE2CaseContext build_fe2_case_context(
     }};
     for (auto [base, top] : col_pairs) {
         PetscInt conn[2] = {base, top};
-        auto& g = domain.make_element<mesh::LagrangeElement<3, 2>>(
+        auto& g = domain.make_element<mesh::Lagrange<3, 2>>(
             gauss::Legendre<2>{}, tag++, conn);
-        g.set_physical_group("Columns");
+        g.set_group("Columns");
     }
 
     {
@@ -49,12 +49,12 @@ FE2CaseContext build_fe2_case_context(
         for (int i = 0; i < 16; ++i) {
             slab_conn[i] = 4 + i;
         }
-        auto& g = domain.make_element<mesh::LagrangeElement<3, 4, 4>>(
+        auto& g = domain.make_element<mesh::Lagrange<3, 4, 4>>(
             gauss::Legendre<4, 4>{}, tag++, slab_conn);
-        g.set_physical_group("Slabs");
+        g.set_group("Slabs");
     }
 
-    domain.assemble_sieve();
+    domain.build();
 
     const auto col_mat = make_rc_column_section({
         .b = COL_B, .h = COL_H, .cover = COL_CVR,
@@ -108,8 +108,8 @@ FE2CaseContext build_fe2_case_context(
         ek.element_id = e_idx;
         ek.kin_A = kin_A;
         ek.kin_B = kin_B;
-        ek.endpoint_A = beam->geometry().map_local_point(std::array{-1.0});
-        ek.endpoint_B = beam->geometry().map_local_point(std::array{+1.0});
+        ek.endpoint_A = beam->geometry().position(std::array{-1.0});
+        ek.endpoint_B = beam->geometry().position(std::array{+1.0});
         ek.up_direction = std::array<double, 3>{1.0, 0.0, 0.0};
         return ek;
     };
@@ -139,7 +139,7 @@ FE2CaseContext build_fe2_case_context(
         .nx = SUB_NX,
         .ny = SUB_NY,
         .nz = SUB_NZ,
-        .hex_order = mesh::HexOrder::Quadratic,
+        .hex_order = mesh::Hex::hex27,
         .rebar_bars = std::move(bars),
         .rebar_E = STEEL_E,
         .rebar_fy = STEEL_FY,

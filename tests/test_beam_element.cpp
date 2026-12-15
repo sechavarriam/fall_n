@@ -27,9 +27,9 @@
 // Caller owns the returned ElementGeometry.
 struct Beam2DFixture {
     fall_n::Node<2> n0, n1;
-    fall_n::mesh::LagrangeElement<2, 2> element;           // 2-node line in 2D
+    fall_n::mesh::Lagrange<2, 2> element;           // 2-node line in 2D
     fall_n::gauss::Legendre<2> integrator;
-    fall_n::mesh::ElementGeometry<2> geom;
+    fall_n::mesh::Cell<2> geom;
 
     // Section properties:  C = diag(EA, EI, kGA)
     //   E=10, G=5, A=10, I=1, k=1.0
@@ -43,7 +43,7 @@ struct Beam2DFixture {
         , element{std::array<fall_n::Node<2>*, 2>{&n0, &n1}}
         , geom{element, integrator}
     {
-        geom.set_sieve_id(0);
+        geom.set_plex_id(0);
     }
 
     auto make_beam() {
@@ -54,9 +54,9 @@ struct Beam2DFixture {
 // Build a 2-node line ElementGeometry<3> for 3D beams.
 struct Beam3DFixture {
     fall_n::Node<3> n0, n1;
-    fall_n::mesh::LagrangeElement<3, 2> element;           // 2-node line in 3D
+    fall_n::mesh::Lagrange<3, 2> element;           // 2-node line in 3D
     fall_n::gauss::Legendre<2> integrator;
-    fall_n::mesh::ElementGeometry<3> geom;
+    fall_n::mesh::Cell<3> geom;
 
     // Section properties for 3D Timoshenko
     //   E=200, G=80, A=0.01, Iy=8.33e-6, Iz=8.33e-6, J=1.41e-5, ky=5/6, kz=5/6
@@ -70,7 +70,7 @@ struct Beam3DFixture {
         , element{std::array<fall_n::Node<3>*, 2>{&n0, &n1}}
         , geom{element, integrator}
     {
-        geom.set_sieve_id(0);
+        geom.set_plex_id(0);
     }
 
     auto make_beam() {
@@ -83,9 +83,9 @@ struct Beam3DFixture {
 // not on analysis-node materialisation.
 struct Beam2DVertexFixture {
     fall_n::geom::Vertex<2> v0, v1;
-    fall_n::mesh::LagrangeElement<2, 2> element;
+    fall_n::mesh::Lagrange<2, 2> element;
     fall_n::gauss::Legendre<2> integrator;
-    fall_n::mesh::ElementGeometry<2> geom;
+    fall_n::mesh::Cell<2> geom;
 
     TimoshenkoBeamMaterial2D mat_instance{10.0, 5.0, 10.0, 1.0, 1.0};
     Material<TimoshenkoBeam2D> mat{mat_instance, ElasticUpdate{}};
@@ -98,7 +98,7 @@ struct Beam2DVertexFixture {
     {
         geom.bind_point(0, &v0);
         geom.bind_point(1, &v1);
-        geom.set_sieve_id(0);
+        geom.set_plex_id(0);
     }
 
     auto make_beam() {

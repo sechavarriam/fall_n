@@ -81,7 +81,7 @@ namespace fall_n::math {
 namespace fall_n::math {
 
   template <std::size_t nPoints>
-  class LagrangeInterpolator_1D
+  class LagrangeInterpolator1D
   {
 
     using Array = std::array<double, nPoints>;
@@ -107,15 +107,15 @@ namespace fall_n::math {
       return value;
     };
 
-    constexpr LagrangeInterpolator_1D(const Array &xPoints_, const Array &yValues_) noexcept : 
+    constexpr LagrangeInterpolator1D(const Array &xPoints_, const Array &yValues_) noexcept : 
       L{std::forward<const Array &>(xPoints_)},fValues{yValues_} 
       {};
 
-    constexpr LagrangeInterpolator_1D(const Basis &basis_,const Array &yValues_) noexcept : 
+    constexpr LagrangeInterpolator1D(const Basis &basis_,const Array &yValues_) noexcept : 
       L{basis_}, fValues{yValues_} 
       {};
 
-    constexpr ~LagrangeInterpolator_1D() {};
+    constexpr ~LagrangeInterpolator1D() {};
   };
 
 // =================================================================================================
@@ -234,7 +234,7 @@ namespace fall_n::geom {
 
   // ===================================================
   template <std::size_t... Ni>
-  class LagrangeInterpolator_ND
+  class LagrangeInterpolator
   { // In regular grid (define as policy?)
 
     template <std::size_t n>
@@ -264,10 +264,10 @@ namespace fall_n::geom {
       return value;
     };
 
-    consteval LagrangeInterpolator_ND(const Basis<Ni...> &basis_, Array<(Ni * ...)> fi_)
+    consteval LagrangeInterpolator(const Basis<Ni...> &basis_, Array<(Ni * ...)> fi_)
         : basis{basis_}, fValues{fi_} {};
 
-    constexpr ~LagrangeInterpolator_ND() = default;
+    constexpr ~LagrangeInterpolator() = default;
   };
 
 } // End of namespace interpolation

@@ -60,7 +60,7 @@ template <typename ModelT>
 static void apply_z_traction(ModelT& M, double total_force) {
     double tz = total_force / A_face;
     auto& D = M.get_domain();
-    if (!D.has_boundary_group("Load_z1")) {
+    if (!D.has_faces("Load_z1")) {
         D.create_boundary_from_plane("Load_z1", 2, L_cube);
     }
     M.apply_surface_traction("Load_z1", 0.0, 0.0, tz);

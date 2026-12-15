@@ -22,15 +22,15 @@ namespace fall_n::mesh::msh::detail {
       ...
     $EndPhysicalNames
     */
-    struct PhysicalNamesInfo
+    struct NameSection
     {
         using PhysicalEntity = std::tuple<int, int, std::string>;
 
-        int numPhysicalNames{};
-        std::vector<PhysicalEntity> physical_entities;
+        int num_names{};
+        std::vector<PhysicalEntity> names;
 
-        PhysicalNamesInfo() = default;
-        PhysicalNamesInfo(std::string_view keword_info)
+        NameSection() = default;
+        NameSection(std::string_view keword_info)
         {
             auto pos{keword_info.data()};
             std::size_t char_pos{0};
@@ -39,11 +39,11 @@ namespace fall_n::mesh::msh::detail {
                 return read_number(keword_info, char_pos, number, "$PhysicalNames");
             };
             
-            get_number(numPhysicalNames);
+            get_number(num_names);
 
             auto line_limit = keword_info.find_first_of('\n', char_pos);
             
-            for (int i = 0; i < numPhysicalNames; i++)
+            for (int i = 0; i < num_names; i++)
             {
                 int dimension{}, physicalTag{};
     
@@ -54,7 +54,7 @@ namespace fall_n::mesh::msh::detail {
                 
                 auto name = std::string(pos + char_pos +1, name_limit - char_pos-1); // +1, -1 to remove the quotes.
                 
-                physical_entities.emplace_back(
+                names.emplace_back(
                   std::make_tuple(dimension, physicalTag, std::move(name))
                 );
                 

@@ -153,18 +153,18 @@ struct LocalSiteTransformRecord {
     return {values[0], values[1], values[2]};
 }
 
-[[nodiscard]] mesh::LongitudinalBiasLocation to_prismatic_bias_location(
+[[nodiscard]] mesh::BiasEnd to_prismatic_bias_location(
     ReducedRCLocalLongitudinalBiasLocation location) noexcept
 {
     switch (location) {
         case ReducedRCLocalLongitudinalBiasLocation::fixed_end:
-            return mesh::LongitudinalBiasLocation::FixedEnd;
+            return mesh::BiasEnd::z_min;
         case ReducedRCLocalLongitudinalBiasLocation::loaded_end:
-            return mesh::LongitudinalBiasLocation::LoadedEnd;
+            return mesh::BiasEnd::z_max;
         case ReducedRCLocalLongitudinalBiasLocation::both_ends:
-            return mesh::LongitudinalBiasLocation::BothEnds;
+            return mesh::BiasEnd::both;
     }
-    return mesh::LongitudinalBiasLocation::FixedEnd;
+    return mesh::BiasEnd::z_min;
 }
 
 [[nodiscard]] Eigen::Vector3d macro_relative_top_translation_local(
@@ -775,7 +775,7 @@ static double translational_mass_per_direction(ModelT& model, Mat mass_matrix)
     FALL_N_PETSC_CHECK(VecGetArrayRead(m_ones, &row_mass));
     double mass_per_direction = 0.0;
     for (const auto& node : model.get_domain().nodes()) {
-        const auto dofs = node.dof_index();
+        const auto dofs = node.dofs();
         if (!dofs.empty()) {
             mass_per_direction += static_cast<double>(row_mass[dofs[0]]);
         }
@@ -812,7 +812,7 @@ static double assemble_primary_grid_nodal_mass_matrix(ModelT& model,
         if (!(node.id() < primary_node_limit && node.coord(2) > 1.0e-10)) {
             continue;
         }
-        const auto dofs = node.dof_index();
+        const auto dofs = node.dofs();
         for (std::size_t local = 0; local < std::min<std::size_t>(3, dofs.size()); ++local) {
             const auto idx = dofs[local];
             FALL_N_PETSC_CHECK(MatSetValueLocal(
@@ -842,10 +842,10 @@ make_uniform_ground_motion_influence(ModelT& model,
     FALL_N_PETSC_CHECK(VecSet(unit_local, 0.0));
 
     for (const auto& node : model.get_domain().nodes()) {
-        if (node.num_dof() <= direction) {
+        if (node.num_dofs() <= direction) {
             continue;
         }
-        const PetscInt dof_idx = node.dof_index()[direction];
+        const PetscInt dof_idx = node.dofs()[direction];
         const PetscScalar one = 1.0;
         FALL_N_PETSC_CHECK(VecSetValueLocal(
             unit_local, dof_idx, one, INSERT_VALUES));
@@ -1080,7 +1080,7 @@ static void write_linear_newmark_audit(ModelT& model,
         csv << time;
         for (const auto& ch : channels) {
             const auto& node = model.get_domain().node(ch.node_id);
-            const auto dofs = node.dof_index();
+            const auto dofs = node.dofs();
             const double value =
                 (ch.dof < dofs.size()) ? static_cast<double>(u_arr[dofs[ch.dof]]) : 0.0;
             csv << "," << value;
@@ -1166,7 +1166,7 @@ static void write_linear_newmark_audit(ModelT& model,
                 continue;
             }
             const auto& node = model.get_domain().node(ch.node_id);
-            const auto dofs = node.dof_index();
+            const auto dofs = node.dofs();
             if (ch.dof < dofs.size()) {
                 peak_abs_roof = std::max(
                     peak_abs_roof, std::abs(static_cast<double>(u_arr[dofs[ch.dof]])));
@@ -1398,8 +1398,8 @@ static void write_timoshenko_element_audit(ModelT& model,
 
     double element_length = 0.0;
     for (std::size_t gp = 0; gp < beam->num_integration_points(); ++gp) {
-        const auto xi_view = geom.reference_integration_point(gp);
-        element_length += geom.weight(gp) * geom.differential_measure(xi_view);
+        const auto xi_view = geom.xi(gp);
+        element_length += geom.weight(gp) * geom.measure_density(xi_view);
     }
 
     const auto section_snapshot = beam->sections().front().section_snapshot();
@@ -1426,9 +1426,9 @@ static void write_timoshenko_element_audit(ModelT& model,
 
     auto node_position = [&](std::size_t i) {
         return Eigen::Vector3d{
-            geom.point_p(i).coord(0),
-            geom.point_p(i).coord(1),
-            geom.point_p(i).coord(2)};
+            geom.node_point(i).coord(0),
+            geom.node_point(i).coord(1),
+            geom.node_point(i).coord(2)};
     };
 
     const Eigen::Vector3d x_ref = node_position(0);
@@ -1504,31 +1504,31 @@ static void write_timoshenko_element_audit(ModelT& model,
             double sum_H = 0.0;
             double sum_dH = 0.0;
             for (std::size_t I = 0; I < MACRO_BEAM_N; ++I) {
-                sum_H += geom.H(I, xi_arr);
-                sum_dH += geom.dH_dx(I, 0, xi_arr);
+                sum_H += geom.shape(I, xi_arr);
+                sum_dH += geom.shape_derivative(I, 0, xi_arr);
             }
             const auto x = node_position(node);
             csv << "lagrange_node," << node << "," << xi << ","
                 << std::numeric_limits<double>::quiet_NaN() << ","
-                << geom.differential_measure(xi_arr) << ","
+                << geom.measure_density(xi_arr) << ","
                 << sum_H << "," << sum_dH << ","
                 << x[0] << "," << x[1] << "," << x[2] << "\n";
         }
 
         for (std::size_t gp = 0; gp < beam->num_integration_points(); ++gp) {
-            const auto xi_view = geom.reference_integration_point(gp);
+            const auto xi_view = geom.xi(gp);
             const double xi = xi_view[0];
             const std::array<double, 1> xi_arr{xi};
             double sum_H = 0.0;
             double sum_dH = 0.0;
             for (std::size_t I = 0; I < MACRO_BEAM_N; ++I) {
-                sum_H += geom.H(I, xi_arr);
-                sum_dH += geom.dH_dx(I, 0, xi_arr);
+                sum_H += geom.shape(I, xi_arr);
+                sum_dH += geom.shape_derivative(I, 0, xi_arr);
             }
-            const auto mapped = geom.map_local_point(xi_view);
+            const auto mapped = geom.position(xi_view);
             csv << "section_gp," << gp << "," << xi << ","
                 << geom.weight(gp) << ","
-                << geom.differential_measure(xi_view) << ","
+                << geom.measure_density(xi_view) << ","
                 << sum_H << "," << sum_dH << ","
                 << mapped[0] << "," << mapped[1] << "," << mapped[2] << "\n";
         }
@@ -1547,7 +1547,7 @@ static void write_timoshenko_element_audit(ModelT& model,
         json << "  \"lagrange_reference_nodes\": [-1.0, -0.3333333333333333, 0.3333333333333333, 1.0],\n";
         json << "  \"section_reference_points\": [";
         for (std::size_t gp = 0; gp < beam->num_integration_points(); ++gp) {
-            json << (gp ? ", " : "") << geom.reference_integration_point(gp)[0];
+            json << (gp ? ", " : "") << geom.xi(gp)[0];
         }
         json << "],\n";
         json << "  \"rotation_matrix_rows_local_axes\": [";
@@ -1632,7 +1632,7 @@ static void write_mass_matrix_audit(ModelT& model,
     std::array<std::size_t, 6> active_count_by_dof{};
 
     for (const auto& node : model.get_domain().nodes()) {
-        const auto dofs = node.dof_index();
+        const auto dofs = node.dofs();
         for (std::size_t local = 0; local < std::min<std::size_t>(6, dofs.size()); ++local) {
             const auto gdof = dofs[local];
             if (gdof < 0 || gdof >= nrows) {
@@ -2981,7 +2981,7 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[2] Building L-shaped structural domain (16 stories)...");
 
-    auto [domain, grid] = mesh::make_building_domain({
+    auto [domain, grid] = mesh::make_building({
         .x_axes          = {X_GRID.begin(), X_GRID.end()},
         .y_axes          = {Y_GRID.begin(), Y_GRID.end()},
         .num_stories     = NUM_STORIES,
@@ -3015,11 +3015,11 @@ int main(int argc, char* argv[]) {
 
     {
         std::size_t idx = 0;
-        for (auto& geom : domain.elements()) {
-            if (geom.physical_group() == "Columns") {
-                const double z_bot = geom.point_p(0).coord(2);
+        for (auto& geom : domain.cells()) {
+            if (geom.group() == "Columns") {
+                const double z_bot = geom.node_point(0).coord(2);
                 const int r = story_range(z_bot);
-                geom.set_physical_group(COL_GROUPS[r]);
+                geom.set_group(COL_GROUPS[r]);
                 elem_to_range[idx] = r;
                 ++col_count_per_range[static_cast<std::size_t>(r)];
             }
@@ -3081,7 +3081,7 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[5] Assembling structural model (frame-only)...");
 
-    std::vector<const mesh::ElementGeometry<3>*> shell_geoms;
+    std::vector<const mesh::Cell<3>*> shell_geoms;
 
     auto builder = StructuralModelBuilder<
         BeamElemT, ShellElemT,
@@ -3396,7 +3396,7 @@ int main(int argc, char* argv[]) {
         roof_csv << std::scientific << std::setprecision(8) << time;
         for (const auto& ch : disp_channels) {
             const auto& node = m.get_domain().node(ch.node_id);
-            const auto dofs = node.dof_index();
+            const auto dofs = node.dofs();
             double value = 0.0;
             if (ch.dof < dofs.size()) {
                 value = static_cast<double>(u_arr[dofs[ch.dof]]);
@@ -4396,8 +4396,8 @@ int main(int argc, char* argv[]) {
         ek.element_id   = e_idx;
         ek.kin_A        = kin_A;
         ek.kin_B        = kin_B;
-        ek.endpoint_A   = beam->geometry().map_local_point(std::array{-1.0});
-        ek.endpoint_B   = beam->geometry().map_local_point(std::array{+1.0});
+        ek.endpoint_A   = beam->geometry().position(std::array{-1.0});
+        ek.endpoint_B   = beam->geometry().position(std::array{+1.0});
         // align_to_beam() tiende `section_width` sobre `up x eje` y
         // `section_height` sobre `up`.  La seccion de fibras coloca b sobre el
         // eje local y de la viga-columna y h sobre su eje local z
@@ -4851,9 +4851,9 @@ int main(int argc, char* argv[]) {
             };
           };
 
-      const mesh::HexOrder local_hex_order = local_family == "continuum-kobathe-hex27"
-                                           ? mesh::HexOrder::Quadratic
-                                           : mesh::HexOrder::Serendipity;
+      const mesh::Hex local_hex_order = local_family == "continuum-kobathe-hex27"
+                                           ? mesh::Hex::hex27
+                                           : mesh::Hex::hex20;
       const std::string continuum_dir = OUT + "continuum_kobathe_sites";
       std::filesystem::create_directories(continuum_dir);
 

@@ -77,8 +77,8 @@ TEST_CASE("single-element downscaling") {
 
     const auto& sub = coord.sub_models()[0];
     CHECK(sub.parent_element_id == 42);
-    CHECK(sub.grid.total_nodes() == 3 * 3 * 5);
-    CHECK(sub.grid.total_elements() == 2 * 2 * 4);
+    CHECK(sub.grid.num_nodes() == 3 * 3 * 5);
+    CHECK(sub.grid.num_cells() == 2 * 2 * 4);
     CHECK(!sub.bc_min_z.empty());
     CHECK(!sub.bc_max_z.empty());
 }
@@ -113,8 +113,8 @@ TEST_CASE("multi-element downscaling") {
     CHECK(coord.sub_models()[1].parent_element_id == 1);
 
     // Each sub-model: (3+1)*(3+1)*(6+1) = 4*4*7 = 112 nodes
-    CHECK(coord.sub_models()[0].grid.total_nodes() == 4 * 4 * 7);
-    CHECK(coord.sub_models()[1].grid.total_nodes() == 4 * 4 * 7);
+    CHECK(coord.sub_models()[0].grid.num_nodes() == 4 * 4 * 7);
+    CHECK(coord.sub_models()[1].grid.num_nodes() == 4 * 4 * 7);
 }
 
 
@@ -377,12 +377,12 @@ TEST_CASE("longitudinal bias reaches the prismatic mesh") {
     fall_n::SubModelSpec spec{0.3, 0.3, 1, 1, 4};
     spec.longitudinal_bias_power = 2.0;
     spec.longitudinal_bias_location =
-        fall_n::mesh::LongitudinalBiasLocation::BothEnds;
+        fall_n::mesh::BiasEnd::both;
     coord.build_sub_models(spec);
 
     const auto& grid = coord.sub_models()[0].grid;
     CHECK(grid.longitudinal_bias_location ==
-              fall_n::mesh::LongitudinalBiasLocation::BothEnds);
+              fall_n::mesh::BiasEnd::both);
     CHECK(std::abs(grid.longitudinal_bias_power - 2.0) < tol);
     // a linear 4-element mesh stores 5 longitudinal coordinates
     REQUIRE(grid.z_coordinates.size() == 5);

@@ -566,11 +566,11 @@ make_reduced_rc_column_transverse_reinforcement_summary(
 
     const double edge = 0.5 * extent;
     const double core_edge = edge - cover;
-    auto levels = mesh::build_prismatic_uniform_corner_axis_levels(
+    auto levels = mesh::split_axis(
         -edge, -core_edge, cover_subdivisions_each_side);
-    const auto core_levels = mesh::build_prismatic_uniform_corner_axis_levels(
+    const auto core_levels = mesh::split_axis(
         -core_edge, core_edge, core_subdivisions);
-    const auto top_cover_levels = mesh::build_prismatic_uniform_corner_axis_levels(
+    const auto top_cover_levels = mesh::split_axis(
         core_edge, edge, cover_subdivisions_each_side);
 
     levels.insert(levels.end(), core_levels.begin() + 1, core_levels.end());
@@ -702,7 +702,7 @@ void apply_reduced_rc_column_axial_preload(
     nodes.reserve(raw_face.size());
     for (const auto raw_node_id : raw_face) {
         const auto node_id = static_cast<std::size_t>(raw_node_id);
-        if (domain.node(node_id).num_dof() == 0) {
+        if (domain.node(node_id).num_dofs() == 0) {
             continue;
         }
         nodes.push_back(node_id);
@@ -757,7 +757,7 @@ public:
             }
 
             const auto& slave_node = domain.node(node_id);
-            if (slave_node.num_dof() == 0) {
+            if (slave_node.num_dofs() == 0) {
                 continue;
             }
             const auto& slave = domain.vertex(node_id);
@@ -1105,7 +1105,7 @@ template <typename ModelT>
     for (const auto node_id : support_nodes) {
         PetscScalar value{};
         const PetscInt dof_index = static_cast<PetscInt>(
-            model.get_domain().node(node_id).dof_index()[component]);
+            model.get_domain().node(node_id).dofs()[component]);
         VecGetValues(f_int, 1, &dof_index, &value);
         resultant += value;
     }
@@ -1128,13 +1128,13 @@ template <typename ModelT>
 }
 
 [[nodiscard]] std::vector<std::pair<std::size_t, double>> embedding_node_weights(
-    const mesh::PrismaticGrid& grid,
+    const mesh::BoxGrid& grid,
     const RebarNodeEmbedding& emb,
-    mesh::HexOrder order)
+    mesh::Hex order)
 {
     const int step = grid.step;
     const int n_per = (step == 1) ? 2 : 3;
-    const bool is_serendipity = (order == mesh::HexOrder::Serendipity);
+    const bool is_serendipity = (order == mesh::Hex::hex20);
 
     std::vector<std::pair<std::size_t, double>> weights;
     weights.reserve(static_cast<std::size_t>(n_per * n_per * n_per));
@@ -1184,7 +1184,7 @@ template <typename ModelT>
     const RebarNodeEmbedding& emb)
 {
     const auto weights = embedding_node_weights(
-        reinforced.grid, emb, reinforced.grid.hex_order);
+        reinforced.grid, emb, reinforced.grid.hex);
 
     Eigen::Vector3d u_host = Eigen::Vector3d::Zero();
     for (const auto& [host_node_id, weight] : weights) {
@@ -1244,8 +1244,8 @@ evaluate_projected_axial_kinematics(
     // kinematics used by the truss geometry. This lets the validation layer
     // distinguish a true continuum-vs-structural physics gap from a looser
     // host↔bar transfer mismatch inside the embedded model itself.
-    const auto xi = geom.reference_integration_point(gp);
-    const auto jacobian = geom.evaluate_jacobian(xi);
+    const auto xi = geom.xi(gp);
+    const auto jacobian = geom.jacobian(xi);
     if (jacobian.cols() < 1) {
         throw std::runtime_error(
             "Reduced RC continuum baseline expected the embedded rebar "
@@ -1265,8 +1265,8 @@ evaluate_projected_axial_kinematics(
     double host_strain = 0.0;
     Eigen::Vector3d projected_gap = Eigen::Vector3d::Zero();
     for (std::size_t node = 0; node < host_node_displacements.size(); ++node) {
-        const double dN_ds = geom.dH_dx(node, 0, xi) / tangent_norm;
-        const double N = geom.H(node, xi);
+        const double dN_ds = geom.shape_derivative(node, 0, xi) / tangent_norm;
+        const double N = geom.shape(node, xi);
         rebar_strain += dN_ds * tangent.dot(rebar_node_displacements[node]);
         host_strain += dN_ds * tangent.dot(host_node_displacements[node]);
         projected_gap +=
@@ -1358,7 +1358,7 @@ collect_embedding_gap_record(
 
     for (const auto& emb : reinforced.embeddings) {
         const auto rebar_node_id = static_cast<std::size_t>(emb.rebar_node_id);
-        if (domain.node(rebar_node_id).num_dof() == 0) {
+        if (domain.node(rebar_node_id).num_dofs() == 0) {
             continue;
         }
 
@@ -1455,7 +1455,7 @@ template <typename ModelT, typename GeometryT>
     Eigen::Vector3d displacement = Eigen::Vector3d::Zero();
     for (std::size_t node = 0; node < geom.num_nodes(); ++node) {
         const auto node_id = static_cast<std::size_t>(geom.node(node));
-        const double N = geom.H(node, xi);
+        const double N = geom.shape(node, xi);
         for (std::size_t d = 0; d < 3; ++d) {
             displacement[static_cast<Eigen::Index>(d)] +=
                 N * query::nodal_dof_value(
@@ -1469,7 +1469,7 @@ template <typename ModelT>
 void write_crack_planes_snapshot(
     const std::string& filename,
     const ModelT& model,
-    const mesh::PrismaticGrid& grid,
+    const mesh::BoxGrid& grid,
     double visible_crack_opening_threshold,
     bool visible_only = false,
     double min_abs_crack_opening = 1.0e-12)
@@ -1530,10 +1530,10 @@ void write_crack_planes_snapshot(
         const auto& element = model.elements().at(element_index);
         const auto snapshots =
             element.gauss_point_snapshots(model.state_vector());
-        const auto& geom = domain.element(element_index);
+        const auto& geom = domain.cell(element_index);
         for (std::size_t gp_index = 0; gp_index < snapshots.size(); ++gp_index) {
             const auto& gp = snapshots[gp_index];
-            const auto xi = geom.reference_integration_point(gp_index);
+            const auto xi = geom.xi(gp_index);
             const auto displacement =
                 interpolate_element_displacement(model, geom, xi);
             for (int crack = 0; crack < std::min(gp.num_cracks, 3); ++crack) {
@@ -1749,7 +1749,7 @@ void write_rebar_tubes_snapshot(
         }
 
         const auto& bar = rebar.bars.at(bar_index);
-        const auto& geom = domain.element(element_index);
+        const auto& geom = domain.cell(element_index);
         const auto& fem = elements.at(element_index);
         const auto fields = fem.collect_gauss_fields(model.state_vector());
 
@@ -2180,7 +2180,7 @@ void write_host_probe_csv(
 [[nodiscard]] ReducedRCColumnContinuumConcreteProfileDetails
 make_concrete_profile_details(
     const ReducedRCColumnContinuumRunSpec& spec,
-    const mesh::PrismaticGrid* grid = nullptr) noexcept
+    const mesh::BoxGrid* grid = nullptr) noexcept
 {
     const auto host_mean_longitudinal_edge_mm =
         1.0e3 * spec.reference_spec.column_height_m /
@@ -2189,17 +2189,17 @@ make_concrete_profile_details(
         host_mean_longitudinal_edge_mm;
     double host_max_longitudinal_edge_mm =
         host_mean_longitudinal_edge_mm;
-    if (grid != nullptr && grid->nodes_z() > grid->step) {
+    if (grid != nullptr && grid->num_nodes_z() > grid->step) {
         host_fixed_end_longitudinal_edge_mm =
-            1.0e3 * std::abs(grid->z_coordinate(grid->step) -
-                             grid->z_coordinate(0));
+            1.0e3 * std::abs(grid->z(grid->step) -
+                             grid->z(0));
         host_max_longitudinal_edge_mm = 0.0;
         for (int iz = 0; iz < grid->nz; ++iz) {
             host_max_longitudinal_edge_mm = std::max(
                 host_max_longitudinal_edge_mm,
                 1.0e3 *
-                    std::abs(grid->z_coordinate(grid->step * (iz + 1)) -
-                             grid->z_coordinate(grid->step * iz)));
+                    std::abs(grid->z(grid->step * (iz + 1)) -
+                             grid->z(grid->step * iz)));
         }
     }
     const auto host_max_edge_mm = std::max(
@@ -2381,7 +2381,7 @@ make_concrete_profile_details(
 
 [[nodiscard]] KoBatheConcrete3D
 make_kobathe_concrete_impl(const ReducedRCColumnContinuumRunSpec& spec,
-                           const mesh::PrismaticGrid& grid)
+                           const mesh::BoxGrid& grid)
 {
     const auto profile = make_concrete_profile_details(spec, &grid);
     const KoBatheParameters params{
@@ -2424,7 +2424,7 @@ with_effective_concrete_strength(
 [[nodiscard]] Material<ThreeDimensionalMaterial>
 make_concrete_material_for_role(
     const ReducedRCColumnContinuumRunSpec& spec,
-    const mesh::PrismaticGrid& grid,
+    const mesh::BoxGrid& grid,
     RCSectionMaterialRole material_role)
 {
     const auto effective_spec =
@@ -2661,8 +2661,8 @@ extract_rebar_history_records(
 
         const auto& fem = elements.at(element_index);
         const auto field_records = fem.collect_gauss_fields(model.state_vector());
-        const auto& geom = domain.element(element_index);
-        if (field_records.size() != geom.num_integration_points()) {
+        const auto& geom = domain.cell(element_index);
+        if (field_records.size() != geom.num_points()) {
             throw std::runtime_error(
                 "Reduced RC continuum baseline expected one rebar field record "
                 "per embedded truss integration point.");
@@ -2709,8 +2709,8 @@ extract_rebar_history_records(
         }
 
         for (std::size_t gp = 0; gp < field_records.size(); ++gp) {
-            const auto xi_view = geom.reference_integration_point(gp);
-            const auto position = geom.map_local_point(xi_view);
+            const auto xi_view = geom.xi(gp);
+            const auto position = geom.position(xi_view);
             const Eigen::Vector3d position_vec{
                 position[0], position[1], position[2]};
             const auto& field = field_records[gp];
@@ -2812,16 +2812,16 @@ extract_transverse_rebar_history_records(
             reinforced.embedded_rebar_elements.at(embedded_index);
         const auto& fem = elements.at(element_index);
         const auto field_records = fem.collect_gauss_fields(model.state_vector());
-        const auto& geom = domain.element(element_index);
-        if (field_records.size() != geom.num_integration_points()) {
+        const auto& geom = domain.cell(element_index);
+        if (field_records.size() != geom.num_points()) {
             throw std::runtime_error(
                 "Reduced RC continuum baseline expected one transverse rebar "
                 "field record per embedded truss integration point.");
         }
 
         for (std::size_t gp = 0; gp < field_records.size(); ++gp) {
-            const auto xi_view = geom.reference_integration_point(gp);
-            const auto position = geom.map_local_point(xi_view);
+            const auto xi_view = geom.xi(gp);
+            const auto position = geom.position(xi_view);
             const auto& field = field_records[gp];
             records.push_back({
                 .runtime_step = runtime_step,
@@ -3030,19 +3030,19 @@ run_reduced_rc_column_continuum_case_result_impl(
         spec.ny,
         spec.transverse_cover_subdivisions_y_each_side,
         spec.transverse_mesh_mode);
-    mesh::PrismaticSpec prism{
+    mesh::BoxSpec prism{
         .width = spec.reference_spec.section_b_m,
         .height = spec.reference_spec.section_h_m,
         .length = spec.reference_spec.column_height_m,
         .nx = spec.nx,
         .ny = spec.ny,
         .nz = spec.nz,
-        .hex_order = spec.hex_order,
+        .hex = spec.hex_order,
         .longitudinal_bias_power = spec.longitudinal_bias_power,
         .longitudinal_bias_location = spec.longitudinal_bias_location,
-        .x_corner_levels_local = x_corner_levels,
-        .y_corner_levels_local = y_corner_levels,
-        .physical_group = "Concrete"};
+        .x_levels = x_corner_levels,
+        .y_levels = y_corner_levels,
+        .group = "Concrete"};
 
     auto reinforced = make_reinforced_prismatic_domain(
         prism,
@@ -3079,7 +3079,7 @@ run_reduced_rc_column_continuum_case_result_impl(
         fall_n::NonlinearAnalysis<ThreeDimensionalMaterial, KinematicPolicy, 3, MultiElementPolicy>;
 
     std::vector<FEM_Element> elements;
-    elements.reserve(domain.num_elements());
+    elements.reserve(domain.num_cells());
     const bool use_green_lagrange_rebar =
         spec.kinematic_policy_kind !=
         ReducedRCColumnContinuumKinematicPolicyKind::small_strain;
@@ -3095,9 +3095,9 @@ run_reduced_rc_column_continuum_case_result_impl(
         const int lower_iy = grid.step * ey;
         const int upper_iy = grid.step * (ey + 1);
         const double centroid_x =
-            0.5 * (grid.x_coordinate(lower_ix) + grid.x_coordinate(upper_ix));
+            0.5 * (grid.x(lower_ix) + grid.x(upper_ix));
         const double centroid_y =
-            0.5 * (grid.y_coordinate(lower_iy) + grid.y_coordinate(upper_iy));
+            0.5 * (grid.y(lower_iy) + grid.y(upper_iy));
         const bool use_confined_core =
             spec.host_concrete_zoning_mode ==
                 ReducedRCColumnContinuumHostConcreteZoningMode::cover_core_split &&
@@ -3105,7 +3105,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                 centroid_x, centroid_y, spec.reference_spec);
         elements.emplace_back(
             ContinuumElemT{
-                &domain.element(element_index),
+                &domain.cell(element_index),
                 use_confined_core
                     ? confined_concrete_material
                     : unconfined_concrete_material});
@@ -3119,7 +3119,7 @@ run_reduced_rc_column_continuum_case_result_impl(
             static_cast<std::size_t>(grid.nz);
         if (reinforced.rebar_line_num_nodes == 3) {
             TrussElement<3, 3> truss{
-                &domain.element(element_index),
+                &domain.cell(element_index),
                 rebar_material,
                 rebar.bars.at(bar_index).area};
             truss.set_green_lagrange_strain(use_green_lagrange_rebar);
@@ -3128,7 +3128,7 @@ run_reduced_rc_column_continuum_case_result_impl(
         }
 
         TrussElement<3, 2> truss{
-            &domain.element(element_index),
+            &domain.cell(element_index),
             rebar_material,
             rebar.bars.at(bar_index).area};
         truss.set_green_lagrange_strain(use_green_lagrange_rebar);
@@ -3143,7 +3143,7 @@ run_reduced_rc_column_continuum_case_result_impl(
         const auto& metadata =
             reinforced.embedded_rebar_elements.at(embedded_index);
         TrussElement<3, 2> truss{
-            &domain.element(element_index),
+            &domain.cell(element_index),
             transverse_rebar_material,
             metadata.area};
         truss.set_green_lagrange_strain(use_green_lagrange_rebar);
@@ -3153,9 +3153,9 @@ run_reduced_rc_column_continuum_case_result_impl(
     ModelT model{domain, std::move(elements)};
 
     const auto base_face_nodes =
-        active_face_nodes(domain, grid.nodes_on_face(mesh::PrismFace::MinZ));
+        active_face_nodes(domain, grid.face_nodes(mesh::BoxFace::z_min));
     const auto top_face_nodes =
-        active_face_nodes(domain, grid.nodes_on_face(mesh::PrismFace::MaxZ));
+        active_face_nodes(domain, grid.face_nodes(mesh::BoxFace::z_max));
     const auto base_rebar_nodes = base_rebar_node_ids(reinforced);
     const auto top_rebar_nodes = top_rebar_node_ids(reinforced);
     const auto support_reaction_nodes =
@@ -3220,7 +3220,7 @@ run_reduced_rc_column_continuum_case_result_impl(
 
         result.discretization_summary = {
             .domain_node_count = domain.num_nodes(),
-            .domain_element_count = domain.num_elements(),
+            .domain_element_count = domain.num_cells(),
             .host_element_count = reinforced.rebar_range.first,
             .rebar_element_count =
                 reinforced.rebar_range.last - reinforced.rebar_range.first,
