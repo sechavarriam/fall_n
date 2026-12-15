@@ -481,3 +481,53 @@ TEST_CASE("the local problem records the history of a step whose damage does not
     REQUIRE(saturated.damage == 1.0);
     check_history(brittle, saturated, 0.080);
 }
+
+// ─── Drivers that read the carrier of a strain object ────────────────────────
+
+namespace {
+
+// Y = <det F - 1>, read from the carrier only.
+struct VolumeGrowth {
+    [[nodiscard]] double operator()(const fall_n::kin::Measures<3>& kin) const {
+        return std::max(0.0, std::max(kin.F.determinant(), kin.detF) - 1.0);
+    }
+};
+
+// Y = <tr e> with e the Almansi strain.
+struct AlmansiTrace {
+    [[nodiscard]] double operator()(const fall_n::kin::Measures<3>& kin) const {
+        return std::max(0.0, kin.almansi.trace());
+    }
+};
+
+} // namespace
+
+TEST_CASE("a strain object reaches the driver with F, det F and e of that strain") {
+    const auto model = NeoHookean<3>::from_E_nu(30000.0, 0.20);
+    const ExponentialDamageEvolution evolution{0.020, 0.050, 1.0e-6};
+
+    // Stretches 1.10, 1.02 and 0.97 with a shear: F is not diagonal, and E comes from F.
+    fall_n::math::Tensor2<3> F = fall_n::math::Tensor2<3>::identity();
+    F(0, 0) = 1.10;
+    F(1, 1) = 1.02;
+    F(2, 2) = 0.97;
+    F(0, 1) = 0.05;
+    const Strain<6> strain = strain_of(fall_n::math::green_lagrange(F).voigt_engineering());
+
+    // Both driving forces are invariant under the rotation of F, so E alone determines them.
+    const FiniteStrainDamage<NeoHookean<3>, VolumeGrowth> by_volume{model, {}, evolution};
+    DamageState alpha{};
+    by_volume.commit(alpha, strain);
+    CHECK(alpha.kappa == doctest::Approx(F.determinant() - 1.0).epsilon(1e-12));
+
+    const FiniteStrainDamage<NeoHookean<3>, AlmansiTrace> by_almansi{model, {}, evolution};
+    DamageState beta{};
+    by_almansi.commit(beta, strain);
+    CHECK(beta.kappa == doctest::Approx(fall_n::math::almansi(F).trace()).epsilon(1e-12));
+
+    // E11 = -0.6 < -1/2 is the strain of no deformation: C = I + 2E is not positive definite.
+    DamageState untouched{};
+    CHECK_THROWS_AS(
+        by_volume.commit(untouched, strain_of(voigt(-0.6, 0, 0, 0, 0, 0))),
+        fall_n::util::DomainError);
+}

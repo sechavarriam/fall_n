@@ -7,7 +7,10 @@
 /// and mat::SVKDamageRelation [JirasekBazant2002_InelasticAnalysis] [BonetWood2008]
 /// [SimoTaylor1985_ConsistentTangent].
 
+#include <algorithm>
+#include <cmath>
 #include <concepts>
+#include <format>
 #include <utility>
 
 #include <fall_n/mat/ConstitutiveSpace.hh>
@@ -19,6 +22,7 @@
 #include <fall_n/mat/StoredEnergy.hh>
 #include <fall_n/mat/Hyperelastic.hh>
 #include <fall_n/math/stress.hh>
+#include <fall_n/util/DomainError.hh>
 
 namespace fall_n::mat {
 
@@ -339,20 +343,33 @@ private:
     /// Measures with the pair (E, S) built from E alone, so that a driver that reads a
     /// kin::Measures can evaluate a strain object.
     ///
-    /// Every strain tensor holds E, and F = I with det F = 1. This F is not the deformation
-    /// gradient of E, so a driver that reads F, detF or almansi sees these stand-in values.
+    /// E does not determine the rotation R of F = RU. The carrier is the one of a total
+    /// Lagrangian point with R = I, that is F = U = (I + 2E)^½, so det F, C and every invariant
+    /// of b or of the Almansi strain take the values of any F with this E [BonetWood2008]. A
+    /// driving force that is objective therefore sees the exact values, and one that depends on
+    /// R sees R = I.
+    ///
+    /// \param E  Green–Lagrange strain, tensor Voigt form [-]
+    /// \throws fall_n::util::DomainError  when I + 2E is not positive definite, so no
+    ///         deformation has the strain E
     [[nodiscard]] static fall_n::kin::Measures<dim> reference_measures(
         const fall_n::math::SymmetricTensor2<dim>& E)
     {
-        fall_n::kin::Measures<dim> kin;
-        kin.strain_measure = fall_n::kin::StrainMeasure::green_lagrange;
-        kin.stress_measure = fall_n::kin::StressMeasure::second_piola;
-        kin.strain = E.voigt_engineering();
+        const auto C = E * 2.0 + fall_n::math::SymmetricTensor2<dim>::identity();
+        const double smallest = C.eigenvalues().minCoeff();
+        if (!(smallest > 0.0)) {
+            throw fall_n::util::DomainError(std::format(
+                "FiniteStrainDamage: the Green-Lagrange strain has the principal value {:.6g}, "
+                "and a deformation needs all of them above -0.5; shorten the load step",
+                0.5 * (smallest - 1.0)));
+        }
+
+        fall_n::kin::Evaluation<dim> point;
+        point.F = fall_n::math::Tensor2<dim>{C.sqrt().matrix()};
+        point.detF = std::sqrt(C.determinant());
+        point.strain = E.voigt_engineering();
+        auto kin = fall_n::kin::make_measures<fall_n::kin::TotalLagrangian>(point);
         kin.green_lagrange = E;
-        kin.infinitesimal = E;
-        kin.almansi = E;
-        kin.F = fall_n::math::Tensor2<dim>::identity();
-        kin.detF = 1.0;
         return kin;
     }
 
