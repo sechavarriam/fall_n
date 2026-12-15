@@ -2360,8 +2360,6 @@ mat-laws:185,B6a,member,InternalVariablesT,state_type,class:KoBatheConcrete3D,co
 mat-laws:186,B6a,member,TOL,atol,class:KoBatheConcrete3D,code,[R107] N15: no ALL_CAPS,yes
 mat-laws:186,B6a,member,SQ2,sqrt2,class:KoBatheConcrete3D,code,N15: no ALL_CAPS,yes
 mat-laws:186,B6a,member,SQ3,sqrt3,class:KoBatheConcrete3D,code,N15: no ALL_CAPS,yes
-mat-laws:188,B6a,member,crack_stabilization_,options_,class:KoBatheConcrete3D,code,holds KoBathe3DOptions,yes
-mat-laws:189,B6a,member,crack_stabilization,options,class:KoBatheConcrete3D,code,returns KoBathe3DOptions,yes
 mat-laws:197,B6a,member,solution_mode_name_,to_string,class:KoBatheConcrete3D,code,N8: to_string for KoBathe3D::Branch; labels frozen,yes
 mat-laws:198,B6a,member,legacy_forward_numerical_tangent_,forward_fd_tangent,class:KoBatheConcrete3D,code,private; banned word legacy,yes
 mat-laws:198,B6a,member,adaptive_central_numerical_tangent_,central_fd_tangent,class:KoBatheConcrete3D,code,private; banned word legacy,yes
@@ -4645,3 +4643,5 @@ cmp4:B6a:KinematicT:NoTensionConcrete,B6a,member,KinematicT,strain_type,class:No
 cmp4:B6a:MaterialPolicyT:NoTensionConcrete,B6a,member,MaterialPolicyT,space_type,class:NoTensionConcrete,code,[completeness] test double of the mat protocol; same name as the classes it stands for,yes
 cmp4:B6a:TangentT:NoTensionConcrete,B6a,member,TangentT,tangent_type,class:NoTensionConcrete,code,[completeness] test double of the mat protocol; same name as the classes it stands for,yes
 cmp4:B6a:compute_response:NoTensionConcrete,B6a,member,compute_response,stress,class:NoTensionConcrete,code,[completeness] test double of the mat protocol; same name as the classes it stands for,yes
+cmp5:B6a:ReturnMapResultT:ScalarReturnRelation,B6a,member,ReturnMapResultT,response_type,class:ScalarReturnRelation,code,[completeness] nested result type of a test double; the concepts ask for response_type (UpperCamel nested name left for W13b),yes
+cmp5:B6a:ContextT:AffineTwoEquationProblem,B6a,member,ContextT,context_type,class:AffineTwoEquationProblem,code,[completeness] nested context type of a test double; the concepts ask for context_type (UpperCamel nested name left for W13b),yes
