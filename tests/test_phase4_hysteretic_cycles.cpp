@@ -467,14 +467,14 @@ TEST_CASE("steel and concrete respond differently to the same protocol") {
 // =============================================================================
 
 TEST_CASE("kinematic policy traits and the deformation gradient") {
-    CHECK(fall_n::kin::SmallStrain::is_geometrically_linear);
-    CHECK(!fall_n::kin::SmallStrain::needs_geometric_stiffness);
+    CHECK(fall_n::kin::SmallStrain::is_linear);
+    CHECK(!fall_n::kin::SmallStrain::has_geometric_stiffness);
 
-    CHECK(!fall_n::kin::TotalLagrangian::is_geometrically_linear);
-    CHECK(fall_n::kin::TotalLagrangian::needs_geometric_stiffness);
+    CHECK(!fall_n::kin::TotalLagrangian::is_linear);
+    CHECK(fall_n::kin::TotalLagrangian::has_geometric_stiffness);
 
-    CHECK(!fall_n::kin::UpdatedLagrangian::is_geometrically_linear);
-    CHECK(fall_n::kin::UpdatedLagrangian::needs_geometric_stiffness);
+    CHECK(!fall_n::kin::UpdatedLagrangian::is_linear);
+    CHECK(fall_n::kin::UpdatedLagrangian::has_geometric_stiffness);
 
     // Deformation gradient of a 2D quad at zero displacement is the identity
     using namespace Eigen;
@@ -491,7 +491,7 @@ TEST_CASE("kinematic policy traits and the deformation gradient") {
     // Zero displacement → F = I  (flat vector: [u0x, u0y, u1x, u1y, ...])
     VectorXd u_e = VectorXd::Zero(num_nodes * dim);
 
-    auto F = fall_n::kin::TotalLagrangian::compute_F_from_gradients<dim>(
+    auto F = fall_n::kin::TotalLagrangian::deformation_gradient<dim>(
         dN_dX, u_e);
 
     double F_err = (F.matrix() - Matrix<double, dim, dim>::Identity()).norm();
@@ -501,7 +501,7 @@ TEST_CASE("kinematic policy traits and the deformation gradient") {
     u_e(2) = 0.01;  // node 1, x-displacement
     u_e(5) = 0.02;  // node 2, y-displacement
 
-    auto F2 = fall_n::kin::TotalLagrangian::compute_F_from_gradients<dim>(
+    auto F2 = fall_n::kin::TotalLagrangian::deformation_gradient<dim>(
         dN_dX, u_e);
 
     INFO("F(0,0) = " << F2.matrix()(0,0) << ", F(1,1) = " << F2.matrix()(1,1));

@@ -96,7 +96,7 @@ assemble_gp(
     const Eigen::VectorXd& u_e,
     const Model& model)
 {
-    auto kin      = fall_n::kin::TotalLagrangian::evaluate_from_gradients<dim>(grad, ndof, u_e);
+    auto kin      = fall_n::kin::TotalLagrangian::evaluate<dim>(grad, ndof, u_e);
     auto E_tensor = fall_n::math::green_lagrange(kin.F);
     auto S        = model.second_piola_kirchhoff(E_tensor);
     auto C_T4     = model.material_tangent(E_tensor);
@@ -111,7 +111,7 @@ assemble_gp(
 
     auto S_matrix = fall_n::kin::TotalLagrangian::stress_voigt_to_matrix<dim>(S_voigt);
     Eigen::MatrixXd K_sigma =
-        fall_n::kin::TotalLagrangian::compute_geometric_stiffness_from_gradients<dim>(
+        fall_n::kin::TotalLagrangian::geometric_stiffness<dim>(
             grad, ndof, S_matrix);
 
     return {f, K_mat + K_sigma};
@@ -533,7 +533,7 @@ TEST_CASE("incremental loading of a 3D tet Neo-Hookean") {
     CHECK(max_R_free < 1e-10);
 
     // Positive energy at final state
-    auto kin = fall_n::kin::TotalLagrangian::evaluate_from_gradients<3>(grad_tet_3d(), 3, u);
+    auto kin = fall_n::kin::TotalLagrangian::evaluate<3>(grad_tet_3d(), 3, u);
     auto E_tensor = fall_n::math::green_lagrange(kin.F);
     double W = nh.energy(E_tensor);
     INFO("u(node 1 x) = " << u(3) << ", detF = " << kin.detF << ", W = " << W);
@@ -571,7 +571,7 @@ TEST_CASE("patch test with uniform deformation") {
         // Node 2 at (0,1): u = dF · [0;1]
         u(4) = dF(0, 1);  u(5) = dF(1, 1);
 
-        auto kin = fall_n::kin::TotalLagrangian::evaluate_from_gradients<2>(grad, 2, u);
+        auto kin = fall_n::kin::TotalLagrangian::evaluate<2>(grad, 2, u);
 
         // F at GP should be F₀
         double F_err = 0.0;
@@ -608,7 +608,7 @@ TEST_CASE("patch test with uniform deformation") {
             u(3 * I + 2) = uI(2);
         }
 
-        auto kin = fall_n::kin::TotalLagrangian::evaluate_from_gradients<3>(grad, 3, u);
+        auto kin = fall_n::kin::TotalLagrangian::evaluate<3>(grad, 3, u);
 
         // F at GP should be F₀
         double F_err = 0.0;

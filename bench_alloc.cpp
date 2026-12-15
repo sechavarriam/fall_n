@@ -169,13 +169,13 @@ int main(int argc, char** argv)
 
     {
         reset();
-        auto g = kin::physical_gradients<DIM>(&geo, nn, Xi0);
+        auto g = kin::material_gradients<DIM>(&geo, nn, Xi0);
         report("physical_gradients, one Gauss point");
         if (g(0, 0) == 12345.0) std::println("");
     }
     {
         reset();
-        auto B = kin::SmallStrain::compute_B<DIM>(&geo, nn, DIM, Xi0);
+        auto B = kin::SmallStrain::b_matrix<DIM>(&geo, nn, DIM, Xi0);
         report("compute_B, one Gauss point");
         if (B(0, 0) == 12345.0) std::println("");
     }
@@ -274,12 +274,12 @@ int main(int argc, char** argv)
     };
 
     auto material_C = [&](std::size_t gp, const auto& B) {
-        kin::GPKinematics<DIM> kin;
+        kin::Evaluation<DIM> kin;
         kin.B = B;
-        kin.strain_voigt = B * u_e;
+        kin.strain = B * u_e;
         kin.F = math::Tensor2<DIM>::identity();
         kin.detF = 1.0;
-        auto ckin = kin::make_constitutive_kinematics<kin::SmallStrain>(kin);
+        auto ckin = kin::make_measures<kin::SmallStrain>(kin);
         return elem.get_material_point(gp).tangent(ckin);
     };
 

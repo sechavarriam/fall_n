@@ -89,12 +89,12 @@ Eigen::VectorXd axial_stretch_displacement(double lambda)
     return u;
 }
 
-fall_n::kin::GPKinematics<3> gp_from_F(const Eigen::Matrix3d& F)
+fall_n::kin::Evaluation<3> gp_from_F(const Eigen::Matrix3d& F)
 {
-    fall_n::kin::GPKinematics<3> gp;
+    fall_n::kin::Evaluation<3> gp;
     gp.F = fall_n::math::Tensor2<3>{F};
     gp.detF = F.determinant();
-    gp.corotational_rotation = fall_n::math::Tensor2<3>{F};
+    gp.rotation = fall_n::math::Tensor2<3>{F};
     return gp;
 }
 
@@ -137,12 +137,12 @@ Eigen::Matrix3d diagonal_stretch()
 
 TEST_CASE("small-strain path sees a finite rigid-rotation strain") {
     const auto small = evaluate<fall_n::kin::SmallStrain>(rigid_rotation_displacement());
-    CHECK(small.strain_voigt.norm() > 1.0e-3);
+    CHECK(small.strain.norm() > 1.0e-3);
 }
 
 TEST_CASE("corotational path filters a rigid rotation") {
     const auto coro = evaluate<fall_n::kin::Corotational>(rigid_rotation_displacement());
-    CHECK(coro.strain_voigt.norm() < 1.0e-12);
+    CHECK(coro.strain.norm() < 1.0e-12);
     // The deformation gradient stays proper.
     CHECK(approx(coro.detF, 1.0, 1.0e-12));
     // B keeps the slot layout.
@@ -153,14 +153,14 @@ TEST_CASE("corotational path filters a rigid rotation") {
 TEST_CASE("total-Lagrangian path filters a rigid rotation") {
     const auto tl_rotation =
         evaluate<fall_n::kin::TotalLagrangian>(rigid_rotation_displacement());
-    CHECK(tl_rotation.strain_voigt.norm() < 1.0e-12);
+    CHECK(tl_rotation.strain.norm() < 1.0e-12);
     CHECK(approx(tl_rotation.detF, 1.0, 1.0e-12));
 }
 
 TEST_CASE("updated-Lagrangian path filters a rigid rotation") {
     const auto ul_rotation =
         evaluate<fall_n::kin::UpdatedLagrangian>(rigid_rotation_displacement());
-    CHECK(ul_rotation.strain_voigt.norm() < 1.0e-12);
+    CHECK(ul_rotation.strain.norm() < 1.0e-12);
     CHECK(approx(ul_rotation.detF, 1.0, 1.0e-12));
 }
 
@@ -170,12 +170,12 @@ TEST_CASE("finite-strain paths measure an axial stretch") {
     const auto ul_stretch = evaluate<fall_n::kin::UpdatedLagrangian>(stretch_u);
 
     SUBCASE("total-Lagrangian uses the Green-Lagrange strain") {
-        CHECK(approx(tl_stretch.strain_voigt[0], 0.5 * (lambda * lambda - 1.0)));
+        CHECK(approx(tl_stretch.strain[0], 0.5 * (lambda * lambda - 1.0)));
         CHECK(approx(tl_stretch.detF, lambda));
     }
     SUBCASE("updated-Lagrangian uses the Almansi strain") {
         CHECK(approx(
-            ul_stretch.strain_voigt[0],
+            ul_stretch.strain[0],
             0.5 * (1.0 - 1.0 / (lambda * lambda))));
         CHECK(approx(ul_stretch.detF, lambda));
     }

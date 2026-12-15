@@ -63,9 +63,9 @@ namespace fall_n::kin::beam {
 // =============================================================================
 
 template <typename P>
-concept BeamKinematicPolicyConcept = requires {
-    { P::is_geometrically_linear }   -> std::convertible_to<bool>;
-    { P::needs_geometric_stiffness } -> std::convertible_to<bool>;
+concept Formulation = requires {
+    { P::is_linear }   -> std::convertible_to<bool>;
+    { P::has_geometric_stiffness } -> std::convertible_to<bool>;
 };
 
 
@@ -74,7 +74,7 @@ concept BeamKinematicPolicyConcept = requires {
 // =============================================================================
 
 template <std::size_t Dim>
-struct FrameData {
+struct Axes {
     Eigen::Matrix<double, Dim, Dim> R;   ///< rows: local axes in global components
     double length{0.0};                   ///< chord length
 };
@@ -166,7 +166,7 @@ inline Eigen::Matrix3d tangent_inverse(const Eigen::Vector3d& theta)
 }
 
 /// ∂(T_s⁻ᵀ(θ) m)/∂θ, with T_s⁻ᵀ(θ) m = m + θ×m/2 + α θ×(θ×m).
-inline Eigen::Matrix3d tangent_inverse_transpose_derivative(const Eigen::Vector3d& theta,
+inline Eigen::Matrix3d tangent_inverse_jacobian(const Eigen::Vector3d& theta,
                                                             const Eigen::Vector3d& m)
 {
     const double phi = theta.norm();
@@ -188,8 +188,8 @@ inline Eigen::Matrix3d tangent_inverse_transpose_derivative(const Eigen::Vector3
 
 struct SmallRotation {
 
-    static constexpr bool is_geometrically_linear    = true;
-    static constexpr bool needs_geometric_stiffness  = false;
+    static constexpr bool is_linear    = true;
+    static constexpr bool has_geometric_stiffness  = false;
 
     template <std::size_t Dim>
     using State = NoState<Dim>;
@@ -198,11 +198,11 @@ struct SmallRotation {
     //  3D: e₁ along the chord, e₂ = (z × e₁)/|z × e₁| (x instead of z when the
     //      chord is nearly vertical), e₃ = e₁ × e₂.
     template <std::size_t Dim>
-    static FrameData<Dim> compute_frame(
+    static Axes<Dim> make_axes(
         const Eigen::Vector<double, Dim>& x0,
         const Eigen::Vector<double, Dim>& x1)
     {
-        FrameData<Dim> fd;
+        Axes<Dim> fd;
         const Eigen::Vector<double, Dim> dx = x1 - x0;
         fd.length = dx.norm();
         const Eigen::Vector<double, Dim> e1 = dx / fd.length;
@@ -245,14 +245,14 @@ struct SmallRotation {
     template <std::size_t Dim>
     struct Kinematics {
         static constexpr int n = (Dim == 2) ? 6 : 12;
-        FrameData<Dim> frame;
+        Axes<Dim> frame;
         Eigen::Vector<double, n> local;
         Eigen::Matrix<double, n, n> T;
     };
 
     template <std::size_t Dim, typename Vector>
     static Kinematics<Dim> evaluate(
-        const FrameData<Dim>& frame0, const State<Dim>& /*state*/,
+        const Axes<Dim>& frame0, const State<Dim>& /*state*/,
         const Eigen::Vector<double, Dim>& /*x0*/, const Eigen::Vector<double, Dim>& /*x1*/,
         const Vector& u)
     {
@@ -280,7 +280,7 @@ struct SmallRotation {
     static void commit(State<Dim>& /*state*/, const Vector& /*u*/) {}
 };
 
-static_assert(BeamKinematicPolicyConcept<SmallRotation>);
+static_assert(Formulation<SmallRotation>);
 
 
 // =============================================================================
@@ -300,8 +300,8 @@ static_assert(BeamKinematicPolicyConcept<SmallRotation>);
 
 struct Corotational {
 
-    static constexpr bool is_geometrically_linear    = false;
-    static constexpr bool needs_geometric_stiffness  = true;
+    static constexpr bool is_linear    = false;
+    static constexpr bool has_geometric_stiffness  = true;
 
     template <std::size_t Dim>
     struct State : NoState<Dim> {};
@@ -310,11 +310,11 @@ struct Corotational {
     struct Kinematics;
 
     template <std::size_t Dim>
-    static FrameData<Dim> compute_frame(
+    static Axes<Dim> make_axes(
         const Eigen::Vector<double, Dim>& x0,
         const Eigen::Vector<double, Dim>& x1)
     {
-        return SmallRotation::compute_frame<Dim>(x0, x1);
+        return SmallRotation::make_axes<Dim>(x0, x1);
     }
 
     // ── 2D ──────────────────────────────────────────────────────────────
@@ -326,7 +326,7 @@ struct Corotational {
     template <std::size_t Dim, typename Vector>
         requires (Dim == 2)
     static Kinematics<Dim> evaluate(
-        const FrameData<Dim>& frame0, const State<Dim>& /*state*/,
+        const Axes<Dim>& frame0, const State<Dim>& /*state*/,
         const Eigen::Vector<double, Dim>& x0, const Eigen::Vector<double, Dim>& x1,
         const Vector& u)
     {
@@ -367,7 +367,7 @@ struct Corotational {
     template <std::size_t Dim, typename Vector>
         requires (Dim == 3)
     static Kinematics<Dim> evaluate(
-        const FrameData<Dim>& frame0, const State<Dim>& state,
+        const Axes<Dim>& frame0, const State<Dim>& state,
         const Eigen::Vector<double, Dim>& x0, const Eigen::Vector<double, Dim>& x1,
         const Vector& u)
     {
@@ -538,9 +538,9 @@ struct Corotational {
             // Variation of T_s⁻ᵀ(θ̄_I) at fixed m̄_I.
             Eigen::Matrix<double, 6, 6> Kh = Eigen::Matrix<double, 6, 6>::Zero();
             Kh.template block<3, 3>(0, 0) =
-                detail::tangent_inverse_transpose_derivative(k.theta[0], mb1) * k.Tinv[0];
+                detail::tangent_inverse_jacobian(k.theta[0], mb1) * k.Tinv[0];
             Kh.template block<3, 3>(3, 3) =
-                detail::tangent_inverse_transpose_derivative(k.theta[1], mb2) * k.Tinv[1];
+                detail::tangent_inverse_jacobian(k.theta[1], mb2) * k.Tinv[1];
             Km += k.E * k.P.transpose() * Kh * k.P * k.E.transpose();
 
             K += Km;
@@ -609,7 +609,7 @@ template <>
 struct Corotational::Kinematics<2> {
     static constexpr int n = 6;   ///< element DOFs
     static constexpr int m = 3;   ///< reduced local DOFs (ū, θ̄₁, θ̄₂)
-    FrameData<2> frame;
+    Axes<2> frame;
     Eigen::Vector<double, 6> local;
     Eigen::Matrix<double, 3, 6> B;
     Eigen::Vector<double, 6> r, z;
@@ -620,7 +620,7 @@ template <>
 struct Corotational::Kinematics<3> {
     static constexpr int n = 12;  ///< element DOFs
     static constexpr int m = 7;   ///< reduced local DOFs (ū, θ̄₁, θ̄₂)
-    FrameData<3> frame;
+    Axes<3> frame;
     Eigen::Vector<double, 12> local;
     Eigen::Matrix<double, 7, 12> B;
     Eigen::Matrix3d Rr;                     ///< corotated frame, columns r₁ r₂ r₃
@@ -637,7 +637,7 @@ struct Corotational::Kinematics<3> {
     double l{0.0};
 };
 
-static_assert(BeamKinematicPolicyConcept<Corotational>);
+static_assert(Formulation<Corotational>);
 
 template <typename Policy>
 struct BeamKinematicFormulationTraits;

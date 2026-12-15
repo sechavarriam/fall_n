@@ -30,37 +30,37 @@ double max_abs_diff_m(const MatA& a, const MatB& b) {
     return (a - b).cwiseAbs().maxCoeff();
 }
 
-[[nodiscard]] fall_n::kin::ConstitutiveKinematics<3> make_total_lagrangian_kinematics(double lambda_x) {
+[[nodiscard]] fall_n::kin::Measures<3> make_total_lagrangian_kinematics(double lambda_x) {
     fall_n::math::Tensor2<3> F = fall_n::math::Tensor2<3>::identity();
     F(0, 0) = lambda_x;
 
-    fall_n::kin::GPKinematics<3> gp;
+    fall_n::kin::Evaluation<3> gp;
     gp.F = F;
     gp.detF = F.determinant();
-    gp.strain_voigt = fall_n::math::green_lagrange(F).voigt_engineering();
-    return fall_n::kin::make_constitutive_kinematics<fall_n::kin::TotalLagrangian>(gp);
+    gp.strain = fall_n::math::green_lagrange(F).voigt_engineering();
+    return fall_n::kin::make_measures<fall_n::kin::TotalLagrangian>(gp);
 }
 
-[[nodiscard]] fall_n::kin::ConstitutiveKinematics<3> make_updated_lagrangian_kinematics(double lambda_x) {
+[[nodiscard]] fall_n::kin::Measures<3> make_updated_lagrangian_kinematics(double lambda_x) {
     fall_n::math::Tensor2<3> F = fall_n::math::Tensor2<3>::identity();
     F(0, 0) = lambda_x;
 
-    fall_n::kin::GPKinematics<3> gp;
+    fall_n::kin::Evaluation<3> gp;
     gp.F = F;
     gp.detF = F.determinant();
-    gp.strain_voigt = fall_n::math::green_lagrange(F).voigt_engineering();
-    return fall_n::kin::make_constitutive_kinematics<fall_n::kin::UpdatedLagrangian>(gp);
+    gp.strain = fall_n::math::green_lagrange(F).voigt_engineering();
+    return fall_n::kin::make_measures<fall_n::kin::UpdatedLagrangian>(gp);
 }
 
-[[nodiscard]] fall_n::kin::ConstitutiveKinematics<3> make_green_lagrange_reference_kinematics(
+[[nodiscard]] fall_n::kin::Measures<3> make_green_lagrange_reference_kinematics(
     double E11) {
-    fall_n::kin::ConstitutiveKinematics<3> kin;
-    kin.active_strain_measure = fall_n::kin::StrainMeasureKind::green_lagrange;
-    kin.conjugate_stress_measure = fall_n::kin::StressMeasureKind::second_piola_kirchhoff;
-    kin.green_lagrange_strain = fall_n::math::SymmetricTensor2<3>{E11, 0.0, 0.0, 0.0, 0.0, 0.0};
-    kin.infinitesimal_strain = kin.green_lagrange_strain;
-    kin.almansi_strain = kin.green_lagrange_strain;
-    kin.engineering_strain = kin.green_lagrange_strain.voigt_engineering();
+    fall_n::kin::Measures<3> kin;
+    kin.strain_measure = fall_n::kin::StrainMeasure::green_lagrange;
+    kin.stress_measure = fall_n::kin::StressMeasure::second_piola;
+    kin.green_lagrange = fall_n::math::SymmetricTensor2<3>{E11, 0.0, 0.0, 0.0, 0.0, 0.0};
+    kin.infinitesimal = kin.green_lagrange;
+    kin.almansi = kin.green_lagrange;
+    kin.strain = kin.green_lagrange.voigt_engineering();
     kin.F = fall_n::math::Tensor2<3>::identity();
     kin.detF = 1.0;
     return kin;
@@ -164,7 +164,7 @@ TEST_CASE("spatial path returns the degraded Cauchy stress and tangent") {
     const auto kin_ul = make_updated_lagrangian_kinematics(1.04);
 
     const double g = relation.damage_evolution().degradation(alpha.damage);
-    const auto S0 = relation.model().second_piola_kirchhoff(kin_ul.green_lagrange_strain);
+    const auto S0 = relation.model().second_piola_kirchhoff(kin_ul.green_lagrange);
     const auto sigma_expected = fall_n::math::cauchy_stress(S0 * g, kin_ul.F);
     const auto sigma_actual = relation.compute_response(kin_ul, alpha);
     const auto sigma_expected_voigt = tensor_to_stress<3>(sigma_expected);
@@ -173,7 +173,7 @@ TEST_CASE("spatial path returns the degraded Cauchy stress and tangent") {
     // so an `auto` scaled expression would dangle past this statement.
     const Eigen::Matrix<double, 6, 6> c_expected =
         g * fall_n::math::spatial_tangent(
-                relation.model().material_tangent(kin_ul.green_lagrange_strain),
+                relation.model().material_tangent(kin_ul.green_lagrange),
                 kin_ul.F).matrix();
     const auto c_actual = relation.tangent(kin_ul, alpha);
 
@@ -227,7 +227,7 @@ TEST_CASE("unloading tangent reduces to the secant") {
     const double g =
         relation.damage_evolution().degradation(peak_result.algorithmic_state.damage);
     const Eigen::Matrix<double, 6, 6> C_secant =
-        g * relation.model().material_tangent(kin_unload.green_lagrange_strain).matrix();
+        g * relation.model().material_tangent(kin_unload.green_lagrange).matrix();
 
     CHECK(max_abs_diff_m(unload_result.tangent, C_secant) < 1.0e-12);
     // Unloading does not reactivate damage.

@@ -158,7 +158,7 @@ evaluate_shifted_heaviside_cohesive_surface_work_audit(
 [[nodiscard]] inline ShiftedHeavisideCohesiveSurfaceDifferential
 evaluate_nanson_cohesive_surface_differential(
     const Eigen::Vector3d& reference_normal,
-    const kin::GPKinematics<3>& gp,
+    const kin::Evaluation<3>& gp,
     const Eigen::Matrix3d& dF)
 {
     const Eigen::Vector3d n0 = normalized_cohesive_normal(reference_normal);
@@ -197,7 +197,7 @@ template <typename KinematicPolicy>
 [[nodiscard]] inline ShiftedHeavisideCohesiveSurfaceDifferential
 evaluate_shifted_heaviside_cohesive_surface_differential(
     const Eigen::Vector3d& reference_normal,
-    const kin::GPKinematics<3>& gp,
+    const kin::Evaluation<3>& gp,
     const Eigen::Matrix3d& dF)
 {
     if constexpr (std::same_as<KinematicPolicy,
@@ -224,13 +224,13 @@ template <typename KinematicPolicy>
 [[nodiscard]] inline ShiftedHeavisideCohesiveSurfaceKinematics
 evaluate_shifted_heaviside_cohesive_surface_kinematics(
     const Eigen::Vector3d& reference_normal,
-    const kin::GPKinematics<3>& gp)
+    const kin::Evaluation<3>& gp)
 {
     const Eigen::Vector3d n0 = normalized_cohesive_normal(reference_normal);
 
     if constexpr (std::same_as<KinematicPolicy, kin::Corotational>) {
         const Eigen::Vector3d n =
-            gp.corotational_rotation.matrix() * n0;
+            gp.rotation.matrix() * n0;
         return {
             .reference_normal = n0,
             .normal = normalized_cohesive_normal(n),

@@ -86,7 +86,7 @@ assemble_TL(
     const Eigen::VectorXd& u_e,
     const Model& model)
 {
-    auto kin = fall_n::kin::TotalLagrangian::evaluate_from_gradients<dim>(grad, ndof, u_e);
+    auto kin = fall_n::kin::TotalLagrangian::evaluate<dim>(grad, ndof, u_e);
     auto E_tensor = fall_n::math::green_lagrange(kin.F);
     auto S = model.second_piola_kirchhoff(E_tensor);
     auto C_T4 = model.material_tangent(E_tensor);
@@ -101,7 +101,7 @@ assemble_TL(
 
     auto S_matrix = fall_n::kin::TotalLagrangian::stress_voigt_to_matrix<dim>(S_voigt);
     Eigen::MatrixXd K_sigma =
-        fall_n::kin::TotalLagrangian::compute_geometric_stiffness_from_gradients<dim>(
+        fall_n::kin::TotalLagrangian::geometric_stiffness<dim>(
             grad, ndof, S_matrix);
 
     return {f, K_mat + K_sigma};
@@ -257,7 +257,7 @@ TEST_CASE("spatial gradients satisfy grad_x · F = grad_X") {
         Fm << 1.12, 0.04, -0.03, 0.96;
         auto F = fall_n::math::Tensor2<2>{Fm};
 
-        auto grad_x_dyn = fall_n::kin::UpdatedLagrangian::compute_spatial_gradients<2>(
+        auto grad_x_dyn = fall_n::kin::UpdatedLagrangian::spatial_gradients<2>(
             grad_X.cast<double>(), F);
 
         // Verify: grad_x · F ≈ grad_X
@@ -275,7 +275,7 @@ TEST_CASE("spatial gradients satisfy grad_x · F = grad_X") {
              -0.02, 0.01,  1.03;
         auto F = fall_n::math::Tensor2<3>{Fm};
 
-        auto grad_x = fall_n::kin::UpdatedLagrangian::compute_spatial_gradients<3>(
+        auto grad_x = fall_n::kin::UpdatedLagrangian::spatial_gradients<3>(
             grad_X.cast<double>(), F);
 
         Eigen::MatrixXd recovered = grad_x * F.matrix();
@@ -289,7 +289,7 @@ TEST_CASE("spatial gradients satisfy grad_x · F = grad_X") {
         auto F = fall_n::math::Tensor2<1>::identity();
         F(0, 0) = 1.2;
 
-        auto grad_x = fall_n::kin::UpdatedLagrangian::compute_spatial_gradients<1>(
+        auto grad_x = fall_n::kin::UpdatedLagrangian::spatial_gradients<1>(
             grad_X.cast<double>(), F);
 
         // grad_x(I,0) = grad_X(I,0) / F₁₁
@@ -631,14 +631,14 @@ TEST_CASE("UpdatedLagrangian::evaluate returns Almansi strain and the spatial B"
          0.04,  0.01,
         -0.01,  0.06;
 
-    auto kin = fall_n::kin::UpdatedLagrangian::evaluate_from_gradients<2>(grad, 2, u);
-    auto F = fall_n::kin::TotalLagrangian::compute_F_from_gradients<2>(grad, u);
+    auto kin = fall_n::kin::UpdatedLagrangian::evaluate<2>(grad, 2, u);
+    auto F = fall_n::kin::TotalLagrangian::deformation_gradient<2>(grad, u);
     auto e = fall_n::math::almansi(F);
-    auto grad_x = fall_n::kin::UpdatedLagrangian::compute_spatial_gradients<2>(grad, F);
-    auto b = fall_n::kin::UpdatedLagrangian::compute_spatial_B_from_gradients<2>(grad_x, 2);
+    auto grad_x = fall_n::kin::UpdatedLagrangian::spatial_gradients<2>(grad, F);
+    auto b = fall_n::kin::UpdatedLagrangian::spatial_b_matrix<2>(grad_x, 2);
 
     double strain_err =
-        (kin.strain_voigt - e.voigt_engineering()).cwiseAbs().maxCoeff();
+        (kin.strain - e.voigt_engineering()).cwiseAbs().maxCoeff();
     double b_err = (kin.B - b).cwiseAbs().maxCoeff();
 
     CHECK(strain_err < 1e-13);

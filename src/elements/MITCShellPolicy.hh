@@ -83,24 +83,24 @@ inline Eigen::Matrix2d in_plane_jacobian(
 //
 // =============================================================================
 
-struct MITC4 {
+struct MITC4Shear {
 
-    static constexpr std::size_t n_nodes = 4;
+    static constexpr std::size_t num_nodes = 4;
 
     // Shape function values & parametric derivatives at a point
-    struct TyingData {
+    struct Sample {
         double xi, eta;
         std::array<double, 4> N;
         std::array<double, 4> dN_dxi, dN_deta;
         Eigen::Matrix2d j; // local in-plane Jacobian
     };
 
-    static TyingData make_tying(
+    static Sample make_sample(
         double xi_t, double eta_t,
         fall_n::mesh::Cell<3>* geometry,
         const Eigen::Matrix3d& R)
     {
-        TyingData td;
+        Sample td;
         td.xi = xi_t;  td.eta = eta_t;
 
         td.N[0] = 0.25*(1-xi_t)*(1-eta_t);
@@ -132,10 +132,10 @@ struct MITC4 {
     {
         B_shear.setZero();
 
-        auto A  = make_tying( 0.0, -1.0, geometry, R);
-        auto Bp = make_tying( 0.0,  1.0, geometry, R);
-        auto C  = make_tying(-1.0,  0.0, geometry, R);
-        auto D  = make_tying( 1.0,  0.0, geometry, R);
+        auto A  = make_sample( 0.0, -1.0, geometry, R);
+        auto Bp = make_sample( 0.0,  1.0, geometry, R);
+        auto C  = make_sample(-1.0,  0.0, geometry, R);
+        auto D  = make_sample( 1.0,  0.0, geometry, R);
 
         const double fA = 0.5 * (1.0 - eta);
         const double fB = 0.5 * (1.0 + eta);
@@ -146,7 +146,7 @@ struct MITC4 {
         Eigen::Matrix<double, 2, TotalDofs> B_cov =
             Eigen::Matrix<double, 2, TotalDofs>::Zero();
 
-        for (std::size_t I = 0; I < n_nodes; ++I) {
+        for (std::size_t I = 0; I < num_nodes; ++I) {
             const auto c = I * dofs_per_node;
 
             // e_ξ3 row (from A and B), uses column 0 of j (∂x/∂ξ)
@@ -189,7 +189,7 @@ struct MITC4 {
 //
 // =============================================================================
 
-struct MITC9 {
+struct MITC9Shear {
 
     static constexpr std::size_t n_nodes = 9;
 
@@ -342,7 +342,7 @@ struct MITC9 {
 //
 // =============================================================================
 
-struct MITC16 {
+struct MITC16Shear {
 
     static constexpr std::size_t n_nodes = 16;
 

@@ -105,8 +105,8 @@ inline constexpr std::array<kin::FormulationKind, 4>
 canonical_reduced_rc_column_formulation_kinds_v{
     kin::FormulationKind::small_strain,
     kin::FormulationKind::corotational,
-    kin::FormulationKind::total_lagrangian,
-    kin::FormulationKind::updated_lagrangian
+    kin::FormulationKind::total,
+    kin::FormulationKind::updated
 };
 
 [[nodiscard]] constexpr ReducedRCColumnStructuralMatrixRow

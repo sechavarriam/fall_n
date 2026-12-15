@@ -71,7 +71,7 @@ struct ShiftedHeavisideKinematicPolicyTraits<kin::UpdatedLagrangian> {
 
 template <typename Policy>
 concept ShiftedHeavisideKinematicPolicy =
-    kin::KinematicPolicyConcept<Policy> &&
+    kin::Formulation<Policy> &&
     ShiftedHeavisideKinematicPolicyTraits<Policy>::available;
 
 template <typename>
@@ -251,21 +251,21 @@ compute_shifted_heaviside_deformation_gradient_from_gradients(
 
 template <typename KinematicPolicy, std::size_t dim, typename SlotProvider>
     requires ShiftedHeavisideKinematicPolicy<KinematicPolicy>
-[[nodiscard]] inline kin::GPKinematics<dim>
+[[nodiscard]] inline kin::Evaluation<dim>
 evaluate_shifted_heaviside_kinematics_from_slot_provider(
     const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
     std::size_t slot_count,
     SlotProvider&& slot_at,
     const Eigen::VectorXd& u_e)
 {
-    kin::GPKinematics<dim> gp;
+    kin::Evaluation<dim> gp;
     gp.B = compute_shifted_heaviside_B_from_slot_provider<dim>(
         grad,
         slot_count,
         slot_at);
 
     if constexpr (std::same_as<KinematicPolicy, kin::SmallStrain>) {
-        gp.strain_voigt = gp.B * u_e;
+        gp.strain = gp.B * u_e;
         gp.F = math::Tensor2<dim>::identity();
         gp.detF = 1.0;
         return gp;
@@ -279,12 +279,12 @@ evaluate_shifted_heaviside_kinematics_from_slot_provider(
                 slot_at,
                 u_e);
         gp.detF = gp.F.determinant();
-        gp.corotational_rotation =
+        gp.rotation =
             kin::Corotational::extract_rotation<dim>(gp.F);
-        gp.strain_voigt =
-            kin::Corotational::compute_corotated_strain<dim>(
+        gp.strain =
+            kin::Corotational::corotated_strain<dim>(
                 gp.F,
-                gp.corotational_rotation)
+                gp.rotation)
                 .voigt_engineering();
         return gp;
     } else if constexpr (std::same_as<KinematicPolicy,
@@ -297,7 +297,7 @@ evaluate_shifted_heaviside_kinematics_from_slot_provider(
                 slot_at,
                 u_e);
         gp.detF = gp.F.determinant();
-        gp.strain_voigt =
+        gp.strain =
             math::green_lagrange(gp.F).voigt_engineering();
         gp.B = compute_shifted_heaviside_total_lagrangian_B_from_slot_provider<
             dim>(
@@ -317,10 +317,10 @@ evaluate_shifted_heaviside_kinematics_from_slot_provider(
                 u_e);
         gp.detF = gp.F.determinant();
         const auto grad_x =
-            kin::UpdatedLagrangian::compute_spatial_gradients<dim>(
+            kin::UpdatedLagrangian::spatial_gradients<dim>(
                 grad,
                 gp.F);
-        gp.strain_voigt =
+        gp.strain =
             math::almansi(gp.F).voigt_engineering();
         gp.B = compute_shifted_heaviside_B_from_slot_provider<dim>(
             grad_x,
@@ -336,7 +336,7 @@ evaluate_shifted_heaviside_kinematics_from_slot_provider(
 
 template <typename KinematicPolicy, std::size_t dim>
     requires ShiftedHeavisideKinematicPolicy<KinematicPolicy>
-[[nodiscard]] inline kin::GPKinematics<dim>
+[[nodiscard]] inline kin::Evaluation<dim>
 evaluate_shifted_heaviside_kinematics_from_gradients(
     const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
     std::span<const ShiftedHeavisideKinematicSlot> slots,

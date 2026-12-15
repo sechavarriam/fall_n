@@ -348,7 +348,7 @@ canonical_family_formulation_analysis_route_audit_scope(
                     }
                     break;
 
-                case kin::FormulationKind::total_lagrangian:
+                case kin::FormulationKind::total:
                     switch (route_kind) {
                         case AnalysisRouteKind::linear_static:
                             return make_scope(
@@ -381,7 +381,7 @@ canonical_family_formulation_analysis_route_audit_scope(
                     }
                     break;
 
-                case kin::FormulationKind::updated_lagrangian:
+                case kin::FormulationKind::updated:
                     switch (route_kind) {
                         case AnalysisRouteKind::linear_static:
                             return make_scope(
@@ -487,8 +487,8 @@ canonical_family_formulation_analysis_route_audit_scope(
                     }
                     break;
 
-                case kin::FormulationKind::total_lagrangian:
-                case kin::FormulationKind::updated_lagrangian:
+                case kin::FormulationKind::total:
+                case kin::FormulationKind::updated:
                     break;
             }
             break;
@@ -561,8 +561,8 @@ canonical_family_formulation_analysis_route_audit_scope(
                     }
                     break;
 
-                case kin::FormulationKind::total_lagrangian:
-                case kin::FormulationKind::updated_lagrangian:
+                case kin::FormulationKind::total:
+                case kin::FormulationKind::updated:
                     break;
             }
             break;

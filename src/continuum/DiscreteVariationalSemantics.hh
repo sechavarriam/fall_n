@@ -331,7 +331,7 @@ canonical_family_formulation_discrete_variational_semantics(
                         .admits_history_variables = true,
                         .requires_domain_reduction = false
                     };
-                case FormulationKind::total_lagrangian:
+                case FormulationKind::total:
                     return {
                         .element_family = family,
                         .formulation_kind = formulation_kind,
@@ -358,7 +358,7 @@ canonical_family_formulation_discrete_variational_semantics(
                         .admits_history_variables = true,
                         .requires_domain_reduction = false
                     };
-                case FormulationKind::updated_lagrangian:
+                case FormulationKind::updated:
                     return {
                         .element_family = family,
                         .formulation_kind = formulation_kind,
@@ -475,8 +475,8 @@ canonical_family_formulation_discrete_variational_semantics(
                         .admits_history_variables = true,
                         .requires_domain_reduction = true
                     };
-                case FormulationKind::total_lagrangian:
-                case FormulationKind::updated_lagrangian:
+                case FormulationKind::total:
+                case FormulationKind::updated:
                     return {
                         .element_family = family,
                         .formulation_kind = formulation_kind,
@@ -544,8 +544,8 @@ canonical_family_formulation_discrete_variational_semantics(
                         .admits_history_variables = true,
                         .requires_domain_reduction = true
                     };
-                case FormulationKind::total_lagrangian:
-                case FormulationKind::updated_lagrangian:
+                case FormulationKind::total:
+                case FormulationKind::updated:
                     return {
                         .element_family = family,
                         .formulation_kind = formulation_kind,

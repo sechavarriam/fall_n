@@ -69,8 +69,8 @@ inline constexpr std::array<ElementFamilyKind, 3> canonical_element_family_kinds
 
 inline constexpr std::array<FormulationKind, 4> canonical_formulation_kinds{
     FormulationKind::small_strain,
-    FormulationKind::total_lagrangian,
-    FormulationKind::updated_lagrangian,
+    FormulationKind::total,
+    FormulationKind::updated,
     FormulationKind::corotational
 };
 
@@ -165,7 +165,7 @@ canonical_family_formulation_audit_scope(
                         false,
                         false
                     };
-                case FormulationKind::total_lagrangian:
+                case FormulationKind::total:
                     return {
                         family,
                         formulation_kind,
@@ -179,7 +179,7 @@ canonical_family_formulation_audit_scope(
                         true,
                         true
                     };
-                case FormulationKind::updated_lagrangian:
+                case FormulationKind::updated:
                     return {
                         family,
                         formulation_kind,
@@ -240,8 +240,8 @@ canonical_family_formulation_audit_scope(
                         true,
                         true
                     };
-                case FormulationKind::total_lagrangian:
-                case FormulationKind::updated_lagrangian:
+                case FormulationKind::total:
+                case FormulationKind::updated:
                     return {
                         family,
                         formulation_kind,
@@ -288,8 +288,8 @@ canonical_family_formulation_audit_scope(
                         false,
                         false
                     };
-                case FormulationKind::total_lagrangian:
-                case FormulationKind::updated_lagrangian:
+                case FormulationKind::total:
+                case FormulationKind::updated:
                     return {
                         family,
                         formulation_kind,

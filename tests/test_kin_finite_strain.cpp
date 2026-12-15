@@ -273,7 +273,7 @@ Voigt point_stress(Element<Policy>& elem, std::size_t gp, const Eigen::VectorXd&
     const auto ref = g->xi(gp);
     const std::array<double, 3> xi{ref[0], ref[1], ref[2]};
     const auto kin = Policy::template evaluate<3>(g, g->num_nodes(), 3, xi, u);
-    const auto constitutive = fall_n::kin::make_constitutive_kinematics<Policy>(kin);
+    const auto constitutive = fall_n::kin::make_measures<Policy>(kin);
     const auto stress = elem.get_material_point(gp).compute_response(constitutive);
     return stress.components();
 }

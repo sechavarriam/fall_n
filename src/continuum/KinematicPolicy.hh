@@ -84,16 +84,16 @@ namespace fall_n::kin {
 
 template <std::size_t dim>
     requires fall_n::math::Embeddable<dim>
-struct GPKinematics {
-    static constexpr std::size_t N = fall_n::math::voigt_size<dim>();
+struct Evaluation {
+    static constexpr std::size_t num_components = fall_n::math::voigt_size<dim>();
 
-    using BMatrixT  = Eigen::Matrix<double, static_cast<int>(N), Eigen::Dynamic>;
-    using VoigtVecT = Eigen::Vector<double, static_cast<int>(N)>;
+    using b_matrix_type  = Eigen::Matrix<double, static_cast<int>(num_components), Eigen::Dynamic>;
+    using voigt_type = Eigen::Vector<double, static_cast<int>(num_components)>;
 
-    BMatrixT    B;              ///< Strain-displacement operator (N × n_dof)
-    VoigtVecT   strain_voigt;   ///< Strain in engineering Voigt notation
+    b_matrix_type    B;              ///< Strain-displacement operator (N × n_dof)
+    voigt_type   strain;   ///< Strain in engineering Voigt notation
     fall_n::math::Tensor2<dim> F;             ///< Deformation gradient (I for SmallStrain)
-    fall_n::math::Tensor2<dim> corotational_rotation = fall_n::math::Tensor2<dim>::identity();
+    fall_n::math::Tensor2<dim> rotation = fall_n::math::Tensor2<dim>::identity();
                                 ///< Rotation extracted from F for corotated policies
     double       detF{1.0};     ///< det(F) — volume ratio
 };
@@ -104,9 +104,9 @@ struct GPKinematics {
 // =============================================================================
 
 template <typename P>
-concept KinematicPolicyConcept = requires {
-    { P::is_geometrically_linear }   -> std::convertible_to<bool>;
-    { P::needs_geometric_stiffness } -> std::convertible_to<bool>;
+concept Formulation = requires {
+    { P::is_linear }   -> std::convertible_to<bool>;
+    { P::has_geometric_stiffness } -> std::convertible_to<bool>;
 };
 
 
@@ -129,7 +129,7 @@ concept KinematicPolicyConcept = requires {
 
 template <std::size_t dim>
 inline Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>
-physical_gradients(
+material_gradients(
     fall_n::mesh::Cell<dim>* geo,
     std::size_t num_nodes,
     const std::array<double, dim>& Xi)
@@ -172,16 +172,16 @@ physical_gradients(
 
 struct SmallStrain {
 
-    static constexpr bool is_geometrically_linear    = true;
-    static constexpr bool needs_geometric_stiffness  = false;
-    static constexpr bool needs_current_volume_factor = false;
+    static constexpr bool is_linear    = true;
+    static constexpr bool has_geometric_stiffness  = false;
+    static constexpr bool is_spatial = false;
 
     // ── Gradient-based B matrix (testable without ElementGeometry) ───────────
     //
     //  grad(I, j) = ∂N_I/∂X_j   (num_nodes × dim matrix)
     //
     template <std::size_t dim>
-    static auto compute_B_from_gradients(
+    static auto b_matrix(
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
         std::size_t ndof)
         -> Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>
@@ -230,27 +230,27 @@ struct SmallStrain {
 
     // ── Build B from ElementGeometry (delegates to gradient-based version) ──
     template <std::size_t dim>
-    static auto compute_B(
+    static auto b_matrix(
         fall_n::mesh::Cell<dim>* geo,
         std::size_t num_nodes,
         std::size_t ndof,
         const std::array<double, dim>& Xi)
         -> Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>
     {
-        auto grad = physical_gradients<dim>(geo, num_nodes, Xi);
-        return compute_B_from_gradients<dim>(grad, ndof);
+        auto grad = material_gradients<dim>(geo, num_nodes, Xi);
+        return b_matrix<dim>(grad, ndof);
     }
 
     // ── Evaluate from gradient data (testable without ElementGeometry) ──────
     template <std::size_t dim>
-    static GPKinematics<dim> evaluate_from_gradients(
+    static Evaluation<dim> evaluate(
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
         std::size_t ndof,
         const Eigen::VectorXd& u_e)
     {
-        GPKinematics<dim> gp;
-        gp.B            = compute_B_from_gradients<dim>(grad, ndof);
-        gp.strain_voigt = gp.B * u_e;
+        Evaluation<dim> gp;
+        gp.B            = b_matrix<dim>(grad, ndof);
+        gp.strain = gp.B * u_e;
         gp.F            = fall_n::math::Tensor2<dim>::identity();
         gp.detF         = 1.0;
         return gp;
@@ -258,23 +258,23 @@ struct SmallStrain {
 
     // ── Evaluate kinematics at a Gauss point (ElementGeometry variant) ──────
     template <std::size_t dim>
-    static GPKinematics<dim> evaluate(
+    static Evaluation<dim> evaluate(
         fall_n::mesh::Cell<dim>* geo,
         std::size_t num_nodes,
         std::size_t ndof,
         const std::array<double, dim>& Xi,
         const Eigen::VectorXd& u_e)
     {
-        GPKinematics<dim> gp;
-        gp.B            = compute_B<dim>(geo, num_nodes, ndof, Xi);
-        gp.strain_voigt = gp.B * u_e;
+        Evaluation<dim> gp;
+        gp.B            = b_matrix<dim>(geo, num_nodes, ndof, Xi);
+        gp.strain = gp.B * u_e;
         gp.F            = fall_n::math::Tensor2<dim>::identity();
         gp.detF         = 1.0;
         return gp;
     }
 };
 
-static_assert(KinematicPolicyConcept<SmallStrain>);
+static_assert(Formulation<SmallStrain>);
 
 
 // =============================================================================
@@ -318,16 +318,16 @@ static_assert(KinematicPolicyConcept<SmallStrain>);
 
 struct TotalLagrangian {
 
-    static constexpr bool is_geometrically_linear    = false;
-    static constexpr bool needs_geometric_stiffness  = true;
-    static constexpr bool needs_current_volume_factor = false;
+    static constexpr bool is_linear    = false;
+    static constexpr bool has_geometric_stiffness  = true;
+    static constexpr bool is_spatial = false;
 
     // ── Deformation gradient from gradient data (testable) ──────────────────
     //
     //  F_ij = δ_ij + Σ_I  u_{iI} · grad(I, j)
     //
     template <std::size_t dim>
-    static fall_n::math::Tensor2<dim> compute_F_from_gradients(
+    static fall_n::math::Tensor2<dim> deformation_gradient(
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
         const Eigen::VectorXd& u_e)
     {
@@ -351,27 +351,27 @@ struct TotalLagrangian {
 
     // ── Deformation gradient from ElementGeometry ───────────────────────────
     template <std::size_t dim>
-    static fall_n::math::Tensor2<dim> compute_deformation_gradient(
+    static fall_n::math::Tensor2<dim> deformation_gradient(
         fall_n::mesh::Cell<dim>* geo,
         std::size_t num_nodes,
         const std::array<double, dim>& Xi,
         const Eigen::VectorXd& u_e)
     {
-        auto grad = physical_gradients<dim>(geo, num_nodes, Xi);
-        return compute_F_from_gradients<dim>(grad, u_e);
+        auto grad = material_gradients<dim>(geo, num_nodes, Xi);
+        return deformation_gradient<dim>(grad, u_e);
     }
 
     // Linearized setup seed. Nonlinear TL assembly uses evaluate() and B_NL;
     // model setup paths still need a displacement-independent B on Omega_0.
     template <std::size_t dim>
-    static auto compute_B(
+    static auto b_matrix(
         fall_n::mesh::Cell<dim>* geo,
         std::size_t num_nodes,
         std::size_t ndof,
         const std::array<double, dim>& Xi)
         -> Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>
     {
-        return SmallStrain::compute_B<dim>(geo, num_nodes, ndof, Xi);
+        return SmallStrain::b_matrix<dim>(geo, num_nodes, ndof, Xi);
     }
 
     // ── Nonlinear B matrix from gradient data (testable) ────────────────────
@@ -379,7 +379,7 @@ struct TotalLagrangian {
     //  B_NL[row, I·d + k] = F[k,i] · grad(I, j)   (with Voigt symmetrization)
     //
     template <std::size_t dim>
-    static auto compute_B_NL_from_gradients(
+    static auto b_nl_matrix(
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
         std::size_t ndof,
         const fall_n::math::Tensor2<dim>& F)
@@ -439,7 +439,7 @@ struct TotalLagrangian {
 
     // ── Nonlinear B matrix from ElementGeometry ─────────────────────────────
     template <std::size_t dim>
-    static auto compute_B_NL(
+    static auto b_nl_matrix(
         fall_n::mesh::Cell<dim>* geo,
         std::size_t num_nodes,
         std::size_t ndof,
@@ -447,47 +447,47 @@ struct TotalLagrangian {
         const fall_n::math::Tensor2<dim>& F)
         -> Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>
     {
-        auto grad = physical_gradients<dim>(geo, num_nodes, Xi);
-        return compute_B_NL_from_gradients<dim>(grad, ndof, F);
+        auto grad = material_gradients<dim>(geo, num_nodes, Xi);
+        return b_nl_matrix<dim>(grad, ndof, F);
     }
 
     // ── Evaluate from gradient data (testable) ──────────────────────────────
     template <std::size_t dim>
-    static GPKinematics<dim> evaluate_from_gradients(
+    static Evaluation<dim> evaluate(
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
         std::size_t ndof,
         const Eigen::VectorXd& u_e)
     {
-        GPKinematics<dim> gp;
-        gp.F            = compute_F_from_gradients<dim>(grad, u_e);
+        Evaluation<dim> gp;
+        gp.F            = deformation_gradient<dim>(grad, u_e);
         gp.detF         = gp.F.determinant();
         auto E          = fall_n::math::green_lagrange(gp.F);
-        gp.strain_voigt = E.voigt_engineering();
-        gp.B            = compute_B_NL_from_gradients<dim>(grad, ndof, gp.F);
+        gp.strain = E.voigt_engineering();
+        gp.B            = b_nl_matrix<dim>(grad, ndof, gp.F);
         return gp;
     }
 
     // ── Evaluate kinematics at a Gauss point (ElementGeometry variant) ──────
     template <std::size_t dim>
-    static GPKinematics<dim> evaluate(
+    static Evaluation<dim> evaluate(
         fall_n::mesh::Cell<dim>* geo,
         std::size_t num_nodes,
         std::size_t ndof,
         const std::array<double, dim>& Xi,
         const Eigen::VectorXd& u_e)
     {
-        GPKinematics<dim> gp;
-        gp.F    = compute_deformation_gradient<dim>(geo, num_nodes, Xi, u_e);
+        Evaluation<dim> gp;
+        gp.F    = deformation_gradient<dim>(geo, num_nodes, Xi, u_e);
         gp.detF = gp.F.determinant();
         auto E  = fall_n::math::green_lagrange(gp.F);
-        gp.strain_voigt = E.voigt_engineering();
-        gp.B = compute_B_NL<dim>(geo, num_nodes, ndof, Xi, gp.F);
+        gp.strain = E.voigt_engineering();
+        gp.B = b_nl_matrix<dim>(geo, num_nodes, ndof, Xi, gp.F);
         return gp;
     }
 
     // ── Geometric stiffness from gradient data (testable) ───────────────────
     template <std::size_t dim>
-    static Eigen::MatrixXd compute_geometric_stiffness_from_gradients(
+    static Eigen::MatrixXd geometric_stiffness(
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
         std::size_t ndof,
         const Eigen::Matrix<double, static_cast<int>(dim), static_cast<int>(dim)>& S_matrix)
@@ -514,15 +514,15 @@ struct TotalLagrangian {
 
     // ── Geometric stiffness from ElementGeometry ────────────────────────────
     template <std::size_t dim>
-    static Eigen::MatrixXd compute_geometric_stiffness(
+    static Eigen::MatrixXd geometric_stiffness(
         fall_n::mesh::Cell<dim>* geo,
         std::size_t num_nodes,
         std::size_t ndof,
         const std::array<double, dim>& Xi,
         const Eigen::Matrix<double, static_cast<int>(dim), static_cast<int>(dim)>& S_matrix)
     {
-        auto grad = physical_gradients<dim>(geo, num_nodes, Xi);
-        return compute_geometric_stiffness_from_gradients<dim>(grad, ndof, S_matrix);
+        auto grad = material_gradients<dim>(geo, num_nodes, Xi);
+        return geometric_stiffness<dim>(grad, ndof, S_matrix);
     }
 
 
@@ -561,7 +561,7 @@ struct TotalLagrangian {
     }
 };
 
-static_assert(KinematicPolicyConcept<TotalLagrangian>);
+static_assert(Formulation<TotalLagrangian>);
 
 
 // =============================================================================
@@ -600,9 +600,9 @@ static_assert(KinematicPolicyConcept<TotalLagrangian>);
 // -----------------------------------------------------------------------------
 
 struct UpdatedLagrangian {
-    static constexpr bool is_geometrically_linear    = false;
-    static constexpr bool needs_geometric_stiffness  = true;
-    static constexpr bool needs_current_volume_factor = true;
+    static constexpr bool is_linear    = false;
+    static constexpr bool has_geometric_stiffness  = true;
+    static constexpr bool is_spatial = true;
 
     // ── Spatial gradients: ∂N_I/∂x_j = (∂N_I/∂X) · F⁻¹ ────────────────────
     //
@@ -611,7 +611,7 @@ struct UpdatedLagrangian {
     //
     template <std::size_t dim>
     static Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>
-    compute_spatial_gradients(
+    spatial_gradients(
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad_X,
         const fall_n::math::Tensor2<dim>& F)
     {
@@ -628,12 +628,12 @@ struct UpdatedLagrangian {
     //  operating on spatial gradients.  Delegates to the SmallStrain builder.
     //
     template <std::size_t dim>
-    static auto compute_spatial_B_from_gradients(
+    static auto spatial_b_matrix(
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad_x,
         std::size_t ndof)
         -> Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>
     {
-        return SmallStrain::compute_B_from_gradients<dim>(grad_x, ndof);
+        return SmallStrain::b_matrix<dim>(grad_x, ndof);
     }
 
     // ── Spatial geometric stiffness using ∂N/∂x and σ ──────────────────────
@@ -644,12 +644,12 @@ struct UpdatedLagrangian {
     //  but with spatial gradients and Cauchy stress.
     //
     template <std::size_t dim>
-    static Eigen::MatrixXd compute_spatial_geometric_stiffness(
+    static Eigen::MatrixXd geometric_stiffness(
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad_x,
         std::size_t ndof,
         const Eigen::Matrix<double, static_cast<int>(dim), static_cast<int>(dim)>& sigma_mat)
     {
-        return TotalLagrangian::compute_geometric_stiffness_from_gradients<dim>(
+        return TotalLagrangian::geometric_stiffness<dim>(
             grad_x, ndof, sigma_mat);
     }
 
@@ -660,28 +660,28 @@ struct UpdatedLagrangian {
     //  its own branch builds the spatial geometric stiffness from sigma.
     //
     template <std::size_t dim>
-    static Eigen::MatrixXd compute_geometric_stiffness(
+    static Eigen::MatrixXd geometric_stiffness(
         fall_n::mesh::Cell<dim>* geo,
         std::size_t num_nodes,
         std::size_t ndof,
         const std::array<double, dim>& Xi,
         const Eigen::Matrix<double, static_cast<int>(dim), static_cast<int>(dim)>& S_matrix)
     {
-        return TotalLagrangian::compute_geometric_stiffness<dim>(
+        return TotalLagrangian::geometric_stiffness<dim>(
             geo, num_nodes, ndof, Xi, S_matrix);
     }
 
     // Linearized setup seed. The nonlinear UL path uses evaluate() with
     // spatial gradients; setup occurs before a displacement state exists.
     template <std::size_t dim>
-    static auto compute_B(
+    static auto b_matrix(
         fall_n::mesh::Cell<dim>* geo,
         std::size_t num_nodes,
         std::size_t ndof,
         const std::array<double, dim>& Xi)
         -> Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>
     {
-        return SmallStrain::compute_B<dim>(geo, num_nodes, ndof, Xi);
+        return SmallStrain::b_matrix<dim>(geo, num_nodes, ndof, Xi);
     }
 
     // ── Spatial assembly: f_int + K_total from reference gradients ──────────
@@ -709,7 +709,7 @@ struct UpdatedLagrangian {
         const Model& model)
     {
         // 1. Deformation gradient
-        auto F = TotalLagrangian::compute_F_from_gradients<dim>(grad_X, u_e);
+        auto F = TotalLagrangian::deformation_gradient<dim>(grad_X, u_e);
         const double J = F.determinant();
 
         // 2. Green-Lagrange E, 2nd PK S, material tangent ℂ
@@ -722,10 +722,10 @@ struct UpdatedLagrangian {
         auto cc    = fall_n::math::spatial_tangent(CC, F);
 
         // 4. Spatial gradients: grad_x = grad_X · F⁻¹
-        auto grad_x = compute_spatial_gradients<dim>(grad_X, F);
+        auto grad_x = spatial_gradients<dim>(grad_X, F);
 
         // 5. Spatial B matrix (standard linear B with ∂N/∂x)
-        auto b = compute_spatial_B_from_gradients<dim>(grad_x, ndof);
+        auto b = spatial_b_matrix<dim>(grad_x, ndof);
 
         // 6. σ in tensor Voigt form
         constexpr auto NV = fall_n::math::voigt_size<dim>();
@@ -742,7 +742,7 @@ struct UpdatedLagrangian {
         // 9. Spatial geometric stiffness: k_σ = J · Σ(grad_x·σ·grad_xᵀ)·I_d
         auto sigma_mat = TotalLagrangian::stress_voigt_to_matrix<dim>(sigma_voigt);
         Eigen::MatrixXd k_sigma = J *
-            compute_spatial_geometric_stiffness<dim>(grad_x, ndof, sigma_mat);
+            geometric_stiffness<dim>(grad_x, ndof, sigma_mat);
 
         return {f, K_mat + k_sigma};
     }
@@ -753,36 +753,36 @@ struct UpdatedLagrangian {
     //  Voigt) and the spatial B from grad_x.
     //
     template <std::size_t dim>
-    static GPKinematics<dim> evaluate_from_gradients(
+    static Evaluation<dim> evaluate(
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
         std::size_t ndof,
         const Eigen::VectorXd& u_e)
     {
-        GPKinematics<dim> gp;
-        gp.F = TotalLagrangian::compute_F_from_gradients<dim>(grad, u_e);
+        Evaluation<dim> gp;
+        gp.F = TotalLagrangian::deformation_gradient<dim>(grad, u_e);
         gp.detF = gp.F.determinant();
         auto e = fall_n::math::almansi(gp.F);
-        auto grad_x = compute_spatial_gradients<dim>(grad, gp.F);
-        gp.strain_voigt = e.voigt_engineering();
-        gp.B = compute_spatial_B_from_gradients<dim>(grad_x, ndof);
+        auto grad_x = spatial_gradients<dim>(grad, gp.F);
+        gp.strain = e.voigt_engineering();
+        gp.B = spatial_b_matrix<dim>(grad_x, ndof);
         return gp;
     }
 
     // ── Evaluate kinematics at a Gauss point (ElementGeometry variant) ──────
     template <std::size_t dim>
-    static GPKinematics<dim> evaluate(
+    static Evaluation<dim> evaluate(
         fall_n::mesh::Cell<dim>* geo,
         std::size_t num_nodes,
         std::size_t ndof,
         const std::array<double, dim>& Xi,
         const Eigen::VectorXd& u_e)
     {
-        auto grad_X = physical_gradients<dim>(geo, num_nodes, Xi);
-        return evaluate_from_gradients<dim>(grad_X, ndof, u_e);
+        auto grad_X = material_gradients<dim>(geo, num_nodes, Xi);
+        return evaluate<dim>(grad_X, ndof, u_e);
     }
 };
 
-static_assert(KinematicPolicyConcept<UpdatedLagrangian>);
+static_assert(Formulation<UpdatedLagrangian>);
 
 
 // =============================================================================
@@ -800,9 +800,9 @@ static_assert(KinematicPolicyConcept<UpdatedLagrangian>);
 // -----------------------------------------------------------------------------
 
 struct Corotational {
-    static constexpr bool is_geometrically_linear    = false;
-    static constexpr bool needs_geometric_stiffness  = false;
-    static constexpr bool needs_current_volume_factor = false;
+    static constexpr bool is_linear    = false;
+    static constexpr bool has_geometric_stiffness  = false;
+    static constexpr bool is_spatial = false;
 
     template <std::size_t dim>
     static fall_n::math::Tensor2<dim> extract_rotation(const fall_n::math::Tensor2<dim>& F)
@@ -831,7 +831,7 @@ struct Corotational {
     }
 
     template <std::size_t dim>
-    static fall_n::math::SymmetricTensor2<dim> compute_corotated_strain(
+    static fall_n::math::SymmetricTensor2<dim> corotated_strain(
         const fall_n::math::Tensor2<dim>& F,
         const fall_n::math::Tensor2<dim>& R)
     {
@@ -844,57 +844,57 @@ struct Corotational {
     }
 
     template <std::size_t dim>
-    static auto compute_B(
+    static auto b_matrix(
         fall_n::mesh::Cell<dim>* geo,
         std::size_t num_nodes,
         std::size_t ndof,
         const std::array<double, dim>& Xi)
         -> Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>
     {
-        return SmallStrain::compute_B<dim>(geo, num_nodes, ndof, Xi);
+        return SmallStrain::b_matrix<dim>(geo, num_nodes, ndof, Xi);
     }
 
     template <std::size_t dim>
-    static auto compute_B_from_gradients(
+    static auto b_matrix(
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
         std::size_t ndof)
         -> Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>
     {
-        return SmallStrain::compute_B_from_gradients<dim>(grad, ndof);
+        return SmallStrain::b_matrix<dim>(grad, ndof);
     }
 
     template <std::size_t dim>
-    static GPKinematics<dim> evaluate_from_gradients(
+    static Evaluation<dim> evaluate(
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
         std::size_t ndof,
         const Eigen::VectorXd& u_e)
     {
-        GPKinematics<dim> gp;
-        gp.F = TotalLagrangian::compute_F_from_gradients<dim>(grad, u_e);
+        Evaluation<dim> gp;
+        gp.F = TotalLagrangian::deformation_gradient<dim>(grad, u_e);
         gp.detF = gp.F.determinant();
-        gp.corotational_rotation = extract_rotation<dim>(gp.F);
-        gp.strain_voigt =
-            compute_corotated_strain<dim>(gp.F, gp.corotational_rotation)
+        gp.rotation = extract_rotation<dim>(gp.F);
+        gp.strain =
+            corotated_strain<dim>(gp.F, gp.rotation)
                 .voigt_engineering();
-        gp.B = compute_B_from_gradients<dim>(grad, ndof);
+        gp.B = b_matrix<dim>(grad, ndof);
         return gp;
     }
 
     template <std::size_t dim>
-    static GPKinematics<dim> evaluate(
+    static Evaluation<dim> evaluate(
         fall_n::mesh::Cell<dim>* geo,
         std::size_t num_nodes,
         std::size_t ndof,
         const std::array<double, dim>& Xi,
         const Eigen::VectorXd& u_e)
     {
-        auto grad = physical_gradients<dim>(geo, num_nodes, Xi);
-        return evaluate_from_gradients<dim>(grad, ndof, u_e);
+        auto grad = material_gradients<dim>(geo, num_nodes, Xi);
+        return evaluate<dim>(grad, ndof, u_e);
     }
 
     template <std::size_t dim, typename Derived>
     static Eigen::Vector<double, static_cast<int>(fall_n::math::voigt_size<dim>())>
-    rotate_stress_to_global(
+    rotate_stress(
         const Eigen::MatrixBase<Derived>& stress_hat_voigt,
         const fall_n::math::Tensor2<dim>& R)
     {
@@ -911,7 +911,7 @@ struct Corotational {
 
     template <std::size_t dim, typename Derived>
     static Eigen::Vector<double, static_cast<int>(fall_n::math::voigt_size<dim>())>
-    rotate_engineering_strain_to_corotated(
+    corotate_strain(
         const Eigen::MatrixBase<Derived>& strain_global_voigt,
         const fall_n::math::Tensor2<dim>& R)
     {
@@ -929,7 +929,7 @@ struct Corotational {
     static Eigen::Matrix<double,
                          static_cast<int>(fall_n::math::voigt_size<dim>()),
                          static_cast<int>(fall_n::math::voigt_size<dim>())>
-    stress_rotation_to_global_matrix(const fall_n::math::Tensor2<dim>& R)
+    stress_rotation(const fall_n::math::Tensor2<dim>& R)
     {
         constexpr auto NV = fall_n::math::voigt_size<dim>();
         using MatrixT = Eigen::Matrix<double, static_cast<int>(NV),
@@ -941,7 +941,7 @@ struct Corotational {
             VectorT basis = VectorT::Zero();
             basis(static_cast<Eigen::Index>(j)) = 1.0;
             T.col(static_cast<Eigen::Index>(j)) =
-                rotate_stress_to_global<dim>(basis, R);
+                rotate_stress<dim>(basis, R);
         }
         return T;
     }
@@ -950,7 +950,7 @@ struct Corotational {
     static Eigen::Matrix<double,
                          static_cast<int>(fall_n::math::voigt_size<dim>()),
                          static_cast<int>(fall_n::math::voigt_size<dim>())>
-    strain_rotation_to_corotated_matrix(const fall_n::math::Tensor2<dim>& R)
+    strain_rotation(const fall_n::math::Tensor2<dim>& R)
     {
         constexpr auto NV = fall_n::math::voigt_size<dim>();
         using MatrixT = Eigen::Matrix<double, static_cast<int>(NV),
@@ -962,7 +962,7 @@ struct Corotational {
             VectorT basis = VectorT::Zero();
             basis(static_cast<Eigen::Index>(j)) = 1.0;
             T.col(static_cast<Eigen::Index>(j)) =
-                rotate_engineering_strain_to_corotated<dim>(basis, R);
+                corotate_strain<dim>(basis, R);
         }
         return T;
     }
@@ -971,29 +971,29 @@ struct Corotational {
     static Eigen::Matrix<double,
                          static_cast<int>(fall_n::math::voigt_size<dim>()),
                          static_cast<int>(fall_n::math::voigt_size<dim>())>
-    rotate_tangent_to_global(
+    rotate_tangent(
         const Eigen::MatrixBase<Derived>& C_hat,
         const fall_n::math::Tensor2<dim>& R)
     {
-        const auto T_sigma = stress_rotation_to_global_matrix<dim>(R);
-        const auto T_eps = strain_rotation_to_corotated_matrix<dim>(R);
+        const auto T_sigma = stress_rotation<dim>(R);
+        const auto T_eps = strain_rotation<dim>(R);
         return (T_sigma * C_hat * T_eps).eval();
     }
 
 };
 
-static_assert(KinematicPolicyConcept<Corotational>);
+static_assert(Formulation<Corotational>);
 
 template <typename Policy, std::size_t dim, typename Derived>
     requires fall_n::math::Embeddable<dim>
 [[nodiscard]] inline Eigen::Vector<double, static_cast<int>(fall_n::math::voigt_size<dim>())>
 assembly_stress_voigt(
     const Eigen::MatrixBase<Derived>& stress_voigt,
-    const GPKinematics<dim>& gp)
+    const Evaluation<dim>& gp)
 {
     if constexpr (std::same_as<Policy, Corotational>) {
-        return Corotational::rotate_stress_to_global<dim>(
-            stress_voigt, gp.corotational_rotation);
+        return Corotational::rotate_stress<dim>(
+            stress_voigt, gp.rotation);
     }
     else {
         return stress_voigt;
@@ -1007,11 +1007,11 @@ template <typename Policy, std::size_t dim, typename Derived>
                                    static_cast<int>(fall_n::math::voigt_size<dim>())>
 assembly_tangent_matrix(
     const Eigen::MatrixBase<Derived>& tangent_matrix,
-    const GPKinematics<dim>& gp)
+    const Evaluation<dim>& gp)
 {
     if constexpr (std::same_as<Policy, Corotational>) {
-        return Corotational::rotate_tangent_to_global<dim>(
-            tangent_matrix, gp.corotational_rotation);
+        return Corotational::rotate_tangent<dim>(
+            tangent_matrix, gp.rotation);
     }
     else {
         return tangent_matrix;
@@ -1028,13 +1028,13 @@ struct KinematicFormulationTraits;
 
 template <>
 struct KinematicFormulationTraits<SmallStrain> {
-    static constexpr FormulationKind formulation_kind = FormulationKind::small_strain;
+    static constexpr FormulationKind kind = FormulationKind::small_strain;
     static constexpr KinematicDescriptionKind description_kind = KinematicDescriptionKind::linearized;
     static constexpr ConfigurationKind assembly_configuration = ConfigurationKind::reference;
     static constexpr VolumeMeasureKind volume_measure = VolumeMeasureKind::reference;
     static constexpr ConjugateMeasureSemantics conjugate_pair{
-        StrainMeasureKind::infinitesimal,
-        StressMeasureKind::cauchy,
+        StrainMeasure::infinitesimal,
+        StressMeasure::cauchy,
         ConfigurationKind::reference,
         ConfigurationKind::current
     };
@@ -1043,7 +1043,7 @@ struct KinematicFormulationTraits<SmallStrain> {
     static constexpr VirtualWorkCompatibilityKind virtual_work_compatibility =
         VirtualWorkCompatibilityKind::linearized_equivalent;
     static constexpr VirtualWorkSemantics virtual_work_semantics{
-        formulation_kind,
+        kind,
         conjugate_pair,
         assembly_configuration,
         volume_measure,
@@ -1051,21 +1051,21 @@ struct KinematicFormulationTraits<SmallStrain> {
         pair_is_normatively_audited
     };
     static constexpr FormulationAuditScope audit_scope =
-        canonical_formulation_audit_scope(formulation_kind);
+        canonical_formulation_audit_scope(kind);
     static constexpr FamilyFormulationAuditScope family_audit_scope =
         canonical_family_formulation_audit_scope(ElementFamilyKind::continuum_solid_3d,
-                                                 formulation_kind);
+                                                 kind);
 };
 
 template <>
 struct KinematicFormulationTraits<TotalLagrangian> {
-    static constexpr FormulationKind formulation_kind = FormulationKind::total_lagrangian;
+    static constexpr FormulationKind kind = FormulationKind::total;
     static constexpr KinematicDescriptionKind description_kind = KinematicDescriptionKind::material;
     static constexpr ConfigurationKind assembly_configuration = ConfigurationKind::reference;
     static constexpr VolumeMeasureKind volume_measure = VolumeMeasureKind::reference;
     static constexpr ConjugateMeasureSemantics conjugate_pair{
-        StrainMeasureKind::green_lagrange,
-        StressMeasureKind::second_piola_kirchhoff,
+        StrainMeasure::green_lagrange,
+        StressMeasure::second_piola,
         ConfigurationKind::reference,
         ConfigurationKind::reference
     };
@@ -1074,7 +1074,7 @@ struct KinematicFormulationTraits<TotalLagrangian> {
     static constexpr VirtualWorkCompatibilityKind virtual_work_compatibility =
         VirtualWorkCompatibilityKind::exact;
     static constexpr VirtualWorkSemantics virtual_work_semantics{
-        formulation_kind,
+        kind,
         conjugate_pair,
         assembly_configuration,
         volume_measure,
@@ -1082,21 +1082,21 @@ struct KinematicFormulationTraits<TotalLagrangian> {
         pair_is_normatively_audited
     };
     static constexpr FormulationAuditScope audit_scope =
-        canonical_formulation_audit_scope(formulation_kind);
+        canonical_formulation_audit_scope(kind);
     static constexpr FamilyFormulationAuditScope family_audit_scope =
         canonical_family_formulation_audit_scope(ElementFamilyKind::continuum_solid_3d,
-                                                 formulation_kind);
+                                                 kind);
 };
 
 template <>
 struct KinematicFormulationTraits<UpdatedLagrangian> {
-    static constexpr FormulationKind formulation_kind = FormulationKind::updated_lagrangian;
+    static constexpr FormulationKind kind = FormulationKind::updated;
     static constexpr KinematicDescriptionKind description_kind = KinematicDescriptionKind::spatial;
     static constexpr ConfigurationKind assembly_configuration = ConfigurationKind::current;
     static constexpr VolumeMeasureKind volume_measure = VolumeMeasureKind::current;
     static constexpr ConjugateMeasureSemantics conjugate_pair{
-        StrainMeasureKind::almansi,
-        StressMeasureKind::cauchy,
+        StrainMeasure::almansi,
+        StressMeasure::cauchy,
         ConfigurationKind::current,
         ConfigurationKind::current
     };
@@ -1105,7 +1105,7 @@ struct KinematicFormulationTraits<UpdatedLagrangian> {
     static constexpr VirtualWorkCompatibilityKind virtual_work_compatibility =
         VirtualWorkCompatibilityKind::exact;
     static constexpr VirtualWorkSemantics virtual_work_semantics{
-        formulation_kind,
+        kind,
         conjugate_pair,
         assembly_configuration,
         volume_measure,
@@ -1113,21 +1113,21 @@ struct KinematicFormulationTraits<UpdatedLagrangian> {
         pair_is_normatively_audited
     };
     static constexpr FormulationAuditScope audit_scope =
-        canonical_formulation_audit_scope(formulation_kind);
+        canonical_formulation_audit_scope(kind);
     static constexpr FamilyFormulationAuditScope family_audit_scope =
         canonical_family_formulation_audit_scope(ElementFamilyKind::continuum_solid_3d,
-                                                 formulation_kind);
+                                                 kind);
 };
 
 template <>
 struct KinematicFormulationTraits<Corotational> {
-    static constexpr FormulationKind formulation_kind = FormulationKind::corotational;
+    static constexpr FormulationKind kind = FormulationKind::corotational;
     static constexpr KinematicDescriptionKind description_kind = KinematicDescriptionKind::corotated;
     static constexpr ConfigurationKind assembly_configuration = ConfigurationKind::corotated;
     static constexpr VolumeMeasureKind volume_measure = VolumeMeasureKind::corotated;
     static constexpr ConjugateMeasureSemantics conjugate_pair{
-        StrainMeasureKind::infinitesimal,
-        StressMeasureKind::cauchy,
+        StrainMeasure::infinitesimal,
+        StressMeasure::cauchy,
         ConfigurationKind::corotated,
         ConfigurationKind::corotated
     };
@@ -1136,7 +1136,7 @@ struct KinematicFormulationTraits<Corotational> {
     static constexpr VirtualWorkCompatibilityKind virtual_work_compatibility =
         VirtualWorkCompatibilityKind::unaudited_placeholder;
     static constexpr VirtualWorkSemantics virtual_work_semantics{
-        formulation_kind,
+        kind,
         conjugate_pair,
         assembly_configuration,
         volume_measure,
@@ -1144,10 +1144,10 @@ struct KinematicFormulationTraits<Corotational> {
         pair_is_normatively_audited
     };
     static constexpr FormulationAuditScope audit_scope =
-        canonical_formulation_audit_scope(formulation_kind);
+        canonical_formulation_audit_scope(kind);
     static constexpr FamilyFormulationAuditScope family_audit_scope =
         canonical_family_formulation_audit_scope(ElementFamilyKind::continuum_solid_3d,
-                                                 formulation_kind);
+                                                 kind);
 };
 
 template <>
@@ -1191,7 +1191,7 @@ struct FamilyKinematicPolicyAuditTraits<ElementFamilyKind::continuum_solid_3d, C
 
 template <typename KinPolicy, typename MatPolicy>
 concept CompatibleFormulation =
-    KinematicPolicyConcept<KinPolicy> &&
+    Formulation<KinPolicy> &&
     FamilyNormativelySupportedKinematicPolicy<ElementFamilyKind::continuum_solid_3d,
                                               KinPolicy>;
 

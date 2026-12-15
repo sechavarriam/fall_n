@@ -53,7 +53,7 @@ template <
     typename          MITCPolicy,
     typename          KinematicPolicy = fall_n::kin::shell::SmallRotation,
     typename          AsmPolicy       = assembly::DirectAssembly>
-requires fall_n::kin::shell::ShellKinematicPolicyConcept<KinematicPolicy> &&
+requires fall_n::kin::shell::Formulation<KinematicPolicy> &&
          fall_n::kin::FamilyNormativelySupportedKinematicPolicy<
              fall_n::kin::ElementFamilyKind::shell_2d,
              KinematicPolicy>
@@ -137,12 +137,12 @@ private:
     // ========================= Local frame ===================================
 
     void compute_frame() noexcept {
-        R_ref_ = KinematicPolicy::compute_frame(geometry_);
+        R_ref_ = KinematicPolicy::make_axes(geometry_);
         R_     = R_ref_;
     }
 
     void update_frame(const Eigen::VectorXd& u_global) {
-        if constexpr (!KinematicPolicy::is_geometrically_linear) {
+        if constexpr (!KinematicPolicy::is_linear) {
             R_ = KinematicPolicy::update_frame(R_ref_, geometry_, u_global);
         }
     }
@@ -153,7 +153,7 @@ private:
         const Eigen::Vector<double, total_dofs>& u_e,
         const TMatrixT& T) const
     {
-        if constexpr (!KinematicPolicy::is_geometrically_linear) {
+        if constexpr (!KinematicPolicy::is_linear) {
             return KinematicPolicy::template extract_local_dofs<total_dofs>(
                 u_e, T, R_, R_ref_, geometry_);
         } else {
@@ -456,7 +456,7 @@ public:
 
     Eigen::VectorXd compute_internal_force_vector(const Eigen::VectorXd& u_e) {
         // Update frame for corotational
-        if constexpr (!KinematicPolicy::is_geometrically_linear) {
+        if constexpr (!KinematicPolicy::is_linear) {
             update_frame(u_e);
         }
 
@@ -490,7 +490,7 @@ public:
     }
 
     Eigen::MatrixXd compute_tangent_stiffness_matrix(const Eigen::VectorXd& u_e) {
-        if constexpr (!KinematicPolicy::is_geometrically_linear) {
+        if constexpr (!KinematicPolicy::is_linear) {
             update_frame(u_e);
         }
 
@@ -518,7 +518,7 @@ public:
             auto C_t = sections_[gp].tangent(strain);
             K_loc += w * dm * (B_gp.transpose() * C_t * B_gp);
 
-            if constexpr (!KinematicPolicy::is_geometrically_linear) {
+            if constexpr (!KinematicPolicy::is_linear) {
                 auto sigma = sections_[gp].compute_response(strain);
                 f_loc += w * dm * (B_gp.transpose() * sigma.components());
             }
@@ -528,8 +528,8 @@ public:
         KMatrixT K_glob = T.transpose() * K_loc * T;
 
         // Add geometric stiffness for corotational
-        if constexpr (!KinematicPolicy::is_geometrically_linear) {
-            K_glob += KinematicPolicy::template geometric_stiffness<total_dofs>(
+        if constexpr (!KinematicPolicy::is_linear) {
+            K_glob += KinematicPolicy::template tension_stiffness<total_dofs>(
                 f_loc, T, geometry_, R_);
         }
 
@@ -558,7 +558,7 @@ public:
     void commit_material_state(Vec u_local) {
         Eigen::VectorXd u_e = extract_element_dofs(u_local);
 
-        if constexpr (!KinematicPolicy::is_geometrically_linear) {
+        if constexpr (!KinematicPolicy::is_linear) {
             update_frame(u_e);
         }
 
@@ -662,27 +662,27 @@ public:
 // MITC4: 4-node bilinear (backward-compatible with original ShellElement)
 template <typename ShellPolicy = MindlinReissnerShell3D,
           typename KinPolicy   = fall_n::kin::shell::SmallRotation>
-using MITC4Shell = MITCShellElement<4, ShellPolicy, fall_n::kin::shell::MITC4, KinPolicy>;
+using MITC4Shell = MITCShellElement<4, ShellPolicy, fall_n::kin::shell::MITC4Shear, KinPolicy>;
 
 // MITC9: 9-node biquadratic
 template <typename ShellPolicy = MindlinReissnerShell3D,
           typename KinPolicy   = fall_n::kin::shell::SmallRotation>
-using MITC9Shell = MITCShellElement<9, ShellPolicy, fall_n::kin::shell::MITC9, KinPolicy>;
+using MITC9Shell = MITCShellElement<9, ShellPolicy, fall_n::kin::shell::MITC9Shear, KinPolicy>;
 
 // MITC16: 16-node bicubic
 template <typename ShellPolicy = MindlinReissnerShell3D,
           typename KinPolicy   = fall_n::kin::shell::SmallRotation>
-using MITC16Shell = MITCShellElement<16, ShellPolicy, fall_n::kin::shell::MITC16, KinPolicy>;
+using MITC16Shell = MITCShellElement<16, ShellPolicy, fall_n::kin::shell::MITC16Shear, KinPolicy>;
 
 // Corotational variants
 template <typename ShellPolicy = MindlinReissnerShell3D>
-using CorotationalMITC4Shell = MITCShellElement<4, ShellPolicy, fall_n::kin::shell::MITC4, fall_n::kin::shell::Corotational>;
+using CorotationalMITC4Shell = MITCShellElement<4, ShellPolicy, fall_n::kin::shell::MITC4Shear, fall_n::kin::shell::Corotational>;
 
 template <typename ShellPolicy = MindlinReissnerShell3D>
-using CorotationalMITC9Shell = MITCShellElement<9, ShellPolicy, fall_n::kin::shell::MITC9, fall_n::kin::shell::Corotational>;
+using CorotationalMITC9Shell = MITCShellElement<9, ShellPolicy, fall_n::kin::shell::MITC9Shear, fall_n::kin::shell::Corotational>;
 
 template <typename ShellPolicy = MindlinReissnerShell3D>
-using CorotationalMITC16Shell = MITCShellElement<16, ShellPolicy, fall_n::kin::shell::MITC16, fall_n::kin::shell::Corotational>;
+using CorotationalMITC16Shell = MITCShellElement<16, ShellPolicy, fall_n::kin::shell::MITC16Shear, fall_n::kin::shell::Corotational>;
 
 
 // =============================================================================

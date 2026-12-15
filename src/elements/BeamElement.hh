@@ -60,7 +60,7 @@ template <typename BeamPolicy,
           std::size_t Dim = BeamPolicy::dim,
           typename KinematicPolicy = fall_n::kin::beam::SmallRotation,
           typename AsmPolicy = assembly::DirectAssembly>
-    requires fall_n::kin::beam::BeamKinematicPolicyConcept<KinematicPolicy> &&
+    requires fall_n::kin::beam::Formulation<KinematicPolicy> &&
              fall_n::kin::FamilyNormativelySupportedKinematicPolicy<
                  fall_n::kin::ElementFamilyKind::beam_1d,
                  KinematicPolicy>
@@ -104,8 +104,8 @@ private:
     double density_{0.0};  ///< Mass density ρ [force·s²/length⁴] for dynamics
 
     // Element frame (rotation matrix: local → global is Rᵀ)
-    fall_n::kin::beam::FrameData<Dim> frame0_{};  ///< Reference-configuration frame
-    fall_n::kin::beam::FrameData<Dim> frame_n_{}; ///< Frame of the last evaluated configuration
+    fall_n::kin::beam::Axes<Dim> frame0_{};  ///< Reference-configuration frame
+    fall_n::kin::beam::Axes<Dim> frame_n_{}; ///< Frame of the last evaluated configuration
 
     using KinematicsT = typename KinematicPolicy::template Kinematics<Dim>;
     using LocalVectorT = Eigen::Vector<double, total_dofs>;
@@ -153,7 +153,7 @@ private:
     // Compute element frame from reference configuration.
     void compute_frame() noexcept {
         auto [x0, x1] = node_coords();
-        frame0_ = KinematicPolicy::template compute_frame<Dim>(x0, x1);
+        frame0_ = KinematicPolicy::template make_axes<Dim>(x0, x1);
         frame_n_ = frame0_;
     }
 
@@ -203,7 +203,7 @@ private:
             StateVariableT strain;
             strain.set_components(B_gp * u_loc);
             K += w * dm * (B_gp.transpose() * sections_[gp].tangent(strain) * B_gp);
-            if constexpr (!KinematicPolicy::is_geometrically_linear) {
+            if constexpr (!KinematicPolicy::is_linear) {
                 const auto sigma = sections_[gp].compute_response(strain);
                 f += w * dm * (B_gp.transpose() * sigma.components());
             }

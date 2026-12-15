@@ -56,7 +56,7 @@ public:
     using HyperelasticModelT = Model;
     using DrivingForcePolicyT = DrivingForceT;
     using DamageEvolutionPolicyT = DamageEvolutionT;
-    using GradientVectorT = typename fall_n::kin::ConstitutiveKinematics<dim>::VoigtVectorT;
+    using GradientVectorT = typename fall_n::kin::Measures<dim>::voigt_type;
 
     constexpr FiniteStrainDamageRelation() noexcept = default;
 
@@ -115,25 +115,25 @@ public:
     }
 
     [[nodiscard]] ConjugateT compute_response(
-        const fall_n::kin::ConstitutiveKinematics<dim>& kin) const
+        const fall_n::kin::Measures<dim>& kin) const
     {
         return compute_response(kin, embedded_state_);
     }
 
     [[nodiscard]] TangentT tangent(
-        const fall_n::kin::ConstitutiveKinematics<dim>& kin) const
+        const fall_n::kin::Measures<dim>& kin) const
     {
         return tangent(kin, embedded_state_);
     }
 
     [[nodiscard]] ConjugateT compute_response(
-        const fall_n::kin::ConstitutiveKinematics<dim>& kin,
+        const fall_n::kin::Measures<dim>& kin,
         const InternalVariablesT& alpha) const
     {
         const auto S_eff =
-            undamaged_second_piola(kin.green_lagrange_strain) * degradation(alpha);
+            undamaged_second_piola(kin.green_lagrange) * degradation(alpha);
 
-        if (kin.conjugate_stress_measure == fall_n::kin::StressMeasureKind::second_piola_kirchhoff) {
+        if (kin.stress_measure == fall_n::kin::StressMeasure::second_piola) {
             return tensor_to_stress<dim>(S_eff);
         }
 
@@ -141,16 +141,16 @@ public:
     }
 
     [[nodiscard]] TangentT tangent(
-        const fall_n::kin::ConstitutiveKinematics<dim>& kin,
+        const fall_n::kin::Measures<dim>& kin,
         const InternalVariablesT& alpha) const
     {
         const auto C_ref = consistent_reference_tangent(
-            kin.green_lagrange_strain,
+            kin.green_lagrange,
             alpha,
             driving_force_(kin),
             evaluate_driving_force_gradient_wrt_engineering(kin));
 
-        if (kin.conjugate_stress_measure == fall_n::kin::StressMeasureKind::second_piola_kirchhoff) {
+        if (kin.stress_measure == fall_n::kin::StressMeasure::second_piola) {
             return C_ref;
         }
 
@@ -159,7 +159,7 @@ public:
 
     void commit(
         InternalVariablesT& alpha,
-        const fall_n::kin::ConstitutiveKinematics<dim>& kin) const
+        const fall_n::kin::Measures<dim>& kin) const
     {
         const double kappa_trial =
             std::max(alpha.kappa, driving_force_(kin));
@@ -199,7 +199,7 @@ private:
     }
 
     [[nodiscard]] GradientVectorT evaluate_driving_force_gradient_wrt_engineering(
-        const fall_n::kin::ConstitutiveKinematics<dim>& kin) const
+        const fall_n::kin::Measures<dim>& kin) const
     {
         if constexpr (requires {
             driving_force_.gradient_wrt_engineering(kin);
@@ -218,16 +218,16 @@ private:
         return damage_evolution_.degradation(alpha.damage);
     }
 
-    [[nodiscard]] static fall_n::kin::ConstitutiveKinematics<dim> make_reference_kinematics(
+    [[nodiscard]] static fall_n::kin::Measures<dim> make_reference_kinematics(
         const fall_n::math::SymmetricTensor2<dim>& E)
     {
-        fall_n::kin::ConstitutiveKinematics<dim> kin;
-        kin.active_strain_measure = fall_n::kin::StrainMeasureKind::green_lagrange;
-        kin.conjugate_stress_measure = fall_n::kin::StressMeasureKind::second_piola_kirchhoff;
-        kin.engineering_strain = E.voigt_engineering();
-        kin.green_lagrange_strain = E;
-        kin.infinitesimal_strain = E;
-        kin.almansi_strain = E;
+        fall_n::kin::Measures<dim> kin;
+        kin.strain_measure = fall_n::kin::StrainMeasure::green_lagrange;
+        kin.stress_measure = fall_n::kin::StressMeasure::second_piola;
+        kin.strain = E.voigt_engineering();
+        kin.green_lagrange = E;
+        kin.infinitesimal = E;
+        kin.almansi = E;
         kin.F = fall_n::math::Tensor2<dim>::identity();
         kin.detF = 1.0;
         return kin;

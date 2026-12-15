@@ -57,7 +57,7 @@ template <
 struct Context {
     static constexpr std::size_t dim = Relation::MaterialPolicyT::dim;
 
-    using KinematicsT = fall_n::kin::ConstitutiveKinematics<dim>;
+    using KinematicsT = fall_n::kin::Measures<dim>;
     using AlgorithmicStateT = typename Relation::InternalVariablesT;
     using TrialStateType = TrialStateT;
     using AuxiliaryType = AuxiliaryT;
@@ -96,7 +96,7 @@ concept ContinuumLocalProblemPolicy =
     requires(const typename Problem::template ContextT<Relation>& context) {
         requires std::same_as<
             std::remove_cvref_t<decltype(context.kinematics)>,
-            fall_n::kin::ConstitutiveKinematics<Relation::MaterialPolicyT::dim>>;
+            fall_n::kin::Measures<Relation::MaterialPolicyT::dim>>;
         requires std::same_as<
             std::remove_cvref_t<decltype(context.committed_state)>,
             typename Relation::InternalVariablesT>;
@@ -106,7 +106,7 @@ concept ContinuumLocalProblemPolicy =
         const Relation& relation,
         const typename Problem::template ContextT<Relation>& context,
         const typename Problem::UnknownT& unknown,
-        const fall_n::kin::ConstitutiveKinematics<Relation::MaterialPolicyT::dim>& kin,
+        const fall_n::kin::Measures<Relation::MaterialPolicyT::dim>& kin,
         const typename Relation::InternalVariablesT& alpha)
     {
         { problem.make_context(relation, kin, alpha) }
@@ -139,7 +139,7 @@ struct ContinuumLocalIntegrationAlgorithm {
                      typename LocalProblemT::template ContextT<Relation>>
     [[nodiscard]] auto integrate(
         const Relation& relation,
-        const fall_n::kin::ConstitutiveKinematics<Relation::MaterialPolicyT::dim>& kin,
+        const fall_n::kin::Measures<Relation::MaterialPolicyT::dim>& kin,
         const typename Relation::InternalVariablesT& alpha) const
         -> typename LocalProblemT::template ResultT<Relation>
     {
@@ -158,7 +158,7 @@ struct ContinuumLocalIntegrationAlgorithm {
                      typename LocalProblemT::template ContextT<Relation>>
     [[nodiscard]] auto integrate_committed(
         const Relation& relation,
-        const fall_n::kin::ConstitutiveKinematics<Relation::MaterialPolicyT::dim>& kin,
+        const fall_n::kin::Measures<Relation::MaterialPolicyT::dim>& kin,
         const typename Relation::InternalVariablesT& alpha) const
         -> typename LocalProblemT::template ResultT<Relation>
     {
@@ -169,7 +169,7 @@ private:
     template <typename Relation>
     [[nodiscard]] auto integrate_(
         const Relation& relation,
-        const fall_n::kin::ConstitutiveKinematics<Relation::MaterialPolicyT::dim>& kin,
+        const fall_n::kin::Measures<Relation::MaterialPolicyT::dim>& kin,
         const typename Relation::InternalVariablesT& alpha,
         bool report_failure) const
         -> typename LocalProblemT::template ResultT<Relation>

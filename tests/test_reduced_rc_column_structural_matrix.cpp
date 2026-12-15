@@ -47,9 +47,9 @@ constexpr bool reduced_rc_column_matrix_counts_are_honest()
            fall_n::canonical_reduced_rc_column_structural_formulation_count_v<
                fall_n::kin::FormulationKind::corotational> == 36 &&
            fall_n::canonical_reduced_rc_column_structural_formulation_count_v<
-               fall_n::kin::FormulationKind::total_lagrangian> == 36 &&
+               fall_n::kin::FormulationKind::total> == 36 &&
            fall_n::canonical_reduced_rc_column_structural_formulation_count_v<
-               fall_n::kin::FormulationKind::updated_lagrangian> == 36;
+               fall_n::kin::FormulationKind::updated> == 36;
 }
 
 constexpr bool only_small_strain_cases_can_anchor_the_current_phase3_baseline()
@@ -91,14 +91,14 @@ constexpr bool blocked_rows_distinguish_corotational_extension_from_tl_ul_absenc
                 row.has_runtime_path) {
                 return false;
             }
-        } else if (row.formulation_kind == fall_n::kin::FormulationKind::total_lagrangian) {
+        } else if (row.formulation_kind == fall_n::kin::FormulationKind::total) {
             found_tl = true;
             if (row.requires_new_kinematic_extension ||
                 !row.requires_new_beam_family_or_formulation ||
                 row.has_runtime_path) {
                 return false;
             }
-        } else if (row.formulation_kind == fall_n::kin::FormulationKind::updated_lagrangian) {
+        } else if (row.formulation_kind == fall_n::kin::FormulationKind::updated) {
             found_ul = true;
             if (row.requires_new_kinematic_extension ||
                 !row.requires_new_beam_family_or_formulation ||

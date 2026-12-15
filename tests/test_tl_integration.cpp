@@ -115,7 +115,7 @@ auto compute_gp(
     const Model& model)
 {
     // 1. Kinematics: F, E, B_NL, strain_voigt (engineering)
-    auto kin = fall_n::kin::TotalLagrangian::evaluate_from_gradients<dim>(grad, ndof, u_e);
+    auto kin = fall_n::kin::TotalLagrangian::evaluate<dim>(grad, ndof, u_e);
 
     // 2. Green-Lagrange strain in tensor Voigt (via Tensor2 → SymmetricTensor2)
     auto E_tensor = fall_n::math::green_lagrange(kin.F);
@@ -138,7 +138,7 @@ auto compute_gp(
     // 6. K_σ
     auto S_matrix = fall_n::kin::TotalLagrangian::stress_voigt_to_matrix<dim>(S_voigt);
     Eigen::MatrixXd K_sigma =
-        fall_n::kin::TotalLagrangian::compute_geometric_stiffness_from_gradients<dim>(
+        fall_n::kin::TotalLagrangian::geometric_stiffness<dim>(
             grad, ndof, S_matrix);
 
     Eigen::MatrixXd K_total = K_mat + K_sigma;
@@ -166,7 +166,7 @@ double compute_energy(
     const Eigen::VectorXd& u_e,
     const Model& model)
 {
-    auto kin = fall_n::kin::TotalLagrangian::evaluate_from_gradients<dim>(grad, ndof, u_e);
+    auto kin = fall_n::kin::TotalLagrangian::evaluate<dim>(grad, ndof, u_e);
     auto E_tensor = fall_n::math::green_lagrange(kin.F);
     return model.energy(E_tensor);
 }
@@ -270,24 +270,24 @@ TEST_CASE("TL B matrix at zero displacement equals the small-strain B") {
     {
         auto grad = grad_bar_1d();
         Eigen::VectorXd u = Eigen::VectorXd::Zero(2);
-        auto kin_tl = fall_n::kin::TotalLagrangian::evaluate_from_gradients<1>(grad, 1, u);
-        auto B_ss = fall_n::kin::SmallStrain::compute_B_from_gradients<1>(grad, 1);
+        auto kin_tl = fall_n::kin::TotalLagrangian::evaluate<1>(grad, 1, u);
+        auto B_ss = fall_n::kin::SmallStrain::b_matrix<1>(grad, 1);
         double err = (kin_tl.B - B_ss).cwiseAbs().maxCoeff();
         CHECK(err < 1e-15);
     }
     {
         auto grad = grad_cst_2d();
         Eigen::VectorXd u = Eigen::VectorXd::Zero(6);
-        auto kin_tl = fall_n::kin::TotalLagrangian::evaluate_from_gradients<2>(grad, 2, u);
-        auto B_ss = fall_n::kin::SmallStrain::compute_B_from_gradients<2>(grad, 2);
+        auto kin_tl = fall_n::kin::TotalLagrangian::evaluate<2>(grad, 2, u);
+        auto B_ss = fall_n::kin::SmallStrain::b_matrix<2>(grad, 2);
         double err = (kin_tl.B - B_ss).cwiseAbs().maxCoeff();
         CHECK(err < 1e-15);
     }
     {
         auto grad = grad_tet_3d();
         Eigen::VectorXd u = Eigen::VectorXd::Zero(12);
-        auto kin_tl = fall_n::kin::TotalLagrangian::evaluate_from_gradients<3>(grad, 3, u);
-        auto B_ss = fall_n::kin::SmallStrain::compute_B_from_gradients<3>(grad, 3);
+        auto kin_tl = fall_n::kin::TotalLagrangian::evaluate<3>(grad, 3, u);
+        auto B_ss = fall_n::kin::SmallStrain::b_matrix<3>(grad, 3);
         double err = (kin_tl.B - B_ss).cwiseAbs().maxCoeff();
         CHECK(err < 1e-15);
     }
@@ -309,7 +309,7 @@ TEST_CASE("TL stiffness at zero displacement equals the small-strain stiffness")
         Eigen::VectorXd u = Eigen::VectorXd::Zero(2);
         auto [f, K_tl, W, E, S, F] = compute_gp<1>(grad, 1, u, svk);
 
-        auto B_ss = fall_n::kin::SmallStrain::compute_B_from_gradients<1>(grad, 1);
+        auto B_ss = fall_n::kin::SmallStrain::b_matrix<1>(grad, 1);
         auto C = svk.material_tangent().matrix();
         Eigen::MatrixXd K_ss = B_ss.transpose() * C * B_ss;
 
@@ -323,7 +323,7 @@ TEST_CASE("TL stiffness at zero displacement equals the small-strain stiffness")
         Eigen::VectorXd u = Eigen::VectorXd::Zero(6);
         auto [f, K_tl, W, E, S, F] = compute_gp<2>(grad, 2, u, svk);
 
-        auto B_ss = fall_n::kin::SmallStrain::compute_B_from_gradients<2>(grad, 2);
+        auto B_ss = fall_n::kin::SmallStrain::b_matrix<2>(grad, 2);
         auto C = svk.material_tangent().matrix();
         Eigen::MatrixXd K_ss = B_ss.transpose() * C * B_ss;
 
@@ -337,7 +337,7 @@ TEST_CASE("TL stiffness at zero displacement equals the small-strain stiffness")
         Eigen::VectorXd u = Eigen::VectorXd::Zero(12);
         auto [f, K_tl, W, E, S, F] = compute_gp<3>(grad, 3, u, svk);
 
-        auto B_ss = fall_n::kin::SmallStrain::compute_B_from_gradients<3>(grad, 3);
+        auto B_ss = fall_n::kin::SmallStrain::b_matrix<3>(grad, 3);
         auto C = svk.material_tangent().matrix();
         Eigen::MatrixXd K_ss = B_ss.transpose() * C * B_ss;
 
@@ -569,7 +569,7 @@ TEST_CASE("geometric and total stiffness are symmetric") {
         Eigen::Vector3d S_voigt(10.0, 5.0, 3.0);
         auto S_matrix = fall_n::kin::TotalLagrangian::stress_voigt_to_matrix<2>(S_voigt);
         auto K_sigma =
-            fall_n::kin::TotalLagrangian::compute_geometric_stiffness_from_gradients<2>(
+            fall_n::kin::TotalLagrangian::geometric_stiffness<2>(
                 grad, 2, S_matrix);
 
         double asym = (K_sigma - K_sigma.transpose()).cwiseAbs().maxCoeff();
@@ -582,7 +582,7 @@ TEST_CASE("geometric and total stiffness are symmetric") {
         S_voigt << 10.0, 20.0, 30.0, 5.0, -3.0, 7.0;
         auto S_matrix = fall_n::kin::TotalLagrangian::stress_voigt_to_matrix<3>(S_voigt);
         auto K_sigma =
-            fall_n::kin::TotalLagrangian::compute_geometric_stiffness_from_gradients<3>(
+            fall_n::kin::TotalLagrangian::geometric_stiffness<3>(
                 grad, 3, S_matrix);
 
         double asym = (K_sigma - K_sigma.transpose()).cwiseAbs().maxCoeff();
@@ -662,7 +662,7 @@ TEST_CASE("Q4 assembly with 2x2 Gauss points") {
             auto [f, K, W, E, S, F] = compute_gp<dim>(grad, ndof, u, svk);
             K_tl += gp_weight * J_det * K;
 
-            auto B = fall_n::kin::SmallStrain::compute_B_from_gradients<dim>(grad, ndof);
+            auto B = fall_n::kin::SmallStrain::b_matrix<dim>(grad, ndof);
             K_ss += gp_weight * J_det * (B.transpose() * C * B);
         }
 

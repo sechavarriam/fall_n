@@ -82,26 +82,26 @@ public:
     }
 
     [[nodiscard]] ConjugateT compute_response(
-        const fall_n::kin::ConstitutiveKinematics<3>& kin) const
+        const fall_n::kin::Measures<3>& kin) const
     {
         return response_from_continuum(kin, embedded_state_);
     }
 
     [[nodiscard]] TangentT tangent(
-        const fall_n::kin::ConstitutiveKinematics<3>&) const
+        const fall_n::kin::Measures<3>&) const
     {
         return constant_tangent();
     }
 
     [[nodiscard]] ConjugateT compute_response(
-        const fall_n::kin::ConstitutiveKinematics<3>& kin,
+        const fall_n::kin::Measures<3>& kin,
         const InternalVariablesT& alpha) const
     {
         return response_from_continuum(kin, alpha);
     }
 
     [[nodiscard]] TangentT tangent(
-        const fall_n::kin::ConstitutiveKinematics<3>&,
+        const fall_n::kin::Measures<3>&,
         const InternalVariablesT&) const
     {
         return constant_tangent();
@@ -109,9 +109,9 @@ public:
 
     void commit(
         InternalVariablesT& alpha,
-        const fall_n::kin::ConstitutiveKinematics<3>& kin) const
+        const fall_n::kin::Measures<3>& kin) const
     {
-        alpha.q[0] = 0.5 * kin.green_lagrange_strain.voigt_engineering()(0);
+        alpha.q[0] = 0.5 * kin.green_lagrange.voigt_engineering()(0);
         alpha.q[1] = 0.25 * (kin.detF - 1.0);
     }
 
@@ -139,11 +139,11 @@ private:
     }
 
     [[nodiscard]] static ConjugateT response_from_continuum(
-        const fall_n::kin::ConstitutiveKinematics<3>& kin,
+        const fall_n::kin::Measures<3>& kin,
         const InternalVariablesT& alpha)
     {
-        const auto E = kin.green_lagrange_strain.voigt_engineering();
-        const auto e = kin.almansi_strain.voigt_engineering();
+        const auto E = kin.green_lagrange.voigt_engineering();
+        const auto e = kin.almansi.voigt_engineering();
 
         Eigen::Matrix<double, 6, 1> sigma = Eigen::Matrix<double, 6, 1>::Zero();
         sigma(0) = axial_modulus * (E(0) - alpha.q(0));
@@ -184,14 +184,14 @@ struct FiniteStrainToyLocalProblem {
     template <typename Relation>
     [[nodiscard]] ContextT<Relation> make_context(
         const Relation&,
-        const fall_n::kin::ConstitutiveKinematics<Relation::MaterialPolicyT::dim>& kin,
+        const fall_n::kin::Measures<Relation::MaterialPolicyT::dim>& kin,
         const typename Relation::InternalVariablesT& alpha) const
     {
         ContextT<Relation> context{};
         context.kinematics = kin;
         context.committed_state = alpha;
         context.trial_state <<
-            0.5 * kin.green_lagrange_strain.voigt_engineering()(0),
+            0.5 * kin.green_lagrange.voigt_engineering()(0),
             0.25 * (kin.detF - 1.0);
         return context;
     }
@@ -330,17 +330,17 @@ using ToyNewtonIntegrator = ContinuumLocalProblemIntegrator<
     FiniteStrainToyLocalProblem,
     NewtonLocalSolver<12>>;
 
-[[nodiscard]] fall_n::kin::ConstitutiveKinematics<3> make_finite_strain_kinematics() {
+[[nodiscard]] fall_n::kin::Measures<3> make_finite_strain_kinematics() {
     fall_n::math::Tensor2<3> F;
     F(0,0) = 1.08;  F(0,1) = 0.03;  F(0,2) = -0.01;
     F(1,0) = 0.01;  F(1,1) = 0.97;  F(1,2) = 0.02;
     F(2,0) = -0.02; F(2,1) = 0.01;  F(2,2) = 1.05;
 
-    fall_n::kin::GPKinematics<3> gp;
+    fall_n::kin::Evaluation<3> gp;
     gp.F = F;
     gp.detF = F.determinant();
-    gp.strain_voigt = fall_n::math::green_lagrange(F).voigt_engineering();
-    return fall_n::kin::make_constitutive_kinematics<fall_n::kin::TotalLagrangian>(gp);
+    gp.strain = fall_n::math::green_lagrange(F).voigt_engineering();
+    return fall_n::kin::make_measures<fall_n::kin::TotalLagrangian>(gp);
 }
 
 } // namespace
@@ -357,7 +357,7 @@ TEST_CASE("Newton local solver integrates the finite-strain toy problem") {
     const auto result = AlgorithmT{}.integrate(relation, kin, alpha);
 
     const Eigen::Vector2d expected_state{
-        0.5 * kin.green_lagrange_strain.voigt_engineering()(0),
+        0.5 * kin.green_lagrange.voigt_engineering()(0),
         0.25 * (kin.detF - 1.0)
     };
     const auto expected_stress = relation.compute_response(kin, result.algorithmic_state);
@@ -397,11 +397,11 @@ TEST_CASE("elastic step skips the local solver") {
     FiniteStrainToyRelation relation{};
     FiniteStrainToyState alpha{};
 
-    fall_n::kin::GPKinematics<3> gp;
+    fall_n::kin::Evaluation<3> gp;
     gp.F = fall_n::math::Tensor2<3>::identity();
     gp.detF = 1.0;
-    gp.strain_voigt = Eigen::Matrix<double, 6, 1>::Zero();
-    const auto kin = fall_n::kin::make_constitutive_kinematics<fall_n::kin::SmallStrain>(gp);
+    gp.strain = Eigen::Matrix<double, 6, 1>::Zero();
+    const auto kin = fall_n::kin::make_measures<fall_n::kin::SmallStrain>(gp);
 
     bool solver_called = false;
     AlgorithmT algorithm{
@@ -429,7 +429,7 @@ TEST_CASE("integration through the Material handle") {
     const auto stress_after = material.compute_response(kin);
 
     const Eigen::Vector2d expected_state{
-        0.5 * kin.green_lagrange_strain.voigt_engineering()(0),
+        0.5 * kin.green_lagrange.voigt_engineering()(0),
         0.25 * (kin.detF - 1.0)
     };
 

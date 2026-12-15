@@ -108,7 +108,7 @@ int main(int argc, char** argv)
             sink += geo.measure_density(xi);
             std::array<double, DIM> Xi{};
             for (std::size_t k = 0; k < DIM; ++k) Xi[k] = xi[k];
-            auto B = kin::SmallStrain::compute_B<DIM>(&geo, nn, DIM, Xi);
+            auto B = kin::SmallStrain::b_matrix<DIM>(&geo, nn, DIM, Xi);
             sink += B(0, 0);
         }
     });
@@ -122,7 +122,7 @@ int main(int argc, char** argv)
         const auto xi = geo.xi(gp);
         std::array<double, DIM> Xi{};
         for (std::size_t k = 0; k < DIM; ++k) Xi[k] = xi[k];
-        B_cache.push_back(kin::SmallStrain::compute_B<DIM>(&geo, nn, DIM, Xi));
+        B_cache.push_back(kin::SmallStrain::b_matrix<DIM>(&geo, nn, DIM, Xi));
         wJ_cache.push_back(geo.weight(gp) * geo.measure_density(xi));
     }
     Eigen::Matrix<double, 6, 6> C = Eigen::Matrix<double, 6, 6>::Identity() * 3.0e4;
@@ -145,7 +145,7 @@ int main(int argc, char** argv)
             const double Jdet = geo.measure_density(xi);
             std::array<double, DIM> Xi{};
             for (std::size_t k = 0; k < DIM; ++k) Xi[k] = xi[k];
-            auto B = kin::SmallStrain::compute_B<DIM>(&geo, nn, DIM, Xi);
+            auto B = kin::SmallStrain::b_matrix<DIM>(&geo, nn, DIM, Xi);
             K += w * Jdet * (B.transpose() * C * B);
         }
         sink += K(0, 0);

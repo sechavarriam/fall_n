@@ -51,9 +51,9 @@ namespace fall_n::kin::shell {
 // =============================================================================
 
 template <typename P>
-concept ShellKinematicPolicyConcept = requires {
-    { P::is_geometrically_linear }   -> std::convertible_to<bool>;
-    { P::needs_geometric_stiffness } -> std::convertible_to<bool>;
+concept Formulation = requires {
+    { P::is_linear }   -> std::convertible_to<bool>;
+    { P::has_geometric_stiffness } -> std::convertible_to<bool>;
 };
 
 
@@ -63,12 +63,12 @@ concept ShellKinematicPolicyConcept = requires {
 
 struct SmallRotation {
 
-    static constexpr bool is_geometrically_linear   = true;
-    static constexpr bool needs_geometric_stiffness = false;
+    static constexpr bool is_linear   = true;
+    static constexpr bool has_geometric_stiffness = false;
 
     /// Compute the local frame from the REFERENCE configuration.
     /// e₁ = tangent in ξ (normalized), e₃ = outward normal, e₂ = e₃ × e₁.
-    static Eigen::Matrix3d compute_frame(
+    static Eigen::Matrix3d make_axes(
         fall_n::mesh::Cell<3>* geometry)
     {
         const std::array<double, 2> center = {0.0, 0.0};
@@ -104,7 +104,7 @@ struct SmallRotation {
     }
 };
 
-static_assert(ShellKinematicPolicyConcept<SmallRotation>);
+static_assert(Formulation<SmallRotation>);
 
 
 // =============================================================================
@@ -135,12 +135,12 @@ static_assert(ShellKinematicPolicyConcept<SmallRotation>);
 
 struct Corotational {
 
-    static constexpr bool is_geometrically_linear   = false;
-    static constexpr bool needs_geometric_stiffness = true;
+    static constexpr bool is_linear   = false;
+    static constexpr bool has_geometric_stiffness = true;
 
     /// Initial frame from reference config.
-    static Eigen::Matrix3d compute_frame(fall_n::mesh::Cell<3>* geometry) {
-        return SmallRotation::compute_frame(geometry);
+    static Eigen::Matrix3d make_axes(fall_n::mesh::Cell<3>* geometry) {
+        return SmallRotation::make_axes(geometry);
     }
 
     /// Update frame from deformed mid-surface.
@@ -304,7 +304,7 @@ struct Corotational {
     /// transverse DOFs (w) at each node pair, similar to the beam
     /// corotational geometric stiffness but generalized to 2D.
     template <int TotalDofs>
-    static Eigen::Matrix<double, TotalDofs, TotalDofs> geometric_stiffness(
+    static Eigen::Matrix<double, TotalDofs, TotalDofs> tension_stiffness(
         const Eigen::VectorXd& f_local,
         const Eigen::Matrix<double, TotalDofs, TotalDofs>& T,
         fall_n::mesh::Cell<3>* geometry,
@@ -395,7 +395,7 @@ private:
     }
 };
 
-static_assert(ShellKinematicPolicyConcept<Corotational>);
+static_assert(Formulation<Corotational>);
 
 template <typename Policy>
 struct ShellKinematicFormulationTraits;

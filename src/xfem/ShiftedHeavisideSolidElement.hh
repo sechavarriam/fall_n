@@ -123,7 +123,7 @@ public:
         kin::ElementFamilyKind::continuum_solid_3d;
     static constexpr kin::FormulationKind formulation_kind =
         kin::KinematicFormulationTraits<KinematicPolicy>::
-            formulation_kind;
+            kind;
     static constexpr kin::FamilyFormulationAuditScope
         family_formulation_audit_scope =
             kin::KinematicFormulationTraits<
@@ -327,7 +327,7 @@ private:
     [[nodiscard]] Eigen::Matrix<double, Eigen::Dynamic, 3>
     physical_gradients_(const std::array<double, 3>& xi) const
     {
-        return kin::physical_gradients<dim>(
+        return kin::material_gradients<dim>(
             geometry_,
             num_nodes(),
             xi);
@@ -358,7 +358,7 @@ private:
             slot_at);
     }
 
-    [[nodiscard]] kin::GPKinematics<dim> shifted_heaviside_kinematics_(
+    [[nodiscard]] kin::Evaluation<dim> shifted_heaviside_kinematics_(
         const std::array<double, 3>& xi,
         const Eigen::VectorXd& u_e) const
     {
@@ -1696,14 +1696,14 @@ public:
             const double w = geometry_->weight(gp);
             const double Jdet = geometry_->measure_density(ref_pt);
             const auto kin = shifted_heaviside_kinematics_(xi, u_e);
-            const auto strain = strain_state_(kin.strain_voigt);
+            const auto strain = strain_state_(kin.strain);
             const auto sigma = material_points_[gp].compute_response(strain);
             const auto sigma_assembly =
                 kin::assembly_stress_voigt<KinematicPolicy, dim>(
                     sigma.components(),
                     kin);
             const double volume_factor =
-                KinematicPolicy::needs_current_volume_factor ? kin.detF : 1.0;
+                KinematicPolicy::is_spatial ? kin.detF : 1.0;
             f_e += bulk_weight_scales[gp] * w * Jdet * volume_factor *
                    (kin.B.transpose() * sigma_assembly);
         }
@@ -1727,14 +1727,14 @@ public:
             const double w = geometry_->weight(gp);
             const double Jdet = geometry_->measure_density(ref_pt);
             const auto kin = shifted_heaviside_kinematics_(xi, u_e);
-            const auto strain = strain_state_(kin.strain_voigt);
+            const auto strain = strain_state_(kin.strain);
             const auto C = material_points_[gp].tangent(strain);
             const auto C_assembly =
                 kin::assembly_tangent_matrix<KinematicPolicy, dim>(
                     C,
                     kin);
             const double volume_factor =
-                KinematicPolicy::needs_current_volume_factor ? kin.detF : 1.0;
+                KinematicPolicy::is_spatial ? kin.detF : 1.0;
             K_e += bulk_weight_scales[gp] * w * Jdet * volume_factor *
                    (kin.B.transpose() * C_assembly * kin.B);
         }
@@ -1903,7 +1903,7 @@ public:
             const auto ref_pt = geometry_->xi(gp);
             std::array<double, 3> xi{ref_pt[0], ref_pt[1], ref_pt[2]};
             const auto kin = shifted_heaviside_kinematics_(xi, u_e);
-            const auto strain = strain_state_(kin.strain_voigt);
+            const auto strain = strain_state_(kin.strain);
             material_points_[gp].commit(strain);
             material_points_[gp].update_state(strain);
         }
@@ -1933,7 +1933,7 @@ public:
             std::array<double, 3> xi{ref_pt[0], ref_pt[1], ref_pt[2]};
             const auto kin = shifted_heaviside_kinematics_(xi, u_e);
             const Eigen::Matrix3d eps =
-                strain_tensor_from_voigt_(kin.strain_voigt);
+                strain_tensor_from_voigt_(kin.strain);
             Eigen::SelfAdjointEigenSolver<Eigen::Matrix3d> solver{eps};
             if (solver.info() != Eigen::Success) {
                 continue;

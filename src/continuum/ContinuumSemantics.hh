@@ -32,15 +32,15 @@
 
 namespace fall_n::kin {
 
-enum class StrainMeasureKind {
+enum class StrainMeasure {
     infinitesimal,
     green_lagrange,
     almansi
 };
 
-enum class StressMeasureKind {
+enum class StressMeasure {
     cauchy,
-    second_piola_kirchhoff
+    second_piola
 };
 
 enum class ConfigurationKind {
@@ -59,8 +59,8 @@ enum class KinematicDescriptionKind {
 
 enum class FormulationKind {
     small_strain,
-    total_lagrangian,
-    updated_lagrangian,
+    total,
+    updated,
     corotational
 };
 
@@ -205,22 +205,22 @@ struct MotionSnapshot {
     }
 };
 
-[[nodiscard]] constexpr std::array<fall_n::util::Label<StrainMeasureKind>, 3> labels(StrainMeasureKind) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<StrainMeasure>, 3> labels(StrainMeasure) noexcept
 {
-    using enum StrainMeasureKind;
+    using enum StrainMeasure;
     return {{{infinitesimal, "infinitesimal"},
              {green_lagrange, "green_lagrange"},
              {almansi, "almansi"}}};
 }
-static_assert(fall_n::util::is_complete(labels(StrainMeasureKind{})));
+static_assert(fall_n::util::is_complete(labels(StrainMeasure{})));
 
-[[nodiscard]] constexpr std::array<fall_n::util::Label<StressMeasureKind>, 2> labels(StressMeasureKind) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<StressMeasure>, 2> labels(StressMeasure) noexcept
 {
-    using enum StressMeasureKind;
+    using enum StressMeasure;
     return {{{cauchy, "cauchy"},
-             {second_piola_kirchhoff, "second_piola_kirchhoff"}}};
+             {second_piola, "second_piola_kirchhoff"}}};
 }
-static_assert(fall_n::util::is_complete(labels(StressMeasureKind{})));
+static_assert(fall_n::util::is_complete(labels(StressMeasure{})));
 
 [[nodiscard]] constexpr std::string_view to_string(ConfigurationKind kind) noexcept {
     switch (kind) {
@@ -246,8 +246,8 @@ static_assert(fall_n::util::is_complete(labels(StressMeasureKind{})));
 {
     using enum FormulationKind;
     return {{{small_strain, "small_strain"},
-             {total_lagrangian, "total_lagrangian"},
-             {updated_lagrangian, "updated_lagrangian"},
+             {total, "total_lagrangian"},
+             {updated, "updated_lagrangian"},
              {corotational, "corotational"}}};
 }
 static_assert(fall_n::util::is_complete(labels(FormulationKind{})));
@@ -297,20 +297,20 @@ static_assert(fall_n::util::is_complete(labels(FormulationKind{})));
 }
 
 [[nodiscard]] constexpr bool are_work_conjugate(
-    StrainMeasureKind strain_measure,
-    StressMeasureKind stress_measure) noexcept
+    StrainMeasure strain_measure,
+    StressMeasure stress_measure) noexcept
 {
-    return (strain_measure == StrainMeasureKind::infinitesimal &&
-            stress_measure == StressMeasureKind::cauchy) ||
-           (strain_measure == StrainMeasureKind::green_lagrange &&
-            stress_measure == StressMeasureKind::second_piola_kirchhoff) ||
-           (strain_measure == StrainMeasureKind::almansi &&
-            stress_measure == StressMeasureKind::cauchy);
+    return (strain_measure == StrainMeasure::infinitesimal &&
+            stress_measure == StressMeasure::cauchy) ||
+           (strain_measure == StrainMeasure::green_lagrange &&
+            stress_measure == StressMeasure::second_piola) ||
+           (strain_measure == StrainMeasure::almansi &&
+            stress_measure == StressMeasure::cauchy);
 }
 
 struct ConjugateMeasureSemantics {
-    StrainMeasureKind strain_measure{StrainMeasureKind::infinitesimal};
-    StressMeasureKind stress_measure{StressMeasureKind::cauchy};
+    StrainMeasure strain_measure{StrainMeasure::infinitesimal};
+    StressMeasure stress_measure{StressMeasure::cauchy};
     ConfigurationKind strain_configuration{ConfigurationKind::reference};
     ConfigurationKind stress_configuration{ConfigurationKind::current};
 
@@ -390,22 +390,22 @@ struct FormulationAuditScope {
 };
 
 [[nodiscard]] constexpr ConjugateMeasureSemantics
-canonical_conjugate_pair(StrainMeasureKind strain_measure) noexcept
+canonical_conjugate_pair(StrainMeasure strain_measure) noexcept
 {
     switch (strain_measure) {
-        case StrainMeasureKind::infinitesimal:
-            return {StrainMeasureKind::infinitesimal,
-                    StressMeasureKind::cauchy,
+        case StrainMeasure::infinitesimal:
+            return {StrainMeasure::infinitesimal,
+                    StressMeasure::cauchy,
                     ConfigurationKind::reference,
                     ConfigurationKind::current};
-        case StrainMeasureKind::green_lagrange:
-            return {StrainMeasureKind::green_lagrange,
-                    StressMeasureKind::second_piola_kirchhoff,
+        case StrainMeasure::green_lagrange:
+            return {StrainMeasure::green_lagrange,
+                    StressMeasure::second_piola,
                     ConfigurationKind::reference,
                     ConfigurationKind::reference};
-        case StrainMeasureKind::almansi:
-            return {StrainMeasureKind::almansi,
-                    StressMeasureKind::cauchy,
+        case StrainMeasure::almansi:
+            return {StrainMeasure::almansi,
+                    StressMeasure::cauchy,
                     ConfigurationKind::current,
                     ConfigurationKind::current};
     }
@@ -419,25 +419,25 @@ canonical_virtual_work_semantics(FormulationKind formulation_kind) noexcept
         case FormulationKind::small_strain:
             return {
                 FormulationKind::small_strain,
-                canonical_conjugate_pair(StrainMeasureKind::infinitesimal),
+                canonical_conjugate_pair(StrainMeasure::infinitesimal),
                 ConfigurationKind::reference,
                 VolumeMeasureKind::reference,
                 VirtualWorkCompatibilityKind::linearized_equivalent,
                 true
             };
-        case FormulationKind::total_lagrangian:
+        case FormulationKind::total:
             return {
-                FormulationKind::total_lagrangian,
-                canonical_conjugate_pair(StrainMeasureKind::green_lagrange),
+                FormulationKind::total,
+                canonical_conjugate_pair(StrainMeasure::green_lagrange),
                 ConfigurationKind::reference,
                 VolumeMeasureKind::reference,
                 VirtualWorkCompatibilityKind::exact,
                 true
             };
-        case FormulationKind::updated_lagrangian:
+        case FormulationKind::updated:
             return {
-                FormulationKind::updated_lagrangian,
-                canonical_conjugate_pair(StrainMeasureKind::almansi),
+                FormulationKind::updated,
+                canonical_conjugate_pair(StrainMeasure::almansi),
                 ConfigurationKind::current,
                 VolumeMeasureKind::current,
                 VirtualWorkCompatibilityKind::exact,
@@ -447,8 +447,8 @@ canonical_virtual_work_semantics(FormulationKind formulation_kind) noexcept
             return {
                 FormulationKind::corotational,
                 {
-                    StrainMeasureKind::infinitesimal,
-                    StressMeasureKind::cauchy,
+                    StrainMeasure::infinitesimal,
+                    StressMeasure::cauchy,
                     ConfigurationKind::corotated,
                     ConfigurationKind::corotated
                 },
@@ -478,11 +478,11 @@ canonical_formulation_audit_scope(FormulationKind formulation_kind) noexcept
                 false,
                 true
             };
-        case FormulationKind::total_lagrangian:
+        case FormulationKind::total:
             return {
-                FormulationKind::total_lagrangian,
+                FormulationKind::total,
                 FormulationMaturity::implemented,
-                canonical_virtual_work_semantics(FormulationKind::total_lagrangian),
+                canonical_virtual_work_semantics(FormulationKind::total),
                 AuditEvidenceLevel::reference_baseline,
                 true,
                 true,
@@ -491,11 +491,11 @@ canonical_formulation_audit_scope(FormulationKind formulation_kind) noexcept
                 true,
                 true
             };
-        case FormulationKind::updated_lagrangian:
+        case FormulationKind::updated:
             return {
-                FormulationKind::updated_lagrangian,
+                FormulationKind::updated,
                 FormulationMaturity::partial,
-                canonical_virtual_work_semantics(FormulationKind::updated_lagrangian),
+                canonical_virtual_work_semantics(FormulationKind::updated),
                 AuditEvidenceLevel::regression_tested,
                 true,
                 true,

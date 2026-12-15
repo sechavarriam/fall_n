@@ -157,9 +157,9 @@ public:
     /// richer continuum bundle containing F, detF and explicit strain tensors.
     /// Hyperelastic models consume the Green-Lagrange strain directly.
     [[nodiscard]] ConjugateT
-    compute_response(const fall_n::kin::ConstitutiveKinematics<dim>& kin) const {
-        auto S = model_.second_piola_kirchhoff(kin.green_lagrange_strain);
-        if (kin.conjugate_stress_measure == fall_n::kin::StressMeasureKind::second_piola_kirchhoff) {
+    compute_response(const fall_n::kin::Measures<dim>& kin) const {
+        auto S = model_.second_piola_kirchhoff(kin.green_lagrange);
+        if (kin.stress_measure == fall_n::kin::StressMeasure::second_piola) {
             return tensor_to_stress<dim>(S);
         }
         auto sigma = fall_n::math::cauchy_stress(S, kin.F);
@@ -168,9 +168,9 @@ public:
 
     /// Tangent evaluated from the continuum carrier.
     [[nodiscard]] TangentT
-    tangent(const fall_n::kin::ConstitutiveKinematics<dim>& kin) const {
-        auto C = model_.material_tangent(kin.green_lagrange_strain);
-        if (kin.conjugate_stress_measure == fall_n::kin::StressMeasureKind::second_piola_kirchhoff) {
+    tangent(const fall_n::kin::Measures<dim>& kin) const {
+        auto C = model_.material_tangent(kin.green_lagrange);
+        if (kin.stress_measure == fall_n::kin::StressMeasure::second_piola) {
             return C.matrix();
         }
         return fall_n::math::spatial_tangent(C, kin.F).matrix();
@@ -196,8 +196,8 @@ public:
     }
 
     /// Stored-energy density from the continuum carrier.
-    [[nodiscard]] double energy(const fall_n::kin::ConstitutiveKinematics<dim>& kin) const {
-        return model_.energy(kin.green_lagrange_strain);
+    [[nodiscard]] double energy(const fall_n::kin::Measures<dim>& kin) const {
+        return model_.energy(kin.green_lagrange);
     }
 
     // ── Model access ─────────────────────────────────────────────────────────

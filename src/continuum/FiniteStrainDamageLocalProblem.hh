@@ -49,12 +49,12 @@ struct DamageTrialState {
 
 template <std::size_t dim>
 struct PositiveGreenLagrangeEquivalentStrain {
-    using GradientVectorT = typename fall_n::kin::ConstitutiveKinematics<dim>::VoigtVectorT;
+    using GradientVectorT = typename fall_n::kin::Measures<dim>::voigt_type;
 
     [[nodiscard]] double operator()(
-        const fall_n::kin::ConstitutiveKinematics<dim>& kin) const
+        const fall_n::kin::Measures<dim>& kin) const
     {
-        return positive_norm(kin.green_lagrange_strain);
+        return positive_norm(kin.green_lagrange);
     }
 
     template <typename KinematicT>
@@ -67,9 +67,9 @@ struct PositiveGreenLagrangeEquivalentStrain {
     }
 
     [[nodiscard]] fall_n::math::SymmetricTensor2<dim> gradient(
-        const fall_n::kin::ConstitutiveKinematics<dim>& kin) const
+        const fall_n::kin::Measures<dim>& kin) const
     {
-        return gradient(kin.green_lagrange_strain);
+        return gradient(kin.green_lagrange);
     }
 
     template <typename KinematicT>
@@ -82,12 +82,12 @@ struct PositiveGreenLagrangeEquivalentStrain {
     }
 
     [[nodiscard]] GradientVectorT gradient_wrt_engineering(
-        const fall_n::kin::ConstitutiveKinematics<dim>& kin) const
+        const fall_n::kin::Measures<dim>& kin) const
     {
         // The return value is the derivative with respect to the engineering
         // strain vector used by the element B-matrices. Because dgamma=2 dE12,
         // the shear entries coincide with the raw tensor-gradient components.
-        return gradient(kin.green_lagrange_strain).voigt();
+        return gradient(kin.green_lagrange).voigt();
     }
 
     template <typename KinematicT>
@@ -150,7 +150,7 @@ private:
 template <typename DrivingForceT, std::size_t dim>
 concept DamageDrivingForcePolicy =
     requires(const DrivingForceT& driving,
-             const fall_n::kin::ConstitutiveKinematics<dim>& kin)
+             const fall_n::kin::Measures<dim>& kin)
 {
     { driving(kin) } -> std::convertible_to<double>;
 };
@@ -160,13 +160,13 @@ concept DifferentiableDamageDrivingForcePolicy =
     DamageDrivingForcePolicy<DrivingForceT, dim> &&
     (
         requires(const DrivingForceT& driving,
-                 const fall_n::kin::ConstitutiveKinematics<dim>& kin)
+                 const fall_n::kin::Measures<dim>& kin)
         {
             { driving.gradient_wrt_engineering(kin) }
-                -> std::convertible_to<typename fall_n::kin::ConstitutiveKinematics<dim>::VoigtVectorT>;
+                -> std::convertible_to<typename fall_n::kin::Measures<dim>::voigt_type>;
         } ||
         requires(const DrivingForceT& driving,
-                 const fall_n::kin::ConstitutiveKinematics<dim>& kin)
+                 const fall_n::kin::Measures<dim>& kin)
         {
             { driving.gradient(kin) }
                 -> std::convertible_to<fall_n::math::SymmetricTensor2<dim>>;
@@ -260,7 +260,7 @@ concept FiniteStrainDamageRelationLike =
     ExternallyStateDrivenContinuumRelation<Relation> &&
     requires(const Relation& relation,
              const typename Relation::InternalVariablesT& alpha,
-             const fall_n::kin::ConstitutiveKinematics<Relation::MaterialPolicyT::dim>& kin)
+             const fall_n::kin::Measures<Relation::MaterialPolicyT::dim>& kin)
 {
     { relation.driving_force()(kin) } -> std::convertible_to<double>;
     { relation.damage_evolution().damage(alpha.kappa) } -> std::convertible_to<double>;
@@ -296,7 +296,7 @@ struct RateIndependentDamageLocalProblem {
         requires FiniteStrainDamageRelationLike<Relation>
     [[nodiscard]] auto make_context(
         const Relation& relation,
-        const fall_n::kin::ConstitutiveKinematics<Relation::MaterialPolicyT::dim>& kin,
+        const fall_n::kin::Measures<Relation::MaterialPolicyT::dim>& kin,
         const typename Relation::InternalVariablesT& alpha) const
         -> ContextT<Relation>
     {

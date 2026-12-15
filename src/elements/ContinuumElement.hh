@@ -38,7 +38,7 @@ class ContinuumElement
   static constexpr fall_n::kin::ElementFamilyKind element_family_kind =
       fall_n::kin::ElementFamilyKind::continuum_solid_3d;
   static constexpr fall_n::kin::FormulationKind formulation_kind =
-      fall_n::kin::KinematicFormulationTraits<KinematicPolicy>::formulation_kind;
+      fall_n::kin::KinematicFormulationTraits<KinematicPolicy>::kind;
   static constexpr fall_n::kin::FamilyFormulationAuditScope family_formulation_audit_scope =
       fall_n::kin::KinematicFormulationTraits<KinematicPolicy>::family_audit_scope;
 
@@ -159,7 +159,7 @@ public:
           const auto kin = KinematicPolicy::template evaluate<dim>(
               geometry_, num_nodes(), ndof, Xi, u_e);
           return mp.compute_response(
-              fall_n::kin::make_constitutive_kinematics<KinematicPolicy>(kin));
+              fall_n::kin::make_measures<KinematicPolicy>(kin));
       } else {
           return mp.compute_response(mp.current_state());
       }
@@ -267,7 +267,7 @@ public:
   // obtained through KinematicPolicy::evaluate(), not through this method.
   //
   inline StrainMatrixT B(const Array &X){
-    return KinematicPolicy::template compute_B<dim>(geometry_, num_nodes(), ndof, X);
+    return KinematicPolicy::template b_matrix<dim>(geometry_, num_nodes(), ndof, X);
   }
 
   inline Eigen::MatrixXd BtCB(std::size_t gp, const Array &X){
@@ -324,13 +324,13 @@ public:
           auto kin = KinematicPolicy::template evaluate<dim>(
               geometry_, num_nodes(), ndof, Xi, u_e);
           auto constitutive_kin =
-              fall_n::kin::make_constitutive_kinematics<KinematicPolicy>(kin);
+              fall_n::kin::make_measures<KinematicPolicy>(kin);
           auto sigma = material_points_[gp].compute_response(constitutive_kin);
           auto sigma_assembly =
               fall_n::kin::assembly_stress_voigt<KinematicPolicy, dim>(
                   sigma.components(), kin);
           const double volume_factor =
-              KinematicPolicy::needs_current_volume_factor ? kin.detF : 1.0;
+              KinematicPolicy::is_spatial ? kin.detF : 1.0;
           f_e += w * Jdet * volume_factor * (kin.B.transpose() * sigma_assembly);
       }
       return f_e;
@@ -353,12 +353,12 @@ public:
           auto kin = KinematicPolicy::template evaluate<dim>(
               geometry_, num_nodes(), ndof, Xi, u_e);
           auto constitutive_kin =
-              fall_n::kin::make_constitutive_kinematics<KinematicPolicy>(kin);
+              fall_n::kin::make_measures<KinematicPolicy>(kin);
           auto C_t = material_points_[gp].tangent(constitutive_kin);
           auto C_assembly =
               fall_n::kin::assembly_tangent_matrix<KinematicPolicy, dim>(C_t, kin);
           const double volume_factor =
-              KinematicPolicy::needs_current_volume_factor ? kin.detF : 1.0;
+              KinematicPolicy::is_spatial ? kin.detF : 1.0;
 
           // Material stiffness: K_mat = ∫ Bᵀ C B dV
           //  noalias(): K_e never appears on the right, so the temporary Eigen
@@ -367,7 +367,7 @@ public:
               w * Jdet * volume_factor * (kin.B.transpose() * C_assembly * kin.B);
 
           // Geometric stiffness K_σ (only for nonlinear formulations)
-          if constexpr (KinematicPolicy::needs_geometric_stiffness) {
+          if constexpr (KinematicPolicy::has_geometric_stiffness) {
               auto sigma = material_points_[gp].compute_response(constitutive_kin);
 
               constexpr auto NV = fall_n::math::voigt_size<dim>();
@@ -380,17 +380,17 @@ public:
                   auto sigma_mat =
                       fall_n::kin::TotalLagrangian::stress_voigt_to_matrix<dim>(S_voigt);
                   auto grad_X =
-                      fall_n::kin::physical_gradients<dim>(geometry_, num_nodes(), Xi);
+                      fall_n::kin::material_gradients<dim>(geometry_, num_nodes(), Xi);
                   auto grad_x =
-                      fall_n::kin::UpdatedLagrangian::compute_spatial_gradients<dim>(grad_X, kin.F);
+                      fall_n::kin::UpdatedLagrangian::spatial_gradients<dim>(grad_X, kin.F);
                   K_sigma =
-                      fall_n::kin::UpdatedLagrangian::compute_spatial_geometric_stiffness<dim>(
+                      fall_n::kin::UpdatedLagrangian::geometric_stiffness<dim>(
                           grad_x, ndof, sigma_mat);
               }
               else {
                   auto S_mat =
                       fall_n::kin::TotalLagrangian::stress_voigt_to_matrix<dim>(S_voigt);
-                  K_sigma = KinematicPolicy::template compute_geometric_stiffness<dim>(
+                  K_sigma = KinematicPolicy::template geometric_stiffness<dim>(
                       geometry_, num_nodes(), ndof, Xi, S_mat);
               }
 
@@ -502,7 +502,7 @@ public:
           auto kin = KinematicPolicy::template evaluate<dim>(
               geometry_, num_nodes(), ndof, Xi, u_e);
           auto constitutive_kin =
-              fall_n::kin::make_constitutive_kinematics<KinematicPolicy>(kin);
+              fall_n::kin::make_measures<KinematicPolicy>(kin);
           material_points_[gp].commit(constitutive_kin);
           auto strain =
               continuum::make_kinematic_measure<StateVariableT>(constitutive_kin);
@@ -560,7 +560,7 @@ public:
     auto kin = KinematicPolicy::template evaluate<dim>(
         geometry_, num_nodes(), ndof, X, u_h);
     auto constitutive_kin =
-        fall_n::kin::make_constitutive_kinematics<KinematicPolicy>(kin);
+        fall_n::kin::make_measures<KinematicPolicy>(kin);
     e_h = continuum::make_kinematic_measure<StateVariableT>(constitutive_kin);
 
     return e_h; 
@@ -578,7 +578,7 @@ public:
         auto kin = KinematicPolicy::template evaluate<dim>(
             geometry_, num_nodes(), ndof, Xi, u_e);
         auto constitutive_kin =
-            fall_n::kin::make_constitutive_kinematics<KinematicPolicy>(kin);
+            fall_n::kin::make_measures<KinematicPolicy>(kin);
         auto strain =
             continuum::make_kinematic_measure<StateVariableT>(constitutive_kin);
         material_points_[gp].update_state(std::move(strain));

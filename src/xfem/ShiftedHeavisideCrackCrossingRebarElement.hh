@@ -248,7 +248,7 @@ private:
         }
 
         Eigen::Matrix3d F = Eigen::Matrix3d::Identity();
-        const auto grad = kin::physical_gradients<dim>(
+        const auto grad = kin::material_gradients<dim>(
             geometry_,
             num_nodes(),
             local_coordinates_);

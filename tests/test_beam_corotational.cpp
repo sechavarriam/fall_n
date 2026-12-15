@@ -43,13 +43,13 @@ template <std::size_t Dim>
 struct Element {
     static constexpr int n = (Dim == 2) ? 6 : 12;
     Eigen::Vector<double, Dim> x0, x1;
-    fall_n::kin::beam::FrameData<Dim> frame0;
+    fall_n::kin::beam::Axes<Dim> frame0;
     Corotational::State<Dim> state{};
     Eigen::Matrix<double, n, n> A;   // synthetic local tangent
 
     Element(Eigen::Vector<double, Dim> a, Eigen::Vector<double, Dim> b) : x0{a}, x1{b}
     {
-        frame0 = Corotational::compute_frame<Dim>(x0, x1);
+        frame0 = Corotational::make_axes<Dim>(x0, x1);
         for (int i = 0; i < n; ++i)
             for (int j = 0; j < n; ++j)
                 A(i, j) = std::sin(1.0 + 3.0 * i + 7.0 * j) + (i == j ? 4.0 : 0.0);

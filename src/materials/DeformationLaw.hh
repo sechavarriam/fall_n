@@ -27,7 +27,7 @@ template <typename KinematicT, std::size_t dim>
               fall_n::math::Embeddable<dim> &&
               KinematicT::dim == dim)
 [[nodiscard]] inline KinematicT make_kinematic_measure(
-    const fall_n::kin::ConstitutiveKinematics<dim>& kin)
+    const fall_n::kin::Measures<dim>& kin)
 {
     KinematicT state{};
 
@@ -83,7 +83,7 @@ template <typename Relation>
 concept ContinuumKinematicsAwareConstitutiveRelation =
     ConstitutiveRelation<Relation> &&
     requires(const Relation r,
-             const fall_n::kin::ConstitutiveKinematics<Relation::MaterialPolicyT::dim>& kin) {
+             const fall_n::kin::Measures<Relation::MaterialPolicyT::dim>& kin) {
         { r.compute_response(kin) } -> std::same_as<typename Relation::ConjugateT>;
         { r.tangent(kin) } -> std::same_as<typename Relation::TangentT>;
     };
@@ -95,7 +95,7 @@ concept ExternallyStateDrivenContinuumRelation =
     requires(const Relation r,
              typename Relation::InternalVariablesT& alpha,
              const typename Relation::InternalVariablesT& calpha,
-             const fall_n::kin::ConstitutiveKinematics<Relation::MaterialPolicyT::dim>& kin) {
+             const fall_n::kin::Measures<Relation::MaterialPolicyT::dim>& kin) {
         { r.compute_response(kin, calpha) } -> std::same_as<typename Relation::ConjugateT>;
         { r.tangent(kin, calpha) } -> std::same_as<typename Relation::TangentT>;
         { r.commit(alpha, kin) };

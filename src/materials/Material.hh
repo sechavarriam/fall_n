@@ -88,10 +88,10 @@ public:
    virtual const StateVariableT& current_state() const = 0;
    virtual StressT compute_response(const StateVariableT& k) const = 0;
    virtual StressT compute_response(
-      const fall_n::kin::ConstitutiveKinematics<MaterialPolicy::dim>& kin) const = 0;
+      const fall_n::kin::Measures<MaterialPolicy::dim>& kin) const = 0;
    virtual MatrixT tangent(const StateVariableT& k) const = 0;
     virtual MatrixT tangent(
-      const fall_n::kin::ConstitutiveKinematics<MaterialPolicy::dim>& kin) const = 0;
+      const fall_n::kin::Measures<MaterialPolicy::dim>& kin) const = 0;
    virtual InternalFieldSnapshot internal_field_snapshot() const { return {}; }
    virtual SectionConstitutiveSnapshot section_snapshot() const { return {}; }
 };
@@ -119,7 +119,7 @@ public:
    virtual void update_state(StateVariableT&& state) = 0;
    virtual void commit(const StateVariableT& k) = 0;
    virtual void commit(
-      const fall_n::kin::ConstitutiveKinematics<MaterialPolicy::dim>& kin) = 0;
+      const fall_n::kin::Measures<MaterialPolicy::dim>& kin) = 0;
    virtual void revert() = 0;
 
    /// Inject a type-erased internal state (for FE² state transfer).
@@ -253,7 +253,7 @@ template <typename StateVariableT, typename IntegratorT, typename MaterialT, std
 auto dispatch_response(
     const IntegratorT& integrator,
     const MaterialT& material,
-    const fall_n::kin::ConstitutiveKinematics<Dim>& kin)
+    const fall_n::kin::Measures<Dim>& kin)
 {
     if constexpr (requires { integrator.compute_response(material, kin); }) {
         return integrator.compute_response(material, kin);
@@ -268,7 +268,7 @@ template <typename StateVariableT, typename IntegratorT, typename MaterialT, std
 auto dispatch_tangent(
     const IntegratorT& integrator,
     const MaterialT& material,
-    const fall_n::kin::ConstitutiveKinematics<Dim>& kin)
+    const fall_n::kin::Measures<Dim>& kin)
 {
     if constexpr (requires { integrator.tangent(material, kin); }) {
         return integrator.tangent(material, kin);
@@ -283,7 +283,7 @@ template <typename StateVariableT, typename IntegratorT, typename MaterialT, std
 void dispatch_commit(
     const IntegratorT& integrator,
     MaterialT& material,
-    const fall_n::kin::ConstitutiveKinematics<Dim>& kin)
+    const fall_n::kin::Measures<Dim>& kin)
 {
     if constexpr (requires { integrator.commit(material, kin); }) {
         integrator.commit(material, kin);
@@ -332,7 +332,7 @@ public:
    }
 
    StressT compute_response(
-      const fall_n::kin::ConstitutiveKinematics<MaterialPolicyT::dim>& kin) const override {
+      const fall_n::kin::Measures<MaterialPolicyT::dim>& kin) const override {
       return dispatch_response<StateVariableT>(integrator_, material_, kin);
    }
 
@@ -341,7 +341,7 @@ public:
    }
 
    MatrixT tangent(
-      const fall_n::kin::ConstitutiveKinematics<MaterialPolicyT::dim>& kin) const override {
+      const fall_n::kin::Measures<MaterialPolicyT::dim>& kin) const override {
       return dispatch_tangent<StateVariableT>(integrator_, material_, kin);
    }
 
@@ -350,7 +350,7 @@ public:
    }
 
    void commit(
-      const fall_n::kin::ConstitutiveKinematics<MaterialPolicyT::dim>& kin) override {
+      const fall_n::kin::Measures<MaterialPolicyT::dim>& kin) override {
       dispatch_commit<StateVariableT>(integrator_, material_, kin);
    }
 
@@ -440,7 +440,7 @@ public:
    }
 
    StressT compute_response(
-      const fall_n::kin::ConstitutiveKinematics<MaterialPolicyT::dim>& kin) const override {
+      const fall_n::kin::Measures<MaterialPolicyT::dim>& kin) const override {
       return dispatch_response<StateVariableT>(*integrator_, *material_, kin);
    }
 
@@ -449,7 +449,7 @@ public:
    }
 
    MatrixT tangent(
-      const fall_n::kin::ConstitutiveKinematics<MaterialPolicyT::dim>& kin) const override {
+      const fall_n::kin::Measures<MaterialPolicyT::dim>& kin) const override {
       return dispatch_tangent<StateVariableT>(*integrator_, *material_, kin);
    }
 
@@ -511,7 +511,7 @@ public:
    }
 
    StressT compute_response(
-      const fall_n::kin::ConstitutiveKinematics<MaterialPolicyT::dim>& kin) const override {
+      const fall_n::kin::Measures<MaterialPolicyT::dim>& kin) const override {
       return dispatch_response<StateVariableT>(*integrator_, *material_, kin);
    }
 
@@ -520,7 +520,7 @@ public:
    }
 
    MatrixT tangent(
-      const fall_n::kin::ConstitutiveKinematics<MaterialPolicyT::dim>& kin) const override {
+      const fall_n::kin::Measures<MaterialPolicyT::dim>& kin) const override {
       return dispatch_tangent<StateVariableT>(*integrator_, *material_, kin);
    }
 
@@ -529,7 +529,7 @@ public:
    }
 
    void commit(
-      const fall_n::kin::ConstitutiveKinematics<MaterialPolicyT::dim>& kin) override {
+      const fall_n::kin::Measures<MaterialPolicyT::dim>& kin) override {
       dispatch_commit<StateVariableT>(*integrator_, *material_, kin);
    }
 
@@ -634,12 +634,12 @@ public:
    [[nodiscard]] const StateVariableT& current_state() const { return pimpl()->current_state(); }
    [[nodiscard]] StressT compute_response(const StateVariableT& k) const { return pimpl()->compute_response(k); }
    [[nodiscard]] StressT compute_response(
-      const fall_n::kin::ConstitutiveKinematics<MaterialPolicy::dim>& kin) const {
+      const fall_n::kin::Measures<MaterialPolicy::dim>& kin) const {
       return pimpl()->compute_response(kin);
    }
    [[nodiscard]] MatrixT tangent(const StateVariableT& k) const { return pimpl()->tangent(k); }
    [[nodiscard]] MatrixT tangent(
-      const fall_n::kin::ConstitutiveKinematics<MaterialPolicy::dim>& kin) const {
+      const fall_n::kin::Measures<MaterialPolicy::dim>& kin) const {
       return pimpl()->tangent(kin);
    }
    [[nodiscard]] InternalFieldSnapshot internal_field_snapshot() const { return pimpl()->internal_field_snapshot(); }
@@ -699,16 +699,16 @@ public:
    void update_state(StateVariableT&& state) { pimpl()->update_state(std::move(state)); }
    [[nodiscard]] StressT compute_response(const StateVariableT& k) const { return pimpl()->compute_response(k); }
    [[nodiscard]] StressT compute_response(
-      const fall_n::kin::ConstitutiveKinematics<MaterialPolicy::dim>& kin) const {
+      const fall_n::kin::Measures<MaterialPolicy::dim>& kin) const {
       return pimpl()->compute_response(kin);
    }
    [[nodiscard]] MatrixT tangent(const StateVariableT& k) const { return pimpl()->tangent(k); }
    [[nodiscard]] MatrixT tangent(
-      const fall_n::kin::ConstitutiveKinematics<MaterialPolicy::dim>& kin) const {
+      const fall_n::kin::Measures<MaterialPolicy::dim>& kin) const {
       return pimpl()->tangent(kin);
    }
    void commit(const StateVariableT& k) { pimpl()->commit(k); }
-   void commit(const fall_n::kin::ConstitutiveKinematics<MaterialPolicy::dim>& kin) {
+   void commit(const fall_n::kin::Measures<MaterialPolicy::dim>& kin) {
       pimpl()->commit(kin);
    }
    void revert() { pimpl()->revert(); }
@@ -763,16 +763,16 @@ public:
    void update_state(StateVariableT&& state) { pimpl_->update_state(std::move(state)); }
    [[nodiscard]] StressT compute_response(const StateVariableT& k) const { return pimpl_->compute_response(k); }
    [[nodiscard]] StressT compute_response(
-      const fall_n::kin::ConstitutiveKinematics<MaterialPolicy::dim>& kin) const {
+      const fall_n::kin::Measures<MaterialPolicy::dim>& kin) const {
       return pimpl_->compute_response(kin);
    }
    [[nodiscard]] MatrixT tangent(const StateVariableT& k) const { return pimpl_->tangent(k); }
    [[nodiscard]] MatrixT tangent(
-      const fall_n::kin::ConstitutiveKinematics<MaterialPolicy::dim>& kin) const {
+      const fall_n::kin::Measures<MaterialPolicy::dim>& kin) const {
       return pimpl_->tangent(kin);
    }
    void commit(const StateVariableT& k) { pimpl_->commit(k); }
-   void commit(const fall_n::kin::ConstitutiveKinematics<MaterialPolicy::dim>& kin) {
+   void commit(const fall_n::kin::Measures<MaterialPolicy::dim>& kin) {
       pimpl_->commit(kin);
    }
    void revert() { pimpl_->revert(); }
