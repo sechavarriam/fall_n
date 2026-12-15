@@ -154,6 +154,83 @@ struct KoBatheParameters {
             tp = std::clamp(0.3 * std::pow(fc, -1.0 / 3.0), 0.05, 0.10);
         }
     }
+
+    /// Absolute tolerance 10⁻¹² of the zero guards of the functions below (MPa or [-]).
+    static constexpr double atol = 1.0e-12;
+
+    /// Secant and tangent fracturing moduli and the confinement stress of one octahedral state.
+    struct FractureModuli {
+        double Ks;       ///< K_s, secant bulk modulus [F/L²].
+        double Gs;       ///< G_s, secant shear modulus [F/L²].
+        double Kc;       ///< K_c, tangent bulk modulus [F/L²].
+        double Gc;       ///< G_c, tangent shear modulus [F/L²].
+        double sigma_id; ///< σ_id, confinement stress subtracted from the normal stresses [F/L²].
+    };
+
+    /// Fracturing moduli and confinement stress at an octahedral state
+    /// [Ko-Bathe2026_NewConcreteMaterialModel, Eqs. (9)–(11)].
+    ///
+    /// With r_σ = −σ_o/f'c and r_τ = τ_o/f'c:
+    ///   K_s = K_e/(1 + A·r_σ^(b−1)),  K_c = K_e/(1 + A·b·r_σ^(b−1))  for 0 < r_σ ≤ 2,
+    ///   K_s = K_e/(1 + 2^(b−1)·A·b − 2^b·(b−1)·A/r_σ),  K_c = K_e/(1 + 2^(b−1)·A·b)  for r_σ > 2,
+    ///   G_s = G_e/(1 + c·r_τ^(d−1)),  G_c = G_e/(1 + c·d·r_τ^(d−1)),
+    ///   σ_id = k·f'c·r_τ^n/(1 + l·r_σ^m)  for σ_o < 0 and τ_o > 0, and 0 otherwise.
+    /// K_s = K_c = K_e while σ_o ≥ 0 and G_s = G_c = G_e while τ_o = 0. The source writes the
+    /// last term of K_s past r_σ = 2 as + 2^b·(b−1)·A·(σ_o/f'c)^(−1), negative because σ_o < 0.
+    /// K_s is continuous at r_σ = 2, and K_c and G_c are the derivatives of the secant laws.
+    /// Every modulus is floored at 1 % of its initial value, a guard of this implementation that
+    /// keeps the matrices positive definite.
+    ///
+    /// \param sigma_o σ_o, octahedral normal stress, in practice σ_o,peak [F/L²] in MPa.
+    /// \param tau_o   τ_o, octahedral shear stress, in practice τ_o,peak [F/L²] in MPa.
+    /// \return K_s, G_s, K_c, G_c and σ_id [F/L²] in MPa.
+    [[nodiscard]] FractureModuli fracture_moduli(double sigma_o, double tau_o) const
+    {
+        // Bulk moduli, which degrade only under octahedral compression.
+        double Ks = Ke;
+        double Kc = Ke;
+        if (sigma_o < -atol) {
+            const double ratio_s = std::abs(sigma_o) / fc;  // r_σ = −σ_o/f'c
+            if (ratio_s <= 2.0) {
+                const double p_s = std::pow(ratio_s, b - 1.0);
+                Ks = Ke / (1.0 + A * p_s);
+                Kc = Ke / (1.0 + A * b * p_s);
+            } else {
+                // Branch for r_σ > 2, with the tangent frozen at its value at r_σ = 2.
+                const double Ab = A * b;
+                const double two_bm1 = std::pow(2.0, b - 1.0);
+                Ks = Ke / (1.0 + two_bm1 * Ab
+                           - std::pow(2.0, b) * (b - 1.0) * A / ratio_s);
+                Kc = Ke / (1.0 + two_bm1 * Ab);
+            }
+        }
+
+        // Shear moduli.
+        double Gs = Ge;
+        double Gc = Ge;
+        if (tau_o > atol) {
+            const double ratio_t = tau_o / fc;
+            const double p_t = std::pow(ratio_t, d - 1.0);
+            Gs = Ge / (1.0 + c * p_t);
+            Gc = Ge / (1.0 + c * d * p_t);
+        }
+
+        // Confinement stress σ_id.
+        double sigma_id = 0.0;
+        if (tau_o > atol && sigma_o < -atol) {
+            const double ratio_s = std::abs(sigma_o) / fc;
+            sigma_id = k * fc * std::pow(tau_o / fc, n)
+                     / (1.0 + l * std::pow(ratio_s, m));
+        }
+
+        // Floor of 1 % of the initial moduli.
+        Ks = std::max(Ks, 0.01 * Ke);
+        Gs = std::max(Gs, 0.01 * Ge);
+        Kc = std::max(Kc, 0.01 * Ke);
+        Gc = std::max(Gc, 0.01 * Ge);
+
+        return {Ks, Gs, Kc, Gc, sigma_id};
+    }
 };
 
 /// Plastic multiplier Δλ₁ of the hydrostatic surface [Ko-Bathe2026_NewConcreteMaterialModel].
@@ -405,92 +482,6 @@ private:
         const double tau_o = std::sqrt(std::max(2.0 * J2 / 3.0, 0.0));
 
         return {sigma_o, tau_o};
-    }
-
-    /// Secant and tangent fracturing moduli and the confinement stress of one octahedral state.
-    struct FractureModuli {
-        double Ks;       ///< K_s, secant bulk modulus [F/L²].
-        double Gs;       ///< G_s, secant shear modulus [F/L²].
-        double Kc;       ///< K_c, tangent bulk modulus [F/L²].
-        double Gc;       ///< G_c, tangent shear modulus [F/L²].
-        double sigma_id; ///< σ_id, confinement stress subtracted from the normal stresses [F/L²].
-    };
-
-    /// Fracturing moduli and confinement stress at an octahedral state
-    /// [Ko-Bathe2026_NewConcreteMaterialModel].
-    ///
-    /// With r_σ = −σ_o/f'c and r_τ = τ_o/f'c:
-    ///   K_s = K_e/(1 + A·r_σ^(b−1)),  K_c = K_e/(1 + A·b·r_σ^(b−1))  for 0 < r_σ ≤ 2,
-    ///   K_s = K_e/(1 + 2^(b−1)·A·b + 2^b·(b−1)·A/r_σ),  K_c = K_e/(1 + 2^(b−1)·A·b)  for r_σ > 2,
-    ///   G_s = G_e/(1 + c·r_τ^(d−1)),  G_c = G_e/(1 + c·d·r_τ^(d−1)),
-    ///   σ_id = k·f'c·r_τ^n/(1 + l·r_σ^m)  for σ_o < 0 and τ_o > 0, and 0 otherwise.
-    /// K_s = K_c = K_e while σ_o ≥ 0 and G_s = G_c = G_e while τ_o = 0. K_c and G_c are the
-    /// derivatives of the secant laws. Every modulus is floored at 1 % of its initial value, a
-    /// guard of this implementation that keeps the matrices positive definite. Known
-    /// limitation: K_c is continuous at r_σ = 2 and K_s is not, because the 1/r_σ term of the
-    /// second branch enters with a plus sign.
-    ///
-    /// \param sigma_o σ_o, octahedral normal stress, in practice σ_o,peak [F/L²] in MPa.
-    /// \param tau_o   τ_o, octahedral shear stress, in practice τ_o,peak [F/L²] in MPa.
-    /// \return K_s, G_s, K_c, G_c and σ_id [F/L²] in MPa.
-    [[nodiscard]] FractureModuli fracture_moduli(double sigma_o,
-                                                  double tau_o) const
-    {
-        const double fc = params_.fc;
-        const double A  = params_.A;
-        const double b  = params_.b;
-        const double c  = params_.c;
-        const double d  = params_.d;
-
-        // Bulk moduli, which degrade only under octahedral compression.
-        double Ks = params_.Ke;
-        double Kc = params_.Ke;
-        if (sigma_o < -atol) {
-            const double ratio_s = std::abs(sigma_o) / fc;  // r_σ = −σ_o/f'c
-            if (ratio_s <= 2.0) {
-                const double p_s = std::pow(ratio_s, b - 1.0);
-                Ks = params_.Ke / (1.0 + A * p_s);
-                Kc = params_.Ke / (1.0 + A * b * p_s);
-            } else {
-                // Branch for r_σ > 2, with the tangent frozen at its value at r_σ = 2.
-                const double Ab = A * b;
-                const double bm1 = b - 1.0;
-                const double two_bm1 = std::pow(2.0, bm1);
-                Ks = params_.Ke / (1.0 + two_bm1 * Ab
-                     + std::pow(2.0, b) * bm1 * A * std::pow(ratio_s, -1.0));
-                Kc = params_.Ke / (1.0 + two_bm1 * Ab);
-            }
-        }
-
-        // Shear moduli.
-        double Gs = params_.Ge;
-        double Gc = params_.Ge;
-        if (tau_o > atol) {
-            const double ratio_t = tau_o / fc;
-            const double p_t = std::pow(ratio_t, d - 1.0);
-            Gs = params_.Ge / (1.0 + c * p_t);
-            Gc = params_.Ge / (1.0 + c * d * p_t);
-        }
-
-        // Confinement stress σ_id.
-        double sigma_id = 0.0;
-        if (tau_o > atol && sigma_o < -atol) {
-            const double ratio_s = std::abs(sigma_o) / fc;
-            const double k = params_.k;
-            const double l = params_.l;
-            const double m = params_.m;
-            const double n = params_.n;
-            sigma_id = k * fc * std::pow(tau_o / fc, n)
-                     / (1.0 + l * std::pow(ratio_s, m));
-        }
-
-        // Floor of 1 % of the initial moduli.
-        Ks = std::max(Ks, 0.01 * params_.Ke);
-        Gs = std::max(Gs, 0.01 * params_.Ge);
-        Kc = std::max(Kc, 0.01 * params_.Ke);
-        Gc = std::max(Gc, 0.01 * params_.Ge);
-
-        return {Ks, Gs, Kc, Gc, sigma_id};
     }
 
     /// Isotropic plane-stress matrix of a bulk modulus K and a shear modulus G.
@@ -1077,7 +1068,7 @@ private:
         [[maybe_unused]] auto pd = principal_strains(eps_elastic);
 
         // Fracturing moduli of the stored peaks.
-        auto fm = fracture_moduli(st.sigma_o_peak, st.tau_o_peak);
+        auto fm = params_.fracture_moduli(st.sigma_o_peak, st.tau_o_peak);
 
         // Secant stress with the confinement stress σ_id on the in-plane normal components.
         tangent_type Cc_sec = plane_stress_tangent(fm.Ks, fm.Gs);
@@ -1091,7 +1082,7 @@ private:
         st.tau_o_peak   = std::max(st.tau_o_peak,   oct.tau_o);
 
         // Secant stress with the moduli of the advanced peaks.
-        fm = fracture_moduli(st.sigma_o_peak, st.tau_o_peak);
+        fm = params_.fracture_moduli(st.sigma_o_peak, st.tau_o_peak);
         Cc_sec = plane_stress_tangent(fm.Ks, fm.Gs);
         sigma = Cc_sec * eps_elastic;
         sigma[0] -= fm.sigma_id;

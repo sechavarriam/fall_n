@@ -367,6 +367,7 @@ private:
     using Mat6 = Eigen::Matrix<double, 6, 6>;  ///< Voigt matrix.
     using Vec3 = Eigen::Vector3d;              ///< Vector of the physical space.
     using Mat3 = Eigen::Matrix3d;              ///< Tensor or rotation of the physical space.
+    using FractureModuli = KoBatheParameters::FractureModuli;  ///< K_s, G_s, K_c, G_c and σ_id.
 
     /// Coefficients fitted from f'c.
     KoBatheParameters params_;
@@ -668,67 +669,6 @@ private:
             for (int j = 3; j < 6; ++j)
                 C(i, j) = C_m(i, j) / 2.0;
         return C;
-    }
-
-    /// Secant and tangent fracturing moduli and the confinement stress of one octahedral state.
-    struct FractureModuli {
-        double Ks, Gs, Kc, Gc, sigma_id;  ///< K_s, G_s, K_c, G_c and σ_id [F/L²] in MPa.
-    };
-
-    /// Fracturing moduli and confinement stress at an octahedral state, with the laws, the floor
-    /// and the known limitation of KoBathePlaneStress::fracture_moduli
-    /// [Ko-Bathe2026_NewConcreteMaterialModel].
-    ///
-    /// \param sigma_o σ_o, in practice σ_o,peak [F/L²] in MPa.
-    /// \param tau_o   τ_o, in practice τ_o,peak [F/L²] in MPa.
-    /// \return K_s, G_s, K_c, G_c and σ_id [F/L²] in MPa.
-    [[nodiscard]] FractureModuli fracture_moduli(double sigma_o,
-                                                  double tau_o) const
-    {
-        const double fc = params_.fc;
-        const double A  = params_.A;
-        const double b  = params_.b;
-        const double c  = params_.c;
-        const double d  = params_.d;
-
-        double Ks = params_.Ke, Kc = params_.Ke;
-        if (sigma_o < -atol) {
-            const double ratio_s = std::abs(sigma_o) / fc;
-            if (ratio_s <= 2.0) {
-                const double p_s = std::pow(ratio_s, b - 1.0);
-                Ks = params_.Ke / (1.0 + A * p_s);
-                Kc = params_.Ke / (1.0 + A * b * p_s);
-            } else {
-                const double Ab = A * b;
-                const double bm1 = b - 1.0;
-                const double two_bm1 = std::pow(2.0, bm1);
-                Ks = params_.Ke / (1.0 + two_bm1 * Ab
-                     + std::pow(2.0, b) * bm1 * A * std::pow(ratio_s, -1.0));
-                Kc = params_.Ke / (1.0 + two_bm1 * Ab);
-            }
-        }
-
-        double Gs = params_.Ge, Gc = params_.Ge;
-        if (tau_o > atol) {
-            const double ratio_t = tau_o / fc;
-            const double p_t = std::pow(ratio_t, d - 1.0);
-            Gs = params_.Ge / (1.0 + c * p_t);
-            Gc = params_.Ge / (1.0 + c * d * p_t);
-        }
-
-        double sigma_id = 0.0;
-        if (tau_o > atol && sigma_o < -atol) {
-            const double ratio_s = std::abs(sigma_o) / fc;
-            sigma_id = params_.k * fc * std::pow(tau_o / fc, params_.n)
-                     / (1.0 + params_.l * std::pow(ratio_s, params_.m));
-        }
-
-        Ks = std::max(Ks, 0.01 * params_.Ke);
-        Gs = std::max(Gs, 0.01 * params_.Ge);
-        Kc = std::max(Kc, 0.01 * params_.Ke);
-        Gc = std::max(Gc, 0.01 * params_.Ge);
-
-        return {Ks, Gs, Kc, Gc, sigma_id};
     }
 
     /// Shape coefficients of the uniaxial and biaxial failure curves: m₂, c₂, m₃, c₃ [-].
@@ -1750,7 +1690,7 @@ struct Evaluation {
         [[maybe_unused]] auto pd = principal_strains_3d(eps_elastic);
 
         // Fracturing moduli of the stored peaks.
-        auto fm = fracture_moduli(st.sigma_o_peak, st.tau_o_peak);
+        auto fm = params_.fracture_moduli(st.sigma_o_peak, st.tau_o_peak);
 
         // Secant stress with the confinement stress σ_id on the three normal components.
         Mat6 Cc_sec = isotropic_3d_tangent(fm.Ks, fm.Gs);
@@ -1765,7 +1705,7 @@ struct Evaluation {
         st.sigma_o_peak = std::min(st.sigma_o_peak, oct.sigma_o);
         st.tau_o_peak   = std::max(st.tau_o_peak,   oct.tau_o);
 
-        fm = fracture_moduli(st.sigma_o_peak, st.tau_o_peak);
+        fm = params_.fracture_moduli(st.sigma_o_peak, st.tau_o_peak);
         Cc_sec = isotropic_3d_tangent(fm.Ks, fm.Gs);
         sigma = Cc_sec * eps_elastic;
         sigma[0] -= fm.sigma_id;
