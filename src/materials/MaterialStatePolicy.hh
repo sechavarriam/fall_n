@@ -108,7 +108,7 @@ public:
     explicit constexpr LastStrain(S&& s)      : value_{std::move(s)} {}
 };
 
-/// Redeclares LastStrain as an alias of the class template itself. It adds no type.
+/// Alias of LastStrain, the spelling that code outside fall_n::mat still uses. It adds no type.
 template <typename S>
 using CommittedState = LastStrain<S>;
 

@@ -159,11 +159,8 @@ public:
 
     /// Accepts the converged strain k, the one meaning commit has across the library.
     ///
-    /// A driven law advances the stored α through law.commit(α, k). Any other inelastic law is
-    /// called as law.update(k). The storage then keeps k as the committed strain. Known
-    /// limitation. InelasticLaw requires commit(k), not update(k), so for a law that is not
-    /// driven this member fails to compile once called. The stress updates call law.commit(k)
-    /// instead (detail::commit_law).
+    /// A driven law advances the stored α through law.commit(α, k). Any other inelastic law
+    /// takes law.commit(k). The storage then keeps k as the committed strain.
     ///
     /// \param k  converged strain
     void commit(const strain_type& k)

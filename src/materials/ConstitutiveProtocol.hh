@@ -33,9 +33,8 @@ struct CurveSample {
 
 /// Commits strain k on site through site.commit(k).
 ///
-/// Known limitation. The second branch repeats the test of the first, so the call site.update(k)
-/// it guards is unreachable. A site with update(k) and without commit(k) reaches the
-/// static_assert, whose message names update(k) as an alternative.
+/// The second branch repeats the first and is never taken. A site without commit(k) reaches the
+/// static_assert.
 ///
 /// \tparam SiteT  instance with commit(k) (checked at compile time)
 /// \tparam KinematicT  strain type of the site

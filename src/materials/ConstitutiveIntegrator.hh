@@ -165,10 +165,8 @@ inline void commit_law(
 /// Commits the converged carrier kin of a continuum point.
 ///
 /// A driven law that reads kin::Measures advances the stored α through law.commit(α, kin) and
-/// the storage keeps make_strain<strain_type>(kin). A law without a Measures commit goes through
-/// commit_law with make_strain<strain_type>(kin). Known limitation. The middle branch tests
-/// law.commit(kin) and then calls law.update(kin), so a law that is not driven and commits a
-/// Measures fails to compile here.
+/// the storage keeps make_strain<strain_type>(kin). A law that commits a Measures takes
+/// law.commit(kin). Any other law goes through commit_law with make_strain<strain_type>(kin).
 ///
 /// \tparam ConstitutiveSiteT  instance type
 /// \tparam dim  spatial dimension of the carrier
