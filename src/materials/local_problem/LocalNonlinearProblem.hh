@@ -1,43 +1,32 @@
 #ifndef FALL_N_LOCAL_NONLINEAR_PROBLEM_HH
 #define FALL_N_LOCAL_NONLINEAR_PROBLEM_HH
 
+/// \file
+/// The compile-time contract of a constitutive local problem r(x) = 0 at one material point,
+/// the concept PointProblem, and the helpers in mat::detail that the Newton solver uses on
+/// scalar and fixed-size vector unknowns (norms, linearized update, update and projection).
+/// The scalar plastic consistency equation and the finite-strain damage update model it.
+
 #include <cmath>
 #include <concepts>
 #include <type_traits>
 #include <utility>
 
-// =============================================================================
-//  LocalNonlinearProblem.hh
-// =============================================================================
-//
-//  General compile-time contract for constitutive local problems of the form
-//
-//      R(x) = 0,
-//
-//  where:
-//    - x is a local unknown (scalar or fixed-size vector),
-//    - R is the local residual,
-//    - K = dR/dx is the local Jacobian / consistent linearization.
-//
-//  The important point is architectural, not algorithmic: finite-strain
-//  plasticity, damage, viscoplasticity, and capped models all differ mainly in
-//  the definition of x, R, and K.  The nonlinear solver should therefore act on
-//  an abstract local problem, not directly on a specific J2 scalar equation.
-//
-//  The current small-strain radial return is then just one instantiation:
-//
-//      x = Δγ \in R
-//      R(x) = scalar consistency equation
-//      K(x) = scalar derivative
-//
-//  Future finite-strain models can promote x to a fixed-size vector containing,
-//  for example, a plastic multiplier plus internal tensorial variables, while
-//  reusing the same solver and type-erased constitutive boundary.
-//
-// =============================================================================
-
 namespace fall_n::mat {
 
+/// A local nonlinear problem r(x) = 0 at one material point.
+///
+/// The problem declares unknown_type (x, a scalar or fixed-size vector), residual_type (r) and
+/// jacobian_type (∂r/∂x), and provides initial_guess(relation, context) for x₀,
+/// residual(relation, context, x) for r(x), jacobian(relation, context, x) for ∂r/∂x at x, and
+/// residual_norm(r), the norm the solver compares with its tolerance. The context holds what
+/// stays fixed during the solve, such as the trial state and the committed state. A problem
+/// may also provide project(x), which maps an iterate back to its admissible set after each
+/// update (see detail::project).
+///
+/// \tparam Problem   the local problem
+/// \tparam Relation  the constitutive relation the problem evaluates
+/// \tparam ContextT  the context type of the solve
 template <typename Problem, typename Relation, typename ContextT>
 concept PointProblem = requires(
     const Problem& problem,
@@ -61,9 +50,12 @@ concept PointProblem = requires(
 
 namespace detail {
 
+/// Whether T, without cv and reference qualifiers, is arithmetic; selects the scalar branch.
 template <typename T>
 concept Scalar = std::is_arithmetic_v<std::remove_cvref_t<T>>;
 
+/// Default residual norm: |r| for a scalar, the Euclidean norm for a vector. The Newton
+/// solver calls Problem::residual_norm instead.
 template <typename ResidualT>
 [[nodiscard]] inline double residual_norm(const ResidualT& residual)
 {
@@ -85,6 +77,8 @@ template <typename T>
     }
 }
 
+/// Newton correction Δx = −(∂r/∂x)⁻¹ r by division or full-pivot LU, the computation of
+/// DirectSolver; the Newton solver calls its LinearSolver policy instead.
 template <typename UnknownT, typename JacobianT, typename ResidualT>
 [[nodiscard]] inline UnknownT solve_linearized_update(
     const JacobianT& jacobian,
@@ -97,12 +91,14 @@ template <typename UnknownT, typename JacobianT, typename ResidualT>
     }
 }
 
+/// Applies a step to the unknown, x ← x + Δx.
 template <typename UnknownT>
 inline void advance(UnknownT& unknown, const UnknownT& delta_unknown)
 {
     unknown += delta_unknown;
 }
 
+/// Calls problem.project(x) when the problem declares it; leaves x unchanged otherwise.
 template <typename Problem, typename UnknownT>
 inline void project(const Problem& problem, UnknownT& unknown)
 {

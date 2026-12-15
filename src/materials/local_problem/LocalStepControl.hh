@@ -1,28 +1,26 @@
 #ifndef FALL_N_LOCAL_STEP_CONTROL_HH
 #define FALL_N_LOCAL_STEP_CONTROL_HH
 
+/// \file
+/// Step control of the local Newton solver, which decides how much of the Newton correction
+/// Δx is applied: the concept StepControl, mat::FullStep (the whole correction) and
+/// mat::Backtracking (step halving until the residual norm decreases).
+
 #include <concepts>
 
 #include "LocalNonlinearProblem.hh"
 
-// =============================================================================
-//  LocalStepControl.hh
-// =============================================================================
-//
-//  Step-control customization point for local nonlinear solvers.
-//
-//  Newton is only one way to generate a candidate increment Δx.  Whether that
-//  full step is accepted, damped, line-searched, or projected is a different
-//  concern.  Keeping this policy separate allows:
-//    - full Newton for well-behaved local updates,
-//    - fixed damping for robustness experiments,
-//    - residual-based backtracking,
-//    - future trust-region or PETSc/SNES line-search adapters.
-//
-// =============================================================================
-
 namespace fall_n::mat {
 
+/// A policy that turns a Newton correction Δx into the step the solver applies.
+///
+/// policy.compute(problem, relation, context, x, Δx, ‖r(x)‖) returns the step, of the
+/// problem's unknown_type. The solver adds it to x and then projects x through the problem.
+///
+/// \tparam Policy    the step-control policy
+/// \tparam Problem   the local problem (PointProblem)
+/// \tparam Relation  the constitutive relation passed to the problem
+/// \tparam ContextT  the context of the solve
 template <typename Policy, typename Problem, typename Relation, typename ContextT>
 concept StepControl = requires(
     const Policy& policy,
@@ -37,7 +35,9 @@ concept StepControl = requires(
         -> std::same_as<typename Problem::unknown_type>;
 };
 
+/// Full Newton step: the correction Δx unchanged, the default StepControl of Newton.
 struct FullStep {
+    /// Returns delta_unknown; the other arguments are not read.
     template <typename Problem, typename Relation, typename ContextT>
     [[nodiscard]] auto compute(
         const Problem&,
@@ -52,12 +52,32 @@ struct FullStep {
     }
 };
 
+/// Backtracking on the residual norm: the longest step s·Δx, s ∈ {1, c, c², …}, that lowers it.
+///
+/// Deviation from the Armijo rule [Armijo1966_Minimization]: a candidate is accepted on any
+/// strict decrease of the residual norm, without a sufficient-decrease term, and when none of
+/// the MaxBacktracks candidates decreases it the policy returns c^MaxBacktracks·Δx, a step
+/// that was not tested, instead of rejecting the iteration.
+///
+/// \tparam MaxBacktracks  number of candidate steps, > 0 (checked at compile time)
 template <int MaxBacktracks = 8>
 struct Backtracking {
     static_assert(MaxBacktracks > 0);
 
+    /// Contraction factor c of the step, 0 < c < 1 (not checked) [-].
     double contraction{0.5};
 
+    /// Step s·Δx for the first s = cᵏ, k = 0, …, MaxBacktracks − 1, whose projected candidate
+    /// x + s·Δx has residual norm below current_residual_norm; c^MaxBacktracks·Δx otherwise.
+    ///
+    /// The returned step is not projected; the solver projects after adding it.
+    ///
+    /// \param problem                local problem, evaluated at each candidate
+    /// \param relation               relation passed to the problem
+    /// \param context                context of the solve
+    /// \param unknown                current iterate x
+    /// \param delta_unknown          Newton correction Δx
+    /// \param current_residual_norm  ‖r(x)‖ in the problem's residual_norm
     template <typename Problem, typename Relation, typename ContextT>
         requires PointProblem<Problem, Relation, ContextT>
     [[nodiscard]] auto compute(

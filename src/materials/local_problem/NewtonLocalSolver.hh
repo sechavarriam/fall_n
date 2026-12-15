@@ -1,6 +1,12 @@
 #ifndef FALL_N_NEWTON_LOCAL_SOLVER_HH
 #define FALL_N_NEWTON_LOCAL_SOLVER_HH
 
+/// \file
+/// Newton's method for a PointProblem at one material point: the concept ProblemSolver, the
+/// result mat::PointReport, the acceptance test mat::local_solve_acceptable, the failure
+/// report mat::throw_failure and the solver mat::Newton with its linear-solve and step-control
+/// policies [Deuflhard2011_NewtonMethods].
+
 #include <concepts>
 #include <limits>
 #include <string_view>
@@ -10,29 +16,15 @@
 #include "LocalNonlinearProblem.hh"
 #include "LocalStepControl.hh"
 
-// =============================================================================
-//  NewtonLocalSolver.hh
-// =============================================================================
-//
-//  Generic Newton solver for local constitutive problems.  It is intentionally
-//  agnostic about the physical meaning of the unknown vector x.  The only
-//  requirement is that a LocalNonlinearProblem provides:
-//
-//    - an initial guess,
-//    - a residual R(x),
-//    - a Jacobian K(x),
-//    - a residual norm.
-//
-//  This keeps the nonlinear algorithm reusable for:
-//    - scalar consistency equations,
-//    - multi-variable finite-strain return maps,
-//    - local damage equations,
-//    - mixed stress/internal-variable updates.
-//
-// =============================================================================
-
 namespace fall_n::mat {
 
+/// A solver for local problems: solver.solve(problem, relation, context) returns a result
+/// whose member solution has the problem's unknown_type.
+///
+/// \tparam Solver    the solver
+/// \tparam Problem   the local problem, with unknown_type
+/// \tparam Relation  the constitutive relation passed to the problem
+/// \tparam ContextT  the context of the solve
 template <typename Solver, typename Problem, typename Relation, typename ContextT>
 concept ProblemSolver = requires(
     const Solver& solver,
@@ -47,22 +39,36 @@ concept ProblemSolver = requires(
         typename Problem::unknown_type>;
 };
 
+/// Result of a local Newton solve.
+///
+/// \tparam UnknownT  the problem's unknown_type
 template <typename UnknownT>
 struct PointReport {
+    /// Returned iterate x, the root when converged.
     UnknownT solution{};
+    /// True when residual_norm < atol at solution.
     bool converged{false};
+    /// Newton corrections applied before solution; the iteration cap when it was reached.
     int num_iter{0};
+    /// Problem::residual_norm at solution, in the residual's units.
     double residual_norm{0.0};
-    // Filled when the iteration cap is reached: the norm of the Newton
-    // correction at the returned iterate and the norm of that iterate.
+    /// Norm of the Newton correction at solution, an estimate of its distance to the root, in
+    /// the unknown's units. Set only when the iteration ends at the cap without converging;
+    /// +∞ otherwise.
     double newton_correction_norm{std::numeric_limits<double>::infinity()};
+    /// Norm of solution, in the unknown's units. Set only when the iteration ends at the cap
+    /// without converging; 0 otherwise.
     double solution_norm{0.0};
 };
 
-/// Whether the solution of a local solve may be used. A result without a
-/// convergence flag is used as it is, and so is a converged one. A result
-/// left at the iteration cap is used only when the iteration stalled at the
-/// precision of the unknown (see LocalNewtonAcceptance.hh).
+/// Whether the solution of a local solve may be used.
+///
+/// A result without a convergence flag is used as it is, and so is a converged one. A result
+/// left at the iteration cap is used only when it carries residual_norm,
+/// newton_correction_norm and solution_norm and is_stalled accepts them, that is, when the
+/// iteration stalled at the precision of the unknown.
+///
+/// \tparam ResultT  result of a solve, such as PointReport
 template <typename ResultT>
 [[nodiscard]] bool local_solve_acceptable(const ResultT& result) noexcept
 {
@@ -88,6 +94,12 @@ template <typename ResultT>
 }
 
 /// Reports a local solve that local_solve_acceptable() rejects.
+///
+/// Reads num_iter and residual_norm from the result when present (0 and NaN otherwise).
+///
+/// \param where   name of the local update, first in the message
+/// \param result  the rejected result
+/// \throws fall_n::util::DomainError  always (see detail::throw_failure)
 template <typename ResultT>
 [[noreturn]] void throw_failure(
     std::string_view where,
@@ -104,6 +116,21 @@ template <typename ResultT>
     detail::throw_failure(where, iterations, residual_norm);
 }
 
+/// Newton's method for a PointProblem, with injected linear solve and step control.
+///
+/// From x₀ = initial_guess, each iteration evaluates r(x); it stops with converged = true when
+/// residual_norm(r) < atol, and otherwise solves (∂r/∂x) Δx = −r with the linear policy, scales
+/// Δx with the step-control policy, adds it to x and projects x through the problem. After
+/// MaxIterations corrections it evaluates the residual once more; when that is still not
+/// below atol it also records the norm of the Newton correction and of x at the returned
+/// iterate for local_solve_acceptable. With the exact Jacobian the iteration converges
+/// quadratically near a regular root [Deuflhard2011_NewtonMethods]. solve does not throw on
+/// non-convergence: the caller decides with local_solve_acceptable.
+///
+/// \tparam MaxIterations       iteration cap, > 0 (checked at compile time)
+/// \tparam LinearSolvePolicyT  models LinearSolver for the problem's types; DirectSolver by
+///                             default
+/// \tparam StepControlPolicyT  models StepControl for the problem; FullStep by default
 template <
     int MaxIterations = 20,
     typename LinearSolvePolicyT = DirectSolver,
@@ -112,10 +139,23 @@ template <
 struct Newton {
     static_assert(MaxIterations > 0);
 
+    /// Linear-solve policy that computes Δx.
     [[no_unique_address]] LinearSolvePolicyT linear{};
+    /// Step-control policy that scales Δx.
     [[no_unique_address]] StepControlPolicyT control{};
+    /// Absolute tolerance on Problem::residual_norm, in the residual's units.
+    ///
+    /// The default 1e-12 suits residuals of order one. A residual in Pa usually stops at its
+    /// round-off above it, and local_solve_acceptable then accepts the stalled iterate.
     double atol{1e-12};
 
+    /// Solves r(x) = 0 for one material point.
+    ///
+    /// \param problem   the local problem
+    /// \param relation  the constitutive relation the problem evaluates
+    /// \param context   data fixed during the solve
+    /// \return the iterate, convergence flag, corrections applied and residual norm, plus the
+    ///         stall data when the cap is reached without convergence
     template <typename Problem, typename Relation, typename ContextT>
         requires PointProblem<Problem, Relation, ContextT> &&
                  LinearSolver<
