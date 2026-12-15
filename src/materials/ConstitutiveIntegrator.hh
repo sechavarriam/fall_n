@@ -173,7 +173,7 @@ inline void fallback_continuum_commit(
 //
 // ─────────────────────────────────────────────────────────────────────────────
 
-struct PassThroughIntegrator {
+struct ElasticUpdate {
 
     template <typename ConstitutiveSiteT>
     [[nodiscard]] auto compute_response(
@@ -265,7 +265,7 @@ struct PassThroughIntegrator {
 //
 // ─────────────────────────────────────────────────────────────────────────────
 
-struct EmbeddedRelationIntegrator {
+struct InelasticUpdate {
 
     template <typename ConstitutiveSiteT>
     [[nodiscard]] auto compute_response(
@@ -505,12 +505,8 @@ struct ContinuumLocalProblemIntegrator {
 };
 
 // Semantic names
-using ElasticConstitutiveIntegrator = PassThroughIntegrator;
-using EmbeddedInelasticConstitutiveIntegrator = EmbeddedRelationIntegrator;
-
-// Legacy aliases retained for compatibility across the codebase.
-using ElasticUpdate = PassThroughIntegrator;
-using InelasticUpdate = EmbeddedRelationIntegrator;
+using ElasticConstitutiveIntegrator = ElasticUpdate;
+using EmbeddedInelasticConstitutiveIntegrator = InelasticUpdate;
 
 }  // namespace fall_n::mat
 

@@ -64,7 +64,7 @@ TEST_CASE("elastic material commit with the pass-through integrator") {
                                           StateT::num_components>;
 
     fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
-    fall_n::Material<Policy> mat{elastic_site, fall_n::mat::PassThroughIntegrator{}};
+    fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
     // Compute tangent at zero strain
     StateT zero_strain{};

@@ -2071,11 +2071,11 @@ mat-core:303,B6a,function,fallback_small_strain_commit,fall_n::mat::detail::comm
 mat-core:304,B6aw,function,fallback_continuum_commit,fall_n::mat::detail::fallback_continuum_commit,constitutive_integrators,code,commit from kin::Measures,yes
 mat-core:304,B6a,function,fallback_continuum_commit,fall_n::mat::detail::commit_continuum,fall_n::mat::detail,code,commit from kin::Measures,yes
 mat-core:305,B6aw,type,PassThroughIntegrator,fall_n::mat::PassThroughIntegrator,,code,reads law directly; commit is a no-op,yes
-mat-core:305,B6a,type,PassThroughIntegrator,fall_n::mat::ElasticUpdate,fall_n::mat,code,reads law directly; commit is a no-op,yes
-mat-core:306,B6a,member,compute_response,stress,class:PassThroughIntegrator,code,both overloads,yes
+mat-core:305,B6p,type,PassThroughIntegrator,fall_n::mat::ElasticUpdate,fall_n::mat,code,[pre-rename] the alias ElasticUpdate is deleted first; reads law directly; commit is a no-op,yes
+mat-core:306,B6a,member,compute_response,stress,class:ElasticUpdate,code,both overloads,yes
 mat-core:308,B6aw,type,EmbeddedRelationIntegrator,fall_n::mat::EmbeddedRelationIntegrator,,code,commits law state and stored strain,yes
-mat-core:308,B6a,type,EmbeddedRelationIntegrator,fall_n::mat::InelasticUpdate,fall_n::mat,code,commits law state and stored strain,yes
-mat-core:309,B6a,member,compute_response,stress,class:EmbeddedRelationIntegrator,code,both overloads,yes
+mat-core:308,B6p,type,EmbeddedRelationIntegrator,fall_n::mat::InelasticUpdate,fall_n::mat,code,[pre-rename] the alias InelasticUpdate is deleted first; commits law state and stored strain,yes
+mat-core:309,B6a,member,compute_response,stress,class:InelasticUpdate,code,both overloads,yes
 mat-core:313,B6a,member,local_problem_,problem,class:ContinuumLocalProblemIntegrator,code,public field had private suffix,yes
 mat-core:314,B6a,member,local_solver_,solver,class:ContinuumLocalProblemIntegrator,code,public field had private suffix,yes
 mat-core:315,B6a,member,compute_response,stress,class:ContinuumLocalProblemIntegrator,code,both overloads,yes
@@ -4408,11 +4408,11 @@ cmp:B6a:C:OwningMaterialModel,B6a,member,C,tangent,class:OwningMaterialModel,cod
 cmp:B6a:ConjugateT:ComponentwiseKentParkConcrete3D,B6a,member,ConjugateT,stress_type,class:ComponentwiseKentParkConcrete3D,code,[completeness] the protocol member ConjugateT keeps one name in every class that declares it,yes
 cmp:B6a:ConjugateT:ContinuumIsotropicRelation,B6a,member,ConjugateT,stress_type,class:ContinuumIsotropicRelation,code,[completeness] the protocol member ConjugateT keeps one name in every class that declares it,yes
 cmp:B6a:ConjugateT:ContinuumLocalProblemIntegrator,B6a,member,ConjugateT,stress_type,class:ContinuumLocalProblemIntegrator,code,[completeness] the protocol member ConjugateT keeps one name in every class that declares it,yes
-cmp:B6a:ConjugateT:EmbeddedRelationIntegrator,B6a,member,ConjugateT,stress_type,class:EmbeddedRelationIntegrator,code,[completeness] the protocol member ConjugateT keeps one name in every class that declares it,yes
+cmp:B6a:ConjugateT:EmbeddedRelationIntegrator,B6a,member,ConjugateT,stress_type,class:InelasticUpdate,code,[completeness] the protocol member ConjugateT keeps one name in every class that declares it,yes
 cmp:B6a:ConjugateT:MindlinShellSection,B6a,member,ConjugateT,stress_type,class:MindlinShellSection,code,[completeness] the protocol member ConjugateT keeps one name in every class that declares it,yes
 cmp:B6a:ConjugateT:OrthotropicBilinearConcreteProxy,B6a,member,ConjugateT,stress_type,class:OrthotropicBilinearConcreteProxy,code,[completeness] the protocol member ConjugateT keeps one name in every class that declares it,yes
 cmp:B6a:ConjugateT:OrthotropicBimodularConcreteProxy,B6a,member,ConjugateT,stress_type,class:OrthotropicBimodularConcreteProxy,code,[completeness] the protocol member ConjugateT keeps one name in every class that declares it,yes
-cmp:B6a:ConjugateT:PassThroughIntegrator,B6a,member,ConjugateT,stress_type,class:PassThroughIntegrator,code,[completeness] the protocol member ConjugateT keeps one name in every class that declares it,yes
+cmp:B6a:ConjugateT:PassThroughIntegrator,B6a,member,ConjugateT,stress_type,class:ElasticUpdate,code,[completeness] the protocol member ConjugateT keeps one name in every class that declares it,yes
 cmp:B6a:ConjugateT:TensileCrackBandDamageConcreteProxy3D,B6a,member,ConjugateT,stress_type,class:TensileCrackBandDamageConcreteProxy3D,code,[completeness] the protocol member ConjugateT keeps one name in every class that declares it,yes
 cmp:B6a:ConjugateT:TimoshenkoBeamSection2D,B6a,member,ConjugateT,stress_type,class:TimoshenkoBeamSection2D,code,[completeness] the protocol member ConjugateT keeps one name in every class that declares it,yes
 cmp:B6a:ConjugateT:TimoshenkoBeamSection3D,B6a,member,ConjugateT,stress_type,class:TimoshenkoBeamSection3D,code,[completeness] the protocol member ConjugateT keeps one name in every class that declares it,yes
@@ -4500,11 +4500,11 @@ cmp:B6a:StressT:TensileCrackBandDamageConcreteProxy3D,B6a,member,StressT,stress_
 cmp:B6a:TangentT:ComponentwiseKentParkConcrete3D,B6a,member,TangentT,tangent_type,class:ComponentwiseKentParkConcrete3D,code,[completeness] the protocol member TangentT keeps one name in every class that declares it,yes
 cmp:B6a:TangentT:ContinuumIsotropicRelation,B6a,member,TangentT,tangent_type,class:ContinuumIsotropicRelation,code,[completeness] the protocol member TangentT keeps one name in every class that declares it,yes
 cmp:B6a:TangentT:ContinuumLocalProblemIntegrator,B6a,member,TangentT,tangent_type,class:ContinuumLocalProblemIntegrator,code,[completeness] the protocol member TangentT keeps one name in every class that declares it,yes
-cmp:B6a:TangentT:EmbeddedRelationIntegrator,B6a,member,TangentT,tangent_type,class:EmbeddedRelationIntegrator,code,[completeness] the protocol member TangentT keeps one name in every class that declares it,yes
+cmp:B6a:TangentT:EmbeddedRelationIntegrator,B6a,member,TangentT,tangent_type,class:InelasticUpdate,code,[completeness] the protocol member TangentT keeps one name in every class that declares it,yes
 cmp:B6a:TangentT:MindlinShellSection,B6a,member,TangentT,tangent_type,class:MindlinShellSection,code,[completeness] the protocol member TangentT keeps one name in every class that declares it,yes
 cmp:B6a:TangentT:OrthotropicBilinearConcreteProxy,B6a,member,TangentT,tangent_type,class:OrthotropicBilinearConcreteProxy,code,[completeness] the protocol member TangentT keeps one name in every class that declares it,yes
 cmp:B6a:TangentT:OrthotropicBimodularConcreteProxy,B6a,member,TangentT,tangent_type,class:OrthotropicBimodularConcreteProxy,code,[completeness] the protocol member TangentT keeps one name in every class that declares it,yes
-cmp:B6a:TangentT:PassThroughIntegrator,B6a,member,TangentT,tangent_type,class:PassThroughIntegrator,code,[completeness] the protocol member TangentT keeps one name in every class that declares it,yes
+cmp:B6a:TangentT:PassThroughIntegrator,B6a,member,TangentT,tangent_type,class:ElasticUpdate,code,[completeness] the protocol member TangentT keeps one name in every class that declares it,yes
 cmp:B6a:TangentT:TensileCrackBandDamageConcreteProxy3D,B6a,member,TangentT,tangent_type,class:TensileCrackBandDamageConcreteProxy3D,code,[completeness] the protocol member TangentT keeps one name in every class that declares it,yes
 cmp:B6a:TangentT:TimoshenkoBeamSection2D,B6a,member,TangentT,tangent_type,class:TimoshenkoBeamSection2D,code,[completeness] the protocol member TangentT keeps one name in every class that declares it,yes
 cmp:B6a:TangentT:TimoshenkoBeamSection3D,B6a,member,TangentT,tangent_type,class:TimoshenkoBeamSection3D,code,[completeness] the protocol member TangentT keeps one name in every class that declares it,yes
