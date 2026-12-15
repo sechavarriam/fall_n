@@ -1,53 +1,13 @@
 #ifndef FN_KO_BATHE_CONCRETE_HH
 #define FN_KO_BATHE_CONCRETE_HH
 
-// =============================================================================
-//  KoBatheConcrete — Plastic-fracturing concrete model (plane stress)
-// =============================================================================
-//
-//  Implementation of the concrete material model described in:
-//
-//    Ko, Y. and Bathe, K.J. (2026). "A new concrete material model embedded
-//    in finite element procedures." Computers and Structures, 321, 108079.
-//
-//  The model combines three physical mechanisms in a strain-driven framework:
-//
-//    1. FRACTURING — Progressive stiffness degradation (bulk Ks, shear Gs)
-//       as a function of maximum octahedral normal/shear stress ever reached.
-//       This captures the nonlinear ascending branch under compression.
-//
-//    2. PLASTICITY — Multi-surface return mapping with three yield functions
-//       defined in a compression coordinate system. Captures irrecoverable
-//       strains after the peak compressive stress.
-//
-//    3. CRACKING   — Smeared fixed-crack model tracking up to 2 orthogonal
-//       cracks in plane stress. Includes tension cut-off, shear retention,
-//       and crack closure with re-contact stiffness.
-//
-//  ─── Coordinate systems ─────────────────────────────────────────────────
-//
-//  The model uses TWO coordinate systems:
-//    • Principal elastic strain (ē₁, ē₂) for fracturing moduli
-//    • Compression coordinates (ẽ₁, ẽ₂) for plasticity yield functions
-//
-//  ─── Satisfies ──────────────────────────────────────────────────────────
-//
-//    ConstitutiveRelation          (Level 1)
-//    InelasticConstitutiveRelation (Level 2b)
-//    ExternallyStateDrivenConstitutiveRelation (Level 3)
-//
-//  ─── Restrictions ───────────────────────────────────────────────────────
-//
-//    Currently for plane stress only (N = 3).
-//    The compressive strength f'c is specified as a POSITIVE value in MPa.
-//
-//  ─── References ─────────────────────────────────────────────────────────
-//
-//    [1] Ko, Y. and Bathe, K.J. (2026). Computers and Structures, 321.
-//    [2] Bathe, K.J. and Ramaswamy, S. (1979). ASCE J. Struct. Div.
-//    [3] Ottosen, N.S. (1977). ASCE J. Eng. Mech. Div.
-//
-// =============================================================================
+/// \file
+/// Ko–Bathe plastic-fracturing concrete law in plane stress [Ko-Bathe2026_NewConcreteMaterialModel]
+/// with secant fracturing moduli driven by the octahedral stress history, plasticity on three
+/// surfaces in compression coordinates and up to two orthogonal smeared cracks. Provides
+/// mat::KoBatheParameters (coefficients fitted from f'c, shared with the 3D law), the plastic
+/// multipliers mat::hydrostatic_multiplier and mat::surface_multiplier, the history KoBatheState
+/// and the law mat::KoBathePlaneStress. Stresses and moduli are in MPa, as the fits require.
 
 #include <cmath>
 #include <limits>
@@ -67,75 +27,106 @@
 #include "../../ConstitutiveRelation.hh"
 #include "../../local_problem/LocalNewtonAcceptance.hh"
 
-
-// =============================================================================
-//  KoBatheParameters — Material coefficients derived from f'c
-// =============================================================================
-//
-//  All experimentally-fit coefficients from Appendix A of the paper.
-//  Computed once at construction from the single parameter f'c.
-
 namespace fall_n::mat {
 
+/// Coefficients of the Ko–Bathe law, all derived from the compressive strength f'c.
+///
+/// The fits of [Ko-Bathe2026_NewConcreteMaterialModel] take f'c in MPa and return moduli in MPa,
+/// so every stress of the law is in MPa [F/L²]. G_f in N/mm and l_b in mm keep the strain
+/// ε_TU = 2G_f/(f_t·l_b) dimensionless. The constructor computes every coefficient once; the
+/// plane-stress law and the 3D law share them.
 struct KoBatheParameters {
 
-    double fc;       // compressive strength f'c (positive, MPa)
+    /// f'c, compressive strength, positive [F/L²] in MPa.
+    double fc;
 
-    // Elastic moduli (Eq. A.1)
-    double Ke;       // initial bulk modulus (MPa)
-    double Ge;       // initial shear modulus (MPa)
-    double E;       // Young's modulus = 9Ke*Ge/(3Ke+Ge)
-    double nu;      // Poisson's ratio = (3Ke-2Ge)/(6Ke+2Ge)
+    /// K_e = 11000 + 3.2·f'c, initial bulk modulus [F/L²] in MPa
+    /// [Ko-Bathe2026_NewConcreteMaterialModel, App. A].
+    double Ke;
+    /// G_e = 9224 + 136·f'c + 3296·10⁻¹⁵·f'c^8.273, initial shear modulus [F/L²] in MPa
+    /// [Ko-Bathe2026_NewConcreteMaterialModel, App. A].
+    double Ge;
+    /// E = 9K_e·G_e/(3K_e + G_e), initial Young's modulus [F/L²] in MPa.
+    double E;
+    /// ν = (3K_e − 2G_e)/(2(3K_e + G_e)), initial Poisson's ratio [-].
+    double nu;
 
-    // Fracture moduli coefficients (Eqs. A.2–A.4)
-    double A;  // A in Ks rational formula
-    double b;  // b in Ks formula
-    double c;  // c in Gs formula
-    double d;  // d in Gs formula
+    /// A, scale of the bulk fracturing law K_s = K_e/(1 + A·(−σ_o/f'c)^(b−1)) [-].
+    double A;
+    /// b, exponent of the bulk fracturing law [-].
+    double b;
+    /// c, scale of the shear fracturing law G_s = G_e/(1 + c·(τ_o/f'c)^(d−1)) [-].
+    double c;
+    /// d, exponent of the shear fracturing law [-].
+    double d;
 
-    // Confining pressure coefficients (Eq. 10b: σid)
-    double k;  // k in σid
-    double l;  // l in σid
-    double m;  // m in σid
-    double n;  // n in σid
+    /// k, scale of the confinement stress σ_id = k·f'c·(τ_o/f'c)^n/(1 + l·(−σ_o/f'c)^m) [-].
+    double k;
+    /// l, coefficient of the hydrostatic term of σ_id [-].
+    double l;
+    /// m, exponent of −σ_o/f'c in σ_id [-].
+    double m;
+    /// n, exponent of τ_o/f'c in σ_id [-].
+    double n;
 
-    // Tension parameters
-    double tp;       // tensile strength ratio tp = ft/fc
+    /// t_p = f_t/f'c, ratio of the tensile to the compressive strength [-].
+    double tp;
 
-    // Plastic failure curve constants (Appendix C, Eq. C.3)
+    /// cp1, scale of the hydrostatic failure curve fp₁ [-].
     static constexpr double cp1 = 3.0;
+    /// cp2, scale of the uniaxial failure curve fp₂ [-].
     static constexpr double cp2 = 36.0;
+    /// cp3, scale of the biaxial failure curve fp₃ [-].
     static constexpr double cp3 = 12.0;
 
-    // Plastic failure curve experimental fits (Appendix C, Eq. C.1)
-    static constexpr double eps_p2_ref = 0.0012;  // ε̂p2 reference
-    static constexpr double eps_p3_ref = 0.0025;  // ε̂p3 reference
-    static constexpr double hydro_a    = 2.5e-5;  // a in fp1
-    static constexpr double hydro_s    = 0.8;     // s in fp1
+    /// ε̂_p2, reference effective plastic strain of the uniaxial failure curve [-].
+    static constexpr double eps_p2_ref = 0.0012;
+    /// ε̂_p3, reference effective plastic strain of the biaxial failure curve [-].
+    static constexpr double eps_p3_ref = 0.0025;
+    /// a, reference strain of the hydrostatic failure curve fp₁ = cp1·(ê_p1/a)^(−s)·ê_p1 [-].
+    static constexpr double hydro_a    = 2.5e-5;
+    /// s, exponent of the hydrostatic failure curve [-].
+    static constexpr double hydro_s    = 0.8;
 
-    // Tension softening (Eq. 22)
-    double Gf;       // fracture energy (N/mm) — default: 0.06 N/mm for normal concrete
-    double lb;       // length scale for fracture energy (mm) — default: 100 mm
+    /// G_f, fracture energy [F/L] in N/mm; 0.06 N/mm by default.
+    double Gf;
+    /// l_b, length over which the crack band spreads G_f [L] in mm; 100 mm by default.
+    double lb;
 
-    // Crack stiffness retention (Eq. 21)
-    static constexpr double eta_N = 0.0001;  // normal stiffness retention
-    static constexpr double eta_S = 0.1;     // shear stiffness retention
+    /// η_N = 10⁻⁴, normal stiffness retained across an open crack
+    /// [Ko-Bathe2026_NewConcreteMaterialModel] [-].
+    static constexpr double eta_N = 0.0001;
+    /// η_S = 0.1, shear stiffness retained across an open crack
+    /// [Ko-Bathe2026_NewConcreteMaterialModel] [-].
+    static constexpr double eta_S = 0.1;
 
+    /// Computes every coefficient from f'c.
+    ///
+    /// The fits of A, c, d, m and n switch at f'c = 31.7 MPa; b, k and l use one fit. The
+    /// tensile ratio is t_p = clamp(0.3·f'c^(−1/3), 0.05, 0.10) unless the caller gives one. A
+    /// given ratio is clamped to [0.01, 0.10]: values below 0.05 give a more brittle response
+    /// and serve to match the cracking threshold of another model, such as a fiber section with
+    /// a low f_t. Pair them with KoBathe3DCrackStabilization::damage_rate_cap.
+    ///
+    /// \param fc_MPa   f'c, compressive strength, positive [F/L²] in MPa.
+    /// \param tp_ratio t_p = f_t/f'c [-]; a value ≤ 0 selects the automatic ratio.
+    /// \param Gf_Nmm   G_f, fracture energy [F/L] in N/mm.
+    /// \param lb_mm    l_b, crack band length [L] in mm.
+    /// \pre fc_MPa > 0 (not checked).
     explicit KoBatheParameters(double fc_MPa,
                                double tp_ratio = 0.0,
                                double Gf_Nmm  = 0.06,
                                double lb_mm   = 100.0)
         : fc(fc_MPa), Gf(Gf_Nmm), lb(lb_mm)
     {
-        // ── Elastic moduli (Eq. A.1) ─────────────────────────────────
-        Ke = 11000.0 + 3.2 * fc;                                      // MPa
-        Ge = 9224.0 + 136.0 * fc + 3296e-15 * std::pow(fc, 8.273);    // MPa
+        // Elastic moduli in MPa [Ko-Bathe2026_NewConcreteMaterialModel, App. A].
+        Ke = 11000.0 + 3.2 * fc;
+        Ge = 9224.0 + 136.0 * fc + 3296e-15 * std::pow(fc, 8.273);
 
         E  = 9.0 * Ke * Ge / (3.0 * Ke + Ge);
         nu = (3.0 * Ke - 2.0 * Ge) / (2.0 * (3.0 * Ke + Ge));
 
-        // ── Fracture moduli coefficients (Eqs. A.2–A.4) ─────────────
-        // Ks = Ke / [1 + A·(-σo/fc)^(b-1)]  (rational form, Eq. 10a)
+        // Fracturing and confinement coefficients, with one fit up to 31.7 MPa and one above.
         if (fc <= 31.7) {
             A = 0.516;
             c = 3.573;
@@ -150,37 +141,38 @@ struct KoBatheParameters {
             n = -0.3124 + 0.0217 * fc;
         }
 
-        // All fc (Eq. A.4)
+        // Coefficients with a single fit for every f'c. The floor 0.1 on f'c − 15 keeps the
+        // power of k defined below 15 MPa.
         b = 2.0 + 1.81e-8 * std::pow(fc, 4.461);
         k = 4.0 / (1.0 + 1.087 * std::pow(std::max(fc - 15.0, 0.1), 0.23));
         l = 0.222 + 0.01086 * fc - 0.000122 * fc * fc;
 
-        // ── Tensile strength ratio ───────────────────────────────────
-        // Paper: tp ∈ [0.05, 0.10].  Cuando el usuario fija tp
-        // explícitamente permitimos bajar hasta 0.01 para estudios de
-        // EQUIVALENCIA entre modelos (igualar el umbral de fisuración de
-        // una sección de fibras con ft muy bajo).  Por debajo de 0.05 se
-        // sale del rango validado del artículo (respuesta más frágil):
-        // usar con la regularización delay-damage.  El valor automático
-        // (tp_ratio<=0) conserva el rango del artículo.
+        // Tensile strength ratio: a given ratio may go down to 0.01 to match the cracking
+        // threshold of another model; the automatic ratio stays in [0.05, 0.10].
         if (tp_ratio > 0.0) {
             tp = std::clamp(tp_ratio, 0.01, 0.10);
         } else {
-            // Default: 0.3 * fc^(-1/3) clamped to paper range
             tp = std::clamp(0.3 * std::pow(fc, -1.0 / 3.0), 0.05, 0.10);
         }
     }
 };
 
-/// Plastic multiplier of the hydrostatic surface of Ko and Bathe.
+/// Plastic multiplier Δλ₁ of the hydrostatic surface [Ko-Bathe2026_NewConcreteMaterialModel].
 ///
-/// Solves  ee1 − dlam − fc·fp1(ep1 + √(2/3)·dlam) = 0  for dlam ≥ 0, where
-/// fc·fp1(ep) = K·ep^(1−s), K = fc·cp1·a^s and s = 0.8. That function has an
-/// unbounded slope at ep = 0 and the root lies at plastic strains of 1e-12 to
-/// 1e-8, where Newton in dlam stalls. In z = ep^(1−s) the residual
+/// Solves  ee1 − Δλ − f'c·fp₁(ep1 + √(2/3)·Δλ) = 0  for Δλ ≥ 0, where
+/// f'c·fp₁(ep) = K·ep^(1−s), K = f'c·cp1·a^s and s = 0.8. That function has an
+/// unbounded slope at ep = 0 and the root lies at plastic strains of 10⁻¹² to
+/// 10⁻⁸, where Newton in Δλ stalls. In z = ep^(1−s) the residual
 ///   r(z) = ee1 − (z^p − ep1)/√(2/3) − K·z,  p = 1/(1−s),
 /// is smooth, concave and decreasing. Started right of the root, at z = ee1/K,
-/// Newton converges monotonically. Returns 0 when the surface is not active.
+/// Newton converges monotonically; every iterate is kept at or above z_lo = ep1^(1−s).
+///
+/// \param ee1      Hydrostatic elastic compression coordinate [-].
+/// \param ep1      Hydrostatic effective plastic strain ê_p1 at the start of the step [-].
+/// \param fc       f'c, compressive strength [F/L²] in MPa.
+/// \param tol      Absolute tolerance on r and on the activation test.
+/// \param max_iter Iteration cap [-]; the iterate at the cap is returned without a flag.
+/// \return Δλ₁ ≥ 0 [-]; 0 when the surface is not active (ee1 − K·z_lo ≤ tol).
 [[nodiscard]] inline double hydrostatic_multiplier(
     double ee1, double ep1, double fc, double tol = 1.0e-12, int max_iter = 50) noexcept
 {
@@ -201,23 +193,36 @@ struct KoBatheParameters {
     return std::max((std::pow(z, p) - ep1) / sq23, 0.0);
 }
 
-/// Plastic multiplier of the uniaxial or the biaxial surface of Ko and Bathe.
+/// Plastic multiplier of the uniaxial or the biaxial surface, with its convergence flag.
 struct SurfaceMultiplier {
-    double dlam{0.0};
-    bool   converged{true};
+    double dlam{0.0};        ///< Δλ ≥ 0, plastic multiplier of the surface [-].
+    bool   converged{true};  ///< Whether |g| < tol, or the iterate at the cap stalled on round-off.
 };
 
-/// Solves  ee − dlam − F(ep + √(2/3)·dlam) = 0  for dlam ≥ 0 by Newton from
-/// dlam = 0, where F = fc·fp ≥ 0 is the failure curve of the surface and dF
-/// its slope. The residual g is positive at dlam = 0 (the surface is active)
+/// Plastic multiplier Δλ of the uniaxial or the biaxial surface
+/// [Ko-Bathe2026_NewConcreteMaterialModel].
+///
+/// Solves  g(Δλ) = ee − Δλ − F(ep + √(2/3)·Δλ) = 0  for Δλ ≥ 0 by Newton from
+/// Δλ = 0, where F = f'c·fp ≥ 0 is the failure curve of the surface and dF
+/// its slope. The residual g is positive at Δλ = 0 (the surface is active)
 /// and g(ee) = −F ≤ 0, so [0, ee] brackets a root. Each Newton step that
 /// stays inside the current bracket is taken as is; a step that leaves it,
 /// or a non-negative slope (a softening branch steeper than −1/√(2/3), where
 /// g first grows), is replaced by bisection. Where plain Newton converges
 /// the iterates are its own. The iteration stops when |g| < tol. An iterate
 /// left at max_iter is still converged when its correction is at most
-/// fall_n::local_newton_step_tolerance·dlam (a stall on round-off);
+/// fall_n::mat::step_rtol·Δλ (a stall on round-off, see is_stalled);
 /// otherwise converged is false and the caller reports the state.
+///
+/// \tparam FailureCurve Callable with signature double(double), F(ep) = f'c·fp(ep).
+/// \tparam FailureSlope Callable with signature double(double), dF/dep.
+/// \param ee       Elastic compression coordinate of the surface [-].
+/// \param ep       Effective plastic strain of the surface at the start of the step [-].
+/// \param F        Failure curve of the surface.
+/// \param dF       Slope of the failure curve.
+/// \param tol      Absolute tolerance on g.
+/// \param max_iter Iteration cap [-].
+/// \return Δλ and whether it converged.
 template <class FailureCurve, class FailureSlope>
 [[nodiscard]] SurfaceMultiplier surface_multiplier(
     double ee, double ep, FailureCurve&& F, FailureSlope&& dF,
@@ -258,45 +263,55 @@ template <class FailureCurve, class FailureSlope>
 }
 
 
-// =============================================================================
-//  KoBatheState — Internal history variables
-// =============================================================================
-
 }  // namespace fall_n::mat
 
+/// History variables of the plane-stress Ko–Bathe law, mat::KoBathePlaneStress.
+///
+/// Strains are in Voigt order (ε_xx, ε_yy, γ_xy) with the engineering shear γ_xy = 2ε_xy.
+/// The type is declared in the global namespace.
 struct KoBatheState {
 
-    // ── Fracturing history ────────────────────────────────────────────
+    /// Meaning of (sigma_o_peak, tau_o_peak) for the field export: octahedral peaks.
     static constexpr fall_n::mat::PeakMeasure fracture_history_measure =
         fall_n::mat::PeakMeasure::octahedral_peak;
-    double sigma_o_peak{0.0};    // most compressive octahedral normal stress reached
-    double tau_o_peak{0.0};      // largest octahedral shear stress reached
+    /// σ_o,peak, most compressive octahedral normal stress reached, ≤ 0 [F/L²] in MPa.
+    double sigma_o_peak{0.0};
+    /// τ_o,peak, largest octahedral shear stress reached, ≥ 0 [F/L²] in MPa.
+    double tau_o_peak{0.0};
 
-    // ── Plastic strains (Voigt: εxx, εyy, γxy) ──────────────────────
+    /// ε^p, plastic strain in Voigt order [-].
     Eigen::Vector3d eps_plastic = Eigen::Vector3d::Zero();
 
-    // ── Effective plastic strains (Eq. 15b) in compression coords ────
-    double ep1{0.0};   // hydrostatic effective plastic strain
-    double ep2{0.0};   // uniaxial effective plastic strain
-    double ep3{0.0};   // biaxial effective plastic strain
+    /// ê_p1, hydrostatic effective plastic strain [-].
+    double ep1{0.0};
+    /// ê_p2, uniaxial effective plastic strain [-].
+    double ep2{0.0};
+    /// ê_p3, biaxial effective plastic strain [-].
+    double ep3{0.0};
 
-    // ── Cracking ──────────────────────────────────────────────────────
-    int    num_cracks{0};       // 0, 1, or 2
-    // Crack normal directions (unit vectors in global x-y plane)
-    // crack_normals[i] is the normal to crack i
+    /// Number of smeared cracks at the point, 0, 1 or 2 [-].
+    int    num_cracks{0};
+    /// Unit normal of each crack in the x–y plane; entry i belongs to crack i [-].
     std::array<Eigen::Vector2d, 2> crack_normals{
         Eigen::Vector2d::Zero(), Eigen::Vector2d::Zero()};
 
-    // Per-crack history
-    std::array<double, 2> crack_strain{0.0, 0.0};      // opening strain across crack
-    std::array<double, 2> crack_strain_max{0.0, 0.0};   // max opening strain (for softening)
-    std::array<bool, 2>   crack_closed{false, false};    // currently closed?
+    /// e_nn = n·ε^e·n, elastic normal strain across each crack, positive when open [-].
+    std::array<double, 2> crack_strain{0.0, 0.0};
+    /// Largest e_nn reached by each crack [-]. Exported only; the tangent reads crack_strain.
+    std::array<double, 2> crack_strain_max{0.0, 0.0};
+    /// Whether e_nn < 0 for each crack at the evaluation that produced the state.
+    std::array<bool, 2>   crack_closed{false, false};
 
-    // ── Committed total strain (for state tracking) ──────────────────
+    /// Total strain of the evaluation that produced the state, Voigt order [-].
     Eigen::Vector3d eps_committed = Eigen::Vector3d::Zero();
 
-    // ── Accessors for InternalFieldSnapshot integration ──────────────
+    /// Plastic strain ε^p, as the field export reads it.
+    ///
+    /// \return Reference to eps_plastic [-].
     [[nodiscard]] const Eigen::Vector3d& eps_p() const noexcept { return eps_plastic; }
+    /// Norm of the effective plastic strains, √(ê_p1² + ê_p2² + ê_p3²).
+    ///
+    /// \return The norm [-].
     [[nodiscard]] double eps_bar_p() const noexcept {
         return std::sqrt(ep1 * ep1 + ep2 * ep2 + ep3 * ep3);
     }
@@ -304,7 +319,13 @@ struct KoBatheState {
 
 namespace fall_n::mat {
 
-/// Exported fields: plastic strains, smeared cracks and fracturing history.
+/// Writes the fields of a plane-stress Ko–Bathe state into a field snapshot.
+///
+/// Exports the plastic strain and its effective norm, the smeared cracks (normals, strains,
+/// maxima and closed flags) and the octahedral fracture history.
+///
+/// \param s   State to export.
+/// \param out Snapshot that receives the fields.
 inline void fields(const KoBatheState& s, FieldSnapshot& out)
 {
     set_plastic_strain(out, s.eps_p());
@@ -314,49 +335,53 @@ inline void fields(const KoBatheState& s, FieldSnapshot& out)
 }
 static_assert(FieldSource<KoBatheState>);
 
-
-// =============================================================================
-//  KoBatheConcrete — Main constitutive relation class
-// =============================================================================
-
+/// Ko–Bathe plastic-fracturing concrete law in plane stress.
+///
+/// The law of [Ko-Bathe2026_NewConcreteMaterialModel] is strain driven. The stress is
+/// σ = D_s·(ε − ε^p) − σ_id·(1, 1, 0), with D_s the plane-stress matrix of the secant
+/// fracturing moduli K_s, G_s, reduced across each smeared crack. The moduli and σ_id follow
+/// the octahedral history (σ_o,peak, τ_o,peak); the plastic strain grows by a return to three
+/// surfaces in compression coordinates; a crack forms where the crack envelope is exceeded,
+/// normal to the major principal stress, and a second one forms orthogonal to the first.
+/// Strains and stresses are Voigt vectors (ε_xx, ε_yy, γ_xy) and (σ_xx, σ_yy, τ_xy), stresses
+/// in MPa. Models mat::DrivenLaw: the const overloads evaluate against an external state, and
+/// commit(strain) advances the state the law owns.
 class KoBathePlaneStress {
 
 public:
-    // ── Concept-required type aliases ─────────────────────────────────
-    using space_type    = PlaneConstitutiveSpace;
-    using strain_type         = Strain<3>;
-    using stress_type         = Stress<3>;
-    using tangent_type           = Eigen::Matrix<double, 3, 3>;
-    using state_type = KoBatheState;
+    using space_type    = PlaneConstitutiveSpace;         ///< Plane-stress constitutive space.
+    using strain_type         = Strain<3>;                ///< Strain (ε_xx, ε_yy, γ_xy) [-].
+    using stress_type         = Stress<3>;                ///< Stress (σ_xx, σ_yy, τ_xy) [F/L²].
+    using tangent_type           = Eigen::Matrix<double, 3, 3>;  ///< D = ∂σ/∂ε [F/L²].
+    using state_type = KoBatheState;                      ///< History variables.
 
-    static constexpr std::size_t num_components   = 3;
-    static constexpr std::size_t dim = 2;
+    static constexpr std::size_t num_components   = 3;  ///< Voigt components [-].
+    static constexpr std::size_t dim = 2;               ///< Spatial dimension [-].
 
 private:
+    /// Coefficients fitted from f'c.
     KoBatheParameters params_;
 
-    // ── Internal state (owned per-instance) ──────────────────────────
+    /// State that commit(strain) advances; the overloads with an explicit state ignore it.
     KoBatheState state_{};
 
-    // Small tolerance for numerical comparisons
+    /// Absolute tolerance 10⁻¹² of the activation tests and the zero guards (MPa or [-]).
     static constexpr double atol = 1.0e-12;
 
-    // =====================================================================
-    //  Stress invariants (Eq. 2a–2b)
-    // =====================================================================
-    //
-    //  σ_o = σ_kk / 3  =  (σ₁ + σ₂ + σ₃) / 3       (Eq. 2a)
-    //  τ_o = √(2J₂/3) = √(σ_dev : σ_dev / 3)     (Eq. 2b)
-    //
-    //  For plane stress (σ₃ = 0):
-    //    σ_o = (σ_xx + σ_yy) / 3
-    //    τ_o = √(2J₂/3)  where J₂ = (σ₁²+σ₂²−σ₁σ₂)/3
-
+    /// Octahedral invariants of a stress.
     struct OctahedralStress {
-        double sigma_o;  // mean normal stress σ_kk/3
-        double tau_o;    // octahedral shear stress √(2J₂/3)
+        double sigma_o;  ///< σ_o = tr σ/3, octahedral normal stress [F/L²].
+        double tau_o;    ///< τ_o = √(2J₂/3), octahedral shear stress [F/L²].
     };
 
+    /// Octahedral invariants of a plane-stress state, σ_zz = 0.
+    ///
+    /// Invariants of [Ko-Bathe2026_NewConcreteMaterialModel]. With the principal stresses σ₁,
+    /// σ₂ of the plane: σ_o = (σ₁ + σ₂)/3, J₂ = (σ₁² + σ₂² − σ₁σ₂)/3 and
+    /// τ_o = √(2J₂/3) = √(s : s/3), s the deviatoric stress.
+    ///
+    /// \param stress Voigt stress (σ_xx, σ_yy, τ_xy) [F/L²].
+    /// \return σ_o and τ_o [F/L²].
     [[nodiscard]] static OctahedralStress octahedral(
         const Eigen::Vector3d& stress)
     {
@@ -377,34 +402,38 @@ private:
         // J₂ = (s1² + s2² − s1·s2) / 3  for plane stress with s3=0
         const double J2 = (s1 * s1 + s2 * s2 - s1 * s2) / 3.0;
 
-        // τ_o = √(2J₂/3), the octahedral shear stress of Eq. 2b.
+        // τ_o = √(2J₂/3), the octahedral shear stress.
         const double tau_o = std::sqrt(std::max(2.0 * J2 / 3.0, 0.0));
 
         return {sigma_o, tau_o};
     }
 
-
-    // =====================================================================
-    //  Fracture moduli (Eqs. 10a–10b, 11a–11b)
-    // =====================================================================
-    //
-    //  Secant bulk:   Ks = Ke / [1 + A·(-σo/fc)^(b-1)]   (Eq. 10a)
-    //  Secant shear:  Gs = Ge / [1 + c·(τo/fc)^(d-1)]    (Eq. 10b)
-    //  Tangent bulk:  Kc = Ke / [1 + A·b·(-σo/fc)^(b-1)] (Eq. 11a)
-    //  Tangent shear: Gc = Ge / [1 + c·d·(τo/fc)^(d-1)]  (Eq. 11b)
-    //
-    //  Confining pressure: σid = k·fc·(τo/fc)^n / [1+l·(-σo/fc)^m]
-    //
-    //  These are rational (not exponential) degradation forms.
-
+    /// Secant and tangent fracturing moduli and the confinement stress of one octahedral state.
     struct FractureModuli {
-        double Ks;      // secant bulk modulus
-        double Gs;      // secant shear modulus
-        double Kc;      // tangent bulk modulus
-        double Gc;      // tangent shear modulus
-        double sigma_id; // confining pressure
+        double Ks;       ///< K_s, secant bulk modulus [F/L²].
+        double Gs;       ///< G_s, secant shear modulus [F/L²].
+        double Kc;       ///< K_c, tangent bulk modulus [F/L²].
+        double Gc;       ///< G_c, tangent shear modulus [F/L²].
+        double sigma_id; ///< σ_id, confinement stress subtracted from the normal stresses [F/L²].
     };
 
+    /// Fracturing moduli and confinement stress at an octahedral state
+    /// [Ko-Bathe2026_NewConcreteMaterialModel].
+    ///
+    /// With r_σ = −σ_o/f'c and r_τ = τ_o/f'c:
+    ///   K_s = K_e/(1 + A·r_σ^(b−1)),  K_c = K_e/(1 + A·b·r_σ^(b−1))  for 0 < r_σ ≤ 2,
+    ///   K_s = K_e/(1 + 2^(b−1)·A·b + 2^b·(b−1)·A/r_σ),  K_c = K_e/(1 + 2^(b−1)·A·b)  for r_σ > 2,
+    ///   G_s = G_e/(1 + c·r_τ^(d−1)),  G_c = G_e/(1 + c·d·r_τ^(d−1)),
+    ///   σ_id = k·f'c·r_τ^n/(1 + l·r_σ^m)  for σ_o < 0 and τ_o > 0, and 0 otherwise.
+    /// K_s = K_c = K_e while σ_o ≥ 0 and G_s = G_c = G_e while τ_o = 0. K_c and G_c are the
+    /// derivatives of the secant laws. Every modulus is floored at 1 % of its initial value, a
+    /// guard of this implementation that keeps the matrices positive definite. Known
+    /// limitation: K_c is continuous at r_σ = 2 and K_s is not, because the 1/r_σ term of the
+    /// second branch enters with a plus sign.
+    ///
+    /// \param sigma_o σ_o, octahedral normal stress, in practice σ_o,peak [F/L²] in MPa.
+    /// \param tau_o   τ_o, octahedral shear stress, in practice τ_o,peak [F/L²] in MPa.
+    /// \return K_s, G_s, K_c, G_c and σ_id [F/L²] in MPa.
     [[nodiscard]] FractureModuli fracture_moduli(double sigma_o,
                                                   double tau_o) const
     {
@@ -414,37 +443,37 @@ private:
         const double c  = params_.c;
         const double d  = params_.d;
 
-        // ── Secant bulk modulus Ks (Eq. 10a) ─────────────────────────
+        // Bulk moduli, which degrade only under octahedral compression.
         double Ks = params_.Ke;
         double Kc = params_.Ke;
         if (sigma_o < -atol) {
-            const double ratio_s = std::abs(sigma_o) / fc;  // -σo/fc
+            const double ratio_s = std::abs(sigma_o) / fc;  // r_σ = −σ_o/f'c
             if (ratio_s <= 2.0) {
                 const double p_s = std::pow(ratio_s, b - 1.0);
                 Ks = params_.Ke / (1.0 + A * p_s);
-                Kc = params_.Ke / (1.0 + A * b * p_s);       // Eq. 11a
+                Kc = params_.Ke / (1.0 + A * b * p_s);
             } else {
-                // Extended formula for -σo/fc > 2 (Eq. 10a)
+                // Branch for r_σ > 2, with the tangent frozen at its value at r_σ = 2.
                 const double Ab = A * b;
                 const double bm1 = b - 1.0;
                 const double two_bm1 = std::pow(2.0, bm1);
                 Ks = params_.Ke / (1.0 + two_bm1 * Ab
                      + std::pow(2.0, b) * bm1 * A * std::pow(ratio_s, -1.0));
-                Kc = params_.Ke / (1.0 + two_bm1 * Ab);      // Eq. 11a (>2)
+                Kc = params_.Ke / (1.0 + two_bm1 * Ab);
             }
         }
 
-        // ── Secant shear modulus Gs (Eq. 10b) ────────────────────────
+        // Shear moduli.
         double Gs = params_.Ge;
         double Gc = params_.Ge;
         if (tau_o > atol) {
             const double ratio_t = tau_o / fc;
             const double p_t = std::pow(ratio_t, d - 1.0);
             Gs = params_.Ge / (1.0 + c * p_t);
-            Gc = params_.Ge / (1.0 + c * d * p_t);            // Eq. 11b
+            Gc = params_.Ge / (1.0 + c * d * p_t);
         }
 
-        // ── Confining pressure σid (Eq. 10b) ────────────────────────
+        // Confinement stress σ_id.
         double sigma_id = 0.0;
         if (tau_o > atol && sigma_o < -atol) {
             const double ratio_s = std::abs(sigma_o) / fc;
@@ -456,7 +485,7 @@ private:
                      / (1.0 + l * std::pow(ratio_s, m));
         }
 
-        // Clamp moduli to positive minimum
+        // Floor of 1 % of the initial moduli.
         Ks = std::max(Ks, 0.01 * params_.Ke);
         Gs = std::max(Gs, 0.01 * params_.Ge);
         Kc = std::max(Kc, 0.01 * params_.Ke);
@@ -465,17 +494,14 @@ private:
         return {Ks, Gs, Kc, Gc, sigma_id};
     }
 
-
-    // =====================================================================
-    //  Build plane-stress constitutive matrix from K, G moduli
-    // =====================================================================
-    //
-    //  For plane stress with bulk K and shear G:
-    //    E = 9KG/(3K+G),   ν = (3K-2G)/(6K+2G)
-    //
-    //  Plane stress matrix:
-    //    C = E/(1-ν²) · [[1, ν, 0], [ν, 1, 0], [0, 0, (1-ν)/2]]
-
+    /// Isotropic plane-stress matrix of a bulk modulus K and a shear modulus G.
+    ///
+    /// E = 9KG/(3K + G), ν = (3K − 2G)/(2(3K + G)) and
+    /// D = E/(1 − ν²)·[[1, ν, 0], [ν, 1, 0], [0, 0, (1 − ν)/2]] for the engineering shear γ_xy.
+    ///
+    /// \param K Bulk modulus [F/L²].
+    /// \param G Shear modulus [F/L²].
+    /// \return D [F/L²].
     [[nodiscard]] static tangent_type plane_stress_tangent(double K, double G) {
         const double E  = 9.0 * K * G / (3.0 * K + G);
         const double nu = (3.0 * K - 2.0 * G) / (2.0 * (3.0 * K + G));
@@ -490,76 +516,58 @@ private:
         return C;
     }
 
-
-    // =====================================================================
-    //  Compression coordinate system (Eqs. 13–14)
-    // =====================================================================
-    //
-    //  Given principal elastic strains (ε₁ ≥ ε₂), define:
-    //    D₁ = min(ε₁, 0),  D₂ = min(ε₂, 0)
-    //    θ  = atan2(D₂, D₁)   ∈ [π/2, π]
-    //
-    //  Compression coordinates:
-    //    ẽ₁ = sqrt(D₁² + D₂²) · sin(θ − π/4) / sin(π/4)  (minor compr.)
-    //    ẽ₂ = sqrt(D₁² + D₂²) · sin(π/2 − θ + π/4) / sin(π/4) (major)
-    //
-    //  Simplified (after trig reduction):
-    //    ẽ₁ = D₂ − D₁ (difference)
-    //    ẽ₂ = D₁ + D₂ (sum)
-
+    /// Compression coordinates of the two in-plane principal elastic strains.
     struct CompressionCoords {
-        double e1;  // compression coordinate 1 (≥ 0, deviatoric compression)
-        double e2;  // compression coordinate 2 (≥ 0, volumetric compression)
+        double e1;  ///< D₂ − D₁ ≥ 0, deviatoric compression coordinate [-].
+        double e2;  ///< D₁ + D₂ ≥ 0, volumetric compression coordinate [-].
     };
 
+    /// Compression coordinates of two principal elastic strains ε₁ ≥ ε₂
+    /// [Ko-Bathe2026_NewConcreteMaterialModel].
+    ///
+    /// With the compressive magnitudes D_i = max(−ε_i, 0), so that D₂ ≥ D₁ ≥ 0, the coordinates
+    /// are e1 = D₂ − D₁ and e2 = D₁ + D₂. Tensile principal strains do not enter them.
+    ///
+    /// \param eps_principal_1 ε₁, major principal elastic strain [-].
+    /// \param eps_principal_2 ε₂ ≤ ε₁, minor principal elastic strain [-].
+    /// \return e1 and e2 [-].
     [[nodiscard]] static CompressionCoords compression_coords(
         double eps_principal_1, double eps_principal_2)
     {
-        // D1, D2: compressive MAGNITUDES (positive in compression)
+        // Compressive magnitudes, positive in compression; D2 ≥ D1 since ε₁ ≥ ε₂.
         const double D1 = std::max(-eps_principal_1, 0.0);
         const double D2 = std::max(-eps_principal_2, 0.0);
-        // Note: D2 ≥ D1 because eps_principal_1 ≥ eps_principal_2
 
-        // Compression coordinates (positive values)
-        const double e1 = D2 - D1;   // ≥ 0 (deviatoric compression)
-        const double e2 = D1 + D2;   // ≥ 0 (volumetric compression)
+        const double e1 = D2 - D1;
+        const double e2 = D1 + D2;
 
         return {e1, e2};
     }
 
-
-    // =====================================================================
-    //  Yield functions (Eqs. 15c–d, Appendix C)
-    // =====================================================================
-    //
-    //  Three yield surfaces in compression coordinate space:
-    //    f₁ = |ê₁| − fc·fp₁   (hydrostatic)
-    //    f₂ = ê₂   − fc·fp₂   (uniaxial)
-    //    f₃ = ê₃   − fc·fp₃   (biaxial)        (plane stress: ê₃ → ê₂ proxy)
-    //
-    //  Failure curves (Eq. 15d):
-    //    fp₁ = cp1·(1+(ê_p1−a)/a)^(−s) · ê_p1            (hydrostatic)
-    //    fp₂ = cp2·exp[−(ê_p2/c2)^m2] · ê_p2             (uniaxial)
-    //    fp₃ = cp3·exp[−(ê_p3/c3)^m3] · ê_p3             (biaxial)
-    //
-    //  where ê_pj are effective plastic strains (Eq. 15b).
-    //
-    //  C1 coefficients:
-    //    m2 = 1/ln(√(2/3)·α2/(β2·ε̂p2))
-    //    c2 = (β2·ε̂p2)·m2^(1/m2)
-    //    α2 = 1 + 0.575·(ecp2)^0.315,  β2 = 1 + 8.4·(ecp2)^0.25
-    //    ecp2 = max(0, Ke·ê_p1 − 0.45),  ecp3 = max(0, Ke·ê_p1 − 2.17)
-
+    /// Values of the three yield functions and of the three failure curves.
     struct YieldValues {
-        double f1, f2, f3;
-        double fp1, fp2, fp3;
+        double f1, f2, f3;     ///< f_j = ee_j − f'c·fp_j, hydrostatic to biaxial; ≤ 0 elastic.
+        double fp1, fp2, fp3;  ///< Failure curves fp_j(ê_pj), without the factor f'c.
     };
 
+    /// Shape coefficients of the uniaxial and biaxial failure curves.
     struct FailureCurveCoeffs {
-        double m2, c2, m3, c3;
+        double m2, c2, m3, c3;  ///< Exponents m₂, m₃ [-] and strain scales c₂, c₃ [-].
     };
 
-    // Compute m2, c2, m3, c3 from Appendix C (Eq. C.1–C.2)
+    /// Shape coefficients m₂, c₂, m₃, c₃ of the uniaxial and biaxial failure curves
+    /// [Ko-Bathe2026_NewConcreteMaterialModel].
+    ///
+    /// With e_cp2 = max(0, K_e·ê_p1 − 0.45) and e_cp3 = max(0, K_e·ê_p1 − 2.17), K_e in MPa:
+    ///   α₂ = 1 + 0.575·e_cp2^0.315,  β₂ = 1 + 8.4·e_cp2^0.25,
+    ///   α₃ = 1 + 0.389·e_cp3^0.315,  β₃ = 1 + 5.95·e_cp3^0.25,
+    ///   m₂ = 1/ln(√(2/3)·α₂/(β₂·ε̂_p2)),  m₃ = 1/ln((1.15/√2)·α₃/(β₃·ε̂_p3)),
+    ///   c₂ = β₂·ε̂_p2·m₂^(1/m₂),  c₃ = β₃·ε̂_p3·m₃^(1/m₃).
+    /// atol is added to e_cp before the powers and each logarithm argument is floored at 1.001,
+    /// guards that keep m₂ and m₃ finite.
+    ///
+    /// \param ep1 ê_p1, hydrostatic effective plastic strain [-].
+    /// \return m₂, c₂, m₃, c₃ [-].
     [[nodiscard]] FailureCurveCoeffs failure_coefficients(double ep1) const
     {
         constexpr double eps_p2 = KoBatheParameters::eps_p2_ref;  // 0.0012
@@ -588,6 +596,23 @@ private:
         return {m2, c2, m3, c3};
     }
 
+    /// Yield functions and failure curves of the three surfaces.
+    ///
+    /// The curves of [Ko-Bathe2026_NewConcreteMaterialModel]:
+    ///   fp₁ = cp1·(ê_p1/a)^(−s)·ê_p1 (hydrostatic, increasing),
+    ///   fp₂ = cp2·exp(−(ê_p2/c₂)^m₂)·ê_p2 (uniaxial, with a peak),
+    ///   fp₃ = cp3·exp(−(ê_p3/c₃)^m₃)·ê_p3 (biaxial, with a peak),
+    ///   f_j = ee_j − f'c·fp_j.
+    /// The evaluation does not call this helper; plastic_correction uses fc_fp1, fc_fp2 and
+    /// fc_fp3, which compute the same curves.
+    ///
+    /// \param ee1 Hydrostatic elastic compression coordinate [-].
+    /// \param ee2 Uniaxial elastic compression coordinate [-].
+    /// \param ee3 Biaxial elastic compression coordinate [-].
+    /// \param ep1 ê_p1 [-].
+    /// \param ep2 ê_p2 [-].
+    /// \param ep3 ê_p3 [-].
+    /// \return f_j and fp_j.
     [[nodiscard]] YieldValues yield_functions(double ee1, double ee2, double ee3,
                                                double ep1, double ep2, double ep3) const
     {
@@ -597,31 +622,27 @@ private:
 
         auto fcc = failure_coefficients(ep1);
 
-        // fp1: hydrostatic (Eq. 15d) — monotonically increasing
+        // Hydrostatic curve, written as cp1·(1 + (ê_p1 − a)/a)^(−s)·ê_p1.
         double fp1 = 0.0;
         if (ep1 > 0.0) {
             const double tep1 = ep1 - a;
             fp1 = KoBatheParameters::cp1 * std::pow(1.0 + tep1 / a, -s) * ep1;
         }
 
-        // fp2: uniaxial (Eq. 15d) — exponential with peak
+        // Uniaxial curve.
         double fp2 = 0.0;
         if (ep2 > atol) {
             const double r2 = ep2 / fcc.c2;
             fp2 = KoBatheParameters::cp2 * std::exp(-std::pow(r2, fcc.m2)) * ep2;
         }
 
-        // fp3: biaxial (Eq. 15d) — exponential with peak
+        // Biaxial curve.
         double fp3 = 0.0;
         if (ep3 > atol) {
             const double r3 = ep3 / fcc.c3;
             fp3 = KoBatheParameters::cp3 * std::exp(-std::pow(r3, fcc.m3)) * ep3;
         }
 
-        // Yield functions: f ≤ 0 means elastic (Eq. 15c)
-        // f1 = |ê₁| − fc·fp1
-        // f2 = ê₂   − fc·fp2
-        // f3 = ê₃   − fc·fp3   (plane stress: we use ee3 ~ ee2)
         const double f1 = ee1 - fc * fp1;
         const double f2 = ee2 - fc * fp2;
         const double f3 = ee3 - fc * fp3;
@@ -629,17 +650,20 @@ private:
         return {f1, f2, f3, fp1, fp2, fp3};
     }
 
-
-    // =====================================================================
-    //  Principal elastic strains from total − plastic
-    // =====================================================================
-
+    /// In-plane principal strains and the direction of the major one.
     struct PrincipalDecomp {
-        double eps1;     // first principal strain (larger, algebraic)
-        double eps2;     // second principal strain (smaller)
-        double angle;    // angle of first principal direction w.r.t. x-axis
+        double eps1;     ///< ε₁, major principal strain (algebraically larger) [-].
+        double eps2;     ///< ε₂ ≤ ε₁, minor principal strain [-].
+        double angle;    ///< Angle from the x axis to the direction of ε₁ [rad].
     };
 
+    /// Principal strains of a plane Voigt strain and the angle of the major direction.
+    ///
+    /// ε₁,₂ = (ε_xx + ε_yy)/2 ± R with R = √(¼(ε_xx − ε_yy)² + ¼γ_xy²), and the angle
+    /// ½·atan2(γ_xy, ε_xx − ε_yy), set to 0 when R ≤ atol.
+    ///
+    /// \param strain_voigt Strain (ε_xx, ε_yy, γ_xy) with γ_xy = 2ε_xy [-].
+    /// \return ε₁, ε₂ [-] and the angle [rad].
     [[nodiscard]] static PrincipalDecomp principal_strains(
         const Eigen::Vector3d& strain_voigt)
     {
@@ -662,17 +686,13 @@ private:
         return {eps1, eps2, angle};
     }
 
-
-    // =====================================================================
-    //  Transformation matrices for crack coordinate system
-    // =====================================================================
-
-    // Build the 3×3 transformation matrix T that rotates Voigt stress/strain
-    // from global to a coordinate system aligned with a given direction θ.
-    //
-    // For stress: σ_local = T · σ_global
-    // For strain: ε_local = T^{-T} · ε_global
-
+    /// Voigt transformation T of plane stresses to axes rotated by an angle.
+    ///
+    /// σ' = T·σ for stresses, ε' = T⁻ᵀ·ε for engineering strains, and D' = T·D·Tᵀ for a
+    /// matrix that maps strains to stresses. The first local axis is the direction at the angle.
+    ///
+    /// \param angle Angle from the x axis to the first local axis [rad].
+    /// \return T [-].
     [[nodiscard]] static tangent_type rotation_matrix(double angle) {
         const double c = std::cos(angle);
         const double s = std::sin(angle);
@@ -687,44 +707,36 @@ private:
         return T;
     }
 
-
-    // =====================================================================
-    //  Crack strength envelope (Eq. 16) — Menetrey-Willam form
-    // =====================================================================
-    //
-    //  g(σ_o, τ_o) = τ_o − 0.944·fc / w(e) · (tp − σ_o/fc)^0.724
-    //
-    //  where w(e) is the elliptic function:
-    //    w(e) = [4(1−e²)cos²θ + (2e−1)²] /
-    //           [2(1−e²)cosθ + (2e−1)·√(4(1−e²)cos²θ + 5e²−4e)]
-    //
-    //  and the eccentricity:
-    //    e = 0.670551 · (tp − σ_o/fc)^0.133
-    //
-    //  Cracking occurs when g > 0.
-
+    /// Crack envelope g(σ_o, τ_o); a crack forms where g > 0.
+    ///
+    /// Envelope of [Ko-Bathe2026_NewConcreteMaterialModel],
+    /// g = τ_o − 0.944·f'c·(t_p − σ_o/f'c)^0.724/w, with the eccentricity
+    /// e = 0.670551·(t_p − σ_o/f'c)^0.133 and the elliptic function of the Lode angle θ
+    ///   w = [4(1 − e²)cos²θ + (2e − 1)²]/[2(1 − e²)cos θ + (2e − 1)·√(4(1 − e²)cos²θ + 5e² − 4e)],
+    /// the deviatoric trace of the Menetrey–Willam surface. Returns −1, no crack, when
+    /// t_p − σ_o/f'c ≤ atol, that is, when the octahedral normal stress reaches the tensile
+    /// vertex σ_o = f_t; w = 1 when its denominator vanishes. Known limitation: a state at or
+    /// beyond the vertex (equal triaxial tension above f_t) never satisfies g > 0.
+    ///
+    /// Deviation from [Ko-Bathe2026_NewConcreteMaterialModel]: the plane-stress law takes the
+    /// tensile meridian θ = 0 for every state instead of the Lode angle of the stress (biaxial
+    /// tension would have θ = 60°). The 3D law uses the Lode angle.
+    ///
+    /// \param sigma_o σ_o [F/L²] in MPa.
+    /// \param tau_o   τ_o [F/L²] in MPa.
+    /// \return g [F/L²] in MPa, or −1.
     [[nodiscard]] double crack_function(double sigma_o, double tau_o) const {
         const double fc = params_.fc;
         const double tp = params_.tp;
 
-        const double ratio = tp - sigma_o / fc;  // always positive when σ_o ≤ 0
-        if (ratio <= atol) return -1.0;  // well inside compression, no crack
+        const double ratio = tp - sigma_o / fc;  // positive while σ_o < f_t
+        if (ratio <= atol) return -1.0;
 
-        // Eccentricity (Eq. 16)
         const double e = 0.670551 * std::pow(ratio, 0.133);
 
-        // Lode angle θ — for plane stress with σ3 = 0:
-        //   cosθ is computed from the stress invariants.
-        //   For plane stress principal stresses σ1, σ2, σ3=0:
-        //   cos(3θ) = 3√3/2 · J3/J2^(3/2)
-        //   We use the octahedral definition, but for simplicity:
-        //   In the tension-dominant domain, θ ≈ 0 (meridian).
-        //   We approximate cosθ from the stress state.
-        // For the 2D model: θ = 60° in biaxial tension, θ = 0° in uniaxial tension.
-        // Use θ = 0 for the tensile meridian (conservative).
+        // Tensile meridian, θ = 0.
         const double cos_theta = 1.0;
 
-        // w(e) — elliptic function (Eq. 16)
         const double e2 = e * e;
         const double ct2 = cos_theta * cos_theta;
         const double num = 4.0 * (1.0 - e2) * ct2 + (2.0 * e - 1.0) * (2.0 * e - 1.0);
@@ -733,28 +745,25 @@ private:
                          + (2.0 * e - 1.0) * std::sqrt(std::max(disc, 0.0));
         const double w = (std::abs(den) > atol) ? num / den : 1.0;
 
-        // g > 0 → cracking
         return tau_o - 0.944 * fc / w * std::pow(ratio, 0.724);
     }
 
-
-    // =====================================================================
-    //  Tension softening parameters (Eqs. 22–23)
-    // =====================================================================
-    //
-    //  εTP = fc·tp / (Ke + 4/3·Ge)       peak tensile strain
-    //  εTU = 2·GF / (fc·tp·lb)           ultimate tensile strain
-    //  CTS = −fc·tp / (εTP − εTU)        tension-softening modulus
-    //
-    //  σTS = fc·tp / (εTP − εTU) · (εTU − eC_n)   softening stress
-
+    /// Constants of the tension-softening band.
     struct TensionSoftening {
-        double eps_tp;  // strain at peak tensile stress
-        double eps_tu;  // ultimate tensile strain (full crack opening)
-        double ft;      // tensile strength
-        double Cts;     // tension-softening modulus (negative)
+        double eps_tp;  ///< ε_TP, strain at the tensile strength [-].
+        double eps_tu;  ///< ε_TU, strain at the end of the band, where the stress reaches zero [-].
+        double ft;      ///< f_t = t_p·f'c, tensile strength [F/L²] in MPa.
+        double Cts;     ///< C_TS = f_t/(ε_TU − ε_TP) > 0, slope magnitude; 0 if no band [F/L²].
     };
 
+    /// Tension-softening constants of the crack band.
+    ///
+    /// [Ko-Bathe2026_NewConcreteMaterialModel, App. A]: f_t = t_p·f'c,
+    /// ε_TP = f_t/(K_e + 4G_e/3) (the constrained modulus) and ε_TU = 2G_f/(f_t·l_b), so that
+    /// the triangle of height f_t and base ε_TU holds G_f/l_b per unit volume
+    /// [BazantOh1983_CrackBandConcrete]. C_TS = f_t/(ε_TU − ε_TP) when ε_TU > ε_TP + atol, else 0.
+    ///
+    /// \return ε_TP, ε_TU, f_t and C_TS.
     [[nodiscard]] TensionSoftening tension_softening() const {
         const double ft = params_.tp * params_.fc;
         const double eps_tp = params_.fc * params_.tp
@@ -762,29 +771,29 @@ private:
         const double eps_tu = 2.0 * params_.Gf / (ft * params_.lb);
         double Cts = 0.0;
         if (eps_tu > eps_tp + atol) {
-            Cts = -ft / (eps_tp - eps_tu);  // negative (softening)
+            Cts = -ft / (eps_tp - eps_tu);  // positive, the magnitude of the slope
         }
         return {eps_tp, eps_tu, ft, Cts};
     }
 
-
-    // =====================================================================
-    //  Cracked constitutive matrix (Eq. 21)
-    // =====================================================================
-    //
-    //  In crack-local coordinates (n = crack normal direction):
-    //    C_nn  = ηN · λa    (retained normal stiffness)
-    //    C_ns  = 0
-    //    C_shear = ηS · Gc  (retained shear stiffness)
-    //
-    //  with ηN = 0.0001 and ηS = 0.1 from the paper.
-    //
-    //  For tension softening (Eq. 22–23):
-    //    C_nn = CTS when εTP ≤ eC_n ≤ εTU
-    //
-    //  For crack closure:
-    //    C_nn restored to full value
-
+    /// Reduces a plane-stress matrix across each crack of the state.
+    ///
+    /// Crack model of [Ko-Bathe2026_NewConcreteMaterialModel]. For each crack, in the frame of
+    /// its normal n (D' = T·D·Tᵀ with rotation_matrix), the normal stiffness becomes D'_nn for a
+    /// closed crack (full re-contact), C_TS for an open crack with ε_TP ≤ e_nn ≤ ε_TU and
+    /// C_TS > atol, and η_N·D'_nn otherwise. The couplings of
+    /// the normal component with the other two are removed and the shear stiffness becomes
+    /// η_S·D'_ss, with η_N = 10⁻⁴ and η_S = 0.1. The matrix is rotated back with T⁻¹ before
+    /// the next crack is applied.
+    ///
+    /// Deviation from [Ko-Bathe2026_NewConcreteMaterialModel]: the evaluation multiplies the
+    /// whole normal elastic strain by this matrix, so inside the band σ_nn = C_TS·e_nn rises with
+    /// the opening instead of descending from f_t to zero, and the stress drops when the crack
+    /// leaves the band. The 3D law offers the descending envelope (Softening::damage_secant).
+    ///
+    /// \param C_intact Plane-stress matrix before the cracks [F/L²].
+    /// \param st       State that supplies the cracks and their strains.
+    /// \return The cracked matrix [F/L²].
     [[nodiscard]] tangent_type cracked_tangent(
         const tangent_type& C_intact,
         const KoBatheState& st) const
@@ -797,35 +806,33 @@ private:
             const auto& n = st.crack_normals[ic];
             const double angle = std::atan2(n[1], n[0]);
 
-            // Rotate to crack-local coordinates
+            // Rotation to the crack frame, first axis along n.
             tangent_type T = rotation_matrix(angle);
             tangent_type Tinv = T.inverse();
 
             // C_local = T · C · T^T
             tangent_type C_local = T * C * T.transpose();
 
-            // Determine stiffness across crack
-            double Enn = 0.0; // normal stiffness across crack
+            // Normal stiffness across the crack.
+            double Enn = 0.0;
 
-            // Tension softening (Eq. 22)
             const auto ts = tension_softening();
             if (st.crack_closed[ic]) {
-                // Re-contact: restore full normal stiffness
+                // Closed crack: full normal stiffness.
                 Enn = C_local(0, 0);
             } else if (st.crack_strain[ic] >= ts.eps_tp
                     && st.crack_strain[ic] <= ts.eps_tu
                     && std::abs(ts.Cts) > atol) {
-                // Tension softening branch
+                // Open crack inside the softening band.
                 Enn = ts.Cts;
             } else {
-                // Fully open or pre-peak: ηN · original stiffness (Eq. 21)
+                // Open crack before ε_TP or beyond ε_TU: retained fraction η_N.
                 Enn = KoBatheParameters::eta_N * C_local(0, 0);
             }
 
-            // Shear retention: ηS · Gc (Eq. 21)
+            // Retained shear stiffness η_S·D'_ss.
             const double G_reduced = KoBatheParameters::eta_S * C_local(2, 2);
 
-            // Modify local stiffness
             C_local(0, 0) = Enn;
             C_local(0, 1) = 0.0;
             C_local(0, 2) = 0.0;
@@ -833,7 +840,7 @@ private:
             C_local(2, 0) = 0.0;
             C_local(2, 2) = G_reduced;
 
-            // Rotate back to global: C = T^{-1} · C_local · T^{-T}
+            // Rotation back to x–y, C = T⁻¹·C_local·T⁻ᵀ.
             C = Tinv * C_local * Tinv.transpose();
         }
 
@@ -841,34 +848,34 @@ private:
     }
 
 
-    // =====================================================================
-    //  Multi-surface plasticity return mapping (Eqs. 15, 27–29)
-    // =====================================================================
-    //
-    //  Compression coordinates (Eq. 14a) in plane stress:
-    //    ê₁ = |D₁/√3|  (hydrostatic component)
-    //    ê₂, ê₃ from D₂ and Lode angle θ
-    //
-    //  The yield functions are f_j = ê_j - fc·fp_j(ê_pj) = 0.
-    //  Using Newton iteration on each surface independently.
-
+    /// Result of the plastic correction.
     struct PlasticResult {
-        Eigen::Vector3d eps_plastic;  // updated plastic strain (Voigt global)
-        double ep1{0.0}, ep2{0.0}, ep3{0.0};  // effective plastic strains
-        bool plastic_active{false};
-        bool converged{true};  // the surface returns met their tolerance
+        Eigen::Vector3d eps_plastic;          ///< ε^p after the correction, Voigt order [-].
+        double ep1{0.0}, ep2{0.0}, ep3{0.0};  ///< ê_p1, ê_p2, ê_p3 after the correction [-].
+        bool plastic_active{false};           ///< Whether some multiplier reached atol.
+        bool converged{true};                 ///< Whether the uniaxial and biaxial returns met tol.
     };
 
+    /// Slope of the uniaxial failure curve, d(f'c·fp₂)/dê_p2.
+    ///
+    /// f'c·cp2·exp(−r^m₂)·(1 − m₂·r^m₂) with r = ê_p2/c₂, and f'c·cp2 for ê_p2 < atol.
+    ///
+    /// \param ep2 ê_p2 [-].
+    /// \param fcc Shape coefficients.
+    /// \return The slope [F/L²] in MPa.
     [[nodiscard]] double dfp2_dep(double ep2, const FailureCurveCoeffs& fcc) const {
         if (ep2 < atol) return params_.fc * KoBatheParameters::cp2;
         const double r = ep2 / fcc.c2;
         const double rm = std::pow(r, fcc.m2);
         const double expr = std::exp(-rm);
-        // fp2 = cp2·exp(-(ep2/c2)^m2)·ep2
-        // d/dep2 = cp2·exp(...)·(1 - m2·(ep2/c2)^m2)
         return params_.fc * KoBatheParameters::cp2 * expr * (1.0 - fcc.m2 * rm);
     }
 
+    /// Slope of the biaxial failure curve, d(f'c·fp₃)/dê_p3 (as dfp2_dep with m₃, c₃, cp3).
+    ///
+    /// \param ep3 ê_p3 [-].
+    /// \param fcc Shape coefficients.
+    /// \return The slope [F/L²] in MPa.
     [[nodiscard]] double dfp3_dep(double ep3, const FailureCurveCoeffs& fcc) const {
         if (ep3 < atol) return params_.fc * KoBatheParameters::cp3;
         const double r = ep3 / fcc.c3;
@@ -877,7 +884,10 @@ private:
         return params_.fc * KoBatheParameters::cp3 * expr * (1.0 - fcc.m3 * rm);
     }
 
-    // Evaluate fc·fpj(epj) for a single surface
+    /// Hydrostatic failure curve f'c·fp₁(ê_p1) = f'c·cp1·(ê_p1/a)^(−s)·ê_p1; zero for ê_p1 ≤ 0.
+    ///
+    /// \param ep1 ê_p1 [-].
+    /// \return f'c·fp₁ [F/L²] in MPa.
     [[nodiscard]] double fc_fp1(double ep1) const {
         if (ep1 <= 0.0) return 0.0;
         constexpr double a = KoBatheParameters::hydro_a;
@@ -885,18 +895,50 @@ private:
         return params_.fc * KoBatheParameters::cp1 * std::pow(ep1 / a, -s) * ep1;
     }
 
+    /// Uniaxial failure curve f'c·fp₂(ê_p2) = f'c·cp2·exp(−(ê_p2/c₂)^m₂)·ê_p2.
+    ///
+    /// Zero for ê_p2 < atol.
+    ///
+    /// \param ep2 ê_p2 [-].
+    /// \param fcc Shape coefficients.
+    /// \return f'c·fp₂ [F/L²] in MPa.
     [[nodiscard]] double fc_fp2(double ep2, const FailureCurveCoeffs& fcc) const {
         if (ep2 < atol) return 0.0;
         const double r = ep2 / fcc.c2;
         return params_.fc * KoBatheParameters::cp2 * std::exp(-std::pow(r, fcc.m2)) * ep2;
     }
 
+    /// Biaxial failure curve f'c·fp₃(ê_p3) = f'c·cp3·exp(−(ê_p3/c₃)^m₃)·ê_p3.
+    ///
+    /// Zero for ê_p3 < atol.
+    ///
+    /// \param ep3 ê_p3 [-].
+    /// \param fcc Shape coefficients.
+    /// \return f'c·fp₃ [F/L²] in MPa.
     [[nodiscard]] double fc_fp3(double ep3, const FailureCurveCoeffs& fcc) const {
         if (ep3 < atol) return 0.0;
         const double r = ep3 / fcc.c3;
         return params_.fc * KoBatheParameters::cp3 * std::exp(-std::pow(r, fcc.m3)) * ep3;
     }
 
+    /// Plastic correction of the plane-stress law: return to the three surfaces
+    /// [Ko-Bathe2026_NewConcreteMaterialModel].
+    ///
+    /// The principal elastic strains give the coordinates ee1 = (D₁ + D₂)/√3 (hydrostatic),
+    /// ee2 = D₂ − D₁ (uniaxial) and ee3 = (D₁ + D₂)/2 (biaxial). Each surface with
+    /// f_j = ee_j − f'c·fp_j > atol is returned on its own: hydrostatic_multiplier gives Δλ₁, the
+    /// shape coefficients are re-evaluated at ê_p1 + √(2/3)·Δλ₁, and surface_multiplier gives
+    /// Δλ₂ and Δλ₃. Each ê_pj grows by √(2/3)·Δλ_j. The principal plastic strain increments
+    /// Δε^p₁ = −½(√3·Δλ₁ − Δλ₂) and Δε^p₂ = −½(√3·Δλ₁ + Δλ₂) lower ee1 by Δλ₁ and ee2 by Δλ₂;
+    /// they are rotated back to x–y. Δλ₃ hardens ê_p3 without adding plastic strain.
+    ///
+    /// Deviation from [Ko-Bathe2026_NewConcreteMaterialModel]: plane stress has no third
+    /// principal strain, so ee3 = (D₁ + D₂)/2 stands in for the biaxial coordinate.
+    ///
+    /// \param eps_elastic     ε^e = ε − ε^p before the correction, Voigt order [-].
+    /// \param eps_plastic_old ε^p before the correction [-].
+    /// \param st_in           State that supplies ê_p1, ê_p2, ê_p3.
+    /// \return The corrected plastic strains and the flags.
     [[nodiscard]] PlasticResult plastic_correction(
         const Eigen::Vector3d& eps_elastic,
         const Eigen::Vector3d& eps_plastic_old,
@@ -909,14 +951,14 @@ private:
         double ep2 = st_in.ep2;
         double ep3 = st_in.ep3;
 
-        // Compression elastic strain components
-        const double ee1 = cc.e2 / std::sqrt(3.0);  // hydrostatic ~ |D1|/√3
-        const double ee2 = cc.e1;                     // uniaxial
-        const double ee3 = cc.e2 * 0.5;              // biaxial approx
+        // Elastic compression coordinates of the three surfaces.
+        const double ee1 = cc.e2 / std::sqrt(3.0);  // hydrostatic, (D1 + D2)/√3
+        const double ee2 = cc.e1;                     // uniaxial, D2 − D1
+        const double ee3 = cc.e2 * 0.5;              // biaxial stand-in, (D1 + D2)/2
 
         auto fcc = failure_coefficients(ep1);
 
-        // Check yield functions: fj = eej - fc·fpj(epj)
+        // Yield functions f_j = ee_j − f'c·fp_j(ê_pj).
         double f1 = ee1 - fc_fp1(ep1);
         double f2 = ee2 - fc_fp2(ep2, fcc);
         double f3 = ee3 - fc_fp3(ep3, fcc);
@@ -925,9 +967,8 @@ private:
             return {eps_plastic_old, ep1, ep2, ep3, false};
         }
 
-        // Newton iteration for each active surface independently.
-        // For each fj = eej - Δλj - fc·fpj(epj + √(2/3)·Δλj) = 0
-        // The unknown is Δλj (plastic strain increment in compression coord).
+        // One scalar return per active surface:
+        // ee_j − Δλ_j − f'c·fp_j(ê_pj + √(2/3)·Δλ_j) = 0 for Δλ_j ≥ 0.
         constexpr int max_iter = 50;
         constexpr double sq23 = 0.816496580927726;  // √(2/3)
 
@@ -938,7 +979,7 @@ private:
             dlam1 = hydrostatic_multiplier(ee1, ep1, params_.fc, atol, max_iter);
         }
 
-        // Update ep1 for the other surfaces' coefficient computation
+        // Shape coefficients of the other two surfaces at the corrected ê_p1.
         const double ep1_new = ep1 + sq23 * dlam1;
         fcc = failure_coefficients(ep1_new);
 
@@ -970,12 +1011,12 @@ private:
             return {eps_plastic_old, ep1, ep2, ep3, false, converged};
         }
 
-        // Update effective plastic strains
+        // Effective plastic strains.
         ep1 += sq23 * dlam1;
         ep2 += sq23 * dlam2;
         ep3 += sq23 * dlam3;
 
-        // Transform back: plastic strain in compression coords → principal → global
+        // Principal plastic strain increments, then rotation to x–y with engineering shear.
         const double deps_vol = dlam1 * std::sqrt(3.0);
         const double deps_dev = dlam2;
 
@@ -996,73 +1037,76 @@ private:
         return {eps_plastic_old + deps_p_global, ep1, ep2, ep3, true, converged};
     }
 
-
-    // =====================================================================
-    //  Full constitutive evaluation (Table 1 in the paper)
-    // =====================================================================
-    //
-    //  Algorithm:
-    //    1. Compute elastic strain: εᵉ = ε − εᵖ
-    //    2. Principal decomposition
-    //    3. Compute fracture moduli Ks, Gs, σid from history
-    //    4. Secant stress: σij = 2Gs·ee_dev + Ks·ee_kk − σid·δij  (Eq. 9c)
-    //    5. Update fracture history
-    //    6. Cracking check
-    //    7. Plasticity check and correction
-    //    8. Return (σ, C_tangent)
-
+    /// Stress, tangent and state of one evaluation.
     struct EvalResult {
-        Eigen::Vector3d stress;
-        tangent_type        tangent;
-        KoBatheState     state_new;
-        bool            plastic_return_converged{true};
+        Eigen::Vector3d stress;                  ///< σ, Voigt order [F/L²] in MPa.
+        tangent_type        tangent;             ///< D = ∂σ/∂ε as described at evaluate [F/L²].
+        KoBatheState     state_new;              ///< History after the evaluation.
+        bool            plastic_return_converged{true};  ///< Whether the plastic return converged.
     };
 
+    /// Full evaluation of the plane-stress law at a total strain from a given state
+    /// [Ko-Bathe2026_NewConcreteMaterialModel].
+    ///
+    ///  1. ε^e = ε − ε^p.
+    ///  2. Secant stress σ = D_s(K_s, G_s)·ε^e − σ_id·(1, 1, 0), moduli of the stored peaks.
+    ///  3. The peaks advance to the octahedral invariants of that stress, and the secant stress is
+    ///     recomputed with the moduli of the advanced peaks.
+    ///  4. A crack forms when σ₁ > atol, fewer than two cracks exist and crack_function > 0: the
+    ///     first normal to the major principal stress, the second orthogonal to the first.
+    ///  5. Each crack updates e_nn, its maximum and its closed flag, and the stress passes through
+    ///     the cracked secant matrix.
+    ///  6. plastic_correction; after plastic flow the stress is recomputed with the corrected ε^p.
+    /// The tangent is the cracked matrix of the tangent moduli K_c, G_c when an octahedral peak
+    /// advances or plastic flow occurs. Otherwise it is the cracked secant matrix, which is then
+    /// the derivative of the stress within one crack branch. A crack formed here lives in the
+    /// returned state only; commit keeps it.
+    ///
+    /// \param eps_total ε, total strain, Voigt order [-].
+    /// \param state     History at the start of the evaluation; not modified.
+    /// \return Stress, tangent, advanced state and the convergence flag of the plastic return.
     [[nodiscard]] EvalResult evaluate(
         const Eigen::Vector3d& eps_total,
         const KoBatheState& state) const
     {
         KoBatheState st = state;
 
-        // ─── Step 1: Elastic strain ──────────────────────────────────
+        // Elastic strain.
         Eigen::Vector3d eps_elastic = eps_total - st.eps_plastic;
 
-        // ─── Step 2: Principal decomposition ─────────────────────────
+        // Principal decomposition, not used by the steps below.
         [[maybe_unused]] auto pd = principal_strains(eps_elastic);
 
-        // ─── Step 3: Compute fracture moduli from previous history ───
+        // Fracturing moduli of the stored peaks.
         auto fm = fracture_moduli(st.sigma_o_peak, st.tau_o_peak);
 
-        // ─── Step 4: Secant stress with σid (Eq. 9c) ────────────────
-        //  σij = 2Gs·ee,dev + Ks·ee_kk·δij − σid·δij
+        // Secant stress with the confinement stress σ_id on the in-plane normal components.
         tangent_type Cc_sec = plane_stress_tangent(fm.Ks, fm.Gs);
         Eigen::Vector3d sigma = Cc_sec * eps_elastic;
-        // Add confining pressure correction: −σid on volumetric part
         sigma[0] -= fm.sigma_id;
         sigma[1] -= fm.sigma_id;
 
-        // ─── Step 5: Update fracture history using secant stress ─────
+        // Octahedral peaks advanced by the secant stress.
         auto oct = octahedral(sigma);
         st.sigma_o_peak = std::min(st.sigma_o_peak, oct.sigma_o);
         st.tau_o_peak   = std::max(st.tau_o_peak,   oct.tau_o);
 
-        // Recompute with updated history
+        // Secant stress with the moduli of the advanced peaks.
         fm = fracture_moduli(st.sigma_o_peak, st.tau_o_peak);
         Cc_sec = plane_stress_tangent(fm.Ks, fm.Gs);
         sigma = Cc_sec * eps_elastic;
         sigma[0] -= fm.sigma_id;
         sigma[1] -= fm.sigma_id;
 
-        // ─── Step 6: Tangent matrix ──────────────────────────────────
-        //  An evaluation that advances an octahedral maximum moves Ks, Gs
-        //  and sigma_id with the stress, and the tangent uses the tangent
-        //  moduli Kc, Gc. An evaluation that advances neither keeps them at
-        //  their history values (secant tangent after Step 8).
+        // Tangent moduli. An evaluation that advances an octahedral peak moves K_s, G_s and
+        // σ_id with the stress, and the tangent uses K_c, G_c. An evaluation that advances
+        // neither keeps them at their history values, and the secant replaces the tangent
+        // after the plastic correction.
         const bool fracture_loading = st.sigma_o_peak < state.sigma_o_peak
                                    || st.tau_o_peak   > state.tau_o_peak;
         tangent_type Cc_tan = plane_stress_tangent(fm.Kc, fm.Gc);
 
-        // ─── Step 7: Cracking check ─────────────────────────────────
+        // Crack formation from the secant stress of the advanced peaks.
         auto oct2 = octahedral(sigma);
 
         {
@@ -1075,6 +1119,8 @@ private:
             if (st.num_cracks < 2 && s1_max > atol) {
                 double g = crack_function(oct2.sigma_o, oct2.tau_o);
                 if (g > 0.0) {
+                    // Normal along the major principal stress; a second crack takes the
+                    // normal of the first rotated by 90°.
                     double theta_p = 0.5 * std::atan2(2.0 * sxy_c, sxx_c - syy_c);
 
                     Eigen::Vector2d normal;
@@ -1093,7 +1139,7 @@ private:
             }
         }
 
-        // Update crack state (opening/closing)
+        // Crack strains e_nn = n·ε^e·n (γ_xy carries the factor 2), maxima and closed flags.
         for (int ic = 0; ic < st.num_cracks; ++ic) {
             const auto& n = st.crack_normals[ic];
             double e_nn = eps_elastic[0] * n[0] * n[0]
@@ -1105,10 +1151,9 @@ private:
             st.crack_closed[ic] = (e_nn < 0.0);
         }
 
-        // Apply cracking to tangent
+        // Cracked tangent and cracked secant stress.
         tangent_type C_tangent = cracked_tangent(Cc_tan, st);
 
-        // Recompute stress through cracked secant
         if (st.num_cracks > 0) {
             tangent_type Cc_sec_cracked = cracked_tangent(Cc_sec, st);
             sigma = Cc_sec_cracked * eps_elastic;
@@ -1116,7 +1161,7 @@ private:
             sigma[1] -= fm.sigma_id;
         }
 
-        // ─── Step 8: Plasticity check and correction ─────────────────
+        // Plastic correction; after flow the stress is recomputed with the corrected ε^p.
         auto pl = plastic_correction(eps_elastic, st.eps_plastic, st);
         if (pl.plastic_active) {
             st.eps_plastic = pl.eps_plastic;
@@ -1145,16 +1190,21 @@ private:
             C_tangent = cracked_tangent(Cc_sec, st);
         }
 
-        // ─── Update committed state ──────────────────────────────────
         st.eps_committed = eps_total;
 
         return {sigma, C_tangent, st, pl.converged};
     }
 
-    // Evaluation of a trial state for the global solver. A plastic return
-    // that did not converge throws fall_n::DomainError, so the solver
-    // shortens the step instead of using that stress. commit() and update()
-    // call evaluate() directly: a state already accepted is never refused.
+    /// Evaluation of a trial state for the global solver.
+    ///
+    /// commit calls evaluate directly, so a state already accepted is never refused.
+    ///
+    /// \param eps_total ε, total strain, Voigt order [-].
+    /// \param state     History at the start of the evaluation.
+    /// \return The result of evaluate.
+    /// \throws fall_n::util::DomainError when the plastic return to the uniaxial or the biaxial
+    ///         surface did not converge, so that the solver shortens the step instead of using
+    ///         that stress.
     [[nodiscard]] EvalResult evaluate_trial_(
         const Eigen::Vector3d& eps_total,
         const KoBatheState& state) const
@@ -1171,10 +1221,12 @@ private:
 
 public:
 
-    // =====================================================================
-    //  ConstitutiveRelation interface (Level 1) — const
-    // =====================================================================
-
+    /// Stress at a trial strain from an explicit state; the state is not modified.
+    ///
+    /// \param strain Total strain ε [-].
+    /// \param alpha  History at the start of the step.
+    /// \return σ [F/L²] in MPa.
+    /// \throws fall_n::util::DomainError when the plastic return did not converge.
     [[nodiscard]] stress_type stress(
         const strain_type& strain,
         const state_type& alpha) const
@@ -1185,6 +1237,12 @@ public:
         return stress;
     }
 
+    /// Tangent at a trial strain from an explicit state (see evaluate for its choice).
+    ///
+    /// \param strain Total strain ε [-].
+    /// \param alpha  History at the start of the step.
+    /// \return D [F/L²] in MPa.
+    /// \throws fall_n::util::DomainError when the plastic return did not converge.
     [[nodiscard]] tangent_type tangent(
         const strain_type& strain,
         const state_type& alpha) const
@@ -1192,10 +1250,19 @@ public:
         return evaluate_trial_(strain.components(), alpha).tangent;
     }
 
+    /// Advances an explicit state to an accepted strain; never refuses the state.
+    ///
+    /// \param alpha  History, replaced by the history at `strain`.
+    /// \param strain Accepted total strain ε [-].
     void commit(state_type& alpha, const strain_type& strain) const {
         alpha = evaluate(strain.components(), alpha).state_new;
     }
 
+    /// Stress at a trial strain from the owned state.
+    ///
+    /// \param strain Total strain ε [-].
+    /// \return σ [F/L²] in MPa.
+    /// \throws fall_n::util::DomainError when the plastic return did not converge.
     [[nodiscard]] stress_type stress(const strain_type& strain) const {
         auto result = evaluate_trial_(strain.components(), state_);
         stress_type stress;
@@ -1203,71 +1270,80 @@ public:
         return stress;
     }
 
+    /// Tangent at a trial strain from the owned state.
+    ///
+    /// \param strain Total strain ε [-].
+    /// \return D [F/L²] in MPa.
+    /// \throws fall_n::util::DomainError when the plastic return did not converge.
     [[nodiscard]] tangent_type tangent(const strain_type& strain) const {
         return evaluate_trial_(strain.components(), state_).tangent;
     }
 
-    // =====================================================================
-    //  InelasticConstitutiveRelation interface (Level 2b)
-    // =====================================================================
-
+    /// Advances the owned state to an accepted strain; never refuses the state.
+    ///
+    /// \param strain Accepted total strain ε [-].
     void commit(const strain_type& strain) {
         state_ = evaluate(strain.components(), state_).state_new;
     }
 
+    /// Owned state, as the last commit(strain) left it.
     [[nodiscard]] const state_type& state() const {
         return state_;
     }
 
-
-    // =====================================================================
-    //  Parameter accessors
-    // =====================================================================
-
+    /// Coefficients fitted from f'c.
     [[nodiscard]] const KoBatheParameters& parameters() const noexcept {
         return params_;
     }
 
+    /// f'c, compressive strength [F/L²] in MPa.
     [[nodiscard]] double compressive_strength() const noexcept {
         return params_.fc;
     }
 
+    /// Initial Young's modulus E [F/L²] in MPa.
     [[nodiscard]] double young_modulus() const noexcept {
         return params_.E;
     }
 
+    /// Initial Poisson's ratio ν [-].
     [[nodiscard]] double poisson_ratio() const noexcept {
         return params_.nu;
     }
 
-
-    // =====================================================================
-    //  Constructor
-    // =====================================================================
-
+    /// Law with the given coefficients and a virgin state.
+    ///
+    /// \param params Coefficients, usually KoBatheParameters(f'c, …).
     explicit KoBathePlaneStress(KoBatheParameters params)
         : params_(std::move(params))
     {}
 
-    /// Convenience: construct from f'c only (using all defaults)
+    /// Law from f'c alone, with the default t_p, G_f and l_b of KoBatheParameters.
+    ///
+    /// \param fc_MPa f'c, compressive strength, positive [F/L²] in MPa.
     explicit KoBathePlaneStress(double fc_MPa)
         : KoBathePlaneStress(KoBatheParameters(fc_MPa))
     {}
 
-    KoBathePlaneStress() : params_(30.0) {}  // default: 30 MPa concrete
+    /// Law for f'c = 30 MPa with the default coefficients.
+    KoBathePlaneStress() : params_(30.0) {}
 
-    ~KoBathePlaneStress() = default;
+    ~KoBathePlaneStress() = default;  ///< Defaulted; the law holds values only.
 
+    /// Copies the coefficients and the owned state.
     KoBathePlaneStress(const KoBathePlaneStress&)               = default;
+    /// Moves the coefficients and the owned state.
     KoBathePlaneStress(KoBathePlaneStress&&) noexcept            = default;
+    /// Copies the coefficients and the owned state.
     KoBathePlaneStress& operator=(const KoBathePlaneStress&)     = default;
+    /// Moves the coefficients and the owned state.
     KoBathePlaneStress& operator=(KoBathePlaneStress&&) noexcept = default;
 
-
-    // =====================================================================
-    //  Diagnostics
-    // =====================================================================
-
+    /// Prints f'c, the elastic constants, t_p with f_t and the crack count of the owned state.
+    ///
+    /// \param os Stream to write to.
+    /// \param m  Law to describe.
+    /// \return `os`.
     friend std::ostream& operator<<(std::ostream& os, const KoBathePlaneStress& m) {
         os << "KoBatheConcrete(f'c = " << m.params_.fc << " MPa)\n"
            << "  Ke = " << m.params_.Ke << " MPa,  Ge = " << m.params_.Ge << " MPa\n"
