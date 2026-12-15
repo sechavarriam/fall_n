@@ -1,50 +1,13 @@
 #ifndef FALL_N_HYPERELASTIC_RELATION_HH
 #define FALL_N_HYPERELASTIC_RELATION_HH
 
-// =============================================================================
-//  HyperelasticRelation.hh — ConstitutiveRelation adapter for hyperelastic
-//                             models
-// =============================================================================
-//
-//  Bridges the continuum-tensor API of HyperelasticModel (SymmetricTensor2,
-//  Tensor4) to the material infrastructure (Strain<N>, Stress<N>,
-//  TangentMatrix, ConstitutiveRelation concept).
-//
-//  ─── Usage ───
-//
-//    // Direct construction from Lamé parameters
-//    continuum::SVKRelation<3> svk_rel{lambda, mu};
-//
-//    // Compute stress from engineering Voigt strain
-//    Strain<6> eps;  eps.set_strain(gp.strain_voigt);
-//    Stress<6> S = svk_rel.compute_response(eps);
-//    auto C      = svk_rel.tangent(eps);
-//
-//    // Wrap in MaterialInstance for per-point state management
-//    MaterialInstance<continuum::SVKRelation<3>> mat{lambda, mu};
-//
-//  ─── Voigt conventions ───
-//
-//  The adapter performs the following conversions:
-//
-//    Input:   Strain<N> in engineering Voigt (γ = 2ε on shears)
-//             ─→ SymmetricTensor2<dim> in tensor Voigt (divide shears by 2)
-//
-//    Output:  SymmetricTensor2<dim> S (tensor Voigt, no factor on shears)
-//             ─→ Stress<N> (directly, same convention)
-//
-//    Tangent: Tensor4<dim> in mixed Voigt (raw ℂ_{ijkl} at Voigt indices)
-//             ─→ TangentMatrix<Strain<N>, Stress<N>>  (= Eigen NxN matrix)
-//             This mixed tangent maps engineering strain to tensor stress,
-//             consistent with the existing assembly:  K = ∫ Bᵀ C B dV₀
-//
-//  ─── Concept conformance ───
-//
-//    ConstitutiveRelation:       always satisfied
-//    ElasticConstitutiveRelation: satisfied IFF Model::constant_tangent = true
-//                                 (SVK → yes, Neo-Hookean → no)
-//
-// =============================================================================
+/// \file
+/// Constitutive law of a hyperelastic material: mat::HyperelasticRelation<Model> puts a
+/// mat::StoredEnergy model behind the law interface of fall_n::mat, reading the engineering Voigt
+/// strain of an element or a kin::Measures and returning S, or the Cauchy stress σ obtained by
+/// the Piola push-forward, with the matching tangent [BonetWood2008]. Also provides the Voigt
+/// conversions mat::to_tensor and mat::to_stress and the aliases mat::SVKRelation and
+/// mat::NeoHookeanRelation.
 
 #include <cstddef>
 #include <concepts>
@@ -62,14 +25,15 @@
 namespace fall_n::mat {
 
 
-// =============================================================================
-//  Voigt conversion utilities
-// =============================================================================
-
-/// Convert Strain<N> (engineering Voigt) → SymmetricTensor2<dim> (tensor Voigt).
+/// Strain tensor from an engineering Voigt strain vector.
 ///
-/// Shear components are divided by 2: γ_ij → ε_ij = γ_ij / 2.
-/// Normal components are unchanged.
+/// Normal components are copied and shear components are halved, E_ij = γ_ij / 2, so the result
+/// holds tensor Voigt components in the order of SymmetricTensor2 (for dim = 3: 11, 22, 33, 23,
+/// 13, 12).
+///
+/// \tparam dim     spatial dimension, models math::Embeddable
+/// \param strain   strain in engineering Voigt form, shear γ_ij = 2 E_ij [-]
+/// \return         the same strain as a SymmetricTensor2<dim> in tensor Voigt form [-]
 template <std::size_t dim>
     requires fall_n::math::Embeddable<dim>
 fall_n::math::SymmetricTensor2<dim> to_tensor(
@@ -80,59 +44,81 @@ fall_n::math::SymmetricTensor2<dim> to_tensor(
     for (std::size_t k = 0; k < N; ++k) {
         v(static_cast<Eigen::Index>(k)) = strain[k];
         if (k >= dim)
-            v(static_cast<Eigen::Index>(k)) *= 0.5;   // engineering → tensor
+            v(static_cast<Eigen::Index>(k)) *= 0.5;   // shear entry: γ_ij → E_ij
     }
     return fall_n::math::SymmetricTensor2<dim>{v};
 }
 
-/// Convert SymmetricTensor2<dim> (tensor Voigt) → Stress<N>.
+/// Stress vector of the law interface from a symmetric stress tensor.
 ///
-/// Stress uses tensor Voigt convention (no factor 2 on shears) — same
-/// as SymmetricTensor2::voigt().  A direct component copy suffices.
+/// Stress<N> and SymmetricTensor2 both store tensor Voigt components (no factor on shears) in the
+/// same order, so the function copies the N components.
+///
+/// \tparam dim  spatial dimension, models math::Embeddable
+/// \param S     symmetric stress, S or σ [F/L²]
+/// \return      the same components as a Stress<N> [F/L²]
 template <std::size_t dim>
     requires fall_n::math::Embeddable<dim>
 Stress<fall_n::math::voigt_size<dim>()> to_stress(
         const fall_n::math::SymmetricTensor2<dim>& S) noexcept {
     Stress<fall_n::math::voigt_size<dim>()> stress;
     for (std::size_t k = 0; k < fall_n::math::voigt_size<dim>(); ++k)
-        stress[k] = S[k];   // voigt_[k] → component
+        stress[k] = S[k];
     return stress;
 }
 
 
-// =============================================================================
-//  HyperelasticRelation<Model>
-// =============================================================================
-
+/// Constitutive law of a hyperelastic material, a StoredEnergy model behind the law interface.
+///
+/// The law has no internal variables: its response depends on the current strain only. It has
+/// two entry points.
+///  - An engineering Voigt strain (strain_type): the law reads it as E and returns S and ℂ.
+///  - A kin::Measures: the law reads kin.green_lagrange and kin.F. For
+///    StressMeasure::second_piola it returns S and ℂ. Otherwise it returns the Cauchy stress
+///    σ = (det F)⁻¹ F S Fᵀ = (det F)⁻¹ φ_*(S), the Piola push-forward of S, and the spatial tangent
+///    𝕔 = (det F)⁻¹ φ_*(ℂ), the push-forward of ℂ (math::cauchy_stress, math::spatial_tangent)
+///    [BonetWood2008]. Under SmallStrain, kin.green_lagrange holds ε and F = I, so σ = S(ε).
+///
+/// Tangents are N × N matrices in the mixed Voigt form of StoredEnergy: they map engineering
+/// strain increments to tensor stress increments. The law models mat::Law and
+/// mat::DeformationLaw, and mat::LinearLaw when Model::has_constant_tangent is true
+/// (SaintVenantKirchhoff, not NeoHookean).
+///
+/// \tparam Model  stored-energy model, models mat::StoredEnergy
 template <StoredEnergy Model>
 class HyperelasticRelation {
 
 public:
-    // ── Constants ────────────────────────────────────────────────────────────
-
+    /// Spatial dimension, Model::dimension.
     static constexpr std::size_t dim = Model::dimension;
+    /// Number of Voigt components N = voigt_size<dim>(): 1, 3 or 6.
     static constexpr std::size_t num_components   = fall_n::math::voigt_size<dim>();
 
-    // ── Type aliases required by ConstitutiveRelation concept ─────────────────
-
+    /// Constitutive space of the law, ContinuumSpace<N>: strain and stress of a continuum point.
     using space_type = ContinuumSpace<num_components>;
-    using MaterialPolicy  = space_type;    // alias for Material<> type-erasure (OwningMaterialModel)
+    /// Alias of space_type, under the name that mat::Material and the integrators read.
+    using MaterialPolicy  = space_type;
+    /// Strain the law reads, Strain<N> in engineering Voigt form [-].
     using strain_type      = Strain<num_components>;
+    /// Stress the law returns, Stress<N> in tensor Voigt form [F/L²].
     using stress_type      = Stress<num_components>;
+    /// Tangent the law returns, an N × N matrix in mixed Voigt form [F/L²].
     using tangent_type        = TangentMatrix<strain_type, stress_type>;
 
-    // Legacy aliases for backward compatibility
+    /// Alias of strain_type.
     using StrainT        = strain_type;
+    /// Alias of stress_type.
     using StressT        = stress_type;
+    /// Alias of strain_type: the strain is the whole state of a hyperelastic point.
     using StateVariableT = strain_type;
 
-    // ── ConstitutiveRelation interface (Level 1) ─────────────────────────────
-
-    /// Compute the 2nd Piola-Kirchhoff stress from engineering Voigt strain.
+    /// Second Piola–Kirchhoff stress S = ∂W/∂E for an engineering Voigt strain.
     ///
-    /// The input strain is in engineering Voigt form (γ = 2ε on shears),
-    /// as produced by KinematicPolicy::evaluate().  Internally converts
-    /// to tensor Voigt, evaluates S = ∂W/∂E, and converts back.
+    /// The law halves the shear entries of the strain (to_tensor), reads the result as E and
+    /// evaluates S. A geometrically linear element passes ε, and the law then returns S(ε).
+    ///
+    /// \param strain  E in engineering Voigt form [-]
+    /// \return        S in tensor Voigt form [F/L²]
     [[nodiscard]] stress_type
     stress(const strain_type& strain) const {
         auto E = to_tensor<dim>(strain);
@@ -140,22 +126,26 @@ public:
         return to_stress<dim>(S);
     }
 
-    /// Material tangent evaluated at the given engineering Voigt strain.
+    /// Material tangent ℂ = ∂S/∂E at an engineering Voigt strain.
     ///
-    /// Returns the mixed Voigt tangent (N × N matrix) that maps engineering
-    /// strain to tensor stress:  S_tensor = ℂ_mixed · ε_engineering.
+    /// \param strain  E in engineering Voigt form [-]
+    /// \return        ℂ as an N × N mixed Voigt matrix, dS = ℂ dγ [F/L²]
     [[nodiscard]] tangent_type
     tangent(const strain_type& strain) const {
         auto E = to_tensor<dim>(strain);
         return potential_.material_tangent(E).matrix();
     }
 
-    /// Direct continuum carrier overload for finite-strain continuum elements.
+    /// Stress of the measure kin.stress_measure, from the Green–Lagrange strain of kin.
     ///
-    /// This overload keeps the relation usable behind the generic
-    /// Material<> erasure while allowing the constitutive driver to pass a
-    /// richer continuum bundle containing F, detF and explicit strain tensors.
-    /// Hyperelastic models consume the Green-Lagrange strain directly.
+    /// The law evaluates S = ∂W/∂E at kin.green_lagrange, whatever kin.strain_measure says. For
+    /// StressMeasure::second_piola it returns S. Otherwise it returns the Cauchy stress
+    /// σ = (det F)⁻¹ F S Fᵀ = (det F)⁻¹ φ_*(S), the Piola push-forward of S with F = kin.F
+    /// (math::cauchy_stress computes det F from F and does not read kin.detF).
+    ///
+    /// \param kin  kinematic state of the point; reads green_lagrange, F and stress_measure
+    /// \return     S or σ in tensor Voigt form [F/L²]
+    /// \pre        det F > 0 when σ is requested (not checked)
     [[nodiscard]] stress_type
     stress(const fall_n::kin::Measures<dim>& kin) const {
         auto S = potential_.second_piola_kirchhoff(kin.green_lagrange);
@@ -166,7 +156,16 @@ public:
         return to_stress<dim>(sigma);
     }
 
-    /// Tangent evaluated from the continuum carrier.
+    /// Tangent that matches stress(kin): ℂ, or its push-forward 𝕔 when σ is requested.
+    ///
+    /// For StressMeasure::second_piola it returns ℂ = ∂S/∂E at kin.green_lagrange. Otherwise it
+    /// returns the spatial tangent 𝕔 = (det F)⁻¹ φ_*(ℂ), with components
+    /// 𝕔_ijkl = (det F)⁻¹ F_iI F_jJ F_kK F_lL ℂ_IJKL (math::spatial_tangent), the tangent of the
+    /// Truesdell rate of σ [BonetWood2008].
+    ///
+    /// \param kin  kinematic state of the point; reads green_lagrange, F and stress_measure
+    /// \return     ℂ or 𝕔 as an N × N mixed Voigt matrix [F/L²]
+    /// \pre        det F > 0 when 𝕔 is requested (not checked)
     [[nodiscard]] tangent_type
     tangent(const fall_n::kin::Measures<dim>& kin) const {
         auto C = potential_.material_tangent(kin.green_lagrange);
@@ -176,73 +175,71 @@ public:
         return fall_n::math::spatial_tangent(C, kin.F).matrix();
     }
 
-    // ── ElasticConstitutiveRelation interface (Level 2a) ─────────────────────
-    //
-    //  Available only when the model has a constant tangent (e.g. SVK).
-    //  This enables MaterialInstance<SVKRelation<3>>::C() and tangent().
-
+    /// Constant material tangent ℂ, for a model whose ℂ does not depend on E.
+    ///
+    /// Present only when Model::has_constant_tangent is true; it makes the law a mat::LinearLaw.
+    ///
+    /// \return  ℂ as an N × N mixed Voigt matrix [F/L²]
     [[nodiscard]] tangent_type tangent() const
         requires (Model::has_constant_tangent)
     {
         return potential_.material_tangent().matrix();
     }
 
-    // ── Energy evaluation ────────────────────────────────────────────────────
-
-    /// Stored-energy density from engineering Voigt strain.
+    /// Stored energy W(E) per unit reference volume for an engineering Voigt strain.
+    ///
+    /// \param strain  E in engineering Voigt form [-]
+    /// \return        W [F/L²]
     [[nodiscard]] double energy(const strain_type& strain) const {
         auto E = to_tensor<dim>(strain);
         return potential_.energy(E);
     }
 
-    /// Stored-energy density from the continuum carrier.
+    /// Stored energy W(E) per unit reference volume at E = kin.green_lagrange.
+    ///
+    /// \param kin  kinematic state of the point; reads green_lagrange
+    /// \return     W [F/L²]
     [[nodiscard]] double energy(const fall_n::kin::Measures<dim>& kin) const {
         return potential_.energy(kin.green_lagrange);
     }
 
-    // ── Model access ─────────────────────────────────────────────────────────
-
+    /// Stored-energy model of the law.
     [[nodiscard]] const Model& potential() const noexcept { return potential_; }
+    /// Stored-energy model of the law, writable: a change of its parameters changes the law.
     [[nodiscard]]       Model& potential()       noexcept { return potential_; }
 
-    // ── Constructors ─────────────────────────────────────────────────────────
-
-    /// Perfect-forwarding constructor: forwards arguments to Model.
-    ///   HyperelasticRelation<SVK<3>>{lambda, mu}
+    /// Law whose model is constructed from args, for instance the Lamé parameters (λ, μ).
+    ///
+    /// \tparam Args  argument types from which Model is constructible
+    /// \param args   arguments forwarded to the constructor of Model
     template <typename... Args>
         requires std::constructible_from<Model, Args...>
     explicit constexpr HyperelasticRelation(Args&&... args)
         : potential_{std::forward<Args>(args)...} {}
 
-    /// Copy from a pre-built model.
-    ///   auto svk = SVK<3>::from_E_nu(200.0, 0.3);
-    ///   HyperelasticRelation<SVK<3>> rel{svk};
+    /// Law with a copy of the model m, for instance SaintVenantKirchhoff<3>::from_E_nu(E, ν).
     explicit constexpr HyperelasticRelation(const Model& m) : potential_{m} {}
+    /// Law that takes the model m by move.
     explicit constexpr HyperelasticRelation(Model&& m) : potential_{std::move(m)} {}
 
+    /// Law with a value-initialized model (λ = μ = 0 for the models of HyperelasticModel.hh).
     constexpr HyperelasticRelation() noexcept = default;
 
 private:
-    Model potential_{};
+    Model potential_{};  ///< stored-energy model, the only data of the law
 };
 
 
-// =============================================================================
-//  Convenience aliases
-// =============================================================================
-
+/// Hyperelastic law of the Saint Venant–Kirchhoff model, a mat::LinearLaw.
 template <std::size_t dim>
 using SVKRelation = HyperelasticRelation<SaintVenantKirchhoff<dim>>;
 
+/// Hyperelastic law of the compressible neo-Hookean model.
 template <std::size_t dim>
 using NeoHookeanRelation = HyperelasticRelation<NeoHookean<dim>>;
 
 
-// =============================================================================
-//  Static concept verification
-// =============================================================================
-
-// SVK — constant tangent → satisfies ElasticConstitutiveRelation
+// The tangent of SaintVenantKirchhoff is constant, so its law is also a LinearLaw.
 static_assert(Law<SVKRelation<1>>);
 static_assert(Law<SVKRelation<2>>);
 static_assert(Law<SVKRelation<3>>);
@@ -250,7 +247,7 @@ static_assert(LinearLaw<SVKRelation<1>>);
 static_assert(LinearLaw<SVKRelation<2>>);
 static_assert(LinearLaw<SVKRelation<3>>);
 
-// Neo-Hookean — state-dependent tangent → only ConstitutiveRelation
+// The tangent of NeoHookean depends on E, so its law is a Law only.
 static_assert(Law<NeoHookeanRelation<1>>);
 static_assert(Law<NeoHookeanRelation<2>>);
 static_assert(Law<NeoHookeanRelation<3>>);
