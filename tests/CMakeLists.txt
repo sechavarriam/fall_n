@@ -370,6 +370,10 @@ fall_n_add_test(TARGET fall_n_index_test
     NAME index  SOURCE tests/test_index.cpp
     LIBS NONE  LABEL unit  DOCTEST)
 
+fall_n_add_test(TARGET fall_n_rc_modulus_test
+    NAME rc_modulus  SOURCE tests/test_rc_modulus.cpp
+    LIBS NONE  LABEL unit  DOCTEST)
+
 fall_n_add_test(TARGET fall_n_kinematic_test
     NAME kinematic_policy  SOURCE tests/test_kinematic_policy.cpp
     LIBS FULL  LABEL unit  DOCTEST)
