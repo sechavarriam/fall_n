@@ -72,17 +72,17 @@ using beam_corotational_newton =
     fall_n::NonlinearAnalysis<TimoshenkoBeam3D, kin::beam::Corotational, 6, beam_corotational_policy>;
 
 using shell_small_rotation_element = MITC4Shell<>;
-using shell_corotational_element = CorotationalMITC4Shell<>;
+using shell_corotational_element = MITC4Shell<MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>;
 using shell_small_rotation_policy = SingleElementPolicy<shell_small_rotation_element>;
 using shell_corotational_policy = SingleElementPolicy<shell_corotational_element>;
 using shell_small_rotation_model =
     Model<MindlinReissnerShell3D, kin::shell::SmallRotation, 6, shell_small_rotation_policy>;
 using shell_corotational_model =
-    Model<MindlinReissnerShell3D, kin::shell::Corotational, 6, shell_corotational_policy>;
+    Model<MindlinReissnerShell3D, kin::shell::detail::Corotational, 6, shell_corotational_policy>;
 using shell_small_rotation_linear =
     fall_n::LinearAnalysis<MindlinReissnerShell3D, kin::shell::SmallRotation, 6, shell_small_rotation_policy>;
 using shell_corotational_newton =
-    fall_n::NonlinearAnalysis<MindlinReissnerShell3D, kin::shell::Corotational, 6, shell_corotational_policy>;
+    fall_n::NonlinearAnalysis<MindlinReissnerShell3D, kin::shell::detail::Corotational, 6, shell_corotational_policy>;
 
 } // namespace representative_model_solver_slices
 

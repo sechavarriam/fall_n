@@ -799,6 +799,8 @@ static_assert(Formulation<UpdatedLagrangian>);
 //
 // -----------------------------------------------------------------------------
 
+namespace detail {
+
 struct Corotational {
     static constexpr bool is_linear    = false;
     static constexpr bool has_geometric_stiffness  = false;
@@ -982,7 +984,25 @@ struct Corotational {
 
 };
 
-static_assert(Formulation<Corotational>);
+} // namespace detail
+
+/// \brief Corotational continuum formulation: experimental in fall_n 0.1.
+///
+/// Known limitation T3: this formulation has no verification against a reference
+/// solution, and its tangent freezes the rotation R during the linearization. Every use
+/// of this name raises a compile-time warning that points here; the run-time warning
+/// arrives with the message log. For verified results use kin::SmallStrain,
+/// kin::TotalLagrangian or kin::UpdatedLagrangian. The implementation is
+/// kin::detail::Corotational, which the library uses internally so that only a request
+/// for the formulation warns.
+using Corotational [[deprecated(
+    "experimental: the continuum corotational formulation is not verified in fall_n 0.1 "
+    "(known limitation T3, docs/known-limitations); use kin::SmallStrain, "
+    "kin::TotalLagrangian or kin::UpdatedLagrangian for verified results")]] =
+    detail::Corotational;
+
+
+static_assert(Formulation<detail::Corotational>);
 
 template <typename Policy, std::size_t dim, typename Derived>
     requires fall_n::math::Embeddable<dim>
@@ -991,8 +1011,8 @@ assembly_stress_voigt(
     const Eigen::MatrixBase<Derived>& stress_voigt,
     const Evaluation<dim>& gp)
 {
-    if constexpr (std::same_as<Policy, Corotational>) {
-        return Corotational::rotate_stress<dim>(
+    if constexpr (std::same_as<Policy, detail::Corotational>) {
+        return detail::Corotational::rotate_stress<dim>(
             stress_voigt, gp.rotation);
     }
     else {
@@ -1009,8 +1029,8 @@ assembly_tangent_matrix(
     const Eigen::MatrixBase<Derived>& tangent_matrix,
     const Evaluation<dim>& gp)
 {
-    if constexpr (std::same_as<Policy, Corotational>) {
-        return Corotational::rotate_tangent<dim>(
+    if constexpr (std::same_as<Policy, detail::Corotational>) {
+        return detail::Corotational::rotate_tangent<dim>(
             tangent_matrix, gp.rotation);
     }
     else {
@@ -1120,7 +1140,7 @@ struct KinematicFormulationTraits<UpdatedLagrangian> {
 };
 
 template <>
-struct KinematicFormulationTraits<Corotational> {
+struct KinematicFormulationTraits<detail::Corotational> {
     static constexpr FormulationKind kind = FormulationKind::corotational;
     static constexpr KinematicDescriptionKind description_kind = KinematicDescriptionKind::corotated;
     static constexpr ConfigurationKind assembly_configuration = ConfigurationKind::corotated;
@@ -1172,10 +1192,10 @@ struct FamilyKinematicPolicyAuditTraits<ElementFamilyKind::continuum_solid_3d, U
 };
 
 template <>
-struct FamilyKinematicPolicyAuditTraits<ElementFamilyKind::continuum_solid_3d, Corotational> {
+struct FamilyKinematicPolicyAuditTraits<ElementFamilyKind::continuum_solid_3d, detail::Corotational> {
     static constexpr bool available = true;
     static constexpr FamilyFormulationAuditScope audit_scope =
-        KinematicFormulationTraits<Corotational>::family_audit_scope;
+        KinematicFormulationTraits<detail::Corotational>::family_audit_scope;
 };
 
 

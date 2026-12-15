@@ -256,7 +256,7 @@ TEST_CASE("kinematic formulation trait audit") {
     CHECK(fall_n::kin::KinematicFormulationTraits<fall_n::kin::SmallStrain>::maturity == fall_n::kin::FormulationMaturity::implemented);
     CHECK(fall_n::kin::KinematicFormulationTraits<fall_n::kin::TotalLagrangian>::maturity == fall_n::kin::FormulationMaturity::implemented);
     CHECK(fall_n::kin::KinematicFormulationTraits<fall_n::kin::UpdatedLagrangian>::maturity == fall_n::kin::FormulationMaturity::partial);
-    CHECK(fall_n::kin::KinematicFormulationTraits<fall_n::kin::Corotational>::maturity == fall_n::kin::FormulationMaturity::partial);
+    CHECK(fall_n::kin::KinematicFormulationTraits<fall_n::kin::detail::Corotational>::maturity == fall_n::kin::FormulationMaturity::partial);
     CHECK((fall_n::kin::KinematicFormulationTraits<fall_n::kin::SmallStrain>::conjugate_pair.is_work_conjugate() &&
         fall_n::kin::KinematicFormulationTraits<fall_n::kin::TotalLagrangian>::conjugate_pair.is_work_conjugate() &&
         fall_n::kin::KinematicFormulationTraits<fall_n::kin::UpdatedLagrangian>::conjugate_pair.is_work_conjugate()));
@@ -266,7 +266,7 @@ TEST_CASE("kinematic formulation trait audit") {
             fall_n::kin::VirtualWorkCompatibilityKind::exact &&
         fall_n::kin::KinematicFormulationTraits<fall_n::kin::UpdatedLagrangian>::virtual_work_compatibility ==
             fall_n::kin::VirtualWorkCompatibilityKind::exact &&
-        fall_n::kin::KinematicFormulationTraits<fall_n::kin::Corotational>::virtual_work_compatibility ==
+        fall_n::kin::KinematicFormulationTraits<fall_n::kin::detail::Corotational>::virtual_work_compatibility ==
             fall_n::kin::VirtualWorkCompatibilityKind::unaudited_placeholder));
     CHECK((fall_n::kin::canonical_virtual_work_semantics(fall_n::kin::FormulationKind::total).is_exact() &&
         fall_n::kin::canonical_virtual_work_semantics(fall_n::kin::FormulationKind::updated).is_exact() &&
@@ -275,8 +275,8 @@ TEST_CASE("kinematic formulation trait audit") {
     CHECK((!fall_n::kin::KinematicFormulationTraits<fall_n::kin::SmallStrain>::audit_scope.supports_finite_kinematics &&
         fall_n::kin::KinematicFormulationTraits<fall_n::kin::TotalLagrangian>::audit_scope.is_reference_finite_kinematics_path() &&
         fall_n::kin::KinematicFormulationTraits<fall_n::kin::UpdatedLagrangian>::audit_scope.requires_finite_kinematics_scope_disclaimer() &&
-        fall_n::kin::KinematicFormulationTraits<fall_n::kin::Corotational>::audit_scope.has_runtime_path() &&
-        fall_n::kin::KinematicFormulationTraits<fall_n::kin::Corotational>::audit_scope.requires_finite_kinematics_scope_disclaimer()));
+        fall_n::kin::KinematicFormulationTraits<fall_n::kin::detail::Corotational>::audit_scope.has_runtime_path() &&
+        fall_n::kin::KinematicFormulationTraits<fall_n::kin::detail::Corotational>::audit_scope.requires_finite_kinematics_scope_disclaimer()));
     CHECK((fall_n::kin::canonical_formulation_audit_scope(fall_n::kin::FormulationKind::total).is_reference_finite_kinematics_path() &&
         fall_n::kin::canonical_formulation_audit_scope(fall_n::kin::FormulationKind::updated).has_validation_evidence() &&
         fall_n::kin::canonical_formulation_audit_scope(fall_n::kin::FormulationKind::small_strain).requires_finite_kinematics_scope_disclaimer() &&
@@ -289,9 +289,9 @@ TEST_CASE("kinematic formulation trait audit") {
             .requires_geometric_nonlinearity_scope_disclaimer()));
     CHECK((fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::continuum_solid_3d, fall_n::kin::TotalLagrangian> &&
         fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::continuum_solid_3d, fall_n::kin::UpdatedLagrangian> &&
-        !fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::continuum_solid_3d, fall_n::kin::Corotational> &&
+        !fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::continuum_solid_3d, fall_n::kin::detail::Corotational> &&
         fall_n::kin::FamilyReferenceGeometricNonlinearityKinematicPolicy<fall_n::kin::ElementFamilyKind::beam_1d, fall_n::kin::beam::Corotational> &&
-        fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::shell_2d, fall_n::kin::shell::Corotational> &&
+        fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::shell_2d, fall_n::kin::shell::detail::Corotational> &&
         !fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::beam_1d, fall_n::kin::TotalLagrangian>));
     CHECK((fall_n::kin::canonical_family_formulation_audit_table().size() == 12 &&
         fall_n::kin::count_normatively_supported_family_formulations(fall_n::kin::ElementFamilyKind::continuum_solid_3d) == 3 &&

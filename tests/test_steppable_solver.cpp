@@ -63,7 +63,7 @@ using ContULElem    = ContinuumElement<Policy, NDOF, fall_n::kin::UpdatedLagrang
 using BeamCRElem    = BeamElement<TimoshenkoBeam3D, 3, fall_n::kin::beam::Corotational>;
 using BeamSRElem    = BeamElement<TimoshenkoBeam3D, 3, fall_n::kin::beam::SmallRotation>;
 using ShellSRElem   = MITC4Shell<>;
-using ShellCRElem   = CorotationalMITC4Shell<>;
+using ShellCRElem   = MITC4Shell<MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>;
 using BeamCRPolicy  = SingleElementPolicy<BeamCRElem>;
 using BeamSRPolicy  = SingleElementPolicy<BeamSRElem>;
 using ShellSRPolicy = SingleElementPolicy<ShellSRElem>;
@@ -71,11 +71,11 @@ using ShellCRPolicy = SingleElementPolicy<ShellCRElem>;
 using BeamSRModel   = Model<TimoshenkoBeam3D, fall_n::kin::beam::SmallRotation, 6, BeamSRPolicy>;
 using BeamCRModel   = Model<TimoshenkoBeam3D, fall_n::kin::beam::Corotational, 6, BeamCRPolicy>;
 using ShellSRModel  = Model<MindlinReissnerShell3D, fall_n::kin::shell::SmallRotation, 6, ShellSRPolicy>;
-using ShellCRModel  = Model<MindlinReissnerShell3D, fall_n::kin::shell::Corotational, 6, ShellCRPolicy>;
+using ShellCRModel  = Model<MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational, 6, ShellCRPolicy>;
 using BeamSRLin     = fall_n::LinearAnalysis<TimoshenkoBeam3D, fall_n::kin::beam::SmallRotation, 6, BeamSRPolicy>;
 using BeamCRNLA     = fall_n::NonlinearAnalysis<TimoshenkoBeam3D, fall_n::kin::beam::Corotational, 6, BeamCRPolicy>;
 using ShellSRLin    = fall_n::LinearAnalysis<MindlinReissnerShell3D, fall_n::kin::shell::SmallRotation, 6, ShellSRPolicy>;
-using ShellCRNLA    = fall_n::NonlinearAnalysis<MindlinReissnerShell3D, fall_n::kin::shell::Corotational, 6, ShellCRPolicy>;
+using ShellCRNLA    = fall_n::NonlinearAnalysis<MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational, 6, ShellCRPolicy>;
 
 // The analyses hand PETSc pointers into themselves as callback contexts
 // (SNES function/Jacobian, TS I2Function/I2Jacobian/monitor), so they are

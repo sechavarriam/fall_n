@@ -46,7 +46,7 @@ struct ShiftedHeavisideKinematicPolicyTraits<kin::SmallStrain> {
 };
 
 template <>
-struct ShiftedHeavisideKinematicPolicyTraits<kin::Corotational> {
+struct ShiftedHeavisideKinematicPolicyTraits<kin::detail::Corotational> {
     static constexpr bool available = true;
     static constexpr bool corotates_bulk = true;
     static constexpr bool corotates_crack_frame = true;
@@ -270,7 +270,7 @@ evaluate_shifted_heaviside_kinematics_from_slot_provider(
         gp.detF = 1.0;
         return gp;
     } else if constexpr (std::same_as<KinematicPolicy,
-                                      kin::Corotational>) {
+                                      kin::detail::Corotational>) {
         gp.F =
             compute_shifted_heaviside_deformation_gradient_from_slot_provider<
                 dim>(
@@ -280,9 +280,9 @@ evaluate_shifted_heaviside_kinematics_from_slot_provider(
                 u_e);
         gp.detF = gp.F.determinant();
         gp.rotation =
-            kin::Corotational::extract_rotation<dim>(gp.F);
+            kin::detail::Corotational::extract_rotation<dim>(gp.F);
         gp.strain =
-            kin::Corotational::corotated_strain<dim>(
+            kin::detail::Corotational::corotated_strain<dim>(
                 gp.F,
                 gp.rotation)
                 .voigt_engineering();

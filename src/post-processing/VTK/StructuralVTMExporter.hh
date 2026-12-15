@@ -1158,9 +1158,9 @@ void dispatch_supported_structural(const StructuralElement& element, F&& visitor
     if (const auto* s = element.template as<MITC4Shell<>>()) { visitor(*s); return; }
     if (const auto* s = element.template as<MITC9Shell<>>()) { visitor(*s); return; }
     if (const auto* s = element.template as<MITC16Shell<>>()) { visitor(*s); return; }
-    if (const auto* s = element.template as<CorotationalMITC4Shell<>>()) { visitor(*s); return; }
-    if (const auto* s = element.template as<CorotationalMITC9Shell<>>()) { visitor(*s); return; }
-    if (const auto* s = element.template as<CorotationalMITC16Shell<>>()) { visitor(*s); return; }
+    if (const auto* s = element.template as<MITC4Shell<MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>>()) { visitor(*s); return; }
+    if (const auto* s = element.template as<MITC9Shell<MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>>()) { visitor(*s); return; }
+    if (const auto* s = element.template as<MITC16Shell<MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>>()) { visitor(*s); return; }
     throw std::runtime_error(
         std::string("StructuralVTMExporter: unsupported structural element type '")
         + element.concrete_type().name() + "'.");

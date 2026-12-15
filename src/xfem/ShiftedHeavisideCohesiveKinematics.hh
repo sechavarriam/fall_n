@@ -228,7 +228,7 @@ evaluate_shifted_heaviside_cohesive_surface_kinematics(
 {
     const Eigen::Vector3d n0 = normalized_cohesive_normal(reference_normal);
 
-    if constexpr (std::same_as<KinematicPolicy, kin::Corotational>) {
+    if constexpr (std::same_as<KinematicPolicy, kin::detail::Corotational>) {
         const Eigen::Vector3d n =
             gp.rotation.matrix() * n0;
         return {

@@ -51,38 +51,38 @@ TEST_CASE("policy traits and audit tables") {
 
     // Additional policy slots
     static_assert(fall_n::kin::Formulation<fall_n::kin::UpdatedLagrangian>);
-    static_assert(fall_n::kin::Formulation<fall_n::kin::Corotational>);
+    static_assert(fall_n::kin::Formulation<fall_n::kin::detail::Corotational>);
     static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::SmallStrain>::maturity == fall_n::kin::FormulationMaturity::implemented);
     static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::TotalLagrangian>::maturity == fall_n::kin::FormulationMaturity::implemented);
     static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::UpdatedLagrangian>::maturity == fall_n::kin::FormulationMaturity::partial);
-    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::Corotational>::maturity == fall_n::kin::FormulationMaturity::partial);
+    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::detail::Corotational>::maturity == fall_n::kin::FormulationMaturity::partial);
     static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::SmallStrain>::virtual_work_compatibility ==
                   fall_n::kin::VirtualWorkCompatibilityKind::linearized_equivalent);
     static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::TotalLagrangian>::virtual_work_compatibility ==
                   fall_n::kin::VirtualWorkCompatibilityKind::exact);
     static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::UpdatedLagrangian>::virtual_work_compatibility ==
                   fall_n::kin::VirtualWorkCompatibilityKind::exact);
-    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::Corotational>::virtual_work_compatibility ==
+    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::detail::Corotational>::virtual_work_compatibility ==
                   fall_n::kin::VirtualWorkCompatibilityKind::unaudited_placeholder);
     static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::TotalLagrangian>::audit_scope.is_reference_finite_kinematics_path());
     static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::UpdatedLagrangian>::audit_scope.requires_finite_kinematics_scope_disclaimer());
     static_assert(!fall_n::kin::KinematicFormulationTraits<fall_n::kin::SmallStrain>::audit_scope.supports_finite_kinematics);
-    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::Corotational>::audit_scope.has_runtime_path());
+    static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::detail::Corotational>::audit_scope.has_runtime_path());
     static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::TotalLagrangian>::family_audit_scope.is_reference_geometric_nonlinearity_path());
     static_assert(fall_n::kin::KinematicFormulationTraits<fall_n::kin::UpdatedLagrangian>::family_audit_scope.requires_geometric_nonlinearity_scope_disclaimer());
     static_assert(fall_n::kin::beam::BeamKinematicFormulationTraits<fall_n::kin::beam::Corotational>::audit_scope.is_reference_geometric_nonlinearity_path());
-    static_assert(fall_n::kin::shell::ShellKinematicFormulationTraits<fall_n::kin::shell::Corotational>::audit_scope.requires_geometric_nonlinearity_scope_disclaimer());
+    static_assert(fall_n::kin::shell::ShellKinematicFormulationTraits<fall_n::kin::shell::detail::Corotational>::audit_scope.requires_geometric_nonlinearity_scope_disclaimer());
     static_assert(fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::continuum_solid_3d, fall_n::kin::SmallStrain>);
     static_assert(fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::continuum_solid_3d, fall_n::kin::TotalLagrangian>);
     static_assert(fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::continuum_solid_3d, fall_n::kin::UpdatedLagrangian>);
-    static_assert(!fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::continuum_solid_3d, fall_n::kin::Corotational>);
+    static_assert(!fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::continuum_solid_3d, fall_n::kin::detail::Corotational>);
     static_assert(fall_n::kin::FamilyReferenceGeometricNonlinearityKinematicPolicy<fall_n::kin::ElementFamilyKind::continuum_solid_3d, fall_n::kin::TotalLagrangian>);
     static_assert(fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::beam_1d, fall_n::kin::beam::SmallRotation>);
     static_assert(fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::beam_1d, fall_n::kin::beam::Corotational>);
     static_assert(!fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::beam_1d, fall_n::kin::TotalLagrangian>);
     static_assert(fall_n::kin::FamilyReferenceGeometricNonlinearityKinematicPolicy<fall_n::kin::ElementFamilyKind::beam_1d, fall_n::kin::beam::Corotational>);
     static_assert(fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::shell_2d, fall_n::kin::shell::SmallRotation>);
-    static_assert(fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::shell_2d, fall_n::kin::shell::Corotational>);
+    static_assert(fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::shell_2d, fall_n::kin::shell::detail::Corotational>);
     static_assert(!fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::shell_2d, fall_n::kin::UpdatedLagrangian>);
     static_assert(!fall_n::kin::canonical_family_formulation_audit_scope(
         fall_n::kin::ElementFamilyKind::beam_1d, fall_n::kin::FormulationKind::total).supports_normatively());
@@ -822,7 +822,7 @@ TEST_CASE("compatible formulation concept") {
     // Continuum alias
     static_assert(fall_n::kin::CompatibleFormulation<fall_n::kin::SmallStrain, fall_n::kin::SmallStrain>);
     static_assert(fall_n::kin::CompatibleFormulation<fall_n::kin::TotalLagrangian, fall_n::kin::TotalLagrangian>);
-    static_assert(!fall_n::kin::CompatibleFormulation<fall_n::kin::Corotational, fall_n::kin::Corotational>);
+    static_assert(!fall_n::kin::CompatibleFormulation<fall_n::kin::detail::Corotational, fall_n::kin::detail::Corotational>);
 
     // Family-aware constraints are the normative compile-time path.
     static_assert(fall_n::kin::FamilyNormativelySupportedKinematicPolicy<fall_n::kin::ElementFamilyKind::beam_1d, fall_n::kin::beam::Corotational>);
@@ -1015,7 +1015,7 @@ TEST_CASE("Corotational rotation filter and assembly transforms") {
           -s, c - 1.0;
 
     // A rigid rotation leaves no corotated strain and an orthogonal rotation.
-    auto gp = fall_n::kin::Corotational::evaluate<2>(grad, 2, u_e);
+    auto gp = fall_n::kin::detail::Corotational::evaluate<2>(grad, 2, u_e);
     CHECK(approx(gp.detF, 1.0, 1e-10));
     CHECK(gp.strain.cwiseAbs().maxCoeff() < 1e-10);
     CHECK((gp.rotation.matrix().transpose() *
@@ -1026,7 +1026,7 @@ TEST_CASE("Corotational rotation filter and assembly transforms") {
     Eigen::Vector3d sigma_hat = Eigen::Vector3d::Zero();
     sigma_hat(0) = 1.0;
     const auto sigma_global =
-        fall_n::kin::Corotational::rotate_stress<2>(
+        fall_n::kin::detail::Corotational::rotate_stress<2>(
             sigma_hat, gp.rotation);
     CHECK((approx(sigma_global(0), 0.0, 1e-10) &&
            approx(sigma_global(1), 1.0, 1e-10) &&
@@ -1035,7 +1035,7 @@ TEST_CASE("Corotational rotation filter and assembly transforms") {
     // The rotated tangent stays finite and symmetric.
     auto C_hat = Eigen::Matrix3d::Identity();
     const auto C_global =
-        fall_n::kin::Corotational::rotate_tangent<2>(
+        fall_n::kin::detail::Corotational::rotate_tangent<2>(
             C_hat, gp.rotation);
     CHECK((C_global.allFinite() &&
            (C_global - C_global.transpose()).norm() < 1e-10));
@@ -1055,7 +1055,7 @@ TEST_CASE("Corotational agrees with SmallStrain for small deformation in 3D") {
            0.0, 0.0, 3.0e-9;
 
     const auto gp_ss = fall_n::kin::SmallStrain::evaluate<3>(grad, 3, u_e);
-    const auto gp_cr = fall_n::kin::Corotational::evaluate<3>(grad, 3, u_e);
+    const auto gp_cr = fall_n::kin::detail::Corotational::evaluate<3>(grad, 3, u_e);
     const double max_diff =
         (gp_ss.strain - gp_cr.strain).cwiseAbs().maxCoeff();
     CHECK(max_diff < 1e-14);
@@ -1086,9 +1086,9 @@ TEST_CASE("Corotational strain is invariant under a superposed rotation in 3D") 
     Q(0, 0) = c;  Q(0, 1) = -s;
     Q(1, 0) = s;  Q(1, 1) = c;
 
-    const auto gp_unrotated = fall_n::kin::Corotational::evaluate<3>(
+    const auto gp_unrotated = fall_n::kin::detail::Corotational::evaluate<3>(
         grad, 3, nodal_displacements_from_F(U));
-    const auto gp_superposed = fall_n::kin::Corotational::evaluate<3>(
+    const auto gp_superposed = fall_n::kin::detail::Corotational::evaluate<3>(
         grad, 3, nodal_displacements_from_F(Q * U));
 
     // The Biot strain of U survives the rotation, which is extracted as Q.
@@ -1118,17 +1118,17 @@ TEST_CASE("Corotational tangent action matches the rotated stress increment in 3
     C_hat(4, 5) = C_hat(5, 4) = 0.15;
 
     const auto C_global =
-        fall_n::kin::Corotational::rotate_tangent<3>(C_hat, rotation);
+        fall_n::kin::detail::Corotational::rotate_tangent<3>(C_hat, rotation);
 
     Eigen::Vector<double, 6> delta_eps_global;
     delta_eps_global << 0.003, -0.002, 0.001, 0.004, -0.005, 0.002;
 
     const auto delta_eps_hat =
-        fall_n::kin::Corotational::corotate_strain<3>(
+        fall_n::kin::detail::Corotational::corotate_strain<3>(
             delta_eps_global, rotation);
     const auto delta_sigma_hat = C_hat * delta_eps_hat;
     const auto delta_sigma_global =
-        fall_n::kin::Corotational::rotate_stress<3>(
+        fall_n::kin::detail::Corotational::rotate_stress<3>(
             delta_sigma_hat, rotation);
 
     CHECK((C_global * delta_eps_global - delta_sigma_global)

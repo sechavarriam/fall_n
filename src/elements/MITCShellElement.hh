@@ -59,6 +59,11 @@ requires fall_n::kin::shell::Formulation<KinematicPolicy> &&
              KinematicPolicy>
 class MITCShellElement {
 
+    static_assert(!std::same_as<KinematicPolicy, fall_n::kin::shell::Corotational>,
+        "kin::shell::Corotational is not available in fall_n 0.1 (known limitation T2, "
+        "docs/known-limitations): its tension stiffness is a tension-only heuristic whose "
+        "units do not match the element tangent; use kin::shell::SmallRotation");
+
     // ========================= Constants & Types =============================
 
 public:
@@ -674,17 +679,6 @@ template <typename ShellPolicy = MindlinReissnerShell3D,
           typename KinPolicy   = fall_n::kin::shell::SmallRotation>
 using MITC16Shell = MITCShellElement<16, ShellPolicy, fall_n::kin::shell::MITC16Shear, KinPolicy>;
 
-// Corotational variants
-template <typename ShellPolicy = MindlinReissnerShell3D>
-using CorotationalMITC4Shell = MITCShellElement<4, ShellPolicy, fall_n::kin::shell::MITC4Shear, fall_n::kin::shell::Corotational>;
-
-template <typename ShellPolicy = MindlinReissnerShell3D>
-using CorotationalMITC9Shell = MITCShellElement<9, ShellPolicy, fall_n::kin::shell::MITC9Shear, fall_n::kin::shell::Corotational>;
-
-template <typename ShellPolicy = MindlinReissnerShell3D>
-using CorotationalMITC16Shell = MITCShellElement<16, ShellPolicy, fall_n::kin::shell::MITC16Shear, fall_n::kin::shell::Corotational>;
-
-
 // =============================================================================
 //  FiniteElement concept verification
 // =============================================================================
@@ -700,8 +694,8 @@ static_assert(FiniteElement<MITC9Shell<>>,
 static_assert(FiniteElement<MITC16Shell<>>,
     "MITC16Shell must satisfy FiniteElement");
 
-static_assert(FiniteElement<CorotationalMITC4Shell<>>,
-    "CorotationalMITC4Shell must satisfy FiniteElement");
+static_assert(FiniteElement<MITC4Shell<MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>>,
+    "MITC4Shell with the corotational shell implementation must satisfy FiniteElement");
 
 
 #endif // FALL_N_MITC_SHELL_ELEMENT_HH

@@ -266,7 +266,7 @@ private:
             }
         }
 
-        const auto R = kin::Corotational::extract_rotation<dim>(
+        const auto R = kin::detail::Corotational::extract_rotation<dim>(
             math::Tensor2<dim>{F});
         return (R.matrix() * axis_).normalized();
     }

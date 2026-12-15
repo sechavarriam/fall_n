@@ -133,6 +133,8 @@ static_assert(Formulation<SmallRotation>);
 //
 // =============================================================================
 
+namespace detail {
+
 struct Corotational {
 
     static constexpr bool is_linear   = false;
@@ -395,7 +397,23 @@ private:
     }
 };
 
-static_assert(Formulation<Corotational>);
+} // namespace detail
+
+/// \brief Corotational shell formulation: not available in fall_n 0.1.
+///
+/// Known limitation T2: the implementation (kin::shell::detail::Corotational) adds a
+/// tension stiffness that is a tension-only heuristic whose units do not match the rest
+/// of the element tangent. Until it is corrected (planned for 0.2, see
+/// docs/future-changes), this public name is only a tag: a shell element that names it
+/// as its formulation fails to compile with a message that points here. Use
+/// kin::shell::SmallRotation.
+struct Corotational {
+    static constexpr bool is_linear = false;
+    static constexpr bool has_geometric_stiffness = true;
+};
+
+
+static_assert(Formulation<detail::Corotational>);
 
 template <typename Policy>
 struct ShellKinematicFormulationTraits;
@@ -411,7 +429,7 @@ struct ShellKinematicFormulationTraits<SmallRotation> {
 };
 
 template <>
-struct ShellKinematicFormulationTraits<Corotational> {
+struct ShellKinematicFormulationTraits<detail::Corotational> {
     static constexpr FormulationKind formulation_kind =
         FormulationKind::corotational;
     static constexpr FamilyFormulationAuditScope audit_scope =
@@ -432,10 +450,19 @@ struct FamilyKinematicPolicyAuditTraits<ElementFamilyKind::shell_2d, shell::Smal
 };
 
 template <>
+struct FamilyKinematicPolicyAuditTraits<ElementFamilyKind::shell_2d, shell::detail::Corotational> {
+    static constexpr bool available = true;
+    static constexpr FamilyFormulationAuditScope audit_scope =
+        shell::ShellKinematicFormulationTraits<shell::detail::Corotational>::audit_scope;
+};
+
+// The tag passes the family constraint of the element so that the element's own
+// static_assert, which names limitation T2, is the diagnostic the user sees.
+template <>
 struct FamilyKinematicPolicyAuditTraits<ElementFamilyKind::shell_2d, shell::Corotational> {
     static constexpr bool available = true;
     static constexpr FamilyFormulationAuditScope audit_scope =
-        shell::ShellKinematicFormulationTraits<shell::Corotational>::audit_scope;
+        shell::ShellKinematicFormulationTraits<shell::detail::Corotational>::audit_scope;
 };
 
 }  // namespace fall_n::kin

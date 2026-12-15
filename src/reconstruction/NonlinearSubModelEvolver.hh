@@ -2715,7 +2715,7 @@ using TotalLagrangianNonlinearSubModelEvolver =
 using UpdatedLagrangianNonlinearSubModelEvolver =
     BasicNonlinearSubModelEvolver<kin::UpdatedLagrangian>;
 using CorotationalNonlinearSubModelEvolver =
-    BasicNonlinearSubModelEvolver<kin::Corotational>;
+    BasicNonlinearSubModelEvolver<kin::detail::Corotational>;
 
 static_assert(LocalModelAdapter<NonlinearSubModelEvolver>,
     "NonlinearSubModelEvolver must satisfy the LocalModelAdapter concept");

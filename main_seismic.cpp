@@ -499,7 +499,7 @@ int main(int argc, char** argv) {
     using SmallStrainBeam = BeamElement<TimoshenkoBeam3D, 3, fall_n::kin::beam::SmallRotation>;
     using CorotBeam       = BeamElement<TimoshenkoBeam3D, 3, fall_n::kin::beam::Corotational>;
     using SmallStrainShell = MITC4Shell<>;
-    using CorotShell       = CorotationalMITC4Shell<>;
+    using CorotShell       = MITC4Shell<MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>;
 
     switch (form) {
         case Formulation::LinearElastic:

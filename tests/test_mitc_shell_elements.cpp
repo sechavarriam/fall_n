@@ -67,7 +67,7 @@ struct MITC4Fixture {
 
     auto make_original() { return ShellElement<MindlinReissnerShell3D>{&geom, material}; }
     auto make_mitc4() { return MITC4Shell<>{&geom, material}; }
-    auto make_corot_mitc4() { return CorotationalMITC4Shell<>{&geom, material}; }
+    auto make_corot_mitc4() { return MITC4Shell<MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>{&geom, material}; }
 };
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -102,7 +102,7 @@ struct MITC9Fixture {
     }
 
     auto make_element() { return MITC9Shell<>{&geom, material}; }
-    auto make_corot() { return CorotationalMITC9Shell<>{&geom, material}; }
+    auto make_corot() { return MITC9Shell<MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>{&geom, material}; }
 };
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -150,7 +150,7 @@ struct MITC16Fixture {
     }
 
     auto make_element() { return MITC16Shell<>{&geom, material}; }
-    auto make_corot() { return CorotationalMITC16Shell<>{&geom, material}; }
+    auto make_corot() { return MITC16Shell<MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>{&geom, material}; }
 };
 
 // A free shell has 6 zero eigenvalues (rigid body modes) and no negative ones.
@@ -651,28 +651,28 @@ TEST_CASE("plain shell internal force equals K u with drilling rotations on a di
 }
 
 TEST_CASE("corotational MITC4 tangent matches the internal force along the rotations") {
-    check_corotational_rotation_columns<DistortedTiltedShellFixture<2, CorotationalMITC4Shell<>>>();
+    check_corotational_rotation_columns<DistortedTiltedShellFixture<2, MITC4Shell<MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>>>();
 }
 
 TEST_CASE("corotational MITC9 tangent matches the internal force along the rotations") {
-    check_corotational_rotation_columns<DistortedTiltedShellFixture<3, CorotationalMITC9Shell<>>>();
+    check_corotational_rotation_columns<DistortedTiltedShellFixture<3, MITC9Shell<MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>>>();
 }
 
 TEST_CASE("corotational MITC16 tangent matches the internal force along the rotations") {
-    check_corotational_rotation_columns<DistortedTiltedShellFixture<4, CorotationalMITC16Shell<>>>();
+    check_corotational_rotation_columns<DistortedTiltedShellFixture<4, MITC16Shell<MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>>>();
 }
 
 TEST_CASE("corotational MITC4 rigid rotation about the normal is force-free on a distorted tilted element") {
     check_corotational_rigid_rotation_about_normal<
-        DistortedTiltedShellFixture<2, CorotationalMITC4Shell<>>>();
+        DistortedTiltedShellFixture<2, MITC4Shell<MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>>>();
 }
 
 TEST_CASE("corotational MITC9 rigid rotation about the normal is force-free on a distorted tilted element") {
     check_corotational_rigid_rotation_about_normal<
-        DistortedTiltedShellFixture<3, CorotationalMITC9Shell<>>>();
+        DistortedTiltedShellFixture<3, MITC9Shell<MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>>>();
 }
 
 TEST_CASE("corotational MITC16 rigid rotation about the normal is force-free on a distorted tilted element") {
     check_corotational_rigid_rotation_about_normal<
-        DistortedTiltedShellFixture<4, CorotationalMITC16Shell<>>>();
+        DistortedTiltedShellFixture<4, MITC16Shell<MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational>>>();
 }

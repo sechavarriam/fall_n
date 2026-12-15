@@ -141,7 +141,7 @@ TEST_CASE("small-strain path sees a finite rigid-rotation strain") {
 }
 
 TEST_CASE("corotational path filters a rigid rotation") {
-    const auto coro = evaluate<fall_n::kin::Corotational>(rigid_rotation_displacement());
+    const auto coro = evaluate<fall_n::kin::detail::Corotational>(rigid_rotation_displacement());
     CHECK(coro.strain.norm() < 1.0e-12);
     // The deformation gradient stays proper.
     CHECK(approx(coro.detF, 1.0, 1.0e-12));
@@ -206,7 +206,7 @@ TEST_CASE("corotational cohesive surface rotates the crack normal without area s
     R(1, 0) = std::sin(angle);
     R(1, 1) = std::cos(angle);
     const auto corot_surface =
-        surface<fall_n::kin::Corotational>(Eigen::Vector3d::UnitX(), R);
+        surface<fall_n::kin::detail::Corotational>(Eigen::Vector3d::UnitX(), R);
     CHECK(corot_surface.normal.isApprox(R * Eigen::Vector3d::UnitX()));
     CHECK(approx(corot_surface.area_scale, 1.0));
     CHECK(!corot_surface.geometric_tangent_is_complete);

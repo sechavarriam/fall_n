@@ -210,7 +210,7 @@ template <typename Policy, std::size_t dim>
         kin.almansi = fall_n::math::almansi(gp.F);
         kin.infinitesimal = diagnostic_infinitesimal_strain();
     }
-    else if constexpr (std::same_as<Policy, Corotational>) {
+    else if constexpr (std::same_as<Policy, detail::Corotational>) {
         kin.is_corotated = true;
         kin.infinitesimal = detail::strain_tensor<dim>(gp.strain);
         kin.green_lagrange = fall_n::math::green_lagrange(gp.F);

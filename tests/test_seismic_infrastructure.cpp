@@ -214,7 +214,7 @@ TEST_CASE("section_snapshots of an elastic shell carry shell data and no fibers"
 
     MindlinShellMaterial slab{25000.0, 0.2, 0.15};
     auto slab_material = Material<MindlinReissnerShell3D>{slab, ElasticUpdate{}};
-    CorotationalMITC4Shell<> shell{&fix.geom, slab_material};
+    MITC4Shell<MindlinReissnerShell3D, fall_n::kin::shell::detail::Corotational> shell{&fix.geom, slab_material};
 
     StructuralElement se{shell};
 
