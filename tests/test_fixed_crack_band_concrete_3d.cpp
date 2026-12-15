@@ -121,3 +121,81 @@ TEST_CASE("rotated tension follows the principal direction") {
     // the response is transformed back to global shear
     CHECK(std::abs(stress[5]) > 1.0e-2);
 }
+
+TEST_CASE("exported crack k carries the opening along its own normal") {
+    const auto concrete = make_concrete();
+    const double eps_cr = concrete.cracking_strain();
+    auto alpha = FixedCrackBandConcrete3DState{};
+
+    concrete.commit(alpha, make_strain(0.0, 0.0, 6.0 * eps_cr));
+    concrete.commit(alpha, make_strain(3.0 * eps_cr, 0.0, 4.0 * eps_cr));
+
+    fall_n::mat::FieldSnapshot out;
+    fields(alpha, out);
+    REQUIRE(out.num_cracks == 2);
+    CHECK(std::abs((*out.crack_normal_1)[2]) == doctest::Approx(1.0));
+    CHECK(*out.crack_strain_1 / eps_cr == doctest::Approx(3.0));
+    CHECK(*out.crack_strain_max_1 / eps_cr == doctest::Approx(5.0));
+    CHECK(std::abs((*out.crack_normal_2)[0]) == doctest::Approx(1.0));
+    CHECK(*out.crack_strain_2 / eps_cr == doctest::Approx(2.0));
+    CHECK(*out.crack_strain_max_2 / eps_cr == doctest::Approx(2.0));
+}
+
+TEST_CASE("a second crack in an unstrained direction starts from the tensile strength") {
+    // Crack 1 opens across x. A biaxial strain with shear then stretches y without starting a
+    // crack, because its principal direction is at 45 degrees from the first normal. The
+    // second crack opens across z, which has had no strain before: it must soften from f_t
+    // like a first crack, and y must keep the damage of its own history.
+    const auto concrete = make_concrete();
+    const double E = 30000.0, ft = 2.0;
+    const double eps_cr = concrete.cracking_strain();
+    const double y_peak = 20.0 * eps_cr;
+
+    auto alpha = FixedCrackBandConcrete3DState{};
+    concrete.commit(alpha, make_strain(15.0 * eps_cr, 0.0, 0.0));
+    concrete.commit(alpha, make_strain(y_peak, y_peak, 0.0, 0.0, 0.0, 2.0 * y_peak));
+    REQUIRE(alpha.num_cracks == 1);
+
+    const double eps_z = 1.01 * eps_cr;
+    auto virgin = FixedCrackBandConcrete3DState{};
+    const double first = concrete.stress(make_strain(0.0, 0.0, eps_z), virgin)[2];
+    REQUIRE(first > 0.98 * ft);
+
+    const double second = concrete.stress(make_strain(0.0, 0.0, eps_z), alpha)[2];
+    CHECK(second == doctest::Approx(first).epsilon(1.0e-10));
+
+    // Reloading y after the second crack follows the damaged secant of y, with and without it.
+    const double eps_y = 0.5 * eps_cr;
+    const double y_before = concrete.stress(make_strain(0.0, eps_y, 0.0), alpha)[1];
+    REQUIRE(y_before < 0.2 * E * eps_y);
+    concrete.commit(alpha, make_strain(0.0, 0.0, eps_z));
+    REQUIRE(alpha.num_cracks == 2);
+    const double y_after = concrete.stress(make_strain(0.0, eps_y, 0.0), alpha)[1];
+    CHECK(y_after == doctest::Approx(y_before).epsilon(1.0e-10));
+}
+
+TEST_CASE("the history of the uncracked axes turns like a normal strain") {
+    // Crack across x, then y stretched to 20 ε_cr under shear. A second crack at 45 degrees
+    // between y and z starts from half of that strain, as ε(θ) = ε_y cos²θ + ε_z sin²θ gives,
+    // and so does the direction at right angles to it.
+    const auto concrete = make_concrete();
+    const double eps_cr = concrete.cracking_strain();
+    const double y_peak = 20.0 * eps_cr;
+
+    auto alpha = FixedCrackBandConcrete3DState{};
+    concrete.commit(alpha, make_strain(15.0 * eps_cr, 0.0, 0.0));
+    concrete.commit(alpha, make_strain(y_peak, y_peak, 0.0, 0.0, 0.0, 2.0 * y_peak));
+    REQUIRE(alpha.num_cracks == 1);
+    const double x_history = alpha.kappa[0];
+
+    const double p = 1.01 * eps_cr;
+    concrete.commit(alpha, make_strain(0.0, 0.5 * p, 0.5 * p, p));
+    REQUIRE(alpha.num_cracks == 2);
+    const Eigen::Vector3d diagonal = Eigen::Vector3d{0.0, 1.0, 1.0}.normalized();
+    REQUIRE(std::abs(alpha.crack_normals[1].dot(diagonal)) == doctest::Approx(1.0));
+
+    CHECK(alpha.kappa[0] == x_history);
+    CHECK(alpha.kappa[1] == doctest::Approx(0.5 * y_peak).epsilon(1.0e-12));
+    CHECK(alpha.kappa[2] == doctest::Approx(0.5 * y_peak).epsilon(1.0e-12));
+    CHECK(alpha.crack_strain_max[1] == doctest::Approx(0.5 * y_peak - eps_cr).epsilon(1.0e-12));
+}

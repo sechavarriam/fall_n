@@ -25,7 +25,8 @@
 ///
 /// The arrays of three are indexed by the axes of the crack basis of the law, whose first axis
 /// is the first crack normal. An axis is updated at every commit while it carries a crack, and
-/// at any commit where its normal strain exceeds the cracking strain ε_cr.
+/// at any commit where its normal strain exceeds the cracking strain ε_cr. The second crack turns
+/// the other two axes about the first one, and their history turns with them.
 struct FixedCrackBandConcrete3DState {
     /// Voigt vector of six components.
     using Vec6 = Eigen::Matrix<double, 6, 1>;
@@ -100,8 +101,12 @@ static_assert(FieldSource<FixedCrackBandConcrete3DState>);
 ///   σ'_a = max((1 − d_a) E, r_t E) ε'_a     for ε'_a ≥ 0,
 ///   σ'_a = c_a σ_KP(ε'_a)                    for ε'_a < 0,
 ///   τ'_ab = max(√(β_a β_b), √((1 − d_a)(1 − d_b))) G γ'_ab,
-/// and σ = R σ' Rᵀ. The damage of an axis follows an exponential crack-band curve
-/// [BazantOh1983_CrackBandConcrete]:
+/// and σ = R σ' Rᵀ. An axis without a crack also softens once its normal strain passes ε_cr, which
+/// happens when the principal direction is too close to a stored normal to start a crack. When
+/// the second crack turns e₁ and e₂ to e₁' and e₂', their κ turns like a normal strain,
+///   κ'_a = (e'_a · e₁)² κ₁ + (e'_a · e₂)² κ₂,
+/// so the new crack starts from the history of its own direction. The damage of an axis follows an
+/// exponential crack-band curve [BazantOh1983_CrackBandConcrete]:
 ///   d(κ) = 1 − f_t exp(−(κ − ε_cr)/ε_f)/(E κ)  for κ > ε_cr,   ε_f = G_f/(f_t h),
 /// clamped to [0, 1 − r_t]. σ_KP is the unconfined Kent–Park envelope with peak f'c at ε_c0,
 /// descending slope Z and residual r_c f'c [KentPark1971_FlexuralMembersConfinedConcrete]. Its
@@ -574,6 +579,31 @@ private:
         return basis;
     }
 
+    /// Turns the history of e₁ and e₂ to the basis of a state in which the second crack started.
+    ///
+    /// κ'_a = (e'_a · e₁)² κ₁ + (e'_a · e₂)² κ₂, the normal strain along e'_a of a strain with
+    /// normal strains κ₁ and κ₂ and no shear between e₁ and e₂. It is exact when both maxima were
+    /// reached at one such strain and an estimate otherwise. The damage and the largest opening
+    /// follow from κ'.
+    ///
+    /// \param next   trial state with the second crack, updated in place
+    /// \param alpha  committed state with one crack
+    void turn_uncracked_axes(state_type& next, const state_type& alpha) const noexcept
+    {
+        const Mat3 from = crack_basis(alpha);
+        const Mat3 to = crack_basis(next);
+        for (int a = 1; a < 3; ++a) {
+            double kappa = 0.0;
+            for (int b = 1; b < 3; ++b) {
+                const double cosine = to.col(a).dot(from.col(b));
+                kappa += cosine * cosine * alpha.kappa[b];
+            }
+            next.kappa[a] = kappa;
+            next.damage[a] = damage_from_kappa(kappa);
+            next.crack_strain_max[a] = std::max(kappa - crack_onset_strain(), 0.0);
+        }
+    }
+
     /// Strain in the crack basis, ε' = Rᵀ ε R in engineering Voigt form [-].
     [[nodiscard]] Vec6 local_strain_components(
         const strain_type& strain,
@@ -690,13 +720,16 @@ private:
         for (Eigen::Index i = 2; i >= 0; --i) {
             add_crack_if_needed(next, principal.vectors.col(i), principal.values(i));
         }
+        if (alpha.num_cracks == 1 && next.num_cracks > 1) {
+            turn_uncracked_axes(next, alpha);
+        }
 
         const Vec6 local_strain = local_strain_components(strain, next);
         for (int i = 0; i < 3; ++i) {
             const double eps_i = local_strain(i);
             if (next.num_cracks > i || eps_i > crack_onset_strain()) {
                 next.kappa[static_cast<std::size_t>(i)] =
-                    std::max(alpha.kappa[static_cast<std::size_t>(i)], eps_i);
+                    std::max(next.kappa[static_cast<std::size_t>(i)], eps_i);
                 next.damage[static_cast<std::size_t>(i)] =
                     damage_from_kappa(
                         next.kappa[static_cast<std::size_t>(i)]);
@@ -704,7 +737,7 @@ private:
                     std::max(eps_i - crack_onset_strain(), 0.0);
                 next.crack_strain_max[static_cast<std::size_t>(i)] =
                     std::max(
-                        alpha.crack_strain_max[static_cast<std::size_t>(i)],
+                        next.crack_strain_max[static_cast<std::size_t>(i)],
                         next.crack_strain[static_cast<std::size_t>(i)]);
                 next.crack_closed[static_cast<std::size_t>(i)] = eps_i <= 0.0;
             }
