@@ -170,6 +170,10 @@ fall_n_add_test(TARGET fall_n_ground_motion_parsers_test
     NAME ground_motion_parsers  SOURCE tests/test_ground_motion_parsers.cpp
     LIBS FULL  LABEL unit  DOCTEST)
 
+fall_n_add_test(TARGET fall_n_explicit_instantiation_test
+    NAME explicit_instantiation  SOURCE tests/test_explicit_instantiation.cpp
+    LIBS FULL  LABEL unit  DOCTEST)
+
 fall_n_add_test(TARGET fall_n_l_shaped_building_test
     NAME l_shaped_building  SOURCE tests/test_l_shaped_building.cpp
     LIBS FULL  LABEL unit  DOCTEST)

@@ -306,12 +306,12 @@ public:
 
     [[nodiscard]] const std::string& physical_group() const noexcept
     {
-        return geometry_->physical_group();
+        return geometry_->group();
     }
 
     [[nodiscard]] bool has_physical_group() const noexcept
     {
-        return geometry_->has_physical_group();
+        return geometry_->has_group();
     }
 
     [[nodiscard]] Eigen::VectorXd extract_element_dofs(Vec u_local)

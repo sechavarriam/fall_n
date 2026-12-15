@@ -132,8 +132,8 @@ public:
   constexpr auto sieve_id() const noexcept { return geometry_->plex_id(); };
   constexpr auto node_p(std::size_t i) const noexcept { return geometry_->node_p(i); };
 
-  const std::string& physical_group() const noexcept { return geometry_->physical_group(); }
-  bool has_physical_group() const noexcept { return geometry_->has_physical_group(); }
+  const std::string& physical_group() const noexcept { return geometry_->group(); }
+  bool has_physical_group() const noexcept { return geometry_->has_group(); }
 
   // ── Post-processing: type-erased Gauss-point field export ──────
   //
@@ -238,12 +238,12 @@ public:
 
     if constexpr (dim == 1){
       for (i = 0; i < num_nodes(); ++i)
-        H(0, i) = geometry_->H(i, X);
+        H(0, i) = geometry_->shape(i, X);
     }
     else if constexpr (dim == 2){
       for (i = 0; i < num_nodes(); ++i){
-        H(0, k    ) = geometry_->H(i, X);
-        H(1, k + 1) = geometry_->H(i, X);
+        H(0, k    ) = geometry_->shape(i, X);
+        H(1, k + 1) = geometry_->shape(i, X);
         k += dim;
       }
     }

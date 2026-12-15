@@ -790,10 +790,10 @@ public:
         requires (std::constructible_from<element_type, fall_n::mesh::Cell<dim>*, MaterialT>)
         : domain_(std::addressof(domain))
     {
-        elements_.reserve(domain_->num_elements());
+        elements_.reserve(domain_->num_cells());
 
-        for (auto &geom : domain_->elements()) {
-            const auto& group = geom.physical_group();
+        for (auto &geom : domain_->cells()) {
+            const auto& group = geom.group();
 
             if (auto it = material_map.find(group); it != material_map.end()) {
                 elements_.emplace_back(element_type{std::addressof(geom), it->second});
