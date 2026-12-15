@@ -1003,7 +1003,9 @@ def requires_members(text: str) -> list[tuple[str, int]]:
                 k = balanced(after, "{", "}")
         else:
             k = balanced(k, "{", "}")
-        body = re.sub(r"\}\s*->\s*[\w:]+", "}", code[start:k])   # { e } -> concept
+        # { e } -> concept: the concept is not a member; blanked so offsets keep their line
+        body = re.sub(r"\}\s*->\s*[\w:]+", lambda c: "}" + " " * (len(c.group(0)) - 1),
+                      code[start:k])
         for n in re.finditer(r"(?:\.|->|::)\s*(?:template\s+)?([A-Za-z_]\w*)\b(?!\s*::)", body):
             found.append((n.group(1), text.count("\n", 0, start + n.start(1)) + 1))
     return found

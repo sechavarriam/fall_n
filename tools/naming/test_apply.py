@@ -560,6 +560,7 @@ def check_locals():
 
 REQUIRES_TEXT = """template <class G>
 concept Shape = requires(const G& g) {
+    { g.area()     } -> std::convertible_to<double>;
     { g.moment_y() } -> std::convertible_to<double>;
 };
 template <class E> struct Holder {
@@ -579,7 +580,7 @@ def check_requires():
     sys.path.insert(0, str(HERE))
     import apply
     found = sorted(set(apply.requires_members(REQUIRES_TEXT)))
-    want = [("dim", 11), ("moment_y", 3), ("topological_dim", 7)]
+    want = [("area", 3), ("dim", 12), ("moment_y", 4), ("topological_dim", 8)]
     if found != want:
         print(f"requires_members: expected {want}, got {found}")
         return 1
