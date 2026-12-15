@@ -4298,7 +4298,6 @@ cov:B6aw:16,B6aw,alias,InelasticUpdate,fall_n::mat::InelasticUpdate,,code,[cover
 cov:B6aw:17,B6aw,alias,RelationType,fall_n::mat::detail::RelationType,constitutive_integrators,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B6aw:18,B6aw,alias,ContinuumKinematicsT,fall_n::mat::detail::ContinuumKinematicsT,constitutive_integrators,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B6aw:19,B6aw,function,commit_protocol_step,fall_n::mat::commit_protocol_step,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
-cov:B6aw:20,B6aw,function,requires,fall_n::mat::requires,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 cov:B6aw:21,B6aw,type,NoInternalState,fall_n::mat::NoInternalState,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B6aw:22,B6aw,type,InternalStateOf,fall_n::mat::InternalStateOf,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B6aw:23,B6aw,alias,InternalStateOf_t,fall_n::mat::InternalStateOf_t,,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
