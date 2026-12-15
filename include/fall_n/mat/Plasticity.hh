@@ -114,9 +114,9 @@ concept VonMisesComposition =
 /// \tparam Flow            models FlowRule for num_components and YieldF: AssociatedFlow
 /// \tparam YieldFn         models YieldFunction for num_components, YieldF and Hardening, and
 ///                         UnitSlopeYield; EquivalentYield (f = q − σ_y) by default
-/// \tparam ReturnAlg       models ReturnMapping for this law (checked by a static_assert where
-///                         stress, tangent or commit is instantiated); RadialReturn by default,
-///                         which needs a LinearHardening
+/// \tparam ReturnAlg       models ReturnMapping for this law (checked where stress, tangent or
+///                         commit is instantiated); RadialReturn by default, which needs a
+///                         LinearHardening
 template <
     class    MaterialPolicy,
     typename YieldF,
