@@ -1391,11 +1391,13 @@ private:
         constexpr int max_returns = 50;
         bool flow = false;
         bool converged = true;
-        for (int k = 0; k < max_returns; ++k) {
+        bool settled = false;
+        for (int k = 0; k < max_returns && !settled; ++k) {
             const Vec6 intact = st.num_cracks == 0 ? eps_elastic : intact_strain(r);
             const auto plastic = plastic_return(intact, st);
             converged = converged && plastic.converged;
             if (!plastic.active) {
+                settled = true;
                 break;
             }
             flow = true;
@@ -1406,14 +1408,13 @@ private:
             st.ep3 = plastic.ep3;
             update_cracks(st, eps_elastic, state.crack_strain_max);
             r = secant_response(eps_elastic, st, state);
-            if (st.num_cracks == 0 || correction.norm() <= atol) {
-                break;
-            }
+            settled = st.num_cracks == 0 || correction.norm() <= atol;
         }
+        converged = converged && settled;
         st.eps_plastic = eps_total - eps_elastic;
 
-        // Step 3: crack formation, also in trial evaluations, so that no point cracks all at once
-        // at commit and leaves a large initial residual in the next step.
+        // Step 3: crack formation, also in trial evaluations: many points cracking at once at
+        // commit would leave a large initial residual in the next step.
         st.crack_closed = r.cracks.closed;
         if (st.num_cracks < 3 && forms_crack(r, eps_elastic, st)) {
             update_cracks(st, eps_elastic, state.crack_strain_max);
@@ -1576,9 +1577,8 @@ private:
     /// \param eps_total ε, total strain, Voigt order [-].
     /// \param state     History at the start of the evaluation.
     /// \return The result of evaluate.
-    /// \throws fall_n::util::DomainError when the plastic return to the uniaxial or the biaxial
-    ///         surface did not converge, so that the solver shortens the step instead of using
-    ///         that stress.
+    /// \throws fall_n::util::DomainError when the plastic return did not converge, so that the
+    ///         solver shortens the step instead of using that stress.
     [[nodiscard]] Evaluation evaluate_trial_(
         const Vec6& eps_total,
         const KoBatheState3D& state) const
@@ -1586,8 +1586,7 @@ private:
         auto result = evaluate(eps_total, state);
         if (!result.converged) {
             throw fall_n::util::DomainError(
-                "KoBatheConcrete3D: the plastic return to the uniaxial or "
-                "biaxial surface did not converge");
+                "KoBathe3D: the plastic return to the failure surfaces did not converge");
         }
         return result;
     }
