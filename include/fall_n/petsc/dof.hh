@@ -38,11 +38,16 @@ inline PetscInt local_dof(
 
 /// Global index of one component of the DOFs of a DMPlex point, through the local-to-global map.
 ///
+/// The local-to-global map of a DMPlex gives a negative value for a constrained component,
+/// which the global vector does not hold. Callers test the result for a negative value, not
+/// for −1 alone.
+///
 /// \param local_section   Local section of the DM.
 /// \param local_to_global Local-to-global map of the DM.
 /// \param sieve_point     Point of the DMPlex.
 /// \param component       Component of the point.
-/// \return The global index, or −1 when local_dof gives −1.
+/// \return The global index; −1 when local_dof gives −1, and a negative value when the component
+///         is constrained.
 inline PetscInt global_dof(
     PetscSection local_section,
     ISLocalToGlobalMapping local_to_global,
