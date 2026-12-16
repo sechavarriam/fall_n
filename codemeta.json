@@ -41,6 +41,7 @@
   "author": [
     {
       "@type": "Person",
+      "@id": "https://orcid.org/0000-0002-8265-1178",
       "givenName": "Sebastián",
       "familyName": "Echavarría-Montaña",
       "affiliation": {
@@ -50,6 +51,7 @@
     },
     {
       "@type": "Person",
+      "@id": "https://orcid.org/0000-0002-2718-6234",
       "givenName": "Luis A.",
       "familyName": "Lara-Valencia",
       "affiliation": {
@@ -61,6 +63,7 @@
       "@type": "Person",
       "givenName": "Mauricio A.",
       "familyName": "Osorio-Lema",
+      "url": "https://mathscinet.ams.org/mathscinet/MRAuthorID/967371",
       "affiliation": {
         "@type": "Organization",
         "name": "Universidad Nacional de Colombia"
