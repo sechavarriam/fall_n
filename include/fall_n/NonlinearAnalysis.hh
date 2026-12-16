@@ -1310,7 +1310,7 @@ public:
         setup();
         if (!active_ || !apply_fn_ || !f_ref_) {
             throw std::logic_error(
-                "NonlinearAnalysis::apply_incremental_control_parameter "
+                "NonlinearAnalysis::apply_control "
                 "requires begin_incremental(...) first");
         }
         apply_fn_(p, f_ref_, f_ext_, model_);
@@ -1577,7 +1577,7 @@ public:
     template <typename CS>
     bool solve_incremental(int num_steps, int max_bisections, CS scheme) {
         static_assert(solve::Control<CS, ModelT>,
-            "CS must satisfy IncrementalControlPolicy<CS, ModelT>");
+            "CS must satisfy solve::Control<CS, ModelT>");
 
         begin_incremental(num_steps, max_bisections, std::move(scheme));
         bool all_ok = true;
@@ -1878,7 +1878,7 @@ public:
     template <typename CS>
     void begin_incremental(int num_steps, int max_bisections, CS scheme) {
         static_assert(solve::Control<CS, ModelT>,
-            "CS must satisfy IncrementalControlPolicy<CS, ModelT>");
+            "CS must satisfy solve::Control<CS, ModelT>");
 
         setup();
         VecSet(u_, 0.0);
