@@ -1,5 +1,12 @@
 #pragma once
 
+/// \file
+/// Cohesive law of the XFEM crack surface: scalar damage in the effective separation with linear
+/// or two-line softening, a contact penalty in closure, retained shear and a shear cap, with
+/// secant, consistent or finite-difference tangents and the crack-band choice of the stiffness
+/// [HillerborgModeerPetersson1976_FictitiousCrack], [Wells2001_StrongDiscontinuityCohesive],
+/// [BazantOh1983_CrackBandConcrete].
+
 #include <fall_n/xfem/jump.hh>
 #include <fall_n/mat/ShearRetention.hh>
 
@@ -12,37 +19,65 @@
 
 namespace fall_n::xfem {
 
+/// Tangent that evaluate_bilinear_cohesive_law returns in CohesiveCrackResponse::tangent.
 enum class CohesiveTangent {
+    /// The secant matrix k_n n nᵀ + k_t (I − n nᵀ), with k_n and k_t as in
+    /// evaluate_bilinear_cohesive_law.
     secant,
+    /// The closed-form derivative ∂t/∂⟦u⟧, with the derivatives of the damage on loading, of
+    /// the retained shear ratio and of the shear cap.
     consistent,
+    /// Central differences of the secant-mode traction with the fixed step
+    /// h = max(10⁻⁹, 10⁻⁶ max(|⟦u⟧|, f_t/K_n, 10⁻⁹)) [L], kept even when not finite.
     fd,
+    /// As fd, but the secant matrix replaces a difference quotient that is not finite.
     fd_fallback
 };
 
-// Forma de la rama de ablandamiento. En las dos el area bajo la curva
-// traccion-separacion completa, incluida la rampa elastica, es fracture_energy.
+/// Shape of the softening branch. For both shapes the area under the whole traction–separation
+/// curve, elastic ramp included, is G_f.
 enum class CohesiveSoftening {
-    // Una recta de f_t en delta0 a cero en deltaf = 2 Gf / f_t.
+    /// One line from f_t at δ₀ to zero at δ_f = 2 G_f / f_t
+    /// [HillerborgModeerPetersson1976_FictitiousCrack].
     linear,
-    // Dos rectas con un quiebre en la separacion
-    // softening_kink_opening_factor * Gf / f_t y la traccion
-    // softening_kink_stress_ratio * f_t. Con los valores por defecto es la
-    // curva de Petersson (1981): quiebre en f_t / 3 y 0.8 Gf / f_t, y
-    // separacion completa en 3.6 Gf / f_t cuando delta0 tiende a cero.
+    /// Two lines with a kink at the separation kink_factor · G_f / f_t and the traction
+    /// kink_ratio · f_t. With the default values it is the bilinear softening curve of concrete
+    /// of Petersson (1981), with the kink at f_t / 3 and 0.8 G_f / f_t and full separation at
+    /// 3.6 G_f / f_t as δ₀ tends to zero.
     two_line
 };
 
+/// Parameters of the cohesive law, in consistent units (MN and m in the RC models).
+///
+/// The softening is linear or two-line, and the functions named bilinear accept both shapes.
+/// validate_bilinear_cohesive_law checks the parameters at every evaluation.
 struct CohesiveParameters {
+    /// K_n, initial normal stiffness [F/L³]. The separation at peak traction is δ₀ = f_t/K_n.
     double normal_stiffness{1.0};
+    /// K_s, initial shear stiffness [F/L³].
     double shear_stiffness{1.0};
+    /// f_t, tensile strength, the peak normal traction [F/L²].
     double tensile_strength{1.0};
+    /// G_f, fracture energy, the area under the traction–separation curve [F/L].
     double fracture_energy{1.0};
+    /// β, weight of the slip in δ_eff = √(⟨δ_n⟩² + β²|δ_t|²) [-], ≥ 0.
     double mode_mixity_weight{1.0};
+    /// K_c, penalty stiffness of a negative opening, t_n = K_c δ_n [F/L³].
     double contact_stiffness{1.0};
+    /// Floor of the retained shear ratio, in [0, 1] [-]. It raises the residual and
+    /// large-opening ratios of shear_retention.
     double residual_shear{0.0};
+    /// Cap on the norm of the tangential traction |t_t| [F/L²], infinite for none.
     double shear_cap{std::numeric_limits<double>::infinity()};
+    /// Tangent returned by the law (default secant).
     CohesiveTangent tangent_mode{
         CohesiveTangent::secant};
+    /// Retained shear ratio β_s of mat::retention, which multiplies K_s.
+    ///
+    /// The law passes the positive opening ⟨δ_n⟩ [L] as the opening strain, δ_n as the normal
+    /// strain and δ₀ as the cracking strain, so the decay length w_d and the closure reference
+    /// are lengths here. The default (exponential, with zero ratios) gives
+    /// β_s = max(1 − d, residual_shear), floored at 10⁻⁸.
     mat::ShearRetention shear_retention{
         .kind = mat::CrackShearTransferLawKind::
             exponential,
@@ -52,23 +87,36 @@ struct CohesiveParameters {
         .closure_shear_gain = 1.0,
         .max_closed_ratio = 1.0,
         .closure_scale = 1.0};
-    // Los tres campos siguientes solo los lee la forma two_line. El valor
-    // por defecto (linear) deja la ley historica bit a bit.
+    /// Shape of the softening branch (default linear). Only two_line reads kink_ratio and
+    /// kink_factor.
     CohesiveSoftening softening{CohesiveSoftening::linear};
+    /// ψ, traction at the kink over f_t [-], in (0, 1) for two_line.
     double kink_ratio{1.0 / 3.0};
+    /// Separation at the kink over G_f/f_t [-], so that δ_k = kink_factor · G_f/f_t.
     double kink_factor{0.8};
 };
 
-// Puntos de la envolvente traccion-separacion: pico en delta0, quiebre en
-// delta_kink con traccion kink_stress_ratio * f_t y separacion completa en
-// deltaf. En la forma linear el quiebre coincide con deltaf.
+/// Corners of the traction–separation envelope: the peak f_t at δ₀, the kink ψ f_t at δ_k and
+/// zero traction from δ_f on. For linear softening δ_k = δ_f and ψ = 0.
 struct CohesiveSofteningEnvelope {
+    /// δ₀ = f_t/K_n, separation at the peak traction [L].
     double delta_0{0.0};
+    /// δ_k, separation at the kink [L].
     double delta_k{0.0};
+    /// δ_f, separation at zero traction [L].
     double delta_f{0.0};
+    /// ψ, traction at the kink over f_t [-], the same quantity as CohesiveParameters::kink_ratio.
     double kink_ratio{0.0};
 };
 
+/// Corners of the envelope of the law `p`.
+///
+/// Linear softening has δ_f = 2 G_f/f_t. For two_line, δ_k = kink_factor · G_f/f_t and δ_f
+/// follows from the area of the envelope,
+///     G_f = f_t/2 · (δ_k − ψ δ₀ + ψ δ_f).
+///
+/// \pre K_n > 0, f_t > 0 and, for two_line, ψ > 0 (not checked here,
+///      validate_bilinear_cohesive_law checks them)
 [[nodiscard]] inline CohesiveSofteningEnvelope cohesive_softening_envelope(
     const CohesiveParameters& p) noexcept
 {
@@ -81,9 +129,8 @@ struct CohesiveSofteningEnvelope {
                 .kink_ratio = 0.0};
     }
 
-    // Area bajo la envolvente igual a Gf:
-    //   Gf = f_t / 2 * (delta_kink - psi * delta0 + psi * deltaf),
-    // de donde sale deltaf una vez fijado el quiebre.
+    // The area under the envelope equals G_f, G_f = f_t/2 · (δ_k − ψ δ₀ + ψ δ_f), which gives
+    // δ_f once the kink is fixed.
     const double psi = p.kink_ratio;
     const double delta_kink =
         p.kink_factor * p.fracture_energy /
@@ -98,19 +145,33 @@ struct CohesiveSofteningEnvelope {
             .kink_ratio = psi};
 }
 
+/// History of a cohesive point.
 struct CohesiveCrackState {
+    /// κ, the largest effective separation δ_eff reached [L]. The damage is a function of κ.
     double max_separation{0.0};
 };
 
+/// Response of the cohesive law at one point: traction, secant, tangent, history and damage.
 struct CohesiveCrackResponse {
+    /// t, cohesive traction in the global frame [F/L²].
     Eigen::Vector3d traction = Eigen::Vector3d::Zero();
+    /// Secant matrix with t = secant · ⟦u⟧ [F/L³].
     Eigen::Matrix3d secant = Eigen::Matrix3d::Zero();
+    /// Tangent of CohesiveParameters::tangent_mode [F/L³].
     Eigen::Matrix3d tangent = Eigen::Matrix3d::Zero();
+    /// History after this evaluation, κ' = max(κ, δ_eff), stored only when the step commits.
     CohesiveCrackState state{};
+    /// δ_eff at the evaluated jump [L].
     double separation{0.0};
+    /// d(κ') in [0, 1] [-].
     double damage{0.0};
 };
 
+/// Checks the parameters of the cohesive law.
+///
+/// \throws std::invalid_argument when K_n, K_s, f_t, G_f or K_c is not positive, β < 0,
+///         residual_shear is outside [0, 1] or shear_cap is not positive; for linear softening
+///         when δ₀ ≥ δ_f; for two_line when ψ is outside (0, 1) or δ₀ < δ_k < δ_f fails
 inline void validate_bilinear_cohesive_law(
     const CohesiveParameters& p)
 {
@@ -153,6 +214,16 @@ inline void validate_bilinear_cohesive_law(
     }
 }
 
+/// Damage d(κ) of the envelope, written as t = (1 − d) K_n κ.
+///
+/// d = 0 for κ ≤ δ₀ and 1 for κ ≥ δ_f. In between, for linear softening
+///     d = δ_f (κ − δ₀) / (κ (δ_f − δ₀)),
+/// and for two_line d = 1 − r(κ) δ₀/κ, with r the envelope traction over f_t, linear on each
+/// branch.
+///
+/// \param p      parameters of the law
+/// \param kappa  κ, the largest effective separation [L]
+/// \throws std::invalid_argument for invalid parameters (validate_bilinear_cohesive_law)
 [[nodiscard]] inline double cohesive_damage_from_history(
     const CohesiveParameters& p,
     double kappa)
@@ -170,14 +241,13 @@ inline void validate_bilinear_cohesive_law(
     }
 
     if (p.softening == CohesiveSoftening::linear) {
-        // Standard scalar cohesive damage: t = (1-d) K delta follows the
-        // linear softening envelope from tensile_strength at delta0 to zero
-        // at deltaf.
+        // Scalar cohesive damage: t = (1 − d) K_n κ follows the linear softening
+        // envelope from f_t at δ₀ to zero at δ_f.
         return deltaf * (kappa - delta0) / (kappa * (deltaf - delta0));
     }
 
-    // Same damage format on the two-line envelope: (1-d) K kappa equals the
-    // envelope traction, written as a fraction of tensile_strength.
+    // Same damage form on the two-line envelope: (1 − d) K_n κ equals the envelope
+    // traction r f_t.
     const double psi = envelope.kink_ratio;
     const double delta_kink = envelope.delta_k;
     const double traction_ratio =
@@ -187,6 +257,9 @@ inline void validate_bilinear_cohesive_law(
     return 1.0 - traction_ratio * delta0 / kappa;
 }
 
+/// Derivative dd/dκ of cohesive_damage_from_history [1/L], zero outside (δ₀, δ_f).
+///
+/// \throws std::invalid_argument for invalid parameters (validate_bilinear_cohesive_law)
 [[nodiscard]] inline double cohesive_damage_history_derivative(
     const CohesiveParameters& p,
     double kappa)
@@ -203,9 +276,8 @@ inline void validate_bilinear_cohesive_law(
         return deltaf * delta0 / ((deltaf - delta0) * kappa * kappa);
     }
 
-    // d = 1 - r(kappa) delta0 / kappa with r linear on each branch, so
-    // dd/dkappa = delta0 (r - kappa r') / kappa^2 and r - kappa r' is
-    // constant on each branch.
+    // d = 1 − r(κ) δ₀/κ with r linear on each branch, so dd/dκ = δ₀ (r − κ r')/κ² and
+    // r − κ r' is constant on each branch.
     const double psi = envelope.kink_ratio;
     const double delta_kink = envelope.delta_k;
     const double branch_constant =
@@ -215,6 +287,21 @@ inline void validate_bilinear_cohesive_law(
     return delta0 * branch_constant / (kappa * kappa);
 }
 
+/// Cohesive parameters whose initial stiffness is that of a band of width h of the bulk material.
+///
+/// K_n = s E/h, K_s = s G/h and K_c = s_c E/h, each floored at 10⁻¹², with
+/// h = max(characteristic_length, 10⁻¹²) [BazantOh1983_CrackBandConcrete]. The other members
+/// keep their defaults (linear softening, secant tangent, no shear cap).
+///
+/// \param elastic_modulus              E [F/L²]
+/// \param shear_modulus                G [F/L²]
+/// \param tensile_strength             f_t [F/L²]
+/// \param fracture_energy              G_f [F/L]
+/// \param characteristic_length        h, band width [L]
+/// \param penalty_scale                s, factor of the normal and shear stiffness [-]
+/// \param mode_mixity_weight           β [-]
+/// \param compression_stiffness_scale  s_c, factor of the contact stiffness [-]
+/// \param residual_shear_fraction      floor of the retained shear ratio [-]
 [[nodiscard]] inline CohesiveParameters
 make_crack_band_consistent_cohesive_law(
     double elastic_modulus,
@@ -243,11 +330,17 @@ make_crack_band_consistent_cohesive_law(
     };
 }
 
+/// Fracture energy in MN/m from N/mm (1 N/mm = 10⁻³ MN/m).
 [[nodiscard]] inline double n_per_mm_to_mn_per_m(double value) noexcept
 {
     return 1.0e-3 * value;
 }
 
+/// make_crack_band_consistent_cohesive_law for moduli and strength in MPa, G_f in N/mm and h in m.
+///
+/// The solid models of fall_n take lengths and jumps in metres and stresses in MPa = MN/m², so
+/// G_f is turned from the N/mm of the concrete literature into MN/m. The separations δ₀ and
+/// δ_f then come out in metres, and the law avoids a factor 1000 in its ductility.
 [[nodiscard]] inline CohesiveParameters
 make_metre_jump_crack_band_consistent_cohesive_law_from_mpa_n_per_mm(
     double elastic_modulus_mpa,
@@ -260,11 +353,6 @@ make_metre_jump_crack_band_consistent_cohesive_law_from_mpa_n_per_mm(
     double compression_stiffness_scale = 1.0,
     double residual_shear_fraction = 0.0)
 {
-    // Global solid models in fall_n use coordinates and displacement jumps in
-    // metres while retaining MPa as MN/m^2 for stresses. Therefore Gf must be
-    // converted from the concrete-literature convention N/mm to MN/m. This
-    // keeps delta_f = 2 Gf / f_t in metres and prevents an accidental 1000x
-    // ductility/stiffness shift in XFEM interface laws.
     return make_crack_band_consistent_cohesive_law(
         elastic_modulus_mpa,
         shear_modulus_mpa,
@@ -281,11 +369,26 @@ make_metre_jump_crack_band_consistent_cohesive_law_from_mpa_n_per_mm(
 
 namespace fall_n::xfem::detail {
 
+/// Retained shear ratio β_s and its gradient with respect to the jump.
 struct ShearSlope {
+    /// β_s [-].
     double ratio{0.0};
+    /// ∂β_s/∂⟦u⟧ [1/L].
     Eigen::Vector3d gradient = Eigen::Vector3d::Zero();
 };
 
+/// β_s of mat::retention for the inputs the cohesive law passes, with its gradient ∂β_s/∂⟦u⟧.
+///
+/// It repeats retention for the opening ⟨δ_n⟩ as the opening strain, δ_n as the normal strain,
+/// δ₀ as the cracking strain and no strut shield, and differentiates the active branch: the
+/// exponential opening floor, the stirrup floor (flat once capped at 1), the closure-gated
+/// smoothstep and the intact ratio 1 − d. β_s = max(floor, clamp(1 − d, 10⁻⁸, 1)), and the
+/// gradient is the one of the larger term.
+///
+/// \param p                parameters of the law
+/// \param split            the jump split along the unit normal
+/// \param damage           d [-]
+/// \param damage_gradient  ∂d/∂⟦u⟧ [1/L], zero off loading
 [[nodiscard]] inline ShearSlope
 shear_slope(
     const CohesiveParameters& p,
@@ -411,6 +514,22 @@ shear_slope(
 
 namespace fall_n::xfem {
 
+/// Cohesive traction, secant and tangent at a jump, from the committed history `state`.
+///
+/// With ⟦u⟧ = δ_n n + δ_t, δ_eff = √(⟨δ_n⟩² + β²|δ_t|²), κ' = max(κ, δ_eff) and d = d(κ'),
+///     t = k_n δ_n n + k_t δ_t,
+/// where k_n = (1 − d) K_n for δ_n ≥ 0 and K_c for δ_n < 0 (contact without damage), and
+/// k_t = min(β_s K_s, τ_max/|δ_t|) with β_s from mat::retention and τ_max the shear cap
+/// [HillerborgModeerPetersson1976_FictitiousCrack], [Wells2001_StrongDiscontinuityCohesive].
+/// The tangent follows CohesiveParameters::tangent_mode. The consistent tangent differentiates
+/// d along δ_eff only on loading (δ_eff + 10⁻¹⁴ max(κ', δ_eff, 1) ≥ κ).
+///
+/// \param p                parameters of the law
+/// \param state            committed history κ
+/// \param crack_normal     n, of any non-zero length
+/// \param normal_opening   δ_n [L]
+/// \param tangential_jump  δ_t [L]. A component along n adds to the opening.
+/// \throws std::invalid_argument for invalid parameters or a normal of length ≤ 10⁻¹⁴
 [[nodiscard]] inline CohesiveCrackResponse evaluate_bilinear_cohesive_law(
     const CohesiveParameters& p,
     const CohesiveCrackState& state,
@@ -581,6 +700,7 @@ namespace fall_n::xfem {
     return out;
 }
 
+/// History to store when the step commits, the state of `response`.
 [[nodiscard]] inline CohesiveCrackState advance_bilinear_cohesive_state(
     const CohesiveCrackResponse& response) noexcept
 {
