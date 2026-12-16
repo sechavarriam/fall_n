@@ -6,7 +6,7 @@
 /// three-dimensional space (6 Voigt components) and uniaxial stress (1 component). Implements
 /// the elastic predictor, the plastic corrector and the consistent tangent of J₂ flow theory
 /// with isotropic hardening [SimoHughes1998_ComputationalInelasticity,
-/// SimoTaylor1985_ConsistentTangent]. J2Plasticity and J2InternalVariables name the von Mises
+/// SimoTaylor1985_ConsistentTangent]. J2Plasticity and J2State name the von Mises
 /// composition with linear isotropic hardening and associated flow, and its state.
 
 #include <cmath>

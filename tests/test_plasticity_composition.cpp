@@ -21,7 +21,7 @@
 // Composed relation
 #include <fall_n/mat/Plasticity.hh>
 
-// J2 aliases (J2PlasticityRelation, J2InternalVariables)
+// J2 aliases (J2Plasticity, J2State)
 
 // MaterialInstance + named aliases
 #include <fall_n/mat/Instance.hh>
@@ -339,7 +339,7 @@ TEST_CASE("J2 aliases match the composed plasticity relation") {
     auto sigma_via_instance = mat.stress(eps);
     CHECK(approx_equal(sigma_via_instance.components(), sigma_composed.components()));
 
-    // J2InternalVariables alias accessors
+    // J2State alias accessors
     fall_n::mat::J2State<6> iv;
     iv.plastic_strain = Eigen::Vector<double, 6>::Ones() * 0.001;
     iv.hardening.eps_bar_p = 0.05;
