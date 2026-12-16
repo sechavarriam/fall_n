@@ -1,29 +1,11 @@
 #pragma once
-// =============================================================================
-//  RegularizedNewtonContinuation
-// -----------------------------------------------------------------------------
-//  Levenberg-Marquardt (pseudo-transient) regularized Newton continuation for a
-//  displacement-controlled equilibrium path with LIMIT POINTS that are
-//  convergence failures (near-singular tangent) rather than geometric snapbacks.
-//
-//  Solving  (K + mu*I) du = -R  with an adaptive mu:
-//    - mu > 0 makes a near-singular tangent RESOLVABLE, so the continuation
-//      crosses the limit point that pure Newton (mu=0) stalls at;
-//    - mu -> 0 on well-conditioned branches (e.g. elastic unloading) gives a
-//      LOCAL Newton step, which warm-started from the previous converged state
-//      stays on the physically continuous branch (no jump to a spurious
-//      higher-force equilibrium at load reversals).
-//    - mu is capped at a fraction of ||diag(K)|| so it never explodes and
-//      freezes the step at a limit point; a stagnation cutoff accepts the best
-//      regularized solution when the residual floor (e.g. penalty coupling) is
-//      reached.
-//
-//  Design: the assembly is injected at COMPILE TIME through the
-//  ContinuationBackend concept (an adapter over NonlinearAnalysis satisfies it),
-//  and the regularization schedule through the RegularizationPolicy concept.
-//  Neither the physics nor PETSc SNES are re-implemented here; the solver only
-//  drives assemble/solve/accept.
-// =============================================================================
+/// \file
+/// Natural-parameter continuation with a shifted Newton iteration per step:
+/// solve::RegularizedNewton solves (K_T + μI) δu = −R with μ scheduled by a solve::ShiftSchedule
+/// (solve::LevenbergMarquardt, solve::NoShift) and an optional solve::Deflation
+/// (solve::PowerDeflation), over a solve::Backend such as solve::AnalysisAdapter
+/// [Levenberg1944_LeastSquares] [Marquardt1963_Algorithm] [KelleyKeyes1998_PseudoTransient].
+/// solve::ContinuationReport records a step of this engine and of solve::EnergyMinimizer.
 
 #include <petscksp.h>
 #include <petscmat.h>
@@ -43,9 +25,14 @@
 
 namespace fall_n::solve {
 
-// ── Regularization policy (compile-time) ─────────────────────────────────────
-//  Schedules mu across Newton iterations.  initial() seeds it; on_accept()
-//  relaxes it after a residual decrease; on_reject() tightens it (capped).
+/// Schedule of the diagonal shift μ [F/L] across the iterations of one step.
+///
+/// initial() gives μ at the start of a step, on_accept(μ) the shift after an accepted
+/// iteration and on_reject(μ, μ_max) the shift after a rejected one, at most μ_max (see
+/// RegularizedNewton for the acceptance test). The solver also clamps μ to μ_max before every
+/// solve.
+/// \tparam P  schedule type; the three members are called on a const object and return a value
+///            convertible to double
 template <typename P>
 concept ShiftSchedule =
     requires(const P p, double mu, double mu_max) {
@@ -54,28 +41,40 @@ concept ShiftSchedule =
         { p.on_reject(mu, mu_max) } -> std::convertible_to<double>;
     };
 
-// Classic Levenberg-Marquardt schedule.
+/// Multiplicative Levenberg–Marquardt schedule [Levenberg1944_LeastSquares]
+/// [Marquardt1963_Algorithm] [More1978_LevenbergMarquardt].
+///
+/// μ ← max(floor, drop μ) after an accepted iteration and μ ← min(grow μ, μ_max) after a
+/// rejected one. With start = 0 a rejection keeps μ = 0, because the updates are
+/// multiplicative.
 struct LevenbergMarquardt {
+    /// Shift μ₀ at the start of every step, absolute rather than scaled by K_T [F/L].
     double start{1.0e-2};
-    double grow{4.0};
-    double drop{0.3};
-    double floor{0.0};
+    double grow{4.0};      ///< factor after a rejected iteration, > 1 (not checked) [-]
+    double drop{0.3};      ///< factor after an accepted iteration, in (0, 1) (not checked) [-]
+    double floor{0.0};     ///< lower bound of μ after a drop [F/L]
+    /// μ₀ = start.
     [[nodiscard]] constexpr double initial() const noexcept { return start; }
+    /// max(floor, drop μ).
     [[nodiscard]] constexpr double on_accept(double mu) const noexcept {
         return std::max(floor, mu * drop);
     }
+    /// min(grow μ, μ_max).
     [[nodiscard]] constexpr double on_reject(double mu,
                                              double mu_max) const noexcept {
         return std::min(mu * grow, mu_max);
     }
 };
 
-// Pure Newton (no regularization) — for well-conditioned continuation.
+/// Zero shift: plain Newton on K_T, for well-conditioned paths.
 struct NoShift {
+    /// 0.
     [[nodiscard]] static constexpr double initial() noexcept { return 0.0; }
+    /// 0.
     [[nodiscard]] static constexpr double on_accept(double) noexcept {
         return 0.0;
     }
+    /// 0.
     [[nodiscard]] static constexpr double on_reject(double, double) noexcept {
         return 0.0;
     }
@@ -84,17 +83,21 @@ struct NoShift {
 static_assert(ShiftSchedule<LevenbergMarquardt>);
 static_assert(ShiftSchedule<NoShift>);
 
-// ── Deflation policy (compile-time) ──────────────────────────────────────────
-//  Branch selection at load reversals.  The softening + fixed smeared crack
-//  admits multiple equilibria and plain LM can commit to the spurious HIGH-force
-//  branch.  Deflation multiplies the Newton direction by a scalar that repels the
-//  iterate from previously registered spurious roots u_i (Farrell, Birkisson &
-//  Funke).  With eta(u) = prod_i ( ||u-u_i||^-power + shift ), the deflated
-//  direction is du_G = tau du_N with
-//    tau = 1 / (1 - (grad eta / eta) . du_N)      (rank-1 Sherman-Morrison).
-//  NoDeflation is the default: the solver path is then COMPILED IDENTICALLY to
-//  the un-deflated continuation (every deflation branch sits behind
-//  `if constexpr (Defl::enabled)`).
+/// Deflation that repels the iterate from registered roots, for branch selection.
+///
+/// After a load reversal a softening law with a fixed smeared crack admits several equilibria,
+/// and the shifted Newton iteration can settle on a spurious one with a higher force. The
+/// deflated residual G(u) = η(u) R(u) keeps the other roots of R and loses the registered
+/// roots u_i. Its Newton direction is the undeflated one scaled by
+/// τ = 1 / (1 − (∇η/η)·δu_N), a rank-one Sherman–Morrison update
+/// [GolubVanLoan2013_MatrixComputations]. This is the deflation of Farrell, Birkisson and Funke
+/// (2015).
+///
+/// Requirements: D::enabled is a compile-time bool, and with false the solver discards every
+/// deflation branch through if constexpr; d.factor(u, δu, roots, work) returns τ and
+/// d.multiplier(u, roots, work) returns η(u), where roots are the registered states and work is
+/// a scratch vector of the layout of u.
+/// \tparam D  deflation type
 template <typename D>
 concept Deflation =
     requires(const D d, Vec u, Vec du, const std::vector<petsc::OwnedVec>& roots,
@@ -104,23 +107,36 @@ concept Deflation =
         { d.multiplier(u, roots, work) } -> std::convertible_to<double>;
     };
 
+/// No deflation: enabled is false and both members return 1.
 struct NoDeflation {
-    static constexpr bool enabled = false;
+    static constexpr bool enabled = false;  ///< the solver compiles no deflation branch
+    /// τ = 1.
     [[nodiscard]] double factor(Vec, Vec, const std::vector<petsc::OwnedVec>&,
                                 Vec) const noexcept { return 1.0; }
+    /// η = 1.
     [[nodiscard]] double multiplier(Vec, const std::vector<petsc::OwnedVec>&,
                              Vec) const noexcept { return 1.0; }
 };
 
+/// Power deflation operator η(u) = Π_i (‖u − u_i‖^(−p) + σ) of Farrell, Birkisson and Funke
+/// (2015), with p = power and σ = offset.
 struct PowerDeflation {
-    static constexpr bool enabled = true;
-    double power{2.0};
+    static constexpr bool enabled = true;  ///< the solver compiles its deflation branches
+    double power{2.0};       ///< exponent p of the distance to each root [-]
+    /// Additive constant σ of each factor; σ = 1 makes η → 1 far from the roots [L^(−p)].
     double offset{1.0};
-    double max_factor{50.0};
+    double max_factor{50.0}; ///< bound τ_max on |τ| [-]
 
-    // eta(u) = prod_i ( ||u-u_i||^-power + shift ).  Compared across a step
-    //  (rnew*eta(ut) vs rn*eta(u)) so LM accepts the move that escapes a spurious
-    //  basin; a plain product suffices for the few roots a reversal generates.
+    /// Value of η(u), a plain product over the registered roots; distances below 1e-30 are
+    /// raised to 1e-30.
+    ///
+    /// The solver compares ‖R(u_t)‖ η(u_t) with ‖R(u)‖ η(u) across an iteration, so it accepts
+    /// a move that leaves a spurious basin even when ‖R‖ rises.
+    /// \param u      state [L]
+    /// \param roots  registered roots u_i [L]
+    /// \param work   scratch vector of the layout of u; overwritten
+    /// \return η(u), 1 without roots
+    /// \throws petsc::Error when a PETSc call fails
     [[nodiscard]] double multiplier(Vec u, const std::vector<petsc::OwnedVec>& roots,
                              Vec work) const {
         double e = 1.0;
@@ -134,7 +150,18 @@ struct PowerDeflation {
         return e;
     }
 
-    // tau = 1 / (1 - (grad eta / eta) . du_N), clamped to +/- tau_max (sign kept).
+    /// Scale factor τ = 1 / (1 − s) of the deflated direction, s = (∇η/η)·δu.
+    ///
+    /// With d_i = ‖u − u_i‖ and m_i = d_i^(−p) + σ,
+    /// s = Σ_i −p d_i^(−p−2) (u − u_i)·δu / m_i. A root closer than 1e-30 is skipped, a
+    /// denominator |1 − s| < 1e-30 becomes ±1e-30 with its sign, and τ is clamped to
+    /// ±max_factor with its sign.
+    /// \param u      current iterate [L]
+    /// \param du_N   undeflated direction δu [L]
+    /// \param roots  registered roots u_i [L]
+    /// \param work   scratch vector of the layout of u; overwritten
+    /// \return τ, 1 without roots
+    /// \throws petsc::Error when a PETSc call fails
     [[nodiscard]] double factor(Vec u, Vec du_N,
                                 const std::vector<petsc::OwnedVec>& roots,
                                 Vec work) const {
@@ -163,10 +190,20 @@ struct PowerDeflation {
 static_assert(Deflation<NoDeflation>);
 static_assert(Deflation<PowerDeflation>);
 
-// ── Assembly backend (compile-time) ──────────────────────────────────────────
-//  Provides the physics: vector/matrix factories, control application, residual
-//  and tangent assembly, and the commit seam.  An adapter over NonlinearAnalysis
-//  (see NLAnalysisContinuationBackend below) satisfies this.
+/// Physics that a continuation engine drives: factories, control, residual, tangent and commit.
+///
+/// - b.make_vector() returns a global vector in the layout of the unknowns, b.make_matrix() a
+///   matrix for K_T;
+/// - b.apply_control(p) sets the control parameter p (load factor or prescribed displacement)
+///   without committing anything;
+/// - b.residual(u, r) writes R(u) at the applied control into r [F];
+/// - b.K_T(u, k) writes the tangent stiffness K_T(u) into k [F/L];
+/// - b.commit(u, p) installs u as the converged state at p and commits the material history.
+///
+/// residual and K_T may throw fall_n::DomainError for a trial state outside a material's
+/// domain; the engines treat it as a failed step. solve::AnalysisAdapter models this concept
+/// over NonlinearAnalysis.
+/// \tparam B  backend type, used through a non-const reference
 template <typename B>
 concept Backend =
     requires(B& b, Vec u, Vec r, Mat k, double p) {
@@ -178,64 +215,111 @@ concept Backend =
         b.commit(u, p);
     };
 
+/// Options of solve::RegularizedNewton.
 struct RegularizedOptions {
+    /// Iteration budget of a step. With the proximal pass, stage A gets max(10, max_iter/2) and
+    /// stage B the iterations left (all of them after a fallback).
     int    max_iter{120};
-    double atol{1.0e-6};
+    double atol{1.0e-6};       ///< the step converges when ‖R‖₂ ≤ atol [F]
+    /// The step converges when ‖R‖₂ ≤ rtol ‖R₀‖₂, R₀ the residual at the warm start, after the
+    /// secant predictor [-].
     double rtol{1.0e-6};
-    double shift_cap{1.0e-1};   // mu_max = mu_max_frac * ||diag(K)||
-    int    max_stall{12};          // iters without residual improvement -> stop
-    double accept_atol{1.0e-5};  // regularized solution below this = accepted
-    // Secant predictor: warm-start each step by extrapolating the last two
-    //  accepted states along the control parameter,
-    //    u_pred = u_k + s (u_k - u_{k-1}),  s = (p - p_k)/(p_k - p_{k-1}).
-    //  At a LOAD REVERSAL the plain warm-start (u_k) sits on the softened
-    //  extreme and LM can relax onto a spurious HIGH-force equilibrium (the
-    //  reversal "spike").  The secant guess already points down the elastic
-    //  UNLOADING branch, so LM converges there instead.  Off by default to
-    //  reproduce the plain warm-start continuation; the driver enables it.
+    double shift_cap{1.0e-1};  ///< μ_max = shift_cap ‖diag K_T‖₂, with K_T at the warm start [-]
+    /// The step stops after more than max_stall consecutive iterations that do not lower the
+    /// best ‖R‖₂ of the step by 0.01 %.
+    int    max_stall{12};
+    /// A step that stops without converging (stall or budget) but ends with ‖R‖₂ ≤ accept_atol
+    /// is reported converged and committed; see RegularizedNewton [F].
+    double accept_atol{1.0e-5};
+    /// Secant predictor: the warm start becomes u_k + s (u_k − u_{k−1}) with
+    /// s = (p − p_k)/(p_k − p_{k−1}) clamped to ±secant_cap. It needs two accepted steps and a
+    /// gap |p_k − p_{k−1}| > 1e-30, and it is dropped when its residual exceeds that of the plain
+    /// warm start u_k. At a load reversal the plain warm start sits on the softened extreme and
+    /// the shifted iteration can relax onto a spurious equilibrium with a higher force; the
+    /// secant guess already points down the elastic unloading branch. Off by default.
     bool   secant{false};
-    double secant_cap{4.0};  // clamp |s| so a tiny dp cannot blow up u_pred
-    // Energy line search (only effective when the Backend also models the
-    //  incremental energy, e.g. NLAnalysisEnergyBackend). The LM direction
-    //  with K + mu I positive definite is a DESCENT direction of the
-    //  incremental potential Pi (R = grad Pi), so a full step that RAISES Pi
-    //  is jumping over an energy barrier into another basin: alpha is
-    //  backtracked, and if no alpha lowers Pi (e.g. heading into a maximum of
-    //  Pi that is still a residual root) the step is REJECTED so mu grows —
-    //  the large-mu limit is gradient descent on Pi, which cannot stall at a
-    //  maximum/saddle. Off by default: bit-identical to the plain LM.
+    /// Bound on |s|, so that a small gap p_k − p_{k−1} cannot blow up the guess [-].
+    double secant_cap{4.0};
+    /// Energy line search, active only when the Backend also has incremental_energy(u, u_ref)
+    /// (solve::EnergyBackend) and ignored otherwise. With K_T + μI positive definite the shifted
+    /// direction descends the incremental potential Π, R = ∇Π, so a full step that raises Π
+    /// jumps a barrier into another basin. After an iteration passes the residual test, its
+    /// length α is halved up to max_cuts times while Π(u + α δu) − Π(u) > 0 (plus the proximal
+    /// term in stage A); the iteration is rejected, and μ grows, when Π still rises or the
+    /// residual test then fails. For large μ the direction tends to −R/μ, gradient descent on Π
+    /// [NocedalWright2006_NumericalOptimization]. Off by default.
+    /// Deviation from [Armijo1966_Minimization]: the test is plain decrease (c₁ = 0) with
+    /// backtracking factor ½.
     bool   energy_search{false};
-    int    max_cuts{4};
-    // Proximal continuation (branch selection by CONTINUITY): with
-    //  proximal_frac > 0 the step is solved in two phases. Phase A solves the
-    //  proximal point  argmin Pi(u) + kappa/2 ||u-u_n||^2  with
-    //  kappa = proximal_frac * K_rms, where K_rms is the RMS of the diagonal
-    //  of K (a per-DOF scale: the full 2-norm grows with sqrt(N) and would
-    //  inflate kappa on a real model). It convexifies and selects the basin
-    //  connected to the last accepted state; phase B (kappa = 0) polishes to
-    //  the true equilibrium. If the proximal flow does not reach stationarity
-    //  within its budget, the step is RESTORED and solved flat with the full
-    //  budget (never worse than the original loop).
-    //  0 = off (original loop untouched).
+    int    max_cuts{4};        ///< maximum halvings of α in the energy line search
+    /// Proximal pass for branch selection by continuity, off when 0 [-].
+    ///
+    /// With proximal > 0 the step first runs stage A, a proximal-point flow: each sub-step
+    /// solves argmin Π(u) + κ/2 ‖u − a‖² (residual R + κ(u − a), matrix K_T + (μ + κ)I) with
+    /// κ = proximal ‖diag K_T‖₂ / √N, the RMS of the diagonal of K_T at the warm start, a
+    /// per-DOF scale (the 2-norm grows with √N). The anchor a starts at the warm start and moves
+    /// to each converged sub-step, a backward Euler step of the gradient flow u' = −∇Π with step
+    /// 1/κ, until a sub-step moves by at most 1e-8 max(1, ‖u‖). Stage B (κ = 0) then polishes to
+    /// equilibrium. If stage A spends its budget or stalls first, u goes back to the warm start
+    /// and stage B runs as a plain solve with the full budget and μ₀.
     double proximal{0.0};
 };
 
+/// Outcome of one step of solve::RegularizedNewton or solve::EnergyMinimizer.
 struct ContinuationReport {
+    /// True when the step met its tolerance or ended with ‖R‖₂ ≤ accept_atol; exactly the steps
+    /// with true are committed.
     bool   converged{false};
+    /// Iterations of the step: shifted Newton iterations (both proximal stages counted unless
+    /// stage A fell back) or TAO iterations.
     int    num_iter{0};
-    double residual{0.0};
-    double shift{0.0};
-    // The step failed because a trial state left a material's domain
-    // (fall_n::DomainError from the residual or tangent assembly).
+    double residual{0.0};  ///< ‖R‖₂ at the end of the step; infinity after a domain error [F]
+    double shift{0.0};     ///< shift μ at the end of the step; always 0 for EnergyMinimizer [F/L]
+    /// The step failed because a trial state left a material's domain
+    /// (fall_n::DomainError from the residual or tangent assembly).
     bool   domain_error{false};
 };
 
-// ── Solver ───────────────────────────────────────────────────────────────────
+/// Natural-parameter continuation that solves each step with a shifted Newton iteration.
+///
+/// advance_to(p) applies the control p and iterates (K_T + μI) δu = −R from the warm start
+/// [Levenberg1944_LeastSquares] [Marquardt1963_Algorithm]. An iteration is accepted when ‖R‖₂
+/// decreases (the deflated residual when roots are registered); μ then relaxes by
+/// Reg::on_accept. Otherwise u is kept and μ grows by Reg::on_reject, up to
+/// μ_max = shift_cap ‖diag K_T‖₂ at the warm start. μ > 0 makes a near-singular K_T solvable,
+/// so the step crosses limit points where plain Newton stalls; μ → 0 on well-conditioned
+/// branches recovers the local Newton step, which from the last converged state stays on the
+/// continuous branch at a load reversal. The shifted step is a linearized backward Euler step
+/// of the gradient flow u' = −R with pseudo-time step 1/μ, the pseudo-transient continuation
+/// of [KelleyKeyes1998_PseudoTransient]. Options add a secant predictor, an energy line search
+/// and a proximal pass (see RegularizedOptions), and Defl adds deflation from registered roots.
+///
+/// When a step is committed. The iteration stops when ‖R‖₂ ≤ atol or ‖R‖₂ ≤ rtol ‖R₀‖₂
+/// (converged), after more than max_stall iterations without progress, or when the budget is
+/// spent. A step that stopped for a stall or the budget is still reported converged when its
+/// final ‖R‖₂ ≤ accept_atol, and advance_to commits through Backend::commit exactly the steps
+/// reported converged. With the defaults (atol 1e-6, accept_atol 1e-5) a step whose residual stalls
+/// between the two bounds becomes committed history, and the report does not tell it apart
+/// from a step that met the tolerance (known limitation). Every other step is rolled back.
+///
+/// The linear solver is a direct LU (KSPPREONLY with PCLU) on the communicator of the backend's
+/// vectors; the PETSc options database is not read.
+/// \tparam Backend  physics; models solve::Backend
+/// \tparam Reg      shift schedule; models solve::ShiftSchedule, LevenbergMarquardt by default
+/// \tparam Defl     deflation; models solve::Deflation, NoDeflation by default, with which every
+///                  deflation branch is discarded at compile time
 template <Backend Backend,
           ShiftSchedule Reg = LevenbergMarquardt,
           Deflation Defl = NoDeflation>
 class RegularizedNewton {
 public:
+    /// Allocates the work vectors and K_T through the backend and creates the LU solver; the
+    /// solution starts at u = 0.
+    /// \param backend  physics, moved into the solver
+    /// \param cfg      options
+    /// \param reg      shift schedule
+    /// \param defl     deflation operator
+    /// \throws petsc::Error when a PETSc call fails
     explicit RegularizedNewton(Backend backend,
                                            RegularizedOptions cfg = {},
                                            Reg reg = {},
@@ -251,7 +335,7 @@ public:
         u_hold_ = backend_.make_vector();  // step start / rejected iterate
         pv_     = backend_.make_vector();  // proximal work vector (u - a)
         pa_     = backend_.make_vector();  // proximal flow anchor a
-        p0_     = backend_.make_vector();  // proximal restore point (step start)
+        p0_     = backend_.make_vector();  // proximal restore point (warm start)
         w_      = backend_.make_vector();  // deflation work vector
         K_      = backend_.make_matrix();
         FALL_N_PETSC_CHECK(KSPCreate(
@@ -264,13 +348,17 @@ public:
         FALL_N_PETSC_CHECK(VecSet(u_.get(), 0.0));
     }
 
-    // Advance the equilibrium path to control parameter p, warm-started from the
-    // current solution.  Only a converged step is committed through the backend
-    // and shifts the secant history.  A step that does not converge leaves the
-    // backend, the history and solution() as they were before the call, so the
-    // caller can cut the step and retry; last_iterate() gives the rejected
-    // iterate.  A trial state outside a material's domain (fall_n::DomainError
-    // from the assembly) fails the step the same way, with domain_error set.
+    /// Advances the path to the control parameter p, warm-started from the current solution.
+    ///
+    /// A step reported converged (see the class description) is committed through
+    /// Backend::commit and shifts the secant history. Any other step commits nothing: the
+    /// secant history and solution() stay as before the call, the backend's control stays at
+    /// p until the next apply_control, and last_iterate() gives the rejected iterate, so the
+    /// caller can cut the step and retry. A fall_n::DomainError from the assembly fails the
+    /// step the same way, with domain_error set.
+    /// \param p  control parameter of the step
+    /// \return the report of the step
+    /// \throws petsc::Error when a PETSc call fails; solution() may then hold a trial iterate
     ContinuationReport advance_to(double p)
     {
         ContinuationReport result{};
@@ -293,7 +381,7 @@ public:
         backend_.commit(u_.get(), p);
 
         // Shift the secant history: the state we started from (u_hold_ = u_k)
-        //  becomes u_{k-1}; the just-accepted u_ is the new u_k at p.
+        //  becomes u_{k-1}; the just-accepted u_ becomes u_k at p.
         FALL_N_PETSC_CHECK(VecCopy(u_hold_.get(), u_prev_.get()));
         p_prev_ = p_curr_;
         p_curr_ = p;
@@ -303,22 +391,23 @@ public:
     }
 
 private:
-    // Solves the step to p without committing it.  The step start is kept in
-    //  u_hold_ before any assembly, so a failed step can always be undone.
+    /// Solves the step to p without committing it; the body of advance_to().
+    ///
+    /// The step start is copied to u_hold_ before any assembly, so a failed step can always be
+    /// undone. The reported residual and the accept_atol test use the true residual R(u), also
+    /// after the proximal pass.
+    /// \throws fall_n::DomainError from the backend's residual or tangent
     ContinuationReport solve_step_(double p)
     {
-        // Remember the state we warm-start FROM (the last accepted u_k); it
-        //  becomes u_{k-1} for the NEXT secant, and lets us recover if the
-        //  predicted guess is worse than the plain warm-start.
+        // The step start u_k: u_{k-1} of the next secant, and the fallback when the secant
+        //  guess is worse than the plain warm start.
         FALL_N_PETSC_CHECK(VecCopy(u_.get(), u_hold_.get()));
 
         backend_.apply_control(p);
 
-        // Secant predictor: extrapolate u along the control parameter so the
-        //  warm-start already lies on the branch the path is heading to (kills
-        //  the load-reversal spike).  Guarded by two accepted states and a
-        //  bounded scale.  If the extrapolation raises the residual over the
-        //  plain warm-start, fall back to u_k (never worse than no predictor).
+        // Secant predictor (see RegularizedOptions::secant): extrapolate u along the control
+        //  parameter, with two accepted states and a bounded scale. If the guess raises the
+        //  residual over the plain warm start, fall back to u_k.
         if (cfg_.secant && accepted_ >= 2 &&
             std::abs(p_curr_ - p_prev_) > 1.0e-30) {
             double s = (p - p_curr_) / (p_curr_ - p_prev_);
@@ -329,12 +418,12 @@ private:
             const double r_warm = norm_(R_.get());
             FALL_N_PETSC_CHECK(VecAXPY(u_.get(), s, du_.get()));  // u_k + s*(Δ)
             backend_.residual(u_.get(), R_.get());
-            if (norm_(R_.get()) > r_warm) {              // predictor no ayudó
+            if (norm_(R_.get()) > r_warm) {              // the guess did not help
                 FALL_N_PETSC_CHECK(VecCopy(u_hold_.get(), u_.get()));
             }
         }
 
-        // mu_max from the stiffness scale ||diag(K)|| at the warm-start.
+        // mu_max from the stiffness scale ||diag(K_T)||_2 at the warm-start.
         backend_.K_T(u_.get(), K_.get());
         FALL_N_PETSC_CHECK(MatGetDiagonal(K_.get(), dg_.get()));
         PetscReal diagn = 0.0;
@@ -347,21 +436,15 @@ private:
         int it = 0;
         bool converged = false;
 
-        //  Continuación PROXIMAL (opt-in, proximal_frac > 0): la fase A
-        //  resuelve el paso proximal
-        //      argmin_u  Pi(u) + kappa/2 ||u - u_n||^2
-        //  (residuo R + kappa (u-u_n), tangente K + kappa I).  kappa
-        //  convexifica el potencial incremental y sesga la solución hacia la
-        //  rama CONEXA con el último estado aceptado: selección de rama por
-        //  CONTINUIDAD (la versión por-paso del mu por-iteración del LM;
-        //  pseudo-transient continuation en forma de punto proximal).  La
-        //  fase B (kappa = 0) pule desde esa cuenca hasta el equilibrio
-        //  verdadero.  Con proximal_frac = 0 la fase A no existe y el lazo
-        //  es idéntico al original.
-        //  kappa se escala con el K_ii representativo POR grado de libertad
-        //  (RMS del diagonal): la norma-2 completa crece con sqrt(N) y en un
-        //  modelo real inflaría kappa en órdenes de magnitud respecto de la
-        //  rigidez de cada DOF (mu_max conserva su convención histórica).
+        // Proximal pass (see RegularizedOptions::proximal). Stage A solves
+        //     argmin_u  Pi(u) + kappa/2 ||u - a||^2
+        //  (residual R + kappa (u - a), matrix K_T + kappa I). kappa convexifies the
+        //  incremental potential and biases the solution toward the basin connected to the
+        //  last accepted state: branch selection by continuity, the per-step counterpart of the
+        //  per-iteration mu, pseudo-transient continuation in proximal-point form. Stage B
+        //  (kappa = 0) polishes from that basin to equilibrium. With proximal = 0 stage A does
+        //  not run. kappa scales with the RMS of diag(K_T), a per-DOF stiffness; the full
+        //  2-norm grows with sqrt(N). mu_max keeps the 2-norm scale.
         PetscInt prox_n = 1;
         FALL_N_PETSC_CHECK(VecGetSize(dg_.get(), &prox_n));
         const double diag_rms =
@@ -370,25 +453,24 @@ private:
             cfg_.proximal > 0.0
                 ? cfg_.proximal * std::max<double>(diag_rms, 1.0e-30)
                 : 0.0;
-        //  El ancla del flujo proximal AVANZA con cada sub-paso convergido
-        //  (backward-Euler del flujo de gradiente u' = -grad Pi con paso
-        //  1/kappa): un único paso proximal anclado en u_n se queda a mitad
-        //  de camino cuando la cuenca está lejos; el flujo la recorre.
+        // The anchor a advances with each converged sub-step (backward Euler on the gradient
+        //  flow u' = -grad Pi with step 1/kappa): one proximal step anchored at the warm start
+        //  stops halfway when the basin is far, and the flow walks the rest.
         if (kappa_full > 0.0) {
             FALL_N_PETSC_CHECK(VecCopy(u_.get(), pa_.get()));
-            FALL_N_PETSC_CHECK(VecCopy(u_.get(), p0_.get()));  // punto de restauración
+            FALL_N_PETSC_CHECK(VecCopy(u_.get(), p0_.get()));  // restore point
         }
+        // Residual at x, plus the proximal term kappa (x - a) when kappa > 0.
         const auto eval_residual = [&](Vec x, Vec r, double kappa) {
             backend_.residual(x, r);
             if (kappa > 0.0) {
                 FALL_N_PETSC_CHECK(
-                    VecWAXPY(pv_.get(), -1.0, pa_.get(), x));  // x - ancla
+                    VecWAXPY(pv_.get(), -1.0, pa_.get(), x));  // x - a
                 FALL_N_PETSC_CHECK(VecAXPY(r, kappa, pv_.get()));
             }
         };
+        // Proximal part of the stage-A energy merit, kappa/2 (||xt - a||^2 - ||x - a||^2).
         const auto prox_energy_delta = [&](Vec xt, Vec x, double kappa) {
-            //  kappa/2 (||xt - a||^2 - ||x - a||^2): el término proximal del
-            //  mérito energético de la fase A.
             FALL_N_PETSC_CHECK(
                 VecWAXPY(pv_.get(), -1.0, pa_.get(), xt));
             PetscReal nt = 0.0;
@@ -402,6 +484,8 @@ private:
                     static_cast<double>(nx) * static_cast<double>(nx));
         };
 
+        // The loop runs stage A (proximal) and then stage B (plain); without the proximal pass
+        //  only stage B runs.
         for (int phase = (kappa_full > 0.0 ? 0 : 1); phase < 2; ++phase) {
             const double kappa = (phase == 0) ? kappa_full : 0.0;
             const int it_cap = (phase == 0)
@@ -410,11 +494,11 @@ private:
             if (phase == 0) {
                 eval_residual(u_.get(), R_.get(), kappa);
             } else if (kappa_full > 0.0) {
-                eval_residual(u_.get(), R_.get(), 0.0);  // residuo verdadero
+                eval_residual(u_.get(), R_.get(), 0.0);  // true residual
             }
             bool phase_conv = false;
             bool flow_stationary = false;
-            for (;;) {   // lazo de FLUJO proximal (una vuelta si kappa = 0)
+            for (;;) {   // proximal flow loop; a single pass when kappa = 0
             double r_best = std::max(norm_(R_.get()), 1.0e-30);
             int stag = 0;
             phase_conv = false;
@@ -439,6 +523,10 @@ private:
                 FALL_N_PETSC_CHECK(KSPSolve(ksp_.get(), R_.get(), du_.get()));
                 if constexpr (Defl::enabled) {
                     if (!roots_.empty()) {
+                        // The factor scales the shifted direction, so the step solves
+                        //  (eta (K_T + (mu + kappa) I) + R grad(eta)^T) du_G = -eta R, with
+                        //  R the residual of the stage: the shifted system of the deflated
+                        //  residual with the shift scaled by eta.
                         const double tau =
                             defl_.factor(u_.get(), du_.get(), roots_, w_.get());
                         FALL_N_PETSC_CHECK(
@@ -449,6 +537,7 @@ private:
                     VecWAXPY(ut_.get(), 1.0, du_.get(), u_.get()));     // u+du
                 eval_residual(ut_.get(), R_.get(), kappa);
                 double rnew = norm_(R_.get());
+                // Residual test of the trial iterate against the current one.
                 const auto residual_accept = [&](double rnew_) {
                     if constexpr (Defl::enabled) {
                         if (!roots_.empty()) {
@@ -467,6 +556,8 @@ private:
                     }
                 };
                 bool accept_step = residual_accept(rnew);
+                // Energy line search (see RegularizedOptions::energy_search), compiled only
+                //  for a backend with incremental_energy.
                 if constexpr (requires(Backend& b, Vec x, Vec y) {
                                   { b.incremental_energy(x, y) }
                                       -> std::convertible_to<double>;
@@ -505,11 +596,10 @@ private:
                 }
             }
             if (phase != 0 || !phase_conv || it >= it_cap) break;
-            //  ¿Flujo estacionario?  Si el sub-paso proximal convergió con
-            //  ||u - ancla|| ~ 0, entonces grad Pi ~ 0 en un punto ESTABLE
-            //  del flujo (los máximos/sillas repelen la iteración); si no,
-            //  el ancla avanza (backward-Euler) y se resuelve el siguiente
-            //  sub-paso.
+            // Is the flow stationary? When the proximal sub-step converged with
+            //  ||u - a|| ~ 0, grad Pi ~ 0 at a point the flow reaches, which is not a maximum
+            //  or saddle (those repel the iteration); otherwise the anchor advances (backward
+            //  Euler) and the next sub-step is solved.
             {
                 FALL_N_PETSC_CHECK(
                     VecWAXPY(pv_.get(), -1.0, pa_.get(), u_.get()));
@@ -519,18 +609,16 @@ private:
                 if (static_cast<double>(step_n) <=
                     1.0e-8 * std::max(1.0, static_cast<double>(u_n))) {
                     flow_stationary = true;
-                    break;  // estacionario: el flujo llegó a un mínimo
+                    break;  // stationary: the flow reached a minimum
                 }
                 FALL_N_PETSC_CHECK(VecCopy(u_.get(), pa_.get()));
-                eval_residual(u_.get(), R_.get(), kappa);  // re-anclado
+                eval_residual(u_.get(), R_.get(), kappa);  // re-anchored
             }
             }
             if (phase == 0 && !flow_stationary) {
-                //  SALVAGUARDA: el flujo se agotó (presupuesto o estancamiento)
-                //  a mitad de camino. Ese estado intermedio está sesgado por
-                //  kappa y NO debe llegar al accept(): se restaura el arranque
-                //  del paso y la fase B corre como resolución plana con
-                //  presupuesto completo (nunca peor que el lazo original).
+                // Fallback: the flow ran out of budget or stalled halfway. That intermediate
+                //  state is biased by kappa and must not be committed, so the warm start is
+                //  restored and stage B runs as a plain solve with the full budget.
                 FALL_N_PETSC_CHECK(VecCopy(p0_.get(), u_.get()));
                 it = 0;
                 mu = reg_.initial();
@@ -538,58 +626,76 @@ private:
             }
             converged = phase_conv;
         }
-        //  El piso de aceptación y el residuo reportado son SIEMPRE del
-        //  residuo verdadero (la fase A converge sobre el proximal).
+        // The acceptance floor and the reported residual always use the true residual
+        //  (stage A converges on the proximal one).
         if (kappa_full > 0.0) {
             backend_.residual(u_.get(), R_.get());
         }
         const double rfinal = norm_(R_.get());
+        // Known limitation: a stalled or budget-limited step below accept_atol counts as
+        //  converged, and advance_to commits it.
         if (!converged && rfinal <= cfg_.accept_atol) converged = true;
         return {converged, it, rfinal, mu};
     }
 
 public:
+    /// Current solution u in the backend's global layout [L]: the last committed state, or the
+    /// state injected by set_solution() or restore(). Owned by the solver.
     [[nodiscard]] Vec solution() const noexcept { return u_.get(); }
-    // Iterate the last advance_to ended at: the committed solution after a
-    //  converged step, the rejected iterate after a failed one. Read it
-    //  before any other call that changes the solver.
+    /// Iterate the last advance_to ended at: the committed solution after a converged step,
+    /// the rejected iterate after a failed one [L]. Read it before any other call that changes
+    /// the solver. Owned by the solver.
     [[nodiscard]] Vec last_iterate() const noexcept {
         return last_converged_ ? u_.get() : u_hold_.get();
     }
+    /// The backend the solver drives.
     [[nodiscard]] Backend& backend() noexcept { return backend_; }
 
-    // ── Branch-selection / retry API ─────────────────────────────────────────
-    //  Drives the driver's detect-restore-retry loop across a reversal. All of
-    //  these leave the default (NoDeflation) continuation behaviour untouched:
-    //  registered roots only matter inside `if constexpr (Defl::enabled)`.
+    // Branch selection and retry. A driver detects a spurious step, restores a checkpoint and
+    //  retries with the spurious root registered. Registered roots act only when Defl is
+    //  enabled; with NoDeflation these members change nothing in the iteration.
+
+    /// Registers a root to deflate.
+    /// \param r  state to repel [L]; copied into a vector made by the backend
+    /// \throws petsc::Error when a PETSc call fails
     void add_root(Vec r) {
         petsc::OwnedVec v = backend_.make_vector();
         FALL_N_PETSC_CHECK(VecCopy(r, v.get()));
         roots_.push_back(std::move(v));
     }
+    /// Drops every registered root.
     void clear_roots() noexcept { roots_.clear(); }
+    /// Number of registered roots.
     [[nodiscard]] std::size_t num_roots() const noexcept {
         return roots_.size();
     }
 
-    // Overwrite the current solution and reset the secant history, so the next
-    //  advance_to warm-starts cleanly from the injected state.
+    /// Overwrites the current solution and clears the secant history, so the next advance_to
+    /// warm-starts from u without extrapolation. The backend is not touched.
+    /// \param u  state to start from [L]; copied
+    /// \throws petsc::Error when a PETSc call fails
     void set_solution(Vec u) {
         FALL_N_PETSC_CHECK(VecCopy(u, u_.get()));
         accepted_ = 0;
     }
 
+    /// Replaces the options; they apply from the next advance_to.
     void set_options(const RegularizedOptions& cfg) noexcept { cfg_ = cfg; }
+    /// Replaces the shift schedule; it applies from the next advance_to.
     void set_schedule(const Reg& reg) noexcept { reg_ = reg; }
 
-    // Cheap checkpoint of the continuation state (solution + secant history) so a
-    //  spurious step can be rolled back and retried.
+    /// Copy of the solver vectors of the continuation (solution and secant history), so a
+    /// spurious step can be rolled back and retried. It holds no material history.
     struct NewtonCheckpoint {
+        /// u: the solution; u_prev: the second-last accepted state of the secant history [L].
+        /// Both are owned copies.
         petsc::OwnedVec u{}, u_prev{};
-        double time{0.0};
-        double prior_time{0.0};
-        int    num_accepted{0};
+        double time{0.0};        ///< control parameter p_k of the last accepted state
+        double prior_time{0.0};  ///< control parameter p_{k−1} of the state before it
+        int    num_accepted{0};  ///< accepted steps in the secant history, at most 2
     };
+    /// Captures the solution and the secant history in a NewtonCheckpoint.
+    /// \throws petsc::Error when a PETSc call fails
     [[nodiscard]] NewtonCheckpoint checkpoint() {
         NewtonCheckpoint s;
         s.u      = backend_.make_vector();
@@ -601,6 +707,12 @@ public:
         s.num_accepted = accepted_;
         return s;
     }
+    /// Restores the solution and the secant history from a checkpoint.
+    ///
+    /// The committed material history of the backend is not restored; the caller restores it
+    /// separately. Roots, options and last_iterate() are left as they are.
+    /// \param s  checkpoint made by checkpoint() of a solver on the same backend layout
+    /// \throws petsc::Error when a PETSc call fails
     void restore(const NewtonCheckpoint& s) {
         FALL_N_PETSC_CHECK(VecCopy(s.u.get(),      u_.get()));
         FALL_N_PETSC_CHECK(VecCopy(s.u_prev.get(), u_prev_.get()));
@@ -610,6 +722,7 @@ public:
     }
 
 private:
+    /// ‖v‖₂; the PETSc return code is not checked.
     [[nodiscard]] double norm_(Vec v) const
     {
         PetscReal n = 0.0;
@@ -617,14 +730,18 @@ private:
         return static_cast<double>(n);
     }
 
-    Backend backend_;
-    RegularizedOptions cfg_;
-    Reg  reg_;
-    Defl defl_;
+    Backend backend_;          ///< physics, owned
+    RegularizedOptions cfg_;   ///< options
+    Reg  reg_;                 ///< shift schedule
+    Defl defl_;                ///< deflation operator
+    /// Work vectors: u_ solution, R_ residual, du_ direction, ut_ trial iterate, dg_ diagonal
+    /// of K_T, u_prev_ second-last accepted state, u_hold_ step start (then rejected iterate),
+    /// w_ deflation scratch, pv_ proximal scratch, pa_ proximal anchor, p0_ warm start kept by
+    /// the proximal pass.
     petsc::OwnedVec u_{}, R_{}, du_{}, ut_{}, dg_{}, u_prev_{}, u_hold_{}, w_{},
                     pv_{}, pa_{}, p0_{};
-    petsc::OwnedMat K_{};
-    petsc::OwnedKSP ksp_{};
+    petsc::OwnedMat K_{};      ///< tangent stiffness K_T, shifted in place before each solve
+    petsc::OwnedKSP ksp_{};    ///< direct LU solver
     std::vector<petsc::OwnedVec> roots_{};  // registered spurious roots (deflation)
     double p_curr_{0.0};   // control of the last accepted state (secant u_k)
     double p_prev_{0.0};   // control of the state before that (secant u_{k-1})
@@ -632,42 +749,59 @@ private:
     bool   last_converged_{true};  // outcome of the last advance_to
 };
 
-// ── Adapter: NonlinearAnalysis -> ContinuationBackend ────────────────────────
-//  Thin, header-only bridge.  Templated on the analysis type so it composes with
-//  any NonlinearAnalysis instantiation without a virtual layer.
+/// Adapts a NonlinearAnalysis to solve::Backend, header-only and without a virtual layer.
+///
+/// Each member forwards to the analysis: make_vector to make_vector, make_matrix to make_K_T,
+/// apply_control to apply_control, residual to assemble_residual, K_T to assemble_K_T and
+/// commit to accept. accept installs u as the analysis solution, commits the material state
+/// when the analysis's commit rule is on, records the step at p as converged and notifies the
+/// observers.
+/// \tparam AnalysisT  NonlinearAnalysis instantiation, or any type with those members; it must
+///                    outlive the adapter
 template <typename AnalysisT>
 class AnalysisAdapter {
 public:
+    /// Binds the adapter to an analysis, kept by pointer.
+    /// \pre begin_incremental() has run on the analysis before apply_control is called
+    ///      (checked by the analysis, which throws std::logic_error)
     explicit AnalysisAdapter(AnalysisT& analysis) noexcept
         : analysis_(&analysis) {}
 
+    /// Global vector of the analysis's unknown layout, set to 0.
     [[nodiscard]] petsc::OwnedVec make_vector() const
     {
         return analysis_->make_vector();
     }
+    /// Matrix for K_T in the layout of the analysis's DM.
     [[nodiscard]] petsc::OwnedMat make_matrix() const
     {
         return analysis_->make_K_T();
     }
+    /// Applies the analysis's control law at p without committing anything.
     void apply_control(double p) const
     {
         analysis_->apply_control(p);
     }
+    /// Writes R(u) at the applied control into r [F].
+    /// \throws fall_n::DomainError for a trial state outside a material's domain
     void residual(Vec u, Vec r) const
     {
         analysis_->assemble_residual(u, r);
     }
+    /// Writes K_T(u) into k [F/L].
+    /// \throws fall_n::DomainError for a trial state outside a material's domain
     void K_T(Vec u, Mat k) const
     {
         analysis_->assemble_K_T(u, k);
     }
+    /// Accepts u at p through NonlinearAnalysis::accept (see the class description).
     void commit(Vec u, double p) const
     {
         analysis_->accept(u, p);
     }
 
 private:
-    AnalysisT* analysis_;
+    AnalysisT* analysis_;  ///< analysis driven; not owned
 };
 
 }  // namespace fall_n::solve
