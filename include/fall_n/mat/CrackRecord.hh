@@ -37,7 +37,7 @@ struct CrackRecord {
     int             activation_step{0};
     /// Pseudo-time of the analysis at which the XFEM crack plane became active.
     double          activation_time{0.0};
-    /// Integer value of the xfem::XFEMCrackPlaneSource of the plane [-]; 0 when unset.
+    /// Integer value of the xfem::PlaneSource of the plane [-]; 0 when unset.
     int             source{0};
     /// Number of cracks at the point [-]: 0 to 3 for a smeared crack, 1 for an XFEM point.
     int             num_cracks{0};
@@ -54,7 +54,7 @@ struct CrackRecord {
     /// Current opening of crack 3 (unit as opening_1).
     double          opening_3{0};
     /// Largest opening of crack 1: the maximum crack strain reached at a smeared-crack point,
-    /// the magnitude of the current jump at an XFEM point.
+    /// the magnitude |δ_n| of the current normal jump at an XFEM point.
     double          opening_max_1{0};
     /// Largest opening of crack 2 (as opening_max_1).
     double          opening_max_2{0};
