@@ -4647,3 +4647,88 @@ j2:1,B6jw,alias,J2PlasticityRelation,fall_n::mat::J2PlasticityRelation,,code,J2 
 j2:1,B6j,alias,J2PlasticityRelation,fall_n::mat::J2Plasticity,fall_n::mat,code,"plan A4 name: J2 plasticity with von Mises yield, linear isotropic hardening and associated flow",yes
 j2:2,B6jw,alias,J2InternalVariables,fall_n::mat::J2InternalVariables,,code,internal variables of J2 plasticity (plastic strain and hardening state); the wrap left it in the global namespace; final name pending (question 29),yes
 j2:2,B6k,alias,J2InternalVariables,fall_n::mat::J2State,fall_n::mat,code,history of J2 plasticity: plastic strain and isotropic hardening state (author decision of 2026-12-15),yes
+b3c:1,B3c,member,topological_dimension,tdim,class:Interface,code,A1: virtual behind Cell::tdim,yes
+b3c:2,B3c,member,topological_dimension,tdim,class:Holder,code,A1: override of Interface::topological_dimension (FM3),yes
+b3c:3,B3c,member,point_p,node_point,class:Interface,code,A1: virtual behind Cell::node_point,yes
+b3c:4,B3c,member,point_p,node_point,class:Holder,code,A1: override of Interface::point_p (FM3),yes
+b3c:5,B3c,member,num_integration_points,num_points,class:Interface,code,A1: virtual behind Cell::num_points,yes
+b3c:6,B3c,member,num_integration_points,num_points,class:Holder,code,A1: override of Interface::num_integration_points (FM3),yes
+b3c:7,B3c,member,map_local_point,position,class:Interface,code,A1: virtual behind Cell::position,yes
+b3c:8,B3c,member,map_local_point,position,class:Holder,code,A1: override of Interface::map_local_point (FM3),yes
+b3c:9,B3c,member,evaluate_jacobian,jacobian,class:Interface,code,A1: virtual behind Cell::jacobian,yes
+b3c:10,B3c,member,evaluate_jacobian,jacobian,class:Holder,code,A1: override of Interface::evaluate_jacobian (FM3),yes
+b3c:11,B3c,member,differential_measure,measure_density,class:Interface,code,A1: virtual behind Cell::measure_density,yes
+b3c:12,B3c,member,differential_measure,measure_density,class:Holder,code,A1: override of Interface::differential_measure (FM3),yes
+b3c:13,B3c,member,H,shape,class:Interface,code,A1: virtual behind Cell::shape,yes
+b3c:14,B3c,member,H,shape,class:Holder,code,A1: override of Interface::H (FM3),yes
+b3c:15,B3c,member,dH_dx,shape_derivative,class:Interface,code,A1: virtual behind Cell::shape_derivative,yes
+b3c:16,B3c,member,dH_dx,shape_derivative,class:Holder,code,A1: override of Interface::dH_dx (FM3),yes
+b3c:17,B3c,member,reference_integration_point,xi,class:Interface,code,A1: virtual behind Cell::xi,yes
+b3c:18,B3c,member,reference_integration_point,xi,class:Holder,code,A1: override of Interface::reference_integration_point (FM3),yes
+b3c:19,B3c,member,face_num_nodes,num_face_nodes,class:Interface,code,A1: virtual behind Cell::num_face_nodes,yes
+b3c:20,B3c,member,face_num_nodes,num_face_nodes,class:Holder,code,A1: override of Interface::face_num_nodes (FM3),yes
+b3c:21,B3c,member,face_node_indices,face_nodes,class:Interface,code,A1: virtual behind Cell::face_nodes,yes
+b3c:22,B3c,member,face_node_indices,face_nodes,class:Holder,code,A1: override of Interface::face_node_indices (FM3),yes
+b3c:23,B3c,member,make_face_geometry,make_face,class:Interface,code,A1: virtual behind Cell::make_face,yes
+b3c:24,B3c,member,make_face_geometry,make_face,class:Holder,code,A1: override of Interface::make_face_geometry (FM3),yes
+b3c:25,B3c,member,node,node_id,class:Interface,code,A1+A4: virtual behind Cell::node_id; swap with node_p in one pass,yes
+b3c:26,B3c,member,node_p,node,class:Interface,code,A1+A4: virtual behind Cell::node; swap with node in one pass,yes
+b3c:27,B3c,member,node,node_id,class:Holder,code,A1+A4: override behind Cell::node_id; swap with node_p in one pass,yes
+b3c:28,B3c,member,node_p,node,class:Holder,code,A1+A4: override behind Cell::node; swap with node in one pass,yes
+b3c:29,B3c,member,node,node_id,class:Cell,code,A4: returns a node id; swap with node_p,yes
+b3c:30,B3c,member,node_p,node,class:Cell,code,A4: returns the Node,yes
+b3c:31,B3c,member,node,node_id,class:Lagrange,code,A4: returns a node id; swap with node_p (FM3: protocol that Holder requires),yes
+b3c:32,B3c,member,node_p,node,class:Lagrange,code,A4: returns the Node (FM3: protocol that Holder requires),yes
+b3c:33,B3c,member,node,node_id,class:Serendipity,code,A4: returns a node id; swap with node_p (FM3: protocol that Holder requires),yes
+b3c:34,B3c,member,node_p,node,class:Serendipity,code,A4: returns the Node (FM3: protocol that Holder requires),yes
+b3c:35,B3c,member,node,node_id,class:Simplex,code,A4: returns a node id; swap with node_p (FM3: protocol that Holder requires),yes
+b3c:36,B3c,member,node_p,node,class:Simplex,code,A4: returns the Node (FM3: protocol that Holder requires),yes
+b3c:37,B3c,member,sieve_id,plex_id,class:Metadata,code,A2: Cell::Metadata; matches Cell::plex_id(),yes
+b3c:38,B3c,member,physical_group,group,class:Metadata,code,A2: Cell::Metadata; matches Cell::group(),yes
+b3c:39,B3c,member,sieve_id,plex_id,class:Node,code,A2: public data member; matches Node::set_plex_id,yes
+b3c:40,B3c,member,set_sieve_cone,set_cone,class:Plex,code,A3: sieve left the vocabulary,yes
+b3c:41,B3c,local,X,xi,file:include/fall_n/mesh/Cell.hh,code,A5: every X in the file is a xi parameter (Interface Holder Cell); x needs positions,yes
+b3c:42,B3c,local,x,xi,file:include/fall_n/geom/SerendipityCell.hh,code,A5: every x in the file is a xi_type parameter of SerendipityBasis,yes
+b3c:43,B3c,local,face_global_node_ids,face_node_ids,file:include/fall_n/mesh/Cell.hh,code,A6: parameter of Interface::make_face_geometry Holder::make_face_geometry Cell::make_face,yes
+b3c:44,B3c,member,make_element,add_cell,class:Domain,code,A7: both overloads; W13 plans add_cell,yes
+b3c:45,B3c,member,make_boundary_element,add_face,class:Domain,code,A7: creates a face cell,yes
+b3c:46,B3c,member,create_boundary_from_plane,add_faces_on_plane,class:Domain,code,A7: both overloads,yes
+b3c:47,B3c,member,elements_,cells_,class:Domain,code,A7: storage of cells(),yes
+b3c:48,B3c,member,boundary_elements_,faces_,class:Domain,code,A7: storage of faces(name),yes
+b3c:49,B3c,member,mesh,plex,class:Domain,code,A7: public mesh::Plex member; the qualifier mesh:: inside Domain needs positions,yes
+b3c:50,B3c,member,nx,num_cells_x,class:BoxSpec,code,A8: cells along local x,yes
+b3c:51,B3c,member,ny,num_cells_y,class:BoxSpec,code,A8: cells along local y,yes
+b3c:52,B3c,member,nz,num_cells_z,class:BoxSpec,code,A8: cells along local z,yes
+b3c:53,B3c,member,nx,num_cells_x,class:BoxGrid,code,A8: cells along local x; next to BoxGrid::num_nodes_x() (FM3),yes
+b3c:54,B3c,member,ny,num_cells_y,class:BoxGrid,code,A8: cells along local y; next to BoxGrid::num_nodes_y() (FM3),yes
+b3c:55,B3c,member,nz,num_cells_z,class:BoxGrid,code,A8: cells along local z; next to BoxGrid::num_nodes_z() (FM3),yes
+b3c:56,B3cw,enum,FrameCell,fall_n::mesh::FrameCell,fall_n,code,A9: enum class moves into mesh with the rest of building.hh; wrap.py then apply.py B3cw,yes
+b3c:57,B3c,member,PhysicalEntity,PhysicalName,class:NameSection,code,A10: alias of one physical-group record,yes
+b3c:58,B3c,local,keword_info,text,file:include/fall_n/mesh/msh/detail/ElementSection.hh,code,A11: constructor parameter of ElementSection; no other text in the file,yes
+b3c:59,B3c,local,keword_info,text,file:include/fall_n/mesh/msh/detail/EntitySection.hh,code,A11: constructor parameter of EntitySection; no other text in the file,yes
+b3c:60,B3c,local,keword_info,text,file:include/fall_n/mesh/msh/detail/FormatSection.hh,code,A11: constructor parameter of MeshFormatInfo; no other text in the file,yes
+b3c:61,B3c,local,keword_info,text,file:include/fall_n/mesh/msh/detail/NameSection.hh,code,A11: constructor parameter of NameSection; no other text in the file,yes
+b3c:62,B3c,local,keword_info,text,file:include/fall_n/mesh/msh/detail/NodeSection.hh,code,A11: constructor parameter of NodeSection; no other text in the file,yes
+b3c:63,B3c,member,view_keyword_info,section_text,class:Reader,code,A12: member template section_text<N>,yes
+b3c:64,B3c,member,mesh_info_,reader_,class:GmshDomainBuilder,code,A13: holds the reader_type,yes
+b3c:65,B3c,local,index_ordering,connectivity,file:include/fall_n/mesh/msh/DomainBuilder.hh,code,A14: local lambda of add_cells; no connectivity in the file,yes
+b3c:66,B3c,type,Entity,fall_n::mesh::msh::detail::BoundedEntity,fall_n::mesh::msh::detail,code,A15: curves surfaces and volumes only,yes
+b3c:67,B3c,member,dims,extents,class:Subentities,code,A16: node counts of the parent cell,yes
+b3c:68,B3c,member,FreeDims,FreeExtents,class:Subentities,code,A16: nested struct,yes
+b3c:69,B3c,member,free_dims,free_extents,class:Subentities,code,A16: static function; also renames the local array of node_indices,yes
+b3c:70,B3c,member,free_dims,free_extents,class:FreeDims,code,A16: data member of the nested struct; same quantity (FM3),yes
+b3c:71,B3c,member,face_free_dims,face_extents,class:LagrangeCell,code,A16: node counts of face f,yes
+b3c:72,B3c,function,even_nodes,fall_n::geom::detail::equispaced_nodes,fall_n::geom::detail,code,A17: Ni equispaced nodes on [-1 1],yes
+b3c:73,B3c,member,vertices_type,corners_type,class:LagrangeCell,code,A18: geom::Vertex is any geometric node,yes
+b3c:74,B3c,member,num_vertices,num_corners,class:LagrangeCell,code,A18: 2^d corners,yes
+b3c:75,B3c,member,num_vertices,num_corners,class:SimplexCell,code,A18: d+1 corners (FM3),yes
+b3c:76,B3c,member,weight,reference_weight,class:IntegrationPoint,code,A19: w_g not w_g J; set_weight and weight_ keep their names (ask),yes
+b3c:77,B3c,member,shape,shape_function,class:SerendipityBasis,code,A20: one pair for every basis (Lagrange already uses it),yes
+b3c:78,B3c,member,shape_function_derivative,shape_derivative,class:SimplexBasis,code,A20: one pair for every basis,yes
+b3c:79,B3c,constant,is_lagrange_element,fall_n::mesh::detail::is_lagrange_cell,fall_n::mesh::detail,code,A21: variable template; they are cells,yes
+b3c:80,B3c,constant,is_serendipity_element,fall_n::mesh::detail::is_serendipity_cell,fall_n::mesh::detail,code,A21: variable template; they are cells,yes
+b3c:81,B3c,constant,is_simplex_element,fall_n::mesh::detail::is_simplex_cell,fall_n::mesh::detail,code,A21: variable template; they are cells,yes
+b4c:1,B4c,constant,kLegacyCyclicAmplitudesM,fall_n::bc::cyclic_amplitudes_20mm,fall_n::bc,code,B1: levels in metres up to 20 mm; N15,yes
+b4c:2,B4c,constant,kExtendedValidationAmplitudesM,fall_n::bc::cyclic_amplitudes_50mm,fall_n::bc,code,B1: levels in metres up to 50 mm; N15,yes
+b4c:3,B4c,constant,kExtended100ValidationAmplitudesM,fall_n::bc::cyclic_amplitudes_100mm,fall_n::bc,code,B1: levels in metres up to 100 mm; N15,yes
+b4c:4,B4c,member,add_ground_motion,add_excitation,class:Pattern,code,B2: fills excitations(),yes
