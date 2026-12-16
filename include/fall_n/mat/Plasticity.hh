@@ -861,7 +861,7 @@ using J2Plasticity = fall_n::mat::Plasticity<
 ///
 /// \tparam N  number of Voigt components, 6 or 1
 template <std::size_t N>
-using J2InternalVariables = fall_n::mat::PlasticState<N, IsotropicHardeningState>;
+using J2State = fall_n::mat::PlasticState<N, IsotropicHardeningState>;
 
 // Compile-time checks: J2Plasticity<Solid3D> models Law and InelasticLaw.
 

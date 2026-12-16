@@ -340,7 +340,7 @@ TEST_CASE("J2 aliases match the composed plasticity relation") {
     CHECK(approx_equal(sigma_via_instance.components(), sigma_composed.components()));
 
     // J2InternalVariables alias accessors
-    fall_n::mat::J2InternalVariables<6> iv;
+    fall_n::mat::J2State<6> iv;
     iv.plastic_strain = Eigen::Vector<double, 6>::Ones() * 0.001;
     iv.hardening.eps_bar_p = 0.05;
     CHECK(std::abs(iv.eps_bar_p() - 0.05) < 1e-15);
