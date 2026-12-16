@@ -1,5 +1,12 @@
 #pragma once
 
+/// \file
+/// Surface measure of a cohesive crack point of the XFEM solid: the crack normal and area ratio
+/// of each kinematic formulation (reference, corotated, or Nanson's n da = det F F⁻ᵀ N dA), their
+/// derivatives, the traction frame of the cohesive law and a comparison of reference and spatial
+/// virtual work [BonetWood2008], [Wells2001_StrongDiscontinuityCohesive]. Experimental with
+/// nonlinear kinematics.
+
 #include <fall_n/xfem/Formulation.hh>
 
 #include <Eigen/Dense>
@@ -15,52 +22,86 @@
 
 namespace fall_n::xfem {
 
+/// Surface measure of the crack at a point, set by the kinematic formulation.
 enum class SurfaceMeasure {
+    /// Reference normal N and reference area (small strain).
     reference,
+    /// Normal R N rotated by the polar rotation R of F, reference area (corotational).
     corotated,
+    /// Normal and area of the current surface by Nanson's formula (total and updated Lagrangian).
     current
 };
 
+/// Measure in which the cohesive law evaluates the traction and the element integrates it.
 enum class TractionMeasure {
+    /// Reference normal and area: a nominal traction per unit reference area.
     reference_nominal,
+    /// Normal and area ratio of the SurfaceMeasure of the formulation: a spatial traction.
     current_spatial,
+    /// Reference normal and area, as reference_nominal, with the dual-work flag of TractionFrame
+    /// set for a comparison of reference and spatial virtual work.
     audit_dual
 };
 
+/// Crack normal and area ratio at a surface point, as map_area computes them.
 struct AreaMap {
+    /// N, unit reference normal of the crack [-].
     Eigen::Vector3d reference_normal = Eigen::Vector3d::UnitZ();
+    /// n, unit normal in the surface measure of `measure` [-].
     Eigen::Vector3d normal = Eigen::Vector3d::UnitZ();
+    /// γ = da/dA, current over reference area [-]: |det F F⁻ᵀ N| for `current`, 1 otherwise.
     double area_ratio{1.0};
+    /// Surface measure of the point.
     SurfaceMeasure measure{
         SurfaceMeasure::
             reference};
+    /// True when n and γ do not depend on u, so a tangent with a frozen frame is complete.
+    /// Only the reference measure sets it.
     bool geometric_tangent_is_complete{true};
+    /// True when the measure needs det F > 0 (`current`), which map_area checks.
     bool finite_measure_guard_required{false};
 };
 
+/// Derivative of the crack normal and area ratio along one direction dF of F.
 struct AreaMapDerivative {
+    /// dn, derivative of the unit normal [-].
     Eigen::Vector3d d_normal =
         Eigen::Vector3d::Zero();
+    /// dγ, derivative of the area ratio [-].
     double d_area_ratio{0.0};
+    /// False when the formulation has no surface derivative (small strain, corotational), and
+    /// the derivatives are then zero.
     bool includes_surface_measure_derivative{true};
 };
 
+/// Normal and area ratio with which the cohesive law evaluates and integrates the traction.
 struct TractionFrame {
+    /// Unit normal of the frame [-].
     Eigen::Vector3d normal = Eigen::Vector3d::UnitZ();
+    /// Area ratio that scales the surface weight [-].
     double area_ratio{1.0};
+    /// Traction measure that chose the frame.
     TractionMeasure measure{
         TractionMeasure::current_spatial};
+    /// True when the frame is the reference normal and area.
     bool uses_reference_surface{false};
+    /// True when the caller is asked to compare reference and spatial virtual work.
     bool audits_dual_work{false};
 };
 
+/// Cohesive virtual work per unit reference area in the reference and spatial measures.
 struct ShiftedHeavisideCohesiveSurfaceWorkAudit {
+    /// W₀ = t₀ · δ⟦u⟧, with the nominal traction t₀ [F/L].
     double reference_work_density{0.0};
+    /// W = γ t · δ⟦u⟧, with the spatial traction t and the area ratio γ [F/L].
     double spatial_work_density{0.0};
+    /// |W − W₀| [F/L].
     double absolute_gap{0.0};
+    /// |W − W₀| / max(1, |W₀|, |W|) [-].
     double relative_gap{0.0};
 };
 
+/// Text labels of SurfaceMeasure, as written to output files.
 [[nodiscard]] constexpr std::array<util::Label<SurfaceMeasure>, 3> labels(SurfaceMeasure) noexcept
 {
     using enum SurfaceMeasure;
@@ -70,11 +111,13 @@ struct ShiftedHeavisideCohesiveSurfaceWorkAudit {
 }
 static_assert(util::is_complete(labels(SurfaceMeasure{})));
 
+/// Text label of `kind`.
 [[nodiscard]] constexpr std::string_view to_string(SurfaceMeasure kind) noexcept
 {
     return util::to_string(kind);
 }
 
+/// Text labels of TractionMeasure, as written to output files.
 [[nodiscard]] constexpr std::array<util::Label<TractionMeasure>, 3> labels(TractionMeasure) noexcept
 {
     using enum TractionMeasure;
@@ -84,11 +127,17 @@ static_assert(util::is_complete(labels(SurfaceMeasure{})));
 }
 static_assert(util::is_complete(labels(TractionMeasure{})));
 
+/// Text label of `kind`.
 [[nodiscard]] constexpr std::string_view to_string(TractionMeasure kind) noexcept
 {
     return util::to_string(kind);
 }
 
+/// n/|n| for a crack normal of any positive length.
+///
+/// It accepts any |n| > 0, whereas detail::unit_normal rejects |n| ≤ 10⁻¹⁴.
+///
+/// \throws std::invalid_argument when |n| is zero or not a number
 [[nodiscard]] inline Eigen::Vector3d normalized_cohesive_normal(
     const Eigen::Vector3d& raw_normal)
 {
@@ -100,6 +149,14 @@ static_assert(util::is_complete(labels(TractionMeasure{})));
     return raw_normal / norm;
 }
 
+/// Traction frame of the measure `kind` at a surface point.
+///
+/// reference_nominal and the dual-work measure take the reference normal N and the area ratio
+/// 1. current_spatial takes the normal and the area ratio of `surface`.
+///
+/// \param kind     traction measure
+/// \param surface  surface measure of the point, from map_area
+/// \throws std::invalid_argument when a normal it normalizes is zero
 [[nodiscard]] inline TractionFrame
 select_frame(
     TractionMeasure kind,
@@ -133,6 +190,15 @@ select_frame(
         .audits_dual_work = false};
 }
 
+/// Reference and spatial virtual work of one jump variation per unit reference area, and their gap.
+///
+/// W₀ = t₀ · δ⟦u⟧ and W = max(γ, 0) t · δ⟦u⟧. By Nanson's formula the two agree when the
+/// tractions are related by t₀ = γ t.
+///
+/// \param reference_traction  t₀, nominal traction [F/L²]
+/// \param spatial_traction    t, spatial traction [F/L²]
+/// \param virtual_jump        δ⟦u⟧ [L]
+/// \param spatial_area_scale  γ = da/dA [-], a negative value counting as 0
 [[nodiscard]] inline ShiftedHeavisideCohesiveSurfaceWorkAudit
 evaluate_shifted_heaviside_cohesive_surface_work_audit(
     const Eigen::Vector3d& reference_traction,
@@ -154,6 +220,17 @@ evaluate_shifted_heaviside_cohesive_surface_work_audit(
         .relative_gap = std::abs(gap) / scale};
 }
 
+/// Derivative of the Nanson normal n and area ratio γ along dF [BonetWood2008].
+///
+/// With a = det F F⁻ᵀ N, γ = |a| and n = a/γ:
+///     d(det F) = det F tr(F⁻¹ dF),   d(F⁻ᵀ) = −F⁻ᵀ dFᵀ F⁻ᵀ,
+///     da = d(det F) F⁻ᵀ N + det F d(F⁻ᵀ) N,   dγ = n · da,   dn = (I − n nᵀ) da / γ.
+///
+/// \param reference_normal  N, of any positive length
+/// \param gp                kinematic state with F and det F
+/// \param dF                direction of F [-]
+/// \throws std::runtime_error when det F ≤ 0 or γ = 0
+/// \throws std::invalid_argument when N is zero
 [[nodiscard]] inline AreaMapDerivative
 nanson_derivative(
     const Eigen::Vector3d& reference_normal,
@@ -191,6 +268,16 @@ nanson_derivative(
         .includes_surface_measure_derivative = true};
 }
 
+/// Derivative of the surface measure along dF for KinematicPolicy.
+///
+/// The total and updated Lagrangian formulations return nanson_derivative. Small strain and the
+/// corotational formulation return zero derivatives with includes_surface_measure_derivative
+/// false. The rotation of the corotated normal R N is therefore not differentiated.
+///
+/// \tparam KinematicPolicy  model of xfem::Formulation
+/// \param reference_normal  N, of any positive length
+/// \param gp                kinematic state at the point
+/// \param dF                direction of F [-]
 template <typename KinematicPolicy>
     requires Formulation<KinematicPolicy>
 [[nodiscard]] inline AreaMapDerivative
@@ -218,6 +305,18 @@ evaluate_shifted_heaviside_cohesive_surface_differential(
     }
 }
 
+/// Crack normal and area ratio at a surface point for KinematicPolicy.
+///
+///  - Corotational: n = R N with the polar rotation R of F, γ = 1 (corotated).
+///  - Total and updated Lagrangian: a = det F F⁻ᵀ N, n = a/|a|, γ = |a| (current), Nanson's
+///    formula [BonetWood2008].
+///  - Small strain: n = N, γ = 1 (reference).
+///
+/// \tparam KinematicPolicy  model of xfem::Formulation
+/// \param reference_normal  N, of any positive length
+/// \param gp                kinematic state at the point
+/// \throws std::runtime_error when det F ≤ 0 or the area vanishes (Lagrangian formulations)
+/// \throws std::invalid_argument when N is zero
 template <typename KinematicPolicy>
     requires Formulation<KinematicPolicy>
 [[nodiscard]] inline AreaMap

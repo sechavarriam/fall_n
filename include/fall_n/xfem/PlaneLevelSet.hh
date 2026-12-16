@@ -1,5 +1,12 @@
 #pragma once
 
+/// \file
+/// Planar crack geometry of the XFEM solid: the signed Heaviside function, xfem::PlaneLevelSet
+/// (signed distance to a plane), xfem::CrackPlane (a plane with its identity and activation
+/// data), xfem::Enrichment (the shifted enrichment ψ_I) and the cut tests is_cut and
+/// mark_enriched [XFEM_Original_Moes1999], [ChessaBelytschko2004_LevelSetXFEM],
+/// [FriesBelytschko2010_XFEMreview].
+
 #include <Eigen/Dense>
 
 #include <algorithm>
@@ -14,12 +21,22 @@
 
 namespace fall_n::xfem {
 
+/// Side of a crack plane on which a point lies, by the sign of its level-set value φ.
 enum class Side {
-    negative = -1,
-    on_interface = 0,
-    positive = 1
+    negative = -1,     ///< φ < −tolerance.
+    on_interface = 0,  ///< |φ| ≤ tolerance: the point is taken as lying on the plane.
+    positive = 1       ///< φ > tolerance: the side the plane normal points to.
 };
 
+/// Signed Heaviside function H(φ) ∈ {−1, 0, +1}, with a band of half-width `tolerance` at 0.
+///
+/// H = +1 for φ > tolerance, −1 for φ < −tolerance and 0 inside the band. It returns the sign
+/// of φ, not the 0/1 step: H jumps by 2 across the plane, so the displacement jump of the
+/// shifted enrichment is ⟦u⟧ = 2 Σ_I N_I a_I [XFEM_Original_Moes1999].
+///
+/// \param phi        level-set value φ, a signed distance [L]
+/// \param tolerance  half-width of the band taken as the plane [L], ≥ 0 (not checked)
+/// \return H(φ) [-]
 [[nodiscard]] constexpr double heaviside(
     double phi,
     double tolerance = 1.0e-12) noexcept
@@ -37,6 +54,9 @@ enum class Side {
 
 namespace fall_n::xfem::detail {
 
+/// Side of a plane for the level-set value φ, with the band |φ| ≤ tolerance [L] as the plane.
+///
+/// It classifies as heaviside does, and PlaneLevelSet::side calls it.
 [[nodiscard]] constexpr Side side_of(
     double phi,
     double tolerance = 1.0e-12) noexcept
@@ -54,12 +74,26 @@ namespace fall_n::xfem::detail {
 
 namespace fall_n::xfem {
 
+/// Signed-distance level set φ(x) = n · (x − x₀) of a planar crack
+/// [ChessaBelytschko2004_LevelSetXFEM].
+///
+/// The plane passes through x₀ = `point` with the unit normal n = `normal`, and φ > 0 on the
+/// side that n points to. The constructor normalizes the normal. The default object is the plane
+/// x = 0 with normal e_x.
 struct PlaneLevelSet {
+    /// x₀, a point of the plane in the global frame [L].
     Eigen::Vector3d point = Eigen::Vector3d::Zero();
+    /// n, unit normal of the plane [-], which sets the positive side.
     Eigen::Vector3d normal = Eigen::Vector3d::UnitX();
 
+    /// Plane x = 0 with normal e_x.
     PlaneLevelSet() = default;
 
+    /// Plane through `point_on_crack` with the normal crack_normal/|crack_normal|.
+    ///
+    /// \param point_on_crack  x₀ [L]
+    /// \param crack_normal    normal direction, of any non-zero length
+    /// \throws std::invalid_argument when |crack_normal| ≤ 10⁻¹⁴
     PlaneLevelSet(Eigen::Vector3d point_on_crack,
                        Eigen::Vector3d crack_normal)
         : point{std::move(point_on_crack)}
@@ -72,12 +106,14 @@ struct PlaneLevelSet {
         normal = crack_normal / n;
     }
 
+    /// φ(x) = n · (x − x₀), the signed distance of x to the plane [L].
     [[nodiscard]] double signed_distance(
         const Eigen::Vector3d& x) const noexcept
     {
         return normal.dot(x - point);
     }
 
+    /// Side of the plane on which x [L] lies, with |φ(x)| ≤ tolerance [L] taken as the plane.
     [[nodiscard]] Side side(
         const Eigen::Vector3d& x,
         double tolerance = 1.0e-12) const noexcept
@@ -86,15 +122,19 @@ struct PlaneLevelSet {
     }
 };
 
+/// Origin of a crack plane, written to the crack records as an integer by source_id.
 enum class PlaneSource {
+    /// No declared origin: the plane was given as a plain level set.
     unspecified = 0,
+    /// Given by the input of the analysis.
     prescribed = 1,
+    /// Activated during the solve from the strain state of the local model.
     automatic = 2,
+    /// Inferred from the state of the macroscale model.
     macro_inferred = 3
 };
 
-// Origin of a crack plane. Planes given as plain level sets carry no
-// declared source and print as "unspecified".
+/// Text labels of PlaneSource, as written to output files.
 [[nodiscard]] constexpr std::array<util::Label<PlaneSource>, 4> labels(PlaneSource) noexcept
 {
     using enum PlaneSource;
@@ -105,27 +145,51 @@ enum class PlaneSource {
 }
 static_assert(util::is_complete(labels(PlaneSource{})));
 
+/// Text label of `source`.
 [[nodiscard]] constexpr std::string_view to_string(PlaneSource source) noexcept
 {
     return util::to_string(source);
 }
 
+/// Integer code of `source`, 0 to 3, the value of mat::CrackRecord::source.
 [[nodiscard]] constexpr int source_id(PlaneSource source) noexcept
 {
     return static_cast<int>(source);
 }
 
+/// Crack plane of an XFEM element: its level set, its identity and its activation data.
+///
+/// `id` identifies the plane in the crack records and across checkpoints (Continuum::restore
+/// matches cohesive states by id), and `sequence` orders the planes by activation. The element
+/// replaces an id ≤ 0 by the position of the plane + 1 and a sequence ≤ 0 by the id.
 struct CrackPlane {
+    /// Level set φ of the plane.
     PlaneLevelSet level_set{};
+    /// Persistent identifier of the plane [-], ≥ 1 once an element owns it.
     int id{1};
+    /// Activation order of the plane among the planes of its element [-].
     int sequence{1};
+    /// Origin of the plane.
     PlaneSource source{PlaneSource::unspecified};
+    /// Analysis step at which the plane became active [-].
     int activation_step{0};
+    /// Pseudo-time of the analysis at which the plane became active.
     double activation_time{0.0};
+    /// Whether the plane takes part in the discretization. An inactive plane enriches no node.
     bool active{true};
 
+    /// Plane x = 0 with id 1, sequence 1, unspecified source, active.
     CrackPlane() = default;
 
+    /// Plane descriptor from its level set, identity and activation data.
+    ///
+    /// \param plane         level set of the plane
+    /// \param id            persistent identifier [-]
+    /// \param sequence      activation order [-]
+    /// \param plane_source  origin of the plane (default prescribed)
+    /// \param step          activation step [-]
+    /// \param time          activation pseudo-time
+    /// \param is_active     whether the plane is active
     CrackPlane(PlaneLevelSet plane,
                    int id,
                    int sequence,
@@ -144,16 +208,25 @@ struct CrackPlane {
     {}
 };
 
+/// Shifted Heaviside enrichment ψ_I(x) = H(φ(x)) − H(φ(x_I)) of one plane
+/// [FriesBelytschko2010_XFEMreview].
+///
+/// The shift by the nodal value gives ψ_I(x_I) = 0, so the enriched term vanishes at the nodes
+/// and the standard DOFs keep their nodal meaning, u_h(x_I) = u_I.
 struct Enrichment {
+    /// Level set φ of the plane.
     PlaneLevelSet level_set{};
+    /// Half-width of the band |φ| ≤ atol where H = 0 [L], an absolute tolerance on φ.
     double atol{1.0e-12};
 
+    /// ψ_I(x) [-], a value in {−2, −1, 0, 1, 2}.
+    ///
+    /// \param x                       evaluation point [L]
+    /// \param enriched_node_position  x_I, position of the enriched node [L]
     [[nodiscard]] double operator()(
         const Eigen::Vector3d& x,
         const Eigen::Vector3d& enriched_node_position) const noexcept
     {
-        // Shifted enrichment preserves the ordinary nodal interpolation value:
-        // psi_I(x) = H(phi(x)) - H(phi(x_I)).
         return heaviside(level_set.signed_distance(x), atol) -
                heaviside(
                    level_set.signed_distance(enriched_node_position),
@@ -161,6 +234,17 @@ struct Enrichment {
     }
 };
 
+/// True when the plane cuts the cell: nodes on both sides, or nodes on the plane and off it.
+///
+/// A cell with all its nodes on one side is not cut. A cell with some nodes in the band
+/// |φ| ≤ tolerance and the others on one side counts as cut, so the nodes of a cell face that
+/// lies on the plane get enriched.
+///
+/// \param nodes         coordinates of the mesh nodes [L]
+/// \param connectivity  indices of the cell nodes into `nodes`
+/// \param crack         level set of the plane
+/// \param tolerance     half-width of the band taken as the plane [L]
+/// \throws std::out_of_range when an index of `connectivity` is not < nodes.size()
 [[nodiscard]] inline bool is_cut(
     std::span<const Eigen::Vector3d> nodes,
     std::span<const std::size_t> connectivity,
@@ -193,6 +277,14 @@ struct Enrichment {
            (has_interface_node && (has_positive || has_negative));
 }
 
+/// Enrichment mask of the mesh nodes for one plane: true for every node of a cell it cuts.
+///
+/// \param nodes                 coordinates of the mesh nodes [L]
+/// \param element_connectivity  node indices of every cell
+/// \param crack                 level set of the plane
+/// \param tolerance             half-width of the band taken as the plane [L] (see is_cut)
+/// \return one flag per entry of `nodes`
+/// \throws std::out_of_range when a cell references a node not in `nodes`
 [[nodiscard]] inline std::vector<bool> mark_enriched(
     std::span<const Eigen::Vector3d> nodes,
     std::span<const std::vector<std::size_t>> element_connectivity,

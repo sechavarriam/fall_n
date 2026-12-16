@@ -1,22 +1,10 @@
 #pragma once
 
-// =============================================================================
-//  CrackKinematics.hh — interface (crack) kinematics for the cohesive stack
-// =============================================================================
-//
-//  Decomposes a displacement jump across a crack into normal/tangential parts
-//  and derives the scalar measures the cohesive law consumes.
-//
-//  Conventions:
-//    - effective_mixed_mode_separation uses `mode_mixity_weight` as the β
-//      factor in  δ_eff = sqrt(⟨δ_n⟩² + β² |δ_t|²)  with a Macaulay bracket
-//      ⟨·⟩ on the normal opening: compression (δ_n < 0) contributes no
-//      effective separation.  Larger β weights sliding relative to opening.
-//    - UNITS: crack_band_opening_mm takes and returns millimetres, whereas the
-//      rest of the cohesive stack (CohesiveCrackLaw.hh) works in metres.  Do
-//      not mix them — a metre/mm confusion is a 1000× error.
-//
-// =============================================================================
+/// \file
+/// Kinematics of a crack surface point: xfem::Jump splits a displacement jump ⟦u⟧ into the
+/// normal opening δ_n and the slip δ_t, effective_separation gives the mixed-mode separation
+/// that drives the cohesive law, and crack_band_opening_mm turns a crack-band strain into an
+/// opening in millimetres [BazantOh1983_CrackBandConcrete].
 
 #include <Eigen/Dense>
 
@@ -26,10 +14,15 @@
 
 namespace fall_n::xfem {
 
+/// Displacement jump ⟦u⟧ at a crack point, split along a unit normal n: ⟦u⟧ = δ_n n + δ_t.
 struct Jump {
+    /// n, unit normal of the crack [-].
     Eigen::Vector3d normal = Eigen::Vector3d::UnitX();
+    /// ⟦u⟧ = u⁺ − u⁻, displacement of the side n points to minus that of the other side [L].
     Eigen::Vector3d value = Eigen::Vector3d::Zero();
+    /// δ_n = n · ⟦u⟧, the signed normal opening [L], negative when the faces interpenetrate.
     double opening{0.0};
+    /// δ_t = ⟦u⟧ − δ_n n, the tangential jump vector (not its norm) [L].
     Eigen::Vector3d slip = Eigen::Vector3d::Zero();
 };
 
@@ -37,6 +30,9 @@ struct Jump {
 
 namespace fall_n::xfem::detail {
 
+/// n/|n| for a crack normal n of any non-zero length.
+///
+/// \throws std::invalid_argument when |n| ≤ 10⁻¹⁴
 [[nodiscard]] inline Eigen::Vector3d unit_normal(
     const Eigen::Vector3d& crack_normal)
 {
@@ -51,6 +47,11 @@ namespace fall_n::xfem::detail {
 
 namespace fall_n::xfem {
 
+/// Splits ⟦u⟧ into the opening δ_n and the slip δ_t along the normalized `crack_normal`.
+///
+/// \param crack_normal  normal direction, of any non-zero length
+/// \param jump          ⟦u⟧ [L]
+/// \throws std::invalid_argument when |crack_normal| ≤ 10⁻¹⁴
 [[nodiscard]] inline Jump split_jump(
     const Eigen::Vector3d& crack_normal,
     const Eigen::Vector3d& jump)
@@ -63,6 +64,15 @@ namespace fall_n::xfem {
     return out;
 }
 
+/// Effective mixed-mode separation δ_eff = √(⟨δ_n⟩² + β² |δ_t|²) [L].
+///
+/// ⟨·⟩ is the Macaulay bracket, so a closing crack (δ_n < 0) adds no separation. A larger β
+/// weights the slip more against the opening. This is the effective opening of the mixed-mode
+/// cohesive law of Camacho and Ortiz (1996), and the cohesive law drives its damage with it.
+///
+/// \param normal_opening      δ_n [L]
+/// \param tangential_jump     δ_t, the slip vector [L]
+/// \param mode_mixity_weight  β [-], ≥ 0 (not checked here, the cohesive law checks it)
 [[nodiscard]] inline double effective_separation(
     double normal_opening,
     const Eigen::Vector3d& tangential_jump,
@@ -74,6 +84,16 @@ namespace fall_n::xfem {
                      mode_mixity_weight * mode_mixity_weight * slip * slip);
 }
 
+/// Crack opening w = ⟨ε_cr⟩ h of a crack band of width h, in millimetres
+/// [BazantOh1983_CrackBandConcrete].
+///
+/// The band width and the result are in mm, whereas the cohesive law of this namespace works
+/// in the length unit of the model (m in the RC models). A mix-up of the two is a factor 1000.
+/// A negative strain or width counts as 0.
+///
+/// \param equivalent_crack_strain    ε_cr, crack strain of the band [-]
+/// \param characteristic_length_mm   h, band width [mm]
+/// \return w [mm]
 [[nodiscard]] inline double crack_band_opening_mm(
     double equivalent_crack_strain,
     double characteristic_length_mm) noexcept
