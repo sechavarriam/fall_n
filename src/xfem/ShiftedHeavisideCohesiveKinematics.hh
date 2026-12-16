@@ -16,41 +16,41 @@
 
 namespace fall_n::xfem {
 
-enum class ShiftedHeavisideCohesiveSurfaceMeasureKind {
-    reference_area_reference_normal,
-    corotated_reference_area,
-    nanson_current_area
+enum class SurfaceMeasure {
+    reference,
+    corotated,
+    current
 };
 
-enum class ShiftedHeavisideCohesiveTractionMeasureKind {
+enum class TractionMeasure {
     reference_nominal,
     current_spatial,
     audit_dual
 };
 
-struct ShiftedHeavisideCohesiveSurfaceKinematics {
+struct AreaMap {
     Eigen::Vector3d reference_normal = Eigen::Vector3d::UnitZ();
     Eigen::Vector3d normal = Eigen::Vector3d::UnitZ();
-    double area_scale{1.0};
-    ShiftedHeavisideCohesiveSurfaceMeasureKind measure_kind{
-        ShiftedHeavisideCohesiveSurfaceMeasureKind::
-            reference_area_reference_normal};
+    double area_ratio{1.0};
+    SurfaceMeasure measure{
+        SurfaceMeasure::
+            reference};
     bool geometric_tangent_is_complete{true};
     bool finite_measure_guard_required{false};
 };
 
-struct ShiftedHeavisideCohesiveSurfaceDifferential {
-    Eigen::Vector3d normal_directional_derivative =
+struct AreaMapDerivative {
+    Eigen::Vector3d d_normal =
         Eigen::Vector3d::Zero();
-    double area_scale_directional_derivative{0.0};
+    double d_area_ratio{0.0};
     bool includes_surface_measure_derivative{true};
 };
 
-struct ShiftedHeavisideCohesiveTractionMeasure {
+struct TractionFrame {
     Eigen::Vector3d normal = Eigen::Vector3d::UnitZ();
-    double area_scale{1.0};
-    ShiftedHeavisideCohesiveTractionMeasureKind traction_kind{
-        ShiftedHeavisideCohesiveTractionMeasureKind::current_spatial};
+    double area_ratio{1.0};
+    TractionMeasure measure{
+        TractionMeasure::current_spatial};
     bool uses_reference_surface{false};
     bool audits_dual_work{false};
 };
@@ -62,30 +62,30 @@ struct ShiftedHeavisideCohesiveSurfaceWorkAudit {
     double relative_gap{0.0};
 };
 
-[[nodiscard]] constexpr std::array<util::Label<ShiftedHeavisideCohesiveSurfaceMeasureKind>, 3> labels(ShiftedHeavisideCohesiveSurfaceMeasureKind) noexcept
+[[nodiscard]] constexpr std::array<util::Label<SurfaceMeasure>, 3> labels(SurfaceMeasure) noexcept
 {
-    using enum ShiftedHeavisideCohesiveSurfaceMeasureKind;
-    return {{{reference_area_reference_normal, "reference_area_reference_normal"},
-             {corotated_reference_area, "corotated_reference_area"},
-             {nanson_current_area, "nanson_current_area"}}};
+    using enum SurfaceMeasure;
+    return {{{reference, "reference_area_reference_normal"},
+             {corotated, "corotated_reference_area"},
+             {current, "nanson_current_area"}}};
 }
-static_assert(util::is_complete(labels(ShiftedHeavisideCohesiveSurfaceMeasureKind{})));
+static_assert(util::is_complete(labels(SurfaceMeasure{})));
 
-[[nodiscard]] constexpr std::string_view to_string(ShiftedHeavisideCohesiveSurfaceMeasureKind kind) noexcept
+[[nodiscard]] constexpr std::string_view to_string(SurfaceMeasure kind) noexcept
 {
     return util::to_string(kind);
 }
 
-[[nodiscard]] constexpr std::array<util::Label<ShiftedHeavisideCohesiveTractionMeasureKind>, 3> labels(ShiftedHeavisideCohesiveTractionMeasureKind) noexcept
+[[nodiscard]] constexpr std::array<util::Label<TractionMeasure>, 3> labels(TractionMeasure) noexcept
 {
-    using enum ShiftedHeavisideCohesiveTractionMeasureKind;
+    using enum TractionMeasure;
     return {{{reference_nominal, "reference_nominal"},
              {current_spatial, "current_spatial"},
              {audit_dual, "audit_dual"}}};
 }
-static_assert(util::is_complete(labels(ShiftedHeavisideCohesiveTractionMeasureKind{})));
+static_assert(util::is_complete(labels(TractionMeasure{})));
 
-[[nodiscard]] constexpr std::string_view to_string(ShiftedHeavisideCohesiveTractionMeasureKind kind) noexcept
+[[nodiscard]] constexpr std::string_view to_string(TractionMeasure kind) noexcept
 {
     return util::to_string(kind);
 }
@@ -101,35 +101,35 @@ static_assert(util::is_complete(labels(ShiftedHeavisideCohesiveTractionMeasureKi
     return raw_normal / norm;
 }
 
-[[nodiscard]] inline ShiftedHeavisideCohesiveTractionMeasure
-select_shifted_heaviside_cohesive_traction_measure(
-    ShiftedHeavisideCohesiveTractionMeasureKind kind,
-    const ShiftedHeavisideCohesiveSurfaceKinematics& surface)
+[[nodiscard]] inline TractionFrame
+select_frame(
+    TractionMeasure kind,
+    const AreaMap& surface)
 {
     const auto normalized_reference =
         normalized_cohesive_normal(surface.reference_normal);
 
     if (kind ==
-        ShiftedHeavisideCohesiveTractionMeasureKind::reference_nominal) {
+        TractionMeasure::reference_nominal) {
         return {
             .normal = normalized_reference,
-            .area_scale = 1.0,
-            .traction_kind = kind,
+            .area_ratio = 1.0,
+            .measure = kind,
             .uses_reference_surface = true,
             .audits_dual_work = false};
     }
-    if (kind == ShiftedHeavisideCohesiveTractionMeasureKind::audit_dual) {
+    if (kind == TractionMeasure::audit_dual) {
         return {
             .normal = normalized_reference,
-            .area_scale = 1.0,
-            .traction_kind = kind,
+            .area_ratio = 1.0,
+            .measure = kind,
             .uses_reference_surface = true,
             .audits_dual_work = true};
     }
     return {
         .normal = normalized_cohesive_normal(surface.normal),
-        .area_scale = surface.area_scale,
-        .traction_kind = kind,
+        .area_ratio = surface.area_ratio,
+        .measure = kind,
         .uses_reference_surface = false,
         .audits_dual_work = false};
 }
@@ -155,8 +155,8 @@ evaluate_shifted_heaviside_cohesive_surface_work_audit(
         .relative_gap = std::abs(gap) / scale};
 }
 
-[[nodiscard]] inline ShiftedHeavisideCohesiveSurfaceDifferential
-evaluate_nanson_cohesive_surface_differential(
+[[nodiscard]] inline AreaMapDerivative
+nanson_derivative(
     const Eigen::Vector3d& reference_normal,
     const kin::Evaluation<3>& gp,
     const Eigen::Matrix3d& dF)
@@ -187,14 +187,14 @@ evaluate_nanson_cohesive_surface_differential(
         d_area_vector / area_scale;
 
     return {
-        .normal_directional_derivative = d_normal,
-        .area_scale_directional_derivative = d_area_scale,
+        .d_normal = d_normal,
+        .d_area_ratio = d_area_scale,
         .includes_surface_measure_derivative = true};
 }
 
 template <typename KinematicPolicy>
-    requires ShiftedHeavisideKinematicPolicy<KinematicPolicy>
-[[nodiscard]] inline ShiftedHeavisideCohesiveSurfaceDifferential
+    requires Formulation<KinematicPolicy>
+[[nodiscard]] inline AreaMapDerivative
 evaluate_shifted_heaviside_cohesive_surface_differential(
     const Eigen::Vector3d& reference_normal,
     const kin::Evaluation<3>& gp,
@@ -204,7 +204,7 @@ evaluate_shifted_heaviside_cohesive_surface_differential(
                                kin::TotalLagrangian> ||
                   std::same_as<KinematicPolicy,
                                kin::UpdatedLagrangian>) {
-        return evaluate_nanson_cohesive_surface_differential(
+        return nanson_derivative(
             reference_normal,
             gp,
             dF);
@@ -213,16 +213,16 @@ evaluate_shifted_heaviside_cohesive_surface_differential(
         (void)gp;
         (void)dF;
         return {
-            .normal_directional_derivative = Eigen::Vector3d::Zero(),
-            .area_scale_directional_derivative = 0.0,
+            .d_normal = Eigen::Vector3d::Zero(),
+            .d_area_ratio = 0.0,
             .includes_surface_measure_derivative = false};
     }
 }
 
 template <typename KinematicPolicy>
-    requires ShiftedHeavisideKinematicPolicy<KinematicPolicy>
-[[nodiscard]] inline ShiftedHeavisideCohesiveSurfaceKinematics
-evaluate_shifted_heaviside_cohesive_surface_kinematics(
+    requires Formulation<KinematicPolicy>
+[[nodiscard]] inline AreaMap
+map_area(
     const Eigen::Vector3d& reference_normal,
     const kin::Evaluation<3>& gp)
 {
@@ -234,9 +234,9 @@ evaluate_shifted_heaviside_cohesive_surface_kinematics(
         return {
             .reference_normal = n0,
             .normal = normalized_cohesive_normal(n),
-            .area_scale = 1.0,
-            .measure_kind = ShiftedHeavisideCohesiveSurfaceMeasureKind::
-                corotated_reference_area,
+            .area_ratio = 1.0,
+            .measure = SurfaceMeasure::
+                corotated,
             .geometric_tangent_is_complete = false,
             .finite_measure_guard_required = false};
     } else if constexpr (std::same_as<KinematicPolicy,
@@ -257,18 +257,18 @@ evaluate_shifted_heaviside_cohesive_surface_kinematics(
         return {
             .reference_normal = n0,
             .normal = area_vector / area_scale,
-            .area_scale = area_scale,
-            .measure_kind = ShiftedHeavisideCohesiveSurfaceMeasureKind::
-                nanson_current_area,
+            .area_ratio = area_scale,
+            .measure = SurfaceMeasure::
+                current,
             .geometric_tangent_is_complete = false,
             .finite_measure_guard_required = true};
     } else {
         return {
             .reference_normal = n0,
             .normal = n0,
-            .area_scale = 1.0,
-            .measure_kind = ShiftedHeavisideCohesiveSurfaceMeasureKind::
-                reference_area_reference_normal,
+            .area_ratio = 1.0,
+            .measure = SurfaceMeasure::
+                reference,
             .geometric_tangent_is_complete = true,
             .finite_measure_guard_required = false};
     }

@@ -109,7 +109,7 @@ struct Options {
     std::string global_xfem_bias_location{"fixed-end"};
     double global_xfem_crack_z_m{
         std::numeric_limits<double>::quiet_NaN()};
-    std::vector<fall_n::xfem::XFEMCrackPlane> global_xfem_crack_planes{};
+    std::vector<fall_n::xfem::CrackPlane> global_xfem_crack_planes{};
     double global_xfem_crack_plane_node_guard_factor{1.0e-8};
     double global_xfem_crack_plane_surface_guard_factor{1.0e-8};
     bool global_xfem_allow_degenerate_crack_planes{false};
@@ -234,7 +234,7 @@ struct GlobalXFEMNewtonSummary {
     double crack_z_m{0.0};
     std::string crack_z_source{"first_element_midpoint"};
     int crack_plane_count{0};
-    std::vector<fall_n::xfem::XFEMCrackPlane> crack_planes{};
+    std::vector<fall_n::xfem::CrackPlane> crack_planes{};
     std::vector<GlobalXFEMCrackPlaneGuardRecord> crack_plane_guard_records{};
     double total_rebar_area_m2{0.0};
     double peak_abs_drift_mm{0.0};
@@ -348,7 +348,7 @@ split_text(std::string_view text, char delimiter)
     return value;
 }
 
-[[nodiscard]] fall_n::xfem::XFEMCrackPlane
+[[nodiscard]] fall_n::xfem::CrackPlane
 parse_global_xfem_crack_plane(std::string_view raw)
 {
     const auto parts = split_text(raw, ':');
@@ -373,11 +373,11 @@ parse_global_xfem_crack_plane(std::string_view raw)
     }
     normal /= norm;
 
-    return fall_n::xfem::XFEMCrackPlane{
-        fall_n::xfem::PlaneCrackLevelSet{point, normal},
+    return fall_n::xfem::CrackPlane{
+        fall_n::xfem::PlaneLevelSet{point, normal},
         plane_id,
         sequence_id,
-        fall_n::xfem::XFEMCrackPlaneSource::prescribed,
+        fall_n::xfem::PlaneSource::prescribed,
         0,
         0.0,
         true};
@@ -794,79 +794,79 @@ void validate_supported_global_xfem_kinematics(const Options& options)
            "corotational-XFEM audit path before considering TL/UL.";
 }
 
-[[nodiscard]] fall_n::xfem::CohesiveCrackTangentMode
+[[nodiscard]] fall_n::xfem::CohesiveTangent
 parse_global_xfem_cohesive_tangent_mode(std::string value)
 {
     std::ranges::replace(value, '_', '-');
     if (value == "secant" || value == "secant-positive") {
-        return fall_n::xfem::CohesiveCrackTangentMode::secant_positive;
+        return fall_n::xfem::CohesiveTangent::secant;
     }
     if (value == "active-set" || value == "active-set-consistent" ||
         value == "active" || value == "cheap-consistent") {
-        return fall_n::xfem::CohesiveCrackTangentMode::
-            active_set_consistent;
+        return fall_n::xfem::CohesiveTangent::
+            consistent;
     }
     if (value == "central" || value == "adaptive-central" ||
         value == "consistent") {
-        return fall_n::xfem::CohesiveCrackTangentMode::
-            adaptive_central_difference;
+        return fall_n::xfem::CohesiveTangent::
+            fd;
     }
     if (value == "central-fallback" ||
         value == "adaptive-central-fallback" ||
         value == "consistent-fallback") {
-        return fall_n::xfem::CohesiveCrackTangentMode::
-            adaptive_central_difference_with_secant_fallback;
+        return fall_n::xfem::CohesiveTangent::
+            fd_fallback;
     }
     throw std::invalid_argument(
         "Unsupported global XFEM cohesive tangent mode: " + value);
 }
 
-[[nodiscard]] fall_n::xfem::ShiftedHeavisideSolidOptions::
-    CohesiveSurfaceTangentMode
+[[nodiscard]] fall_n::xfem::ContinuumOptions::
+    SurfaceTangent
     parse_global_xfem_cohesive_surface_tangent_mode(std::string value)
 {
     std::ranges::replace(value, '_', '-');
     if (value == "frozen" || value == "frozen-frame" ||
         value == "frozen-surface" ||
         value == "frozen-surface-frame") {
-        return fall_n::xfem::ShiftedHeavisideSolidOptions::
-            CohesiveSurfaceTangentMode::frozen_surface_frame;
+        return fall_n::xfem::ContinuumOptions::
+            SurfaceTangent::frozen;
     }
     if (value == "nanson" || value == "nanson-geometric" ||
         value == "nanson-geometric-frame" ||
         value == "nanson-geometric-surface-frame" ||
         value == "analytic-nanson" ||
         value == "analytic-nanson-surface-frame") {
-        return fall_n::xfem::ShiftedHeavisideSolidOptions::
-            CohesiveSurfaceTangentMode::nanson_geometric_surface_frame;
+        return fall_n::xfem::ContinuumOptions::
+            SurfaceTangent::nanson;
     }
     if (value == "fd" || value == "finite-difference" ||
         value == "finite-difference-frame" ||
         value == "finite-difference-surface-frame") {
-        return fall_n::xfem::ShiftedHeavisideSolidOptions::
-            CohesiveSurfaceTangentMode::finite_difference_surface_frame;
+        return fall_n::xfem::ContinuumOptions::
+            SurfaceTangent::fd;
     }
     throw std::invalid_argument(
         "Unsupported global XFEM cohesive surface tangent mode: " + value);
 }
 
-[[nodiscard]] fall_n::xfem::ShiftedHeavisideCohesiveTractionMeasureKind
+[[nodiscard]] fall_n::xfem::TractionMeasure
 parse_global_xfem_cohesive_traction_measure(std::string value)
 {
     std::ranges::replace(value, '_', '-');
     if (value == "reference" || value == "nominal" ||
         value == "reference-nominal" || value == "pk" ||
         value == "reference-piola") {
-        return fall_n::xfem::ShiftedHeavisideCohesiveTractionMeasureKind::
+        return fall_n::xfem::TractionMeasure::
             reference_nominal;
     }
     if (value == "current" || value == "spatial" ||
         value == "current-spatial" || value == "cauchy") {
-        return fall_n::xfem::ShiftedHeavisideCohesiveTractionMeasureKind::
+        return fall_n::xfem::TractionMeasure::
             current_spatial;
     }
     if (value == "audit" || value == "dual" || value == "audit-dual") {
-        return fall_n::xfem::ShiftedHeavisideCohesiveTractionMeasureKind::
+        return fall_n::xfem::TractionMeasure::
             audit_dual;
     }
     throw std::invalid_argument(
@@ -993,7 +993,7 @@ parse_longitudinal_bias_location(std::string value)
 
 [[nodiscard]] double global_xfem_cell_plane_intersection_area(
     const std::array<Eigen::Vector3d, 8>& corners,
-    const fall_n::xfem::PlaneCrackLevelSet& plane,
+    const fall_n::xfem::PlaneLevelSet& plane,
     double tolerance)
 {
     static constexpr std::array<std::array<int, 2>, 12> edges{{
@@ -1064,12 +1064,12 @@ parse_longitudinal_bias_location(std::string value)
 
 [[nodiscard]] GlobalXFEMCrackPlaneGuardRecord validate_global_xfem_crack_plane(
     const fall_n::mesh::BoxGrid& grid,
-    const fall_n::xfem::XFEMCrackPlane& crack_plane,
+    const fall_n::xfem::CrackPlane& crack_plane,
     const Options& options)
 {
     GlobalXFEMCrackPlaneGuardRecord record{
-        .plane_id = crack_plane.plane_id,
-        .sequence_id = crack_plane.sequence_id,
+        .plane_id = crack_plane.id,
+        .sequence_id = crack_plane.sequence,
         .status = "valid"};
     const double min_spacing = global_xfem_min_grid_spacing(grid);
     const double node_tolerance =
@@ -1080,7 +1080,7 @@ parse_longitudinal_bias_location(std::string value)
     record.node_tolerance_m = node_tolerance;
     record.area_tolerance_factor = area_tolerance_factor;
 
-    const auto& plane = crack_plane.geometry;
+    const auto& plane = crack_plane.level_set;
     for (int iz = 0; iz < grid.num_nodes_z(); ++iz) {
         for (int iy = 0; iy < grid.num_nodes_y(); ++iy) {
             for (int ix = 0; ix < grid.num_nodes_x(); ++ix) {
@@ -1107,13 +1107,13 @@ parse_longitudinal_bias_location(std::string value)
                 bool has_interface = false;
                 for (const auto& x : corners) {
                     switch (plane.side(x, node_tolerance)) {
-                        case fall_n::xfem::HeavisideSide::positive:
+                        case fall_n::xfem::Side::positive:
                             has_positive = true;
                             break;
-                        case fall_n::xfem::HeavisideSide::negative:
+                        case fall_n::xfem::Side::negative:
                             has_negative = true;
                             break;
-                        case fall_n::xfem::HeavisideSide::on_interface:
+                        case fall_n::xfem::Side::on_interface:
                             has_interface = true;
                             break;
                     }
@@ -1154,7 +1154,7 @@ parse_longitudinal_bias_location(std::string value)
 
 void validate_global_xfem_crack_planes_or_throw(
     const fall_n::mesh::BoxGrid& grid,
-    const std::vector<fall_n::xfem::XFEMCrackPlane>& crack_planes,
+    const std::vector<fall_n::xfem::CrackPlane>& crack_planes,
     const Options& options,
     GlobalXFEMNewtonSummary& summary)
 {
@@ -1720,18 +1720,18 @@ make_crack_crossing_rebar_sites(
         "Unsupported crack-crossing bridge law: " + law);
 }
 
-[[nodiscard]] fall_n::xfem::CrackCrossingRebarAxisFrameKind
+[[nodiscard]] fall_n::xfem::AxisFrame
 parse_crack_crossing_axis_frame(std::string frame)
 {
     frame = normalized_material_token(std::move(frame));
     if (frame == "fixed" || frame == "fixed-global" ||
         frame == "global") {
-        return fall_n::xfem::CrackCrossingRebarAxisFrameKind::fixed_global;
+        return fall_n::xfem::AxisFrame::fixed;
     }
     if (frame == "corotational" || frame == "corotational-host" ||
         frame == "host-corotational") {
-        return fall_n::xfem::CrackCrossingRebarAxisFrameKind::
-            corotational_host;
+        return fall_n::xfem::AxisFrame::
+            corotated;
     }
     throw std::invalid_argument(
         "Unsupported crack-crossing bridge axis frame: " + frame);
@@ -1752,7 +1752,7 @@ parse_crack_crossing_axis_frame(std::string frame)
         "Unsupported crack-crossing host-axis tangent mode: " + tangent);
 }
 
-[[nodiscard]] fall_n::xfem::BoundedSlipBridgeParameters
+[[nodiscard]] fall_n::xfem::SlipParameters
 make_bounded_slip_bridge_parameters(
     const Options& options,
     const fall_n::rc::ReducedRCColumnReferenceSpec& spec,
@@ -1779,16 +1779,16 @@ make_bounded_slip_bridge_parameters(
         options.global_xfem_crack_crossing_force_cap_mn)
         ? options.global_xfem_crack_crossing_force_cap_mn
         : yield_force;
-    return fall_n::xfem::BoundedSlipBridgeParameters{
-        .initial_stiffness_mn_per_m =
+    return fall_n::xfem::SlipParameters{
+        .stiffness =
             std::max(yield_force, 1.0e-18) / yield_slip_m,
-        .yield_force_mn = std::max(yield_force, 0.0),
+        .yield_force = std::max(yield_force, 0.0),
         .hardening_ratio =
             std::clamp(
                 options.global_xfem_crack_crossing_hardening_ratio,
                 0.0,
                 0.999),
-        .force_cap_mn = std::max(force_cap, 0.0)};
+        .force_cap = std::max(force_cap, 0.0)};
 }
 
 [[nodiscard]] std::vector<std::size_t> global_xfem_rebar_end_nodes(
@@ -1815,7 +1815,7 @@ make_bounded_slip_bridge_parameters(
     using fall_n::mesh::Hex;
     using fall_n::mesh::BoxSpec;
     using fall_n::mesh::make_box;
-    using fall_n::xfem::PlaneCrackLevelSet;
+    using fall_n::xfem::PlaneLevelSet;
     using fall_n::xfem::petsc_global_dof_index;
     using fall_n::xfem::petsc_local_dof_index;
     using fall_n::xfem::shifted_heaviside_enriched_component;
@@ -1832,7 +1832,7 @@ make_bounded_slip_bridge_parameters(
         .group = "XFEMLayoutAuditSolid"});
     (void)grid;
 
-    const PlaneCrackLevelSet base_crack{
+    const fall_n::xfem::PlaneLevelSet base_crack{
         Eigen::Vector3d{0.0, 0.0, 0.25 * spec.height},
         Eigen::Vector3d::UnitZ()};
 
@@ -1857,7 +1857,7 @@ make_bounded_slip_bridge_parameters(
         0.05);
 
     using XFEMElement =
-        fall_n::xfem::ShiftedHeavisideSolidElement<fall_n::mat::Solid3D>;
+        fall_n::xfem::Continuum<fall_n::mat::Solid3D>;
     std::vector<XFEMElement> elements;
     elements.reserve(domain.num_cells());
     for (auto& geometry : domain.cells()) {
@@ -1878,7 +1878,7 @@ make_bounded_slip_bridge_parameters(
     audit.standard_node_dofs = static_cast<int>(domain.node(8).num_dofs());
     audit.enriched_node_dofs = static_cast<int>(domain.node(0).num_dofs());
     for (const auto& node : domain.nodes()) {
-        if (fall_n::xfem::node_has_shifted_heaviside_enrichment(node)) {
+        if (fall_n::xfem::is_enriched(node)) {
             ++audit.enriched_nodes;
         }
     }
@@ -2023,7 +2023,7 @@ void write_global_xfem_newton_manifest(
     const Options& options,
     const fall_n::rc::ReducedRCColumnReferenceSpec& spec,
     const GlobalXFEMNewtonSummary& summary,
-    const fall_n::xfem::BilinearCohesiveLawParameters& cohesive)
+    const fall_n::xfem::CohesiveParameters& cohesive)
 {
     const auto scale_audit = make_global_xfem_scale_audit(options, spec);
     std::ofstream out(path);
@@ -2183,7 +2183,7 @@ void write_global_xfem_newton_manifest(
         << "    \"cohesive_fracture_energy_mn_per_m\": "
         << cohesive.fracture_energy << ",\n"
         << "    \"cohesive_shear_traction_cap_mpa\": "
-        << cohesive.shear_traction_cap << ",\n"
+        << cohesive.shear_cap << ",\n"
         << "    \"cohesive_tangent\": \""
         << json_escape(normalized_material_token(
                options.global_xfem_cohesive_tangent))
@@ -2206,11 +2206,11 @@ void write_global_xfem_newton_manifest(
         << "    \"crack_planes\": [\n";
     for (std::size_t i = 0; i < summary.crack_planes.size(); ++i) {
         const auto& plane = summary.crack_planes[i];
-        const auto& point = plane.geometry.point;
-        const auto& normal = plane.geometry.normal;
+        const auto& point = plane.level_set.point;
+        const auto& normal = plane.level_set.normal;
         out << "      {"
-            << "\"plane_id\": " << plane.plane_id
-            << ", \"sequence_id\": " << plane.sequence_id
+            << "\"plane_id\": " << plane.id
+            << ", \"sequence_id\": " << plane.sequence
             << ", \"source\": \""
             << json_escape(std::string(fall_n::xfem::to_string(plane.source)))
             << "\", \"activation_step\": " << plane.activation_step
@@ -2979,13 +2979,13 @@ void write_reduced_rc_multiscale_readiness_gate_json(
 }
 
 template <typename GlobalXFEMKinematicPolicy>
-    requires fall_n::xfem::ShiftedHeavisideKinematicPolicy<
+    requires fall_n::xfem::Formulation<
         GlobalXFEMKinematicPolicy>
 [[nodiscard]] GlobalXFEMNewtonSummary run_global_xfem_newton_column_trial_impl(
     const Options& options,
     const fall_n::rc::ReducedRCColumnReferenceSpec& spec,
     const std::vector<double>& protocol,
-    const fall_n::xfem::BilinearCohesiveLawParameters& cohesive)
+    const fall_n::xfem::CohesiveParameters& cohesive)
 {
     using fall_n::mesh::Hex;
     using fall_n::mesh::BiasEnd;
@@ -2993,9 +2993,9 @@ template <typename GlobalXFEMKinematicPolicy>
     using fall_n::mesh::BoxSpec;
     using fall_n::rc::BarDegree;
     using fall_n::rc::make_reinforced_box;
-    using fall_n::xfem::PlaneCrackLevelSet;
-    using fall_n::xfem::XFEMCrackPlane;
-    using fall_n::xfem::XFEMCrackPlaneSource;
+    using fall_n::xfem::PlaneLevelSet;
+    using fall_n::xfem::CrackPlane;
+    using fall_n::xfem::PlaneSource;
 
     GlobalXFEMNewtonSummary summary{
         .attempted = options.run_global_xfem_newton,
@@ -3060,26 +3060,26 @@ template <typename GlobalXFEMKinematicPolicy>
         const double crack_z =
             choose_global_xfem_crack_z(options, grid, summary);
         double coupling_crack_z = crack_z;
-        const PlaneCrackLevelSet legacy_base_crack{
+        const fall_n::xfem::PlaneLevelSet legacy_base_crack{
             Eigen::Vector3d{0.0, 0.0, crack_z},
             Eigen::Vector3d::UnitZ()};
-        std::vector<XFEMCrackPlane> crack_planes =
+        std::vector<fall_n::xfem::CrackPlane> crack_planes =
             options.global_xfem_crack_planes;
         if (crack_planes.empty()) {
             crack_planes.emplace_back(
                 legacy_base_crack,
                 1,
                 1,
-                XFEMCrackPlaneSource::legacy,
+                fall_n::xfem::PlaneSource::unspecified,
                 0,
                 0.0,
                 true);
         } else if (!std::isfinite(options.global_xfem_crack_z_m)) {
-            coupling_crack_z = crack_planes.front().geometry.point.z();
+            coupling_crack_z = crack_planes.front().level_set.point.z();
             summary.crack_z_source =
                 "first_prescribed_crack_plane_reference_point_z";
         }
-        const PlaneCrackLevelSet& base_crack = crack_planes.front().geometry;
+        const fall_n::xfem::PlaneLevelSet& base_crack = crack_planes.front().level_set;
         summary.crack_z_m = coupling_crack_z;
         summary.crack_plane_count =
             static_cast<int>(crack_planes.size());
@@ -3095,14 +3095,14 @@ template <typename GlobalXFEMKinematicPolicy>
             make_global_xfem_concrete_material(options, spec);
 
         using XFEMElement =
-            fall_n::xfem::ShiftedHeavisideSolidElement<
+            fall_n::xfem::Continuum<
                 fall_n::mat::Solid3D,
                 GlobalXFEMKinematicPolicy>;
-        fall_n::xfem::ShiftedHeavisideSolidOptions xfem_solid_options;
-        xfem_solid_options.cohesive_surface_tangent_mode =
+        fall_n::xfem::ContinuumOptions xfem_solid_options;
+        xfem_solid_options.surface_tangent =
             parse_global_xfem_cohesive_surface_tangent_mode(
                 options.global_xfem_cohesive_surface_tangent);
-        xfem_solid_options.cohesive_traction_measure_kind =
+        xfem_solid_options.traction =
             parse_global_xfem_cohesive_traction_measure(
                 options.global_xfem_cohesive_traction_measure);
         fall_n::Material<fall_n::mat::Uniaxial> rebar_material{
@@ -3136,11 +3136,11 @@ template <typename GlobalXFEMKinematicPolicy>
                 std::max(
                     options.global_xfem_crack_crossing_rebar_area_scale,
                     0.0));
-        const fall_n::xfem::ShiftedHeavisideCrackCrossingRebarElement::Options
+        const fall_n::xfem::RebarBridge::BridgeOptions
             crack_crossing_bridge_options{
-                .axis_frame_kind = parse_crack_crossing_axis_frame(
+                .axis_frame = parse_crack_crossing_axis_frame(
                     options.global_xfem_crack_crossing_axis_frame),
-                .include_corotational_host_axis_tangent =
+                .axis_tangent =
                     parse_crack_crossing_host_axis_tangent(
                         options
                             .global_xfem_crack_crossing_host_axis_tangent)};
@@ -3191,7 +3191,7 @@ template <typename GlobalXFEMKinematicPolicy>
             for (const auto& axis : crack_crossing_rebar_axes) {
                 if (use_bounded_crack_crossing_bridge) {
                     elements.emplace_back(
-                        fall_n::xfem::ShiftedHeavisideCrackCrossingRebarElement{
+                        fall_n::xfem::RebarBridge{
                             &domain.cell(site.host_element_index),
                             site.local_coordinates,
                             axis,
@@ -3201,7 +3201,7 @@ template <typename GlobalXFEMKinematicPolicy>
                             crack_crossing_bridge_options});
                 } else {
                     elements.emplace_back(
-                        fall_n::xfem::ShiftedHeavisideCrackCrossingRebarElement{
+                        fall_n::xfem::RebarBridge{
                             &domain.cell(site.host_element_index),
                             rebar_material,
                             site.local_coordinates,
@@ -3268,7 +3268,7 @@ template <typename GlobalXFEMKinematicPolicy>
 
         model.setup();
 
-        fall_n::xfem::ShiftedHeavisideRebarCoupling rebar_coupling;
+        fall_n::xfem::RebarTie rebar_coupling;
         rebar_coupling.setup_longitudinal_bars(
             domain,
             grid,
@@ -3279,7 +3279,7 @@ template <typename GlobalXFEMKinematicPolicy>
             base_crack,
             true);
         summary.rebar_coupling_count =
-            static_cast<int>(rebar_coupling.num_couplings());
+            static_cast<int>(rebar_coupling.num_ties());
 
         const double concrete_stiffness_share =
             ec_mpa * std::max(
@@ -3327,7 +3327,7 @@ template <typename GlobalXFEMKinematicPolicy>
         summary.element_count = static_cast<int>(domain.num_cells());
         summary.node_count = static_cast<int>(domain.num_nodes());
         for (const auto& node : domain.nodes()) {
-            if (fall_n::xfem::node_has_shifted_heaviside_enrichment(node)) {
+            if (fall_n::xfem::is_enriched(node)) {
                 ++summary.enriched_node_count;
             }
         }
@@ -3352,14 +3352,14 @@ template <typename GlobalXFEMKinematicPolicy>
         XFEMAnalysis analysis{&model};
         analysis.set_global_residual_hook(
             [&rebar_coupling](Vec u_local, Vec residual_global, DM dm) {
-                rebar_coupling.add_to_global_residual(
+                rebar_coupling.add_internal_force(
                     u_local,
                     residual_global,
                     dm);
             });
         analysis.set_jacobian_hook(
             [&rebar_coupling](Vec, Mat jacobian, DM dm) {
-                rebar_coupling.add_to_jacobian(jacobian, dm);
+                rebar_coupling.add_tangent(jacobian, dm);
             });
         analysis.set_incremental_logging(options.global_xfem_incremental_logging);
         auto tune_profile = [&](fall_n::NonlinearSolveProfile profile) {
@@ -4056,7 +4056,7 @@ template <typename GlobalXFEMKinematicPolicy>
     const Options& options,
     const fall_n::rc::ReducedRCColumnReferenceSpec& spec,
     const std::vector<double>& protocol,
-    const fall_n::xfem::BilinearCohesiveLawParameters& cohesive)
+    const fall_n::xfem::CohesiveParameters& cohesive)
 {
     const auto formulation = normalized_xfem_kinematic_formulation(
         options.global_xfem_kinematic_formulation);
@@ -4347,19 +4347,19 @@ int main(int argc, char** argv)
             options.characteristic_length_mm;
 
         auto configure_shear_transfer =
-            [&](fall_n::xfem::BilinearCohesiveLawParameters& law,
+            [&](fall_n::xfem::CohesiveParameters& law,
                 double opening_decay,
                 double shear_cap_mpa) {
-                law.shear_transfer_law.kind =
+                law.shear_retention.kind =
                     parse_shear_law(options.shear_transfer_law);
-                law.shear_transfer_law.residual_ratio =
+                law.shear_retention.residual_ratio =
                     options.residual_shear_fraction;
-                law.shear_transfer_law.large_opening_ratio =
+                law.shear_retention.large_opening_ratio =
                     options.residual_shear_fraction;
-                law.shear_transfer_law.opening_decay_strain =
+                law.shear_retention.opening_decay_strain =
                     std::max(opening_decay, 1.0e-12);
-                law.shear_transfer_law.max_closed_ratio = 1.0;
-                law.shear_traction_cap =
+                law.shear_retention.max_closed_ratio = 1.0;
+                law.shear_cap =
                     std::max(shear_cap_mpa, 1.0e-12);
             };
 
@@ -4478,7 +4478,7 @@ int main(int argc, char** argv)
                     max_opening = std::max(max_opening, opening_mm);
                     min_opening = std::min(min_opening, opening_mm);
                     max_damage = std::max(max_damage, response.damage);
-                    if (cell.cohesive.max_effective_separation >
+                    if (cell.cohesive.max_separation >
                         ft_mpa / std::max(
                             local_cohesive_mm.normal_stiffness,
                             1.0e-12)) {

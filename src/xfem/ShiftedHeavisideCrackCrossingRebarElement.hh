@@ -32,9 +32,9 @@ enum class CrackCrossingRebarBridgeLawKind {
     bounded_slip
 };
 
-enum class CrackCrossingRebarAxisFrameKind {
-    fixed_global,
-    corotational_host
+enum class AxisFrame {
+    fixed,
+    corotated
 };
 
 struct BoundedSlipBridgeState {
@@ -42,57 +42,57 @@ struct BoundedSlipBridgeState {
     double back_force{0.0};
 };
 
-struct BoundedSlipBridgeParameters {
-    double initial_stiffness_mn_per_m{1.0};
-    double yield_force_mn{1.0e-3};
+struct SlipParameters {
+    double stiffness{1.0};
+    double yield_force{1.0e-3};
     double hardening_ratio{0.0};
-    double force_cap_mn{std::numeric_limits<double>::infinity()};
+    double force_cap{std::numeric_limits<double>::infinity()};
 };
 
 struct BoundedSlipBridgeResponse {
-    double force_mn{0.0};
-    double tangent_mn_per_m{0.0};
-    BoundedSlipBridgeState updated_state{};
+    double force{0.0};
+    double tangent{0.0};
+    BoundedSlipBridgeState state{};
 };
 
 [[nodiscard]] inline BoundedSlipBridgeResponse evaluate_bounded_slip_bridge_law(
-    const BoundedSlipBridgeParameters& p,
+    const SlipParameters& p,
     const BoundedSlipBridgeState& state,
     double slip_m)
 {
-    const double k0 = std::max(p.initial_stiffness_mn_per_m, 1.0e-18);
-    const double fy = std::max(p.yield_force_mn, 0.0);
+    const double k0 = std::max(p.stiffness, 1.0e-18);
+    const double fy = std::max(p.yield_force, 0.0);
     const double hardening_ratio = std::clamp(p.hardening_ratio, 0.0, 0.999);
     const double H = hardening_ratio > 0.0
         ? hardening_ratio * k0 / (1.0 - hardening_ratio)
         : 0.0;
 
     BoundedSlipBridgeResponse response;
-    response.updated_state = state;
+    response.state = state;
 
     const double trial_force = k0 * (slip_m - state.plastic_slip);
     const double shifted_trial = trial_force - state.back_force;
     const double yield_value = std::abs(shifted_trial) - fy;
     if (yield_value <= 0.0 || fy <= 0.0) {
-        response.force_mn = trial_force;
-        response.tangent_mn_per_m = k0;
+        response.force = trial_force;
+        response.tangent = k0;
     } else {
         const double direction = shifted_trial >= 0.0 ? 1.0 : -1.0;
         const double dgamma = yield_value / (k0 + H);
-        response.updated_state.plastic_slip =
+        response.state.plastic_slip =
             state.plastic_slip + dgamma * direction;
-        response.updated_state.back_force =
+        response.state.back_force =
             state.back_force + H * dgamma * direction;
-        response.force_mn =
-            k0 * (slip_m - response.updated_state.plastic_slip);
-        response.tangent_mn_per_m = (k0 * H) / (k0 + H);
+        response.force =
+            k0 * (slip_m - response.state.plastic_slip);
+        response.tangent = (k0 * H) / (k0 + H);
     }
 
-    if (std::isfinite(p.force_cap_mn) &&
-        std::abs(response.force_mn) > p.force_cap_mn) {
-        response.force_mn =
-            std::copysign(std::max(p.force_cap_mn, 0.0), response.force_mn);
-        response.tangent_mn_per_m = 0.0;
+    if (std::isfinite(p.force_cap) &&
+        std::abs(response.force) > p.force_cap) {
+        response.force =
+            std::copysign(std::max(p.force_cap, 0.0), response.force);
+        response.tangent = 0.0;
     }
     return response;
 }
@@ -118,15 +118,15 @@ struct BoundedSlipBridgeResponse {
 // It is the semantic place for localized dowel/bond-slip/crack-bridging
 // variants; the surrounding XFEM solid and the independent truss mesh remain
 // untouched.
-class ShiftedHeavisideCrackCrossingRebarElement {
+class RebarBridge {
 public:
     static constexpr std::size_t dim = 3;
 
-    struct Options {
-        double minimum_shape_weight{1.0e-14};
-        CrackCrossingRebarAxisFrameKind axis_frame_kind{
-            CrackCrossingRebarAxisFrameKind::fixed_global};
-        bool include_corotational_host_axis_tangent{false};
+    struct BridgeOptions {
+        double min_shape{1.0e-14};
+        AxisFrame axis_frame{
+            AxisFrame::fixed};
+        bool axis_tangent{false};
     };
 
 private:
@@ -146,15 +146,15 @@ private:
     std::optional<Material<mat::Uniaxial>> material_{};
     CrackCrossingRebarBridgeLawKind law_kind_{
         CrackCrossingRebarBridgeLawKind::material_strain};
-    BoundedSlipBridgeParameters bounded_slip_parameters_{};
+    SlipParameters bounded_slip_parameters_{};
     BoundedSlipBridgeState bounded_slip_state_{};
     std::array<double, dim> local_coordinates_{};
     Eigen::Vector3d axis_{Eigen::Vector3d::UnitZ()};
     double area_{0.0};
     double gauge_length_{0.0};
-    Options options_{};
-    CrackCrossingRebarAxisFrameKind axis_frame_kind_{
-        CrackCrossingRebarAxisFrameKind::fixed_global};
+    BridgeOptions options_{};
+    AxisFrame axis_frame_kind_{
+        AxisFrame::fixed};
 
     std::vector<DofSlot> dof_slots_{};
     std::vector<PetscInt> dof_indices_{};
@@ -175,7 +175,7 @@ private:
         dof_indices_.clear();
         const std::size_t standard_slots =
             axis_frame_kind_ ==
-                    CrackCrossingRebarAxisFrameKind::corotational_host
+                    AxisFrame::corotated
                 ? num_nodes() * dim
                 : 0;
         dof_slots_.reserve(standard_slots + num_nodes() * dim);
@@ -184,7 +184,7 @@ private:
         for (std::size_t node = 0; node < num_nodes(); ++node) {
             const auto node_dofs = geometry_->node(node).dofs();
             if (axis_frame_kind_ ==
-                CrackCrossingRebarAxisFrameKind::corotational_host) {
+                AxisFrame::corotated) {
                 if (node_dofs.size() < dim) {
                     throw std::runtime_error(
                         "Corotational crack-crossing bridge requires host displacement DOFs.");
@@ -201,19 +201,19 @@ private:
             }
 
             const double N = shape_(node);
-            if (std::abs(N) <= options_.minimum_shape_weight) {
+            if (std::abs(N) <= options_.min_shape) {
                 continue;
             }
 
             if (node_dofs.size() <
-                ShiftedHeavisideDofLayout<dim>::total_dofs) {
+                DofLayout<dim>::total_dofs) {
                 throw std::runtime_error(
                     "Crack-crossing rebar bridge requires enriched host-node DOFs.");
             }
 
             for (std::size_t component = 0; component < dim; ++component) {
                 if (axis_frame_kind_ ==
-                        CrackCrossingRebarAxisFrameKind::fixed_global &&
+                        AxisFrame::fixed &&
                     std::abs(
                         axis_[static_cast<Eigen::Index>(component)]) <=
                         1.0e-18) {
@@ -244,7 +244,7 @@ private:
         const Eigen::VectorXd& u_e) const
     {
         if (axis_frame_kind_ ==
-            CrackCrossingRebarAxisFrameKind::fixed_global) {
+            AxisFrame::fixed) {
             return axis_;
         }
 
@@ -301,9 +301,9 @@ private:
     }
 
     struct BridgeResponse {
-        double force_mn{0.0};
-        double tangent_mn_per_m{0.0};
-        double equivalent_stress_mpa{0.0};
+        double force{0.0};
+        double tangent{0.0};
+        double stress{0.0};
         BoundedSlipBridgeState bounded_state{};
     };
 
@@ -311,17 +311,17 @@ private:
         const Eigen::VectorXd& u_e) const
     {
         auto& self =
-            const_cast<ShiftedHeavisideCrackCrossingRebarElement&>(*this);
+            const_cast<RebarBridge&>(*this);
         if (law_kind_ == CrackCrossingRebarBridgeLawKind::bounded_slip) {
             const auto response = evaluate_bounded_slip_bridge_law(
                 bounded_slip_parameters_,
                 bounded_slip_state_,
                 self.slip_(u_e));
             return BridgeResponse{
-                .force_mn = response.force_mn,
-                .tangent_mn_per_m = response.tangent_mn_per_m,
-                .equivalent_stress_mpa = response.force_mn / area_,
-                .bounded_state = response.updated_state};
+                .force = response.force,
+                .tangent = response.tangent,
+                .stress = response.force / area_,
+                .bounded_state = response.state};
         }
 
         if (!material_.has_value()) {
@@ -332,9 +332,9 @@ private:
         const auto sigma = material_->stress(eps);
         const double Et = material_->tangent(eps)(0, 0);
         return BridgeResponse{
-            .force_mn = area_ * sigma.components(),
-            .tangent_mn_per_m = area_ * Et / gauge_length_,
-            .equivalent_stress_mpa = sigma.components(),
+            .force = area_ * sigma.components(),
+            .tangent = area_ * Et / gauge_length_,
+            .stress = sigma.components(),
             .bounded_state = bounded_slip_state_};
     }
 
@@ -342,14 +342,14 @@ private:
         const Eigen::VectorXd& u_e)
     {
         const auto response = bridge_response_(u_e);
-        return response.force_mn * slip_gradient_(u_e);
+        return response.force * slip_gradient_(u_e);
     }
 
     [[nodiscard]] bool has_corotational_host_axis_tangent_() const noexcept
     {
         return axis_frame_kind_ ==
-                   CrackCrossingRebarAxisFrameKind::corotational_host &&
-               options_.include_corotational_host_axis_tangent;
+                   AxisFrame::corotated &&
+               options_.axis_tangent;
     }
 
     [[nodiscard]] static double finite_difference_axis_step_(double value)
@@ -395,16 +395,16 @@ private:
     }
 
 public:
-    ShiftedHeavisideCrackCrossingRebarElement() = delete;
+    RebarBridge() = delete;
 
-    ShiftedHeavisideCrackCrossingRebarElement(
+    RebarBridge(
         mesh::Cell<dim>* geometry,
         Material<mat::Uniaxial> material,
         std::array<double, dim> local_coordinates,
         Eigen::Vector3d axis,
         double area,
         double gauge_length,
-        Options options)
+        BridgeOptions options)
         : geometry_{geometry},
           material_{std::move(material)},
           law_kind_{CrackCrossingRebarBridgeLawKind::material_strain},
@@ -413,7 +413,7 @@ public:
           area_{area},
           gauge_length_{gauge_length},
           options_{options},
-          axis_frame_kind_{options.axis_frame_kind}
+          axis_frame_kind_{options.axis_frame}
     {
         if (geometry_ == nullptr) {
             throw std::invalid_argument(
@@ -435,31 +435,31 @@ public:
         axis_ /= norm;
     }
 
-    ShiftedHeavisideCrackCrossingRebarElement(
+    RebarBridge(
         mesh::Cell<dim>* geometry,
         Material<mat::Uniaxial> material,
         std::array<double, dim> local_coordinates,
         Eigen::Vector3d axis,
         double area,
         double gauge_length)
-        : ShiftedHeavisideCrackCrossingRebarElement(
+        : RebarBridge(
               geometry,
               std::move(material),
               local_coordinates,
               std::move(axis),
               area,
               gauge_length,
-              Options{})
+              BridgeOptions{})
     {}
 
-    ShiftedHeavisideCrackCrossingRebarElement(
+    RebarBridge(
         mesh::Cell<dim>* geometry,
         std::array<double, dim> local_coordinates,
         Eigen::Vector3d axis,
         double area,
         double gauge_length,
-        BoundedSlipBridgeParameters bounded_slip_parameters,
-        Options options)
+        SlipParameters bounded_slip_parameters,
+        BridgeOptions options)
         : geometry_{geometry},
           law_kind_{CrackCrossingRebarBridgeLawKind::bounded_slip},
           bounded_slip_parameters_{bounded_slip_parameters},
@@ -468,7 +468,7 @@ public:
           area_{area},
           gauge_length_{gauge_length},
           options_{options},
-          axis_frame_kind_{options.axis_frame_kind}
+          axis_frame_kind_{options.axis_frame}
     {
         if (geometry_ == nullptr) {
             throw std::invalid_argument(
@@ -482,7 +482,7 @@ public:
             throw std::invalid_argument(
                 "Crack-crossing rebar bridge requires a positive gauge length.");
         }
-        if (!(bounded_slip_parameters_.initial_stiffness_mn_per_m > 0.0)) {
+        if (!(bounded_slip_parameters_.stiffness > 0.0)) {
             throw std::invalid_argument(
                 "Bounded slip bridge requires positive initial stiffness.");
         }
@@ -494,21 +494,21 @@ public:
         axis_ /= norm;
     }
 
-    ShiftedHeavisideCrackCrossingRebarElement(
+    RebarBridge(
         mesh::Cell<dim>* geometry,
         std::array<double, dim> local_coordinates,
         Eigen::Vector3d axis,
         double area,
         double gauge_length,
-        BoundedSlipBridgeParameters bounded_slip_parameters)
-        : ShiftedHeavisideCrackCrossingRebarElement(
+        SlipParameters bounded_slip_parameters)
+        : RebarBridge(
               geometry,
               local_coordinates,
               std::move(axis),
               area,
               gauge_length,
               bounded_slip_parameters,
-              Options{})
+              BridgeOptions{})
     {}
 
     [[nodiscard]] constexpr std::size_t num_nodes() const noexcept
@@ -533,14 +533,14 @@ public:
     void declare_dofs() noexcept
     {
         for (std::size_t node = 0; node < num_nodes(); ++node) {
-            if (std::abs(shape_(node)) <= options_.minimum_shape_weight) {
+            if (std::abs(shape_(node)) <= options_.min_shape) {
                 continue;
             }
             auto& host = geometry_->node(node);
             if (host.num_dofs() <
-                ShiftedHeavisideDofLayout<dim>::total_dofs) {
+                DofLayout<dim>::total_dofs) {
                 host.set_num_dof(
-                    ShiftedHeavisideDofLayout<dim>::total_dofs);
+                    DofLayout<dim>::total_dofs);
             }
         }
     }
@@ -580,11 +580,11 @@ public:
         }
         const auto response = bridge_response_(u_e);
         const Eigen::VectorXd G = slip_gradient_(u_e);
-        Eigen::MatrixXd K = response.tangent_mn_per_m * (G * G.transpose());
+        Eigen::MatrixXd K = response.tangent * (G * G.transpose());
         add_corotational_host_axis_tangent_columns_(
             K,
             u_e,
-            response.force_mn * G);
+            response.force * G);
         return K;
     }
 
@@ -598,7 +598,7 @@ public:
             law_kind_ == CrackCrossingRebarBridgeLawKind::bounded_slip
                 ? evaluate_bounded_slip_bridge_law(
                       bounded_slip_parameters_, BoundedSlipBridgeState{}, 0.0)
-                      .tangent_mn_per_m
+                      .tangent
                 : area_ * material_.value().tangent()(0, 0) / gauge_length_;
         const Eigen::VectorXd u_zero = Eigen::VectorXd::Zero(
             static_cast<Eigen::Index>(dof_indices_.size()));
@@ -690,14 +690,14 @@ public:
         const Eigen::VectorXd& u_e) const
     {
         auto& self =
-            const_cast<ShiftedHeavisideCrackCrossingRebarElement&>(*this);
+            const_cast<RebarBridge&>(*this);
         const auto eps = self.strain_state_(u_e);
         const auto response = self.bridge_response_(u_e);
 
         elem::PointRecord rec;
         rec.strain = {eps.components(), 0.0, 0.0, 0.0, 0.0, 0.0};
         rec.stress = {
-            response.equivalent_stress_mpa,
+            response.stress,
             0.0,
             0.0,
             0.0,
@@ -713,7 +713,7 @@ public:
         Vec u_local) const
     {
         auto& self =
-            const_cast<ShiftedHeavisideCrackCrossingRebarElement&>(*this);
+            const_cast<RebarBridge&>(*this);
         return fields(self.gather(u_local));
     }
 };

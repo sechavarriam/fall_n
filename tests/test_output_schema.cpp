@@ -124,10 +124,10 @@ void for_each_table(Visit&& visit)
     visit.template operator()<fall_n::vtk::StructuralFamily>("fall_n::vtk::StructuralFamily");
 
     // xfem
-    visit.template operator()<fall_n::xfem::ShiftedHeavisideCohesiveSurfaceMeasureKind>("fall_n::xfem::ShiftedHeavisideCohesiveSurfaceMeasureKind");
-    visit.template operator()<fall_n::xfem::ShiftedHeavisideCohesiveTractionMeasureKind>("fall_n::xfem::ShiftedHeavisideCohesiveTractionMeasureKind");
-    visit.template operator()<fall_n::xfem::ShiftedHeavisideSolidOptions::CohesiveSurfaceTangentMode>("fall_n::xfem::ShiftedHeavisideSolidOptions::CohesiveSurfaceTangentMode");
-    visit.template operator()<fall_n::xfem::XFEMCrackPlaneSource>("fall_n::xfem::XFEMCrackPlaneSource");
+    visit.template operator()<fall_n::xfem::SurfaceMeasure>("fall_n::xfem::ShiftedHeavisideCohesiveSurfaceMeasureKind");
+    visit.template operator()<fall_n::xfem::TractionMeasure>("fall_n::xfem::ShiftedHeavisideCohesiveTractionMeasureKind");
+    visit.template operator()<fall_n::xfem::ContinuumOptions::SurfaceTangent>("fall_n::xfem::ShiftedHeavisideSolidOptions::CohesiveSurfaceTangentMode");
+    visit.template operator()<fall_n::xfem::PlaneSource>("fall_n::xfem::XFEMCrackPlaneSource");
 }
 
 template <util::Labelled E>
@@ -160,7 +160,7 @@ std::vector<Line> schema_lines()
     add_labels<fall_n::vtk::SectionRole>(out, "legend", "vtk.frame:section_role");
     add_labels<fall_n::vtk::StructuralFamily>(out, "legend", "vtk.frame:structural_family");
     add_labels<fall_n::vtk::CrackState>(out, "legend", "vtk.local:crack_state");
-    add_labels<fall_n::xfem::XFEMCrackPlaneSource>(out, "legend", "vtk.local:crack_source");
+    add_labels<fall_n::xfem::PlaneSource>(out, "legend", "vtk.local:crack_source");
 
     add_columns(out, "csv.fiber", fall_n::fiber_csv_columns);
     out.push_back({"csv_column", "csv.recorder.node", "time"});

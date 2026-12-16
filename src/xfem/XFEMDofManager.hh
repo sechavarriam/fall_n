@@ -22,8 +22,8 @@ namespace fall_n::xfem {
 // that accept a plane index are used by MultiPlaneXFEM kernels.
 
 template <std::size_t Dim>
-struct ShiftedHeavisideDofLayout {
-    static constexpr std::size_t standard_dofs = Dim;
+struct DofLayout {
+    static constexpr std::size_t ndof = Dim;
     static constexpr std::size_t enriched_offset = Dim;
     static constexpr std::size_t enriched_dofs = Dim;
     static constexpr std::size_t total_dofs = 2 * Dim;
@@ -33,7 +33,7 @@ template <std::size_t Dim>
 [[nodiscard]] constexpr std::size_t
 shifted_heaviside_enriched_component(std::size_t displacement_component)
 {
-    return ShiftedHeavisideDofLayout<Dim>::enriched_offset +
+    return DofLayout<Dim>::enriched_offset +
            displacement_component;
 }
 
@@ -42,8 +42,8 @@ template <std::size_t Dim>
     std::size_t plane_index,
     std::size_t displacement_component)
 {
-    return ShiftedHeavisideDofLayout<Dim>::standard_dofs +
-           plane_index * ShiftedHeavisideDofLayout<Dim>::enriched_dofs +
+    return DofLayout<Dim>::ndof +
+           plane_index * DofLayout<Dim>::enriched_dofs +
            displacement_component;
 }
 
@@ -51,19 +51,19 @@ template <std::size_t Dim>
 [[nodiscard]] constexpr std::size_t
 shifted_heaviside_total_dofs(std::size_t plane_count)
 {
-    return ShiftedHeavisideDofLayout<Dim>::standard_dofs +
-           plane_count * ShiftedHeavisideDofLayout<Dim>::enriched_dofs;
+    return DofLayout<Dim>::ndof +
+           plane_count * DofLayout<Dim>::enriched_dofs;
 }
 
 template <std::size_t Dim>
 [[nodiscard]] constexpr bool
-node_has_shifted_heaviside_enrichment(const Node<Dim>& node) noexcept
+is_enriched(const Node<Dim>& node) noexcept
 {
-    return node.num_dofs() >= ShiftedHeavisideDofLayout<Dim>::total_dofs;
+    return node.num_dofs() >= DofLayout<Dim>::total_dofs;
 }
 
 template <std::size_t Dim, typename EnrichedMask>
-std::size_t apply_shifted_heaviside_dof_layout(
+std::size_t enrich(
     Domain<Dim>& domain,
     const EnrichedMask& enriched_mask)
 {
@@ -79,12 +79,12 @@ std::size_t apply_shifted_heaviside_dof_layout(
         }
 
         auto& node = domain.node(node_id);
-        if (node.num_dofs() < ShiftedHeavisideDofLayout<Dim>::standard_dofs) {
+        if (node.num_dofs() < DofLayout<Dim>::ndof) {
             throw std::runtime_error(
                 "XFEM enrichment must be applied after standard element DOFs are declared.");
         }
-        if (node.num_dofs() < ShiftedHeavisideDofLayout<Dim>::total_dofs) {
-            node.set_num_dof(ShiftedHeavisideDofLayout<Dim>::total_dofs);
+        if (node.num_dofs() < DofLayout<Dim>::total_dofs) {
+            node.set_num_dof(DofLayout<Dim>::total_dofs);
         }
         ++enriched_count;
     }

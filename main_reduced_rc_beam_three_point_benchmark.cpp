@@ -143,7 +143,7 @@ struct Options {
     std::string kobathe_tangent{"secant"};
     std::string cohesive_tangent{"central-fallback"};
     // planos XFEM
-    std::vector<fall_n::xfem::XFEMCrackPlane> crack_planes;
+    std::vector<fall_n::xfem::CrackPlane> crack_planes;
     bool no_crack_planes{false};
     // puente de cruce
     double bridge_area_scale{1.0};
@@ -361,22 +361,22 @@ parse_shear_law(std::string value)
         AdaptiveCentralDifferenceWithSecantFallback;
 }
 
-[[nodiscard]] fall_n::xfem::CohesiveCrackTangentMode
+[[nodiscard]] fall_n::xfem::CohesiveTangent
 parse_cohesive_tangent(std::string value)
 {
     value = normalized_token(std::move(value));
     if (value == "secant") {
-        return fall_n::xfem::CohesiveCrackTangentMode::secant_positive;
+        return fall_n::xfem::CohesiveTangent::secant;
     }
     if (value == "active-set") {
-        return fall_n::xfem::CohesiveCrackTangentMode::active_set_consistent;
+        return fall_n::xfem::CohesiveTangent::consistent;
     }
     if (value == "central") {
-        return fall_n::xfem::CohesiveCrackTangentMode::
-            adaptive_central_difference;
+        return fall_n::xfem::CohesiveTangent::
+            fd;
     }
-    return fall_n::xfem::CohesiveCrackTangentMode::
-        adaptive_central_difference_with_secant_fallback;
+    return fall_n::xfem::CohesiveTangent::
+        fd_fallback;
 }
 
 [[nodiscard]] std::vector<Eigen::Vector3d> parse_bridge_axes(std::string mode)
@@ -398,7 +398,7 @@ parse_cohesive_tangent(std::string value)
 }
 
 // plano prescrito "id:seq:px,py,pz:nx,ny,nz"
-[[nodiscard]] fall_n::xfem::XFEMCrackPlane parse_crack_plane(
+[[nodiscard]] fall_n::xfem::CrackPlane parse_crack_plane(
     const std::string& text)
 {
     auto split = [](const std::string& s, char sep) {
@@ -430,11 +430,11 @@ parse_cohesive_tangent(std::string value)
         throw std::invalid_argument("--xfem-crack-plane normal is zero.");
     }
     normal.normalize();
-    return fall_n::xfem::XFEMCrackPlane{
-        fall_n::xfem::PlaneCrackLevelSet{point, normal},
+    return fall_n::xfem::CrackPlane{
+        fall_n::xfem::PlaneLevelSet{point, normal},
         std::stoi(fields[0]),
         std::stoi(fields[1]),
-        fall_n::xfem::XFEMCrackPlaneSource::prescribed,
+        fall_n::xfem::PlaneSource::prescribed,
         0,
         0.0,
         true};
@@ -770,7 +770,7 @@ int run_beam_trial(const Options& options)
     using fall_n::mesh::BoxSpec;
     using fall_n::rc::BarDegree;
     using fall_n::rc::make_reinforced_box;
-    using fall_n::xfem::PlaneCrackLevelSet;
+    using fall_n::xfem::PlaneLevelSet;
 
     const BeamSpecimen sp = make_specimen(options);
     std::filesystem::create_directories(options.output_dir);
@@ -843,19 +843,19 @@ int run_beam_trial(const Options& options)
     // planos. El elemento exige al menos un plano; el modo continuo (sin
     // XFEM) usa un plano lejano que no corta ningun elemento, de modo que
     // ninguna malla se enriquece y el solido se comporta como continuo puro.
-    std::vector<fall_n::xfem::XFEMCrackPlane> crack_planes =
+    std::vector<fall_n::xfem::CrackPlane> crack_planes =
         options.no_crack_planes
-            ? std::vector<fall_n::xfem::XFEMCrackPlane>{}
+            ? std::vector<fall_n::xfem::CrackPlane>{}
             : options.crack_planes;
     const bool continuum_only = crack_planes.empty();
     if (continuum_only) {
-        crack_planes.push_back(fall_n::xfem::XFEMCrackPlane{
-            fall_n::xfem::PlaneCrackLevelSet{
+        crack_planes.push_back(fall_n::xfem::CrackPlane{
+            fall_n::xfem::PlaneLevelSet{
                 Eigen::Vector3d{0.0, 0.0, -10.0 * sp.span_m},
                 Eigen::Vector3d::UnitZ()},
             999,
             1,
-            fall_n::xfem::XFEMCrackPlaneSource::prescribed,
+            fall_n::xfem::PlaneSource::prescribed,
             0,
             0.0,
             true});
@@ -1068,16 +1068,16 @@ int run_beam_trial(const Options& options)
             1.0,
             1.0,
             options.residual_shear_fraction);
-    cohesive.shear_transfer_law.kind =
+    cohesive.shear_retention.kind =
         parse_shear_law(options.shear_transfer_law);
-    cohesive.shear_transfer_law.residual_ratio =
+    cohesive.shear_retention.residual_ratio =
         options.residual_shear_fraction;
-    cohesive.shear_transfer_law.large_opening_ratio =
+    cohesive.shear_retention.large_opening_ratio =
         options.residual_shear_fraction;
-    cohesive.shear_transfer_law.opening_decay_strain =
+    cohesive.shear_retention.opening_decay_strain =
         std::max(options.characteristic_length_mm / 1000.0, 1.0e-12);
-    cohesive.shear_transfer_law.max_closed_ratio = 1.0;
-    cohesive.shear_traction_cap = std::max(options.shear_cap_mpa, 1.0e-12);
+    cohesive.shear_retention.max_closed_ratio = 1.0;
+    cohesive.shear_cap = std::max(options.shear_cap_mpa, 1.0e-12);
     cohesive.tangent_mode =
         parse_cohesive_tangent(options.cohesive_tangent);
 
@@ -1092,7 +1092,7 @@ int run_beam_trial(const Options& options)
             corner_levels(grid.y_coordinates, grid.num_cells_y, grid.step);
         const auto z_levels =
             corner_levels(grid.z_coordinates, grid.num_cells_z, grid.step);
-        const auto& plane = crack_planes.front().geometry;
+        const auto& plane = crack_planes.front().level_set;
         const Eigen::Vector3d n = plane.normal;
         const Eigen::Vector3d p0 = plane.point;
         if (std::abs(n.z()) < 1.0e-9) {
@@ -1132,24 +1132,23 @@ int run_beam_trial(const Options& options)
         std::isfinite(options.bridge_force_cap_mn)
             ? options.bridge_force_cap_mn
             : bridge_yield_force;
-    const fall_n::xfem::BoundedSlipBridgeParameters bridge_params{
-        .initial_stiffness_mn_per_m =
+    const fall_n::xfem::SlipParameters bridge_params{
+        .stiffness =
             std::max(bridge_yield_force, 1.0e-18) / bridge_yield_slip_m,
-        .yield_force_mn = std::max(bridge_yield_force, 0.0),
+        .yield_force = std::max(bridge_yield_force, 0.0),
         .hardening_ratio =
             std::clamp(options.bridge_hardening_ratio, 0.0, 0.999),
-        .force_cap_mn = std::max(bridge_cap, 0.0)};
-    const fall_n::xfem::ShiftedHeavisideCrackCrossingRebarElement::Options
+        .force_cap = std::max(bridge_cap, 0.0)};
+    const fall_n::xfem::RebarBridge::BridgeOptions
         bridge_options{
-            .axis_frame_kind = fall_n::xfem::
-                CrackCrossingRebarAxisFrameKind::corotational_host,
-            .include_corotational_host_axis_tangent = true};
+            .axis_frame = fall_n::xfem::AxisFrame::corotated,
+            .axis_tangent = true};
 
     // elementos
-    using XFEMElement = fall_n::xfem::ShiftedHeavisideSolidElement<
+    using XFEMElement = fall_n::xfem::Continuum<
         fall_n::mat::Solid3D,
         KinematicPolicy>;
-    fall_n::xfem::ShiftedHeavisideSolidOptions xfem_solid_options;
+    fall_n::xfem::ContinuumOptions xfem_solid_options;
 
     std::vector<fall_n::elem::FEM_Element> elements;
     elements.reserve(domain.num_cells() + bridge_sites.size() * 2);
@@ -1282,7 +1281,7 @@ int run_beam_trial(const Options& options)
     for (const auto& site : bridge_sites) {
         for (const auto& axis : bridge_axes) {
             elements.emplace_back(
-                fall_n::xfem::ShiftedHeavisideCrackCrossingRebarElement{
+                fall_n::xfem::RebarBridge{
                     &domain.cell(site.host_element_index),
                     site.local_coordinates,
                     axis,
@@ -1399,7 +1398,7 @@ int run_beam_trial(const Options& options)
         // Se replican aqui el predicado de corte del elemento (la distancia
         // firmada es lineal, las esquinas acotan todos los nodos del hex) y
         // se fijan los bloques no vivos nodo a nodo.
-        const double tol = xfem_solid_options.cut_tolerance;
+        const double tol = xfem_solid_options.cut_atol;
         const std::size_t plane_count = crack_planes.size();
         std::vector<std::uint8_t> live(
             domain.num_nodes() * plane_count, std::uint8_t{0});
@@ -1407,7 +1406,7 @@ int run_beam_trial(const Options& options)
             for (int cy = 0; cy < grid.num_cells_y; ++cy) {
                 for (int cx = 0; cx < grid.num_cells_x; ++cx) {
                     for (std::size_t p = 0; p < plane_count; ++p) {
-                        const auto& ls = crack_planes[p].geometry;
+                        const auto& ls = crack_planes[p].level_set;
                         bool pos = false;
                         bool neg = false;
                         bool iface = false;
@@ -1473,13 +1472,13 @@ int run_beam_trial(const Options& options)
     model.setup();
 
     // acoplamientos
-    const PlaneCrackLevelSet coupling_plane =
+    const fall_n::xfem::PlaneLevelSet coupling_plane =
         crack_planes.empty()
-            ? PlaneCrackLevelSet{
+            ? fall_n::xfem::PlaneLevelSet{
                   Eigen::Vector3d{0.0, 0.0, -1.0e6},
                   Eigen::Vector3d::UnitZ()}
-            : crack_planes.front().geometry;
-    fall_n::xfem::ShiftedHeavisideRebarCoupling rebar_coupling;
+            : crack_planes.front().level_set;
+    fall_n::xfem::RebarTie rebar_coupling;
     // skip_minz_maxz=false: en la viga los extremos de barra no estan
     // fijados por BCs (a diferencia de la columna) y deben acoplarse al
     // host tambien, o quedan flotantes y la matriz es singular. Ademas es
@@ -1513,7 +1512,7 @@ int run_beam_trial(const Options& options)
     // (DynamicAnalysis), donde sin ellos la barra embebida quedaria suelta.
     auto coupling_residual_hook =
         [&](Vec u_local, Vec residual_global, DM dm) {
-            rebar_coupling.add_to_global_residual(
+            rebar_coupling.add_internal_force(
                 u_local, residual_global, dm);
             if (use_stirrups) {
                 stirrup_coupling.add_internal_force(
@@ -1521,7 +1520,7 @@ int run_beam_trial(const Options& options)
             }
         };
     auto coupling_jacobian_hook = [&](Vec u_local, Mat jacobian, DM dm) {
-        rebar_coupling.add_to_jacobian(jacobian, dm);
+        rebar_coupling.add_tangent(jacobian, dm);
         if (use_stirrups) {
             stirrup_coupling.add_tangent(u_local, jacobian, dm);
         }

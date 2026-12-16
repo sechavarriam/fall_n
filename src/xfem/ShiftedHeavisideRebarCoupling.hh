@@ -32,22 +32,22 @@ namespace fall_n::xfem {
 // embedded in a discontinuous host field. It assembles directly in the reduced
 // PETSc global space so constrained components are handled by PETSc's own
 // local-to-global map.
-class ShiftedHeavisideRebarCoupling {
+class RebarTie {
 public:
     struct HostWeight {
-        PetscInt sieve_point{-1};
+        PetscInt plex_id{-1};
         double standard{0.0};
         double enriched{0.0};
     };
 
-    struct Entry {
-        PetscInt rebar_sieve_point{-1};
-        std::vector<HostWeight> host_weights{};
+    struct Link {
+        PetscInt bar_id{-1};
+        std::vector<HostWeight> hosts{};
     };
 
 private:
     double alpha_{1.0e6};
-    std::vector<Entry> entries_{};
+    std::vector<Link> entries_{};
 
     [[nodiscard]] static double displacement_at_(
         PetscSection section,
@@ -60,18 +60,18 @@ private:
     }
 
     [[nodiscard]] static std::array<double, 3> gap_(
-        const Entry& entry,
+        const Link& entry,
         PetscSection section,
         const PetscScalar* u) noexcept
     {
         std::array<double, 3> gap{0.0, 0.0, 0.0};
         for (int d = 0; d < 3; ++d) {
             gap[static_cast<std::size_t>(d)] =
-                displacement_at_(section, u, entry.rebar_sieve_point, d);
-            for (const auto& host : entry.host_weights) {
+                displacement_at_(section, u, entry.bar_id, d);
+            for (const auto& host : entry.hosts) {
                 gap[static_cast<std::size_t>(d)] -=
                     host.standard *
-                    displacement_at_(section, u, host.sieve_point, d);
+                    displacement_at_(section, u, host.plex_id, d);
 
                 const int enriched_component =
                     static_cast<int>(shifted_heaviside_enriched_component<3>(
@@ -81,7 +81,7 @@ private:
                     displacement_at_(
                         section,
                         u,
-                        host.sieve_point,
+                        host.plex_id,
                         enriched_component);
             }
         }
@@ -95,7 +95,7 @@ public:
         const std::vector<rc::Embedding>& embeddings,
         std::size_t num_bars,
         double alpha,
-        const PlaneCrackLevelSet& crack,
+        const PlaneLevelSet& crack,
         bool skip_minz_maxz = true)
     {
         alpha_ = alpha;
@@ -133,12 +133,12 @@ public:
                     rebar_node.coord(0),
                     rebar_node.coord(1),
                     rebar_node.coord(2)};
-                const double h_rebar = signed_heaviside(
+                const double h_rebar = heaviside(
                     crack.signed_distance(rebar_point));
 
-                Entry entry{
-                    .rebar_sieve_point = rebar_node.plex_id.value()};
-                entry.host_weights.reserve(geometry.num_nodes());
+                Link entry{
+                    .bar_id = rebar_node.plex_id.value()};
+                entry.hosts.reserve(geometry.num_nodes());
 
                 for (std::size_t a = 0; a < geometry.num_nodes(); ++a) {
                     const double N = geometry.shape(
@@ -154,25 +154,25 @@ public:
                         host_node.coord(1),
                         host_node.coord(2)};
                     const bool enriched =
-                        node_has_shifted_heaviside_enrichment(host_node);
+                        is_enriched(host_node);
                     const double enriched_weight = enriched
-                        ? N * (h_rebar - signed_heaviside(
+                        ? N * (h_rebar - heaviside(
                                       crack.signed_distance(host_point)))
                         : 0.0;
-                    entry.host_weights.push_back(HostWeight{
-                        .sieve_point = host_node.plex_id.value(),
+                    entry.hosts.push_back(HostWeight{
+                        .plex_id = host_node.plex_id.value(),
                         .standard = N,
                         .enriched = enriched_weight});
                 }
 
-                if (!entry.host_weights.empty()) {
+                if (!entry.hosts.empty()) {
                     entries_.push_back(std::move(entry));
                 }
             }
         }
     }
 
-    void add_to_global_residual(Vec u_local, Vec residual_global, DM dm) const
+    void add_internal_force(Vec u_local, Vec residual_global, DM dm) const
     {
         if (entries_.empty()) {
             return;
@@ -192,16 +192,16 @@ public:
                 const PetscScalar r_value =
                     alpha_ * gap[static_cast<std::size_t>(d)];
                 const PetscInt r_global = petsc_global_dof_index(
-                    section, local_to_global, entry.rebar_sieve_point, d);
+                    section, local_to_global, entry.bar_id, d);
                 if (r_global >= 0) {
                     VecSetValues(
                         residual_global, 1, &r_global, &r_value, ADD_VALUES);
                 }
 
-                for (const auto& host : entry.host_weights) {
+                for (const auto& host : entry.hosts) {
                     const PetscScalar h_value = -host.standard * r_value;
                     const PetscInt h_global = petsc_global_dof_index(
-                        section, local_to_global, host.sieve_point, d);
+                        section, local_to_global, host.plex_id, d);
                     if (h_global >= 0) {
                         VecSetValues(
                             residual_global,
@@ -215,7 +215,7 @@ public:
                     const PetscInt a_global = petsc_global_dof_index(
                         section,
                         local_to_global,
-                        host.sieve_point,
+                        host.plex_id,
                         static_cast<int>(
                             shifted_heaviside_enriched_component<3>(
                                 static_cast<std::size_t>(d))));
@@ -234,7 +234,7 @@ public:
         VecRestoreArrayRead(u_local, &u);
     }
 
-    void add_to_jacobian(Mat jacobian, DM dm) const
+    void add_tangent(Mat jacobian, DM dm) const
     {
         if (entries_.empty()) {
             return;
@@ -248,17 +248,17 @@ public:
         for (const auto& entry : entries_) {
             for (int d = 0; d < 3; ++d) {
                 std::vector<std::pair<PetscInt, double>> participants;
-                participants.reserve(1 + 2 * entry.host_weights.size());
+                participants.reserve(1 + 2 * entry.hosts.size());
 
                 const PetscInt r_global = petsc_global_dof_index(
-                    section, local_to_global, entry.rebar_sieve_point, d);
+                    section, local_to_global, entry.bar_id, d);
                 if (r_global >= 0) {
                     participants.emplace_back(r_global, 1.0);
                 }
 
-                for (const auto& host : entry.host_weights) {
+                for (const auto& host : entry.hosts) {
                     const PetscInt h_global = petsc_global_dof_index(
-                        section, local_to_global, host.sieve_point, d);
+                        section, local_to_global, host.plex_id, d);
                     if (h_global >= 0) {
                         participants.emplace_back(h_global, -host.standard);
                     }
@@ -266,7 +266,7 @@ public:
                     const PetscInt a_global = petsc_global_dof_index(
                         section,
                         local_to_global,
-                        host.sieve_point,
+                        host.plex_id,
                         static_cast<int>(
                             shifted_heaviside_enriched_component<3>(
                                 static_cast<std::size_t>(d))));
@@ -293,7 +293,7 @@ public:
         }
     }
 
-    [[nodiscard]] std::size_t num_couplings() const noexcept
+    [[nodiscard]] std::size_t num_ties() const noexcept
     {
         return entries_.size();
     }

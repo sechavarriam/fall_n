@@ -386,18 +386,18 @@ TEST_CASE("the linear stiffness of an element does not change with its history")
     SUBCASE("cut hexahedron, Ko-Bathe concrete and an opened cohesive crack") {
         Domain<3> domain;
         build_hexahedron(domain);
-        xfem::ShiftedHeavisideSolidElement<mat::Solid3D> element{
+        xfem::Continuum<mat::Solid3D> element{
             &domain.cell(0),
             Material<mat::Solid3D>{mat::InelasticMaterial<mat::KoBathe3D>{30.0},
                                    mat::InelasticUpdate{}},
-            xfem::PlaneCrackLevelSet{Eigen::Vector3d{0.0, 0.0, 0.5}, Eigen::Vector3d::UnitZ()},
-            xfem::BilinearCohesiveLawParameters{.normal_stiffness = 1.0e5,
+            xfem::PlaneLevelSet{Eigen::Vector3d{0.0, 0.0, 0.5}, Eigen::Vector3d::UnitZ()},
+            xfem::CohesiveParameters{.normal_stiffness = 1.0e5,
                                                 .shear_stiffness = 5.0e4,
                                                 .tensile_strength = 3.0,
                                                 .fracture_energy = 1.0e-4,
                                                 .mode_mixity_weight = 1.0,
-                                                .compression_stiffness = 1.0e5,
-                                                .residual_shear_fraction = 0.10}};
+                                                .contact_stiffness = 1.0e5,
+                                                .residual_shear = 0.10}};
         Eigen::VectorXd u = Eigen::VectorXd::Zero(48);
         for (Eigen::Index node = 0; node < 8; ++node) {
             u[6 * node + 2] = node < 4 ? 0.0 : -2.0e-3;  // compression of the solid
@@ -408,7 +408,7 @@ TEST_CASE("the linear stiffness of an element does not change with its history")
     SUBCASE("crack-crossing bar, yielded steel") {
         Domain<3> domain;
         build_hexahedron(domain);
-        xfem::ShiftedHeavisideCrackCrossingRebarElement element{
+        xfem::RebarBridge element{
             &domain.cell(0), steel(), std::array<double, 3>{0.0, 0.0, 0.0},
             Eigen::Vector3d::UnitZ(), 1.0e-4, 0.10};
         element.declare_dofs();
@@ -418,13 +418,13 @@ TEST_CASE("the linear stiffness of an element does not change with its history")
     SUBCASE("crack-crossing bar, bounded slip past its yield force") {
         Domain<3> domain;
         build_hexahedron(domain);
-        xfem::ShiftedHeavisideCrackCrossingRebarElement element{
+        xfem::RebarBridge element{
             &domain.cell(0), std::array<double, 3>{0.0, 0.0, 0.0}, Eigen::Vector3d::UnitZ(),
             1.0e-4, 0.10,
-            xfem::BoundedSlipBridgeParameters{.initial_stiffness_mn_per_m = 2.0,
-                                              .yield_force_mn = 1.0e-4,
+            xfem::SlipParameters{.stiffness = 2.0,
+                                              .yield_force = 1.0e-4,
                                               .hardening_ratio = 0.1,
-                                              .force_cap_mn = 1.0}};
+                                              .force_cap = 1.0}};
         const Eigen::VectorXd u = Eigen::VectorXd::Constant(48, 1.0e-3);
         check_element("bounded slip", domain, element, {u});
     }

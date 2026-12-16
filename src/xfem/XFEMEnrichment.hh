@@ -15,13 +15,13 @@
 
 namespace fall_n::xfem {
 
-enum class HeavisideSide {
+enum class Side {
     negative = -1,
     on_interface = 0,
     positive = 1
 };
 
-[[nodiscard]] constexpr double signed_heaviside(
+[[nodiscard]] constexpr double heaviside(
     double phi,
     double tolerance = 1.0e-12) noexcept
 {
@@ -38,30 +38,30 @@ enum class HeavisideSide {
 
 namespace fall_n::xfem::detail {
 
-[[nodiscard]] constexpr HeavisideSide side_of(
+[[nodiscard]] constexpr Side side_of(
     double phi,
     double tolerance = 1.0e-12) noexcept
 {
     if (phi > tolerance) {
-        return HeavisideSide::positive;
+        return Side::positive;
     }
     if (phi < -tolerance) {
-        return HeavisideSide::negative;
+        return Side::negative;
     }
-    return HeavisideSide::on_interface;
+    return Side::on_interface;
 }
 
 }  // namespace fall_n::xfem::detail
 
 namespace fall_n::xfem {
 
-struct PlaneCrackLevelSet {
+struct PlaneLevelSet {
     Eigen::Vector3d point = Eigen::Vector3d::Zero();
     Eigen::Vector3d normal = Eigen::Vector3d::UnitX();
 
-    PlaneCrackLevelSet() = default;
+    PlaneLevelSet() = default;
 
-    PlaneCrackLevelSet(Eigen::Vector3d point_on_crack,
+    PlaneLevelSet(Eigen::Vector3d point_on_crack,
                        Eigen::Vector3d crack_normal)
         : point{std::move(point_on_crack)}
     {
@@ -79,7 +79,7 @@ struct PlaneCrackLevelSet {
         return normal.dot(x - point);
     }
 
-    [[nodiscard]] HeavisideSide side(
+    [[nodiscard]] Side side(
         const Eigen::Vector3d& x,
         double tolerance = 1.0e-12) const noexcept
     {
@@ -87,8 +87,8 @@ struct PlaneCrackLevelSet {
     }
 };
 
-enum class XFEMCrackPlaneSource {
-    legacy = 0,
+enum class PlaneSource {
+    unspecified = 0,
     prescribed = 1,
     automatic = 2,
     macro_inferred = 3
@@ -96,48 +96,48 @@ enum class XFEMCrackPlaneSource {
 
 // Origin of a crack plane. Planes given as plain level sets carry no
 // declared source and print as "unspecified".
-[[nodiscard]] constexpr std::array<util::Label<XFEMCrackPlaneSource>, 4> labels(XFEMCrackPlaneSource) noexcept
+[[nodiscard]] constexpr std::array<util::Label<PlaneSource>, 4> labels(PlaneSource) noexcept
 {
-    using enum XFEMCrackPlaneSource;
-    return {{{legacy, "unspecified"},
+    using enum PlaneSource;
+    return {{{unspecified, "unspecified"},
              {prescribed, "prescribed"},
              {automatic, "automatic"},
              {macro_inferred, "macro_inferred"}}};
 }
-static_assert(util::is_complete(labels(XFEMCrackPlaneSource{})));
+static_assert(util::is_complete(labels(PlaneSource{})));
 
-[[nodiscard]] constexpr std::string_view to_string(XFEMCrackPlaneSource source) noexcept
+[[nodiscard]] constexpr std::string_view to_string(PlaneSource source) noexcept
 {
     return util::to_string(source);
 }
 
-[[nodiscard]] constexpr int source_id(XFEMCrackPlaneSource source) noexcept
+[[nodiscard]] constexpr int source_id(PlaneSource source) noexcept
 {
     return static_cast<int>(source);
 }
 
-struct XFEMCrackPlane {
-    PlaneCrackLevelSet geometry{};
-    int plane_id{1};
-    int sequence_id{1};
-    XFEMCrackPlaneSource source{XFEMCrackPlaneSource::legacy};
+struct CrackPlane {
+    PlaneLevelSet level_set{};
+    int id{1};
+    int sequence{1};
+    PlaneSource source{PlaneSource::unspecified};
     int activation_step{0};
     double activation_time{0.0};
     bool active{true};
 
-    XFEMCrackPlane() = default;
+    CrackPlane() = default;
 
-    XFEMCrackPlane(PlaneCrackLevelSet plane,
+    CrackPlane(PlaneLevelSet plane,
                    int id,
                    int sequence,
-                   XFEMCrackPlaneSource plane_source =
-                       XFEMCrackPlaneSource::prescribed,
+                   PlaneSource plane_source =
+                       PlaneSource::prescribed,
                    int step = 0,
                    double time = 0.0,
                    bool is_active = true)
-        : geometry{std::move(plane)},
-          plane_id{id},
-          sequence_id{sequence},
+        : level_set{std::move(plane)},
+          id{id},
+          sequence{sequence},
           source{plane_source},
           activation_step{step},
           activation_time{time},
@@ -145,9 +145,9 @@ struct XFEMCrackPlane {
     {}
 };
 
-struct ShiftedHeavisideEnrichment {
-    PlaneCrackLevelSet crack{};
-    double tolerance{1.0e-12};
+struct Enrichment {
+    PlaneLevelSet level_set{};
+    double atol{1.0e-12};
 
     [[nodiscard]] double operator()(
         const Eigen::Vector3d& x,
@@ -155,17 +155,17 @@ struct ShiftedHeavisideEnrichment {
     {
         // Shifted enrichment preserves the ordinary nodal interpolation value:
         // psi_I(x) = H(phi(x)) - H(phi(x_I)).
-        return signed_heaviside(crack.signed_distance(x), tolerance) -
-               signed_heaviside(
-                   crack.signed_distance(enriched_node_position),
-                   tolerance);
+        return heaviside(level_set.signed_distance(x), atol) -
+               heaviside(
+                   level_set.signed_distance(enriched_node_position),
+                   atol);
     }
 };
 
-[[nodiscard]] inline bool element_is_cut_by_crack(
+[[nodiscard]] inline bool is_cut(
     std::span<const Eigen::Vector3d> nodes,
     std::span<const std::size_t> connectivity,
-    const PlaneCrackLevelSet& crack,
+    const PlaneLevelSet& crack,
     double tolerance = 1.0e-12)
 {
     bool has_positive = false;
@@ -178,13 +178,13 @@ struct ShiftedHeavisideEnrichment {
                 "XFEM connectivity references a node outside the coordinate array.");
         }
         switch (crack.side(nodes[node_id], tolerance)) {
-            case HeavisideSide::positive:
+            case Side::positive:
                 has_positive = true;
                 break;
-            case HeavisideSide::negative:
+            case Side::negative:
                 has_negative = true;
                 break;
-            case HeavisideSide::on_interface:
+            case Side::on_interface:
                 has_interface_node = true;
                 break;
         }
@@ -194,16 +194,16 @@ struct ShiftedHeavisideEnrichment {
            (has_interface_node && (has_positive || has_negative));
 }
 
-[[nodiscard]] inline std::vector<bool> mark_heaviside_enriched_nodes(
+[[nodiscard]] inline std::vector<bool> mark_enriched(
     std::span<const Eigen::Vector3d> nodes,
     std::span<const std::vector<std::size_t>> element_connectivity,
-    const PlaneCrackLevelSet& crack,
+    const PlaneLevelSet& crack,
     double tolerance = 1.0e-12)
 {
     std::vector<bool> enriched(nodes.size(), false);
 
     for (const auto& element : element_connectivity) {
-        if (!element_is_cut_by_crack(
+        if (!is_cut(
                 nodes,
                 std::span<const std::size_t>{element.data(), element.size()},
                 crack,

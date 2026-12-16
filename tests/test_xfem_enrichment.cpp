@@ -56,37 +56,37 @@ void make_unit_hex8_domain(fall_n::Domain<3>& domain)
     domain.build();
 }
 
-using fall_n::xfem::HeavisideSide;
-using fall_n::xfem::PlaneCrackLevelSet;
-using fall_n::xfem::XFEMCrackPlane;
-using fall_n::xfem::XFEMCrackPlaneSource;
-using fall_n::xfem::ShiftedHeavisideEnrichment;
-using fall_n::xfem::BilinearCohesiveLawParameters;
+using fall_n::xfem::Side;
+using fall_n::xfem::PlaneLevelSet;
+using fall_n::xfem::CrackPlane;
+using fall_n::xfem::PlaneSource;
+using fall_n::xfem::Enrichment;
+using fall_n::xfem::CohesiveParameters;
 using fall_n::xfem::CohesiveCrackState;
-using fall_n::xfem::CohesiveCrackTangentMode;
-using fall_n::xfem::CohesiveSofteningShape;
+using fall_n::xfem::CohesiveTangent;
+using fall_n::xfem::CohesiveSoftening;
 using fall_n::xfem::evaluate_shifted_heaviside_kinematics;
 using fall_n::xfem::evaluate_bilinear_cohesive_law;
-using fall_n::xfem::element_is_cut_by_crack;
+using fall_n::xfem::is_cut;
 using fall_n::xfem::crack_band_opening_mm;
 using fall_n::xfem::make_crack_band_consistent_cohesive_law;
 using fall_n::xfem::
     make_metre_jump_crack_band_consistent_cohesive_law_from_mpa_n_per_mm;
-using fall_n::xfem::mark_heaviside_enriched_nodes;
-using fall_n::xfem::apply_shifted_heaviside_dof_layout;
-using fall_n::xfem::node_has_shifted_heaviside_enrichment;
+using fall_n::xfem::mark_enriched;
+using fall_n::xfem::enrich;
+using fall_n::xfem::is_enriched;
 using fall_n::xfem::petsc_global_dof_index;
 using fall_n::xfem::petsc_local_dof_index;
 using fall_n::xfem::shifted_heaviside_enriched_component;
-using fall_n::xfem::split_crack_jump;
-using fall_n::xfem::ShiftedHeavisideCrackCrossingRebarElement;
-using fall_n::xfem::CrackCrossingRebarAxisFrameKind;
-using fall_n::xfem::BoundedSlipBridgeParameters;
+using fall_n::xfem::split_jump;
+using fall_n::xfem::RebarBridge;
+using fall_n::xfem::AxisFrame;
+using fall_n::xfem::SlipParameters;
 using fall_n::xfem::BoundedSlipBridgeState;
 using fall_n::xfem::evaluate_bounded_slip_bridge_law;
 
 // Plane x = 0 with an unnormalized normal along +x.
-const PlaneCrackLevelSet crack{
+const fall_n::xfem::PlaneLevelSet crack{
     Eigen::Vector3d::Zero(),
     Eigen::Vector3d{2.0, 0.0, 0.0}};
 
@@ -97,17 +97,17 @@ TEST_CASE("plane crack level set classifies both sides") {
     CHECK(std::abs(crack.normal.norm() - 1.0) < 1.0e-14);
     // Level set classifies the negative side.
     CHECK(crack.side(Eigen::Vector3d{-1.0, 0.0, 0.0}) ==
-              HeavisideSide::negative);
+              fall_n::xfem::Side::negative);
     // Level set classifies the positive side.
     CHECK(crack.side(Eigen::Vector3d{1.0, 0.0, 0.0}) ==
-              HeavisideSide::positive);
+              fall_n::xfem::Side::positive);
     // Level set classifies points on the interface.
     CHECK(crack.side(Eigen::Vector3d::Zero()) ==
-              HeavisideSide::on_interface);
+              fall_n::xfem::Side::on_interface);
 }
 
 TEST_CASE("shifted Heaviside enrichment captures the crack jump") {
-    const ShiftedHeavisideEnrichment enrichment{crack};
+    const fall_n::xfem::Enrichment enrichment{crack};
     const Eigen::Vector3d negative_node{-1.0, 0.0, 0.0};
     // Shifted Heaviside enrichment vanishes at its own node.
     CHECK(enrichment(negative_node, negative_node) == 0.0);
@@ -116,13 +116,13 @@ TEST_CASE("shifted Heaviside enrichment captures the crack jump") {
 }
 
 TEST_CASE("shared crack kinematics split the jump") {
-    const auto jump = split_crack_jump(
+    const auto jump = fall_n::xfem::split_jump(
         Eigen::Vector3d{2.0, 0.0, 0.0},
         Eigen::Vector3d{0.10, 0.03, 0.0});
     // Shared crack kinematics extracts normal opening.
-    CHECK(std::abs(jump.normal_opening - 0.10) < 1.0e-14);
+    CHECK(std::abs(jump.opening - 0.10) < 1.0e-14);
     // Shared crack kinematics extracts tangential slip.
-    CHECK((jump.tangential_jump - Eigen::Vector3d{0.0, 0.03, 0.0}).norm() <
+    CHECK((jump.slip - Eigen::Vector3d{0.0, 0.03, 0.0}).norm() <
               1.0e-14);
     // Crack-band strain converts to an objective opening length.
     CHECK(std::abs(crack_band_opening_mm(2.0e-4, 400.0) - 0.08) <
@@ -140,14 +140,14 @@ TEST_CASE("cut elements and enriched nodes") {
     const std::array<std::size_t, 3> uncut_element{1, 3, 4};
 
     // Sign-changing element is classified as cut.
-    CHECK(element_is_cut_by_crack(nodes, cut_element, crack));
+    CHECK(fall_n::xfem::is_cut(nodes, cut_element, crack));
     // Same-side element is not classified as cut.
-    CHECK(!element_is_cut_by_crack(nodes, uncut_element, crack));
+    CHECK(!fall_n::xfem::is_cut(nodes, uncut_element, crack));
 
     const std::vector<std::vector<std::size_t>> elements{
         {0, 1, 2, 3},
         {1, 3, 4}};
-    const auto enriched = mark_heaviside_enriched_nodes(nodes, elements, crack);
+    const auto enriched = fall_n::xfem::mark_enriched(nodes, elements, crack);
 
     // XFEM enrichment mask has one flag per node.
     CHECK(enriched.size() == nodes.size());
@@ -158,7 +158,7 @@ TEST_CASE("cut elements and enriched nodes") {
 }
 
 TEST_CASE("a 3D column crack enriches only the nodes of the cut base element") {
-    const PlaneCrackLevelSet base_crack{
+    const fall_n::xfem::PlaneLevelSet base_crack{
         Eigen::Vector3d{0.0, 0.0, 0.25},
         Eigen::Vector3d::UnitZ()};
     const std::array<Eigen::Vector3d, 12> column_nodes{
@@ -177,7 +177,7 @@ TEST_CASE("a 3D column crack enriches only the nodes of the cut base element") {
     const std::vector<std::vector<std::size_t>> column_hexes{
         {0, 1, 3, 2, 4, 5, 7, 6},
         {4, 5, 7, 6, 8, 9, 11, 10}};
-    const auto column_enriched = mark_heaviside_enriched_nodes(
+    const auto column_enriched = fall_n::xfem::mark_enriched(
         column_nodes,
         column_hexes,
         base_crack);
@@ -261,14 +261,14 @@ TEST_CASE("shifted Heaviside kinematics on both sides of the crack") {
 }
 
 TEST_CASE("bilinear cohesive law") {
-    const BilinearCohesiveLawParameters cohesive{
+    const fall_n::xfem::CohesiveParameters cohesive{
         .normal_stiffness = 1000.0,
         .shear_stiffness = 500.0,
         .tensile_strength = 10.0,
         .fracture_energy = 0.10,
         .mode_mixity_weight = 1.0,
-        .compression_stiffness = 2000.0,
-        .residual_shear_fraction = 0.20};
+        .contact_stiffness = 2000.0,
+        .residual_shear = 0.20};
     const Eigen::Vector3d n = Eigen::Vector3d::UnitX();
 
     const auto elastic = evaluate_bilinear_cohesive_law(
@@ -284,7 +284,7 @@ TEST_CASE("bilinear cohesive law") {
 
     const auto softening = evaluate_bilinear_cohesive_law(
         cohesive,
-        elastic.updated_state,
+        elastic.state,
         n,
         0.015,
         Eigen::Vector3d::Zero());
@@ -295,40 +295,40 @@ TEST_CASE("bilinear cohesive law") {
 
     auto central_tangent_cohesive = cohesive;
     central_tangent_cohesive.tangent_mode =
-        fall_n::xfem::CohesiveCrackTangentMode::
-            adaptive_central_difference_with_secant_fallback;
+        fall_n::xfem::CohesiveTangent::
+            fd_fallback;
     const auto softening_with_tangent = evaluate_bilinear_cohesive_law(
         central_tangent_cohesive,
-        elastic.updated_state,
+        elastic.state,
         n,
         0.015,
         Eigen::Vector3d::Zero());
     // Cohesive central tangent captures negative tensile softening.
-    CHECK(softening_with_tangent.tangent_stiffness(0, 0) < 0.0);
+    CHECK(softening_with_tangent.tangent(0, 0) < 0.0);
     // Cohesive central tangent preserves the secant response field.
-    CHECK(std::abs(softening_with_tangent.secant_stiffness(0, 0) -
-                   softening.secant_stiffness(0, 0)) < 1.0e-10);
+    CHECK(std::abs(softening_with_tangent.secant(0, 0) -
+                   softening.secant(0, 0)) < 1.0e-10);
 
     auto active_set_cohesive = cohesive;
     active_set_cohesive.tangent_mode =
-        fall_n::xfem::CohesiveCrackTangentMode::
-            active_set_consistent;
+        fall_n::xfem::CohesiveTangent::
+            consistent;
     const auto active_set_softening = evaluate_bilinear_cohesive_law(
         active_set_cohesive,
-        elastic.updated_state,
+        elastic.state,
         n,
         0.015,
         Eigen::Vector3d::Zero());
     // Cohesive active-set tangent captures normal tensile softening.
-    CHECK(active_set_softening.tangent_stiffness(0, 0) < 0.0);
+    CHECK(active_set_softening.tangent(0, 0) < 0.0);
     // Cohesive active-set tangent matches central tangent in pure normal loading.
-    CHECK(std::abs(active_set_softening.tangent_stiffness(0, 0) -
-                   softening_with_tangent.tangent_stiffness(0, 0)) <
+    CHECK(std::abs(active_set_softening.tangent(0, 0) -
+                   softening_with_tangent.tangent(0, 0)) <
               1.0e-3);
 
     const auto closed = evaluate_bilinear_cohesive_law(
         cohesive,
-        softening.updated_state,
+        softening.state,
         n,
         -0.001,
         Eigen::Vector3d::Zero());
@@ -337,7 +337,7 @@ TEST_CASE("bilinear cohesive law") {
 
     const auto failed_shear = evaluate_bilinear_cohesive_law(
         cohesive,
-        CohesiveCrackState{.max_effective_separation = 0.020},
+        CohesiveCrackState{.max_separation = 0.020},
         n,
         0.0,
         Eigen::Vector3d{0.0, 0.010, 0.0});
@@ -347,7 +347,7 @@ TEST_CASE("bilinear cohesive law") {
     CHECK(std::abs(failed_shear.traction.y() - 1.0) < 1.0e-12);
 
     auto capped_shear_cohesive = cohesive;
-    capped_shear_cohesive.shear_traction_cap = 0.25;
+    capped_shear_cohesive.shear_cap = 0.25;
     const auto capped_shear = evaluate_bilinear_cohesive_law(
         capped_shear_cohesive,
         CohesiveCrackState{},
@@ -358,8 +358,8 @@ TEST_CASE("bilinear cohesive law") {
     CHECK(std::abs(capped_shear.traction.y() - 0.25) < 1.0e-12);
 
     capped_shear_cohesive.tangent_mode =
-        fall_n::xfem::CohesiveCrackTangentMode::
-            active_set_consistent;
+        fall_n::xfem::CohesiveTangent::
+            consistent;
     const auto capped_shear_active_tangent = evaluate_bilinear_cohesive_law(
         capped_shear_cohesive,
         CohesiveCrackState{},
@@ -368,11 +368,11 @@ TEST_CASE("bilinear cohesive law") {
         Eigen::Vector3d{0.0, 0.010, 0.0});
     // Cohesive active-set tangent freezes capped slip direction.
     CHECK(std::abs(
-              capped_shear_active_tangent.tangent_stiffness(1, 1)) <
+              capped_shear_active_tangent.tangent(1, 1)) <
               1.0e-10);
     // Cohesive active-set tangent keeps transverse capped-slip stiffness.
     CHECK(std::abs(
-              capped_shear_active_tangent.tangent_stiffness(2, 2) -
+              capped_shear_active_tangent.tangent(2, 2) -
               25.0) < 1.0e-10);
 
     const auto crack_band_cohesive =
@@ -393,7 +393,7 @@ TEST_CASE("bilinear cohesive law") {
     CHECK(std::abs(crack_band_cohesive.shear_stiffness - 31.25) <
               1.0e-12);
     // Cohesive factory preserves residual shear transfer fraction.
-    CHECK(std::abs(crack_band_cohesive.residual_shear_fraction - 0.15) <
+    CHECK(std::abs(crack_band_cohesive.residual_shear - 0.15) <
               1.0e-14);
 
     const auto metre_jump_cohesive =
@@ -420,7 +420,7 @@ TEST_CASE("bilinear cohesive law") {
               6.0e-5) < 1.0e-14);
 
     auto contact_cohesive = cohesive;
-    contact_cohesive.shear_transfer_law = {
+    contact_cohesive.shear_retention = {
         .kind = fall_n::mat::CrackShearTransferLawKind::
             closure_gated,
         .residual_ratio = 0.05,
@@ -429,16 +429,16 @@ TEST_CASE("bilinear cohesive law") {
         .closure_shear_gain = 1.0,
         .max_closed_ratio = 1.0,
         .closure_scale = 1.0};
-    contact_cohesive.residual_shear_fraction = 0.05;
+    contact_cohesive.residual_shear = 0.05;
     const auto open_sliding = evaluate_bilinear_cohesive_law(
         contact_cohesive,
-        CohesiveCrackState{.max_effective_separation = 0.020},
+        CohesiveCrackState{.max_separation = 0.020},
         n,
         0.010,
         Eigen::Vector3d{0.0, 0.010, 0.0});
     const auto closed_sliding = evaluate_bilinear_cohesive_law(
         contact_cohesive,
-        CohesiveCrackState{.max_effective_separation = 0.020},
+        CohesiveCrackState{.max_separation = 0.020},
         n,
         -0.010,
         Eigen::Vector3d{0.0, 0.010, 0.0});
@@ -447,16 +447,16 @@ TEST_CASE("bilinear cohesive law") {
 }
 
 TEST_CASE("active-set cohesive tangent follows the stirrup shear floor") {
-    BilinearCohesiveLawParameters law{
+    fall_n::xfem::CohesiveParameters law{
         .normal_stiffness = 1000.0,
         .shear_stiffness = 500.0,
         .tensile_strength = 10.0,
         .fracture_energy = 0.10,
         .mode_mixity_weight = 1.0,
-        .compression_stiffness = 2000.0,
-        .residual_shear_fraction = 0.0,
-        .tangent_mode = CohesiveCrackTangentMode::active_set_consistent};
-    law.shear_transfer_law = {
+        .contact_stiffness = 2000.0,
+        .residual_shear = 0.0,
+        .tangent_mode = fall_n::xfem::CohesiveTangent::consistent};
+    law.shear_retention = {
         .kind = fall_n::mat::CrackShearTransferLawKind::stirrup_floor,
         .residual_ratio = 0.05,
         .large_opening_ratio = 0.15,
@@ -488,16 +488,16 @@ TEST_CASE("active-set cohesive tangent follows the stirrup shear floor") {
     const double h = 1.0e-7;
     for (const auto& probe : probes) {
         auto floor_law = law;
-        floor_law.shear_transfer_law.stirrup_floor_ratio =
+        floor_law.shear_retention.stirrup_floor_ratio =
             probe.stirrup_floor_ratio;
         const auto evaluate = [&](const Eigen::Vector3d& jump) {
-            const auto split = split_crack_jump(n, jump);
+            const auto split = fall_n::xfem::split_jump(n, jump);
             return evaluate_bilinear_cohesive_law(
                 floor_law,
                 CohesiveCrackState{},
                 n,
-                split.normal_opening,
-                split.tangential_jump);
+                split.opening,
+                split.slip);
         };
         const Eigen::Vector3d jump{probe.normal_opening, probe.slip, 0.0};
         Eigen::Matrix3d central = Eigen::Matrix3d::Zero();
@@ -509,7 +509,7 @@ TEST_CASE("active-set cohesive tangent follows the stirrup shear floor") {
                  evaluate(jump - step).traction) /
                 (2.0 * h);
         }
-        const Eigen::Matrix3d analytic = evaluate(jump).tangent_stiffness;
+        const Eigen::Matrix3d analytic = evaluate(jump).tangent;
         // The active-set tangent on the stirrup floor matches a central
         // difference of the traction.
         CHECK((analytic - central).norm() <= 1.0e-6 * central.norm());
@@ -517,28 +517,28 @@ TEST_CASE("active-set cohesive tangent follows the stirrup shear floor") {
 }
 
 TEST_CASE("bounded-slip bridge law") {
-    const BoundedSlipBridgeParameters bounded{
-        .initial_stiffness_mn_per_m = 10.0,
-        .yield_force_mn = 1.0e-3,
+    const fall_n::xfem::SlipParameters bounded{
+        .stiffness = 10.0,
+        .yield_force = 1.0e-3,
         .hardening_ratio = 0.0,
-        .force_cap_mn = 1.0e-3};
+        .force_cap = 1.0e-3};
     const auto elastic = evaluate_bounded_slip_bridge_law(
         bounded,
         BoundedSlipBridgeState{},
         5.0e-5);
     // Bounded-slip crack bridge is elastic before yield.
-    CHECK(std::abs(elastic.force_mn - 5.0e-4) < 1.0e-14);
+    CHECK(std::abs(elastic.force - 5.0e-4) < 1.0e-14);
     // Bounded-slip crack bridge exposes its elastic tangent.
-    CHECK(std::abs(elastic.tangent_mn_per_m - 10.0) < 1.0e-14);
+    CHECK(std::abs(elastic.tangent - 10.0) < 1.0e-14);
 
     const auto plastic = evaluate_bounded_slip_bridge_law(
         bounded,
         BoundedSlipBridgeState{},
         2.0e-4);
     // Bounded-slip crack bridge caps the localized transfer force.
-    CHECK(std::abs(plastic.force_mn - 1.0e-3) < 1.0e-14);
+    CHECK(std::abs(plastic.force - 1.0e-3) < 1.0e-14);
     // Bounded-slip crack bridge returns a plastic tangent at the cap.
-    CHECK(std::abs(plastic.tangent_mn_per_m) < 1.0e-14);
+    CHECK(std::abs(plastic.tangent) < 1.0e-14);
 }
 
 TEST_CASE("shifted Heaviside DOF layout in a model") {
@@ -558,7 +558,7 @@ TEST_CASE("shifted Heaviside DOF layout in a model") {
         material,
         [&](fall_n::Domain<3>& dof_domain) {
             const auto count =
-                apply_shifted_heaviside_dof_layout(
+                fall_n::xfem::enrich(
                     dof_domain,
                     enriched_mask);
             // XFEM DOF hook marks exactly the requested enriched nodes.
@@ -571,9 +571,9 @@ TEST_CASE("shifted Heaviside DOF layout in a model") {
     // Unenriched host node keeps the standard displacement block.
     CHECK(domain.node(2).num_dofs() == 3);
     // XFEM layout query detects enriched nodes.
-    CHECK(node_has_shifted_heaviside_enrichment(domain.node(1)));
+    CHECK(fall_n::xfem::is_enriched(domain.node(1)));
     // XFEM layout query rejects standard nodes.
-    CHECK(!node_has_shifted_heaviside_enrichment(domain.node(7)));
+    CHECK(!fall_n::xfem::is_enriched(domain.node(7)));
 
     PetscSection section = nullptr;
     ISLocalToGlobalMapping local_to_global = nullptr;
@@ -619,20 +619,20 @@ TEST_CASE("XFEM solid element on a horizontally cut cell") {
     fall_n::Material<fall_n::mat::Solid3D> material{
         mat_site,
         fall_n::mat::ElasticUpdate{}};
-    const PlaneCrackLevelSet mid_height_crack{
+    const fall_n::xfem::PlaneLevelSet mid_height_crack{
         Eigen::Vector3d{0.0, 0.0, 0.5},
         Eigen::Vector3d::UnitZ()};
-    const BilinearCohesiveLawParameters cohesive{
+    const fall_n::xfem::CohesiveParameters cohesive{
         .normal_stiffness = 1000.0,
         .shear_stiffness = 500.0,
         .tensile_strength = 10.0,
         .fracture_energy = 0.10,
         .mode_mixity_weight = 1.0,
-        .compression_stiffness = 2000.0,
-        .residual_shear_fraction = 0.10};
+        .contact_stiffness = 2000.0,
+        .residual_shear = 0.10};
 
     using XFEMElement =
-        fall_n::xfem::ShiftedHeavisideSolidElement<
+        fall_n::xfem::Continuum<
             fall_n::mat::Solid3D>;
     std::vector<XFEMElement> elements;
     for (auto& geometry : domain.cells()) {
@@ -653,7 +653,7 @@ TEST_CASE("XFEM solid element on a horizontally cut cell") {
 
     auto& element = model.elements().front();
     // Global XFEM solid element detects the cut cell.
-    CHECK(element.is_cut_by_crack());
+    CHECK(element.is_cut());
     // Global XFEM solid element gathers standard plus enriched DOFs.
     CHECK(element.dofs().size() == 48);
 
@@ -672,20 +672,20 @@ TEST_CASE("XFEM solid element on a horizontally cut cell") {
     // Global XFEM tangent couples enriched DOFs.
     CHECK(K.bottomRightCorner(24, 24).norm() > 0.0);
 
-    const auto audit = element.enriched_cell_integration_audit(0);
+    const auto audit = element.cut_report(0);
     // XFEM enriched cell audit marks the horizontal plane as cut.
     CHECK(audit.status == std::string_view{"cut"});
     // XFEM enriched cell audit measures a finite crack interface.
-    CHECK(audit.interface_area > 0.0);
+    CHECK(audit.area > 0.0);
     // XFEM enriched cell audit integrates the full trace-polygon area (unit hex, horizontal
     // mid-plane => area 1).
-    CHECK(std::abs(audit.interface_area - 1.0) < 1.0e-9);
+    CHECK(std::abs(audit.area - 1.0) < 1.0e-9);
     // XFEM enriched cell audit conserves Gauss cell volume.
     CHECK(std::abs((audit.gauss_positive_volume +
                     audit.gauss_negative_volume) -
-                   audit.total_volume) < 1.0e-10);
+                   audit.volume) < 1.0e-10);
     // XFEM enriched cell audit recovers horizontal split volume.
-    CHECK(audit.positive_volume_relative_error < 2.0e-2);
+    CHECK(audit.error < 2.0e-2);
 }
 
 TEST_CASE("multi-plane XFEM solid element") {
@@ -696,38 +696,38 @@ TEST_CASE("multi-plane XFEM solid element") {
     fall_n::Material<fall_n::mat::Solid3D> material{
         mat_site,
         fall_n::mat::ElasticUpdate{}};
-    std::vector<XFEMCrackPlane> cracks{
-        XFEMCrackPlane{
-            PlaneCrackLevelSet{
+    std::vector<fall_n::xfem::CrackPlane> cracks{
+        fall_n::xfem::CrackPlane{
+            fall_n::xfem::PlaneLevelSet{
                 Eigen::Vector3d{0.0, 0.0, 0.35},
                 Eigen::Vector3d{0.20, 0.30, 1.0}},
             10,
             2,
-            XFEMCrackPlaneSource::prescribed,
+            fall_n::xfem::PlaneSource::prescribed,
             7,
             0.25,
             true},
-        XFEMCrackPlane{
-            PlaneCrackLevelSet{
+        fall_n::xfem::CrackPlane{
+            fall_n::xfem::PlaneLevelSet{
                 Eigen::Vector3d{0.50, 0.50, 0.50},
                 Eigen::Vector3d{1.0, 0.0, 1.0}},
             25,
             5,
-            XFEMCrackPlaneSource::prescribed,
+            fall_n::xfem::PlaneSource::prescribed,
             9,
             0.50,
             true}};
-    const BilinearCohesiveLawParameters cohesive{
+    const fall_n::xfem::CohesiveParameters cohesive{
         .normal_stiffness = 1000.0,
         .shear_stiffness = 500.0,
         .tensile_strength = 10.0,
         .fracture_energy = 0.10,
         .mode_mixity_weight = 1.0,
-        .compression_stiffness = 2000.0,
-        .residual_shear_fraction = 0.10};
+        .contact_stiffness = 2000.0,
+        .residual_shear = 0.10};
 
     using XFEMElement =
-        fall_n::xfem::ShiftedHeavisideSolidElement<
+        fall_n::xfem::Continuum<
             fall_n::mat::Solid3D>;
     std::vector<XFEMElement> elements;
     for (auto& geometry : domain.cells()) {
@@ -750,9 +750,9 @@ TEST_CASE("multi-plane XFEM solid element") {
     // Multi-plane XFEM solid gathers one enriched vector block per plane.
     CHECK(element.dofs().size() == 72);
     // Multi-plane XFEM solid preserves explicit descriptor ids.
-    CHECK((element.crack_planes().size() == 2 &&
-               element.crack_planes()[0].plane_id == 10 &&
-               element.crack_planes()[1].sequence_id == 5));
+    CHECK((element.planes().size() == 2 &&
+               element.planes()[0].id == 10 &&
+               element.planes()[1].sequence == 5));
 
     Eigen::VectorXd u = Eigen::VectorXd::Zero(72);
     for (Eigen::Index node = 0; node < 8; ++node) {
@@ -767,17 +767,17 @@ TEST_CASE("multi-plane XFEM solid element") {
     CHECK(f.tail(48).norm() > 0.0);
 
     const auto oblique_audit =
-        element.enriched_cell_integration_audit(1);
+        element.cut_report(1);
     // Multi-plane XFEM enriched audit marks the oblique plane as cut.
     CHECK(oblique_audit.status == std::string_view{"cut"});
     // Multi-plane XFEM enriched audit preserves a two-sided oblique cut.
-    CHECK((oblique_audit.interface_area > 0.0 &&
+    CHECK((oblique_audit.area > 0.0 &&
                oblique_audit.positive_gauss_points > 0 &&
                oblique_audit.negative_gauss_points > 0));
     // Multi-plane XFEM enriched audit controls oblique split volume.
-    CHECK(oblique_audit.positive_volume_relative_error < 2.0e-2);
+    CHECK(oblique_audit.error < 2.0e-2);
 
-    const auto records = element.collect_crack_records(model.displacement());
+    const auto records = element.crack_records(model.displacement());
     bool saw_first_plane = false;
     bool saw_second_plane = false;
     bool saw_oblique_normal = false;
@@ -800,7 +800,7 @@ TEST_CASE("multi-plane XFEM solid element") {
              std::abs(record.activation_time - 0.25) < 1.0e-14 &&
              record.source ==
                  fall_n::xfem::source_id(
-                     XFEMCrackPlaneSource::prescribed));
+                     fall_n::xfem::PlaneSource::prescribed));
     }
     // Multi-plane XFEM crack records preserve explicit plane ids and sequence ids.
     CHECK((saw_first_plane && saw_second_plane));
@@ -818,30 +818,30 @@ TEST_CASE("total Lagrangian XFEM cohesive surface tangents") {
     fall_n::Material<fall_n::mat::Solid3D> material{
         mat_site,
         fall_n::mat::ElasticUpdate{}};
-    const PlaneCrackLevelSet mid_height_crack{
+    const fall_n::xfem::PlaneLevelSet mid_height_crack{
         Eigen::Vector3d{0.0, 0.0, 0.5},
         Eigen::Vector3d::UnitZ()};
-    const BilinearCohesiveLawParameters cohesive{
+    const fall_n::xfem::CohesiveParameters cohesive{
         .normal_stiffness = 1000.0,
         .shear_stiffness = 500.0,
         .tensile_strength = 10.0,
         .fracture_energy = 0.10,
         .mode_mixity_weight = 1.0,
-        .compression_stiffness = 2000.0,
-        .residual_shear_fraction = 0.10};
-    fall_n::xfem::ShiftedHeavisideSolidOptions options;
-    options.cohesive_surface_tangent_mode =
-        fall_n::xfem::ShiftedHeavisideSolidOptions::
-            CohesiveSurfaceTangentMode::
-                finite_difference_surface_frame;
-    options.cohesive_traction_measure_kind =
-        fall_n::xfem::ShiftedHeavisideCohesiveTractionMeasureKind::
+        .contact_stiffness = 2000.0,
+        .residual_shear = 0.10};
+    fall_n::xfem::ContinuumOptions options;
+    options.surface_tangent =
+        fall_n::xfem::ContinuumOptions::
+            SurfaceTangent::
+                fd;
+    options.traction =
+        fall_n::xfem::TractionMeasure::
             current_spatial;
-    options.cohesive_surface_tangent_relative_step = 0.0;
-    options.cohesive_surface_tangent_absolute_step = 1.0e-7;
+    options.h_rel = 0.0;
+    options.min_h = 1.0e-7;
 
     using XFEMElement =
-        fall_n::xfem::ShiftedHeavisideSolidElement<
+        fall_n::xfem::Continuum<
             fall_n::mat::Solid3D,
             fall_n::kin::TotalLagrangian>;
     std::vector<XFEMElement> elements;
@@ -867,14 +867,14 @@ TEST_CASE("total Lagrangian XFEM cohesive surface tangents") {
     for (Eigen::Index local = 5; local < 48; local += 6) {
         u[local] = 1.0e-4;
     }
-    const auto K = element.compute_cohesive_tangent_stiffness_matrix(u);
+    const auto K = element.cohesive_K_T(u);
     Eigen::VectorXd direction = Eigen::VectorXd::Zero(48);
     direction[6] = 1.0;
     constexpr double h = 1.0e-7;
     const auto f_plus =
-        element.compute_cohesive_internal_force_vector(u + h * direction);
+        element.cohesive_force(u + h * direction);
     const auto f_minus =
-        element.compute_cohesive_internal_force_vector(u - h * direction);
+        element.cohesive_force(u - h * direction);
     const Eigen::VectorXd fd_column = (f_plus - f_minus) / (2.0 * h);
     const double mismatch =
         (K.col(6) - fd_column).norm() /
@@ -887,10 +887,10 @@ TEST_CASE("total Lagrangian XFEM cohesive surface tangents") {
     fall_n::Domain<3> nanson_domain;
     make_unit_hex8_domain(nanson_domain);
     auto nanson_options = options;
-    nanson_options.cohesive_surface_tangent_mode =
-        fall_n::xfem::ShiftedHeavisideSolidOptions::
-            CohesiveSurfaceTangentMode::
-                nanson_geometric_surface_frame;
+    nanson_options.surface_tangent =
+        fall_n::xfem::ContinuumOptions::
+            SurfaceTangent::
+                nanson;
     std::vector<XFEMElement> nanson_elements;
     for (auto& geometry : nanson_domain.cells()) {
         nanson_elements.emplace_back(
@@ -904,7 +904,7 @@ TEST_CASE("total Lagrangian XFEM cohesive surface tangents") {
     nanson_model.setup();
     auto& nanson_element = nanson_model.elements().front();
     const auto K_nanson =
-        nanson_element.compute_cohesive_tangent_stiffness_matrix(u);
+        nanson_element.cohesive_K_T(u);
     const double nanson_mismatch =
         (K_nanson.col(6) - fd_column).norm() /
         std::max(1.0e-14, fd_column.norm());
@@ -915,8 +915,8 @@ TEST_CASE("total Lagrangian XFEM cohesive surface tangents") {
     fall_n::Domain<3> nominal_domain;
     make_unit_hex8_domain(nominal_domain);
     auto nominal_options = options;
-    nominal_options.cohesive_traction_measure_kind =
-        fall_n::xfem::ShiftedHeavisideCohesiveTractionMeasureKind::
+    nominal_options.traction =
+        fall_n::xfem::TractionMeasure::
             reference_nominal;
     std::vector<XFEMElement> nominal_elements;
     for (auto& geometry : nominal_domain.cells()) {
@@ -931,12 +931,12 @@ TEST_CASE("total Lagrangian XFEM cohesive surface tangents") {
     nominal_model.setup();
     auto& nominal_element = nominal_model.elements().front();
     const auto K_nominal =
-        nominal_element.compute_cohesive_tangent_stiffness_matrix(u);
+        nominal_element.cohesive_K_T(u);
     const auto f_nominal_plus =
-        nominal_element.compute_cohesive_internal_force_vector(
+        nominal_element.cohesive_force(
             u + h * direction);
     const auto f_nominal_minus =
-        nominal_element.compute_cohesive_internal_force_vector(
+        nominal_element.cohesive_force(
             u - h * direction);
     const Eigen::VectorXd fd_nominal_column =
         (f_nominal_plus - f_nominal_minus) / (2.0 * h);
@@ -955,7 +955,7 @@ TEST_CASE("crack-crossing rebar bridge") {
     fall_n::Material<fall_n::mat::Uniaxial> steel{
         std::move(elastic_steel),
         fall_n::mat::ElasticUpdate{}};
-    ShiftedHeavisideCrackCrossingRebarElement bridge{
+    fall_n::xfem::RebarBridge bridge{
         &domain.cell(0),
         steel,
         std::array<double, 3>{0.0, 0.0, 0.0},
@@ -1001,17 +1001,17 @@ TEST_CASE("bounded-slip crack-crossing rebar bridge") {
     fall_n::Domain<3> domain;
     make_unit_hex8_domain(domain);
 
-    ShiftedHeavisideCrackCrossingRebarElement bridge{
+    fall_n::xfem::RebarBridge bridge{
         &domain.cell(0),
         std::array<double, 3>{0.0, 0.0, 0.0},
         Eigen::Vector3d::UnitZ(),
         1.0e-4,
         0.10,
-        BoundedSlipBridgeParameters{
-            .initial_stiffness_mn_per_m = 2.0,
-            .yield_force_mn = 1.0e-4,
+        fall_n::xfem::SlipParameters{
+            .stiffness = 2.0,
+            .yield_force = 1.0e-4,
             .hardening_ratio = 0.0,
-            .force_cap_mn = 1.0e-4}};
+            .force_cap = 1.0e-4}};
     bridge.declare_dofs();
 
     int next_dof = 0;
@@ -1048,22 +1048,22 @@ TEST_CASE("corotational crack-crossing rebar bridge") {
     fall_n::Domain<3> domain;
     make_unit_hex8_domain(domain);
 
-    const BoundedSlipBridgeParameters bridge_law{
-        .initial_stiffness_mn_per_m = 1.0,
-        .yield_force_mn = 1.0,
+    const fall_n::xfem::SlipParameters bridge_law{
+        .stiffness = 1.0,
+        .yield_force = 1.0,
         .hardening_ratio = 0.0,
-        .force_cap_mn = 1.0};
-    ShiftedHeavisideCrackCrossingRebarElement bridge{
+        .force_cap = 1.0};
+    fall_n::xfem::RebarBridge bridge{
         &domain.cell(0),
         std::array<double, 3>{0.0, 0.0, 0.0},
         Eigen::Vector3d::UnitX(),
         1.0e-4,
         0.10,
         bridge_law,
-        ShiftedHeavisideCrackCrossingRebarElement::Options{
-            .axis_frame_kind =
-                CrackCrossingRebarAxisFrameKind::corotational_host,
-            .include_corotational_host_axis_tangent = true}};
+        fall_n::xfem::RebarBridge::BridgeOptions{
+            .axis_frame =
+                fall_n::xfem::AxisFrame::corotated,
+            .axis_tangent = true}};
     bridge.declare_dofs();
 
     int next_dof = 0;
@@ -1138,20 +1138,20 @@ TEST_CASE("XFEM solid element in a displacement-control solve") {
     fall_n::Material<fall_n::mat::Solid3D> material{
         mat_site,
         fall_n::mat::ElasticUpdate{}};
-    const PlaneCrackLevelSet mid_height_crack{
+    const fall_n::xfem::PlaneLevelSet mid_height_crack{
         Eigen::Vector3d{0.0, 0.0, 0.5},
         Eigen::Vector3d::UnitZ()};
-    const BilinearCohesiveLawParameters cohesive{
+    const fall_n::xfem::CohesiveParameters cohesive{
         .normal_stiffness = 1000.0,
         .shear_stiffness = 500.0,
         .tensile_strength = 10.0,
         .fracture_energy = 0.10,
         .mode_mixity_weight = 1.0,
-        .compression_stiffness = 2000.0,
-        .residual_shear_fraction = 0.10};
+        .contact_stiffness = 2000.0,
+        .residual_shear = 0.10};
 
     using XFEMElement =
-        fall_n::xfem::ShiftedHeavisideSolidElement<
+        fall_n::xfem::Continuum<
             fall_n::mat::Solid3D>;
     std::vector<XFEMElement> elements;
     for (auto& geometry : domain.cells()) {
@@ -1200,14 +1200,14 @@ namespace {
 // Direct tension of a cut cell with an elastic host. The exact solution is an
 // elastic spring in series with the cohesive law: peak load f_t * A and work
 // to full separation G_f * A.
-const BilinearCohesiveLawParameters direct_tension_law{
+const fall_n::xfem::CohesiveParameters direct_tension_law{
     .normal_stiffness = 1000.0,
     .shear_stiffness = 500.0,
     .tensile_strength = 10.0,
     .fracture_energy = 0.10,
     .mode_mixity_weight = 1.0,
-    .compression_stiffness = 2000.0,
-    .residual_shear_fraction = 0.10};
+    .contact_stiffness = 2000.0,
+    .residual_shear = 0.10};
 const double direct_tension_wf =
     2.0 * direct_tension_law.fracture_energy /
     direct_tension_law.tensile_strength;
@@ -1217,7 +1217,7 @@ const double direct_tension_wf =
 // jump is twice the enriched interpolation. The samples sit at multiples of dw,
 // which must hit every corner of the traction-separation envelope for the
 // trapezoid rule to be exact.
-void check_prescribed_opening(const BilinearCohesiveLawParameters& law,
+void check_prescribed_opening(const fall_n::xfem::CohesiveParameters& law,
                               double dw,
                               int samples,
                               int first_separated_sample,
@@ -1232,10 +1232,10 @@ void check_prescribed_opening(const BilinearCohesiveLawParameters& law,
     fall_n::Material<fall_n::mat::Solid3D> material{
         mat_site,
         fall_n::mat::ElasticUpdate{}};
-    const PlaneCrackLevelSet crack{plane_point, plane_normal};
+    const fall_n::xfem::PlaneLevelSet crack{plane_point, plane_normal};
 
     using XFEMElement =
-        fall_n::xfem::ShiftedHeavisideSolidElement<
+        fall_n::xfem::Continuum<
             fall_n::mat::Solid3D>;
     std::vector<XFEMElement> elements;
     for (auto& geometry : domain.cells()) {
@@ -1255,7 +1255,7 @@ void check_prescribed_opening(const BilinearCohesiveLawParameters& law,
 
     auto& element = model.elements().front();
     const double area =
-        element.enriched_cell_integration_audit(0).interface_area;
+        element.cut_report(0).area;
     const Eigen::Vector3d n = plane_normal.normalized();
 
     double peak = 0.0;
@@ -1318,7 +1318,7 @@ void check_prescribed_opening(const BilinearCohesiveLawParameters& law,
 // softening slope of the law. The accepted points sit at multiples of
 // final_displacement / steps, which must hit the peak, the kink and the full
 // separation of the series system.
-void check_direct_tension_bvp(const BilinearCohesiveLawParameters& law,
+void check_direct_tension_bvp(const fall_n::xfem::CohesiveParameters& law,
                               double host_modulus,
                               double final_displacement,
                               int steps,
@@ -1332,12 +1332,12 @@ void check_direct_tension_bvp(const BilinearCohesiveLawParameters& law,
     fall_n::Material<fall_n::mat::Solid3D> material{
         mat_site,
         fall_n::mat::ElasticUpdate{}};
-    const PlaneCrackLevelSet mid_height_crack{
+    const fall_n::xfem::PlaneLevelSet mid_height_crack{
         Eigen::Vector3d{0.0, 0.0, 0.5},
         Eigen::Vector3d::UnitZ()};
 
     using XFEMElement =
-        fall_n::xfem::ShiftedHeavisideSolidElement<
+        fall_n::xfem::Continuum<
             fall_n::mat::Solid3D>;
     std::vector<XFEMElement> elements;
     for (auto& geometry : domain.cells()) {
@@ -1440,17 +1440,17 @@ void check_direct_tension_bvp(const BilinearCohesiveLawParameters& law,
 // 0.8 G_f / f_t. The exact direct tension solutions are the same as for one
 // line. With K = 10000, f_t = 10 and G_f = 0.10 the envelope has its corners at
 // 0.001, 0.008 and 0.037.
-BilinearCohesiveLawParameters make_two_line_law()
+fall_n::xfem::CohesiveParameters make_two_line_law()
 {
-    return BilinearCohesiveLawParameters{
+    return fall_n::xfem::CohesiveParameters{
         .normal_stiffness = 10000.0,
         .shear_stiffness = 5000.0,
         .tensile_strength = 10.0,
         .fracture_energy = 0.10,
         .mode_mixity_weight = 1.0,
-        .compression_stiffness = 20000.0,
-        .residual_shear_fraction = 0.10,
-        .softening_shape = CohesiveSofteningShape::two_line};
+        .contact_stiffness = 20000.0,
+        .residual_shear = 0.10,
+        .softening = fall_n::xfem::CohesiveSoftening::two_line};
 }
 
 } // namespace
@@ -1492,19 +1492,19 @@ TEST_CASE("two-line softening law") {
 
     // Two-line softening: the fracture energy fixes the full separation once the kink is
     // given.
-    CHECK((std::abs(envelope.delta0 - 0.001) < 1.0e-15 &&
-               std::abs(envelope.delta_kink - 0.008) < 1.0e-15 &&
-               std::abs(envelope.deltaf - 0.037) < 1.0e-14));
+    CHECK((std::abs(envelope.delta_0 - 0.001) < 1.0e-15 &&
+               std::abs(envelope.delta_k - 0.008) < 1.0e-15 &&
+               std::abs(envelope.delta_f - 0.037) < 1.0e-14));
 
     auto rigid_law = two_line_law;
     rigid_law.normal_stiffness = 1.0e12;
     // Two-line softening: full separation tends to 3.6 G_f / f_t for a rigid initial
     // branch.
-    CHECK(std::abs(cohesive_softening_envelope(rigid_law).deltaf -
+    CHECK(std::abs(cohesive_softening_envelope(rigid_law).delta_f -
                    3.6 * 0.10 / 10.0) < 1.0e-9);
 
     const auto at_kink = evaluate_bilinear_cohesive_law(
-        two_line_law, {}, normal, envelope.delta_kink, no_slip);
+        two_line_law, {}, normal, envelope.delta_k, no_slip);
     // Two-line softening: the traction at the kink is f_t / 3.
     CHECK(std::abs(at_kink.traction.dot(normal) - 10.0 / 3.0) < 1.0e-12);
 
@@ -1527,31 +1527,31 @@ TEST_CASE("two-line softening law") {
 
     auto consistent_law = two_line_law;
     consistent_law.tangent_mode =
-        CohesiveCrackTangentMode::active_set_consistent;
+        fall_n::xfem::CohesiveTangent::consistent;
     const double first_slope =
-        -(2.0 / 3.0) * 10.0 / (envelope.delta_kink - envelope.delta0);
+        -(2.0 / 3.0) * 10.0 / (envelope.delta_k - envelope.delta_0);
     const double second_slope =
-        -(10.0 / 3.0) / (envelope.deltaf - envelope.delta_kink);
+        -(10.0 / 3.0) / (envelope.delta_f - envelope.delta_k);
     const auto on_first_branch = evaluate_bilinear_cohesive_law(
         consistent_law, {}, normal, 0.004, no_slip);
     const auto on_second_branch = evaluate_bilinear_cohesive_law(
         consistent_law, {}, normal, 0.020, no_slip);
     // Two-line softening: the consistent tangent is the slope of each softening line.
-    CHECK((std::abs(normal.dot(on_first_branch.tangent_stiffness * normal) -
+    CHECK((std::abs(normal.dot(on_first_branch.tangent * normal) -
                     first_slope) < 1.0e-9 * std::abs(first_slope) &&
                std::abs(normal.dot(
-                            on_second_branch.tangent_stiffness * normal) -
+                            on_second_branch.tangent * normal) -
                         second_slope) < 1.0e-9 * std::abs(second_slope)));
 
     const auto unloaded = evaluate_bilinear_cohesive_law(
         two_line_law,
-        CohesiveCrackState{.max_effective_separation = 0.020},
+        CohesiveCrackState{.max_separation = 0.020},
         normal,
         0.010,
         no_slip);
     const double envelope_traction_at_history =
-        (10.0 / 3.0) * (envelope.deltaf - 0.020) /
-        (envelope.deltaf - envelope.delta_kink);
+        (10.0 / 3.0) * (envelope.delta_f - 0.020) /
+        (envelope.delta_f - envelope.delta_k);
     // Two-line softening: unloading follows the secant to the origin.
     CHECK(std::abs(unloaded.traction.dot(normal) -
                    0.5 * envelope_traction_at_history) < 1.0e-12);
@@ -1559,12 +1559,12 @@ TEST_CASE("two-line softening law") {
     bool rejects_bad_kink = false;
     try {
         auto bad_ratio = two_line_law;
-        bad_ratio.softening_kink_stress_ratio = 1.0;
+        bad_ratio.kink_ratio = 1.0;
         validate_bilinear_cohesive_law(bad_ratio);
     } catch (const std::invalid_argument&) {
         try {
             auto kink_before_peak = two_line_law;
-            kink_before_peak.softening_kink_opening_factor = 0.05;
+            kink_before_peak.kink_factor = 0.05;
             validate_bilinear_cohesive_law(kink_before_peak);
         } catch (const std::invalid_argument&) {
             rejects_bad_kink = true;
@@ -1607,6 +1607,6 @@ TEST_CASE("direct tension boundary value problem with two softening lines") {
         100000.0 / 3.0,
         0.0407,
         407,
-        envelope.deltaf,
+        envelope.delta_f,
         "two softening lines");
 }

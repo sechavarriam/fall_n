@@ -266,7 +266,7 @@ class LocalVTKOutputWriter {
             grid->GetFieldData(), "crack_state");
         // crack_source stores the ordinal of xfem::XFEMCrackPlaneSource;
         // records of smeared local models keep the first one, unspecified.
-        fall_n::vtk::add_legend<xfem::XFEMCrackPlaneSource>(
+        fall_n::vtk::add_legend<xfem::PlaneSource>(
             grid->GetFieldData(), "crack_source");
         fall_n::vtk::add_schema(grid->GetFieldData(),
                                 fall_n::vtk::local_schema_id);

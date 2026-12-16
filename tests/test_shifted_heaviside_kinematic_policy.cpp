@@ -18,17 +18,17 @@ bool approx(double a, double b, double tol = 1.0e-12)
     return std::abs(a - b) <= tol;
 }
 
-std::vector<fall_n::xfem::ShiftedHeavisideKinematicSlot>
+std::vector<fall_n::xfem::DofSlot>
 standard_tetra_slots()
 {
-    std::vector<fall_n::xfem::ShiftedHeavisideKinematicSlot> slots;
+    std::vector<fall_n::xfem::DofSlot> slots;
     slots.reserve(12);
     for (std::size_t node = 0; node < 4; ++node) {
         for (std::size_t c = 0; c < 3; ++c) {
             slots.push_back({
                 .node = node,
                 .component = c,
-                .enrichment_scale = 1.0});
+                .scale = 1.0});
         }
     }
     return slots;
@@ -104,7 +104,7 @@ const auto slots = standard_tetra_slots();
 template <typename Kinematics>
 auto evaluate(const Eigen::VectorXd& u)
 {
-    const std::span<const fall_n::xfem::ShiftedHeavisideKinematicSlot> slot_span{
+    const std::span<const fall_n::xfem::DofSlot> slot_span{
         slots.data(),
         slots.size()};
     return fall_n::xfem::evaluate_shifted_heaviside_kinematics_from_gradients<
@@ -118,8 +118,7 @@ constexpr double lambda = 1.17;
 template <typename Kinematics>
 auto surface(const Eigen::Vector3d& normal, const Eigen::Matrix3d& F)
 {
-    return fall_n::xfem::
-        evaluate_shifted_heaviside_cohesive_surface_kinematics<Kinematics>(
+    return fall_n::xfem::map_area<Kinematics>(
             normal,
             gp_from_F(F));
 }
@@ -217,11 +216,10 @@ TEST_CASE("small-strain cohesive surface keeps the reference normal and area") {
     const auto small_surface = surface<fall_n::kin::SmallStrain>(
         Eigen::Vector3d::UnitZ(), Eigen::Matrix3d::Identity());
     CHECK(small_surface.normal.isApprox(Eigen::Vector3d::UnitZ()));
-    CHECK(approx(small_surface.area_scale, 1.0));
-    CHECK(small_surface.measure_kind ==
-          fall_n::xfem::
-              ShiftedHeavisideCohesiveSurfaceMeasureKind::
-                  reference_area_reference_normal);
+    CHECK(approx(small_surface.area_ratio, 1.0));
+    CHECK(small_surface.measure ==
+          fall_n::xfem::SurfaceMeasure::
+                  reference);
 }
 
 TEST_CASE("corotational cohesive surface rotates the crack normal without area stretch") {
@@ -234,7 +232,7 @@ TEST_CASE("corotational cohesive surface rotates the crack normal without area s
     const auto corot_surface =
         surface<fall_n::kin::detail::Corotational>(Eigen::Vector3d::UnitX(), R);
     CHECK(corot_surface.normal.isApprox(R * Eigen::Vector3d::UnitX()));
-    CHECK(approx(corot_surface.area_scale, 1.0));
+    CHECK(approx(corot_surface.area_ratio, 1.0));
     CHECK(!corot_surface.geometric_tangent_is_complete);
 }
 
@@ -245,8 +243,8 @@ TEST_CASE("finite-strain cohesive surfaces use Nanson area scaling") {
         Eigen::Vector3d::UnitZ(), diagonal_stretch());
     CHECK(tl_surface.normal.isApprox(Eigen::Vector3d::UnitZ()));
     CHECK(ul_surface.normal.isApprox(Eigen::Vector3d::UnitZ()));
-    CHECK(approx(tl_surface.area_scale, 1.20 * 0.85));
-    CHECK(approx(ul_surface.area_scale, 1.20 * 0.85));
+    CHECK(approx(tl_surface.area_ratio, 1.20 * 0.85));
+    CHECK(approx(ul_surface.area_ratio, 1.20 * 0.85));
     CHECK(tl_surface.finite_measure_guard_required);
     CHECK(ul_surface.finite_measure_guard_required);
 }
@@ -255,24 +253,24 @@ TEST_CASE("cohesive traction measure distinguishes nominal and spatial work carr
     const auto tl_surface = surface<fall_n::kin::TotalLagrangian>(
         Eigen::Vector3d::UnitZ(), diagonal_stretch());
     const auto nominal_measure =
-        fall_n::xfem::select_shifted_heaviside_cohesive_traction_measure(
-            fall_n::xfem::ShiftedHeavisideCohesiveTractionMeasureKind::
+        fall_n::xfem::select_frame(
+            fall_n::xfem::TractionMeasure::
                 reference_nominal,
             tl_surface);
     const auto spatial_measure =
-        fall_n::xfem::select_shifted_heaviside_cohesive_traction_measure(
-            fall_n::xfem::ShiftedHeavisideCohesiveTractionMeasureKind::
+        fall_n::xfem::select_frame(
+            fall_n::xfem::TractionMeasure::
                 current_spatial,
             tl_surface);
     const auto dual_measure =
-        fall_n::xfem::select_shifted_heaviside_cohesive_traction_measure(
-            fall_n::xfem::ShiftedHeavisideCohesiveTractionMeasureKind::
+        fall_n::xfem::select_frame(
+            fall_n::xfem::TractionMeasure::
                 audit_dual,
             tl_surface);
     CHECK(nominal_measure.uses_reference_surface);
-    CHECK(approx(nominal_measure.area_scale, 1.0));
+    CHECK(approx(nominal_measure.area_ratio, 1.0));
     CHECK(!spatial_measure.uses_reference_surface);
-    CHECK(approx(spatial_measure.area_scale, tl_surface.area_scale));
+    CHECK(approx(spatial_measure.area_ratio, tl_surface.area_ratio));
     CHECK(dual_measure.audits_dual_work);
 }
 
@@ -281,14 +279,14 @@ TEST_CASE("cohesive dual work audit closes equivalent nominal and spatial tracti
         Eigen::Vector3d::UnitZ(), diagonal_stretch());
     const Eigen::Vector3d nominal_traction{0.0, 0.0, 2.0};
     const Eigen::Vector3d spatial_traction =
-        nominal_traction / tl_surface.area_scale;
+        nominal_traction / tl_surface.area_ratio;
     const auto work_audit =
         fall_n::xfem::
             evaluate_shifted_heaviside_cohesive_surface_work_audit(
                 nominal_traction,
                 spatial_traction,
                 Eigen::Vector3d{0.0, 0.0, 0.003},
-                tl_surface.area_scale);
+                tl_surface.area_ratio);
     CHECK(approx(work_audit.relative_gap, 0.0, 1.0e-12));
 }
 
@@ -298,7 +296,7 @@ TEST_CASE("Nanson cohesive surface differential matches finite differences") {
     dF(0, 0) = 0.20;
     dF(2, 0) = 0.05;
     const auto nanson_diff =
-        fall_n::xfem::evaluate_nanson_cohesive_surface_differential(
+        fall_n::xfem::nanson_derivative(
             Eigen::Vector3d::UnitZ(),
             gp_from_F(stretch),
             dF);
@@ -310,13 +308,13 @@ TEST_CASE("Nanson cohesive surface differential matches finite differences") {
     const Eigen::Vector3d fd_normal =
         (plus_surface.normal - minus_surface.normal) / (2.0 * h);
     const double fd_area =
-        (plus_surface.area_scale - minus_surface.area_scale) /
+        (plus_surface.area_ratio - minus_surface.area_ratio) /
         (2.0 * h);
-    CHECK(nanson_diff.normal_directional_derivative.isApprox(
+    CHECK(nanson_diff.d_normal.isApprox(
         fd_normal,
         1.0e-7));
     CHECK(approx(
-        nanson_diff.area_scale_directional_derivative,
+        nanson_diff.d_area_ratio,
         fd_area,
         1.0e-7));
 }

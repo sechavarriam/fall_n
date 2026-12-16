@@ -63,7 +63,7 @@ evaluate_shifted_heaviside_kinematics(
     std::span<const Eigen::Vector3d> standard_dofs,
     std::span<const Eigen::Vector3d> enriched_dofs,
     std::span<const std::uint8_t> enriched_flags,
-    const PlaneCrackLevelSet& crack,
+    const PlaneLevelSet& crack,
     const Eigen::Vector3d& evaluation_point,
     double tolerance = 1.0e-12)
 {
@@ -77,7 +77,7 @@ evaluate_shifted_heaviside_kinematics(
 
     ShiftedHeavisideKinematics out{};
     const double h_x =
-        signed_heaviside(crack.signed_distance(evaluation_point), tolerance);
+        heaviside(crack.signed_distance(evaluation_point), tolerance);
 
     for (std::size_t a = 0; a < shape_values.size(); ++a) {
         const double Na = shape_values[a];
@@ -93,7 +93,7 @@ evaluate_shifted_heaviside_kinematics(
 
         const Eigen::Vector3d& aa = enriched_dofs[a];
         const double h_node =
-            signed_heaviside(crack.signed_distance(node_positions[a]), tolerance);
+            heaviside(crack.signed_distance(node_positions[a]), tolerance);
         const double psi = h_x - h_node;
 
         // Bulk contribution away from the crack surface. The distributional
@@ -110,9 +110,9 @@ evaluate_shifted_heaviside_kinematics(
 
     out.engineering_strain =
         engineering_strain_from_displacement_gradient(out.displacement_gradient);
-    const auto split = split_crack_jump(crack.normal, out.crack_jump);
-    out.normal_opening = split.normal_opening;
-    out.tangential_jump = split.tangential_jump;
+    const auto split = split_jump(crack.normal, out.crack_jump);
+    out.normal_opening = split.opening;
+    out.tangential_jump = split.slip;
     return out;
 }
 

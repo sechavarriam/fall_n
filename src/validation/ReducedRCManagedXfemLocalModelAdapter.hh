@@ -134,7 +134,7 @@ using ReducedRCManagedXfemLocalVTKSnapshot = LocalModelVTKSnapshot;
 class ReducedRCManagedXfemLocalModelAdapter {
 public:
     using XFEMElement =
-        fall_n::xfem::ShiftedHeavisideSolidElement<mat::Solid3D>;
+        xfem::Continuum<mat::Solid3D>;
     using XFEMPolicy = SingleElementPolicy<XFEMElement>;
     using XFEMModel =
         Model<mat::Solid3D, kin::SmallStrain, 3, XFEMPolicy>;
@@ -448,11 +448,11 @@ public:
                                1.0);
             }
 
-            std::vector<fall_n::xfem::XFEMCrackPlane> crack_planes;
+            std::vector<xfem::CrackPlane> crack_planes;
             crack_planes.reserve(patch_.crack_planes.size());
             for (const auto& plane : patch_.crack_planes) {
                 crack_planes.emplace_back(
-                    fall_n::xfem::PlaneCrackLevelSet{
+                    xfem::PlaneLevelSet{
                         Eigen::Vector3d{plane.point[0],
                                         plane.point[1],
                                         plane.point[2]},
@@ -466,15 +466,15 @@ public:
                     plane.activation_time,
                     plane.active);
             }
-            const fall_n::xfem::BilinearCohesiveLawParameters cohesive{
+            const xfem::CohesiveParameters cohesive{
                 .normal_stiffness = options_.cohesive_normal_stiffness_mpa_per_m,
                 .shear_stiffness = options_.cohesive_shear_stiffness_mpa_per_m,
                 .tensile_strength = options_.cohesive_tensile_strength_mpa,
                 .fracture_energy = options_.cohesive_fracture_energy_mn_per_m,
                 .mode_mixity_weight = 1.0,
-                .compression_stiffness =
+                .contact_stiffness =
                     options_.cohesive_compression_stiffness_mpa_per_m,
-                .residual_shear_fraction =
+                .residual_shear =
                     options_.cohesive_residual_shear_fraction};
 
             std::vector<XFEMElement> elements;
@@ -775,19 +775,19 @@ public:
         }
         out << std::setprecision(16);
         for (const auto& element : model_->elements()) {
-            const auto& planes = element.crack_planes();
+            const auto& planes = element.planes();
             for (std::size_t plane = 0; plane < planes.size(); ++plane) {
                 const auto audit =
-                    element.enriched_cell_integration_audit(plane);
+                    element.cut_report(plane);
                 out << patch_.site_index << "," << element.plex_id() << ","
-                    << audit.plane_id << "," << audit.sequence_id << ","
-                    << audit.status << "," << audit.total_volume << ","
+                    << audit.plane << "," << audit.sequence << ","
+                    << audit.status << "," << audit.volume << ","
                     << audit.gauss_positive_volume << ","
                     << audit.gauss_negative_volume << ","
                     << audit.reference_positive_volume << ","
                     << audit.reference_negative_volume << ","
-                    << audit.positive_volume_relative_error << ","
-                    << audit.interface_area << ","
+                    << audit.error << ","
+                    << audit.area << ","
                     << audit.positive_gauss_points << ","
                     << audit.negative_gauss_points << ","
                     << audit.interface_gauss_points << "\n";
@@ -1050,20 +1050,20 @@ public:
     }
 
 private:
-    [[nodiscard]] static fall_n::xfem::XFEMCrackPlaneSource to_xfem_source_(
+    [[nodiscard]] static xfem::PlaneSource to_xfem_source_(
         ReducedRCManagedLocalCrackPlaneSource source) noexcept
     {
         switch (source) {
             case ReducedRCManagedLocalCrackPlaneSource::legacy:
-                return fall_n::xfem::XFEMCrackPlaneSource::legacy;
+                return xfem::PlaneSource::unspecified;
             case ReducedRCManagedLocalCrackPlaneSource::prescribed:
-                return fall_n::xfem::XFEMCrackPlaneSource::prescribed;
+                return xfem::PlaneSource::prescribed;
             case ReducedRCManagedLocalCrackPlaneSource::automatic:
-                return fall_n::xfem::XFEMCrackPlaneSource::automatic;
+                return xfem::PlaneSource::automatic;
             case ReducedRCManagedLocalCrackPlaneSource::macro_inferred:
-                return fall_n::xfem::XFEMCrackPlaneSource::macro_inferred;
+                return xfem::PlaneSource::macro_inferred;
         }
-        return fall_n::xfem::XFEMCrackPlaneSource::legacy;
+        return xfem::PlaneSource::unspecified;
     }
 
     [[nodiscard]] bool plane_has_surface_(std::size_t plane_index) const
@@ -1072,7 +1072,7 @@ private:
             return false;
         }
         for (const auto& element : model_->elements()) {
-            if (element.plane_has_surface(plane_index)) {
+            if (element.has_surface(plane_index)) {
                 return true;
             }
         }
@@ -1130,7 +1130,7 @@ private:
         }
         for (auto& element : model_->elements()) {
             auto element_records =
-                element.collect_crack_records(model_->displacement());
+                element.crack_records(model_->displacement());
             records.insert(records.end(),
                            element_records.begin(),
                            element_records.end());
@@ -1892,7 +1892,7 @@ private:
     struct NodalComponentState {
         std::vector<std::vector<double>> values{};
         std::vector<ReducedRCManagedLocalCrackPlaneSpec> planes{};
-        std::vector<XFEMElement::InternalState> element_states{};
+        std::vector<XFEMElement::Checkpoint> element_states{};
     };
 
     [[nodiscard]] NodalComponentState capture_nodal_component_state_() const
@@ -1904,7 +1904,7 @@ private:
         }
         state.element_states.reserve(model_->elements().size());
         for (const auto& element : model_->elements()) {
-            state.element_states.push_back(element.capture_internal_state());
+            state.element_states.push_back(element.checkpoint());
         }
         state.values.resize(domain_->num_nodes());
         for (std::size_t node_id = 0; node_id < domain_->num_nodes();
@@ -2001,7 +2001,7 @@ private:
             std::min(model_->elements().size(),
                      old_state.element_states.size());
         for (std::size_t e = 0; e < count; ++e) {
-            model_->elements()[e].restore_existing_plane_internal_state(
+            model_->elements()[e].restore(
                 old_state.element_states[e]);
         }
     }
@@ -2054,7 +2054,7 @@ private:
             return;
         }
 
-        fall_n::xfem::XFEMPrincipalStrainPlaneCandidate best{};
+        xfem::CrackCandidate best{};
         for (auto& element : model_->elements()) {
             const auto candidate =
                 element.max_principal_strain_plane_candidate(

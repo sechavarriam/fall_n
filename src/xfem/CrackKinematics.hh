@@ -27,18 +27,18 @@
 
 namespace fall_n::xfem {
 
-struct CrackJumpKinematics {
+struct Jump {
     Eigen::Vector3d normal = Eigen::Vector3d::UnitX();
-    Eigen::Vector3d jump = Eigen::Vector3d::Zero();
-    double normal_opening{0.0};
-    Eigen::Vector3d tangential_jump = Eigen::Vector3d::Zero();
+    Eigen::Vector3d value = Eigen::Vector3d::Zero();
+    double opening{0.0};
+    Eigen::Vector3d slip = Eigen::Vector3d::Zero();
 };
 
 }  // namespace fall_n::xfem
 
 namespace fall_n::xfem::detail {
 
-[[nodiscard]] inline Eigen::Vector3d normalized_crack_normal(
+[[nodiscard]] inline Eigen::Vector3d unit_normal(
     const Eigen::Vector3d& crack_normal)
 {
     const double n_norm = crack_normal.norm();
@@ -52,19 +52,19 @@ namespace fall_n::xfem::detail {
 
 namespace fall_n::xfem {
 
-[[nodiscard]] inline CrackJumpKinematics split_crack_jump(
+[[nodiscard]] inline Jump split_jump(
     const Eigen::Vector3d& crack_normal,
     const Eigen::Vector3d& jump)
 {
-    CrackJumpKinematics out{};
-    out.normal = detail::normalized_crack_normal(crack_normal);
-    out.jump = jump;
-    out.normal_opening = out.normal.dot(jump);
-    out.tangential_jump = jump - out.normal_opening * out.normal;
+    Jump out{};
+    out.normal = detail::unit_normal(crack_normal);
+    out.value = jump;
+    out.opening = out.normal.dot(jump);
+    out.slip = jump - out.opening * out.normal;
     return out;
 }
 
-[[nodiscard]] inline double effective_mixed_mode_separation(
+[[nodiscard]] inline double effective_separation(
     double normal_opening,
     const Eigen::Vector3d& tangential_jump,
     double mode_mixity_weight)

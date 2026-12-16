@@ -30,10 +30,10 @@ namespace fall_n::xfem {
 // class. TL/UL are intentionally marked as guarded audit paths because the
 // cohesive surface work, crack-frame evolution, and material-history measures
 // still need promotion-level finite-strain validation.
-struct ShiftedHeavisideKinematicSlot {
+struct DofSlot {
     std::size_t node{0};
     std::size_t component{0};
-    double enrichment_scale{1.0};
+    double scale{1.0};
 };
 
 template <typename Policy>
@@ -77,7 +77,7 @@ struct ShiftedHeavisideKinematicPolicyTraits<kin::UpdatedLagrangian> {
 };
 
 template <typename Policy>
-concept ShiftedHeavisideKinematicPolicy =
+concept Formulation =
     kin::Formulation<Policy> &&
     ShiftedHeavisideKinematicPolicyTraits<Policy>::available;
 
@@ -89,7 +89,7 @@ inline constexpr bool dependent_false_v = false;
 namespace fall_n::xfem::detail {
 
 template <std::size_t dim, typename SlotProvider>
-[[nodiscard]] inline auto compute_shifted_heaviside_B_from_slot_provider(
+[[nodiscard]] inline auto strain_operator(
     const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
     std::size_t slot_count,
     SlotProvider&& slot_at)
@@ -109,7 +109,7 @@ template <std::size_t dim, typename SlotProvider>
         const auto slot = slot_at(local_col);
         const auto I = static_cast<Eigen::Index>(slot.node);
         const auto col = static_cast<Eigen::Index>(local_col);
-        const double scale = slot.enrichment_scale;
+        const double scale = slot.scale;
 
         if constexpr (dim == 1) {
             if (slot.component == 0) {
@@ -154,15 +154,15 @@ namespace fall_n::xfem {
 template <std::size_t dim>
 [[nodiscard]] inline auto compute_shifted_heaviside_B_from_gradients(
     const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
-    std::span<const ShiftedHeavisideKinematicSlot> slots)
+    std::span<const DofSlot> slots)
     -> Eigen::Matrix<double,
                      static_cast<int>(math::voigt_size<dim>()),
                      Eigen::Dynamic>
 {
-    return detail::compute_shifted_heaviside_B_from_slot_provider<dim>(
+    return detail::strain_operator<dim>(
         grad,
         slots.size(),
-        [&](std::size_t i) -> ShiftedHeavisideKinematicSlot {
+        [&](std::size_t i) -> DofSlot {
             return slots[i];
         });
 }
@@ -192,22 +192,22 @@ compute_shifted_heaviside_total_lagrangian_B_from_slot_provider(
         const auto I = static_cast<Eigen::Index>(slot.node);
         const auto k = static_cast<Eigen::Index>(slot.component);
         const auto col = static_cast<Eigen::Index>(local_col);
-        const double G0 = slot.enrichment_scale * grad(I, 0);
+        const double G0 = slot.scale * grad(I, 0);
 
         if constexpr (dim == 1) {
             if (slot.component == 0) {
                 B(0, col) = F_mat(0, 0) * G0;
             }
         } else if constexpr (dim == 2) {
-            const double G1 = slot.enrichment_scale * grad(I, 1);
+            const double G1 = slot.scale * grad(I, 1);
             if (slot.component < dim) {
                 B(0, col) = F_mat(k, 0) * G0;
                 B(1, col) = F_mat(k, 1) * G1;
                 B(2, col) = F_mat(k, 0) * G1 + F_mat(k, 1) * G0;
             }
         } else if constexpr (dim == 3) {
-            const double G1 = slot.enrichment_scale * grad(I, 1);
-            const double G2 = slot.enrichment_scale * grad(I, 2);
+            const double G1 = slot.scale * grad(I, 1);
+            const double G2 = slot.scale * grad(I, 2);
             if (slot.component < dim) {
                 B(0, col) = F_mat(k, 0) * G0;
                 B(1, col) = F_mat(k, 1) * G1;
@@ -227,7 +227,7 @@ namespace fall_n::xfem::detail {
 
 template <std::size_t dim, typename SlotProvider>
 [[nodiscard]] inline math::Tensor2<dim>
-compute_shifted_heaviside_deformation_gradient_from_slot_provider(
+deformation_gradient(
     const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
     std::size_t slot_count,
     SlotProvider&& slot_at,
@@ -244,7 +244,7 @@ compute_shifted_heaviside_deformation_gradient_from_slot_provider(
         const double u = u_e[static_cast<Eigen::Index>(local_col)];
         for (std::size_t j = 0; j < dim; ++j) {
             F(i, static_cast<Eigen::Index>(j)) +=
-                u * slot.enrichment_scale *
+                u * slot.scale *
                 grad(I, static_cast<Eigen::Index>(j));
         }
     }
@@ -259,14 +259,14 @@ template <std::size_t dim>
 [[nodiscard]] inline math::Tensor2<dim>
 compute_shifted_heaviside_deformation_gradient_from_gradients(
     const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
-    std::span<const ShiftedHeavisideKinematicSlot> slots,
+    std::span<const DofSlot> slots,
     const Eigen::VectorXd& u_e)
 {
-    return detail::compute_shifted_heaviside_deformation_gradient_from_slot_provider<
+    return detail::deformation_gradient<
         dim>(
         grad,
         slots.size(),
-        [&](std::size_t i) -> ShiftedHeavisideKinematicSlot {
+        [&](std::size_t i) -> DofSlot {
             return slots[i];
         },
         u_e);
@@ -277,16 +277,16 @@ compute_shifted_heaviside_deformation_gradient_from_gradients(
 namespace fall_n::xfem::detail {
 
 template <typename KinematicPolicy, std::size_t dim, typename SlotProvider>
-    requires ShiftedHeavisideKinematicPolicy<KinematicPolicy>
+    requires Formulation<KinematicPolicy>
 [[nodiscard]] inline kin::Evaluation<dim>
-evaluate_shifted_heaviside_kinematics_from_slot_provider(
+kinematics(
     const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
     std::size_t slot_count,
     SlotProvider&& slot_at,
     const Eigen::VectorXd& u_e)
 {
     kin::Evaluation<dim> gp;
-    gp.B = compute_shifted_heaviside_B_from_slot_provider<dim>(
+    gp.B = strain_operator<dim>(
         grad,
         slot_count,
         slot_at);
@@ -299,7 +299,7 @@ evaluate_shifted_heaviside_kinematics_from_slot_provider(
     } else if constexpr (std::same_as<KinematicPolicy,
                                       kin::detail::Corotational>) {
         gp.F =
-            compute_shifted_heaviside_deformation_gradient_from_slot_provider<
+            deformation_gradient<
                 dim>(
                 grad,
                 slot_count,
@@ -315,7 +315,7 @@ evaluate_shifted_heaviside_kinematics_from_slot_provider(
                 .voigt_engineering();
         // B from the rotated gradients R ∂N/∂X, as in kin::detail::Corotational: with the
         // stress rotated to R σ̂ Rᵀ, Bᵀ gives the frozen-R nodal forces R σ̂ ∂N_I/∂X.
-        gp.B = compute_shifted_heaviside_B_from_slot_provider<dim>(
+        gp.B = strain_operator<dim>(
             Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>(
                 grad * gp.rotation.matrix().transpose()),
             slot_count,
@@ -324,7 +324,7 @@ evaluate_shifted_heaviside_kinematics_from_slot_provider(
     } else if constexpr (std::same_as<KinematicPolicy,
                                       kin::TotalLagrangian>) {
         gp.F =
-            compute_shifted_heaviside_deformation_gradient_from_slot_provider<
+            deformation_gradient<
                 dim>(
                 grad,
                 slot_count,
@@ -343,7 +343,7 @@ evaluate_shifted_heaviside_kinematics_from_slot_provider(
     } else if constexpr (std::same_as<KinematicPolicy,
                                       kin::UpdatedLagrangian>) {
         gp.F =
-            compute_shifted_heaviside_deformation_gradient_from_slot_provider<
+            deformation_gradient<
                 dim>(
                 grad,
                 slot_count,
@@ -356,7 +356,7 @@ evaluate_shifted_heaviside_kinematics_from_slot_provider(
                 gp.F);
         gp.strain =
             math::almansi(gp.F).voigt_engineering();
-        gp.B = compute_shifted_heaviside_B_from_slot_provider<dim>(
+        gp.B = strain_operator<dim>(
             grad_x,
             slot_count,
             slot_at);
@@ -373,19 +373,19 @@ evaluate_shifted_heaviside_kinematics_from_slot_provider(
 namespace fall_n::xfem {
 
 template <typename KinematicPolicy, std::size_t dim>
-    requires ShiftedHeavisideKinematicPolicy<KinematicPolicy>
+    requires Formulation<KinematicPolicy>
 [[nodiscard]] inline kin::Evaluation<dim>
 evaluate_shifted_heaviside_kinematics_from_gradients(
     const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
-    std::span<const ShiftedHeavisideKinematicSlot> slots,
+    std::span<const DofSlot> slots,
     const Eigen::VectorXd& u_e)
 {
-    return detail::evaluate_shifted_heaviside_kinematics_from_slot_provider<
+    return detail::kinematics<
         KinematicPolicy,
         dim>(
         grad,
         slots.size(),
-        [&](std::size_t i) -> ShiftedHeavisideKinematicSlot {
+        [&](std::size_t i) -> DofSlot {
             return slots[i];
         },
         u_e);
