@@ -179,6 +179,35 @@ TEST_CASE("patch partition counts")
     CHECK(cells_per_patch(patches[4]) == 36);
 }
 
+TEST_CASE("beam bars are three at the bottom and three at the top, at the cover")
+{
+    // The girder fibre section and a local model that stands for a girder read the same layout,
+    // centred at the cover from each face and symmetric about the centroid.
+    fall_n::RCBeamSpec spec{};
+    spec.b = 0.30;
+    spec.h = 0.60;
+    spec.cover = 0.04;
+    spec.bar_diameter = 0.016;
+    const auto bars = fall_n::rc_beam_longitudinal_bar_layout(spec);
+
+    REQUIRE(bars.size() == 6);
+    int top = 0;
+    int bottom = 0;
+    double sum_y = 0.0;
+    double sum_z = 0.0;
+    for (const auto& [y, z] : bars) {
+        if (std::abs(z - 0.26) < 1e-14) { ++top; }
+        if (std::abs(z + 0.26) < 1e-14) { ++bottom; }
+        CHECK((std::abs(y) < 1e-14 || std::abs(std::abs(y) - 0.11) < 1e-14));
+        sum_y += y;
+        sum_z += z;
+    }
+    CHECK(top == 3);
+    CHECK(bottom == 3);
+    CHECK(std::abs(sum_y) < 1e-14);
+    CHECK(std::abs(sum_z) < 1e-14);
+}
+
 TEST_CASE("section mesh profiles preserve area and rebar layout")
 {
     const auto reference_spec = make_spec();

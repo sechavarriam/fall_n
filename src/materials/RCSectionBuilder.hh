@@ -278,6 +278,21 @@ struct RCBeamSpec {
     double kappa_z = 5.0/6.0;
 };
 
+/// Longitudinal bar positions (y, z) of the RC beam section: three bars at
+/// the bottom and three at the top, centred at the cover from each face.
+/// Both beam fiber sections below read this layout, and so does a local
+/// model that stands for a girder, so the two scales carry the same bars.
+[[nodiscard]] inline std::vector<std::pair<double, double>>
+rc_beam_longitudinal_bar_layout(const RCBeamSpec& s)
+{
+    const double y_bar = 0.5 * s.b - s.cover;
+    const double z_bar = 0.5 * s.h - s.cover;
+    return {
+        {-y_bar, -z_bar}, {0.0, -z_bar}, { y_bar, -z_bar},
+        {-y_bar,  z_bar}, {0.0,  z_bar}, { y_bar,  z_bar},
+    };
+}
+
 /// Build a nonlinear fiber-section material for a rectangular RC beam.
 ///
 /// Layout: 4 cover patches + 1 unconfined core + 6 longitudinal bars
@@ -311,17 +326,8 @@ make_rc_beam_section(const RCBeamSpec& s) {
                      mat::FiberRole::unconfined, unconfined);
 
     // 6-bar reinforcement: 3 bottom + 3 top
-    const double y_bar = y_edge - s.cover;
-    const double z_bar = z_edge - s.cover;
-    const double A_bar = bar_area(s.bar_diameter);
-
-    const std::array<std::pair<double, double>, 6> bars = {{
-        {-y_bar, -z_bar}, {0.0, -z_bar}, { y_bar, -z_bar},
-        {-y_bar,  z_bar}, {0.0,  z_bar}, { y_bar,  z_bar}
-    }};
-
     add_rebar_fibers(
-        fibers, bars, A_bar,
+        fibers, rc_beam_longitudinal_bar_layout(s), bar_area(s.bar_diameter),
         mat::FiberRole::steel,
         [&] { return make_steel_fiber_material(s.steel_E, s.steel_fy, s.steel_b); });
 
@@ -365,17 +371,8 @@ make_rc_beam_section_elasticized(const RCBeamSpec& s) {
     add_patch_fibers(fibers, -y_core,  y_core, 4, -z_core, z_core, 6,
                      mat::FiberRole::unconfined, concrete);
 
-    const double y_bar = y_edge - s.cover;
-    const double z_bar = z_edge - s.cover;
-    const double A_bar = bar_area(s.bar_diameter);
-
-    const std::array<std::pair<double, double>, 6> bars = {{
-        {-y_bar, -z_bar}, {0.0, -z_bar}, { y_bar, -z_bar},
-        {-y_bar,  z_bar}, {0.0,  z_bar}, { y_bar,  z_bar}
-    }};
-
     add_rebar_fibers(
-        fibers, bars, A_bar,
+        fibers, rc_beam_longitudinal_bar_layout(s), bar_area(s.bar_diameter),
         mat::FiberRole::steel,
         [&] { return make_elastic_uniaxial_material(s.steel_E); });
 
