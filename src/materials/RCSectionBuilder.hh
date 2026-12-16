@@ -19,6 +19,8 @@
 #include "RCSectionLayout.hh"
 #include "../utils/SectionProperties.hh"
 
+#include <fall_n/mat/moduli.hh>
+
 #include <utility>
 
 namespace fall_n::rc {
