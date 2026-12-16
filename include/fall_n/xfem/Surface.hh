@@ -1,7 +1,6 @@
-#ifndef FALL_N_XFEM_SHIFTED_HEAVISIDE_COHESIVE_KINEMATICS_HH
-#define FALL_N_XFEM_SHIFTED_HEAVISIDE_COHESIVE_KINEMATICS_HH
+#pragma once
 
-#include "ShiftedHeavisideKinematicPolicy.hh"
+#include <fall_n/xfem/Formulation.hh>
 
 #include <Eigen/Dense>
 
@@ -275,5 +274,3 @@ map_area(
 }
 
 } // namespace fall_n::xfem
-
-#endif // FALL_N_XFEM_SHIFTED_HEAVISIDE_COHESIVE_KINEMATICS_HH

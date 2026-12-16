@@ -27,8 +27,8 @@
 
 #include "header_files.hh"
 #include <fall_n/rc/sections.hh>
-#include "src/xfem/ShiftedHeavisideCrackCrossingRebarElement.hh"
-#include "src/xfem/ShiftedHeavisideSolidElement.hh"
+#include <fall_n/xfem/RebarBridge.hh>
+#include <fall_n/xfem/Continuum.hh>
 
 using namespace fall_n;
 

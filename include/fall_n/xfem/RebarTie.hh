@@ -1,8 +1,7 @@
-#ifndef FALL_N_XFEM_SHIFTED_HEAVISIDE_REBAR_COUPLING_HH
-#define FALL_N_XFEM_SHIFTED_HEAVISIDE_REBAR_COUPLING_HH
+#pragma once
 
-#include "XFEMDofManager.hh"
-#include "XFEMEnrichment.hh"
+#include <fall_n/xfem/DofLayout.hh>
+#include <fall_n/xfem/PlaneLevelSet.hh>
 
 #include <fall_n/rc/reinforced_box.hh>
 
@@ -305,5 +304,3 @@ public:
 };
 
 } // namespace fall_n::xfem
-
-#endif // FALL_N_XFEM_SHIFTED_HEAVISIDE_REBAR_COUPLING_HH

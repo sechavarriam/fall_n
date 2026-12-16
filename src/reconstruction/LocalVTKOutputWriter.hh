@@ -21,7 +21,7 @@
 #include "../post-processing/VTK/VTKCellTraits.hh"
 #include "../post-processing/VTK/VTKLabelArrays.hh"
 #include "../post-processing/VTK/VTKModelExporter.hh"
-#include "../xfem/XFEMEnrichment.hh"
+#include <fall_n/xfem/PlaneLevelSet.hh>
 #include <fall_n/mat/CrackRecord.hh>
 #include "LocalVTKOutputProfile.hh"
 

@@ -51,9 +51,9 @@
 #include "src/reconstruction/LocalModelVTKSnapshot.hh"
 #include "src/reconstruction/LocalVTKOutputProfile.hh"
 #include "src/validation/ReducedRCManagedLocalModelReplay.hh"
-#include "src/xfem/CohesiveCrackLaw.hh"
-#include "src/xfem/CrackKinematics.hh"
-#include "src/xfem/ShiftedHeavisideSolidElement.hh"
+#include <fall_n/xfem/CohesiveLaw.hh>
+#include <fall_n/xfem/jump.hh>
+#include <fall_n/xfem/Continuum.hh>
 
 namespace fall_n {
 

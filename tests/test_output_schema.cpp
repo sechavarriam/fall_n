@@ -48,9 +48,9 @@
 #include "src/reconstruction/LocalModelKind.hh"
 #include "src/reconstruction/LocalVTKOutputProfile.hh"
 #include "src/reconstruction/SubModelSolver.hh"
-#include "src/xfem/ShiftedHeavisideCohesiveKinematics.hh"
-#include "src/xfem/ShiftedHeavisideSolidElement.hh"
-#include "src/xfem/XFEMEnrichment.hh"
+#include <fall_n/xfem/Surface.hh>
+#include <fall_n/xfem/Continuum.hh>
+#include <fall_n/xfem/PlaneLevelSet.hh>
 
 namespace {
 

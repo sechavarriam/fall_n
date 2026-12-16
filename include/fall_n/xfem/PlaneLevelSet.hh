@@ -1,5 +1,4 @@
-#ifndef FALL_N_XFEM_ENRICHMENT_HH
-#define FALL_N_XFEM_ENRICHMENT_HH
+#pragma once
 
 #include <Eigen/Dense>
 
@@ -223,5 +222,3 @@ struct Enrichment {
 }
 
 } // namespace fall_n::xfem
-
-#endif // FALL_N_XFEM_ENRICHMENT_HH

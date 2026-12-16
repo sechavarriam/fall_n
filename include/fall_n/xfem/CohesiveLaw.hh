@@ -1,7 +1,6 @@
-#ifndef FALL_N_XFEM_COHESIVE_CRACK_LAW_HH
-#define FALL_N_XFEM_COHESIVE_CRACK_LAW_HH
+#pragma once
 
-#include "CrackKinematics.hh"
+#include <fall_n/xfem/jump.hh>
 #include <fall_n/mat/ShearRetention.hh>
 
 #include <Eigen/Dense>
@@ -589,5 +588,3 @@ namespace fall_n::xfem {
 }
 
 } // namespace fall_n::xfem
-
-#endif // FALL_N_XFEM_COHESIVE_CRACK_LAW_HH

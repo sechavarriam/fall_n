@@ -1,8 +1,8 @@
 #ifndef FALL_N_XFEM_ENRICHED_APPROXIMATION_HH
 #define FALL_N_XFEM_ENRICHED_APPROXIMATION_HH
 
-#include "CrackKinematics.hh"
-#include "XFEMEnrichment.hh"
+#include <fall_n/xfem/jump.hh>
+#include <fall_n/xfem/PlaneLevelSet.hh>
 
 #include <Eigen/Dense>
 

@@ -1,13 +1,13 @@
 // Tests for the XFEM shifted Heaviside enrichment: crack geometry, cohesive laws, enriched elements,
 // crack-crossing bridges and direct tension against exact solutions.
 
-#include "src/xfem/CohesiveCrackLaw.hh"
-#include "src/xfem/CrackKinematics.hh"
-#include "src/xfem/ShiftedHeavisideCrackCrossingRebarElement.hh"
-#include "src/xfem/ShiftedHeavisideSolidElement.hh"
-#include "src/xfem/XFEMDofManager.hh"
+#include <fall_n/xfem/CohesiveLaw.hh>
+#include <fall_n/xfem/jump.hh>
+#include <fall_n/xfem/RebarBridge.hh>
+#include <fall_n/xfem/Continuum.hh>
+#include <fall_n/xfem/DofLayout.hh>
 #include "src/xfem/XFEMEnrichedApproximation.hh"
-#include "src/xfem/XFEMEnrichment.hh"
+#include <fall_n/xfem/PlaneLevelSet.hh>
 #include <fall_n/Domain.hh>
 #include <fall_n/elem/Continuum.hh>
 #include "src/elements/ElementPolicy.hh"

@@ -1,13 +1,12 @@
-#ifndef FALL_N_XFEM_SHIFTED_HEAVISIDE_SOLID_ELEMENT_HH
-#define FALL_N_XFEM_SHIFTED_HEAVISIDE_SOLID_ELEMENT_HH
+#pragma once
 
-#include "CohesiveCrackLaw.hh"
-#include "ShiftedHeavisideCohesiveKinematics.hh"
-#include "ShiftedHeavisideKinematicPolicy.hh"
-#include "XFEMDofManager.hh"
-#include "XFEMEnrichment.hh"
+#include <fall_n/xfem/CohesiveLaw.hh>
+#include <fall_n/xfem/Surface.hh>
+#include <fall_n/xfem/Formulation.hh>
+#include <fall_n/xfem/DofLayout.hh>
+#include <fall_n/xfem/PlaneLevelSet.hh>
 
-#include "../continuum/FormulationScopeAudit.hh"
+#include "src/continuum/FormulationScopeAudit.hh"
 #include <fall_n/kin.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/Material.hh>
@@ -1991,5 +1990,3 @@ public:
 };
 
 } // namespace fall_n::xfem
-
-#endif // FALL_N_XFEM_SHIFTED_HEAVISIDE_SOLID_ELEMENT_HH

@@ -1,7 +1,7 @@
 // Unit tests for the shifted-Heaviside kinematic policies and the cohesive surface kinematics.
 
-#include "../src/xfem/ShiftedHeavisideKinematicPolicy.hh"
-#include "../src/xfem/ShiftedHeavisideCohesiveKinematics.hh"
+#include <fall_n/xfem/Formulation.hh>
+#include <fall_n/xfem/Surface.hh>
 
 #include <Eigen/Dense>
 

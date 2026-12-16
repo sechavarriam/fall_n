@@ -1,5 +1,4 @@
-#ifndef FALL_N_XFEM_CRACK_KINEMATICS_HH
-#define FALL_N_XFEM_CRACK_KINEMATICS_HH
+#pragma once
 
 // =============================================================================
 //  CrackKinematics.hh — interface (crack) kinematics for the cohesive stack
@@ -84,5 +83,3 @@ namespace fall_n::xfem {
 }
 
 } // namespace fall_n::xfem
-
-#endif // FALL_N_XFEM_CRACK_KINEMATICS_HH

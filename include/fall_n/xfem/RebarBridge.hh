@@ -1,8 +1,7 @@
-#ifndef FALL_N_XFEM_SHIFTED_HEAVISIDE_CRACK_CROSSING_REBAR_ELEMENT_HH
-#define FALL_N_XFEM_SHIFTED_HEAVISIDE_CRACK_CROSSING_REBAR_ELEMENT_HH
+#pragma once
 
-#include "XFEMDofManager.hh"
-#include "XFEMEnrichment.hh"
+#include <fall_n/xfem/DofLayout.hh>
+#include <fall_n/xfem/PlaneLevelSet.hh>
 
 #include <fall_n/kin.hh>
 #include <fall_n/mesh/Cell.hh>
@@ -719,5 +718,3 @@ public:
 };
 
 } // namespace fall_n::xfem
-
-#endif // FALL_N_XFEM_SHIFTED_HEAVISIDE_CRACK_CROSSING_REBAR_ELEMENT_HH

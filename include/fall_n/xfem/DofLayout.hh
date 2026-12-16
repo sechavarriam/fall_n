@@ -1,5 +1,4 @@
-#ifndef FALL_N_XFEM_DOF_MANAGER_HH
-#define FALL_N_XFEM_DOF_MANAGER_HH
+#pragma once
 
 #include <cstddef>
 #include <stdexcept>
@@ -129,5 +128,3 @@ std::size_t enrich(
 }
 
 } // namespace fall_n::xfem
-
-#endif // FALL_N_XFEM_DOF_MANAGER_HH

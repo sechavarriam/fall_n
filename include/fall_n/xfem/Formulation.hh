@@ -1,5 +1,4 @@
-#ifndef FALL_N_XFEM_SHIFTED_HEAVISIDE_KINEMATIC_POLICY_HH
-#define FALL_N_XFEM_SHIFTED_HEAVISIDE_KINEMATIC_POLICY_HH
+#pragma once
 
 #include <fall_n/kin/Formulation.hh>
 #include <fall_n/kin/Evaluation.hh>
@@ -392,5 +391,3 @@ evaluate_shifted_heaviside_kinematics_from_gradients(
 }
 
 } // namespace fall_n::xfem
-
-#endif // FALL_N_XFEM_SHIFTED_HEAVISIDE_KINEMATIC_POLICY_HH
