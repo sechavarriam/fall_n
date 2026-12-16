@@ -36,6 +36,7 @@
 #include <fall_n/mesh/Cell.hh>
 #include "section/MaterialSection.hh"
 #include "assembly/AssemblyPolicy.hh"
+#include "FiniteElementConcept.hh"
 #include <fall_n/Material.hh>
 
 template <typename ShellPolicy,
@@ -784,8 +785,6 @@ public:
 
 
 // ── FiniteElement concept verification ──────────────────────────────────────
-
-#include "FiniteElementConcept.hh"
 
 static_assert(FiniteElement<ShellElement<fall_n::mat::Shell3D>>,
     "ShellElement<MindlinReissnerShell3D> must satisfy FiniteElement");

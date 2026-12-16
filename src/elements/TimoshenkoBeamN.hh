@@ -66,6 +66,7 @@
 #include "section/MaterialSection.hh"
 #include "assembly/AssemblyPolicy.hh"
 #include "StructuralMassPolicy.hh"
+#include "FiniteElementConcept.hh"
 
 #include <fall_n/Material.hh>
 #include <fall_n/geom/LagrangeBasis.hh>
@@ -682,8 +683,6 @@ public:
 
 
 // ── FiniteElement concept verification ──────────────────────────────────────
-
-#include "FiniteElementConcept.hh"
 
 static_assert(FiniteElement<TimoshenkoBeamN<2>>,
     "TimoshenkoBeamN<2> must satisfy FiniteElement");

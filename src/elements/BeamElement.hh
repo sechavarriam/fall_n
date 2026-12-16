@@ -51,6 +51,7 @@
 #include "section/MaterialSection.hh"
 #include <fall_n/geom/SectionShape.hh>
 #include "assembly/AssemblyPolicy.hh"
+#include "FiniteElementConcept.hh"
 #include <fall_n/kin.hh>
 
 #include <fall_n/Material.hh>
@@ -620,8 +621,6 @@ public:
 
 
 // ── FiniteElement concept verification ──────────────────────────────────────
-
-#include "FiniteElementConcept.hh"
 
 // 2D Timoshenko beam
 static_assert(FiniteElement<BeamElement<fall_n::mat::Timoshenko2D, 2>>,

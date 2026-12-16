@@ -44,6 +44,7 @@
 #include <fall_n/mesh/Cell.hh>
 #include "section/MaterialSection.hh"
 #include "assembly/AssemblyPolicy.hh"
+#include "FiniteElementConcept.hh"
 #include <fall_n/kin.hh>
 #include <fall_n/Material.hh>
 
@@ -688,8 +689,6 @@ using MITC16Shell = MITCShellElement<16, ShellPolicy, fall_n::kin::shell::MITC16
 // =============================================================================
 //  FiniteElement concept verification
 // =============================================================================
-
-#include "FiniteElementConcept.hh"
 
 static_assert(FiniteElement<MITC4Shell<>>,
     "MITC4Shell must satisfy FiniteElement");
