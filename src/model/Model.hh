@@ -2,6 +2,7 @@
 #define FALL_N_MODEL_HH
 
 #include <array>
+#include <concepts>
 #include <cstddef>
 #include <functional>
 #include <map>
@@ -429,7 +430,11 @@ public:
     //  See NodeSelector.hh for built-in selectors and combinators.
 
     /// Constrain a single DOF for all nodes matching the selector.
+    ///
+    /// The constraint on Selector keeps this template out of overload resolution when the
+    /// first argument is a node id.
     template <typename Selector>
+        requires std::predicate<Selector&, const fall_n::Node<dim>&>
     void constrain_dof_where(Selector&& sel, std::size_t local_dof,
                              double value = 0.0) noexcept
     {
@@ -442,6 +447,7 @@ public:
 
     /// Constrain ALL DOFs (homogeneous) for all nodes matching the selector.
     template <typename Selector>
+        requires std::predicate<Selector&, const fall_n::Node<dim>&>
     void constrain_where(Selector&& sel) noexcept
     {
         for (const auto& node : domain_->nodes()) {
@@ -453,6 +459,7 @@ public:
 
     /// Constrain ALL DOFs with prescribed values for all matching nodes.
     template <typename Selector>
+        requires std::predicate<Selector&, const fall_n::Node<dim>&>
     void constrain_where(Selector&& sel,
                          const std::array<double, ndofs>& values) noexcept
     {
