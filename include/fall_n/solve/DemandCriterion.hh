@@ -1,26 +1,11 @@
 #pragma once
 
-// =============================================================================
-//  DamageCriterion — Strategy-based damage identification for structural
-//                    elements with fiber sections.
-// =============================================================================
-//
-//  Provides an extensible framework for computing element-level damage
-//  indices from fiber-section state.  Users can implement custom criteria
-//  by inheriting from DamageCriterion<ModelT> or by providing a callable.
-//
-//  Built-in criteria:
-//    1. MaxStrainDamageCriterion  — max |ε_fiber| / ε_yield
-//    2. DissipatedEnergyDamageCriterion — cumulative hysteretic dissipation
-//    3. ParkAngDamageCriterion    — classic Park-Ang ductility + energy index
-//
-//  Usage in analysis:
-//    DamageTracker<ModelT> tracker(criterion);
-//    solver.set_observer(tracker);  // uses observer protocol
-//    // After analysis:
-//    auto ranking = tracker.ranked_elements();  // sorted by damage index
-//
-// =============================================================================
+/// \file
+/// Demand criteria for frame elements with fiber sections: FailureCriterion, the interface
+/// that turns the fiber states of an element into a demand ratio (ElementDemand, FiberDemand);
+/// the built-in strain ratios MaxStrain and FirstNonlinearity; CustomCriterion for a callable;
+/// and DamageTracker, an observer that ranks the elements by their ratio during a run. The
+/// built-in criteria compute strain demand ratios, not a damage variable.
 
 #include <algorithm>
 #include <cmath>
@@ -43,71 +28,75 @@
 namespace fall_n::solve {
 
 
-// =============================================================================
-//  ElementDamageInfo — Per-element damage record
-// =============================================================================
-
+/// Demand of one element: its largest ratio and where it occurs.
 struct ElementDemand {
-    std::size_t element{0};     ///< Index in model's element container
-    double      ratio{0.0};    ///< Scalar damage index ∈ [0, ∞)
-    std::size_t point_id{0};       ///< GP index with worst damage
-    std::size_t fiber{0};    ///< Fiber index within GP with worst state
-    std::string trigger{"unknown"}; ///< Optional diagnostic reason.
+    std::size_t element{0};          ///< index of the element in model.elements()
+    /// Largest demand ratio over the fibers of the element [-], ≥ 0.
+    double      ratio{0.0};
+    std::size_t point_id{0};         ///< index of the section station with the largest ratio
+    std::size_t fiber{0};            ///< index of the fiber of that station with the largest ratio
+    /// Label of the limit that governs the ratio; "unknown" when the criterion sets none.
+    std::string trigger{"unknown"};
 
-    /// For sorting: higher damage first.
+    /// Orders by ratio, larger first when used with std::greater.
     bool operator>(const ElementDemand& other) const noexcept {
         return ratio > other.ratio;
     }
 };
 
-// =============================================================================
-//  FiberDamageInfo — Per-fiber damage record for detailed tracking
-// =============================================================================
-
+/// Demand of one fiber, with the fiber state it was computed from.
 struct FiberDemand {
-    std::size_t element{0};
-    std::size_t point_id{0};
-    std::size_t fiber{0};
+    std::size_t element{0};    ///< index of the element in model.elements()
+    std::size_t point_id{0};   ///< index of the section station in the element
+    std::size_t fiber{0};      ///< index of the fiber in the section
+    /// Centroid y and z on the local section axes [L] and area [L²].
     double      y{0.0}, z{0.0}, area{0.0};
-    mat::FiberRole role{mat::FiberRole::unknown};
-    double      strain_xx{0.0};
-    double      stress_xx{0.0};
-    double      ratio{0.0};
-    std::string trigger{"unknown"};
+    mat::FiberRole role{mat::FiberRole::unknown};  ///< material role of the fiber
+    double      strain_xx{0.0};  ///< axial strain ε of the fiber [-]
+    double      stress_xx{0.0};  ///< axial stress σ of the fiber [F/L²]
+    double      ratio{0.0};      ///< demand ratio of the fiber [-], ≥ 0
+    std::string trigger{"unknown"};  ///< label of the limit that governs the ratio
 
+    /// Orders by ratio, larger first when used with std::greater.
     bool operator>(const FiberDemand& other) const noexcept {
         return ratio > other.ratio;
     }
 };
 
 
-// =============================================================================
-//  DamageCriterion — Abstract base for element damage evaluation
-// =============================================================================
-//
-//  Extension point: users implement evaluate_element() to define
-//  custom damage measures (ductility demand, energy-based, strain-based, etc.)
-
+/// Interface of a demand criterion: maps the fiber states of an element to a ratio ≥ 0, with
+/// 1 at the limit of the criterion.
+///
+/// The criteria read StructuralElement::section_snapshots(), the fiber states that the
+/// element holds at each section station; after the commit of a step these are the converged
+/// states. An element without sections (a continuum element) has no snapshots and yields
+/// ratio 0.
 class FailureCriterion {
 public:
+    /// Virtual, so that an owner deletes a criterion through the base.
     virtual ~FailureCriterion() = default;
 
-    /// Human-readable name of this criterion.
+    /// Name of the criterion, written into Trigger::criterion and printed by DamageTracker.
     [[nodiscard]] virtual std::string name() const = 0;
 
-    /// Evaluate the damage index for a single element.
+    /// Largest demand ratio of one element and where it occurs.
     ///
-    /// @param elem           Type-erased structural element.
-    /// @param elem_index     Index in the model's element container.
-    /// @param u_local        PETSc local displacement vector (current state).
-    /// @return               Damage info with index, critical GP, and fiber.
+    /// \param elem        the element, type-erased
+    /// \param elem_index  index of the element in model.elements(), copied into the result
+    /// \param u_local     displacement vector of the current state; not owned. The built-in
+    ///                    criteria ignore it. pause_on_damage passes the local vector
+    ///                    Model::displacement(), DamageTracker the global vector of the step.
+    /// \return the demand of the element; ratio 0 and indices 0 when no fiber has demand
     [[nodiscard]] virtual ElementDemand evaluate(
         const elem::StructuralElement& elem,
         std::size_t elem_index,
         Vec u_local) const = 0;
 
-    /// Evaluate all fibers in an element, returning per-fiber damage info.
-    /// Default implementation returns empty (not all criteria need fiber detail).
+    /// Demand of every fiber of every section station of one element.
+    ///
+    /// The default returns an empty vector, for criteria without a fiber-level measure.
+    ///
+    /// \return one FiberDemand per fiber, by station and then by fiber
     [[nodiscard]] virtual std::vector<FiberDemand> evaluate_fibers(
         const elem::StructuralElement& /*elem*/,
         std::size_t /*elem_index*/,
@@ -116,32 +105,35 @@ public:
         return {};
     }
 
-    /// Clone for polymorphic storage.
+    /// Copy of the criterion with its parameters, for owners that store it polymorphically.
     [[nodiscard]] virtual std::unique_ptr<FailureCriterion> clone() const = 0;
 };
 
 
-// =============================================================================
-//  MaxStrainDamageCriterion — Demand/capacity strain ratio
-// =============================================================================
-//
-//  damage_index = max_fiber |ε| / ε_ref
-//
-//  where ε_ref is a user-supplied reference strain (e.g., yield strain ε_y).
-//  Values > 1.0 indicate exceedance of the reference.
-
+/// Strain ratio |ε| / ε_ref, maximized over all fibers of the element.
+///
+///     ratio = max over stations and fibers of |ε_fiber| / ε_ref
+///
+/// with ε_ref a reference strain, such as the yield strain ε_y = f_y / E of the steel. Every
+/// fiber counts, whatever its role; a ratio above 1 means that some fiber exceeds ε_ref. The
+/// criterion sets no trigger label.
 class MaxStrain : public FailureCriterion {
-    double eps_ref_;  // reference strain (e.g., ε_y = f_y / E)
+    double eps_ref_;  ///< reference strain ε_ref [-]
 
 public:
-    /// @param eps_ref  Reference strain for normalisation (e.g., f_y / E).
+    /// Criterion with the reference strain eps_ref.
+    ///
+    /// \param eps_ref  reference strain ε_ref [-], for example f_y / E
+    /// \pre eps_ref > 0 (not checked)
     explicit MaxStrain(double eps_ref)
         : eps_ref_{eps_ref} {}
 
+    /// "max_strain_ratio".
     [[nodiscard]] std::string name() const override {
         return "max_strain_ratio";
     }
 
+    /// Largest |ε| / ε_ref over the fibers of the element; u_local is not read.
     [[nodiscard]] ElementDemand evaluate(
         const elem::StructuralElement& elem,
         std::size_t elem_index,
@@ -149,8 +141,7 @@ public:
     {
         ElementDemand info{.element = elem_index};
 
-        // Use the generic section_snapshots() virtual interface.
-        // After material state commit, snapshots reflect converged fibers.
+        // After the commit of a step the snapshots hold the converged fiber states.
         auto snapshots = elem.section_snapshots();
         for (std::size_t gp = 0; gp < snapshots.size(); ++gp) {
             const auto& fibers = snapshots[gp].fibers;
@@ -167,6 +158,8 @@ public:
         return info;
     }
 
+    /// |ε| / ε_ref of every fiber, with its position, area, role, strain and stress; the trigger
+    /// label stays "unknown".
     [[nodiscard]] std::vector<FiberDemand> evaluate_fibers(
         const elem::StructuralElement& elem,
         std::size_t elem_index,
@@ -195,27 +188,41 @@ public:
         return result;
     }
 
+    /// Copy with the same ε_ref.
     [[nodiscard]] std::unique_ptr<FailureCriterion> clone() const override {
         return std::make_unique<MaxStrain>(*this);
     }
 };
 
 
-// =============================================================================
-//  FirstMaterialNonlinearityCriterion — first-nonlinearity strain thresholds
-// =============================================================================
-//
-//  Flags an element once a monitored fiber strain first crosses a material
-//  first-nonlinearity threshold: steel yield (ε_y), concrete tension cracking,
-//  or concrete compression reference strain.  It reads the fiber work-conjugate
-//  quantities (strain_xx, stress_xx, material_role) and reports the damage onset.
-
+/// Strain ratio against the first-nonlinearity strain of the fiber's material.
+///
+/// For each fiber, by role, with ε its axial strain:
+///
+///     steel:              |ε| / ε_y    label reinforcing_steel_yield
+///     concrete, ε ≥ 0:     ε  / ε_cr   label <role>_concrete_tension_cracking
+///     concrete, ε < 0:    |ε| / ε_c    label <role>_concrete_compression_reference
+///     unknown role:        0           label unknown
+///
+/// where <role> is confined or unconfined, ε_y is the yield strain of the steel, ε_cr the
+/// cracking strain of the concrete in tension and ε_c a reference compressive strain of the
+/// concrete, 2·10⁻³ by default, the strain at peak stress of unconfined concrete in
+/// [KentPark1971_FlexuralMembersConfinedConcrete]. A ratio of 1 marks the first departure of
+/// that fiber from its linear range; the element ratio is the largest fiber ratio, with its
+/// label.
 class FirstNonlinearity : public FailureCriterion {
-    double cracking_strain_{1.0e-4};
+    double cracking_strain_{1.0e-4};     ///< tensile cracking strain ε_cr of the concrete [-]
+    /// Reference compressive strain ε_c of the concrete, magnitude [-].
     double compression_strain_{2.0e-3};
-    double yield_strain_{2.1e-3};
+    double yield_strain_{2.1e-3};        ///< yield strain ε_y of the reinforcing steel [-]
 
 public:
+    /// Criterion with the cracking, yield and compressive reference strains.
+    ///
+    /// \param concrete_tension_cracking_strain       ε_cr [-], > 0 (not checked)
+    /// \param steel_yield_strain                     ε_y [-], > 0 (not checked)
+    /// \param concrete_compression_reference_strain  ε_c as a positive magnitude [-], > 0 (not
+    ///                                               checked)
     FirstNonlinearity(
         double concrete_tension_cracking_strain,
         double steel_yield_strain,
@@ -225,22 +232,28 @@ public:
         , yield_strain_{steel_yield_strain}
     {}
 
+    /// "first_material_nonlinearity".
     [[nodiscard]] std::string name() const override {
         return "first_material_nonlinearity";
     }
 
+    /// Tensile cracking strain ε_cr of the concrete [-].
     [[nodiscard]] double cracking_strain() const noexcept {
         return cracking_strain_;
     }
 
+    /// Reference compressive strain ε_c of the concrete, as a positive magnitude [-].
     [[nodiscard]] double compression_strain() const noexcept {
         return compression_strain_;
     }
 
+    /// Yield strain ε_y of the reinforcing steel [-].
     [[nodiscard]] double yield_strain() const noexcept {
         return yield_strain_;
     }
 
+    /// Largest fiber ratio of the element, with its station, fiber and label; u_local is not
+    /// read.
     [[nodiscard]] ElementDemand evaluate(
         const elem::StructuralElement& elem,
         std::size_t elem_index,
@@ -265,6 +278,7 @@ public:
         return info;
     }
 
+    /// Ratio and label of every fiber, with its position, area, role, strain and stress.
     [[nodiscard]] std::vector<FiberDemand> evaluate_fibers(
         const elem::StructuralElement& elem,
         std::size_t elem_index,
@@ -295,11 +309,13 @@ public:
         return result;
     }
 
+    /// Copy with the same three strains.
     [[nodiscard]] std::unique_ptr<FailureCriterion> clone() const override {
         return std::make_unique<FirstNonlinearity>(*this);
     }
 
 private:
+    /// Ratio and label of one fiber, by its role and the sign of its strain (see the class).
     [[nodiscard]] std::pair<double, std::string>
     fiber_demand(const mat::FiberSample& f) const
     {
@@ -332,30 +348,37 @@ private:
     }
 };
 
-// =============================================================================
-//  CallableDamageCriterion — wraps a user-provided callable as a criterion
-// =============================================================================
-//
-//  Allows users to define custom criteria without subclassing:
-//
-//    auto my_criterion = fall_n::make_damage_criterion(
-//        "MyCustomCriterion",
-//        [](const StructuralElement& elem, std::size_t idx, Vec u) {
-//            return fall_n::ElementDamageInfo{.element_index=idx, .damage_index=0.0};
-//        });
-
+/// Criterion defined by a callable, without subclassing.
+///
+/// \code
+/// auto criterion = fall_n::solve::make_damage_criterion(
+///     "drift_ratio",
+///     [](const fall_n::elem::StructuralElement& elem, std::size_t idx, Vec u) {
+///         return fall_n::solve::ElementDemand{.element = idx, .ratio = 0.0};
+///     });
+/// \endcode
+///
+/// evaluate_fibers keeps the default of FailureCriterion (empty).
 class CustomCriterion : public FailureCriterion {
+    /// Signature of the callable: (element, index in model.elements(), displacement vector).
     using EvalFn = std::function<ElementDemand(
         const elem::StructuralElement&, std::size_t, Vec)>;
-    std::string name_;
-    EvalFn      fn_;
+    std::string name_;  ///< name returned by name()
+    EvalFn      fn_;    ///< the callable that evaluate forwards to
 
 public:
+    /// Criterion with a name and the callable that computes it.
+    ///
+    /// \param name  name of the criterion
+    /// \param fn    callable that computes the demand of one element; must not be empty (not
+    ///              checked)
     CustomCriterion(std::string name, EvalFn fn)
         : name_(std::move(name)), fn_(std::move(fn)) {}
 
+    /// The name given to the constructor.
     [[nodiscard]] std::string name() const override { return name_; }
 
+    /// Forwards the three arguments to the callable and returns its result.
     [[nodiscard]] ElementDemand evaluate(
         const elem::StructuralElement& elem,
         std::size_t elem_index,
@@ -364,32 +387,48 @@ public:
         return fn_(elem, elem_index, u_local);
     }
 
+    /// Copy with a copy of the callable.
     [[nodiscard]] std::unique_ptr<FailureCriterion> clone() const override {
         return std::make_unique<CustomCriterion>(*this);
     }
 };
 
 
-/// Convenience factory for callable criteria.
+/// Builds a CustomCriterion from a name and a callable.
+///
+/// \tparam Fn   callable convertible to
+///              std::function<ElementDemand(const elem::StructuralElement&, std::size_t, Vec)>
+/// \param name  name of the criterion
+/// \param fn    the callable, moved or copied into the criterion
+/// \return the criterion, by value
 template <typename Fn>
 auto make_damage_criterion(std::string name, Fn&& fn) {
     return CustomCriterion(std::move(name), std::forward<Fn>(fn));
 }
 
 
-// =============================================================================
-//  DamageTracker — Observer that evaluates damage during analysis
-// =============================================================================
-//
-//  Evaluates an injected DamageCriterion at configurable intervals and
-//  maintains a ranked list of the most damaged elements.
-//
-//  This is the primary injection point for users — swap the criterion
-//  to change the damage measure without modifying the analysis code.
-
+/// Observer that evaluates a criterion on every element during a run and ranks the elements.
+///
+/// Every interval steps it evaluates the criterion on all elements and keeps the elements with
+/// a positive ratio, by decreasing ratio (current_ranking). It also keeps, for each element,
+/// the evaluation with the largest ratio over the run (peak_ranking, the envelope). It prints
+/// a header on on_start and the top_n elements of the envelope on on_end, to std::cout.
+///
+/// It is not derived from Observer, so it goes in an Observers composite or directly to
+/// set_observer, not in an ObserverList. It passes StepEvent::displacement, a global vector,
+/// as u_local of the criterion.
+///
+/// \tparam ModelT  model type whose elements() bind to const elem::StructuralElement&
 template <typename ModelT>
 class DamageTracker {
 public:
+    /// Tracker of a clone of criterion, evaluated every interval steps.
+    ///
+    /// \param criterion  the criterion; the tracker keeps its own clone
+    /// \param interval   steps between evaluations [-]; steps whose number is a multiple of it,
+    ///                   step 0 included, are evaluated. Must be > 0 (not checked)
+    /// \param top_n      number of elements printed by on_end and returned by
+    ///                   top_damaged_elements [-]
     explicit DamageTracker(
         const FailureCriterion& criterion,
         int interval = 1,
@@ -399,6 +438,7 @@ public:
         , top_n_{top_n}
     {}
 
+    /// Prints the criterion, the interval and top_n, and clears both rankings.
     void on_start(const ModelT& /*model*/) {
         std::println(std::cout, "  \u2500\u2500 Observer: DamageTracker ({}, every {} steps, top-{}) \u2500\u2500",
                      criterion_->name(), interval_, top_n_);
@@ -406,6 +446,8 @@ public:
         peak_ranking_.clear();
     }
 
+    /// At steps whose number is a multiple of interval, ranks the elements and updates the
+    /// envelope.
     void on_step(const StepEvent& ev, const ModelT& model) {
         if (ev.step % interval_ != 0) return;
 
@@ -417,14 +459,14 @@ public:
                 current_ranking_.push_back(info);
         }
 
-        // Sort by damage (descending)
+        // By decreasing ratio
         std::sort(current_ranking_.begin(), current_ranking_.end(),
                   std::greater<>{});
 
-        // Update peak ranking
         update_peak_ranking();
     }
 
+    /// Prints the top_n elements of the envelope with their ratio, station and fiber.
     void on_end(const ModelT& /*model*/) {
         std::println(std::cout, "\n  \u2500\u2500 DamageTracker: Final ranking ({}) \u2500\u2500", criterion_->name());
         const std::size_t n = std::min(top_n_, peak_ranking_.size());
@@ -437,19 +479,18 @@ public:
         }
     }
 
-    // ── Query API ────────────────────────────────────────────────────
-
-    /// Current-step ranking (updated each evaluation step).
+    /// Elements with a positive ratio at the last evaluated step, by decreasing ratio.
     [[nodiscard]] std::span<const ElementDemand> current_ranking() const noexcept {
         return current_ranking_;
     }
 
-    /// Peak (envelope) ranking across all evaluated steps.
+    /// Envelope: for each element ever ranked, its evaluation with the largest ratio, by
+    /// decreasing ratio.
     [[nodiscard]] std::span<const ElementDemand> peak_ranking() const noexcept {
         return peak_ranking_;
     }
 
-    /// Top-N most damaged elements from the envelope ranking.
+    /// Indices in model.elements() of the first top_n elements of the envelope.
     [[nodiscard]] std::vector<std::size_t> top_damaged_elements() const {
         std::vector<std::size_t> indices;
         const std::size_t n = std::min(top_n_, peak_ranking_.size());
@@ -459,20 +500,21 @@ public:
         return indices;
     }
 
-    /// Get the injected criterion (for detailed fiber evaluation).
+    /// The criterion of the tracker, for example to call evaluate_fibers on a ranked element.
     [[nodiscard]] const FailureCriterion& criterion() const noexcept {
         return *criterion_;
     }
 
 private:
-    std::unique_ptr<FailureCriterion> criterion_;
-    int                              interval_;
+    std::unique_ptr<FailureCriterion> criterion_;  ///< owned clone of the criterion
+    int                              interval_;    ///< steps between evaluations [-]
+    /// Length of the printed and returned top list [-].
     std::size_t                      top_n_;
-    std::vector<ElementDemand>   current_ranking_;
-    std::vector<ElementDemand>   peak_ranking_;
+    std::vector<ElementDemand>   current_ranking_;  ///< ranking of the last evaluated step
+    std::vector<ElementDemand>   peak_ranking_;     ///< envelope ranking over the run
 
+    /// Merges the current ranking into the envelope, keeping the larger ratio per element.
     void update_peak_ranking() {
-        // Merge current into peak — keep highest damage per element
         for (const auto& current : current_ranking_) {
             auto it = std::find_if(peak_ranking_.begin(), peak_ranking_.end(),
                 [&](const auto& p) { return p.element == current.element; });
