@@ -1,12 +1,19 @@
 #pragma once
 
+/// \file
+/// elem::Continuum, the isoparametric continuum element with one MaterialPoint per integration
+/// point and a kinematic policy (small strain, total or updated Lagrangian, corotational) that
+/// supplies the strain–displacement matrix, the stress measure and the geometric stiffness
+/// [bathe2014_FiniteElementProcedures], [BonetWood2008]; with consistent and row-sum masses
+/// and the PointRecord export of its integration points.
+
 #include <memory>
 #include <array>
 #include <span>
 #include <stdexcept>
 #include <vector>
 
-#ifdef __clang__ 
+#ifdef __clang__
   #include <format>
   #include <print>
 #endif
@@ -26,6 +33,26 @@
 
 namespace fall_n::elem {
 
+/// Isoparametric continuum element of a dim-dimensional solid; models FiniteElement.
+///
+/// The cell gives the shape functions N_I(ξ), the Jacobian J and its quadrature rule; every
+/// node carries the dim displacement DOFs, and every integration point carries one
+/// MaterialPoint. At the integration points the kinematic policy evaluates the deformation
+/// and its strain–displacement matrix B_g (B for small strain, B(F) for total Lagrangian, B_x
+/// for updated Lagrangian, B_R for corotational), and the element integrates
+///     f   = Σ_g w_g det J_g c_g B_gᵀ σ̂_g,
+///     K_T = Σ_g w_g det J_g c_g (B_gᵀ D̂_g B_g + K_σ,g),
+/// where σ̂ and D̂ are the stress and tangent of the material point in the frame of assembly
+/// (rotated by R under the corotational policy, unchanged otherwise), c_g = det F_g for the
+/// spatial (updated Lagrangian) policy and 1 otherwise, and K_σ is the initial-stress
+/// stiffness of the policies that have one [bathe2014_FiniteElementProcedures], [BonetWood2008].
+///
+/// \tparam MaterialPolicy   continuum constitutive space of the material points, a
+///                          mat::ContinuumSpace such as mat::Solid3D
+/// \tparam ndof             displacement DOFs per node; must equal MaterialPolicy::dim
+///                          (checked at compile time)
+/// \tparam KinematicPolicy  continuum formulation registered with a runtime path for the
+///                          continuum_solid_3d family (default kin::SmallStrain)
 template <typename MaterialPolicy, std::size_t ndof,
           typename KinematicPolicy = fall_n::kin::SmallStrain>
     requires fall_n::kin::FamilyRuntimeKinematicPolicy<
@@ -36,52 +63,77 @@ class Continuum
   // ========================= Types and Static Constant Definitions =================================
 
   public:
+  /// Kinematic formulation of the element, KinematicPolicy.
   using kinematics_type = KinematicPolicy;
+  /// Element family of the element, continuum_solid_3d, as the formulation registry knows it.
   static constexpr fall_n::kin::ElementFamilyKind element_family_kind =
       fall_n::kin::ElementFamilyKind::continuum_solid_3d;
+  /// Formulation kind of KinematicPolicy (small strain, total, updated or corotational), from
+  /// its traits.
   static constexpr fall_n::kin::FormulationKind formulation_kind =
       fall_n::kin::KinematicFormulationTraits<KinematicPolicy>::kind;
+  /// Support level and test evidence of KinematicPolicy for the continuum_solid_3d family,
+  /// from its traits.
   static constexpr fall_n::kin::FamilyFormulationAuditScope family_formulation_audit_scope =
       fall_n::kin::KinematicFormulationTraits<KinematicPolicy>::family_audit_scope;
 
   private:
+  /// Strain that the material points store, in Voigt notation with engineering shear.
   using strain_type = typename MaterialPolicy::StateVariableT;
 
+  /// Constitutive site of one integration point.
   using point_type = MaterialPoint<MaterialPolicy>;
+  /// Owning type-erased material of the constitutive space.
   using material_type      = fall_n::Material     <MaterialPolicy>;
+  /// Natural coordinates ξ of a point of the reference cell [-].
   using coord_type          = std::array<double, MaterialPolicy::dim>;
 
 
+  /// Spatial dimension of the constitutive space and of the cell.
   static constexpr auto dim         = MaterialPolicy::dim;
   // The element sizes its vectors and matrices from dim in some places and
   // from ndof in others, which agree only for one displacement DOF per
   // spatial direction.
   static_assert(ndof == dim,
                 "ContinuumElement carries one displacement DOF per spatial direction");
-  static constexpr auto topological_dim = dim; // continuum elements are full-dimensional, so the topological dimension is the same as the spatial dimension.
+  /// Topological dimension of the cell, equal to dim for a continuum element.
+  static constexpr auto topological_dim = dim;
 
+  /// Number of Voigt strain components.
   static constexpr auto num_components = MaterialPolicy::strain_type::num_components;
 
+  /// Strain–displacement matrix, num_components × ndof·num_nodes.
   using StrainMatrixT = Eigen::Matrix<double, num_components, Eigen::Dynamic>;
+  /// Interpolation matrix N, dim × ndof·num_nodes.
   using InterpMatrixT = Eigen::Matrix<double, dim        , Eigen::Dynamic>;
 
   // =================================================================================================
 
+  /// Cell of the element: nodes, DOFs, shape functions and quadrature rule. Non-owning.
   fall_n::mesh::Cell<dim>*       geometry_         ;
+  /// One material point per integration point of the cell, in rule order.
   std::vector<point_type> material_points_{};
 
-  double density_{0.0};  // Mass density ρ [kg/m³] — needed for dynamic analysis
+  /// Mass density ρ [F·T²/L⁴]; zero means that the element has no mass.
+  double density_{0.0};
 
-  // ── DOF index cache (flat array, lazily populated; mutable so that const
-  //    queries such as reported_stress can read element displacements) ────
+  // DOF index cache, filled on first use; mutable so that const queries such as
+  // reported_stress can read element displacements.
+
+  /// Global indices of the displacement DOFs of the element in node order.
   mutable std::vector<PetscInt> dof_indices_;
+  /// True when dof_indices_ is filled.
   mutable bool                  dofs_cached_{false};
 
+  /// Fills dof_indices_ when it is not filled yet.
   void ensure_dof_cache() const {
       if (dofs_cached_) return;
       collect_dof_indices();
   }
 
+  /// Fills dof_indices_ with the first ndof DOF indices of every node, in node order.
+  ///
+  /// \throws std::runtime_error  when a node has fewer than ndof DOFs
   void collect_dof_indices() const {
       const auto total = ndof * num_nodes();
       dof_indices_.clear();
@@ -105,12 +157,16 @@ class Continuum
       dofs_cached_ = true;
   }
 
-  // Invalidate cache (call after DOF renumbering, e.g. Cuthill-McKee)
+  /// Marks dof_indices_ stale so that the next use refills it; no member calls it.
   void invalidate_dof_cache() noexcept { dofs_cached_ = false; }
 
 public:
-  // Helper: extract element DOFs from a local PETSc vector.
-  // Thread-safe for concurrent reads on a shared local Vec.
+  /// Element displacement DOFs u_e [L] read from a local PETSc vector, in node order.
+  ///
+  /// The vector is only read. The first call fills the DOF cache, so concurrent first calls
+  /// on one element race; later calls only read.
+  ///
+  /// \param u_local  local (ghosted) PETSc vector of the model DOFs, not owned
   Eigen::VectorXd gather(Vec u_local) const {
       ensure_dof_cache();
       const auto n = static_cast<PetscInt>(dof_indices_.size());
@@ -123,24 +179,28 @@ private:
 
 public:
 
+  /// Material points, one per integration point in rule order.
   constexpr const auto& material_points() const noexcept { return material_points_; };
+  /// Material points, one per integration point in rule order.
   constexpr       auto& material_points()       noexcept { return material_points_; };
 
+  /// Material point of integration point i. \pre i < num_points() (not checked).
   constexpr const auto& material_point(std::size_t i) const noexcept { return material_points_[i]; };
+  /// Material point of integration point i. \pre i < num_points() (not checked).
   constexpr       auto& material_point(std::size_t i)       noexcept { return material_points_[i]; };
 
+  /// Cell of the element, not owned.
   constexpr auto cell() const noexcept { return geometry_; };
 
+  /// DMPlex point id of the cell.
   constexpr auto plex_id() const noexcept { return geometry_->plex_id(); };
 
+  /// Name of the physical group of the cell; empty when it belongs to none.
   const std::string& group() const noexcept { return geometry_->group(); }
+  /// True when the cell belongs to a physical group.
   bool has_group() const noexcept { return geometry_->has_group(); }
 
-  // ── Post-processing: type-erased Gauss-point field export ──────
-  //
-  //  Returns stress, strain, and internal-state snapshots for each
-  //  integration point.  Used by FEM_Element::collect_gauss_fields()
-  //  to enable VTK material-field export for MultiElementPolicy models.
+  // ── Output of the integration points ────────────────────────────
 
   /// Stress reported at integration point `gp` for the element displacements `u_e`.
   ///
@@ -148,8 +208,8 @@ public:
   /// small strain, (E, S) for the total Lagrangian policy, and the corotated (ε, σ) for the
   /// corotational policy, all from the law at the stored strain. The updated Lagrangian
   /// policy stores the Almansi strain e, which the law does not take as its argument, so the
-  /// stress is the Cauchy stress σ = J⁻¹ F S Fᵀ at the current configuration, the stress the
-  /// element assembles with [Bonet and Wood 2008, sec. 5.5]. `u_e` is read only by that
+  /// stress is the Cauchy stress σ = (det F)⁻¹ F S Fᵀ at the current configuration, the stress
+  /// the element assembles with [BonetWood2008]. `u_e` is read only by that
   /// policy (see needs_displacement); the others accept an empty vector.
   [[nodiscard]] auto reported_stress(std::size_t gp, const Eigen::VectorXd& u_e) const {
       const auto& mp = material_points_[gp];
@@ -173,8 +233,9 @@ public:
       std::same_as<KinematicPolicy, fall_n::kin::UpdatedLagrangian>;
 
   /// Element displacements for reported_stress: extracted from `u_local` when the policy
-  /// reads them, empty otherwise. Throws std::invalid_argument when the policy needs them
-  /// and `u_local` is null.
+  /// reads them, empty otherwise.
+  ///
+  /// \throws std::invalid_argument  when the policy needs them and `u_local` is null
   [[nodiscard]] Eigen::VectorXd reported_stress_input(Vec u_local) const {
       if constexpr (needs_displacement) {
           if (u_local == nullptr)
@@ -186,6 +247,14 @@ public:
       }
   }
 
+  /// One PointRecord per integration point, in rule order: the stored strain, the
+  /// reported_stress and the internal fields of the material point.
+  ///
+  /// The plastic strain is copied into the record and fields.plastic_strain views that copy,
+  /// so the records are valid after the element changes or is destroyed.
+  ///
+  /// \param u_local  local PETSc vector of the model DOFs, not owned; read only under the
+  ///                 updated Lagrangian policy, and may be null otherwise
   std::vector<PointRecord> fields(Vec u_local) const {
       std::vector<PointRecord> records;
       records.reserve(material_points_.size());
@@ -202,7 +271,7 @@ public:
 
           auto snap = mp.snapshot();
 
-          // Deep-copy plastic_strain so the record is self-contained
+          // Deep copy of the plastic strain, so the record is self-contained.
           if (snap.has_plastic_strain()) {
               auto sp = snap.plastic_strain.value();
               rec.plastic_strain.assign(sp.begin(), sp.end());
@@ -216,13 +285,20 @@ public:
       return records;
   }
 
+  /// Declares dim DOFs at every node of the cell, before the model numbers the DOFs.
   constexpr void declare_dofs() noexcept{
     for (std::size_t i = 0; i < num_nodes(); ++i)
       geometry_->node(i).set_num_dof(dim);
   };
 
+  /// Number of integration points of the cell's rule.
   constexpr inline auto num_points() const noexcept { return geometry_->num_points(); };
 
+  /// Binds material point g to integration point g of the cell, for every g; the constructor
+  /// with a material calls it.
+  ///
+  /// \pre the cell has placed its integration points and there are no more material points
+  ///      than integration points (not checked)
   constexpr inline auto bind_points() noexcept{
     std::size_t count{0};
     for (auto &point : material_points_){
@@ -230,9 +306,12 @@ public:
     }
   };
 
+  /// Number of nodes of the cell.
   constexpr auto num_nodes() const noexcept { return geometry_->num_nodes(); };
 
-  
+
+  /// Interpolation matrix N(ξ), dim × ndof·num_nodes, with N_I(ξ) on the diagonal of the
+  /// block of node I, so that u(ξ) = N(ξ) u_e.
   inline InterpMatrixT shape(const coord_type &X){
     std::size_t i, k = 0;
     InterpMatrixT shape = InterpMatrixT::Zero(dim, ndof * num_nodes());
@@ -259,23 +338,25 @@ public:
     return shape;
   };
 
-  // ── Linear B matrix — delegated to KinematicPolicy ──────────────────────
-  //
-  // For SmallStrain:       Standard ∇ˢ operator (identical to old hardcoded B).
-  // For TotalLagrangian:   SmallStrain B is reused as initial-stiffness B.
-  //
-  // Note: for nonlinear formulations, the displacement-dependent B_NL is
-  // obtained through KinematicPolicy::evaluate(), not through this method.
-  //
+  /// Linear strain–displacement matrix B₀(ξ) of the reference configuration, from
+  /// KinematicPolicy::b_matrix.
+  ///
+  /// Every continuum policy returns the small-strain operator, the symmetric gradient with
+  /// ∂N/∂X in engineering Voigt form. The displacement-dependent matrices of the nonlinear
+  /// policies come from KinematicPolicy::evaluate, not from this member.
   inline StrainMatrixT B(const coord_type &X){
     return KinematicPolicy::template b_matrix<dim>(geometry_, num_nodes(), ndof, X);
   }
 
+  /// B₀ᵀ D₀ B₀ at integration point gp and natural coordinates X, with the tangent D₀ of the
+  /// virgin material point.
   inline Eigen::MatrixXd BtDB(std::size_t gp, const coord_type &X){
     auto B_x = B(X);
     return B_x.transpose() * material_points_[gp].tangent() * B_x;
   };
 
+  /// Linear element stiffness K = Σ_g w_g det J_g B₀ᵀ D₀ B₀, with the tangent D₀ of the
+  /// virgin material points; the committed history does not enter.
   Eigen::MatrixXd K(){
     const auto n = ndof * num_nodes();
     Eigen::MatrixXd K_e = Eigen::MatrixXd::Zero(n, n);
@@ -293,6 +374,9 @@ public:
     return K_e;
   };
 
+  /// Adds K() into the global matrix model_K at the DOFs of the element.
+  ///
+  /// \param model_K  assembled PETSc matrix, not owned
   void add_K(Mat &model_K){
     ensure_dof_cache();
     auto K_e = K();
@@ -301,16 +385,15 @@ public:
 
   // ========================== Nonlinear element operations ================================
 
-  // ── Pure-compute methods (no PETSc writes — thread-safe) ──────────────────
-  //
-  //  These take pre-extracted element DOFs (Eigen::VectorXd) and return
-  //  element-level contributions as Eigen objects. They perform NO writes
-  //  to PETSc Mat/Vec, enabling parallel computation across elements
-  //  while the injection phase remains sequential.
+  // Element vectors and matrices without PETSc writes. They take the element DOFs u_e and
+  // return Eigen objects; they change neither PETSc objects nor the material state, so
+  // different elements can be evaluated concurrently.
 
-  /// Compute element internal force vector:  f_e = Σ_gp  w·|J|·Bᵀ·σ(ε(u))
+  /// Internal force f = Σ_g w_g det J_g c_g B_gᵀ σ̂_g for the element DOFs u_e [F].
   ///
-  /// Thread-safe: reads only from element-local geometry and material state.
+  /// At each point the policy evaluates the kinematics, the material point returns its stress
+  /// with the committed internal variables, kin::assembly_stress_voigt brings it to the frame
+  /// of assembly, and c_g = det F_g for a spatial policy and 1 otherwise.
   Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e) {
       Eigen::VectorXd f_e = Eigen::VectorXd::Zero(dim * num_nodes());
 
@@ -337,9 +420,11 @@ public:
       return f_e;
   }
 
-  /// Compute element tangent stiffness:  K_e = Σ_gp  w·|J|·(Bᵀ·C_t·B + K_σ)
+  /// Tangent K_T = Σ_g w_g det J_g c_g (B_gᵀ D̂_g B_g + K_σ,g) for the element DOFs u_e.
   ///
-  /// Thread-safe: reads only from element-local geometry and material state.
+  /// D̂ is the material tangent in the frame of assembly. K_σ enters only for policies with
+  /// has_geometric_stiffness: the spatial K_σ from σ and ∂N/∂x under the updated Lagrangian
+  /// policy, and the policy's K_σ from S otherwise.
   Eigen::MatrixXd K_T(const Eigen::VectorXd& u_e) {
       Eigen::MatrixXd K_e = Eigen::MatrixXd::Zero(dim * num_nodes(), dim * num_nodes());
 
@@ -361,13 +446,12 @@ public:
           const double volume_factor =
               KinematicPolicy::is_spatial ? kin.detF : 1.0;
 
-          // Material stiffness: K_mat = ∫ Bᵀ C B dV
-          //  noalias(): K_e never appears on the right, so the temporary Eigen
-          //  would otherwise materialise is unnecessary.  Measured bit-exact.
+          // Material part Bᵀ D̂ B. noalias() is valid because K_e does not appear on the
+          // right-hand side.
           K_e.noalias() +=
               w * Jdet * volume_factor * (kin.B.transpose() * C_assembly * kin.B);
 
-          // Geometric stiffness K_σ (only for nonlinear formulations)
+          // Initial-stress stiffness K_σ of the nonlinear policies.
           if constexpr (KinematicPolicy::has_geometric_stiffness) {
               auto sigma = material_points_[gp].stress(constitutive_kin);
 
@@ -401,7 +485,8 @@ public:
       return K_e;
   }
 
-  /// Expose DOF index cache for external injection (parallel assembly).
+  /// Global DOF indices of the element in node order, for callers that assemble the results
+  /// of internal_force and K_T themselves.
   const std::vector<PetscInt>& dofs() {
       ensure_dof_cache();
       return dof_indices_;
@@ -409,16 +494,14 @@ public:
 
   // ========================== Mass matrix (for dynamics) ================================
 
-  /// Set mass density [kg/m³].
+  /// Sets the mass density ρ [F·T²/L⁴].
   void set_density(double rho) noexcept { density_ = rho; }
 
-  /// Get mass density.
+  /// Mass density ρ [F·T²/L⁴].
   [[nodiscard]] double density() const noexcept { return density_; }
 
-  /// Consistent mass matrix:  M_e = ρ · Σ_gp (w · |J| · Nᵀ · N)
-  ///
-  /// where N = H(ξ) is the interpolation matrix (dim × ndof·nnodes).
-  /// Thread-safe: reads only from element-local geometry.
+  /// Consistent mass matrix M = ρ Σ_g w_g det J_g N_gᵀ N_g, with N the interpolation matrix
+  /// of shape(); zero when ρ ≤ 0.
   Eigen::MatrixXd consistent_mass() {
       const auto n = ndof * num_nodes();
       Eigen::MatrixXd M_e = Eigen::MatrixXd::Zero(n, n);
@@ -439,17 +522,19 @@ public:
       return M_e;
   }
 
-  /// Lumped mass vector (row-sum of consistent mass matrix).
+  /// Row-sum lumped mass: entry i is Σ_j M_ij of consistent_mass(), the diagonal mass of
+  /// DOF i.
   ///
-  /// Returns a vector of size ndof*nnodes where each entry is the
-  /// diagonal mass assigned to that DOF.  This is the simplest
-  /// lumping scheme; for better accuracy, use HRZ lumping.
+  /// Row sums can be zero or negative at the corner nodes of some higher-order elements (for
+  /// example serendipity elements) [Hughes2000_FEMlinearStaticDynamic].
   Eigen::VectorXd lumped_mass() {
       auto M_c = consistent_mass();
       return M_c.rowwise().sum();
   }
 
-  /// Inject consistent mass matrix into a PETSc Mat.
+  /// Adds consistent_mass() into the global mass matrix M; nothing when it is zero.
+  ///
+  /// \param M  assembled PETSc mass matrix, not owned
   void add_mass(Mat M) {
       ensure_dof_cache();
       auto M_e = consistent_mass();
@@ -457,15 +542,12 @@ public:
       FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(M, dof_indices_, M_e));
   }
 
-  // ── Legacy PETSc-injecting methods (delegate to pure-compute) ─────────────
+  // ── Nonlinear element operations (FiniteElement interface) ────────────
 
-  // Compute internal force vector:  f_int_e = Σ_gp  w·|J|·Bᵀ·σ(ε(u))
-  //
-  // For SmallStrain:     B is the standard linear operator, ε = B·u.
-  // For TotalLagrangian: B_NL(F) is the nonlinear operator, E = B_NL·u.
-  //
-  // The stress σ (or S for TL) is computed through the material's Strategy:
-  //   material_point.compute_response(ε) → Strategy.compute_response(model, ε)
+  /// Adds internal_force(u_e) into f_local at the DOFs of the element.
+  ///
+  /// \param u_local  local PETSc vector of the model DOFs, not owned
+  /// \param f_local  local PETSc vector of the internal forces, not owned
   void add_internal_force(Vec u_local, Vec f_local) {
       Eigen::VectorXd u_e = gather(u_local);
       Eigen::VectorXd f_e = internal_force(u_e);
@@ -475,12 +557,15 @@ public:
                    dof_indices_.data(), f_e.data(), ADD_VALUES);
   }
 
-  // Assemble tangent stiffness:  K_e = Σ_gp  w·|J|·Bᵀ·C_t(ε(u))·B
-  //
-  // For SmallStrain:     K = ∫ Bᵀ C B dV          (no geometric stiffness)
-  // For TotalLagrangian: K = ∫ B_NLᵀ C B_NL dV₀ + K_σ
-  //                      where K_σ = ∫ Σ_{IJ} (g_Iᵀ·S·g_J)·I_dim dV₀
-  //
+  /// Adds K_T(u_e) into J_mat at the DOFs of the element.
+  ///
+  /// Small strain: K_T = ∫ Bᵀ D B dV, without K_σ. Total Lagrangian:
+  /// K_T = ∫ B(F)ᵀ D B(F) dV + K_σ with K_σ = ∫ Gᵀ Ŝ G dV over the reference volume, where G
+  /// maps δu to ∂δu/∂X and Ŝ holds one copy of S per displacement component
+  /// [bathe2014_FiniteElementProcedures].
+  ///
+  /// \param u_local  local PETSc vector of the model DOFs, not owned
+  /// \param J_mat    assembled tangent (Jacobian) matrix, not owned
   void add_K_T(Vec u_local, Mat J_mat) {
       Eigen::VectorXd u_e = gather(u_local);
       Eigen::MatrixXd K_e = K_T(u_e);
@@ -489,8 +574,9 @@ public:
       FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(J_mat, dof_indices_, K_e));
   }
 
-  // Commit material state at all Gauss points after global convergence.
-  // Calls Strategy.commit(model, ε) to evolve internal variables.
+  /// Commits the converged configuration in u_local: at every integration point the material
+  /// commits at the kinematic measures of the policy, and the point stores the strain of the
+  /// formulation (ε, E, e or the corotated ε).
   void commit(Vec u_local) {
       Eigen::VectorXd u_e = gather(u_local);
 
@@ -499,7 +585,7 @@ public:
           coord_type Xi{};
           for (std::size_t k = 0; k < dim; ++k) Xi[k] = ref_pt[k];
 
-          // Evaluate kinematics through the policy
+          // Kinematics of the policy at the point.
           auto kin = KinematicPolicy::template evaluate<dim>(
               geometry_, num_nodes(), ndof, Xi, u_e);
           auto constitutive_kin =
@@ -511,28 +597,37 @@ public:
       }
   }
 
-  // Revert material state at all Gauss points to the last committed state.
-  // Called on solver divergence / sub-step bisection.
+  /// Restores the last committed state of every material point, after a failed iteration or
+  /// before a step is subdivided.
   void revert() {
       for (auto& mp : material_points_) {
           mp.revert();
       }
   }
 
-  /// Inject type-erased internal state at a specific Gauss point.
-  /// @param gp   Gauss point index (0-based)
-  /// @param state  StateRef referencing the correct InternalVariablesT
+  /// Replaces the internal variables of the material point at integration point gp, for the
+  /// transfer of state between scales (FE²).
+  ///
+  /// \param gp     integration point index, 0-based; gp < num_points() (not checked)
+  /// \param state  reference to an object of the law's state_type, not owned
+  /// \throws std::runtime_error  when the law has no injection route
   void set_state(std::size_t gp, fall_n::mat::StateRef state) {
       material_points_[gp].set_state(state);
   }
 
-  /// Inject the same state into ALL Gauss points.
+  /// Replaces the internal variables of every material point g with states[g].
+  ///
+  /// \param states  one state reference per integration point, in rule order, not owned;
+  ///                states.size() ≥ num_points() (not checked)
+  /// \throws std::runtime_error  when a law has no injection route
   void set_state(const std::vector<fall_n::mat::StateRef>& states) {
       for (std::size_t gp = 0; gp < material_points_.size(); ++gp) {
           material_points_[gp].set_state(states[gp]);
       }
   }
 
+  /// True when the first material point accepts set_state; false without material points.
+  /// The answer stands for the element when all its points share one law.
   [[nodiscard]] bool can_set_state() const noexcept {
       if (material_points_.empty()) return false;
       return material_points_.front().can_set_state();
@@ -541,7 +636,11 @@ public:
 // =================================== Solution manipulation =====================================
 
 
-  auto get_current_state(const auto &model) { // CONSTRAIN WITH MODEL CONCEPT
+  /// Element DOFs read from model.displacement() through the DOF cache.
+  ///
+  /// \param model  object whose displacement() returns a PETSc vector in the layout that
+  ///               the DOF indices address
+  auto get_current_state(const auto &model) {
     ensure_dof_cache();
     std::vector<PetscScalar> u(dof_indices_.size());
     VecGetValues(model.displacement(), static_cast<PetscInt>(dof_indices_.size()),
@@ -549,7 +648,12 @@ public:
     return u;
   };
 
-  // Templatize this method with an AnalisisT concept
+  /// Strain of the formulation at natural coordinates X for the displacement of model,
+  /// from the kinematics of the policy (linear or nonlinear).
+  ///
+  /// \param X      natural coordinates ξ [-]
+  /// \param model  object whose displacement() returns a PETSc vector in the layout that
+  ///               the DOF indices address
   auto compute_strain(const coord_type &X, const auto &model) {
     typename MaterialPolicy::StateVariableT e_h;
     using EigenMap = Eigen::Map<Eigen::Vector<double,Eigen::Dynamic>>;
@@ -557,18 +661,23 @@ public:
     std::ranges::contiguous_range auto u = get_current_state(model);
     EigenMap u_h(u.data(), static_cast<Eigen::Index>(u.size()));
 
-    // Delegate to KinematicPolicy — handles both linear and nonlinear strain
+    // Kinematics of the policy, linear or nonlinear.
     auto kin = KinematicPolicy::template evaluate<dim>(
         geometry_, num_nodes(), ndof, X, u_h);
     auto constitutive_kin =
         fall_n::kin::make_measures<KinematicPolicy>(kin);
     e_h = fall_n::mat::make_strain<strain_type>(constitutive_kin);
 
-    return e_h; 
+    return e_h;
   };
 
-  void set_material_point_state(const auto &model) { // CONSTRAIN WITH MODEL CONCEPT
-    // Extract element DOFs once — identical to commit_material_state path
+  /// Stores in every material point the strain of the formulation for the displacement of
+  /// model, without a stress update or a commit.
+  ///
+  /// \param model  object whose displacement() returns a PETSc vector in the layout that
+  ///               the DOF indices address
+  void set_material_point_state(const auto &model) {
+    // Element DOFs read once, as commit reads them.
     Eigen::VectorXd u_e = gather(model.displacement());
 
     for (std::size_t gp = 0; gp < num_points(); ++gp) {
@@ -586,12 +695,22 @@ public:
     }
   };
 
-  //void get_nodal_strains(){}; //Esto no se puede tan facil si el elemento es multimaterial.
-  
   // ================================= Constructors and Destructor =================================
-  Continuum() = delete;
-  Continuum(fall_n::mesh::Cell<dim> *geometry) : geometry_{geometry} {}; // Metodo para setear materiales debe ser llamado despues de la creacion de los elementos.
 
+  /// An element needs a cell.
+  Continuum() = delete;
+  /// Element without material points. The caller adds them through material_points() and
+  /// binds them with bind_points() before the element is used.
+  ///
+  /// \param geometry  cell of the element, not owned; it must outlive the element
+  Continuum(fall_n::mesh::Cell<dim> *geometry) : geometry_{geometry} {};
+
+  /// Element with one copy of material per integration point, bound to the integration
+  /// points of the cell.
+  ///
+  /// \param geometry  cell of the element, not owned; it must outlive the element and have
+  ///                  placed its integration points (not checked)
+  /// \param material  material copied into every material point
   Continuum(fall_n::mesh::Cell<dim> *geometry, material_type material) : geometry_{geometry}{
     const auto n_gp = geometry_->num_points();
     material_points_.reserve(n_gp);
@@ -601,7 +720,8 @@ public:
     bind_points();
   };
 
+  /// Destroys the material points; the cell is not touched.
   ~Continuum() = default;
-}; // ContinuumElement
+};
 
 }  // namespace fall_n::elem
