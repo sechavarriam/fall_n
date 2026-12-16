@@ -1,39 +1,34 @@
 #pragma once
 
+/// \file
+/// Incremental control laws of a nonlinear analysis: the solve::Control concept, LoadControl,
+/// DisplacementControl, CustomControl with make_control, and ArcLengthControl with the
+/// constraint variants ArcConstraint. A law maps the pseudo-time p to the external force vector
+/// and the prescribed displacements. ArcLengthControl is experimental; its corrector follows
+/// [Riks1979_IncrementalSnappingBuckling] and [Crisfield1991_NLFEA_Vol1].
+
 #include <cmath>
 #include <cstddef>
 #include <utility>
 #include <vector>
 #include <petscvec.h>
 
-// =============================================================================
-//  IncrementalControlPolicy — concept for incremental stepping strategies
-// =============================================================================
-//
-//  A control policy determines the system state for a given control
-//  parameter p ∈ [0, 1].  The contract is:
-//
-//    scheme.apply(p, f_full, f_ext, model)
-//
-//  where:
-//    p      — control parameter (0 at start, 1 at full load/displacement)
-//    f_full — reference external force vector (unscaled, read-only)
-//    f_ext  — external force vector to fill (consumed by SNES residual)
-//    model  — the Model object (to modify imposed_solution, etc.)
-//
-//  INVARIANT: apply() must be ABSOLUTE (idempotent for a given p).
-//  Calling apply(p, ...) at any time fully determines the system state.
-//  This makes bisection rollback trivial — no save/restore needed.
-//
-//  Three concrete policies are provided:
-//    - LoadControl            (default — pure load scaling)
-//    - DisplacementControl    (prescribed DOF(s) + optional proportional load)
-//    - CustomControl<F>       (user-supplied callable — maximum flexibility)
-//
-// =============================================================================
-
 namespace fall_n::solve {
 
+/// An incremental control law: scheme.apply(p, f_full, f_ext, model) sets the loads and the
+/// prescribed displacements of pseudo-time p.
+///
+/// The concept checks only that the call compiles. Its semantic requirement, not checked, is
+/// that apply is absolute: the state it sets depends on p alone, never on earlier calls, so a
+/// step can be retried from a checkpoint by calling apply again with any p.
+///
+/// The arguments are p, the pseudo-time [-], 0 at the start and 1 at the full reference load
+/// or target displacement; f_full, the reference external force vector [F], read only; f_ext,
+/// the external force vector [F] to fill, which the residual r = f_int − f_ext reads; and
+/// model, the Model whose prescribed values the law may change (borrowed).
+///
+/// \tparam S      control law type
+/// \tparam ModelT model type passed by pointer to apply
 template <typename S, typename ModelT>
 concept Control = requires(
     S& scheme, double p, Vec f_full, Vec f_ext, ModelT* model)
@@ -41,15 +36,13 @@ concept Control = requires(
     scheme.apply(p, f_full, f_ext, model);
 };
 
-// =============================================================================
-//  LoadControl — pure proportional load scaling (default)
-// =============================================================================
-//
-//  At parameter p:  f_ext = p · f_full
-//
-//  This reproduces the original hardcoded behaviour of advance_to_lambda_.
-
+/// Proportional load control, f_ext = p f_full; the default law of NonlinearAnalysis.
 struct LoadControl {
+    /// Sets f_ext = p f_full; the model is not touched.
+    ///
+    /// \param p       pseudo-time [-]
+    /// \param f_full  reference external force [F], read only
+    /// \param f_ext   external force [F], overwritten
     template <typename ModelT>
     void apply(double p, Vec f_full, Vec f_ext,
                [[maybe_unused]] ModelT*) const
@@ -59,55 +52,68 @@ struct LoadControl {
     }
 };
 
-// =============================================================================
-//  DisplacementControl — prescribed DOF(s) + optional proportional load
-// =============================================================================
-//
-//  Controls one or more DOFs linearly with the parameter p:
-//
-//      imposed_value(dof_i) = p · target_i
-//      f_ext                = p · load_scale · f_full
-//
-//  The controlled DOFs MUST have been pre-constrained in the Model
-//  (via constrain_dof) before setup() — this policy only updates
-//  the imposed value, not the DM section.
-//
-//  The bisection engine works because apply() is absolute: for any p,
-//  the DOF values and load level are fully determined.
-//
-//  Usage:
-//    // Single DOF — pushover at node 42, dof 0, target 0.01
-//    DisplacementControl dc{42, 0, 0.01};
-//
-//    // Multi-DOF with proportional load
-//    DisplacementControl dc{{{10, 0, 0.01}, {11, 0, 0.01}}, 0.5};
-
+/// Displacement control of one or more degrees of freedom, with an optional proportional load.
+///
+/// At pseudo-time p the law sets
+///
+///     prescribed value of target i = p · value_i,     f_ext = p · load_scale · f_full.
+///
+/// The law changes values only, not the section of the DMPlex, so each controlled degree of
+/// freedom must have been constrained (Model::prescribe, fix_node or constrain_where) before
+/// Model::setup().
+///
+/// \code
+/// // One degree of freedom: pushover of node 42, DOF 0, to 0.01
+/// DisplacementControl dc{42, 0, 0.01};
+///
+/// // Two degrees of freedom with half the reference load
+/// DisplacementControl dc{{{10, 0, 0.01}, {11, 0, 0.01}}, 0.5};
+/// \endcode
 struct DisplacementControl {
+    /// One controlled degree of freedom and the value it reaches at p = 1.
     struct Target {
-        std::size_t node;
-        std::size_t dof;
-        double      value;
+        std::size_t node;  ///< user id of the node, the key of Domain::node(id)
+        std::size_t dof;   ///< index of the degree of freedom within the node
+        double      value; ///< value at p = 1, [L] for a translation, [rad] for a rotation
     };
 
-    std::vector<Target> targets;
-    double load_scale{0.0};
+    std::vector<Target> targets;  ///< controlled degrees of freedom
+    double load_scale{0.0};       ///< factor of the proportional load; 0 applies no load [-]
 
-    // Single DOF convenience constructor
+    /// Controls one degree of freedom.
+    ///
+    /// \param node    user id of the node
+    /// \param dof     index of the degree of freedom within the node
+    /// \param target  value at p = 1, [L] or [rad]
+    /// \param scale   factor of the proportional load [-]
     DisplacementControl(std::size_t node, std::size_t dof,
                         double target, double scale = 0.0)
         : targets{{node, dof, target}}, load_scale{scale} {}
 
-    // Multi-DOF constructor
+    /// Controls several degrees of freedom.
+    ///
+    /// \param dofs   controlled degrees of freedom with their values at p = 1
+    /// \param scale  factor of the proportional load [-]
     DisplacementControl(std::vector<Target> dofs, double scale = 0.0)
         : targets{std::move(dofs)}, load_scale{scale} {}
 
+    /// Sets f_ext = p · load_scale · f_full and the prescribed value p · value of every target.
+    ///
+    /// The values go through Model::queue_prescribed and one Model::flush_prescribed.
+    ///
+    /// \param p       pseudo-time [-]
+    /// \param f_full  reference external force [F], read only
+    /// \param f_ext   external force [F], overwritten
+    /// \param model   model whose prescribed values change (borrowed)
+    /// \pre every target was constrained before Model::setup() (not checked); otherwise its
+    ///      value is stored but the degree of freedom stays free
     template <typename ModelT>
     void apply(double p, Vec f_full, Vec f_ext, ModelT* model) {
-        // Scale external forces (may be zero if load_scale == 0)
+        // Scale the external force; it is zero when load_scale is 0.
         VecCopy(f_full, f_ext);
         VecScale(f_ext, p * load_scale);
 
-        // Update each controlled DOF to p · target
+        // Move each controlled degree of freedom to p times its target.
         for (const auto& [node, dof, target] : targets) {
             model->queue_prescribed(node, dof, p * target);
         }
@@ -115,121 +121,110 @@ struct DisplacementControl {
     }
 };
 
-// =============================================================================
-//  CustomControl<F> — user-supplied callable for maximum flexibility
-// =============================================================================
-//
-//  Wraps any callable with signature:
-//    void(double p, Vec f_full, Vec f_ext, ModelT* model)
-//
-//  Usage:
-//    auto scheme = make_control([](double p, Vec f_full, Vec f_ext, auto* m) {
-//        VecCopy(f_full, f_ext);
-//        VecScale(f_ext, std::sqrt(p));
-//        m->update_imposed_value(42, 0, p * 0.01);
-//    });
-
+/// Control law given by a callable, called as function(p, f_full, f_ext, model).
+///
+/// \code
+/// auto scheme = make_control([](double p, Vec f_full, Vec f_ext, auto* m) {
+///     VecCopy(f_full, f_ext);
+///     VecScale(f_ext, std::sqrt(p));
+///     m->set_prescribed(42, 0, p * 0.01);
+/// });
+/// \endcode
+///
+/// \tparam F callable with signature void(double, Vec, Vec, ModelT*); it should be absolute in
+///           p, as the Control concept asks
 template <typename F>
 struct CustomControl {
-    F function;
+    F function;  ///< the wrapped control law
 
+    /// Calls function(p, f_full, f_ext, model).
     template <typename ModelT>
     void apply(double p, Vec f_full, Vec f_ext, ModelT* model) {
         function(p, f_full, f_ext, model);
     }
 };
 
+/// Deduces CustomControl<F> from the callable.
 template <typename F>
 CustomControl(F) -> CustomControl<F>;
 
+/// Wraps a callable as a CustomControl, storing a decayed copy (or the moved callable).
+///
+/// \param f  control law callable as void(double p, Vec f_full, Vec f_ext, ModelT* model)
+/// \return CustomControl<std::decay_t<F>> holding f
 template <typename F>
 auto make_control(F&& f) {
     return CustomControl<std::decay_t<F>>{std::forward<F>(f)};
 }
 
-// =============================================================================
-//  ArcLengthControl — Crisfield cylindrical/spherical arc-length
-// =============================================================================
-//
-//  Arc-length methods solve the augmented system:
-//
-//      R(u, λ) = f_int(u) − λ·f_ref = 0           (equilibrium)
-//      g(Δu, Δλ) = ‖Δu‖² + ψ²·Δλ²·‖f_ref‖² − Δℓ² = 0  (constraint)
-//
-//  where λ is the load parameter and Δℓ is the arc-length increment.
-//
-//  This control policy integrates with the existing IncrementalControlPolicy
-//  concept by managing the load parameter λ internally.  The parameter p
-//  from the bisection engine maps to the arc-length: s = p · s_total.
-//
-//  The Newton correction uses Sherman-Morrison decomposition:
-//
-//      K_t · δu_R = −R(u, λ)        (residual correction)
-//      K_t · δu_f =  f_ref           (load-sensitivity direction)
-//      δu = δu_R + δλ · δu_f        (total correction)
-//
-//  Then δλ is found from the linearised constraint equation.
-//
-//  Two constraint variants are supported:
-//
-//    Cylindrical (default):
-//      g = ‖Δu‖² + ψ²·Δλ²·‖f_ref‖² − Δℓ² = 0
-//      (original Riks formulation in the {u, λ} space)
-//
-//    Spherical (Crisfield):
-//      g = ‖Δu + δu‖² + ψ²·(Δλ + δλ)²·‖f_ref‖² − Δℓ² = 0
-//      (full spherical constraint including current increment)
-//
-//  Sign determination uses Bergan's current stiffness parameter:
-//      S_p = Δu₀ᵀ · K_t · Δu₀ / (Δu₀ᵀ · K₀ · Δu₀)
-//  or the simpler criterion:
-//      sign(δλ_pred) = sign(Δu_prevᵀ · δu_f)
-//
-// =============================================================================
+/// Constraint that fixes the load correction δλ in the arc-length corrector of ArcLengthControl
+/// and of solve::ArcLength.
+///
+/// With Δu, Δλ the increments accumulated in the step, δu = δu_r + δλ δu_f the correction,
+/// ψ the load weight and f the reference load:
+enum class ArcConstraint {
+    /// Correction orthogonal to the accumulated increment in the ψ-weighted metric,
+    /// Δuᵀ δu + ψ² ‖f‖² Δλ δλ = 0. Deviation from [Riks1979_IncrementalSnappingBuckling]: the
+    /// plane is normal to the current accumulated increment instead of to the predictor (the
+    /// updated normal-plane form attributed to Ramm).
+    normal_plane,
+    /// Sphere through the corrected point, ‖Δu + δu‖² + ψ² ‖f‖² (Δλ + δλ)² = Δℓ²
+    /// [Crisfield1991_NLFEA_Vol1].
+    spherical
+};
 
-enum class ArcConstraint { normal_plane, spherical };
-
+/// Arc-length data and corrector formulas for load-proportional continuation; experimental.
+///
+/// The step solves r(u, λ) = f_int(u) − λ f = 0 together with the constraint
+/// g = ‖Δu‖² + ψ² Δλ² ‖f‖² − Δℓ² = 0 [Crisfield1991_NLFEA_Vol1]. Each correction combines two
+/// solves with K_T,
+///
+///     K_T δu_r = −r,   K_T δu_f = f,   δu = δu_r + δλ δu_f,
+///
+/// and compute_delta_lambda returns δλ from the variant of ArcConstraint.
+///
+/// Known limitations. Experimental in this release. apply sets λ = p on every call, so as a
+/// Control the class acts as LoadControl; the arc-length path needs a caller that runs the
+/// predictor and the corrector and keeps delta_u and delta_lambda_prev up to date, which this
+/// class never writes after allocating delta_u.
 struct ArcLengthControl {
 
-    /// Arc-length increment (Δℓ).  Determines step size in {u, λ} space.
+    /// Arc length Δℓ of the step in the metric ‖Δu‖² + ψ² ‖f‖² Δλ² [L].
     double delta_ell{1.0};
 
-    /// Scaling factor ψ for the load-parameter contribution.
-    /// ψ = 0  → pure displacement control (cylindrical in u-space only).
-    /// ψ = 1  → both displacement and load equally weighted.
+    /// Weight ψ of the load term [L/F]; ψ = 0 gives the cylindrical constraint on u alone.
     double psi{1.0};
 
-    /// Variant of the arc-length constraint.
+    /// Constraint that fixes δλ in compute_delta_lambda.
     ArcConstraint variant{ArcConstraint::normal_plane};
 
-    /// Current load parameter λ ∈ [0, ∞).
+    /// Load factor λ [-]; apply sets it to p.
     double lambda{0.0};
 
-    /// Accumulated displacement increment Δu (for constraint evaluation).
-    /// Updated after each converged sub-step.
+    /// Accumulated displacement increment Δu of the step, owned; allocated and zeroed at the
+    /// first apply, read by predictor_delta_lambda.
     Vec delta_u{nullptr};
 
-    /// Previous converged λ increment (for sign prediction).
+    /// Load increment Δλ of the previous converged step [-]; 0 makes the predictor positive.
     double delta_lambda_prev{0.0};
 
-    /// Reference force norm ‖f_ref‖² (cached after first apply).
+    /// ‖f‖² of the reference load [F²], computed at the first apply.
     double f_ref_norm_sq{0.0};
 
-    /// Whether this is the first call (predictor step).
+    /// True until the first apply has run.
     bool first_call{true};
 
 
-    // ─── IncrementalControlPolicy interface ──────────────────────────────
-
+    /// Sets λ = p and f_ext = λ f_full; the first call also stores ‖f‖² and allocates delta_u.
+    ///
+    /// \param p       pseudo-time, taken as the load factor [-]
+    /// \param f_full  reference external force f [F], read only
+    /// \param f_ext   external force [F], overwritten
     template <typename ModelT>
     void apply(double p, Vec f_full, Vec f_ext, [[maybe_unused]] ModelT* model)
     {
-        // For arc-length, p represents the arc-length fraction.
-        // At each sub-step, we set:  f_ext = λ · f_full
-        // The actual λ is managed by the arc-length corrector.
-
         if (first_call) {
-            // Cache ‖f_ref‖² and initialise Δu tracking vector
+            // Store ||f||^2 and allocate the accumulated increment.
             VecDot(f_full, f_full, &f_ref_norm_sq);
 
             if (!delta_u) {
@@ -237,29 +232,36 @@ struct ArcLengthControl {
                 VecSet(delta_u, 0.0);
             }
 
-            // Initial predictor: λ = p (simple proportional start)
             lambda = p;
             first_call = false;
         } else {
-            // The bisection engine calls apply() with a target p.
-            // For arc-length, we interpret p as a loose guide:
-            // the actual λ is determined by the corrector iterations.
-            // This apply() sets the external force to current λ.
+            // The load factor follows p on every call.
             lambda = p;
         }
 
-        // Set external forces: f_ext = λ · f_full
+        // f_ext = lambda f_full
         VecCopy(f_full, f_ext);
         VecScale(f_ext, lambda);
     }
 
-    // ─── Arc-length corrector (called within Newton iteration) ──────────
-    //
-    //  Given the residual-correction δu_R and load-sensitivity δu_f,
-    //  computes the load-parameter correction δλ and updates Δu, Δλ.
-    //
-    //  Returns the total correction: δu = δu_R + δλ · δu_f
-
+    /// Load correction δλ of one arc-length iteration; the caller forms δu = δu_r + δλ δu_f.
+    ///
+    /// normal_plane: δλ = −Δuᵀ δu_r / (Δuᵀ δu_f + ψ² Δλ ‖f‖²), and 0 when the denominator is at
+    /// most 1e-30 in magnitude. spherical: δλ is a root of a δλ² + b δλ + c = 0 with
+    ///
+    ///     a = ‖δu_f‖² + ψ² ‖f‖²,   b = 2 (Δu + δu_r)ᵀ δu_f + 2 ψ² Δλ ‖f‖²,
+    ///     c = ‖Δu + δu_r‖² + ψ² Δλ² ‖f‖² − Δℓ²
+    ///
+    /// [Crisfield1991_NLFEA_Vol1]. Deviation from [Crisfield1991_NLFEA_Vol1]: the root of smaller
+    /// magnitude is taken instead of the one closer in direction to the previous increment, and
+    /// a negative discriminant is set to 0 instead of calling for a shorter step.
+    ///
+    /// \param delta_u_R           δu_r, solution of K_T δu_r = −r [L]
+    /// \param delta_u_f           δu_f, solution of K_T δu_f = f [L]
+    /// \param delta_u_accum       Δu accumulated in the step [L]
+    /// \param delta_lambda_accum  Δλ accumulated in the step [-]
+    /// \return δλ [-]
+    /// \pre for spherical, a > 0 (not checked)
     double compute_delta_lambda(Vec delta_u_R, Vec delta_u_f,
                                 Vec delta_u_accum, double delta_lambda_accum) const
     {
@@ -269,16 +271,8 @@ struct ArcLengthControl {
         double delta_lambda_corr = 0.0;
 
         if (variant == ArcConstraint::normal_plane) {
-            // Cylindrical constraint (Riks):
-            //   g = Δuᵀ·Δu + ψ²·Δλ²·‖f‖² − Δℓ² = 0
-            //
-            // Linearised:
-            //   2·Δuᵀ·δu + 2·ψ²·Δλ·δλ·‖f‖² = 0
-            //   δu = δu_R + δλ·δu_f
-            //
-            //   2·Δuᵀ·(δu_R + δλ·δu_f) + 2·ψ²·Δλ·δλ·‖f‖² = 0
-            //
-            //   δλ = −Δuᵀ·δu_R / (Δuᵀ·δu_f + ψ²·Δλ·‖f‖²)
+            // Normal plane: 2 du^T (du_R + dl du_f) + 2 psi^2 Dl dl ||f||^2 = 0, so
+            //   dl = -du^T du_R / (du^T du_f + psi^2 Dl ||f||^2).
 
             double dU_dot_duR, dU_dot_duf;
             VecDot(delta_u_accum, delta_u_R, &dU_dot_duR);
@@ -289,17 +283,12 @@ struct ArcLengthControl {
                 delta_lambda_corr = -dU_dot_duR / denom;
 
         } else {
-            // Spherical constraint (Crisfield):
-            //   g = (Δu + δu)ᵀ·(Δu + δu) + ψ²·(Δλ + δλ)²·‖f‖² − Δℓ² = 0
-            //
-            // Substituting δu = δu_R + δλ·δu_f:
-            //   a·δλ² + b·δλ + c = 0
-            //
-            //   a = δu_fᵀ·δu_f + ψ²·‖f‖²
-            //   b = 2·(Δu + δu_R)ᵀ·δu_f + 2·ψ²·Δλ·‖f‖²
-            //   c = (Δu + δu_R)ᵀ·(Δu + δu_R) + ψ²·Δλ²·‖f‖² − Δℓ²
+            // Sphere: substituting du = du_R + dl du_f gives a dl^2 + b dl + c = 0 with
+            //   a = du_f^T du_f + psi^2 ||f||^2
+            //   b = 2 (Du + du_R)^T du_f + 2 psi^2 Dl ||f||^2
+            //   c = (Du + du_R)^T (Du + du_R) + psi^2 Dl^2 ||f||^2 - Dell^2
 
-            // Compute (Δu + δu_R) = v
+            // v = Du + du_R
             Vec v;
             VecDuplicate(delta_u_R, &v);
             VecCopy(delta_u_accum, v);
@@ -323,7 +312,7 @@ struct ArcLengthControl {
             double sol1 = (-b + sq) / (2.0 * a);
             double sol2 = (-b - sq) / (2.0 * a);
 
-            // Pick root closest to zero (corrector should be small)
+            // Root of smaller magnitude: the corrector is expected to be small.
             delta_lambda_corr = (std::abs(sol1) < std::abs(sol2)) ? sol1 : sol2;
         }
 
@@ -331,32 +320,31 @@ struct ArcLengthControl {
     }
 
 
-    // ─── Predictor (tangent direction) ──────────────────────────────────
-    //
-    //  At the start of a new arc-length step, the predictor determines
-    //  the initial direction in {u, λ} space.
-    //
-    //  Sign is chosen so that δu_pred · δu_prev > 0 (same direction).
-    //
-    //  Returns the predicted Δλ for the step.
-
+    /// Load increment Δλ of the predictor along δu_f at the start of a step.
+    ///
+    /// The magnitude puts Δu = Δλ δu_f on the constraint, |Δλ| = Δℓ / √(‖δu_f‖² + ψ² ‖f‖²),
+    /// and is Δℓ when the radicand is at most 1e-30. The sign is + when delta_lambda_prev is 0;
+    /// otherwise it is the sign of delta_uᵀ δu_f (+ for 0), so that the predicted displacement
+    /// keeps the direction of the accumulated one, or the sign of delta_lambda_prev when
+    /// delta_u is not allocated. The current stiffness parameter of Bergan is not used.
+    ///
+    /// \param delta_u_f  δu_f, solution of K_T δu_f = f [L]
+    /// \return signed predictor Δλ [-]
     double predictor_delta_lambda(Vec delta_u_f) const
     {
         double duf_dot_duf;
         VecDot(delta_u_f, delta_u_f, &duf_dot_duf);
 
-        // |Δλ| from arc-length constraint with Δu = Δλ·δu_f:
-        //   Δλ²·(‖δu_f‖² + ψ²·‖f‖²) = Δℓ²
-        //   |Δλ| = Δℓ / √(‖δu_f‖² + ψ²·‖f‖²)
+        // |Dl| from the constraint with Du = Dl du_f:
+        //   Dl^2 (||du_f||^2 + psi^2 ||f||^2) = Dell^2
         double denom = duf_dot_duf + psi * psi * f_ref_norm_sq;
         double abs_dlam = (denom > 1e-30)
                               ? delta_ell / std::sqrt(denom)
                               : delta_ell;
 
-        // Sign from previous step (or positive on first step)
+        // Sign from the direction of the accumulated increment (positive on the first step).
         double sign = 1.0;
         if (delta_lambda_prev != 0.0) {
-            // Use dot product with previous Δu direction
             if (delta_u) {
                 double dot;
                 VecDot(delta_u, delta_u_f, &dot);
@@ -370,18 +358,19 @@ struct ArcLengthControl {
     }
 
 
-    // ─── Cleanup ─────────────────────────────────────────────────────────
-
+    /// Destroys delta_u and sets it to null; safe to call twice.
     void destroy() {
         if (delta_u) { VecDestroy(&delta_u); delta_u = nullptr; }
     }
 
+    /// Destroys delta_u.
     ~ArcLengthControl() { destroy(); }
 
-    // Non-copyable (owns PETSc Vec)
+    // Not copyable: the object owns the PETSc vector delta_u.
     ArcLengthControl(const ArcLengthControl&) = delete;
     ArcLengthControl& operator=(const ArcLengthControl&) = delete;
 
+    /// Takes delta_u from o, which keeps a null vector.
     ArcLengthControl(ArcLengthControl&& o) noexcept
         : delta_ell{o.delta_ell}, psi{o.psi}, variant{o.variant}
         , lambda{o.lambda}, delta_u{std::exchange(o.delta_u, nullptr)}
@@ -389,6 +378,7 @@ struct ArcLengthControl {
         , f_ref_norm_sq{o.f_ref_norm_sq}, first_call{o.first_call}
     {}
 
+    /// Destroys the own delta_u and takes the one of o, which keeps a null vector.
     ArcLengthControl& operator=(ArcLengthControl&& o) noexcept {
         if (this != &o) {
             destroy();
@@ -404,7 +394,13 @@ struct ArcLengthControl {
         return *this;
     }
 
+    /// Arc length 1, ψ = 1, normal-plane constraint.
     ArcLengthControl() = default;
+    /// Sets the arc length, the load weight and the constraint variant.
+    ///
+    /// \param dell     arc length Δℓ [L]
+    /// \param psi_val  load weight ψ [L/F]
+    /// \param var      constraint variant
     explicit ArcLengthControl(double dell, double psi_val = 1.0,
                               ArcConstraint var = ArcConstraint::normal_plane)
         : delta_ell{dell}, psi{psi_val}, variant{var} {}
