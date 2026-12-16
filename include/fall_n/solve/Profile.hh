@@ -10,6 +10,7 @@
 #include <vector>
 
 #include <petscsnes.h>
+#include <petscversion.h>
 
 #include "src/petsc/PetscRaii.hh"
 #include <fall_n/util/Label.hh>
@@ -64,6 +65,9 @@ namespace fall_n::solve::detail {
             return "interpolate";
         case PC_ASM_NONE:
             return "none";
+        default:
+            // Types added by later PETSc releases (PC_ASM_WEIGHTED, for one).
+            break;
     }
     return "unknown";
 }
@@ -151,7 +155,12 @@ line_search_type(LineSearch kind) noexcept
         case LineSearch::l2:
             return SNESLINESEARCHL2;
         case LineSearch::secant:
+#if PETSC_VERSION_GE(3, 24, 0)
             return SNESLINESEARCHSECANT;
+#else
+            // The same line search, named "l2" before PETSc 3.24.
+            return SNESLINESEARCHL2;
+#endif
         case LineSearch::ncg_linear:
             return SNESLINESEARCHNCGLINEAR;
         case LineSearch::critical_point:
