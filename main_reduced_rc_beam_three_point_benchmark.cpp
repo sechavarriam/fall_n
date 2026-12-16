@@ -12,12 +12,12 @@
 // material and continuation machinery. It writes beam_progress.csv,
 // beam_hysteresis.csv and beam_manifest.json into --output-dir, and echoes
 // its argv into the manifest.
-#include "src/validation/ReducedRCColumnReferenceSpec.hh"
+#include <fall_n/rc/ColumnSpec.hh>
 #include "src/post-processing/VTK/VTKModelExporter.hh"
 #include "src/analysis/DynamicAnalysis.hh"
 #include "src/analysis/MixedControlArcLengthContinuation.hh"
 #include "src/analysis/NLAnalysis.hh"
-#include "src/analysis/PenaltyCoupling.hh"
+#include <fall_n/rc/BondSlip.hh>
 #include "src/analysis/RegularizedNewtonContinuation.hh"
 #include "src/analysis/TaoEnergyContinuation.hh"
 #include "src/xfem/CohesiveCrackLaw.hh"
@@ -30,7 +30,7 @@
 #include "src/elements/TimoshenkoBeamN.hh"
 #include "src/elements/TrussElement.hh"
 #include "src/model/Model.hh"
-#include "src/model/ReinforcedDomainBuilder.hh"
+#include <fall_n/rc/reinforced_box.hh>
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/mat/ConstitutiveSpace.hh>

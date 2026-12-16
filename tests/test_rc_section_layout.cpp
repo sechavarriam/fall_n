@@ -9,9 +9,8 @@
 
 #include "doctest.h"
 
-#include "src/materials/RCSectionBuilder.hh"
-#include "src/materials/RCSectionLayout.hh"
-#include "src/validation/ReducedRCColumnReferenceSpec.hh"
+#include <fall_n/rc/sections.hh>
+#include <fall_n/rc/ColumnSpec.hh>
 
 // Passes when |a - b| <= tol and prints both values on failure.
 #define CHECK_WITHIN(a, b, tol)                                                   \

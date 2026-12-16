@@ -1,7 +1,7 @@
 #include "src/validation/ReducedRCColumnSectionBaseline.hh"
 #include "src/validation/ReducedRCColumnBenchmarkSurface.hh"
 #include "src/validation/ReducedRCColumnBenchmarkManifestSupport.hh"
-#include "src/validation/ReducedRCColumnReferenceSpec.hh"
+#include <fall_n/rc/ColumnSpec.hh>
 
 #include <algorithm>
 #include <cctype>

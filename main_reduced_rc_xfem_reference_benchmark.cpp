@@ -1,4 +1,4 @@
-#include "src/validation/ReducedRCColumnReferenceSpec.hh"
+#include <fall_n/rc/ColumnSpec.hh>
 #include "src/validation/ReducedRCLocalMeshScaleAudit.hh"
 #include "src/validation/ReducedRCLocalSiteBatchPlan.hh"
 #include "src/validation/ReducedRCLocalSiteReplayRunner.hh"
@@ -18,7 +18,7 @@
 #include "src/elements/ElementPolicy.hh"
 #include "src/elements/TrussElement.hh"
 #include "src/model/Model.hh"
-#include "src/model/ReinforcedDomainBuilder.hh"
+#include <fall_n/rc/reinforced_box.hh>
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/mat/ConstitutiveSpace.hh>

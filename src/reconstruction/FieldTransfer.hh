@@ -49,7 +49,7 @@
 #include <Eigen/Dense>
 #include <petsc.h>
 
-#include "../model/ReinforcedDomainBuilder.hh"
+#include <fall_n/rc/reinforced_box.hh>
 #include <fall_n/mat/FiberSection.hh>
 #include <fall_n/mat/Strain.hh>
 

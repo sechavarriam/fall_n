@@ -27,7 +27,7 @@
 // =============================================================================
 
 #include "src/analysis/LocalModelTaxonomy.hh"
-#include "src/validation/ReducedRCColumnReferenceSpec.hh"
+#include <fall_n/rc/ColumnSpec.hh>
 #include "src/validation/ReducedRCColumnMaterialBaseline.hh"
 
 #include <string>

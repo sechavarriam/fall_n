@@ -9,7 +9,7 @@
 
 #include <fall_n/geom/SectionShape.hh>
 #include "src/elements/section/MaterialSection.hh"
-#include "src/utils/SectionProperties.hh"
+#include <fall_n/rc/SectionProperties.hh>
 
 // For the MaterialSection tests we need a concrete material
 #include <fall_n/mat/Instance.hh>

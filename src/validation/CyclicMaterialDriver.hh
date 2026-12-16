@@ -11,8 +11,7 @@
 //  fiber strain/stress histories, energy dissipation, and damage evolution.
 // =============================================================================
 
-#include "src/materials/FiberSectionFactory.hh"
-#include "src/materials/RCSectionBuilder.hh"
+#include <fall_n/rc/sections.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/mat/KentPark.hh>
 #include <fall_n/mat/MenegottoPinto.hh>

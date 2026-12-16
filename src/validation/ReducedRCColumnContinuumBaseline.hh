@@ -4,7 +4,7 @@
 #include <fall_n/mesh/box.hh>
 #include "src/analysis/LocalModelTaxonomy.hh"
 #include <fall_n/mat/ShearRetention.hh>
-#include "src/validation/ReducedRCColumnReferenceSpec.hh"
+#include <fall_n/rc/ColumnSpec.hh>
 #include "src/validation/ReducedRCColumnSolveControl.hh"
 #include "src/validation/TableCyclicValidationAPI.hh"
 

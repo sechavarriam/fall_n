@@ -51,7 +51,7 @@
 #include <petsc.h>
 
 #include "../analysis/MultiscaleCoordinator.hh"       // MultiscaleSubModel
-#include "../analysis/PenaltyCoupling.hh"
+#include <fall_n/rc/BondSlip.hh>
 
 #include <fall_n/mat/ConstitutiveSpace.hh>
 #include <fall_n/Material.hh>
@@ -59,7 +59,7 @@
 #include "../materials/SubmodelMaterialFactoryDefaults.hh"
 
 #include "../model/Model.hh"
-#include "../model/ReinforcedDomainBuilder.hh"   // RebarElementRange
+#include <fall_n/rc/reinforced_box.hh>   // RebarElementRange
 #include <fall_n/kin.hh>
 #include "../elements/ContinuumElement.hh"
 #include "../elements/TrussElement.hh"

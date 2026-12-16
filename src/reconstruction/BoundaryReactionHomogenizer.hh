@@ -15,7 +15,7 @@
 #include <petsc.h>
 
 #include "../analysis/SectionTangentAlgebra.hh"
-#include "../analysis/PenaltyCoupling.hh"
+#include <fall_n/rc/BondSlip.hh>
 #include "../analysis/MultiscaleTypes.hh"
 #include <fall_n/math/SchurWorkspace.hh>
 #include <fall_n/petsc/check.hh>

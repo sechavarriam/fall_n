@@ -38,9 +38,9 @@
 #include <fall_n/kin/StrainMeasure.hh>
 #include <fall_n/mat/ShearRetention.hh>
 #include <fall_n/mat/Branch.hh>
-#include "src/materials/RCSectionLayout.hh"
+#include <fall_n/rc/ColumnSpec.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
-#include "src/model/ReinforcedDomainBuilder.hh"
+#include <fall_n/rc/reinforced_box.hh>
 #include <fall_n/gauss/Family.hh>
 #include "src/post-processing/VTK/VTKConstitutiveCurveWriter.hh"
 #include "src/post-processing/VTK/VTKLabelArrays.hh"

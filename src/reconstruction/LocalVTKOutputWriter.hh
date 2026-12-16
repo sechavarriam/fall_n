@@ -16,7 +16,7 @@
 #include <petsc.h>
 
 #include "../analysis/MultiscaleCoordinator.hh"
-#include "../analysis/PenaltyCoupling.hh"
+#include <fall_n/rc/BondSlip.hh>
 #include "../post-processing/VTK/PVDWriter.hh"
 #include "../post-processing/VTK/VTKCellTraits.hh"
 #include "../post-processing/VTK/VTKLabelArrays.hh"

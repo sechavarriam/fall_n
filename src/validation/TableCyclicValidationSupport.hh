@@ -4,7 +4,7 @@
 #include "src/validation/TableCyclicValidationAPI.hh"
 #include "src/validation/TableCyclicValidationDeps.hh"
 
-#include "src/analysis/PenaltyCoupling.hh"
+#include <fall_n/rc/BondSlip.hh>
 #include "src/elements/TrussElement.hh"
 
 #include <Eigen/Dense>

@@ -26,7 +26,7 @@
 #include "doctest.h"
 
 #include "header_files.hh"
-#include "src/materials/RCSectionBuilder.hh"
+#include <fall_n/rc/sections.hh>
 #include "src/xfem/ShiftedHeavisideCrackCrossingRebarElement.hh"
 #include "src/xfem/ShiftedHeavisideSolidElement.hh"
 

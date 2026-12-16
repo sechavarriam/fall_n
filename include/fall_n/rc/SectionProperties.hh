@@ -1,5 +1,4 @@
-#ifndef FN_SECTION_PROPERTIES_HH
-#define FN_SECTION_PROPERTIES_HH
+#pragma once
 
 // =============================================================================
 //  SectionProperties.hh — Pure geometric/mechanical section utilities
@@ -49,5 +48,3 @@ constexpr double kent_park_modulus(double fpc) noexcept {
 }
 
 }  // namespace fall_n::rc
-
-#endif // FN_SECTION_PROPERTIES_HH

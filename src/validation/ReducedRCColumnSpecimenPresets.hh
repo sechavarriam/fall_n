@@ -23,7 +23,7 @@
 //
 // =============================================================================
 
-#include "ReducedRCColumnReferenceSpec.hh"
+#include <fall_n/rc/ColumnSpec.hh>
 
 #include <stdexcept>
 #include <string>

@@ -1,5 +1,4 @@
-#ifndef FALL_N_SRC_ANALYSIS_PENALTYCOUPLING_HH
-#define FALL_N_SRC_ANALYSIS_PENALTYCOUPLING_HH
+#pragma once
 
 #include <algorithm>
 #include <array>
@@ -16,7 +15,7 @@
 
 #include <fall_n/petsc/dof.hh>
 
-#include "../model/ReinforcedDomainBuilder.hh"
+#include <fall_n/rc/reinforced_box.hh>
 
 namespace fall_n::rc::detail {
 
@@ -820,5 +819,3 @@ private:
 };
 
 }  // namespace fall_n::rc
-
-#endif  // FALL_N_SRC_ANALYSIS_PENALTYCOUPLING_HH

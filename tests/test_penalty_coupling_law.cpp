@@ -4,7 +4,7 @@
 
 #include "doctest.h"
 
-#include "src/analysis/PenaltyCoupling.hh"
+#include <fall_n/rc/BondSlip.hh>
 
 namespace {
 

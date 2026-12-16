@@ -160,13 +160,12 @@
 // --- Arena allocator for bulk Material creation (Phase 6) ---
 
 // --- Section property utilities ---
-#include "src/utils/SectionProperties.hh"
+#include <fall_n/rc/SectionProperties.hh>
 
 // --- Fiber section factory (patch/rebar helpers + uniaxial material factories) ---
-#include "src/materials/FiberSectionFactory.hh"
+#include <fall_n/rc/sections.hh>
 
 // --- RC section builders (column/beam) ---
-#include "src/materials/RCSectionBuilder.hh"
 
 
 // =================================================================================

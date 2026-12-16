@@ -37,7 +37,7 @@
 #include <fall_n/mat/CyclicCrackBand3D.hh>
 #include "src/validation/KoBathe3DEnvironmentOptions.hh"
 #include "src/validation/ReducedRCColumnProtocolCsv.hh"
-#include "src/validation/ReducedRCColumnReferenceSpec.hh"
+#include <fall_n/rc/ColumnSpec.hh>
 #include "src/validation/ReducedRCColumnSolveControl.hh"
 #include "src/validation/ReducedRCColumnSpecimenPresets.hh"
 

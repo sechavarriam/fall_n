@@ -2,7 +2,7 @@
 
 #include <fall_n/Domain.hh>
 #include "src/elements/TrussElement.hh"
-#include "src/materials/FiberSectionFactory.hh"
+#include <fall_n/rc/sections.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/util/Timer.hh>
 #include "src/validation/CyclicMaterialDriver.hh"

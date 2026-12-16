@@ -1,5 +1,5 @@
 #include "src/validation/ReducedRCColumnContinuumBaseline.hh"
-#include "src/analysis/PenaltyCoupling.hh"
+#include <fall_n/rc/BondSlip.hh>
 #include "src/elements/TrussElement.hh"
 #include "src/elements/ContinuumElement.hh"
 #include "src/elements/FEM_Element.hh"
@@ -8,8 +8,8 @@
 #include <fall_n/mat/Instance.hh>
 #include "src/materials/update_strategy/IntegrationStrategy.hh"
 #include <fall_n/mat/MenegottoPinto.hh>
-#include "src/materials/RCSectionLayout.hh"
-#include "src/model/ReinforcedDomainBuilder.hh"
+#include <fall_n/rc/ColumnSpec.hh>
+#include <fall_n/rc/reinforced_box.hh>
 #include "src/model/Model.hh"
 #include "src/petsc/PetscRaii.hh"
 

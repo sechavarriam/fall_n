@@ -70,7 +70,7 @@
 #include "../analysis/MultiscaleCoordinator.hh"
 #include "../analysis/MultiscaleTypes.hh"
 #include "../analysis/NLAnalysis.hh"
-#include "../analysis/PenaltyCoupling.hh"
+#include <fall_n/rc/BondSlip.hh>
 #include "../analysis/RegularizedNewtonContinuation.hh"
 #include "../analysis/TaoEnergyContinuation.hh"
 #include <fall_n/petsc/DMLocalVector.hh>

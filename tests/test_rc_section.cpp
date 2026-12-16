@@ -54,8 +54,8 @@
 #include "check.hh"
 #include "record.hh"
 
-#include "src/materials/RCSectionBuilder.hh"
-#include "src/materials/RCSectionLayout.hh"
+#include <fall_n/rc/sections.hh>
+#include <fall_n/rc/ColumnSpec.hh>
 
 #include <algorithm>
 #include <array>

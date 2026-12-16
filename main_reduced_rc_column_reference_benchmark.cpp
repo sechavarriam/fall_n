@@ -2,7 +2,7 @@
 #include "src/validation/ReducedRCColumnBenchmarkSurface.hh"
 #include "src/validation/ReducedRCColumnBenchmarkManifestSupport.hh"
 #include "src/validation/ReducedRCColumnProtocolCsv.hh"
-#include "src/validation/ReducedRCColumnReferenceSpec.hh"
+#include <fall_n/rc/ColumnSpec.hh>
 #include "src/validation/ReducedRCColumnSpecimenPresets.hh"
 
 #include <petsc.h>

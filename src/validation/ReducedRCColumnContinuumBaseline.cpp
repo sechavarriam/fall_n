@@ -10,7 +10,7 @@
 #include "src/analysis/PetscNonlinearAnalysisBorderedAdapter.hh"
 #include "src/analysis/RegularizedNewtonContinuation.hh"
 #include "src/analysis/TaoEnergyContinuation.hh"
-#include "src/analysis/PenaltyCoupling.hh"
+#include <fall_n/rc/BondSlip.hh>
 #include <fall_n/optim/CulturalAlgorithm.hh>
 #include <fall_n/optim/KnowledgeSource.hh>
 #include <fall_n/optim/BoxSpace.hh>

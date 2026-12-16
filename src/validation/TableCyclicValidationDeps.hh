@@ -13,7 +13,7 @@
 #include "src/analysis/MultiscaleCoordinator.hh"
 #include "src/analysis/MultiscaleModel.hh"
 #include "src/analysis/NLAnalysis.hh"
-#include "src/analysis/PenaltyCoupling.hh"
+#include <fall_n/rc/BondSlip.hh>
 
 #include "src/continuum/Continuum.hh"
 
@@ -32,7 +32,7 @@
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/mat/ConstitutiveSpace.hh>
-#include "src/materials/RCSectionBuilder.hh"
+#include <fall_n/rc/sections.hh>
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
 #include "src/materials/update_strategy/IntegrationStrategy.hh"

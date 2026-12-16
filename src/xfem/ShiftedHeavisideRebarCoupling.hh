@@ -4,7 +4,7 @@
 #include "XFEMDofManager.hh"
 #include "XFEMEnrichment.hh"
 
-#include "../model/ReinforcedDomainBuilder.hh"
+#include <fall_n/rc/reinforced_box.hh>
 
 #include <array>
 #include <cmath>

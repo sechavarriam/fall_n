@@ -1,5 +1,4 @@
-#ifndef FALL_N_REINFORCED_DOMAIN_BUILDER_HH
-#define FALL_N_REINFORCED_DOMAIN_BUILDER_HH
+#pragma once
 
 // ═══════════════════════════════════════════════════════════════════════
 //  ReinforcedDomainBuilder — prismatic hexahedral mesh with embedded bars
@@ -584,5 +583,3 @@ make_reinforced_box(const mesh::BoxSpec& spec,
 }
 
 }  // namespace fall_n::rc
-
-#endif // FALL_N_REINFORCED_DOMAIN_BUILDER_HH
