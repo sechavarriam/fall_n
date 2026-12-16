@@ -93,10 +93,10 @@ static void check(bool cond, const char* msg) {
 static std::vector<double> extract_solution(auto& model) {
     const PetscScalar* arr;
     PetscInt n;
-    VecGetLocalSize(model.state_vector(), &n);
-    VecGetArrayRead(model.state_vector(), &arr);
+    VecGetLocalSize(model.displacement(), &n);
+    VecGetArrayRead(model.displacement(), &arr);
     std::vector<double> sol(arr, arr + n);
-    VecRestoreArrayRead(model.state_vector(), &arr);
+    VecRestoreArrayRead(model.displacement(), &arr);
     return sol;
 }
 
@@ -124,7 +124,7 @@ static constexpr double FACE_AREA = 10.0 * 10.0;  // = 100
 template <typename ModelT>
 static void apply_z_traction(ModelT& M, double total_force) {
     double traction_z = total_force / FACE_AREA;   // uniform traction
-    auto& D = M.get_domain();
+    auto& D = M.domain();
     if (!D.has_faces("Load_z10")) {
         D.add_faces_on_plane("Load_z10", 2, 10.0);
     }
@@ -143,12 +143,12 @@ static double vec_linf_norm(Vec v) {
 static double max_z_displacement(auto& model) {
     const PetscScalar* arr;
     PetscInt n;
-    VecGetLocalSize(model.state_vector(), &n);
-    VecGetArrayRead(model.state_vector(), &arr);
+    VecGetLocalSize(model.displacement(), &n);
+    VecGetArrayRead(model.displacement(), &arr);
     double max_uz = 0.0;
     for (PetscInt i = 2; i < n; i += DIM)  // z-component every 3 DOFs
         max_uz = std::max(max_uz, std::abs(arr[i]));
-    VecRestoreArrayRead(model.state_vector(), &arr);
+    VecRestoreArrayRead(model.displacement(), &arr);
     return max_uz;
 }
 

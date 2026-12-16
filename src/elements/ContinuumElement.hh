@@ -31,12 +31,12 @@ template <typename MaterialPolicy, std::size_t ndof,
     requires fall_n::kin::FamilyRuntimeKinematicPolicy<
         fall_n::kin::ElementFamilyKind::continuum_solid_3d,
         KinematicPolicy>
-class ContinuumElement
+class Continuum
 {
   // ========================= Types and Static Constant Definitions =================================
 
   public:
-  using kinematic_policy_type = KinematicPolicy;
+  using kinematics_type = KinematicPolicy;
   static constexpr fall_n::kin::ElementFamilyKind element_family_kind =
       fall_n::kin::ElementFamilyKind::continuum_solid_3d;
   static constexpr fall_n::kin::FormulationKind formulation_kind =
@@ -45,11 +45,11 @@ class ContinuumElement
       fall_n::kin::KinematicFormulationTraits<KinematicPolicy>::family_audit_scope;
 
   private:
-  using StateVariableT = typename MaterialPolicy::StateVariableT;
+  using strain_type = typename MaterialPolicy::StateVariableT;
 
-  using MaterialPointT = MaterialPoint<MaterialPolicy>;
-  using MaterialT      = fall_n::Material     <MaterialPolicy>;
-  using Array          = std::array<double, MaterialPolicy::dim>;
+  using point_type = MaterialPoint<MaterialPolicy>;
+  using material_type      = fall_n::Material     <MaterialPolicy>;
+  using coord_type          = std::array<double, MaterialPolicy::dim>;
 
 
   static constexpr auto dim         = MaterialPolicy::dim;
@@ -60,15 +60,15 @@ class ContinuumElement
                 "ContinuumElement carries one displacement DOF per spatial direction");
   static constexpr auto topological_dim = dim; // continuum elements are full-dimensional, so the topological dimension is the same as the spatial dimension.
 
-  static constexpr auto num_strains = MaterialPolicy::strain_type::num_components;
+  static constexpr auto num_components = MaterialPolicy::strain_type::num_components;
 
-  using StrainMatrixT = Eigen::Matrix<double, num_strains, Eigen::Dynamic>;
+  using StrainMatrixT = Eigen::Matrix<double, num_components, Eigen::Dynamic>;
   using InterpMatrixT = Eigen::Matrix<double, dim        , Eigen::Dynamic>;
 
   // =================================================================================================
 
   fall_n::mesh::Cell<dim>*       geometry_         ;
-  std::vector<MaterialPointT> material_points_{};
+  std::vector<point_type> material_points_{};
 
   double density_{0.0};  // Mass density ρ [kg/m³] — needed for dynamic analysis
 
@@ -111,7 +111,7 @@ class ContinuumElement
 public:
   // Helper: extract element DOFs from a local PETSc vector.
   // Thread-safe for concurrent reads on a shared local Vec.
-  Eigen::VectorXd extract_element_dofs(Vec u_local) const {
+  Eigen::VectorXd gather(Vec u_local) const {
       ensure_dof_cache();
       const auto n = static_cast<PetscInt>(dof_indices_.size());
       Eigen::VectorXd u_e(n);
@@ -126,15 +126,15 @@ public:
   constexpr const auto& material_points() const noexcept { return material_points_; };
   constexpr       auto& material_points()       noexcept { return material_points_; };
 
-  constexpr const auto& get_material_point(std::size_t i) const noexcept { return material_points_[i]; };
-  constexpr       auto& get_material_point(std::size_t i)       noexcept { return material_points_[i]; };
+  constexpr const auto& material_point(std::size_t i) const noexcept { return material_points_[i]; };
+  constexpr       auto& material_point(std::size_t i)       noexcept { return material_points_[i]; };
 
-  constexpr auto get_geometry() const noexcept { return geometry_; };
+  constexpr auto cell() const noexcept { return geometry_; };
 
-  constexpr auto sieve_id() const noexcept { return geometry_->plex_id(); };
+  constexpr auto plex_id() const noexcept { return geometry_->plex_id(); };
 
-  const std::string& physical_group() const noexcept { return geometry_->group(); }
-  bool has_physical_group() const noexcept { return geometry_->has_group(); }
+  const std::string& group() const noexcept { return geometry_->group(); }
+  bool has_group() const noexcept { return geometry_->has_group(); }
 
   // ── Post-processing: type-erased Gauss-point field export ──────
   //
@@ -155,7 +155,7 @@ public:
       const auto& mp = material_points_[gp];
       if constexpr (std::same_as<KinematicPolicy, fall_n::kin::UpdatedLagrangian>) {
           const auto ref_pt = geometry_->xi(gp);
-          Array Xi{};
+          coord_type Xi{};
           for (std::size_t k = 0; k < dim; ++k) Xi[k] = ref_pt[k];
           const auto kin = KinematicPolicy::template evaluate<dim>(
               geometry_, num_nodes(), ndof, Xi, u_e);
@@ -180,83 +180,83 @@ public:
           if (u_local == nullptr)
               throw std::invalid_argument(
                   "ContinuumElement: the updated Lagrangian stress needs the displacement vector");
-          return extract_element_dofs(u_local);
+          return gather(u_local);
       } else {
           return {};
       }
   }
 
-  std::vector<GaussFieldRecord> collect_gauss_fields(Vec u_local) const {
-      std::vector<GaussFieldRecord> records;
+  std::vector<PointRecord> fields(Vec u_local) const {
+      std::vector<PointRecord> records;
       records.reserve(material_points_.size());
       const Eigen::VectorXd u_e = reported_stress_input(u_local);
       for (std::size_t gp = 0; gp < material_points_.size(); ++gp) {
           const auto& mp = material_points_[gp];
-          GaussFieldRecord rec;
+          PointRecord rec;
 
           const auto& state = mp.strain();
-          rec.strain.assign(state.data(), state.data() + num_strains);
+          rec.strain.assign(state.data(), state.data() + num_components);
 
           auto sigma = reported_stress(gp, u_e);
-          rec.stress.assign(sigma.data(), sigma.data() + num_strains);
+          rec.stress.assign(sigma.data(), sigma.data() + num_components);
 
-          auto snap = mp.internal_field_snapshot();
+          auto snap = mp.snapshot();
 
           // Deep-copy plastic_strain so the record is self-contained
           if (snap.has_plastic_strain()) {
               auto sp = snap.plastic_strain.value();
-              rec.pstrain_storage.assign(sp.begin(), sp.end());
+              rec.plastic_strain.assign(sp.begin(), sp.end());
               snap.plastic_strain = std::span<const double>{
-                  rec.pstrain_storage.data(), rec.pstrain_storage.size()};
+                  rec.plastic_strain.data(), rec.plastic_strain.size()};
           }
 
-          rec.snapshot = std::move(snap);
+          rec.fields = std::move(snap);
           records.push_back(std::move(rec));
       }
       return records;
   }
 
-  constexpr void set_num_dof_in_nodes() noexcept{
+  constexpr void declare_dofs() noexcept{
     for (std::size_t i = 0; i < num_nodes(); ++i)
       geometry_->node(i).set_num_dof(dim);
   };
 
-  constexpr inline auto num_integration_points() const noexcept { return geometry_->num_points(); };
+  constexpr inline auto num_points() const noexcept { return geometry_->num_points(); };
 
-  constexpr inline auto bind_integration_points() noexcept{
+  constexpr inline auto bind_points() noexcept{
     std::size_t count{0};
     for (auto &point : material_points_){
-      point.bind_integration_point(geometry_->integration_points()[count++]);
+      point.bind(geometry_->integration_points()[count++]);
     }
   };
 
   constexpr auto num_nodes() const noexcept { return geometry_->num_nodes(); };
 
   
-  inline InterpMatrixT H(const Array &X){
+  inline InterpMatrixT shape(const coord_type &X){
     std::size_t i, k = 0;
-    InterpMatrixT H = InterpMatrixT::Zero(dim, ndof * num_nodes());
+    InterpMatrixT shape = InterpMatrixT::Zero(dim, ndof * num_nodes());
 
     if constexpr (dim == 1){
       for (i = 0; i < num_nodes(); ++i)
-        H(0, i) = geometry_->shape(i, X);
+        shape(0, i) = geometry_->shape(i, X);
     }
     else if constexpr (dim == 2){
       for (i = 0; i < num_nodes(); ++i){
-        H(0, k    ) = geometry_->shape(i, X);
-        H(1, k + 1) = geometry_->shape(i, X);
+        shape(0, k    ) = geometry_->shape(i, X);
+        shape(1, k + 1) = geometry_->shape(i, X);
         k += dim;
       }
     }
     else if constexpr (dim == 3){
       for (i = 0; i < num_nodes(); ++i){
-        H(0, k    ) = geometry_->shape(i, X);
-        H(1, k + 1) = geometry_->shape(i, X);
-        H(2, k + 2) = geometry_->shape(i, X);
+        shape(0, k    ) = geometry_->shape(i, X);
+        shape(1, k + 1) = geometry_->shape(i, X);
+        shape(2, k + 2) = geometry_->shape(i, X);
         k += dim;
       }
     }
-    return H;
+    return shape;
   };
 
   // ── Linear B matrix — delegated to KinematicPolicy ──────────────────────
@@ -267,11 +267,11 @@ public:
   // Note: for nonlinear formulations, the displacement-dependent B_NL is
   // obtained through KinematicPolicy::evaluate(), not through this method.
   //
-  inline StrainMatrixT B(const Array &X){
+  inline StrainMatrixT B(const coord_type &X){
     return KinematicPolicy::template b_matrix<dim>(geometry_, num_nodes(), ndof, X);
   }
 
-  inline Eigen::MatrixXd BtCB(std::size_t gp, const Array &X){
+  inline Eigen::MatrixXd BtDB(std::size_t gp, const coord_type &X){
     auto B_x = B(X);
     return B_x.transpose() * material_points_[gp].tangent() * B_x;
   };
@@ -280,20 +280,20 @@ public:
     const auto n = ndof * num_nodes();
     Eigen::MatrixXd K_e = Eigen::MatrixXd::Zero(n, n);
 
-    for (std::size_t gp = 0; gp < num_integration_points(); ++gp) {
+    for (std::size_t gp = 0; gp < num_points(); ++gp) {
         auto   ref_pt = geometry_->xi(gp);
         double w      = geometry_->weight(gp);
         double Jdet   = geometry_->measure_density(ref_pt);
 
-        Array Xi{};
+        coord_type Xi{};
         for (std::size_t k = 0; k < dim; ++k) Xi[k] = ref_pt[k];
 
-        K_e += w * Jdet * BtCB(gp, Xi);
+        K_e += w * Jdet * BtDB(gp, Xi);
     }
     return K_e;
   };
 
-  void inject_K(Mat &model_K){
+  void add_K(Mat &model_K){
     ensure_dof_cache();
     auto K_e = K();
     FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(model_K, dof_indices_, K_e));
@@ -311,15 +311,15 @@ public:
   /// Compute element internal force vector:  f_e = Σ_gp  w·|J|·Bᵀ·σ(ε(u))
   ///
   /// Thread-safe: reads only from element-local geometry and material state.
-  Eigen::VectorXd compute_internal_force_vector(const Eigen::VectorXd& u_e) {
+  Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e) {
       Eigen::VectorXd f_e = Eigen::VectorXd::Zero(dim * num_nodes());
 
-      for (std::size_t gp = 0; gp < num_integration_points(); ++gp) {
+      for (std::size_t gp = 0; gp < num_points(); ++gp) {
           auto   ref_pt = geometry_->xi(gp);
           double w      = geometry_->weight(gp);
           double Jdet   = geometry_->measure_density(ref_pt);
 
-          Array Xi{};
+          coord_type Xi{};
           for (std::size_t k = 0; k < dim; ++k) Xi[k] = ref_pt[k];
 
           auto kin = KinematicPolicy::template evaluate<dim>(
@@ -340,15 +340,15 @@ public:
   /// Compute element tangent stiffness:  K_e = Σ_gp  w·|J|·(Bᵀ·C_t·B + K_σ)
   ///
   /// Thread-safe: reads only from element-local geometry and material state.
-  Eigen::MatrixXd compute_tangent_stiffness_matrix(const Eigen::VectorXd& u_e) {
+  Eigen::MatrixXd K_T(const Eigen::VectorXd& u_e) {
       Eigen::MatrixXd K_e = Eigen::MatrixXd::Zero(dim * num_nodes(), dim * num_nodes());
 
-      for (std::size_t gp = 0; gp < num_integration_points(); ++gp) {
+      for (std::size_t gp = 0; gp < num_points(); ++gp) {
           auto   ref_pt = geometry_->xi(gp);
           double w      = geometry_->weight(gp);
           double Jdet   = geometry_->measure_density(ref_pt);
 
-          Array Xi{};
+          coord_type Xi{};
           for (std::size_t k = 0; k < dim; ++k) Xi[k] = ref_pt[k];
 
           auto kin = KinematicPolicy::template evaluate<dim>(
@@ -402,7 +402,7 @@ public:
   }
 
   /// Expose DOF index cache for external injection (parallel assembly).
-  const std::vector<PetscInt>& get_dof_indices() {
+  const std::vector<PetscInt>& dofs() {
       ensure_dof_cache();
       return dof_indices_;
   }
@@ -419,21 +419,21 @@ public:
   ///
   /// where N = H(ξ) is the interpolation matrix (dim × ndof·nnodes).
   /// Thread-safe: reads only from element-local geometry.
-  Eigen::MatrixXd compute_consistent_mass_matrix() {
+  Eigen::MatrixXd consistent_mass() {
       const auto n = ndof * num_nodes();
       Eigen::MatrixXd M_e = Eigen::MatrixXd::Zero(n, n);
 
       if (density_ <= 0.0) return M_e;  // no mass if density not set
 
-      for (std::size_t gp = 0; gp < num_integration_points(); ++gp) {
+      for (std::size_t gp = 0; gp < num_points(); ++gp) {
           auto   ref_pt = geometry_->xi(gp);
           double w      = geometry_->weight(gp);
           double Jdet   = geometry_->measure_density(ref_pt);
 
-          Array Xi{};
+          coord_type Xi{};
           for (std::size_t k = 0; k < dim; ++k) Xi[k] = ref_pt[k];
 
-          auto N = H(Xi);  // dim × (ndof * num_nodes)
+          auto N = shape(Xi);  // dim × (ndof * num_nodes)
           M_e += density_ * w * Jdet * (N.transpose() * N);
       }
       return M_e;
@@ -444,15 +444,15 @@ public:
   /// Returns a vector of size ndof*nnodes where each entry is the
   /// diagonal mass assigned to that DOF.  This is the simplest
   /// lumping scheme; for better accuracy, use HRZ lumping.
-  Eigen::VectorXd compute_lumped_mass_vector() {
-      auto M_c = compute_consistent_mass_matrix();
+  Eigen::VectorXd lumped_mass() {
+      auto M_c = consistent_mass();
       return M_c.rowwise().sum();
   }
 
   /// Inject consistent mass matrix into a PETSc Mat.
-  void inject_mass(Mat M) {
+  void add_mass(Mat M) {
       ensure_dof_cache();
-      auto M_e = compute_consistent_mass_matrix();
+      auto M_e = consistent_mass();
       if (M_e.isZero()) return;  // skip if no density
       FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(M, dof_indices_, M_e));
   }
@@ -466,9 +466,9 @@ public:
   //
   // The stress σ (or S for TL) is computed through the material's Strategy:
   //   material_point.compute_response(ε) → Strategy.compute_response(model, ε)
-  void compute_internal_forces(Vec u_local, Vec f_local) {
-      Eigen::VectorXd u_e = extract_element_dofs(u_local);
-      Eigen::VectorXd f_e = compute_internal_force_vector(u_e);
+  void add_internal_force(Vec u_local, Vec f_local) {
+      Eigen::VectorXd u_e = gather(u_local);
+      Eigen::VectorXd f_e = internal_force(u_e);
 
       ensure_dof_cache();
       VecSetValues(f_local, static_cast<PetscInt>(dof_indices_.size()),
@@ -481,9 +481,9 @@ public:
   // For TotalLagrangian: K = ∫ B_NLᵀ C B_NL dV₀ + K_σ
   //                      where K_σ = ∫ Σ_{IJ} (g_Iᵀ·S·g_J)·I_dim dV₀
   //
-  void inject_tangent_stiffness(Vec u_local, Mat J_mat) {
-      Eigen::VectorXd u_e = extract_element_dofs(u_local);
-      Eigen::MatrixXd K_e = compute_tangent_stiffness_matrix(u_e);
+  void add_K_T(Vec u_local, Mat J_mat) {
+      Eigen::VectorXd u_e = gather(u_local);
+      Eigen::MatrixXd K_e = K_T(u_e);
 
       ensure_dof_cache();
       FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(J_mat, dof_indices_, K_e));
@@ -491,12 +491,12 @@ public:
 
   // Commit material state at all Gauss points after global convergence.
   // Calls Strategy.commit(model, ε) to evolve internal variables.
-  void commit_material_state(Vec u_local) {
-      Eigen::VectorXd u_e = extract_element_dofs(u_local);
+  void commit(Vec u_local) {
+      Eigen::VectorXd u_e = gather(u_local);
 
-      for (std::size_t gp = 0; gp < num_integration_points(); ++gp) {
+      for (std::size_t gp = 0; gp < num_points(); ++gp) {
           auto ref_pt = geometry_->xi(gp);
-          Array Xi{};
+          coord_type Xi{};
           for (std::size_t k = 0; k < dim; ++k) Xi[k] = ref_pt[k];
 
           // Evaluate kinematics through the policy
@@ -506,14 +506,14 @@ public:
               fall_n::kin::make_measures<KinematicPolicy>(kin);
           material_points_[gp].commit(constitutive_kin);
           auto strain =
-              fall_n::mat::make_strain<StateVariableT>(constitutive_kin);
+              fall_n::mat::make_strain<strain_type>(constitutive_kin);
           material_points_[gp].set_strain(std::move(strain));
       }
   }
 
   // Revert material state at all Gauss points to the last committed state.
   // Called on solver divergence / sub-step bisection.
-  void revert_material_state() {
+  void revert() {
       for (auto& mp : material_points_) {
           mp.revert();
       }
@@ -522,18 +522,18 @@ public:
   /// Inject type-erased internal state at a specific Gauss point.
   /// @param gp   Gauss point index (0-based)
   /// @param state  StateRef referencing the correct InternalVariablesT
-  void inject_material_state(std::size_t gp, fall_n::mat::StateRef state) {
+  void set_state(std::size_t gp, fall_n::mat::StateRef state) {
       material_points_[gp].set_state(state);
   }
 
   /// Inject the same state into ALL Gauss points.
-  void inject_material_state(const std::vector<fall_n::mat::StateRef>& states) {
+  void set_state(const std::vector<fall_n::mat::StateRef>& states) {
       for (std::size_t gp = 0; gp < material_points_.size(); ++gp) {
           material_points_[gp].set_state(states[gp]);
       }
   }
 
-  [[nodiscard]] bool supports_state_injection() const noexcept {
+  [[nodiscard]] bool can_set_state() const noexcept {
       if (material_points_.empty()) return false;
       return material_points_.front().can_set_state();
   }
@@ -544,13 +544,13 @@ public:
   auto get_current_state(const auto &model) { // CONSTRAIN WITH MODEL CONCEPT
     ensure_dof_cache();
     std::vector<PetscScalar> u(dof_indices_.size());
-    VecGetValues(model.state_vector(), static_cast<PetscInt>(dof_indices_.size()),
+    VecGetValues(model.displacement(), static_cast<PetscInt>(dof_indices_.size()),
                  dof_indices_.data(), u.data());
     return u;
   };
 
   // Templatize this method with an AnalisisT concept
-  auto compute_strain(const Array &X, const auto &model) {
+  auto compute_strain(const coord_type &X, const auto &model) {
     typename MaterialPolicy::StateVariableT e_h;
     using EigenMap = Eigen::Map<Eigen::Vector<double,Eigen::Dynamic>>;
 
@@ -562,18 +562,18 @@ public:
         geometry_, num_nodes(), ndof, X, u_h);
     auto constitutive_kin =
         fall_n::kin::make_measures<KinematicPolicy>(kin);
-    e_h = fall_n::mat::make_strain<StateVariableT>(constitutive_kin);
+    e_h = fall_n::mat::make_strain<strain_type>(constitutive_kin);
 
     return e_h; 
   };
 
   void set_material_point_state(const auto &model) { // CONSTRAIN WITH MODEL CONCEPT
     // Extract element DOFs once — identical to commit_material_state path
-    Eigen::VectorXd u_e = extract_element_dofs(model.state_vector());
+    Eigen::VectorXd u_e = gather(model.displacement());
 
-    for (std::size_t gp = 0; gp < num_integration_points(); ++gp) {
+    for (std::size_t gp = 0; gp < num_points(); ++gp) {
         auto ref_pt = geometry_->xi(gp);
-        Array Xi{};
+        coord_type Xi{};
         for (std::size_t k = 0; k < dim; ++k) Xi[k] = ref_pt[k];
 
         auto kin = KinematicPolicy::template evaluate<dim>(
@@ -581,7 +581,7 @@ public:
         auto constitutive_kin =
             fall_n::kin::make_measures<KinematicPolicy>(kin);
         auto strain =
-            fall_n::mat::make_strain<StateVariableT>(constitutive_kin);
+            fall_n::mat::make_strain<strain_type>(constitutive_kin);
         material_points_[gp].set_strain(std::move(strain));
     }
   };
@@ -589,19 +589,19 @@ public:
   //void get_nodal_strains(){}; //Esto no se puede tan facil si el elemento es multimaterial.
   
   // ================================= Constructors and Destructor =================================
-  ContinuumElement() = delete;
-  ContinuumElement(fall_n::mesh::Cell<dim> *geometry) : geometry_{geometry} {}; // Metodo para setear materiales debe ser llamado despues de la creacion de los elementos.
+  Continuum() = delete;
+  Continuum(fall_n::mesh::Cell<dim> *geometry) : geometry_{geometry} {}; // Metodo para setear materiales debe ser llamado despues de la creacion de los elementos.
 
-  ContinuumElement(fall_n::mesh::Cell<dim> *geometry, MaterialT material) : geometry_{geometry}{
+  Continuum(fall_n::mesh::Cell<dim> *geometry, material_type material) : geometry_{geometry}{
     const auto n_gp = geometry_->num_points();
     material_points_.reserve(n_gp);
     for (std::size_t i = 0; i < n_gp; ++i){
-      material_points_.emplace_back(MaterialPointT{material});
+      material_points_.emplace_back(point_type{material});
     }
-    bind_integration_points();
+    bind_points();
   };
 
-  ~ContinuumElement() = default;
+  ~Continuum() = default;
 }; // ContinuumElement
 
 }  // namespace fall_n::elem

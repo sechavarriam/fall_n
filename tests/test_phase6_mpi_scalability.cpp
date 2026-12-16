@@ -72,7 +72,7 @@ TEST_CASE("DMPlex lives on PETSC_COMM_WORLD") {
     M.fix_x(0.0);
     M.setup();
 
-    DM dm = M.get_plex();
+    DM dm = M.dm();
     REQUIRE(dm != nullptr);
 
     MPI_Comm dm_comm;
@@ -99,7 +99,7 @@ TEST_CASE("local and global vector scatter") {
     M.fix_x(0.0);
     M.setup();
 
-    DM dm = M.get_plex();
+    DM dm = M.dm();
 
     Vec g_vec, l_vec;
     DMCreateGlobalVector(dm, &g_vec);
@@ -148,14 +148,14 @@ TEST_CASE("stiffness is assembled through the local-to-global mapping") {
     M.fix_x(0.0);
     M.setup();
 
-    DM dm = M.get_plex();
+    DM dm = M.dm();
     Mat K;
     DMCreateMatrix(dm, &K);
 
     // Assemble stiffness via the model's element injection
     MatZeroEntries(K);
     for (auto& elem : M.elements())
-        elem.inject_K(K);
+        elem.add_K(K);
     MatAssemblyBegin(K, MAT_FINAL_ASSEMBLY);
     MatAssemblyEnd(K, MAT_FINAL_ASSEMBLY);
 
@@ -183,7 +183,7 @@ TEST_CASE("stiffness is assembled through the local-to-global mapping") {
 
     std::vector<PetscInt> local_idx;
     for (auto& elem : M.elements()) {
-        const auto& idx = elem.get_dof_indices();
+        const auto& idx = elem.dofs();
         local_idx.insert(local_idx.end(), idx.begin(), idx.end());
     }
     const PetscInt max_local_index = local_idx.empty()
@@ -237,10 +237,10 @@ TEST_CASE("SNES solve on PETSC_COMM_WORLD") {
     fall_n::NonlinearAnalysis<Policy> nla(&M);
 
     // Force on the x = 1 face (fx, fy, fz per node)
-    M.apply_node_force(1, 0.1, 0.0, 0.0);
-    M.apply_node_force(3, 0.1, 0.0, 0.0);
-    M.apply_node_force(5, 0.1, 0.0, 0.0);
-    M.apply_node_force(7, 0.1, 0.0, 0.0);
+    M.add_load(1, 0.1, 0.0, 0.0);
+    M.add_load(3, 0.1, 0.0, 0.0);
+    M.add_load(5, 0.1, 0.0, 0.0);
+    M.add_load(7, 0.1, 0.0, 0.0);
 
     bool ok = nla.solve();
     CHECK(ok);
@@ -317,11 +317,11 @@ TEST_CASE("consistent mass is assembled through the local-to-global mapping") {
     M.setup();
     M.set_density(rho);
 
-    DM dm = M.get_plex();
+    DM dm = M.dm();
     Mat mass;
     DMCreateMatrix(dm, &mass);
 
-    M.assemble_mass_matrix(mass);
+    M.assemble_mass(mass);
 
     MatInfo info;
     MatGetInfo(mass, MAT_GLOBAL_SUM, &info);

@@ -47,19 +47,19 @@ template <typename ModelT>
 static double max_z_displacement(const ModelT& M) {
     const PetscScalar* arr;
     PetscInt n;
-    VecGetLocalSize(M.state_vector(), &n);
-    VecGetArrayRead(M.state_vector(), &arr);
+    VecGetLocalSize(M.displacement(), &n);
+    VecGetArrayRead(M.displacement(), &arr);
     double max_uz = 0.0;
     for (PetscInt i = 2; i < n; i += static_cast<PetscInt>(DIM))
         max_uz = std::max(max_uz, std::abs(arr[i]));
-    VecRestoreArrayRead(M.state_vector(), &arr);
+    VecRestoreArrayRead(M.displacement(), &arr);
     return max_uz;
 }
 
 template <typename ModelT>
 static void apply_z_traction(ModelT& M, double total_force) {
     double tz = total_force / A_face;
-    auto& D = M.get_domain();
+    auto& D = M.domain();
     if (!D.has_faces("Load_z1")) {
         D.add_faces_on_plane("Load_z1", 2, L_cube);
     }
@@ -282,8 +282,8 @@ TEST_CASE("internal field snapshot exposes the plastic strain") {
 
     if (!elements.empty()) {
         auto& elem = elements[0];
-        auto& mp   = elem.get_material_point(0);
-        auto  snap = mp.internal_field_snapshot();
+        auto& mp   = elem.material_point(0);
+        auto  snap = mp.snapshot();
 
         CHECK(snap.has_equivalent_plastic_strain());
 
@@ -334,18 +334,18 @@ TEST_CASE("explicit revert after commit preserves the committed state") {
 
     // ── Internal state before revert ──
     auto& elem0 = M.elements()[0];
-    auto  snap_before = elem0.get_material_point(0).internal_field_snapshot();
+    auto  snap_before = elem0.material_point(0).snapshot();
     double eps_p_before = snap_before.has_equivalent_plastic_strain()
                         ? *snap_before.eps_bar_p : 0.0;
 
     // ── Explicit revert ──
     for (auto& elem : M.elements()) {
-        elem.revert_material_state();
+        elem.revert();
     }
 
     // Revert restores the committed state, which the solver has already
     // committed, so nothing changes (idempotent).
-    auto snap_after = elem0.get_material_point(0).internal_field_snapshot();
+    auto snap_after = elem0.material_point(0).snapshot();
     double eps_p_after = snap_after.has_equivalent_plastic_strain()
                        ? *snap_after.eps_bar_p : 0.0;
 
@@ -380,7 +380,7 @@ TEST_CASE("loading leaves accumulated plastic strain") {
     // The model is not unloaded. Material state lives in the elements and is
     // committed after solve_incremental, so the internal snapshot shows the
     // plastic strain that would remain as residual deformation.
-    auto  snap = M.elements()[0].get_material_point(0).internal_field_snapshot();
+    auto  snap = M.elements()[0].material_point(0).snapshot();
     double eps_bar_p = snap.has_equivalent_plastic_strain()
                      ? *snap.eps_bar_p : 0.0;
     INFO("eps_bar_p = " << eps_bar_p);

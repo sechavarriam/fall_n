@@ -60,7 +60,7 @@ run_case_fe2(bool two_way, const std::string& out_dir,
             VecSet(f_ext, 0.0);
             const double d = cfg.displacement(p);
             for (auto nid : slab_corners) {
-                m->update_imposed_value(nid, 0, d);
+                m->set_prescribed(nid, 0, d);
             }
         });
 
@@ -127,7 +127,7 @@ run_case_fe2(bool two_way, const std::string& out_dir,
         const double shear = extract_base_shear_x(model, base_nodes);
         records.push_back({step, p, d, shear});
         hysteresis_rec.on_step(
-            fall_n::StepEvent{step, p, model.state_vector(), nullptr}, model);
+            fall_n::StepEvent{step, p, model.displacement(), nullptr}, model);
         const auto diagnostics = collect_fe2_step_diagnostics(
             model, analysis, damage_crit);
         append_fe2_step_records(
@@ -140,7 +140,7 @@ run_case_fe2(bool two_way, const std::string& out_dir,
         {
             fall_n::vtk::StructuralVTMExporter vtm{
                 model, beam_profile, shell_profile};
-            vtm.set_displacement(model.state_vector());
+            vtm.set_displacement(model.displacement());
             vtm.set_yield_strain(EPS_YIELD);
             const auto vtm_file = std::format(
                 "{}/vtk/table_fe2_{:04d}.vtm", out_dir, step);

@@ -60,7 +60,7 @@ int main()
                 VecSet(f_ext, 0.0);
                 const double d = cfg.displacement(p);
                 for (auto nid : slab_corners) {
-                    m->update_imposed_value(nid, 0, d);
+                    m->set_prescribed(nid, 0, d);
                 }
             });
 

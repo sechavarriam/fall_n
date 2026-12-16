@@ -469,10 +469,10 @@ void apply_building_self_weight(
                 if (!grid.is_node_active(ix, iy, level)
                     || !grid.is_node_active(ix, iy, level + 1))
                     continue;
-                model.apply_node_force(
+                model.add_load(
                     grid.node_id(ix, iy, level),
                     0.0, 0.0, -w_half, 0.0, 0.0, 0.0);
-                model.apply_node_force(
+                model.add_load(
                     grid.node_id(ix, iy, level + 1),
                     0.0, 0.0, -w_half, 0.0, 0.0, 0.0);
             }
@@ -489,10 +489,10 @@ void apply_building_self_weight(
                 const double Lx = grid.x_axes[static_cast<std::size_t>(ix + 1)]
                                 - grid.x_axes[static_cast<std::size_t>(ix)];
                 const double w_half = 0.5 * sw.density * sw.gravity * sw.beam_area * Lx;
-                model.apply_node_force(
+                model.add_load(
                     grid.node_id(ix, iy, level),
                     0.0, 0.0, -w_half, 0.0, 0.0, 0.0);
-                model.apply_node_force(
+                model.add_load(
                     grid.node_id(ix + 1, iy, level),
                     0.0, 0.0, -w_half, 0.0, 0.0, 0.0);
             }
@@ -507,10 +507,10 @@ void apply_building_self_weight(
                 const double Ly = grid.y_axes[static_cast<std::size_t>(iy + 1)]
                                 - grid.y_axes[static_cast<std::size_t>(iy)];
                 const double w_half = 0.5 * sw.density * sw.gravity * sw.beam_area * Ly;
-                model.apply_node_force(
+                model.add_load(
                     grid.node_id(ix, iy, level),
                     0.0, 0.0, -w_half, 0.0, 0.0, 0.0);
-                model.apply_node_force(
+                model.add_load(
                     grid.node_id(ix, iy + 1, level),
                     0.0, 0.0, -w_half, 0.0, 0.0, 0.0);
             }
@@ -528,16 +528,16 @@ void apply_building_self_weight(
                                 - grid.y_axes[static_cast<std::size_t>(iy)];
                 const double w_quarter = 0.25 * sw.density * sw.gravity
                                        * sw.slab_thickness * Lx * Ly;
-                model.apply_node_force(
+                model.add_load(
                     grid.node_id(ix,     iy,     level),
                     0.0, 0.0, -w_quarter, 0.0, 0.0, 0.0);
-                model.apply_node_force(
+                model.add_load(
                     grid.node_id(ix + 1, iy,     level),
                     0.0, 0.0, -w_quarter, 0.0, 0.0, 0.0);
-                model.apply_node_force(
+                model.add_load(
                     grid.node_id(ix,     iy + 1, level),
                     0.0, 0.0, -w_quarter, 0.0, 0.0, 0.0);
-                model.apply_node_force(
+                model.add_load(
                     grid.node_id(ix + 1, iy + 1, level),
                     0.0, 0.0, -w_quarter, 0.0, 0.0, 0.0);
             }

@@ -52,7 +52,7 @@ struct BeamN2Fixture {
     }
 
     auto make_beam() {
-        return fall_n::elem::TimoshenkoBeamN<2>{&geom, mat};
+        return fall_n::elem::TimoshenkoBeam<2>{&geom, mat};
     }
 };
 
@@ -77,7 +77,7 @@ struct RefBeam3DFixture {
     }
 
     auto make_beam() {
-        return fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3>{&geom, mat};
+        return fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>{&geom, mat};
     }
 };
 
@@ -116,7 +116,7 @@ struct BeamN3Fixture {
     }
 
     auto make_beam() {
-        return fall_n::elem::TimoshenkoBeamN<3>{&geom, mat};
+        return fall_n::elem::TimoshenkoBeam<3>{&geom, mat};
     }
 };
 
@@ -143,7 +143,7 @@ struct BeamN4Fixture {
     }
 
     auto make_beam() {
-        return fall_n::elem::TimoshenkoBeamN<4>{&geom, mat};
+        return fall_n::elem::TimoshenkoBeam<4>{&geom, mat};
     }
 };
 
@@ -383,7 +383,7 @@ TEST_CASE("N=3 section access") {
 TEST_CASE("N=3 shear basis") {
     BeamN3Fixture f(5.0);
     auto beam = f.make_beam();
-    const auto& basis = beam.shear_interpolation_basis();
+    const auto& basis = beam.shear_basis();
 
     // N-1 = 2 Gauss points → 2-point (linear) shear basis
     REQUIRE(basis.num_nodes() == 2);
@@ -411,8 +411,8 @@ TEST_CASE("N=3 topology queries") {
     auto beam = f.make_beam();
 
     CHECK(beam.num_nodes() == 3);
-    CHECK(beam.num_integration_points() == 2);
-    CHECK(beam.sieve_id() == 0);
+    CHECK(beam.num_points() == 2);
+    CHECK(beam.plex_id() == 0);
 }
 
 TEST_CASE("N=4 topology queries") {
@@ -420,7 +420,7 @@ TEST_CASE("N=4 topology queries") {
     auto beam = f.make_beam();
 
     CHECK(beam.num_nodes() == 4);
-    CHECK(beam.num_integration_points() == 3);
+    CHECK(beam.num_points() == 3);
 }
 
 TEST_CASE("N=2 topology queries") {
@@ -428,8 +428,8 @@ TEST_CASE("N=2 topology queries") {
     auto beam = f.make_beam();
 
     CHECK(beam.num_nodes() == 2);
-    CHECK(beam.num_integration_points() == 1);
-    CHECK(beam.sieve_id() == 0);
+    CHECK(beam.num_points() == 1);
+    CHECK(beam.plex_id() == 0);
 }
 
 TEST_CASE("N=2 element rejects a quadrature with the wrong point count") {
@@ -446,7 +446,7 @@ TEST_CASE("N=2 element rejects a quadrature with the wrong point count") {
     };
     fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
 
-    CHECK_THROWS_AS(static_cast<void>(fall_n::elem::TimoshenkoBeamN<2>{&geom, mat}), std::invalid_argument);
+    CHECK_THROWS_AS(static_cast<void>(fall_n::elem::TimoshenkoBeam<2>{&geom, mat}), std::invalid_argument);
 }
 
 // ============================================================================
@@ -555,7 +555,7 @@ TEST_CASE("curved N=3 rotation matrix is orthogonal") {
         0.0, R, 0.0
     );
     auto beam = f.make_beam();
-    auto R_mat = beam.rotation_matrix();
+    auto R_mat = beam.rotation();
 
     Eigen::Matrix3d product = R_mat * R_mat.transpose();
     for (int i = 0; i < 3; ++i)

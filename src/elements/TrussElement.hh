@@ -25,27 +25,27 @@
 namespace fall_n::elem {
 
 template <std::size_t Dim = 3, std::size_t NNodes = 2>
-class TrussElement {
+class Truss {
     static_assert(Dim == 2 || Dim == 3, "TrussElement supports 2D or 3D space");
     static_assert(
         NNodes == 2 || NNodes == 3,
         "TrussElement currently supports 2-node and 3-node interpolation");
 
     static constexpr std::size_t num_nodes_ = NNodes;
-    static constexpr std::size_t total_dofs_ = num_nodes_ * Dim;
-    static constexpr int TD = static_cast<int>(total_dofs_);
+    static constexpr std::size_t num_dofs = num_nodes_ * Dim;
+    static constexpr int TD = static_cast<int>(num_dofs);
 
     using BMatrixT = Eigen::Matrix<double, 1, TD>;
     using KMatrixT = Eigen::Matrix<double, TD, TD>;
     using FVectorT = Eigen::Matrix<double, TD, 1>;
 
-    struct AxialQuadratureState {
+    struct PointState {
         BMatrixT B = BMatrixT::Zero();
         std::array<double, num_nodes_> dN_ds{};
-        double strain = 0.0;
-        double measure = 0.0;
-        double weight = 0.0;
-        double weight_measure = 0.0;
+        double eps = 0.0;
+        double detJ = 0.0;
+        double w = 0.0;
+        double dV = 0.0;
     };
 
     fall_n::mesh::Cell<Dim>* geometry_{};
@@ -58,7 +58,7 @@ class TrussElement {
     std::vector<PetscInt> dof_indices_{};
     bool dofs_cached_{false};
 
-    void ensure_geometry_compatibility_() const
+    void check_cell() const
     {
         if (geometry_ == nullptr) {
             throw std::invalid_argument("TrussElement requires a valid geometry.");
@@ -77,7 +77,7 @@ class TrussElement {
         }
     }
 
-    void initialize_material_sites_(fall_n::Material<fall_n::mat::Uniaxial> prototype)
+    void init_materials(fall_n::Material<fall_n::mat::Uniaxial> prototype)
     {
         materials_.clear();
         materials_.reserve(geometry_->num_points());
@@ -86,7 +86,7 @@ class TrussElement {
         }
     }
 
-    void compute_reference_length_()
+    void measure_length()
     {
         reference_length_ = 0.0;
         for (std::size_t gp = 0; gp < geometry_->num_points(); ++gp) {
@@ -102,7 +102,7 @@ class TrussElement {
             return;
         }
         dof_indices_.clear();
-        dof_indices_.reserve(total_dofs_);
+        dof_indices_.reserve(num_dofs);
         for (std::size_t node = 0; node < num_nodes_; ++node) {
             const auto node_dofs = geometry_->node(node).dofs();
             if (node_dofs.size() < Dim) {
@@ -121,27 +121,27 @@ class TrussElement {
         dofs_cached_ = true;
     }
 
-    [[nodiscard]] FVectorT extract_element_dofs_fixed_(Vec u_local)
+    [[nodiscard]] FVectorT gather_fixed(Vec u_local)
     {
         ensure_dof_cache();
         FVectorT u_e = FVectorT::Zero();
         VecGetValues(
             u_local,
-            static_cast<PetscInt>(total_dofs_),
+            static_cast<PetscInt>(num_dofs),
             dof_indices_.data(),
             u_e.data());
         return u_e;
     }
 
-    [[nodiscard]] AxialQuadratureState evaluate_quadrature_state_(
+    [[nodiscard]] PointState evaluate_point(
         std::size_t gp,
         const FVectorT& u_e) const
     {
-        AxialQuadratureState state{};
+        PointState state{};
         const auto xi = geometry_->xi(gp);
-        state.weight = geometry_->weight(gp);
-        state.measure = geometry_->measure_density(xi);
-        state.weight_measure = state.weight * state.measure;
+        state.w = geometry_->weight(gp);
+        state.detJ = geometry_->measure_density(xi);
+        state.dV = state.w * state.detJ;
 
         const auto jacobian = geometry_->jacobian(xi);
         if (jacobian.cols() < 1) {
@@ -184,16 +184,16 @@ class TrussElement {
             }
         }
 
-        state.strain = tangent.dot(displacement_gradient);
+        state.eps = tangent.dot(displacement_gradient);
         if (use_green_lagrange_strain_) {
-            state.strain += 0.5 * displacement_gradient.squaredNorm();
+            state.eps += 0.5 * displacement_gradient.squaredNorm();
         }
         return state;
     }
 
-    void add_green_lagrange_geometric_stiffness_(
+    void add_geometric(
         KMatrixT& K_e,
-        const AxialQuadratureState& state,
+        const PointState& state,
         double axial_stress) const
     {
         if (!use_green_lagrange_strain_) {
@@ -203,7 +203,7 @@ class TrussElement {
         for (std::size_t a = 0; a < num_nodes_; ++a) {
             for (std::size_t b = 0; b < num_nodes_; ++b) {
                 const double coeff =
-                    area_ * state.weight_measure * axial_stress *
+                    area_ * state.dV * axial_stress *
                     state.dN_ds[a] * state.dN_ds[b];
                 for (std::size_t dim = 0; dim < Dim; ++dim) {
                     K_e(
@@ -214,62 +214,62 @@ class TrussElement {
         }
     }
 
-    void commit_material_state_(const FVectorT& u_e)
+    void commit_fixed(const FVectorT& u_e)
     {
         for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
-            const auto state = evaluate_quadrature_state_(gp, u_e);
-            fall_n::mat::Strain<1> strain(state.strain);
+            const auto state = evaluate_point(gp, u_e);
+            fall_n::mat::Strain<1> strain(state.eps);
             materials_[gp].commit(strain);
             materials_[gp].set_strain(std::move(strain));
         }
     }
 
-    [[nodiscard]] std::vector<GaussFieldRecord> collect_gauss_fields_(
+    [[nodiscard]] std::vector<PointRecord> fields_fixed(
         const FVectorT& u_e) const
     {
-        std::vector<GaussFieldRecord> records;
+        std::vector<PointRecord> records;
         records.reserve(materials_.size());
         for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
-            const auto state = evaluate_quadrature_state_(gp, u_e);
+            const auto state = evaluate_point(gp, u_e);
             const auto sigma =
-                materials_[gp].stress(fall_n::mat::Strain<1>{state.strain});
+                materials_[gp].stress(fall_n::mat::Strain<1>{state.eps});
 
-            GaussFieldRecord rec;
-            rec.strain = {state.strain, 0.0, 0.0, 0.0, 0.0, 0.0};
+            PointRecord rec;
+            rec.strain = {state.eps, 0.0, 0.0, 0.0, 0.0, 0.0};
             rec.stress = {sigma.components(), 0.0, 0.0, 0.0, 0.0, 0.0};
-            rec.snapshot = materials_[gp].field_snapshot();
+            rec.fields = materials_[gp].field_snapshot();
             records.push_back(std::move(rec));
         }
         return records;
     }
 
 public:
-    TrussElement(
+    Truss(
         fall_n::mesh::Cell<Dim>* geometry,
         fall_n::Material<fall_n::mat::Uniaxial> material,
         double area)
         : geometry_{geometry}
         , area_{area}
     {
-        ensure_geometry_compatibility_();
-        initialize_material_sites_(std::move(material));
-        compute_reference_length_();
+        check_cell();
+        init_materials(std::move(material));
+        measure_length();
     }
 
-    TrussElement() = delete;
-    ~TrussElement() = default;
+    Truss() = delete;
+    ~Truss() = default;
 
     [[nodiscard]] constexpr std::size_t num_nodes() const noexcept
     {
         return num_nodes_;
     }
 
-    [[nodiscard]] std::size_t num_integration_points() const noexcept
+    [[nodiscard]] std::size_t num_points() const noexcept
     {
         return geometry_->num_points();
     }
 
-    [[nodiscard]] PetscInt sieve_id() const noexcept { return geometry_->plex_id(); }
+    [[nodiscard]] PetscInt plex_id() const noexcept { return geometry_->plex_id(); }
 
     [[nodiscard]] const auto& geometry() const noexcept { return *geometry_; }
     [[nodiscard]] double area() const noexcept { return area_; }
@@ -306,71 +306,71 @@ public:
         return materials_;
     }
 
-    [[nodiscard]] const std::string& physical_group() const noexcept
+    [[nodiscard]] const std::string& group() const noexcept
     {
         return geometry_->group();
     }
 
-    [[nodiscard]] bool has_physical_group() const noexcept
+    [[nodiscard]] bool has_group() const noexcept
     {
         return geometry_->has_group();
     }
 
-    [[nodiscard]] Eigen::VectorXd extract_element_dofs(Vec u_local)
+    [[nodiscard]] Eigen::VectorXd gather(Vec u_local)
     {
-        const auto u_e_fixed = extract_element_dofs_fixed_(u_local);
-        Eigen::VectorXd u_e(total_dofs_);
+        const auto u_e_fixed = gather_fixed(u_local);
+        Eigen::VectorXd u_e(num_dofs);
         u_e = u_e_fixed;
         return u_e;
     }
 
-    void set_num_dof_in_nodes() noexcept
+    void declare_dofs() noexcept
     {
         for (std::size_t node = 0; node < num_nodes_; ++node) {
             geometry_->node(node).set_num_dof(Dim);
         }
     }
 
-    void inject_K(Mat K)
+    void add_K(Mat K)
     {
         ensure_dof_cache();
         KMatrixT K_e = KMatrixT::Zero();
 
         for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
             const auto state =
-                evaluate_quadrature_state_(gp, FVectorT::Zero());
+                evaluate_point(gp, FVectorT::Zero());
             const double E = materials_[gp].tangent()(0, 0);
-            K_e += (area_ * state.weight_measure * E) *
+            K_e += (area_ * state.dV * E) *
                    (state.B.transpose() * state.B);
         }
 
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(K, dof_indices_, K_e));
     }
 
-    void compute_internal_forces(Vec u_local, Vec f_local)
+    void add_internal_force(Vec u_local, Vec f_local)
     {
-        const FVectorT u_e = extract_element_dofs_fixed_(u_local);
+        const FVectorT u_e = gather_fixed(u_local);
         FVectorT f_e = FVectorT::Zero();
 
         for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
-            const auto state = evaluate_quadrature_state_(gp, u_e);
+            const auto state = evaluate_point(gp, u_e);
             const auto sigma =
-                materials_[gp].stress(fall_n::mat::Strain<1>{state.strain});
-            f_e += (area_ * state.weight_measure * sigma.components()) *
+                materials_[gp].stress(fall_n::mat::Strain<1>{state.eps});
+            f_e += (area_ * state.dV * sigma.components()) *
                    state.B.transpose();
         }
 
         ensure_dof_cache();
         VecSetValues(
             f_local,
-            static_cast<PetscInt>(total_dofs_),
+            static_cast<PetscInt>(num_dofs),
             dof_indices_.data(),
             f_e.data(),
             ADD_VALUES);
     }
 
     [[nodiscard]] Eigen::VectorXd
-    compute_internal_force_vector(const Eigen::VectorXd& u_e_dyn)
+    internal_force(const Eigen::VectorXd& u_e_dyn)
     {
         if (u_e_dyn.size() != TD) {
             return {};
@@ -379,32 +379,32 @@ public:
         const FVectorT u_e = u_e_dyn;
         FVectorT f_e = FVectorT::Zero();
         for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
-            const auto state = evaluate_quadrature_state_(gp, u_e);
+            const auto state = evaluate_point(gp, u_e);
             const auto sigma =
-                materials_[gp].stress(fall_n::mat::Strain<1>{state.strain});
-            f_e += (area_ * state.weight_measure * sigma.components()) *
+                materials_[gp].stress(fall_n::mat::Strain<1>{state.eps});
+            f_e += (area_ * state.dV * sigma.components()) *
                    state.B.transpose();
         }
 
-        Eigen::VectorXd out(total_dofs_);
+        Eigen::VectorXd out(num_dofs);
         out = f_e;
         return out;
     }
 
-    void inject_tangent_stiffness(Vec u_local, Mat K)
+    void add_K_T(Vec u_local, Mat K)
     {
-        const FVectorT u_e = extract_element_dofs_fixed_(u_local);
+        const FVectorT u_e = gather_fixed(u_local);
         KMatrixT K_e = KMatrixT::Zero();
 
         for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
-            const auto state = evaluate_quadrature_state_(gp, u_e);
+            const auto state = evaluate_point(gp, u_e);
             const double Et =
-                materials_[gp].tangent(fall_n::mat::Strain<1>{state.strain})(0, 0);
-            K_e += (area_ * state.weight_measure * Et) *
+                materials_[gp].tangent(fall_n::mat::Strain<1>{state.eps})(0, 0);
+            K_e += (area_ * state.dV * Et) *
                    (state.B.transpose() * state.B);
             const auto sigma =
-                materials_[gp].stress(fall_n::mat::Strain<1>{state.strain});
-            add_green_lagrange_geometric_stiffness_(
+                materials_[gp].stress(fall_n::mat::Strain<1>{state.eps});
+            add_geometric(
                 K_e, state, sigma.components());
         }
 
@@ -413,7 +413,7 @@ public:
     }
 
     [[nodiscard]] Eigen::MatrixXd
-    compute_tangent_stiffness_matrix(const Eigen::VectorXd& u_e_dyn)
+    K_T(const Eigen::VectorXd& u_e_dyn)
     {
         if (u_e_dyn.size() != TD) {
             return {};
@@ -422,59 +422,59 @@ public:
         const FVectorT u_e = u_e_dyn;
         KMatrixT K_e = KMatrixT::Zero();
         for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
-            const auto state = evaluate_quadrature_state_(gp, u_e);
+            const auto state = evaluate_point(gp, u_e);
             const double Et =
-                materials_[gp].tangent(fall_n::mat::Strain<1>{state.strain})(0, 0);
-            K_e += (area_ * state.weight_measure * Et) *
+                materials_[gp].tangent(fall_n::mat::Strain<1>{state.eps})(0, 0);
+            K_e += (area_ * state.dV * Et) *
                    (state.B.transpose() * state.B);
             const auto sigma =
-                materials_[gp].stress(fall_n::mat::Strain<1>{state.strain});
-            add_green_lagrange_geometric_stiffness_(
+                materials_[gp].stress(fall_n::mat::Strain<1>{state.eps});
+            add_geometric(
                 K_e, state, sigma.components());
         }
 
-        Eigen::MatrixXd out(total_dofs_, total_dofs_);
+        Eigen::MatrixXd out(num_dofs, num_dofs);
         out = K_e;
         return out;
     }
 
-    [[nodiscard]] const std::vector<PetscInt>& get_dof_indices()
+    [[nodiscard]] const std::vector<PetscInt>& dofs()
     {
         ensure_dof_cache();
         return dof_indices_;
     }
 
-    void commit_material_state(Vec u_local)
+    void commit(Vec u_local)
     {
-        const FVectorT u_e = extract_element_dofs_fixed_(u_local);
-        commit_material_state_(u_e);
+        const FVectorT u_e = gather_fixed(u_local);
+        commit_fixed(u_e);
     }
 
-    void commit_material_state(const Eigen::VectorXd& u_e_dyn)
+    void commit(const Eigen::VectorXd& u_e_dyn)
     {
         if (u_e_dyn.size() != TD) {
             throw std::invalid_argument(
                 "TrussElement local commit requires an element vector with the exact truss DOF count.");
         }
         const FVectorT u_e = u_e_dyn;
-        commit_material_state_(u_e);
+        commit_fixed(u_e);
     }
 
-    void revert_material_state()
+    void revert()
     {
         for (auto& material : materials_) {
             material.revert();
         }
     }
 
-    void inject_material_state(fall_n::mat::StateRef state)
+    void set_state(fall_n::mat::StateRef state)
     {
         for (auto& material : materials_) {
             material.set_state(state);
         }
     }
 
-    [[nodiscard]] bool supports_state_injection() const noexcept
+    [[nodiscard]] bool can_set_state() const noexcept
     {
         return !materials_.empty() &&
                std::ranges::all_of(
@@ -484,14 +484,14 @@ public:
                    });
     }
 
-    [[nodiscard]] std::vector<GaussFieldRecord> collect_gauss_fields(Vec u_local) const
+    [[nodiscard]] std::vector<PointRecord> fields(Vec u_local) const
     {
-        auto& self = const_cast<TrussElement&>(*this);
-        const FVectorT u_e = self.extract_element_dofs_fixed_(u_local);
-        return collect_gauss_fields_(u_e);
+        auto& self = const_cast<Truss&>(*this);
+        const FVectorT u_e = self.gather_fixed(u_local);
+        return fields_fixed(u_e);
     }
 
-    [[nodiscard]] std::vector<GaussFieldRecord> collect_gauss_fields(
+    [[nodiscard]] std::vector<PointRecord> fields(
         const Eigen::VectorXd& u_e_dyn) const
     {
         if (u_e_dyn.size() != TD) {
@@ -499,13 +499,13 @@ public:
                 "TrussElement local Gauss-field extraction requires an element vector with the exact truss DOF count.");
         }
         const FVectorT u_e = u_e_dyn;
-        return collect_gauss_fields_(u_e);
+        return fields_fixed(u_e);
     }
 
     void set_density(double rho) noexcept { density_ = rho; }
     [[nodiscard]] double density() const noexcept { return density_; }
 
-    void inject_mass(Mat M)
+    void add_mass(Mat M)
     {
         if (density_ <= 0.0) {
             return;
@@ -538,13 +538,13 @@ public:
 };
 
 static_assert(
-    FiniteElement<TrussElement<3>>,
+    FiniteElement<Truss<3>>,
     "TrussElement<3> must satisfy the FiniteElement concept");
 static_assert(
-    FiniteElement<TrussElement<2>>,
+    FiniteElement<Truss<2>>,
     "TrussElement<2> must satisfy the FiniteElement concept");
 static_assert(
-    FiniteElement<TrussElement<3, 3>>,
+    FiniteElement<Truss<3, 3>>,
     "TrussElement<3,3> must satisfy the FiniteElement concept");
 
 }  // namespace fall_n::elem

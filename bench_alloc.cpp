@@ -149,15 +149,15 @@ int main(int argc, char** argv)
             mat::CyclicCrackBand3D{30.0, 30000.0, 0.2, 3.0, 0.06, 60.0}},
         mat::InelasticUpdate{}};
 
-    using ContElem = elem::ContinuumElement<mat::Solid3D, 3, kin::SmallStrain>;
+    using ContElem = elem::Continuum<mat::Solid3D, 3, kin::SmallStrain>;
     ContElem elem{&geo, material};
 
     Eigen::VectorXd u_e(static_cast<Eigen::Index>(ndof));
     for (Eigen::Index i = 0; i < u_e.size(); ++i)
         u_e(i) = 1.0e-4 * static_cast<double>((i % 7) - 3);
 
-    auto K_warm = elem.compute_tangent_stiffness_matrix(u_e);
-    auto f_warm = elem.compute_internal_force_vector(u_e);
+    auto K_warm = elem.K_T(u_e);
+    auto f_warm = elem.internal_force(u_e);
 
     std::println("Heap traffic on the assembly path (measured):");
 
@@ -187,17 +187,17 @@ int main(int argc, char** argv)
     }
     {
         reset();
-        auto ct = elem.get_material_point(0).tangent();
+        auto ct = elem.material_point(0).tangent();
         report("material tangent call, one Gauss point");
         if (ct(0, 0) == 12345.0) std::println("");
     }
 
     reset();
-    auto K_e = elem.compute_tangent_stiffness_matrix(u_e);
+    auto K_e = elem.K_T(u_e);
     const auto tan = report("compute_tangent_stiffness_matrix, 27 gp");
 
     reset();
-    auto f_e = elem.compute_internal_force_vector(u_e);
+    auto f_e = elem.internal_force(u_e);
     const auto res = report("compute_internal_force_vector, 27 gp");
 
     reset();
@@ -280,7 +280,7 @@ int main(int argc, char** argv)
         kin.F = math::Tensor2<DIM>::identity();
         kin.detF = 1.0;
         auto ckin = kin::make_measures<kin::SmallStrain>(kin);
-        return elem.get_material_point(gp).tangent(ckin);
+        return elem.material_point(gp).tangent(ckin);
     };
 
     // (B) fixed-size B, expression exactly as the element writes it today
@@ -384,7 +384,7 @@ int main(int argc, char** argv)
     // ── timings ─────────────────────────────────────────────────────────────
     double sink = 0.0;
     const auto t0 = Clock::now();
-    for (int r = 0; r < reps; ++r) { auto K = elem.compute_tangent_stiffness_matrix(u_e); sink += K(0, 0); }
+    for (int r = 0; r < reps; ++r) { auto K = elem.K_T(u_e); sink += K(0, 0); }
     const auto t1 = Clock::now();
     for (int r = 0; r < reps; ++r) { assemble_fix_same(); sink += K_fix_same(0, 0); }
     const auto t2 = Clock::now();

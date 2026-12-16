@@ -529,7 +529,7 @@ private:
     void ensure_mesh_loaded() {
         if (mesh_loaded_) return;
 
-        auto& domain = model_->get_domain();
+        auto& domain = model_->domain();
 
         // ── Nodes ────────────────────────────────────────────────────────
         mesh_points_->SetNumberOfPoints(
@@ -588,7 +588,7 @@ private:
     void ensure_gauss_loaded() {
         if (gauss_loaded_) return;
 
-        auto& domain = model_->get_domain();
+        auto& domain = model_->domain();
         const auto n_gp = domain.num_integration_points();
 
         gauss_points_->SetNumberOfPoints(static_cast<vtkIdType>(n_gp));
@@ -830,7 +830,7 @@ private:
 
         // Use domain geometry directly — works for both SingleElementPolicy
         // and MultiElementPolicy (FEM_Element doesn't expose get_geometry()).
-        const auto& domain = model_->get_domain();
+        const auto& domain = model_->domain();
         std::vector<double> gauss_displacement;
         gauss_displacement.resize(domain.num_integration_points() * dim, 0.0);
 
@@ -1051,7 +1051,7 @@ private:
                              const std::vector<double>& gauss_data,
                              int ncomp)
     {
-        auto& domain = model_->get_domain();
+        auto& domain = model_->domain();
         const auto num_nodes = domain.num_nodes();
 
         std::vector<double> nodal_sum(num_nodes * ncomp, 0.0);
@@ -1060,9 +1060,9 @@ private:
         std::size_t gp_offset = 0;
 
         for (auto& element : model_->elements()) {
-            auto* geom = element.get_geometry();
+            auto* geom = element.cell();
             const auto nn   = element.num_nodes();
-            const auto ngp  = element.num_integration_points();
+            const auto ngp  = element.num_points();
 
             for (std::size_t g = 0; g < ngp; ++g) {
                 auto   xi   = geom->xi(g);
@@ -1129,7 +1129,7 @@ private:
                               const std::vector<double>& gauss_data,
                               int ncomp)
     {
-        auto& domain = model_->get_domain();
+        auto& domain = model_->domain();
         const auto num_nodes = domain.num_nodes();
 
         std::vector<double> nodal_sum(num_nodes * ncomp, 0.0);
@@ -1138,9 +1138,9 @@ private:
         std::size_t gp_offset = 0;
 
         for (auto& element : model_->elements()) {
-            auto* geom = element.get_geometry();
+            auto* geom = element.cell();
             const auto nn   = element.num_nodes();
-            const auto ngp  = element.num_integration_points();
+            const auto ngp  = element.num_points();
 
             // ── Element volume and volume-averaged field ─────────────
             double Ve = 0.0;
@@ -1202,7 +1202,7 @@ private:
                                          const std::vector<double>& gauss_data,
                                          int ncomp)
     {
-        auto& domain = model_->get_domain();
+        auto& domain = model_->domain();
         const auto num_nodes = domain.num_nodes();
 
         std::vector<double> nodal_sum(num_nodes * ncomp, 0.0);
@@ -1262,19 +1262,19 @@ private:
                                 const std::vector<double>& gauss_data,
                                 int ncomp)
     {
-        auto& domain = model_->get_domain();
+        auto& domain = model_->domain();
         const auto num_nodes = domain.num_nodes();
 
         std::vector<std::size_t> patch_sizes(num_nodes, 0);
         for (const auto& element : model_->elements()) {
-            const auto* geom = element.get_geometry();
+            const auto* geom = element.cell();
             if (geom == nullptr) {
                 spr_average_to_nodes(name, gauss_data, ncomp);
                 return;
             }
 
             const auto nn = element.num_nodes();
-            const auto ngp = element.num_integration_points();
+            const auto ngp = element.num_points();
             for (std::size_t i = 0; i < nn; ++i) {
                 patch_sizes[geom->node_id(i)] += ngp;
             }
@@ -1287,9 +1287,9 @@ private:
 
         std::size_t gp_offset = 0;
         for (const auto& element : model_->elements()) {
-            const auto* geom = element.get_geometry();
+            const auto* geom = element.cell();
             const auto nn = element.num_nodes();
-            const auto ngp = element.num_integration_points();
+            const auto ngp = element.num_points();
 
             for (std::size_t g = 0; g < ngp; ++g) {
                 const auto xi = geom->xi(g);
@@ -1347,9 +1347,9 @@ private:
             return *requested;
         }
 
-        if constexpr (requires(const element_type& e) { e.get_geometry(); }) {
+        if constexpr (requires(const element_type& e) { e.cell(); }) {
             for (const auto& element : model_->elements()) {
-                const auto* geom = element.get_geometry();
+                const auto* geom = element.cell();
                 if (geom == nullptr) {
                     return MaterialFieldProjection::VolumeWeightedAveraging;
                 }
@@ -1438,7 +1438,7 @@ public:
 
     void ensure_gauss_damage_crack_diagnostics()
     {
-        const auto n_gp = model_->get_domain().num_integration_points();
+        const auto n_gp = model_->domain().num_integration_points();
 
         const auto add_scalar_if_missing =
             [&](std::string name, double value) {
@@ -1512,7 +1512,7 @@ public:
     //
 
     void set_displacement() {
-        set_displacement(model_->state_vector());
+        set_displacement(model_->displacement());
     }
 
     void set_displacement(Vec u_local) {
@@ -1525,11 +1525,11 @@ public:
         FieldBuffer fb;
         fb.name = "displacement";
         fb.num_components = static_cast<int>(dim);
-        fb.data.assign(model_->get_domain().num_nodes() * dim, 0.0);
+        fb.data.assign(model_->domain().num_nodes() * dim, 0.0);
 
-        for (const auto& node : model_->get_domain().nodes()) {
+        for (const auto& node : model_->domain().nodes()) {
             const auto node_id = node.id();
-            if (node_id >= model_->get_domain().num_nodes()) {
+            if (node_id >= model_->domain().num_nodes()) {
                 continue;
             }
             const auto dofs = node.dofs();
@@ -1545,7 +1545,7 @@ public:
         VecRestoreArrayRead(u_local, &u);
 
         if (point_transform_enabled_) {
-            const auto n = model_->get_domain().num_nodes();
+            const auto n = model_->domain().num_nodes();
             for (std::size_t node = 0; node < n; ++node) {
                 Eigen::Vector3d v = Eigen::Vector3d::Zero();
                 for (std::size_t d = 0; d < dim; ++d) {
@@ -1562,7 +1562,7 @@ public:
         }
 
         if (displacement_offset_enabled_) {
-            const auto n = model_->get_domain().num_nodes();
+            const auto n = model_->domain().num_nodes();
             for (std::size_t node = 0; node < n; ++node) {
                 for (std::size_t d = 0; d < dim; ++d) {
                     fb.data[node * dim + d] +=
@@ -1614,7 +1614,7 @@ public:
         if constexpr (requires(element_type e) { e.material_points(); }) {
             clear_material_field_buffers();
 
-            auto& domain  = model_->get_domain();
+            auto& domain  = model_->domain();
             const auto total_gp = domain.num_integration_points();
             const auto resolved_strategy =
                 resolve_material_field_projection(requested_strategy);
@@ -1657,7 +1657,7 @@ public:
                 };
                 Eigen::VectorXd u_e;
                 if constexpr (reports)
-                    u_e = element.reported_stress_input(model_->state_vector());
+                    u_e = element.reported_stress_input(model_->displacement());
                 std::size_t gp = 0;
 
                 for (const auto& mp : mat_points) {
@@ -1684,7 +1684,7 @@ public:
                     //    InternalFieldSnapshot — the snapshot itself is
                     //    detected at compile time in OwningMaterialModel,
                     //    here we just inspect the optionals) ─────────────
-                    auto snap = mp.internal_field_snapshot();
+                    auto snap = mp.snapshot();
 
                     if (snap.has_plastic_strain()) {
                         has_plastic_strain = true;
@@ -1916,12 +1916,12 @@ public:
         //  records; their Gauss slots are zero-filled.
         //
         else if constexpr (requires(const element_type& e, Vec u) {
-                               { e.collect_gauss_fields(u) };
+                               { e.fields(u) };
                            })
         {
             clear_material_field_buffers();
 
-            auto& domain   = model_->get_domain();
+            auto& domain   = model_->domain();
             const auto total_gp = domain.num_integration_points();
 
             std::vector<double> strain_buf;
@@ -1955,8 +1955,8 @@ public:
 
             std::size_t elem_idx = 0;
             for (const auto& element : model_elements) {
-                auto records = element.collect_gauss_fields(
-                    model_->state_vector());
+                auto records = element.fields(
+                    model_->displacement());
 
                 // Use the domain geometry's GP count (which matches
                 // the VTK point cloud) rather than the element's
@@ -2000,7 +2000,7 @@ public:
                             c < static_cast<int>(rec.stress.size())
                                 ? rec.stress[c] : 0.0);
 
-                    const auto& snap = rec.snapshot;
+                    const auto& snap = rec.fields;
 
                     if (snap.has_plastic_strain()) {
                         has_plastic_strain = true;
@@ -2318,7 +2318,7 @@ public:
         detach_gauss_exported_arrays();
 
         if (gauss_metadata_enabled_) {
-            const auto n_gp = model_->get_domain().num_integration_points();
+            const auto n_gp = model_->domain().num_integration_points();
             std::vector<double> gauss_id(n_gp, 0.0);
             std::vector<double> element_id(n_gp, 0.0);
             std::vector<double> material_id(n_gp, gauss_material_id_);
@@ -2326,7 +2326,7 @@ public:
             std::vector<double> parent_element_id(
                 n_gp, gauss_parent_element_id_);
 
-            for (const auto& elem : model_->get_domain().cells()) {
+            for (const auto& elem : model_->domain().cells()) {
                 for (const auto& gp : elem.integration_points()) {
                     const auto id = static_cast<std::size_t>(gp.id());
                     if (id >= n_gp) {

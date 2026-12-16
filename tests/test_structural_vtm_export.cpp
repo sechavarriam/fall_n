@@ -23,7 +23,7 @@
 
 namespace {
 
-using BeamElem = fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3>;
+using BeamElem = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>;
 using ShellElem = ShellElement<fall_n::mat::Shell3D>;
 
 struct BeamFixture {
@@ -57,7 +57,7 @@ struct MockBeamModel {
     std::vector<BeamElem> elements_{};
 
     const auto& elements() const noexcept { return elements_; }
-    Vec state_vector() const noexcept { return nullptr; }
+    Vec displacement() const noexcept { return nullptr; }
 };
 
 struct ShellFixture {
@@ -90,7 +90,7 @@ struct MockShellModel {
     std::vector<ShellElem> elements_{};
 
     const auto& elements() const noexcept { return elements_; }
-    Vec state_vector() const noexcept { return nullptr; }
+    Vec displacement() const noexcept { return nullptr; }
 };
 
 // The values of a field-data string array; empty when the array is absent.

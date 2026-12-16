@@ -98,7 +98,7 @@ TEST_CASE("section_snapshots of a fiber beam carry fibers") {
         .tie_fy = 420.0,
     });
 
-    fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational> beam{&fix.geom, col_section};
+    fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational> beam{&fix.geom, col_section};
     fall_n::elem::StructuralElement se{beam};
 
     auto snapshots = se.section_snapshots();
@@ -122,7 +122,7 @@ TEST_CASE("section_snapshots of an elastic beam carry beam data and no fibers") 
     fall_n::mat::TimoshenkoBeamMaterial3D mat_inst{200000.0, 80000.0, 0.01, 8.33e-6, 8.33e-6, 1.41e-5, 5.0/6.0, 5.0/6.0};
     fall_n::Material<fall_n::mat::Timoshenko3D> material{mat_inst, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation> beam{&fix.geom, material};
+    fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation> beam{&fix.geom, material};
     fall_n::elem::StructuralElement se{beam};
 
     auto snapshots = se.section_snapshots();
@@ -145,7 +145,7 @@ TEST_CASE("MaxStrainDamageCriterion reports no damage at zero displacement") {
         .tie_fy = 420.0,
     });
 
-    fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational> beam{&fix.geom, col_section};
+    fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational> beam{&fix.geom, col_section};
     fall_n::elem::StructuralElement se{beam};
 
     const double eps_y = 420.0 / 200000.0;
@@ -176,7 +176,7 @@ TEST_CASE("CallableDamageCriterion injects a user criterion") {
     BeamFixture3D fix;
     fall_n::mat::TimoshenkoBeamMaterial3D mat_inst{200000.0, 80000.0, 0.01, 8.33e-6, 8.33e-6, 1.41e-5, 5.0/6.0, 5.0/6.0};
     fall_n::Material<fall_n::mat::Timoshenko3D> material{mat_inst, fall_n::mat::ElasticUpdate{}};
-    fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation> beam{&fix.geom, material};
+    fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation> beam{&fix.geom, material};
     fall_n::elem::StructuralElement se{beam};
 
     auto info = custom.evaluate_element(se, 42, nullptr);
@@ -214,7 +214,7 @@ TEST_CASE("section_snapshots of an elastic shell carry shell data and no fibers"
 
     fall_n::mat::MindlinShellMaterial slab{25000.0, 0.2, 0.15};
     auto slab_material = fall_n::Material<fall_n::mat::Shell3D>{slab, fall_n::mat::ElasticUpdate{}};
-    fall_n::elem::MITC4Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational> shell{&fix.geom, slab_material};
+    fall_n::elem::MITC4<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational> shell{&fix.geom, slab_material};
 
     fall_n::elem::StructuralElement se{shell};
 

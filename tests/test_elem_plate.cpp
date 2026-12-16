@@ -170,11 +170,11 @@ Deflection solve_plate(int cells, double t) {
         for (int i = 0; i < count; ++i) {
             if (!on_edge(i) && !on_edge(j)) continue;
             const std::size_t node = id(i, j);
-            model.constrain_dof(node, 0);
-            model.constrain_dof(node, 1);
-            model.constrain_dof(node, 2);
-            if (on_edge(i)) model.constrain_dof(node, 3);
-            if (on_edge(j)) model.constrain_dof(node, 4);
+            model.prescribe(node, 0);
+            model.prescribe(node, 1);
+            model.prescribe(node, 2);
+            if (on_edge(i)) model.prescribe(node, 3);
+            if (on_edge(j)) model.prescribe(node, 4);
         }
     }
     model.setup();
@@ -196,7 +196,7 @@ Deflection solve_plate(int cells, double t) {
             total += load[node];
             // Edge loads go straight into the supports.
             if (on_edge(i) || on_edge(j)) continue;
-            model.apply_node_force(node, 0.0, 0.0, load[node], 0.0, 0.0, 0.0);
+            model.add_load(node, 0.0, 0.0, load[node], 0.0, 0.0, 0.0);
         }
     }
     CHECK_NEAR(total, pressure * side * side, 1.0e-12);
@@ -206,11 +206,11 @@ Deflection solve_plate(int cells, double t) {
 
     std::vector<double> w(static_cast<std::size_t>(count * count));
     const PetscScalar* values = nullptr;
-    VecGetArrayRead(model.state_vector(), &values);
+    VecGetArrayRead(model.displacement(), &values);
     for (std::size_t node = 0; node < w.size(); ++node) {
-        w[node] = static_cast<double>(values[model.get_domain().node(node).dofs()[2]]);
+        w[node] = static_cast<double>(values[model.domain().node(node).dofs()[2]]);
     }
-    VecRestoreArrayRead(model.state_vector(), &values);
+    VecRestoreArrayRead(model.displacement(), &values);
 
     Deflection out;
     out.centre = w[id(count / 2, count / 2)];
@@ -307,7 +307,7 @@ TEST_CASE("Navier series reproduces the tabulated deflection coefficient of a sq
 // and the rotations stay unloaded. The nodal forces of a uniform pressure q on the plate
 // add up to q times its area.
 TEST_CASE("surface traction on six-DOF shell nodes loads only the translations") {
-    using PolicyT = SingleElementPolicy<fall_n::elem::MITC4Shell<>>;
+    using PolicyT = SingleElementPolicy<fall_n::elem::MITC4<>>;
     using ModelT  = fall_n::Model<fall_n::mat::Shell3D, fall_n::kin::shell::SmallRotation, 6, PolicyT>;
     constexpr int cells = 2;
     constexpr int count = cells + 1;
@@ -341,7 +341,7 @@ TEST_CASE("surface traction on six-DOF shell nodes loads only the translations")
     REQUIRE(D.node(0).dofs().size() == 6);
 
     fall_n::bc::apply_traction<3>(D.cells(), std::array<double, 3>{0.0, 0.0, pressure},
-                                    model.force_vector());
+                                    model.loads());
 
     std::vector<double> expected(static_cast<std::size_t>(count * count), 0.0);
     for (std::size_t e = 0; e < D.num_cells(); ++e) {
@@ -353,7 +353,7 @@ TEST_CASE("surface traction on six-DOF shell nodes loads only the translations")
     }
 
     const PetscScalar* values = nullptr;
-    VecGetArrayRead(model.force_vector(), &values);
+    VecGetArrayRead(model.loads(), &values);
     double total = 0.0, worst_w = 0.0, worst_other = 0.0;
     for (std::size_t node = 0; node < expected.size(); ++node) {
         const auto dofs = D.node(node).dofs();
@@ -363,43 +363,43 @@ TEST_CASE("surface traction on six-DOF shell nodes loads only the translations")
         for (const std::size_t k : {0, 1, 3, 4, 5})
             worst_other = std::max(worst_other, std::abs(static_cast<double>(values[dofs[k]])));
     }
-    VecRestoreArrayRead(model.force_vector(), &values);
+    VecRestoreArrayRead(model.loads(), &values);
     CHECK_NEAR(total, pressure * side * side, 1.0e-12);
     CHECK(worst_w < 1.0e-14);
     CHECK(worst_other == 0.0);
 }
 
 TEST_CASE("MITC4 simply supported plate converges to the Navier solution without locking") {
-    run_refinement<fall_n::elem::MITC4Shell<>, 1>("MITC4");
+    run_refinement<fall_n::elem::MITC4<>, 1>("MITC4");
 }
 
 TEST_CASE("MITC9 simply supported plate converges to the Navier solution without locking") {
-    run_refinement<fall_n::elem::MITC9Shell<>, 2>("MITC9");
+    run_refinement<fall_n::elem::MITC9<>, 2>("MITC9");
 }
 
 TEST_CASE("MITC4 and MITC9 coarse meshes do not lock on a very thin plate") {
-    run_thin<fall_n::elem::MITC4Shell<>, 1>("MITC4");
-    run_thin<fall_n::elem::MITC9Shell<>, 2>("MITC9");
+    run_thin<fall_n::elem::MITC4<>, 1>("MITC4");
+    run_thin<fall_n::elem::MITC9<>, 2>("MITC9");
 }
 
 TEST_CASE("MITC4 plate deflection is mirror-symmetric") {
-    run_mirror<fall_n::elem::MITC4Shell<>, 1>("MITC4");
+    run_mirror<fall_n::elem::MITC4<>, 1>("MITC4");
 }
 
 // The MITC9 assumed shear interpolates each component at six tying points; with the
 // weights indexed like the tying points the element is symmetric under reflections.
 TEST_CASE("MITC9 plate deflection is mirror-symmetric") {
-    run_mirror<fall_n::elem::MITC9Shell<>, 2>("MITC9");
+    run_mirror<fall_n::elem::MITC9<>, 2>("MITC9");
 }
 
 TEST_CASE("MITC16 simply supported plate converges to the Navier solution without locking") {
-    run_refinement<fall_n::elem::MITC16Shell<>, 3>("MITC16");
+    run_refinement<fall_n::elem::MITC16<>, 3>("MITC16");
 }
 
 TEST_CASE("MITC16 coarse mesh does not lock on a very thin plate") {
-    run_thin<fall_n::elem::MITC16Shell<>, 3>("MITC16");
+    run_thin<fall_n::elem::MITC16<>, 3>("MITC16");
 }
 
 TEST_CASE("MITC16 plate deflection is mirror-symmetric") {
-    run_mirror<fall_n::elem::MITC16Shell<>, 3>("MITC16");
+    run_mirror<fall_n::elem::MITC16<>, 3>("MITC16");
 }

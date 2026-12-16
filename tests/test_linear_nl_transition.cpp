@@ -65,14 +65,14 @@ TEST_CASE("displacement threshold director pauses dynamic analysis") {
     // Apply a constant force on x=1 face to drive displacement
     const double f_per_node = 0.5;
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
-        model->apply_node_force(id, f_per_node, 0.0, 0.0);
+        model->add_load(id, f_per_node, 0.0, 0.0);
 
     DynA dyn{model.get()};
     dyn.set_time_step(0.01);
 
     // Force evaluator: constant load
     dyn.set_force_function([&](double /*t*/, Vec f_ext) {
-        DM dm = model->get_plex();
+        DM dm = model->dm();
         Vec f_local;
         DMGetLocalVector(dm, &f_local);
         VecSet(f_local, 0.0);
@@ -123,7 +123,7 @@ TEST_CASE("transition report captures the trigger details") {
 
     // Apply force to get measurable displacement
     dyn.set_force_function([&](double /*t*/, Vec f_ext) {
-        DM dm = model->get_plex();
+        DM dm = model->dm();
         Vec f_local;
         DMGetLocalVector(dm, &f_local);
         VecSet(f_local, 0.0);
@@ -184,7 +184,7 @@ TEST_CASE("state transfer between two models") {
     DynA dyn_a{model_a.get()};
     dyn_a.set_time_step(0.01);
     dyn_a.set_force_function([&](double /*t*/, Vec f_ext) {
-        DM dm = model_a->get_plex();
+        DM dm = model_a->dm();
         Vec f_local;
         DMGetLocalVector(dm, &f_local);
         VecSet(f_local, 0.0);
@@ -267,7 +267,7 @@ TEST_CASE("analysis director pipeline with a threshold transition") {
     director.add_phase("elastic_dynamic", [&](const fall_n::AnalysisState&) {
         dyn_a.set_time_step(0.01);
         dyn_a.set_force_function([&](double /*t*/, Vec f_ext) {
-            DM dm = raw->get_plex();
+            DM dm = raw->dm();
             Vec f_local;
             DMGetLocalVector(dm, &f_local);
             VecSet(f_local, 0.0);
@@ -336,7 +336,7 @@ TEST_CASE("exceedance report identifies the affected nodes") {
     dyn.set_time_step(0.01);
 
     dyn.set_force_function([&](double /*t*/, Vec f_ext) {
-        DM dm = model->get_plex();
+        DM dm = model->dm();
         Vec f_local;
         DMGetLocalVector(dm, &f_local);
         VecSet(f_local, 0.0);
@@ -409,7 +409,7 @@ TEST_CASE("three-phase pipeline of preload, elastic dynamics and continuation") 
 
     const double f_per_node = 0.25;
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
-        model->apply_node_force(id, f_per_node, 0.0, 0.0);
+        model->add_load(id, f_per_node, 0.0, 0.0);
 
     auto* raw = model.get();
 
@@ -494,7 +494,7 @@ TEST_CASE("analysis completes when the threshold is not reached") {
 
     // Very small force — displacement will stay tiny
     dyn.set_force_function([&](double /*t*/, Vec f_ext) {
-        DM dm = model->get_plex();
+        DM dm = model->dm();
         Vec f_local;
         DMGetLocalVector(dm, &f_local);
         VecSet(f_local, 0.0);

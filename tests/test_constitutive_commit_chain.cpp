@@ -205,11 +205,11 @@ TEST_CASE("SNES single-step solve with commit") {
     // Apply moderate uniaxial tension on x=1 face
     const double f_per_node = 0.02 / 4.0;
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
-        M.apply_node_force(id, f_per_node, 0.0, 0.0);
+        M.add_load(id, f_per_node, 0.0, 0.0);
 
     // Verify initial state is zero
     PetscReal init_norm;
-    VecNorm(M.state_vector(), NORM_2, &init_norm);
+    VecNorm(M.displacement(), NORM_2, &init_norm);
     CHECK(init_norm < 1e-12);
 
     // Solve
@@ -220,7 +220,7 @@ TEST_CASE("SNES single-step solve with commit") {
 
     // the state is updated after convergence
     PetscReal final_norm;
-    VecNorm(M.state_vector(), NORM_2, &final_norm);
+    VecNorm(M.displacement(), NORM_2, &final_norm);
     CHECK(final_norm > 1e-12);
 
     // a linear problem converges in at most 2 iterations
@@ -247,7 +247,7 @@ TEST_CASE("incremental solve commit chain over three steps") {
     // Moderate uniaxial tension
     const double f_per_node = 1.0 / 4.0;
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
-        M.apply_node_force(id, f_per_node, 0.0, 0.0);
+        M.add_load(id, f_per_node, 0.0, 0.0);
 
     fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
     bool all_ok = nl.solve_incremental(3);
@@ -255,6 +255,6 @@ TEST_CASE("incremental solve commit chain over three steps") {
 
     // Verify solution is non-trivial
     PetscReal norm;
-    VecNorm(M.state_vector(), NORM_2, &norm);
+    VecNorm(M.displacement(), NORM_2, &norm);
     CHECK(norm > 1e-12);
 }

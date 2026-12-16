@@ -49,34 +49,34 @@ class StructuralElement {
 
     // ── Inner concept (virtual interface) ─────────────────────────
 
-    struct Concept {
-        virtual ~Concept() = default;
-        virtual std::unique_ptr<Concept> clone() const = 0;
+    struct Interface {
+        virtual ~Interface() = default;
+        virtual std::unique_ptr<Interface> clone() const = 0;
 
         // Assembly interface (mirrors FiniteElement concept)
-        virtual void set_num_dof_in_nodes()                 = 0;
-        virtual void inject_K(Mat K)                        = 0;
-        virtual void compute_internal_forces(Vec u, Vec f)  = 0;
-        virtual void inject_tangent_stiffness(Vec u, Mat K) = 0;
-        virtual void commit_material_state(Vec u)           = 0;
-        virtual void revert_material_state()                = 0;
+        virtual void declare_dofs()                 = 0;
+        virtual void add_K(Mat K)                        = 0;
+        virtual void add_internal_force(Vec u, Vec f)  = 0;
+        virtual void add_K_T(Vec u, Mat K) = 0;
+        virtual void commit(Vec u)           = 0;
+        virtual void revert()                = 0;
 
         // Topology
         virtual std::size_t num_nodes()              const  = 0;
-        virtual std::size_t num_integration_points() const  = 0;
-        virtual PetscInt    sieve_id()               const  = 0;
+        virtual std::size_t num_points() const  = 0;
+        virtual PetscInt    plex_id()               const  = 0;
 
         // Standalone-vector interface (for DynamicAnalysis parallel assembly)
-        virtual Eigen::VectorXd extract_element_dofs(Vec /*u_local*/) const {
+        virtual Eigen::VectorXd gather(Vec /*u_local*/) const {
             return {};
         }
-        virtual Eigen::VectorXd compute_internal_force_vector(const Eigen::VectorXd& /*u_e*/) {
+        virtual Eigen::VectorXd internal_force(const Eigen::VectorXd& /*u_e*/) {
             return {};
         }
-        virtual Eigen::MatrixXd compute_tangent_stiffness_matrix(const Eigen::VectorXd& /*u_e*/) {
+        virtual Eigen::MatrixXd K_T(const Eigen::VectorXd& /*u_e*/) {
             return {};
         }
-        virtual const std::vector<PetscInt>& get_dof_indices() {
+        virtual const std::vector<PetscInt>& dofs() {
             static const std::vector<PetscInt> empty;
             return empty;
         }
@@ -84,11 +84,11 @@ class StructuralElement {
         // Mass matrix (optional, for dynamic analysis)
         virtual double density()                     const  { return 0.0; }
         virtual void   set_density(double /*rho*/)          {}
-        virtual void   inject_mass(Mat /*M*/)               {}
-        virtual void   set_structural_mass_policy(
-            elem::StructuralMassPolicy /*policy*/) {}
-        virtual elem::StructuralMassPolicy structural_mass_policy() const {
-            return elem::StructuralMassPolicy::consistent;
+        virtual void   add_mass(Mat /*M*/)               {}
+        virtual void   set_lumping(
+            Lumping /*policy*/) {}
+        virtual Lumping lumping() const {
+            return Lumping::consistent;
         }
 
         // Introspection for structural-only post-processing/reconstruction.
@@ -107,44 +107,44 @@ class StructuralElement {
     // ── Inner model (type-specific bridge) ────────────────────────
 
     template <FiniteElement T>
-    struct Model final : Concept {
+    struct Holder final : Interface {
         T element_;
 
-        explicit Model(T elem) : element_(std::move(elem)) {}
+        explicit Holder(T elem) : element_(std::move(elem)) {}
 
-        std::unique_ptr<Concept> clone() const override {
-            return std::make_unique<Model>(*this);
+        std::unique_ptr<Interface> clone() const override {
+            return std::make_unique<Holder>(*this);
         }
 
-        void set_num_dof_in_nodes()                 override { element_.set_num_dof_in_nodes(); }
-        void inject_K(Mat K)                        override { element_.inject_K(K); }
-        void compute_internal_forces(Vec u, Vec f)  override { element_.compute_internal_forces(u, f); }
-        void inject_tangent_stiffness(Vec u, Mat K) override { element_.inject_tangent_stiffness(u, K); }
-        void commit_material_state(Vec u)           override { element_.commit_material_state(u); }
-        void revert_material_state()                override { element_.revert_material_state(); }
+        void declare_dofs()                 override { element_.declare_dofs(); }
+        void add_K(Mat K)                        override { element_.add_K(K); }
+        void add_internal_force(Vec u, Vec f)  override { element_.add_internal_force(u, f); }
+        void add_K_T(Vec u, Mat K) override { element_.add_K_T(u, K); }
+        void commit(Vec u)           override { element_.commit(u); }
+        void revert()                override { element_.revert(); }
 
         std::size_t num_nodes()              const  override { return element_.num_nodes(); }
-        std::size_t num_integration_points() const  override { return element_.num_integration_points(); }
-        PetscInt    sieve_id()               const  override { return element_.sieve_id(); }
+        std::size_t num_points() const  override { return element_.num_points(); }
+        PetscInt    plex_id()               const  override { return element_.plex_id(); }
 
-        Eigen::VectorXd extract_element_dofs(Vec u_local) const override {
-            if constexpr (requires { element_.extract_element_dofs(u_local); })
-                return element_.extract_element_dofs(u_local);
+        Eigen::VectorXd gather(Vec u_local) const override {
+            if constexpr (requires { element_.gather(u_local); })
+                return element_.gather(u_local);
             else return {};
         }
-        Eigen::VectorXd compute_internal_force_vector(const Eigen::VectorXd& u_e) override {
-            if constexpr (requires { element_.compute_internal_force_vector(u_e); })
-                return element_.compute_internal_force_vector(u_e);
+        Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e) override {
+            if constexpr (requires { element_.internal_force(u_e); })
+                return element_.internal_force(u_e);
             else return {};
         }
-        Eigen::MatrixXd compute_tangent_stiffness_matrix(const Eigen::VectorXd& u_e) override {
-            if constexpr (requires { element_.compute_tangent_stiffness_matrix(u_e); })
-                return element_.compute_tangent_stiffness_matrix(u_e);
+        Eigen::MatrixXd K_T(const Eigen::VectorXd& u_e) override {
+            if constexpr (requires { element_.K_T(u_e); })
+                return element_.K_T(u_e);
             else return {};
         }
-        const std::vector<PetscInt>& get_dof_indices() override {
-            if constexpr (requires { element_.get_dof_indices(); })
-                return element_.get_dof_indices();
+        const std::vector<PetscInt>& dofs() override {
+            if constexpr (requires { element_.dofs(); })
+                return element_.dofs();
             else { static const std::vector<PetscInt> empty; return empty; }
         }
 
@@ -157,19 +157,19 @@ class StructuralElement {
             if constexpr (requires { element_.set_density(rho); })
                 element_.set_density(rho);
         }
-        void inject_mass(Mat M) override {
-            if constexpr (requires { element_.inject_mass(M); })
-                element_.inject_mass(M);
+        void add_mass(Mat M) override {
+            if constexpr (requires { element_.add_mass(M); })
+                element_.add_mass(M);
         }
-        void set_structural_mass_policy(elem::StructuralMassPolicy policy) override {
-            if constexpr (requires { element_.set_structural_mass_policy(policy); })
-                element_.set_structural_mass_policy(policy);
+        void set_lumping(Lumping policy) override {
+            if constexpr (requires { element_.set_lumping(policy); })
+                element_.set_lumping(policy);
         }
-        elem::StructuralMassPolicy structural_mass_policy() const override {
-            if constexpr (requires { element_.structural_mass_policy(); })
-                return element_.structural_mass_policy();
+        Lumping lumping() const override {
+            if constexpr (requires { element_.lumping(); })
+                return element_.lumping();
             else
-                return elem::StructuralMassPolicy::consistent;
+                return Lumping::consistent;
         }
 
         const std::type_info& concrete_type() const noexcept override { return typeid(T); }
@@ -182,7 +182,7 @@ class StructuralElement {
                 std::vector<fall_n::mat::SectionSnapshot> result;
                 result.reserve(secs.size());
                 for (const auto& s : secs)
-                    result.push_back(s.section_snapshot());
+                    result.push_back(s.snapshot());
                 return result;
             } else {
                 return {};
@@ -192,7 +192,7 @@ class StructuralElement {
 
     // ── Pimpl ─────────────────────────────────────────────────────
 
-    std::unique_ptr<Concept> pimpl_;
+    std::unique_ptr<Interface> impl_;
 
 public:
 
@@ -201,17 +201,17 @@ public:
     template <FiniteElement T>
         requires (!std::same_as<std::remove_cvref_t<T>, StructuralElement>)
     StructuralElement(T element)                                        // NOLINT(google-explicit-constructor)
-        : pimpl_(std::make_unique<Model<std::remove_cvref_t<T>>>(
+        : impl_(std::make_unique<Holder<std::remove_cvref_t<T>>>(
               std::move(element))) {}
 
     // ── Value semantics ──────────────────────────────────────────
 
     StructuralElement(const StructuralElement& other)
-        : pimpl_(other.pimpl_->clone()) {}
+        : impl_(other.impl_->clone()) {}
 
     StructuralElement& operator=(const StructuralElement& other) {
         StructuralElement tmp(other);
-        pimpl_.swap(tmp.pimpl_);
+        impl_.swap(tmp.impl_);
         return *this;
     }
 
@@ -221,48 +221,48 @@ public:
 
     // ── Forwarding interface (satisfies FiniteElement) ────────────
 
-    void set_num_dof_in_nodes()                    { pimpl_->set_num_dof_in_nodes(); }
-    void inject_K(Mat K)                           { pimpl_->inject_K(K); }
-    void compute_internal_forces(Vec u, Vec f)     { pimpl_->compute_internal_forces(u, f); }
-    void inject_tangent_stiffness(Vec u, Mat K)    { pimpl_->inject_tangent_stiffness(u, K); }
-    void commit_material_state(Vec u)              { pimpl_->commit_material_state(u); }
-    void revert_material_state()                   { pimpl_->revert_material_state(); }
+    void declare_dofs()                    { impl_->declare_dofs(); }
+    void add_K(Mat K)                           { impl_->add_K(K); }
+    void add_internal_force(Vec u, Vec f)     { impl_->add_internal_force(u, f); }
+    void add_K_T(Vec u, Mat K)    { impl_->add_K_T(u, K); }
+    void commit(Vec u)              { impl_->commit(u); }
+    void revert()                   { impl_->revert(); }
 
-    auto num_nodes()              const -> std::size_t { return pimpl_->num_nodes(); }
-    auto num_integration_points() const -> std::size_t { return pimpl_->num_integration_points(); }
-    auto sieve_id()               const -> PetscInt    { return pimpl_->sieve_id(); }
+    auto num_nodes()              const -> std::size_t { return impl_->num_nodes(); }
+    auto num_points() const -> std::size_t { return impl_->num_points(); }
+    auto plex_id()               const -> PetscInt    { return impl_->plex_id(); }
 
-    Eigen::VectorXd extract_element_dofs(Vec u_local) const { return pimpl_->extract_element_dofs(u_local); }
-    Eigen::VectorXd compute_internal_force_vector(const Eigen::VectorXd& u_e) { return pimpl_->compute_internal_force_vector(u_e); }
-    Eigen::MatrixXd compute_tangent_stiffness_matrix(const Eigen::VectorXd& u_e) { return pimpl_->compute_tangent_stiffness_matrix(u_e); }
-    const std::vector<PetscInt>& get_dof_indices() { return pimpl_->get_dof_indices(); }
+    Eigen::VectorXd gather(Vec u_local) const { return impl_->gather(u_local); }
+    Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e) { return impl_->internal_force(u_e); }
+    Eigen::MatrixXd K_T(const Eigen::VectorXd& u_e) { return impl_->K_T(u_e); }
+    const std::vector<PetscInt>& dofs() { return impl_->dofs(); }
 
-    auto density()           const -> double   { return pimpl_->density(); }
-    void set_density(double rho)               { pimpl_->set_density(rho); }
-    void inject_mass(Mat M)                    { pimpl_->inject_mass(M); }
-    void set_structural_mass_policy(elem::StructuralMassPolicy policy)
-    { pimpl_->set_structural_mass_policy(policy); }
-    auto structural_mass_policy() const -> elem::StructuralMassPolicy
-    { return pimpl_->structural_mass_policy(); }
+    auto density()           const -> double   { return impl_->density(); }
+    void set_density(double rho)               { impl_->set_density(rho); }
+    void add_mass(Mat M)                    { impl_->add_mass(M); }
+    void set_lumping(Lumping policy)
+    { impl_->set_lumping(policy); }
+    auto lumping() const -> Lumping
+    { return impl_->lumping(); }
 
-    const std::type_info& concrete_type() const noexcept { return pimpl_->concrete_type(); }
+    const std::type_info& concrete_type() const noexcept { return impl_->concrete_type(); }
 
     /// Section constitutive snapshots across all integration points.
     /// Empty if the element doesn't expose sections (e.g., pure continuum).
     [[nodiscard]] std::vector<fall_n::mat::SectionSnapshot> section_snapshots() const {
-        return pimpl_->section_snapshots();
+        return impl_->section_snapshots();
     }
 
     template <typename T>
     [[nodiscard]] const T* as() const noexcept {
-        if (pimpl_->concrete_type() != typeid(T)) return nullptr;
-        return static_cast<const T*>(pimpl_->raw_ptr());
+        if (impl_->concrete_type() != typeid(T)) return nullptr;
+        return static_cast<const T*>(impl_->raw_ptr());
     }
 
     template <typename T>
     [[nodiscard]] T* as() noexcept {
-        if (pimpl_->concrete_type() != typeid(T)) return nullptr;
-        return static_cast<T*>(pimpl_->raw_ptr());
+        if (impl_->concrete_type() != typeid(T)) return nullptr;
+        return static_cast<T*>(impl_->raw_ptr());
     }
 };
 

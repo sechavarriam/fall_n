@@ -1153,7 +1153,7 @@ private:
             static_cast<Eigen::Index>(dof_indices_.size()));
         const auto bulk_weight_scales = corrected_bulk_weight_scales_();
 
-        for (std::size_t gp = 0; gp < num_integration_points(); ++gp) {
+        for (std::size_t gp = 0; gp < num_points(); ++gp) {
             const auto ref_pt = geometry_->xi(gp);
             std::array<double, 3> xi{ref_pt[0], ref_pt[1], ref_pt[2]};
             const double w = geometry_->weight(gp);
@@ -1237,11 +1237,11 @@ private:
         }
         if (plane < plane_side_volume_scales_cache_.size() &&
             plane_side_volume_scales_cache_[plane].size() ==
-                num_integration_points()) {
+                num_points()) {
             return plane_side_volume_scales_cache_[plane];
         }
 
-        std::vector<double> scales(num_integration_points(), 1.0);
+        std::vector<double> scales(num_points(), 1.0);
         if (plane >= cracks_.size() || plane >= crack_planes_.size() ||
             !crack_planes_[plane].active || !is_cut_by_plane_(plane)) {
             if (plane < plane_side_volume_scales_cache_.size()) {
@@ -1251,10 +1251,10 @@ private:
         }
 
         const auto& crack = cracks_[plane];
-        std::vector<int> side(num_integration_points(), 0);
+        std::vector<int> side(num_points(), 0);
         double raw_positive = 0.0;
         double raw_negative = 0.0;
-        for (std::size_t gp = 0; gp < num_integration_points(); ++gp) {
+        for (std::size_t gp = 0; gp < num_points(); ++gp) {
             const auto ref_pt = geometry_->xi(gp);
             std::array<double, 3> xi{ref_pt[0], ref_pt[1], ref_pt[2]};
             const double weight =
@@ -1316,10 +1316,10 @@ private:
     corrected_bulk_weight_scales_() const
     {
         if (bulk_weight_scales_cached_ &&
-            bulk_weight_scales_cache_.size() == num_integration_points()) {
+            bulk_weight_scales_cache_.size() == num_points()) {
             return bulk_weight_scales_cache_;
         }
-        std::vector<double> scales(num_integration_points(), 1.0);
+        std::vector<double> scales(num_points(), 1.0);
         if (!has_enrichment_()) {
             bulk_weight_scales_cache_ = scales;
             bulk_weight_scales_cached_ = true;
@@ -1413,7 +1413,7 @@ public:
     }
     constexpr auto& material_points() noexcept { return material_points_; }
 
-    [[nodiscard]] mesh::Cell<dim>* get_geometry() const noexcept
+    [[nodiscard]] mesh::Cell<dim>* cell() const noexcept
     {
         return geometry_;
     }
@@ -1423,12 +1423,12 @@ public:
         return geometry_->num_nodes();
     }
 
-    [[nodiscard]] constexpr std::size_t num_integration_points() const noexcept
+    [[nodiscard]] constexpr std::size_t num_points() const noexcept
     {
         return geometry_->num_points();
     }
 
-    [[nodiscard]] constexpr PetscInt sieve_id() const noexcept
+    [[nodiscard]] constexpr PetscInt plex_id() const noexcept
     {
         return geometry_->plex_id();
     }
@@ -1463,7 +1463,7 @@ public:
 
         const auto& crack = cracks_[plane];
         const auto volume_scales = plane_side_volume_scales_(plane);
-        for (std::size_t gp = 0; gp < num_integration_points(); ++gp) {
+        for (std::size_t gp = 0; gp < num_points(); ++gp) {
             const auto ref_pt = geometry_->xi(gp);
             std::array<double, 3> xi{ref_pt[0], ref_pt[1], ref_pt[2]};
             const double raw_weight =
@@ -1582,7 +1582,7 @@ public:
         if (cohesive_state_by_plane_.size() != cracks_.size()) {
             cohesive_state_by_plane_.resize(cracks_.size());
         }
-        const auto u_e = extract_element_dofs(u_local);
+        const auto u_e = gather(u_local);
 
         for (std::size_t plane = 0; plane < cracks_.size(); ++plane) {
             const auto surface = crack_surface_points_(plane);
@@ -1687,11 +1687,11 @@ public:
     {
         std::size_t count = 0;
         for (auto& point : material_points_) {
-            point.bind_integration_point(geometry_->integration_points()[count++]);
+            point.bind(geometry_->integration_points()[count++]);
         }
     }
 
-    void set_num_dof_in_nodes() noexcept
+    void declare_dofs() noexcept
     {
         for (std::size_t i = 0; i < num_nodes(); ++i) {
             auto& node = geometry_->node(i);
@@ -1705,7 +1705,7 @@ public:
         }
     }
 
-    [[nodiscard]] Eigen::VectorXd extract_element_dofs(Vec u_local)
+    [[nodiscard]] Eigen::VectorXd gather(Vec u_local)
     {
         ensure_dof_cache_();
         Eigen::VectorXd u_e(dof_indices_.size());
@@ -1717,7 +1717,7 @@ public:
         return u_e;
     }
 
-    [[nodiscard]] Eigen::VectorXd compute_internal_force_vector(
+    [[nodiscard]] Eigen::VectorXd internal_force(
         const Eigen::VectorXd& u_e)
     {
         ensure_dof_cache_();
@@ -1725,7 +1725,7 @@ public:
             static_cast<Eigen::Index>(dof_indices_.size()));
         const auto bulk_weight_scales = corrected_bulk_weight_scales_();
 
-        for (std::size_t gp = 0; gp < num_integration_points(); ++gp) {
+        for (std::size_t gp = 0; gp < num_points(); ++gp) {
             const auto ref_pt = geometry_->xi(gp);
             std::array<double, 3> xi{ref_pt[0], ref_pt[1], ref_pt[2]};
             const double w = geometry_->weight(gp);
@@ -1747,7 +1747,7 @@ public:
         return f_e;
     }
 
-    [[nodiscard]] Eigen::MatrixXd compute_tangent_stiffness_matrix(
+    [[nodiscard]] Eigen::MatrixXd K_T(
         const Eigen::VectorXd& u_e)
     {
         return assemble_tangent_(
@@ -1803,10 +1803,10 @@ public:
         return cohesive_frozen_surface_tangent_(u_e);
     }
 
-    void compute_internal_forces(Vec u_local, Vec f_local)
+    void add_internal_force(Vec u_local, Vec f_local)
     {
-        auto u_e = extract_element_dofs(u_local);
-        auto f_e = compute_internal_force_vector(u_e);
+        auto u_e = gather(u_local);
+        auto f_e = internal_force(u_e);
         VecSetValues(
             f_local,
             static_cast<PetscInt>(dof_indices_.size()),
@@ -1815,10 +1815,10 @@ public:
             ADD_VALUES);
     }
 
-    void inject_tangent_stiffness(Vec u_local, Mat J_mat)
+    void add_K_T(Vec u_local, Mat J_mat)
     {
-        auto u_e = extract_element_dofs(u_local);
-        auto K_e = compute_tangent_stiffness_matrix(u_e);
+        auto u_e = gather(u_local);
+        auto K_e = K_T(u_e);
         const Eigen::Matrix<double,
                             Eigen::Dynamic,
                             Eigen::Dynamic,
@@ -1834,7 +1834,7 @@ public:
             ADD_VALUES);
     }
 
-    void inject_K(Mat K)
+    void add_K(Mat K)
     {
         auto K_e = initial_stiffness_matrix();
         const Eigen::Matrix<double,
@@ -1873,7 +1873,7 @@ public:
         }
         const auto bulk_weight_scales = corrected_bulk_weight_scales_();
         Eigen::VectorXd psi = Eigen::VectorXd::Zero(n);
-        for (std::size_t gp = 0; gp < num_integration_points(); ++gp) {
+        for (std::size_t gp = 0; gp < num_points(); ++gp) {
             const auto ref_pt = geometry_->xi(gp);
             std::array<double, 3> xi{ref_pt[0], ref_pt[1], ref_pt[2]};
             const double w = geometry_->weight(gp);
@@ -1908,7 +1908,7 @@ public:
         return M_e;
     }
 
-    void inject_mass(Mat M)
+    void add_mass(Mat M)
     {
         const auto M_e = compute_consistent_mass_matrix();
         if (M_e.size() == 0 || M_e.isZero()) {
@@ -1929,10 +1929,10 @@ public:
             ADD_VALUES);
     }
 
-    void commit_material_state(Vec u_local)
+    void commit(Vec u_local)
     {
-        auto u_e = extract_element_dofs(u_local);
-        for (std::size_t gp = 0; gp < num_integration_points(); ++gp) {
+        auto u_e = gather(u_local);
+        for (std::size_t gp = 0; gp < num_points(); ++gp) {
             const auto ref_pt = geometry_->xi(gp);
             std::array<double, 3> xi{ref_pt[0], ref_pt[1], ref_pt[2]};
             const auto kin = shifted_heaviside_kinematics_(xi, u_e);
@@ -1943,14 +1943,14 @@ public:
         add_cohesive_terms_(u_e, nullptr, nullptr, true);
     }
 
-    void revert_material_state()
+    void revert()
     {
         for (auto& mp : material_points_) {
             mp.revert();
         }
     }
 
-    [[nodiscard]] const std::vector<PetscInt>& get_dof_indices()
+    [[nodiscard]] const std::vector<PetscInt>& dofs()
     {
         ensure_dof_cache_();
         return dof_indices_;
@@ -1960,8 +1960,8 @@ public:
     max_principal_strain_plane_candidate(Vec u_local)
     {
         XFEMPrincipalStrainPlaneCandidate best{};
-        const auto u_e = extract_element_dofs(u_local);
-        for (std::size_t gp = 0; gp < num_integration_points(); ++gp) {
+        const auto u_e = gather(u_local);
+        for (std::size_t gp = 0; gp < num_points(); ++gp) {
             const auto ref_pt = geometry_->xi(gp);
             std::array<double, 3> xi{ref_pt[0], ref_pt[1], ref_pt[2]};
             const auto kin = shifted_heaviside_kinematics_(xi, u_e);

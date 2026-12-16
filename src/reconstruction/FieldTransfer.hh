@@ -77,11 +77,11 @@ concept BeamInterpolable =
         // Geometry: map parametric coordinate to physical space
         beam.geometry().position(xi_arr);
         // Frame: local-to-global rotation matrix
-        { beam.rotation_matrix() };
+        { beam.rotation() };
         // Kinematic sampling at ξ ∈ [−1, 1]
-        beam.sample_centerline_translation_local(xi, u_loc);
-        beam.sample_rotation_vector_local(xi, u_loc);
-        beam.sample_generalized_strain_local(xi, u_loc);
+        beam.local_translation(xi, u_loc);
+        beam.local_rotation(xi, u_loc);
+        beam.strain_at(xi, u_loc);
         // Section constitutive data (for E/G extraction)
         beam.sections();
     };
@@ -139,14 +139,14 @@ SectionKinematics extract_section_kinematics(
     kin.centroid = Eigen::Map<const Eigen::Vector3d>(x_ref.data());
 
     // Rotation matrix
-    kin.R = element.rotation_matrix();
+    kin.R = element.rotation();
 
     // Centerline displacement and rotation in local frame
-    kin.u_local     = element.sample_centerline_translation_local(xi, u_loc);
-    kin.theta_local = element.sample_rotation_vector_local(xi, u_loc);
+    kin.u_local     = element.local_translation(xi, u_loc);
+    kin.theta_local = element.local_rotation(xi, u_loc);
 
     // Generalized strains
-    const auto e = element.sample_generalized_strain_local(xi, u_loc);
+    const auto e = element.strain_at(xi, u_loc);
     kin.eps_0   = e[0];
     kin.kappa_y = e[1];
     kin.kappa_z = e[2];
@@ -157,7 +157,7 @@ SectionKinematics extract_section_kinematics(
     // Material properties from section snapshot (if available)
     if (!element.sections().empty()) {
         // Use the nearest GP snapshot (first section for simplicity)
-        const auto snapshot = element.sections().front().section_snapshot();
+        const auto snapshot = element.sections().front().snapshot();
         if (snapshot.has_beam()) {
             kin.E  = snapshot.beam->young_modulus;
             kin.G  = snapshot.beam->shear_modulus;
@@ -501,7 +501,7 @@ SubModelResult build_beam_submodel(
     std::array<double, 3> B{x_B[0], x_B[1], x_B[2]};
 
     // Derive "up" vector from beam's local frame (local y → strong axis)
-    const auto& R = element.rotation_matrix();
+    const auto& R = element.rotation();
     // R^T maps local → global.  Column 1 of R^T = row 1 of R = local y in global
     std::array<double, 3> up{R(1, 0), R(1, 1), R(1, 2)};
 

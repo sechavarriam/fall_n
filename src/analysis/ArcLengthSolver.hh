@@ -76,7 +76,7 @@ template <typename MaterialPolicy,
           typename KinematicPolicy = kin::SmallStrain,
           std::size_t ndofs = MaterialPolicy::dim,
           typename ElemPolicy = SingleElementPolicy<
-              elem::ContinuumElement<MaterialPolicy, ndofs, KinematicPolicy>>>
+              elem::Continuum<MaterialPolicy, ndofs, KinematicPolicy>>>
 class ArcLengthSolver {
 public:
     using analysis_route_tag =
@@ -140,20 +140,20 @@ private:
     //  A trial state outside a material's domain throws fall_n::DomainError;
     //  the local vectors go back to the DM all the same.
     void assemble_residual() {
-        DM dm = model_->get_plex();
+        DM dm = model_->dm();
 
         petsc::DMLocalVector u_local_lease{dm};
         Vec u_local = u_local_lease;
         VecSet(u_local, 0.0);
         DMGlobalToLocal(dm, U_, INSERT_VALUES, u_local);
-        VecAXPY(u_local, 1.0, model_->imposed_solution());
+        VecAXPY(u_local, 1.0, model_->prescribed());
 
         petsc::DMLocalVector f_int_local_lease{dm};
         Vec f_int_local = f_int_local_lease;
         VecSet(f_int_local, 0.0);
 
         for (auto& elem : model_->elements())
-            elem.compute_internal_forces(u_local, f_int_local);
+            elem.add_internal_force(u_local, f_int_local);
 
         if (residual_hook_)
             residual_hook_(u_local, f_int_local, dm);
@@ -170,17 +170,17 @@ private:
     // ─── Internal: assemble tangent K_t(u) ──────────────────────────
 
     void assemble_tangent() {
-        DM dm = model_->get_plex();
+        DM dm = model_->dm();
         MatZeroEntries(K_);
 
         petsc::DMLocalVector u_local_lease{dm};
         Vec u_local = u_local_lease;
         VecSet(u_local, 0.0);
         DMGlobalToLocal(dm, U_, INSERT_VALUES, u_local);
-        VecAXPY(u_local, 1.0, model_->imposed_solution());
+        VecAXPY(u_local, 1.0, model_->prescribed());
 
         for (auto& elem : model_->elements())
-            elem.inject_tangent_stiffness(u_local, K_);
+            elem.add_K_T(u_local, K_);
 
         if (jacobian_hook_)
             jacobian_hook_(u_local, K_, dm);
@@ -192,24 +192,24 @@ private:
     // ─── Internal: commit material state ────────────────────────────
 
     void commit_state() {
-        DM dm = model_->get_plex();
+        DM dm = model_->dm();
 
         Vec u_local;
         DMGetLocalVector(dm, &u_local);
         VecSet(u_local, 0.0);
         DMGlobalToLocal(dm, U_, INSERT_VALUES, u_local);
-        VecAXPY(u_local, 1.0, model_->imposed_solution());
+        VecAXPY(u_local, 1.0, model_->prescribed());
 
         for (auto& elem : model_->elements())
-            elem.commit_material_state(u_local);
+            elem.commit(u_local);
 
-        VecCopy(u_local, model_->state_vector());
+        VecCopy(u_local, model_->displacement());
         DMRestoreLocalVector(dm, &u_local);
     }
 
     void revert_state() {
         for (auto& elem : model_->elements())
-            elem.revert_material_state();
+            elem.revert();
     }
 
     // ─── Internal: destroy PETSc objects ────────────────────────────
@@ -286,7 +286,7 @@ public:
     void setup() {
         if (is_setup_) return;
 
-        DM dm = model_->get_plex();
+        DM dm = model_->dm();
 
         DMCreateGlobalVector(dm, &U_);
         VecDuplicate(U_, &R_);
@@ -304,7 +304,7 @@ public:
 
         // Copy reference force from model's force vector
         VecSet(f_ref_, 0.0);
-        DMLocalToGlobal(dm, model_->force_vector(), ADD_VALUES, f_ref_);
+        DMLocalToGlobal(dm, model_->loads(), ADD_VALUES, f_ref_);
         VecDot(f_ref_, f_ref_, &f_ref_norm_sq_);
 
         // Set up KSP (direct LU)

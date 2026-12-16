@@ -373,7 +373,7 @@ class Pattern {
         FALL_N_PETSC_CHECK(VecSet(f_local, 0.0));
 
         for (const auto& bc : loads_)
-            write_translations(f_local, model.get_domain().node(bc.node_id), bc.evaluate(t),
+            write_translations(f_local, model.domain().node(bc.node_id), bc.evaluate(t),
                                ADD_VALUES);
 
         FALL_N_PETSC_CHECK(VecAssemblyBegin(f_local));
@@ -402,7 +402,7 @@ class Pattern {
         VecSet(u_imposed, 0.0);
 
         for (const auto& bc : prescribed_) {
-            const auto& node = model.get_domain().node(bc.node_id);
+            const auto& node = model.domain().node(bc.node_id);
             PetscInt dof_idx = node.dofs()[bc.dof];
             PetscScalar val = bc.value ? bc.value(t) : 0.0;
 
@@ -428,7 +428,7 @@ class Pattern {
     void apply_initial_displacement(Vec u_local, ModelT& model) const
     {
         for (const auto& ic : initial_conditions_)
-            write_translations(u_local, model.get_domain().node(ic.node_id), ic.displacement,
+            write_translations(u_local, model.domain().node(ic.node_id), ic.displacement,
                                INSERT_VALUES);
 
         FALL_N_PETSC_CHECK(VecAssemblyBegin(u_local));
@@ -448,7 +448,7 @@ class Pattern {
     void apply_initial_velocity(Vec v_local, ModelT& model) const
     {
         for (const auto& ic : initial_conditions_)
-            write_translations(v_local, model.get_domain().node(ic.node_id), ic.velocity,
+            write_translations(v_local, model.domain().node(ic.node_id), ic.velocity,
                                INSERT_VALUES);
 
         FALL_N_PETSC_CHECK(VecAssemblyBegin(v_local));

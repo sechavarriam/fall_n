@@ -54,11 +54,11 @@ using BeamModel = fall_n::Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, 
 template <typename ModelT>
 double max_abs_displacement(ModelT& M) {
     const PetscScalar* arr; PetscInt n;
-    VecGetLocalSize(M.state_vector(), &n);
-    VecGetArrayRead(M.state_vector(), &arr);
+    VecGetLocalSize(M.displacement(), &n);
+    VecGetArrayRead(M.displacement(), &arr);
     double mx = 0.0;
     for (PetscInt i = 0; i < n; ++i) mx = std::max(mx, std::abs(arr[i]));
-    VecRestoreArrayRead(M.state_vector(), &arr);
+    VecRestoreArrayRead(M.displacement(), &arr);
     return mx;
 }
 
@@ -238,12 +238,12 @@ TEST_CASE("fix_node replaces an earlier partial constraint") {
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
     BeamModel M{D, mat};
 
-    M.constrain_dof(0, 1, 0.25);
+    M.prescribe(0, 1, 0.25);
     M.fix_node(0);
 
-    CHECK(M.is_dof_constrained(0, 0));
-    CHECK(M.is_dof_constrained(0, 1));
-    CHECK(M.is_dof_constrained(0, 2));
+    CHECK(M.is_constrained(0, 0));
+    CHECK(M.is_constrained(0, 1));
+    CHECK(M.is_constrained(0, 2));
     CHECK(M.prescribed_value(0, 1) == 0.0);
     CHECK(M.num_constraints() == 3);
 }
@@ -270,12 +270,12 @@ TEST_CASE("constrain a single DOF") {
     REQUIRE(found);
 
     // Constrain only DOF 0 (u_x) of this node
-    M.constrain_dof(test_node_id, 0, 0.0);
+    M.prescribe(test_node_id, 0, 0.0);
 
     CHECK(M.is_constrained(test_node_id));
-    CHECK(M.is_dof_constrained(test_node_id, 0));
-    CHECK(M.is_dof_constrained(test_node_id, 1) == false);
-    CHECK(M.is_dof_constrained(test_node_id, 2) == false);
+    CHECK(M.is_constrained(test_node_id, 0));
+    CHECK(M.is_constrained(test_node_id, 1) == false);
+    CHECK(M.is_constrained(test_node_id, 2) == false);
 }
 
 TEST_CASE("constrain several DOFs of one node") {
@@ -290,12 +290,12 @@ TEST_CASE("constrain several DOFs of one node") {
     const std::size_t nid = first_node_on_fixed_plane(D);
 
     // Constrain DOFs 0 and 2 individually, not DOF 1
-    M.constrain_dof(nid, 0, 0.0);
-    M.constrain_dof(nid, 2, 0.0);
+    M.prescribe(nid, 0, 0.0);
+    M.prescribe(nid, 2, 0.0);
 
-    CHECK(M.is_dof_constrained(nid, 0));
-    CHECK(M.is_dof_constrained(nid, 1) == false);
-    CHECK(M.is_dof_constrained(nid, 2));
+    CHECK(M.is_constrained(nid, 0));
+    CHECK(M.is_constrained(nid, 1) == false);
+    CHECK(M.is_constrained(nid, 2));
     CHECK(M.num_constraints() == 2);
 }
 
@@ -310,7 +310,7 @@ TEST_CASE("non-zero prescribed DOF value") {
 
     const std::size_t nid = first_node_on_fixed_plane(D);
 
-    M.constrain_dof(nid, 0, 0.005);  // Impose u_x = 0.005
+    M.prescribe(nid, 0, 0.005);  // Impose u_x = 0.005
 
     CHECK(approx(M.prescribed_value(nid, 0), 0.005));
     // A free DOF reports zero.
@@ -328,8 +328,8 @@ TEST_CASE("constraining a DOF again updates its value") {
 
     const std::size_t nid = first_node_on_fixed_plane(D);
 
-    M.constrain_dof(nid, 0, 0.001);
-    M.constrain_dof(nid, 0, 0.002);
+    M.prescribe(nid, 0, 0.001);
+    M.prescribe(nid, 0, 0.002);
 
     CHECK(approx(M.prescribed_value(nid, 0), 0.002));
     // One constraint, not two
@@ -354,7 +354,7 @@ TEST_CASE("constrain_dof_where on a plane") {
         if (std::abs(node.coord(0) - X_FIXED) < 1e-6) ++n_on_plane;
 
     // Constrain only u_x (DOF 0) on the x=0 plane
-    M.constrain_dof_where(fall_n::bc::PlaneSelector{0, X_FIXED}, 0, 0.0);
+    M.prescribe(fall_n::bc::PlaneSelector{0, X_FIXED}, 0, 0.0);
 
     CHECK(M.num_constraints() == n_on_plane);
 
@@ -362,9 +362,9 @@ TEST_CASE("constrain_dof_where on a plane") {
     bool all_correct = true;
     for (const auto& node : D.nodes()) {
         if (std::abs(node.coord(0) - X_FIXED) < 1e-6) {
-            if (!M.is_dof_constrained(node.id(), 0)) all_correct = false;
-            if (M.is_dof_constrained(node.id(), 1))  all_correct = false;
-            if (M.is_dof_constrained(node.id(), 2))  all_correct = false;
+            if (!M.is_constrained(node.id(), 0)) all_correct = false;
+            if (M.is_constrained(node.id(), 1))  all_correct = false;
+            if (M.is_constrained(node.id(), 2))  all_correct = false;
         }
     }
     CHECK(all_correct);
@@ -392,9 +392,9 @@ TEST_CASE("constrain_where fixes all DOFs") {
     bool all_correct = true;
     for (const auto& node : D.nodes()) {
         if (std::abs(node.coord(0) - X_FIXED) < 1e-6) {
-            if (!M.is_dof_constrained(node.id(), 0)) all_correct = false;
-            if (!M.is_dof_constrained(node.id(), 1)) all_correct = false;
-            if (!M.is_dof_constrained(node.id(), 2)) all_correct = false;
+            if (!M.is_constrained(node.id(), 0)) all_correct = false;
+            if (!M.is_constrained(node.id(), 1)) all_correct = false;
+            if (!M.is_constrained(node.id(), 2)) all_correct = false;
         }
     }
     CHECK(all_correct);
@@ -434,7 +434,7 @@ TEST_CASE("lambda selector constraint") {
     BeamModel M{D, mat};
 
     // Fix u_z (DOF 2) on the bottom face z = 0 using a lambda
-    M.constrain_dof_where(
+    M.prescribe(
         [](const auto& n) { return std::abs(n.coord(2)) < 1e-6; },
         2, 0.0);
 
@@ -516,18 +516,18 @@ TEST_CASE("roller support deflects more than a clamped support") {
         fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
         BeamModel M{D, mat};
 
-        M.constrain_dof_where(fall_n::bc::PlaneSelector{0, X_FIXED}, 0, 0.0);
+        M.prescribe(fall_n::bc::PlaneSelector{0, X_FIXED}, 0, 0.0);
         // Remove rigid body modes: fix u_y and u_z at the origin ...
         auto at_origin = fall_n::bc::select_and(fall_n::bc::PlaneSelector{0, 0.0},
             fall_n::bc::select_and(fall_n::bc::PlaneSelector{1, 0.0},
                            fall_n::bc::PlaneSelector{2, 0.0}));
-        M.constrain_dof_where(at_origin, 1, 0.0);
-        M.constrain_dof_where(at_origin, 2, 0.0);
+        M.prescribe(at_origin, 1, 0.0);
+        M.prescribe(at_origin, 2, 0.0);
         // ... and u_y at (0, 0, z_max) against rotation about x
         auto at_z_top = fall_n::bc::select_and(fall_n::bc::PlaneSelector{0, 0.0},
             fall_n::bc::select_and(fall_n::bc::PlaneSelector{1, 0.0},
                            fall_n::bc::PlaneSelector{2, 0.8}));
-        M.constrain_dof_where(at_z_top, 1, 0.0);
+        M.prescribe(at_z_top, 1, 0.0);
         M.setup();
 
         D.add_faces_on_plane("Load", 0, X_TIP);
@@ -592,7 +592,7 @@ TEST_CASE("LinearAnalysis reproduces a linear field prescribed on the whole boun
                                          iy == grid.num_nodes_y() - 1 ||
                                          iz == grid.num_nodes_z() - 1;
                 if (on_boundary) {
-                    M.constrain_node(id, u);
+                    M.prescribe(id, u);
                 } else {
                     interior.push_back(id);
                 }
@@ -611,7 +611,7 @@ TEST_CASE("LinearAnalysis reproduces a linear field prescribed on the whole boun
     double worst = 0.0;
     std::size_t worst_node = 0;
     const PetscScalar* uh = nullptr;
-    VecGetArrayRead(M.state_vector(), &uh);
+    VecGetArrayRead(M.displacement(), &uh);
     for (const std::size_t id : interior) {
         const auto& node = D.node(id);
         const auto u = field(node);
@@ -624,7 +624,7 @@ TEST_CASE("LinearAnalysis reproduces a linear field prescribed on the whole boun
             }
         }
     }
-    VecRestoreArrayRead(M.state_vector(), &uh);
+    VecRestoreArrayRead(M.displacement(), &uh);
 
     INFO("largest interior error " << worst << " at node " << worst_node
          << ", field scale " << u_scale);
@@ -660,7 +660,7 @@ struct ScopedPetscOptions {
 
 double state_norm(BeamModel& M) {
     PetscReal norm = 0.0;
-    VecNorm(M.state_vector(), NORM_INFINITY, &norm);
+    VecNorm(M.displacement(), NORM_INFINITY, &norm);
     return static_cast<double>(norm);
 }
 
@@ -676,7 +676,7 @@ TEST_CASE("LinearAnalysis leaves the model untouched when the linear solve fails
     M.setup();
     const auto tip = static_cast<std::size_t>(
         grid.node_id(grid.num_nodes_x() - 1, grid.num_nodes_y() - 1, grid.num_nodes_z() - 1));
-    M.apply_node_force(tip, 0.0, 0.01, -0.01);
+    M.add_load(tip, 0.0, 0.01, -0.01);
     REQUIRE(state_norm(M) == 0.0);
 
     {
@@ -706,7 +706,7 @@ TEST_CASE("LinearAnalysis gives the same field when solved twice") {
     M.setup();
     const auto tip = static_cast<std::size_t>(
         grid.node_id(grid.num_nodes_x() - 1, grid.num_nodes_y() - 1, grid.num_nodes_z() - 1));
-    M.apply_node_force(tip, 0.0, 0.01, -0.01);
+    M.add_load(tip, 0.0, 0.01, -0.01);
 
     fall_n::LinearAnalysis<fall_n::mat::Solid3D> solver{&M};
     REQUIRE(solver.solve());
@@ -733,7 +733,7 @@ TEST_CASE("ModelState capture after a linear solve") {
 
     fall_n::LinearAnalysis<fall_n::mat::Solid3D> solver{&M};
     solver.solve();
-    M.update_elements_state();
+    M.update_strains();
 
     auto state = M.capture_state();
 

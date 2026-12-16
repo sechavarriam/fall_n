@@ -47,7 +47,7 @@ struct Beam2DFixture {
     }
 
     auto make_beam() {
-        return fall_n::elem::BeamElement<fall_n::mat::Timoshenko2D, 2>{&geom, mat};
+        return fall_n::elem::Beam<fall_n::mat::Timoshenko2D, 2>{&geom, mat};
     }
 };
 
@@ -74,7 +74,7 @@ struct Beam3DFixture {
     }
 
     auto make_beam() {
-        return fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3>{&geom, mat};
+        return fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>{&geom, mat};
     }
 };
 
@@ -102,7 +102,7 @@ struct Beam2DVertexFixture {
     }
 
     auto make_beam() {
-        return fall_n::elem::BeamElement<fall_n::mat::Timoshenko2D, 2>{&geom, mat};
+        return fall_n::elem::Beam<fall_n::mat::Timoshenko2D, 2>{&geom, mat};
     }
 };
 
@@ -114,20 +114,20 @@ struct Beam2DVertexFixture {
 TEST_CASE("element length of an aligned beam") {
     Beam2DFixture f(0.0, 0.0, 2.0, 0.0);
     auto beam = f.make_beam();
-    CHECK_WITHIN(beam.element_length(), 2.0, 1e-12);
+    CHECK_WITHIN(beam.length(), 2.0, 1e-12);
 }
 
 TEST_CASE("element length of an angled beam") {
     Beam2DFixture f(0.0, 0.0, 3.0, 4.0);
     auto beam = f.make_beam();
-    CHECK_WITHIN(beam.element_length(), 5.0, 1e-12);
+    CHECK_WITHIN(beam.length(), 5.0, 1e-12);
 }
 
 TEST_CASE("rotation matrix of a horizontal beam") {
     // Beam along +x → R = I
     Beam2DFixture f(0.0, 0.0, 2.0, 0.0);
     auto beam = f.make_beam();
-    auto R = beam.rotation_matrix();
+    auto R = beam.rotation();
 
     CHECK_WITHIN(R(0, 0), 1.0, 1e-12);
     CHECK_WITHIN(R(0, 1), 0.0, 1e-12);
@@ -142,7 +142,7 @@ TEST_CASE("rotation matrix of a vertical beam") {
     // R row(1) = (-e1[1], e1[0]) = (-1, 0)
     Beam2DFixture f(0.0, 0.0, 0.0, 3.0);
     auto beam = f.make_beam();
-    auto R = beam.rotation_matrix();
+    auto R = beam.rotation();
 
     CHECK_WITHIN(R(0, 0), 0.0, 1e-12);
     CHECK_WITHIN(R(0, 1), 1.0, 1e-12);
@@ -154,7 +154,7 @@ TEST_CASE("rotation matrix of a beam at 45 degrees") {
     double s = std::numbers::sqrt2 / 2.0;
     Beam2DFixture f(0.0, 0.0, 1.0, 1.0);
     auto beam = f.make_beam();
-    auto R = beam.rotation_matrix();
+    auto R = beam.rotation();
 
     // e1 = (1/√2, 1/√2)
     CHECK_WITHIN(R(0, 0), s, 1e-12);
@@ -179,21 +179,21 @@ TEST_CASE("number of nodes") {
 TEST_CASE("number of integration points") {
     Beam2DFixture f(0.0, 0.0, 1.0, 0.0);
     auto beam = f.make_beam();
-    CHECK(beam.num_integration_points() == 2);
+    CHECK(beam.num_points() == 2);
 }
 
 TEST_CASE("sieve id") {
     Beam2DFixture f(0.0, 0.0, 1.0, 0.0);
     auto beam = f.make_beam();
-    CHECK(beam.sieve_id() == 0);
+    CHECK(beam.plex_id() == 0);
 }
 
 TEST_CASE("beam frame uses geometry points only") {
     Beam2DVertexFixture f(0.0, 0.0, 3.0, 4.0);
     auto beam = f.make_beam();
-    auto R = beam.rotation_matrix();
+    auto R = beam.rotation();
 
-    CHECK_WITHIN(beam.element_length(), 5.0, 1e-12);
+    CHECK_WITHIN(beam.length(), 5.0, 1e-12);
     CHECK_WITHIN(R(0, 0), 3.0 / 5.0, 1e-12);
     CHECK_WITHIN(R(0, 1), 4.0 / 5.0, 1e-12);
 }
@@ -292,8 +292,8 @@ Eigen::MatrixXd force_difference(Beam& beam, const Eigen::VectorXd& u, double h)
         Eigen::VectorXd up = u, um = u;
         up[j] += h;
         um[j] -= h;
-        K_fd.col(j) = (beam.compute_internal_force_vector(up) -
-                       beam.compute_internal_force_vector(um)) / (2.0 * h);
+        K_fd.col(j) = (beam.internal_force(up) -
+                       beam.internal_force(um)) / (2.0 * h);
     }
     return K_fd;
 }
@@ -306,11 +306,11 @@ TEST_CASE("corotational P-delta term of a stretched 3D beam matches a finite dif
     // translations. Those entries must match the derivative of the internal
     // force. With the term L times too large they missed it by about 1.5 %.
     Beam3DFixture f(0.0, 0.0, 0.0, 2.0, 0.0, 0.0);
-    fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational> cr{&f.geom, f.mat};
+    fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational> cr{&f.geom, f.mat};
 
     Eigen::VectorXd u = Eigen::VectorXd::Zero(12);
     u[6] = 0.01;
-    const Eigen::MatrixXd K = cr.compute_tangent_stiffness_matrix(u);
+    const Eigen::MatrixXd K = cr.K_T(u);
     const Eigen::MatrixXd K_fd = force_difference(cr, u, 1.0e-7);
 
     // uy and uz of both nodes: 1, 2, 7, 8.
@@ -327,10 +327,10 @@ TEST_CASE("2D corotational tangent at rest matches a finite difference") {
     // one: its internal force has to resist a transverse displacement, not
     // amplify it.
     Beam2DFixture f(0.0, 0.0, 2.0, 0.0);
-    fall_n::elem::BeamElement<fall_n::mat::Timoshenko2D, 2, fall_n::kin::beam::Corotational> cr{&f.geom, f.mat};
+    fall_n::elem::Beam<fall_n::mat::Timoshenko2D, 2, fall_n::kin::beam::Corotational> cr{&f.geom, f.mat};
 
     const Eigen::VectorXd u = Eigen::VectorXd::Zero(6);
-    const Eigen::MatrixXd K = cr.compute_tangent_stiffness_matrix(u);
+    const Eigen::MatrixXd K = cr.K_T(u);
     const Eigen::MatrixXd K_fd = force_difference(cr, u, 1.0e-7);
     INFO("K\n" << K << "\nK_fd\n" << K_fd);
     CHECK((K - K_fd).norm() <= 1.0e-6 * K_fd.norm());
@@ -386,7 +386,7 @@ TEST_CASE("2D stiffness has three rigid body modes") {
 TEST_CASE("3D element length") {
     Beam3DFixture f(0.0, 0.0, 0.0, 3.0, 4.0, 0.0);
     auto beam = f.make_beam();
-    CHECK_WITHIN(beam.element_length(), 5.0, 1e-12);
+    CHECK_WITHIN(beam.length(), 5.0, 1e-12);
 }
 
 TEST_CASE("3D rotation matrix of a beam along x") {
@@ -396,7 +396,7 @@ TEST_CASE("3D rotation matrix of a beam along x") {
     // R rows: e1, e2, e3 → Identity
     Beam3DFixture f(0.0, 0.0, 0.0, 5.0, 0.0, 0.0);
     auto beam = f.make_beam();
-    auto R = beam.rotation_matrix();
+    auto R = beam.rotation();
 
     Eigen::Matrix3d expected = Eigen::Matrix3d::Identity();
     for (int i = 0; i < 3; ++i)
@@ -411,7 +411,7 @@ TEST_CASE("3D rotation matrix of a beam along z") {
     // e3 = e1 × e2 = (0,0,1) × (0,-1,0) = (0·0-1·(-1), 1·0-0·0, 0·(-1)-0·0) = (1,0,0)
     Beam3DFixture f(0.0, 0.0, 0.0, 0.0, 0.0, 5.0);
     auto beam = f.make_beam();
-    auto R = beam.rotation_matrix();
+    auto R = beam.rotation();
 
     // R rows: e1=(0,0,1), e2=(0,-1,0), e3=(1,0,0)
     CHECK_WITHIN(R(0, 2), 1.0, 1e-12);  // e1.z = 1

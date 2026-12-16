@@ -60,7 +60,7 @@ struct NLFixture {
 
         const double f_per_node = 1.0 / 4.0;
         for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
-            model->apply_node_force(id, f_per_node, 0.0, 0.0);
+            model->add_load(id, f_per_node, 0.0, 0.0);
     }
 };
 
@@ -195,7 +195,7 @@ TEST_CASE("static preload followed by dynamic excitation") {
 
     const double f_per_node = 0.25;
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
-        model->apply_node_force(id, f_per_node, 0.0, 0.0);
+        model->add_load(id, f_per_node, 0.0, 0.0);
 
     auto* raw_model = model.get();
 
@@ -408,7 +408,7 @@ TEST_CASE("three-phase pipeline") {
 
     const double f_per_node = 0.25;
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
-        model->apply_node_force(id, f_per_node, 0.0, 0.0);
+        model->add_load(id, f_per_node, 0.0, 0.0);
 
     auto* raw = model.get();
 

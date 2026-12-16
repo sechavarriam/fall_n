@@ -685,17 +685,17 @@ template <typename ModelT>
     std::size_t component)
 {
     Vec f_int = nullptr;
-    VecDuplicate(model.state_vector(), &f_int);
+    VecDuplicate(model.displacement(), &f_int);
     VecSet(f_int, 0.0);
     auto& mutable_model = const_cast<ModelT&>(model);
     for (auto& element : mutable_model.elements()) {
-        element.compute_internal_forces(model.state_vector(), f_int);
+        element.add_internal_force(model.displacement(), f_int);
     }
     VecAssemblyBegin(f_int);
     VecAssemblyEnd(f_int);
     double resultant = 0.0;
     for (const auto node_id : nodes) {
-        const auto dofs = model.get_domain().node(node_id).dofs();
+        const auto dofs = model.domain().node(node_id).dofs();
         if (component >= dofs.size()) {
             continue;
         }
@@ -1231,7 +1231,7 @@ int run_beam_trial(const Options& options)
         const auto bar_index =
             (e - reinforced.bar_range.first) /
             static_cast<std::size_t>(grid.num_cells_z);
-        elements.emplace_back(fall_n::elem::TrussElement<3, 2>{
+        elements.emplace_back(fall_n::elem::Truss<3, 2>{
             &domain.cell(e),
             long_steel,
             rebar.bars.at(bar_index).area});
@@ -1266,11 +1266,11 @@ int run_beam_trial(const Options& options)
             // las lineas embebidas del mallador traen la cuadratura del
             // truss. Orden 0 => 1 punto.
             domain.cell(e).setup_integration_points(0);
-            elements.emplace_back(fall_n::elem::TimoshenkoBeamN<2>{
+            elements.emplace_back(fall_n::elem::TimoshenkoBeam<2>{
                 &domain.cell(e),
                 stirrup_beam_section});
         } else {
-            elements.emplace_back(fall_n::elem::TrussElement<3, 2>{
+            elements.emplace_back(fall_n::elem::Truss<3, 2>{
                 &domain.cell(e),
                 stirrup_steel,
                 sp.stirrup_area_m2});
@@ -1354,16 +1354,16 @@ int run_beam_trial(const Options& options)
             "Beam trial generated an empty support or load line.");
     }
     for (const auto n : support_a) {
-        model.constrain_dof(n, 1, 0.0);
-        model.constrain_dof(n, 2, 0.0);
+        model.prescribe(n, 1, 0.0);
+        model.prescribe(n, 2, 0.0);
     }
     for (const auto n : support_b) {
-        model.constrain_dof(n, 1, 0.0);
+        model.prescribe(n, 1, 0.0);
     }
-    model.constrain_dof(support_a.front(), 0, 0.0);
-    model.constrain_dof(support_b.front(), 0, 0.0);
+    model.prescribe(support_a.front(), 0, 0.0);
+    model.prescribe(support_b.front(), 0, 0.0);
     for (const auto n : load_line) {
-        model.constrain_dof(n, 1, 0.0);
+        model.prescribe(n, 1, 0.0);
     }
     // Solo los nodos de la RETICULA solida pueden estar enriquecidos por
     // XFEM. Los nodos embebidos (barras y, en modo beam, estribos con 6
@@ -1388,7 +1388,7 @@ int run_beam_trial(const Options& options)
         for (std::size_t n = 0; n < solid_node_count; ++n) {
             const auto num_dof = domain.node(n).num_dofs();
             for (std::size_t c = 3; c < num_dof; ++c) {
-                model.constrain_dof(n, c, 0.0);
+                model.prescribe(n, c, 0.0);
             }
         }
     } else if (crack_planes.size() > 1) {
@@ -1465,7 +1465,7 @@ int run_beam_trial(const Options& options)
                     continue;
                 }
                 for (std::size_t c = 0; c < 3; ++c) {
-                    model.constrain_dof(n, 3 + 3 * p + c, 0.0);
+                    model.prescribe(n, 3 + 3 * p + c, 0.0);
                 }
             }
         }
@@ -1671,7 +1671,7 @@ int run_beam_trial(const Options& options)
                                      grid.y(grid.step * (ey + 1)));
             double band_max = 0.0;
             for (const auto& snapshot :
-                 solved.elements()[e].material_point_snapshots()) {
+                 solved.elements()[e].field_snapshots()) {
                 // G1 (auditoria KoBathe): el estado KoBathe no expone
                 // `damage`; equivalente = crack_strain_max_1 / eps_tu
                 // (exacto bajo damage-secant). La banda ciclica sigue por
@@ -1708,15 +1708,15 @@ int run_beam_trial(const Options& options)
              e < reinforced.path_range.end;
              ++e) {
             for (const auto& gp :
-                 solved.elements()[e].collect_gauss_fields(
-                     solved.state_vector())) {
+                 solved.elements()[e].fields(
+                     solved.displacement())) {
                 max_steel = std::max(max_steel, std::abs(gp.stress[0]));
             }
         }
         for (std::size_t e = bridge_first; e < bridge_last; ++e) {
             for (const auto& gp :
-                 solved.elements()[e].collect_gauss_fields(
-                     solved.state_vector())) {
+                 solved.elements()[e].fields(
+                     solved.displacement())) {
                 max_steel = std::max(max_steel, std::abs(gp.stress[0]));
             }
         }
@@ -1783,10 +1783,10 @@ int run_beam_trial(const Options& options)
             const double deflection_m =
                 -p * options.peak_deflection_mm / 1000.0;
             for (const auto n : load_line) {
-                model_ptr->set_imposed_value_unassembled(
+                model_ptr->queue_prescribed(
                     n, 1, deflection_m);
             }
-            model_ptr->finalize_imposed_solution();
+            model_ptr->flush_prescribed();
         };
     auto scheme = fall_n::make_control(
         [&apply_load_line_deflection](

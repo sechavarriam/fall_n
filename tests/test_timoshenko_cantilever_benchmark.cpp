@@ -303,12 +303,12 @@ static double tip_displacement(auto& model, int dof_dir, double x_target,
                                int /*ndof_per_node*/, double tol = 0.5) {
     const PetscScalar* arr;
     PetscInt n;
-    VecGetLocalSize(model.state_vector(), &n);
-    VecGetArrayRead(model.state_vector(), &arr);
+    VecGetLocalSize(model.displacement(), &n);
+    VecGetArrayRead(model.displacement(), &arr);
 
     double max_val = 0.0;
     bool found = false;
-    const auto& nodes = model.get_domain().nodes();
+    const auto& nodes = model.domain().nodes();
 
     for (const auto& node : nodes) {
         if (std::abs(node.coord(0) - x_target) < tol) {
@@ -326,7 +326,7 @@ static double tip_displacement(auto& model, int dof_dir, double x_target,
         }
     }
 
-    VecRestoreArrayRead(model.state_vector(), &arr);
+    VecRestoreArrayRead(model.displacement(), &arr);
     return max_val;
 }
 
@@ -456,10 +456,10 @@ static void test_2_continuum_tip_load_z() {
         PetscScalar fz_total = 0.0;
         const PetscScalar* farr;
         PetscInt fn;
-        VecGetLocalSize(M.force_vector(), &fn);
-        VecGetArrayRead(M.force_vector(), &farr);
+        VecGetLocalSize(M.loads(), &fn);
+        VecGetArrayRead(M.loads(), &farr);
         for (PetscInt i = 2; i < fn; i += 3) fz_total += farr[i];
-        VecRestoreArrayRead(M.force_vector(), &farr);
+        VecRestoreArrayRead(M.loads(), &farr);
         std::cout << "  [DIAG] Sum of nodal forces in z: " << fz_total
                   << "  Expected: " << P << "\n";
     }
@@ -554,7 +554,7 @@ static constexpr int NEL_BEAM = 10;                   // 10 linear beam elements
 static constexpr int N_NODES_BEAM = NEL_BEAM + 1;     // 11 nodes (2-node elements)
 
 // Type aliases for the beam model template chain
-using BeamElemType  = fall_n::elem::TimoshenkoBeamN<2>;                                 // 2-node beam element
+using BeamElemType  = fall_n::elem::TimoshenkoBeam<2>;                                 // 2-node beam element
 using BeamElemPolicy = SingleElementPolicy<BeamElemType>;                 // single element type
 using BeamModelT = fall_n::Model<fall_n::mat::Timoshenko3D, fall_n::kin::SmallStrain,
                          NDOF_BEAM, BeamElemPolicy>;                      // full model type
@@ -590,7 +590,7 @@ static void test_4_beam_N2_tip_load_z() {
 
     // Apply tip point load P in the z-direction at the last node.
     // Beam DOFs per node: (u, v, w, θ_x, θ_y, θ_z) — w is DOF index 2.
-    M.apply_node_force(NEL_BEAM, 0.0, 0.0, P, 0.0, 0.0, 0.0);
+    M.add_load(NEL_BEAM, 0.0, 0.0, P, 0.0, 0.0, 0.0);
 
     fall_n::LinearAnalysis<fall_n::mat::Timoshenko3D, fall_n::kin::SmallStrain, NDOF_BEAM, BeamElemPolicy> solver{&M};
     solver.solve();
@@ -645,7 +645,7 @@ static void test_5_beam_N2_tip_load_y() {
     M.setup();
 
     // Apply tip load P in y at last node (DOF index 1 = v)
-    M.apply_node_force(NEL_BEAM, 0.0, P, 0.0, 0.0, 0.0, 0.0);
+    M.add_load(NEL_BEAM, 0.0, P, 0.0, 0.0, 0.0, 0.0);
 
     fall_n::LinearAnalysis<fall_n::mat::Timoshenko3D, fall_n::kin::SmallStrain, NDOF_BEAM, BeamElemPolicy> solver{&M};
     solver.solve();
@@ -684,7 +684,7 @@ static void test_5_beam_N2_tip_load_y() {
 static constexpr int NEL_QUAD = 5;                        // 5 quadratic elements
 static constexpr int N_NODES_QUAD = 2 * NEL_QUAD + 1;     // 11 nodes
 
-using BeamN3Type    = fall_n::elem::TimoshenkoBeamN<3>;                              // 3-node beam element
+using BeamN3Type    = fall_n::elem::TimoshenkoBeam<3>;                              // 3-node beam element
 using BeamN3Policy  = SingleElementPolicy<BeamN3Type>;
 using BeamN3ModelT  = fall_n::Model<fall_n::mat::Timoshenko3D, fall_n::kin::SmallStrain,
                             NDOF_BEAM, BeamN3Policy>;
@@ -718,7 +718,7 @@ static void test_6_beam_N3_tip_load_z() {
     M.setup();
 
     // Tip load at the last node (index N_NODES_QUAD−1 = 10, x = 10.0)
-    M.apply_node_force(N_NODES_QUAD - 1, 0.0, 0.0, P, 0.0, 0.0, 0.0);
+    M.add_load(N_NODES_QUAD - 1, 0.0, 0.0, P, 0.0, 0.0, 0.0);
 
     fall_n::LinearAnalysis<fall_n::mat::Timoshenko3D, fall_n::kin::SmallStrain, NDOF_BEAM, BeamN3Policy> solver{&M};
     solver.solve();
@@ -822,10 +822,10 @@ static void test_9_tet4_tip_load_z() {
         PetscScalar fz_total = 0.0, fx_total = 0.0, fy_total = 0.0;
         const PetscScalar* farr;
         PetscInt fn;
-        VecGetLocalSize(M.force_vector(), &fn);
-        VecGetArrayRead(M.force_vector(), &farr);
+        VecGetLocalSize(M.loads(), &fn);
+        VecGetArrayRead(M.loads(), &farr);
         for (PetscInt i = 0; i < fn; i += 3) { fx_total += farr[i]; fy_total += farr[i+1]; fz_total += farr[i+2]; }
-        VecRestoreArrayRead(M.force_vector(), &farr);
+        VecRestoreArrayRead(M.loads(), &farr);
         std::cout << "  [DIAG] Sum of nodal forces: fx=" << fx_total
                   << " fy=" << fy_total << " fz=" << fz_total
                   << "  Expected fz: " << P << "\n";
@@ -962,10 +962,10 @@ static void test_11_tet10_tip_load_z() {
         PetscScalar fz_total = 0.0, fx_total = 0.0, fy_total = 0.0;
         const PetscScalar* farr;
         PetscInt fn;
-        VecGetLocalSize(M.force_vector(), &fn);
-        VecGetArrayRead(M.force_vector(), &farr);
+        VecGetLocalSize(M.loads(), &fn);
+        VecGetArrayRead(M.loads(), &farr);
         for (PetscInt i = 0; i < fn; i += 3) { fx_total += farr[i]; fy_total += farr[i+1]; fz_total += farr[i+2]; }
-        VecRestoreArrayRead(M.force_vector(), &farr);
+        VecRestoreArrayRead(M.loads(), &farr);
         std::cout << "  [DIAG] Sum of nodal forces: fx=" << fx_total
                   << " fy=" << fy_total << " fz=" << fz_total
                   << "  Expected fz: " << P << "\n";
@@ -977,7 +977,7 @@ static void test_11_tet10_tip_load_z() {
 
     // ─── TET10 Strain diagnostic ─────────────────────────────────────────
     {
-        M.update_elements_state();
+        M.update_strains();
         double sum_e11{0}, sum_e22{0}, sum_e33{0};
         double sum_g23{0}, sum_g13{0}, sum_g12{0};
         double sum_s11{0};
@@ -1134,7 +1134,7 @@ static void test_7_cross_validation() {
         BeamModelT M{D, mat};
         M.fix_x(0.0);
         M.setup();
-        M.apply_node_force(NEL_BEAM, 0.0, 0.0, P, 0.0, 0.0, 0.0);
+        M.add_load(NEL_BEAM, 0.0, 0.0, P, 0.0, 0.0, 0.0);
 
         fall_n::LinearAnalysis<fall_n::mat::Timoshenko3D, fall_n::kin::SmallStrain, NDOF_BEAM, BeamElemPolicy> solver{&M};
         solver.solve();
@@ -1229,8 +1229,8 @@ static void test_8_deflection_curve() {
         // at this x-station (tolerance ±0.5 m around the target x).
         const PetscScalar* arr;
         PetscInt n;
-        VecGetLocalSize(M.state_vector(), &n);
-        VecGetArrayRead(M.state_vector(), &arr);
+        VecGetLocalSize(M.displacement(), &n);
+        VecGetArrayRead(M.displacement(), &arr);
 
         double sum_dz = 0.0;
         int count = 0;
@@ -1246,7 +1246,7 @@ static void test_8_deflection_curve() {
                 }
             }
         }
-        VecRestoreArrayRead(M.state_vector(), &arr);
+        VecRestoreArrayRead(M.displacement(), &arr);
 
         double v_fem = (count > 0) ? sum_dz / count : 0.0;
         double err = (v_anal != 0.0) ? std::abs(v_fem - v_anal) / std::abs(v_anal) * 100.0 : 0.0;

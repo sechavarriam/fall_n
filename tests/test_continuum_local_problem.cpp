@@ -455,7 +455,7 @@ TEST_CASE("integration through a MaterialPoint") {
     fall_n::geom::IntegrationPoint<3> gp;
     gp.set_coord(std::array<double, 3>{0.25, 0.5, 0.75});
     gp.set_reference_weight(2.0);
-    point.bind_integration_point(gp);
+    point.bind(gp);
 
     const auto kin = make_finite_strain_kinematics();
     point.commit(kin);

@@ -172,8 +172,8 @@ static constexpr std::size_t HINGE_ELEMENT = 0;
 static constexpr std::size_t NDOF = 6;
 using StructPolicy = SingleElementPolicy<elem::StructuralElement>;
 using StructModel  = Model<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
-using BeamElemT    = elem::BeamElement<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
-using ShellElemT   = elem::MITC16Shell<>;
+using BeamElemT    = elem::Beam<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
+using ShellElemT   = elem::MITC16<>;
 using MacroSolver  = fall_n::NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain,
                                        NDOF, StructPolicy>;
 using MacroBridge  = BeamMacroBridge<StructModel, BeamElemT>;
@@ -577,19 +577,19 @@ void print_usage(const char* prog)
 [[nodiscard]] double extract_base_shear_x(const StructModel& model)
 {
     Vec f_int;
-    VecDuplicate(model.state_vector(), &f_int);
+    VecDuplicate(model.displacement(), &f_int);
     VecSet(f_int, 0.0);
 
     auto& mut_model = const_cast<StructModel&>(model);
     for (auto& elem : mut_model.elements()) {
-        elem.compute_internal_forces(model.state_vector(), f_int);
+        elem.add_internal_force(model.displacement(), f_int);
     }
     VecAssemblyBegin(f_int);
     VecAssemblyEnd(f_int);
 
     PetscScalar val{};
     const PetscInt idx = static_cast<PetscInt>(
-        model.get_domain().node(BASE_NODE).dofs()[0]);
+        model.domain().node(BASE_NODE).dofs()[0]);
     VecGetValues(f_int, 1, &idx, &val);
 
     VecDestroy(&f_int);
@@ -642,7 +642,7 @@ static int run_column_fe2(const CliOptions& opts)
     const auto col_mat = rc::make_section(
         rc::to_rc_column_section_spec(REFERENCE_SPEC));
 
-    auto builder = elem::StructuralModelBuilder<
+    auto builder = elem::FrameBuilder<
         BeamElemT, ShellElemT,
         mat::Timoshenko3D, mat::Shell3D>{};
     builder.set_frame_material("Columns", col_mat);
@@ -651,12 +651,12 @@ static int run_column_fe2(const CliOptions& opts)
 
     //  Base clamped (6 DOFs), lateral tip displacement imposed (DOF x).
     model.fix_z(0.0);
-    model.constrain_dof(TOP_NODE, 0, 0.0);
+    model.prescribe(TOP_NODE, 0, 0.0);
     model.setup();
 
     //  Constant axial preload (compression) at the tip; the control scheme
     //  ramps it during the preload stage and holds it afterwards.
-    model.apply_node_force(
+    model.add_load(
         TOP_NODE, 0.0, 0.0, -AXIAL_COMPRESSION_MN, 0.0, 0.0, 0.0);
 
     std::println("  Macro: {} nodes, {} beam elements, H={} m, section {}x{} m",
@@ -671,8 +671,8 @@ static int run_column_fe2(const CliOptions& opts)
     {
         const auto* hinge_beam =
             model.elements()[HINGE_ELEMENT].as<BeamElemT>();
-        const auto u0 = hinge_beam->local_state_vector(model.state_vector());
-        const auto strain0 = hinge_beam->sample_generalized_strain_at_gp(0, u0);
+        const auto u0 = hinge_beam->local_dofs(model.displacement());
+        const auto strain0 = hinge_beam->point_strain(0, u0);
         auto frozen_section = hinge_beam->sections()[0];
         const auto D0 = frozen_section.tangent(strain0);
         const double EI_y = D0(1, 1);
@@ -702,7 +702,7 @@ static int run_column_fe2(const CliOptions& opts)
             [&](std::size_t e_idx) -> ElementKinematics {
             const auto& se = model.elements()[e_idx];
             const auto* beam = se.as<BeamElemT>();
-            const auto u_e = se.extract_element_dofs(model.state_vector());
+            const auto u_e = se.gather(model.displacement());
 
             auto kin_A = extract_section_kinematics(*beam, u_e, -1.0);
             auto kin_B = extract_section_kinematics(*beam, u_e, +1.0);
@@ -1024,12 +1024,12 @@ static int run_column_fe2(const CliOptions& opts)
                 //  Preload stage: ramp the axial force, keep the tip fixed.
                 VecCopy(f_full, f_ext);
                 VecScale(f_ext, std::clamp(p / p0, 0.0, 1.0));
-                m->update_imposed_value(TOP_NODE, 0, 0.0);
+                m->set_prescribed(TOP_NODE, 0, 0.0);
                 return;
             }
             //  Lateral stage: full axial force + imposed cyclic tip drift.
             VecCopy(f_full, f_ext);
-            m->update_imposed_value(TOP_NODE, 0, target_drift(p));
+            m->set_prescribed(TOP_NODE, 0, target_drift(p));
         });
 
     nl.begin_incremental(TOTAL_STEPS, MAX_BISECTIONS, scheme);

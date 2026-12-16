@@ -162,7 +162,7 @@ struct SixDofDomain {
 };
 struct SixDofModel {
     SixDofDomain d;
-    SixDofDomain& get_domain() { return d; }
+    SixDofDomain& domain() { return d; }
 };
 
 }  // namespace
@@ -272,7 +272,7 @@ TEST_CASE("consistent mass matrix of a unit hex8") {
     auto& elem = M.elements()[0];
     CHECK(std::abs(elem.density() - 1.0) < 1e-15);
 
-    auto M_e = elem.compute_consistent_mass_matrix();
+    auto M_e = elem.consistent_mass();
     const auto n = static_cast<Eigen::Index>(3 * 8);  // 24 DOFs
     CHECK((M_e.rows() == n && M_e.cols() == n));
 
@@ -308,7 +308,7 @@ TEST_CASE("lumped mass vector") {
     M.set_density(rho_density);
 
     auto& elem = M.elements()[0];
-    auto m_lumped = elem.compute_lumped_mass_vector();
+    auto m_lumped = elem.lumped_mass();
 
     CHECK(m_lumped.size() == 24);
 
@@ -340,8 +340,8 @@ TEST_CASE("mass matrix assembly in the model") {
 
     // Assemble mass matrix via Model
     Mat M_global;
-    DMCreateMatrix(M.get_plex(), &M_global);
-    M.assemble_mass_matrix(M_global);
+    DMCreateMatrix(M.dm(), &M_global);
+    M.assemble_mass(M_global);
 
     // Check that matrix is assembled and has non-zero entries
     PetscInt m, n;
@@ -575,14 +575,14 @@ TEST_CASE("damping assemblers and mass method concepts") {
     CHECK(!static_cast<bool>(da_none));
 
     // ContinuumElement has mass methods (compile-time check)
-    using ElemT = fall_n::elem::ContinuumElement<fall_n::mat::Solid3D, 3, fall_n::kin::SmallStrain>;
+    using ElemT = fall_n::elem::Continuum<fall_n::mat::Solid3D, 3, fall_n::kin::SmallStrain>;
     static_assert(requires(ElemT e) { e.set_density(1.0); },
                   "ContinuumElement has set_density");
     static_assert(requires(ElemT e) { e.density(); },
                   "ContinuumElement has density()");
-    static_assert(requires(ElemT e) { e.compute_consistent_mass_matrix(); },
+    static_assert(requires(ElemT e) { e.consistent_mass(); },
                   "ContinuumElement has compute_consistent_mass_matrix");
-    static_assert(requires(ElemT e) { e.compute_lumped_mass_vector(); },
+    static_assert(requires(ElemT e) { e.lumped_mass(); },
                   "ContinuumElement has compute_lumped_mass_vector");
 
     // The static_asserts above are the checks; reaching here means they compiled.

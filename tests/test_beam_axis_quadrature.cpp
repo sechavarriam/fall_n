@@ -67,7 +67,7 @@ struct BeamFixtureN3 {
         geom.set_plex_id(0);
     }
 
-    auto make_beam() { return fall_n::elem::TimoshenkoBeamN<3>{&geom, mat}; }
+    auto make_beam() { return fall_n::elem::TimoshenkoBeam<3>{&geom, mat}; }
 };
 
 template <typename Integrator>
@@ -91,7 +91,7 @@ struct BeamFixtureN4 {
         geom.set_plex_id(0);
     }
 
-    auto make_beam() { return fall_n::elem::TimoshenkoBeamN<4>{&geom, mat}; }
+    auto make_beam() { return fall_n::elem::TimoshenkoBeam<4>{&geom, mat}; }
 };
 
 } // namespace
@@ -137,7 +137,7 @@ TEST_CASE("Gauss-Radau right rule mirrors the left rule") {
 TEST_CASE("Lobatto Timoshenko beam shear basis tracks the station coordinates") {
     BeamFixtureN3<fall_n::gauss::Lobatto<2>> fixture(5.0);
     auto beam = fixture.make_beam();
-    const auto& basis = beam.shear_interpolation_basis();
+    const auto& basis = beam.shear_basis();
 
     REQUIRE(basis.num_nodes() == 2);
     CHECK_WITHIN(basis.node(0), -1.0, 1e-14);
@@ -151,7 +151,7 @@ TEST_CASE("Lobatto Timoshenko beam shear basis tracks the station coordinates") 
 TEST_CASE("Radau Timoshenko beam shear basis tracks the station coordinates") {
     BeamFixtureN4<fall_n::gauss::Radau<3, fall_n::gauss::Endpoint::left>> fixture(5.0);
     auto beam = fixture.make_beam();
-    const auto& basis = beam.shear_interpolation_basis();
+    const auto& basis = beam.shear_basis();
 
     REQUIRE(basis.num_nodes() == 3);
     CHECK_WITHIN(basis.node(0), -1.0, 1e-14);

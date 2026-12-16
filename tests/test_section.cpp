@@ -128,7 +128,7 @@ TEST_CASE("material section binds an integration point") {
     std::array<double, 3> coord{0.5, 0.0, 0.0};
     gp.set_coord(coord);
 
-    ms.bind_integration_point(gp);
+    ms.bind(gp);
 
     auto c = ms.coord();
     CHECK_WITHIN(c[0], 0.5, 1e-15);

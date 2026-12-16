@@ -288,11 +288,11 @@ TEST_CASE("damage integrates through a material point") {
     fall_n::geom::IntegrationPoint<3> gp;
     gp.set_coord(std::array<double, 3>{0.2, 0.3, 0.4});
     gp.set_reference_weight(1.5);
-    point.bind_integration_point(gp);
+    point.bind(gp);
 
     const auto kin = make_total_lagrangian_kinematics(1.09);
     point.commit(kin);
-    const auto snap = point.internal_field_snapshot();
+    const auto snap = point.snapshot();
     const auto stress = point.stress(kin);
 
     // The point binds its Gauss site.

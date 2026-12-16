@@ -145,7 +145,7 @@ class BasicNonlinearSubModelEvolver {
     using Policy = mat::Solid3D;
     using KinematicPolicy = KinematicPolicyT;
     static constexpr std::size_t NDOF = 3;
-    using ContElem   = elem::ContinuumElement<Policy, NDOF, KinematicPolicy>;
+    using ContElem   = elem::Continuum<Policy, NDOF, KinematicPolicy>;
     using MixedModel = Model<Policy, KinematicPolicy, NDOF, MultiElementPolicy>;
     using StateOps = PersistentLocalStateOps<MixedModel>;
     using BoundaryConditionApplicator =
@@ -587,7 +587,7 @@ class BasicNonlinearSubModelEvolver {
         }
 
         for (const auto& elem : model_->elements()) {
-            const auto snapshots = elem.material_point_snapshots();
+            const auto snapshots = elem.field_snapshots();
             for (const auto& snap : snapshots) {
                 if (snap.num_cracks.value_or(0) > 0) {
                     ++diagnostics.active_cracked_points;
@@ -657,9 +657,9 @@ class BasicNonlinearSubModelEvolver {
         stats.minimum_step_fraction = global_span_fraction * min_frac_local;
 
         auto restore_imposed_at_progress = [&](double progress_fraction) {
-            VecCopy(imp_prev, model_->imposed_solution());
-            VecScale(model_->imposed_solution(), 1.0 - progress_fraction);
-            VecAXPY(model_->imposed_solution(), progress_fraction, imp_target);
+            VecCopy(imp_prev, model_->prescribed());
+            VecScale(model_->prescribed(), 1.0 - progress_fraction);
+            VecAXPY(model_->prescribed(), progress_fraction, imp_target);
         };
 
         double progress = 0.0;
@@ -671,7 +671,7 @@ class BasicNonlinearSubModelEvolver {
         Vec imp_checkpoint = imp_checkpoint_;
         VecCopy(U_, U_checkpoint);
         restore_imposed_at_progress(progress);
-        VecCopy(model_->imposed_solution(), imp_checkpoint);
+        VecCopy(model_->prescribed(), imp_checkpoint);
 
         while (progress < 1.0 - 1.0e-12) {
             const double target_p = std::min(progress + step_frac, 1.0);
@@ -696,7 +696,7 @@ class BasicNonlinearSubModelEvolver {
             if (reason > 0) {
                 commit_state();
                 VecCopy(U_, U_checkpoint);
-                VecCopy(model_->imposed_solution(), imp_checkpoint);
+                VecCopy(model_->prescribed(), imp_checkpoint);
                 progress = target_p;
                 stats.achieved_fraction =
                     global_base_fraction + global_span_fraction * progress;
@@ -740,7 +740,7 @@ class BasicNonlinearSubModelEvolver {
             }
 
             VecCopy(U_checkpoint, U_);
-            VecCopy(imp_checkpoint, model_->imposed_solution());
+            VecCopy(imp_checkpoint, model_->prescribed());
             revert_state();
             engine_reseed_needed_ = true;   // U_ rolled back → reseed the LM
             ++stats.total_bisections;
@@ -851,8 +851,8 @@ class BasicNonlinearSubModelEvolver {
             const int accepted_before = stats.total_substeps;
 
             Vec rescue_prev{nullptr};
-            VecDuplicate(model_->imposed_solution(), &rescue_prev);
-            VecCopy(model_->imposed_solution(), rescue_prev);
+            VecDuplicate(model_->prescribed(), &rescue_prev);
+            VecCopy(model_->prescribed(), rescue_prev);
 
             std::println(
                 "  [SubModel {}] Tail rescue {}/{} from {:.1f}% "
@@ -949,20 +949,20 @@ class BasicNonlinearSubModelEvolver {
     static void assemble_residual_(Context* ctx, Vec u_global, Vec R_out)
     {
         auto* m   = ctx->model;
-        DM    dm  = m->get_plex();
+        DM    dm  = m->dm();
 
         petsc::DMLocalVector u_local_lease{dm};
         Vec u_local = u_local_lease;
         FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
         FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_global, INSERT_VALUES, u_local));
-        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, m->imposed_solution()));
+        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, m->prescribed()));
 
         petsc::DMLocalVector f_int_local_lease{dm};
         Vec f_int_local = f_int_local_lease;
         FALL_N_PETSC_CHECK(VecSet(f_int_local, 0.0));
 
         for (auto& elem : m->elements())
-            elem.compute_internal_forces(u_local, f_int_local);
+            elem.add_internal_force(u_local, f_int_local);
 
         // ── Penalty coupling for embedded rebar nodes ────────────
         //  (shared with the EnergyLM engine's residual hook)
@@ -994,7 +994,7 @@ class BasicNonlinearSubModelEvolver {
     static void assemble_jacobian_(Context* ctx, Vec u_global, Mat J_mat)
     {
         auto* m   = ctx->model;
-        DM    dm  = m->get_plex();
+        DM    dm  = m->dm();
 
         FALL_N_PETSC_CHECK(MatZeroEntries(J_mat));
 
@@ -1002,10 +1002,10 @@ class BasicNonlinearSubModelEvolver {
         Vec u_local = u_local_lease;
         FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
         FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_global, INSERT_VALUES, u_local));
-        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, m->imposed_solution()));
+        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, m->prescribed()));
 
         for (auto& elem : m->elements())
-            elem.inject_tangent_stiffness(u_local, J_mat);
+            elem.add_K_T(u_local, J_mat);
 
         // ── Penalty stiffness for embedded rebar coupling ────────
         if (ctx->penalty_couplings && !ctx->penalty_couplings->empty()) {
@@ -1648,14 +1648,14 @@ public:
         checkpoint.adaptive_growth_factor = adaptive_growth_factor_;
 
         if (model_ready_ && U_ && model_) {
-            checkpoint.model.emplace(model_->capture_checkpoint());
+            checkpoint.model.emplace(model_->checkpoint());
             FALL_N_PETSC_CHECK(VecDuplicate(U_,
                                             checkpoint.displacement.ptr()));
             FALL_N_PETSC_CHECK(VecCopy(U_,
                                        checkpoint.displacement.get()));
-            FALL_N_PETSC_CHECK(VecDuplicate(model_->imposed_solution(),
+            FALL_N_PETSC_CHECK(VecDuplicate(model_->prescribed(),
                                             checkpoint.imposed_solution.ptr()));
-            FALL_N_PETSC_CHECK(VecCopy(model_->imposed_solution(),
+            FALL_N_PETSC_CHECK(VecCopy(model_->prescribed(),
                                        checkpoint.imposed_solution.get()));
         }
 
@@ -1684,7 +1684,7 @@ public:
         }
 
         if (checkpoint.model) {
-            model_->restore_checkpoint(*checkpoint.model);
+            model_->restore(*checkpoint.model);
         } else {
             make_state_ops_().revert_state();
         }
@@ -1697,7 +1697,7 @@ public:
 
         if (checkpoint.imposed_solution) {
             FALL_N_PETSC_CHECK(VecCopy(checkpoint.imposed_solution.get(),
-                                       model_->imposed_solution()));
+                                       model_->prescribed()));
         } else {
             make_bc_applicator_().write_imposed_values();
         }
@@ -2078,15 +2078,15 @@ private:
     //  Set up persistent SNES 
 
     void setup_snes() {
-        DM dm = model_->get_plex();
+        DM dm = model_->dm();
 
         DMCreateGlobalVector(dm, &U_);
         VecDuplicate(U_, &R_);
         VecDuplicate(U_, &f_ext_);
         VecDuplicate(U_, &U_work_);
         VecDuplicate(U_, &U_checkpoint_);
-        VecDuplicate(model_->imposed_solution(), &imp_work_);
-        VecDuplicate(model_->imposed_solution(), &imp_checkpoint_);
+        VecDuplicate(model_->prescribed(), &imp_work_);
+        VecDuplicate(model_->prescribed(), &imp_checkpoint_);
         DMCreateMatrix(dm, &J_);
         MatSetOption(J_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE);
 
@@ -2173,10 +2173,10 @@ private:
                 double area = sub_->rebar_areas[bar_idx / static_cast<std::size_t>(nz)];
                 if (sub_->rebar_line_num_nodes == 3) {
                     elems.emplace_back(
-                        elem::TrussElement<3, 3>{&geom, steel_mat, area});
+                        elem::Truss<3, 3>{&geom, steel_mat, area});
                 } else {
                     elems.emplace_back(
-                        elem::TrussElement<3>{&geom, steel_mat, area});
+                        elem::Truss<3>{&geom, steel_mat, area});
                 }
                 ++bar_idx;
             }
@@ -2186,9 +2186,9 @@ private:
 
         // 2. Apply Dirichlet BCs (constrain_node must precede setup)
         for (const auto& [nid, u] : sub_->bc_min_z)
-            model_->constrain_node(nid, {u[0], u[1], u[2]});
+            model_->prescribe(nid, {u[0], u[1], u[2]});
         for (const auto& [nid, u] : sub_->bc_max_z)
-            model_->constrain_node(nid, {u[0], u[1], u[2]});
+            model_->prescribe(nid, {u[0], u[1], u[2]});
 
         //  Layers mode: interior element-layer levels are full Dirichlet
         //  planes too (macro-guided kinematic regularisation).  The lists
@@ -2202,7 +2202,7 @@ private:
             }
             for (const auto& bc_list : interior_layer_bcs_)
                 for (const auto& [nid, u] : bc_list)
-                    model_->constrain_node(nid, {u[0], u[1], u[2]});
+                    model_->prescribe(nid, {u[0], u[1], u[2]});
         }
 
         model_->setup();
@@ -2227,8 +2227,8 @@ private:
 
         // 4. Save target imposed values, then do incremental loading
         Vec target;
-        VecDuplicate(model_->imposed_solution(), &target);
-        VecCopy(model_->imposed_solution(), target);
+        VecDuplicate(model_->prescribed(), &target);
+        VecCopy(model_->prescribed(), target);
         const int N = first_step_increments_;
 
         // Debug: check target BC norm
@@ -2241,9 +2241,9 @@ private:
         }
 
         Vec imp_zero;
-        VecDuplicate(model_->imposed_solution(), &imp_zero);
+        VecDuplicate(model_->prescribed(), &imp_zero);
         VecSet(imp_zero, 0.0);
-        VecCopy(imp_zero, model_->imposed_solution());
+        VecCopy(imp_zero, model_->prescribed());
 
         const bool use_adaptive_first_ramp =
             use_arc_length_ || first_step_bisect_ > 0;
@@ -2288,8 +2288,8 @@ private:
                 const double p =
                     static_cast<double>(k) / static_cast<double>(N);
 
-                VecCopy(target, model_->imposed_solution());
-                VecScale(model_->imposed_solution(), p);
+                VecCopy(target, model_->prescribed());
+                VecScale(model_->prescribed(), p);
 
                 const auto engine_outcome = solve_imposed_state_(p);
                 const SNESConvergedReason reason = engine_outcome.reason;
@@ -2393,7 +2393,7 @@ private:
         engine_reseed_needed_ = true;
 
         // Save imposed values and U (pre-allocated work vectors)
-        VecCopy(model_->imposed_solution(), imp_work_);
+        VecCopy(model_->prescribed(), imp_work_);
 
         write_imposed_values();
 
@@ -2424,7 +2424,7 @@ private:
             consecutive_divergences_ = 0;
         } else {
             VecCopy(U_work_, U_);                          // restore displacement vector
-            VecCopy(imp_work_, model_->imposed_solution()); // restore imposed BCs
+            VecCopy(imp_work_, model_->prescribed()); // restore imposed BCs
             revert_state();
             engine_reseed_needed_ = true;   // U_ rolled back → reseed the LM
 
@@ -2482,15 +2482,15 @@ private:
 
         // 1. Save previous imposed values (last converged step's BCs)
         Vec imp_prev;
-        VecDuplicate(model_->imposed_solution(), &imp_prev);
-        VecCopy(model_->imposed_solution(), imp_prev);
+        VecDuplicate(model_->prescribed(), &imp_prev);
+        VecCopy(model_->prescribed(), imp_prev);
 
         // 2. Write full target imposed values
         write_imposed_values();
 
         Vec imp_target;
-        VecDuplicate(model_->imposed_solution(), &imp_target);
-        VecCopy(model_->imposed_solution(), imp_target);
+        VecDuplicate(model_->prescribed(), &imp_target);
+        VecCopy(model_->prescribed(), imp_target);
         const auto stats = solve_ramp_with_tail_rescue_(
             imp_prev,
             imp_target,
@@ -2550,12 +2550,12 @@ private:
         // Max displacement from state_vector
         const PetscScalar* arr;
         PetscInt n;
-        VecGetLocalSize(model_->state_vector(), &n);
-        VecGetArrayRead(model_->state_vector(), &arr);
+        VecGetLocalSize(model_->displacement(), &n);
+        VecGetArrayRead(model_->displacement(), &arr);
         for (PetscInt i = 0; i < n; ++i)
             result.max_displacement = std::max(result.max_displacement,
                                                std::abs(arr[i]));
-        VecRestoreArrayRead(model_->state_vector(), &arr);
+        VecRestoreArrayRead(model_->displacement(), &arr);
 
         // Volume-averaged stress/strain via gauss_point_snapshots
         Eigen::Vector<double, 6> sum_stress = Eigen::Vector<double, 6>::Zero();
@@ -2563,15 +2563,15 @@ private:
         double max_vm = 0.0;
 
         {
-            DM dm = model_->get_plex();
+            DM dm = model_->dm();
             Vec u_local;
             DMGetLocalVector(dm, &u_local);
             VecSet(u_local, 0.0);
             DMGlobalToLocal(dm, U_, INSERT_VALUES, u_local);
-            VecAXPY(u_local, 1.0, model_->imposed_solution());
+            VecAXPY(u_local, 1.0, model_->prescribed());
 
             for (auto& elem : model_->elements()) {
-                for (const auto& snap : elem.gauss_point_snapshots(u_local)) {
+                for (const auto& snap : elem.point_snapshots(u_local)) {
                     sum_stress += snap.stress;
                     sum_strain += snap.strain;
 
@@ -2649,12 +2649,12 @@ public:
     [[nodiscard]] std::vector<double> extract_rebar_strains() const {
         if (!sub_->has_rebar() || !model_) return {};
 
-        DM dm = model_->get_plex();
+        DM dm = model_->dm();
         Vec u_local;
         DMGetLocalVector(dm, &u_local);
         VecSet(u_local, 0.0);
         DMGlobalToLocal(dm, U_, INSERT_VALUES, u_local);
-        VecAXPY(u_local, 1.0, model_->imposed_solution());
+        VecAXPY(u_local, 1.0, model_->prescribed());
 
         const int nz = sub_->grid.num_cells_z;
         const std::size_t num_bars = sub_->rebar_diameters.size();
@@ -2665,7 +2665,7 @@ public:
              i < sub_->rebar_range.end; ++i, ++bar_idx)
         {
             auto& elem = model_->elements()[i];
-            auto gf = elem.collect_gauss_fields(u_local);
+            auto gf = elem.fields(u_local);
             if (!gf.empty() && !gf[0].strain.empty()) {
                 std::size_t bar = bar_idx / static_cast<std::size_t>(nz);
                 if (bar < num_bars)

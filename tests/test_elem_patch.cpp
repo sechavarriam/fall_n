@@ -84,14 +84,14 @@ void check_worst(const Worst& w, double limit, const char* what) {
 // All DOF values of one node in the converged state vector.
 template <typename ModelT>
 std::vector<double> nodal_values(const ModelT& model, std::size_t node_id) {
-    const auto dofs = model.get_domain().node(node_id).dofs();
+    const auto dofs = model.domain().node(node_id).dofs();
     const PetscScalar* values = nullptr;
-    VecGetArrayRead(model.state_vector(), &values);
+    VecGetArrayRead(model.displacement(), &values);
     std::vector<double> out(dofs.size());
     for (std::size_t k = 0; k < dofs.size(); ++k) {
         out[k] = static_cast<double>(values[dofs[k]]);
     }
-    VecRestoreArrayRead(model.state_vector(), &values);
+    VecRestoreArrayRead(model.displacement(), &values);
     return out;
 }
 
@@ -363,7 +363,7 @@ void run_continuum_patch(fall_n::Domain<3>& D, const MeshNodes& mesh) {
         const Vec3 u = field(mesh.x[id]);
         u_scale = std::max(u_scale, u.cwiseAbs().maxCoeff());
         if (mesh.on_boundary[id]) {
-            model.constrain_node(id, {u[0], u[1], u[2]});
+            model.prescribe(id, {u[0], u[1], u[2]});
         } else {
             interior.push_back(id);
         }
@@ -452,7 +452,7 @@ void run_truss_patch(const std::vector<double>& s) {
     std::vector<fall_n::elem::FEM_Element> elements;
     elements.reserve(ne);
     for (std::size_t e = 0; e < ne; ++e) {
-        elements.emplace_back(fall_n::elem::TrussElement<3, NN>{&D.cell(e), bar, kTrussArea});
+        elements.emplace_back(fall_n::elem::Truss<3, NN>{&D.cell(e), bar, kTrussArea});
     }
     ModelT model{D, std::move(elements)};
 
@@ -462,12 +462,12 @@ void run_truss_patch(const std::vector<double>& s) {
         const Vec3 u = field(x0 + s[id] * t);
         u_scale = std::max(u_scale, u.cwiseAbs().maxCoeff());
         if (id == 0 || id == last) {
-            model.constrain_node(id, {u[0], u[1], u[2]});
+            model.prescribe(id, {u[0], u[1], u[2]});
         } else {
             // A straight chain has no transverse stiffness: the y and z components carry
             // the field and only x, which has a share of the axis, is solved for.
-            model.constrain_dof(id, 1, u[1]);
-            model.constrain_dof(id, 2, u[2]);
+            model.prescribe(id, 1, u[1]);
+            model.prescribe(id, 2, u[2]);
         }
     }
     REQUIRE(last >= 2);
@@ -491,7 +491,7 @@ void run_truss_patch(const std::vector<double>& s) {
     std::size_t n_points = 0;
     std::size_t e = 0;
     for (const auto& elem : model.elements()) {
-        const auto records = elem.collect_gauss_fields(model.state_vector());
+        const auto records = elem.fields(model.displacement());
         for (std::size_t g = 0; g < records.size(); ++g) {
             REQUIRE(!records[g].strain.empty());
             REQUIRE(!records[g].stress.empty());
@@ -592,7 +592,7 @@ void run_beam_patch(const BeamField& field) {
         u_scale = std::max(u_scale, u.cwiseAbs().maxCoeff());
         r_scale = std::max(r_scale, th.cwiseAbs().maxCoeff());
         if (id == 0 || id == last) {
-            model.constrain_node(id, {u[0], u[1], u[2], th[0], th[1], th[2]});
+            model.prescribe(id, {u[0], u[1], u[2], th[0], th[1], th[2]});
         }
     }
     model.setup();
@@ -626,13 +626,13 @@ void run_beam_patch(const BeamField& field) {
     std::size_t n_points = 0;
     std::size_t e = 0;
     for (const auto& elem : model.elements()) {
-        const auto u_loc = elem.local_state_vector(model.state_vector());
-        const Vec3 k_loc = elem.rotation_matrix() * field.K;
+        const auto u_loc = elem.local_dofs(model.displacement());
+        const Vec3 k_loc = elem.rotation() * field.K;
         // Axial strain, curvatures about local y and z, shear strains, twist rate.
         const std::array<double, 6> expected{field.eps, k_loc[1], k_loc[2], 0.0, 0.0, k_loc[0]};
-        for (std::size_t gp = 0; gp < elem.num_integration_points(); ++gp) {
-            const auto strain = elem.sample_generalized_strain_at_gp(gp, u_loc);
-            const auto force = elem.sample_resultants_at_gp(gp, u_loc);
+        for (std::size_t gp = 0; gp < elem.num_points(); ++gp) {
+            const auto strain = elem.point_strain(gp, u_loc);
+            const auto force = elem.point_resultants(gp, u_loc);
             for (std::size_t c = 0; c < 6; ++c) {
                 const auto ci = static_cast<Eigen::Index>(c);
                 strain_err.update(
@@ -834,7 +834,7 @@ void run_shell_patch(const Plate& plate, const ShellField& field) {
         u_scale = std::max(u_scale, u.cwiseAbs().maxCoeff());
         r_scale = std::max(r_scale, th.cwiseAbs().maxCoeff());
         if (mesh.on_boundary[id]) {
-            model.constrain_node(id, {u[0], u[1], u[2], th[0], th[1], th[2]});
+            model.prescribe(id, {u[0], u[1], u[2], th[0], th[1], th[2]});
         } else {
             interior.push_back(id);
         }
@@ -868,12 +868,12 @@ void run_shell_patch(const Plate& plate, const ShellField& field) {
     std::size_t n_points = 0;
     std::size_t e = 0;
     for (const auto& elem : model.elements()) {
-        const auto u_loc = elem.local_state_vector(model.state_vector());
-        const auto expected = shell_strain(field, plate, elem.rotation_matrix());
+        const auto u_loc = elem.local_dofs(model.displacement());
+        const auto expected = shell_strain(field, plate, elem.rotation());
         const auto expected_force = shell_resultants(expected);
-        for (std::size_t gp = 0; gp < elem.num_integration_points(); ++gp) {
-            const auto strain = elem.sample_generalized_strain_at_gp(gp, u_loc);
-            const auto force = elem.sample_resultants_at_gp(gp, u_loc);
+        for (std::size_t gp = 0; gp < elem.num_points(); ++gp) {
+            const auto strain = elem.point_strain(gp, u_loc);
+            const auto force = elem.point_resultants(gp, u_loc);
             for (std::size_t c = 0; c < 8; ++c) {
                 const auto ci = static_cast<Eigen::Index>(c);
                 strain_err.update(std::abs(strain.components()[ci] - expected[c]), e, gp, c);
@@ -977,7 +977,7 @@ TEST_CASE("three-node trusses with off-centre middle nodes reproduce a linear fi
 
 TEST_CASE("two-node beam with one section point reproduces rigid motion, stretching, bending "
           "and twist") {
-    run_beam_patch<fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>, fall_n::kin::beam::SmallRotation, 2,
+    run_beam_patch<fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>, fall_n::kin::beam::SmallRotation, 2,
                    fall_n::gauss::Legendre<1>>(general_beam_field());
 }
 
@@ -985,22 +985,22 @@ TEST_CASE("two-node beam with two section points reproduces rigid motion, stretc
           "twist") {
     // Two points integrate the shear of a bending field away from the midpoint, where it
     // is not zero; bending is left to the one-point rule above.
-    run_beam_patch<fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>, fall_n::kin::beam::SmallRotation, 2,
+    run_beam_patch<fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>, fall_n::kin::beam::SmallRotation, 2,
                    fall_n::gauss::Legendre<2>>(twist_beam_field());
 }
 
 TEST_CASE("two-node TimoshenkoBeamN reproduces rigid motion, stretching, bending and twist") {
-    run_beam_patch<fall_n::elem::TimoshenkoBeamN<2>, fall_n::kin::SmallStrain, 2,
+    run_beam_patch<fall_n::elem::TimoshenkoBeam<2>, fall_n::kin::SmallStrain, 2,
                    fall_n::gauss::Legendre<1>>(general_beam_field());
 }
 
 TEST_CASE("three-node TimoshenkoBeamN reproduces rigid motion, stretching, bending and twist") {
-    run_beam_patch<fall_n::elem::TimoshenkoBeamN<3>, fall_n::kin::SmallStrain, 3,
+    run_beam_patch<fall_n::elem::TimoshenkoBeam<3>, fall_n::kin::SmallStrain, 3,
                    fall_n::gauss::Legendre<2>>(general_beam_field());
 }
 
 TEST_CASE("four-node TimoshenkoBeamN reproduces rigid motion, stretching, bending and twist") {
-    run_beam_patch<fall_n::elem::TimoshenkoBeamN<4>, fall_n::kin::SmallStrain, 4,
+    run_beam_patch<fall_n::elem::TimoshenkoBeam<4>, fall_n::kin::SmallStrain, 4,
                    fall_n::gauss::Legendre<3>>(general_beam_field());
 }
 
@@ -1010,30 +1010,30 @@ TEST_CASE("four-node TimoshenkoBeamN reproduces rigid motion, stretching, bendin
 
 TEST_CASE("MITC4 shell reproduces a membrane field with rigid motion on a distorted mesh") {
     const Plate plate = make_plate(3);
-    run_shell_patch<fall_n::elem::MITC4Shell<>, 1>(plate, membrane_field(plate));
+    run_shell_patch<fall_n::elem::MITC4<>, 1>(plate, membrane_field(plate));
 }
 
 TEST_CASE("MITC9 shell reproduces a membrane field with rigid motion on a distorted mesh") {
     const Plate plate = make_plate(2);
-    run_shell_patch<fall_n::elem::MITC9Shell<>, 2>(plate, membrane_field(plate));
+    run_shell_patch<fall_n::elem::MITC9<>, 2>(plate, membrane_field(plate));
 }
 
 TEST_CASE("MITC16 shell reproduces a membrane field with rigid motion on a distorted mesh") {
     const Plate plate = make_plate(2);
-    run_shell_patch<fall_n::elem::MITC16Shell<>, 3>(plate, membrane_field(plate));
+    run_shell_patch<fall_n::elem::MITC16<>, 3>(plate, membrane_field(plate));
 }
 
 TEST_CASE("MITC4 shell reproduces a constant-curvature field on a distorted mesh") {
     const Plate plate = make_plate(3);
-    run_shell_patch<fall_n::elem::MITC4Shell<>, 1>(plate, bending_field(plate));
+    run_shell_patch<fall_n::elem::MITC4<>, 1>(plate, bending_field(plate));
 }
 
 TEST_CASE("MITC9 shell reproduces a constant-curvature field on a distorted mesh") {
     const Plate plate = make_plate(2);
-    run_shell_patch<fall_n::elem::MITC9Shell<>, 2>(plate, bending_field(plate));
+    run_shell_patch<fall_n::elem::MITC9<>, 2>(plate, bending_field(plate));
 }
 
 TEST_CASE("MITC16 shell reproduces a constant-curvature field on a distorted mesh") {
     const Plate plate = make_plate(2);
-    run_shell_patch<fall_n::elem::MITC16Shell<>, 3>(plate, bending_field(plate));
+    run_shell_patch<fall_n::elem::MITC16<>, 3>(plate, bending_field(plate));
 }

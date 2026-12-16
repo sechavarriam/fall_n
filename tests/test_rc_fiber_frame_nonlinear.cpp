@@ -17,7 +17,7 @@ namespace {
 
 constexpr std::size_t NDOF = 6;
 
-using BeamElem = fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3>;
+using BeamElem = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>;
 using StructuralPolicy = SingleElementPolicy<fall_n::elem::StructuralElement>;
 using BeamModel = fall_n::Model<fall_n::mat::Timoshenko3D, fall_n::kin::SmallStrain, NDOF, StructuralPolicy>;
 
@@ -124,13 +124,13 @@ fall_n::Material<fall_n::mat::Timoshenko3D> make_rc_beam_material() {
 }
 
 double tip_uz(const BeamModel& model, std::size_t node_id) {
-    const auto& node = model.get_domain().node(node_id);
+    const auto& node = model.domain().node(node_id);
     const auto dofs = node.dofs();
 
     const PetscScalar* values = nullptr;
-    VecGetArrayRead(model.state_vector(), &values);
+    VecGetArrayRead(model.displacement(), &values);
     const double uz = values[dofs[2]];
-    VecRestoreArrayRead(model.state_vector(), &values);
+    VecRestoreArrayRead(model.displacement(), &values);
     return uz;
 }
 
@@ -161,7 +161,7 @@ TEST_CASE("RC fiber cantilever converges with incremental SNES") {
     BeamModel model{domain, std::move(elements)};
     model.fix_x(0.0);
     model.setup();
-    model.apply_node_force(1, 0.0, 0.0, -0.05, 0.0, 0.0, 0.0);
+    model.add_load(1, 0.0, 0.0, -0.05, 0.0, 0.0, 0.0);
 
     fall_n::NonlinearAnalysis<fall_n::mat::Timoshenko3D, fall_n::kin::SmallStrain, NDOF, StructuralPolicy>
         solver{&model};

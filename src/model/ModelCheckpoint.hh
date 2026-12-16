@@ -10,14 +10,14 @@ namespace fall_n {
 
 template <std::size_t dim, typename ElementContainerT>
 struct ModelCheckpoint {
-    fall_n::petsc::OwnedVec state_vector{};
-    fall_n::petsc::OwnedVec imposed_solution{};
-    fall_n::petsc::OwnedVec force_vector{};
+    fall_n::petsc::OwnedVec displacement{};
+    fall_n::petsc::OwnedVec prescribed{};
+    fall_n::petsc::OwnedVec loads{};
     std::optional<ElementContainerT> elements{};
 
     [[nodiscard]] bool valid() const noexcept {
-        return static_cast<bool>(state_vector)
-            && static_cast<bool>(imposed_solution);
+        return static_cast<bool>(displacement)
+            && static_cast<bool>(prescribed);
     }
 };
 

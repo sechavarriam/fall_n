@@ -252,7 +252,7 @@ void build_hex(fall_n::Domain<3>& D, const Corners& x) {
 }
 
 template <typename Policy>
-using Element = fall_n::elem::ContinuumElement<fall_n::mat::Solid3D, 3, Policy>;
+using Element = fall_n::elem::Continuum<fall_n::mat::Solid3D, 3, Policy>;
 
 // Element DOF vector of the motion x = F X + c (node-major, three components per node).
 Eigen::VectorXd nodal_motion(const fall_n::mesh::Cell<3>& g, const Mat3& F, const Vec3& c) {
@@ -269,12 +269,12 @@ Eigen::VectorXd nodal_motion(const fall_n::mesh::Cell<3>& g, const Mat3& F, cons
 // the same calls ContinuumElement::compute_internal_force_vector makes.
 template <typename Policy>
 Voigt point_stress(Element<Policy>& elem, std::size_t gp, const Eigen::VectorXd& u) {
-    auto* g = elem.get_geometry();
+    auto* g = elem.cell();
     const auto ref = g->xi(gp);
     const std::array<double, 3> xi{ref[0], ref[1], ref[2]};
     const auto kin = Policy::template evaluate<3>(g, g->num_nodes(), 3, xi, u);
     const auto constitutive = fall_n::kin::make_measures<Policy>(kin);
-    const auto stress = elem.get_material_point(gp).stress(constitutive);
+    const auto stress = elem.material_point(gp).stress(constitutive);
     return stress.components();
 }
 
@@ -296,7 +296,7 @@ template <typename Policy>
 double worst_point_error(Element<Policy>& elem, const Eigen::VectorXd& u,
                          const Voigt& expected) {
     double worst = 0.0;
-    for (std::size_t gp = 0; gp < elem.num_integration_points(); ++gp) {
+    for (std::size_t gp = 0; gp < elem.num_points(); ++gp) {
         keep_largest(worst, largest_abs(point_stress(elem, gp, u) - expected));
     }
     return worst / largest_abs(expected);
@@ -306,7 +306,7 @@ double worst_point_error(Element<Policy>& elem, const Eigen::VectorXd& u,
 template <typename Policy>
 double largest_point_stress(Element<Policy>& elem, const Eigen::VectorXd& u) {
     double largest = 0.0;
-    for (std::size_t gp = 0; gp < elem.num_integration_points(); ++gp) {
+    for (std::size_t gp = 0; gp < elem.num_points(); ++gp) {
         keep_largest(largest, largest_abs(point_stress(elem, gp, u)));
     }
     return largest;
@@ -378,10 +378,10 @@ void check_forces(Law law) {
     Element<fall_n::kin::TotalLagrangian> tl{&D.cell(0), material};
     Element<fall_n::kin::UpdatedLagrangian> ul{&D.cell(0), material};
     const Eigen::VectorXd u = nodal_motion(D.cell(0), F, translation);
-    const Eigen::VectorXd f_tl = tl.compute_internal_force_vector(u);
-    const Eigen::VectorXd f_ul = ul.compute_internal_force_vector(u);
-    const Eigen::MatrixXd k_tl = tl.compute_tangent_stiffness_matrix(u);
-    const Eigen::MatrixXd k_ul = ul.compute_tangent_stiffness_matrix(u);
+    const Eigen::VectorXd f_tl = tl.internal_force(u);
+    const Eigen::VectorXd f_ul = ul.internal_force(u);
+    const Eigen::MatrixXd k_tl = tl.K_T(u);
+    const Eigen::MatrixXd k_ul = ul.K_T(u);
 
     // Box element: both policies against the analytical reaction.
     fall_n::Domain<3> B;
@@ -400,11 +400,11 @@ void check_forces(Law law) {
            relative_gap(k_ul, k_tl), state_tol, "exact: both are the derivative of f");
     report(prefix + " general motion, box Hex8, TL internal force against P a_I, "
                     "largest difference over max |f|",
-           relative_gap(tl_box.compute_internal_force_vector(u_box), reaction), state_tol,
+           relative_gap(tl_box.internal_force(u_box), reaction), state_tol,
            law_source(law));
     report(prefix + " general motion, box Hex8, UL internal force against P a_I, "
                     "largest difference over max |f|",
-           relative_gap(ul_box.compute_internal_force_vector(u_box), reaction), state_tol,
+           relative_gap(ul_box.internal_force(u_box), reaction), state_tol,
            law_source(law));
 }
 
@@ -424,7 +424,7 @@ RigidResult rigid_response(Law law, double degrees) {
     const Eigen::VectorXd u = nodal_motion(D.cell(0), skew_rotation(degrees), translation);
     constexpr double area = (1.0 * 0.8 + 1.0 * 1.2 + 0.8 * 1.2) / 3.0;
     return {largest_point_stress(elem, u) / modulus,
-            largest_abs(elem.compute_internal_force_vector(u)) / (modulus * area)};
+            largest_abs(elem.internal_force(u)) / (modulus * area)};
 }
 
 template <typename Policy>
@@ -507,7 +507,7 @@ BlockResult solve_block(Law law, const Mat3& F) {
     for (const auto& node : D.nodes()) {
         if (node.id() == centre) continue;
         const Vec3 u = motion(Vec3(node.coord(0), node.coord(1), node.coord(2)));
-        model.constrain_node(node.id(), {u[0], u[1], u[2]});
+        model.prescribe(node.id(), {u[0], u[1], u[2]});
     }
     model.setup();
     SolverT solver{&model};
@@ -527,9 +527,9 @@ BlockResult solve_block(Law law, const Mat3& F) {
     const auto dofs = node.dofs();
     REQUIRE(dofs.size() == 3);
     const PetscScalar* values = nullptr;
-    VecGetArrayRead(model.state_vector(), &values);
+    VecGetArrayRead(model.displacement(), &values);
     const Vec3 uh(values[dofs[0]], values[dofs[1]], values[dofs[2]]);
-    VecRestoreArrayRead(model.state_vector(), &values);
+    VecRestoreArrayRead(model.displacement(), &values);
     r.displacement = largest_abs(uh - u) / largest_abs(u);
 
     const Mat3 I = Mat3::Identity();
@@ -658,9 +658,9 @@ TEST_CASE("stress queries without a displacement vector") {
     Element<fall_n::kin::TotalLagrangian> tl{&D.cell(0), material};
     CHECK(tl.reported_stress_input(nullptr).size() == 0);
     const fall_n::elem::FEM_Element wrapped{tl};
-    std::vector<fall_n::elem::GaussPointSnapshot> snapshots;
-    CHECK_NOTHROW(snapshots = wrapped.gauss_point_snapshots(nullptr));
-    CHECK(snapshots.size() == tl.num_integration_points());
+    std::vector<fall_n::elem::PointSnapshot> snapshots;
+    CHECK_NOTHROW(snapshots = wrapped.point_snapshots(nullptr));
+    CHECK(snapshots.size() == tl.num_points());
 
     Element<fall_n::kin::UpdatedLagrangian> ul{&D.cell(0), material};
     CHECK_THROWS_AS(static_cast<void>(ul.reported_stress_input(nullptr)),

@@ -149,7 +149,7 @@ Errors solve_cube(fall_n::mesh::Hex order, int n, Field field, bool graded) {
         const Vec3 u = field(x);
         keep_largest(e.scale, u.cwiseAbs().maxCoeff());
         if (x.minCoeff() < face_tol || x.maxCoeff() > 1.0 - face_tol) {
-            model.constrain_node(node.id(), {u[0], u[1], u[2]});
+            model.prescribe(node.id(), {u[0], u[1], u[2]});
         } else {
             interior.push_back(node.id());
         }
@@ -162,13 +162,13 @@ Errors solve_cube(fall_n::mesh::Hex order, int n, Field field, bool graded) {
 
     std::vector<Vec3> uh(D.num_nodes(), Vec3::Zero());
     const PetscScalar* values = nullptr;
-    VecGetArrayRead(model.state_vector(), &values);
+    VecGetArrayRead(model.displacement(), &values);
     for (const auto& node : D.nodes()) {
         const auto dofs = node.dofs();
         if (dofs.size() < 3) continue;
         uh[node.id()] = Vec3(values[dofs[0]], values[dofs[1]], values[dofs[2]]);
     }
-    VecRestoreArrayRead(model.state_vector(), &values);
+    VecRestoreArrayRead(model.displacement(), &values);
 
     double sum = 0.0;
     for (const auto id : interior) {
@@ -187,7 +187,7 @@ Errors solve_cube(fall_n::mesh::Hex order, int n, Field field, bool graded) {
                                            0.6521451548625461, 0.3478548451374538};
     double l2 = 0.0;
     for (const auto& element : model.elements()) {
-        const auto* g = element.get_geometry();
+        const auto* g = element.cell();
         for (std::size_t a = 0; a < 4; ++a) {
             for (std::size_t b = 0; b < 4; ++b) {
                 for (std::size_t c = 0; c < 4; ++c) {

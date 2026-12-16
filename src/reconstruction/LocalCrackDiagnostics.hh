@@ -30,14 +30,14 @@ public:
     {
         fe2::CrackSnapshot state;
 
-        DM dm = model.get_plex();
+        DM dm = model.dm();
         Vec u_local;
         DMGetLocalVector(dm, &u_local);
         VecSet(u_local, 0.0);
         DMGlobalToLocal(dm, displacement, INSERT_VALUES, u_local);
-        VecAXPY(u_local, 1.0, model.imposed_solution());
+        VecAXPY(u_local, 1.0, model.prescribed());
 
-        auto& domain = model.get_domain();
+        auto& domain = model.domain();
         const std::size_t rebar_first = sub.has_rebar()
             ? sub.rebar_range.first
             : domain.num_cells();
@@ -73,7 +73,7 @@ public:
 
         std::size_t flat_gp = 0;
         for (auto& elem : model.elements()) {
-            auto snaps = elem.gauss_point_snapshots(u_local);
+            auto snaps = elem.point_snapshots(u_local);
             if (snaps.empty()) {
                 continue;
             }
@@ -83,8 +83,8 @@ public:
                     mat::CrackRecord cr;
                     cr.num_cracks = snap.num_cracks;
                     cr.damage = snap.damage;
-                    cr.damage_scalar_available = snap.damage_scalar_available;
-                    cr.fracture_history_available = snap.fracture_history_available;
+                    cr.damage_scalar_available = snap.has_damage;
+                    cr.fracture_history_available = snap.has_history;
                     cr.peak_normal = snap.sigma_o_max;
                     cr.peak_shear = snap.tau_o_max;
 

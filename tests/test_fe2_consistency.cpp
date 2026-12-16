@@ -217,7 +217,7 @@ struct PrismSolve {
 
 // ── Gauss-point integration over the local model ────────────────────────────
 
-using GaussStates = std::vector<std::vector<elem::GaussPointSnapshot>>;
+using GaussStates = std::vector<std::vector<elem::PointSnapshot>>;
 using QuadratureWeights = std::vector<std::vector<double>>;
 
 // Weight times Jacobian determinant of every Gauss point, the same factors the
@@ -282,7 +282,7 @@ constexpr int kLoadSteps = 2;
 
 using StructPolicy = SingleElementPolicy<elem::StructuralElement>;
 using StructModel = Model<mat::Timoshenko3D, kin::SmallStrain, kBeamDofs, StructPolicy>;
-using BeamElemT = elem::BeamElement<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
+using BeamElemT = elem::Beam<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
 using MacroSolver = fall_n::NonlinearAnalysis<mat::Timoshenko3D,
                                               kin::SmallStrain,
                                               kBeamDofs,
@@ -327,7 +327,7 @@ void clamp_and_load(StructModel& model, const std::array<double, 6>& tip_load)
 {
     model.fix_x(0.0);
     model.setup();
-    model.apply_node_force(static_cast<std::size_t>(kBeamElements),
+    model.add_load(static_cast<std::size_t>(kBeamElements),
                            tip_load[0], tip_load[1], tip_load[2],
                            tip_load[3], tip_load[4], tip_load[5]);
 }
@@ -335,16 +335,16 @@ void clamp_and_load(StructModel& model, const std::array<double, 6>& tip_load)
 [[nodiscard]] std::array<double, 6> node_dofs(const StructModel& model, std::size_t node_id)
 {
     std::array<double, 6> out{};
-    const auto& node = model.get_domain().node(node_id);
+    const auto& node = model.domain().node(node_id);
     const PetscScalar* values = nullptr;
-    VecGetArrayRead(model.state_vector(), &values);
+    VecGetArrayRead(model.displacement(), &values);
     std::size_t k = 0;
     for (const auto index : node.dofs()) {
         if (k < out.size()) {
             out[k++] = values[index];
         }
     }
-    VecRestoreArrayRead(model.state_vector(), &values);
+    VecRestoreArrayRead(model.displacement(), &values);
     return out;
 }
 
@@ -553,7 +553,7 @@ TEST_CASE("an elastic two-scale cantilever under end moments and axial force mat
     // the coupled section carries the local response
     const auto* coupled_beam = model.elements()[kCoupledElement].as<BeamElemT>();
     REQUIRE(coupled_beam != nullptr);
-    CHECK(coupled_beam->has_homogenized_override_at_gp(0));
+    CHECK(coupled_beam->has_override(0));
 
     // the local forces and the macro section strain are those of the exact solution
     REQUIRE(analysis.last_responses().size() == 1);
@@ -606,7 +606,7 @@ TEST_CASE("the section forces of an elastic local prism satisfy the Hill-Mandel 
             GaussStates states;
             states.reserve(container->size());
             for (const auto& element : *container) {
-                states.push_back(element.gauss_point_snapshots(nullptr));
+                states.push_back(element.point_snapshots(nullptr));
             }
             return states;
         };

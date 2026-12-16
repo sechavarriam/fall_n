@@ -12,31 +12,31 @@ namespace fall_n::elem {
 /// row-sum lumping, or a positive nodal lumping.  This is essential when
 /// comparing against external solvers whose default inertial carriers are
 /// often nodal rather than high-order element-consistent.
-enum class StructuralMassPolicy {
+enum class Lumping {
     consistent,
-    row_sum_lumped,
-    positive_nodal_lumped,
+    row_sum,
+    nodal,
 };
 
 [[nodiscard]] inline constexpr std::string_view
-to_string(StructuralMassPolicy policy) noexcept
+to_string(Lumping policy) noexcept
 {
     switch (policy) {
-    case StructuralMassPolicy::consistent:
+    case Lumping::consistent:
         return "consistent";
-    case StructuralMassPolicy::row_sum_lumped:
+    case Lumping::row_sum:
         return "row_sum_lumped";
-    case StructuralMassPolicy::positive_nodal_lumped:
+    case Lumping::nodal:
         return "positive_nodal_lumped";
     }
     return "unknown";
 }
 
 [[nodiscard]] inline constexpr bool
-is_lumped(StructuralMassPolicy policy) noexcept
+is_lumped(Lumping policy) noexcept
 {
-    return policy == StructuralMassPolicy::row_sum_lumped ||
-           policy == StructuralMassPolicy::positive_nodal_lumped;
+    return policy == Lumping::row_sum ||
+           policy == Lumping::nodal;
 }
 
 }  // namespace fall_n::elem

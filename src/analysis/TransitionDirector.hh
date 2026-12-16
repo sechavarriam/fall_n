@@ -146,7 +146,7 @@ auto make_damage_threshold_director(const DamageCriterion& criterion,
     {
         if (report->triggered) return StepVerdict::Continue;
 
-        Vec u_local = model.state_vector();
+        Vec u_local = model.displacement();
 
         double max_damage = 0.0;
         ElementDamageInfo worst{};

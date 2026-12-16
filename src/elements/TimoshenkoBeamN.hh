@@ -78,24 +78,24 @@ template <std::size_t N,
           typename BeamPolicy  = fall_n::mat::Timoshenko3D,
           typename AsmPolicy   = assembly::DirectAssembly>
     requires (N >= 2)
-class TimoshenkoBeamN {
+class TimoshenkoBeam {
 
     // ========================= Constants & Types =============================
 
     static constexpr std::size_t dim           = 3; // always 3D
-    static constexpr std::size_t num_strains   = BeamPolicy::strain_type::num_components; // 6
-    static constexpr std::size_t dofs_per_node = 6;
+    static constexpr std::size_t num_components   = BeamPolicy::strain_type::num_components; // 6
+    static constexpr std::size_t ndof = 6;
     static constexpr std::size_t n_nodes       = N;
-    static constexpr std::size_t total_dofs    = dofs_per_node * N;
+    static constexpr std::size_t num_dofs    = ndof * N;
     static constexpr std::size_t n_gp          = N - 1; // section stations / tying points
 
-    using StateVariableT   = typename BeamPolicy::StateVariableT;
-    using MaterialT        = fall_n::Material<BeamPolicy>;
-    using MaterialSectionT = MaterialSection<BeamPolicy, dim>;
+    using strain_type   = typename BeamPolicy::StateVariableT;
+    using material_type        = fall_n::Material<BeamPolicy>;
+    using section_type = MaterialSection<BeamPolicy, dim>;
 
-    using BMatrixT = Eigen::Matrix<double, num_strains, total_dofs>;
-    using KMatrixT = Eigen::Matrix<double, total_dofs,  total_dofs>;
-    using TMatrixT = Eigen::Matrix<double, total_dofs,  total_dofs>;
+    using BMatrixT = Eigen::Matrix<double, num_components, num_dofs>;
+    using KMatrixT = Eigen::Matrix<double, num_dofs,  num_dofs>;
+    using TMatrixT = Eigen::Matrix<double, num_dofs,  num_dofs>;
 
     // Reduced Lagrange basis for transverse shear — (N-1) points, order (N-2)
     using ShearBasis = fall_n::math::LagrangeBasis1D<n_gp>;
@@ -103,7 +103,7 @@ class TimoshenkoBeamN {
     // ========================= Data ==========================================
 
     fall_n::mesh::Cell<dim>*          geometry_;
-    std::vector<MaterialSectionT>  sections_{};
+    std::vector<section_type>  sections_{};
 
     [[no_unique_address]] AsmPolicy assembly_;
 
@@ -118,7 +118,7 @@ class TimoshenkoBeamN {
     mutable std::vector<PetscInt> dof_indices_;
     mutable bool                  dofs_cached_{false};
     double                        density_{0.0};
-    StructuralMassPolicy  mass_policy_{StructuralMassPolicy::consistent};
+    Lumping  lumping_{Lumping::consistent};
 
     void ensure_dof_cache() const noexcept {
         if (dofs_cached_) return;
@@ -127,7 +127,7 @@ class TimoshenkoBeamN {
 
     void collect_dof_indices() const noexcept {
         dof_indices_.clear();
-        dof_indices_.reserve(total_dofs);
+        dof_indices_.reserve(num_dofs);
         for (std::size_t i = 0; i < num_nodes(); ++i)
             for (const auto idx : geometry_->node(i).dofs())
                 dof_indices_.push_back(idx);
@@ -169,15 +169,15 @@ class TimoshenkoBeamN {
     TMatrixT transformation_matrix() const {
         TMatrixT T = TMatrixT::Zero();
 
-        Eigen::Matrix<double, dofs_per_node, dofs_per_node> T_node =
-            Eigen::Matrix<double, dofs_per_node, dofs_per_node>::Zero();
+        Eigen::Matrix<double, ndof, ndof> T_node =
+            Eigen::Matrix<double, ndof, ndof>::Zero();
 
         T_node.template topLeftCorner<3, 3>()     = R_;
         T_node.template bottomRightCorner<3, 3>() = R_;
 
         for (std::size_t nd = 0; nd < N; ++nd) {
-            const auto off = nd * dofs_per_node;
-            T.block(off, off, dofs_per_node, dofs_per_node) = T_node;
+            const auto off = nd * ndof;
+            T.block(off, off, ndof, ndof) = T_node;
         }
         return T;
     }
@@ -210,7 +210,7 @@ class TimoshenkoBeamN {
         // ── Full-basis rows (axial, bending, torsion) ────────────────────
 
         for (std::size_t I = 0; I < N; ++I) {
-            const auto c = I * dofs_per_node;
+            const auto c = I * ndof;
             const double dh_ds = geometry_->shape_derivative(I, 0, xi_arr) * inv_J;
             const double h_I   = geometry_->shape(I, xi_arr);
 
@@ -245,7 +245,7 @@ class TimoshenkoBeamN {
             const std::array<double, 1> xi_j_arr = {xi_j};
 
             for (std::size_t I = 0; I < N; ++I) {
-                const auto c = I * dofs_per_node;
+                const auto c = I * ndof;
                 const double dh_I_ds_j = geometry_->shape_derivative(I, 0, xi_j_arr) * inv_J_j;
                 const double h_I_j     = geometry_->shape(I, xi_j_arr);
 
@@ -266,7 +266,7 @@ public:
 
     // ── Extract element DOFs from PETSc vector ──────────────────────────
 
-    Eigen::VectorXd extract_element_dofs(Vec u_local) const {
+    Eigen::VectorXd gather(Vec u_local) const {
         ensure_dof_cache();
         const auto n = static_cast<PetscInt>(dof_indices_.size());
         Eigen::VectorXd u_e(n);
@@ -277,12 +277,12 @@ public:
     // ── Topology queries (FiniteElement interface) ───────────────────────
 
     constexpr auto num_nodes()              const noexcept { return geometry_->num_nodes(); }
-    constexpr auto num_integration_points() const noexcept -> std::size_t { return n_gp; }
-    constexpr auto sieve_id()               const noexcept { return geometry_->plex_id(); }
+    constexpr auto num_points() const noexcept -> std::size_t { return n_gp; }
+    constexpr auto plex_id()               const noexcept { return geometry_->plex_id(); }
 
-    constexpr void set_num_dof_in_nodes() noexcept {
+    constexpr void declare_dofs() noexcept {
         for (std::size_t i = 0; i < num_nodes(); ++i)
-            geometry_->node(i).set_num_dof(dofs_per_node);
+            geometry_->node(i).set_num_dof(ndof);
     }
 
     // ── Section access ──────────────────────────────────────────────────
@@ -291,76 +291,76 @@ public:
     const auto& sections() const noexcept { return sections_; }
     const auto& geometry() const noexcept { return *geometry_; }
 
-    const auto& rotation_matrix() const noexcept { return R_; }
-    const auto& shear_interpolation_basis() const noexcept { return shear_basis_; }
+    const auto& rotation() const noexcept { return R_; }
+    const auto& shear_basis() const noexcept { return shear_basis_; }
 
-    void set_homogenized_tangent_at_gp(
+    void override_tangent(
         std::size_t gp,
-        const Eigen::Matrix<double, num_strains, num_strains>& D_hom)
+        const Eigen::Matrix<double, num_components, num_components>& D_hom)
     {
-        sections_.at(gp).set_tangent_override(D_hom);
+        sections_.at(gp).override_tangent(D_hom);
     }
 
-    void set_homogenized_forces_at_gp(
+    void override_forces(
         std::size_t gp,
-        const Eigen::Vector<double, num_strains>& f_hom,
-        const Eigen::Vector<double, num_strains>& strain_ref)
+        const Eigen::Vector<double, num_components>& f_hom,
+        const Eigen::Vector<double, num_components>& strain_ref)
     {
-        sections_.at(gp).set_force_override(f_hom, strain_ref);
+        sections_.at(gp).override_forces(f_hom, strain_ref);
     }
 
-    void clear_homogenized_override_at_gp(std::size_t gp) noexcept {
+    void clear_overrides(std::size_t gp) noexcept {
         sections_.at(gp).clear_overrides();
     }
 
-    [[nodiscard]] bool has_homogenized_override_at_gp(std::size_t gp) const {
+    [[nodiscard]] bool has_override(std::size_t gp) const {
         return sections_.at(gp).has_override();
     }
 
-    [[nodiscard]] double section_gp_xi(std::size_t gp) const {
+    [[nodiscard]] double xi(std::size_t gp) const {
         return geometry_->xi(gp)[0];
     }
 
-    auto local_state_vector(Vec u_local) const {
-        Eigen::VectorXd u_e = extract_element_dofs(u_local);
+    auto local_dofs(Vec u_local) const {
+        Eigen::VectorXd u_e = gather(u_local);
         auto T = transformation_matrix();
         return (T * u_e).eval();
     }
 
-    StateVariableT sample_generalized_strain_local(
+    strain_type strain_at(
         double xi,
-        const Eigen::Vector<double, total_dofs>& u_loc) const
+        const Eigen::Vector<double, num_dofs>& u_loc) const
     {
         const std::array<double, 1> xi_arr = {xi};
         const double ds_dxi = geometry_->measure_density(xi_arr);
-        StateVariableT strain;
+        strain_type strain;
         strain.set_components(B_local(xi, ds_dxi) * u_loc);
         return strain;
     }
 
-    StateVariableT sample_generalized_strain_at_gp(
+    strain_type point_strain(
         std::size_t gp,
-        const Eigen::Vector<double, total_dofs>& u_loc) const
+        const Eigen::Vector<double, num_dofs>& u_loc) const
     {
         const auto xi = geometry_->xi(gp);
-        return sample_generalized_strain_local(xi[0], u_loc);
+        return strain_at(xi[0], u_loc);
     }
 
-    auto sample_resultants_at_gp(
+    auto point_resultants(
         std::size_t gp,
-        const Eigen::Vector<double, total_dofs>& u_loc) const
+        const Eigen::Vector<double, num_dofs>& u_loc) const
     {
-        return sections_[gp].stress(sample_generalized_strain_at_gp(gp, u_loc));
+        return sections_[gp].stress(point_strain(gp, u_loc));
     }
 
-    Eigen::Vector3d sample_centerline_translation_local(
+    Eigen::Vector3d local_translation(
         double xi,
-        const Eigen::Vector<double, total_dofs>& u_loc) const
+        const Eigen::Vector<double, num_dofs>& u_loc) const
     {
         const std::array<double, 1> xi_arr = {xi};
         Eigen::Vector3d u = Eigen::Vector3d::Zero();
         for (std::size_t i = 0; i < N; ++i) {
-            const auto base = i * dofs_per_node;
+            const auto base = i * ndof;
             const double h = geometry_->shape(i, xi_arr);
             u[0] += h * u_loc[base + 0];
             u[1] += h * u_loc[base + 1];
@@ -369,14 +369,14 @@ public:
         return u;
     }
 
-    Eigen::Vector3d sample_rotation_vector_local(
+    Eigen::Vector3d local_rotation(
         double xi,
-        const Eigen::Vector<double, total_dofs>& u_loc) const
+        const Eigen::Vector<double, num_dofs>& u_loc) const
     {
         const std::array<double, 1> xi_arr = {xi};
         Eigen::Vector3d theta = Eigen::Vector3d::Zero();
         for (std::size_t i = 0; i < N; ++i) {
-            const auto base = i * dofs_per_node;
+            const auto base = i * ndof;
             const double h = geometry_->shape(i, xi_arr);
             theta[0] += h * u_loc[base + 3];
             theta[1] += h * u_loc[base + 4];
@@ -408,7 +408,7 @@ public:
         return T.transpose() * K_loc * T;
     }
 
-    void inject_K(Mat& model_K) {
+    void add_K(Mat& model_K) {
         ensure_dof_cache();
         auto K_e = K();
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(model_K, dof_indices_, K_e));
@@ -418,11 +418,11 @@ public:
 
     // ── Standalone-vector interface (parallel assembly in NLAnalysis) ───
 
-    Eigen::VectorXd compute_internal_force_vector(const Eigen::VectorXd& u_e) const {
+    Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e) const {
         auto T = transformation_matrix();
-        Eigen::Vector<double, total_dofs> u_loc = T * u_e;
+        Eigen::Vector<double, num_dofs> u_loc = T * u_e;
 
-        Eigen::Vector<double, total_dofs> f_loc = Eigen::Vector<double, total_dofs>::Zero();
+        Eigen::Vector<double, num_dofs> f_loc = Eigen::Vector<double, num_dofs>::Zero();
 
         for (std::size_t gp = 0; gp < n_gp; ++gp) {
             auto xi_view = geometry_->xi(gp);
@@ -431,7 +431,7 @@ public:
 
             auto B_gp = B_local(xi_view[0], ds_dx);
 
-            StateVariableT strain;
+            strain_type strain;
             strain.set_components(B_gp * u_loc);
 
             auto sigma = sections_[gp].stress(strain);
@@ -441,10 +441,10 @@ public:
         return (T.transpose() * f_loc).eval();
     }
 
-    Eigen::MatrixXd compute_tangent_stiffness_matrix(const Eigen::VectorXd& u_e) const {
-        assert(u_e.size() == total_dofs && "compute_tangent_stiffness_matrix: u_e size mismatch");
+    Eigen::MatrixXd K_T(const Eigen::VectorXd& u_e) const {
+        assert(u_e.size() == num_dofs && "compute_tangent_stiffness_matrix: u_e size mismatch");
         auto T = transformation_matrix();
-        Eigen::Vector<double, total_dofs> u_loc = T * u_e;
+        Eigen::Vector<double, num_dofs> u_loc = T * u_e;
 
         KMatrixT K_loc = KMatrixT::Zero();
 
@@ -455,7 +455,7 @@ public:
 
             auto B_gp = B_local(xi_view[0], ds_dx);
 
-            StateVariableT strain;
+            strain_type strain;
             strain.set_components(B_gp * u_loc);
 
             auto C_t = sections_[gp].tangent(strain);
@@ -465,32 +465,32 @@ public:
         return (T.transpose() * K_loc * T).eval();
     }
 
-    const std::vector<PetscInt>& get_dof_indices() {
+    const std::vector<PetscInt>& dofs() {
         ensure_dof_cache();
         return dof_indices_;
     }
 
     // ── PETSc-vector interface (direct assembly) ────────────────────────
 
-    void compute_internal_forces(Vec u_local, Vec f_local) {
-        Eigen::VectorXd u_e = extract_element_dofs(u_local);
-        Eigen::VectorXd f_glob = compute_internal_force_vector(u_e);
+    void add_internal_force(Vec u_local, Vec f_local) {
+        Eigen::VectorXd u_e = gather(u_local);
+        Eigen::VectorXd f_glob = internal_force(u_e);
 
         ensure_dof_cache();
         VecSetValues(f_local, static_cast<PetscInt>(dof_indices_.size()),
                      dof_indices_.data(), f_glob.data(), ADD_VALUES);
     }
 
-    void inject_tangent_stiffness(Vec u_local, Mat J_mat) {
-        Eigen::VectorXd u_e = extract_element_dofs(u_local);
-        Eigen::MatrixXd K_glob = compute_tangent_stiffness_matrix(u_e);
+    void add_K_T(Vec u_local, Mat J_mat) {
+        Eigen::VectorXd u_e = gather(u_local);
+        Eigen::MatrixXd K_glob = K_T(u_e);
 
         ensure_dof_cache();
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(J_mat, dof_indices_, K_glob));
     }
 
-    void commit_material_state(Vec u_local) {
-        Eigen::VectorXd u_e = extract_element_dofs(u_local);
+    void commit(Vec u_local) {
+        Eigen::VectorXd u_e = gather(u_local);
         auto T = transformation_matrix();
         Eigen::VectorXd u_loc = T * u_e;
 
@@ -500,7 +500,7 @@ public:
 
             auto B_gp = B_local(xi_view[0], ds_dx);
 
-            StateVariableT strain;
+            strain_type strain;
             strain.set_components(B_gp * u_loc);
 
             sections_[gp].commit(strain);
@@ -508,7 +508,7 @@ public:
         }
     }
 
-    void revert_material_state() {
+    void revert() {
         for (auto& section : sections_) {
             section.revert();
         }
@@ -519,23 +519,23 @@ public:
     void set_density(double rho) noexcept { density_ = rho; }
     [[nodiscard]] double density() const noexcept { return density_; }
 
-    void set_structural_mass_policy(StructuralMassPolicy policy) noexcept
+    void set_lumping(Lumping policy) noexcept
     {
-        mass_policy_ = policy;
+        lumping_ = policy;
     }
 
-    [[nodiscard]] StructuralMassPolicy structural_mass_policy() const noexcept
+    [[nodiscard]] Lumping lumping() const noexcept
     {
-        return mass_policy_;
+        return lumping_;
     }
 
-    [[nodiscard]] KMatrixT compute_consistent_mass_matrix() const {
+    [[nodiscard]] KMatrixT consistent_mass() const {
         KMatrixT M_loc = KMatrixT::Zero();
         if (!(density_ > 0.0) || sections_.empty()) {
             return M_loc;
         }
 
-        const auto snap = sections_.front().section_snapshot();
+        const auto snap = sections_.front().snapshot();
         const double area = snap.beam ? snap.beam->area : 0.0;
         if (!(area > 0.0)) {
             return M_loc;
@@ -546,10 +546,10 @@ public:
             const double w = geometry_->weight(gp);
             const double ds = geometry_->measure_density(xi_view);
 
-            Eigen::Matrix<double, dim, total_dofs> Nmat =
-                Eigen::Matrix<double, dim, total_dofs>::Zero();
+            Eigen::Matrix<double, dim, num_dofs> Nmat =
+                Eigen::Matrix<double, dim, num_dofs>::Zero();
             for (std::size_t I = 0; I < N; ++I) {
-                const auto c = I * dofs_per_node;
+                const auto c = I * ndof;
                 const double h = geometry_->shape(I, xi_view);
                 Nmat(0, c + 0) = h;
                 Nmat(1, c + 1) = h;
@@ -562,24 +562,24 @@ public:
         return T.transpose() * M_loc * T;
     }
 
-    [[nodiscard]] KMatrixT compute_row_sum_lumped_mass_matrix() const
+    [[nodiscard]] KMatrixT row_sum_mass() const
     {
-        const KMatrixT M_consistent = compute_consistent_mass_matrix();
+        const KMatrixT M_consistent = consistent_mass();
         KMatrixT M_lumped = KMatrixT::Zero();
-        for (std::size_t i = 0; i < total_dofs; ++i) {
+        for (std::size_t i = 0; i < num_dofs; ++i) {
             M_lumped(i, i) = M_consistent.row(static_cast<Eigen::Index>(i)).sum();
         }
         return M_lumped;
     }
 
-    [[nodiscard]] KMatrixT compute_positive_nodal_lumped_mass_matrix() const
+    [[nodiscard]] KMatrixT nodal_mass() const
     {
         KMatrixT M_lumped = KMatrixT::Zero();
         if (!(density_ > 0.0) || sections_.empty()) {
             return M_lumped;
         }
 
-        const auto snap = sections_.front().section_snapshot();
+        const auto snap = sections_.front().snapshot();
         const double area = snap.beam ? snap.beam->area : 0.0;
         if (!(area > 0.0)) {
             return M_lumped;
@@ -618,7 +618,7 @@ public:
 
         for (std::size_t node = 0; node < N; ++node) {
             const double nodal_mass = total_mass * weights[node] / norm;
-            const auto c = node * dofs_per_node;
+            const auto c = node * ndof;
             for (std::size_t d = 0; d < dim; ++d) {
                 M_lumped(c + d, c + d) = nodal_mass;
             }
@@ -627,31 +627,31 @@ public:
         return M_lumped;
     }
 
-    [[nodiscard]] KMatrixT compute_mass_matrix() const
+    [[nodiscard]] KMatrixT mass_matrix() const
     {
-        switch (mass_policy_) {
-        case StructuralMassPolicy::consistent:
-            return compute_consistent_mass_matrix();
-        case StructuralMassPolicy::row_sum_lumped:
-            return compute_row_sum_lumped_mass_matrix();
-        case StructuralMassPolicy::positive_nodal_lumped:
-            return compute_positive_nodal_lumped_mass_matrix();
+        switch (lumping_) {
+        case Lumping::consistent:
+            return consistent_mass();
+        case Lumping::row_sum:
+            return row_sum_mass();
+        case Lumping::nodal:
+            return nodal_mass();
         }
-        return compute_consistent_mass_matrix();
+        return consistent_mass();
     }
 
-    void inject_mass(Mat M) {
+    void add_mass(Mat M) {
         ensure_dof_cache();
-        const auto M_e = compute_mass_matrix();
+        const auto M_e = mass_matrix();
         if (M_e.isZero()) {
             return;
         }
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(M, dof_indices_, M_e));
     }
 
-    TimoshenkoBeamN() = delete;
+    TimoshenkoBeam() = delete;
 
-    TimoshenkoBeamN(fall_n::mesh::Cell<dim>* geometry, MaterialT section_material)
+    TimoshenkoBeam(fall_n::mesh::Cell<dim>* geometry, material_type section_material)
         : geometry_{geometry}
     {
         if (geometry_->num_points() != n_gp) {
@@ -672,27 +672,27 @@ public:
         }
         sections_.reserve(n_gp);
         for (std::size_t gp = 0; gp < n_gp; ++gp) {
-            sections_.emplace_back(MaterialSectionT{section_material});
-            sections_.back().bind_integration_point(geometry_->integration_points()[gp]);
+            sections_.emplace_back(section_type{section_material});
+            sections_.back().bind(geometry_->integration_points()[gp]);
         }
 
         compute_frame();
     }
 
-    ~TimoshenkoBeamN() = default;
+    ~TimoshenkoBeam() = default;
 
 }; // TimoshenkoBeamN
 
 
 // ── FiniteElement concept verification ──────────────────────────────────────
 
-static_assert(FiniteElement<TimoshenkoBeamN<2>>,
+static_assert(FiniteElement<TimoshenkoBeam<2>>,
     "TimoshenkoBeamN<2> must satisfy FiniteElement");
 
-static_assert(FiniteElement<TimoshenkoBeamN<3>>,
+static_assert(FiniteElement<TimoshenkoBeam<3>>,
     "TimoshenkoBeamN<3> must satisfy FiniteElement");
 
-static_assert(FiniteElement<TimoshenkoBeamN<4>>,
+static_assert(FiniteElement<TimoshenkoBeam<4>>,
     "TimoshenkoBeamN<4> must satisfy FiniteElement");
 
 }  // namespace fall_n::elem

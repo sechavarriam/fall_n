@@ -21,7 +21,7 @@
 
 namespace {
 
-using BeamElem = fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3>;
+using BeamElem = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>;
 using ShellElem = ShellElement<fall_n::mat::Shell3D>;
 
 struct BeamFixture {
@@ -75,7 +75,7 @@ struct MockMixedModel {
     std::vector<fall_n::elem::StructuralElement> elements_{};
 
     const auto& elements() const noexcept { return elements_; }
-    Vec state_vector() const noexcept { return nullptr; }
+    Vec displacement() const noexcept { return nullptr; }
 };
 
 // The values of a field-data string array; empty when the array is absent.
@@ -129,17 +129,17 @@ TEST_CASE("structural multiblock writer emits the axis, surface, section and mat
         using ElementT = std::remove_cvref_t<decltype(element)>;
         if constexpr (std::same_as<ElementT, BeamElem>) {
             return beam_u;
-        } else if constexpr (std::same_as<ElementT, fall_n::elem::TimoshenkoBeamN<2>>) {
+        } else if constexpr (std::same_as<ElementT, fall_n::elem::TimoshenkoBeam<2>>) {
             return Eigen::Vector<double, 12>::Zero();
-        } else if constexpr (std::same_as<ElementT, fall_n::elem::TimoshenkoBeamN<3>>) {
+        } else if constexpr (std::same_as<ElementT, fall_n::elem::TimoshenkoBeam<3>>) {
             return Eigen::Vector<double, 18>::Zero();
-        } else if constexpr (std::same_as<ElementT, fall_n::elem::TimoshenkoBeamN<4>>) {
+        } else if constexpr (std::same_as<ElementT, fall_n::elem::TimoshenkoBeam<4>>) {
             return Eigen::Vector<double, 24>::Zero();
         } else if constexpr (fall_n::vtk::detail::is_beam_element<ElementT>::value) {
             return Eigen::Vector<double, 12>::Zero();
         } else {
             // Generic shell branch: use correct DOF count for each element type
-            constexpr int N = ElementT::total_dofs;
+            constexpr int N = ElementT::num_dofs;
             Eigen::Vector<double, N> u = Eigen::Vector<double, N>::Zero();
             if constexpr (N == 24) {
                 u[6] = 0.01; u[18] = 0.01; u[10] = 0.1; u[22] = 0.1;

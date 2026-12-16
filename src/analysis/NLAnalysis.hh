@@ -67,7 +67,7 @@ namespace fall_n {
 template <typename MaterialPolicy,
           typename KinematicPolicy = kin::SmallStrain,
           std::size_t ndofs = MaterialPolicy::dim,
-          typename ElemPolicy = SingleElementPolicy<elem::ContinuumElement<MaterialPolicy, ndofs, KinematicPolicy>>>
+          typename ElemPolicy = SingleElementPolicy<elem::Continuum<MaterialPolicy, ndofs, KinematicPolicy>>>
 class NonlinearAnalysis {
 public:
     using analysis_route_tag =
@@ -93,10 +93,10 @@ private:
 
     static constexpr bool has_explicit_local_nonlinear_api =
         requires (ElementT& elem, Vec u_local, const Eigen::VectorXd& u_e) {
-            { elem.extract_element_dofs(u_local) } -> std::same_as<Eigen::VectorXd>;
-            { elem.compute_internal_force_vector(u_e) } -> std::same_as<Eigen::VectorXd>;
-            { elem.compute_tangent_stiffness_matrix(u_e) } -> std::same_as<Eigen::MatrixXd>;
-            elem.get_dof_indices();
+            { elem.gather(u_local) } -> std::same_as<Eigen::VectorXd>;
+            { elem.internal_force(u_e) } -> std::same_as<Eigen::VectorXd>;
+            { elem.K_T(u_e) } -> std::same_as<Eigen::MatrixXd>;
+            elem.dofs();
         };
 
     ModelT* model_{nullptr};
@@ -642,7 +642,7 @@ private:
     static void assemble_residual_(Context* ctx, Vec u_global, Vec R_out)
     {
         auto* model = ctx->model;
-        DM    dm    = model->get_plex();
+        DM    dm    = model->dm();
 
         // Scatter global → local (+ add imposed BCs). The local vectors go
         // back to the DM also when a material update throws.
@@ -650,7 +650,7 @@ private:
         Vec u_local = u_local_lease;
         FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
         FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_global, INSERT_VALUES, u_local));
-        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model->imposed_solution()));
+        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model->prescribed()));
 
         petsc::DMLocalVector f_int_local_lease{dm};
         Vec f_int_local = f_int_local_lease;
@@ -666,15 +666,15 @@ private:
             elem_f   .resize(num_elems);
 
             for (std::size_t e = 0; e < num_elems; ++e) {
-                elem_dofs[e] = model->elements()[e].extract_element_dofs(u_local);
+                elem_dofs[e] = model->elements()[e].gather(u_local);
             }
 
             util::parallel_for(num_elems, [&](std::size_t e) {
-                elem_f[e] = model->elements()[e].compute_internal_force_vector(elem_dofs[e]);
+                elem_f[e] = model->elements()[e].internal_force(elem_dofs[e]);
             });
 
             for (std::size_t e = 0; e < num_elems; ++e) {
-                const auto& dofs = model->elements()[e].get_dof_indices();
+                const auto& dofs = model->elements()[e].dofs();
                 FALL_N_PETSC_CHECK(VecSetValues(
                     f_int_local, static_cast<PetscInt>(dofs.size()),
                     dofs.data(), elem_f[e].data(), ADD_VALUES));
@@ -684,7 +684,7 @@ private:
             // the FiniteElement interface without assuming access to local DOF
             // extraction or explicit local stiffness vectors.
             for (auto& element : model->elements()) {
-                element.compute_internal_forces(u_local, f_int_local);
+                element.add_internal_force(u_local, f_int_local);
             }
         }
 
@@ -738,7 +738,7 @@ private:
     static void assemble_jacobian_(Context* ctx, Vec u_global, Mat J_mat)
     {
         auto* model = ctx->model;
-        DM    dm    = model->get_plex();
+        DM    dm    = model->dm();
 
         FALL_N_PETSC_CHECK(MatZeroEntries(J_mat));
 
@@ -747,7 +747,7 @@ private:
         Vec u_local = u_local_lease;
         FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
         FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_global, INSERT_VALUES, u_local));
-        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model->imposed_solution()));
+        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model->prescribed()));
 
         if constexpr (has_explicit_local_nonlinear_api) {
             const auto num_elems = model->elements().size();
@@ -759,20 +759,20 @@ private:
             elem_K   .resize(num_elems);
 
             for (std::size_t e = 0; e < num_elems; ++e) {
-                elem_dofs[e] = model->elements()[e].extract_element_dofs(u_local);
+                elem_dofs[e] = model->elements()[e].gather(u_local);
             }
 
             util::parallel_for(num_elems, [&](std::size_t e) {
-                elem_K[e] = model->elements()[e].compute_tangent_stiffness_matrix(elem_dofs[e]);
+                elem_K[e] = model->elements()[e].K_T(elem_dofs[e]);
             });
 
             for (std::size_t e = 0; e < num_elems; ++e) {
-                const auto& dofs = model->elements()[e].get_dof_indices();
+                const auto& dofs = model->elements()[e].dofs();
                 FALL_N_PETSC_CHECK(petsc::add_matrix(J_mat, dofs, elem_K[e]));
             }
         } else {
             for (auto& element : model->elements()) {
-                element.inject_tangent_stiffness(u_local, J_mat);
+                element.add_K_T(u_local, J_mat);
             }
         }
 
@@ -787,35 +787,35 @@ private:
     // ─── Commit material state after global convergence ─────────
 
     void sync_model_state_from_solution_() {
-        DM dm = model_->get_plex();
+        DM dm = model_->dm();
 
         Vec u_local;
         DMGetLocalVector(dm, &u_local);
         VecSet(u_local, 0.0);
         DMGlobalToLocal(dm, U, INSERT_VALUES, u_local);
-        VecAXPY(u_local, 1.0, model_->imposed_solution());
+        VecAXPY(u_local, 1.0, model_->prescribed());
 
-        VecSet(model_->state_vector(), 0.0);
-        VecCopy(u_local, model_->state_vector());
+        VecSet(model_->displacement(), 0.0);
+        VecCopy(u_local, model_->displacement());
 
         DMRestoreLocalVector(dm, &u_local);
     }
 
     void commit_state() {
-        DM dm = model_->get_plex();
+        DM dm = model_->dm();
 
         Vec u_local;
         DMGetLocalVector(dm, &u_local);
         VecSet(u_local, 0.0);
         DMGlobalToLocal(dm, U, INSERT_VALUES, u_local);
-        VecAXPY(u_local, 1.0, model_->imposed_solution());
+        VecAXPY(u_local, 1.0, model_->prescribed());
 
         for (auto& element : model_->elements()) {
-            element.commit_material_state(u_local);
+            element.commit(u_local);
         }
 
-        VecSet(model_->state_vector(), 0.0);
-        VecCopy(u_local, model_->state_vector());
+        VecSet(model_->displacement(), 0.0);
+        VecCopy(u_local, model_->displacement());
         DMRestoreLocalVector(dm, &u_local);
     }
 
@@ -830,7 +830,7 @@ private:
 
     void revert_state() {
         for (auto& element : model_->elements()) {
-            element.revert_material_state();
+            element.revert();
         }
     }
 
@@ -842,7 +842,7 @@ public:
 
     void commit_trial_state() {
         commit_state();
-        model_->update_elements_state();
+        model_->update_strains();
     }
 
     [[nodiscard]] checkpoint_type capture_checkpoint() const {
@@ -870,7 +870,7 @@ public:
                 checkpoint.previous_converged_displacement.get()));
         }
 
-        checkpoint.model = model_->capture_checkpoint();
+        checkpoint.model = model_->checkpoint();
         checkpoint.p_done = p_done_;
         checkpoint.previous_converged_p = previous_converged_p_;
         checkpoint.step_count = step_count_;
@@ -917,7 +917,7 @@ public:
                 checkpoint.previous_converged_displacement.get(),
                 previous_converged_u_.get()));
         }
-        model_->restore_checkpoint(checkpoint.model);
+        model_->restore(checkpoint.model);
     }
 
     /// Register a callback invoked after each converged load step.
@@ -1032,7 +1032,7 @@ public:
     {
         setup();
         petsc::OwnedMat out;
-        FALL_N_PETSC_CHECK(DMCreateMatrix(model_->get_plex(), out.ptr()));
+        FALL_N_PETSC_CHECK(DMCreateMatrix(model_->dm(), out.ptr()));
         FALL_N_PETSC_CHECK(MatSetOption(
             out.get(), MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
         return out;
@@ -1125,7 +1125,7 @@ public:
         diagnostics.converged = true;
         last_increment_step_diagnostics_ = diagnostics;
         previous_requested_step_diagnostics_ = diagnostics;
-        model_->update_elements_state();
+        model_->update_strains();
         emit_requested_step_callbacks_();
     }
 
@@ -1134,7 +1134,7 @@ public:
     void setup() {
         if (is_setup_) return;
 
-        DM dm = model_->get_plex();
+        DM dm = model_->dm();
 
         FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, U.ptr()));
         FALL_N_PETSC_CHECK(VecDuplicate(U, R_vec.ptr()));
@@ -1147,7 +1147,7 @@ public:
 
         // Assemble global external forces
         VecSet(f_ext, 0.0);
-        DMLocalToGlobal(dm, model_->force_vector(), ADD_VALUES, f_ext);
+        DMLocalToGlobal(dm, model_->loads(), ADD_VALUES, f_ext);
 
           ctx_ = {model_, f_ext, &residual_hook_, &global_residual_hook_, &jacobian_hook_};
 
@@ -1247,7 +1247,7 @@ public:
                     residual_norm,
                     acceptance.accepted_function_norm_threshold);
             }
-            model_->update_elements_state();
+            model_->update_strains();
             return true;
         }
 
@@ -1256,7 +1256,7 @@ public:
         incremental_printf_(
             "  *** NonlinearAnalysis::solve() DIVERGED (reason=%d) ***\n",
             static_cast<int>(reason));
-        model_->update_elements_state();  // update for post-processing (u may be garbage)
+        model_->update_strains();  // update for post-processing (u may be garbage)
         return false;
     }
 
@@ -1534,7 +1534,7 @@ private:
                 cutbacks_used >= increment_adaptation_.max_cutbacks_per_step) {
                 restore_checkpoint(outer_checkpoint);
                 last_increment_step_diagnostics_.converged = false;
-                model_->update_elements_state();
+                model_->update_strains();
                 return false;
             }
 
@@ -1545,7 +1545,7 @@ private:
                 next_increment < minimum_increment_size_() - tol) {
                 restore_checkpoint(outer_checkpoint);
                 last_increment_step_diagnostics_.converged = false;
-                model_->update_elements_state();
+                model_->update_strains();
                 return false;
             }
 
@@ -1566,7 +1566,7 @@ private:
         adapt_next_increment_after_requested_step_(local_increment, used_cutback);
         previous_requested_step_diagnostics_ = last_increment_step_diagnostics_;
         emit_requested_step_callbacks_();
-        model_->update_elements_state();
+        model_->update_strains();
         return true;
     }
 
@@ -1798,7 +1798,7 @@ public:
     explicit NonlinearAnalysis(ModelT* model) : model_{model} {
         FALL_N_PETSC_CHECK(SNESCreate(PETSC_COMM_WORLD, snes_.ptr()));
         FALL_N_PETSC_CHECK(SNESSetFromOptions(snes_.get()));
-        FALL_N_PETSC_CHECK(SNESSetDM(snes_.get(), model_->get_plex()));
+        FALL_N_PETSC_CHECK(SNESSetDM(snes_.get(), model_->dm()));
     }
 
     NonlinearAnalysis() = default;

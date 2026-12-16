@@ -1884,7 +1884,7 @@ make_bounded_slip_bridge_parameters(
     }
 
     auto& first_element = model.elements().front();
-    const auto& xfem_dofs = first_element.get_dof_indices();
+    const auto& xfem_dofs = first_element.dofs();
     audit.first_cut_element_gather_dofs =
         static_cast<int>(xfem_dofs.size());
     audit.first_cut_element_expected_xfem_dofs =
@@ -1894,8 +1894,8 @@ make_bounded_slip_bridge_parameters(
     for (Eigen::Index local = 5; local < trial_u.size(); local += 6) {
         trial_u[local] = 1.0e-3;
     }
-    const auto trial_f = first_element.compute_internal_force_vector(trial_u);
-    const auto trial_K = first_element.compute_tangent_stiffness_matrix(trial_u);
+    const auto trial_f = first_element.internal_force(trial_u);
+    const auto trial_K = first_element.K_T(trial_u);
     audit.trial_enriched_residual_norm =
         trial_f.tail(trial_f.size() / 2).norm();
     audit.trial_enriched_tangent_norm =
@@ -1906,8 +1906,8 @@ make_bounded_slip_bridge_parameters(
 
     PetscSection section = nullptr;
     ISLocalToGlobalMapping local_to_global = nullptr;
-    DMGetLocalSection(model.get_plex(), &section);
-    DMGetLocalToGlobalMapping(model.get_plex(), &local_to_global);
+    DMGetLocalSection(model.dm(), &section);
+    DMGetLocalToGlobalMapping(model.dm(), &local_to_global);
     const auto enriched_x = static_cast<PetscInt>(
         shifted_heaviside_enriched_component<3>(0));
     audit.enriched_x_local_index = static_cast<int>(
@@ -1944,12 +1944,12 @@ template <typename ModelT>
     std::size_t component)
 {
     Vec f_int = nullptr;
-    VecDuplicate(model.state_vector(), &f_int);
+    VecDuplicate(model.displacement(), &f_int);
     VecSet(f_int, 0.0);
 
     auto& mutable_model = const_cast<ModelT&>(model);
     for (auto& element : mutable_model.elements()) {
-        element.compute_internal_forces(model.state_vector(), f_int);
+        element.add_internal_force(model.displacement(), f_int);
     }
 
     VecAssemblyBegin(f_int);
@@ -1957,7 +1957,7 @@ template <typename ModelT>
 
     double resultant = 0.0;
     for (const auto node_id : support_nodes) {
-        const auto dofs = model.get_domain().node(node_id).dofs();
+        const auto dofs = model.domain().node(node_id).dofs();
         if (component >= dofs.size()) {
             continue;
         }
@@ -3179,7 +3179,7 @@ template <typename GlobalXFEMKinematicPolicy>
                 (element_index - reinforced.bar_range.first) /
                 static_cast<std::size_t>(grid.num_cells_z);
             elements.emplace_back(
-                fall_n::elem::TrussElement<3, 2>{
+                fall_n::elem::Truss<3, 2>{
                     &domain.cell(element_index),
                     rebar_material,
                     rebar.bars.at(bar_index).area});
@@ -3258,12 +3258,12 @@ template <typename GlobalXFEMKinematicPolicy>
             model.fix_node(node_id);
         }
         for (const auto node_id : top_nodes) {
-            model.constrain_dof(node_id, 0, 0.0);
-            model.constrain_dof(node_id, 1, 0.0);
+            model.prescribe(node_id, 0, 0.0);
+            model.prescribe(node_id, 1, 0.0);
         }
         for (const auto node_id : top_rebar_nodes) {
-            model.constrain_dof(node_id, 0, 0.0);
-            model.constrain_dof(node_id, 1, 0.0);
+            model.prescribe(node_id, 0, 0.0);
+            model.prescribe(node_id, 1, 0.0);
         }
 
         model.setup();
@@ -3299,10 +3299,10 @@ template <typename GlobalXFEMKinematicPolicy>
         const double nodal_axial_mn =
             -concrete_axial_mn / static_cast<double>(top_nodes.size());
         for (const auto node_id : top_nodes) {
-            const auto dofs = model.get_domain().node(node_id).dofs();
+            const auto dofs = model.domain().node(node_id).dofs();
             if (dofs.size() > 2) {
                 VecSetValueLocal(
-                    model.force_vector(),
+                    model.loads(),
                     static_cast<PetscInt>(dofs[2]),
                     nodal_axial_mn,
                     ADD_VALUES);
@@ -3312,17 +3312,17 @@ template <typename GlobalXFEMKinematicPolicy>
             ? 0.0
             : -steel_axial_mn / static_cast<double>(top_rebar_nodes.size());
         for (const auto node_id : top_rebar_nodes) {
-            const auto dofs = model.get_domain().node(node_id).dofs();
+            const auto dofs = model.domain().node(node_id).dofs();
             if (dofs.size() > 2) {
                 VecSetValueLocal(
-                    model.force_vector(),
+                    model.loads(),
                     static_cast<PetscInt>(dofs[2]),
                     rebar_nodal_axial_mn,
                     ADD_VALUES);
             }
         }
-        VecAssemblyBegin(model.force_vector());
-        VecAssemblyEnd(model.force_vector());
+        VecAssemblyBegin(model.loads());
+        VecAssemblyEnd(model.loads());
 
         summary.element_count = static_cast<int>(domain.num_cells());
         summary.node_count = static_cast<int>(domain.num_nodes());
@@ -3332,11 +3332,11 @@ template <typename GlobalXFEMKinematicPolicy>
             }
         }
         PetscInt local_state_dofs = 0;
-        VecGetSize(model.state_vector(), &local_state_dofs);
+        VecGetSize(model.displacement(), &local_state_dofs);
         summary.local_state_dofs =
             static_cast<int>(std::max<PetscInt>(local_state_dofs, 0));
         fall_n::petsc::OwnedVec solver_global{};
-        DMCreateGlobalVector(model.get_plex(), solver_global.ptr());
+        DMCreateGlobalVector(model.dm(), solver_global.ptr());
         PetscInt solver_global_dofs = 0;
         VecGetSize(solver_global.get(), &solver_global_dofs);
         summary.solver_global_dofs =
@@ -3558,7 +3558,7 @@ template <typename GlobalXFEMKinematicPolicy>
                      e < reinforced.bar_range.first;
                      ++e) {
                     for (const auto& snapshot :
-                         solved_model.elements()[e].material_point_snapshots()) {
+                         solved_model.elements()[e].field_snapshots()) {
                         if (snapshot.damage.has_value()) {
                             const double damage = *snapshot.damage;
                             max_host_damage =
@@ -3573,8 +3573,8 @@ template <typename GlobalXFEMKinematicPolicy>
                      e < reinforced.bar_range.end;
                      ++e) {
                     for (const auto& gp :
-                         solved_model.elements()[e].collect_gauss_fields(
-                             solved_model.state_vector())) {
+                         solved_model.elements()[e].fields(
+                             solved_model.displacement())) {
                         max_abs_steel_stress = std::max(
                             max_abs_steel_stress,
                             std::abs(gp.stress[0]));
@@ -3584,8 +3584,8 @@ template <typename GlobalXFEMKinematicPolicy>
                      e < crack_crossing_rebar_last;
                      ++e) {
                     for (const auto& gp :
-                         solved_model.elements()[e].collect_gauss_fields(
-                             solved_model.state_vector())) {
+                         solved_model.elements()[e].fields(
+                             solved_model.displacement())) {
                         max_abs_steel_stress = std::max(
                             max_abs_steel_stress,
                             std::abs(gp.stress[0]));
@@ -3653,26 +3653,26 @@ template <typename GlobalXFEMKinematicPolicy>
                 const double drift_m =
                     interpolate_protocol(protocol, p) / 1000.0;
                 for (const auto node_id : top_nodes) {
-                    model_ptr->set_imposed_value_unassembled(
+                    model_ptr->queue_prescribed(
                         node_id,
                         0,
                         drift_m);
-                    model_ptr->set_imposed_value_unassembled(
+                    model_ptr->queue_prescribed(
                         node_id,
                         1,
                         0.0);
                 }
                 for (const auto node_id : top_rebar_nodes) {
-                    model_ptr->set_imposed_value_unassembled(
+                    model_ptr->queue_prescribed(
                         node_id,
                         0,
                         drift_m);
-                    model_ptr->set_imposed_value_unassembled(
+                    model_ptr->queue_prescribed(
                         node_id,
                         1,
                         0.0);
                 }
-                model_ptr->finalize_imposed_solution();
+                model_ptr->flush_prescribed();
             });
 
         bool ok = false;

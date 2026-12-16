@@ -8,7 +8,7 @@
 
 namespace {
 
-using BeamElem = fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3>;
+using BeamElem = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>;
 using ShellElem = ShellElement<fall_n::mat::Shell3D>;
 using StructuralPolicy = SingleElementPolicy<fall_n::elem::StructuralElement>;
 using StructuralModel =

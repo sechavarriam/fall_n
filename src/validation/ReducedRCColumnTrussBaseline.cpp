@@ -131,7 +131,7 @@ void validate_custom_protocol(const std::vector<ProtocolPoint>& custom_protocol)
 
 struct QuadraticTrussFixture {
     Domain<3> domain;
-    elem::TrussElement<3, 3> element;
+    elem::Truss<3, 3> element;
 
     QuadraticTrussFixture(
         double length_m,
@@ -346,11 +346,11 @@ ReducedRCColumnTrussBaselineResult run_reduced_rc_column_truss_baseline(
     truss_records.reserve(protocol.size() + 1);
     gauss_records.reserve(
         (protocol.size() + 1) *
-        fixture.element.num_integration_points());
+        fixture.element.num_points());
 
     {
         const Eigen::VectorXd u0 = Eigen::VectorXd::Zero(9);
-        const auto fields = fixture.element.collect_gauss_fields(u0);
+        const auto fields = fixture.element.fields(u0);
         for (std::size_t gp = 0; gp < fields.size(); ++gp) {
             gauss_records.push_back(
                 ReducedRCColumnTrussGaussRecord{
@@ -392,10 +392,10 @@ ReducedRCColumnTrussBaselineResult run_reduced_rc_column_truss_baseline(
         const Eigen::VectorXd u_e =
             make_uniform_axial_local_state(length_m, point.strain);
         const auto internal_force =
-            fixture.element.compute_internal_force_vector(u_e);
+            fixture.element.internal_force(u_e);
         const auto tangent =
-            fixture.element.compute_tangent_stiffness_matrix(u_e);
-        const auto fields = fixture.element.collect_gauss_fields(u_e);
+            fixture.element.K_T(u_e);
+        const auto fields = fixture.element.fields(u_e);
 
         std::vector<double> gp_strains;
         std::vector<double> gp_stresses;
@@ -476,7 +476,7 @@ ReducedRCColumnTrussBaselineResult run_reduced_rc_column_truss_baseline(
 
         previous_end_displacement_m = end_displacement_m;
         previous_axial_force_mn = axial_force_mn;
-        fixture.element.commit_material_state(u_e);
+        fixture.element.commit(u_e);
     }
 
     const double analysis_wall_seconds = analysis_timer.stop();

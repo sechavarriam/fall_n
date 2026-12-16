@@ -104,7 +104,7 @@ namespace fall_n {
 template <typename MaterialPolicy,
           typename KinematicPolicy = kin::SmallStrain,
           std::size_t ndofs = MaterialPolicy::dim,
-          typename ElemPolicy = SingleElementPolicy<elem::ContinuumElement<MaterialPolicy, ndofs, KinematicPolicy>>>
+          typename ElemPolicy = SingleElementPolicy<elem::Continuum<MaterialPolicy, ndofs, KinematicPolicy>>>
 class DynamicAnalysis {
 public:
     using analysis_route_tag =
@@ -284,7 +284,7 @@ private:
     {
         auto* self  = ctx->self;
         auto* model = ctx->model;
-        DM    dm    = model->get_plex();
+        DM    dm    = model->dm();
 
         // ── 1. Compute f_int(u) ─────────────────────────────────────
         //  The local vectors go back to the DM also when a material update
@@ -300,7 +300,7 @@ private:
         if (self->prescribed_evaluator_) {
             self->prescribed_evaluator_(t);
         }
-        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model->imposed_solution()));
+        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model->prescribed()));
 
         const auto num_elems = model->elements().size();
 
@@ -312,12 +312,12 @@ private:
 
         // Phase 1: Extract element DOFs (sequential)
         for (std::size_t e = 0; e < num_elems; ++e) {
-            elem_dofs[e] = model->elements()[e].extract_element_dofs(u_local);
+            elem_dofs[e] = model->elements()[e].gather(u_local);
         }
 
         // Phase 2: Compute element internal forces (parallel)
         util::parallel_for(num_elems, [&](std::size_t e) {
-            elem_f[e] = model->elements()[e].compute_internal_force_vector(elem_dofs[e]);
+            elem_f[e] = model->elements()[e].internal_force(elem_dofs[e]);
         });
 
         // Phase 3: Inject into local vector (sequential)
@@ -326,7 +326,7 @@ private:
         FALL_N_PETSC_CHECK(VecSet(f_int_local, 0.0));
 
         for (std::size_t e = 0; e < num_elems; ++e) {
-            const auto& dofs = model->elements()[e].get_dof_indices();
+            const auto& dofs = model->elements()[e].dofs();
             FALL_N_PETSC_CHECK(VecSetValues(f_int_local, static_cast<PetscInt>(dofs.size()),
                          dofs.data(), elem_f[e].data(), ADD_VALUES));
         }
@@ -391,7 +391,7 @@ private:
     {
         auto* self  = ctx->self;
         auto* model = ctx->model;
-        DM    dm    = model->get_plex();
+        DM    dm    = model->dm();
 
         // ── 1. Assemble tangent stiffness K_t(u) ────────────────────
 
@@ -406,7 +406,7 @@ private:
         if (self->prescribed_evaluator_) {
             self->prescribed_evaluator_(t);
         }
-        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model->imposed_solution()));
+        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model->prescribed()));
 
         const auto num_elems = model->elements().size();
 
@@ -418,17 +418,17 @@ private:
 
         // Phase 1: Extract element DOFs (sequential)
         for (std::size_t e = 0; e < num_elems; ++e) {
-            elem_dofs[e] = model->elements()[e].extract_element_dofs(u_local);
+            elem_dofs[e] = model->elements()[e].gather(u_local);
         }
 
         // Phase 2: Compute element tangent stiffness (parallel)
         util::parallel_for(num_elems, [&](std::size_t e) {
-            elem_K[e] = model->elements()[e].compute_tangent_stiffness_matrix(elem_dofs[e]);
+            elem_K[e] = model->elements()[e].K_T(elem_dofs[e]);
         });
 
         // Phase 3: Inject into PETSc Mat (sequential)
         for (std::size_t e = 0; e < num_elems; ++e) {
-            const auto& dofs = model->elements()[e].get_dof_indices();
+            const auto& dofs = model->elements()[e].dofs();
             FALL_N_PETSC_CHECK(petsc::add_matrix(J_mat, dofs, elem_K[e]));
         }
 
@@ -473,7 +473,7 @@ private:
     }
 
     void sync_model_state_from_solution_(Vec U) {
-        DM dm = model_->get_plex();
+        DM dm = model_->dm();
 
         Vec scratch;
         DMGetLocalVector(dm, &scratch);
@@ -481,21 +481,21 @@ private:
         FALL_N_PETSC_CHECK(DMGlobalToLocalBegin(dm, U, INSERT_VALUES, scratch));
         FALL_N_PETSC_CHECK(DMGlobalToLocalEnd  (dm, U, INSERT_VALUES, scratch));
 
-        VecAXPY(scratch, 1.0, model_->imposed_solution());
-        VecCopy(scratch, model_->state_vector());
+        VecAXPY(scratch, 1.0, model_->prescribed());
+        VecCopy(scratch, model_->displacement());
         DMRestoreLocalVector(dm, &scratch);
     }
 
     void commit_material_state_from_solution_(Vec U) {
         sync_model_state_from_solution_(U);
         for (auto& element : model_->elements()) {
-            element.commit_material_state(model_->state_vector());
+            element.commit(model_->displacement());
         }
     }
 
     void revert_state_() {
         for (auto& element : model_->elements()) {
-            element.revert_material_state();
+            element.revert();
         }
     }
 
@@ -542,13 +542,13 @@ private:
     // =================================================================
 
     void assemble_initial_stiffness() {
-        FALL_N_PETSC_CHECK(DMCreateMatrix(model_->get_plex(), K0_.ptr()));
+        FALL_N_PETSC_CHECK(DMCreateMatrix(model_->dm(), K0_.ptr()));
         FALL_N_PETSC_CHECK(MatSetOption(K0_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
         FALL_N_PETSC_CHECK(MatZeroEntries(K0_));
 
         // The elements assemble the stiffness of the virgin material at u = 0,
         // so a preload committed before setup() does not change K₀.
-        model_->inject_K(K0_);
+        model_->add_K(K0_);
     }
 
 
@@ -557,7 +557,7 @@ private:
     // =================================================================
 
     void setup_ground_motion_influence() {
-        DM dm = model_->get_plex();
+        DM dm = model_->dm();
 
         for (auto& gm : ground_motions_) {
             // Create unit direction vector:  ĝ[i] = 1 if dof % dim == direction
@@ -570,7 +570,7 @@ private:
             DMGetLocalVector(dm, &g_local);
             FALL_N_PETSC_CHECK(VecSet(g_local, 0.0));
 
-            for (const auto& node : model_->get_domain().nodes()) {
+            for (const auto& node : model_->domain().nodes()) {
                 if (node.num_dofs() > gm.direction) {
                     PetscInt dof_idx = node.dofs()[gm.direction];
                     PetscScalar one = 1.0;
@@ -694,7 +694,7 @@ public:
                 assemble_initial_stiffness();
             }
             if (!C_) {
-                FALL_N_PETSC_CHECK(DMCreateMatrix(model_->get_plex(), C_.ptr()));
+                FALL_N_PETSC_CHECK(DMCreateMatrix(model_->dm(), C_.ptr()));
                 FALL_N_PETSC_CHECK(MatSetOption(
                     C_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
             }
@@ -730,7 +730,7 @@ public:
         // Force evaluator: evaluate all NodalForceBCs at time t
         if (!bcs.loads().empty()) {
             force_evaluator_ = [this, &bcs](double t, Vec f_ext_global) {
-                DM dm = model_->get_plex();
+                DM dm = model_->dm();
                 Vec f_local;
                 DMGetLocalVector(dm, &f_local);
                 bcs.evaluate_forces(t, f_local, *model_);
@@ -742,7 +742,7 @@ public:
         // Prescribed displacement evaluator
         if (bcs.has_prescribed()) {
             prescribed_evaluator_ = [this, &bcs](double t) {
-                bcs.evaluate_prescribed(t, model_->imposed_solution(), *model_);
+                bcs.evaluate_prescribed(t, model_->prescribed(), *model_);
             };
         }
 
@@ -796,7 +796,7 @@ public:
         if (is_setup_) return;
         timer_.start("setup");
 
-        DM dm = model_->get_plex();
+        DM dm = model_->dm();
 
         // ── Create vectors (if not already set by set_initial_conditions) ──
         if (!U_) {
@@ -813,7 +813,7 @@ public:
         // ── Assemble mass matrix ─────────────────────────────────────
         FALL_N_PETSC_CHECK(DMCreateMatrix(dm, M_.ptr()));
         FALL_N_PETSC_CHECK(MatSetOption(M_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
-        model_->assemble_mass_matrix(M_);
+        model_->assemble_mass(M_);
 
         // ── Assemble damping matrix (if damping is configured) ───────
         if (damping_assembler_) {
@@ -860,7 +860,7 @@ public:
     /// Set initial displacement (global vector).
     void set_initial_displacement(Vec u0_global) {
         if (!U_) {
-            DM dm = model_->get_plex();
+            DM dm = model_->dm();
             FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, U_.ptr()));
         }
         FALL_N_PETSC_CHECK(VecCopy(u0_global, U_));
@@ -869,7 +869,7 @@ public:
     /// Set initial velocity (global vector).
     void set_initial_velocity(Vec v0_global) {
         if (!V_) {
-            DM dm = model_->get_plex();
+            DM dm = model_->dm();
             FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, V_.ptr()));
         }
         FALL_N_PETSC_CHECK(VecCopy(v0_global, V_));
@@ -877,7 +877,7 @@ public:
 
     /// Set initial conditions from a BoundaryConditionSet.
     void set_initial_conditions(const bc::Pattern<dim>& bcs) {
-        DM dm = model_->get_plex();
+        DM dm = model_->dm();
 
         if (!U_) FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, U_.ptr()));
         if (!V_) FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, V_.ptr()));
@@ -1065,7 +1065,7 @@ public:
         FALL_N_PETSC_CHECK(TS2GetSolution(ts_, &U_cur, &V_cur));
         sync_model_state_from_solution_(U_cur);
         commit_material_state_from_solution_(U_cur);
-        model_->update_elements_state();
+        model_->update_strains();
     }
 
     [[nodiscard]] checkpoint_type capture_checkpoint() const {
@@ -1085,7 +1085,7 @@ public:
                                        checkpoint.velocity.get()));
         }
 
-        checkpoint.model = model_->capture_checkpoint();
+        checkpoint.model = model_->checkpoint();
         checkpoint.time = current_time();
         checkpoint.step = current_step();
         checkpoint.time_step = get_time_step();
@@ -1095,7 +1095,7 @@ public:
     void restore_checkpoint(const checkpoint_type& checkpoint) {
         setup();
         revert_state_();
-        model_->restore_checkpoint(checkpoint.model);
+        model_->restore(checkpoint.model);
 
         if (checkpoint.displacement && U_) {
             FALL_N_PETSC_CHECK(VecCopy(checkpoint.displacement.get(), U_.get()));
@@ -1160,11 +1160,11 @@ public:
         // Update model state after solve
         timer_.start("post");
         {
-            DM dm = model_->get_plex();
-            VecSet(model_->state_vector(), 0.0);
-            FALL_N_PETSC_CHECK(DMGlobalToLocalBegin(dm, U_, INSERT_VALUES, model_->state_vector()));
-            FALL_N_PETSC_CHECK(DMGlobalToLocalEnd(dm, U_, INSERT_VALUES, model_->state_vector()));
-            VecAXPY(model_->state_vector(), 1.0, model_->imposed_solution());
+            DM dm = model_->dm();
+            VecSet(model_->displacement(), 0.0);
+            FALL_N_PETSC_CHECK(DMGlobalToLocalBegin(dm, U_, INSERT_VALUES, model_->displacement()));
+            FALL_N_PETSC_CHECK(DMGlobalToLocalEnd(dm, U_, INSERT_VALUES, model_->displacement()));
+            VecAXPY(model_->displacement(), 1.0, model_->prescribed());
         }
         timer_.stop("post");
 
@@ -1195,11 +1195,11 @@ public:
 
         // Update model state
         {
-            DM dm = model_->get_plex();
-            VecSet(model_->state_vector(), 0.0);
-            FALL_N_PETSC_CHECK(DMGlobalToLocalBegin(dm, U_, INSERT_VALUES, model_->state_vector()));
-            FALL_N_PETSC_CHECK(DMGlobalToLocalEnd(dm, U_, INSERT_VALUES, model_->state_vector()));
-            VecAXPY(model_->state_vector(), 1.0, model_->imposed_solution());
+            DM dm = model_->dm();
+            VecSet(model_->displacement(), 0.0);
+            FALL_N_PETSC_CHECK(DMGlobalToLocalBegin(dm, U_, INSERT_VALUES, model_->displacement()));
+            FALL_N_PETSC_CHECK(DMGlobalToLocalEnd(dm, U_, INSERT_VALUES, model_->displacement()));
+            VecAXPY(model_->displacement(), 1.0, model_->imposed_solution());
         }
 
         // ── Observer: on_analysis_end ────────────────────────────────
@@ -1292,15 +1292,15 @@ public:
 
     /// Get the displacement at a specific node (from current global U_).
     std::vector<double> get_nodal_displacement(std::size_t node_id) const {
-        DM dm = model_->get_plex();
+        DM dm = model_->dm();
         Vec u_local;
         DMGetLocalVector(dm, &u_local);
         VecSet(u_local, 0.0);
         FALL_N_PETSC_CHECK(DMGlobalToLocalBegin(dm, U_, INSERT_VALUES, u_local));
         FALL_N_PETSC_CHECK(DMGlobalToLocalEnd(dm, U_, INSERT_VALUES, u_local));
-        VecAXPY(u_local, 1.0, model_->imposed_solution());
+        VecAXPY(u_local, 1.0, model_->prescribed());
 
-        const auto& node = model_->get_domain().node(node_id);
+        const auto& node = model_->domain().node(node_id);
         auto num_dofs = node.num_dofs();
         std::vector<double> u(num_dofs);
         std::vector<PetscInt> idx(node.dofs().begin(), node.dofs().end());
@@ -1328,7 +1328,7 @@ public:
 
     explicit DynamicAnalysis(ModelT* model) : model_{model} {
         FALL_N_PETSC_CHECK(TSCreate(PETSC_COMM_WORLD, ts_.ptr()));
-        FALL_N_PETSC_CHECK(TSSetDM(ts_, model_->get_plex()));
+        FALL_N_PETSC_CHECK(TSSetDM(ts_, model_->dm()));
 
         // Default: generalized-α (optimal for structural dynamics)
         FALL_N_PETSC_CHECK(TSSetType(ts_, TSALPHA2));

@@ -58,22 +58,22 @@ void create_unit_cube(fall_n::Domain<DIM>& D) {
 std::vector<double> extract_solution(auto& model) {
     const PetscScalar* arr;
     PetscInt n;
-    VecGetLocalSize(model.state_vector(), &n);
-    VecGetArrayRead(model.state_vector(), &arr);
+    VecGetLocalSize(model.displacement(), &n);
+    VecGetArrayRead(model.displacement(), &arr);
     std::vector<double> sol(arr, arr + n);
-    VecRestoreArrayRead(model.state_vector(), &arr);
+    VecRestoreArrayRead(model.displacement(), &arr);
     return sol;
 }
 
 /// Extract displacement of a specific node from a model's current_state.
 std::array<double, DIM> node_displacement(auto& model, std::size_t node_idx) {
-    auto& node = model.get_domain().node(node_idx);
+    auto& node = model.domain().node(node_idx);
     auto dof_idx = node.dofs();
     std::array<double, DIM> u{};
     PetscInt idx[DIM];
     for (std::size_t i = 0; i < DIM; ++i)
         idx[i] = dof_idx[i];
-    VecGetValues(model.state_vector(), static_cast<PetscInt>(DIM), idx, u.data());
+    VecGetValues(model.displacement(), static_cast<PetscInt>(DIM), idx, u.data());
     return u;
 }
 
@@ -82,7 +82,7 @@ template <typename ModelT>
 void apply_uniaxial_tension(ModelT& M, double total_force) {
     const double f_per_node = total_force / 4.0;
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
-        M.apply_node_force(id, f_per_node, 0.0, 0.0);
+        M.add_load(id, f_per_node, 0.0, 0.0);
 }
 
 /// L∞ relative error between two solution vectors.

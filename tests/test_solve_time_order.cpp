@@ -134,8 +134,8 @@ Run integrate(double dt) {
     for (std::size_t id = 0; id < 8; ++id) {
         if (id != free_node) model.fix_node(id);
     }
-    model.constrain_dof(free_node, 1);
-    model.constrain_dof(free_node, 2);
+    model.prescribe(free_node, 1);
+    model.prescribe(free_node, 2);
     model.setup();
     model.set_density(density);
 
@@ -143,10 +143,10 @@ Run integrate(double dt) {
 
     // Stiffness of the single free DOF, assembled as the analysis assembles K0.
     fall_n::petsc::OwnedMat stiffness;
-    FALL_N_PETSC_CHECK(DMCreateMatrix(model.get_plex(), stiffness.ptr()));
+    FALL_N_PETSC_CHECK(DMCreateMatrix(model.dm(), stiffness.ptr()));
     FALL_N_PETSC_CHECK(MatSetOption(stiffness, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
     FALL_N_PETSC_CHECK(MatZeroEntries(stiffness));
-    model.inject_K(stiffness);
+    model.add_K(stiffness);
 
     fall_n::DynamicAnalysis<Policy> analysis(&model);
     fall_n::bc::Pattern<3> conditions;

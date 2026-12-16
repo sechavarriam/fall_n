@@ -150,7 +150,7 @@ void apply_axial_preload(
                  ++bar_index) {
                 const double bar_share =
                     rebar_force_mn * (rebar.bars[bar_index].area / total_rebar_area);
-                model.apply_node_force(top_rebar_nodes[bar_index], 0.0, 0.0, -bar_share);
+                model.add_load(top_rebar_nodes[bar_index], 0.0, 0.0, -bar_share);
             }
         }
     }
@@ -288,7 +288,7 @@ LinearizedPreloadSolveSummary solve_linearized_preload_slice(
     ReducedRCColumnContinuumAxialPreloadTransferMode transfer_mode)
 {
     using ContinuumElemT =
-        elem::ContinuumElement<mat::Solid3D, 3, kin::SmallStrain>;
+        elem::Continuum<mat::Solid3D, 3, kin::SmallStrain>;
     using ModelT =
         Model<mat::Solid3D, kin::SmallStrain, 3, MultiElementPolicy>;
 
@@ -334,12 +334,12 @@ LinearizedPreloadSolveSummary solve_linearized_preload_slice(
             (element_index - reinforced.bar_range.first) /
             static_cast<std::size_t>(reinforced.grid.num_cells_z);
         if (reinforced.num_bar_nodes == 3) {
-            elements.emplace_back(elem::TrussElement<3, 3>{
+            elements.emplace_back(elem::Truss<3, 3>{
                 &domain.cell(element_index),
                 rebar_material,
                 rebar.bars.at(bar_index).area});
         } else {
-            elements.emplace_back(elem::TrussElement<3, 2>{
+            elements.emplace_back(elem::Truss<3, 2>{
                 &domain.cell(element_index),
                 rebar_material,
                 rebar.bars.at(bar_index).area});
@@ -356,16 +356,16 @@ LinearizedPreloadSolveSummary solve_linearized_preload_slice(
     const auto top_rebars = top_rebar_node_ids(reinforced);
 
     for (const auto node_id : base_face_nodes) {
-        model.constrain_node(node_id, {0.0, 0.0, 0.0});
+        model.prescribe(node_id, {0.0, 0.0, 0.0});
     }
     for (const auto node_id : top_face_nodes) {
-        model.constrain_dof(node_id, 0, 0.0);
+        model.prescribe(node_id, 0, 0.0);
     }
     for (const auto node_id : base_rebars) {
-        model.constrain_node(node_id, {0.0, 0.0, 0.0});
+        model.prescribe(node_id, {0.0, 0.0, 0.0});
     }
     for (const auto node_id : top_rebars) {
-        model.constrain_dof(node_id, 0, 0.0);
+        model.prescribe(node_id, 0, 0.0);
     }
 
     domain.add_faces_on_plane(
@@ -390,7 +390,7 @@ LinearizedPreloadSolveSummary solve_linearized_preload_slice(
         false,
         hex_order);
 
-    DM dm = model.get_plex();
+    DM dm = model.dm();
     petsc::OwnedVec U{};
     petsc::OwnedVec rhs{};
     petsc::OwnedVec residual{};
@@ -437,18 +437,18 @@ LinearizedPreloadSolveSummary solve_linearized_preload_slice(
     FALL_N_PETSC_CHECK(VecSet(U.get(), 0.0));
     FALL_N_PETSC_CHECK(VecSet(rhs.get(), 0.0));
     FALL_N_PETSC_CHECK(
-        DMLocalToGlobal(dm, model.force_vector(), ADD_VALUES, rhs.get()));
+        DMLocalToGlobal(dm, model.loads(), ADD_VALUES, rhs.get()));
 
     FALL_N_PETSC_CHECK(VecSet(u_local.get(), 0.0));
     FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, U.get(), INSERT_VALUES, u_local.get()));
-    FALL_N_PETSC_CHECK(VecAXPY(u_local.get(), 1.0, model.imposed_solution()));
+    FALL_N_PETSC_CHECK(VecAXPY(u_local.get(), 1.0, model.prescribed()));
 
     FALL_N_PETSC_CHECK(MatZeroEntries(K.get()));
     FALL_N_PETSC_CHECK(MatZeroEntries(K_element.get()));
     FALL_N_PETSC_CHECK(MatZeroEntries(K_coupling.get()));
     for (auto& element : model.elements()) {
-        element.inject_tangent_stiffness(u_local.get(), K.get());
-        element.inject_tangent_stiffness(u_local.get(), K_element.get());
+        element.add_K_T(u_local.get(), K.get());
+        element.add_K_T(u_local.get(), K_element.get());
     }
     coupling.add_tangent(u_local.get(), K.get(), dm);
     coupling.add_tangent(u_local.get(), K_coupling.get(), dm);
@@ -484,11 +484,11 @@ LinearizedPreloadSolveSummary solve_linearized_preload_slice(
     FALL_N_PETSC_CHECK(VecSet(u_local.get(), 0.0));
     FALL_N_PETSC_CHECK(
         DMGlobalToLocal(dm, solution.get(), INSERT_VALUES, u_local.get()));
-    FALL_N_PETSC_CHECK(VecAXPY(u_local.get(), 1.0, model.imposed_solution()));
+    FALL_N_PETSC_CHECK(VecAXPY(u_local.get(), 1.0, model.prescribed()));
 
     FALL_N_PETSC_CHECK(VecSet(f_int_local.get(), 0.0));
     for (auto& element : model.elements()) {
-        element.compute_internal_forces(u_local.get(), f_int_local.get());
+        element.add_internal_force(u_local.get(), f_int_local.get());
     }
     FALL_N_PETSC_CHECK(VecSet(f_cpl_local.get(), 0.0));
     coupling.add_ghosted_force(u_local.get(), f_cpl_local.get(), dm);
@@ -1288,9 +1288,9 @@ int main()
 
         {
             auto& geom = linear_rd.domain.cell(linear_rd.bar_range.first);
-            elem::TrussElement<3, 2> truss{
+            elem::Truss<3, 2> truss{
                 &geom, make_elastic_steel_for_embedding(), rebar.bars.front().area};
-            truss.set_num_dof_in_nodes();
+            truss.declare_dofs();
             rc::RebarTie coupling;
             coupling.setup(
                 linear_rd.domain,
@@ -1307,9 +1307,9 @@ int main()
         {
             auto& geom =
                 quadratic_rd.domain.cell(quadratic_rd.bar_range.first);
-            elem::TrussElement<3, 3> truss{
+            elem::Truss<3, 3> truss{
                 &geom, make_elastic_steel_for_embedding(), rebar.bars.front().area};
-            truss.set_num_dof_in_nodes();
+            truss.declare_dofs();
             rc::RebarTie coupling;
             coupling.setup(
                 quadratic_rd.domain,
@@ -1326,7 +1326,7 @@ int main()
 
     {
         using ContinuumElemT =
-            elem::ContinuumElement<mat::Solid3D, 3, kin::SmallStrain>;
+            elem::Continuum<mat::Solid3D, 3, kin::SmallStrain>;
         using ModelT =
             Model<mat::Solid3D, kin::SmallStrain, 3, MultiElementPolicy>;
 
@@ -1493,9 +1493,9 @@ int main()
         {
             auto& geom =
                 stirrup_rd.domain.cell(stirrup_rd.path_range.first);
-            elem::TrussElement<3, 2> truss{
+            elem::Truss<3, 2> truss{
                 &geom, make_elastic_steel_for_embedding(), 5.0e-5};
-            truss.set_num_dof_in_nodes();
+            truss.declare_dofs();
             rc::RebarTie coupling;
             coupling.setup(
                 stirrup_rd.domain,

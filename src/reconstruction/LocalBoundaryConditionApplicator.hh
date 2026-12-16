@@ -82,8 +82,8 @@ public:
             return;
         }
 
-        Vec imposed = model_->imposed_solution();
-        DM  dm = model_->get_plex();
+        Vec imposed = model_->prescribed();
+        DM  dm = model_->dm();
 
         PetscSection section;
         DMGetLocalSection(dm, &section);

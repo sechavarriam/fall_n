@@ -208,7 +208,7 @@ private:
 
         state_ops_.revert_state();
         VecCopy(displacement_work_, displacement_);
-        VecCopy(imposed_work_, model_->imposed_solution());
+        VecCopy(imposed_work_, model_->prescribed());
         state_ops_.sync_state_vector();
     }
 
@@ -236,7 +236,7 @@ private:
         }
 
         PetscInt n_local = 0;
-        VecGetLocalSize(model_->state_vector(), &n_local);
+        VecGetLocalSize(model_->displacement(), &n_local);
         if (n_local <= 0) {
             return partition;
         }
@@ -258,7 +258,7 @@ private:
                     continue;
                 }
 
-                if (model_->is_dof_constrained(node.id(), local_dof)) {
+                if (model_->is_constrained(node.id(), local_dof)) {
                     partition.local_to_constrained[static_cast<std::size_t>(idx)] =
                         static_cast<int>(partition.constrained_dofs.size());
                     partition.constrained_dofs.push_back(idx);
@@ -314,7 +314,7 @@ private:
                  local_dof < dofs.size() && local_dof < 3;
                  ++local_dof)
             {
-                if (!model_->is_dof_constrained(nid, local_dof)) {
+                if (!model_->is_constrained(nid, local_dof)) {
                     continue;
                 }
 
@@ -368,7 +368,7 @@ private:
         }
 
         PetscSection section;
-        FALL_N_PETSC_CHECK(DMGetLocalSection(model_->get_plex(), &section));
+        FALL_N_PETSC_CHECK(DMGetLocalSection(model_->dm(), &section));
 
         const PetscScalar* u_arr = nullptr;
         FALL_N_PETSC_CHECK(VecGetArrayRead(u_local, &u_arr));
@@ -471,19 +471,19 @@ private:
         state_ops_.sync_state_vector();
 
         PetscInt n_local = 0;
-        VecGetLocalSize(model_->state_vector(), &n_local);
+        VecGetLocalSize(model_->displacement(), &n_local);
         if (n_local <= 0) {
             result.status = CondensedTangentStatus::AssemblyFailed;
             return result;
         }
 
         std::vector<Eigen::Triplet<double>> triplets;
-        Vec u_local = model_->state_vector();
+        Vec u_local = model_->displacement();
 
         for (auto& elem : model_->elements()) {
-            auto u_e = elem.extract_element_dofs(u_local);
-            auto K_e = elem.compute_tangent_stiffness_matrix(u_e);
-            const auto& dofs = elem.get_dof_indices();
+            auto u_e = elem.gather(u_local);
+            auto K_e = elem.K_T(u_e);
+            const auto& dofs = elem.dofs();
 
             if (u_e.size() == 0 || K_e.rows() == 0 || K_e.cols() == 0) {
                 result.status = CondensedTangentStatus::MissingElementTangent;
@@ -759,7 +759,7 @@ private:
         const Eigen::Vector<double, 6> s0_vec = section_forces_from_reactions();
 
         VecCopy(displacement_, displacement_work_);
-        VecCopy(model_->imposed_solution(), imposed_work_);
+        VecCopy(model_->prescribed(), imposed_work_);
 
         const SectionKinematics kin_A_orig = sub_->kin_A;
         const SectionKinematics kin_B_orig = sub_->kin_B;
@@ -1002,19 +1002,19 @@ public:
             return Eigen::Vector<double, 6>::Zero();
         }
 
-        DM dm = model_->get_plex();
+        DM dm = model_->dm();
 
         Vec u_loc;
         DMGetLocalVector(dm, &u_loc);
         VecSet(u_loc, 0.0);
         DMGlobalToLocal(dm, displacement_, INSERT_VALUES, u_loc);
-        VecAXPY(u_loc, 1.0, model_->imposed_solution());
+        VecAXPY(u_loc, 1.0, model_->prescribed());
 
         Vec f_loc;
         DMGetLocalVector(dm, &f_loc);
         VecSet(f_loc, 0.0);
         for (auto& elem : model_->elements()) {
-            elem.compute_internal_forces(u_loc, f_loc);
+            elem.add_internal_force(u_loc, f_loc);
         }
 
         DMRestoreLocalVector(dm, &u_loc);

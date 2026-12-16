@@ -218,7 +218,7 @@ static void run_seismic(Formulation formulation) {
         const auto col_mat  = make_elastic_column_material();
         const auto beam_mat = make_elastic_beam_material();
 
-        elements = fall_n::elem::StructuralModelBuilder<
+        elements = fall_n::elem::FrameBuilder<
             BeamElem, ShellElem, fall_n::mat::Timoshenko3D, fall_n::mat::Shell3D>{}
             .set_frame_material("Columns", col_mat)
             .set_frame_material("Beams",   beam_mat)
@@ -251,7 +251,7 @@ static void run_seismic(Formulation formulation) {
             .steel_b      = STEEL_B,
         });
 
-        elements = fall_n::elem::StructuralModelBuilder<
+        elements = fall_n::elem::FrameBuilder<
             BeamElem, ShellElem, fall_n::mat::Timoshenko3D, fall_n::mat::Shell3D>{}
             .set_frame_material("Columns", column_material)
             .set_frame_material("Beams",   beam_material)
@@ -276,7 +276,7 @@ static void run_seismic(Formulation formulation) {
     // ─────────────────────────────────────────────────────────────────────
     //  6. Gravity loads (pre-assembled, ramped)
     // ─────────────────────────────────────────────────────────────────────
-    DM dm = model.get_plex();
+    DM dm = model.dm();
 
     fall_n::mesh::apply_building_self_weight(model, grid, {
         .density        = RC_DENSITY,
@@ -289,8 +289,8 @@ static void run_seismic(Formulation formulation) {
     fall_n::petsc::OwnedVec f_gravity;
     DMCreateGlobalVector(dm, f_gravity.ptr());
     VecSet(f_gravity, 0.0);
-    DMLocalToGlobal(dm, model.force_vector(), ADD_VALUES, f_gravity);
-    VecSet(model.force_vector(), 0.0);
+    DMLocalToGlobal(dm, model.loads(), ADD_VALUES, f_gravity);
+    VecSet(model.loads(), 0.0);
 
     {
         PetscReal norm;
@@ -496,10 +496,10 @@ int main(int argc, char** argv) {
                                      form = Formulation::Corotational;
     }
 
-    using SmallStrainBeam = fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>;
-    using CorotBeam       = fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational>;
-    using SmallStrainShell = fall_n::elem::MITC4Shell<>;
-    using CorotShell       = fall_n::elem::MITC4Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>;
+    using SmallStrainBeam = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>;
+    using CorotBeam       = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational>;
+    using SmallStrainShell = fall_n::elem::MITC4<>;
+    using CorotShell       = fall_n::elem::MITC4<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>;
 
     switch (form) {
         case Formulation::LinearElastic:

@@ -665,7 +665,7 @@ void apply_reduced_rc_column_axial_preload(
                  ++bar_index) {
                 const double bar_share =
                     rebar_force_mn * (rebar.bars[bar_index].area / total_rebar_area);
-                model.apply_node_force(top_rebar_nodes[bar_index],
+                model.add_load(top_rebar_nodes[bar_index],
                                        0.0,
                                        0.0,
                                        -bar_share);
@@ -977,7 +977,7 @@ template <typename ModelT>
 
     double sum = 0.0;
     for (const auto node_id : nodes) {
-        sum += query::nodal_dof_value(model, model.state_vector(), node_id, dof);
+        sum += query::nodal_dof_value(model, model.displacement(), node_id, dof);
     }
     return sum / static_cast<double>(nodes.size());
 }
@@ -999,7 +999,7 @@ template <typename ModelT>
         .range = 0.0};
     for (const auto node_id : nodes) {
         const double value =
-            query::nodal_dof_value(model, model.state_vector(), node_id, dof);
+            query::nodal_dof_value(model, model.displacement(), node_id, dof);
         stats.average += value;
         stats.min = std::min(stats.min, value);
         stats.max = std::max(stats.max, value);
@@ -1021,10 +1021,10 @@ template <typename ModelT>
     Eigen::Matrix3d lhs = Eigen::Matrix3d::Zero();
     Eigen::Vector3d rhs = Eigen::Vector3d::Zero();
     for (const auto node_id : top_face_nodes) {
-        const auto& vertex = model.get_domain().vertex(node_id);
+        const auto& vertex = model.domain().vertex(node_id);
         const Eigen::Vector3d row{1.0, vertex.coord(0), vertex.coord(1)};
         const double uz =
-            query::nodal_dof_value(model, model.state_vector(), node_id, 2);
+            query::nodal_dof_value(model, model.displacement(), node_id, 2);
         lhs += row * row.transpose();
         rhs += row * uz;
     }
@@ -1040,9 +1040,9 @@ template <typename ModelT>
 
     double residual2 = 0.0;
     for (const auto node_id : top_face_nodes) {
-        const auto& vertex = model.get_domain().vertex(node_id);
+        const auto& vertex = model.domain().vertex(node_id);
         const double uz =
-            query::nodal_dof_value(model, model.state_vector(), node_id, 2);
+            query::nodal_dof_value(model, model.displacement(), node_id, 2);
         const double uz_fit =
             coeff(0) + coeff(1) * vertex.coord(0) +
             coeff(2) * vertex.coord(1);
@@ -1075,12 +1075,12 @@ template <typename ModelT>
     // dofs. This gives the resultant reaction directly; it intentionally does
     // not interpret individual high-order face-node signs as local tractions.
     Vec f_int;
-    VecDuplicate(model.state_vector(), &f_int);
+    VecDuplicate(model.displacement(), &f_int);
     VecSet(f_int, 0.0);
 
     auto& mut_model = const_cast<ModelT&>(model);
     for (auto& elem : mut_model.elements()) {
-        elem.compute_internal_forces(model.state_vector(), f_int);
+        elem.add_internal_force(model.displacement(), f_int);
     }
 
     if ((longitudinal_coupling != nullptr &&
@@ -1088,8 +1088,8 @@ template <typename ModelT>
         (transverse_coupling != nullptr &&
          transverse_coupling->num_ties() > 0)) {
         auto& non_const_model = const_cast<ModelT&>(model);
-        DM dm = non_const_model.get_plex();
-        Vec u_local = model.state_vector();
+        DM dm = non_const_model.dm();
+        Vec u_local = model.displacement();
         if (longitudinal_coupling != nullptr) {
             longitudinal_coupling->add_ghosted_force(u_local, f_int, dm);
         }
@@ -1105,7 +1105,7 @@ template <typename ModelT>
     for (const auto node_id : support_nodes) {
         PetscScalar value{};
         const PetscInt dof_index = static_cast<PetscInt>(
-            model.get_domain().node(node_id).dofs()[component]);
+            model.domain().node(node_id).dofs()[component]);
         VecGetValues(f_int, 1, &dof_index, &value);
         resultant += value;
     }
@@ -1191,7 +1191,7 @@ template <typename ModelT>
         for (std::size_t d = 0; d < 3; ++d) {
             u_host[static_cast<Eigen::Index>(d)] +=
                 weight * query::nodal_dof_value(
-                             model, model.state_vector(), host_node_id, d);
+                             model, model.displacement(), host_node_id, d);
         }
     }
     return u_host;
@@ -1205,7 +1205,7 @@ template <typename ModelT>
     Eigen::Vector3d u_rebar = Eigen::Vector3d::Zero();
     for (std::size_t d = 0; d < 3; ++d) {
         u_rebar[static_cast<Eigen::Index>(d)] =
-            query::nodal_dof_value(model, model.state_vector(), rebar_node_id, d);
+            query::nodal_dof_value(model, model.displacement(), rebar_node_id, d);
     }
     return u_rebar;
 }
@@ -1299,8 +1299,8 @@ collect_nearest_host_gauss_point(
          element_index < reinforced.bar_range.first;
          ++element_index) {
         const auto snapshots =
-            model.elements().at(element_index).gauss_point_snapshots(
-                model.state_vector());
+            model.elements().at(element_index).point_snapshots(
+                model.displacement());
         for (const auto& gp : snapshots) {
             const double distance = (gp.position - query_position).norm();
             if (distance >= nearest.distance) {
@@ -1321,7 +1321,7 @@ collect_nearest_host_gauss_point(
             nearest.sigma_o_max = gp.sigma_o_max;
             nearest.tau_o_max = gp.tau_o_max;
             nearest.damage = gp.damage;
-            nearest.damage_available = gp.damage_scalar_available;
+            nearest.damage_available = gp.has_damage;
         }
     }
 
@@ -1352,7 +1352,7 @@ collect_embedding_gap_record(
         return record;
     }
 
-    const auto& domain = model.get_domain();
+    const auto& domain = model.domain();
     double sum_sq = 0.0;
     double max_norm = -1.0;
 
@@ -1414,7 +1414,7 @@ template <typename ModelT>
     };
 
     for (const auto& element : model.elements()) {
-        for (const auto& gp : element.gauss_point_snapshots(model.state_vector())) {
+        for (const auto& gp : element.point_snapshots(model.displacement())) {
             record.gauss_point_count += 1;
             record.max_num_cracks_at_point =
                 std::max(record.max_num_cracks_at_point, gp.num_cracks);
@@ -1459,7 +1459,7 @@ template <typename ModelT, typename GeometryT>
         for (std::size_t d = 0; d < 3; ++d) {
             displacement[static_cast<Eigen::Index>(d)] +=
                 N * query::nodal_dof_value(
-                        model, model.state_vector(), node_id, d);
+                        model, model.displacement(), node_id, d);
         }
     }
     return displacement;
@@ -1523,13 +1523,13 @@ void write_crack_planes_snapshot(
     const auto host_element_count = std::min(
         model.elements().size(),
         static_cast<std::size_t>(grid.num_cells_x * grid.num_cells_y * grid.num_cells_z));
-    const auto& domain = model.get_domain();
+    const auto& domain = model.domain();
     for (std::size_t element_index = 0;
          element_index < host_element_count;
          ++element_index) {
         const auto& element = model.elements().at(element_index);
         const auto snapshots =
-            element.gauss_point_snapshots(model.state_vector());
+            element.point_snapshots(model.displacement());
         const auto& geom = domain.cell(element_index);
         for (std::size_t gp_index = 0; gp_index < snapshots.size(); ++gp_index) {
             const auto& gp = snapshots[gp_index];
@@ -1697,7 +1697,7 @@ void write_rebar_tubes_snapshot(
         return;
     }
 
-    const auto& domain = model.get_domain();
+    const auto& domain = model.domain();
     const auto& elements = model.elements();
     const auto layer_count = static_cast<std::size_t>(reinforced.grid.num_cells_z);
     const auto rebar_nodes_per_bar =
@@ -1751,7 +1751,7 @@ void write_rebar_tubes_snapshot(
         const auto& bar = rebar.bars.at(bar_index);
         const auto& geom = domain.cell(element_index);
         const auto& fem = elements.at(element_index);
-        const auto fields = fem.collect_gauss_fields(model.state_vector());
+        const auto fields = fem.fields(model.displacement());
 
         double axial_strain = 0.0;
         double axial_stress = 0.0;
@@ -2629,7 +2629,7 @@ extract_rebar_history_records(
         return {};
     }
 
-    const auto& domain = model.get_domain();
+    const auto& domain = model.domain();
     const auto& elements = model.elements();
     const auto layer_count = static_cast<std::size_t>(reinforced.grid.num_cells_z);
     const auto rebar_count =
@@ -2655,7 +2655,7 @@ extract_rebar_history_records(
         }
 
         const auto& fem = elements.at(element_index);
-        const auto field_records = fem.collect_gauss_fields(model.state_vector());
+        const auto field_records = fem.fields(model.displacement());
         const auto& geom = domain.cell(element_index);
         if (field_records.size() != geom.num_points()) {
             throw std::runtime_error(
@@ -2789,7 +2789,7 @@ extract_transverse_rebar_history_records(
         return {};
     }
 
-    const auto& domain = model.get_domain();
+    const auto& domain = model.domain();
     const auto& elements = model.elements();
     const auto embedded_count =
         reinforced.path_range.end -
@@ -2806,7 +2806,7 @@ extract_transverse_rebar_history_records(
         const auto& metadata =
             reinforced.segments.at(embedded_index);
         const auto& fem = elements.at(element_index);
-        const auto field_records = fem.collect_gauss_fields(model.state_vector());
+        const auto field_records = fem.fields(model.displacement());
         const auto& geom = domain.cell(element_index);
         if (field_records.size() != geom.num_points()) {
             throw std::runtime_error(
@@ -3067,7 +3067,7 @@ run_reduced_rc_column_continuum_case_result_impl(
             mat::InelasticUpdate{}};
 
     using ContinuumElemT =
-        elem::ContinuumElement<mat::Solid3D, 3, KinematicPolicy>;
+        elem::Continuum<mat::Solid3D, 3, KinematicPolicy>;
     using ModelT =
         Model<mat::Solid3D, KinematicPolicy, 3, MultiElementPolicy>;
     using AnalysisT =
@@ -3113,7 +3113,7 @@ run_reduced_rc_column_continuum_case_result_impl(
             (element_index - reinforced.bar_range.first) /
             static_cast<std::size_t>(grid.num_cells_z);
         if (reinforced.num_bar_nodes == 3) {
-            elem::TrussElement<3, 3> truss{
+            elem::Truss<3, 3> truss{
                 &domain.cell(element_index),
                 rebar_material,
                 rebar.bars.at(bar_index).area};
@@ -3122,7 +3122,7 @@ run_reduced_rc_column_continuum_case_result_impl(
             continue;
         }
 
-        elem::TrussElement<3, 2> truss{
+        elem::Truss<3, 2> truss{
             &domain.cell(element_index),
             rebar_material,
             rebar.bars.at(bar_index).area};
@@ -3137,7 +3137,7 @@ run_reduced_rc_column_continuum_case_result_impl(
             element_index - reinforced.path_range.first;
         const auto& metadata =
             reinforced.segments.at(embedded_index);
-        elem::TrussElement<3, 2> truss{
+        elem::Truss<3, 2> truss{
             &domain.cell(element_index),
             transverse_rebar_material,
             metadata.area};
@@ -3160,18 +3160,18 @@ run_reduced_rc_column_continuum_case_result_impl(
             : base_face_nodes;
 
     for (const auto node_id : base_face_nodes) {
-        model.constrain_node(node_id, {0.0, 0.0, 0.0});
+        model.prescribe(node_id, {0.0, 0.0, 0.0});
     }
     for (const auto node_id : top_face_nodes) {
-        model.constrain_dof(node_id, 0, 0.0);
+        model.prescribe(node_id, 0, 0.0);
     }
     if (spec.embedded_boundary_mode ==
         ReducedRCColumnEmbeddedBoundaryMode::dirichlet_rebar_endcap) {
         for (const auto node_id : base_rebar_nodes) {
-            model.constrain_node(node_id, {0.0, 0.0, 0.0});
+            model.prescribe(node_id, {0.0, 0.0, 0.0});
         }
         for (const auto node_id : top_rebar_nodes) {
-            model.constrain_dof(node_id, 0, 0.0);
+            model.prescribe(node_id, 0, 0.0);
         }
     }
 
@@ -3191,11 +3191,11 @@ run_reduced_rc_column_continuum_case_result_impl(
     {
         PetscInt local_state_dofs = 0;
         FALL_N_PETSC_CHECK(
-            VecGetSize(model.state_vector(), &local_state_dofs));
+            VecGetSize(model.displacement(), &local_state_dofs));
 
         petsc::OwnedVec solver_global_vector{};
         FALL_N_PETSC_CHECK(
-            DMCreateGlobalVector(model.get_plex(),
+            DMCreateGlobalVector(model.dm(),
                                  solver_global_vector.ptr()));
         PetscInt solver_global_dofs = 0;
         FALL_N_PETSC_CHECK(
@@ -3204,12 +3204,12 @@ run_reduced_rc_column_continuum_case_result_impl(
         PetscInt stiffness_rows = 0;
         PetscInt stiffness_cols = 0;
         FALL_N_PETSC_CHECK(
-            MatGetSize(model.stiffness_matrix(),
+            MatGetSize(model.K(),
                        &stiffness_rows,
                        &stiffness_cols));
         MatInfo stiffness_info{};
         FALL_N_PETSC_CHECK(
-            MatGetInfo(model.stiffness_matrix(),
+            MatGetInfo(model.K(),
                        MAT_GLOBAL_SUM,
                        &stiffness_info));
 
@@ -3888,12 +3888,12 @@ run_reduced_rc_column_continuum_case_result_impl(
                 VecScale(f_ext, control_path.preload_progress(runtime_p));
                 affine_top_cap_tie.set_bending_rotation(0.0, 0.0);
                 for (const auto node_id : top_face_nodes) {
-                    active_model->update_imposed_value(node_id, 0, 0.0);
+                    active_model->set_prescribed(node_id, 0, 0.0);
                 }
                 if (spec.embedded_boundary_mode ==
                     ReducedRCColumnEmbeddedBoundaryMode::dirichlet_rebar_endcap) {
                     for (const auto node_id : top_rebar_nodes) {
-                        active_model->update_imposed_value(node_id, 0, 0.0);
+                        active_model->set_prescribed(node_id, 0, 0.0);
                     }
                 }
                 return;
@@ -3906,12 +3906,12 @@ run_reduced_rc_column_continuum_case_result_impl(
                 std::max(spec.reference_spec.height, 1.0e-12);
             affine_top_cap_tie.set_bending_rotation(0.0, top_rotation_y);
             for (const auto node_id : top_face_nodes) {
-                active_model->update_imposed_value(node_id, 0, drift);
+                active_model->set_prescribed(node_id, 0, drift);
             }
             if (spec.embedded_boundary_mode ==
                 ReducedRCColumnEmbeddedBoundaryMode::dirichlet_rebar_endcap) {
                 for (const auto node_id : top_rebar_nodes) {
-                    active_model->update_imposed_value(node_id, 0, drift);
+                    active_model->set_prescribed(node_id, 0, drift);
                 }
             }
         });
@@ -3991,7 +3991,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                     affine_top_cap_tie.add_to_jacobian(u_local, jacobian, dm);
             });
 
-        DM dyn_dm = model.get_plex();
+        DM dyn_dm = model.dm();
 
         // ── MODO RELAJACIÓN DINÁMICA A ESTÁTICO POR PASO ───────────────────
         //  KOBATHE_DYN_RELAX=1.  En vez de recorrer el protocolo en tiempo
@@ -4038,17 +4038,17 @@ run_reduced_rc_column_continuum_case_result_impl(
             dyn.set_force_function([&, dyn_dm](double, Vec f_ext_global) {
                 VecSet(f_ext_global, 0.0);
                 if (!spec.has_axial_compression()) return;
-                DMLocalToGlobal(dyn_dm, model.force_vector(), ADD_VALUES,
+                DMLocalToGlobal(dyn_dm, model.loads(), ADD_VALUES,
                                 f_ext_global);
                 VecScale(f_ext_global, dr_axial);
             });
             dyn.set_prescribed_function([&](double) {
                 for (const auto node_id : top_face_nodes)
-                    model.update_imposed_value(node_id, 0, dr_drift);
+                    model.set_prescribed(node_id, 0, dr_drift);
                 if (spec.embedded_boundary_mode ==
                     ReducedRCColumnEmbeddedBoundaryMode::dirichlet_rebar_endcap) {
                     for (const auto node_id : top_rebar_nodes)
-                        model.update_imposed_value(node_id, 0, dr_drift);
+                        model.set_prescribed(node_id, 0, dr_drift);
                 }
             });
 
@@ -4180,7 +4180,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                 double max_open = 0.0;
                 for (const auto& element : model.elements()) {
                     for (const auto& gp :
-                         element.gauss_point_snapshots(model.state_vector())) {
+                         element.point_snapshots(model.displacement())) {
                         if (gp.num_cracks <= 0) continue;
                         ++n_cracked;
                         bool any_open = false;
@@ -4288,7 +4288,7 @@ run_reduced_rc_column_continuum_case_result_impl(
             const double axial_scale =
                 (t_pre > 0.0) ? std::clamp(t / t_pre, 0.0, 1.0) : 1.0;
             VecSet(f_ext_global, 0.0);
-            DMLocalToGlobal(dyn_dm, model.force_vector(), ADD_VALUES,
+            DMLocalToGlobal(dyn_dm, model.loads(), ADD_VALUES,
                             f_ext_global);
             VecScale(f_ext_global, axial_scale);
         });
@@ -4297,12 +4297,12 @@ run_reduced_rc_column_continuum_case_result_impl(
         dyn.set_prescribed_function([&](double t) {
             const double drift = target_drift_at(cfg, lateral_progress(t));
             for (const auto node_id : top_face_nodes) {
-                model.update_imposed_value(node_id, 0, drift);
+                model.set_prescribed(node_id, 0, drift);
             }
             if (spec.embedded_boundary_mode ==
                 ReducedRCColumnEmbeddedBoundaryMode::dirichlet_rebar_endcap) {
                 for (const auto node_id : top_rebar_nodes) {
-                    model.update_imposed_value(node_id, 0, drift);
+                    model.set_prescribed(node_id, 0, drift);
                 }
             }
         });

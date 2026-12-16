@@ -45,21 +45,21 @@ template <
     typename MaterialPolicy,
     typename KinematicPolicy = fall_n::kin::SmallStrain,
     std::size_t ndofs = MaterialPolicy::dim, //Default: Solid Model with "dim" displacements per node.
-    typename ElemPolicy = SingleElementPolicy<elem::ContinuumElement<MaterialPolicy, ndofs, KinematicPolicy>>
+    typename ElemPolicy = SingleElementPolicy<elem::Continuum<MaterialPolicy, ndofs, KinematicPolicy>>
     >
 class Model{
 
 public:    
-    using material_policy_type = MaterialPolicy;
-    using kinematic_policy_type = KinematicPolicy;
+    using space_type = MaterialPolicy;
+    using kinematics_type = KinematicPolicy;
     using element_policy_type  = ElemPolicy;
-    using MaterialT         = fall_n::Material<MaterialPolicy>;
+    using material_type         = fall_n::Material<MaterialPolicy>;
     using element_type      = typename ElemPolicy::element_type;
     using container_type    = typename ElemPolicy::container_type;
-    using ConstraintDofInfo = std::map<PetscInt, std::pair<std::vector<PetscInt>, std::vector<PetscScalar>>>; 
+    using constraints_type = std::map<PetscInt, std::pair<std::vector<PetscInt>, std::vector<PetscScalar>>>; 
     
     static constexpr std::size_t dim{MaterialPolicy::dim};
-    using DofLayoutHook     = std::function<void(fall_n::Domain<dim>&)>;
+    using dof_hook_type     = std::function<void(fall_n::Domain<dim>&)>;
     static constexpr fall_n::kin::ElementFamilyKind element_family_kind =
         element_type::element_family_kind;
     static constexpr fall_n::kin::FormulationKind formulation_kind =
@@ -76,29 +76,29 @@ public:
 
 private:
     fall_n::Domain<dim>*      domain_;
-    ConstraintDofInfo constraints_; 
+    constraints_type constraints_; 
 
     // ── PETSc resources (RAII-managed) ───────────────────────────────
     fall_n::petsc::OwnedSection  dof_section_{};
 
     container_type elements_;
 
-    fall_n::petsc::OwnedVec nodal_forces_{};
-    fall_n::petsc::OwnedVec global_imposed_solution_{};
-    fall_n::petsc::OwnedVec current_state_{};
+    fall_n::petsc::OwnedVec loads_{};
+    fall_n::petsc::OwnedVec prescribed_{};
+    fall_n::petsc::OwnedVec state_{};
 
-    fall_n::petsc::OwnedMat Kt_{};
+    fall_n::petsc::OwnedMat K_{};
 
     // Snapshot helpers for capture/restore_checkpoint: clone_vec_ duplicates
     // and deep-copies a source vector into a fresh destination; copy_if_both_
     // copies into an existing destination.  Both are no-ops on null handles.
-    static void clone_vec_(const fall_n::petsc::OwnedVec& src, fall_n::petsc::OwnedVec& dst) {
+    static void clone(const fall_n::petsc::OwnedVec& src, fall_n::petsc::OwnedVec& dst) {
         if (src) {
             FALL_N_PETSC_CHECK(VecDuplicate(src.get(), dst.ptr()));
             FALL_N_PETSC_CHECK(VecCopy(src.get(), dst.get()));
         }
     }
-    static void copy_if_both_(const fall_n::petsc::OwnedVec& src,
+    static void copy_into(const fall_n::petsc::OwnedVec& src,
                               const fall_n::petsc::OwnedVec& dst) {
         if (src && dst) {
             FALL_N_PETSC_CHECK(VecCopy(src.get(), dst.get()));
@@ -120,51 +120,51 @@ public:
     std::size_t num_elements() const noexcept { return elements_.size(); }
 
     // ── PETSc handle access (non-owning views) ──────────────────────
-    Vec  state_vector()        const noexcept { return current_state_.get(); }
-    Vec  imposed_solution()    const noexcept { return global_imposed_solution_.get(); }
-    Vec  force_vector()        const noexcept { return nodal_forces_.get(); }
-    Mat  stiffness_matrix()    const noexcept { return Kt_.get(); }
+    Vec  displacement()        const noexcept { return state_.get(); }
+    Vec  prescribed()    const noexcept { return prescribed_.get(); }
+    Vec  loads()        const noexcept { return loads_.get(); }
+    Mat  K()    const noexcept { return K_.get(); }
 
-    auto& get_domain()       { return *domain_; }
-    const auto& get_domain() const { return *domain_; }
-    auto  get_plex()         { return domain_->plex.dm; };
+    auto& domain()       { return *domain_; }
+    const auto& domain() const { return *domain_; }
+    auto  dm()         { return domain_->plex.dm; };
 
-    [[nodiscard]] checkpoint_type capture_checkpoint() const {
+    [[nodiscard]] checkpoint_type checkpoint() const {
         checkpoint_type checkpoint;
 
-        clone_vec_(current_state_, checkpoint.state_vector);
-        clone_vec_(global_imposed_solution_, checkpoint.imposed_solution);
-        clone_vec_(nodal_forces_, checkpoint.force_vector);
+        clone(state_, checkpoint.displacement);
+        clone(prescribed_, checkpoint.prescribed);
+        clone(loads_, checkpoint.loads);
 
         checkpoint.elements = elements_;
 
         return checkpoint;
     }
 
-    void restore_checkpoint(const checkpoint_type& checkpoint) {
+    void restore(const checkpoint_type& checkpoint) {
         if (checkpoint.elements) {
             elements_ = *checkpoint.elements;
         }
 
-        copy_if_both_(checkpoint.state_vector, current_state_);
-        copy_if_both_(checkpoint.imposed_solution, global_imposed_solution_);
-        copy_if_both_(checkpoint.force_vector, nodal_forces_);
+        copy_into(checkpoint.displacement, state_);
+        copy_into(checkpoint.prescribed, prescribed_);
+        copy_into(checkpoint.loads, loads_);
 
-        update_elements_state();
+        update_strains();
     }
 
 private:
 
-    void set_num_dofs_in_elements(){ for (auto &element : elements_) element.set_num_dof_in_nodes();}
+    void declare_dofs(){ for (auto &element : elements_) element.declare_dofs();}
 
-    void apply_dof_layout_hook(const DofLayoutHook& dof_layout_hook)
+    void run_hook(const dof_hook_type& dof_layout_hook)
     {
         if (dof_layout_hook) {
             dof_layout_hook(*domain_);
         }
     }
 
-    void set_dof_index(){
+    void index_dofs(){
         PetscSection local_section;
         PetscInt ndof, offset;
 
@@ -180,7 +180,7 @@ private:
 
 public:
 
-    void set_sieve_layout (){ // Current contract: non-interpolated cell-vertex DMPlex.
+    void create_dof_section (){ // Current contract: non-interpolated cell-vertex DMPlex.
                               // Mixed 1D/2D/3D cells are allowed; analysis DOFs
                               // still live only on depth-0 vertices.
 
@@ -202,7 +202,7 @@ public:
             }
     };
 
-    void setup_boundary_conditions(){
+    void setup_constraints(){
         for (auto it = constraints_.begin(); it != constraints_.end(); ) {
             PetscInt point_dof = 0;
             FALL_N_PETSC_CHECK(
@@ -244,25 +244,25 @@ public:
         FALL_N_PETSC_CHECK(DMSetLocalSection(domain_->plex.dm, dof_section_.get()));
         FALL_N_PETSC_CHECK(DMSetUp(domain_->plex.dm));
 
-        set_dof_index(); // Set the dof index for each node in the domain IN EACH NODE OBJECT.
+        index_dofs(); // Set the dof index for each node in the domain IN EACH NODE OBJECT.
     }
 
-    void setup_vectors(){
-        FALL_N_PETSC_CHECK(DMCreateLocalVector(domain_->plex.dm, nodal_forces_.ptr()));
-        FALL_N_PETSC_CHECK(DMCreateLocalVector(domain_->plex.dm, global_imposed_solution_.ptr()));
-        FALL_N_PETSC_CHECK(VecDuplicate(global_imposed_solution_.get(), current_state_.ptr()));
+    void create_vectors(){
+        FALL_N_PETSC_CHECK(DMCreateLocalVector(domain_->plex.dm, loads_.ptr()));
+        FALL_N_PETSC_CHECK(DMCreateLocalVector(domain_->plex.dm, prescribed_.ptr()));
+        FALL_N_PETSC_CHECK(VecDuplicate(prescribed_.get(), state_.ptr()));
 
-        FALL_N_PETSC_CHECK(VecSet(nodal_forces_.get()           , 0.0));
-        FALL_N_PETSC_CHECK(VecSet(global_imposed_solution_.get(), 0.0));
-        FALL_N_PETSC_CHECK(VecSet(current_state_.get()          , 0.0));
+        FALL_N_PETSC_CHECK(VecSet(loads_.get()           , 0.0));
+        FALL_N_PETSC_CHECK(VecSet(prescribed_.get(), 0.0));
+        FALL_N_PETSC_CHECK(VecSet(state_.get()          , 0.0));
     };
 
-    void setup_matrix(){
-        FALL_N_PETSC_CHECK(DMCreateMatrix(domain_->plex.dm, Kt_.ptr()));
+    void create_matrix(){
+        FALL_N_PETSC_CHECK(DMCreateMatrix(domain_->plex.dm, K_.ptr()));
         // Allow dynamic allocation for entries missed by DMPlex preallocation
         // (unstructured simplex meshes may have adjacency underestimates).
-        FALL_N_PETSC_CHECK(MatSetOption(Kt_.get(), MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
-        FALL_N_PETSC_CHECK(MatZeroEntries(Kt_.get()));
+        FALL_N_PETSC_CHECK(MatSetOption(K_.get(), MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
+        FALL_N_PETSC_CHECK(MatZeroEntries(K_.get()));
     };
 
     // ── Fill imposed solution from non-zero constraint values ────────
@@ -280,7 +280,7 @@ public:
     //  the full u, imposed values included. LinearAnalysis moves the
     //  coupling K_fc u_c to its right-hand side.
 
-    void fill_imposed_solution(){
+    void fill_prescribed(){
         bool has_nonzero = false;
 
         for (const auto& node : domain_->nodes()) {
@@ -293,7 +293,7 @@ public:
 
             for (std::size_t i = 0; i < dof_indices.size(); ++i) {
                 if (values[i] != 0.0) {
-                    VecSetValueLocal(global_imposed_solution_.get(),
+                    VecSetValueLocal(prescribed_.get(),
                                      all_dofs[dof_indices[i]],
                                      values[i], INSERT_VALUES);
                     has_nonzero = true;
@@ -302,16 +302,16 @@ public:
         }
 
         if (has_nonzero) {
-            VecAssemblyBegin(global_imposed_solution_.get());
-            VecAssemblyEnd(global_imposed_solution_.get());
+            VecAssemblyBegin(prescribed_.get());
+            VecAssemblyEnd(prescribed_.get());
         }
     }
 
     void setup(){
-        setup_boundary_conditions();
-        setup_vectors();
-        fill_imposed_solution();
-        setup_matrix();
+        setup_constraints();
+        create_vectors();
+        fill_prescribed();
+        create_matrix();
     };
 
     // ═══════════════════════════════════════════════════════════════════
@@ -324,7 +324,7 @@ public:
 
     /// Constrain a single DOF of a node.  value = prescribed displacement.
     /// Multiple calls for the same (node, dof) update the value.
-    void constrain_dof(std::size_t node_idx, std::size_t local_dof,
+    void prescribe(std::size_t node_idx, std::size_t local_dof,
                        double value = 0.0) noexcept
     {
         auto& node    = domain_->node(node_idx);
@@ -358,11 +358,11 @@ public:
     /// Safe convenience wrapper for one prescribed DOF edit inside an
     /// incremental stepping loop. Batches with exactly one entry and
     /// finalizes the PETSc local vector immediately.
-    void update_imposed_value(std::size_t node_idx, std::size_t local_dof,
+    void set_prescribed(std::size_t node_idx, std::size_t local_dof,
                               double value) noexcept
     {
-        set_imposed_value_unassembled(node_idx, local_dof, value);
-        finalize_imposed_solution();
+        queue_prescribed(node_idx, local_dof, value);
+        flush_prescribed();
     }
 
     /// Queue one imposed-value edit without assembling the PETSc vector yet.
@@ -370,15 +370,15 @@ public:
     /// This is the low-level path for incremental-control policies that touch
     /// several constrained DOFs inside one runtime step. Call
     /// finalize_imposed_solution() once after batching all edits.
-    void set_imposed_value_unassembled(std::size_t node_idx,
+    void queue_prescribed(std::size_t node_idx,
                                        std::size_t local_dof,
                                        double value) noexcept
     {
-        constrain_dof(node_idx, local_dof, value);
+        prescribe(node_idx, local_dof, value);
 
         auto& node = domain_->node(node_idx);
         auto all_dofs = node.dofs();
-        VecSetValueLocal(global_imposed_solution_.get(),
+        VecSetValueLocal(prescribed_.get(),
                          all_dofs[local_dof],
                          static_cast<PetscScalar>(value),
                          INSERT_VALUES);
@@ -386,13 +386,13 @@ public:
 
     /// Finalize imposed-solution edits so PETSc residual/Jacobian callbacks
     /// always see an assembled local vector.
-    void finalize_imposed_solution() noexcept
+    void flush_prescribed() noexcept
     {
-        if (!global_imposed_solution_) {
+        if (!prescribed_) {
             return;
         }
-        VecAssemblyBegin(global_imposed_solution_.get());
-        VecAssemblyEnd(global_imposed_solution_.get());
+        VecAssemblyBegin(prescribed_.get());
+        VecAssemblyEnd(prescribed_.get());
     }
 
     /// Constrain ALL DOFs of a node to zero. Replaces any earlier
@@ -410,7 +410,7 @@ public:
     }
 
     /// Constrain ALL DOFs of a node with prescribed values.
-    void constrain_node(std::size_t node_idx,
+    void prescribe(std::size_t node_idx,
                         const std::array<double, ndofs>& values) noexcept
     {
         auto& node    = domain_->node(node_idx);
@@ -437,12 +437,12 @@ public:
     /// first argument is a node id.
     template <typename Selector>
         requires std::predicate<Selector&, const fall_n::Node<dim>&>
-    void constrain_dof_where(Selector&& sel, std::size_t local_dof,
+    void prescribe(Selector&& sel, std::size_t local_dof,
                              double value = 0.0) noexcept
     {
         for (const auto& node : domain_->nodes()) {
             if (sel(node)) {
-                constrain_dof(node.id(), local_dof, value);
+                prescribe(node.id(), local_dof, value);
             }
         }
     }
@@ -467,7 +467,7 @@ public:
     {
         for (const auto& node : domain_->nodes()) {
             if (sel(node)) {
-                constrain_node(node.id(), values);
+                prescribe(node.id(), values);
             }
         }
     }
@@ -485,7 +485,7 @@ public:
     void fix_x(const double val, const double tol = 1.0e-6) noexcept { constrain_where(fall_n::bc::PlaneSelector{0, val, tol}); }
     void fix_z(const double val, const double tol = 1.0e-6) noexcept { constrain_where(fall_n::bc::PlaneSelector{2, val, tol}); }
 
-    void apply_node_force(std::size_t node_idx, auto... force_components)
+    void add_load(std::size_t node_idx, auto... force_components)
     requires (std::is_convertible_v<decltype(force_components), PetscScalar> && ...){
         
         const PetscScalar force[] = {static_cast<PetscScalar>(force_components)...};
@@ -508,10 +508,10 @@ public:
             dofs[static_cast<std::size_t>(i)] = offset + i;
         }
 
-        VecSetValuesLocal(nodal_forces_.get(), num_dofs, dofs.data(), force, ADD_VALUES);
+        VecSetValuesLocal(loads_.get(), num_dofs, dofs.data(), force, ADD_VALUES);
 
-        VecAssemblyBegin (nodal_forces_.get());
-        VecAssemblyEnd   (nodal_forces_.get());
+        VecAssemblyBegin (loads_.get());
+        VecAssemblyEnd   (loads_.get());
     }   
 
     // ── Consistent surface traction (proper Neumann BC) ─────────────────
@@ -535,7 +535,7 @@ public:
         }
 
         std::array<double, dim> traction = {static_cast<double>(traction_components)...};
-        fall_n::bc::apply_traction<dim>(surf_elems, traction, nodal_forces_.get());
+        fall_n::bc::apply_traction<dim>(surf_elems, traction, loads_.get());
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -551,7 +551,7 @@ public:
 
         // ── Nodal displacements ──────────────────────────────────────
         const PetscScalar* u_arr;
-        VecGetArrayRead(current_state_.get(), &u_arr);
+        VecGetArrayRead(state_.get(), &u_arr);
 
         state.nodes.reserve(domain_->nodes().size());
         for (const auto& node : domain_->nodes()) {
@@ -563,7 +563,7 @@ public:
             state.nodes.push_back(nd);
         }
 
-        VecRestoreArrayRead(current_state_.get(), &u_arr);
+        VecRestoreArrayRead(state_.get(), &u_arr);
 
         // ── Element Gauss-point stress/strain ────────────────────────
         if constexpr (requires { elements_.front().material_points(); }) {
@@ -581,7 +581,7 @@ public:
                 };
                 Eigen::VectorXd u_e;
                 if constexpr (reports)
-                    u_e = elements_[e].reported_stress_input(current_state_.get());
+                    u_e = elements_[e].reported_stress_input(state_.get());
                 std::size_t gp = 0;
                 for (const auto& mp : mps) {
                     typename ModelState<dim>::GaussPointData gpd;
@@ -629,7 +629,7 @@ public:
     }
 
     /// Query: is a specific DOF of a node constrained?
-    [[nodiscard]] bool is_dof_constrained(std::size_t node_idx,
+    [[nodiscard]] bool is_constrained(std::size_t node_idx,
                                           std::size_t local_dof) const noexcept
     {
         auto plex_id = domain_->node(node_idx).plex_id.value();
@@ -657,8 +657,8 @@ public:
         return 0.0;
     }       
 
-    void inject_K(Mat analysis_K){
-        for (auto &element : elements_) element.inject_K(analysis_K);
+    void add_K(Mat analysis_K){
+        for (auto &element : elements_) element.add_K(analysis_K);
 
         FALL_N_PETSC_CHECK(MatAssemblyBegin(analysis_K, MAT_FINAL_ASSEMBLY));
         FALL_N_PETSC_CHECK(MatAssemblyEnd  (analysis_K, MAT_FINAL_ASSEMBLY));
@@ -672,11 +672,11 @@ public:
     //  Elements must have had their density set (via set_density)
     //  before calling this.
 
-    void assemble_mass_matrix(Mat M) {
+    void assemble_mass(Mat M) {
         FALL_N_PETSC_CHECK(MatZeroEntries(M));
         for (auto& element : elements_) {
-            if constexpr (requires { element.inject_mass(M); }) {
-                element.inject_mass(M);
+            if constexpr (requires { element.add_mass(M); }) {
+                element.add_mass(M);
             }
         }
         FALL_N_PETSC_CHECK(MatAssemblyBegin(M, MAT_FINAL_ASSEMBLY));
@@ -700,9 +700,9 @@ public:
     {
         for (auto& element : elements_) {
             double rho = default_density;
-            if constexpr (requires { element.physical_group(); }) {
-                if (element.has_physical_group()) {
-                    auto it = density_map.find(element.physical_group());
+            if constexpr (requires { element.group(); }) {
+                if (element.has_group()) {
+                    auto it = density_map.find(element.group());
                     if (it != density_map.end()) rho = it->second;
                 }
             }
@@ -712,16 +712,16 @@ public:
         }
     }
 
-    void set_structural_mass_policy(elem::StructuralMassPolicy policy) {
+    void set_lumping(elem::Lumping policy) {
         for (auto& element : elements_) {
-            if constexpr (requires { element.set_structural_mass_policy(policy); }) {
-                element.set_structural_mass_policy(policy);
+            if constexpr (requires { element.set_lumping(policy); }) {
+                element.set_lumping(policy);
             }
         }
     }
 
 
-    void update_elements_state(){
+    void update_strains(){
         if constexpr (requires(element_type e, Model& m) { e.set_material_point_state(m); }) {
             for (auto &element : elements_) {
                 element.set_material_point_state(*this);
@@ -737,9 +737,9 @@ public:
     //   Works for ContinuumElement, BeamElement, or any concrete element type
     //   constructible from (ElementGeometry<dim>*, MaterialT).
     Model(fall_n::Domain<dim> &domain,
-          MaterialT default_mat,
-          DofLayoutHook dof_layout_hook = {})
-        requires (std::constructible_from<element_type, fall_n::mesh::Cell<dim>*, MaterialT>)
+          material_type default_mat,
+          dof_hook_type dof_layout_hook = {})
+        requires (std::constructible_from<element_type, fall_n::mesh::Cell<dim>*, material_type>)
         : domain_(std::addressof(domain))
     {
         elements_.reserve(domain_->num_cells()); // El dominio ya debe tener TODOS LOS ELEMENTOS GEOMETRICOS CREADOS!
@@ -754,9 +754,9 @@ public:
         DMSetDimension(domain_->plex.dm, static_cast<PetscInt>(domain_->plex_dim()));
         DMSetBasicAdjacency(domain_->plex.dm, PETSC_FALSE, PETSC_TRUE); // Set the adjacency information for the FEM mesh.
 
-        set_num_dofs_in_elements(); // 1. Set standard element DOFs.
-        apply_dof_layout_hook(dof_layout_hook); // 1b. Optional family-specific DOF extensions.
-        set_sieve_layout();         // 2. Set the sieve layout for the mesh
+        declare_dofs(); // 1. Set standard element DOFs.
+        run_hook(dof_layout_hook); // 1b. Optional family-specific DOF extensions.
+        create_dof_section();         // 2. Set the sieve layout for the mesh
     }
 
     // Constructor 2: takes pre-built elements (for type-erased wrappers
@@ -764,7 +764,7 @@ public:
     //   differs from the simple (geometry*, material) pattern).
     Model(fall_n::Domain<dim> &domain,
           container_type pre_built,
-          DofLayoutHook dof_layout_hook = {})
+          dof_hook_type dof_layout_hook = {})
         : domain_(std::addressof(domain)),
           elements_(std::move(pre_built))
     {
@@ -773,9 +773,9 @@ public:
         DMSetDimension(domain_->plex.dm, static_cast<PetscInt>(domain_->plex_dim()));
         DMSetBasicAdjacency(domain_->plex.dm, PETSC_FALSE, PETSC_TRUE);
 
-        set_num_dofs_in_elements();
-        apply_dof_layout_hook(dof_layout_hook);
-        set_sieve_layout();
+        declare_dofs();
+        run_hook(dof_layout_hook);
+        create_dof_section();
     }
 
     // Constructor 3: multi-material — assigns material per physical group.
@@ -793,10 +793,10 @@ public:
     //     Model M{domain, mats};
     //
     Model(fall_n::Domain<dim> &domain,
-          const std::map<std::string, MaterialT>& material_map,
-          std::optional<MaterialT> default_mat = std::nullopt,
-          DofLayoutHook dof_layout_hook = {})
-        requires (std::constructible_from<element_type, fall_n::mesh::Cell<dim>*, MaterialT>)
+          const std::map<std::string, material_type>& material_map,
+          std::optional<material_type> default_mat = std::nullopt,
+          dof_hook_type dof_layout_hook = {})
+        requires (std::constructible_from<element_type, fall_n::mesh::Cell<dim>*, material_type>)
         : domain_(std::addressof(domain))
     {
         elements_.reserve(domain_->num_cells());
@@ -820,9 +820,9 @@ public:
         DMSetDimension(domain_->plex.dm, static_cast<PetscInt>(domain_->plex_dim()));
         DMSetBasicAdjacency(domain_->plex.dm, PETSC_FALSE, PETSC_TRUE);
 
-        set_num_dofs_in_elements();
-        apply_dof_layout_hook(dof_layout_hook);
-        set_sieve_layout();
+        declare_dofs();
+        run_hook(dof_layout_hook);
+        create_dof_section();
     }
 
     Model() = delete;

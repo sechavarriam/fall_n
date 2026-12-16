@@ -577,8 +577,8 @@ TEST_CASE("shifted Heaviside DOF layout in a model") {
 
     PetscSection section = nullptr;
     ISLocalToGlobalMapping local_to_global = nullptr;
-    DMGetLocalSection(model.get_plex(), &section);
-    DMGetLocalToGlobalMapping(model.get_plex(), &local_to_global);
+    DMGetLocalSection(model.dm(), &section);
+    DMGetLocalToGlobalMapping(model.dm(), &local_to_global);
 
     PetscInt node0_dof = 0;
     PetscInt node2_dof = 0;
@@ -606,7 +606,7 @@ TEST_CASE("shifted Heaviside DOF layout in a model") {
     CHECK(global_index >= 0);
 
     auto& element = model.elements().front();
-    const auto& standard_dofs = element.get_dof_indices();
+    const auto& standard_dofs = element.dofs();
     // Standard continuum kernel gathers only the leading displacement block.
     CHECK(standard_dofs.size() == 24);
 }
@@ -655,14 +655,14 @@ TEST_CASE("XFEM solid element on a horizontally cut cell") {
     // Global XFEM solid element detects the cut cell.
     CHECK(element.is_cut_by_crack());
     // Global XFEM solid element gathers standard plus enriched DOFs.
-    CHECK(element.get_dof_indices().size() == 48);
+    CHECK(element.dofs().size() == 48);
 
     Eigen::VectorXd u = Eigen::VectorXd::Zero(48);
     for (Eigen::Index local = 5; local < 48; local += 6) {
         u[local] = 1.0e-3;
     }
-    const auto f = element.compute_internal_force_vector(u);
-    const auto K = element.compute_tangent_stiffness_matrix(u);
+    const auto f = element.internal_force(u);
+    const auto K = element.K_T(u);
     // Global XFEM solid residual has one entry per gathered DOF.
     CHECK(f.size() == 48);
     // Global XFEM solid tangent has the enriched algebraic size.
@@ -748,7 +748,7 @@ TEST_CASE("multi-plane XFEM solid element") {
 
     auto& element = model.elements().front();
     // Multi-plane XFEM solid gathers one enriched vector block per plane.
-    CHECK(element.get_dof_indices().size() == 72);
+    CHECK(element.dofs().size() == 72);
     // Multi-plane XFEM solid preserves explicit descriptor ids.
     CHECK((element.crack_planes().size() == 2 &&
                element.crack_planes()[0].plane_id == 10 &&
@@ -759,8 +759,8 @@ TEST_CASE("multi-plane XFEM solid element") {
         u[9 * node + 5] = 1.0e-4; // plane 1, z jump
         u[9 * node + 6] = 2.0e-4; // plane 2, x jump
     }
-    const auto f = element.compute_internal_force_vector(u);
-    const auto K = element.compute_tangent_stiffness_matrix(u);
+    const auto f = element.internal_force(u);
+    const auto K = element.K_T(u);
     // Multi-plane XFEM residual and tangent use the expanded algebraic size.
     CHECK((f.size() == 72 && K.rows() == 72 && K.cols() == 72));
     // Multi-plane XFEM cohesive/volumetric residual acts on both enriched blocks.
@@ -777,7 +777,7 @@ TEST_CASE("multi-plane XFEM solid element") {
     // Multi-plane XFEM enriched audit controls oblique split volume.
     CHECK(oblique_audit.positive_volume_relative_error < 2.0e-2);
 
-    const auto records = element.collect_crack_records(model.state_vector());
+    const auto records = element.collect_crack_records(model.displacement());
     bool saw_first_plane = false;
     bool saw_second_plane = false;
     bool saw_oblique_normal = false;
@@ -962,7 +962,7 @@ TEST_CASE("crack-crossing rebar bridge") {
         Eigen::Vector3d::UnitZ(),
         1.0e-4,
         0.10};
-    bridge.set_num_dof_in_nodes();
+    bridge.declare_dofs();
 
     int next_dof = 0;
     for (auto& node : domain.nodes()) {
@@ -976,14 +976,14 @@ TEST_CASE("crack-crossing rebar bridge") {
     // Crack-crossing rebar bridge declares enriched host DOFs.
     CHECK(domain.node(0).num_dofs() == 6);
     // Crack-crossing rebar bridge gathers only axial enriched components.
-    CHECK(bridge.get_dof_indices().size() == 8);
+    CHECK(bridge.dofs().size() == 8);
 
     Eigen::VectorXd u =
         Eigen::VectorXd::Constant(
-            static_cast<Eigen::Index>(bridge.get_dof_indices().size()),
+            static_cast<Eigen::Index>(bridge.dofs().size()),
             5.0e-5);
-    const auto f = bridge.compute_internal_force_vector(u);
-    const auto K = bridge.compute_tangent_stiffness_matrix(u);
+    const auto f = bridge.internal_force(u);
+    const auto K = bridge.K_T(u);
     // Crack-crossing rebar bridge contributes internal force.
     CHECK(f.norm() > 0.0);
     // Crack-crossing rebar bridge tangent matches local residual size.
@@ -991,7 +991,7 @@ TEST_CASE("crack-crossing rebar bridge") {
     // Crack-crossing rebar bridge contributes a material tangent.
     CHECK(K.norm() > 0.0);
 
-    const auto gauss = bridge.collect_gauss_fields(u);
+    const auto gauss = bridge.fields(u);
     // Crack-crossing rebar bridge exports uniaxial steel stress.
     CHECK((gauss.size() == 1 &&
                std::abs(gauss.front().stress[0]) > 0.0));
@@ -1012,7 +1012,7 @@ TEST_CASE("bounded-slip crack-crossing rebar bridge") {
             .yield_force_mn = 1.0e-4,
             .hardening_ratio = 0.0,
             .force_cap_mn = 1.0e-4}};
-    bridge.set_num_dof_in_nodes();
+    bridge.declare_dofs();
 
     int next_dof = 0;
     for (auto& node : domain.nodes()) {
@@ -1025,18 +1025,18 @@ TEST_CASE("bounded-slip crack-crossing rebar bridge") {
 
     Eigen::VectorXd small_u =
         Eigen::VectorXd::Constant(
-            static_cast<Eigen::Index>(bridge.get_dof_indices().size()),
+            static_cast<Eigen::Index>(bridge.dofs().size()),
             1.0e-5);
-    const auto K = bridge.compute_tangent_stiffness_matrix(small_u);
+    const auto K = bridge.K_T(small_u);
     // Bounded-slip crack bridge contributes an elastic tangent before yield.
     CHECK(K.norm() > 0.0);
 
     Eigen::VectorXd large_u =
         Eigen::VectorXd::Constant(
-            static_cast<Eigen::Index>(bridge.get_dof_indices().size()),
+            static_cast<Eigen::Index>(bridge.dofs().size()),
             1.0e-3);
-    const auto f = bridge.compute_internal_force_vector(large_u);
-    const auto gauss = bridge.collect_gauss_fields(large_u);
+    const auto f = bridge.internal_force(large_u);
+    const auto gauss = bridge.fields(large_u);
     // Bounded-slip crack bridge contributes capped internal force.
     CHECK(f.norm() > 0.0);
     // Bounded-slip crack bridge reports force-over-area equivalent stress.
@@ -1064,7 +1064,7 @@ TEST_CASE("corotational crack-crossing rebar bridge") {
             .axis_frame_kind =
                 CrackCrossingRebarAxisFrameKind::corotational_host,
             .include_corotational_host_axis_tangent = true}};
-    bridge.set_num_dof_in_nodes();
+    bridge.declare_dofs();
 
     int next_dof = 0;
     for (auto& node : domain.nodes()) {
@@ -1076,7 +1076,7 @@ TEST_CASE("corotational crack-crossing rebar bridge") {
     }
 
     // Corotational crack bridge gathers host-frame plus enriched DOFs.
-    CHECK(bridge.get_dof_indices().size() == 48);
+    CHECK(bridge.dofs().size() == 48);
 
     const double angle = 0.50 * std::numbers::pi;
     Eigen::Matrix3d R = Eigen::Matrix3d::Identity();
@@ -1086,7 +1086,7 @@ TEST_CASE("corotational crack-crossing rebar bridge") {
     R(1, 1) = std::cos(angle);
 
     Eigen::VectorXd u = Eigen::VectorXd::Zero(
-        static_cast<Eigen::Index>(bridge.get_dof_indices().size()));
+        static_cast<Eigen::Index>(bridge.dofs().size()));
     for (std::size_t node = 0; node < domain.num_nodes(); ++node) {
         const auto& p = domain.node(node);
         const Eigen::Vector3d X{p.coord(0), p.coord(1), p.coord(2)};
@@ -1100,8 +1100,8 @@ TEST_CASE("corotational crack-crossing rebar bridge") {
         u[static_cast<Eigen::Index>(6 * node + 4)] = 1.0e-4;
     }
 
-    const auto f = bridge.compute_internal_force_vector(u);
-    const auto K = bridge.compute_tangent_stiffness_matrix(u);
+    const auto f = bridge.internal_force(u);
+    const auto K = bridge.K_T(u);
     double host_residual_norm = 0.0;
     double enriched_residual_norm = 0.0;
     double enriched_by_host_tangent_norm = 0.0;
@@ -1175,9 +1175,9 @@ TEST_CASE("XFEM solid element in a displacement-control solve") {
     }
     std::vector<fall_n::DisplacementControl::PrescribedDOF> controls;
     for (std::size_t node : {4ul, 5ul, 6ul, 7ul}) {
-        model.constrain_dof(node, 0, 0.0);
-        model.constrain_dof(node, 1, 0.0);
-        model.constrain_dof(node, 2, 0.0);
+        model.prescribe(node, 0, 0.0);
+        model.prescribe(node, 1, 0.0);
+        model.prescribe(node, 2, 0.0);
         controls.push_back({node, 2, 1.0e-4});
     }
     model.setup();
@@ -1277,7 +1277,7 @@ void check_prescribed_opening(const BilinearCohesiveLawParameters& law,
                 u[6 * node + 3 + c] = 0.5 * w * n[c];
             }
         }
-        const auto f = element.compute_internal_force_vector(u);
+        const auto f = element.internal_force(u);
         double force = 0.0;
         for (int node = 0; node < 8; ++node) {
             for (int c = 0; c < 3; ++c) {
@@ -1361,14 +1361,14 @@ void check_direct_tension_bvp(const BilinearCohesiveLawParameters& law,
     // solution needs them on both sides of the plane.
     std::vector<fall_n::DisplacementControl::PrescribedDOF> controls;
     for (std::size_t node : {0ul, 1ul, 2ul, 3ul}) {
-        model.constrain_dof(node, 0, 0.0);
-        model.constrain_dof(node, 1, 0.0);
-        model.constrain_dof(node, 2, 0.0);
+        model.prescribe(node, 0, 0.0);
+        model.prescribe(node, 1, 0.0);
+        model.prescribe(node, 2, 0.0);
     }
     for (std::size_t node : {4ul, 5ul, 6ul, 7ul}) {
-        model.constrain_dof(node, 0, 0.0);
-        model.constrain_dof(node, 1, 0.0);
-        model.constrain_dof(node, 2, 0.0);
+        model.prescribe(node, 0, 0.0);
+        model.prescribe(node, 1, 0.0);
+        model.prescribe(node, 2, 0.0);
         controls.push_back({node, 2, final_displacement});
     }
     model.setup();
@@ -1385,8 +1385,8 @@ void check_direct_tension_bvp(const BilinearCohesiveLawParameters& law,
         [&](int, double p, const XFEMModel&) {
             auto& element = model.elements().front();
             const auto u_e =
-                element.extract_element_dofs(model.state_vector());
-            const auto f_e = element.compute_internal_force_vector(u_e);
+                element.gather(model.displacement());
+            const auto f_e = element.internal_force(u_e);
             double top_reaction = 0.0;
             for (int node = 4; node < 8; ++node) {
                 top_reaction += f_e[6 * node + 2];

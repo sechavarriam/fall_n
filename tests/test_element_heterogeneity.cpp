@@ -36,29 +36,29 @@ static void create_unit_cube(fall_n::Domain<DIM>& D) {
 // =============================================================================
 
 struct MockElement {
-    void set_num_dof_in_nodes()                {}
-    void inject_K(Mat)                         {}
-    void compute_internal_forces(Vec, Vec)     {}
-    void inject_tangent_stiffness(Vec, Mat)    {}
-    void commit_material_state(Vec)            {}
-    void revert_material_state()               {}
+    void declare_dofs()                {}
+    void add_K(Mat)                         {}
+    void add_internal_force(Vec, Vec)     {}
+    void add_K_T(Vec, Mat)    {}
+    void commit(Vec)            {}
+    void revert()               {}
 
     std::size_t num_nodes()              const { return 4; }
-    std::size_t num_integration_points() const { return 4; }
-    PetscInt    sieve_id()               const { return 0; }
+    std::size_t num_points() const { return 4; }
+    PetscInt    plex_id()               const { return 0; }
 };
 
 struct IncompleteElement {
-    void set_num_dof_in_nodes()                {}
-    void inject_K(Mat)                         {}
-    void compute_internal_forces(Vec, Vec)     {}
-    void inject_tangent_stiffness(Vec, Mat)    {}
-    void commit_material_state(Vec)            {}
+    void declare_dofs()                {}
+    void add_K(Mat)                         {}
+    void add_internal_force(Vec, Vec)     {}
+    void add_K_T(Vec, Mat)    {}
+    void commit(Vec)            {}
     // Missing: revert_material_state()
 
     std::size_t num_nodes()              const { return 4; }
-    std::size_t num_integration_points() const { return 4; }
-    PetscInt    sieve_id()               const { return 0; }
+    std::size_t num_points() const { return 4; }
+    PetscInt    plex_id()               const { return 0; }
 };
 
 TEST_CASE("FiniteElement concept requires revert_material_state") {
@@ -88,45 +88,45 @@ struct TrackingElement {
     bool committed = false;
     bool reverted  = false;
 
-    void set_num_dof_in_nodes()                {}
-    void inject_K(Mat)                         {}
-    void compute_internal_forces(Vec, Vec)     {}
-    void inject_tangent_stiffness(Vec, Mat)    {}
-    void commit_material_state(Vec)            { committed = true; }
-    void revert_material_state()               { reverted  = true; }
+    void declare_dofs()                {}
+    void add_K(Mat)                         {}
+    void add_internal_force(Vec, Vec)     {}
+    void add_K_T(Vec, Mat)    {}
+    void commit(Vec)            { committed = true; }
+    void revert()               { reverted  = true; }
 
     std::size_t num_nodes()              const { return 2; }
-    std::size_t num_integration_points() const { return 1; }
-    PetscInt    sieve_id()               const { return 0; }
+    std::size_t num_points() const { return 1; }
+    PetscInt    plex_id()               const { return 0; }
 };
 
 struct LinearizationElement {
-    std::vector<PetscInt> dofs{0, 1};
+    std::vector<PetscInt> dofs_{0, 1};
 
-    void set_num_dof_in_nodes()                {}
-    void inject_K(Mat)                         {}
-    void compute_internal_forces(Vec, Vec)     {}
-    void inject_tangent_stiffness(Vec, Mat)    {}
-    void commit_material_state(Vec)            {}
-    void revert_material_state()               {}
+    void declare_dofs()                {}
+    void add_K(Mat)                         {}
+    void add_internal_force(Vec, Vec)     {}
+    void add_K_T(Vec, Mat)    {}
+    void commit(Vec)            {}
+    void revert()               {}
 
     std::size_t num_nodes()              const { return 2; }
-    std::size_t num_integration_points() const { return 1; }
-    PetscInt    sieve_id()               const { return 1; }
+    std::size_t num_points() const { return 1; }
+    PetscInt    plex_id()               const { return 1; }
 
-    Eigen::VectorXd extract_element_dofs(Vec) {
+    Eigen::VectorXd gather(Vec) {
         Eigen::VectorXd u(2);
         u << 1.0, 2.0;
         return u;
     }
-    Eigen::VectorXd compute_internal_force_vector(const Eigen::VectorXd& u_e) {
+    Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e) {
         return 2.0 * u_e;
     }
-    Eigen::MatrixXd compute_tangent_stiffness_matrix(const Eigen::VectorXd&) {
+    Eigen::MatrixXd K_T(const Eigen::VectorXd&) {
         return Eigen::Matrix2d::Identity();
     }
-    const std::vector<PetscInt>& get_dof_indices() {
-        return dofs;
+    const std::vector<PetscInt>& dofs() {
+        return dofs_;
     }
 };
 
@@ -135,22 +135,22 @@ TEST_CASE("wrappers forward revert_material_state") {
     fall_n::elem::FEM_Element fe(tracker);
 
     // FEM_Element deep-copies, so only the call itself is checked.
-    CHECK_NOTHROW(fe.commit_material_state(nullptr));
-    CHECK_NOTHROW(fe.revert_material_state());
+    CHECK_NOTHROW(fe.commit(nullptr));
+    CHECK_NOTHROW(fe.revert());
 
     // Same for StructuralElement
     fall_n::elem::StructuralElement se(TrackingElement{});
-    CHECK_NOTHROW(se.commit_material_state(nullptr));
-    CHECK_NOTHROW(se.revert_material_state());
+    CHECK_NOTHROW(se.commit(nullptr));
+    CHECK_NOTHROW(se.revert());
 }
 
 TEST_CASE("FEM_Element forwards the local linearization API") {
     fall_n::elem::FEM_Element fe(LinearizationElement{});
 
-    const auto u_e = fe.extract_element_dofs(nullptr);
-    const auto f_e = fe.compute_internal_force_vector(u_e);
-    const auto K_e = fe.compute_tangent_stiffness_matrix(u_e);
-    const auto& dofs = fe.get_dof_indices();
+    const auto u_e = fe.gather(nullptr);
+    const auto f_e = fe.internal_force(u_e);
+    const auto K_e = fe.K_T(u_e);
+    const auto& dofs = fe.dofs();
 
     // extract_element_dofs()
     REQUIRE(u_e.size() == 2);
@@ -195,8 +195,8 @@ TEST_CASE("MultiElementPolicy holds and iterates heterogeneous elements") {
     // Both are iterated uniformly.
     CHECK_NOTHROW([&] {
         for (auto& elem : heterogeneous) {
-            elem.commit_material_state(nullptr);
-            elem.revert_material_state();
+            elem.commit(nullptr);
+            elem.revert();
         }
     }());
 }
@@ -280,22 +280,22 @@ TEST_CASE("ContinuumElement commit and revert chain") {
     M.setup();
 
     Vec u_local;
-    DMGetLocalVector(M.get_plex(), &u_local);
+    DMGetLocalVector(M.dm(), &u_local);
     VecSet(u_local, 0.0);
 
     CHECK_NOTHROW([&] {
         for (auto& elem : M.elements()) {
-            elem.commit_material_state(u_local);
+            elem.commit(u_local);
         }
     }());
 
     CHECK_NOTHROW([&] {
         for (auto& elem : M.elements()) {
-            elem.revert_material_state();
+            elem.revert();
         }
     }());
 
-    DMRestoreLocalVector(M.get_plex(), &u_local);
+    DMRestoreLocalVector(M.dm(), &u_local);
 }
 
 // =============================================================================
@@ -318,7 +318,7 @@ TEST_CASE("revert after a converged SNES solve") {
     // Moderate load
     const double f_per_node = 0.5 / 4.0;
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
-        M.apply_node_force(id, f_per_node, 0.0, 0.0);
+        M.add_load(id, f_per_node, 0.0, 0.0);
 
     fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
     bool ok = nl.solve_incremental(2);
@@ -326,13 +326,13 @@ TEST_CASE("revert after a converged SNES solve") {
 
     // A non-trivial solution exists after the solve.
     PetscReal norm;
-    VecNorm(M.state_vector(), NORM_2, &norm);
+    VecNorm(M.displacement(), NORM_2, &norm);
     CHECK(norm > 1e-14);
 
     // Reverting all elements after convergence is safe.
     CHECK_NOTHROW([&] {
         for (auto& elem : M.elements()) {
-            elem.revert_material_state();
+            elem.revert();
         }
     }());
 }
@@ -343,7 +343,7 @@ TEST_CASE("revert after a converged SNES solve") {
 
 TEST_CASE("ElementPolicy type traits") {
     using HomoPolicy = SingleElementPolicy<
-        fall_n::elem::ContinuumElement<fall_n::mat::Solid3D, NDOF, fall_n::kin::SmallStrain>>;
+        fall_n::elem::Continuum<fall_n::mat::Solid3D, NDOF, fall_n::kin::SmallStrain>>;
 
     static_assert(ElementPolicyLike<HomoPolicy>,
         "SingleElementPolicy must satisfy ElementPolicyLike");

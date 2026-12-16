@@ -57,13 +57,13 @@ using DynA   = fall_n::DynamicAnalysis<Policy>;
 using DynTL  = fall_n::DynamicAnalysis<Policy, fall_n::kin::TotalLagrangian>;
 using ArcTL  = fall_n::ArcLengthSolver<Policy, fall_n::kin::TotalLagrangian>;
 
-using ContSmallElem = fall_n::elem::ContinuumElement<Policy, NDOF, fall_n::kin::SmallStrain>;
-using ContTLElem    = fall_n::elem::ContinuumElement<Policy, NDOF, fall_n::kin::TotalLagrangian>;
-using ContULElem    = fall_n::elem::ContinuumElement<Policy, NDOF, fall_n::kin::UpdatedLagrangian>;
-using BeamCRElem    = fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational>;
-using BeamSRElem    = fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>;
-using ShellSRElem   = fall_n::elem::MITC4Shell<>;
-using ShellCRElem   = fall_n::elem::MITC4Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>;
+using ContSmallElem = fall_n::elem::Continuum<Policy, NDOF, fall_n::kin::SmallStrain>;
+using ContTLElem    = fall_n::elem::Continuum<Policy, NDOF, fall_n::kin::TotalLagrangian>;
+using ContULElem    = fall_n::elem::Continuum<Policy, NDOF, fall_n::kin::UpdatedLagrangian>;
+using BeamCRElem    = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational>;
+using BeamSRElem    = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>;
+using ShellSRElem   = fall_n::elem::MITC4<>;
+using ShellCRElem   = fall_n::elem::MITC4<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>;
 using BeamCRPolicy  = SingleElementPolicy<BeamCRElem>;
 using BeamSRPolicy  = SingleElementPolicy<BeamSRElem>;
 using ShellSRPolicy = SingleElementPolicy<ShellSRElem>;
@@ -121,7 +121,7 @@ struct NLFixture {
 
         const double f_per_node = 1.0 / 4.0;
         for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
-            model->apply_node_force(id, f_per_node, 0.0, 0.0);
+            model->add_load(id, f_per_node, 0.0, 0.0);
     }
 };
 
@@ -155,7 +155,7 @@ struct ArcFixture {
 
         const double f_per_node = 1.0 / 4.0;
         for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
-            model->apply_node_force(id, f_per_node, 0.0, 0.0);
+            model->add_load(id, f_per_node, 0.0, 0.0);
     }
 };
 
@@ -555,7 +555,7 @@ TEST_CASE("step-by-step nonlinear analysis matches solve_incremental") {
     CHECK(ok1);
 
     PetscReal norm1;
-    VecNorm(f1.model->state_vector(), NORM_2, &norm1);
+    VecNorm(f1.model->displacement(), NORM_2, &norm1);
 
     // ── Step-by-step solve ──────────────────────────────────────
     NLFixture f2;
@@ -568,7 +568,7 @@ TEST_CASE("step-by-step nonlinear analysis matches solve_incremental") {
     }
 
     PetscReal norm2;
-    VecNorm(f2.model->state_vector(), NORM_2, &norm2);
+    VecNorm(f2.model->displacement(), NORM_2, &norm2);
 
     double diff = std::abs(norm1 - norm2);
     INFO("batch norm = " << norm1 << ", step norm = " << norm2 << ", diff = " << diff);
@@ -608,7 +608,7 @@ TEST_CASE("dynamic analysis state snapshot") {
     DynA dyn{f.model.get()};
 
     // Apply a small initial displacement
-    DM dm = f.model->get_plex();
+    DM dm = f.model->dm();
     Vec u_local;
     DMGetLocalVector(dm, &u_local);
     VecSet(u_local, 0.0);

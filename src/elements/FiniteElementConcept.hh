@@ -39,20 +39,20 @@ concept FiniteElement = requires(E e, E const ce, Mat K, Vec u, Vec f) {
 
     // ── Topology (const queries) ──────────────────────────────────
     { ce.num_nodes()              } -> std::convertible_to<std::size_t>;
-    { ce.num_integration_points() } -> std::convertible_to<std::size_t>;
-    { ce.sieve_id()               } -> std::convertible_to<PetscInt>;
+    { ce.num_points() } -> std::convertible_to<std::size_t>;
+    { ce.plex_id()               } -> std::convertible_to<PetscInt>;
 
     // ── DOF setup ─────────────────────────────────────────────────
-    e.set_num_dof_in_nodes();
+    e.declare_dofs();
 
     // ── Linear assembly ───────────────────────────────────────────
-    e.inject_K(K);
+    e.add_K(K);
 
     // ── Nonlinear assembly (SNES callbacks) ───────────────────────
-    e.compute_internal_forces(u, f);
-    e.inject_tangent_stiffness(u, K);
-    e.commit_material_state(u);
-    e.revert_material_state();
+    e.add_internal_force(u, f);
+    e.add_K_T(u, K);
+    e.commit(u);
+    e.revert();
 };
 
 }  // namespace fall_n

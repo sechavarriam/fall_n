@@ -56,7 +56,7 @@ TEST_CASE("default load control solves the load steps") {
 
     const double f_per_node = 1.0 / 4.0;
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
-        M.apply_node_force(id, f_per_node, 0.0, 0.0);
+        M.add_load(id, f_per_node, 0.0, 0.0);
 
     fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
 
@@ -65,7 +65,7 @@ TEST_CASE("default load control solves the load steps") {
     CHECK(ok);
 
     PetscReal norm;
-    VecNorm(M.state_vector(), NORM_2, &norm);
+    VecNorm(M.displacement(), NORM_2, &norm);
     CHECK(norm > 1e-12);
 }
 
@@ -82,7 +82,7 @@ TEST_CASE("explicit load control solves the load steps") {
 
     const double f_per_node = 1.0 / 4.0;
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
-        M.apply_node_force(id, f_per_node, 0.0, 0.0);
+        M.add_load(id, f_per_node, 0.0, 0.0);
 
     fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
 
@@ -90,7 +90,7 @@ TEST_CASE("explicit load control solves the load steps") {
     CHECK(ok);
 
     PetscReal norm;
-    VecNorm(M.state_vector(), NORM_2, &norm);
+    VecNorm(M.displacement(), NORM_2, &norm);
     CHECK(norm > 1e-12);
 }
 
@@ -112,7 +112,7 @@ TEST_CASE("displacement control on a single dof") {
 
     // Pre-constrain the controlled DOF (node 1, dof 0 = x-direction)
     // with initial value 0.0 — the actual value is set by the scheme.
-    M.constrain_dof(1, 0, 0.0);
+    M.prescribe(1, 0, 0.0);
 
     M.setup();
 
@@ -127,7 +127,7 @@ TEST_CASE("displacement control on a single dof") {
         const double expected = p * target_disp;
         const double imposed = model.prescribed_value(1, 0);
         const double total_state =
-            fall_n::query::nodal_dof_value(model, model.state_vector(), 1, 0);
+            fall_n::query::nodal_dof_value(model, model.displacement(), 1, 0);
         imposed_vs_total_state_mismatch.push_back(std::abs(imposed - total_state));
         CHECK(std::abs(imposed - expected) < 1e-10);
         CHECK(std::abs(total_state - expected) < 1e-10);
@@ -137,24 +137,24 @@ TEST_CASE("displacement control on a single dof") {
 
     // The state is non-trivial under displacement control.
     PetscReal norm;
-    VecNorm(M.state_vector(), NORM_2, &norm);
+    VecNorm(M.displacement(), NORM_2, &norm);
     CHECK(norm > 1e-14);
 
     // The imposed solution holds the target displacement.
     const PetscScalar* vals;
-    VecGetArrayRead(M.imposed_solution(), &vals);
+    VecGetArrayRead(M.prescribed(), &vals);
 
     auto& node = D.node(1);
     auto dof_idx = node.dofs();
     double imposed_x = std::abs(vals[dof_idx[0]]);
 
-    VecRestoreArrayRead(M.imposed_solution(), &vals);
+    VecRestoreArrayRead(M.prescribed(), &vals);
 
     CHECK(std::abs(imposed_x - target_disp) < 1e-10);
 
     // The committed total state matches the imposed displacement.
     const double total_state_x =
-        fall_n::query::nodal_dof_value(M, M.state_vector(), 1, 0);
+        fall_n::query::nodal_dof_value(M, M.displacement(), 1, 0);
     CHECK(std::abs(total_state_x - target_disp) < 1e-10);
     // The step callback ran, and every converged step kept the imposed and
     // total constrained state aligned.
@@ -177,8 +177,8 @@ TEST_CASE("displacement control on several dofs") {
     M.fix_x(0.0);
 
     // Pre-constrain the controlled DOFs
-    M.constrain_dof(1, 0, 0.0);
-    M.constrain_dof(3, 0, 0.0);
+    M.prescribe(1, 0, 0.0);
+    M.prescribe(3, 0, 0.0);
 
     M.setup();
 
@@ -193,7 +193,7 @@ TEST_CASE("displacement control on several dofs") {
     CHECK(ok);
 
     PetscReal norm;
-    VecNorm(M.state_vector(), NORM_2, &norm);
+    VecNorm(M.displacement(), NORM_2, &norm);
     CHECK(norm > 1e-14);
 }
 
@@ -208,7 +208,7 @@ TEST_CASE("a constrained dof removes one PETSc global unknown") {
     M_ref.setup();
 
     Vec u_ref = nullptr;
-    DMCreateGlobalVector(M_ref.get_plex(), &u_ref);
+    DMCreateGlobalVector(M_ref.dm(), &u_ref);
     PetscInt n_ref = 0;
     VecGetSize(u_ref, &n_ref);
     VecDestroy(&u_ref);
@@ -217,11 +217,11 @@ TEST_CASE("a constrained dof removes one PETSc global unknown") {
     create_unit_cube(D_ctrl);
     fall_n::Model<Policy, fall_n::kin::SmallStrain, NDOF> M_ctrl{D_ctrl, mat};
     M_ctrl.fix_x(0.0);
-    M_ctrl.constrain_dof(1, 0, 0.0);
+    M_ctrl.prescribe(1, 0, 0.0);
     M_ctrl.setup();
 
     Vec u_ctrl = nullptr;
-    DMCreateGlobalVector(M_ctrl.get_plex(), &u_ctrl);
+    DMCreateGlobalVector(M_ctrl.dm(), &u_ctrl);
     PetscInt n_ctrl = 0;
     VecGetSize(u_ctrl, &n_ctrl);
     VecDestroy(&u_ctrl);
@@ -238,18 +238,18 @@ TEST_CASE("batched imposed-value edits are visible after one finalization") {
 
     fall_n::Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_x(0.0);
-    M.constrain_dof(1, 0, 0.0);
-    M.constrain_dof(3, 0, 0.0);
+    M.prescribe(1, 0, 0.0);
+    M.prescribe(3, 0, 0.0);
     M.setup();
 
-    M.set_imposed_value_unassembled(1, 0, 0.0015);
-    M.set_imposed_value_unassembled(3, 0, 0.0025);
-    M.finalize_imposed_solution();
+    M.queue_prescribed(1, 0, 0.0015);
+    M.queue_prescribed(3, 0, 0.0025);
+    M.flush_prescribed();
 
     const auto imposed_1 =
-        fall_n::query::nodal_dof_value(M, M.imposed_solution(), 1, 0);
+        fall_n::query::nodal_dof_value(M, M.prescribed(), 1, 0);
     const auto imposed_3 =
-        fall_n::query::nodal_dof_value(M, M.imposed_solution(), 3, 0);
+        fall_n::query::nodal_dof_value(M, M.prescribed(), 3, 0);
 
     CHECK(std::abs(imposed_1 - 0.0015) < 1e-12);
     CHECK(std::abs(imposed_3 - 0.0025) < 1e-12);
@@ -272,7 +272,7 @@ TEST_CASE("custom control from a lambda") {
 
     const double f_per_node = 1.0 / 4.0;
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
-        M.apply_node_force(id, f_per_node, 0.0, 0.0);
+        M.add_load(id, f_per_node, 0.0, 0.0);
 
     fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
 
@@ -288,7 +288,7 @@ TEST_CASE("custom control from a lambda") {
     CHECK(ok);
 
     PetscReal norm;
-    VecNorm(M.state_vector(), NORM_2, &norm);
+    VecNorm(M.displacement(), NORM_2, &norm);
     CHECK(norm > 1e-12);
 }
 
@@ -342,7 +342,7 @@ TEST_CASE("trial residual and tangent evaluation") {
 
     const double f_per_node = 1.0 / 4.0;
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
-        M.apply_node_force(id, f_per_node, 0.0, 0.0);
+        M.add_load(id, f_per_node, 0.0, 0.0);
 
     fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
     nl.begin_incremental(4, 2, fall_n::LoadControl{});

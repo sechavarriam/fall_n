@@ -60,8 +60,8 @@ public:
         std::size_t best_gp = 0;
         double best_dist = std::numeric_limits<double>::infinity();
 
-        for (std::size_t gp = 0; gp < beam.num_integration_points(); ++gp) {
-            const double xi = beam.section_gp_xi(gp);
+        for (std::size_t gp = 0; gp < beam.num_points(); ++gp) {
+            const double xi = beam.xi(gp);
             const double dist = std::abs(xi - preferred_xi);
             if (dist < best_dist) {
                 best_dist = dist;
@@ -72,8 +72,8 @@ public:
         CouplingSite site;
         site.macro_element_id = element_id;
         site.section_gp = best_gp;
-        site.xi = beam.section_gp_xi(best_gp);
-        site.local_frame = beam.rotation_matrix();
+        site.xi = beam.xi(best_gp);
+        site.local_frame = beam.rotation();
         return site;
     }
 
@@ -81,7 +81,7 @@ public:
     extract_element_kinematics(std::size_t element_id) const
     {
         auto& beam = beam_for_(element_id);
-        const auto u_loc = beam.local_state_vector(model_->state_vector());
+        const auto u_loc = beam.local_dofs(model_->displacement());
 
         ElementKinematics ek;
         ek.element_id = element_id;
@@ -90,7 +90,7 @@ public:
         ek.endpoint_A = beam.geometry().position(std::array{-1.0});
         ek.endpoint_B = beam.geometry().position(std::array{+1.0});
 
-        const auto up = beam.rotation_matrix().transpose().col(1);
+        const auto up = beam.rotation().transpose().col(1);
         ek.up_direction = {up[0], up[1], up[2]};
         return ek;
     }
@@ -105,7 +105,7 @@ public:
                                        std::span<const double> stations) const
     {
         auto& beam = beam_for_(element_id);
-        const auto u_loc = beam.local_state_vector(model_->state_vector());
+        const auto u_loc = beam.local_dofs(model_->displacement());
 
         std::vector<SectionKinematics> kins;
         kins.reserve(stations.size());
@@ -119,13 +119,13 @@ public:
     extract_section_state(const CouplingSite& site) const
     {
         auto& beam = beam_for_(site.macro_element_id);
-        const auto u_loc = beam.local_state_vector(model_->state_vector());
+        const auto u_loc = beam.local_dofs(model_->displacement());
 
         MacroSectionState state;
         state.site = site;
-        state.site.local_frame = beam.rotation_matrix();
-        auto strain = beam.sample_generalized_strain_local(site.xi, u_loc);
-        auto forces = beam.sample_resultants_at_gp(site.section_gp, u_loc);
+        state.site.local_frame = beam.rotation();
+        auto strain = beam.strain_at(site.xi, u_loc);
+        auto forces = beam.point_resultants(site.section_gp, u_loc);
         state.strain = strain.components();
         state.forces = forces.components();
         return state;
@@ -134,9 +134,9 @@ public:
     void inject_response(const SectionHomogenizedResponse& response)
     {
         auto& beam = beam_for_(response.site.macro_element_id);
-        beam.set_homogenized_tangent_at_gp(response.site.section_gp,
+        beam.override_tangent(response.site.section_gp,
                                            response.tangent);
-        beam.set_homogenized_forces_at_gp(response.site.section_gp,
+        beam.override_forces(response.site.section_gp,
                                           response.forces,
                                           response.strain_ref);
     }
@@ -144,7 +144,7 @@ public:
     void clear_response(const CouplingSite& site)
     {
         auto& beam = beam_for_(site.macro_element_id);
-        beam.clear_homogenized_override_at_gp(site.section_gp);
+        beam.clear_overrides(site.section_gp);
     }
 };
 

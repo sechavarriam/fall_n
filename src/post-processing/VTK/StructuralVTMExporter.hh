@@ -48,10 +48,10 @@ template <typename T>
 struct is_beam_element : std::false_type {};
 
 template <typename BeamPolicy, typename AsmPolicy>
-struct is_beam_element<elem::BeamElement<BeamPolicy, 3, AsmPolicy>> : std::true_type {};
+struct is_beam_element<elem::Beam<BeamPolicy, 3, AsmPolicy>> : std::true_type {};
 
 template <std::size_t N, typename BeamPolicy, typename AsmPolicy>
-struct is_beam_element<elem::TimoshenkoBeamN<N, BeamPolicy, AsmPolicy>> : std::true_type {};
+struct is_beam_element<elem::TimoshenkoBeam<N, BeamPolicy, AsmPolicy>> : std::true_type {};
 
 template <typename T>
 struct is_shell_element : std::false_type {};
@@ -60,7 +60,7 @@ template <typename ShellPolicy, typename AsmPolicy>
 struct is_shell_element<ShellElement<ShellPolicy, AsmPolicy>> : std::true_type {};
 
 template <std::size_t N, typename SP, typename MP, typename KP, typename AP>
-struct is_shell_element<elem::MITCShellElement<N, SP, MP, KP, AP>> : std::true_type {};
+struct is_shell_element<elem::Shell<N, SP, MP, KP, AP>> : std::true_type {};
 
 inline vtkSmartPointer<vtkDoubleArray> make_array(std::string_view name,
                                                   int num_components = 1) {
@@ -284,7 +284,7 @@ reconstruction::BeamFieldPoint3D reconstruct_beam_point(
 {
     reconstruction::BeamFieldPoint3D out;
     const auto& geom = element.geometry();
-    const auto& R = element.rotation_matrix();
+    const auto& R = element.rotation();
 
     const std::array<double, 1> xi_arr = {xi};
     const auto x_ref = geom.position(xi_arr);
@@ -292,16 +292,16 @@ reconstruction::BeamFieldPoint3D reconstruct_beam_point(
     const Eigen::Vector3d offset_local{0.0, y, z};
 
     // Written types: with auto both would be Eigen expressions over temporaries that end here.
-    const Eigen::Vector3d theta = element.sample_rotation_vector_local(xi, u_loc);
-    const Eigen::Vector3d u_local = element.sample_centerline_translation_local(xi, u_loc)
+    const Eigen::Vector3d theta = element.local_rotation(xi, u_loc);
+    const Eigen::Vector3d u_local = element.local_translation(xi, u_loc)
         + theta.cross(offset_local);
-    const auto e = element.sample_generalized_strain_local(xi, u_loc);
+    const auto e = element.strain_at(xi, u_loc);
 
     out.reference_position = x_ref_mid + R.transpose() * offset_local;
 
-    if constexpr (requires { element.sample_displacement_global(xi, u_petsc); }) {
+    if constexpr (requires { element.global_displacement(xi, u_petsc); }) {
         if (u_petsc) {
-            out.displacement = element.sample_displacement_global(xi, u_petsc)
+            out.displacement = element.global_displacement(xi, u_petsc)
                 + R.transpose() * theta.cross(offset_local);
         } else {
             out.displacement = R.transpose() * u_local;
@@ -358,11 +358,11 @@ public:
         : model_{std::addressof(model)},
           beam_profile_{std::move(beam_profile)},
           thickness_profile_{std::move(thickness_profile)},
-          displacement_{model.state_vector()}
+          displacement_{model.displacement()}
     {}
 
     void set_displacement(Vec state = nullptr) noexcept {
-        displacement_ = state != nullptr ? state : model_->state_vector();
+        displacement_ = state != nullptr ? state : model_->displacement();
     }
 
     void set_yield_strain(double eps_y) noexcept { yield_strain_ = eps_y; }
@@ -457,7 +457,7 @@ protected:
         for (const auto& element : model_->elements()) {
             const auto u_loc = accessor(element);
             std::vector<vtkIdType> ids;
-            ids.reserve(element.num_integration_points() + 2);
+            ids.reserve(element.num_points() + 2);
 
             auto append_station = [&](double xi,
                                       std::optional<std::size_t> gp_index,
@@ -467,19 +467,19 @@ protected:
                 const Eigen::Vector3d x = Eigen::Map<const Eigen::Vector3d>(x_ref.data());
 
                 Eigen::Vector3d u;
-                if constexpr (requires { element.sample_displacement_global(xi, displacement_); }) {
+                if constexpr (requires { element.global_displacement(xi, displacement_); }) {
                     if (displacement_) {
-                        u = element.sample_displacement_global(xi, displacement_);
+                        u = element.global_displacement(xi, displacement_);
                     } else {
-                        u = element.rotation_matrix().transpose()
-                            * element.sample_centerline_translation_local(xi, u_loc);
+                        u = element.rotation().transpose()
+                            * element.local_translation(xi, u_loc);
                     }
                 } else {
-                    u = element.rotation_matrix().transpose()
-                        * element.sample_centerline_translation_local(xi, u_loc);
+                    u = element.rotation().transpose()
+                        * element.local_translation(xi, u_loc);
                 }
 
-                const auto e = element.sample_generalized_strain_local(xi, u_loc);
+                const auto e = element.strain_at(xi, u_loc);
 
                 const vtkIdType id = points->InsertNextPoint(x[0], x[1], x[2]);
                 ids.push_back(id);
@@ -493,7 +493,7 @@ protected:
                 push_scalar(twist_rate, e[5]);
 
                 if (gp_index.has_value()) {
-                    const auto s = element.sample_resultants_at_gp(*gp_index, u_loc);
+                    const auto s = element.point_resultants(*gp_index, u_loc);
                     push_scalar(axial_force, s[0]);
                     push_scalar(moment_y, s[1]);
                     push_scalar(moment_z, s[2]);
@@ -512,7 +512,7 @@ protected:
             };
 
             append_station(-1.0, std::nullopt, StationRole::end_node);
-            for (std::size_t gp = 0; gp < element.num_integration_points(); ++gp) {
+            for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
                 append_station(element.geometry().xi(gp)[0], gp,
                                StationRole::integration_point);
             }
@@ -548,13 +548,13 @@ protected:
     static mat::SectionSnapshot first_section_snapshot(const ElementT& element) {
         return element.sections().empty()
             ? mat::SectionSnapshot{}
-            : element.sections().front().section_snapshot();
+            : element.sections().front().snapshot();
     }
 
     static mat::SectionSnapshot last_section_snapshot(const ElementT& element) {
         return element.sections().empty()
             ? mat::SectionSnapshot{}
-            : element.sections().back().section_snapshot();
+            : element.sections().back().snapshot();
     }
 
     template <typename StateAccessor>
@@ -577,12 +577,12 @@ protected:
             const auto u_loc = accessor(element);
 
             std::vector<std::pair<double, mat::SectionSnapshot>> stations;
-            stations.reserve(element.num_integration_points() + 2);
+            stations.reserve(element.num_points() + 2);
             stations.emplace_back(-1.0, first_section_snapshot(element));
-            for (std::size_t gp = 0; gp < element.num_integration_points(); ++gp) {
+            for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
                 stations.emplace_back(
                     element.geometry().xi(gp)[0],
-                    element.sections()[gp].section_snapshot());
+                    element.sections()[gp].snapshot());
             }
             stations.emplace_back(1.0, last_section_snapshot(element));
 
@@ -689,10 +689,10 @@ protected:
             };
 
             append_ring(-1.0, SectionRole::end_section, first_section_snapshot(element));
-            for (std::size_t gp = 0; gp < element.num_integration_points(); ++gp) {
+            for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
                 append_ring(element.geometry().xi(gp)[0],
                             SectionRole::integration_point,
-                            element.sections()[gp].section_snapshot());
+                            element.sections()[gp].snapshot());
             }
             append_ring(1.0, SectionRole::end_section, last_section_snapshot(element));
         }
@@ -742,7 +742,7 @@ protected:
 
         for (const auto& element : model_->elements()) {
             const auto u_loc = accessor(element);
-            for (std::size_t gp = 0; gp < element.num_integration_points(); ++gp) {
+            for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
                 const auto sample = ReductionPolicy::material_site(element, u_loc, gp);
                 const vtkIdType id = points->InsertNextPoint(
                     sample.reference_position[0],
@@ -837,16 +837,16 @@ protected:
         std::size_t elem_counter = 0;
         for (const auto& element : model_->elements()) {
             const auto u_loc = accessor(element);
-            for (std::size_t gp = 0; gp < element.num_integration_points(); ++gp) {
+            for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
                 const auto site = ReductionPolicy::material_site(element, u_loc, gp);
                 if (!site.section_snapshot.has_fibers()) {
                     continue;
                 }
 
                 const auto xi = element.geometry().xi(gp)[0];
-                const auto theta = element.sample_rotation_vector_local(xi, u_loc);
-                const auto u_center = element.sample_centerline_translation_local(xi, u_loc);
-                const auto& R = element.rotation_matrix();
+                const auto theta = element.local_rotation(xi, u_loc);
+                const auto u_center = element.local_translation(xi, u_loc);
+                const auto& R = element.rotation();
 
                 for (const auto& fiber : site.section_snapshot.fibers) {
                     const Eigen::Vector3d offset_local{0.0, fiber.y, fiber.z};
@@ -854,9 +854,9 @@ protected:
                     const Eigen::Vector3d x = site.reference_position + R.transpose() * offset_local;
 
                     Eigen::Vector3d u_disp;
-                    if constexpr (requires { element.sample_displacement_global(xi, displacement_); }) {
+                    if constexpr (requires { element.global_displacement(xi, displacement_); }) {
                         if (displacement_) {
-                            u_disp = element.sample_displacement_global(xi, displacement_)
+                            u_disp = element.global_displacement(xi, displacement_)
                                 + R.transpose() * theta.cross(offset_local);
                         } else {
                             u_disp = R.transpose() * u_local;
@@ -922,16 +922,16 @@ protected:
                 const Eigen::Vector3d x = Eigen::Map<const Eigen::Vector3d>(x_ref.data());
 
                 Eigen::Vector3d u;
-                if constexpr (requires { element.sample_displacement_global(grid.points[0], displacement_); }) {
+                if constexpr (requires { element.global_displacement(grid.points[0], displacement_); }) {
                     if (displacement_) {
-                        u = element.sample_displacement_global(grid.points[i], displacement_);
+                        u = element.global_displacement(grid.points[i], displacement_);
                     } else {
-                        u = element.rotation_matrix().transpose()
-                            * element.sample_mid_surface_translation_local(grid.points[i], u_loc);
+                        u = element.rotation().transpose()
+                            * element.local_translation(grid.points[i], u_loc);
                     }
                 } else {
-                    u = element.rotation_matrix().transpose()
-                        * element.sample_mid_surface_translation_local(grid.points[i], u_loc);
+                    u = element.rotation().transpose()
+                        * element.local_translation(grid.points[i], u_loc);
                 }
 
                 ids[i] = points->InsertNextPoint(x[0], x[1], x[2]);
@@ -978,13 +978,13 @@ protected:
 
                     // Override displacement with total global displacement so
                     // that WarpByVector works correctly for corotational shells.
-                    if constexpr (requires { element.sample_displacement_global(grid.points[0], displacement_); }) {
+                    if constexpr (requires { element.global_displacement(grid.points[0], displacement_); }) {
                         if (displacement_) {
-                            const auto theta = element.sample_rotation_vector_local(grid.points[i], u_loc);
+                            const auto theta = element.local_rotation(grid.points[i], u_loc);
                             const Eigen::Vector3d offset{0.0, 0.0, field.thickness_offset};
                             field.displacement =
-                                element.sample_displacement_global(grid.points[i], displacement_)
-                                + element.rotation_matrix().transpose() * theta.cross(offset);
+                                element.global_displacement(grid.points[i], displacement_)
+                                + element.rotation().transpose() * theta.cross(offset);
                         }
                     }
 
@@ -1039,7 +1039,7 @@ protected:
 
         for (const auto& element : model_->elements()) {
             const auto u_loc = accessor(element);
-            for (std::size_t gp = 0; gp < element.num_integration_points(); ++gp) {
+            for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
                 std::vector<vtkIdType> ids;
                 ids.reserve(ThicknessProfileT::num_offsets());
 
@@ -1093,7 +1093,7 @@ protected:
 
         for (const auto& element : model_->elements()) {
             const auto u_loc = accessor(element);
-            for (std::size_t gp = 0; gp < element.num_integration_points(); ++gp) {
+            for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
                 const auto sample = ReductionPolicy::material_site(element, u_loc, gp);
                 const vtkIdType id = points->InsertNextPoint(
                     sample.reference_position[0],
@@ -1131,23 +1131,23 @@ protected:
 
 template <typename F>
 void dispatch_supported_structural(const elem::StructuralElement& element, F&& visitor) {
-    if (const auto* beam = element.template as<elem::BeamElement<mat::Timoshenko3D, 3>>()) {
+    if (const auto* beam = element.template as<elem::Beam<mat::Timoshenko3D, 3>>()) {
         visitor(*beam);
         return;
     }
-    if (const auto* beam = element.template as<elem::BeamElement<mat::Timoshenko3D, 3, kin::beam::Corotational>>()) {
+    if (const auto* beam = element.template as<elem::Beam<mat::Timoshenko3D, 3, kin::beam::Corotational>>()) {
         visitor(*beam);
         return;
     }
-    if (const auto* beam = element.template as<elem::TimoshenkoBeamN<2>>()) {
+    if (const auto* beam = element.template as<elem::TimoshenkoBeam<2>>()) {
         visitor(*beam);
         return;
     }
-    if (const auto* beam = element.template as<elem::TimoshenkoBeamN<3>>()) {
+    if (const auto* beam = element.template as<elem::TimoshenkoBeam<3>>()) {
         visitor(*beam);
         return;
     }
-    if (const auto* beam = element.template as<elem::TimoshenkoBeamN<4>>()) {
+    if (const auto* beam = element.template as<elem::TimoshenkoBeam<4>>()) {
         visitor(*beam);
         return;
     }
@@ -1156,12 +1156,12 @@ void dispatch_supported_structural(const elem::StructuralElement& element, F&& v
         return;
     }
     // MITC shell variants
-    if (const auto* s = element.template as<elem::MITC4Shell<>>()) { visitor(*s); return; }
-    if (const auto* s = element.template as<elem::MITC9Shell<>>()) { visitor(*s); return; }
-    if (const auto* s = element.template as<elem::MITC16Shell<>>()) { visitor(*s); return; }
-    if (const auto* s = element.template as<elem::MITC4Shell<mat::Shell3D, fall_n::kin::shell::detail::Corotational>>()) { visitor(*s); return; }
-    if (const auto* s = element.template as<elem::MITC9Shell<mat::Shell3D, fall_n::kin::shell::detail::Corotational>>()) { visitor(*s); return; }
-    if (const auto* s = element.template as<elem::MITC16Shell<mat::Shell3D, fall_n::kin::shell::detail::Corotational>>()) { visitor(*s); return; }
+    if (const auto* s = element.template as<elem::MITC4<>>()) { visitor(*s); return; }
+    if (const auto* s = element.template as<elem::MITC9<>>()) { visitor(*s); return; }
+    if (const auto* s = element.template as<elem::MITC16<>>()) { visitor(*s); return; }
+    if (const auto* s = element.template as<elem::MITC4<mat::Shell3D, fall_n::kin::shell::detail::Corotational>>()) { visitor(*s); return; }
+    if (const auto* s = element.template as<elem::MITC9<mat::Shell3D, fall_n::kin::shell::detail::Corotational>>()) { visitor(*s); return; }
+    if (const auto* s = element.template as<elem::MITC16<mat::Shell3D, fall_n::kin::shell::detail::Corotational>>()) { visitor(*s); return; }
     throw std::runtime_error(
         std::string("StructuralVTMExporter: unsupported structural element type '")
         + element.concrete_type().name() + "'.");
@@ -1241,7 +1241,7 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
 
                 if constexpr (detail::is_beam_element<ElementT>::value) {
                     std::vector<vtkIdType> ids;
-                    ids.reserve(element.num_integration_points() + 2);
+                    ids.reserve(element.num_points() + 2);
 
                     auto append_station = [&](double xi,
                                               std::optional<std::size_t> gp_index,
@@ -1256,19 +1256,19 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                         // (critical for corotational formulations where
                         // u_loc are deformational-only).
                         Eigen::Vector3d u;
-                        if constexpr (requires { element.sample_displacement_global(xi, displacement_); }) {
+                        if constexpr (requires { element.global_displacement(xi, displacement_); }) {
                             if (displacement_) {
-                                u = element.sample_displacement_global(xi, displacement_);
+                                u = element.global_displacement(xi, displacement_);
                             } else {
-                                u = element.rotation_matrix().transpose()
-                                    * element.sample_centerline_translation_local(xi, u_loc);
+                                u = element.rotation().transpose()
+                                    * element.local_translation(xi, u_loc);
                             }
                         } else {
-                            u = element.rotation_matrix().transpose()
-                                * element.sample_centerline_translation_local(xi, u_loc);
+                            u = element.rotation().transpose()
+                                * element.local_translation(xi, u_loc);
                         }
 
-                        const auto e = element.sample_generalized_strain_local(xi, u_loc);
+                        const auto e = element.strain_at(xi, u_loc);
 
                         const vtkIdType id = points->InsertNextPoint(x[0], x[1], x[2]);
                         ids.push_back(id);
@@ -1282,7 +1282,7 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                         detail::push_scalar(shear_z, e[4]);
                         detail::push_scalar(twist_rate, e[5]);
                         if (gp_index.has_value()) {
-                            const auto s = element.sample_resultants_at_gp(*gp_index, u_loc);
+                            const auto s = element.point_resultants(*gp_index, u_loc);
                             detail::push_scalar(axial_force, s[0]);
                             detail::push_scalar(moment_y, s[1]);
                             detail::push_scalar(moment_z, s[2]);
@@ -1301,7 +1301,7 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                     };
 
                     append_station(-1.0, std::nullopt, StationRole::end_node);
-                    for (std::size_t gp = 0; gp < element.num_integration_points(); ++gp) {
+                    for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
                         append_station(element.geometry().xi(gp)[0], gp,
                                        StationRole::integration_point);
                     }
@@ -1319,16 +1319,16 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                             Eigen::Map<const Eigen::Vector3d>(x_ref.data());
 
                         Eigen::Vector3d u;
-                        if constexpr (requires { element.sample_displacement_global(grid.points[0], displacement_); }) {
+                        if constexpr (requires { element.global_displacement(grid.points[0], displacement_); }) {
                             if (displacement_) {
-                                u = element.sample_displacement_global(grid.points[i], displacement_);
+                                u = element.global_displacement(grid.points[i], displacement_);
                             } else {
-                                u = element.rotation_matrix().transpose()
-                                    * element.sample_mid_surface_translation_local(grid.points[i], u_loc);
+                                u = element.rotation().transpose()
+                                    * element.local_translation(grid.points[i], u_loc);
                             }
                         } else {
-                            u = element.rotation_matrix().transpose()
-                                * element.sample_mid_surface_translation_local(grid.points[i], u_loc);
+                            u = element.rotation().transpose()
+                                * element.local_translation(grid.points[i], u_loc);
                         }
 
                         ids[i] = points->InsertNextPoint(x[0], x[1], x[2]);
@@ -1408,18 +1408,18 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                 if constexpr (detail::is_beam_element<ElementT>::value) {
                     auto first_snapshot = element.sections().empty()
                         ? mat::SectionSnapshot{}
-                        : element.sections().front().section_snapshot();
+                        : element.sections().front().snapshot();
                     auto last_snapshot = element.sections().empty()
                         ? mat::SectionSnapshot{}
-                        : element.sections().back().section_snapshot();
+                        : element.sections().back().snapshot();
 
                     std::vector<std::pair<double, mat::SectionSnapshot>> stations;
-                    stations.reserve(element.num_integration_points() + 2);
+                    stations.reserve(element.num_points() + 2);
                     stations.emplace_back(-1.0, first_snapshot);
-                    for (std::size_t gp = 0; gp < element.num_integration_points(); ++gp) {
+                    for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
                         stations.emplace_back(
                             element.geometry().xi(gp)[0],
-                            element.sections()[gp].section_snapshot());
+                            element.sections()[gp].snapshot());
                     }
                     stations.emplace_back(1.0, last_snapshot);
 
@@ -1481,13 +1481,13 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                                     ::reconstruct_thickness_point(element, u_loc, grid.points[i], zeta);
 
                             // Override displacement with total global for correct WarpByVector
-                            if constexpr (requires { element.sample_displacement_global(grid.points[0], displacement_); }) {
+                            if constexpr (requires { element.global_displacement(grid.points[0], displacement_); }) {
                                 if (displacement_) {
-                                    const auto theta = element.sample_rotation_vector_local(grid.points[i], u_loc);
+                                    const auto theta = element.local_rotation(grid.points[i], u_loc);
                                     const Eigen::Vector3d offset{0.0, 0.0, field.thickness_offset};
                                     field.displacement =
-                                        element.sample_displacement_global(grid.points[i], displacement_)
-                                        + element.rotation_matrix().transpose() * theta.cross(offset);
+                                        element.global_displacement(grid.points[i], displacement_)
+                                        + element.rotation().transpose() * theta.cross(offset);
                                 }
                             }
 
@@ -1566,10 +1566,10 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                 if constexpr (detail::is_beam_element<ElementT>::value) {
                     auto first_snapshot = element.sections().empty()
                         ? mat::SectionSnapshot{}
-                        : element.sections().front().section_snapshot();
+                        : element.sections().front().snapshot();
                     auto last_snapshot = element.sections().empty()
                         ? mat::SectionSnapshot{}
-                        : element.sections().back().section_snapshot();
+                        : element.sections().back().snapshot();
 
                     auto append_ring = [&](double xi,
                                            SectionRole role,
@@ -1604,14 +1604,14 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                     };
 
                     append_ring(-1.0, SectionRole::end_section, first_snapshot);
-                    for (std::size_t gp = 0; gp < element.num_integration_points(); ++gp) {
+                    for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
                         append_ring(element.geometry().xi(gp)[0],
                                     SectionRole::integration_point,
-                                    element.sections()[gp].section_snapshot());
+                                    element.sections()[gp].snapshot());
                     }
                     append_ring(1.0, SectionRole::end_section, last_snapshot);
                 } else {
-                    for (std::size_t gp = 0; gp < element.num_integration_points(); ++gp) {
+                    for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
                         std::vector<vtkIdType> ids;
                         ids.reserve(ThicknessProfileT::num_offsets());
                         const auto site =
@@ -1706,7 +1706,7 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                 using ElementT = std::remove_cvref_t<decltype(element)>;
                 const auto u_loc = accessor(element);
 
-                for (std::size_t gp = 0; gp < element.num_integration_points(); ++gp) {
+                for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
                     const auto sample =
                         reconstruction::StructuralReductionPolicy<ElementT>::material_site(
                             element, u_loc, gp);
@@ -1860,16 +1860,16 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                     return;
                 } else {
                     const auto u_loc = accessor(element);
-                    for (std::size_t gp = 0; gp < element.num_integration_points(); ++gp) {
+                    for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
                         const auto site =
                             reconstruction::StructuralReductionPolicy<ElementT>::material_site(
                                 element, u_loc, gp);
                         if (!site.section_snapshot.has_fibers()) continue;
 
                         const auto xi = element.geometry().xi(gp)[0];
-                        const auto theta = element.sample_rotation_vector_local(xi, u_loc);
-                        const auto u_center = element.sample_centerline_translation_local(xi, u_loc);
-                        const auto& R = element.rotation_matrix();
+                        const auto theta = element.local_rotation(xi, u_loc);
+                        const auto u_center = element.local_translation(xi, u_loc);
+                        const auto& R = element.rotation();
 
                         for (const auto& fiber : site.section_snapshot.fibers) {
                             const Eigen::Vector3d offset_local{0.0, fiber.y, fiber.z};
@@ -1878,9 +1878,9 @@ class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
                                 site.reference_position + R.transpose() * offset_local;
 
                             Eigen::Vector3d u_disp;
-                            if constexpr (requires { element.sample_displacement_global(xi, displacement_); }) {
+                            if constexpr (requires { element.global_displacement(xi, displacement_); }) {
                                 if (displacement_) {
-                                    u_disp = element.sample_displacement_global(xi, displacement_)
+                                    u_disp = element.global_displacement(xi, displacement_)
                                         + R.transpose() * theta.cross(offset_local);
                                 } else {
                                     u_disp = R.transpose() * u_local;
@@ -1946,11 +1946,11 @@ public:
         : model_{std::addressof(model)},
           beam_profile_{std::move(beam_profile)},
           thickness_profile_{std::move(thickness_profile)},
-          displacement_{model.state_vector()}
+          displacement_{model.displacement()}
     {}
 
     void set_displacement(Vec state = nullptr) noexcept {
-        displacement_ = state != nullptr ? state : model_->state_vector();
+        displacement_ = state != nullptr ? state : model_->displacement();
     }
 
     void set_yield_strain(double eps_y) noexcept { yield_strain_ = eps_y; }

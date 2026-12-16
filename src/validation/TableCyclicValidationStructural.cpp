@@ -14,7 +14,7 @@ std::vector<StepRecord> run_case0(const std::string& out_dir,
     std::println("\n  Case 0: Linear elastic reference (N=3 beam)");
 
     constexpr std::size_t N = 3;
-    using BeamPolicy = SingleElementPolicy<elem::TimoshenkoBeamN<N>>;
+    using BeamPolicy = SingleElementPolicy<elem::TimoshenkoBeam<N>>;
     using BeamModel  =
         Model<mat::Timoshenko3D, kin::SmallStrain, NDOF, BeamPolicy>;
 
@@ -49,15 +49,15 @@ std::vector<StepRecord> run_case0(const std::string& out_dir,
     mat::TimoshenkoBeamMaterial3D rel{Ec, Gc, A, Iy, Iz, J, k, k};
     auto col_mat = Material<mat::Timoshenko3D>{rel, mat::ElasticUpdate{}};
 
-    elem::TimoshenkoBeamN<N> beam_elem{&geom, col_mat};
-    std::vector<elem::TimoshenkoBeamN<N>> elems;
+    elem::TimoshenkoBeam<N> beam_elem{&geom, col_mat};
+    std::vector<elem::TimoshenkoBeam<N>> elems;
     elems.push_back(std::move(beam_elem));
 
     BeamModel model{domain, std::move(elems)};
-    model.constrain_node(0, {0, 0, 0, 0, 0, 0});
+    model.prescribe(0, {0, 0, 0, 0, 0, 0});
 
     const std::size_t top_node = N - 1;
-    model.constrain_dof(top_node, 0, 0.0);
+    model.prescribe(top_node, 0, 0.0);
     model.setup();
 
     PetscOptionsSetValue(nullptr, "-snes_linesearch_type", "bt");
@@ -90,7 +90,7 @@ std::vector<StepRecord> run_case0(const std::string& out_dir,
     auto scheme = fall_n::make_control(
         [top_node, &cfg](double p, Vec /*f_full*/, Vec f_ext, BeamModel* m) {
             VecSet(f_ext, 0.0);
-            m->update_imposed_value(top_node, 0, cfg.displacement(p));
+            m->set_prescribed(top_node, 0, cfg.displacement(p));
         });
 
     const bool ok =
@@ -114,7 +114,7 @@ static std::vector<StepRecord> run_case1_impl(
     std::println("\n  Case 1{}: TimoshenkoBeamN<{}>  ({}-node beam, {} GPs)",
                  sub, N, N, N - 1);
 
-    using BeamPolicy = SingleElementPolicy<elem::TimoshenkoBeamN<N>>;
+    using BeamPolicy = SingleElementPolicy<elem::TimoshenkoBeam<N>>;
     using BeamModel  =
         Model<mat::Timoshenko3D, kin::SmallStrain, NDOF, BeamPolicy>;
 
@@ -152,15 +152,15 @@ static std::vector<StepRecord> run_case1_impl(
         .tie_fy = TIE_FY,
     });
 
-    elem::TimoshenkoBeamN<N> beam_elem{&geom, col_mat};
-    std::vector<elem::TimoshenkoBeamN<N>> elems;
+    elem::TimoshenkoBeam<N> beam_elem{&geom, col_mat};
+    std::vector<elem::TimoshenkoBeam<N>> elems;
     elems.push_back(std::move(beam_elem));
 
     BeamModel model{domain, std::move(elems)};
-    model.constrain_node(0, {0, 0, 0, 0, 0, 0});
+    model.prescribe(0, {0, 0, 0, 0, 0, 0});
 
     const std::size_t top_node = N - 1;
-    model.constrain_dof(top_node, 0, 0.0);
+    model.prescribe(top_node, 0, 0.0);
     model.setup();
 
     PetscOptionsSetValue(nullptr, "-snes_linesearch_type", "bt");
@@ -193,7 +193,7 @@ static std::vector<StepRecord> run_case1_impl(
     auto scheme = fall_n::make_control(
         [top_node, &cfg](double p, Vec /*f_full*/, Vec f_ext, BeamModel* m) {
             VecSet(f_ext, 0.0);
-            m->update_imposed_value(top_node, 0, cfg.displacement(p));
+            m->set_prescribed(top_node, 0, cfg.displacement(p));
         });
 
     const bool ok =
@@ -283,7 +283,7 @@ static std::vector<StepRecord> run_case2_impl(
                                          mat::InelasticUpdate{}};
 
     using HexElem =
-        elem::ContinuumElement<mat::Solid3D, 3, kin::SmallStrain>;
+        elem::Continuum<mat::Solid3D, 3, kin::SmallStrain>;
     using MixedModel =
         Model<mat::Solid3D, kin::SmallStrain, 3,
               MultiElementPolicy>;
@@ -302,7 +302,7 @@ static std::vector<StepRecord> run_case2_impl(
         const std::size_t bar_idx = (i - result.bar_range.first) / nz;
         const double area = rebar_spec.bars[bar_idx].area;
         elements.emplace_back(
-            elem::TrussElement<3>{&domain.cell(i), steel_mat, area});
+            elem::Truss<3>{&domain.cell(i), steel_mat, area});
     }
 
     MixedModel model{domain, std::move(elements)};
@@ -312,7 +312,7 @@ static std::vector<StepRecord> run_case2_impl(
         if (domain.node(static_cast<std::size_t>(nid)).num_dofs() == 0) {
             continue;
         }
-        model.constrain_node(static_cast<std::size_t>(nid), {0.0, 0.0, 0.0});
+        model.prescribe(static_cast<std::size_t>(nid), {0.0, 0.0, 0.0});
     }
 
     {
@@ -321,11 +321,11 @@ static std::vector<StepRecord> run_case2_impl(
         for (std::size_t b = 0; b < num_bars; ++b) {
             const auto rnid = static_cast<std::size_t>(
                 result.embeddings[b * rpb].node);
-            model.constrain_node(rnid, {0.0, 0.0, 0.0});
+            model.prescribe(rnid, {0.0, 0.0, 0.0});
 
             const auto rnid_top = static_cast<std::size_t>(
                 result.embeddings[b * rpb + rpb - 1].node);
-            model.constrain_node(rnid_top, {0.0, 0.0, 0.0});
+            model.prescribe(rnid_top, {0.0, 0.0, 0.0});
         }
     }
 
@@ -334,7 +334,7 @@ static std::vector<StepRecord> run_case2_impl(
         if (domain.node(static_cast<std::size_t>(nid)).num_dofs() == 0) {
             continue;
         }
-        model.constrain_dof(static_cast<std::size_t>(nid), 0, 0.0);
+        model.prescribe(static_cast<std::size_t>(nid), 0, 0.0);
     }
 
     model.setup();
@@ -431,7 +431,7 @@ static std::vector<StepRecord> run_case2_impl(
             VecSet(f_ext, 0.0);
             const double d = cfg.displacement(p);
             for (auto nid : top_nodes) {
-                m->update_imposed_value(nid, 0, d);
+                m->set_prescribed(nid, 0, d);
             }
         });
 
@@ -526,7 +526,7 @@ std::vector<StepRecord> run_case3(const std::string& out_dir,
         Material<mat::Shell3D>{slab_relation, mat::ElasticUpdate{}};
 
     auto builder =
-        elem::StructuralModelBuilder<BeamElemT2, ShellElemT, mat::Timoshenko3D,
+        elem::FrameBuilder<BeamElemT2, ShellElemT, mat::Timoshenko3D,
                                mat::Shell3D>{};
     builder.set_frame_material("Columns", col_mat);
     builder.set_shell_material("Slabs", slab_mat);
@@ -538,7 +538,7 @@ std::vector<StepRecord> run_case3(const std::string& out_dir,
 
     const std::array<std::size_t, 4> slab_corners = {4, 7, 16, 19};
     for (auto nid : slab_corners) {
-        model.constrain_dof(nid, 0, 0.0);
+        model.prescribe(nid, 0, 0.0);
     }
 
     model.setup();
@@ -586,7 +586,7 @@ std::vector<StepRecord> run_case3(const std::string& out_dir,
 
         fall_n::vtk::StructuralVTMExporter vtm{const_cast<StructModel&>(m),
                                                beam_profile, shell_profile};
-        vtm.set_displacement(m.state_vector());
+        vtm.set_displacement(m.displacement());
         vtm.set_yield_strain(EPS_YIELD);
         const auto vtm_file =
             std::format("{}/vtk/table_{:04d}.vtm", out_dir, step);
@@ -606,7 +606,7 @@ std::vector<StepRecord> run_case3(const std::string& out_dir,
             VecSet(f_ext, 0.0);
             const double d = cfg.displacement(p);
             for (auto nid : slab_corners) {
-                m->update_imposed_value(nid, 0, d);
+                m->set_prescribed(nid, 0, d);
             }
         });
 

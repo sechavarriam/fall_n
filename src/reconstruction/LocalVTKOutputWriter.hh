@@ -283,17 +283,17 @@ class LocalVTKOutputWriter {
             return;
         }
 
-        DM dm = model.get_plex();
+        DM dm = model.dm();
         Vec u_local;
         DMGetLocalVector(dm, &u_local);
         VecSet(u_local, 0.0);
         DMGlobalToLocal(dm, displacement, INSERT_VALUES, u_local);
-        VecAXPY(u_local, 1.0, model.imposed_solution());
+        VecAXPY(u_local, 1.0, model.prescribed());
 
         const PetscScalar* u_arr;
         VecGetArrayRead(u_local, &u_arr);
 
-        auto& domain = model.get_domain();
+        auto& domain = model.domain();
 
         vtkNew<vtkPoints> pts;
         vtkNew<vtkUnstructuredGrid> grid;
@@ -363,7 +363,7 @@ class LocalVTKOutputWriter {
             area_arr->InsertNextValue(area);
 
             auto& elem = model.elements()[i];
-            auto gf = elem.collect_gauss_fields(u_local);
+            auto gf = elem.fields(u_local);
             double axial_sigma = 0.0;
             if (!gf.empty() && !gf[0].stress.empty()) {
                 axial_sigma = gf[0].stress[0];
@@ -427,17 +427,17 @@ class LocalVTKOutputWriter {
             return;
         }
 
-        DM dm = model.get_plex();
+        DM dm = model.dm();
         Vec u_local;
         DMGetLocalVector(dm, &u_local);
         VecSet(u_local, 0.0);
         DMGlobalToLocal(dm, displacement, INSERT_VALUES, u_local);
-        VecAXPY(u_local, 1.0, model.imposed_solution());
+        VecAXPY(u_local, 1.0, model.prescribed());
 
         const PetscScalar* u_arr;
         VecGetArrayRead(u_local, &u_arr);
 
-        auto& domain = model.get_domain();
+        auto& domain = model.domain();
 
         PetscSection local_section = nullptr;
         DMGetLocalSection(dm, &local_section);
@@ -724,7 +724,7 @@ class LocalVTKOutputWriter {
             }
 
             auto& elem = model.elements()[i];
-            auto gf = elem.collect_gauss_fields(u_local);
+            auto gf = elem.fields(u_local);
             double axial_sigma = 0.0;
             double axial_eps = 0.0;
             if (!gf.empty()) {

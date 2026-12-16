@@ -184,13 +184,13 @@ ReactionResult extract_face_reactions(
 {
     // Assemble internal forces at converged state
     Vec f_int;
-    VecDuplicate(model.state_vector(), &f_int);
+    VecDuplicate(model.displacement(), &f_int);
     VecSet(f_int, 0.0);
 
     // Need mutable ref for compute_internal_forces
     auto& mut_model = const_cast<ModelT&>(model);
     for (auto& elem : mut_model.elements())
-        elem.compute_internal_forces(model.state_vector(), f_int);
+        elem.add_internal_force(model.displacement(), f_int);
     VecAssemblyBegin(f_int);
     VecAssemblyEnd(f_int);
 
@@ -264,8 +264,8 @@ std::vector<StepRecord> run_case(
 
     // Capture full imposed-solution snapshot
     Vec u_full;
-    VecDuplicate(model.imposed_solution(), &u_full);
-    VecCopy(model.imposed_solution(), u_full);
+    VecDuplicate(model.prescribed(), &u_full);
+    VecCopy(model.prescribed(), u_full);
 
     // Records collected at each converged step
     std::vector<StepRecord> records;
@@ -286,12 +286,12 @@ std::vector<StepRecord> run_case(
             // Max displacement
             const PetscScalar* arr;
             PetscInt n;
-            VecGetLocalSize(m.state_vector(), &n);
-            VecGetArrayRead(m.state_vector(), &arr);
+            VecGetLocalSize(m.displacement(), &n);
+            VecGetArrayRead(m.displacement(), &arr);
             double max_disp = 0.0;
             for (PetscInt i = 0; i < n; ++i)
                 max_disp = std::max(max_disp, std::abs(arr[i]));
-            VecRestoreArrayRead(m.state_vector(), &arr);
+            VecRestoreArrayRead(m.displacement(), &arr);
 
             records.push_back({step, p, theta, rxn.moment[1],
                                max_disp, rxn.force[2]});
@@ -307,8 +307,8 @@ std::vector<StepRecord> run_case(
     auto scheme = fall_n::make_control(
         [&u_full](double p, Vec /*f_full*/, Vec f_ext, auto* m) {
             VecSet(f_ext, 0.0);                         // no body forces
-            VecCopy(u_full, m->imposed_solution());      // restore full BCs
-            VecScale(m->imposed_solution(), p);           // scale to p·u_bc
+            VecCopy(u_full, m->prescribed());      // restore full BCs
+            VecScale(m->prescribed(), p);           // scale to p·u_bc
         });
 
     PetscPrintf(PETSC_COMM_WORLD,
@@ -437,18 +437,18 @@ int main(int argc, char** argv)
         // BCs: fix MinZ face, impose rotation on MaxZ face
         auto face_min = grid.face_nodes(mesh::BoxFace::z_min);
         for (auto nid : face_min)
-            model.constrain_node(static_cast<std::size_t>(nid),
+            model.prescribe(static_cast<std::size_t>(nid),
                                  {0.0, 0.0, 0.0});
 
         auto rotation_bcs = compute_face_rotation_bcs(
             domain, grid, mesh::BoxFace::z_max, cfg.theta_max);
         for (const auto& [nid, u] : rotation_bcs)
-            model.constrain_node(nid, {u[0], u[1], u[2]});
+            model.prescribe(nid, {u[0], u[1], u[2]});
 
         model.setup();
 
         auto records = run_case<SingleElementPolicy<
-            elem::ContinuumElement<Policy, 3, kin::SmallStrain>>>(
+            elem::Continuum<Policy, 3, kin::SmallStrain>>>(
                 model, domain, grid, cfg, vtk_dir, "plain");
 
         write_csv(base_dir + "/moment_rotation_plain.csv", records);
@@ -491,7 +491,7 @@ int main(int argc, char** argv)
             steel_cfg.R0, steel_cfg.cR1, steel_cfg.cR2};
         Material<mat::Uniaxial> rebar_mat{steel_inst, mat::InelasticUpdate{}};
 
-        using HexElem = elem::ContinuumElement<mat::Solid3D, 3,
+        using HexElem = elem::Continuum<mat::Solid3D, 3,
                                          kin::SmallStrain>;
 
         std::vector<elem::FEM_Element> elements;
@@ -510,7 +510,7 @@ int main(int argc, char** argv)
             std::size_t bar_idx = (i - rebar_range.first) / nz_sz;
             double area = rebar.bars[bar_idx].area;
             elements.emplace_back(
-                elem::TrussElement<3>{&domain.cell(i), rebar_mat, area});
+                elem::Truss<3>{&domain.cell(i), rebar_mat, area});
         }
 
         // ── Build model with MultiElementPolicy ────────────────────
@@ -520,13 +520,13 @@ int main(int argc, char** argv)
         // BCs: fix MinZ face, impose rotation on MaxZ face
         auto face_min = grid.face_nodes(mesh::BoxFace::z_min);
         for (auto nid : face_min)
-            model.constrain_node(static_cast<std::size_t>(nid),
+            model.prescribe(static_cast<std::size_t>(nid),
                                  {0.0, 0.0, 0.0});
 
         auto rotation_bcs = compute_face_rotation_bcs(
             domain, grid, mesh::BoxFace::z_max, cfg.theta_max);
         for (const auto& [nid, u] : rotation_bcs)
-            model.constrain_node(nid, {u[0], u[1], u[2]});
+            model.prescribe(nid, {u[0], u[1], u[2]});
 
         model.setup();
 

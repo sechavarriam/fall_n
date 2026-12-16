@@ -24,7 +24,7 @@
 
 namespace {
 
-using BeamN4 = fall_n::elem::TimoshenkoBeamN<4>;
+using BeamN4 = fall_n::elem::TimoshenkoBeam<4>;
 
 struct InclinedBeamN4Fixture {
     fall_n::Node<3> n0, n1, n2, n3;
@@ -58,7 +58,7 @@ struct SingleBeamModel {
     using element_type = fall_n::elem::StructuralElement;
     std::vector<fall_n::elem::StructuralElement> elements_{};
     const auto& elements() const noexcept { return elements_; }
-    Vec state_vector() const noexcept { return nullptr; }
+    Vec displacement() const noexcept { return nullptr; }
 };
 
 // Local state of a rigid-body motion u(x) = t + w x (x - x_ref), theta = w.
@@ -67,7 +67,7 @@ Eigen::Vector<double, 24> rigid_local_state(const BeamN4& beam,
                                             const Eigen::Vector3d& t,
                                             const Eigen::Vector3d& w,
                                             const Eigen::Vector3d& x_ref) {
-    const Eigen::Matrix3d& R = beam.rotation_matrix();  // global -> local
+    const Eigen::Matrix3d& R = beam.rotation();  // global -> local
     Eigen::Vector<double, 24> u = Eigen::Vector<double, 24>::Zero();
     for (std::size_t i = 0; i < 4; ++i) {
         const Eigen::Vector3d u_g = t + w.cross(nodes[i] - x_ref);
@@ -118,14 +118,14 @@ void export_state(const SingleBeamModel& model,
         using ElementT = std::remove_cvref_t<decltype(element)>;
         if constexpr (std::same_as<ElementT, BeamN4>) {
             return u_loc;
-        } else if constexpr (std::same_as<ElementT, fall_n::elem::TimoshenkoBeamN<2>>) {
+        } else if constexpr (std::same_as<ElementT, fall_n::elem::TimoshenkoBeam<2>>) {
             return Eigen::Vector<double, 12>::Zero().eval();
-        } else if constexpr (std::same_as<ElementT, fall_n::elem::TimoshenkoBeamN<3>>) {
+        } else if constexpr (std::same_as<ElementT, fall_n::elem::TimoshenkoBeam<3>>) {
             return Eigen::Vector<double, 18>::Zero().eval();
         } else if constexpr (fall_n::vtk::detail::is_beam_element<ElementT>::value) {
             return Eigen::Vector<double, 12>::Zero().eval();
         } else {
-            constexpr int N = ElementT::total_dofs;
+            constexpr int N = ElementT::num_dofs;
             return Eigen::Vector<double, N>::Zero().eval();
         }
     });

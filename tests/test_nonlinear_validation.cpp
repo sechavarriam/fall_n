@@ -98,10 +98,10 @@ static void set_direct_solver_options() {
 static std::vector<double> extract_solution(auto& M) {
     const PetscScalar* arr;
     PetscInt n;
-    VecGetLocalSize(M.state_vector(), &n);
-    VecGetArrayRead(M.state_vector(), &arr);
+    VecGetLocalSize(M.displacement(), &n);
+    VecGetArrayRead(M.displacement(), &arr);
     std::vector<double> sol(arr, arr + n);
-    VecRestoreArrayRead(M.state_vector(), &arr);
+    VecRestoreArrayRead(M.displacement(), &arr);
     return sol;
 }
 
@@ -109,12 +109,12 @@ static std::vector<double> extract_solution(auto& M) {
 static double max_z_displacement(auto& M) {
     const PetscScalar* arr;
     PetscInt n;
-    VecGetLocalSize(M.state_vector(), &n);
-    VecGetArrayRead(M.state_vector(), &arr);
+    VecGetLocalSize(M.displacement(), &n);
+    VecGetArrayRead(M.displacement(), &arr);
     double max_uz = 0.0;
     for (PetscInt i = 2; i < n; i += static_cast<PetscInt>(DIM))
         max_uz = std::max(max_uz, std::abs(arr[i]));
-    VecRestoreArrayRead(M.state_vector(), &arr);
+    VecRestoreArrayRead(M.displacement(), &arr);
     return max_uz;
 }
 
@@ -140,7 +140,7 @@ static double linf_relative_error(const std::vector<double>& a,
 template <typename ModelT>
 static void apply_z_traction(ModelT& M, double total_force) {
     double tz = total_force / A_face;  // uniform traction
-    auto& D = M.get_domain();
+    auto& D = M.domain();
     if (!D.has_faces("Load_z1")) {
         D.add_faces_on_plane("Load_z1", 2, L_cube);  // axis=2 (z), coord=L
     }
@@ -230,7 +230,7 @@ TEST_CASE("Gauss point strains and stresses of the reference case") {
     nl.solve();
 
     // update_elements_state is called inside solve; call again for safety
-    M.update_elements_state();
+    M.update_strains();
 
     // Expected values for uniaxial tension (away from clamped face)
     double eps_zz_expect = small_load / E_mod;

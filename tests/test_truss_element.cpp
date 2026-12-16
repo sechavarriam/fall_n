@@ -72,8 +72,8 @@ struct TrussTestFixture {
         domain.build();
     }
 
-    fall_n::elem::TrussElement<3> make_truss(fall_n::Material<fall_n::mat::Uniaxial> mat) {
-        return fall_n::elem::TrussElement<3>{&domain.cell(0), std::move(mat), area};
+    fall_n::elem::Truss<3> make_truss(fall_n::Material<fall_n::mat::Uniaxial> mat) {
+        return fall_n::elem::Truss<3>{&domain.cell(0), std::move(mat), area};
     }
 };
 
@@ -99,9 +99,9 @@ struct QuadraticTrussTestFixture {
         domain.build();
     }
 
-    fall_n::elem::TrussElement<3, 3> make_truss(fall_n::Material<fall_n::mat::Uniaxial> mat)
+    fall_n::elem::Truss<3, 3> make_truss(fall_n::Material<fall_n::mat::Uniaxial> mat)
     {
-        return fall_n::elem::TrussElement<3, 3>{&domain.cell(0), std::move(mat), area};
+        return fall_n::elem::Truss<3, 3>{&domain.cell(0), std::move(mat), area};
     }
 };
 
@@ -110,9 +110,9 @@ struct QuadraticTrussTestFixture {
 //  Concept satisfaction (compile time)
 // =============================================================================
 
-static_assert(fall_n::FiniteElement<fall_n::elem::TrussElement<3>>,
+static_assert(fall_n::FiniteElement<fall_n::elem::Truss<3>>,
     "TrussElement<3> must satisfy FiniteElement");
-static_assert(fall_n::FiniteElement<fall_n::elem::TrussElement<2>>,
+static_assert(fall_n::FiniteElement<fall_n::elem::Truss<2>>,
     "TrussElement<2> must satisfy FiniteElement");
 
 
@@ -125,7 +125,7 @@ TEST_CASE("geometry of an x-aligned bar") {
     auto truss = fix.make_truss(make_elastic_steel());
 
     CHECK(truss.num_nodes() == 2);
-    CHECK(truss.num_integration_points() == 2);
+    CHECK(truss.num_points() == 2);
     CHECK(approx_eq(truss.length(), 2.0));
 }
 
@@ -147,10 +147,10 @@ TEST_CASE("quadratic three-node truss stiffness and force") {
     const double A = 1.0e-4;
     QuadraticTrussTestFixture fix({0, 0, 0}, {L / 2.0, 0, 0}, {L, 0, 0}, A);
     auto truss = fix.make_truss(make_elastic_steel());
-    truss.set_num_dof_in_nodes();
+    truss.declare_dofs();
 
     CHECK(truss.num_nodes() == 3);
-    CHECK(truss.num_integration_points() == 3);
+    CHECK(truss.num_points() == 3);
     CHECK(approx_eq(truss.length(), L));
 
     DMSetVecType(fix.domain.plex.dm, VECSTANDARD);
@@ -180,7 +180,7 @@ TEST_CASE("quadratic three-node truss stiffness and force") {
     DMCreateMatrix(fix.domain.plex.dm, &K);
     MatSetOption(K, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE);
     MatZeroEntries(K);
-    truss.inject_K(K);
+    truss.add_K(K);
     MatAssemblyBegin(K, MAT_FINAL_ASSEMBLY);
     MatAssemblyEnd(K, MAT_FINAL_ASSEMBLY);
 
@@ -200,7 +200,7 @@ TEST_CASE("quadratic three-node truss stiffness and force") {
     Vec f;
     VecDuplicate(u, &f);
     VecSet(f, 0.0);
-    truss.compute_internal_forces(u, f);
+    truss.add_internal_force(u, f);
 
     const double expected_force = E_STEEL * A * 0.001;
     PetscScalar f_vals[9];
@@ -229,7 +229,7 @@ TEST_CASE("stiffness of an x-aligned bar") {
     auto truss = fix.make_truss(make_elastic_steel());
 
     // Set up DOFs (needed for inject_K)
-    truss.set_num_dof_in_nodes();
+    truss.declare_dofs();
 
     // Build PETSc DM + section for the domain
     DMSetVecType(fix.domain.plex.dm, VECSTANDARD);
@@ -261,7 +261,7 @@ TEST_CASE("stiffness of an x-aligned bar") {
     MatSetOption(K, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE);
     MatZeroEntries(K);
 
-    truss.inject_K(K);
+    truss.add_K(K);
     MatAssemblyBegin(K, MAT_FINAL_ASSEMBLY);
     MatAssemblyEnd(K, MAT_FINAL_ASSEMBLY);
 
@@ -303,7 +303,7 @@ TEST_CASE("stiffness of a diagonal bar") {
     const double A = 1.0e-4;
     TrussTestFixture fix({0,0,0}, {1,1,0}, A);
     auto truss = fix.make_truss(make_elastic_steel());
-    truss.set_num_dof_in_nodes();
+    truss.declare_dofs();
 
     DMSetVecType(fix.domain.plex.dm, VECSTANDARD);
     DMSetDimension(fix.domain.plex.dm, 3);
@@ -332,7 +332,7 @@ TEST_CASE("stiffness of a diagonal bar") {
     MatSetOption(K, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE);
     MatZeroEntries(K);
 
-    truss.inject_K(K);
+    truss.add_K(K);
     MatAssemblyBegin(K, MAT_FINAL_ASSEMBLY);
     MatAssemblyEnd(K, MAT_FINAL_ASSEMBLY);
 
@@ -367,7 +367,7 @@ TEST_CASE("internal forces under axial extension") {
     const double A = 1.0e-4;
     TrussTestFixture fix({0,0,0}, {L, 0, 0}, A);
     auto truss = fix.make_truss(make_elastic_steel());
-    truss.set_num_dof_in_nodes();
+    truss.declare_dofs();
 
     DMSetVecType(fix.domain.plex.dm, VECSTANDARD);
     DMSetDimension(fix.domain.plex.dm, 3);
@@ -405,7 +405,7 @@ TEST_CASE("internal forces under axial extension") {
     VecDuplicate(u, &f);
     VecSet(f, 0.0);
 
-    truss.compute_internal_forces(u, f);
+    truss.add_internal_force(u, f);
 
     // Axial strain: ε = δ/L
     // Axial stress: σ = E · ε
@@ -436,7 +436,7 @@ TEST_CASE("tangent stiffness equals the linear stiffness for an elastic material
     const double A = 1.0e-4;
     TrussTestFixture fix({0,0,0}, {L, 0, 0}, A);
     auto truss = fix.make_truss(make_elastic_steel());
-    truss.set_num_dof_in_nodes();
+    truss.declare_dofs();
 
     DMSetVecType(fix.domain.plex.dm, VECSTANDARD);
     DMSetDimension(fix.domain.plex.dm, 3);
@@ -465,7 +465,7 @@ TEST_CASE("tangent stiffness equals the linear stiffness for an elastic material
     DMCreateMatrix(fix.domain.plex.dm, &K_lin);
     MatSetOption(K_lin, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE);
     MatZeroEntries(K_lin);
-    truss.inject_K(K_lin);
+    truss.add_K(K_lin);
     MatAssemblyBegin(K_lin, MAT_FINAL_ASSEMBLY);
     MatAssemblyEnd(K_lin, MAT_FINAL_ASSEMBLY);
 
@@ -477,7 +477,7 @@ TEST_CASE("tangent stiffness equals the linear stiffness for an elastic material
     Mat K_tan;
     MatDuplicate(K_lin, MAT_DO_NOT_COPY_VALUES, &K_tan);
     MatZeroEntries(K_tan);
-    truss.inject_tangent_stiffness(u, K_tan);
+    truss.add_K_T(u, K_tan);
     MatAssemblyBegin(K_tan, MAT_FINAL_ASSEMBLY);
     MatAssemblyEnd(K_tan, MAT_FINAL_ASSEMBLY);
 
@@ -518,7 +518,7 @@ TEST_CASE("quadratic truss local tangent under nonuniform strain") {
     u[3] = -8.0e-4;
     u[6] = -3.2e-3;
 
-    const auto gauss_fields = truss.collect_gauss_fields(u);
+    const auto gauss_fields = truss.fields(u);
     double min_gp_strain = gauss_fields.front().strain[0];
     double max_gp_strain = gauss_fields.front().strain[0];
     for (const auto& record : gauss_fields) {
@@ -527,8 +527,8 @@ TEST_CASE("quadratic truss local tangent under nonuniform strain") {
     }
     CHECK(std::abs(max_gp_strain - min_gp_strain) > 1.0e-4);
 
-    const Eigen::VectorXd force = truss.compute_internal_force_vector(u);
-    const Eigen::MatrixXd tangent = truss.compute_tangent_stiffness_matrix(u);
+    const Eigen::VectorXd force = truss.internal_force(u);
+    const Eigen::MatrixXd tangent = truss.K_T(u);
     const Eigen::VectorXd residual = force - tangent * u;
 
     const double h = 1.0e-8;
@@ -539,8 +539,8 @@ TEST_CASE("quadratic truss local tangent under nonuniform strain") {
         u_plus[dof] += h;
         u_minus[dof] -= h;
 
-        const Eigen::VectorXd f_plus = truss.compute_internal_force_vector(u_plus);
-        const Eigen::VectorXd f_minus = truss.compute_internal_force_vector(u_minus);
+        const Eigen::VectorXd f_plus = truss.internal_force(u_plus);
+        const Eigen::VectorXd f_minus = truss.internal_force(u_minus);
         const Eigen::VectorXd fd_column = (f_plus - f_minus) / (2.0 * h);
         const Eigen::VectorXd column_error = fd_column - tangent.col(dof);
         max_column_error = std::max(max_column_error, column_error.cwiseAbs().maxCoeff());
@@ -559,7 +559,7 @@ TEST_CASE("commit and revert of the material state") {
     const double A = 1.0e-4;
     TrussTestFixture fix({0,0,0}, {1,0,0}, A);
     auto truss = fix.make_truss(make_elastic_steel());
-    truss.set_num_dof_in_nodes();
+    truss.declare_dofs();
 
     DMSetVecType(fix.domain.plex.dm, VECSTANDARD);
     DMSetDimension(fix.domain.plex.dm, 3);
@@ -591,7 +591,7 @@ TEST_CASE("commit and revert of the material state") {
     VecAssemblyBegin(u1);
     VecAssemblyEnd(u1);
 
-    truss.commit_material_state(u1);
+    truss.commit(u1);
 
     // Check committed state
     auto state1 = truss.material().strain();
@@ -602,13 +602,13 @@ TEST_CASE("commit and revert of the material state") {
     VecAssemblyBegin(u1);
     VecAssemblyEnd(u1);
 
-    truss.commit_material_state(u1);
+    truss.commit(u1);
     auto state2 = truss.material().strain();
     CHECK(approx_eq(state2[0], 0.005, 1e-8));
 
     // Step 3: revert. After commit(0.005) the committed state is 0.005,
     // so revert keeps it at 0.005.
-    truss.revert_material_state();
+    truss.revert();
     auto state3 = truss.material().strain();
     CHECK(approx_eq(state3[0], 0.005, 1e-8));
 
@@ -629,8 +629,8 @@ TEST_CASE("FEM_Element wrapping") {
     fall_n::elem::FEM_Element fem{std::move(truss)};
 
     CHECK(fem.num_nodes() == 2);
-    CHECK(fem.num_integration_points() == 2);
-    CHECK(fem.sieve_id() >= 0);
+    CHECK(fem.num_points() == 2);
+    CHECK(fem.plex_id() >= 0);
 }
 
 
@@ -645,7 +645,7 @@ TEST_CASE("consistent mass matrix") {
     TrussTestFixture fix({0,0,0}, {L, 0, 0}, A);
     auto truss = fix.make_truss(make_elastic_steel());
     truss.set_density(rho);
-    truss.set_num_dof_in_nodes();
+    truss.declare_dofs();
 
     DMSetVecType(fix.domain.plex.dm, VECSTANDARD);
     DMSetDimension(fix.domain.plex.dm, 3);
@@ -674,7 +674,7 @@ TEST_CASE("consistent mass matrix") {
     MatSetOption(M, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE);
     MatZeroEntries(M);
 
-    truss.inject_mass(M);
+    truss.add_mass(M);
     MatAssemblyBegin(M, MAT_FINAL_ASSEMBLY);
     MatAssemblyEnd(M, MAT_FINAL_ASSEMBLY);
 

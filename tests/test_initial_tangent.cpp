@@ -206,7 +206,7 @@ namespace {
 template <typename ElementT>
 PetscInt number_dofs(Domain<3>& domain, ElementT& element)
 {
-    element.set_num_dof_in_nodes();
+    element.declare_dofs();
     PetscInt next = 0;
     for (auto& node : domain.nodes()) {
         std::vector<PetscInt> dofs(node.num_dofs());
@@ -229,7 +229,7 @@ Eigen::MatrixXd linear_stiffness(ElementT& element, PetscInt n)
     MatSetLocalToGlobalMapping(K, map, map);
     ISLocalToGlobalMappingDestroy(&map);
 
-    element.inject_K(K);
+    element.add_K(K);
     MatAssemblyBegin(K, MAT_FINAL_ASSEMBLY);
     MatAssemblyEnd(K, MAT_FINAL_ASSEMBLY);
     Eigen::MatrixXd dense(n, n);
@@ -249,8 +249,8 @@ void commit_at(ElementT& element, const Eigen::VectorXd& u)
     }
     VecAssemblyBegin(v);
     VecAssemblyEnd(v);
-    (void)element.compute_tangent_stiffness_matrix(element.extract_element_dofs(v));
-    element.commit_material_state(v);
+    (void)element.K_T(element.gather(v));
+    element.commit(v);
     VecDestroy(&v);
 }
 
@@ -330,7 +330,7 @@ TEST_CASE("the linear stiffness of an element does not change with its history")
     SUBCASE("hexahedron, Ko-Bathe concrete") {
         Domain<3> domain;
         build_hexahedron(domain);
-        elem::ContinuumElement<mat::Solid3D, 3> element{
+        elem::Continuum<mat::Solid3D, 3> element{
             &domain.cell(0),
             Material<mat::Solid3D>{mat::InelasticMaterial<mat::KoBathe3D>{30.0},
                                    mat::InelasticUpdate{}}};
@@ -339,19 +339,19 @@ TEST_CASE("the linear stiffness of an element does not change with its history")
     SUBCASE("truss, Kent-Park concrete") {
         Domain<3> domain;
         build_line(domain, 2, 2.0);
-        elem::TrussElement<3> element{&domain.cell(0), concrete(), 0.04};
+        elem::Truss<3> element{&domain.cell(0), concrete(), 0.04};
         check_element("truss", domain, element, {axial_field(domain, 3, -3.0e-4)});
     }
     SUBCASE("two-node beam, RC column section") {
         Domain<3> domain;
         build_line(domain, 2, 3.2);
-        elem::BeamElement<mat::Timoshenko3D, 3> element{&domain.cell(0), rc_column()};
+        elem::Beam<mat::Timoshenko3D, 3> element{&domain.cell(0), rc_column()};
         check_element("beam", domain, element, {axial_field(domain, 6, -3.0e-4)});
     }
     SUBCASE("four-node beam, RC column section") {
         Domain<3> domain;
         build_line(domain, 4, 3.2);
-        elem::TimoshenkoBeamN<4> element{&domain.cell(0), rc_column()};
+        elem::TimoshenkoBeam<4> element{&domain.cell(0), rc_column()};
         check_element("four-node beam", domain, element, {axial_field(domain, 6, -3.0e-4)});
     }
     SUBCASE("corotational beam, elastic section after two rotations about different axes") {
@@ -361,7 +361,7 @@ TEST_CASE("the linear stiffness of an element does not change with its history")
             mat::TimoshenkoBeamMaterial3D{30000.0, 12500.0, 0.25, 5.2e-3, 5.2e-3, 8.8e-3,
                                           5.0 / 6.0, 5.0 / 6.0},
             mat::ElasticUpdate{}};
-        elem::BeamElement<mat::Timoshenko3D, 3, kin::beam::Corotational> element{&domain.cell(0),
+        elem::Beam<mat::Timoshenko3D, 3, kin::beam::Corotational> element{&domain.cell(0),
                                                                            section};
         check_element("corotational beam", domain, element,
                       {rigid_rotation(domain, Eigen::Vector3d{0.6, 0.0, 0.0}),
@@ -376,7 +376,7 @@ TEST_CASE("the linear stiffness of an element does not change with its history")
         std::array<PetscInt, 4> conn{0, 1, 2, 3};
         domain.add_cell<mesh::Lagrange<3, 2, 2>>(gauss::Legendre<2, 2>{}, 0, conn.data());
         domain.build();
-        elem::MITC4Shell<mat::Shell3D, kin::shell::detail::Corotational> element{
+        elem::MITC4<mat::Shell3D, kin::shell::detail::Corotational> element{
             &domain.cell(0),
             Material<mat::Shell3D>{mat::MindlinShellMaterial{30000.0, 0.2, 0.1},
                                    mat::ElasticUpdate{}}};
@@ -411,7 +411,7 @@ TEST_CASE("the linear stiffness of an element does not change with its history")
         xfem::ShiftedHeavisideCrackCrossingRebarElement element{
             &domain.cell(0), steel(), std::array<double, 3>{0.0, 0.0, 0.0},
             Eigen::Vector3d::UnitZ(), 1.0e-4, 0.10};
-        element.set_num_dof_in_nodes();
+        element.declare_dofs();
         const Eigen::VectorXd u = Eigen::VectorXd::Constant(48, 5.0e-4);
         check_element("crack-crossing bar", domain, element, {u});
     }
@@ -444,13 +444,13 @@ Eigen::MatrixXd stiffness_damping(double P)
     Domain<3> domain;
     build_line(domain, 2, 3.2);
     Policy::container_type elements;
-    elements.emplace_back(elem::BeamElement<mat::Timoshenko3D, 3>{&domain.cell(0), rc_column()});
+    elements.emplace_back(elem::Beam<mat::Timoshenko3D, 3>{&domain.cell(0), rc_column()});
     Model<mat::Timoshenko3D, kin::SmallStrain, 6, Policy> model{domain, std::move(elements)};
     model.fix_z(0.0);
     model.setup();
 
     if (P != 0.0) {
-        model.apply_node_force(1, 0.0, 0.0, P, 0.0, 0.0, 0.0);
+        model.add_load(1, 0.0, 0.0, P, 0.0, 0.0, 0.0);
         NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain, 6, Policy> preload{&model};
         REQUIRE(preload.solve_incremental(4, 4));
     }

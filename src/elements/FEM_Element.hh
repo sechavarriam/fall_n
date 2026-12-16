@@ -57,15 +57,15 @@
 
 namespace fall_n::elem {
 
-struct GaussPointSnapshot {
+struct PointSnapshot {
     Eigen::Vector3d position{Eigen::Vector3d::Zero()};
     Eigen::Vector<double, 6> stress{Eigen::Vector<double, 6>::Zero()};
     Eigen::Vector<double, 6> strain{Eigen::Vector<double, 6>::Zero()};
 
     double damage{0.0};
-    bool damage_scalar_available{false};
+    bool has_damage{false};
     int    num_cracks{0};
-    bool fracture_history_available{false};
+    bool has_history{false};
     double sigma_o_max{0.0};
     double tau_o_max{0.0};
 
@@ -81,36 +81,36 @@ class FEM_Element {
 
     // ── Inner concept (virtual interface) ─────────────────────────
 
-    struct Concept {
-        virtual ~Concept() = default;
-        virtual std::unique_ptr<Concept> clone() const = 0;
+    struct Interface {
+        virtual ~Interface() = default;
+        virtual std::unique_ptr<Interface> clone() const = 0;
 
         // Assembly interface (mirrors FiniteElement concept)
-        virtual void set_num_dof_in_nodes()                 = 0;
-        virtual void inject_K(Mat K)                        = 0;
-        virtual void compute_internal_forces(Vec u, Vec f)  = 0;
-        virtual void inject_tangent_stiffness(Vec u, Mat K) = 0;
-        virtual void commit_material_state(Vec u)           = 0;
-        virtual void revert_material_state()                = 0;
+        virtual void declare_dofs()                 = 0;
+        virtual void add_K(Mat K)                        = 0;
+        virtual void add_internal_force(Vec u, Vec f)  = 0;
+        virtual void add_K_T(Vec u, Mat K) = 0;
+        virtual void commit(Vec u)           = 0;
+        virtual void revert()                = 0;
 
         // Topology
         virtual std::size_t num_nodes()              const  = 0;
-        virtual std::size_t num_integration_points() const  = 0;
-        virtual PetscInt    sieve_id()               const  = 0;
+        virtual std::size_t num_points() const  = 0;
+        virtual PetscInt    plex_id()               const  = 0;
 
         // Standalone-vector interface for local linearisation / assembly.
-        virtual Eigen::VectorXd extract_element_dofs(Vec /*u_local*/) {
+        virtual Eigen::VectorXd gather(Vec /*u_local*/) {
             return {};
         }
         virtual Eigen::VectorXd
-        compute_internal_force_vector(const Eigen::VectorXd& /*u_e*/) {
+        internal_force(const Eigen::VectorXd& /*u_e*/) {
             return {};
         }
         virtual Eigen::MatrixXd
-        compute_tangent_stiffness_matrix(const Eigen::VectorXd& /*u_e*/) {
+        K_T(const Eigen::VectorXd& /*u_e*/) {
             return {};
         }
-        virtual const std::vector<PetscInt>& get_dof_indices() {
+        virtual const std::vector<PetscInt>& dofs() {
             static const std::vector<PetscInt> empty;
             return empty;
         }
@@ -118,73 +118,73 @@ class FEM_Element {
         // Mass matrix (optional — defaults to no-op for elements without mass)
         virtual double density()                     const  { return 0.0; }
         virtual void   set_density(double /*rho*/)          {}
-        virtual void   inject_mass(Mat /*M*/)               {}
-        virtual void   set_structural_mass_policy(
-            elem::StructuralMassPolicy /*policy*/) {}
-        virtual elem::StructuralMassPolicy structural_mass_policy() const {
-            return elem::StructuralMassPolicy::consistent;
+        virtual void   add_mass(Mat /*M*/)               {}
+        virtual void   set_lumping(
+            Lumping /*policy*/) {}
+        virtual Lumping lumping() const {
+            return Lumping::consistent;
         }
 
         // Post-processing: Gauss-point field export for VTK
-        virtual std::vector<GaussFieldRecord>
-            collect_gauss_fields(Vec /*u_local*/) const { return {}; }
+        virtual std::vector<PointRecord>
+            fields(Vec /*u_local*/) const { return {}; }
 
         // Material snapshots without stress recomputation. This preserves
         // the last constitutive-evaluation diagnostics from the Newton path.
         virtual std::vector<fall_n::mat::FieldSnapshot>
-            material_point_snapshots() const { return {}; }
+            field_snapshots() const { return {}; }
 
         // Multiscale: per-GP state snapshot (crack data, damage, stress/strain)
-        virtual std::vector<GaussPointSnapshot>
-            gauss_point_snapshots(Vec /*u_local*/) const { return {}; }
+        virtual std::vector<PointSnapshot>
+            point_snapshots(Vec /*u_local*/) const { return {}; }
     };
 
     // ── Inner model (type-specific bridge) ────────────────────────
 
     template <FiniteElement T>
-    struct Model final : Concept {
+    struct Holder final : Interface {
         T element_;
 
-        explicit Model(T elem) : element_(std::move(elem)) {}
+        explicit Holder(T elem) : element_(std::move(elem)) {}
 
-        std::unique_ptr<Concept> clone() const override {
-            return std::make_unique<Model>(*this);
+        std::unique_ptr<Interface> clone() const override {
+            return std::make_unique<Holder>(*this);
         }
 
-        void set_num_dof_in_nodes()                 override { element_.set_num_dof_in_nodes(); }
-        void inject_K(Mat K)                        override { element_.inject_K(K); }
-        void compute_internal_forces(Vec u, Vec f)  override { element_.compute_internal_forces(u, f); }
-        void inject_tangent_stiffness(Vec u, Mat K) override { element_.inject_tangent_stiffness(u, K); }
-        void commit_material_state(Vec u)           override { element_.commit_material_state(u); }
-        void revert_material_state()                override { element_.revert_material_state(); }
+        void declare_dofs()                 override { element_.declare_dofs(); }
+        void add_K(Mat K)                        override { element_.add_K(K); }
+        void add_internal_force(Vec u, Vec f)  override { element_.add_internal_force(u, f); }
+        void add_K_T(Vec u, Mat K) override { element_.add_K_T(u, K); }
+        void commit(Vec u)           override { element_.commit(u); }
+        void revert()                override { element_.revert(); }
 
         std::size_t num_nodes()              const  override { return element_.num_nodes(); }
-        std::size_t num_integration_points() const  override { return element_.num_integration_points(); }
-        PetscInt    sieve_id()               const  override { return element_.sieve_id(); }
+        std::size_t num_points() const  override { return element_.num_points(); }
+        PetscInt    plex_id()               const  override { return element_.plex_id(); }
 
-        Eigen::VectorXd extract_element_dofs(Vec u_local) override {
-            if constexpr (requires { element_.extract_element_dofs(u_local); })
-                return element_.extract_element_dofs(u_local);
+        Eigen::VectorXd gather(Vec u_local) override {
+            if constexpr (requires { element_.gather(u_local); })
+                return element_.gather(u_local);
             else
                 return {};
         }
         Eigen::VectorXd
-        compute_internal_force_vector(const Eigen::VectorXd& u_e) override {
-            if constexpr (requires { element_.compute_internal_force_vector(u_e); })
-                return element_.compute_internal_force_vector(u_e);
+        internal_force(const Eigen::VectorXd& u_e) override {
+            if constexpr (requires { element_.internal_force(u_e); })
+                return element_.internal_force(u_e);
             else
                 return {};
         }
         Eigen::MatrixXd
-        compute_tangent_stiffness_matrix(const Eigen::VectorXd& u_e) override {
-            if constexpr (requires { element_.compute_tangent_stiffness_matrix(u_e); })
-                return element_.compute_tangent_stiffness_matrix(u_e);
+        K_T(const Eigen::VectorXd& u_e) override {
+            if constexpr (requires { element_.K_T(u_e); })
+                return element_.K_T(u_e);
             else
                 return {};
         }
-        const std::vector<PetscInt>& get_dof_indices() override {
-            if constexpr (requires { element_.get_dof_indices(); })
-                return element_.get_dof_indices();
+        const std::vector<PetscInt>& dofs() override {
+            if constexpr (requires { element_.dofs(); })
+                return element_.dofs();
             else {
                 static const std::vector<PetscInt> empty;
                 return empty;
@@ -202,37 +202,37 @@ class FEM_Element {
             if constexpr (requires { element_.set_density(rho); })
                 element_.set_density(rho);
         }
-        void inject_mass(Mat M) override {
-            if constexpr (requires { element_.inject_mass(M); })
-                element_.inject_mass(M);
+        void add_mass(Mat M) override {
+            if constexpr (requires { element_.add_mass(M); })
+                element_.add_mass(M);
         }
-        void set_structural_mass_policy(elem::StructuralMassPolicy policy) override {
-            if constexpr (requires { element_.set_structural_mass_policy(policy); })
-                element_.set_structural_mass_policy(policy);
+        void set_lumping(Lumping policy) override {
+            if constexpr (requires { element_.set_lumping(policy); })
+                element_.set_lumping(policy);
         }
-        elem::StructuralMassPolicy structural_mass_policy() const override {
-            if constexpr (requires { element_.structural_mass_policy(); })
-                return element_.structural_mass_policy();
+        Lumping lumping() const override {
+            if constexpr (requires { element_.lumping(); })
+                return element_.lumping();
             else
-                return elem::StructuralMassPolicy::consistent;
+                return Lumping::consistent;
         }
 
-        std::vector<GaussFieldRecord>
-        collect_gauss_fields(Vec u_local) const override {
-            if constexpr (requires { element_.collect_gauss_fields(u_local); })
-                return element_.collect_gauss_fields(u_local);
+        std::vector<PointRecord>
+        fields(Vec u_local) const override {
+            if constexpr (requires { element_.fields(u_local); })
+                return element_.fields(u_local);
             else
                 return {};
         }
 
         std::vector<fall_n::mat::FieldSnapshot>
-        material_point_snapshots() const override {
+        field_snapshots() const override {
             if constexpr (requires { element_.material_points(); }) {
                 std::vector<fall_n::mat::FieldSnapshot> out;
                 const auto& mps = element_.material_points();
                 out.reserve(mps.size());
                 for (const auto& mp : mps) {
-                    out.push_back(mp.internal_field_snapshot());
+                    out.push_back(mp.snapshot());
                 }
                 return out;
             } else {
@@ -240,12 +240,12 @@ class FEM_Element {
             }
         }
 
-        std::vector<GaussPointSnapshot>
-        gauss_point_snapshots([[maybe_unused]] Vec u_local) const override {
+        std::vector<PointSnapshot>
+        point_snapshots([[maybe_unused]] Vec u_local) const override {
             if constexpr (requires { element_.material_points(); }) {
                 // Elements that expose material_points() (ContinuumElement) can
                 // be queried for per-GP crack/damage state.  Others return {}.
-                std::vector<GaussPointSnapshot> out;
+                std::vector<PointSnapshot> out;
                 const auto& mps = element_.material_points();
                 out.reserve(mps.size());
 
@@ -253,8 +253,8 @@ class FEM_Element {
                 // The geometry's integration_points() provides (x,y,z) for each GP.
                 [[maybe_unused]] bool has_geometry = false;
                 const void* geom_ptr = nullptr;
-                if constexpr (requires { element_.get_geometry(); }) {
-                    geom_ptr = element_.get_geometry();
+                if constexpr (requires { element_.cell(); }) {
+                    geom_ptr = element_.cell();
                     has_geometry = true;
                 }
 
@@ -268,11 +268,11 @@ class FEM_Element {
 
                 std::size_t gp_idx = 0;
                 for (const auto& mp : mps) {
-                    GaussPointSnapshot snap;
+                    PointSnapshot snap;
 
                     // Position from geometry integration points
-                    if constexpr (requires { element_.get_geometry(); }) {
-                        const auto& gpts = element_.get_geometry()->integration_points();
+                    if constexpr (requires { element_.cell(); }) {
+                        const auto& gpts = element_.cell()->integration_points();
                         if (gp_idx < gpts.size()) {
                             snap.position = Eigen::Vector3d{
                                 gpts[gp_idx].coord(0),
@@ -299,11 +299,11 @@ class FEM_Element {
                         snap.strain[i] = ev[i];
 
                     // Crack/damage from internal field snapshot
-                    auto ifs = mp.internal_field_snapshot();
+                    auto ifs = mp.snapshot();
                     snap.damage     = ifs.damage.value_or(0.0);
-                    snap.damage_scalar_available = ifs.has_damage();
+                    snap.has_damage = ifs.has_damage();
                     snap.num_cracks = ifs.num_cracks.value_or(0);
-                    snap.fracture_history_available =
+                    snap.has_history =
                         ifs.has_fracture_history();
                     snap.sigma_o_max = ifs.peak_normal.value_or(0.0);
                     snap.tau_o_max   = ifs.peak_shear.value_or(0.0);
@@ -343,7 +343,7 @@ class FEM_Element {
 
     // ── Pimpl ─────────────────────────────────────────────────────
 
-    std::unique_ptr<Concept> pimpl_;
+    std::unique_ptr<Interface> impl_;
 
 public:
 
@@ -352,16 +352,16 @@ public:
     template <FiniteElement T>
         requires (!std::same_as<std::remove_cvref_t<T>, FEM_Element>)
     FEM_Element(T element)                                              // NOLINT(google-explicit-constructor)
-        : pimpl_(std::make_unique<Model<std::remove_cvref_t<T>>>(
+        : impl_(std::make_unique<Holder<std::remove_cvref_t<T>>>(
               std::move(element))) {}
 
     // ── Value semantics ──────────────────────────────────────────
 
-    FEM_Element(const FEM_Element& other) : pimpl_(other.pimpl_->clone()) {}
+    FEM_Element(const FEM_Element& other) : impl_(other.impl_->clone()) {}
 
     FEM_Element& operator=(const FEM_Element& other) {
         FEM_Element tmp(other);         // copy-and-swap
-        pimpl_.swap(tmp.pimpl_);
+        impl_.swap(tmp.impl_);
         return *this;
     }
 
@@ -371,53 +371,53 @@ public:
 
     // ── Forwarding interface (satisfies FiniteElement) ────────────
 
-    void set_num_dof_in_nodes()                    { pimpl_->set_num_dof_in_nodes(); }
-    void inject_K(Mat K)                           { pimpl_->inject_K(K); }
-    void compute_internal_forces(Vec u, Vec f)     { pimpl_->compute_internal_forces(u, f); }
-    void inject_tangent_stiffness(Vec u, Mat K)    { pimpl_->inject_tangent_stiffness(u, K); }
-    void commit_material_state(Vec u)              { pimpl_->commit_material_state(u); }
-    void revert_material_state()                   { pimpl_->revert_material_state(); }
+    void declare_dofs()                    { impl_->declare_dofs(); }
+    void add_K(Mat K)                           { impl_->add_K(K); }
+    void add_internal_force(Vec u, Vec f)     { impl_->add_internal_force(u, f); }
+    void add_K_T(Vec u, Mat K)    { impl_->add_K_T(u, K); }
+    void commit(Vec u)              { impl_->commit(u); }
+    void revert()                   { impl_->revert(); }
 
-    auto num_nodes()              const -> std::size_t { return pimpl_->num_nodes(); }
-    auto num_integration_points() const -> std::size_t { return pimpl_->num_integration_points(); }
-    auto sieve_id()               const -> PetscInt    { return pimpl_->sieve_id(); }
+    auto num_nodes()              const -> std::size_t { return impl_->num_nodes(); }
+    auto num_points() const -> std::size_t { return impl_->num_points(); }
+    auto plex_id()               const -> PetscInt    { return impl_->plex_id(); }
 
-    Eigen::VectorXd extract_element_dofs(Vec u_local)
-    { return pimpl_->extract_element_dofs(u_local); }
-    Eigen::VectorXd compute_internal_force_vector(const Eigen::VectorXd& u_e)
-    { return pimpl_->compute_internal_force_vector(u_e); }
-    Eigen::MatrixXd compute_tangent_stiffness_matrix(const Eigen::VectorXd& u_e)
-    { return pimpl_->compute_tangent_stiffness_matrix(u_e); }
-    const std::vector<PetscInt>& get_dof_indices()
-    { return pimpl_->get_dof_indices(); }
+    Eigen::VectorXd gather(Vec u_local)
+    { return impl_->gather(u_local); }
+    Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e)
+    { return impl_->internal_force(u_e); }
+    Eigen::MatrixXd K_T(const Eigen::VectorXd& u_e)
+    { return impl_->K_T(u_e); }
+    const std::vector<PetscInt>& dofs()
+    { return impl_->dofs(); }
 
     // Mass matrix interface
-    auto density()           const -> double   { return pimpl_->density(); }
-    void set_density(double rho)               { pimpl_->set_density(rho); }
-    void inject_mass(Mat M)                    { pimpl_->inject_mass(M); }
-    void set_structural_mass_policy(elem::StructuralMassPolicy policy)
-    { pimpl_->set_structural_mass_policy(policy); }
-    auto structural_mass_policy() const -> elem::StructuralMassPolicy
-    { return pimpl_->structural_mass_policy(); }
+    auto density()           const -> double   { return impl_->density(); }
+    void set_density(double rho)               { impl_->set_density(rho); }
+    void add_mass(Mat M)                    { impl_->add_mass(M); }
+    void set_lumping(Lumping policy)
+    { impl_->set_lumping(policy); }
+    auto lumping() const -> Lumping
+    { return impl_->lumping(); }
 
     // Post-processing: type-erased Gauss-point field export
-    auto collect_gauss_fields(Vec u_local) const
-        -> std::vector<GaussFieldRecord>
+    auto fields(Vec u_local) const
+        -> std::vector<PointRecord>
     {
-        return pimpl_->collect_gauss_fields(u_local);
+        return impl_->fields(u_local);
     }
 
     // Multiscale: per-GP state snapshot through type-erased interface
-    auto gauss_point_snapshots(Vec u_local) const
-        -> std::vector<GaussPointSnapshot>
+    auto point_snapshots(Vec u_local) const
+        -> std::vector<PointSnapshot>
     {
-        return pimpl_->gauss_point_snapshots(u_local);
+        return impl_->point_snapshots(u_local);
     }
 
-    [[nodiscard]] auto material_point_snapshots() const
+    [[nodiscard]] auto field_snapshots() const
         -> std::vector<fall_n::mat::FieldSnapshot>
     {
-        return pimpl_->material_point_snapshots();
+        return impl_->field_snapshots();
     }
 };
 

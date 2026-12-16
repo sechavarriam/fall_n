@@ -43,11 +43,11 @@
 namespace fall_n::elem {
 
 template <
-    typename FrameElemT   = BeamElement<mat::Timoshenko3D, 3, kin::beam::Corotational>,
+    typename FrameElemT   = Beam<mat::Timoshenko3D, 3, kin::beam::Corotational>,
     typename ShellElemT   = ShellElement<mat::Shell3D>,
     typename FrameMatPol  = mat::Timoshenko3D,
     typename ShellMatPol  = mat::Shell3D>
-class StructuralModelBuilder {
+class FrameBuilder {
 public:
     using frame_material_type = Material<FrameMatPol>;
     using shell_material_type = Material<ShellMatPol>;
@@ -56,7 +56,7 @@ public:
 
     // ── Fluent material assignment ──────────────────────────────────
 
-    StructuralModelBuilder& set_frame_material(
+    FrameBuilder& set_frame_material(
         std::string_view group,
         const frame_material_type& mat)
     {
@@ -64,7 +64,7 @@ public:
         return *this;
     }
 
-    StructuralModelBuilder& set_shell_material(
+    FrameBuilder& set_shell_material(
         std::string_view group,
         const shell_material_type& mat)
     {

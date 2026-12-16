@@ -228,7 +228,7 @@ public:
             automatic_activation_during_solve_;
         checkpoint.initialized = initialized_;
         if (initialized_ && model_) {
-            checkpoint.model_checkpoint = model_->capture_checkpoint();
+            checkpoint.model_checkpoint = model_->checkpoint();
         }
         return checkpoint;
     }
@@ -239,7 +239,7 @@ public:
             checkpoint.initialized && checkpoint.model_checkpoint.has_value() &&
             initialized_ && model_;
         if (can_deep_restore) {
-            model_->restore_checkpoint(*checkpoint.model_checkpoint);
+            model_->restore(*checkpoint.model_checkpoint);
         } else if (checkpoint.initialized &&
                    checkpoint.model_checkpoint.has_value()) {
             // Model checkpoints own element copies whose geometry pointers are
@@ -491,9 +491,9 @@ public:
             top_face_nodes_ = grid_->face_nodes(mesh::BoxFace::z_max);
             for (PetscInt node_id : top_face_nodes_) {
                 const auto id = static_cast<std::size_t>(node_id);
-                model_->constrain_dof(id, 0, 0.0);
-                model_->constrain_dof(id, 1, 0.0);
-                model_->constrain_dof(id, 2, 0.0);
+                model_->prescribe(id, 0, 0.0);
+                model_->prescribe(id, 1, 0.0);
+                model_->prescribe(id, 2, 0.0);
             }
 
             model_->setup();
@@ -554,11 +554,11 @@ public:
                     x,
                     node.coord(1));
 
-            model_->set_imposed_value_unassembled(id, 0, ux);
-            model_->set_imposed_value_unassembled(id, 1, uy);
-            model_->set_imposed_value_unassembled(id, 2, uz);
+            model_->queue_prescribed(id, 0, ux);
+            model_->queue_prescribed(id, 1, uy);
+            model_->queue_prescribed(id, 2, uz);
         }
-        model_->finalize_imposed_solution();
+        model_->flush_prescribed();
         return true;
     }
 
@@ -779,7 +779,7 @@ public:
             for (std::size_t plane = 0; plane < planes.size(); ++plane) {
                 const auto audit =
                     element.enriched_cell_integration_audit(plane);
-                out << patch_.site_index << "," << element.sieve_id() << ","
+                out << patch_.site_index << "," << element.plex_id() << ","
                     << audit.plane_id << "," << audit.sequence_id << ","
                     << audit.status << "," << audit.total_volume << ","
                     << audit.gauss_positive_volume << ","
@@ -1130,7 +1130,7 @@ private:
         }
         for (auto& element : model_->elements()) {
             auto element_records =
-                element.collect_crack_records(model_->state_vector());
+                element.collect_crack_records(model_->displacement());
             records.insert(records.end(),
                            element_records.begin(),
                            element_records.end());
@@ -1301,9 +1301,9 @@ private:
         };
 
         PetscInt local_size = 0;
-        VecGetLocalSize(model_->state_vector(), &local_size);
+        VecGetLocalSize(model_->displacement(), &local_size);
         const PetscScalar* u_arr = nullptr;
-        VecGetArrayRead(model_->state_vector(), &u_arr);
+        VecGetArrayRead(model_->displacement(), &u_arr);
 
         const auto locate_element =
             [](const mesh::BoxGrid& grid,
@@ -1539,7 +1539,7 @@ private:
         tube_grid->GetCellData()->AddArray(bond_slip_valid_arr);
         tube_grid->GetCellData()->AddArray(site_arr);
         tube_grid->GetCellData()->AddArray(parent_arr);
-        VecRestoreArrayRead(model_->state_vector(), &u_arr);
+        VecRestoreArrayRead(model_->displacement(), &u_arr);
         fall_n::vtk::write_vtu(tube_grid, filename);
     }
 
@@ -1915,7 +1915,7 @@ private:
             if (dofs.empty()) {
                 continue;
             }
-            VecGetValues(model_->state_vector(),
+            VecGetValues(model_->displacement(),
                          static_cast<PetscInt>(dofs.size()),
                          dofs.data(),
                          state.values[node_id].data());
@@ -1981,13 +1981,13 @@ private:
             }
         }
         if (!indices.empty()) {
-            VecSetValues(model_->state_vector(),
+            VecSetValues(model_->displacement(),
                          static_cast<PetscInt>(indices.size()),
                          indices.data(),
                          values.data(),
                          INSERT_VALUES);
-            VecAssemblyBegin(model_->state_vector());
-            VecAssemblyEnd(model_->state_vector());
+            VecAssemblyBegin(model_->displacement());
+            VecAssemblyEnd(model_->displacement());
         }
     }
 
@@ -2058,7 +2058,7 @@ private:
         for (auto& element : model_->elements()) {
             const auto candidate =
                 element.max_principal_strain_plane_candidate(
-                    model_->state_vector());
+                    model_->displacement());
             if (candidate.valid &&
                 (!best.valid ||
                  candidate.principal_strain > best.principal_strain)) {
@@ -2348,12 +2348,12 @@ private:
         }
 
         Vec f_int = nullptr;
-        VecDuplicate(model_->state_vector(), &f_int);
+        VecDuplicate(model_->displacement(), &f_int);
         VecSet(f_int, 0.0);
 
         auto& mutable_model = const_cast<XFEMModel&>(*model_);
         for (auto& element : mutable_model.elements()) {
-            element.compute_internal_forces(model_->state_vector(), f_int);
+            element.add_internal_force(model_->displacement(), f_int);
         }
         VecAssemblyBegin(f_int);
         VecAssemblyEnd(f_int);

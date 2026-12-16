@@ -68,7 +68,7 @@ FE2CaseContext build_fe2_case_context(
     const auto slab_mat = Material<mat::Shell3D>{
         slab_relation, mat::ElasticUpdate{}};
 
-    auto builder = elem::StructuralModelBuilder<
+    auto builder = elem::FrameBuilder<
         BeamElemT2, ShellElemT,
         mat::Timoshenko3D, mat::Shell3D>{};
     builder.set_frame_material("Columns", col_mat);
@@ -82,7 +82,7 @@ FE2CaseContext build_fe2_case_context(
 
     const std::array<std::size_t, 4> slab_corners = {4, 7, 16, 19};
     for (auto nid : slab_corners) {
-        model.constrain_dof(nid, 0, 0.0);
+        model.prescribe(nid, 0, 0.0);
     }
 
     model.setup();
@@ -93,7 +93,7 @@ FE2CaseContext build_fe2_case_context(
     auto extract_beam_kinematics = [&model](std::size_t e_idx) -> ElementKinematics {
         const auto& se = model.elements()[e_idx];
         const auto* beam = se.as<BeamElemT2>();
-        const auto u_e = se.extract_element_dofs(model.state_vector());
+        const auto u_e = se.gather(model.displacement());
 
         auto kin_A = extract_section_kinematics(*beam, u_e, -1.0);
         auto kin_B = extract_section_kinematics(*beam, u_e, +1.0);

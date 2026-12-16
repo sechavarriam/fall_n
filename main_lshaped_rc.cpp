@@ -158,8 +158,8 @@ static constexpr std::size_t NDOF = 6;
 using StructPolicy = SingleElementPolicy<elem::StructuralElement>;
 using StructModel  = Model<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
 using DynSolver    = fall_n::DynamicAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
-using BeamElemT    = elem::BeamElement<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
-using ShellElemT   = elem::MITC4Shell<>;
+using BeamElemT    = elem::Beam<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
+using ShellElemT   = elem::MITC4<>;
 
 } // anonymous namespace
 
@@ -374,7 +374,7 @@ int main(int argc, char* argv[]) {
 
     std::vector<const mesh::Cell<3>*> shell_geoms;
     std::vector<elem::StructuralElement> elements =
-        elem::StructuralModelBuilder<BeamElemT, ShellElemT,
+        elem::FrameBuilder<BeamElemT, ShellElemT,
                                mat::Timoshenko3D, mat::Shell3D>{}
             .set_frame_material("Columns", col_mat)
             .set_frame_material("Beams",   bm_mat)
@@ -492,7 +492,7 @@ int main(int argc, char* argv[]) {
         double max_eps = 0.0;
         for (std::size_t e = 0; e < m.elements().size(); ++e) {
             auto info = damage_crit.evaluate_element(
-                m.elements()[e], e, m.state_vector());
+                m.elements()[e], e, m.displacement());
             max_d = std::max(max_d, info.damage_index);
             for (const auto& snap : m.elements()[e].section_snapshots())
                 for (const auto& f : snap.fibers)
@@ -540,7 +540,7 @@ int main(int argc, char* argv[]) {
     current_damages.reserve(model.elements().size());
     for (std::size_t i = 0; i < model.elements().size(); ++i) {
         auto info = damage_crit.evaluate_element(
-            model.elements()[i], i, model.state_vector());
+            model.elements()[i], i, model.displacement());
         current_damages.push_back(info);
     }
     std::sort(current_damages.begin(), current_damages.end(), std::greater<>{});
@@ -580,7 +580,7 @@ int main(int argc, char* argv[]) {
             fall_n::reconstruction::RectangularSectionProfile<2>{COL_B, COL_H},
             fall_n::reconstruction::ShellThicknessProfile<5>{}
         };
-        vtm.set_displacement(model.state_vector());
+        vtm.set_displacement(model.displacement());
         vtm.set_yield_strain(EPS_YIELD);
         vtm.write(OUT + "yield_state.vtm");
         std::println("  Written: {}yield_state.vtm", OUT);
@@ -595,7 +595,7 @@ int main(int argc, char* argv[]) {
         const auto& se       = model.elements()[e_idx];
         const auto* beam_ptr = se.as<BeamElemT>();
 
-        const auto u_e  = se.extract_element_dofs(model.state_vector());
+        const auto u_e  = se.gather(model.displacement());
         auto kin_A = extract_section_kinematics(*beam_ptr, u_e, -1.0);
         auto kin_B = extract_section_kinematics(*beam_ptr, u_e, +1.0);
 
@@ -746,7 +746,7 @@ int main(int argc, char* argv[]) {
         double step_max_damage = 0.0;
         for (std::size_t e = 0; e < model.elements().size(); ++e) {
             auto info = damage_crit.evaluate_element(
-                model.elements()[e], e, model.state_vector());
+                model.elements()[e], e, model.displacement());
             step_max_damage = std::max(step_max_damage, info.damage_index);
         }
         evol_max_damage = std::max(evol_max_damage, step_max_damage);
@@ -757,7 +757,7 @@ int main(int argc, char* argv[]) {
                                               evol_frame_dir, evol_step);
             fall_n::vtk::StructuralVTMExporter vtm_exp{
                 model, beam_profile, shell_profile};
-            vtm_exp.set_displacement(model.state_vector());
+            vtm_exp.set_displacement(model.displacement());
             vtm_exp.set_yield_strain(EPS_YIELD);
             vtm_exp.write(vtm_file);
             pvd_global.add_timestep(t, vtm_file);

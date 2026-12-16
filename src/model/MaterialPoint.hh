@@ -16,18 +16,18 @@ class MaterialPoint{// Legacy name for a continuum constitutive site.
 
     private:
         using ConstitutiveHandleT = fall_n::Material<MaterialPolicy>;
-        using MaterialT           = ConstitutiveHandleT; // legacy local alias
+        using material_type           = ConstitutiveHandleT; // legacy local alias
         using strain_type      = MaterialPolicy::StateVariableT;
         using stress_type             = MaterialPolicy::stress_type;
 
         std::size_t id_; // Unique identifier for the material point.
 
-        fall_n::geom::IntegrationPoint<MaterialPolicy::dim>* gauss_point_;
+        fall_n::geom::IntegrationPoint<MaterialPolicy::dim>* point_;
         // Non-owning link to the numerical sampling site.  MaterialPoint is a
         // constitutive role layered on top of an integration site, not a
         // geometric/topological entity of the mesh.
 
-        MaterialT material_;
+        material_type material_;
         // Owning erased constitutive handle attached to this continuum site.
 
     public:
@@ -35,11 +35,11 @@ class MaterialPoint{// Legacy name for a continuum constitutive site.
         static constexpr std::size_t dim = MaterialPolicy::dim;
         using space_type = MaterialPolicy;
 
-        [[nodiscard]] const std::array<double, dim>& coord() const noexcept { return gauss_point_->coord(); }
-        [[nodiscard]] double coord(std::size_t i) const noexcept { return gauss_point_->coord(i); }
-        [[nodiscard]] const double* data() const noexcept { return gauss_point_->data(); }
-        [[nodiscard]] double* data() noexcept { return gauss_point_->data(); }
-        [[nodiscard]] double weight() const noexcept { return gauss_point_->reference_weight(); }
+        [[nodiscard]] const std::array<double, dim>& coord() const noexcept { return point_->coord(); }
+        [[nodiscard]] double coord(std::size_t i) const noexcept { return point_->coord(i); }
+        [[nodiscard]] const double* data() const noexcept { return point_->data(); }
+        [[nodiscard]] double* data() noexcept { return point_->data(); }
+        [[nodiscard]] double weight() const noexcept { return point_->reference_weight(); }
 
         void set_strain(const strain_type& state) noexcept {material_.set_strain(state);};
         void set_strain(strain_type&& state) noexcept {material_.set_strain(std::forward<strain_type>(state));};
@@ -90,7 +90,7 @@ class MaterialPoint{// Legacy name for a continuum constitutive site.
         }
 
         // ─── Internal state export (post-processing) ────────────
-        [[nodiscard]] fall_n::mat::FieldSnapshot internal_field_snapshot() const {
+        [[nodiscard]] fall_n::mat::FieldSnapshot snapshot() const {
             return material_.field_snapshot();
         }
 
@@ -110,20 +110,20 @@ class MaterialPoint{// Legacy name for a continuum constitutive site.
             return material_.ref();
         }
 
-        void bind_integration_point(fall_n::geom::IntegrationPoint<dim>& p){
-            gauss_point_ = &p;
+        void bind(fall_n::geom::IntegrationPoint<dim>& p){
+            point_ = &p;
         };
 
-        [[nodiscard]] fall_n::geom::IntegrationPoint<dim>* integration_point() noexcept { return gauss_point_; }
-        [[nodiscard]] const fall_n::geom::IntegrationPoint<dim>* integration_point() const noexcept { return gauss_point_; }
+        [[nodiscard]] fall_n::geom::IntegrationPoint<dim>* integration_point() noexcept { return point_; }
+        [[nodiscard]] const fall_n::geom::IntegrationPoint<dim>* integration_point() const noexcept { return point_; }
 
 
         // Tangent of the virgin point. The committed history does not enter.
         Eigen::Matrix<double, strain_type::num_components, strain_type::num_components> tangent() {return material_.tangent();}; 
         //C() const {return material_.C();}; 
 
-        MaterialPoint(MaterialT material)   : material_{material} {};
-        MaterialPoint(MaterialT&& material) : material_{std::move(material)} {};
+        MaterialPoint(material_type material)   : material_{material} {};
+        MaterialPoint(material_type&& material) : material_{std::move(material)} {};
 
         MaterialPoint() = default;
         ~MaterialPoint() = default;

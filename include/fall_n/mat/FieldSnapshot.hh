@@ -148,7 +148,7 @@ namespace fall_n::elem {
 /// span plastic_strain of the snapshot views pstrain_storage, so the record does not depend on
 /// the constitutive state. A copy views its own storage and a move hands the storage over, so
 /// the record is valid after its source is destroyed. A view of other storage is copied as it is.
-struct GaussFieldRecord {
+struct PointRecord {
     /// Stress at the point in Voigt notation as the element reports it [F/L²]; a truss writes
     /// six components with the axial stress first.
     std::vector<double>     stress;
@@ -156,40 +156,40 @@ struct GaussFieldRecord {
     /// components with the axial strain first.
     std::vector<double>     strain;
     /// Owned copy of the plastic strain components, viewed by snapshot.plastic_strain [-].
-    std::vector<double>     pstrain_storage;
+    std::vector<double>     plastic_strain;
     /// Internal fields of the material point.
-    mat::FieldSnapshot snapshot;
+    mat::FieldSnapshot fields;
 
     /// Empty record.
-    GaussFieldRecord() = default;
+    PointRecord() = default;
     /// Destructor.
-    ~GaussFieldRecord() = default;
+    ~PointRecord() = default;
 
     /// Copies the data. A plastic strain view of the storage of other becomes a view of the
     /// storage of the copy.
-    GaussFieldRecord(const GaussFieldRecord& other)
+    PointRecord(const PointRecord& other)
         : stress(other.stress),
           strain(other.strain),
-          pstrain_storage(other.pstrain_storage),
-          snapshot(other.snapshot)
+          plastic_strain(other.plastic_strain),
+          fields(other.fields)
     {
-        auto& view = snapshot.plastic_strain;
-        if (view && view->data() == other.pstrain_storage.data()) {
-            view = std::span<const double>{pstrain_storage.data(), view->size()};
+        auto& view = fields.plastic_strain;
+        if (view && view->data() == other.plastic_strain.data()) {
+            view = std::span<const double>{plastic_strain.data(), view->size()};
         }
     }
     /// Copies the data as the copy constructor does.
-    GaussFieldRecord& operator=(const GaussFieldRecord& other) {
+    PointRecord& operator=(const PointRecord& other) {
         if (this != &other) {
-            *this = GaussFieldRecord{other};
+            *this = PointRecord{other};
         }
         return *this;
     }
 
     /// Takes the storage of the source, which the view keeps pointing at.
-    GaussFieldRecord(GaussFieldRecord&&) noexcept = default;
+    PointRecord(PointRecord&&) noexcept = default;
     /// Takes the storage of the source, which the view keeps pointing at.
-    GaussFieldRecord& operator=(GaussFieldRecord&&) noexcept = default;
+    PointRecord& operator=(PointRecord&&) noexcept = default;
 };
 
 

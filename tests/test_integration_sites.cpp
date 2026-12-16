@@ -42,7 +42,7 @@ TEST_CASE("material point forwards the coordinate view") {
     fall_n::geom::IntegrationPoint<3> gp;
     gp.set_coord(std::array<double, 3>{0.25, 0.5, 0.75});
     gp.set_reference_weight(2.0);
-    mp.bind_integration_point(gp);
+    mp.bind(gp);
 
     static_assert(fall_n::geom::AffinePoint<fall_n::elem::MaterialPoint<Policy>>);
     CHECK(mp.integration_point() == &gp);
@@ -60,7 +60,7 @@ TEST_CASE("material section forwards the integration point view") {
     fall_n::geom::IntegrationPoint<3> gp;
     gp.set_coord(std::array<double, 3>{0.75, 0.0, 0.0});
     gp.set_reference_weight(1.5);
-    ms.bind_integration_point(gp);
+    ms.bind(gp);
 
     static_assert(fall_n::geom::AffinePoint<fall_n::elem::MaterialSection<fall_n::mat::Timoshenko3D>>);
     CHECK(ms.integration_point() == &gp);

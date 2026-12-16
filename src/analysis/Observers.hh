@@ -266,11 +266,11 @@ public:
         // Read the model's localized state vector so node-local DOF indices
         // map to the correct entries regardless of PETSc global layout.
         const PetscScalar* u_arr = nullptr;
-        VecGetArrayRead(model.state_vector(), &u_arr);
+        VecGetArrayRead(model.displacement(), &u_arr);
 
         for (std::size_t i = 0; i < channels_.size(); ++i) {
             const auto& ch = channels_[i];
-            const auto& node = model.get_domain().node(ch.node_id);
+            const auto& node = model.domain().node(ch.node_id);
             const auto  dofs = node.dofs();
 
             double val = 0.0;
@@ -281,7 +281,7 @@ public:
             data_[i].push_back(val);
         }
 
-        VecRestoreArrayRead(model.state_vector(), &u_arr);
+        VecRestoreArrayRead(model.displacement(), &u_arr);
     }
 
     void on_analysis_end([[maybe_unused]] const ModelT& model) override {

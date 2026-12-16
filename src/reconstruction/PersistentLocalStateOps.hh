@@ -19,13 +19,13 @@ class PersistentLocalStateOps {
             return;
         }
 
-        DM dm = model_->get_plex();
+        DM dm = model_->dm();
 
         Vec u_local;
         DMGetLocalVector(dm, &u_local);
         VecSet(u_local, 0.0);
         DMGlobalToLocal(dm, displacement_, INSERT_VALUES, u_local);
-        VecAXPY(u_local, 1.0, model_->imposed_solution());
+        VecAXPY(u_local, 1.0, model_->prescribed());
 
         std::forward<Fn>(fn)(u_local);
 
@@ -43,7 +43,7 @@ public:
     void sync_state_vector() const
     {
         with_total_local_displacement_([&](Vec u_local) {
-            VecCopy(u_local, model_->state_vector());
+            VecCopy(u_local, model_->displacement());
         });
     }
 
@@ -51,9 +51,9 @@ public:
     {
         with_total_local_displacement_([&](Vec u_local) {
             for (auto& elem : model_->elements()) {
-                elem.commit_material_state(u_local);
+                elem.commit(u_local);
             }
-            VecCopy(u_local, model_->state_vector());
+            VecCopy(u_local, model_->displacement());
         });
     }
 
@@ -64,7 +64,7 @@ public:
         }
 
         for (auto& elem : model_->elements()) {
-            elem.revert_material_state();
+            elem.revert();
         }
     }
 };

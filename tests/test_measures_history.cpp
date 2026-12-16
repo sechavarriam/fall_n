@@ -295,10 +295,10 @@ CycleResult drive_element(const Material<mat::Solid3D>& material, double amplitu
                         0.0, 0.0, direction[2];
 
     Vec u = nullptr;
-    VecDuplicate(model.state_vector(), &u);
+    VecDuplicate(model.displacement(), &u);
     const auto impose = [&](double factor) {
         for (std::size_t n = 0; n < 8; ++n) {
-            const auto& node = model.get_domain().node(n);
+            const auto& node = model.domain().node(n);
             const Eigen::Vector3d x{node.coord(0), node.coord(1), node.coord(2)};
             const Eigen::Vector3d value = factor * amplitude * strain_direction * x;
             for (std::size_t c = 0; c < 3; ++c) {
@@ -307,7 +307,7 @@ CycleResult drive_element(const Material<mat::Solid3D>& material, double amplitu
         }
         VecAssemblyBegin(u);
         VecAssemblyEnd(u);
-        return element.extract_element_dofs(u);
+        return element.gather(u);
     };
 
     CycleResult result;
@@ -323,7 +323,7 @@ CycleResult drive_element(const Material<mat::Solid3D>& material, double amplitu
         k.set_strain(strain);
         const auto sigma = point.stress(k);
         const Vector6 stress = sigma.components();
-        const Eigen::VectorXd f = element.compute_internal_force_vector(u_e);
+        const Eigen::VectorXd f = element.internal_force(u_e);
 
         const double gap = (f - uniform_stress_forces(stress)).norm();
         result.force_gap = std::max(result.force_gap, gap);
@@ -335,7 +335,7 @@ CycleResult drive_element(const Material<mat::Solid3D>& material, double amplitu
         result.work += 0.5 * (f + previous_f).dot(u_e - previous_u);
         result.reference_work += 0.5 * (stress + previous_stress).dot(strain - previous_strain);
 
-        element.commit_material_state(u);
+        element.commit(u);
         point.commit(k);
         previous_u = u_e;
         previous_f = f;

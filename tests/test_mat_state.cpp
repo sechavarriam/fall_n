@@ -285,15 +285,15 @@ struct BarPair {
         domain.build();
 
         std::vector<fall_n::elem::FEM_Element> elements;
-        elements.emplace_back(fall_n::elem::TrussElement<3>{&domain.cell(0), bar_material(first_yield), bar_area});
-        elements.emplace_back(fall_n::elem::TrussElement<3>{&domain.cell(1), bar_material(second_yield), bar_area});
+        elements.emplace_back(fall_n::elem::Truss<3>{&domain.cell(0), bar_material(first_yield), bar_area});
+        elements.emplace_back(fall_n::elem::Truss<3>{&domain.cell(1), bar_material(second_yield), bar_area});
         model = std::make_unique<TrussModel>(domain, std::move(elements));
         model->fix_node(1);
         model->fix_node(2);
-        model->constrain_dof(0, 1);
-        model->constrain_dof(0, 2);
+        model->prescribe(0, 1);
+        model->prescribe(0, 2);
         model->setup();
-        model->apply_node_force(0, load, 0.0, 0.0);
+        model->add_load(0, load, 0.0, 0.0);
 
         solver = std::make_unique<TrussSolver>(model.get());
         solver->set_incremental_logging(false);

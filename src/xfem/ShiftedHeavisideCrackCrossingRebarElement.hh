@@ -515,12 +515,12 @@ public:
         return geometry_->num_nodes();
     }
 
-    [[nodiscard]] constexpr std::size_t num_integration_points() const noexcept
+    [[nodiscard]] constexpr std::size_t num_points() const noexcept
     {
         return 1;
     }
 
-    [[nodiscard]] constexpr PetscInt sieve_id() const noexcept
+    [[nodiscard]] constexpr PetscInt plex_id() const noexcept
     {
         return geometry_->plex_id();
     }
@@ -529,7 +529,7 @@ public:
     [[nodiscard]] double gauge_length() const noexcept { return gauge_length_; }
     [[nodiscard]] const Eigen::Vector3d& axis() const noexcept { return axis_; }
 
-    void set_num_dof_in_nodes() noexcept
+    void declare_dofs() noexcept
     {
         for (std::size_t node = 0; node < num_nodes(); ++node) {
             if (std::abs(shape_(node)) <= options_.minimum_shape_weight) {
@@ -544,7 +544,7 @@ public:
         }
     }
 
-    [[nodiscard]] Eigen::VectorXd extract_element_dofs(Vec u_local)
+    [[nodiscard]] Eigen::VectorXd gather(Vec u_local)
     {
         ensure_dof_cache_();
         Eigen::VectorXd u_e(dof_indices_.size());
@@ -558,7 +558,7 @@ public:
         return u_e;
     }
 
-    [[nodiscard]] Eigen::VectorXd compute_internal_force_vector(
+    [[nodiscard]] Eigen::VectorXd internal_force(
         const Eigen::VectorXd& u_e)
     {
         ensure_dof_cache_();
@@ -569,7 +569,7 @@ public:
         return local_force_vector_(u_e);
     }
 
-    [[nodiscard]] Eigen::MatrixXd compute_tangent_stiffness_matrix(
+    [[nodiscard]] Eigen::MatrixXd K_T(
         const Eigen::VectorXd& u_e)
     {
         ensure_dof_cache_();
@@ -605,10 +605,10 @@ public:
         return stiffness_mn_per_m * (G * G.transpose());
     }
 
-    void compute_internal_forces(Vec u_local, Vec f_local)
+    void add_internal_force(Vec u_local, Vec f_local)
     {
-        const auto u_e = extract_element_dofs(u_local);
-        const auto f_e = compute_internal_force_vector(u_e);
+        const auto u_e = gather(u_local);
+        const auto f_e = internal_force(u_e);
         if (!dof_indices_.empty()) {
             VecSetValues(
                 f_local,
@@ -619,10 +619,10 @@ public:
         }
     }
 
-    void inject_tangent_stiffness(Vec u_local, Mat K)
+    void add_K_T(Vec u_local, Mat K)
     {
-        const auto u_e = extract_element_dofs(u_local);
-        const auto K_e = compute_tangent_stiffness_matrix(u_e);
+        const auto u_e = gather(u_local);
+        const auto K_e = K_T(u_e);
         if (!dof_indices_.empty()) {
             const Eigen::Matrix<double,
                                 Eigen::Dynamic,
@@ -640,7 +640,7 @@ public:
         }
     }
 
-    void inject_K(Mat K)
+    void add_K(Mat K)
     {
         const auto K_e = initial_stiffness_matrix();
         if (!dof_indices_.empty()) {
@@ -660,9 +660,9 @@ public:
         }
     }
 
-    void commit_material_state(Vec u_local)
+    void commit(Vec u_local)
     {
-        const auto u_e = extract_element_dofs(u_local);
+        const auto u_e = gather(u_local);
         if (law_kind_ == CrackCrossingRebarBridgeLawKind::bounded_slip) {
             bounded_slip_state_ = bridge_response_(u_e).bounded_state;
             return;
@@ -672,20 +672,20 @@ public:
         material_->set_strain(eps);
     }
 
-    void revert_material_state()
+    void revert()
     {
         if (material_.has_value()) {
             material_->revert();
         }
     }
 
-    [[nodiscard]] const std::vector<PetscInt>& get_dof_indices()
+    [[nodiscard]] const std::vector<PetscInt>& dofs()
     {
         ensure_dof_cache_();
         return dof_indices_;
     }
 
-    [[nodiscard]] std::vector<elem::GaussFieldRecord> collect_gauss_fields(
+    [[nodiscard]] std::vector<elem::PointRecord> fields(
         const Eigen::VectorXd& u_e) const
     {
         auto& self =
@@ -693,7 +693,7 @@ public:
         const auto eps = self.strain_state_(u_e);
         const auto response = self.bridge_response_(u_e);
 
-        elem::GaussFieldRecord rec;
+        elem::PointRecord rec;
         rec.strain = {eps.components(), 0.0, 0.0, 0.0, 0.0, 0.0};
         rec.stress = {
             response.equivalent_stress_mpa,
@@ -703,17 +703,17 @@ public:
             0.0,
             0.0};
         if (material_.has_value()) {
-            rec.snapshot = material_->field_snapshot();
+            rec.fields = material_->field_snapshot();
         }
         return {std::move(rec)};
     }
 
-    [[nodiscard]] std::vector<elem::GaussFieldRecord> collect_gauss_fields(
+    [[nodiscard]] std::vector<elem::PointRecord> fields(
         Vec u_local) const
     {
         auto& self =
             const_cast<ShiftedHeavisideCrackCrossingRebarElement&>(*this);
-        return collect_gauss_fields(self.extract_element_dofs(u_local));
+        return fields(self.gather(u_local));
     }
 };
 

@@ -110,9 +110,9 @@ struct DisplacementControl {
 
         // Update each controlled DOF to p · target
         for (const auto& [node, dof, target] : controlled_dofs) {
-            model->set_imposed_value_unassembled(node, dof, p * target);
+            model->queue_prescribed(node, dof, p * target);
         }
-        model->finalize_imposed_solution();
+        model->flush_prescribed();
     }
 };
 

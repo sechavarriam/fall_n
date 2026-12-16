@@ -72,7 +72,7 @@ bool write_gauss_state_vtu(const std::string& path, const ModelT& model)
     int element_id = 0;
     for (const auto& element : model.elements()) {
         for (const auto& gp :
-             element.gauss_point_snapshots(model.state_vector())) {
+             element.point_snapshots(model.displacement())) {
             const auto stress_range = principal_range(gp.stress, 1.0);
             const auto strain_range = principal_range(gp.strain, 0.5);
             rows.push_back(Row{
@@ -89,7 +89,7 @@ bool write_gauss_state_vtu(const std::string& path, const ModelT& model)
                 .strain_min = strain_range.first,
                 .num_cracks = gp.num_cracks,
                 .crack_closed = gp.crack_closed[0] ? 1 : 0,
-                .damage_available = gp.damage_scalar_available ? 1 : 0,
+                .damage_available = gp.has_damage ? 1 : 0,
                 .element_id = element_id});
         }
         ++element_id;

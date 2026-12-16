@@ -101,8 +101,8 @@ static constexpr std::size_t NDOF = 6;
 using StructPolicy = SingleElementPolicy<elem::StructuralElement>;
 using StructModel  =
     Model<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
-using BeamElemT2 = elem::BeamElement<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
-using ShellElemT = elem::MITC16Shell<>;
+using BeamElemT2 = elem::Beam<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
+using ShellElemT = elem::MITC16<>;
 
 inline void write_csv(const std::string& path,
                       const std::vector<StepRecord>& records)
@@ -152,12 +152,12 @@ inline double extract_base_shear_x(const ModelT& model,
                                    const std::vector<std::size_t>& base_nodes)
 {
     Vec f_int;
-    VecDuplicate(model.state_vector(), &f_int);
+    VecDuplicate(model.displacement(), &f_int);
     VecSet(f_int, 0.0);
 
     auto& mut_model = const_cast<ModelT&>(model);
     for (auto& elem : mut_model.elements()) {
-        elem.compute_internal_forces(model.state_vector(), f_int);
+        elem.add_internal_force(model.displacement(), f_int);
     }
     VecAssemblyBegin(f_int);
     VecAssemblyEnd(f_int);
@@ -166,7 +166,7 @@ inline double extract_base_shear_x(const ModelT& model,
     for (auto nid : base_nodes) {
         PetscScalar val;
         PetscInt idx = static_cast<PetscInt>(
-            model.get_domain().node(nid).dofs()[0]);
+            model.domain().node(nid).dofs()[0]);
         VecGetValues(f_int, 1, &idx, &val);
         shear += val;
     }

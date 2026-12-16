@@ -212,7 +212,7 @@ static std::vector<StepRecord> run_v2_beam_impl(
     std::println("\n  V2 Phase 3: TimoshenkoBeamN<{}>  ({}-node beam, {} GPs)",
                  N, N, N - 1);
 
-    using BeamPolicy = SingleElementPolicy<elem::TimoshenkoBeamN<N>>;
+    using BeamPolicy = SingleElementPolicy<elem::TimoshenkoBeam<N>>;
     using BeamModel  =
         Model<mat::Timoshenko3D, kin::SmallStrain, NDOF, BeamPolicy>;
 
@@ -238,15 +238,15 @@ static std::vector<StepRecord> run_v2_beam_impl(
 
     auto col_mat = make_v2_column_section();
 
-    elem::TimoshenkoBeamN<N> beam_elem{&geom, col_mat};
-    std::vector<elem::TimoshenkoBeamN<N>> elems;
+    elem::TimoshenkoBeam<N> beam_elem{&geom, col_mat};
+    std::vector<elem::TimoshenkoBeam<N>> elems;
     elems.push_back(std::move(beam_elem));
 
     BeamModel model{domain, std::move(elems)};
-    model.constrain_node(0, {0, 0, 0, 0, 0, 0});
+    model.prescribe(0, {0, 0, 0, 0, 0, 0});
 
     const std::size_t top_node = N - 1;
-    model.constrain_dof(top_node, 0, 0.0);
+    model.prescribe(top_node, 0, 0.0);
     model.setup();
 
     PetscOptionsSetValue(nullptr, "-snes_linesearch_type", "bt");
@@ -279,7 +279,7 @@ static std::vector<StepRecord> run_v2_beam_impl(
     auto scheme = fall_n::make_control(
         [top_node, &cfg](double p, Vec /*f_full*/, Vec f_ext, BeamModel* m) {
             VecSet(f_ext, 0.0);
-            m->update_imposed_value(top_node, 0, cfg.displacement(p));
+            m->set_prescribed(top_node, 0, cfg.displacement(p));
         });
 
     const bool ok =
@@ -388,7 +388,7 @@ static std::vector<StepRecord> run_v2_continuum_impl(
                                          mat::InelasticUpdate{}};
 
     using HexElem =
-        elem::ContinuumElement<mat::Solid3D, 3, kin::SmallStrain>;
+        elem::Continuum<mat::Solid3D, 3, kin::SmallStrain>;
     using MixedModel =
         Model<mat::Solid3D, kin::SmallStrain, 3,
               MultiElementPolicy>;
@@ -407,7 +407,7 @@ static std::vector<StepRecord> run_v2_continuum_impl(
         const std::size_t bar_idx = (i - result.bar_range.first) / nz;
         const double area = rebar_spec.bars[bar_idx].area;
         elements.emplace_back(
-            elem::TrussElement<3>{&domain.cell(i), steel_mat, area});
+            elem::Truss<3>{&domain.cell(i), steel_mat, area});
     }
 
     MixedModel model{domain, std::move(elements)};
@@ -417,7 +417,7 @@ static std::vector<StepRecord> run_v2_continuum_impl(
     for (auto nid : face_min) {
         if (domain.node(static_cast<std::size_t>(nid)).num_dofs() == 0)
             continue;
-        model.constrain_node(static_cast<std::size_t>(nid), {0.0, 0.0, 0.0});
+        model.prescribe(static_cast<std::size_t>(nid), {0.0, 0.0, 0.0});
     }
 
     {
@@ -426,11 +426,11 @@ static std::vector<StepRecord> run_v2_continuum_impl(
         for (std::size_t b = 0; b < num_bars; ++b) {
             const auto rnid = static_cast<std::size_t>(
                 result.embeddings[b * rpb].node);
-            model.constrain_node(rnid, {0.0, 0.0, 0.0});
+            model.prescribe(rnid, {0.0, 0.0, 0.0});
 
             const auto rnid_top = static_cast<std::size_t>(
                 result.embeddings[b * rpb + rpb - 1].node);
-            model.constrain_node(rnid_top, {0.0, 0.0, 0.0});
+            model.prescribe(rnid_top, {0.0, 0.0, 0.0});
         }
     }
 
@@ -438,7 +438,7 @@ static std::vector<StepRecord> run_v2_continuum_impl(
     for (auto nid : face_max) {
         if (domain.node(static_cast<std::size_t>(nid)).num_dofs() == 0)
             continue;
-        model.constrain_dof(static_cast<std::size_t>(nid), 0, 0.0);
+        model.prescribe(static_cast<std::size_t>(nid), 0, 0.0);
     }
 
     model.setup();
@@ -535,7 +535,7 @@ static std::vector<StepRecord> run_v2_continuum_impl(
             VecSet(f_ext, 0.0);
             const double d = cfg.displacement(p);
             for (auto nid : top_nodes) {
-                m->update_imposed_value(nid, 0, d);
+                m->set_prescribed(nid, 0, d);
             }
         });
 
@@ -599,7 +599,7 @@ std::vector<StepRecord> run_v2_fe2(
     // with one RVE at the base section.
     constexpr std::size_t N_MACRO = 3;
 
-    using BeamPolicy = SingleElementPolicy<elem::TimoshenkoBeamN<N_MACRO>>;
+    using BeamPolicy = SingleElementPolicy<elem::TimoshenkoBeam<N_MACRO>>;
     using BeamModel  =
         Model<mat::Timoshenko3D, kin::SmallStrain, NDOF, BeamPolicy>;
 
@@ -626,15 +626,15 @@ std::vector<StepRecord> run_v2_fe2(
 
     auto col_mat = make_v2_column_section();
 
-    elem::TimoshenkoBeamN<N_MACRO> beam_elem{&geom, col_mat};
-    std::vector<elem::TimoshenkoBeamN<N_MACRO>> elems;
+    elem::TimoshenkoBeam<N_MACRO> beam_elem{&geom, col_mat};
+    std::vector<elem::TimoshenkoBeam<N_MACRO>> elems;
     elems.push_back(std::move(beam_elem));
 
     BeamModel model{macro_domain, std::move(elems)};
-    model.constrain_node(0, {0, 0, 0, 0, 0, 0});
+    model.prescribe(0, {0, 0, 0, 0, 0, 0});
 
     const std::size_t top_node = N_MACRO - 1;
-    model.constrain_dof(top_node, 0, 0.0);
+    model.prescribe(top_node, 0, 0.0);
     model.setup();
 
     // --- Sub-model specification ---
@@ -698,7 +698,7 @@ std::vector<StepRecord> run_v2_fe2(
 
         // --- Extract initial kinematics (zero state) for sub-model mesh ---
         auto& beam = model.elements()[0];
-        auto u_zero = beam.local_state_vector(model.state_vector());
+        auto u_zero = beam.local_dofs(model.displacement());
 
         auto kin_A_init = extract_section_kinematics(beam, u_zero, -1.0);
         auto kin_B_init = extract_section_kinematics(beam, u_zero, +1.0);
@@ -771,7 +771,7 @@ std::vector<StepRecord> run_v2_fe2(
         auto scheme = fall_n::make_control(
             [top_node, &cfg](double p, Vec, Vec f_ext, BeamModel* m) {
                 VecSet(f_ext, 0.0);
-                m->update_imposed_value(top_node, 0, cfg.displacement(p));
+                m->set_prescribed(top_node, 0, cfg.displacement(p));
             });
 
         nl.begin_incremental(cfg.total_steps(), cfg.max_bisections, scheme);
@@ -792,7 +792,7 @@ std::vector<StepRecord> run_v2_fe2(
             records.push_back({step, p, d, shear});
 
             // --- Downscale: push macro kinematics into 3D sub-model ---
-            auto u_loc = beam.local_state_vector(model.state_vector());
+            auto u_loc = beam.local_dofs(model.displacement());
             auto kin_A = extract_section_kinematics(beam, u_loc, -1.0);
             auto kin_B = extract_section_kinematics(beam, u_loc, +1.0);
             kin_A.E  = v2::EC_COL;  kin_A.G = v2::GC_COL;

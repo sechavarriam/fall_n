@@ -39,14 +39,14 @@ template <class MaterialPolicy, std::size_t PointDim = MaterialPolicy::dim>
 class MaterialSection {
 
     using ConstitutiveHandleT = fall_n::Material<MaterialPolicy>;
-    using MaterialT           = ConstitutiveHandleT; // legacy local alias
+    using material_type           = ConstitutiveHandleT; // legacy local alias
     using strain_type      = typename MaterialPolicy::StateVariableT;
     using stress_type             = typename MaterialPolicy::stress_type;
 
-    static constexpr std::size_t num_strain_components =
+    static constexpr std::size_t num_components =
         strain_type::num_components;
-    using TangentMatrixT = Eigen::Matrix<double,
-        num_strain_components, num_strain_components>;
+    using tangent_type = Eigen::Matrix<double,
+        num_components, num_components>;
 
     static constexpr std::size_t material_dim = MaterialPolicy::dim;
 
@@ -54,7 +54,7 @@ class MaterialSection {
 
     fall_n::geom::IntegrationPoint<PointDim>* integration_point_{nullptr};
 
-    MaterialT material_;
+    material_type material_;
 
     // ── Homogenized tangent override (for FE² coupling) ─────────────
     //  When set, tangent() and compute_response() use the override
@@ -64,9 +64,9 @@ class MaterialSection {
     //    sigma(epsilon) = force_override_ + tangent_override_ * (epsilon - strain_override_)
     //  where strain_override_ is the section strain at which force_override_
     //  and tangent_override_ were computed (set together via set_force_override).
-    std::optional<TangentMatrixT> tangent_override_{};
-    std::optional<Eigen::Vector<double, num_strain_components>> force_override_{};
-    std::optional<Eigen::Vector<double, num_strain_components>> strain_override_{};
+    std::optional<tangent_type> tangent_override_{};
+    std::optional<Eigen::Vector<double, num_components>> force_override_{};
+    std::optional<Eigen::Vector<double, num_components>> strain_override_{};
     // ↑ Type-erased section constitutive relation (e.g. TimoshenkoBeamSection3D
     //   wrapped in Material<TimoshenkoBeam3D>).  Includes the UpdateStrategy.
 
@@ -101,9 +101,9 @@ public:
     [[nodiscard]] auto stress(const strain_type& k) const {
         if (force_override_) {
             // Linearized response: sigma = sigma_0 + D_hom * (epsilon - epsilon_0)
-            Eigen::Vector<double, num_strain_components> sigma_vec = *force_override_;
+            Eigen::Vector<double, num_components> sigma_vec = *force_override_;
             if (tangent_override_ && strain_override_) {
-                Eigen::Vector<double, num_strain_components> eps = k.components();
+                Eigen::Vector<double, num_components> eps = k.components();
                 sigma_vec += (*tangent_override_) * (eps - *strain_override_);
             }
             stress_type sigma;
@@ -121,7 +121,7 @@ public:
     // ── FE² coupling: homogenized override ──────────────────────────
 
     /// Set a homogenized tangent that bypasses the material model.
-    void set_tangent_override(const TangentMatrixT& D_hom) {
+    void override_tangent(const tangent_type& D_hom) {
         tangent_override_ = D_hom;
     }
 
@@ -129,9 +129,9 @@ public:
     /// reference strain at which they were computed.  The linearized 
     /// response sigma_0 + D_hom*(epsilon - epsilon_0) is used during
     /// the macro Newton–Raphson to keep forces consistent with the tangent.
-    void set_force_override(
-        const Eigen::Vector<double, num_strain_components>& f_hom,
-        const Eigen::Vector<double, num_strain_components>& strain_ref)
+    void override_forces(
+        const Eigen::Vector<double, num_components>& f_hom,
+        const Eigen::Vector<double, num_components>& strain_ref)
     {
         force_override_  = f_hom;
         strain_override_ = strain_ref;
@@ -165,16 +165,16 @@ public:
 
     // ── Binding ─────────────────────────────────────────────────────────
 
-    void bind_integration_point(fall_n::geom::IntegrationPoint<PointDim>& pt) {
+    void bind(fall_n::geom::IntegrationPoint<PointDim>& pt) {
         integration_point_ = &pt;
     }
 
-    [[nodiscard]] bool has_integration_point() const noexcept { return integration_point_ != nullptr; }
+    [[nodiscard]] bool is_bound() const noexcept { return integration_point_ != nullptr; }
 
     [[nodiscard]] fall_n::geom::IntegrationPoint<PointDim>*       integration_point()       noexcept { return integration_point_; }
     [[nodiscard]] const fall_n::geom::IntegrationPoint<PointDim>* integration_point() const noexcept { return integration_point_; }
 
-    [[nodiscard]] fall_n::mat::SectionSnapshot section_snapshot() const {
+    [[nodiscard]] fall_n::mat::SectionSnapshot snapshot() const {
         return material_.section_snapshot();
     }
 
@@ -201,7 +201,7 @@ public:
 
     // ── Constructors ────────────────────────────────────────────────────
 
-    explicit MaterialSection(MaterialT material) : material_{std::move(material)} {}
+    explicit MaterialSection(material_type material) : material_{std::move(material)} {}
 
     MaterialSection() = default;
     ~MaterialSection() = default;

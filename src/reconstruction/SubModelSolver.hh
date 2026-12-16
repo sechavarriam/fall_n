@@ -316,10 +316,10 @@ public:
 
         // ── 3. Apply Dirichlet BCs from beam kinematics (both end faces)
         for (const auto& [nid, u] : sub.bc_min_z)
-            M.constrain_node(nid, {u[0], u[1], u[2]});
+            M.prescribe(nid, {u[0], u[1], u[2]});
 
         for (const auto& [nid, u] : sub.bc_max_z)
-            M.constrain_node(nid, {u[0], u[1], u[2]});
+            M.prescribe(nid, {u[0], u[1], u[2]});
 
         M.setup();
 
@@ -340,8 +340,8 @@ public:
 
         // Save a snapshot of the full imposed displacement vector
         Vec u_full;
-        VecDuplicate(M.imposed_solution(), &u_full);
-        VecCopy(M.imposed_solution(), u_full);
+        VecDuplicate(M.prescribed(), &u_full);
+        VecCopy(M.prescribed(), u_full);
 
         constexpr int NUM_STEPS    = 20;
         constexpr int MAX_BISECT   = 8;
@@ -349,8 +349,8 @@ public:
         auto displacement_scheme = fall_n::make_control(
             [&u_full](double p, Vec /*f_full*/, Vec f_ext, auto* model) {
                 VecSet(f_ext, 0.0);                        // no body forces
-                VecCopy(u_full, model->imposed_solution()); // restore full BCs
-                VecScale(model->imposed_solution(), p);     // scale to p·u_bc
+                VecCopy(u_full, model->prescribed()); // restore full BCs
+                VecScale(model->prescribed(), p);     // scale to p·u_bc
             });
 
         bool ok = nl.solve_incremental(NUM_STEPS, MAX_BISECT, displacement_scheme);
@@ -364,12 +364,12 @@ public:
         // Max displacement component
         const PetscScalar* arr;
         PetscInt n;
-        VecGetLocalSize(M.state_vector(), &n);
-        VecGetArrayRead(M.state_vector(), &arr);
+        VecGetLocalSize(M.displacement(), &n);
+        VecGetArrayRead(M.displacement(), &arr);
         for (PetscInt i = 0; i < n; ++i)
             result.max_displacement = std::max(result.max_displacement,
                                                std::abs(arr[i]));
-        VecRestoreArrayRead(M.state_vector(), &arr);
+        VecRestoreArrayRead(M.displacement(), &arr);
 
         // ── 6. Volume-averaged stress/strain from material points ──────
         //
@@ -463,7 +463,7 @@ public:
             make_rebar_factory_(steel)->create();
 
         // ── 2. Build heterogeneous element vector ──────────────────
-        using HexElement = elem::ContinuumElement<Policy, NDOF, kin::SmallStrain>;
+        using HexElement = elem::Continuum<Policy, NDOF, kin::SmallStrain>;
 
         std::vector<elem::FEM_Element> all_elements;
         all_elements.reserve(sub.domain.num_cells());
@@ -480,7 +480,7 @@ public:
             std::size_t bar_idx = (i - rebar_range.first) / nz_sz;
             double area = rebar_areas[bar_idx];
             all_elements.emplace_back(
-                elem::TrussElement<3>{&sub.domain.cell(i), rebar_mat, area});
+                elem::Truss<3>{&sub.domain.cell(i), rebar_mat, area});
         }
 
         // ── 3. Build model with MultiElementPolicy ─────────────────
@@ -489,10 +489,10 @@ public:
 
         // ── 4. Apply Dirichlet BCs ─────────────────────────────────
         for (const auto& [nid, u] : sub.bc_min_z)
-            M.constrain_node(nid, {u[0], u[1], u[2]});
+            M.prescribe(nid, {u[0], u[1], u[2]});
 
         for (const auto& [nid, u] : sub.bc_max_z)
-            M.constrain_node(nid, {u[0], u[1], u[2]});
+            M.prescribe(nid, {u[0], u[1], u[2]});
 
         M.setup();
 
@@ -521,8 +521,8 @@ public:
         }
 
         Vec u_full;
-        VecDuplicate(M.imposed_solution(), &u_full);
-        VecCopy(M.imposed_solution(), u_full);
+        VecDuplicate(M.prescribed(), &u_full);
+        VecCopy(M.prescribed(), u_full);
 
         constexpr int NUM_STEPS  = 20;
         constexpr int MAX_BISECT = 8;
@@ -530,8 +530,8 @@ public:
         auto displacement_scheme = fall_n::make_control(
             [&u_full](double p, Vec /*f_full*/, Vec f_ext, auto* model) {
                 VecSet(f_ext, 0.0);
-                VecCopy(u_full, model->imposed_solution());
-                VecScale(model->imposed_solution(), p);
+                VecCopy(u_full, model->prescribed());
+                VecScale(model->prescribed(), p);
             });
 
         bool ok = nl.solve_incremental(NUM_STEPS, MAX_BISECT, displacement_scheme);
@@ -550,19 +550,19 @@ public:
         // Max displacement
         const PetscScalar* arr;
         PetscInt n;
-        VecGetLocalSize(M.state_vector(), &n);
-        VecGetArrayRead(M.state_vector(), &arr);
+        VecGetLocalSize(M.displacement(), &n);
+        VecGetArrayRead(M.displacement(), &arr);
         for (PetscInt i = 0; i < n; ++i)
             result.max_displacement = std::max(result.max_displacement,
                                                std::abs(arr[i]));
-        VecRestoreArrayRead(M.state_vector(), &arr);
+        VecRestoreArrayRead(M.displacement(), &arr);
 
         // Assemble internal forces at converged state
         Vec f_int;
-        VecDuplicate(M.state_vector(), &f_int);
+        VecDuplicate(M.displacement(), &f_int);
         VecSet(f_int, 0.0);
         for (auto& elem : M.elements())
-            elem.compute_internal_forces(M.state_vector(), f_int);
+            elem.add_internal_force(M.displacement(), f_int);
         VecAssemblyBegin(f_int);
         VecAssemblyEnd(f_int);
 

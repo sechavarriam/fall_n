@@ -46,7 +46,7 @@ namespace fall_n {
 template <typename MaterialPolicy,
           typename KinematicPolicy = kin::SmallStrain,
           std::size_t ndofs = MaterialPolicy::dim,
-          typename ElemPolicy = SingleElementPolicy<elem::ContinuumElement<MaterialPolicy, ndofs, KinematicPolicy>>>
+          typename ElemPolicy = SingleElementPolicy<elem::Continuum<MaterialPolicy, ndofs, KinematicPolicy>>>
 class LinearAnalysis
 {
     using ModelT = Model<MaterialPolicy, KinematicPolicy, ndofs, ElemPolicy>;
@@ -86,7 +86,7 @@ public:
     void setup_vector_sizes(){
         U.reset();
         F.reset();
-        FALL_N_PETSC_CHECK(DMCreateGlobalVector(model_->get_plex(), U.ptr()));
+        FALL_N_PETSC_CHECK(DMCreateGlobalVector(model_->dm(), U.ptr()));
         FALL_N_PETSC_CHECK(VecDuplicate(U.get(), F.ptr()));
         FALL_N_PETSC_CHECK(VecSet(U.get(), 0.0));
         FALL_N_PETSC_CHECK(VecSet(F.get(), 0.0));
@@ -94,15 +94,15 @@ public:
 
     void setup_matrix_sizes(){
         K.reset();
-        FALL_N_PETSC_CHECK(DMCreateMatrix(model_->get_plex(), K.ptr()));
+        FALL_N_PETSC_CHECK(DMCreateMatrix(model_->dm(), K.ptr()));
         FALL_N_PETSC_CHECK(MatSetOption(K.get(), MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
         FALL_N_PETSC_CHECK(MatZeroEntries(K.get()));
     }
 
     // F = f_ext - f_int(u_D) on the free DOFs, u_D being the imposed field.
     void set_RHS(){
-        DM dm = model_->get_plex();
-        FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, model_->force_vector(), ADD_VALUES, F.get()));
+        DM dm = model_->dm();
+        FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, model_->loads(), ADD_VALUES, F.get()));
 
         if (!has_imposed_values()) return;
 
@@ -113,7 +113,7 @@ public:
         FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &f_int_local));
         FALL_N_PETSC_CHECK(VecSet(f_int_local, 0.0));
         for (auto& element : model_->elements()) {
-            element.compute_internal_forces(model_->imposed_solution(), f_int_local);
+            element.add_internal_force(model_->prescribed(), f_int_local);
         }
 
         Vec f_int;
@@ -131,17 +131,17 @@ public:
     // Without imposed values the right-hand side is the nodal load alone.
     [[nodiscard]] bool has_imposed_values(){
         PetscReal local_max = 0.0;
-        FALL_N_PETSC_CHECK(VecNorm(model_->imposed_solution(), NORM_INFINITY, &local_max));
+        FALL_N_PETSC_CHECK(VecNorm(model_->prescribed(), NORM_INFINITY, &local_max));
         const PetscReal local_range[2] = {local_max, local_max};
         PetscReal global_range[2] = {0.0, 0.0};
         FALL_N_PETSC_CHECK(PetscGlobalMinMaxReal(
-            PetscObjectComm(reinterpret_cast<PetscObject>(model_->get_plex())),
+            PetscObjectComm(reinterpret_cast<PetscObject>(model_->dm())),
             local_range, global_range));
         return global_range[1] > 0.0;
     }
 
     void setup_solver(){
-        FALL_N_PETSC_CHECK(KSPSetDM(solver_.get(), model_->get_plex()));
+        FALL_N_PETSC_CHECK(KSPSetDM(solver_.get(), model_->dm()));
         // Direct LU by default, the linear part of the canonical nonlinear
         // solve profile. KSPSetFromOptions comes after it, so -ksp_type,
         // -pc_type and the tolerances in the options database still win.
@@ -152,9 +152,9 @@ public:
     }
 
     void commit_model_state(){
-        VecSet(model_->state_vector(), 0.0);
-        FALL_N_PETSC_CHECK(DMGlobalToLocal(model_->get_plex(), U.get(), INSERT_VALUES, model_->state_vector()));
-        VecAXPY        (model_->state_vector(), 1.0, model_->imposed_solution());
+        VecSet(model_->displacement(), 0.0);
+        FALL_N_PETSC_CHECK(DMGlobalToLocal(model_->dm(), U.get(), INSERT_VALUES, model_->displacement()));
+        VecAXPY        (model_->displacement(), 1.0, model_->prescribed());
     }
 
     /// Assembles and solves K u = f. Returns true and commits the model state
@@ -168,7 +168,7 @@ public:
         timer_.stop("setup");
 
         timer_.start("assembly");
-        model_->inject_K(K.get());
+        model_->add_K(K.get());
         timer_.stop("assembly");
 
         MatViewFromOptions(K.get(), nullptr, "-mat_view");
@@ -182,7 +182,7 @@ public:
 
         timer_.start("commit");
         commit_model_state();
-        model_->update_elements_state();
+        model_->update_strains();
         timer_.stop("commit");
         return true;
     }

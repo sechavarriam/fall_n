@@ -66,8 +66,8 @@ struct MITC4Fixture {
     }
 
     auto make_original() { return ShellElement<fall_n::mat::Shell3D>{&geom, material}; }
-    auto make_mitc4() { return fall_n::elem::MITC4Shell<>{&geom, material}; }
-    auto make_corot_mitc4() { return fall_n::elem::MITC4Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>{&geom, material}; }
+    auto make_mitc4() { return fall_n::elem::MITC4<>{&geom, material}; }
+    auto make_corot_mitc4() { return fall_n::elem::MITC4<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>{&geom, material}; }
 };
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -101,8 +101,8 @@ struct MITC9Fixture {
         geom.set_plex_id(0);
     }
 
-    auto make_element() { return fall_n::elem::MITC9Shell<>{&geom, material}; }
-    auto make_corot() { return fall_n::elem::MITC9Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>{&geom, material}; }
+    auto make_element() { return fall_n::elem::MITC9<>{&geom, material}; }
+    auto make_corot() { return fall_n::elem::MITC9<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>{&geom, material}; }
 };
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -149,8 +149,8 @@ struct MITC16Fixture {
         geom.set_plex_id(0);
     }
 
-    auto make_element() { return fall_n::elem::MITC16Shell<>{&geom, material}; }
-    auto make_corot() { return fall_n::elem::MITC16Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>{&geom, material}; }
+    auto make_element() { return fall_n::elem::MITC16<>{&geom, material}; }
+    auto make_corot() { return fall_n::elem::MITC16<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>{&geom, material}; }
 };
 
 // A free shell has 6 zero eigenvalues (rigid body modes) and no negative ones.
@@ -212,14 +212,14 @@ TEST_CASE("corotational MITC4 gives zero force at zero displacement") {
     auto elem = fix.make_corot_mitc4();
 
     Eigen::VectorXd u_zero = Eigen::VectorXd::Zero(24);
-    auto f = elem.compute_internal_force_vector(u_zero);
+    auto f = elem.internal_force(u_zero);
 
     double f_norm = f.norm();
     INFO("||f(u=0)|| = " << f_norm);
     CHECK(f_norm < 1e-12);
 
     // The tangent is symmetric at u = 0.
-    auto K = elem.compute_tangent_stiffness_matrix(u_zero);
+    auto K = elem.K_T(u_zero);
     CHECK(K.isApprox(K.transpose(), 1e-8));
 }
 
@@ -229,7 +229,7 @@ TEST_CASE("corotational MITC9 tangent stiffness at zero displacement") {
     auto elem = fix.make_corot();
 
     Eigen::VectorXd u_zero = Eigen::VectorXd::Zero(54);
-    auto K = elem.compute_tangent_stiffness_matrix(u_zero);
+    auto K = elem.K_T(u_zero);
 
     CHECK(K.isApprox(K.transpose(), 1e-8));
 
@@ -277,7 +277,7 @@ TEST_CASE("MITC9 internal force equals K u for a linear material") {
 
     auto K = elem.K();
     Eigen::VectorXd f_K = K * u;
-    auto f_int = elem.compute_internal_force_vector(u);
+    auto f_int = elem.internal_force(u);
 
     double diff = (f_K - f_int).norm();
     double rel = diff / f_K.norm();
@@ -297,7 +297,7 @@ TEST_CASE("MITC16 internal force equals K u for a linear material") {
 
     auto K = elem.K();
     Eigen::VectorXd f_K = K * u;
-    auto f_int = elem.compute_internal_force_vector(u);
+    auto f_int = elem.internal_force(u);
 
     double diff = (f_K - f_int).norm();
     double rel = diff / f_K.norm();
@@ -315,8 +315,8 @@ TEST_CASE("MITC9 strains and mid-surface translation are finite") {
     u_loc[4 * 6 + 2] = 0.001;  // small bending of center node
 
     // No NaN/Inf at any Gauss point
-    for (std::size_t gp = 0; gp < elem.num_integration_points(); ++gp) {
-        auto strain = elem.sample_generalized_strain_at_gp(gp, u_loc);
+    for (std::size_t gp = 0; gp < elem.num_points(); ++gp) {
+        auto strain = elem.point_strain(gp, u_loc);
         for (int i = 0; i < 8; ++i) {
             INFO("gp " << gp << ", component " << i);
             CHECK(std::isfinite(strain.components()[i]));
@@ -324,7 +324,7 @@ TEST_CASE("MITC9 strains and mid-surface translation are finite") {
     }
 
     // Sampling at an arbitrary point
-    auto u_mid = elem.sample_mid_surface_translation_local({0.0, 0.0}, u_loc);
+    auto u_mid = elem.local_translation({0.0, 0.0}, u_loc);
     CHECK(std::isfinite(u_mid[2]));
 }
 
@@ -336,8 +336,8 @@ TEST_CASE("MITC16 strains are finite") {
     Eigen::Vector<double, 96> u_loc = Eigen::Vector<double, 96>::Zero();
     u_loc[5 * 6 + 2] = 0.001;  // small bending
 
-    for (std::size_t gp = 0; gp < elem.num_integration_points(); ++gp) {
-        auto strain = elem.sample_generalized_strain_at_gp(gp, u_loc);
+    for (std::size_t gp = 0; gp < elem.num_points(); ++gp) {
+        auto strain = elem.point_strain(gp, u_loc);
         for (int i = 0; i < 8; ++i) {
             INFO("gp " << gp << ", component " << i);
             CHECK(std::isfinite(strain.components()[i]));
@@ -351,7 +351,7 @@ TEST_CASE("MITC9 consistent mass matrix") {
     auto elem = fix.make_element();
     elem.set_density(2.4e-3);
 
-    auto M = elem.compute_consistent_mass_matrix();
+    auto M = elem.consistent_mass();
     REQUIRE((M.rows() == 54 && M.cols() == 54));
 
     CHECK(M.isApprox(M.transpose(), 1e-10));
@@ -400,7 +400,7 @@ TEST_CASE("corotational MITC4 gives near-zero force under a rigid rotation") {
         u_rigid[i * 6 + 5] = theta;  // θz rotation
     }
 
-    auto f = elem.compute_internal_force_vector(u_rigid);
+    auto f = elem.internal_force(u_rigid);
     double f_norm = f.norm();
 
     INFO("||f(rigid rotation)|| = " << f_norm);
@@ -510,15 +510,15 @@ void check_in_plane_rigid_rotations() {
 
 
 TEST_CASE("MITC4 rigid rotations about in-plane axes are force-free on a distorted tilted element") {
-    check_in_plane_rigid_rotations<DistortedTiltedShellFixture<2, fall_n::elem::MITC4Shell<>>>();
+    check_in_plane_rigid_rotations<DistortedTiltedShellFixture<2, fall_n::elem::MITC4<>>>();
 }
 
 TEST_CASE("MITC9 rigid rotations about in-plane axes are force-free on a distorted tilted element") {
-    check_in_plane_rigid_rotations<DistortedTiltedShellFixture<3, fall_n::elem::MITC9Shell<>>>();
+    check_in_plane_rigid_rotations<DistortedTiltedShellFixture<3, fall_n::elem::MITC9<>>>();
 }
 
 TEST_CASE("MITC16 rigid rotations about in-plane axes are force-free on a distorted tilted element") {
-    check_in_plane_rigid_rotations<DistortedTiltedShellFixture<4, fall_n::elem::MITC16Shell<>>>();
+    check_in_plane_rigid_rotations<DistortedTiltedShellFixture<4, fall_n::elem::MITC16<>>>();
 }
 
 TEST_CASE("plain shell rigid rotations about in-plane axes are force-free on a distorted tilted element") {
@@ -544,7 +544,7 @@ Eigen::VectorXd mixed_state(Eigen::Index n, double u_amp, double r_amp) {
 // drilling state, which the membrane, bending and shear strains do not see.
 template <typename ShellElem>
 Eigen::VectorXd drilling_state(const ShellElem& elem, Eigen::Index n, double amp) {
-    const Eigen::Vector3d e3 = elem.rotation_matrix().row(2).transpose();
+    const Eigen::Vector3d e3 = elem.rotation().row(2).transpose();
     Eigen::VectorXd u = Eigen::VectorXd::Zero(n);
     for (Eigen::Index I = 0; 6 * I < n; ++I)
         u.segment<3>(6 * I + 3) = amp * (1.0 + 0.25 * static_cast<double>(I)) * e3;
@@ -562,7 +562,7 @@ void check_internal_force_is_K_u() {
 
     auto check = [&](const char* label, const Eigen::VectorXd& u) {
         const Eigen::VectorXd f_K   = K * u;
-        const Eigen::VectorXd f_int = elem.compute_internal_force_vector(u);
+        const Eigen::VectorXd f_int = elem.internal_force(u);
         const double rel = (f_K - f_int).norm() / f_K.norm();
         INFO(label << ": ||K u - f_int|| / ||K u|| = " << rel);
         CHECK(rel < 1e-10);
@@ -584,7 +584,7 @@ void check_corotational_rotation_columns() {
     const auto n = static_cast<Eigen::Index>(6 * Fixture::n);
     const Eigen::VectorXd u0 = mixed_state(n, 1.0e-4, 1.0e-3);
 
-    const Eigen::MatrixXd K_t = elem.compute_tangent_stiffness_matrix(u0);
+    const Eigen::MatrixXd K_t = elem.K_T(u0);
 
     constexpr double h = 1.0e-6;
     double worst = 0.0;
@@ -594,8 +594,8 @@ void check_corotational_rotation_columns() {
         Eigen::VectorXd u_minus = u0;
         u_plus[j]  += h;
         u_minus[j] -= h;
-        const Eigen::VectorXd f_plus  = elem.compute_internal_force_vector(u_plus);
-        const Eigen::VectorXd f_minus = elem.compute_internal_force_vector(u_minus);
+        const Eigen::VectorXd f_plus  = elem.internal_force(u_plus);
+        const Eigen::VectorXd f_minus = elem.internal_force(u_minus);
         const Eigen::VectorXd fd = (f_plus - f_minus) / (2.0 * h);
         worst = std::max(worst, (K_t.col(j) - fd).norm() / K_t.col(j).norm());
     }
@@ -623,7 +623,7 @@ void check_corotational_rigid_rotation_about_normal() {
         u.segment<3>(off + 3) = alpha * normal;
     }
 
-    const Eigen::VectorXd f = elem.compute_internal_force_vector(u);
+    const Eigen::VectorXd f = elem.internal_force(u);
     const Eigen::MatrixXd K = elem.K();
     const double r = f.norm() / (K.norm() * u.norm());
     INFO("|f| / (|K| |u|) under a rigid rotation about the normal = " << r);
@@ -634,15 +634,15 @@ void check_corotational_rigid_rotation_about_normal() {
 
 
 TEST_CASE("MITC4 internal force equals K u with drilling rotations on a distorted tilted element") {
-    check_internal_force_is_K_u<DistortedTiltedShellFixture<2, fall_n::elem::MITC4Shell<>>>();
+    check_internal_force_is_K_u<DistortedTiltedShellFixture<2, fall_n::elem::MITC4<>>>();
 }
 
 TEST_CASE("MITC9 internal force equals K u with drilling rotations on a distorted tilted element") {
-    check_internal_force_is_K_u<DistortedTiltedShellFixture<3, fall_n::elem::MITC9Shell<>>>();
+    check_internal_force_is_K_u<DistortedTiltedShellFixture<3, fall_n::elem::MITC9<>>>();
 }
 
 TEST_CASE("MITC16 internal force equals K u with drilling rotations on a distorted tilted element") {
-    check_internal_force_is_K_u<DistortedTiltedShellFixture<4, fall_n::elem::MITC16Shell<>>>();
+    check_internal_force_is_K_u<DistortedTiltedShellFixture<4, fall_n::elem::MITC16<>>>();
 }
 
 TEST_CASE("plain shell internal force equals K u with drilling rotations on a distorted tilted element") {
@@ -651,28 +651,28 @@ TEST_CASE("plain shell internal force equals K u with drilling rotations on a di
 }
 
 TEST_CASE("corotational MITC4 tangent matches the internal force along the rotations") {
-    check_corotational_rotation_columns<DistortedTiltedShellFixture<2, fall_n::elem::MITC4Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
+    check_corotational_rotation_columns<DistortedTiltedShellFixture<2, fall_n::elem::MITC4<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
 }
 
 TEST_CASE("corotational MITC9 tangent matches the internal force along the rotations") {
-    check_corotational_rotation_columns<DistortedTiltedShellFixture<3, fall_n::elem::MITC9Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
+    check_corotational_rotation_columns<DistortedTiltedShellFixture<3, fall_n::elem::MITC9<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
 }
 
 TEST_CASE("corotational MITC16 tangent matches the internal force along the rotations") {
-    check_corotational_rotation_columns<DistortedTiltedShellFixture<4, fall_n::elem::MITC16Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
+    check_corotational_rotation_columns<DistortedTiltedShellFixture<4, fall_n::elem::MITC16<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
 }
 
 TEST_CASE("corotational MITC4 rigid rotation about the normal is force-free on a distorted tilted element") {
     check_corotational_rigid_rotation_about_normal<
-        DistortedTiltedShellFixture<2, fall_n::elem::MITC4Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
+        DistortedTiltedShellFixture<2, fall_n::elem::MITC4<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
 }
 
 TEST_CASE("corotational MITC9 rigid rotation about the normal is force-free on a distorted tilted element") {
     check_corotational_rigid_rotation_about_normal<
-        DistortedTiltedShellFixture<3, fall_n::elem::MITC9Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
+        DistortedTiltedShellFixture<3, fall_n::elem::MITC9<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
 }
 
 TEST_CASE("corotational MITC16 rigid rotation about the normal is force-free on a distorted tilted element") {
     check_corotational_rigid_rotation_about_normal<
-        DistortedTiltedShellFixture<4, fall_n::elem::MITC16Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
+        DistortedTiltedShellFixture<4, fall_n::elem::MITC16<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
 }

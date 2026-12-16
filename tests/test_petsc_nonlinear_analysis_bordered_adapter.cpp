@@ -55,7 +55,7 @@ TEST_CASE("fixed-control bordered adapter closes an elastic load step")
     model.setup();
 
     for (const std::size_t node_id : {1ul, 3ul, 5ul, 7ul}) {
-        model.apply_node_force(node_id, 0.25, 0.0, 0.0);
+        model.add_load(node_id, 0.25, 0.0, 0.0);
     }
 
     fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> analysis{&model};
@@ -106,7 +106,7 @@ TEST_CASE("fixed-control bordered adapter closes an elastic load step")
                 .last_function_norm = result.residual_norm,
                 .last_solver_profile_label = "bordered-fixed-control-test"});
     PetscReal model_state_norm = 0.0;
-    VecNorm(model.state_vector(), NORM_2, &model_state_norm);
+    VecNorm(model.displacement(), NORM_2, &model_state_norm);
     CHECK(model_state_norm > 1.0e-12);
     CHECK(std::abs(analysis.current_time() - 1.0) < 1.0e-12);
 }

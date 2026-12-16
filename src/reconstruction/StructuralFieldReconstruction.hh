@@ -77,8 +77,8 @@ template <typename ElementT>
 struct StructuralReductionPolicy;
 
 template <typename BeamPolicy, typename AsmPolicy>
-struct StructuralReductionPolicy<elem::BeamElement<BeamPolicy, 3, AsmPolicy>> {
-    using ElementT      = elem::BeamElement<BeamPolicy, 3, AsmPolicy>;
+struct StructuralReductionPolicy<elem::Beam<BeamPolicy, 3, AsmPolicy>> {
+    using ElementT      = elem::Beam<BeamPolicy, 3, AsmPolicy>;
     using StateT        = typename BeamPolicy::StateVariableT;
     using ResultantT    = typename BeamPolicy::stress_type;
     using LocalStateT   = Eigen::Vector<double, 12>;
@@ -90,7 +90,7 @@ struct StructuralReductionPolicy<elem::BeamElement<BeamPolicy, 3, AsmPolicy>> {
     }
 
     static LocalStateT local_state(const ElementT& element, Vec state) {
-        return element.local_state_vector(state);
+        return element.local_dofs(state);
     }
 
     static SiteSampleT material_site(const ElementT& element,
@@ -100,16 +100,16 @@ struct StructuralReductionPolicy<elem::BeamElement<BeamPolicy, 3, AsmPolicy>> {
         SiteSampleT sample;
         const auto& geom = element.geometry();
         const auto xi = geom.xi(gp);
-        const auto& R = element.rotation_matrix();
+        const auto& R = element.rotation();
 
         sample.reference_position = Eigen::Map<const Eigen::Vector3d>(
             geom.position(xi).data());
         sample.displacement = to_global(
-            R, element.sample_centerline_translation_local(xi[0], u_loc));
+            R, element.local_translation(xi[0], u_loc));
         sample.frame = R.transpose();
-        sample.generalized_strain = element.sample_generalized_strain_at_gp(gp, u_loc);
-        sample.generalized_resultant = element.sample_resultants_at_gp(gp, u_loc);
-        sample.section_snapshot = element.sections()[gp].section_snapshot();
+        sample.generalized_strain = element.point_strain(gp, u_loc);
+        sample.generalized_resultant = element.point_resultants(gp, u_loc);
+        sample.section_snapshot = element.sections()[gp].snapshot();
         sample.site_index = gp;
         sample.weight = geom.weight(gp);
         return sample;
@@ -123,9 +123,9 @@ struct StructuralReductionPolicy<elem::BeamElement<BeamPolicy, 3, AsmPolicy>> {
         double z)
     {
         BeamFieldPoint3D out;
-        const auto& R = element.rotation_matrix();
+        const auto& R = element.rotation();
         const Eigen::Vector3d offset_local{0.0, y, z};
-        const auto theta = element.sample_rotation_vector_local(
+        const auto theta = element.local_rotation(
             element.geometry().xi(site.site_index)[0], u_loc);
         //  Tipo EXPLICITO, no auto. Con auto, u_local era una expresion de
         //  Eigen (CwiseBinaryOp) que guardaba referencias a dos temporales,
@@ -134,7 +134,7 @@ struct StructuralReductionPolicy<elem::BeamElement<BeamPolicy, 3, AsmPolicy>> {
         //  se evaluaba despues en to_global, sobre memoria ya liberada. GCC
         //  lo marcaba con -Wdangling-pointer en test_structural_reconstruction.
         const Eigen::Vector3d u_local =
-            element.sample_centerline_translation_local(
+            element.local_translation(
                 element.geometry().xi(site.site_index)[0], u_loc)
             + theta.cross(offset_local);
 
@@ -170,8 +170,8 @@ struct StructuralReductionPolicy<elem::BeamElement<BeamPolicy, 3, AsmPolicy>> {
 };
 
 template <std::size_t N, typename BeamPolicy, typename AsmPolicy>
-struct StructuralReductionPolicy<elem::TimoshenkoBeamN<N, BeamPolicy, AsmPolicy>> {
-    using ElementT      = elem::TimoshenkoBeamN<N, BeamPolicy, AsmPolicy>;
+struct StructuralReductionPolicy<elem::TimoshenkoBeam<N, BeamPolicy, AsmPolicy>> {
+    using ElementT      = elem::TimoshenkoBeam<N, BeamPolicy, AsmPolicy>;
     using StateT        = typename BeamPolicy::StateVariableT;
     using ResultantT    = typename BeamPolicy::stress_type;
     using LocalStateT   = Eigen::Vector<double, 6 * N>;
@@ -183,7 +183,7 @@ struct StructuralReductionPolicy<elem::TimoshenkoBeamN<N, BeamPolicy, AsmPolicy>
     }
 
     static LocalStateT local_state(const ElementT& element, Vec state) {
-        return element.local_state_vector(state);
+        return element.local_dofs(state);
     }
 
     static SiteSampleT material_site(const ElementT& element,
@@ -193,16 +193,16 @@ struct StructuralReductionPolicy<elem::TimoshenkoBeamN<N, BeamPolicy, AsmPolicy>
         SiteSampleT sample;
         const auto& geom = element.geometry();
         const auto xi = geom.xi(gp);
-        const auto& R = element.rotation_matrix();
+        const auto& R = element.rotation();
 
         sample.reference_position = Eigen::Map<const Eigen::Vector3d>(
             geom.position(xi).data());
         sample.displacement = to_global(
-            R, element.sample_centerline_translation_local(xi[0], u_loc));
+            R, element.local_translation(xi[0], u_loc));
         sample.frame = R.transpose();
-        sample.generalized_strain = element.sample_generalized_strain_at_gp(gp, u_loc);
-        sample.generalized_resultant = element.sample_resultants_at_gp(gp, u_loc);
-        sample.section_snapshot = element.sections()[gp].section_snapshot();
+        sample.generalized_strain = element.point_strain(gp, u_loc);
+        sample.generalized_resultant = element.point_resultants(gp, u_loc);
+        sample.section_snapshot = element.sections()[gp].snapshot();
         sample.site_index = gp;
         sample.weight = geom.weight(gp);
         return sample;
@@ -216,12 +216,12 @@ struct StructuralReductionPolicy<elem::TimoshenkoBeamN<N, BeamPolicy, AsmPolicy>
         double z)
     {
         BeamFieldPoint3D out;
-        const auto& R = element.rotation_matrix();
+        const auto& R = element.rotation();
         const auto xi = element.geometry().xi(site.site_index);
         const Eigen::Vector3d offset_local{0.0, y, z};
-        const auto theta = element.sample_rotation_vector_local(xi[0], u_loc);
+        const auto theta = element.local_rotation(xi[0], u_loc);
         const Eigen::Vector3d u_local =
-            element.sample_centerline_translation_local(xi[0], u_loc)
+            element.local_translation(xi[0], u_loc)
             + theta.cross(offset_local);
 
         out.reference_position = site.reference_position + to_global(R, offset_local);
@@ -261,12 +261,12 @@ struct StructuralReductionPolicy<elem::TimoshenkoBeamN<N, BeamPolicy, AsmPolicy>
         const mat::FiberSample& fiber)
     {
         FiberFieldPoint3D out;
-        const auto& R = element.rotation_matrix();
+        const auto& R = element.rotation();
         const auto xi = element.geometry().xi(site.site_index);
         const Eigen::Vector3d offset_local{0.0, fiber.y, fiber.z};
-        const auto theta = element.sample_rotation_vector_local(xi[0], u_loc);
+        const auto theta = element.local_rotation(xi[0], u_loc);
         const Eigen::Vector3d u_local =
-            element.sample_centerline_translation_local(xi[0], u_loc)
+            element.local_translation(xi[0], u_loc)
             + theta.cross(offset_local);
 
         out.reference_position = site.reference_position + to_global(R, offset_local);
@@ -295,7 +295,7 @@ struct StructuralReductionPolicy<ShellElement<ShellPolicy, AsmPolicy>> {
     }
 
     static LocalStateT local_state(const ElementT& element, Vec state) {
-        return element.local_state_vector(state);
+        return element.local_dofs(state);
     }
 
     static SiteSampleT material_site(const ElementT& element,
@@ -305,16 +305,16 @@ struct StructuralReductionPolicy<ShellElement<ShellPolicy, AsmPolicy>> {
         SiteSampleT sample;
         const auto& geom = element.geometry();
         const auto xi = geom.xi(gp);
-        const auto& R = element.rotation_matrix();
+        const auto& R = element.rotation();
 
         sample.reference_position = Eigen::Map<const Eigen::Vector3d>(
             geom.position(xi).data());
         sample.displacement = to_global(
-            R, element.sample_mid_surface_translation_local({xi[0], xi[1]}, u_loc));
+            R, element.local_translation({xi[0], xi[1]}, u_loc));
         sample.frame = R.transpose();
-        sample.generalized_strain = element.sample_generalized_strain_at_gp(gp, u_loc);
-        sample.generalized_resultant = element.sample_resultants_at_gp(gp, u_loc);
-        sample.section_snapshot = element.sections()[gp].section_snapshot();
+        sample.generalized_strain = element.point_strain(gp, u_loc);
+        sample.generalized_resultant = element.point_resultants(gp, u_loc);
+        sample.section_snapshot = element.sections()[gp].snapshot();
         sample.site_index = gp;
         sample.weight = geom.weight(gp);
         return sample;
@@ -328,20 +328,20 @@ struct StructuralReductionPolicy<ShellElement<ShellPolicy, AsmPolicy>> {
     {
         ShellFieldPoint3D out;
         const auto& geom = element.geometry();
-        const auto& R = element.rotation_matrix();
+        const auto& R = element.rotation();
 
         out.reference_position = Eigen::Map<const Eigen::Vector3d>(
             geom.position(xi).data());
-        auto mid_u = element.sample_mid_surface_translation_local(xi, u_loc);
-        const auto theta = element.sample_rotation_vector_local(xi, u_loc);
-        const auto membrane = element.sample_generalized_strain_local(xi, u_loc);
+        auto mid_u = element.local_translation(xi, u_loc);
+        const auto theta = element.local_rotation(xi, u_loc);
+        const auto membrane = element.strain_at(xi, u_loc);
 
         double thickness = 0.0;
         double E = 0.0;
         double nu = 0.0;
         double G = 0.0;
         if (!element.sections().empty()) {
-            const auto snapshot = element.sections().front().section_snapshot();
+            const auto snapshot = element.sections().front().snapshot();
             if (snapshot.has_shell()) {
                 thickness = snapshot.shell->thickness;
                 E = snapshot.shell->young_modulus;
@@ -390,9 +390,9 @@ struct StructuralReductionPolicy<ShellElement<ShellPolicy, AsmPolicy>> {
 template <std::size_t NNodes, typename ShellPolicy, typename MITCPolicy,
           typename KinematicPolicy, typename AsmPolicy>
 struct StructuralReductionPolicy<
-    elem::MITCShellElement<NNodes, ShellPolicy, MITCPolicy, KinematicPolicy, AsmPolicy>>
+    elem::Shell<NNodes, ShellPolicy, MITCPolicy, KinematicPolicy, AsmPolicy>>
 {
-    using ElementT      = elem::MITCShellElement<NNodes, ShellPolicy, MITCPolicy, KinematicPolicy, AsmPolicy>;
+    using ElementT      = elem::Shell<NNodes, ShellPolicy, MITCPolicy, KinematicPolicy, AsmPolicy>;
     using StateT        = typename ShellPolicy::StateVariableT;
     using ResultantT    = typename ShellPolicy::stress_type;
     using LocalStateT   = Eigen::Vector<double, 6 * NNodes>;
@@ -404,7 +404,7 @@ struct StructuralReductionPolicy<
     }
 
     static LocalStateT local_state(const ElementT& element, Vec state) {
-        return element.local_state_vector(state);
+        return element.local_dofs(state);
     }
 
     static SiteSampleT material_site(const ElementT& element,
@@ -414,16 +414,16 @@ struct StructuralReductionPolicy<
         SiteSampleT sample;
         const auto& geom = element.geometry();
         const auto xi = geom.xi(gp);
-        const auto& R = element.rotation_matrix();
+        const auto& R = element.rotation();
 
         sample.reference_position = Eigen::Map<const Eigen::Vector3d>(
             geom.position(xi).data());
         sample.displacement = to_global(
-            R, element.sample_mid_surface_translation_local({xi[0], xi[1]}, u_loc));
+            R, element.local_translation({xi[0], xi[1]}, u_loc));
         sample.frame = R.transpose();
-        sample.generalized_strain = element.sample_generalized_strain_at_gp(gp, u_loc);
-        sample.generalized_resultant = element.sample_resultants_at_gp(gp, u_loc);
-        sample.section_snapshot = element.sections()[gp].section_snapshot();
+        sample.generalized_strain = element.point_strain(gp, u_loc);
+        sample.generalized_resultant = element.point_resultants(gp, u_loc);
+        sample.section_snapshot = element.sections()[gp].snapshot();
         sample.site_index = gp;
         sample.weight = geom.weight(gp);
         return sample;
@@ -437,20 +437,20 @@ struct StructuralReductionPolicy<
     {
         ShellFieldPoint3D out;
         const auto& geom = element.geometry();
-        const auto& R = element.rotation_matrix();
+        const auto& R = element.rotation();
 
         out.reference_position = Eigen::Map<const Eigen::Vector3d>(
             geom.position(xi).data());
-        auto mid_u = element.sample_mid_surface_translation_local(xi, u_loc);
-        const auto theta = element.sample_rotation_vector_local(xi, u_loc);
-        const auto membrane = element.sample_generalized_strain_local(xi, u_loc);
+        auto mid_u = element.local_translation(xi, u_loc);
+        const auto theta = element.local_rotation(xi, u_loc);
+        const auto membrane = element.strain_at(xi, u_loc);
 
         double thickness = 0.0;
         double E = 0.0;
         double nu = 0.0;
         double G = 0.0;
         if (!element.sections().empty()) {
-            const auto snapshot = element.sections().front().section_snapshot();
+            const auto snapshot = element.sections().front().snapshot();
             if (snapshot.has_shell()) {
                 thickness = snapshot.shell->thickness;
                 E = snapshot.shell->young_modulus;

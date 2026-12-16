@@ -438,12 +438,12 @@ template <typename ModelT>
     std::size_t component)
 {
     Vec f_int;
-    VecDuplicate(model.state_vector(), &f_int);
+    VecDuplicate(model.displacement(), &f_int);
     VecSet(f_int, 0.0);
 
     auto& mut_model = const_cast<ModelT&>(model);
     for (auto& elem : mut_model.elements()) {
-        elem.compute_internal_forces(model.state_vector(), f_int);
+        elem.add_internal_force(model.displacement(), f_int);
     }
     VecAssemblyBegin(f_int);
     VecAssemblyEnd(f_int);
@@ -452,7 +452,7 @@ template <typename ModelT>
     for (auto nid : support_nodes) {
         PetscScalar val{};
         PetscInt idx = static_cast<PetscInt>(
-            model.get_domain().node(nid).dofs()[component]);
+            model.domain().node(nid).dofs()[component]);
         VecGetValues(f_int, 1, &idx, &val);
         shear += val;
     }
@@ -691,7 +691,7 @@ template <typename BeamModelT>
 {
     std::size_t count = 0;
     for (const auto& beam : model.elements()) {
-        count += beam.num_integration_points();
+        count += beam.num_points();
     }
     return count;
 }
@@ -738,10 +738,10 @@ extract_section_response_records(
 
     std::size_t section_gp = 0;
     for (const auto& beam : model.elements()) {
-        const auto u_loc = beam.local_state_vector(model.state_vector());
-        for (std::size_t gp = 0; gp < beam.num_integration_points(); ++gp) {
-            const auto strain = beam.sample_generalized_strain_at_gp(gp, u_loc);
-            const auto resultant = beam.sample_resultants_at_gp(gp, u_loc);
+        const auto u_loc = beam.local_dofs(model.displacement());
+        for (std::size_t gp = 0; gp < beam.num_points(); ++gp) {
+            const auto strain = beam.point_strain(gp, u_loc);
+            const auto resultant = beam.point_resultants(gp, u_loc);
             const auto tangent = beam.sections()[gp].tangent(strain);
 
             records.push_back({
@@ -787,10 +787,10 @@ extract_section_fiber_history_records(
 
     std::size_t section_gp = 0;
     for (const auto& beam : model.elements()) {
-        const auto u_loc = beam.local_state_vector(model.state_vector());
-        for (std::size_t gp = 0; gp < beam.num_integration_points(); ++gp) {
-            const auto strain = beam.sample_generalized_strain_at_gp(gp, u_loc);
-            const auto snapshot = beam.sections()[gp].section_snapshot();
+        const auto u_loc = beam.local_dofs(model.displacement());
+        for (std::size_t gp = 0; gp < beam.num_points(); ++gp) {
+            const auto strain = beam.point_strain(gp, u_loc);
+            const auto snapshot = beam.sections()[gp].snapshot();
             if (!snapshot.has_fibers()) {
                 throw std::runtime_error(
                     "Reduced RC structural baseline expected fiber-resolved "
@@ -899,7 +899,7 @@ template <typename BeamT>
     const Eigen::VectorXd& u_e)
 {
     auto frozen_beam = beam;
-    return frozen_beam.compute_internal_force_vector(u_e);
+    return frozen_beam.internal_force(u_e);
 }
 
 template <typename BeamT>
@@ -908,7 +908,7 @@ template <typename BeamT>
     const Eigen::VectorXd& u_e)
 {
     auto frozen_beam = beam;
-    return frozen_beam.compute_tangent_stiffness_matrix(u_e);
+    return frozen_beam.K_T(u_e);
 }
 
 template <typename BeamModelT>
@@ -928,9 +928,9 @@ make_section_tangent_audit_records(
 
     std::size_t section_gp = 0;
     for (const auto& beam : model.elements()) {
-        const auto u_loc = beam.local_state_vector(model.state_vector());
-        for (std::size_t gp = 0; gp < beam.num_integration_points(); ++gp) {
-            const auto strain = beam.sample_generalized_strain_at_gp(gp, u_loc);
+        const auto u_loc = beam.local_dofs(model.displacement());
+        for (std::size_t gp = 0; gp < beam.num_points(); ++gp) {
+            const auto strain = beam.point_strain(gp, u_loc);
             const auto tangent =
                 evaluate_section_tangent_from_frozen_state(beam.sections()[gp], strain);
 
@@ -1052,7 +1052,7 @@ make_element_tangent_audit_record(
     constexpr int dofs_per_node = 6;
 
     const auto& beam = model.elements().front();
-    const Eigen::VectorXd u_e = beam.extract_element_dofs(model.state_vector());
+    const Eigen::VectorXd u_e = beam.gather(model.displacement());
     const Eigen::VectorXd f_ref =
         evaluate_element_internal_force_from_frozen_state(beam, u_e);
     const Eigen::MatrixXd K_ref =
@@ -1231,13 +1231,13 @@ void append_runtime_observables(
     const double actual_tip_lateral_displacement =
         model.prescribed_value(top_node, 0);
     const double actual_tip_lateral_total_state_displacement =
-        query::nodal_dof_value(model, model.state_vector(), top_node, 0);
+        query::nodal_dof_value(model, model.displacement(), top_node, 0);
     const double prescribed_top_bending_rotation =
         model.prescribed_value(top_node, 4);
     const double actual_top_bending_rotation =
-        query::nodal_dof_value(model, model.state_vector(), top_node, 4);
+        query::nodal_dof_value(model, model.displacement(), top_node, 4);
     const double top_axial_displacement =
-        query::nodal_dof_value(model, model.state_vector(), top_node, 2);
+        query::nodal_dof_value(model, model.displacement(), top_node, 2);
     const double base_shear =
         extract_support_resultant_component(model, base_nodes, 0);
     const double base_axial_reaction =
@@ -1302,7 +1302,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
     analysis_timer.start();
 
     using QuadratureT = gauss::FamilyRule<QuadratureFamily, N - 1>;
-    using BeamElemT = elem::TimoshenkoBeamN<N>;
+    using BeamElemT = elem::TimoshenkoBeam<N>;
     using BeamPolicy = SingleElementPolicy<BeamElemT>;
     using BeamModel =
         Model<mat::Timoshenko3D, kin::SmallStrain, kReducedRCColumnNDoF, BeamPolicy>;
@@ -1350,20 +1350,20 @@ run_reduced_rc_column_small_strain_beam_case_impl(
     }
 
     BeamModel model{domain, std::move(elements)};
-    model.constrain_node(0, {0, 0, 0, 0, 0, 0});
+    model.prescribe(0, {0, 0, 0, 0, 0, 0});
 
     const std::size_t top_node = total_centerline_nodes - 1;
-    model.constrain_dof(top_node, 0, 0.0);
+    model.prescribe(top_node, 0, 0.0);
     if (spec.prescribes_top_bending_rotation()) {
         // On the current reduced-column beam slice, the column axis is z and
         // the imposed lateral drift is x, so the corresponding bending
         // rotation is theta_y (DOF 4).
-        model.constrain_dof(top_node, 4, 0.0);
+        model.prescribe(top_node, 4, 0.0);
     }
     model.setup();
 
     if (spec.axial_compression_force_mn != 0.0) {
-        model.apply_node_force(
+        model.add_load(
             top_node, 0.0, 0.0, -spec.axial_compression_force_mn, 0.0, 0.0, 0.0);
     }
 
@@ -1504,7 +1504,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
                                         double runtime_p) {
         fall_n::vtk::StructuralVTMExporter vtm{
             const_cast<BeamModel&>(m), vtk_beam_profile, vtk_shell_profile};
-        vtm.set_displacement(m.state_vector());
+        vtm.set_displacement(m.displacement());
         vtm.set_yield_strain(vtk_yield_strain);
         const auto file = std::format(
             "{}/vtk/column_{:06d}.vtm", spec.vtk_output_directory,
@@ -1620,13 +1620,13 @@ run_reduced_rc_column_small_strain_beam_case_impl(
         const double target_drift = target_drift_at(cfg, logical_p);
         const double actual_tip_lateral_displacement = m.prescribed_value(top_node, 0);
         const double actual_tip_lateral_total_state_displacement =
-            query::nodal_dof_value(m, m.state_vector(), top_node, 0);
+            query::nodal_dof_value(m, m.displacement(), top_node, 0);
         const double prescribed_top_bending_rotation =
             m.prescribed_value(top_node, 4);
         const double actual_top_bending_rotation =
-            query::nodal_dof_value(m, m.state_vector(), top_node, 4);
+            query::nodal_dof_value(m, m.displacement(), top_node, 4);
         const double top_axial_displacement =
-            query::nodal_dof_value(m, m.state_vector(), top_node, 2);
+            query::nodal_dof_value(m, m.displacement(), top_node, 2);
         const double base_shear =
             extract_support_resultant_component(m, base_nodes, 0);
         const double base_axial_reaction =
@@ -1709,17 +1709,17 @@ run_reduced_rc_column_small_strain_beam_case_impl(
                 runtime_p <= control_path.preload_completion_runtime_p()) {
                 VecCopy(f_full, f_ext);
                 VecScale(f_ext, control_path.preload_progress(runtime_p));
-                m->update_imposed_value(top_node, 0, 0.0);
+                m->set_prescribed(top_node, 0, 0.0);
                 if (spec.prescribes_top_bending_rotation()) {
-                    m->update_imposed_value(top_node, 4, 0.0);
+                    m->set_prescribed(top_node, 4, 0.0);
                 }
                 return;
             }
 
             VecCopy(f_full, f_ext);
-            m->update_imposed_value(top_node, 0, target_drift_at(cfg, lateral_p));
+            m->set_prescribed(top_node, 0, target_drift_at(cfg, lateral_p));
             if (spec.prescribes_top_bending_rotation()) {
-                m->update_imposed_value(top_node, 4, target_rotation);
+                m->set_prescribed(top_node, 4, target_rotation);
             }
         });
 

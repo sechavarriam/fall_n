@@ -666,8 +666,8 @@ using StructPolicy = SingleElementPolicy<elem::StructuralElement>;
 using StructModel  = Model<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
 using DynSolver    = fall_n::DynamicAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
 using StaticSolver = fall_n::NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
-using BeamElemT    = elem::TimoshenkoBeamN<MACRO_BEAM_N, mat::Timoshenko3D>;
-using ShellElemT   = elem::MITC4Shell<>;
+using BeamElemT    = elem::TimoshenkoBeam<MACRO_BEAM_N, mat::Timoshenko3D>;
+using ShellElemT   = elem::MITC4<>;
 
 class PetscSessionGuard {
     bool active_{false};
@@ -745,17 +745,17 @@ static std::size_t write_matrix_market_coordinate(Mat A,
     return nnz;
 }
 
-[[nodiscard]] static elem::StructuralMassPolicy
+[[nodiscard]] static elem::Lumping
 parse_structural_mass_policy(const std::string& text)
 {
     if (text == "consistent") {
-        return elem::StructuralMassPolicy::consistent;
+        return elem::Lumping::consistent;
     }
     if (text == "row_sum" || text == "row_sum_lumped") {
-        return elem::StructuralMassPolicy::row_sum_lumped;
+        return elem::Lumping::row_sum;
     }
     if (text == "positive_nodal" || text == "positive_nodal_lumped") {
-        return elem::StructuralMassPolicy::positive_nodal_lumped;
+        return elem::Lumping::nodal;
     }
     throw std::invalid_argument(
         "Unknown --mass-policy '" + text +
@@ -774,7 +774,7 @@ static double translational_mass_per_direction(ModelT& model, Mat mass_matrix)
     const PetscScalar* row_mass = nullptr;
     FALL_N_PETSC_CHECK(VecGetArrayRead(m_ones, &row_mass));
     double mass_per_direction = 0.0;
-    for (const auto& node : model.get_domain().nodes()) {
+    for (const auto& node : model.domain().nodes()) {
         const auto dofs = node.dofs();
         if (!dofs.empty()) {
             mass_per_direction += static_cast<double>(row_mass[dofs[0]]);
@@ -794,7 +794,7 @@ static double assemble_primary_grid_nodal_mass_matrix(ModelT& model,
                                                       double target_mass_per_direction)
 {
     std::size_t active_primary_nodes = 0;
-    for (const auto& node : model.get_domain().nodes()) {
+    for (const auto& node : model.domain().nodes()) {
         if (node.id() < primary_node_limit && node.coord(2) > 1.0e-10) {
             ++active_primary_nodes;
         }
@@ -808,7 +808,7 @@ static double assemble_primary_grid_nodal_mass_matrix(ModelT& model,
         target_mass_per_direction / static_cast<double>(active_primary_nodes);
 
     FALL_N_PETSC_CHECK(MatZeroEntries(M));
-    for (const auto& node : model.get_domain().nodes()) {
+    for (const auto& node : model.domain().nodes()) {
         if (!(node.id() < primary_node_limit && node.coord(2) > 1.0e-10)) {
             continue;
         }
@@ -831,7 +831,7 @@ make_uniform_ground_motion_influence(ModelT& model,
                                      Mat mass_matrix,
                                      std::size_t direction)
 {
-    DM dm = model.get_plex();
+    DM dm = model.dm();
 
     petsc::OwnedVec unit_global;
     FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, unit_global.ptr()));
@@ -841,7 +841,7 @@ make_uniform_ground_motion_influence(ModelT& model,
     FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &unit_local));
     FALL_N_PETSC_CHECK(VecSet(unit_local, 0.0));
 
-    for (const auto& node : model.get_domain().nodes()) {
+    for (const auto& node : model.domain().nodes()) {
         if (node.num_dofs() <= direction) {
             continue;
         }
@@ -887,10 +887,10 @@ make_vertical_gravity_force_from_mass(ModelT& model,
                                       LShapedGravityPreloadAudit& audit)
 {
     petsc::OwnedMat gravity_mass;
-    FALL_N_PETSC_CHECK(DMCreateMatrix(model.get_plex(), gravity_mass.ptr()));
+    FALL_N_PETSC_CHECK(DMCreateMatrix(model.dm(), gravity_mass.ptr()));
     FALL_N_PETSC_CHECK(MatSetOption(
         gravity_mass.get(), MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
-    model.assemble_mass_matrix(gravity_mass.get());
+    model.assemble_mass(gravity_mass.get());
 
     audit.mass_per_direction =
         translational_mass_per_direction(model, gravity_mass.get());
@@ -976,16 +976,16 @@ static void write_linear_newmark_audit(ModelT& model,
                                        const std::string& output_dir,
                                        const std::string& case_label,
                                        bool primary_nodal_mass,
-                                       elem::StructuralMassPolicy element_mass_policy,
+                                       elem::Lumping element_mass_policy,
                                        const DamageCriterion* damage_criterion = nullptr,
                                        double damage_alarm_threshold = 1.0)
 {
     std::filesystem::create_directories(output_dir + "recorders/");
     const bool scan_damage = (damage_criterion != nullptr);
 
-    Mat stiffness = model.stiffness_matrix();
+    Mat stiffness = model.K();
     FALL_N_PETSC_CHECK(MatZeroEntries(stiffness));
-    model.inject_K(stiffness);
+    model.add_K(stiffness);
 
     constexpr double beta = 0.25;
     constexpr double gamma = 0.50;
@@ -997,7 +997,7 @@ static void write_linear_newmark_audit(ModelT& model,
     const double a4 = gamma / beta - 1.0;
     const double a5 = dt * (gamma / (2.0 * beta) - 1.0);
 
-    DM dm = model.get_plex();
+    DM dm = model.dm();
 
     petsc::OwnedMat effective_stiffness;
     FALL_N_PETSC_CHECK(DMCreateMatrix(dm, effective_stiffness.ptr()));
@@ -1079,7 +1079,7 @@ static void write_linear_newmark_audit(ModelT& model,
         FALL_N_PETSC_CHECK(VecGetArrayRead(u_local, &u_arr));
         csv << time;
         for (const auto& ch : channels) {
-            const auto& node = model.get_domain().node(ch.node_id);
+            const auto& node = model.domain().node(ch.node_id);
             const auto dofs = node.dofs();
             const double value =
                 (ch.dof < dofs.size()) ? static_cast<double>(u_arr[dofs[ch.dof]]) : 0.0;
@@ -1100,11 +1100,11 @@ static void write_linear_newmark_audit(ModelT& model,
     petsc::OwnedVec alarm_v;
 
     auto copy_to_model_local_state = [&](Vec u_global) {
-        FALL_N_PETSC_CHECK(VecSet(model.state_vector(), 0.0));
+        FALL_N_PETSC_CHECK(VecSet(model.displacement(), 0.0));
         FALL_N_PETSC_CHECK(DMGlobalToLocalBegin(
-            dm, u_global, INSERT_VALUES, model.state_vector()));
+            dm, u_global, INSERT_VALUES, model.displacement()));
         FALL_N_PETSC_CHECK(DMGlobalToLocalEnd(
-            dm, u_global, INSERT_VALUES, model.state_vector()));
+            dm, u_global, INSERT_VALUES, model.displacement()));
     };
 
     auto scan_damage_state = [&](double time, int step, Vec u_global) {
@@ -1114,14 +1114,14 @@ static void write_linear_newmark_audit(ModelT& model,
 
         copy_to_model_local_state(u_global);
         for (auto& element : model.elements()) {
-            element.commit_material_state(model.state_vector());
+            element.commit(model.displacement());
         }
 
         ElementDamageInfo worst{};
         double max_damage = 0.0;
         for (std::size_t e = 0; e < model.elements().size(); ++e) {
             const auto info = damage_criterion->evaluate_element(
-                model.elements()[e], e, model.state_vector());
+                model.elements()[e], e, model.displacement());
             if (info.damage_index > max_damage) {
                 max_damage = info.damage_index;
                 worst = info;
@@ -1165,7 +1165,7 @@ static void write_linear_newmark_audit(ModelT& model,
             if (ch.dof > 2) {
                 continue;
             }
-            const auto& node = model.get_domain().node(ch.node_id);
+            const auto& node = model.domain().node(ch.node_id);
             const auto dofs = node.dofs();
             if (ch.dof < dofs.size()) {
                 peak_abs_roof = std::max(
@@ -1305,14 +1305,14 @@ static void write_modal_matrix_audit(ModelT& model,
 {
     std::filesystem::create_directories(output_dir + "recorders/");
 
-    Mat K = model.stiffness_matrix();
+    Mat K = model.K();
     FALL_N_PETSC_CHECK(MatZeroEntries(K));
-    model.inject_K(K);
+    model.add_K(K);
 
     const double element_mass_per_direction =
         translational_mass_per_direction(model, element_mass);
 
-    DM dm = model.get_plex();
+    DM dm = model.dm();
     petsc::OwnedMat nodal_mass{};
     FALL_N_PETSC_CHECK(DMCreateMatrix(dm, nodal_mass.ptr()));
     FALL_N_PETSC_CHECK(MatSetOption(
@@ -1332,7 +1332,7 @@ static void write_modal_matrix_audit(ModelT& model,
 
     {
         std::size_t active_primary_nodes = 0;
-        for (const auto& node : model.get_domain().nodes()) {
+        for (const auto& node : model.domain().nodes()) {
             if (node.id() < primary_node_limit && node.coord(2) > 1.0e-10) {
                 ++active_primary_nodes;
             }
@@ -1350,7 +1350,7 @@ static void write_modal_matrix_audit(ModelT& model,
         json << "  \"active_element_mass_policy\": \""
              << (model.elements().empty()
                  ? "unknown"
-                 : std::string(fall_n::elem::to_string(model.elements().front().structural_mass_policy())))
+                 : std::string(fall_n::elem::to_string(model.elements().front().lumping())))
              << "\",\n";
         json << "  \"rows\": " << rows << ",\n";
         json << "  \"cols\": " << cols << ",\n";
@@ -1392,17 +1392,17 @@ static void write_timoshenko_element_audit(ModelT& model,
 
     Eigen::Vector<double, total_dofs> zero =
         Eigen::Vector<double, total_dofs>::Zero();
-    const Eigen::MatrixXd K = beam->compute_tangent_stiffness_matrix(zero);
+    const Eigen::MatrixXd K = beam->K_T(zero);
     const Eigen::Matrix<double, total_dofs, total_dofs> M =
-        beam->compute_consistent_mass_matrix();
+        beam->consistent_mass();
 
     double element_length = 0.0;
-    for (std::size_t gp = 0; gp < beam->num_integration_points(); ++gp) {
+    for (std::size_t gp = 0; gp < beam->num_points(); ++gp) {
         const auto xi_view = geom.xi(gp);
         element_length += geom.weight(gp) * geom.measure_density(xi_view);
     }
 
-    const auto section_snapshot = beam->sections().front().section_snapshot();
+    const auto section_snapshot = beam->sections().front().snapshot();
     const double section_area = section_snapshot.beam
         ? section_snapshot.beam->area
         : std::numeric_limits<double>::quiet_NaN();
@@ -1515,7 +1515,7 @@ static void write_timoshenko_element_audit(ModelT& model,
                 << x[0] << "," << x[1] << "," << x[2] << "\n";
         }
 
-        for (std::size_t gp = 0; gp < beam->num_integration_points(); ++gp) {
+        for (std::size_t gp = 0; gp < beam->num_points(); ++gp) {
             const auto xi_view = geom.xi(gp);
             const double xi = xi_view[0];
             const std::array<double, 1> xi_arr{xi};
@@ -1543,19 +1543,19 @@ static void write_timoshenko_element_audit(ModelT& model,
         json << "  \"element_index\": " << element_index << ",\n";
         json << "  \"beam_family\": \"TimoshenkoBeamN<" << MACRO_BEAM_N << ">\",\n";
         json << "  \"num_nodes\": " << beam->num_nodes() << ",\n";
-        json << "  \"num_integration_points\": " << beam->num_integration_points() << ",\n";
+        json << "  \"num_integration_points\": " << beam->num_points() << ",\n";
         json << "  \"lagrange_reference_nodes\": [-1.0, -0.3333333333333333, 0.3333333333333333, 1.0],\n";
         json << "  \"section_reference_points\": [";
-        for (std::size_t gp = 0; gp < beam->num_integration_points(); ++gp) {
+        for (std::size_t gp = 0; gp < beam->num_points(); ++gp) {
             json << (gp ? ", " : "") << geom.xi(gp)[0];
         }
         json << "],\n";
         json << "  \"rotation_matrix_rows_local_axes\": [";
         for (int r = 0; r < 3; ++r) {
             json << (r ? ", " : "") << "["
-                 << beam->rotation_matrix()(r, 0) << ", "
-                 << beam->rotation_matrix()(r, 1) << ", "
-                 << beam->rotation_matrix()(r, 2) << "]";
+                 << beam->rotation()(r, 0) << ", "
+                 << beam->rotation()(r, 1) << ", "
+                 << beam->rotation()(r, 2) << "]";
         }
         json << "],\n";
         json << "  \"element_length\": " << element_length << ",\n";
@@ -1631,7 +1631,7 @@ static void write_mass_matrix_audit(ModelT& model,
     std::array<double, 6> diag_sum_by_dof{};
     std::array<std::size_t, 6> active_count_by_dof{};
 
-    for (const auto& node : model.get_domain().nodes()) {
+    for (const auto& node : model.domain().nodes()) {
         const auto dofs = node.dofs();
         for (std::size_t local = 0; local < std::min<std::size_t>(6, dofs.size()); ++local) {
             const auto gdof = dofs[local];
@@ -1947,7 +1947,7 @@ int main(int argc, char* argv[]) {
     int gravity_preload_steps = 8;
     int gravity_preload_bisections = 6;
     PetscInt restart_step = 0;
-    auto element_mass_policy = elem::StructuralMassPolicy::consistent;
+    auto element_mass_policy = elem::Lumping::consistent;
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
         if (arg == "--global-only") {
@@ -2248,7 +2248,7 @@ int main(int argc, char* argv[]) {
             const std::string policy = argv[++i];
             if (policy == "primary_nodal" || policy == "primary-grid-nodal") {
                 primary_nodal_mass = true;
-                element_mass_policy = elem::StructuralMassPolicy::consistent;
+                element_mass_policy = elem::Lumping::consistent;
             } else {
                 primary_nodal_mass = false;
                 element_mass_policy = parse_structural_mass_policy(policy);
@@ -3083,7 +3083,7 @@ int main(int argc, char* argv[]) {
 
     std::vector<const mesh::Cell<3>*> shell_geoms;
 
-    auto builder = elem::StructuralModelBuilder<
+    auto builder = elem::FrameBuilder<
         BeamElemT, ShellElemT,
         mat::Timoshenko3D, mat::Shell3D>{};
     for (int r = 0; r < NUM_RANGES; ++r)
@@ -3096,7 +3096,7 @@ int main(int argc, char* argv[]) {
     StructModel model{domain, std::move(elements)};
     model.fix_z(0.0);
     model.setup();
-    model.set_structural_mass_policy(element_mass_policy);
+    model.set_lumping(element_mass_policy);
     model.set_density(RC_DENSITY);
 
     std::println("  Total structural elements : {}", model.elements().size());
@@ -3191,7 +3191,7 @@ int main(int argc, char* argv[]) {
     if (gravity_displacement_global) {
         solver.set_initial_displacement(gravity_displacement_global.get());
         petsc::OwnedVec zero_velocity;
-        FALL_N_PETSC_CHECK(DMCreateGlobalVector(model.get_plex(), zero_velocity.ptr()));
+        FALL_N_PETSC_CHECK(DMCreateGlobalVector(model.dm(), zero_velocity.ptr()));
         FALL_N_PETSC_CHECK(VecSet(zero_velocity.get(), 0.0));
         solver.set_initial_velocity(zero_velocity.get());
     }
@@ -3375,8 +3375,8 @@ int main(int argc, char* argv[]) {
         }
         auto& mutable_model = const_cast<StructModel&>(m);
         auto& element = mutable_model.elements()[0];
-        auto u_e = element.extract_element_dofs(mutable_model.state_vector());
-        auto f_e = element.compute_internal_force_vector(u_e);
+        auto u_e = element.gather(mutable_model.displacement());
+        auto f_e = element.internal_force(u_e);
         selected_element_csv << std::fixed << std::setprecision(8)
                              << time << "," << step;
         selected_element_csv << std::scientific << std::setprecision(8);
@@ -3391,11 +3391,11 @@ int main(int argc, char* argv[]) {
                                     const StructModel& m)
     {
         const PetscScalar* u_arr = nullptr;
-        VecGetArrayRead(m.state_vector(), &u_arr);
+        VecGetArrayRead(m.displacement(), &u_arr);
 
         roof_csv << std::scientific << std::setprecision(8) << time;
         for (const auto& ch : disp_channels) {
-            const auto& node = m.get_domain().node(ch.node_id);
+            const auto& node = m.domain().node(ch.node_id);
             const auto dofs = node.dofs();
             double value = 0.0;
             if (ch.dof < dofs.size()) {
@@ -3405,7 +3405,7 @@ int main(int argc, char* argv[]) {
         }
         roof_csv << "\n" << std::flush;
 
-        VecRestoreArrayRead(m.state_vector(), &u_arr);
+        VecRestoreArrayRead(m.displacement(), &u_arr);
     };
 
     std::vector<fall_n::MultiscaleVTKTimeIndexRow> vtk_time_index;
@@ -3444,8 +3444,8 @@ int main(int argc, char* argv[]) {
         std::println("      mass per active primary node = {:.12e}", mass_per_primary_node);
     }
     if (restart_from_state) {
-        auto restart_u = read_petsc_binary_vec(model.get_plex(), restart_displacement_path);
-        auto restart_v = read_petsc_binary_vec(model.get_plex(), restart_velocity_path);
+        auto restart_u = read_petsc_binary_vec(model.dm(), restart_displacement_path);
+        auto restart_v = read_petsc_binary_vec(model.dm(), restart_velocity_path);
         fall_n::inject_dynamic_state(
             solver, restart_u.get(), restart_v.get(), restart_time);
         FALL_N_PETSC_CHECK(TSSetStepNumber(solver.get_ts(), restart_step));
@@ -3563,7 +3563,7 @@ int main(int argc, char* argv[]) {
     {
         double max_d = 0.0;
         for (std::size_t e = 0; e < m.elements().size(); ++e) {
-            auto info = damage_crit.evaluate_element(m.elements()[e], e, m.state_vector());
+            auto info = damage_crit.evaluate_element(m.elements()[e], e, m.displacement());
             max_d = std::max(max_d, info.damage_index);
         }
         peak_damage_global = std::max(peak_damage_global, max_d);
@@ -3613,7 +3613,7 @@ int main(int argc, char* argv[]) {
             const auto vtm_file = OUT + vtm_rel;
             fall_n::vtk::StructuralVTMExporter vtm{
                 model, beam_profile, shell_profile};
-            vtm.set_displacement(model.state_vector());
+            vtm.set_displacement(model.displacement());
             vtm.set_yield_strain(EPS_YIELD);
             vtm.write(vtm_file);
             pvd_global.add_timestep(static_cast<double>(t_end), vtm_file);
@@ -3728,7 +3728,7 @@ int main(int argc, char* argv[]) {
     current_damages.reserve(model.elements().size());
     for (std::size_t i = 0; i < model.elements().size(); ++i) {
         auto info = damage_crit.evaluate_element(
-            model.elements()[i], i, model.state_vector());
+            model.elements()[i], i, model.displacement());
         current_damages.push_back(info);
     }
     std::sort(current_damages.begin(), current_damages.end(), std::greater<>{});
@@ -3818,7 +3818,7 @@ int main(int argc, char* argv[]) {
             fall_n::reconstruction::RectangularSectionProfile<2>{COL_B[0], COL_H[0]},
             fall_n::reconstruction::ShellThicknessProfile<5>{}
         };
-        vtm.set_displacement(model.state_vector());
+        vtm.set_displacement(model.displacement());
         vtm.set_yield_strain(EPS_YIELD);
         vtm.write(OUT + "yield_state.vtm");
         std::println("  Written: {}yield_state.vtm", OUT);
@@ -3943,7 +3943,7 @@ int main(int argc, char* argv[]) {
             double max_d = 0.0;
             for (std::size_t e = 0; e < m.elements().size(); ++e) {
                 auto info = damage_crit.evaluate_element(
-                    m.elements()[e], e, m.state_vector());
+                    m.elements()[e], e, m.displacement());
                 max_d = std::max(max_d, info.damage_index);
                 if (fe2_site_census) {
                     site_census_now[e] = info.damage_index;
@@ -4104,7 +4104,7 @@ int main(int argc, char* argv[]) {
             }
 
             PetscReal u_norm = 0.0;
-            VecNorm(model.state_vector(), NORM_INFINITY, &u_norm);
+            VecNorm(model.displacement(), NORM_INFINITY, &u_norm);
             global_step_audit_csv
                 << std::fixed << std::setprecision(6)
                 << global_reference_evol_step
@@ -4133,7 +4133,7 @@ int main(int argc, char* argv[]) {
                 const auto vtm_file = OUT + vtm_rel;
                 fall_n::vtk::StructuralVTMExporter vtm{
                     model, beam_profile, shell_profile};
-                vtm.set_displacement(model.state_vector());
+                vtm.set_displacement(model.displacement());
                 vtm.set_yield_strain(EPS_YIELD);
                 vtm.write(vtm_file);
                 pvd_global.add_timestep(static_cast<double>(t), vtm_file);
@@ -4231,7 +4231,7 @@ int main(int argc, char* argv[]) {
         const auto vtm_file = OUT + vtm_rel;
         fall_n::vtk::StructuralVTMExporter vtm{
             model, beam_profile, shell_profile};
-        vtm.set_displacement(model.state_vector());
+        vtm.set_displacement(model.displacement());
         vtm.set_yield_strain(EPS_YIELD);
         vtm.write(vtm_file);
         pvd_global.add_timestep(static_cast<double>(t_end), vtm_file);
@@ -4383,7 +4383,7 @@ int main(int argc, char* argv[]) {
     auto extract_beam_kinematics = [&](std::size_t e_idx) -> ElementKinematics {
         const auto& se = model.elements()[e_idx];
         const auto* beam = se.as<BeamElemT>();
-        const auto u_e = se.extract_element_dofs(model.state_vector());
+        const auto u_e = se.gather(model.displacement());
 
         int r = elem_to_range.count(e_idx) ? elem_to_range.at(e_idx) : 0;
 
@@ -4407,7 +4407,7 @@ int main(int argc, char* argv[]) {
         // referencia global fija dejaba la altura de las vigas tendida en
         // horizontal, con la seccion girada noventa grados.  En las columnas de
         // este modelo pasaba inadvertido porque son cuadradas, COL_B == COL_H.
-        const Eigen::Matrix3d R_macro = beam->rotation_matrix();
+        const Eigen::Matrix3d R_macro = beam->rotation();
         ek.up_direction =
             std::array<double, 3>{R_macro(2, 0), R_macro(2, 1), R_macro(2, 2)};
         return ek;
@@ -6161,7 +6161,7 @@ int main(int argc, char* argv[]) {
         double step_max_damage = 0.0;
         for (std::size_t e = 0; e < model.elements().size(); ++e) {
             auto info = damage_crit.evaluate_element(
-                model.elements()[e], e, model.state_vector());
+                model.elements()[e], e, model.displacement());
             step_max_damage = std::max(step_max_damage, info.damage_index);
         }
         evol_max_damage = std::max(evol_max_damage, step_max_damage);
@@ -6171,7 +6171,7 @@ int main(int argc, char* argv[]) {
             const auto vtm_rel = global_frame_vtk_rel_path(evol_step);
             const auto vtm_file = OUT + vtm_rel;
             fall_n::vtk::StructuralVTMExporter vtm{model, beam_profile, shell_profile};
-            vtm.set_displacement(model.state_vector());
+            vtm.set_displacement(model.displacement());
             vtm.set_yield_strain(EPS_YIELD);
             vtm.write(vtm_file);
             pvd_global.add_timestep(t, vtm_file);
@@ -6275,7 +6275,7 @@ int main(int argc, char* argv[]) {
 
         // ── Global history CSV + progress (Phase 2) ────────────────
         PetscReal u_norm2 = 0.0;
-        VecNorm(model.state_vector(), NORM_INFINITY, &u_norm2);
+        VecNorm(model.displacement(), NORM_INFINITY, &u_norm2);
 
         global_csv << std::fixed << std::setprecision(6) << t
                    << "," << evol_step
@@ -6396,7 +6396,7 @@ int main(int argc, char* argv[]) {
         const auto vtm_rel = global_final_vtk_rel_path();
         const auto vtm_file = OUT + vtm_rel;
         fall_n::vtk::StructuralVTMExporter vtm{model, beam_profile, shell_profile};
-        vtm.set_displacement(model.state_vector());
+        vtm.set_displacement(model.displacement());
         vtm.set_yield_strain(EPS_YIELD);
         vtm.write(vtm_file);
         pvd_global.add_timestep(static_cast<double>(t_end), vtm_file);

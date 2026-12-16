@@ -78,14 +78,14 @@ Tip arc_tip(double level) {
 // All DOF values of one node in the converged state vector.
 template <typename ModelT>
 std::vector<double> nodal_values(const ModelT& model, std::size_t node_id) {
-    const auto dofs = model.get_domain().node(node_id).dofs();
+    const auto dofs = model.domain().node(node_id).dofs();
     const PetscScalar* values = nullptr;
-    VecGetArrayRead(model.state_vector(), &values);
+    VecGetArrayRead(model.displacement(), &values);
     std::vector<double> out(dofs.size());
     for (std::size_t k = 0; k < dofs.size(); ++k) {
         out[k] = static_cast<double>(values[dofs[k]]);
     }
-    VecRestoreArrayRead(model.state_vector(), &values);
+    VecRestoreArrayRead(model.displacement(), &values);
     return out;
 }
 
@@ -126,7 +126,7 @@ Run roll_up(ModelT& model, std::size_t lateral, double top, const std::vector<do
 
 // Clamped at x = 0, moment about the out-of-plane axis at x = L.
 Run run_plane(double top, const std::vector<double>& levels) {
-    using ElemT   = fall_n::elem::BeamElement<fall_n::mat::Timoshenko2D, 2, fall_n::kin::beam::Corotational>;
+    using ElemT   = fall_n::elem::Beam<fall_n::mat::Timoshenko2D, 2, fall_n::kin::beam::Corotational>;
     using PolicyT = SingleElementPolicy<ElemT>;
     using ModelT  = fall_n::Model<fall_n::mat::Timoshenko2D, fall_n::kin::beam::Corotational, 3, PolicyT>;
     using SolverT = fall_n::NonlinearAnalysis<fall_n::mat::Timoshenko2D, fall_n::kin::beam::Corotational, 3, PolicyT>;
@@ -148,7 +148,7 @@ Run run_plane(double top, const std::vector<double>& levels) {
     ModelT model{D, material};
     model.fix_x(0.0);
     model.setup();
-    model.apply_node_force(static_cast<std::size_t>(elements), 0.0, 0.0, top * full_moment);
+    model.add_load(static_cast<std::size_t>(elements), 0.0, 0.0, top * full_moment);
 
     return roll_up<SolverT>(model, 1, top, levels);
 }
@@ -156,7 +156,7 @@ Run run_plane(double top, const std::vector<double>& levels) {
 // The same cantilever along x in 3D, bent in the x-z plane by a moment about -y. The
 // reference frame of the elements has e2 = y, which stays normal to the bending plane.
 Run run_space(double top, const std::vector<double>& levels) {
-    using ElemT   = fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational>;
+    using ElemT   = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational>;
     using PolicyT = SingleElementPolicy<ElemT>;
     using ModelT  = fall_n::Model<fall_n::mat::Timoshenko3D, fall_n::kin::beam::Corotational, 6, PolicyT>;
     using SolverT = fall_n::NonlinearAnalysis<fall_n::mat::Timoshenko3D, fall_n::kin::beam::Corotational, 6, PolicyT>;
@@ -178,7 +178,7 @@ Run run_space(double top, const std::vector<double>& levels) {
     ModelT model{D, material};
     model.fix_x(0.0);
     model.setup();
-    model.apply_node_force(static_cast<std::size_t>(elements), 0.0, 0.0, 0.0, 0.0,
+    model.add_load(static_cast<std::size_t>(elements), 0.0, 0.0, 0.0, 0.0,
                            -top * full_moment, 0.0);
 
     return roll_up<SolverT>(model, 2, top, levels);
