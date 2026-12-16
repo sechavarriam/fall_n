@@ -53,22 +53,36 @@ jobs:
             exit 1
           fi
 
+  # Debian 13 ships GCC 14 and PETSc 3.22, the oldest PETSc that fall_n supports. The
+  # Ubuntu 24.04 image ships PETSc 3.19, which reads PETSC_DETERMINE and PETSC_UNLIMITED
+  # differently in the tolerance setters. The container runs as root, which Open MPI
+  # refuses unless the two OMPI_ALLOW_RUN_AS_ROOT variables are set.
   linux-gcc14:
-    name: Linux, GCC 14
+    name: Linux, GCC 14, PETSc 3.22
     runs-on: ubuntu-24.04
+    container:
+      image: debian:trixie
+      options: --shm-size=2g
     env:
       PETSC_DIR: /usr/lib/petsc
       OMP_NUM_THREADS: "1"
       OMPI_MCA_rmaps_base_oversubscribe: "1"
+      OMPI_ALLOW_RUN_AS_ROOT: "1"
+      OMPI_ALLOW_RUN_AS_ROOT_CONFIRM: "1"
     steps:
+      # git before the checkout, so that the checkout is a repository and not an archive.
+      - name: Install git
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates
+
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Install the toolchain and the dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            gcc-14 g++-14 cmake ninja-build pkg-config \
+          apt-get install -y --no-install-recommends \
+            gcc-14 g++-14 cmake ninja-build pkg-config make \
             libopenmpi-dev openmpi-bin libeigen3-dev libvtk9-dev petsc-dev
 
       # Release with NDEBUG (FALL_N_ASSERTS=OFF): a test that only checks through
