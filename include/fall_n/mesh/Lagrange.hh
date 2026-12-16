@@ -5,7 +5,8 @@
 ///
 /// mesh::Lagrange maps the reference cell geom::LagrangeCell<N...> on [−1, 1]^tdim into the
 /// physical space through the positions of its nodes, x(ξ) = Σ_a N_a(ξ) x_a
-/// [Hughes2000_FEMlinearStaticDynamic, §3]. The concept detail::LagrangeFamily detects it.
+/// [Hughes2000_FEMlinearStaticDynamic]. The variable template detail::is_lagrange_cell and
+/// the concept detail::LagrangeFamily detect it.
 
 #include <algorithm>
 #include <array>
@@ -33,14 +34,15 @@ namespace fall_n::mesh {
 ///
 /// The cell maps the reference cell Ω̂ = [−1, 1]^tdim of geom::LagrangeCell<N...> into the
 /// physical affine space through the positions x_a of its nodes, the isoparametric map
-/// [Hughes2000_FEMlinearStaticDynamic, §3], [Bathe2014, §5]
+/// [Hughes2000_FEMlinearStaticDynamic], [bathe2014_FiniteElementProcedures]
 ///
 ///     x(ξ) = Σ_a N_a(ξ) x_a,    J(ξ) = ∂x/∂ξ = Σ_a x_a ⊗ ∇_ξ N_a(ξ).
 ///
 /// N_a is the product, axis by axis, of one-dimensional Lagrange polynomials on N_k equally
-/// spaced nodes in [−1, 1]. Local node a (0 ≤ a < num_nodes) is entry a of node_ids_ and of
-/// the bound pointers. With the default ordering_ it sits at reference node a of cell_type,
-/// whose flat index runs fastest along the first axis (fall_n::util::unflatten).
+/// spaced nodes in [−1, 1] (geom::detail::equispaced_nodes). Local node a (0 ≤ a < num_nodes)
+/// is entry a of node_ids_ and of the bound pointers. With the default ordering_ it sits at
+/// reference node a of cell_type, whose flat index runs fastest along the first axis
+/// (fall_n::util::unflatten).
 ///
 /// The cell has two bindings. bind_point stores the position of a node (geometry only), and
 /// bind_node also stores the analysis node that carries its degrees of freedom. Both store
@@ -129,10 +131,10 @@ public:
   auto id()             const noexcept { return id_; };
   /// Sets the identifier of the cell.
   ///
-  /// \param id  new value of id_
+  /// \param id  identifier stored in id_
   void set_id(std::size_t id) noexcept { id_ = id; };
 
-  /// Node id of local node i (see node_ids_).
+  /// Node id of local node i (see node_ids_): an id, not the Node, which node(i) returns.
   ///
   /// \param i  local node index, i < num_nodes (assumed, not checked)
   PetscInt                  node_id  (std::size_t i) const noexcept { return node_ids_[i]; };
@@ -146,7 +148,7 @@ public:
   /// \pre   node i is bound (not checked; an unbound node dereferences a null pointer)
   /// \return a reference to the bound point [L], which the cell does not own
   const geom::Point<dim>& node_point(std::size_t i) const noexcept { return *points_[i]; };
-  /// Analysis node bound to local node i by bind_node.
+  /// Analysis Node bound to local node i by bind_node, the node whose id is node_id(i).
   ///
   /// The member is const and returns a mutable reference because the cell only refers to the
   /// node and does not own it.
@@ -173,7 +175,7 @@ public:
   /// \param i     local node index, i < num_nodes (assumed, not checked)
   /// \param node  non-owning pointer to the node. It must be non-null (not checked), outlive
   ///              the cell and stay at the same address.
-  /// \post  node_point(i) and node_p(i) both refer to *node, and has_nodes_ is true
+  /// \post  node_point(i) and node(i) both refer to *node, and has_nodes_ is true
   void bind_node(std::size_t i, Node<dim> *node) noexcept{
     bind_point(i, node);
     node_ptrs_[i] = node;
@@ -185,8 +187,8 @@ public:
   /// It evaluates basis function ordering_[i] of cell_type. The functions satisfy
   /// Σ_i N_i(ξ) = 1 and take the value δ_ib at the reference node of local node b.
   ///
-  /// \param i  local node index, i < num_nodes (assumed, not checked)
-  /// \param X  natural coordinates ξ ∈ Ω̂ [-]. X denotes ξ here, not a material position.
+  /// \param i   local node index, i < num_nodes (assumed, not checked)
+  /// \param xi  natural coordinates ξ ∈ Ω̂ [-]
   /// \return N_i(ξ) [-]
   constexpr inline double shape(std::size_t i, const NaturalArray &xi)
   const noexcept { 
@@ -198,9 +200,9 @@ public:
   /// The derivative is taken with respect to the natural coordinate ξ_j, not the physical
   /// coordinate. For tdim = dim the physical gradient is ∇ₓN_i = J⁻ᵀ ∇_ξ N_i.
   ///
-  /// \param i  local node index, i < num_nodes (assumed, not checked)
-  /// \param j  natural axis, j < tdim (assumed, not checked)
-  /// \param X  natural coordinates ξ ∈ Ω̂ [-]
+  /// \param i   local node index, i < num_nodes (assumed, not checked)
+  /// \param j   natural axis, j < tdim (assumed, not checked)
+  /// \param xi  natural coordinates ξ ∈ Ω̂ [-]
   /// \return ∂N_i/∂ξ_j [-]
   constexpr inline double shape_derivative(std::size_t i, std::size_t j, const NaturalArray &xi) const noexcept{
     return cell_type::basis.shape_derivative(ordering_[i], j)(xi);
@@ -230,8 +232,7 @@ public:
   /// Each coordinate is interpolated with cell_type::basis from coords(), node a paired with
   /// reference basis function a. Known limitation: ordering_ is not applied (see there).
   ///
-  /// \param x  natural coordinates ξ ∈ Ω̂ [-], tdim entries. The name x denotes ξ here, not a
-  ///           physical position.
+  /// \param xi  natural coordinates ξ ∈ Ω̂ [-], tdim entries
   /// \pre   every node is bound (not checked)
   /// \return the position x(ξ) [L], dim coordinates
   constexpr inline SpatialArray position(const NaturalArray &xi) const noexcept{
@@ -249,7 +250,7 @@ public:
   ///
   /// J has dim rows and tdim columns. Column j is the tangent vector ∂x/∂ξ_j.
   ///
-  /// \param X  natural coordinates ξ ∈ Ω̂ [-]. X denotes ξ here, not a material position.
+  /// \param xi  natural coordinates ξ ∈ Ω̂ [-]
   /// \pre   every node is bound (not checked)
   /// \return Eigen::Matrix<double, dim, tdim> [L]
   constexpr inline auto jacobian(const NaturalArray &xi) const noexcept
@@ -272,7 +273,7 @@ public:
   /// It is negative when the node order inverts the orientation of the reference cell.
   /// mesh::Cell::measure_density uses |det J|.
   ///
-  /// \param X  natural coordinates ξ ∈ Ω̂ [-]
+  /// \param xi  natural coordinates ξ ∈ Ω̂ [-]
   /// \return det J(ξ) [L^dim]. Only declared when tdim == dim (checked at compile time).
   constexpr inline auto detJ(const NaturalArray &xi) const noexcept
     requires (tdim == dim)
@@ -287,7 +288,7 @@ public:
   /// Cell bound to the given analysis nodes, local node a to nodes[a].
   ///
   /// It binds every node, coordinates for the geometry and pointers for the analysis layer.
-  /// It does not set id_ or node_ids_: node(a) returns 0, not the id of nodes[a].
+  /// It does not set id_ or node_ids_: node_id(a) returns 0, not the id of nodes[a].
   ///
   /// \param nodes  non-owning pointers to num_nodes nodes. Each must be non-null (not checked),
   ///               outlive the cell and stay at the same address.
@@ -345,7 +346,7 @@ public:
 
 namespace fall_n::mesh::detail {
 
-/// True when T is a specialization of mesh::Lagrange, false otherwise.
+/// True when T is a Lagrange mesh cell, a specialization of mesh::Lagrange; false otherwise.
 ///
 /// \tparam T  type to test, without cv or reference qualifiers
 template <typename T>

@@ -6,7 +6,7 @@
 /// detail::Interface is its virtual interface and detail::Holder wraps one bound cell
 /// (mesh::Lagrange, mesh::Serendipity or mesh::Simplex) with one gauss::Rule
 /// [Cleeland1997_ExternalPolymorphism], [Iglberger2023_DesignPrinciplesCpp]. The map is
-/// isoparametric [Hughes2000_FEMlinearStaticDynamic, §3]; plex ids refer to [PETSc].
+/// isoparametric [Hughes2000_FEMlinearStaticDynamic]; plex ids follow [KnepleyKarpeev2009_DMPlex].
 
 #include <Eigen/Dense>
 
@@ -44,27 +44,13 @@ namespace detail { // Implementation details of mesh::Cell.
     /// Virtual interface of a bound cell with its quadrature rule, the hidden side of Cell.
     ///
     /// Holder implements it for each pair (bound cell type, rule type), and Cell<dim> forwards
-    /// every geometric query to it [Cleeland1997_ExternalPolymorphism]. The physical dimension
-    /// dim is a template parameter. The topological dimension is a runtime value, so cells of
-    /// different topological dimension share one interface. Its member names differ from
-    /// those of Cell, which forwards as follows:
-    ///
-    ///     Cell member         Interface member              value
-    ///     tdim                topological_dimension         topological dimension
-    ///     node_point          point_p                       position x_a of node a
-    ///     num_points          num_integration_points        number n_q of integration points
-    ///     position            map_local_point               x(ξ)
-    ///     jacobian            evaluate_jacobian             J(ξ) = ∂x/∂ξ
-    ///     measure_density     differential_measure          J_e(ξ)
-    ///     shape               H                             N_a(ξ)
-    ///     shape_derivative    dH_dx                         ∂N_a/∂ξ_j (natural, not physical)
-    ///     xi                  reference_integration_point   ξ_g
-    ///     num_face_nodes      face_num_nodes                number of nodes on face f
-    ///     face_nodes          face_node_indices             local node indices of face f
-    ///     make_face           make_face_geometry            cell of face f
-    ///
-    /// The members num_nodes, id, node, node_p, bind_point, bind_node, weight and num_faces
-    /// have the same name on both sides.
+    /// every geometric query to the member of the same name
+    /// [Cleeland1997_ExternalPolymorphism]. The physical dimension dim is a template
+    /// parameter. The topological dimension is a runtime value, so cells of different
+    /// topological dimension share one interface. As in Cell, node_id(i) is the id of local
+    /// node i and node(i) the Node bound to it, num_points counts integration points and not
+    /// nodes, xi(i) and weight(i) give ξ_g and w_g of point g = i, and shape_derivative
+    /// differentiates with respect to ξ.
     ///
     /// \tparam dim  dimension of the physical space, 1..3
     template <std::size_t dim>
@@ -82,8 +68,8 @@ namespace detail { // Implementation details of mesh::Cell.
         /// Destroys the held cell and rule. The bound nodes are not destroyed.
         virtual ~Interface() = default;
 
-        /// Copy of the held cell and rule behind a new Interface, for the copy operations of
-        /// Cell. The copy keeps the non-owning node pointers, so it refers to the same nodes.
+        /// Copy of the held cell and rule behind a separate Interface, for the copy operations
+        /// of Cell. The copy keeps the non-owning node pointers, so it refers to the same nodes.
         ///
         /// \return an owning pointer, never null
         virtual std::unique_ptr<Interface<dim>> clone() const = 0;
@@ -98,11 +84,12 @@ namespace detail { // Implementation details of mesh::Cell.
         /// Identifier of the cell given at construction (Cell::id).
         constexpr virtual std::size_t id() const = 0;
 
-        /// Node id of local node i (Cell::node).
+        /// Node id of local node i, the key of the node in the domain and not the Node itself
+        /// (Cell::node_id).
         constexpr virtual PetscInt node_id(std::size_t i) const = 0;
         /// Position x_i of local node i (Cell::node_point).
         constexpr virtual const geom::Point<dim>& node_point(std::size_t i) const = 0;
-        /// Analysis node bound to local node i (Cell::node_p).
+        /// Analysis Node bound to local node i, the node whose id is node_id(i) (Cell::node).
         constexpr virtual Node<dim>& node(std::size_t i) const = 0;
  
         /// Binds the position of local node i to a non-owning point (Cell::bind_point).
@@ -110,11 +97,10 @@ namespace detail { // Implementation details of mesh::Cell.
         /// Binds local node i to a non-owning analysis node (Cell::bind_node).
         constexpr virtual void bind_node(std::size_t i, Node<dim> *node) = 0;
 
-        /// Number n_q of integration points of the rule (Cell::num_points).
+        /// Number n_q of integration points of the rule, not of nodes (Cell::num_points).
         constexpr virtual std::size_t num_points() const = 0;
 
-        /// Physical position x(ξ) of the natural point ξ (Cell::position). The parameter x
-        /// holds ξ.
+        /// Physical position x(ξ) of the natural point ξ (Cell::position).
         constexpr virtual x_type position(xi_type xi) const = 0;
 
         /// Jacobian matrix J(ξ) = ∂x/∂ξ, dim × tdim (Cell::jacobian).
@@ -133,8 +119,8 @@ namespace detail { // Implementation details of mesh::Cell.
 
         /// Shape function N_i(ξ) of local node i (Cell::shape).
         constexpr virtual double shape    (std::size_t i,                xi_type xi) const = 0;
-        /// Derivative ∂N_i/∂ξ_j along natural axis j (Cell::shape_derivative). The x in the
-        /// name does not denote the physical coordinate: the derivative is with respect to ξ_j.
+        /// Derivative ∂N_i/∂ξ_j along natural axis j, taken with respect to ξ_j and not to the
+        /// physical coordinate (Cell::shape_derivative).
         constexpr virtual double shape_derivative(std::size_t i, std::size_t j, xi_type xi) const = 0;
 
         /// Natural coordinates ξ_g of integration point g = i (Cell::xi).
@@ -154,12 +140,11 @@ namespace detail { // Implementation details of mesh::Cell.
         /// Cell of face f, with the same dim and topological dimension tdim − 1
         /// (Cell::make_face).
         ///
-        /// \param f                     face index, f < num_faces() (not checked)
-        /// \param tag                   identifier of the face cell
-        /// \param face_global_node_ids  node ids of the face nodes in the order of
-        ///                              face_node_indices(f). Global means mesh-wide node ids,
-        ///                              the values of node(i); they are not local indices and
-        ///                              not PETSc indices.
+        /// \param f              face index, f < num_faces() (not checked)
+        /// \param tag            identifier of the face cell
+        /// \param face_node_ids  node ids of the face nodes in the order of face_nodes(f): the
+        ///                       mesh-wide ids that node_id returns, not local indices and not
+        ///                       PETSc indices
         /// \return an owning pointer, or null when tdim == 1 (the faces are points)
         virtual std::unique_ptr<Interface<dim>>
         make_face(std::size_t f, std::size_t tag,
@@ -177,7 +162,7 @@ namespace detail { // Implementation details of mesh::Cell.
     ///
     /// \tparam ElementType          bound cell type: mesh::Lagrange, mesh::Serendipity or
     ///                              mesh::Simplex. No concept checks it. It must provide dim,
-    ///                              num_nodes, id, node, node_point, node_p, bind_point,
+    ///                              num_nodes, id, node_id, node_point, node, bind_point,
     ///                              bind_node, position, jacobian, shape and shape_derivative,
     ///                              and may provide tdim and cell_type.
     /// \tparam IntegrationStrategy  quadrature rule; models gauss::Rule. Its reference cell
@@ -212,9 +197,9 @@ namespace detail { // Implementation details of mesh::Cell.
         /// The quadrature rule on the reference cell, owned by value.
         IntegrationStrategy integrator_;
 
-        /// Copies the first topological_dim entries of the view X into a fixed-size array.
+        /// Copies the first topological_dim entries of the view xi into a fixed-size array.
         ///
-        /// \param X  natural coordinates ξ [-], at least topological_dim entries (not checked)
+        /// \param xi  natural coordinates ξ [-], at least topological_dim entries (not checked)
         constexpr NaturalArray to_natural(LocalCoordView xi) const noexcept {
             NaturalArray xi_p{};
             for (std::size_t k = 0; k < topological_dim; ++k) xi_p[k] = xi[k];
@@ -236,26 +221,26 @@ namespace detail { // Implementation details of mesh::Cell.
             element_(std::forward<ElementType>(element)),
             integrator_(std::forward<IntegrationStrategy>(integrator)) {};
 
-        /// Copy of this holder, its cell and its rule, behind a new Interface.
+        /// Copy of this holder, its cell and its rule, behind a separate Interface.
         std::unique_ptr<Interface<dim>> clone() const override{
             return std::make_unique<Holder<ElementType, IntegrationStrategy>>(*this);
         };
 
     public: // Overrides of the virtual operations of Interface.
 
-        /// Returns topological_dim.
+        /// Returns topological_dim, the topological dimension of ElementType.
         constexpr std::size_t tdim() const override { return topological_dim; };
 
         /// Returns ElementType::num_nodes.
         constexpr std::size_t num_nodes()           const override { return ElementType::num_nodes; };
         /// Returns the identifier of the bound cell.
         constexpr std::size_t id()                  const override { return element_.id(); };
-        /// Returns the node id of local node i. The value is an id, the key of the node in the
-        /// domain, and not a Node object (node_p returns the Node).
+        /// Returns the node id of local node i, element_.node_id(i). The value is an id, the key
+        /// of the node in the domain, and not a Node object (node returns the Node).
         constexpr PetscInt    node_id  (std::size_t i) const override { return element_.node_id(i)  ;};
         /// Returns the position of local node i, element_.node_point(i).
         constexpr const geom::Point<dim>& node_point(std::size_t i) const override { return element_.node_point(i); };
-        /// Returns the analysis node bound to local node i.
+        /// Returns the analysis Node bound to local node i, element_.node(i).
         constexpr Node<dim>&  node(std::size_t i) const override { return element_.node(i);};
 
         /// Forwards to element_.bind_point.
@@ -263,10 +248,10 @@ namespace detail { // Implementation details of mesh::Cell.
         /// Forwards to element_.bind_node.
         constexpr void bind_node(std::size_t i, Node<dim> *node) override { element_.bind_node(i, node); };
         
-        /// Returns num_integration_points_.
+        /// Returns num_integration_points_, the number n_q of points of the rule.
         constexpr std::size_t num_points() const override { return num_integration_points_; };
 
-        /// Returns x(ξ) = element_.position(ξ). The parameter x holds ξ.
+        /// Returns x(ξ) = element_.position(ξ).
         constexpr SpatialArray position(LocalCoordView xi) const override {
             return element_.position(to_natural(xi));
         };
@@ -354,8 +339,8 @@ namespace detail { // Implementation details of mesh::Cell.
             }
         }
 
-        /// Local node indices of face f, in the node order of the face cell of
-        /// make_face_geometry(f, …); empty without cell_type.
+        /// Local node indices of face f, in the node order of the face cell of make_face(f, …);
+        /// empty without cell_type.
         ///
         /// \param f  face index, f < num_faces() (not checked)
         std::vector<std::size_t> face_nodes(std::size_t f) const override {
@@ -397,12 +382,12 @@ namespace detail { // Implementation details of mesh::Cell.
         ///                  the same counts (one Gauss point per node and axis). A table holds
         ///                  one factory, make_face_factory, per face index.
         ///
-        /// \param f                     face index, f < num_faces() (not checked). Simplex and
-        ///                              serendipity faces all have the same type, so f only
-        ///                              selects the factory of a Lagrange cell.
-        /// \param tag                   identifier of the face cell
-        /// \param face_global_node_ids  mesh-wide node ids of the face nodes, in the order of
-        ///                              face_node_indices(f)
+        /// \param f              face index, f < num_faces() (not checked). Simplex and
+        ///                       serendipity faces all have the same type, so f only selects
+        ///                       the factory of a Lagrange cell.
+        /// \param tag            identifier of the face cell
+        /// \param face_node_ids  mesh-wide node ids of the face nodes, in the order of
+        ///                       face_nodes(f)
         /// \return an owning pointer, or null when tdim == 1 (the faces are points)
         std::unique_ptr<Interface<dim>> make_face(
             std::size_t f, std::size_t tag,
@@ -478,14 +463,14 @@ namespace detail { // Implementation details of mesh::Cell.
     private:
         /// Builds the Lagrange cell of face FaceIdx, as a function that a table can point to.
         ///
-        /// Faces::free_dims(FaceIdx) gives the node counts of the axes that stay free on the
+        /// Faces::free_extents(FaceIdx) gives the node counts of the axes that stay free on the
         /// face. They become the template arguments of the face cell mesh::Lagrange and of its
         /// rule gauss::Legendre. Only tensor-product (Lagrange) cells use it.
         ///
         /// \tparam FaceIdx  face index, FaceIdx < cell_type::num_faces
         /// \param  tag       identifier of the face cell
         /// \param  node_ids  mesh-wide node ids of the face nodes, in the order of
-        ///                   face_node_indices(FaceIdx)
+        ///                   face_nodes(FaceIdx)
         /// \return an owning pointer, or null for the faces of a line cell (points)
         template <std::size_t FaceIdx>
         static std::unique_ptr<Interface<dim>>
@@ -530,7 +515,7 @@ namespace detail { // Implementation details of mesh::Cell.
 ///
 /// A mesh cell Ω_e = Φ_e(Ω̂) is a reference cell Ω̂ mapped into the physical affine space
 /// through the positions x_a of its nodes by the isoparametric map
-/// [Hughes2000_FEMlinearStaticDynamic, §3], [Bathe2014, §5]
+/// [Hughes2000_FEMlinearStaticDynamic], [bathe2014_FiniteElementProcedures]
 ///
 ///     x = Φ_e(ξ) = Σ_a N_a(ξ) x_a,    J(ξ) = ∂x/∂ξ,    dV = J_e(ξ) dV̂.
 ///
@@ -542,10 +527,11 @@ namespace detail { // Implementation details of mesh::Cell.
 /// DMPlex point of the cell (plex_id) and the name of its physical group (group).
 ///
 /// Vocabulary of the members. A node is a geometric node of the cell with local index
-/// a = 0, …, num_nodes() − 1: node(a) is its node id and node_point(a) its position. A point
-/// without qualifier is an integration point g = 0, …, num_points() − 1: xi(g) gives ξ_g and
-/// weight(g) gives w_g. A plex id numbers a topological entity of the DMPlex, not a geometric
-/// point. Parameters named x or X that take natural coordinates hold ξ.
+/// a = 0, …, num_nodes() − 1: node_id(a) is its node id, node(a) the analysis Node bound to it
+/// and node_point(a) its position. A point without qualifier is an integration point
+/// g = 0, …, num_points() − 1: xi(g) gives ξ_g and weight(g) gives w_g. A plex id numbers a
+/// topological entity of the DMPlex, not a geometric point. A parameter named xi holds the
+/// natural coordinates ξ.
 ///
 /// Copies are deep for the bound cell and the rule and shallow for the nodes: the cell holds
 /// non-owning pointers to its node positions and nodes, which must outlive it and stay at the
@@ -603,7 +589,7 @@ public:
     /// \param i     local node index, i < num_nodes() (not checked)
     /// \param node  non-owning pointer to the node. It must be non-null (not checked), outlive
     ///              the cell and stay at the same address.
-    /// \post  node_point(i) and node_p(i) both refer to *node
+    /// \post  node_point(i) and node(i) both refer to *node
     constexpr void bind_node(std::size_t i, Node<dim> *node) { pimpl_->bind_node(i, node); };
 
     /// Topological dimension of the cell: 1 line, 2 surface, 3 volume, with tdim() ≤ dim.
@@ -616,7 +602,8 @@ public:
     constexpr std::size_t num_nodes() const { return pimpl_->num_nodes(); };
 
     /// Node id of local node i: the identifier the domain gives the node, under which it binds
-    /// the node to the cell. It is neither a DMPlex point nor a degree-of-freedom index.
+    /// the node to the cell. It is an id and not the Node, which node(i) returns, and it is
+    /// neither a DMPlex point nor a degree-of-freedom index.
     ///
     /// \param i  local node index, i < num_nodes() (not checked)
     constexpr PetscInt   node_id  (std::size_t i) const { return pimpl_->node_id  (i); };
@@ -626,7 +613,8 @@ public:
     /// \pre   node i is bound (not checked)
     /// \return a reference to the bound point [L], which the cell does not own
     constexpr const geom::Point<dim>& node_point(std::size_t i) const { return pimpl_->node_point(i); };
-    /// Analysis node bound to local node i, which carries its degrees of freedom.
+    /// Analysis Node bound to local node i, which carries its degrees of freedom; its id is
+    /// node_id(i).
     ///
     /// \param i  local node index, i < num_nodes() (not checked)
     /// \pre   bind_node(i, …) was called (not checked)
@@ -638,8 +626,8 @@ public:
 
     /// Physical position x(ξ) = Σ_a N_a(ξ) x_a of the natural point ξ.
     ///
-    /// \param x  natural coordinates ξ ∈ Ω̂ [-], at least tdim() entries; only the first
-    ///           tdim() are read (not checked). The name x denotes ξ here.
+    /// \param xi  natural coordinates ξ ∈ Ω̂ [-], at least tdim() entries; only the first
+    ///            tdim() are read (not checked)
     /// \pre   every node is bound (not checked)
     /// \return the position x(ξ) [L], dim coordinates
     constexpr SpatialArray position(LocalCoordView xi) const { return pimpl_->position(xi); };
@@ -648,8 +636,7 @@ public:
     ///
     /// Column j is the tangent vector ∂x/∂ξ_j.
     ///
-    /// \param X  natural coordinates ξ ∈ Ω̂ [-], at least tdim() entries (not checked). X
-    ///           denotes ξ here, not a material position.
+    /// \param xi  natural coordinates ξ ∈ Ω̂ [-], at least tdim() entries (not checked)
     /// \pre   every node is bound (not checked)
     /// \return detail::Interface<dim>::jacobian_type [L], dim rows and tdim() columns
     auto jacobian(LocalCoordView xi) const { return pimpl_->jacobian(xi); };
@@ -660,7 +647,7 @@ public:
     /// dim = 3, and √det(JᵀJ) otherwise, where J_k is column k of J. It is a density at ξ,
     /// not the measure |Ω_e| of the cell; integrate([](auto) { return 1.0; }) gives that.
     ///
-    /// \param X  natural coordinates ξ ∈ Ω̂ [-], at least tdim() entries (not checked)
+    /// \param xi  natural coordinates ξ ∈ Ω̂ [-], at least tdim() entries (not checked)
     /// \pre   every node is bound (not checked)
     /// \return J_e(ξ) [L^k] with k = tdim()
     double measure_density(LocalCoordView xi) const { return pimpl_->measure_density(xi); };
@@ -670,8 +657,8 @@ public:
     /// The functions satisfy Σ_i N_i(ξ) = 1 and take the value δ_ib at the reference node of
     /// local node b.
     ///
-    /// \param i  local node index, i < num_nodes() (not checked)
-    /// \param X  natural coordinates ξ ∈ Ω̂ [-], at least tdim() entries (not checked)
+    /// \param i   local node index, i < num_nodes() (not checked)
+    /// \param xi  natural coordinates ξ ∈ Ω̂ [-], at least tdim() entries (not checked)
     /// \return N_i(ξ) [-]
     constexpr double shape    (std::size_t i, LocalCoordView xi) const { return pimpl_->shape(i, xi);};
     /// Derivative ∂N_i/∂ξ_j of the shape function of local node i along natural axis j.
@@ -679,9 +666,9 @@ public:
     /// The derivative is taken with respect to ξ_j, not to the physical coordinate. For
     /// tdim() = dim the physical gradient is ∇ₓN_i = J⁻ᵀ ∇_ξ N_i.
     ///
-    /// \param i  local node index, i < num_nodes() (not checked)
-    /// \param j  natural axis, j < tdim() (not checked)
-    /// \param X  natural coordinates ξ ∈ Ω̂ [-], at least tdim() entries (not checked)
+    /// \param i   local node index, i < num_nodes() (not checked)
+    /// \param j   natural axis, j < tdim() (not checked)
+    /// \param xi  natural coordinates ξ ∈ Ω̂ [-], at least tdim() entries (not checked)
     /// \return ∂N_i/∂ξ_j [-]
     constexpr double shape_derivative(std::size_t i, std::size_t j, LocalCoordView xi) const { return pimpl_->shape_derivative(i, j, xi);};
 
@@ -718,7 +705,8 @@ public:
     /// Local node indices a of the nodes on face f, in the node order of the face cell.
     ///
     /// Entry k is the local index, in this cell, of node k of the cell that make_face(f, …)
-    /// builds, so node(face_nodes(f)[k]) is the node id that make_face expects at position k.
+    /// builds, so node_id(face_nodes(f)[k]) is the node id that make_face expects at
+    /// position k.
     ///
     /// \param f  face index, f < num_faces() (not checked)
     std::vector<std::size_t> face_nodes(std::size_t f) const { return pimpl_->face_nodes(f); }
@@ -730,13 +718,12 @@ public:
     /// follow the order of face_nodes(f), so J₁ × J₂ of the face cell does not point out of
     /// this cell for every f.
     ///
-    /// \param f                     face index, f < num_faces() (not checked)
-    /// \param tag                   identifier of the face cell, its id()
-    /// \param face_global_node_ids  mesh-wide node ids of the face nodes, entry k equal to
-    ///                              node(face_nodes(f)[k]), exactly num_face_nodes(f) of them
+    /// \param f              face index, f < num_faces() (not checked)
+    /// \param tag            identifier of the face cell, its id()
+    /// \param face_node_ids  mesh-wide node ids of the face nodes, entry k equal to
+    ///                       node_id(face_nodes(f)[k]), exactly num_face_nodes(f) of them
     /// \return the face cell
-    /// \throws std::invalid_argument when face_global_node_ids does not hold num_face_nodes(f)
-    ///         ids
+    /// \throws std::invalid_argument when face_node_ids does not hold num_face_nodes(f) ids
     /// \throws std::logic_error when tdim() == 1, whose faces are points, or when the cell type
     ///         builds no face cells
     Cell make_face(std::size_t f, std::size_t tag,
@@ -799,7 +786,7 @@ public:
 
     // Metadata: plex id, group and integration points.
 
-    /// Stores the DMPlex point number of this cell [PETSc].
+    /// Stores the DMPlex point number of this cell [PETScUsersManual2026].
     ///
     /// Domain assigns it when it builds the plex.
     ///
@@ -809,7 +796,7 @@ public:
     /// True once set_plex_id has been called.
     constexpr bool has_plex_id() const noexcept { return metadata_.plex_id.has_value(); }
     /// DMPlex point number of this cell: a topological entity of the mesh graph, not a
-    /// geometric point [PETSc].
+    /// geometric point [PETScUsersManual2026].
     ///
     /// \throws std::bad_optional_access when no plex id has been set
     constexpr PetscInt plex_id() const { return metadata_.plex_id.value(); }

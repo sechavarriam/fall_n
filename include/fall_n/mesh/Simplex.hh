@@ -4,9 +4,9 @@
 /// Simplex mesh cell bound to nodes, mesh::Simplex<Dim, TopDim, Order>.
 ///
 /// mesh::Simplex maps the reference simplex of geom::SimplexCell<TopDim, Order> into the
-/// physical space through the positions of its nodes, x(ξ) = Σ_a N_a(ξ) x_a
-/// [Hughes2000_FEMlinearStaticDynamic, §3]: segments, triangles and tetrahedra of order 1
-/// or 2. The concept detail::SimplexFamily detects it.
+/// physical space through its nodes, x(ξ) = Σ_a N_a(ξ) x_a [Hughes2000_FEMlinearStaticDynamic]:
+/// segments, triangles and tetrahedra of order 1 or 2. detail::is_simplex_cell and the concept
+/// detail::SimplexFamily detect it.
 
 #include <array>
 #include <cstddef>
@@ -32,7 +32,7 @@ namespace fall_n::mesh {
 /// The reference cell is the unit simplex S = {ξ : ξ_k ≥ 0, ξ_1 + ⋯ + ξ_tdim ≤ 1} with its
 /// vertices at the origin and at the tips of the tdim unit vectors. The cell maps it into the
 /// physical affine space through the positions x_a of its nodes, the isoparametric map
-/// [Hughes2000_FEMlinearStaticDynamic, §3], [Bathe2014, §5]
+/// [Hughes2000_FEMlinearStaticDynamic], [bathe2014_FiniteElementProcedures]
 ///
 ///     x(ξ) = Σ_a N_a(ξ) x_a,    J(ξ) = ∂x/∂ξ = Σ_a x_a ⊗ ∇_ξ N_a(ξ).
 ///
@@ -135,10 +135,10 @@ public:
     auto id()                      const noexcept { return id_; }
     /// Sets the identifier of the cell.
     ///
-    /// \param id  new value of id_
+    /// \param id  identifier stored in id_
     void set_id(std::size_t id)          noexcept { id_ = id; }
 
-    /// Node id of local node i (see node_ids_).
+    /// Node id of local node i (see node_ids_): an id, not the Node, which node(i) returns.
     ///
     /// \param i  local node index, i < num_nodes (assumed, not checked)
     PetscInt                  node_id  (std::size_t i) const noexcept { return node_ids_[i]; }
@@ -152,7 +152,7 @@ public:
     /// \pre   node i is bound (not checked; an unbound node dereferences a null pointer)
     /// \return a reference to the bound point [L], which the cell does not own
     const geom::Point<dim>& node_point(std::size_t i) const noexcept { return *points_[i]; }
-    /// Analysis node bound to local node i by bind_node.
+    /// Analysis Node bound to local node i by bind_node, the node whose id is node_id(i).
     ///
     /// The member is const and returns a mutable reference because the cell only refers to the
     /// node and does not own it.
@@ -179,7 +179,7 @@ public:
     /// \param i     local node index, i < num_nodes (assumed, not checked)
     /// \param node  non-owning pointer to the node. It must be non-null (not checked), outlive
     ///              the cell and stay at the same address.
-    /// \post  node_point(i) and node_p(i) both refer to *node, and has_nodes_ is true
+    /// \post  node_point(i) and node(i) both refer to *node, and has_nodes_ is true
     void bind_node(std::size_t i, Node<dim>* node) noexcept {
         bind_point(i, node);
         node_ptrs_[i] = node;
@@ -193,8 +193,8 @@ public:
     /// It evaluates basis function ordering_[i] of cell_type. The functions satisfy
     /// Σ_i N_i(ξ) = 1 and take the value δ_ib at the reference node of local node b.
     ///
-    /// \param i  local node index, i < num_nodes (assumed, not checked)
-    /// \param X  natural coordinates ξ ∈ S [-]. X denotes ξ here, not a material position.
+    /// \param i   local node index, i < num_nodes (assumed, not checked)
+    /// \param xi  natural coordinates ξ ∈ S [-]
     /// \return N_i(ξ) [-]
     constexpr inline double shape(std::size_t i, const NaturalArray& xi) const noexcept {
         return cell_type::basis.shape_function(ordering_[i])(xi);
@@ -205,9 +205,9 @@ public:
     /// The derivative is taken with respect to the natural coordinate ξ_j, not the physical
     /// coordinate. For tdim = dim the physical gradient is ∇ₓN_i = J⁻ᵀ ∇_ξ N_i.
     ///
-    /// \param i  local node index, i < num_nodes (assumed, not checked)
-    /// \param j  natural axis, j < tdim (assumed, not checked)
-    /// \param X  natural coordinates ξ ∈ S [-]
+    /// \param i   local node index, i < num_nodes (assumed, not checked)
+    /// \param j   natural axis, j < tdim (assumed, not checked)
+    /// \param xi  natural coordinates ξ ∈ S [-]
     /// \return ∂N_i/∂ξ_j [-]
     constexpr inline double shape_derivative(std::size_t i, std::size_t j, const NaturalArray& xi) const noexcept {
         return cell_type::basis.shape_derivative(ordering_[i], j)(xi);
@@ -254,7 +254,7 @@ public:
     /// J has dim rows and tdim columns. Column j is the tangent vector ∂x/∂ξ_j. For order 1
     /// it does not depend on ξ.
     ///
-    /// \param X  natural coordinates ξ ∈ S [-]. X denotes ξ here, not a material position.
+    /// \param xi  natural coordinates ξ ∈ S [-]
     /// \pre   every node is bound (not checked)
     /// \return Eigen::Matrix<double, dim, tdim> [L]
     constexpr inline auto jacobian(const NaturalArray& xi) const noexcept {
@@ -278,7 +278,7 @@ public:
     /// mesh::Cell::measure_density uses |det J|. The measure of a linear simplex is
     /// |det J| / tdim!.
     ///
-    /// \param X  natural coordinates ξ ∈ S [-]
+    /// \param xi  natural coordinates ξ ∈ S [-]
     /// \return det J(ξ) [L^dim]. Only declared when tdim == dim (checked at compile time).
     constexpr inline auto detJ(const NaturalArray& xi) const noexcept
         requires (tdim == dim)
@@ -294,7 +294,7 @@ public:
     /// Cell bound to the given analysis nodes, local node a to nodes[a].
     ///
     /// It binds every node, coordinates for the geometry and pointers for the analysis layer.
-    /// It does not set id_ or node_ids_: node(a) returns 0, not the id of nodes[a].
+    /// It does not set id_ or node_ids_: node_id(a) returns 0, not the id of nodes[a].
     ///
     /// \param nodes  non-owning pointers to num_nodes nodes. Each must be non-null (not
     ///               checked), outlive the cell and stay at the same address.
@@ -353,7 +353,7 @@ public:
 
 namespace fall_n::mesh::detail {
 
-/// True when T is a specialization of mesh::Simplex, false otherwise.
+/// True when T is a simplex mesh cell, a specialization of mesh::Simplex; false otherwise.
 ///
 /// \tparam T  type to test, without cv or reference qualifiers
 template <typename T>
