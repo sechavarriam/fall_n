@@ -95,7 +95,7 @@ public:
 
         auto write_bc = [&](const auto& bc_list) {
             for (const auto& [nid, u] : bc_list) {
-                const PetscInt plex_pt = sub_->domain.node(nid).sieve_id.value();
+                const PetscInt plex_pt = sub_->domain.node(nid).plex_id.value();
                 PetscInt offset;
                 PetscSectionGetOffset(section, plex_pt, &offset);
                 arr[offset] = u[0];

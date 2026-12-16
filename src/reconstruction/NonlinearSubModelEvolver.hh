@@ -329,8 +329,8 @@ class BasicNonlinearSubModelEvolver {
             return;
         }
         const auto& grid = sub_->grid;
-        layer_node_ids_.resize(static_cast<std::size_t>(grid.nz) + 1u);
-        for (int k = 0; k <= grid.nz; ++k) {
+        layer_node_ids_.resize(static_cast<std::size_t>(grid.num_cells_z) + 1u);
+        for (int k = 0; k <= grid.num_cells_z; ++k) {
             auto& ids = layer_node_ids_[static_cast<std::size_t>(k)];
             const int iz = grid.step * k;
             ids.reserve(static_cast<std::size_t>(
@@ -1475,8 +1475,8 @@ public:
         std::vector<double> stations;
         const auto& grid = sub_->grid;
         const double length = std::max(grid.length, 1.0e-30);
-        stations.reserve(static_cast<std::size_t>(grid.nz) + 1u);
-        for (int k = 0; k <= grid.nz; ++k) {
+        stations.reserve(static_cast<std::size_t>(grid.num_cells_z) + 1u);
+        for (int k = 0; k <= grid.num_cells_z; ++k) {
             stations.push_back(
                 2.0 * grid.z(grid.step * k) / length - 1.0);
         }
@@ -1994,7 +1994,7 @@ private:
 
         const auto& grid = sub_->grid;
         const int step   = grid.step;
-        const int nz     = grid.nz;
+        const int nz     = grid.num_cells_z;
         const int n_per  = (step == 1) ? 2 : 3;  // nodes per element dir
 
         const std::size_t num_bars = sub_->rebar_diameters.size();
@@ -2014,7 +2014,7 @@ private:
 
                 PetscInt rebar_sieve =
                     domain.node(static_cast<std::size_t>(
-                        emb.rebar_node_id)).sieve_id.value();
+                        emb.rebar_node_id)).plex_id.value();
 
                 PenaltyCouplingEntry pc;
                 pc.rebar_sieve_pt = rebar_sieve;
@@ -2029,7 +2029,7 @@ private:
                             PetscInt hnid = grid.node_id(gix, giy, giz);
                             PetscInt hsieve =
                                 domain.node(static_cast<std::size_t>(hnid))
-                                      .sieve_id.value();
+                                      .plex_id.value();
 
                             double Ni =
                                 shape_value_1d(n_per, i0, emb.xi)
@@ -2164,7 +2164,7 @@ private:
         if (sub_->has_rebar()) {
             Material<mat::Uniaxial> steel_mat = rebar_factory_->create();
 
-            const int nz = sub_->grid.nz;
+            const int nz = sub_->grid.num_cells_z;
             std::size_t bar_idx = 0;
             for (std::size_t i = sub_->rebar_range.first;
                  i < sub_->rebar_range.last; ++i)
@@ -2194,7 +2194,7 @@ private:
         //  planes too (macro-guided kinematic regularisation).  The lists
         //  must have been populated by update_kinematics_profile().
         if (use_interior_kinematics_) {
-            if (interior_layer_bcs_.empty() && sub_->grid.nz > 1) {
+            if (interior_layer_bcs_.empty() && sub_->grid.num_cells_z > 1) {
                 throw std::runtime_error(
                     "BasicNonlinearSubModelEvolver: interior kinematics "
                     "enabled but update_kinematics_profile() was never "
@@ -2656,7 +2656,7 @@ public:
         DMGlobalToLocal(dm, U_, INSERT_VALUES, u_local);
         VecAXPY(u_local, 1.0, model_->imposed_solution());
 
-        const int nz = sub_->grid.nz;
+        const int nz = sub_->grid.num_cells_z;
         const std::size_t num_bars = sub_->rebar_diameters.size();
         std::vector<double> bar_strains(num_bars, 0.0);
 

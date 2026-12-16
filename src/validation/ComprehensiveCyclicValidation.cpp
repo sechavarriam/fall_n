@@ -230,7 +230,7 @@ static std::vector<StepRecord> run_v2_beam_impl(
         conn[i] = static_cast<PetscInt>(i);
     }
 
-    auto& geom = domain.template make_element<mesh::Lagrange<3, N>>(
+    auto& geom = domain.template add_cell<mesh::Lagrange<3, N>>(
         gauss::Legendre<N - 1>{}, tag++, conn);
     geom.set_group("Column_V2");
 
@@ -363,9 +363,9 @@ static std::vector<StepRecord> run_v2_continuum_impl(
         .width  = v2::COL_BX,
         .height = v2::COL_BY,
         .length = v2::H,
-        .nx = mesh.nx,
-        .ny = mesh.ny,
-        .nz = mesh.nz,
+        .num_cells_x = mesh.nx,
+        .num_cells_y = mesh.ny,
+        .num_cells_z = mesh.nz,
         .hex = mesh.order,
     };
 
@@ -401,7 +401,7 @@ static std::vector<StepRecord> run_v2_continuum_impl(
     }
 
     const std::size_t num_bars = rebar_spec.bars.size();
-    const std::size_t nz = static_cast<std::size_t>(grid.nz);
+    const std::size_t nz = static_cast<std::size_t>(grid.num_cells_z);
     for (std::size_t i = result.rebar_range.first; i < result.rebar_range.last;
          ++i) {
         const std::size_t bar_idx = (i - result.rebar_range.first) / nz;
@@ -422,7 +422,7 @@ static std::vector<StepRecord> run_v2_continuum_impl(
 
     {
         const int step = grid.step;
-        const std::size_t rpb = static_cast<std::size_t>(step * grid.nz + 1);
+        const std::size_t rpb = static_cast<std::size_t>(step * grid.num_cells_z + 1);
         for (std::size_t b = 0; b < num_bars; ++b) {
             const auto rnid = static_cast<std::size_t>(
                 result.embeddings[b * rpb].rebar_node_id);
@@ -521,7 +521,7 @@ static std::vector<StepRecord> run_v2_continuum_impl(
 
     {
         const int step = grid.step;
-        const std::size_t rpb = static_cast<std::size_t>(step * grid.nz + 1);
+        const std::size_t rpb = static_cast<std::size_t>(step * grid.num_cells_z + 1);
         for (std::size_t b = 0; b < num_bars; ++b) {
             const auto rnid = static_cast<std::size_t>(
                 result.embeddings[b * rpb + rpb - 1].rebar_node_id);
@@ -618,7 +618,7 @@ std::vector<StepRecord> run_v2_fe2(
         conn[i] = static_cast<PetscInt>(i);
     }
 
-    auto& geom = macro_domain.template make_element<mesh::Lagrange<3, N_MACRO>>(
+    auto& geom = macro_domain.template add_cell<mesh::Lagrange<3, N_MACRO>>(
         gauss::Legendre<N_MACRO - 1>{}, tag++, conn);
     geom.set_group("Macro_Column_V2");
 

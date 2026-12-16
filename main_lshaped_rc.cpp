@@ -217,7 +217,7 @@ static std::vector<MultiscaleSubModel> build_reinforced_sub_models(
     for (const auto& ek : critical_elements) {
         auto pspec = mesh::BoxSpec::along(
             ek.endpoint_A, ek.endpoint_B, ek.up_direction,
-            {.width = COL_B, .height = COL_H, .nx = SUB_NX, .ny = SUB_NY, .nz = SUB_NZ});
+            {.width = COL_B, .height = COL_H, .num_cells_x = SUB_NX, .num_cells_y = SUB_NY, .num_cells_z = SUB_NZ});
 
         auto rd =
             make_reinforced_prismatic_domain(pspec, rebar_spec);

@@ -306,7 +306,7 @@ make_building(const BuildingSpec& spec)
                           const std::string& physical_group) {
         if (spec.frame == FrameCell::line2) {
             PetscInt conn[2] = {node_a, node_b};
-            auto& geom = domain.make_element<Lagrange<3, 2>>(
+            auto& geom = domain.add_cell<Lagrange<3, 2>>(
                 gauss::Legendre<2>{}, tag++, conn);
             geom.set_group(physical_group);
             return;
@@ -324,7 +324,7 @@ make_building(const BuildingSpec& spec)
                         az + 2.0 * (bz - az) / 3.0);
 
         PetscInt conn[4] = {node_a, node_i, node_j, node_b};
-        auto& geom = domain.make_element<Lagrange<3, 4>>(
+        auto& geom = domain.add_cell<Lagrange<3, 4>>(
             gauss::Lobatto<3>{}, tag++, conn);
         geom.set_group(physical_group);
     };
@@ -404,7 +404,7 @@ make_building(const BuildingSpec& spec)
                         grid.node_id(ix + 1, iy + 1, level)
                     };
                     auto& geom =
-                        domain.make_element<Lagrange<3, 2, 2>>(
+                        domain.add_cell<Lagrange<3, 2, 2>>(
                             gauss::Legendre<2, 2>{}, tag++, conn);
                     geom.set_group(spec.slab_group);
                 }

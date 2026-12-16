@@ -846,7 +846,7 @@ private:
 
                 for (std::size_t i = 0; i < nn; ++i) {
                     const double Ni = geom.shape(i, xi);
-                    const auto node_id = static_cast<std::size_t>(geom.node(i));
+                    const auto node_id = static_cast<std::size_t>(geom.node_id(i));
                     const double* nodal_u =
                         displacement->data.data() + node_id * dim;
                     for (std::size_t d = 0; d < dim; ++d) {
@@ -1074,7 +1074,7 @@ private:
                     double Ni      = geom->shape(i, xi);
                     double contrib = Ni * wJ;
 
-                    auto node_id = geom->node(i);
+                    auto node_id = geom->node_id(i);
                     nodal_weight[node_id] += contrib;
 
                     for (int c = 0; c < ncomp; ++c) {
@@ -1163,7 +1163,7 @@ private:
 
             // ── Distribute to nodes ──────────────────────────────────
             for (std::size_t i = 0; i < nn; ++i) {
-                auto node_id = geom->node(i);
+                auto node_id = geom->node_id(i);
                 nodal_vol[node_id] += Ve;
                 for (int c = 0; c < ncomp; ++c)
                     nodal_sum[node_id * ncomp + c] += Ve * f_bar[c];
@@ -1233,7 +1233,7 @@ private:
             }
 
             for (std::size_t i = 0; i < nn; ++i) {
-                auto node_id = geom.node(i);
+                auto node_id = geom.node_id(i);
                 nodal_vol[node_id] += Ve;
                 for (int c = 0; c < ncomp; ++c)
                     nodal_sum[node_id * ncomp + c] += Ve * f_bar[c];
@@ -1276,7 +1276,7 @@ private:
             const auto nn = element.num_nodes();
             const auto ngp = element.num_integration_points();
             for (std::size_t i = 0; i < nn; ++i) {
-                patch_sizes[geom->node(i)] += ngp;
+                patch_sizes[geom->node_id(i)] += ngp;
             }
         }
 
@@ -1304,7 +1304,7 @@ private:
                 };
 
                 for (std::size_t i = 0; i < nn; ++i) {
-                    patches[geom->node(i)].push_back(observation);
+                    patches[geom->node_id(i)].push_back(observation);
                 }
             }
             gp_offset += ngp;

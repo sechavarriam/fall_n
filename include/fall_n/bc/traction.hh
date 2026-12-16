@@ -118,7 +118,7 @@ void apply_traction(
         std::vector<PetscInt> dof_indices;
         dof_indices.reserve(dim * n_nodes);
         for (std::size_t I = 0; I < n_nodes; ++I) {
-            const auto node_dofs = surf_geo.node_p(I).dofs();
+            const auto node_dofs = surf_geo.node(I).dofs();
             if (node_dofs.size() < dim) {
                 throw std::invalid_argument(
                     "bc::apply_traction: a surface node has fewer DOFs "

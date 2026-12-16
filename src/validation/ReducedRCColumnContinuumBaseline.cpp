@@ -749,7 +749,7 @@ public:
 
         const auto& anchor = domain.vertex(anchor_node_id);
         const auto anchor_sieve =
-            domain.node(anchor_node_id).sieve_id.value();
+            domain.node(anchor_node_id).plex_id.value();
         entries_.reserve(slave_nodes.size());
         for (const auto node_id : slave_nodes) {
             if (node_id == anchor_node_id) {
@@ -765,7 +765,7 @@ public:
                 .tie =
                     PenaltyDofTieEntry{
                         .anchor_sieve_pt = anchor_sieve,
-                        .slave_sieve_pt = slave_node.sieve_id.value(),
+                        .slave_sieve_pt = slave_node.plex_id.value(),
                         .component = 2},
                 .x_relative = slave.coord(0) - anchor.coord(0),
                 .y_relative = slave.coord(1) - anchor.coord(1)});
@@ -922,7 +922,7 @@ private:
     const ReinforcedDomainResult& reinforced)
 {
     const auto rebar_nodes_per_bar =
-        static_cast<std::size_t>(reinforced.grid.step * reinforced.grid.nz + 1);
+        static_cast<std::size_t>(reinforced.grid.step * reinforced.grid.num_cells_z + 1);
     std::vector<std::size_t> nodes;
     nodes.reserve(reinforced.bar_diameters.size());
     for (std::size_t bar = 0; bar < reinforced.bar_diameters.size(); ++bar) {
@@ -938,7 +938,7 @@ private:
     const ReinforcedDomainResult& reinforced)
 {
     const auto rebar_nodes_per_bar =
-        static_cast<std::size_t>(reinforced.grid.step * reinforced.grid.nz + 1);
+        static_cast<std::size_t>(reinforced.grid.step * reinforced.grid.num_cells_z + 1);
     std::vector<std::size_t> nodes;
     nodes.reserve(reinforced.bar_diameters.size());
     for (std::size_t bar = 0; bar < reinforced.bar_diameters.size(); ++bar) {
@@ -1380,7 +1380,7 @@ collect_embedding_gap_record(
             const auto embedding_index =
                 static_cast<std::size_t>(&emb - reinforced.embeddings.data());
             const auto rebar_nodes_per_bar =
-                static_cast<std::size_t>(reinforced.grid.step * reinforced.grid.nz + 1);
+                static_cast<std::size_t>(reinforced.grid.step * reinforced.grid.num_cells_z + 1);
             record.max_gap_norm = gap_norm;
             record.critical_bar_index =
                 rebar_nodes_per_bar > 0 ? embedding_index / rebar_nodes_per_bar : 0u;
@@ -1454,7 +1454,7 @@ template <typename ModelT, typename GeometryT>
 {
     Eigen::Vector3d displacement = Eigen::Vector3d::Zero();
     for (std::size_t node = 0; node < geom.num_nodes(); ++node) {
-        const auto node_id = static_cast<std::size_t>(geom.node(node));
+        const auto node_id = static_cast<std::size_t>(geom.node_id(node));
         const double N = geom.shape(node, xi);
         for (std::size_t d = 0; d < 3; ++d) {
             displacement[static_cast<Eigen::Index>(d)] +=
@@ -1522,7 +1522,7 @@ void write_crack_planes_snapshot(
 
     const auto host_element_count = std::min(
         model.elements().size(),
-        static_cast<std::size_t>(grid.nx * grid.ny * grid.nz));
+        static_cast<std::size_t>(grid.num_cells_x * grid.num_cells_y * grid.num_cells_z));
     const auto& domain = model.get_domain();
     for (std::size_t element_index = 0;
          element_index < host_element_count;
@@ -1699,9 +1699,9 @@ void write_rebar_tubes_snapshot(
 
     const auto& domain = model.get_domain();
     const auto& elements = model.elements();
-    const auto layer_count = static_cast<std::size_t>(reinforced.grid.nz);
+    const auto layer_count = static_cast<std::size_t>(reinforced.grid.num_cells_z);
     const auto rebar_nodes_per_bar =
-        static_cast<std::size_t>(reinforced.grid.step * reinforced.grid.nz + 1);
+        static_cast<std::size_t>(reinforced.grid.step * reinforced.grid.num_cells_z + 1);
     tube_sides = std::max(tube_sides, 6);
 
     const auto insert_cell_data =
@@ -1773,7 +1773,7 @@ void write_rebar_tubes_snapshot(
         slip_vectors.reserve(geom.num_nodes());
 
         for (std::size_t node = 0; node < geom.num_nodes(); ++node) {
-            const auto rebar_node_id = static_cast<std::size_t>(geom.node(node));
+            const auto rebar_node_id = static_cast<std::size_t>(geom.node_id(node));
             const auto& vertex = domain.vertex(rebar_node_id);
             positions.push_back(
                 Eigen::Vector3d{vertex.coord(0), vertex.coord(1), vertex.coord(2)});
@@ -2194,7 +2194,7 @@ make_concrete_profile_details(
             1.0e3 * std::abs(grid->z(grid->step) -
                              grid->z(0));
         host_max_longitudinal_edge_mm = 0.0;
-        for (int iz = 0; iz < grid->nz; ++iz) {
+        for (int iz = 0; iz < grid->num_cells_z; ++iz) {
             host_max_longitudinal_edge_mm = std::max(
                 host_max_longitudinal_edge_mm,
                 1.0e3 *
@@ -2631,11 +2631,11 @@ extract_rebar_history_records(
 
     const auto& domain = model.get_domain();
     const auto& elements = model.elements();
-    const auto layer_count = static_cast<std::size_t>(reinforced.grid.nz);
+    const auto layer_count = static_cast<std::size_t>(reinforced.grid.num_cells_z);
     const auto rebar_count =
         reinforced.rebar_range.last - reinforced.rebar_range.first;
     const auto rebar_nodes_per_bar =
-        static_cast<std::size_t>(reinforced.grid.step * reinforced.grid.nz + 1);
+        static_cast<std::size_t>(reinforced.grid.step * reinforced.grid.num_cells_z + 1);
 
     std::vector<ReducedRCColumnContinuumRebarHistoryRecord> records;
     records.reserve(rebar_count * 3);
@@ -2671,7 +2671,7 @@ extract_rebar_history_records(
         rebar_node_displacements.reserve(geom.num_nodes());
 
         for (std::size_t node = 0; node < geom.num_nodes(); ++node) {
-            const auto rebar_node_id = static_cast<std::size_t>(geom.node(node));
+            const auto rebar_node_id = static_cast<std::size_t>(geom.node_id(node));
             std::size_t rebar_node_layer = 0;
             if (reinforced.rebar_line_num_nodes == 3) {
                 rebar_node_layer = 2 * bar_element_layer + node;
@@ -3029,9 +3029,9 @@ run_reduced_rc_column_continuum_case_result_impl(
         .width = spec.reference_spec.section_b_m,
         .height = spec.reference_spec.section_h_m,
         .length = spec.reference_spec.column_height_m,
-        .nx = spec.nx,
-        .ny = spec.ny,
-        .nz = spec.nz,
+        .num_cells_x = spec.nx,
+        .num_cells_y = spec.ny,
+        .num_cells_z = spec.nz,
         .hex = spec.hex_order,
         .longitudinal_bias_power = spec.longitudinal_bias_power,
         .longitudinal_bias_location = spec.longitudinal_bias_location,
@@ -3083,8 +3083,8 @@ run_reduced_rc_column_continuum_case_result_impl(
          element_index < reinforced.rebar_range.first;
          ++element_index) {
         const auto host_element_index = static_cast<int>(element_index);
-        const int ex = host_element_index % grid.nx;
-        const int ey = (host_element_index / grid.nx) % grid.ny;
+        const int ex = host_element_index % grid.num_cells_x;
+        const int ey = (host_element_index / grid.num_cells_x) % grid.num_cells_y;
         const int lower_ix = grid.step * ex;
         const int upper_ix = grid.step * (ex + 1);
         const int lower_iy = grid.step * ey;
@@ -3111,7 +3111,7 @@ run_reduced_rc_column_continuum_case_result_impl(
          ++element_index) {
         const auto bar_index =
             (element_index - reinforced.rebar_range.first) /
-            static_cast<std::size_t>(grid.nz);
+            static_cast<std::size_t>(grid.num_cells_z);
         if (reinforced.rebar_line_num_nodes == 3) {
             TrussElement<3, 3> truss{
                 &domain.cell(element_index),
@@ -3177,7 +3177,7 @@ run_reduced_rc_column_continuum_case_result_impl(
 
     if (spec.has_axial_compression()) {
         constexpr auto kTopFaceLoadGroup = "ReducedRCContinuumTopFaceLoad";
-        domain.create_boundary_from_plane(
+        domain.add_faces_on_plane(
             kTopFaceLoadGroup,
             2,
             spec.reference_spec.column_height_m,
@@ -3474,7 +3474,7 @@ run_reduced_rc_column_continuum_case_result_impl(
         static_cast<std::size_t>(runtime_steps + 1) *
         std::max<std::size_t>(rebar.bars.size(), 1u) *
         std::max<std::size_t>(
-            static_cast<std::size_t>(reinforced.grid.nz), 1u) * 3u);
+            static_cast<std::size_t>(reinforced.grid.num_cells_z), 1u) * 3u);
     result.transverse_rebar_history_records.reserve(
         static_cast<std::size_t>(runtime_steps + 1) *
         std::max<std::size_t>(

@@ -328,7 +328,7 @@ class LocalVTKOutputWriter {
         bar_id_arr->SetName("bar_id");
         bar_id_arr->SetNumberOfComponents(1);
 
-        const int nz = sub.grid.nz;
+        const int nz = sub.grid.num_cells_z;
         std::size_t bar_idx = 0;
         for (std::size_t i = sub.rebar_range.first;
              i < sub.rebar_range.last;
@@ -345,7 +345,7 @@ class LocalVTKOutputWriter {
             std::vector<vtkIdType> ids(vtk_nn);
             for (std::size_t vtk_k = 0; vtk_k < vtk_nn; ++vtk_k) {
                 auto& nd = domain.node(
-                    geom.node(static_cast<std::size_t>(local_perm[vtk_k])));
+                    geom.node_id(static_cast<std::size_t>(local_perm[vtk_k])));
                 ids[vtk_k] = pts->InsertNextPoint(
                     nd.coord(0), nd.coord(1), nd.coord(2));
 
@@ -684,7 +684,7 @@ class LocalVTKOutputWriter {
             }
         };
 
-        const int nz = sub.grid.nz;
+        const int nz = sub.grid.num_cells_z;
         std::size_t bar_idx = 0;
         for (std::size_t i = sub.rebar_range.first;
              i < sub.rebar_range.last;
@@ -709,7 +709,7 @@ class LocalVTKOutputWriter {
             std::vector<RebarBondSlipSample> bond_slips(vtk_nn);
             for (std::size_t vtk_k = 0; vtk_k < vtk_nn; ++vtk_k) {
                 auto& nd = domain.node(
-                    geom.node(static_cast<std::size_t>(local_perm[vtk_k])));
+                    geom.node_id(static_cast<std::size_t>(local_perm[vtk_k])));
                 coords[vtk_k] = Eigen::Vector3d{
                     nd.coord(0), nd.coord(1), nd.coord(2)};
                 Eigen::Vector3d disp = Eigen::Vector3d::Zero();
@@ -717,9 +717,9 @@ class LocalVTKOutputWriter {
                     disp[d] = u_arr[nd.dofs()[d]];
                 }
                 disps[vtk_k] = disp;
-                if (nd.sieve_id.has_value()) {
+                if (nd.plex_id.has_value()) {
                     bond_slips[vtk_k] =
-                        node_bond_slip_sample(nd.sieve_id.value());
+                        node_bond_slip_sample(nd.plex_id.value());
                 }
             }
 

@@ -49,7 +49,7 @@ void make_unit_hex8_domain(fall_n::Domain<3>& domain)
     domain.add_node(7, 1.0, 1.0, 1.0);
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    domain.make_element<fall_n::mesh::Lagrange<3, 2, 2, 2>>(
+    domain.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2, 2>{},
         0,
         conn.data());
@@ -582,8 +582,8 @@ TEST_CASE("shifted Heaviside DOF layout in a model") {
 
     PetscInt node0_dof = 0;
     PetscInt node2_dof = 0;
-    PetscSectionGetDof(section, domain.node(0).sieve_id.value(), &node0_dof);
-    PetscSectionGetDof(section, domain.node(2).sieve_id.value(), &node2_dof);
+    PetscSectionGetDof(section, domain.node(0).plex_id.value(), &node0_dof);
+    PetscSectionGetDof(section, domain.node(2).plex_id.value(), &node2_dof);
     // PETSc section stores six DOFs for an enriched node.
     CHECK(node0_dof == 6);
     // PETSc section stores three DOFs for a standard node.
@@ -593,12 +593,12 @@ TEST_CASE("shifted Heaviside DOF layout in a model") {
         shifted_heaviside_enriched_component<3>(0));
     const PetscInt local_index = petsc_local_dof_index(
         section,
-        domain.node(0).sieve_id.value(),
+        domain.node(0).plex_id.value(),
         enriched_x);
     const PetscInt global_index = petsc_global_dof_index(
         section,
         local_to_global,
-        domain.node(0).sieve_id.value(),
+        domain.node(0).plex_id.value(),
         enriched_x);
     // XFEM helper maps enriched component to a PETSc local index.
     CHECK(local_index >= 0);

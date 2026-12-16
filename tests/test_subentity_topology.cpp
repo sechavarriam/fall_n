@@ -22,12 +22,12 @@ TEST_CASE("1D sub-entity counts") {
   static_assert(Cell3::num_faces == 2);
 
   // Vertices (codim dim=1)
-  static_assert(Cell2::num_vertices == 2);
-  static_assert(Cell3::num_vertices == 2);
+  static_assert(Cell2::num_corners == 2);
+  static_assert(Cell3::num_corners == 2);
 
   CHECK(Cell2::num_faces == 2);
   CHECK(Cell3::num_faces == 2);
-  CHECK(Cell2::num_vertices == 2);
+  CHECK(Cell2::num_corners == 2);
 }
 
 TEST_CASE("1D face node indices") {
@@ -57,13 +57,13 @@ TEST_CASE("2D sub-entity counts") {
   static_assert(Q9::num_faces == 4);
 
   // Vertices
-  static_assert(Q4::num_vertices == 4);
-  static_assert(Q9::num_vertices == 4);
+  static_assert(Q4::num_corners == 4);
+  static_assert(Q9::num_corners == 4);
 
   CHECK(Q4::num_faces == 4);
   CHECK(Q9::num_faces == 4);
-  CHECK(Q4::num_vertices == 4);
-  CHECK(Q9::num_vertices == 4);
+  CHECK(Q4::num_corners == 4);
+  CHECK(Q9::num_corners == 4);
 }
 
 TEST_CASE("2D face node indices") {
@@ -105,10 +105,10 @@ TEST_CASE("Hex8 sub-entity counts") {
   using Hex8 = LagrangeCell<2,2,2>;
 
   static_assert(Hex8::num_faces    == 6);
-  static_assert(Hex8::num_vertices == 8);
+  static_assert(Hex8::num_corners == 8);
 
   CHECK(Hex8::num_faces == 6);
-  CHECK(Hex8::num_vertices == 8);
+  CHECK(Hex8::num_corners == 8);
 }
 
 TEST_CASE("Hex8 faces match the Domain.hh tables") {
@@ -147,14 +147,14 @@ TEST_CASE("Hex27 sub-entity counts") {
   using Hex27 = LagrangeCell<3,3,3>;
 
   static_assert(Hex27::num_faces    == 6);
-  static_assert(Hex27::num_vertices == 8);
+  static_assert(Hex27::num_corners == 8);
 
   // Each face of hex27 has 3x3 = 9 nodes
   constexpr auto f0 = Hex27::face_nodes(0);
   static_assert(f0.size == 9);
 
   CHECK(Hex27::num_faces == 6);
-  CHECK(Hex27::num_vertices == 8);
+  CHECK(Hex27::num_corners == 8);
   CHECK(f0.size == 9);
 }
 
@@ -195,21 +195,21 @@ TEST_CASE("face sub-dimensions") {
   using Hex27 = LagrangeCell<3,3,3>;
 
   // Hex8 face 0: axis 0 fixed → free axes are (1,2) with dims (2,2)
-  constexpr auto sd8 = Hex8::face_free_dims(0);
+  constexpr auto sd8 = Hex8::face_extents(0);
   static_assert(sd8.num_free == 2);
-  static_assert(sd8.free_dims[0] == 2 && sd8.free_dims[1] == 2);
+  static_assert(sd8.free_extents[0] == 2 && sd8.free_extents[1] == 2);
 
   // Hex27 face 0: axis 0 fixed → free axes are (1,2) with dims (3,3)
-  constexpr auto sd27 = Hex27::face_free_dims(0);
+  constexpr auto sd27 = Hex27::face_extents(0);
   static_assert(sd27.num_free == 2);
-  static_assert(sd27.free_dims[0] == 3 && sd27.free_dims[1] == 3);
+  static_assert(sd27.free_extents[0] == 3 && sd27.free_extents[1] == 3);
 
   CHECK(sd8.num_free == 2);
-  CHECK(sd8.free_dims[0] == 2);
-  CHECK(sd8.free_dims[1] == 2);
+  CHECK(sd8.free_extents[0] == 2);
+  CHECK(sd8.free_extents[1] == 2);
   CHECK(sd27.num_free == 2);
-  CHECK(sd27.free_dims[0] == 3);
-  CHECK(sd27.free_dims[1] == 3);
+  CHECK(sd27.free_extents[0] == 3);
+  CHECK(sd27.free_extents[1] == 3);
 }
 
 // ── 3D edge subentities (codim 2) ───────────────────────────────────────
@@ -246,14 +246,14 @@ TEST_CASE("Hex8 vertices") {
   using Hex8 = LagrangeCell<2,2,2>;
 
   // 8 vertices, each is 1 node
-  static_assert(Hex8::vertices_type::count == 8);
+  static_assert(Hex8::corners_type::count == 8);
 
   // Vertex 0: all axes fixed at side 0 → node 0
-  constexpr auto v0 = Hex8::vertices_type::node_indices(0);
+  constexpr auto v0 = Hex8::corners_type::node_indices(0);
   static_assert(v0.size == 1 && v0.indices[0] == 0);
 
   // Vertex 7 (binary 111): all axes at side 1 → node 7
-  constexpr auto v7 = Hex8::vertices_type::node_indices(7);
+  constexpr auto v7 = Hex8::corners_type::node_indices(7);
   static_assert(v7.size == 1 && v7.indices[0] == 7);
 
   CHECK(v0.size == 1);
@@ -268,7 +268,7 @@ TEST_CASE("non-uniform 2x3 cell") {
 
   // 2D: codim-1 = 4 edges, codim-2 = 4 vertices
   static_assert(Cell::num_faces == 4);
-  static_assert(Cell::num_vertices == 4);
+  static_assert(Cell::num_corners == 4);
 
   // Face 0: axis 0 fixed, side 0 → ix=0 → free axis iy with dim 3 → nodes: 0,2,4
   // flat = ix + 2*iy: {0, 2, 4}

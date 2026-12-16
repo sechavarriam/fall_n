@@ -104,7 +104,7 @@ public:
     /// \param cone_idx   array of as many plex ids as the cone size of point_idx; read and
     ///                   copied into the DM, the caller keeps ownership
     /// \pre set_up has run (not checked)
-    void set_sieve_cone(PetscInt point_idx, PetscInt *cone_idx){
+    void set_cone(PetscInt point_idx, PetscInt *cone_idx){
         ensure_created();
         FALL_N_PETSC_CHECK(DMPlexSetCone(dm, point_idx, cone_idx));
     }

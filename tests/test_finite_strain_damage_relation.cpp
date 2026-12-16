@@ -297,7 +297,7 @@ TEST_CASE("damage integrates through a material point") {
 
     // The point binds its Gauss site.
     CHECK((point.integration_point() != nullptr &&
-           std::abs(point.integration_point()->weight() - 1.5) < 1.0e-14));
+           std::abs(point.integration_point()->reference_weight() - 1.5) < 1.0e-14));
     CHECK((snap.has_damage() && snap.damage.value() > 1.0e-10));
     CHECK(stress.components().norm() > 1.0e-12);
 }

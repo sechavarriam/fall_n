@@ -207,7 +207,7 @@ public:
                 ek.endpoint_A, ek.endpoint_B, ek.up_direction,
                 {.width = spec.section_width,
                  .height = spec.section_height,
-                 .nx = spec.nx, .ny = spec.ny, .nz = spec.nz,
+                 .num_cells_x = spec.nx, .num_cells_y = spec.ny, .num_cells_z = spec.nz,
                  .hex = spec.hex_order,
                  .longitudinal_bias_power = spec.longitudinal_bias_power,
                  .longitudinal_bias_location = spec.longitudinal_bias_location});
@@ -258,7 +258,7 @@ public:
             // Append rebar face-end nodes so they receive Dirichlet BCs
             if (sub.has_rebar() && !sub.rebar_embeddings.empty()) {
                 const std::size_t rpb = static_cast<std::size_t>(
-                    sub.grid.step * sub.grid.nz + 1);
+                    sub.grid.step * sub.grid.num_cells_z + 1);
                 const std::size_t nb = sub.rebar_diameters.size();
                 for (std::size_t b = 0; b < nb; ++b) {
                     const std::size_t base = b * rpb;

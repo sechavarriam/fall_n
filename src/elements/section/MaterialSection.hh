@@ -79,7 +79,7 @@ public:
     [[nodiscard]] double coord(std::size_t i) const noexcept { return integration_point_->coord(i); }
     [[nodiscard]] const double* data() const noexcept { return integration_point_->data(); }
     [[nodiscard]] double* data() noexcept { return integration_point_->data(); }
-    [[nodiscard]] double weight() const noexcept { return integration_point_->weight(); }
+    [[nodiscard]] double weight() const noexcept { return integration_point_->reference_weight(); }
 
     // ── State management ────────────────────────────────────────────────
 

@@ -246,7 +246,7 @@ void build_hex(fall_n::Domain<3>& D, const Corners& x) {
         D.add_node(a, x[a][0], x[a][1], x[a][2]);
     }
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    D.make_element<fall_n::mesh::Lagrange<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{}, 0,
+    D.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{}, 0,
                                                conn.data());
     D.build();
 }
@@ -258,7 +258,7 @@ using Element = ContinuumElement<fall_n::mat::Solid3D, 3, Policy>;
 Eigen::VectorXd nodal_motion(const fall_n::mesh::Cell<3>& g, const Mat3& F, const Vec3& c) {
     Eigen::VectorXd u(static_cast<Eigen::Index>(3 * g.num_nodes()));
     for (std::size_t i = 0; i < g.num_nodes(); ++i) {
-        const auto& node = g.node_p(i);
+        const auto& node = g.node(i);
         const Vec3 X(node.coord(0), node.coord(1), node.coord(2));
         u.segment<3>(static_cast<Eigen::Index>(3 * i)) = (F - Mat3::Identity()) * X + c;
     }
@@ -474,7 +474,7 @@ void build_block(fall_n::Domain<3>& D) {
                     conn[static_cast<std::size_t>(a)] = static_cast<PetscInt>(
                         (i + (a & 1)) + 3 * (j + ((a >> 1) & 1)) + 9 * (k + ((a >> 2) & 1)));
                 }
-                D.make_element<fall_n::mesh::Lagrange<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{},
+                D.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{},
                                                            tag++, conn.data());
             }
         }

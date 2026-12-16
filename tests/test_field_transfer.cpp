@@ -156,7 +156,7 @@ TEST_CASE("boundary displacements map to continuum nodes") {
         .width  = 0.4,
         .height = 0.6,
         .length = 1.0,
-        .nx = 2, .ny = 2, .nz = 1,
+        .num_cells_x = 2, .num_cells_y = 2, .num_cells_z = 1,
         .origin = {0.0, 0.0, 0.5},  // centred at z=0.5 → z in [0, 1]
         .e_x = {1.0, 0.0, 0.0},
         .e_y = {0.0, 1.0, 0.0},
@@ -219,7 +219,7 @@ TEST_CASE("BoxSpec::along lays the box on the beam axis") {
 
     const BoxSpec box = BoxSpec::along(
         a, b, up,
-        {.width = 0.3, .height = 0.5, .nx = 2, .ny = 3, .nz = 4, .hex = Hex::hex27,
+        {.width = 0.3, .height = 0.5, .num_cells_x = 2, .num_cells_y = 3, .num_cells_z = 4, .hex = Hex::hex27,
          .longitudinal_bias_power = 1.5, .group = "core"});
 
     // e_z = (b - a)/|b - a|, e_x = up x e_z, e_y = e_z x e_x
@@ -231,20 +231,20 @@ TEST_CASE("BoxSpec::along lays the box on the beam axis") {
     // the section and the mesh come from the argument unchanged
     CHECK(box.width == 0.3);
     CHECK(box.height == 0.5);
-    CHECK(box.nx == 2);
-    CHECK(box.ny == 3);
-    CHECK(box.nz == 4);
+    CHECK(box.num_cells_x == 2);
+    CHECK(box.num_cells_y == 3);
+    CHECK(box.num_cells_z == 4);
     CHECK(box.hex == Hex::hex27);
     CHECK(box.longitudinal_bias_power == 1.5);
     CHECK(box.group == "core");
 
     // degenerate input throws instead of returning a frame of NaN
-    CHECK_THROWS_AS((void)BoxSpec::along(a, a, up, {.width = 0.3, .height = 0.5, .nx = 1, .ny = 1, .nz = 1}),
+    CHECK_THROWS_AS((void)BoxSpec::along(a, a, up, {.width = 0.3, .height = 0.5, .num_cells_x = 1, .num_cells_y = 1, .num_cells_z = 1}),
                     std::invalid_argument);
-    CHECK_THROWS_AS((void)BoxSpec::along(a, b, {2.0, 0.0, 0.0}, {.width = 0.3, .height = 0.5, .nx = 1, .ny = 1, .nz = 1}),
+    CHECK_THROWS_AS((void)BoxSpec::along(a, b, {2.0, 0.0, 0.0}, {.width = 0.3, .height = 0.5, .num_cells_x = 1, .num_cells_y = 1, .num_cells_z = 1}),
                     std::invalid_argument);
     // a box whose length was never set is rejected by make_box
-    CHECK_THROWS_AS((void)fall_n::mesh::make_box({.width = 0.3, .height = 0.5, .nx = 1, .ny = 1, .nz = 1}),
+    CHECK_THROWS_AS((void)fall_n::mesh::make_box({.width = 0.3, .height = 0.5, .num_cells_x = 1, .num_cells_y = 1, .num_cells_z = 1}),
                     std::invalid_argument);
 }
 
@@ -260,7 +260,7 @@ TEST_CASE("sub-model pipeline builds the mesh and boundary displacements") {
 
     // Create prismatic hex mesh aligned to the beam
     auto pspec = fall_n::mesh::BoxSpec::along(
-        A, B, up, {.width = b, .height = h, .nx = 2, .ny = 2, .nz = 4});
+        A, B, up, {.width = b, .height = h, .num_cells_x = 2, .num_cells_y = 2, .num_cells_z = 4});
     auto [domain, grid] = fall_n::mesh::make_box(pspec);
 
     CHECK(grid.num_nodes() == 3 * 3 * 5);

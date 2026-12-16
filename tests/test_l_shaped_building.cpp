@@ -111,7 +111,7 @@ TEST_CASE("L-shaped building with a corner cutout") {
     for (std::size_t i = 0; i < domain.num_cells(); ++i) {
         const auto& elem = domain.cell(i);
         for (std::size_t j = 0; j < elem.num_nodes(); ++j)
-            if (elem.node(j) == removed_id) found_removed = true;
+            if (elem.node_id(j) == removed_id) found_removed = true;
     }
     CHECK(!found_removed);
 }

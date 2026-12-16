@@ -37,7 +37,7 @@ class MaterialPoint{// Legacy name for a continuum constitutive site.
         [[nodiscard]] double coord(std::size_t i) const noexcept { return gauss_point_->coord(i); }
         [[nodiscard]] const double* data() const noexcept { return gauss_point_->data(); }
         [[nodiscard]] double* data() noexcept { return gauss_point_->data(); }
-        [[nodiscard]] double weight() const noexcept { return gauss_point_->weight(); }
+        [[nodiscard]] double weight() const noexcept { return gauss_point_->reference_weight(); }
 
         void set_strain(const strain_type& state) noexcept {material_.set_strain(state);};
         void set_strain(strain_type&& state) noexcept {material_.set_strain(std::forward<strain_type>(state));};

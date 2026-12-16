@@ -79,7 +79,7 @@ TEST_CASE("geometry link does not materialize analysis nodes") {
     domain.add_node(3, 1.0, 1.0);
 
     PetscInt node_ids[] = {0, 1, 2, 3};
-    domain.make_element<fall_n::mesh::Lagrange<2, 2, 2>>(
+    domain.add_cell<fall_n::mesh::Lagrange<2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2>{}, 0, node_ids);
 
     CHECK(!domain.is_built());
@@ -95,7 +95,7 @@ TEST_CASE("element geometry binds vertices before nodes") {
     domain.add_node(3, 1.0, 1.0);
 
     PetscInt node_ids[] = {0, 1, 2, 3};
-    domain.make_element<fall_n::mesh::Lagrange<2, 2, 2>>(
+    domain.add_cell<fall_n::mesh::Lagrange<2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2>{}, 0, node_ids);
 
     domain.bind_points();
@@ -123,12 +123,12 @@ TEST_CASE("boundary from a plane uses the vertex binding") {
     domain.add_node(3, 1.0, 1.0);
 
     PetscInt node_ids[] = {0, 1, 2, 3};
-    domain.make_element<fall_n::mesh::Lagrange<2, 2, 2>>(
+    domain.add_cell<fall_n::mesh::Lagrange<2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2>{}, 0, node_ids);
 
     domain.bind_points();
     CHECK(!domain.is_built());
-    domain.create_boundary_from_plane("left", 0, 0.0);
+    domain.add_faces_on_plane("left", 0, 0.0);
     CHECK(!domain.is_built());
 
     CHECK(domain.has_faces("left"));
@@ -156,11 +156,11 @@ TEST_CASE("boundary from a plane builds the vertex index it reads") {
     domain.add_node(3, 1.0, 1.0);
 
     PetscInt node_ids[] = {0, 1, 2, 3};
-    domain.make_element<fall_n::mesh::Lagrange<2, 2, 2>>(
+    domain.add_cell<fall_n::mesh::Lagrange<2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2>{}, 0, node_ids);
 
     // No geometry link before: the boundary is the first reader of the index.
-    domain.create_boundary_from_plane("bottom", 1, 0.0);
+    domain.add_faces_on_plane("bottom", 1, 0.0);
 
     const auto edges = domain.faces("bottom");
     REQUIRE(edges.size() == 1);

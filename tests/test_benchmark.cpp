@@ -44,7 +44,7 @@ static void create_unit_cube(fall_n::Domain<DIM>& D) {
     D.add_node(7, 1.0, 1.0, 1.0);
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    D.make_element<fall_n::mesh::Lagrange<3, 2, 2, 2>>(
+    D.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
     D.build();
 }
@@ -373,7 +373,7 @@ TEST_CASE("linear analysis records its timer phases") {
     M.setup();
 
     // Apply a traction
-    D.create_boundary_from_plane("LoadX1", 0, 1.0);
+    D.add_faces_on_plane("LoadX1", 0, 1.0);
     M.apply_surface_traction("LoadX1", 10.0, 0.0, 0.0);
 
     fall_n::LinearAnalysis<fall_n::mat::Solid3D> lin{&M};
@@ -411,7 +411,7 @@ TEST_CASE("nonlinear analysis records its timer phases") {
     M.fix_x(0.0);
     M.setup();
 
-    D.create_boundary_from_plane("LoadX1", 0, 1.0);
+    D.add_faces_on_plane("LoadX1", 0, 1.0);
     M.apply_surface_traction("LoadX1", 10.0, 0.0, 0.0);
 
     fall_n::NonlinearAnalysis<fall_n::mat::Solid3D> nl{&M};

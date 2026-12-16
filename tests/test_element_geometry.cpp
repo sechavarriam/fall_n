@@ -152,8 +152,8 @@ TEST_CASE("copy and assignment preserve geometry metadata") {
     CHECK(approx(copied_gp.coord(1), original_gp.coord(1), 1e-12));
     CHECK(approx(assigned_gp.coord(0), original_gp.coord(0), 1e-12));
     CHECK(approx(assigned_gp.coord(1), original_gp.coord(1), 1e-12));
-    CHECK(approx(copied_gp.weight(), geom.weight(i), 1e-12));
-    CHECK(approx(assigned_gp.weight(), geom.weight(i), 1e-12));
+    CHECK(approx(copied_gp.reference_weight(), geom.weight(i), 1e-12));
+    CHECK(approx(assigned_gp.reference_weight(), geom.weight(i), 1e-12));
   }
 
   copied.integration_points()[0].set_id(99);

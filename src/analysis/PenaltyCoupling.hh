@@ -103,7 +103,7 @@ inline std::vector<std::pair<PetscInt, double>> penalty_coupling_host_weights(
                 const PetscInt node_id = grid.node_id(gix, giy, giz);
                 const PetscInt sieve_point =
                     domain.node(static_cast<std::size_t>(node_id))
-                        .sieve_id.value();
+                        .plex_id.value();
 
                 const double Ni = is_serendipity
                     ? penalty_coupling_hex20_shape(
@@ -535,7 +535,7 @@ public:
 
         const int step = grid.step;
         const std::size_t rebar_nodes_per_bar =
-            static_cast<std::size_t>(step * grid.nz + 1);
+            static_cast<std::size_t>(step * grid.num_cells_z + 1);
 
         for (std::size_t bar = 0; bar < num_bars; ++bar) {
             for (std::size_t iz = 0; iz < rebar_nodes_per_bar; ++iz) {
@@ -558,7 +558,7 @@ public:
                 }
 
                 couplings_.push_back(PenaltyCouplingEntry{
-                    .rebar_sieve_pt = rebar_node.sieve_id.value(),
+                    .rebar_sieve_pt = rebar_node.plex_id.value(),
                     .hex_weights =
                         penalty_coupling_host_weights(domain, grid, emb, order),
                 });
@@ -589,7 +589,7 @@ public:
             }
 
             couplings_.push_back(PenaltyCouplingEntry{
-                .rebar_sieve_pt = rebar_node.sieve_id.value(),
+                .rebar_sieve_pt = rebar_node.plex_id.value(),
                 .hex_weights =
                     penalty_coupling_host_weights(domain, grid, emb, order),
             });
@@ -776,7 +776,7 @@ public:
         anchor_node_id_ = anchor_node_id;
 
         const auto anchor_sieve =
-            domain.node(anchor_node_id).sieve_id.value();
+            domain.node(anchor_node_id).plex_id.value();
         ties_.reserve(slave_nodes.size());
         for (const auto node_id : slave_nodes) {
             if (node_id == anchor_node_id) {
@@ -788,7 +788,7 @@ public:
             }
             ties_.push_back(PenaltyDofTieEntry{
                 .anchor_sieve_pt = anchor_sieve,
-                .slave_sieve_pt = slave.sieve_id.value(),
+                .slave_sieve_pt = slave.plex_id.value(),
                 .component = component,
             });
         }

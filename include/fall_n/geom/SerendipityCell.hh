@@ -168,10 +168,10 @@ private:
     /// \param r  natural coordinates ξ̂_i of the node
     /// \param x  natural coordinates ξ of the evaluation point
     static constexpr double multilinear_shape(const xi_type& r,
-                                              const xi_type& x) noexcept {
+                                              const xi_type& xi) noexcept {
         double value = inv_pow2(TopDim);
         for (std::size_t j = 0; j < TopDim; ++j) {
-            value *= (1.0 + r[j] * x[j]);
+            value *= (1.0 + r[j] * xi[j]);
         }
         return value;
     }
@@ -183,13 +183,13 @@ private:
     /// \param x          natural coordinates ξ of the evaluation point
     static constexpr double multilinear_derivative(const xi_type& r,
                                                    std::size_t deriv_dir,
-                                                   const xi_type& x) noexcept {
+                                                   const xi_type& xi) noexcept {
         double value = inv_pow2(TopDim) * r[deriv_dir];
         for (std::size_t j = 0; j < TopDim; ++j) {
             if (j == deriv_dir) {
                 continue;
             }
-            value *= (1.0 + r[j] * x[j]);
+            value *= (1.0 + r[j] * xi[j]);
         }
         return value;
     }
@@ -199,12 +199,12 @@ private:
     /// \param r  natural coordinates ξ̂_i of the corner, every entry ±1
     /// \param x  natural coordinates ξ of the evaluation point
     static constexpr double corner_shape(const xi_type& r,
-                                         const xi_type& x) noexcept {
+                                         const xi_type& xi) noexcept {
         double prod = 1.0;
         double sum  = 0.0;
         for (std::size_t j = 0; j < TopDim; ++j) {
-            prod *= (1.0 + r[j] * x[j]);
-            sum  += r[j] * x[j];
+            prod *= (1.0 + r[j] * xi[j]);
+            sum  += r[j] * xi[j];
         }
         return inv_pow2(TopDim) * prod * (1.0 + sum - static_cast<double>(TopDim));
     }
@@ -218,17 +218,17 @@ private:
     /// \param x          natural coordinates ξ of the evaluation point
     static constexpr double corner_derivative(const xi_type& r,
                                               std::size_t deriv_dir,
-                                              const xi_type& x) noexcept {
+                                              const xi_type& xi) noexcept {
         double prod = 1.0;
         double prod_except = 1.0;
         double sum = 0.0;
         for (std::size_t j = 0; j < TopDim; ++j) {
-            const double factor = 1.0 + r[j] * x[j];
+            const double factor = 1.0 + r[j] * xi[j];
             prod *= factor;
             if (j != deriv_dir) {
                 prod_except *= factor;
             }
-            sum += r[j] * x[j];
+            sum += r[j] * xi[j];
         }
         const double signed_dir = r[deriv_dir];
         const double tail = 1.0 + sum - static_cast<double>(TopDim);
@@ -242,13 +242,13 @@ private:
     /// \param x     natural coordinates ξ of the evaluation point
     static constexpr double edge_shape(const xi_type& r,
                                        std::size_t axis,
-                                       const xi_type& x) noexcept {
-        double value = inv_pow2(TopDim - 1) * (1.0 - x[axis] * x[axis]);
+                                       const xi_type& xi) noexcept {
+        double value = inv_pow2(TopDim - 1) * (1.0 - xi[axis] * xi[axis]);
         for (std::size_t j = 0; j < TopDim; ++j) {
             if (j == axis) {
                 continue;
             }
-            value *= (1.0 + r[j] * x[j]);
+            value *= (1.0 + r[j] * xi[j]);
         }
         return value;
     }
@@ -265,27 +265,27 @@ private:
     static constexpr double edge_derivative(const xi_type& r,
                                             std::size_t axis,
                                             std::size_t deriv_dir,
-                                            const xi_type& x) noexcept {
+                                            const xi_type& xi) noexcept {
         const double factor = inv_pow2(TopDim - 1);
         double value = 1.0;
 
         if (deriv_dir == axis) {
-            value = -2.0 * x[axis];
+            value = -2.0 * xi[axis];
             for (std::size_t j = 0; j < TopDim; ++j) {
                 if (j == axis) {
                     continue;
                 }
-                value *= (1.0 + r[j] * x[j]);
+                value *= (1.0 + r[j] * xi[j]);
             }
             return factor * value;
         }
 
-        value = (1.0 - x[axis] * x[axis]) * r[deriv_dir];
+        value = (1.0 - xi[axis] * xi[axis]) * r[deriv_dir];
         for (std::size_t j = 0; j < TopDim; ++j) {
             if (j == axis || j == deriv_dir) {
                 continue;
             }
-            value *= (1.0 + r[j] * x[j]);
+            value *= (1.0 + r[j] * xi[j]);
         }
         return factor * value;
     }
@@ -296,17 +296,17 @@ public:
     /// \param i  node index
     /// \param x  natural coordinates ξ of the evaluation point [-]
     /// \pre   i < num_nodes (assumed, not checked)
-    constexpr double shape(std::size_t i, const xi_type& x) const noexcept {
+    constexpr double shape_function(std::size_t i, const xi_type& xi) const noexcept {
         const auto r = reference_nodes_[i].coord();
 
         if constexpr (Order == 1) {
-            return multilinear_shape(r, x);
+            return multilinear_shape(r, xi);
         } else {
             const auto axis = zero_axis(r);
             if (axis == TopDim) {
-                return corner_shape(r, x);
+                return corner_shape(r, xi);
             }
-            return edge_shape(r, axis, x);
+            return edge_shape(r, axis, xi);
         }
     }
 
@@ -320,17 +320,17 @@ public:
     /// \param x          natural coordinates ξ of the evaluation point [-]
     /// \pre   i < num_nodes and deriv_dir < d (assumed, not checked)
     constexpr double shape_derivative(std::size_t i, std::size_t deriv_dir,
-                                      const xi_type& x) const noexcept {
+                                      const xi_type& xi) const noexcept {
         const auto r = reference_nodes_[i].coord();
 
         if constexpr (Order == 1) {
-            return multilinear_derivative(r, deriv_dir, x);
+            return multilinear_derivative(r, deriv_dir, xi);
         } else {
             const auto axis = zero_axis(r);
             if (axis == TopDim) {
-                return corner_derivative(r, deriv_dir, x);
+                return corner_derivative(r, deriv_dir, xi);
             }
-            return edge_derivative(r, axis, deriv_dir, x);
+            return edge_derivative(r, axis, deriv_dir, xi);
         }
     }
 
@@ -341,10 +341,10 @@ public:
     /// \param x  natural coordinates ξ of the evaluation point [-]
     /// \return the interpolated value, in the units of F
     constexpr double interpolate(const auto& F,
-                                 const xi_type& x) const noexcept {
+                                 const xi_type& xi) const noexcept {
         double value = 0.0;
         for (std::size_t i = 0; i < num_nodes; ++i) {
-            value += F[i] * shape(i, x);
+            value += F[i] * shape_function(i, xi);
         }
         return value;
     }

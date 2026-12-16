@@ -3857,11 +3857,11 @@ int main(int argc, char* argv[]) {
                     elem_to_range.count(e) ? elem_to_range.at(e) : -1;
                 // Axis end points = farthest node pair (robust to any
                 // Lagrange node-ordering convention).
-                const auto& p0 = bp->geometry().node_p(0);
+                const auto& p0 = bp->geometry().node(0);
                 std::size_t far = 0;
                 double best = -1.0;
                 for (std::size_t k = 1; k < MACRO_BEAM_N; ++k) {
-                    const auto& pk = bp->geometry().node_p(k);
+                    const auto& pk = bp->geometry().node(k);
                     double d2 = 0.0;
                     for (int c = 0; c < 3; ++c) {
                         const double dc = pk.coord(c) - p0.coord(c);
@@ -3869,7 +3869,7 @@ int main(int argc, char* argv[]) {
                     }
                     if (d2 > best) { best = d2; far = k; }
                 }
-                const auto& p1 = bp->geometry().node_p(far);
+                const auto& p1 = bp->geometry().node(far);
                 for (int c = 0; c < 3; ++c) {
                     g.a[static_cast<std::size_t>(c)] = p0.coord(c);
                     g.b[static_cast<std::size_t>(c)] = p1.coord(c);

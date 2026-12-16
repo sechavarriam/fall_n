@@ -83,7 +83,7 @@ public:
      /// Pointer to the Dim contiguous coordinates of x_g. Writing through it moves the point.
      inline constexpr double* data() noexcept { return coord_.data(); }
      /// Weight w_g [-] of the rule on the reference cell, without the measure density J_e(ξ_g).
-     inline constexpr auto weight() const noexcept { return weight_; }
+     inline constexpr auto reference_weight() const noexcept { return weight_; }
 
      /// Sets the physical position x_g from one coordinate per axis.
      ///

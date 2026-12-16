@@ -135,7 +135,7 @@ public:
   /// Node id of local node i (see node_ids_).
   ///
   /// \param i  local node index, i < num_nodes (assumed, not checked)
-  PetscInt                  node  (std::size_t i) const noexcept { return node_ids_[i]; };
+  PetscInt                  node_id  (std::size_t i) const noexcept { return node_ids_[i]; };
   /// Node ids of all local nodes, in local order.
   ///
   /// \return a view into this cell, valid while the cell lives at the same address
@@ -153,7 +153,7 @@ public:
   ///
   /// \param i  local node index, i < num_nodes (assumed, not checked)
   /// \pre   bind_node(i, …) was called (not checked; otherwise a null pointer is dereferenced)
-  Node<dim>          &node_p(std::size_t i) const noexcept { return *node_ptrs_[i]; };
+  Node<dim>          &node(std::size_t i) const noexcept { return *node_ptrs_[i]; };
 
   /// Binds the position of local node i to point, for the geometry only.
   ///
@@ -188,9 +188,9 @@ public:
   /// \param i  local node index, i < num_nodes (assumed, not checked)
   /// \param X  natural coordinates ξ ∈ Ω̂ [-]. X denotes ξ here, not a material position.
   /// \return N_i(ξ) [-]
-  constexpr inline double shape(std::size_t i, const NaturalArray &X)
+  constexpr inline double shape(std::size_t i, const NaturalArray &xi)
   const noexcept { 
-    return cell_type::basis.shape_function(ordering_[i])(X);
+    return cell_type::basis.shape_function(ordering_[i])(xi);
   };
   
   /// Derivative ∂N_i/∂ξ_j of the shape function of local node i along natural axis j.
@@ -202,8 +202,8 @@ public:
   /// \param j  natural axis, j < tdim (assumed, not checked)
   /// \param X  natural coordinates ξ ∈ Ω̂ [-]
   /// \return ∂N_i/∂ξ_j [-]
-  constexpr inline double shape_derivative(std::size_t i, std::size_t j, const NaturalArray &X) const noexcept{
-    return cell_type::basis.shape_derivative(ordering_[i], j)(X);
+  constexpr inline double shape_derivative(std::size_t i, std::size_t j, const NaturalArray &xi) const noexcept{
+    return cell_type::basis.shape_derivative(ordering_[i], j)(xi);
   };
 
   /// Node coordinates grouped by physical axis, coords()[k][a] = x_{a,k}.
@@ -234,14 +234,14 @@ public:
   ///           physical position.
   /// \pre   every node is bound (not checked)
   /// \return the position x(ξ) [L], dim coordinates
-  constexpr inline SpatialArray position(const NaturalArray &x) const noexcept{
+  constexpr inline SpatialArray position(const NaturalArray &xi) const noexcept{
 
     std::size_t i;
     SpatialArray X{0};
     auto F = coords();
 
     for (i = 0; i < dim; ++i)
-      X[i] = cell_type::basis.interpolate(F[i], x);
+      X[i] = cell_type::basis.interpolate(F[i], xi);
     return X;
   };
 
@@ -252,7 +252,7 @@ public:
   /// \param X  natural coordinates ξ ∈ Ω̂ [-]. X denotes ξ here, not a material position.
   /// \pre   every node is bound (not checked)
   /// \return Eigen::Matrix<double, dim, tdim> [L]
-  constexpr inline auto jacobian(const NaturalArray &X) const noexcept
+  constexpr inline auto jacobian(const NaturalArray &xi) const noexcept
   {
     Eigen::Matrix<double, dim, tdim> J = Eigen::Matrix<double, dim, tdim>::Zero();
 
@@ -260,7 +260,7 @@ public:
       const auto* x = coords_[k];
       for (std::size_t i = 0; i < dim; ++i){
         for (std::size_t j = 0; j < tdim; ++j){
-          J(i, j) += (x[i] * shape_derivative(k, j, X));
+          J(i, j) += (x[i] * shape_derivative(k, j, xi));
         }
       }
     }
@@ -274,10 +274,10 @@ public:
   ///
   /// \param X  natural coordinates ξ ∈ Ω̂ [-]
   /// \return det J(ξ) [L^dim]. Only declared when tdim == dim (checked at compile time).
-  constexpr inline auto detJ(const NaturalArray &X) const noexcept
+  constexpr inline auto detJ(const NaturalArray &xi) const noexcept
     requires (tdim == dim)
   {
-    return jacobian(X).determinant();
+    return jacobian(xi).determinant();
   };
 
   // Constructor
@@ -349,16 +349,16 @@ namespace fall_n::mesh::detail {
 ///
 /// \tparam T  type to test, without cv or reference qualifiers
 template <typename T>
-inline constexpr bool is_lagrange_element = false;
+inline constexpr bool is_lagrange_cell = false;
 
 /// Specialization that marks every mesh::Lagrange<Dim, N...> as a Lagrange cell.
 template <std::size_t Dim, std::size_t... N>
-inline constexpr bool is_lagrange_element<Lagrange<Dim, N...>> = true;
+inline constexpr bool is_lagrange_cell<Lagrange<Dim, N...>> = true;
 
 /// Satisfied by the specializations of mesh::Lagrange, with any cv or reference qualifiers.
 ///
 /// \tparam T  type to test
 template <typename T>
-concept LagrangeFamily = is_lagrange_element<std::remove_cvref_t<T>>;
+concept LagrangeFamily = is_lagrange_cell<std::remove_cvref_t<T>>;
 
 }  // namespace fall_n::mesh::detail

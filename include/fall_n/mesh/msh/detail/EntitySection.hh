@@ -50,7 +50,7 @@ namespace fall_n::mesh::msh::detail {
     /// for a surface, 3 for a volume) is not stored; it is given by the member of
     /// EntitySection that holds the record. The camelCase names of the bounding-box members
     /// are the field names of the format.
-    struct Entity
+    struct BoundedEntity
     {
         /// Entity tag, the curveTag, surfaceTag or volumeTag field.
         ///
@@ -122,11 +122,11 @@ namespace fall_n::mesh::msh::detail {
         /// Point entities (dimension 0) in file order; size num_entities[0].
         std::vector<EntityPoint> points;
         /// Curve entities (dimension 1) in file order; size num_entities[1].
-        std::vector<Entity>      curves;
+        std::vector<BoundedEntity>      curves;
         /// Surface entities (dimension 2) in file order; size num_entities[2].
-        std::vector<Entity>      surfaces;
+        std::vector<BoundedEntity>      surfaces;
         /// Volume entities (dimension 3) in file order; size num_entities[3].
-        std::vector<Entity>      volumes;
+        std::vector<BoundedEntity>      volumes;
 
         /// Parses the text of an $Entities section.
         ///
@@ -139,20 +139,20 @@ namespace fall_n::mesh::msh::detail {
         ///      Assumed, not checked.
         /// \throws std::runtime_error from read_number when a count or a field of a record is
         ///         not a number of its type.
-        EntitySection(std::string_view keword_info)
+        EntitySection(std::string_view text)
         {
             std::size_t char_pos{0};
-            auto line_limit = keword_info.find_first_of('\n');
+            auto line_limit = text.find_first_of('\n');
 
             // first line: numPoints numCurves numSurfaces numVolumes
             for (auto& count : num_entities)
-                read_number(keword_info, char_pos, count, "$Entities");
+                read_number(text, char_pos, count, "$Entities");
 
             auto [num_points, num_curves, num_surfaces, num_volumes] = num_entities;
 
             auto get_number = [&](auto &number)
             {
-                return read_number(keword_info, char_pos, number, "$Entities");
+                return read_number(text, char_pos, number, "$Entities");
             };
 
             // One point record; the local X, Y, Z carry the format field names.
@@ -163,7 +163,7 @@ namespace fall_n::mesh::msh::detail {
                 std::size_t  num_physical_tags{};
                 std::vector<int> physical_tags;
 
-                line_limit = keword_info.find_first_of('\n', char_pos);
+                line_limit = text.find_first_of('\n', char_pos);
 
                 get_number(tag);
                 get_number(X);
@@ -180,7 +180,7 @@ namespace fall_n::mesh::msh::detail {
             };
 
             // One curve, surface or volume record, appended to `container`.
-            auto parse_entity = [&](std::vector<Entity> &container)
+            auto parse_entity = [&](std::vector<BoundedEntity> &container)
             {
                 int tag{};
                 double minX{}, minY{}, minZ{};
@@ -192,7 +192,7 @@ namespace fall_n::mesh::msh::detail {
                 std::size_t  num_bounding_entities{};
                 std::vector<int> bounding_entities;
 
-                auto line_limit = keword_info.find_first_of('\n', char_pos);
+                auto line_limit = text.find_first_of('\n', char_pos);
 
                 get_number(tag);
                 get_number(minX);
@@ -215,7 +215,7 @@ namespace fall_n::mesh::msh::detail {
                     int bounding_entity{};
                     bounding_entities.push_back(get_number(bounding_entity));
                 }
-                container.emplace_back(Entity{tag, minX, minY, minZ, maxX, maxY, maxZ, num_physical_tags, physical_tags, num_bounding_entities, bounding_entities});
+                container.emplace_back(BoundedEntity{tag, minX, minY, minZ, maxX, maxY, maxZ, num_physical_tags, physical_tags, num_bounding_entities, bounding_entities});
                 char_pos = line_limit + 1;
             };
 

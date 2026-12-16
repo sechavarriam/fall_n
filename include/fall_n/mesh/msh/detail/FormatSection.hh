@@ -55,12 +55,12 @@ namespace fall_n::mesh::msh {
         /// \throws std::runtime_error from read_number when a field is not a number; when the
         ///         version is not 4.x with x ≥ 1 (the reader reads MSH 4.1); when file_type is not
         ///         0, because the reader reads only the ASCII form of the format.
-        MeshFormatInfo(std::string_view keword_info)
+        MeshFormatInfo(std::string_view text)
         {
             std::size_t char_pos{0};
-            detail::read_number(keword_info, char_pos, version, "$MeshFormat");
-            detail::read_number(keword_info, char_pos, file_type, "$MeshFormat");
-            detail::read_number(keword_info, char_pos, data_size, "$MeshFormat");
+            detail::read_number(text, char_pos, version, "$MeshFormat");
+            detail::read_number(text, char_pos, file_type, "$MeshFormat");
+            detail::read_number(text, char_pos, data_size, "$MeshFormat");
 
             if (!(version >= 4.1 && version < 5.0))
                 throw std::runtime_error("mesh::msh::Reader: MSH format version "

@@ -281,7 +281,7 @@ private:
         dof_indices_.reserve(num_nodes() * (1 + cracks_.size()) * dim);
 
         for (std::size_t node = 0; node < num_nodes(); ++node) {
-            const auto node_dofs = geometry_->node_p(node).dofs();
+            const auto node_dofs = geometry_->node(node).dofs();
             if (node_dofs.size() < dim) {
                 throw std::runtime_error(
                     "XFEM solid found a node with fewer than three displacement DOFs.");
@@ -1694,7 +1694,7 @@ public:
     void set_num_dof_in_nodes() noexcept
     {
         for (std::size_t i = 0; i < num_nodes(); ++i) {
-            auto& node = geometry_->node_p(i);
+            auto& node = geometry_->node(i);
             const std::size_t required =
                 node_has_any_enrichment_(i)
                     ? shifted_heaviside_total_dofs<dim>(cracks_.size())

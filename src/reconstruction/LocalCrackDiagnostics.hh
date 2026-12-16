@@ -60,7 +60,7 @@ public:
                     Eigen::Vector3d disp = Eigen::Vector3d::Zero();
                     for (std::size_t i = 0; i < nn; ++i) {
                         const double Ni = geom.shape(i, xi);
-                        const auto& nd = domain.node(geom.node(i));
+                        const auto& nd = domain.node(geom.node_id(i));
                         for (std::size_t d = 0; d < 3; ++d) {
                             disp[d] += Ni * u_arr[nd.dofs()[d]];
                         }

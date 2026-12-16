@@ -232,7 +232,7 @@ TEST_CASE("ModelState data structure") {
 
 TEST_CASE("fix_node replaces an earlier partial constraint") {
     auto [D, grid] = fall_n::mesh::make_box(fall_n::mesh::BoxSpec{
-        .width = 1.0, .height = 1.0, .length = 1.0, .nx = 1, .ny = 1, .nz = 1});
+        .width = 1.0, .height = 1.0, .length = 1.0, .num_cells_x = 1, .num_cells_y = 1, .num_cells_z = 1});
 
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
@@ -498,7 +498,7 @@ TEST_CASE("roller support deflects more than a clamped support") {
         M.constrain_where(fall_n::bc::PlaneSelector{0, X_FIXED});
         M.setup();
 
-        D.create_boundary_from_plane("Load", 0, X_TIP);
+        D.add_faces_on_plane("Load", 0, X_TIP);
         M.apply_surface_traction("Load", 0.0, 0.05, -0.05);
 
         fall_n::LinearAnalysis<fall_n::mat::Solid3D> solver{&M};
@@ -530,7 +530,7 @@ TEST_CASE("roller support deflects more than a clamped support") {
         M.constrain_dof_where(at_z_top, 1, 0.0);
         M.setup();
 
-        D.create_boundary_from_plane("Load", 0, X_TIP);
+        D.add_faces_on_plane("Load", 0, X_TIP);
         M.apply_surface_traction("Load", 0.0, 0.05, -0.05);
 
         fall_n::LinearAnalysis<fall_n::mat::Solid3D> solver{&M};
@@ -557,7 +557,7 @@ TEST_CASE("LinearAnalysis reproduces a linear field prescribed on the whole boun
     // Hex8 block x in [-0.5, 0.5], y in [-0.4, 0.4], z in [0, 1.2], graded along z;
     // 5 x 5 x 7 nodes, of which 3 x 3 x 5 are interior.
     auto [D, grid] = fall_n::mesh::make_box(fall_n::mesh::BoxSpec{
-        .width = 1.0, .height = 0.8, .length = 1.2, .nx = 4, .ny = 4, .nz = 6,
+        .width = 1.0, .height = 0.8, .length = 1.2, .num_cells_x = 4, .num_cells_y = 4, .num_cells_z = 6,
         .longitudinal_bias_power = 1.4});
 
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
@@ -668,7 +668,7 @@ double state_norm(BeamModel& M) {
 
 TEST_CASE("LinearAnalysis leaves the model untouched when the linear solve fails") {
     auto [D, grid] = fall_n::mesh::make_box(fall_n::mesh::BoxSpec{
-        .width = 1.0, .height = 0.8, .length = 1.2, .nx = 2, .ny = 2, .nz = 4});
+        .width = 1.0, .height = 0.8, .length = 1.2, .num_cells_x = 2, .num_cells_y = 2, .num_cells_z = 4});
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
     BeamModel M{D, mat};
@@ -698,7 +698,7 @@ TEST_CASE("LinearAnalysis leaves the model untouched when the linear solve fails
 
 TEST_CASE("LinearAnalysis gives the same field when solved twice") {
     auto [D, grid] = fall_n::mesh::make_box(fall_n::mesh::BoxSpec{
-        .width = 1.0, .height = 0.8, .length = 1.2, .nx = 2, .ny = 2, .nz = 4});
+        .width = 1.0, .height = 0.8, .length = 1.2, .num_cells_x = 2, .num_cells_y = 2, .num_cells_z = 4});
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
     BeamModel M{D, mat};
@@ -728,7 +728,7 @@ TEST_CASE("ModelState capture after a linear solve") {
     M.fix_x(X_FIXED);
     M.setup();
 
-    D.create_boundary_from_plane("Load", 0, X_TIP);
+    D.add_faces_on_plane("Load", 0, X_TIP);
     M.apply_surface_traction("Load", 0.0, 0.05, -0.05);
 
     fall_n::LinearAnalysis<fall_n::mat::Solid3D> solver{&M};
@@ -792,7 +792,7 @@ TEST_CASE("fix_x clamps all DOFs on the plane") {
     M.fix_x(X_FIXED);
     M.setup();
 
-    D.create_boundary_from_plane("Load", 0, X_TIP);
+    D.add_faces_on_plane("Load", 0, X_TIP);
     M.apply_surface_traction("Load", 0.0, 0.05, -0.05);
 
     fall_n::LinearAnalysis<fall_n::mat::Solid3D> solver{&M};

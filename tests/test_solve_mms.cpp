@@ -127,7 +127,7 @@ Errors solve_cube(fall_n::mesh::Hex order, int n, Field field, bool graded) {
     using SolverT = fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>;
 
     fall_n::mesh::BoxSpec spec{.width = 1.0, .height = 1.0, .length = 1.0,
-                               .nx = n, .ny = n, .nz = n, .hex = order};
+                               .num_cells_x = n, .num_cells_y = n, .num_cells_z = n, .hex = order};
     spec.origin = {0.5, 0.5, 0.0};
     if (graded) {
         spec.x_levels = graded_levels(n, grade_x);
@@ -195,7 +195,7 @@ Errors solve_cube(fall_n::mesh::Hex order, int n, Field field, bool graded) {
                     const auto x = g->position(xi);
                     Vec3 u_h = Vec3::Zero();
                     for (std::size_t i = 0; i < g->num_nodes(); ++i) {
-                        u_h += g->shape(i, xi) * uh[g->node_p(i).id()];
+                        u_h += g->shape(i, xi) * uh[g->node(i).id()];
                     }
                     const Vec3 d = u_h - field(Vec3(x[0], x[1], x[2]));
                     l2 += weight[a] * weight[b] * weight[c] * g->measure_density(xi) *

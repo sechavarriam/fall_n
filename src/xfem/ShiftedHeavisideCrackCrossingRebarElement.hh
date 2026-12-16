@@ -181,7 +181,7 @@ private:
         dof_indices_.reserve(standard_slots + num_nodes() * dim);
 
         for (std::size_t node = 0; node < num_nodes(); ++node) {
-            const auto node_dofs = geometry_->node_p(node).dofs();
+            const auto node_dofs = geometry_->node(node).dofs();
             if (axis_frame_kind_ ==
                 CrackCrossingRebarAxisFrameKind::corotational_host) {
                 if (node_dofs.size() < dim) {
@@ -535,7 +535,7 @@ public:
             if (std::abs(shape_(node)) <= options_.minimum_shape_weight) {
                 continue;
             }
-            auto& host = geometry_->node_p(node);
+            auto& host = geometry_->node(node);
             if (host.num_dofs() <
                 ShiftedHeavisideDofLayout<dim>::total_dofs) {
                 host.set_num_dof(

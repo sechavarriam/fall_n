@@ -73,7 +73,7 @@ node_xi(std::array<std::size_t, sizeof...(dimensions)> index_ijk)
 /// \tparam Ni  number of nodes, Ni ≥ 1. For Ni = 1 the single node is ξ = −1.
 /// \return the Ni node coordinates in increasing order [-]
 template <std::size_t Ni>
-static inline constexpr auto even_nodes() 
+static inline constexpr auto equispaced_nodes() 
 {
   std::array<double, Ni> coordinates;
   for (std::size_t i = 0; i < Ni; ++i) coordinates[i] = -1 + i * spacing(Ni);
@@ -167,7 +167,7 @@ static inline constexpr Point<sizeof...(n)> lattice_point(std::array<std::size_t
         /// Number of axes of the parent cell, equal to top_dim.
         static constexpr std::size_t num_axes   = top_dim;
         /// Number of nodes N_k along each axis k of the parent cell (node counts, not dimensions).
-        static constexpr auto        dims       = std::array<std::size_t, top_dim>{N...};
+        static constexpr auto        extents       = std::array<std::size_t, top_dim>{N...};
         /// Number of nodes of the parent cell, ∏ N_k.
         static constexpr std::size_t total_nodes = (N * ...);
 
@@ -254,7 +254,7 @@ static inline constexpr Point<sizeof...(n)> lattice_point(std::array<std::size_t
                 bool is_fixed = false;
                 for (std::size_t k = 0; k < codim; ++k)
                     if (spec.fixed_axes[k] == d) { is_fixed = true; break; }
-                if (!is_fixed) product *= dims[d];
+                if (!is_fixed) product *= extents[d];
             }
             return product;
         }
@@ -286,7 +286,7 @@ static inline constexpr Point<sizeof...(n)> lattice_point(std::array<std::size_t
 
             // Free axes and their node counts.
             std::array<std::size_t, top_dim> free_axes{};
-            std::array<std::size_t, top_dim> free_dims{};
+            std::array<std::size_t, top_dim> free_extents{};
             std::size_t num_free = 0;
 
             for (std::size_t d = 0; d < top_dim; ++d) {
@@ -295,14 +295,14 @@ static inline constexpr Point<sizeof...(n)> lattice_point(std::array<std::size_t
                     if (spec.fixed_axes[k] == d) { is_fixed = true; break; }
                 if (!is_fixed) {
                     free_axes[num_free] = d;
-                    free_dims[num_free] = dims[d];
+                    free_extents[num_free] = extents[d];
                     ++num_free;
                 }
             }
 
             // Number of nodes on the subentity.
             std::size_t free_total = 1;
-            for (std::size_t f = 0; f < num_free; ++f) free_total *= free_dims[f];
+            for (std::size_t f = 0; f < num_free; ++f) free_total *= free_extents[f];
 
             // Visit every multi-index over the free axes, first free axis fastest.
             for (std::size_t flat_free = 0; flat_free < free_total; ++flat_free) {
@@ -311,13 +311,13 @@ static inline constexpr Point<sizeof...(n)> lattice_point(std::array<std::size_t
 
                 // Fixed axes sit at index 0 or N_k − 1.
                 for (std::size_t k = 0; k < codim; ++k)
-                    md_idx[spec.fixed_axes[k]] = spec.sides[k] * (dims[spec.fixed_axes[k]] - 1);
+                    md_idx[spec.fixed_axes[k]] = spec.sides[k] * (extents[spec.fixed_axes[k]] - 1);
 
                 // Split flat_free into the free-axis indices, first free axis fastest.
                 std::size_t remainder = flat_free;
                 for (std::size_t f = 0; f < num_free; ++f) {
-                    md_idx[free_axes[f]] = remainder % free_dims[f];
-                    remainder /= free_dims[f];
+                    md_idx[free_axes[f]] = remainder % free_extents[f];
+                    remainder /= free_extents[f];
                 }
 
                 // Flat index in the parent cell: i0 + N0*(i1 + N1*(...)).
@@ -325,7 +325,7 @@ static inline constexpr Point<sizeof...(n)> lattice_point(std::array<std::size_t
                 std::size_t stride = 1;
                 for (std::size_t d = 0; d < top_dim; ++d) {
                     flat += md_idx[d] * stride;
-                    stride *= dims[d];
+                    stride *= extents[d];
                 }
 
                 result.indices[result.size++] = flat;
@@ -335,9 +335,9 @@ static inline constexpr Point<sizeof...(n)> lattice_point(std::array<std::size_t
         }
 
         /// Node counts along the free axes of one subentity.
-        struct FreeDims {
+        struct FreeExtents {
             /// N_k of the free axes in increasing axis order. Entries [0, num_free) are used.
-            std::array<std::size_t, top_dim> free_dims{};
+            std::array<std::size_t, top_dim> free_extents{};
             /// Number of free axes, equal to sub_dim.
             std::size_t num_free = 0;
         };
@@ -348,15 +348,15 @@ static inline constexpr Point<sizeof...(n)> lattice_point(std::array<std::size_t
         /// builds the cell of a face and its Gauss–Legendre rule from them.
         ///
         /// \param subentity_idx  subentity index, < count (assumed, not checked)
-        static consteval FreeDims free_dims(std::size_t subentity_idx) {
-            FreeDims result{};
+        static consteval FreeExtents free_extents(std::size_t subentity_idx) {
+            FreeExtents result{};
             auto spec = decode(subentity_idx);
             for (std::size_t d = 0; d < top_dim; ++d) {
                 bool is_fixed = false;
                 for (std::size_t k = 0; k < codim; ++k)
                     if (spec.fixed_axes[k] == d) { is_fixed = true; break; }
                 if (!is_fixed) {
-                    result.free_dims[result.num_free++] = dims[d];
+                    result.free_extents[result.num_free++] = extents[d];
                 }
             }
             return result;
@@ -413,7 +413,7 @@ public:
   
   /// Shape functions of the cell: the tensor product of one Lagrange basis per axis, each on
   /// the nodes even_nodes<n_k>(). Shared by every mesh cell of this type.
-  static constexpr basis_type<n...> basis{detail::even_nodes<n>()...};
+  static constexpr basis_type<n...> basis{detail::equispaced_nodes<n>()...};
 
   // ── Subentity topology (compile-time) ──────────────────────────────
   /// Tables of the subentities of dimension sub_dim: 0 vertices, 1 edges, 2 faces of a 3D cell.
@@ -428,12 +428,12 @@ public:
   /// Face 2a + s lies on ξ_a = −1 for s = 0 and on ξ_a = +1 for s = 1.
   using faces_type    = subentity_type<dim - 1>;
   /// Vertices, the 2^d corners. Vertex s_0 + 2 s_1 + 4 s_2 lies at ξ_k = −1 + 2 s_k.
-  using vertices_type = subentity_type<0>;
+  using corners_type = subentity_type<0>;
 
   /// Number of faces, 2d.
   static constexpr std::size_t num_faces    = faces_type::count;
   /// Number of vertices, 2^d.
-  static constexpr std::size_t num_vertices = vertices_type::count;
+  static constexpr std::size_t num_corners = corners_type::count;
 
   /// Local node indices of face f, in the node order of the LagrangeCell of the face.
   ///
@@ -447,7 +447,7 @@ public:
   ///
   /// \param f  face index, f < num_faces (assumed, not checked)
   /// \return faces_type::free_dims(f), the counts and their number d − 1
-  static consteval auto face_free_dims(std::size_t f) { return faces_type::free_dims(f); }
+  static consteval auto face_extents(std::size_t f) { return faces_type::free_extents(f); }
 
   /// Stateless cell, constructible only in constant expressions.
   consteval LagrangeCell() = default;

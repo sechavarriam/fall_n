@@ -279,9 +279,9 @@ void build_line(Domain<3>& domain, std::size_t nodes, double length)
     }
     std::array<PetscInt, 4> conn{0, 1, 2, 3};
     if (nodes == 2) {
-        domain.make_element<mesh::Lagrange<3, 2>>(gauss::Legendre<2>{}, 0, conn.data());
+        domain.add_cell<mesh::Lagrange<3, 2>>(gauss::Legendre<2>{}, 0, conn.data());
     } else {
-        domain.make_element<mesh::Lagrange<3, 4>>(gauss::Legendre<3>{}, 0, conn.data());
+        domain.add_cell<mesh::Lagrange<3, 4>>(gauss::Legendre<3>{}, 0, conn.data());
     }
     domain.build();
 }
@@ -294,7 +294,7 @@ void build_hexahedron(Domain<3>& domain)
                         node < 4 ? 0.0 : 1.0);
     }
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    domain.make_element<mesh::Lagrange<3, 2, 2, 2>>(gauss::Legendre<2, 2, 2>{}, 0, conn.data());
+    domain.add_cell<mesh::Lagrange<3, 2, 2, 2>>(gauss::Legendre<2, 2, 2>{}, 0, conn.data());
     domain.build();
 }
 
@@ -374,7 +374,7 @@ TEST_CASE("the linear stiffness of an element does not change with its history")
         domain.add_node(2, 0.0, 1.0, 0.0);
         domain.add_node(3, 1.0, 1.0, 0.0);
         std::array<PetscInt, 4> conn{0, 1, 2, 3};
-        domain.make_element<mesh::Lagrange<3, 2, 2>>(gauss::Legendre<2, 2>{}, 0, conn.data());
+        domain.add_cell<mesh::Lagrange<3, 2, 2>>(gauss::Legendre<2, 2>{}, 0, conn.data());
         domain.build();
         MITC4Shell<mat::Shell3D, kin::shell::detail::Corotational> element{
             &domain.cell(0),

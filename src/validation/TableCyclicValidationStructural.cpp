@@ -32,7 +32,7 @@ std::vector<StepRecord> run_case0(const std::string& out_dir,
         conn[i] = static_cast<PetscInt>(i);
     }
 
-    auto& geom = domain.template make_element<mesh::Lagrange<3, N>>(
+    auto& geom = domain.template add_cell<mesh::Lagrange<3, N>>(
         gauss::Legendre<N - 1>{}, tag++, conn);
     geom.set_group("Column");
 
@@ -132,7 +132,7 @@ static std::vector<StepRecord> run_case1_impl(
         conn[i] = static_cast<PetscInt>(i);
     }
 
-    auto& geom = domain.template make_element<mesh::Lagrange<3, N>>(
+    auto& geom = domain.template add_cell<mesh::Lagrange<3, N>>(
         gauss::Legendre<N - 1>{}, tag++, conn);
     geom.set_group("Column");
 
@@ -258,9 +258,9 @@ static std::vector<StepRecord> run_case2_impl(
         .width = COL_B,
         .height = COL_H,
         .length = H,
-        .nx = C_NX,
-        .ny = C_NY,
-        .nz = C_NZ,
+        .num_cells_x = C_NX,
+        .num_cells_y = C_NY,
+        .num_cells_z = C_NZ,
         .hex = order,
     };
 
@@ -296,7 +296,7 @@ static std::vector<StepRecord> run_case2_impl(
     }
 
     const std::size_t num_bars = rebar_spec.bars.size();
-    const std::size_t nz = static_cast<std::size_t>(grid.nz);
+    const std::size_t nz = static_cast<std::size_t>(grid.num_cells_z);
     for (std::size_t i = result.rebar_range.first; i < result.rebar_range.last;
          ++i) {
         const std::size_t bar_idx = (i - result.rebar_range.first) / nz;
@@ -317,7 +317,7 @@ static std::vector<StepRecord> run_case2_impl(
 
     {
         const int step = grid.step;
-        const std::size_t rpb = static_cast<std::size_t>(step * grid.nz + 1);
+        const std::size_t rpb = static_cast<std::size_t>(step * grid.num_cells_z + 1);
         for (std::size_t b = 0; b < num_bars; ++b) {
             const auto rnid = static_cast<std::size_t>(
                 result.embeddings[b * rpb].rebar_node_id);
@@ -417,7 +417,7 @@ static std::vector<StepRecord> run_case2_impl(
 
     {
         const int step = grid.step;
-        const std::size_t rpb = static_cast<std::size_t>(step * grid.nz + 1);
+        const std::size_t rpb = static_cast<std::size_t>(step * grid.num_cells_z + 1);
         for (std::size_t b = 0; b < num_bars; ++b) {
             const auto rnid = static_cast<std::size_t>(
                 result.embeddings[b * rpb + rpb - 1].rebar_node_id);
@@ -490,7 +490,7 @@ std::vector<StepRecord> run_case3(const std::string& out_dir,
     }};
     for (auto [base, top] : col_pairs) {
         PetscInt conn[2] = {base, top};
-        auto& g = domain.make_element<mesh::Lagrange<3, 2>>(
+        auto& g = domain.add_cell<mesh::Lagrange<3, 2>>(
             gauss::Legendre<2>{}, tag++, conn);
         g.set_group("Columns");
     }
@@ -500,7 +500,7 @@ std::vector<StepRecord> run_case3(const std::string& out_dir,
         for (int i = 0; i < 16; ++i) {
             slab_conn[i] = 4 + i;
         }
-        auto& g = domain.make_element<mesh::Lagrange<3, 4, 4>>(
+        auto& g = domain.add_cell<mesh::Lagrange<3, 4, 4>>(
             gauss::Legendre<4, 4>{}, tag++, slab_conn);
         g.set_group("Slabs");
     }

@@ -102,7 +102,7 @@ public:
         entries_.clear();
 
         const auto rebar_nodes_per_bar =
-            static_cast<std::size_t>(grid.step * grid.nz + 1);
+            static_cast<std::size_t>(grid.step * grid.num_cells_z + 1);
         entries_.reserve(num_bars * rebar_nodes_per_bar);
 
         for (std::size_t bar = 0; bar < num_bars; ++bar) {
@@ -121,8 +121,8 @@ public:
                 }
 
                 const auto host_element_index = static_cast<std::size_t>(
-                    embedding.host_elem_iz * grid.nx * grid.ny +
-                    embedding.host_elem_iy * grid.nx +
+                    embedding.host_elem_iz * grid.num_cells_x * grid.num_cells_y +
+                    embedding.host_elem_iy * grid.num_cells_x +
                     embedding.host_elem_ix);
                 const auto& geometry = domain.cell(host_element_index);
                 const std::array<double, 3> xi{
@@ -137,7 +137,7 @@ public:
                     crack.signed_distance(rebar_point));
 
                 Entry entry{
-                    .rebar_sieve_point = rebar_node.sieve_id.value()};
+                    .rebar_sieve_point = rebar_node.plex_id.value()};
                 entry.host_weights.reserve(geometry.num_nodes());
 
                 for (std::size_t a = 0; a < geometry.num_nodes(); ++a) {
@@ -148,7 +148,7 @@ public:
                         continue;
                     }
 
-                    const auto& host_node = geometry.node_p(a);
+                    const auto& host_node = geometry.node(a);
                     const Eigen::Vector3d host_point{
                         host_node.coord(0),
                         host_node.coord(1),
@@ -160,7 +160,7 @@ public:
                                       crack.signed_distance(host_point)))
                         : 0.0;
                     entry.host_weights.push_back(HostWeight{
-                        .sieve_point = host_node.sieve_id.value(),
+                        .sieve_point = host_node.plex_id.value(),
                         .standard = N,
                         .enriched = enriched_weight});
                 }

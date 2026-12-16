@@ -26,7 +26,7 @@ TEST_CASE("reinforced domain builder") {
         .width  = 0.40,
         .height = 0.60,
         .length = 1.00,
-        .nx = 2, .ny = 3, .nz = 4,
+        .num_cells_x = 2, .num_cells_y = 3, .num_cells_z = 4,
     };
 
     // 4 corner rebar bars at section corner positions
@@ -45,9 +45,9 @@ TEST_CASE("reinforced domain builder") {
     auto& range  = result.rebar_range;
 
     // Hex elements: 2*3*4 = 24
-    const std::size_t num_hex = static_cast<std::size_t>(spec.nx * spec.ny * spec.nz);
+    const std::size_t num_hex = static_cast<std::size_t>(spec.num_cells_x * spec.num_cells_y * spec.num_cells_z);
     // Rebar elements: 4 bars * 4 z-segments = 16
-    const std::size_t num_rebar = 4 * static_cast<std::size_t>(spec.nz);
+    const std::size_t num_rebar = 4 * static_cast<std::size_t>(spec.num_cells_z);
     const std::size_t num_total = num_hex + num_rebar;
 
     CHECK(domain.num_cells() == num_total);
@@ -59,13 +59,13 @@ TEST_CASE("reinforced domain builder") {
     CHECK(domain.cell(0).num_nodes() == 8);
 
     // Grid metadata
-    CHECK(grid.nx == spec.nx);
-    CHECK(grid.ny == spec.ny);
-    CHECK(grid.nz == spec.nz);
+    CHECK(grid.num_cells_x == spec.num_cells_x);
+    CHECK(grid.num_cells_y == spec.num_cells_y);
+    CHECK(grid.num_cells_z == spec.num_cells_z);
 
     // Nodes: hex (nx+1)(ny+1)(nz+1) = 60 + 4 bars × (nz+1) rebar = 80
     const std::size_t num_hex_nodes = 60;
-    const std::size_t num_rebar_nodes = 4 * static_cast<std::size_t>(spec.nz + 1);
+    const std::size_t num_rebar_nodes = 4 * static_cast<std::size_t>(spec.num_cells_z + 1);
     CHECK(domain.num_nodes() == num_hex_nodes + num_rebar_nodes);
 }
 
@@ -75,7 +75,7 @@ TEST_CASE("reinforced solve converges and is stiffer than unreinforced") {
         .width  = 0.30,
         .height = 0.30,
         .length = 1.00,
-        .nx = 2, .ny = 2, .nz = 4,
+        .num_cells_x = 2, .num_cells_y = 2, .num_cells_z = 4,
     };
 
     // Both cases go through solve_reinforced, so E_eff is reaction-based in both.
@@ -102,7 +102,7 @@ TEST_CASE("reinforced solve converges and is stiffer than unreinforced") {
     RebarSteelConfig steel{200000.0, 420.0, 0.01};
 
     auto unr_result = solver.solve_reinforced(
-        unr_sub, steel, unr_rd.rebar_range, {}, spec.nz);
+        unr_sub, steel, unr_rd.rebar_range, {}, spec.num_cells_z);
 
     REQUIRE(unr_result.converged);
     CHECK(unr_result.E_eff > 0.0);
@@ -128,7 +128,7 @@ TEST_CASE("reinforced solve converges and is stiffer than unreinforced") {
     // Append rebar face-end nodes to BC lists
     {
         const std::size_t rpb = static_cast<std::size_t>(
-            rc_sub.grid.step * rc_sub.grid.nz + 1);
+            rc_sub.grid.step * rc_sub.grid.num_cells_z + 1);
         for (std::size_t b = 0; b < rc_sub.rebar_diameters.size(); ++b) {
             face_min.push_back(rc_sub.rebar_embeddings[b * rpb].rebar_node_id);
             face_max.push_back(rc_sub.rebar_embeddings[b * rpb + rpb - 1].rebar_node_id);
@@ -146,7 +146,7 @@ TEST_CASE("reinforced solve converges and is stiffer than unreinforced") {
     rc_sub.rebar_areas = rebar_areas;
 
     auto rc_result = solver.solve_reinforced(
-        rc_sub, steel, reinforced.rebar_range, rebar_areas, spec.nz);
+        rc_sub, steel, reinforced.rebar_range, rebar_areas, spec.num_cells_z);
 
     REQUIRE(rc_result.converged);
     CHECK(rc_result.E_eff > 0.0);
@@ -172,7 +172,7 @@ TEST_CASE("reinforced solve converges and is stiffer than unreinforced") {
     explicit_alpha_solver.set_embedded_line_coupling_config(explicit_alpha_cfg);
 
     auto rc_result_explicit_alpha = explicit_alpha_solver.solve_reinforced(
-        rc_sub, steel, reinforced.rebar_range, rebar_areas, spec.nz);
+        rc_sub, steel, reinforced.rebar_range, rebar_areas, spec.num_cells_z);
 
     // An explicit penalty alpha converges and preserves the reinforced effective stiffness.
     REQUIRE(rc_result_explicit_alpha.converged);
@@ -190,7 +190,7 @@ TEST_CASE("VTK Gauss-point export carries crack fields") {
         .width  = 0.30,
         .height = 0.30,
         .length = 1.00,
-        .nx = 2, .ny = 2, .nz = 4,
+        .num_cells_x = 2, .num_cells_y = 2, .num_cells_z = 4,
     };
 
     // One center rebar
@@ -223,7 +223,7 @@ TEST_CASE("VTK Gauss-point export carries crack fields") {
     // Append rebar face-end nodes to BC lists
     {
         const std::size_t rpb = static_cast<std::size_t>(
-            sub.grid.step * sub.grid.nz + 1);
+            sub.grid.step * sub.grid.num_cells_z + 1);
         for (std::size_t b = 0; b < sub.rebar_diameters.size(); ++b) {
             face_min.push_back(sub.rebar_embeddings[b * rpb].rebar_node_id);
             face_max.push_back(sub.rebar_embeddings[b * rpb + rpb - 1].rebar_node_id);
@@ -261,7 +261,7 @@ TEST_CASE("VTK Gauss-point export carries crack fields") {
                         / "test_reinforced_vtk_crack").string();
 
     auto result = solver.solve_reinforced(
-        sub, steel, rd.rebar_range, rebar_areas, spec.nz, vtk_prefix);
+        sub, steel, rd.rebar_range, rebar_areas, spec.num_cells_z, vtk_prefix);
 
     CHECK(result.converged);
 

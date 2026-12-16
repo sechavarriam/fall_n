@@ -1033,7 +1033,7 @@ public:
 
         for (const auto& [nid, ignored_u] : sub_->bc_max_z) {
             (void)ignored_u;
-            const PetscInt plex_pt = sub_->domain.node(nid).sieve_id.value();
+            const PetscInt plex_pt = sub_->domain.node(nid).plex_id.value();
             PetscInt off;
             PetscSectionGetOffset(sec, plex_pt, &off);
 

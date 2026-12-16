@@ -217,7 +217,7 @@ struct StructuralReductionPolicy<TimoshenkoBeamN<N, BeamPolicy, AsmPolicy>> {
     {
         BeamFieldPoint3D out;
         const auto& R = element.rotation_matrix();
-        const auto xi = element.geometry().reference_integration_point(site.site_index);
+        const auto xi = element.geometry().xi(site.site_index);
         const Eigen::Vector3d offset_local{0.0, y, z};
         const auto theta = element.sample_rotation_vector_local(xi[0], u_loc);
         const Eigen::Vector3d u_local =
@@ -262,7 +262,7 @@ struct StructuralReductionPolicy<TimoshenkoBeamN<N, BeamPolicy, AsmPolicy>> {
     {
         FiberFieldPoint3D out;
         const auto& R = element.rotation_matrix();
-        const auto xi = element.geometry().reference_integration_point(site.site_index);
+        const auto xi = element.geometry().xi(site.site_index);
         const Eigen::Vector3d offset_local{0.0, fiber.y, fiber.z};
         const auto theta = element.sample_rotation_vector_local(xi[0], u_loc);
         const Eigen::Vector3d u_local =

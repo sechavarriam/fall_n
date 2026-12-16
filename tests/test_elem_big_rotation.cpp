@@ -138,7 +138,7 @@ Run run_plane(double top, const std::vector<double>& levels) {
     for (int e = 0; e < elements; ++e) {
         std::array<PetscInt, 2> conn{e, e + 1};
         // One section point: two would lock in shear under bending.
-        D.make_element<fall_n::mesh::Lagrange<2, 2>>(fall_n::gauss::Legendre<1>{},
+        D.add_cell<fall_n::mesh::Lagrange<2, 2>>(fall_n::gauss::Legendre<1>{},
                                              static_cast<std::size_t>(e), conn.data());
     }
     D.build();
@@ -167,7 +167,7 @@ Run run_space(double top, const std::vector<double>& levels) {
     }
     for (int e = 0; e < elements; ++e) {
         std::array<PetscInt, 2> conn{e, e + 1};
-        D.make_element<fall_n::mesh::Lagrange<3, 2>>(fall_n::gauss::Legendre<1>{},
+        D.add_cell<fall_n::mesh::Lagrange<3, 2>>(fall_n::gauss::Legendre<1>{},
                                              static_cast<std::size_t>(e), conn.data());
     }
     D.build();

@@ -235,11 +235,11 @@ TEST_CASE("node sets dof indices from a range") {
 
 TEST_CASE("node sieve id") {
     fall_n::Node<3> n{0, 0.0, 0.0, 0.0};
-    CHECK(!n.sieve_id.has_value());
+    CHECK(!n.plex_id.has_value());
 
     n.set_plex_id(42);
-    REQUIRE(n.sieve_id.has_value());
-    CHECK(n.sieve_id.value() == 42);
+    REQUIRE(n.plex_id.has_value());
+    CHECK(n.plex_id.value() == 42);
 }
 
 TEST_CASE("node with inline storage") {

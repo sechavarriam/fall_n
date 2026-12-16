@@ -30,7 +30,7 @@ TEST_CASE("integration point satisfies the point view") {
 
     CHECK(gp.coord()[0] == 1.0);
     CHECK(gp.data() == gp.coord().data());
-    CHECK(approx(gp.weight(), 0.5));
+    CHECK(approx(gp.reference_weight(), 0.5));
 }
 
 TEST_CASE("material point forwards the coordinate view") {

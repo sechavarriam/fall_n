@@ -24,14 +24,14 @@ fall_n::Domain<3> make_mixed_domain() {
 
     {
         PetscInt conn[2] = {0, 1};
-        auto& beam = domain.make_element<fall_n::mesh::Lagrange<3, 2>>(
+        auto& beam = domain.add_cell<fall_n::mesh::Lagrange<3, 2>>(
             fall_n::gauss::Legendre<2>{}, 0, conn);
         beam.set_group("beam");
     }
 
     {
         PetscInt conn[4] = {0, 1, 2, 3};
-        auto& shell = domain.make_element<fall_n::mesh::Lagrange<3, 2, 2>>(
+        auto& shell = domain.add_cell<fall_n::mesh::Lagrange<3, 2, 2>>(
             fall_n::gauss::Legendre<2, 2>{}, 1, conn);
         shell.set_group("shell");
     }
@@ -46,14 +46,14 @@ TEST_CASE("DMPlex labels capture the mixed topology") {
     auto domain = make_mixed_domain();
 
     PetscInt plex_dim = -1;
-    DMGetDimension(domain.mesh.dm, &plex_dim);
+    DMGetDimension(domain.plex.dm, &plex_dim);
     CHECK(plex_dim == 2);
     CHECK(domain.plex_dim() == 2);
 
     PetscInt cStart = -1, cEnd = -1;
     PetscInt vStart = -1, vEnd = -1;
-    DMPlexGetHeightStratum(domain.mesh.dm, 0, &cStart, &cEnd);
-    DMPlexGetDepthStratum(domain.mesh.dm, 0, &vStart, &vEnd);
+    DMPlexGetHeightStratum(domain.plex.dm, 0, &cStart, &cEnd);
+    DMPlexGetDepthStratum(domain.plex.dm, 0, &vStart, &vEnd);
 
     CHECK((cEnd - cStart) == 2);
     CHECK((vEnd - vStart) == 4);
@@ -62,9 +62,9 @@ TEST_CASE("DMPlex labels capture the mixed topology") {
     DMLabel topo_dim{nullptr};
     DMLabel phys_group{nullptr};
 
-    DMGetLabel(domain.mesh.dm, fall_n::Domain<3>::stratum_label.data(), &point_role);
-    DMGetLabel(domain.mesh.dm, fall_n::Domain<3>::dim_label.data(), &topo_dim);
-    DMGetLabel(domain.mesh.dm, fall_n::Domain<3>::group_label.data(), &phys_group);
+    DMGetLabel(domain.plex.dm, fall_n::Domain<3>::stratum_label.data(), &point_role);
+    DMGetLabel(domain.plex.dm, fall_n::Domain<3>::dim_label.data(), &topo_dim);
+    DMGetLabel(domain.plex.dm, fall_n::Domain<3>::group_label.data(), &phys_group);
 
     REQUIRE(point_role != nullptr);
     REQUIRE(topo_dim != nullptr);
@@ -74,7 +74,7 @@ TEST_CASE("DMPlex labels capture the mixed topology") {
     PetscInt value = -1;
     DMLabelGetValue(point_role, domain.cell(0).plex_id(), &value);
     CHECK(value == 1);
-    DMLabelGetValue(point_role, domain.node(0).sieve_id.value(), &value);
+    DMLabelGetValue(point_role, domain.node(0).plex_id.value(), &value);
     CHECK(value == 0);
 
     // Topological dimension of each point
@@ -82,7 +82,7 @@ TEST_CASE("DMPlex labels capture the mixed topology") {
     CHECK(value == 1);
     DMLabelGetValue(topo_dim, domain.cell(1).plex_id(), &value);
     CHECK(value == 2);
-    DMLabelGetValue(topo_dim, domain.node(0).sieve_id.value(), &value);
+    DMLabelGetValue(topo_dim, domain.node(0).plex_id.value(), &value);
     CHECK(value == 0);
 
     const auto beam_group = domain.group_id("beam");
@@ -119,20 +119,20 @@ TEST_CASE("structural model layout puts the DOFs on depth-zero vertices") {
     model.setup();
 
     PetscSection local_section{nullptr};
-    DMGetLocalSection(domain.mesh.dm, &local_section);
+    DMGetLocalSection(domain.plex.dm, &local_section);
     REQUIRE(local_section != nullptr);
 
     PetscInt cStart = -1, cEnd = -1;
     PetscInt vStart = -1, vEnd = -1;
-    DMPlexGetHeightStratum(domain.mesh.dm, 0, &cStart, &cEnd);
-    DMPlexGetDepthStratum(domain.mesh.dm, 0, &vStart, &vEnd);
+    DMPlexGetHeightStratum(domain.plex.dm, 0, &cStart, &cEnd);
+    DMPlexGetDepthStratum(domain.plex.dm, 0, &vStart, &vEnd);
     CHECK((cEnd - cStart) == 2);
     CHECK((vEnd - vStart) == 4);
 
     // Six DOFs on every vertex, none on the cells
     for (const auto& node : domain.nodes()) {
         PetscInt ndof = -1;
-        PetscSectionGetDof(local_section, node.sieve_id.value(), &ndof);
+        PetscSectionGetDof(local_section, node.plex_id.value(), &ndof);
         CHECK(ndof == 6);
     }
 

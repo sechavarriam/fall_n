@@ -85,7 +85,7 @@ class ContinuumElement
       dof_indices_.clear();
       dof_indices_.reserve(total);
       for (std::size_t i = 0; i < num_nodes(); ++i) {
-          const auto node_dofs = geometry_->node_p(i).dofs();
+          const auto node_dofs = geometry_->node(i).dofs();
           if (node_dofs.size() < ndof) {
               throw std::runtime_error(
                   "ContinuumElement found a node with fewer standard displacement DOFs than required.");
@@ -130,7 +130,7 @@ public:
   constexpr auto get_geometry() const noexcept { return geometry_; };
 
   constexpr auto sieve_id() const noexcept { return geometry_->plex_id(); };
-  constexpr auto node_p(std::size_t i) const noexcept { return geometry_->node_p(i); };
+  constexpr auto node_p(std::size_t i) const noexcept { return geometry_->node(i); };
 
   const std::string& physical_group() const noexcept { return geometry_->group(); }
   bool has_physical_group() const noexcept { return geometry_->has_group(); }
@@ -217,7 +217,7 @@ public:
 
   constexpr void set_num_dof_in_nodes() noexcept{
     for (std::size_t i = 0; i < num_nodes(); ++i)
-      geometry_->node_p(i).set_num_dof(dim);
+      geometry_->node(i).set_num_dof(dim);
   };
 
   constexpr inline auto num_integration_points() const noexcept { return geometry_->num_points(); };

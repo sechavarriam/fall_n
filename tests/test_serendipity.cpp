@@ -289,7 +289,7 @@ TEST_CASE("Hex20 basis is a partition of unity") {
     for (const auto& pt : pts) {
         double sum = 0.0;
         for (std::size_t i = 0; i < Basis::num_nodes; ++i) {
-            sum += basis.shape(i, pt);
+            sum += basis.shape_function(i, pt);
         }
         INFO("point (" << pt[0] << ", " << pt[1] << ", " << pt[2] << ")");
         CHECK(approx(sum, 1.0, 1e-12));
@@ -306,7 +306,7 @@ TEST_CASE("Hex20 basis has the Kronecker delta property") {
         for (std::size_t b = 0; b < nodes.size(); ++b) {
             const double expected = (a == b) ? 1.0 : 0.0;
             INFO("N_" << b << " at node " << a);
-            CHECK(approx(basis.shape(b, xa), expected, 1e-12));
+            CHECK(approx(basis.shape_function(b, xa), expected, 1e-12));
         }
     }
 }
@@ -353,7 +353,7 @@ TEST_CASE("Hex20 face geometry is an 8-node unit square") {
     std::vector<PetscInt> face_ids;
     face_ids.reserve(face_indices.size());
     for (auto idx : face_indices) {
-        face_ids.push_back(fx.geom.node(idx));
+        face_ids.push_back(fx.geom.node_id(idx));
     }
 
     auto face = fx.geom.make_face(0, 100, std::span<PetscInt>(face_ids));

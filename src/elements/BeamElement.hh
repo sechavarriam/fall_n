@@ -128,7 +128,7 @@ private:
         dof_indices_.clear();
         dof_indices_.reserve(total);
         for (std::size_t i = 0; i < num_nodes(); ++i)
-            for (const auto idx : geometry_->node_p(i).dofs())
+            for (const auto idx : geometry_->node(i).dofs())
                 dof_indices_.push_back(idx);
         dofs_cached_ = true;
     }
@@ -301,7 +301,7 @@ public:
 
     constexpr void set_num_dof_in_nodes() noexcept {
         for (std::size_t i = 0; i < num_nodes(); ++i)
-            geometry_->node_p(i).set_num_dof(dofs_per_node);
+            geometry_->node(i).set_num_dof(dofs_per_node);
     }
 
     // ── Section access ──────────────────────────────────────────────────

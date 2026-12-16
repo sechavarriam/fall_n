@@ -1098,9 +1098,9 @@ parse_longitudinal_bias_location(std::string value)
         }
     }
 
-    for (int ez = 0; ez < grid.nz; ++ez) {
-        for (int ey = 0; ey < grid.ny; ++ey) {
-            for (int ex = 0; ex < grid.nx; ++ex) {
+    for (int ez = 0; ez < grid.num_cells_z; ++ez) {
+        for (int ey = 0; ey < grid.num_cells_y; ++ey) {
+            for (int ex = 0; ex < grid.num_cells_x; ++ex) {
                 const auto corners = global_xfem_cell_corners(grid, ex, ey, ez);
                 bool has_positive = false;
                 bool has_negative = false;
@@ -1648,11 +1648,11 @@ make_crack_crossing_rebar_sites(
 
     const auto& grid = reinforced.grid;
     const auto x_levels =
-        prismatic_corner_levels(grid.x_coordinates, grid.nx, grid.step);
+        prismatic_corner_levels(grid.x_coordinates, grid.num_cells_x, grid.step);
     const auto y_levels =
-        prismatic_corner_levels(grid.y_coordinates, grid.ny, grid.step);
+        prismatic_corner_levels(grid.y_coordinates, grid.num_cells_y, grid.step);
     const auto z_levels =
-        prismatic_corner_levels(grid.z_coordinates, grid.nz, grid.step);
+        prismatic_corner_levels(grid.z_coordinates, grid.num_cells_z, grid.step);
     const auto z_location = locate_axis_position(z_levels, crack_z_m);
 
     std::vector<CrackCrossingRebarSite> sites;
@@ -1661,8 +1661,8 @@ make_crack_crossing_rebar_sites(
         const auto x_location = locate_axis_position(x_levels, bar.ly);
         const auto y_location = locate_axis_position(y_levels, bar.lz);
         const auto host_element_index = static_cast<std::size_t>(
-            z_location.element_index * grid.nx * grid.ny +
-            y_location.element_index * grid.nx +
+            z_location.element_index * grid.num_cells_x * grid.num_cells_y +
+            y_location.element_index * grid.num_cells_x +
             x_location.element_index);
         if (host_element_index >= reinforced.rebar_range.first) {
             throw std::runtime_error(
@@ -1797,7 +1797,7 @@ make_bounded_slip_bridge_parameters(
 {
     const auto nodes_per_bar =
         static_cast<std::size_t>(
-            reinforced.grid.step * reinforced.grid.nz + 1);
+            reinforced.grid.step * reinforced.grid.num_cells_z + 1);
     std::vector<std::size_t> nodes;
     nodes.reserve(reinforced.bar_diameters.size());
     for (std::size_t bar = 0; bar < reinforced.bar_diameters.size(); ++bar) {
@@ -1825,9 +1825,9 @@ make_bounded_slip_bridge_parameters(
         .width = spec.section_b_m,
         .height = spec.section_h_m,
         .length = spec.column_height_m,
-        .nx = 1,
-        .ny = 1,
-        .nz = 2,
+        .num_cells_x = 1,
+        .num_cells_y = 1,
+        .num_cells_z = 2,
         .hex = fall_n::mesh::Hex::hex8,
         .group = "XFEMLayoutAuditSolid"});
     (void)grid;
@@ -1913,13 +1913,13 @@ make_bounded_slip_bridge_parameters(
     audit.enriched_x_local_index = static_cast<int>(
         petsc_local_dof_index(
             section,
-            domain.node(0).sieve_id.value(),
+            domain.node(0).plex_id.value(),
             enriched_x));
     audit.enriched_x_global_index = static_cast<int>(
         petsc_global_dof_index(
             section,
             local_to_global,
-            domain.node(0).sieve_id.value(),
+            domain.node(0).plex_id.value(),
             enriched_x));
 
     if (audit.enriched_nodes <= 0 ||
@@ -3042,9 +3042,9 @@ template <typename GlobalXFEMKinematicPolicy>
             .width = spec.section_b_m,
             .height = spec.section_h_m,
             .length = spec.column_height_m,
-            .nx = std::max(options.global_xfem_nx, 1),
-            .ny = std::max(options.global_xfem_ny, 1),
-            .nz = std::max(options.global_xfem_nz, 1),
+            .num_cells_x = std::max(options.global_xfem_nx, 1),
+            .num_cells_y = std::max(options.global_xfem_ny, 1),
+            .num_cells_z = std::max(options.global_xfem_nz, 1),
             .hex = options.global_xfem_hex_order,
             .longitudinal_bias_power =
                 std::max(options.global_xfem_bias_power, 1.0e-6),
@@ -3177,7 +3177,7 @@ template <typename GlobalXFEMKinematicPolicy>
              ++element_index) {
             const auto bar_index =
                 (element_index - reinforced.rebar_range.first) /
-                static_cast<std::size_t>(grid.nz);
+                static_cast<std::size_t>(grid.num_cells_z);
             elements.emplace_back(
                 TrussElement<3, 2>{
                     &domain.cell(element_index),

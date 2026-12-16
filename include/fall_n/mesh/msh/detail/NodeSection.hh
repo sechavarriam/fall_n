@@ -103,15 +103,15 @@ namespace fall_n::mesh::msh::detail {
         /// \throws std::runtime_error from read_number when a field is not a number of its
         ///         type, for instance a node tag outside the range of int or a coordinate
         ///         that is not a double.
-        NodeSection(std::string_view keword_info)
+        NodeSection(std::string_view text)
         {
 
             std::size_t char_pos{0};
-            auto line_limit = keword_info.find_first_of('\n');
+            auto line_limit = text.find_first_of('\n');
 
             auto get_number = [&](auto &number)
             {
-                return read_number(keword_info, char_pos, number, "$Nodes");
+                return read_number(text, char_pos, number, "$Nodes");
             };
 
             get_number(num_blocks);

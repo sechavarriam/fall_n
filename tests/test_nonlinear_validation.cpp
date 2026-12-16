@@ -142,7 +142,7 @@ static void apply_z_traction(ModelT& M, double total_force) {
     double tz = total_force / A_face;  // uniform traction
     auto& D = M.get_domain();
     if (!D.has_faces("Load_z1")) {
-        D.create_boundary_from_plane("Load_z1", 2, L_cube);  // axis=2 (z), coord=L
+        D.add_faces_on_plane("Load_z1", 2, L_cube);  // axis=2 (z), coord=L
     }
     M.apply_surface_traction("Load_z1", 0.0, 0.0, tz);
 }

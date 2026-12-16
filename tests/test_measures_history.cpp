@@ -281,7 +281,7 @@ CycleResult drive_element(const Material<mat::Solid3D>& material, double amplitu
                         node < 4 ? 0.0 : 1.0);
     }
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    domain.make_element<mesh::Lagrange<3, 2, 2, 2>>(gauss::Legendre<2, 2, 2>{}, 0, conn.data());
+    domain.add_cell<mesh::Lagrange<3, 2, 2, 2>>(gauss::Legendre<2, 2, 2>{}, 0, conn.data());
     domain.build();
 
     Model<mat::Solid3D, kin::SmallStrain, 3> model{domain, material};

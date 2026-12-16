@@ -387,9 +387,9 @@ public:
                 .width = patch.section_width_m,
                 .height = patch.section_depth_m,
                 .length = patch.characteristic_length_m,
-                .nx = static_cast<int>(patch.nx),
-                .ny = static_cast<int>(patch.ny),
-                .nz = static_cast<int>(patch.nz),
+                .num_cells_x = static_cast<int>(patch.nx),
+                .num_cells_y = static_cast<int>(patch.ny),
+                .num_cells_z = static_cast<int>(patch.nz),
                 .hex = mesh::Hex::hex8,
                 .longitudinal_bias_power =
                     effective_longitudinal_bias_power_,
@@ -1351,13 +1351,13 @@ private:
         const auto local_displacement =
             [&](const Eigen::Vector3d& p) -> Eigen::Vector3d {
             const int ix_e = locate_element(
-                *grid_, grid_->nx, p.x(),
+                *grid_, grid_->num_cells_x, p.x(),
                 [this](int i) { return grid_->x(i); });
             const int iy_e = locate_element(
-                *grid_, grid_->ny, p.y(),
+                *grid_, grid_->num_cells_y, p.y(),
                 [this](int i) { return grid_->y(i); });
             const int iz_e = locate_element(
-                *grid_, grid_->nz, p.z(),
+                *grid_, grid_->num_cells_z, p.z(),
                 [this](int i) { return grid_->z(i); });
 
             const int step = std::max(1, grid_->step);

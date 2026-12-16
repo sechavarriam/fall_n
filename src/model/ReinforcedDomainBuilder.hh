@@ -240,26 +240,26 @@ make_reinforced_prismatic_domain(const mesh::BoxSpec& spec,
                                  const EmbeddedRebarSpec& embedded_rebar = {})
 {
     const int step = (spec.hex == mesh::Hex::hex8) ? 1 : 2;
-    const double dx = spec.width  / static_cast<double>(spec.nx);
-    const double dy = spec.height / static_cast<double>(spec.ny);
-    const double dz = spec.length / static_cast<double>(spec.nz);
+    const double dx = spec.width  / static_cast<double>(spec.num_cells_x);
+    const double dy = spec.height / static_cast<double>(spec.num_cells_y);
+    const double dz = spec.length / static_cast<double>(spec.num_cells_z);
     const auto x_corner_levels = spec.x_levels.empty()
                                      ? mesh::split_axis(
                                            -0.5 * spec.width,
                                            0.5 * spec.width,
-                                           spec.nx)
+                                           spec.num_cells_x)
                                      : spec.x_levels;
-    mesh::check_axis(x_corner_levels, spec.nx, "x");
+    mesh::check_axis(x_corner_levels, spec.num_cells_x, "x");
     const auto y_corner_levels = spec.y_levels.empty()
                                      ? mesh::split_axis(
                                            -0.5 * spec.height,
                                            0.5 * spec.height,
-                                           spec.ny)
+                                           spec.num_cells_y)
                                      : spec.y_levels;
-    mesh::check_axis(y_corner_levels, spec.ny, "y");
+    mesh::check_axis(y_corner_levels, spec.num_cells_y, "y");
     const auto z_corner_levels = mesh::bias_axis(
         spec.length,
-        spec.nz,
+        spec.num_cells_z,
         spec.longitudinal_bias_power,
         spec.longitudinal_bias_location);
     const auto x_coordinates =
@@ -270,7 +270,7 @@ make_reinforced_prismatic_domain(const mesh::BoxSpec& spec,
         mesh::refine_axis(z_corner_levels, step);
 
     mesh::BoxGrid grid{
-        spec.nx, spec.ny, spec.nz,
+        spec.num_cells_x, spec.num_cells_y, spec.num_cells_z,
         step,
         dx, dy, dz,
         spec.width, spec.height, spec.length,
@@ -288,7 +288,7 @@ make_reinforced_prismatic_domain(const mesh::BoxSpec& spec,
     const auto total_hex_nodes = static_cast<std::size_t>(grid.num_nodes());
     const auto num_bars = rebar.bars.size();
     const auto rebar_nodes_per_bar =
-        static_cast<std::size_t>(step * spec.nz + 1);
+        static_cast<std::size_t>(step * spec.num_cells_z + 1);
     const auto total_rebar_nodes = num_bars * rebar_nodes_per_bar;
     std::size_t total_embedded_rebar_nodes = 0;
     for (const auto& polyline : embedded_rebar.polylines) {
@@ -323,9 +323,9 @@ make_reinforced_prismatic_domain(const mesh::BoxSpec& spec,
     std::size_t tag = 0;
 
     if (spec.hex == mesh::Hex::hex8) {
-        for (int iz = 0; iz < spec.nz; ++iz) {
-            for (int iy = 0; iy < spec.ny; ++iy) {
-                for (int ix = 0; ix < spec.nx; ++ix) {
+        for (int iz = 0; iz < spec.num_cells_z; ++iz) {
+            for (int iy = 0; iy < spec.num_cells_y; ++iy) {
+                for (int ix = 0; ix < spec.num_cells_x; ++ix) {
                     PetscInt conn[8] = {
                         grid.node_id(ix,     iy,     iz),
                         grid.node_id(ix + 1, iy,     iz),
@@ -336,16 +336,16 @@ make_reinforced_prismatic_domain(const mesh::BoxSpec& spec,
                         grid.node_id(ix,     iy + 1, iz + 1),
                         grid.node_id(ix + 1, iy + 1, iz + 1),
                     };
-                    auto& geom = domain.make_element<mesh::Lagrange<3, 2, 2, 2>>(
+                    auto& geom = domain.add_cell<mesh::Lagrange<3, 2, 2, 2>>(
                         gauss::Legendre<2, 2, 2>{}, tag++, conn);
                     geom.set_group(spec.group);
                 }
             }
         }
     } else if (spec.hex == mesh::Hex::hex20) {
-        for (int iz = 0; iz < spec.nz; ++iz) {
-            for (int iy = 0; iy < spec.ny; ++iy) {
-                for (int ix = 0; ix < spec.nx; ++ix) {
+        for (int iz = 0; iz < spec.num_cells_z; ++iz) {
+            for (int iy = 0; iy < spec.num_cells_y; ++iy) {
+                for (int ix = 0; ix < spec.num_cells_x; ++ix) {
                     const int bx = 2 * ix, by = 2 * iy, bz = 2 * iz;
                     PetscInt conn[20] = {
                         grid.node_id(bx,   by,   bz  ),
@@ -369,16 +369,16 @@ make_reinforced_prismatic_domain(const mesh::BoxSpec& spec,
                         grid.node_id(bx+2, by+2, bz+1),
                         grid.node_id(bx,   by+2, bz+1),
                     };
-                    auto& geom = domain.make_element<mesh::Serendipity<3, 3, 2>>(
+                    auto& geom = domain.add_cell<mesh::Serendipity<3, 3, 2>>(
                         gauss::Legendre<3, 3, 3>{}, tag++, conn);
                     geom.set_group(spec.group);
                 }
             }
         }
     } else {
-        for (int iz = 0; iz < spec.nz; ++iz) {
-            for (int iy = 0; iy < spec.ny; ++iy) {
-                for (int ix = 0; ix < spec.nx; ++ix) {
+        for (int iz = 0; iz < spec.num_cells_z; ++iz) {
+            for (int iy = 0; iy < spec.num_cells_y; ++iy) {
+                for (int ix = 0; ix < spec.num_cells_x; ++ix) {
                     const int bx = 2 * ix, by = 2 * iy, bz = 2 * iz;
                     PetscInt conn[27];
                     for (int i2 = 0; i2 < 3; ++i2)
@@ -386,7 +386,7 @@ make_reinforced_prismatic_domain(const mesh::BoxSpec& spec,
                             for (int i0 = 0; i0 < 3; ++i0)
                                 conn[i0 + 3 * i1 + 9 * i2] =
                                     grid.node_id(bx + i0, by + i1, bz + i2);
-                    auto& geom = domain.make_element<mesh::Lagrange<3, 3, 3, 3>>(
+                    auto& geom = domain.add_cell<mesh::Lagrange<3, 3, 3, 3>>(
                         gauss::Legendre<3, 3, 3>{}, tag++, conn);
                     geom.set_group(spec.group);
                 }
@@ -443,7 +443,7 @@ make_reinforced_prismatic_domain(const mesh::BoxSpec& spec,
 
             // Host hex element in the z-direction and parent ζ
             int iz_elem = static_cast<int>(iz) / step;
-            if (iz_elem >= spec.nz) iz_elem = spec.nz - 1;
+            if (iz_elem >= spec.num_cells_z) iz_elem = spec.num_cells_z - 1;
             const double zeta_r = 2.0
                 * static_cast<double>(static_cast<int>(iz) - iz_elem * step)
                 / static_cast<double>(step) - 1.0;
@@ -466,13 +466,13 @@ make_reinforced_prismatic_domain(const mesh::BoxSpec& spec,
         const PetscInt bar_start =
             rebar_nodes_base + static_cast<PetscInt>(b * rebar_nodes_per_bar);
 
-        for (int iz = 0; iz < spec.nz; ++iz) {
+        for (int iz = 0; iz < spec.num_cells_z; ++iz) {
             if (rebar_line_num_nodes == 2) {
                 PetscInt conn[2] = {
                     bar_start + static_cast<PetscInt>(step * iz),
                     bar_start + static_cast<PetscInt>(step * (iz + 1)),
                 };
-                auto& geom = domain.make_element<mesh::Lagrange<3, 2>>(
+                auto& geom = domain.add_cell<mesh::Lagrange<3, 2>>(
                     gauss::Legendre<2>{}, tag++, conn);
                 geom.set_group(rebar.bars[b].group);
                 continue;
@@ -489,7 +489,7 @@ make_reinforced_prismatic_domain(const mesh::BoxSpec& spec,
                 bar_start + static_cast<PetscInt>(2 * iz + 1),
                 bar_start + static_cast<PetscInt>(2 * iz + 2),
             };
-            auto& geom = domain.make_element<mesh::Lagrange<3, 3>>(
+            auto& geom = domain.add_cell<mesh::Lagrange<3, 3>>(
                 gauss::Legendre<3>{}, tag++, conn);
             geom.set_group(rebar.bars[b].group);
         }
@@ -542,11 +542,11 @@ make_reinforced_prismatic_domain(const mesh::BoxSpec& spec,
                 polyline_node_ids[next],
             };
             if (polyline.line_integration_points == 1) {
-                auto& geom = domain.make_element<mesh::Lagrange<3, 2>>(
+                auto& geom = domain.add_cell<mesh::Lagrange<3, 2>>(
                     gauss::Legendre<1>{}, tag++, conn);
                 geom.set_group(polyline.group);
             } else {
-                auto& geom = domain.make_element<mesh::Lagrange<3, 2>>(
+                auto& geom = domain.add_cell<mesh::Lagrange<3, 2>>(
                     gauss::Legendre<2>{}, tag++, conn);
                 geom.set_group(polyline.group);
             }

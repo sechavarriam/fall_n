@@ -235,7 +235,7 @@ MeshNodes build_hex_mesh(fall_n::Domain<3>& D, const VertexGrid& g, int p, const
         for (std::size_t a = 0; a < nn; ++a) {
             conn[a] = static_cast<PetscInt>(id_of[cell[a]]);
         }
-        D.template make_element<ElementT>(IntegratorT{}, tag++, conn.data());
+        D.template add_cell<ElementT>(IntegratorT{}, tag++, conn.data());
     }
     D.build();
     return mesh;
@@ -338,7 +338,7 @@ MeshNodes build_tet_mesh(fall_n::Domain<3>& D, const VertexGrid& g) {
     }
     std::size_t tag = 0;
     for (auto& conn : conns) {
-        D.template make_element<ElementT>(IntegratorT{}, tag++, conn.data());
+        D.template add_cell<ElementT>(IntegratorT{}, tag++, conn.data());
     }
     D.build();
     return mesh;
@@ -443,7 +443,7 @@ void run_truss_patch(const std::vector<double>& s) {
         for (std::size_t a = 0; a < NN; ++a) {
             conn[a] = static_cast<PetscInt>(e * (NN - 1) + a);
         }
-        D.template make_element<fall_n::mesh::Lagrange<3, NN>>(
+        D.template add_cell<fall_n::mesh::Lagrange<3, NN>>(
             fall_n::gauss::Legendre<NN>{}, e, conn.data());
     }
     D.build();
@@ -561,7 +561,7 @@ std::vector<double> build_beam_chain(fall_n::Domain<3>& D, const std::vector<dou
         for (std::size_t a = 0; a < N; ++a) {
             conn[a] = static_cast<PetscInt>(e * (N - 1) + a);
         }
-        D.template make_element<fall_n::mesh::Lagrange<3, N>>(IntegratorT{}, e, conn.data());
+        D.template add_cell<fall_n::mesh::Lagrange<3, N>>(IntegratorT{}, e, conn.data());
     }
     D.build();
     return s;
@@ -726,7 +726,7 @@ PlateNodes build_plate_mesh(fall_n::Domain<3>& D, const Plate& plate) {
                 const int oj = static_cast<int>(std::lround(0.5 * (ref[a].coord(1) + 1.0) * q));
                 conn[a] = static_cast<PetscInt>((q * cj + oj) * m + (q * ci + oi));
             }
-            D.template make_element<fall_n::mesh::Lagrange<3, P + 1, P + 1>>(
+            D.template add_cell<fall_n::mesh::Lagrange<3, P + 1, P + 1>>(
                 fall_n::gauss::Legendre<P + 1, P + 1>{}, tag++, conn.data());
         }
     }
@@ -924,7 +924,7 @@ TEST_CASE("Hex27 elements reproduce a linear field on a distorted mesh") {
 TEST_CASE("Hex20 elements reproduce a linear field on a graded prismatic mesh") {
     auto built = fall_n::mesh::make_box(fall_n::mesh::BoxSpec{
         .width = 0.8, .height = 0.6, .length = 1.5,
-        .nx = 2, .ny = 2, .nz = 3,
+        .num_cells_x = 2, .num_cells_y = 2, .num_cells_z = 3,
         .hex = fall_n::mesh::Hex::hex20,
         .longitudinal_bias_power = 1.6,
     });

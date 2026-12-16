@@ -93,15 +93,15 @@ namespace fall_n::mesh::msh::detail {
         ///      section has numEntityBlocks blocks. Assumed, not checked.
         /// \throws std::runtime_error from read_number when a field is not a number of its
         ///         type.
-        ElementSection(std::string_view keword_info)
+        ElementSection(std::string_view text)
         {
 
             std::size_t char_pos{0};
-            auto line_limit = keword_info.find_first_of('\n');
+            auto line_limit = text.find_first_of('\n');
 
             auto get_number = [&](auto &number)
             {
-                return read_number(keword_info, char_pos, number, "$Elements");
+                return read_number(text, char_pos, number, "$Elements");
             };
 
             get_number(num_blocks);
@@ -124,7 +124,7 @@ namespace fall_n::mesh::msh::detail {
                 std::size_t e_tag{}; // element tag
                 std::size_t n_tag{}; // node tag
 
-                line_limit = keword_info.find_first_of('\n', char_pos);
+                line_limit = text.find_first_of('\n', char_pos);
                 for (std::size_t j = 0; j < numElementsInBlock; ++j)
                 {
                     get_number(e_tag);
@@ -135,7 +135,7 @@ namespace fall_n::mesh::msh::detail {
                     } while (char_pos < line_limit);
 
                     char_pos = line_limit + 1; // next line
-                    line_limit = keword_info.find_first_of('\n', char_pos);
+                    line_limit = text.find_first_of('\n', char_pos);
                     elementTags.emplace(std::move(e_tag), std::move(node_tags));
                 }
                 blocks.emplace_back(ElementBlock{numElementsInBlock,entityDim, entityTag, elementType, elementTags});

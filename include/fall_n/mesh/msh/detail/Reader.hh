@@ -145,7 +145,7 @@ namespace fall_n::mesh::msh::detail {
         ///         or when keyword N + 1 starts before the text of section N would start
         /// \pre N + 1 < keywords.size(). Assumed, not checked.
         template <std::size_t N>
-        [[nodiscard]] std::optional<std::string_view> view_keyword_info() const
+        [[nodiscard]] std::optional<std::string_view> section_text() const
         {
             const std::size_t begin = keyword_position_[N];
             const std::size_t end = keyword_position_[N + 1];
@@ -165,7 +165,7 @@ namespace fall_n::mesh::msh::detail {
         template <std::size_t N>
         [[nodiscard]] std::string_view required_section() const
         {
-            if (const auto text = view_keyword_info<N>()) return *text;
+            if (const auto text = section_text<N>()) return *text;
             throw std::runtime_error("mesh::msh::Reader: section " + std::string{keywords[N]}
                                      + " missing in '" + path_ + "'");
         }
@@ -203,8 +203,8 @@ namespace fall_n::mesh::msh::detail {
             }
 
             format = MeshFormat(required_section<0>());
-            if (const auto text = view_keyword_info<2>()) names.emplace(*text);
-            if (const auto text = view_keyword_info<4>()) entities.emplace(*text);
+            if (const auto text = section_text<2>()) names.emplace(*text);
+            if (const auto text = section_text<4>()) entities.emplace(*text);
             nodes = Nodes(required_section<8>());
             elements = Elements(required_section<10>());
 

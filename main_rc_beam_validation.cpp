@@ -419,7 +419,7 @@ int main(int argc, char** argv)
             .width  = cfg.width,
             .height = cfg.height,
             .length = cfg.length,
-            .nx = cfg.nx, .ny = cfg.ny, .nz = cfg.nz,
+            .num_cells_x = cfg.nx, .num_cells_y = cfg.ny, .num_cells_z = cfg.nz,
         };
 
         auto [domain, grid] = mesh::make_box(spec);
@@ -467,7 +467,7 @@ int main(int argc, char** argv)
             .width  = cfg.width,
             .height = cfg.height,
             .length = cfg.length,
-            .nx = cfg.nx, .ny = cfg.ny, .nz = cfg.nz,
+            .num_cells_x = cfg.nx, .num_cells_y = cfg.ny, .num_cells_z = cfg.nz,
         };
 
         auto rebar = make_rebar_layout(cfg);

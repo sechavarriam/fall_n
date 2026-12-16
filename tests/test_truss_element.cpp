@@ -66,7 +66,7 @@ struct TrussTestFixture {
         domain.add_node(1, p1[0], p1[1], p1[2]);
 
         PetscInt conn[2] = {0, 1};
-        domain.make_element<fall_n::mesh::Lagrange<3, 2>>(
+        domain.add_cell<fall_n::mesh::Lagrange<3, 2>>(
             fall_n::gauss::Legendre<2>{}, 0, conn);
 
         domain.build();
@@ -93,7 +93,7 @@ struct QuadraticTrussTestFixture {
         domain.add_node(2, p2[0], p2[1], p2[2]);
 
         PetscInt conn[3] = {0, 1, 2};
-        domain.make_element<fall_n::mesh::Lagrange<3, 3>>(
+        domain.add_cell<fall_n::mesh::Lagrange<3, 3>>(
             fall_n::gauss::Legendre<3>{}, 0, conn);
 
         domain.build();
@@ -153,31 +153,31 @@ TEST_CASE("quadratic three-node truss stiffness and force") {
     CHECK(truss.num_integration_points() == 3);
     CHECK(approx_eq(truss.length(), L));
 
-    DMSetVecType(fix.domain.mesh.dm, VECSTANDARD);
-    DMSetDimension(fix.domain.mesh.dm, 3);
-    DMSetBasicAdjacency(fix.domain.mesh.dm, PETSC_FALSE, PETSC_TRUE);
+    DMSetVecType(fix.domain.plex.dm, VECSTANDARD);
+    DMSetDimension(fix.domain.plex.dm, 3);
+    DMSetBasicAdjacency(fix.domain.plex.dm, PETSC_FALSE, PETSC_TRUE);
 
     PetscSection section;
     PetscSectionCreate(PETSC_COMM_WORLD, &section);
     PetscInt pStart, pEnd;
-    DMPlexGetChart(fix.domain.mesh.dm, &pStart, &pEnd);
+    DMPlexGetChart(fix.domain.plex.dm, &pStart, &pEnd);
     PetscSectionSetChart(section, pStart, pEnd);
     for (auto& node : fix.domain.nodes()) {
-        PetscSectionSetDof(section, node.sieve_id.value(), 3);
+        PetscSectionSetDof(section, node.plex_id.value(), 3);
     }
     PetscSectionSetUp(section);
-    DMSetLocalSection(fix.domain.mesh.dm, section);
-    DMSetUp(fix.domain.mesh.dm);
+    DMSetLocalSection(fix.domain.plex.dm, section);
+    DMSetUp(fix.domain.plex.dm);
 
     for (auto& node : fix.domain.nodes()) {
         PetscInt ndof, offset;
-        PetscSectionGetDof(section, node.sieve_id.value(), &ndof);
-        PetscSectionGetOffset(section, node.sieve_id.value(), &offset);
+        PetscSectionGetDof(section, node.plex_id.value(), &ndof);
+        PetscSectionGetOffset(section, node.plex_id.value(), &offset);
         node.set_dof_index(std::ranges::iota_view{offset, offset + ndof});
     }
 
     Mat K;
-    DMCreateMatrix(fix.domain.mesh.dm, &K);
+    DMCreateMatrix(fix.domain.plex.dm, &K);
     MatSetOption(K, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE);
     MatZeroEntries(K);
     truss.inject_K(K);
@@ -190,7 +190,7 @@ TEST_CASE("quadratic three-node truss stiffness and force") {
     CHECK(approx_eq(mat_val(K, 0, 6), 1.0 * EA_over_3L, 1e-4));
 
     Vec u;
-    DMCreateLocalVector(fix.domain.mesh.dm, &u);
+    DMCreateLocalVector(fix.domain.plex.dm, &u);
     VecSet(u, 0.0);
     VecSetValue(u, 3, 0.001, INSERT_VALUES);
     VecSetValue(u, 6, 0.002, INSERT_VALUES);
@@ -232,32 +232,32 @@ TEST_CASE("stiffness of an x-aligned bar") {
     truss.set_num_dof_in_nodes();
 
     // Build PETSc DM + section for the domain
-    DMSetVecType(fix.domain.mesh.dm, VECSTANDARD);
-    DMSetDimension(fix.domain.mesh.dm, 3);
-    DMSetBasicAdjacency(fix.domain.mesh.dm, PETSC_FALSE, PETSC_TRUE);
+    DMSetVecType(fix.domain.plex.dm, VECSTANDARD);
+    DMSetDimension(fix.domain.plex.dm, 3);
+    DMSetBasicAdjacency(fix.domain.plex.dm, PETSC_FALSE, PETSC_TRUE);
 
     PetscSection section;
     PetscSectionCreate(PETSC_COMM_WORLD, &section);
     PetscInt pStart, pEnd;
-    DMPlexGetChart(fix.domain.mesh.dm, &pStart, &pEnd);
+    DMPlexGetChart(fix.domain.plex.dm, &pStart, &pEnd);
     PetscSectionSetChart(section, pStart, pEnd);
     for (auto& node : fix.domain.nodes())
-        PetscSectionSetDof(section, node.sieve_id.value(), 3);
+        PetscSectionSetDof(section, node.plex_id.value(), 3);
     PetscSectionSetUp(section);
-    DMSetLocalSection(fix.domain.mesh.dm, section);
-    DMSetUp(fix.domain.mesh.dm);
+    DMSetLocalSection(fix.domain.plex.dm, section);
+    DMSetUp(fix.domain.plex.dm);
 
     // Assign DOF indices to nodes
     for (auto& node : fix.domain.nodes()) {
         PetscInt ndof, offset;
-        PetscSectionGetDof(section, node.sieve_id.value(), &ndof);
-        PetscSectionGetOffset(section, node.sieve_id.value(), &offset);
+        PetscSectionGetDof(section, node.plex_id.value(), &ndof);
+        PetscSectionGetOffset(section, node.plex_id.value(), &offset);
         node.set_dof_index(std::ranges::iota_view{offset, offset + ndof});
     }
 
     // Create matrix
     Mat K;
-    DMCreateMatrix(fix.domain.mesh.dm, &K);
+    DMCreateMatrix(fix.domain.plex.dm, &K);
     MatSetOption(K, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE);
     MatZeroEntries(K);
 
@@ -305,30 +305,30 @@ TEST_CASE("stiffness of a diagonal bar") {
     auto truss = fix.make_truss(make_elastic_steel());
     truss.set_num_dof_in_nodes();
 
-    DMSetVecType(fix.domain.mesh.dm, VECSTANDARD);
-    DMSetDimension(fix.domain.mesh.dm, 3);
-    DMSetBasicAdjacency(fix.domain.mesh.dm, PETSC_FALSE, PETSC_TRUE);
+    DMSetVecType(fix.domain.plex.dm, VECSTANDARD);
+    DMSetDimension(fix.domain.plex.dm, 3);
+    DMSetBasicAdjacency(fix.domain.plex.dm, PETSC_FALSE, PETSC_TRUE);
 
     PetscSection section;
     PetscSectionCreate(PETSC_COMM_WORLD, &section);
     PetscInt pStart, pEnd;
-    DMPlexGetChart(fix.domain.mesh.dm, &pStart, &pEnd);
+    DMPlexGetChart(fix.domain.plex.dm, &pStart, &pEnd);
     PetscSectionSetChart(section, pStart, pEnd);
     for (auto& node : fix.domain.nodes())
-        PetscSectionSetDof(section, node.sieve_id.value(), 3);
+        PetscSectionSetDof(section, node.plex_id.value(), 3);
     PetscSectionSetUp(section);
-    DMSetLocalSection(fix.domain.mesh.dm, section);
-    DMSetUp(fix.domain.mesh.dm);
+    DMSetLocalSection(fix.domain.plex.dm, section);
+    DMSetUp(fix.domain.plex.dm);
 
     for (auto& node : fix.domain.nodes()) {
         PetscInt ndof, offset;
-        PetscSectionGetDof(section, node.sieve_id.value(), &ndof);
-        PetscSectionGetOffset(section, node.sieve_id.value(), &offset);
+        PetscSectionGetDof(section, node.plex_id.value(), &ndof);
+        PetscSectionGetOffset(section, node.plex_id.value(), &offset);
         node.set_dof_index(std::ranges::iota_view{offset, offset + ndof});
     }
 
     Mat K;
-    DMCreateMatrix(fix.domain.mesh.dm, &K);
+    DMCreateMatrix(fix.domain.plex.dm, &K);
     MatSetOption(K, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE);
     MatZeroEntries(K);
 
@@ -369,31 +369,31 @@ TEST_CASE("internal forces under axial extension") {
     auto truss = fix.make_truss(make_elastic_steel());
     truss.set_num_dof_in_nodes();
 
-    DMSetVecType(fix.domain.mesh.dm, VECSTANDARD);
-    DMSetDimension(fix.domain.mesh.dm, 3);
-    DMSetBasicAdjacency(fix.domain.mesh.dm, PETSC_FALSE, PETSC_TRUE);
+    DMSetVecType(fix.domain.plex.dm, VECSTANDARD);
+    DMSetDimension(fix.domain.plex.dm, 3);
+    DMSetBasicAdjacency(fix.domain.plex.dm, PETSC_FALSE, PETSC_TRUE);
 
     PetscSection section;
     PetscSectionCreate(PETSC_COMM_WORLD, &section);
     PetscInt pStart, pEnd;
-    DMPlexGetChart(fix.domain.mesh.dm, &pStart, &pEnd);
+    DMPlexGetChart(fix.domain.plex.dm, &pStart, &pEnd);
     PetscSectionSetChart(section, pStart, pEnd);
     for (auto& node : fix.domain.nodes())
-        PetscSectionSetDof(section, node.sieve_id.value(), 3);
+        PetscSectionSetDof(section, node.plex_id.value(), 3);
     PetscSectionSetUp(section);
-    DMSetLocalSection(fix.domain.mesh.dm, section);
-    DMSetUp(fix.domain.mesh.dm);
+    DMSetLocalSection(fix.domain.plex.dm, section);
+    DMSetUp(fix.domain.plex.dm);
 
     for (auto& node : fix.domain.nodes()) {
         PetscInt ndof, offset;
-        PetscSectionGetDof(section, node.sieve_id.value(), &ndof);
-        PetscSectionGetOffset(section, node.sieve_id.value(), &offset);
+        PetscSectionGetDof(section, node.plex_id.value(), &ndof);
+        PetscSectionGetOffset(section, node.plex_id.value(), &offset);
         node.set_dof_index(std::ranges::iota_view{offset, offset + ndof});
     }
 
     // Create displacement vector: node 1 fixed, node 2 displaced by δ in x
     Vec u;
-    DMCreateLocalVector(fix.domain.mesh.dm, &u);
+    DMCreateLocalVector(fix.domain.plex.dm, &u);
     VecSet(u, 0.0);
     const double delta = 0.001;  // 1 mm extension
     VecSetValue(u, 3, delta, INSERT_VALUES);  // u2_x = δ
@@ -438,31 +438,31 @@ TEST_CASE("tangent stiffness equals the linear stiffness for an elastic material
     auto truss = fix.make_truss(make_elastic_steel());
     truss.set_num_dof_in_nodes();
 
-    DMSetVecType(fix.domain.mesh.dm, VECSTANDARD);
-    DMSetDimension(fix.domain.mesh.dm, 3);
-    DMSetBasicAdjacency(fix.domain.mesh.dm, PETSC_FALSE, PETSC_TRUE);
+    DMSetVecType(fix.domain.plex.dm, VECSTANDARD);
+    DMSetDimension(fix.domain.plex.dm, 3);
+    DMSetBasicAdjacency(fix.domain.plex.dm, PETSC_FALSE, PETSC_TRUE);
 
     PetscSection section;
     PetscSectionCreate(PETSC_COMM_WORLD, &section);
     PetscInt pStart, pEnd;
-    DMPlexGetChart(fix.domain.mesh.dm, &pStart, &pEnd);
+    DMPlexGetChart(fix.domain.plex.dm, &pStart, &pEnd);
     PetscSectionSetChart(section, pStart, pEnd);
     for (auto& node : fix.domain.nodes())
-        PetscSectionSetDof(section, node.sieve_id.value(), 3);
+        PetscSectionSetDof(section, node.plex_id.value(), 3);
     PetscSectionSetUp(section);
-    DMSetLocalSection(fix.domain.mesh.dm, section);
-    DMSetUp(fix.domain.mesh.dm);
+    DMSetLocalSection(fix.domain.plex.dm, section);
+    DMSetUp(fix.domain.plex.dm);
 
     for (auto& node : fix.domain.nodes()) {
         PetscInt ndof, offset;
-        PetscSectionGetDof(section, node.sieve_id.value(), &ndof);
-        PetscSectionGetOffset(section, node.sieve_id.value(), &offset);
+        PetscSectionGetDof(section, node.plex_id.value(), &ndof);
+        PetscSectionGetOffset(section, node.plex_id.value(), &offset);
         node.set_dof_index(std::ranges::iota_view{offset, offset + ndof});
     }
 
     // Linear stiffness
     Mat K_lin;
-    DMCreateMatrix(fix.domain.mesh.dm, &K_lin);
+    DMCreateMatrix(fix.domain.plex.dm, &K_lin);
     MatSetOption(K_lin, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE);
     MatZeroEntries(K_lin);
     truss.inject_K(K_lin);
@@ -471,7 +471,7 @@ TEST_CASE("tangent stiffness equals the linear stiffness for an elastic material
 
     // Tangent stiffness at u = 0
     Vec u;
-    DMCreateLocalVector(fix.domain.mesh.dm, &u);
+    DMCreateLocalVector(fix.domain.plex.dm, &u);
     VecSet(u, 0.0);
 
     Mat K_tan;
@@ -561,31 +561,31 @@ TEST_CASE("commit and revert of the material state") {
     auto truss = fix.make_truss(make_elastic_steel());
     truss.set_num_dof_in_nodes();
 
-    DMSetVecType(fix.domain.mesh.dm, VECSTANDARD);
-    DMSetDimension(fix.domain.mesh.dm, 3);
-    DMSetBasicAdjacency(fix.domain.mesh.dm, PETSC_FALSE, PETSC_TRUE);
+    DMSetVecType(fix.domain.plex.dm, VECSTANDARD);
+    DMSetDimension(fix.domain.plex.dm, 3);
+    DMSetBasicAdjacency(fix.domain.plex.dm, PETSC_FALSE, PETSC_TRUE);
 
     PetscSection section;
     PetscSectionCreate(PETSC_COMM_WORLD, &section);
     PetscInt pStart, pEnd;
-    DMPlexGetChart(fix.domain.mesh.dm, &pStart, &pEnd);
+    DMPlexGetChart(fix.domain.plex.dm, &pStart, &pEnd);
     PetscSectionSetChart(section, pStart, pEnd);
     for (auto& node : fix.domain.nodes())
-        PetscSectionSetDof(section, node.sieve_id.value(), 3);
+        PetscSectionSetDof(section, node.plex_id.value(), 3);
     PetscSectionSetUp(section);
-    DMSetLocalSection(fix.domain.mesh.dm, section);
-    DMSetUp(fix.domain.mesh.dm);
+    DMSetLocalSection(fix.domain.plex.dm, section);
+    DMSetUp(fix.domain.plex.dm);
 
     for (auto& node : fix.domain.nodes()) {
         PetscInt ndof, offset;
-        PetscSectionGetDof(section, node.sieve_id.value(), &ndof);
-        PetscSectionGetOffset(section, node.sieve_id.value(), &offset);
+        PetscSectionGetDof(section, node.plex_id.value(), &ndof);
+        PetscSectionGetOffset(section, node.plex_id.value(), &offset);
         node.set_dof_index(std::ranges::iota_view{offset, offset + ndof});
     }
 
     // Step 1: commit with ε = 0.001 (extension)
     Vec u1;
-    DMCreateLocalVector(fix.domain.mesh.dm, &u1);
+    DMCreateLocalVector(fix.domain.plex.dm, &u1);
     VecSet(u1, 0.0);
     VecSetValue(u1, 3, 0.001, INSERT_VALUES);
     VecAssemblyBegin(u1);
@@ -647,30 +647,30 @@ TEST_CASE("consistent mass matrix") {
     truss.set_density(rho);
     truss.set_num_dof_in_nodes();
 
-    DMSetVecType(fix.domain.mesh.dm, VECSTANDARD);
-    DMSetDimension(fix.domain.mesh.dm, 3);
-    DMSetBasicAdjacency(fix.domain.mesh.dm, PETSC_FALSE, PETSC_TRUE);
+    DMSetVecType(fix.domain.plex.dm, VECSTANDARD);
+    DMSetDimension(fix.domain.plex.dm, 3);
+    DMSetBasicAdjacency(fix.domain.plex.dm, PETSC_FALSE, PETSC_TRUE);
 
     PetscSection section;
     PetscSectionCreate(PETSC_COMM_WORLD, &section);
     PetscInt pStart, pEnd;
-    DMPlexGetChart(fix.domain.mesh.dm, &pStart, &pEnd);
+    DMPlexGetChart(fix.domain.plex.dm, &pStart, &pEnd);
     PetscSectionSetChart(section, pStart, pEnd);
     for (auto& node : fix.domain.nodes())
-        PetscSectionSetDof(section, node.sieve_id.value(), 3);
+        PetscSectionSetDof(section, node.plex_id.value(), 3);
     PetscSectionSetUp(section);
-    DMSetLocalSection(fix.domain.mesh.dm, section);
-    DMSetUp(fix.domain.mesh.dm);
+    DMSetLocalSection(fix.domain.plex.dm, section);
+    DMSetUp(fix.domain.plex.dm);
 
     for (auto& node : fix.domain.nodes()) {
         PetscInt ndof, offset;
-        PetscSectionGetDof(section, node.sieve_id.value(), &ndof);
-        PetscSectionGetOffset(section, node.sieve_id.value(), &offset);
+        PetscSectionGetDof(section, node.plex_id.value(), &ndof);
+        PetscSectionGetOffset(section, node.plex_id.value(), &offset);
         node.set_dof_index(std::ranges::iota_view{offset, offset + ndof});
     }
 
     Mat M;
-    DMCreateMatrix(fix.domain.mesh.dm, &M);
+    DMCreateMatrix(fix.domain.plex.dm, &M);
     MatSetOption(M, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE);
     MatZeroEntries(M);
 

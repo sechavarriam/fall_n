@@ -41,12 +41,12 @@ namespace fall_n::mesh::msh::detail {
         /// Element 0 is the dimension 0 to 3 of the entities in the group, element 1 the tag
         /// of the group among the groups of that dimension, and element 2 the group name
         /// without its quotes. The record describes a physical group, not a model entity.
-        using PhysicalEntity = std::tuple<int, int, std::string>;
+        using PhysicalName = std::tuple<int, int, std::string>;
 
         /// Number of records, the numPhysicalNames field.
         int num_names{};
         /// The records in file order; after parsing names.size() == num_names.
-        std::vector<PhysicalEntity> names;
+        std::vector<PhysicalName> names;
 
         /// Empty section: no records.
         NameSection() = default;
@@ -63,17 +63,17 @@ namespace fall_n::mesh::msh::detail {
         /// \throws std::runtime_error from read_number when numPhysicalNames, a dimension or a
         ///         physicalTag is not an int, and when a record has no name between two double
         ///         quotes on its line.
-        NameSection(std::string_view keword_info)
+        NameSection(std::string_view text)
         {
             std::size_t char_pos{0};
             auto get_number = [&](auto &number)
             {
-                return read_number(keword_info, char_pos, number, "$PhysicalNames");
+                return read_number(text, char_pos, number, "$PhysicalNames");
             };
 
             get_number(num_names);
 
-            auto line_limit = keword_info.find_first_of('\n', char_pos);
+            auto line_limit = text.find_first_of('\n', char_pos);
 
             for (int i = 0; i < num_names; i++)
             {
@@ -82,22 +82,22 @@ namespace fall_n::mesh::msh::detail {
                 get_number(dimension);
                 get_number(physicalTag);
 
-                const auto open = keword_info.find('"', char_pos);
+                const auto open = text.find('"', char_pos);
                 const auto close = open == std::string_view::npos
                                        ? std::string_view::npos
-                                       : keword_info.find('"', open + 1);
+                                       : text.find('"', open + 1);
                 if (open == std::string_view::npos || close == std::string_view::npos
                     || (line_limit != std::string_view::npos && close > line_limit))
                     throw std::runtime_error("mesh::msh::Reader: a $PhysicalNames record has no "
                                              "quoted name on its line");
-                auto name = std::string(keword_info.substr(open + 1, close - open - 1));
+                auto name = std::string(text.substr(open + 1, close - open - 1));
 
                 names.emplace_back(
                   std::make_tuple(dimension, physicalTag, std::move(name))
                 );
 
                 char_pos = line_limit + 1;
-                line_limit = keword_info.find_first_of('\n', char_pos);
+                line_limit = text.find_first_of('\n', char_pos);
             }
         };
     };

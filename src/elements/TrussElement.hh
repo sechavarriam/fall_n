@@ -102,7 +102,7 @@ class TrussElement {
         dof_indices_.clear();
         dof_indices_.reserve(total_dofs_);
         for (std::size_t node = 0; node < num_nodes_; ++node) {
-            const auto node_dofs = geometry_->node_p(node).dofs();
+            const auto node_dofs = geometry_->node(node).dofs();
             if (node_dofs.size() < Dim) {
                 throw std::runtime_error(
                     "TrussElement found a node with fewer translational DOFs than required.");
@@ -325,7 +325,7 @@ public:
     void set_num_dof_in_nodes() noexcept
     {
         for (std::size_t node = 0; node < num_nodes_; ++node) {
-            geometry_->node_p(node).set_num_dof(Dim);
+            geometry_->node(node).set_num_dof(Dim);
         }
     }
 

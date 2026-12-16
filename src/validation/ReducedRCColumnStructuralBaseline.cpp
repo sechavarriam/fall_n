@@ -1332,7 +1332,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
             conn[i] = static_cast<PetscInt>(first_node + i);
         }
 
-        auto& geom = domain.template make_element<mesh::Lagrange<3, N>>(
+        auto& geom = domain.template add_cell<mesh::Lagrange<3, N>>(
             QuadratureT{}, tag++, conn);
         geom.set_group("ReducedRCColumn");
     }

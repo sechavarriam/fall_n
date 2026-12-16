@@ -124,7 +124,7 @@ public:
 
     auto& get_domain()       { return *domain_; }
     const auto& get_domain() const { return *domain_; }
-    auto  get_plex()         { return domain_->mesh.dm; };
+    auto  get_plex()         { return domain_->plex.dm; };
 
     [[nodiscard]] checkpoint_type capture_checkpoint() const {
         checkpoint_type checkpoint;
@@ -165,11 +165,11 @@ private:
         PetscSection local_section;
         PetscInt ndof, offset;
 
-        DMGetLocalSection(domain_->mesh.dm, &local_section);
+        DMGetLocalSection(domain_->plex.dm, &local_section);
         for (auto &node : domain_->nodes()){
 
-            PetscSectionGetDof   (local_section, node.sieve_id.value(), &ndof  );
-            PetscSectionGetOffset(local_section, node.sieve_id.value(), &offset);
+            PetscSectionGetDof   (local_section, node.plex_id.value(), &ndof  );
+            PetscSectionGetOffset(local_section, node.plex_id.value(), &offset);
 
             node.set_dof_index(std::ranges::iota_view{offset, offset + ndof});//Esto podría ser otro RANGE con los índices óptimos luego de un reordenamiento tipo Cuthill-McKee.
         }
@@ -185,7 +185,7 @@ public:
 
         FALL_N_PETSC_CHECK(PetscSectionCreate(PETSC_COMM_WORLD, dof_section_.ptr()));
 
-        FALL_N_PETSC_CHECK(DMPlexGetChart(domain_->mesh.dm, &pStart, &pEnd));
+        FALL_N_PETSC_CHECK(DMPlexGetChart(domain_->plex.dm, &pStart, &pEnd));
 
         // Use the full DM chart [pStart, pEnd) instead of [vStart, vEnd).
         // Workaround: PETSc ≤3.24 PetscSectionSetConstraintIndices()
@@ -195,7 +195,7 @@ public:
         // Elements simply keep 0 DOFs.
         FALL_N_PETSC_CHECK(PetscSectionSetChart(dof_section_.get(), pStart, pEnd));
         for (auto &node: domain_->nodes()) {
-            FALL_N_PETSC_CHECK(PetscSectionSetDof(dof_section_.get(), node.sieve_id.value(), node.num_dofs())); 
+            FALL_N_PETSC_CHECK(PetscSectionSetDof(dof_section_.get(), node.plex_id.value(), node.num_dofs())); 
             }
     };
 
@@ -238,15 +238,15 @@ public:
             FALL_N_PETSC_CHECK(PetscSectionSetConstraintIndices(dof_section_.get(), plex_id, idx.first.data()));
             }
 
-        FALL_N_PETSC_CHECK(DMSetLocalSection(domain_->mesh.dm, dof_section_.get()));
-        FALL_N_PETSC_CHECK(DMSetUp(domain_->mesh.dm));
+        FALL_N_PETSC_CHECK(DMSetLocalSection(domain_->plex.dm, dof_section_.get()));
+        FALL_N_PETSC_CHECK(DMSetUp(domain_->plex.dm));
 
         set_dof_index(); // Set the dof index for each node in the domain IN EACH NODE OBJECT.
     }
 
     void setup_vectors(){
-        FALL_N_PETSC_CHECK(DMCreateLocalVector(domain_->mesh.dm, nodal_forces_.ptr()));
-        FALL_N_PETSC_CHECK(DMCreateLocalVector(domain_->mesh.dm, global_imposed_solution_.ptr()));
+        FALL_N_PETSC_CHECK(DMCreateLocalVector(domain_->plex.dm, nodal_forces_.ptr()));
+        FALL_N_PETSC_CHECK(DMCreateLocalVector(domain_->plex.dm, global_imposed_solution_.ptr()));
         FALL_N_PETSC_CHECK(VecDuplicate(global_imposed_solution_.get(), current_state_.ptr()));
 
         FALL_N_PETSC_CHECK(VecSet(nodal_forces_.get()           , 0.0));
@@ -255,7 +255,7 @@ public:
     };
 
     void setup_matrix(){
-        FALL_N_PETSC_CHECK(DMCreateMatrix(domain_->mesh.dm, Kt_.ptr()));
+        FALL_N_PETSC_CHECK(DMCreateMatrix(domain_->plex.dm, Kt_.ptr()));
         // Allow dynamic allocation for entries missed by DMPlex preallocation
         // (unstructured simplex meshes may have adjacency underestimates).
         FALL_N_PETSC_CHECK(MatSetOption(Kt_.get(), MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
@@ -281,7 +281,7 @@ public:
         bool has_nonzero = false;
 
         for (const auto& node : domain_->nodes()) {
-            auto plex_id = node.sieve_id.value();
+            auto plex_id = node.plex_id.value();
             auto it = constraints_.find(plex_id);
             if (it == constraints_.end()) continue;
 
@@ -325,7 +325,7 @@ public:
                        double value = 0.0) noexcept
     {
         auto& node    = domain_->node(node_idx);
-        auto  plex_id = node.sieve_id.value();
+        auto  plex_id = node.plex_id.value();
         auto  dof     = static_cast<PetscInt>(local_dof);
 
         auto& [dof_indices, values] = constraints_[plex_id];
@@ -397,7 +397,7 @@ public:
     void fix_node(std::size_t node_idx) noexcept {
         auto& node = domain_->node(node_idx);
         auto  num_dofs = node.num_dofs();
-        auto  plex_id  = node.sieve_id.value();
+        auto  plex_id  = node.plex_id.value();
 
         auto dofs_idx = std::vector<PetscInt>(num_dofs);
         std::iota(dofs_idx.begin(), dofs_idx.end(), 0);
@@ -411,7 +411,7 @@ public:
                         const std::array<double, ndofs>& values) noexcept
     {
         auto& node    = domain_->node(node_idx);
-        auto  plex_id = node.sieve_id.value();
+        auto  plex_id = node.plex_id.value();
 
         auto dofs_idx = std::vector<PetscInt>(ndofs);
         std::iota(dofs_idx.begin(), dofs_idx.end(), 0);
@@ -484,9 +484,9 @@ public:
         PetscSection local_section = nullptr;
         PetscInt num_dofs = 0;
         PetscInt offset   = 0;
-        const auto plex_id = domain_->node(node_idx).sieve_id.value();
+        const auto plex_id = domain_->node(node_idx).plex_id.value();
 
-        DMGetLocalSection(domain_->mesh.dm, &local_section);
+        DMGetLocalSection(domain_->plex.dm, &local_section);
         PetscSectionGetDof(local_section, plex_id, &num_dofs);
 
         if (sizeof...(force_components) != static_cast<std::size_t>(num_dofs))
@@ -615,7 +615,7 @@ public:
 
     /// Query: is a specific node constrained?
     [[nodiscard]] bool is_constrained(std::size_t node_idx) const noexcept {
-        auto plex_id = domain_->node(node_idx).sieve_id.value();
+        auto plex_id = domain_->node(node_idx).plex_id.value();
         return constraints_.find(plex_id) != constraints_.end();
     }
 
@@ -623,7 +623,7 @@ public:
     [[nodiscard]] bool is_dof_constrained(std::size_t node_idx,
                                           std::size_t local_dof) const noexcept
     {
-        auto plex_id = domain_->node(node_idx).sieve_id.value();
+        auto plex_id = domain_->node(node_idx).plex_id.value();
         auto it = constraints_.find(plex_id);
         if (it == constraints_.end()) return false;
         auto dof = static_cast<PetscInt>(local_dof);
@@ -635,7 +635,7 @@ public:
     [[nodiscard]] double prescribed_value(std::size_t node_idx,
                                           std::size_t local_dof) const noexcept
     {
-        auto plex_id = domain_->node(node_idx).sieve_id.value();
+        auto plex_id = domain_->node(node_idx).plex_id.value();
         auto it = constraints_.find(plex_id);
         if (it == constraints_.end()) return 0.0;
         const auto& [dof_indices, values] = it->second;
@@ -741,9 +741,9 @@ public:
         }
 
         // PETSC SETUP
-        DMSetVecType(domain_->mesh.dm, VECSTANDARD);        
-        DMSetDimension(domain_->mesh.dm, static_cast<PetscInt>(domain_->plex_dim()));
-        DMSetBasicAdjacency(domain_->mesh.dm, PETSC_FALSE, PETSC_TRUE); // Set the adjacency information for the FEM mesh.
+        DMSetVecType(domain_->plex.dm, VECSTANDARD);        
+        DMSetDimension(domain_->plex.dm, static_cast<PetscInt>(domain_->plex_dim()));
+        DMSetBasicAdjacency(domain_->plex.dm, PETSC_FALSE, PETSC_TRUE); // Set the adjacency information for the FEM mesh.
 
         set_num_dofs_in_elements(); // 1. Set standard element DOFs.
         apply_dof_layout_hook(dof_layout_hook); // 1b. Optional family-specific DOF extensions.
@@ -760,9 +760,9 @@ public:
           elements_(std::move(pre_built))
     {
         // PETSC SETUP
-        DMSetVecType(domain_->mesh.dm, VECSTANDARD);        
-        DMSetDimension(domain_->mesh.dm, static_cast<PetscInt>(domain_->plex_dim()));
-        DMSetBasicAdjacency(domain_->mesh.dm, PETSC_FALSE, PETSC_TRUE);
+        DMSetVecType(domain_->plex.dm, VECSTANDARD);        
+        DMSetDimension(domain_->plex.dm, static_cast<PetscInt>(domain_->plex_dim()));
+        DMSetBasicAdjacency(domain_->plex.dm, PETSC_FALSE, PETSC_TRUE);
 
         set_num_dofs_in_elements();
         apply_dof_layout_hook(dof_layout_hook);
@@ -807,9 +807,9 @@ public:
         }
 
         // PETSC SETUP
-        DMSetVecType(domain_->mesh.dm, VECSTANDARD);
-        DMSetDimension(domain_->mesh.dm, static_cast<PetscInt>(domain_->plex_dim()));
-        DMSetBasicAdjacency(domain_->mesh.dm, PETSC_FALSE, PETSC_TRUE);
+        DMSetVecType(domain_->plex.dm, VECSTANDARD);
+        DMSetDimension(domain_->plex.dm, static_cast<PetscInt>(domain_->plex_dim()));
+        DMSetBasicAdjacency(domain_->plex.dm, PETSC_FALSE, PETSC_TRUE);
 
         set_num_dofs_in_elements();
         apply_dof_layout_hook(dof_layout_hook);

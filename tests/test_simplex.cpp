@@ -237,7 +237,7 @@ TEST_CASE("tet4 basis derivatives sum to zero") {
     for (std::size_t j = 0; j < 3; ++j) {
         double sum = 0.0;
         for (std::size_t i = 0; i < 4; ++i) {
-            sum += basis.shape_function_derivative(i, j)(pt);
+            sum += basis.shape_derivative(i, j)(pt);
         }
         CHECK(approx(sum, 0.0, 1e-12));
     }
@@ -251,7 +251,7 @@ TEST_CASE("tet10 basis derivatives sum to zero") {
     for (std::size_t j = 0; j < 3; ++j) {
         double sum = 0.0;
         for (std::size_t i = 0; i < 10; ++i) {
-            sum += basis.shape_function_derivative(i, j)(pt);
+            sum += basis.shape_derivative(i, j)(pt);
         }
         CHECK(approx(sum, 0.0, 1e-10));
     }

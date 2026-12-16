@@ -825,9 +825,9 @@ int run_beam_trial(const Options& options)
             .width = sp.b_m,
             .height = sp.h_m,
             .length = sp.span_m,
-            .nx = std::max(options.nx, 1),
-            .ny = std::max(options.ny, 1),
-            .nz = std::max(options.nz, 2),
+            .num_cells_x = std::max(options.nx, 1),
+            .num_cells_y = std::max(options.ny, 1),
+            .num_cells_z = std::max(options.nz, 2),
             .hex = parse_hex_order(options.hex_order),
             .longitudinal_bias_power =
                 std::max(options.bias_power, 1.0e-6),
@@ -1087,11 +1087,11 @@ int run_beam_trial(const Options& options)
     if (!continuum_only && !bridge_axes.empty() &&
         options.bridge_area_scale > 0.0) {
         const auto x_levels =
-            corner_levels(grid.x_coordinates, grid.nx, grid.step);
+            corner_levels(grid.x_coordinates, grid.num_cells_x, grid.step);
         const auto y_levels =
-            corner_levels(grid.y_coordinates, grid.ny, grid.step);
+            corner_levels(grid.y_coordinates, grid.num_cells_y, grid.step);
         const auto z_levels =
-            corner_levels(grid.z_coordinates, grid.nz, grid.step);
+            corner_levels(grid.z_coordinates, grid.num_cells_z, grid.step);
         const auto& plane = crack_planes.front().geometry;
         const Eigen::Vector3d n = plane.normal;
         const Eigen::Vector3d p0 = plane.point;
@@ -1110,8 +1110,8 @@ int run_beam_trial(const Options& options)
             const auto ly = locate(y_levels, bar.lz);
             const auto lz = locate(z_levels, z_cross);
             const auto host = static_cast<std::size_t>(
-                lz.element_index * grid.nx * grid.ny +
-                ly.element_index * grid.nx +
+                lz.element_index * grid.num_cells_x * grid.num_cells_y +
+                ly.element_index * grid.num_cells_x +
                 lx.element_index);
             bridge_sites.push_back(BridgeSite{
                 .host_element_index = host,
@@ -1167,9 +1167,9 @@ int run_beam_trial(const Options& options)
         if (!zoning_core) {
             return false;
         }
-        const int ex = static_cast<int>(e) % grid.nx;
-        const int ey = (static_cast<int>(e) / grid.nx) % grid.ny;
-        const int ez = static_cast<int>(e) / (grid.nx * grid.ny);
+        const int ex = static_cast<int>(e) % grid.num_cells_x;
+        const int ey = (static_cast<int>(e) / grid.num_cells_x) % grid.num_cells_y;
+        const int ez = static_cast<int>(e) / (grid.num_cells_x * grid.num_cells_y);
         const double cx = 0.5 * (grid.x(grid.step * ex) +
                                  grid.x(grid.step * (ex + 1)));
         const double cy = 0.5 * (grid.y(grid.step * ey) +
@@ -1181,9 +1181,9 @@ int run_beam_trial(const Options& options)
                cz >= stirrup_z_min && cz <= stirrup_z_max;
     };
     auto element_bounds_1d = [&](std::size_t e) {
-        const int ex = static_cast<int>(e) % grid.nx;
-        const int ey = (static_cast<int>(e) / grid.nx) % grid.ny;
-        const int ez = static_cast<int>(e) / (grid.nx * grid.ny);
+        const int ex = static_cast<int>(e) % grid.num_cells_x;
+        const int ey = (static_cast<int>(e) / grid.num_cells_x) % grid.num_cells_y;
+        const int ez = static_cast<int>(e) / (grid.num_cells_x * grid.num_cells_y);
         return std::array<double, 6>{
             grid.x(grid.step * ex),
             grid.x(grid.step * (ex + 1)),
@@ -1230,7 +1230,7 @@ int run_beam_trial(const Options& options)
          ++e) {
         const auto bar_index =
             (e - reinforced.rebar_range.first) /
-            static_cast<std::size_t>(grid.nz);
+            static_cast<std::size_t>(grid.num_cells_z);
         elements.emplace_back(TrussElement<3, 2>{
             &domain.cell(e),
             long_steel,
@@ -1306,8 +1306,8 @@ int run_beam_trial(const Options& options)
     std::vector<std::size_t> support_a;
     std::vector<std::size_t> support_b;
     std::vector<std::size_t> load_line;
-    const int nyn = grid.step * grid.ny;    // indice del nivel superior
-    const int nzn = grid.step * grid.nz;    // indice del nivel final en z
+    const int nyn = grid.step * grid.num_cells_y;    // indice del nivel superior
+    const int nzn = grid.step * grid.num_cells_z;    // indice del nivel final en z
     // nzn par: linea unica de nodos en z=L/2. nzn impar: el centro de luz
     // cae en la MITAD del elemento central (necesario para prescribir un
     // plano vertical en el centro exacto sin coincidir con un plano
@@ -1333,7 +1333,7 @@ int run_beam_trial(const Options& options)
             load_levels.push_back(nzn / 2 + 1);
         }
     }
-    for (int ix = 0; ix <= grid.step * grid.nx; ++ix) {
+    for (int ix = 0; ix <= grid.step * grid.num_cells_x; ++ix) {
         const auto a = grid.node_id(ix, 0, 0);
         const auto b = grid.node_id(ix, 0, nzn);
         if (node_ok(a)) {
@@ -1372,9 +1372,9 @@ int run_beam_trial(const Options& options)
     // rotacion de secciones planas (+21% de rigidez espuria medida en el
     // humo elastico A/B).
     PetscInt max_grid_node = -1;
-    for (int giz = 0; giz <= grid.step * grid.nz; ++giz) {
-        for (int giy = 0; giy <= grid.step * grid.ny; ++giy) {
-            for (int gix = 0; gix <= grid.step * grid.nx; ++gix) {
+    for (int giz = 0; giz <= grid.step * grid.num_cells_z; ++giz) {
+        for (int giy = 0; giy <= grid.step * grid.num_cells_y; ++giy) {
+            for (int gix = 0; gix <= grid.step * grid.num_cells_x; ++gix) {
                 max_grid_node =
                     std::max(max_grid_node, grid.node_id(gix, giy, giz));
             }
@@ -1403,9 +1403,9 @@ int run_beam_trial(const Options& options)
         const std::size_t plane_count = crack_planes.size();
         std::vector<std::uint8_t> live(
             domain.num_nodes() * plane_count, std::uint8_t{0});
-        for (int cz = 0; cz < grid.nz; ++cz) {
-            for (int cy = 0; cy < grid.ny; ++cy) {
-                for (int cx = 0; cx < grid.nx; ++cx) {
+        for (int cz = 0; cz < grid.num_cells_z; ++cz) {
+            for (int cy = 0; cy < grid.num_cells_y; ++cy) {
+                for (int cx = 0; cx < grid.num_cells_x; ++cx) {
                     for (std::size_t p = 0; p < plane_count; ++p) {
                         const auto& ls = crack_planes[p].geometry;
                         bool pos = false;
@@ -1666,7 +1666,7 @@ int run_beam_trial(const Options& options)
         double max_damage_bot = 0.0;
         int damaged = 0;
         for (std::size_t e = 0; e < reinforced.rebar_range.first; ++e) {
-            const int ey = (static_cast<int>(e) / grid.nx) % grid.ny;
+            const int ey = (static_cast<int>(e) / grid.num_cells_x) % grid.num_cells_y;
             const double cy = 0.5 * (grid.y(grid.step * ey) +
                                      grid.y(grid.step * (ey + 1)));
             double band_max = 0.0;

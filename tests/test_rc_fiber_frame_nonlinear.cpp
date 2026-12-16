@@ -150,7 +150,7 @@ TEST_CASE("RC fiber cantilever converges with incremental SNES") {
     domain.add_node(1, LENGTH, 0.0, 0.0);
 
     PetscInt conn[2] = {0, 1};
-    auto& geom = domain.make_element<fall_n::mesh::Lagrange<3, 2>>(
+    auto& geom = domain.add_cell<fall_n::mesh::Lagrange<3, 2>>(
         fall_n::gauss::Legendre<2>{}, 0, conn);
     geom.set_group("RCBeam");
     domain.build();

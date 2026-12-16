@@ -91,7 +91,7 @@ std::vector<std::size_t> top_rebar_node_ids(
     const ReinforcedDomainResult& reinforced)
 {
     const auto rebar_nodes_per_bar =
-        static_cast<std::size_t>(reinforced.grid.step * reinforced.grid.nz + 1);
+        static_cast<std::size_t>(reinforced.grid.step * reinforced.grid.num_cells_z + 1);
     std::vector<std::size_t> nodes;
     nodes.reserve(reinforced.bar_diameters.size());
     for (std::size_t bar = 0; bar < reinforced.bar_diameters.size(); ++bar) {
@@ -107,7 +107,7 @@ std::vector<std::size_t> base_rebar_node_ids(
     const ReinforcedDomainResult& reinforced)
 {
     const auto rebar_nodes_per_bar =
-        static_cast<std::size_t>(reinforced.grid.step * reinforced.grid.nz + 1);
+        static_cast<std::size_t>(reinforced.grid.step * reinforced.grid.num_cells_z + 1);
     std::vector<std::size_t> nodes;
     nodes.reserve(reinforced.bar_diameters.size());
     for (std::size_t bar = 0; bar < reinforced.bar_diameters.size(); ++bar) {
@@ -174,11 +174,11 @@ void apply_axial_preload(
     Vec force_global)
 {
     PetscSection g_sec = nullptr;
-    DM dm = domain.mesh.dm;
+    DM dm = domain.plex.dm;
     FALL_N_PETSC_CHECK(DMGetGlobalSection(dm, &g_sec));
 
     const int step = grid.step;
-    const int nz = grid.nz;
+    const int nz = grid.num_cells_z;
     const std::size_t rebar_nodes_per_bar =
         static_cast<std::size_t>(step * nz + 1);
 
@@ -198,7 +198,7 @@ void apply_axial_preload(
             PetscSectionGetDof(g_sec, domain.node(
                                           static_cast<std::size_t>(
                                               emb.rebar_node_id))
-                                          .sieve_id.value(),
+                                          .plex_id.value(),
                                &r_dof);
             if (r_dof <= 0) {
                 continue;
@@ -208,7 +208,7 @@ void apply_axial_preload(
             PetscSectionGetOffset(
                 g_sec,
                 domain.node(static_cast<std::size_t>(emb.rebar_node_id))
-                    .sieve_id.value(),
+                    .plex_id.value(),
                 &r_off);
 
             double gap[3] = {0.0, 0.0, 0.0};
@@ -299,9 +299,9 @@ LinearizedPreloadSolveSummary solve_linearized_preload_slice(
         .width = spec.section_b_m,
         .height = spec.section_h_m,
         .length = spec.column_height_m,
-        .nx = 2,
-        .ny = 2,
-        .nz = 2,
+        .num_cells_x = 2,
+        .num_cells_y = 2,
+        .num_cells_z = 2,
         .hex = hex_order,
         .longitudinal_bias_power = 3.0,
         .group = "Concrete",
@@ -332,7 +332,7 @@ LinearizedPreloadSolveSummary solve_linearized_preload_slice(
          ++element_index) {
         const auto bar_index =
             (element_index - reinforced.rebar_range.first) /
-            static_cast<std::size_t>(reinforced.grid.nz);
+            static_cast<std::size_t>(reinforced.grid.num_cells_z);
         if (reinforced.rebar_line_num_nodes == 3) {
             elements.emplace_back(TrussElement<3, 3>{
                 &domain.cell(element_index),
@@ -368,7 +368,7 @@ LinearizedPreloadSolveSummary solve_linearized_preload_slice(
         model.constrain_dof(node_id, 0, 0.0);
     }
 
-    domain.create_boundary_from_plane(
+    domain.add_faces_on_plane(
         "ReducedRCContinuumTopFaceLoad",
         2,
         spec.column_height_m,
@@ -1261,9 +1261,9 @@ int main()
             .width = 0.3,
             .height = 0.3,
             .length = 1.0,
-            .nx = 1,
-            .ny = 1,
-            .nz = 1,
+            .num_cells_x = 1,
+            .num_cells_y = 1,
+            .num_cells_z = 1,
             .hex = mesh::Hex::hex20,
             .group = "Host",
         };
@@ -1334,9 +1334,9 @@ int main()
             .width = 0.3,
             .height = 0.3,
             .length = 1.0,
-            .nx = 2,
-            .ny = 2,
-            .nz = 1,
+            .num_cells_x = 2,
+            .num_cells_y = 2,
+            .num_cells_z = 1,
             .hex = mesh::Hex::hex8,
             .group = "Host",
         };
@@ -1373,9 +1373,9 @@ int main()
             .width = 0.25,
             .height = 0.25,
             .length = 1.0,
-            .nx = 4,
-            .ny = 4,
-            .nz = 1,
+            .num_cells_x = 4,
+            .num_cells_y = 4,
+            .num_cells_z = 1,
             .hex = mesh::Hex::hex20,
             .x_levels = {-0.125, -0.095, 0.0, 0.095, 0.125},
             .y_levels = {-0.125, -0.095, 0.0, 0.095, 0.125},
@@ -1410,9 +1410,9 @@ int main()
             .width = 0.25,
             .height = 0.25,
             .length = 1.0,
-            .nx = 4,
-            .ny = 4,
-            .nz = 1,
+            .num_cells_x = 4,
+            .num_cells_y = 4,
+            .num_cells_z = 1,
             .hex = mesh::Hex::hex20,
             .x_levels = {-0.125, -0.095, 0.0, 0.095, 0.125},
             .y_levels = {-0.125, -0.095, 0.0, 0.095, 0.125},
@@ -1445,9 +1445,9 @@ int main()
             .width = 0.30,
             .height = 0.30,
             .length = 1.0,
-            .nx = 2,
-            .ny = 2,
-            .nz = 2,
+            .num_cells_x = 2,
+            .num_cells_y = 2,
+            .num_cells_z = 2,
             .hex = mesh::Hex::hex8,
             .group = "Host",
         };

@@ -437,7 +437,7 @@ static void test_2_continuum_tip_load_z() {
     //    tip point load in the Timoshenko solution.
     double face_area = B * H;
     double tz = P / face_area;
-    D.create_boundary_from_plane("Tip", 0, L);
+    D.add_faces_on_plane("Tip", 0, L);
 
     // ─── Diagnostic: verify face area via numerical integration ───
     {
@@ -507,7 +507,7 @@ static void test_3_continuum_tip_load_y() {
     // Traction t_y = P / A_face applied over the tip face
     double face_area = B * H;
     double ty = P / face_area;
-    D.create_boundary_from_plane("Tip", 0, L);
+    D.add_faces_on_plane("Tip", 0, L);
     M.apply_surface_traction("Tip", 0.0, ty, 0.0);
 
     fall_n::LinearAnalysis<fall_n::mat::Solid3D> solver{&M};
@@ -574,7 +574,7 @@ static void test_4_beam_N2_tip_load_z() {
     // 10 linear (2-node) beam elements with 1-point Gauss integration
     for (int e = 0; e < NEL_BEAM; ++e) {
         std::array<int, 2> conn = {e, e + 1};
-        D.template make_element<fall_n::mesh::Lagrange<3, 2>>(
+        D.template add_cell<fall_n::mesh::Lagrange<3, 2>>(
             fall_n::gauss::Legendre<1>{}, e, conn.data());
     }
 
@@ -631,7 +631,7 @@ static void test_5_beam_N2_tip_load_y() {
 
     for (int e = 0; e < NEL_BEAM; ++e) {
         std::array<int, 2> conn = {e, e + 1};
-        D.template make_element<fall_n::mesh::Lagrange<3, 2>>(
+        D.template add_cell<fall_n::mesh::Lagrange<3, 2>>(
             fall_n::gauss::Legendre<1>{}, e, conn.data());
     }
 
@@ -704,7 +704,7 @@ static void test_6_beam_N3_tip_load_z() {
     // Each element has 3 nodes; the mid-node is at the element centre.
     for (int e = 0; e < NEL_QUAD; ++e) {
         std::array<int, 3> conn = {2*e, 2*e+1, 2*e+2};
-        D.template make_element<fall_n::mesh::Lagrange<3, 3>>(
+        D.template add_cell<fall_n::mesh::Lagrange<3, 3>>(
             fall_n::gauss::Legendre<2>{}, e, conn.data());
     }
 
@@ -769,12 +769,12 @@ static void test_9_tet4_tip_load_z() {
                 ++zero_dofs;
                 if (zero_dofs <= 5)
                     std::cout << "  [DIAG] Node id=" << nd.id()
-                              << " sieve_id=" << nd.sieve_id.value()
+                              << " sieve_id=" << nd.plex_id.value()
                               << " num_dof=" << nd.num_dofs() << "\n";
             } else {
                 ++ok_dofs;
             }
-            PetscInt sid = nd.sieve_id.value();
+            PetscInt sid = nd.plex_id.value();
             if (sid < min_sieve) min_sieve = sid;
             if (sid > max_sieve) max_sieve = sid;
         }
@@ -784,8 +784,8 @@ static void test_9_tet4_tip_load_z() {
                   << "  sieve_id=[" << min_sieve << "," << max_sieve << "]\n";
 
         PetscInt cStart, cEnd, vStart, vEnd;
-        DMPlexGetHeightStratum(D.mesh.dm, 0, &cStart, &cEnd);
-        DMPlexGetHeightStratum(D.mesh.dm, 1, &vStart, &vEnd);
+        DMPlexGetHeightStratum(D.plex.dm, 0, &cStart, &cEnd);
+        DMPlexGetHeightStratum(D.plex.dm, 1, &vStart, &vEnd);
         std::cout << "  [DIAG] PETSc strata — cells:[" << cStart << "," << cEnd
                   << ") vertices:[" << vStart << "," << vEnd << ")\n";
         std::cout << "  [DIAG] Elements: " << D.elements().size() << "\n";
@@ -805,7 +805,7 @@ static void test_9_tet4_tip_load_z() {
 
     double face_area = B * H;
     double tz = P / face_area;
-    D.create_boundary_from_plane("Tip", 0, L);
+    D.add_faces_on_plane("Tip", 0, L);
 
     {
         auto tip_elems = D.faces("Tip");
@@ -867,7 +867,7 @@ static void test_10_tet4_tip_load_y() {
                 ++zero_dofs;
                 if (zero_dofs <= 5)
                     std::cout << "  [T10-DIAG] Node id=" << nd.id()
-                              << " sieve_id=" << nd.sieve_id.value()
+                              << " sieve_id=" << nd.plex_id.value()
                               << " num_dof=" << nd.num_dofs()
                               << " coord=(" << nd.coord(0) << "," << nd.coord(1) << "," << nd.coord(2) << ")\n";
             } else {
@@ -880,8 +880,8 @@ static void test_10_tet4_tip_load_y() {
         std::cout << "  [T10-DIAG] Elements: " << D.elements().size() << "\n";
 
         PetscInt cStart, cEnd, vStart, vEnd;
-        DMPlexGetHeightStratum(D.mesh.dm, 0, &cStart, &cEnd);
-        DMPlexGetHeightStratum(D.mesh.dm, 1, &vStart, &vEnd);
+        DMPlexGetHeightStratum(D.plex.dm, 0, &cStart, &cEnd);
+        DMPlexGetHeightStratum(D.plex.dm, 1, &vStart, &vEnd);
         std::cout << "  [T10-DIAG] PETSc strata — cells:[" << cStart << "," << cEnd
                   << ") vertices:[" << vStart << "," << vEnd << ")\n";
     }
@@ -891,7 +891,7 @@ static void test_10_tet4_tip_load_y() {
 
     double face_area = B * H;
     double ty = P / face_area;
-    D.create_boundary_from_plane("Tip", 0, L);
+    D.add_faces_on_plane("Tip", 0, L);
     M.apply_surface_traction("Tip", 0.0, ty, 0.0);
 
     fall_n::LinearAnalysis<fall_n::mat::Solid3D> solver{&M};
@@ -945,7 +945,7 @@ static void test_11_tet10_tip_load_z() {
 
     double face_area = B * H;
     double tz = P / face_area;
-    D.create_boundary_from_plane("Tip", 0, L);
+    D.add_faces_on_plane("Tip", 0, L);
 
     {
         auto tip_elems = D.faces("Tip");
@@ -1045,7 +1045,7 @@ static void test_12_tet10_tip_load_y() {
 
     double face_area = B * H;
     double ty = P / face_area;
-    D.create_boundary_from_plane("Tip", 0, L);
+    D.add_faces_on_plane("Tip", 0, L);
     M.apply_surface_traction("Tip", 0.0, ty, 0.0);
 
     fall_n::LinearAnalysis<fall_n::mat::Solid3D> solver{&M};
@@ -1103,7 +1103,7 @@ static void test_7_cross_validation() {
 
         double face_area = B * H;
         double tz = P / face_area;
-        D.create_boundary_from_plane("Tip", 0, L);
+        D.add_faces_on_plane("Tip", 0, L);
         M.apply_surface_traction("Tip", 0.0, 0.0, tz);
 
         fall_n::LinearAnalysis<fall_n::mat::Solid3D> solver{&M};
@@ -1123,7 +1123,7 @@ static void test_7_cross_validation() {
         }
         for (int e = 0; e < NEL_BEAM; ++e) {
             std::array<int, 2> conn = {e, e + 1};
-            D.template make_element<fall_n::mesh::Lagrange<3, 2>>(
+            D.template add_cell<fall_n::mesh::Lagrange<3, 2>>(
                 fall_n::gauss::Legendre<1>{}, e, conn.data());
         }
         D.build();
@@ -1205,7 +1205,7 @@ static void test_8_deflection_curve() {
 
     double face_area = B * H;
     double tz = P / face_area;
-    D.create_boundary_from_plane("Tip", 0, L);
+    D.add_faces_on_plane("Tip", 0, L);
     M.apply_surface_traction("Tip", 0.0, 0.0, tz);
 
     fall_n::LinearAnalysis<fall_n::mat::Solid3D> solver{&M};

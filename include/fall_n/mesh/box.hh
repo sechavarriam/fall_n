@@ -82,7 +82,7 @@ enum class BoxFace { x_min, x_max, y_min, y_max, z_min, z_max };
 /// Coordinates are local to the frame of the BoxSpec: x across the width, y across the height,
 /// z along the length from 0 at the face z_min.
 struct BoxGrid {
-    int nx, ny, nz;          ///< number of cells along local x, y and z [-]
+    int num_cells_x, num_cells_y, num_cells_z;          ///< number of cells along local x, y and z [-]
     /// Grid index stride between the corners of a cell [-]: 1 for hex8, 2 for hex20 and hex27.
     int step;
     /// Nominal cell sizes width/nx, height/ny and length/nz [L]. The actual sizes differ when
@@ -103,16 +103,16 @@ struct BoxGrid {
     std::vector<double> z_coordinates{};
 
     /// Number of grid positions along x, step · nx + 1 [-].
-    int num_nodes_x() const noexcept { return step * nx + 1; }
+    int num_nodes_x() const noexcept { return step * num_cells_x + 1; }
     /// Number of grid positions along y, step · ny + 1 [-].
-    int num_nodes_y() const noexcept { return step * ny + 1; }
+    int num_nodes_y() const noexcept { return step * num_cells_y + 1; }
     /// Number of grid positions along z, step · nz + 1 [-].
-    int num_nodes_z() const noexcept { return step * nz + 1; }
+    int num_nodes_z() const noexcept { return step * num_cells_z + 1; }
     /// Number of grid positions, num_nodes_x() · num_nodes_y() · num_nodes_z() [-]. It equals the
     /// number of nodes make_box creates, the unused hex20 positions included.
     int num_nodes()    const noexcept { return num_nodes_x() * num_nodes_y() * num_nodes_z(); }
     /// Number of cells, nx · ny · nz [-].
-    int num_cells() const noexcept { return nx * ny * nz; }
+    int num_cells() const noexcept { return num_cells_x * num_cells_y * num_cells_z; }
 
     /// Local x coordinate of grid line ix [L].
     ///
@@ -278,9 +278,9 @@ struct BoxSpec {
     /// Extent along local z, the beam axis [L]. Set it, or let BoxSpec::along set it; make_box
     /// rejects a length that is not positive.
     double length = 0.0;
-    int    nx;       ///< number of cells along local x [-], positive (checked by make_box)
-    int    ny;       ///< number of cells along local y [-], positive (checked by make_box)
-    int    nz;       ///< number of cells along local z [-], positive (checked by make_box)
+    int    num_cells_x;       ///< number of cells along local x [-], positive (checked by make_box)
+    int    num_cells_y;       ///< number of cells along local y [-], positive (checked by make_box)
+    int    num_cells_z;       ///< number of cells along local z [-], positive (checked by make_box)
 
     /// Kind of hexahedral cell, hex8 by default.
     Hex hex = Hex::hex8;
@@ -613,26 +613,26 @@ inline std::pair<Domain<3>, BoxGrid>
 make_box(const BoxSpec& spec)
 {
     const int step = (spec.hex == Hex::hex8) ? 1 : 2;
-    const double dx = spec.width  / static_cast<double>(spec.nx);
-    const double dy = spec.height / static_cast<double>(spec.ny);
-    const double dz = spec.length / static_cast<double>(spec.nz);
+    const double dx = spec.width  / static_cast<double>(spec.num_cells_x);
+    const double dy = spec.height / static_cast<double>(spec.num_cells_y);
+    const double dz = spec.length / static_cast<double>(spec.num_cells_z);
     const auto x_corner_levels = spec.x_levels.empty()
                                      ? split_axis(
                                            -0.5 * spec.width,
                                            0.5 * spec.width,
-                                           spec.nx)
+                                           spec.num_cells_x)
                                      : spec.x_levels;
-    check_axis(x_corner_levels, spec.nx, "x");
+    check_axis(x_corner_levels, spec.num_cells_x, "x");
     const auto y_corner_levels = spec.y_levels.empty()
                                      ? split_axis(
                                            -0.5 * spec.height,
                                            0.5 * spec.height,
-                                           spec.ny)
+                                           spec.num_cells_y)
                                      : spec.y_levels;
-    check_axis(y_corner_levels, spec.ny, "y");
+    check_axis(y_corner_levels, spec.num_cells_y, "y");
     const auto z_corner_levels = bias_axis(
         spec.length,
-        spec.nz,
+        spec.num_cells_z,
         spec.longitudinal_bias_power,
         spec.longitudinal_bias_location);
     const auto x_coordinates =
@@ -643,7 +643,7 @@ make_box(const BoxSpec& spec)
         refine_axis(z_corner_levels, step);
 
     BoxGrid grid{
-        spec.nx, spec.ny, spec.nz,
+        spec.num_cells_x, spec.num_cells_y, spec.num_cells_z,
         step,
         dx, dy, dz,
         spec.width, spec.height, spec.length,
@@ -689,9 +689,9 @@ make_box(const BoxSpec& spec)
     if (spec.hex == Hex::hex8) {
         // Hex8, mesh::Lagrange<3, 2, 2, 2>: corners in the node order of geom::LagrangeCell,
         // first index fastest.
-        for (int iz = 0; iz < spec.nz; ++iz) {
-            for (int iy = 0; iy < spec.ny; ++iy) {
-                for (int ix = 0; ix < spec.nx; ++ix) {
+        for (int iz = 0; iz < spec.num_cells_z; ++iz) {
+            for (int iy = 0; iy < spec.num_cells_y; ++iy) {
+                for (int ix = 0; ix < spec.num_cells_x; ++ix) {
                     PetscInt conn[8] = {
                         grid.node_id(ix,     iy,     iz),
                         grid.node_id(ix + 1, iy,     iz),
@@ -702,7 +702,7 @@ make_box(const BoxSpec& spec)
                         grid.node_id(ix,     iy + 1, iz + 1),
                         grid.node_id(ix + 1, iy + 1, iz + 1),
                     };
-                    auto& geom = domain.make_element<Lagrange<3, 2, 2, 2>>(
+                    auto& geom = domain.add_cell<Lagrange<3, 2, 2, 2>>(
                         gauss::Legendre<2, 2, 2>{}, tag++, conn);
                     geom.set_group(spec.group);
                 }
@@ -715,9 +715,9 @@ make_box(const BoxSpec& spec)
         //    8–11  : edge midpoints of the face ζ = −1
         //    12–15 : edge midpoints of the face ζ = +1
         //    16–19 : midpoints of the edges along ζ
-        for (int iz = 0; iz < spec.nz; ++iz) {
-            for (int iy = 0; iy < spec.ny; ++iy) {
-                for (int ix = 0; ix < spec.nx; ++ix) {
+        for (int iz = 0; iz < spec.num_cells_z; ++iz) {
+            for (int iy = 0; iy < spec.num_cells_y; ++iy) {
+                for (int ix = 0; ix < spec.num_cells_x; ++ix) {
                     const int bx = 2 * ix, by = 2 * iy, bz = 2 * iz;
                     PetscInt conn[20] = {
                         grid.node_id(bx,   by,   bz  ),   //  0 (-1,-1,-1)
@@ -741,7 +741,7 @@ make_box(const BoxSpec& spec)
                         grid.node_id(bx+2, by+2, bz+1),   // 18 (+1,+1, 0)
                         grid.node_id(bx,   by+2, bz+1),   // 19 (-1,+1, 0)
                     };
-                    auto& geom = domain.make_element<Serendipity<3, 3, 2>>(
+                    auto& geom = domain.add_cell<Serendipity<3, 3, 2>>(
                         gauss::Legendre<3, 3, 3>{}, tag++, conn);
                     geom.set_group(spec.group);
                 }
@@ -750,9 +750,9 @@ make_box(const BoxSpec& spec)
     } else {
         // Hex27, mesh::Lagrange<3, 3, 3, 3>: conn[i0 + 3·i1 + 9·i2], first index fastest, the
         // node order of geom::LagrangeCell.
-        for (int iz = 0; iz < spec.nz; ++iz) {
-            for (int iy = 0; iy < spec.ny; ++iy) {
-                for (int ix = 0; ix < spec.nx; ++ix) {
+        for (int iz = 0; iz < spec.num_cells_z; ++iz) {
+            for (int iy = 0; iy < spec.num_cells_y; ++iy) {
+                for (int ix = 0; ix < spec.num_cells_x; ++ix) {
                     const int bx = 2 * ix, by = 2 * iy, bz = 2 * iz;
                     PetscInt conn[27];
                     for (int i2 = 0; i2 < 3; ++i2)
@@ -760,7 +760,7 @@ make_box(const BoxSpec& spec)
                             for (int i0 = 0; i0 < 3; ++i0)
                                 conn[i0 + 3 * i1 + 9 * i2] =
                                     grid.node_id(bx + i0, by + i1, bz + i2);
-                    auto& geom = domain.make_element<Lagrange<3, 3, 3, 3>>(
+                    auto& geom = domain.add_cell<Lagrange<3, 3, 3, 3>>(
                         gauss::Legendre<3, 3, 3>{}, tag++, conn);
                     geom.set_group(spec.group);
                 }

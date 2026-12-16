@@ -151,7 +151,7 @@ Deflection solve_plate(int cells, double t) {
                 const int oj = static_cast<int>(std::lround(0.5 * (ref[a].coord(1) + 1.0) * order));
                 conn[a] = static_cast<PetscInt>(id(order * ci + oi, order * cj + oj));
             }
-            D.template make_element<fall_n::mesh::Lagrange<3, P + 1, P + 1>>(
+            D.template add_cell<fall_n::mesh::Lagrange<3, P + 1, P + 1>>(
                 fall_n::gauss::Legendre<P + 1, P + 1>{}, conns.size(), conn.data());
             conns.push_back(conn);
         }
@@ -328,7 +328,7 @@ TEST_CASE("surface traction on six-DOF shell nodes loads only the translations")
                 const int oj = static_cast<int>(std::lround(0.5 * (ref[a].coord(1) + 1.0)));
                 conn[a] = static_cast<PetscInt>(id(ci + oi, cj + oj));
             }
-            D.template make_element<fall_n::mesh::Lagrange<3, 2, 2>>(
+            D.template add_cell<fall_n::mesh::Lagrange<3, 2, 2>>(
                 fall_n::gauss::Legendre<2, 2>{}, static_cast<std::size_t>(cj * cells + ci),
                 conn.data());
         }
@@ -348,7 +348,7 @@ TEST_CASE("surface traction on six-DOF shell nodes loads only the translations")
         const Eigen::VectorXd f = fall_n::bc::detail::integrate_traction(
             D.cell(e), std::array<double, 3>{0.0, 0.0, pressure});
         for (std::size_t a = 0; a < D.cell(e).num_nodes(); ++a)
-            expected[static_cast<std::size_t>(D.cell(e).node(a))] +=
+            expected[static_cast<std::size_t>(D.cell(e).node_id(a))] +=
                 f[static_cast<Eigen::Index>(3 * a + 2)];
     }
 

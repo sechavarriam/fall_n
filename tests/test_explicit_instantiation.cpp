@@ -73,7 +73,7 @@ TEST_CASE("1D continuum element: consistent mass of a bar of length 2") {
     domain.add_node(0, 0.0);
     domain.add_node(1, 2.0);
     std::array<PetscInt, 2> conn{0, 1};
-    domain.make_element<fall_n::mesh::Lagrange<1, 2>>(fall_n::gauss::Legendre<2>{}, 0, conn.data());
+    domain.add_cell<fall_n::mesh::Lagrange<1, 2>>(fall_n::gauss::Legendre<2>{}, 0, conn.data());
     domain.bind_points();
 
     ContinuumElement<fall_n::mat::Uniaxial, 1> bar{&domain.cell(0), steel_bar()};
@@ -88,7 +88,7 @@ TEST_CASE("2D continuum element: consistent mass of a 2 x 1 quadrilateral") {
     domain.add_node(2, 0.0, 1.0);
     domain.add_node(3, 2.0, 1.0);
     std::array<PetscInt, 4> conn{0, 1, 2, 3};
-    domain.make_element<fall_n::mesh::Lagrange<2, 2, 2>>(
+    domain.add_cell<fall_n::mesh::Lagrange<2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2>{}, 0, conn.data());
     domain.bind_points();
 
@@ -108,7 +108,7 @@ TEST_CASE("model: one material per physical group, with a default, and density p
     domain.add_node(6, 0.0, 1.0, 1.0);
     domain.add_node(7, 1.0, 1.0, 1.0);
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    domain.make_element<fall_n::mesh::Lagrange<3, 2, 2, 2>>(
+    domain.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
     domain.build();
 

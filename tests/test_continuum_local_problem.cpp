@@ -462,7 +462,7 @@ TEST_CASE("integration through a MaterialPoint") {
     const auto stress = point.stress(kin);
 
     REQUIRE(point.integration_point() != nullptr);
-    CHECK(point.integration_point()->weight() == 2.0);
+    CHECK(point.integration_point()->reference_weight() == 2.0);
     CHECK(max_abs_diff(point.strain().components(), kin.active_strain_voigt()) < 1e-12);
     CHECK(stress.components().norm() > 1e-12);
 }

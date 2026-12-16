@@ -58,7 +58,7 @@ public:
     /// in storage order the plex id num_cells() + k, after the plex ids of the cells. Model reads
     /// it to find the PetscSection entry of the node. It is public, and the setter is
     /// set_plex_id.
-    std::optional<PetscInt> sieve_id;
+    std::optional<PetscInt> plex_id;
 
     /// User id of the node, the key of Domain::node(id).
     [[nodiscard]] std::size_t id()      const noexcept { return id_; }
@@ -68,7 +68,7 @@ public:
     /// Sets the plex id of the vertex entity of this node (the member sieve_id).
     ///
     /// \param id  index in the chart of the DMPlex, not a user id
-    constexpr void set_plex_id(PetscInt id) noexcept { sieve_id = id; }
+    constexpr void set_plex_id(PetscInt id) noexcept { plex_id = id; }
     /// Sets the user id.
     ///
     /// The id table of a Domain that holds this node is not rebuilt, so changing the id of such

@@ -49,7 +49,7 @@ void create_unit_cube(fall_n::Domain<DIM>& D) {
     D.add_node(7, 1.0, 1.0, 1.0);  // x=1 face
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    D.make_element<fall_n::mesh::Lagrange<3, 2, 2, 2>>(
+    D.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(
         fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
     D.build();
 }

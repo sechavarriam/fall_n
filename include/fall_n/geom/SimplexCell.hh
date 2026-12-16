@@ -201,7 +201,7 @@ public:
     /// \param j  index of the natural coordinate, 0 ≤ j < D (assumed, not checked)
     /// \return a callable double(const std::array<double, D>& xi) that captures the indices by
     ///         value and gives ∂N_i/∂ξ_j [-]
-    constexpr auto shape_function_derivative(std::size_t i, std::size_t j) const noexcept {
+    constexpr auto shape_derivative(std::size_t i, std::size_t j) const noexcept {
         if constexpr (Order == 1) {
             // dN_i/dξ_j = dλ_i/dξ_j
             return [i, j](const std::array<double, D>& /*xi*/) -> double {
@@ -291,7 +291,7 @@ public:
     /// Number of faces, D + 1. Face f is the subsimplex opposite vertex f.
     static constexpr std::size_t num_faces    = D + 1;
     /// Number of vertices, D + 1.
-    static constexpr std::size_t num_vertices = D + 1;
+    static constexpr std::size_t num_corners = D + 1;
 
     /// Number of nodes of each face, C(D − 1 + p, D − 1): D for degree 1 and D(D + 1)/2 for
     /// degree 2.

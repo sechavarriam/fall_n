@@ -510,7 +510,7 @@ SubModelResult build_beam_submodel(
         A, B, up,
         {.width = spec.section_width,
          .height = spec.section_height,
-         .nx = spec.nx, .ny = spec.ny, .nz = spec.nz,
+         .num_cells_x = spec.nx, .num_cells_y = spec.ny, .num_cells_z = spec.nz,
          .longitudinal_bias_power = spec.longitudinal_bias_power,
          .longitudinal_bias_location = spec.longitudinal_bias_location});
     auto [domain, grid] = mesh::make_box(pspec);
