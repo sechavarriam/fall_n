@@ -8,6 +8,9 @@
 /// is a crack strain [-] at a smeared-crack point and a normal displacement jump [L] at a
 /// cohesive surface point.
 
+#include <algorithm>
+#include <array>
+#include <cmath>
 #include <limits>
 #include <vector>
 
@@ -104,13 +107,52 @@ struct CrackReport {
     /// Maximum of CrackRecord::peak_shear over the counted points [F/L²].
     double max_tau_o_max{0.0};
     /// Largest current opening over the counted points (unit of CrackRecord::opening_1).
-    /// The collectors of the library do not fill it and leave it at zero; max_opening carries
-    /// the opening summary.
     double max_current_opening{0.0};
-    /// Largest opening over the counted points (unit of CrackRecord::opening_1). The continuum
-    /// collector includes the maximum reached; the XFEM collector reads the current openings.
+    /// Largest opening reached over the counted points (unit of CrackRecord::opening_1), the
+    /// maximum of opening_i and opening_max_i. XFEM records carry the current opening in both.
     double max_opening{0.0};
 };
+
+/// Adds one cracked point to a report.
+///
+/// Counts the point and its cracks, takes the maxima of its openings, and takes its damage and
+/// its fracture history where the record says that it carries them. A record without cracks
+/// changes nothing.
+///
+/// \param report Report to extend.
+/// \param record Cracks of the point.
+inline void accumulate(CrackReport& report, const CrackRecord& record)
+{
+    if (record.num_cracks <= 0) {
+        return;
+    }
+    ++report.num_cracked_points;
+    report.num_cracks += record.num_cracks;
+
+    const std::array<double, 3> openings{record.opening_1, record.opening_2, record.opening_3};
+    const std::array<double, 3> reached{
+        record.opening_max_1, record.opening_max_2, record.opening_max_3};
+    for (int i = 0; i < std::min(record.num_cracks, 3); ++i) {
+        const double current = std::abs(openings[i]);
+        report.max_current_opening = std::max(report.max_current_opening, current);
+        report.max_opening = std::max({report.max_opening, current, std::abs(reached[i])});
+    }
+
+    if (record.damage_scalar_available) {
+        report.max_damage_scalar = report.damage_scalar_available
+                                       ? std::max(report.max_damage_scalar, record.damage)
+                                       : record.damage;
+        report.damage_scalar_available = true;
+    }
+    if (record.fracture_history_available) {
+        report.most_compressive_sigma_o_max =
+            report.fracture_history_available
+                ? std::min(report.most_compressive_sigma_o_max, record.peak_normal)
+                : record.peak_normal;
+        report.max_tau_o_max = std::max(report.max_tau_o_max, record.peak_shear);
+        report.fracture_history_available = true;
+    }
+}
 
 }  // namespace fall_n::mat
 

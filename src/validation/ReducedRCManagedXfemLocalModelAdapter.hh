@@ -1142,44 +1142,8 @@ private:
         const std::vector<mat::CrackRecord>& records) noexcept
     {
         mat::CrackReport summary{};
-        summary.num_cracks = 0;
-        summary.num_cracked_points = 0;
         for (const auto& record : records) {
-            if (record.num_cracks <= 0) {
-                continue;
-            }
-            ++summary.num_cracked_points;
-            summary.num_cracks += record.num_cracks;
-            if (record.damage_scalar_available) {
-                summary.damage_scalar_available = true;
-                if (!std::isfinite(summary.max_damage_scalar)) {
-                    summary.max_damage_scalar = record.damage;
-                } else {
-                    summary.max_damage_scalar =
-                        std::max(summary.max_damage_scalar, record.damage);
-                }
-            }
-            summary.fracture_history_available =
-                summary.fracture_history_available ||
-                record.fracture_history_available;
-            summary.most_compressive_sigma_o_max = std::min(
-                summary.most_compressive_sigma_o_max,
-                record.peak_normal);
-            summary.max_tau_o_max =
-                std::max(summary.max_tau_o_max, record.peak_shear);
-            summary.max_opening = std::max(
-                summary.max_opening,
-                std::abs(record.opening_1));
-            if (record.num_cracks >= 2) {
-                summary.max_opening = std::max(
-                    summary.max_opening,
-                    std::abs(record.opening_2));
-            }
-            if (record.num_cracks >= 3) {
-                summary.max_opening = std::max(
-                    summary.max_opening,
-                    std::abs(record.opening_3));
-            }
+            mat::accumulate(summary, record);
         }
         return summary;
     }

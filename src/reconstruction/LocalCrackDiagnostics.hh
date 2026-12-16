@@ -80,96 +80,42 @@ public:
 
             for (const auto& snap : snaps) {
                 if (snap.num_cracks > 0) {
-                    double max_open = 0.0;
-                    double max_open_history = 0.0;
-                    for (int crack = 0;
-                         crack < std::min(snap.num_cracks, 3);
-                         ++crack)
-                    {
-                        max_open = std::max(
-                            max_open,
-                            std::abs(snap.crack_openings[crack]));
-                        max_open_history = std::max(
-                            max_open_history,
-                            std::max(
-                                std::abs(snap.crack_openings[crack]),
-                                 std::abs(snap.crack_opening_max[crack])));
+                    mat::CrackRecord cr;
+                    cr.num_cracks = snap.num_cracks;
+                    cr.damage = snap.damage;
+                    cr.damage_scalar_available = snap.damage_scalar_available;
+                    cr.fracture_history_available = snap.fracture_history_available;
+                    cr.peak_normal = snap.sigma_o_max;
+                    cr.peak_shear = snap.tau_o_max;
+
+                    cr.normal_1 = snap.crack_normals[0];
+                    cr.opening_1 = snap.crack_openings[0];
+                    cr.opening_max_1 = snap.crack_opening_max[0];
+                    cr.closed_1 = snap.crack_closed[0];
+                    if (cr.num_cracks >= 2) {
+                        cr.normal_2 = snap.crack_normals[1];
+                        cr.opening_2 = snap.crack_openings[1];
+                        cr.opening_max_2 = snap.crack_opening_max[1];
+                        cr.closed_2 = snap.crack_closed[1];
+                    }
+                    if (cr.num_cracks >= 3) {
+                        cr.normal_3 = snap.crack_normals[2];
+                        cr.opening_3 = snap.crack_openings[2];
+                        cr.opening_max_3 = snap.crack_opening_max[2];
+                        cr.closed_3 = snap.crack_closed[2];
                     }
 
-                    const bool visible =
-                        max_open_history > min_crack_opening;
-
-                    if (visible) {
-                        ++state.report.num_cracked_points;
-                        state.report.num_cracks += snap.num_cracks;
-                        state.report.max_opening =
-                            std::max(state.report.max_opening, max_open);
-                        state.report.max_opening =
-                            std::max(state.report.max_opening,
-                                     max_open_history);
-
-                        if (snap.damage_scalar_available) {
-                            if (!state.report.damage_scalar_available) {
-                                state.report.max_damage_scalar = snap.damage;
-                            } else {
-                                state.report.max_damage_scalar =
-                                    std::max(state.report.max_damage_scalar,
-                                             snap.damage);
-                            }
-                            state.report.damage_scalar_available = true;
-                        }
-
-                        if (snap.fracture_history_available) {
-                            if (!state.report.fracture_history_available) {
-                                state.report.most_compressive_sigma_o_max =
-                                    snap.sigma_o_max;
-                            } else {
-                                state.report.most_compressive_sigma_o_max =
-                                    std::min(
-                                        state.report
-                                            .most_compressive_sigma_o_max,
-                                        snap.sigma_o_max);
-                            }
-                            state.report.max_tau_o_max =
-                                std::max(state.report.max_tau_o_max,
-                                         snap.tau_o_max);
-                            state.report.fracture_history_available = true;
-                        }
+                    // The report counts a point whose largest opening passes the threshold.
+                    mat::CrackReport point;
+                    mat::accumulate(point, cr);
+                    if (point.max_opening > min_crack_opening) {
+                        mat::accumulate(state.report, cr);
                     }
 
                     if (retain_detail && flat_gp < gp_info.size()) {
-                            mat::CrackRecord cr;
-                            cr.position = gp_info[flat_gp].pos;
-                            cr.displacement = gp_info[flat_gp].disp;
-                            cr.num_cracks = snap.num_cracks;
-                            cr.damage = snap.damage;
-                            cr.damage_scalar_available =
-                                snap.damage_scalar_available;
-                            cr.fracture_history_available =
-                                snap.fracture_history_available;
-                            cr.peak_normal = snap.sigma_o_max;
-                            cr.peak_shear = snap.tau_o_max;
-
-                            cr.normal_1 = snap.crack_normals[0];
-                            cr.opening_1 = snap.crack_openings[0];
-                            cr.opening_max_1 = snap.crack_opening_max[0];
-                            cr.closed_1 = snap.crack_closed[0];
-
-                            if (cr.num_cracks >= 2) {
-                                cr.normal_2 = snap.crack_normals[1];
-                                cr.opening_2 = snap.crack_openings[1];
-                                cr.opening_max_2 =
-                                    snap.crack_opening_max[1];
-                                cr.closed_2 = snap.crack_closed[1];
-                            }
-                            if (cr.num_cracks >= 3) {
-                                cr.normal_3 = snap.crack_normals[2];
-                                cr.opening_3 = snap.crack_openings[2];
-                                cr.opening_max_3 =
-                                    snap.crack_opening_max[2];
-                                cr.closed_3 = snap.crack_closed[2];
-                            }
-                            state.cracks.push_back(cr);
+                        cr.position = gp_info[flat_gp].pos;
+                        cr.displacement = gp_info[flat_gp].disp;
+                        state.cracks.push_back(cr);
                     }
                 }
                 ++flat_gp;
