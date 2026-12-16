@@ -3574,7 +3574,7 @@ util-petsc-optim:159,B1w,type,UniformRandomModel,fall_n::optim::UniformRandomMod
 util-petsc-optim:159,B1,type,UniformRandomModel,fall_n::optim::RandomSearch,fall_n::optim,code,baseline; uniform redraw of every trait,yes
 xfem:5,B9,enum,HeavisideSide,fall_n::xfem::Side,fall_n::xfem,code,rename; enumerators unchanged,yes
 xfem:6,B9,function,signed_heaviside,fall_n::xfem::heaviside,fall_n::xfem,code,"rename; returns sign of phi (-1, 0, +1), not 0/1",yes
-xfem:7,B9w,function,side_of,fall_n::xfem::detail::side_of,fall_n::xfem,code,rename; only caller is PlaneLevelSet::side,yes
+xfem:7,B9w,function,side_of,fall_n::xfem::detail::side_of,fall_n::xfem,code,REPLACES xfem:7 (B9w) note only: the name is kept in detail (no B9 row; design/namespaces/xfem.md section 3 lists side_of under detail); only caller is PlaneLevelSet::side,yes
 xfem:8,B9,type,PlaneCrackLevelSet,fall_n::xfem::PlaneLevelSet,fall_n::xfem,code,rename (seed),yes
 xfem:11,B9,enum,XFEMCrackPlaneSource,fall_n::xfem::PlaneSource,fall_n::xfem,code,rename (seed),yes
 xfem:12,B9,enumerator,legacy,unspecified,enum:XFEMCrackPlaneSource,code,rename; written labels stay frozen (N29),yes
@@ -3601,9 +3601,9 @@ xfem:54,B9,function,split_crack_jump,fall_n::xfem::split_jump,fall_n::xfem,code,
 xfem:55,B9,function,effective_mixed_mode_separation,fall_n::xfem::effective_separation,fall_n::xfem,code,rename; sqrt(<delta_n>^2 + beta^2 |delta_t|^2),yes
 xfem:59,B9,enum,CohesiveCrackTangentMode,fall_n::xfem::CohesiveTangent,fall_n::xfem,code,"rename; namespace scope, seed's nested CohesiveLaw::Tangent impossible (C1)",yes
 xfem:60,B9,enumerator,secant_positive,secant,enum:CohesiveCrackTangentMode,code,"rename; FD step is a fixed fraction, not adaptive",yes
-xfem:60,B9,enumerator,active_set_consistent,consistent,enum:CohesiveCrackTangentMode,code,"rename; FD step is a fixed fraction, not adaptive",yes
-xfem:60,B9,enumerator,adaptive_central_difference,fd,enum:CohesiveCrackTangentMode,code,"rename; FD step is a fixed fraction, not adaptive",yes
-xfem:60,B9,enumerator,adaptive_central_difference_with_secant_fallback,fd_fallback,enum:CohesiveCrackTangentMode,code,"rename; FD step is a fixed fraction, not adaptive",yes
+xfem:60+1,B9,enumerator,active_set_consistent,consistent,enum:CohesiveCrackTangentMode,code,"REPLACES xfem:60 (B9, row 2 of 4: active_set_consistent): unique id; apply.py counts sites per id, so a shared id hides a row with no site. Original note: rename; FD step is a fixed fraction, not adaptive",yes
+xfem:60+2,B9,enumerator,adaptive_central_difference,fd,enum:CohesiveCrackTangentMode,code,"REPLACES xfem:60 (B9, row 3 of 4: adaptive_central_difference): unique id; apply.py counts sites per id, so a shared id hides a row with no site. Original note: rename; FD step is a fixed fraction, not adaptive",yes
+xfem:60+3,B9,enumerator,adaptive_central_difference_with_secant_fallback,fd_fallback,enum:CohesiveCrackTangentMode,code,"REPLACES xfem:60 (B9, row 4 of 4: adaptive_central_difference_with_secant_fallback): unique id; apply.py counts sites per id, so a shared id hides a row with no site. Original note: rename; FD step is a fixed fraction, not adaptive",yes
 xfem:61,B9,enum,CohesiveSofteningShape,fall_n::xfem::CohesiveSoftening,fall_n::xfem,code,[R56] rename; namespace scope so CohesiveParameters can hold it,yes
 xfem:62,B9,type,BilinearCohesiveLawParameters,fall_n::xfem::CohesiveParameters,fall_n::xfem,code,rename; not bilinear (two_line); alias CohesiveLaw::Parameters (C2),yes
 xfem:63,B9,member,compression_stiffness,contact_stiffness,class:BilinearCohesiveLawParameters,code,rename; penalty stiffness for negative opening; 21 chars today,yes
@@ -3628,8 +3628,8 @@ xfem:91,B9w,function,retained_crack_shear_ratio_differential,fall_n::xfem::detai
 xfem:91,B9,function,retained_crack_shear_ratio_differential,fall_n::xfem::detail::shear_slope,fall_n::xfem::detail,code,rename; omits stirrup floor (R13); fix in mat ShearRetention,yes
 xfem:96,B9,enum,ShiftedHeavisideCohesiveSurfaceMeasureKind,fall_n::xfem::SurfaceMeasure,fall_n::xfem,code,rename,yes
 xfem:97,B9,enumerator,reference_area_reference_normal,reference,enum:ShiftedHeavisideCohesiveSurfaceMeasureKind,code,rename; written labels unchanged,yes
-xfem:97,B9,enumerator,corotated_reference_area,corotated,enum:ShiftedHeavisideCohesiveSurfaceMeasureKind,code,rename; written labels unchanged,yes
-xfem:97,B9,enumerator,nanson_current_area,current,enum:ShiftedHeavisideCohesiveSurfaceMeasureKind,code,rename; written labels unchanged,yes
+xfem:97+1,B9,enumerator,corotated_reference_area,corotated,enum:ShiftedHeavisideCohesiveSurfaceMeasureKind,code,"REPLACES xfem:97 (B9, row 2 of 3: corotated_reference_area): unique id; apply.py counts sites per id, so a shared id hides a row with no site. Original note: rename; written labels unchanged",yes
+xfem:97+2,B9,enumerator,nanson_current_area,current,enum:ShiftedHeavisideCohesiveSurfaceMeasureKind,code,"REPLACES xfem:97 (B9, row 3 of 3: nanson_current_area): unique id; apply.py counts sites per id, so a shared id hides a row with no site. Original note: rename; written labels unchanged",yes
 xfem:98,B9,enum,ShiftedHeavisideCohesiveTractionMeasureKind,fall_n::xfem::TractionMeasure,fall_n::xfem,code,rename,yes
 xfem:100,B9,type,ShiftedHeavisideCohesiveSurfaceKinematics,fall_n::xfem::AreaMap,fall_n::xfem,code,rename; crack normal and area ratio at a point,yes
 xfem:101,B9,member,area_scale,area_ratio,class:ShiftedHeavisideCohesiveSurfaceKinematics,code,"rename; Nanson ratio |J F^-T N|, else 1",yes
@@ -3657,8 +3657,8 @@ xfem:151,B9,member,cut_tolerance,cut_atol,class:ShiftedHeavisideSolidOptions,cod
 xfem:152,B9,member,minimum_area_measure,min_area,class:ShiftedHeavisideSolidOptions,code,rename; smallest surface triangle kept,yes
 xfem:153,B9,member,CohesiveSurfaceTangentMode,SurfaceTangent,class:ShiftedHeavisideSolidOptions,code,rename; hoisted to namespace scope,yes
 xfem:154,B9,enumerator,frozen_surface_frame,frozen,enum:CohesiveSurfaceTangentMode,code,rename; kebab labels frozen (Q4),yes
-xfem:154,B9,enumerator,nanson_geometric_surface_frame,nanson,enum:CohesiveSurfaceTangentMode,code,rename; kebab labels frozen (Q4),yes
-xfem:154,B9,enumerator,finite_difference_surface_frame,fd,enum:CohesiveSurfaceTangentMode,code,rename; kebab labels frozen (Q4),yes
+xfem:154+1,B9,enumerator,nanson_geometric_surface_frame,nanson,enum:CohesiveSurfaceTangentMode,code,"REPLACES xfem:154 (B9, row 2 of 3: nanson_geometric_surface_frame): unique id; apply.py counts sites per id, so a shared id hides a row with no site. Original note: rename; kebab labels frozen (Q4)",yes
+xfem:154+2,B9,enumerator,finite_difference_surface_frame,fd,enum:CohesiveSurfaceTangentMode,code,"REPLACES xfem:154 (B9, row 3 of 3: finite_difference_surface_frame): unique id; apply.py counts sites per id, so a shared id hides a row with no site. Original note: rename; kebab labels frozen (Q4)",yes
 xfem:155,B9,member,cohesive_surface_tangent_mode,surface_tangent,class:ShiftedHeavisideSolidOptions,code,rename,yes
 xfem:156,B9,member,cohesive_traction_measure_kind,traction,class:ShiftedHeavisideSolidOptions,code,rename; type TractionMeasure,yes
 xfem:157,B9,member,cohesive_surface_tangent_relative_step,h_rel,class:ShiftedHeavisideSolidOptions,code,[R95] relative FD step; floored by min_h,yes
@@ -3708,7 +3708,7 @@ xfem:216,B8,member,revert_material_state,revert,class:ShiftedHeavisideSolidEleme
 xfem:217,B8,member,get_dof_indices,dofs,class:ShiftedHeavisideSolidElement,code,"REPLACES xfem:217 (B9): moved from B9 so every declaration of the element protocol renames in one batch (as elem-model:295 [w9 h]); the xfem elements fill Model<..., XFEMPolicy> (ReducedRCManagedXfemLocalModelAdapter.hh:140) and FEM_Element, so the concept and the probes renamed in B8 reach them. Was: [R66] rename (N9)",yes
 xfem:222,B9,enum,CrackCrossingRebarAxisFrameKind,fall_n::xfem::AxisFrame,fall_n::xfem,code,rename,yes
 xfem:223,B9,enumerator,fixed_global,fixed,enum:CrackCrossingRebarAxisFrameKind,code,rename; corotational_host exceeds 16 characters,yes
-xfem:223,B9,enumerator,corotational_host,corotated,enum:CrackCrossingRebarAxisFrameKind,code,rename; corotational_host exceeds 16 characters,yes
+xfem:223+1,B9,enumerator,corotational_host,corotated,enum:CrackCrossingRebarAxisFrameKind,code,"REPLACES xfem:223 (B9, row 2 of 2: corotational_host): unique id; apply.py counts sites per id, so a shared id hides a row with no site. Original note: rename; corotational_host exceeds 16 characters",yes
 xfem:225,B9,type,BoundedSlipBridgeParameters,fall_n::xfem::SlipParameters,fall_n::xfem,code,rename; alias SlipLaw::Parameters (I4),yes
 xfem:226,B9,member,initial_stiffness_mn_per_m,stiffness,class:BoundedSlipBridgeParameters,code,rename; unit suffix leaves (N30),yes
 xfem:227,B9,member,yield_force_mn,yield_force,class:BoundedSlipBridgeParameters,code,"rename; a force, not a stress",yes
@@ -4937,3 +4937,8 @@ rdy8:187,B8,member,has_physical_group,has_group,class:TrussElement,code,"NAME NE
 rdy8:188,B6b,member,sigma_o_max,peak_normal,class:GaussPointSnapshot,code,"author decision 2026-12-15 (naming-decisions-v8.csv, B6b: 'sigma_o_max tau_o_max in CrackRecord InternalFieldSnapshot the element snapshot and LocalCrackState -> peak_normal peak_shear'); the element snapshot is GaussPointSnapshot (FEM_Element.hh:67-68, filled at 306-307). Add only if the B6 audit did not",yes
 rdy8:189,B6b,member,tau_o_max,peak_shear,class:GaussPointSnapshot,code,"author decision 2026-12-15 (naming-decisions-v8.csv, B6b: 'sigma_o_max tau_o_max in CrackRecord InternalFieldSnapshot the element snapshot and LocalCrackState -> peak_normal peak_shear'); the element snapshot is GaussPointSnapshot (FEM_Element.hh:67-68, filled at 306-307). Add only if the B6 audit did not",yes
 rdy8:181+s,B8,member,state_vector,displacement,class:SingleBeamModel,code,"test double of the beam section displacement test; same protocol as rdy8:181 (StructuralVTMExporter calls state_vector on the model)",yes
+xfem:163+1,B9,member,plane_id,plane,class:XFEMEnrichedCellIntegrationAudit,code,"ADD (FM3). The report's sequence_id has a row (xfem:164) and plane_id has none. It refers to a plane (not the report's own id), so 'plane' as for mat::CrackRecord (B6b mat-laws:374+1), not 'id' as in CrackPlane (xfem:18). Ask the author; 'id' also compiles.",yes
+xfem:230+1,B9,member,force_mn,force,class:BridgeResponse,code,ADD (FM3). Private struct of the bridge (Bridge:302) with the same field as BoundedSlipBridgeResponse (xfem:230); unit suffix leaves (N30).,yes
+xfem:231+1,B9,member,tangent_mn_per_m,tangent,class:BridgeResponse,code,ADD (FM3). Same field as BoundedSlipBridgeResponse (xfem:231); unit suffix leaves (N30).,yes
+xfem:231+2,B9,member,equivalent_stress_mpa,stress,class:BridgeResponse,code,"ADD, optional. Name from design/namespaces/xfem.md section 7(b); keeps the private struct free of unit suffixes next to the two rows above.",yes
+xfem:261,B9,member,add_to_jacobian,add_tangent,class:ShiftedHeavisideRebarCoupling,code,"ADD, ask the author. Twin of rc PenaltyCoupling::add_to_jacobian, renamed to add_tangent in B7 (rc:142). renames-skipped.csv lists xfem:261 as an interface change (adds Vec u); this rename-only row keeps the twins aligned if that interface commit is not part of B9. Calls are concrete (no generic caller), so leaving it out does not break a build.",yes
