@@ -450,7 +450,7 @@ TEST_CASE("integration through the Material handle") {
 TEST_CASE("integration through a MaterialPoint") {
     Instance<FiniteStrainToyRelation> site{FiniteStrainToyRelation{}};
     fall_n::Material<Solid3D> material{site, ToyNewtonIntegrator{}};
-    MaterialPoint<Solid3D> point{material};
+    fall_n::elem::MaterialPoint<Solid3D> point{material};
 
     fall_n::geom::IntegrationPoint<3> gp;
     gp.set_coord(std::array<double, 3>{0.25, 0.5, 0.75});

@@ -662,12 +662,12 @@ static constexpr std::size_t N_CRITICAL = 3;
 // ── Type aliases ─────────────────────────────────────────────────────────────
 static constexpr std::size_t NDOF = 6;
 static constexpr std::size_t MACRO_BEAM_N = 4;
-using StructPolicy = SingleElementPolicy<StructuralElement>;
+using StructPolicy = SingleElementPolicy<elem::StructuralElement>;
 using StructModel  = Model<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
 using DynSolver    = fall_n::DynamicAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
 using StaticSolver = fall_n::NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
-using BeamElemT    = TimoshenkoBeamN<MACRO_BEAM_N, mat::Timoshenko3D>;
-using ShellElemT   = MITC4Shell<>;
+using BeamElemT    = elem::TimoshenkoBeamN<MACRO_BEAM_N, mat::Timoshenko3D>;
+using ShellElemT   = elem::MITC4Shell<>;
 
 class PetscSessionGuard {
     bool active_{false};
@@ -745,17 +745,17 @@ static std::size_t write_matrix_market_coordinate(Mat A,
     return nnz;
 }
 
-[[nodiscard]] static fall_n::StructuralMassPolicy
+[[nodiscard]] static elem::StructuralMassPolicy
 parse_structural_mass_policy(const std::string& text)
 {
     if (text == "consistent") {
-        return fall_n::StructuralMassPolicy::consistent;
+        return elem::StructuralMassPolicy::consistent;
     }
     if (text == "row_sum" || text == "row_sum_lumped") {
-        return fall_n::StructuralMassPolicy::row_sum_lumped;
+        return elem::StructuralMassPolicy::row_sum_lumped;
     }
     if (text == "positive_nodal" || text == "positive_nodal_lumped") {
-        return fall_n::StructuralMassPolicy::positive_nodal_lumped;
+        return elem::StructuralMassPolicy::positive_nodal_lumped;
     }
     throw std::invalid_argument(
         "Unknown --mass-policy '" + text +
@@ -976,7 +976,7 @@ static void write_linear_newmark_audit(ModelT& model,
                                        const std::string& output_dir,
                                        const std::string& case_label,
                                        bool primary_nodal_mass,
-                                       fall_n::StructuralMassPolicy element_mass_policy,
+                                       elem::StructuralMassPolicy element_mass_policy,
                                        const DamageCriterion* damage_criterion = nullptr,
                                        double damage_alarm_threshold = 1.0)
 {
@@ -1262,7 +1262,7 @@ static void write_linear_newmark_audit(ModelT& model,
         << "  \"structural_mass_policy\": \""
         << (primary_nodal_mass
             ? "primary_grid_nodal_diagnostic"
-            : std::string(fall_n::to_string(element_mass_policy))) << "\",\n"
+            : std::string(fall_n::elem::to_string(element_mass_policy))) << "\",\n"
         << "  \"peak_abs_roof_component_m\": " << peak_abs_roof << ",\n"
         << "  \"damage_scan_enabled\": " << (scan_damage ? "true" : "false") << ",\n"
         << "  \"damage_scan_criterion\": \""
@@ -1350,7 +1350,7 @@ static void write_modal_matrix_audit(ModelT& model,
         json << "  \"active_element_mass_policy\": \""
              << (model.elements().empty()
                  ? "unknown"
-                 : std::string(fall_n::to_string(model.elements().front().structural_mass_policy())))
+                 : std::string(fall_n::elem::to_string(model.elements().front().structural_mass_policy())))
              << "\",\n";
         json << "  \"rows\": " << rows << ",\n";
         json << "  \"cols\": " << cols << ",\n";
@@ -1947,7 +1947,7 @@ int main(int argc, char* argv[]) {
     int gravity_preload_steps = 8;
     int gravity_preload_bisections = 6;
     PetscInt restart_step = 0;
-    auto element_mass_policy = fall_n::StructuralMassPolicy::consistent;
+    auto element_mass_policy = elem::StructuralMassPolicy::consistent;
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
         if (arg == "--global-only") {
@@ -2248,7 +2248,7 @@ int main(int argc, char* argv[]) {
             const std::string policy = argv[++i];
             if (policy == "primary_nodal" || policy == "primary-grid-nodal") {
                 primary_nodal_mass = true;
-                element_mass_policy = fall_n::StructuralMassPolicy::consistent;
+                element_mass_policy = elem::StructuralMassPolicy::consistent;
             } else {
                 primary_nodal_mass = false;
                 element_mass_policy = parse_structural_mass_policy(policy);
@@ -3083,14 +3083,14 @@ int main(int argc, char* argv[]) {
 
     std::vector<const mesh::Cell<3>*> shell_geoms;
 
-    auto builder = StructuralModelBuilder<
+    auto builder = elem::StructuralModelBuilder<
         BeamElemT, ShellElemT,
         mat::Timoshenko3D, mat::Shell3D>{};
     for (int r = 0; r < NUM_RANGES; ++r)
         builder.set_frame_material(COL_GROUPS[r], col_mats[static_cast<std::size_t>(r)]);
     builder.set_frame_material("Beams", bm_mat);
 
-    std::vector<StructuralElement> elements =
+    std::vector<elem::StructuralElement> elements =
         builder.build_elements(domain, &shell_geoms);
 
     StructModel model{domain, std::move(elements)};
@@ -3100,7 +3100,7 @@ int main(int argc, char* argv[]) {
     model.set_density(RC_DENSITY);
 
     std::println("  Total structural elements : {}", model.elements().size());
-    std::println("  Element mass policy       : {}", fall_n::to_string(element_mass_policy));
+    std::println("  Element mass policy       : {}", fall_n::elem::to_string(element_mass_policy));
 
     const std::size_t primary_node_limit =
         static_cast<std::size_t>((NUM_STORIES + 1) * X_GRID.size() * Y_GRID.size());
@@ -3214,7 +3214,7 @@ int main(int argc, char* argv[]) {
     std::println("  Mass policy      : {}",
                  primary_nodal_mass
                      ? "primary-grid nodal diagnostic"
-                     : std::string(fall_n::to_string(element_mass_policy)));
+                     : std::string(fall_n::elem::to_string(element_mass_policy)));
     std::println("  Gravity preload  : {}",
                  gravity_preload ? "enabled" : "disabled");
     if (gravity_preload && restart_from_state) {
@@ -3634,7 +3634,7 @@ int main(int argc, char* argv[]) {
                 << "  \"structural_mass_policy\": \""
                 << (primary_nodal_mass
                     ? "primary_grid_nodal_diagnostic"
-                    : std::string(fall_n::to_string(element_mass_policy))) << "\",\n"
+                    : std::string(fall_n::elem::to_string(element_mass_policy))) << "\",\n"
                 << "  \"eq_scale\": " << eq_scale << ",\n"
                 << "  \"record_start_time_s\": " << start_time << ",\n"
                 << "  \"duration_s\": " << duration << ",\n"
@@ -4263,7 +4263,7 @@ int main(int argc, char* argv[]) {
             << "  \"structural_mass_policy\": \""
             << (primary_nodal_mass
                 ? "primary_grid_nodal_diagnostic"
-                : std::string(fall_n::to_string(element_mass_policy))) << "\",\n"
+                : std::string(fall_n::elem::to_string(element_mass_policy))) << "\",\n"
             << "  \"eq_scale\": " << eq_scale << ",\n"
             << "  \"record_start_time_s\": " << start_time << ",\n"
             << "  \"duration_s\": " << duration << ",\n"
@@ -5045,7 +5045,7 @@ int main(int argc, char* argv[]) {
             << "  \"structural_mass_policy\": \""
             << (primary_nodal_mass
                 ? "primary_grid_nodal_diagnostic"
-                : std::string(fall_n::to_string(element_mass_policy))) << "\",\n"
+                : std::string(fall_n::elem::to_string(element_mass_policy))) << "\",\n"
             << "  \"eq_scale\": " << eq_scale << ",\n"
             << "  \"record_start_time_s\": " << start_time << ",\n"
             << "  \"duration_s\": " << duration << ",\n"
@@ -5418,7 +5418,7 @@ int main(int argc, char* argv[]) {
             << "  \"structural_mass_policy\": \""
             << (primary_nodal_mass
                 ? "primary_grid_nodal_diagnostic"
-                : std::string(fall_n::to_string(element_mass_policy))) << "\",\n"
+                : std::string(fall_n::elem::to_string(element_mass_policy))) << "\",\n"
             << "  \"local_site_preflight\": \"recorders/local_macro_inferred_sites.csv\",\n"
             << "  \"transition_time_s\": " << transition_report->trigger_time << ",\n"
             << "  \"critical_element\": " << transition_report->critical_element << ",\n"

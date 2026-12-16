@@ -42,7 +42,7 @@ static void create_unit_cube(fall_n::Domain<DIM>& D) {
 
 using Policy = fall_n::mat::Solid3D;
 using NLA    = fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain>;
-using ModelT = Model<Policy, fall_n::kin::SmallStrain, NDOF>;
+using ModelT = fall_n::Model<Policy, fall_n::kin::SmallStrain, NDOF>;
 using DynA   = fall_n::DynamicAnalysis<Policy>;
 
 /// NL fixture: elastic unit cube, x=0 clamped, x=1 loaded.
@@ -69,11 +69,11 @@ struct DynFixture {
     fall_n::Domain<DIM>                               domain;
     fall_n::mat::ContinuumIsotropicElasticMaterial         mat_site{1000.0, 0.0};
     fall_n::Material<Policy>                          mat{mat_site, fall_n::mat::ElasticUpdate{}};
-    std::unique_ptr<Model<Policy>>            model;
+    std::unique_ptr<fall_n::Model<Policy>>            model;
 
     DynFixture() {
         create_unit_cube(domain);
-        model = std::make_unique<Model<Policy>>(domain, mat);
+        model = std::make_unique<fall_n::Model<Policy>>(domain, mat);
         model->fix_x(0.0);
         model->setup();
         model->set_density(1.0);

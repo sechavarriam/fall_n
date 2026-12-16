@@ -116,8 +116,8 @@ static constexpr int    VTK_INTERVAL      = 50;      // write VTK every 50 steps
 static constexpr int    DAMAGE_INTERVAL   = 10;      // evaluate damage every 10 steps
 
 // ── Type aliases ──────────────────────────────────────────────────────────────
-using StructuralPolicy = SingleElementPolicy<StructuralElement>;
-using StructuralModel  = Model<fall_n::mat::Timoshenko3D, fall_n::kin::SmallStrain, NDOF, StructuralPolicy>;
+using StructuralPolicy = SingleElementPolicy<fall_n::elem::StructuralElement>;
+using StructuralModel  = fall_n::Model<fall_n::mat::Timoshenko3D, fall_n::kin::SmallStrain, NDOF, StructuralPolicy>;
 using DynamicSolver    = fall_n::DynamicAnalysis<fall_n::mat::Timoshenko3D, fall_n::kin::SmallStrain, NDOF, StructuralPolicy>;
 
 // ── Formulation selection ─────────────────────────────────────────────────────
@@ -212,13 +212,13 @@ static void run_seismic(Formulation formulation) {
 
     // Frame materials — elastic or fiber depending on formulation
     std::vector<const fall_n::mesh::Cell<3>*> shell_geometries;
-    std::vector<StructuralElement> elements;
+    std::vector<fall_n::elem::StructuralElement> elements;
 
     if (formulation == Formulation::LinearElastic) {
         const auto col_mat  = make_elastic_column_material();
         const auto beam_mat = make_elastic_beam_material();
 
-        elements = fall_n::StructuralModelBuilder<
+        elements = fall_n::elem::StructuralModelBuilder<
             BeamElem, ShellElem, fall_n::mat::Timoshenko3D, fall_n::mat::Shell3D>{}
             .set_frame_material("Columns", col_mat)
             .set_frame_material("Beams",   beam_mat)
@@ -251,7 +251,7 @@ static void run_seismic(Formulation formulation) {
             .steel_b      = STEEL_B,
         });
 
-        elements = fall_n::StructuralModelBuilder<
+        elements = fall_n::elem::StructuralModelBuilder<
             BeamElem, ShellElem, fall_n::mat::Timoshenko3D, fall_n::mat::Shell3D>{}
             .set_frame_material("Columns", column_material)
             .set_frame_material("Beams",   beam_material)
@@ -496,10 +496,10 @@ int main(int argc, char** argv) {
                                      form = Formulation::Corotational;
     }
 
-    using SmallStrainBeam = BeamElement<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>;
-    using CorotBeam       = BeamElement<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational>;
-    using SmallStrainShell = MITC4Shell<>;
-    using CorotShell       = MITC4Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>;
+    using SmallStrainBeam = fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>;
+    using CorotBeam       = fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational>;
+    using SmallStrainShell = fall_n::elem::MITC4Shell<>;
+    using CorotShell       = fall_n::elem::MITC4Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>;
 
     switch (form) {
         case Formulation::LinearElastic:

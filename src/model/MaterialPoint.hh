@@ -8,6 +8,8 @@
 #include <fall_n/geom/IntegrationPoint.hh>
 #include <fall_n/kin/Measures.hh>
 
+namespace fall_n::elem {
+
 template<class MaterialPolicy> 
 class MaterialPoint{// Legacy name for a continuum constitutive site.
         static constexpr std::size_t counter{0};
@@ -130,5 +132,7 @@ class MaterialPoint{// Legacy name for a continuum constitutive site.
 
 template<class ConstitutiveSpace>
 using ContinuumConstitutiveSite = MaterialPoint<ConstitutiveSpace>;
+
+}  // namespace fall_n::elem
 
 #endif // FALL_N_MATERIAL_POINT_HH

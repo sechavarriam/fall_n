@@ -68,7 +68,7 @@ FE2CaseContext build_fe2_case_context(
     const auto slab_mat = Material<mat::Shell3D>{
         slab_relation, mat::ElasticUpdate{}};
 
-    auto builder = StructuralModelBuilder<
+    auto builder = elem::StructuralModelBuilder<
         BeamElemT2, ShellElemT,
         mat::Timoshenko3D, mat::Shell3D>{};
     builder.set_frame_material("Columns", col_mat);

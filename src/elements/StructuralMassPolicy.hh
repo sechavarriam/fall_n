@@ -3,7 +3,7 @@
 
 #include <string_view>
 
-namespace fall_n {
+namespace fall_n::elem {
 
 /// Mass representation used by structural elements in dynamic analyses.
 ///
@@ -39,6 +39,6 @@ is_lumped(StructuralMassPolicy policy) noexcept
            policy == StructuralMassPolicy::positive_nodal_lumped;
 }
 
-} // namespace fall_n
+}  // namespace fall_n::elem
 
 #endif // FALL_N_STRUCTURAL_MASS_POLICY_HH

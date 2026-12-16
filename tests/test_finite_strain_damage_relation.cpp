@@ -283,7 +283,7 @@ TEST_CASE("damage integrates through the material handle and its snapshot") {
 TEST_CASE("damage integrates through a material point") {
     fall_n::mat::NeoHookeanDamageMaterial3D site{make_relation()};
     fall_n::Material<Solid3D> material{site, DamageExactIntegrator{}};
-    MaterialPoint<Solid3D> point{material};
+    fall_n::elem::MaterialPoint<Solid3D> point{material};
 
     fall_n::geom::IntegrationPoint<3> gp;
     gp.set_coord(std::array<double, 3>{0.2, 0.3, 0.4});

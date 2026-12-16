@@ -448,7 +448,7 @@ int main(int argc, char** argv)
         model.setup();
 
         auto records = run_case<SingleElementPolicy<
-            ContinuumElement<Policy, 3, kin::SmallStrain>>>(
+            elem::ContinuumElement<Policy, 3, kin::SmallStrain>>>(
                 model, domain, grid, cfg, vtk_dir, "plain");
 
         write_csv(base_dir + "/moment_rotation_plain.csv", records);
@@ -491,10 +491,10 @@ int main(int argc, char** argv)
             steel_cfg.R0, steel_cfg.cR1, steel_cfg.cR2};
         Material<mat::Uniaxial> rebar_mat{steel_inst, mat::InelasticUpdate{}};
 
-        using HexElem = ContinuumElement<mat::Solid3D, 3,
+        using HexElem = elem::ContinuumElement<mat::Solid3D, 3,
                                          kin::SmallStrain>;
 
-        std::vector<FEM_Element> elements;
+        std::vector<elem::FEM_Element> elements;
         elements.reserve(domain.num_cells());
 
         // Hex8 concrete elements
@@ -510,7 +510,7 @@ int main(int argc, char** argv)
             std::size_t bar_idx = (i - rebar_range.first) / nz_sz;
             double area = rebar.bars[bar_idx].area;
             elements.emplace_back(
-                TrussElement<3>{&domain.cell(i), rebar_mat, area});
+                elem::TrussElement<3>{&domain.cell(i), rebar_mat, area});
         }
 
         // ── Build model with MultiElementPolicy ────────────────────

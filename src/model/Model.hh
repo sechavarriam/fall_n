@@ -37,13 +37,15 @@
 //using LinealElastic2D = ElasticRelation<PlaneMaterial>;
 //using LinealElastic1D = ElasticRelation<UniaxialMaterial>;
 
+namespace fall_n {
+
 // The MaterialPolicy defines the constitutive relation and the number of dimensions.
 // The KinematicPolicy selects the kinematic formulation (SmallStrain by default).
 template <
     typename MaterialPolicy,
     typename KinematicPolicy = fall_n::kin::SmallStrain,
     std::size_t ndofs = MaterialPolicy::dim, //Default: Solid Model with "dim" displacements per node.
-    typename ElemPolicy = SingleElementPolicy<ContinuumElement<MaterialPolicy, ndofs, KinematicPolicy>>
+    typename ElemPolicy = SingleElementPolicy<elem::ContinuumElement<MaterialPolicy, ndofs, KinematicPolicy>>
     >
 class Model{
 
@@ -710,7 +712,7 @@ public:
         }
     }
 
-    void set_structural_mass_policy(fall_n::StructuralMassPolicy policy) {
+    void set_structural_mass_policy(elem::StructuralMassPolicy policy) {
         for (auto& element : elements_) {
             if constexpr (requires { element.set_structural_mass_policy(policy); }) {
                 element.set_structural_mass_policy(policy);
@@ -833,5 +835,7 @@ public:
     ~Model() = default;
 
 };
+
+}  // namespace fall_n
 
 #endif // FALL_N_MODEL_HH

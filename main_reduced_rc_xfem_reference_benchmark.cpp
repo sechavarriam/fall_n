@@ -1864,7 +1864,7 @@ make_bounded_slip_bridge_parameters(
         elements.emplace_back(&geometry, material, base_crack, cohesive);
     }
 
-    using XFEMModel = Model<
+    using XFEMModel = fall_n::Model<
         fall_n::mat::Solid3D,
         fall_n::kin::SmallStrain,
         3,
@@ -3154,7 +3154,7 @@ template <typename GlobalXFEMKinematicPolicy>
                 options.global_xfem_crack_crossing_gauge_length_mm,
                 1.0e-9) / 1000.0;
 
-        std::vector<FEM_Element> elements;
+        std::vector<fall_n::elem::FEM_Element> elements;
         elements.reserve(
             domain.num_cells() +
             crack_crossing_rebar_sites.size() *
@@ -3179,7 +3179,7 @@ template <typename GlobalXFEMKinematicPolicy>
                 (element_index - reinforced.bar_range.first) /
                 static_cast<std::size_t>(grid.num_cells_z);
             elements.emplace_back(
-                TrussElement<3, 2>{
+                fall_n::elem::TrussElement<3, 2>{
                     &domain.cell(element_index),
                     rebar_material,
                     rebar.bars.at(bar_index).area});
@@ -3216,7 +3216,7 @@ template <typename GlobalXFEMKinematicPolicy>
         summary.crack_crossing_rebar_element_count = static_cast<int>(
             crack_crossing_rebar_last - crack_crossing_rebar_first);
 
-        using XFEMModel = Model<
+        using XFEMModel = fall_n::Model<
             fall_n::mat::Solid3D,
             GlobalXFEMKinematicPolicy,
             3,

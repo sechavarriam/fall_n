@@ -57,9 +57,9 @@ using continuum_total_lagrangian_arc_length =
     ArcLengthSolver<continuum_material_policy, kin::TotalLagrangian>;
 
 using beam_small_rotation_element =
-    BeamElement<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
+    elem::BeamElement<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
 using beam_corotational_element =
-    BeamElement<mat::Timoshenko3D, 3, kin::beam::Corotational>;
+    elem::BeamElement<mat::Timoshenko3D, 3, kin::beam::Corotational>;
 using beam_small_rotation_policy = SingleElementPolicy<beam_small_rotation_element>;
 using beam_corotational_policy = SingleElementPolicy<beam_corotational_element>;
 using beam_small_rotation_model =
@@ -71,8 +71,8 @@ using beam_small_rotation_linear =
 using beam_corotational_newton =
     fall_n::NonlinearAnalysis<mat::Timoshenko3D, kin::beam::Corotational, 6, beam_corotational_policy>;
 
-using shell_small_rotation_element = MITC4Shell<>;
-using shell_corotational_element = MITC4Shell<mat::Shell3D, fall_n::kin::shell::detail::Corotational>;
+using shell_small_rotation_element = elem::MITC4Shell<>;
+using shell_corotational_element = elem::MITC4Shell<mat::Shell3D, fall_n::kin::shell::detail::Corotational>;
 using shell_small_rotation_policy = SingleElementPolicy<shell_small_rotation_element>;
 using shell_corotational_policy = SingleElementPolicy<shell_corotational_element>;
 using shell_small_rotation_model =

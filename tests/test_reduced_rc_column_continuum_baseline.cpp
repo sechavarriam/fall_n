@@ -288,7 +288,7 @@ LinearizedPreloadSolveSummary solve_linearized_preload_slice(
     ReducedRCColumnContinuumAxialPreloadTransferMode transfer_mode)
 {
     using ContinuumElemT =
-        ContinuumElement<mat::Solid3D, 3, kin::SmallStrain>;
+        elem::ContinuumElement<mat::Solid3D, 3, kin::SmallStrain>;
     using ModelT =
         Model<mat::Solid3D, kin::SmallStrain, 3, MultiElementPolicy>;
 
@@ -319,7 +319,7 @@ LinearizedPreloadSolveSummary solve_linearized_preload_slice(
         mat::UniaxialIsotropicElasticMaterial{spec.steel_E_mpa},
         mat::ElasticUpdate{}};
 
-    std::vector<FEM_Element> elements;
+    std::vector<elem::FEM_Element> elements;
     elements.reserve(domain.num_cells());
     for (std::size_t element_index = 0;
          element_index < reinforced.bar_range.first;
@@ -334,12 +334,12 @@ LinearizedPreloadSolveSummary solve_linearized_preload_slice(
             (element_index - reinforced.bar_range.first) /
             static_cast<std::size_t>(reinforced.grid.num_cells_z);
         if (reinforced.num_bar_nodes == 3) {
-            elements.emplace_back(TrussElement<3, 3>{
+            elements.emplace_back(elem::TrussElement<3, 3>{
                 &domain.cell(element_index),
                 rebar_material,
                 rebar.bars.at(bar_index).area});
         } else {
-            elements.emplace_back(TrussElement<3, 2>{
+            elements.emplace_back(elem::TrussElement<3, 2>{
                 &domain.cell(element_index),
                 rebar_material,
                 rebar.bars.at(bar_index).area});
@@ -1288,7 +1288,7 @@ int main()
 
         {
             auto& geom = linear_rd.domain.cell(linear_rd.bar_range.first);
-            TrussElement<3, 2> truss{
+            elem::TrussElement<3, 2> truss{
                 &geom, make_elastic_steel_for_embedding(), rebar.bars.front().area};
             truss.set_num_dof_in_nodes();
             rc::RebarTie coupling;
@@ -1307,7 +1307,7 @@ int main()
         {
             auto& geom =
                 quadratic_rd.domain.cell(quadratic_rd.bar_range.first);
-            TrussElement<3, 3> truss{
+            elem::TrussElement<3, 3> truss{
                 &geom, make_elastic_steel_for_embedding(), rebar.bars.front().area};
             truss.set_num_dof_in_nodes();
             rc::RebarTie coupling;
@@ -1326,7 +1326,7 @@ int main()
 
     {
         using ContinuumElemT =
-            ContinuumElement<mat::Solid3D, 3, kin::SmallStrain>;
+            elem::ContinuumElement<mat::Solid3D, 3, kin::SmallStrain>;
         using ModelT =
             Model<mat::Solid3D, kin::SmallStrain, 3, MultiElementPolicy>;
 
@@ -1345,7 +1345,7 @@ int main()
             mat::ContinuumIsotropicElasticMaterial{25000.0, 0.2},
             mat::ElasticUpdate{}};
 
-        std::vector<FEM_Element> elements;
+        std::vector<elem::FEM_Element> elements;
         elements.reserve(domain.num_cells());
         for (std::size_t element_index = 0;
              element_index < domain.num_cells();
@@ -1493,7 +1493,7 @@ int main()
         {
             auto& geom =
                 stirrup_rd.domain.cell(stirrup_rd.path_range.first);
-            TrussElement<3, 2> truss{
+            elem::TrussElement<3, 2> truss{
                 &geom, make_elastic_steel_for_embedding(), 5.0e-5};
             truss.set_num_dof_in_nodes();
             rc::RebarTie coupling;

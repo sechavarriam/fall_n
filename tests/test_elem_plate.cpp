@@ -124,7 +124,7 @@ struct Deflection {
 template <typename ElemT, std::size_t P>
 Deflection solve_plate(int cells, double t) {
     using PolicyT = SingleElementPolicy<ElemT>;
-    using ModelT  = Model<fall_n::mat::Shell3D, fall_n::kin::shell::SmallRotation, 6, PolicyT>;
+    using ModelT  = fall_n::Model<fall_n::mat::Shell3D, fall_n::kin::shell::SmallRotation, 6, PolicyT>;
     using SolverT = fall_n::LinearAnalysis<fall_n::mat::Shell3D, fall_n::kin::shell::SmallRotation, 6, PolicyT>;
     using Conn    = std::array<PetscInt, (P + 1) * (P + 1)>;
 
@@ -307,8 +307,8 @@ TEST_CASE("Navier series reproduces the tabulated deflection coefficient of a sq
 // and the rotations stay unloaded. The nodal forces of a uniform pressure q on the plate
 // add up to q times its area.
 TEST_CASE("surface traction on six-DOF shell nodes loads only the translations") {
-    using PolicyT = SingleElementPolicy<MITC4Shell<>>;
-    using ModelT  = Model<fall_n::mat::Shell3D, fall_n::kin::shell::SmallRotation, 6, PolicyT>;
+    using PolicyT = SingleElementPolicy<fall_n::elem::MITC4Shell<>>;
+    using ModelT  = fall_n::Model<fall_n::mat::Shell3D, fall_n::kin::shell::SmallRotation, 6, PolicyT>;
     constexpr int cells = 2;
     constexpr int count = cells + 1;
     constexpr auto ref = fall_n::geom::LagrangeCell<2, 2>::reference_nodes;
@@ -370,36 +370,36 @@ TEST_CASE("surface traction on six-DOF shell nodes loads only the translations")
 }
 
 TEST_CASE("MITC4 simply supported plate converges to the Navier solution without locking") {
-    run_refinement<MITC4Shell<>, 1>("MITC4");
+    run_refinement<fall_n::elem::MITC4Shell<>, 1>("MITC4");
 }
 
 TEST_CASE("MITC9 simply supported plate converges to the Navier solution without locking") {
-    run_refinement<MITC9Shell<>, 2>("MITC9");
+    run_refinement<fall_n::elem::MITC9Shell<>, 2>("MITC9");
 }
 
 TEST_CASE("MITC4 and MITC9 coarse meshes do not lock on a very thin plate") {
-    run_thin<MITC4Shell<>, 1>("MITC4");
-    run_thin<MITC9Shell<>, 2>("MITC9");
+    run_thin<fall_n::elem::MITC4Shell<>, 1>("MITC4");
+    run_thin<fall_n::elem::MITC9Shell<>, 2>("MITC9");
 }
 
 TEST_CASE("MITC4 plate deflection is mirror-symmetric") {
-    run_mirror<MITC4Shell<>, 1>("MITC4");
+    run_mirror<fall_n::elem::MITC4Shell<>, 1>("MITC4");
 }
 
 // The MITC9 assumed shear interpolates each component at six tying points; with the
 // weights indexed like the tying points the element is symmetric under reflections.
 TEST_CASE("MITC9 plate deflection is mirror-symmetric") {
-    run_mirror<MITC9Shell<>, 2>("MITC9");
+    run_mirror<fall_n::elem::MITC9Shell<>, 2>("MITC9");
 }
 
 TEST_CASE("MITC16 simply supported plate converges to the Navier solution without locking") {
-    run_refinement<MITC16Shell<>, 3>("MITC16");
+    run_refinement<fall_n::elem::MITC16Shell<>, 3>("MITC16");
 }
 
 TEST_CASE("MITC16 coarse mesh does not lock on a very thin plate") {
-    run_thin<MITC16Shell<>, 3>("MITC16");
+    run_thin<fall_n::elem::MITC16Shell<>, 3>("MITC16");
 }
 
 TEST_CASE("MITC16 plate deflection is mirror-symmetric") {
-    run_mirror<MITC16Shell<>, 3>("MITC16");
+    run_mirror<fall_n::elem::MITC16Shell<>, 3>("MITC16");
 }

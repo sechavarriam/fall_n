@@ -58,32 +58,32 @@ struct NotAnElement {
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 // 1. Mocks satisfy FiniteElement
-static_assert( FiniteElement<MockContinuum>);
-static_assert( FiniteElement<MockBeam>);
-static_assert(!FiniteElement<NotAnElement>);
-static_assert(!FiniteElement<int>);
+static_assert( fall_n::FiniteElement<MockContinuum>);
+static_assert( fall_n::FiniteElement<MockBeam>);
+static_assert(!fall_n::FiniteElement<NotAnElement>);
+static_assert(!fall_n::FiniteElement<int>);
 
 // 2. FEM_Element (type-erased wrapper) satisfies FiniteElement
 //    (also asserted inside FEM_Element.hh itself)
-static_assert( FiniteElement<FEM_Element>);
+static_assert( fall_n::FiniteElement<fall_n::elem::FEM_Element>);
 
 // 3. ContinuumElement satisfies FiniteElement for all solid policies
-static_assert( FiniteElement<ContinuumElement<fall_n::mat::Solid3D, 3>>);
-static_assert( FiniteElement<ContinuumElement<fall_n::mat::Plane2D, 2>>);
+static_assert( fall_n::FiniteElement<fall_n::elem::ContinuumElement<fall_n::mat::Solid3D, 3>>);
+static_assert( fall_n::FiniteElement<fall_n::elem::ContinuumElement<fall_n::mat::Plane2D, 2>>);
 
 // 4. Element policies satisfy ElementPolicyLike
 static_assert( ElementPolicyLike<SingleElementPolicy<MockContinuum>>);
 static_assert( ElementPolicyLike<SingleElementPolicy<MockBeam>>);
 static_assert( ElementPolicyLike<MultiElementPolicy>);
-static_assert( ElementPolicyLike<SingleElementPolicy<StructuralElement>>);
+static_assert( ElementPolicyLike<SingleElementPolicy<fall_n::elem::StructuralElement>>);
 
 // 5. is_homogeneous flag
 static_assert( SingleElementPolicy<MockContinuum>::is_homogeneous);
 static_assert(!MultiElementPolicy::is_homogeneous);
-static_assert( SingleElementPolicy<StructuralElement>::is_homogeneous);
+static_assert( SingleElementPolicy<fall_n::elem::StructuralElement>::is_homogeneous);
 
 // 6. StructuralElement satisfies FiniteElement
-static_assert( FiniteElement<StructuralElement>);
+static_assert( fall_n::FiniteElement<fall_n::elem::StructuralElement>);
 
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -91,7 +91,7 @@ static_assert( FiniteElement<StructuralElement>);
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 TEST_CASE("FEM_Element wraps an element and answers topology queries") {
-    FEM_Element fe(MockContinuum{.nodes_ = 8, .gps_ = 27, .id_ = 42});
+    fall_n::elem::FEM_Element fe(MockContinuum{.nodes_ = 8, .gps_ = 27, .id_ = 42});
 
     CHECK(fe.num_nodes()              == 8);
     CHECK(fe.num_integration_points() == 27);
@@ -99,7 +99,7 @@ TEST_CASE("FEM_Element wraps an element and answers topology queries") {
 }
 
 TEST_CASE("FEM_Element forwards the assembly methods") {
-    FEM_Element fe(MockContinuum{});
+    fall_n::elem::FEM_Element fe(MockContinuum{});
 
     // The mock ignores the PETSc arguments.
     CHECK_NOTHROW(fe.set_num_dof_in_nodes());
@@ -110,8 +110,8 @@ TEST_CASE("FEM_Element forwards the assembly methods") {
 }
 
 TEST_CASE("FEM_Element copy keeps the values") {
-    FEM_Element original(MockContinuum{.nodes_ = 5, .gps_ = 10, .id_ = 55});
-    FEM_Element copied(original);
+    fall_n::elem::FEM_Element original(MockContinuum{.nodes_ = 5, .gps_ = 10, .id_ = 55});
+    fall_n::elem::FEM_Element copied(original);
 
     CHECK(copied.num_nodes()              == 5);
     CHECK(copied.num_integration_points() == 10);
@@ -122,8 +122,8 @@ TEST_CASE("FEM_Element copy keeps the values") {
 }
 
 TEST_CASE("FEM_Element copy assignment") {
-    FEM_Element a(MockContinuum{.nodes_ = 3, .gps_ = 1, .id_ = 33});
-    FEM_Element b(MockBeam{});                     // different type inside
+    fall_n::elem::FEM_Element a(MockContinuum{.nodes_ = 3, .gps_ = 1, .id_ = 33});
+    fall_n::elem::FEM_Element b(MockBeam{});                     // different type inside
 
     b = a;
 
@@ -132,16 +132,16 @@ TEST_CASE("FEM_Element copy assignment") {
 }
 
 TEST_CASE("FEM_Element move construction") {
-    FEM_Element original(MockContinuum{.nodes_ = 7, .gps_ = 14, .id_ = 77});
-    FEM_Element moved(std::move(original));
+    fall_n::elem::FEM_Element original(MockContinuum{.nodes_ = 7, .gps_ = 14, .id_ = 77});
+    fall_n::elem::FEM_Element moved(std::move(original));
 
     CHECK(moved.num_nodes() == 7);
     CHECK(moved.sieve_id()  == 77);
 }
 
 TEST_CASE("FEM_Element move assignment") {
-    FEM_Element a(MockContinuum{.nodes_ = 9, .gps_ = 3, .id_ = 91});
-    FEM_Element b(MockBeam{});
+    fall_n::elem::FEM_Element a(MockContinuum{.nodes_ = 9, .gps_ = 3, .id_ = 91});
+    fall_n::elem::FEM_Element b(MockBeam{});
 
     b = std::move(a);
 
@@ -150,8 +150,8 @@ TEST_CASE("FEM_Element move assignment") {
 }
 
 TEST_CASE("FEM_Element built from an FEM_Element moves instead of wrapping twice") {
-    FEM_Element inner(MockContinuum{.nodes_ = 6, .gps_ = 12, .id_ = 66});
-    FEM_Element outer(std::move(inner));
+    fall_n::elem::FEM_Element inner(MockContinuum{.nodes_ = 6, .gps_ = 12, .id_ = 66});
+    fall_n::elem::FEM_Element outer(std::move(inner));
 
     CHECK(outer.num_nodes() == 6);
     CHECK(outer.sieve_id()  == 66);
@@ -200,7 +200,7 @@ TEST_CASE("SingleElementPolicy holds homogeneous elements") {
 }
 
 // A function constrained by FiniteElement accepts any conforming type.
-template <FiniteElement E>
+template <fall_n::FiniteElement E>
 bool generic_assembly_check(E& element) {
     element.set_num_dof_in_nodes();
     element.inject_K(nullptr);
@@ -210,7 +210,7 @@ bool generic_assembly_check(E& element) {
 TEST_CASE("generic function constrained by the concept") {
     MockContinuum mc{.nodes_ = 4, .gps_ = 4, .id_ = 1};
     MockBeam      mb;
-    FEM_Element   fe(MockContinuum{.nodes_ = 8, .gps_ = 8, .id_ = 2});
+    fall_n::elem::FEM_Element   fe(MockContinuum{.nodes_ = 8, .gps_ = 8, .id_ = 2});
 
     CHECK(generic_assembly_check(mc));
     CHECK(generic_assembly_check(mb));
@@ -227,11 +227,11 @@ bool policy_container_check() {
 TEST_CASE("ElementPolicyLike constrains template parameters") {
     CHECK(policy_container_check<SingleElementPolicy<MockContinuum>>());
     CHECK(policy_container_check<MultiElementPolicy>());
-    CHECK(policy_container_check<SingleElementPolicy<StructuralElement>>());
+    CHECK(policy_container_check<SingleElementPolicy<fall_n::elem::StructuralElement>>());
 }
 
 TEST_CASE("StructuralElement wraps a structural element") {
-    StructuralElement se(MockBeam{});
+    fall_n::elem::StructuralElement se(MockBeam{});
 
     CHECK(se.num_nodes()              == 2);
     CHECK(se.num_integration_points() == 3);
@@ -246,18 +246,18 @@ TEST_CASE("StructuralElement wraps a structural element") {
 }
 
 TEST_CASE("StructuralElement copy and move") {
-    StructuralElement se1(MockBeam{});
-    StructuralElement se2 = se1;  // copy
+    fall_n::elem::StructuralElement se1(MockBeam{});
+    fall_n::elem::StructuralElement se2 = se1;  // copy
 
     CHECK(se2.num_nodes()  == 2);
     CHECK(se2.sieve_id()   == 99);
 
-    StructuralElement se3 = std::move(se1);
+    fall_n::elem::StructuralElement se3 = std::move(se1);
     CHECK(se3.sieve_id() == 99);
 }
 
 TEST_CASE("SingleElementPolicy of StructuralElement holds mixed element kinds") {
-    SingleElementPolicy<StructuralElement>::container_type elements;
+    SingleElementPolicy<fall_n::elem::StructuralElement>::container_type elements;
 
     elements.emplace_back(MockBeam{});
     elements.emplace_back(MockContinuum{.nodes_ = 8, .gps_ = 8, .id_ = 55});

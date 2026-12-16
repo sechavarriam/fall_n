@@ -77,8 +77,8 @@ template <typename ElementT>
 struct StructuralReductionPolicy;
 
 template <typename BeamPolicy, typename AsmPolicy>
-struct StructuralReductionPolicy<BeamElement<BeamPolicy, 3, AsmPolicy>> {
-    using ElementT      = BeamElement<BeamPolicy, 3, AsmPolicy>;
+struct StructuralReductionPolicy<elem::BeamElement<BeamPolicy, 3, AsmPolicy>> {
+    using ElementT      = elem::BeamElement<BeamPolicy, 3, AsmPolicy>;
     using StateT        = typename BeamPolicy::StateVariableT;
     using ResultantT    = typename BeamPolicy::stress_type;
     using LocalStateT   = Eigen::Vector<double, 12>;
@@ -170,8 +170,8 @@ struct StructuralReductionPolicy<BeamElement<BeamPolicy, 3, AsmPolicy>> {
 };
 
 template <std::size_t N, typename BeamPolicy, typename AsmPolicy>
-struct StructuralReductionPolicy<TimoshenkoBeamN<N, BeamPolicy, AsmPolicy>> {
-    using ElementT      = TimoshenkoBeamN<N, BeamPolicy, AsmPolicy>;
+struct StructuralReductionPolicy<elem::TimoshenkoBeamN<N, BeamPolicy, AsmPolicy>> {
+    using ElementT      = elem::TimoshenkoBeamN<N, BeamPolicy, AsmPolicy>;
     using StateT        = typename BeamPolicy::StateVariableT;
     using ResultantT    = typename BeamPolicy::stress_type;
     using LocalStateT   = Eigen::Vector<double, 6 * N>;
@@ -390,9 +390,9 @@ struct StructuralReductionPolicy<ShellElement<ShellPolicy, AsmPolicy>> {
 template <std::size_t NNodes, typename ShellPolicy, typename MITCPolicy,
           typename KinematicPolicy, typename AsmPolicy>
 struct StructuralReductionPolicy<
-    MITCShellElement<NNodes, ShellPolicy, MITCPolicy, KinematicPolicy, AsmPolicy>>
+    elem::MITCShellElement<NNodes, ShellPolicy, MITCPolicy, KinematicPolicy, AsmPolicy>>
 {
-    using ElementT      = MITCShellElement<NNodes, ShellPolicy, MITCPolicy, KinematicPolicy, AsmPolicy>;
+    using ElementT      = elem::MITCShellElement<NNodes, ShellPolicy, MITCPolicy, KinematicPolicy, AsmPolicy>;
     using StateT        = typename ShellPolicy::StateVariableT;
     using ResultantT    = typename ShellPolicy::stress_type;
     using LocalStateT   = Eigen::Vector<double, 6 * NNodes>;

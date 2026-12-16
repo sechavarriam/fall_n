@@ -48,7 +48,7 @@ constexpr double nu    = 0.3;
 constexpr double X_FIXED = 0.0;
 constexpr double X_TIP   = 10.0;
 
-using BeamModel = Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, NDOF>;
+using BeamModel = fall_n::Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, NDOF>;
 
 // Largest |u_i| over the local solution vector.
 template <typename ModelT>
@@ -204,7 +204,7 @@ TEST_CASE("two-dimensional selectors") {
 // =============================================================================
 
 TEST_CASE("ModelState data structure") {
-    ModelState<3> s;
+    fall_n::ModelState<3> s;
     CHECK(s.empty());
     CHECK(!s.has_element_data());
     CHECK(s.num_nodes() == 0);
@@ -214,7 +214,7 @@ TEST_CASE("ModelState data structure") {
     CHECK(!s.empty());
     CHECK(s.num_nodes() == 1);
 
-    ModelState<3>::GaussPointData gp;
+    fall_n::ModelState<3>::GaussPointData gp;
     gp.stress = {100.0, 200.0, 300.0, 0.0, 0.0, 0.0};
     gp.strain = {0.001, 0.002, 0.003, 0.0, 0.0, 0.0};
     s.elements.push_back({0, {gp}});

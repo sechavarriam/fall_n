@@ -217,7 +217,7 @@ struct PrismSolve {
 
 // ── Gauss-point integration over the local model ────────────────────────────
 
-using GaussStates = std::vector<std::vector<GaussPointSnapshot>>;
+using GaussStates = std::vector<std::vector<elem::GaussPointSnapshot>>;
 using QuadratureWeights = std::vector<std::vector<double>>;
 
 // Weight times Jacobian determinant of every Gauss point, the same factors the
@@ -280,9 +280,9 @@ constexpr double kSpan = 2.0;
 constexpr std::size_t kCoupledElement = 1;  // an interior element, x in [0.5, 1.0]
 constexpr int kLoadSteps = 2;
 
-using StructPolicy = SingleElementPolicy<StructuralElement>;
+using StructPolicy = SingleElementPolicy<elem::StructuralElement>;
 using StructModel = Model<mat::Timoshenko3D, kin::SmallStrain, kBeamDofs, StructPolicy>;
-using BeamElemT = BeamElement<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
+using BeamElemT = elem::BeamElement<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
 using MacroSolver = fall_n::NonlinearAnalysis<mat::Timoshenko3D,
                                               kin::SmallStrain,
                                               kBeamDofs,

@@ -366,7 +366,7 @@ TEST_CASE("linear analysis records its timer phases") {
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_modulus, nu_poisson};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
-    Model<fall_n::mat::Solid3D> M{D, mat};
+    fall_n::Model<fall_n::mat::Solid3D> M{D, mat};
 
     // Fix x=0 face
     M.fix_x(0.0);
@@ -407,7 +407,7 @@ TEST_CASE("nonlinear analysis records its timer phases") {
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_modulus, nu_poisson};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
-    Model<fall_n::mat::Solid3D> M{D, mat};
+    fall_n::Model<fall_n::mat::Solid3D> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -442,7 +442,7 @@ TEST_CASE("dynamic analysis records its timer phases") {
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_modulus, nu_poisson};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
-    Model<fall_n::mat::Solid3D> M{D, mat};
+    fall_n::Model<fall_n::mat::Solid3D> M{D, mat};
     M.fix_x(0.0);
     M.setup();
     M.set_density(rho_density);

@@ -212,7 +212,7 @@ static std::vector<StepRecord> run_v2_beam_impl(
     std::println("\n  V2 Phase 3: TimoshenkoBeamN<{}>  ({}-node beam, {} GPs)",
                  N, N, N - 1);
 
-    using BeamPolicy = SingleElementPolicy<TimoshenkoBeamN<N>>;
+    using BeamPolicy = SingleElementPolicy<elem::TimoshenkoBeamN<N>>;
     using BeamModel  =
         Model<mat::Timoshenko3D, kin::SmallStrain, NDOF, BeamPolicy>;
 
@@ -238,8 +238,8 @@ static std::vector<StepRecord> run_v2_beam_impl(
 
     auto col_mat = make_v2_column_section();
 
-    TimoshenkoBeamN<N> beam_elem{&geom, col_mat};
-    std::vector<TimoshenkoBeamN<N>> elems;
+    elem::TimoshenkoBeamN<N> beam_elem{&geom, col_mat};
+    std::vector<elem::TimoshenkoBeamN<N>> elems;
     elems.push_back(std::move(beam_elem));
 
     BeamModel model{domain, std::move(elems)};
@@ -388,12 +388,12 @@ static std::vector<StepRecord> run_v2_continuum_impl(
                                          mat::InelasticUpdate{}};
 
     using HexElem =
-        ContinuumElement<mat::Solid3D, 3, kin::SmallStrain>;
+        elem::ContinuumElement<mat::Solid3D, 3, kin::SmallStrain>;
     using MixedModel =
         Model<mat::Solid3D, kin::SmallStrain, 3,
               MultiElementPolicy>;
 
-    std::vector<FEM_Element> elements;
+    std::vector<elem::FEM_Element> elements;
     elements.reserve(domain.num_cells());
 
     for (std::size_t i = 0; i < result.bar_range.first; ++i) {
@@ -407,7 +407,7 @@ static std::vector<StepRecord> run_v2_continuum_impl(
         const std::size_t bar_idx = (i - result.bar_range.first) / nz;
         const double area = rebar_spec.bars[bar_idx].area;
         elements.emplace_back(
-            TrussElement<3>{&domain.cell(i), steel_mat, area});
+            elem::TrussElement<3>{&domain.cell(i), steel_mat, area});
     }
 
     MixedModel model{domain, std::move(elements)};
@@ -599,7 +599,7 @@ std::vector<StepRecord> run_v2_fe2(
     // with one RVE at the base section.
     constexpr std::size_t N_MACRO = 3;
 
-    using BeamPolicy = SingleElementPolicy<TimoshenkoBeamN<N_MACRO>>;
+    using BeamPolicy = SingleElementPolicy<elem::TimoshenkoBeamN<N_MACRO>>;
     using BeamModel  =
         Model<mat::Timoshenko3D, kin::SmallStrain, NDOF, BeamPolicy>;
 
@@ -626,8 +626,8 @@ std::vector<StepRecord> run_v2_fe2(
 
     auto col_mat = make_v2_column_section();
 
-    TimoshenkoBeamN<N_MACRO> beam_elem{&geom, col_mat};
-    std::vector<TimoshenkoBeamN<N_MACRO>> elems;
+    elem::TimoshenkoBeamN<N_MACRO> beam_elem{&geom, col_mat};
+    std::vector<elem::TimoshenkoBeamN<N_MACRO>> elems;
     elems.push_back(std::move(beam_elem));
 
     BeamModel model{macro_domain, std::move(elems)};

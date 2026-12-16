@@ -149,7 +149,7 @@ int main(int argc, char** argv)
             mat::CyclicCrackBand3D{30.0, 30000.0, 0.2, 3.0, 0.06, 60.0}},
         mat::InelasticUpdate{}};
 
-    using ContElem = ContinuumElement<mat::Solid3D, 3, kin::SmallStrain>;
+    using ContElem = elem::ContinuumElement<mat::Solid3D, 3, kin::SmallStrain>;
     ContElem elem{&geo, material};
 
     Eigen::VectorXd u_e(static_cast<Eigen::Index>(ndof));
@@ -205,7 +205,7 @@ int main(int argc, char** argv)
     const auto cp = report("copy of one ContinuumElement (checkpoint)");
 
     reset();
-    { FEM_Element fe{elem}; FEM_Element fe2{fe}; if (fe2.num_nodes() == 12345) std::println(""); }
+    { elem::FEM_Element fe{elem}; elem::FEM_Element fe2{fe}; if (fe2.num_nodes() == 12345) std::println(""); }
     report("copy of one FEM_Element (type-erased checkpoint)");
 
     reset();

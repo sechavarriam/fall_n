@@ -43,6 +43,8 @@
 #include <fall_n/mat/SectionSnapshot.hh>
 
 
+namespace fall_n::elem {
+
 class StructuralElement {
 
     // ── Inner concept (virtual interface) ─────────────────────────
@@ -84,9 +86,9 @@ class StructuralElement {
         virtual void   set_density(double /*rho*/)          {}
         virtual void   inject_mass(Mat /*M*/)               {}
         virtual void   set_structural_mass_policy(
-            fall_n::StructuralMassPolicy /*policy*/) {}
-        virtual fall_n::StructuralMassPolicy structural_mass_policy() const {
-            return fall_n::StructuralMassPolicy::consistent;
+            elem::StructuralMassPolicy /*policy*/) {}
+        virtual elem::StructuralMassPolicy structural_mass_policy() const {
+            return elem::StructuralMassPolicy::consistent;
         }
 
         // Introspection for structural-only post-processing/reconstruction.
@@ -159,15 +161,15 @@ class StructuralElement {
             if constexpr (requires { element_.inject_mass(M); })
                 element_.inject_mass(M);
         }
-        void set_structural_mass_policy(fall_n::StructuralMassPolicy policy) override {
+        void set_structural_mass_policy(elem::StructuralMassPolicy policy) override {
             if constexpr (requires { element_.set_structural_mass_policy(policy); })
                 element_.set_structural_mass_policy(policy);
         }
-        fall_n::StructuralMassPolicy structural_mass_policy() const override {
+        elem::StructuralMassPolicy structural_mass_policy() const override {
             if constexpr (requires { element_.structural_mass_policy(); })
                 return element_.structural_mass_policy();
             else
-                return fall_n::StructuralMassPolicy::consistent;
+                return elem::StructuralMassPolicy::consistent;
         }
 
         const std::type_info& concrete_type() const noexcept override { return typeid(T); }
@@ -238,9 +240,9 @@ public:
     auto density()           const -> double   { return pimpl_->density(); }
     void set_density(double rho)               { pimpl_->set_density(rho); }
     void inject_mass(Mat M)                    { pimpl_->inject_mass(M); }
-    void set_structural_mass_policy(fall_n::StructuralMassPolicy policy)
+    void set_structural_mass_policy(elem::StructuralMassPolicy policy)
     { pimpl_->set_structural_mass_policy(policy); }
-    auto structural_mass_policy() const -> fall_n::StructuralMassPolicy
+    auto structural_mass_policy() const -> elem::StructuralMassPolicy
     { return pimpl_->structural_mass_policy(); }
 
     const std::type_info& concrete_type() const noexcept { return pimpl_->concrete_type(); }
@@ -269,6 +271,8 @@ public:
 
 static_assert(FiniteElement<StructuralElement>,
     "StructuralElement must satisfy the FiniteElement concept");
+
+}  // namespace fall_n::elem
 
 
 #endif // FALL_STRUCTURAL_ELEMENT_ABSTRACTION

@@ -19,6 +19,8 @@
 
 #include <fall_n/mat/KoBathePlaneStress.hh>
 
+namespace fall_n::elem {
+
 // The 1D continuum element is not instantiated whole: its internal force passes a scalar
 // stress to kin::assembly_stress_voigt, which takes a Voigt vector (known limitation; the
 // bar element covers 1D). Its interpolation matrix and mass are checked below.
@@ -26,7 +28,13 @@ template class ContinuumElement<fall_n::mat::Plane2D, 2>;
 template class ContinuumElement<fall_n::mat::Solid3D, 3>;
 template class TrussElement<2, 2>;
 template class TrussElement<3, 2>;
+}  // namespace fall_n::elem
+
+namespace fall_n {
+
 template class Model<fall_n::mat::Solid3D>;
+
+}  // namespace fall_n
 
 // Material side: the type-erased wrapper and its references, the instance of one law of each
 // family with its default storage, and the holders that the wrapper builds.
@@ -76,7 +84,7 @@ TEST_CASE("1D continuum element: consistent mass of a bar of length 2") {
     domain.add_cell<fall_n::mesh::Lagrange<1, 2>>(fall_n::gauss::Legendre<2>{}, 0, conn.data());
     domain.bind_points();
 
-    ContinuumElement<fall_n::mat::Uniaxial, 1> bar{&domain.cell(0), steel_bar()};
+    fall_n::elem::ContinuumElement<fall_n::mat::Uniaxial, 1> bar{&domain.cell(0), steel_bar()};
     bar.set_density(3.0);
     CHECK(bar.compute_consistent_mass_matrix().sum() == doctest::Approx(3.0 * 2.0 * 1));
 }
@@ -92,7 +100,7 @@ TEST_CASE("2D continuum element: consistent mass of a 2 x 1 quadrilateral") {
         fall_n::gauss::Legendre<2, 2>{}, 0, conn.data());
     domain.bind_points();
 
-    ContinuumElement<fall_n::mat::Plane2D, 2> quad{&domain.cell(0), concrete_plane()};
+    fall_n::elem::ContinuumElement<fall_n::mat::Plane2D, 2> quad{&domain.cell(0), concrete_plane()};
     quad.set_density(3.0);
     CHECK(quad.compute_consistent_mass_matrix().sum() == doctest::Approx(3.0 * 2.0 * 2));
 }
@@ -118,7 +126,7 @@ TEST_CASE("model: one material per physical group, with a default, and density p
     const std::map<std::string, Solid> by_group{{"steel", steel}};
 
     // The cell belongs to no physical group, so it takes the default material.
-    Model<fall_n::mat::Solid3D> model{domain, by_group, steel};
+    fall_n::Model<fall_n::mat::Solid3D> model{domain, by_group, steel};
     REQUIRE(model.num_elements() == 1);
     CHECK_FALSE(model.elements()[0].has_physical_group());
 

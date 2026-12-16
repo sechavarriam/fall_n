@@ -1151,7 +1151,7 @@ int run_beam_trial(const Options& options)
         KinematicPolicy>;
     fall_n::xfem::ShiftedHeavisideSolidOptions xfem_solid_options;
 
-    std::vector<FEM_Element> elements;
+    std::vector<fall_n::elem::FEM_Element> elements;
     elements.reserve(domain.num_cells() + bridge_sites.size() * 2);
     // E3: clasificacion por centroide (precedente
     // ReducedRCColumnContinuumBaseline:3074-3099). Nucleo = huella de
@@ -1231,7 +1231,7 @@ int run_beam_trial(const Options& options)
         const auto bar_index =
             (e - reinforced.bar_range.first) /
             static_cast<std::size_t>(grid.num_cells_z);
-        elements.emplace_back(TrussElement<3, 2>{
+        elements.emplace_back(fall_n::elem::TrussElement<3, 2>{
             &domain.cell(e),
             long_steel,
             rebar.bars.at(bar_index).area});
@@ -1266,11 +1266,11 @@ int run_beam_trial(const Options& options)
             // las lineas embebidas del mallador traen la cuadratura del
             // truss. Orden 0 => 1 punto.
             domain.cell(e).setup_integration_points(0);
-            elements.emplace_back(TimoshenkoBeamN<2>{
+            elements.emplace_back(fall_n::elem::TimoshenkoBeamN<2>{
                 &domain.cell(e),
                 stirrup_beam_section});
         } else {
-            elements.emplace_back(TrussElement<3, 2>{
+            elements.emplace_back(fall_n::elem::TrussElement<3, 2>{
                 &domain.cell(e),
                 stirrup_steel,
                 sp.stirrup_area_m2});
@@ -1294,7 +1294,7 @@ int run_beam_trial(const Options& options)
     }
     const std::size_t bridge_last = elements.size();
 
-    using BeamModel = Model<
+    using BeamModel = fall_n::Model<
         fall_n::mat::Solid3D,
         KinematicPolicy,
         3,

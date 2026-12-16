@@ -67,7 +67,7 @@ namespace fall_n {
 template <typename MaterialPolicy,
           typename KinematicPolicy = kin::SmallStrain,
           std::size_t ndofs = MaterialPolicy::dim,
-          typename ElemPolicy = SingleElementPolicy<ContinuumElement<MaterialPolicy, ndofs, KinematicPolicy>>>
+          typename ElemPolicy = SingleElementPolicy<elem::ContinuumElement<MaterialPolicy, ndofs, KinematicPolicy>>>
 class NonlinearAnalysis {
 public:
     using analysis_route_tag =

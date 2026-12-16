@@ -22,6 +22,8 @@
 #include <fall_n/mat/ConstitutiveSpace.hh>
 #include <fall_n/mat/Strain.hh>
 
+namespace fall_n::elem {
+
 template <std::size_t Dim = 3, std::size_t NNodes = 2>
 class TrussElement {
     static_assert(Dim == 2 || Dim == 3, "TrussElement supports 2D or 3D space");
@@ -222,17 +224,17 @@ class TrussElement {
         }
     }
 
-    [[nodiscard]] std::vector<fall_n::mat::GaussFieldRecord> collect_gauss_fields_(
+    [[nodiscard]] std::vector<GaussFieldRecord> collect_gauss_fields_(
         const FVectorT& u_e) const
     {
-        std::vector<fall_n::mat::GaussFieldRecord> records;
+        std::vector<GaussFieldRecord> records;
         records.reserve(materials_.size());
         for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
             const auto state = evaluate_quadrature_state_(gp, u_e);
             const auto sigma =
                 materials_[gp].stress(fall_n::mat::Strain<1>{state.strain});
 
-            fall_n::mat::GaussFieldRecord rec;
+            GaussFieldRecord rec;
             rec.strain = {state.strain, 0.0, 0.0, 0.0, 0.0, 0.0};
             rec.stress = {sigma.components(), 0.0, 0.0, 0.0, 0.0, 0.0};
             rec.snapshot = materials_[gp].field_snapshot();
@@ -482,14 +484,14 @@ public:
                    });
     }
 
-    [[nodiscard]] std::vector<fall_n::mat::GaussFieldRecord> collect_gauss_fields(Vec u_local) const
+    [[nodiscard]] std::vector<GaussFieldRecord> collect_gauss_fields(Vec u_local) const
     {
         auto& self = const_cast<TrussElement&>(*this);
         const FVectorT u_e = self.extract_element_dofs_fixed_(u_local);
         return collect_gauss_fields_(u_e);
     }
 
-    [[nodiscard]] std::vector<fall_n::mat::GaussFieldRecord> collect_gauss_fields(
+    [[nodiscard]] std::vector<GaussFieldRecord> collect_gauss_fields(
         const Eigen::VectorXd& u_e_dyn) const
     {
         if (u_e_dyn.size() != TD) {
@@ -544,5 +546,7 @@ static_assert(
 static_assert(
     FiniteElement<TrussElement<3, 3>>,
     "TrussElement<3,3> must satisfy the FiniteElement concept");
+
+}  // namespace fall_n::elem
 
 #endif // FALL_N_TRUSS_ELEMENT_HH

@@ -14,7 +14,7 @@ std::vector<StepRecord> run_case0(const std::string& out_dir,
     std::println("\n  Case 0: Linear elastic reference (N=3 beam)");
 
     constexpr std::size_t N = 3;
-    using BeamPolicy = SingleElementPolicy<TimoshenkoBeamN<N>>;
+    using BeamPolicy = SingleElementPolicy<elem::TimoshenkoBeamN<N>>;
     using BeamModel  =
         Model<mat::Timoshenko3D, kin::SmallStrain, NDOF, BeamPolicy>;
 
@@ -49,8 +49,8 @@ std::vector<StepRecord> run_case0(const std::string& out_dir,
     mat::TimoshenkoBeamMaterial3D rel{Ec, Gc, A, Iy, Iz, J, k, k};
     auto col_mat = Material<mat::Timoshenko3D>{rel, mat::ElasticUpdate{}};
 
-    TimoshenkoBeamN<N> beam_elem{&geom, col_mat};
-    std::vector<TimoshenkoBeamN<N>> elems;
+    elem::TimoshenkoBeamN<N> beam_elem{&geom, col_mat};
+    std::vector<elem::TimoshenkoBeamN<N>> elems;
     elems.push_back(std::move(beam_elem));
 
     BeamModel model{domain, std::move(elems)};
@@ -114,7 +114,7 @@ static std::vector<StepRecord> run_case1_impl(
     std::println("\n  Case 1{}: TimoshenkoBeamN<{}>  ({}-node beam, {} GPs)",
                  sub, N, N, N - 1);
 
-    using BeamPolicy = SingleElementPolicy<TimoshenkoBeamN<N>>;
+    using BeamPolicy = SingleElementPolicy<elem::TimoshenkoBeamN<N>>;
     using BeamModel  =
         Model<mat::Timoshenko3D, kin::SmallStrain, NDOF, BeamPolicy>;
 
@@ -152,8 +152,8 @@ static std::vector<StepRecord> run_case1_impl(
         .tie_fy = TIE_FY,
     });
 
-    TimoshenkoBeamN<N> beam_elem{&geom, col_mat};
-    std::vector<TimoshenkoBeamN<N>> elems;
+    elem::TimoshenkoBeamN<N> beam_elem{&geom, col_mat};
+    std::vector<elem::TimoshenkoBeamN<N>> elems;
     elems.push_back(std::move(beam_elem));
 
     BeamModel model{domain, std::move(elems)};
@@ -283,12 +283,12 @@ static std::vector<StepRecord> run_case2_impl(
                                          mat::InelasticUpdate{}};
 
     using HexElem =
-        ContinuumElement<mat::Solid3D, 3, kin::SmallStrain>;
+        elem::ContinuumElement<mat::Solid3D, 3, kin::SmallStrain>;
     using MixedModel =
         Model<mat::Solid3D, kin::SmallStrain, 3,
               MultiElementPolicy>;
 
-    std::vector<FEM_Element> elements;
+    std::vector<elem::FEM_Element> elements;
     elements.reserve(domain.num_cells());
 
     for (std::size_t i = 0; i < result.bar_range.first; ++i) {
@@ -302,7 +302,7 @@ static std::vector<StepRecord> run_case2_impl(
         const std::size_t bar_idx = (i - result.bar_range.first) / nz;
         const double area = rebar_spec.bars[bar_idx].area;
         elements.emplace_back(
-            TrussElement<3>{&domain.cell(i), steel_mat, area});
+            elem::TrussElement<3>{&domain.cell(i), steel_mat, area});
     }
 
     MixedModel model{domain, std::move(elements)};
@@ -526,7 +526,7 @@ std::vector<StepRecord> run_case3(const std::string& out_dir,
         Material<mat::Shell3D>{slab_relation, mat::ElasticUpdate{}};
 
     auto builder =
-        StructuralModelBuilder<BeamElemT2, ShellElemT, mat::Timoshenko3D,
+        elem::StructuralModelBuilder<BeamElemT2, ShellElemT, mat::Timoshenko3D,
                                mat::Shell3D>{};
     builder.set_frame_material("Columns", col_mat);
     builder.set_shell_material("Slabs", slab_mat);

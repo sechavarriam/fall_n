@@ -135,14 +135,14 @@ static constexpr int EVOL_PRINT_INTERVAL = 500;   // progress every 500 steps (=
 
 // ── Type aliases (small-strain, NDOF=6) ─────────────────────────────────────
 static constexpr std::size_t NDOF = 6;
-using StructPolicy = SingleElementPolicy<StructuralElement>;
+using StructPolicy = SingleElementPolicy<elem::StructuralElement>;
 using StructModel  = Model<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
 using DynSolver    = fall_n::DynamicAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
 
 // Concrete beam element type stored inside StructuralElement
-using BeamElemT = BeamElement<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
+using BeamElemT = elem::BeamElement<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
 // Concrete shell element type stored inside StructuralElement
-using ShellElemT = MITC4Shell<>;
+using ShellElemT = elem::MITC4Shell<>;
 
 } // anonymous namespace
 
@@ -300,8 +300,8 @@ int main(int argc, char* argv[]) {
     std::println("\n[4] Assembling structural model (frame-only, no slabs)...");
 
     std::vector<const mesh::Cell<3>*> shell_geoms;
-    std::vector<StructuralElement> elements =
-        StructuralModelBuilder<
+    std::vector<elem::StructuralElement> elements =
+        elem::StructuralModelBuilder<
             BeamElemT,
             ShellElemT,
             mat::Timoshenko3D,

@@ -685,7 +685,7 @@ public:
         return dof_indices_;
     }
 
-    [[nodiscard]] std::vector<mat::GaussFieldRecord> collect_gauss_fields(
+    [[nodiscard]] std::vector<elem::GaussFieldRecord> collect_gauss_fields(
         const Eigen::VectorXd& u_e) const
     {
         auto& self =
@@ -693,7 +693,7 @@ public:
         const auto eps = self.strain_state_(u_e);
         const auto response = self.bridge_response_(u_e);
 
-        mat::GaussFieldRecord rec;
+        elem::GaussFieldRecord rec;
         rec.strain = {eps.components(), 0.0, 0.0, 0.0, 0.0, 0.0};
         rec.stress = {
             response.equivalent_stress_mpa,
@@ -708,7 +708,7 @@ public:
         return {std::move(rec)};
     }
 
-    [[nodiscard]] std::vector<mat::GaussFieldRecord> collect_gauss_fields(
+    [[nodiscard]] std::vector<elem::GaussFieldRecord> collect_gauss_fields(
         Vec u_local) const
     {
         auto& self =

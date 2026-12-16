@@ -50,7 +50,7 @@ TEST_CASE("fixed-control bordered adapter closes an elastic load step")
     fall_n::Material<Policy> material{
         fall_n::mat::ContinuumIsotropicElasticMaterial{200.0, 0.30},
         fall_n::mat::ElasticUpdate{}};
-    Model<Policy, fall_n::kin::SmallStrain, dim> model{domain, material};
+    fall_n::Model<Policy, fall_n::kin::SmallStrain, dim> model{domain, material};
     model.fix_x(0.0);
     model.setup();
 

@@ -62,22 +62,22 @@ struct IncompleteElement {
 };
 
 TEST_CASE("FiniteElement concept requires revert_material_state") {
-    static_assert(FiniteElement<MockElement>,
+    static_assert(fall_n::FiniteElement<MockElement>,
         "MockElement with revert must satisfy FiniteElement");
-    CHECK(FiniteElement<MockElement>);
+    CHECK(fall_n::FiniteElement<MockElement>);
 
-    static_assert(!FiniteElement<IncompleteElement>,
+    static_assert(!fall_n::FiniteElement<IncompleteElement>,
         "Element without revert must NOT satisfy FiniteElement");
-    CHECK(!FiniteElement<IncompleteElement>);
+    CHECK(!fall_n::FiniteElement<IncompleteElement>);
 
     // Concrete elements
-    static_assert(FiniteElement<FEM_Element>,
+    static_assert(fall_n::FiniteElement<fall_n::elem::FEM_Element>,
         "FEM_Element must satisfy FiniteElement");
-    CHECK(FiniteElement<FEM_Element>);
+    CHECK(fall_n::FiniteElement<fall_n::elem::FEM_Element>);
 
-    static_assert(FiniteElement<StructuralElement>,
+    static_assert(fall_n::FiniteElement<fall_n::elem::StructuralElement>,
         "StructuralElement must satisfy FiniteElement");
-    CHECK(FiniteElement<StructuralElement>);
+    CHECK(fall_n::FiniteElement<fall_n::elem::StructuralElement>);
 }
 
 // =============================================================================
@@ -132,20 +132,20 @@ struct LinearizationElement {
 
 TEST_CASE("wrappers forward revert_material_state") {
     TrackingElement tracker;
-    FEM_Element fe(tracker);
+    fall_n::elem::FEM_Element fe(tracker);
 
     // FEM_Element deep-copies, so only the call itself is checked.
     CHECK_NOTHROW(fe.commit_material_state(nullptr));
     CHECK_NOTHROW(fe.revert_material_state());
 
     // Same for StructuralElement
-    StructuralElement se(TrackingElement{});
+    fall_n::elem::StructuralElement se(TrackingElement{});
     CHECK_NOTHROW(se.commit_material_state(nullptr));
     CHECK_NOTHROW(se.revert_material_state());
 }
 
 TEST_CASE("FEM_Element forwards the local linearization API") {
-    FEM_Element fe(LinearizationElement{});
+    fall_n::elem::FEM_Element fe(LinearizationElement{});
 
     const auto u_e = fe.extract_element_dofs(nullptr);
     const auto f_e = fe.compute_internal_force_vector(u_e);
@@ -181,7 +181,7 @@ TEST_CASE("MultiElementPolicy holds and iterates heterogeneous elements") {
     CHECK(!MultiElementPolicy::is_homogeneous);
 
     // Different element types in the same vector
-    std::vector<FEM_Element> heterogeneous;
+    std::vector<fall_n::elem::FEM_Element> heterogeneous;
 
     MockElement m1;
     m1 = MockElement{};
@@ -275,7 +275,7 @@ TEST_CASE("ContinuumElement commit and revert chain") {
     fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
-    Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
+    fall_n::Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -311,7 +311,7 @@ TEST_CASE("revert after a converged SNES solve") {
     fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
-    Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
+    fall_n::Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -343,7 +343,7 @@ TEST_CASE("revert after a converged SNES solve") {
 
 TEST_CASE("ElementPolicy type traits") {
     using HomoPolicy = SingleElementPolicy<
-        ContinuumElement<fall_n::mat::Solid3D, NDOF, fall_n::kin::SmallStrain>>;
+        fall_n::elem::ContinuumElement<fall_n::mat::Solid3D, NDOF, fall_n::kin::SmallStrain>>;
 
     static_assert(ElementPolicyLike<HomoPolicy>,
         "SingleElementPolicy must satisfy ElementPolicyLike");
@@ -353,12 +353,12 @@ TEST_CASE("ElementPolicy type traits") {
         "SingleElementPolicy must be homogeneous");
     CHECK(HomoPolicy::is_homogeneous);
 
-    static_assert(ElementPolicyLike<SingleElementPolicy<StructuralElement>>,
+    static_assert(ElementPolicyLike<SingleElementPolicy<fall_n::elem::StructuralElement>>,
         "SingleElementPolicy<StructuralElement> satisfies ElementPolicyLike");
-    CHECK(ElementPolicyLike<SingleElementPolicy<StructuralElement>>);
+    CHECK(ElementPolicyLike<SingleElementPolicy<fall_n::elem::StructuralElement>>);
 
     // Recursive erasure
-    static_assert(ElementPolicyLike<SingleElementPolicy<FEM_Element>>,
+    static_assert(ElementPolicyLike<SingleElementPolicy<fall_n::elem::FEM_Element>>,
         "SingleElementPolicy<FEM_Element> satisfies ElementPolicyLike");
-    CHECK(ElementPolicyLike<SingleElementPolicy<FEM_Element>>);
+    CHECK(ElementPolicyLike<SingleElementPolicy<fall_n::elem::FEM_Element>>);
 }

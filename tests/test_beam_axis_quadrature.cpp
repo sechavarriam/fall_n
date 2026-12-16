@@ -67,7 +67,7 @@ struct BeamFixtureN3 {
         geom.set_plex_id(0);
     }
 
-    auto make_beam() { return TimoshenkoBeamN<3>{&geom, mat}; }
+    auto make_beam() { return fall_n::elem::TimoshenkoBeamN<3>{&geom, mat}; }
 };
 
 template <typename Integrator>
@@ -91,7 +91,7 @@ struct BeamFixtureN4 {
         geom.set_plex_id(0);
     }
 
-    auto make_beam() { return TimoshenkoBeamN<4>{&geom, mat}; }
+    auto make_beam() { return fall_n::elem::TimoshenkoBeamN<4>{&geom, mat}; }
 };
 
 } // namespace

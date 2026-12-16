@@ -330,7 +330,7 @@ TEST_CASE("the linear stiffness of an element does not change with its history")
     SUBCASE("hexahedron, Ko-Bathe concrete") {
         Domain<3> domain;
         build_hexahedron(domain);
-        ContinuumElement<mat::Solid3D, 3> element{
+        elem::ContinuumElement<mat::Solid3D, 3> element{
             &domain.cell(0),
             Material<mat::Solid3D>{mat::InelasticMaterial<mat::KoBathe3D>{30.0},
                                    mat::InelasticUpdate{}}};
@@ -339,19 +339,19 @@ TEST_CASE("the linear stiffness of an element does not change with its history")
     SUBCASE("truss, Kent-Park concrete") {
         Domain<3> domain;
         build_line(domain, 2, 2.0);
-        TrussElement<3> element{&domain.cell(0), concrete(), 0.04};
+        elem::TrussElement<3> element{&domain.cell(0), concrete(), 0.04};
         check_element("truss", domain, element, {axial_field(domain, 3, -3.0e-4)});
     }
     SUBCASE("two-node beam, RC column section") {
         Domain<3> domain;
         build_line(domain, 2, 3.2);
-        BeamElement<mat::Timoshenko3D, 3> element{&domain.cell(0), rc_column()};
+        elem::BeamElement<mat::Timoshenko3D, 3> element{&domain.cell(0), rc_column()};
         check_element("beam", domain, element, {axial_field(domain, 6, -3.0e-4)});
     }
     SUBCASE("four-node beam, RC column section") {
         Domain<3> domain;
         build_line(domain, 4, 3.2);
-        TimoshenkoBeamN<4> element{&domain.cell(0), rc_column()};
+        elem::TimoshenkoBeamN<4> element{&domain.cell(0), rc_column()};
         check_element("four-node beam", domain, element, {axial_field(domain, 6, -3.0e-4)});
     }
     SUBCASE("corotational beam, elastic section after two rotations about different axes") {
@@ -361,7 +361,7 @@ TEST_CASE("the linear stiffness of an element does not change with its history")
             mat::TimoshenkoBeamMaterial3D{30000.0, 12500.0, 0.25, 5.2e-3, 5.2e-3, 8.8e-3,
                                           5.0 / 6.0, 5.0 / 6.0},
             mat::ElasticUpdate{}};
-        BeamElement<mat::Timoshenko3D, 3, kin::beam::Corotational> element{&domain.cell(0),
+        elem::BeamElement<mat::Timoshenko3D, 3, kin::beam::Corotational> element{&domain.cell(0),
                                                                            section};
         check_element("corotational beam", domain, element,
                       {rigid_rotation(domain, Eigen::Vector3d{0.6, 0.0, 0.0}),
@@ -376,7 +376,7 @@ TEST_CASE("the linear stiffness of an element does not change with its history")
         std::array<PetscInt, 4> conn{0, 1, 2, 3};
         domain.add_cell<mesh::Lagrange<3, 2, 2>>(gauss::Legendre<2, 2>{}, 0, conn.data());
         domain.build();
-        MITC4Shell<mat::Shell3D, kin::shell::detail::Corotational> element{
+        elem::MITC4Shell<mat::Shell3D, kin::shell::detail::Corotational> element{
             &domain.cell(0),
             Material<mat::Shell3D>{mat::MindlinShellMaterial{30000.0, 0.2, 0.1},
                                    mat::ElasticUpdate{}}};
@@ -440,11 +440,11 @@ namespace {
 // force P at the top when P ≠ 0.
 Eigen::MatrixXd stiffness_damping(double P)
 {
-    using Policy = SingleElementPolicy<StructuralElement>;
+    using Policy = SingleElementPolicy<elem::StructuralElement>;
     Domain<3> domain;
     build_line(domain, 2, 3.2);
     Policy::container_type elements;
-    elements.emplace_back(BeamElement<mat::Timoshenko3D, 3>{&domain.cell(0), rc_column()});
+    elements.emplace_back(elem::BeamElement<mat::Timoshenko3D, 3>{&domain.cell(0), rc_column()});
     Model<mat::Timoshenko3D, kin::SmallStrain, 6, Policy> model{domain, std::move(elements)};
     model.fix_z(0.0);
     model.setup();

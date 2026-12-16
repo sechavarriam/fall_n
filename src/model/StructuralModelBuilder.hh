@@ -40,7 +40,7 @@
 #include "../elements/StructuralElement.hh"
 #include <fall_n/Material.hh>
 
-namespace fall_n {
+namespace fall_n::elem {
 
 template <
     typename FrameElemT   = BeamElement<mat::Timoshenko3D, 3, kin::beam::Corotational>,
@@ -119,6 +119,6 @@ private:
     std::map<std::string, shell_material_type, std::less<>> shell_materials_;
 };
 
-} // namespace fall_n
+}  // namespace fall_n::elem
 
 #endif // STRUCTURAL_MODEL_BUILDER_HH

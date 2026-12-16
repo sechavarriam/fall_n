@@ -44,6 +44,8 @@
 #include <cstddef>
 #include <vector>
 
+namespace fall_n {
+
 template <std::size_t dim>
 struct ModelState {
 
@@ -94,5 +96,7 @@ struct ModelState {
         return elements.size();
     }
 };
+
+}  // namespace fall_n
 
 #endif // FALL_N_MODEL_STATE_HH

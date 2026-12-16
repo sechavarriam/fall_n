@@ -48,10 +48,10 @@ template <typename T>
 struct is_beam_element : std::false_type {};
 
 template <typename BeamPolicy, typename AsmPolicy>
-struct is_beam_element<BeamElement<BeamPolicy, 3, AsmPolicy>> : std::true_type {};
+struct is_beam_element<elem::BeamElement<BeamPolicy, 3, AsmPolicy>> : std::true_type {};
 
 template <std::size_t N, typename BeamPolicy, typename AsmPolicy>
-struct is_beam_element<TimoshenkoBeamN<N, BeamPolicy, AsmPolicy>> : std::true_type {};
+struct is_beam_element<elem::TimoshenkoBeamN<N, BeamPolicy, AsmPolicy>> : std::true_type {};
 
 template <typename T>
 struct is_shell_element : std::false_type {};
@@ -60,7 +60,7 @@ template <typename ShellPolicy, typename AsmPolicy>
 struct is_shell_element<ShellElement<ShellPolicy, AsmPolicy>> : std::true_type {};
 
 template <std::size_t N, typename SP, typename MP, typename KP, typename AP>
-struct is_shell_element<MITCShellElement<N, SP, MP, KP, AP>> : std::true_type {};
+struct is_shell_element<elem::MITCShellElement<N, SP, MP, KP, AP>> : std::true_type {};
 
 inline vtkSmartPointer<vtkDoubleArray> make_array(std::string_view name,
                                                   int num_components = 1) {
@@ -1130,24 +1130,24 @@ protected:
 };
 
 template <typename F>
-void dispatch_supported_structural(const StructuralElement& element, F&& visitor) {
-    if (const auto* beam = element.template as<BeamElement<mat::Timoshenko3D, 3>>()) {
+void dispatch_supported_structural(const elem::StructuralElement& element, F&& visitor) {
+    if (const auto* beam = element.template as<elem::BeamElement<mat::Timoshenko3D, 3>>()) {
         visitor(*beam);
         return;
     }
-    if (const auto* beam = element.template as<BeamElement<mat::Timoshenko3D, 3, kin::beam::Corotational>>()) {
+    if (const auto* beam = element.template as<elem::BeamElement<mat::Timoshenko3D, 3, kin::beam::Corotational>>()) {
         visitor(*beam);
         return;
     }
-    if (const auto* beam = element.template as<TimoshenkoBeamN<2>>()) {
+    if (const auto* beam = element.template as<elem::TimoshenkoBeamN<2>>()) {
         visitor(*beam);
         return;
     }
-    if (const auto* beam = element.template as<TimoshenkoBeamN<3>>()) {
+    if (const auto* beam = element.template as<elem::TimoshenkoBeamN<3>>()) {
         visitor(*beam);
         return;
     }
-    if (const auto* beam = element.template as<TimoshenkoBeamN<4>>()) {
+    if (const auto* beam = element.template as<elem::TimoshenkoBeamN<4>>()) {
         visitor(*beam);
         return;
     }
@@ -1156,12 +1156,12 @@ void dispatch_supported_structural(const StructuralElement& element, F&& visitor
         return;
     }
     // MITC shell variants
-    if (const auto* s = element.template as<MITC4Shell<>>()) { visitor(*s); return; }
-    if (const auto* s = element.template as<MITC9Shell<>>()) { visitor(*s); return; }
-    if (const auto* s = element.template as<MITC16Shell<>>()) { visitor(*s); return; }
-    if (const auto* s = element.template as<MITC4Shell<mat::Shell3D, fall_n::kin::shell::detail::Corotational>>()) { visitor(*s); return; }
-    if (const auto* s = element.template as<MITC9Shell<mat::Shell3D, fall_n::kin::shell::detail::Corotational>>()) { visitor(*s); return; }
-    if (const auto* s = element.template as<MITC16Shell<mat::Shell3D, fall_n::kin::shell::detail::Corotational>>()) { visitor(*s); return; }
+    if (const auto* s = element.template as<elem::MITC4Shell<>>()) { visitor(*s); return; }
+    if (const auto* s = element.template as<elem::MITC9Shell<>>()) { visitor(*s); return; }
+    if (const auto* s = element.template as<elem::MITC16Shell<>>()) { visitor(*s); return; }
+    if (const auto* s = element.template as<elem::MITC4Shell<mat::Shell3D, fall_n::kin::shell::detail::Corotational>>()) { visitor(*s); return; }
+    if (const auto* s = element.template as<elem::MITC9Shell<mat::Shell3D, fall_n::kin::shell::detail::Corotational>>()) { visitor(*s); return; }
+    if (const auto* s = element.template as<elem::MITC16Shell<mat::Shell3D, fall_n::kin::shell::detail::Corotational>>()) { visitor(*s); return; }
     throw std::runtime_error(
         std::string("StructuralVTMExporter: unsupported structural element type '")
         + element.concrete_type().name() + "'.");
@@ -1188,7 +1188,7 @@ public:
 template <typename ModelT,
           typename BeamProfileT,
           typename ThicknessProfileT>
-    requires std::same_as<typename ModelT::element_type, StructuralElement>
+    requires std::same_as<typename ModelT::element_type, elem::StructuralElement>
 class StructuralVTMExporter<ModelT, BeamProfileT, ThicknessProfileT> {
     const ModelT* model_{nullptr};
     BeamProfileT beam_profile_{};

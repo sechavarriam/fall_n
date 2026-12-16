@@ -138,6 +138,10 @@ struct FieldSnapshot {
 };
 
 
+}  // namespace fall_n::mat
+
+namespace fall_n::elem {
+
 /// Field data of one integration point for export, self-contained.
 ///
 /// Elements fill it in collect_gauss_fields through the type-erased element interface. The
@@ -188,6 +192,10 @@ struct GaussFieldRecord {
     GaussFieldRecord& operator=(GaussFieldRecord&&) noexcept = default;
 };
 
+
+}  // namespace fall_n::elem
+
+namespace fall_n::mat {
 
 /// A constitutive state that exports internal fields.
 ///

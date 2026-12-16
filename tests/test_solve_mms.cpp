@@ -123,7 +123,7 @@ struct Errors {
 };
 
 Errors solve_cube(fall_n::mesh::Hex order, int n, Field field, bool graded) {
-    using ModelT  = Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, 3>;
+    using ModelT  = fall_n::Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, 3>;
     using SolverT = fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>;
 
     fall_n::mesh::BoxSpec spec{.width = 1.0, .height = 1.0, .length = 1.0,

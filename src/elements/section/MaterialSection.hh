@@ -33,6 +33,8 @@
 #include <fall_n/Material.hh>
 #include <fall_n/geom/IntegrationPoint.hh>
 
+namespace fall_n::elem {
+
 template <class MaterialPolicy, std::size_t PointDim = MaterialPolicy::dim>
 class MaterialSection {
 
@@ -207,5 +209,7 @@ public:
 
 template <class ConstitutiveSpace, std::size_t PointDim = ConstitutiveSpace::dim>
 using SectionConstitutiveSite = MaterialSection<ConstitutiveSpace, PointDim>;
+
+}  // namespace fall_n::elem
 
 #endif // FALL_N_MATERIAL_SECTION_HH

@@ -463,9 +463,9 @@ public:
             make_rebar_factory_(steel)->create();
 
         // ── 2. Build heterogeneous element vector ──────────────────
-        using HexElement = ContinuumElement<Policy, NDOF, kin::SmallStrain>;
+        using HexElement = elem::ContinuumElement<Policy, NDOF, kin::SmallStrain>;
 
-        std::vector<FEM_Element> all_elements;
+        std::vector<elem::FEM_Element> all_elements;
         all_elements.reserve(sub.domain.num_cells());
 
         // Hex8 elements (indices [0, rebar_range.first))
@@ -480,7 +480,7 @@ public:
             std::size_t bar_idx = (i - rebar_range.first) / nz_sz;
             double area = rebar_areas[bar_idx];
             all_elements.emplace_back(
-                TrussElement<3>{&sub.domain.cell(i), rebar_mat, area});
+                elem::TrussElement<3>{&sub.domain.cell(i), rebar_mat, area});
         }
 
         // ── 3. Build model with MultiElementPolicy ─────────────────

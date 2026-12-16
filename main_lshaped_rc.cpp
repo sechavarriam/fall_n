@@ -155,11 +155,11 @@ static constexpr int MAX_EVOL_STEPS      = 50;  // cap evolution to keep runtime
 
 // ── Type aliases ─────────────────────────────────────────────────────────────
 static constexpr std::size_t NDOF = 6;
-using StructPolicy = SingleElementPolicy<StructuralElement>;
+using StructPolicy = SingleElementPolicy<elem::StructuralElement>;
 using StructModel  = Model<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
 using DynSolver    = fall_n::DynamicAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
-using BeamElemT    = BeamElement<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
-using ShellElemT   = MITC4Shell<>;
+using BeamElemT    = elem::BeamElement<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
+using ShellElemT   = elem::MITC4Shell<>;
 
 } // anonymous namespace
 
@@ -373,8 +373,8 @@ int main(int argc, char* argv[]) {
     std::println("\n[4] Assembling structural model...");
 
     std::vector<const mesh::Cell<3>*> shell_geoms;
-    std::vector<StructuralElement> elements =
-        StructuralModelBuilder<BeamElemT, ShellElemT,
+    std::vector<elem::StructuralElement> elements =
+        elem::StructuralModelBuilder<BeamElemT, ShellElemT,
                                mat::Timoshenko3D, mat::Shell3D>{}
             .set_frame_material("Columns", col_mat)
             .set_frame_material("Beams",   bm_mat)

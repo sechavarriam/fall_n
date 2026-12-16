@@ -24,7 +24,7 @@
 
 namespace {
 
-using BeamN4 = TimoshenkoBeamN<4>;
+using BeamN4 = fall_n::elem::TimoshenkoBeamN<4>;
 
 struct InclinedBeamN4Fixture {
     fall_n::Node<3> n0, n1, n2, n3;
@@ -55,8 +55,8 @@ struct InclinedBeamN4Fixture {
 };
 
 struct SingleBeamModel {
-    using element_type = StructuralElement;
-    std::vector<StructuralElement> elements_{};
+    using element_type = fall_n::elem::StructuralElement;
+    std::vector<fall_n::elem::StructuralElement> elements_{};
     const auto& elements() const noexcept { return elements_; }
     Vec state_vector() const noexcept { return nullptr; }
 };
@@ -118,9 +118,9 @@ void export_state(const SingleBeamModel& model,
         using ElementT = std::remove_cvref_t<decltype(element)>;
         if constexpr (std::same_as<ElementT, BeamN4>) {
             return u_loc;
-        } else if constexpr (std::same_as<ElementT, TimoshenkoBeamN<2>>) {
+        } else if constexpr (std::same_as<ElementT, fall_n::elem::TimoshenkoBeamN<2>>) {
             return Eigen::Vector<double, 12>::Zero().eval();
-        } else if constexpr (std::same_as<ElementT, TimoshenkoBeamN<3>>) {
+        } else if constexpr (std::same_as<ElementT, fall_n::elem::TimoshenkoBeamN<3>>) {
             return Eigen::Vector<double, 18>::Zero().eval();
         } else if constexpr (fall_n::vtk::detail::is_beam_element<ElementT>::value) {
             return Eigen::Vector<double, 12>::Zero().eval();

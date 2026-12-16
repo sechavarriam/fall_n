@@ -108,7 +108,7 @@ class ShiftedHeavisideSolidElement {
 public:
     using kinematic_policy_type = KinematicPolicy;
     using MaterialT = Material<MaterialPolicy>;
-    using MaterialPointT = MaterialPoint<MaterialPolicy>;
+    using MaterialPointT = elem::MaterialPoint<MaterialPolicy>;
     using StateVariableT = typename MaterialPolicy::StateVariableT;
 
     struct InternalState {

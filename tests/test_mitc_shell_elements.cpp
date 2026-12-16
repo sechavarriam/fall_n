@@ -66,8 +66,8 @@ struct MITC4Fixture {
     }
 
     auto make_original() { return ShellElement<fall_n::mat::Shell3D>{&geom, material}; }
-    auto make_mitc4() { return MITC4Shell<>{&geom, material}; }
-    auto make_corot_mitc4() { return MITC4Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>{&geom, material}; }
+    auto make_mitc4() { return fall_n::elem::MITC4Shell<>{&geom, material}; }
+    auto make_corot_mitc4() { return fall_n::elem::MITC4Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>{&geom, material}; }
 };
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -101,8 +101,8 @@ struct MITC9Fixture {
         geom.set_plex_id(0);
     }
 
-    auto make_element() { return MITC9Shell<>{&geom, material}; }
-    auto make_corot() { return MITC9Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>{&geom, material}; }
+    auto make_element() { return fall_n::elem::MITC9Shell<>{&geom, material}; }
+    auto make_corot() { return fall_n::elem::MITC9Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>{&geom, material}; }
 };
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -149,8 +149,8 @@ struct MITC16Fixture {
         geom.set_plex_id(0);
     }
 
-    auto make_element() { return MITC16Shell<>{&geom, material}; }
-    auto make_corot() { return MITC16Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>{&geom, material}; }
+    auto make_element() { return fall_n::elem::MITC16Shell<>{&geom, material}; }
+    auto make_corot() { return fall_n::elem::MITC16Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>{&geom, material}; }
 };
 
 // A free shell has 6 zero eigenvalues (rigid body modes) and no negative ones.
@@ -510,15 +510,15 @@ void check_in_plane_rigid_rotations() {
 
 
 TEST_CASE("MITC4 rigid rotations about in-plane axes are force-free on a distorted tilted element") {
-    check_in_plane_rigid_rotations<DistortedTiltedShellFixture<2, MITC4Shell<>>>();
+    check_in_plane_rigid_rotations<DistortedTiltedShellFixture<2, fall_n::elem::MITC4Shell<>>>();
 }
 
 TEST_CASE("MITC9 rigid rotations about in-plane axes are force-free on a distorted tilted element") {
-    check_in_plane_rigid_rotations<DistortedTiltedShellFixture<3, MITC9Shell<>>>();
+    check_in_plane_rigid_rotations<DistortedTiltedShellFixture<3, fall_n::elem::MITC9Shell<>>>();
 }
 
 TEST_CASE("MITC16 rigid rotations about in-plane axes are force-free on a distorted tilted element") {
-    check_in_plane_rigid_rotations<DistortedTiltedShellFixture<4, MITC16Shell<>>>();
+    check_in_plane_rigid_rotations<DistortedTiltedShellFixture<4, fall_n::elem::MITC16Shell<>>>();
 }
 
 TEST_CASE("plain shell rigid rotations about in-plane axes are force-free on a distorted tilted element") {
@@ -634,15 +634,15 @@ void check_corotational_rigid_rotation_about_normal() {
 
 
 TEST_CASE("MITC4 internal force equals K u with drilling rotations on a distorted tilted element") {
-    check_internal_force_is_K_u<DistortedTiltedShellFixture<2, MITC4Shell<>>>();
+    check_internal_force_is_K_u<DistortedTiltedShellFixture<2, fall_n::elem::MITC4Shell<>>>();
 }
 
 TEST_CASE("MITC9 internal force equals K u with drilling rotations on a distorted tilted element") {
-    check_internal_force_is_K_u<DistortedTiltedShellFixture<3, MITC9Shell<>>>();
+    check_internal_force_is_K_u<DistortedTiltedShellFixture<3, fall_n::elem::MITC9Shell<>>>();
 }
 
 TEST_CASE("MITC16 internal force equals K u with drilling rotations on a distorted tilted element") {
-    check_internal_force_is_K_u<DistortedTiltedShellFixture<4, MITC16Shell<>>>();
+    check_internal_force_is_K_u<DistortedTiltedShellFixture<4, fall_n::elem::MITC16Shell<>>>();
 }
 
 TEST_CASE("plain shell internal force equals K u with drilling rotations on a distorted tilted element") {
@@ -651,28 +651,28 @@ TEST_CASE("plain shell internal force equals K u with drilling rotations on a di
 }
 
 TEST_CASE("corotational MITC4 tangent matches the internal force along the rotations") {
-    check_corotational_rotation_columns<DistortedTiltedShellFixture<2, MITC4Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
+    check_corotational_rotation_columns<DistortedTiltedShellFixture<2, fall_n::elem::MITC4Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
 }
 
 TEST_CASE("corotational MITC9 tangent matches the internal force along the rotations") {
-    check_corotational_rotation_columns<DistortedTiltedShellFixture<3, MITC9Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
+    check_corotational_rotation_columns<DistortedTiltedShellFixture<3, fall_n::elem::MITC9Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
 }
 
 TEST_CASE("corotational MITC16 tangent matches the internal force along the rotations") {
-    check_corotational_rotation_columns<DistortedTiltedShellFixture<4, MITC16Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
+    check_corotational_rotation_columns<DistortedTiltedShellFixture<4, fall_n::elem::MITC16Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
 }
 
 TEST_CASE("corotational MITC4 rigid rotation about the normal is force-free on a distorted tilted element") {
     check_corotational_rigid_rotation_about_normal<
-        DistortedTiltedShellFixture<2, MITC4Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
+        DistortedTiltedShellFixture<2, fall_n::elem::MITC4Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
 }
 
 TEST_CASE("corotational MITC9 rigid rotation about the normal is force-free on a distorted tilted element") {
     check_corotational_rigid_rotation_about_normal<
-        DistortedTiltedShellFixture<3, MITC9Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
+        DistortedTiltedShellFixture<3, fall_n::elem::MITC9Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
 }
 
 TEST_CASE("corotational MITC16 rigid rotation about the normal is force-free on a distorted tilted element") {
     check_corotational_rigid_rotation_about_normal<
-        DistortedTiltedShellFixture<4, MITC16Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
+        DistortedTiltedShellFixture<4, fall_n::elem::MITC16Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
 }

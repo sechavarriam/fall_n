@@ -346,7 +346,7 @@ MeshNodes build_tet_mesh(fall_n::Domain<3>& D, const VertexGrid& g) {
 
 // Solves the solid patch on D and checks nodes and integration points.
 void run_continuum_patch(fall_n::Domain<3>& D, const MeshNodes& mesh) {
-    using ModelT  = Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, 3>;
+    using ModelT  = fall_n::Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, 3>;
     using SolverT = fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>;
 
     fall_n::mat::ContinuumIsotropicElasticMaterial site{kE, kNu};
@@ -423,7 +423,7 @@ Vec3 line_origin() { return Vec3(0.3, -0.2, 0.1); }
 // Straight chain of NN-node bars along the axis; node id = e (NN - 1) + local index.
 template <std::size_t NN>
 void run_truss_patch(const std::vector<double>& s) {
-    using ModelT  = Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, 3, MultiElementPolicy>;
+    using ModelT  = fall_n::Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, 3, MultiElementPolicy>;
     using SolverT = fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, fall_n::kin::SmallStrain,
                                               3, MultiElementPolicy>;
 
@@ -449,10 +449,10 @@ void run_truss_patch(const std::vector<double>& s) {
     D.build();
 
     fall_n::Material<fall_n::mat::Uniaxial> bar{fall_n::mat::UniaxialIsotropicElasticMaterial{kE}, fall_n::mat::ElasticUpdate{}};
-    std::vector<FEM_Element> elements;
+    std::vector<fall_n::elem::FEM_Element> elements;
     elements.reserve(ne);
     for (std::size_t e = 0; e < ne; ++e) {
-        elements.emplace_back(TrussElement<3, NN>{&D.cell(e), bar, kTrussArea});
+        elements.emplace_back(fall_n::elem::TrussElement<3, NN>{&D.cell(e), bar, kTrussArea});
     }
     ModelT model{D, std::move(elements)};
 
@@ -570,7 +570,7 @@ std::vector<double> build_beam_chain(fall_n::Domain<3>& D, const std::vector<dou
 template <typename ElemT, typename KinematicT, std::size_t N, typename IntegratorT>
 void run_beam_patch(const BeamField& field) {
     using PolicyT = SingleElementPolicy<ElemT>;
-    using ModelT  = Model<fall_n::mat::Timoshenko3D, KinematicT, 6, PolicyT>;
+    using ModelT  = fall_n::Model<fall_n::mat::Timoshenko3D, KinematicT, 6, PolicyT>;
     using SolverT = fall_n::NonlinearAnalysis<fall_n::mat::Timoshenko3D, KinematicT, 6, PolicyT>;
 
     const Vec3 t = line_axis();
@@ -814,7 +814,7 @@ std::array<double, 8> shell_resultants(const std::array<double, 8>& e) {
 template <typename ElemT, std::size_t P>
 void run_shell_patch(const Plate& plate, const ShellField& field) {
     using PolicyT = SingleElementPolicy<ElemT>;
-    using ModelT  = Model<fall_n::mat::Shell3D, fall_n::kin::shell::SmallRotation, 6, PolicyT>;
+    using ModelT  = fall_n::Model<fall_n::mat::Shell3D, fall_n::kin::shell::SmallRotation, 6, PolicyT>;
     using SolverT =
         fall_n::NonlinearAnalysis<fall_n::mat::Shell3D, fall_n::kin::shell::SmallRotation, 6, PolicyT>;
 
@@ -977,7 +977,7 @@ TEST_CASE("three-node trusses with off-centre middle nodes reproduce a linear fi
 
 TEST_CASE("two-node beam with one section point reproduces rigid motion, stretching, bending "
           "and twist") {
-    run_beam_patch<BeamElement<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>, fall_n::kin::beam::SmallRotation, 2,
+    run_beam_patch<fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>, fall_n::kin::beam::SmallRotation, 2,
                    fall_n::gauss::Legendre<1>>(general_beam_field());
 }
 
@@ -985,22 +985,22 @@ TEST_CASE("two-node beam with two section points reproduces rigid motion, stretc
           "twist") {
     // Two points integrate the shear of a bending field away from the midpoint, where it
     // is not zero; bending is left to the one-point rule above.
-    run_beam_patch<BeamElement<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>, fall_n::kin::beam::SmallRotation, 2,
+    run_beam_patch<fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>, fall_n::kin::beam::SmallRotation, 2,
                    fall_n::gauss::Legendre<2>>(twist_beam_field());
 }
 
 TEST_CASE("two-node TimoshenkoBeamN reproduces rigid motion, stretching, bending and twist") {
-    run_beam_patch<TimoshenkoBeamN<2>, fall_n::kin::SmallStrain, 2,
+    run_beam_patch<fall_n::elem::TimoshenkoBeamN<2>, fall_n::kin::SmallStrain, 2,
                    fall_n::gauss::Legendre<1>>(general_beam_field());
 }
 
 TEST_CASE("three-node TimoshenkoBeamN reproduces rigid motion, stretching, bending and twist") {
-    run_beam_patch<TimoshenkoBeamN<3>, fall_n::kin::SmallStrain, 3,
+    run_beam_patch<fall_n::elem::TimoshenkoBeamN<3>, fall_n::kin::SmallStrain, 3,
                    fall_n::gauss::Legendre<2>>(general_beam_field());
 }
 
 TEST_CASE("four-node TimoshenkoBeamN reproduces rigid motion, stretching, bending and twist") {
-    run_beam_patch<TimoshenkoBeamN<4>, fall_n::kin::SmallStrain, 4,
+    run_beam_patch<fall_n::elem::TimoshenkoBeamN<4>, fall_n::kin::SmallStrain, 4,
                    fall_n::gauss::Legendre<3>>(general_beam_field());
 }
 
@@ -1010,30 +1010,30 @@ TEST_CASE("four-node TimoshenkoBeamN reproduces rigid motion, stretching, bendin
 
 TEST_CASE("MITC4 shell reproduces a membrane field with rigid motion on a distorted mesh") {
     const Plate plate = make_plate(3);
-    run_shell_patch<MITC4Shell<>, 1>(plate, membrane_field(plate));
+    run_shell_patch<fall_n::elem::MITC4Shell<>, 1>(plate, membrane_field(plate));
 }
 
 TEST_CASE("MITC9 shell reproduces a membrane field with rigid motion on a distorted mesh") {
     const Plate plate = make_plate(2);
-    run_shell_patch<MITC9Shell<>, 2>(plate, membrane_field(plate));
+    run_shell_patch<fall_n::elem::MITC9Shell<>, 2>(plate, membrane_field(plate));
 }
 
 TEST_CASE("MITC16 shell reproduces a membrane field with rigid motion on a distorted mesh") {
     const Plate plate = make_plate(2);
-    run_shell_patch<MITC16Shell<>, 3>(plate, membrane_field(plate));
+    run_shell_patch<fall_n::elem::MITC16Shell<>, 3>(plate, membrane_field(plate));
 }
 
 TEST_CASE("MITC4 shell reproduces a constant-curvature field on a distorted mesh") {
     const Plate plate = make_plate(3);
-    run_shell_patch<MITC4Shell<>, 1>(plate, bending_field(plate));
+    run_shell_patch<fall_n::elem::MITC4Shell<>, 1>(plate, bending_field(plate));
 }
 
 TEST_CASE("MITC9 shell reproduces a constant-curvature field on a distorted mesh") {
     const Plate plate = make_plate(2);
-    run_shell_patch<MITC9Shell<>, 2>(plate, bending_field(plate));
+    run_shell_patch<fall_n::elem::MITC9Shell<>, 2>(plate, bending_field(plate));
 }
 
 TEST_CASE("MITC16 shell reproduces a constant-curvature field on a distorted mesh") {
     const Plate plate = make_plate(2);
-    run_shell_patch<MITC16Shell<>, 3>(plate, bending_field(plate));
+    run_shell_patch<fall_n::elem::MITC16Shell<>, 3>(plate, bending_field(plate));
 }

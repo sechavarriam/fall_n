@@ -24,6 +24,8 @@
 #include <fall_n/mat/DeformationLaw.hh>
 #include <fall_n/kin.hh>
 
+namespace fall_n::elem {
+
 template <typename MaterialPolicy, std::size_t ndof,
           typename KinematicPolicy = fall_n::kin::SmallStrain>
     requires fall_n::kin::FamilyRuntimeKinematicPolicy<
@@ -184,13 +186,13 @@ public:
       }
   }
 
-  std::vector<fall_n::mat::GaussFieldRecord> collect_gauss_fields(Vec u_local) const {
-      std::vector<fall_n::mat::GaussFieldRecord> records;
+  std::vector<GaussFieldRecord> collect_gauss_fields(Vec u_local) const {
+      std::vector<GaussFieldRecord> records;
       records.reserve(material_points_.size());
       const Eigen::VectorXd u_e = reported_stress_input(u_local);
       for (std::size_t gp = 0; gp < material_points_.size(); ++gp) {
           const auto& mp = material_points_[gp];
-          fall_n::mat::GaussFieldRecord rec;
+          GaussFieldRecord rec;
 
           const auto& state = mp.strain();
           rec.strain.assign(state.data(), state.data() + num_strains);
@@ -601,6 +603,8 @@ public:
 
   ~ContinuumElement() = default;
 }; // ContinuumElement
+
+}  // namespace fall_n::elem
 
 
 #endif // FN_CONTINUUM_ELEMENT

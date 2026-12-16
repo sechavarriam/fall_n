@@ -145,7 +145,7 @@ class BasicNonlinearSubModelEvolver {
     using Policy = mat::Solid3D;
     using KinematicPolicy = KinematicPolicyT;
     static constexpr std::size_t NDOF = 3;
-    using ContElem   = ContinuumElement<Policy, NDOF, KinematicPolicy>;
+    using ContElem   = elem::ContinuumElement<Policy, NDOF, KinematicPolicy>;
     using MixedModel = Model<Policy, KinematicPolicy, NDOF, MultiElementPolicy>;
     using StateOps = PersistentLocalStateOps<MixedModel>;
     using BoundaryConditionApplicator =
@@ -2146,7 +2146,7 @@ private:
         Material<Policy> mat = concrete_factory_->create();
 
         // Build element list (ContinuumElement for hex + TrussElement for rebar)
-        std::vector<FEM_Element> elems;
+        std::vector<elem::FEM_Element> elems;
 
         const std::size_t rebar_first = sub_->has_rebar()
             ? sub_->rebar_range.first : sub_->domain.num_cells();
@@ -2173,10 +2173,10 @@ private:
                 double area = sub_->rebar_areas[bar_idx / static_cast<std::size_t>(nz)];
                 if (sub_->rebar_line_num_nodes == 3) {
                     elems.emplace_back(
-                        TrussElement<3, 3>{&geom, steel_mat, area});
+                        elem::TrussElement<3, 3>{&geom, steel_mat, area});
                 } else {
                     elems.emplace_back(
-                        TrussElement<3>{&geom, steel_mat, area});
+                        elem::TrussElement<3>{&geom, steel_mat, area});
                 }
                 ++bar_idx;
             }

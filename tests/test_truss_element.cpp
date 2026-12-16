@@ -72,8 +72,8 @@ struct TrussTestFixture {
         domain.build();
     }
 
-    TrussElement<3> make_truss(fall_n::Material<fall_n::mat::Uniaxial> mat) {
-        return TrussElement<3>{&domain.cell(0), std::move(mat), area};
+    fall_n::elem::TrussElement<3> make_truss(fall_n::Material<fall_n::mat::Uniaxial> mat) {
+        return fall_n::elem::TrussElement<3>{&domain.cell(0), std::move(mat), area};
     }
 };
 
@@ -99,9 +99,9 @@ struct QuadraticTrussTestFixture {
         domain.build();
     }
 
-    TrussElement<3, 3> make_truss(fall_n::Material<fall_n::mat::Uniaxial> mat)
+    fall_n::elem::TrussElement<3, 3> make_truss(fall_n::Material<fall_n::mat::Uniaxial> mat)
     {
-        return TrussElement<3, 3>{&domain.cell(0), std::move(mat), area};
+        return fall_n::elem::TrussElement<3, 3>{&domain.cell(0), std::move(mat), area};
     }
 };
 
@@ -110,9 +110,9 @@ struct QuadraticTrussTestFixture {
 //  Concept satisfaction (compile time)
 // =============================================================================
 
-static_assert(FiniteElement<TrussElement<3>>,
+static_assert(fall_n::FiniteElement<fall_n::elem::TrussElement<3>>,
     "TrussElement<3> must satisfy FiniteElement");
-static_assert(FiniteElement<TrussElement<2>>,
+static_assert(fall_n::FiniteElement<fall_n::elem::TrussElement<2>>,
     "TrussElement<2> must satisfy FiniteElement");
 
 
@@ -626,7 +626,7 @@ TEST_CASE("FEM_Element wrapping") {
     auto truss = fix.make_truss(make_elastic_steel());
 
     // Wrap in type-erased FEM_Element
-    FEM_Element fem{std::move(truss)};
+    fall_n::elem::FEM_Element fem{std::move(truss)};
 
     CHECK(fem.num_nodes() == 2);
     CHECK(fem.num_integration_points() == 2);

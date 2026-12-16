@@ -143,11 +143,11 @@ static constexpr int    COUPLING_START_STEP = 3;
 
 // ── Type aliases ─────────────────────────────────────────────────────────────
 static constexpr std::size_t NDOF = 6;
-using StructPolicy = SingleElementPolicy<StructuralElement>;
+using StructPolicy = SingleElementPolicy<elem::StructuralElement>;
 using StructModel  = Model<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
 using DynSolver    = fall_n::DynamicAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
-using BeamElemT    = BeamElement<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
-using ShellElemT   = MITC16Shell<>;
+using BeamElemT    = elem::BeamElement<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
+using ShellElemT   = elem::MITC16Shell<>;
 
 } // anonymous namespace
 
@@ -310,13 +310,13 @@ int main(int argc, char* argv[]) {
 
     std::vector<const mesh::Cell<3>*> shell_geoms;
 
-    auto builder = StructuralModelBuilder<
+    auto builder = elem::StructuralModelBuilder<
         BeamElemT, ShellElemT,
         mat::Timoshenko3D, mat::Shell3D>{};
     builder.set_frame_material("Columns", col_mat);
     builder.set_shell_material("Slabs",   slab_mat);
 
-    std::vector<StructuralElement> elements =
+    std::vector<elem::StructuralElement> elements =
         builder.build_elements(domain, &shell_geoms);
 
     StructModel model{domain, std::move(elements)};

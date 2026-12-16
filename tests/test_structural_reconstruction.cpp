@@ -32,7 +32,7 @@ struct BeamFixture {
     }
 
     auto make_beam() {
-        return BeamElement<fall_n::mat::Timoshenko3D, 3>{&geom, mat};
+        return fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3>{&geom, mat};
     }
 };
 
@@ -71,7 +71,7 @@ TEST_CASE("beam reconstruction matches section theory") {
     u[10] = 0.04;  // theta_y at node 2 -> curvature_y = 0.02
 
     using Policy =
-        fall_n::reconstruction::StructuralReductionPolicy<BeamElement<fall_n::mat::Timoshenko3D, 3>>;
+        fall_n::reconstruction::StructuralReductionPolicy<fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3>>;
     const auto site = Policy::material_site(beam, u, 0);
     const auto field = Policy::reconstruct_section_point(beam, u, site, 0.0, 0.5);
 
@@ -100,7 +100,7 @@ TEST_CASE("a fiber section of one elastic material reconstructs the stresses of 
         fall_n::mat::InelasticMaterial<fall_n::mat::FiberSection3D>{
             fall_n::mat::FiberSection3D{G, k, k, 0.1, std::move(fibers)}},
         fall_n::mat::InelasticUpdate{}};
-    BeamElement<fall_n::mat::Timoshenko3D, 3> fiber_beam{&fixture.geom, fiber_material};
+    fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3> fiber_beam{&fixture.geom, fiber_material};
 
     Eigen::Vector<double, 12> u = Eigen::Vector<double, 12>::Zero();
     u[6] = 0.02;    // axial strain
@@ -110,7 +110,7 @@ TEST_CASE("a fiber section of one elastic material reconstructs the stresses of 
     u[11] = 0.05;   // curvature about z
 
     using Policy =
-        fall_n::reconstruction::StructuralReductionPolicy<BeamElement<fall_n::mat::Timoshenko3D, 3>>;
+        fall_n::reconstruction::StructuralReductionPolicy<fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3>>;
     const auto exact_site = Policy::material_site(exact, u, 0);
     const auto fiber_site = Policy::material_site(fiber_beam, u, 0);
     const auto a = Policy::reconstruct_section_point(exact, u, exact_site, 0.3, -0.4);
@@ -139,12 +139,12 @@ TEST_CASE("a fiber section without shear stiffness reconstructs zero shear stres
         fall_n::mat::InelasticMaterial<fall_n::mat::FiberSection3D>{
             fall_n::mat::FiberSection3D{0.0, 5.0 / 6.0, 5.0 / 6.0, 0.1, std::move(fibers)}},
         fall_n::mat::InelasticUpdate{}};
-    BeamElement<fall_n::mat::Timoshenko3D, 3> beam{&fixture.geom, fiber_material};
+    fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3> beam{&fixture.geom, fiber_material};
 
     Eigen::Vector<double, 12> u = Eigen::Vector<double, 12>::Zero();
     u[7] = 0.03;
     using Policy =
-        fall_n::reconstruction::StructuralReductionPolicy<BeamElement<fall_n::mat::Timoshenko3D, 3>>;
+        fall_n::reconstruction::StructuralReductionPolicy<fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3>>;
     const auto site = Policy::material_site(beam, u, 0);
     const auto field = Policy::reconstruct_section_point(beam, u, site, 0.1, 0.1);
     CHECK(field.stress_xy == 0.0);

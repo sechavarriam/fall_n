@@ -68,7 +68,7 @@ TEST_CASE("DMPlex lives on PETSC_COMM_WORLD") {
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
-    Model<fall_n::mat::Solid3D> M{D, mat};
+    fall_n::Model<fall_n::mat::Solid3D> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -95,7 +95,7 @@ TEST_CASE("local and global vector scatter") {
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
-    Model<fall_n::mat::Solid3D> M{D, mat};
+    fall_n::Model<fall_n::mat::Solid3D> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -144,7 +144,7 @@ TEST_CASE("stiffness is assembled through the local-to-global mapping") {
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
-    Model<fall_n::mat::Solid3D> M{D, mat};
+    fall_n::Model<fall_n::mat::Solid3D> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -230,7 +230,7 @@ TEST_CASE("SNES solve on PETSC_COMM_WORLD") {
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
     fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
-    Model<Policy> M{D, mat};
+    fall_n::Model<Policy> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -270,7 +270,7 @@ TEST_CASE("TS solve on PETSC_COMM_WORLD") {
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
     fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
-    Model<Policy> M{D, mat};
+    fall_n::Model<Policy> M{D, mat};
     M.fix_x(0.0);
     M.setup();
     M.set_density(rho);
@@ -312,7 +312,7 @@ TEST_CASE("consistent mass is assembled through the local-to-global mapping") {
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{E_mod, nu};
     fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
-    Model<Policy> M{D, mat};
+    fall_n::Model<Policy> M{D, mat};
     M.fix_x(0.0);
     M.setup();
     M.set_density(rho);

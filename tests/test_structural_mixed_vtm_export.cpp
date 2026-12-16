@@ -21,7 +21,7 @@
 
 namespace {
 
-using BeamElem = BeamElement<fall_n::mat::Timoshenko3D, 3>;
+using BeamElem = fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3>;
 using ShellElem = ShellElement<fall_n::mat::Shell3D>;
 
 struct BeamFixture {
@@ -70,9 +70,9 @@ struct ShellFixture {
 };
 
 struct MockMixedModel {
-    using element_type = StructuralElement;
+    using element_type = fall_n::elem::StructuralElement;
 
-    std::vector<StructuralElement> elements_{};
+    std::vector<fall_n::elem::StructuralElement> elements_{};
 
     const auto& elements() const noexcept { return elements_; }
     Vec state_vector() const noexcept { return nullptr; }
@@ -129,11 +129,11 @@ TEST_CASE("structural multiblock writer emits the axis, surface, section and mat
         using ElementT = std::remove_cvref_t<decltype(element)>;
         if constexpr (std::same_as<ElementT, BeamElem>) {
             return beam_u;
-        } else if constexpr (std::same_as<ElementT, TimoshenkoBeamN<2>>) {
+        } else if constexpr (std::same_as<ElementT, fall_n::elem::TimoshenkoBeamN<2>>) {
             return Eigen::Vector<double, 12>::Zero();
-        } else if constexpr (std::same_as<ElementT, TimoshenkoBeamN<3>>) {
+        } else if constexpr (std::same_as<ElementT, fall_n::elem::TimoshenkoBeamN<3>>) {
             return Eigen::Vector<double, 18>::Zero();
-        } else if constexpr (std::same_as<ElementT, TimoshenkoBeamN<4>>) {
+        } else if constexpr (std::same_as<ElementT, fall_n::elem::TimoshenkoBeamN<4>>) {
             return Eigen::Vector<double, 24>::Zero();
         } else if constexpr (fall_n::vtk::detail::is_beam_element<ElementT>::value) {
             return Eigen::Vector<double, 12>::Zero();

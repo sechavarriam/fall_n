@@ -57,6 +57,8 @@
 #include <fall_n/Material.hh>
 
 
+namespace fall_n::elem {
+
 template <typename BeamPolicy,
           std::size_t Dim = BeamPolicy::dim,
           typename KinematicPolicy = fall_n::kin::beam::SmallRotation,
@@ -629,6 +631,8 @@ static_assert(FiniteElement<BeamElement<fall_n::mat::Timoshenko2D, 2>>,
 // 3D Timoshenko beam
 static_assert(FiniteElement<BeamElement<fall_n::mat::Timoshenko3D, 3>>,
     "BeamElement<TimoshenkoBeam3D, 3> must satisfy FiniteElement");
+
+}  // namespace fall_n::elem
 
 
 #endif // FALL_N_BEAM_ELEMENT_HH

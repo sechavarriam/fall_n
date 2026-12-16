@@ -47,7 +47,7 @@ struct Beam2DFixture {
     }
 
     auto make_beam() {
-        return BeamElement<fall_n::mat::Timoshenko2D, 2>{&geom, mat};
+        return fall_n::elem::BeamElement<fall_n::mat::Timoshenko2D, 2>{&geom, mat};
     }
 };
 
@@ -74,7 +74,7 @@ struct Beam3DFixture {
     }
 
     auto make_beam() {
-        return BeamElement<fall_n::mat::Timoshenko3D, 3>{&geom, mat};
+        return fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3>{&geom, mat};
     }
 };
 
@@ -102,7 +102,7 @@ struct Beam2DVertexFixture {
     }
 
     auto make_beam() {
-        return BeamElement<fall_n::mat::Timoshenko2D, 2>{&geom, mat};
+        return fall_n::elem::BeamElement<fall_n::mat::Timoshenko2D, 2>{&geom, mat};
     }
 };
 
@@ -306,7 +306,7 @@ TEST_CASE("corotational P-delta term of a stretched 3D beam matches a finite dif
     // translations. Those entries must match the derivative of the internal
     // force. With the term L times too large they missed it by about 1.5 %.
     Beam3DFixture f(0.0, 0.0, 0.0, 2.0, 0.0, 0.0);
-    BeamElement<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational> cr{&f.geom, f.mat};
+    fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational> cr{&f.geom, f.mat};
 
     Eigen::VectorXd u = Eigen::VectorXd::Zero(12);
     u[6] = 0.01;
@@ -327,7 +327,7 @@ TEST_CASE("2D corotational tangent at rest matches a finite difference") {
     // one: its internal force has to resist a transverse displacement, not
     // amplify it.
     Beam2DFixture f(0.0, 0.0, 2.0, 0.0);
-    BeamElement<fall_n::mat::Timoshenko2D, 2, fall_n::kin::beam::Corotational> cr{&f.geom, f.mat};
+    fall_n::elem::BeamElement<fall_n::mat::Timoshenko2D, 2, fall_n::kin::beam::Corotational> cr{&f.geom, f.mat};
 
     const Eigen::VectorXd u = Eigen::VectorXd::Zero(6);
     const Eigen::MatrixXd K = cr.compute_tangent_stiffness_matrix(u);

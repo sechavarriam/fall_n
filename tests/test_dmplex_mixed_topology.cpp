@@ -8,11 +8,11 @@
 
 namespace {
 
-using BeamElem = BeamElement<fall_n::mat::Timoshenko3D, 3>;
+using BeamElem = fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3>;
 using ShellElem = ShellElement<fall_n::mat::Shell3D>;
-using StructuralPolicy = SingleElementPolicy<StructuralElement>;
+using StructuralPolicy = SingleElementPolicy<fall_n::elem::StructuralElement>;
 using StructuralModel =
-    Model<fall_n::mat::Timoshenko3D, fall_n::kin::SmallStrain, 6, StructuralPolicy>;
+    fall_n::Model<fall_n::mat::Timoshenko3D, fall_n::kin::SmallStrain, 6, StructuralPolicy>;
 
 // One two-node beam and one four-node shell sharing an edge.
 fall_n::Domain<3> make_mixed_domain() {

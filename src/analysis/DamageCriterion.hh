@@ -103,14 +103,14 @@ public:
     /// @param u_local        PETSc local displacement vector (current state).
     /// @return               Damage info with index, critical GP, and fiber.
     [[nodiscard]] virtual ElementDamageInfo evaluate_element(
-        const StructuralElement& elem,
+        const elem::StructuralElement& elem,
         std::size_t elem_index,
         Vec u_local) const = 0;
 
     /// Evaluate all fibers in an element, returning per-fiber damage info.
     /// Default implementation returns empty (not all criteria need fiber detail).
     [[nodiscard]] virtual std::vector<FiberDamageInfo> evaluate_fibers(
-        const StructuralElement& /*elem*/,
+        const elem::StructuralElement& /*elem*/,
         std::size_t /*elem_index*/,
         Vec /*u_local*/) const
     {
@@ -144,7 +144,7 @@ public:
     }
 
     [[nodiscard]] ElementDamageInfo evaluate_element(
-        const StructuralElement& elem,
+        const elem::StructuralElement& elem,
         std::size_t elem_index,
         Vec /*u_local*/) const override
     {
@@ -169,7 +169,7 @@ public:
     }
 
     [[nodiscard]] std::vector<FiberDamageInfo> evaluate_fibers(
-        const StructuralElement& elem,
+        const elem::StructuralElement& elem,
         std::size_t elem_index,
         Vec /*u_local*/) const override
     {
@@ -243,7 +243,7 @@ public:
     }
 
     [[nodiscard]] ElementDamageInfo evaluate_element(
-        const StructuralElement& elem,
+        const elem::StructuralElement& elem,
         std::size_t elem_index,
         Vec /*u_local*/) const override
     {
@@ -267,7 +267,7 @@ public:
     }
 
     [[nodiscard]] std::vector<FiberDamageInfo> evaluate_fibers(
-        const StructuralElement& elem,
+        const elem::StructuralElement& elem,
         std::size_t elem_index,
         Vec /*u_local*/) const override
     {
@@ -347,7 +347,7 @@ private:
 
 class CallableDamageCriterion : public DamageCriterion {
     using EvalFn = std::function<ElementDamageInfo(
-        const StructuralElement&, std::size_t, Vec)>;
+        const elem::StructuralElement&, std::size_t, Vec)>;
     std::string name_;
     EvalFn      fn_;
 
@@ -358,7 +358,7 @@ public:
     [[nodiscard]] std::string name() const override { return name_; }
 
     [[nodiscard]] ElementDamageInfo evaluate_element(
-        const StructuralElement& elem,
+        const elem::StructuralElement& elem,
         std::size_t elem_index,
         Vec u_local) const override
     {

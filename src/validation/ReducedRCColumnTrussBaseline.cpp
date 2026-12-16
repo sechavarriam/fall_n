@@ -131,7 +131,7 @@ void validate_custom_protocol(const std::vector<ProtocolPoint>& custom_protocol)
 
 struct QuadraticTrussFixture {
     Domain<3> domain;
-    TrussElement<3, 3> element;
+    elem::TrussElement<3, 3> element;
 
     QuadraticTrussFixture(
         double length_m,

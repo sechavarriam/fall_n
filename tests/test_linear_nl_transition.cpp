@@ -42,7 +42,7 @@ static void create_unit_cube(fall_n::Domain<DIM>& D) {
 }
 
 using Policy = fall_n::mat::Solid3D;
-using ModelT = Model<Policy, fall_n::kin::SmallStrain, NDOF>;
+using ModelT = fall_n::Model<Policy, fall_n::kin::SmallStrain, NDOF>;
 using DynA   = fall_n::DynamicAnalysis<Policy>;
 using NLA    = fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain>;
 

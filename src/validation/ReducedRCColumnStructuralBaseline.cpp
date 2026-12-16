@@ -1302,7 +1302,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
     analysis_timer.start();
 
     using QuadratureT = gauss::FamilyRule<QuadratureFamily, N - 1>;
-    using BeamElemT = TimoshenkoBeamN<N>;
+    using BeamElemT = elem::TimoshenkoBeamN<N>;
     using BeamPolicy = SingleElementPolicy<BeamElemT>;
     using BeamModel =
         Model<mat::Timoshenko3D, kin::SmallStrain, kReducedRCColumnNDoF, BeamPolicy>;

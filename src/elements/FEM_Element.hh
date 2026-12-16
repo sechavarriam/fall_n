@@ -55,6 +55,8 @@
 //
 // =============================================================================
 
+namespace fall_n::elem {
+
 struct GaussPointSnapshot {
     Eigen::Vector3d position{Eigen::Vector3d::Zero()};
     Eigen::Vector<double, 6> stress{Eigen::Vector<double, 6>::Zero()};
@@ -118,13 +120,13 @@ class FEM_Element {
         virtual void   set_density(double /*rho*/)          {}
         virtual void   inject_mass(Mat /*M*/)               {}
         virtual void   set_structural_mass_policy(
-            fall_n::StructuralMassPolicy /*policy*/) {}
-        virtual fall_n::StructuralMassPolicy structural_mass_policy() const {
-            return fall_n::StructuralMassPolicy::consistent;
+            elem::StructuralMassPolicy /*policy*/) {}
+        virtual elem::StructuralMassPolicy structural_mass_policy() const {
+            return elem::StructuralMassPolicy::consistent;
         }
 
         // Post-processing: Gauss-point field export for VTK
-        virtual std::vector<fall_n::mat::GaussFieldRecord>
+        virtual std::vector<GaussFieldRecord>
             collect_gauss_fields(Vec /*u_local*/) const { return {}; }
 
         // Material snapshots without stress recomputation. This preserves
@@ -204,18 +206,18 @@ class FEM_Element {
             if constexpr (requires { element_.inject_mass(M); })
                 element_.inject_mass(M);
         }
-        void set_structural_mass_policy(fall_n::StructuralMassPolicy policy) override {
+        void set_structural_mass_policy(elem::StructuralMassPolicy policy) override {
             if constexpr (requires { element_.set_structural_mass_policy(policy); })
                 element_.set_structural_mass_policy(policy);
         }
-        fall_n::StructuralMassPolicy structural_mass_policy() const override {
+        elem::StructuralMassPolicy structural_mass_policy() const override {
             if constexpr (requires { element_.structural_mass_policy(); })
                 return element_.structural_mass_policy();
             else
-                return fall_n::StructuralMassPolicy::consistent;
+                return elem::StructuralMassPolicy::consistent;
         }
 
-        std::vector<fall_n::mat::GaussFieldRecord>
+        std::vector<GaussFieldRecord>
         collect_gauss_fields(Vec u_local) const override {
             if constexpr (requires { element_.collect_gauss_fields(u_local); })
                 return element_.collect_gauss_fields(u_local);
@@ -393,14 +395,14 @@ public:
     auto density()           const -> double   { return pimpl_->density(); }
     void set_density(double rho)               { pimpl_->set_density(rho); }
     void inject_mass(Mat M)                    { pimpl_->inject_mass(M); }
-    void set_structural_mass_policy(fall_n::StructuralMassPolicy policy)
+    void set_structural_mass_policy(elem::StructuralMassPolicy policy)
     { pimpl_->set_structural_mass_policy(policy); }
-    auto structural_mass_policy() const -> fall_n::StructuralMassPolicy
+    auto structural_mass_policy() const -> elem::StructuralMassPolicy
     { return pimpl_->structural_mass_policy(); }
 
     // Post-processing: type-erased Gauss-point field export
     auto collect_gauss_fields(Vec u_local) const
-        -> std::vector<fall_n::mat::GaussFieldRecord>
+        -> std::vector<GaussFieldRecord>
     {
         return pimpl_->collect_gauss_fields(u_local);
     }
@@ -422,5 +424,7 @@ public:
 // FEM_Element itself satisfies FiniteElement (recursive erasure is valid)
 static_assert(FiniteElement<FEM_Element>,
     "FEM_Element must satisfy the FiniteElement concept");
+
+}  // namespace fall_n::elem
 
 #endif // FALL_N_FEM_ELEMENT_HH

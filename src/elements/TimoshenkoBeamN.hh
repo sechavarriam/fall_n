@@ -72,6 +72,8 @@
 #include <fall_n/geom/LagrangeBasis.hh>
 
 
+namespace fall_n::elem {
+
 template <std::size_t N,
           typename BeamPolicy  = fall_n::mat::Timoshenko3D,
           typename AsmPolicy   = assembly::DirectAssembly>
@@ -116,7 +118,7 @@ class TimoshenkoBeamN {
     mutable std::vector<PetscInt> dof_indices_;
     mutable bool                  dofs_cached_{false};
     double                        density_{0.0};
-    fall_n::StructuralMassPolicy  mass_policy_{fall_n::StructuralMassPolicy::consistent};
+    StructuralMassPolicy  mass_policy_{StructuralMassPolicy::consistent};
 
     void ensure_dof_cache() const noexcept {
         if (dofs_cached_) return;
@@ -517,12 +519,12 @@ public:
     void set_density(double rho) noexcept { density_ = rho; }
     [[nodiscard]] double density() const noexcept { return density_; }
 
-    void set_structural_mass_policy(fall_n::StructuralMassPolicy policy) noexcept
+    void set_structural_mass_policy(StructuralMassPolicy policy) noexcept
     {
         mass_policy_ = policy;
     }
 
-    [[nodiscard]] fall_n::StructuralMassPolicy structural_mass_policy() const noexcept
+    [[nodiscard]] StructuralMassPolicy structural_mass_policy() const noexcept
     {
         return mass_policy_;
     }
@@ -628,11 +630,11 @@ public:
     [[nodiscard]] KMatrixT compute_mass_matrix() const
     {
         switch (mass_policy_) {
-        case fall_n::StructuralMassPolicy::consistent:
+        case StructuralMassPolicy::consistent:
             return compute_consistent_mass_matrix();
-        case fall_n::StructuralMassPolicy::row_sum_lumped:
+        case StructuralMassPolicy::row_sum_lumped:
             return compute_row_sum_lumped_mass_matrix();
-        case fall_n::StructuralMassPolicy::positive_nodal_lumped:
+        case StructuralMassPolicy::positive_nodal_lumped:
             return compute_positive_nodal_lumped_mass_matrix();
         }
         return compute_consistent_mass_matrix();
@@ -692,6 +694,8 @@ static_assert(FiniteElement<TimoshenkoBeamN<3>>,
 
 static_assert(FiniteElement<TimoshenkoBeamN<4>>,
     "TimoshenkoBeamN<4> must satisfy FiniteElement");
+
+}  // namespace fall_n::elem
 
 
 #endif // FALL_N_TIMOSHENKO_BEAM_N_HH

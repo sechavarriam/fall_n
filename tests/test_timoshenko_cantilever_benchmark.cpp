@@ -415,7 +415,7 @@ static void test_2_continuum_tip_load_z() {
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
     // 3. Continuum model: SmallStrain kinematics, 3 DOFs per node (u,v,w)
-    Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
+    fall_n::Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
 
     // 4. Boundary conditions: clamp all DOFs on the x = 0 face
     M.fix_x(0.0);
@@ -500,7 +500,7 @@ static void test_3_continuum_tip_load_y() {
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
-    Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
+    fall_n::Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -554,9 +554,9 @@ static constexpr int NEL_BEAM = 10;                   // 10 linear beam elements
 static constexpr int N_NODES_BEAM = NEL_BEAM + 1;     // 11 nodes (2-node elements)
 
 // Type aliases for the beam model template chain
-using BeamElemType  = TimoshenkoBeamN<2>;                                 // 2-node beam element
+using BeamElemType  = fall_n::elem::TimoshenkoBeamN<2>;                                 // 2-node beam element
 using BeamElemPolicy = SingleElementPolicy<BeamElemType>;                 // single element type
-using BeamModelT = Model<fall_n::mat::Timoshenko3D, fall_n::kin::SmallStrain,
+using BeamModelT = fall_n::Model<fall_n::mat::Timoshenko3D, fall_n::kin::SmallStrain,
                          NDOF_BEAM, BeamElemPolicy>;                      // full model type
 
 static void test_4_beam_N2_tip_load_z() {
@@ -684,9 +684,9 @@ static void test_5_beam_N2_tip_load_y() {
 static constexpr int NEL_QUAD = 5;                        // 5 quadratic elements
 static constexpr int N_NODES_QUAD = 2 * NEL_QUAD + 1;     // 11 nodes
 
-using BeamN3Type    = TimoshenkoBeamN<3>;                              // 3-node beam element
+using BeamN3Type    = fall_n::elem::TimoshenkoBeamN<3>;                              // 3-node beam element
 using BeamN3Policy  = SingleElementPolicy<BeamN3Type>;
-using BeamN3ModelT  = Model<fall_n::mat::Timoshenko3D, fall_n::kin::SmallStrain,
+using BeamN3ModelT  = fall_n::Model<fall_n::mat::Timoshenko3D, fall_n::kin::SmallStrain,
                             NDOF_BEAM, BeamN3Policy>;
 
 static void test_6_beam_N3_tip_load_z() {
@@ -758,7 +758,7 @@ static void test_9_tet4_tip_load_z() {
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
-    Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
+    fall_n::Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
 
     // ─── Diagnostic: check node num_dof propagation ───
     {
@@ -857,7 +857,7 @@ static void test_10_tet4_tip_load_y() {
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
-    Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
+    fall_n::Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
 
     // ─── Diagnostic: check node num_dof propagation ───
     {
@@ -930,7 +930,7 @@ static void test_11_tet10_tip_load_z() {
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
-    Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
+    fall_n::Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -1039,7 +1039,7 @@ static void test_12_tet10_tip_load_y() {
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
-    Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
+    fall_n::Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -1097,7 +1097,7 @@ static void test_7_cross_validation() {
         fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
         fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
-        Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
+        fall_n::Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
         M.fix_x(0.0);
         M.setup();
 
@@ -1199,7 +1199,7 @@ static void test_8_deflection_curve() {
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
-    Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
+    fall_n::Model<fall_n::mat::Solid3D, fall_n::kin::SmallStrain, NDOF_CONT> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 

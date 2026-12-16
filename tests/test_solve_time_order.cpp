@@ -130,7 +130,7 @@ Run integrate(double dt) {
     build_cube(domain);
     fall_n::mat::ContinuumIsotropicElasticMaterial site{young, poisson};
     fall_n::Material<Policy> material{site, fall_n::mat::ElasticUpdate{}};
-    Model<Policy> model{domain, material};
+    fall_n::Model<Policy> model{domain, material};
     for (std::size_t id = 0; id < 8; ++id) {
         if (id != free_node) model.fix_node(id);
     }

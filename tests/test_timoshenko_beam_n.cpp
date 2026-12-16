@@ -52,7 +52,7 @@ struct BeamN2Fixture {
     }
 
     auto make_beam() {
-        return TimoshenkoBeamN<2>{&geom, mat};
+        return fall_n::elem::TimoshenkoBeamN<2>{&geom, mat};
     }
 };
 
@@ -77,7 +77,7 @@ struct RefBeam3DFixture {
     }
 
     auto make_beam() {
-        return BeamElement<fall_n::mat::Timoshenko3D, 3>{&geom, mat};
+        return fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3>{&geom, mat};
     }
 };
 
@@ -116,7 +116,7 @@ struct BeamN3Fixture {
     }
 
     auto make_beam() {
-        return TimoshenkoBeamN<3>{&geom, mat};
+        return fall_n::elem::TimoshenkoBeamN<3>{&geom, mat};
     }
 };
 
@@ -143,7 +143,7 @@ struct BeamN4Fixture {
     }
 
     auto make_beam() {
-        return TimoshenkoBeamN<4>{&geom, mat};
+        return fall_n::elem::TimoshenkoBeamN<4>{&geom, mat};
     }
 };
 
@@ -446,7 +446,7 @@ TEST_CASE("N=2 element rejects a quadrature with the wrong point count") {
     };
     fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
 
-    CHECK_THROWS_AS(static_cast<void>(TimoshenkoBeamN<2>{&geom, mat}), std::invalid_argument);
+    CHECK_THROWS_AS(static_cast<void>(fall_n::elem::TimoshenkoBeamN<2>{&geom, mat}), std::invalid_argument);
 }
 
 // ============================================================================

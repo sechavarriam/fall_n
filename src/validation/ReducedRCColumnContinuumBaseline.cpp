@@ -3067,13 +3067,13 @@ run_reduced_rc_column_continuum_case_result_impl(
             mat::InelasticUpdate{}};
 
     using ContinuumElemT =
-        ContinuumElement<mat::Solid3D, 3, KinematicPolicy>;
+        elem::ContinuumElement<mat::Solid3D, 3, KinematicPolicy>;
     using ModelT =
         Model<mat::Solid3D, KinematicPolicy, 3, MultiElementPolicy>;
     using AnalysisT =
         fall_n::NonlinearAnalysis<mat::Solid3D, KinematicPolicy, 3, MultiElementPolicy>;
 
-    std::vector<FEM_Element> elements;
+    std::vector<elem::FEM_Element> elements;
     elements.reserve(domain.num_cells());
     const bool use_green_lagrange_rebar =
         spec.kinematic_policy_kind !=
@@ -3113,7 +3113,7 @@ run_reduced_rc_column_continuum_case_result_impl(
             (element_index - reinforced.bar_range.first) /
             static_cast<std::size_t>(grid.num_cells_z);
         if (reinforced.num_bar_nodes == 3) {
-            TrussElement<3, 3> truss{
+            elem::TrussElement<3, 3> truss{
                 &domain.cell(element_index),
                 rebar_material,
                 rebar.bars.at(bar_index).area};
@@ -3122,7 +3122,7 @@ run_reduced_rc_column_continuum_case_result_impl(
             continue;
         }
 
-        TrussElement<3, 2> truss{
+        elem::TrussElement<3, 2> truss{
             &domain.cell(element_index),
             rebar_material,
             rebar.bars.at(bar_index).area};
@@ -3137,7 +3137,7 @@ run_reduced_rc_column_continuum_case_result_impl(
             element_index - reinforced.path_range.first;
         const auto& metadata =
             reinforced.segments.at(embedded_index);
-        TrussElement<3, 2> truss{
+        elem::TrussElement<3, 2> truss{
             &domain.cell(element_index),
             transverse_rebar_material,
             metadata.area};

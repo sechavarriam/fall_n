@@ -98,11 +98,11 @@ inline const std::string OUT_ROOT =
 inline constexpr int COUPLING_START_STEP = 1;
 
 static constexpr std::size_t NDOF = 6;
-using StructPolicy = SingleElementPolicy<StructuralElement>;
+using StructPolicy = SingleElementPolicy<elem::StructuralElement>;
 using StructModel  =
     Model<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
-using BeamElemT2 = BeamElement<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
-using ShellElemT = MITC16Shell<>;
+using BeamElemT2 = elem::BeamElement<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
+using ShellElemT = elem::MITC16Shell<>;
 
 inline void write_csv(const std::string& path,
                       const std::vector<StepRecord>& records)

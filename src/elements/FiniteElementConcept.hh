@@ -32,6 +32,8 @@
 #include <cstddef>
 #include <petsc.h>
 
+namespace fall_n {
+
 template <typename E>
 concept FiniteElement = requires(E e, E const ce, Mat K, Vec u, Vec f) {
 
@@ -52,5 +54,7 @@ concept FiniteElement = requires(E e, E const ce, Mat K, Vec u, Vec f) {
     e.commit_material_state(u);
     e.revert_material_state();
 };
+
+}  // namespace fall_n
 
 #endif // FALL_N_FINITE_ELEMENT_CONCEPT_HH

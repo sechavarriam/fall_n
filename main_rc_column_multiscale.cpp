@@ -170,10 +170,10 @@ static constexpr std::size_t HINGE_ELEMENT = 0;
 
 // ── Type aliases (table-driver pattern) ──────────────────────────────────────
 static constexpr std::size_t NDOF = 6;
-using StructPolicy = SingleElementPolicy<StructuralElement>;
+using StructPolicy = SingleElementPolicy<elem::StructuralElement>;
 using StructModel  = Model<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
-using BeamElemT    = BeamElement<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
-using ShellElemT   = MITC16Shell<>;
+using BeamElemT    = elem::BeamElement<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
+using ShellElemT   = elem::MITC16Shell<>;
 using MacroSolver  = fall_n::NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain,
                                        NDOF, StructPolicy>;
 using MacroBridge  = BeamMacroBridge<StructModel, BeamElemT>;
@@ -642,7 +642,7 @@ static int run_column_fe2(const CliOptions& opts)
     const auto col_mat = rc::make_section(
         rc::to_rc_column_section_spec(REFERENCE_SPEC));
 
-    auto builder = StructuralModelBuilder<
+    auto builder = elem::StructuralModelBuilder<
         BeamElemT, ShellElemT,
         mat::Timoshenko3D, mat::Shell3D>{};
     builder.set_frame_material("Columns", col_mat);

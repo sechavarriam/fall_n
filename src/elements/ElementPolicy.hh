@@ -49,7 +49,7 @@ concept ElementPolicyLike = requires {
     typename P::element_type;
     typename P::container_type;
     { P::is_homogeneous } -> std::convertible_to<bool>;
-} && FiniteElement<typename P::element_type>;
+} && fall_n::FiniteElement<typename P::element_type>;
 
 
 // ── SingleElementPolicy ──────────────────────────────────────────────────────
@@ -57,7 +57,7 @@ concept ElementPolicyLike = requires {
 //  Stores elements as vector<ElementT> — direct, no indirection.
 //  ElementT must satisfy FiniteElement.
 
-template <FiniteElement ElementT>
+template <fall_n::FiniteElement ElementT>
 struct SingleElementPolicy {
     using element_type   = ElementT;
     using container_type = std::vector<ElementT>;
@@ -71,8 +71,8 @@ struct SingleElementPolicy {
 //  Any FiniteElement can be emplaced into the container.
 
 struct MultiElementPolicy {
-    using element_type   = FEM_Element;
-    using container_type = std::vector<FEM_Element>;
+    using element_type   = fall_n::elem::FEM_Element;
+    using container_type = std::vector<fall_n::elem::FEM_Element>;
     static constexpr bool is_homogeneous = false;
 };
 
@@ -82,7 +82,7 @@ struct MultiElementPolicy {
 static_assert(ElementPolicyLike<MultiElementPolicy>,
     "MultiElementPolicy must satisfy ElementPolicyLike");
 
-static_assert(ElementPolicyLike<SingleElementPolicy<StructuralElement>>,
+static_assert(ElementPolicyLike<SingleElementPolicy<fall_n::elem::StructuralElement>>,
     "SingleElementPolicy<StructuralElement> must satisfy ElementPolicyLike");
 
 #endif // FALL_N_ELEMENT_POLICY_HH

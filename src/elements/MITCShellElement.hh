@@ -48,6 +48,8 @@
 #include <fall_n/kin.hh>
 #include <fall_n/Material.hh>
 
+namespace fall_n::elem {
+
 template <
     std::size_t       NNodes,
     typename          ShellPolicy,
@@ -701,6 +703,8 @@ static_assert(FiniteElement<MITC16Shell<>>,
 
 static_assert(FiniteElement<MITC4Shell<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>,
     "MITC4Shell with the corotational shell implementation must satisfy FiniteElement");
+
+}  // namespace fall_n::elem
 
 
 #endif // FALL_N_MITC_SHELL_ELEMENT_HH

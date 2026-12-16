@@ -553,7 +553,7 @@ TEST_CASE("shifted Heaviside DOF layout in a model") {
     enriched_mask[0] = true;
     enriched_mask[1] = true;
 
-    Model<fall_n::mat::Solid3D> model{
+    fall_n::Model<fall_n::mat::Solid3D> model{
         domain,
         material,
         [&](fall_n::Domain<3>& dof_domain) {
@@ -643,7 +643,7 @@ TEST_CASE("XFEM solid element on a horizontally cut cell") {
             cohesive);
     }
 
-    using XFEMModel = Model<
+    using XFEMModel = fall_n::Model<
         fall_n::mat::Solid3D,
         fall_n::kin::SmallStrain,
         3,
@@ -738,7 +738,7 @@ TEST_CASE("multi-plane XFEM solid element") {
             cohesive);
     }
 
-    using XFEMModel = Model<
+    using XFEMModel = fall_n::Model<
         fall_n::mat::Solid3D,
         fall_n::kin::SmallStrain,
         3,
@@ -854,7 +854,7 @@ TEST_CASE("total Lagrangian XFEM cohesive surface tangents") {
             options);
     }
 
-    using XFEMModel = Model<
+    using XFEMModel = fall_n::Model<
         fall_n::mat::Solid3D,
         fall_n::kin::TotalLagrangian,
         3,
@@ -1163,7 +1163,7 @@ TEST_CASE("XFEM solid element in a displacement-control solve") {
     }
 
     using XFEMPolicy = SingleElementPolicy<XFEMElement>;
-    using XFEMModel = Model<
+    using XFEMModel = fall_n::Model<
         fall_n::mat::Solid3D,
         fall_n::kin::SmallStrain,
         3,
@@ -1245,7 +1245,7 @@ void check_prescribed_opening(const BilinearCohesiveLawParameters& law,
             crack,
             law);
     }
-    using XFEMModel = Model<
+    using XFEMModel = fall_n::Model<
         fall_n::mat::Solid3D,
         fall_n::kin::SmallStrain,
         3,
@@ -1349,7 +1349,7 @@ void check_direct_tension_bvp(const BilinearCohesiveLawParameters& law,
     }
 
     using XFEMPolicy = SingleElementPolicy<XFEMElement>;
-    using XFEMModel = Model<
+    using XFEMModel = fall_n::Model<
         fall_n::mat::Solid3D,
         fall_n::kin::SmallStrain,
         3,

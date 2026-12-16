@@ -198,7 +198,7 @@ TEST_CASE("SNES single-step solve with commit") {
     fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
-    Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
+    fall_n::Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 
@@ -240,7 +240,7 @@ TEST_CASE("incremental solve commit chain over three steps") {
     fall_n::mat::ContinuumIsotropicElasticMaterial elastic_site{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
-    Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
+    fall_n::Model<Policy, fall_n::kin::SmallStrain, NDOF> M{D, mat};
     M.fix_x(0.0);
     M.setup();
 

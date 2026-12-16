@@ -17,9 +17,9 @@ namespace {
 
 constexpr std::size_t NDOF = 6;
 
-using BeamElem = BeamElement<fall_n::mat::Timoshenko3D, 3>;
-using StructuralPolicy = SingleElementPolicy<StructuralElement>;
-using BeamModel = Model<fall_n::mat::Timoshenko3D, fall_n::kin::SmallStrain, NDOF, StructuralPolicy>;
+using BeamElem = fall_n::elem::BeamElement<fall_n::mat::Timoshenko3D, 3>;
+using StructuralPolicy = SingleElementPolicy<fall_n::elem::StructuralElement>;
+using BeamModel = fall_n::Model<fall_n::mat::Timoshenko3D, fall_n::kin::SmallStrain, NDOF, StructuralPolicy>;
 
 constexpr double NU_RC = 0.20;
 constexpr double FPC   = 30.0;      // MPa = MN/m²

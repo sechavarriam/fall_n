@@ -163,11 +163,11 @@ static constexpr int    COUPLING_START_STEP = 10;      // begin coupling after 1
 
 // ── Type aliases (small-strain, NDOF=6) ─────────────────────────────────────
 static constexpr std::size_t NDOF = 6;
-using StructPolicy = SingleElementPolicy<StructuralElement>;
+using StructPolicy = SingleElementPolicy<elem::StructuralElement>;
 using StructModel  = Model<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
 using DynSolver    = fall_n::DynamicAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
-using BeamElemT    = BeamElement<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
-using ShellElemT   = MITC4Shell<>;
+using BeamElemT    = elem::BeamElement<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
+using ShellElemT   = elem::MITC4Shell<>;
 
 } // anonymous namespace
 
@@ -296,8 +296,8 @@ int main(int argc, char* argv[]) {
     std::println("\n[4] Assembling structural model (frame-only)...");
 
     std::vector<const mesh::Cell<3>*> shell_geoms;
-    std::vector<StructuralElement> elements =
-        StructuralModelBuilder<
+    std::vector<elem::StructuralElement> elements =
+        elem::StructuralModelBuilder<
             BeamElemT, ShellElemT,
             mat::Timoshenko3D, mat::Shell3D>{}
             .set_frame_material("Columns", col_mat)

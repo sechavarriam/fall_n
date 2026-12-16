@@ -252,7 +252,7 @@ void build_hex(fall_n::Domain<3>& D, const Corners& x) {
 }
 
 template <typename Policy>
-using Element = ContinuumElement<fall_n::mat::Solid3D, 3, Policy>;
+using Element = fall_n::elem::ContinuumElement<fall_n::mat::Solid3D, 3, Policy>;
 
 // Element DOF vector of the motion x = F X + c (node-major, three components per node).
 Eigen::VectorXd nodal_motion(const fall_n::mesh::Cell<3>& g, const Mat3& F, const Vec3& c) {
@@ -493,7 +493,7 @@ struct BlockResult {
 // TL, Almansi and sigma for UL).
 template <typename Policy>
 BlockResult solve_block(Law law, const Mat3& F) {
-    using ModelT  = Model<fall_n::mat::Solid3D, Policy, 3>;
+    using ModelT  = fall_n::Model<fall_n::mat::Solid3D, Policy, 3>;
     using SolverT = fall_n::NonlinearAnalysis<fall_n::mat::Solid3D, Policy>;
     constexpr bool total = std::same_as<Policy, fall_n::kin::TotalLagrangian>;
 
@@ -657,8 +657,8 @@ TEST_CASE("stress queries without a displacement vector") {
 
     Element<fall_n::kin::TotalLagrangian> tl{&D.cell(0), material};
     CHECK(tl.reported_stress_input(nullptr).size() == 0);
-    const FEM_Element wrapped{tl};
-    std::vector<GaussPointSnapshot> snapshots;
+    const fall_n::elem::FEM_Element wrapped{tl};
+    std::vector<fall_n::elem::GaussPointSnapshot> snapshots;
     CHECK_NOTHROW(snapshots = wrapped.gauss_point_snapshots(nullptr));
     CHECK(snapshots.size() == tl.num_integration_points());
 

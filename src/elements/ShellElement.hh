@@ -50,7 +50,7 @@ class ShellElement {
 
     using StateVariableT  = typename ShellPolicy::StateVariableT;
     using MaterialT       = fall_n::Material<ShellPolicy>;
-    using MaterialSectionT = MaterialSection<ShellPolicy, dim>;
+    using MaterialSectionT = fall_n::elem::MaterialSection<ShellPolicy, dim>;
 
     static constexpr std::size_t dofs_per_node = 6; // u,v,w,θx,θy,θz
     static constexpr std::size_t n_nodes       = 4;
@@ -786,7 +786,7 @@ public:
 
 // ── FiniteElement concept verification ──────────────────────────────────────
 
-static_assert(FiniteElement<ShellElement<fall_n::mat::Shell3D>>,
+static_assert(fall_n::FiniteElement<ShellElement<fall_n::mat::Shell3D>>,
     "ShellElement<MindlinReissnerShell3D> must satisfy FiniteElement");
 
 

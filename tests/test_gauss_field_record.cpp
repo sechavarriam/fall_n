@@ -13,11 +13,11 @@
 
 namespace {
 
-using fall_n::mat::GaussFieldRecord;
+using fall_n::elem::GaussFieldRecord;
 
-GaussFieldRecord make_record(double first)
+fall_n::elem::GaussFieldRecord make_record(double first)
 {
-    GaussFieldRecord record;
+    fall_n::elem::GaussFieldRecord record;
     record.stress = {1.0, 2.0};
     record.strain = {3.0, 4.0};
     record.pstrain_storage = {first, 2.0, 3.0, 4.0, 5.0, 6.0};
@@ -26,7 +26,7 @@ GaussFieldRecord make_record(double first)
     return record;
 }
 
-bool views_own_storage(const GaussFieldRecord& record)
+bool views_own_storage(const fall_n::elem::GaussFieldRecord& record)
 {
     return record.snapshot.plastic_strain.has_value()
         && record.snapshot.plastic_strain->data() == record.pstrain_storage.data()
@@ -37,9 +37,9 @@ bool views_own_storage(const GaussFieldRecord& record)
 
 TEST_CASE("a copied record views its own plastic strain")
 {
-    auto source = std::make_unique<GaussFieldRecord>(make_record(1.0));
-    const GaussFieldRecord copy{*source};
-    GaussFieldRecord assigned = make_record(9.0);
+    auto source = std::make_unique<fall_n::elem::GaussFieldRecord>(make_record(1.0));
+    const fall_n::elem::GaussFieldRecord copy{*source};
+    fall_n::elem::GaussFieldRecord assigned = make_record(9.0);
     assigned = *source;
 
     REQUIRE(views_own_storage(copy));
@@ -70,12 +70,12 @@ TEST_CASE("self-assignment and assignment between records keep the views")
 TEST_CASE("a moved record keeps the view and a vector of records moves them")
 {
     auto source = make_record(1.0);
-    const GaussFieldRecord moved{std::move(source)};
+    const fall_n::elem::GaussFieldRecord moved{std::move(source)};
     CHECK(views_own_storage(moved));
     // std::vector reallocates by move only when the move cannot throw.
-    CHECK(std::is_nothrow_move_constructible_v<GaussFieldRecord>);
+    CHECK(std::is_nothrow_move_constructible_v<fall_n::elem::GaussFieldRecord>);
 
-    std::vector<GaussFieldRecord> records;
+    std::vector<fall_n::elem::GaussFieldRecord> records;
     for (int i = 0; i < 20; ++i) records.push_back(make_record(i));
     const auto copies = records;
     for (int i = 0; i < 20; ++i) {
@@ -87,15 +87,15 @@ TEST_CASE("a moved record keeps the view and a vector of records moves them")
 
 TEST_CASE("a record without plastic strain, or with a view of other storage, copies it as it is")
 {
-    GaussFieldRecord elastic;
+    fall_n::elem::GaussFieldRecord elastic;
     elastic.stress = {1.0};
-    const GaussFieldRecord elastic_copy{elastic};
+    const fall_n::elem::GaussFieldRecord elastic_copy{elastic};
     CHECK_FALSE(elastic_copy.snapshot.has_plastic_strain());
 
     const std::vector<double> state{0.1, 0.2};
-    GaussFieldRecord external;
+    fall_n::elem::GaussFieldRecord external;
     external.snapshot.plastic_strain = std::span<const double>{state};
-    const GaussFieldRecord external_copy{external};
+    const fall_n::elem::GaussFieldRecord external_copy{external};
     REQUIRE(external_copy.snapshot.has_plastic_strain());
     CHECK(external_copy.snapshot.plastic_strain->data() == state.data());
 }
