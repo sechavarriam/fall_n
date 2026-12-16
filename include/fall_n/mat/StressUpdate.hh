@@ -78,10 +78,103 @@ using RelationType = std::remove_cvref_t<decltype(std::declval<const Constitutiv
 template <typename ConstitutiveSiteT, std::size_t dim>
 using ContinuumKinematicsT = fall_n::kin::Measures<dim>;
 
-/// Stress at a continuum point.
+/// Stress of the law of an instance at x, a strain or a kin::Measures. Nothing changes.
 ///
-/// law.stress(kin, α) for a driven law that reads kin::Measures, law.stress(kin) for any other
-/// law that reads it, and law.stress(make_strain<strain_type>(kin)) otherwise. Nothing changes.
+/// Every stress update evaluates the law through this function and law_tangent. A driven law
+/// receives the α the instance owns, which is the one a commit advances. The choice follows
+/// from the tier of the law and not from the overloads it happens to have, so a driven law that
+/// lacks the overload does not compile instead of answering from the α inside the law object.
+///
+/// \tparam ConstitutiveSiteT  instance type
+/// \tparam ArgumentT  strain type of the law, or a kin::Measures that the law reads
+/// \param site  instance to evaluate
+/// \param x  strain or kinematic carrier
+/// \return  the stress σ
+template <typename ConstitutiveSiteT, typename ArgumentT>
+[[nodiscard]] inline auto law_stress(const ConstitutiveSiteT& site, const ArgumentT& x)
+    -> typename ConstitutiveSiteT::stress_type
+{
+    if constexpr (DrivenLaw<RelationType<ConstitutiveSiteT>>) {
+        return site.law().stress(x, site.state());
+    } else {
+        return site.law().stress(x);
+    }
+}
+
+/// Tangent D of the law of an instance at x, with the α that law_stress reads.
+///
+/// \tparam ConstitutiveSiteT  instance type
+/// \tparam ArgumentT  strain type of the law, or a kin::Measures that the law reads
+/// \param site  instance to evaluate
+/// \param x  strain or kinematic carrier
+/// \return  the tangent D
+template <typename ConstitutiveSiteT, typename ArgumentT>
+[[nodiscard]] inline auto law_tangent(const ConstitutiveSiteT& site, const ArgumentT& x)
+    -> typename ConstitutiveSiteT::tangent_type
+{
+    if constexpr (DrivenLaw<RelationType<ConstitutiveSiteT>>) {
+        return site.law().tangent(x, site.state());
+    } else {
+        return site.law().tangent(x);
+    }
+}
+
+/// True when a law evaluates kin::Measures<dim> itself. Any other law receives the strain
+/// make_strain<strain_type>(kin).
+///
+/// A driven law that reads a Measures has to provide stress(kin, α), tangent(kin, α) and
+/// commit(α, kin) together (checked at compile time). With an overload missing, the point would
+/// ignore the carrier in one of the three operations, or read another α than the committed one.
+///
+/// \tparam Relation  law type
+/// \tparam dim  spatial dimension of the carrier
+template <typename Relation, std::size_t dim>
+[[nodiscard]] consteval bool reads_measures()
+{
+    using measures_type = fall_n::kin::Measures<dim>;
+    constexpr bool plain =
+        requires(const Relation& law, const measures_type& kin) { law.stress(kin); } ||
+        requires(const Relation& law, const measures_type& kin) { law.tangent(kin); };
+
+    if constexpr (DrivenLaw<Relation>) {
+        using state_type = typename Relation::state_type;
+        constexpr bool some =
+            plain ||
+            requires(Relation& law, const measures_type& kin) { law.commit(kin); } ||
+            requires(const Relation& law, const measures_type& kin, const state_type& alpha) {
+                law.stress(kin, alpha);
+            } ||
+            requires(const Relation& law, const measures_type& kin, const state_type& alpha) {
+                law.tangent(kin, alpha);
+            } ||
+            requires(const Relation& law, const measures_type& kin, state_type& alpha) {
+                law.commit(alpha, kin);
+            };
+        constexpr bool all =
+            requires(const Relation& law, const measures_type& kin, state_type& alpha,
+                     const state_type& committed) {
+                law.stress(kin, committed);
+                law.tangent(kin, committed);
+                law.commit(alpha, kin);
+            };
+        static_assert(all || !some,
+                      "A driven law that reads kin::Measures needs stress(kin, alpha), "
+                      "tangent(kin, alpha) and commit(alpha, kin).");
+        return all;
+    } else {
+        constexpr bool all =
+            requires(const Relation& law, const measures_type& kin) {
+                law.stress(kin);
+                law.tangent(kin);
+            };
+        static_assert(all || !plain,
+                      "A law that reads kin::Measures needs both stress(kin) and tangent(kin).");
+        return all;
+    }
+}
+
+/// Stress at a continuum point, of kin when the law reads a kin::Measures and of
+/// make_strain<strain_type>(kin) otherwise. Nothing changes.
 ///
 /// \tparam ConstitutiveSiteT  instance type
 /// \tparam dim  spatial dimension of the carrier
@@ -94,18 +187,10 @@ template <typename ConstitutiveSiteT, std::size_t dim>
     const ContinuumKinematicsT<ConstitutiveSiteT, dim>& kin)
     -> typename ConstitutiveSiteT::stress_type
 {
-    if constexpr (requires {
-        site.algorithmic_state();
-        site.law().stress(kin, site.algorithmic_state());
-    }) {
-        return site.law().stress(kin, site.algorithmic_state());
-    } else if constexpr (requires {
-        site.law().stress(kin);
-    }) {
-        return site.law().stress(kin);
+    if constexpr (reads_measures<RelationType<ConstitutiveSiteT>, dim>()) {
+        return law_stress(site, kin);
     } else {
-        return site.law().stress(
-            make_strain<typename ConstitutiveSiteT::strain_type>(kin));
+        return law_stress(site, make_strain<typename ConstitutiveSiteT::strain_type>(kin));
     }
 }
 
@@ -122,18 +207,10 @@ template <typename ConstitutiveSiteT, std::size_t dim>
     const ContinuumKinematicsT<ConstitutiveSiteT, dim>& kin)
     -> typename ConstitutiveSiteT::tangent_type
 {
-    if constexpr (requires {
-        site.algorithmic_state();
-        site.law().tangent(kin, site.algorithmic_state());
-    }) {
-        return site.law().tangent(kin, site.algorithmic_state());
-    } else if constexpr (requires {
-        site.law().tangent(kin);
-    }) {
-        return site.law().tangent(kin);
+    if constexpr (reads_measures<RelationType<ConstitutiveSiteT>, dim>()) {
+        return law_tangent(site, kin);
     } else {
-        return site.law().tangent(
-            make_strain<typename ConstitutiveSiteT::strain_type>(kin));
+        return law_tangent(site, make_strain<typename ConstitutiveSiteT::strain_type>(kin));
     }
 }
 
@@ -150,10 +227,7 @@ inline void commit_law(
     ConstitutiveSiteT& site,
     const typename ConstitutiveSiteT::strain_type& k)
 {
-    if constexpr (requires {
-        site.algorithmic_state();
-        site.law().commit(site.algorithmic_state(), k);
-    }) {
+    if constexpr (DrivenLaw<RelationType<ConstitutiveSiteT>>) {
         site.law().commit(site.algorithmic_state(), k);
     } else if constexpr (requires { site.law().commit(k); }) {
         site.law().commit(k);
@@ -165,8 +239,9 @@ inline void commit_law(
 /// Commits the converged carrier kin of a continuum point.
 ///
 /// A driven law that reads kin::Measures advances the stored α through law.commit(α, kin) and
-/// the storage keeps make_strain<strain_type>(kin). A law that commits a Measures takes
-/// law.commit(kin). Any other law goes through commit_law with make_strain<strain_type>(kin).
+/// the storage keeps make_strain<strain_type>(kin). A law that keeps its own α and commits a
+/// Measures takes law.commit(kin). Any other law goes through commit_law with
+/// make_strain<strain_type>(kin).
 ///
 /// \tparam ConstitutiveSiteT  instance type
 /// \tparam dim  spatial dimension of the carrier
@@ -177,22 +252,22 @@ inline void commit_continuum(
     ConstitutiveSiteT& site,
     const ContinuumKinematicsT<ConstitutiveSiteT, dim>& kin)
 {
-    if constexpr (requires {
-        site.algorithmic_state();
-        site.law().commit(site.algorithmic_state(), kin);
-    }) {
-        site.law().commit(site.algorithmic_state(), kin);
+    using law_type = RelationType<ConstitutiveSiteT>;
+    const auto k = make_strain<typename ConstitutiveSiteT::strain_type>(kin);
+
+    if constexpr (DrivenLaw<law_type>) {
+        if constexpr (reads_measures<law_type, dim>()) {
+            site.law().commit(site.algorithmic_state(), kin);
+            commit_storage(site, k);
+        } else {
+            commit_law(site, k);
+        }
     } else if constexpr (requires { site.law().commit(kin); }) {
         site.law().commit(kin);
+        commit_storage(site, k);
     } else {
-        auto k = make_strain<typename ConstitutiveSiteT::strain_type>(kin);
         commit_law(site, k);
-        return;
     }
-
-    commit_storage(
-        site,
-        make_strain<typename ConstitutiveSiteT::strain_type>(kin));
 }
 
 }  // namespace detail
@@ -216,14 +291,7 @@ struct ElasticUpdate {
         const typename ConstitutiveSiteT::strain_type& k) const
         -> typename ConstitutiveSiteT::stress_type
     {
-        if constexpr (requires {
-            site.algorithmic_state();
-            site.law().stress(k, site.algorithmic_state());
-        }) {
-            return site.law().stress(k, site.algorithmic_state());
-        } else {
-            return site.law().stress(k);
-        }
+        return detail::law_stress(site, k);
     }
 
     /// Tangent D = ∂σ/∂ε of the law at strain k.
@@ -238,14 +306,7 @@ struct ElasticUpdate {
         const typename ConstitutiveSiteT::strain_type& k) const
         -> typename ConstitutiveSiteT::tangent_type
     {
-        if constexpr (requires {
-            site.algorithmic_state();
-            site.law().tangent(k, site.algorithmic_state());
-        }) {
-            return site.law().tangent(k, site.algorithmic_state());
-        } else {
-            return site.law().tangent(k);
-        }
+        return detail::law_tangent(site, k);
     }
 
     /// Stress at a continuum point, see detail::continuum_stress. For continuum spaces only.
@@ -316,14 +377,7 @@ struct InelasticUpdate {
         const typename ConstitutiveSiteT::strain_type& k) const
         -> typename ConstitutiveSiteT::stress_type
     {
-        if constexpr (requires {
-            site.algorithmic_state();
-            site.law().stress(k, site.algorithmic_state());
-        }) {
-            return site.law().stress(k, site.algorithmic_state());
-        } else {
-            return site.law().stress(k);
-        }
+        return detail::law_stress(site, k);
     }
 
     /// Tangent D = ∂σ/∂ε of the law at strain k with the committed α.
@@ -338,14 +392,7 @@ struct InelasticUpdate {
         const typename ConstitutiveSiteT::strain_type& k) const
         -> typename ConstitutiveSiteT::tangent_type
     {
-        if constexpr (requires {
-            site.algorithmic_state();
-            site.law().tangent(k, site.algorithmic_state());
-        }) {
-            return site.law().tangent(k, site.algorithmic_state());
-        } else {
-            return site.law().tangent(k);
-        }
+        return detail::law_tangent(site, k);
     }
 
     /// Stress at a continuum point, see detail::continuum_stress. For continuum spaces only.
@@ -440,14 +487,7 @@ struct ProblemUpdate {
         const typename ConstitutiveSiteT::strain_type& k) const
         -> typename ConstitutiveSiteT::stress_type
     {
-        if constexpr (requires {
-            site.algorithmic_state();
-            site.law().stress(k, site.algorithmic_state());
-        }) {
-            return site.law().stress(k, site.algorithmic_state());
-        } else {
-            return site.law().stress(k);
-        }
+        return detail::law_stress(site, k);
     }
 
     /// Tangent D of the law at strain k with the committed α. No local solve.
@@ -462,14 +502,7 @@ struct ProblemUpdate {
         const typename ConstitutiveSiteT::strain_type& k) const
         -> typename ConstitutiveSiteT::tangent_type
     {
-        if constexpr (requires {
-            site.algorithmic_state();
-            site.law().tangent(k, site.algorithmic_state());
-        }) {
-            return site.law().tangent(k, site.algorithmic_state());
-        } else {
-            return site.law().tangent(k);
-        }
+        return detail::law_tangent(site, k);
     }
 
     /// Stress at a continuum point from a local solve started at the committed α.

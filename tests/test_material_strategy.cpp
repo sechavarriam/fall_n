@@ -46,7 +46,7 @@ struct KinematicOnlyCommitIntegrator {
         const typename ConstitutiveSiteT::strain_type& k) const
         -> typename ConstitutiveSiteT::stress_type
     {
-        return site.law().stress(k);
+        return site.stress(k);
     }
 
     template <typename ConstitutiveSiteT>
@@ -55,7 +55,7 @@ struct KinematicOnlyCommitIntegrator {
         const typename ConstitutiveSiteT::strain_type& k) const
         -> typename ConstitutiveSiteT::tangent_type
     {
-        return site.law().tangent(k);
+        return site.tangent(k);
     }
 
     template <typename ConstitutiveSiteT>
@@ -88,7 +88,7 @@ struct UpdateWithoutRevert {
         const typename ConstitutiveSiteT::strain_type& k) const
         -> typename ConstitutiveSiteT::stress_type
     {
-        return site.law().stress(k);
+        return site.stress(k);
     }
 
     template <typename ConstitutiveSiteT>
@@ -97,7 +97,7 @@ struct UpdateWithoutRevert {
         const typename ConstitutiveSiteT::strain_type& k) const
         -> typename ConstitutiveSiteT::tangent_type
     {
-        return site.law().tangent(k);
+        return site.tangent(k);
     }
 
     template <typename ConstitutiveSiteT>

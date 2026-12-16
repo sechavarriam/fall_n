@@ -427,6 +427,10 @@ fall_n_add_test(TARGET fall_n_continuum_local_problem_test
     NAME continuum_local_problem  SOURCE tests/test_continuum_local_problem.cpp
     LIBS FULL  LABEL unit  DOCTEST)
 
+fall_n_add_test(TARGET fall_n_measures_history_test
+    NAME measures_history  SOURCE tests/test_measures_history.cpp
+    LIBS FULL  LABEL unit  DOCTEST)
+
 fall_n_add_test(TARGET fall_n_finite_strain_damage_test
     NAME finite_strain_damage  SOURCE tests/test_finite_strain_damage_relation.cpp
     LIBS FULL  LABEL unit  DOCTEST)

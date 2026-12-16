@@ -241,6 +241,9 @@ public:
 
     /// The law object, for parameter queries and updates specific to one law type.
     ///
+    /// Evaluate the point through stress, tangent and commit of the instance. A driven law
+    /// object called without α answers from its own α, which no commit of the instance advances.
+    ///
     /// \pre  the instance was not moved from (not checked)
     [[nodiscard]] const Relation& law() const noexcept { return *law_; }
     /// The law object, mutable. A change reaches every instance that shares the law.

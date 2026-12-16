@@ -170,7 +170,8 @@ concept HasSetInternalState = requires(M& m, const typename M::state_type& a) {
 
 /// True when M exposes law() and that law satisfies HasSetInternalState.
 ///
-/// A mat::Instance of an injectable law models it. The holders inject through law().
+/// A mat::Instance of an injectable law models it. The holders write the state into the
+/// instance of a driven law and pass it to law() otherwise.
 ///
 /// \tparam M  instance type
 template <typename M>
@@ -511,8 +512,8 @@ public:
    /// Replaces the internal variables with the object state refers to.
    ///
    /// An instance with its own set_state(state_type) receives the object directly. An instance
-   /// whose law is injectable passes it to law().set_state(). A driven instance then overwrites
-   /// its own copy, algorithmic_state(), because that copy is the α the law reads.
+   /// of a driven law keeps it in algorithmic_state(), the α the updates read. Any other instance
+   /// with an injectable law passes it to law().set_state().
    ///
    /// \param state  reference to an object of the law's state_type, not owned
    /// \throws std::runtime_error  when state refers to another type, or when the instance has
@@ -524,9 +525,10 @@ public:
       } else if constexpr (WrapsInjectableRelation<MaterialType>) {
          using RelT = std::remove_cvref_t<decltype(material_.law())>;
          const auto& s = state.as<typename RelT::state_type>();
-         material_.law().set_state(s);
-         if constexpr (requires { material_.algorithmic_state() = s; }) {
+         if constexpr (DrivenLaw<RelT>) {
             material_.algorithmic_state() = s;
+         } else {
+            material_.law().set_state(s);
          }
       } else {
          throw std::runtime_error(
@@ -781,9 +783,10 @@ public:
       } else if constexpr (WrapsInjectableRelation<MT>) {
          using RelT = std::remove_cvref_t<decltype(material_->law())>;
          const auto& s = state.as<typename RelT::state_type>();
-         material_->law().set_state(s);
-         if constexpr (requires { material_->algorithmic_state() = s; }) {
+         if constexpr (DrivenLaw<RelT>) {
             material_->algorithmic_state() = s;
+         } else {
+            material_->law().set_state(s);
          }
       } else {
          throw std::runtime_error(
