@@ -201,7 +201,7 @@ static std::vector<MultiscaleSubModel> build_reinforced_sub_models(
     // RebarSpec: 8 bars in a 4×4 grid
     // Corners: (1,1), (1,3), (3,1), (3,3)  → physical ±0.1125 m from centre
     // Mid-face: (2,1), (2,3), (1,2), (3,2) → physical 0 / ±0.1125 m
-    RebarSpec rebar_spec;
+    rc::RebarSpec rebar_spec;
     rebar_spec.bars = {
         {-0.1125, -0.1125, REBAR_AREA, COL_BAR, "Rebar"},
         {-0.1125,  0.1125, REBAR_AREA, COL_BAR, "Rebar"},
@@ -220,7 +220,7 @@ static std::vector<MultiscaleSubModel> build_reinforced_sub_models(
             {.width = COL_B, .height = COL_H, .num_cells_x = SUB_NX, .num_cells_y = SUB_NY, .num_cells_z = SUB_NZ});
 
         auto rd =
-            make_reinforced_prismatic_domain(pspec, rebar_spec);
+            rc::make_reinforced_prismatic_domain(pspec, rebar_spec);
 
         MultiscaleSubModel sub;
         sub.parent_element_id = ek.element_id;
@@ -331,7 +331,7 @@ int main(int argc, char* argv[]) {
     // =====================================================================
     std::println("\n[3] Building RC fiber section materials...");
 
-    const auto col_mat = make_rc_column_section({
+    const auto col_mat = rc::make_rc_column_section({
         .b            = COL_B,
         .h            = COL_H,
         .cover        = COL_CVR,
@@ -345,7 +345,7 @@ int main(int argc, char* argv[]) {
         .tie_fy       = TIE_FY,
     });
 
-    const auto bm_mat = make_rc_beam_section({
+    const auto bm_mat = rc::make_rc_beam_section({
         .b            = BM_B,
         .h            = BM_H,
         .cover        = BM_CVR,
@@ -660,7 +660,7 @@ int main(int argc, char* argv[]) {
     const std::size_t n_hex = SUB_NX * SUB_NY * SUB_NZ;
     const std::size_t n_rebar_per_bar = SUB_NZ;
     const std::size_t n_rebar_total = 8 * n_rebar_per_bar;
-    RebarElementRange rebar_range{n_hex, n_hex + n_rebar_total};
+    rc::RebarElementRange rebar_range{n_hex, n_hex + n_rebar_total};
 
     RebarSteelConfig steel{
         .E_s = STEEL_E,

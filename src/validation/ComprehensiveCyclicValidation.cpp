@@ -31,7 +31,7 @@ namespace fall_n::table_cyclic_validation {
 // ─────────────────────────────────────────────────────────────────────────────
 static Material<mat::Timoshenko3D> make_v2_column_section()
 {
-    return make_rc_rect_column_section({
+    return rc::make_rc_rect_column_section({
         .bx = v2::COL_BX,
         .by = v2::COL_BY,
         .cover = v2::COL_CVR,
@@ -344,7 +344,7 @@ static std::vector<StepRecord> run_v2_continuum_impl(
     const double ym1 = -y1 / 3.0;
     const double ym2 =  y1 / 3.0;
 
-    RebarSpec rebar_spec;
+    rc::RebarSpec rebar_spec;
     rebar_spec.bars = {
         // 4 corners
         {y0, z0, bar_a, bar_d}, {y1, z0, bar_a, bar_d},
@@ -369,7 +369,7 @@ static std::vector<StepRecord> run_v2_continuum_impl(
         .hex = mesh.order,
     };
 
-    auto result = make_reinforced_prismatic_domain(spec, rebar_spec);
+    auto result = rc::make_reinforced_prismatic_domain(spec, rebar_spec);
     auto& domain = result.domain;
     auto& grid   = result.grid;
 
@@ -443,7 +443,7 @@ static std::vector<StepRecord> run_v2_continuum_impl(
 
     model.setup();
 
-    fall_n::PenaltyCoupling coupling;
+    rc::PenaltyCoupling coupling;
     coupling.setup(domain, grid, result.embeddings, num_bars,
                    v2::EC_COL * 10.0, true, mesh.order);
 
@@ -651,7 +651,7 @@ std::vector<StepRecord> run_v2_fe2(
 
     // Use Hex27 for sub-model (all grid face nodes exist — required for
     // constraint setup). Hex20 face-node filtering is not yet implemented.
-    RebarSpec rebar_spec;
+    rc::RebarSpec rebar_spec;
     rebar_spec.bars = {
         {y0, z0, bar_a, bar_d}, {y1, z0, bar_a, bar_d},
         {y0, z1, bar_a, bar_d}, {y1, z1, bar_a, bar_d},

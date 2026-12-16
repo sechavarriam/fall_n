@@ -116,7 +116,7 @@ SectionStrain section_strain(double axial, double curvature_y, double curvature_
     return e;
 }
 
-fall_n::RCColumnSpec column_spec(const fall_n::RCColumnSectionMeshSpec& mesh)
+fall_n::rc::RCColumnSpec column_spec(const fall_n::rc::RCColumnSectionMeshSpec& mesh)
 {
     return {.b = width,
             .h = depth,
@@ -135,9 +135,9 @@ fall_n::RCColumnSpec column_spec(const fall_n::RCColumnSectionMeshSpec& mesh)
 }
 
 // True when every patch count of `mesh` is m times that of the coarse preset.
-bool proportional(const fall_n::RCColumnSectionMeshSpec& mesh, int m)
+bool proportional(const fall_n::rc::RCColumnSectionMeshSpec& mesh, int m)
 {
-    const auto c = fall_n::coarse_rc_column_section_mesh();
+    const auto c = fall_n::rc::coarse_rc_column_section_mesh();
     return mesh.cover_top_bottom_ny == m * c.cover_top_bottom_ny &&
            mesh.cover_top_bottom_nz == m * c.cover_top_bottom_nz &&
            mesh.cover_side_ny == m * c.cover_side_ny &&
@@ -219,17 +219,17 @@ private:
 };
 
 // The fiber layout of make_rc_column_section with no-tension concrete and elastic steel.
-fall_n::mat::FiberSection3D cracked_section(const fall_n::RCColumnSpec& spec)
+fall_n::mat::FiberSection3D cracked_section(const fall_n::rc::RCColumnSpec& spec)
 {
     const auto concrete = [] {
         return fall_n::Material<fall_n::mat::Uniaxial>{fall_n::mat::Instance<NoTensionConcrete>{concrete_modulus},
                                           fall_n::mat::ElasticUpdate{}};
     };
-    const auto steel = [] { return fall_n::make_elastic_uniaxial_material(steel_modulus); };
+    const auto steel = [] { return fall_n::rc::make_elastic_uniaxial_material(steel_modulus); };
     return fall_n::mat::FiberSection3D{fall_n::mat::shear_modulus(concrete_modulus, spec.nu),
                           spec.kappa_y, spec.kappa_z,
-                          fall_n::rectangular_torsion_constant(width, depth),
-                          fall_n::build_rc_column_fibers(spec, concrete, concrete, steel)};
+                          fall_n::rc::rectangular_torsion_constant(width, depth),
+                          fall_n::rc::build_rc_column_fibers(spec, concrete, concrete, steel)};
 }
 
 struct YieldState {
@@ -265,14 +265,14 @@ TEST_CASE("RC column section: elastic EA and EI converge to the transformed-sect
 {
     struct Preset {
         std::string_view name;
-        fall_n::RCColumnSectionMeshSpec mesh;
+        fall_n::rc::RCColumnSectionMeshSpec mesh;
         int m;  // refinement of the coarse preset
     };
     const std::array<Preset, 4> presets{{
-        {"coarse", fall_n::coarse_rc_column_section_mesh(), 1},
-        {"canonical", fall_n::canonical_rc_column_section_mesh(), 2},
-        {"fine", fall_n::fine_rc_column_section_mesh(), 4},
-        {"ultra-fine", fall_n::ultra_fine_rc_column_section_mesh(), 6},
+        {"coarse", fall_n::rc::coarse_rc_column_section_mesh(), 1},
+        {"canonical", fall_n::rc::canonical_rc_column_section_mesh(), 2},
+        {"fine", fall_n::rc::fine_rc_column_section_mesh(), 4},
+        {"ultra-fine", fall_n::rc::ultra_fine_rc_column_section_mesh(), 6},
     }};
 
     const auto zero = section_strain(0.0, 0.0, 0.0);
@@ -285,7 +285,7 @@ TEST_CASE("RC column section: elastic EA and EI converge to the transformed-sect
         // The second-order statement needs every patch refined by the same factor.
         REQUIRE(proportional(p.mesh, p.m));
 
-        const auto section = fall_n::make_rc_column_section(column_spec(p.mesh));
+        const auto section = fall_n::rc::make_rc_column_section(column_spec(p.mesh));
         const Eigen::Matrix<double, 6, 6> D = section.tangent(zero);
         CHECK_NEAR(D(0, 0), axial_stiffness, exact_rtol);
         // A layout symmetric about both axes couples neither N with M nor M_y with M_z.
@@ -325,9 +325,9 @@ TEST_CASE("RC column section: elastic EA and EI converge to the transformed-sect
 
     // The elasticized builder replaces every law by its initial modulus over the same
     // layout, so its tangent must equal the zero-strain tangent of the nonlinear section.
-    const auto spec = column_spec(fall_n::ultra_fine_rc_column_section_mesh());
+    const auto spec = column_spec(fall_n::rc::ultra_fine_rc_column_section_mesh());
     const Eigen::Matrix<double, 6, 6> elastic =
-        fall_n::make_rc_column_section_elasticized(spec).tangent(zero);
+        fall_n::rc::make_rc_column_section_elasticized(spec).tangent(zero);
     verify("elasticized section tangent against the zero-strain tangent, largest relative gap",
            (elastic - finest).cwiseAbs().maxCoeff() / finest.cwiseAbs().maxCoeff(), 0.0,
            exact_rtol, "exact");
@@ -339,10 +339,10 @@ TEST_CASE("RC column section: moment at first yield of the extreme bars")
     // profile with a kink at the neutral axis, so the error stops falling as a clean power of
     // the fiber size; on this mesh it is 0.05 % for the moment and 0.3 % for the
     // neutral-axis depth (NOTES.md lists the values on every preset).
-    const auto spec = column_spec(fall_n::ultra_fine_rc_column_section_mesh());
+    const auto spec = column_spec(fall_n::rc::ultra_fine_rc_column_section_mesh());
 
     SUBCASE("uncracked section, every fiber linear elastic") {
-        const auto section = fall_n::make_rc_column_section_elasticized(spec);
+        const auto section = fall_n::rc::make_rc_column_section_elasticized(spec);
         const auto about_y =
             section.stress(section_strain(0.0, yield_strain / z_bar, 0.0));
         const auto about_z =

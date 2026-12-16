@@ -297,8 +297,8 @@ advance_control_trace(
     return targets;
 }
 
-[[nodiscard]] RebarSpec make_reduced_rc_column_rebar_spec(
-    const ReducedRCColumnReferenceSpec& spec)
+[[nodiscard]] rc::RebarSpec make_reduced_rc_column_rebar_spec(
+    const rc::ReducedRCColumnReferenceSpec& spec)
 {
     const auto area =
         0.25 * std::numbers::pi *
@@ -310,7 +310,7 @@ advance_control_trace(
     const double y_mid1 = -y_bar / 3.0;
     const double y_mid2 = y_bar / 3.0;
 
-    RebarSpec rebar{};
+    rc::RebarSpec rebar{};
     rebar.bars = {
         {-y_bar, -z_bar, area, spec.longitudinal_bar_diameter_m, "Rebar"},
         {y_bar, -z_bar, area, spec.longitudinal_bar_diameter_m, "Rebar"},
@@ -327,8 +327,8 @@ advance_control_trace(
     return rebar;
 }
 
-[[nodiscard]] RebarSpec make_boundary_rebar_spec(
-    const ReducedRCColumnReferenceSpec& spec)
+[[nodiscard]] rc::RebarSpec make_boundary_rebar_spec(
+    const rc::ReducedRCColumnReferenceSpec& spec)
 {
     const auto area =
         0.25 * std::numbers::pi *
@@ -336,7 +336,7 @@ advance_control_trace(
     const double y_edge = 0.5 * spec.section_b_m;
     const double z_edge = 0.5 * spec.section_h_m;
 
-    RebarSpec rebar{};
+    rc::RebarSpec rebar{};
     rebar.bars = {
         {-y_edge, -z_edge, area, spec.longitudinal_bar_diameter_m, "Rebar"},
         {y_edge, -z_edge, area, spec.longitudinal_bar_diameter_m, "Rebar"},
@@ -349,8 +349,8 @@ advance_control_trace(
     return rebar;
 }
 
-[[nodiscard]] RebarSpec make_cover_core_interface_rebar_spec(
-    const ReducedRCColumnReferenceSpec& spec)
+[[nodiscard]] rc::RebarSpec make_cover_core_interface_rebar_spec(
+    const rc::ReducedRCColumnReferenceSpec& spec)
 {
     const auto area =
         0.25 * std::numbers::pi *
@@ -358,7 +358,7 @@ advance_control_trace(
     const double y_interface = 0.5 * spec.section_b_m - spec.cover_m;
     const double z_interface = 0.5 * spec.section_h_m - spec.cover_m;
 
-    RebarSpec rebar{};
+    rc::RebarSpec rebar{};
     rebar.bars = {
         {-y_interface, -z_interface, area, spec.longitudinal_bar_diameter_m, "Rebar"},
         {y_interface, -z_interface, area, spec.longitudinal_bar_diameter_m, "Rebar"},
@@ -371,17 +371,17 @@ advance_control_trace(
     return rebar;
 }
 
-[[nodiscard]] RebarSpec make_reduced_rc_column_rebar_spec(
-    const ReducedRCColumnReferenceSpec& spec,
+[[nodiscard]] rc::RebarSpec make_reduced_rc_column_rebar_spec(
+    const rc::ReducedRCColumnReferenceSpec& spec,
     ReducedRCColumnContinuumRebarLayoutMode layout_mode)
 {
     if (layout_mode ==
         ReducedRCColumnContinuumRebarLayoutMode::structural_matched_eight_bar) {
-        const auto rc_spec = to_rc_column_section_spec(spec);
-        const auto area = rc_column_longitudinal_bar_area(rc_spec);
-        const auto positions = rc_column_longitudinal_bar_layout(rc_spec);
+        const auto rc_spec = rc::to_rc_column_section_spec(spec);
+        const auto area = rc::rc_column_longitudinal_bar_area(rc_spec);
+        const auto positions = rc::rc_column_longitudinal_bar_layout(rc_spec);
 
-        RebarSpec rebar{};
+        rc::RebarSpec rebar{};
         rebar.bars.reserve(positions.size());
         for (const auto& [y, z] : positions) {
             rebar.bars.push_back(
@@ -414,7 +414,7 @@ advance_control_trace(
     return make_reduced_rc_column_rebar_spec(spec);
 }
 
-[[nodiscard]] RebarSpec make_reduced_rc_column_rebar_spec(
+[[nodiscard]] rc::RebarSpec make_reduced_rc_column_rebar_spec(
     const ReducedRCColumnContinuumRunSpec& spec)
 {
     if (spec.reinforcement_mode ==
@@ -471,7 +471,7 @@ make_reduced_rc_column_transverse_reinforcement_summary(
     };
 }
 
-[[nodiscard]] EmbeddedRebarSpec make_reduced_rc_column_transverse_rebar_spec(
+[[nodiscard]] rc::EmbeddedRebarSpec make_reduced_rc_column_transverse_rebar_spec(
     const ReducedRCColumnContinuumRunSpec& spec)
 {
     if (spec.transverse_reinforcement_mode ==
@@ -493,7 +493,7 @@ make_reduced_rc_column_transverse_reinforcement_summary(
     const double half_core_y = 0.5 * summary.core_height_m;
     const double spacing = std::max(ref.tie_spacing_m, 1.0e-12);
 
-    EmbeddedRebarSpec transverse{};
+    rc::EmbeddedRebarSpec transverse{};
     transverse.polylines.reserve(summary.loop_count);
     for (std::size_t loop = 0; loop < summary.loop_count; ++loop) {
         const double z =
@@ -516,13 +516,13 @@ make_reduced_rc_column_transverse_reinforcement_summary(
 }
 
 [[nodiscard]] double reduced_rc_column_gross_section_area(
-    const ReducedRCColumnReferenceSpec& spec) noexcept
+    const rc::ReducedRCColumnReferenceSpec& spec) noexcept
 {
     return spec.section_b_m * spec.section_h_m;
 }
 
 [[nodiscard]] double reduced_rc_column_total_rebar_area(
-    const RebarSpec& rebar) noexcept
+    const rc::RebarSpec& rebar) noexcept
 {
     double total_area = 0.0;
     for (const auto& bar : rebar.bars) {
@@ -532,7 +532,7 @@ make_reduced_rc_column_transverse_reinforcement_summary(
 }
 
 [[nodiscard]] double representative_rebar_area(
-    const RebarSpec& rebar) noexcept
+    const rc::RebarSpec& rebar) noexcept
 {
     return rebar.bars.empty() ? 0.0 : rebar.bars.front().area;
 }
@@ -601,7 +601,7 @@ make_reduced_rc_column_transverse_reinforcement_summary(
 [[nodiscard]] bool is_confined_core_centroid(
     double local_x,
     double local_y,
-    const ReducedRCColumnReferenceSpec& spec) noexcept
+    const rc::ReducedRCColumnReferenceSpec& spec) noexcept
 {
     const double core_x = 0.5 * spec.section_b_m - spec.cover_m;
     const double core_y = 0.5 * spec.section_h_m - spec.cover_m;
@@ -610,18 +610,18 @@ make_reduced_rc_column_transverse_reinforcement_summary(
 
 [[nodiscard]] ReducedRCColumnConcreteConfinementSummary
 make_concrete_confinement_descriptor(
-    const ReducedRCColumnReferenceSpec& spec,
-    RCSectionMaterialRole material_role) noexcept
+    const rc::ReducedRCColumnReferenceSpec& spec,
+    rc::RCSectionMaterialRole material_role) noexcept
 {
     return describe_reduced_rc_column_concrete_confinement(
         spec, material_role);
 }
 
 [[nodiscard]] double effective_confined_concrete_strength_mpa(
-    const ReducedRCColumnReferenceSpec& spec) noexcept
+    const rc::ReducedRCColumnReferenceSpec& spec) noexcept
 {
     return make_concrete_confinement_descriptor(
-               spec, RCSectionMaterialRole::confined_concrete)
+               spec, rc::RCSectionMaterialRole::confined_concrete)
         .effective_fpc_mpa;
 }
 
@@ -629,7 +629,7 @@ template <typename ModelT>
 void apply_reduced_rc_column_axial_preload(
     ModelT& model,
     const ReducedRCColumnContinuumRunSpec& spec,
-    const RebarSpec& rebar,
+    const rc::RebarSpec& rebar,
     const std::vector<std::size_t>& top_rebar_nodes)
 {
     if (!spec.has_axial_compression()) {
@@ -680,18 +680,18 @@ void apply_reduced_rc_column_axial_preload(
         -host_axial_force_mn / gross_area);
 }
 
-[[nodiscard]] RebarLineInterpolation resolve_rebar_line_interpolation(
+[[nodiscard]] rc::RebarLineInterpolation resolve_rebar_line_interpolation(
     const ReducedRCColumnContinuumRunSpec& spec) noexcept
 {
     switch (spec.rebar_interpolation_mode) {
         case ReducedRCColumnContinuumRebarInterpolationMode::automatic:
-            return RebarLineInterpolation::automatic;
+            return rc::RebarLineInterpolation::automatic;
         case ReducedRCColumnContinuumRebarInterpolationMode::two_node_linear:
-            return RebarLineInterpolation::two_node_linear;
+            return rc::RebarLineInterpolation::two_node_linear;
         case ReducedRCColumnContinuumRebarInterpolationMode::three_node_quadratic:
-            return RebarLineInterpolation::three_node_quadratic;
+            return rc::RebarLineInterpolation::three_node_quadratic;
     }
-    return RebarLineInterpolation::automatic;
+    return rc::RebarLineInterpolation::automatic;
 }
 
 [[nodiscard]] std::vector<std::size_t> active_face_nodes(
@@ -763,7 +763,7 @@ public:
             const auto& slave = domain.vertex(node_id);
             entries_.push_back(Entry{
                 .tie =
-                    PenaltyDofTieEntry{
+                    rc::PenaltyDofTieEntry{
                         .anchor_sieve_pt = anchor_sieve,
                         .slave_sieve_pt = slave_node.plex_id.value(),
                         .component = 2},
@@ -807,7 +807,7 @@ public:
                 rotation_x_ * entry.y_relative -
                 rotation_y_ * entry.x_relative;
             const double gap =
-                penalty_dof_tie_gap(entry.tie, local_section, u_arr) -
+                rc::penalty_dof_tie_gap(entry.tie, local_section, u_arr) -
                 imposed_relative_axial;
 
             const PetscInt anchor_global = petsc::global_dof(
@@ -906,7 +906,7 @@ public:
 
 private:
     struct Entry {
-        PenaltyDofTieEntry tie{};
+        rc::PenaltyDofTieEntry tie{};
         double x_relative{0.0};
         double y_relative{0.0};
     };
@@ -919,7 +919,7 @@ private:
 };
 
 [[nodiscard]] std::vector<std::size_t> top_rebar_node_ids(
-    const ReinforcedDomainResult& reinforced)
+    const rc::ReinforcedDomainResult& reinforced)
 {
     const auto rebar_nodes_per_bar =
         static_cast<std::size_t>(reinforced.grid.step * reinforced.grid.num_cells_z + 1);
@@ -935,7 +935,7 @@ private:
 }
 
 [[nodiscard]] std::vector<std::size_t> base_rebar_node_ids(
-    const ReinforcedDomainResult& reinforced)
+    const rc::ReinforcedDomainResult& reinforced)
 {
     const auto rebar_nodes_per_bar =
         static_cast<std::size_t>(reinforced.grid.step * reinforced.grid.num_cells_z + 1);
@@ -1068,8 +1068,8 @@ template <typename ModelT>
     const ModelT& model,
     const std::vector<std::size_t>& support_nodes,
     std::size_t component,
-    const PenaltyCoupling* longitudinal_coupling = nullptr,
-    const PenaltyCoupling* transverse_coupling = nullptr)
+    const rc::PenaltyCoupling* longitudinal_coupling = nullptr,
+    const rc::PenaltyCoupling* transverse_coupling = nullptr)
 {
     // Assemble the equivalent internal-force vector and then sum the support
     // dofs. This gives the resultant reaction directly; it intentionally does
@@ -1129,7 +1129,7 @@ template <typename ModelT>
 
 [[nodiscard]] std::vector<std::pair<std::size_t, double>> embedding_node_weights(
     const mesh::BoxGrid& grid,
-    const RebarNodeEmbedding& emb,
+    const rc::RebarNodeEmbedding& emb,
     mesh::Hex order)
 {
     const int step = grid.step;
@@ -1148,18 +1148,18 @@ template <typename ModelT>
                 }
 
                 const double ni = is_serendipity
-                                      ? penalty_coupling_hex20_shape(
+                                      ? rc::detail::penalty_coupling_hex20_shape(
                                             i0,
                                             i1,
                                             i2,
                                             emb.xi,
                                             emb.eta,
                                             emb.zeta)
-                                      : penalty_coupling_shape_value_1d(
+                                      : rc::detail::penalty_coupling_shape_value_1d(
                                             n_per, i0, emb.xi) *
-                                            penalty_coupling_shape_value_1d(
+                                            rc::detail::penalty_coupling_shape_value_1d(
                                                 n_per, i1, emb.eta) *
-                                            penalty_coupling_shape_value_1d(
+                                            rc::detail::penalty_coupling_shape_value_1d(
                                                 n_per, i2, emb.zeta);
                 if (std::abs(ni) <= 1.0e-15) {
                     continue;
@@ -1180,8 +1180,8 @@ template <typename ModelT>
 template <typename ModelT>
 [[nodiscard]] Eigen::Vector3d interpolate_host_displacement_at_embedding_node(
     const ModelT& model,
-    const ReinforcedDomainResult& reinforced,
-    const RebarNodeEmbedding& emb)
+    const rc::ReinforcedDomainResult& reinforced,
+    const rc::RebarNodeEmbedding& emb)
 {
     const auto weights = embedding_node_weights(
         reinforced.grid, emb, reinforced.grid.hex);
@@ -1285,7 +1285,7 @@ template <typename ModelT>
 [[nodiscard]] ReducedRCColumnNearestHostGaussPoint
 collect_nearest_host_gauss_point(
     const ModelT& model,
-    const ReinforcedDomainResult& reinforced,
+    const rc::ReinforcedDomainResult& reinforced,
     const Eigen::Vector3d& query_position)
 {
     // This intentionally uses the nearest continuum Gauss point rather than a
@@ -1335,7 +1335,7 @@ template <typename ModelT>
 [[nodiscard]] ReducedRCColumnContinuumEmbeddingGapRecord
 collect_embedding_gap_record(
     const ModelT& model,
-    const ReinforcedDomainResult& reinforced,
+    const rc::ReinforcedDomainResult& reinforced,
     int runtime_step,
     int logical_step,
     double runtime_p,
@@ -1621,8 +1621,8 @@ template <typename ModelT>
 void write_rebar_tubes_snapshot(
     const std::string& filename,
     const ModelT& model,
-    const ReinforcedDomainResult& reinforced,
-    const RebarSpec& rebar,
+    const rc::ReinforcedDomainResult& reinforced,
+    const rc::RebarSpec& rebar,
     double steel_yield_mpa,
     int tube_sides = 10)
 {
@@ -2420,10 +2420,10 @@ with_effective_concrete_strength(
 make_concrete_material_for_role(
     const ReducedRCColumnContinuumRunSpec& spec,
     const mesh::BoxGrid& grid,
-    RCSectionMaterialRole material_role)
+    rc::RCSectionMaterialRole material_role)
 {
     const auto effective_spec =
-        material_role == RCSectionMaterialRole::confined_concrete
+        material_role == rc::RCSectionMaterialRole::confined_concrete
             ? with_effective_concrete_strength(
                   spec,
                   effective_confined_concrete_strength_mpa(spec.reference_spec))
@@ -2564,7 +2564,7 @@ make_concrete_material_for_role(
                 ref.concrete_tension_transition_multiplier,
         };
 
-        if (material_role == RCSectionMaterialRole::confined_concrete) {
+        if (material_role == rc::RCSectionMaterialRole::confined_concrete) {
             const double y_core = 0.5 * ref.section_b_m - ref.cover_m;
             const double z_core = 0.5 * ref.section_h_m - ref.cover_m;
             return Material<mat::Solid3D>{
@@ -2617,8 +2617,8 @@ template <typename ModelT>
 [[nodiscard]] std::vector<ReducedRCColumnContinuumRebarHistoryRecord>
 extract_rebar_history_records(
     const ModelT& model,
-    const ReinforcedDomainResult& reinforced,
-    const RebarSpec& rebar,
+    const rc::ReinforcedDomainResult& reinforced,
+    const rc::RebarSpec& rebar,
     int runtime_step,
     int logical_step,
     double runtime_p,
@@ -2777,7 +2777,7 @@ template <typename ModelT>
     ReducedRCColumnContinuumTransverseRebarHistoryRecord>
 extract_transverse_rebar_history_records(
     const ModelT& model,
-    const ReinforcedDomainResult& reinforced,
+    const rc::ReinforcedDomainResult& reinforced,
     int runtime_step,
     int logical_step,
     double runtime_p,
@@ -2849,7 +2849,7 @@ template <typename ModelT>
 [[nodiscard]] std::vector<ReducedRCColumnContinuumHostProbeRecord>
 extract_host_probe_records(
     const ModelT& model,
-    const ReinforcedDomainResult& reinforced,
+    const rc::ReinforcedDomainResult& reinforced,
     const std::vector<
         ReducedRCColumnContinuumRunSpec::HostProbeSpec>& probe_specs,
     int runtime_step,
@@ -2908,14 +2908,14 @@ describe_reduced_rc_column_continuum_concrete_profile(
 
 ReducedRCColumnConcreteConfinementSummary
 describe_reduced_rc_column_concrete_confinement(
-    const ReducedRCColumnReferenceSpec& spec,
-    RCSectionMaterialRole material_role) noexcept
+    const rc::ReducedRCColumnReferenceSpec& spec,
+    rc::RCSectionMaterialRole material_role) noexcept
 {
     const double core_x = 0.5 * spec.section_b_m - spec.cover_m;
     const double core_y = 0.5 * spec.section_h_m - spec.cover_m;
     const double h_prime = 2.0 * std::min(core_x, core_y);
     const bool is_confined =
-        material_role == RCSectionMaterialRole::confined_concrete;
+        material_role == rc::RCSectionMaterialRole::confined_concrete;
     const double confinement_factor =
         is_confined
             ? 1.0 + spec.rho_s * spec.tie_fy_mpa /
@@ -2951,7 +2951,7 @@ describe_reduced_rc_column_continuum_rebar_area(
     const ReducedRCColumnContinuumRunSpec& spec) noexcept
 {
     const auto structural =
-        describe_reduced_rc_column_structural_steel_area(spec.reference_spec);
+        rc::describe_reduced_rc_column_structural_steel_area(spec.reference_spec);
     const auto rebar = make_reduced_rc_column_rebar_spec(spec);
     const double total_rebar_area = reduced_rc_column_total_rebar_area(rebar);
     const double gross_area =
@@ -3039,7 +3039,7 @@ run_reduced_rc_column_continuum_case_result_impl(
         .y_levels = y_corner_levels,
         .group = "Concrete"};
 
-    auto reinforced = make_reinforced_prismatic_domain(
+    auto reinforced = rc::make_reinforced_prismatic_domain(
         prism,
         rebar,
         resolve_rebar_line_interpolation(spec),
@@ -3052,10 +3052,10 @@ run_reduced_rc_column_continuum_case_result_impl(
 
     const auto unconfined_concrete_material =
         make_concrete_material_for_role(
-            spec, grid, RCSectionMaterialRole::unconfined_concrete);
+            spec, grid, rc::RCSectionMaterialRole::unconfined_concrete);
     const auto confined_concrete_material =
         make_concrete_material_for_role(
-            spec, grid, RCSectionMaterialRole::confined_concrete);
+            spec, grid, rc::RCSectionMaterialRole::confined_concrete);
     const auto rebar_material = make_rebar_material(spec);
     const auto transverse_rebar_material =
         Material<mat::Uniaxial>{
@@ -3258,9 +3258,9 @@ run_reduced_rc_column_continuum_case_result_impl(
             top_rebar_nodes);
     }
 
-    PenaltyCoupling coupling;
-    PenaltyCoupling transverse_coupling;
-    PenaltyDofTie top_cap_tie;
+    rc::PenaltyCoupling coupling;
+    rc::PenaltyCoupling transverse_coupling;
+    rc::PenaltyDofTie top_cap_tie;
     AffineTopCapDofTie affine_top_cap_tie;
     const double ec_mpa =
         4700.0 * std::sqrt(spec.reference_spec.concrete_fpc_mpa);
@@ -3283,7 +3283,7 @@ run_reduced_rc_column_continuum_case_result_impl(
             spec.penalty_alpha_scale_over_ec * ec_mpa,
             false,
             spec.hex_order);
-        PenaltyCouplingLaw bond_law;
+        rc::PenaltyCouplingLaw bond_law;
         bond_law.bond_slip_regularization = spec.bond_slip_regularization;
         bond_law.slip_reference_m =
             std::max(std::abs(spec.bond_slip_reference_m), 1.0e-12);

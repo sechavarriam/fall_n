@@ -24,7 +24,7 @@
 
 namespace {
 
-[[nodiscard]] fall_n::RCColumnSpec make_spec()
+[[nodiscard]] fall_n::rc::RCColumnSpec make_spec()
 {
     return {
         .b = 0.25,
@@ -49,16 +49,16 @@ namespace {
 TEST_CASE("layout count and area partition")
 {
     const auto spec = make_spec();
-    const auto layout = fall_n::build_rc_column_fiber_layout(spec);
+    const auto layout = fall_n::rc::build_rc_column_fiber_layout(spec);
 
-    CHECK(layout.size() == fall_n::canonical_rc_column_fiber_count());
+    CHECK(layout.size() == fall_n::rc::canonical_rc_column_fiber_count());
 
     double concrete_area = 0.0;
     double steel_area = 0.0;
     std::size_t steel_count = 0;
     for (const auto& fiber : layout) {
         if (fiber.material_role ==
-            fall_n::RCSectionMaterialRole::reinforcing_steel) {
+            fall_n::rc::RCSectionMaterialRole::reinforcing_steel) {
             steel_area += fiber.area;
             ++steel_count;
         } else {
@@ -70,16 +70,15 @@ TEST_CASE("layout count and area partition")
     CHECK_WITHIN(concrete_area, spec.b * spec.h, 1e-14);
     CHECK_WITHIN(
         steel_area,
-        8.0 * fall_n::rc_column_longitudinal_bar_area(spec),
+        8.0 * fall_n::rc::rc_column_longitudinal_bar_area(spec),
         1e-14);
 }
 
 TEST_CASE("reference steel area summary matches the layout")
 {
     const auto spec = make_spec();
-    const auto reference = fall_n::validation_reboot::
-        describe_reduced_rc_column_structural_steel_area(
-            fall_n::validation_reboot::ReducedRCColumnReferenceSpec{
+    const auto reference = fall_n::rc::describe_reduced_rc_column_structural_steel_area(
+            fall_n::rc::ReducedRCColumnReferenceSpec{
                 .section_b_m = spec.b,
                 .section_h_m = spec.h,
                 .cover_m = spec.cover,
@@ -99,11 +98,11 @@ TEST_CASE("reference steel area summary matches the layout")
     CHECK(reference.longitudinal_bar_count == 8);
     CHECK_WITHIN(
         reference.single_bar_area_m2,
-        fall_n::rc_column_longitudinal_bar_area(spec),
+        fall_n::rc::rc_column_longitudinal_bar_area(spec),
         1e-14);
     CHECK_WITHIN(
         reference.total_longitudinal_steel_area_m2,
-        8.0 * fall_n::rc_column_longitudinal_bar_area(spec),
+        8.0 * fall_n::rc::rc_column_longitudinal_bar_area(spec),
         1e-14);
     CHECK_WITHIN(reference.gross_section_area_m2, spec.b * spec.h, 1e-14);
     CHECK_WITHIN(
@@ -116,7 +115,7 @@ TEST_CASE("reference steel area summary matches the layout")
 TEST_CASE("layout is symmetric about the centroid")
 {
     const auto spec = make_spec();
-    const auto layout = fall_n::build_rc_column_fiber_layout(spec);
+    const auto layout = fall_n::rc::build_rc_column_fiber_layout(spec);
 
     double first_moment_y = 0.0;
     double first_moment_z = 0.0;
@@ -132,12 +131,12 @@ TEST_CASE("layout is symmetric about the centroid")
 TEST_CASE("material builder matches the canonical layout geometry")
 {
     const auto spec = make_spec();
-    const auto layout = fall_n::build_rc_column_fiber_layout(spec);
-    const auto fibers = fall_n::build_rc_column_fibers(
+    const auto layout = fall_n::rc::build_rc_column_fiber_layout(spec);
+    const auto fibers = fall_n::rc::build_rc_column_fibers(
         spec,
-        [] { return fall_n::make_elastic_uniaxial_material(1.0); },
-        [] { return fall_n::make_elastic_uniaxial_material(2.0); },
-        [] { return fall_n::make_elastic_uniaxial_material(3.0); });
+        [] { return fall_n::rc::make_elastic_uniaxial_material(1.0); },
+        [] { return fall_n::rc::make_elastic_uniaxial_material(2.0); },
+        [] { return fall_n::rc::make_elastic_uniaxial_material(3.0); });
 
     REQUIRE(layout.size() == fibers.size());
 
@@ -166,7 +165,7 @@ TEST_CASE("material builder matches the canonical layout geometry")
 TEST_CASE("patch partition counts")
 {
     const auto spec = make_spec();
-    const auto patches = fall_n::rc_column_patch_layout(spec);
+    const auto patches = fall_n::rc::rc_column_patch_layout(spec);
 
     const auto cells_per_patch = [](const auto& patch) {
         return static_cast<std::size_t>(patch.ny * patch.nz);
@@ -183,12 +182,12 @@ TEST_CASE("beam bars are three at the bottom and three at the top, at the cover"
 {
     // The girder fibre section and a local model that stands for a girder read the same layout,
     // centred at the cover from each face and symmetric about the centroid.
-    fall_n::RCBeamSpec spec{};
+    fall_n::rc::RCBeamSpec spec{};
     spec.b = 0.30;
     spec.h = 0.60;
     spec.cover = 0.04;
     spec.bar_diameter = 0.016;
-    const auto bars = fall_n::rc_beam_longitudinal_bar_layout(spec);
+    const auto bars = fall_n::rc::rc_beam_longitudinal_bar_layout(spec);
 
     REQUIRE(bars.size() == 6);
     int top = 0;
@@ -212,23 +211,23 @@ TEST_CASE("section mesh profiles preserve area and rebar layout")
 {
     const auto reference_spec = make_spec();
     const auto reference_bars =
-        fall_n::rc_column_longitudinal_bar_positions(reference_spec);
+        fall_n::rc::rc_column_longitudinal_bar_positions(reference_spec);
     const auto reference_bar_area =
-        fall_n::rc_column_longitudinal_bar_area(reference_spec);
+        fall_n::rc::rc_column_longitudinal_bar_area(reference_spec);
 
     const auto meshes = std::array{
-        fall_n::coarse_rc_column_section_mesh(),
-        fall_n::canonical_rc_column_section_mesh(),
-        fall_n::fine_rc_column_section_mesh(),
-        fall_n::ultra_fine_rc_column_section_mesh(),
+        fall_n::rc::coarse_rc_column_section_mesh(),
+        fall_n::rc::canonical_rc_column_section_mesh(),
+        fall_n::rc::fine_rc_column_section_mesh(),
+        fall_n::rc::ultra_fine_rc_column_section_mesh(),
     };
 
     for (const auto& mesh : meshes) {
         auto spec = reference_spec;
         spec.section_mesh = mesh;
-        const auto layout = fall_n::build_rc_column_fiber_layout(spec);
+        const auto layout = fall_n::rc::build_rc_column_fiber_layout(spec);
 
-        CHECK(layout.size() == fall_n::rc_column_fiber_count(spec));
+        CHECK(layout.size() == fall_n::rc::rc_column_fiber_count(spec));
 
         double concrete_area = 0.0;
         double steel_area = 0.0;
@@ -239,7 +238,7 @@ TEST_CASE("section mesh profiles preserve area and rebar layout")
             first_moment_y += fiber.area * fiber.y;
             first_moment_z += fiber.area * fiber.z;
             if (fiber.material_role ==
-                fall_n::RCSectionMaterialRole::reinforcing_steel) {
+                fall_n::rc::RCSectionMaterialRole::reinforcing_steel) {
                 steel_area += fiber.area;
                 bars.emplace_back(fiber.y, fiber.z, fiber.area);
             } else {

@@ -30,7 +30,7 @@ TEST_CASE("reinforced domain builder") {
     };
 
     // 4 corner rebar bars at section corner positions
-    RebarSpec rebar;
+    rc::RebarSpec rebar;
     rebar.bars = {
         {-0.20, -0.30, 0.0005, 0.025, "Rebar"},   // corner (-w/2, -h/2)
         { 0.20, -0.30, 0.0005, 0.025, "Rebar"},   // corner (+w/2, -h/2)
@@ -38,7 +38,7 @@ TEST_CASE("reinforced domain builder") {
         { 0.20,  0.30, 0.0005, 0.025, "Rebar"},   // corner (+w/2, +h/2)
     };
 
-    auto result = make_reinforced_prismatic_domain(spec, rebar);
+    auto result = rc::make_reinforced_prismatic_domain(spec, rebar);
 
     auto& domain = result.domain;
     auto& grid   = result.grid;
@@ -81,8 +81,8 @@ TEST_CASE("reinforced solve converges and is stiffer than unreinforced") {
     // Both cases go through solve_reinforced, so E_eff is reaction-based in both.
     constexpr double imposed_disp = 0.0001;  // 0.1 mm → ε = 0.01%
 
-    RebarSpec no_rebar;  // empty bar list
-    auto unr_rd = make_reinforced_prismatic_domain(spec, no_rebar);
+    rc::RebarSpec no_rebar;  // empty bar list
+    auto unr_rd = rc::make_reinforced_prismatic_domain(spec, no_rebar);
 
     MultiscaleSubModel unr_sub;
     unr_sub.domain = std::move(unr_rd.domain);
@@ -108,12 +108,12 @@ TEST_CASE("reinforced solve converges and is stiffer than unreinforced") {
     CHECK(unr_result.E_eff > 0.0);
 
     // ── Reinforced solve ────────────────────────────────────────────
-    RebarSpec rebar;
+    rc::RebarSpec rebar;
     rebar.bars = {
         {0.0, 0.0, 0.0002, 0.016, "Rebar"},   // center bar
     };
 
-    auto reinforced = make_reinforced_prismatic_domain(spec, rebar);
+    auto reinforced = rc::make_reinforced_prismatic_domain(spec, rebar);
 
     MultiscaleSubModel rc_sub;
     rc_sub.domain = std::move(reinforced.domain);
@@ -194,10 +194,10 @@ TEST_CASE("VTK Gauss-point export carries crack fields") {
     };
 
     // One center rebar
-    RebarSpec rebar;
+    rc::RebarSpec rebar;
     rebar.bars = { {0.0, 0.0, 0.0002, 0.016, "Rebar"} };
 
-    auto rd = make_reinforced_prismatic_domain(spec, rebar);
+    auto rd = rc::make_reinforced_prismatic_domain(spec, rebar);
 
     MultiscaleSubModel sub;
     sub.domain = std::move(rd.domain);

@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-namespace fall_n {
+namespace fall_n::rc {
 
 struct RCColumnSectionMeshSpec {
     int cover_top_bottom_ny{8};
@@ -368,6 +368,6 @@ build_rc_column_fiber_layout(const RCColumnSpec& s)
     return layout;
 }
 
-} // namespace fall_n
+}  // namespace fall_n::rc
 
 #endif // FALL_N_RC_SECTION_LAYOUT_HH

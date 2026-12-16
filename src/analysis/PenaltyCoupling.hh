@@ -18,7 +18,7 @@
 
 #include "../model/ReinforcedDomainBuilder.hh"
 
-namespace fall_n {
+namespace fall_n::rc::detail {
 
 // Penalty-based transfer between an embedded 1D rebar node and its host
 // hexahedral interpolation point:
@@ -124,6 +124,10 @@ inline std::vector<std::pair<PetscInt, double>> penalty_coupling_host_weights(
 
     return weights;
 }
+
+}  // namespace fall_n::rc::detail
+
+namespace fall_n::rc {
 
 struct PenaltyCouplingEntry {
     PetscInt rebar_sieve_pt{-1};
@@ -240,9 +244,9 @@ struct PenaltyDofTieEntry {
     int component{0};
 };
 
-}  // namespace fall_n
+}  // namespace fall_n::rc
 
-namespace fall_n {
+namespace fall_n::rc {
 
 inline std::array<double, 3> penalty_coupling_gap(
     const PenaltyCouplingEntry& pc,
@@ -269,6 +273,10 @@ inline std::array<double, 3> penalty_coupling_gap(
     }
     return gap;
 }
+
+}  // namespace fall_n::rc
+
+namespace fall_n::rc::detail {
 
 inline void add_penalty_coupling_entries_to_global_residual(
     const std::vector<PenaltyCouplingEntry>& couplings,
@@ -478,6 +486,10 @@ inline void add_penalty_coupling_entries_to_jacobian(
     }
 }
 
+}  // namespace fall_n::rc::detail
+
+namespace fall_n::rc {
+
 class PenaltyCoupling {
 public:
     PenaltyCoupling() = default;
@@ -520,7 +532,7 @@ public:
                 couplings_.push_back(PenaltyCouplingEntry{
                     .rebar_sieve_pt = rebar_node.plex_id.value(),
                     .hex_weights =
-                        penalty_coupling_host_weights(domain, grid, emb, order),
+                        detail::penalty_coupling_host_weights(domain, grid, emb, order),
                 });
             }
         }
@@ -551,7 +563,7 @@ public:
             couplings_.push_back(PenaltyCouplingEntry{
                 .rebar_sieve_pt = rebar_node.plex_id.value(),
                 .hex_weights =
-                    penalty_coupling_host_weights(domain, grid, emb, order),
+                    detail::penalty_coupling_host_weights(domain, grid, emb, order),
             });
         }
 
@@ -563,7 +575,7 @@ public:
 
     void add_to_global_residual(Vec u_local, Vec residual_global, DM dm) const
     {
-        add_penalty_coupling_entries_to_global_residual(
+        detail::add_penalty_coupling_entries_to_global_residual(
             couplings_, alpha_, law_, u_local, residual_global, dm);
     }
 
@@ -593,7 +605,7 @@ public:
 
     void add_to_jacobian(Vec u_local, Mat jacobian, DM dm) const
     {
-        add_penalty_coupling_entries_to_jacobian(
+        detail::add_penalty_coupling_entries_to_jacobian(
             couplings_, alpha_, law_, u_local, jacobian, dm);
     }
 
@@ -641,6 +653,10 @@ inline double penalty_dof_tie_gap(
         : 0.0;
     return slave_value - anchor_value;
 }
+
+}  // namespace fall_n::rc
+
+namespace fall_n::rc::detail {
 
 inline void add_penalty_dof_ties_to_global_residual(
     const std::vector<PenaltyDofTieEntry>& ties,
@@ -720,6 +736,10 @@ inline void add_penalty_dof_ties_to_jacobian(
     }
 }
 
+}  // namespace fall_n::rc::detail
+
+namespace fall_n::rc {
+
 class PenaltyDofTie {
 public:
     PenaltyDofTie() = default;
@@ -763,13 +783,13 @@ public:
 
     void add_to_global_residual(Vec u_local, Vec residual_global, DM dm) const
     {
-        add_penalty_dof_ties_to_global_residual(
+        detail::add_penalty_dof_ties_to_global_residual(
             ties_, alpha_, u_local, residual_global, dm);
     }
 
     void add_to_jacobian(Vec /*u_local*/, Mat jacobian, DM dm) const
     {
-        add_penalty_dof_ties_to_jacobian(ties_, alpha_, jacobian, dm);
+        detail::add_penalty_dof_ties_to_jacobian(ties_, alpha_, jacobian, dm);
     }
 
     [[nodiscard]] std::size_t num_ties() const noexcept
@@ -799,6 +819,6 @@ private:
     std::vector<PenaltyDofTieEntry> ties_{};
 };
 
-}  // namespace fall_n
+}  // namespace fall_n::rc
 
 #endif  // FALL_N_SRC_ANALYSIS_PENALTYCOUPLING_HH

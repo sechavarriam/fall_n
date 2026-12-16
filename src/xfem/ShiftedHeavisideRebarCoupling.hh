@@ -92,7 +92,7 @@ public:
     void setup_longitudinal_bars(
         const Domain<3>& domain,
         const mesh::BoxGrid& grid,
-        const std::vector<RebarNodeEmbedding>& embeddings,
+        const std::vector<rc::RebarNodeEmbedding>& embeddings,
         std::size_t num_bars,
         double alpha,
         const PlaneCrackLevelSet& crack,

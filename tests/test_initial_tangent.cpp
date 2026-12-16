@@ -64,7 +64,7 @@ mat::BeamStrain<6, 3> section_strain(double axial, double curvature_y, double cu
 
 Material<mat::Timoshenko3D> rc_column()
 {
-    return make_rc_column_section({.b = 0.5,
+    return rc::make_rc_column_section({.b = 0.5,
                                    .h = 0.5,
                                    .cover = 0.04,
                                    .bar_diameter = 0.020,

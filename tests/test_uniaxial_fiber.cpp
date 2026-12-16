@@ -1091,11 +1091,11 @@ namespace {
 std::vector<fall_n::mat::Fiber> two_material_fibers(double fpc, double Es, double fy) {
     std::vector<fall_n::mat::Fiber> fibers;
     fibers.emplace_back(-0.10, -0.15, 0.06,
-                        fall_n::make_unconfined_concrete(fpc, {.ft = 0.1 * fpc}));
+                        fall_n::rc::make_unconfined_concrete(fpc, {.ft = 0.1 * fpc}));
     fibers.emplace_back(0.10, 0.15, 0.06,
-                        fall_n::make_unconfined_concrete(fpc, {.ft = 0.1 * fpc}));
+                        fall_n::rc::make_unconfined_concrete(fpc, {.ft = 0.1 * fpc}));
     fibers.emplace_back(0.05, -0.20, 0.002,
-                        fall_n::make_steel_fiber_material(Es, fy, 0.01));
+                        fall_n::rc::make_steel_fiber_material(Es, fy, 0.01));
     return fibers;
 }
 
@@ -1156,8 +1156,8 @@ TEST_CASE("Euler-Bernoulli fiber section reports the moment it integrates") {
     // Two fibers of area A at ±d: N = 2 E A ε₀ and M = 2 E A d² κ.
     const double E = 30000.0, A = 0.05, d = 0.2, eps = 1.0e-4, kappa = 2.0e-3;
     std::vector<fall_n::mat::Fiber> fibers;
-    fibers.emplace_back(-d, A, fall_n::make_elastic_uniaxial_material(E));
-    fibers.emplace_back(+d, A, fall_n::make_elastic_uniaxial_material(E));
+    fibers.emplace_back(-d, A, fall_n::rc::make_elastic_uniaxial_material(E));
+    fibers.emplace_back(+d, A, fall_n::rc::make_elastic_uniaxial_material(E));
     const fall_n::mat::FiberSection<fall_n::mat::EulerBernoulli2D> section{
         E / 2.4, 5.0 / 6.0, std::move(fibers)};
 

@@ -50,14 +50,14 @@ Material<mat::Uniaxial> make_elastic_steel_for_embedding()
     return Material<mat::Uniaxial>{std::move(inst), mat::InelasticUpdate{}};
 }
 
-RebarSpec make_structural_matched_eight_bar_rebar(
-    const ReducedRCColumnReferenceSpec& spec)
+rc::RebarSpec make_structural_matched_eight_bar_rebar(
+    const rc::ReducedRCColumnReferenceSpec& spec)
 {
-    const auto rc_spec = to_rc_column_section_spec(spec);
-    const auto area = rc_column_longitudinal_bar_area(rc_spec);
-    const auto positions = rc_column_longitudinal_bar_positions(rc_spec);
+    const auto rc_spec = rc::to_rc_column_section_spec(spec);
+    const auto area = rc::rc_column_longitudinal_bar_area(rc_spec);
+    const auto positions = rc::rc_column_longitudinal_bar_positions(rc_spec);
 
-    RebarSpec rebar{};
+    rc::RebarSpec rebar{};
     rebar.bars.reserve(positions.size());
     for (const auto& [y, z] : positions) {
         rebar.bars.push_back({
@@ -88,7 +88,7 @@ std::vector<std::size_t> active_face_nodes(
 }
 
 std::vector<std::size_t> top_rebar_node_ids(
-    const ReinforcedDomainResult& reinforced)
+    const rc::ReinforcedDomainResult& reinforced)
 {
     const auto rebar_nodes_per_bar =
         static_cast<std::size_t>(reinforced.grid.step * reinforced.grid.num_cells_z + 1);
@@ -104,7 +104,7 @@ std::vector<std::size_t> top_rebar_node_ids(
 }
 
 std::vector<std::size_t> base_rebar_node_ids(
-    const ReinforcedDomainResult& reinforced)
+    const rc::ReinforcedDomainResult& reinforced)
 {
     const auto rebar_nodes_per_bar =
         static_cast<std::size_t>(reinforced.grid.step * reinforced.grid.num_cells_z + 1);
@@ -120,8 +120,8 @@ std::vector<std::size_t> base_rebar_node_ids(
 template <typename ModelT>
 void apply_axial_preload(
     ModelT& model,
-    const ReducedRCColumnReferenceSpec& spec,
-    const RebarSpec& rebar,
+    const rc::ReducedRCColumnReferenceSpec& spec,
+    const rc::RebarSpec& rebar,
     const std::vector<std::size_t>& top_rebar_nodes,
     ReducedRCColumnContinuumAxialPreloadTransferMode transfer_mode)
 {
@@ -165,7 +165,7 @@ void apply_axial_preload(
 [[maybe_unused]] void assemble_penalty_coupling_force_global_mirror(
     const Domain<3>& domain,
     const mesh::BoxGrid& grid,
-    const std::vector<RebarNodeEmbedding>& embeddings,
+    const std::vector<rc::RebarNodeEmbedding>& embeddings,
     std::size_t num_bars,
     double alpha,
     bool skip_minz_maxz,
@@ -192,7 +192,7 @@ void apply_axial_preload(
 
             const auto& emb = embeddings[b * rebar_nodes_per_bar + iz];
             const auto weights =
-                penalty_coupling_host_weights(domain, grid, emb, order);
+                rc::detail::penalty_coupling_host_weights(domain, grid, emb, order);
 
             PetscInt r_dof = 0;
             PetscSectionGetDof(g_sec, domain.node(
@@ -284,7 +284,7 @@ struct LinearizedPreloadSolveSummary {
 
 LinearizedPreloadSolveSummary solve_linearized_preload_slice(
     mesh::Hex hex_order,
-    RebarLineInterpolation interpolation,
+    rc::RebarLineInterpolation interpolation,
     ReducedRCColumnContinuumAxialPreloadTransferMode transfer_mode)
 {
     using ContinuumElemT =
@@ -292,7 +292,7 @@ LinearizedPreloadSolveSummary solve_linearized_preload_slice(
     using ModelT =
         Model<mat::Solid3D, kin::SmallStrain, 3, MultiElementPolicy>;
 
-    const ReducedRCColumnReferenceSpec spec{};
+    const rc::ReducedRCColumnReferenceSpec spec{};
     const auto rebar = make_structural_matched_eight_bar_rebar(spec);
 
     mesh::BoxSpec prism{
@@ -308,7 +308,7 @@ LinearizedPreloadSolveSummary solve_linearized_preload_slice(
     };
 
     auto reinforced =
-        make_reinforced_prismatic_domain(prism, rebar, interpolation);
+        rc::make_reinforced_prismatic_domain(prism, rebar, interpolation);
     auto& domain = reinforced.domain;
 
     const double ec_mpa = 4700.0 * std::sqrt(spec.concrete_fpc_mpa);
@@ -380,7 +380,7 @@ LinearizedPreloadSolveSummary solve_linearized_preload_slice(
 
     apply_axial_preload(model, spec, rebar, top_rebars, transfer_mode);
 
-    PenaltyCoupling coupling;
+    rc::PenaltyCoupling coupling;
     coupling.setup(
         domain,
         reinforced.grid,
@@ -600,7 +600,7 @@ int main()
 
     {
         const auto structural_area =
-            describe_reduced_rc_column_structural_steel_area();
+            rc::describe_reduced_rc_column_structural_steel_area();
         const ReducedRCColumnContinuumRunSpec structural_matched_spec{
             .reinforcement_mode =
                 ReducedRCColumnContinuumReinforcementMode::
@@ -1267,7 +1267,7 @@ int main()
             .hex = mesh::Hex::hex20,
             .group = "Host",
         };
-        RebarSpec rebar{
+        rc::RebarSpec rebar{
             .bars = {{
                 .ly = 0.0,
                 .lz = 0.0,
@@ -1277,21 +1277,21 @@ int main()
             }},
         };
 
-        auto linear_rd = make_reinforced_prismatic_domain(
+        auto linear_rd = rc::make_reinforced_prismatic_domain(
             prism,
             rebar,
-            RebarLineInterpolation::two_node_linear);
-        auto quadratic_rd = make_reinforced_prismatic_domain(
+            rc::RebarLineInterpolation::two_node_linear);
+        auto quadratic_rd = rc::make_reinforced_prismatic_domain(
             prism,
             rebar,
-            RebarLineInterpolation::three_node_quadratic);
+            rc::RebarLineInterpolation::three_node_quadratic);
 
         {
             auto& geom = linear_rd.domain.cell(linear_rd.rebar_range.first);
             TrussElement<3, 2> truss{
                 &geom, make_elastic_steel_for_embedding(), rebar.bars.front().area};
             truss.set_num_dof_in_nodes();
-            PenaltyCoupling coupling;
+            rc::PenaltyCoupling coupling;
             coupling.setup(
                 linear_rd.domain,
                 linear_rd.grid,
@@ -1310,7 +1310,7 @@ int main()
             TrussElement<3, 3> truss{
                 &geom, make_elastic_steel_for_embedding(), rebar.bars.front().area};
             truss.set_num_dof_in_nodes();
-            PenaltyCoupling coupling;
+            rc::PenaltyCoupling coupling;
             coupling.setup(
                 quadratic_rd.domain,
                 quadratic_rd.grid,
@@ -1357,7 +1357,7 @@ int main()
         const auto top_nodes =
             active_face_nodes(domain, grid.face_nodes(mesh::BoxFace::z_max));
 
-        PenaltyDofTie top_cap_tie;
+        rc::PenaltyDofTie top_cap_tie;
         top_cap_tie.setup(domain, top_nodes, top_nodes.front(), 2, 1.0e6);
         check(top_cap_tie.num_ties() + 1 == top_nodes.size(),
               "uniform axial top-cap tie connects every non-anchor top-face node");
@@ -1381,7 +1381,7 @@ int main()
             .y_levels = {-0.125, -0.095, 0.0, 0.095, 0.125},
             .group = "Host",
         };
-        RebarSpec boundary_rebar{
+        rc::RebarSpec boundary_rebar{
             .bars = {{
                 .ly = -0.125,
                 .lz = 0.0,
@@ -1391,10 +1391,10 @@ int main()
             }},
         };
 
-        auto boundary_rd = make_reinforced_prismatic_domain(
+        auto boundary_rd = rc::make_reinforced_prismatic_domain(
             prism,
             boundary_rebar,
-            RebarLineInterpolation::three_node_quadratic);
+            rc::RebarLineInterpolation::three_node_quadratic);
         const auto& midpoint_embedding = boundary_rd.embeddings.at(1);
 
         check(std::abs(boundary_rd.grid.x(2) - (-0.095)) < 1.0e-12,
@@ -1418,7 +1418,7 @@ int main()
             .y_levels = {-0.125, -0.095, 0.0, 0.095, 0.125},
             .group = "Host",
         };
-        RebarSpec interface_rebar{
+        rc::RebarSpec interface_rebar{
             .bars = {{
                 .ly = -0.095,
                 .lz = 0.0,
@@ -1428,10 +1428,10 @@ int main()
             }},
         };
 
-        auto interface_rd = make_reinforced_prismatic_domain(
+        auto interface_rd = rc::make_reinforced_prismatic_domain(
             prism,
             interface_rebar,
-            RebarLineInterpolation::three_node_quadratic);
+            rc::RebarLineInterpolation::three_node_quadratic);
         const auto& midpoint_embedding = interface_rd.embeddings.at(1);
 
         check(midpoint_embedding.host_elem_ix == 1,
@@ -1451,7 +1451,7 @@ int main()
             .hex = mesh::Hex::hex8,
             .group = "Host",
         };
-        EmbeddedRebarSpec stirrup_spec{
+        rc::EmbeddedRebarSpec stirrup_spec{
             .polylines = {{
                 .local_points = {
                     {-0.10, -0.10, 0.25},
@@ -1466,10 +1466,10 @@ int main()
             }},
         };
 
-        auto stirrup_rd = make_reinforced_prismatic_domain(
+        auto stirrup_rd = rc::make_reinforced_prismatic_domain(
             prism,
-            RebarSpec{},
-            RebarLineInterpolation::two_node_linear,
+            rc::RebarSpec{},
+            rc::RebarLineInterpolation::two_node_linear,
             stirrup_spec);
 
         check(stirrup_rd.rebar_range.first == stirrup_rd.rebar_range.last,
@@ -1496,7 +1496,7 @@ int main()
             TrussElement<3, 2> truss{
                 &geom, make_elastic_steel_for_embedding(), 5.0e-5};
             truss.set_num_dof_in_nodes();
-            PenaltyCoupling coupling;
+            rc::PenaltyCoupling coupling;
             coupling.setup_embedded_nodes(
                 stirrup_rd.domain,
                 stirrup_rd.grid,
@@ -1511,15 +1511,15 @@ int main()
     {
         const auto hex20_truss2 = solve_linearized_preload_slice(
             mesh::Hex::hex20,
-            RebarLineInterpolation::two_node_linear,
+            rc::RebarLineInterpolation::two_node_linear,
             ReducedRCColumnContinuumAxialPreloadTransferMode::host_surface_only);
         const auto hex20_truss3 = solve_linearized_preload_slice(
             mesh::Hex::hex20,
-            RebarLineInterpolation::three_node_quadratic,
+            rc::RebarLineInterpolation::three_node_quadratic,
             ReducedRCColumnContinuumAxialPreloadTransferMode::host_surface_only);
         const auto hex27_truss3 = solve_linearized_preload_slice(
             mesh::Hex::hex27,
-            RebarLineInterpolation::automatic,
+            rc::RebarLineInterpolation::automatic,
             ReducedRCColumnContinuumAxialPreloadTransferMode::host_surface_only);
 
         check(hex20_truss2.ksp_converged,

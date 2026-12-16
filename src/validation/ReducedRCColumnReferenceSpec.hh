@@ -19,7 +19,7 @@
 
 #include <cstddef>
 
-namespace fall_n::validation_reboot {
+namespace fall_n::rc {
 
 struct ReducedRCColumnReferenceSpec {
     double column_height_m{3.2};
@@ -121,6 +121,6 @@ make_default_reduced_rc_column_section_material()
         to_rc_column_section_spec(default_reduced_rc_column_reference_spec_v));
 }
 
-} // namespace fall_n::validation_reboot
+}  // namespace fall_n::rc
 
 #endif // FALL_N_REDUCED_RC_COLUMN_REFERENCE_SPEC_HH

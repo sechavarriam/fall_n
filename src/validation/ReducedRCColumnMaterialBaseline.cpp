@@ -22,7 +22,7 @@ using StrainPoint = fall_n::cyclic_driver::StrainPoint;
 using UniaxialRecord = fall_n::cyclic_driver::UniaxialRecord;
 
 [[nodiscard]] mat::KentParkParameters
-to_concrete_tension_config(const ReducedRCColumnReferenceSpec& spec) noexcept
+to_concrete_tension_config(const rc::ReducedRCColumnReferenceSpec& spec) noexcept
 {
     return mat::KentParkParameters{
         .ft = spec.concrete_ft_ratio * spec.concrete_fpc_mpa,

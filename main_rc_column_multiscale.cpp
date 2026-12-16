@@ -81,7 +81,7 @@ constexpr double kMemberCapacityGuardMn = 0.0237;
 //  Sourced from a runtime ReducedRCColumnReferenceSpec so the FE² probe can
 //  run specimen presets (--specimen thesis|tana90u6|tana90u7|saatu6). The
 //  default reproduces the reference monolithic column bit for bit.
-static fall_n::validation_reboot::ReducedRCColumnReferenceSpec
+static rc::ReducedRCColumnReferenceSpec
     REFERENCE_SPEC{};
 static double COL_HEIGHT = 3.2;     // column height [m]
 static double COL_B      = 0.25;    // section width  [m]
@@ -98,7 +98,7 @@ static double EC_COL = 4700.0 * std::sqrt(30.0);
 static double GC_COL = EC_COL / (2.0 * (1.0 + 0.20));
 
 static void apply_reference_spec(
-    const fall_n::validation_reboot::ReducedRCColumnReferenceSpec& spec)
+    const rc::ReducedRCColumnReferenceSpec& spec)
 {
     REFERENCE_SPEC = spec;
     COL_HEIGHT = spec.column_height_m;
@@ -200,7 +200,7 @@ struct LocalConfinement {
 };
 
 [[nodiscard]] static LocalConfinement
-kent_park_confinement(const fall_n::validation_reboot::ReducedRCColumnReferenceSpec& spec,
+kent_park_confinement(const rc::ReducedRCColumnReferenceSpec& spec,
                       bool confined) noexcept
 {
     const double core_x = 0.5 * spec.section_b_m - spec.cover_m;
@@ -639,8 +639,8 @@ static int run_column_fe2(const CliOptions& opts)
     // ─────────────────────────────────────────────────────────────────────
     //  2. Macro fiber-section material (reduced-column reference spec)
     // ─────────────────────────────────────────────────────────────────────
-    const auto col_mat = fall_n::make_rc_column_section(
-        validation_reboot::to_rc_column_section_spec(REFERENCE_SPEC));
+    const auto col_mat = rc::make_rc_column_section(
+        rc::to_rc_column_section_spec(REFERENCE_SPEC));
 
     auto builder = StructuralModelBuilder<
         BeamElemT, ShellElemT,
@@ -731,8 +731,8 @@ static int run_column_fe2(const CliOptions& opts)
         //  Count-aware rebar layout matching the fiber section (8-bar
         //  canonical or 12-bar PEER pattern, from the specimen preset).
         const double bar_a = std::numbers::pi / 4.0 * COL_BAR * COL_BAR;
-        const auto bar_positions = fall_n::rc_column_longitudinal_bar_layout(
-            validation_reboot::to_rc_column_section_spec(REFERENCE_SPEC));
+        const auto bar_positions = rc::rc_column_longitudinal_bar_layout(
+            rc::to_rc_column_section_spec(REFERENCE_SPEC));
 
         std::vector<SubModelSpec::RebarBar> bars;
         bars.reserve(bar_positions.size());

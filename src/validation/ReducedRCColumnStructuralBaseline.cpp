@@ -272,12 +272,12 @@ struct ReducedRCColumnStructuralSolveOutcome {
 [[nodiscard]] Material<mat::Timoshenko3D>
 make_structural_section_material(const ReducedRCColumnStructuralRunSpec& spec)
 {
-    const auto section_spec = to_rc_column_section_spec(spec.reference_spec);
+    const auto section_spec = rc::to_rc_column_section_spec(spec.reference_spec);
     switch (spec.material_mode) {
         case ReducedRCColumnStructuralMaterialMode::nonlinear:
-            return make_rc_column_section(section_spec);
+            return rc::make_rc_column_section(section_spec);
         case ReducedRCColumnStructuralMaterialMode::elasticized:
-            return make_rc_column_section_elasticized(section_spec);
+            return rc::make_rc_column_section_elasticized(section_spec);
     }
 
     throw std::invalid_argument(
@@ -776,7 +776,7 @@ template <typename BeamModelT>
 std::vector<ReducedRCColumnStructuralSectionFiberRecord>
 extract_section_fiber_history_records(
     const BeamModelT& model,
-    const std::vector<RCSectionFiberLayoutRecord>& layout,
+    const std::vector<rc::RCSectionFiberLayoutRecord>& layout,
     double column_height_m,
     int step,
     double p,
@@ -1215,7 +1215,7 @@ template <typename BeamModelT, typename IncrementDiagT>
 void append_runtime_observables(
     ReducedRCColumnStructuralRunResult& result,
     const BeamModelT& model,
-    const std::vector<RCSectionFiberLayoutRecord>& section_layout,
+    const std::vector<rc::RCSectionFiberLayoutRecord>& section_layout,
     double column_height_m,
     const std::vector<std::size_t>& base_nodes,
     int runtime_step,
@@ -1341,7 +1341,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
 
     const auto col_mat = make_structural_section_material(spec);
     const auto section_layout =
-        build_rc_column_fiber_layout(to_rc_column_section_spec(reference_spec));
+        rc::build_rc_column_fiber_layout(rc::to_rc_column_section_spec(reference_spec));
 
     std::vector<BeamElemT> elements;
     elements.reserve(structural_element_count);

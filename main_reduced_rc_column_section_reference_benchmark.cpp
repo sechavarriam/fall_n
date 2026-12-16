@@ -199,9 +199,9 @@ void write_manifest(
 
 void write_section_layout_csv(const std::filesystem::path& path)
 {
-    const auto layout = fall_n::build_rc_column_fiber_layout(
-        fall_n::validation_reboot::to_rc_column_section_spec(
-            fall_n::validation_reboot::default_reduced_rc_column_reference_spec_v));
+    const auto layout = fall_n::rc::build_rc_column_fiber_layout(
+        fall_n::rc::to_rc_column_section_spec(
+            fall_n::rc::default_reduced_rc_column_reference_spec_v));
 
     std::ofstream out(path);
     out << "fiber_index,y,z,area,zone,material_role\n";
@@ -211,8 +211,8 @@ void write_section_layout_csv(const std::filesystem::path& path)
             << fiber.y << ","
             << fiber.z << ","
             << fiber.area << ","
-            << std::string{fall_n::to_string(fiber.zone)} << ","
-            << std::string{fall_n::to_string(fiber.material_role)} << "\n";
+            << std::string{fall_n::rc::to_string(fiber.zone)} << ","
+            << std::string{fall_n::rc::to_string(fiber.material_role)} << "\n";
     }
 }
 

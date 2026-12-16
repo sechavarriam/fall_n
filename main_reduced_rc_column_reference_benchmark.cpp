@@ -158,21 +158,21 @@ parse_beam_integration(std::string value)
     throw std::invalid_argument("Unsupported --beam-integration value.");
 }
 
-[[nodiscard]] fall_n::RCColumnSectionMeshSpec
+[[nodiscard]] fall_n::rc::RCColumnSectionMeshSpec
 parse_section_fiber_profile(std::string value)
 {
     value = to_lower_copy(std::move(value));
     if (value == "coarse") {
-        return fall_n::coarse_rc_column_section_mesh();
+        return fall_n::rc::coarse_rc_column_section_mesh();
     }
     if (value == "canonical" || value == "default") {
-        return fall_n::canonical_rc_column_section_mesh();
+        return fall_n::rc::canonical_rc_column_section_mesh();
     }
     if (value == "fine") {
-        return fall_n::fine_rc_column_section_mesh();
+        return fall_n::rc::fine_rc_column_section_mesh();
     }
     if (value == "ultra" || value == "ultra-fine" || value == "ultrafine") {
-        return fall_n::ultra_fine_rc_column_section_mesh();
+        return fall_n::rc::ultra_fine_rc_column_section_mesh();
     }
     throw std::invalid_argument("Unsupported --section-fiber-profile value.");
 }
@@ -467,7 +467,7 @@ parse_solver_policy_kind(std::string value)
 }
 
 [[nodiscard]] std::string section_fiber_profile_key(
-    const fall_n::RCColumnSectionMeshSpec& mesh) noexcept
+    const fall_n::rc::RCColumnSectionMeshSpec& mesh) noexcept
 {
     const auto same = [](const auto& a, const auto& b) {
         return a.cover_top_bottom_ny == b.cover_top_bottom_ny &&
@@ -477,16 +477,16 @@ parse_solver_policy_kind(std::string value)
                a.core_ny == b.core_ny &&
                a.core_nz == b.core_nz;
     };
-    if (same(mesh, fall_n::coarse_rc_column_section_mesh())) {
+    if (same(mesh, fall_n::rc::coarse_rc_column_section_mesh())) {
         return "coarse";
     }
-    if (same(mesh, fall_n::canonical_rc_column_section_mesh())) {
+    if (same(mesh, fall_n::rc::canonical_rc_column_section_mesh())) {
         return "canonical";
     }
-    if (same(mesh, fall_n::fine_rc_column_section_mesh())) {
+    if (same(mesh, fall_n::rc::fine_rc_column_section_mesh())) {
         return "fine";
     }
-    if (same(mesh, fall_n::ultra_fine_rc_column_section_mesh())) {
+    if (same(mesh, fall_n::rc::ultra_fine_rc_column_section_mesh())) {
         return "ultra";
     }
     return "custom";
@@ -830,8 +830,8 @@ void write_section_fiber_history_csv(
             << row.y << ","
             << row.z << ","
             << row.area << ","
-            << std::string{fall_n::to_string(row.zone)} << ","
-            << std::string{fall_n::to_string(row.material_role)} << ","
+            << std::string{fall_n::rc::to_string(row.zone)} << ","
+            << std::string{fall_n::rc::to_string(row.material_role)} << ","
             << row.strain_xx << ","
             << row.stress_xx << ","
             << row.tangent_xx << ","
@@ -920,10 +920,10 @@ void write_preload_state_json(
 
 void write_section_layout_csv(
     const std::filesystem::path& path,
-    const fall_n::validation_reboot::ReducedRCColumnReferenceSpec& reference_spec)
+    const fall_n::rc::ReducedRCColumnReferenceSpec& reference_spec)
 {
-    const auto layout = fall_n::build_rc_column_fiber_layout(
-        fall_n::validation_reboot::to_rc_column_section_spec(reference_spec));
+    const auto layout = fall_n::rc::build_rc_column_fiber_layout(
+        fall_n::rc::to_rc_column_section_spec(reference_spec));
 
     std::ofstream out(path);
     out << "fiber_index,y,z,area,zone,material_role\n";
@@ -933,8 +933,8 @@ void write_section_layout_csv(
             << fiber.y << ","
             << fiber.z << ","
             << fiber.area << ","
-            << std::string{fall_n::to_string(fiber.zone)} << ","
-            << std::string{fall_n::to_string(fiber.material_role)} << "\n";
+            << std::string{fall_n::rc::to_string(fiber.zone)} << ","
+            << std::string{fall_n::rc::to_string(fiber.material_role)} << "\n";
     }
 }
 
@@ -983,10 +983,9 @@ void write_runtime_manifest(
         fall_n::validation_reboot::describe_reduced_rc_column_structural_local_model(
             spec);
     const auto steel_area_summary =
-        fall_n::validation_reboot::
-            describe_reduced_rc_column_structural_steel_area(spec.reference_spec);
+        fall_n::rc::describe_reduced_rc_column_structural_steel_area(spec.reference_spec);
     const auto section_spec =
-        fall_n::validation_reboot::to_rc_column_section_spec(spec.reference_spec);
+        fall_n::rc::to_rc_column_section_spec(spec.reference_spec);
     const auto& section_mesh = spec.reference_spec.section_mesh;
     std::ofstream out(path);
     out << std::setprecision(12);
@@ -1045,9 +1044,9 @@ void write_runtime_manifest(
         << "    \"core_ny\": " << section_mesh.core_ny << ",\n"
         << "    \"core_nz\": " << section_mesh.core_nz << ",\n"
         << "    \"concrete_fiber_count\": "
-        << fall_n::rc_column_concrete_fiber_count(section_mesh) << ",\n"
+        << fall_n::rc::rc_column_concrete_fiber_count(section_mesh) << ",\n"
         << "    \"total_section_fiber_count\": "
-        << fall_n::rc_column_fiber_count(section_spec) << ",\n"
+        << fall_n::rc::rc_column_fiber_count(section_spec) << ",\n"
         << "    \"invariant_reinforcement_policy\": "
         << "\"steel bar area and bar coordinates are independent of concrete fiber refinement\"\n"
         << "  },\n"

@@ -103,7 +103,7 @@ struct MultiscaleSubModel {
 
     /// Rebar element range within Domain::elements().
     /// If first == last, no rebar elements (homogeneous concrete).
-    RebarElementRange rebar_range{0, 0};
+    rc::RebarElementRange rebar_range{0, 0};
 
     /// Rebar bar areas — one per RebarBar, in the same order as SubModelSpec.
     std::vector<double> rebar_areas;
@@ -117,7 +117,7 @@ struct MultiscaleSubModel {
 
     /// Embedding info: maps each rebar node to its host hex element +
     /// parent coordinates for shape-function interpolation coupling.
-    std::vector<RebarNodeEmbedding> rebar_embeddings;
+    std::vector<rc::RebarNodeEmbedding> rebar_embeddings;
 
     [[nodiscard]] bool has_rebar() const noexcept {
         return rebar_range.first != rebar_range.last;
@@ -215,15 +215,15 @@ public:
             if (spec.has_rebar()) {
                 // Pass physical (y,z) bar positions directly — the rebar
                 // builder creates independent nodes at exact positions.
-                RebarSpec rebar;
+                rc::RebarSpec rebar;
                 for (const auto& bar : spec.rebar_bars) {
                     rebar.bars.push_back(
-                        fall_n::RebarBar{bar.y, bar.z, bar.area,
+                        rc::RebarBar{bar.y, bar.z, bar.area,
                                          bar.diameter, "rebar"});
                     sub.rebar_areas.push_back(bar.area);
                 }
 
-                auto result = make_reinforced_prismatic_domain(pspec, rebar);
+                auto result = rc::make_reinforced_prismatic_domain(pspec, rebar);
                 sub.domain          = std::move(result.domain);
                 sub.grid            = std::move(result.grid);
                 sub.rebar_range     = result.rebar_range;

@@ -78,10 +78,10 @@ parse_reduced_rc_column_specimen_preset(const std::string& value)
         "thesis|tana90u6|tana90u7|saatu6).");
 }
 
-[[nodiscard]] inline ReducedRCColumnReferenceSpec
+[[nodiscard]] inline rc::ReducedRCColumnReferenceSpec
 make_reduced_rc_column_reference_spec(ReducedRCColumnSpecimenPreset preset)
 {
-    auto spec = default_reduced_rc_column_reference_spec_v;
+    auto spec = rc::default_reduced_rc_column_reference_spec_v;
     switch (preset) {
         case ReducedRCColumnSpecimenPreset::thesis_reference:
             return spec;

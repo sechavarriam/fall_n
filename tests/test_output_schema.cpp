@@ -103,9 +103,9 @@ void for_each_table(Visit&& visit)
 
     // model, sections and materials
     visit.template operator()<fall_n::mesh::BiasEnd>("fall_n::LongitudinalBiasLocation");
-    visit.template operator()<fall_n::RCSectionMaterialRole>("fall_n::RCSectionMaterialRole");
-    visit.template operator()<fall_n::RCSectionZoneKind>("fall_n::RCSectionZoneKind");
-    visit.template operator()<fall_n::RebarLineInterpolation>("fall_n::RebarLineInterpolation");
+    visit.template operator()<fall_n::rc::RCSectionMaterialRole>("fall_n::RCSectionMaterialRole");
+    visit.template operator()<fall_n::rc::RCSectionZoneKind>("fall_n::RCSectionZoneKind");
+    visit.template operator()<fall_n::rc::RebarLineInterpolation>("fall_n::RebarLineInterpolation");
     visit.template operator()<fall_n::mat::CrackShearTransferLawKind>("fall_n::fracture::CrackShearTransferLawKind");
     visit.template operator()<::fall_n::gauss::Family>("BeamAxisQuadratureFamily");
     visit.template operator()<::fall_n::mat::FiberRole>("FiberSectionMaterialRole");

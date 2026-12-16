@@ -13,7 +13,7 @@
 #include <cmath>
 #include <numbers>
 
-namespace fall_n {
+namespace fall_n::rc {
 
 /// St-Venant torsion constant of a solid rectangular section:
 ///
@@ -35,7 +35,7 @@ constexpr double bar_area(double diameter) noexcept {
     return std::numbers::pi * diameter * diameter / 4.0;
 }
 
-}  // namespace fall_n
+}  // namespace fall_n::rc
 
 namespace fall_n::mat {
 
@@ -46,7 +46,7 @@ constexpr double shear_modulus(double E, double nu) noexcept {
 
 }  // namespace fall_n::mat
 
-namespace fall_n {
+namespace fall_n::rc {
 
 /// Initial elastic modulus of concrete in the Kent–Park law: Ec = 1000·f'c,
 /// the initial slope 2·f'c/ε0 of the parabola with ε0 = 0.002 (f'c in MPa).
@@ -57,6 +57,6 @@ constexpr double concrete_initial_modulus(double fpc) noexcept {
     return 1000.0 * fpc;
 }
 
-} // namespace fall_n
+}  // namespace fall_n::rc
 
 #endif // FN_SECTION_PROPERTIES_HH

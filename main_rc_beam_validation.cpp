@@ -93,7 +93,7 @@ struct BeamValidationConfig {
 //  inset from the edge to approximate cover).  Mid-face bars sit at
 //  the midpoint of each face.
 
-static RebarSpec make_rebar_layout(const BeamValidationConfig& cfg)
+static rc::RebarSpec make_rebar_layout(const BeamValidationConfig& cfg)
 {
     const double A_bar = M_PI / 4.0 * cfg.bar_diameter * cfg.bar_diameter;
 
@@ -104,7 +104,7 @@ static RebarSpec make_rebar_layout(const BeamValidationConfig& cfg)
     const double y_bar = 0.5 * cfg.width  - cfg.width  / cfg.nx;   // inset 1 elem (X)
     const double z_bar = 0.5 * cfg.height - cfg.height / cfg.ny;   // inset 1 elem (Y)
 
-    RebarSpec rebar;
+    rc::RebarSpec rebar;
     rebar.bars = {
         {-y_bar, -z_bar, A_bar, d_bar, "Rebar"},   // bottom-left
         { y_bar, -z_bar, A_bar, d_bar, "Rebar"},   // bottom-right
@@ -472,7 +472,7 @@ int main(int argc, char** argv)
 
         auto rebar = make_rebar_layout(cfg);
 
-        auto rd = make_reinforced_prismatic_domain(spec, rebar);
+        auto rd = rc::make_reinforced_prismatic_domain(spec, rebar);
         auto& domain     = rd.domain;
         auto& grid       = rd.grid;
         auto& rebar_range = rd.rebar_range;

@@ -17,7 +17,7 @@ bool near(double a, double b, double tol)
 
 TEST_CASE("default penalty law is linear")
 {
-    fall_n::PenaltyCouplingLaw law;
+    fall_n::rc::PenaltyCouplingLaw law;
     const double alpha = 280000.0;
     const double gap = 1.2e-4;
     const auto response = law.evaluate(gap, alpha);
@@ -28,7 +28,7 @@ TEST_CASE("default penalty law is linear")
 
 TEST_CASE("bond-slip regularization softens an odd force law")
 {
-    fall_n::PenaltyCouplingLaw law;
+    fall_n::rc::PenaltyCouplingLaw law;
     law.bond_slip_regularization = true;
     law.slip_reference_m = 5.0e-4;
     law.residual_stiffness_ratio = 0.2;
@@ -63,7 +63,7 @@ TEST_CASE("bond-slip regularization softens an odd force law")
 
 TEST_CASE("adaptive bond-slip regularization grows the reference and degrades the residual")
 {
-    fall_n::PenaltyCouplingLaw law;
+    fall_n::rc::PenaltyCouplingLaw law;
     law.bond_slip_regularization = true;
     law.slip_reference_m = 5.0e-4;
     law.residual_stiffness_ratio = 0.2;

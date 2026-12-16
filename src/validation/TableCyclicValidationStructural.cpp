@@ -138,7 +138,7 @@ static std::vector<StepRecord> run_case1_impl(
 
     domain.build();
 
-    const auto col_mat = make_rc_column_section({
+    const auto col_mat = rc::make_rc_column_section({
         .b = COL_B,
         .h = COL_H,
         .cover = COL_CVR,
@@ -246,7 +246,7 @@ static std::vector<StepRecord> run_case2_impl(
     const double z0 = -COL_H / 2.0 + cvr + bar_d / 2.0;
     const double z1 = COL_H / 2.0 - cvr - bar_d / 2.0;
 
-    RebarSpec rebar_spec;
+    rc::RebarSpec rebar_spec;
     rebar_spec.bars = {
         {y0, z0, bar_a, bar_d}, {y1, z0, bar_a, bar_d},
         {y0, z1, bar_a, bar_d}, {y1, z1, bar_a, bar_d},
@@ -264,7 +264,7 @@ static std::vector<StepRecord> run_case2_impl(
         .hex = order,
     };
 
-    auto result = make_reinforced_prismatic_domain(spec, rebar_spec);
+    auto result = rc::make_reinforced_prismatic_domain(spec, rebar_spec);
     auto& domain = result.domain;
     auto& grid = result.grid;
 
@@ -339,7 +339,7 @@ static std::vector<StepRecord> run_case2_impl(
 
     model.setup();
 
-    fall_n::PenaltyCoupling coupling;
+    rc::PenaltyCoupling coupling;
     coupling.setup(domain, grid, result.embeddings, num_bars, EC_COL * 10.0,
                    true, order);
 
@@ -507,7 +507,7 @@ std::vector<StepRecord> run_case3(const std::string& out_dir,
 
     domain.build();
 
-    const auto col_mat = make_rc_column_section({
+    const auto col_mat = rc::make_rc_column_section({
         .b = COL_B,
         .h = COL_H,
         .cover = COL_CVR,

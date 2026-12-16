@@ -53,7 +53,7 @@ to_string(ReducedRCColumnTrussProtocolKind kind) noexcept
 }
 
 struct ReducedRCColumnTrussBaselineRunSpec {
-    ReducedRCColumnReferenceSpec reference_spec{};
+    rc::ReducedRCColumnReferenceSpec reference_spec{};
     ReducedRCColumnTrussProtocolKind protocol_kind{
         ReducedRCColumnTrussProtocolKind::cyclic_compression_return};
     double element_length_m{0.0};

@@ -66,7 +66,7 @@ to_string(ReducedRCColumnSectionProtocolKind kind) noexcept
 }
 
 struct ReducedRCColumnSectionBaselineRunSpec {
-    ReducedRCColumnReferenceSpec reference_spec{};
+    rc::ReducedRCColumnReferenceSpec reference_spec{};
     ReducedRCColumnSectionMaterialMode material_mode{
         ReducedRCColumnSectionMaterialMode::nonlinear};
     ReducedRCColumnSectionProtocolKind protocol_kind{
@@ -147,9 +147,9 @@ struct ReducedRCColumnSectionFiberRecord {
     double y{0.0};
     double z{0.0};
     double area{0.0};
-    RCSectionZoneKind zone{RCSectionZoneKind::cover_top};
-    RCSectionMaterialRole material_role{
-        RCSectionMaterialRole::unconfined_concrete};
+    rc::RCSectionZoneKind zone{rc::RCSectionZoneKind::cover_top};
+    rc::RCSectionMaterialRole material_role{
+        rc::RCSectionMaterialRole::unconfined_concrete};
     double strain_xx{0.0};
     double stress_xx{0.0};
     double tangent_xx{0.0};

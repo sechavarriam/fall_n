@@ -30,7 +30,7 @@
 //  Reinforced Prismatic Domain — hex8 mesh + embedded rebar line elements
 // ═══════════════════════════════════════════════════════════════════════
 
-namespace fall_n {
+namespace fall_n::rc {
 
 // ── Rebar bar specification (single longitudinal bar) ────────────────
 //
@@ -122,6 +122,10 @@ static_assert(fall_n::util::is_complete(labels(RebarLineInterpolation{})));
     return fall_n::util::to_string(interpolation);
 }
 
+}  // namespace fall_n::rc
+
+namespace fall_n::rc::detail {
+
 [[nodiscard]] inline std::size_t resolve_rebar_line_num_nodes(
     mesh::Hex hex_order,
     RebarLineInterpolation interpolation)
@@ -145,6 +149,10 @@ static_assert(fall_n::util::is_complete(labels(RebarLineInterpolation{})));
     }
     throw std::invalid_argument("Unsupported rebar line interpolation.");
 }
+
+}  // namespace fall_n::rc::detail
+
+namespace fall_n::rc {
 
 // ─────────────────────────────────────────────────────────────────────
 //  make_reinforced_prismatic_domain — hex mesh with embedded rebar
@@ -295,7 +303,7 @@ make_reinforced_prismatic_domain(const mesh::BoxSpec& spec,
         total_embedded_rebar_nodes += polyline.local_points.size();
     }
     const auto rebar_line_num_nodes =
-        resolve_rebar_line_num_nodes(spec.hex, rebar_line_interpolation);
+        detail::resolve_rebar_line_num_nodes(spec.hex, rebar_line_interpolation);
 
     domain.preallocate_node_capacity(
         total_hex_nodes + total_rebar_nodes + total_embedded_rebar_nodes);
@@ -575,6 +583,6 @@ make_reinforced_prismatic_domain(const mesh::BoxSpec& spec,
             std::move(embedded_rebar_elements)};
 }
 
-} // namespace fall_n
+}  // namespace fall_n::rc
 
 #endif // FALL_N_REINFORCED_DOMAIN_BUILDER_HH

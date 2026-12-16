@@ -1495,12 +1495,12 @@ void write_runtime_manifest(
         fall_n::validation_reboot::
             describe_reduced_rc_column_concrete_confinement(
                 spec.reference_spec,
-                fall_n::RCSectionMaterialRole::unconfined_concrete);
+                fall_n::rc::RCSectionMaterialRole::unconfined_concrete);
     const auto confined_concrete =
         fall_n::validation_reboot::
             describe_reduced_rc_column_concrete_confinement(
                 spec.reference_spec,
-                fall_n::RCSectionMaterialRole::confined_concrete);
+                fall_n::rc::RCSectionMaterialRole::confined_concrete);
     const double resolved_large_opening_shear_ratio =
         spec.concrete_crack_band_large_opening_residual_shear_stiffness_ratio >=
                 0.0

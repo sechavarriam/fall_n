@@ -65,7 +65,7 @@ to_string(ReducedRCColumnMaterialProtocolKind kind) noexcept
 }
 
 struct ReducedRCColumnMaterialBaselineRunSpec {
-    ReducedRCColumnReferenceSpec reference_spec{};
+    rc::ReducedRCColumnReferenceSpec reference_spec{};
     ReducedRCColumnMaterialReferenceKind material_kind{
         ReducedRCColumnMaterialReferenceKind::steel_rebar};
     ReducedRCColumnMaterialProtocolKind protocol_kind{

@@ -185,9 +185,9 @@ class BasicNonlinearSubModelEvolver {
     struct Context {
         MixedModel* model;
         Vec         f_ext;
-        const std::vector<PenaltyCouplingEntry>* penalty_couplings{nullptr};
+        const std::vector<rc::PenaltyCouplingEntry>* penalty_couplings{nullptr};
         double alpha_penalty{0.0};
-        PenaltyCouplingLaw penalty_coupling_law{};
+        rc::PenaltyCouplingLaw penalty_coupling_law{};
     };
     std::unique_ptr<Context> ctx_{};
 
@@ -249,7 +249,7 @@ class BasicNonlinearSubModelEvolver {
     //  Penalty coupling for embedded rebar (Master-Slave interpolation).
     //  α should be ≫ max(E_truss·A/L, E_hex/h) for good coupling.
     double alpha_penalty_{1.0e6};
-    PenaltyCouplingLaw penalty_coupling_law_{};
+    rc::PenaltyCouplingLaw penalty_coupling_law_{};
     int    snes_max_it_{50};
     double snes_atol_{1e-6};
     double snes_rtol_{1e-2};
@@ -269,7 +269,7 @@ class BasicNonlinearSubModelEvolver {
     //  tangent stays boundary-reaction based.
     HomogenizationOperator homogenization_operator_{
         HomogenizationOperator::BoundaryReaction};
-    std::vector<PenaltyCouplingEntry> penalty_couplings_;
+    std::vector<rc::PenaltyCouplingEntry> penalty_couplings_;
     std::unique_ptr<CondensationWorkspace> condensed_workspace_{
         std::make_unique<CondensationWorkspace>()};
 
@@ -376,9 +376,9 @@ class BasicNonlinearSubModelEvolver {
     //  between the persistent-SNES FormResidual and the EnergyLM engine's
     //  residual hook so both engines assemble the exact same physics.
     static void add_penalty_forces_to_local_residual_(
-        const std::vector<PenaltyCouplingEntry>& couplings,
+        const std::vector<rc::PenaltyCouplingEntry>& couplings,
         double alpha,
-        const PenaltyCouplingLaw& law,
+        const rc::PenaltyCouplingLaw& law,
         Vec u_local,
         Vec f_int_local,
         DM dm)
@@ -463,7 +463,7 @@ class BasicNonlinearSubModelEvolver {
         engine_nl_->set_jacobian_hook(
             [this](Vec u_local, Mat J_mat, DM dm) {
                 if (!penalty_couplings_.empty()) {
-                    add_penalty_coupling_entries_to_jacobian(
+                    rc::detail::add_penalty_coupling_entries_to_jacobian(
                         penalty_couplings_, alpha_penalty_,
                         penalty_coupling_law_, u_local, J_mat, dm);
                 }
@@ -1009,7 +1009,7 @@ class BasicNonlinearSubModelEvolver {
 
         // ── Penalty stiffness for embedded rebar coupling ────────
         if (ctx->penalty_couplings && !ctx->penalty_couplings->empty()) {
-            add_penalty_coupling_entries_to_jacobian(
+            rc::detail::add_penalty_coupling_entries_to_jacobian(
                 *ctx->penalty_couplings,
                 ctx->alpha_penalty,
                 ctx->penalty_coupling_law,
@@ -2016,7 +2016,7 @@ private:
                     domain.node(static_cast<std::size_t>(
                         emb.rebar_node_id)).plex_id.value();
 
-                PenaltyCouplingEntry pc;
+                rc::PenaltyCouplingEntry pc;
                 pc.rebar_sieve_pt = rebar_sieve;
 
                 for (int i2 = 0; i2 < n_per; ++i2) {

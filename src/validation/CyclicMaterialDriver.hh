@@ -187,8 +187,8 @@ drive_kent_park_cyclic(double fpc,
     }
 
     Material<mat::Uniaxial> mat = (rho_s > 0.0)
-        ? make_confined_concrete(fpc, tension, rho_s, fyh, h_prime, sh)
-        : make_unconfined_concrete(fpc, tension);
+        ? rc::make_confined_concrete(fpc, tension, rho_s, fyh, h_prime, sh)
+        : rc::make_unconfined_concrete(fpc, tension);
 
     KentParkCyclicResult result;
     result.records.reserve(protocol.size() + 1);
@@ -264,7 +264,7 @@ inline SteelCyclicResult
 drive_menegotto_pinto_cyclic(double E, double fy, double b,
                               const std::vector<StrainPoint>& protocol)
 {
-    Material<mat::Uniaxial> mat = make_steel_fiber_material(E, fy, b);
+    Material<mat::Uniaxial> mat = rc::make_steel_fiber_material(E, fy, b);
 
     SteelCyclicResult result;
     result.records.reserve(protocol.size() + 1);

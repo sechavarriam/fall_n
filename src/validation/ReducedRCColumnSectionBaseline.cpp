@@ -27,12 +27,12 @@ struct SectionProtocolPoint {
 [[nodiscard]] Material<mat::Timoshenko3D> make_section_material(
     const ReducedRCColumnSectionBaselineRunSpec& spec)
 {
-    const auto section_spec = to_rc_column_section_spec(spec.reference_spec);
+    const auto section_spec = rc::to_rc_column_section_spec(spec.reference_spec);
     switch (spec.material_mode) {
         case ReducedRCColumnSectionMaterialMode::nonlinear:
-            return make_rc_column_section(section_spec);
+            return rc::make_rc_column_section(section_spec);
         case ReducedRCColumnSectionMaterialMode::elasticized:
-            return make_rc_column_section_elasticized(section_spec);
+            return rc::make_rc_column_section_elasticized(section_spec);
     }
     throw std::invalid_argument(
         "Reduced RC section baseline received an unknown section material mode.");
@@ -125,11 +125,11 @@ build_section_protocol(const ReducedRCColumnSectionBaselineRunSpec& spec)
     return std::abs(lhs - rhs) / scale;
 }
 
-[[nodiscard]] std::vector<RCSectionFiberLayoutRecord>
+[[nodiscard]] std::vector<rc::RCSectionFiberLayoutRecord>
 canonical_section_layout(const ReducedRCColumnSectionBaselineRunSpec& spec)
 {
-    return build_rc_column_fiber_layout(
-        to_rc_column_section_spec(spec.reference_spec));
+    return rc::build_rc_column_fiber_layout(
+        rc::to_rc_column_section_spec(spec.reference_spec));
 }
 
 template <typename RowT, typename XFn, typename YFn>
@@ -255,7 +255,7 @@ void write_section_tangent_diagnostics_csv(
 
 void append_section_fiber_history_records(
     const Material<mat::Timoshenko3D>& section_material,
-    const std::vector<RCSectionFiberLayoutRecord>& layout,
+    const std::vector<rc::RCSectionFiberLayoutRecord>& layout,
     const ReducedRCColumnSectionBaselineRecord& step_record,
     std::vector<ReducedRCColumnSectionFiberRecord>& out_records)
 {

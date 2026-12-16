@@ -48,12 +48,12 @@
 
 namespace {
 
-using fall_n::validation_reboot::ReducedRCColumnReferenceSpec;
-using fall_n::validation_reboot::default_reduced_rc_column_reference_spec_v;
-using fall_n::validation_reboot::to_rc_column_section_spec;
-using fall_n::RebarBar;
-using fall_n::RebarSpec;
-using fall_n::ReinforcedDomainResult;
+using fall_n::rc::ReducedRCColumnReferenceSpec;
+using fall_n::rc::default_reduced_rc_column_reference_spec_v;
+using fall_n::rc::to_rc_column_section_spec;
+using fall_n::rc::RebarBar;
+using fall_n::rc::RebarSpec;
+using fall_n::rc::ReinforcedDomainResult;
 
 struct Options {
     std::filesystem::path output_dir{
@@ -1237,7 +1237,7 @@ parse_crack_band_tangent_mode(std::string value)
 
 [[nodiscard]] fall_n::Material<fall_n::mat::Solid3D> make_global_xfem_concrete_material(
     const Options& options,
-    const ReducedRCColumnReferenceSpec& spec)
+    const fall_n::rc::ReducedRCColumnReferenceSpec& spec)
 {
     const double ec_mpa = 4700.0 * std::sqrt(spec.concrete_fpc_mpa);
     const std::string token =
@@ -1342,18 +1342,18 @@ parse_crack_band_tangent_mode(std::string value)
     return protocol[i0] + alpha * (protocol[i0 + 1] - protocol[i0]);
 }
 
-[[nodiscard]] RebarSpec make_global_xfem_rebar_spec(
-    const ReducedRCColumnReferenceSpec& spec)
+[[nodiscard]] fall_n::rc::RebarSpec make_global_xfem_rebar_spec(
+    const fall_n::rc::ReducedRCColumnReferenceSpec& spec)
 {
-    const auto section = to_rc_column_section_spec(spec);
-    const auto positions = rc_column_longitudinal_bar_positions(section);
-    const double area = rc_column_longitudinal_bar_area(section);
+    const auto section = fall_n::rc::to_rc_column_section_spec(spec);
+    const auto positions = fall_n::rc::rc_column_longitudinal_bar_positions(section);
+    const double area = fall_n::rc::rc_column_longitudinal_bar_area(section);
     const double diameter = std::sqrt(4.0 * area / std::numbers::pi);
 
-    RebarSpec rebar{};
+    fall_n::rc::RebarSpec rebar{};
     rebar.bars.reserve(positions.size());
     for (const auto& [x, y] : positions) {
-        rebar.bars.push_back(RebarBar{
+        rebar.bars.push_back(fall_n::rc::RebarBar{
             .ly = x,
             .lz = y,
             .area = area,
@@ -1363,7 +1363,7 @@ parse_crack_band_tangent_mode(std::string value)
     return rebar;
 }
 
-[[nodiscard]] double total_rebar_area(const RebarSpec& rebar) noexcept
+[[nodiscard]] double total_rebar_area(const fall_n::rc::RebarSpec& rebar) noexcept
 {
     double area = 0.0;
     for (const auto& bar : rebar.bars) {
@@ -1391,7 +1391,7 @@ global_xfem_constitutive_cost_kind(const Options& options)
 [[nodiscard]] fall_n::ReducedRCLocalMeshScaleInput
 make_global_xfem_local_mesh_scale_input(
     const Options& options,
-    const ReducedRCColumnReferenceSpec& spec)
+    const fall_n::rc::ReducedRCColumnReferenceSpec& spec)
 {
     const auto rebar = make_global_xfem_rebar_spec(spec);
     return fall_n::ReducedRCLocalMeshScaleInput{
@@ -1417,7 +1417,7 @@ make_global_xfem_local_mesh_scale_input(
 [[nodiscard]] fall_n::ReducedRCLocalMeshScaleAudit
 make_global_xfem_scale_audit(
     const Options& options,
-    const ReducedRCColumnReferenceSpec& spec)
+    const fall_n::rc::ReducedRCColumnReferenceSpec& spec)
 {
     return fall_n::make_reduced_rc_local_mesh_scale_audit(
         make_global_xfem_local_mesh_scale_input(options, spec));
@@ -1426,7 +1426,7 @@ make_global_xfem_scale_audit(
 void write_global_xfem_scale_audit_json(
     const std::filesystem::path& path,
     const Options& options,
-    const ReducedRCColumnReferenceSpec& spec,
+    const fall_n::rc::ReducedRCColumnReferenceSpec& spec,
     const fall_n::ReducedRCLocalMeshScaleAudit& audit)
 {
     std::ofstream out(path);
@@ -1637,8 +1637,8 @@ struct CrackCrossingRebarSite {
 
 [[nodiscard]] std::vector<CrackCrossingRebarSite>
 make_crack_crossing_rebar_sites(
-    const ReinforcedDomainResult& reinforced,
-    const RebarSpec& rebar,
+    const fall_n::rc::ReinforcedDomainResult& reinforced,
+    const fall_n::rc::RebarSpec& rebar,
     double crack_z_m,
     double area_scale)
 {
@@ -1755,7 +1755,7 @@ parse_crack_crossing_axis_frame(std::string frame)
 [[nodiscard]] fall_n::xfem::BoundedSlipBridgeParameters
 make_bounded_slip_bridge_parameters(
     const Options& options,
-    const ReducedRCColumnReferenceSpec& spec,
+    const fall_n::rc::ReducedRCColumnReferenceSpec& spec,
     std::size_t bridge_count,
     double area_scale)
 {
@@ -1792,7 +1792,7 @@ make_bounded_slip_bridge_parameters(
 }
 
 [[nodiscard]] std::vector<std::size_t> global_xfem_rebar_end_nodes(
-    const ReinforcedDomainResult& reinforced,
+    const fall_n::rc::ReinforcedDomainResult& reinforced,
     bool top)
 {
     const auto nodes_per_bar =
@@ -1810,7 +1810,7 @@ make_bounded_slip_bridge_parameters(
 }
 
 [[nodiscard]] PetscLayoutAudit run_global_petsc_xfem_layout_audit(
-    const ReducedRCColumnReferenceSpec& spec)
+    const fall_n::rc::ReducedRCColumnReferenceSpec& spec)
 {
     using fall_n::mesh::Hex;
     using fall_n::mesh::BoxSpec;
@@ -2021,7 +2021,7 @@ void write_global_xfem_newton_csv(
 void write_global_xfem_newton_manifest(
     const std::filesystem::path& path,
     const Options& options,
-    const ReducedRCColumnReferenceSpec& spec,
+    const fall_n::rc::ReducedRCColumnReferenceSpec& spec,
     const GlobalXFEMNewtonSummary& summary,
     const fall_n::xfem::BilinearCohesiveLawParameters& cohesive)
 {
@@ -2499,7 +2499,7 @@ make_reduced_rc_replay_samples_from_hinge_history(
 make_reduced_rc_multiscale_replay_plan_from_hinge_history(
     const std::vector<HistoryRow>& rows,
     const Options& options,
-    const ReducedRCColumnReferenceSpec& spec)
+    const fall_n::rc::ReducedRCColumnReferenceSpec& spec)
 {
     fall_n::ReducedRCMultiscaleReplayPlanSettings settings;
     settings.max_replay_sites = 3;
@@ -2983,7 +2983,7 @@ template <typename GlobalXFEMKinematicPolicy>
         GlobalXFEMKinematicPolicy>
 [[nodiscard]] GlobalXFEMNewtonSummary run_global_xfem_newton_column_trial_impl(
     const Options& options,
-    const ReducedRCColumnReferenceSpec& spec,
+    const fall_n::rc::ReducedRCColumnReferenceSpec& spec,
     const std::vector<double>& protocol,
     const fall_n::xfem::BilinearCohesiveLawParameters& cohesive)
 {
@@ -2991,8 +2991,8 @@ template <typename GlobalXFEMKinematicPolicy>
     using fall_n::mesh::BiasEnd;
     using fall_n::mesh::BoxFace;
     using fall_n::mesh::BoxSpec;
-    using fall_n::RebarLineInterpolation;
-    using fall_n::make_reinforced_prismatic_domain;
+    using fall_n::rc::RebarLineInterpolation;
+    using fall_n::rc::make_reinforced_prismatic_domain;
     using fall_n::xfem::PlaneCrackLevelSet;
     using fall_n::xfem::XFEMCrackPlane;
     using fall_n::xfem::XFEMCrackPlaneSource;
@@ -3038,7 +3038,7 @@ template <typename GlobalXFEMKinematicPolicy>
         summary.rebar_bar_count = static_cast<int>(rebar.bars.size());
         summary.total_rebar_area_m2 = total_rebar_area(rebar);
 
-        auto reinforced = make_reinforced_prismatic_domain(fall_n::mesh::BoxSpec{
+        auto reinforced = fall_n::rc::make_reinforced_prismatic_domain(fall_n::mesh::BoxSpec{
             .width = spec.section_b_m,
             .height = spec.section_h_m,
             .length = spec.column_height_m,
@@ -3053,7 +3053,7 @@ template <typename GlobalXFEMKinematicPolicy>
                     options.global_xfem_bias_location),
             .group = "GlobalXFEMConcrete"},
             rebar,
-            RebarLineInterpolation::two_node_linear);
+            fall_n::rc::RebarLineInterpolation::two_node_linear);
         auto& domain = reinforced.domain;
         auto& grid = reinforced.grid;
 
@@ -4054,7 +4054,7 @@ template <typename GlobalXFEMKinematicPolicy>
 
 [[nodiscard]] GlobalXFEMNewtonSummary run_global_xfem_newton_column_trial(
     const Options& options,
-    const ReducedRCColumnReferenceSpec& spec,
+    const fall_n::rc::ReducedRCColumnReferenceSpec& spec,
     const std::vector<double>& protocol,
     const fall_n::xfem::BilinearCohesiveLawParameters& cohesive)
 {
@@ -4111,7 +4111,7 @@ void write_hysteresis_csv(
 void write_manifest(
     const std::filesystem::path& path,
     const Options& options,
-    const ReducedRCColumnReferenceSpec& spec,
+    const fall_n::rc::ReducedRCColumnReferenceSpec& spec,
     const PetscLayoutAudit& petsc_audit,
     const GlobalXFEMNewtonSummary& global_xfem_newton,
     const std::vector<double>& protocol,
@@ -4289,8 +4289,8 @@ int main(int argc, char** argv)
             throw std::invalid_argument(
                 "XFEM crack-plane guard factors must be non-negative.");
         }
-        const ReducedRCColumnReferenceSpec spec =
-            default_reduced_rc_column_reference_spec_v;
+        const fall_n::rc::ReducedRCColumnReferenceSpec spec =
+            fall_n::rc::default_reduced_rc_column_reference_spec_v;
         if (options.global_xfem_scale_audit_only) {
             std::filesystem::create_directories(options.output_dir);
             const auto audit = make_global_xfem_scale_audit(options, spec);
@@ -4324,9 +4324,9 @@ int main(int argc, char** argv)
 
         std::filesystem::create_directories(options.output_dir);
 
-        const auto section_spec = to_rc_column_section_spec(spec);
-        const auto bar_positions = rc_column_longitudinal_bar_positions(section_spec);
-        const double bar_area_m2 = rc_column_longitudinal_bar_area(section_spec);
+        const auto section_spec = fall_n::rc::to_rc_column_section_spec(spec);
+        const auto bar_positions = fall_n::rc::rc_column_longitudinal_bar_positions(section_spec);
+        const double bar_area_m2 = fall_n::rc::rc_column_longitudinal_bar_area(section_spec);
         std::vector<fall_n::mat::MenegottoPinto> steel_models;
         steel_models.reserve(bar_positions.size());
         for (std::size_t i = 0; i < bar_positions.size(); ++i) {

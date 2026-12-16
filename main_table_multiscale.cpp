@@ -277,7 +277,7 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[3] Building RC fiber section (columns)...");
 
-    const auto col_mat = make_rc_column_section({
+    const auto col_mat = rc::make_rc_column_section({
         .b            = COL_B,
         .h            = COL_H,
         .cover        = COL_CVR,

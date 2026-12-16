@@ -63,11 +63,11 @@
 
 namespace {
 
-using fall_n::validation_reboot::ReducedRCColumnReferenceSpec;
-using fall_n::validation_reboot::default_reduced_rc_column_reference_spec_v;
-using fall_n::RebarBar;
-using fall_n::RebarSpec;
-using fall_n::ReinforcedDomainResult;
+using fall_n::rc::ReducedRCColumnReferenceSpec;
+using fall_n::rc::default_reduced_rc_column_reference_spec_v;
+using fall_n::rc::RebarBar;
+using fall_n::rc::RebarSpec;
+using fall_n::rc::ReinforcedDomainResult;
 
 // ─── Especimen ─────────────────────────────────────────────────────────────
 // Capas de barras longitudinales: (x_m, y_m, area_m2) por barra; y medido
@@ -768,18 +768,18 @@ int run_beam_trial(const Options& options)
     using fall_n::mesh::Hex;
     using fall_n::mesh::BoxFace;
     using fall_n::mesh::BoxSpec;
-    using fall_n::RebarLineInterpolation;
-    using fall_n::make_reinforced_prismatic_domain;
+    using fall_n::rc::RebarLineInterpolation;
+    using fall_n::rc::make_reinforced_prismatic_domain;
     using fall_n::xfem::PlaneCrackLevelSet;
 
     const BeamSpecimen sp = make_specimen(options);
     std::filesystem::create_directories(options.output_dir);
 
     // barras
-    RebarSpec rebar;
+    fall_n::rc::RebarSpec rebar;
     for (const auto& bar : sp.bars) {
         const double d = std::sqrt(4.0 * bar.area_m2 / std::numbers::pi);
-        rebar.bars.push_back(RebarBar{
+        rebar.bars.push_back(fall_n::rc::RebarBar{
             .ly = bar.x_m,
             .lz = bar.y_m,
             .area = bar.area_m2,
@@ -788,7 +788,7 @@ int run_beam_trial(const Options& options)
     }
 
     // estribos como lazos embebidos
-    fall_n::EmbeddedRebarSpec embedded{};
+    fall_n::rc::EmbeddedRebarSpec embedded{};
     const bool use_stirrups =
         options.stirrups && sp.has_stirrups;
     if (use_stirrups) {
@@ -804,7 +804,7 @@ int run_beam_trial(const Options& options)
             std::floor(sp.span_m / sp.stirrup_spacing_m)) - 1;
         for (int k = 1; k <= loops; ++k) {
             const double z = k * sp.stirrup_spacing_m;
-            fall_n::EmbeddedRebarPolyline loop{};
+            fall_n::rc::EmbeddedRebarPolyline loop{};
             loop.closed = true;
             loop.area = sp.stirrup_area_m2;
             loop.group = "BeamStirrupLoop";
@@ -820,7 +820,7 @@ int run_beam_trial(const Options& options)
         }
     }
 
-    auto reinforced = make_reinforced_prismatic_domain(
+    auto reinforced = fall_n::rc::make_reinforced_prismatic_domain(
         fall_n::mesh::BoxSpec{
             .width = sp.b_m,
             .height = sp.h_m,
@@ -835,7 +835,7 @@ int run_beam_trial(const Options& options)
                 parse_bias_location(options.bias_location),
             .group = "BeamConcrete"},
         rebar,
-        RebarLineInterpolation::two_node_linear,
+        fall_n::rc::RebarLineInterpolation::two_node_linear,
         embedded);
     auto& domain = reinforced.domain;
     auto& grid = reinforced.grid;
@@ -1492,7 +1492,7 @@ int run_beam_trial(const Options& options)
         options.rebar_coupling_alpha_over_ec * ec_mpa,
         coupling_plane,
         false);
-    fall_n::PenaltyCoupling stirrup_coupling;
+    fall_n::rc::PenaltyCoupling stirrup_coupling;
     if (use_stirrups) {
         stirrup_coupling.setup_embedded_nodes(
             domain,

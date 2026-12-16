@@ -21,7 +21,7 @@
 
 #include <utility>
 
-namespace fall_n {
+namespace fall_n::rc {
 
 // ═════════════════════════════════════════════════════════════════════════
 //  RC column section specification
@@ -383,6 +383,6 @@ make_rc_beam_section_elasticized(const RCBeamSpec& s) {
     };
 }
 
-} // namespace fall_n
+}  // namespace fall_n::rc
 
 #endif // FN_RC_SECTION_BUILDER_HH

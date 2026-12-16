@@ -417,11 +417,11 @@ class LocalVTKOutputWriter {
                                 ModelT& model,
                                 Vec displacement,
                                 const MultiscaleSubModel& sub,
-                                const std::vector<PenaltyCouplingEntry>*
+                                const std::vector<rc::PenaltyCouplingEntry>*
                                     penalty_couplings = nullptr,
                                 double penalty_alpha = 0.0,
-                                const PenaltyCouplingLaw& penalty_law =
-                                    PenaltyCouplingLaw{}) const
+                                const rc::PenaltyCouplingLaw& penalty_law =
+                                    rc::PenaltyCouplingLaw{}) const
     {
         if (!sub.has_rebar()) {
             return;
@@ -445,7 +445,7 @@ class LocalVTKOutputWriter {
         if (penalty_couplings && local_section) {
             for (const auto& pc : *penalty_couplings) {
                 const auto gap =
-                    penalty_coupling_gap(pc, local_section, u_arr);
+                    rc::penalty_coupling_gap(pc, local_section, u_arr);
                 RebarBondSlipSample sample;
                 sample.valid = true;
                 for (int d = 0; d < 3; ++d) {
@@ -906,11 +906,11 @@ public:
                         const std::array<double, 3>& local_ez,
                         const std::vector<mat::CrackRecord>& cracks,
                         double min_crack_opening,
-                        const std::vector<PenaltyCouplingEntry>*
+                        const std::vector<rc::PenaltyCouplingEntry>*
                             penalty_couplings = nullptr,
                         double penalty_alpha = 0.0,
-                        const PenaltyCouplingLaw& penalty_law =
-                            PenaltyCouplingLaw{})
+                        const rc::PenaltyCouplingLaw& penalty_law =
+                            rc::PenaltyCouplingLaw{})
     {
         const auto prefix = snapshot_prefix_(step_count);
 

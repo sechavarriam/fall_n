@@ -449,7 +449,7 @@ public:
     SubModelSolverResult solve_reinforced(
             MultiscaleSubModel& sub,
             const RebarSteelConfig& steel,
-            const RebarElementRange& rebar_range,
+            const rc::RebarElementRange& rebar_range,
             const std::vector<double>& rebar_areas,
             int nz,
             const std::string& vtk_prefix = "")
@@ -497,7 +497,7 @@ public:
         M.setup();
 
         // ── 4b. Penalty coupling for embedded rebar ────────────────
-        PenaltyCoupling penalty;
+        rc::PenaltyCoupling penalty;
         if (!sub.rebar_embeddings.empty()) {
             const auto num_bars = sub.rebar_diameters.size();
             penalty.setup(sub.domain, sub.grid, sub.rebar_embeddings,

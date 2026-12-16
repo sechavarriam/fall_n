@@ -336,7 +336,7 @@ ReducedRCColumnTrussBaselineResult run_reduced_rc_column_truss_baseline(
     QuadraticTrussFixture fixture{
         length_m,
         area_m2,
-        make_steel_fiber_material(
+        rc::make_steel_fiber_material(
             spec.reference_spec.steel_E_mpa,
             spec.reference_spec.steel_fy_mpa,
             spec.reference_spec.steel_b)};

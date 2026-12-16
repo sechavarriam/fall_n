@@ -427,7 +427,7 @@ struct ReducedRCColumnContinuumRunSpec {
     double vtk_visible_crack_opening_threshold_m{5.0e-4};
     double abort_base_shear_threshold_mn{0.0};
     bool print_progress{true};
-    ReducedRCColumnReferenceSpec reference_spec{};
+    rc::ReducedRCColumnReferenceSpec reference_spec{};
     struct HostProbeSpec {
         // Wrapper-friendly host probe descriptor. The same surface works for
         // plain concrete, embedded-bar baselines, and future local models, so
@@ -504,8 +504,8 @@ struct ReducedRCColumnConcreteConfinementSummary {
 
 [[nodiscard]] ReducedRCColumnConcreteConfinementSummary
 describe_reduced_rc_column_concrete_confinement(
-    const ReducedRCColumnReferenceSpec& spec,
-    RCSectionMaterialRole material_role) noexcept;
+    const rc::ReducedRCColumnReferenceSpec& spec,
+    rc::RCSectionMaterialRole material_role) noexcept;
 
 [[nodiscard]] inline fall_n::LocalReinforcementRepresentationKind
 describe_reduced_rc_column_continuum_reinforcement_representation(

@@ -27,7 +27,7 @@
 #include <utility>
 #include <vector>
 
-namespace fall_n {
+namespace fall_n::rc {
 
 // ═════════════════════════════════════════════════════════════════════════
 //  Fiber mesh helpers
@@ -193,6 +193,6 @@ make_confined_concrete(double fpc,
     };
 }
 
-} // namespace fall_n
+}  // namespace fall_n::rc
 
 #endif // FN_FIBER_SECTION_FACTORY_HH

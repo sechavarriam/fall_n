@@ -94,9 +94,9 @@ private:
         TangentValidationNormKind::StateWeightedFrobenius};
     double section_width_{0.0};
     double section_height_{0.0};
-    const std::vector<PenaltyCouplingEntry>* penalty_couplings_{nullptr};
+    const std::vector<rc::PenaltyCouplingEntry>* penalty_couplings_{nullptr};
     double alpha_penalty_{0.0};
-    PenaltyCouplingLaw penalty_coupling_law_{};
+    rc::PenaltyCouplingLaw penalty_coupling_law_{};
     LocalBoundaryConditionApplicator<ModelT, SubModelT> bc_applicator_{};
     PersistentLocalStateOps<ModelT> state_ops_{};
     math::SchurWorkspace<SparseMatrixT>*
@@ -374,7 +374,7 @@ private:
         FALL_N_PETSC_CHECK(VecGetArrayRead(u_local, &u_arr));
 
         for (const auto& pc : *penalty_couplings_) {
-            const auto gap = penalty_coupling_gap(pc, section, u_arr);
+            const auto gap = rc::penalty_coupling_gap(pc, section, u_arr);
             std::array<double, 3> k{};
             for (int d = 0; d < 3; ++d) {
                 k[static_cast<std::size_t>(d)] = penalty_coupling_law_
@@ -965,9 +965,9 @@ public:
         TangentValidationNormKind tangent_validation_norm,
         double section_width,
         double section_height,
-        const std::vector<PenaltyCouplingEntry>* penalty_couplings,
+        const std::vector<rc::PenaltyCouplingEntry>* penalty_couplings,
         double alpha_penalty,
-        PenaltyCouplingLaw penalty_coupling_law,
+        rc::PenaltyCouplingLaw penalty_coupling_law,
         LocalBoundaryConditionApplicator<ModelT, SubModelT> bc_applicator,
         PersistentLocalStateOps<ModelT> state_ops,
         math::SchurWorkspace<SparseMatrixT>*

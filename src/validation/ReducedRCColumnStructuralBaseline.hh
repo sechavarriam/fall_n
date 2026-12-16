@@ -84,7 +84,7 @@ struct ReducedRCColumnStructuralRunSpec {
     //  matching .pvd time series.
     std::string vtk_output_directory{};
     int vtk_stride{1};
-    ReducedRCColumnReferenceSpec reference_spec{};
+    rc::ReducedRCColumnReferenceSpec reference_spec{};
 
     [[nodiscard]] bool has_axial_compression() const noexcept
     {
@@ -228,9 +228,9 @@ struct ReducedRCColumnStructuralSectionFiberRecord {
     double y{0.0};
     double z{0.0};
     double area{0.0};
-    RCSectionZoneKind zone{RCSectionZoneKind::cover_top};
-    RCSectionMaterialRole material_role{
-        RCSectionMaterialRole::unconfined_concrete};
+    rc::RCSectionZoneKind zone{rc::RCSectionZoneKind::cover_top};
+    rc::RCSectionMaterialRole material_role{
+        rc::RCSectionMaterialRole::unconfined_concrete};
     double strain_xx{0.0};
     double stress_xx{0.0};
     double tangent_xx{0.0};
