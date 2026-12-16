@@ -4745,3 +4745,9 @@ rc:26b,B7,member,kappa_z,kz,class:ReducedRCColumnReferenceSpec,code,"same field 
 rc:27b,B7,member,section_mesh,grid,class:ReducedRCColumnReferenceSpec,code,"same field as rc:27, copied 1:1 into ColumnSpec (ReducedRCColumnReferenceSpec.hh:90) | [readiness B7] added",yes
 rc:25c,B7,member,kappa_y,ky,class:RCRectColumnSpec,code,shear correction factor as rc:25 and rc:61; RCRectColumnSpec has status delete but ComprehensiveCyclicValidation.cpp:33 still builds it; no site once it is deleted | [readiness B7] added,yes
 rc:26c,B7,member,kappa_z,kz,class:RCRectColumnSpec,code,shear correction factor as rc:26 and rc:62; see rc:25c | [readiness B7] added,yes
+b3d:1,B3d,member,set_weight,set_reference_weight,class:IntegrationPoint,code,question 2 (2026-12-15): follows reference_weight() of A19,yes
+b3d:2,B3d,member,weight_,reference_weight_,class:IntegrationPoint,code,question 2 (2026-12-15): storage of reference_weight(),yes
+b3d:3,B3d,member,node,node_id,class:NodalLoad,code,question 6 (2026-12-15): holds a node id; node names the Node (A4),yes
+b3d:4,B3d,member,node,node_id,class:Prescribed,code,question 6 (2026-12-15): holds a node id; node names the Node (A4),yes
+b3d:5,B3d,member,node,node_id,class:InitialCondition,code,question 6 (2026-12-15): holds a node id; node names the Node (A4),yes
+b3dw:1,B3dw,type,MeshFormatInfo,fall_n::mesh::msh::detail::MeshFormatInfo,fall_n::mesh::msh,code,question 8 (2026-12-15): beside the other section records of the MSH reader,yes
