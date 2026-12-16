@@ -271,7 +271,7 @@ static void run_seismic(Formulation formulation) {
     model.setup();
 
     fall_n::bc::Pattern<3> bcs;
-    bcs.add_ground_motion({0, eq_record.as_time_function()},3);  // X-direction
+    bcs.add_excitation({0, eq_record.as_time_function()},3);  // X-direction
 
     // ─────────────────────────────────────────────────────────────────────
     //  6. Gravity loads (pre-assembled, ramped)

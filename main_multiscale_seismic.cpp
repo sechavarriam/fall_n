@@ -328,7 +328,7 @@ int main(int argc, char* argv[]) {
     solver.set_force_function([](double /*t*/, Vec /*f*/) {});  // seismic only
 
     bc::Pattern<3> bcs;
-    bcs.add_ground_motion({0, eq.as_time_function()}, eq_scale);
+    bcs.add_excitation({0, eq.as_time_function()}, eq_scale);
     solver.set_boundary_conditions(bcs);
 
     std::println("  Density     RC     : {} MN*s^2/m^4", RC_DENSITY);

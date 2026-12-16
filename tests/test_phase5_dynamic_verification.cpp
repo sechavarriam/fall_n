@@ -334,7 +334,7 @@ TEST_CASE("ground motion pulse gives a seismic response") {
     gm.acceleration = [=](double t) -> double {
         return (t <= t_pulse) ? A0 * std::sin(omega_g * t) : 0.0;
     };
-    bcs.add_ground_motion(std::move(gm));
+    bcs.add_excitation(std::move(gm));
     dyn.set_boundary_conditions(bcs);
 
     dyn.set_rayleigh_damping(0.5, 0.0001);
@@ -397,14 +397,14 @@ TEST_CASE("simultaneous x and z ground motion excites both directions") {
     gm_x.acceleration = [=](double t) -> double {
         return (t <= t_pulse) ? A_x * std::sin(omega_x * t) : 0.0;
     };
-    bcs.add_ground_motion(std::move(gm_x));
+    bcs.add_excitation(std::move(gm_x));
 
     fall_n::bc::UniformExcitation gm_z;
     gm_z.axis = 2;
     gm_z.acceleration = [=](double t) -> double {
         return (t <= t_pulse) ? A_z * std::sin(omega_z * t) : 0.0;
     };
-    bcs.add_ground_motion(std::move(gm_z));
+    bcs.add_excitation(std::move(gm_z));
 
     dyn.set_boundary_conditions(bcs);
     dyn.set_rayleigh_damping(0.5, 0.0001);

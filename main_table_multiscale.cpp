@@ -337,9 +337,9 @@ int main(int argc, char* argv[]) {
     solver.set_force_function([](double, Vec) {});
 
     bc::Pattern<3> bcs;
-    bcs.add_ground_motion({0, eq_ns.as_time_function()}, eq_scale);
-    bcs.add_ground_motion({1, eq_ew.as_time_function()}, eq_scale);
-    bcs.add_ground_motion({2, eq_ud.as_time_function()}, eq_scale);
+    bcs.add_excitation({0, eq_ns.as_time_function()}, eq_scale);
+    bcs.add_excitation({1, eq_ew.as_time_function()}, eq_scale);
+    bcs.add_excitation({2, eq_ud.as_time_function()}, eq_scale);
     solver.set_boundary_conditions(bcs);
 
     std::println("  Density          : {} MN·s²/m⁴", RC_DENSITY);

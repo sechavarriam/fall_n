@@ -600,7 +600,7 @@ TEST_CASE("ground motion boundary condition") {
     gm.axis = 0;  // x-direction
     gm.acceleration = fall_n::bc::harmonic(9.81, 2.0 * M_PI);  // 1 Hz shaking
 
-    bcs.add_ground_motion(std::move(gm));
+    bcs.add_excitation(std::move(gm));
     CHECK(bcs.has_excitation());
     REQUIRE(bcs.excitations().size() == 1);
 

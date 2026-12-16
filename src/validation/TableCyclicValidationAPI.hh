@@ -127,8 +127,8 @@ make_validation_config(ValidationProtocolPreset preset)
         return CyclicValidationRunConfig{
             .protocol_name = "legacy20",
             .execution_profile_name = "default",
-            .amplitudes_m = {bc::kLegacyCyclicAmplitudesM.begin(),
-                             bc::kLegacyCyclicAmplitudesM.end()},
+            .amplitudes_m = {bc::cyclic_amplitudes_20mm.begin(),
+                             bc::cyclic_amplitudes_20mm.end()},
             .steps_per_segment = 10,
             .max_steps = 0,
             .max_bisections = 6,
@@ -174,8 +174,8 @@ make_validation_config(ValidationProtocolPreset preset)
         return CyclicValidationRunConfig{
             .protocol_name = "extended100",
             .execution_profile_name = "default",
-            .amplitudes_m = {bc::kExtended100ValidationAmplitudesM.begin(),
-                             bc::kExtended100ValidationAmplitudesM.end()},
+            .amplitudes_m = {bc::cyclic_amplitudes_100mm.begin(),
+                             bc::cyclic_amplitudes_100mm.end()},
             .steps_per_segment = 10,
             .max_steps = 0,
             .max_bisections = 10,
@@ -220,8 +220,8 @@ make_validation_config(ValidationProtocolPreset preset)
     return CyclicValidationRunConfig{
         .protocol_name = "extended50",
         .execution_profile_name = "default",
-        .amplitudes_m = {bc::kExtendedValidationAmplitudesM.begin(),
-                         bc::kExtendedValidationAmplitudesM.end()},
+        .amplitudes_m = {bc::cyclic_amplitudes_50mm.begin(),
+                         bc::cyclic_amplitudes_50mm.end()},
         .steps_per_segment = 10,
         .max_steps = 0,
         .max_bisections = 8,

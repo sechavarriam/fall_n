@@ -298,7 +298,7 @@ class Pattern {
     /// \param factor  multiplier of the acceleration [-], 1 by default
     /// \pre gm.acceleration is not empty (not checked; an empty one throws
     ///      std::bad_function_call when the analysis evaluates it)
-    void add_ground_motion(UniformExcitation gm, double factor = 1.0) {
+    void add_excitation(UniformExcitation gm, double factor = 1.0) {
         if (factor != 1.0) {
             gm.acceleration = [factor, a = std::move(gm.acceleration)](double t) {
                 return factor * a(t);

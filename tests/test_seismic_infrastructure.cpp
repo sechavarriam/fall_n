@@ -203,7 +203,7 @@ TEST_CASE("ground motion from file enters a BoundaryConditionSet") {
     CHECK(std::abs(a_peak) > 2.0);
 
     fall_n::bc::Pattern<3> bcs;
-    bcs.add_ground_motion(std::move(gm));
+    bcs.add_excitation(std::move(gm));
     CHECK(bcs.has_excitation());
     CHECK(bcs.excitations().size() == 1);
 }

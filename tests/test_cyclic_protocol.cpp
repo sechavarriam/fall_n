@@ -64,8 +64,8 @@ void check_monotonicity(std::span<const double> amps, Fn&& fn) {
     }
 }
 
-constexpr auto legacy = std::span<const double>{fall_n::bc::kLegacyCyclicAmplitudesM};
-constexpr auto extended = std::span<const double>{fall_n::bc::kExtendedValidationAmplitudesM};
+constexpr auto legacy = std::span<const double>{fall_n::bc::cyclic_amplitudes_20mm};
+constexpr auto extended = std::span<const double>{fall_n::bc::cyclic_amplitudes_50mm};
 
 }  // namespace
 
