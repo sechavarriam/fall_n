@@ -28,6 +28,7 @@
 #include "doctest.h"
 
 #include "header_files.hh"
+#include <fall_n/mat/KoBathePlaneStress.hh>
 
 using namespace fall_n;
 
