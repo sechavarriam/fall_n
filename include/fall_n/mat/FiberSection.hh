@@ -151,10 +151,10 @@ private:
     mutable std::vector<FiberSample> fiber_field_cache_;
 
 
-    /// Initial axial rigidity E_f A_f of one fiber, with E_f the tangent of its law at zero
-    /// strain [F].
+    /// Initial axial rigidity E_f A_f of one fiber, with E_f the tangent of its law at the
+    /// virgin point [F]. A fiber that enters with history keeps its virgin E_f.
     static double initial_axial_rigidity(const Fiber& fiber) {
-        return fiber.material.tangent(Strain<1>{})(0, 0) * fiber.A;
+        return fiber.material.tangent()(0, 0) * fiber.A;
     }
 
     /// Strain of the fiber at (y, z) under plane sections.
