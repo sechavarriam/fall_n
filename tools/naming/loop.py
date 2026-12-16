@@ -982,14 +982,40 @@ class Log:
             print(line, flush=True)
 
 
-def read_positions(path) -> dict:
-    out = {}
+def read_positions(path, root=None) -> dict:
+    """Positions of a CSV, keyed by (path, line, column), column 0 for a whole line.
+
+    Two line-level positions of one line with different old names would share a key, so
+    they become column-level positions, one per code token of each old name on that line
+    of the file under `root` as it is before the batch.
+    """
+    out, lines = {}, collections.defaultdict(list)
     with open(path, encoding="utf-8", newline="") as fh:
         for p in csv.DictReader(fh):
             col = int(p["column"]) if (p.get("column") or "").strip() else 0
-            out[(p["path"], int(p["line"]), col)] = {
-                "old": p["old"], "new": p["new"], "class": p.get("class") or "",
-                "pass": p.get("pass") or "seed"}
+            entry = {"old": p["old"], "new": p["new"], "class": p.get("class") or "",
+                     "pass": p.get("pass") or "seed"}
+            if col:
+                out[(p["path"], int(p["line"]), col)] = entry
+            else:
+                lines[(p["path"], int(p["line"]))].append(entry)
+    texts = {}
+    for (rel, line), entries in lines.items():
+        if len({e["old"] for e in entries}) == 1:
+            out[(rel, line, 0)] = entries[-1]
+            continue
+        if root is None:
+            raise SystemExit(f"{path}: {rel}:{line} has line-level positions for several "
+                             f"names; the loop needs the source root to place them")
+        if rel not in texts:
+            texts[rel] = (pathlib.Path(root) / rel).read_text(encoding="utf-8",
+                                                               errors="replace")
+        text = texts[rel]
+        start = 0 if line == 1 else [m.end() for m in re.finditer("\n", text)][line - 2]
+        by_old = {e["old"]: e for e in entries}
+        for tok in apply.tokenize(text):
+            if tok.line == line and tok.kind == "id" and tok.text in by_old:
+                out[(rel, line, tok.start - start + 1)] = by_old[tok.text]
     return out
 
 
@@ -1109,7 +1135,7 @@ def main(argv=None) -> int:
         print(f"no rows for batch {args.batch} in {table}")
         return 2
     idx = RowIndex(rows)
-    positions = read_positions(args.positions) if args.positions else {}
+    positions = read_positions(args.positions, root) if args.positions else {}
     for old in sorted(run_dir.glob("pass*")):              # products of an earlier run
         if old.is_dir() and re.fullmatch(r"pass\d+", old.name):
             shutil.rmtree(old)

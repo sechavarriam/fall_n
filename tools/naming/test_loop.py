@@ -237,6 +237,30 @@ def test_position_map():
     check(loop.PositionMap(a2, b2).to_pristine(3, 3) == (4, 3, False, None), "lines removed")
 
 
+def test_seed_positions_on_one_line():
+    # Two line-level seeds on one line with different old names must both survive: they
+    # become column-level positions read from the file.
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp)
+        (root / "a.hh").write_text("int f(X x) { return shape(x, X); }  // X shape\n",
+                                   encoding="utf-8")
+        seeds = root / "seeds.csv"
+        seeds.write_text("path,line,old,new,column\n"
+                         "a.hh,1,X,xi,\n"
+                         "a.hh,1,shape,shape_function,\n", encoding="utf-8")
+        got = loop.read_positions(seeds, root)
+        text = (root / "a.hh").read_text(encoding="utf-8")
+        want = {("a.hh", 1, text.index("X x") + 1): "xi",
+                ("a.hh", 1, text.index("X);") + 1): "xi",
+                ("a.hh", 1, text.index("shape(") + 1): "shape_function"}
+        check({k: v["new"] for k, v in got.items()} == want,
+              "two old names on one line: one column position per code token")
+        single = root / "single.csv"
+        single.write_text("path,line,old,new,column\na.hh,1,X,xi,\n", encoding="utf-8")
+        check(list(loop.read_positions(single, root)) == [("a.hh", 1, 0)],
+              "a lone line-level seed stays line-level")
+
+
 def test_split_windows():
     cmd = (r'C:\msys64\ucrt64\bin\c++.exe -DFALL_N_SOURCE_DIR=\"C:/MyLibs/fall_n-pub\" '
            r'-IC:/MyLibs/fall_n-pub/build-tooling/generated -isystem C:/msys64/include '
@@ -513,7 +537,8 @@ def test_end_to_end_conflict():
 
 TESTS = [test_messages, test_class_names, test_renamed_owner, test_parse_context_and_chain,
          test_locate,
-         test_position_map, test_split_windows, test_classifier, test_end_to_end,
+         test_position_map, test_seed_positions_on_one_line, test_split_windows,
+         test_classifier, test_end_to_end,
          test_end_to_end_fast, test_end_to_end_conflict]
 
 
