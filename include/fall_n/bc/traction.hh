@@ -85,8 +85,8 @@ namespace fall_n::bc {
 /// and XFEM nodes carry enriched coefficients; neither is loaded by a surface traction.
 ///
 /// \code
-/// fall_n::bc::apply_traction<3>(model.get_domain().faces("Load"), {0.0, 0.0, -1.0e3},
-///                               model.force_vector());
+/// fall_n::bc::apply_traction<3>(model.domain().faces("Load"), {0.0, 0.0, -1.0e3},
+///                               model.loads());
 /// // the same through the model:
 /// model.apply_surface_traction("Load", 0.0, 0.0, -1.0e3);
 /// \endcode
@@ -96,7 +96,7 @@ namespace fall_n::bc {
 /// \param traction            uniform traction t̄ in global components, [F/L²] on surfaces and
 ///                            [F/L] on lines
 /// \param nodal_forces_local  local vector of the DM of the model, such as
-///                            Model::force_vector(); the forces [F] are added, not owned
+///                            Model::loads(); the forces [F] are added, not owned
 /// \pre the nodes of every cell carry their degree-of-freedom indices, so Model::setup has
 ///      run (not checked)
 /// \throws std::invalid_argument if a node of a cell has fewer than dim degrees of freedom;

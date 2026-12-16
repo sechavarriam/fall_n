@@ -4,7 +4,7 @@
 /// Node selectors of namespace fall_n::bc: the concept NodeSelector, the geometric predicates
 /// PlaneSelector, BoxSelector and SphereSelector, the id list Ids, and the combinators
 /// SelectorAnd, SelectorOr and SelectorNot with their builders select_and, select_or and
-/// select_not. Model::constrain_where and Model::constrain_dof_where take any of them, or any
+/// select_not. Model::constrain_where and Model::prescribe take any of them, or any
 /// other callable from a node to bool, and constrain the nodes it selects.
 
 #include <array>
@@ -24,11 +24,11 @@ namespace fall_n::bc {
 /// The selectors of this file model it for every node type with coord(i), and Ids for every
 /// node type with id(). Lambdas and std::function objects model it too. Selectors are small
 /// value types passed as template arguments, so a call involves no virtual dispatch.
-/// Model::constrain_where and Model::constrain_dof_where take a selector by forwarding
+/// Model::constrain_where and Model::prescribe take a selector by forwarding
 /// reference and do not state this concept.
 ///
 /// \code
-/// model.constrain_dof_where(fall_n::bc::PlaneSelector{.axis = 0, .at = 0.0}, 0);  // u_x on x = 0
+/// model.prescribe(fall_n::bc::PlaneSelector{.axis = 0, .at = 0.0}, 0);  // u_x on x = 0
 /// model.constrain_where([](const auto& n) { return n.coord(2) > 5.0; });       // nodes with z > 5
 /// model.constrain_where(fall_n::bc::select_and(fall_n::bc::PlaneSelector{0, 0.0},
 ///                                              fall_n::bc::PlaneSelector{1, 0.0}));  // the z axis

@@ -21,8 +21,8 @@
 //
 //    // Default: homogeneous, fastest path
 //    Model<MP, ndofs>
-//      →  SingleElementPolicy<ContinuumElement<MP, ndofs>>
-//      →  std::vector<ContinuumElement<MP, ndofs>>
+//      →  SingleElementPolicy<elem::Continuum<MP, ndofs>>
+//      →  std::vector<elem::Continuum<MP, ndofs>>
 //
 //    // Heterogeneous: mixed element types
 //    Model<MP, ndofs, MultiElementPolicy>
