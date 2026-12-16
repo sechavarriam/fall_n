@@ -104,7 +104,7 @@ class FiberHysteresisRecorder {
 
     // ── Configuration ────────────────────────────────────────────
 
-    std::unique_ptr<solve::DamageCriterion>  criterion_;
+    std::unique_ptr<solve::FailureCriterion>  criterion_;
     FiberClassifier                   classifier_;
     std::vector<std::size_t>          target_elements_;
     std::size_t                       top_n_;
@@ -123,7 +123,7 @@ public:
     /// @param top_n           Number of extreme fibers per material class.
     /// @param interval        Recording interval (every N converged steps).
     FiberHysteresisRecorder(
-        const solve::DamageCriterion& criterion,
+        const solve::FailureCriterion& criterion,
         FiberClassifier classifier,
         std::vector<std::size_t> target_elements = {},
         std::size_t top_n = 5,
@@ -135,7 +135,7 @@ public:
         , interval_{interval}
     {}
 
-    void on_analysis_start(const ModelT& model) {
+    void on_start(const ModelT& model) {
         std::println("  ── Observer: FiberHysteresisRecorder "
                      "(top-{}/material, every {} steps) ──",
                      top_n_, interval_);
@@ -166,7 +166,7 @@ public:
         record_step(ev.time, elements);
     }
 
-    void on_analysis_end(const ModelT& model) {
+    void on_end(const ModelT& model) {
         // Update peak damage from the final state
         update_peak_damage(model.elements());
 
@@ -286,10 +286,10 @@ private:
             );
 
             for (const auto& fi : fiber_infos) {
-                if (fi.gp_index == track.gp_index &&
-                    fi.fiber_index == track.fiber_index)
+                if (fi.point_id == track.gp_index &&
+                    fi.fiber == track.fiber_index)
                 {
-                    track.peak_damage = fi.damage_index;
+                    track.peak_damage = fi.ratio;
                     break;
                 }
             }

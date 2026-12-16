@@ -36,7 +36,7 @@
 namespace fall_n::solve {
 
 template <typename S, typename ModelT>
-concept IncrementalControlPolicy = requires(
+concept Control = requires(
     S& scheme, double p, Vec f_full, Vec f_ext, ModelT* model)
 {
     scheme.apply(p, f_full, f_ext, model);
@@ -84,23 +84,23 @@ struct LoadControl {
 //    DisplacementControl dc{{{10, 0, 0.01}, {11, 0, 0.01}}, 0.5};
 
 struct DisplacementControl {
-    struct PrescribedDOF {
+    struct Target {
         std::size_t node;
         std::size_t dof;
-        double      target;
+        double      value;
     };
 
-    std::vector<PrescribedDOF> controlled_dofs;
+    std::vector<Target> targets;
     double load_scale{0.0};
 
     // Single DOF convenience constructor
     DisplacementControl(std::size_t node, std::size_t dof,
                         double target, double scale = 0.0)
-        : controlled_dofs{{node, dof, target}}, load_scale{scale} {}
+        : targets{{node, dof, target}}, load_scale{scale} {}
 
     // Multi-DOF constructor
-    DisplacementControl(std::vector<PrescribedDOF> dofs, double scale = 0.0)
-        : controlled_dofs{std::move(dofs)}, load_scale{scale} {}
+    DisplacementControl(std::vector<Target> dofs, double scale = 0.0)
+        : targets{std::move(dofs)}, load_scale{scale} {}
 
     template <typename ModelT>
     void apply(double p, Vec f_full, Vec f_ext, ModelT* model) {
@@ -109,7 +109,7 @@ struct DisplacementControl {
         VecScale(f_ext, p * load_scale);
 
         // Update each controlled DOF to p · target
-        for (const auto& [node, dof, target] : controlled_dofs) {
+        for (const auto& [node, dof, target] : targets) {
             model->queue_prescribed(node, dof, p * target);
         }
         model->flush_prescribed();
@@ -132,11 +132,11 @@ struct DisplacementControl {
 
 template <typename F>
 struct CustomControl {
-    F apply_fn;
+    F function;
 
     template <typename ModelT>
     void apply(double p, Vec f_full, Vec f_ext, ModelT* model) {
-        apply_fn(p, f_full, f_ext, model);
+        function(p, f_full, f_ext, model);
     }
 };
 
@@ -188,7 +188,7 @@ auto make_control(F&& f) {
 //
 // =============================================================================
 
-enum class ArcLengthVariant { Cylindrical, Spherical };
+enum class ArcConstraint { normal_plane, spherical };
 
 struct ArcLengthControl {
 
@@ -201,7 +201,7 @@ struct ArcLengthControl {
     double psi{1.0};
 
     /// Variant of the arc-length constraint.
-    ArcLengthVariant variant{ArcLengthVariant::Cylindrical};
+    ArcConstraint variant{ArcConstraint::normal_plane};
 
     /// Current load parameter λ ∈ [0, ∞).
     double lambda{0.0};
@@ -269,7 +269,7 @@ struct ArcLengthControl {
 
         double delta_lambda_corr = 0.0;
 
-        if (variant == ArcLengthVariant::Cylindrical) {
+        if (variant == ArcConstraint::normal_plane) {
             // Cylindrical constraint (Riks):
             //   g = Δuᵀ·Δu + ψ²·Δλ²·‖f‖² − Δℓ² = 0
             //
@@ -407,7 +407,7 @@ struct ArcLengthControl {
 
     ArcLengthControl() = default;
     explicit ArcLengthControl(double dell, double psi_val = 1.0,
-                              ArcLengthVariant var = ArcLengthVariant::Cylindrical)
+                              ArcConstraint var = ArcConstraint::normal_plane)
         : delta_ell{dell}, psi{psi_val}, variant{var} {}
 };
 

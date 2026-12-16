@@ -55,8 +55,8 @@ class LinearAnalysis
     ModelT* model_{nullptr};
     petsc::OwnedKSP solver_{};
 
-    petsc::OwnedMat K{};
-    petsc::OwnedVec U{}, F{};
+    petsc::OwnedMat K_{};
+    petsc::OwnedVec u_{}, f_{};
 
     KSPConvergedReason reason_{KSP_CONVERGED_ITERATING};
 
@@ -76,33 +76,33 @@ public:
     const util::Timer& timer() const { return timer_; }
           util::Timer& timer()       { return timer_; }
 
-    auto get_model() const { return model_; }
+    auto model() const { return model_; }
 
     /// KSP reason of the last solve; KSP_CONVERGED_ITERATING before the first.
     [[nodiscard]] KSPConvergedReason converged_reason() const noexcept { return reason_; }
 
     // Each solve builds its system afresh; reset() releases the objects of
     // the previous solve before PETSc writes the new handles.
-    void setup_vector_sizes(){
-        U.reset();
-        F.reset();
-        FALL_N_PETSC_CHECK(DMCreateGlobalVector(model_->dm(), U.ptr()));
-        FALL_N_PETSC_CHECK(VecDuplicate(U.get(), F.ptr()));
-        FALL_N_PETSC_CHECK(VecSet(U.get(), 0.0));
-        FALL_N_PETSC_CHECK(VecSet(F.get(), 0.0));
+    void create_vectors(){
+        u_.reset();
+        f_.reset();
+        FALL_N_PETSC_CHECK(DMCreateGlobalVector(model_->dm(), u_.ptr()));
+        FALL_N_PETSC_CHECK(VecDuplicate(u_.get(), f_.ptr()));
+        FALL_N_PETSC_CHECK(VecSet(u_.get(), 0.0));
+        FALL_N_PETSC_CHECK(VecSet(f_.get(), 0.0));
     }
 
-    void setup_matrix_sizes(){
-        K.reset();
-        FALL_N_PETSC_CHECK(DMCreateMatrix(model_->dm(), K.ptr()));
-        FALL_N_PETSC_CHECK(MatSetOption(K.get(), MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
-        FALL_N_PETSC_CHECK(MatZeroEntries(K.get()));
+    void create_matrix(){
+        K_.reset();
+        FALL_N_PETSC_CHECK(DMCreateMatrix(model_->dm(), K_.ptr()));
+        FALL_N_PETSC_CHECK(MatSetOption(K_.get(), MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
+        FALL_N_PETSC_CHECK(MatZeroEntries(K_.get()));
     }
 
     // F = f_ext - f_int(u_D) on the free DOFs, u_D being the imposed field.
-    void set_RHS(){
+    void assemble_rhs(){
         DM dm = model_->dm();
-        FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, model_->loads(), ADD_VALUES, F.get()));
+        FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, model_->loads(), ADD_VALUES, f_.get()));
 
         if (!has_imposed_values()) return;
 
@@ -120,7 +120,7 @@ public:
         FALL_N_PETSC_CHECK(DMGetGlobalVector(dm, &f_int));
         FALL_N_PETSC_CHECK(VecSet(f_int, 0.0));
         FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, f_int_local, ADD_VALUES, f_int));
-        FALL_N_PETSC_CHECK(VecAXPY(F.get(), -1.0, f_int));
+        FALL_N_PETSC_CHECK(VecAXPY(f_.get(), -1.0, f_int));
 
         FALL_N_PETSC_CHECK(DMRestoreGlobalVector(dm, &f_int));
         FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &f_int_local));
@@ -140,7 +140,7 @@ public:
         return global_range[1] > 0.0;
     }
 
-    void setup_solver(){
+    void setup_ksp(){
         FALL_N_PETSC_CHECK(KSPSetDM(solver_.get(), model_->dm()));
         // Direct LU by default, the linear part of the canonical nonlinear
         // solve profile. KSPSetFromOptions comes after it, so -ksp_type,
@@ -151,9 +151,9 @@ public:
         FALL_N_PETSC_CHECK(petsc::ignore_dm(solver_.get()));
     }
 
-    void commit_model_state(){
+    void sync_model(){
         VecSet(model_->displacement(), 0.0);
-        FALL_N_PETSC_CHECK(DMGlobalToLocal(model_->dm(), U.get(), INSERT_VALUES, model_->displacement()));
+        FALL_N_PETSC_CHECK(DMGlobalToLocal(model_->dm(), u_.get(), INSERT_VALUES, model_->displacement()));
         VecAXPY        (model_->displacement(), 1.0, model_->prescribed());
     }
 
@@ -162,26 +162,26 @@ public:
     /// otherwise (see converged_reason()).
     bool solve(){
         timer_.start("setup");
-        setup_vector_sizes();
-        setup_matrix_sizes();
-        set_RHS();
+        create_vectors();
+        create_matrix();
+        assemble_rhs();
         timer_.stop("setup");
 
         timer_.start("assembly");
-        model_->add_K(K.get());
+        model_->add_K(K_.get());
         timer_.stop("assembly");
 
-        MatViewFromOptions(K.get(), nullptr, "-mat_view");
+        MatViewFromOptions(K_.get(), nullptr, "-mat_view");
 
         timer_.start("solve");
-        FALL_N_PETSC_CHECK(KSPSetOperators(solver_.get(), K.get(), K.get()));
-        FALL_N_PETSC_CHECK(KSPSolve(solver_.get(), F.get(), U.get()));
+        FALL_N_PETSC_CHECK(KSPSetOperators(solver_.get(), K_.get(), K_.get()));
+        FALL_N_PETSC_CHECK(KSPSolve(solver_.get(), f_.get(), u_.get()));
         FALL_N_PETSC_CHECK(KSPGetConvergedReason(solver_.get(), &reason_));
         timer_.stop("solve");
         if (reason_ < 0) return false;
 
         timer_.start("commit");
-        commit_model_state();
+        sync_model();
         model_->update_strains();
         timer_.stop("commit");
         return true;
@@ -189,7 +189,7 @@ public:
 
     explicit LinearAnalysis(ModelT* model) : model_{model} {
         FALL_N_PETSC_CHECK(KSPCreate(PETSC_COMM_WORLD, solver_.ptr()));
-        setup_solver();
+        setup_ksp();
     }
 
     LinearAnalysis() = delete;

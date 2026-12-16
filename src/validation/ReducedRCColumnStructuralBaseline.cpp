@@ -396,14 +396,14 @@ template <typename AnalysisT, typename SchemeT>
     int runtime_step = 0;
     for (const double target : runtime_targets) {
         ++runtime_step;
-        const double delta = target - nl.current_time();
+        const double delta = target - nl.time();
         if (delta <= 1.0e-14) {
             continue;
         }
 
-        nl.set_increment_size(delta);
+        nl.set_time_step(delta);
         const auto verdict = nl.step_to(target);
-        if (verdict != solve::StepVerdict::Continue) {
+        if (verdict != solve::StepVerdict::proceed) {
             return {
                 .success = false,
                 .failed_runtime_step = runtime_step,
@@ -1159,9 +1159,9 @@ template <typename IncrementDiagT>
     bool converged) noexcept
 {
     const double newton_iterations_per_substep =
-        solver_diag.accepted_substep_count > 0
-            ? static_cast<double>(solver_diag.total_newton_iterations) /
-                  static_cast<double>(solver_diag.accepted_substep_count)
+        solver_diag.num_substeps > 0
+            ? static_cast<double>(solver_diag.num_iter) /
+                  static_cast<double>(solver_diag.num_substeps)
             : 0.0;
 
     return {
@@ -1190,12 +1190,12 @@ template <typename IncrementDiagT>
         .protocol_branch_id = trace_snapshot.protocol_branch_id,
         .reversal_index = trace_snapshot.reversal_index,
         .branch_step_index = trace_snapshot.branch_step_index,
-        .accepted_substep_count = solver_diag.accepted_substep_count,
-        .max_bisection_level = solver_diag.max_bisection_level,
+        .accepted_substep_count = solver_diag.num_substeps,
+        .max_bisection_level = solver_diag.bisection_depth,
         .newton_iterations =
-            static_cast<double>(solver_diag.total_newton_iterations),
+            static_cast<double>(solver_diag.num_iter),
         .newton_iterations_per_substep = newton_iterations_per_substep,
-        .solver_profile_attempt_count = solver_diag.solver_profile_attempt_count,
+        .solver_profile_attempt_count = solver_diag.num_attempts,
         .solver_profile_label = solver_diag.last_solver_profile_label,
         .solver_snes_type = solver_diag.last_solver_snes_type,
         .solver_linesearch_type = solver_diag.last_solver_linesearch_type,
@@ -1204,9 +1204,9 @@ template <typename IncrementDiagT>
         .last_snes_reason = solver_diag.last_snes_reason,
         .last_function_norm = solver_diag.last_function_norm,
         .accepted_by_small_residual_policy =
-            solver_diag.accepted_by_small_residual_policy,
+            solver_diag.by_residual,
         .accepted_function_norm_threshold =
-            solver_diag.accepted_function_norm_threshold,
+            solver_diag.residual_limit,
         .converged = converged,
     };
 }
@@ -1374,13 +1374,13 @@ run_reduced_rc_column_small_strain_beam_case_impl(
                           BeamPolicy>;
 
     AnalysisT nl{&model};
-    nl.set_incremental_logging(spec.print_progress);
+    nl.set_log(spec.print_progress);
     auto solve_profiles =
         make_reduced_rc_validation_solve_profiles(spec.solver_policy_kind);
     solve_profiles = override_reduced_rc_small_residual_atol_multiplier(
         std::move(solve_profiles),
         spec.small_residual_atol_multiplier_override);
-    nl.set_solve_profiles(std::move(solve_profiles));
+    nl.set_profiles(std::move(solve_profiles));
 
     const int runtime_lateral_steps = runtime_lateral_step_count(spec, cfg);
 
@@ -1396,21 +1396,21 @@ run_reduced_rc_column_small_strain_beam_case_impl(
     }
 
     {
-        using Adapt = typename decltype(nl)::IncrementAdaptationSettings;
+        using Adapt = typename decltype(nl)::StepOptions;
         const auto nominal_increment =
             1.0 / static_cast<double>(control_path.total_runtime_steps());
-        nl.set_increment_adaptation(Adapt{
+        nl.set_step_options(Adapt{
             .enabled = true,
-            .min_increment_size =
+            .min_dt =
                 std::ldexp(nominal_increment,
                            -(std::max(cfg.max_bisections, 0) + 3)),
-            .max_increment_size = nominal_increment,
-            .cutback_factor = 0.5,
-            .growth_factor = 1.15,
-            .max_cutbacks_per_step = std::max(8, cfg.max_bisections * 2),
-            .easy_newton_iterations = 6,
-            .difficult_newton_iterations = 12,
-            .easy_steps_before_growth = 2,
+            .max_dt = nominal_increment,
+            .cut_factor = 0.5,
+            .grow_factor = 1.15,
+            .max_cuts = std::max(8, cfg.max_bisections * 2),
+            .easy_iter = 6,
+            .hard_iter = 12,
+            .easy_steps = 2,
         });
     }
 
@@ -1547,7 +1547,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
             top_node,
             control_path.is_preload_completion_runtime_step(runtime_step),
             control_trace_state,
-            nl.last_increment_step_diagnostics());
+            nl.report());
         if (spec.write_element_tangent_audit_csv) {
             result.element_tangent_audit_records.push_back(
                 make_element_tangent_audit_record(
@@ -1609,7 +1609,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
                     : "lateral_branch");
         }
     });
-    nl.set_failed_attempt_callback([&](const BeamModel& m, const auto& solver_diag) {
+    nl.set_failure_callback([&](const BeamModel& m, const auto& solver_diag) {
         const double runtime_p = solver_diag.last_attempt_p_target;
         const double logical_p = control_path.lateral_progress(runtime_p);
         const int logical_step =
@@ -1734,7 +1734,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
         result.has_failed_attempt_control_state = true;
         const auto runtime_p = failed_trial_capture.valid
                                    ? failed_trial_capture.runtime_p
-                                   : nl.last_increment_step_diagnostics()
+                                   : nl.report()
                                          .last_attempt_p_target;
         const auto logical_p = failed_trial_capture.valid
                                    ? failed_trial_capture.logical_p
@@ -1774,7 +1774,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
             control_path.is_preload_completion_runtime_step(
                 solve_outcome.failed_runtime_step),
             trace_snapshot,
-            nl.last_increment_step_diagnostics(),
+            nl.report(),
             false);
         if (failed_trial_capture.has_tangent_audit) {
             result.has_failed_attempt_element_tangent_audit = true;

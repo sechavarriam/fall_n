@@ -85,13 +85,13 @@ private:
 public:
     using model_type = ModelT;
     using element_type = ElementT;
-    using NonlinearSolveProfile = solve::NonlinearSolveProfile;
-    using IncrementPredictorKind = solve::IncrementPredictorKind;
-    using IncrementPredictorSettings = solve::IncrementPredictorSettings;
+    using NonlinearSolveProfile = solve::Profile;
+    using IncrementPredictorKind = solve::Predictor;
+    using IncrementPredictorSettings = solve::PredictorOptions;
 
 private:
 
-    static constexpr bool has_explicit_local_nonlinear_api =
+    static constexpr bool has_local_kernel =
         requires (ElementT& elem, Vec u_local, const Eigen::VectorXd& u_e) {
             { elem.gather(u_local) } -> std::same_as<Eigen::VectorXd>;
             { elem.internal_force(u_e) } -> std::same_as<Eigen::VectorXd>;
@@ -102,10 +102,10 @@ private:
     ModelT* model_{nullptr};
     petsc::OwnedSNES snes_{};
 
-    petsc::OwnedVec U{};       // Global solution
-    petsc::OwnedVec R_vec{};   // Residual vector
-    petsc::OwnedVec f_ext{};   // External forces (current load level)
-    petsc::OwnedMat J{};       // Jacobian (tangent stiffness)
+    petsc::OwnedVec u_{};       // Global solution
+    petsc::OwnedVec r_{};   // Residual vector
+    petsc::OwnedVec f_ext_{};   // External forces (current load level)
+    petsc::OwnedMat K_{};       // Jacobian (tangent stiffness)
 
     bool is_setup_{false};
 
@@ -117,16 +117,16 @@ public:
     // ─── Step callback (optional) ─────────────────────────────────
     //  Invoked after each converged load step in solve_incremental().
     //  Arguments: (step_number, lambda, model_ref)
-    struct IncrementStepDiagnostics {
-        double p_start{0.0};
-        double p_target{0.0};
+    struct StepReport {
+        double time_start{0.0};
+        double time_target{0.0};
         double last_attempt_p_start{0.0};
         double last_attempt_p_target{0.0};
-        int accepted_substep_count{0};
-        int max_bisection_level{0};
-        int total_newton_iterations{0};
-        int failed_attempt_count{0};
-        int solver_profile_attempt_count{0};
+        int num_substeps{0};
+        int bisection_depth{0};
+        int num_iter{0};
+        int num_failures{0};
+        int num_attempts{0};
         int last_snes_reason{0};
         double last_function_norm{0.0};
         std::string last_solver_profile_label{};
@@ -153,79 +153,79 @@ public:
         int last_solver_snes_lag_preconditioner{0};
         int last_solver_snes_lag_jacobian{0};
         bool converged{false};
-        bool accepted_by_small_residual_policy{false};
-        double accepted_function_norm_threshold{0.0};
+        bool by_residual{false};
+        double residual_limit{0.0};
     };
 
-    struct IncrementAdaptationSettings {
+    struct StepOptions {
         bool enabled{false};
-        double min_increment_size{0.0};
-        double max_increment_size{0.0};
-        double cutback_factor{0.5};
-        double growth_factor{1.25};
-        int max_cutbacks_per_step{8};
-        int easy_newton_iterations{6};
-        int difficult_newton_iterations{12};
-        int easy_steps_before_growth{2};
+        double min_dt{0.0};
+        double max_dt{0.0};
+        double cut_factor{0.5};
+        double grow_factor{1.25};
+        int max_cuts{8};
+        int easy_iter{6};
+        int hard_iter{12};
+        int easy_steps{2};
     };
 
 private:
 
     using StepCallback = std::function<void(int, double, const ModelT&)>;
     StepCallback step_callback_{};
-    using FailedAttemptCallback =
-        std::function<void(const ModelT&, const IncrementStepDiagnostics&)>;
-    FailedAttemptCallback failed_attempt_callback_{};
+    using FailureCallback =
+        std::function<void(const ModelT&, const StepReport&)>;
+    FailureCallback failure_callback_{};
 
     // ─── Observer protocol (optional) ─────────────────────────────
     //  Structured alternative to StepCallback, supporting start/step/end
     //  lifecycle events via the AnalysisObserver protocol.
-    solve::detail::ObserverCallback<ModelT> observer_{};
+    solve::detail::Callbacks<ModelT> observer_{};
 
     // ─── Single-step (incremental) state ──────────────────────────
     //  Persisted between begin_incremental() and subsequent step() calls.
-    using ApplyFn = std::function<void(double, Vec, Vec, ModelT*)>;
-    ApplyFn       apply_fn_{};
-    petsc::OwnedVec f_full_{};
-    double        p_done_{0.0};
-    int           step_count_{0};
-    double        dp_{0.0};
+    using control_type = std::function<void(double, Vec, Vec, ModelT*)>;
+    control_type       apply_fn_{};
+    petsc::OwnedVec f_ref_{};
+    double        time_{0.0};
+    int           step_{0};
+    double        dt_{0.0};
     int           max_bisections_{4};
-    bool          incremental_active_{false};
-    bool          auto_commit_{true};
-    bool          incremental_logging_enabled_{true};
-    IncrementAdaptationSettings increment_adaptation_{};
-    double        initial_dp_{0.0};
-    int           easy_step_streak_{0};
+    bool          active_{false};
+    bool          commit_rule_{true};
+    bool          log_{true};
+    StepOptions step_options_{};
+    double        dt0_{0.0};
+    int           easy_streak_{0};
     solve::StepDirector<ModelT> director_{};
-    std::vector<NonlinearSolveProfile> solve_profiles_{};
-    IncrementPredictorSettings increment_predictor_{};
-    petsc::OwnedVec previous_converged_u_{};
-    petsc::OwnedVec predictor_delta_u_{};
-    petsc::OwnedVec predictor_linear_rhs_{};
-    petsc::OwnedVec predictor_linear_step_{};
-    petsc::OwnedKSP predictor_linear_ksp_{};
-    double previous_converged_p_{0.0};
+    std::vector<NonlinearSolveProfile> profiles_{};
+    IncrementPredictorSettings predictor_{};
+    petsc::OwnedVec u_prior_{};
+    petsc::OwnedVec du_pred_{};
+    petsc::OwnedVec r_pred_{};
+    petsc::OwnedVec du_lin_{};
+    petsc::OwnedKSP ksp_pred_{};
+    double time_prior_{0.0};
     bool has_previous_converged_u_{false};
-    IncrementStepDiagnostics previous_requested_step_diagnostics_{};
+    StepReport prior_report_{};
 
 public:
-    struct SolverCheckpoint {
+    struct Checkpoint {
         typename ModelT::checkpoint_type model{};
         petsc::OwnedVec displacement{};
         petsc::OwnedVec external_force{};
-        petsc::OwnedVec previous_converged_displacement{};
-        double p_done{0.0};
-        double previous_converged_p{0.0};
-        int    step_count{0};
-        double dp{0.0};
+        petsc::OwnedVec prior_displacement{};
+        double time{0.0};
+        double prior_time{0.0};
+        int    num_steps{0};
+        double time_step{0.0};
         int    max_bisections{0};
-        bool   incremental_active{false};
+        bool   active{false};
         bool   has_previous_converged_displacement{false};
-        IncrementStepDiagnostics previous_requested_step_diagnostics{};
+        StepReport prior_report{};
     };
 
-    using checkpoint_type = SolverCheckpoint;
+    using checkpoint_type = Checkpoint;
 
 private:
 
@@ -240,12 +240,12 @@ private:
     ResidualHook residual_hook_{};
     GlobalResidualHook global_residual_hook_{};
     JacobianHook jacobian_hook_{};
-    IncrementStepDiagnostics last_increment_step_diagnostics_{};
+    StepReport report_{};
 
     template <typename... Args>
-    void incremental_printf_(const char* format, Args&&... args) const
+    void trace(const char* format, Args&&... args) const
     {
-        if (incremental_logging_enabled_) {
+        if (log_) {
             PetscPrintf(
                 PETSC_COMM_WORLD,
                 format,
@@ -253,68 +253,68 @@ private:
         }
     }
 
-    [[nodiscard]] double minimum_increment_size_() const noexcept
+    [[nodiscard]] double min_time_step() const noexcept
     {
-        if (!increment_adaptation_.enabled) {
+        if (!step_options_.enabled) {
             return 0.0;
         }
-        if (increment_adaptation_.min_increment_size > 0.0) {
-            return increment_adaptation_.min_increment_size;
+        if (step_options_.min_dt > 0.0) {
+            return step_options_.min_dt;
         }
         const auto bisection_floor =
-            std::ldexp(initial_dp_ > 0.0 ? initial_dp_ : dp_,
+            std::ldexp(dt0_ > 0.0 ? dt0_ : dt_,
                        -(std::max(max_bisections_, 0) + 3));
         return std::max(bisection_floor, 1.0e-12);
     }
 
-    [[nodiscard]] double maximum_increment_size_() const noexcept
+    [[nodiscard]] double max_time_step() const noexcept
     {
-        if (!increment_adaptation_.enabled) {
+        if (!step_options_.enabled) {
             return 1.0;
         }
-        if (increment_adaptation_.max_increment_size > 0.0) {
-            return increment_adaptation_.max_increment_size;
+        if (step_options_.max_dt > 0.0) {
+            return step_options_.max_dt;
         }
-        return initial_dp_ > 0.0 ? initial_dp_ : 1.0;
+        return dt0_ > 0.0 ? dt0_ : 1.0;
     }
 
-    [[nodiscard]] double clamp_increment_size_(double value) const noexcept
+    [[nodiscard]] double clamp_time_step(double value) const noexcept
     {
-        if (!increment_adaptation_.enabled) {
+        if (!step_options_.enabled) {
             return value;
         }
         return std::clamp(
             value,
-            minimum_increment_size_(),
-            maximum_increment_size_());
+            min_time_step(),
+            max_time_step());
     }
 
-    void reset_increment_predictor_history_()
+    void reset_predictor()
     {
-        previous_converged_u_ = petsc::OwnedVec{};
-        predictor_delta_u_ = petsc::OwnedVec{};
-        predictor_linear_rhs_ = petsc::OwnedVec{};
-        predictor_linear_step_ = petsc::OwnedVec{};
-        predictor_linear_ksp_ = petsc::OwnedKSP{};
-        previous_converged_p_ = 0.0;
+        u_prior_ = petsc::OwnedVec{};
+        du_pred_ = petsc::OwnedVec{};
+        r_pred_ = petsc::OwnedVec{};
+        du_lin_ = petsc::OwnedVec{};
+        ksp_pred_ = petsc::OwnedKSP{};
+        time_prior_ = 0.0;
         has_previous_converged_u_ = false;
-        previous_requested_step_diagnostics_ = IncrementStepDiagnostics{};
+        prior_report_ = StepReport{};
     }
 
-    void capture_previous_converged_state_(Vec u_previous, double p_previous)
+    void store_prior(Vec u_previous, double p_previous)
     {
         if (!u_previous) {
             return;
         }
-        if (!previous_converged_u_) {
-            FALL_N_PETSC_CHECK(VecDuplicate(u_previous, previous_converged_u_.ptr()));
+        if (!u_prior_) {
+            FALL_N_PETSC_CHECK(VecDuplicate(u_previous, u_prior_.ptr()));
         }
-        FALL_N_PETSC_CHECK(VecCopy(u_previous, previous_converged_u_.get()));
-        previous_converged_p_ = p_previous;
+        FALL_N_PETSC_CHECK(VecCopy(u_previous, u_prior_.get()));
+        time_prior_ = p_previous;
         has_previous_converged_u_ = true;
     }
 
-    bool apply_linearized_equilibrium_predictor_(
+    bool predict_tangent(
         Vec current_state,
         const NonlinearSolveProfile& profile)
     {
@@ -322,129 +322,129 @@ private:
             return false;
         }
 
-        if (!predictor_linear_rhs_) {
-            FALL_N_PETSC_CHECK(VecDuplicate(current_state, predictor_linear_rhs_.ptr()));
+        if (!r_pred_) {
+            FALL_N_PETSC_CHECK(VecDuplicate(current_state, r_pred_.ptr()));
         }
-        if (!predictor_linear_step_) {
-            FALL_N_PETSC_CHECK(VecDuplicate(current_state, predictor_linear_step_.ptr()));
+        if (!du_lin_) {
+            FALL_N_PETSC_CHECK(VecDuplicate(current_state, du_lin_.ptr()));
         }
-        if (!predictor_linear_ksp_) {
-            FALL_N_PETSC_CHECK(KSPCreate(PETSC_COMM_WORLD, predictor_linear_ksp_.ptr()));
+        if (!ksp_pred_) {
+            FALL_N_PETSC_CHECK(KSPCreate(PETSC_COMM_WORLD, ksp_pred_.ptr()));
         }
 
-        FALL_N_PETSC_CHECK(VecCopy(current_state, U));
-        FALL_N_PETSC_CHECK(SNESComputeFunction(snes_.get(), U.get(), predictor_linear_rhs_.get()));
+        FALL_N_PETSC_CHECK(VecCopy(current_state, u_));
+        FALL_N_PETSC_CHECK(SNESComputeFunction(snes_.get(), u_.get(), r_pred_.get()));
 
-        PetscReal residual_norm = 0.0;
-        FALL_N_PETSC_CHECK(VecNorm(predictor_linear_rhs_.get(), NORM_2, &residual_norm));
+        PetscReal norm = 0.0;
+        FALL_N_PETSC_CHECK(VecNorm(r_pred_.get(), NORM_2, &norm));
         // A state outside a material's domain comes back as a SNES domain
         // error, which leaves a residual that is not finite: no predictor.
-        if (!(residual_norm > 0.0)
-            || !std::isfinite(static_cast<double>(residual_norm))) {
+        if (!(norm > 0.0)
+            || !std::isfinite(static_cast<double>(norm))) {
             return false;
         }
 
         FALL_N_PETSC_CHECK(
-            SNESComputeJacobian(snes_.get(), U.get(), J.get(), J.get()));
-        fall_n::apply_linear_solver_profile(predictor_linear_ksp_.get(), profile);
+            SNESComputeJacobian(snes_.get(), u_.get(), K_.get(), K_.get()));
+        fall_n::apply_linear_solver_profile(ksp_pred_.get(), profile);
         FALL_N_PETSC_CHECK(
-            KSPSetOperators(predictor_linear_ksp_.get(), J.get(), J.get()));
+            KSPSetOperators(ksp_pred_.get(), K_.get(), K_.get()));
 
-        FALL_N_PETSC_CHECK(VecCopy(predictor_linear_rhs_.get(), predictor_linear_step_.get()));
-        FALL_N_PETSC_CHECK(VecScale(predictor_linear_step_.get(), -1.0));
-        FALL_N_PETSC_CHECK(VecSet(predictor_linear_rhs_.get(), 0.0));
+        FALL_N_PETSC_CHECK(VecCopy(r_pred_.get(), du_lin_.get()));
+        FALL_N_PETSC_CHECK(VecScale(du_lin_.get(), -1.0));
+        FALL_N_PETSC_CHECK(VecSet(r_pred_.get(), 0.0));
         FALL_N_PETSC_CHECK(
             KSPSolve(
-                predictor_linear_ksp_.get(),
-                predictor_linear_step_.get(),
-                predictor_linear_rhs_.get()));
+                ksp_pred_.get(),
+                du_lin_.get(),
+                r_pred_.get()));
 
         KSPConvergedReason ksp_reason{KSP_CONVERGED_ITERATING};
-        FALL_N_PETSC_CHECK(KSPGetConvergedReason(predictor_linear_ksp_.get(), &ksp_reason));
+        FALL_N_PETSC_CHECK(KSPGetConvergedReason(ksp_pred_.get(), &ksp_reason));
         if (ksp_reason <= 0) {
-            FALL_N_PETSC_CHECK(VecCopy(current_state, U));
+            FALL_N_PETSC_CHECK(VecCopy(current_state, u_));
             return false;
         }
 
         PetscReal correction_norm = 0.0;
-        FALL_N_PETSC_CHECK(VecNorm(predictor_linear_rhs_.get(), NORM_2, &correction_norm));
+        FALL_N_PETSC_CHECK(VecNorm(r_pred_.get(), NORM_2, &correction_norm));
         if (!(correction_norm > 0.0)) {
-            FALL_N_PETSC_CHECK(VecCopy(current_state, U));
+            FALL_N_PETSC_CHECK(VecCopy(current_state, u_));
             return false;
         }
 
-        FALL_N_PETSC_CHECK(VecAXPY(U, 1.0, predictor_linear_rhs_.get()));
+        FALL_N_PETSC_CHECK(VecAXPY(u_, 1.0, r_pred_.get()));
         return true;
     }
 
-    bool apply_increment_predictor_(Vec current_state,
+    bool predict(Vec current_state,
                                     double p_current,
                                     double p_target,
                                     int bisection_level,
                                     const NonlinearSolveProfile& profile)
     {
-        FALL_N_PETSC_CHECK(VecCopy(current_state, U));
+        FALL_N_PETSC_CHECK(VecCopy(current_state, u_));
 
-        if (!increment_predictor_.enabled ||
-            increment_predictor_.kind == IncrementPredictorKind::current_state) {
+        if (!predictor_.enabled ||
+            predictor_.kind == IncrementPredictorKind::none) {
             return false;
         }
 
-        if (increment_predictor_.kind ==
-            IncrementPredictorKind::linearized_equilibrium_seed) {
-            if (increment_predictor_.disable_during_bisection &&
+        if (predictor_.kind ==
+            IncrementPredictorKind::tangent) {
+            if (predictor_.skip_bisection &&
                 bisection_level > 0) {
                 return false;
             }
-            return apply_linearized_equilibrium_predictor_(current_state, profile);
+            return predict_tangent(current_state, profile);
         }
 
-        if (increment_predictor_.kind ==
-                IncrementPredictorKind::secant_with_linearized_fallback &&
+        if (predictor_.kind ==
+                IncrementPredictorKind::secant_tangent &&
             !has_previous_converged_u_) {
-            if (increment_predictor_.disable_during_bisection &&
+            if (predictor_.skip_bisection &&
                 bisection_level > 0) {
                 return false;
             }
-            return apply_linearized_equilibrium_predictor_(current_state, profile);
+            return predict_tangent(current_state, profile);
         }
 
         if (!has_previous_converged_u_) {
             return false;
         }
 
-        if (increment_predictor_.disable_during_bisection &&
+        if (predictor_.skip_bisection &&
             bisection_level > 0) {
             return false;
         }
 
-        if (increment_predictor_.kind ==
-                IncrementPredictorKind::adaptive_secant_extrapolation &&
-            increment_predictor_.disable_after_cutback &&
-            (previous_requested_step_diagnostics_.failed_attempt_count > 0 ||
-             previous_requested_step_diagnostics_.max_bisection_level > 0)) {
+        if (predictor_.kind ==
+                IncrementPredictorKind::adaptive_secant &&
+            predictor_.skip_cutback &&
+            (prior_report_.num_failures > 0 ||
+             prior_report_.bisection_depth > 0)) {
             return false;
         }
 
-        const double previous_increment = p_current - previous_converged_p_;
+        const double previous_increment = p_current - time_prior_;
         const double requested_increment = p_target - p_current;
         if (previous_increment <= 1.0e-14 || requested_increment <= 1.0e-14) {
             return false;
         }
 
-        if (increment_predictor_.kind ==
-            IncrementPredictorKind::adaptive_secant_extrapolation)
+        if (predictor_.kind ==
+            IncrementPredictorKind::adaptive_secant)
         {
             const auto accepted_substeps = std::max(
-                previous_requested_step_diagnostics_.accepted_substep_count,
+                prior_report_.num_substeps,
                 1);
             const auto average_newton_iterations =
                 static_cast<double>(
-                    previous_requested_step_diagnostics_.total_newton_iterations) /
+                    prior_report_.num_iter) /
                 static_cast<double>(accepted_substeps);
             if (average_newton_iterations >
                 static_cast<double>(
-                    increment_predictor_.difficult_newton_iterations)) {
+                    predictor_.hard_iter)) {
                 return false;
             }
         }
@@ -453,80 +453,80 @@ private:
         scale = std::clamp(
             scale,
             0.0,
-            std::max(0.0, increment_predictor_.max_scale_factor));
-        scale = std::min(scale, increment_predictor_.max_relative_increment_norm);
+            std::max(0.0, predictor_.max_scale));
+        scale = std::min(scale, predictor_.max_relative_increment_norm);
 
         if (!(scale > 0.0)) {
             return false;
         }
 
-        if (!predictor_delta_u_) {
-            FALL_N_PETSC_CHECK(VecDuplicate(current_state, predictor_delta_u_.ptr()));
+        if (!du_pred_) {
+            FALL_N_PETSC_CHECK(VecDuplicate(current_state, du_pred_.ptr()));
         }
-        FALL_N_PETSC_CHECK(VecCopy(current_state, predictor_delta_u_.get()));
+        FALL_N_PETSC_CHECK(VecCopy(current_state, du_pred_.get()));
         FALL_N_PETSC_CHECK(
-            VecAXPY(predictor_delta_u_.get(), -1.0, previous_converged_u_.get()));
+            VecAXPY(du_pred_.get(), -1.0, u_prior_.get()));
 
         PetscReal last_increment_norm = 0.0;
         FALL_N_PETSC_CHECK(
-            VecNorm(predictor_delta_u_.get(), NORM_2, &last_increment_norm));
+            VecNorm(du_pred_.get(), NORM_2, &last_increment_norm));
         if (!(last_increment_norm > 0.0)) {
             return false;
         }
 
-        FALL_N_PETSC_CHECK(VecAXPY(U, scale, predictor_delta_u_.get()));
+        FALL_N_PETSC_CHECK(VecAXPY(u_, scale, du_pred_.get()));
         return true;
     }
 
-    void adapt_next_increment_after_requested_step_(
+    void adapt_time_step(
         double final_substep_size,
         bool used_cutback)
     {
-        if (!increment_adaptation_.enabled) {
+        if (!step_options_.enabled) {
             return;
         }
 
         const auto accepted_substeps = std::max(
-            last_increment_step_diagnostics_.accepted_substep_count,
+            report_.num_substeps,
             1);
         const auto average_newton_iterations =
             static_cast<double>(
-                last_increment_step_diagnostics_.total_newton_iterations) /
+                report_.num_iter) /
             static_cast<double>(accepted_substeps);
 
         if (used_cutback ||
-            last_increment_step_diagnostics_.max_bisection_level > 0 ||
+            report_.bisection_depth > 0 ||
             average_newton_iterations >=
                 static_cast<double>(
-                    increment_adaptation_.difficult_newton_iterations)) {
-            dp_ = clamp_increment_size_(final_substep_size);
-            easy_step_streak_ = 0;
+                    step_options_.hard_iter)) {
+            dt_ = clamp_time_step(final_substep_size);
+            easy_streak_ = 0;
             return;
         }
 
         if (average_newton_iterations <=
             static_cast<double>(
-                increment_adaptation_.easy_newton_iterations)) {
-            ++easy_step_streak_;
-            if (easy_step_streak_ >=
-                std::max(increment_adaptation_.easy_steps_before_growth, 1)) {
-                dp_ = clamp_increment_size_(
-                    std::max(dp_, final_substep_size) *
-                    increment_adaptation_.growth_factor);
-                easy_step_streak_ = 0;
+                step_options_.easy_iter)) {
+            ++easy_streak_;
+            if (easy_streak_ >=
+                std::max(step_options_.easy_steps, 1)) {
+                dt_ = clamp_time_step(
+                    std::max(dt_, final_substep_size) *
+                    step_options_.grow_factor);
+                easy_streak_ = 0;
                 return;
             }
         } else {
-            easy_step_streak_ = 0;
+            easy_streak_ = 0;
         }
 
-        dp_ = clamp_increment_size_(std::max(dp_, final_substep_size));
+        dt_ = clamp_time_step(std::max(dt_, final_substep_size));
     }
 
     [[nodiscard]] const std::vector<NonlinearSolveProfile>&
-    active_solve_profiles_() const noexcept
+    active_profiles() const noexcept
     {
-        return solve::detail::active_nonlinear_solve_profiles(solve_profiles_);
+        return solve::detail::active_profiles(profiles_);
     }
 
     void apply_solve_profile_(const NonlinearSolveProfile& profile)
@@ -534,24 +534,24 @@ private:
         fall_n::apply_nonlinear_solve_profile(snes_.get(), profile);
     }
 
-    void record_solver_profile_diagnostics_(
+    void record_attempt(
         const NonlinearSolveProfile& profile,
         SNESConvergedReason reason,
-        double residual_norm,
-        const solve::NonlinearSolveAttemptAssessment& acceptance)
+        double norm,
+        const solve::Acceptance& acceptance)
     {
-        auto& diag = last_increment_step_diagnostics_;
-        diag.solver_profile_attempt_count += 1;
+        auto& diag = report_;
+        diag.num_attempts += 1;
         diag.last_solver_profile_label = profile.label;
         diag.last_solver_snes_type = profile.resolved_snes_type();
-        diag.last_solver_linesearch_type = profile.resolved_linesearch_type();
+        diag.last_solver_linesearch_type = profile.resolved_line_search();
         diag.last_solver_ksp_type = profile.ksp_type;
         diag.last_solver_pc_type = profile.pc_type;
-        diag.last_solver_ksp_rtol = profile.linear_tuning.ksp_rtol;
-        diag.last_solver_ksp_atol = profile.linear_tuning.ksp_atol;
-        diag.last_solver_ksp_dtol = profile.linear_tuning.ksp_dtol;
+        diag.last_solver_ksp_rtol = profile.linear_tuning.rtol;
+        diag.last_solver_ksp_atol = profile.linear_tuning.atol;
+        diag.last_solver_ksp_dtol = profile.linear_tuning.dtol;
         diag.last_solver_ksp_max_iterations =
-            profile.linear_tuning.ksp_max_iterations;
+            profile.linear_tuning.max_iter;
         KSP ksp{nullptr};
         FALL_N_PETSC_CHECK(SNESGetKSP(snes_.get(), &ksp));
         KSPConvergedReason ksp_reason{KSP_CONVERGED_ITERATING};
@@ -563,37 +563,37 @@ private:
         diag.last_solver_ksp_reason = static_cast<int>(ksp_reason);
         diag.last_solver_ksp_iterations = static_cast<int>(ksp_iterations);
         diag.last_solver_factor_mat_ordering_type =
-            profile.linear_tuning.factor_mat_ordering_type;
-        diag.last_solver_factor_levels = profile.linear_tuning.factor_levels;
+            profile.linear_tuning.ordering;
+        diag.last_solver_factor_levels = profile.linear_tuning.levels;
         diag.last_solver_factor_reuse_ordering =
-            profile.linear_tuning.factor_reuse_ordering;
+            profile.linear_tuning.reuse_ordering;
         diag.last_solver_factor_reuse_fill =
-            profile.linear_tuning.factor_reuse_fill;
+            profile.linear_tuning.reuse_fill;
         diag.last_solver_pc_asm_overlap =
-            profile.linear_tuning.pc_asm_overlap;
+            profile.linear_tuning.overlap;
         diag.last_solver_pc_asm_type =
             profile.linear_tuning.pc_asm_type_enabled
                 ? std::string{
-                      solve::detail::asm_type_label(profile.linear_tuning.pc_asm_type)}
+                      solve::detail::asm_type_label(profile.linear_tuning.asm_type)}
                 : std::string{};
         diag.last_solver_petsc_options_prefix =
-            profile.linear_tuning.petsc_options_prefix;
+            profile.linear_tuning.prefix;
         diag.last_solver_pc_sub_ksp_type =
             profile.linear_tuning.pc_sub_ksp_type;
         diag.last_solver_pc_sub_pc_type =
             profile.linear_tuning.pc_sub_pc_type;
         diag.last_solver_ksp_reuse_preconditioner =
-            profile.linear_tuning.ksp_reuse_preconditioner;
+            profile.linear_tuning.reuse_pc;
         diag.last_solver_snes_lag_preconditioner =
-            profile.linear_tuning.snes_lag_preconditioner;
+            profile.linear_tuning.lag_pc;
         diag.last_solver_snes_lag_jacobian =
-            profile.linear_tuning.snes_lag_jacobian;
+            profile.linear_tuning.lag_jacobian;
         diag.last_snes_reason = static_cast<int>(reason);
-        diag.last_function_norm = residual_norm;
-        diag.accepted_by_small_residual_policy =
-            acceptance.accepted_by_small_residual_policy;
-        diag.accepted_function_norm_threshold =
-            acceptance.accepted_function_norm_threshold;
+        diag.last_function_norm = norm;
+        diag.by_residual =
+            acceptance.by_residual;
+        diag.residual_limit =
+            acceptance.residual_limit;
     }
 
     // ─── SNES callback context ────────────────────────────────────
@@ -609,9 +609,9 @@ private:
         // (FormResidual / FormJacobian). Resized lazily on first use; capacity
         // is preserved across SNES iterations to avoid heap thrash in the
         // Newton hot path.
-        std::vector<Eigen::VectorXd> elem_dofs_scratch{};
-        std::vector<Eigen::VectorXd> elem_f_scratch{};
-        std::vector<Eigen::MatrixXd> elem_K_scratch{};
+        std::vector<Eigen::VectorXd> u_e{};
+        std::vector<Eigen::VectorXd> f_e{};
+        std::vector<Eigen::MatrixXd> K_e{};
     } ctx_{};
 
     // ─── SNES callback: Residual  R(u) = f_int(u) − f_ext ────────
@@ -656,12 +656,12 @@ private:
         Vec f_int_local = f_int_local_lease;
         FALL_N_PETSC_CHECK(VecSet(f_int_local, 0.0));
 
-        if constexpr (has_explicit_local_nonlinear_api) {
+        if constexpr (has_local_kernel) {
             const auto num_elems = model->elements().size();
 
             // Reuse persistent scratch buffers (capacity preserved across calls)
-            auto& elem_dofs = ctx->elem_dofs_scratch;
-            auto& elem_f    = ctx->elem_f_scratch;
+            auto& elem_dofs = ctx->u_e;
+            auto& elem_f    = ctx->f_e;
             elem_dofs.resize(num_elems);
             elem_f   .resize(num_elems);
 
@@ -749,12 +749,12 @@ private:
         FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_global, INSERT_VALUES, u_local));
         FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model->prescribed()));
 
-        if constexpr (has_explicit_local_nonlinear_api) {
+        if constexpr (has_local_kernel) {
             const auto num_elems = model->elements().size();
 
             // Reuse persistent scratch buffers (capacity preserved across calls)
-            auto& elem_dofs = ctx->elem_dofs_scratch;
-            auto& elem_K    = ctx->elem_K_scratch;
+            auto& elem_dofs = ctx->u_e;
+            auto& elem_K    = ctx->K_e;
             elem_dofs.resize(num_elems);
             elem_K   .resize(num_elems);
 
@@ -786,13 +786,13 @@ private:
 
     // ─── Commit material state after global convergence ─────────
 
-    void sync_model_state_from_solution_() {
+    void sync_model() {
         DM dm = model_->dm();
 
         Vec u_local;
         DMGetLocalVector(dm, &u_local);
         VecSet(u_local, 0.0);
-        DMGlobalToLocal(dm, U, INSERT_VALUES, u_local);
+        DMGlobalToLocal(dm, u_, INSERT_VALUES, u_local);
         VecAXPY(u_local, 1.0, model_->prescribed());
 
         VecSet(model_->displacement(), 0.0);
@@ -801,13 +801,13 @@ private:
         DMRestoreLocalVector(dm, &u_local);
     }
 
-    void commit_state() {
+    void commit_materials() {
         DM dm = model_->dm();
 
         Vec u_local;
         DMGetLocalVector(dm, &u_local);
         VecSet(u_local, 0.0);
-        DMGlobalToLocal(dm, U, INSERT_VALUES, u_local);
+        DMGlobalToLocal(dm, u_, INSERT_VALUES, u_local);
         VecAXPY(u_local, 1.0, model_->prescribed());
 
         for (auto& element : model_->elements()) {
@@ -828,7 +828,7 @@ private:
     //  trial-state buffers in an inconsistent state; revert
     //  guarantees a clean slate for the next attempt.
 
-    void revert_state() {
+    void revert_materials() {
         for (auto& element : model_->elements()) {
             element.revert();
         }
@@ -836,86 +836,86 @@ private:
 
 public:
 
-    auto get_model() const { return model_; }
-    void set_auto_commit(bool enabled) { auto_commit_ = enabled; }
-    [[nodiscard]] bool auto_commit() const noexcept { return auto_commit_; }
+    auto model() const { return model_; }
+    void set_commit_rule(bool enabled) { commit_rule_ = enabled; }
+    [[nodiscard]] bool commit_rule() const noexcept { return commit_rule_; }
 
-    void commit_trial_state() {
-        commit_state();
+    void commit() {
+        commit_materials();
         model_->update_strains();
     }
 
-    [[nodiscard]] checkpoint_type capture_checkpoint() const {
+    [[nodiscard]] checkpoint_type checkpoint() const {
         checkpoint_type checkpoint;
 
-        if (U) {
-            FALL_N_PETSC_CHECK(VecDuplicate(U.get(),
+        if (u_) {
+            FALL_N_PETSC_CHECK(VecDuplicate(u_.get(),
                                             checkpoint.displacement.ptr()));
-            FALL_N_PETSC_CHECK(VecCopy(U.get(),
+            FALL_N_PETSC_CHECK(VecCopy(u_.get(),
                                        checkpoint.displacement.get()));
         }
 
-        if (f_ext) {
-            FALL_N_PETSC_CHECK(VecDuplicate(f_ext.get(),
+        if (f_ext_) {
+            FALL_N_PETSC_CHECK(VecDuplicate(f_ext_.get(),
                                             checkpoint.external_force.ptr()));
-            FALL_N_PETSC_CHECK(VecCopy(f_ext.get(),
+            FALL_N_PETSC_CHECK(VecCopy(f_ext_.get(),
                                        checkpoint.external_force.get()));
         }
-        if (has_previous_converged_u_ && previous_converged_u_) {
+        if (has_previous_converged_u_ && u_prior_) {
             FALL_N_PETSC_CHECK(VecDuplicate(
-                previous_converged_u_.get(),
-                checkpoint.previous_converged_displacement.ptr()));
+                u_prior_.get(),
+                checkpoint.prior_displacement.ptr()));
             FALL_N_PETSC_CHECK(VecCopy(
-                previous_converged_u_.get(),
-                checkpoint.previous_converged_displacement.get()));
+                u_prior_.get(),
+                checkpoint.prior_displacement.get()));
         }
 
         checkpoint.model = model_->checkpoint();
-        checkpoint.p_done = p_done_;
-        checkpoint.previous_converged_p = previous_converged_p_;
-        checkpoint.step_count = step_count_;
-        checkpoint.dp = dp_;
+        checkpoint.time = time_;
+        checkpoint.prior_time = time_prior_;
+        checkpoint.num_steps = step_;
+        checkpoint.time_step = dt_;
         checkpoint.max_bisections = max_bisections_;
-        checkpoint.incremental_active = incremental_active_;
+        checkpoint.active = active_;
         checkpoint.has_previous_converged_displacement =
             has_previous_converged_u_;
-        checkpoint.previous_requested_step_diagnostics =
-            previous_requested_step_diagnostics_;
+        checkpoint.prior_report =
+            prior_report_;
         return checkpoint;
     }
 
-    void restore_checkpoint(const checkpoint_type& checkpoint) {
+    void restore(const checkpoint_type& checkpoint) {
         setup();
-        revert_state();
+        revert_materials();
 
-        if (checkpoint.displacement && U) {
-            FALL_N_PETSC_CHECK(VecCopy(checkpoint.displacement.get(), U.get()));
+        if (checkpoint.displacement && u_) {
+            FALL_N_PETSC_CHECK(VecCopy(checkpoint.displacement.get(), u_.get()));
         }
 
-        if (checkpoint.external_force && f_ext) {
+        if (checkpoint.external_force && f_ext_) {
             FALL_N_PETSC_CHECK(VecCopy(checkpoint.external_force.get(),
-                                       f_ext.get()));
+                                       f_ext_.get()));
         }
 
-        ctx_.f_ext = f_ext;
-        p_done_ = checkpoint.p_done;
-        previous_converged_p_ = checkpoint.previous_converged_p;
-        step_count_ = checkpoint.step_count;
-        dp_ = checkpoint.dp;
+        ctx_.f_ext = f_ext_;
+        time_ = checkpoint.time;
+        time_prior_ = checkpoint.prior_time;
+        step_ = checkpoint.num_steps;
+        dt_ = checkpoint.time_step;
         max_bisections_ = checkpoint.max_bisections;
-        incremental_active_ = checkpoint.incremental_active;
+        active_ = checkpoint.active;
         has_previous_converged_u_ =
             checkpoint.has_previous_converged_displacement;
-        previous_requested_step_diagnostics_ =
-            checkpoint.previous_requested_step_diagnostics;
-        previous_converged_u_ = petsc::OwnedVec{};
-        if (checkpoint.previous_converged_displacement) {
+        prior_report_ =
+            checkpoint.prior_report;
+        u_prior_ = petsc::OwnedVec{};
+        if (checkpoint.prior_displacement) {
             FALL_N_PETSC_CHECK(VecDuplicate(
-                checkpoint.previous_converged_displacement.get(),
-                previous_converged_u_.ptr()));
+                checkpoint.prior_displacement.get(),
+                u_prior_.ptr()));
             FALL_N_PETSC_CHECK(VecCopy(
-                checkpoint.previous_converged_displacement.get(),
-                previous_converged_u_.get()));
+                checkpoint.prior_displacement.get(),
+                u_prior_.get()));
         }
         model_->restore(checkpoint.model);
     }
@@ -923,13 +923,13 @@ public:
     /// Register a callback invoked after each converged load step.
     /// Signature: void(int step, double lambda, const ModelT& model).
     void set_step_callback(StepCallback cb) { step_callback_ = std::move(cb); }
-    void set_failed_attempt_callback(FailedAttemptCallback cb) {
-        failed_attempt_callback_ = std::move(cb);
+    void set_failure_callback(FailureCallback cb) {
+        failure_callback_ = std::move(cb);
     }
 
     /// Register penalty coupling hooks called after standard element assembly.
     void set_residual_hook(ResidualHook hook) { residual_hook_ = std::move(hook); }
-    void set_global_residual_hook(GlobalResidualHook hook) {
+    void set_global_hook(GlobalResidualHook hook) {
         global_residual_hook_ = std::move(hook);
     }
     void set_jacobian_hook(JacobianHook hook) { jacobian_hook_ = std::move(hook); }
@@ -938,17 +938,17 @@ public:
     /// Accepts any observer-like object (CompositeObserver, DynamicObserverList, etc.)
     template <typename Obs>
     void set_observer(Obs& obs) {
-        observer_ = solve::detail::make_observer_callback<ModelT>(obs);
+        observer_ = solve::detail::make_callbacks<ModelT>(obs);
     }
 
     /// Register an ObserverCallback directly.
-    void set_observer(solve::detail::ObserverCallback<ModelT> cb) {
+    void set_observer(solve::detail::Callbacks<ModelT> cb) {
         observer_ = std::move(cb);
     }
 
     /// Raw SNES handle (non-owning). Exposed for tests that inspect the
     /// solver object itself, for example its communicator.
-    SNES get_snes() const noexcept { return snes_.get(); }
+    SNES snes() const noexcept { return snes_.get(); }
 
     /// Query SNES convergence reason after solve (positive = converged).
     SNESConvergedReason converged_reason() const {
@@ -958,22 +958,22 @@ public:
     }
 
     /// Number of SNES iterations from the last solve.
-    PetscInt num_iterations() const {
+    PetscInt num_iter() const {
         PetscInt its;
         SNESGetIterationNumber(snes_, &its);
         return its;
     }
 
     /// Euclidean norm of the last SNES residual vector, when available.
-    double function_norm() const {
-        if (!snes_ || !R_vec) {
+    double residual_norm() const {
+        if (!snes_ || !r_) {
             return 0.0;
         }
         PetscReal norm = 0.0;
         Vec residual = nullptr;
         SNESGetFunction(snes_, &residual, nullptr, nullptr);
         if (!residual) {
-            residual = R_vec.get();
+            residual = r_.get();
         }
         if (residual) {
             VecNorm(residual, NORM_2, &norm);
@@ -987,48 +987,48 @@ public:
     /// policies can seed their own algebra from the exact vector that SNES
     /// would otherwise update. The returned handle is non-owning and remains
     /// valid only while this analysis object owns its PETSc storage.
-    [[nodiscard]] Vec solution_vector()
+    [[nodiscard]] Vec solution()
     {
         setup();
-        return U.get();
+        return u_.get();
     }
 
     /// Borrowed view of the current external-force vector in global algebra.
-    [[nodiscard]] Vec external_force_vector()
+    [[nodiscard]] Vec external_force()
     {
         setup();
-        return f_ext.get();
+        return f_ext_.get();
     }
 
     /// Borrowed view of the reusable tangent matrix used by SNES.
-    [[nodiscard]] Mat tangent_matrix()
+    [[nodiscard]] Mat K_T()
     {
         setup();
-        return J.get();
+        return K_.get();
     }
 
     /// Clone the current global unknown vector.
-    [[nodiscard]] petsc::OwnedVec clone_solution_vector()
+    [[nodiscard]] petsc::OwnedVec copy_solution()
     {
         setup();
         petsc::OwnedVec out;
-        FALL_N_PETSC_CHECK(VecDuplicate(U.get(), out.ptr()));
-        FALL_N_PETSC_CHECK(VecCopy(U.get(), out.get()));
+        FALL_N_PETSC_CHECK(VecDuplicate(u_.get(), out.ptr()));
+        FALL_N_PETSC_CHECK(VecCopy(u_.get(), out.get()));
         return out;
     }
 
     /// Allocate a global vector compatible with the SNES residual/unknowns.
-    [[nodiscard]] petsc::OwnedVec create_global_vector()
+    [[nodiscard]] petsc::OwnedVec make_vector()
     {
         setup();
         petsc::OwnedVec out;
-        FALL_N_PETSC_CHECK(VecDuplicate(U.get(), out.ptr()));
+        FALL_N_PETSC_CHECK(VecDuplicate(u_.get(), out.ptr()));
         FALL_N_PETSC_CHECK(VecSet(out.get(), 0.0));
         return out;
     }
 
     /// Allocate a tangent matrix compatible with the active DMPlex layout.
-    [[nodiscard]] petsc::OwnedMat create_tangent_matrix()
+    [[nodiscard]] petsc::OwnedMat make_K_T()
     {
         setup();
         petsc::OwnedMat out;
@@ -1041,11 +1041,11 @@ public:
     /// Replace the current global unknown vector without committing material
     /// state. This is useful when an external continuation kernel accepts a
     /// correction and wants the standard analysis/model state to observe it.
-    void set_solution_vector(Vec source)
+    void set_solution(Vec source)
     {
         setup();
-        FALL_N_PETSC_CHECK(VecCopy(source, U.get()));
-        sync_model_state_from_solution_();
+        FALL_N_PETSC_CHECK(VecCopy(source, u_.get()));
+        sync_model();
     }
 
     /// Apply the stored incremental control law at a trial parameter value
@@ -1055,16 +1055,16 @@ public:
     /// begin_incremental(...). For the XFEM reduced-column benchmark this means
     /// the top-face Dirichlet drift and axial force split are evaluated exactly
     /// as in the SNES path. This method deliberately does not call SNESSolve().
-    void apply_incremental_control_parameter(double p)
+    void apply_control(double p)
     {
         setup();
-        if (!incremental_active_ || !apply_fn_ || !f_full_) {
+        if (!active_ || !apply_fn_ || !f_ref_) {
             throw std::logic_error(
                 "NonlinearAnalysis::apply_incremental_control_parameter "
                 "requires begin_incremental(...) first");
         }
-        apply_fn_(p, f_full_, f_ext, model_);
-        ctx_.f_ext = f_ext;
+        apply_fn_(p, f_ref_, f_ext_, model_);
+        ctx_.f_ext = f_ext_;
     }
 
     /// Evaluate R(u, p) with the same assembly path used by PETSc SNES.
@@ -1075,7 +1075,7 @@ public:
     /// around rejected states just as solve_incremental() does internally.
     /// A trial state outside a material's domain throws fall_n::DomainError;
     /// the continuation engines treat it as a failed step.
-    void evaluate_residual_at(Vec u_global, Vec residual_out)
+    void assemble_residual(Vec u_global, Vec residual_out)
     {
         setup();
         FALL_N_PETSC_CHECK(
@@ -1084,7 +1084,7 @@ public:
 
     /// Evaluate K_t(u, p) with the same tangent assembly path used by SNES.
     /// Throws fall_n::DomainError as evaluate_residual_at() does.
-    void evaluate_tangent_at(Vec u_global, Mat tangent_out)
+    void assemble_K_T(Vec u_global, Mat tangent_out)
     {
         setup();
         FALL_N_PETSC_CHECK(
@@ -1094,9 +1094,9 @@ public:
     /// Expose rollback of non-committed trial material buffers to external
     /// continuation drivers. This mirrors the safety step used after failed
     /// SNES attempts.
-    void revert_trial_state()
+    void revert()
     {
-        revert_state();
+        revert_materials();
     }
 
     /// Accept a solution produced by an external nonlinear kernel.
@@ -1105,28 +1105,28 @@ public:
     /// reuse NonlinearAnalysis assembly but do not call SNESSolve(). The caller
     /// is responsible for having applied the corresponding incremental control
     /// parameter before acceptance.
-    void accept_external_solution_step(
+    void accept(
         Vec accepted_solution,
         double accepted_p,
-        IncrementStepDiagnostics diagnostics = {})
+        StepReport diagnostics = {})
     {
         setup();
-        FALL_N_PETSC_CHECK(VecCopy(accepted_solution, U.get()));
-        sync_model_state_from_solution_();
-        if (auto_commit_) {
-            commit_state();
+        FALL_N_PETSC_CHECK(VecCopy(accepted_solution, u_.get()));
+        sync_model();
+        if (commit_rule_) {
+            commit_materials();
         }
-        p_done_ = accepted_p;
-        ++step_count_;
-        diagnostics.p_target = accepted_p;
+        time_ = accepted_p;
+        ++step_;
+        diagnostics.time_target = accepted_p;
         diagnostics.last_attempt_p_target = accepted_p;
-        diagnostics.accepted_substep_count =
-            std::max(diagnostics.accepted_substep_count, 1);
+        diagnostics.num_substeps =
+            std::max(diagnostics.num_substeps, 1);
         diagnostics.converged = true;
-        last_increment_step_diagnostics_ = diagnostics;
-        previous_requested_step_diagnostics_ = diagnostics;
+        report_ = diagnostics;
+        prior_report_ = diagnostics;
         model_->update_strains();
-        emit_requested_step_callbacks_();
+        notify_step();
     }
 
     // ─── Setup (call before solve, or called automatically) ──────
@@ -1136,23 +1136,23 @@ public:
 
         DM dm = model_->dm();
 
-        FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, U.ptr()));
-        FALL_N_PETSC_CHECK(VecDuplicate(U, R_vec.ptr()));
-        FALL_N_PETSC_CHECK(VecDuplicate(U, f_ext.ptr()));
-        FALL_N_PETSC_CHECK(DMCreateMatrix(dm, J.ptr()));
-        FALL_N_PETSC_CHECK(MatSetOption(J, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
+        FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, u_.ptr()));
+        FALL_N_PETSC_CHECK(VecDuplicate(u_, r_.ptr()));
+        FALL_N_PETSC_CHECK(VecDuplicate(u_, f_ext_.ptr()));
+        FALL_N_PETSC_CHECK(DMCreateMatrix(dm, K_.ptr()));
+        FALL_N_PETSC_CHECK(MatSetOption(K_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
 
-        VecSet(U, 0.0);
-        VecSet(R_vec, 0.0);
+        VecSet(u_, 0.0);
+        VecSet(r_, 0.0);
 
         // Assemble global external forces
-        VecSet(f_ext, 0.0);
-        DMLocalToGlobal(dm, model_->loads(), ADD_VALUES, f_ext);
+        VecSet(f_ext_, 0.0);
+        DMLocalToGlobal(dm, model_->loads(), ADD_VALUES, f_ext_);
 
-          ctx_ = {model_, f_ext, &residual_hook_, &global_residual_hook_, &jacobian_hook_};
+          ctx_ = {model_, f_ext_, &residual_hook_, &global_residual_hook_, &jacobian_hook_};
 
-        SNESSetFunction(snes_, R_vec, FormResidual, &ctx_);
-        SNESSetJacobian(snes_, J, J, FormJacobian, &ctx_);
+        SNESSetFunction(snes_, r_, FormResidual, &ctx_);
+        SNESSetJacobian(snes_, K_, K_, FormJacobian, &ctx_);
 
         is_setup_ = true;
     }
@@ -1170,32 +1170,32 @@ public:
     //  After calling solve(), you can always query converged_reason()
     //  and num_iterations() for diagnostics.
 
-    [[nodiscard]] const IncrementStepDiagnostics&
-    last_increment_step_diagnostics() const noexcept
+    [[nodiscard]] const StepReport&
+    report() const noexcept
     {
-        return last_increment_step_diagnostics_;
+        return report_;
     }
 
-    void set_solve_profiles(std::vector<NonlinearSolveProfile> profiles)
+    void set_profiles(std::vector<NonlinearSolveProfile> profiles)
     {
-        solve_profiles_ = std::move(profiles);
+        profiles_ = std::move(profiles);
     }
 
     [[nodiscard]] const std::vector<NonlinearSolveProfile>&
-    solve_profiles() const noexcept
+    profiles() const noexcept
     {
-        return solve_profiles_;
+        return profiles_;
     }
 
-    void set_increment_predictor(IncrementPredictorSettings settings)
+    void set_predictor(IncrementPredictorSettings settings)
     {
-        increment_predictor_ = settings;
+        predictor_ = settings;
     }
 
     [[nodiscard]] const IncrementPredictorSettings&
-    increment_predictor() const noexcept
+    predictor() const noexcept
     {
-        return increment_predictor_;
+        return predictor_;
     }
 
     /// Access the performance timer (read timing data after solve).
@@ -1207,23 +1207,23 @@ public:
         setup();
         timer_.stop("setup");
 
-        last_increment_step_diagnostics_ = IncrementStepDiagnostics{};
-        VecSet(U, 0.0);
+        report_ = StepReport{};
+        VecSet(u_, 0.0);
 
         timer_.start("solve");
         SNESConvergedReason reason{SNES_CONVERGED_ITERATING};
-        double residual_norm = 0.0;
-        solve::NonlinearSolveAttemptAssessment acceptance{};
-        for (const auto& profile : active_solve_profiles_()) {
+        double norm = 0.0;
+        solve::Acceptance acceptance{};
+        for (const auto& profile : active_profiles()) {
             apply_solve_profile_(profile);
-            FALL_N_PETSC_CHECK(SNESSolve(snes_, nullptr, U));
+            FALL_N_PETSC_CHECK(SNESSolve(snes_, nullptr, u_));
             FALL_N_PETSC_CHECK(SNESGetConvergedReason(snes_, &reason));
-            residual_norm = function_norm();
+            norm = residual_norm();
             acceptance =
                 fall_n::assess_nonlinear_solve_attempt(
-                    profile, reason, residual_norm);
-            record_solver_profile_diagnostics_(
-                profile, reason, residual_norm, acceptance);
+                    profile, reason, norm);
+            record_attempt(
+                profile, reason, norm, acceptance);
             if (acceptance.accepted) {
                 break;
             }
@@ -1233,27 +1233,27 @@ public:
         if (acceptance.accepted) {
             // Converged — safe to commit
             timer_.start("commit");
-            if (auto_commit_)
-                commit_state();
+            if (commit_rule_)
+                commit_materials();
             else
-                sync_model_state_from_solution_();
+                sync_model();
             timer_.stop("commit");
-            last_increment_step_diagnostics_.converged = true;
-            if (acceptance.accepted_by_small_residual_policy) {
-                incremental_printf_(
+            report_.converged = true;
+            if (acceptance.by_residual) {
+                trace(
                     "  NonlinearAnalysis::solve() accepted small-residual "
                     "policy (reason=%d, ||F||=%.6e <= %.6e)\n",
                     static_cast<int>(reason),
-                    residual_norm,
-                    acceptance.accepted_function_norm_threshold);
+                    norm,
+                    acceptance.residual_limit);
             }
             model_->update_strains();
             return true;
         }
 
         // Diverged — revert material state and do NOT commit
-        revert_state();
-        incremental_printf_(
+        revert_materials();
+        trace(
             "  *** NonlinearAnalysis::solve() DIVERGED (reason=%d) ***\n",
             static_cast<int>(reason));
         model_->update_strains();  // update for post-processing (u may be garbage)
@@ -1304,13 +1304,13 @@ public:
     /// CS must satisfy IncrementalControlPolicy<CS, ModelT>.
     template <typename CS>
     bool solve_incremental(int num_steps, int max_bisections, CS scheme) {
-        static_assert(solve::IncrementalControlPolicy<CS, ModelT>,
+        static_assert(solve::Control<CS, ModelT>,
             "CS must satisfy IncrementalControlPolicy<CS, ModelT>");
 
         begin_incremental(num_steps, max_bisections, std::move(scheme));
         bool all_ok = true;
 
-        incremental_printf_(
+        trace(
             "  Incremental solve: %d steps, max bisection depth = %d\n",
             num_steps, max_bisections);
 
@@ -1319,18 +1319,18 @@ public:
         for (int step = 1; step <= num_steps; ++step) {
             const double p_target = static_cast<double>(step) / num_steps;
 
-            incremental_printf_(
+            trace(
                 "\n  ── Step %d/%d: p = %.4f → %.4f ──\n",
-                step, num_steps, p_done_, p_target);
+                step, num_steps, time_, p_target);
 
-            last_increment_step_diagnostics_ = IncrementStepDiagnostics{
-                .p_start = p_done_,
-                .p_target = p_target,
+            report_ = StepReport{
+                .time_start = time_,
+                .time_target = p_target,
             };
 
-            if (!advance_requested_step_(p_target)) {
+            if (!advance_to(p_target)) {
                 all_ok = false;
-                incremental_printf_(
+                trace(
                     "\n  *** ABORT at step %d/%d (p=%.4f) — "
                     "bisection exhausted after %d levels ***\n",
                     step, num_steps, p_target, max_bisections);
@@ -1338,9 +1338,9 @@ public:
             }
         }
 
-        incremental_printf_(
+        trace(
             "  Incremental solve %s at p = %.4f\n",
-            all_ok ? "COMPLETED" : "ABORTED", p_done_);
+            all_ok ? "COMPLETED" : "ABORTED", time_);
 
         if (observer_.on_end) observer_.on_end(*model_);
 
@@ -1368,66 +1368,66 @@ private:
     //  The scheme's apply() is ABSOLUTE: no save/restore is needed
     //  in the scheme itself — only p determines the system state.
 
-    bool advance_step_impl_(double p_current, double p_target,
+    bool bisect_step(double p_current, double p_target,
                             int bisections_left,
                             int bisection_level = 0)
     {
-        last_increment_step_diagnostics_.last_attempt_p_start = p_current;
-        last_increment_step_diagnostics_.last_attempt_p_target = p_target;
+        report_.last_attempt_p_start = p_current;
+        report_.last_attempt_p_target = p_target;
 
         petsc::OwnedVec U_snap{};
-        VecDuplicate(U, U_snap.ptr());
-        VecCopy(U, U_snap);
+        VecDuplicate(u_, U_snap.ptr());
+        VecCopy(u_, U_snap);
 
         SNESConvergedReason reason{SNES_CONVERGED_ITERATING};
         PetscInt its{0};
-        double residual_norm = 0.0;
+        double norm = 0.0;
 
-        for (const auto& profile : active_solve_profiles_()) {
-            revert_state();
-            apply_fn_(p_target, f_full_, f_ext, model_);
-            ctx_.f_ext = f_ext;
-            const bool used_predictor = apply_increment_predictor_(
+        for (const auto& profile : active_profiles()) {
+            revert_materials();
+            apply_fn_(p_target, f_ref_, f_ext_, model_);
+            ctx_.f_ext = f_ext_;
+            const bool used_predictor = predict(
                 U_snap.get(), p_current, p_target, bisection_level, profile);
             apply_solve_profile_(profile);
 
-            incremental_printf_(
+            trace(
                 "    trying solver profile '%s' at p=%.6f (%s guess)\n",
                 profile.label.c_str(),
                 p_target,
                 used_predictor ? "predicted" : "current-state");
 
-            FALL_N_PETSC_CHECK(SNESSolve(snes_, nullptr, U));
+            FALL_N_PETSC_CHECK(SNESSolve(snes_, nullptr, u_));
 
             FALL_N_PETSC_CHECK(SNESGetConvergedReason(snes_, &reason));
             FALL_N_PETSC_CHECK(SNESGetIterationNumber(snes_, &its));
-            residual_norm = function_norm();
+            norm = residual_norm();
             const auto acceptance =
                 fall_n::assess_nonlinear_solve_attempt(
-                    profile, reason, residual_norm);
-            record_solver_profile_diagnostics_(
-                profile, reason, residual_norm, acceptance);
-            last_increment_step_diagnostics_.max_bisection_level =
-                std::max(last_increment_step_diagnostics_.max_bisection_level,
+                    profile, reason, norm);
+            record_attempt(
+                profile, reason, norm, acceptance);
+            report_.bisection_depth =
+                std::max(report_.bisection_depth,
                          bisection_level);
 
             if (acceptance.accepted) {
-                if (auto_commit_)
-                    commit_state();
+                if (commit_rule_)
+                    commit_materials();
                 else
-                    sync_model_state_from_solution_();
-                capture_previous_converged_state_(U_snap.get(), p_current);
-                last_increment_step_diagnostics_.accepted_substep_count += 1;
-                last_increment_step_diagnostics_.total_newton_iterations +=
+                    sync_model();
+                store_prior(U_snap.get(), p_current);
+                report_.num_substeps += 1;
+                report_.num_iter +=
                     static_cast<int>(its);
-                last_increment_step_diagnostics_.converged = true;
-                incremental_printf_(
+                report_.converged = true;
+                trace(
                     "    p=%.6f  converged  (profile=%s, reason=%d, %d iterations%s)\n",
                     p_target,
                     profile.label.c_str(),
                     static_cast<int>(reason),
                     static_cast<int>(its),
-                    acceptance.accepted_by_small_residual_policy
+                    acceptance.by_residual
                         ? ", accepted-by-small-residual-policy"
                         : "");
                 return true;
@@ -1437,29 +1437,29 @@ private:
         // Capture the failed trial state before rollback so validation audits
         // can inspect the exact section/fiber configuration that exhausted
         // the current continuation slice.
-        sync_model_state_from_solution_();
-        if (failed_attempt_callback_) {
-            failed_attempt_callback_(*model_, last_increment_step_diagnostics_);
+        sync_model();
+        if (failure_callback_) {
+            failure_callback_(*model_, report_);
         }
 
-        VecCopy(U_snap, U);
-        revert_state();
+        VecCopy(U_snap, u_);
+        revert_materials();
 
-        apply_fn_(p_current, f_full_, f_ext, model_);
-        ctx_.f_ext = f_ext;
-        sync_model_state_from_solution_();
+        apply_fn_(p_current, f_ref_, f_ext_, model_);
+        ctx_.f_ext = f_ext_;
+        sync_model();
 
-        incremental_printf_(
+        trace(
             "    p=%.6f  DIVERGED   (profile=%s, reason=%d, %d iterations)\n",
             p_target,
-            last_increment_step_diagnostics_.last_solver_profile_label.c_str(),
+            report_.last_solver_profile_label.c_str(),
             static_cast<int>(reason),
             static_cast<int>(its));
-        last_increment_step_diagnostics_.failed_attempt_count += 1;
-        last_increment_step_diagnostics_.converged = false;
+        report_.num_failures += 1;
+        report_.converged = false;
 
         if (bisections_left <= 0) {
-            incremental_printf_(
+            trace(
                 "    No bisection budget remaining at p=%.6f.\n",
                 p_target);
             return false;
@@ -1467,18 +1467,18 @@ private:
 
         double p_mid = 0.5 * (p_current + p_target);
 
-        incremental_printf_(
+        trace(
             "    Bisecting: p = %.6f → %.6f → %.6f  "
             "(depth remaining: %d)\n",
             p_current, p_mid, p_target,
             bisections_left - 1);
 
-        if (!advance_step_impl_(p_current, p_mid,
+        if (!bisect_step(p_current, p_mid,
                                 bisections_left - 1,
                                 bisection_level + 1))
             return false;
 
-        if (!advance_step_impl_(p_mid, p_target,
+        if (!bisect_step(p_mid, p_target,
                                 bisections_left - 1,
                                 bisection_level + 1))
             return false;
@@ -1486,86 +1486,86 @@ private:
         return true;
     }
 
-    void emit_requested_step_callbacks_()
+    void notify_step()
     {
-        if (auto_commit_ && step_callback_) {
-            step_callback_(step_count_, p_done_, *model_);
+        if (commit_rule_ && step_callback_) {
+            step_callback_(step_, time_, *model_);
         }
-        if (auto_commit_ && observer_.on_step) {
+        if (commit_rule_ && observer_.on_step) {
             solve::StepEvent ev{
-                static_cast<PetscInt>(step_count_),
-                p_done_,
-                U.get(),
+                static_cast<PetscInt>(step_),
+                time_,
+                u_.get(),
                 nullptr};
             observer_.on_step(ev, *model_);
         }
     }
 
-    bool advance_requested_step_(double requested_target)
+    bool advance_to(double requested_target)
     {
         constexpr double tol = 1.0e-14;
 
-        const double outer_target = std::clamp(requested_target, p_done_, 1.0);
-        if (outer_target <= p_done_ + tol) {
+        const double outer_target = std::clamp(requested_target, time_, 1.0);
+        if (outer_target <= time_ + tol) {
             return false;
         }
 
-        const auto outer_checkpoint = capture_checkpoint();
-        double local_increment = outer_target - p_done_;
-        if (increment_adaptation_.enabled) {
+        const auto outer_checkpoint = checkpoint();
+        double local_increment = outer_target - time_;
+        if (step_options_.enabled) {
             local_increment = std::min(
-                clamp_increment_size_(std::max(dp_, minimum_increment_size_())),
+                clamp_time_step(std::max(dt_, min_time_step())),
                 local_increment);
         }
 
         bool used_cutback = false;
         int cutbacks_used = 0;
 
-        while (p_done_ < outer_target - tol) {
-            local_increment = std::min(local_increment, outer_target - p_done_);
-            const double p_subtarget = p_done_ + local_increment;
+        while (time_ < outer_target - tol) {
+            local_increment = std::min(local_increment, outer_target - time_);
+            const double p_subtarget = time_ + local_increment;
 
-            if (advance_step_impl_(p_done_, p_subtarget, max_bisections_, 0)) {
-                p_done_ = p_subtarget;
+            if (bisect_step(time_, p_subtarget, max_bisections_, 0)) {
+                time_ = p_subtarget;
                 continue;
             }
 
-            if (!increment_adaptation_.enabled ||
-                cutbacks_used >= increment_adaptation_.max_cutbacks_per_step) {
-                restore_checkpoint(outer_checkpoint);
-                last_increment_step_diagnostics_.converged = false;
+            if (!step_options_.enabled ||
+                cutbacks_used >= step_options_.max_cuts) {
+                restore(outer_checkpoint);
+                report_.converged = false;
                 model_->update_strains();
                 return false;
             }
 
             const double next_increment =
-                clamp_increment_size_(
-                    local_increment * increment_adaptation_.cutback_factor);
+                clamp_time_step(
+                    local_increment * step_options_.cut_factor);
             if (next_increment >= local_increment - tol ||
-                next_increment < minimum_increment_size_() - tol) {
-                restore_checkpoint(outer_checkpoint);
-                last_increment_step_diagnostics_.converged = false;
+                next_increment < min_time_step() - tol) {
+                restore(outer_checkpoint);
+                report_.converged = false;
                 model_->update_strains();
                 return false;
             }
 
             used_cutback = true;
             ++cutbacks_used;
-            incremental_printf_(
+            trace(
                 "    Requested-step cutback: Δp = %.6f → %.6f  "
                 "(remaining to target: %.6f, cutback %d/%d)\n",
                 local_increment,
                 next_increment,
-                outer_target - p_done_,
+                outer_target - time_,
                 cutbacks_used,
-                increment_adaptation_.max_cutbacks_per_step);
+                step_options_.max_cuts);
             local_increment = next_increment;
         }
 
-        ++step_count_;
-        adapt_next_increment_after_requested_step_(local_increment, used_cutback);
-        previous_requested_step_diagnostics_ = last_increment_step_diagnostics_;
-        emit_requested_step_callbacks_();
+        ++step_;
+        adapt_time_step(local_increment, used_cutback);
+        prior_report_ = report_;
+        notify_step();
         model_->update_strains();
         return true;
     }
@@ -1590,25 +1590,25 @@ public:
     /// Initialize incremental stepping with an injectable control scheme.
     template <typename CS>
     void begin_incremental(int num_steps, int max_bisections, CS scheme) {
-        static_assert(solve::IncrementalControlPolicy<CS, ModelT>,
+        static_assert(solve::Control<CS, ModelT>,
             "CS must satisfy IncrementalControlPolicy<CS, ModelT>");
 
         setup();
-        VecSet(U, 0.0);
+        VecSet(u_, 0.0);
 
         // Capture reference force at p = 1.0
-        f_full_ = petsc::OwnedVec{};
-        VecDuplicate(f_ext, f_full_.ptr());
-        VecCopy(f_ext, f_full_);
+        f_ref_ = petsc::OwnedVec{};
+        VecDuplicate(f_ext_, f_ref_.ptr());
+        VecCopy(f_ext_, f_ref_);
 
-        dp_              = 1.0 / num_steps;
-        initial_dp_      = dp_;
+        dt_              = 1.0 / num_steps;
+        dt0_      = dt_;
         max_bisections_  = max_bisections;
-        p_done_          = 0.0;
-        step_count_      = 0;
-        easy_step_streak_ = 0;
-        last_increment_step_diagnostics_ = IncrementStepDiagnostics{};
-        reset_increment_predictor_history_();
+        time_          = 0.0;
+        step_      = 0;
+        easy_streak_ = 0;
+        report_ = StepReport{};
+        reset_predictor();
 
         // Type-erase the scheme into a std::function
         apply_fn_ = [s = std::move(scheme)](
@@ -1616,12 +1616,12 @@ public:
             s.apply(p, ff, fe, m);
         };
 
-        incremental_active_ = true;
+        active_ = true;
 
-        incremental_printf_(
+        trace(
             "  begin_incremental: %d steps (dp=%.6f), "
             "max bisection depth = %d\n",
-            num_steps, dp_, max_bisections_);
+            num_steps, dt_, max_bisections_);
     }
 
     /// Advance exactly one load increment.
@@ -1629,25 +1629,25 @@ public:
     /// Requires a prior call to begin_incremental().
     /// Returns true if the step converged (possibly after bisection).
     bool step() {
-        assert(incremental_active_ &&
+        assert(active_ &&
             "call begin_incremental() before step()");
 
-        if (p_done_ >= 1.0 - 1.0e-14) {
+        if (time_ >= 1.0 - 1.0e-14) {
             return false;
         }
 
-        const double p_target = std::min(p_done_ + dp_, 1.0);
+        const double p_target = std::min(time_ + dt_, 1.0);
 
-        incremental_printf_(
+        trace(
             "\n  ── Step %d: p = %.4f → %.4f ──\n",
-            step_count_ + 1, p_done_, p_target);
+            step_ + 1, time_, p_target);
 
-        last_increment_step_diagnostics_ = IncrementStepDiagnostics{
-            .p_start = p_done_,
-            .p_target = p_target,
+        report_ = StepReport{
+            .time_start = time_,
+            .time_target = p_target,
         };
 
-        return advance_requested_step_(p_target);
+        return advance_to(p_target);
     }
 
     /// Advance until p >= p_target, respecting the StepDirector.
@@ -1664,36 +1664,36 @@ public:
     solve::StepVerdict step_to(double p_target,
                                 const solve::StepDirector<ModelT>& director)
     {
-        assert(incremental_active_ &&
+        assert(active_ &&
             "call begin_incremental() before step_to()");
 
-        while (p_done_ < p_target - 1e-14) {
+        while (time_ < p_target - 1e-14) {
             const double step_target =
-                std::min(p_done_ + std::max(dp_, 0.0), p_target);
+                std::min(time_ + std::max(dt_, 0.0), p_target);
 
-            last_increment_step_diagnostics_ = IncrementStepDiagnostics{
-                .p_start = p_done_,
-                .p_target = step_target,
+            report_ = StepReport{
+                .time_start = time_,
+                .time_target = step_target,
             };
 
-            if (!advance_requested_step_(step_target)) {
-                return solve::StepVerdict::Stop;
+            if (!advance_to(step_target)) {
+                return solve::StepVerdict::stop;
             }
 
             if (director) {
                 solve::StepEvent ev{
-                    static_cast<PetscInt>(step_count_),
-                    p_done_,
-                    U,
+                    static_cast<PetscInt>(step_),
+                    time_,
+                    u_,
                     nullptr   // no velocity in static analysis
                 };
                 auto verdict = director(ev, *model_);
-                if (verdict != solve::StepVerdict::Continue) {
+                if (verdict != solve::StepVerdict::proceed) {
                     return verdict;
                 }
             }
         }
-        return solve::StepVerdict::Continue;
+        return solve::StepVerdict::proceed;
     }
 
     /// Advance exactly n load increments, respecting the StepDirector.
@@ -1705,28 +1705,28 @@ public:
     solve::StepVerdict step_n(int n,
                                const solve::StepDirector<ModelT>& director)
     {
-        assert(incremental_active_ &&
+        assert(active_ &&
             "call begin_incremental() before step_n()");
 
         for (int i = 0; i < n; ++i) {
             if (!step()) {
-                return solve::StepVerdict::Stop;
+                return solve::StepVerdict::stop;
             }
 
             if (director) {
                 solve::StepEvent ev{
-                    static_cast<PetscInt>(step_count_),
-                    p_done_,
-                    U,
+                    static_cast<PetscInt>(step_),
+                    time_,
+                    u_,
                     nullptr
                 };
                 auto verdict = director(ev, *model_);
-                if (verdict != solve::StepVerdict::Continue) {
+                if (verdict != solve::StepVerdict::proceed) {
                     return verdict;
                 }
             }
         }
-        return solve::StepVerdict::Continue;
+        return solve::StepVerdict::proceed;
     }
 
 
@@ -1735,10 +1735,10 @@ public:
     // =================================================================
 
     /// Current control parameter (0 = unloaded, 1 = full load).
-    double current_time() const { return p_done_; }
+    double time() const { return time_; }
 
     /// Current step count since begin_incremental().
-    PetscInt current_step() const { return static_cast<PetscInt>(step_count_); }
+    PetscInt num_steps() const { return static_cast<PetscInt>(step_); }
 
 
     // =================================================================
@@ -1751,29 +1751,29 @@ public:
     }
 
     /// Get the current increment size dp.
-    double get_increment_size() const { return dp_; }
+    double time_step() const { return dt_; }
 
     /// Change the increment size at runtime.
-    void set_increment_size(double dp) { dp_ = dp; }
+    void set_time_step(double dp) { dt_ = dp; }
 
-    void set_increment_adaptation(IncrementAdaptationSettings settings)
+    void set_step_options(StepOptions settings)
     {
-        increment_adaptation_ = std::move(settings);
+        step_options_ = std::move(settings);
     }
 
-    [[nodiscard]] const IncrementAdaptationSettings&
-    increment_adaptation() const noexcept
+    [[nodiscard]] const StepOptions&
+    step_options() const noexcept
     {
-        return increment_adaptation_;
+        return step_options_;
     }
 
     /// Enable or silence the incremental-step trace emitted by this solver.
     ///
     /// This only affects the solver's own progress messages; higher-level
     /// observers and validation summaries remain under their own control.
-    void set_incremental_logging(bool enabled) noexcept
+    void set_log(bool enabled) noexcept
     {
-        incremental_logging_enabled_ = enabled;
+        log_ = enabled;
     }
 
 
@@ -1783,12 +1783,12 @@ public:
 
     /// Get a snapshot of the current analysis state.
     /// The returned Vecs are borrowed — valid only while this object lives.
-    solve::AnalysisState get_analysis_state() const {
-        return solve::AnalysisState{
-            .displacement = U,
+    solve::Handoff handoff() const {
+        return solve::Handoff{
+            .displacement = u_,
             .velocity     = nullptr,
-            .time         = p_done_,
-            .step         = static_cast<PetscInt>(step_count_)
+            .time         = time_,
+            .step         = static_cast<PetscInt>(step_)
         };
     }
 

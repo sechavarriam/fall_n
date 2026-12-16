@@ -81,16 +81,16 @@ namespace fall_n::solve {
 // =============================================================================
 
 enum class PhaseStatus {
-    Succeeded,    ///< Phase completed normally
-    Failed,       ///< Phase diverged / returned failure
-    Skipped       ///< Phase was skipped (precondition not met)
+    succeeded,    ///< Phase completed normally
+    failed,       ///< Phase diverged / returned failure
+    skipped       ///< Phase was skipped (precondition not met)
 };
 
-struct PhaseOutcome {
+struct PhaseResult {
     std::string  name;
-    PhaseStatus  status{PhaseStatus::Skipped};
-    double       elapsed_seconds{0.0};
-    AnalysisState state{};            ///< Output state of this phase
+    PhaseStatus  status{PhaseStatus::skipped};
+    double       wall_time{0.0};
+    Handoff handoff{};            ///< Output state of this phase
 };
 
 
@@ -98,26 +98,26 @@ struct PhaseOutcome {
 //  DirectorReport — summary of all phases after run()
 // =============================================================================
 
-struct DirectorReport {
-    std::vector<PhaseOutcome> phases;
+struct DirectorResult {
+    std::vector<PhaseResult> phases;
 
     bool all_succeeded() const noexcept {
         for (const auto& p : phases)
-            if (p.status != PhaseStatus::Succeeded) return false;
+            if (p.status != PhaseStatus::succeeded) return false;
         return !phases.empty();
     }
 
     std::size_t num_succeeded() const noexcept {
         std::size_t n = 0;
         for (const auto& p : phases)
-            if (p.status == PhaseStatus::Succeeded) ++n;
+            if (p.status == PhaseStatus::succeeded) ++n;
         return n;
     }
 
     std::size_t num_failed() const noexcept {
         std::size_t n = 0;
         for (const auto& p : phases)
-            if (p.status == PhaseStatus::Failed) ++n;
+            if (p.status == PhaseStatus::failed) ++n;
         return n;
     }
 
@@ -128,12 +128,12 @@ struct DirectorReport {
         std::cout << "├────┼────────────────────────────────┼───────────┼────────────┤\n";
         for (std::size_t i = 0; i < phases.size(); ++i) {
             const auto& p = phases[i];
-            const char* status_str = (p.status == PhaseStatus::Succeeded) ? "OK"
-                                   : (p.status == PhaseStatus::Failed)    ? "FAILED"
+            const char* status_str = (p.status == PhaseStatus::succeeded) ? "OK"
+                                   : (p.status == PhaseStatus::failed)    ? "FAILED"
                                    : "SKIPPED";
             char buf[128];
             std::snprintf(buf, sizeof(buf), "│ %2zu │ %-30s │ %-9s │ %10.3f │",
-                          i + 1, p.name.c_str(), status_str, p.elapsed_seconds);
+                          i + 1, p.name.c_str(), status_str, p.wall_time);
             std::cout << buf << "\n";
         }
         std::cout << "└────┴────────────────────────────────┴───────────┴────────────┘\n";
@@ -157,11 +157,11 @@ struct DirectorReport {
 /// Returning an AnalysisState with displacement == nullptr signals failure.
 /// The director interprets this as PhaseStatus::Failed and aborts (unless
 /// continue_on_failure is set).
-using PhaseCallback = std::function<AnalysisState(const AnalysisState&)>;
+using PhaseCallback = std::function<Handoff(const Handoff&)>;
 
 /// Optional inter-phase callback: called BETWEEN phases with the
 /// previous phase's outcome.  Return false to abort the sequence.
-using PhaseGateCallback = std::function<bool(const PhaseOutcome&)>;
+using PhaseGate = std::function<bool(const PhaseResult&)>;
 
 
 class AnalysisDirector {
@@ -179,7 +179,7 @@ public:
     /// phase runs.  If the gate returns false, the phase is Skipped.
     AnalysisDirector& add_phase(std::string name,
                                 PhaseCallback   callback,
-                                PhaseGateCallback gate) {
+                                PhaseGate gate) {
         phases_.push_back({std::move(name), std::move(callback),
                            std::move(gate)});
         return *this;
@@ -199,18 +199,18 @@ public:
     /// The first phase receives a default-constructed AnalysisState
     /// (all nullptrs, time=0, step=0).  Each subsequent phase receives
     /// the output of its predecessor.
-    DirectorReport run() {
-        DirectorReport report;
-        AnalysisState current_state{};   // initial: empty
+    DirectorResult run() {
+        DirectorResult report;
+        Handoff current_state{};   // initial: empty
 
         for (auto& phase : phases_) {
-            PhaseOutcome outcome;
+            PhaseResult outcome;
             outcome.name = phase.name;
 
             // Gate check
             if (phase.gate && !report.phases.empty()) {
                 if (!phase.gate(report.phases.back())) {
-                    outcome.status = PhaseStatus::Skipped;
+                    outcome.status = PhaseStatus::skipped;
                     report.phases.push_back(std::move(outcome));
                     continue;
                 }
@@ -218,25 +218,25 @@ public:
 
             // Execute
             auto t0 = std::chrono::steady_clock::now();
-            AnalysisState result = phase.callback(current_state);
+            Handoff result = phase.callback(current_state);
             auto t1 = std::chrono::steady_clock::now();
 
-            outcome.elapsed_seconds =
+            outcome.wall_time =
                 std::chrono::duration<double>(t1 - t0).count();
 
             if (result.displacement != nullptr) {
-                outcome.status = PhaseStatus::Succeeded;
-                outcome.state  = result;
+                outcome.status = PhaseStatus::succeeded;
+                outcome.handoff  = result;
                 current_state  = result;
             } else {
-                outcome.status = PhaseStatus::Failed;
-                outcome.state  = result;
+                outcome.status = PhaseStatus::failed;
+                outcome.handoff  = result;
             }
 
             report.phases.push_back(std::move(outcome));
 
             // Abort on failure unless configured otherwise
-            if (report.phases.back().status == PhaseStatus::Failed
+            if (report.phases.back().status == PhaseStatus::failed
                 && !continue_on_failure_) {
                 break;
             }
@@ -257,7 +257,7 @@ private:
     struct Phase {
         std::string       name;
         PhaseCallback     callback;
-        PhaseGateCallback gate;         ///< nullptr → always run
+        PhaseGate gate;         ///< nullptr → always run
     };
 
     std::vector<Phase> phases_;

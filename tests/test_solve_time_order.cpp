@@ -155,7 +155,7 @@ Run integrate(double dt) {
     analysis.setup();
 
     PetscInt size = 0;
-    VecGetSize(analysis.displacement(), &size);
+    VecGetSize(analysis.solution(), &size);
     REQUIRE(size == 1);
 
     run.system.stiffness = first_entry(stiffness);
@@ -164,7 +164,7 @@ Run integrate(double dt) {
     REQUIRE(run.system.mass > 0.0);
     run.system.omega = std::sqrt(run.system.stiffness / run.system.mass);
 
-    TS ts = analysis.get_ts();
+    TS ts = analysis.ts();
     TSType type = nullptr;
     TSGetType(ts, &type);
     run.alpha2 = type != nullptr && std::strcmp(type, TSALPHA2) == 0;
@@ -189,8 +189,8 @@ Run integrate(double dt) {
     TS2GetSolution(ts, &U, &V);
     run.displacement = first_entry(U);
     run.velocity = first_entry(V);
-    run.time = analysis.current_time();
-    run.steps = analysis.current_step();
+    run.time = analysis.time();
+    run.steps = analysis.num_steps();
 
     TSAdapt adapt = nullptr;
     TSAdaptType adapt_type = nullptr;

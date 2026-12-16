@@ -224,7 +224,7 @@ TEST_CASE("SNES single-step solve with commit") {
     CHECK(final_norm > 1e-12);
 
     // a linear problem converges in at most 2 iterations
-    CHECK(nl.num_iterations() <= 2);
+    CHECK(nl.num_iter() <= 2);
 }
 
 // =============================================================================

@@ -81,8 +81,8 @@ void for_each_table(Visit&& visit)
     visit.template operator()<fall_n::MaterialHistoryTransferDirection>("fall_n::MaterialHistoryTransferDirection");
     visit.template operator()<fall_n::solve::MixedControlArcLengthStatus>("fall_n::MixedControlArcLengthStatus");
     visit.template operator()<fall_n::NodalComponent>("fall_n::NodalComponent");
-    visit.template operator()<fall_n::solve::NonlinearLineSearchKind>("fall_n::NonlinearLineSearchKind");
-    visit.template operator()<fall_n::solve::NonlinearSolveMethodKind>("fall_n::NonlinearSolveMethodKind");
+    visit.template operator()<fall_n::solve::LineSearch>("fall_n::NonlinearLineSearchKind");
+    visit.template operator()<fall_n::solve::Method>("fall_n::NonlinearSolveMethodKind");
     visit.template operator()<fall_n::RegularizationPolicyKind>("fall_n::RegularizationPolicyKind");
     visit.template operator()<fall_n::ResponseStatus>("fall_n::ResponseStatus");
     visit.template operator()<fall_n::TangentComputationMode>("fall_n::TangentComputationMode");
@@ -171,7 +171,7 @@ std::vector<Line> schema_lines()
 
     out.push_back({"option_prefix", "solve.newton_l2_gmres_asm",
                    fall_n::make_newton_l2_gmres_asm_profile()
-                       .linear_tuning.petsc_options_prefix});
+                       .linear_tuning.prefix});
 
     out.push_back({"schema", "csv.curve", std::string(fall_n::vtk::curve_csv_schema_id)});
     out.push_back({"schema", "csv.fiber", std::string(fall_n::fiber_csv_schema_id)});

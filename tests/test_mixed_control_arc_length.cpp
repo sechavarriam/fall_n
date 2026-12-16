@@ -26,52 +26,52 @@ public:
     bool step()
     {
         return step_to(std::min(p_ + increment_, 1.0)) ==
-               fall_n::solve::StepVerdict::Continue;
+               fall_n::solve::StepVerdict::proceed;
     }
 
     fall_n::solve::StepVerdict step_to(double target)
     {
         const double dp = target - p_;
         if (dp <= 0.0) {
-            return fall_n::solve::StepVerdict::Continue;
+            return fall_n::solve::StepVerdict::proceed;
         }
         if (dp > fail_above_increment_) {
-            return fall_n::solve::StepVerdict::Stop;
+            return fall_n::solve::StepVerdict::stop;
         }
         p_ = target;
         ++step_;
-        return fall_n::solve::StepVerdict::Continue;
+        return fall_n::solve::StepVerdict::proceed;
     }
 
     fall_n::solve::StepVerdict step_n(int n)
     {
         for (int i = 0; i < n; ++i) {
             if (!step()) {
-                return fall_n::solve::StepVerdict::Stop;
+                return fall_n::solve::StepVerdict::stop;
             }
         }
-        return fall_n::solve::StepVerdict::Continue;
+        return fall_n::solve::StepVerdict::proceed;
     }
 
-    [[nodiscard]] double current_time() const noexcept { return p_; }
-    [[nodiscard]] PetscInt current_step() const noexcept
+    [[nodiscard]] double time() const noexcept { return p_; }
+    [[nodiscard]] PetscInt num_steps() const noexcept
     {
         return static_cast<PetscInt>(step_);
     }
 
-    [[nodiscard]] checkpoint_type capture_checkpoint() const noexcept
+    [[nodiscard]] checkpoint_type checkpoint() const noexcept
     {
         return checkpoint_type{p_, step_, increment_};
     }
 
-    void restore_checkpoint(const checkpoint_type& checkpoint) noexcept
+    void restore(const checkpoint_type& checkpoint) noexcept
     {
         p_ = checkpoint.p;
         step_ = checkpoint.step;
         increment_ = checkpoint.increment;
     }
 
-    void set_increment_size(double increment) noexcept
+    void set_time_step(double increment) noexcept
     {
         increment_ = increment;
     }
@@ -83,7 +83,7 @@ private:
     double fail_above_increment_{0.20};
 };
 
-static_assert(fall_n::solve::CheckpointableSteppableSolver<FakeMixedControlSolver>);
+static_assert(fall_n::solve::Checkpointable<FakeMixedControlSolver>);
 
 } // namespace
 
@@ -94,7 +94,7 @@ TEST_CASE("mixed arc length rejects large observable jumps") {
 
     // The reaction slope grows fourfold past p = 0.48.
     auto sampler = [&]() {
-        const double p = solver.current_time();
+        const double p = solver.time();
         const double snap_like_reaction =
             p < 0.48 ? p : p + 3.0 * (p - 0.48);
         return fall_n::solve::MixedControlArcLengthObservation{

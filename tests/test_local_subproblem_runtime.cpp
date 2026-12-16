@@ -52,23 +52,23 @@ struct RuntimeSolver {
     {
         for (int i = 0; i < n; ++i) {
             if (!step()) {
-                return solve::StepVerdict::Stop;
+                return solve::StepVerdict::stop;
             }
         }
-        return solve::StepVerdict::Continue;
+        return solve::StepVerdict::proceed;
     }
 
     [[nodiscard]] solve::StepVerdict step_to(double target)
     {
-        while (current_time() + 1.0e-12 < target) {
+        while (time() + 1.0e-12 < target) {
             if (!step()) {
-                return solve::StepVerdict::Stop;
+                return solve::StepVerdict::stop;
             }
         }
-        return solve::StepVerdict::Continue;
+        return solve::StepVerdict::proceed;
     }
 
-    void set_auto_commit(bool enabled)
+    void set_commit_rule(bool enabled)
     {
         auto_commit = enabled;
         if (enabled) {
@@ -77,13 +77,13 @@ struct RuntimeSolver {
         }
     }
 
-    void commit_trial_state()
+    void commit()
     {
         committed_step = trial_step;
         committed_time = trial_time;
     }
 
-    [[nodiscard]] checkpoint_type capture_checkpoint() const
+    [[nodiscard]] checkpoint_type checkpoint() const
     {
         return {
             committed_step,
@@ -94,7 +94,7 @@ struct RuntimeSolver {
         };
     }
 
-    void restore_checkpoint(const checkpoint_type& checkpoint)
+    void restore(const checkpoint_type& checkpoint)
     {
         committed_step = checkpoint.committed_step;
         trial_step = checkpoint.trial_step;
@@ -103,19 +103,19 @@ struct RuntimeSolver {
         auto_commit = checkpoint.auto_commit;
     }
 
-    [[nodiscard]] double current_time() const noexcept
+    [[nodiscard]] double time() const noexcept
     {
         return auto_commit ? committed_time : trial_time;
     }
 
-    [[nodiscard]] int current_step() const noexcept
+    [[nodiscard]] int num_steps() const noexcept
     {
         return auto_commit ? committed_step : trial_step;
     }
 
     [[nodiscard]] int converged_reason() const noexcept { return 4; }
-    [[nodiscard]] int num_iterations() const noexcept { return 1; }
-    [[nodiscard]] double function_norm() const noexcept { return 0.0; }
+    [[nodiscard]] int num_iter() const noexcept { return 1; }
+    [[nodiscard]] double residual_norm() const noexcept { return 0.0; }
 };
 
 struct RuntimeBridge {
@@ -134,8 +134,8 @@ struct RuntimeBridge {
     {
         ElementKinematics ek;
         ek.element_id = element_id;
-        ek.kin_A.eps_0 = 0.25 * solver->current_time();
-        ek.kin_B.eps_0 = 0.75 * solver->current_time();
+        ek.kin_A.eps_0 = 0.25 * solver->time();
+        ek.kin_B.eps_0 = 0.75 * solver->time();
         return ek;
     }
 

@@ -977,7 +977,7 @@ static void write_linear_newmark_audit(ModelT& model,
                                        const std::string& case_label,
                                        bool primary_nodal_mass,
                                        elem::Lumping element_mass_policy,
-                                       const solve::DamageCriterion* damage_criterion = nullptr,
+                                       const solve::FailureCriterion* damage_criterion = nullptr,
                                        double damage_alarm_threshold = 1.0)
 {
     std::filesystem::create_directories(output_dir + "recorders/");
@@ -1095,7 +1095,7 @@ static void write_linear_newmark_audit(ModelT& model,
     bool alarm_triggered = false;
     double alarm_time = 0.0;
     int alarm_step = 0;
-    solve::ElementDamageInfo alarm_worst{};
+    solve::ElementDemand alarm_worst{};
     petsc::OwnedVec alarm_u;
     petsc::OwnedVec alarm_v;
 
@@ -1117,13 +1117,13 @@ static void write_linear_newmark_audit(ModelT& model,
             element.commit(model.displacement());
         }
 
-        solve::ElementDamageInfo worst{};
+        solve::ElementDemand worst{};
         double max_damage = 0.0;
         for (std::size_t e = 0; e < model.elements().size(); ++e) {
-            const auto info = damage_criterion->evaluate_element(
+            const auto info = damage_criterion->evaluate(
                 model.elements()[e], e, model.displacement());
-            if (info.damage_index > max_damage) {
-                max_damage = info.damage_index;
+            if (info.ratio > max_damage) {
+                max_damage = info.ratio;
                 worst = info;
             }
         }
@@ -1146,10 +1146,10 @@ static void write_linear_newmark_audit(ModelT& model,
         alarm_csv << time << "," << step << ","
                   << static_cast<double>(u_inf) << ","
                   << max_damage << ","
-                  << worst.element_index << ","
-                  << worst.critical_gp << ","
-                  << worst.critical_fiber << ","
-                  << worst.trigger_kind << ","
+                  << worst.element << ","
+                  << worst.point_id << ","
+                  << worst.fiber << ","
+                  << worst.trigger << ","
                   << (alarm_triggered ? 1 : 0) << "\n";
     };
 
@@ -1271,10 +1271,10 @@ static void write_linear_newmark_audit(ModelT& model,
         << "  \"damage_alarm_triggered\": " << (alarm_triggered ? "true" : "false") << ",\n"
         << "  \"damage_alarm_time_s\": " << alarm_time << ",\n"
         << "  \"damage_alarm_step\": " << alarm_step << ",\n"
-        << "  \"damage_alarm_element\": " << alarm_worst.element_index << ",\n"
-        << "  \"damage_alarm_gp\": " << alarm_worst.critical_gp << ",\n"
-        << "  \"damage_alarm_fiber\": " << alarm_worst.critical_fiber << ",\n"
-        << "  \"damage_alarm_trigger_kind\": \"" << alarm_worst.trigger_kind << "\",\n"
+        << "  \"damage_alarm_element\": " << alarm_worst.element << ",\n"
+        << "  \"damage_alarm_gp\": " << alarm_worst.point_id << ",\n"
+        << "  \"damage_alarm_fiber\": " << alarm_worst.fiber << ",\n"
+        << "  \"damage_alarm_trigger_kind\": \"" << alarm_worst.trigger << "\",\n"
         << "  \"peak_damage_index\": " << peak_damage << ",\n"
         << "  \"alarm_displacement_vec\": \""
         << (alarm_triggered ? alarm_u_file : "") << "\",\n"
@@ -3131,11 +3131,11 @@ int main(int argc, char* argv[]) {
         PetscOptionsSetValue(nullptr, "-pc_type", "lu");
 
         StaticSolver gravity_solver{&model};
-        gravity_solver.set_incremental_logging(true);
+        gravity_solver.set_log(true);
         gravity_solver.setup();
         FALL_N_PETSC_CHECK(VecCopy(
             gravity_force_global.get(),
-            gravity_solver.external_force_vector()));
+            gravity_solver.external_force()));
 
         gravity_audit.converged =
             gravity_solver.solve_incremental(
@@ -3144,9 +3144,9 @@ int main(int argc, char* argv[]) {
         gravity_audit.snes_reason =
             static_cast<int>(gravity_solver.converged_reason());
         gravity_audit.snes_iterations =
-            static_cast<int>(gravity_solver.num_iterations());
-        gravity_audit.function_norm = gravity_solver.function_norm();
-        gravity_displacement_global = gravity_solver.clone_solution_vector();
+            static_cast<int>(gravity_solver.num_iter());
+        gravity_audit.function_norm = gravity_solver.residual_norm();
+        gravity_displacement_global = gravity_solver.copy_solution();
         FALL_N_PETSC_CHECK(VecNorm(
             gravity_displacement_global.get(),
             NORM_INFINITY,
@@ -3200,7 +3200,7 @@ int main(int argc, char* argv[]) {
     bcs.add_excitation({0, eq_ns.as_time_function()}, eq_scale);  // X (NS)
     bcs.add_excitation({1, eq_ew.as_time_function()}, eq_scale);  // Y (EW)
     bcs.add_excitation({2, eq_ud.as_time_function()}, eq_scale);  // Z (UD)
-    solver.set_boundary_conditions(bcs);
+    solver.set_pattern(bcs);
 
     std::println("  Density          : {} MN·s²/m⁴", RC_DENSITY);
     std::println("  Damping          : {}%", XI_DAMP * 100.0);
@@ -3265,8 +3265,8 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[7] Setting up observers...");
 
-    solve::MaxStrainDamageCriterion damage_crit{EPS_YIELD};
-    solve::FirstMaterialNonlinearityCriterion route_switch_crit{
+    solve::MaxStrain damage_crit{EPS_YIELD};
+    solve::FirstNonlinearity route_switch_crit{
         0.10 / 1000.0, EPS_YIELD, 0.0020};
 
     solve::DamageTracker<StructModel> damage_tracker{damage_crit, 1, 10};
@@ -3306,7 +3306,7 @@ int main(int argc, char* argv[]) {
     std::println("\n[8] Configuring transition director...");
 
     auto [director, transition_report] =
-        solve::make_damage_threshold_director<StructModel>(damage_crit, 1.0);
+        solve::pause_on_damage<StructModel>(damage_crit, 1.0);
 
     std::println("  Criterion  : MaxStrain (ε_ref = {:.6f})", EPS_YIELD);
     std::println("  Threshold  : damage_index > 1.0 (ε > ε_y)");
@@ -3314,8 +3314,8 @@ int main(int argc, char* argv[]) {
     // ── Create output directories upfront ────────────────────────────────
     std::println("  Elastic-route gate: FirstMaterialNonlinearity "
                  "(concrete eps_cr = {:.6e}, steel eps_y = {:.6e})",
-                 route_switch_crit.concrete_tension_cracking_strain(),
-                 route_switch_crit.steel_yield_strain());
+                 route_switch_crit.cracking_strain(),
+                 route_switch_crit.yield_strain());
 
     std::filesystem::create_directories(OUT);
     std::filesystem::create_directories(OUT + "evolution/sub_models/");
@@ -3438,7 +3438,7 @@ int main(int argc, char* argv[]) {
         const double mass_per_primary_node =
             assemble_primary_grid_nodal_mass_matrix(
                 model, solver.mass_matrix(), primary_node_limit, mass_per_direction);
-        solver.refresh_inertial_operators_after_mass_edit();
+        solver.refresh_mass_terms();
         std::println("    Replaced consistent element mass by primary-grid nodal mass:");
         std::println("      total mass per direction = {:.12e}", mass_per_direction);
         std::println("      mass per active primary node = {:.12e}", mass_per_primary_node);
@@ -3448,10 +3448,10 @@ int main(int argc, char* argv[]) {
         auto restart_v = read_petsc_binary_vec(model.dm(), restart_velocity_path);
         solve::inject_dynamic_state(
             solver, restart_u.get(), restart_v.get(), restart_time);
-        FALL_N_PETSC_CHECK(TSSetStepNumber(solver.get_ts(), restart_step));
+        FALL_N_PETSC_CHECK(TSSetStepNumber(solver.ts(), restart_step));
         FALL_N_PETSC_CHECK(TS2SetSolution(
-            solver.get_ts(), solver.displacement(), solver.velocity()));
-        FALL_N_PETSC_CHECK(TSRestartStep(solver.get_ts()));
+            solver.ts(), solver.solution(), solver.velocity()));
+        FALL_N_PETSC_CHECK(TSRestartStep(solver.ts()));
         std::println("    Injected dynamic restart state:");
         std::println("      displacement = {}", restart_displacement_path);
         std::println("      velocity     = {}", restart_velocity_path);
@@ -3466,11 +3466,11 @@ int main(int argc, char* argv[]) {
             eq_ew.as_time_function(),
             eq_ud.as_time_function(),
         };
-        const solve::DamageCriterion* linear_alarm_criterion =
+        const solve::FailureCriterion* linear_alarm_criterion =
             linear_first_alarm_audit_only
                 ? (linear_alarm_criterion_name == "steel_yield"
-                       ? static_cast<const solve::DamageCriterion*>(&damage_crit)
-                       : static_cast<const solve::DamageCriterion*>(&route_switch_crit))
+                       ? static_cast<const solve::FailureCriterion*>(&damage_crit)
+                       : static_cast<const solve::FailureCriterion*>(&route_switch_crit))
                 : nullptr;
         if (linear_alarm_criterion != nullptr) {
             std::println("    Linear alarm policy: {} (threshold = {:.6e})",
@@ -3496,7 +3496,7 @@ int main(int argc, char* argv[]) {
     }
 
     {
-        TS ts = solver.get_ts();
+        TS ts = solver.ts();
         if (ts_type == "alpha2") {
             TSAlpha2SetRadius(ts, alpha_radius);
         }
@@ -3563,8 +3563,8 @@ int main(int argc, char* argv[]) {
     {
         double max_d = 0.0;
         for (std::size_t e = 0; e < m.elements().size(); ++e) {
-            auto info = damage_crit.evaluate_element(m.elements()[e], e, m.displacement());
-            max_d = std::max(max_d, info.damage_index);
+            auto info = damage_crit.evaluate(m.elements()[e], e, m.displacement());
+            max_d = std::max(max_d, info.ratio);
         }
         peak_damage_global = std::max(peak_damage_global, max_d);
 
@@ -3589,7 +3589,7 @@ int main(int argc, char* argv[]) {
             std::cout << std::flush;
         }
         if (disable_transition_alarm) {
-            return solve::StepVerdict::Continue;
+            return solve::StepVerdict::proceed;
         }
         return director(ev, m);
     };
@@ -3597,7 +3597,7 @@ int main(int argc, char* argv[]) {
     solver.step_to(duration, phase1_director);
 
     sep('-');
-    if (!transition_report->triggered) {
+    if (!transition_report->fired) {
         std::println("[!] No fiber yielding detected within {} s.", duration);
         std::println("    Peak damage = {:.4f} — try larger scale.", peak_damage_global);
         if (global_only) {
@@ -3608,7 +3608,7 @@ int main(int argc, char* argv[]) {
                 fall_n::reconstruction::ShellThicknessProfile<5>{};
             PVDWriter pvd_global(OUT + "evolution/frame_global_reference");
             PetscReal t_end;
-            TSGetTime(solver.get_ts(), &t_end);
+            TSGetTime(solver.ts(), &t_end);
             const auto vtm_rel = "evolution/frame_global_reference_final.vtm";
             const auto vtm_file = OUT + vtm_rel;
             fall_n::vtk::StructuralVTMExporter vtm{
@@ -3654,9 +3654,9 @@ int main(int argc, char* argv[]) {
     }
 
     std::println("\n[*] YIELDING DETECTED");
-    std::println("    Time of first yield   : {:.4f} s", transition_report->trigger_time);
-    std::println("    Critical element      : {}", transition_report->critical_element);
-    std::println("    Damage index          : {:.6f}", transition_report->metric_value);
+    std::println("    Time of first yield   : {:.4f} s", transition_report->time);
+    std::println("    Critical element      : {}", transition_report->element);
+    std::println("    Damage index          : {:.6f}", transition_report->value);
 
     if (write_activation_restart) {
         if (activation_restart_prefix.empty()) {
@@ -3674,7 +3674,7 @@ int main(int argc, char* argv[]) {
             activation_restart_prefix + "_velocity.vec";
         const std::string manifest_path =
             activation_restart_prefix + "_manifest.json";
-        write_petsc_binary_vec(solver.displacement(), disp_path);
+        write_petsc_binary_vec(solver.solution(), disp_path);
         write_petsc_binary_vec(solver.velocity(), vel_path);
 
         std::ofstream manifest(manifest_path);
@@ -3683,12 +3683,12 @@ int main(int argc, char* argv[]) {
             << "  \"schema\": \"lshaped_16_activation_restart_v1\",\n"
             << "  \"run_policy\": \"full_nonlinear_until_activation\",\n"
             << "  \"restart_time_s\": "
-            << transition_report->trigger_time << ",\n"
-            << "  \"restart_step\": " << solver.current_step() << ",\n"
+            << transition_report->time << ",\n"
+            << "  \"restart_step\": " << solver.num_steps() << ",\n"
             << "  \"critical_element\": "
-            << transition_report->critical_element << ",\n"
+            << transition_report->element << ",\n"
             << "  \"damage_index\": "
-            << transition_report->metric_value << ",\n"
+            << transition_report->value << ",\n"
             << "  \"displacement_vec\": \"" << disp_path << "\",\n"
             << "  \"velocity_vec\": \"" << vel_path << "\"\n"
             << "}\n";
@@ -3724,10 +3724,10 @@ int main(int argc, char* argv[]) {
                      ? fe2_max_column_sites + fe2_max_girder_sites
                      : fe2_max_sites);
 
-    std::vector<solve::ElementDamageInfo> current_damages;
+    std::vector<solve::ElementDemand> current_damages;
     current_damages.reserve(model.elements().size());
     for (std::size_t i = 0; i < model.elements().size(); ++i) {
-        auto info = damage_crit.evaluate_element(
+        auto info = damage_crit.evaluate(
             model.elements()[i], i, model.displacement());
         current_damages.push_back(info);
     }
@@ -3753,12 +3753,12 @@ int main(int argc, char* argv[]) {
         std::size_t n_columns = 0;
         std::size_t n_girders = 0;
         for (const auto& di : current_damages) {
-            const auto& se = model.elements()[di.element_index];
+            const auto& se = model.elements()[di.element];
             if (!se.as<BeamElemT>() ||
-                di.damage_index <= FE2_SITE_DAMAGE_THRESHOLD) {
+                di.ratio <= FE2_SITE_DAMAGE_THRESHOLD) {
                 continue;
             }
-            const bool is_column = elem_to_range.count(di.element_index) > 0;
+            const bool is_column = elem_to_range.count(di.element) > 0;
             if (is_column) {
                 if (n_columns >= fe2_max_column_sites) continue;
                 ++n_columns;
@@ -3766,7 +3766,7 @@ int main(int argc, char* argv[]) {
                 if (n_girders >= fe2_max_girder_sites) continue;
                 ++n_girders;
             }
-            crit_elem_ids.push_back(di.element_index);
+            crit_elem_ids.push_back(di.element);
             if (n_columns >= fe2_max_column_sites &&
                 n_girders >= fe2_max_girder_sites) {
                 break;
@@ -3778,23 +3778,23 @@ int main(int argc, char* argv[]) {
                      n_girders, fe2_max_girder_sites);
     } else {
         for (const auto& di : current_damages) {
-            const auto& se = model.elements()[di.element_index];
+            const auto& se = model.elements()[di.element];
             if (se.as<BeamElemT>() &&
-                di.damage_index > FE2_SITE_DAMAGE_THRESHOLD) {
-                crit_elem_ids.push_back(di.element_index);
+                di.ratio > FE2_SITE_DAMAGE_THRESHOLD) {
+                crit_elem_ids.push_back(di.element);
                 if (crit_elem_ids.size() >= fe2_max_sites) break;
             }
         }
     }
     if (crit_elem_ids.empty()) {
-        crit_elem_ids.push_back(transition_report->critical_element);
+        crit_elem_ids.push_back(transition_report->element);
     }
 
     std::println("  Critical elements for sub-model analysis:");
     for (auto eid : crit_elem_ids) {
         double di = 0;
         for (const auto& d : current_damages)
-            if (d.element_index == eid) { di = d.damage_index; break; }
+            if (d.element == eid) { di = d.ratio; break; }
         // Elements outside elem_to_range are girders, not columns of range 0.
         if (elem_to_range.count(eid)) {
             const int r = elem_to_range.at(eid);
@@ -3827,9 +3827,9 @@ int main(int argc, char* argv[]) {
         .case_kind = fall_n::SeismicFE2CampaignCaseKind::linear_until_first_alarm,
         .role = fall_n::SeismicFE2VisualizationRole::global_frame,
         .global_step = static_cast<std::size_t>(
-            std::max<PetscInt>(solver.current_step(), 0)),
-        .physical_time = transition_report->trigger_time,
-        .pseudo_time = transition_report->trigger_time,
+            std::max<PetscInt>(solver.num_steps(), 0)),
+        .physical_time = transition_report->time,
+        .pseudo_time = transition_report->time,
         .global_vtk_path = global_yield_vtk_rel_path(),
         .notes = "global frame at first detected steel-yield alarm"});
 
@@ -3887,7 +3887,7 @@ int main(int argc, char* argv[]) {
         if (!global_reference_time_grid_csv.empty()) {
             global_reference_time_grid = read_first_column_time_grid_csv(
                 global_reference_time_grid_csv,
-                solver.current_time(),
+                solver.time(),
                 duration);
             if (global_reference_time_grid.empty()) {
                 throw std::runtime_error(
@@ -3902,12 +3902,12 @@ int main(int argc, char* argv[]) {
         }
         const double global_reference_initial_dt =
             !global_reference_time_grid.empty()
-                ? global_reference_time_grid.front() - solver.current_time()
+                ? global_reference_time_grid.front() - solver.time()
             : global_reference_phase2_initial_dt > 0.0
                 ? global_reference_phase2_initial_dt
                 : fe2_phase2_dt;
         {
-            TS ts = solver.get_ts();
+            TS ts = solver.ts();
             TSSetMaxTime(ts, duration);
             TSSetTimeStep(ts, global_reference_initial_dt);
             TSSetExactFinalTime(ts, TS_EXACTFINALTIME_STEPOVER);
@@ -3942,20 +3942,20 @@ int main(int argc, char* argv[]) {
         {
             double max_d = 0.0;
             for (std::size_t e = 0; e < m.elements().size(); ++e) {
-                auto info = damage_crit.evaluate_element(
+                auto info = damage_crit.evaluate(
                     m.elements()[e], e, m.displacement());
-                max_d = std::max(max_d, info.damage_index);
+                max_d = std::max(max_d, info.ratio);
                 if (fe2_site_census) {
-                    site_census_now[e] = info.damage_index;
+                    site_census_now[e] = info.ratio;
                     auto& rec = site_census_records[e];
                     rec.max_damage = std::max(rec.max_damage,
-                                              info.damage_index);
+                                              info.ratio);
                     if (site_census_geom[e].is_beam) {
                         if (rec.t_first_candidate < 0.0 &&
-                            info.damage_index > FE2_SITE_DAMAGE_THRESHOLD)
+                            info.ratio > FE2_SITE_DAMAGE_THRESHOLD)
                             rec.t_first_candidate = ev.time;
                         if (rec.t_first_yield < 0.0 &&
-                            info.damage_index >= 1.0)
+                            info.ratio >= 1.0)
                             rec.t_first_yield = ev.time;
                     }
                 }
@@ -3973,7 +3973,7 @@ int main(int argc, char* argv[]) {
                        << "\n" << std::flush;
             write_selected_element_force(ev.time, ev.step, m);
             write_roof_displacement(ev.time, m);
-            return solve::StepVerdict::Continue;
+            return solve::StepVerdict::proceed;
         };
 
         const auto beam_profile =
@@ -3991,9 +3991,9 @@ int main(int argc, char* argv[]) {
         const int global_reference_max_cutbacks =
             std::max(0, fe2_macro_cutback_attempts);
 
-        while (solver.current_time() < duration - 1.0e-14) {
-            const auto checkpoint = solver.capture_checkpoint();
-            const double t0 = solver.current_time();
+        while (solver.time() < duration - 1.0e-14) {
+            const auto checkpoint = solver.checkpoint();
+            const double t0 = solver.time();
             const bool use_time_grid = !global_reference_time_grid.empty();
             double grid_target_time =
                 std::numeric_limits<double>::quiet_NaN();
@@ -4017,7 +4017,7 @@ int main(int argc, char* argv[]) {
             const double dt_initial =
                 use_time_grid
                     ? grid_target_time - t0
-                    : std::min(solver.get_time_step(), duration - t0);
+                    : std::min(solver.time_step(), duration - t0);
             if (dt_initial <= 1.0e-14) {
                 break;
             }
@@ -4043,12 +4043,12 @@ int main(int argc, char* argv[]) {
                     break;
                 }
 
-                solver.restore_checkpoint(checkpoint);
+                solver.restore(checkpoint);
                 solver.set_time_step(dt_attempt);
                 const auto t_start = std::chrono::steady_clock::now();
                 const bool ok = solver.step();
                 const auto t_end = std::chrono::steady_clock::now();
-                const double t1 = solver.current_time();
+                const double t1 = solver.time();
                 if (ok && t1 > t0 + 1.0e-12) {
                     accepted = true;
                     accepted_attempt = attempt;
@@ -4062,7 +4062,7 @@ int main(int argc, char* argv[]) {
             }
 
             if (!accepted) {
-                solver.restore_checkpoint(checkpoint);
+                solver.restore(checkpoint);
                 global_reference_failed = true;
                 std::println(
                     "  [global] failed to advance from t={:.6f} s after {} "
@@ -4081,12 +4081,12 @@ int main(int argc, char* argv[]) {
             PetscInt sn;
             PetscReal t;
             Vec U_cur, V_cur;
-            FALL_N_PETSC_CHECK(TSGetStepNumber(solver.get_ts(), &sn));
-            FALL_N_PETSC_CHECK(TSGetTime(solver.get_ts(), &t));
-            FALL_N_PETSC_CHECK(TS2GetSolution(solver.get_ts(), &U_cur, &V_cur));
+            FALL_N_PETSC_CHECK(TSGetStepNumber(solver.ts(), &sn));
+            FALL_N_PETSC_CHECK(TSGetTime(solver.ts(), &t));
+            FALL_N_PETSC_CHECK(TS2GetSolution(solver.ts(), &U_cur, &V_cur));
             const solve::StepEvent ev{sn, static_cast<double>(t), U_cur, V_cur};
             const auto verdict = global_reference_director(ev, model);
-            if (verdict == solve::StepVerdict::Stop) {
+            if (verdict == solve::StepVerdict::stop) {
                 global_reference_failed = true;
             }
 
@@ -4184,7 +4184,7 @@ int main(int argc, char* argv[]) {
                 fe2_phase2_dt_regrowth &&
                 fe2_phase2_dt_growth_factor > 1.0)
             {
-                const double current_dt = solver.get_time_step();
+                const double current_dt = solver.time_step();
                 const bool below_nominal =
                     current_dt < fe2_phase2_dt * (1.0 - 1.0e-10);
                 if (below_nominal) {
@@ -4226,7 +4226,7 @@ int main(int argc, char* argv[]) {
         global_step_audit_csv.close();
 
         PetscReal t_end;
-        TSGetTime(solver.get_ts(), &t_end);
+        TSGetTime(solver.ts(), &t_end);
         const auto vtm_rel = "evolution/frame_global_reference_final.vtm";
         const auto vtm_file = OUT + vtm_rel;
         fall_n::vtk::StructuralVTMExporter vtm{
@@ -4241,7 +4241,7 @@ int main(int argc, char* argv[]) {
             .case_kind = fall_n::SeismicFE2CampaignCaseKind::global_falln,
             .role = fall_n::SeismicFE2VisualizationRole::global_frame,
             .global_step = static_cast<std::size_t>(
-                std::max<PetscInt>(solver.current_step(), 0)),
+                std::max<PetscInt>(solver.num_steps(), 0)),
             .physical_time = static_cast<double>(t_end),
             .pseudo_time = static_cast<double>(t_end),
             .global_vtk_path = vtm_rel,
@@ -4276,9 +4276,9 @@ int main(int argc, char* argv[]) {
             << "  \"phase2_time_grid_target_count\": "
             << global_reference_time_grid.size() << ",\n"
             << "  \"first_yield_time_s\": "
-            << transition_report->trigger_time << ",\n"
+            << transition_report->time << ",\n"
             << "  \"first_yield_element\": "
-            << transition_report->critical_element << ",\n"
+            << transition_report->element << ",\n"
             << "  \"peak_damage_index\": " << peak_damage_global << ",\n"
             << "  \"phase2_step_count\": " << global_reference_evol_step << ",\n"
             << "  \"phase2_cutback_count\": "
@@ -4628,9 +4628,9 @@ int main(int argc, char* argv[]) {
                         .plane_id = 1,
                         .sequence_id = 1,
                         .activation_step =
-                            static_cast<int>(transition_report->trigger_step),
+                            static_cast<int>(transition_report->step),
                         .activation_time =
-                            transition_report->trigger_time}));
+                            transition_report->time}));
         }
         const ReducedRCManagedLocalCrackPlaneSpec* macro_plane = nullptr;
         for (const auto& plane : patch.crack_planes) {
@@ -4643,8 +4643,8 @@ int main(int argc, char* argv[]) {
 
         ReducedRCStructuralReplaySample sample{};
         sample.site_index = local_site_index;
-        sample.pseudo_time = transition_report->trigger_time;
-        sample.physical_time = transition_report->trigger_time;
+        sample.pseudo_time = transition_report->time;
+        sample.physical_time = transition_report->time;
         sample.z_over_l = patch.crack_z_over_l;
         sample.curvature_y = macro_curvature_y;
         sample.curvature_z = macro_curvature_z;
@@ -5050,9 +5050,9 @@ int main(int argc, char* argv[]) {
             << "  \"record_start_time_s\": " << start_time << ",\n"
             << "  \"duration_s\": " << duration << ",\n"
             << "  \"transition_time_s\": "
-            << transition_report->trigger_time << ",\n"
+            << transition_report->time << ",\n"
             << "  \"critical_element\": "
-            << transition_report->critical_element << ",\n"
+            << transition_report->element << ",\n"
             << "  \"selected_site_count\": "
             << selected_local_site_count << ",\n"
             << "  \"selected_macro_element_count\": "
@@ -5376,7 +5376,7 @@ int main(int argc, char* argv[]) {
     double phase2_end_time = duration;
     if (fe2_steps_after_activation >= 0) {
         const double requested_end =
-            transition_report->trigger_time +
+            transition_report->time +
             static_cast<double>(fe2_steps_after_activation) * fe2_phase2_dt;
         phase2_end_time = std::min(duration, requested_end);
         if (requested_end > duration + 1.0e-14) {
@@ -5399,7 +5399,7 @@ int main(int argc, char* argv[]) {
     //  14. Initial sub-model solve at yield time
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[14] Initial nonlinear solve at t={:.4f} s...",
-                 transition_report->trigger_time);
+                 transition_report->time);
 
     const bool init_ok = analysis.initialize_local_models();
     std::println("  Local-state initialization : {} (failed sub-models = {})",
@@ -5420,8 +5420,8 @@ int main(int argc, char* argv[]) {
                 ? "primary_grid_nodal_diagnostic"
                 : std::string(fall_n::elem::to_string(element_mass_policy))) << "\",\n"
             << "  \"local_site_preflight\": \"recorders/local_macro_inferred_sites.csv\",\n"
-            << "  \"transition_time_s\": " << transition_report->trigger_time << ",\n"
-            << "  \"critical_element\": " << transition_report->critical_element << ",\n"
+            << "  \"transition_time_s\": " << transition_report->time << ",\n"
+            << "  \"critical_element\": " << transition_report->element << ",\n"
             << "  \"active_local_models\": "
             << analysis.model().num_local_models() << ",\n"
             << "  \"failed_submodels\": "
@@ -5529,7 +5529,7 @@ int main(int argc, char* argv[]) {
         const int local_step = ev.step_count();
         const auto local_vtk_snapshot =
             ev.write_vtk_snapshot(
-                transition_report->trigger_time,
+                transition_report->time,
                 local_step,
                 local_vtk_crack_opening_threshold);
         const auto local_mesh_rel = local_vtk_snapshot.written
@@ -5559,9 +5559,9 @@ int main(int argc, char* argv[]) {
                 ? fall_n::SeismicFE2VisualizationRole::local_continuum_site
                 : fall_n::SeismicFE2VisualizationRole::local_xfem_site,
             .global_step = static_cast<std::size_t>(
-                std::max<PetscInt>(solver.current_step(), 0)),
-            .physical_time = transition_report->trigger_time,
-            .pseudo_time = transition_report->trigger_time,
+                std::max<PetscInt>(solver.num_steps(), 0)),
+            .physical_time = transition_report->time,
+            .pseudo_time = transition_report->time,
             .local_site_index = i,
             .macro_element_id = ev.parent_element_id(),
             .section_gp = i < local_sites.size() ? local_sites[i].section_gp : 0,
@@ -5989,15 +5989,15 @@ int main(int argc, char* argv[]) {
     };
 
     write_coupling_audit_row(
-        transition_report->trigger_time, 0, "initialization", init_ok);
+        transition_report->time, 0, "initialization", init_ok);
     write_site_audit_rows(
-        transition_report->trigger_time, 0, "initialization");
+        transition_report->time, 0, "initialization");
     write_iteration_site_audit_rows(
-        transition_report->trigger_time, 0, "initialization");
+        transition_report->time, 0, "initialization");
 
     // Phase 2: reset dt to nominal and disable adaptation for stable FE² coupling.
     {
-        TS ts = solver.get_ts();
+        TS ts = solver.ts();
         TSSetMaxTime(ts, phase2_end_time);
         TSSetTimeStep(ts, fe2_phase2_dt);
         TSSetExactFinalTime(ts, TS_EXACTFINALTIME_STEPOVER);
@@ -6014,7 +6014,7 @@ int main(int argc, char* argv[]) {
     int fe2_phase2_dt_easy_counter = 0;
     for (;;) {
         PetscReal t_current;
-        TSGetTime(solver.get_ts(), &t_current);
+        TSGetTime(solver.ts(), &t_current);
         if (static_cast<double>(t_current) >= phase2_end_time - 1e-14) {
             break;
         }
@@ -6030,7 +6030,7 @@ int main(int argc, char* argv[]) {
             const auto& report = analysis.last_report();
             const double audit_time = report.attempted_state_valid
                 ? report.attempted_macro_time
-                : solver.current_time();
+                : solver.time();
             const bool retry_two_way_convergence =
                 !fe2_one_way_only &&
                 report.termination_reason ==
@@ -6040,7 +6040,7 @@ int main(int argc, char* argv[]) {
                     fe2_two_way_convergence_cutback_attempts;
 
             if (retry_two_way_convergence) {
-                const double current_dt = solver.get_time_step();
+                const double current_dt = solver.time_step();
                 const double reduced_dt = std::max(
                     fe2_two_way_convergence_cutback_min_dt,
                     current_dt * fe2_two_way_convergence_cutback_factor);
@@ -6085,7 +6085,7 @@ int main(int argc, char* argv[]) {
             write_iteration_site_audit_rows(
                 audit_time, evol_step + 1, "failed_step");
             std::println("  [!] Multiscale step failed at t={:.4f} s",
-                         solver.current_time());
+                         solver.time());
             std::println("      reason={}, iter={}, failed_submodels={}, "
                          "max_force_res={:.3e}, max_tangent_res={:.3e}",
                          to_string(report.termination_reason),
@@ -6102,7 +6102,7 @@ int main(int argc, char* argv[]) {
         }
 
         ++evol_step;
-        const double t = solver.current_time();
+        const double t = solver.time();
 
         // ── Iterated two-way FE² coupling ───────────────────────────
         const int staggered_iters = analysis.last_staggered_iterations();
@@ -6160,9 +6160,9 @@ int main(int argc, char* argv[]) {
         // ── Track peak damage ───────────────────────────────────────
         double step_max_damage = 0.0;
         for (std::size_t e = 0; e < model.elements().size(); ++e) {
-            auto info = damage_crit.evaluate_element(
+            auto info = damage_crit.evaluate(
                 model.elements()[e], e, model.displacement());
-            step_max_damage = std::max(step_max_damage, info.damage_index);
+            step_max_damage = std::max(step_max_damage, info.ratio);
         }
         evol_max_damage = std::max(evol_max_damage, step_max_damage);
 
@@ -6305,7 +6305,7 @@ int main(int argc, char* argv[]) {
                 report.micro_solve_seconds >
                 fe2_local_solve_wall_budget_seconds;
             if (local_solve_budget_triggered) {
-                const double current_dt = solver.get_time_step();
+                const double current_dt = solver.time_step();
                 const double reduced_dt = std::max(
                     fe2_one_way_micro_cutback_min_dt,
                     current_dt * fe2_local_solve_budget_cutback_factor);
@@ -6338,7 +6338,7 @@ int main(int argc, char* argv[]) {
         }
 
         if (fe2_phase2_dt_regrowth && fe2_phase2_dt_growth_factor > 1.0) {
-            const double current_dt = solver.get_time_step();
+            const double current_dt = solver.time_step();
             const bool below_nominal =
                 current_dt < fe2_phase2_dt * (1.0 - 1.0e-10);
             if (below_nominal) {
@@ -6392,7 +6392,7 @@ int main(int argc, char* argv[]) {
     // One global frame at the final evolution state:
     {
         PetscReal t_end;
-        TSGetTime(solver.get_ts(), &t_end);
+        TSGetTime(solver.ts(), &t_end);
         const auto vtm_rel = global_final_vtk_rel_path();
         const auto vtm_file = OUT + vtm_rel;
         fall_n::vtk::StructuralVTMExporter vtm{model, beam_profile, shell_profile};
@@ -6420,7 +6420,7 @@ int main(int argc, char* argv[]) {
     // throttled for long publication runs.
     {
         PetscReal t_end;
-        TSGetTime(solver.get_ts(), &t_end);
+        TSGetTime(solver.ts(), &t_end);
         for (std::size_t i = 0; i < analysis.model().num_local_models(); ++i) {
             auto& ev = analysis.model().local_models()[i];
             const int local_step = ev.step_count();
@@ -6503,7 +6503,7 @@ int main(int argc, char* argv[]) {
                  OUT, vtk_index_written ? "written" : "failed");
 
     PetscReal t_final;
-    TSGetTime(solver.get_ts(), &t_final);
+    TSGetTime(solver.ts(), &t_final);
 
     // ─────────────────────────────────────────────────────────────────────
     //  17. Python postprocessing
@@ -6534,8 +6534,8 @@ int main(int argc, char* argv[]) {
                  COL_B[0], COL_H[0], COL_B[1], COL_H[1], COL_B[2], COL_H[2]);
     std::println("  Beams:           {}×{} m, f'c={} MPa", BM_B, BM_H, BM_FPC);
     std::println("  First yield:     t = {:.4f} s  (element {})",
-                 transition_report->trigger_time,
-                 transition_report->critical_element);
+                 transition_report->time,
+                 transition_report->element);
     std::println("  Sub-models:      {} ({})",
                  analysis.model().num_local_models(),
                  local_family);

@@ -437,7 +437,7 @@ inline void make_trial_unknowns_inplace(
     return std::sqrt(std::max(global, 0.0));
 }
 
-inline void configure_bordered_ksp(
+inline void configure_linear_solver(
     KSP ksp,
     Mat augmented,
     const PetscBorderedMixedControlNewtonSettings& settings)
@@ -571,7 +571,7 @@ solve_petsc_bordered_mixed_control_newton(
         detail::assemble_petsc_bordered_matrix(eval, augmented.get());
         detail::assemble_petsc_bordered_rhs(eval, rhs.get());
 
-        detail::configure_bordered_ksp(ksp.get(), augmented.get(), settings);
+        detail::configure_linear_solver(ksp.get(), augmented.get(), settings);
         FALL_N_PETSC_CHECK(KSPSolve(ksp.get(), rhs.get(), step.get()));
         KSPConvergedReason ksp_reason{KSP_CONVERGED_ITERATING};
         PetscInt ksp_iterations = 0;

@@ -452,8 +452,8 @@ class BasicNonlinearSubModelEvolver {
         }
 
         engine_nl_ = std::make_unique<LocalNL>(model_.get());
-        engine_nl_->set_incremental_logging(false);
-        engine_nl_->set_auto_commit(false);
+        engine_nl_->set_log(false);
+        engine_nl_->set_commit_rule(false);
         engine_nl_->set_residual_hook(
             [this](Vec u_local, Vec f_int_local, DM dm) {
                 add_penalty_forces_to_local_residual_(

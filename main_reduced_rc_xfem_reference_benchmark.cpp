@@ -3350,7 +3350,7 @@ template <typename GlobalXFEMKinematicPolicy>
             3,
             MultiElementPolicy>;
         XFEMAnalysis analysis{&model};
-        analysis.set_global_residual_hook(
+        analysis.set_global_hook(
             [&rebar_coupling](Vec u_local, Vec residual_global, DM dm) {
                 rebar_coupling.add_internal_force(
                     u_local,
@@ -3361,29 +3361,29 @@ template <typename GlobalXFEMKinematicPolicy>
             [&rebar_coupling](Vec, Mat jacobian, DM dm) {
                 rebar_coupling.add_tangent(jacobian, dm);
             });
-        analysis.set_incremental_logging(options.global_xfem_incremental_logging);
-        auto tune_profile = [&](fall_n::solve::NonlinearSolveProfile profile) {
-            profile.max_iterations = std::max(
+        analysis.set_log(options.global_xfem_incremental_logging);
+        auto tune_profile = [&](fall_n::solve::Profile profile) {
+            profile.max_iter = std::max(
                 options.global_xfem_solver_max_iterations,
                 20);
             profile.atol = 1.0e-9;
             profile.rtol = 1.0e-9;
-            profile.divergence_tolerance =
+            profile.dtol =
                 global_xfem_has_history_material
                     ? 1.0e12
                     : PETSC_DETERMINE;
             if (global_xfem_has_history_material) {
-                profile.small_residual_acceptance.profile_atol_multiplier =
+                profile.acceptance.atol_factor =
                     10.0;
-                profile.small_residual_acceptance.accept_diverged_dtol = true;
-                profile.small_residual_acceptance.accept_diverged_line_search =
+                profile.acceptance.accept_diverged_dtol = true;
+                profile.acceptance.accept_diverged_line_search =
                     true;
-                profile.small_residual_acceptance.accept_diverged_max_it = true;
-                profile.small_residual_acceptance.accept_diverged_tr_delta =
+                profile.acceptance.accept_diverged_max_it = true;
+                profile.acceptance.accept_diverged_tr_delta =
                     true;
             }
-            profile.linear_tuning.factor_reuse_ordering = true;
-            profile.linear_tuning.factor_reuse_fill = true;
+            profile.linear_tuning.reuse_ordering = true;
+            profile.linear_tuning.reuse_fill = true;
             return profile;
         };
         const std::string solver_profile_token =
@@ -3393,8 +3393,8 @@ template <typename GlobalXFEMKinematicPolicy>
                     ? std::string{"cascade"}
                     : options.global_xfem_solver_profile);
         auto make_solver_profiles = [&]() {
-            std::vector<fall_n::solve::NonlinearSolveProfile> profiles;
-            auto add = [&](fall_n::solve::NonlinearSolveProfile profile) {
+            std::vector<fall_n::solve::Profile> profiles;
+            auto add = [&](fall_n::solve::Profile profile) {
                 profiles.push_back(tune_profile(std::move(profile)));
             };
 
@@ -3413,11 +3413,11 @@ template <typename GlobalXFEMKinematicPolicy>
                     "global_xfem_newton_l2_gmres_ilu");
                 profile.ksp_type = KSPGMRES;
                 profile.pc_type = PCILU;
-                profile.linear_tuning.ksp_rtol = 1.0e-10;
-                profile.linear_tuning.ksp_atol = 1.0e-12;
-                profile.linear_tuning.ksp_max_iterations = 500;
-                profile.linear_tuning.factor_levels = 1;
-                profile.linear_tuning.ksp_reuse_preconditioner = true;
+                profile.linear_tuning.rtol = 1.0e-10;
+                profile.linear_tuning.atol = 1.0e-12;
+                profile.linear_tuning.max_iter = 500;
+                profile.linear_tuning.levels = 1;
+                profile.linear_tuning.reuse_pc = true;
                 add(profile);
             } else if (solver_profile_token == "l2-gmres-asm" ||
                        solver_profile_token == "l2-fgmres-asm" ||
@@ -3426,10 +3426,10 @@ template <typename GlobalXFEMKinematicPolicy>
                        solver_profile_token == "fgmres-asm") {
                 auto profile = fall_n::make_newton_l2_gmres_asm_profile(
                     "global_xfem_newton_l2_fgmres_asm");
-                profile.linear_tuning.ksp_rtol = 1.0e-8;
-                profile.linear_tuning.ksp_atol = 1.0e-12;
-                profile.linear_tuning.ksp_max_iterations = 1000;
-                profile.linear_tuning.pc_asm_overlap = 1;
+                profile.linear_tuning.rtol = 1.0e-8;
+                profile.linear_tuning.atol = 1.0e-12;
+                profile.linear_tuning.max_iter = 1000;
+                profile.linear_tuning.overlap = 1;
                 add(profile);
             } else if (solver_profile_token == "trust-region" ||
                        solver_profile_token == "newton-trust-region") {
@@ -3498,33 +3498,33 @@ template <typename GlobalXFEMKinematicPolicy>
             }
             return profiles;
         };
-        analysis.set_solve_profiles(make_solver_profiles());
+        analysis.set_profiles(make_solver_profiles());
         if (global_xfem_has_history_material &&
             options.global_xfem_adaptive_increments) {
-            typename XFEMAnalysis::IncrementAdaptationSettings adaptation{};
+            typename XFEMAnalysis::StepOptions adaptation{};
             adaptation.enabled = true;
-            adaptation.min_increment_size =
+            adaptation.min_dt =
                 1.0 / static_cast<double>(std::max(steps * 2048, 1));
-            adaptation.max_increment_size =
+            adaptation.max_dt =
                 1.0 / static_cast<double>(std::max(steps, 1));
-            adaptation.max_cutbacks_per_step = 10;
-            adaptation.easy_newton_iterations = 8;
-            adaptation.difficult_newton_iterations = 24;
-            adaptation.easy_steps_before_growth = 3;
-            analysis.set_increment_adaptation(adaptation);
+            adaptation.max_cuts = 10;
+            adaptation.easy_iter = 8;
+            adaptation.hard_iter = 24;
+            adaptation.easy_steps = 3;
+            analysis.set_step_options(adaptation);
         }
         if (global_xfem_has_history_material) {
             typename XFEMAnalysis::IncrementPredictorSettings predictor{};
             predictor.enabled = true;
             predictor.kind =
                 XFEMAnalysis::IncrementPredictorKind::
-                    secant_with_linearized_fallback;
-            predictor.max_scale_factor = 1.25;
+                    secant_tangent;
+            predictor.max_scale = 1.25;
             predictor.max_relative_increment_norm = 1.25;
-            predictor.difficult_newton_iterations = 16;
-            predictor.disable_during_bisection = true;
-            predictor.disable_after_cutback = true;
-            analysis.set_increment_predictor(predictor);
+            predictor.hard_iter = 16;
+            predictor.skip_bisection = true;
+            predictor.skip_cutback = true;
+            analysis.set_predictor(predictor);
         }
 
         std::ofstream progress_csv(
@@ -3592,7 +3592,7 @@ template <typename GlobalXFEMKinematicPolicy>
                     }
                 }
                 const auto& diagnostics =
-                    analysis.last_increment_step_diagnostics();
+                    analysis.report();
                 return GlobalXFEMNewtonRow{
                     .step = step,
                     .p = p,
@@ -3603,21 +3603,21 @@ template <typename GlobalXFEMKinematicPolicy>
                     .max_host_damage = max_host_damage,
                     .damaged_host_points = damaged_host_points,
                     .accepted_substeps =
-                        diagnostics.accepted_substep_count,
+                        diagnostics.num_substeps,
                     .total_newton_iterations =
-                        diagnostics.total_newton_iterations,
+                        diagnostics.num_iter,
                     .failed_attempts =
-                        diagnostics.failed_attempt_count,
+                        diagnostics.num_failures,
                     .solver_profile_attempts =
-                        diagnostics.solver_profile_attempt_count,
+                        diagnostics.num_attempts,
                     .max_bisection_level =
-                        diagnostics.max_bisection_level,
+                        diagnostics.bisection_depth,
                     .last_snes_reason =
                         diagnostics.last_snes_reason,
                     .last_ksp_reason =
                         diagnostics.last_solver_ksp_reason,
                     .accepted_by_small_residual_policy =
-                        diagnostics.accepted_by_small_residual_policy,
+                        diagnostics.by_residual,
                     .residual_norm = diagnostics.last_function_norm,
                     .solver_profile_label =
                         diagnostics.last_solver_profile_label};
@@ -3703,7 +3703,7 @@ template <typename GlobalXFEMKinematicPolicy>
                 steps,
                 std::max(options.global_xfem_max_bisections, 0),
                 std::move(scheme));
-            analysis.set_increment_size(nominal_increment);
+            analysis.set_time_step(nominal_increment);
             summary.mixed_control_status = use_snes_fallback
                 ? "bordered_fixed_control_with_snes_fallback"
                 : "bordered_fixed_control";
@@ -3714,13 +3714,13 @@ template <typename GlobalXFEMKinematicPolicy>
             for (int i = 1; i <= steps; ++i) {
                 const double target_p =
                     static_cast<double>(i) / static_cast<double>(steps);
-                const double p_start = analysis.current_time();
-                auto seed = analysis.clone_solution_vector();
+                const double p_start = analysis.time();
+                auto seed = analysis.copy_solution();
                 const auto run_snes_fallback = [&]() {
-                    analysis.revert_trial_state();
-                    analysis.set_solution_vector(seed.get());
+                    analysis.revert();
+                    analysis.set_solution(seed.get());
                     const auto fallback_verdict = analysis.step_to(target_p);
-                    return fallback_verdict == fall_n::solve::StepVerdict::Continue;
+                    return fallback_verdict == fall_n::solve::StepVerdict::proceed;
                 };
                 if (use_snes_fallback && bordered_retry_countdown > 0) {
                     --bordered_retry_countdown;
@@ -3829,20 +3829,20 @@ template <typename GlobalXFEMKinematicPolicy>
                 bordered_failure_streak = 0;
                 bordered_retry_countdown = 0;
 
-                analysis.apply_incremental_control_parameter(
+                analysis.apply_control(
                     bordered_result.load_parameter);
-                analysis.accept_external_solution_step(
+                analysis.accept(
                     bordered_result.unknowns.get(),
                     bordered_result.load_parameter,
-                    typename XFEMAnalysis::IncrementStepDiagnostics{
-                        .p_start = p_start,
-                        .p_target = target_p,
+                    typename XFEMAnalysis::StepReport{
+                        .time_start = p_start,
+                        .time_target = target_p,
                         .last_attempt_p_start = p_start,
                         .last_attempt_p_target = target_p,
-                        .accepted_substep_count = 1,
-                        .total_newton_iterations =
+                        .num_substeps = 1,
+                        .num_iter =
                             bordered_result.iterations,
-                        .solver_profile_attempt_count =
+                        .num_attempts =
                             bordered_result.iterations,
                         .last_snes_reason =
                             static_cast<int>(SNES_CONVERGED_FNORM_ABS),
@@ -3890,7 +3890,7 @@ template <typename GlobalXFEMKinematicPolicy>
                     1),
                 std::max(options.global_xfem_max_bisections, 0),
                 std::move(scheme));
-            analysis.set_increment_size(max_increment);
+            analysis.set_time_step(max_increment);
 
             auto sample_mixed_control_state = [&]() {
                 const auto& row =
@@ -3969,19 +3969,19 @@ template <typename GlobalXFEMKinematicPolicy>
         summary.status = ok ? "completed" : "aborted";
         if (!ok && summary.failure_reason.empty()) {
             const auto& diagnostics =
-                analysis.last_increment_step_diagnostics();
+                analysis.report();
             std::ostringstream failure;
             failure
                 << "incremental solve aborted at p_target="
-                << diagnostics.p_target
+                << diagnostics.time_target
                 << ", last_attempt=[" << diagnostics.last_attempt_p_start
                 << "," << diagnostics.last_attempt_p_target << "]"
                 << ", snes_reason=" << diagnostics.last_snes_reason
                 << ", ksp_reason=" << diagnostics.last_solver_ksp_reason
                 << ", iterations="
-                << diagnostics.total_newton_iterations
+                << diagnostics.num_iter
                 << ", failed_attempts="
-                << diagnostics.failed_attempt_count
+                << diagnostics.num_failures
                 << ", residual_norm="
                 << diagnostics.last_function_norm
                 << ", profile="

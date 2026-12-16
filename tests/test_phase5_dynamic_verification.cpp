@@ -120,7 +120,7 @@ TEST_CASE("free vibration oscillates and its period is measured from zero crossi
     std::vector<double> times, ux_history;
 
     dyn.set_monitor([&](PetscInt /*step*/, double t, Vec /*U*/, Vec /*V*/) {
-        auto u = dyn.get_nodal_displacement(1);
+        auto u = dyn.nodal_displacement(1);
         times.push_back(t);
         ux_history.push_back(u[0]);
     });
@@ -190,7 +190,7 @@ TEST_CASE("undamped free vibration conserves the amplitude") {
     double max_ux = 0.0, min_ux = 0.0;
 
     dyn.set_monitor([&](PetscInt /*step*/, double /*t*/, Vec /*U*/, Vec /*V*/) {
-        auto u = dyn.get_nodal_displacement(1);
+        auto u = dyn.nodal_displacement(1);
         max_ux = std::max(max_ux, u[0]);
         min_ux = std::min(min_ux, u[0]);
     });
@@ -243,7 +243,7 @@ TEST_CASE("Rayleigh damping makes the amplitude decay") {
     std::vector<double> times, ux_history;
 
     dyn.set_monitor([&](PetscInt /*step*/, double t, Vec /*U*/, Vec /*V*/) {
-        auto u = dyn.get_nodal_displacement(1);
+        auto u = dyn.nodal_displacement(1);
         times.push_back(t);
         ux_history.push_back(u[0]);
     });
@@ -335,14 +335,14 @@ TEST_CASE("ground motion pulse gives a seismic response") {
         return (t <= t_pulse) ? A0 * std::sin(omega_g * t) : 0.0;
     };
     bcs.add_excitation(std::move(gm));
-    dyn.set_boundary_conditions(bcs);
+    dyn.set_pattern(bcs);
 
     dyn.set_rayleigh_damping(0.5, 0.0001);
 
     std::vector<double> times, ux_hist;
 
     dyn.set_monitor([&](PetscInt /*step*/, double t, Vec /*U*/, Vec /*V*/) {
-        auto u = dyn.get_nodal_displacement(1);
+        auto u = dyn.nodal_displacement(1);
         times.push_back(t);
         ux_hist.push_back(u[0]);
     });
@@ -406,13 +406,13 @@ TEST_CASE("simultaneous x and z ground motion excites both directions") {
     };
     bcs.add_excitation(std::move(gm_z));
 
-    dyn.set_boundary_conditions(bcs);
+    dyn.set_pattern(bcs);
     dyn.set_rayleigh_damping(0.5, 0.0001);
 
     double max_ux = 0.0, max_uz = 0.0;
 
     dyn.set_monitor([&](PetscInt /*step*/, double /*t*/, Vec /*U*/, Vec /*V*/) {
-        auto u = dyn.get_nodal_displacement(1);
+        auto u = dyn.nodal_displacement(1);
         max_ux = std::max(max_ux, std::abs(u[0]));
         max_uz = std::max(max_uz, std::abs(u[2]));
     });
@@ -458,13 +458,13 @@ TEST_CASE("harmonic nodal forces drive a forced vibration") {
         fbc.components[0] = fall_n::bc::harmonic(force_per_node, omega_f);
         bcs.add_load(std::move(fbc));
     }
-    dyn.set_boundary_conditions(bcs);
+    dyn.set_pattern(bcs);
     dyn.set_rayleigh_damping(0.5, 0.0001);
 
     std::vector<double> t_vec, ux_vec;
 
     dyn.set_monitor([&](PetscInt /*step*/, double t, Vec /*U*/, Vec /*V*/) {
-        auto u = dyn.get_nodal_displacement(1);
+        auto u = dyn.nodal_displacement(1);
         t_vec.push_back(t);
         ux_vec.push_back(u[0]);
     });
@@ -533,7 +533,7 @@ TEST_CASE("J2 plasticity under dynamic loading stays bounded") {
     // The monitor runs, so the state is committed.
     CHECK(monitor_calls > 0);
 
-    auto u_tip = dyn.get_nodal_displacement(1);
+    auto u_tip = dyn.nodal_displacement(1);
     CHECK(std::abs(u_tip[0]) < 10.0 * u0_large);
 }
 
@@ -558,7 +558,7 @@ TEST_CASE("generalized-alpha runs with spectral radius 1 and 0") {
         M.set_density(rho);
 
         fall_n::DynamicAnalysis<Policy> dyn(&M);
-        TSAlpha2SetRadius(dyn.get_ts(), rho_inf);
+        TSAlpha2SetRadius(dyn.ts(), rho_inf);
 
         constexpr double u0 = 0.001;
         fall_n::bc::Pattern<DIM> bcs;
@@ -569,14 +569,14 @@ TEST_CASE("generalized-alpha runs with spectral radius 1 and 0") {
         double max_amp = 0.0;
 
         dyn.set_monitor([&](PetscInt /*step*/, double /*t*/, Vec /*U*/, Vec /*V*/) {
-            auto u = dyn.get_nodal_displacement(1);
+            auto u = dyn.nodal_displacement(1);
             max_amp = std::max(max_amp, std::abs(u[0]));
         });
 
         double dt = T_analytical / 100.0;
         bool ok = dyn.solve(1.5 * T_analytical, dt);
 
-        auto u_final = dyn.get_nodal_displacement(1);
+        auto u_final = dyn.nodal_displacement(1);
         return std::make_tuple(ok, u_final[0], max_amp);
     };
 

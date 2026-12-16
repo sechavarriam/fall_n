@@ -34,7 +34,7 @@ namespace {
 FE2StepDiagnostics collect_fe2_step_diagnostics(
     StructModel& model,
     ValidationAnalysis& analysis,
-    const solve::DamageCriterion& damage_crit)
+    const solve::FailureCriterion& damage_crit)
 {
     FE2StepDiagnostics diagnostics;
     diagnostics.peak_submodel_damage_scalar =

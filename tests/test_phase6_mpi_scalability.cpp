@@ -246,12 +246,12 @@ TEST_CASE("SNES solve on PETSC_COMM_WORLD") {
     CHECK(ok);
 
     INFO("SNES reason = " << static_cast<int>(nla.converged_reason())
-         << ", iterations = " << static_cast<int>(nla.num_iterations()));
+         << ", iterations = " << static_cast<int>(nla.num_iter()));
     CHECK(nla.converged_reason() > 0);
-    CHECK(nla.num_iterations() > 0);
+    CHECK(nla.num_iter() > 0);
 
     // The live SNES handle is on PETSC_COMM_WORLD (or congruent), as the DM is.
-    SNES snes = nla.get_snes();
+    SNES snes = nla.snes();
     REQUIRE(snes != nullptr);
     MPI_Comm snes_comm;
     PetscObjectGetComm(reinterpret_cast<PetscObject>(snes), &snes_comm);
@@ -289,11 +289,11 @@ TEST_CASE("TS solve on PETSC_COMM_WORLD") {
     bool ok = dyn.solve(0.5 * T_est, dt);
     REQUIRE(ok);
 
-    auto u = dyn.get_nodal_displacement(1);
+    auto u = dyn.nodal_displacement(1);
     INFO("u_x(node 1, t = T/2) = " << u[0]);
     CHECK(std::abs(u[0]) > 1e-10);
 
-    TS ts = dyn.get_ts();
+    TS ts = dyn.ts();
     MPI_Comm ts_comm;
     PetscObjectGetComm(reinterpret_cast<PetscObject>(ts), &ts_comm);
 

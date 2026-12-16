@@ -40,36 +40,36 @@ namespace fall_n::solve {
 
 
 template <typename S>
-concept SteppableSolver = requires(S& solver, const S& csolver,
+concept Steppable = requires(S& solver, const S& csolver,
                                    double target, int n)
 {
     { solver.step()          } -> std::convertible_to<bool>;
     { solver.step_to(target) } -> std::same_as<StepVerdict>;
     { solver.step_n(n)       } -> std::same_as<StepVerdict>;
-    { csolver.current_time() } -> std::convertible_to<double>;
-    { csolver.current_step() } -> std::convertible_to<PetscInt>;
+    { csolver.time() } -> std::convertible_to<double>;
+    { csolver.num_steps() } -> std::convertible_to<PetscInt>;
 };
 
 template <typename S>
-concept CheckpointableSteppableSolver =
-    SteppableSolver<S> &&
+concept Checkpointable =
+    Steppable<S> &&
     requires(
         S& solver,
         const S& csolver,
         const typename std::remove_cvref_t<S>::checkpoint_type& checkpoint)
 {
     typename std::remove_cvref_t<S>::checkpoint_type;
-    { csolver.capture_checkpoint() }
+    { csolver.checkpoint() }
         -> std::same_as<typename std::remove_cvref_t<S>::checkpoint_type>;
-    { solver.restore_checkpoint(checkpoint) } -> std::same_as<void>;
+    { solver.restore(checkpoint) } -> std::same_as<void>;
 };
 
 template <typename S>
-concept TrialControllableSolver =
+concept TrialControllable =
     requires(S& solver, bool enabled)
 {
-    { solver.set_auto_commit(enabled) } -> std::same_as<void>;
-    { solver.commit_trial_state() } -> std::same_as<void>;
+    { solver.set_commit_rule(enabled) } -> std::same_as<void>;
+    { solver.commit() } -> std::same_as<void>;
 };
 
 
@@ -91,7 +91,7 @@ concept TrialControllableSolver =
 //
 // =============================================================================
 
-struct AnalysisState {
+struct Handoff {
     Vec      displacement{nullptr};   ///< Global displacement vector (borrowed)
     Vec      velocity{nullptr};       ///< Global velocity vector (nullptr for static)
     double   time{0.0};               ///< Physical time or control parameter

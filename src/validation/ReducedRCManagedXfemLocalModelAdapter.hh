@@ -577,7 +577,7 @@ public:
         const auto t0 = std::chrono::steady_clock::now();
         try {
             XFEMAnalysis analysis{model_.get()};
-            analysis.set_incremental_logging(options_.incremental_local_logging);
+            analysis.set_log(options_.incremental_local_logging);
             bool ok = false;
             if (options_.use_incremental_local_transitions) {
                 const auto target =
@@ -611,16 +611,16 @@ public:
                 ok = analysis.solve();
             }
             const auto t1 = std::chrono::steady_clock::now();
-            const auto& inc_diag = analysis.last_increment_step_diagnostics();
+            const auto& inc_diag = analysis.report();
 
             step.converged = ok;
             step.hard_failure = !ok;
             step.status_label = ok ? "converged" : "petsc_snes_failed";
             step.nonlinear_iterations =
-                inc_diag.total_newton_iterations > 0
-                    ? inc_diag.total_newton_iterations
-                    : static_cast<int>(analysis.num_iterations());
-            step.residual_norm = analysis.function_norm();
+                inc_diag.num_iter > 0
+                    ? inc_diag.num_iter
+                    : static_cast<int>(analysis.num_iter());
+            step.residual_norm = analysis.residual_norm();
             step.elapsed_seconds =
                 std::chrono::duration<double>(t1 - t0).count();
             step.local_work_increment_mn_mm =

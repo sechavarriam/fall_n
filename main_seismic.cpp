@@ -314,7 +314,7 @@ static void run_seismic(Formulation formulation) {
             VecAXPY(f_ext, g_ramp, f_gravity);
         });
 
-    solver.set_boundary_conditions(bcs);
+    solver.set_pattern(bcs);
 
     // ─────────────────────────────────────────────────────────────────────
     //  8. Observer pipeline — with damage tracking + hysteresis
@@ -336,7 +336,7 @@ static void run_seismic(Formulation formulation) {
     //    - ParkAngDamageCriterion(eps_u, beta, Fy_cum)
     //    - make_damage_criterion("Custom", [](auto& e, size_t, Vec){...})
     //    - Any subclass of DamageCriterion
-    fall_n::solve::MaxStrainDamageCriterion damage_criterion{EPS_YIELD};
+    fall_n::solve::MaxStrain damage_criterion{EPS_YIELD};
 
     // ── Fiber classifier (concrete vs steel) ────────────────────
     //  Heuristic: fibers with area < 0.001 m² are rebar (steel);
@@ -391,7 +391,7 @@ static void run_seismic(Formulation formulation) {
     solver.setup();
 
     {
-        TS ts = solver.get_ts();
+        TS ts = solver.ts();
         TSAlpha2SetRadius(ts, 0.9);
 
         TSAdapt adapt;

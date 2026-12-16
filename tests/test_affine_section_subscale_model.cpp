@@ -62,23 +62,23 @@ struct HarnessSolver {
     {
         for (int i = 0; i < n; ++i) {
             if (!step()) {
-                return solve::StepVerdict::Stop;
+                return solve::StepVerdict::stop;
             }
         }
-        return solve::StepVerdict::Continue;
+        return solve::StepVerdict::proceed;
     }
 
     [[nodiscard]] solve::StepVerdict step_to(double target)
     {
-        while (current_time() + 1.0e-12 < target) {
+        while (time() + 1.0e-12 < target) {
             if (!step()) {
-                return solve::StepVerdict::Stop;
+                return solve::StepVerdict::stop;
             }
         }
-        return solve::StepVerdict::Continue;
+        return solve::StepVerdict::proceed;
     }
 
-    void set_auto_commit(bool enabled)
+    void set_commit_rule(bool enabled)
     {
         auto_commit = enabled;
         if (enabled) {
@@ -87,13 +87,13 @@ struct HarnessSolver {
         }
     }
 
-    void commit_trial_state()
+    void commit()
     {
         committed_step = trial_step;
         committed_time = trial_time;
     }
 
-    [[nodiscard]] checkpoint_type capture_checkpoint() const
+    [[nodiscard]] checkpoint_type checkpoint() const
     {
         return {
             committed_step,
@@ -105,7 +105,7 @@ struct HarnessSolver {
         };
     }
 
-    void restore_checkpoint(const checkpoint_type& checkpoint)
+    void restore(const checkpoint_type& checkpoint)
     {
         committed_step = checkpoint.committed_step;
         trial_step = checkpoint.trial_step;
@@ -115,24 +115,24 @@ struct HarnessSolver {
         increment_size = checkpoint.increment_size;
     }
 
-    [[nodiscard]] double current_time() const noexcept
+    [[nodiscard]] double time() const noexcept
     {
         return auto_commit ? committed_time : trial_time;
     }
 
-    [[nodiscard]] int current_step() const noexcept
+    [[nodiscard]] int num_steps() const noexcept
     {
         return auto_commit ? committed_step : trial_step;
     }
 
-    [[nodiscard]] HarnessAnalysisState get_analysis_state() const noexcept
+    [[nodiscard]] HarnessAnalysisState handoff() const noexcept
     {
-        return {current_step(), current_time()};
+        return {num_steps(), time()};
     }
 
     [[nodiscard]] int converged_reason() const noexcept { return 4; }
-    [[nodiscard]] int num_iterations() const noexcept { return 1; }
-    [[nodiscard]] double function_norm() const noexcept { return 0.0; }
+    [[nodiscard]] int num_iter() const noexcept { return 1; }
+    [[nodiscard]] double residual_norm() const noexcept { return 0.0; }
 };
 
 [[nodiscard]] Eigen::Vector<double, 6>
@@ -185,7 +185,7 @@ struct AffineBridge {
     {
         ElementKinematics ek;
         ek.element_id = element_id;
-        const auto average = generalized_vector(solver->current_time());
+        const auto average = generalized_vector(solver->time());
         ek.kin_A = make_section_kinematics(0.5 * average);
         ek.kin_B = make_section_kinematics(1.5 * average);
         return ek;
@@ -196,7 +196,7 @@ struct AffineBridge {
     {
         MacroSectionState state;
         state.site = site;
-        state.strain = generalized_vector(solver->current_time());
+        state.strain = generalized_vector(solver->time());
         state.forces = bias + tangent * state.strain;
         return state;
     }

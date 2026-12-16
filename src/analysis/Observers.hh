@@ -60,14 +60,14 @@ namespace fall_n {
 //    [step  120]  t =   0.1200 s   max|ux| = 1.23e-04 m   max|uz| = 5.67e-05 m
 
 template <typename ModelT>
-class ConsoleProgressObserver : public solve::ObserverBase<ModelT> {
+class ConsoleProgressObserver : public solve::Observer<ModelT> {
     int interval_;
 
 public:
     explicit ConsoleProgressObserver(int interval = 10) noexcept
         : interval_{interval} {}
 
-    void on_analysis_start([[maybe_unused]] const ModelT& model) override {
+    void on_start([[maybe_unused]] const ModelT& model) override {
         std::println("  ── Observer: ConsoleProgress (every {} steps) ──",
                      interval_);
     }
@@ -84,7 +84,7 @@ public:
                      static_cast<int>(ev.step), ev.time, max_ux, max_uz);
     }
 
-    void on_analysis_end([[maybe_unused]] const ModelT& model) override {
+    void on_end([[maybe_unused]] const ModelT& model) override {
         std::println("  ── ConsoleProgress: analysis finished ──");
     }
 };
@@ -98,7 +98,7 @@ public:
 //  Template parameters carry the exporter configuration to avoid type erasure.
 
 template <typename ModelT, typename ExporterFactory>
-class VTKSnapshotObserver : public solve::ObserverBase<ModelT> {
+class VTKSnapshotObserver : public solve::Observer<ModelT> {
     std::string output_dir_;
     std::string base_name_;
     int         interval_;
@@ -121,7 +121,7 @@ public:
         , factory_(std::move(factory))
     {}
 
-    void on_analysis_start([[maybe_unused]] const ModelT& model) override {
+    void on_start([[maybe_unused]] const ModelT& model) override {
         std::filesystem::create_directories(output_dir_);
         std::println("  ── Observer: VTKSnapshot → {} (every {} steps) ──",
                      output_dir_, interval_);
@@ -141,7 +141,7 @@ public:
         pvd_.add_timestep(ev.time, filename);
     }
 
-    void on_analysis_end(const ModelT& model) override {
+    void on_end(const ModelT& model) override {
         // Write final snapshot + PVD
         auto filename = std::format("{}/{}_final.vtm",
                                     output_dir_, base_name_);
@@ -224,7 +224,7 @@ static_assert(util::is_complete(labels(NodalComponent{})));
 //    → records ux at node 42, uz at node 42, ux at node 99 every step.
 
 template <typename ModelT>
-class NodeRecorder : public solve::ObserverBase<ModelT> {
+class NodeRecorder : public solve::Observer<ModelT> {
 public:
     struct Channel {
         std::size_t node_id;
@@ -251,7 +251,7 @@ public:
         data_.emplace_back();
     }
 
-    void on_analysis_start([[maybe_unused]] const ModelT& model) override {
+    void on_start([[maybe_unused]] const ModelT& model) override {
         std::println("  ── Observer: NodeRecorder ({} channels, every {} steps) ──",
                      channels_.size(), interval_);
     }
@@ -284,7 +284,7 @@ public:
         VecRestoreArrayRead(model.displacement(), &u_arr);
     }
 
-    void on_analysis_end([[maybe_unused]] const ModelT& model) override {
+    void on_end([[maybe_unused]] const ModelT& model) override {
         std::println("  ── NodeRecorder: {} samples × {} channels ──",
                      times_.size(), channels_.size());
     }
@@ -342,7 +342,7 @@ public:
 //  For shell elements, records: Nxx, Nyy, Nxy, Mxx, Myy, Mxy (TODO)
 
 template <typename ModelT>
-class ElementRecorder : public solve::ObserverBase<ModelT> {
+class ElementRecorder : public solve::Observer<ModelT> {
 public:
     /// Single record at one time instant for one element's first section.
     struct SectionRecord {
@@ -368,7 +368,7 @@ public:
         , interval_{interval}
     {}
 
-    void on_analysis_start([[maybe_unused]] const ModelT& model) override {
+    void on_start([[maybe_unused]] const ModelT& model) override {
         std::println("  ── Observer: ElementRecorder ({} elements, every {} steps) ──",
                      element_indices_.size(), interval_);
     }
@@ -405,7 +405,7 @@ public:
         }
     }
 
-    void on_analysis_end([[maybe_unused]] const ModelT& model) override {
+    void on_end([[maybe_unused]] const ModelT& model) override {
         std::println("  ── ElementRecorder: {} samples × {} elements ──",
                      times_.size(), element_indices_.size());
     }
@@ -446,7 +446,7 @@ public:
 //  Strain energy requires element-level integration (future extension).
 
 template <typename ModelT>
-class EnergyRecorder : public solve::ObserverBase<ModelT> {
+class EnergyRecorder : public solve::Observer<ModelT> {
 public:
     struct EnergySample {
         double time;
@@ -465,7 +465,7 @@ public:
     explicit EnergyRecorder(int interval = 1) noexcept
         : interval_{interval} {}
 
-    void on_analysis_start([[maybe_unused]] const ModelT& model) override {
+    void on_start([[maybe_unused]] const ModelT& model) override {
         std::println("  ── Observer: EnergyRecorder (every {} steps) ──",
                      interval_);
     }
@@ -496,7 +496,7 @@ public:
         samples_.push_back(sample);
     }
 
-    void on_analysis_end([[maybe_unused]] const ModelT& model) override {
+    void on_end([[maybe_unused]] const ModelT& model) override {
         std::println("  ── EnergyRecorder: {} samples ──", samples_.size());
         if (!samples_.empty()) {
             std::println("    Final Ek = {:.6e}", samples_.back().kinetic);
@@ -525,7 +525,7 @@ public:
 //  Useful for checking drift ratios, peak accelerations, etc.
 
 template <typename ModelT>
-class MaxResponseTracker : public solve::ObserverBase<ModelT> {
+class MaxResponseTracker : public solve::Observer<ModelT> {
 public:
     struct PeakRecord {
         double max_displacement_norm{0.0};
@@ -571,7 +571,7 @@ public:
         }
     }
 
-    void on_analysis_end([[maybe_unused]] const ModelT& model) override {
+    void on_end([[maybe_unused]] const ModelT& model) override {
         std::println("  ── MaxResponseTracker ──");
         std::println("    Peak |u|  = {:.6e} m", peak_.max_displacement_norm);
         std::println("    Peak |ux| = {:.6e} m  (at t = {:.4f} s)",

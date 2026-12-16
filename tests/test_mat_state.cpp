@@ -296,10 +296,10 @@ struct BarPair {
         model->add_load(0, load, 0.0, 0.0);
 
         solver = std::make_unique<TrussSolver>(model.get());
-        solver->set_incremental_logging(false);
+        solver->set_log(false);
         auto profile = fall_n::make_newton_basic_profile("newton_two_iterations");
-        profile.max_iterations = newton_limit;
-        solver->set_solve_profiles({profile});
+        profile.max_iter = newton_limit;
+        solver->set_profiles({profile});
     }
 };
 
@@ -323,19 +323,19 @@ struct Outcome {
 
 Outcome observe(TrussSolver& solver) {
     Outcome out;
-    Vec u = solver.solution_vector();
+    Vec u = solver.solution();
     out.displacement = values(u);
-    auto probe = solver.create_global_vector();
-    auto residual = solver.create_global_vector();
+    auto probe = solver.make_vector();
+    auto residual = solver.make_vector();
     for (const double factor : {1.0, 0.5, -1.0, 1.5}) {
         VecCopy(u, probe.get());
         VecScale(probe.get(), factor);
-        solver.evaluate_residual_at(probe.get(), residual.get());
+        solver.assemble_residual(probe.get(), residual.get());
         const auto r = values(residual.get());
         out.residuals.insert(out.residuals.end(), r.begin(), r.end());
     }
-    auto tangent = solver.create_tangent_matrix();
-    solver.evaluate_tangent_at(u, tangent.get());
+    auto tangent = solver.make_K_T();
+    solver.assemble_K_T(u, tangent.get());
     PetscInt rows = 0;
     PetscInt cols = 0;
     MatGetSize(tangent.get(), &rows, &cols);
@@ -527,7 +527,7 @@ TEST_CASE("a load step that fails and is retried gives bitwise the direct path")
     // Direct path: two half steps, each solved within the iteration limit.
     BarPair direct;
     REQUIRE(direct.solver->solve_incremental(2, 0));
-    CHECK(direct.solver->last_increment_step_diagnostics().failed_attempt_count == 0);
+    CHECK(direct.solver->report().num_failures == 0);
     const Outcome reference = observe(*direct.solver);
     REQUIRE(reference.displacement.size() == 1);
     MESSAGE("displacement " << reference.displacement[0] << ", closed form "
@@ -541,7 +541,7 @@ TEST_CASE("a load step that fails and is retried gives bitwise the direct path")
     {
         BarPair full;
         CHECK_FALSE(full.solver->solve_incremental(1, 0));
-        CHECK(full.solver->last_increment_step_diagnostics().failed_attempt_count == 1);
+        CHECK(full.solver->report().num_failures == 1);
     }
 
     // Bisection after the failed step: [0, 1] fails, then [0, 1/2] and [1/2, 1].
@@ -549,10 +549,10 @@ TEST_CASE("a load step that fails and is retried gives bitwise the direct path")
         BarPair bisected;
         const bool solved = bisected.solver->solve_incremental(1, 1);
         CHECK(solved);
-        const auto& diagnostics = bisected.solver->last_increment_step_diagnostics();
-        CHECK(diagnostics.failed_attempt_count == 1);
-        CHECK(diagnostics.accepted_substep_count == 2);
-        CHECK(diagnostics.max_bisection_level == 1);
+        const auto& diagnostics = bisected.solver->report();
+        CHECK(diagnostics.num_failures == 1);
+        CHECK(diagnostics.num_substeps == 2);
+        CHECK(diagnostics.bisection_depth == 1);
         if (solved) check_same_path("bisection", observe(*bisected.solver), reference);
     }
 
@@ -560,14 +560,14 @@ TEST_CASE("a load step that fails and is retried gives bitwise the direct path")
     // two halves are taken in turn.
     {
         BarPair cut;
-        TrussSolver::IncrementAdaptationSettings adaptation;
+        TrussSolver::StepOptions adaptation;
         adaptation.enabled = true;
-        cut.solver->set_increment_adaptation(adaptation);
+        cut.solver->set_step_options(adaptation);
         const bool solved = cut.solver->solve_incremental(1, 0);
         CHECK(solved);
-        const auto& diagnostics = cut.solver->last_increment_step_diagnostics();
-        CHECK(diagnostics.failed_attempt_count == 1);
-        CHECK(diagnostics.accepted_substep_count == 2);
+        const auto& diagnostics = cut.solver->report();
+        CHECK(diagnostics.num_failures == 1);
+        CHECK(diagnostics.num_substeps == 2);
         if (solved) check_same_path("cutback", observe(*cut.solver), reference);
     }
 }

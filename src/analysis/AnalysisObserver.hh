@@ -72,18 +72,18 @@ struct StepEvent {
 // ─────────────────────────────────────────────────────────────────────────────
 
 template <typename ModelT>
-class ObserverBase {
+class Observer {
 public:
-    virtual ~ObserverBase() = default;
+    virtual ~Observer() = default;
 
     /// Called once, right before the first time step.
-    virtual void on_analysis_start([[maybe_unused]] const ModelT& model) {}
+    virtual void on_start([[maybe_unused]] const ModelT& model) {}
 
     /// Called after every converged time step.
     virtual void on_step(const StepEvent& event, const ModelT& model) = 0;
 
     /// Called once, after the last time step (or on divergence).
-    virtual void on_analysis_end([[maybe_unused]] const ModelT& model) {}
+    virtual void on_end([[maybe_unused]] const ModelT& model) {}
 };
 
 
@@ -96,14 +96,14 @@ public:
 //  indirect call per observer per step, dwarfed by constitutive evaluation.
 
 template <typename ModelT>
-class DynamicObserverList {
-    std::vector<std::unique_ptr<ObserverBase<ModelT>>> children_;
+class ObserverList {
+    std::vector<std::unique_ptr<Observer<ModelT>>> children_;
 
 public:
     /// Add an observer by constructing it in-place.  Returns a reference
     /// for further configuration.
     template <typename ObsT, typename... Args>
-        requires std::derived_from<ObsT, ObserverBase<ModelT>>
+        requires std::derived_from<ObsT, Observer<ModelT>>
     ObsT& add(Args&&... args) {
         auto p = std::make_unique<ObsT>(std::forward<Args>(args)...);
         auto& ref = *p;
@@ -113,27 +113,27 @@ public:
 
     /// Add a pre-constructed observer.
     template <typename ObsT>
-        requires std::derived_from<ObsT, ObserverBase<ModelT>>
+        requires std::derived_from<ObsT, Observer<ModelT>>
     ObsT& add(std::unique_ptr<ObsT> p) {
         auto& ref = *p;
         children_.push_back(std::move(p));
         return ref;
     }
 
-    void on_analysis_start(const ModelT& m) {
-        for (auto& c : children_) c->on_analysis_start(m);
+    void on_start(const ModelT& m) {
+        for (auto& c : children_) c->on_start(m);
     }
 
     void on_step(const StepEvent& ev, const ModelT& m) {
         for (auto& c : children_) c->on_step(ev, m);
     }
 
-    void on_analysis_end(const ModelT& m) {
-        for (auto& c : children_) c->on_analysis_end(m);
+    void on_end(const ModelT& m) {
+        for (auto& c : children_) c->on_end(m);
     }
 
-    [[nodiscard]] std::size_t size() const noexcept { return children_.size(); }
-    [[nodiscard]] bool empty()      const noexcept { return children_.empty(); }
+    [[nodiscard]] std::size_t num_observers() const noexcept { return children_.size(); }
+    [[nodiscard]] bool is_empty()      const noexcept { return children_.empty(); }
 };
 
 
@@ -153,16 +153,16 @@ public:
 //    solver.set_observer(obs);
 
 template <typename ModelT, typename... Parts>
-class CompositeObserver {
+class Observers {
     std::tuple<Parts...> observers_;
 
 public:
-    explicit CompositeObserver(Parts... obs)
+    explicit Observers(Parts... obs)
         : observers_(std::move(obs)...) {}
 
-    void on_analysis_start(const ModelT& m) {
+    void on_start(const ModelT& m) {
         std::apply([&m](auto&... obs) {
-            (obs.on_analysis_start(m), ...);
+            (obs.on_start(m), ...);
         }, observers_);
     }
 
@@ -172,9 +172,9 @@ public:
         }, observers_);
     }
 
-    void on_analysis_end(const ModelT& m) {
+    void on_end(const ModelT& m) {
         std::apply([&m](auto&... obs) {
-            (obs.on_analysis_end(m), ...);
+            (obs.on_end(m), ...);
         }, observers_);
     }
 
@@ -197,7 +197,7 @@ public:
 /// Factory: deduces template arguments from constructor arguments.
 template <typename ModelT, typename... Parts>
 auto make_composite_observer(Parts&&... obs) {
-    return CompositeObserver<ModelT, std::remove_cvref_t<Parts>...>(
+    return Observers<ModelT, std::remove_cvref_t<Parts>...>(
         std::forward<Parts>(obs)...);
 }
 
@@ -215,7 +215,7 @@ auto make_composite_observer(Parts&&... obs) {
 namespace fall_n::solve::detail {
 
 template <typename ModelT>
-struct ObserverCallback {
+struct Callbacks {
     std::function<void(const ModelT&)>                   on_start;
     std::function<void(const StepEvent&, const ModelT&)> on_step;
     std::function<void(const ModelT&)>                   on_end;
@@ -224,11 +224,11 @@ struct ObserverCallback {
 
 /// Wrap any observer-like object (duck-typed) into an ObserverCallback.
 template <typename ModelT, typename Obs>
-ObserverCallback<ModelT> make_observer_callback(Obs& obs) {
-    return ObserverCallback<ModelT>{
-        .on_start = [&obs](const ModelT& m)                   { obs.on_analysis_start(m); },
+Callbacks<ModelT> make_callbacks(Obs& obs) {
+    return Callbacks<ModelT>{
+        .on_start = [&obs](const ModelT& m)                   { obs.on_start(m); },
         .on_step  = [&obs](const StepEvent& ev, const ModelT& m) { obs.on_step(ev, m); },
-        .on_end   = [&obs](const ModelT& m)                   { obs.on_analysis_end(m); },
+        .on_end   = [&obs](const ModelT& m)                   { obs.on_end(m); },
     };
 }
 

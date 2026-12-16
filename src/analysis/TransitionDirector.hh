@@ -60,18 +60,18 @@ namespace fall_n::solve {
 //  TransitionReport — what triggered the phase transition
 // =============================================================================
 
-struct TransitionReport {
-    bool         triggered{false};     ///< True if the threshold was exceeded
-    double       trigger_time{0.0};    ///< Time at which the trigger fired
-    PetscInt     trigger_step{0};      ///< Step at which the trigger fired
-    double       metric_value{0.0};    ///< Value of the metric when triggered
+struct Trigger {
+    bool         fired{false};     ///< True if the threshold was exceeded
+    double       time{0.0};    ///< Time at which the trigger fired
+    PetscInt     step{0};      ///< Step at which the trigger fired
+    double       value{0.0};    ///< Value of the metric when triggered
     double       threshold{0.0};       ///< Configured threshold
-    std::string  criterion_name;       ///< Name of the criterion used
+    std::string  criterion;       ///< Name of the criterion used
 
     // Structural-specific detail (damage threshold only)
-    std::size_t  critical_element{0};  ///< Element that triggered (damage only)
-    std::size_t  critical_gp{0};       ///< Gauss point within element
-    std::size_t  critical_fiber{0};    ///< Fiber within GP
+    std::size_t  element{0};  ///< Element that triggered (damage only)
+    std::size_t  point_id{0};       ///< Gauss point within element
+    std::size_t  fiber{0};    ///< Fiber within GP
 };
 
 
@@ -86,30 +86,30 @@ struct TransitionReport {
 //  report is populated the first time the threshold fires.
 
 template <typename ModelT>
-auto make_displacement_threshold_director(double u_max)
-    -> std::pair<StepDirector<ModelT>, std::shared_ptr<TransitionReport>>
+auto pause_on_displacement(double u_max)
+    -> std::pair<StepDirector<ModelT>, std::shared_ptr<Trigger>>
 {
-    auto report = std::make_shared<TransitionReport>();
+    auto report = std::make_shared<Trigger>();
     report->threshold      = u_max;
-    report->criterion_name = "displacement_threshold";
+    report->criterion = "displacement_threshold";
 
     auto director = [report, u_max]
                     (const StepEvent& ev,
                      [[maybe_unused]] const ModelT& /*model*/) -> StepVerdict
     {
-        if (report->triggered) return StepVerdict::Continue;  // fire once
+        if (report->fired) return StepVerdict::proceed;  // fire once
 
         PetscReal norm_inf;
         VecNorm(ev.displacement, NORM_INFINITY, &norm_inf);
 
         if (norm_inf > u_max) {
-            report->triggered    = true;
-            report->trigger_time = ev.time;
-            report->trigger_step = ev.step;
-            report->metric_value = norm_inf;
-            return StepVerdict::Pause;
+            report->fired    = true;
+            report->time = ev.time;
+            report->step = ev.step;
+            report->value = norm_inf;
+            return StepVerdict::pause;
         }
-        return StepVerdict::Continue;
+        return StepVerdict::proceed;
     };
 
     return {std::move(director), report};
@@ -127,54 +127,54 @@ auto make_displacement_threshold_director(double u_max)
 //  provide state_vector() for the u_local required by the criterion.
 
 template <typename ModelT>
-auto make_damage_threshold_director(const DamageCriterion& criterion,
+auto pause_on_damage(const FailureCriterion& criterion,
                                     double damage_limit)
-    -> std::pair<StepDirector<ModelT>, std::shared_ptr<TransitionReport>>
+    -> std::pair<StepDirector<ModelT>, std::shared_ptr<Trigger>>
 {
-    auto report = std::make_shared<TransitionReport>();
+    auto report = std::make_shared<Trigger>();
     report->threshold      = damage_limit;
-    report->criterion_name = criterion.name();
+    report->criterion = criterion.name();
 
     auto crit_clone = criterion.clone();  // own a copy
     // shared_ptr makes the lambda copy-constructible (required by std::function)
-    auto crit_shared = std::shared_ptr<DamageCriterion>(std::move(crit_clone));
+    auto crit_shared = std::shared_ptr<FailureCriterion>(std::move(crit_clone));
 
     auto director = [report, damage_limit,
                      crit = crit_shared]
                     (const StepEvent& ev,
                      const ModelT& model) mutable -> StepVerdict
     {
-        if (report->triggered) return StepVerdict::Continue;
+        if (report->fired) return StepVerdict::proceed;
 
         Vec u_local = model.displacement();
 
         double max_damage = 0.0;
-        ElementDamageInfo worst{};
+        ElementDemand worst{};
 
         for (std::size_t e = 0; e < model.elements().size(); ++e) {
             const auto& elem = model.elements()[e];
 
             // Only evaluate structural elements (those with section_snapshots)
             if constexpr (requires { elem.section_snapshots(); }) {
-                auto info = crit->evaluate_element(elem, e, u_local);
-                if (info.damage_index > max_damage) {
-                    max_damage = info.damage_index;
+                auto info = crit->evaluate(elem, e, u_local);
+                if (info.ratio > max_damage) {
+                    max_damage = info.ratio;
                     worst      = info;
                 }
             }
         }
 
         if (max_damage > damage_limit) {
-            report->triggered        = true;
-            report->trigger_time     = ev.time;
-            report->trigger_step     = ev.step;
-            report->metric_value     = max_damage;
-            report->critical_element = worst.element_index;
-            report->critical_gp      = worst.critical_gp;
-            report->critical_fiber   = worst.critical_fiber;
-            return StepVerdict::Pause;
+            report->fired        = true;
+            report->time     = ev.time;
+            report->step     = ev.step;
+            report->value     = max_damage;
+            report->element = worst.element;
+            report->point_id      = worst.point_id;
+            report->fiber   = worst.fiber;
+            return StepVerdict::pause;
         }
-        return StepVerdict::Continue;
+        return StepVerdict::proceed;
     };
 
     return {std::move(director), report};
@@ -190,11 +190,11 @@ auto make_damage_threshold_director(const DamageCriterion& criterion,
 //  which region of the model needs refinement.
 
 struct NodeExceedance {
-    std::size_t  node_id;
-    double       displacement_norm;   ///< ‖u_node‖
+    std::size_t  node;
+    double       norm;   ///< ‖u_node‖
 };
 
-struct ExceedanceReport {
+struct Exceedance {
     double                      threshold;
     std::vector<NodeExceedance> nodes;      ///< Sorted by displacement (descending)
 };
@@ -205,10 +205,10 @@ struct ExceedanceReport {
 /// node's displacement DOFs, and collects those exceeding `u_threshold`.
 /// Uses DMGlobalToLocal to properly map constrained (BC) DOFs.
 template <typename DomainT>
-ExceedanceReport compute_exceedance_report(
+Exceedance find_exceedance(
     const DomainT& domain, Vec u_global, double u_threshold)
 {
-    ExceedanceReport report;
+    Exceedance report;
     report.threshold = u_threshold;
 
     // Scatter global → local so we can use local DOF indices
@@ -249,7 +249,7 @@ ExceedanceReport compute_exceedance_report(
     // Sort descending by displacement norm
     std::sort(report.nodes.begin(), report.nodes.end(),
               [](const auto& a, const auto& b) {
-                  return a.displacement_norm > b.displacement_norm;
+                  return a.norm > b.norm;
               });
 
     return report;
@@ -309,7 +309,7 @@ void inject_dynamic_state(DynamicAnalysisT& target,
     // Advance the TS clock so that time functions (loads, ground motion)
     // evaluate at the correct time after the restart.
     if (t != 0.0) {
-        TSSetTime(target.get_ts(), static_cast<PetscReal>(t));
+        TSSetTime(target.ts(), static_cast<PetscReal>(t));
     }
 }
 

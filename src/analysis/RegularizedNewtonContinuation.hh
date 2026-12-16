@@ -644,27 +644,27 @@ public:
 
     [[nodiscard]] petsc::OwnedVec create_vector() const
     {
-        return analysis_->create_global_vector();
+        return analysis_->make_vector();
     }
     [[nodiscard]] petsc::OwnedMat create_matrix() const
     {
-        return analysis_->create_tangent_matrix();
+        return analysis_->make_K_T();
     }
     void apply_control(double p) const
     {
-        analysis_->apply_incremental_control_parameter(p);
+        analysis_->apply_control(p);
     }
     void residual(Vec u, Vec r) const
     {
-        analysis_->evaluate_residual_at(u, r);
+        analysis_->assemble_residual(u, r);
     }
     void tangent(Vec u, Mat k) const
     {
-        analysis_->evaluate_tangent_at(u, k);
+        analysis_->assemble_K_T(u, k);
     }
     void accept(Vec u, double p) const
     {
-        analysis_->accept_external_solution_step(u, p);
+        analysis_->accept(u, p);
     }
 
 private:

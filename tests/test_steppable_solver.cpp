@@ -167,12 +167,12 @@ struct ArcFixture {
 // The static_asserts carry these checks; each CHECK(true) marks a group that compiled.
 TEST_CASE("solver, element and model types satisfy the audited concepts") {
     // NonlinearAnalysis
-    static_assert(fall_n::solve::SteppableSolver<NLA>,
+    static_assert(fall_n::solve::Steppable<NLA>,
         "NonlinearAnalysis must satisfy SteppableSolver");
     CHECK(true);
 
     // DynamicAnalysis
-    static_assert(fall_n::solve::SteppableSolver<DynA>,
+    static_assert(fall_n::solve::Steppable<DynA>,
         "DynamicAnalysis must satisfy SteppableSolver");
     CHECK(true);
 
@@ -403,13 +403,13 @@ TEST_CASE("nonlinear analysis advances one step at a time") {
 
     bool ok = nl.step();
     CHECK(ok);
-    CHECK(nl.current_step() == 1);
-    CHECK(std::abs(nl.current_time() - 0.2) < 1e-12);
+    CHECK(nl.num_steps() == 1);
+    CHECK(std::abs(nl.time() - 0.2) < 1e-12);
 
     ok = nl.step();
     CHECK(ok);
-    CHECK(nl.current_step() == 2);
-    CHECK(std::abs(nl.current_time() - 0.4) < 1e-12);
+    CHECK(nl.num_steps() == 2);
+    CHECK(std::abs(nl.time() - 0.4) < 1e-12);
 }
 
 // =============================================================================
@@ -423,14 +423,14 @@ TEST_CASE("nonlinear analysis step_n advances n increments") {
     nl.begin_incremental(10);  // dp = 0.1
 
     auto verdict = nl.step_n(5);
-    CHECK(verdict == fall_n::solve::StepVerdict::Continue);
-    CHECK(nl.current_step() == 5);
-    CHECK(std::abs(nl.current_time() - 0.5) < 1e-12);
+    CHECK(verdict == fall_n::solve::StepVerdict::proceed);
+    CHECK(nl.num_steps() == 5);
+    CHECK(std::abs(nl.time() - 0.5) < 1e-12);
 
     verdict = nl.step_n(5);
-    CHECK(verdict == fall_n::solve::StepVerdict::Continue);
-    CHECK(nl.current_step() == 10);
-    CHECK(std::abs(nl.current_time() - 1.0) < 1e-12);
+    CHECK(verdict == fall_n::solve::StepVerdict::proceed);
+    CHECK(nl.num_steps() == 10);
+    CHECK(std::abs(nl.time() - 1.0) < 1e-12);
 }
 
 // =============================================================================
@@ -444,14 +444,14 @@ TEST_CASE("nonlinear analysis step_to advances to a control parameter") {
     nl.begin_incremental(10);  // dp = 0.1
 
     auto verdict = nl.step_to(0.3);
-    CHECK(verdict == fall_n::solve::StepVerdict::Continue);
-    CHECK(nl.current_step() == 3);
-    CHECK(std::abs(nl.current_time() - 0.3) < 1e-12);
+    CHECK(verdict == fall_n::solve::StepVerdict::proceed);
+    CHECK(nl.num_steps() == 3);
+    CHECK(std::abs(nl.time() - 0.3) < 1e-12);
 
     verdict = nl.step_to(1.0);
-    CHECK(verdict == fall_n::solve::StepVerdict::Continue);
-    CHECK(nl.current_step() == 10);
-    CHECK(std::abs(nl.current_time() - 1.0) < 1e-12);
+    CHECK(verdict == fall_n::solve::StepVerdict::proceed);
+    CHECK(nl.num_steps() == 10);
+    CHECK(std::abs(nl.time() - 1.0) < 1e-12);
 }
 
 // =============================================================================
@@ -465,21 +465,21 @@ TEST_CASE("nonlinear analysis pauses at requested times") {
     nl.begin_incremental(10);  // dp = 0.1
 
     // Pause at p = 0.3 and p = 0.7
-    auto dir = fall_n::solve::pause_at_times<ModelT>({0.3, 0.7});
+    auto dir = fall_n::solve::pause_at<ModelT>({0.3, 0.7});
 
     auto verdict = nl.step_to(1.0, dir);
-    CHECK(verdict == fall_n::solve::StepVerdict::Pause);
-    CHECK(std::abs(nl.current_time() - 0.3) < 1e-12);
+    CHECK(verdict == fall_n::solve::StepVerdict::pause);
+    CHECK(std::abs(nl.time() - 0.3) < 1e-12);
 
     // Resume
     verdict = nl.step_to(1.0, dir);
-    CHECK(verdict == fall_n::solve::StepVerdict::Pause);
-    CHECK(std::abs(nl.current_time() - 0.7) < 1e-12);
+    CHECK(verdict == fall_n::solve::StepVerdict::pause);
+    CHECK(std::abs(nl.time() - 0.7) < 1e-12);
 
     // Resume to completion
     verdict = nl.step_to(1.0, dir);
-    CHECK(verdict == fall_n::solve::StepVerdict::Continue);
-    CHECK(std::abs(nl.current_time() - 1.0) < 1e-12);
+    CHECK(verdict == fall_n::solve::StepVerdict::proceed);
+    CHECK(std::abs(nl.time() - 1.0) < 1e-12);
 }
 
 // =============================================================================
@@ -499,8 +499,8 @@ TEST_CASE("nonlinear analysis pauses on a custom condition") {
         });
 
     auto verdict = nl.step_to(1.0, dir);
-    CHECK(verdict == fall_n::solve::StepVerdict::Pause);
-    CHECK(nl.current_step() == 4);
+    CHECK(verdict == fall_n::solve::StepVerdict::pause);
+    CHECK(nl.num_steps() == 4);
 }
 
 // =============================================================================
@@ -512,19 +512,19 @@ TEST_CASE("nonlinear analysis increment size changes at runtime") {
     NLA nl{f.model.get()};
 
     nl.begin_incremental(10);  // dp = 0.1
-    CHECK(std::abs(nl.get_increment_size() - 0.1) < 1e-14);
+    CHECK(std::abs(nl.time_step() - 0.1) < 1e-14);
 
     // Take 2 steps at dp = 0.1  →  p = 0.2
     nl.step_n(2);
 
     // Change to dp = 0.2
-    nl.set_increment_size(0.2);
-    CHECK(std::abs(nl.get_increment_size() - 0.2) < 1e-14);
+    nl.set_time_step(0.2);
+    CHECK(std::abs(nl.time_step() - 0.2) < 1e-14);
 
     // Take 1 step at dp = 0.2  →  p = 0.4
     nl.step();
-    CHECK(std::abs(nl.current_time() - 0.4) < 1e-12);
-    CHECK(nl.current_step() == 3);
+    CHECK(std::abs(nl.time() - 0.4) < 1e-12);
+    CHECK(nl.num_steps() == 3);
 }
 
 TEST_CASE("nonlinear analysis step_to clamps the target under a large increment") {
@@ -532,13 +532,13 @@ TEST_CASE("nonlinear analysis step_to clamps the target under a large increment"
     NLA nl{f.model.get()};
 
     nl.begin_incremental(10);  // nominal dp = 0.1
-    nl.set_increment_size(0.25);
+    nl.set_time_step(0.25);
 
     const auto verdict = nl.step_to(0.3);
-    CHECK(verdict == fall_n::solve::StepVerdict::Continue);
+    CHECK(verdict == fall_n::solve::StepVerdict::proceed);
     // No overshoot of the requested target, in as many logical steps as needed.
-    CHECK(std::abs(nl.current_time() - 0.3) < 1e-12);
-    CHECK(nl.current_step() == 2);
+    CHECK(std::abs(nl.time() - 0.3) < 1e-12);
+    CHECK(nl.num_steps() == 2);
 }
 
 // =============================================================================
@@ -586,7 +586,7 @@ TEST_CASE("nonlinear analysis state snapshot") {
     nl.begin_incremental(5);
     nl.step_n(3);
 
-    auto state = nl.get_analysis_state();
+    auto state = nl.handoff();
     REQUIRE(state.displacement != nullptr);
     // Static analysis: no velocity
     CHECK(state.velocity == nullptr);
@@ -632,7 +632,7 @@ TEST_CASE("dynamic analysis state snapshot") {
     // Step a few times
     dyn.step_n(3);
 
-    auto state = dyn.get_analysis_state();
+    auto state = dyn.handoff();
     CHECK(state.displacement != nullptr);
     // Dynamic analysis: velocity is present
     CHECK(state.velocity != nullptr);

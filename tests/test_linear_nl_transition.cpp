@@ -89,17 +89,17 @@ TEST_CASE("displacement threshold director pauses dynamic analysis") {
     // Create threshold director: pause when max |u| > 0.001
     const double threshold = 0.001;
     auto [director, report] =
-        fall_n::solve::make_displacement_threshold_director<ModelT>(threshold);
+        fall_n::solve::pause_on_displacement<ModelT>(threshold);
 
     // Run up to 100 steps (enough to exceed threshold)
     auto verdict = dyn.step_n(100, director);
 
-    CHECK(verdict == fall_n::solve::StepVerdict::Pause);
-    CHECK(report->triggered);
-    CHECK(report->trigger_time > 0.0);
-    CHECK(report->trigger_step > 0);
-    CHECK(report->metric_value > threshold);
-    CHECK(report->criterion_name == "displacement_threshold");
+    CHECK(verdict == fall_n::solve::StepVerdict::pause);
+    CHECK(report->fired);
+    CHECK(report->time > 0.0);
+    CHECK(report->step > 0);
+    CHECK(report->value > threshold);
+    CHECK(report->criterion == "displacement_threshold");
 }
 
 
@@ -139,17 +139,17 @@ TEST_CASE("transition report captures the trigger details") {
 
     const double threshold = 0.002;
     auto [director, report] =
-        fall_n::solve::make_displacement_threshold_director<ModelT>(threshold);
+        fall_n::solve::pause_on_displacement<ModelT>(threshold);
 
     dyn.step_n(200, director);
 
-    CHECK(report->triggered);
+    CHECK(report->fired);
     CHECK(report->threshold == threshold);
 
     // Verify step and time are consistent
-    CHECK(report->trigger_step <= 200);
-    CHECK(report->trigger_time > 0.0);
-    CHECK(std::abs(report->trigger_time - report->trigger_step * 0.005) < 1e-10);
+    CHECK(report->step <= 200);
+    CHECK(report->time > 0.0);
+    CHECK(std::abs(report->time - report->step * 0.005) < 1e-10);
 }
 
 
@@ -199,7 +199,7 @@ TEST_CASE("state transfer between two models") {
     });
 
     dyn_a.step_n(10);
-    auto state_a = dyn_a.get_analysis_state();
+    auto state_a = dyn_a.handoff();
 
     REQUIRE(state_a.displacement != nullptr);
     REQUIRE(state_a.velocity != nullptr);
@@ -221,7 +221,7 @@ TEST_CASE("state transfer between two models") {
 
     // Continue stepping
     dyn_b.step_n(5);
-    auto state_b = dyn_b.get_analysis_state();
+    auto state_b = dyn_b.handoff();
 
     REQUIRE(state_b.displacement != nullptr);
     CHECK(state_b.velocity != nullptr);
@@ -254,7 +254,7 @@ TEST_CASE("analysis director pipeline with a threshold transition") {
     auto* raw = model.get();
 
     const double threshold = 0.001;
-    std::shared_ptr<fall_n::solve::TransitionReport> transition_report;
+    std::shared_ptr<fall_n::solve::Trigger> transition_report;
     double phase_a_end_time = 0.0;
 
     // Keep DynA objects alive across phases so borrowed Vecs remain valid
@@ -264,7 +264,7 @@ TEST_CASE("analysis director pipeline with a threshold transition") {
     fall_n::solve::AnalysisDirector director;
 
     // Phase A: elastic dynamic with displacement threshold
-    director.add_phase("elastic_dynamic", [&](const fall_n::solve::AnalysisState&) {
+    director.add_phase("elastic_dynamic", [&](const fall_n::solve::Handoff&) {
         dyn_a.set_time_step(0.01);
         dyn_a.set_force_function([&](double /*t*/, Vec f_ext) {
             DM dm = raw->dm();
@@ -282,20 +282,20 @@ TEST_CASE("analysis director pipeline with a threshold transition") {
         });
 
         auto [dir, rpt] =
-            fall_n::solve::make_displacement_threshold_director<ModelT>(threshold);
+            fall_n::solve::pause_on_displacement<ModelT>(threshold);
         transition_report = rpt;
 
         auto verdict = dyn_a.step_n(200, dir);
-        CHECK(verdict == fall_n::solve::StepVerdict::Pause);
+        CHECK(verdict == fall_n::solve::StepVerdict::pause);
 
-        auto state = dyn_a.get_analysis_state();
+        auto state = dyn_a.handoff();
         phase_a_end_time = state.time;
         return state;
     });
 
     // Phase B: continue from Phase A state (same model, demonstrating
     // the AnalysisDirector state-threading pattern)
-    director.add_phase("nonlinear_dynamic", [&](const fall_n::solve::AnalysisState& prev) {
+    director.add_phase("nonlinear_dynamic", [&](const fall_n::solve::Handoff& prev) {
         CHECK(prev.displacement != nullptr);
         CHECK(prev.velocity != nullptr);
 
@@ -304,7 +304,7 @@ TEST_CASE("analysis director pipeline with a threshold transition") {
         dyn_b.set_initial_velocity(prev.velocity);
 
         dyn_b.step_n(5);
-        return dyn_b.get_analysis_state();
+        return dyn_b.handoff();
     });
 
     auto report = director.run();
@@ -312,7 +312,7 @@ TEST_CASE("analysis director pipeline with a threshold transition") {
     CHECK(report.all_succeeded());
     CHECK(report.phases.size() == 2);
     REQUIRE(transition_report != nullptr);
-    CHECK(transition_report->triggered);
+    CHECK(transition_report->fired);
     CHECK(phase_a_end_time > 0.0);
 }
 
@@ -353,13 +353,13 @@ TEST_CASE("exceedance report identifies the affected nodes") {
     // Step enough to get measurable displacement
     dyn.step_n(20);
 
-    auto state = dyn.get_analysis_state();
+    auto state = dyn.handoff();
     PetscReal max_u;
     VecNorm(state.displacement, NORM_INFINITY, &max_u);
 
     // Set threshold at half the max displacement — only some nodes exceed
     double threshold = max_u * 0.5;
-    auto exc_report = fall_n::solve::compute_exceedance_report(
+    auto exc_report = fall_n::solve::find_exceedance(
         domain, state.displacement, threshold);
 
     CHECK(exc_report.threshold == threshold);
@@ -371,8 +371,8 @@ TEST_CASE("exceedance report identifies the affected nodes") {
     // Nodes should be sorted descending
     bool sorted = true;
     for (std::size_t i = 1; i < exc_report.nodes.size(); ++i) {
-        if (exc_report.nodes[i].displacement_norm >
-            exc_report.nodes[i-1].displacement_norm) {
+        if (exc_report.nodes[i].norm >
+            exc_report.nodes[i-1].norm) {
             sorted = false;
             break;
         }
@@ -382,8 +382,8 @@ TEST_CASE("exceedance report identifies the affected nodes") {
     // No clamped node (x=0) should appear
     bool no_clamped = true;
     for (const auto& n : exc_report.nodes) {
-        if (n.node_id == 0 || n.node_id == 2 ||
-            n.node_id == 4 || n.node_id == 6) {
+        if (n.node == 0 || n.node == 2 ||
+            n.node == 4 || n.node == 6) {
             no_clamped = false;
             break;
         }
@@ -418,34 +418,34 @@ TEST_CASE("three-phase pipeline of preload, elastic dynamics and continuation") 
     DynA dyn_elastic{raw};
     DynA dyn_nl{raw};
 
-    std::shared_ptr<fall_n::solve::TransitionReport> trig_report;
+    std::shared_ptr<fall_n::solve::Trigger> trig_report;
 
     fall_n::solve::AnalysisDirector director;
 
     // Phase 1: static preload (gravity)
-    director.add_phase("preload", [&](const fall_n::solve::AnalysisState&) {
+    director.add_phase("preload", [&](const fall_n::solve::Handoff&) {
         nl_pre.solve_incremental(5);
-        return nl_pre.get_analysis_state();
+        return nl_pre.handoff();
     });
 
     // Phase 2: elastic dynamic with threshold-based pause
-    director.add_phase("elastic_dynamic", [&](const fall_n::solve::AnalysisState& prev) {
+    director.add_phase("elastic_dynamic", [&](const fall_n::solve::Handoff& prev) {
         if (prev.displacement)
             dyn_elastic.set_initial_displacement(prev.displacement);
         dyn_elastic.set_time_step(0.01);
 
         auto [dir, rpt] =
-            fall_n::solve::make_displacement_threshold_director<ModelT>(0.005);
+            fall_n::solve::pause_on_displacement<ModelT>(0.005);
         trig_report = rpt;
 
         auto verdict = dyn_elastic.step_n(50, dir);
         // May or may not trigger depending on load magnitude
         (void)verdict;
-        return dyn_elastic.get_analysis_state();
+        return dyn_elastic.handoff();
     });
 
     // Phase 3: continue from Phase 2 state
-    director.add_phase("nonlinear_dynamic", [&](const fall_n::solve::AnalysisState& prev) {
+    director.add_phase("nonlinear_dynamic", [&](const fall_n::solve::Handoff& prev) {
         if (prev.displacement)
             dyn_nl.set_initial_displacement(prev.displacement);
         if (prev.velocity)
@@ -453,7 +453,7 @@ TEST_CASE("three-phase pipeline of preload, elastic dynamics and continuation") 
         dyn_nl.set_time_step(0.01);
 
         dyn_nl.step_n(5);
-        return dyn_nl.get_analysis_state();
+        return dyn_nl.handoff();
     });
 
     auto report = director.run();
@@ -465,12 +465,12 @@ TEST_CASE("three-phase pipeline of preload, elastic dynamics and continuation") 
     CHECK(report.phases[2].name == "nonlinear_dynamic");
 
     // Preload should have displacement but no velocity
-    CHECK(report.phases[0].state.displacement != nullptr);
-    CHECK(report.phases[0].state.velocity == nullptr);
+    CHECK(report.phases[0].handoff.displacement != nullptr);
+    CHECK(report.phases[0].handoff.velocity == nullptr);
 
     // Dynamic phases should have both
-    CHECK(report.phases[2].state.displacement != nullptr);
-    CHECK(report.phases[2].state.velocity != nullptr);
+    CHECK(report.phases[2].handoff.displacement != nullptr);
+    CHECK(report.phases[2].handoff.velocity != nullptr);
 }
 
 
@@ -511,13 +511,13 @@ TEST_CASE("analysis completes when the threshold is not reached") {
     // Very high threshold — should never trigger
     const double high_threshold = 100.0;
     auto [director, report] =
-        fall_n::solve::make_displacement_threshold_director<ModelT>(high_threshold);
+        fall_n::solve::pause_on_displacement<ModelT>(high_threshold);
 
     // Run exactly 10 steps — should complete without pause
     auto verdict = dyn.step_n(10, director);
 
-    CHECK(verdict == fall_n::solve::StepVerdict::Continue);
-    CHECK(!report->triggered);
-    CHECK(report->trigger_time == 0.0);
-    CHECK(report->trigger_step == 0);
+    CHECK(verdict == fall_n::solve::StepVerdict::proceed);
+    CHECK(!report->fired);
+    CHECK(report->time == 0.0);
+    CHECK(report->step == 0);
 }

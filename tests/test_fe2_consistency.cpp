@@ -503,7 +503,7 @@ TEST_CASE("an elastic two-scale cantilever under end moments and axial force mat
     StructModel reference_model{reference_domain, elastic_beam_elements(reference_domain)};
     clamp_and_load(reference_model, tip_load);
     MacroSolver reference_solver{&reference_model};
-    reference_solver.set_incremental_logging(false);
+    reference_solver.set_log(false);
     REQUIRE(reference_solver.solve());
     const auto reference_tip =
         node_dofs(reference_model, static_cast<std::size_t>(kBeamElements));
@@ -527,7 +527,7 @@ TEST_CASE("an elastic two-scale cantilever under end moments and axial force mat
         make_elastic_evolver(coordinator.sub_models()[0]));
 
     MacroSolver solver{&model};
-    solver.set_incremental_logging(false);
+    solver.set_log(false);
     TwoScaleAnalysis analysis(
         solver,
         std::move(two_scale_model),

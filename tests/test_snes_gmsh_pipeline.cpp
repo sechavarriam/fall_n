@@ -179,7 +179,7 @@ static void test_1_gmsh_small_strain_linear() {
     nl.solve();
 
     auto reason = nl.converged_reason();
-    auto its    = nl.num_iterations();
+    auto its    = nl.num_iter();
 
     check(reason > 0, "SNES converged");
     check(its <= 2,   "Converged in ≤ 2 iterations (linear)");
@@ -218,7 +218,7 @@ static void test_2_gmsh_tl_svk() {
     nl.solve();
 
     auto reason = nl.converged_reason();
-    auto its    = nl.num_iterations();
+    auto its    = nl.num_iter();
 
     check(reason > 0, "SNES converged");
     std::cout << "  SNES iterations: " << its << "\n";
@@ -338,7 +338,7 @@ static void test_5_gmsh_ul_svk() {
         nl.solve();
 
         check(nl.converged_reason() > 0, "SNES converged (UL)");
-        std::cout << "  SNES iterations (UL): " << nl.num_iterations() << "\n";
+        std::cout << "  SNES iterations (UL): " << nl.num_iter() << "\n";
         ul_sol = extract_solution(M);
     }
 

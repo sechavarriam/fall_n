@@ -1173,7 +1173,7 @@ TEST_CASE("XFEM solid element in a displacement-control solve") {
     for (std::size_t node : {0ul, 1ul, 2ul, 3ul}) {
         model.fix_node(node);
     }
-    std::vector<fall_n::solve::DisplacementControl::PrescribedDOF> controls;
+    std::vector<fall_n::solve::DisplacementControl::Target> controls;
     for (std::size_t node : {4ul, 5ul, 6ul, 7ul}) {
         model.prescribe(node, 0, 0.0);
         model.prescribe(node, 1, 0.0);
@@ -1359,7 +1359,7 @@ void check_direct_tension_bvp(const fall_n::xfem::CohesiveParameters& law,
     // Only the standard displacement is held at the base. The enriched
     // degrees of freedom stay free on all eight nodes, since the exact
     // solution needs them on both sides of the plane.
-    std::vector<fall_n::solve::DisplacementControl::PrescribedDOF> controls;
+    std::vector<fall_n::solve::DisplacementControl::Target> controls;
     for (std::size_t node : {0ul, 1ul, 2ul, 3ul}) {
         model.prescribe(node, 0, 0.0);
         model.prescribe(node, 1, 0.0);

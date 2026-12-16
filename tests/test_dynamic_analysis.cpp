@@ -417,7 +417,7 @@ TEST_CASE("free vibration with generalized-alpha") {
     bool ok = dyn.solve(t_final, dt);
     REQUIRE(ok);
 
-    auto u_final = dyn.get_nodal_displacement(1);
+    auto u_final = dyn.nodal_displacement(1);
     double u_x_final = u_final[0];
 
     // At t = 1.5·T, for undamped vibration: u ≈ u₀·cos(ω·1.5T) = u₀·cos(3π) = −u₀
@@ -465,7 +465,7 @@ TEST_CASE("free vibration with Rayleigh damping") {
     bool ok = dyn.solve(t_final, dt);
     REQUIRE(ok);
 
-    auto u_final = dyn.get_nodal_displacement(1);
+    auto u_final = dyn.nodal_displacement(1);
     double u_x_final = u_final[0];
 
     // After 3 periods with moderate damping, amplitude should be
@@ -507,7 +507,7 @@ TEST_CASE("forced harmonic vibration") {
         bcs.add_load(std::move(fbc));
     }
 
-    dyn.set_boundary_conditions(bcs);
+    dyn.set_pattern(bcs);
 
     // Light damping to reach steady state faster
     dyn.set_rayleigh_damping(0.5, 0.0001);
@@ -519,7 +519,7 @@ TEST_CASE("forced harmonic vibration") {
     bool ok = dyn.solve(t_final, dt);
     REQUIRE(ok);
 
-    auto u_final = dyn.get_nodal_displacement(1);
+    auto u_final = dyn.nodal_displacement(1);
     double u_x = u_final[0];
 
     // Displacement should be non-zero (response to forcing)
@@ -568,10 +568,10 @@ TEST_CASE("PVD writer") {
 
 TEST_CASE("damping assemblers and mass method concepts") {
     // DampingAssembler is a callable
-    fall_n::solve::DampingAssembler da = fall_n::solve::rayleigh(1.0, 0.001);
+    fall_n::solve::Damping da = fall_n::solve::rayleigh(1.0, 0.001);
     CHECK(static_cast<bool>(da));
 
-    fall_n::solve::DampingAssembler da_none = fall_n::solve::none();
+    fall_n::solve::Damping da_none = fall_n::solve::none();
     CHECK(!static_cast<bool>(da_none));
 
     // ContinuumElement has mass methods (compile-time check)

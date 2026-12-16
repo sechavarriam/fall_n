@@ -515,10 +515,10 @@ BlockResult solve_block(Law law, const Mat3& F) {
     // node about 1e-10 off for this motion. Newton converges quadratically here, so a
     // tighter residual costs one more iteration and leaves only rounding; nodal forces are
     // of order E = 200, so 1e-12 is about 1e-14 relative.
-    fall_n::solve::NonlinearSolveProfile profile;
+    fall_n::solve::Profile profile;
     profile.rtol = 1.0e-12;
     profile.atol = 1.0e-12;
-    solver.set_solve_profiles({profile});
+    solver.set_profiles({profile});
     REQUIRE(solver.solve());
 
     BlockResult r;

@@ -69,7 +69,7 @@ template <typename AnalysisT>
     PetscNonlinearAnalysisBorderedAdapterSettings settings)
 {
     const double h = bounded_control_perturbation(p, settings);
-    auto column = analysis.create_global_vector();
+    auto column = analysis.make_vector();
 
     // Effective order: control_column_order wins; if left at the legacy
     //  value (2), use_central_difference is honored (false -> forward order 1).
@@ -78,18 +78,18 @@ template <typename AnalysisT>
     if (order == 2 && !settings.use_central_difference) order = 1;
 
     auto eval_at = [&](double pp, Vec out) {
-        analysis.revert_trial_state();
-        analysis.apply_incremental_control_parameter(pp);
-        analysis.evaluate_residual_at(unknowns, out);
+        analysis.revert();
+        analysis.apply_control(pp);
+        analysis.assemble_residual(unknowns, out);
     };
 
     if (order == 4) {
         // Central de 5 puntos O(h^4):
         //  (-R(p+2h) + 8R(p+h) - 8R(p-h) + R(p-2h)) / (12h)
-        auto rpp = analysis.create_global_vector();
-        auto rp = analysis.create_global_vector();
-        auto rm = analysis.create_global_vector();
-        auto rmm = analysis.create_global_vector();
+        auto rpp = analysis.make_vector();
+        auto rp = analysis.make_vector();
+        auto rm = analysis.make_vector();
+        auto rmm = analysis.make_vector();
         eval_at(p + 2.0 * h, rpp.get());
         eval_at(p + h, rp.get());
         eval_at(p - h, rm.get());
@@ -101,23 +101,23 @@ template <typename AnalysisT>
         FALL_N_PETSC_CHECK(VecAXPY(column.get(), 1.0, rmm.get()));
         FALL_N_PETSC_CHECK(VecScale(column.get(), 1.0 / (12.0 * h)));
     } else if (order == 2) {
-        auto r_plus = analysis.create_global_vector();
-        auto r_minus = analysis.create_global_vector();
+        auto r_plus = analysis.make_vector();
+        auto r_minus = analysis.make_vector();
         eval_at(p + h, r_plus.get());
         eval_at(p - h, r_minus.get());
         FALL_N_PETSC_CHECK(VecCopy(r_plus.get(), column.get()));
         FALL_N_PETSC_CHECK(VecAXPY(column.get(), -1.0, r_minus.get()));
         FALL_N_PETSC_CHECK(VecScale(column.get(), 0.5 / h));
     } else {  // order == 1, adelantada
-        auto r_plus = analysis.create_global_vector();
+        auto r_plus = analysis.make_vector();
         eval_at(p + h, r_plus.get());
         FALL_N_PETSC_CHECK(VecCopy(r_plus.get(), column.get()));
         FALL_N_PETSC_CHECK(VecAXPY(column.get(), -1.0, residual_at_p));
         FALL_N_PETSC_CHECK(VecScale(column.get(), 1.0 / h));
     }
 
-    analysis.revert_trial_state();
-    analysis.apply_incremental_control_parameter(p);
+    analysis.revert();
+    analysis.apply_control(p);
     return column;
 }
 
@@ -132,14 +132,14 @@ make_fixed_control_petsc_bordered_evaluation(
     PetscNonlinearAnalysisBorderedAdapterSettings settings = {})
 {
     PetscBorderedMixedControlEvaluation eval;
-    eval.residual = analysis.create_global_vector();
-    eval.tangent = analysis.create_tangent_matrix();
-    eval.constraint_gradient = analysis.create_global_vector();
+    eval.residual = analysis.make_vector();
+    eval.tangent = analysis.make_K_T();
+    eval.constraint_gradient = analysis.make_vector();
 
-    analysis.revert_trial_state();
-    analysis.apply_incremental_control_parameter(state.load_parameter);
-    analysis.evaluate_residual_at(state.unknowns, eval.residual.get());
-    analysis.evaluate_tangent_at(state.unknowns, eval.tangent.get());
+    analysis.revert();
+    analysis.apply_control(state.load_parameter);
+    analysis.assemble_residual(state.unknowns, eval.residual.get());
+    analysis.assemble_K_T(state.unknowns, eval.tangent.get());
     eval.load_column = detail::finite_difference_control_column(
         analysis,
         state.unknowns,
@@ -179,14 +179,14 @@ make_arc_length_petsc_bordered_evaluation(
     double regularization_mu_frac = 0.0)
 {
     PetscBorderedMixedControlEvaluation eval;
-    eval.residual = analysis.create_global_vector();
-    eval.tangent = analysis.create_tangent_matrix();
-    eval.constraint_gradient = analysis.create_global_vector();
+    eval.residual = analysis.make_vector();
+    eval.tangent = analysis.make_K_T();
+    eval.constraint_gradient = analysis.make_vector();
 
-    analysis.revert_trial_state();
-    analysis.apply_incremental_control_parameter(state.load_parameter);
-    analysis.evaluate_residual_at(state.unknowns, eval.residual.get());
-    analysis.evaluate_tangent_at(state.unknowns, eval.tangent.get());
+    analysis.revert();
+    analysis.apply_control(state.load_parameter);
+    analysis.assemble_residual(state.unknowns, eval.residual.get());
+    analysis.assemble_K_T(state.unknowns, eval.tangent.get());
     // Levenberg-Marquardt regularization of the K block of the bordered
     //  system:  K <- K + mu*I with mu = mu_frac*||diag(K)||.  It makes the
     //  bordered corrector solvable at the limit point (where K is
@@ -194,7 +194,7 @@ make_arc_length_petsc_bordered_evaluation(
     //  arc-length tracing with the regularization that crosses the limit
     //  point.
     if (regularization_mu_frac > 0.0) {
-        petsc::OwnedVec diag = analysis.create_global_vector();
+        petsc::OwnedVec diag = analysis.make_vector();
         FALL_N_PETSC_CHECK(MatGetDiagonal(eval.tangent.get(), diag.get()));
         PetscReal dn = 0.0;
         FALL_N_PETSC_CHECK(VecNorm(diag.get(), NORM_2, &dn));

@@ -3342,18 +3342,18 @@ run_reduced_rc_column_continuum_case_result_impl(
     }
 
     AnalysisT nl{&model};
-    nl.set_incremental_logging(spec.print_progress);
-    nl.set_solve_profiles(override_reduced_rc_divergence_tolerance(
+    nl.set_log(spec.print_progress);
+    nl.set_profiles(override_reduced_rc_divergence_tolerance(
         make_reduced_rc_validation_solve_profiles(spec.solver_policy_kind),
         spec.snes_divergence_tolerance));
-    nl.set_increment_predictor(
+    nl.set_predictor(
         make_reduced_rc_increment_predictor_settings(
             spec.predictor_policy_kind));
     if (has_embedded_rebars ||
         has_embedded_transverse_rebars ||
         has_uniform_axial_top_cap ||
         has_affine_bending_top_cap) {
-        nl.set_global_residual_hook(
+        nl.set_global_hook(
             [&coupling,
              &transverse_coupling,
              &top_cap_tie,
@@ -3432,20 +3432,20 @@ run_reduced_rc_column_continuum_case_result_impl(
     }
 
     {
-        using Adapt = typename AnalysisT::IncrementAdaptationSettings;
+        using Adapt = typename AnalysisT::StepOptions;
         const auto nominal_increment =
             1.0 / static_cast<double>(std::max(runtime_steps, 1));
-        nl.set_increment_adaptation(Adapt{
+        nl.set_step_options(Adapt{
             .enabled = true,
-            .min_increment_size =
+            .min_dt =
                 std::ldexp(nominal_increment, -(std::max(cfg.max_bisections, 0) + 3)),
-            .max_increment_size = nominal_increment,
-            .cutback_factor = 0.5,
-            .growth_factor = 1.15,
-            .max_cutbacks_per_step = std::max(8, cfg.max_bisections * 2),
-            .easy_newton_iterations = 6,
-            .difficult_newton_iterations = 12,
-            .easy_steps_before_growth = 2,
+            .max_dt = nominal_increment,
+            .cut_factor = 0.5,
+            .grow_factor = 1.15,
+            .max_cuts = std::max(8, cfg.max_bisections * 2),
+            .easy_iter = 6,
+            .hard_iter = 12,
+            .easy_steps = 2,
         });
     }
 
@@ -3615,79 +3615,79 @@ run_reduced_rc_column_continuum_case_result_impl(
             .reversal_index = trace_snapshot.reversal_index,
             .branch_step_index = trace_snapshot.branch_step_index,
             .accepted_substep_count =
-                nl.last_increment_step_diagnostics().accepted_substep_count,
+                nl.report().num_substeps,
             .max_bisection_level =
-                nl.last_increment_step_diagnostics().max_bisection_level,
+                nl.report().bisection_depth,
             .newton_iterations =
                 static_cast<double>(
-                    nl.last_increment_step_diagnostics().total_newton_iterations),
+                    nl.report().num_iter),
             .newton_iterations_per_substep =
-                nl.last_increment_step_diagnostics().accepted_substep_count > 0
+                nl.report().num_substeps > 0
                     ? static_cast<double>(
-                          nl.last_increment_step_diagnostics()
-                              .total_newton_iterations) /
+                          nl.report()
+                              .num_iter) /
                           static_cast<double>(
-                              nl.last_increment_step_diagnostics()
-                                  .accepted_substep_count)
+                              nl.report()
+                                  .num_substeps)
                     : 0.0,
             .solver_profile_attempt_count =
-                nl.last_increment_step_diagnostics().solver_profile_attempt_count,
+                nl.report().num_attempts,
             .solver_profile_label =
-                nl.last_increment_step_diagnostics().last_solver_profile_label,
+                nl.report().last_solver_profile_label,
             .solver_snes_type =
-                nl.last_increment_step_diagnostics().last_solver_snes_type,
+                nl.report().last_solver_snes_type,
             .solver_linesearch_type =
-                nl.last_increment_step_diagnostics()
+                nl.report()
                     .last_solver_linesearch_type,
             .solver_ksp_type =
-                nl.last_increment_step_diagnostics().last_solver_ksp_type,
+                nl.report().last_solver_ksp_type,
             .solver_pc_type =
-                nl.last_increment_step_diagnostics().last_solver_pc_type,
+                nl.report().last_solver_pc_type,
             .solver_ksp_rtol =
-                nl.last_increment_step_diagnostics().last_solver_ksp_rtol,
+                nl.report().last_solver_ksp_rtol,
             .solver_ksp_atol =
-                nl.last_increment_step_diagnostics().last_solver_ksp_atol,
+                nl.report().last_solver_ksp_atol,
             .solver_ksp_dtol =
-                nl.last_increment_step_diagnostics().last_solver_ksp_dtol,
+                nl.report().last_solver_ksp_dtol,
             .solver_ksp_max_iterations =
-                nl.last_increment_step_diagnostics()
+                nl.report()
                     .last_solver_ksp_max_iterations,
             .solver_ksp_reason =
-                nl.last_increment_step_diagnostics().last_solver_ksp_reason,
+                nl.report().last_solver_ksp_reason,
             .solver_ksp_iterations =
-                nl.last_increment_step_diagnostics()
+                nl.report()
                     .last_solver_ksp_iterations,
             .solver_factor_mat_ordering_type =
-                nl.last_increment_step_diagnostics()
+                nl.report()
                     .last_solver_factor_mat_ordering_type,
             .solver_factor_levels =
-                nl.last_increment_step_diagnostics()
+                nl.report()
                     .last_solver_factor_levels,
             .solver_factor_reuse_ordering =
-                nl.last_increment_step_diagnostics()
+                nl.report()
                     .last_solver_factor_reuse_ordering,
             .solver_factor_reuse_fill =
-                nl.last_increment_step_diagnostics()
+                nl.report()
                     .last_solver_factor_reuse_fill,
             .solver_ksp_reuse_preconditioner =
-                nl.last_increment_step_diagnostics()
+                nl.report()
                     .last_solver_ksp_reuse_preconditioner,
             .solver_snes_lag_preconditioner =
-                nl.last_increment_step_diagnostics()
+                nl.report()
                     .last_solver_snes_lag_preconditioner,
             .solver_snes_lag_jacobian =
-                nl.last_increment_step_diagnostics()
+                nl.report()
                     .last_solver_snes_lag_jacobian,
             .last_snes_reason =
-                nl.last_increment_step_diagnostics().last_snes_reason,
+                nl.report().last_snes_reason,
             .last_function_norm =
-                nl.last_increment_step_diagnostics().last_function_norm,
+                nl.report().last_function_norm,
             .accepted_by_small_residual_policy =
-                nl.last_increment_step_diagnostics()
-                    .accepted_by_small_residual_policy,
+                nl.report()
+                    .by_residual,
             .accepted_function_norm_threshold =
-                nl.last_increment_step_diagnostics()
-                    .accepted_function_norm_threshold,
+                nl.report()
+                    .residual_limit,
             .converged = converged,
         };
     };
@@ -3959,7 +3959,7 @@ run_reduced_rc_column_continuum_case_result_impl(
         //  IMPRESCINDIBLE: el cuasi-estatico lo aplica via nl.set_*_hook.  Sin
         //  esto la barra embebida queda DECOPLADA en el path dinamico (flota,
         //  no desarrolla fuerza) y solo el concreto carga -> sub-prediccion.
-        dyn.set_internal_residual_hook(
+        dyn.set_residual_hook(
             [&coupling, &transverse_coupling, &top_cap_tie, &affine_top_cap_tie,
              has_embedded_rebars, has_embedded_transverse_rebars,
              has_uniform_axial_top_cap, has_affine_bending_top_cap](
@@ -3976,7 +3976,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                     affine_top_cap_tie.add_to_global_residual(
                         u_local, residual_global, dm);
             });
-        dyn.set_internal_jacobian_hook(
+        dyn.set_jacobian_hook(
             [&coupling, &transverse_coupling, &top_cap_tie, &affine_top_cap_tie,
              has_embedded_rebars, has_embedded_transverse_rebars,
              has_uniform_axial_top_cap, has_affine_bending_top_cap](
@@ -4130,7 +4130,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                 int steps = 0, stable = 0;
                 double dbs = 0.0;
                 for (; steps < max_relax; ++steps) {
-                    if (dyn.step_n(1) != solve::StepVerdict::Continue) break;
+                    if (dyn.step_n(1) != solve::StepVerdict::proceed) break;
                     const double bs = extract_support_resultant_component(
                         model, support_reaction_nodes, 0);
                     dbs = std::abs(bs - bs_prev);
@@ -4139,7 +4139,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                                      "[trace] step=%d V=%.4f kN dV=%.3e vnorm=%.3e "
                                      "dt=%.2e drift=%.3fmm\n",
                                      steps, bs * 1.0e3, dbs, dyn.velocity_norm(),
-                                     dyn.get_time_step(), dr_drift * 1.0e3);
+                                     dyn.time_step(), dr_drift * 1.0e3);
                     }
                     // Kinetic damping opcional: resetea V en cada pico de ||v||
                     //  para drenar el momento (acelera el asentado si oscila).
@@ -4194,7 +4194,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                         (any_open ? n_open : n_closed) += 1;
                     }
                 }
-                hys << inc << "," << dyn.current_time() << "," << drift << ","
+                hys << inc << "," << dyn.time() << "," << drift << ","
                     << bs << "," << bs_c << "," << phase << "," << n_cracked
                     << "," << n_open << "," << n_closed << "," << max_open << "\n";
                 hys.flush();
@@ -4203,10 +4203,10 @@ run_reduced_rc_column_continuum_case_result_impl(
                 //  nodo de apoyo (debe ~=0) para detectar mecanismo/estado rancio.
                 double u_top = 0.0, u_base = 0.0;
                 if (trace > 0 && !top_face_nodes.empty()) {
-                    const auto ut = dyn.get_nodal_displacement(top_face_nodes.front());
+                    const auto ut = dyn.nodal_displacement(top_face_nodes.front());
                     if (!ut.empty()) u_top = ut[0];
                     if (!support_reaction_nodes.empty()) {
-                        const auto ub = dyn.get_nodal_displacement(
+                        const auto ub = dyn.nodal_displacement(
                             support_reaction_nodes.front());
                         if (!ub.empty()) u_base = ub[0];
                     }
@@ -4225,7 +4225,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                 // Rota la historia (u_pp<-u_prev<-u_now, drifts) para el predictor
                 //  tangente del siguiente incremento.
                 if (predict) {
-                    Vec u_now = dyn.displacement();
+                    Vec u_now = dyn.solution();
                     if (pred_prev) {
                         if (!pred_pp) VecDuplicate(pred_prev, &pred_pp);
                         VecCopy(pred_prev, pred_pp);
@@ -4345,7 +4345,7 @@ run_reduced_rc_column_continuum_case_result_impl(
         dyn.setup();
         dyn.set_time_step(dt);
         const auto verdict = dyn.step_to(T);
-        const bool ok = (verdict == solve::StepVerdict::Continue);
+        const bool ok = (verdict == solve::StepVerdict::proceed);
 
         result.completed_successfully = ok;
         result.solve_summary.termination_reason =
@@ -4428,14 +4428,14 @@ run_reduced_rc_column_continuum_case_result_impl(
             aset.control_column_order =
                 static_cast<int>(envd("KOBATHE_ARCLEN_FD_ORDER", 2.0));
 
-            petsc::OwnedVec u0 = nl.create_global_vector();
-            petsc::OwnedVec u_prev = nl.create_global_vector();
-            petsc::OwnedVec u_prev2 = nl.create_global_vector();  // predictor 2º orden
-            petsc::OwnedVec u_pred = nl.create_global_vector();
-            petsc::OwnedVec dir_u = nl.create_global_vector();
-            petsc::OwnedVec curv_u = nl.create_global_vector();   // curvatura
+            petsc::OwnedVec u0 = nl.make_vector();
+            petsc::OwnedVec u_prev = nl.make_vector();
+            petsc::OwnedVec u_prev2 = nl.make_vector();  // predictor 2º orden
+            petsc::OwnedVec u_pred = nl.make_vector();
+            petsc::OwnedVec dir_u = nl.make_vector();
+            petsc::OwnedVec curv_u = nl.make_vector();   // curvatura
             VecSet(u0.get(), 0.0);
-            double p0 = nl.current_time();
+            double p0 = nl.time();
             double p_prev = p0, p_prev2 = p0;
             bool have_prev = false;
             int n_accept = 0;  // >=2 habilita el predictor cuadrático
@@ -4548,7 +4548,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                     res.residual_norm <= arclen_accept_floor &&
                     res.constraint_abs <= 1.0e-6;
                 if (advanced && (res.converged() || at_floor)) {
-                    nl.accept_external_solution_step(res.unknowns.get(),
+                    nl.accept(res.unknowns.get(),
                                                      res.load_parameter);
                     // Corre la historia de 3 puntos (predictor 2º orden).
                     VecCopy(u_prev.get(), u_prev2.get());
@@ -4582,7 +4582,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                             res.constraint_abs,
                             static_cast<int>(res.last_ksp_reason));
                     }
-                    nl.revert_trial_state();
+                    nl.revert();
                     ds *= 0.5;  // el kernel ya regularizó mu por iteración
                     if (ds < ds_min) {
                         ds = ds_min;
@@ -4865,7 +4865,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                 static_cast<int>(envd("KOBATHE_LM_REVSUBN", 3.0));
 
             int istep = 0, n_noconv = 0;
-            double prev_p = nl.current_time();
+            double prev_p = nl.time();
             double prev_drift =
                 target_drift_at(cfg, control_path.lateral_progress(prev_p));
             int last_dir = 0, since_rev = 1 << 20;
@@ -4949,7 +4949,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                 const double ca_vtarget = envd("KOBATHE_CA_VTARGET", 0.0);
                 const double ca_wzz = envd("KOBATHE_CA_WZZ", 0.0);
 
-                const auto nlchk = nl.capture_checkpoint();
+                const auto nlchk = nl.checkpoint();
                 const auto schk = solver.capture_state();
                 const auto rec0 = record_sizes();
                 const double rp_prev_p = prev_p, rp_prev_drift = prev_drift;
@@ -5028,7 +5028,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                         .mu0 = 0.0, .grow = 1.0, .drop = 1.0, .mu_min = 0.0};
                     solver.set_config(c);
                     solver.set_regularization(r);
-                    nl.restore_checkpoint(nlchk);
+                    nl.restore(nlchk);
                     solver.restore_state(schk);
                     truncate_records(rec0);
                     double wp = rp_prev_p, wd = rp_prev_drift;
@@ -5062,12 +5062,12 @@ run_reduced_rc_column_continuum_case_result_impl(
                         if (casw) {
                             //  Máquina adaptativa por candidato dentro de la
                             //  ventana (espejo del lazo principal).
-                            const auto nlchk2 = nl.capture_checkpoint();
+                            const auto nlchk2 = nl.checkpoint();
                             const auto schk2 = solver.capture_state();
                             const auto rec2 = record_sizes();
                             rk = run_step(wp, pk, nsubk);
                             if (!rk.converged && aw_newton) {
-                                nl.restore_checkpoint(nlchk2);
+                                nl.restore(nlchk2);
                                 solver.restore_state(schk2);
                                 truncate_records(rec2);
                                 solver.set_config(c);
@@ -5079,7 +5079,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                             }
                             for (int lad = 1;
                                  !rk.converged && lad <= aladder; ++lad) {
-                                nl.restore_checkpoint(nlchk2);
+                                nl.restore(nlchk2);
                                 solver.restore_state(schk2);
                                 truncate_records(rec2);
                                 rk = run_step(wp, pk, nsubk * (1 << lad));
@@ -5670,7 +5670,7 @@ run_reduced_rc_column_continuum_case_result_impl(
 
                 //  Deja el estado en el checkpoint y el solver en su
                 //  configuración base (el replay no continúa el protocolo).
-                nl.restore_checkpoint(nlchk);
+                nl.restore(nlchk);
                 solver.restore_state(schk);
                 truncate_records(rec0);
                 solver.set_config(lmcfg);
@@ -5734,12 +5734,12 @@ run_reduced_rc_column_continuum_case_result_impl(
                     //  del LM es INCONDICIONAL (el trinquete de fisura avanza
                     //  sobre su rama), así que se restaura el estado pre-paso
                     //  antes de que TAO resuelva y comitee SU solución.
-                    const auto nlchk = nl.capture_checkpoint();
+                    const auto nlchk = nl.checkpoint();
                     const auto schk = solver.capture_state();
                     const auto rec0 = record_sizes();
                     res = run_step(prev_p, p, nsub);
                     VecCopy(solver.last_iterate(), u_lm.get());
-                    nl.restore_checkpoint(nlchk);
+                    nl.restore(nlchk);
                     solver.restore_state(schk);
                     truncate_records(rec0);
                     tao->set_initial_guess(u_lm.get());
@@ -5754,7 +5754,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                         //  cuenca espuria; si aun así no mejora el residuo,
                         //  se reproduce el paso TAO original.
                         VecCopy(tao->last_iterate(), u_lm.get());
-                        nl.restore_checkpoint(nlchk);
+                        nl.restore(nlchk);
                         solver.restore_state(schk);
                         truncate_records(rec0);
                         solver.set_solution(u_lm.get());
@@ -5763,7 +5763,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                             res = res_pol;
                             engine = "tao+lm";
                         } else {
-                            nl.restore_checkpoint(nlchk);
+                            nl.restore(nlchk);
                             solver.restore_state(schk);
                             truncate_records(rec0);
                             tao->set_initial_guess(u_lm.get());
@@ -5779,7 +5779,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                     //  solución se registra como raíz espuria, se restaura el
                     //  estado pre-paso (el commit ya avanzó el trinquete) y se
                     //  re-resuelve deflactado.
-                    const auto nlchk = nl.capture_checkpoint();
+                    const auto nlchk = nl.checkpoint();
                     const auto schk = solver.capture_state();
                     const auto rec0 = record_sizes();
                     double bs_first = 0.0;  // |V| del intento base (sin raíces)
@@ -5818,7 +5818,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                                     istep, bs_try, bs_first, res.residual,
                                     res_first.residual);
                                 solver.clear_spurious_roots();
-                                nl.restore_checkpoint(nlchk);
+                                nl.restore(nlchk);
                                 solver.restore_state(schk);
                                 truncate_records(rec0);
                                 res = run_step(prev_p, p, nsub);
@@ -5832,7 +5832,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                             istep, p, bs_try, defl_spike, env_ref,
                             defl_retries + 1, defl_maxretry);
                         solver.register_spurious_root(solver.last_iterate());
-                        nl.restore_checkpoint(nlchk);
+                        nl.restore(nlchk);
                         solver.restore_state(schk);
                         truncate_records(rec0);
                         ++defl_retries;
@@ -5842,12 +5842,12 @@ run_reduced_rc_column_continuum_case_result_impl(
                     //  checkpoint por paso; transición Newton->LM al fallar;
                     //  escalera de bisección antes del piso; regreso LM->
                     //  Newton tras la racha limpia.
-                    const auto nlchk = nl.capture_checkpoint();
+                    const auto nlchk = nl.checkpoint();
                     const auto schk = solver.capture_state();
                     const auto rec0 = record_sizes();
                     res = run_step(prev_p, p, nsub);
                     if (!res.converged && asw_newton_mode) {
-                        nl.restore_checkpoint(nlchk);
+                        nl.restore(nlchk);
                         solver.restore_state(schk);
                         truncate_records(rec0);
                         solver.set_config(lmcfg);
@@ -5862,7 +5862,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                     }
                     for (int lad = 1;
                          !res.converged && lad <= asw_ladder; ++lad) {
-                        nl.restore_checkpoint(nlchk);
+                        nl.restore(nlchk);
                         solver.restore_state(schk);
                         truncate_records(rec0);
                         const int nsub_lad = nsub * (1 << lad);
@@ -5933,12 +5933,12 @@ run_reduced_rc_column_continuum_case_result_impl(
         }
 
         for (const auto target : targets) {
-            const double delta = target - nl.current_time();
+            const double delta = target - nl.time();
             if (delta <= 1.0e-14) {
                 continue;
             }
-            nl.set_increment_size(delta);
-            if (nl.step_to(target) != solve::StepVerdict::Continue) {
+            nl.set_time_step(delta);
+            if (nl.step_to(target) != solve::StepVerdict::proceed) {
                 return false;
             }
             if (base_shear_threshold_exceeded) {
@@ -5950,7 +5950,7 @@ run_reduced_rc_column_continuum_case_result_impl(
 
     result.completed_successfully = solve_outcome;
     {
-        const auto& diagnostics = nl.last_increment_step_diagnostics();
+        const auto& diagnostics = nl.report();
         // Persist the last incremental-solve diagnostics in the result so the
         // benchmark manifest can explain *how* a case failed, not just that it
         // failed. This is especially important for promoted/experimental paths
@@ -5971,15 +5971,15 @@ run_reduced_rc_column_continuum_case_result_impl(
                 result.control_state_records.empty()
                     ? 0
                     : result.control_state_records.back().runtime_step,
-            .failed_attempt_count = diagnostics.failed_attempt_count,
+            .failed_attempt_count = diagnostics.num_failures,
             .solver_profile_attempt_count =
-                diagnostics.solver_profile_attempt_count,
+                diagnostics.num_attempts,
             .last_snes_reason = diagnostics.last_snes_reason,
             .last_function_norm = diagnostics.last_function_norm,
             .accepted_by_small_residual_policy =
-                diagnostics.accepted_by_small_residual_policy,
+                diagnostics.by_residual,
             .accepted_function_norm_threshold =
-                diagnostics.accepted_function_norm_threshold,
+                diagnostics.residual_limit,
             .last_attempt_p_start = diagnostics.last_attempt_p_start,
             .last_attempt_p_target = diagnostics.last_attempt_p_target,
             .last_solver_profile_label = diagnostics.last_solver_profile_label,

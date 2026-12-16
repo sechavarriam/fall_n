@@ -1526,29 +1526,29 @@ int run_beam_trial(const Options& options)
         }
     };
     BeamAnalysis analysis{&model};
-    analysis.set_global_residual_hook(coupling_residual_hook);
+    analysis.set_global_hook(coupling_residual_hook);
     analysis.set_jacobian_hook(coupling_jacobian_hook);
-    analysis.set_incremental_logging(options.incremental_logging);
+    analysis.set_log(options.incremental_logging);
     // Escalera de perfiles SNES compartida por el cuasi-estatico y por la
     // continuacion quasistatic-dynamic (set_nonlinear_solve_profiles).
-    std::vector<fall_n::solve::NonlinearSolveProfile> solve_profiles;
+    std::vector<fall_n::solve::Profile> solve_profiles;
     {
-        auto tune = [&](fall_n::solve::NonlinearSolveProfile profile) {
-            profile.max_iterations =
+        auto tune = [&](fall_n::solve::Profile profile) {
+            profile.max_iter =
                 std::max(options.solver_max_iterations, 20);
             profile.atol = 1.0e-9;
             profile.rtol = 1.0e-9;
-            profile.divergence_tolerance = 1.0e12;
-            profile.small_residual_acceptance.profile_atol_multiplier =
+            profile.dtol = 1.0e12;
+            profile.acceptance.atol_factor =
                 10.0;
-            profile.small_residual_acceptance.accept_diverged_dtol = true;
-            profile.small_residual_acceptance.accept_diverged_line_search =
+            profile.acceptance.accept_diverged_dtol = true;
+            profile.acceptance.accept_diverged_line_search =
                 true;
-            profile.small_residual_acceptance.accept_diverged_max_it = true;
-            profile.small_residual_acceptance.accept_diverged_tr_delta =
+            profile.acceptance.accept_diverged_max_it = true;
+            profile.acceptance.accept_diverged_tr_delta =
                 true;
-            profile.linear_tuning.factor_reuse_ordering = true;
-            profile.linear_tuning.factor_reuse_fill = true;
+            profile.linear_tuning.reuse_ordering = true;
+            profile.linear_tuning.reuse_fill = true;
             return profile;
         };
         auto& profiles = solve_profiles;
@@ -1580,21 +1580,21 @@ int run_beam_trial(const Options& options)
             throw std::invalid_argument(
                 "Unsupported solver profile: " + token);
         }
-        analysis.set_solve_profiles(profiles);
+        analysis.set_profiles(profiles);
     }
     const int steps = std::max(options.steps, 1);
     if (options.adaptive_increments) {
-        typename BeamAnalysis::IncrementAdaptationSettings adaptation{};
+        typename BeamAnalysis::StepOptions adaptation{};
         adaptation.enabled = true;
-        adaptation.min_increment_size =
+        adaptation.min_dt =
             1.0 / static_cast<double>(std::max(steps * 2048, 1));
-        adaptation.max_increment_size =
+        adaptation.max_dt =
             1.0 / static_cast<double>(std::max(steps, 1));
-        adaptation.max_cutbacks_per_step = 10;
-        adaptation.easy_newton_iterations = 8;
-        adaptation.difficult_newton_iterations = 24;
-        adaptation.easy_steps_before_growth = 3;
-        analysis.set_increment_adaptation(adaptation);
+        adaptation.max_cuts = 10;
+        adaptation.easy_iter = 8;
+        adaptation.hard_iter = 24;
+        adaptation.easy_steps = 3;
+        analysis.set_step_options(adaptation);
     }
 
     // registros
@@ -1720,7 +1720,7 @@ int run_beam_trial(const Options& options)
             }
         }
         const auto& diagnostics =
-            analysis.last_increment_step_diagnostics();
+            analysis.report();
         return BeamRow{
             .step = step,
             .p = p,
@@ -1729,11 +1729,11 @@ int run_beam_trial(const Options& options)
             .max_abs_steel_stress_mpa = max_steel,
             .max_host_damage = max_damage,
             .damaged_host_points = damaged,
-            .accepted_substeps = diagnostics.accepted_substep_count,
+            .accepted_substeps = diagnostics.num_substeps,
             .total_newton_iterations =
-                diagnostics.total_newton_iterations,
-            .failed_attempts = diagnostics.failed_attempt_count,
-            .max_bisection_level = diagnostics.max_bisection_level,
+                diagnostics.num_iter,
+            .failed_attempts = diagnostics.num_failures,
+            .max_bisection_level = diagnostics.bisection_depth,
             .residual_norm = diagnostics.last_function_norm,
             .solver_profile_label =
                 diagnostics.last_solver_profile_label,
@@ -1843,7 +1843,7 @@ int run_beam_trial(const Options& options)
             steps,
             std::max(options.max_bisections, 0),
             std::move(scheme));
-        analysis.set_increment_size(nominal);
+        analysis.set_time_step(nominal);
         auto sample = [&]() {
             const auto& row =
                 mixed_candidate.step > 0 ? mixed_candidate : rows.back();
@@ -1940,7 +1940,7 @@ int run_beam_trial(const Options& options)
                 static_cast<double>(guard_index) /
                     static_cast<double>(steps));
             const double p_try = std::min(p_done + dp, guard);
-            const auto analysis_checkpoint = analysis.capture_checkpoint();
+            const auto analysis_checkpoint = analysis.checkpoint();
             const auto solver_state = solver.capture_state();
             const auto res = solver.advance_to(p_try);
             lm_stats.total_iterations += res.iterations;
@@ -1970,7 +1970,7 @@ int run_beam_trial(const Options& options)
                 dp = std::min(nominal, 2.0 * dp);
                 continue;
             }
-            analysis.restore_checkpoint(analysis_checkpoint);
+            analysis.restore(analysis_checkpoint);
             solver.restore_state(solver_state);
             ++lm_stats.cutbacks;
             ++failed_since_accept;
@@ -2048,8 +2048,8 @@ int run_beam_trial(const Options& options)
             throw std::invalid_argument("--dyn-density must be > 0.");
         }
         BeamDynamics dynamics{&model};
-        dynamics.set_internal_residual_hook(coupling_residual_hook);
-        dynamics.set_internal_jacobian_hook(coupling_jacobian_hook);
+        dynamics.set_residual_hook(coupling_residual_hook);
+        dynamics.set_jacobian_hook(coupling_jacobian_hook);
 
         // masa: hormigon en el solido (ShiftedHeavisideSolidElement, masa
         // consistente), acero en barras y estribos; los puentes XFEM no
@@ -2123,7 +2123,7 @@ int run_beam_trial(const Options& options)
         // aceleracion media (beta 1/4, gamma 1/2 = alpha2 con
         // alpha_m = alpha_f = 1, sin disipacion algoritmica; rho_inf no
         // aplica). PETSc no trae un TS Newmark propio.
-        TS ts = dynamics.get_ts();
+        TS ts = dynamics.ts();
         qsd_stats.integrator = normalized_token(options.dyn_integrator);
         if (qsd_stats.integrator == "alpha2") {
             TSAlpha2SetRadius(ts, std::clamp(options.dyn_rho_inf, 0.0, 1.0));
@@ -2141,10 +2141,10 @@ int run_beam_trial(const Options& options)
         TSSetExactFinalTime(ts, TS_EXACTFINALTIME_MATCHSTEP);
         TSSetMaxSNESFailures(ts, 1);            // cada fallo aflora al driver
         TSSetErrorIfStepFails(ts, PETSC_FALSE); // step() devuelve false
-        dynamics.set_nonlinear_solve_profiles(solve_profiles);
+        dynamics.set_profiles(solve_profiles);
         // el commit del historial se hace en el driver, en t_{n+1} y con
         // u_D(t_{n+1}) (el post-paso interno lo haria con u_D de la etapa).
-        dynamics.set_auto_commit(false);
+        dynamics.set_commit_rule(false);
 
         const double ramp_seconds = options.dyn_ramp_seconds;
         auto ramp_progress = [ramp_seconds](double t) {
@@ -2191,7 +2191,7 @@ int run_beam_trial(const Options& options)
             return static_cast<double>(norm);
         };
         const std::size_t profile_count = std::max<std::size_t>(
-            dynamics.nonlinear_solve_profiles().size(), 1);
+            dynamics.profiles().size(), 1);
 
         const double t_tol = 1.0e-9 * ramp_seconds;
         double t_done = 0.0;
@@ -2208,8 +2208,8 @@ int run_beam_trial(const Options& options)
             const double guard = std::min(
                 ramp_seconds, static_cast<double>(guard_index) * guard_dt);
             const double dt_try = std::min(dt, guard - t_done);
-            const auto checkpoint = dynamics.capture_checkpoint();
-            dynamics.set_active_nonlinear_solve_profile_index(profile_index);
+            const auto checkpoint = dynamics.checkpoint();
+            dynamics.select_profile(profile_index);
             dynamics.set_time_step(dt_try);
             const bool converged = dynamics.step();
             const int iterations_now = snes_iterations_total();
@@ -2218,14 +2218,14 @@ int run_beam_trial(const Options& options)
             qsd_stats.total_iterations += attempt_iterations;
             iterations_mark = iterations_now;
             if (converged) {
-                t_done = dynamics.current_time();
+                t_done = dynamics.time();
                 const bool at_guard = t_done >= guard - t_tol;
                 const double p_row = std::min(
                     at_guard ? guard / ramp_seconds : t_done / ramp_seconds,
                     1.0);
                 // estado coherente en t_{n+1}: u_D(t_{n+1}) + commit
                 apply_load_line_deflection(p_row, &model);
-                dynamics.commit_trial_state();
+                dynamics.commit();
                 ++qsd_stats.accepted_steps;
                 BeamRow row = make_row(qsd_stats.accepted_steps, p_row, model);
                 row.accepted_substeps = 1;
@@ -2235,7 +2235,7 @@ int run_beam_trial(const Options& options)
                     std::lround(std::log2(dt_nominal / dt)));
                 row.residual_norm = last_residual_norm();
                 row.solver_profile_label =
-                    dynamics.active_nonlinear_solve_profile().label;
+                    dynamics.profile().label;
                 record(row);
                 // auditoria cuasi-estatica: W_ext = integral de la reaccion
                 // por el incremento de deflexion (trapecio) frente a la
@@ -2292,7 +2292,7 @@ int run_beam_trial(const Options& options)
                      << " ts=" << TSConvergedReasons[ts_reason];
                 return text.str();
             }();
-            dynamics.restore_checkpoint(checkpoint);
+            dynamics.restore(checkpoint);
             ++failed_since_accept;
             ++qsd_stats.failed_attempts;
             if (profile_index + 1 < profile_count) {
@@ -2360,7 +2360,7 @@ int run_beam_trial(const Options& options)
     }
     {
         const auto& diagnostics =
-            analysis.last_increment_step_diagnostics();
+            analysis.report();
         std::ofstream manifest(options.output_dir / "beam_manifest.json");
         manifest << std::setprecision(12) << "{\n"
                  << "  \"driver_kind\": \"bresler_scordelis_three_point_beam\",\n"
@@ -2461,13 +2461,13 @@ int run_beam_trial(const Options& options)
                      << "  },\n";
         }
         manifest << "  \"accepted_substeps\": "
-                 << diagnostics.accepted_substep_count << ",\n"
+                 << diagnostics.num_substeps << ",\n"
                  << "  \"total_newton_iterations\": "
-                 << diagnostics.total_newton_iterations << ",\n"
+                 << diagnostics.num_iter << ",\n"
                  << "  \"failed_attempts\": "
-                 << diagnostics.failed_attempt_count << ",\n"
+                 << diagnostics.num_failures << ",\n"
                  << "  \"max_bisection_level\": "
-                 << diagnostics.max_bisection_level << ",\n"
+                 << diagnostics.bisection_depth << ",\n"
                  << "  \"wall_seconds\": " << wall_s << ",\n"
                  << "  \"argv\": [";
         // Rutas de Windows: la barra invertida y la comilla se escapan

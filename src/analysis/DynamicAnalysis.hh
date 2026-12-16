@@ -130,14 +130,14 @@ private:
     // ── System matrices ────────────────────────────────────────────────
     petsc::OwnedMat M_{};    // Mass matrix (assembled once at setup, constant)
     petsc::OwnedMat C_{};    // Damping matrix (optional, assembled at setup)
-    petsc::OwnedMat J_{};    // Jacobian work matrix: a·M + v·C + K_t(u)
+    petsc::OwnedMat K_eff_{};    // Jacobian work matrix: a·M + v·C + K_t(u)
     petsc::OwnedMat K0_{};   // Initial stiffness (for Rayleigh damping)
 
     // ── System vectors ─────────────────────────────────────────────────
-    petsc::OwnedVec U_{};       // Global displacement
-    petsc::OwnedVec V_{};       // Global velocity
-    petsc::OwnedVec F_work_{};  // Work vector for residual assembly
-    petsc::OwnedVec f_ext_work_{}; // Pre-allocated work vector for f_ext
+    petsc::OwnedVec u_{};       // Global displacement
+    petsc::OwnedVec v_{};       // Global velocity
+    petsc::OwnedVec r_{};  // Work vector for residual assembly
+    petsc::OwnedVec f_ext_{}; // Pre-allocated work vector for f_ext
 
     bool is_setup_{false};
 
@@ -155,7 +155,7 @@ private:
     PrescribedEvaluator prescribed_evaluator_;
 
     // Damping assembler
-    solve::DampingAssembler damping_assembler_;
+    solve::Damping damping_;
 
     // Post-step monitor callback (legacy interface)
     using MonitorCallback = std::function<void(PetscInt step, double t, Vec u, Vec v)>;
@@ -168,11 +168,11 @@ private:
         std::function<void(Vec u_local, Vec residual_global, DM dm)>;
     using InternalJacobianHook =
         std::function<void(Vec u_local, Mat jacobian, DM dm)>;
-    InternalResidualHook internal_residual_hook_;
-    InternalJacobianHook internal_jacobian_hook_;
+    InternalResidualHook residual_hook_;
+    InternalJacobianHook jacobian_hook_;
 
     // Observer pipeline (new interface — replaces monitor_callback_ when set)
-    solve::detail::ObserverCallback<ModelT> observer_callback_;
+    solve::detail::Callbacks<ModelT> observer_;
 
     // Step director for condition-based breakpoints (optional)
     solve::StepDirector<ModelT> director_;
@@ -181,21 +181,21 @@ private:
     // both report the same converged step.
     PetscInt last_post_step_{-1};
     double   last_post_time_{-std::numeric_limits<double>::infinity()};
-    bool     auto_commit_{true};
-    bool     observer_notifications_enabled_{true};
-    std::vector<solve::NonlinearSolveProfile> nonlinear_solve_profiles_{};
-    std::size_t active_nonlinear_solve_profile_index_{0};
+    bool     commit_rule_{true};
+    bool     notify_{true};
+    std::vector<solve::Profile> profiles_{};
+    std::size_t profile_index_{0};
 
     // Ground motion influence vectors (one per direction with ground motion)
-    struct GroundMotionInfo {
+    struct GroundMotion {
         std::size_t direction;
-        bc::TimeFunction accel_fn;
+        bc::TimeFunction acceleration;
         petsc::OwnedVec influence;   // M·ĝ_dir (precomputed)
     };
-    std::vector<GroundMotionInfo> ground_motions_;
+    std::vector<GroundMotion> ground_motions_;
 
 public:
-    struct SolverCheckpoint {
+    struct Checkpoint {
         typename ModelT::checkpoint_type model{};
         petsc::OwnedVec displacement{};
         petsc::OwnedVec velocity{};
@@ -204,7 +204,7 @@ public:
         double   time_step{0.0};
     };
 
-    using checkpoint_type = SolverCheckpoint;
+    using checkpoint_type = Checkpoint;
 
 private:
 
@@ -218,34 +218,34 @@ private:
         // Reusable scratch buffers for I2Function / I2Jacobian element
         // assembly. Resized lazily; capacity preserved across TS steps to
         // avoid heap thrash inside the time-integration hot path.
-        std::vector<Eigen::VectorXd> elem_dofs_scratch{};
-        std::vector<Eigen::VectorXd> elem_f_scratch{};
-        std::vector<Eigen::MatrixXd> elem_K_scratch{};
+        std::vector<Eigen::VectorXd> u_e{};
+        std::vector<Eigen::VectorXd> f_e{};
+        std::vector<Eigen::MatrixXd> K_e{};
     };
     Context ctx_{};
 
-    [[nodiscard]] const std::vector<solve::NonlinearSolveProfile>&
-    active_nonlinear_solve_profiles_() const noexcept
+    [[nodiscard]] const std::vector<solve::Profile>&
+    active_profiles() const noexcept
     {
-        return solve::detail::active_nonlinear_solve_profiles(nonlinear_solve_profiles_);
+        return solve::detail::active_profiles(profiles_);
     }
 
-    [[nodiscard]] const solve::NonlinearSolveProfile&
-    active_nonlinear_solve_profile_() const noexcept
+    [[nodiscard]] const solve::Profile&
+    active_profile() const noexcept
     {
-        return solve::detail::select_nonlinear_solve_profile(
-            nonlinear_solve_profiles_,
-            active_nonlinear_solve_profile_index_);
+        return solve::detail::select_profile(
+            profiles_,
+            profile_index_);
     }
 
-    void apply_active_nonlinear_solve_profile_()
+    void apply_profile()
     {
         SNES snes{nullptr};
         FALL_N_PETSC_CHECK(TSGetSNES(ts_, &snes));
         if (snes != nullptr) {
             fall_n::apply_nonlinear_solve_profile(
                 snes,
-                active_nonlinear_solve_profile_());
+                active_profile());
         }
     }
 
@@ -305,8 +305,8 @@ private:
         const auto num_elems = model->elements().size();
 
         // Reuse persistent scratch buffers (capacity preserved across calls)
-        auto& elem_dofs = ctx->elem_dofs_scratch;
-        auto& elem_f    = ctx->elem_f_scratch;
+        auto& elem_dofs = ctx->u_e;
+        auto& elem_f    = ctx->f_e;
         elem_dofs.resize(num_elems);
         elem_f   .resize(num_elems);
 
@@ -337,8 +337,8 @@ private:
 
         // ── 1b. F += penalty coupling forces (bar to host, end caps) ──
         //  Required: without them an embedded bar is uncoupled.
-        if (self->internal_residual_hook_) {
-            self->internal_residual_hook_(u_local, F, dm);
+        if (self->residual_hook_) {
+            self->residual_hook_(u_local, F, dm);
             FALL_N_PETSC_CHECK(VecAssemblyBegin(F));
             FALL_N_PETSC_CHECK(VecAssemblyEnd(F));
         }
@@ -354,14 +354,14 @@ private:
         // ── 4. F −= f_ext(t) ────────────────────────────────────────
         //  Uses pre-allocated work vector to avoid per-step allocation.
         if (self->force_evaluator_) {
-            FALL_N_PETSC_CHECK(VecSet(self->f_ext_work_, 0.0));
-            self->force_evaluator_(t, self->f_ext_work_);
-            FALL_N_PETSC_CHECK(VecAXPY(F, -1.0, self->f_ext_work_));
+            FALL_N_PETSC_CHECK(VecSet(self->f_ext_, 0.0));
+            self->force_evaluator_(t, self->f_ext_);
+            FALL_N_PETSC_CHECK(VecAXPY(F, -1.0, self->f_ext_));
         }
 
         // ── 5. F −= ground motion pseudo-forces: −M·ĝ·a_g(t) ───────
         for (const auto& gm : self->ground_motions_) {
-            double ag = gm.accel_fn(t);
+            double ag = gm.acceleration(t);
             // f_pseudo = M · influence_vector (precomputed)
             // F += ag * M·ĝ  (note: influence = M·ĝ already)
             FALL_N_PETSC_CHECK(VecAXPY(F, ag, gm.influence));
@@ -411,8 +411,8 @@ private:
         const auto num_elems = model->elements().size();
 
         // Reuse persistent scratch buffers (capacity preserved across calls)
-        auto& elem_dofs = ctx->elem_dofs_scratch;
-        auto& elem_K    = ctx->elem_K_scratch;
+        auto& elem_dofs = ctx->u_e;
+        auto& elem_K    = ctx->K_e;
         elem_dofs.resize(num_elems);
         elem_K   .resize(num_elems);
 
@@ -447,8 +447,8 @@ private:
         // ── 3. J += tangent of the penalty coupling (bar to host, end caps) ──
         //  Added last: it brings bar-to-host nonzeros outside the patterns of M and C,
         //  so adding it before step 2 would break the MatAXPY calls.
-        if (self->internal_jacobian_hook_) {
-            self->internal_jacobian_hook_(u_local, J_mat, dm);
+        if (self->jacobian_hook_) {
+            self->jacobian_hook_(u_local, J_mat, dm);
             FALL_N_PETSC_CHECK(MatAssemblyBegin(J_mat, MAT_FINAL_ASSEMBLY));
             FALL_N_PETSC_CHECK(MatAssemblyEnd(J_mat, MAT_FINAL_ASSEMBLY));
         }
@@ -467,12 +467,12 @@ private:
             auto* self = static_cast<Context*>(ctx_ptr)->self;
             Vec V;
             FALL_N_PETSC_CHECK(TS2GetSolution(ts, &U, &V));
-            self->post_step_(step, t, U, V);
+            self->post_step(step, t, U, V);
         });
         PetscFunctionReturn(status);
     }
 
-    void sync_model_state_from_solution_(Vec U) {
+    void sync_model(Vec U) {
         DM dm = model_->dm();
 
         Vec scratch;
@@ -486,14 +486,14 @@ private:
         DMRestoreLocalVector(dm, &scratch);
     }
 
-    void commit_material_state_from_solution_(Vec U) {
-        sync_model_state_from_solution_(U);
+    void commit_materials(Vec U) {
+        sync_model(U);
         for (auto& element : model_->elements()) {
             element.commit(model_->displacement());
         }
     }
 
-    void revert_state_() {
+    void revert_materials() {
         for (auto& element : model_->elements()) {
             element.revert();
         }
@@ -511,7 +511,7 @@ private:
     //    3. Observer notification
     //    4. Legacy monitor callback
 
-    void post_step_(PetscInt step, double t, Vec U, Vec V) {
+    void post_step(PetscInt step, double t, Vec U, Vec V) {
 
         if (step == last_post_step_ && std::abs(t - last_post_time_) < 1e-14) {
             return;
@@ -520,18 +520,18 @@ private:
         last_post_step_ = step;
         last_post_time_ = t;
 
-        sync_model_state_from_solution_(U);
+        sync_model(U);
 
-        if (auto_commit_) {
-            commit_material_state_from_solution_(U);
+        if (commit_rule_) {
+            commit_materials(U);
         }
 
-        if (observer_notifications_enabled_ && observer_callback_.on_step) {
+        if (notify_ && observer_.on_step) {
             solve::StepEvent ev{step, t, U, V};
-            observer_callback_.on_step(ev, *model_);
+            observer_.on_step(ev, *model_);
         }
 
-        if (observer_notifications_enabled_ && monitor_callback_) {
+        if (notify_ && monitor_callback_) {
             monitor_callback_(step, t, U, V);
         }
     }
@@ -541,7 +541,7 @@ private:
     //  Assemble initial stiffness (for Rayleigh damping)
     // =================================================================
 
-    void assemble_initial_stiffness() {
+    void assemble_K_0() {
         FALL_N_PETSC_CHECK(DMCreateMatrix(model_->dm(), K0_.ptr()));
         FALL_N_PETSC_CHECK(MatSetOption(K0_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
         FALL_N_PETSC_CHECK(MatZeroEntries(K0_));
@@ -556,7 +556,7 @@ private:
     //  Setup ground motion influence vectors
     // =================================================================
 
-    void setup_ground_motion_influence() {
+    void setup_excitation() {
         DM dm = model_->dm();
 
         for (auto& gm : ground_motions_) {
@@ -598,10 +598,10 @@ public:
     // =================================================================
 
     /// Get the underlying model.
-    auto get_model() const { return model_; }
+    auto model() const { return model_; }
 
     /// Get the PETSc TS handle (for advanced configuration).
-    TS get_ts() const { return ts_; }
+    TS ts() const { return ts_; }
 
     /// Declare the nonlinear solve profiles used by the SNES embedded in TS.
     ///
@@ -611,42 +611,42 @@ public:
     /// is the same one used by NonlinearAnalysis, so future quasi-Newton,
     /// trust-region, or least-squares-style strategies can be introduced in a
     /// consistent way across quasi-static and dynamic paths.
-    void set_nonlinear_solve_profiles(
-        std::vector<solve::NonlinearSolveProfile> profiles)
+    void set_profiles(
+        std::vector<solve::Profile> profiles)
     {
-        nonlinear_solve_profiles_ = std::move(profiles);
+        profiles_ = std::move(profiles);
         if (is_setup_) {
-            apply_active_nonlinear_solve_profile_();
+            apply_profile();
         }
     }
 
-    [[nodiscard]] const std::vector<solve::NonlinearSolveProfile>&
-    nonlinear_solve_profiles() const noexcept
+    [[nodiscard]] const std::vector<solve::Profile>&
+    profiles() const noexcept
     {
-        return active_nonlinear_solve_profiles_();
+        return active_profiles();
     }
 
-    void set_active_nonlinear_solve_profile_index(std::size_t index)
+    void select_profile(std::size_t index)
     {
-        active_nonlinear_solve_profile_index_ = index;
+        profile_index_ = index;
         if (is_setup_) {
-            apply_active_nonlinear_solve_profile_();
+            apply_profile();
         }
     }
 
     [[nodiscard]] std::size_t
-    active_nonlinear_solve_profile_index() const noexcept
+    profile_index() const noexcept
     {
-        const auto& profiles = active_nonlinear_solve_profiles_();
-        return std::min(active_nonlinear_solve_profile_index_,
+        const auto& profiles = active_profiles();
+        return std::min(profile_index_,
                         profiles.empty() ? std::size_t{0}
                                          : profiles.size() - 1);
     }
 
-    [[nodiscard]] const solve::NonlinearSolveProfile&
-    active_nonlinear_solve_profile() const noexcept
+    [[nodiscard]] const solve::Profile&
+    profile() const noexcept
     {
-        return active_nonlinear_solve_profile_();
+        return active_profile();
     }
 
     /// Set density uniformly on all elements.
@@ -663,17 +663,17 @@ public:
 
     /// Set Rayleigh damping:  C = α·M + β·K₀
     void set_rayleigh_damping(double alpha_M, double beta_K) {
-        damping_assembler_ = solve::rayleigh(alpha_M, beta_K);
+        damping_ = solve::rayleigh(alpha_M, beta_K);
     }
 
     /// Set damping from two frequencies and a single ratio.
     void set_rayleigh_damping(double omega1, double omega2, double xi) {
-        damping_assembler_ = solve::rayleigh_from_single_ratio(omega1, omega2, xi);
+        damping_ = solve::rayleigh_from_single_ratio(omega1, omega2, xi);
     }
 
     /// Set custom damping assembler.
-    void set_damping(solve::DampingAssembler da) {
-        damping_assembler_ = std::move(da);
+    void set_damping(solve::Damping da) {
+        damping_ = std::move(da);
     }
 
     /// Rebuild damping and ground-motion pseudo-force carriers after a
@@ -683,15 +683,15 @@ public:
     /// the cached seismic influence vectors M*g_dir.  Keeping this refresh
     /// explicit makes benchmark-level mass-policy audits reproducible without
     /// weakening the default setup path.
-    void refresh_inertial_operators_after_mass_edit()
+    void refresh_mass_terms()
     {
         if (!is_setup_) {
             throw std::runtime_error(
                 "refresh_inertial_operators_after_mass_edit() requires setup().");
         }
-        if (damping_assembler_) {
+        if (damping_) {
             if (!K0_) {
-                assemble_initial_stiffness();
+                assemble_K_0();
             }
             if (!C_) {
                 FALL_N_PETSC_CHECK(DMCreateMatrix(model_->dm(), C_.ptr()));
@@ -699,10 +699,10 @@ public:
                     C_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
             }
             FALL_N_PETSC_CHECK(MatZeroEntries(C_));
-            damping_assembler_(M_, K0_, C_);
+            damping_(M_, K0_, C_);
         }
         if (!ground_motions_.empty()) {
-            setup_ground_motion_influence();
+            setup_excitation();
         }
     }
 
@@ -726,7 +726,7 @@ public:
     ///
     /// Convenience method that creates force and prescribed evaluators
     /// from the BC set.
-    void set_boundary_conditions(const bc::Pattern<dim>& bcs) {
+    void set_pattern(const bc::Pattern<dim>& bcs) {
         // Force evaluator: evaluate all NodalForceBCs at time t
         if (!bcs.loads().empty()) {
             force_evaluator_ = [this, &bcs](double t, Vec f_ext_global) {
@@ -762,12 +762,12 @@ public:
 
     /// Displacement-dependent residual hook, added to the global residual after
     /// f_int (penalty coupling of embedded bars and end caps).
-    void set_internal_residual_hook(InternalResidualHook h) {
-        internal_residual_hook_ = std::move(h);
+    void set_residual_hook(InternalResidualHook h) {
+        residual_hook_ = std::move(h);
     }
     /// Displacement-dependent Jacobian hook, added to J after K_T + a M + v C.
-    void set_internal_jacobian_hook(InternalJacobianHook h) {
-        internal_jacobian_hook_ = std::move(h);
+    void set_jacobian_hook(InternalJacobianHook h) {
+        jacobian_hook_ = std::move(h);
     }
 
     /// Register an observer pipeline.
@@ -776,15 +776,15 @@ public:
     /// plus lifecycle hooks (on_analysis_start, on_analysis_end).
     /// Any observer-like object (CompositeObserver, DynamicObserverList, or
     /// any class with the three methods) can be passed via make_observer_callback.
-    void set_observer(solve::detail::ObserverCallback<ModelT> obs) {
-        observer_callback_ = std::move(obs);
+    void set_observer(solve::detail::Callbacks<ModelT> obs) {
+        observer_ = std::move(obs);
     }
 
     /// Convenience: register any observer-like object directly.
     /// The object must outlive the analysis.
     template <typename Obs>
     void set_observer(Obs& obs) {
-        observer_callback_ = solve::detail::make_observer_callback<ModelT>(obs);
+        observer_ = solve::detail::make_callbacks<ModelT>(obs);
     }
 
 
@@ -799,16 +799,16 @@ public:
         DM dm = model_->dm();
 
         // ── Create vectors (if not already set by set_initial_conditions) ──
-        if (!U_) {
-            FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, U_.ptr()));
-            FALL_N_PETSC_CHECK(VecSet(U_, 0.0));
+        if (!u_) {
+            FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, u_.ptr()));
+            FALL_N_PETSC_CHECK(VecSet(u_, 0.0));
         }
-        if (!V_) {
-            FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, V_.ptr()));
-            FALL_N_PETSC_CHECK(VecSet(V_, 0.0));
+        if (!v_) {
+            FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, v_.ptr()));
+            FALL_N_PETSC_CHECK(VecSet(v_, 0.0));
         }
-        FALL_N_PETSC_CHECK(VecDuplicate(U_, F_work_.ptr()));
-        FALL_N_PETSC_CHECK(VecDuplicate(U_, f_ext_work_.ptr()));
+        FALL_N_PETSC_CHECK(VecDuplicate(u_, r_.ptr()));
+        FALL_N_PETSC_CHECK(VecDuplicate(u_, f_ext_.ptr()));
 
         // ── Assemble mass matrix ─────────────────────────────────────
         FALL_N_PETSC_CHECK(DMCreateMatrix(dm, M_.ptr()));
@@ -816,37 +816,37 @@ public:
         model_->assemble_mass(M_);
 
         // ── Assemble damping matrix (if damping is configured) ───────
-        if (damping_assembler_) {
+        if (damping_) {
             // Need initial stiffness for Rayleigh damping
-            if (!K0_) assemble_initial_stiffness();
+            if (!K0_) assemble_K_0();
 
             FALL_N_PETSC_CHECK(DMCreateMatrix(dm, C_.ptr()));
             FALL_N_PETSC_CHECK(MatSetOption(C_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
-            damping_assembler_(M_, K0_, C_);
+            damping_(M_, K0_, C_);
         }
 
         // ── Setup ground motion pseudo-force vectors ─────────────────
         if (!ground_motions_.empty()) {
-            setup_ground_motion_influence();
+            setup_excitation();
         }
 
         // ── Create Jacobian matrix ───────────────────────────────────
-        FALL_N_PETSC_CHECK(DMCreateMatrix(dm, J_.ptr()));
-        FALL_N_PETSC_CHECK(MatSetOption(J_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
+        FALL_N_PETSC_CHECK(DMCreateMatrix(dm, K_eff_.ptr()));
+        FALL_N_PETSC_CHECK(MatSetOption(K_eff_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
 
         // ── Register TS callbacks ────────────────────────────────────
         ctx_ = {this, model_};
 
-        FALL_N_PETSC_CHECK(TSSetI2Function(ts_, F_work_, I2Function, &ctx_));
-        FALL_N_PETSC_CHECK(TSSetI2Jacobian(ts_, J_, J_, I2Jacobian, &ctx_));
+        FALL_N_PETSC_CHECK(TSSetI2Function(ts_, r_, I2Function, &ctx_));
+        FALL_N_PETSC_CHECK(TSSetI2Jacobian(ts_, K_eff_, K_eff_, I2Jacobian, &ctx_));
         FALL_N_PETSC_CHECK(TSMonitorSet(ts_, Monitor, &ctx_, nullptr));
 
         // ── Set initial solution ─────────────────────────────────────
-        FALL_N_PETSC_CHECK(TS2SetSolution(ts_, U_, V_));
+        FALL_N_PETSC_CHECK(TS2SetSolution(ts_, u_, v_));
 
         // ── Apply TS options from command line ───────────────────────
         FALL_N_PETSC_CHECK(TSSetFromOptions(ts_));
-        apply_active_nonlinear_solve_profile_();
+        apply_profile();
 
         is_setup_ = true;
         timer_.stop("setup");
@@ -859,30 +859,30 @@ public:
 
     /// Set initial displacement (global vector).
     void set_initial_displacement(Vec u0_global) {
-        if (!U_) {
+        if (!u_) {
             DM dm = model_->dm();
-            FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, U_.ptr()));
+            FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, u_.ptr()));
         }
-        FALL_N_PETSC_CHECK(VecCopy(u0_global, U_));
+        FALL_N_PETSC_CHECK(VecCopy(u0_global, u_));
     }
 
     /// Set initial velocity (global vector).
     void set_initial_velocity(Vec v0_global) {
-        if (!V_) {
+        if (!v_) {
             DM dm = model_->dm();
-            FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, V_.ptr()));
+            FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, v_.ptr()));
         }
-        FALL_N_PETSC_CHECK(VecCopy(v0_global, V_));
+        FALL_N_PETSC_CHECK(VecCopy(v0_global, v_));
     }
 
     /// Set initial conditions from a BoundaryConditionSet.
     void set_initial_conditions(const bc::Pattern<dim>& bcs) {
         DM dm = model_->dm();
 
-        if (!U_) FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, U_.ptr()));
-        if (!V_) FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, V_.ptr()));
-        FALL_N_PETSC_CHECK(VecSet(U_, 0.0));
-        FALL_N_PETSC_CHECK(VecSet(V_, 0.0));
+        if (!u_) FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, u_.ptr()));
+        if (!v_) FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, v_.ptr()));
+        FALL_N_PETSC_CHECK(VecSet(u_, 0.0));
+        FALL_N_PETSC_CHECK(VecSet(v_, 0.0));
 
         // Apply ICs in local space, then scatter to global
         Vec u_local, v_local;
@@ -894,8 +894,8 @@ public:
         bcs.apply_initial_displacement(u_local, *model_);
         bcs.apply_initial_velocity(v_local, *model_);
 
-        DMLocalToGlobal(dm, u_local, INSERT_VALUES, U_);
-        DMLocalToGlobal(dm, v_local, INSERT_VALUES, V_);
+        DMLocalToGlobal(dm, u_local, INSERT_VALUES, u_);
+        DMLocalToGlobal(dm, v_local, INSERT_VALUES, v_);
 
         DMRestoreLocalVector(dm, &u_local);
         DMRestoreLocalVector(dm, &v_local);
@@ -922,8 +922,8 @@ public:
         // Reset to ITERATING and allow one additional step.
         // Also ensure max_time is large enough to not block the step.
         FALL_N_PETSC_CHECK(TSSetConvergedReason(ts_, TS_CONVERGED_ITERATING));
-        FALL_N_PETSC_CHECK(TSSetMaxSteps(ts_, current_step() + 1));
-        FALL_N_PETSC_CHECK(TSSetMaxTime(ts_, current_time() + 100.0 * get_time_step()));
+        FALL_N_PETSC_CHECK(TSSetMaxSteps(ts_, num_steps() + 1));
+        FALL_N_PETSC_CHECK(TSSetMaxTime(ts_, time() + 100.0 * time_step()));
         FALL_N_PETSC_CHECK(TSStep(ts_));
 
         PetscInt  sn;
@@ -932,7 +932,7 @@ public:
         FALL_N_PETSC_CHECK(TSGetStepNumber(ts_, &sn));
         FALL_N_PETSC_CHECK(TSGetTime(ts_, &t));
         FALL_N_PETSC_CHECK(TS2GetSolution(ts_, &U_cur, &V_cur));
-        post_step_(sn, static_cast<double>(t), U_cur, V_cur);
+        post_step(sn, static_cast<double>(t), U_cur, V_cur);
 
         TSConvergedReason reason;
         FALL_N_PETSC_CHECK(TSGetConvergedReason(ts_, &reason));
@@ -964,9 +964,9 @@ public:
         FALL_N_PETSC_CHECK(TSSetMaxTime(ts_, t_target));
         FALL_N_PETSC_CHECK(TSSetExactFinalTime(ts_, TS_EXACTFINALTIME_MATCHSTEP));
 
-        while (current_time() < t_target - 1e-14) {
+        while (time() < t_target - 1e-14) {
             if (!step()) {
-                return solve::StepVerdict::Stop;
+                return solve::StepVerdict::stop;
             }
 
             PetscInt  sn;
@@ -980,12 +980,12 @@ public:
             if (director) {
                 solve::StepEvent ev{sn, static_cast<double>(t), U_cur, V_cur};
                 auto verdict = director(ev, *model_);
-                if (verdict != solve::StepVerdict::Continue) {
+                if (verdict != solve::StepVerdict::proceed) {
                     return verdict;
                 }
             }
         }
-        return solve::StepVerdict::Continue;
+        return solve::StepVerdict::proceed;
     }
 
     /// Advance exactly n time steps, respecting the StepDirector if set.
@@ -1003,7 +1003,7 @@ public:
 
         for (int i = 0; i < n; ++i) {
             if (!step()) {
-                return solve::StepVerdict::Stop;
+                return solve::StepVerdict::stop;
             }
 
             PetscInt  sn;
@@ -1016,12 +1016,12 @@ public:
             if (director) {
                 solve::StepEvent ev{sn, static_cast<double>(t), U_cur, V_cur};
                 auto verdict = director(ev, *model_);
-                if (verdict != solve::StepVerdict::Continue) {
+                if (verdict != solve::StepVerdict::proceed) {
                     return verdict;
                 }
             }
         }
-        return solve::StepVerdict::Continue;
+        return solve::StepVerdict::proceed;
     }
 
 
@@ -1035,7 +1035,7 @@ public:
     }
 
     /// Get the current time step size.
-    double get_time_step() const {
+    double time_step() const {
         PetscReal dt;
         TSGetTimeStep(ts_, &dt);
         return dt;
@@ -1044,7 +1044,7 @@ public:
     /// Change the TS type at runtime. Only second-order types work (the analysis
     /// registers I2Function and I2Jacobian), e.g. TSALPHA2. The TS must be set up
     /// again after changing the type.
-    void set_integration_method(TSType type) {
+    void set_integrator(TSType type) {
         FALL_N_PETSC_CHECK(TSSetType(ts_, type));
     }
 
@@ -1053,59 +1053,59 @@ public:
         director_ = std::move(dir);
     }
 
-    void set_auto_commit(bool enabled) { auto_commit_ = enabled; }
-    [[nodiscard]] bool auto_commit() const noexcept { return auto_commit_; }
+    void set_commit_rule(bool enabled) { commit_rule_ = enabled; }
+    [[nodiscard]] bool commit_rule() const noexcept { return commit_rule_; }
 
     void set_observer_notifications(bool enabled) {
-        observer_notifications_enabled_ = enabled;
+        notify_ = enabled;
     }
 
-    void commit_trial_state() {
+    void commit() {
         Vec U_cur, V_cur;
         FALL_N_PETSC_CHECK(TS2GetSolution(ts_, &U_cur, &V_cur));
-        sync_model_state_from_solution_(U_cur);
-        commit_material_state_from_solution_(U_cur);
+        sync_model(U_cur);
+        commit_materials(U_cur);
         model_->update_strains();
     }
 
-    [[nodiscard]] checkpoint_type capture_checkpoint() const {
+    [[nodiscard]] checkpoint_type checkpoint() const {
         checkpoint_type checkpoint;
 
-        if (U_) {
-            FALL_N_PETSC_CHECK(VecDuplicate(U_.get(),
+        if (u_) {
+            FALL_N_PETSC_CHECK(VecDuplicate(u_.get(),
                                             checkpoint.displacement.ptr()));
-            FALL_N_PETSC_CHECK(VecCopy(U_.get(),
+            FALL_N_PETSC_CHECK(VecCopy(u_.get(),
                                        checkpoint.displacement.get()));
         }
 
-        if (V_) {
-            FALL_N_PETSC_CHECK(VecDuplicate(V_.get(),
+        if (v_) {
+            FALL_N_PETSC_CHECK(VecDuplicate(v_.get(),
                                             checkpoint.velocity.ptr()));
-            FALL_N_PETSC_CHECK(VecCopy(V_.get(),
+            FALL_N_PETSC_CHECK(VecCopy(v_.get(),
                                        checkpoint.velocity.get()));
         }
 
         checkpoint.model = model_->checkpoint();
-        checkpoint.time = current_time();
-        checkpoint.step = current_step();
-        checkpoint.time_step = get_time_step();
+        checkpoint.time = time();
+        checkpoint.step = num_steps();
+        checkpoint.time_step = time_step();
         return checkpoint;
     }
 
-    void restore_checkpoint(const checkpoint_type& checkpoint) {
+    void restore(const checkpoint_type& checkpoint) {
         setup();
-        revert_state_();
+        revert_materials();
         model_->restore(checkpoint.model);
 
-        if (checkpoint.displacement && U_) {
-            FALL_N_PETSC_CHECK(VecCopy(checkpoint.displacement.get(), U_.get()));
+        if (checkpoint.displacement && u_) {
+            FALL_N_PETSC_CHECK(VecCopy(checkpoint.displacement.get(), u_.get()));
         }
 
-        if (checkpoint.velocity && V_) {
-            FALL_N_PETSC_CHECK(VecCopy(checkpoint.velocity.get(), V_.get()));
+        if (checkpoint.velocity && v_) {
+            FALL_N_PETSC_CHECK(VecCopy(checkpoint.velocity.get(), v_.get()));
         }
 
-        FALL_N_PETSC_CHECK(TS2SetSolution(ts_, U_, V_));
+        FALL_N_PETSC_CHECK(TS2SetSolution(ts_, u_, v_));
         FALL_N_PETSC_CHECK(TSSetTime(ts_, checkpoint.time));
         FALL_N_PETSC_CHECK(TSSetStepNumber(ts_, checkpoint.step));
         FALL_N_PETSC_CHECK(TSSetTimeStep(ts_, checkpoint.time_step));
@@ -1137,11 +1137,11 @@ public:
             t_final, dt);
 
         // ── Observer: on_analysis_start ──────────────────────────────
-        if (observer_callback_.on_start)
-            observer_callback_.on_start(*model_);
+        if (observer_.on_start)
+            observer_.on_start(*model_);
 
         timer_.start("solve");
-        FALL_N_PETSC_CHECK(TSSolve(ts_, U_));
+        FALL_N_PETSC_CHECK(TSSolve(ts_, u_));
         timer_.stop("solve");
 
         TSConvergedReason reason;
@@ -1162,15 +1162,15 @@ public:
         {
             DM dm = model_->dm();
             VecSet(model_->displacement(), 0.0);
-            FALL_N_PETSC_CHECK(DMGlobalToLocalBegin(dm, U_, INSERT_VALUES, model_->displacement()));
-            FALL_N_PETSC_CHECK(DMGlobalToLocalEnd(dm, U_, INSERT_VALUES, model_->displacement()));
+            FALL_N_PETSC_CHECK(DMGlobalToLocalBegin(dm, u_, INSERT_VALUES, model_->displacement()));
+            FALL_N_PETSC_CHECK(DMGlobalToLocalEnd(dm, u_, INSERT_VALUES, model_->displacement()));
             VecAXPY(model_->displacement(), 1.0, model_->prescribed());
         }
         timer_.stop("post");
 
         // ── Observer: on_analysis_end ────────────────────────────────
-        if (observer_callback_.on_end)
-            observer_callback_.on_end(*model_);
+        if (observer_.on_end)
+            observer_.on_end(*model_);
 
         return (reason >= 0);
     }
@@ -1185,10 +1185,10 @@ public:
         FALL_N_PETSC_CHECK(TSSetExactFinalTime(ts_, TS_EXACTFINALTIME_MATCHSTEP));
 
         // ── Observer: on_analysis_start ──────────────────────────────
-        if (observer_callback_.on_start)
-            observer_callback_.on_start(*model_);
+        if (observer_.on_start)
+            observer_.on_start(*model_);
 
-        FALL_N_PETSC_CHECK(TSSolve(ts_, U_));
+        FALL_N_PETSC_CHECK(TSSolve(ts_, u_));
 
         TSConvergedReason reason;
         FALL_N_PETSC_CHECK(TSGetConvergedReason(ts_, &reason));
@@ -1197,14 +1197,14 @@ public:
         {
             DM dm = model_->dm();
             VecSet(model_->displacement(), 0.0);
-            FALL_N_PETSC_CHECK(DMGlobalToLocalBegin(dm, U_, INSERT_VALUES, model_->displacement()));
-            FALL_N_PETSC_CHECK(DMGlobalToLocalEnd(dm, U_, INSERT_VALUES, model_->displacement()));
+            FALL_N_PETSC_CHECK(DMGlobalToLocalBegin(dm, u_, INSERT_VALUES, model_->displacement()));
+            FALL_N_PETSC_CHECK(DMGlobalToLocalEnd(dm, u_, INSERT_VALUES, model_->displacement()));
             VecAXPY(model_->displacement(), 1.0, model_->imposed_solution());
         }
 
         // ── Observer: on_analysis_end ────────────────────────────────
-        if (observer_callback_.on_end)
-            observer_callback_.on_end(*model_);
+        if (observer_.on_end)
+            observer_.on_end(*model_);
 
         return (reason >= 0);
     }
@@ -1214,8 +1214,8 @@ public:
     //  Post-solve access
     // =================================================================
 
-    Vec displacement()  const { return U_; }
-    Vec velocity()      const { return V_; }
+    Vec solution()  const { return u_; }
+    Vec velocity()      const { return v_; }
     Mat mass_matrix()   const { return M_; }
     Mat damping_matrix() const { return C_; }
 
@@ -1227,21 +1227,21 @@ public:
     /// convergence indicator when relaxing a held prescription to a static
     /// equilibrium. Returns 0 if there is no mass/velocity yet.
     [[nodiscard]] double kinetic_energy() const {
-        if (!V_ || !M_) return 0.0;
+        if (!v_ || !M_) return 0.0;
         Vec tmp = nullptr;
-        FALL_N_PETSC_CHECK(VecDuplicate(V_.get(), &tmp));
-        FALL_N_PETSC_CHECK(MatMult(M_, V_.get(), tmp));
+        FALL_N_PETSC_CHECK(VecDuplicate(v_.get(), &tmp));
+        FALL_N_PETSC_CHECK(MatMult(M_, v_.get(), tmp));
         PetscScalar ke = 0.0;
-        FALL_N_PETSC_CHECK(VecDot(V_.get(), tmp, &ke));
+        FALL_N_PETSC_CHECK(VecDot(v_.get(), tmp, &ke));
         FALL_N_PETSC_CHECK(VecDestroy(&tmp));
         return 0.5 * PetscRealPart(ke);
     }
 
     /// L2 norm of the current global velocity.
     [[nodiscard]] double velocity_norm() const {
-        if (!V_) return 0.0;
+        if (!v_) return 0.0;
         PetscReal n = 0.0;
-        FALL_N_PETSC_CHECK(VecNorm(V_.get(), NORM_2, &n));
+        FALL_N_PETSC_CHECK(VecNorm(v_.get(), NORM_2, &n));
         return static_cast<double>(n);
     }
 
@@ -1253,10 +1253,10 @@ public:
         setup();
         Vec U_cur = nullptr, V_cur = nullptr;
         FALL_N_PETSC_CHECK(TS2GetSolution(ts_, &U_cur, &V_cur));
-        if (U_cur != U_.get())
-            FALL_N_PETSC_CHECK(VecCopy(U_cur, U_.get()));
-        FALL_N_PETSC_CHECK(VecZeroEntries(V_.get()));
-        FALL_N_PETSC_CHECK(TS2SetSolution(ts_, U_.get(), V_.get()));
+        if (U_cur != u_.get())
+            FALL_N_PETSC_CHECK(VecCopy(U_cur, u_.get()));
+        FALL_N_PETSC_CHECK(VecZeroEntries(v_.get()));
+        FALL_N_PETSC_CHECK(TS2SetSolution(ts_, u_.get(), v_.get()));
         FALL_N_PETSC_CHECK(TSRestartStep(ts_));
     }
 
@@ -1267,9 +1267,9 @@ public:
     /// spurious higher-force equilibrium at load reversals.
     void set_displacement(Vec U_ext) {
         setup();
-        FALL_N_PETSC_CHECK(VecCopy(U_ext, U_.get()));
-        FALL_N_PETSC_CHECK(VecZeroEntries(V_.get()));
-        FALL_N_PETSC_CHECK(TS2SetSolution(ts_, U_.get(), V_.get()));
+        FALL_N_PETSC_CHECK(VecCopy(U_ext, u_.get()));
+        FALL_N_PETSC_CHECK(VecZeroEntries(v_.get()));
+        FALL_N_PETSC_CHECK(TS2SetSolution(ts_, u_.get(), v_.get()));
         FALL_N_PETSC_CHECK(TSRestartStep(ts_));
     }
 
@@ -1277,27 +1277,27 @@ public:
           util::Timer& timer()       { return timer_; }
 
     /// Get current time from TS.
-    double current_time() const {
+    double time() const {
         PetscReal t;
         TSGetTime(ts_, &t);
         return t;
     }
 
     /// Get current step number from TS.
-    PetscInt current_step() const {
+    PetscInt num_steps() const {
         PetscInt s;
         TSGetStepNumber(ts_, &s);
         return s;
     }
 
     /// Get the displacement at a specific node (from current global U_).
-    std::vector<double> get_nodal_displacement(std::size_t node_id) const {
+    std::vector<double> nodal_displacement(std::size_t node_id) const {
         DM dm = model_->dm();
         Vec u_local;
         DMGetLocalVector(dm, &u_local);
         VecSet(u_local, 0.0);
-        FALL_N_PETSC_CHECK(DMGlobalToLocalBegin(dm, U_, INSERT_VALUES, u_local));
-        FALL_N_PETSC_CHECK(DMGlobalToLocalEnd(dm, U_, INSERT_VALUES, u_local));
+        FALL_N_PETSC_CHECK(DMGlobalToLocalBegin(dm, u_, INSERT_VALUES, u_local));
+        FALL_N_PETSC_CHECK(DMGlobalToLocalEnd(dm, u_, INSERT_VALUES, u_local));
         VecAXPY(u_local, 1.0, model_->prescribed());
 
         const auto& node = model_->domain().node(node_id);
@@ -1312,12 +1312,12 @@ public:
 
     /// Get a snapshot of the current analysis state.
     /// The returned Vecs are borrowed — valid only while this object lives.
-    solve::AnalysisState get_analysis_state() const {
-        return solve::AnalysisState{
-            .displacement = U_,
-            .velocity     = V_,
-            .time         = current_time(),
-            .step         = current_step()
+    solve::Handoff handoff() const {
+        return solve::Handoff{
+            .displacement = u_,
+            .velocity     = v_,
+            .time         = time(),
+            .step         = num_steps()
         };
     }
 

@@ -191,15 +191,15 @@ make_mixed_control_arc_record(
 template <typename SolverT>
 void set_solver_increment_if_available(SolverT& solver, double increment)
 {
-    if constexpr (requires { solver.set_increment_size(increment); }) {
-        solver.set_increment_size(increment);
+    if constexpr (requires { solver.set_time_step(increment); }) {
+        solver.set_time_step(increment);
     }
 }
 
 } // namespace detail
 
 template <typename SolverT, typename SamplerT, typename AcceptedStepCallbackT>
-requires CheckpointableSteppableSolver<SolverT>
+requires Checkpointable<SolverT>
 [[nodiscard]] MixedControlArcLengthResult
 run_mixed_control_arc_length_continuation(
     SolverT& solver,
@@ -211,7 +211,7 @@ run_mixed_control_arc_length_continuation(
 
     const auto invalid = [&]() {
         result.status = MixedControlArcLengthStatus::invalid_configuration;
-        result.final_p = solver.current_time();
+        result.final_p = solver.time();
         return result;
     };
 
@@ -268,11 +268,11 @@ run_mixed_control_arc_length_continuation(
     int step = 0;
     double arc_sum = 0.0;
 
-    while (solver.current_time() < settings.target_p - p_tol &&
+    while (solver.time() < settings.target_p - p_tol &&
            step < settings.max_total_steps)
     {
-        const double p_start = solver.current_time();
-        const auto checkpoint = solver.capture_checkpoint();
+        const double p_start = solver.time();
+        const auto checkpoint = solver.checkpoint();
         int cutbacks = 0;
         bool accepted = false;
 
@@ -292,8 +292,8 @@ run_mixed_control_arc_length_continuation(
                 std::max(actual_increment, settings.min_increment));
 
             const auto verdict = solver.step_to(p_target);
-            if (verdict == StepVerdict::Continue &&
-                solver.current_time() >= p_target - p_tol)
+            if (verdict == StepVerdict::proceed &&
+                solver.time() >= p_target - p_tol)
             {
                 auto current = sample_observation();
                 auto record = detail::make_mixed_control_arc_record(
@@ -303,7 +303,7 @@ run_mixed_control_arc_length_continuation(
                 record.step = step + 1;
                 record.p_start = p_start;
                 record.p_target = p_target;
-                record.p_accepted = solver.current_time();
+                record.p_accepted = solver.time();
                 record.increment = actual_increment;
                 record.cutbacks_before_acceptance = cutbacks;
 
@@ -314,7 +314,7 @@ run_mixed_control_arc_length_continuation(
                     actual_increment > settings.min_increment * (1.0 + p_tol);
 
                 if (arc_too_large) {
-                    solver.restore_checkpoint(checkpoint);
+                    solver.restore(checkpoint);
                     ++result.rejected_arc_attempts;
                     ++result.total_cutbacks;
                     ++cutbacks;
@@ -322,7 +322,7 @@ run_mixed_control_arc_length_continuation(
                     result.records.push_back(record);
                     if (cutbacks > settings.max_cutbacks_per_step) {
                         result.status = MixedControlArcLengthStatus::stopped;
-                        result.final_p = solver.current_time();
+                        result.final_p = solver.time();
                         result.mean_arc_length =
                             result.accepted_steps > 0
                                 ? arc_sum /
@@ -363,7 +363,7 @@ run_mixed_control_arc_length_continuation(
                 continue;
             }
 
-            solver.restore_checkpoint(checkpoint);
+            solver.restore(checkpoint);
             ++result.failed_solver_attempts;
             ++result.total_cutbacks;
             ++cutbacks;
@@ -371,7 +371,7 @@ run_mixed_control_arc_length_continuation(
                 increment <= settings.min_increment * (1.0 + p_tol))
             {
                 result.status = MixedControlArcLengthStatus::stopped;
-                result.final_p = solver.current_time();
+                result.final_p = solver.time();
                 result.mean_arc_length =
                     result.accepted_steps > 0
                         ? arc_sum / static_cast<double>(result.accepted_steps)
@@ -385,7 +385,7 @@ run_mixed_control_arc_length_continuation(
         }
     }
 
-    result.final_p = solver.current_time();
+    result.final_p = solver.time();
     result.mean_arc_length =
         result.accepted_steps > 0
             ? arc_sum / static_cast<double>(result.accepted_steps)
@@ -398,7 +398,7 @@ run_mixed_control_arc_length_continuation(
 }
 
 template <typename SolverT, typename SamplerT>
-requires CheckpointableSteppableSolver<SolverT>
+requires Checkpointable<SolverT>
 [[nodiscard]] MixedControlArcLengthResult
 run_mixed_control_arc_length_continuation(
     SolverT& solver,

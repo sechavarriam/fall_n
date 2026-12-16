@@ -329,7 +329,7 @@ int main(int argc, char* argv[]) {
 
     bc::Pattern<3> bcs;
     bcs.add_excitation({0, eq.as_time_function()}, eq_scale);
-    solver.set_boundary_conditions(bcs);
+    solver.set_pattern(bcs);
 
     std::println("  Density     RC     : {} MN*s^2/m^4", RC_DENSITY);
     std::println("  Damping ratio      : {}%", XI_DAMP * 100.0);
@@ -345,7 +345,7 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[6] Setting up damage monitoring and transition director...");
 
-    solve::MaxStrainDamageCriterion damage_crit{EPS_YIELD};
+    solve::MaxStrain damage_crit{EPS_YIELD};
 
     // DamageTracker observes every step, keeps top-10 ranked elements
     solve::DamageTracker<StructModel> damage_tracker{damage_crit, 1, 10};
@@ -353,7 +353,7 @@ int main(int argc, char* argv[]) {
 
     // TransitionDirector pauses at first steel yield (damage_index > 1.0)
     auto [director, transition_report] =
-        solve::make_damage_threshold_director<StructModel>(damage_crit, 1.0);
+        solve::pause_on_damage<StructModel>(damage_crit, 1.0);
 
     std::println("  Criterion  : MaxStrain (eps_ref = {:.6f})", EPS_YIELD);
     std::println("  Threshold  : damage_index > 1.0  (i.e. eps > eps_yield)");
@@ -374,7 +374,7 @@ int main(int argc, char* argv[]) {
     solver.setup();
     solver.set_time_step(DT);  // dt = 0.02 s (must set explicitly for step_to)
     {
-        TS ts = solver.get_ts();
+        TS ts = solver.ts();
         SNES snes = nullptr;
         KSP ksp = nullptr;
         TSAlpha2SetRadius(ts, 0.9);
@@ -401,8 +401,8 @@ int main(int argc, char* argv[]) {
         double max_d = 0.0;
         double max_eps = 0.0;
         for (std::size_t e = 0; e < model.elements().size(); ++e) {
-            auto info = damage_crit.evaluate_element(model.elements()[e], e, model.displacement());
-            max_d = std::max(max_d, info.damage_index);
+            auto info = damage_crit.evaluate(model.elements()[e], e, model.displacement());
+            max_d = std::max(max_d, info.ratio);
 
             const auto snapshots = model.elements()[e].section_snapshots();
             for (const auto& snapshot : snapshots) {
@@ -433,7 +433,7 @@ int main(int argc, char* argv[]) {
     sep('-');
     std::println("  Peak damage index reached: {:.6e}  (eps_max={:.6e}, eps_y={:.6e})",
                  peak_damage_global, peak_fiber_strain_global, EPS_YIELD);
-    if (!transition_report->triggered) {
+    if (!transition_report->fired) {
         std::println("[!] No fiber yielding detected within {} s.", T_MAX);
         std::println("    Peak damage = {:.4f} (need > 1.0 for yield)", peak_damage_global);
         std::println("    Try a larger scale factor or a longer analysis.");
@@ -443,13 +443,13 @@ int main(int argc, char* argv[]) {
 
     std::println("\n[*] YIELDING DETECTED");
     std::println("    Time of first yield     : {:.4f} s",
-                 transition_report->trigger_time);
+                 transition_report->time);
     std::println("    Critical element index  : {}",
-                 transition_report->critical_element);
+                 transition_report->element);
     std::println("    Damage index at trigger : {:.6f}",
-                 transition_report->metric_value);
+                 transition_report->value);
     std::println("    Criterion               : {}",
-                 transition_report->criterion_name);
+                 transition_report->criterion);
 
     // ─────────────────────────────────────────────────────────────────────
     //  8. Identify top-3 critical column elements from peak_ranking
@@ -457,10 +457,10 @@ int main(int argc, char* argv[]) {
     std::println("\n[8] Identifying most-damaged elements...");
 
     // Re-evaluate all elements at the current (paused) state to get a fresh ranking
-    std::vector<solve::ElementDamageInfo> current_damages;
+    std::vector<solve::ElementDemand> current_damages;
     current_damages.reserve(model.elements().size());
     for (std::size_t i = 0; i < model.elements().size(); ++i) {
-        auto info = damage_crit.evaluate_element(
+        auto info = damage_crit.evaluate(
             model.elements()[i], i, model.displacement());
         current_damages.push_back(info);
     }
@@ -469,9 +469,9 @@ int main(int argc, char* argv[]) {
     // Pick the top elements that are beam elements (not slabs)
     std::vector<std::size_t> crit_elem_ids;
     for (const auto& di : current_damages) {
-        const auto& se = model.elements()[di.element_index];
-        if (se.as<BeamElemT>() && di.damage_index > 0.8) {
-            crit_elem_ids.push_back(di.element_index);
+        const auto& se = model.elements()[di.element];
+        if (se.as<BeamElemT>() && di.ratio > 0.8) {
+            crit_elem_ids.push_back(di.element);
             if (crit_elem_ids.size() >= 3) break;
         }
     }
@@ -479,15 +479,15 @@ int main(int argc, char* argv[]) {
     if (crit_elem_ids.empty()) {
         std::println("  No beam elements with damage_index > 0.8 found.");
         std::println("  Using highest-damage element as fallback: {}",
-                     transition_report->critical_element);
-        crit_elem_ids.push_back(transition_report->critical_element);
+                     transition_report->element);
+        crit_elem_ids.push_back(transition_report->element);
     }
 
     std::println("  Critical column elements selected for sub-model analysis:");
     for (auto eid : crit_elem_ids) {
         double di = 0;
         for (const auto& d : current_damages)
-            if (d.element_index == eid) { di = d.damage_index; break; }
+            if (d.element == eid) { di = d.ratio; break; }
         std::println("    element {}  --  damage_index = {:.6f}", eid, di);
     }
 
@@ -605,10 +605,10 @@ int main(int argc, char* argv[]) {
     //  13. Initial sub-model solve at yield time
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[13] Initial sub-model solve at yield time t={:.4f} s...",
-                 transition_report->trigger_time);
+                 transition_report->time);
 
     for (auto& ev : evolvers) {
-        auto result = ev.solve_step(transition_report->trigger_time);
+        auto result = ev.solve_step(transition_report->time);
         auto hs = homogenize(result, ev.sub_model(), COL_B, COL_H);
         print_sub_model_result(ev.parent_element_id(), result, hs);
     }
@@ -634,19 +634,19 @@ int main(int argc, char* argv[]) {
 
     for (;;) {
         PetscReal t_current;
-        TSGetTime(solver.get_ts(), &t_current);
+        TSGetTime(solver.ts(), &t_current);
         if (static_cast<double>(t_current) >= T_MAX - 1e-14) break;
 
         // Advance one global time step (empty director → always Continue)
         auto verdict = solver.step_n(1, solve::StepDirector<StructModel>{});
-        if (verdict == solve::StepVerdict::Stop) {
+        if (verdict == solve::StepVerdict::stop) {
             std::println("  [!] Global solver stopped at t={:.4f} s",
                          static_cast<double>(t_current));
             break;
         }
 
         PetscReal t_new;
-        TSGetTime(solver.get_ts(), &t_new);
+        TSGetTime(solver.ts(), &t_new);
         ++evol_step;
         const double t = static_cast<double>(t_new);
 
@@ -660,9 +660,9 @@ int main(int argc, char* argv[]) {
         // ── Track peak damage ─────────────────────────────────────────
         double step_max_damage = 0.0;
         for (std::size_t e = 0; e < model.elements().size(); ++e) {
-            auto info = damage_crit.evaluate_element(
+            auto info = damage_crit.evaluate(
                 model.elements()[e], e, model.displacement());
-            step_max_damage = std::max(step_max_damage, info.damage_index);
+            step_max_damage = std::max(step_max_damage, info.ratio);
         }
         evol_max_damage = std::max(evol_max_damage, step_max_damage);
 
@@ -694,7 +694,7 @@ int main(int argc, char* argv[]) {
         ev.finalize();
 
     PetscReal t_final;
-    TSGetTime(solver.get_ts(), &t_final);
+    TSGetTime(solver.ts(), &t_final);
 
     sep('=');
     std::println("\nMULTISCALE SEISMIC ANALYSIS -- SUMMARY");
@@ -707,9 +707,9 @@ int main(int argc, char* argv[]) {
                  "Menegotto-Pinto fy={} MPa",
                  COL_FPC, BM_FPC, STEEL_FY);
     std::println("  First yield at     : t = {:.4f} s",
-                 transition_report->trigger_time);
+                 transition_report->time);
     std::println("  Critical element   : index {}",
-                 transition_report->critical_element);
+                 transition_report->element);
     std::println("  Sub-models evolved : {}", evolvers.size());
     std::println("  Evolution steps    : {}", evol_step);
     std::println("  Final time         : {:.4f} s", static_cast<double>(t_final));

@@ -183,7 +183,7 @@ TEST_CASE("small-strain linear elastic reference") {
 
     REQUIRE(converged);
     // At most 2 iterations on a linear problem
-    CHECK(nl.num_iterations() <= 2);
+    CHECK(nl.num_iter() <= 2);
 
     // 8 hex27 elements and 125 nodes loaded from Gmsh
     CHECK(D.num_cells() == 8);

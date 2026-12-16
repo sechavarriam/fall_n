@@ -555,7 +555,7 @@ std::vector<StepRecord> run_case3(const std::string& out_dir,
                       StructPolicy>
         nl{&model};
     std::filesystem::create_directories(out_dir + "/recorders");
-    solve::MaxStrainDamageCriterion damage_crit{EPS_YIELD};
+    solve::MaxStrain damage_crit{EPS_YIELD};
     FiberHysteresisRecorder<StructModel> hysteresis_rec{
         damage_crit, classify_table_fiber, {}, 5, 1};
     nl.set_observer(hysteresis_rec);

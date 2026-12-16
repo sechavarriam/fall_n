@@ -61,7 +61,7 @@ TEST_CASE("fixed-control bordered adapter closes an elastic load step")
     fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> analysis{&model};
     analysis.begin_incremental(1, 0, fall_n::solve::LoadControl{});
 
-    auto initial = analysis.clone_solution_vector();
+    auto initial = analysis.copy_solution();
     const auto result = fall_n::solve::bordered::solve_petsc_bordered_mixed_control_newton(
         fall_n::solve::bordered::PetscBorderedMixedControlState{
             .unknowns = initial.get(),
@@ -96,17 +96,17 @@ TEST_CASE("fixed-control bordered adapter closes an elastic load step")
     CHECK(residual_norm < 1.0e-8);
 
     // The accepted state synchronizes back to the model and advances the clock.
-    analysis.apply_incremental_control_parameter(result.load_parameter);
-    analysis.accept_external_solution_step(
+    analysis.apply_control(result.load_parameter);
+    analysis.accept(
         result.unknowns.get(),
         result.load_parameter,
         fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain>::
-            IncrementStepDiagnostics{
-                .total_newton_iterations = result.iterations,
+            StepReport{
+                .num_iter = result.iterations,
                 .last_function_norm = result.residual_norm,
                 .last_solver_profile_label = "bordered-fixed-control-test"});
     PetscReal model_state_norm = 0.0;
     VecNorm(model.displacement(), NORM_2, &model_state_norm);
     CHECK(model_state_norm > 1.0e-12);
-    CHECK(std::abs(analysis.current_time() - 1.0) < 1.0e-12);
+    CHECK(std::abs(analysis.time() - 1.0) < 1.0e-12);
 }

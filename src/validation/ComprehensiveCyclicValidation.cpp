@@ -786,7 +786,7 @@ std::vector<StepRecord> run_v2_fe2(
                 break;
             }
 
-            const double p = nl.current_time();
+            const double p = nl.time();
             const double d = cfg.displacement(p);
             const double shear = extract_base_shear_x(model, base_nodes);
             records.push_back({step, p, d, shear});

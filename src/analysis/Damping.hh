@@ -43,7 +43,7 @@
 namespace fall_n::solve {
 
 // Type alias: a DampingAssembler takes (M, K, C_out) and fills C_out.
-using DampingAssembler = std::function<void(Mat M, Mat K, Mat C)>;
+using Damping = std::function<void(Mat M, Mat K, Mat C)>;
 
 
 
@@ -55,7 +55,7 @@ using DampingAssembler = std::function<void(Mat M, Mat K, Mat C)>;
 //  C must have the same sparsity pattern as K (guaranteed if created
 //  via DMCreateMatrix on the same DM).
 
-inline DampingAssembler rayleigh(double alpha_M, double beta_K) {
+inline Damping rayleigh(double alpha_M, double beta_K) {
     return [=](Mat M, Mat K, Mat C) {
         // C = β·K
         MatCopy(K, C, DIFFERENT_NONZERO_PATTERN);
@@ -73,7 +73,7 @@ inline DampingAssembler rayleigh(double alpha_M, double beta_K) {
 //
 //    ξᵢ = α / (2·ωᵢ) + β·ωᵢ / 2,    i = 1, 2
 
-inline DampingAssembler rayleigh_from_frequencies(
+inline Damping rayleigh_from_frequencies(
     double omega1, double omega2,
     double xi1,    double xi2)
 {
@@ -96,7 +96,7 @@ inline DampingAssembler rayleigh_from_frequencies(
 //    α = 2·ξ·ω₁·ω₂ / (ω₁ + ω₂)
 //    β = 2·ξ / (ω₁ + ω₂)
 
-inline DampingAssembler rayleigh_from_single_ratio(
+inline Damping rayleigh_from_single_ratio(
     double omega1, double omega2, double xi)
 {
     double alpha = 2.0 * xi * omega1 * omega2 / (omega1 + omega2);
@@ -107,7 +107,7 @@ inline DampingAssembler rayleigh_from_single_ratio(
 
 // ─── Mass-proportional only:  C = α·M ───────────────────────────────────
 
-inline DampingAssembler mass_proportional(double alpha_M) {
+inline Damping mass_proportional(double alpha_M) {
     return [=](Mat M, Mat /*K*/, Mat C) {
         MatCopy(M, C, DIFFERENT_NONZERO_PATTERN);
         MatScale(C, alpha_M);
@@ -117,7 +117,7 @@ inline DampingAssembler mass_proportional(double alpha_M) {
 
 // ─── Stiffness-proportional only:  C = β·K ──────────────────────────────
 
-inline DampingAssembler stiffness_proportional(double beta_K) {
+inline Damping stiffness_proportional(double beta_K) {
     return [=](Mat /*M*/, Mat K, Mat C) {
         MatCopy(K, C, DIFFERENT_NONZERO_PATTERN);
         MatScale(C, beta_K);
@@ -127,7 +127,7 @@ inline DampingAssembler stiffness_proportional(double beta_K) {
 
 // ─── No damping (default) ────────────────────────────────────────────────
 
-inline DampingAssembler none() {
+inline Damping none() {
     return {};  // empty function → null check in DynamicAnalysis
 }
 

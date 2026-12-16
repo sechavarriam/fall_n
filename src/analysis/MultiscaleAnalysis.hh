@@ -46,7 +46,7 @@
 
 namespace fall_n {
 
-template <solve::CheckpointableSteppableSolver MacroSolverT,
+template <solve::Checkpointable MacroSolverT,
           typename MacroBridgeT,
           LocalModelAdapter LocalModelT,
           typename ExecutorT = SerialExecutor>
@@ -454,27 +454,27 @@ private:
                 static_cast<int>(macro_solver_->converged_reason());
         }
         if constexpr (requires(const MacroSolverT& solver) {
-                          { solver.num_iterations() };
+                          { solver.num_iter() };
                       }) {
             last_report_.macro_solver_iterations =
-                static_cast<int>(macro_solver_->num_iterations());
+                static_cast<int>(macro_solver_->num_iter());
         }
         if constexpr (requires(const MacroSolverT& solver) {
-                          { solver.function_norm() } -> std::convertible_to<double>;
+                          { solver.residual_norm() } -> std::convertible_to<double>;
                       }) {
             last_report_.macro_solver_function_norm =
-                macro_solver_->function_norm();
+                macro_solver_->residual_norm();
         }
     }
 
     void capture_attempted_macro_state_()
     {
         last_report_.attempted_state_valid = true;
-        last_report_.attempted_macro_time = macro_solver_->current_time();
+        last_report_.attempted_macro_time = macro_solver_->time();
         if constexpr (requires(MacroSolverT& solver) {
-                          { solver.current_step() } -> std::convertible_to<int>;
+                          { solver.num_steps() } -> std::convertible_to<int>;
                       }) {
-            last_report_.attempted_macro_step = macro_solver_->current_step();
+            last_report_.attempted_macro_step = macro_solver_->num_steps();
         }
     }
 
@@ -669,8 +669,8 @@ private:
 
     void set_macro_trial_mode_(bool enabled)
     {
-        if constexpr (solve::TrialControllableSolver<MacroSolverT>) {
-            macro_solver_->set_auto_commit(!enabled);
+        if constexpr (solve::TrialControllable<MacroSolverT>) {
+            macro_solver_->set_commit_rule(!enabled);
         }
 
         if constexpr (requires(MacroSolverT& solver, bool flag) {
@@ -810,9 +810,9 @@ private:
     [[nodiscard]] bool macro_solver_supports_increment_control_() const
     {
         if constexpr (requires(MacroSolverT& solver, double dp) {
-                          { solver.get_increment_size() }
+                          { solver.time_step() }
                               -> std::convertible_to<double>;
-                          solver.set_increment_size(dp); solver.get_snes();
+                          solver.set_time_step(dp); solver.snes();
                       }) {
             return true;
         } else {
@@ -823,9 +823,9 @@ private:
     [[nodiscard]] bool macro_solver_supports_time_step_control_() const
     {
         if constexpr (requires(MacroSolverT& solver, double dt) {
-                          { solver.get_time_step() }
+                          { solver.time_step() }
                               -> std::convertible_to<double>;
-                          solver.set_time_step(dt); solver.get_ts();
+                          solver.set_time_step(dt); solver.ts();
                       }) {
             return true;
         } else {
@@ -836,15 +836,15 @@ private:
     [[nodiscard]] double macro_solver_current_increment_() const
     {
         if constexpr (requires(MacroSolverT& solver) {
-                          { solver.get_time_step() }
-                              -> std::convertible_to<double>; solver.get_ts();
+                          { solver.time_step() }
+                              -> std::convertible_to<double>; solver.ts();
                       }) {
-            return macro_solver_->get_time_step();
+            return macro_solver_->time_step();
         } else if constexpr (requires(MacroSolverT& solver) {
-                                 { solver.get_increment_size() }
-                                     -> std::convertible_to<double>; solver.get_snes();
+                                 { solver.time_step() }
+                                     -> std::convertible_to<double>; solver.snes();
                              }) {
-            return macro_solver_->get_increment_size();
+            return macro_solver_->time_step();
         } else {
             return 0.0;
         }
@@ -856,13 +856,13 @@ private:
             return;
         }
         if constexpr (requires(MacroSolverT& solver, double dt) {
-                          solver.set_time_step(dt); solver.get_ts();
+                          solver.set_time_step(dt); solver.ts();
                       }) {
             macro_solver_->set_time_step(increment);
         } else if constexpr (requires(MacroSolverT& solver, double dp) {
-                                 solver.set_increment_size(dp); solver.get_snes();
+                                 solver.set_time_step(dp); solver.snes();
                              }) {
-            macro_solver_->set_increment_size(increment);
+            macro_solver_->set_time_step(increment);
         }
     }
 
@@ -1004,7 +1004,7 @@ private:
             CouplingTerminationReason::OneWayStepCompleted;
 
         set_macro_trial_mode_(false);
-        const auto macro_checkpoint = macro_solver_->capture_checkpoint();
+        const auto macro_checkpoint = macro_solver_->checkpoint();
         std::vector<LocalCheckpointT> local_step_checkpoints;
         local_step_checkpoints.reserve(model_.num_local_models());
         for (auto& local_model : model_.local_models()) {
@@ -1025,7 +1025,7 @@ private:
                 ? one_way_micro_cutback_min_increment_
                 : 0.0;
         const auto restore_step_start = [&]() {
-            macro_solver_->restore_checkpoint(macro_checkpoint);
+            macro_solver_->restore(macro_checkpoint);
             for (std::size_t i = 0;
                  i < model_.num_local_models() &&
                  i < local_step_checkpoints.size();
@@ -1090,13 +1090,13 @@ private:
 
             auto t0 = std::chrono::steady_clock::now();
             std::vector<SectionHomogenizedResponse> responses;
-            solve_locals_once_(macro_solver_->current_time(),
+            solve_locals_once_(macro_solver_->time(),
                                responses,
                                last_report_.failed_submodels);
             last_responses_ = responses;
 
             if (last_report_.failed_submodels == 0) {
-                finalize_local_models_(macro_solver_->current_time(), &responses);
+                finalize_local_models_(macro_solver_->time(), &responses);
                 sync_local_runtime_report_();
                 auto t1 = std::chrono::steady_clock::now();
                 last_report_.micro_solve_seconds +=
@@ -1175,7 +1175,7 @@ private:
 
         auto t0 = std::chrono::steady_clock::now();
         std::vector<SectionHomogenizedResponse> responses;
-        solve_locals_once_(macro_solver_->current_time(),
+        solve_locals_once_(macro_solver_->time(),
                            responses,
                            last_report_.failed_submodels);
         last_responses_ = responses;
@@ -1230,7 +1230,7 @@ private:
                          last_report_.force_component_residuals_rel[i]);
         }
 
-        finalize_local_models_(macro_solver_->current_time(), &responses);
+        finalize_local_models_(macro_solver_->time(), &responses);
         sync_local_runtime_report_();
         auto t1 = std::chrono::steady_clock::now();
 
@@ -1250,7 +1250,7 @@ private:
 
     bool perform_iterated_two_way_fe2_()
     {
-        static_assert(solve::TrialControllableSolver<MacroSolverT>,
+        static_assert(solve::TrialControllable<MacroSolverT>,
             "IteratedTwoWayFE2 requires a macro solver with trial-commit control");
 
         if (two_way_failure_recovery_policy_.mode ==
@@ -1277,15 +1277,15 @@ private:
         last_report_.iterations = 0;
         last_report_.termination_reason = CouplingTerminationReason::NotRun;
 
-        const auto macro_checkpoint = macro_solver_->capture_checkpoint();
-        const double macro_step_start_time = macro_solver_->current_time();
+        const auto macro_checkpoint = macro_solver_->checkpoint();
+        const double macro_step_start_time = macro_solver_->time();
         double macro_trial_increment = 0.0;
         bool macro_trial_increment_available = false;
         if constexpr (requires(MacroSolverT& solver) {
-                          { solver.get_increment_size() }
-                              -> std::convertible_to<double>; solver.get_snes();
+                          { solver.time_step() }
+                              -> std::convertible_to<double>; solver.snes();
                       }) {
-            macro_trial_increment = macro_solver_->get_increment_size();
+            macro_trial_increment = macro_solver_->time_step();
             macro_trial_increment_available = macro_trial_increment > 0.0;
         }
         const double macro_nominal_increment = macro_trial_increment;
@@ -1328,29 +1328,29 @@ private:
                                       const std::vector<SectionHomogenizedResponse>&
                                           candidate,
                                       double requested_increment) -> bool {
-                macro_solver_->restore_checkpoint(macro_checkpoint);
+                macro_solver_->restore(macro_checkpoint);
                 if constexpr (requires(MacroSolverT& solver, double dp) {
-                                  solver.set_increment_size(dp); solver.get_snes();
+                                  solver.set_time_step(dp); solver.snes();
                               }) {
                     if (requested_increment > 0.0) {
-                        macro_solver_->set_increment_size(requested_increment);
+                        macro_solver_->set_time_step(requested_increment);
                     }
                 }
                 inject_or_clear_(candidate);
                 const auto macro_t0 = std::chrono::steady_clock::now();
                 bool ok = false;
                 if constexpr (requires(MacroSolverT& solver, double dp) {
-                                  { solver.get_increment_size() }
+                                  { solver.time_step() }
                                       -> std::convertible_to<double>;
-                                  solver.set_increment_size(dp); solver.get_snes();
+                                  solver.set_time_step(dp); solver.snes();
                               }) {
                     if (requested_increment > 0.0
                         && macro_step_target_time > macro_step_start_time)
                     {
                         const auto verdict =
                             macro_solver_->step_to(macro_step_target_time);
-                        ok = verdict != solve::StepVerdict::Stop
-                            && macro_solver_->current_time()
+                        ok = verdict != solve::StepVerdict::stop
+                            && macro_solver_->time()
                                 >= macro_step_target_time - 1.0e-12;
                     } else {
                         ok = macro_solver_->step();
@@ -1495,7 +1495,7 @@ private:
 
                     const auto solve_t0 = std::chrono::steady_clock::now();
                     auto result =
-                        local_model.solve_step(macro_solver_->current_time());
+                        local_model.solve_step(macro_solver_->time());
                     const auto solve_t1 = std::chrono::steady_clock::now();
                     current[i] = local_model.section_response(
                         section_width_, section_height_, tangent_perturbation_);
@@ -1779,7 +1779,7 @@ private:
                 return false;
             }
 
-            macro_solver_->restore_checkpoint(macro_checkpoint);
+            macro_solver_->restore(macro_checkpoint);
             for (std::size_t i = 0; i < model_.num_local_models(); ++i) {
                 model_.local_models()[i].restore_checkpoint(
                     local_checkpoints[i]);
@@ -1802,19 +1802,19 @@ private:
                 const auto macro_t0 = std::chrono::steady_clock::now();
                 bool ok = false;
                 if constexpr (requires(MacroSolverT& solver, double dp) {
-                                  { solver.get_increment_size() }
+                                  { solver.time_step() }
                                       -> std::convertible_to<double>;
-                                  solver.set_increment_size(dp); solver.get_snes();
+                                  solver.set_time_step(dp); solver.snes();
                               }) {
                     if (macro_trial_increment > 0.0) {
-                        macro_solver_->set_increment_size(
+                        macro_solver_->set_time_step(
                             macro_trial_increment);
                     }
                     if (macro_step_target_time > macro_step_start_time) {
                         const auto verdict =
                             macro_solver_->step_to(macro_step_target_time);
-                        ok = verdict != solve::StepVerdict::Stop &&
-                            macro_solver_->current_time()
+                        ok = verdict != solve::StepVerdict::stop &&
+                            macro_solver_->time()
                                 >= macro_step_target_time - 1.0e-12;
                     } else {
                         ok = macro_solver_->step();
@@ -1846,7 +1846,7 @@ private:
                 //  Se reporta como ClearedOneWay; los locales siguen
                 //  evolucionando abajo, así que el acople puede reengancharse
                 //  en el paso siguiente.
-                macro_solver_->restore_checkpoint(macro_checkpoint);
+                macro_solver_->restore(macro_checkpoint);
                 inject_or_clear_({});
                 last_report_.feedback_source =
                     CouplingFeedbackSource::ClearedOneWay;
@@ -1857,13 +1857,13 @@ private:
             }
 
             if (!macro_ok) {
-                macro_solver_->restore_checkpoint(macro_checkpoint);
+                macro_solver_->restore(macro_checkpoint);
                 restore_previous_injection_();
                 return false;
             }
 
             capture_attempted_macro_state_();
-            macro_solver_->commit_trial_state();
+            macro_solver_->commit();
             set_macro_trial_mode_(false);
 
             if (two_way_failure_recovery_policy_.evolve_locals_in_hybrid) {
@@ -1873,7 +1873,7 @@ private:
                 std::vector<SectionHomogenizedResponse> hybrid_responses;
                 int hybrid_failed = 0;
                 const auto micro_h0 = std::chrono::steady_clock::now();
-                solve_locals_once_(macro_solver_->current_time(),
+                solve_locals_once_(macro_solver_->time(),
                                    hybrid_responses,
                                    hybrid_failed);
                 const auto micro_h1 = std::chrono::steady_clock::now();
@@ -1883,7 +1883,7 @@ private:
                 last_responses_ = hybrid_responses;
                 if (hybrid_failed == 0) {
                     finalize_local_models_(
-                        macro_solver_->current_time(), &hybrid_responses);
+                        macro_solver_->time(), &hybrid_responses);
                     for (std::size_t i = 0;
                          i < model_.num_local_models(); ++i)
                     {
@@ -1954,7 +1954,7 @@ private:
                 return true;
             }
 
-            macro_solver_->restore_checkpoint(macro_checkpoint);
+            macro_solver_->restore(macro_checkpoint);
             for (std::size_t i = 0; i < model_.num_local_models(); ++i) {
                 model_.local_models()[i].restore_checkpoint(local_checkpoints[i]);
                 model_.local_models()[i].set_auto_commit(true);
@@ -1988,7 +1988,7 @@ private:
                 || accepted_work_gap >
                     two_way_failure_recovery_policy_.work_gap_tolerance))
         {
-            macro_solver_->restore_checkpoint(macro_checkpoint);
+            macro_solver_->restore(macro_checkpoint);
             for (std::size_t i = 0; i < model_.num_local_models(); ++i) {
                 model_.local_models()[i].restore_checkpoint(local_checkpoints[i]);
                 model_.local_models()[i].set_auto_commit(true);
@@ -2011,8 +2011,8 @@ private:
             model_.macro_bridge().inject_response(response);
         }
 
-        macro_solver_->commit_trial_state();
-        finalize_local_models_(macro_solver_->current_time(), &current);
+        macro_solver_->commit();
+        finalize_local_models_(macro_solver_->time(), &current);
         sync_local_runtime_report_();
         last_converged_responses_ = current;
 
@@ -2243,7 +2243,7 @@ public:
     [[nodiscard]] RestartBundle capture_restart_bundle() const
     {
         RestartBundle bundle;
-        bundle.macro_checkpoint = macro_solver_->capture_checkpoint();
+        bundle.macro_checkpoint = macro_solver_->checkpoint();
         bundle.local_checkpoints.reserve(model_.num_local_models());
         for (const auto& local_model : model_.local_models()) {
             bundle.local_checkpoints.push_back(
@@ -2262,7 +2262,7 @@ public:
             return;
         }
 
-        macro_solver_->restore_checkpoint(bundle.macro_checkpoint);
+        macro_solver_->restore(bundle.macro_checkpoint);
         for (std::size_t i = 0;
              i < model_.num_local_models() && i < bundle.local_checkpoints.size();
              ++i)
@@ -2293,7 +2293,7 @@ public:
         last_report_.termination_reason = CouplingTerminationReason::NotRun;
 
         std::vector<SectionHomogenizedResponse> responses;
-        solve_locals_once_(macro_solver_->current_time(),
+        solve_locals_once_(macro_solver_->time(),
                            responses,
                            last_report_.failed_submodels);
 

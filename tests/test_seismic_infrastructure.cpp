@@ -149,12 +149,12 @@ TEST_CASE("MaxStrainDamageCriterion reports no damage at zero displacement") {
     fall_n::elem::StructuralElement se{beam};
 
     const double eps_y = 420.0 / 200000.0;
-    fall_n::solve::MaxStrainDamageCriterion criterion(eps_y);
+    fall_n::solve::MaxStrain criterion(eps_y);
 
     CHECK(criterion.name() == "max_strain_ratio");
 
-    auto info = criterion.evaluate_element(se, 0, nullptr);
-    CHECK(info.damage_index < 1e-10);
+    auto info = criterion.evaluate(se, 0, nullptr);
+    CHECK(info.ratio < 1e-10);
 
     auto fibers = criterion.evaluate_fibers(se, 0, nullptr);
     CHECK(!fibers.empty());
@@ -165,9 +165,9 @@ TEST_CASE("CallableDamageCriterion injects a user criterion") {
     auto custom = fall_n::solve::make_damage_criterion(
         "AlwaysHalf",
         [](const fall_n::elem::StructuralElement& /*elem*/, std::size_t idx, Vec /*u*/) {
-            return fall_n::solve::ElementDamageInfo{
-                .element_index = idx,
-                .damage_index  = 0.5
+            return fall_n::solve::ElementDemand{
+                .element = idx,
+                .ratio  = 0.5
             };
         });
 
@@ -179,14 +179,14 @@ TEST_CASE("CallableDamageCriterion injects a user criterion") {
     fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation> beam{&fix.geom, material};
     fall_n::elem::StructuralElement se{beam};
 
-    auto info = custom.evaluate_element(se, 42, nullptr);
-    CHECK(std::abs(info.damage_index - 0.5) < 1e-10);
-    CHECK(info.element_index == 42);
+    auto info = custom.evaluate(se, 42, nullptr);
+    CHECK(std::abs(info.ratio - 0.5) < 1e-10);
+    CHECK(info.element == 42);
 
     // A clone evaluates the same criterion.
     auto cloned = custom.clone();
-    auto info2 = cloned->evaluate_element(se, 7, nullptr);
-    CHECK(std::abs(info2.damage_index - 0.5) < 1e-10);
+    auto info2 = cloned->evaluate(se, 7, nullptr);
+    CHECK(std::abs(info2.ratio - 0.5) < 1e-10);
 }
 
 

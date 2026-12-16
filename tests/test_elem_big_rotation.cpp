@@ -107,8 +107,8 @@ template <typename SolverT, typename ModelT>
 Run roll_up(ModelT& model, std::size_t lateral, double top, const std::vector<double>& levels) {
     const auto tip = static_cast<std::size_t>(elements);
     SolverT solver{&model};
-    solver.set_incremental_logging(false);
-    solver.set_solve_profiles({fall_n::make_newton_basic_profile()});
+    solver.set_log(false);
+    solver.set_profiles({fall_n::make_newton_basic_profile()});
 
     Run run;
     run.tips.assign(levels.size(), Tip{});
@@ -120,7 +120,7 @@ Run roll_up(ModelT& model, std::size_t lateral, double top, const std::vector<do
         }
     });
     solver.solve_incremental(static_cast<int>(std::lround(top * steps)), bisections);
-    run.reached = solver.current_time() * top;
+    run.reached = solver.time() * top;
     return run;
 }
 

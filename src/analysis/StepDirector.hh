@@ -58,9 +58,9 @@ namespace fall_n::solve {
 // ─────────────────────────────────────────────────────────────────────────────
 
 enum class StepVerdict {
-    Continue,   ///< Keep stepping
-    Pause,      ///< Return control to the caller (resumable)
-    Stop        ///< Terminate the analysis
+    proceed,   ///< Keep stepping
+    pause,      ///< Return control to the caller (resumable)
+    stop        ///< Terminate the analysis
 };
 
 }  // namespace fall_n::solve
@@ -68,7 +68,7 @@ enum class StepVerdict {
 namespace fall_n::solve::detail {
 
 /// Most restrictive verdict wins:  Stop > Pause > Continue.
-constexpr StepVerdict most_restrictive(StepVerdict a, StepVerdict b) noexcept {
+constexpr StepVerdict strictest(StepVerdict a, StepVerdict b) noexcept {
     return (a > b) ? a : b;
 }
 
@@ -94,7 +94,7 @@ using StepDirector = std::function<StepVerdict(const StepEvent&, const ModelT&)>
 /// Pause when the simulation time reaches any of the given breakpoints.
 /// Each breakpoint fires at most once (consumed on first hit).
 template <typename ModelT>
-StepDirector<ModelT> pause_at_times(std::vector<double> times, double tol = 1e-12) {
+StepDirector<ModelT> pause_at(std::vector<double> times, double tol = 1e-12) {
     std::sort(times.begin(), times.end());
     return [times = std::move(times), tol, idx = std::size_t{0}]
            (const StepEvent& ev, [[maybe_unused]] const ModelT&) mutable
@@ -102,21 +102,21 @@ StepDirector<ModelT> pause_at_times(std::vector<double> times, double tol = 1e-1
     {
         if (idx < times.size() && ev.time >= times[idx] - tol) {
             ++idx;
-            return StepVerdict::Pause;
+            return StepVerdict::pause;
         }
-        return StepVerdict::Continue;
+        return StepVerdict::proceed;
     };
 }
 
 /// Pause every N converged steps.
 template <typename ModelT>
-StepDirector<ModelT> pause_every_n(PetscInt interval) {
+StepDirector<ModelT> pause_every(PetscInt interval) {
     return [interval](const StepEvent& ev, [[maybe_unused]] const ModelT&)
            -> StepVerdict
     {
         return (ev.step > 0 && ev.step % interval == 0)
-            ? StepVerdict::Pause
-            : StepVerdict::Continue;
+            ? StepVerdict::pause
+            : StepVerdict::proceed;
     };
 }
 
@@ -130,7 +130,7 @@ auto pause_on(F&& pred) {
     return [pred = std::forward<F>(pred)]
            (const auto& ev, const auto& model) -> StepVerdict
     {
-        return pred(ev, model) ? StepVerdict::Pause : StepVerdict::Continue;
+        return pred(ev, model) ? StepVerdict::pause : StepVerdict::proceed;
     };
 }
 
@@ -140,7 +140,7 @@ auto stop_on(F&& pred) {
     return [pred = std::forward<F>(pred)]
            (const auto& ev, const auto& model) -> StepVerdict
     {
-        return pred(ev, model) ? StepVerdict::Stop : StepVerdict::Continue;
+        return pred(ev, model) ? StepVerdict::stop : StepVerdict::proceed;
     };
 }
 
@@ -150,9 +150,9 @@ StepDirector<ModelT> compose(std::vector<StepDirector<ModelT>> directors) {
     return [dirs = std::move(directors)]
            (const StepEvent& ev, const ModelT& model) -> StepVerdict
     {
-        StepVerdict result = StepVerdict::Continue;
+        StepVerdict result = StepVerdict::proceed;
         for (auto& d : dirs) {
-            result = detail::most_restrictive(result, d(ev, model));
+            result = detail::strictest(result, d(ev, model));
         }
         return result;
     };

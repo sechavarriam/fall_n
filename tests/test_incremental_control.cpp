@@ -299,9 +299,9 @@ TEST_CASE("custom control from a lambda") {
 TEST_CASE("small-residual acceptance policy") {
     auto profile = fall_n::make_newton_backtracking_profile();
     profile.atol = 1.0e-10;
-    profile.small_residual_acceptance = {
-        .absolute_function_norm_threshold = 0.0,
-        .profile_atol_multiplier = 100.0,
+    profile.acceptance = {
+        .atol = 0.0,
+        .atol_factor = 100.0,
         .accept_diverged_line_search = true,
         .accept_diverged_tr_delta = false,
         .accept_diverged_dtol = false};
@@ -311,8 +311,8 @@ TEST_CASE("small-residual acceptance policy") {
     const auto accepted = fall_n::assess_nonlinear_solve_attempt(
         profile, SNES_DIVERGED_LINE_SEARCH, 4.0e-9);
     CHECK(accepted.accepted);
-    CHECK(accepted.accepted_by_small_residual_policy);
-    CHECK(std::abs(accepted.accepted_function_norm_threshold - 1.0e-8) < 1.0e-18);
+    CHECK(accepted.by_residual);
+    CHECK(std::abs(accepted.residual_limit - 1.0e-8) < 1.0e-18);
 
     // Unlisted negative SNES reasons are not accepted.
     const auto rejected = fall_n::assess_nonlinear_solve_attempt(
@@ -347,13 +347,13 @@ TEST_CASE("trial residual and tangent evaluation") {
     fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
     nl.begin_incremental(4, 2, fall_n::solve::LoadControl{});
 
-    auto trial_u = nl.clone_solution_vector();
-    auto residual = nl.create_global_vector();
-    auto tangent = nl.create_tangent_matrix();
+    auto trial_u = nl.copy_solution();
+    auto residual = nl.make_vector();
+    auto tangent = nl.make_K_T();
 
-    nl.apply_incremental_control_parameter(0.5);
-    nl.evaluate_residual_at(trial_u.get(), residual.get());
-    nl.evaluate_tangent_at(trial_u.get(), tangent.get());
+    nl.apply_control(0.5);
+    nl.assemble_residual(trial_u.get(), residual.get());
+    nl.assemble_K_T(trial_u.get(), tangent.get());
 
     PetscReal residual_norm = 0.0;
     PetscReal tangent_norm = 0.0;
@@ -365,7 +365,7 @@ TEST_CASE("trial residual and tangent evaluation") {
     CHECK(residual_norm > 1.0e-12);
     CHECK(tangent_norm > 1.0e-12);
     // Trial evaluation does not advance the incremental clock.
-    CHECK(std::abs(nl.current_time()) < 1.0e-14);
+    CHECK(std::abs(nl.time()) < 1.0e-14);
 }
 
 // =============================================================================
@@ -376,17 +376,17 @@ TEST_CASE("control schemes satisfy the incremental control concept") {
     using ModelT = fall_n::Model<Policy, fall_n::kin::SmallStrain, NDOF>;
 
     // LoadControl
-    static_assert(fall_n::solve::IncrementalControlPolicy<fall_n::solve::LoadControl, ModelT>,
+    static_assert(fall_n::solve::Control<fall_n::solve::LoadControl, ModelT>,
                   "LoadControl must satisfy IncrementalControlPolicy");
 
     // DisplacementControl
-    static_assert(fall_n::solve::IncrementalControlPolicy<fall_n::solve::DisplacementControl, ModelT>,
+    static_assert(fall_n::solve::Control<fall_n::solve::DisplacementControl, ModelT>,
                   "DisplacementControl must satisfy IncrementalControlPolicy");
 
     // CustomControl with lambda
     auto lam = [](double, Vec, Vec, auto*){};
     using CC = fall_n::solve::CustomControl<decltype(lam)>;
-    static_assert(fall_n::solve::IncrementalControlPolicy<CC, ModelT>,
+    static_assert(fall_n::solve::Control<CC, ModelT>,
                   "CustomControl<lambda> must satisfy IncrementalControlPolicy");
 
     // One runtime marker per static_assert above.

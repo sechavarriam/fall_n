@@ -9,19 +9,19 @@ TEST_CASE("Newton L2 GMRES ASM profile declares the general AIJ scaling path") {
         fall_n::make_newton_l2_gmres_asm_profile("probe_l2_asm");
 
     CHECK(profile.label == "probe_l2_asm");
-    CHECK(profile.method_kind ==
-          fall_n::solve::NonlinearSolveMethodKind::newton_line_search);
-    CHECK(profile.linesearch_kind == fall_n::solve::NonlinearLineSearchKind::l2);
+    CHECK(profile.method ==
+          fall_n::solve::Method::newton);
+    CHECK(profile.line_search == fall_n::solve::LineSearch::l2);
     CHECK(profile.ksp_type == KSPFGMRES);
     CHECK(profile.pc_type == PCASM);
-    CHECK(profile.linear_tuning.ksp_rtol == 1.0e-8);
-    CHECK(profile.linear_tuning.ksp_atol == 1.0e-12);
-    CHECK(profile.linear_tuning.ksp_dtol == PETSC_UNLIMITED);
-    CHECK(profile.linear_tuning.ksp_max_iterations == 1000);
-    CHECK(profile.linear_tuning.pc_asm_overlap == 1);
+    CHECK(profile.linear_tuning.rtol == 1.0e-8);
+    CHECK(profile.linear_tuning.atol == 1.0e-12);
+    CHECK(profile.linear_tuning.dtol == PETSC_UNLIMITED);
+    CHECK(profile.linear_tuning.max_iter == 1000);
+    CHECK(profile.linear_tuning.overlap == 1);
     CHECK(profile.linear_tuning.pc_asm_type_enabled);
-    CHECK(profile.linear_tuning.pc_asm_type == PC_ASM_BASIC);
-    CHECK(profile.linear_tuning.petsc_options_prefix == "fall_n_asm_");
+    CHECK(profile.linear_tuning.asm_type == PC_ASM_BASIC);
+    CHECK(profile.linear_tuning.prefix == "fall_n_asm_");
     CHECK(profile.linear_tuning.pc_sub_ksp_type == KSPPREONLY);
     CHECK(profile.linear_tuning.pc_sub_pc_type == PCLU);
 }

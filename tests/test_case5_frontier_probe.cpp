@@ -74,7 +74,7 @@ int main()
         const auto& report = analysis.last_report();
         const double p = report.attempted_state_valid
             ? report.attempted_macro_time
-            : nl.current_time();
+            : nl.time();
         const double drift = cfg.displacement(p);
         const double shear =
             extract_base_shear_x_struct_model(model, ctx.base_nodes);

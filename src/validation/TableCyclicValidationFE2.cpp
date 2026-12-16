@@ -42,7 +42,7 @@ run_case_fe2(bool two_way, const std::string& out_dir,
         std::filesystem::create_directories(out_dir + "/vtk");
     }
     std::filesystem::create_directories(out_dir + "/recorders");
-    solve::MaxStrainDamageCriterion damage_crit{EPS_YIELD};
+    solve::MaxStrain damage_crit{EPS_YIELD};
     FiberHysteresisRecorder<StructModel> hysteresis_rec{
         damage_crit, classify_table_fiber, {}, 5, 1};
     FE2RecorderBuffers recorder_buffers =
@@ -65,7 +65,7 @@ run_case_fe2(bool two_way, const std::string& out_dir,
         });
 
     nl.set_step_callback({});
-    hysteresis_rec.on_analysis_start(model);
+    hysteresis_rec.on_start(model);
     nl.begin_incremental(protocol_steps, cfg.max_bisections, scheme);
 
     FE2TurningPointFrame<typename ValidationAnalysis::RestartBundle>
@@ -81,7 +81,7 @@ run_case_fe2(bool two_way, const std::string& out_dir,
             const auto& report = analysis.last_report();
             const double p = report.attempted_state_valid
                 ? report.attempted_macro_time
-                : nl.current_time();
+                : nl.time();
             const double d = cfg.displacement(p);
             if (restart_capable
                 && try_restart_from_turning_point(
@@ -122,7 +122,7 @@ run_case_fe2(bool two_way, const std::string& out_dir,
             break;
         }
 
-        const double p = nl.current_time();
+        const double p = nl.time();
         const double d = cfg.displacement(p);
         const double shear = extract_base_shear_x(model, base_nodes);
         records.push_back({step, p, d, shear});
@@ -176,7 +176,7 @@ run_case_fe2(bool two_way, const std::string& out_dir,
                  ok ? (truncated_protocol ? "TRUNCATED" : "COMPLETED")
                     : "ABORTED",
                  records.size());
-    hysteresis_rec.on_analysis_end(model);
+    hysteresis_rec.on_end(model);
 
     for (auto& ev : analysis.model().local_models()) {
         ev.finalize();

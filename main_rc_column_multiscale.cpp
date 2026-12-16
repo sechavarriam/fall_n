@@ -904,25 +904,25 @@ static int run_column_fe2(const CliOptions& opts)
     //    - canonical Newton profile cascade (basic → backtracking → l2 →
     //      trust region) with the small-residual acceptance band,
     //    - cutback-based increment adaptation around the softening peaks.
-    nl.set_solve_profiles(
+    nl.set_profiles(
         validation_reboot::make_reduced_rc_validation_solve_profiles(
             validation_reboot::ReducedRCColumnSolverPolicyKind::
                 canonical_newton_profile_cascade));
     {
-        using Adapt = MacroSolver::IncrementAdaptationSettings;
+        using Adapt = MacroSolver::StepOptions;
         const double nominal_increment =
             1.0 / static_cast<double>(TOTAL_STEPS);
-        nl.set_increment_adaptation(Adapt{
+        nl.set_step_options(Adapt{
             .enabled = true,
-            .min_increment_size =
+            .min_dt =
                 std::ldexp(nominal_increment, -(MAX_BISECTIONS + 3)),
-            .max_increment_size = nominal_increment,
-            .cutback_factor = 0.5,
-            .growth_factor = 1.15,
-            .max_cutbacks_per_step = std::max(8, MAX_BISECTIONS * 2),
-            .easy_newton_iterations = 6,
-            .difficult_newton_iterations = 12,
-            .easy_steps_before_growth = 2,
+            .max_dt = nominal_increment,
+            .cut_factor = 0.5,
+            .grow_factor = 1.15,
+            .max_cuts = std::max(8, MAX_BISECTIONS * 2),
+            .easy_iter = 6,
+            .hard_iter = 12,
+            .easy_steps = 2,
         });
     }
 
@@ -1059,12 +1059,12 @@ static int run_column_fe2(const CliOptions& opts)
         //  target so internal cutbacks never desynchronise the 196 targets.
         const double target =
             static_cast<double>(step) / static_cast<double>(TOTAL_STEPS);
-        const double delta = target - nl.current_time();
+        const double delta = target - nl.time();
         if (delta <= 1.0e-14) {
             completed_steps = step;
             continue;
         }
-        nl.set_increment_size(delta);
+        nl.set_time_step(delta);
 
         //  Warmup escalonado: conmuta la política de recuperación por paso.
         //  Durante el warmup el modo OneWayOnly hace que el two-way degrade
@@ -1104,7 +1104,7 @@ static int run_column_fe2(const CliOptions& opts)
         }
 
         completed_steps = step;
-        const double p = nl.current_time();
+        const double p = nl.time();
         const double drift = model.prescribed_value(TOP_NODE, 0);
         const double shear = extract_base_shear_x(model);
         const int staggered_iters = analysis.last_staggered_iterations();

@@ -144,7 +144,7 @@ TEST_CASE("small strain linear elastic SNES solve") {
     nl.solve();
 
     auto reason = nl.converged_reason();
-    auto its    = nl.num_iterations();
+    auto its    = nl.num_iter();
 
     REQUIRE(reason > 0);
     CHECK(its <= 2);
@@ -215,7 +215,7 @@ TEST_CASE("total Lagrangian SVK is close to small strain for a small load") {
 
     auto sol = extract_solution(M);
     double rel_err = linf_relative_error(sol, reference_solution());
-    INFO("SNES iterations: " << nl.num_iterations()
+    INFO("SNES iterations: " << nl.num_iter()
          << ", L∞ relative error vs small strain: " << rel_err);
     CHECK(rel_err < 1e-3);
 
@@ -247,7 +247,7 @@ TEST_CASE("total Lagrangian Neo-Hookean is close to small strain for a small loa
 
     auto sol = extract_solution(M);
     double rel_err = linf_relative_error(sol, reference_solution());
-    INFO("SNES iterations: " << nl.num_iterations()
+    INFO("SNES iterations: " << nl.num_iter()
          << ", L∞ relative error vs small strain: " << rel_err);
     CHECK(rel_err < 1e-3);
 

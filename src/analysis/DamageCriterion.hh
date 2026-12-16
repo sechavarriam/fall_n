@@ -48,16 +48,16 @@ namespace fall_n::solve {
 //  ElementDamageInfo — Per-element damage record
 // =============================================================================
 
-struct ElementDamageInfo {
-    std::size_t element_index{0};     ///< Index in model's element container
-    double      damage_index{0.0};    ///< Scalar damage index ∈ [0, ∞)
-    std::size_t critical_gp{0};       ///< GP index with worst damage
-    std::size_t critical_fiber{0};    ///< Fiber index within GP with worst state
-    std::string trigger_kind{"unknown"}; ///< Optional diagnostic reason.
+struct ElementDemand {
+    std::size_t element{0};     ///< Index in model's element container
+    double      ratio{0.0};    ///< Scalar damage index ∈ [0, ∞)
+    std::size_t point_id{0};       ///< GP index with worst damage
+    std::size_t fiber{0};    ///< Fiber index within GP with worst state
+    std::string trigger{"unknown"}; ///< Optional diagnostic reason.
 
     /// For sorting: higher damage first.
-    bool operator>(const ElementDamageInfo& other) const noexcept {
-        return damage_index > other.damage_index;
+    bool operator>(const ElementDemand& other) const noexcept {
+        return ratio > other.ratio;
     }
 };
 
@@ -65,19 +65,19 @@ struct ElementDamageInfo {
 //  FiberDamageInfo — Per-fiber damage record for detailed tracking
 // =============================================================================
 
-struct FiberDamageInfo {
-    std::size_t element_index{0};
-    std::size_t gp_index{0};
-    std::size_t fiber_index{0};
+struct FiberDemand {
+    std::size_t element{0};
+    std::size_t point_id{0};
+    std::size_t fiber{0};
     double      y{0.0}, z{0.0}, area{0.0};
-    mat::FiberRole material_role{mat::FiberRole::unknown};
+    mat::FiberRole role{mat::FiberRole::unknown};
     double      strain_xx{0.0};
     double      stress_xx{0.0};
-    double      damage_index{0.0};
-    std::string trigger_kind{"unknown"};
+    double      ratio{0.0};
+    std::string trigger{"unknown"};
 
-    bool operator>(const FiberDamageInfo& other) const noexcept {
-        return damage_index > other.damage_index;
+    bool operator>(const FiberDemand& other) const noexcept {
+        return ratio > other.ratio;
     }
 };
 
@@ -89,9 +89,9 @@ struct FiberDamageInfo {
 //  Extension point: users implement evaluate_element() to define
 //  custom damage measures (ductility demand, energy-based, strain-based, etc.)
 
-class DamageCriterion {
+class FailureCriterion {
 public:
-    virtual ~DamageCriterion() = default;
+    virtual ~FailureCriterion() = default;
 
     /// Human-readable name of this criterion.
     [[nodiscard]] virtual std::string name() const = 0;
@@ -102,14 +102,14 @@ public:
     /// @param elem_index     Index in the model's element container.
     /// @param u_local        PETSc local displacement vector (current state).
     /// @return               Damage info with index, critical GP, and fiber.
-    [[nodiscard]] virtual ElementDamageInfo evaluate_element(
+    [[nodiscard]] virtual ElementDemand evaluate(
         const elem::StructuralElement& elem,
         std::size_t elem_index,
         Vec u_local) const = 0;
 
     /// Evaluate all fibers in an element, returning per-fiber damage info.
     /// Default implementation returns empty (not all criteria need fiber detail).
-    [[nodiscard]] virtual std::vector<FiberDamageInfo> evaluate_fibers(
+    [[nodiscard]] virtual std::vector<FiberDemand> evaluate_fibers(
         const elem::StructuralElement& /*elem*/,
         std::size_t /*elem_index*/,
         Vec /*u_local*/) const
@@ -118,7 +118,7 @@ public:
     }
 
     /// Clone for polymorphic storage.
-    [[nodiscard]] virtual std::unique_ptr<DamageCriterion> clone() const = 0;
+    [[nodiscard]] virtual std::unique_ptr<FailureCriterion> clone() const = 0;
 };
 
 
@@ -131,24 +131,24 @@ public:
 //  where ε_ref is a user-supplied reference strain (e.g., yield strain ε_y).
 //  Values > 1.0 indicate exceedance of the reference.
 
-class MaxStrainDamageCriterion : public DamageCriterion {
+class MaxStrain : public FailureCriterion {
     double eps_ref_;  // reference strain (e.g., ε_y = f_y / E)
 
 public:
     /// @param eps_ref  Reference strain for normalisation (e.g., f_y / E).
-    explicit MaxStrainDamageCriterion(double eps_ref)
+    explicit MaxStrain(double eps_ref)
         : eps_ref_{eps_ref} {}
 
     [[nodiscard]] std::string name() const override {
         return "max_strain_ratio";
     }
 
-    [[nodiscard]] ElementDamageInfo evaluate_element(
+    [[nodiscard]] ElementDemand evaluate(
         const elem::StructuralElement& elem,
         std::size_t elem_index,
         Vec /*u_local*/) const override
     {
-        ElementDamageInfo info{.element_index = elem_index};
+        ElementDemand info{.element = elem_index};
 
         // Use the generic section_snapshots() virtual interface.
         // After material state commit, snapshots reflect converged fibers.
@@ -157,10 +157,10 @@ public:
             const auto& fibers = snapshots[gp].fibers;
             for (std::size_t fi = 0; fi < fibers.size(); ++fi) {
                 const double d = std::abs(fibers[fi].strain_xx) / eps_ref_;
-                if (d > info.damage_index) {
-                    info.damage_index   = d;
-                    info.critical_gp    = gp;
-                    info.critical_fiber = fi;
+                if (d > info.ratio) {
+                    info.ratio   = d;
+                    info.point_id    = gp;
+                    info.fiber = fi;
                 }
             }
         }
@@ -168,12 +168,12 @@ public:
         return info;
     }
 
-    [[nodiscard]] std::vector<FiberDamageInfo> evaluate_fibers(
+    [[nodiscard]] std::vector<FiberDemand> evaluate_fibers(
         const elem::StructuralElement& elem,
         std::size_t elem_index,
         Vec /*u_local*/) const override
     {
-        std::vector<FiberDamageInfo> result;
+        std::vector<FiberDemand> result;
 
         auto snapshots = elem.section_snapshots();
         for (std::size_t gp = 0; gp < snapshots.size(); ++gp) {
@@ -181,14 +181,14 @@ public:
             for (std::size_t fi = 0; fi < fibers.size(); ++fi) {
                 const auto& f = fibers[fi];
                 result.push_back({
-                    .element_index = elem_index,
-                    .gp_index      = gp,
-                    .fiber_index   = fi,
+                    .element = elem_index,
+                    .point_id      = gp,
+                    .fiber   = fi,
                     .y = f.y, .z = f.z, .area = f.area,
-                    .material_role = f.role,
+                    .role = f.role,
                     .strain_xx     = f.strain_xx,
                     .stress_xx     = f.stress_xx,
-                    .damage_index  = std::abs(f.strain_xx) / eps_ref_
+                    .ratio  = std::abs(f.strain_xx) / eps_ref_
                 });
             }
         }
@@ -196,8 +196,8 @@ public:
         return result;
     }
 
-    [[nodiscard]] std::unique_ptr<DamageCriterion> clone() const override {
-        return std::make_unique<MaxStrainDamageCriterion>(*this);
+    [[nodiscard]] std::unique_ptr<FailureCriterion> clone() const override {
+        return std::make_unique<MaxStrain>(*this);
     }
 };
 
@@ -211,54 +211,54 @@ public:
 //  or concrete compression reference strain.  It reads the fiber work-conjugate
 //  quantities (strain_xx, stress_xx, material_role) and reports the damage onset.
 
-class FirstMaterialNonlinearityCriterion : public DamageCriterion {
-    double concrete_tension_cracking_strain_{1.0e-4};
-    double concrete_compression_reference_strain_{2.0e-3};
-    double steel_yield_strain_{2.1e-3};
+class FirstNonlinearity : public FailureCriterion {
+    double cracking_strain_{1.0e-4};
+    double compression_strain_{2.0e-3};
+    double yield_strain_{2.1e-3};
 
 public:
-    FirstMaterialNonlinearityCriterion(
+    FirstNonlinearity(
         double concrete_tension_cracking_strain,
         double steel_yield_strain,
         double concrete_compression_reference_strain = 2.0e-3)
-        : concrete_tension_cracking_strain_{concrete_tension_cracking_strain}
-        , concrete_compression_reference_strain_{concrete_compression_reference_strain}
-        , steel_yield_strain_{steel_yield_strain}
+        : cracking_strain_{concrete_tension_cracking_strain}
+        , compression_strain_{concrete_compression_reference_strain}
+        , yield_strain_{steel_yield_strain}
     {}
 
     [[nodiscard]] std::string name() const override {
         return "first_material_nonlinearity";
     }
 
-    [[nodiscard]] double concrete_tension_cracking_strain() const noexcept {
-        return concrete_tension_cracking_strain_;
+    [[nodiscard]] double cracking_strain() const noexcept {
+        return cracking_strain_;
     }
 
-    [[nodiscard]] double concrete_compression_reference_strain() const noexcept {
-        return concrete_compression_reference_strain_;
+    [[nodiscard]] double compression_strain() const noexcept {
+        return compression_strain_;
     }
 
-    [[nodiscard]] double steel_yield_strain() const noexcept {
-        return steel_yield_strain_;
+    [[nodiscard]] double yield_strain() const noexcept {
+        return yield_strain_;
     }
 
-    [[nodiscard]] ElementDamageInfo evaluate_element(
+    [[nodiscard]] ElementDemand evaluate(
         const elem::StructuralElement& elem,
         std::size_t elem_index,
         Vec /*u_local*/) const override
     {
-        ElementDamageInfo info{.element_index = elem_index};
+        ElementDemand info{.element = elem_index};
 
         auto snapshots = elem.section_snapshots();
         for (std::size_t gp = 0; gp < snapshots.size(); ++gp) {
             const auto& fibers = snapshots[gp].fibers;
             for (std::size_t fi = 0; fi < fibers.size(); ++fi) {
-                const auto [d, trigger] = fiber_index(fibers[fi]);
-                if (d > info.damage_index) {
-                    info.damage_index   = d;
-                    info.critical_gp    = gp;
-                    info.critical_fiber = fi;
-                    info.trigger_kind   = trigger;
+                const auto [d, trigger] = fiber_demand(fibers[fi]);
+                if (d > info.ratio) {
+                    info.ratio   = d;
+                    info.point_id    = gp;
+                    info.fiber = fi;
+                    info.trigger   = trigger;
                 }
             }
         }
@@ -266,29 +266,29 @@ public:
         return info;
     }
 
-    [[nodiscard]] std::vector<FiberDamageInfo> evaluate_fibers(
+    [[nodiscard]] std::vector<FiberDemand> evaluate_fibers(
         const elem::StructuralElement& elem,
         std::size_t elem_index,
         Vec /*u_local*/) const override
     {
-        std::vector<FiberDamageInfo> result;
+        std::vector<FiberDemand> result;
 
         auto snapshots = elem.section_snapshots();
         for (std::size_t gp = 0; gp < snapshots.size(); ++gp) {
             const auto& fibers = snapshots[gp].fibers;
             for (std::size_t fi = 0; fi < fibers.size(); ++fi) {
                 const auto& f = fibers[fi];
-                const auto [d, trigger] = fiber_index(f);
+                const auto [d, trigger] = fiber_demand(f);
                 result.push_back({
-                    .element_index = elem_index,
-                    .gp_index      = gp,
-                    .fiber_index   = fi,
+                    .element = elem_index,
+                    .point_id      = gp,
+                    .fiber   = fi,
                     .y = f.y, .z = f.z, .area = f.area,
-                    .material_role = f.role,
+                    .role = f.role,
                     .strain_xx     = f.strain_xx,
                     .stress_xx     = f.stress_xx,
-                    .damage_index  = d,
-                    .trigger_kind  = trigger
+                    .ratio  = d,
+                    .trigger  = trigger
                 });
             }
         }
@@ -296,17 +296,17 @@ public:
         return result;
     }
 
-    [[nodiscard]] std::unique_ptr<DamageCriterion> clone() const override {
-        return std::make_unique<FirstMaterialNonlinearityCriterion>(*this);
+    [[nodiscard]] std::unique_ptr<FailureCriterion> clone() const override {
+        return std::make_unique<FirstNonlinearity>(*this);
     }
 
 private:
     [[nodiscard]] std::pair<double, std::string>
-    fiber_index(const mat::FiberSample& f) const
+    fiber_demand(const mat::FiberSample& f) const
     {
         if (mat::is_steel(f.role)) {
             return {
-                std::abs(f.strain_xx) / steel_yield_strain_,
+                std::abs(f.strain_xx) / yield_strain_,
                 "reinforcing_steel_yield"
             };
         }
@@ -314,7 +314,7 @@ private:
         if (mat::is_concrete(f.role)) {
             if (f.strain_xx >= 0.0) {
                 return {
-                    f.strain_xx / concrete_tension_cracking_strain_,
+                    f.strain_xx / cracking_strain_,
                     f.role == mat::FiberRole::confined
                         ? "confined_concrete_tension_cracking"
                         : "unconfined_concrete_tension_cracking"
@@ -322,7 +322,7 @@ private:
             }
 
             return {
-                std::abs(f.strain_xx) / concrete_compression_reference_strain_,
+                std::abs(f.strain_xx) / compression_strain_,
                 f.role == mat::FiberRole::confined
                     ? "confined_concrete_compression_reference"
                     : "unconfined_concrete_compression_reference"
@@ -345,19 +345,19 @@ private:
 //            return fall_n::ElementDamageInfo{.element_index=idx, .damage_index=0.0};
 //        });
 
-class CallableDamageCriterion : public DamageCriterion {
-    using EvalFn = std::function<ElementDamageInfo(
+class CustomCriterion : public FailureCriterion {
+    using EvalFn = std::function<ElementDemand(
         const elem::StructuralElement&, std::size_t, Vec)>;
     std::string name_;
     EvalFn      fn_;
 
 public:
-    CallableDamageCriterion(std::string name, EvalFn fn)
+    CustomCriterion(std::string name, EvalFn fn)
         : name_(std::move(name)), fn_(std::move(fn)) {}
 
     [[nodiscard]] std::string name() const override { return name_; }
 
-    [[nodiscard]] ElementDamageInfo evaluate_element(
+    [[nodiscard]] ElementDemand evaluate(
         const elem::StructuralElement& elem,
         std::size_t elem_index,
         Vec u_local) const override
@@ -365,8 +365,8 @@ public:
         return fn_(elem, elem_index, u_local);
     }
 
-    [[nodiscard]] std::unique_ptr<DamageCriterion> clone() const override {
-        return std::make_unique<CallableDamageCriterion>(*this);
+    [[nodiscard]] std::unique_ptr<FailureCriterion> clone() const override {
+        return std::make_unique<CustomCriterion>(*this);
     }
 };
 
@@ -374,7 +374,7 @@ public:
 /// Convenience factory for callable criteria.
 template <typename Fn>
 auto make_damage_criterion(std::string name, Fn&& fn) {
-    return CallableDamageCriterion(std::move(name), std::forward<Fn>(fn));
+    return CustomCriterion(std::move(name), std::forward<Fn>(fn));
 }
 
 
@@ -392,7 +392,7 @@ template <typename ModelT>
 class DamageTracker {
 public:
     explicit DamageTracker(
-        const DamageCriterion& criterion,
+        const FailureCriterion& criterion,
         int interval = 1,
         std::size_t top_n = 10)
         : criterion_(criterion.clone())
@@ -400,7 +400,7 @@ public:
         , top_n_{top_n}
     {}
 
-    void on_analysis_start(const ModelT& /*model*/) {
+    void on_start(const ModelT& /*model*/) {
         std::println(std::cout, "  \u2500\u2500 Observer: DamageTracker ({}, every {} steps, top-{}) \u2500\u2500",
                      criterion_->name(), interval_, top_n_);
         current_ranking_.clear();
@@ -413,8 +413,8 @@ public:
         current_ranking_.clear();
         const auto& elements = model.elements();
         for (std::size_t i = 0; i < elements.size(); ++i) {
-            auto info = criterion_->evaluate_element(elements[i], i, ev.displacement);
-            if (info.damage_index > 0.0)
+            auto info = criterion_->evaluate(elements[i], i, ev.displacement);
+            if (info.ratio > 0.0)
                 current_ranking_.push_back(info);
         }
 
@@ -426,27 +426,27 @@ public:
         update_peak_ranking();
     }
 
-    void on_analysis_end(const ModelT& /*model*/) {
+    void on_end(const ModelT& /*model*/) {
         std::println(std::cout, "\n  \u2500\u2500 DamageTracker: Final ranking ({}) \u2500\u2500", criterion_->name());
         const std::size_t n = std::min(top_n_, peak_ranking_.size());
         for (std::size_t i = 0; i < n; ++i) {
             const auto& info = peak_ranking_[i];
             std::println(std::cout, "    #{}: element {} \u2014 damage_index = {:.6f} "
                          "(GP {}, fiber {})",
-                         i + 1, info.element_index, info.damage_index,
-                         info.critical_gp, info.critical_fiber);
+                         i + 1, info.element, info.ratio,
+                         info.point_id, info.fiber);
         }
     }
 
     // ── Query API ────────────────────────────────────────────────────
 
     /// Current-step ranking (updated each evaluation step).
-    [[nodiscard]] std::span<const ElementDamageInfo> current_ranking() const noexcept {
+    [[nodiscard]] std::span<const ElementDemand> current_ranking() const noexcept {
         return current_ranking_;
     }
 
     /// Peak (envelope) ranking across all evaluated steps.
-    [[nodiscard]] std::span<const ElementDamageInfo> peak_ranking() const noexcept {
+    [[nodiscard]] std::span<const ElementDemand> peak_ranking() const noexcept {
         return peak_ranking_;
     }
 
@@ -456,29 +456,29 @@ public:
         const std::size_t n = std::min(top_n_, peak_ranking_.size());
         indices.reserve(n);
         for (std::size_t i = 0; i < n; ++i)
-            indices.push_back(peak_ranking_[i].element_index);
+            indices.push_back(peak_ranking_[i].element);
         return indices;
     }
 
     /// Get the injected criterion (for detailed fiber evaluation).
-    [[nodiscard]] const DamageCriterion& criterion() const noexcept {
+    [[nodiscard]] const FailureCriterion& criterion() const noexcept {
         return *criterion_;
     }
 
 private:
-    std::unique_ptr<DamageCriterion> criterion_;
+    std::unique_ptr<FailureCriterion> criterion_;
     int                              interval_;
     std::size_t                      top_n_;
-    std::vector<ElementDamageInfo>   current_ranking_;
-    std::vector<ElementDamageInfo>   peak_ranking_;
+    std::vector<ElementDemand>   current_ranking_;
+    std::vector<ElementDemand>   peak_ranking_;
 
     void update_peak_ranking() {
         // Merge current into peak — keep highest damage per element
         for (const auto& current : current_ranking_) {
             auto it = std::find_if(peak_ranking_.begin(), peak_ranking_.end(),
-                [&](const auto& p) { return p.element_index == current.element_index; });
+                [&](const auto& p) { return p.element == current.element; });
             if (it != peak_ranking_.end()) {
-                if (current.damage_index > it->damage_index)
+                if (current.ratio > it->ratio)
                     *it = current;
             } else {
                 peak_ranking_.push_back(current);
