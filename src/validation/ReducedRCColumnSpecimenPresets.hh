@@ -81,17 +81,17 @@ parse_reduced_rc_column_specimen_preset(const std::string& value)
 [[nodiscard]] inline rc::ReducedRCColumnReferenceSpec
 make_reduced_rc_column_reference_spec(ReducedRCColumnSpecimenPreset preset)
 {
-    auto spec = rc::default_reduced_rc_column_reference_spec_v;
+    auto spec = rc::reference_column;
     switch (preset) {
         case ReducedRCColumnSpecimenPreset::thesis_reference:
             return spec;
         case ReducedRCColumnSpecimenPreset::tanaka90_unit6:
-            spec.column_height_m = 1.65;
+            spec.height = 1.65;
             spec.section_b_m = 0.55;
             spec.section_h_m = 0.55;
             spec.cover_m = 0.04;
             spec.longitudinal_bar_diameter_m = 0.020;
-            spec.longitudinal_bar_count = 12;
+            spec.num_bars = 12;
             spec.tie_spacing_m = 0.110;
             spec.concrete_fpc_mpa = 32.0;
             spec.steel_fy_mpa = 511.0;
@@ -99,12 +99,12 @@ make_reduced_rc_column_reference_spec(ReducedRCColumnSpecimenPreset preset)
             spec.rho_s = 0.017;
             return spec;
         case ReducedRCColumnSpecimenPreset::tanaka90_unit7:
-            spec.column_height_m = 1.65;
+            spec.height = 1.65;
             spec.section_b_m = 0.55;
             spec.section_h_m = 0.55;
             spec.cover_m = 0.04;
             spec.longitudinal_bar_diameter_m = 0.020;
-            spec.longitudinal_bar_count = 12;
+            spec.num_bars = 12;
             spec.tie_spacing_m = 0.090;
             spec.concrete_fpc_mpa = 32.1;
             spec.steel_fy_mpa = 511.0;
@@ -112,12 +112,12 @@ make_reduced_rc_column_reference_spec(ReducedRCColumnSpecimenPreset preset)
             spec.rho_s = 0.021;
             return spec;
         case ReducedRCColumnSpecimenPreset::saatcioglu89_u6:
-            spec.column_height_m = 1.00;
+            spec.height = 1.00;
             spec.section_b_m = 0.35;
             spec.section_h_m = 0.35;
             spec.cover_m = 0.026;
             spec.longitudinal_bar_diameter_m = 0.025;
-            spec.longitudinal_bar_count = 8;
+            spec.num_bars = 8;
             spec.tie_spacing_m = 0.065;
             spec.concrete_fpc_mpa = 37.3;
             spec.steel_fy_mpa = 437.0;

@@ -185,9 +185,9 @@ class BasicNonlinearSubModelEvolver {
     struct Context {
         MixedModel* model;
         Vec         f_ext;
-        const std::vector<rc::PenaltyCouplingEntry>* penalty_couplings{nullptr};
+        const std::vector<rc::Tie>* penalty_couplings{nullptr};
         double alpha_penalty{0.0};
-        rc::PenaltyCouplingLaw penalty_coupling_law{};
+        rc::BondSlip penalty_coupling_law{};
     };
     std::unique_ptr<Context> ctx_{};
 
@@ -249,7 +249,7 @@ class BasicNonlinearSubModelEvolver {
     //  Penalty coupling for embedded rebar (Master-Slave interpolation).
     //  α should be ≫ max(E_truss·A/L, E_hex/h) for good coupling.
     double alpha_penalty_{1.0e6};
-    rc::PenaltyCouplingLaw penalty_coupling_law_{};
+    rc::BondSlip penalty_coupling_law_{};
     int    snes_max_it_{50};
     double snes_atol_{1e-6};
     double snes_rtol_{1e-2};
@@ -269,7 +269,7 @@ class BasicNonlinearSubModelEvolver {
     //  tangent stays boundary-reaction based.
     HomogenizationOperator homogenization_operator_{
         HomogenizationOperator::BoundaryReaction};
-    std::vector<rc::PenaltyCouplingEntry> penalty_couplings_;
+    std::vector<rc::Tie> penalty_couplings_;
     std::unique_ptr<CondensationWorkspace> condensed_workspace_{
         std::make_unique<CondensationWorkspace>()};
 
@@ -376,9 +376,9 @@ class BasicNonlinearSubModelEvolver {
     //  between the persistent-SNES FormResidual and the EnergyLM engine's
     //  residual hook so both engines assemble the exact same physics.
     static void add_penalty_forces_to_local_residual_(
-        const std::vector<rc::PenaltyCouplingEntry>& couplings,
+        const std::vector<rc::Tie>& couplings,
         double alpha,
-        const rc::PenaltyCouplingLaw& law,
+        const rc::BondSlip& law,
         Vec u_local,
         Vec f_int_local,
         DM dm)
@@ -397,10 +397,10 @@ class BasicNonlinearSubModelEvolver {
 
         for (const auto& pc : couplings) {
             PetscInt r_off;
-            PetscSectionGetOffset(sec, pc.rebar_sieve_pt, &r_off);
+            PetscSectionGetOffset(sec, pc.bar_id, &r_off);
 
             double u_interp[3] = {0.0, 0.0, 0.0};
-            for (const auto& [sp, Ni] : pc.hex_weights) {
+            for (const auto& [sp, Ni] : pc.weights) {
                 PetscInt h_off;
                 PetscSectionGetOffset(sec, sp, &h_off);
                 for (int d = 0; d < 3; ++d)
@@ -411,7 +411,7 @@ class BasicNonlinearSubModelEvolver {
                 const double gap = u_arr[r_off + d] - u_interp[d];
                 const auto response = law.evaluate(gap, alpha);
                 f_arr[r_off + d] += response.force;
-                for (const auto& [sp, Ni] : pc.hex_weights) {
+                for (const auto& [sp, Ni] : pc.weights) {
                     PetscInt h_off;
                     PetscSectionGetOffset(sec, sp, &h_off);
                     f_arr[h_off + d] -= Ni * response.force;
@@ -463,7 +463,7 @@ class BasicNonlinearSubModelEvolver {
         engine_nl_->set_jacobian_hook(
             [this](Vec u_local, Mat J_mat, DM dm) {
                 if (!penalty_couplings_.empty()) {
-                    rc::detail::add_penalty_coupling_entries_to_jacobian(
+                    rc::detail::add_stiffness(
                         penalty_couplings_, alpha_penalty_,
                         penalty_coupling_law_, u_local, J_mat, dm);
                 }
@@ -1009,7 +1009,7 @@ class BasicNonlinearSubModelEvolver {
 
         // ── Penalty stiffness for embedded rebar coupling ────────
         if (ctx->penalty_couplings && !ctx->penalty_couplings->empty()) {
-            rc::detail::add_penalty_coupling_entries_to_jacobian(
+            rc::detail::add_stiffness(
                 *ctx->penalty_couplings,
                 ctx->alpha_penalty,
                 ctx->penalty_coupling_law,
@@ -1421,9 +1421,9 @@ public:
         double adaptive_residual_stiffness_ratio_floor = -1.0) noexcept
     {
         penalty_coupling_law_.bond_slip_regularization = enabled;
-        penalty_coupling_law_.slip_reference_m =
+        penalty_coupling_law_.slip_scale =
             std::max(std::abs(slip_reference_m), 1.0e-12);
-        penalty_coupling_law_.residual_stiffness_ratio =
+        penalty_coupling_law_.residual_ratio =
             std::clamp(residual_stiffness_ratio, 0.0, 1.0);
         penalty_coupling_law_.adaptive_slip_regularization =
             adaptive_slip_reference_max_factor > 1.0 ||
@@ -2014,10 +2014,10 @@ private:
 
                 PetscInt rebar_sieve =
                     domain.node(static_cast<std::size_t>(
-                        emb.rebar_node_id)).plex_id.value();
+                        emb.node)).plex_id.value();
 
-                rc::PenaltyCouplingEntry pc;
-                pc.rebar_sieve_pt = rebar_sieve;
+                rc::Tie pc;
+                pc.bar_id = rebar_sieve;
 
                 for (int i2 = 0; i2 < n_per; ++i2) {
                     for (int i1 = 0; i1 < n_per; ++i1) {
@@ -2037,7 +2037,7 @@ private:
                               * shape_value_1d(n_per, i2, emb.zeta);
 
                             if (std::abs(Ni) > 1e-15)
-                                pc.hex_weights.emplace_back(hsieve, Ni);
+                                pc.weights.emplace_back(hsieve, Ni);
                         }
                     }
                 }
@@ -2053,8 +2053,8 @@ private:
                 sub_->parent_element_id,
                 penalty_couplings_.size(),
                 alpha_penalty_,
-                penalty_coupling_law_.residual_stiffness_ratio,
-                penalty_coupling_law_.slip_reference_m);
+                penalty_coupling_law_.residual_ratio,
+                penalty_coupling_law_.slip_scale);
             if (penalty_coupling_law_.adaptive_slip_regularization) {
                 std::println(
                     "  [SubModel {}] Adaptive bond-slip: s_ref_max/s_ref = "
@@ -2167,7 +2167,7 @@ private:
             const int nz = sub_->grid.num_cells_z;
             std::size_t bar_idx = 0;
             for (std::size_t i = sub_->rebar_range.first;
-                 i < sub_->rebar_range.last; ++i)
+                 i < sub_->rebar_range.end; ++i)
             {
                 auto& geom = sub_->domain.cells()[i];
                 double area = sub_->rebar_areas[bar_idx / static_cast<std::size_t>(nz)];
@@ -2662,7 +2662,7 @@ public:
 
         std::size_t bar_idx = 0;
         for (std::size_t i = sub_->rebar_range.first;
-             i < sub_->rebar_range.last; ++i, ++bar_idx)
+             i < sub_->rebar_range.end; ++i, ++bar_idx)
         {
             auto& elem = model_->elements()[i];
             auto gf = elem.collect_gauss_fields(u_local);

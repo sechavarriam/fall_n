@@ -22,7 +22,7 @@ namespace fall_n::rc {
 /// with a = max(width, height) and b = min(width, height). It is Roark's
 /// formula (Young and Budynas, Roark's Formulas for Stress and Strain,
 /// ch. 10) and the one section::RectangularSection uses.
-constexpr double rectangular_torsion_constant(double width,
+constexpr double torsion_constant(double width,
                                               double height) noexcept {
     const double a = std::max(width, height);
     const double b = std::min(width, height);
@@ -53,7 +53,7 @@ namespace fall_n::rc {
 ///
 /// The elasticized fiber sections use it as the fiber modulus, and the
 /// fiber sections use it for the shear and torsional stiffness.
-constexpr double concrete_initial_modulus(double fpc) noexcept {
+constexpr double kent_park_modulus(double fpc) noexcept {
     return 1000.0 * fpc;
 }
 

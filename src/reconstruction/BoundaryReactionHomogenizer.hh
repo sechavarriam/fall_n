@@ -94,9 +94,9 @@ private:
         TangentValidationNormKind::StateWeightedFrobenius};
     double section_width_{0.0};
     double section_height_{0.0};
-    const std::vector<rc::PenaltyCouplingEntry>* penalty_couplings_{nullptr};
+    const std::vector<rc::Tie>* penalty_couplings_{nullptr};
     double alpha_penalty_{0.0};
-    rc::PenaltyCouplingLaw penalty_coupling_law_{};
+    rc::BondSlip penalty_coupling_law_{};
     LocalBoundaryConditionApplicator<ModelT, SubModelT> bc_applicator_{};
     PersistentLocalStateOps<ModelT> state_ops_{};
     math::SchurWorkspace<SparseMatrixT>*
@@ -383,13 +383,13 @@ private:
             }
 
             PetscInt r_dof = 0;
-            PetscSectionGetDof(section, pc.rebar_sieve_pt, &r_dof);
+            PetscSectionGetDof(section, pc.bar_id, &r_dof);
             if (r_dof <= 0) {
                 continue;
             }
 
             PetscInt r_off = 0;
-            PetscSectionGetOffset(section, pc.rebar_sieve_pt, &r_off);
+            PetscSectionGetOffset(section, pc.bar_id, &r_off);
             if (!valid_local_range_(r_off, 3, local_size)) {
                 continue;
             }
@@ -399,7 +399,7 @@ private:
                                 k[static_cast<std::size_t>(d)]);
             }
 
-            for (const auto& [sp, Ni] : pc.hex_weights) {
+            for (const auto& [sp, Ni] : pc.weights) {
                 PetscInt h_dof = 0;
                 PetscSectionGetDof(section, sp, &h_dof);
                 if (h_dof <= 0) {
@@ -419,7 +419,7 @@ private:
                 }
             }
 
-            for (const auto& [si, Ni] : pc.hex_weights) {
+            for (const auto& [si, Ni] : pc.weights) {
                 PetscInt gi_dof = 0;
                 PetscSectionGetDof(section, si, &gi_dof);
                 if (gi_dof <= 0) {
@@ -432,7 +432,7 @@ private:
                     continue;
                 }
 
-                for (const auto& [sj, Nj] : pc.hex_weights) {
+                for (const auto& [sj, Nj] : pc.weights) {
                     PetscInt gj_dof = 0;
                     PetscSectionGetDof(section, sj, &gj_dof);
                     if (gj_dof <= 0) {
@@ -965,9 +965,9 @@ public:
         TangentValidationNormKind tangent_validation_norm,
         double section_width,
         double section_height,
-        const std::vector<rc::PenaltyCouplingEntry>* penalty_couplings,
+        const std::vector<rc::Tie>* penalty_couplings,
         double alpha_penalty,
-        rc::PenaltyCouplingLaw penalty_coupling_law,
+        rc::BondSlip penalty_coupling_law,
         LocalBoundaryConditionApplicator<ModelT, SubModelT> bc_applicator,
         PersistentLocalStateOps<ModelT> state_ops,
         math::SchurWorkspace<SparseMatrixT>*

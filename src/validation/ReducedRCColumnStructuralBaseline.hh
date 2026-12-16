@@ -228,7 +228,7 @@ struct ReducedRCColumnStructuralSectionFiberRecord {
     double y{0.0};
     double z{0.0};
     double area{0.0};
-    rc::RCSectionZoneKind zone{rc::RCSectionZoneKind::cover_top};
+    rc::Zone zone{rc::Zone::cover_top};
     rc::RCSectionMaterialRole material_role{
         rc::RCSectionMaterialRole::unconfined_concrete};
     double strain_xx{0.0};

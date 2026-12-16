@@ -30,7 +30,7 @@ namespace fall_n::rc::detail {
 // has only some constrained components: offset + component is not a valid
 // global-index rule after PETSc compresses constrained DOFs.
 
-inline double penalty_coupling_shape_value_1d(int n, int i, double t) noexcept
+inline double lagrange_1d(int n, int i, double t) noexcept
 {
     if (n == 2) {
         return (i == 0) ? 0.5 * (1.0 - t) : 0.5 * (1.0 + t);
@@ -48,7 +48,7 @@ inline double penalty_coupling_shape_value_1d(int n, int i, double t) noexcept
     }
 }
 
-inline double penalty_coupling_hex20_shape(
+inline double hex20_shape(
     int i0,
     int i1,
     int i2,
@@ -78,10 +78,10 @@ inline double penalty_coupling_hex20_shape(
            (1.0 + yn * eta) * (1.0 - zeta * zeta);
 }
 
-inline std::vector<std::pair<PetscInt, double>> penalty_coupling_host_weights(
+inline std::vector<std::pair<PetscInt, double>> host_weights(
     const Domain<3>& domain,
     const mesh::BoxGrid& grid,
-    const RebarNodeEmbedding& emb,
+    const Embedding& emb,
     mesh::Hex order)
 {
     const int step = grid.step;
@@ -108,12 +108,12 @@ inline std::vector<std::pair<PetscInt, double>> penalty_coupling_host_weights(
                         .plex_id.value();
 
                 const double Ni = is_serendipity
-                    ? penalty_coupling_hex20_shape(
+                    ? hex20_shape(
                           i0, i1, i2, emb.xi, emb.eta, emb.zeta)
-                    : penalty_coupling_shape_value_1d(n_per, i0, emb.xi) *
-                          penalty_coupling_shape_value_1d(
+                    : lagrange_1d(n_per, i0, emb.xi) *
+                          lagrange_1d(
                               n_per, i1, emb.eta) *
-                          penalty_coupling_shape_value_1d(
+                          lagrange_1d(
                               n_per, i2, emb.zeta);
                 if (std::abs(Ni) > 1.0e-15) {
                     weights.emplace_back(sieve_point, Ni);
@@ -129,40 +129,40 @@ inline std::vector<std::pair<PetscInt, double>> penalty_coupling_host_weights(
 
 namespace fall_n::rc {
 
-struct PenaltyCouplingEntry {
-    PetscInt rebar_sieve_pt{-1};
-    std::vector<std::pair<PetscInt, double>> hex_weights;
+struct Tie {
+    PetscInt bar_id{-1};
+    std::vector<std::pair<PetscInt, double>> weights;
 };
 
-struct PenaltyCouplingSpringResponse {
+struct BondResponse {
     double force{0.0};
     double tangent{0.0};
 };
 
-struct PenaltyCouplingEffectiveState {
-    double slip_reference_m{5.0e-4};
-    double residual_stiffness_ratio{0.2};
-    double transition_fraction{0.0};
+struct BondScales {
+    double slip_scale{5.0e-4};
+    double residual_ratio{0.2};
+    double weight{0.0};
 };
 
-struct PenaltyCouplingLaw {
+struct BondSlip {
     bool bond_slip_regularization{false};
-    double slip_reference_m{5.0e-4};
-    double residual_stiffness_ratio{0.2};
+    double slip_scale{5.0e-4};
+    double residual_ratio{0.2};
     bool adaptive_slip_regularization{false};
     double adaptive_slip_reference_max_factor{1.0};
     double adaptive_residual_stiffness_ratio_floor{-1.0};
 
-    [[nodiscard]] PenaltyCouplingEffectiveState
-    effective_state(double gap) const noexcept
+    [[nodiscard]] BondScales
+    scales(double gap) const noexcept
     {
-        const double s0 = std::max(std::abs(slip_reference_m), 1.0e-12);
-        const double r0 = std::clamp(residual_stiffness_ratio, 0.0, 1.0);
+        const double s0 = std::max(std::abs(slip_scale), 1.0e-12);
+        const double r0 = std::clamp(residual_ratio, 0.0, 1.0);
         if (!adaptive_slip_regularization) {
             return {
-                .slip_reference_m = s0,
-                .residual_stiffness_ratio = r0,
-                .transition_fraction = 0.0};
+                .slip_scale = s0,
+                .residual_ratio = r0,
+                .weight = 0.0};
         }
 
         const double x = std::abs(gap) / s0;
@@ -178,12 +178,12 @@ struct PenaltyCouplingLaw {
             r0);
 
         return {
-            .slip_reference_m = s0 * (1.0 + (max_factor - 1.0) * m),
-            .residual_stiffness_ratio = r0 - (r0 - rf) * m,
-            .transition_fraction = m};
+            .slip_scale = s0 * (1.0 + (max_factor - 1.0) * m),
+            .residual_ratio = r0 - (r0 - rf) * m,
+            .weight = m};
     }
 
-    [[nodiscard]] PenaltyCouplingSpringResponse
+    [[nodiscard]] BondResponse
     evaluate(double gap, double alpha) const noexcept
     {
         if (!bond_slip_regularization) {
@@ -191,13 +191,13 @@ struct PenaltyCouplingLaw {
         }
 
         const double alpha0 = std::max(0.0, alpha);
-        const auto state = effective_state(gap);
+        const auto state = scales(gap);
         const double ratio =
-            std::clamp(state.residual_stiffness_ratio, 0.0, 1.0);
+            std::clamp(state.residual_ratio, 0.0, 1.0);
         const double alpha_residual = alpha0 * ratio;
         const double alpha_bond = alpha0 - alpha_residual;
         const double s_ref =
-            std::max(std::abs(state.slip_reference_m), 1.0e-12);
+            std::max(std::abs(state.slip_scale), 1.0e-12);
         const double arg = std::clamp(gap / s_ref, -50.0, 50.0);
         const double th = std::tanh(arg);
         const double sech2 = std::max(0.0, 1.0 - th * th);
@@ -208,7 +208,7 @@ struct PenaltyCouplingLaw {
                 .tangent = alpha_residual + alpha_bond * sech2};
         }
 
-        const double s0 = std::max(std::abs(slip_reference_m), 1.0e-12);
+        const double s0 = std::max(std::abs(slip_scale), 1.0e-12);
         const double x = std::abs(gap) / s0;
         const double sign = gap >= 0.0 ? 1.0 : -1.0;
         const double denom = 1.0 + x * x;
@@ -217,7 +217,7 @@ struct PenaltyCouplingLaw {
         const double max_factor =
             std::max(1.0, adaptive_slip_reference_max_factor);
         const double ds_dgap = s0 * (max_factor - 1.0) * dm_dgap;
-        const double r0 = std::clamp(residual_stiffness_ratio, 0.0, 1.0);
+        const double r0 = std::clamp(residual_ratio, 0.0, 1.0);
         const double rf = std::clamp(
             adaptive_residual_stiffness_ratio_floor < 0.0
                 ? r0
@@ -238,7 +238,7 @@ struct PenaltyCouplingLaw {
     }
 };
 
-struct PenaltyDofTieEntry {
+struct DofPair {
     PetscInt anchor_sieve_pt{-1};
     PetscInt slave_sieve_pt{-1};
     int component{0};
@@ -249,19 +249,19 @@ struct PenaltyDofTieEntry {
 namespace fall_n::rc {
 
 inline std::array<double, 3> penalty_coupling_gap(
-    const PenaltyCouplingEntry& pc,
+    const Tie& pc,
     PetscSection local_section,
     const PetscScalar* u_arr) noexcept
 {
     std::array<double, 3> gap{0.0, 0.0, 0.0};
     for (int d = 0; d < 3; ++d) {
         const PetscInt r_index = petsc::local_dof(
-            local_section, pc.rebar_sieve_pt, d);
+            local_section, pc.bar_id, d);
         gap[static_cast<std::size_t>(d)] =
             r_index >= 0 ? static_cast<double>(u_arr[r_index]) : 0.0;
     }
 
-    for (const auto& [sp, Ni] : pc.hex_weights) {
+    for (const auto& [sp, Ni] : pc.weights) {
         for (int d = 0; d < 3; ++d) {
             const PetscInt h_index = petsc::local_dof(
                 local_section, sp, d);
@@ -278,10 +278,10 @@ inline std::array<double, 3> penalty_coupling_gap(
 
 namespace fall_n::rc::detail {
 
-inline void add_penalty_coupling_entries_to_global_residual(
-    const std::vector<PenaltyCouplingEntry>& couplings,
+inline void add_force(
+    const std::vector<Tie>& couplings,
     double alpha,
-    const PenaltyCouplingLaw& law,
+    const BondSlip& law,
     Vec u_local,
     Vec residual_global,
     DM dm)
@@ -306,14 +306,14 @@ inline void add_penalty_coupling_entries_to_global_residual(
                 gap[static_cast<std::size_t>(d)],
                 alpha);
             const PetscInt r_global = petsc::global_dof(
-                local_section, local_to_global, pc.rebar_sieve_pt, d);
+                local_section, local_to_global, pc.bar_id, d);
             if (r_global >= 0) {
                 const PetscScalar value = response.force;
                 VecSetValues(
                     residual_global, 1, &r_global, &value, ADD_VALUES);
             }
 
-            for (const auto& [sp, Ni] : pc.hex_weights) {
+            for (const auto& [sp, Ni] : pc.weights) {
                 const PetscInt h_global = petsc::global_dof(
                     local_section, local_to_global, sp, d);
                 if (h_global < 0) {
@@ -329,26 +329,26 @@ inline void add_penalty_coupling_entries_to_global_residual(
     VecRestoreArrayRead(u_local, &u_arr);
 }
 
-inline void add_penalty_coupling_entries_to_global_residual(
-    const std::vector<PenaltyCouplingEntry>& couplings,
+inline void add_force(
+    const std::vector<Tie>& couplings,
     double alpha,
     Vec u_local,
     Vec residual_global,
     DM dm)
 {
-    add_penalty_coupling_entries_to_global_residual(
+    add_force(
         couplings,
         alpha,
-        PenaltyCouplingLaw{},
+        BondSlip{},
         u_local,
         residual_global,
         dm);
 }
 
-inline void add_penalty_coupling_entries_to_jacobian(
-    const std::vector<PenaltyCouplingEntry>& couplings,
+inline void add_stiffness(
+    const std::vector<Tie>& couplings,
     double alpha,
-    const PenaltyCouplingLaw& law,
+    const BondSlip& law,
     Vec u_local,
     Mat jacobian,
     DM dm)
@@ -372,7 +372,7 @@ inline void add_penalty_coupling_entries_to_jacobian(
                 gap[static_cast<std::size_t>(d)],
                 alpha);
             const PetscInt r_global = petsc::global_dof(
-                local_section, local_to_global, pc.rebar_sieve_pt, d);
+                local_section, local_to_global, pc.bar_id, d);
             if (r_global >= 0) {
                 const PetscScalar value = response.tangent;
                 MatSetValues(
@@ -380,10 +380,10 @@ inline void add_penalty_coupling_entries_to_jacobian(
             }
         }
 
-        for (const auto& [sp, Ni] : pc.hex_weights) {
+        for (const auto& [sp, Ni] : pc.weights) {
             for (int d = 0; d < 3; ++d) {
                 const PetscInt r_global = petsc::global_dof(
-                    local_section, local_to_global, pc.rebar_sieve_pt, d);
+                    local_section, local_to_global, pc.bar_id, d);
                 const PetscInt h_global = petsc::global_dof(
                     local_section, local_to_global, sp, d);
                 if (r_global < 0 || h_global < 0) {
@@ -400,8 +400,8 @@ inline void add_penalty_coupling_entries_to_jacobian(
             }
         }
 
-        for (const auto& [si, Ni] : pc.hex_weights) {
-            for (const auto& [sj, Nj] : pc.hex_weights) {
+        for (const auto& [si, Ni] : pc.weights) {
+            for (const auto& [sj, Nj] : pc.weights) {
                 for (int d = 0; d < 3; ++d) {
                     const auto response = law.evaluate(
                         gap[static_cast<std::size_t>(d)],
@@ -424,8 +424,8 @@ inline void add_penalty_coupling_entries_to_jacobian(
     VecRestoreArrayRead(u_local, &u_arr);
 }
 
-inline void add_penalty_coupling_entries_to_jacobian(
-    const std::vector<PenaltyCouplingEntry>& couplings,
+inline void add_stiffness(
+    const std::vector<Tie>& couplings,
     double alpha,
     Mat jacobian,
     DM dm)
@@ -442,7 +442,7 @@ inline void add_penalty_coupling_entries_to_jacobian(
     for (const auto& pc : couplings) {
         for (int d = 0; d < 3; ++d) {
             const PetscInt r_global = petsc::global_dof(
-                local_section, local_to_global, pc.rebar_sieve_pt, d);
+                local_section, local_to_global, pc.bar_id, d);
             if (r_global >= 0) {
                 const PetscScalar value = alpha;
                 MatSetValues(
@@ -450,10 +450,10 @@ inline void add_penalty_coupling_entries_to_jacobian(
             }
         }
 
-        for (const auto& [sp, Ni] : pc.hex_weights) {
+        for (const auto& [sp, Ni] : pc.weights) {
             for (int d = 0; d < 3; ++d) {
                 const PetscInt r_global = petsc::global_dof(
-                    local_section, local_to_global, pc.rebar_sieve_pt, d);
+                    local_section, local_to_global, pc.bar_id, d);
                 const PetscInt h_global = petsc::global_dof(
                     local_section, local_to_global, sp, d);
                 if (r_global < 0 || h_global < 0) {
@@ -467,8 +467,8 @@ inline void add_penalty_coupling_entries_to_jacobian(
             }
         }
 
-        for (const auto& [si, Ni] : pc.hex_weights) {
-            for (const auto& [sj, Nj] : pc.hex_weights) {
+        for (const auto& [si, Ni] : pc.weights) {
+            for (const auto& [sj, Nj] : pc.weights) {
                 for (int d = 0; d < 3; ++d) {
                     const PetscInt row = petsc::global_dof(
                         local_section, local_to_global, si, d);
@@ -490,13 +490,13 @@ inline void add_penalty_coupling_entries_to_jacobian(
 
 namespace fall_n::rc {
 
-class PenaltyCoupling {
+class RebarTie {
 public:
-    PenaltyCoupling() = default;
+    RebarTie() = default;
 
     void setup(const Domain<3>& domain,
                const mesh::BoxGrid& grid,
-               const std::vector<RebarNodeEmbedding>& embeddings,
+               const std::vector<Embedding>& embeddings,
                std::size_t num_bars,
                double alpha,
                bool skip_minz_maxz = true,
@@ -520,7 +520,7 @@ public:
                     bar * rebar_nodes_per_bar + iz;
                 const auto& emb = embeddings.at(embedding_index);
                 const auto& rebar_node = domain.node(
-                    static_cast<std::size_t>(emb.rebar_node_id));
+                    static_cast<std::size_t>(emb.node));
 
                 // Line2 on a quadratic grid creates geometric midpoint records
                 // that intentionally carry no truss DOFs. Truss<3> midpoint
@@ -529,10 +529,10 @@ public:
                     continue;
                 }
 
-                couplings_.push_back(PenaltyCouplingEntry{
-                    .rebar_sieve_pt = rebar_node.plex_id.value(),
-                    .hex_weights =
-                        detail::penalty_coupling_host_weights(domain, grid, emb, order),
+                couplings_.push_back(Tie{
+                    .bar_id = rebar_node.plex_id.value(),
+                    .weights =
+                        detail::host_weights(domain, grid, emb, order),
                 });
             }
         }
@@ -543,9 +543,9 @@ public:
             alpha_);
     }
 
-    void setup_embedded_nodes(const Domain<3>& domain,
+    void setup(const Domain<3>& domain,
                               const mesh::BoxGrid& grid,
-                              const std::vector<RebarNodeEmbedding>& embeddings,
+                              const std::vector<Embedding>& embeddings,
                               double alpha,
                               mesh::Hex order = mesh::Hex::hex27)
     {
@@ -555,15 +555,15 @@ public:
 
         for (const auto& emb : embeddings) {
             const auto& rebar_node = domain.node(
-                static_cast<std::size_t>(emb.rebar_node_id));
+                static_cast<std::size_t>(emb.node));
             if (rebar_node.num_dofs() == 0) {
                 continue;
             }
 
-            couplings_.push_back(PenaltyCouplingEntry{
-                .rebar_sieve_pt = rebar_node.plex_id.value(),
-                .hex_weights =
-                    detail::penalty_coupling_host_weights(domain, grid, emb, order),
+            couplings_.push_back(Tie{
+                .bar_id = rebar_node.plex_id.value(),
+                .weights =
+                    detail::host_weights(domain, grid, emb, order),
             });
         }
 
@@ -573,13 +573,13 @@ public:
             alpha_);
     }
 
-    void add_to_global_residual(Vec u_local, Vec residual_global, DM dm) const
+    void add_internal_force(Vec u_local, Vec residual_global, DM dm) const
     {
-        detail::add_penalty_coupling_entries_to_global_residual(
+        detail::add_force(
             couplings_, alpha_, law_, u_local, residual_global, dm);
     }
 
-    void add_to_residual(Vec u_local, Vec residual_local, DM dm) const
+    void add_ghosted_force(Vec u_local, Vec residual_local, DM dm) const
     {
         if (couplings_.empty()) {
             return;
@@ -592,7 +592,7 @@ public:
         VecSet(residual_global, 0.0);
         VecSet(coupling_local, 0.0);
 
-        add_to_global_residual(u_local, residual_global, dm);
+        add_internal_force(u_local, residual_global, dm);
 
         VecAssemblyBegin(residual_global);
         VecAssemblyEnd(residual_global);
@@ -603,13 +603,13 @@ public:
         DMRestoreLocalVector(dm, &coupling_local);
     }
 
-    void add_to_jacobian(Vec u_local, Mat jacobian, DM dm) const
+    void add_tangent(Vec u_local, Mat jacobian, DM dm) const
     {
-        detail::add_penalty_coupling_entries_to_jacobian(
+        detail::add_stiffness(
             couplings_, alpha_, law_, u_local, jacobian, dm);
     }
 
-    [[nodiscard]] std::size_t num_couplings() const noexcept
+    [[nodiscard]] std::size_t num_ties() const noexcept
     {
         return couplings_.size();
     }
@@ -619,24 +619,24 @@ public:
         return alpha_;
     }
 
-    void set_law(PenaltyCouplingLaw law) noexcept
+    void set_bond(BondSlip law) noexcept
     {
         law_ = law;
     }
 
-    [[nodiscard]] const PenaltyCouplingLaw& law() const noexcept
+    [[nodiscard]] const BondSlip& bond() const noexcept
     {
         return law_;
     }
 
 private:
     double alpha_{1.0e6};
-    PenaltyCouplingLaw law_{};
-    std::vector<PenaltyCouplingEntry> couplings_{};
+    BondSlip law_{};
+    std::vector<Tie> couplings_{};
 };
 
-inline double penalty_dof_tie_gap(
-    const PenaltyDofTieEntry& tie,
+inline double tie_gap(
+    const DofPair& tie,
     PetscSection local_section,
     const PetscScalar* u_arr) noexcept
 {
@@ -658,8 +658,8 @@ inline double penalty_dof_tie_gap(
 
 namespace fall_n::rc::detail {
 
-inline void add_penalty_dof_ties_to_global_residual(
-    const std::vector<PenaltyDofTieEntry>& ties,
+inline void add_force(
+    const std::vector<DofPair>& ties,
     double alpha,
     Vec u_local,
     Vec residual_global,
@@ -678,7 +678,7 @@ inline void add_penalty_dof_ties_to_global_residual(
     VecGetArrayRead(u_local, &u_arr);
 
     for (const auto& tie : ties) {
-        const double gap = penalty_dof_tie_gap(tie, local_section, u_arr);
+        const double gap = tie_gap(tie, local_section, u_arr);
         const PetscInt anchor_global = petsc::global_dof(
             local_section, local_to_global, tie.anchor_sieve_pt, tie.component);
         const PetscInt slave_global = petsc::global_dof(
@@ -699,8 +699,8 @@ inline void add_penalty_dof_ties_to_global_residual(
     VecRestoreArrayRead(u_local, &u_arr);
 }
 
-inline void add_penalty_dof_ties_to_jacobian(
-    const std::vector<PenaltyDofTieEntry>& ties,
+inline void add_stiffness(
+    const std::vector<DofPair>& ties,
     double alpha,
     Mat jacobian,
     DM dm)
@@ -740,9 +740,9 @@ inline void add_penalty_dof_ties_to_jacobian(
 
 namespace fall_n::rc {
 
-class PenaltyDofTie {
+class DofTie {
 public:
-    PenaltyDofTie() = default;
+    DofTie() = default;
 
     void setup(const Domain<3>& domain,
                std::span<const std::size_t> slave_nodes,
@@ -766,7 +766,7 @@ public:
             if (slave.num_dofs() == 0) {
                 continue;
             }
-            ties_.push_back(PenaltyDofTieEntry{
+            ties_.push_back(DofPair{
                 .anchor_sieve_pt = anchor_sieve,
                 .slave_sieve_pt = slave.plex_id.value(),
                 .component = component,
@@ -781,15 +781,15 @@ public:
             alpha_);
     }
 
-    void add_to_global_residual(Vec u_local, Vec residual_global, DM dm) const
+    void add_internal_force(Vec u_local, Vec residual_global, DM dm) const
     {
-        detail::add_penalty_dof_ties_to_global_residual(
+        detail::add_force(
             ties_, alpha_, u_local, residual_global, dm);
     }
 
-    void add_to_jacobian(Vec /*u_local*/, Mat jacobian, DM dm) const
+    void add_tangent(Vec /*u_local*/, Mat jacobian, DM dm) const
     {
-        detail::add_penalty_dof_ties_to_jacobian(ties_, alpha_, jacobian, dm);
+        detail::add_stiffness(ties_, alpha_, jacobian, dm);
     }
 
     [[nodiscard]] std::size_t num_ties() const noexcept
@@ -816,7 +816,7 @@ private:
     double alpha_{1.0e6};
     int component_{0};
     std::size_t anchor_node_id_{0};
-    std::vector<PenaltyDofTieEntry> ties_{};
+    std::vector<DofPair> ties_{};
 };
 
 }  // namespace fall_n::rc

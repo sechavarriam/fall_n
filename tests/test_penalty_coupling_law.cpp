@@ -17,7 +17,7 @@ bool near(double a, double b, double tol)
 
 TEST_CASE("default penalty law is linear")
 {
-    fall_n::rc::PenaltyCouplingLaw law;
+    fall_n::rc::BondSlip law;
     const double alpha = 280000.0;
     const double gap = 1.2e-4;
     const auto response = law.evaluate(gap, alpha);
@@ -28,10 +28,10 @@ TEST_CASE("default penalty law is linear")
 
 TEST_CASE("bond-slip regularization softens an odd force law")
 {
-    fall_n::rc::PenaltyCouplingLaw law;
+    fall_n::rc::BondSlip law;
     law.bond_slip_regularization = true;
-    law.slip_reference_m = 5.0e-4;
-    law.residual_stiffness_ratio = 0.2;
+    law.slip_scale = 5.0e-4;
+    law.residual_ratio = 0.2;
 
     const double alpha = 280000.0;
     const double small_gap = 1.0e-8;
@@ -63,10 +63,10 @@ TEST_CASE("bond-slip regularization softens an odd force law")
 
 TEST_CASE("adaptive bond-slip regularization grows the reference and degrades the residual")
 {
-    fall_n::rc::PenaltyCouplingLaw law;
+    fall_n::rc::BondSlip law;
     law.bond_slip_regularization = true;
-    law.slip_reference_m = 5.0e-4;
-    law.residual_stiffness_ratio = 0.2;
+    law.slip_scale = 5.0e-4;
+    law.residual_ratio = 0.2;
     law.adaptive_slip_regularization = true;
     law.adaptive_slip_reference_max_factor = 4.0;
     law.adaptive_residual_stiffness_ratio_floor = 0.05;
@@ -75,15 +75,15 @@ TEST_CASE("adaptive bond-slip regularization grows the reference and degrades th
     const double small_gap = 1.0e-8;
     const double large_gap = 4.0e-3;
 
-    const auto small_state = law.effective_state(small_gap);
-    const auto large_state = law.effective_state(large_gap);
+    const auto small_state = law.scales(small_gap);
+    const auto large_state = law.scales(large_gap);
     const auto large = law.evaluate(large_gap, alpha);
 
     // Initial reference kept at tiny slip, enlarged at large slip.
-    CHECK(near(small_state.slip_reference_m, law.slip_reference_m, 1.0e-8));
-    CHECK(large_state.slip_reference_m > law.slip_reference_m);
-    CHECK(large_state.residual_stiffness_ratio <
-          law.residual_stiffness_ratio);
+    CHECK(near(small_state.slip_scale, law.slip_scale, 1.0e-8));
+    CHECK(large_state.slip_scale > law.slip_scale);
+    CHECK(large_state.residual_ratio <
+          law.residual_ratio);
     CHECK(large.tangent > 0.0);
     CHECK(large.tangent < alpha);
 

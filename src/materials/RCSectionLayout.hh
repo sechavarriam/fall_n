@@ -13,7 +13,7 @@
 
 namespace fall_n::rc {
 
-struct RCColumnSectionMeshSpec {
+struct FiberGrid {
     int cover_top_bottom_ny{8};
     int cover_top_bottom_nz{2};
     int cover_side_ny{2};
@@ -22,7 +22,7 @@ struct RCColumnSectionMeshSpec {
     int core_nz{6};
 };
 
-[[nodiscard]] constexpr RCColumnSectionMeshSpec
+[[nodiscard]] constexpr FiberGrid
 coarse_rc_column_section_mesh() noexcept
 {
     return {
@@ -35,13 +35,13 @@ coarse_rc_column_section_mesh() noexcept
     };
 }
 
-[[nodiscard]] constexpr RCColumnSectionMeshSpec
+[[nodiscard]] constexpr FiberGrid
 canonical_rc_column_section_mesh() noexcept
 {
     return {};
 }
 
-[[nodiscard]] constexpr RCColumnSectionMeshSpec
+[[nodiscard]] constexpr FiberGrid
 fine_rc_column_section_mesh() noexcept
 {
     return {
@@ -54,7 +54,7 @@ fine_rc_column_section_mesh() noexcept
     };
 }
 
-[[nodiscard]] constexpr RCColumnSectionMeshSpec
+[[nodiscard]] constexpr FiberGrid
 ultra_fine_rc_column_section_mesh() noexcept
 {
     return {
@@ -68,7 +68,7 @@ ultra_fine_rc_column_section_mesh() noexcept
 }
 
 [[nodiscard]] constexpr bool
-is_valid_rc_column_section_mesh(const RCColumnSectionMeshSpec& mesh) noexcept
+is_valid_rc_column_section_mesh(const FiberGrid& mesh) noexcept
 {
     return mesh.cover_top_bottom_ny > 0 &&
            mesh.cover_top_bottom_nz > 0 &&
@@ -78,14 +78,14 @@ is_valid_rc_column_section_mesh(const RCColumnSectionMeshSpec& mesh) noexcept
            mesh.core_nz > 0;
 }
 
-struct RCColumnSpec {
+struct ColumnSpec {
     double b;
     double h;
     double cover;
     double bar_diameter;
     //  Longitudinal bar count. 8 keeps the canonical corner+midside pattern;
     //  12 places four bars per face (Tanaka-Park PEER specimens).
-    int longitudinal_bar_count = 8;
+    int num_bars = 8;
     double tie_spacing;
 
     double fpc;
@@ -102,34 +102,34 @@ struct RCColumnSpec {
     double tie_fy;
     double rho_s = 0.015;
 
-    double kappa_y = 5.0 / 6.0;
-    double kappa_z = 5.0 / 6.0;
+    double ky = 5.0 / 6.0;
+    double kz = 5.0 / 6.0;
 
-    RCColumnSectionMeshSpec section_mesh{};
+    FiberGrid grid{};
 };
 
-enum class RCSectionZoneKind {
+enum class Zone {
     cover_top,
     cover_bottom,
     cover_left,
     cover_right,
-    confined_core,
-    longitudinal_steel,
+    core,
+    bars,
 };
 
-[[nodiscard]] constexpr std::array<fall_n::util::Label<RCSectionZoneKind>, 6> labels(RCSectionZoneKind) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<Zone>, 6> labels(Zone) noexcept
 {
-    using enum RCSectionZoneKind;
+    using enum Zone;
     return {{{cover_top, "cover_top"},
              {cover_bottom, "cover_bottom"},
              {cover_left, "cover_left"},
              {cover_right, "cover_right"},
-             {confined_core, "confined_core"},
-             {longitudinal_steel, "longitudinal_steel"}}};
+             {core, "confined_core"},
+             {bars, "longitudinal_steel"}}};
 }
-static_assert(fall_n::util::is_complete(labels(RCSectionZoneKind{})));
+static_assert(fall_n::util::is_complete(labels(Zone{})));
 
-[[nodiscard]] constexpr std::string_view to_string(RCSectionZoneKind zone) noexcept
+[[nodiscard]] constexpr std::string_view to_string(Zone zone) noexcept
 {
     return fall_n::util::to_string(zone);
 }
@@ -154,24 +154,24 @@ static_assert(fall_n::util::is_complete(labels(RCSectionMaterialRole{})));
     return fall_n::util::to_string(role);
 }
 
-struct RCSectionPatchLayout {
+struct Patch {
     double y_min;
     double y_max;
     int ny;
     double z_min;
     double z_max;
     int nz;
-    RCSectionZoneKind zone;
-    RCSectionMaterialRole material_role;
+    Zone zone;
+    RCSectionMaterialRole role;
 };
 
-struct RCSectionFiberLayoutRecord {
-    std::size_t fiber_index;
+struct FiberRecord {
+    std::size_t id;
     double y;
     double z;
     double area;
-    RCSectionZoneKind zone;
-    RCSectionMaterialRole material_role;
+    Zone zone;
+    RCSectionMaterialRole role;
 };
 
 /// Concrete patches of a rectangular RC section: four cover patches and the
@@ -180,9 +180,9 @@ struct RCSectionFiberLayoutRecord {
 /// area displaced by the bars is not deducted, so the elastic section is
 /// b h + n A_s rather than the textbook b h + (n − 1) A_s.
 [[nodiscard]] inline auto
-rc_column_patch_layout(const RCColumnSpec& s)
+make_patches(const ColumnSpec& s)
 {
-    if (!is_valid_rc_column_section_mesh(s.section_mesh)) {
+    if (!is_valid_rc_column_section_mesh(s.grid)) {
         throw std::invalid_argument(
             "RC column section mesh requires strictly positive subdivisions.");
     }
@@ -192,62 +192,62 @@ rc_column_patch_layout(const RCColumnSpec& s)
     const double y_core = y_edge - s.cover;
     const double z_core = z_edge - s.cover;
 
-    return std::array<RCSectionPatchLayout, 5>{{
+    return std::array<Patch, 5>{{
         {
             .y_min = -y_edge,
             .y_max = y_edge,
-            .ny = s.section_mesh.cover_top_bottom_ny,
+            .ny = s.grid.cover_top_bottom_ny,
             .z_min = -z_edge,
             .z_max = -z_core,
-            .nz = s.section_mesh.cover_top_bottom_nz,
-            .zone = RCSectionZoneKind::cover_bottom,
-            .material_role = RCSectionMaterialRole::unconfined_concrete,
+            .nz = s.grid.cover_top_bottom_nz,
+            .zone = Zone::cover_bottom,
+            .role = RCSectionMaterialRole::unconfined_concrete,
         },
         {
             .y_min = -y_edge,
             .y_max = y_edge,
-            .ny = s.section_mesh.cover_top_bottom_ny,
+            .ny = s.grid.cover_top_bottom_ny,
             .z_min = z_core,
             .z_max = z_edge,
-            .nz = s.section_mesh.cover_top_bottom_nz,
-            .zone = RCSectionZoneKind::cover_top,
-            .material_role = RCSectionMaterialRole::unconfined_concrete,
+            .nz = s.grid.cover_top_bottom_nz,
+            .zone = Zone::cover_top,
+            .role = RCSectionMaterialRole::unconfined_concrete,
         },
         {
             .y_min = -y_edge,
             .y_max = -y_core,
-            .ny = s.section_mesh.cover_side_ny,
+            .ny = s.grid.cover_side_ny,
             .z_min = -z_core,
             .z_max = z_core,
-            .nz = s.section_mesh.cover_side_nz,
-            .zone = RCSectionZoneKind::cover_left,
-            .material_role = RCSectionMaterialRole::unconfined_concrete,
+            .nz = s.grid.cover_side_nz,
+            .zone = Zone::cover_left,
+            .role = RCSectionMaterialRole::unconfined_concrete,
         },
         {
             .y_min = y_core,
             .y_max = y_edge,
-            .ny = s.section_mesh.cover_side_ny,
+            .ny = s.grid.cover_side_ny,
             .z_min = -z_core,
             .z_max = z_core,
-            .nz = s.section_mesh.cover_side_nz,
-            .zone = RCSectionZoneKind::cover_right,
-            .material_role = RCSectionMaterialRole::unconfined_concrete,
+            .nz = s.grid.cover_side_nz,
+            .zone = Zone::cover_right,
+            .role = RCSectionMaterialRole::unconfined_concrete,
         },
         {
             .y_min = -y_core,
             .y_max = y_core,
-            .ny = s.section_mesh.core_ny,
+            .ny = s.grid.core_ny,
             .z_min = -z_core,
             .z_max = z_core,
-            .nz = s.section_mesh.core_nz,
-            .zone = RCSectionZoneKind::confined_core,
-            .material_role = RCSectionMaterialRole::confined_concrete,
+            .nz = s.grid.core_nz,
+            .zone = Zone::core,
+            .role = RCSectionMaterialRole::confined_concrete,
         },
     }};
 }
 
 [[nodiscard]] constexpr auto
-rc_column_longitudinal_bar_positions(const RCColumnSpec& s) noexcept
+rc_column_longitudinal_bar_positions(const ColumnSpec& s) noexcept
 {
     const double y_bar = 0.5 * s.b - s.cover;
     const double z_bar = 0.5 * s.h - s.cover;
@@ -261,7 +261,7 @@ rc_column_longitudinal_bar_positions(const RCColumnSpec& s) noexcept
 }
 
 [[nodiscard]] constexpr double
-rc_column_longitudinal_bar_area(const RCColumnSpec& s) noexcept
+bar_area(const ColumnSpec& s) noexcept
 {
     return bar_area(s.bar_diameter);
 }
@@ -271,16 +271,16 @@ rc_column_longitudinal_bar_area(const RCColumnSpec& s) noexcept
 //  (shared corners, intermediates at the thirds of the core width), the
 //  arrangement of the Tanaka-Park PEER specimens.
 [[nodiscard]] inline std::vector<std::pair<double, double>>
-rc_column_longitudinal_bar_layout(const RCColumnSpec& s)
+place_bars(const ColumnSpec& s)
 {
     const double y_bar = 0.5 * s.b - s.cover;
     const double z_bar = 0.5 * s.h - s.cover;
 
-    if (s.longitudinal_bar_count == 8) {
+    if (s.num_bars == 8) {
         const auto canonical = rc_column_longitudinal_bar_positions(s);
         return {canonical.begin(), canonical.end()};
     }
-    if (s.longitudinal_bar_count == 12) {
+    if (s.num_bars == 12) {
         const double y_mid = y_bar / 3.0;
         const double z_mid = z_bar / 3.0;
         return {
@@ -303,7 +303,7 @@ canonical_rc_column_fiber_count() noexcept
 }
 
 [[nodiscard]] constexpr std::size_t
-rc_column_concrete_fiber_count(const RCColumnSectionMeshSpec& mesh) noexcept
+rc_column_concrete_fiber_count(const FiberGrid& mesh) noexcept
 {
     return 2u * static_cast<std::size_t>(
                     mesh.cover_top_bottom_ny * mesh.cover_top_bottom_nz) +
@@ -313,23 +313,23 @@ rc_column_concrete_fiber_count(const RCColumnSectionMeshSpec& mesh) noexcept
 }
 
 [[nodiscard]] constexpr std::size_t
-rc_column_fiber_count(const RCColumnSpec& s) noexcept
+num_fibers(const ColumnSpec& s) noexcept
 {
-    return rc_column_concrete_fiber_count(s.section_mesh) +
-           static_cast<std::size_t>(s.longitudinal_bar_count);
+    return rc_column_concrete_fiber_count(s.grid) +
+           static_cast<std::size_t>(s.num_bars);
 }
 
-[[nodiscard]] inline std::vector<RCSectionFiberLayoutRecord>
-build_rc_column_fiber_layout(const RCColumnSpec& s)
+[[nodiscard]] inline std::vector<FiberRecord>
+place_fibers(const ColumnSpec& s)
 {
-    const auto patches = rc_column_patch_layout(s);
-    const auto bars = rc_column_longitudinal_bar_layout(s);
-    const auto area_bar = rc_column_longitudinal_bar_area(s);
+    const auto patches = make_patches(s);
+    const auto bars = place_bars(s);
+    const auto area_bar = bar_area(s);
 
-    std::vector<RCSectionFiberLayoutRecord> layout;
-    layout.reserve(rc_column_fiber_count(s));
+    std::vector<FiberRecord> layout;
+    layout.reserve(num_fibers(s));
 
-    const auto append_patch = [&](const RCSectionPatchLayout& patch) {
+    const auto append_patch = [&](const Patch& patch) {
         const double dy =
             (patch.y_max - patch.y_min) / static_cast<double>(patch.ny);
         const double dz =
@@ -339,12 +339,12 @@ build_rc_column_fiber_layout(const RCColumnSpec& s)
         for (int iy = 0; iy < patch.ny; ++iy) {
             for (int iz = 0; iz < patch.nz; ++iz) {
                 layout.push_back({
-                    .fiber_index = layout.size(),
+                    .id = layout.size(),
                     .y = patch.y_min + (static_cast<double>(iy) + 0.5) * dy,
                     .z = patch.z_min + (static_cast<double>(iz) + 0.5) * dz,
                     .area = area,
                     .zone = patch.zone,
-                    .material_role = patch.material_role,
+                    .role = patch.role,
                 });
             }
         }
@@ -356,12 +356,12 @@ build_rc_column_fiber_layout(const RCColumnSpec& s)
 
     for (const auto& [y, z] : bars) {
         layout.push_back({
-            .fiber_index = layout.size(),
+            .id = layout.size(),
             .y = y,
             .z = z,
             .area = area_bar,
-            .zone = RCSectionZoneKind::longitudinal_steel,
-            .material_role = RCSectionMaterialRole::reinforcing_steel,
+            .zone = Zone::bars,
+            .role = RCSectionMaterialRole::reinforcing_steel,
         });
     }
 

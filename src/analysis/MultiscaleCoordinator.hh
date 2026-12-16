@@ -103,7 +103,7 @@ struct MultiscaleSubModel {
 
     /// Rebar element range within Domain::elements().
     /// If first == last, no rebar elements (homogeneous concrete).
-    rc::RebarElementRange rebar_range{0, 0};
+    rc::ElementRange rebar_range{0, 0};
 
     /// Rebar bar areas — one per RebarBar, in the same order as SubModelSpec.
     std::vector<double> rebar_areas;
@@ -117,10 +117,10 @@ struct MultiscaleSubModel {
 
     /// Embedding info: maps each rebar node to its host hex element +
     /// parent coordinates for shape-function interpolation coupling.
-    std::vector<rc::RebarNodeEmbedding> rebar_embeddings;
+    std::vector<rc::Embedding> rebar_embeddings;
 
     [[nodiscard]] bool has_rebar() const noexcept {
-        return rebar_range.first != rebar_range.last;
+        return rebar_range.first != rebar_range.end;
     }
 
     [[nodiscard]] std::size_t vtk_site_id() const noexcept {
@@ -215,21 +215,21 @@ public:
             if (spec.has_rebar()) {
                 // Pass physical (y,z) bar positions directly — the rebar
                 // builder creates independent nodes at exact positions.
-                rc::RebarSpec rebar;
+                rc::LongitudinalBars rebar;
                 for (const auto& bar : spec.rebar_bars) {
                     rebar.bars.push_back(
-                        rc::RebarBar{bar.y, bar.z, bar.area,
+                        rc::Bar{bar.y, bar.z, bar.area,
                                          bar.diameter, "rebar"});
                     sub.rebar_areas.push_back(bar.area);
                 }
 
-                auto result = rc::make_reinforced_prismatic_domain(pspec, rebar);
+                auto result = rc::make_reinforced_box(pspec, rebar);
                 sub.domain          = std::move(result.domain);
                 sub.grid            = std::move(result.grid);
-                sub.rebar_range     = result.rebar_range;
-                sub.rebar_line_num_nodes = result.rebar_line_num_nodes;
+                sub.rebar_range     = result.bar_range;
+                sub.rebar_line_num_nodes = result.num_bar_nodes;
                 sub.rebar_embeddings = std::move(result.embeddings);
-                sub.rebar_diameters  = std::move(result.bar_diameters);
+                sub.rebar_diameters  = std::move(result.diameters);
             } else {
                 auto [domain, grid] = mesh::make_box(pspec);
                 sub.domain = std::move(domain);
@@ -263,9 +263,9 @@ public:
                 for (std::size_t b = 0; b < nb; ++b) {
                     const std::size_t base = b * rpb;
                     sub.face_min_z_ids.push_back(
-                        sub.rebar_embeddings[base].rebar_node_id);
+                        sub.rebar_embeddings[base].node);
                     sub.face_max_z_ids.push_back(
-                        sub.rebar_embeddings[base + rpb - 1].rebar_node_id);
+                        sub.rebar_embeddings[base + rpb - 1].node);
                 }
             }
 

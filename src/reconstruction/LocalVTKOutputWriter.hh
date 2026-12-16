@@ -331,7 +331,7 @@ class LocalVTKOutputWriter {
         const int nz = sub.grid.num_cells_z;
         std::size_t bar_idx = 0;
         for (std::size_t i = sub.rebar_range.first;
-             i < sub.rebar_range.last;
+             i < sub.rebar_range.end;
              ++i, ++bar_idx)
         {
             auto& geom = domain.cells()[i];
@@ -417,11 +417,11 @@ class LocalVTKOutputWriter {
                                 ModelT& model,
                                 Vec displacement,
                                 const MultiscaleSubModel& sub,
-                                const std::vector<rc::PenaltyCouplingEntry>*
+                                const std::vector<rc::Tie>*
                                     penalty_couplings = nullptr,
                                 double penalty_alpha = 0.0,
-                                const rc::PenaltyCouplingLaw& penalty_law =
-                                    rc::PenaltyCouplingLaw{}) const
+                                const rc::BondSlip& penalty_law =
+                                    rc::BondSlip{}) const
     {
         if (!sub.has_rebar()) {
             return;
@@ -456,7 +456,7 @@ class LocalVTKOutputWriter {
                     sample.force[d] = response.force;
                     sample.tangent[d] = response.tangent;
                 }
-                bond_slip_samples[pc.rebar_sieve_pt] = sample;
+                bond_slip_samples[pc.bar_id] = sample;
             }
         }
 
@@ -617,11 +617,11 @@ class LocalVTKOutputWriter {
                 e.y() * e.y() * bond_slip.tangent.y() +
                 e.z() * e.z() * bond_slip.tangent.z();
             const double slip_ratio =
-                penalty_law.slip_reference_m > 0.0
-                    ? slip_norm / penalty_law.slip_reference_m
+                penalty_law.slip_scale > 0.0
+                    ? slip_norm / penalty_law.slip_scale
                     : 0.0;
             const auto effective_bond =
-                penalty_law.effective_state(axial_slip);
+                penalty_law.scales(axial_slip);
             const double tangent_ratio =
                 penalty_alpha > 0.0 ? axial_tangent / penalty_alpha : 0.0;
             Eigen::Vector3d a = std::abs(e.dot(Eigen::Vector3d::UnitX())) < 0.9
@@ -673,11 +673,11 @@ class LocalVTKOutputWriter {
                 bond_tangent_axial_arr->InsertNextValue(axial_tangent);
                 bond_tangent_ratio_arr->InsertNextValue(tangent_ratio);
                 bond_effective_slip_reference_arr->InsertNextValue(
-                    effective_bond.slip_reference_m);
+                    effective_bond.slip_scale);
                 bond_residual_stiffness_ratio_arr->InsertNextValue(
-                    effective_bond.residual_stiffness_ratio);
+                    effective_bond.residual_ratio);
                 bond_adaptive_fraction_arr->InsertNextValue(
-                    effective_bond.transition_fraction);
+                    effective_bond.weight);
                 bond_slip_ratio_arr->InsertNextValue(slip_ratio);
                 bond_slip_valid_arr->InsertNextValue(
                     bond_slip.valid ? 1.0 : 0.0);
@@ -687,7 +687,7 @@ class LocalVTKOutputWriter {
         const int nz = sub.grid.num_cells_z;
         std::size_t bar_idx = 0;
         for (std::size_t i = sub.rebar_range.first;
-             i < sub.rebar_range.last;
+             i < sub.rebar_range.end;
              ++i, ++bar_idx)
         {
             auto& geom = domain.cells()[i];
@@ -906,11 +906,11 @@ public:
                         const std::array<double, 3>& local_ez,
                         const std::vector<mat::CrackRecord>& cracks,
                         double min_crack_opening,
-                        const std::vector<rc::PenaltyCouplingEntry>*
+                        const std::vector<rc::Tie>*
                             penalty_couplings = nullptr,
                         double penalty_alpha = 0.0,
-                        const rc::PenaltyCouplingLaw& penalty_law =
-                            rc::PenaltyCouplingLaw{})
+                        const rc::BondSlip& penalty_law =
+                            rc::BondSlip{})
     {
         const auto prefix = snapshot_prefix_(step_count);
 

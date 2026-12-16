@@ -50,13 +50,13 @@ TEST_CASE("rectangular section shear factors") {
 TEST_CASE("rectangular torsion constant follows St-Venant") {
     // Exact St-Venant coefficients in J = beta a b^3, a >= b: 0.1406 for a
     // square and 0.2287 for a/b = 2 (Timoshenko and Goodier, sec. 109).
-    CHECK_WITHIN(fall_n::rc::rectangular_torsion_constant(1.0, 1.0), 0.1406, 5e-4);
-    CHECK_WITHIN(fall_n::rc::rectangular_torsion_constant(1.0, 2.0) / 2.0, 0.2287, 5e-4);
+    CHECK_WITHIN(fall_n::rc::torsion_constant(1.0, 1.0), 0.1406, 5e-4);
+    CHECK_WITHIN(fall_n::rc::torsion_constant(1.0, 2.0) / 2.0, 0.2287, 5e-4);
 
     // The free function and the section class use one formula.
     fall_n::geom::Rectangle rect(0.3, 0.5);
-    CHECK(fall_n::rc::rectangular_torsion_constant(0.3, 0.5) == rect.torsion_constant());
-    CHECK(fall_n::rc::rectangular_torsion_constant(0.5, 0.3) == rect.torsion_constant());
+    CHECK(fall_n::rc::torsion_constant(0.3, 0.5) == rect.torsion_constant());
+    CHECK(fall_n::rc::torsion_constant(0.5, 0.3) == rect.torsion_constant());
 }
 
 TEST_CASE("circular section area") {

@@ -30,7 +30,7 @@ TEST_CASE("reinforced domain builder") {
     };
 
     // 4 corner rebar bars at section corner positions
-    rc::RebarSpec rebar;
+    rc::LongitudinalBars rebar;
     rebar.bars = {
         {-0.20, -0.30, 0.0005, 0.025, "Rebar"},   // corner (-w/2, -h/2)
         { 0.20, -0.30, 0.0005, 0.025, "Rebar"},   // corner (+w/2, -h/2)
@@ -38,11 +38,11 @@ TEST_CASE("reinforced domain builder") {
         { 0.20,  0.30, 0.0005, 0.025, "Rebar"},   // corner (+w/2, +h/2)
     };
 
-    auto result = rc::make_reinforced_prismatic_domain(spec, rebar);
+    auto result = rc::make_reinforced_box(spec, rebar);
 
     auto& domain = result.domain;
     auto& grid   = result.grid;
-    auto& range  = result.rebar_range;
+    auto& range  = result.bar_range;
 
     // Hex elements: 2*3*4 = 24
     const std::size_t num_hex = static_cast<std::size_t>(spec.num_cells_x * spec.num_cells_y * spec.num_cells_z);
@@ -52,7 +52,7 @@ TEST_CASE("reinforced domain builder") {
 
     CHECK(domain.num_cells() == num_total);
     CHECK(range.first == num_hex);
-    CHECK(range.last == num_total);
+    CHECK(range.end == num_total);
 
     // Rebar elements are 2-node lines, hex elements have 8 nodes.
     CHECK(domain.cell(range.first).num_nodes() == 2);
@@ -81,8 +81,8 @@ TEST_CASE("reinforced solve converges and is stiffer than unreinforced") {
     // Both cases go through solve_reinforced, so E_eff is reaction-based in both.
     constexpr double imposed_disp = 0.0001;  // 0.1 mm → ε = 0.01%
 
-    rc::RebarSpec no_rebar;  // empty bar list
-    auto unr_rd = rc::make_reinforced_prismatic_domain(spec, no_rebar);
+    rc::LongitudinalBars no_rebar;  // empty bar list
+    auto unr_rd = rc::make_reinforced_box(spec, no_rebar);
 
     MultiscaleSubModel unr_sub;
     unr_sub.domain = std::move(unr_rd.domain);
@@ -102,25 +102,25 @@ TEST_CASE("reinforced solve converges and is stiffer than unreinforced") {
     RebarSteelConfig steel{200000.0, 420.0, 0.01};
 
     auto unr_result = solver.solve_reinforced(
-        unr_sub, steel, unr_rd.rebar_range, {}, spec.num_cells_z);
+        unr_sub, steel, unr_rd.bar_range, {}, spec.num_cells_z);
 
     REQUIRE(unr_result.converged);
     CHECK(unr_result.E_eff > 0.0);
 
     // ── Reinforced solve ────────────────────────────────────────────
-    rc::RebarSpec rebar;
+    rc::LongitudinalBars rebar;
     rebar.bars = {
         {0.0, 0.0, 0.0002, 0.016, "Rebar"},   // center bar
     };
 
-    auto reinforced = rc::make_reinforced_prismatic_domain(spec, rebar);
+    auto reinforced = rc::make_reinforced_box(spec, rebar);
 
     MultiscaleSubModel rc_sub;
     rc_sub.domain = std::move(reinforced.domain);
     rc_sub.grid   = std::move(reinforced.grid);
-    rc_sub.rebar_range      = reinforced.rebar_range;
+    rc_sub.rebar_range      = reinforced.bar_range;
     rc_sub.rebar_embeddings = std::move(reinforced.embeddings);
-    rc_sub.rebar_diameters  = std::move(reinforced.bar_diameters);
+    rc_sub.rebar_diameters  = std::move(reinforced.diameters);
 
     face_min = rc_sub.grid.face_nodes(mesh::BoxFace::z_min);
     face_max = rc_sub.grid.face_nodes(mesh::BoxFace::z_max);
@@ -130,8 +130,8 @@ TEST_CASE("reinforced solve converges and is stiffer than unreinforced") {
         const std::size_t rpb = static_cast<std::size_t>(
             rc_sub.grid.step * rc_sub.grid.num_cells_z + 1);
         for (std::size_t b = 0; b < rc_sub.rebar_diameters.size(); ++b) {
-            face_min.push_back(rc_sub.rebar_embeddings[b * rpb].rebar_node_id);
-            face_max.push_back(rc_sub.rebar_embeddings[b * rpb + rpb - 1].rebar_node_id);
+            face_min.push_back(rc_sub.rebar_embeddings[b * rpb].node);
+            face_max.push_back(rc_sub.rebar_embeddings[b * rpb + rpb - 1].node);
         }
     }
 
@@ -146,7 +146,7 @@ TEST_CASE("reinforced solve converges and is stiffer than unreinforced") {
     rc_sub.rebar_areas = rebar_areas;
 
     auto rc_result = solver.solve_reinforced(
-        rc_sub, steel, reinforced.rebar_range, rebar_areas, spec.num_cells_z);
+        rc_sub, steel, reinforced.bar_range, rebar_areas, spec.num_cells_z);
 
     REQUIRE(rc_result.converged);
     CHECK(rc_result.E_eff > 0.0);
@@ -172,7 +172,7 @@ TEST_CASE("reinforced solve converges and is stiffer than unreinforced") {
     explicit_alpha_solver.set_embedded_line_coupling_config(explicit_alpha_cfg);
 
     auto rc_result_explicit_alpha = explicit_alpha_solver.solve_reinforced(
-        rc_sub, steel, reinforced.rebar_range, rebar_areas, spec.num_cells_z);
+        rc_sub, steel, reinforced.bar_range, rebar_areas, spec.num_cells_z);
 
     // An explicit penalty alpha converges and preserves the reinforced effective stiffness.
     REQUIRE(rc_result_explicit_alpha.converged);
@@ -194,17 +194,17 @@ TEST_CASE("VTK Gauss-point export carries crack fields") {
     };
 
     // One center rebar
-    rc::RebarSpec rebar;
+    rc::LongitudinalBars rebar;
     rebar.bars = { {0.0, 0.0, 0.0002, 0.016, "Rebar"} };
 
-    auto rd = rc::make_reinforced_prismatic_domain(spec, rebar);
+    auto rd = rc::make_reinforced_box(spec, rebar);
 
     MultiscaleSubModel sub;
     sub.domain = std::move(rd.domain);
     sub.grid   = std::move(rd.grid);
-    sub.rebar_range      = rd.rebar_range;
+    sub.rebar_range      = rd.bar_range;
     sub.rebar_embeddings = std::move(rd.embeddings);
-    sub.rebar_diameters  = std::move(rd.bar_diameters);
+    sub.rebar_diameters  = std::move(rd.diameters);
 
     // Eccentric tension: linear profile eps(y) = eps_mean + kappa·y so the max-y edge
     // exceeds the cracking threshold (ft/Ee ≈ 5.6×10⁻⁵, edge reaches 1.2×10⁻⁴ = 2.1×
@@ -225,8 +225,8 @@ TEST_CASE("VTK Gauss-point export carries crack fields") {
         const std::size_t rpb = static_cast<std::size_t>(
             sub.grid.step * sub.grid.num_cells_z + 1);
         for (std::size_t b = 0; b < sub.rebar_diameters.size(); ++b) {
-            face_min.push_back(sub.rebar_embeddings[b * rpb].rebar_node_id);
-            face_max.push_back(sub.rebar_embeddings[b * rpb + rpb - 1].rebar_node_id);
+            face_min.push_back(sub.rebar_embeddings[b * rpb].node);
+            face_max.push_back(sub.rebar_embeddings[b * rpb + rpb - 1].node);
         }
     }
 
@@ -261,7 +261,7 @@ TEST_CASE("VTK Gauss-point export carries crack fields") {
                         / "test_reinforced_vtk_crack").string();
 
     auto result = solver.solve_reinforced(
-        sub, steel, rd.rebar_range, rebar_areas, spec.num_cells_z, vtk_prefix);
+        sub, steel, rd.bar_range, rebar_areas, spec.num_cells_z, vtk_prefix);
 
     CHECK(result.converged);
 

@@ -449,7 +449,7 @@ public:
     SubModelSolverResult solve_reinforced(
             MultiscaleSubModel& sub,
             const RebarSteelConfig& steel,
-            const rc::RebarElementRange& rebar_range,
+            const rc::ElementRange& rebar_range,
             const std::vector<double>& rebar_areas,
             int nz,
             const std::string& vtk_prefix = "")
@@ -476,7 +476,7 @@ public:
 
         // TrussElements (indices [rebar_range.first, rebar_range.last))
         const auto nz_sz = static_cast<std::size_t>(nz);
-        for (std::size_t i = rebar_range.first; i < rebar_range.last; ++i) {
+        for (std::size_t i = rebar_range.first; i < rebar_range.end; ++i) {
             std::size_t bar_idx = (i - rebar_range.first) / nz_sz;
             double area = rebar_areas[bar_idx];
             all_elements.emplace_back(
@@ -497,7 +497,7 @@ public:
         M.setup();
 
         // ── 4b. Penalty coupling for embedded rebar ────────────────
-        rc::PenaltyCoupling penalty;
+        rc::RebarTie penalty;
         if (!sub.rebar_embeddings.empty()) {
             const auto num_bars = sub.rebar_diameters.size();
             penalty.setup(sub.domain, sub.grid, sub.rebar_embeddings,
@@ -515,9 +515,9 @@ public:
 
         if (!sub.rebar_embeddings.empty()) {
             nl.set_residual_hook(
-                [&penalty](Vec u, Vec f, DM dm){ penalty.add_to_residual(u, f, dm); });
+                [&penalty](Vec u, Vec f, DM dm){ penalty.add_ghosted_force(u, f, dm); });
             nl.set_jacobian_hook(
-                [&penalty](Vec u, Mat J, DM dm){ penalty.add_to_jacobian(u, J, dm); });
+                [&penalty](Vec u, Mat J, DM dm){ penalty.add_tangent(u, J, dm); });
         }
 
         Vec u_full;

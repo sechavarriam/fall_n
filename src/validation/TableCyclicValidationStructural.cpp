@@ -138,7 +138,7 @@ static std::vector<StepRecord> run_case1_impl(
 
     domain.build();
 
-    const auto col_mat = rc::make_rc_column_section(rc::RCColumnSpec{
+    const auto col_mat = rc::make_section(rc::ColumnSpec{
         .b = COL_B,
         .h = COL_H,
         .cover = COL_CVR,
@@ -246,7 +246,7 @@ static std::vector<StepRecord> run_case2_impl(
     const double z0 = -COL_H / 2.0 + cvr + bar_d / 2.0;
     const double z1 = COL_H / 2.0 - cvr - bar_d / 2.0;
 
-    rc::RebarSpec rebar_spec;
+    rc::LongitudinalBars rebar_spec;
     rebar_spec.bars = {
         {y0, z0, bar_a, bar_d}, {y1, z0, bar_a, bar_d},
         {y0, z1, bar_a, bar_d}, {y1, z1, bar_a, bar_d},
@@ -264,7 +264,7 @@ static std::vector<StepRecord> run_case2_impl(
         .hex = order,
     };
 
-    auto result = rc::make_reinforced_prismatic_domain(spec, rebar_spec);
+    auto result = rc::make_reinforced_box(spec, rebar_spec);
     auto& domain = result.domain;
     auto& grid = result.grid;
 
@@ -291,15 +291,15 @@ static std::vector<StepRecord> run_case2_impl(
     std::vector<FEM_Element> elements;
     elements.reserve(domain.num_cells());
 
-    for (std::size_t i = 0; i < result.rebar_range.first; ++i) {
+    for (std::size_t i = 0; i < result.bar_range.first; ++i) {
         elements.emplace_back(HexElem{&domain.cell(i), concrete_mat});
     }
 
     const std::size_t num_bars = rebar_spec.bars.size();
     const std::size_t nz = static_cast<std::size_t>(grid.num_cells_z);
-    for (std::size_t i = result.rebar_range.first; i < result.rebar_range.last;
+    for (std::size_t i = result.bar_range.first; i < result.bar_range.end;
          ++i) {
-        const std::size_t bar_idx = (i - result.rebar_range.first) / nz;
+        const std::size_t bar_idx = (i - result.bar_range.first) / nz;
         const double area = rebar_spec.bars[bar_idx].area;
         elements.emplace_back(
             TrussElement<3>{&domain.cell(i), steel_mat, area});
@@ -320,11 +320,11 @@ static std::vector<StepRecord> run_case2_impl(
         const std::size_t rpb = static_cast<std::size_t>(step * grid.num_cells_z + 1);
         for (std::size_t b = 0; b < num_bars; ++b) {
             const auto rnid = static_cast<std::size_t>(
-                result.embeddings[b * rpb].rebar_node_id);
+                result.embeddings[b * rpb].node);
             model.constrain_node(rnid, {0.0, 0.0, 0.0});
 
             const auto rnid_top = static_cast<std::size_t>(
-                result.embeddings[b * rpb + rpb - 1].rebar_node_id);
+                result.embeddings[b * rpb + rpb - 1].node);
             model.constrain_node(rnid_top, {0.0, 0.0, 0.0});
         }
     }
@@ -339,13 +339,13 @@ static std::vector<StepRecord> run_case2_impl(
 
     model.setup();
 
-    rc::PenaltyCoupling coupling;
+    rc::RebarTie coupling;
     coupling.setup(domain, grid, result.embeddings, num_bars, EC_COL * 10.0,
                    true, order);
 
     std::println("  Elements: {} hex + {} truss  ({} nodes)",
-                 result.rebar_range.first,
-                 result.rebar_range.last - result.rebar_range.first,
+                 result.bar_range.first,
+                 result.bar_range.end - result.bar_range.first,
                  domain.num_nodes());
 
     PetscOptionsSetValue(nullptr, "-snes_linesearch_type", "bt");
@@ -358,10 +358,10 @@ static std::vector<StepRecord> run_case2_impl(
         nl{&model};
 
     nl.set_residual_hook([&coupling](Vec u, Vec f, DM dm) {
-        coupling.add_to_residual(u, f, dm);
+        coupling.add_ghosted_force(u, f, dm);
     });
     nl.set_jacobian_hook([&coupling](Vec u, Mat J, DM dm) {
-        coupling.add_to_jacobian(u, J, dm);
+        coupling.add_tangent(u, J, dm);
     });
 
     std::vector<StepRecord> records;
@@ -420,7 +420,7 @@ static std::vector<StepRecord> run_case2_impl(
         const std::size_t rpb = static_cast<std::size_t>(step * grid.num_cells_z + 1);
         for (std::size_t b = 0; b < num_bars; ++b) {
             const auto rnid = static_cast<std::size_t>(
-                result.embeddings[b * rpb + rpb - 1].rebar_node_id);
+                result.embeddings[b * rpb + rpb - 1].node);
             top_nodes.push_back(rnid);
         }
     }
@@ -507,7 +507,7 @@ std::vector<StepRecord> run_case3(const std::string& out_dir,
 
     domain.build();
 
-    const auto col_mat = rc::make_rc_column_section(rc::RCColumnSpec{
+    const auto col_mat = rc::make_section(rc::ColumnSpec{
         .b = COL_B,
         .h = COL_H,
         .cover = COL_CVR,

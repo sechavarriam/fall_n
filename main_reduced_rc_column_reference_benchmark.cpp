@@ -158,7 +158,7 @@ parse_beam_integration(std::string value)
     throw std::invalid_argument("Unsupported --beam-integration value.");
 }
 
-[[nodiscard]] fall_n::rc::RCColumnSectionMeshSpec
+[[nodiscard]] fall_n::rc::FiberGrid
 parse_section_fiber_profile(std::string value)
 {
     value = to_lower_copy(std::move(value));
@@ -467,7 +467,7 @@ parse_solver_policy_kind(std::string value)
 }
 
 [[nodiscard]] std::string section_fiber_profile_key(
-    const fall_n::rc::RCColumnSectionMeshSpec& mesh) noexcept
+    const fall_n::rc::FiberGrid& mesh) noexcept
 {
     const auto same = [](const auto& a, const auto& b) {
         return a.cover_top_bottom_ny == b.cover_top_bottom_ny &&
@@ -922,19 +922,19 @@ void write_section_layout_csv(
     const std::filesystem::path& path,
     const fall_n::rc::ReducedRCColumnReferenceSpec& reference_spec)
 {
-    const auto layout = fall_n::rc::build_rc_column_fiber_layout(
+    const auto layout = fall_n::rc::place_fibers(
         fall_n::rc::to_rc_column_section_spec(reference_spec));
 
     std::ofstream out(path);
     out << "fiber_index,y,z,area,zone,material_role\n";
     out << std::scientific << std::setprecision(8);
     for (const auto& fiber : layout) {
-        out << fiber.fiber_index << ","
+        out << fiber.id << ","
             << fiber.y << ","
             << fiber.z << ","
             << fiber.area << ","
             << std::string{fall_n::rc::to_string(fiber.zone)} << ","
-            << std::string{fall_n::rc::to_string(fiber.material_role)} << "\n";
+            << std::string{fall_n::rc::to_string(fiber.role)} << "\n";
     }
 }
 
@@ -983,10 +983,10 @@ void write_runtime_manifest(
         fall_n::validation_reboot::describe_reduced_rc_column_structural_local_model(
             spec);
     const auto steel_area_summary =
-        fall_n::rc::describe_reduced_rc_column_structural_steel_area(spec.reference_spec);
+        fall_n::rc::steel_area(spec.reference_spec);
     const auto section_spec =
         fall_n::rc::to_rc_column_section_spec(spec.reference_spec);
-    const auto& section_mesh = spec.reference_spec.section_mesh;
+    const auto& section_mesh = spec.reference_spec.grid;
     std::ofstream out(path);
     out << std::setprecision(12);
     out << "{\n";
@@ -1022,15 +1022,15 @@ void write_runtime_manifest(
         << "  \"section_tangent_policy\": \"primary tangent_eiy is the axial-force-condensed dMy/dkappa_y|N=const; raw Kyy and coupling terms are exported separately for audit\",\n"
         << "  \"reinforcement_area\": {\n"
         << "    \"bar_count\": "
-        << steel_area_summary.longitudinal_bar_count << ",\n"
+        << steel_area_summary.num_bars << ",\n"
         << "    \"single_bar_area_m2\": "
-        << steel_area_summary.single_bar_area_m2 << ",\n"
+        << steel_area_summary.bar << ",\n"
         << "    \"total_steel_area_m2\": "
-        << steel_area_summary.total_longitudinal_steel_area_m2 << ",\n"
+        << steel_area_summary.total << ",\n"
         << "    \"gross_section_area_m2\": "
-        << steel_area_summary.gross_section_area_m2 << ",\n"
+        << steel_area_summary.gross << ",\n"
         << "    \"steel_ratio\": "
-        << steel_area_summary.longitudinal_steel_ratio << "\n"
+        << steel_area_summary.ratio << "\n"
         << "  },\n"
         << "  \"section_fiber_mesh\": {\n"
         << "    \"profile\": \""
@@ -1046,7 +1046,7 @@ void write_runtime_manifest(
         << "    \"concrete_fiber_count\": "
         << fall_n::rc::rc_column_concrete_fiber_count(section_mesh) << ",\n"
         << "    \"total_section_fiber_count\": "
-        << fall_n::rc::rc_column_fiber_count(section_spec) << ",\n"
+        << fall_n::rc::num_fibers(section_spec) << ",\n"
         << "    \"invariant_reinforcement_policy\": "
         << "\"steel bar area and bar coordinates are independent of concrete fiber refinement\"\n"
         << "  },\n"
@@ -1252,7 +1252,7 @@ int main(int argc, char** argv)
         auto reference_spec =
             fall_n::validation_reboot::make_reduced_rc_column_reference_spec(
                 specimen_preset);
-        reference_spec.section_mesh =
+        reference_spec.grid =
             parse_section_fiber_profile(options.section_fiber_profile);
         if (!options.axial_compression_given) {
             options.axial_compression_mn =

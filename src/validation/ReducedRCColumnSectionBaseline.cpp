@@ -30,9 +30,9 @@ struct SectionProtocolPoint {
     const auto section_spec = rc::to_rc_column_section_spec(spec.reference_spec);
     switch (spec.material_mode) {
         case ReducedRCColumnSectionMaterialMode::nonlinear:
-            return rc::make_rc_column_section(section_spec);
+            return rc::make_section(section_spec);
         case ReducedRCColumnSectionMaterialMode::elasticized:
-            return rc::make_rc_column_section_elasticized(section_spec);
+            return rc::make_elastic_section(section_spec);
     }
     throw std::invalid_argument(
         "Reduced RC section baseline received an unknown section material mode.");
@@ -125,10 +125,10 @@ build_section_protocol(const ReducedRCColumnSectionBaselineRunSpec& spec)
     return std::abs(lhs - rhs) / scale;
 }
 
-[[nodiscard]] std::vector<rc::RCSectionFiberLayoutRecord>
+[[nodiscard]] std::vector<rc::FiberRecord>
 canonical_section_layout(const ReducedRCColumnSectionBaselineRunSpec& spec)
 {
-    return rc::build_rc_column_fiber_layout(
+    return rc::place_fibers(
         rc::to_rc_column_section_spec(spec.reference_spec));
 }
 
@@ -255,7 +255,7 @@ void write_section_tangent_diagnostics_csv(
 
 void append_section_fiber_history_records(
     const Material<mat::Timoshenko3D>& section_material,
-    const std::vector<rc::RCSectionFiberLayoutRecord>& layout,
+    const std::vector<rc::FiberRecord>& layout,
     const ReducedRCColumnSectionBaselineRecord& step_record,
     std::vector<ReducedRCColumnSectionFiberRecord>& out_records)
 {
@@ -297,7 +297,7 @@ void append_section_fiber_history_records(
             .z = fiber_state.z,
             .area = fiber_state.area,
             .zone = fiber_layout.zone,
-            .material_role = fiber_layout.material_role,
+            .material_role = fiber_layout.role,
             .strain_xx = fiber_state.strain_xx,
             .stress_xx = fiber_state.stress_xx,
             .tangent_xx = fiber_state.tangent_xx,

@@ -44,9 +44,9 @@ namespace fall_n::rc {
 //  coordinates (ξ, η) on the cross-section, enabling shape-function
 //  interpolation for the Master-Slave coupling.
 //
-struct RebarBar {
-    double ly{0};             ///< Local y coordinate [m] (section width dir)
-    double lz{0};             ///< Local z coordinate [m] (section height dir)
+struct Bar {
+    double y{0};             ///< Local y coordinate [m] (section width dir)
+    double z{0};             ///< Local z coordinate [m] (section height dir)
     double area{0};           ///< Bar cross-sectional area [length²]
     double diameter{0};       ///< Bar diameter [m] (for VTK visualisation)
     std::string group = "rebar";  ///< Physical group label
@@ -55,8 +55,8 @@ struct RebarBar {
 // ── Embedding info for a single rebar node ───────────────────────────
 //  Maps a rebar-only node to its host hex element so that the
 //  displacement can be interpolated as  u_rebar = Σ N_i(ξ,η,ζ) · u_i.
-struct RebarNodeEmbedding {
-    PetscInt  rebar_node_id{-1};    ///< Node ID in the Domain
+struct Embedding {
+    PetscInt  node{-1};    ///< Node ID in the Domain
     int       host_elem_ix{0};      ///< Host hex element index (ix in grid)
     int       host_elem_iy{0};      ///< Host hex element index (iy in grid)
     int       host_elem_iz{0};      ///< Host hex element index (iz in grid)
@@ -66,8 +66,8 @@ struct RebarNodeEmbedding {
 };
 
 // ── Rebar specification for a prismatic section ──────────────────────
-struct RebarSpec {
-    std::vector<RebarBar> bars;
+struct LongitudinalBars {
+    std::vector<Bar> bars;
 };
 
 // Generic embedded one-dimensional reinforcement paths.
@@ -78,8 +78,8 @@ struct RebarSpec {
 // stirrup legs, boundary bars, and future arbitrary embedded fibers whose
 // nodes must be placed at exact physical coordinates and tied to the host by
 // the same interpolation/penalty machinery.
-struct EmbeddedRebarPolyline {
-    std::vector<std::array<double, 3>> local_points{};
+struct BarPath {
+    std::vector<std::array<double, 3>> points{};
     bool closed{false};
     double area{0.0};
     double diameter{0.0};
@@ -87,37 +87,37 @@ struct EmbeddedRebarPolyline {
     // Puntos de Gauss de cada segmento de linea. 2 = historico (truss);
     // 1 = estacion unica, requerida por TimoshenkoBeamN<2> (estribos
     // como vigas). Solo 1 o 2.
-    std::size_t line_integration_points{2};
+    std::size_t num_points{2};
 };
 
-struct EmbeddedRebarSpec {
-    std::vector<EmbeddedRebarPolyline> polylines{};
+struct TransverseSpec {
+    std::vector<BarPath> polylines{};
 };
 
-struct EmbeddedRebarElementMetadata {
-    std::size_t polyline_index{0};
-    std::size_t segment_index{0};
+struct PathSegment {
+    std::size_t path{0};
+    std::size_t segment{0};
     double area{0.0};
     double diameter{0.0};
     std::string group{"embedded_rebar"};
 };
 
-enum class RebarLineInterpolation {
+enum class BarDegree {
     automatic,
-    two_node_linear,
-    three_node_quadratic
+    linear,
+    quadratic
 };
 
-[[nodiscard]] constexpr std::array<fall_n::util::Label<RebarLineInterpolation>, 3> labels(RebarLineInterpolation) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<BarDegree>, 3> labels(BarDegree) noexcept
 {
-    using enum RebarLineInterpolation;
+    using enum BarDegree;
     return {{{automatic, "automatic"},
-             {two_node_linear, "two_node_linear"},
-             {three_node_quadratic, "three_node_quadratic"}}};
+             {linear, "two_node_linear"},
+             {quadratic, "three_node_quadratic"}}};
 }
-static_assert(fall_n::util::is_complete(labels(RebarLineInterpolation{})));
+static_assert(fall_n::util::is_complete(labels(BarDegree{})));
 
-[[nodiscard]] constexpr std::string_view to_string(RebarLineInterpolation interpolation) noexcept
+[[nodiscard]] constexpr std::string_view to_string(BarDegree interpolation) noexcept
 {
     return fall_n::util::to_string(interpolation);
 }
@@ -126,20 +126,20 @@ static_assert(fall_n::util::is_complete(labels(RebarLineInterpolation{})));
 
 namespace fall_n::rc::detail {
 
-[[nodiscard]] inline std::size_t resolve_rebar_line_num_nodes(
+[[nodiscard]] inline std::size_t num_bar_nodes(
     mesh::Hex hex_order,
-    RebarLineInterpolation interpolation)
+    BarDegree interpolation)
 {
     switch (interpolation) {
-        case RebarLineInterpolation::automatic:
+        case BarDegree::automatic:
             // The validated default keeps 2-node bars for Hex8/Hex20 and
             // only promotes to 3-node interpolation for the full triquadratic
             // Hex27 host. Serendipity Hex20 keeps an explicit override path
             // for research probes, but not as the canonical baseline.
             return hex_order == mesh::Hex::hex27 ? 3u : 2u;
-        case RebarLineInterpolation::two_node_linear:
+        case BarDegree::linear:
             return 2u;
-        case RebarLineInterpolation::three_node_quadratic:
+        case BarDegree::quadratic:
             if (hex_order == mesh::Hex::hex8) {
                 throw std::invalid_argument(
                     "Three-node embedded rebar interpolation requires a "
@@ -177,30 +177,30 @@ namespace fall_n::rc {
 //  For visualisation, each RebarBar stores its diameter so that VTK
 //  can render tubes with physically correct cross-section size.
 //
-struct RebarElementRange {
+struct ElementRange {
     std::size_t first;  ///< First rebar element index in Domain::elements()
-    std::size_t last;   ///< One past last rebar element index
+    std::size_t end;   ///< One past last rebar element index
 };
 
-struct ReinforcedDomainResult {
+struct ReinforcedBox {
     Domain<3>          domain;
     mesh::BoxGrid      grid;
-    RebarElementRange  rebar_range;
-    RebarElementRange  embedded_rebar_range{0, 0};
-    RebarLineInterpolation rebar_line_interpolation{
-        RebarLineInterpolation::automatic};
-    std::size_t rebar_line_num_nodes{2};
+    ElementRange  bar_range;
+    ElementRange  path_range{0, 0};
+    BarDegree degree{
+        BarDegree::automatic};
+    std::size_t num_bar_nodes{2};
 
     /// Per-bar embedding info: host hex element + parent coordinates.
     /// Size = num_bars × (nz + 1) rebar nodes.
-    std::vector<RebarNodeEmbedding> embeddings;
+    std::vector<Embedding> embeddings;
 
     /// Per-bar diameters: one per bar (same order as RebarSpec::bars).
-    std::vector<double> bar_diameters;
+    std::vector<double> diameters;
 
     /// Arbitrary embedded polyline nodes/elements, e.g. stirrup loops.
-    std::vector<RebarNodeEmbedding> embedded_rebar_embeddings;
-    std::vector<EmbeddedRebarElementMetadata> embedded_rebar_elements;
+    std::vector<Embedding> path_embeddings;
+    std::vector<PathSegment> segments;
 };
 
 inline std::array<double, 3> prismatic_local_to_global(
@@ -217,7 +217,7 @@ inline std::array<double, 3> prismatic_local_to_global(
     };
 }
 
-inline RebarNodeEmbedding make_prismatic_point_embedding(
+inline Embedding embed_point(
     const std::vector<double>& x_corner_levels,
     const std::vector<double>& y_corner_levels,
     const std::vector<double>& z_corner_levels,
@@ -230,7 +230,7 @@ inline RebarNodeEmbedding make_prismatic_point_embedding(
         mesh::find_interval(y_corner_levels, local[1]);
     const auto z_location =
         mesh::find_interval(z_corner_levels, local[2]);
-    return RebarNodeEmbedding{
+    return Embedding{
         node_id,
         x_location.cell,
         y_location.cell,
@@ -240,12 +240,12 @@ inline RebarNodeEmbedding make_prismatic_point_embedding(
         z_location.xi};
 }
 
-inline ReinforcedDomainResult
-make_reinforced_prismatic_domain(const mesh::BoxSpec& spec,
-                                 const RebarSpec& rebar,
-                                 RebarLineInterpolation rebar_line_interpolation =
-                                     RebarLineInterpolation::automatic,
-                                 const EmbeddedRebarSpec& embedded_rebar = {})
+inline ReinforcedBox
+make_reinforced_box(const mesh::BoxSpec& spec,
+                                 const LongitudinalBars& rebar,
+                                 BarDegree rebar_line_interpolation =
+                                     BarDegree::automatic,
+                                 const TransverseSpec& embedded_rebar = {})
 {
     const int step = (spec.hex == mesh::Hex::hex8) ? 1 : 2;
     const double dx = spec.width  / static_cast<double>(spec.num_cells_x);
@@ -300,10 +300,10 @@ make_reinforced_prismatic_domain(const mesh::BoxSpec& spec,
     const auto total_rebar_nodes = num_bars * rebar_nodes_per_bar;
     std::size_t total_embedded_rebar_nodes = 0;
     for (const auto& polyline : embedded_rebar.polylines) {
-        total_embedded_rebar_nodes += polyline.local_points.size();
+        total_embedded_rebar_nodes += polyline.points.size();
     }
     const auto rebar_line_num_nodes =
-        detail::resolve_rebar_line_num_nodes(spec.hex, rebar_line_interpolation);
+        detail::num_bar_nodes(spec.hex, rebar_line_interpolation);
 
     domain.preallocate_node_capacity(
         total_hex_nodes + total_rebar_nodes + total_embedded_rebar_nodes);
@@ -411,7 +411,7 @@ make_reinforced_prismatic_domain(const mesh::BoxSpec& spec,
     //    - The parent coordinates (ξ, η) within that element
     //
     PetscInt rebar_base_id = static_cast<PetscInt>(total_hex_nodes);
-    std::vector<RebarNodeEmbedding> embeddings;
+    std::vector<Embedding> embeddings;
     embeddings.reserve(total_rebar_nodes);
     std::vector<double> bar_diameters;
     bar_diameters.reserve(num_bars);
@@ -424,9 +424,9 @@ make_reinforced_prismatic_domain(const mesh::BoxSpec& spec,
         //   ly ∈ [-width/2, width/2] → X direction
         //   lz ∈ [-height/2, height/2] → Y direction
         const auto x_location =
-            mesh::find_interval(x_corner_levels, bar.ly);
+            mesh::find_interval(x_corner_levels, bar.y);
         const auto y_location =
-            mesh::find_interval(y_corner_levels, bar.lz);
+            mesh::find_interval(y_corner_levels, bar.z);
         const int ix_host = x_location.cell;
         const int iy_host = y_location.cell;
         const double xi = x_location.xi;
@@ -438,13 +438,13 @@ make_reinforced_prismatic_domain(const mesh::BoxSpec& spec,
             const double lz_pos = grid.z(static_cast<int>(iz));
 
             const double gx = spec.origin[0]
-                + bar.ly * spec.e_x[0] + bar.lz * spec.e_y[0]
+                + bar.y * spec.e_x[0] + bar.z * spec.e_y[0]
                 + lz_pos * spec.e_z[0];
             const double gy = spec.origin[1]
-                + bar.ly * spec.e_x[1] + bar.lz * spec.e_y[1]
+                + bar.y * spec.e_x[1] + bar.z * spec.e_y[1]
                 + lz_pos * spec.e_z[1];
             const double gz = spec.origin[2]
-                + bar.ly * spec.e_x[2] + bar.lz * spec.e_y[2]
+                + bar.y * spec.e_x[2] + bar.z * spec.e_y[2]
                 + lz_pos * spec.e_z[2];
 
             domain.add_node(nid, gx, gy, gz);
@@ -456,7 +456,7 @@ make_reinforced_prismatic_domain(const mesh::BoxSpec& spec,
                 * static_cast<double>(static_cast<int>(iz) - iz_elem * step)
                 / static_cast<double>(step) - 1.0;
 
-            embeddings.push_back(RebarNodeEmbedding{
+            embeddings.push_back(Embedding{
                 nid, ix_host, iy_host, iz_elem,
                 xi, eta, zeta_r});
         }
@@ -506,14 +506,14 @@ make_reinforced_prismatic_domain(const mesh::BoxSpec& spec,
     const std::size_t rebar_last = domain.num_cells();
 
     const std::size_t embedded_rebar_first = domain.num_cells();
-    std::vector<RebarNodeEmbedding> embedded_rebar_embeddings;
+    std::vector<Embedding> embedded_rebar_embeddings;
     embedded_rebar_embeddings.reserve(total_embedded_rebar_nodes);
-    std::vector<EmbeddedRebarElementMetadata> embedded_rebar_elements;
+    std::vector<PathSegment> embedded_rebar_elements;
 
     PetscInt embedded_rebar_base_id = rebar_base_id;
     for (std::size_t p = 0; p < embedded_rebar.polylines.size(); ++p) {
         const auto& polyline = embedded_rebar.polylines[p];
-        const auto point_count = polyline.local_points.size();
+        const auto point_count = polyline.points.size();
         if (point_count < 2) {
             throw std::invalid_argument(
                 "Embedded rebar polylines require at least two local points.");
@@ -525,13 +525,13 @@ make_reinforced_prismatic_domain(const mesh::BoxSpec& spec,
 
         std::vector<PetscInt> polyline_node_ids;
         polyline_node_ids.reserve(point_count);
-        for (const auto& local : polyline.local_points) {
+        for (const auto& local : polyline.points) {
             const PetscInt nid = embedded_rebar_base_id++;
             const auto global = prismatic_local_to_global(spec, local);
             domain.add_node(nid, global[0], global[1], global[2]);
             polyline_node_ids.push_back(nid);
             embedded_rebar_embeddings.push_back(
-                make_prismatic_point_embedding(
+                embed_point(
                     x_corner_levels,
                     y_corner_levels,
                     z_corner_levels,
@@ -549,7 +549,7 @@ make_reinforced_prismatic_domain(const mesh::BoxSpec& spec,
                 polyline_node_ids[s],
                 polyline_node_ids[next],
             };
-            if (polyline.line_integration_points == 1) {
+            if (polyline.num_points == 1) {
                 auto& geom = domain.add_cell<mesh::Lagrange<3, 2>>(
                     gauss::Legendre<1>{}, tag++, conn);
                 geom.set_group(polyline.group);
@@ -559,8 +559,8 @@ make_reinforced_prismatic_domain(const mesh::BoxSpec& spec,
                 geom.set_group(polyline.group);
             }
             embedded_rebar_elements.push_back({
-                .polyline_index = p,
-                .segment_index = s,
+                .path = p,
+                .segment = s,
                 .area = polyline.area,
                 .diameter = polyline.diameter,
                 .group = polyline.group});
@@ -573,8 +573,8 @@ make_reinforced_prismatic_domain(const mesh::BoxSpec& spec,
 
     return {std::move(domain),
             std::move(grid),
-            RebarElementRange{rebar_first, rebar_last},
-            RebarElementRange{embedded_rebar_first, embedded_rebar_last},
+            ElementRange{rebar_first, rebar_last},
+            ElementRange{embedded_rebar_first, embedded_rebar_last},
             rebar_line_interpolation,
             rebar_line_num_nodes,
             std::move(embeddings),

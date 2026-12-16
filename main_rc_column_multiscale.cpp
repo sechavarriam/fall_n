@@ -101,7 +101,7 @@ static void apply_reference_spec(
     const rc::ReducedRCColumnReferenceSpec& spec)
 {
     REFERENCE_SPEC = spec;
-    COL_HEIGHT = spec.column_height_m;
+    COL_HEIGHT = spec.height;
     COL_B      = spec.section_b_m;
     COL_H      = spec.section_h_m;
     COL_CVR    = spec.cover_m;
@@ -639,7 +639,7 @@ static int run_column_fe2(const CliOptions& opts)
     // ─────────────────────────────────────────────────────────────────────
     //  2. Macro fiber-section material (reduced-column reference spec)
     // ─────────────────────────────────────────────────────────────────────
-    const auto col_mat = rc::make_rc_column_section(
+    const auto col_mat = rc::make_section(
         rc::to_rc_column_section_spec(REFERENCE_SPEC));
 
     auto builder = StructuralModelBuilder<
@@ -731,7 +731,7 @@ static int run_column_fe2(const CliOptions& opts)
         //  Count-aware rebar layout matching the fiber section (8-bar
         //  canonical or 12-bar PEER pattern, from the specimen preset).
         const double bar_a = std::numbers::pi / 4.0 * COL_BAR * COL_BAR;
-        const auto bar_positions = rc::rc_column_longitudinal_bar_layout(
+        const auto bar_positions = rc::place_bars(
             rc::to_rc_column_section_spec(REFERENCE_SPEC));
 
         std::vector<SubModelSpec::RebarBar> bars;

@@ -49,11 +49,11 @@
 namespace {
 
 using fall_n::rc::ReducedRCColumnReferenceSpec;
-using fall_n::rc::default_reduced_rc_column_reference_spec_v;
+using fall_n::rc::reference_column;
 using fall_n::rc::to_rc_column_section_spec;
-using fall_n::rc::RebarBar;
-using fall_n::rc::RebarSpec;
-using fall_n::rc::ReinforcedDomainResult;
+using fall_n::rc::Bar;
+using fall_n::rc::LongitudinalBars;
+using fall_n::rc::ReinforcedBox;
 
 struct Options {
     std::filesystem::path output_dir{
@@ -1342,20 +1342,20 @@ parse_crack_band_tangent_mode(std::string value)
     return protocol[i0] + alpha * (protocol[i0 + 1] - protocol[i0]);
 }
 
-[[nodiscard]] fall_n::rc::RebarSpec make_global_xfem_rebar_spec(
+[[nodiscard]] fall_n::rc::LongitudinalBars make_global_xfem_rebar_spec(
     const fall_n::rc::ReducedRCColumnReferenceSpec& spec)
 {
     const auto section = fall_n::rc::to_rc_column_section_spec(spec);
     const auto positions = fall_n::rc::rc_column_longitudinal_bar_positions(section);
-    const double area = fall_n::rc::rc_column_longitudinal_bar_area(section);
+    const double area = fall_n::rc::bar_area(section);
     const double diameter = std::sqrt(4.0 * area / std::numbers::pi);
 
-    fall_n::rc::RebarSpec rebar{};
+    fall_n::rc::LongitudinalBars rebar{};
     rebar.bars.reserve(positions.size());
     for (const auto& [x, y] : positions) {
-        rebar.bars.push_back(fall_n::rc::RebarBar{
-            .ly = x,
-            .lz = y,
+        rebar.bars.push_back(fall_n::rc::Bar{
+            .y = x,
+            .z = y,
             .area = area,
             .diameter = diameter,
             .group = "XFEMLongitudinalRebar"});
@@ -1363,7 +1363,7 @@ parse_crack_band_tangent_mode(std::string value)
     return rebar;
 }
 
-[[nodiscard]] double total_rebar_area(const fall_n::rc::RebarSpec& rebar) noexcept
+[[nodiscard]] double total_rebar_area(const fall_n::rc::LongitudinalBars& rebar) noexcept
 {
     double area = 0.0;
     for (const auto& bar : rebar.bars) {
@@ -1637,8 +1637,8 @@ struct CrackCrossingRebarSite {
 
 [[nodiscard]] std::vector<CrackCrossingRebarSite>
 make_crack_crossing_rebar_sites(
-    const fall_n::rc::ReinforcedDomainResult& reinforced,
-    const fall_n::rc::RebarSpec& rebar,
+    const fall_n::rc::ReinforcedBox& reinforced,
+    const fall_n::rc::LongitudinalBars& rebar,
     double crack_z_m,
     double area_scale)
 {
@@ -1658,13 +1658,13 @@ make_crack_crossing_rebar_sites(
     std::vector<CrackCrossingRebarSite> sites;
     sites.reserve(rebar.bars.size());
     for (const auto& bar : rebar.bars) {
-        const auto x_location = locate_axis_position(x_levels, bar.ly);
-        const auto y_location = locate_axis_position(y_levels, bar.lz);
+        const auto x_location = locate_axis_position(x_levels, bar.y);
+        const auto y_location = locate_axis_position(y_levels, bar.z);
         const auto host_element_index = static_cast<std::size_t>(
             z_location.element_index * grid.num_cells_x * grid.num_cells_y +
             y_location.element_index * grid.num_cells_x +
             x_location.element_index);
-        if (host_element_index >= reinforced.rebar_range.first) {
+        if (host_element_index >= reinforced.bar_range.first) {
             throw std::runtime_error(
                 "Crack-crossing rebar site resolved outside the host solid range.");
         }
@@ -1792,19 +1792,19 @@ make_bounded_slip_bridge_parameters(
 }
 
 [[nodiscard]] std::vector<std::size_t> global_xfem_rebar_end_nodes(
-    const fall_n::rc::ReinforcedDomainResult& reinforced,
+    const fall_n::rc::ReinforcedBox& reinforced,
     bool top)
 {
     const auto nodes_per_bar =
         static_cast<std::size_t>(
             reinforced.grid.step * reinforced.grid.num_cells_z + 1);
     std::vector<std::size_t> nodes;
-    nodes.reserve(reinforced.bar_diameters.size());
-    for (std::size_t bar = 0; bar < reinforced.bar_diameters.size(); ++bar) {
+    nodes.reserve(reinforced.diameters.size());
+    for (std::size_t bar = 0; bar < reinforced.diameters.size(); ++bar) {
         const auto offset =
             bar * nodes_per_bar + (top ? nodes_per_bar - 1 : 0);
         nodes.push_back(static_cast<std::size_t>(
-            reinforced.embeddings.at(offset).rebar_node_id));
+            reinforced.embeddings.at(offset).node));
     }
     return nodes;
 }
@@ -1824,7 +1824,7 @@ make_bounded_slip_bridge_parameters(
     auto [domain, grid] = fall_n::mesh::make_box(fall_n::mesh::BoxSpec{
         .width = spec.section_b_m,
         .height = spec.section_h_m,
-        .length = spec.column_height_m,
+        .length = spec.height,
         .num_cells_x = 1,
         .num_cells_y = 1,
         .num_cells_z = 2,
@@ -1833,7 +1833,7 @@ make_bounded_slip_bridge_parameters(
     (void)grid;
 
     const PlaneCrackLevelSet base_crack{
-        Eigen::Vector3d{0.0, 0.0, 0.25 * spec.column_height_m},
+        Eigen::Vector3d{0.0, 0.0, 0.25 * spec.height},
         Eigen::Vector3d::UnitZ()};
 
     fall_n::mat::ContinuumIsotropicElasticMaterial mat_site{
@@ -2991,8 +2991,8 @@ template <typename GlobalXFEMKinematicPolicy>
     using fall_n::mesh::BiasEnd;
     using fall_n::mesh::BoxFace;
     using fall_n::mesh::BoxSpec;
-    using fall_n::rc::RebarLineInterpolation;
-    using fall_n::rc::make_reinforced_prismatic_domain;
+    using fall_n::rc::BarDegree;
+    using fall_n::rc::make_reinforced_box;
     using fall_n::xfem::PlaneCrackLevelSet;
     using fall_n::xfem::XFEMCrackPlane;
     using fall_n::xfem::XFEMCrackPlaneSource;
@@ -3038,10 +3038,10 @@ template <typename GlobalXFEMKinematicPolicy>
         summary.rebar_bar_count = static_cast<int>(rebar.bars.size());
         summary.total_rebar_area_m2 = total_rebar_area(rebar);
 
-        auto reinforced = fall_n::rc::make_reinforced_prismatic_domain(fall_n::mesh::BoxSpec{
+        auto reinforced = fall_n::rc::make_reinforced_box(fall_n::mesh::BoxSpec{
             .width = spec.section_b_m,
             .height = spec.section_h_m,
-            .length = spec.column_height_m,
+            .length = spec.height,
             .num_cells_x = std::max(options.global_xfem_nx, 1),
             .num_cells_y = std::max(options.global_xfem_ny, 1),
             .num_cells_z = std::max(options.global_xfem_nz, 1),
@@ -3053,7 +3053,7 @@ template <typename GlobalXFEMKinematicPolicy>
                     options.global_xfem_bias_location),
             .group = "GlobalXFEMConcrete"},
             rebar,
-            fall_n::rc::RebarLineInterpolation::two_node_linear);
+            fall_n::rc::BarDegree::linear);
         auto& domain = reinforced.domain;
         auto& grid = reinforced.grid;
 
@@ -3162,7 +3162,7 @@ template <typename GlobalXFEMKinematicPolicy>
                     crack_crossing_rebar_axes.size(),
                     1));
         for (std::size_t element_index = 0;
-             element_index < reinforced.rebar_range.first;
+             element_index < reinforced.bar_range.first;
              ++element_index) {
             elements.emplace_back(
                 XFEMElement{
@@ -3172,11 +3172,11 @@ template <typename GlobalXFEMKinematicPolicy>
                     cohesive,
                     xfem_solid_options});
         }
-        for (std::size_t element_index = reinforced.rebar_range.first;
-             element_index < reinforced.rebar_range.last;
+        for (std::size_t element_index = reinforced.bar_range.first;
+             element_index < reinforced.bar_range.end;
              ++element_index) {
             const auto bar_index =
-                (element_index - reinforced.rebar_range.first) /
+                (element_index - reinforced.bar_range.first) /
                 static_cast<std::size_t>(grid.num_cells_z);
             elements.emplace_back(
                 TrussElement<3, 2>{
@@ -3185,7 +3185,7 @@ template <typename GlobalXFEMKinematicPolicy>
                     rebar.bars.at(bar_index).area});
         }
         summary.rebar_element_count = static_cast<int>(
-            reinforced.rebar_range.last - reinforced.rebar_range.first);
+            reinforced.bar_range.end - reinforced.bar_range.first);
         const std::size_t crack_crossing_rebar_first = elements.size();
         for (const auto& site : crack_crossing_rebar_sites) {
             for (const auto& axis : crack_crossing_rebar_axes) {
@@ -3555,7 +3555,7 @@ template <typename GlobalXFEMKinematicPolicy>
                 double max_host_damage = 0.0;
                 int damaged_host_points = 0;
                 for (std::size_t e = 0;
-                     e < reinforced.rebar_range.first;
+                     e < reinforced.bar_range.first;
                      ++e) {
                     for (const auto& snapshot :
                          solved_model.elements()[e].material_point_snapshots()) {
@@ -3569,8 +3569,8 @@ template <typename GlobalXFEMKinematicPolicy>
                         }
                     }
                 }
-                for (std::size_t e = reinforced.rebar_range.first;
-                     e < reinforced.rebar_range.last;
+                for (std::size_t e = reinforced.bar_range.first;
+                     e < reinforced.bar_range.end;
                      ++e) {
                     for (const auto& gp :
                          solved_model.elements()[e].collect_gauss_fields(
@@ -4229,7 +4229,7 @@ void write_manifest(
         << "    \"peak_drift_mm\": " << peak_drift << "\n"
         << "  },\n"
         << "  \"reference_spec\": {\n"
-        << "    \"column_height_m\": " << spec.column_height_m << ",\n"
+        << "    \"column_height_m\": " << spec.height << ",\n"
         << "    \"section_b_m\": " << spec.section_b_m << ",\n"
         << "    \"section_h_m\": " << spec.section_h_m << ",\n"
         << "    \"concrete_fpc_mpa\": " << spec.concrete_fpc_mpa << ",\n"
@@ -4290,7 +4290,7 @@ int main(int argc, char** argv)
                 "XFEM crack-plane guard factors must be non-negative.");
         }
         const fall_n::rc::ReducedRCColumnReferenceSpec spec =
-            fall_n::rc::default_reduced_rc_column_reference_spec_v;
+            fall_n::rc::reference_column;
         if (options.global_xfem_scale_audit_only) {
             std::filesystem::create_directories(options.output_dir);
             const auto audit = make_global_xfem_scale_audit(options, spec);
@@ -4326,7 +4326,7 @@ int main(int argc, char** argv)
 
         const auto section_spec = fall_n::rc::to_rc_column_section_spec(spec);
         const auto bar_positions = fall_n::rc::rc_column_longitudinal_bar_positions(section_spec);
-        const double bar_area_m2 = fall_n::rc::rc_column_longitudinal_bar_area(section_spec);
+        const double bar_area_m2 = fall_n::rc::bar_area(section_spec);
         std::vector<fall_n::mat::MenegottoPinto> steel_models;
         steel_models.reserve(bar_positions.size());
         for (std::size_t i = 0; i < bar_positions.size(); ++i) {
@@ -4430,7 +4430,7 @@ int main(int argc, char** argv)
             const double drift_m = drift_mm / 1000.0;
             const double theta_y =
                 options.top_rotation_drift_ratio * drift_m /
-                std::max(spec.column_height_m, 1.0e-12);
+                std::max(spec.height, 1.0e-12);
             const double tangential_slip_mm =
                 options.tangential_slip_drift_ratio * drift_mm;
 
@@ -4530,7 +4530,7 @@ int main(int argc, char** argv)
 
             const double total_moment = concrete_moment + steel_moment;
             const double flexural_shear =
-                total_moment / std::max(spec.column_height_m, 1.0e-12);
+                total_moment / std::max(spec.height, 1.0e-12);
             const double base_shear = flexural_shear + cohesive_shear;
 
             rows.push_back(HistoryRow{
@@ -4542,7 +4542,7 @@ int main(int argc, char** argv)
                 .flexural_shear_mn = flexural_shear,
                 .cohesive_shear_mn = cohesive_shear,
                 .steel_shear_mn =
-                    steel_moment / std::max(spec.column_height_m, 1.0e-12),
+                    steel_moment / std::max(spec.height, 1.0e-12),
                 .moment_mn_m = total_moment,
                 .concrete_moment_mn_m = concrete_moment,
                 .steel_moment_mn_m = steel_moment,

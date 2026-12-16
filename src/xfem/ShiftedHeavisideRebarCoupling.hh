@@ -92,7 +92,7 @@ public:
     void setup_longitudinal_bars(
         const Domain<3>& domain,
         const mesh::BoxGrid& grid,
-        const std::vector<rc::RebarNodeEmbedding>& embeddings,
+        const std::vector<rc::Embedding>& embeddings,
         std::size_t num_bars,
         double alpha,
         const PlaneCrackLevelSet& crack,
@@ -115,7 +115,7 @@ public:
                 const auto& embedding =
                     embeddings.at(bar * rebar_nodes_per_bar + iz);
                 const auto& rebar_node = domain.node(
-                    static_cast<std::size_t>(embedding.rebar_node_id));
+                    static_cast<std::size_t>(embedding.node));
                 if (rebar_node.num_dofs() == 0) {
                     continue;
                 }

@@ -197,7 +197,7 @@ void write_manifest(
     const double resolved_length_m =
         resolved_spec.element_length_m > 0.0
             ? resolved_spec.element_length_m
-            : reference_spec.column_height_m;
+            : reference_spec.height;
     const double resolved_area_m2 =
         resolved_spec.area_m2 > 0.0
             ? resolved_spec.area_m2

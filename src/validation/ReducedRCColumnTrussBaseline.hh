@@ -72,7 +72,7 @@ resolve_reduced_rc_column_truss_length_m(
     const ReducedRCColumnTrussBaselineRunSpec& spec) noexcept
 {
     return spec.element_length_m > 0.0 ? spec.element_length_m
-                                       : spec.reference_spec.column_height_m;
+                                       : spec.reference_spec.height;
 }
 
 [[nodiscard]] inline double

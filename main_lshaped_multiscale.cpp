@@ -259,7 +259,7 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[3] Building RC fiber sections...");
 
-    const auto col_mat = rc::make_rc_column_section(rc::RCColumnSpec{
+    const auto col_mat = rc::make_section(rc::ColumnSpec{
         .b            = COL_B,
         .h            = COL_H,
         .cover        = COL_CVR,
@@ -273,7 +273,7 @@ int main(int argc, char* argv[]) {
         .tie_fy       = TIE_FY,
     });
 
-    const auto bm_mat = rc::make_rc_beam_section(rc::RCBeamSpec{
+    const auto bm_mat = rc::make_section(rc::BeamSpec{
         .b            = BM_B,
         .h            = BM_H,
         .cover        = BM_CVR,

@@ -49,7 +49,7 @@ class SubModelEvolver {
     // ── Optional rebar configuration ─────────────────────────────────
     bool                       reinforced_{false};
     RebarSteelConfig           steel_{};
-    rc::RebarElementRange          rebar_range_{0, 0};
+    rc::ElementRange          rebar_range_{0, 0};
     std::vector<double>        rebar_areas_;
     int                        nz_{0};
 
@@ -77,7 +77,7 @@ public:
     /// Configure embedded rebar for reinforced sub-model solves.
     /// After calling this, solve_step() uses solve_reinforced() internally.
     void set_rebar(const RebarSteelConfig& steel,
-                   const rc::RebarElementRange& range,
+                   const rc::ElementRange& range,
                    const std::vector<double>& areas,
                    int nz)
     {

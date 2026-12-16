@@ -3038,10 +3038,10 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[4] Building RC fiber sections (3 column ranges + beams)...");
 
-    std::vector<decltype(rc::make_rc_column_section(rc::RCColumnSpec{}))> col_mats;
+    std::vector<decltype(rc::make_section(rc::ColumnSpec{}))> col_mats;
     col_mats.reserve(NUM_RANGES);
     for (int r = 0; r < NUM_RANGES; ++r) {
-        const rc::RCColumnSpec spec{
+        const rc::ColumnSpec spec{
             .b            = COL_B[r],
             .h            = COL_H[r],
             .cover        = COL_CVR,
@@ -3055,11 +3055,11 @@ int main(int argc, char* argv[]) {
             .tie_fy       = TIE_FY,
         };
         col_mats.push_back(elastic_sections
-            ? rc::make_rc_column_section_elasticized(spec)
-            : rc::make_rc_column_section(spec));
+            ? rc::make_elastic_section(spec)
+            : rc::make_section(spec));
     }
 
-    const rc::RCBeamSpec beam_spec{
+    const rc::BeamSpec beam_spec{
         .b            = BM_B,
         .h            = BM_H,
         .cover        = BM_CVR,
@@ -3071,8 +3071,8 @@ int main(int argc, char* argv[]) {
         .steel_b      = STEEL_B,
     };
     const auto bm_mat = elastic_sections
-        ? rc::make_rc_beam_section_elasticized(beam_spec)
-        : rc::make_rc_beam_section(beam_spec);
+        ? rc::make_elastic_section(beam_spec)
+        : rc::make_section(beam_spec);
 
     std::println("  Beams : {}×{} m, f'c={} MPa", BM_B, BM_H, BM_FPC);
 

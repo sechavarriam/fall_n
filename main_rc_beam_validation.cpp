@@ -93,7 +93,7 @@ struct BeamValidationConfig {
 //  inset from the edge to approximate cover).  Mid-face bars sit at
 //  the midpoint of each face.
 
-static rc::RebarSpec make_rebar_layout(const BeamValidationConfig& cfg)
+static rc::LongitudinalBars make_rebar_layout(const BeamValidationConfig& cfg)
 {
     const double A_bar = M_PI / 4.0 * cfg.bar_diameter * cfg.bar_diameter;
 
@@ -104,7 +104,7 @@ static rc::RebarSpec make_rebar_layout(const BeamValidationConfig& cfg)
     const double y_bar = 0.5 * cfg.width  - cfg.width  / cfg.nx;   // inset 1 elem (X)
     const double z_bar = 0.5 * cfg.height - cfg.height / cfg.ny;   // inset 1 elem (Y)
 
-    rc::RebarSpec rebar;
+    rc::LongitudinalBars rebar;
     rebar.bars = {
         {-y_bar, -z_bar, A_bar, d_bar, "Rebar"},   // bottom-left
         { y_bar, -z_bar, A_bar, d_bar, "Rebar"},   // bottom-right
@@ -472,10 +472,10 @@ int main(int argc, char** argv)
 
         auto rebar = make_rebar_layout(cfg);
 
-        auto rd = rc::make_reinforced_prismatic_domain(spec, rebar);
+        auto rd = rc::make_reinforced_box(spec, rebar);
         auto& domain     = rd.domain;
         auto& grid       = rd.grid;
-        auto& rebar_range = rd.rebar_range;
+        auto& rebar_range = rd.bar_range;
 
         // ── Build heterogeneous element vector ──────────────────────
         mat::InelasticMaterial<mat::KoBathe3D> concrete_inst{
@@ -506,7 +506,7 @@ int main(int argc, char** argv)
         // Truss rebar elements
         const auto nz_sz = static_cast<std::size_t>(cfg.nz);
         const double A_bar = M_PI / 4.0 * cfg.bar_diameter * cfg.bar_diameter;
-        for (std::size_t i = rebar_range.first; i < rebar_range.last; ++i) {
+        for (std::size_t i = rebar_range.first; i < rebar_range.end; ++i) {
             std::size_t bar_idx = (i - rebar_range.first) / nz_sz;
             double area = rebar.bars[bar_idx].area;
             elements.emplace_back(
@@ -535,11 +535,11 @@ int main(int argc, char** argv)
             "  Rebar: %d bars x %d z-segments = %d line elements\n"
             "  A_bar = %.4e m2  (d=%.0f mm)\n\n",
             (int)rebar_range.first,
-            (int)(rebar_range.last - rebar_range.first),
+            (int)(rebar_range.end - rebar_range.first),
             (int)domain.num_cells(),
             (int)rebar.bars.size(),
             cfg.nz,
-            (int)(rebar_range.last - rebar_range.first),
+            (int)(rebar_range.end - rebar_range.first),
             A_bar,
             cfg.bar_diameter * 1000.0);
 

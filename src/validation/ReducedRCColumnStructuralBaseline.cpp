@@ -263,7 +263,7 @@ struct ReducedRCColumnStructuralSolveOutcome {
         return 0.0;
     }
     const double height =
-        std::max(spec.reference_spec.column_height_m,
+        std::max(spec.reference_spec.height,
                  std::numeric_limits<double>::epsilon());
     return spec.top_bending_rotation_drift_ratio *
            target_drift_at(cfg, lateral_p) / height;
@@ -275,9 +275,9 @@ make_structural_section_material(const ReducedRCColumnStructuralRunSpec& spec)
     const auto section_spec = rc::to_rc_column_section_spec(spec.reference_spec);
     switch (spec.material_mode) {
         case ReducedRCColumnStructuralMaterialMode::nonlinear:
-            return rc::make_rc_column_section(section_spec);
+            return rc::make_section(section_spec);
         case ReducedRCColumnStructuralMaterialMode::elasticized:
-            return rc::make_rc_column_section_elasticized(section_spec);
+            return rc::make_elastic_section(section_spec);
     }
 
     throw std::invalid_argument(
@@ -776,7 +776,7 @@ template <typename BeamModelT>
 std::vector<ReducedRCColumnStructuralSectionFiberRecord>
 extract_section_fiber_history_records(
     const BeamModelT& model,
-    const std::vector<rc::RCSectionFiberLayoutRecord>& layout,
+    const std::vector<rc::FiberRecord>& layout,
     double column_height_m,
     int step,
     double p,
@@ -837,7 +837,7 @@ extract_section_fiber_history_records(
                     .z = fiber_state.z,
                     .area = fiber_state.area,
                     .zone = fiber_layout.zone,
-                    .material_role = fiber_layout.material_role,
+                    .material_role = fiber_layout.role,
                     .strain_xx = fiber_state.strain_xx,
                     .stress_xx = fiber_state.stress_xx,
                     .tangent_xx = fiber_state.tangent_xx,
@@ -1215,7 +1215,7 @@ template <typename BeamModelT, typename IncrementDiagT>
 void append_runtime_observables(
     ReducedRCColumnStructuralRunResult& result,
     const BeamModelT& model,
-    const std::vector<rc::RCSectionFiberLayoutRecord>& section_layout,
+    const std::vector<rc::FiberRecord>& section_layout,
     double column_height_m,
     const std::vector<std::size_t>& base_nodes,
     int runtime_step,
@@ -1319,7 +1319,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
 
     for (std::size_t i = 0; i < total_centerline_nodes; ++i) {
         const double z =
-            reference_spec.column_height_m *
+            reference_spec.height *
             static_cast<double>(i) /
             static_cast<double>(total_centerline_intervals);
         domain.add_node(static_cast<PetscInt>(i), 0.0, 0.0, z);
@@ -1341,7 +1341,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
 
     const auto col_mat = make_structural_section_material(spec);
     const auto section_layout =
-        rc::build_rc_column_fiber_layout(rc::to_rc_column_section_spec(reference_spec));
+        rc::place_fibers(rc::to_rc_column_section_spec(reference_spec));
 
     std::vector<BeamElemT> elements;
     elements.reserve(structural_element_count);
@@ -1450,7 +1450,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
             result.section_response_records,
             extract_section_response_records(
                 model,
-                reference_spec.column_height_m,
+                reference_spec.height,
                 0,
                 0.0,
                 0.0));
@@ -1459,7 +1459,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
             extract_section_fiber_history_records(
                 model,
                 section_layout,
-                reference_spec.column_height_m,
+                reference_spec.height,
                 0,
                 0.0,
                 0.0));
@@ -1471,7 +1471,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
                 result.section_tangent_audit_records,
                 make_section_tangent_audit_records(
                     model,
-                    reference_spec.column_height_m,
+                    reference_spec.height,
                     0,
                     0,
                     0.0,
@@ -1537,7 +1537,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
             result,
             m,
             section_layout,
-            reference_spec.column_height_m,
+            reference_spec.height,
             base_nodes,
             runtime_step,
             logical_step,
@@ -1562,7 +1562,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
                 result.section_tangent_audit_records,
                 make_section_tangent_audit_records(
                     m,
-                    reference_spec.column_height_m,
+                    reference_spec.height,
                     runtime_step,
                     logical_step,
                     runtime_p,
@@ -1580,7 +1580,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
             const auto step_section_records =
                 extract_section_response_records(
                     m,
-                    reference_spec.column_height_m,
+                    reference_spec.height,
                     logical_step,
                     logical_p,
                     drift);
@@ -1670,7 +1670,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
             failed_trial_capture.section_tangent_audit_records =
                 make_section_tangent_audit_records(
                     m,
-                    reference_spec.column_height_m,
+                    reference_spec.height,
                     result.hysteresis_records.empty()
                         ? 0
                         : result.hysteresis_records.back().step + 1,
@@ -1684,7 +1684,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
         failed_trial_capture.section_response_records =
             extract_section_response_records(
                 m,
-                reference_spec.column_height_m,
+                reference_spec.height,
                 logical_step,
                 logical_p,
                 actual_tip_lateral_displacement);
@@ -1692,7 +1692,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
             extract_section_fiber_history_records(
                 m,
                 section_layout,
-                reference_spec.column_height_m,
+                reference_spec.height,
                 logical_step,
                 logical_p,
                 actual_tip_lateral_displacement);

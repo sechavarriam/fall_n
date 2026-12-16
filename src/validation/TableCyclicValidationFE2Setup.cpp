@@ -56,7 +56,7 @@ FE2CaseContext build_fe2_case_context(
 
     domain.build();
 
-    const auto col_mat = rc::make_rc_column_section(rc::RCColumnSpec{
+    const auto col_mat = rc::make_section(rc::ColumnSpec{
         .b = COL_B, .h = COL_H, .cover = COL_CVR,
         .bar_diameter = COL_BAR, .tie_spacing = COL_TIE,
         .fpc = COL_FPC, .nu = NU_RC,

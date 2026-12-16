@@ -199,20 +199,20 @@ void write_manifest(
 
 void write_section_layout_csv(const std::filesystem::path& path)
 {
-    const auto layout = fall_n::rc::build_rc_column_fiber_layout(
+    const auto layout = fall_n::rc::place_fibers(
         fall_n::rc::to_rc_column_section_spec(
-            fall_n::rc::default_reduced_rc_column_reference_spec_v));
+            fall_n::rc::reference_column));
 
     std::ofstream out(path);
     out << "fiber_index,y,z,area,zone,material_role\n";
     out << std::scientific << std::setprecision(8);
     for (const auto& fiber : layout) {
-        out << fiber.fiber_index << ","
+        out << fiber.id << ","
             << fiber.y << ","
             << fiber.z << ","
             << fiber.area << ","
             << std::string{fall_n::rc::to_string(fiber.zone)} << ","
-            << std::string{fall_n::rc::to_string(fiber.material_role)} << "\n";
+            << std::string{fall_n::rc::to_string(fiber.role)} << "\n";
     }
 }
 

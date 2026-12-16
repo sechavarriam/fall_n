@@ -64,10 +64,10 @@
 namespace {
 
 using fall_n::rc::ReducedRCColumnReferenceSpec;
-using fall_n::rc::default_reduced_rc_column_reference_spec_v;
-using fall_n::rc::RebarBar;
-using fall_n::rc::RebarSpec;
-using fall_n::rc::ReinforcedDomainResult;
+using fall_n::rc::reference_column;
+using fall_n::rc::Bar;
+using fall_n::rc::LongitudinalBars;
+using fall_n::rc::ReinforcedBox;
 
 // ─── Especimen ─────────────────────────────────────────────────────────────
 // Capas de barras longitudinales: (x_m, y_m, area_m2) por barra; y medido
@@ -768,27 +768,27 @@ int run_beam_trial(const Options& options)
     using fall_n::mesh::Hex;
     using fall_n::mesh::BoxFace;
     using fall_n::mesh::BoxSpec;
-    using fall_n::rc::RebarLineInterpolation;
-    using fall_n::rc::make_reinforced_prismatic_domain;
+    using fall_n::rc::BarDegree;
+    using fall_n::rc::make_reinforced_box;
     using fall_n::xfem::PlaneCrackLevelSet;
 
     const BeamSpecimen sp = make_specimen(options);
     std::filesystem::create_directories(options.output_dir);
 
     // barras
-    fall_n::rc::RebarSpec rebar;
+    fall_n::rc::LongitudinalBars rebar;
     for (const auto& bar : sp.bars) {
         const double d = std::sqrt(4.0 * bar.area_m2 / std::numbers::pi);
-        rebar.bars.push_back(fall_n::rc::RebarBar{
-            .ly = bar.x_m,
-            .lz = bar.y_m,
+        rebar.bars.push_back(fall_n::rc::Bar{
+            .y = bar.x_m,
+            .z = bar.y_m,
             .area = bar.area_m2,
             .diameter = d,
             .group = "BeamLongitudinalRebar"});
     }
 
     // estribos como lazos embebidos
-    fall_n::rc::EmbeddedRebarSpec embedded{};
+    fall_n::rc::TransverseSpec embedded{};
     const bool use_stirrups =
         options.stirrups && sp.has_stirrups;
     if (use_stirrups) {
@@ -804,14 +804,14 @@ int run_beam_trial(const Options& options)
             std::floor(sp.span_m / sp.stirrup_spacing_m)) - 1;
         for (int k = 1; k <= loops; ++k) {
             const double z = k * sp.stirrup_spacing_m;
-            fall_n::rc::EmbeddedRebarPolyline loop{};
+            fall_n::rc::BarPath loop{};
             loop.closed = true;
             loop.area = sp.stirrup_area_m2;
             loop.group = "BeamStirrupLoop";
             // Timoshenko (modo beam) exige 1 estacion por segmento.
-            loop.line_integration_points =
+            loop.num_points =
                 normalized_token(options.stirrup_model) == "beam" ? 1u : 2u;
-            loop.local_points = {
+            loop.points = {
                 std::array<double, 3>{-core_x, -core_y, z},
                 std::array<double, 3>{core_x, -core_y, z},
                 std::array<double, 3>{core_x, core_y, z},
@@ -820,7 +820,7 @@ int run_beam_trial(const Options& options)
         }
     }
 
-    auto reinforced = fall_n::rc::make_reinforced_prismatic_domain(
+    auto reinforced = fall_n::rc::make_reinforced_box(
         fall_n::mesh::BoxSpec{
             .width = sp.b_m,
             .height = sp.h_m,
@@ -835,7 +835,7 @@ int run_beam_trial(const Options& options)
                 parse_bias_location(options.bias_location),
             .group = "BeamConcrete"},
         rebar,
-        fall_n::rc::RebarLineInterpolation::two_node_linear,
+        fall_n::rc::BarDegree::linear,
         embedded);
     auto& domain = reinforced.domain;
     auto& grid = reinforced.grid;
@@ -1104,10 +1104,10 @@ int run_beam_trial(const Options& options)
             // cruce del eje de barra (x=ly, y=lz, z libre) con el plano
             const double z_cross =
                 p0.z() -
-                (n.x() * (bar.ly - p0.x()) + n.y() * (bar.lz - p0.y())) /
+                (n.x() * (bar.y - p0.x()) + n.y() * (bar.z - p0.y())) /
                     n.z();
-            const auto lx = locate(x_levels, bar.ly);
-            const auto ly = locate(y_levels, bar.lz);
+            const auto lx = locate(x_levels, bar.y);
+            const auto ly = locate(y_levels, bar.z);
             const auto lz = locate(z_levels, z_cross);
             const auto host = static_cast<std::size_t>(
                 lz.element_index * grid.num_cells_x * grid.num_cells_y +
@@ -1217,7 +1217,7 @@ int run_beam_trial(const Options& options)
         }
         return element_is_core(e) ? concrete_core : concrete;
     };
-    for (std::size_t e = 0; e < reinforced.rebar_range.first; ++e) {
+    for (std::size_t e = 0; e < reinforced.bar_range.first; ++e) {
         elements.emplace_back(XFEMElement{
             &domain.cell(e),
             concrete_for_element(e),
@@ -1225,11 +1225,11 @@ int run_beam_trial(const Options& options)
             cohesive,
             xfem_solid_options});
     }
-    for (std::size_t e = reinforced.rebar_range.first;
-         e < reinforced.rebar_range.last;
+    for (std::size_t e = reinforced.bar_range.first;
+         e < reinforced.bar_range.end;
          ++e) {
         const auto bar_index =
-            (e - reinforced.rebar_range.first) /
+            (e - reinforced.bar_range.first) /
             static_cast<std::size_t>(grid.num_cells_z);
         elements.emplace_back(TrussElement<3, 2>{
             &domain.cell(e),
@@ -1258,8 +1258,8 @@ int run_beam_trial(const Options& options)
                 e_mpa, g_mpa, area, inertia, inertia, 2.0 * inertia},
             fall_n::mat::ElasticUpdate{}};
     }();
-    for (std::size_t e = reinforced.embedded_rebar_range.first;
-         e < reinforced.embedded_rebar_range.last;
+    for (std::size_t e = reinforced.path_range.first;
+         e < reinforced.path_range.end;
          ++e) {
         if (stirrup_beams) {
             // TimoshenkoBeamN<2> exige exactamente 1 estacion de seccion;
@@ -1492,12 +1492,12 @@ int run_beam_trial(const Options& options)
         options.rebar_coupling_alpha_over_ec * ec_mpa,
         coupling_plane,
         false);
-    fall_n::rc::PenaltyCoupling stirrup_coupling;
+    fall_n::rc::RebarTie stirrup_coupling;
     if (use_stirrups) {
-        stirrup_coupling.setup_embedded_nodes(
+        stirrup_coupling.setup(
             domain,
             grid,
-            reinforced.embedded_rebar_embeddings,
+            reinforced.path_embeddings,
             options.stirrup_coupling_alpha_over_ec * ec_mpa,
             parse_hex_order(options.hex_order));
     }
@@ -1516,14 +1516,14 @@ int run_beam_trial(const Options& options)
             rebar_coupling.add_to_global_residual(
                 u_local, residual_global, dm);
             if (use_stirrups) {
-                stirrup_coupling.add_to_global_residual(
+                stirrup_coupling.add_internal_force(
                     u_local, residual_global, dm);
             }
         };
     auto coupling_jacobian_hook = [&](Vec u_local, Mat jacobian, DM dm) {
         rebar_coupling.add_to_jacobian(jacobian, dm);
         if (use_stirrups) {
-            stirrup_coupling.add_to_jacobian(u_local, jacobian, dm);
+            stirrup_coupling.add_tangent(u_local, jacobian, dm);
         }
     };
     BeamAnalysis analysis{&model};
@@ -1665,7 +1665,7 @@ int run_beam_trial(const Options& options)
         double max_damage_mid = 0.0;
         double max_damage_bot = 0.0;
         int damaged = 0;
-        for (std::size_t e = 0; e < reinforced.rebar_range.first; ++e) {
+        for (std::size_t e = 0; e < reinforced.bar_range.first; ++e) {
             const int ey = (static_cast<int>(e) / grid.num_cells_x) % grid.num_cells_y;
             const double cy = 0.5 * (grid.y(grid.step * ey) +
                                      grid.y(grid.step * (ey + 1)));
@@ -1704,8 +1704,8 @@ int run_beam_trial(const Options& options)
                 max_damage_mid = std::max(max_damage_mid, band_max);
             }
         }
-        for (std::size_t e = reinforced.rebar_range.first;
-             e < reinforced.embedded_rebar_range.last;
+        for (std::size_t e = reinforced.bar_range.first;
+             e < reinforced.path_range.end;
              ++e) {
             for (const auto& gp :
                  solved.elements()[e].collect_gauss_fields(
@@ -2056,13 +2056,13 @@ int run_beam_trial(const Options& options)
         // consistente), acero en barras y estribos; los puentes XFEM no
         // aportan masa.
         dynamics.set_density(options.dyn_density);
-        for (std::size_t e = reinforced.rebar_range.first;
-             e < reinforced.rebar_range.last;
+        for (std::size_t e = reinforced.bar_range.first;
+             e < reinforced.bar_range.end;
              ++e) {
             model.elements()[e].set_density(options.dyn_steel_density);
         }
-        for (std::size_t e = reinforced.embedded_rebar_range.first;
-             e < reinforced.embedded_rebar_range.last;
+        for (std::size_t e = reinforced.path_range.first;
+             e < reinforced.path_range.end;
              ++e) {
             model.elements()[e].set_density(options.dyn_steel_density);
         }
