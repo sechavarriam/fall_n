@@ -138,7 +138,7 @@ public:
 
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  CompositeObserver<ModelT, Observers...> — compile-time observer pipeline
+//  CompositeObserver<ModelT, Parts...> — compile-time observer pipeline
 // ─────────────────────────────────────────────────────────────────────────────
 //
 //  Stores all observers in a std::tuple (no heap, no virtual).  Each call
@@ -152,12 +152,12 @@ public:
 //    );
 //    solver.set_observer(obs);
 
-template <typename ModelT, typename... Observers>
+template <typename ModelT, typename... Parts>
 class CompositeObserver {
-    std::tuple<Observers...> observers_;
+    std::tuple<Parts...> observers_;
 
 public:
-    explicit CompositeObserver(Observers... obs)
+    explicit CompositeObserver(Parts... obs)
         : observers_(std::move(obs)...) {}
 
     void on_analysis_start(const ModelT& m) {
@@ -195,10 +195,10 @@ public:
 
 
 /// Factory: deduces template arguments from constructor arguments.
-template <typename ModelT, typename... Observers>
-auto make_composite_observer(Observers&&... obs) {
-    return CompositeObserver<ModelT, std::remove_cvref_t<Observers>...>(
-        std::forward<Observers>(obs)...);
+template <typename ModelT, typename... Parts>
+auto make_composite_observer(Parts&&... obs) {
+    return CompositeObserver<ModelT, std::remove_cvref_t<Parts>...>(
+        std::forward<Parts>(obs)...);
 }
 
 
