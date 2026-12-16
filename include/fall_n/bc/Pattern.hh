@@ -160,7 +160,7 @@ inline TimeFunction exponential_decay(double amplitude, double decay_rate) {
 ///
 /// \code
 /// fall_n::bc::NodalLoad<3> load{
-///     .node = 10,
+///     .node_id = 10,
 ///     .components = {fall_n::bc::harmonic(1.0e3, 2.0 * std::numbers::pi * 5.0), {}, {}}};
 /// \endcode
 ///
@@ -257,10 +257,10 @@ struct InitialCondition {
 ///
 /// \code
 /// fall_n::bc::Pattern<3> pattern;
-/// pattern.add_load({.node = 10, .components = {fall_n::bc::constant(5.0e3), {}, {}}});
+/// pattern.add_load({.node_id = 10, .components = {fall_n::bc::constant(5.0e3), {}, {}}});
 /// // record: an Accelerogram in g; the factor 9.81 gives m/s²
 /// pattern.add_excitation({.axis = 0, .acceleration = record.as_time_function()}, 9.81);
-/// pattern.add_initial_condition({.node = 7, .displacement = {0.01, 0.0, 0.0}});
+/// pattern.add_initial_condition({.node_id = 7, .displacement = {0.01, 0.0, 0.0}});
 /// analysis.set_boundary_conditions(pattern);  // analysis: a DynamicAnalysis
 /// analysis.set_initial_conditions(pattern);
 /// \endcode
