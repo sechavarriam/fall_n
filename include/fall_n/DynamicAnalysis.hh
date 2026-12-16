@@ -1,79 +1,11 @@
 #pragma once
 
-// =============================================================================
-//  DynamicAnalysis — PETSc TS-driven structural dynamic solver
-// =============================================================================
-//
-//  Solves the second-order structural dynamics equation:
-//
-//      M·ü + C·u̇ + f_int(u) = f_ext(t)
-//
-//  using PETSc's TS (Time Stepping) framework with the I2Function interface
-//  for second-order implicit systems:
-//
-//      F(t, u, u̇, ü) = M·ü + C·u̇ + f_int(u) − f_ext(t) = 0
-//
-//  Jacobian:
-//
-//      J = ∂F/∂u + v·∂F/∂u̇ + a·∂F/∂ü = K_T(u) + v·C + a·M
-//
-//  where v and a are shift parameters provided by PETSc.
-//
-//  ─── Supported time-stepping algorithms ─────────────────────────────────
-//
-//  PETSc TS provides a rich set of methods via command-line or API:
-//
-//    IMPLICIT (recommended for structural dynamics):
-//      -ts_type alpha2   : Generalized-α (Chung-Hulbert, 1993)
-//                          Second-order accurate, A-stable, controllable
-//                          high-frequency dissipation via ρ∞ ∈ [0,1].
-//                          Use TSAlpha2SetRadius(ts, rho_inf) to control.
-//
-//      With ρ∞ = 1 (the default) TSALPHA2 has α_m = α_f = γ = 1/2, β = 1/4: the
-//      trapezoidal rule (average-acceleration Newmark), second order, no dissipation.
-//      PETSc has no separate Newmark TS type.
-//
-//    Only second-order TS types work: the analysis registers I2Function and
-//    I2Jacobian (M ü + C u̇ + f_int(u) = f_ext) and no RHS or first-order
-//    IFunction, so explicit types such as euler or rk stop with a PETSc error.
-//
-//    The default is alpha2 (generalized-α) with ρ∞ = 1.0 (no dissipation).
-//
-//  ─── Material & geometric nonlinearity ──────────────────────────────────
-//
-//  Both are supported transparently:
-//
-//    Material NL:  ContinuumElement calls material.compute_response(ε) and
-//                  material.tangent(ε) through the Strategy pattern.
-//                  Inelastic materials with MemoryState are automatically
-//                  committed after each converged time step.
-//
-//    Geometric NL: Controlled by the KinematicPolicy template parameter:
-//                  SmallStrain      → linear kinematics, no K_σ
-//                  TotalLagrangian  → Green-Lagrange E, 2nd Piola S, + K_σ
-//                  UpdatedLagrangian → co-rotational update
-//
-//  ─── Parallel assembly ──────────────────────────────────────────────────
-//
-//  Internal force and tangent stiffness use the same 3-phase parallel
-//  pattern as NonlinearAnalysis:
-//    1. Extract element DOFs (sequential PETSc read)
-//    2. Compute element contributions (OpenMP parallel)
-//    3. Inject into PETSc vectors/matrices (sequential)
-//
-//  ─── Ground motion input ────────────────────────────────────────────────
-//
-//  For earthquake analysis, provide a GroundMotionBC.  The pseudo-force
-//  −M·ĝ_dir·a_g(t) is computed during each I2Function evaluation using
-//  the global influence vector and mass matrix.
-//
-//  ─── VTK time series output ─────────────────────────────────────────────
-//
-//  Register a snapshot callback to write VTK files at regular intervals.
-//  The callback receives (step, time, displacement, velocity) and can
-//  use VTKModelExporter to write .vtu snapshots.
-//
-// =============================================================================
+/// \file
+/// fall_n::DynamicAnalysis, the implicit dynamic analysis on PETSc TS: it integrates
+/// M ü + C u̇ + f_int(u) = f_ext(t) − Σ M ĝ_dir a_g(t) with the second-order TS interface, by
+/// default with the generalized-α method of Chung and Hulbert (TSALPHA2), with viscous damping
+/// from solve::Damping (Rayleigh C = a₀ M + a₁ K_0), uniform base excitations, observers, step
+/// directors and checkpoints [PETScUsersManual2026], [Hughes2000_FEMlinearStaticDynamic].
 
 #include <cstddef>
 #include <cstdio>
@@ -100,135 +32,182 @@
 
 namespace fall_n {
 
+/// Implicit dynamic analysis of a Model on PETSc TS with the second-order interface.
+///
+/// It solves the semi-discrete equation of motion for the displacement u relative to the
+/// moving base,
+///
+///     M ü + C u̇ + f_int(u) = f_ext(t) − Σ_dir M ĝ_dir a_g,dir(t),
+///
+/// through TSSetI2Function and TSSetI2Jacobian. The residual is
+/// F(t, u, u̇, ü) = M ü + C u̇ + f_int(u) − f_ext(t) + Σ_dir a_g,dir(t) M ĝ_dir, and its
+/// Jacobian is J = K_T(u) + v C + a M, with the shifts v = ∂u̇/∂u and a = ∂ü/∂u that the
+/// integrator supplies [PETScUsersManual2026]. f_int and K_T come from the elements, so their
+/// material and kinematic nonlinearity enter unchanged. The nodal loads of Model::loads() do
+/// not enter: f_ext comes only from set_force_function or set_pattern.
+///
+/// M is assembled once in setup(). When a damping is set, C is assembled once in setup() from
+/// M and the initial stiffness K_0 and stays constant; Rayleigh damping gives
+/// C = a₀ M + a₁ K_0. K_0 is the linear stiffness Σ K_e of the elements at u = 0 with the tangent
+/// D₀ of the virgin material, so a gravity preload committed before setup() changes neither
+/// K_0 nor C: the damping uses the stiffness of the structure before the preload, without the
+/// geometric stiffness K_σ of the preload.
+///
+/// The TS type is TSALPHA2 by default, the generalized-α method of Chung and Hulbert (1993) for
+/// second-order systems. With the spectral radius ρ∞ = 1, the PETSc default
+/// (TSAlpha2SetRadius), α_m = α_f = γ = 1/2 and β = 1/4: the trapezoidal rule, or
+/// average-acceleration Newmark method, second order and without numerical dissipation
+/// [Hughes2000_FEMlinearStaticDynamic]; PETSc has no separate Newmark type. setup() reads the
+/// PETSc options (-ts_type and others). Only second-order types work: the analysis registers
+/// no right-hand side and no first-order IFunction, so explicit types such as euler or rk stop
+/// with a PETSc error.
+///
+/// Two ways to run. The batch solve() calls TSSolve, and the TS monitor runs the post-step
+/// pipeline after each step. The single-step API (step, step_to, step_n) calls TSStep and runs
+/// the pipeline itself. The pipeline writes u into the model, commits the material state when
+/// the commit rule is on and notifies the observer and the monitor callback.
+///
+/// Every member that calls PETSc throws petsc::Error when a call fails, and raises again an
+/// exception thrown inside a TS callback (FALL_N_PETSC_CHECK).
+///
+/// \tparam MaterialPolicy   constitutive space of the material; it fixes dim
+/// \tparam KinematicPolicy  kinematic formulation of the elements, kin::SmallStrain by default
+/// \tparam ndofs            degrees of freedom per node, MaterialPolicy::dim by default
+/// \tparam ElemPolicy       element storage policy of the Model, a std::vector of
+///                          elem::Continuum by default
 template <typename MaterialPolicy,
           typename KinematicPolicy = kin::SmallStrain,
           std::size_t ndofs = MaterialPolicy::dim,
           typename ElemPolicy = SingleElementPolicy<elem::Continuum<MaterialPolicy, ndofs, KinematicPolicy>>>
 class DynamicAnalysis {
 public:
+    /// Tag type of the analysis route, implicit second-order dynamics.
     using analysis_route_tag =
         solve::AnalysisRouteTag<solve::AnalysisRouteKind::implicit_second_order_dynamics>;
+    /// Kind of the analysis route, AnalysisRouteKind::implicit_second_order_dynamics.
     static constexpr solve::AnalysisRouteKind analysis_route_kind =
         solve::AnalysisRouteKind::implicit_second_order_dynamics;
+    /// Support record of the route: support level, evidence level and capability flags.
     static constexpr solve::AnalysisRouteAuditScope analysis_route_audit_scope =
         solve::canonical_analysis_route_audit_scope(analysis_route_kind);
 
 private:
-    using ModelT = Model<MaterialPolicy, KinematicPolicy, ndofs, ElemPolicy>;
-    static constexpr auto dim = MaterialPolicy::dim;
+    using ModelT = Model<MaterialPolicy, KinematicPolicy, ndofs, ElemPolicy>;  ///< model type
+    static constexpr auto dim = MaterialPolicy::dim;  ///< spatial dimension of the model
 
 public:
-    using model_type = ModelT;
-    using element_type = typename ModelT::element_type;
+    using model_type = ModelT;                             ///< model type the analysis solves
+    using element_type = typename ModelT::element_type;   ///< element type of the model
 
 private:
 
-    ModelT* model_{nullptr};
-    petsc::OwnedTS ts_{};
+    ModelT* model_{nullptr};  ///< the model; not owned, it must outlive the analysis
+    petsc::OwnedTS ts_{};     ///< the TS on the DM of the model, made by the constructor; owned
 
-    // ── System matrices ────────────────────────────────────────────────
-    petsc::OwnedMat M_{};    // Mass matrix (assembled once at setup, constant)
-    petsc::OwnedMat C_{};    // Damping matrix (optional, assembled at setup)
-    petsc::OwnedMat K_eff_{};    // Jacobian work matrix: a·M + v·C + K_t(u)
-    petsc::OwnedMat K0_{};   // Initial stiffness (for Rayleigh damping)
+    petsc::OwnedMat M_{};      ///< mass matrix M, assembled once in setup(); owned
+    /// Damping matrix C, assembled in setup() when a damping is set, null otherwise; owned.
+    petsc::OwnedMat C_{};
+    /// Jacobian J = K_T(u) + v C + a M, refilled by every I2Jacobian call; owned.
+    petsc::OwnedMat K_eff_{};
+    /// Initial stiffness K_0 at u = 0 with the virgin tangent D₀, input of the damping; owned.
+    petsc::OwnedMat K0_{};
 
-    // ── System vectors ─────────────────────────────────────────────────
-    petsc::OwnedVec u_{};       // Global displacement
-    petsc::OwnedVec v_{};       // Global velocity
-    petsc::OwnedVec r_{};  // Work vector for residual assembly
-    petsc::OwnedVec f_ext_{}; // Pre-allocated work vector for f_ext
+    petsc::OwnedVec u_{};      ///< global displacement u, the TS solution vector [L], [rad]
+    petsc::OwnedVec v_{};      ///< global velocity u̇, the TS time-derivative vector [L/T], [rad/T]
+    petsc::OwnedVec r_{};      ///< residual vector registered with TSSetI2Function
+    petsc::OwnedVec f_ext_{};  ///< work vector for f_ext(t) [F]
 
-    bool is_setup_{false};
+    bool is_setup_{false};  ///< true after setup(); setup() then returns at once
 
-    // ─── Performance timing ───────────────────────────────────────
-    util::Timer timer_;
+    util::Timer timer_;  ///< wall-clock timers of the sections setup, solve and post
 
-    // ── Configuration ────────────────────────────────────────────────
-
-    // External force evaluator: fills a GLOBAL Vec with f_ext(t)
+    /// External force: evaluator(t, f_ext_global) writes f_ext(t) [F] into the global vector,
+    /// which the residual zeroes before the call.
     using ForceEvaluator = std::function<void(double t, Vec f_ext_global)>;
-    ForceEvaluator force_evaluator_;
+    ForceEvaluator force_evaluator_;  ///< external force; empty means f_ext = 0
 
-    // Prescribed displacement evaluator: fills the model's imposed_solution
+    /// Prescribed values: evaluator(t) writes u_D(t) into Model::prescribed().
     using PrescribedEvaluator = std::function<void(double t)>;
+    /// Prescribed values; empty keeps the values that Model::prescribed() holds.
     PrescribedEvaluator prescribed_evaluator_;
 
-    // Damping assembler
-    solve::Damping damping_;
+    solve::Damping damping_;  ///< damping callable; empty means no damping and no C
 
-    // Post-step monitor callback (legacy interface)
+    /// Callback after each converged step: callback(step, t, u, u̇) with borrowed global vectors.
     using MonitorCallback = std::function<void(PetscInt step, double t, Vec u, Vec v)>;
-    MonitorCallback monitor_callback_;
+    MonitorCallback monitor_callback_;  ///< monitor callback; empty means none
 
-    // Displacement-dependent hooks for the penalty coupling of embedded bars to the
-    // host and of end caps (the quasi-static analysis adds them through
-    // NLAnalysis::set_*_hook). Without them an embedded bar is uncoupled in dynamics.
+    /// Displacement-dependent residual term: hook(u_local, residual_global, dm) adds its forces
+    /// into the global residual. It carries the penalty coupling of embedded bars to the host
+    /// and of end caps; without it an embedded bar is uncoupled in dynamics.
     using InternalResidualHook =
         std::function<void(Vec u_local, Vec residual_global, DM dm)>;
+    /// Tangent of the residual hook: hook(u_local, jacobian, dm) adds its entries into J.
     using InternalJacobianHook =
         std::function<void(Vec u_local, Mat jacobian, DM dm)>;
-    InternalResidualHook residual_hook_;
-    InternalJacobianHook jacobian_hook_;
+    InternalResidualHook residual_hook_;  ///< residual hook; empty means none
+    InternalJacobianHook jacobian_hook_;  ///< Jacobian hook; empty means none
 
-    // Observer pipeline (new interface — replaces monitor_callback_ when set)
-    solve::detail::Callbacks<ModelT> observer_;
+    solve::detail::Callbacks<ModelT> observer_;  ///< observer; empty members are skipped
 
-    // Step director for condition-based breakpoints (optional)
-    solve::StepDirector<ModelT> director_;
+    solve::StepDirector<ModelT> director_;  ///< director of step_to and step_n; empty means none
 
-    // Deduplicate post-step processing when PETSc monitor and manual stepping
-    // both report the same converged step.
+    /// Step and time of the last run of the post-step pipeline. A second report of the same
+    /// converged step (by the TS monitor and the single-step API) is skipped.
     PetscInt last_post_step_{-1};
-    double   last_post_time_{-std::numeric_limits<double>::infinity()};
-    bool     commit_rule_{true};
-    bool     notify_{true};
+    double   last_post_time_{-std::numeric_limits<double>::infinity()};  ///< see last_post_step_
+    bool     commit_rule_{true};  ///< true: the post-step pipeline commits the material state
+    bool     notify_{true};       ///< true: the post-step pipeline notifies observer and monitor
+    /// Declared nonlinear solve profiles of the SNES inside TS; empty means the defaults.
     std::vector<solve::Profile> profiles_{};
-    std::size_t profile_index_{0};
+    std::size_t profile_index_{0};  ///< requested index of the active profile, clamped when read
 
-    // Ground motion influence vectors (one per direction with ground motion)
+    /// One uniform base excitation, from bc::UniformExcitation.
     struct GroundMotion {
+        /// Index of the degree of freedom within each node: 0 = x, 1 = y, 2 = z.
         std::size_t direction;
-        bc::TimeFunction acceleration;
-        petsc::OwnedVec influence;   // M·ĝ_dir (precomputed)
+        bc::TimeFunction acceleration;  ///< ground acceleration a_g(t) [L/T²]
+        petsc::OwnedVec influence;      ///< M ĝ_dir, built by setup_excitation()
     };
-    std::vector<GroundMotion> ground_motions_;
+    std::vector<GroundMotion> ground_motions_;  ///< base excitations, in the order they were set
 
 public:
+    /// Copy of the state of the analysis, made by checkpoint() and put back by restore().
     struct Checkpoint {
-        typename ModelT::checkpoint_type model{};
-        petsc::OwnedVec displacement{};
-        petsc::OwnedVec velocity{};
-        double   time{0.0};
-        PetscInt step{0};
-        double   time_step{0.0};
+        typename ModelT::checkpoint_type model{};  ///< copy of the model and its material state
+        petsc::OwnedVec displacement{};  ///< copy of u; empty when u did not exist
+        petsc::OwnedVec velocity{};      ///< copy of u̇; empty when u̇ did not exist
+        double   time{0.0};       ///< TS time [T]
+        PetscInt step{0};         ///< TS step number [-]
+        double   time_step{0.0};  ///< TS time step Δt [T]
     };
 
-    using checkpoint_type = Checkpoint;
+    using checkpoint_type = Checkpoint;  ///< checkpoint type of the Checkpointable concept
 
 private:
 
 
-    // ── TS callback context ──────────────────────────────────────────
-
+    /// Context of the TS callbacks, registered with the address of ctx_.
     struct Context {
-        DynamicAnalysis* self;
-        ModelT*          model;
+        DynamicAnalysis* self;   ///< the analysis
+        ModelT*          model;  ///< its model
 
-        // Reusable scratch buffers for I2Function / I2Jacobian element
-        // assembly. Resized lazily; capacity preserved across TS steps to
-        // avoid heap thrash inside the time-integration hot path.
-        std::vector<Eigen::VectorXd> u_e{};
-        std::vector<Eigen::VectorXd> f_e{};
-        std::vector<Eigen::MatrixXd> K_e{};
+        // Scratch buffers of the element assembly, one entry per element. They are resized
+        // when needed and keep their capacity across TS steps.
+        std::vector<Eigen::VectorXd> u_e{};  ///< element DOF values
+        std::vector<Eigen::VectorXd> f_e{};  ///< element internal forces
+        std::vector<Eigen::MatrixXd> K_e{};  ///< element tangent stiffnesses K_T
     };
-    Context ctx_{};
+    Context ctx_{};  ///< context of the TS callbacks; filled by setup()
 
+    /// Declared profiles, or the default list (Newton with backtracking) when none is declared.
     [[nodiscard]] const std::vector<solve::Profile>&
     active_profiles() const noexcept
     {
         return solve::detail::active_profiles(profiles_);
     }
 
+    /// Profile at profile_index_, clamped to the last one.
     [[nodiscard]] const solve::Profile&
     active_profile() const noexcept
     {
@@ -237,6 +216,7 @@ private:
             profile_index_);
     }
 
+    /// Applies the active profile to the SNES of the TS.
     void apply_profile()
     {
         SNES snes{nullptr};
@@ -249,14 +229,7 @@ private:
     }
 
 
-    // =================================================================
-    //  I2Function:  F(t, u, u̇, ü) = M·ü + C·u̇ + f_int(u) − f_ext(t)
-    // =================================================================
-    //
-    //  A trial state outside a material's domain (fall_n::DomainError) is
-    //  reported as a domain error to the SNES that TS uses for the stage.
-
-    // SNES of the implicit stage, or nullptr when TS has none.
+    /// SNES of the implicit stage of ts, or nullptr when ts is null or has none.
     [[nodiscard]] static SNES stage_snes_(TS ts) noexcept
     {
         SNES snes = nullptr;
@@ -266,6 +239,11 @@ private:
         return snes;
     }
 
+    /// TS residual callback: F(t, u, u̇, ü), see assemble_residual_.
+    ///
+    /// A trial state outside a material's domain (util::DomainError) is reported to the SNES of
+    /// the stage as a function domain error; any other exception is kept and raised again by
+    /// the FALL_N_PETSC_CHECK around the TS call (petsc::guard).
     static PetscErrorCode I2Function(
         TS ts, PetscReal t,
         Vec U, Vec Udot, Vec Uddot,
@@ -278,6 +256,11 @@ private:
         PetscFunctionReturn(status);
     }
 
+    /// Assembles F = f_int(u) + hook + M ü + C u̇ − f_ext(t) + Σ a_g(t) M ĝ_dir into F.
+    ///
+    /// f_int is evaluated at the local displacement u + u_D(t), with u_D the prescribed values
+    /// after the prescribed evaluator has run for time t. The element forces are computed in
+    /// parallel (util::parallel_for) between a sequential gather and a sequential scatter.
     static void assemble_residual_(Context* ctx, PetscReal t,
                                    Vec U, Vec Udot, Vec Uddot, Vec F)
     {
@@ -285,7 +268,7 @@ private:
         auto* model = ctx->model;
         DM    dm    = model->dm();
 
-        // ── 1. Compute f_int(u) ─────────────────────────────────────
+        // ── 1. f_int(u) ─────────────────────────────────────────────
         //  The local vectors go back to the DM also when a material update
         //  throws.
 
@@ -295,7 +278,7 @@ private:
         FALL_N_PETSC_CHECK(DMGlobalToLocalBegin(dm, U, INSERT_VALUES, u_local));
         FALL_N_PETSC_CHECK(DMGlobalToLocalEnd(dm, U, INSERT_VALUES, u_local));
 
-        // Add prescribed displacements if applicable
+        // Add the prescribed values u_D(t)
         if (self->prescribed_evaluator_) {
             self->prescribed_evaluator_(t);
         }
@@ -303,23 +286,23 @@ private:
 
         const auto num_elems = model->elements().size();
 
-        // Reuse persistent scratch buffers (capacity preserved across calls)
+        // Scratch buffers kept across calls
         auto& elem_dofs = ctx->u_e;
         auto& elem_f    = ctx->f_e;
         elem_dofs.resize(num_elems);
         elem_f   .resize(num_elems);
 
-        // Phase 1: Extract element DOFs (sequential)
+        // Gather the element DOFs (sequential)
         for (std::size_t e = 0; e < num_elems; ++e) {
             elem_dofs[e] = model->elements()[e].gather(u_local);
         }
 
-        // Phase 2: Compute element internal forces (parallel)
+        // Element internal forces (parallel)
         util::parallel_for(num_elems, [&](std::size_t e) {
             elem_f[e] = model->elements()[e].internal_force(elem_dofs[e]);
         });
 
-        // Phase 3: Inject into local vector (sequential)
+        // Scatter into a local vector (sequential)
         petsc::DMLocalVector f_int_local_lease{dm};
         Vec f_int_local = f_int_local_lease;
         FALL_N_PETSC_CHECK(VecSet(f_int_local, 0.0));
@@ -330,7 +313,7 @@ private:
                          dofs.data(), elem_f[e].data(), ADD_VALUES));
         }
 
-        // Scatter f_int to global → F = f_int
+        // F = f_int
         FALL_N_PETSC_CHECK(VecSet(F, 0.0));
         FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, f_int_local, ADD_VALUES, F));
 
@@ -342,36 +325,34 @@ private:
             FALL_N_PETSC_CHECK(VecAssemblyEnd(F));
         }
 
-        // ── 2. F += M·ü ─────────────────────────────────────────────
+        // ── 2. F += M ü ─────────────────────────────────────────────
         FALL_N_PETSC_CHECK(MatMultAdd(self->M_, Uddot, F, F));
 
-        // ── 3. F += C·u̇  (if damping exists) ────────────────────────
+        // ── 3. F += C u̇, when there is damping ──────────────────────
         if (self->C_) {
             FALL_N_PETSC_CHECK(MatMultAdd(self->C_, Udot, F, F));
         }
 
-        // ── 4. F −= f_ext(t) ────────────────────────────────────────
-        //  Uses pre-allocated work vector to avoid per-step allocation.
+        // ── 4. F −= f_ext(t), in the work vector f_ext_ ─────────────
         if (self->force_evaluator_) {
             FALL_N_PETSC_CHECK(VecSet(self->f_ext_, 0.0));
             self->force_evaluator_(t, self->f_ext_);
             FALL_N_PETSC_CHECK(VecAXPY(F, -1.0, self->f_ext_));
         }
 
-        // ── 5. F −= ground motion pseudo-forces: −M·ĝ·a_g(t) ───────
+        // ── 5. F += a_g(t) M ĝ_dir: the load −M ĝ_dir a_g(t) moved to the left side ──
         for (const auto& gm : self->ground_motions_) {
             double ag = gm.acceleration(t);
-            // f_pseudo = M · influence_vector (precomputed)
-            // F += ag * M·ĝ  (note: influence = M·ĝ already)
+            // influence already holds M ĝ_dir
             FALL_N_PETSC_CHECK(VecAXPY(F, ag, gm.influence));
         }
     }
 
 
-    // =================================================================
-    //  I2Jacobian:  J = K_T(u) + v·C + a·M
-    // =================================================================
-
+    /// TS Jacobian callback: J = K_T(u) + v C + a M, see assemble_jacobian_.
+    ///
+    /// A util::DomainError is reported to the SNES of the stage as a Jacobian domain error,
+    /// after J and P are assembled; any other exception is kept and raised again (petsc::guard).
     static PetscErrorCode I2Jacobian(
         TS ts, PetscReal t,
         Vec U, Vec /*Udot*/, Vec /*Uddot*/,
@@ -385,6 +366,13 @@ private:
         PetscFunctionReturn(status);
     }
 
+    /// Assembles J = K_T(u) + a M + v C, then the tangent of the Jacobian hook, into J_mat.
+    ///
+    /// K_T is the element tangent stiffness at the local displacement u + u_D(t). J_mat is also
+    /// the preconditioner matrix: setup() registers K_eff_ for both.
+    ///
+    /// \param v  shift ∂u̇/∂u of the integrator [1/T]
+    /// \param a  shift ∂ü/∂u of the integrator [1/T²]
     static void assemble_jacobian_(Context* ctx, PetscReal t, Vec U,
                                    PetscReal v, PetscReal a, Mat J_mat)
     {
@@ -392,7 +380,7 @@ private:
         auto* model = ctx->model;
         DM    dm    = model->dm();
 
-        // ── 1. Assemble tangent stiffness K_t(u) ────────────────────
+        // ── 1. Tangent stiffness K_T(u) ─────────────────────────────
 
         FALL_N_PETSC_CHECK(MatZeroEntries(J_mat));
 
@@ -409,23 +397,23 @@ private:
 
         const auto num_elems = model->elements().size();
 
-        // Reuse persistent scratch buffers (capacity preserved across calls)
+        // Scratch buffers kept across calls
         auto& elem_dofs = ctx->u_e;
         auto& elem_K    = ctx->K_e;
         elem_dofs.resize(num_elems);
         elem_K   .resize(num_elems);
 
-        // Phase 1: Extract element DOFs (sequential)
+        // Gather the element DOFs (sequential)
         for (std::size_t e = 0; e < num_elems; ++e) {
             elem_dofs[e] = model->elements()[e].gather(u_local);
         }
 
-        // Phase 2: Compute element tangent stiffness (parallel)
+        // Element tangent stiffnesses (parallel)
         util::parallel_for(num_elems, [&](std::size_t e) {
             elem_K[e] = model->elements()[e].K_T(elem_dofs[e]);
         });
 
-        // Phase 3: Inject into PETSc Mat (sequential)
+        // Add into the PETSc matrix (sequential)
         for (std::size_t e = 0; e < num_elems; ++e) {
             const auto& dofs = model->elements()[e].dofs();
             FALL_N_PETSC_CHECK(petsc::add_matrix(J_mat, dofs, elem_K[e]));
@@ -434,7 +422,7 @@ private:
         FALL_N_PETSC_CHECK(MatAssemblyBegin(J_mat, MAT_FINAL_ASSEMBLY));
         FALL_N_PETSC_CHECK(MatAssemblyEnd(J_mat, MAT_FINAL_ASSEMBLY));
 
-        // ── 2. J += a·M and J += v·C (base pattern, before the coupling) ──
+        // ── 2. J += a M and J += v C (base pattern, before the coupling) ──
         //  SUBSET_NONZERO_PATTERN: after the first iteration J keeps the bar-to-host
         //  nonzeros of the coupling, of which the patterns of M and C are a subset;
         //  SAME_NONZERO_PATTERN would fail.
@@ -454,10 +442,7 @@ private:
     }
 
 
-    // =================================================================
-    //  Post-step monitor — commit material state + user callback
-    // =================================================================
-
+    /// TS monitor callback: reads u and u̇ of the TS (TS2GetSolution) and runs post_step.
     static PetscErrorCode Monitor(
         TS ts, PetscInt step, PetscReal t, Vec U, void* ctx_ptr)
     {
@@ -471,6 +456,8 @@ private:
         PetscFunctionReturn(status);
     }
 
+    /// Writes the full displacement u + u_D into Model::displacement(): scatters the global U to
+    /// a local vector and adds Model::prescribed().
     void sync_model(Vec U) {
         DM dm = model_->dm();
 
@@ -485,6 +472,8 @@ private:
         DMRestoreLocalVector(dm, &scratch);
     }
 
+    /// Writes U into the model (sync_model) and commits the material state of every element at
+    /// that displacement.
     void commit_materials(Vec U) {
         sync_model(U);
         for (auto& element : model_->elements()) {
@@ -492,6 +481,7 @@ private:
         }
     }
 
+    /// Puts every element back to its last committed material state.
     void revert_materials() {
         for (auto& element : model_->elements()) {
             element.revert();
@@ -499,17 +489,17 @@ private:
     }
 
 
-    // =================================================================
-    //  post_step_ — extracted core of the post-step pipeline
-    // =================================================================
-    //
-    //  Called after every converged time step (from Monitor or from
-    //  the manual step() API).  Performs:
-    //    1. Material state commit
-    //    2. Model state vector update
-    //    3. Observer notification
-    //    4. Legacy monitor callback
-
+    /// Post-step pipeline, run after every converged step by Monitor and by step().
+    ///
+    /// It returns at once when step equals the last processed step and t is within 10⁻¹⁴ of its
+    /// time, so a step reported twice is processed once. Otherwise it writes U into the model,
+    /// commits the material state when the commit rule is on, and, when notifications are on,
+    /// calls the on_step of the observer and then the monitor callback.
+    ///
+    /// \param step  TS step number [-]
+    /// \param t     TS time [T]
+    /// \param U     global displacement of the TS; borrowed
+    /// \param V     global velocity of the TS; borrowed
     void post_step(PetscInt step, double t, Vec U, Vec V) {
 
         if (step == last_post_step_ && std::abs(t - last_post_time_) < 1e-14) {
@@ -536,10 +526,12 @@ private:
     }
 
 
-    // =================================================================
-    //  Assemble initial stiffness (for Rayleigh damping)
-    // =================================================================
-
+    /// Assembles the initial stiffness K_0 into a matrix that it creates with DMCreateMatrix.
+    ///
+    /// Model::add_K sums the linear stiffness K_e of every element, built at u = 0 with the
+    /// tangent D₀ of the virgin material and no history. K_0 is therefore the stiffness of the
+    /// structure before any preload, also when a gravity preload was committed before setup(),
+    /// and it holds no geometric stiffness K_σ.
     void assemble_K_0() {
         FALL_N_PETSC_CHECK(DMCreateMatrix(model_->dm(), K0_.ptr()));
         FALL_N_PETSC_CHECK(MatSetOption(K0_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
@@ -551,20 +543,23 @@ private:
     }
 
 
-    // =================================================================
-    //  Setup ground motion influence vectors
-    // =================================================================
-
+    /// Builds the influence vector M ĝ_dir of every base excitation.
+    ///
+    /// ĝ_dir holds 1 at degree of freedom `direction` of every node that has more than
+    /// `direction` degrees of freedom and 0 elsewhere. It is written in the local vector and
+    /// scattered to the global one (INSERT_VALUES), so constrained degrees of freedom drop out.
+    ///
+    /// \pre M is assembled (not checked)
     void setup_excitation() {
         DM dm = model_->dm();
 
         for (auto& gm : ground_motions_) {
-            // Create unit direction vector:  ĝ[i] = 1 if dof % dim == direction
+            // ĝ_dir: 1 at degree of freedom `direction` of every node that has it
             petsc::OwnedVec g_dir;
             FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, g_dir.ptr()));
             FALL_N_PETSC_CHECK(VecSet(g_dir, 0.0));
 
-            // Build ĝ in local space
+            // ĝ_dir in local space
             Vec g_local;
             DMGetLocalVector(dm, &g_local);
             FALL_N_PETSC_CHECK(VecSet(g_local, 0.0));
@@ -582,7 +577,7 @@ private:
             FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, g_local, INSERT_VALUES, g_dir));
             DMRestoreLocalVector(dm, &g_local);
 
-            // influence = M · ĝ
+            // influence = M ĝ_dir
             gm.influence.reset();
             FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, gm.influence.ptr()));
             FALL_N_PETSC_CHECK(MatMult(M_, g_dir, gm.influence));
@@ -592,24 +587,19 @@ private:
 
 public:
 
-    // =================================================================
-    //  Configuration API
-    // =================================================================
-
-    /// Get the underlying model.
+    /// The model, as a pointer; not owned.
     auto model() const { return model_; }
 
-    /// Get the PETSc TS handle (for advanced configuration).
+    /// The PETSc TS, owned by the analysis, for settings this class does not expose
+    /// (TSAlpha2SetRadius, TSSetErrorIfStepFails, ...).
     TS ts() const { return ts_; }
 
-    /// Declare the nonlinear solve profiles used by the SNES embedded in TS.
+    /// Declares the nonlinear solve profiles of the SNES inside TS.
     ///
-    /// The dynamic route currently activates one declared profile at a time,
-    /// which keeps the extension point explicit without yet coupling stepwise
-    /// retry logic to PETSc TS internals.  The shared profile representation
-    /// is the same one used by NonlinearAnalysis, so future quasi-Newton,
-    /// trust-region, or least-squares-style strategies can be introduced in a
-    /// consistent way across quasi-static and dynamic paths.
+    /// One declared profile is active at a time (select_profile); the representation is the
+    /// one NonlinearAnalysis uses. After setup() the active profile is applied at once.
+    ///
+    /// \param profiles  the profiles; an empty list restores the defaults
     void set_profiles(
         std::vector<solve::Profile> profiles)
     {
@@ -619,12 +609,15 @@ public:
         }
     }
 
+    /// Declared profiles, or the default list when none is declared.
     [[nodiscard]] const std::vector<solve::Profile>&
     profiles() const noexcept
     {
         return active_profiles();
     }
 
+    /// Makes the profile at index active; after setup() it is applied at once. An index past
+    /// the end selects the last profile.
     void select_profile(std::size_t index)
     {
         profile_index_ = index;
@@ -633,6 +626,7 @@ public:
         }
     }
 
+    /// Index of the active profile, the requested index clamped to the list.
     [[nodiscard]] std::size_t
     profile_index() const noexcept
     {
@@ -642,46 +636,69 @@ public:
                                          : profiles.size() - 1);
     }
 
+    /// The active profile.
     [[nodiscard]] const solve::Profile&
     profile() const noexcept
     {
         return active_profile();
     }
 
-    /// Set density uniformly on all elements.
+    /// Sets the mass density ρ of every element (Model::set_density).
+    ///
+    /// \param rho  mass density [M/L³]
+    /// \pre called before setup(), which assembles M once (not checked)
     void set_density(double rho) {
         model_->set_density(rho);
     }
 
-    /// Set density per physical group.
+    /// Sets the mass density per physical group (Model::set_density).
+    ///
+    /// \param density_map      physical-group name → ρ [M/L³]
+    /// \param default_density  ρ of the elements whose group is not in the map, or that have
+    ///                         no group [M/L³]
+    /// \pre called before setup() (not checked)
     void set_density(const std::map<std::string, double>& density_map,
                      double default_density = 0.0)
     {
         model_->set_density(density_map, default_density);
     }
 
-    /// Set Rayleigh damping:  C = α·M + β·K₀
+    /// Sets Rayleigh damping C = a₀ M + a₁ K_0 with given coefficients (solve::rayleigh).
+    ///
+    /// \param alpha_M  mass-proportional coefficient a₀ [1/T]
+    /// \param beta_K   stiffness-proportional coefficient a₁ [T]
+    /// \pre called before setup(), or followed by refresh_mass_terms() (not checked)
     void set_rayleigh_damping(double alpha_M, double beta_K) {
         damping_ = solve::rayleigh(alpha_M, beta_K);
     }
 
-    /// Set damping from two frequencies and a single ratio.
+    /// Sets Rayleigh damping C = a₀ M + a₁ K_0 with the ratio ξ at ω₁ and ω₂
+    /// (solve::rayleigh_from_single_ratio): a₀ = 2 ξ ω₁ ω₂ / (ω₁ + ω₂), a₁ = 2 ξ / (ω₁ + ω₂).
+    ///
+    /// \param omega1  first target circular frequency ω₁ [rad/T]
+    /// \param omega2  second target circular frequency ω₂ [rad/T]
+    /// \param xi      damping ratio ξ at both frequencies, fraction of critical [-]
+    /// \pre called before setup(), or followed by refresh_mass_terms() (not checked)
     void set_rayleigh_damping(double omega1, double omega2, double xi) {
         damping_ = solve::rayleigh_from_single_ratio(omega1, omega2, xi);
     }
 
-    /// Set custom damping assembler.
+    /// Sets any damping callable; setup() calls it with M and K_0.
+    ///
+    /// \param da  the damping; an empty callable means no damping
+    /// \pre called before setup(), or followed by refresh_mass_terms() (not checked)
     void set_damping(solve::Damping da) {
         damping_ = std::move(da);
     }
 
-    /// Rebuild damping and ground-motion pseudo-force carriers after a
-    /// deliberate mass-matrix edit.
+    /// Rebuilds C and the influence vectors M ĝ_dir after the caller has edited M after setup().
     ///
-    /// Changing M after setup invalidates both Rayleigh damping C(M,K0) and
-    /// the cached seismic influence vectors M*g_dir.  Keeping this refresh
-    /// explicit makes benchmark-level mass-policy audits reproducible without
-    /// weakening the default setup path.
+    /// When a damping is set it zeroes C, creating it if needed, and calls the damping with the
+    /// current M and K_0; K_0 is assembled only if it does not exist yet. It then rebuilds the
+    /// influence vectors of the base excitations. It does not reassemble M: an edit of M goes
+    /// through mass_matrix().
+    ///
+    /// \throws std::runtime_error when called before setup()
     void refresh_mass_terms()
     {
         if (!is_setup_) {
@@ -705,28 +722,35 @@ public:
         }
     }
 
-    /// Set external force evaluator.
+    /// Sets the external force evaluator.
     ///
-    /// The function receives (t, f_ext_global) and must fill f_ext_global
-    /// with the external force vector at time t.
+    /// \param fe  callable fe(t, f_ext_global) that writes f_ext(t) [F] into the zeroed global
+    ///            vector; empty means f_ext = 0
     void set_force_function(ForceEvaluator fe) {
         force_evaluator_ = std::move(fe);
     }
 
-    /// Set prescribed displacement evaluator.
+    /// Sets the prescribed-value evaluator.
     ///
-    /// The function receives (t) and must update the model's
-    /// imposed_solution vector with u_D(t).
+    /// \param pe  callable pe(t) that writes u_D(t) into Model::prescribed(); the residual and
+    ///            the Jacobian call it at every evaluation
     void set_prescribed_function(PrescribedEvaluator pe) {
         prescribed_evaluator_ = std::move(pe);
     }
 
-    /// Set external forces from a BoundaryConditionSet.
+    /// Takes the loads, prescribed values and base excitations of a pattern.
     ///
-    /// Convenience method that creates force and prescribed evaluators
-    /// from the BC set.
+    /// When the pattern has loads, the force evaluator becomes Pattern::evaluate_forces; when
+    /// it has prescribed values, the prescribed evaluator becomes Pattern::evaluate_prescribed.
+    /// Both keep a reference to the pattern. The excitations are copied and appended to those
+    /// already set. The initial conditions of the pattern are applied by set_initial_conditions.
+    ///
+    /// \param bcs  the pattern
+    /// \pre bcs outlives the analysis (not checked)
+    /// \pre called before setup(), which builds the influence vectors of the excitations, or
+    ///      followed by refresh_mass_terms() (not checked)
     void set_pattern(const bc::Pattern<dim>& bcs) {
-        // Force evaluator: evaluate all NodalForceBCs at time t
+        // Force evaluator: the nodal loads at time t
         if (!bcs.loads().empty()) {
             force_evaluator_ = [this, &bcs](double t, Vec f_ext_global) {
                 DM dm = model_->dm();
@@ -738,66 +762,72 @@ public:
             };
         }
 
-        // Prescribed displacement evaluator
+        // Prescribed-value evaluator
         if (bcs.has_prescribed()) {
             prescribed_evaluator_ = [this, &bcs](double t) {
                 bcs.evaluate_prescribed(t, model_->prescribed(), *model_);
             };
         }
 
-        // Ground motions — store for setup_ground_motion_influence()
+        // Base excitations; setup_excitation() builds their influence vectors
         for (const auto& gm : bcs.excitations()) {
             ground_motions_.push_back({gm.axis, gm.acceleration, {}});
         }
     }
 
-    /// Register a monitor callback (legacy interface).
+    /// Sets a callback called after each converged step with (step, t, u, u̇).
     ///
-    /// Called after each converged time step with (step, time, U, V).
-    /// Prefer set_observer() for the composable observer pipeline.
+    /// It runs after the observer, also when an observer is set, and only while notifications
+    /// are on.
     void set_monitor(MonitorCallback mc) {
         monitor_callback_ = std::move(mc);
     }
 
-    /// Displacement-dependent residual hook, added to the global residual after
-    /// f_int (penalty coupling of embedded bars and end caps).
+    /// Sets the residual hook, added to the global residual after f_int (penalty coupling of
+    /// embedded bars and end caps).
     void set_residual_hook(InternalResidualHook h) {
         residual_hook_ = std::move(h);
     }
-    /// Displacement-dependent Jacobian hook, added to J after K_T + a M + v C.
+    /// Sets the Jacobian hook, added to J after K_T + a M + v C.
     void set_jacobian_hook(InternalJacobianHook h) {
         jacobian_hook_ = std::move(h);
     }
 
-    /// Register an observer pipeline.
+    /// Sets the observer from its three callbacks.
     ///
-    /// The observer receives (StepEvent, ModelT&) on every converged step,
-    /// plus lifecycle hooks (on_analysis_start, on_analysis_end).
-    /// Any observer-like object (CompositeObserver, DynamicObserverList, or
-    /// any class with the three methods) can be passed via make_observer_callback.
+    /// on_step runs after every converged step, in step(), step_to(), step_n() and solve();
+    /// on_start and on_end run only in solve().
     void set_observer(solve::detail::Callbacks<ModelT> obs) {
         observer_ = std::move(obs);
     }
 
-    /// Convenience: register any observer-like object directly.
-    /// The object must outlive the analysis.
+    /// Sets as observer any object with on_start, on_step and on_end, such as an Observers
+    /// composite or an ObserverList (solve::detail::make_callbacks).
+    ///
+    /// \pre obs outlives the analysis or the next set_observer (not checked)
     template <typename Obs>
     void set_observer(Obs& obs) {
         observer_ = solve::detail::make_callbacks<ModelT>(obs);
     }
 
 
-    // =================================================================
-    //  Setup
-    // =================================================================
-
+    /// Prepares the analysis; the stepping and solve members call it, and later calls return
+    /// at once.
+    ///
+    /// It creates u and u̇ at zero unless set_initial_* made them, assembles M
+    /// (Model::assemble_mass), assembles K_0 and C when a damping is set, builds the influence
+    /// vectors of the base excitations, creates J, registers the TS callbacks with the context
+    /// ctx_, hands u and u̇ to TS2SetSolution, reads the PETSc options (TSSetFromOptions) and
+    /// applies the active profile.
+    ///
+    /// \pre the densities are set (not checked; a zero density gives a zero M)
     void setup() {
         if (is_setup_) return;
         timer_.start("setup");
 
         DM dm = model_->dm();
 
-        // ── Create vectors (if not already set by set_initial_conditions) ──
+        // ── Vectors, unless set_initial_conditions made them ──
         if (!u_) {
             FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, u_.ptr()));
             FALL_N_PETSC_CHECK(VecSet(u_, 0.0));
@@ -809,14 +839,14 @@ public:
         FALL_N_PETSC_CHECK(VecDuplicate(u_, r_.ptr()));
         FALL_N_PETSC_CHECK(VecDuplicate(u_, f_ext_.ptr()));
 
-        // ── Assemble mass matrix ─────────────────────────────────────
+        // ── Mass matrix M ────────────────────────────────────────────
         FALL_N_PETSC_CHECK(DMCreateMatrix(dm, M_.ptr()));
         FALL_N_PETSC_CHECK(MatSetOption(M_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
         model_->assemble_mass(M_);
 
-        // ── Assemble damping matrix (if damping is configured) ───────
+        // ── Damping matrix C, when a damping is set ─────────────────
         if (damping_) {
-            // Need initial stiffness for Rayleigh damping
+            // The damping takes the initial stiffness K_0
             if (!K0_) assemble_K_0();
 
             FALL_N_PETSC_CHECK(DMCreateMatrix(dm, C_.ptr()));
@@ -824,26 +854,26 @@ public:
             damping_(M_, K0_, C_);
         }
 
-        // ── Setup ground motion pseudo-force vectors ─────────────────
+        // ── Influence vectors of the base excitations ───────────────
         if (!ground_motions_.empty()) {
             setup_excitation();
         }
 
-        // ── Create Jacobian matrix ───────────────────────────────────
+        // ── Jacobian matrix J ────────────────────────────────────────
         FALL_N_PETSC_CHECK(DMCreateMatrix(dm, K_eff_.ptr()));
         FALL_N_PETSC_CHECK(MatSetOption(K_eff_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
 
-        // ── Register TS callbacks ────────────────────────────────────
+        // ── TS callbacks ─────────────────────────────────────────────
         ctx_ = {this, model_};
 
         FALL_N_PETSC_CHECK(TSSetI2Function(ts_, r_, I2Function, &ctx_));
         FALL_N_PETSC_CHECK(TSSetI2Jacobian(ts_, K_eff_, K_eff_, I2Jacobian, &ctx_));
         FALL_N_PETSC_CHECK(TSMonitorSet(ts_, Monitor, &ctx_, nullptr));
 
-        // ── Set initial solution ─────────────────────────────────────
+        // ── Initial solution ─────────────────────────────────────────
         FALL_N_PETSC_CHECK(TS2SetSolution(ts_, u_, v_));
 
-        // ── Apply TS options from command line ───────────────────────
+        // ── PETSc options ────────────────────────────────────────────
         FALL_N_PETSC_CHECK(TSSetFromOptions(ts_));
         apply_profile();
 
@@ -852,11 +882,12 @@ public:
     }
 
 
-    // =================================================================
-    //  Set initial conditions
-    // =================================================================
-
-    /// Set initial displacement (global vector).
+    /// Sets the displacement u from a global vector, creating u if needed.
+    ///
+    /// Before setup() it is the initial displacement. After setup() it overwrites the live TS
+    /// solution, without restarting the integrator.
+    ///
+    /// \param u0_global  global vector on the DM of the model [L], [rad]; copied, not owned
     void set_initial_displacement(Vec u0_global) {
         if (!u_) {
             DM dm = model_->dm();
@@ -865,7 +896,10 @@ public:
         FALL_N_PETSC_CHECK(VecCopy(u0_global, u_));
     }
 
-    /// Set initial velocity (global vector).
+    /// Sets the velocity u̇ from a global vector, creating it if needed; as
+    /// set_initial_displacement.
+    ///
+    /// \param v0_global  global vector on the DM of the model [L/T], [rad/T]; copied, not owned
     void set_initial_velocity(Vec v0_global) {
         if (!v_) {
             DM dm = model_->dm();
@@ -874,7 +908,13 @@ public:
         FALL_N_PETSC_CHECK(VecCopy(v0_global, v_));
     }
 
-    /// Set initial conditions from a BoundaryConditionSet.
+    /// Sets u and u̇ from the initial conditions of a pattern.
+    ///
+    /// Both vectors are zeroed; Pattern::apply_initial_displacement and apply_initial_velocity
+    /// write the listed nodes in local vectors, which are scattered to u and u̇ (INSERT_VALUES),
+    /// so values at constrained degrees of freedom drop out.
+    ///
+    /// \param bcs  the pattern; only read during the call
     void set_initial_conditions(const bc::Pattern<dim>& bcs) {
         DM dm = model_->dm();
 
@@ -883,7 +923,7 @@ public:
         FALL_N_PETSC_CHECK(VecSet(u_, 0.0));
         FALL_N_PETSC_CHECK(VecSet(v_, 0.0));
 
-        // Apply ICs in local space, then scatter to global
+        // Write the initial conditions in local space, then scatter to global
         Vec u_local, v_local;
         DMGetLocalVector(dm, &u_local);
         DMGetLocalVector(dm, &v_local);
@@ -901,25 +941,23 @@ public:
     }
 
 
-    // =================================================================
-    //  Single-Step API
-    // =================================================================
-
-    /// Advance exactly one time step.
+    /// Advances one time step with TSStep and runs the post-step pipeline.
     ///
-    /// Calls TSStep(ts_) to advance the TS integrator by one step.
-    /// Then explicitly runs the post-step pipeline so step(), step_to(),
-    /// and step_n() all behave consistently even when PETSc monitors are not
-    /// invoked for manual stepping.
+    /// Before the step it resets the converged reason of the TS, allows one more step and
+    /// raises the maximum time to time() + 100 Δt, so that neither limit blocks the step. After
+    /// it, it runs post_step on the state the TS holds, whatever the outcome; post_step skips a
+    /// step it has already processed.
     ///
-    /// Returns true if the step converged, false if it diverged.
+    /// \return true when the converged reason of the TS is not negative
+    /// \throws petsc::Error when the step fails and the TS stops on failed steps
+    ///         (TSSetErrorIfStepFails, on by default in PETSc); with that option off, a failed
+    ///         step returns false
     bool step() {
         setup();
 
-        // TSStep requires a step budget and won't advance if the TS
-        // is already in a "converged" state (e.g. from a previous step).
-        // Reset to ITERATING and allow one additional step.
-        // Also ensure max_time is large enough to not block the step.
+        // TSStep needs a step budget and does not advance a TS whose reason is already
+        // converged (from an earlier step): reset the reason, allow one more step and keep
+        // the maximum time out of the way.
         FALL_N_PETSC_CHECK(TSSetConvergedReason(ts_, TS_CONVERGED_ITERATING));
         FALL_N_PETSC_CHECK(TSSetMaxSteps(ts_, num_steps() + 1));
         FALL_N_PETSC_CHECK(TSSetMaxTime(ts_, time() + 100.0 * time_step()));
@@ -936,25 +974,29 @@ public:
         TSConvergedReason reason;
         FALL_N_PETSC_CHECK(TSGetConvergedReason(ts_, &reason));
 
-        // TS_CONVERGED_ITS means "reached max steps" — that's expected
-        // here since we set max_steps = current+1.  Only a negative
-        // reason indicates actual divergence.
+        // TS_CONVERGED_ITS (maximum steps reached) is expected, since the
+        // budget was one step; only a negative reason is a divergence.
         return (reason >= 0);
     }
 
-    /// Advance until t >= t_target, respecting the StepDirector if set.
+    /// Advances until time() ≥ t_target with the director of set_director, if any.
     ///
-    /// Returns the StepVerdict that caused the loop to exit:
-    ///   - Continue  → reached t_target normally
-    ///   - Pause     → a director condition fired before t_target
-    ///   - Stop      → a director condition requested termination
-    ///
-    /// After Pause, call step_to() again (same or new target) to resume.
+    /// \return proceed when t_target is reached, pause or stop when the director returned it,
+    ///         stop when a step failed. After pause, step_to resumes.
     solve::StepVerdict step_to(double t_target) {
         return step_to(t_target, director_);
     }
 
-    /// Advance until t >= t_target with an explicit director.
+    /// Advances until time() ≥ t_target, evaluating director after every step.
+    ///
+    /// It calls step() while time() < t_target − 10⁻¹⁴. Each step() raises the TS maximum time
+    /// past t_target, so the TS does not shorten the last step to end at t_target: the run ends
+    /// at the first step whose time reaches t_target, which can pass it by less than one Δt.
+    ///
+    /// \param t_target  target time [T]
+    /// \param director  director evaluated after every converged step; empty means none
+    /// \return proceed when t_target is reached, the verdict of the director when it is not
+    ///         proceed, stop when a step failed
     solve::StepVerdict step_to(double t_target,
                                 const solve::StepDirector<ModelT>& director)
     {
@@ -975,7 +1017,7 @@ public:
             FALL_N_PETSC_CHECK(TSGetTime(ts_, &t));
             FALL_N_PETSC_CHECK(TS2GetSolution(ts_, &U_cur, &V_cur));
 
-            // Evaluate director after step
+            // The director sees the converged step
             if (director) {
                 solve::StepEvent ev{sn, static_cast<double>(t), U_cur, V_cur};
                 auto verdict = director(ev, *model_);
@@ -987,14 +1029,19 @@ public:
         return solve::StepVerdict::proceed;
     }
 
-    /// Advance exactly n time steps, respecting the StepDirector if set.
+    /// Advances n time steps with the director of set_director, if any.
     ///
-    /// Returns the StepVerdict (Continue if all n steps completed normally).
+    /// \return proceed when the n steps converged and the director never stopped them
     solve::StepVerdict step_n(int n) {
         return step_n(n, director_);
     }
 
-    /// Advance exactly n time steps with an explicit director.
+    /// Advances n time steps, evaluating director after every step.
+    ///
+    /// \param n         number of steps [-]
+    /// \param director  director evaluated after every converged step; empty means none
+    /// \return proceed after n steps, the verdict of the director when it is not proceed,
+    ///         stop when a step failed
     solve::StepVerdict step_n(int n,
                                const solve::StepDirector<ModelT>& director)
     {
@@ -1024,41 +1071,43 @@ public:
     }
 
 
-    // =================================================================
-    //  Runtime Reconfiguration
-    // =================================================================
-
-    /// Change the time step size at runtime.
+    /// Sets the time step Δt of the TS [T].
     void set_time_step(double dt) {
         FALL_N_PETSC_CHECK(TSSetTimeStep(ts_, dt));
     }
 
-    /// Get the current time step size.
+    /// Time step Δt of the TS [T].
     double time_step() const {
         PetscReal dt;
         TSGetTimeStep(ts_, &dt);
         return dt;
     }
 
-    /// Change the TS type at runtime. Only second-order types work (the analysis
-    /// registers I2Function and I2Jacobian), e.g. TSALPHA2. The TS must be set up
-    /// again after changing the type.
+    /// Sets the TS type, such as TSALPHA2. Only second-order types work, because the analysis
+    /// registers only I2Function and I2Jacobian; PETSc sets the type up at the next step.
     void set_integrator(TSType type) {
         FALL_N_PETSC_CHECK(TSSetType(ts_, type));
     }
 
-    /// Set a persistent StepDirector for step_to() / step_n() calls.
+    /// Sets the director that step_to(t) and step_n(n) use.
     void set_director(solve::StepDirector<ModelT> dir) {
         director_ = std::move(dir);
     }
 
+    /// Chooses whether the post-step pipeline commits the material state (true, the default).
+    /// With false the caller commits through commit().
     void set_commit_rule(bool enabled) { commit_rule_ = enabled; }
+    /// True when the post-step pipeline commits the material state.
     [[nodiscard]] bool commit_rule() const noexcept { return commit_rule_; }
 
+    /// Chooses whether the post-step pipeline calls the observer's on_step and the monitor
+    /// callback (true, the default); on_start and on_end of solve() are not affected.
     void set_observer_notifications(bool enabled) {
         notify_ = enabled;
     }
 
+    /// Commits the current TS solution: writes it into the model, commits the material state of
+    /// every element and recomputes the material-point strains (Model::update_strains).
     void commit() {
         Vec U_cur, V_cur;
         FALL_N_PETSC_CHECK(TS2GetSolution(ts_, &U_cur, &V_cur));
@@ -1067,6 +1116,9 @@ public:
         model_->update_strains();
     }
 
+    /// Copy of the state: u, u̇, the model with its material state, time, step number and Δt.
+    ///
+    /// \return the checkpoint, which owns its copies; a vector not created yet stays empty
     [[nodiscard]] checkpoint_type checkpoint() const {
         checkpoint_type checkpoint;
 
@@ -1091,6 +1143,14 @@ public:
         return checkpoint;
     }
 
+    /// Puts back a state made by checkpoint() and restarts the integrator from it.
+    ///
+    /// It reverts the material state, restores the model, copies u and u̇, hands them to the TS,
+    /// sets the TS time, step number and Δt, resets the converged reason, calls TSRestartStep,
+    /// and sets the last processed step to the one before the checkpoint, so the next step is
+    /// processed.
+    ///
+    /// \param checkpoint  copy taken from this analysis (not checked)
     void restore(const checkpoint_type& checkpoint) {
         setup();
         revert_materials();
@@ -1115,13 +1175,17 @@ public:
     }
 
 
-    // =================================================================
-    //  Solve (batch API — backward compatible)
-    // =================================================================
-
-    /// Solve from t = 0 to t = t_final with time step dt.
+    /// Integrates from the current TS time (0 before the first step) to t_final with step dt.
     ///
-    /// Returns true if the solve completed successfully.
+    /// It prints a header, calls the observer's on_start, runs TSSolve (the TS monitor runs the
+    /// post-step pipeline), prints the outcome, writes the final u + u_D into the model and
+    /// calls on_end. The time step is matched at t_final (TS_EXACTFINALTIME_MATCHSTEP).
+    ///
+    /// \param t_final  final time [T]
+    /// \param dt       time step Δt [T]
+    /// \return true when the converged reason of the TS is not negative
+    /// \throws petsc::Error when a step fails and the TS stops on failed steps (the PETSc
+    ///         default); on_end is not called then
     bool solve(double t_final, double dt) {
         setup();
 
@@ -1135,7 +1199,7 @@ public:
             "  ══════════════════════════════════════════════════════════\n\n",
             t_final, dt);
 
-        // ── Observer: on_analysis_start ──────────────────────────────
+        // ── Observer: on_start ───────────────────────────────────────
         if (observer_.on_start)
             observer_.on_start(*model_);
 
@@ -1156,7 +1220,7 @@ public:
             (reason >= 0) ? "COMPLETED" : "DIVERGED",
             final_time, static_cast<int>(steps), static_cast<int>(reason));
 
-        // Update model state after solve
+        // Write the final state into the model
         timer_.start("post");
         {
             DM dm = model_->dm();
@@ -1167,14 +1231,24 @@ public:
         }
         timer_.stop("post");
 
-        // ── Observer: on_analysis_end ────────────────────────────────
+        // ── Observer: on_end ─────────────────────────────────────────
         if (observer_.on_end)
             observer_.on_end(*model_);
 
         return (reason >= 0);
     }
 
-    /// Solve between arbitrary times [t_start, t_final].
+    /// Integrates from t_start to t_final with step dt, without printing or timing.
+    ///
+    /// Same sequence as solve(t_final, dt) after setting the TS time to t_start. The final
+    /// update of the model, meant to add the prescribed values as solve(t_final, dt) does with
+    /// Model::prescribed(), calls an accessor that Model does not declare, so this overload
+    /// compiles only for a model type that provides it.
+    ///
+    /// \param t_start  initial time [T]
+    /// \param t_final  final time [T]
+    /// \param dt       time step Δt [T]
+    /// \return true when the converged reason of the TS is not negative
     bool solve(double t_start, double t_final, double dt) {
         setup();
 
@@ -1183,7 +1257,7 @@ public:
         FALL_N_PETSC_CHECK(TSSetMaxTime(ts_, t_final));
         FALL_N_PETSC_CHECK(TSSetExactFinalTime(ts_, TS_EXACTFINALTIME_MATCHSTEP));
 
-        // ── Observer: on_analysis_start ──────────────────────────────
+        // ── Observer: on_start ───────────────────────────────────────
         if (observer_.on_start)
             observer_.on_start(*model_);
 
@@ -1192,7 +1266,7 @@ public:
         TSConvergedReason reason;
         FALL_N_PETSC_CHECK(TSGetConvergedReason(ts_, &reason));
 
-        // Update model state
+        // Write the final state into the model
         {
             DM dm = model_->dm();
             VecSet(model_->displacement(), 0.0);
@@ -1201,7 +1275,7 @@ public:
             VecAXPY(model_->displacement(), 1.0, model_->imposed_solution());
         }
 
-        // ── Observer: on_analysis_end ────────────────────────────────
+        // ── Observer: on_end ─────────────────────────────────────────
         if (observer_.on_end)
             observer_.on_end(*model_);
 
@@ -1209,22 +1283,19 @@ public:
     }
 
 
-    // =================================================================
-    //  Post-solve access
-    // =================================================================
-
+    /// Global displacement u, the TS solution; borrowed, null before setup().
     Vec solution()  const { return u_; }
+    /// Global velocity u̇; borrowed, null before setup().
     Vec velocity()      const { return v_; }
+    /// Mass matrix M; borrowed, null before setup().
     Mat mass_matrix()   const { return M_; }
+    /// Damping matrix C; borrowed, null without damping or before setup().
     Mat damping_matrix() const { return C_; }
 
-    // =================================================================
-    //  Dynamic-relaxation helpers (relax-to-static per load increment)
-    // =================================================================
-
-    /// Kinetic energy ½·vᵀM·v of the current global velocity — the standard
-    /// convergence indicator when relaxing a held prescription to a static
-    /// equilibrium. Returns 0 if there is no mass/velocity yet.
+    /// Kinetic energy ½ u̇ᵀ M u̇ of the current velocity [F·L]; 0 when u̇ or M does not exist.
+    ///
+    /// It is the convergence indicator of dynamic relaxation, where a held prescription is
+    /// relaxed to static equilibrium.
     [[nodiscard]] double kinetic_energy() const {
         if (!v_ || !M_) return 0.0;
         Vec tmp = nullptr;
@@ -1236,7 +1307,7 @@ public:
         return 0.5 * PetscRealPart(ke);
     }
 
-    /// L2 norm of the current global velocity.
+    /// Euclidean norm ‖u̇‖₂ of the current global velocity; 0 when it does not exist.
     [[nodiscard]] double velocity_norm() const {
         if (!v_) return 0.0;
         PetscReal n = 0.0;
@@ -1244,10 +1315,11 @@ public:
         return static_cast<double>(n);
     }
 
-    /// Zero the velocity while keeping the current displacement, then restart the
-    /// integrator so the next step recomputes acceleration from rest. This is the
-    /// kinetic-damping move of dynamic relaxation: it drains the accumulated
-    /// momentum that would otherwise overshoot the static equilibrium at reversals.
+    /// Sets the velocity to zero, keeps the current displacement and restarts the integrator,
+    /// so the next step starts from rest.
+    ///
+    /// It is the kinetic-damping move of dynamic relaxation: it removes the accumulated
+    /// momentum that would otherwise overshoot the static equilibrium at load reversals.
     void reset_velocity() {
         setup();
         Vec U_cur = nullptr, V_cur = nullptr;
@@ -1259,11 +1331,13 @@ public:
         FALL_N_PETSC_CHECK(TSRestartStep(ts_));
     }
 
-    /// Overwrite the global displacement with U_ext (a continuation predictor
-    /// guess), zero the velocity, and restart the integrator.  Used by the
-    /// dynamic-relaxation driver to seed each increment on the CONTINUOUS branch
-    /// (extrapolated DOF trajectory) so the relaxation does not fall onto a
-    /// spurious higher-force equilibrium at load reversals.
+    /// Overwrites u with U_ext, sets the velocity to zero and restarts the integrator.
+    ///
+    /// A dynamic-relaxation driver uses it to start each increment from a predictor
+    /// extrapolated along the degree-of-freedom trajectory, so that the relaxation stays on the
+    /// continuous branch and does not settle on another equilibrium at load reversals.
+    ///
+    /// \param U_ext  global displacement on the DM of the model [L], [rad]; copied, not owned
     void set_displacement(Vec U_ext) {
         setup();
         FALL_N_PETSC_CHECK(VecCopy(U_ext, u_.get()));
@@ -1272,24 +1346,30 @@ public:
         FALL_N_PETSC_CHECK(TSRestartStep(ts_));
     }
 
+    /// Timers of the sections setup, solve and post, read only.
     const util::Timer& timer() const { return timer_; }
+    /// Timers of the sections setup, solve and post.
           util::Timer& timer()       { return timer_; }
 
-    /// Get current time from TS.
+    /// Current TS time [T].
     double time() const {
         PetscReal t;
         TSGetTime(ts_, &t);
         return t;
     }
 
-    /// Get current step number from TS.
+    /// Current TS step number [-].
     PetscInt num_steps() const {
         PetscInt s;
         TSGetStepNumber(ts_, &s);
         return s;
     }
 
-    /// Get the displacement at a specific node (from current global U_).
+    /// Values of all degrees of freedom of one node in the current u, prescribed values
+    /// included.
+    ///
+    /// \param node_id  id of the node, the key of Domain::node(id)
+    /// \return one value per degree of freedom of the node, in node order [L], [rad]
     std::vector<double> nodal_displacement(std::size_t node_id) const {
         DM dm = model_->dm();
         Vec u_local;
@@ -1309,8 +1389,9 @@ public:
         return u;
     }
 
-    /// Get a snapshot of the current analysis state.
-    /// The returned Vecs are borrowed — valid only while this object lives.
+    /// State handed to the next analysis phase: u, u̇, time and step number.
+    ///
+    /// \return a Handoff whose vectors are borrowed from this analysis and valid while it lives
     solve::Handoff handoff() const {
         return solve::Handoff{
             .displacement = u_,
@@ -1321,26 +1402,28 @@ public:
     }
 
 
-    // =================================================================
-    //  Constructors / Destructor
-    // =================================================================
-
+    /// Makes the TS on PETSC_COMM_WORLD with the DM of the model and the type TSALPHA2.
+    ///
+    /// \param model  the model; not owned, it must outlive the analysis
     explicit DynamicAnalysis(ModelT* model) : model_{model} {
         FALL_N_PETSC_CHECK(TSCreate(PETSC_COMM_WORLD, ts_.ptr()));
         FALL_N_PETSC_CHECK(TSSetDM(ts_, model_->dm()));
 
-        // Default: generalized-α (optimal for structural dynamics)
+        // Default: generalized-α
         FALL_N_PETSC_CHECK(TSSetType(ts_, TSALPHA2));
     }
 
+    /// Makes an analysis without model and without TS; no member may be called on it, and
+    /// since the class can be neither copied nor moved into, it cannot receive a model later.
     DynamicAnalysis() = default;
 
+    /// Destroys the owned TS, matrices and vectors.
     ~DynamicAnalysis() = default;
 
-    // Neither copyable nor movable.  setup() registers &ctx_ (which holds
+    // Neither copyable nor movable. setup() registers &ctx_ (which holds
     // `this`) as the context of the TS I2Function, I2Jacobian and monitor,
-    // and set_boundary_conditions() stores lambdas that capture `this`.
-    // Build the analysis in place from the model.
+    // and set_pattern() stores lambdas that capture `this`. Build the
+    // analysis in place from the model.
     DynamicAnalysis(const DynamicAnalysis&)            = delete;
     DynamicAnalysis& operator=(const DynamicAnalysis&) = delete;
     DynamicAnalysis(DynamicAnalysis&&)                 = delete;
