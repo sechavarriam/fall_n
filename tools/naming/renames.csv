@@ -4097,7 +4097,6 @@ cov:B7w:21,B7w,function,rc_column_longitudinal_bar_positions,fall_n::rc::rc_colu
 cov:B7w:22,B7w,function,rc_column_longitudinal_bar_area,fall_n::rc::rc_column_longitudinal_bar_area,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 cov:B7w:23,B7w,function,canonical_rc_column_fiber_count,fall_n::rc::canonical_rc_column_fiber_count,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B7w:24,B7w,function,rectangular_torsion_constant,fall_n::rc::rectangular_torsion_constant,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status open,yes
-cov:B7w:25,B7w,function,isotropic_shear_modulus,fall_n::rc::isotropic_shear_modulus,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status leaves,yes
 cov:B7w:26,B7w,type,ReducedRCColumnReferenceSpec,fall_n::rc::ReducedRCColumnReferenceSpec,fall_n::validation_reboot,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
 cov:B7w:27,B7w,function,to_rc_column_section_spec,fall_n::rc::to_rc_column_section_spec,fall_n::validation_reboot,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B7w:28,B7w,function,make_default_reduced_rc_column_section_material,fall_n::rc::make_default_reduced_rc_column_section_material,fall_n::validation_reboot,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
