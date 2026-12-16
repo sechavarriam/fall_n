@@ -1,66 +1,8 @@
-// =============================================================================
-//  AnalysisDirector.hh — Multi-phase analysis orchestrator
-// =============================================================================
-//
-//  PURPOSE:
-//    Coordinates a sequence of analysis phases that share the same model
-//    but use different solver engines and/or configurations.  Typical
-//    real-world scenarios:
-//
-//      Phase 1 (static preload):   gravity / self-weight via NonlinearAnalysis
-//      Phase 2 (dynamic):          seismic excitation    via DynamicAnalysis
-//      Phase 3 (static redistrib): post-event settling   via NonlinearAnalysis
-//
-//    Between phases the AnalysisDirector:
-//      1. Captures state from the completing engine (displacement, velocity)
-//      2. Injects that state into the next engine as initial conditions
-//      3. Carries observers across phases (lifecycle management)
-//      4. Evaluates inter-phase conditions via user callbacks
-//
-//  DESIGN NOTES:
-//
-//    The director does NOT own the solvers — callers construct them on
-//    their own (potentially with different template parameters).  The
-//    director stores type-erased "phase" objects that wrap the concrete
-//    solver+config+target.
-//
-//    Phases are registered with add_phase() and executed in order by run().
-//    Each phase is a callable that receives an AnalysisState (the output
-//    of the prior phase) and returns an AnalysisState (its own output).
-//    This gives maximum flexibility: the caller decides how to create and
-//    configure each solver, apply BCs, attach observers, etc.
-//
-//    The director provides:
-//      - Ordered phase execution with automatic state threading
-//      - Phase-level event callbacks (on_begin, on_end)
-//      - Abort-on-failure semantics (stop if a phase diverges)
-//      - A unified log of phase outcomes
-//
-//    The SteppableSolver concept is NOT directly constrained here because
-//    the phase callback is fully opaque (std::function).  However, the
-//    typical usage pattern inside each phase callback IS to create a
-//    SteppableSolver, call step_to/step_n, and return get_analysis_state().
-//
-//  USAGE:
-//
-//    AnalysisDirector director;
-//
-//    director.add_phase("gravity", [&](const AnalysisState& prev) {
-//        NonlinearAnalysis nl{&model};
-//        nl.solve_incremental(10);
-//        return nl.get_analysis_state();
-//    });
-//
-//    director.add_phase("seismic", [&](const AnalysisState& prev) {
-//        DynamicAnalysis dyn{&model};
-//        dyn.set_initial_displacement(prev.displacement);
-//        dyn.solve(30.0, 0.01);
-//        return dyn.get_analysis_state();
-//    });
-//
-//    auto report = director.run();
-//
-// =============================================================================
+/// \file
+/// AnalysisDirector, which runs a sequence of named analysis phases on one model, such as a
+/// static gravity preload followed by a seismic dynamic run, and passes the solve::Handoff of
+/// each phase to the next. Also PhaseStatus, PhaseResult and DirectorResult, the record of a
+/// run, and the callables PhaseCallback and PhaseGate.
 
 #pragma once
 
@@ -75,37 +17,38 @@
 namespace fall_n::solve {
 
 
-// =============================================================================
-//  PhaseOutcome — result of a single phase execution
-// =============================================================================
-
+/// Status of one phase after AnalysisDirector::run.
 enum class PhaseStatus {
-    succeeded,    ///< Phase completed normally
-    failed,       ///< Phase diverged / returned failure
-    skipped       ///< Phase was skipped (precondition not met)
+    succeeded,    ///< the phase returned a Handoff with a displacement vector
+    failed,       ///< the phase returned a Handoff whose displacement is null
+    skipped       ///< the gate of the phase returned false; also the default of a PhaseResult
 };
 
+/// Record of one phase of a run.
 struct PhaseResult {
-    std::string  name;
-    PhaseStatus  status{PhaseStatus::skipped};
+    std::string  name;                          ///< name given to add_phase
+    PhaseStatus  status{PhaseStatus::skipped};  ///< outcome of the phase
+    /// Wall-clock time of the phase callback [s]; 0 when skipped.
     double       wall_time{0.0};
-    Handoff handoff{};            ///< Output state of this phase
+    /// Handoff returned by the phase; empty when skipped. Its vectors are borrowed from the
+    /// engine that made them and are valid only while that engine lives.
+    Handoff handoff{};
 };
 
 
-// =============================================================================
-//  DirectorReport — summary of all phases after run()
-// =============================================================================
-
+/// Record of a whole run: one PhaseResult per phase that run() reached, in order.
 struct DirectorResult {
+    /// Results in execution order; phases after an abort are absent.
     std::vector<PhaseResult> phases;
 
+    /// True when at least one phase ran and every recorded phase succeeded.
     bool all_succeeded() const noexcept {
         for (const auto& p : phases)
             if (p.status != PhaseStatus::succeeded) return false;
         return !phases.empty();
     }
 
+    /// Number of recorded phases that succeeded.
     std::size_t num_succeeded() const noexcept {
         std::size_t n = 0;
         for (const auto& p : phases)
@@ -113,6 +56,7 @@ struct DirectorResult {
         return n;
     }
 
+    /// Number of recorded phases that failed.
     std::size_t num_failed() const noexcept {
         std::size_t n = 0;
         for (const auto& p : phases)
@@ -120,6 +64,8 @@ struct DirectorResult {
         return n;
     }
 
+    /// Prints a table of the phases (number, name, status, wall time) and a summary line to
+    /// std::cout.
     void print_summary() const {
         std::cout << "\nAnalysisDirector — Phase Summary\n";
         std::cout << "┌────┬────────────────────────────────┬───────────┬────────────┐\n";
@@ -147,35 +93,60 @@ struct DirectorResult {
 };
 
 
-// =============================================================================
-//  AnalysisDirector — the orchestrator
-// =============================================================================
-
-/// A phase callback receives the previous phase's state and returns its own.
+/// Body of a phase: receives the Handoff of the last phase that succeeded and returns its own.
 ///
-/// Returning an AnalysisState with displacement == nullptr signals failure.
-/// The director interprets this as PhaseStatus::Failed and aborts (unless
-/// continue_on_failure is set).
+/// The first phase receives an empty Handoff (null vectors, time 0, step 0). A returned
+/// Handoff with a null displacement marks the phase as failed. The callback builds and drives
+/// its engine; the vectors of the returned Handoff are borrowed from that engine, so an engine
+/// whose state a later phase reads must be built outside the callback and outlive the run.
 using PhaseCallback = std::function<Handoff(const Handoff&)>;
 
-/// Optional inter-phase callback: called BETWEEN phases with the
-/// previous phase's outcome.  Return false to abort the sequence.
+/// Condition of a phase: evaluated before the phase with the PhaseResult of the phase recorded
+/// just before it. Returning false skips the phase, and the run goes on with the next one.
+/// The gate of the first phase is not evaluated.
 using PhaseGate = std::function<bool(const PhaseResult&)>;
 
 
+/// Runs registered phases in order on one model and passes the state from phase to phase.
+///
+/// The director does not own the engines: each phase is a callback that builds, configures and
+/// drives its own engine and returns that engine's Handoff. The director times each phase,
+/// records its status and, by default, stops at the first failed phase.
+///
+/// \code
+/// fall_n::NonlinearAnalysis<Policy> gravity{&model};
+/// fall_n::DynamicAnalysis<Policy> seismic{&model};
+/// fall_n::solve::AnalysisDirector director;
+/// director.add_phase("gravity", [&](const fall_n::solve::Handoff&) {
+///     gravity.solve_incremental(10);
+///     return gravity.handoff();
+/// });
+/// director.add_phase("seismic", [&](const fall_n::solve::Handoff& prev) {
+///     seismic.set_initial_displacement(prev.displacement);
+///     seismic.solve(30.0, 0.01);
+///     return seismic.handoff();
+/// });
+/// auto result = director.run();
+/// \endcode
 class AnalysisDirector {
 public:
 
-    // ── Phase registration ──────────────────────────────────────────
-
-    /// Register a new phase.  Phases execute in registration order.
+    /// Registers a phase without a gate; phases run in registration order.
+    ///
+    /// \param name      name of the phase in the result
+    /// \param callback  body of the phase
+    /// \return this director, for chained calls
     AnalysisDirector& add_phase(std::string name, PhaseCallback callback) {
         phases_.push_back({std::move(name), std::move(callback), nullptr});
         return *this;
     }
 
-    /// Register a phase with a gate: the gate is evaluated BEFORE the
-    /// phase runs.  If the gate returns false, the phase is Skipped.
+    /// Registers a phase with a gate, evaluated before the phase; false skips the phase.
+    ///
+    /// \param name      name of the phase in the result
+    /// \param callback  body of the phase
+    /// \param gate      condition on the result of the phase recorded before this one
+    /// \return this director, for chained calls
     AnalysisDirector& add_phase(std::string name,
                                 PhaseCallback   callback,
                                 PhaseGate gate) {
@@ -184,29 +155,36 @@ public:
         return *this;
     }
 
-    /// If true, a failed phase does not abort the remaining phases.
+    /// Chooses whether a failed phase stops the run (false, the default) or the run goes on
+    /// with the next phase (true).
+    ///
+    /// \return this director, for chained calls
     AnalysisDirector& set_continue_on_failure(bool value) noexcept {
         continue_on_failure_ = value;
         return *this;
     }
 
 
-    // ── Execution ───────────────────────────────────────────────────
-
-    /// Run all phases in sequence.  Returns a report with outcomes.
+    /// Runs the phases in registration order and returns their results.
     ///
-    /// The first phase receives a default-constructed AnalysisState
-    /// (all nullptrs, time=0, step=0).  Each subsequent phase receives
-    /// the output of its predecessor.
+    /// For each phase: when it has a gate and a phase was recorded before it, the gate
+    /// receives that record and false marks the phase skipped. Otherwise the callback receives
+    /// the Handoff of the last phase that succeeded (an empty Handoff before the first
+    /// success), and its wall time is measured with std::chrono::steady_clock. A non-null
+    /// returned displacement marks success and makes the Handoff the input of the next phases;
+    /// a null one marks failure, which ends the run unless set_continue_on_failure(true).
+    ///
+    /// \return the results of the phases that were reached
+    /// \throws whatever a phase callback or gate throws; the results gathered so far are lost
     DirectorResult run() {
         DirectorResult report;
-        Handoff current_state{};   // initial: empty
+        Handoff current_state{};   // empty until a phase succeeds
 
         for (auto& phase : phases_) {
             PhaseResult outcome;
             outcome.name = phase.name;
 
-            // Gate check
+            // The gate sees the record of the phase before; the first phase has none.
             if (phase.gate && !report.phases.empty()) {
                 if (!phase.gate(report.phases.back())) {
                     outcome.status = PhaseStatus::skipped;
@@ -215,7 +193,6 @@ public:
                 }
             }
 
-            // Execute
             auto t0 = std::chrono::steady_clock::now();
             Handoff result = phase.callback(current_state);
             auto t1 = std::chrono::steady_clock::now();
@@ -234,7 +211,6 @@ public:
 
             report.phases.push_back(std::move(outcome));
 
-            // Abort on failure unless configured otherwise
             if (report.phases.back().status == PhaseStatus::failed
                 && !continue_on_failure_) {
                 break;
@@ -245,22 +221,22 @@ public:
     }
 
 
-    // ── Queries ─────────────────────────────────────────────────────
-
+    /// Number of registered phases.
     std::size_t num_phases() const noexcept {
         return phases_.size();
     }
 
 private:
 
+    /// One registered phase.
     struct Phase {
-        std::string       name;
-        PhaseCallback     callback;
-        PhaseGate gate;         ///< nullptr → always run
+        std::string       name;      ///< name of the phase in the result
+        PhaseCallback     callback;  ///< body of the phase
+        PhaseGate gate;         ///< condition before the phase; empty means always run
     };
 
-    std::vector<Phase> phases_;
-    bool continue_on_failure_{false};
+    std::vector<Phase> phases_;               ///< registered phases, in order
+    bool continue_on_failure_{false};         ///< true: a failed phase does not stop run()
 };
 
 

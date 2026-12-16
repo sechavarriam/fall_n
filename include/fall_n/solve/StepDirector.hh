@@ -1,45 +1,10 @@
 #pragma once
 
-// =============================================================================
-//  StepDirector — Condition-based breakpoints for steppable solvers
-// =============================================================================
-//
-//  A StepDirector is a callable that, after every converged step, inspects
-//  the current state and returns a verdict:
-//
-//    Continue  — keep stepping normally
-//    Pause     — return control to the caller (resumable)
-//    Stop      — terminate the analysis (converged or user-abort)
-//
-//  The director is evaluated AFTER the post-step commit (material state,
-//  observer notification, model state update).  This guarantees that
-//  the model is in a fully consistent state when the caller inspects it.
-//
-//  Usage:
-//
-//    // Pause at specific times
-//    auto dir = step_director::pause_at_times<MyModel>({1.0, 2.5, 5.0});
-//
-//    // Pause every N steps
-//    auto dir = step_director::pause_every_n<MyModel>(100);
-//
-//    // Custom condition
-//    auto dir = step_director::pause_on([](const StepEvent& ev, const auto& m) {
-//        return ev.time > 1.0 && some_condition(m);
-//    });
-//
-//    // Compose directors (most restrictive verdict wins)
-//    auto dir = step_director::compose<MyModel>(
-//        step_director::pause_at_times<MyModel>({1.0}),
-//        step_director::pause_on([](auto& ev, auto&) {
-//            return ev.step > 1000;
-//        })
-//    );
-//
-//    solver.set_director(dir);
-//    solver.step_to(10.0);  // will pause at breakpoints
-//
-// =============================================================================
+/// \file
+/// Step directors: StepVerdict and StepDirector, the callable that a steppable engine
+/// evaluates after every converged step to keep stepping, pause or stop, with the factories
+/// pause_at, pause_every, pause_on, stop_on and compose. The engines evaluate a director after
+/// the commit and the observer notification of the step, so the model it reads is consistent.
 
 #include <algorithm>
 #include <cmath>
@@ -52,46 +17,50 @@
 namespace fall_n::solve {
 
 
-// ─────────────────────────────────────────────────────────────────────────────
-//  StepVerdict — the three possible outcomes of a director evaluation
-// ─────────────────────────────────────────────────────────────────────────────
-
+/// Outcome of a step director, ordered by severity: proceed < pause < stop.
+///
+/// detail::strictest compares the enumerators, so their declaration order is the severity
+/// order.
 enum class StepVerdict {
-    proceed,   ///< Keep stepping
-    pause,      ///< Return control to the caller (resumable)
-    stop        ///< Terminate the analysis
+    proceed,   ///< keep stepping
+    pause,      ///< return control to the caller; a later step_to or step_n resumes
+    stop        ///< end the run; also the verdict of an engine whose step failed
 };
 
 }  // namespace fall_n::solve
 
 namespace fall_n::solve::detail {
 
-/// Most restrictive verdict wins:  Stop > Pause > Continue.
+/// The more severe of two verdicts: stop over pause over proceed.
 constexpr StepVerdict strictest(StepVerdict a, StepVerdict b) noexcept {
     return (a > b) ? a : b;
 }
-
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  StepDirector<ModelT> — type alias for the director callable
-// ─────────────────────────────────────────────────────────────────────────────
 
 }  // namespace fall_n::solve::detail
 
 namespace fall_n::solve {
 
+/// Director evaluated after every converged step: director(event, model) returns a verdict.
+///
+/// DynamicAnalysis and NonlinearAnalysis call it in step_to and step_n; any verdict other
+/// than proceed makes them return that verdict at once. A director may keep state between
+/// calls (pause_at does), and a copy of the std::function copies that state.
+///
+/// \tparam ModelT  model type of the analysis
 template <typename ModelT>
 using StepDirector = std::function<StepVerdict(const StepEvent&, const ModelT&)>;
 
 
-// ─────────────────────────────────────────────────────────────────────────────
-//  Convenience factories
-// ─────────────────────────────────────────────────────────────────────────────
-
-
-
-/// Pause when the simulation time reaches any of the given breakpoints.
-/// Each breakpoint fires at most once (consumed on first hit).
+/// Director that pauses when the time reaches each breakpoint, once per breakpoint.
+///
+/// The breakpoints are sorted. A step pauses when its time is at least the next unconsumed
+/// breakpoint minus tol, and consumes that breakpoint; a step that passes several breakpoints
+/// consumes one, and the following steps pause for the others.
+///
+/// \tparam ModelT  model type of the analysis
+/// \param times    breakpoints, on the time axis of the engine
+/// \param tol      tolerance below a breakpoint that still counts as reaching it
+/// \return the director; it owns the sorted breakpoints and the index of the next one
 template <typename ModelT>
 StepDirector<ModelT> pause_at(std::vector<double> times, double tol = 1e-12) {
     std::sort(times.begin(), times.end());
@@ -107,7 +76,12 @@ StepDirector<ModelT> pause_at(std::vector<double> times, double tol = 1e-12) {
     };
 }
 
-/// Pause every N converged steps.
+/// Director that pauses at every step whose number is a positive multiple of interval.
+///
+/// \tparam ModelT   model type of the analysis
+/// \param interval  number of converged steps between pauses [-]
+/// \return the director
+/// \pre interval > 0 (not checked; zero divides by zero)
 template <typename ModelT>
 StepDirector<ModelT> pause_every(PetscInt interval) {
     return [interval](const StepEvent& ev, [[maybe_unused]] const ModelT&)
@@ -119,11 +93,17 @@ StepDirector<ModelT> pause_every(PetscInt interval) {
     };
 }
 
-/// Pause when a user-supplied predicate returns true.
+/// Director that pauses at every step where pred(event, model) is true.
 ///
-///   auto dir = pause_on([](const StepEvent& ev, const MyModel& m) {
-///       return some_condition(ev, m);
-///   });
+/// \code
+/// auto dir = fall_n::solve::pause_on([](const auto& ev, const auto& model) {
+///     return some_condition(ev, model);
+/// });
+/// \endcode
+///
+/// \tparam F   callable with bool(const StepEvent&, const ModelT&)
+/// \param pred the predicate, moved or copied into the director
+/// \return a generic callable, convertible to StepDirector<ModelT>
 template <typename F>
 auto pause_on(F&& pred) {
     return [pred = std::forward<F>(pred)]
@@ -133,7 +113,11 @@ auto pause_on(F&& pred) {
     };
 }
 
-/// Stop when a user-supplied predicate returns true.
+/// Director that stops the run at the first step where pred(event, model) is true.
+///
+/// \tparam F   callable with bool(const StepEvent&, const ModelT&)
+/// \param pred the predicate, moved or copied into the director
+/// \return a generic callable, convertible to StepDirector<ModelT>
 template <typename F>
 auto stop_on(F&& pred) {
     return [pred = std::forward<F>(pred)]
@@ -143,7 +127,15 @@ auto stop_on(F&& pred) {
     };
 }
 
-/// Compose multiple directors.  The most restrictive verdict wins.
+/// Director that evaluates every director of the list and returns the most severe verdict.
+///
+/// Every director is called at every step, also after one has returned pause or stop, so the
+/// state of each (such as the breakpoints of pause_at) advances in every step.
+///
+/// \tparam ModelT     model type of the analysis
+/// \param directors   the directors, in evaluation order; an empty list always proceeds
+/// \return the composed director, which owns the list
+/// \pre no director of the list is empty (not checked; calling one throws std::bad_function_call)
 template <typename ModelT>
 StepDirector<ModelT> compose(std::vector<StepDirector<ModelT>> directors) {
     return [dirs = std::move(directors)]
@@ -157,7 +149,12 @@ StepDirector<ModelT> compose(std::vector<StepDirector<ModelT>> directors) {
     };
 }
 
-/// Variadic compose overload for convenience.
+/// compose for directors given as separate arguments.
+///
+/// \tparam ModelT  model type of the analysis, given explicitly
+/// \tparam Dirs    callables convertible to StepDirector<ModelT>
+/// \param dirs     the directors, in evaluation order
+/// \return the composed director
 template <typename ModelT, typename... Dirs>
 StepDirector<ModelT> compose(Dirs&&... dirs) {
     std::vector<StepDirector<ModelT>> v;

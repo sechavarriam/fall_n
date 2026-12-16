@@ -1,42 +1,11 @@
 #pragma once
 
-// =============================================================================
-//  TransitionDirector — Condition-based phase transition for multiscale
-//                       linear → nonlinear dynamic analysis
-// =============================================================================
-//
-//  Provides StepDirector factories that pause a running dynamic analysis
-//  when a demand metric exceeds a user-supplied threshold.  The resulting
-//  AnalysisState can then be injected into a different analysis engine
-//  (e.g. a refined nonlinear model) via AnalysisDirector phases.
-//
-//  Two built-in strategies:
-//
-//    1. Displacement threshold — pause when the max component of the
-//       global displacement vector exceeds a limit.  Suitable for
-//       continuum (hex/tet) models.
-//
-//    2. Damage criterion threshold — pause when any element's damage
-//       index (evaluated via a DamageCriterion) exceeds a limit.
-//       Suitable for structural models with fiber sections.
-//
-//  A TransitionReport captures the trigger details (time, step, metric
-//  value, element index for the damage variant) so the caller knows
-//  exactly what caused the phase transition.
-//
-//  Usage:
-//
-//    // Continuum model: pause when max |u| > 0.005
-//    auto [director, report] = make_displacement_threshold_director<ModelT>(0.005);
-//    dyn.step_to(10.0, director);
-//    if (report.triggered) { /* inspect report.trigger_time, etc. */ }
-//
-//    // Structural model: pause when damage > 1.0
-//    MaxStrainDamageCriterion criterion(eps_y);
-//    auto [director, report] = make_damage_threshold_director<ModelT>(criterion, 1.0);
-//    dyn.step_to(10.0, director);
-//
-// =============================================================================
+/// \file
+/// Transition triggers between analysis phases: step directors that pause a run when a
+/// response measure first exceeds a threshold (pause_on_displacement, pause_on_damage) and
+/// record what fired in a Trigger; find_exceedance, which lists the nodes whose displacement
+/// exceeds a threshold (Exceedance, NodeExceedance); and inject_dynamic_state, which starts
+/// another DynamicAnalysis from the displacement, velocity and time of the pause.
 
 #include <cmath>
 #include <cstddef>
@@ -55,35 +24,46 @@
 namespace fall_n::solve {
 
 
-// =============================================================================
-//  TransitionReport — what triggered the phase transition
-// =============================================================================
-
+/// Record of a threshold director: whether it fired, when, and the measure at that step.
+///
+/// The director that owns it writes it once, at the first step whose measure exceeds the
+/// threshold; before that, fired is false and the fields of the step are zero. The element
+/// fields are written only by pause_on_damage.
 struct Trigger {
-    bool         fired{false};     ///< True if the threshold was exceeded
-    double       time{0.0};    ///< Time at which the trigger fired
-    PetscInt     step{0};      ///< Step at which the trigger fired
-    double       value{0.0};    ///< Value of the metric when triggered
-    double       threshold{0.0};       ///< Configured threshold
-    std::string  criterion;       ///< Name of the criterion used
+    bool         fired{false};     ///< true once the measure has exceeded the threshold
+    double       time{0.0};        ///< time of the step that fired, on the time axis of the engine
+    PetscInt     step{0};          ///< number of the step that fired [-]
+    double       value{0.0};       ///< measure at the step that fired, in the units of threshold
+    double       threshold{0.0};   ///< threshold of the director
+    /// Name of the measure: "displacement_threshold" or FailureCriterion::name().
+    std::string  criterion;
 
-    // Structural-specific detail (damage threshold only)
-    std::size_t  element{0};  ///< Element that triggered (damage only)
-    std::size_t  point_id{0};       ///< Gauss point within element
-    std::size_t  fiber{0};    ///< Fiber within GP
+    /// Index into model.elements() of the element with the largest ratio.
+    std::size_t  element{0};
+    /// Index of the section station of that element with the largest ratio.
+    std::size_t  point_id{0};
+    std::size_t  fiber{0};         ///< index of the fiber of that station with the largest ratio
 };
 
 
-// =============================================================================
-//  Displacement threshold — pause when max |u_i| > limit
-// =============================================================================
-//
-//  Uses PETSc VecNorm(NORM_INFINITY) on the global displacement vector
-//  from the StepEvent.  This is cheap and does not require model access.
-//
-//  Returns a (StepDirector, shared_ptr<TransitionReport>) pair.  The
-//  report is populated the first time the threshold fires.
-
+/// Director that pauses once, at the first step where ‖u‖_∞ of the global displacement exceeds
+/// u_max.
+///
+/// The measure is VecNorm(NORM_INFINITY) of StepEvent::displacement, the largest absolute
+/// entry over the free degrees of freedom; prescribed values are not in that vector, and on
+/// frame and shell models rotations [rad] enter the same norm as displacements [L]. The test
+/// is strict (‖u‖_∞ > u_max). After it fires, the director proceeds at every later step.
+///
+/// \code
+/// auto [director, trigger] = fall_n::solve::pause_on_displacement<ModelT>(0.005);
+/// analysis.step_to(10.0, director);
+/// if (trigger->fired) { /* trigger->time, trigger->value */ }
+/// \endcode
+///
+/// \tparam ModelT  model type of the analysis
+/// \param u_max    threshold on ‖u‖_∞ [L]
+/// \return the director and the shared Trigger it writes, with threshold = u_max and
+///         criterion = "displacement_threshold"
 template <typename ModelT>
 auto pause_on_displacement(double u_max)
     -> std::pair<StepDirector<ModelT>, std::shared_ptr<Trigger>>
@@ -96,7 +76,7 @@ auto pause_on_displacement(double u_max)
                     (const StepEvent& ev,
                      [[maybe_unused]] const ModelT& /*model*/) -> StepVerdict
     {
-        if (report->fired) return StepVerdict::proceed;  // fire once
+        if (report->fired) return StepVerdict::proceed;  // fires once
 
         PetscReal norm_inf;
         VecNorm(ev.displacement, NORM_INFINITY, &norm_inf);
@@ -115,16 +95,25 @@ auto pause_on_displacement(double u_max)
 }
 
 
-// =============================================================================
-//  Damage criterion threshold — pause when max damage_index > limit
-// =============================================================================
-//
-//  Evaluates a DamageCriterion on every element after each step.  Heavier
-//  than the displacement variant but provides fiber-level detail.
-//
-//  NOTE: The ModelT must expose structural elements via elements() and
-//  provide state_vector() for the u_local required by the criterion.
-
+/// Director that pauses once, at the first step where the largest demand ratio of a criterion
+/// over the elements exceeds damage_limit.
+///
+/// At each step it evaluates the criterion on every element, with model.displacement() (the
+/// local displacement of the model) as u_local, and keeps the element with the largest
+/// ElementDemand::ratio. The test is strict (ratio > damage_limit); when it fires, the Trigger
+/// records that element, its section station and fiber. After it fires, the director proceeds
+/// at every later step. The ratio is a strain demand ratio for the built-in criteria, not a
+/// damage variable.
+///
+/// When the element type of the model has no section_snapshots() member, no element is
+/// evaluated and the director never fires; this holds for continuum elements.
+///
+/// \tparam ModelT      model type of the analysis; its elements must bind to
+///                     const elem::StructuralElement& when they have section_snapshots()
+/// \param criterion    the criterion; the director keeps its own clone
+/// \param damage_limit threshold on the demand ratio [-]
+/// \return the director and the shared Trigger it writes, with threshold = damage_limit and
+///         criterion = criterion.name()
 template <typename ModelT>
 auto pause_on_damage(const FailureCriterion& criterion,
                                     double damage_limit)
@@ -135,7 +124,7 @@ auto pause_on_damage(const FailureCriterion& criterion,
     report->criterion = criterion.name();
 
     auto crit_clone = criterion.clone();  // own a copy
-    // shared_ptr makes the lambda copy-constructible (required by std::function)
+    // A shared_ptr keeps the lambda copy-constructible, as std::function requires.
     auto crit_shared = std::shared_ptr<FailureCriterion>(std::move(crit_clone));
 
     auto director = [report, damage_limit,
@@ -153,7 +142,7 @@ auto pause_on_damage(const FailureCriterion& criterion,
         for (std::size_t e = 0; e < model.elements().size(); ++e) {
             const auto& elem = model.elements()[e];
 
-            // Only evaluate structural elements (those with section_snapshots)
+            // Only elements with section snapshots (frame elements) are evaluated.
             if constexpr (requires { elem.section_snapshots(); }) {
                 auto info = crit->evaluate(elem, e, u_local);
                 if (info.ratio > max_damage) {
@@ -180,29 +169,35 @@ auto pause_on_damage(const FailureCriterion& criterion,
 }
 
 
-// =============================================================================
-//  ExceedanceReport — node-level displacement exceedance summary
-// =============================================================================
-//
-//  After a phase transition, identifies which nodes have displacements
-//  exceeding a given fraction of the trigger value.  Useful for deciding
-//  which region of the model needs refinement.
-
+/// One node whose displacement norm exceeds the threshold of find_exceedance.
 struct NodeExceedance {
-    std::size_t  node;
-    double       norm;   ///< ‖u_node‖
+    std::size_t  node;   ///< id of the node, Node::id()
+    /// Euclidean norm of all degrees of freedom of the node; on frame and shell nodes the
+    /// rotations [rad] enter the same norm as the displacements [L].
+    double       norm;
 };
 
+/// Nodes whose displacement norm exceeds a threshold, for choosing the region of the model to
+/// refine after a transition.
 struct Exceedance {
-    double                      threshold;
-    std::vector<NodeExceedance> nodes;      ///< Sorted by displacement (descending)
+    double                      threshold;  ///< threshold given to find_exceedance [L]
+    std::vector<NodeExceedance> nodes;      ///< nodes above the threshold, by decreasing norm
 };
 
-/// Build an ExceedanceReport from a global displacement vector.
+/// Lists the nodes whose displacement norm exceeds u_threshold, by decreasing norm.
 ///
-/// Walks all nodes in the domain, computes the Euclidean norm of each
-/// node's displacement DOFs, and collects those exceeding `u_threshold`.
-/// Uses DMGlobalToLocal to properly map constrained (BC) DOFs.
+/// It scatters u_global to a zeroed local vector of the DM attached to u_global, so the
+/// constrained degrees of freedom read zero: prescribed values are not added. For each node
+/// of the domain it takes the Euclidean norm of the entries at the node's degrees of freedom
+/// that fall inside the local vector, and keeps the node when the norm is strictly above
+/// u_threshold.
+///
+/// \tparam DomainT     domain type with nodes(), whose nodes have dofs() and id()
+/// \param domain       the domain of the model of u_global
+/// \param u_global     global displacement vector with its DM attached (one made by
+///                     DMCreateGlobalVector); not owned
+/// \param u_threshold  threshold on the nodal norm [L]
+/// \return the exceeding nodes and the threshold
 template <typename DomainT>
 Exceedance find_exceedance(
     const DomainT& domain, Vec u_global, double u_threshold)
@@ -210,7 +205,7 @@ Exceedance find_exceedance(
     Exceedance report;
     report.threshold = u_threshold;
 
-    // Scatter global → local so we can use local DOF indices
+    // Scatter global → local so that the node DOF indices (local) apply.
     DM dm;
     VecGetDM(u_global, &dm);
 
@@ -245,7 +240,7 @@ Exceedance find_exceedance(
     VecRestoreArrayRead(u_local, &u_array);
     DMRestoreLocalVector(dm, &u_local);
 
-    // Sort descending by displacement norm
+    // By decreasing norm
     std::sort(report.nodes.begin(), report.nodes.end(),
               [](const auto& a, const auto& b) {
                   return a.norm > b.norm;
@@ -255,58 +250,45 @@ Exceedance find_exceedance(
 }
 
 
-// =============================================================================
-//  inject_dynamic_state — Transfer kinematic state into a DynamicAnalysis
-// =============================================================================
-//
-//  After a phase transition (StepVerdict::Pause), the caller may want to
-//  continue the simulation on a different (higher-fidelity) DynamicAnalysis
-//  instance, starting from the same kinematic state that caused the pause.
-//
-//  This function performs the injection:
-//
-//    1. Copies `u_global` into the target's initial/live displacement vector.
-//    2. Copies `v_global` into the target's initial/live velocity vector.
-//    3. Sets the PETSc TS time to `t` so that the target begins at the
-//       correct time position within the earthquake record.
-//
-//  Works both BEFORE and AFTER target.setup():
-//    - Before setup: sets the initial-condition vectors used by TS2SetSolution.
-//    - After  setup: writes directly into the live TS solution vectors (safe
-//      because TS2SetSolution stores a reference, not a copy).
-//
-//  Acceleration cannot be injected directly — PETSc's α₂/Newmark integrators
-//  compute it internally.  The first time step will produce a fresh tangent
-//  prediction; for dynamics this is usually acceptable.
-//
-//  Usage:
-//
-//    auto [director, report] = make_displacement_threshold_director<ModelA>(u_lim);
-//    dyn_a.step_to(t_end, director);
-//
-//    if (report.triggered) {
-//        auto ev = report;  // has trigger_time, metric_value …
-//        fall_n::inject_dynamic_state(dyn_b,
-//                                     ev_step.displacement,
-//                                     ev_step.velocity,
-//                                     ev_step.time);
-//        dyn_b.solve(ev_step.time, t_end, dt_fine);
-//    }
-
+/// Starts another DynamicAnalysis from the displacement, velocity and time of a pause.
+///
+/// It copies u_global into the displacement of the target and v_global into its velocity
+/// (set_initial_displacement and set_initial_velocity), and sets the TS time of the target to
+/// t when t ≠ 0, so that loads and ground motions are evaluated at the time of the pause.
+/// Before target.setup() the copies become the initial conditions; after it they overwrite the
+/// live solution vectors of the TS, which TS2SetSolution registered by reference. The
+/// acceleration is not transferred, because the TS integrator keeps it internally, and the
+/// integrator is not restarted (no TSRestartStep), unlike in DynamicAnalysis::set_displacement.
+///
+/// \code
+/// auto [director, trigger] = fall_n::solve::pause_on_displacement<ModelA>(u_lim);
+/// coarse.step_to(t_end, director);
+/// if (trigger->fired) {
+///     fall_n::solve::inject_dynamic_state(fine, coarse.solution(), coarse.velocity(),
+///                                         trigger->time);
+///     fine.step_to(t_end);
+/// }
+/// \endcode
+///
+/// \tparam DynamicAnalysisT  a DynamicAnalysis, or a type with set_initial_displacement(Vec),
+///                           set_initial_velocity(Vec) and ts()
+/// \param target    the analysis that continues the run
+/// \param u_global  global displacement vector [L], [rad] on the DM layout of the target; not owned
+/// \param v_global  global velocity vector [L/T], [rad/T] on the DM layout of the target; not owned
+/// \param t         time to start from [T]; 0 leaves the TS time of the target unchanged
+/// \pre the source and target models share the DM layout (not checked)
 template <typename DynamicAnalysisT>
 void inject_dynamic_state(DynamicAnalysisT& target,
                            Vec u_global,
                            Vec v_global,
                            double t = 0.0)
 {
-    // set_initial_displacement / set_initial_velocity handle both the
-    // pre-setup case (create vector, copy) and the post-setup case
-    // (vector already exists, plain VecCopy updates the live TS solver).
+    // Both setters create the vector before setup() and copy into the live TS vector after it.
     target.set_initial_displacement(u_global);
     target.set_initial_velocity(v_global);
 
-    // Advance the TS clock so that time functions (loads, ground motion)
-    // evaluate at the correct time after the restart.
+    // Move the TS clock so that time functions (loads, ground motion) are evaluated at the
+    // time of the restart.
     if (t != 0.0) {
         TSSetTime(target.ts(), static_cast<PetscReal>(t));
     }
