@@ -82,11 +82,14 @@ enum class BoxFace { x_min, x_max, y_min, y_max, z_min, z_max };
 /// Coordinates are local to the frame of the BoxSpec: x across the width, y across the height,
 /// z along the length from 0 at the face z_min.
 struct BoxGrid {
-    int num_cells_x, num_cells_y, num_cells_z;          ///< number of cells along local x, y and z [-]
+    /// Number of cells along local x, y and z [-]; num_nodes_x(), num_nodes_y() and
+    /// num_nodes_z() count the grid positions.
+    int num_cells_x, num_cells_y, num_cells_z;
     /// Grid index stride between the corners of a cell [-]: 1 for hex8, 2 for hex20 and hex27.
     int step;
-    /// Nominal cell sizes width/nx, height/ny and length/nz [L]. The actual sizes differ when
-    /// levels are given or the z axis is graded; x(), y() and z() use them only as a fallback.
+    /// Nominal cell sizes width/num_cells_x, height/num_cells_y and length/num_cells_z [L]. The
+    /// actual sizes differ when levels are given or the z axis is graded; x(), y() and z() use
+    /// them only as a fallback.
     double dx, dy, dz;
     double width, height, length;  ///< extents of the box along local x, y and z [L]
     Hex hex;                 ///< kind of hexahedral cell of the mesh
@@ -102,16 +105,16 @@ struct BoxGrid {
     /// Local z of every grid line [L], num_nodes_z() ascending values; empty makes z() uniform.
     std::vector<double> z_coordinates{};
 
-    /// Number of grid positions along x, step · nx + 1 [-].
+    /// Number of grid positions along x, step · num_cells_x + 1 [-].
     int num_nodes_x() const noexcept { return step * num_cells_x + 1; }
-    /// Number of grid positions along y, step · ny + 1 [-].
+    /// Number of grid positions along y, step · num_cells_y + 1 [-].
     int num_nodes_y() const noexcept { return step * num_cells_y + 1; }
-    /// Number of grid positions along z, step · nz + 1 [-].
+    /// Number of grid positions along z, step · num_cells_z + 1 [-].
     int num_nodes_z() const noexcept { return step * num_cells_z + 1; }
     /// Number of grid positions, num_nodes_x() · num_nodes_y() · num_nodes_z() [-]. It equals the
     /// number of nodes make_box creates, the unused hex20 positions included.
     int num_nodes()    const noexcept { return num_nodes_x() * num_nodes_y() * num_nodes_z(); }
-    /// Number of cells, nx · ny · nz [-].
+    /// Number of cells, num_cells_x · num_cells_y · num_cells_z [-].
     int num_cells() const noexcept { return num_cells_x * num_cells_y * num_cells_z; }
 
     /// Local x coordinate of grid line ix [L].
@@ -162,7 +165,7 @@ struct BoxGrid {
     ///
     /// Ids run from 0 to num_nodes() − 1 over every position, active or not.
     ///
-    /// \param ix, iy, iz  grid indices; 0 ≤ ix ≤ step · nx, and likewise for iy and iz
+    /// \param ix, iy, iz  grid indices; 0 ≤ ix ≤ step · num_cells_x, and likewise for iy and iz
     ///                    (not checked)
     PetscInt node_id(int ix, int iy, int iz) const noexcept {
         return static_cast<PetscInt>(
@@ -269,7 +272,7 @@ struct BoxGrid {
 /// BoxSpec is an aggregate. Designated initializers name its fields in declaration order:
 /// \code
 /// const fall_n::mesh::BoxSpec spec{.width = 0.40, .height = 0.60, .length = 3.20,
-///                                  .nx = 4, .ny = 6, .nz = 8,
+///                                  .num_cells_x = 4, .num_cells_y = 6, .num_cells_z = 8,
 ///                                  .hex = fall_n::mesh::Hex::hex20};
 /// \endcode
 struct BoxSpec {
@@ -296,11 +299,13 @@ struct BoxSpec {
 
     /// Corner levels along local x [L], the cell boundaries across the width.
     ///
-    /// Either empty, which gives nx equal cells on [−width/2, width/2], or nx + 1 strictly
-    /// increasing values (checked by make_box). They need not be centred on x = 0.
+    /// Either empty, which gives num_cells_x equal cells on [−width/2, width/2], or
+    /// num_cells_x + 1 strictly increasing values (checked by make_box). They need not be
+    /// centred on x = 0.
     std::vector<double> x_levels{};
-    /// Corner levels along local y [L]; empty gives ny equal cells on [−height/2, height/2],
-    /// otherwise ny + 1 strictly increasing values (checked by make_box).
+    /// Corner levels along local y [L]; empty gives num_cells_y equal cells on
+    /// [−height/2, height/2], otherwise num_cells_y + 1 strictly increasing values (checked by
+    /// make_box).
     std::vector<double> y_levels{};
 
     /// Global position of the local origin (0, 0, 0) of the box [L].
@@ -596,7 +601,8 @@ inline AxisLocation find_interval(
 ///
 /// \code
 /// auto [domain, grid] = fall_n::mesh::make_box({.width = 0.40, .height = 0.60, .length = 3.20,
-///                                               .nx = 4, .ny = 6, .nz = 8,
+///                                               .num_cells_x = 4, .num_cells_y = 6,
+///                                               .num_cells_z = 8,
 ///                                               .hex = fall_n::mesh::Hex::hex20});
 /// const auto base_nodes = grid.face_nodes(fall_n::mesh::BoxFace::z_min);
 /// \endcode
@@ -605,10 +611,10 @@ inline AxisLocation find_interval(
 /// \return the built domain and the grid of its nodes
 /// \pre PetscInitialize has run, since Domain::build creates the DMPlex (not checked)
 /// \pre spec.e_x, spec.e_y and spec.e_z are orthonormal and right-handed (not checked)
-/// \throws std::invalid_argument if nx, ny or nz is not positive, if length or
-///         longitudinal_bias_power is not positive, if width or height is not positive while
-///         its levels are empty, or if x_levels or y_levels does not hold n + 1 strictly
-///         increasing values
+/// \throws std::invalid_argument if num_cells_x, num_cells_y or num_cells_z is not positive, if
+///         length or longitudinal_bias_power is not positive, if width or height is not
+///         positive while its levels are empty, or if x_levels or y_levels does not hold n + 1
+///         strictly increasing values
 inline std::pair<Domain<3>, BoxGrid>
 make_box(const BoxSpec& spec)
 {
@@ -657,7 +663,8 @@ make_box(const BoxSpec& spec)
 
     Domain<3> domain;
 
-    // Nodes: (nx+1)·(ny+1)·(nz+1) for hex8 and (2nx+1)·(2ny+1)·(2nz+1) for hex20 and hex27.
+    // Nodes: (n_x + 1)(n_y + 1)(n_z + 1) for hex8 and (2 n_x + 1)(2 n_y + 1)(2 n_z + 1) for
+    // hex20 and hex27, with n_x = num_cells_x and likewise along y and z.
     // Every grid position becomes a node, also for hex20, whose face-centre and body-centre
     // nodes belong to no cell and get no degrees of freedom.
     const auto total = static_cast<std::size_t>(grid.num_nodes());

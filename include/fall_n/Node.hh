@@ -65,7 +65,7 @@ public:
     /// Number of degrees of freedom of the node, the number of stored indices [-].
     [[nodiscard]] std::size_t num_dofs() const noexcept { return dof_indices_.size(); }
 
-    /// Sets the plex id of the vertex entity of this node (the member sieve_id).
+    /// Sets the plex id of the vertex entity of this node (the member plex_id).
     ///
     /// \param id  index in the chart of the DMPlex, not a user id
     constexpr void set_plex_id(PetscInt id) noexcept { plex_id = id; }
@@ -77,7 +77,7 @@ public:
 
     /// Sets the number of degrees of freedom to n.
     ///
-    /// New entries are zero and the first min(n, num_dofs()) keep their values. Elements call
+    /// Added entries are zero and the first min(n, num_dofs()) keep their values. Elements call
     /// it during their setup, before Model lays out the PetscSection; when several elements
     /// share the node, the last call sets the count. The function is noexcept, so an
     /// allocation failure of a heap-backed Storage terminates the program.

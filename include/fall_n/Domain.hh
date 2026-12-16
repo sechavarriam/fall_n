@@ -55,9 +55,9 @@ namespace fall_n {
 /// - one Node<dim> per vertex, with the same id and coordinates, which carries the indices of
 ///   the degrees of freedom. The nodes are a cache made from the vertices on first use and
 ///   dropped whenever a vertex is added or the vertices are reordered;
-/// - the mesh::Plex `mesh`, filled by build().
+/// - the mesh::Plex `plex`, filled by build().
 ///
-/// Life cycle: add_node and make_element in any order, face groups if needed, then build().
+/// Life cycle: add_node and add_cell in any order, face groups if needed, then build().
 /// build() makes the nodes, binds every cell to its vertices and nodes, places the integration
 /// points and assembles the plex; Model then reads the plex and the nodes. Cells hold pointers
 /// to vertices and nodes, so adding a node after the cells are bound leaves them dangling.
@@ -66,7 +66,7 @@ namespace fall_n {
 /// id that are built on the first lookup. Ids need not be contiguous; a table has
 /// (largest id + 1) entries.
 ///
-/// The Domain owns a DM handle through `mesh`, so it is movable and not copyable.
+/// The Domain owns a DM handle through `plex`, so it is movable and not copyable.
 ///
 /// Known limitation: the const accessors build the lookup tables and the node cache on first
 /// use through const_cast, so concurrent first calls on a const Domain are a data race.
@@ -81,11 +81,13 @@ class Domain
     std::vector<geom::Vertex<dim>> vertices_;
     /// Analysis nodes, one per vertex in the same order; meaningful while node_cache_valid_.
     std::vector<Node<dim>>            nodes_cache_;
-    /// The cells of the mesh in insertion order; cell e gets plex id e from build().
+    /// The cells of the mesh in insertion order, the storage behind cells() and cell(i); cell e
+    /// gets plex id e from build(). Face cells are kept apart, in faces_.
     std::vector<mesh::Cell<dim>> cells_;
 
-    /// Face cells by group name (for example "Fixed" or "Load"). They are bound to the same
-    /// vertices as the cells; their binding to nodes happens only when the node cache exists.
+    /// Face cells by group name (for example "Fixed" or "Load"), the storage behind
+    /// faces(name). They are bound to the same vertices as the cells; their binding to nodes
+    /// happens only when the node cache exists. They are not entities of the plex.
     std::map<std::string, std::vector<mesh::Cell<dim>>> faces_;
 
     /// Direct-address table: vertex_by_id_[id] is the vertex with that id, or null.
@@ -103,7 +105,7 @@ class Domain
     /// Label value of each physical group of the cells: 1, 2, … in order of first appearance
     /// in cells(). Filled by build(); face groups are not numbered.
     std::map<std::string, PetscInt, std::less<>> physical_group_ids_;
-    /// Cached value of num_integration_points(); reset by make_element and by every change of
+    /// Cached value of num_integration_points(); reset by add_cell and by every change of
     /// the vertices.
     mutable std::optional<std::size_t>        num_integration_points_;
 
@@ -119,7 +121,8 @@ class Domain
 
 public:
 
-    /// The DMPlex of this domain: cells and vertices with their cones and labels.
+    /// The mesh::Plex of this domain, the DMPlex of its cells and vertices with their cones and
+    /// labels.
     ///
     /// build() fills it. The chart is [0, num_cells() + num_nodes()): cell e has plex id e and
     /// the k-th vertex in storage order has plex id num_cells() + k.
@@ -162,7 +165,7 @@ public:
 
     /// Total number of integration points of the cells, Σ_e num_points(e); face cells excluded.
     ///
-    /// The value is cached. make_element, add_node and sort_vertices reset the cache.
+    /// The value is cached. add_cell, add_node and sort_vertices reset the cache.
     std::size_t num_integration_points() const {
         if (!num_integration_points_.has_value()){
             std::size_t n = 0;
@@ -369,11 +372,11 @@ public:
     }
     /// The cells in insertion order, face cells excluded; cell e has plex id e after build().
     ///
-    /// The view is invalidated by make_element.
+    /// The view is invalidated by add_cell.
     std::span<mesh::Cell<dim>>         cells()       { return std::span<mesh::Cell<dim>>(cells_); };
     /// The cells in insertion order, read-only.
     std::span<const mesh::Cell<dim>>   cells() const { return std::span<const mesh::Cell<dim>>(cells_); };
-    /// Cell i, the i-th cell added by make_element (0-based), with plex id i after build().
+    /// Cell i, the i-th cell added by add_cell (0-based), with plex id i after build().
     ///
     /// \pre i < num_cells() (not checked)
     mesh::Cell<dim>&           cell(std::size_t i) { return cells_[i]; };
@@ -428,7 +431,7 @@ public:
         return names;
     }
 
-    /// Adds a face cell to a named face group.
+    /// Creates a face cell from node ids and a quadrature rule and adds it to a named face group.
     ///
     /// The face is bound to its vertices, and to its nodes, by the next bind_points(),
     /// bind_nodes() or build(). It does not enter the plex.
@@ -442,7 +445,7 @@ public:
     /// \param tag         id of the face cell
     /// \param node_ids    ElementType::num_nodes user node ids in the node order of
     ///                    ElementType; read and copied
-    /// \return the new face cell, valid until another face is added to the same group
+    /// \return the added face cell, valid until another face is added to the same group
     template <typename ElementType, typename IntegrationStrategy>
     auto& add_face(const std::string& group_name,
                                 IntegrationStrategy&& integrator,
@@ -461,7 +464,7 @@ public:
     ///
     /// Searches all cells; see the overload with a cell range for the details.
     ///
-    /// \param group_name  physical group name of the new faces
+    /// \param group_name  physical group name of the faces it adds
     /// \param d           axis normal to the plane, 0 ≤ d < dim (not checked)
     /// \param val         coordinate of the plane along axis d [L]
     /// \param tol         absolute tolerance on |x_d − val| [L]. It must be smaller than half the
@@ -482,9 +485,9 @@ public:
     ///
     /// A node is on the plane when |x_d − val| < tol. For each cell of the range and each of
     /// its faces (codimension-1 subentities of its reference cell) whose nodes are all on the
-    /// plane, mesh::Cell::make_face makes a face cell of the matching type and rule. The new face
-    /// is bound to its vertices at once, and to its nodes when the nodes exist, so the function
-    /// may run before build(). It reads geometry only and needs no plex.
+    /// plane, mesh::Cell::make_face makes a face cell of the matching type and rule. The added
+    /// face is bound to its vertices at once, and to its nodes when the nodes exist, so the
+    /// function may run before build(). It reads geometry only and needs no plex.
     ///
     /// Face cells get the ids 900000, 900001, … in the order found. Known limitation: the
     /// numbering restarts at 900000 on every call, so faces of different calls share ids, and
@@ -492,7 +495,7 @@ public:
     /// face shared by two cells of the range, which happens on an interior plane, is added
     /// twice. When nothing matches, no group is created and has_faces(group_name) stays false.
     ///
-    /// \param group_name     physical group name of the new faces
+    /// \param group_name     physical group name of the faces it adds
     /// \param d              axis normal to the plane, 0 ≤ d < dim (not checked)
     /// \param val            coordinate of the plane along axis d [L]
     /// \param tol            absolute tolerance on |x_d − val| [L]
@@ -672,7 +675,7 @@ public:
     ///
     /// \pre PetscInitialize has run, since the plex creates its DM here (not checked)
     /// \pre every node id of every cell is a vertex id (not checked)
-    /// \pre called once, after the last add_node and make_element (not checked)
+    /// \pre called once, after the last add_node and add_cell (not checked)
     /// \post is_built(); every cell and node has a plex id; group_id answers for the groups of
     ///       the cells
     void build() {
@@ -717,7 +720,8 @@ public:
         label_mesh_points();
     }
 
-    /// Adds a cell of type ElementType with given node ids and quadrature rule.
+    /// Creates a cell of type ElementType from node ids and a quadrature rule and adds it to the
+    /// cells of the domain.
     ///
     /// The cell is unbound until build() (or bind_points and bind_nodes) runs, and it becomes
     /// cell num_cells() − 1, with that plex id after build().
@@ -731,7 +735,7 @@ public:
     /// \param tag         id of the cell
     /// \param node_ids    ElementType::num_nodes user node ids in the reference-cell node order
     ///                    of ElementType; read and copied
-    /// \return the new cell, valid until the next make_element
+    /// \return the added cell, valid until the next add_cell
     template <typename ElementType, typename IntegrationStrategy>
     auto& add_cell(IntegrationStrategy &&integrator, std::size_t tag, PetscInt node_ids[]){
         cells_.emplace_back(
@@ -757,7 +761,7 @@ public:
     /// \param node_ids        ElementType::num_nodes user node ids; read and copied
     /// \param local_ordering  ElementType::num_nodes reference-cell node indices, a permutation
     ///                        of 0 … num_nodes − 1 (not checked); read and copied
-    /// \return the new cell, valid until the next make_element
+    /// \return the added cell, valid until the next add_cell
     template <typename ElementType, typename IntegrationStrategy>
     auto& add_cell(IntegrationStrategy &&integrator, std::size_t tag, PetscInt node_ids[], PetscInt local_ordering[]){
         cells_.emplace_back(
@@ -803,7 +807,7 @@ public:
 
     /// Empty domain; the plex has no DM yet.
     Domain() = default;
-    /// Destroys the cells, nodes and vertices, and the DM through `mesh`.
+    /// Destroys the cells, nodes and vertices, and the DM through `plex`.
     ~Domain() = default;
 
     /// Moves vertices, nodes, cells, face groups and the DM. A std::vector move keeps its

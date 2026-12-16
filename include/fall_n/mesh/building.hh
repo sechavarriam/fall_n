@@ -176,7 +176,7 @@ struct BuildingGrid {
 
 namespace fall_n::mesh {
 
-/// Line cell of the columns and beams that make_building creates.
+/// Kind of line cell that make_building uses for every column and beam (BuildingSpec::frame).
 ///
 /// line2 is mesh::Lagrange<3, 2> with gauss::Legendre<2>: two end nodes and two Gauss–Legendre
 /// points. line4 is mesh::Lagrange<3, 4> with gauss::Lobatto<3>: the end nodes plus two
@@ -238,9 +238,9 @@ struct BuildingSpec {
 ///
 /// Columns and beams are line cells of the kind spec.frame, with end nodes a and b: a is the
 /// lower end of a column and the end with the lower axis index of a beam. A line4 member gets
-/// two new nodes at a + (b − a)/3 and a + 2(b − a)/3, with ids from
-/// num_levels() · num_plan_nodes() upward in member order, and its node order is a, the two new
-/// nodes, b. Finally Domain::build.
+/// two interior nodes at a + (b − a)/3 and a + 2(b − a)/3, with ids from
+/// num_levels() · num_plan_nodes() upward in member order, and its node order is a, the two
+/// interior nodes, b. Finally Domain::build.
 ///
 /// \param spec  the building; read only
 /// \return the built domain and the grid of its axis nodes
