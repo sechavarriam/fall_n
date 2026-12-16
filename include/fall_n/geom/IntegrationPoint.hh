@@ -52,7 +52,7 @@ class IntegrationPoint{
      /// Physical position x_g [L]. Zero until set_coord.
      coord_type       coord_{};
      /// Weight w_g [-] of the rule on the reference cell. 0 until set_weight.
-     double      weight_{0.0};
+     double      reference_weight_{0.0};
 
 public:
      /// Dimension of the physical space, equal to Dim.
@@ -86,7 +86,7 @@ public:
      ///
      /// It is the reference weight w_g and not w_g det J: the integrand still needs the factor
      /// J_e(ξ_g) of mesh::Cell::measure_density. set_weight stores it.
-     inline constexpr auto reference_weight() const noexcept { return weight_; }
+     inline constexpr auto reference_weight() const noexcept { return reference_weight_; }
 
      /// Sets the physical position x_g from one coordinate per axis.
      ///
@@ -118,8 +118,8 @@ public:
      /// Sets the weight w_g [-] of the rule on the reference cell.
      ///
      /// \param weight  w_g, without the measure density J_e(ξ_g)
-     inline constexpr void set_weight(const double weight) noexcept{
-          weight_ = weight;
+     inline constexpr void set_reference_weight(const double weight) noexcept{
+          reference_weight_ = weight;
      }
 
      /// Point with index 0, position at the origin and weight 0. The owning cell fills it.

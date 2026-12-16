@@ -287,7 +287,7 @@ TEST_CASE("damage integrates through a material point") {
 
     fall_n::geom::IntegrationPoint<3> gp;
     gp.set_coord(std::array<double, 3>{0.2, 0.3, 0.4});
-    gp.set_weight(1.5);
+    gp.set_reference_weight(1.5);
     point.bind_integration_point(gp);
 
     const auto kin = make_total_lagrangian_kinematics(1.09);

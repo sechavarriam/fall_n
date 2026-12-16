@@ -454,7 +454,7 @@ TEST_CASE("harmonic nodal forces drive a forced vibration") {
     fall_n::bc::Pattern<DIM> bcs;
     for (auto nid : X1_NODES) {
         fall_n::bc::NodalLoad<DIM> fbc;
-        fbc.node = nid;
+        fbc.node_id = nid;
         fbc.components[0] = fall_n::bc::harmonic(force_per_node, omega_f);
         bcs.add_load(std::move(fbc));
     }

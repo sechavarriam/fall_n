@@ -852,7 +852,7 @@ public:
             const auto gp_index = x++;
             gauss_point.set_coord(pimpl_->position(pimpl_->xi(gp_index)));
             gauss_point.set_id(offset++);
-            gauss_point.set_weight(pimpl_->weight(gp_index));
+            gauss_point.set_reference_weight(pimpl_->weight(gp_index));
         }
         return offset;
     };

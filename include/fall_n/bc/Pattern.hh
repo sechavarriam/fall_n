@@ -167,7 +167,7 @@ inline TimeFunction exponential_decay(double amplitude, double decay_rate) {
 /// \tparam dim  number of force components, the spatial dimension of the model
 template <std::size_t dim>
 struct NodalLoad {
-    std::size_t node;  ///< user id of the loaded node, the key of Domain::node(id)
+    std::size_t node_id;  ///< user id of the loaded node, the key of Domain::node(id)
     /// History of each component [F]: entry i acts along degree of freedom i of the node, and an
     /// empty entry contributes zero.
     std::array<TimeFunction, dim> components;
@@ -196,7 +196,7 @@ struct NodalLoad {
 /// Model::constrain_dof or a node selector), so that the solver does not treat it as an
 /// unknown as well (not checked). A rigid-base excitation is a UniformExcitation instead.
 struct Prescribed {
-    std::size_t  node;  ///< user id of the node, the key of Domain::node(id)
+    std::size_t  node_id;  ///< user id of the node, the key of Domain::node(id)
     /// Local degree of freedom of the node, 0-based, below its num_dofs() (not checked).
     std::size_t  dof;
 
@@ -236,7 +236,7 @@ struct UniformExcitation {
 /// \tparam dim  number of components, the spatial dimension of the model
 template <std::size_t dim>
 struct InitialCondition {
-    std::size_t node;  ///< user id of the node, the key of Domain::node(id)
+    std::size_t node_id;  ///< user id of the node, the key of Domain::node(id)
     /// Initial displacement u_0 [L], entry i on degree of freedom i; zero by default.
     std::array<double, dim> displacement{};
     /// Initial velocity u̇_0 [L/T], entry i on degree of freedom i; zero by default.
@@ -373,7 +373,7 @@ class Pattern {
         FALL_N_PETSC_CHECK(VecSet(f_local, 0.0));
 
         for (const auto& bc : loads_)
-            write_translations(f_local, model.get_domain().node(bc.node), bc.evaluate(t),
+            write_translations(f_local, model.get_domain().node(bc.node_id), bc.evaluate(t),
                                ADD_VALUES);
 
         FALL_N_PETSC_CHECK(VecAssemblyBegin(f_local));
@@ -402,7 +402,7 @@ class Pattern {
         VecSet(u_imposed, 0.0);
 
         for (const auto& bc : prescribed_) {
-            const auto& node = model.get_domain().node(bc.node);
+            const auto& node = model.get_domain().node(bc.node_id);
             PetscInt dof_idx = node.dofs()[bc.dof];
             PetscScalar val = bc.value ? bc.value(t) : 0.0;
 
@@ -428,7 +428,7 @@ class Pattern {
     void apply_initial_displacement(Vec u_local, ModelT& model) const
     {
         for (const auto& ic : initial_conditions_)
-            write_translations(u_local, model.get_domain().node(ic.node), ic.displacement,
+            write_translations(u_local, model.get_domain().node(ic.node_id), ic.displacement,
                                INSERT_VALUES);
 
         FALL_N_PETSC_CHECK(VecAssemblyBegin(u_local));
@@ -448,7 +448,7 @@ class Pattern {
     void apply_initial_velocity(Vec v_local, ModelT& model) const
     {
         for (const auto& ic : initial_conditions_)
-            write_translations(v_local, model.get_domain().node(ic.node), ic.velocity,
+            write_translations(v_local, model.get_domain().node(ic.node_id), ic.velocity,
                                INSERT_VALUES);
 
         FALL_N_PETSC_CHECK(VecAssemblyBegin(v_local));

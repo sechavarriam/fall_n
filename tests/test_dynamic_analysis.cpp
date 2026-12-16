@@ -132,7 +132,7 @@ TEST_CASE("boundary condition force evaluation") {
     fall_n::bc::Pattern<3> bcs;
 
     fall_n::bc::NodalLoad<3> bc1;
-    bc1.node = 5;
+    bc1.node_id = 5;
     bc1.components[0] = fall_n::bc::constant(100.0);
     bc1.components[1] = fall_n::bc::harmonic(50.0, 2.0 * M_PI);
     bcs.add_load(std::move(bc1));
@@ -177,7 +177,7 @@ TEST_CASE("a nodal load on a node with rotations sets only the translations") {
 
     fall_n::bc::Pattern<3> bcs;
     fall_n::bc::NodalLoad<3> load;
-    load.node = 0;
+    load.node_id = 0;
     load.components = {fall_n::bc::constant(1.0), fall_n::bc::constant(2.0), fall_n::bc::constant(3.0)};
     bcs.add_load(std::move(load));
     bcs.add_initial_condition({0, {0.1, 0.2, 0.3}, {0.0, 0.0, 0.0}});
@@ -220,7 +220,7 @@ TEST_CASE("prescribed displacement boundary condition") {
     fall_n::bc::Pattern<3> bcs;
 
     fall_n::bc::Prescribed pbc;
-    pbc.node = 3;
+    pbc.node_id = 3;
     pbc.dof = 0;
     pbc.value = fall_n::bc::linear_ramp(0.0, 1.0, 0.0, 0.01);
 
@@ -502,7 +502,7 @@ TEST_CASE("forced harmonic vibration") {
     fall_n::bc::Pattern<3> bcs;
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
         fall_n::bc::NodalLoad<3> fbc;
-        fbc.node = id;
+        fbc.node_id = id;
         fbc.components[0] = fall_n::bc::harmonic(F0, omega_f);
         bcs.add_load(std::move(fbc));
     }
