@@ -50,7 +50,7 @@ concept SectionShape = requires(const G& g) {
 ///
 /// The torsion constant is the closed-form approximation of the St-Venant series solution
 /// J ≈ a c³ [1/3 − 0.21 (c/a)(1 − (c/a)⁴/12)], with a = max(b, h) and c = min(b, h). It is
-/// symmetric in b and h and equal to fall_n::rectangular_torsion_constant(b, h). For a square it
+/// symmetric in b and h and equal to rc::torsion_constant(b, h). For a square it
 /// gives J = 0.1408 a⁴, where the series solution gives 0.1406 a⁴.
 ///
 /// Both shear correction factors are k = 5/6, independent of b/h and of Poisson's ratio.

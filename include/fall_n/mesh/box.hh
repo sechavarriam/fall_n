@@ -554,7 +554,7 @@ struct AxisLocation {
 /// coordinate on an interior level c_e belongs to interval e with ξ = −1. A coordinate outside
 /// the levels is clamped: c ≤ c_0 gives (0, −1) and c ≥ c_n gives (n − 1, +1). The cells of a
 /// box map ξ affinely along each axis (see refine_axis), so ξ is the exact natural coordinate
-/// inside a hex8, hex20 or hex27 cell. ReinforcedDomainBuilder uses it to place
+/// inside a hex8, hex20 or hex27 cell. rc::make_reinforced_box uses it to place
 /// embedded bar nodes in their host cells.
 ///
 /// \param corner_levels  n + 1 corner levels [L], strictly increasing (not checked)
