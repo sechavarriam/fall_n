@@ -1,5 +1,12 @@
 #pragma once
 
+/// \file
+/// xfem::RebarBridge, a one-point element that carries a bar force across a shifted-Heaviside
+/// crack through the enriched jump, with a uniaxial material on the strain s/l_g (a steel law
+/// such as [MenegottoPinto1973_SteelHysteresis]) or a bounded slip law (elastoplastic with
+/// kinematic hardening and a force cap) on the slip s, and a fixed or corotated axis. It acts on
+/// plane 0 only.
+
 #include <fall_n/xfem/DofLayout.hh>
 #include <fall_n/xfem/PlaneLevelSet.hh>
 
@@ -26,34 +33,66 @@
 
 namespace fall_n::xfem {
 
+/// Law that gives the force of a RebarBridge.
 enum class CrackCrossingRebarBridgeLawKind {
+    /// A uniaxial material on the strain ε = s/l_g, with the force N = A σ(ε).
     material_strain,
+    /// evaluate_bounded_slip_bridge_law on the slip s.
     bounded_slip
 };
 
+/// Frame of the axis e_s of a RebarBridge.
 enum class AxisFrame {
+    /// e_s fixed in the global frame.
     fixed,
+    /// e_s = R e_s0, rotated by the polar rotation R of the host F at the crossing point.
     corotated
 };
 
+/// History of the bounded slip law.
 struct BoundedSlipBridgeState {
+    /// s_p, plastic slip [L].
     double plastic_slip{0.0};
+    /// q, back force of the kinematic hardening [F].
     double back_force{0.0};
 };
 
+/// Parameters of the bounded slip law, in consistent units (MN and m in the RC models).
 struct SlipParameters {
+    /// k₀, initial slip stiffness [F/L], floored at 10⁻¹⁸ by the law.
     double stiffness{1.0};
+    /// N_y, force at first yield [F]. A value ≤ 0 makes the law elastic.
     double yield_force{1.0e-3};
+    /// r, post-yield over initial stiffness [-], clamped to [0, 0.999] by the law.
     double hardening_ratio{0.0};
+    /// Cap on |N| [F], infinite for none.
     double force_cap{std::numeric_limits<double>::infinity()};
 };
 
+/// Response of the bounded slip law at one slip.
 struct BoundedSlipBridgeResponse {
+    /// N, bridge force [F].
     double force{0.0};
+    /// dN/ds, consistent tangent [F/L].
     double tangent{0.0};
+    /// History after the evaluation, stored when the step commits.
     BoundedSlipBridgeState state{};
 };
 
+/// One-dimensional elastoplastic slip law with linear kinematic hardening and a force cap.
+///
+/// A return mapping of one-dimensional plasticity [SimoHughes1998_ComputationalInelasticity],
+/// written in force and slip. With H = r k₀/(1 − r), the trial force N_tr = k₀(s − s_p), the
+/// relative force ξ = N_tr − q and f = |ξ| − N_y:
+///  - f ≤ 0 or N_y ≤ 0: N = N_tr and dN/ds = k₀;
+///  - otherwise Δγ = f/(k₀ + H), s_p += Δγ sign ξ, q += H Δγ sign ξ, N = k₀(s − s_p) and
+///    dN/ds = k₀H/(k₀ + H) = r k₀.
+/// Then |N| > force_cap gives N = ±force_cap and dN/ds = 0. The cap leaves the plastic state
+/// as the return mapping set it.
+///
+/// \param p       parameters of the law
+/// \param state   committed history
+/// \param slip_m  s, slip along the bridge axis [L] (metres in the RC models)
 [[nodiscard]] inline BoundedSlipBridgeResponse evaluate_bounded_slip_bridge_law(
     const SlipParameters& p,
     const BoundedSlipBridgeState& state,
@@ -96,69 +135,91 @@ struct BoundedSlipBridgeResponse {
     return response;
 }
 
-// Localized reinforcement bridge across a shifted-Heaviside crack.
-//
-// This element is deliberately not a truss replacement.  Standard truss bars
-// still carry the compatible longitudinal strain field.  The bridge below acts
-// only on the enriched displacement jump,
-//
-//     [[u]](xi_c) = 2 sum_I N_I(xi_c) a_I ,
-//
-// and feeds the axial/tangential projection of that jump either into a
-// uniaxial steel law,
-//
-//     eps_s = e_s . [[u]] / l_g .
-//
-// or into a bounded slip law for localized dowel/bond transfer when a direct
-// Menegotto-Pinto strain proxy would create non-physical stresses.
-//
-// The result is a history-aware, PETSc-assembled crack-crossing steel
-// contribution with the same commit/revert semantics as an ordinary element.
-// It is the semantic place for localized dowel/bond-slip/crack-bridging
-// variants; the surrounding XFEM solid and the independent truss mesh remain
-// untouched.
+/// Bar force across a shifted-Heaviside crack, carried by the enriched jump at one point.
+///
+/// The bridge does not replace a truss. The embedded truss bars still carry the compatible
+/// longitudinal strain, and the bridge adds only the transfer through the jump of plane 0 at
+/// the crossing point ξ_c of the bar with the crack,
+///     ⟦u⟧(ξ_c) = 2 Σ_I N_I(ξ_c) a_I,   s = e_s · ⟦u⟧,
+/// with e_s the bridge axis, fixed or corotated with the host. The force N comes from a
+/// uniaxial material on ε = s/l_g (material_strain) or from the bounded slip law
+/// (bounded_slip), for dowel or bond transfer where a steel law on the strain s/l_g would give
+/// stresses without physical meaning. The element gives
+///     f = N ∂s/∂u_e,   K_T = (dN/ds) ∂s/∂u_e ⊗ ∂s/∂u_e,
+/// plus finite-difference columns for the rotation of a corotated axis when
+/// BridgeOptions::axis_tangent is set. Its state commits and reverts as an element state does.
+/// The surrounding XFEM solid and the truss mesh are not modified.
 class RebarBridge {
 public:
+    /// Spatial dimension, 3.
     static constexpr std::size_t dim = 3;
 
+    /// Shape threshold and axis frame of a RebarBridge.
     struct BridgeOptions {
+        /// Nodes with |N_I(ξ_c)| ≤ min_shape get no enriched slot and no enriched DOFs [-].
         double min_shape{1.0e-14};
+        /// Frame of the bridge axis (default fixed).
         AxisFrame axis_frame{
             AxisFrame::fixed};
+        /// With the corotated frame, adds the finite-difference columns of ∂f/∂u_host for the
+        /// rotation of the axis. False keeps the axis frozen in K_T.
         bool axis_tangent{false};
     };
 
 private:
+    /// Role of a column of the element vectors.
     enum class DofSlotKind {
+        /// Standard DOF of a host node, read only for the host rotation (corotated frame).
         host_frame,
+        /// Enriched DOF of plane 0 that enters the jump.
         enriched_jump
     };
 
+    /// Column of the element vectors.
     struct DofSlot {
+        /// Local index of the host node [-].
         std::size_t node{0};
+        /// Displacement component, 0 to 2 [-].
         std::size_t component{0};
+        /// 2 N_I(ξ_c) for an enriched slot, 0 for a host slot [-].
         double shape_weight{0.0};
+        /// Role of the column.
         DofSlotKind kind{DofSlotKind::enriched_jump};
     };
 
+    /// Host cell, not owned.
     mesh::Cell<dim>* geometry_{nullptr};
+    /// Uniaxial material of the material_strain law; empty for bounded_slip.
     std::optional<Material<mat::Uniaxial>> material_{};
+    /// Law of the bridge force.
     CrackCrossingRebarBridgeLawKind law_kind_{
         CrackCrossingRebarBridgeLawKind::material_strain};
+    /// Parameters of the bounded slip law.
     SlipParameters bounded_slip_parameters_{};
+    /// Committed state of the bounded slip law.
     BoundedSlipBridgeState bounded_slip_state_{};
+    /// ξ_c, natural coordinates of the crossing point in the host cell [-].
     std::array<double, dim> local_coordinates_{};
+    /// e_s0, unit bridge axis in the reference frame [-].
     Eigen::Vector3d axis_{Eigen::Vector3d::UnitZ()};
+    /// A, bar area [L²].
     double area_{0.0};
+    /// l_g, gauge length that turns the slip into a strain [L].
     double gauge_length_{0.0};
+    /// Shape threshold and axis frame of the bridge.
     BridgeOptions options_{};
+    /// Frame of the axis, a copy of options_.axis_frame.
     AxisFrame axis_frame_kind_{
         AxisFrame::fixed};
 
+    /// Column descriptors node by node: host slots first (corotated frame), then enriched slots.
     std::vector<DofSlot> dof_slots_{};
+    /// Local PETSc indices of the columns, in slot order.
     std::vector<PetscInt> dof_indices_{};
+    /// True when dof_slots_ and dof_indices_ are filled.
     bool dofs_cached_{false};
 
+    /// N_I(ξ_c), shape function of local node `node` at the crossing point [-].
     [[nodiscard]] double shape_(std::size_t node) const
     {
         return geometry_->shape(
@@ -168,6 +229,14 @@ private:
                 local_coordinates_.size()});
     }
 
+    /// Fills dof_slots_ and dof_indices_ node by node.
+    ///
+    /// With the corotated frame every node gives its 3 displacement DOFs as host slots. Each
+    /// node with |N_I(ξ_c)| > min_shape gives the enriched DOFs 3 to 5 of plane 0, except, with
+    /// the fixed frame, the components where e_s0 is zero.
+    ///
+    /// \throws std::runtime_error when a host node has fewer than 3 DOFs (corotated frame) or
+    ///         a node with |N_I(ξ_c)| > min_shape has fewer than 6
     void collect_dof_indices_()
     {
         dof_slots_.clear();
@@ -232,6 +301,7 @@ private:
         dofs_cached_ = true;
     }
 
+    /// Fills the DOF cache when it is not filled yet.
     void ensure_dof_cache_()
     {
         if (!dofs_cached_) {
@@ -239,6 +309,10 @@ private:
         }
     }
 
+    /// Bridge axis e_s at u_e [-].
+    ///
+    /// e_s0 for the fixed frame. For the corotated frame, R e_s0 normalized, with R the polar
+    /// rotation of the host F = I + Σ u_{Ik} e_k ⊗ ∂N_I/∂X at ξ_c built from the host slots.
     [[nodiscard]] Eigen::Vector3d active_axis_(
         const Eigen::VectorXd& u_e) const
     {
@@ -271,6 +345,8 @@ private:
         return (R.matrix() * axis_).normalized();
     }
 
+    /// ∂s/∂u_e with the axis held at e_s(u_e) [-]: 2N_I e_{s,k} on the enriched slots, 0 on the
+    /// host slots.
     [[nodiscard]] Eigen::VectorXd slip_gradient_(const Eigen::VectorXd& u_e)
     {
         ensure_dof_cache_();
@@ -289,23 +365,35 @@ private:
         return gradient;
     }
 
+    /// Slip s = e_s · ⟦u⟧(ξ_c) at u_e [L].
     [[nodiscard]] double slip_(const Eigen::VectorXd& u_e)
     {
         return slip_gradient_(u_e).dot(u_e);
     }
 
+    /// Bar strain ε = s/l_g at u_e [-].
     [[nodiscard]] mat::Strain<1> strain_state_(const Eigen::VectorXd& u_e)
     {
         return mat::Strain<1>{slip_(u_e) / gauge_length_};
     }
 
+    /// Response of the bridge law at u_e.
     struct BridgeResponse {
+        /// N, bridge force [F].
         double force{0.0};
+        /// dN/ds [F/L].
         double tangent{0.0};
+        /// σ(ε) for material_strain, N/A for bounded_slip [F/L²].
         double stress{0.0};
+        /// Updated state for bounded_slip, the committed one for material_strain.
         BoundedSlipBridgeState bounded_state{};
     };
 
+    /// Response of the bridge law at u_e. The committed state does not change.
+    ///
+    /// For material_strain, N = A σ(ε) and dN/ds = A E_t/l_g with E_t the material tangent.
+    ///
+    /// \throws std::runtime_error for material_strain without a material
     [[nodiscard]] BridgeResponse bridge_response_(
         const Eigen::VectorXd& u_e) const
     {
@@ -337,6 +425,7 @@ private:
             .bounded_state = bounded_slip_state_};
     }
 
+    /// Element force f = N ∂s/∂u_e at u_e [F], nonzero on the enriched slots only.
     [[nodiscard]] Eigen::VectorXd local_force_vector_(
         const Eigen::VectorXd& u_e)
     {
@@ -344,6 +433,7 @@ private:
         return response.force * slip_gradient_(u_e);
     }
 
+    /// True when the axis is corotated and BridgeOptions::axis_tangent is set.
     [[nodiscard]] bool has_corotational_host_axis_tangent_() const noexcept
     {
         return axis_frame_kind_ ==
@@ -351,11 +441,20 @@ private:
                options_.axis_tangent;
     }
 
+    /// Step of the axis finite differences, max(10⁻⁸, 10⁻⁷(1 + |u|)) [L].
     [[nodiscard]] static double finite_difference_axis_step_(double value)
     {
         return std::max(1.0e-8, 1.0e-7 * (1.0 + std::abs(value)));
     }
 
+    /// Replaces the host-slot columns of K by central differences of f in the host DOFs.
+    ///
+    /// A column that is not finite becomes zero. It does nothing unless
+    /// has_corotational_host_axis_tangent_ holds.
+    ///
+    /// \param K    tangent to complete [F/L]
+    /// \param u_e  element DOFs in slot order [L]
+    /// \param f0   force at u_e [F], used only for its size
     void add_corotational_host_axis_tangent_columns_(
         Eigen::MatrixXd& K,
         const Eigen::VectorXd& u_e,
@@ -365,11 +464,10 @@ private:
             return;
         }
 
-        // The host-frame columns capture d(e_s)/du_host in
-        // e_s = R_host e_s0.  This is intentionally a local finite-difference
-        // Jacobian for the frame projection only; the residual still acts on
-        // the enriched jump DOFs, so rigid body rotations do not create
-        // artificial standard-DOF forces.
+        // The host-frame columns hold d(e_s)/du_host of e_s = R_host e_s0, a local
+        // finite-difference Jacobian of the frame projection only. The force still acts on
+        // the enriched jump DOFs alone, so a rigid rotation of the host puts no force on the
+        // standard DOFs.
         for (std::size_t j = 0; j < dof_slots_.size(); ++j) {
             if (dof_slots_[j].kind != DofSlotKind::host_frame) {
                 continue;
@@ -394,8 +492,19 @@ private:
     }
 
 public:
+    /// A bridge needs a host cell, a crossing point, an axis and a law.
     RebarBridge() = delete;
 
+    /// Bridge with a uniaxial material on the strain ε = s/l_g.
+    ///
+    /// \param geometry           host cell, not owned; it must outlive the bridge
+    /// \param material           uniaxial material of the bar
+    /// \param local_coordinates  ξ_c, natural coordinates of the crossing point [-]
+    /// \param axis               bar axis e_s0, of any non-zero length
+    /// \param area               A, bar area [L²], > 0
+    /// \param gauge_length       l_g [L], > 0
+    /// \param options            shape threshold and axis frame
+    /// \throws std::invalid_argument when geometry is null, A ≤ 0, l_g ≤ 0 or |axis| ≤ 10⁻¹⁴
     RebarBridge(
         mesh::Cell<dim>* geometry,
         Material<mat::Uniaxial> material,
@@ -434,6 +543,9 @@ public:
         axis_ /= norm;
     }
 
+    /// Bridge with a uniaxial material and default options (fixed axis).
+    ///
+    /// \throws std::invalid_argument as the form with options
     RebarBridge(
         mesh::Cell<dim>* geometry,
         Material<mat::Uniaxial> material,
@@ -451,6 +563,21 @@ public:
               BridgeOptions{})
     {}
 
+    /// Bridge with the bounded slip law on the slip s.
+    ///
+    /// The axis may be the bar axis or any transfer direction, such as a dowel direction. The
+    /// area only turns the force into the reported stress N/A, and the gauge length only turns
+    /// the slip into the reported strain s/l_g.
+    ///
+    /// \param geometry                 host cell, not owned; it must outlive the bridge
+    /// \param local_coordinates        ξ_c, natural coordinates of the crossing point [-]
+    /// \param axis                     bridge axis e_s0, of any non-zero length
+    /// \param area                     A [L²], > 0
+    /// \param gauge_length             l_g [L], > 0
+    /// \param bounded_slip_parameters  parameters of the slip law
+    /// \param options                  shape threshold and axis frame
+    /// \throws std::invalid_argument when geometry is null, A ≤ 0, l_g ≤ 0, the stiffness is not
+    ///         positive or |axis| ≤ 10⁻¹⁴
     RebarBridge(
         mesh::Cell<dim>* geometry,
         std::array<double, dim> local_coordinates,
@@ -493,6 +620,9 @@ public:
         axis_ /= norm;
     }
 
+    /// Bridge with the bounded slip law and default options (fixed axis).
+    ///
+    /// \throws std::invalid_argument as the form with options
     RebarBridge(
         mesh::Cell<dim>* geometry,
         std::array<double, dim> local_coordinates,
@@ -510,25 +640,32 @@ public:
               BridgeOptions{})
     {}
 
+    /// Number of nodes of the host cell.
     [[nodiscard]] constexpr std::size_t num_nodes() const noexcept
     {
         return geometry_->num_nodes();
     }
 
+    /// Number of integration points, 1: the crossing point.
     [[nodiscard]] constexpr std::size_t num_points() const noexcept
     {
         return 1;
     }
 
+    /// DMPlex point id of the host cell.
     [[nodiscard]] constexpr PetscInt plex_id() const noexcept
     {
         return geometry_->plex_id();
     }
 
+    /// A, bar area [L²].
     [[nodiscard]] double area() const noexcept { return area_; }
+    /// l_g, gauge length [L].
     [[nodiscard]] double gauge_length() const noexcept { return gauge_length_; }
+    /// e_s0, unit bridge axis in the reference frame [-].
     [[nodiscard]] const Eigen::Vector3d& axis() const noexcept { return axis_; }
 
+    /// Raises to 6 the DOF count of every host node with |N_I(ξ_c)| > min_shape.
     void declare_dofs() noexcept
     {
         for (std::size_t node = 0; node < num_nodes(); ++node) {
@@ -544,6 +681,9 @@ public:
         }
     }
 
+    /// Element DOFs u_e read from a local PETSc vector, in slot order [L].
+    ///
+    /// \param u_local  local PETSc vector of the model DOFs, not owned
     [[nodiscard]] Eigen::VectorXd gather(Vec u_local)
     {
         ensure_dof_cache_();
@@ -558,6 +698,9 @@ public:
         return u_e;
     }
 
+    /// Internal force f = N ∂s/∂u_e at u_e [F], from the committed state.
+    ///
+    /// \throws std::invalid_argument when u_e does not have one entry per slot
     [[nodiscard]] Eigen::VectorXd internal_force(
         const Eigen::VectorXd& u_e)
     {
@@ -569,6 +712,12 @@ public:
         return local_force_vector_(u_e);
     }
 
+    /// Tangent K_T = (dN/ds) ∂s/∂u_e ⊗ ∂s/∂u_e at u_e [F/L].
+    ///
+    /// With the corotated axis and axis_tangent set, the host-slot columns are finite
+    /// differences of f. Otherwise the axis is frozen and those columns are zero.
+    ///
+    /// \throws std::invalid_argument when u_e does not have one entry per slot
     [[nodiscard]] Eigen::MatrixXd K_T(
         const Eigen::VectorXd& u_e)
     {
@@ -587,9 +736,9 @@ public:
         return K;
     }
 
-    // Stiffness before any history, at u = 0: virgin bar, or a bond that has
-    // not slipped. The bridge carries no force there, so the rotation of the
-    // host axis adds nothing.
+    /// Stiffness before any history, at u = 0 [F/L]: virgin bar, or a bond that has not
+    /// slipped. The bridge carries no force there, so the rotation of the host axis adds
+    /// nothing.
     [[nodiscard]] Eigen::MatrixXd initial_stiffness_matrix()
     {
         ensure_dof_cache_();
@@ -605,6 +754,7 @@ public:
         return stiffness_mn_per_m * (G * G.transpose());
     }
 
+    /// Adds f(u_e) to the local vector f_local at the element DOFs (ADD_VALUES).
     void add_internal_force(Vec u_local, Vec f_local)
     {
         const auto u_e = gather(u_local);
@@ -619,6 +769,7 @@ public:
         }
     }
 
+    /// Adds K_T(u_e) to K with local indices (MatSetValuesLocal, ADD_VALUES).
     void add_K_T(Vec u_local, Mat K)
     {
         const auto u_e = gather(u_local);
@@ -640,6 +791,7 @@ public:
         }
     }
 
+    /// Adds the initial stiffness to K with local indices (MatSetValuesLocal, ADD_VALUES).
     void add_K(Mat K)
     {
         const auto K_e = initial_stiffness_matrix();
@@ -660,6 +812,7 @@ public:
         }
     }
 
+    /// Commits the state at u_local: the bounded-slip state, or the material at ε = s/l_g.
     void commit(Vec u_local)
     {
         const auto u_e = gather(u_local);
@@ -672,6 +825,8 @@ public:
         material_->set_strain(eps);
     }
 
+    /// Reverts the material to its committed state. The bounded-slip state changes only in
+    /// commit, so it holds its committed value already.
     void revert()
     {
         if (material_.has_value()) {
@@ -679,12 +834,18 @@ public:
         }
     }
 
+    /// Local PETSc indices of the element DOFs, in slot order.
     [[nodiscard]] const std::vector<PetscInt>& dofs()
     {
         ensure_dof_cache_();
         return dof_indices_;
     }
 
+    /// One PointRecord at the crossing point for the element DOFs u_e.
+    ///
+    /// The first strain component is ε = s/l_g and the first stress component is σ(ε) for
+    /// material_strain or N/A for bounded_slip, the others zero. The material fields come with
+    /// the record when the bridge has a material.
     [[nodiscard]] std::vector<elem::PointRecord> fields(
         const Eigen::VectorXd& u_e) const
     {
@@ -708,6 +869,7 @@ public:
         return {std::move(rec)};
     }
 
+    /// fields for the element DOFs read from a local PETSc vector.
     [[nodiscard]] std::vector<elem::PointRecord> fields(
         Vec u_local) const
     {

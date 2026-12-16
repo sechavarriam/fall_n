@@ -1,5 +1,10 @@
 #pragma once
 
+/// \file
+/// xfem::RebarTie, a penalty tie between the nodes of embedded truss bars and the
+/// shifted-Heaviside field of their host solid, g = u_r − Σ N_I u_I − Σ N_I (H(x_r) − H(x_I)) a_I,
+/// assembled in the global PETSc space. It acts on plane 0 only.
+
 #include <fall_n/xfem/DofLayout.hh>
 #include <fall_n/xfem/PlaneLevelSet.hh>
 
@@ -20,34 +25,42 @@
 
 namespace fall_n::xfem {
 
-// Penalty tie between an independent embedded rebar node and a
-// shifted-Heaviside solid host point:
-//
-//   gap = u_r - sum_I N_I u_I
-//             - sum_{I enriched} N_I [H(x_r) - H(x_I)] a_I.
-//
-// The standard continuum penalty coupling intentionally ignores appended
-// enriched DOFs. This class is the XFEM-aware variant used when truss bars are
-// embedded in a discontinuous host field. It assembles directly in the reduced
-// PETSc global space so constrained components are handled by PETSc's own
-// local-to-global map.
+/// Penalty tie of embedded rebar nodes to an XFEM host, with the enriched DOFs of plane 0.
+///
+/// Each tied rebar node r with host point ξ in the host cell has the gap
+///     g = u_r − Σ_I N_I(ξ) u_I − Σ_{I enriched} N_I(ξ) [H(x_r) − H(x_I)] a_I [L],
+/// the penalty energy ½ α |g|², the force α g ∂g/∂q and the tangent α ∂g/∂q ⊗ ∂g/∂q, one
+/// displacement component at a time. rc::RebarTie ignores the enriched DOFs, and this class is
+/// its variant for a host with a discontinuous field. Unlike rc::RebarTie::add_tangent, its
+/// add_tangent takes no displacement vector. It assembles in the global PETSc space through the
+/// local-to-global map of the DM, which leaves out the constrained components.
 class RebarTie {
 public:
+    /// Weights of one host node in the gap.
     struct HostWeight {
+        /// DMPlex point of the host node.
         PetscInt plex_id{-1};
+        /// N_I(ξ), weight of the standard displacement u_I [-].
         double standard{0.0};
+        /// N_I(ξ) (H(x_r) − H(x_I)) for an enriched node, 0 otherwise [-].
         double enriched{0.0};
     };
 
+    /// One rebar node tied to a host point.
     struct Link {
+        /// DMPlex point of the rebar node.
         PetscInt bar_id{-1};
+        /// Host nodes with |N_I(ξ)| > 10⁻¹⁴.
         std::vector<HostWeight> hosts{};
     };
 
 private:
+    /// α, penalty stiffness [F/L].
     double alpha_{1.0e6};
+    /// Ties, one per tied rebar node.
     std::vector<Link> entries_{};
 
+    /// Value of one DOF of a DMPlex point in the local array u, 0 when the point lacks it.
     [[nodiscard]] static double displacement_at_(
         PetscSection section,
         const PetscScalar* u,
@@ -58,6 +71,7 @@ private:
         return local >= 0 ? static_cast<double>(u[local]) : 0.0;
     }
 
+    /// Gap g of one tie from the local array u [L].
     [[nodiscard]] static std::array<double, 3> gap_(
         const Link& entry,
         PetscSection section,
@@ -88,6 +102,22 @@ private:
     }
 
 public:
+    /// Builds the ties of the longitudinal bars of a box grid from their embeddings.
+    ///
+    /// Bar b has n = grid.step · grid.num_cells_z + 1 nodes, and embedding b·n + i gives the host
+    /// cell (ix, iy, iz) and the natural coordinates ξ of node i. Nodes without DOFs are not
+    /// tied, nor, when skip_minz_maxz is set, the first and last node of each bar. H(x_r) and
+    /// H(x_I) use the default band 10⁻¹² of heaviside, and a host node counts as enriched when
+    /// is_enriched holds for it. Earlier ties are discarded.
+    ///
+    /// \param domain          domain with the solid and rebar nodes
+    /// \param grid            box grid of the host solid
+    /// \param embeddings      one per rebar node, bar by bar
+    /// \param num_bars        number of bars
+    /// \param alpha           α, penalty stiffness [F/L]
+    /// \param crack           level set of the plane
+    /// \param skip_minz_maxz  leave the end nodes of each bar untied (default true)
+    /// \throws std::out_of_range when `embeddings` has fewer entries than the bars need
     void setup_longitudinal_bars(
         const Domain<3>& domain,
         const mesh::BoxGrid& grid,
@@ -171,6 +201,14 @@ public:
         }
     }
 
+    /// Adds the tie forces α g ∂g/∂q to the global residual (ADD_VALUES).
+    ///
+    /// The rebar DOFs get α g, the standard host DOFs −α N_I g and the enriched host DOFs
+    /// −α N_I (H(x_r) − H(x_I)) g. A DOF whose global index is negative gets nothing.
+    ///
+    /// \param u_local          local PETSc vector of the model DOFs, read only
+    /// \param residual_global  global residual, added to
+    /// \param dm               DM that owns the section and the local-to-global map
     void add_internal_force(Vec u_local, Vec residual_global, DM dm) const
     {
         if (entries_.empty()) {
@@ -233,6 +271,14 @@ public:
         VecRestoreArrayRead(u_local, &u);
     }
 
+    /// Adds α ∂g/∂q ⊗ ∂g/∂q of every tie and component to the global Jacobian (MatSetValues,
+    /// ADD_VALUES).
+    ///
+    /// Enriched host DOFs with |weight| ≤ 10⁻¹⁵ and DOFs with a negative global index are left
+    /// out. The tangent does not depend on u.
+    ///
+    /// \param jacobian  global Jacobian, added to
+    /// \param dm        DM that owns the section and the local-to-global map
     void add_tangent(Mat jacobian, DM dm) const
     {
         if (entries_.empty()) {
@@ -292,11 +338,13 @@ public:
         }
     }
 
+    /// Number of tied rebar nodes.
     [[nodiscard]] std::size_t num_ties() const noexcept
     {
         return entries_.size();
     }
 
+    /// α, penalty stiffness [F/L].
     [[nodiscard]] double alpha() const noexcept
     {
         return alpha_;
