@@ -90,7 +90,7 @@ TEST_CASE("GroundMotionRecord scale factor converts g to m/s^2") {
 TEST_CASE("section_snapshots of a fiber beam carry fibers") {
     BeamFixture3D fix;
 
-    auto col_section = fall_n::rc::make_rc_column_section({
+    auto col_section = fall_n::rc::make_rc_column_section(fall_n::rc::RCColumnSpec{
         .b = 0.30, .h = 0.30, .cover = 0.03, .bar_diameter = 0.016,
         .tie_spacing = 0.10,
         .fpc = 25.0, .nu = 0.2,
@@ -137,7 +137,7 @@ TEST_CASE("section_snapshots of an elastic beam carry beam data and no fibers") 
 TEST_CASE("MaxStrainDamageCriterion reports no damage at zero displacement") {
     BeamFixture3D fix;
 
-    auto col_section = fall_n::rc::make_rc_column_section({
+    auto col_section = fall_n::rc::make_rc_column_section(fall_n::rc::RCColumnSpec{
         .b = 0.30, .h = 0.30, .cover = 0.03, .bar_diameter = 0.016,
         .tie_spacing = 0.10,
         .fpc = 25.0, .nu = 0.2,

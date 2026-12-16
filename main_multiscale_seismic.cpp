@@ -250,7 +250,7 @@ int main(int argc, char* argv[]) {
     std::println("\n[3] Building RC fiber section materials...");
 
     // Columns: confined Kent-Park core + Menegotto-Pinto rebars
-    const auto col_mat = rc::make_rc_column_section({
+    const auto col_mat = rc::make_rc_column_section(rc::RCColumnSpec{
         .b            = COL_B,
         .h            = COL_H,
         .cover        = COL_CVR,
@@ -265,7 +265,7 @@ int main(int argc, char* argv[]) {
     });
 
     // Beams: unconfined Kent-Park core + Menegotto-Pinto rebars
-    const auto bm_mat = rc::make_rc_beam_section({
+    const auto bm_mat = rc::make_rc_beam_section(rc::RCBeamSpec{
         .b            = BM_B,
         .h            = BM_H,
         .cover        = BM_CVR,

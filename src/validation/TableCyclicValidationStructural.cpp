@@ -138,7 +138,7 @@ static std::vector<StepRecord> run_case1_impl(
 
     domain.build();
 
-    const auto col_mat = rc::make_rc_column_section({
+    const auto col_mat = rc::make_rc_column_section(rc::RCColumnSpec{
         .b = COL_B,
         .h = COL_H,
         .cover = COL_CVR,
@@ -507,7 +507,7 @@ std::vector<StepRecord> run_case3(const std::string& out_dir,
 
     domain.build();
 
-    const auto col_mat = rc::make_rc_column_section({
+    const auto col_mat = rc::make_rc_column_section(rc::RCColumnSpec{
         .b = COL_B,
         .h = COL_H,
         .cover = COL_CVR,

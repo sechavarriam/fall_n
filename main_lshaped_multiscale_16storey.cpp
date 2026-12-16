@@ -3038,7 +3038,7 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[4] Building RC fiber sections (3 column ranges + beams)...");
 
-    std::vector<decltype(rc::make_rc_column_section({}))> col_mats;
+    std::vector<decltype(rc::make_rc_column_section(rc::RCColumnSpec{}))> col_mats;
     col_mats.reserve(NUM_RANGES);
     for (int r = 0; r < NUM_RANGES; ++r) {
         const rc::RCColumnSpec spec{

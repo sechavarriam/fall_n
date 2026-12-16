@@ -225,7 +225,7 @@ static void run_seismic(Formulation formulation) {
             .set_shell_material("Slabs",   slab_material)
             .build_elements(domain, &shell_geometries);
     } else {
-        const auto column_material = fall_n::rc::make_rc_column_section({
+        const auto column_material = fall_n::rc::make_rc_column_section(fall_n::rc::RCColumnSpec{
             .b            = COLUMN_B,
             .h            = COLUMN_H,
             .cover        = COLUMN_COVER,
@@ -239,7 +239,7 @@ static void run_seismic(Formulation formulation) {
             .tie_fy       = TIE_FY,
         });
 
-        const auto beam_material = fall_n::rc::make_rc_beam_section({
+        const auto beam_material = fall_n::rc::make_rc_beam_section(fall_n::rc::RCBeamSpec{
             .b            = BEAM_B,
             .h            = BEAM_H,
             .cover        = BEAM_COVER,
