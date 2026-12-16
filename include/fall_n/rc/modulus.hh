@@ -33,6 +33,9 @@ enum class Aggregate {
     unspecified   ///< mean of all series, any aggregate: 3900 √f'c, or w_c^1.5 · 0.034 √f'c
 };
 
+/// Label table of Aggregate, found by argument-dependent lookup (see util::Label).
+///
+/// The texts are the enumerator names.
 [[nodiscard]] constexpr std::array<fall_n::util::Label<Aggregate>, 4>
 labels(Aggregate) noexcept
 {
@@ -70,10 +73,11 @@ inline void check_unit_mass(double wc_kg_m3, double lo, double hi, std::string_v
 /// Coefficients of the NSR-10 commentary CR8.5.1 for one aggregate origin: `k` multiplies
 /// √f'c, and `k_w` multiplies w_c^1.5 · √f'c.
 struct NsrCoefficients {
-    double k;
-    double k_w;
+    double k;    ///< coefficient of √f'c [MPa^½], E_c = k √f'c
+    double k_w;  ///< coefficient of w_c^1.5 √f'c, E_c = k_w w_c^1.5 √f'c, for w_c in kg/m³
 };
 
+/// Coefficients k and k_w of the commentary CR8.5.1 of [NSR10_2010] for one aggregate origin.
 [[nodiscard]] constexpr NsrCoefficients nsr10_coefficients(Aggregate aggregate) noexcept
 {
     switch (aggregate) {

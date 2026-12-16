@@ -1,19 +1,12 @@
 #pragma once
 
-// =============================================================================
-//  FiberSectionFactory.hh — Generic fiber-mesh discretization utilities
-// =============================================================================
-//
-//  Provides two building blocks for constructing fiber sections:
-//    - add_patch_fibers():  regular grid subdivision of a rectangular region
-//    - add_rebar_fibers():  discrete rebar placement at known (y,z) positions
-//
-//  These are material-agnostic: the caller supplies a factory callable that
-//  returns Material<UniaxialMaterial> for each fiber.
-//
-//  Also includes convenience factories for common uniaxial constitutive
-//  models (Menegotto-Pinto steel, Kent-Park concrete).
-//
+/// \file
+/// Fiber sections of reinforced-concrete members: the patch and bar fiber helpers, the uniaxial
+/// material factories, and the nonlinear and elastic Timoshenko fiber sections rc::make_section
+/// and rc::make_elastic_section of a column (rc::ColumnSpec, rc::RCRectColumnSpec) and a beam
+/// (rc::BeamSpec). Fiber sections after [Spacone1996_FibreBeamColumnModel], concrete after
+/// [KentPark1971_FlexuralMembersConfinedConcrete], steel after
+/// [MenegottoPinto1973_SteelHysteresis].
 
 #include <fall_n/Material.hh>
 #include <fall_n/mat/Instance.hh>
@@ -32,14 +25,23 @@
 namespace fall_n::rc {
 
 // ═════════════════════════════════════════════════════════════════════════
-//  Fiber mesh helpers
+//  Fiber placement helpers
 // ═════════════════════════════════════════════════════════════════════════
 
-/// Discretize a rectangular concrete patch into an ny × nz grid of fibers.
+/// Appends the fibers of a rectangular patch divided into ny × nz equal cells, one per cell.
 ///
-/// Each fiber is centred at the midpoint of its sub-cell and has area
-/// Δy·Δz.  The `material_factory` callable is invoked once per fiber
-/// and must return `Material<UniaxialMaterial>`.
+/// Each fiber sits at the centroid of its cell and has the area Δy Δz, with
+/// Δy = (y_max − y_min)/ny and Δz = (z_max − z_min)/nz. The y index is the outer loop.
+///
+/// \tparam Factory          callable with no arguments that returns Material<mat::Uniaxial>
+/// \param fibers            fiber list, appended to
+/// \param y_min, y_max      bounds of the patch along y [L]
+/// \param ny                number of cells along y [-]
+/// \param z_min, z_max      bounds of the patch along z [L]
+/// \param nz                number of cells along z [-]
+/// \param material_role     role stored in every fiber
+/// \param material_factory  called once per fiber for a material with its own history
+/// \pre ny > 0 and nz > 0 (not checked)
 template <typename Factory>
 void add_patch_fibers(
     std::vector<mat::Fiber>& fibers,
@@ -61,6 +63,9 @@ void add_patch_fibers(
     }
 }
 
+/// Appends the fibers of a rectangular patch with the role mat::FiberRole::unknown.
+///
+/// Same as the overload with a role.
 template <typename Factory>
 void add_patch_fibers(
     std::vector<mat::Fiber>& fibers,
@@ -74,10 +79,15 @@ void add_patch_fibers(
         std::forward<Factory>(material_factory));
 }
 
-/// Place reinforcement fibers at known (y, z) positions.
+/// Appends one bar fiber at each (y, z) position, all with the same area.
 ///
-/// Each rebar fiber gets the same tributary area and a freshly created
-/// material from the factory.
+/// \tparam N                number of positions
+/// \tparam Factory          callable with no arguments that returns Material<mat::Uniaxial>
+/// \param fibers            fiber list, appended to
+/// \param positions         bar centers (y, z) [L]
+/// \param area              area of one bar [L²]
+/// \param material_role     role stored in every fiber
+/// \param material_factory  called once per fiber for a material with its own history
 template <std::size_t N, typename Factory>
 void add_rebar_fibers(
     std::vector<mat::Fiber>& fibers,
@@ -91,8 +101,10 @@ void add_rebar_fibers(
     }
 }
 
-//  Runtime-sized overload: bar layouts whose count is a specimen parameter
-//  (8-bar canonical, 12-bar PEER patterns) arrive as vectors.
+/// Appends one bar fiber at each (y, z) position of a vector, all with the same area.
+///
+/// Same as the overload on an array, for layouts whose bar count is known at run time, such as
+/// place_bars(const ColumnSpec&).
 template <typename Factory>
 void add_rebar_fibers(
     std::vector<mat::Fiber>& fibers,
@@ -106,6 +118,9 @@ void add_rebar_fibers(
     }
 }
 
+/// Appends one bar fiber at each (y, z) position with the role mat::FiberRole::unknown.
+///
+/// Same as the overload with a role.
 template <std::size_t N, typename Factory>
 void add_rebar_fibers(
     std::vector<mat::Fiber>& fibers,
@@ -120,10 +135,16 @@ void add_rebar_fibers(
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-//  Uniaxial material convenience factories
+//  Uniaxial material factories
 // ═════════════════════════════════════════════════════════════════════════
 
-/// Create a Menegotto-Pinto cyclic steel material.
+/// Menegotto–Pinto cyclic steel law with the inelastic update
+/// [MenegottoPinto1973_SteelHysteresis].
+///
+/// \param E   Young's modulus E_s [F/L²]
+/// \param fy  yield stress f_y [F/L²]
+/// \param b   strain-hardening ratio b, hardening modulus over E_s [-]
+/// \return the fiber material, with a virgin history
 inline Material<mat::Uniaxial>
 make_steel_fiber_material(double E, double fy, double b) {
     return Material<mat::Uniaxial>{
@@ -132,16 +153,24 @@ make_steel_fiber_material(double E, double fy, double b) {
     };
 }
 
-/// Create a linear-elastic uniaxial fiber material.
+/// Linear-elastic uniaxial law σ = E ε with the elastic update.
+///
+/// \param E  Young's modulus [F/L²]
+/// \return the fiber material
 inline Material<mat::Uniaxial>
 make_elastic_uniaxial_material(double E) {
     mat::Instance<mat::detail::LinearElastic<mat::Uniaxial>> elastic_inst(E);
     return Material<mat::Uniaxial>{std::move(elastic_inst), mat::ElasticUpdate{}};
 }
 
-/// Create an unconfined Kent-Park concrete material.
+/// Unconfined Kent–Park concrete with the tensile strength f_t = 0.10 f'c
+/// [KentPark1971_FlexuralMembersConfinedConcrete].
 ///
-/// Residual strength = 10% of f'c.
+/// The other tension parameters keep the defaults of KentParkParameters, so the tensile stress
+/// drops to zero at the cracking strain.
+///
+/// \param fpc  compressive strength f'c [F/L²], in MPa
+/// \return the fiber material with the inelastic update, with a virgin history
 inline Material<mat::Uniaxial>
 make_unconfined_concrete(double fpc) {
     return Material<mat::Uniaxial>{
@@ -150,6 +179,11 @@ make_unconfined_concrete(double fpc) {
     };
 }
 
+/// Unconfined Kent–Park concrete with the given tension branch.
+///
+/// \param fpc      compressive strength f'c [F/L²], in MPa
+/// \param tension  tension branch; tension.ft ≤ 0 selects f_t = 0.10 f'c
+/// \return the fiber material with the inelastic update, with a virgin history
 inline Material<mat::Uniaxial>
 make_unconfined_concrete(double fpc, mat::KentParkParameters tension) {
     if (tension.ft <= 0.0) {
@@ -161,13 +195,19 @@ make_unconfined_concrete(double fpc, mat::KentParkParameters tension) {
     };
 }
 
-/// Create a confined Kent-Park concrete material with confinement parameters.
+/// Confined Kent–Park concrete with the tensile strength f_t = 0.10 f'c
+/// [KentPark1971_FlexuralMembersConfinedConcrete].
 ///
-/// @param fpc         Unconfined cylinder strength (MPa)
-/// @param rho_s       Volumetric transverse reinforcement ratio
-/// @param fyh         Yield strength of transverse reinforcement (MPa)
-/// @param h_prime     Core dimension to centre-lines of perimeter hoops (m)
-/// @param sh          Spacing of hoops (m)
+/// The confinement raises the strength to K f'c, K = 1 + ρ_s f_yh/f'c, and the slope of the
+/// descending branch depends on ε_50h = 0.75 ρ_s √(h'/s_h). The other tension parameters keep
+/// the defaults of KentParkParameters.
+///
+/// \param fpc      compressive strength f'c of the unconfined concrete [F/L²], in MPa
+/// \param rho_s    volume of transverse steel over volume of the confined core ρ_s [-]
+/// \param fyh      yield stress f_yh of the transverse steel [F/L²], in MPa
+/// \param h_prime  width h' of the confined core [L]
+/// \param sh       spacing s_h of the hoops [L]
+/// \return the fiber material with the inelastic update, with a virgin history
 inline Material<mat::Uniaxial>
 make_confined_concrete(double fpc, double rho_s,
                        double fyh, double h_prime, double sh) {
@@ -177,6 +217,9 @@ make_confined_concrete(double fpc, double rho_s,
     };
 }
 
+/// Confined Kent–Park concrete with the given tension branch.
+///
+/// Same as the overload without tension parameters; tension.ft ≤ 0 selects f_t = 0.10 f'c.
 inline Material<mat::Uniaxial>
 make_confined_concrete(double fpc,
                        mat::KentParkParameters tension,
@@ -196,26 +239,28 @@ make_confined_concrete(double fpc,
 
 }  // namespace fall_n::rc
 
-// =============================================================================
-//  RCSectionBuilder.hh — RC fiber-section material builders
-// =============================================================================
-//
-//  High-level factories for constructing nonlinear fiber-discretized beam
-//  cross-section materials from standard RC detail parameters.
-//
-//  Two builders are provided:
-//    - make_rc_column_section():  square/rectangular column with 8 bars
-//    - make_rc_beam_section():    rectangular beam with configurable bars
-//
-//  Both return Material<TimoshenkoBeam3D> ready for use in BeamElement.
-//
-
 namespace fall_n::rc {
 
 // ═════════════════════════════════════════════════════════════════════════
-//  RC column section specification
+//  Column sections
 // ═════════════════════════════════════════════════════════════════════════
 
+/// Fibers of the column section, with one material factory per material role.
+///
+/// The concrete fibers are those of place_fibers(s). The cover fibers get make_unconfined()
+/// and mat::FiberRole::unconfined, and the core fibers get make_confined() and
+/// mat::FiberRole::confined. The bars of place_bars(s) follow, with make_steel(), the area
+/// bar_area(s) and mat::FiberRole::steel.
+///
+/// \tparam UnconfinedFactory  callable with no arguments that returns Material<mat::Uniaxial>
+/// \tparam ConfinedFactory    callable with no arguments that returns Material<mat::Uniaxial>
+/// \tparam SteelFactory       callable with no arguments that returns Material<mat::Uniaxial>
+/// \param s                   column section
+/// \param make_unconfined     called once per cover fiber
+/// \param make_confined       called once per core fiber
+/// \param make_steel          called once per bar
+/// \return the fibers, in the order of place_fibers(s)
+/// \throws std::invalid_argument from make_patches or place_bars
 template <typename UnconfinedFactory,
           typename ConfinedFactory,
           typename SteelFactory>
@@ -259,9 +304,20 @@ make_fibers(const ColumnSpec& s,
     return fibers;
 }
 
-/// Build a nonlinear fiber-section material for a rectangular RC column.
+/// Nonlinear Timoshenko fiber section of a rectangular reinforced-concrete column.
 ///
-/// Layout: 4 cover patches + 1 confined core + 8 longitudinal bars.
+/// The fibers are those of make_fibers: four cover patches of unconfined Kent–Park concrete, a
+/// core of confined Kent–Park concrete, and s.num_bars Menegotto–Pinto bars. Both concretes take
+/// the tension branch of s, with f_t = s.concrete_ft_ratio · f'c. The core takes ρ_s = s.rho_s,
+/// f_yh = s.tie_fy, s_h = s.tie_spacing and h' = 2 min(b/2 − cover, h/2 − cover), the shorter
+/// core side measured between bar centers. Shear and torsion are elastic, with
+/// G = E_c/(2 (1 + ν)), E_c = kent_park_modulus(f'c), the shear factors s.ky and s.kz, and
+/// J = torsion_constant(b, h) [Spacone1996_FibreBeamColumnModel].
+///
+/// \param s  column section, stresses in MPa
+/// \return the section law with the inelastic update, with virgin fiber histories
+/// \throws std::invalid_argument if a count of s.grid is not positive or s.num_bars is neither
+///         8 nor 12
 inline Material<mat::Timoshenko3D>
 make_section(const ColumnSpec& s) {
     const double Ec = kent_park_modulus(s.fpc);
@@ -300,16 +356,17 @@ make_section(const ColumnSpec& s) {
     };
 }
 
-// ═════════════════════════════════════════════════════════════════════════
-//  RC rectangular column section (12 bars)
-// ═════════════════════════════════════════════════════════════════════════
-
-/// Build an elasticized control section over the same RC fiber layout.
+/// Elastic Timoshenko fiber section with the fiber layout of make_section(const ColumnSpec&).
 ///
-/// The geometry, patch subdivision, and rebar placement match the nonlinear
-/// column section exactly; only the constitutive fibers collapse to linear
-/// elastic laws. This is useful as a parity slice when comparing section-level
-/// observables against external tools.
+/// Every concrete fiber is linear elastic with E_c = kent_park_modulus(f'c) and every bar with
+/// E_s = s.steel_E. Shear and torsion are those of make_section. The geometry of the section is
+/// the one of the nonlinear section, so elastic frame models of the same member compare with
+/// it directly.
+///
+/// \param s  column section, stresses in MPa
+/// \return the section law
+/// \throws std::invalid_argument if a count of s.grid is not positive or s.num_bars is neither
+///         8 nor 12
 inline Material<mat::Timoshenko3D>
 make_elastic_section(const ColumnSpec& s) {
     const double Ec = kent_park_modulus(s.fpc);
@@ -329,40 +386,51 @@ make_elastic_section(const ColumnSpec& s) {
     };
 }
 
+// ═════════════════════════════════════════════════════════════════════════
+//  Twelve-bar column section
+// ═════════════════════════════════════════════════════════════════════════
+
+/// Geometry and materials of a rectangular column section with twelve longitudinal bars.
+///
+/// make_rc_rect_column_section builds its nonlinear fiber section with a fixed subdivision and
+/// a fixed bar layout. Stresses are in MPa, as in ColumnSpec.
 struct RCRectColumnSpec {
     // Section geometry
-    double bx;              // width  along local y (m)
-    double by;              // depth  along local z (m)
-    double cover;           // face to longitudinal bar centre, also the core boundary (m)
-    double bar_diameter;    // longitudinal bar diameter (m)
-    double tie_spacing;     // transverse tie spacing (m)
+    double bx;              ///< width along the local y axis [L]
+    double by;              ///< depth along the local z axis [L]
+    double cover;           ///< distance from each face to the bar centers and core boundary [L]
+    double bar_diameter;    ///< longitudinal bar diameter [L]
+    double tie_spacing;     ///< spacing s_h of the transverse ties [L]
 
     // Concrete
-    double fpc;             // unconfined cylinder strength (MPa)
-    double nu;              // Poisson's ratio (for shear modulus)
+    double fpc;             ///< compressive strength f'c of the unconfined concrete [F/L²], in MPa
+    double nu;              ///< Poisson's ratio ν of the concrete [-], for the shear modulus
 
     // Steel
-    double steel_E;         // Young's modulus (MPa)
-    double steel_fy;        // yield strength (MPa)
-    double steel_b;         // strain-hardening ratio
+    double steel_E;         ///< Young's modulus E_s of the bars [F/L²]
+    double steel_fy;        ///< yield stress f_y of the bars [F/L²]
+    double steel_b;         ///< strain-hardening ratio b of the Menegotto–Pinto steel [-]
 
     // Transverse reinforcement
-    double tie_fy;          // tie yield strength (MPa)
-    double rho_s = 0.015;   // volumetric transverse reinforcement ratio
+    double tie_fy;          ///< yield stress f_yh of the ties [F/L²]
+    double rho_s = 0.015;   ///< volume of transverse steel over volume of the core ρ_s [-]
 
     // Shear correction factors
-    double ky = 5.0/6.0;
-    double kz = 5.0/6.0;
+    double ky = 5.0/6.0;    ///< shear correction factor k_y [-]
+    double kz = 5.0/6.0;    ///< shear correction factor k_z [-]
 };
 
-/// Build a nonlinear fiber-section material for a rectangular RC column
-/// with 12 longitudinal bars.
+/// Nonlinear Timoshenko fiber section of a rectangular column with twelve longitudinal bars.
 ///
-/// Layout: 4 cover patches + 1 confined core + 12 longitudinal bars. Each
-/// face normal to z carries 5 bars, at y = -y_bar, -y_bar/3, 0, y_bar/3 and
-/// y_bar (uneven spacing); each face normal to y carries one more bar at
-/// z = 0. The concrete patches cover the full bx × by: the area displaced
-/// by the bars is not deducted.
+/// The concrete has 104 fibers: top and bottom covers of 10 × 2, side covers of 2 × 4 and a core
+/// of 8 × 6, with unconfined and confined Kent–Park laws at f_t = 0.10 f'c. Each face normal
+/// to z carries 5 bars, at y = −y_bar, −y_bar/3, 0, y_bar/3 and y_bar (uneven spacing), and
+/// each face normal to y carries one more bar at z = 0. This layout differs from the twelve
+/// bars of place_bars(const ColumnSpec&). The concrete patches cover the full bx × by without
+/// deducting the area of the bars. h', shear and torsion follow make_section(const ColumnSpec&).
+///
+/// \param s  column section, stresses in MPa
+/// \return the section law with the inelastic update, with virgin fiber histories
 inline Material<mat::Timoshenko3D>
 make_rc_rect_column_section(const RCRectColumnSpec& s) {
     const double Ec = kent_park_modulus(s.fpc);
@@ -420,11 +488,11 @@ make_rc_rect_column_section(const RCRectColumnSpec& s) {
         { y_mid1, -z_bar}, { y_mid2, -z_bar},
         // top face intermediates
         { y_mid1,  z_bar}, { y_mid2,  z_bar},
-        // left face intermediates
+        // left face, middle bar
         {-y_bar, 0.0},
-        // right face intermediates
+        // right face, middle bar
         { y_bar, 0.0},
-        // faces normal to z: centre bar
+        // faces normal to z: center bar
         { 0.0, -z_bar}, { 0.0, z_bar}
     }};
 
@@ -441,34 +509,44 @@ make_rc_rect_column_section(const RCRectColumnSpec& s) {
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-//  RC beam section specification
+//  Beam sections
 // ═════════════════════════════════════════════════════════════════════════
 
+/// Geometry and materials of a rectangular reinforced-concrete beam section with six bars.
+///
+/// The section spans y ∈ [−b/2, b/2] and z ∈ [−h/2, h/2]. place_bars(const BeamSpec&) places
+/// its bars, and make_section and make_elastic_section build its sections. Stresses are in
+/// MPa, as in ColumnSpec.
 struct BeamSpec {
     // Section geometry
-    double b;               // width  (m)
-    double h;               // height (m)
-    double cover;           // face to longitudinal bar centre, also the core boundary (m)
-    double bar_diameter;    // longitudinal bar diameter (m)
+    double b;               ///< width along the local y axis [L]
+    double h;               ///< height along the local z axis [L]
+    double cover;           ///< distance from each face to the bar centers and core boundary [L]
+    double bar_diameter;    ///< longitudinal bar diameter [L]
 
     // Concrete
-    double fpc;             // unconfined cylinder strength (MPa)
-    double nu;              // Poisson's ratio
+    double fpc;             ///< compressive strength f'c of the concrete [F/L²], in MPa
+    double nu;              ///< Poisson's ratio ν of the concrete [-], for the shear modulus
 
     // Steel
-    double steel_E;         // Young's modulus (MPa)
-    double steel_fy;        // yield strength (MPa)
-    double steel_b;         // strain-hardening ratio
+    double steel_E;         ///< Young's modulus E_s of the bars [F/L²]
+    double steel_fy;        ///< yield stress f_y of the bars [F/L²]
+    double steel_b;         ///< strain-hardening ratio b of the Menegotto–Pinto steel [-]
 
     // Shear correction
-    double ky = 5.0/6.0;
-    double kz = 5.0/6.0;
+    double ky = 5.0/6.0;    ///< shear correction factor k_y [-]
+    double kz = 5.0/6.0;    ///< shear correction factor k_z [-]
 };
 
-/// Longitudinal bar positions (y, z) of the RC beam section: three bars at
-/// the bottom and three at the top, centred at the cover from each face.
-/// Both beam fiber sections below read this layout, and so does a local
-/// model that stands for a girder, so the two scales carry the same bars.
+/// Longitudinal bar positions (y, z) of the beam section: three bars at the bottom and three
+/// at the top.
+///
+/// The bars lie at y = 0, ±(b/2 − cover) and z = ±(h/2 − cover), bottom row first. Both beam
+/// fiber sections read this layout, and so does a local model that stands for a girder, so the
+/// two scales carry the same bars.
+///
+/// \param s  beam section
+/// \return the six positions [L]
 [[nodiscard]] inline std::vector<std::pair<double, double>>
 place_bars(const BeamSpec& s)
 {
@@ -480,10 +558,16 @@ place_bars(const BeamSpec& s)
     };
 }
 
-/// Build a nonlinear fiber-section material for a rectangular RC beam.
+/// Nonlinear Timoshenko fiber section of a rectangular reinforced-concrete beam.
 ///
-/// Layout: 4 cover patches + 1 unconfined core + 6 longitudinal bars
-/// (3 top + 3 bottom).
+/// The concrete has 72 fibers in four cover patches and a core, top and bottom covers of
+/// 6 × 2, side covers of 2 × 6 and a core of 4 × 6. All of them, the core included, take
+/// the unconfined Kent–Park law with f_t = 0.10 f'c. The six Menegotto–Pinto bars of
+/// place_bars(s) follow. Shear and torsion are elastic, with G = E_c/(2 (1 + ν)),
+/// E_c = kent_park_modulus(f'c), the shear factors s.ky and s.kz, and J = torsion_constant(b, h).
+///
+/// \param s  beam section, stresses in MPa
+/// \return the section law with the inelastic update, with virgin fiber histories
 inline Material<mat::Timoshenko3D>
 make_section(const BeamSpec& s) {
     const double Ec = kent_park_modulus(s.fpc);
@@ -525,12 +609,15 @@ make_section(const BeamSpec& s) {
     };
 }
 
-/// Build an elasticized control section over the same RC beam fiber layout.
+/// Elastic Timoshenko fiber section with the fiber layout of make_section(const BeamSpec&).
 ///
-/// The concrete patches and longitudinal bar locations match
-/// make_rc_beam_section(); only the uniaxial fiber laws are replaced by
-/// linear elastic materials.  This keeps the section geometry identical for
-/// global parity checks against external elastic frame models.
+/// Every concrete fiber is linear elastic with E_c = kent_park_modulus(f'c) and every bar with
+/// E_s = s.steel_E. Shear and torsion are those of make_section. The geometry of the section is
+/// the one of the nonlinear section, so elastic frame models of the same member compare with
+/// it directly.
+///
+/// \param s  beam section, stresses in MPa
+/// \return the section law
 inline Material<mat::Timoshenko3D>
 make_elastic_section(const BeamSpec& s) {
     const double Ec = kent_park_modulus(s.fpc);
@@ -570,6 +657,9 @@ make_elastic_section(const BeamSpec& s) {
     };
 }
 
+/// Nonlinear fiber section of the reference column, make_section of reference_column.
+///
+/// \return the section law with the inelastic update, with virgin fiber histories
 [[nodiscard]] inline Material<mat::Timoshenko3D>
 make_default_reduced_rc_column_section_material()
 {
