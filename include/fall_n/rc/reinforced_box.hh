@@ -1,15 +1,11 @@
 #pragma once
 
-// ═══════════════════════════════════════════════════════════════════════
-//  ReinforcedDomainBuilder — prismatic hexahedral mesh with embedded bars
-// ═══════════════════════════════════════════════════════════════════════
-//
-//  Builds the box of PrismaticDomainBuilder.hh and adds longitudinal bars
-//  and embedded paths (ties, stirrup legs) as line elements at their exact
-//  physical positions, with the host cell and parent coordinates of every
-//  bar node.
-//
-// ═══════════════════════════════════════════════════════════════════════
+/// \file
+/// Box mesh of hexahedral cells with embedded reinforcement. rc::make_reinforced_box adds the
+/// longitudinal bars (rc::Bar, rc::LongitudinalBars) and the transverse paths (rc::BarPath,
+/// rc::TransverseSpec) as line cells at their exact positions, locates every bar node in its
+/// host cell (rc::Embedding) and returns rc::ReinforcedBox. The bars keep nodes of their own,
+/// unlike the embedded reinforcement of [ElwiHrudey1989_CurvedEmbeddedReinforcement].
 
 #include <algorithm>
 #include <array>
@@ -25,88 +21,83 @@
 
 #include <fall_n/mesh/box.hh>
 
-// ═══════════════════════════════════════════════════════════════════════
-//  Reinforced Prismatic Domain — hex8 mesh + embedded rebar line elements
-// ═══════════════════════════════════════════════════════════════════════
-
 namespace fall_n::rc {
 
-// ── Rebar bar specification (single longitudinal bar) ────────────────
-//
-//  Bars are placed at their exact physical (y, z) coordinates relative
-//  to the section centre — NOT snapped to grid corners.  This gives
-//  physically correct positioning inside the concrete cover.
-//
-//  The PrismaticDomainBuilder creates independent rebar nodes at these
-//  positions (one per z-level of the grid).  The EmbeddingInfo records
-//  which host hex element contains each rebar node and the parent
-//  coordinates (ξ, η) on the cross-section, enabling shape-function
-//  interpolation for the Master-Slave coupling.
-//
+/// One longitudinal bar of a reinforced box, at its exact position in the cross-section.
+///
+/// The bar runs along the box axis at the section coordinates (y, z), which lie along the local
+/// x and y axes of the box (e_x and e_y). Its nodes are not snapped to the host grid. Each node
+/// lies inside a host cell, and an Embedding records the cell and the natural coordinates.
 struct Bar {
-    double y{0};             ///< Local y coordinate [m] (section width dir)
-    double z{0};             ///< Local z coordinate [m] (section height dir)
-    double area{0};           ///< Bar cross-sectional area [length²]
-    double diameter{0};       ///< Bar diameter [m] (for VTK visualisation)
-    std::string group = "rebar";  ///< Physical group label
+    double y{0};         ///< section coordinate y, along the local x axis (width) of the box [L]
+    double z{0};         ///< section coordinate z, along the local y axis (height) of the box [L]
+    double area{0};      ///< cross-sectional area of the bar [L²]
+    double diameter{0};  ///< bar diameter [L], passed to ReinforcedBox::diameters for output
+    std::string group = "rebar";  ///< group of the bar cells in the domain
 };
 
-// ── Embedding info for a single rebar node ───────────────────────────
-//  Maps a rebar-only node to its host hex element so that the
-//  displacement can be interpolated as  u_rebar = Σ N_i(ξ,η,ζ) · u_i.
+/// Host cell and natural coordinates of one embedded node in a box mesh.
+///
+/// The host displacement at the node is u = Σ_a N_a(ξ, η, ζ) u_a over the nodes a of the host
+/// cell, and rc::RebarTie ties the node to it.
 struct Embedding {
-    PetscInt  node{-1};    ///< Node ID in the Domain
-    int       host_elem_ix{0};      ///< Host hex element index (ix in grid)
-    int       host_elem_iy{0};      ///< Host hex element index (iy in grid)
-    int       host_elem_iz{0};      ///< Host hex element index (iz in grid)
-    double    xi{0};                ///< Parent coordinate ξ ∈ [-1,1] in host
-    double    eta{0};               ///< Parent coordinate η ∈ [-1,1] in host
-    double    zeta{0};              ///< Parent coordinate ζ ∈ [-1,1] in host
+    PetscInt  node{-1};         ///< node id in the Domain; −1 until set
+    int       host_elem_ix{0};  ///< index of the host cell along the local x axis of the box [-]
+    int       host_elem_iy{0};  ///< index of the host cell along the local y axis of the box [-]
+    int       host_elem_iz{0};  ///< index of the host cell along the local z axis of the box [-]
+    double    xi{0};            ///< natural coordinate ξ ∈ [−1, 1] in the host cell, along x [-]
+    double    eta{0};           ///< natural coordinate η ∈ [−1, 1] in the host cell, along y [-]
+    double    zeta{0};          ///< natural coordinate ζ ∈ [−1, 1] in the host cell, along z [-]
 };
 
-// ── Rebar specification for a prismatic section ──────────────────────
+/// Longitudinal bars of a reinforced box.
 struct LongitudinalBars {
-    std::vector<Bar> bars;
+    std::vector<Bar> bars;  ///< the bars, in the order of ReinforcedBox::diameters and embeddings
 };
 
-// Generic embedded one-dimensional reinforcement paths.
-//
-// Longitudinal bars are still represented by RebarSpec because they have a
-// structured relationship with the prism axis and produce rich validation
-// histories. These polylines cover the complementary case: transverse ties,
-// stirrup legs, boundary bars, and future arbitrary embedded fibers whose
-// nodes must be placed at exact physical coordinates and tied to the host by
-// the same interpolation/penalty machinery.
+/// Embedded path of reinforcement: a polyline whose points become nodes at exact positions.
+///
+/// It covers what the longitudinal bars do not: ties, stirrup legs, boundary bars and any other
+/// embedded bar. Every point becomes a node located in its host cell, and every segment a
+/// two-node line cell with the group of the path.
 struct BarPath {
+    /// Points in the local frame of the box (x, y, z) [L], at least two.
     std::vector<std::array<double, 3>> points{};
-    bool closed{false};
-    double area{0.0};
-    double diameter{0.0};
-    std::string group{"embedded_rebar"};
-    // Puntos de Gauss de cada segmento de linea. 2 = historico (truss);
-    // 1 = estacion unica, requerida por TimoshenkoBeamN<2> (estribos
-    // como vigas). Solo 1 o 2.
+    bool closed{false};      ///< true adds the segment from the final point back to the first
+    double area{0.0};        ///< cross-sectional area [L²], positive
+    double diameter{0.0};    ///< diameter [L]
+    std::string group{"embedded_rebar"};  ///< group of the path cells in the domain
+    /// Gauss points per segment [-]. 1 gives one station, which the two-node Timoshenko beam
+    /// TimoshenkoBeamN<2> needs when the path is modeled with beams. Any other value gives 2,
+    /// as for a truss.
     std::size_t num_points{2};
 };
 
+/// Transverse reinforcement of a reinforced box: its embedded paths.
 struct TransverseSpec {
-    std::vector<BarPath> polylines{};
+    std::vector<BarPath> polylines{};  ///< the paths; PathSegment::path indexes them
 };
 
+/// Data of one line cell of an embedded path: owning path, segment and bar properties.
 struct PathSegment {
-    std::size_t path{0};
-    std::size_t segment{0};
-    double area{0.0};
-    double diameter{0.0};
-    std::string group{"embedded_rebar"};
+    std::size_t path{0};     ///< index of the owning path in TransverseSpec::polylines [-]
+    std::size_t segment{0};  ///< index of the segment within the path [-]
+    double area{0.0};        ///< cross-sectional area of the path [L²]
+    double diameter{0.0};    ///< diameter of the path [L]
+    std::string group{"embedded_rebar"};  ///< group of the cell in the domain
 };
 
+/// Number of nodes of the line cells of the longitudinal bars.
 enum class BarDegree {
-    automatic,
-    linear,
-    quadratic
+    automatic,  ///< three nodes on a hex27 host, two on hex8 and hex20 hosts
+    linear,     ///< two-node cells
+    quadratic   ///< three-node cells; needs a quadratic host, hex20 or hex27
 };
 
+/// Label table of BarDegree, found by argument-dependent lookup (see util::Label).
+///
+/// The texts are the keys written to output files. For linear and quadratic they differ from
+/// the enumerator names.
 [[nodiscard]] constexpr std::array<fall_n::util::Label<BarDegree>, 3> labels(BarDegree) noexcept
 {
     using enum BarDegree;
@@ -116,6 +107,7 @@ enum class BarDegree {
 }
 static_assert(fall_n::util::is_complete(labels(BarDegree{})));
 
+/// Text of a bar degree, its row in labels(BarDegree).
 [[nodiscard]] constexpr std::string_view to_string(BarDegree interpolation) noexcept
 {
     return fall_n::util::to_string(interpolation);
@@ -125,16 +117,21 @@ static_assert(fall_n::util::is_complete(labels(BarDegree{})));
 
 namespace fall_n::rc::detail {
 
+/// Number of nodes of a longitudinal bar cell for a host cell kind and a requested degree.
+///
+/// \param hex_order      kind of hexahedral host cell
+/// \param interpolation  requested degree
+/// \return 2 or 3 [-]
+/// \throws std::invalid_argument if quadratic is requested on a hex8 host, or for a value
+///         outside the enumerators
 [[nodiscard]] inline std::size_t num_bar_nodes(
     mesh::Hex hex_order,
     BarDegree interpolation)
 {
     switch (interpolation) {
         case BarDegree::automatic:
-            // The validated default keeps 2-node bars for Hex8/Hex20 and
-            // only promotes to 3-node interpolation for the full triquadratic
-            // Hex27 host. Serendipity Hex20 keeps an explicit override path
-            // for research probes, but not as the canonical baseline.
+            // Three-node bars only on a hex27 host. A hex20 host gets
+            // two-node bars unless quadratic is requested.
             return hex_order == mesh::Hex::hex27 ? 3u : 2u;
         case BarDegree::linear:
             return 2u;
@@ -153,55 +150,44 @@ namespace fall_n::rc::detail {
 
 namespace fall_n::rc {
 
-// ─────────────────────────────────────────────────────────────────────
-//  make_reinforced_prismatic_domain — hex mesh with embedded rebar
-// ─────────────────────────────────────────────────────────────────────
-//
-//  Generates a prismatic hex mesh identical to make_prismatic_domain,
-//  then adds embedded rebar bars at their EXACT physical positions
-//  within the cross-section.
-//
-//  Each rebar bar at (ly, lz) produces:
-//    - (nz + 1) × step  additional nodes at the physical bar position
-//      along each z-level of the grid.
-//    - nz line elements connecting consecutive rebar nodes.
-//
-//  The rebar nodes do NOT coincide with hex nodes (unless the bar
-//  position happens to match a grid node).  The coupling between
-//  rebar and continuum is provided by the caller via penalty springs
-//  or MPC, using the RebarNodeEmbedding data which records:
-//    - host hex element indices (ix, iy) in the cross-section
-//    - parent coordinates (ξ, η) within the host element
-//
-//  For visualisation, each RebarBar stores its diameter so that VTK
-//  can render tubes with physically correct cross-section size.
-//
+/// Half-open range [first, end) of cell indices in Domain::cells().
 struct ElementRange {
-    std::size_t first;  ///< First rebar element index in Domain::elements()
-    std::size_t end;   ///< One past last rebar element index
+    std::size_t first;  ///< index of the first cell of the range
+    std::size_t end;   ///< index one past the final cell of the range
 };
 
+/// Result of make_reinforced_box: the built domain, its grid, and the bar and path data.
+///
+/// The domain holds the host cells first, then the bar cells (bar_range), then the path cells
+/// (path_range). Its nodes are the host grid nodes, then the bar nodes bar by bar, then the
+/// path nodes path by path.
 struct ReinforcedBox {
-    Domain<3>          domain;
-    mesh::BoxGrid      grid;
-    ElementRange  bar_range;
-    ElementRange  path_range{0, 0};
+    Domain<3>          domain;  ///< host, bar and path cells with their nodes, built
+    mesh::BoxGrid      grid;    ///< grid of the host box mesh
+    ElementRange  bar_range;    ///< cells of the longitudinal bars, num_cells_z per bar
+    ElementRange  path_range{0, 0};  ///< cells of the embedded paths, one per segment
     BarDegree degree{
-        BarDegree::automatic};
-    std::size_t num_bar_nodes{2};
+        BarDegree::automatic};  ///< degree requested for the bar cells
+    std::size_t num_bar_nodes{2};  ///< nodes per bar cell, 2 or 3 [-]
 
-    /// Per-bar embedding info: host hex element + parent coordinates.
-    /// Size = num_bars × (nz + 1) rebar nodes.
+    /// Host cell and natural coordinates of every bar node, bar by bar, with
+    /// step · num_cells_z + 1 nodes per bar (step = 1 for hex8, 2 otherwise).
     std::vector<Embedding> embeddings;
 
-    /// Per-bar diameters: one per bar (same order as RebarSpec::bars).
+    /// Diameter of every bar [L], in the order of LongitudinalBars::bars.
     std::vector<double> diameters;
 
-    /// Arbitrary embedded polyline nodes/elements, e.g. stirrup loops.
+    /// Host cell and natural coordinates of every path node, path by path in point order.
     std::vector<Embedding> path_embeddings;
+    /// Data of every path cell, in the order of path_range.
     std::vector<PathSegment> segments;
 };
 
+/// Global position origin + x e_x + y e_y + z e_z of a point given in the local frame of a box.
+///
+/// \param spec   box, whose origin and axes are used
+/// \param local  local coordinates (x, y, z) [L]
+/// \return global coordinates [L]
 inline std::array<double, 3> prismatic_local_to_global(
     const mesh::BoxSpec& spec,
     const std::array<double, 3>& local) noexcept
@@ -216,6 +202,18 @@ inline std::array<double, 3> prismatic_local_to_global(
     };
 }
 
+/// Host cell and natural coordinates of a node at a point of the local frame of a box.
+///
+/// Each local coordinate is located among the corner levels of its axis with
+/// mesh::find_interval, so a point outside the box is clamped to its boundary.
+///
+/// \param x_corner_levels  corner levels along local x [L], increasing
+/// \param y_corner_levels  corner levels along local y [L], increasing
+/// \param z_corner_levels  corner levels along local z [L], increasing
+/// \param node_id          node id stored in the result
+/// \param local            local coordinates (x, y, z) of the node [L]
+/// \return the embedding of the node
+/// \throws std::invalid_argument if a level vector has fewer than two values
 inline Embedding embed_point(
     const std::vector<double>& x_corner_levels,
     const std::vector<double>& y_corner_levels,
@@ -239,6 +237,25 @@ inline Embedding embed_point(
         z_location.xi};
 }
 
+/// Builds a box mesh of hexahedral cells with longitudinal bars and embedded paths.
+///
+/// The host nodes and cells are those of mesh::make_box for spec, with the same ids, cell types
+/// and rules. Each bar gets step · num_cells_z + 1 nodes at its exact section position, one per
+/// z level of the grid, with ids after the host nodes. It also gets num_cells_z line cells:
+/// two-node cells on every step-th node, or three-node cells on consecutive nodes. Each path
+/// gets one node per point and one two-node cell per segment. Every bar and path node is
+/// located in its host cell. The bar nodes are distinct from the host nodes, even where a bar
+/// lies on a grid line, and share no DOFs with the host, so the caller ties them to it, for
+/// example with rc::RebarTie.
+///
+/// \param spec                      host box: size, cells, kind, grading, placement and group
+/// \param rebar                     longitudinal bars
+/// \param rebar_line_interpolation  degree of the bar cells
+/// \param embedded_rebar            embedded paths, none by default
+/// \return the built domain with the data of its bars and paths
+/// \throws std::invalid_argument if quadratic bar cells are requested on a hex8 host, if a
+///         path has fewer than two points or an area that is not positive, or if the levels
+///         of spec are invalid (mesh::check_axis)
 inline ReinforcedBox
 make_reinforced_box(const mesh::BoxSpec& spec,
                                  const LongitudinalBars& rebar,
@@ -291,7 +308,7 @@ make_reinforced_box(const mesh::BoxSpec& spec,
 
     Domain<3> domain;
 
-    // ── Hex nodes (same scheme as make_prismatic_domain) ──────────
+    // ── Host nodes, with the ids and positions of mesh::make_box ──
     const auto total_hex_nodes = static_cast<std::size_t>(grid.num_nodes());
     const auto num_bars = rebar.bars.size();
     const auto rebar_nodes_per_bar =
@@ -326,7 +343,7 @@ make_reinforced_box(const mesh::BoxSpec& spec,
         }
     }
 
-    // ── Hex elements (dispatched by order) ────────────────────────
+    // ── Host cells, by cell kind ──────────────────────────────────
     std::size_t tag = 0;
 
     if (spec.hex == mesh::Hex::hex8) {
@@ -401,13 +418,12 @@ make_reinforced_box(const mesh::BoxSpec& spec,
         }
     }
 
-    // ── Rebar: create independent nodes at exact physical positions ──
+    // ── Bar nodes at the exact bar positions ──────────────────────
     //
-    //  Each bar at local (ly, lz) gets rebar_nodes_per_bar nodes along
-    //  the z-axis.  Node IDs start after the hex grid nodes.
-    //  For each rebar node, we compute:
-    //    - The host hex element (ix_host, iy_host) that contains (ly, lz)
-    //    - The parent coordinates (ξ, η) within that element
+    //  Each bar at section (y, z) gets rebar_nodes_per_bar nodes along
+    //  the box axis, with ids after the host grid nodes. Each node is
+    //  located in its host cell (ix_host, iy_host, iz_elem) with the
+    //  natural coordinates (ξ, η, ζ).
     //
     PetscInt rebar_base_id = static_cast<PetscInt>(total_hex_nodes);
     std::vector<Embedding> embeddings;
@@ -419,9 +435,9 @@ make_reinforced_box(const mesh::BoxSpec& spec,
         const auto& bar = rebar.bars[b];
         bar_diameters.push_back(bar.diameter);
 
-        // Map physical (ly, lz) → host hex element in cross-section
-        //   ly ∈ [-width/2, width/2] → X direction
-        //   lz ∈ [-height/2, height/2] → Y direction
+        // Host cell and natural coordinates across the section:
+        //   bar.y lies along the local x axis of the box (width)
+        //   bar.z lies along the local y axis of the box (height)
         const auto x_location =
             mesh::find_interval(x_corner_levels, bar.y);
         const auto y_location =
@@ -431,7 +447,7 @@ make_reinforced_box(const mesh::BoxSpec& spec,
         const double xi = x_location.xi;
         const double eta = y_location.xi;
 
-        // Create rebar nodes along the z-axis at each z sub-level
+        // One bar node at each z level of the grid
         for (std::size_t iz = 0; iz < rebar_nodes_per_bar; ++iz) {
             const PetscInt nid = rebar_base_id++;
             const double lz_pos = grid.z(static_cast<int>(iz));
@@ -448,7 +464,8 @@ make_reinforced_box(const mesh::BoxSpec& spec,
 
             domain.add_node(nid, gx, gy, gz);
 
-            // Host hex element in the z-direction and parent ζ
+            // Host cell along z and natural coordinate ζ; the node at
+            // z = length belongs to the final cell, at ζ = +1
             int iz_elem = static_cast<int>(iz) / step;
             if (iz_elem >= spec.num_cells_z) iz_elem = spec.num_cells_z - 1;
             const double zeta_r = 2.0
@@ -461,10 +478,10 @@ make_reinforced_box(const mesh::BoxSpec& spec,
         }
     }
 
-    // ── Rebar line elements ───────────────────────────────────────
-    //  Each bar produces nz line elements connecting consecutive
-    //  rebar nodes.  For quadratic (step=2) meshes, line elements
-    //  connect every-other rebar node (corner nodes of each z-layer).
+    // ── Bar line cells ────────────────────────────────────────────
+    //  Each bar gets num_cells_z line cells. Two-node cells join the
+    //  bar nodes at the corner levels of each host cell layer, every
+    //  step-th node, and three-node cells take consecutive triples.
     const std::size_t rebar_first = domain.num_cells();
     const PetscInt rebar_nodes_base =
         static_cast<PetscInt>(total_hex_nodes);
