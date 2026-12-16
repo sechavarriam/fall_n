@@ -41,7 +41,7 @@
 #include "AnalysisObserver.hh"
 
 
-namespace fall_n {
+namespace fall_n::solve {
 
 
 // =============================================================================
@@ -489,6 +489,6 @@ private:
 };
 
 
-} // namespace fall_n
+}  // namespace fall_n::solve
 
 #endif // FALL_N_DAMAGE_CRITERION_HH

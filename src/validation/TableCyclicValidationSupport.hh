@@ -122,7 +122,7 @@ inline void write_csv(const std::string& path,
 template <typename ModelT>
 [[nodiscard]] inline double peak_structural_damage(
     const ModelT& model,
-    const DamageCriterion& criterion)
+    const solve::DamageCriterion& criterion)
 {
     double max_damage = 0.0;
     for (std::size_t i = 0; i < model.elements().size(); ++i) {

@@ -106,49 +106,49 @@ TEST_CASE("policy traits and audit tables") {
     static_assert(fall_n::kin::ReferencePlacement<3>::to_configuration == fall_n::kin::ConfigurationKind::reference);
     static_assert(fall_n::kin::CurrentPlacement<3>::to_configuration == fall_n::kin::ConfigurationKind::current);
     static_assert(fall_n::kin::CorotatedPlacement<3>::to_configuration == fall_n::kin::ConfigurationKind::corotated);
-    static_assert(canonical_analysis_route_audit_scope(
-                      fall_n::AnalysisRouteKind::nonlinear_incremental_newton)
+    static_assert(fall_n::solve::canonical_analysis_route_audit_scope(
+                      fall_n::solve::AnalysisRouteKind::nonlinear_incremental_newton)
                       .supports_checkpoint_restart);
-    static_assert(canonical_analysis_route_audit_scope(
-                      fall_n::AnalysisRouteKind::implicit_second_order_dynamics)
+    static_assert(fall_n::solve::canonical_analysis_route_audit_scope(
+                      fall_n::solve::AnalysisRouteKind::implicit_second_order_dynamics)
                       .supports_inertial_terms);
-    static_assert(canonical_analysis_route_audit_scope(
-                      fall_n::AnalysisRouteKind::arc_length_continuation)
+    static_assert(fall_n::solve::canonical_analysis_route_audit_scope(
+                      fall_n::solve::AnalysisRouteKind::arc_length_continuation)
                       .requires_scope_disclaimer());
-    static_assert(fall_n::canonical_family_formulation_analysis_route_row(
+    static_assert(fall_n::solve::canonical_family_formulation_analysis_route_row(
                       fall_n::kin::ElementFamilyKind::continuum_solid_3d,
                       fall_n::kin::FormulationKind::total).size() == 4);
-    static_assert(fall_n::canonical_family_formulation_analysis_route_table().size() == 48);
-    static_assert(fall_n::count_normatively_supported_analysis_routes(
+    static_assert(fall_n::solve::canonical_family_formulation_analysis_route_table().size() == 48);
+    static_assert(fall_n::solve::count_normatively_supported_analysis_routes(
                       fall_n::kin::ElementFamilyKind::continuum_solid_3d,
                       fall_n::kin::FormulationKind::total) == 1);
-    static_assert(fall_n::count_runtime_declared_analysis_routes(
+    static_assert(fall_n::solve::count_runtime_declared_analysis_routes(
                       fall_n::kin::ElementFamilyKind::continuum_solid_3d,
                       fall_n::kin::FormulationKind::total) == 3);
-    static_assert(canonical_family_formulation_analysis_route_audit_scope(
+    static_assert(fall_n::solve::canonical_family_formulation_analysis_route_audit_scope(
                       fall_n::kin::ElementFamilyKind::continuum_solid_3d,
                       fall_n::kin::FormulationKind::total,
-                      fall_n::AnalysisRouteKind::nonlinear_incremental_newton)
+                      fall_n::solve::AnalysisRouteKind::nonlinear_incremental_newton)
                       .is_reference_route_for_scope());
-    static_assert(canonical_family_formulation_analysis_route_audit_scope(
+    static_assert(fall_n::solve::canonical_family_formulation_analysis_route_audit_scope(
                       fall_n::kin::ElementFamilyKind::continuum_solid_3d,
                       fall_n::kin::FormulationKind::total,
-                      fall_n::AnalysisRouteKind::implicit_second_order_dynamics)
+                      fall_n::solve::AnalysisRouteKind::implicit_second_order_dynamics)
                       .requires_scope_disclaimer());
-    static_assert(canonical_family_formulation_analysis_route_audit_scope(
+    static_assert(fall_n::solve::canonical_family_formulation_analysis_route_audit_scope(
                       fall_n::kin::ElementFamilyKind::beam_1d,
                       fall_n::kin::FormulationKind::corotational,
-                      fall_n::AnalysisRouteKind::nonlinear_incremental_newton)
+                      fall_n::solve::AnalysisRouteKind::nonlinear_incremental_newton)
                       .has_runtime_path);
-    static_assert(!canonical_family_formulation_analysis_route_audit_scope(
+    static_assert(!fall_n::solve::canonical_family_formulation_analysis_route_audit_scope(
                        fall_n::kin::ElementFamilyKind::beam_1d,
                        fall_n::kin::FormulationKind::corotational,
-                       fall_n::AnalysisRouteKind::nonlinear_incremental_newton)
+                       fall_n::solve::AnalysisRouteKind::nonlinear_incremental_newton)
                        .supports_normatively());
-    static_assert(canonical_family_formulation_analysis_route_audit_scope(
+    static_assert(fall_n::solve::canonical_family_formulation_analysis_route_audit_scope(
                       fall_n::kin::ElementFamilyKind::shell_2d,
                       fall_n::kin::FormulationKind::small_strain,
-                      fall_n::AnalysisRouteKind::linear_static)
+                      fall_n::solve::AnalysisRouteKind::linear_static)
                       .is_reference_route_for_scope());
     static_assert(fall_n::kin::canonical_family_formulation_discrete_variational_table().size() == 12);
     static_assert(fall_n::kin::count_structural_reduction_discrete_variational_paths(

@@ -48,24 +48,24 @@ struct RuntimeSolver {
         return true;
     }
 
-    [[nodiscard]] StepVerdict step_n(int n)
+    [[nodiscard]] solve::StepVerdict step_n(int n)
     {
         for (int i = 0; i < n; ++i) {
             if (!step()) {
-                return StepVerdict::Stop;
+                return solve::StepVerdict::Stop;
             }
         }
-        return StepVerdict::Continue;
+        return solve::StepVerdict::Continue;
     }
 
-    [[nodiscard]] StepVerdict step_to(double target)
+    [[nodiscard]] solve::StepVerdict step_to(double target)
     {
         while (current_time() + 1.0e-12 < target) {
             if (!step()) {
-                return StepVerdict::Stop;
+                return solve::StepVerdict::Stop;
             }
         }
-        return StepVerdict::Continue;
+        return solve::StepVerdict::Continue;
     }
 
     void set_auto_commit(bool enabled)

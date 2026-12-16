@@ -254,7 +254,7 @@ static std::vector<StepRecord> run_v2_beam_impl(
     PetscOptionsSetValue(nullptr, "-ksp_type", "preonly");
     PetscOptionsSetValue(nullptr, "-pc_type", "lu");
 
-    fall_n::NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF,
+    NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF,
                       BeamPolicy>
         nl{&model};
 
@@ -276,7 +276,7 @@ static std::vector<StepRecord> run_v2_beam_impl(
         }
     });
 
-    auto scheme = fall_n::make_control(
+    auto scheme = solve::make_control(
         [top_node, &cfg](double p, Vec /*f_full*/, Vec f_ext, BeamModel* m) {
             VecSet(f_ext, 0.0);
             m->set_prescribed(top_node, 0, cfg.displacement(p));
@@ -457,7 +457,7 @@ static std::vector<StepRecord> run_v2_continuum_impl(
     PetscOptionsSetValue(nullptr, "-ksp_type", "preonly");
     PetscOptionsSetValue(nullptr, "-pc_type", "lu");
 
-    fall_n::NonlinearAnalysis<mat::Solid3D, kin::SmallStrain, 3,
+    NonlinearAnalysis<mat::Solid3D, kin::SmallStrain, 3,
                       MultiElementPolicy>
         nl{&model};
 
@@ -530,7 +530,7 @@ static std::vector<StepRecord> run_v2_continuum_impl(
     }
 
     auto scheme =
-        fall_n::make_control([&top_nodes, &cfg](double p, Vec /*f_full*/, Vec f_ext,
+        solve::make_control([&top_nodes, &cfg](double p, Vec /*f_full*/, Vec f_ext,
                                         MixedModel* m) {
             VecSet(f_ext, 0.0);
             const double d = cfg.displacement(p);
@@ -758,7 +758,7 @@ std::vector<StepRecord> run_v2_fe2(
         evolver.set_min_crack_opening(cfg.min_crack_opening);
 
         // --- Macro NL analysis with step-by-step control ---
-        fall_n::NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF,
+        NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF,
                           BeamPolicy>
             nl{&model};
 
@@ -768,7 +768,7 @@ std::vector<StepRecord> run_v2_fe2(
 
         const std::vector<std::size_t> base_nodes = {0};
 
-        auto scheme = fall_n::make_control(
+        auto scheme = solve::make_control(
             [top_node, &cfg](double p, Vec, Vec f_ext, BeamModel* m) {
                 VecSet(f_ext, 0.0);
                 m->set_prescribed(top_node, 0, cfg.displacement(p));

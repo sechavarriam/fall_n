@@ -70,7 +70,7 @@ concept AuditedComputationalModelType = requires {
 
 template <typename SolverT>
 concept SolverWithAuditedModelSlice =
-    AnalysisRouteTaggedSolver<SolverT> &&
+    solve::AnalysisRouteTaggedSolver<SolverT> &&
     requires {
         typename std::remove_cvref_t<SolverT>::model_type;
         typename std::remove_cvref_t<SolverT>::element_type;
@@ -81,7 +81,7 @@ struct ComputationalModelSliceAuditScope {
         kin::ElementFamilyKind::continuum_solid_3d};
     kin::FormulationKind formulation_kind{
         kin::FormulationKind::small_strain};
-    AnalysisRouteKind route_kind{AnalysisRouteKind::linear_static};
+    solve::AnalysisRouteKind route_kind{solve::AnalysisRouteKind::linear_static};
 
     ElementAnalysisRouteAuditScope element_solver_scope{};
 
@@ -153,7 +153,7 @@ canonical_model_solver_slice_audit_scope() noexcept
     return {
         .element_family = CleanModel::element_family_kind,
         .formulation_kind = CleanModel::formulation_kind,
-        .route_kind = solver_analysis_route_kind_v<CleanSolver>,
+        .route_kind = solve::solver_analysis_route_kind_v<CleanSolver>,
         .element_solver_scope =
             canonical_element_solver_audit_scope<ModelElementT, CleanSolver>(),
         .model_declares_runtime_slice =

@@ -46,7 +46,7 @@
 #include "SteppableSolver.hh"
 #include <fall_n/util/Label.hh>
 
-namespace fall_n {
+namespace fall_n::solve {
 
 enum class MixedControlArcLengthStatus {
     completed,
@@ -199,7 +199,7 @@ void set_solver_increment_if_available(SolverT& solver, double increment)
 } // namespace detail
 
 template <typename SolverT, typename SamplerT, typename AcceptedStepCallbackT>
-requires fall_n::CheckpointableSteppableSolver<SolverT>
+requires CheckpointableSteppableSolver<SolverT>
 [[nodiscard]] MixedControlArcLengthResult
 run_mixed_control_arc_length_continuation(
     SolverT& solver,
@@ -292,7 +292,7 @@ run_mixed_control_arc_length_continuation(
                 std::max(actual_increment, settings.min_increment));
 
             const auto verdict = solver.step_to(p_target);
-            if (verdict == fall_n::StepVerdict::Continue &&
+            if (verdict == StepVerdict::Continue &&
                 solver.current_time() >= p_target - p_tol)
             {
                 auto current = sample_observation();
@@ -398,7 +398,7 @@ run_mixed_control_arc_length_continuation(
 }
 
 template <typename SolverT, typename SamplerT>
-requires fall_n::CheckpointableSteppableSolver<SolverT>
+requires CheckpointableSteppableSolver<SolverT>
 [[nodiscard]] MixedControlArcLengthResult
 run_mixed_control_arc_length_continuation(
     SolverT& solver,
@@ -413,6 +413,6 @@ run_mixed_control_arc_length_continuation(
         noop);
 }
 
-} // namespace fall_n
+}  // namespace fall_n::solve
 
 #endif // FALL_N_SRC_ANALYSIS_MIXED_CONTROL_ARC_LENGTH_CONTINUATION_HH

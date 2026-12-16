@@ -15,11 +15,11 @@
 
 #include <cmath>
 
-using fall_n::LevenbergMarquardt;
-using fall_n::NoDeflation;
-using fall_n::RegularizedNewtonConfig;
-using fall_n::RegularizedNewtonContinuation;
-using fall_n::ShermanMorrisonDeflation;
+using fall_n::solve::LevenbergMarquardt;
+using fall_n::solve::NoDeflation;
+using fall_n::solve::RegularizedNewtonConfig;
+using fall_n::solve::RegularizedNewtonContinuation;
+using fall_n::solve::ShermanMorrisonDeflation;
 
 namespace {
 
@@ -74,8 +74,8 @@ void seed(Solver& s, double value) {
     VecDestroy(&v);
 }
 
-RegularizedNewtonConfig make_config() {
-    RegularizedNewtonConfig cfg;
+fall_n::solve::RegularizedNewtonConfig make_config() {
+    fall_n::solve::RegularizedNewtonConfig cfg;
     cfg.max_newton = 200;
     cfg.tol_abs = 1.0e-9;
     return cfg;
@@ -84,7 +84,7 @@ RegularizedNewtonConfig make_config() {
 }  // namespace
 
 TEST_CASE("without deflation the solver lands on the nearest stable root") {
-    RegularizedNewtonContinuation<CubicBackend> solver(CubicBackend{}, make_config());
+    fall_n::solve::RegularizedNewtonContinuation<CubicBackend> solver(CubicBackend{}, make_config());
     seed(solver, 3.8);
     const auto r = solver.advance_to(0.0);
     const double u = get1(solver.solution());
@@ -95,10 +95,10 @@ TEST_CASE("without deflation the solver lands on the nearest stable root") {
 }
 
 TEST_CASE("deflation escapes a registered spurious root") {
-    RegularizedNewtonContinuation<CubicBackend, LevenbergMarquardt,
-                                  ShermanMorrisonDeflation>
-        solver(CubicBackend{}, make_config(), LevenbergMarquardt{},
-               ShermanMorrisonDeflation{/*power=*/2.0, /*shift=*/1.0,
+    fall_n::solve::RegularizedNewtonContinuation<CubicBackend, fall_n::solve::LevenbergMarquardt,
+                                  fall_n::solve::ShermanMorrisonDeflation>
+        solver(CubicBackend{}, make_config(), fall_n::solve::LevenbergMarquardt{},
+               fall_n::solve::ShermanMorrisonDeflation{/*power=*/2.0, /*shift=*/1.0,
                                         /*tau_max=*/50.0});
     seed(solver, 3.8);
     Vec root4 = nullptr;
@@ -117,7 +117,7 @@ TEST_CASE("deflation escapes a registered spurious root") {
 }
 
 TEST_CASE("restore_state restores the captured solution") {
-    RegularizedNewtonContinuation<CubicBackend> solver(CubicBackend{}, make_config());
+    fall_n::solve::RegularizedNewtonContinuation<CubicBackend> solver(CubicBackend{}, make_config());
     seed(solver, 3.8);
     solver.advance_to(0.0);
     const double before = get1(solver.solution());
@@ -142,14 +142,14 @@ struct CountingCubicBackend : CubicBackend {
 }  // namespace
 
 TEST_CASE("a step that does not converge commits nothing and keeps the history") {
-    RegularizedNewtonContinuation<CountingCubicBackend> solver(
+    fall_n::solve::RegularizedNewtonContinuation<CountingCubicBackend> solver(
         CountingCubicBackend{}, make_config());
     seed(solver, 3.8);
     const auto before = solver.capture_state();
 
     // With a budget of one iteration the step from 3.8 stops at u ~ 4.044,
     // |R| ~ 0.27: short of the root and above the acceptance floor.
-    RegularizedNewtonConfig one_iteration = make_config();
+    fall_n::solve::RegularizedNewtonConfig one_iteration = make_config();
     one_iteration.max_newton = 1;
     solver.set_config(one_iteration);
     const auto failed = solver.advance_to(1.0);

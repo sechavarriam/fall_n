@@ -104,7 +104,7 @@ TEST_CASE("step_n advances exactly n steps") {
     dyn.set_time_step(dt);
 
     auto verdict = dyn.step_n(10);
-    CHECK(verdict == fall_n::StepVerdict::Continue);
+    CHECK(verdict == fall_n::solve::StepVerdict::Continue);
     CHECK(dyn.current_step() == 10);
 
     double expected_t = 10.0 * dt;
@@ -123,7 +123,7 @@ TEST_CASE("step_to advances to the target time") {
     double t_target = 0.5 * T_est;
     auto verdict = dyn.step_to(t_target);
 
-    CHECK(verdict == fall_n::StepVerdict::Continue);
+    CHECK(verdict == fall_n::solve::StepVerdict::Continue);
     CHECK(dyn.current_time() >= t_target - 1e-10);
 
     // Non-zero displacement at half a period
@@ -143,18 +143,18 @@ TEST_CASE("step_to pauses at a breakpoint time and resumes") {
     double t_pause = 0.25 * T_est;
     double t_final = T_est;
 
-    auto dir = fall_n::step_director::pause_at_times<
+    auto dir = fall_n::solve::pause_at_times<
         fall_n::Model<Policy>>({t_pause});
 
     // Pauses at t_pause, before the final target
     auto v1 = dyn.step_to(t_final, dir);
-    CHECK(v1 == fall_n::StepVerdict::Pause);
+    CHECK(v1 == fall_n::solve::StepVerdict::Pause);
     CHECK(dyn.current_time() >= t_pause - dt);
     CHECK(dyn.current_time() < t_final - dt);
 
     // Resumes to the final time; the breakpoint is consumed.
     auto v2 = dyn.step_to(t_final, dir);
-    CHECK(v2 == fall_n::StepVerdict::Continue);
+    CHECK(v2 == fall_n::solve::StepVerdict::Continue);
     CHECK(dyn.current_time() >= t_final - 1e-10);
 }
 
@@ -167,17 +167,17 @@ TEST_CASE("step_n pauses every n steps") {
     double dt = T_est / 50.0;
     dyn.set_time_step(dt);
 
-    auto dir = fall_n::step_director::pause_every_n<
+    auto dir = fall_n::solve::pause_every_n<
         fall_n::Model<Policy>>(5);
 
     // Pauses after 5 steps
     auto v1 = dyn.step_n(20, dir);
-    CHECK(v1 == fall_n::StepVerdict::Pause);
+    CHECK(v1 == fall_n::solve::StepVerdict::Pause);
     CHECK(dyn.current_step() == 5);
 
     // Resuming for 20 more pauses again at step 10
     auto v2 = dyn.step_n(20, dir);
-    CHECK(v2 == fall_n::StepVerdict::Pause);
+    CHECK(v2 == fall_n::solve::StepVerdict::Pause);
     CHECK(dyn.current_step() == 10);
 }
 
@@ -192,16 +192,16 @@ TEST_CASE("pause_on pauses on a custom condition") {
 
     // Pause when the displacement exceeds a threshold
     double threshold = 0.0008;
-    auto dir = fall_n::step_director::pause_on(
-        [&dyn, threshold](const fall_n::StepEvent&,
+    auto dir = fall_n::solve::pause_on(
+        [&dyn, threshold](const fall_n::solve::StepEvent&,
                           [[maybe_unused]] const fall_n::Model<Policy>&) {
             auto u = dyn.get_nodal_displacement(1);
             return std::abs(u[0]) > threshold;
         });
 
-    fall_n::StepDirector<fall_n::Model<Policy>> typed_dir = dir;
+    fall_n::solve::StepDirector<fall_n::Model<Policy>> typed_dir = dir;
     auto v = dyn.step_to(T_est, typed_dir);
-    CHECK(v == fall_n::StepVerdict::Pause);
+    CHECK(v == fall_n::solve::StepVerdict::Pause);
 
     auto u = dyn.get_nodal_displacement(1);
     CHECK(std::abs(u[0]) > threshold);
@@ -219,15 +219,15 @@ TEST_CASE("composed directors take the most restrictive verdict") {
     using M = fall_n::Model<Policy>;
 
     // Director 1: pause at T/4
-    auto d1 = fall_n::step_director::pause_at_times<M>({0.25 * T_est});
+    auto d1 = fall_n::solve::pause_at_times<M>({0.25 * T_est});
     // Director 2: pause every 20 steps
-    auto d2 = fall_n::step_director::pause_every_n<M>(20);
+    auto d2 = fall_n::solve::pause_every_n<M>(20);
 
-    auto composed = fall_n::step_director::compose<M>(d1, d2);
+    auto composed = fall_n::solve::compose<M>(d1, d2);
 
     // d1 fires first, around step 12-13.
     auto v = dyn.step_to(T_est, composed);
-    CHECK(v == fall_n::StepVerdict::Pause);
+    CHECK(v == fall_n::solve::StepVerdict::Pause);
     CHECK(dyn.current_time() >= 0.25 * T_est - dt);
 }
 
@@ -306,15 +306,15 @@ TEST_CASE("stop_on director returns Stop") {
     dyn.set_time_step(dt);
 
     // Stop once the step number reaches 3
-    auto dir = fall_n::step_director::stop_on(
-        []([[maybe_unused]] const fall_n::StepEvent& ev,
+    auto dir = fall_n::solve::stop_on(
+        []([[maybe_unused]] const fall_n::solve::StepEvent& ev,
            [[maybe_unused]] const fall_n::Model<Policy>&) {
             return ev.step >= 3;
         });
 
-    fall_n::StepDirector<fall_n::Model<Policy>> typed_dir = dir;
+    fall_n::solve::StepDirector<fall_n::Model<Policy>> typed_dir = dir;
     auto v = dyn.step_to(T_est, typed_dir);
-    CHECK(v == fall_n::StepVerdict::Stop);
+    CHECK(v == fall_n::solve::StepVerdict::Stop);
     CHECK(dyn.current_step() <= 3);
 }
 
@@ -325,11 +325,11 @@ TEST_CASE("declared nonlinear solve profile reaches the TS SNES") {
     apply_ic(dyn);
 
     dyn.set_nonlinear_solve_profiles({
-        fall_n::NonlinearSolveProfile{
+        fall_n::solve::NonlinearSolveProfile{
             .label = "dynamic_trust_region",
             .method_kind =
-                fall_n::NonlinearSolveMethodKind::newton_trust_region,
-            .linesearch_kind = fall_n::NonlinearLineSearchKind::none,
+                fall_n::solve::NonlinearSolveMethodKind::newton_trust_region,
+            .linesearch_kind = fall_n::solve::NonlinearLineSearchKind::none,
             .rtol = 1.0e-8,
             .atol = 1.0e-10,
             .stol = 1.0e-12,

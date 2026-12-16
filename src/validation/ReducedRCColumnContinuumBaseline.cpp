@@ -3071,7 +3071,7 @@ run_reduced_rc_column_continuum_case_result_impl(
     using ModelT =
         Model<mat::Solid3D, KinematicPolicy, 3, MultiElementPolicy>;
     using AnalysisT =
-        fall_n::NonlinearAnalysis<mat::Solid3D, KinematicPolicy, 3, MultiElementPolicy>;
+        NonlinearAnalysis<mat::Solid3D, KinematicPolicy, 3, MultiElementPolicy>;
 
     std::vector<elem::FEM_Element> elements;
     elements.reserve(domain.num_cells());
@@ -3872,7 +3872,7 @@ run_reduced_rc_column_continuum_case_result_impl(
         }
     });
 
-    auto scheme = fall_n::make_control(
+    auto scheme = solve::make_control(
         [&cfg,
          &top_face_nodes,
          &top_rebar_nodes,
@@ -3929,7 +3929,7 @@ run_reduced_rc_column_continuum_case_result_impl(
             return (v != nullptr && v[0] != '\0') ? std::atof(v) : def;
         };
         using DynA =
-            fall_n::DynamicAnalysis<mat::Solid3D, KinematicPolicy, 3,
+            DynamicAnalysis<mat::Solid3D, KinematicPolicy, 3,
                             MultiElementPolicy>;
 
         const double rho     = env_d("KOBATHE_DYN_RHO", 2.4e-3);
@@ -4130,7 +4130,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                 int steps = 0, stable = 0;
                 double dbs = 0.0;
                 for (; steps < max_relax; ++steps) {
-                    if (dyn.step_n(1) != fall_n::StepVerdict::Continue) break;
+                    if (dyn.step_n(1) != solve::StepVerdict::Continue) break;
                     const double bs = extract_support_resultant_component(
                         model, support_reaction_nodes, 0);
                     dbs = std::abs(bs - bs_prev);
@@ -4345,7 +4345,7 @@ run_reduced_rc_column_continuum_case_result_impl(
         dyn.setup();
         dyn.set_time_step(dt);
         const auto verdict = dyn.step_to(T);
-        const bool ok = (verdict == fall_n::StepVerdict::Continue);
+        const bool ok = (verdict == solve::StepVerdict::Continue);
 
         result.completed_successfully = ok;
         result.solve_summary.termination_reason =
@@ -4402,7 +4402,7 @@ run_reduced_rc_column_continuum_case_result_impl(
             double ds = envd("KOBATHE_ARCLEN_DS", 5.0e-3);
             const int max_steps =
                 static_cast<int>(envd("KOBATHE_ARCLEN_MAXSTEPS", 5.0e4));
-            fall_n::PetscBorderedMixedControlNewtonSettings bset{};
+            solve::bordered::PetscBorderedMixedControlNewtonSettings bset{};
             // El piso de residuo del problema (por la penalización α) es ~1e-4;
             //  la tolerancia por defecto del kernel bordered (1e-10) es
             //  inalcanzable -> el corrector falla SIEMPRE (como el LM, que por
@@ -4424,7 +4424,7 @@ run_reduced_rc_column_continuum_case_result_impl(
             bset.regularization_mu_grow = envd("KOBATHE_ARCLEN_MU_GROW", 4.0);
             bset.regularization_mu_drop = envd("KOBATHE_ARCLEN_MU_DROP", 0.25);
             // Orden de la diferencia finita de la columna de carga dR/dλ.
-            fall_n::PetscNonlinearAnalysisBorderedAdapterSettings aset{};
+            solve::bordered::PetscNonlinearAnalysisBorderedAdapterSettings aset{};
             aset.control_column_order =
                 static_cast<int>(envd("KOBATHE_ARCLEN_FD_ORDER", 2.0));
 
@@ -4530,15 +4530,15 @@ run_reduced_rc_column_continuum_case_result_impl(
                     p_pred = std::min(p0 + ds, p_end);
                 }
                 const double p_ref = p0;  // referencia del arco = último aceptado
-                auto res = fall_n::solve_petsc_bordered_mixed_control_newton(
-                    fall_n::PetscBorderedMixedControlState{u_pred.get(), p_pred},
-                    [&](const fall_n::PetscBorderedMixedControlState& st) {
+                auto res = solve::bordered::solve_petsc_bordered_mixed_control_newton(
+                    solve::bordered::PetscBorderedMixedControlState{u_pred.get(), p_pred},
+                    [&](const solve::bordered::PetscBorderedMixedControlState& st) {
                         // mu=0 en la evaluación: la regularización LM la maneja
                         //  el KERNEL por iteración (bset.regularization_*).
                         return use_arc
-                            ? fall_n::make_arc_length_petsc_bordered_evaluation(
+                            ? solve::bordered::make_arc_length_petsc_bordered_evaluation(
                                   nl, st, u0.get(), p_ref, ds, psi, aset, 0.0)
-                            : fall_n::make_fixed_control_petsc_bordered_evaluation(
+                            : solve::bordered::make_fixed_control_petsc_bordered_evaluation(
                                   nl, st, p_pred, aset);
                     },
                     bset);
@@ -4615,13 +4615,13 @@ run_reduced_rc_column_continuum_case_result_impl(
             //  relativo a ||diag(K)|| (mu_max_frac) evita que mu explote (1e28)
             //  en el punto límite y congele el paso; sin tope el estado se queda
             //  en el warm-start y el cortante sale errático.
-            fall_n::LevenbergMarquardt lmreg{
+            solve::LevenbergMarquardt lmreg{
                 .mu0    = envd("KOBATHE_LM_MU0", 1.0e-2),
                 .grow   = envd("KOBATHE_LM_GROW", 4.0),
                 .drop   = envd("KOBATHE_LM_DROP", 0.3),
                 .mu_min = envd("KOBATHE_LM_MUMIN", 0.0),
             };
-            fall_n::RegularizedNewtonConfig lmcfg{
+            solve::RegularizedNewtonConfig lmcfg{
                 .max_newton  = static_cast<int>(envd("KOBATHE_LM_MAXIT", 80.0)),
                 .tol_abs     = envd("KOBATHE_LM_ATOL", 1.0e-8),
                 .tol_rel     = envd("KOBATHE_LM_RTOL", 1.0e-8),
@@ -4655,11 +4655,11 @@ run_reduced_rc_column_continuum_case_result_impl(
             //  oscilaciones tempranas.
             const int lm_switch_step =
                 static_cast<int>(envd("KOBATHE_LM_SWITCH_STEP", 0.0));
-            fall_n::RegularizedNewtonConfig newton_cfg = lmcfg;
+            solve::RegularizedNewtonConfig newton_cfg = lmcfg;
             newton_cfg.mu_max_frac = 0.0;          // mu = min(mu, 0) = 0
             newton_cfg.energy_linesearch = false;  // Newton estándar
             newton_cfg.proximal_frac = 0.0;
-            const fall_n::LevenbergMarquardt newton_reg{
+            const solve::LevenbergMarquardt newton_reg{
                 .mu0 = 0.0, .grow = 1.0, .drop = 1.0, .mu_min = 0.0};
             if (lm_switch_step > 0) {
                 std::fprintf(stderr,
@@ -4727,7 +4727,7 @@ run_reduced_rc_column_continuum_case_result_impl(
             //  no excede en más de este factor al del intento base.
             const double defl_resid_factor =
                 envd("KOBATHE_LM_DEFLATE_RESID_FACTOR", 10.0);
-            const fall_n::ShermanMorrisonDeflation defl{
+            const solve::ShermanMorrisonDeflation defl{
                 .power   = envd("KOBATHE_LM_DEFLATE_POWER", 2.0),
                 .shift   = envd("KOBATHE_LM_DEFLATE_SHIFT", 1.0),
                 .tau_max = envd("KOBATHE_LM_DEFLATE_TAUMAX", 50.0)};
@@ -4735,8 +4735,8 @@ run_reduced_rc_column_continuum_case_result_impl(
             //  Backend con energía incremental: aritmética idéntica al
             //  adaptador base (los vectores extra solo se usan en
             //  incremental_energy), y habilita el line search de energía.
-            fall_n::NLAnalysisEnergyBackend backend{nl};
-            fall_n::RegularizedNewtonContinuation solver{std::move(backend),
+            solve::NLAnalysisEnergyBackend backend{nl};
+            solve::RegularizedNewtonContinuation solver{std::move(backend),
                                                          lmcfg, lmreg, defl};
 
             //  P2.3 — paso híbrido TAO sobre la energía incremental. Solo con
@@ -4762,12 +4762,12 @@ run_reduced_rc_column_continuum_case_result_impl(
             //  que el trust-region no cierra. Opt-in para no cambiar la
             //  semántica de las campañas TAO previas.
             const bool tao_polish = envd("KOBATHE_TAO_POLISH", 0.0) != 0.0;
-            std::optional<fall_n::TaoEnergyContinuation<
-                fall_n::NLAnalysisEnergyBackend<AnalysisT>>>
+            std::optional<solve::TaoEnergyContinuation<
+                solve::NLAnalysisEnergyBackend<AnalysisT>>>
                 tao;
             petsc::OwnedVec u_lm;  // iterado LM entregado a TAO
             if (tao_on) {
-                fall_n::TaoEnergyConfig taocfg{
+                solve::TaoEnergyConfig taocfg{
                     .max_it =
                         static_cast<int>(envd("KOBATHE_TAO_MAXIT", 200.0)),
                     .gatol = envd("KOBATHE_TAO_GATOL", 1.0e-8),
@@ -4782,7 +4782,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                     //  asimetriza el Hessiano (>1e-8) el Newton de región de
                     //  confianza pierde fundamento y se cae al cuasi-Newton
                     //  solo-gradiente, salvo elección explícita por env.
-                    fall_n::NLAnalysisEnergyBackend probe{nl};
+                    solve::NLAnalysisEnergyBackend probe{nl};
                     auto Ks = probe.create_matrix();
                     probe.tangent(solver.solution(), Ks.get());
                     Mat Kt = nullptr;
@@ -4804,7 +4804,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                         taocfg.tao_type = "bqnls";
                     }
                 }
-                tao.emplace(fall_n::NLAnalysisEnergyBackend{nl}, taocfg);
+                tao.emplace(solve::NLAnalysisEnergyBackend{nl}, taocfg);
                 u_lm = tao->backend().create_vector();
             }
 
@@ -4904,7 +4904,7 @@ run_reduced_rc_column_continuum_case_result_impl(
             //  Paso "crudo": sub-incrementa (p_from -> p_to]; solo el último
             //  sub-paso cae exactamente en p_to (idéntico al lazo original).
             auto run_step = [&](double p_from, double p_to, int nsub) {
-                RegularizedNewtonStepResult r{};
+                solve::RegularizedNewtonStepResult r{};
                 for (int j = 1; j <= nsub; ++j) {
                     const double pj = p_from + (p_to - p_from) *
                                                    static_cast<double>(j) /
@@ -4987,8 +4987,8 @@ run_reduced_rc_column_continuum_case_result_impl(
                     //       de la ventana el rasgo actua cuando k cae en
                     //       [k0, k0+m); el prefijo compartido corre siempre
                     //       con la configuracion base)
-                    fall_n::RegularizedNewtonConfig c = lmcfg;
-                    fall_n::LevenbergMarquardt r = lmreg;
+                    solve::RegularizedNewtonConfig c = lmcfg;
+                    solve::LevenbergMarquardt r = lmreg;
                     r.mu0 = std::pow(10.0, g[0]);
                     r.grow = g[1];
                     r.drop = g[2];
@@ -5020,11 +5020,11 @@ run_reduced_rc_column_continuum_case_result_impl(
                         casw ? std::pow(10.0, g[asw_b + 2]) : 0.0;
                     //  Variante Newton (mu = 0, sin line search) del propio
                     //  candidato, por la MISMA maquinaria de continuación.
-                    fall_n::RegularizedNewtonConfig cn = c;
+                    solve::RegularizedNewtonConfig cn = c;
                     cn.mu_max_frac = 0.0;
                     cn.energy_linesearch = false;
                     cn.proximal_frac = 0.0;
-                    const fall_n::LevenbergMarquardt rn{
+                    const solve::LevenbergMarquardt rn{
                         .mu0 = 0.0, .grow = 1.0, .drop = 1.0, .mu_min = 0.0};
                     solver.set_config(c);
                     solver.set_regularization(r);
@@ -5058,7 +5058,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                             ++ws;
                         const int nsubk =
                             (csubdiv > 1 && ws < csubn) ? csubdiv : 1;
-                        RegularizedNewtonStepResult rk{};
+                        solve::RegularizedNewtonStepResult rk{};
                         if (casw) {
                             //  Máquina adaptativa por candidato dentro de la
                             //  ventana (espejo del lazo principal).
@@ -5727,7 +5727,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                 int defl_retries = 0;
                 const char* engine = "lm";
                 double step_energy = std::numeric_limits<double>::quiet_NaN();
-                RegularizedNewtonStepResult res{};
+                solve::RegularizedNewtonStepResult res{};
 
                 if (tao_on && (tao_all || rev_window)) {
                     //  P2.3 — híbrido: LM propone, TAO consolida. El commit
@@ -5783,7 +5783,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                     const auto schk = solver.capture_state();
                     const auto rec0 = record_sizes();
                     double bs_first = 0.0;  // |V| del intento base (sin raíces)
-                    RegularizedNewtonStepResult res_first{};
+                    solve::RegularizedNewtonStepResult res_first{};
                     for (;;) {
                         res = run_step(prev_p, p, nsub);
                         const double bs_try =
@@ -5938,7 +5938,7 @@ run_reduced_rc_column_continuum_case_result_impl(
                 continue;
             }
             nl.set_increment_size(delta);
-            if (nl.step_to(target) != fall_n::StepVerdict::Continue) {
+            if (nl.step_to(target) != solve::StepVerdict::Continue) {
                 return false;
             }
             if (base_shear_threshold_exceeded) {

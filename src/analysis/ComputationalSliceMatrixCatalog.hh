@@ -50,7 +50,7 @@ struct RepresentativeComputationalSliceMatrixRow {
         return audit_scope.element_solver_scope.family_formulation_scope.support_level;
     }
 
-    [[nodiscard]] constexpr AnalysisRouteSupportLevel
+    [[nodiscard]] constexpr solve::AnalysisRouteSupportLevel
     route_support_level() const noexcept
     {
         return audit_scope.element_solver_scope.family_formulation_route_scope.support_level;

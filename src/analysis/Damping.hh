@@ -40,10 +40,12 @@
 #include <functional>
 #include <petsc.h>
 
+namespace fall_n::solve {
+
 // Type alias: a DampingAssembler takes (M, K, C_out) and fills C_out.
 using DampingAssembler = std::function<void(Mat M, Mat K, Mat C)>;
 
-namespace damping {
+
 
 // ─── Rayleigh:  C = α·M + β·K ───────────────────────────────────────────
 //
@@ -129,7 +131,9 @@ inline DampingAssembler none() {
     return {};  // empty function → null check in DynamicAnalysis
 }
 
-} // namespace damping
+
+
+}  // namespace fall_n::solve
 
 
 #endif // FN_DAMPING_HH

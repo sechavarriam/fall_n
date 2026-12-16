@@ -50,7 +50,7 @@
 
 #include "AnalysisObserver.hh"
 
-namespace fall_n {
+namespace fall_n::solve {
 
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -63,6 +63,10 @@ enum class StepVerdict {
     Stop        ///< Terminate the analysis
 };
 
+}  // namespace fall_n::solve
+
+namespace fall_n::solve::detail {
+
 /// Most restrictive verdict wins:  Stop > Pause > Continue.
 constexpr StepVerdict most_restrictive(StepVerdict a, StepVerdict b) noexcept {
     return (a > b) ? a : b;
@@ -73,6 +77,10 @@ constexpr StepVerdict most_restrictive(StepVerdict a, StepVerdict b) noexcept {
 //  StepDirector<ModelT> — type alias for the director callable
 // ─────────────────────────────────────────────────────────────────────────────
 
+}  // namespace fall_n::solve::detail
+
+namespace fall_n::solve {
+
 template <typename ModelT>
 using StepDirector = std::function<StepVerdict(const StepEvent&, const ModelT&)>;
 
@@ -81,7 +89,7 @@ using StepDirector = std::function<StepVerdict(const StepEvent&, const ModelT&)>
 //  Convenience factories
 // ─────────────────────────────────────────────────────────────────────────────
 
-namespace step_director {
+
 
 /// Pause when the simulation time reaches any of the given breakpoints.
 /// Each breakpoint fires at most once (consumed on first hit).
@@ -144,7 +152,7 @@ StepDirector<ModelT> compose(std::vector<StepDirector<ModelT>> directors) {
     {
         StepVerdict result = StepVerdict::Continue;
         for (auto& d : dirs) {
-            result = most_restrictive(result, d(ev, model));
+            result = detail::most_restrictive(result, d(ev, model));
         }
         return result;
     };
@@ -158,8 +166,8 @@ StepDirector<ModelT> compose(Dirs&&... dirs) {
     return compose<ModelT>(std::move(v));
 }
 
-} // namespace step_director
 
-} // namespace fall_n
+
+}  // namespace fall_n::solve
 
 #endif // FALL_N_SRC_ANALYSIS_STEP_DIRECTOR_HH

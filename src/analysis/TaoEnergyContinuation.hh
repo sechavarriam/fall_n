@@ -32,7 +32,7 @@
 #include <fall_n/petsc/check.hh>
 #include <fall_n/util/DomainError.hh>
 
-namespace fall_n {
+namespace fall_n::solve {
 
 // ── Energy backend (compile-time) ────────────────────────────────────────────
 //  A ContinuationBackend that can also report the incremental potential between
@@ -232,6 +232,6 @@ private:
     petsc::OwnedVec du_{}, us_{}, r_{};
 };
 
-}  // namespace fall_n
+}  // namespace fall_n::solve
 
 #endif  // FALL_N_SRC_ANALYSIS_TAO_ENERGY_CONTINUATION_HH

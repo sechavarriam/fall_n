@@ -89,7 +89,7 @@ struct DynFixture {
 // =============================================================================
 
 TEST_CASE("empty director returns an empty report") {
-    fall_n::AnalysisDirector director;
+    fall_n::solve::AnalysisDirector director;
     CHECK(director.num_phases() == 0);
 
     auto report = director.run();
@@ -108,8 +108,8 @@ TEST_CASE("empty director returns an empty report") {
 TEST_CASE("single static phase") {
     NLFixture f;
 
-    fall_n::AnalysisDirector director;
-    director.add_phase("gravity", [&](const fall_n::AnalysisState&) {
+    fall_n::solve::AnalysisDirector director;
+    director.add_phase("gravity", [&](const fall_n::solve::AnalysisState&) {
         NLA nl{f.model.get()};
         bool ok = nl.solve_incremental(5);
         CHECK(ok);
@@ -121,7 +121,7 @@ TEST_CASE("single static phase") {
     auto report = director.run();
     CHECK(report.all_succeeded());
     REQUIRE(report.phases.size() == 1);
-    CHECK(report.phases[0].status == fall_n::PhaseStatus::Succeeded);
+    CHECK(report.phases[0].status == fall_n::solve::PhaseStatus::Succeeded);
     CHECK(report.phases[0].state.displacement != nullptr);
     // A static phase has no velocity and ends at the full load.
     CHECK(report.phases[0].state.velocity == nullptr);
@@ -141,8 +141,8 @@ TEST_CASE("two phases thread the state") {
 
     double phase1_time = 0.0;
 
-    fall_n::AnalysisDirector director;
-    director.add_phase("phase1", [&](const fall_n::AnalysisState&) {
+    fall_n::solve::AnalysisDirector director;
+    director.add_phase("phase1", [&](const fall_n::solve::AnalysisState&) {
         NLA nl{f.model.get()};
         nl.begin_incremental(10);  // dp = 0.1
         nl.step_to(0.5);
@@ -151,7 +151,7 @@ TEST_CASE("two phases thread the state") {
         return st;
     });
 
-    director.add_phase("phase2", [&](const fall_n::AnalysisState& prev) {
+    director.add_phase("phase2", [&](const fall_n::solve::AnalysisState& prev) {
         // Phase 2 receives the displacement and time of phase 1.
         CHECK(prev.displacement != nullptr);
         CHECK(std::abs(prev.time - 0.5) < 1e-12);
@@ -202,15 +202,15 @@ TEST_CASE("static preload followed by dynamic excitation") {
     // Keep NLA alive across both phases so its Vec is valid in phase 2.
     NLA nl{raw_model};
 
-    fall_n::AnalysisDirector director;
+    fall_n::solve::AnalysisDirector director;
 
-    director.add_phase("preload", [&](const fall_n::AnalysisState&) {
+    director.add_phase("preload", [&](const fall_n::solve::AnalysisState&) {
         bool ok = nl.solve_incremental(5);
         CHECK(ok);
         return nl.get_analysis_state();
     });
 
-    director.add_phase("dynamic", [&](const fall_n::AnalysisState& prev) {
+    director.add_phase("dynamic", [&](const fall_n::solve::AnalysisState& prev) {
         CHECK(prev.displacement != nullptr);
 
         DynA dyn{raw_model};
@@ -240,18 +240,18 @@ TEST_CASE("static preload followed by dynamic excitation") {
 // =============================================================================
 
 TEST_CASE("director aborts after a failing phase") {
-    fall_n::AnalysisDirector director;
+    fall_n::solve::AnalysisDirector director;
 
     // Phase 1: fails (returns nullptr displacement)
-    director.add_phase("failing", [](const fall_n::AnalysisState&) {
-        return fall_n::AnalysisState{};  // displacement == nullptr → failure
+    director.add_phase("failing", [](const fall_n::solve::AnalysisState&) {
+        return fall_n::solve::AnalysisState{};  // displacement == nullptr → failure
     });
 
     // Phase 2: should never run
     bool phase2_ran = false;
-    director.add_phase("skipped", [&](const fall_n::AnalysisState&) {
+    director.add_phase("skipped", [&](const fall_n::solve::AnalysisState&) {
         phase2_ran = true;
-        return fall_n::AnalysisState{};
+        return fall_n::solve::AnalysisState{};
     });
 
     auto report = director.run();
@@ -268,17 +268,17 @@ TEST_CASE("director aborts after a failing phase") {
 // =============================================================================
 
 TEST_CASE("director continues after a failing phase when asked to") {
-    fall_n::AnalysisDirector director;
+    fall_n::solve::AnalysisDirector director;
     director.set_continue_on_failure(true);
 
     // Phase 1: fails
-    director.add_phase("failing", [](const fall_n::AnalysisState&) {
-        return fall_n::AnalysisState{};
+    director.add_phase("failing", [](const fall_n::solve::AnalysisState&) {
+        return fall_n::solve::AnalysisState{};
     });
 
     // Phase 2: succeeds
     NLFixture f;
-    director.add_phase("recovery", [&](const fall_n::AnalysisState&) {
+    director.add_phase("recovery", [&](const fall_n::solve::AnalysisState&) {
         NLA nl{f.model.get()};
         nl.solve_incremental(3);
         return nl.get_analysis_state();
@@ -289,8 +289,8 @@ TEST_CASE("director continues after a failing phase when asked to") {
     REQUIRE(report.phases.size() == 2);
     CHECK(report.num_failed() == 1);
     CHECK(report.num_succeeded() == 1);
-    CHECK(report.phases[0].status == fall_n::PhaseStatus::Failed);
-    CHECK(report.phases[1].status == fall_n::PhaseStatus::Succeeded);
+    CHECK(report.phases[0].status == fall_n::solve::PhaseStatus::Failed);
+    CHECK(report.phases[1].status == fall_n::solve::PhaseStatus::Succeeded);
 }
 
 
@@ -301,9 +301,9 @@ TEST_CASE("director continues after a failing phase when asked to") {
 TEST_CASE("phase gate runs or skips a phase") {
     NLFixture f;
 
-    fall_n::AnalysisDirector director;
+    fall_n::solve::AnalysisDirector director;
 
-    director.add_phase("preload", [&](const fall_n::AnalysisState&) {
+    director.add_phase("preload", [&](const fall_n::solve::AnalysisState&) {
         NLA nl{f.model.get()};
         nl.solve_incremental(3);
         return nl.get_analysis_state();
@@ -314,11 +314,11 @@ TEST_CASE("phase gate runs or skips a phase") {
     bool gated_ran = false;
     director.add_phase(
         "optional_analysis",
-        [&](const fall_n::AnalysisState& prev) {
+        [&](const fall_n::solve::AnalysisState& prev) {
             gated_ran = true;
             return prev;  // just pass through
         },
-        [](const fall_n::PhaseOutcome& prev_outcome) {
+        [](const fall_n::solve::PhaseOutcome& prev_outcome) {
             return prev_outcome.state.time >= 0.9;  // gate: only if p >= 0.9
         });
 
@@ -329,8 +329,8 @@ TEST_CASE("phase gate runs or skips a phase") {
     // A gate that blocks:
     NLFixture f2;
 
-    fall_n::AnalysisDirector director2;
-    director2.add_phase("partial_load", [&](const fall_n::AnalysisState&) {
+    fall_n::solve::AnalysisDirector director2;
+    director2.add_phase("partial_load", [&](const fall_n::solve::AnalysisState&) {
         NLA nl{f2.model.get()};
         nl.begin_incremental(10);
         nl.step_to(0.3);  // only reach p=0.3
@@ -340,18 +340,18 @@ TEST_CASE("phase gate runs or skips a phase") {
     bool blocked_ran = false;
     director2.add_phase(
         "blocked_phase",
-        [&](const fall_n::AnalysisState&) {
+        [&](const fall_n::solve::AnalysisState&) {
             blocked_ran = true;
-            return fall_n::AnalysisState{};
+            return fall_n::solve::AnalysisState{};
         },
-        [](const fall_n::PhaseOutcome& prev) {
+        [](const fall_n::solve::PhaseOutcome& prev) {
             return prev.state.time >= 0.9;  // p=0.3 < 0.9 → skip
         });
 
     auto report2 = director2.run();
     CHECK(!blocked_ran);
     REQUIRE(report2.phases.size() == 2);
-    CHECK(report2.phases[1].status == fall_n::PhaseStatus::Skipped);
+    CHECK(report2.phases[1].status == fall_n::solve::PhaseStatus::Skipped);
 }
 
 
@@ -362,21 +362,21 @@ TEST_CASE("phase gate runs or skips a phase") {
 TEST_CASE("report summary counts succeeded and failed phases") {
     NLFixture f1, f2;
 
-    fall_n::AnalysisDirector director;
+    fall_n::solve::AnalysisDirector director;
     director.set_continue_on_failure(true);
 
-    director.add_phase("ok1", [&](const fall_n::AnalysisState&) {
+    director.add_phase("ok1", [&](const fall_n::solve::AnalysisState&) {
         NLA nl{f1.model.get()};
         nl.solve_incremental(3);
         return nl.get_analysis_state();
     });
 
     // Failing phase
-    director.add_phase("fail", [](const fall_n::AnalysisState&) {
-        return fall_n::AnalysisState{};
+    director.add_phase("fail", [](const fall_n::solve::AnalysisState&) {
+        return fall_n::solve::AnalysisState{};
     });
 
-    director.add_phase("ok2", [&](const fall_n::AnalysisState&) {
+    director.add_phase("ok2", [&](const fall_n::solve::AnalysisState&) {
         NLA nl{f2.model.get()};
         nl.solve_incremental(3);
         return nl.get_analysis_state();
@@ -417,16 +417,16 @@ TEST_CASE("three-phase pipeline") {
     DynA dyn{raw};
     NLA  nl_post{raw};
 
-    fall_n::AnalysisDirector director;
+    fall_n::solve::AnalysisDirector director;
 
     // Phase 1: static preload
-    director.add_phase("preload", [&](const fall_n::AnalysisState&) {
+    director.add_phase("preload", [&](const fall_n::solve::AnalysisState&) {
         nl_pre.solve_incremental(5);
         return nl_pre.get_analysis_state();
     });
 
     // Phase 2: dynamic excitation
-    director.add_phase("excitation", [&](const fall_n::AnalysisState& prev) {
+    director.add_phase("excitation", [&](const fall_n::solve::AnalysisState& prev) {
         if (prev.displacement)
             dyn.set_initial_displacement(prev.displacement);
         dyn.set_time_step(0.01);
@@ -435,7 +435,7 @@ TEST_CASE("three-phase pipeline") {
     });
 
     // Phase 3: static redistribution
-    director.add_phase("redistribution", [&](const fall_n::AnalysisState& prev) {
+    director.add_phase("redistribution", [&](const fall_n::solve::AnalysisState& prev) {
         // The dynamic phase hands over displacement and velocity.
         CHECK(prev.displacement != nullptr);
         CHECK(prev.velocity != nullptr);
@@ -462,8 +462,8 @@ TEST_CASE("three-phase pipeline") {
 TEST_CASE("phase timing is positive for real computation") {
     NLFixture f;
 
-    fall_n::AnalysisDirector director;
-    director.add_phase("timed", [&](const fall_n::AnalysisState&) {
+    fall_n::solve::AnalysisDirector director;
+    director.add_phase("timed", [&](const fall_n::solve::AnalysisState&) {
         NLA nl{f.model.get()};
         nl.solve_incremental(5);
         return nl.get_analysis_state();

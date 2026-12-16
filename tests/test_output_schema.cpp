@@ -67,7 +67,7 @@ template <class Visit>
 void for_each_table(Visit&& visit)
 {
     // analysis
-    visit.template operator()<fall_n::BorderedMixedControlNewtonStatus>("fall_n::BorderedMixedControlNewtonStatus");
+    visit.template operator()<fall_n::solve::bordered::BorderedMixedControlNewtonStatus>("fall_n::BorderedMixedControlNewtonStatus");
     visit.template operator()<fall_n::CondensedTangentStatus>("fall_n::CondensedTangentStatus");
     visit.template operator()<fall_n::CouplingFeedbackSource>("fall_n::CouplingFeedbackSource");
     visit.template operator()<fall_n::CouplingMode>("fall_n::CouplingMode");
@@ -79,10 +79,10 @@ void for_each_table(Visit&& visit)
     visit.template operator()<fall_n::MaterialHistorySeedPolicy>("fall_n::MaterialHistorySeedPolicy");
     visit.template operator()<fall_n::MaterialHistorySiteRole>("fall_n::MaterialHistorySiteRole");
     visit.template operator()<fall_n::MaterialHistoryTransferDirection>("fall_n::MaterialHistoryTransferDirection");
-    visit.template operator()<fall_n::MixedControlArcLengthStatus>("fall_n::MixedControlArcLengthStatus");
+    visit.template operator()<fall_n::solve::MixedControlArcLengthStatus>("fall_n::MixedControlArcLengthStatus");
     visit.template operator()<fall_n::NodalComponent>("fall_n::NodalComponent");
-    visit.template operator()<fall_n::NonlinearLineSearchKind>("fall_n::NonlinearLineSearchKind");
-    visit.template operator()<fall_n::NonlinearSolveMethodKind>("fall_n::NonlinearSolveMethodKind");
+    visit.template operator()<fall_n::solve::NonlinearLineSearchKind>("fall_n::NonlinearLineSearchKind");
+    visit.template operator()<fall_n::solve::NonlinearSolveMethodKind>("fall_n::NonlinearSolveMethodKind");
     visit.template operator()<fall_n::RegularizationPolicyKind>("fall_n::RegularizationPolicyKind");
     visit.template operator()<fall_n::ResponseStatus>("fall_n::ResponseStatus");
     visit.template operator()<fall_n::TangentComputationMode>("fall_n::TangentComputationMode");

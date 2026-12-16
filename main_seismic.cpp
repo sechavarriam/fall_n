@@ -336,7 +336,7 @@ static void run_seismic(Formulation formulation) {
     //    - ParkAngDamageCriterion(eps_u, beta, Fy_cum)
     //    - make_damage_criterion("Custom", [](auto& e, size_t, Vec){...})
     //    - Any subclass of DamageCriterion
-    fall_n::MaxStrainDamageCriterion damage_criterion{EPS_YIELD};
+    fall_n::solve::MaxStrainDamageCriterion damage_criterion{EPS_YIELD};
 
     // ── Fiber classifier (concrete vs steel) ────────────────────
     //  Heuristic: fibers with area < 0.001 m² are rebar (steel);
@@ -352,7 +352,7 @@ static void run_seismic(Formulation formulation) {
         };
 
     // ── Compose observers ───────────────────────────────────────
-    auto observers = fall_n::make_composite_observer<StructuralModel>(
+    auto observers = fall_n::solve::make_composite_observer<StructuralModel>(
         fall_n::ConsoleProgressObserver<StructuralModel>{20},
         fall_n::make_vtk_observer<StructuralModel>(
             OUT, "seismic_building", VTK_INTERVAL, vtk_factory),
@@ -363,7 +363,7 @@ static void run_seismic(Formulation formulation) {
             1  // every step
         },
         fall_n::MaxResponseTracker<StructuralModel>{1},
-        fall_n::DamageTracker<StructuralModel>{damage_criterion, DAMAGE_INTERVAL, 10},
+        fall_n::solve::DamageTracker<StructuralModel>{damage_criterion, DAMAGE_INTERVAL, 10},
         fall_n::FiberHysteresisRecorder<StructuralModel>{
             damage_criterion, fiber_classifier, {}, 5, 1}
     );

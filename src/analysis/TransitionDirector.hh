@@ -53,7 +53,7 @@
 #include "DamageCriterion.hh"
 
 
-namespace fall_n {
+namespace fall_n::solve {
 
 
 // =============================================================================
@@ -314,6 +314,6 @@ void inject_dynamic_state(DynamicAnalysisT& target,
 }
 
 
-} // namespace fall_n
+}  // namespace fall_n::solve
 
 #endif // FALL_N_SRC_ANALYSIS_TRANSITION_DIRECTOR_HH

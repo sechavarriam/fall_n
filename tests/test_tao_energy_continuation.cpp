@@ -15,7 +15,7 @@
 
 #include <cmath>
 
-using fall_n::TaoEnergyContinuation;
+using fall_n::solve::TaoEnergyContinuation;
 
 namespace {
 
@@ -114,7 +114,7 @@ struct DoubleWellBackend {
 }  // namespace
 
 TEST_CASE("quadratic SPD potential is minimised at A^-1 b") {
-    TaoEnergyContinuation<QuadraticBackend> solver(QuadraticBackend{});
+    fall_n::solve::TaoEnergyContinuation<QuadraticBackend> solver(QuadraticBackend{});
     const auto r = solver.advance_to(0.0);
     const PetscScalar* a = nullptr;
     VecGetArrayRead(solver.solution(), &a);
@@ -129,7 +129,7 @@ TEST_CASE("quadratic SPD potential is minimised at A^-1 b") {
 }
 
 TEST_CASE("double well from 0.1 reaches a minimiser and not the maximum") {
-    TaoEnergyContinuation<DoubleWellBackend> solver(DoubleWellBackend{});
+    fall_n::solve::TaoEnergyContinuation<DoubleWellBackend> solver(DoubleWellBackend{});
     Vec s = nullptr;
     VecCreateSeq(PETSC_COMM_SELF, 1, &s);
     set1(s, 0.1);

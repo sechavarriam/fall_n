@@ -46,7 +46,7 @@
 
 namespace fall_n {
 
-template <CheckpointableSteppableSolver MacroSolverT,
+template <solve::CheckpointableSteppableSolver MacroSolverT,
           typename MacroBridgeT,
           LocalModelAdapter LocalModelT,
           typename ExecutorT = SerialExecutor>
@@ -669,7 +669,7 @@ private:
 
     void set_macro_trial_mode_(bool enabled)
     {
-        if constexpr (TrialControllableSolver<MacroSolverT>) {
+        if constexpr (solve::TrialControllableSolver<MacroSolverT>) {
             macro_solver_->set_auto_commit(!enabled);
         }
 
@@ -1250,7 +1250,7 @@ private:
 
     bool perform_iterated_two_way_fe2_()
     {
-        static_assert(TrialControllableSolver<MacroSolverT>,
+        static_assert(solve::TrialControllableSolver<MacroSolverT>,
             "IteratedTwoWayFE2 requires a macro solver with trial-commit control");
 
         if (two_way_failure_recovery_policy_.mode ==
@@ -1349,7 +1349,7 @@ private:
                     {
                         const auto verdict =
                             macro_solver_->step_to(macro_step_target_time);
-                        ok = verdict != StepVerdict::Stop
+                        ok = verdict != solve::StepVerdict::Stop
                             && macro_solver_->current_time()
                                 >= macro_step_target_time - 1.0e-12;
                     } else {
@@ -1813,7 +1813,7 @@ private:
                     if (macro_step_target_time > macro_step_start_time) {
                         const auto verdict =
                             macro_solver_->step_to(macro_step_target_time);
-                        ok = verdict != StepVerdict::Stop &&
+                        ok = verdict != solve::StepVerdict::Stop &&
                             macro_solver_->current_time()
                                 >= macro_step_target_time - 1.0e-12;
                     } else {

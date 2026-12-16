@@ -291,10 +291,10 @@ class BasicNonlinearSubModelEvolver {
     //  The NL analysis + LM solver are built ONCE per evolver (lazily, after
     //  the model exists) and reused; they are torn down with the model and
     //  never moved across evolver instances (hooks capture `this`).
-    using LocalNL = fall_n::NonlinearAnalysis<Policy, KinematicPolicy, NDOF,
+    using LocalNL = NonlinearAnalysis<Policy, KinematicPolicy, NDOF,
                                         MultiElementPolicy>;
     using LocalEnergyEngine =
-        RegularizedNewtonContinuation<NLAnalysisEnergyBackend<LocalNL>>;
+        solve::RegularizedNewtonContinuation<solve::NLAnalysisEnergyBackend<LocalNL>>;
     static_assert(!std::is_move_constructible_v<LocalNL>,
         "NonlinearAnalysis is pinned to its address; keep it behind unique_ptr");
     LocalSolveEngine local_solve_engine_{LocalSolveEngine::Snes};
@@ -431,9 +431,9 @@ class BasicNonlinearSubModelEvolver {
     //  the model state vector and the surrounding evolver ramp keeps its
     //  existing commit/revert/checkpoint discipline (identical to SNES).
 
-    [[nodiscard]] RegularizedNewtonConfig make_engine_config_() const noexcept
+    [[nodiscard]] solve::RegularizedNewtonConfig make_engine_config_() const noexcept
     {
-        RegularizedNewtonConfig cfg{};
+        solve::RegularizedNewtonConfig cfg{};
         cfg.max_newton = snes_max_it_;
         cfg.tol_abs = snes_atol_;         // parity with the SNES tolerances
         cfg.tol_rel = snes_rtol_;
@@ -472,12 +472,12 @@ class BasicNonlinearSubModelEvolver {
         //  control law of the inner analysis only zeroes external forces.
         engine_nl_->begin_incremental(
             1, 0,
-            fall_n::make_control([](double, Vec, Vec f_ext, MixedModel*) {
+            solve::make_control([](double, Vec, Vec f_ext, MixedModel*) {
                 VecSet(f_ext, 0.0);
             }));
 
         engine_lm_ = std::make_unique<LocalEnergyEngine>(
-            NLAnalysisEnergyBackend<LocalNL>{*engine_nl_},
+            solve::NLAnalysisEnergyBackend<LocalNL>{*engine_nl_},
             make_engine_config_());
         engine_reseed_needed_ = true;
     }

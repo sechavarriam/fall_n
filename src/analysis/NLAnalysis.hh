@@ -71,11 +71,11 @@ template <typename MaterialPolicy,
 class NonlinearAnalysis {
 public:
     using analysis_route_tag =
-        fall_n::AnalysisRouteTag<fall_n::AnalysisRouteKind::nonlinear_incremental_newton>;
-    static constexpr fall_n::AnalysisRouteKind analysis_route_kind =
-        fall_n::AnalysisRouteKind::nonlinear_incremental_newton;
-    static constexpr fall_n::AnalysisRouteAuditScope analysis_route_audit_scope =
-        fall_n::canonical_analysis_route_audit_scope(analysis_route_kind);
+        solve::AnalysisRouteTag<solve::AnalysisRouteKind::nonlinear_incremental_newton>;
+    static constexpr solve::AnalysisRouteKind analysis_route_kind =
+        solve::AnalysisRouteKind::nonlinear_incremental_newton;
+    static constexpr solve::AnalysisRouteAuditScope analysis_route_audit_scope =
+        solve::canonical_analysis_route_audit_scope(analysis_route_kind);
 
 private:
     using ModelT = Model<MaterialPolicy, KinematicPolicy, ndofs, ElemPolicy>;
@@ -85,9 +85,9 @@ private:
 public:
     using model_type = ModelT;
     using element_type = ElementT;
-    using NonlinearSolveProfile = fall_n::NonlinearSolveProfile;
-    using IncrementPredictorKind = fall_n::IncrementPredictorKind;
-    using IncrementPredictorSettings = fall_n::IncrementPredictorSettings;
+    using NonlinearSolveProfile = solve::NonlinearSolveProfile;
+    using IncrementPredictorKind = solve::IncrementPredictorKind;
+    using IncrementPredictorSettings = solve::IncrementPredictorSettings;
 
 private:
 
@@ -180,7 +180,7 @@ private:
     // ─── Observer protocol (optional) ─────────────────────────────
     //  Structured alternative to StepCallback, supporting start/step/end
     //  lifecycle events via the AnalysisObserver protocol.
-    fall_n::ObserverCallback<ModelT> observer_{};
+    solve::detail::ObserverCallback<ModelT> observer_{};
 
     // ─── Single-step (incremental) state ──────────────────────────
     //  Persisted between begin_incremental() and subsequent step() calls.
@@ -197,7 +197,7 @@ private:
     IncrementAdaptationSettings increment_adaptation_{};
     double        initial_dp_{0.0};
     int           easy_step_streak_{0};
-    fall_n::StepDirector<ModelT> director_{};
+    solve::StepDirector<ModelT> director_{};
     std::vector<NonlinearSolveProfile> solve_profiles_{};
     IncrementPredictorSettings increment_predictor_{};
     petsc::OwnedVec previous_converged_u_{};
@@ -526,7 +526,7 @@ private:
     [[nodiscard]] const std::vector<NonlinearSolveProfile>&
     active_solve_profiles_() const noexcept
     {
-        return fall_n::active_nonlinear_solve_profiles(solve_profiles_);
+        return solve::detail::active_nonlinear_solve_profiles(solve_profiles_);
     }
 
     void apply_solve_profile_(const NonlinearSolveProfile& profile)
@@ -538,7 +538,7 @@ private:
         const NonlinearSolveProfile& profile,
         SNESConvergedReason reason,
         double residual_norm,
-        const fall_n::NonlinearSolveAttemptAssessment& acceptance)
+        const solve::NonlinearSolveAttemptAssessment& acceptance)
     {
         auto& diag = last_increment_step_diagnostics_;
         diag.solver_profile_attempt_count += 1;
@@ -574,7 +574,7 @@ private:
         diag.last_solver_pc_asm_type =
             profile.linear_tuning.pc_asm_type_enabled
                 ? std::string{
-                      fall_n::asm_type_label(profile.linear_tuning.pc_asm_type)}
+                      solve::detail::asm_type_label(profile.linear_tuning.pc_asm_type)}
                 : std::string{};
         diag.last_solver_petsc_options_prefix =
             profile.linear_tuning.petsc_options_prefix;
@@ -938,11 +938,11 @@ public:
     /// Accepts any observer-like object (CompositeObserver, DynamicObserverList, etc.)
     template <typename Obs>
     void set_observer(Obs& obs) {
-        observer_ = fall_n::make_observer_callback<ModelT>(obs);
+        observer_ = solve::detail::make_observer_callback<ModelT>(obs);
     }
 
     /// Register an ObserverCallback directly.
-    void set_observer(fall_n::ObserverCallback<ModelT> cb) {
+    void set_observer(solve::detail::ObserverCallback<ModelT> cb) {
         observer_ = std::move(cb);
     }
 
@@ -1213,7 +1213,7 @@ public:
         timer_.start("solve");
         SNESConvergedReason reason{SNES_CONVERGED_ITERATING};
         double residual_norm = 0.0;
-        fall_n::NonlinearSolveAttemptAssessment acceptance{};
+        solve::NonlinearSolveAttemptAssessment acceptance{};
         for (const auto& profile : active_solve_profiles_()) {
             apply_solve_profile_(profile);
             FALL_N_PETSC_CHECK(SNESSolve(snes_, nullptr, U));
@@ -1292,7 +1292,7 @@ public:
 
     /// Backward-compatible overload (pure load control).
     bool solve_incremental(int num_steps, int max_bisections = 4) {
-        return solve_incremental(num_steps, max_bisections, LoadControl{});
+        return solve_incremental(num_steps, max_bisections, solve::LoadControl{});
     }
 
     /// Incremental solve with injectable control scheme.
@@ -1304,7 +1304,7 @@ public:
     /// CS must satisfy IncrementalControlPolicy<CS, ModelT>.
     template <typename CS>
     bool solve_incremental(int num_steps, int max_bisections, CS scheme) {
-        static_assert(IncrementalControlPolicy<CS, ModelT>,
+        static_assert(solve::IncrementalControlPolicy<CS, ModelT>,
             "CS must satisfy IncrementalControlPolicy<CS, ModelT>");
 
         begin_incremental(num_steps, max_bisections, std::move(scheme));
@@ -1492,7 +1492,7 @@ private:
             step_callback_(step_count_, p_done_, *model_);
         }
         if (auto_commit_ && observer_.on_step) {
-            fall_n::StepEvent ev{
+            solve::StepEvent ev{
                 static_cast<PetscInt>(step_count_),
                 p_done_,
                 U.get(),
@@ -1584,13 +1584,13 @@ public:
     ///
     /// After begin_incremental(), call step() or step_to(p) to advance.
     void begin_incremental(int num_steps, int max_bisections = 4) {
-        begin_incremental(num_steps, max_bisections, LoadControl{});
+        begin_incremental(num_steps, max_bisections, solve::LoadControl{});
     }
 
     /// Initialize incremental stepping with an injectable control scheme.
     template <typename CS>
     void begin_incremental(int num_steps, int max_bisections, CS scheme) {
-        static_assert(IncrementalControlPolicy<CS, ModelT>,
+        static_assert(solve::IncrementalControlPolicy<CS, ModelT>,
             "CS must satisfy IncrementalControlPolicy<CS, ModelT>");
 
         setup();
@@ -1656,13 +1656,13 @@ public:
     ///   - Continue — reached p_target normally
     ///   - Pause    — a director condition fired before p_target
     ///   - Stop     — divergence or director requested termination
-    fall_n::StepVerdict step_to(double p_target) {
+    solve::StepVerdict step_to(double p_target) {
         return step_to(p_target, director_);
     }
 
     /// Advance until p >= p_target with an explicit director.
-    fall_n::StepVerdict step_to(double p_target,
-                                const fall_n::StepDirector<ModelT>& director)
+    solve::StepVerdict step_to(double p_target,
+                                const solve::StepDirector<ModelT>& director)
     {
         assert(incremental_active_ &&
             "call begin_incremental() before step_to()");
@@ -1677,56 +1677,56 @@ public:
             };
 
             if (!advance_requested_step_(step_target)) {
-                return fall_n::StepVerdict::Stop;
+                return solve::StepVerdict::Stop;
             }
 
             if (director) {
-                fall_n::StepEvent ev{
+                solve::StepEvent ev{
                     static_cast<PetscInt>(step_count_),
                     p_done_,
                     U,
                     nullptr   // no velocity in static analysis
                 };
                 auto verdict = director(ev, *model_);
-                if (verdict != fall_n::StepVerdict::Continue) {
+                if (verdict != solve::StepVerdict::Continue) {
                     return verdict;
                 }
             }
         }
-        return fall_n::StepVerdict::Continue;
+        return solve::StepVerdict::Continue;
     }
 
     /// Advance exactly n load increments, respecting the StepDirector.
-    fall_n::StepVerdict step_n(int n) {
+    solve::StepVerdict step_n(int n) {
         return step_n(n, director_);
     }
 
     /// Advance exactly n load increments with an explicit director.
-    fall_n::StepVerdict step_n(int n,
-                               const fall_n::StepDirector<ModelT>& director)
+    solve::StepVerdict step_n(int n,
+                               const solve::StepDirector<ModelT>& director)
     {
         assert(incremental_active_ &&
             "call begin_incremental() before step_n()");
 
         for (int i = 0; i < n; ++i) {
             if (!step()) {
-                return fall_n::StepVerdict::Stop;
+                return solve::StepVerdict::Stop;
             }
 
             if (director) {
-                fall_n::StepEvent ev{
+                solve::StepEvent ev{
                     static_cast<PetscInt>(step_count_),
                     p_done_,
                     U,
                     nullptr
                 };
                 auto verdict = director(ev, *model_);
-                if (verdict != fall_n::StepVerdict::Continue) {
+                if (verdict != solve::StepVerdict::Continue) {
                     return verdict;
                 }
             }
         }
-        return fall_n::StepVerdict::Continue;
+        return solve::StepVerdict::Continue;
     }
 
 
@@ -1746,7 +1746,7 @@ public:
     // =================================================================
 
     /// Set a persistent StepDirector for step_to() / step_n() calls.
-    void set_director(fall_n::StepDirector<ModelT> dir) {
+    void set_director(solve::StepDirector<ModelT> dir) {
         director_ = std::move(dir);
     }
 
@@ -1783,8 +1783,8 @@ public:
 
     /// Get a snapshot of the current analysis state.
     /// The returned Vecs are borrowed — valid only while this object lives.
-    fall_n::AnalysisState get_analysis_state() const {
-        return fall_n::AnalysisState{
+    solve::AnalysisState get_analysis_state() const {
+        return solve::AnalysisState{
             .displacement = U,
             .velocity     = nullptr,
             .time         = p_done_,

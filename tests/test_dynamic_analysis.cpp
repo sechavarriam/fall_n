@@ -568,10 +568,10 @@ TEST_CASE("PVD writer") {
 
 TEST_CASE("damping assemblers and mass method concepts") {
     // DampingAssembler is a callable
-    DampingAssembler da = damping::rayleigh(1.0, 0.001);
+    fall_n::solve::DampingAssembler da = fall_n::solve::rayleigh(1.0, 0.001);
     CHECK(static_cast<bool>(da));
 
-    DampingAssembler da_none = damping::none();
+    fall_n::solve::DampingAssembler da_none = fall_n::solve::none();
     CHECK(!static_cast<bool>(da_none));
 
     // ContinuumElement has mass methods (compile-time check)

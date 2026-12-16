@@ -36,7 +36,7 @@
 
 #include <fall_n/util/Label.hh>
 
-namespace fall_n {
+namespace fall_n::solve::bordered {
 
 enum class BorderedMixedControlNewtonStatus {
     converged,
@@ -61,6 +61,10 @@ static_assert(fall_n::util::is_complete(labels(BorderedMixedControlNewtonStatus{
 {
     return fall_n::util::to_string(status);
 }
+
+}  // namespace fall_n::solve::bordered
+
+namespace fall_n::solve::bordered::detail {
 
 struct BorderedMixedControlState {
     Eigen::VectorXd unknowns{};
@@ -88,6 +92,10 @@ struct BorderedMixedControlNewtonSettings {
     double merit_decrease{1.0e-4};
 };
 
+}  // namespace fall_n::solve::bordered::detail
+
+namespace fall_n::solve::bordered {
+
 struct BorderedMixedControlNewtonIterationRecord {
     int iteration{0};
     double residual_norm{0.0};
@@ -96,6 +104,10 @@ struct BorderedMixedControlNewtonIterationRecord {
     double load_correction_abs{0.0};
     double line_search_alpha{1.0};
 };
+
+}  // namespace fall_n::solve::bordered
+
+namespace fall_n::solve::bordered::detail {
 
 struct BorderedMixedControlNewtonResult {
     BorderedMixedControlNewtonStatus status{
@@ -113,7 +125,7 @@ struct BorderedMixedControlNewtonResult {
     }
 };
 
-namespace detail {
+
 
 [[nodiscard]] inline bool bordered_eval_has_consistent_dimensions(
     const BorderedMixedControlEvaluation& e,
@@ -135,7 +147,7 @@ namespace detail {
     return e.residual.squaredNorm() + e.constraint * e.constraint;
 }
 
-} // namespace detail
+
 
 template <typename EvaluatorT>
 [[nodiscard]] BorderedMixedControlNewtonResult
@@ -163,7 +175,7 @@ solve_bordered_mixed_control_newton(
 
     for (int iter = 0; iter < settings.max_iterations; ++iter) {
         auto eval = evaluator(result.state);
-        if (!detail::bordered_eval_has_consistent_dimensions(eval, n)) {
+        if (!bordered_eval_has_consistent_dimensions(eval, n)) {
             result.status =
                 BorderedMixedControlNewtonStatus::invalid_evaluation;
             return result;
@@ -216,7 +228,7 @@ solve_bordered_mixed_control_newton(
             // full bordered system J s = -[R; c], so the slope of m along s is
             // 2 [R; c]^T J s = -2 m(0). A trial length a is accepted when
             // m(a) <= (1 - 2 merit_decrease a) m(0).
-            const double old_merit = detail::bordered_merit(eval);
+            const double old_merit = bordered_merit(eval);
             bool accepted = false;
             for (int cutback = 0;
                  cutback <= settings.max_line_search_cutbacks;
@@ -226,11 +238,11 @@ solve_bordered_mixed_control_newton(
                 trial.unknowns += alpha * du;
                 trial.load_parameter += alpha * dlambda;
                 const auto trial_eval = evaluator(trial);
-                if (detail::bordered_eval_has_consistent_dimensions(
+                if (bordered_eval_has_consistent_dimensions(
                         trial_eval, n))
                 {
                     const double trial_merit =
-                        detail::bordered_merit(trial_eval);
+                        bordered_merit(trial_eval);
                     const double target =
                         (1.0 - 2.0 * settings.merit_decrease * alpha) *
                         old_merit;
@@ -282,7 +294,7 @@ solve_bordered_mixed_control_newton(
     }
 
     const auto eval = evaluator(result.state);
-    if (detail::bordered_eval_has_consistent_dimensions(
+    if (bordered_eval_has_consistent_dimensions(
             eval, result.state.unknowns.size()))
     {
         result.residual_norm = eval.residual.norm();
@@ -298,6 +310,6 @@ solve_bordered_mixed_control_newton(
     return result;
 }
 
-} // namespace fall_n
+}  // namespace fall_n::solve::bordered::detail
 
 #endif // FALL_N_SRC_ANALYSIS_BORDERED_MIXED_CONTROL_NEWTON_HH

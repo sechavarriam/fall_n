@@ -42,7 +42,7 @@ run_case_fe2(bool two_way, const std::string& out_dir,
         std::filesystem::create_directories(out_dir + "/vtk");
     }
     std::filesystem::create_directories(out_dir + "/recorders");
-    MaxStrainDamageCriterion damage_crit{EPS_YIELD};
+    solve::MaxStrainDamageCriterion damage_crit{EPS_YIELD};
     FiberHysteresisRecorder<StructModel> hysteresis_rec{
         damage_crit, classify_table_fiber, {}, 5, 1};
     FE2RecorderBuffers recorder_buffers =
@@ -54,7 +54,7 @@ run_case_fe2(bool two_way, const std::string& out_dir,
     auto shell_profile =
         fall_n::reconstruction::ShellThicknessProfile<3>{};
 
-    auto scheme = fall_n::make_control(
+    auto scheme = solve::make_control(
         [&slab_corners, &cfg]
         (double p, Vec /*f_full*/, Vec f_ext, StructModel* m) {
             VecSet(f_ext, 0.0);
@@ -127,7 +127,7 @@ run_case_fe2(bool two_way, const std::string& out_dir,
         const double shear = extract_base_shear_x(model, base_nodes);
         records.push_back({step, p, d, shear});
         hysteresis_rec.on_step(
-            fall_n::StepEvent{step, p, model.displacement(), nullptr}, model);
+            solve::StepEvent{step, p, model.displacement(), nullptr}, model);
         const auto diagnostics = collect_fe2_step_diagnostics(
             model, analysis, damage_crit);
         append_fe2_step_records(

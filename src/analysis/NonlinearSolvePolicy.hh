@@ -15,7 +15,7 @@
 #include "../petsc/PetscRaii.hh"
 #include <fall_n/util/Label.hh>
 
-namespace fall_n {
+namespace fall_n::solve {
 
 // Shared nonlinear-solver declaration surface for both static incremental
 // analyses and PETSc-TS-driven dynamic solves.
@@ -48,6 +48,10 @@ enum class NonlinearLineSearchKind {
     error_oriented
 };
 
+}  // namespace fall_n::solve
+
+namespace fall_n::solve::detail {
+
 // Label of a PETSc ASM type. It is not an overload of to_string: PCASMType
 // lives in the global namespace, so argument-dependent lookup cannot find it.
 [[nodiscard]] constexpr std::string_view asm_type_label(PCASMType type) noexcept
@@ -64,6 +68,10 @@ enum class NonlinearLineSearchKind {
     }
     return "unknown";
 }
+
+}  // namespace fall_n::solve::detail
+
+namespace fall_n::solve {
 
 [[nodiscard]] constexpr std::array<util::Label<NonlinearSolveMethodKind>, 8> labels(NonlinearSolveMethodKind) noexcept
 {
@@ -102,6 +110,10 @@ static_assert(util::is_complete(labels(NonlinearLineSearchKind{})));
 {
     return util::to_string(kind);
 }
+
+}  // namespace fall_n::solve
+
+namespace fall_n::solve::detail {
 
 [[nodiscard]] constexpr const char*
 to_petsc_snes_type(NonlinearSolveMethodKind kind) noexcept
@@ -150,6 +162,10 @@ to_petsc_linesearch_type(NonlinearLineSearchKind kind) noexcept
     }
     return "";
 }
+
+}  // namespace fall_n::solve::detail
+
+namespace fall_n::solve {
 
 enum class IncrementPredictorKind {
     current_state,
@@ -269,7 +285,7 @@ struct NonlinearSolveProfile {
         if (!snes_type_override.empty()) {
             return snes_type_override;
         }
-        return std::string{to_petsc_snes_type(method_kind)};
+        return std::string{detail::to_petsc_snes_type(method_kind)};
     }
 
     [[nodiscard]] std::string resolved_linesearch_type() const
@@ -277,12 +293,16 @@ struct NonlinearSolveProfile {
         if (!linesearch_type_override.empty()) {
             return linesearch_type_override;
         }
-        return std::string{to_petsc_linesearch_type(linesearch_kind)};
+        return std::string{detail::to_petsc_linesearch_type(linesearch_kind)};
     }
 };
 
+}  // namespace fall_n::solve
+
+namespace fall_n {
+
 [[nodiscard]] inline bool profile_uses_factor_preconditioner(
-    const NonlinearSolveProfile& profile) noexcept
+    const solve::NonlinearSolveProfile& profile) noexcept
 {
     return profile.pc_type == PCLU ||
            profile.pc_type == PCCHOLESKY ||
@@ -290,14 +310,22 @@ struct NonlinearSolveProfile {
            profile.pc_type == PCICC;
 }
 
+}  // namespace fall_n
+
+namespace fall_n::solve {
+
 struct NonlinearSolveAttemptAssessment {
     bool accepted{false};
     bool accepted_by_small_residual_policy{false};
     double accepted_function_norm_threshold{0.0};
 };
 
+}  // namespace fall_n::solve
+
+namespace fall_n {
+
 [[nodiscard]] inline double resolve_small_residual_acceptance_threshold(
-    const NonlinearSolveProfile& profile) noexcept
+    const solve::NonlinearSolveProfile& profile) noexcept
 {
     const auto& policy = profile.small_residual_acceptance;
     if (!policy.enabled()) {
@@ -317,9 +345,9 @@ struct NonlinearSolveAttemptAssessment {
     return threshold;
 }
 
-[[nodiscard]] inline NonlinearSolveAttemptAssessment
+[[nodiscard]] inline solve::NonlinearSolveAttemptAssessment
 assess_nonlinear_solve_attempt(
-    const NonlinearSolveProfile& profile,
+    const solve::NonlinearSolveProfile& profile,
     SNESConvergedReason reason,
     double function_norm) noexcept
 {
@@ -348,37 +376,37 @@ assess_nonlinear_solve_attempt(
     return {};
 }
 
-[[nodiscard]] inline NonlinearSolveProfile make_newton_backtracking_profile(
+[[nodiscard]] inline solve::NonlinearSolveProfile make_newton_backtracking_profile(
     std::string label = "newton_backtracking")
 {
-    return NonlinearSolveProfile{
+    return solve::NonlinearSolveProfile{
         .label = std::move(label),
-        .method_kind = NonlinearSolveMethodKind::newton_line_search,
-        .linesearch_kind = NonlinearLineSearchKind::backtracking,
+        .method_kind = solve::NonlinearSolveMethodKind::newton_line_search,
+        .linesearch_kind = solve::NonlinearLineSearchKind::backtracking,
     };
 }
 
-[[nodiscard]] inline NonlinearSolveProfile make_newton_basic_profile(
+[[nodiscard]] inline solve::NonlinearSolveProfile make_newton_basic_profile(
     std::string label = "newton_basic")
 {
-    return NonlinearSolveProfile{
+    return solve::NonlinearSolveProfile{
         .label = std::move(label),
-        .method_kind = NonlinearSolveMethodKind::newton_line_search,
-        .linesearch_kind = NonlinearLineSearchKind::basic,
+        .method_kind = solve::NonlinearSolveMethodKind::newton_line_search,
+        .linesearch_kind = solve::NonlinearLineSearchKind::basic,
     };
 }
 
-[[nodiscard]] inline NonlinearSolveProfile make_newton_l2_profile(
+[[nodiscard]] inline solve::NonlinearSolveProfile make_newton_l2_profile(
     std::string label = "newton_l2")
 {
-    return NonlinearSolveProfile{
+    return solve::NonlinearSolveProfile{
         .label = std::move(label),
-        .method_kind = NonlinearSolveMethodKind::newton_line_search,
-        .linesearch_kind = NonlinearLineSearchKind::l2,
+        .method_kind = solve::NonlinearSolveMethodKind::newton_line_search,
+        .linesearch_kind = solve::NonlinearLineSearchKind::l2,
     };
 }
 
-[[nodiscard]] inline NonlinearSolveProfile make_newton_l2_gmres_asm_profile(
+[[nodiscard]] inline solve::NonlinearSolveProfile make_newton_l2_gmres_asm_profile(
     std::string label = "newton_l2_gmres_asm")
 {
     auto profile = make_newton_l2_profile(std::move(label));
@@ -397,86 +425,90 @@ assess_nonlinear_solve_attempt(
     return profile;
 }
 
-[[nodiscard]] inline NonlinearSolveProfile make_newton_trust_region_profile(
+[[nodiscard]] inline solve::NonlinearSolveProfile make_newton_trust_region_profile(
     std::string label = "newton_trust_region")
 {
-    return NonlinearSolveProfile{
+    return solve::NonlinearSolveProfile{
         .label = std::move(label),
-        .method_kind = NonlinearSolveMethodKind::newton_trust_region,
-        .linesearch_kind = NonlinearLineSearchKind::none,
+        .method_kind = solve::NonlinearSolveMethodKind::newton_trust_region,
+        .linesearch_kind = solve::NonlinearLineSearchKind::none,
     };
 }
 
-[[nodiscard]] inline NonlinearSolveProfile
+[[nodiscard]] inline solve::NonlinearSolveProfile
 make_newton_trust_region_dogleg_profile(
     std::string label = "newton_trust_region_dogleg")
 {
-    return NonlinearSolveProfile{
+    return solve::NonlinearSolveProfile{
         .label = std::move(label),
-        .method_kind = NonlinearSolveMethodKind::newton_trust_region_dogleg,
-        .linesearch_kind = NonlinearLineSearchKind::none,
+        .method_kind = solve::NonlinearSolveMethodKind::newton_trust_region_dogleg,
+        .linesearch_kind = solve::NonlinearLineSearchKind::none,
     };
 }
 
-[[nodiscard]] inline NonlinearSolveProfile
+[[nodiscard]] inline solve::NonlinearSolveProfile
 make_nonlinear_gmres_profile(std::string label = "nonlinear_gmres")
 {
-    return NonlinearSolveProfile{
+    return solve::NonlinearSolveProfile{
         .label = std::move(label),
-        .method_kind = NonlinearSolveMethodKind::nonlinear_gmres,
-        .linesearch_kind = NonlinearLineSearchKind::secant,
+        .method_kind = solve::NonlinearSolveMethodKind::nonlinear_gmres,
+        .linesearch_kind = solve::NonlinearLineSearchKind::secant,
     };
 }
 
-[[nodiscard]] inline NonlinearSolveProfile make_quasi_newton_profile(
+[[nodiscard]] inline solve::NonlinearSolveProfile make_quasi_newton_profile(
     std::string label = "quasi_newton")
 {
-    return NonlinearSolveProfile{
+    return solve::NonlinearSolveProfile{
         .label = std::move(label),
-        .method_kind = NonlinearSolveMethodKind::quasi_newton,
-        .linesearch_kind = NonlinearLineSearchKind::critical_point,
+        .method_kind = solve::NonlinearSolveMethodKind::quasi_newton,
+        .linesearch_kind = solve::NonlinearLineSearchKind::critical_point,
     };
 }
 
-[[nodiscard]] inline NonlinearSolveProfile
+[[nodiscard]] inline solve::NonlinearSolveProfile
 make_nonlinear_conjugate_gradient_profile(
     std::string label = "nonlinear_conjugate_gradient")
 {
-    return NonlinearSolveProfile{
+    return solve::NonlinearSolveProfile{
         .label = std::move(label),
         .method_kind =
-            NonlinearSolveMethodKind::nonlinear_conjugate_gradient,
-        .linesearch_kind = NonlinearLineSearchKind::ncg_linear,
+            solve::NonlinearSolveMethodKind::nonlinear_conjugate_gradient,
+        .linesearch_kind = solve::NonlinearLineSearchKind::ncg_linear,
     };
 }
 
-[[nodiscard]] inline NonlinearSolveProfile make_anderson_profile(
+[[nodiscard]] inline solve::NonlinearSolveProfile make_anderson_profile(
     std::string label = "anderson_acceleration")
 {
-    return NonlinearSolveProfile{
+    return solve::NonlinearSolveProfile{
         .label = std::move(label),
-        .method_kind = NonlinearSolveMethodKind::anderson_acceleration,
-        .linesearch_kind = NonlinearLineSearchKind::basic,
+        .method_kind = solve::NonlinearSolveMethodKind::anderson_acceleration,
+        .linesearch_kind = solve::NonlinearLineSearchKind::basic,
     };
 }
 
-[[nodiscard]] inline NonlinearSolveProfile make_nonlinear_richardson_profile(
+[[nodiscard]] inline solve::NonlinearSolveProfile make_nonlinear_richardson_profile(
     std::string label = "nonlinear_richardson")
 {
-    return NonlinearSolveProfile{
+    return solve::NonlinearSolveProfile{
         .label = std::move(label),
-        .method_kind = NonlinearSolveMethodKind::nonlinear_richardson,
-        .linesearch_kind = NonlinearLineSearchKind::backtracking,
+        .method_kind = solve::NonlinearSolveMethodKind::nonlinear_richardson,
+        .linesearch_kind = solve::NonlinearLineSearchKind::backtracking,
     };
 }
 
-inline const std::vector<NonlinearSolveProfile>&
+inline const std::vector<solve::NonlinearSolveProfile>&
 canonical_default_nonlinear_solve_profiles()
 {
-    static const std::vector<NonlinearSolveProfile> defaults{
+    static const std::vector<solve::NonlinearSolveProfile> defaults{
         make_newton_backtracking_profile()};
     return defaults;
 }
+
+}  // namespace fall_n
+
+namespace fall_n::solve::detail {
 
 inline const std::vector<NonlinearSolveProfile>&
 active_nonlinear_solve_profiles(
@@ -498,11 +530,15 @@ select_nonlinear_solve_profile(
     return active[index];
 }
 
+}  // namespace fall_n::solve::detail
+
+namespace fall_n {
+
 inline void apply_nonlinear_solve_profile(SNES snes,
-                                          const NonlinearSolveProfile& profile);
+                                          const solve::NonlinearSolveProfile& profile);
 
 inline void apply_linear_solver_profile(KSP ksp,
-                                        const NonlinearSolveProfile& profile)
+                                        const solve::NonlinearSolveProfile& profile)
 {
     FALL_N_PETSC_CHECK(KSPSetOptionsPrefix(
         ksp,
@@ -590,7 +626,7 @@ inline void apply_linear_solver_profile(KSP ksp,
 }
 
 inline void apply_nonlinear_solve_profile(SNES snes,
-                                          const NonlinearSolveProfile& profile)
+                                          const solve::NonlinearSolveProfile& profile)
 {
     const auto snes_type = profile.resolved_snes_type();
     const auto linesearch_type = profile.resolved_linesearch_type();

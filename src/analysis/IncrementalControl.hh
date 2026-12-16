@@ -33,7 +33,7 @@
 //
 // =============================================================================
 
-namespace fall_n {
+namespace fall_n::solve {
 
 template <typename S, typename ModelT>
 concept IncrementalControlPolicy = requires(
@@ -412,6 +412,6 @@ struct ArcLengthControl {
 };
 
 
-} // namespace fall_n
+}  // namespace fall_n::solve
 
 #endif // FALL_N_SRC_ANALYSIS_INCREMENTAL_CONTROL_HH

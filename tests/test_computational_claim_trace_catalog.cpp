@@ -106,7 +106,7 @@ constexpr bool nonphysical_baselines_are_linear_reference_slices()
             continue;
         }
 
-        if (row.audit_scope.route_kind != fall_n::AnalysisRouteKind::linear_static ||
+        if (row.audit_scope.route_kind != fall_n::solve::AnalysisRouteKind::linear_static ||
             row.slice_support_level() !=
                 fall_n::ComputationalModelSliceSupportLevel::reference_linear) {
             return false;

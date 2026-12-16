@@ -73,7 +73,7 @@
 
 #include "SteppableSolver.hh"
 
-namespace fall_n {
+namespace fall_n::solve {
 
 
 // =============================================================================
@@ -265,6 +265,6 @@ private:
 };
 
 
-} // namespace fall_n
+}  // namespace fall_n::solve
 
 #endif // FALL_N_SRC_ANALYSIS_ANALYSIS_DIRECTOR_HH

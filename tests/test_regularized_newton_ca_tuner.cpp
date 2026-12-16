@@ -23,9 +23,9 @@
 #include <span>
 #include <vector>
 
-using fall_n::LevenbergMarquardt;
-using fall_n::RegularizedNewtonConfig;
-using fall_n::RegularizedNewtonContinuation;
+using fall_n::solve::LevenbergMarquardt;
+using fall_n::solve::RegularizedNewtonConfig;
+using fall_n::solve::RegularizedNewtonContinuation;
 using fall_n::optim::BoxSpace;
 using fall_n::optim::CulturalAlgorithm;
 using fall_n::optim::CulturalOptions;
@@ -68,9 +68,9 @@ struct CubicBackend {
 };
 
 // Run one continuation step from u0=3.5 with the given (cfg, lm) and return |R|.
-double residual_from_config(const RegularizedNewtonConfig& cfg,
-                            const LevenbergMarquardt& lm) {
-    RegularizedNewtonContinuation<CubicBackend> solver(CubicBackend{}, cfg, lm);
+double residual_from_config(const fall_n::solve::RegularizedNewtonConfig& cfg,
+                            const fall_n::solve::LevenbergMarquardt& lm) {
+    fall_n::solve::RegularizedNewtonContinuation<CubicBackend> solver(CubicBackend{}, cfg, lm);
     Vec s = nullptr; VecCreateSeq(PETSC_COMM_SELF, 1, &s); set1(s, 3.5);
     solver.set_solution(s); VecDestroy(&s);
     solver.advance_to(0.0);
@@ -80,20 +80,20 @@ double residual_from_config(const RegularizedNewtonConfig& cfg,
 // Genome -> (config, LM schedule).
 //   g[0] log10(mu0) in [-4,0]   g[1] grow in [1.5,10]   g[2] drop in [0.05,0.9]
 //   g[3] mu_max_frac in [0.02,2] (the decisive knob)    g[4] stag_max in [4,40]
-void decode(std::span<const double> g, RegularizedNewtonConfig& cfg,
-            LevenbergMarquardt& lm) {
-    cfg = RegularizedNewtonConfig{};
+void decode(std::span<const double> g, fall_n::solve::RegularizedNewtonConfig& cfg,
+            fall_n::solve::LevenbergMarquardt& lm) {
+    cfg = fall_n::solve::RegularizedNewtonConfig{};
     cfg.max_newton  = 200;
     cfg.mu_max_frac = g[3];
     cfg.stag_max    = static_cast<int>(std::lround(g[4]));
-    lm = LevenbergMarquardt{};
+    lm = fall_n::solve::LevenbergMarquardt{};
     lm.mu0  = std::pow(10.0, g[0]);
     lm.grow = g[1];
     lm.drop = g[2];
 }
 
 double objective(std::span<const double> g) {
-    RegularizedNewtonConfig cfg; LevenbergMarquardt lm;
+    fall_n::solve::RegularizedNewtonConfig cfg; fall_n::solve::LevenbergMarquardt lm;
     decode(g, cfg, lm);
     return -residual_from_config(cfg, lm);   // maximise => minimise |R|
 }
@@ -120,14 +120,14 @@ auto run_tuner() {
 
 TEST_CASE("default LM config stalls from u0 = 3.5") {
     const double r_default =
-        residual_from_config(RegularizedNewtonConfig{}, LevenbergMarquardt{});
+        residual_from_config(fall_n::solve::RegularizedNewtonConfig{}, fall_n::solve::LevenbergMarquardt{});
     CHECK(r_default > 1.0e-2);
 }
 
 TEST_CASE("cultural algorithm finds a config that converges from u0 = 3.5") {
     const auto result = run_tuner();
 
-    RegularizedNewtonConfig best_cfg; LevenbergMarquardt best_lm;
+    fall_n::solve::RegularizedNewtonConfig best_cfg; fall_n::solve::LevenbergMarquardt best_lm;
     decode(std::span<const double>(result.best.traits), best_cfg, best_lm);
     INFO("mu0 = " << best_lm.mu0 << ", grow = " << best_lm.grow
          << ", drop = " << best_lm.drop << ", mu_max_frac = " << best_cfg.mu_max_frac
@@ -135,7 +135,7 @@ TEST_CASE("cultural algorithm finds a config that converges from u0 = 3.5") {
 
     CHECK(-result.best.fitness < 1.0e-4);
     // The tuned config uses more regularisation than the default.
-    CHECK(best_cfg.mu_max_frac > RegularizedNewtonConfig{}.mu_max_frac);
+    CHECK(best_cfg.mu_max_frac > fall_n::solve::RegularizedNewtonConfig{}.mu_max_frac);
 }
 
 TEST_CASE("cultural algorithm tuning is deterministic under a fixed seed") {

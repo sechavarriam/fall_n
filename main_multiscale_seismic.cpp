@@ -137,7 +137,7 @@ static constexpr int EVOL_PRINT_INTERVAL = 500;   // progress every 500 steps (=
 static constexpr std::size_t NDOF = 6;
 using StructPolicy = SingleElementPolicy<elem::StructuralElement>;
 using StructModel  = Model<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
-using DynSolver    = fall_n::DynamicAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
+using DynSolver    = DynamicAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
 
 // Concrete beam element type stored inside StructuralElement
 using BeamElemT = elem::Beam<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
@@ -345,15 +345,15 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[6] Setting up damage monitoring and transition director...");
 
-    MaxStrainDamageCriterion damage_crit{EPS_YIELD};
+    solve::MaxStrainDamageCriterion damage_crit{EPS_YIELD};
 
     // DamageTracker observes every step, keeps top-10 ranked elements
-    DamageTracker<StructModel> damage_tracker{damage_crit, 1, 10};
+    solve::DamageTracker<StructModel> damage_tracker{damage_crit, 1, 10};
     solver.set_observer(damage_tracker);
 
     // TransitionDirector pauses at first steel yield (damage_index > 1.0)
     auto [director, transition_report] =
-        make_damage_threshold_director<StructModel>(damage_crit, 1.0);
+        solve::make_damage_threshold_director<StructModel>(damage_crit, 1.0);
 
     std::println("  Criterion  : MaxStrain (eps_ref = {:.6f})", EPS_YIELD);
     std::println("  Threshold  : damage_index > 1.0  (i.e. eps > eps_yield)");
@@ -392,10 +392,10 @@ int main(int argc, char* argv[]) {
     // Wrap director to also print progress every 500 steps
     double peak_damage_global = 0.0;
     double peak_fiber_strain_global = 0.0;
-    fall_n::StepDirector<StructModel> diag_director =
+    solve::StepDirector<StructModel> diag_director =
         [&director, &peak_damage_global, &peak_fiber_strain_global,
          &damage_crit]
-        (const fall_n::StepEvent& ev, const StructModel& model) -> fall_n::StepVerdict
+        (const solve::StepEvent& ev, const StructModel& model) -> solve::StepVerdict
     {
         // Evaluate max damage
         double max_d = 0.0;
@@ -457,7 +457,7 @@ int main(int argc, char* argv[]) {
     std::println("\n[8] Identifying most-damaged elements...");
 
     // Re-evaluate all elements at the current (paused) state to get a fresh ranking
-    std::vector<ElementDamageInfo> current_damages;
+    std::vector<solve::ElementDamageInfo> current_damages;
     current_damages.reserve(model.elements().size());
     for (std::size_t i = 0; i < model.elements().size(); ++i) {
         auto info = damage_crit.evaluate_element(
@@ -638,8 +638,8 @@ int main(int argc, char* argv[]) {
         if (static_cast<double>(t_current) >= T_MAX - 1e-14) break;
 
         // Advance one global time step (empty director → always Continue)
-        auto verdict = solver.step_n(1, fall_n::StepDirector<StructModel>{});
-        if (verdict == fall_n::StepVerdict::Stop) {
+        auto verdict = solver.step_n(1, solve::StepDirector<StructModel>{});
+        if (verdict == solve::StepVerdict::Stop) {
             std::println("  [!] Global solver stopped at t={:.4f} s",
                          static_cast<double>(t_current));
             break;

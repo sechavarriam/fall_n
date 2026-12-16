@@ -283,22 +283,22 @@ TEST_CASE("damping factories return a damping model except none") {
     double alpha = 1.0, beta = 0.001;
     double omega1 = 10.0, omega2 = 50.0, xi = 0.05;
 
-    auto d1 = damping::rayleigh(alpha, beta);
+    auto d1 = fall_n::solve::rayleigh(alpha, beta);
     CHECK(static_cast<bool>(d1));
 
-    auto d2 = damping::rayleigh_from_frequencies(omega1, omega2, xi, xi);
+    auto d2 = fall_n::solve::rayleigh_from_frequencies(omega1, omega2, xi, xi);
     CHECK(static_cast<bool>(d2));
 
-    auto d3 = damping::rayleigh_from_single_ratio(omega1, omega2, xi);
+    auto d3 = fall_n::solve::rayleigh_from_single_ratio(omega1, omega2, xi);
     CHECK(static_cast<bool>(d3));
 
-    auto d4 = damping::mass_proportional(alpha);
+    auto d4 = fall_n::solve::mass_proportional(alpha);
     CHECK(static_cast<bool>(d4));
 
-    auto d5 = damping::stiffness_proportional(beta);
+    auto d5 = fall_n::solve::stiffness_proportional(beta);
     CHECK(static_cast<bool>(d5));
 
-    auto d6 = damping::none();
+    auto d6 = fall_n::solve::none();
     CHECK(!static_cast<bool>(d6));
 }
 

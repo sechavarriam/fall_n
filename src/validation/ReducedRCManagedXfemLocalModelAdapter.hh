@@ -139,7 +139,7 @@ public:
     using XFEMModel =
         Model<mat::Solid3D, kin::SmallStrain, 3, XFEMPolicy>;
     using XFEMAnalysis =
-        fall_n::NonlinearAnalysis<mat::Solid3D,
+        NonlinearAnalysis<mat::Solid3D,
                           kin::SmallStrain,
                           3,
                           XFEMPolicy>;
@@ -590,7 +590,7 @@ public:
                     std::max(1, options_.local_transition_steps);
                 const int max_bisections =
                     std::max(0, options_.local_max_bisections);
-                auto scheme = fall_n::make_control(
+                auto scheme = solve::make_control(
                     [this, start, target](
                         double p, Vec f_full, Vec f_ext, XFEMModel* model) {
                         VecCopy(f_full, f_ext);

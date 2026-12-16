@@ -336,7 +336,7 @@ public:
         // Solver configuration comes from the typed NonlinearSolveProfile that
         // solve_incremental applies on every attempt (newton + backtracking,
         // KSPPREONLY + PCLU); no global PETSc options are mutated here.
-        fall_n::NonlinearAnalysis<Policy, kin::SmallStrain, NDOF> nl{&M};
+        NonlinearAnalysis<Policy, kin::SmallStrain, NDOF> nl{&M};
 
         // Save a snapshot of the full imposed displacement vector
         Vec u_full;
@@ -346,7 +346,7 @@ public:
         constexpr int NUM_STEPS    = 20;
         constexpr int MAX_BISECT   = 8;
 
-        auto displacement_scheme = fall_n::make_control(
+        auto displacement_scheme = solve::make_control(
             [&u_full](double p, Vec /*f_full*/, Vec f_ext, auto* model) {
                 VecSet(f_ext, 0.0);                        // no body forces
                 VecCopy(u_full, model->prescribed()); // restore full BCs
@@ -510,7 +510,7 @@ public:
         // Solver configuration comes from the typed NonlinearSolveProfile that
         // solve_incremental applies on every attempt (newton + backtracking,
         // KSPPREONLY + PCLU); no global PETSc options are mutated here.
-        fall_n::NonlinearAnalysis<Policy, kin::SmallStrain, NDOF,
+        NonlinearAnalysis<Policy, kin::SmallStrain, NDOF,
                           MultiElementPolicy> nl{&M};
 
         if (!sub.rebar_embeddings.empty()) {
@@ -527,7 +527,7 @@ public:
         constexpr int NUM_STEPS  = 20;
         constexpr int MAX_BISECT = 8;
 
-        auto displacement_scheme = fall_n::make_control(
+        auto displacement_scheme = solve::make_control(
             [&u_full](double p, Vec /*f_full*/, Vec f_ext, auto* model) {
                 VecSet(f_ext, 0.0);
                 VecCopy(u_full, model->prescribed());

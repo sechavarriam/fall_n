@@ -51,7 +51,7 @@
 #include <petsc.h>
 
 
-namespace fall_n {
+namespace fall_n::solve {
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  AnalysisEvent — data passed to every observer on each step
@@ -210,6 +210,10 @@ auto make_composite_observer(Observers&&... obs) {
 //  DynamicObserverList (and the legacy MonitorCallback lambda) are convertible
 //  to this via make_observer_callback().
 
+}  // namespace fall_n::solve
+
+namespace fall_n::solve::detail {
+
 template <typename ModelT>
 struct ObserverCallback {
     std::function<void(const ModelT&)>                   on_start;
@@ -229,6 +233,6 @@ ObserverCallback<ModelT> make_observer_callback(Obs& obs) {
 }
 
 
-} // namespace fall_n
+}  // namespace fall_n::solve::detail
 
 #endif // FALL_N_ANALYSIS_OBSERVER_HH

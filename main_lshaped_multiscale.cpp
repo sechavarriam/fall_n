@@ -165,7 +165,7 @@ static constexpr int    COUPLING_START_STEP = 10;      // begin coupling after 1
 static constexpr std::size_t NDOF = 6;
 using StructPolicy = SingleElementPolicy<elem::StructuralElement>;
 using StructModel  = Model<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
-using DynSolver    = fall_n::DynamicAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
+using DynSolver    = DynamicAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
 using BeamElemT    = elem::Beam<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
 using ShellElemT   = elem::MITC4<>;
 
@@ -339,10 +339,10 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[6] Setting up observers...");
 
-    MaxStrainDamageCriterion damage_crit{EPS_YIELD};
+    solve::MaxStrainDamageCriterion damage_crit{EPS_YIELD};
 
     // Damage tracker: keep top-10 elements
-    DamageTracker<StructModel> damage_tracker{damage_crit, 1, 10};
+    solve::DamageTracker<StructModel> damage_tracker{damage_crit, 1, 10};
 
     // Fiber hysteresis recorder: top-5 per material class
     // Classifier: steel fibers have area < 0.001 m² (typical bar ~300 mm²)
@@ -371,7 +371,7 @@ int main(int argc, char* argv[]) {
     NodeRecorder<StructModel> node_rec{disp_channels, 1};
 
     // Composite observer
-    auto composite = make_composite_observer<StructModel>(
+    auto composite = solve::make_composite_observer<StructModel>(
         std::move(damage_tracker), std::move(hysteresis_rec), std::move(node_rec));
     solver.set_observer(composite);
 
@@ -385,7 +385,7 @@ int main(int argc, char* argv[]) {
     std::println("\n[7] Configuring damage-threshold transition director...");
 
     auto [director, transition_report] =
-        make_damage_threshold_director<StructModel>(damage_crit, 1.0);
+        solve::make_damage_threshold_director<StructModel>(damage_crit, 1.0);
 
     std::println("  Criterion  : MaxStrain (ε_ref = {:.6f})", EPS_YIELD);
     std::println("  Threshold  : damage_index > 1.0 (i.e. ε > ε_y)");
@@ -423,9 +423,9 @@ int main(int argc, char* argv[]) {
 
     // Diagnostic wrapper for the transition director
     double peak_damage_global = 0.0;
-    fall_n::StepDirector<StructModel> phase1_director =
+    solve::StepDirector<StructModel> phase1_director =
         [&director, &peak_damage_global, &damage_crit]
-        (const fall_n::StepEvent& ev, const StructModel& m) -> fall_n::StepVerdict
+        (const solve::StepEvent& ev, const StructModel& m) -> solve::StepVerdict
     {
         double max_d = 0.0;
         for (std::size_t e = 0; e < m.elements().size(); ++e) {
@@ -463,7 +463,7 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[9] Identifying most-damaged elements...");
 
-    std::vector<ElementDamageInfo> current_damages;
+    std::vector<solve::ElementDamageInfo> current_damages;
     current_damages.reserve(model.elements().size());
     for (std::size_t i = 0; i < model.elements().size(); ++i) {
         auto info = damage_crit.evaluate_element(

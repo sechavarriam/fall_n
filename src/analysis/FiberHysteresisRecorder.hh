@@ -104,7 +104,7 @@ class FiberHysteresisRecorder {
 
     // ── Configuration ────────────────────────────────────────────
 
-    std::unique_ptr<DamageCriterion>  criterion_;
+    std::unique_ptr<solve::DamageCriterion>  criterion_;
     FiberClassifier                   classifier_;
     std::vector<std::size_t>          target_elements_;
     std::size_t                       top_n_;
@@ -123,7 +123,7 @@ public:
     /// @param top_n           Number of extreme fibers per material class.
     /// @param interval        Recording interval (every N converged steps).
     FiberHysteresisRecorder(
-        const DamageCriterion& criterion,
+        const solve::DamageCriterion& criterion,
         FiberClassifier classifier,
         std::vector<std::size_t> target_elements = {},
         std::size_t top_n = 5,
@@ -151,7 +151,7 @@ public:
         }
     }
 
-    void on_step(const StepEvent& ev, const ModelT& model) {
+    void on_step(const solve::StepEvent& ev, const ModelT& model) {
         if (ev.step % interval_ != 0) return;
 
         const auto& elements = model.elements();

@@ -26,31 +26,31 @@ public:
     bool step()
     {
         return step_to(std::min(p_ + increment_, 1.0)) ==
-               fall_n::StepVerdict::Continue;
+               fall_n::solve::StepVerdict::Continue;
     }
 
-    fall_n::StepVerdict step_to(double target)
+    fall_n::solve::StepVerdict step_to(double target)
     {
         const double dp = target - p_;
         if (dp <= 0.0) {
-            return fall_n::StepVerdict::Continue;
+            return fall_n::solve::StepVerdict::Continue;
         }
         if (dp > fail_above_increment_) {
-            return fall_n::StepVerdict::Stop;
+            return fall_n::solve::StepVerdict::Stop;
         }
         p_ = target;
         ++step_;
-        return fall_n::StepVerdict::Continue;
+        return fall_n::solve::StepVerdict::Continue;
     }
 
-    fall_n::StepVerdict step_n(int n)
+    fall_n::solve::StepVerdict step_n(int n)
     {
         for (int i = 0; i < n; ++i) {
             if (!step()) {
-                return fall_n::StepVerdict::Stop;
+                return fall_n::solve::StepVerdict::Stop;
             }
         }
-        return fall_n::StepVerdict::Continue;
+        return fall_n::solve::StepVerdict::Continue;
     }
 
     [[nodiscard]] double current_time() const noexcept { return p_; }
@@ -83,7 +83,7 @@ private:
     double fail_above_increment_{0.20};
 };
 
-static_assert(fall_n::CheckpointableSteppableSolver<FakeMixedControlSolver>);
+static_assert(fall_n::solve::CheckpointableSteppableSolver<FakeMixedControlSolver>);
 
 } // namespace
 
@@ -97,17 +97,17 @@ TEST_CASE("mixed arc length rejects large observable jumps") {
         const double p = solver.current_time();
         const double snap_like_reaction =
             p < 0.48 ? p : p + 3.0 * (p - 0.48);
-        return fall_n::MixedControlArcLengthObservation{
+        return fall_n::solve::MixedControlArcLengthObservation{
             .control = 200.0 * p,
             .reaction = snap_like_reaction,
             .internal = std::max(0.0, p - 0.48)};
     };
 
     const auto result =
-        fall_n::run_mixed_control_arc_length_continuation(
+        fall_n::solve::run_mixed_control_arc_length_continuation(
             solver,
             sampler,
-            fall_n::MixedControlArcLengthSettings{
+            fall_n::solve::MixedControlArcLengthSettings{
                 .target_p = 1.0,
                 .initial_increment = 0.20,
                 .min_increment = 1.0e-4,
@@ -123,7 +123,7 @@ TEST_CASE("mixed arc length rejects large observable jumps") {
                     .control = 1.0,
                     .reaction = 1.0,
                     .internal = 0.0}},
-            [&](const fall_n::MixedControlArcLengthStepRecord& record) {
+            [&](const fall_n::solve::MixedControlArcLengthStepRecord& record) {
                 ++accepted_callback_count;
                 accepted_targets.push_back(record.p_accepted);
             });

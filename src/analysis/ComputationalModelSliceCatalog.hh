@@ -46,15 +46,15 @@ using continuum_updated_lagrangian_model =
     Model<continuum_material_policy, kin::UpdatedLagrangian, continuum_ndofs>;
 
 using continuum_linear_analysis =
-    fall_n::LinearAnalysis<continuum_material_policy, kin::SmallStrain, continuum_ndofs>;
+    LinearAnalysis<continuum_material_policy, kin::SmallStrain, continuum_ndofs>;
 using continuum_total_lagrangian_newton =
-    fall_n::NonlinearAnalysis<continuum_material_policy, kin::TotalLagrangian, continuum_ndofs>;
+    NonlinearAnalysis<continuum_material_policy, kin::TotalLagrangian, continuum_ndofs>;
 using continuum_updated_lagrangian_newton =
-    fall_n::NonlinearAnalysis<continuum_material_policy, kin::UpdatedLagrangian, continuum_ndofs>;
+    NonlinearAnalysis<continuum_material_policy, kin::UpdatedLagrangian, continuum_ndofs>;
 using continuum_total_lagrangian_dynamics =
-    fall_n::DynamicAnalysis<continuum_material_policy, kin::TotalLagrangian>;
+    DynamicAnalysis<continuum_material_policy, kin::TotalLagrangian>;
 using continuum_total_lagrangian_arc_length =
-    ArcLengthSolver<continuum_material_policy, kin::TotalLagrangian>;
+    solve::ArcLengthSolver<continuum_material_policy, kin::TotalLagrangian>;
 
 using beam_small_rotation_element =
     elem::Beam<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
@@ -67,9 +67,9 @@ using beam_small_rotation_model =
 using beam_corotational_model =
     Model<mat::Timoshenko3D, kin::beam::Corotational, 6, beam_corotational_policy>;
 using beam_small_rotation_linear =
-    fall_n::LinearAnalysis<mat::Timoshenko3D, kin::beam::SmallRotation, 6, beam_small_rotation_policy>;
+    LinearAnalysis<mat::Timoshenko3D, kin::beam::SmallRotation, 6, beam_small_rotation_policy>;
 using beam_corotational_newton =
-    fall_n::NonlinearAnalysis<mat::Timoshenko3D, kin::beam::Corotational, 6, beam_corotational_policy>;
+    NonlinearAnalysis<mat::Timoshenko3D, kin::beam::Corotational, 6, beam_corotational_policy>;
 
 using shell_small_rotation_element = elem::MITC4<>;
 using shell_corotational_element = elem::MITC4<mat::Shell3D, fall_n::kin::shell::detail::Corotational>;
@@ -80,9 +80,9 @@ using shell_small_rotation_model =
 using shell_corotational_model =
     Model<mat::Shell3D, kin::shell::detail::Corotational, 6, shell_corotational_policy>;
 using shell_small_rotation_linear =
-    fall_n::LinearAnalysis<mat::Shell3D, kin::shell::SmallRotation, 6, shell_small_rotation_policy>;
+    LinearAnalysis<mat::Shell3D, kin::shell::SmallRotation, 6, shell_small_rotation_policy>;
 using shell_corotational_newton =
-    fall_n::NonlinearAnalysis<mat::Shell3D, kin::shell::detail::Corotational, 6, shell_corotational_policy>;
+    NonlinearAnalysis<mat::Shell3D, kin::shell::detail::Corotational, 6, shell_corotational_policy>;
 
 } // namespace representative_model_solver_slices
 

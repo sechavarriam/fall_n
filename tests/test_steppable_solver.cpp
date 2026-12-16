@@ -55,7 +55,7 @@ using ModelTL = fall_n::Model<Policy, fall_n::kin::TotalLagrangian, NDOF>;
 using ModelUL = fall_n::Model<Policy, fall_n::kin::UpdatedLagrangian, NDOF>;
 using DynA   = fall_n::DynamicAnalysis<Policy>;
 using DynTL  = fall_n::DynamicAnalysis<Policy, fall_n::kin::TotalLagrangian>;
-using ArcTL  = fall_n::ArcLengthSolver<Policy, fall_n::kin::TotalLagrangian>;
+using ArcTL  = fall_n::solve::ArcLengthSolver<Policy, fall_n::kin::TotalLagrangian>;
 
 using ContSmallElem = fall_n::elem::Continuum<Policy, NDOF, fall_n::kin::SmallStrain>;
 using ContTLElem    = fall_n::elem::Continuum<Policy, NDOF, fall_n::kin::TotalLagrangian>;
@@ -167,42 +167,42 @@ struct ArcFixture {
 // The static_asserts carry these checks; each CHECK(true) marks a group that compiled.
 TEST_CASE("solver, element and model types satisfy the audited concepts") {
     // NonlinearAnalysis
-    static_assert(fall_n::SteppableSolver<NLA>,
+    static_assert(fall_n::solve::SteppableSolver<NLA>,
         "NonlinearAnalysis must satisfy SteppableSolver");
     CHECK(true);
 
     // DynamicAnalysis
-    static_assert(fall_n::SteppableSolver<DynA>,
+    static_assert(fall_n::solve::SteppableSolver<DynA>,
         "DynamicAnalysis must satisfy SteppableSolver");
     CHECK(true);
 
-    static_assert(fall_n::AnalysisRouteTaggedSolver<LinA>);
-    static_assert(fall_n::AnalysisRouteTaggedSolver<NLA>);
-    static_assert(fall_n::AnalysisRouteTaggedSolver<NLA_TL>);
-    static_assert(fall_n::AnalysisRouteTaggedSolver<DynA>);
-    static_assert(fall_n::AnalysisRouteTaggedSolver<DynTL>);
-    static_assert(fall_n::AnalysisRouteTaggedSolver<ArcTL>);
-    static_assert(fall_n::solver_analysis_route_kind_v<LinA> ==
-                  fall_n::AnalysisRouteKind::linear_static);
-    static_assert(fall_n::solver_analysis_route_kind_v<NLA> ==
-                  fall_n::AnalysisRouteKind::nonlinear_incremental_newton);
-    static_assert(fall_n::solver_analysis_route_kind_v<DynTL> ==
-                  fall_n::AnalysisRouteKind::implicit_second_order_dynamics);
-    static_assert(fall_n::solver_analysis_route_kind_v<ArcTL> ==
-                  fall_n::AnalysisRouteKind::arc_length_continuation);
-    static_assert(fall_n::solver_analysis_route_audit_scope_v<NLA_TL>.supports_checkpoint_restart);
-    static_assert(!fall_n::solver_analysis_route_audit_scope_v<ArcTL>.supports_checkpoint_restart);
+    static_assert(fall_n::solve::AnalysisRouteTaggedSolver<LinA>);
+    static_assert(fall_n::solve::AnalysisRouteTaggedSolver<NLA>);
+    static_assert(fall_n::solve::AnalysisRouteTaggedSolver<NLA_TL>);
+    static_assert(fall_n::solve::AnalysisRouteTaggedSolver<DynA>);
+    static_assert(fall_n::solve::AnalysisRouteTaggedSolver<DynTL>);
+    static_assert(fall_n::solve::AnalysisRouteTaggedSolver<ArcTL>);
+    static_assert(fall_n::solve::solver_analysis_route_kind_v<LinA> ==
+                  fall_n::solve::AnalysisRouteKind::linear_static);
+    static_assert(fall_n::solve::solver_analysis_route_kind_v<NLA> ==
+                  fall_n::solve::AnalysisRouteKind::nonlinear_incremental_newton);
+    static_assert(fall_n::solve::solver_analysis_route_kind_v<DynTL> ==
+                  fall_n::solve::AnalysisRouteKind::implicit_second_order_dynamics);
+    static_assert(fall_n::solve::solver_analysis_route_kind_v<ArcTL> ==
+                  fall_n::solve::AnalysisRouteKind::arc_length_continuation);
+    static_assert(fall_n::solve::solver_analysis_route_audit_scope_v<NLA_TL>.supports_checkpoint_restart);
+    static_assert(!fall_n::solve::solver_analysis_route_audit_scope_v<ArcTL>.supports_checkpoint_restart);
     static_assert(representative_family_formulation_analysis_route_audit_table.size() == 9);
     static_assert(fall_n::canonical_representative_analysis_route_support_count_v<
-                      fall_n::AnalysisRouteSupportLevel::reference_baseline> == 2);
+                      fall_n::solve::AnalysisRouteSupportLevel::reference_baseline> == 2);
     static_assert(fall_n::canonical_representative_analysis_route_support_count_v<
-                      fall_n::AnalysisRouteSupportLevel::implemented> == 2);
+                      fall_n::solve::AnalysisRouteSupportLevel::implemented> == 2);
     static_assert(fall_n::canonical_representative_analysis_route_support_count_v<
-                      fall_n::AnalysisRouteSupportLevel::partial> == 4);
+                      fall_n::solve::AnalysisRouteSupportLevel::partial> == 4);
     static_assert(fall_n::canonical_representative_analysis_route_support_count_v<
-                      fall_n::AnalysisRouteSupportLevel::interface_declared> == 1);
+                      fall_n::solve::AnalysisRouteSupportLevel::interface_declared> == 1);
     static_assert(fall_n::canonical_representative_analysis_route_support_count_v<
-                      fall_n::AnalysisRouteSupportLevel::unavailable> == 0);
+                      fall_n::solve::AnalysisRouteSupportLevel::unavailable> == 0);
     static_assert(
         fall_n::canonical_representative_analysis_routes_requiring_scope_disclaimer_v ==
         5);
@@ -314,11 +314,11 @@ TEST_CASE("solver, element and model types satisfy the audited concepts") {
     static_assert(representative_computational_slice_matrix[1].family_support_level() ==
                   fall_n::kin::FamilyFormulationSupportLevel::reference_baseline);
     static_assert(representative_computational_slice_matrix[1].route_support_level() ==
-                  fall_n::AnalysisRouteSupportLevel::reference_baseline);
+                  fall_n::solve::AnalysisRouteSupportLevel::reference_baseline);
     static_assert(representative_computational_slice_matrix[1].slice_support_level() ==
                   fall_n::ComputationalModelSliceSupportLevel::reference_geometric_nonlinearity);
     static_assert(representative_computational_slice_matrix[3].route_support_level() ==
-                  fall_n::AnalysisRouteSupportLevel::interface_declared);
+                  fall_n::solve::AnalysisRouteSupportLevel::interface_declared);
     static_assert(representative_computational_slice_matrix[3].requires_scope_disclaimer());
     static_assert(representative_computational_slice_matrix[6].family_support_level() ==
                   fall_n::kin::FamilyFormulationSupportLevel::reference_baseline);
@@ -423,12 +423,12 @@ TEST_CASE("nonlinear analysis step_n advances n increments") {
     nl.begin_incremental(10);  // dp = 0.1
 
     auto verdict = nl.step_n(5);
-    CHECK(verdict == fall_n::StepVerdict::Continue);
+    CHECK(verdict == fall_n::solve::StepVerdict::Continue);
     CHECK(nl.current_step() == 5);
     CHECK(std::abs(nl.current_time() - 0.5) < 1e-12);
 
     verdict = nl.step_n(5);
-    CHECK(verdict == fall_n::StepVerdict::Continue);
+    CHECK(verdict == fall_n::solve::StepVerdict::Continue);
     CHECK(nl.current_step() == 10);
     CHECK(std::abs(nl.current_time() - 1.0) < 1e-12);
 }
@@ -444,12 +444,12 @@ TEST_CASE("nonlinear analysis step_to advances to a control parameter") {
     nl.begin_incremental(10);  // dp = 0.1
 
     auto verdict = nl.step_to(0.3);
-    CHECK(verdict == fall_n::StepVerdict::Continue);
+    CHECK(verdict == fall_n::solve::StepVerdict::Continue);
     CHECK(nl.current_step() == 3);
     CHECK(std::abs(nl.current_time() - 0.3) < 1e-12);
 
     verdict = nl.step_to(1.0);
-    CHECK(verdict == fall_n::StepVerdict::Continue);
+    CHECK(verdict == fall_n::solve::StepVerdict::Continue);
     CHECK(nl.current_step() == 10);
     CHECK(std::abs(nl.current_time() - 1.0) < 1e-12);
 }
@@ -465,20 +465,20 @@ TEST_CASE("nonlinear analysis pauses at requested times") {
     nl.begin_incremental(10);  // dp = 0.1
 
     // Pause at p = 0.3 and p = 0.7
-    auto dir = fall_n::step_director::pause_at_times<ModelT>({0.3, 0.7});
+    auto dir = fall_n::solve::pause_at_times<ModelT>({0.3, 0.7});
 
     auto verdict = nl.step_to(1.0, dir);
-    CHECK(verdict == fall_n::StepVerdict::Pause);
+    CHECK(verdict == fall_n::solve::StepVerdict::Pause);
     CHECK(std::abs(nl.current_time() - 0.3) < 1e-12);
 
     // Resume
     verdict = nl.step_to(1.0, dir);
-    CHECK(verdict == fall_n::StepVerdict::Pause);
+    CHECK(verdict == fall_n::solve::StepVerdict::Pause);
     CHECK(std::abs(nl.current_time() - 0.7) < 1e-12);
 
     // Resume to completion
     verdict = nl.step_to(1.0, dir);
-    CHECK(verdict == fall_n::StepVerdict::Continue);
+    CHECK(verdict == fall_n::solve::StepVerdict::Continue);
     CHECK(std::abs(nl.current_time() - 1.0) < 1e-12);
 }
 
@@ -493,13 +493,13 @@ TEST_CASE("nonlinear analysis pauses on a custom condition") {
     nl.begin_incremental(10);  // dp = 0.1
 
     // Pause when step count reaches 4
-    auto dir = fall_n::step_director::pause_on(
-        [](const fall_n::StepEvent& ev, [[maybe_unused]] const ModelT&) {
+    auto dir = fall_n::solve::pause_on(
+        [](const fall_n::solve::StepEvent& ev, [[maybe_unused]] const ModelT&) {
             return ev.step >= 4;
         });
 
     auto verdict = nl.step_to(1.0, dir);
-    CHECK(verdict == fall_n::StepVerdict::Pause);
+    CHECK(verdict == fall_n::solve::StepVerdict::Pause);
     CHECK(nl.current_step() == 4);
 }
 
@@ -535,7 +535,7 @@ TEST_CASE("nonlinear analysis step_to clamps the target under a large increment"
     nl.set_increment_size(0.25);
 
     const auto verdict = nl.step_to(0.3);
-    CHECK(verdict == fall_n::StepVerdict::Continue);
+    CHECK(verdict == fall_n::solve::StepVerdict::Continue);
     // No overshoot of the requested target, in as many logical steps as needed.
     CHECK(std::abs(nl.current_time() - 0.3) < 1e-12);
     CHECK(nl.current_step() == 2);

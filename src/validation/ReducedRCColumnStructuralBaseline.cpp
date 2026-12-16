@@ -403,7 +403,7 @@ template <typename AnalysisT, typename SchemeT>
 
         nl.set_increment_size(delta);
         const auto verdict = nl.step_to(target);
-        if (verdict != fall_n::StepVerdict::Continue) {
+        if (verdict != solve::StepVerdict::Continue) {
             return {
                 .success = false,
                 .failed_runtime_step = runtime_step,
@@ -1368,7 +1368,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
     }
 
     using AnalysisT =
-        fall_n::NonlinearAnalysis<mat::Timoshenko3D,
+        NonlinearAnalysis<mat::Timoshenko3D,
                           kin::SmallStrain,
                           kReducedRCColumnNDoF,
                           BeamPolicy>;
@@ -1698,7 +1698,7 @@ run_reduced_rc_column_small_strain_beam_case_impl(
                 actual_tip_lateral_displacement);
     });
 
-    auto scheme = fall_n::make_control(
+    auto scheme = solve::make_control(
         [top_node, &cfg, &spec, control_path](
             double runtime_p, Vec f_full, Vec f_ext, BeamModel* m) {
             const double lateral_p = control_path.lateral_progress(runtime_p);

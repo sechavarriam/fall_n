@@ -145,7 +145,7 @@ static constexpr int    COUPLING_START_STEP = 3;
 static constexpr std::size_t NDOF = 6;
 using StructPolicy = SingleElementPolicy<elem::StructuralElement>;
 using StructModel  = Model<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
-using DynSolver    = fall_n::DynamicAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
+using DynSolver    = DynamicAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
 using BeamElemT    = elem::Beam<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
 using ShellElemT   = elem::MITC16<>;
 
@@ -354,8 +354,8 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[7] Setting up observers...");
 
-    MaxStrainDamageCriterion damage_crit{EPS_YIELD};
-    DamageTracker<StructModel> damage_tracker{damage_crit, 1, 4};
+    solve::MaxStrainDamageCriterion damage_crit{EPS_YIELD};
+    solve::DamageTracker<StructModel> damage_tracker{damage_crit, 1, 4};
 
     auto fiber_classifier = [](std::size_t, std::size_t, std::size_t,
                                double, double, double area) -> FiberMaterialClass {
@@ -374,7 +374,7 @@ int main(int argc, char* argv[]) {
     }
     NodeRecorder<StructModel> node_rec{disp_channels, 1};
 
-    auto composite = make_composite_observer<StructModel>(
+    auto composite = solve::make_composite_observer<StructModel>(
         std::move(damage_tracker), std::move(hysteresis_rec), std::move(node_rec));
     solver.set_observer(composite);
 
@@ -388,7 +388,7 @@ int main(int argc, char* argv[]) {
     std::println("\n[8] Configuring transition director...");
 
     auto [director, transition_report] =
-        make_damage_threshold_director<StructModel>(damage_crit, 0.05);
+        solve::make_damage_threshold_director<StructModel>(damage_crit, 0.05);
 
     std::println("  Criterion  : MaxStrain (\u03b5_ref = {:.6f})", EPS_YIELD);
     std::println("  Threshold  : damage_index > 0.05");
@@ -437,9 +437,9 @@ int main(int argc, char* argv[]) {
     }
 
     double peak_damage_global = 0.0;
-    fall_n::StepDirector<StructModel> phase1_director =
+    solve::StepDirector<StructModel> phase1_director =
         [&director, &peak_damage_global, &damage_crit, &global_csv]
-        (const fall_n::StepEvent& ev, const StructModel& m) -> fall_n::StepVerdict
+        (const solve::StepEvent& ev, const StructModel& m) -> solve::StepVerdict
     {
         double max_d = 0.0;
         for (std::size_t e = 0; e < m.elements().size(); ++e) {
@@ -506,7 +506,7 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[10] Identifying critical column elements...");
 
-    std::vector<ElementDamageInfo> current_damages;
+    std::vector<solve::ElementDamageInfo> current_damages;
     current_damages.reserve(model.elements().size());
     for (std::size_t i = 0; i < model.elements().size(); ++i) {
         auto info = damage_crit.evaluate_element(

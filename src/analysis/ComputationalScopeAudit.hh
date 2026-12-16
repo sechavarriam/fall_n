@@ -57,11 +57,11 @@ struct ElementAnalysisRouteAuditScope {
         kin::ElementFamilyKind::continuum_solid_3d};
     kin::FormulationKind formulation_kind{
         kin::FormulationKind::small_strain};
-    AnalysisRouteKind route_kind{AnalysisRouteKind::linear_static};
+    solve::AnalysisRouteKind route_kind{solve::AnalysisRouteKind::linear_static};
 
     kin::FamilyFormulationAuditScope family_formulation_scope{};
-    AnalysisRouteAuditScope route_scope{};
-    FamilyFormulationAnalysisRouteAuditScope family_formulation_route_scope{};
+    solve::AnalysisRouteAuditScope route_scope{};
+    solve::FamilyFormulationAnalysisRouteAuditScope family_formulation_route_scope{};
 
     bool element_declares_runtime_path{false};
     bool solver_declares_runtime_path{false};
@@ -75,7 +75,7 @@ struct ElementAnalysisRouteAuditScope {
     }
 
     [[nodiscard]] constexpr bool is_reference_linear_pair() const noexcept {
-        return route_kind == AnalysisRouteKind::linear_static &&
+        return route_kind == solve::AnalysisRouteKind::linear_static &&
                family_formulation_scope.default_linear_reference_path &&
                family_formulation_route_scope.is_reference_route_for_scope() &&
                supports_normatively();
@@ -95,50 +95,50 @@ struct ElementAnalysisRouteAuditScope {
     }
 };
 
-template <AuditedFiniteElementType ElementT, AnalysisRouteTaggedSolver SolverT>
+template <AuditedFiniteElementType ElementT, solve::AnalysisRouteTaggedSolver SolverT>
 [[nodiscard]] constexpr ElementAnalysisRouteAuditScope
 canonical_element_solver_audit_scope() noexcept
 {
     constexpr auto family = element_family_kind_v<ElementT>;
     constexpr auto formulation = element_formulation_kind_v<ElementT>;
-    constexpr auto route = solver_analysis_route_kind_v<SolverT>;
+    constexpr auto route = solve::solver_analysis_route_kind_v<SolverT>;
 
     return {
         .element_family = family,
         .formulation_kind = formulation,
         .route_kind = route,
         .family_formulation_scope = element_family_formulation_audit_scope_v<ElementT>,
-        .route_scope = solver_analysis_route_audit_scope_v<SolverT>,
+        .route_scope = solve::solver_analysis_route_audit_scope_v<SolverT>,
         .family_formulation_route_scope =
-            canonical_family_formulation_analysis_route_audit_scope(
+            solve::canonical_family_formulation_analysis_route_audit_scope(
                 family, formulation, route),
         .element_declares_runtime_path =
             element_family_formulation_audit_scope_v<ElementT>.has_runtime_path,
         .solver_declares_runtime_path =
-            solver_analysis_route_audit_scope_v<SolverT>.has_runtime_path
+            solve::solver_analysis_route_audit_scope_v<SolverT>.has_runtime_path
     };
 }
 
-template <AuditedFiniteElementType ElementT, AnalysisRouteTaggedSolver SolverT>
+template <AuditedFiniteElementType ElementT, solve::AnalysisRouteTaggedSolver SolverT>
 inline constexpr ElementAnalysisRouteAuditScope canonical_element_solver_audit_scope_v =
     canonical_element_solver_audit_scope<ElementT, SolverT>();
 
 template <typename ElementT, typename SolverT>
 concept NormativelySupportedSolverElementPair =
     AuditedFiniteElementType<ElementT> &&
-    AnalysisRouteTaggedSolver<SolverT> &&
+    solve::AnalysisRouteTaggedSolver<SolverT> &&
     canonical_element_solver_audit_scope_v<ElementT, SolverT>.supports_normatively();
 
 template <typename ElementT, typename SolverT>
 concept ReferenceLinearSolverElementPair =
     AuditedFiniteElementType<ElementT> &&
-    AnalysisRouteTaggedSolver<SolverT> &&
+    solve::AnalysisRouteTaggedSolver<SolverT> &&
     canonical_element_solver_audit_scope_v<ElementT, SolverT>.is_reference_linear_pair();
 
 template <typename ElementT, typename SolverT>
 concept ReferenceGeometricNonlinearitySolverElementPair =
     AuditedFiniteElementType<ElementT> &&
-    AnalysisRouteTaggedSolver<SolverT> &&
+    solve::AnalysisRouteTaggedSolver<SolverT> &&
     canonical_element_solver_audit_scope_v<ElementT, SolverT>.is_reference_geometric_nonlinearity_pair();
 
 } // namespace fall_n

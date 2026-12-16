@@ -149,7 +149,7 @@ struct ComputationalVariationalSliceAuditScope {
         kin::ElementFamilyKind::continuum_solid_3d};
     kin::FormulationKind formulation_kind{
         kin::FormulationKind::small_strain};
-    AnalysisRouteKind route_kind{AnalysisRouteKind::linear_static};
+    solve::AnalysisRouteKind route_kind{solve::AnalysisRouteKind::linear_static};
 
     ComputationalModelSliceAuditScope model_solver_slice{};
     kin::DiscreteVariationalSemantics discrete_variational_semantics{};
@@ -231,7 +231,7 @@ canonical_computational_variational_slice_audit_scope() noexcept
 
     constexpr auto element_family = CleanModel::element_family_kind;
     constexpr auto formulation_kind = CleanModel::formulation_kind;
-    constexpr auto route_kind = solver_analysis_route_kind_v<CleanSolver>;
+    constexpr auto route_kind = solve::solver_analysis_route_kind_v<CleanSolver>;
 
     const auto model_solver_slice =
         canonical_model_solver_slice_audit_scope<ModelT, SolverT>();
@@ -281,7 +281,7 @@ canonical_computational_variational_slice_audit_scope() noexcept
         };
 
     switch (route_kind) {
-        case AnalysisRouteKind::linear_static:
+        case solve::AnalysisRouteKind::linear_static:
             return make_scope(
                 GlobalResidualOperatorKind::static_equilibrium,
                 GlobalTangentOperatorKind::linear_or_static_consistent_tangent,
@@ -295,7 +295,7 @@ canonical_computational_variational_slice_audit_scope() noexcept
                 false,
                 false);
 
-        case AnalysisRouteKind::nonlinear_incremental_newton:
+        case solve::AnalysisRouteKind::nonlinear_incremental_newton:
             return make_scope(
                 GlobalResidualOperatorKind::incremental_static_equilibrium,
                 GlobalTangentOperatorKind::monolithic_incremental_consistent_tangent,
@@ -312,7 +312,7 @@ canonical_computational_variational_slice_audit_scope() noexcept
                 false,
                 false);
 
-        case AnalysisRouteKind::implicit_second_order_dynamics:
+        case solve::AnalysisRouteKind::implicit_second_order_dynamics:
             return make_scope(
                 GlobalResidualOperatorKind::second_order_dynamic_equilibrium,
                 GlobalTangentOperatorKind::effective_mass_damping_stiffness_tangent,
@@ -329,7 +329,7 @@ canonical_computational_variational_slice_audit_scope() noexcept
                 true,
                 false);
 
-        case AnalysisRouteKind::arc_length_continuation:
+        case solve::AnalysisRouteKind::arc_length_continuation:
             return make_scope(
                 GlobalResidualOperatorKind::arc_length_augmented_equilibrium,
                 GlobalTangentOperatorKind::bordered_arc_length_tangent,

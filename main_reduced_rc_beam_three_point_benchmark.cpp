@@ -1531,9 +1531,9 @@ int run_beam_trial(const Options& options)
     analysis.set_incremental_logging(options.incremental_logging);
     // Escalera de perfiles SNES compartida por el cuasi-estatico y por la
     // continuacion quasistatic-dynamic (set_nonlinear_solve_profiles).
-    std::vector<fall_n::NonlinearSolveProfile> solve_profiles;
+    std::vector<fall_n::solve::NonlinearSolveProfile> solve_profiles;
     {
-        auto tune = [&](fall_n::NonlinearSolveProfile profile) {
+        auto tune = [&](fall_n::solve::NonlinearSolveProfile profile) {
             profile.max_iterations =
                 std::max(options.solver_max_iterations, 20);
             profile.atol = 1.0e-9;
@@ -1787,7 +1787,7 @@ int run_beam_trial(const Options& options)
             }
             model_ptr->flush_prescribed();
         };
-    auto scheme = fall_n::make_control(
+    auto scheme = fall_n::solve::make_control(
         [&apply_load_line_deflection](
             double p, Vec f_full, Vec f_ext, BeamModel* model_ptr) {
             VecCopy(f_full, f_ext);
@@ -1795,7 +1795,7 @@ int run_beam_trial(const Options& options)
         });
 
     bool ok = false;
-    fall_n::MixedControlArcLengthResult mixed_result{};
+    fall_n::solve::MixedControlArcLengthResult mixed_result{};
     // contabilidad de la continuacion regularized-newton (para el manifiesto)
     struct RegularizedNewtonStats {
         bool completed{false};
@@ -1847,15 +1847,15 @@ int run_beam_trial(const Options& options)
         auto sample = [&]() {
             const auto& row =
                 mixed_candidate.step > 0 ? mixed_candidate : rows.back();
-            return fall_n::MixedControlArcLengthObservation{
+            return fall_n::solve::MixedControlArcLengthObservation{
                 .control = row.deflection_mm,
                 .reaction = row.load_mn,
                 .internal = row.max_host_damage};
         };
-        mixed_result = fall_n::run_mixed_control_arc_length_continuation(
+        mixed_result = fall_n::solve::run_mixed_control_arc_length_continuation(
             analysis,
             sample,
-            fall_n::MixedControlArcLengthSettings{
+            fall_n::solve::MixedControlArcLengthSettings{
                 .target_p = 1.0,
                 .initial_increment = nominal,
                 .min_increment = nominal / 2048.0,
@@ -1882,7 +1882,7 @@ int run_beam_trial(const Options& options)
                     .control = 1.0,
                     .reaction = 1.0,
                     .internal = options.mixed_arc_damage_weight}},
-            [&](const fall_n::MixedControlArcLengthStepRecord&) {
+            [&](const fall_n::solve::MixedControlArcLengthStepRecord&) {
                 record(mixed_candidate);
             });
         ok = mixed_result.completed();
@@ -1906,12 +1906,12 @@ int run_beam_trial(const Options& options)
             steps,
             std::max(options.max_bisections, 0),
             std::move(scheme));
-        const fall_n::LevenbergMarquardt lm_reg{
+        const fall_n::solve::LevenbergMarquardt lm_reg{
             .mu0 = options.lm_mu0,
             .grow = 4.0,
             .drop = 0.3,
             .mu_min = 0.0};
-        const fall_n::RegularizedNewtonConfig lm_cfg{
+        const fall_n::solve::RegularizedNewtonConfig lm_cfg{
             .max_newton = std::max(options.lm_max_newton, 1),
             .tol_abs = options.lm_tol_abs,
             .tol_rel = options.lm_tol_rel,
@@ -1923,11 +1923,11 @@ int run_beam_trial(const Options& options)
             .energy_linesearch = false,
             .linesearch_max_backtracks = 4,
             .proximal_frac = 0.0};
-        fall_n::RegularizedNewtonContinuation<
-            fall_n::NLAnalysisEnergyBackend<BeamAnalysis>,
-            fall_n::LevenbergMarquardt,
-            fall_n::NoDeflation>
-            solver{fall_n::NLAnalysisEnergyBackend<BeamAnalysis>{analysis},
+        fall_n::solve::RegularizedNewtonContinuation<
+            fall_n::solve::NLAnalysisEnergyBackend<BeamAnalysis>,
+            fall_n::solve::LevenbergMarquardt,
+            fall_n::solve::NoDeflation>
+            solver{fall_n::solve::NLAnalysisEnergyBackend<BeamAnalysis>{analysis},
                    lm_cfg,
                    lm_reg};
         double p_done = 0.0;

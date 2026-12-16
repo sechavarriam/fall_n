@@ -11,11 +11,11 @@
 using namespace fall_n;
 
 TEST_CASE("linear displacement control reaches the consistent load") {
-    auto evaluator = [](const BorderedMixedControlState& state) {
+    auto evaluator = [](const solve::bordered::detail::BorderedMixedControlState& state) {
         const double u = state.unknowns[0];
         const double lambda = state.load_parameter;
 
-        BorderedMixedControlEvaluation e;
+        solve::bordered::detail::BorderedMixedControlEvaluation e;
         e.residual = Eigen::VectorXd::Constant(1, 10.0 * u - lambda);
         e.tangent = Eigen::MatrixXd::Constant(1, 1, 10.0);
         e.load_column = Eigen::VectorXd::Constant(1, -1.0);
@@ -25,14 +25,14 @@ TEST_CASE("linear displacement control reaches the consistent load") {
         return e;
     };
 
-    BorderedMixedControlState state;
+    solve::bordered::detail::BorderedMixedControlState state;
     state.unknowns = Eigen::VectorXd::Zero(1);
     state.load_parameter = 0.0;
 
-    const auto result = solve_bordered_mixed_control_newton(
+    const auto result = solve::bordered::detail::solve_bordered_mixed_control_newton(
         std::move(state),
         evaluator,
-        BorderedMixedControlNewtonSettings{
+        solve::bordered::detail::BorderedMixedControlNewtonSettings{
             .line_search_enabled = false});
 
     REQUIRE(result.converged());
@@ -43,11 +43,11 @@ TEST_CASE("linear displacement control reaches the consistent load") {
 
 TEST_CASE("nonlinear mixed arc constraint is closed") {
     constexpr double radius = 0.25;
-    auto evaluator = [](const BorderedMixedControlState& state) {
+    auto evaluator = [](const solve::bordered::detail::BorderedMixedControlState& state) {
         const double u = state.unknowns[0];
         const double lambda = state.load_parameter;
 
-        BorderedMixedControlEvaluation e;
+        solve::bordered::detail::BorderedMixedControlEvaluation e;
         e.residual = Eigen::VectorXd::Constant(1, u * u - lambda);
         e.tangent = Eigen::MatrixXd::Constant(1, 1, 2.0 * u);
         e.load_column = Eigen::VectorXd::Constant(1, -1.0);
@@ -61,14 +61,14 @@ TEST_CASE("nonlinear mixed arc constraint is closed") {
         return e;
     };
 
-    BorderedMixedControlState state;
+    solve::bordered::detail::BorderedMixedControlState state;
     state.unknowns = Eigen::VectorXd::Constant(1, 1.15);
     state.load_parameter = 1.15;
 
-    const auto result = solve_bordered_mixed_control_newton(
+    const auto result = solve::bordered::detail::solve_bordered_mixed_control_newton(
         std::move(state),
         evaluator,
-        BorderedMixedControlNewtonSettings{
+        solve::bordered::detail::BorderedMixedControlNewtonSettings{
             .residual_tolerance = 1.0e-12,
             .constraint_tolerance = 1.0e-12,
             .line_search_enabled = true});
@@ -88,8 +88,8 @@ TEST_CASE("nonlinear mixed arc constraint is closed") {
 }
 
 TEST_CASE("inconsistent callback dimensions are rejected") {
-    auto evaluator = [](const BorderedMixedControlState&) {
-        BorderedMixedControlEvaluation e;
+    auto evaluator = [](const solve::bordered::detail::BorderedMixedControlState&) {
+        solve::bordered::detail::BorderedMixedControlEvaluation e;
         e.residual = Eigen::VectorXd::Zero(2);
         e.tangent = Eigen::MatrixXd::Identity(1, 1);
         e.load_column = Eigen::VectorXd::Ones(1);
@@ -97,15 +97,15 @@ TEST_CASE("inconsistent callback dimensions are rejected") {
         return e;
     };
 
-    BorderedMixedControlState state;
+    solve::bordered::detail::BorderedMixedControlState state;
     state.unknowns = Eigen::VectorXd::Zero(1);
 
-    const auto result = solve_bordered_mixed_control_newton(
+    const auto result = solve::bordered::detail::solve_bordered_mixed_control_newton(
         std::move(state),
         evaluator);
 
     CHECK(result.status ==
-          BorderedMixedControlNewtonStatus::invalid_evaluation);
+          solve::bordered::BorderedMixedControlNewtonStatus::invalid_evaluation);
 }
 
 TEST_CASE("line search requires a sufficient decrease of the merit") {
@@ -114,11 +114,11 @@ TEST_CASE("line search requires a sufficient decrease of the merit") {
     // of its starting value. With merit_decrease = 0.25 the bound at a = 1 is
     // half the starting merit, so the full step is cut back and the half step
     // (u = 0.033) is taken.
-    auto evaluator = [](const BorderedMixedControlState& state) {
+    auto evaluator = [](const solve::bordered::detail::BorderedMixedControlState& state) {
         const double u = state.unknowns[0];
         const double lambda = state.load_parameter;
 
-        BorderedMixedControlEvaluation e;
+        solve::bordered::detail::BorderedMixedControlEvaluation e;
         e.residual = Eigen::VectorXd::Constant(1, std::atan(u) - lambda);
         e.tangent = Eigen::MatrixXd::Constant(1, 1, 1.0 / (1.0 + u * u));
         e.load_column = Eigen::VectorXd::Constant(1, -1.0);
@@ -136,14 +136,14 @@ TEST_CASE("line search requires a sufficient decrease of the merit") {
     REQUIRE(ratio * ratio < 1.0);
     REQUIRE(ratio * ratio > 1.0 - 2.0 * merit_decrease);
 
-    BorderedMixedControlState state;
+    solve::bordered::detail::BorderedMixedControlState state;
     state.unknowns = Eigen::VectorXd::Constant(1, u0);
     state.load_parameter = 0.0;
 
-    const auto result = solve_bordered_mixed_control_newton(
+    const auto result = solve::bordered::detail::solve_bordered_mixed_control_newton(
         std::move(state),
         evaluator,
-        BorderedMixedControlNewtonSettings{
+        solve::bordered::detail::BorderedMixedControlNewtonSettings{
             .residual_tolerance = 1.0e-12,
             .constraint_tolerance = 1.0e-12,
             .line_search_enabled = true,

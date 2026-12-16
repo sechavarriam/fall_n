@@ -66,11 +66,11 @@ public:
     using model_type = ModelT;
     using element_type = typename ModelT::element_type;
     using analysis_route_tag =
-        fall_n::AnalysisRouteTag<fall_n::AnalysisRouteKind::linear_static>;
-    static constexpr fall_n::AnalysisRouteKind analysis_route_kind =
-        fall_n::AnalysisRouteKind::linear_static;
-    static constexpr fall_n::AnalysisRouteAuditScope analysis_route_audit_scope =
-        fall_n::canonical_analysis_route_audit_scope(analysis_route_kind);
+        solve::AnalysisRouteTag<solve::AnalysisRouteKind::linear_static>;
+    static constexpr solve::AnalysisRouteKind analysis_route_kind =
+        solve::AnalysisRouteKind::linear_static;
+    static constexpr solve::AnalysisRouteAuditScope analysis_route_audit_scope =
+        solve::canonical_analysis_route_audit_scope(analysis_route_kind);
 
     /// Access the performance timer.
     const util::Timer& timer() const { return timer_; }

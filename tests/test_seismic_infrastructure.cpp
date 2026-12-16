@@ -149,7 +149,7 @@ TEST_CASE("MaxStrainDamageCriterion reports no damage at zero displacement") {
     fall_n::elem::StructuralElement se{beam};
 
     const double eps_y = 420.0 / 200000.0;
-    fall_n::MaxStrainDamageCriterion criterion(eps_y);
+    fall_n::solve::MaxStrainDamageCriterion criterion(eps_y);
 
     CHECK(criterion.name() == "max_strain_ratio");
 
@@ -162,10 +162,10 @@ TEST_CASE("MaxStrainDamageCriterion reports no damage at zero displacement") {
 
 
 TEST_CASE("CallableDamageCriterion injects a user criterion") {
-    auto custom = fall_n::make_damage_criterion(
+    auto custom = fall_n::solve::make_damage_criterion(
         "AlwaysHalf",
         [](const fall_n::elem::StructuralElement& /*elem*/, std::size_t idx, Vec /*u*/) {
-            return fall_n::ElementDamageInfo{
+            return fall_n::solve::ElementDamageInfo{
                 .element_index = idx,
                 .damage_index  = 0.5
             };

@@ -10,7 +10,7 @@
 
 namespace fall_n::validation_reboot {
 
-[[nodiscard]] inline fall_n::NonlinearSmallResidualAcceptancePolicy
+[[nodiscard]] inline solve::NonlinearSmallResidualAcceptancePolicy
 make_reduced_rc_small_residual_linesearch_acceptance()
 {
     // Keep this band tight: it exists to recover micro-step preload slices
@@ -27,7 +27,7 @@ make_reduced_rc_small_residual_linesearch_acceptance()
         .accept_diverged_max_it = true};
 }
 
-[[nodiscard]] inline fall_n::NonlinearSmallResidualAcceptancePolicy
+[[nodiscard]] inline solve::NonlinearSmallResidualAcceptancePolicy
 make_reduced_rc_small_residual_trust_region_acceptance()
 {
     return {
@@ -141,7 +141,7 @@ to_string(ReducedRCColumnPredictorPolicyKind kind) noexcept
     return "unknown_reduced_rc_column_predictor_policy_kind";
 }
 
-[[nodiscard]] inline fall_n::NonlinearSolveProfile
+[[nodiscard]] inline solve::NonlinearSolveProfile
 make_reduced_rc_newton_basic_profile()
 {
     auto profile = fall_n::make_newton_basic_profile();
@@ -157,7 +157,7 @@ make_reduced_rc_newton_basic_profile()
     return profile;
 }
 
-[[nodiscard]] inline fall_n::NonlinearSolveProfile
+[[nodiscard]] inline solve::NonlinearSolveProfile
 make_reduced_rc_newton_backtracking_profile()
 {
     auto profile = fall_n::make_newton_backtracking_profile();
@@ -173,7 +173,7 @@ make_reduced_rc_newton_backtracking_profile()
     return profile;
 }
 
-[[nodiscard]] inline fall_n::NonlinearSolveProfile
+[[nodiscard]] inline solve::NonlinearSolveProfile
 make_reduced_rc_newton_l2_profile()
 {
     auto profile = fall_n::make_newton_l2_profile();
@@ -189,7 +189,7 @@ make_reduced_rc_newton_l2_profile()
     return profile;
 }
 
-[[nodiscard]] inline fall_n::NonlinearSolveProfile
+[[nodiscard]] inline solve::NonlinearSolveProfile
 make_reduced_rc_newton_l2_lu_symbolic_reuse_profile()
 {
     auto profile = make_reduced_rc_newton_l2_profile();
@@ -200,7 +200,7 @@ make_reduced_rc_newton_l2_lu_symbolic_reuse_profile()
     return profile;
 }
 
-[[nodiscard]] inline fall_n::NonlinearSolveProfile
+[[nodiscard]] inline solve::NonlinearSolveProfile
 make_reduced_rc_newton_l2_gmres_ilu1_profile()
 {
     auto profile = make_reduced_rc_newton_l2_profile();
@@ -222,7 +222,7 @@ make_reduced_rc_newton_l2_gmres_ilu1_profile()
     return profile;
 }
 
-[[nodiscard]] inline fall_n::NonlinearSolveProfile
+[[nodiscard]] inline solve::NonlinearSolveProfile
 make_reduced_rc_newton_trust_region_profile()
 {
     auto profile = fall_n::make_newton_trust_region_profile();
@@ -238,7 +238,7 @@ make_reduced_rc_newton_trust_region_profile()
     return profile;
 }
 
-[[nodiscard]] inline fall_n::NonlinearSolveProfile
+[[nodiscard]] inline solve::NonlinearSolveProfile
 make_reduced_rc_newton_trust_region_dogleg_profile()
 {
     auto profile = fall_n::make_newton_trust_region_dogleg_profile();
@@ -254,7 +254,7 @@ make_reduced_rc_newton_trust_region_dogleg_profile()
     return profile;
 }
 
-[[nodiscard]] inline fall_n::NonlinearSolveProfile
+[[nodiscard]] inline solve::NonlinearSolveProfile
 make_reduced_rc_quasi_newton_profile()
 {
     auto profile = fall_n::make_quasi_newton_profile();
@@ -268,7 +268,7 @@ make_reduced_rc_quasi_newton_profile()
     return profile;
 }
 
-[[nodiscard]] inline fall_n::NonlinearSolveProfile
+[[nodiscard]] inline solve::NonlinearSolveProfile
 make_reduced_rc_nonlinear_gmres_profile()
 {
     auto profile = fall_n::make_nonlinear_gmres_profile();
@@ -282,7 +282,7 @@ make_reduced_rc_nonlinear_gmres_profile()
     return profile;
 }
 
-[[nodiscard]] inline fall_n::NonlinearSolveProfile
+[[nodiscard]] inline solve::NonlinearSolveProfile
 make_reduced_rc_nonlinear_conjugate_gradient_profile()
 {
     auto profile = fall_n::make_nonlinear_conjugate_gradient_profile();
@@ -296,7 +296,7 @@ make_reduced_rc_nonlinear_conjugate_gradient_profile()
     return profile;
 }
 
-[[nodiscard]] inline fall_n::NonlinearSolveProfile
+[[nodiscard]] inline solve::NonlinearSolveProfile
 make_reduced_rc_anderson_profile()
 {
     auto profile = fall_n::make_anderson_profile();
@@ -310,7 +310,7 @@ make_reduced_rc_anderson_profile()
     return profile;
 }
 
-[[nodiscard]] inline fall_n::NonlinearSolveProfile
+[[nodiscard]] inline solve::NonlinearSolveProfile
 make_reduced_rc_nonlinear_richardson_profile()
 {
     auto profile = fall_n::make_nonlinear_richardson_profile();
@@ -324,7 +324,7 @@ make_reduced_rc_nonlinear_richardson_profile()
     return profile;
 }
 
-[[nodiscard]] inline std::vector<fall_n::NonlinearSolveProfile>
+[[nodiscard]] inline std::vector<solve::NonlinearSolveProfile>
 make_reduced_rc_validation_solve_profiles(
     ReducedRCColumnSolverPolicyKind policy_kind)
 {
@@ -366,9 +366,9 @@ make_reduced_rc_validation_solve_profiles(
     return {make_reduced_rc_newton_backtracking_profile()};
 }
 
-[[nodiscard]] inline std::vector<fall_n::NonlinearSolveProfile>
+[[nodiscard]] inline std::vector<solve::NonlinearSolveProfile>
 override_reduced_rc_divergence_tolerance(
-    std::vector<fall_n::NonlinearSolveProfile> profiles,
+    std::vector<solve::NonlinearSolveProfile> profiles,
     double divergence_tolerance)
 {
     for (auto& profile : profiles) {
@@ -377,9 +377,9 @@ override_reduced_rc_divergence_tolerance(
     return profiles;
 }
 
-[[nodiscard]] inline std::vector<fall_n::NonlinearSolveProfile>
+[[nodiscard]] inline std::vector<solve::NonlinearSolveProfile>
 override_reduced_rc_small_residual_atol_multiplier(
-    std::vector<fall_n::NonlinearSolveProfile> profiles,
+    std::vector<solve::NonlinearSolveProfile> profiles,
     double multiplier)
 {
     if (multiplier < 0.0) {
@@ -391,12 +391,12 @@ override_reduced_rc_small_residual_atol_multiplier(
     return profiles;
 }
 
-[[nodiscard]] inline fall_n::IncrementPredictorSettings
+[[nodiscard]] inline solve::IncrementPredictorSettings
 make_reduced_rc_increment_predictor_settings(
     ReducedRCColumnPredictorPolicyKind policy_kind)
 {
-    using Settings = fall_n::IncrementPredictorSettings;
-    using Kind = fall_n::IncrementPredictorKind;
+    using Settings = solve::IncrementPredictorSettings;
+    using Kind = solve::IncrementPredictorKind;
 
     switch (policy_kind) {
         case ReducedRCColumnPredictorPolicyKind::current_state_only:

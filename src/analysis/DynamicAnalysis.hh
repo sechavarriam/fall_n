@@ -108,11 +108,11 @@ template <typename MaterialPolicy,
 class DynamicAnalysis {
 public:
     using analysis_route_tag =
-        fall_n::AnalysisRouteTag<fall_n::AnalysisRouteKind::implicit_second_order_dynamics>;
-    static constexpr fall_n::AnalysisRouteKind analysis_route_kind =
-        fall_n::AnalysisRouteKind::implicit_second_order_dynamics;
-    static constexpr fall_n::AnalysisRouteAuditScope analysis_route_audit_scope =
-        fall_n::canonical_analysis_route_audit_scope(analysis_route_kind);
+        solve::AnalysisRouteTag<solve::AnalysisRouteKind::implicit_second_order_dynamics>;
+    static constexpr solve::AnalysisRouteKind analysis_route_kind =
+        solve::AnalysisRouteKind::implicit_second_order_dynamics;
+    static constexpr solve::AnalysisRouteAuditScope analysis_route_audit_scope =
+        solve::canonical_analysis_route_audit_scope(analysis_route_kind);
 
 private:
     using ModelT = Model<MaterialPolicy, KinematicPolicy, ndofs, ElemPolicy>;
@@ -155,7 +155,7 @@ private:
     PrescribedEvaluator prescribed_evaluator_;
 
     // Damping assembler
-    DampingAssembler damping_assembler_;
+    solve::DampingAssembler damping_assembler_;
 
     // Post-step monitor callback (legacy interface)
     using MonitorCallback = std::function<void(PetscInt step, double t, Vec u, Vec v)>;
@@ -172,10 +172,10 @@ private:
     InternalJacobianHook internal_jacobian_hook_;
 
     // Observer pipeline (new interface — replaces monitor_callback_ when set)
-    fall_n::ObserverCallback<ModelT> observer_callback_;
+    solve::detail::ObserverCallback<ModelT> observer_callback_;
 
     // Step director for condition-based breakpoints (optional)
-    fall_n::StepDirector<ModelT> director_;
+    solve::StepDirector<ModelT> director_;
 
     // Deduplicate post-step processing when PETSc monitor and manual stepping
     // both report the same converged step.
@@ -183,7 +183,7 @@ private:
     double   last_post_time_{-std::numeric_limits<double>::infinity()};
     bool     auto_commit_{true};
     bool     observer_notifications_enabled_{true};
-    std::vector<fall_n::NonlinearSolveProfile> nonlinear_solve_profiles_{};
+    std::vector<solve::NonlinearSolveProfile> nonlinear_solve_profiles_{};
     std::size_t active_nonlinear_solve_profile_index_{0};
 
     // Ground motion influence vectors (one per direction with ground motion)
@@ -224,16 +224,16 @@ private:
     };
     Context ctx_{};
 
-    [[nodiscard]] const std::vector<fall_n::NonlinearSolveProfile>&
+    [[nodiscard]] const std::vector<solve::NonlinearSolveProfile>&
     active_nonlinear_solve_profiles_() const noexcept
     {
-        return fall_n::active_nonlinear_solve_profiles(nonlinear_solve_profiles_);
+        return solve::detail::active_nonlinear_solve_profiles(nonlinear_solve_profiles_);
     }
 
-    [[nodiscard]] const fall_n::NonlinearSolveProfile&
+    [[nodiscard]] const solve::NonlinearSolveProfile&
     active_nonlinear_solve_profile_() const noexcept
     {
-        return fall_n::select_nonlinear_solve_profile(
+        return solve::detail::select_nonlinear_solve_profile(
             nonlinear_solve_profiles_,
             active_nonlinear_solve_profile_index_);
     }
@@ -527,7 +527,7 @@ private:
         }
 
         if (observer_notifications_enabled_ && observer_callback_.on_step) {
-            fall_n::StepEvent ev{step, t, U, V};
+            solve::StepEvent ev{step, t, U, V};
             observer_callback_.on_step(ev, *model_);
         }
 
@@ -612,7 +612,7 @@ public:
     /// trust-region, or least-squares-style strategies can be introduced in a
     /// consistent way across quasi-static and dynamic paths.
     void set_nonlinear_solve_profiles(
-        std::vector<fall_n::NonlinearSolveProfile> profiles)
+        std::vector<solve::NonlinearSolveProfile> profiles)
     {
         nonlinear_solve_profiles_ = std::move(profiles);
         if (is_setup_) {
@@ -620,7 +620,7 @@ public:
         }
     }
 
-    [[nodiscard]] const std::vector<fall_n::NonlinearSolveProfile>&
+    [[nodiscard]] const std::vector<solve::NonlinearSolveProfile>&
     nonlinear_solve_profiles() const noexcept
     {
         return active_nonlinear_solve_profiles_();
@@ -643,7 +643,7 @@ public:
                                          : profiles.size() - 1);
     }
 
-    [[nodiscard]] const fall_n::NonlinearSolveProfile&
+    [[nodiscard]] const solve::NonlinearSolveProfile&
     active_nonlinear_solve_profile() const noexcept
     {
         return active_nonlinear_solve_profile_();
@@ -663,16 +663,16 @@ public:
 
     /// Set Rayleigh damping:  C = α·M + β·K₀
     void set_rayleigh_damping(double alpha_M, double beta_K) {
-        damping_assembler_ = damping::rayleigh(alpha_M, beta_K);
+        damping_assembler_ = solve::rayleigh(alpha_M, beta_K);
     }
 
     /// Set damping from two frequencies and a single ratio.
     void set_rayleigh_damping(double omega1, double omega2, double xi) {
-        damping_assembler_ = damping::rayleigh_from_single_ratio(omega1, omega2, xi);
+        damping_assembler_ = solve::rayleigh_from_single_ratio(omega1, omega2, xi);
     }
 
     /// Set custom damping assembler.
-    void set_damping(DampingAssembler da) {
+    void set_damping(solve::DampingAssembler da) {
         damping_assembler_ = std::move(da);
     }
 
@@ -776,7 +776,7 @@ public:
     /// plus lifecycle hooks (on_analysis_start, on_analysis_end).
     /// Any observer-like object (CompositeObserver, DynamicObserverList, or
     /// any class with the three methods) can be passed via make_observer_callback.
-    void set_observer(fall_n::ObserverCallback<ModelT> obs) {
+    void set_observer(solve::detail::ObserverCallback<ModelT> obs) {
         observer_callback_ = std::move(obs);
     }
 
@@ -784,7 +784,7 @@ public:
     /// The object must outlive the analysis.
     template <typename Obs>
     void set_observer(Obs& obs) {
-        observer_callback_ = fall_n::make_observer_callback<ModelT>(obs);
+        observer_callback_ = solve::detail::make_observer_callback<ModelT>(obs);
     }
 
 
@@ -951,13 +951,13 @@ public:
     ///   - Stop      → a director condition requested termination
     ///
     /// After Pause, call step_to() again (same or new target) to resume.
-    fall_n::StepVerdict step_to(double t_target) {
+    solve::StepVerdict step_to(double t_target) {
         return step_to(t_target, director_);
     }
 
     /// Advance until t >= t_target with an explicit director.
-    fall_n::StepVerdict step_to(double t_target,
-                                const fall_n::StepDirector<ModelT>& director)
+    solve::StepVerdict step_to(double t_target,
+                                const solve::StepDirector<ModelT>& director)
     {
         setup();
 
@@ -966,7 +966,7 @@ public:
 
         while (current_time() < t_target - 1e-14) {
             if (!step()) {
-                return fall_n::StepVerdict::Stop;
+                return solve::StepVerdict::Stop;
             }
 
             PetscInt  sn;
@@ -978,32 +978,32 @@ public:
 
             // Evaluate director after step
             if (director) {
-                fall_n::StepEvent ev{sn, static_cast<double>(t), U_cur, V_cur};
+                solve::StepEvent ev{sn, static_cast<double>(t), U_cur, V_cur};
                 auto verdict = director(ev, *model_);
-                if (verdict != fall_n::StepVerdict::Continue) {
+                if (verdict != solve::StepVerdict::Continue) {
                     return verdict;
                 }
             }
         }
-        return fall_n::StepVerdict::Continue;
+        return solve::StepVerdict::Continue;
     }
 
     /// Advance exactly n time steps, respecting the StepDirector if set.
     ///
     /// Returns the StepVerdict (Continue if all n steps completed normally).
-    fall_n::StepVerdict step_n(int n) {
+    solve::StepVerdict step_n(int n) {
         return step_n(n, director_);
     }
 
     /// Advance exactly n time steps with an explicit director.
-    fall_n::StepVerdict step_n(int n,
-                               const fall_n::StepDirector<ModelT>& director)
+    solve::StepVerdict step_n(int n,
+                               const solve::StepDirector<ModelT>& director)
     {
         setup();
 
         for (int i = 0; i < n; ++i) {
             if (!step()) {
-                return fall_n::StepVerdict::Stop;
+                return solve::StepVerdict::Stop;
             }
 
             PetscInt  sn;
@@ -1014,14 +1014,14 @@ public:
             FALL_N_PETSC_CHECK(TS2GetSolution(ts_, &U_cur, &V_cur));
 
             if (director) {
-                fall_n::StepEvent ev{sn, static_cast<double>(t), U_cur, V_cur};
+                solve::StepEvent ev{sn, static_cast<double>(t), U_cur, V_cur};
                 auto verdict = director(ev, *model_);
-                if (verdict != fall_n::StepVerdict::Continue) {
+                if (verdict != solve::StepVerdict::Continue) {
                     return verdict;
                 }
             }
         }
-        return fall_n::StepVerdict::Continue;
+        return solve::StepVerdict::Continue;
     }
 
 
@@ -1049,7 +1049,7 @@ public:
     }
 
     /// Set a persistent StepDirector for step_to() / step_n() calls.
-    void set_director(fall_n::StepDirector<ModelT> dir) {
+    void set_director(solve::StepDirector<ModelT> dir) {
         director_ = std::move(dir);
     }
 
@@ -1312,8 +1312,8 @@ public:
 
     /// Get a snapshot of the current analysis state.
     /// The returned Vecs are borrowed — valid only while this object lives.
-    fall_n::AnalysisState get_analysis_state() const {
-        return fall_n::AnalysisState{
+    solve::AnalysisState get_analysis_state() const {
+        return solve::AnalysisState{
             .displacement = U_,
             .velocity     = V_,
             .time         = current_time(),

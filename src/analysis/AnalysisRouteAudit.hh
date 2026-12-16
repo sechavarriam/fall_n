@@ -36,7 +36,7 @@
 
 #include "../continuum/FormulationScopeAudit.hh"
 
-namespace fall_n {
+namespace fall_n::solve {
 
 enum class AnalysisRouteKind {
     linear_static,
@@ -656,6 +656,6 @@ template <typename SolverT>
 inline constexpr AnalysisRouteAuditScope solver_analysis_route_audit_scope_v =
     std::remove_cvref_t<SolverT>::analysis_route_audit_scope;
 
-} // namespace fall_n
+}  // namespace fall_n::solve
 
 #endif // FALL_N_ANALYSIS_ROUTE_AUDIT_HH

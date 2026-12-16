@@ -10,8 +10,8 @@ TEST_CASE("Newton L2 GMRES ASM profile declares the general AIJ scaling path") {
 
     CHECK(profile.label == "probe_l2_asm");
     CHECK(profile.method_kind ==
-          fall_n::NonlinearSolveMethodKind::newton_line_search);
-    CHECK(profile.linesearch_kind == fall_n::NonlinearLineSearchKind::l2);
+          fall_n::solve::NonlinearSolveMethodKind::newton_line_search);
+    CHECK(profile.linesearch_kind == fall_n::solve::NonlinearLineSearchKind::l2);
     CHECK(profile.ksp_type == KSPFGMRES);
     CHECK(profile.pc_type == PCASM);
     CHECK(profile.linear_tuning.ksp_rtol == 1.0e-8);

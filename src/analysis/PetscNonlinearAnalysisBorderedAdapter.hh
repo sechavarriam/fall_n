@@ -29,7 +29,7 @@
 #include "NLAnalysis.hh"
 #include "PetscBorderedMixedControlNewton.hh"
 
-namespace fall_n {
+namespace fall_n::solve::bordered {
 
 struct PetscNonlinearAnalysisBorderedAdapterSettings {
     double control_column_step{1.0e-6};
@@ -226,6 +226,6 @@ make_arc_length_petsc_bordered_evaluation(
     return eval;
 }
 
-} // namespace fall_n
+}  // namespace fall_n::solve::bordered
 
 #endif // FALL_N_SRC_ANALYSIS_PETSC_NONLINEAR_ANALYSIS_BORDERED_ADAPTER_HH

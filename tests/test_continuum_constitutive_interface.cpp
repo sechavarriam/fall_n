@@ -303,44 +303,44 @@ TEST_CASE("kinematic formulation trait audit") {
         fall_n::kin::find_family_geometric_nonlinearity_reference_path(fall_n::kin::ElementFamilyKind::beam_1d)
             ->formulation_kind == fall_n::kin::FormulationKind::corotational &&
         !fall_n::kin::find_family_geometric_nonlinearity_reference_path(fall_n::kin::ElementFamilyKind::shell_2d).has_value()));
-    CHECK((canonical_analysis_route_audit_scope(fall_n::AnalysisRouteKind::linear_static)
+    CHECK((fall_n::solve::canonical_analysis_route_audit_scope(fall_n::solve::AnalysisRouteKind::linear_static)
             .is_reference_route() &&
-        canonical_analysis_route_audit_scope(fall_n::AnalysisRouteKind::nonlinear_incremental_newton)
+        fall_n::solve::canonical_analysis_route_audit_scope(fall_n::solve::AnalysisRouteKind::nonlinear_incremental_newton)
             .supports_trial_state_control &&
-        canonical_analysis_route_audit_scope(fall_n::AnalysisRouteKind::implicit_second_order_dynamics)
+        fall_n::solve::canonical_analysis_route_audit_scope(fall_n::solve::AnalysisRouteKind::implicit_second_order_dynamics)
             .supports_checkpoint_restart &&
-        canonical_analysis_route_audit_scope(fall_n::AnalysisRouteKind::arc_length_continuation)
+        fall_n::solve::canonical_analysis_route_audit_scope(fall_n::solve::AnalysisRouteKind::arc_length_continuation)
             .requires_scope_disclaimer()));
-    CHECK((canonical_family_formulation_analysis_route_audit_scope(
+    CHECK((fall_n::solve::canonical_family_formulation_analysis_route_audit_scope(
             fall_n::kin::ElementFamilyKind::continuum_solid_3d,
             fall_n::kin::FormulationKind::total,
-            fall_n::AnalysisRouteKind::nonlinear_incremental_newton)
+            fall_n::solve::AnalysisRouteKind::nonlinear_incremental_newton)
             .is_reference_route_for_scope() &&
-        canonical_family_formulation_analysis_route_audit_scope(
+        fall_n::solve::canonical_family_formulation_analysis_route_audit_scope(
             fall_n::kin::ElementFamilyKind::continuum_solid_3d,
             fall_n::kin::FormulationKind::updated,
-            fall_n::AnalysisRouteKind::nonlinear_incremental_newton)
+            fall_n::solve::AnalysisRouteKind::nonlinear_incremental_newton)
             .supports_normatively() &&
-        canonical_family_formulation_analysis_route_audit_scope(
+        fall_n::solve::canonical_family_formulation_analysis_route_audit_scope(
             fall_n::kin::ElementFamilyKind::continuum_solid_3d,
             fall_n::kin::FormulationKind::total,
-            fall_n::AnalysisRouteKind::implicit_second_order_dynamics)
+            fall_n::solve::AnalysisRouteKind::implicit_second_order_dynamics)
             .requires_scope_disclaimer() &&
-        canonical_family_formulation_analysis_route_audit_scope(
+        fall_n::solve::canonical_family_formulation_analysis_route_audit_scope(
             fall_n::kin::ElementFamilyKind::beam_1d,
             fall_n::kin::FormulationKind::corotational,
-            fall_n::AnalysisRouteKind::nonlinear_incremental_newton)
+            fall_n::solve::AnalysisRouteKind::nonlinear_incremental_newton)
             .has_runtime_path &&
-        !canonical_family_formulation_analysis_route_audit_scope(
+        !fall_n::solve::canonical_family_formulation_analysis_route_audit_scope(
              fall_n::kin::ElementFamilyKind::beam_1d,
              fall_n::kin::FormulationKind::corotational,
-             fall_n::AnalysisRouteKind::nonlinear_incremental_newton)
+             fall_n::solve::AnalysisRouteKind::nonlinear_incremental_newton)
              .supports_normatively() &&
-        fall_n::canonical_family_formulation_analysis_route_table().size() == 48 &&
-        fall_n::count_normatively_supported_analysis_routes(
+        fall_n::solve::canonical_family_formulation_analysis_route_table().size() == 48 &&
+        fall_n::solve::count_normatively_supported_analysis_routes(
             fall_n::kin::ElementFamilyKind::continuum_solid_3d,
             fall_n::kin::FormulationKind::small_strain) == 3 &&
-        fall_n::count_runtime_declared_analysis_routes(
+        fall_n::solve::count_runtime_declared_analysis_routes(
             fall_n::kin::ElementFamilyKind::continuum_solid_3d,
             fall_n::kin::FormulationKind::updated) == 3));
 }

@@ -174,7 +174,7 @@ using StructPolicy = SingleElementPolicy<elem::StructuralElement>;
 using StructModel  = Model<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
 using BeamElemT    = elem::Beam<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
 using ShellElemT   = elem::MITC16<>;
-using MacroSolver  = fall_n::NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain,
+using MacroSolver  = NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain,
                                        NDOF, StructPolicy>;
 using MacroBridge  = BeamMacroBridge<StructModel, BeamElemT>;
 using ColumnFE2Analysis = MultiscaleAnalysis<
@@ -1017,7 +1017,7 @@ static int run_column_fe2(const CliOptions& opts)
     // ─────────────────────────────────────────────────────────────────────
     //  5. Incremental displacement control: preload ramp, then cyclic drift
     // ─────────────────────────────────────────────────────────────────────
-    auto scheme = fall_n::make_control(
+    auto scheme = solve::make_control(
         [](double p, Vec f_full, Vec f_ext, StructModel* m) {
             const double p0 = preload_completion_p();
             if (p <= p0) {

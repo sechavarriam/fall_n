@@ -49,12 +49,12 @@ double get_value(Vec v, PetscInt i)
 }
 
 // R = 10 u - lambda with the displacement constraint u = 2.
-fall_n::PetscBorderedMixedControlEvaluation make_linear_eval(
-    const fall_n::PetscBorderedMixedControlState& state)
+fall_n::solve::bordered::PetscBorderedMixedControlEvaluation make_linear_eval(
+    const fall_n::solve::bordered::PetscBorderedMixedControlState& state)
 {
     const double u = get_value(state.unknowns, 0);
     const double lambda = state.load_parameter;
-    fall_n::PetscBorderedMixedControlEvaluation e;
+    fall_n::solve::bordered::PetscBorderedMixedControlEvaluation e;
     e.residual = make_seq_vec({10.0 * u - lambda});
     e.tangent = make_seq_mat(1, 1);
     MatSetValue(e.tangent.get(), 0, 0, 10.0, INSERT_VALUES);
@@ -68,12 +68,12 @@ fall_n::PetscBorderedMixedControlEvaluation make_linear_eval(
 }
 
 // R = u^2 - lambda with the displacement constraint u = 3.
-fall_n::PetscBorderedMixedControlEvaluation make_nonlinear_eval(
-    const fall_n::PetscBorderedMixedControlState& state)
+fall_n::solve::bordered::PetscBorderedMixedControlEvaluation make_nonlinear_eval(
+    const fall_n::solve::bordered::PetscBorderedMixedControlState& state)
 {
     const double u = get_value(state.unknowns, 0);
     const double lambda = state.load_parameter;
-    fall_n::PetscBorderedMixedControlEvaluation e;
+    fall_n::solve::bordered::PetscBorderedMixedControlEvaluation e;
     e.residual = make_seq_vec({u * u - lambda});
     e.tangent = make_seq_mat(1, 1);
     MatSetValue(e.tangent.get(), 0, 0, 2.0 * u, INSERT_VALUES);
@@ -87,12 +87,12 @@ fall_n::PetscBorderedMixedControlEvaluation make_nonlinear_eval(
 }
 
 // R = u^2 - lambda with the load held at lambda = 1.
-fall_n::PetscBorderedMixedControlEvaluation make_fixed_lambda_eval(
-    const fall_n::PetscBorderedMixedControlState& state)
+fall_n::solve::bordered::PetscBorderedMixedControlEvaluation make_fixed_lambda_eval(
+    const fall_n::solve::bordered::PetscBorderedMixedControlState& state)
 {
     const double u = get_value(state.unknowns, 0);
     const double lambda = state.load_parameter;
-    fall_n::PetscBorderedMixedControlEvaluation e;
+    fall_n::solve::bordered::PetscBorderedMixedControlEvaluation e;
     e.residual = make_seq_vec({u * u - lambda});
     e.tangent = make_seq_mat(1, 1);
     MatSetValue(e.tangent.get(), 0, 0, 2.0 * u, INSERT_VALUES);
@@ -111,8 +111,8 @@ fall_n::PetscBorderedMixedControlEvaluation make_fixed_lambda_eval(
 // continuation traces the whole parabola from u = +1 through u = 0 to u = -1.
 // This isolates the bordered algebra, the arc-length constraint and the secant
 // predictor across a singular tangent from any finite element assembly.
-fall_n::PetscBorderedMixedControlEvaluation make_parabola_arc_eval(
-    const fall_n::PetscBorderedMixedControlState& state,
+fall_n::solve::bordered::PetscBorderedMixedControlEvaluation make_parabola_arc_eval(
+    const fall_n::solve::bordered::PetscBorderedMixedControlState& state,
     double u_ref,
     double lambda_ref,
     double ds,
@@ -120,7 +120,7 @@ fall_n::PetscBorderedMixedControlEvaluation make_parabola_arc_eval(
 {
     const double u = get_value(state.unknowns, 0);
     const double lambda = state.load_parameter;
-    fall_n::PetscBorderedMixedControlEvaluation e;
+    fall_n::solve::bordered::PetscBorderedMixedControlEvaluation e;
     e.residual = make_seq_vec({u * u - lambda});
     e.tangent = make_seq_mat(1, 1);
     MatSetValue(e.tangent.get(), 0, 0, 2.0 * u, INSERT_VALUES);  // K = 2u -> 0
@@ -163,15 +163,15 @@ void check_arc_length_traces_through_limit_point(bool with_regularization)
         const double u_ref = u_cur, lam_ref = lam_cur;
         auto u_pred_vec = make_seq_vec({u_pred});
 
-        const auto res = fall_n::solve_petsc_bordered_mixed_control_newton(
-            fall_n::PetscBorderedMixedControlState{
+        const auto res = fall_n::solve::bordered::solve_petsc_bordered_mixed_control_newton(
+            fall_n::solve::bordered::PetscBorderedMixedControlState{
                 .unknowns = u_pred_vec.get(),
                 .load_parameter = lam_pred},
-            [&](const fall_n::PetscBorderedMixedControlState& st) {
+            [&](const fall_n::solve::bordered::PetscBorderedMixedControlState& st) {
                 return make_parabola_arc_eval(st, u_ref, lam_ref, ds, psi);
             },
             [&] {
-                fall_n::PetscBorderedMixedControlNewtonSettings s;
+                fall_n::solve::bordered::PetscBorderedMixedControlNewtonSettings s;
                 s.max_iterations = 40;
                 s.residual_tolerance = 1.0e-10;
                 s.constraint_tolerance = 1.0e-10;
@@ -216,12 +216,12 @@ void check_arc_length_traces_through_limit_point(bool with_regularization)
 
 TEST_CASE("bordered Newton enforces a linear displacement constraint") {
     auto u0 = make_seq_vec({0.0});
-    const auto result = fall_n::solve_petsc_bordered_mixed_control_newton(
-        fall_n::PetscBorderedMixedControlState{
+    const auto result = fall_n::solve::bordered::solve_petsc_bordered_mixed_control_newton(
+        fall_n::solve::bordered::PetscBorderedMixedControlState{
             .unknowns = u0.get(),
             .load_parameter = 0.0},
         make_linear_eval,
-        fall_n::PetscBorderedMixedControlNewtonSettings{
+        fall_n::solve::bordered::PetscBorderedMixedControlNewtonSettings{
             .residual_tolerance = 1.0e-12,
             .constraint_tolerance = 1.0e-12});
 
@@ -235,19 +235,19 @@ TEST_CASE("bordered Newton enforces a linear displacement constraint") {
 
 TEST_CASE("fixed-control residual line search damps a bad Newton step") {
     auto u0 = make_seq_vec({0.1});
-    const auto result = fall_n::solve_petsc_bordered_mixed_control_newton(
-        fall_n::PetscBorderedMixedControlState{
+    const auto result = fall_n::solve::bordered::solve_petsc_bordered_mixed_control_newton(
+        fall_n::solve::bordered::PetscBorderedMixedControlState{
             .unknowns = u0.get(),
             .load_parameter = 1.0},
         make_fixed_lambda_eval,
-        fall_n::PetscBorderedMixedControlNewtonSettings{
+        fall_n::solve::bordered::PetscBorderedMixedControlNewtonSettings{
             .max_iterations = 20,
             .residual_tolerance = 1.0e-12,
             .constraint_tolerance = 1.0e-12,
             .line_search_enabled = true,
             .max_line_search_cutbacks = 16,
             .line_search_merit =
-                fall_n::PetscBorderedLineSearchMeritKind::residual_only});
+                fall_n::solve::bordered::PetscBorderedLineSearchMeritKind::residual_only});
 
     REQUIRE(result.converged());
     // The line search closes the residual and keeps lambda fixed.
@@ -259,12 +259,12 @@ TEST_CASE("fixed-control residual line search damps a bad Newton step") {
 
 TEST_CASE("bordered Newton closes a nonlinear constraint problem") {
     auto u0 = make_seq_vec({1.0});
-    const auto result = fall_n::solve_petsc_bordered_mixed_control_newton(
-        fall_n::PetscBorderedMixedControlState{
+    const auto result = fall_n::solve::bordered::solve_petsc_bordered_mixed_control_newton(
+        fall_n::solve::bordered::PetscBorderedMixedControlState{
             .unknowns = u0.get(),
             .load_parameter = 1.0},
         make_nonlinear_eval,
-        fall_n::PetscBorderedMixedControlNewtonSettings{
+        fall_n::solve::bordered::PetscBorderedMixedControlNewtonSettings{
             .residual_tolerance = 1.0e-12,
             .constraint_tolerance = 1.0e-12,
             .line_search_enabled = true});
@@ -277,8 +277,8 @@ TEST_CASE("bordered Newton closes a nonlinear constraint problem") {
 TEST_CASE("invalid evaluation is rejected") {
     // The evaluation returns one-entry vectors while the state has two unknowns.
     auto u0 = make_seq_vec({0.0, 0.0});
-    auto invalid = [](const fall_n::PetscBorderedMixedControlState&) {
-        fall_n::PetscBorderedMixedControlEvaluation e;
+    auto invalid = [](const fall_n::solve::bordered::PetscBorderedMixedControlState&) {
+        fall_n::solve::bordered::PetscBorderedMixedControlEvaluation e;
         e.residual = make_seq_vec({0.0});
         e.tangent = make_seq_mat(1, 1);
         MatSetValue(e.tangent.get(), 0, 0, 1.0, INSERT_VALUES);
@@ -289,13 +289,13 @@ TEST_CASE("invalid evaluation is rejected") {
         return e;
     };
 
-    const auto result = fall_n::solve_petsc_bordered_mixed_control_newton(
-        fall_n::PetscBorderedMixedControlState{
+    const auto result = fall_n::solve::bordered::solve_petsc_bordered_mixed_control_newton(
+        fall_n::solve::bordered::PetscBorderedMixedControlState{
             .unknowns = u0.get(),
             .load_parameter = 0.0},
         invalid);
     CHECK(result.status ==
-          fall_n::BorderedMixedControlNewtonStatus::invalid_evaluation);
+          fall_n::solve::bordered::BorderedMixedControlNewtonStatus::invalid_evaluation);
 }
 
 TEST_CASE("arc length traces through a limit point") {
@@ -309,10 +309,10 @@ TEST_CASE("arc length with kernel regularization traces through a limit point") 
 TEST_CASE("bordered line search requires a sufficient decrease of the merit") {
     // R = atan(u) - lambda under the fixed control c = lambda, from u = 1.35.
     // The full step keeps 95 % of the merit and is cut back to the half step.
-    auto evaluator = [](const fall_n::PetscBorderedMixedControlState& state) {
+    auto evaluator = [](const fall_n::solve::bordered::PetscBorderedMixedControlState& state) {
         const double u = get_value(state.unknowns, 0);
         const double lambda = state.load_parameter;
-        fall_n::PetscBorderedMixedControlEvaluation e;
+        fall_n::solve::bordered::PetscBorderedMixedControlEvaluation e;
         e.residual = make_seq_vec({std::atan(u) - lambda});
         e.tangent = make_seq_mat(1, 1);
         MatSetValue(e.tangent.get(), 0, 0, 1.0 / (1.0 + u * u), INSERT_VALUES);
@@ -326,12 +326,12 @@ TEST_CASE("bordered line search requires a sufficient decrease of the merit") {
     };
 
     auto u0 = make_seq_vec({1.35});
-    const auto result = fall_n::solve_petsc_bordered_mixed_control_newton(
-        fall_n::PetscBorderedMixedControlState{
+    const auto result = fall_n::solve::bordered::solve_petsc_bordered_mixed_control_newton(
+        fall_n::solve::bordered::PetscBorderedMixedControlState{
             .unknowns = u0.get(),
             .load_parameter = 0.0},
         evaluator,
-        fall_n::PetscBorderedMixedControlNewtonSettings{
+        fall_n::solve::bordered::PetscBorderedMixedControlNewtonSettings{
             .residual_tolerance = 1.0e-12,
             .constraint_tolerance = 1.0e-12,
             .line_search_enabled = true,

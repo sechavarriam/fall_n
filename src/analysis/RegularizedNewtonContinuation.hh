@@ -42,7 +42,7 @@
 #include <fall_n/petsc/check.hh>
 #include <fall_n/util/DomainError.hh>
 
-namespace fall_n {
+namespace fall_n::solve {
 
 // ── Regularization policy (compile-time) ─────────────────────────────────────
 //  Schedules mu across Newton iterations.  initial() seeds it; on_accept()
@@ -671,6 +671,6 @@ private:
     AnalysisT* analysis_;
 };
 
-}  // namespace fall_n
+}  // namespace fall_n::solve
 
 #endif  // FALL_N_SRC_ANALYSIS_REGULARIZED_NEWTON_CONTINUATION_HH

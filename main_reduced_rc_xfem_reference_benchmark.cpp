@@ -2354,7 +2354,7 @@ void write_global_xfem_newton_manifest(
 
 void write_global_xfem_mixed_control_arc_csv(
     const std::filesystem::path& path,
-    const fall_n::MixedControlArcLengthResult& result)
+    const fall_n::solve::MixedControlArcLengthResult& result)
 {
     std::ofstream out(path);
     out << std::setprecision(12)
@@ -3013,7 +3013,7 @@ template <typename GlobalXFEMKinematicPolicy>
     summary.continuation_kind =
         normalized_material_token(options.global_xfem_continuation);
     std::vector<GlobalXFEMNewtonRow> rows;
-    fall_n::MixedControlArcLengthResult mixed_control_result{};
+    fall_n::solve::MixedControlArcLengthResult mixed_control_result{};
 
     const auto tic = std::chrono::steady_clock::now();
     try {
@@ -3362,7 +3362,7 @@ template <typename GlobalXFEMKinematicPolicy>
                 rebar_coupling.add_tangent(jacobian, dm);
             });
         analysis.set_incremental_logging(options.global_xfem_incremental_logging);
-        auto tune_profile = [&](fall_n::NonlinearSolveProfile profile) {
+        auto tune_profile = [&](fall_n::solve::NonlinearSolveProfile profile) {
             profile.max_iterations = std::max(
                 options.global_xfem_solver_max_iterations,
                 20);
@@ -3393,8 +3393,8 @@ template <typename GlobalXFEMKinematicPolicy>
                     ? std::string{"cascade"}
                     : options.global_xfem_solver_profile);
         auto make_solver_profiles = [&]() {
-            std::vector<fall_n::NonlinearSolveProfile> profiles;
-            auto add = [&](fall_n::NonlinearSolveProfile profile) {
+            std::vector<fall_n::solve::NonlinearSolveProfile> profiles;
+            auto add = [&](fall_n::solve::NonlinearSolveProfile profile) {
                 profiles.push_back(tune_profile(std::move(profile)));
             };
 
@@ -3643,7 +3643,7 @@ template <typename GlobalXFEMKinematicPolicy>
                 });
         }
 
-        auto scheme = fall_n::make_control(
+        auto scheme = fall_n::solve::make_control(
             [&top_nodes, &top_rebar_nodes, &protocol](
                 double p,
                 Vec f_full,
@@ -3720,7 +3720,7 @@ template <typename GlobalXFEMKinematicPolicy>
                     analysis.revert_trial_state();
                     analysis.set_solution_vector(seed.get());
                     const auto fallback_verdict = analysis.step_to(target_p);
-                    return fallback_verdict == fall_n::StepVerdict::Continue;
+                    return fallback_verdict == fall_n::solve::StepVerdict::Continue;
                 };
                 if (use_snes_fallback && bordered_retry_countdown > 0) {
                     --bordered_retry_countdown;
@@ -3738,22 +3738,20 @@ template <typename GlobalXFEMKinematicPolicy>
                 }
                 ++summary.bordered_hybrid_attempted_steps;
                 const auto bordered_result =
-                    fall_n::solve_petsc_bordered_mixed_control_newton(
-                        fall_n::PetscBorderedMixedControlState{
+                    fall_n::solve::bordered::solve_petsc_bordered_mixed_control_newton(
+                        fall_n::solve::bordered::PetscBorderedMixedControlState{
                             .unknowns = seed.get(),
                             .load_parameter = target_p},
-                        [&](const fall_n::PetscBorderedMixedControlState& state) {
-                            return fall_n::
-                                make_fixed_control_petsc_bordered_evaluation(
+                        [&](const fall_n::solve::bordered::PetscBorderedMixedControlState& state) {
+                            return fall_n::solve::bordered::make_fixed_control_petsc_bordered_evaluation(
                                     analysis,
                                     state,
                                     target_p,
-                                    fall_n::
-                                        PetscNonlinearAnalysisBorderedAdapterSettings{
+                                    fall_n::solve::bordered::PetscNonlinearAnalysisBorderedAdapterSettings{
                                             .control_column_step = 1.0e-6,
                                             .use_central_difference = false});
                         },
-                        fall_n::PetscBorderedMixedControlNewtonSettings{
+                        fall_n::solve::bordered::PetscBorderedMixedControlNewtonSettings{
                             .max_iterations = std::max(
                                 options.global_xfem_solver_max_iterations,
                                 20),
@@ -3767,7 +3765,7 @@ template <typename GlobalXFEMKinematicPolicy>
                             .line_search_min_alpha = 1.0e-8,
                             .line_search_extra_trial_count = 24,
                             .line_search_merit =
-                                fall_n::PetscBorderedLineSearchMeritKind::
+                                fall_n::solve::bordered::PetscBorderedLineSearchMeritKind::
                                     residual_only,
                             .accept_best_line_search_trial = false,
                             .ksp_type = KSPPREONLY,
@@ -3799,7 +3797,7 @@ template <typename GlobalXFEMKinematicPolicy>
                         << "bordered fixed-control solve aborted at p_target="
                         << target_p
                         << ", status="
-                        << fall_n::to_string(bordered_result.status)
+                        << fall_n::solve::bordered::to_string(bordered_result.status)
                         << ", iterations=" << bordered_result.iterations
                         << ", residual_norm="
                         << bordered_result.residual_norm
@@ -3899,17 +3897,17 @@ template <typename GlobalXFEMKinematicPolicy>
                     mixed_control_candidate_row.step > 0
                         ? mixed_control_candidate_row
                         : rows.back();
-                return fall_n::MixedControlArcLengthObservation{
+                return fall_n::solve::MixedControlArcLengthObservation{
                     .control = row.drift_mm,
                     .reaction = row.base_shear_mn,
                     .internal = row.max_host_damage};
             };
 
             mixed_control_result =
-                fall_n::run_mixed_control_arc_length_continuation(
+                fall_n::solve::run_mixed_control_arc_length_continuation(
                     analysis,
                     sample_mixed_control_state,
-                    fall_n::MixedControlArcLengthSettings{
+                    fall_n::solve::MixedControlArcLengthSettings{
                         .target_p = 1.0,
                         .initial_increment = max_increment,
                         .min_increment = min_increment,
@@ -3942,13 +3940,13 @@ template <typename GlobalXFEMKinematicPolicy>
                             .reaction = 1.0,
                             .internal =
                                 options.global_xfem_mixed_arc_damage_weight}},
-                    [&](const fall_n::MixedControlArcLengthStepRecord&) {
+                    [&](const fall_n::solve::MixedControlArcLengthStepRecord&) {
                         record_global_xfem_row(mixed_control_candidate_row);
                     });
             ok = mixed_control_result.completed();
             summary.mixed_control_status =
                 std::string{
-                    fall_n::to_string(mixed_control_result.status)};
+                    fall_n::solve::to_string(mixed_control_result.status)};
             summary.mixed_control_accepted_steps =
                 mixed_control_result.accepted_steps;
             summary.mixed_control_failed_solver_attempts =

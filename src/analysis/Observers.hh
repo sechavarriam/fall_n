@@ -60,7 +60,7 @@ namespace fall_n {
 //    [step  120]  t =   0.1200 s   max|ux| = 1.23e-04 m   max|uz| = 5.67e-05 m
 
 template <typename ModelT>
-class ConsoleProgressObserver : public ObserverBase<ModelT> {
+class ConsoleProgressObserver : public solve::ObserverBase<ModelT> {
     int interval_;
 
 public:
@@ -72,7 +72,7 @@ public:
                      interval_);
     }
 
-    void on_step(const StepEvent& ev,
+    void on_step(const solve::StepEvent& ev,
                  const ModelT& model) override
     {
         if (ev.step % interval_ != 0) return;
@@ -98,7 +98,7 @@ public:
 //  Template parameters carry the exporter configuration to avoid type erasure.
 
 template <typename ModelT, typename ExporterFactory>
-class VTKSnapshotObserver : public ObserverBase<ModelT> {
+class VTKSnapshotObserver : public solve::ObserverBase<ModelT> {
     std::string output_dir_;
     std::string base_name_;
     int         interval_;
@@ -127,7 +127,7 @@ public:
                      output_dir_, interval_);
     }
 
-    void on_step(const StepEvent& ev,
+    void on_step(const solve::StepEvent& ev,
                  const ModelT& model) override
     {
         if (ev.step % interval_ != 0) return;
@@ -224,7 +224,7 @@ static_assert(util::is_complete(labels(NodalComponent{})));
 //    → records ux at node 42, uz at node 42, ux at node 99 every step.
 
 template <typename ModelT>
-class NodeRecorder : public ObserverBase<ModelT> {
+class NodeRecorder : public solve::ObserverBase<ModelT> {
 public:
     struct Channel {
         std::size_t node_id;
@@ -256,7 +256,7 @@ public:
                      channels_.size(), interval_);
     }
 
-    void on_step(const StepEvent& ev,
+    void on_step(const solve::StepEvent& ev,
                  const ModelT& model) override
     {
         if (ev.step % interval_ != 0) return;
@@ -342,7 +342,7 @@ public:
 //  For shell elements, records: Nxx, Nyy, Nxy, Mxx, Myy, Mxy (TODO)
 
 template <typename ModelT>
-class ElementRecorder : public ObserverBase<ModelT> {
+class ElementRecorder : public solve::ObserverBase<ModelT> {
 public:
     /// Single record at one time instant for one element's first section.
     struct SectionRecord {
@@ -373,7 +373,7 @@ public:
                      element_indices_.size(), interval_);
     }
 
-    void on_step(const StepEvent& ev,
+    void on_step(const solve::StepEvent& ev,
                  const ModelT& model) override
     {
         if (ev.step % interval_ != 0) return;
@@ -446,7 +446,7 @@ public:
 //  Strain energy requires element-level integration (future extension).
 
 template <typename ModelT>
-class EnergyRecorder : public ObserverBase<ModelT> {
+class EnergyRecorder : public solve::ObserverBase<ModelT> {
 public:
     struct EnergySample {
         double time;
@@ -473,7 +473,7 @@ public:
     /// Must be called after solver.setup() to cache mass matrix.
     void set_mass_matrix(Mat M) noexcept { M_ = M; }
 
-    void on_step(const StepEvent& ev,
+    void on_step(const solve::StepEvent& ev,
                  [[maybe_unused]] const ModelT& model) override
     {
         if (ev.step % interval_ != 0) return;
@@ -525,7 +525,7 @@ public:
 //  Useful for checking drift ratios, peak accelerations, etc.
 
 template <typename ModelT>
-class MaxResponseTracker : public ObserverBase<ModelT> {
+class MaxResponseTracker : public solve::ObserverBase<ModelT> {
 public:
     struct PeakRecord {
         double max_displacement_norm{0.0};
@@ -544,7 +544,7 @@ public:
     explicit MaxResponseTracker(int interval = 1) noexcept
         : interval_{interval} {}
 
-    void on_step(const StepEvent& ev,
+    void on_step(const solve::StepEvent& ev,
                  const ModelT& model) override
     {
         if (ev.step % interval_ != 0) return;

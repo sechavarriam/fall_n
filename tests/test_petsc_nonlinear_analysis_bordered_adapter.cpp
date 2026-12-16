@@ -59,22 +59,22 @@ TEST_CASE("fixed-control bordered adapter closes an elastic load step")
     }
 
     fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> analysis{&model};
-    analysis.begin_incremental(1, 0, fall_n::LoadControl{});
+    analysis.begin_incremental(1, 0, fall_n::solve::LoadControl{});
 
     auto initial = analysis.clone_solution_vector();
-    const auto result = fall_n::solve_petsc_bordered_mixed_control_newton(
-        fall_n::PetscBorderedMixedControlState{
+    const auto result = fall_n::solve::bordered::solve_petsc_bordered_mixed_control_newton(
+        fall_n::solve::bordered::PetscBorderedMixedControlState{
             .unknowns = initial.get(),
             .load_parameter = 1.0},
-        [&](const fall_n::PetscBorderedMixedControlState& state) {
-            return fall_n::make_fixed_control_petsc_bordered_evaluation(
+        [&](const fall_n::solve::bordered::PetscBorderedMixedControlState& state) {
+            return fall_n::solve::bordered::make_fixed_control_petsc_bordered_evaluation(
                 analysis,
                 state,
                 1.0,
-                fall_n::PetscNonlinearAnalysisBorderedAdapterSettings{
+                fall_n::solve::bordered::PetscNonlinearAnalysisBorderedAdapterSettings{
                     .control_column_step = 1.0e-7});
         },
-        fall_n::PetscBorderedMixedControlNewtonSettings{
+        fall_n::solve::bordered::PetscBorderedMixedControlNewtonSettings{
             .max_iterations = 8,
             .residual_tolerance = 1.0e-8,
             .constraint_tolerance = 1.0e-12,
@@ -85,9 +85,9 @@ TEST_CASE("fixed-control bordered adapter closes an elastic load step")
     CHECK(std::abs(result.load_parameter - 1.0) < 1.0e-12);
 
     // The residual is small at the accepted state.
-    auto residual_check = fall_n::make_fixed_control_petsc_bordered_evaluation(
+    auto residual_check = fall_n::solve::bordered::make_fixed_control_petsc_bordered_evaluation(
         analysis,
-        fall_n::PetscBorderedMixedControlState{
+        fall_n::solve::bordered::PetscBorderedMixedControlState{
             .unknowns = result.unknowns.get(),
             .load_parameter = result.load_parameter},
         1.0);

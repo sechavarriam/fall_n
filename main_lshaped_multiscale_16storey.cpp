@@ -664,8 +664,8 @@ static constexpr std::size_t NDOF = 6;
 static constexpr std::size_t MACRO_BEAM_N = 4;
 using StructPolicy = SingleElementPolicy<elem::StructuralElement>;
 using StructModel  = Model<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
-using DynSolver    = fall_n::DynamicAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
-using StaticSolver = fall_n::NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
+using DynSolver    = DynamicAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
+using StaticSolver = NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
 using BeamElemT    = elem::TimoshenkoBeam<MACRO_BEAM_N, mat::Timoshenko3D>;
 using ShellElemT   = elem::MITC4<>;
 
@@ -977,7 +977,7 @@ static void write_linear_newmark_audit(ModelT& model,
                                        const std::string& case_label,
                                        bool primary_nodal_mass,
                                        elem::Lumping element_mass_policy,
-                                       const DamageCriterion* damage_criterion = nullptr,
+                                       const solve::DamageCriterion* damage_criterion = nullptr,
                                        double damage_alarm_threshold = 1.0)
 {
     std::filesystem::create_directories(output_dir + "recorders/");
@@ -1095,7 +1095,7 @@ static void write_linear_newmark_audit(ModelT& model,
     bool alarm_triggered = false;
     double alarm_time = 0.0;
     int alarm_step = 0;
-    ElementDamageInfo alarm_worst{};
+    solve::ElementDamageInfo alarm_worst{};
     petsc::OwnedVec alarm_u;
     petsc::OwnedVec alarm_v;
 
@@ -1117,7 +1117,7 @@ static void write_linear_newmark_audit(ModelT& model,
             element.commit(model.displacement());
         }
 
-        ElementDamageInfo worst{};
+        solve::ElementDamageInfo worst{};
         double max_damage = 0.0;
         for (std::size_t e = 0; e < model.elements().size(); ++e) {
             const auto info = damage_criterion->evaluate_element(
@@ -3265,11 +3265,11 @@ int main(int argc, char* argv[]) {
     // ─────────────────────────────────────────────────────────────────────
     std::println("\n[7] Setting up observers...");
 
-    MaxStrainDamageCriterion damage_crit{EPS_YIELD};
-    FirstMaterialNonlinearityCriterion route_switch_crit{
+    solve::MaxStrainDamageCriterion damage_crit{EPS_YIELD};
+    solve::FirstMaterialNonlinearityCriterion route_switch_crit{
         0.10 / 1000.0, EPS_YIELD, 0.0020};
 
-    DamageTracker<StructModel> damage_tracker{damage_crit, 1, 10};
+    solve::DamageTracker<StructModel> damage_tracker{damage_crit, 1, 10};
 
     auto fiber_classifier = [](std::size_t, std::size_t, std::size_t,
                                double, double, double area) -> FiberMaterialClass {
@@ -3292,7 +3292,7 @@ int main(int argc, char* argv[]) {
     }
     NodeRecorder<StructModel> node_rec{disp_channels, 1};
 
-    auto composite = make_composite_observer<StructModel>(
+    auto composite = solve::make_composite_observer<StructModel>(
         std::move(damage_tracker), std::move(hysteresis_rec), std::move(node_rec));
     solver.set_observer(composite);
 
@@ -3306,7 +3306,7 @@ int main(int argc, char* argv[]) {
     std::println("\n[8] Configuring transition director...");
 
     auto [director, transition_report] =
-        make_damage_threshold_director<StructModel>(damage_crit, 1.0);
+        solve::make_damage_threshold_director<StructModel>(damage_crit, 1.0);
 
     std::println("  Criterion  : MaxStrain (ε_ref = {:.6f})", EPS_YIELD);
     std::println("  Threshold  : damage_index > 1.0 (ε > ε_y)");
@@ -3446,7 +3446,7 @@ int main(int argc, char* argv[]) {
     if (restart_from_state) {
         auto restart_u = read_petsc_binary_vec(model.dm(), restart_displacement_path);
         auto restart_v = read_petsc_binary_vec(model.dm(), restart_velocity_path);
-        fall_n::inject_dynamic_state(
+        solve::inject_dynamic_state(
             solver, restart_u.get(), restart_v.get(), restart_time);
         FALL_N_PETSC_CHECK(TSSetStepNumber(solver.get_ts(), restart_step));
         FALL_N_PETSC_CHECK(TS2SetSolution(
@@ -3466,11 +3466,11 @@ int main(int argc, char* argv[]) {
             eq_ew.as_time_function(),
             eq_ud.as_time_function(),
         };
-        const DamageCriterion* linear_alarm_criterion =
+        const solve::DamageCriterion* linear_alarm_criterion =
             linear_first_alarm_audit_only
                 ? (linear_alarm_criterion_name == "steel_yield"
-                       ? static_cast<const DamageCriterion*>(&damage_crit)
-                       : static_cast<const DamageCriterion*>(&route_switch_crit))
+                       ? static_cast<const solve::DamageCriterion*>(&damage_crit)
+                       : static_cast<const solve::DamageCriterion*>(&route_switch_crit))
                 : nullptr;
         if (linear_alarm_criterion != nullptr) {
             std::println("    Linear alarm policy: {} (threshold = {:.6e})",
@@ -3555,11 +3555,11 @@ int main(int argc, char* argv[]) {
 
     double peak_damage_global = 0.0;
     const bool disable_transition_alarm = global_only && elastic_sections;
-    fall_n::StepDirector<StructModel> phase1_director =
+    solve::StepDirector<StructModel> phase1_director =
         [&director, &peak_damage_global, &damage_crit, &global_csv,
          &write_selected_element_force, &write_roof_displacement,
          disable_transition_alarm]
-        (const fall_n::StepEvent& ev, const StructModel& m) -> fall_n::StepVerdict
+        (const solve::StepEvent& ev, const StructModel& m) -> solve::StepVerdict
     {
         double max_d = 0.0;
         for (std::size_t e = 0; e < m.elements().size(); ++e) {
@@ -3589,7 +3589,7 @@ int main(int argc, char* argv[]) {
             std::cout << std::flush;
         }
         if (disable_transition_alarm) {
-            return fall_n::StepVerdict::Continue;
+            return solve::StepVerdict::Continue;
         }
         return director(ev, m);
     };
@@ -3724,7 +3724,7 @@ int main(int argc, char* argv[]) {
                      ? fe2_max_column_sites + fe2_max_girder_sites
                      : fe2_max_sites);
 
-    std::vector<ElementDamageInfo> current_damages;
+    std::vector<solve::ElementDamageInfo> current_damages;
     current_damages.reserve(model.elements().size());
     for (std::size_t i = 0; i < model.elements().size(); ++i) {
         auto info = damage_crit.evaluate_element(
@@ -3932,13 +3932,13 @@ int main(int argc, char* argv[]) {
             << "cutback_attempt,cutback_factor,accepted,wall_seconds,"
             << "u_inf,peak_damage,grid_target_time,grid_reached_target\n";
 
-        fall_n::StepDirector<StructModel> global_reference_director =
+        solve::StepDirector<StructModel> global_reference_director =
             [&peak_damage_global, &damage_crit, &global_csv,
              &write_selected_element_force, &write_roof_displacement,
              fe2_site_census, &site_census_geom, &site_census_records,
              &site_census_now]
-            (const fall_n::StepEvent& ev,
-             const StructModel& m) -> fall_n::StepVerdict
+            (const solve::StepEvent& ev,
+             const StructModel& m) -> solve::StepVerdict
         {
             double max_d = 0.0;
             for (std::size_t e = 0; e < m.elements().size(); ++e) {
@@ -3973,7 +3973,7 @@ int main(int argc, char* argv[]) {
                        << "\n" << std::flush;
             write_selected_element_force(ev.time, ev.step, m);
             write_roof_displacement(ev.time, m);
-            return fall_n::StepVerdict::Continue;
+            return solve::StepVerdict::Continue;
         };
 
         const auto beam_profile =
@@ -4084,9 +4084,9 @@ int main(int argc, char* argv[]) {
             FALL_N_PETSC_CHECK(TSGetStepNumber(solver.get_ts(), &sn));
             FALL_N_PETSC_CHECK(TSGetTime(solver.get_ts(), &t));
             FALL_N_PETSC_CHECK(TS2GetSolution(solver.get_ts(), &U_cur, &V_cur));
-            const fall_n::StepEvent ev{sn, static_cast<double>(t), U_cur, V_cur};
+            const solve::StepEvent ev{sn, static_cast<double>(t), U_cur, V_cur};
             const auto verdict = global_reference_director(ev, model);
-            if (verdict == fall_n::StepVerdict::Stop) {
+            if (verdict == solve::StepVerdict::Stop) {
                 global_reference_failed = true;
             }
 

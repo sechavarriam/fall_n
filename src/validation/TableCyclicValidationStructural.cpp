@@ -65,7 +65,7 @@ std::vector<StepRecord> run_case0(const std::string& out_dir,
     PetscOptionsSetValue(nullptr, "-ksp_type", "preonly");
     PetscOptionsSetValue(nullptr, "-pc_type", "lu");
 
-    fall_n::NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF,
+    NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF,
                       BeamPolicy>
         nl{&model};
 
@@ -87,7 +87,7 @@ std::vector<StepRecord> run_case0(const std::string& out_dir,
         }
     });
 
-    auto scheme = fall_n::make_control(
+    auto scheme = solve::make_control(
         [top_node, &cfg](double p, Vec /*f_full*/, Vec f_ext, BeamModel* m) {
             VecSet(f_ext, 0.0);
             m->set_prescribed(top_node, 0, cfg.displacement(p));
@@ -168,7 +168,7 @@ static std::vector<StepRecord> run_case1_impl(
     PetscOptionsSetValue(nullptr, "-ksp_type", "preonly");
     PetscOptionsSetValue(nullptr, "-pc_type", "lu");
 
-    fall_n::NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF,
+    NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF,
                       BeamPolicy>
         nl{&model};
 
@@ -190,7 +190,7 @@ static std::vector<StepRecord> run_case1_impl(
         }
     });
 
-    auto scheme = fall_n::make_control(
+    auto scheme = solve::make_control(
         [top_node, &cfg](double p, Vec /*f_full*/, Vec f_ext, BeamModel* m) {
             VecSet(f_ext, 0.0);
             m->set_prescribed(top_node, 0, cfg.displacement(p));
@@ -353,7 +353,7 @@ static std::vector<StepRecord> run_case2_impl(
     PetscOptionsSetValue(nullptr, "-ksp_type", "preonly");
     PetscOptionsSetValue(nullptr, "-pc_type", "lu");
 
-    fall_n::NonlinearAnalysis<mat::Solid3D, kin::SmallStrain, 3,
+    NonlinearAnalysis<mat::Solid3D, kin::SmallStrain, 3,
                       MultiElementPolicy>
         nl{&model};
 
@@ -426,7 +426,7 @@ static std::vector<StepRecord> run_case2_impl(
     }
 
     auto scheme =
-        fall_n::make_control([&top_nodes, &cfg](double p, Vec /*f_full*/, Vec f_ext,
+        solve::make_control([&top_nodes, &cfg](double p, Vec /*f_full*/, Vec f_ext,
                                         MixedModel* m) {
             VecSet(f_ext, 0.0);
             const double d = cfg.displacement(p);
@@ -551,11 +551,11 @@ std::vector<StepRecord> run_case3(const std::string& out_dir,
     PetscOptionsSetValue(nullptr, "-ksp_type", "preonly");
     PetscOptionsSetValue(nullptr, "-pc_type", "lu");
 
-    fall_n::NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF,
+    NonlinearAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF,
                       StructPolicy>
         nl{&model};
     std::filesystem::create_directories(out_dir + "/recorders");
-    MaxStrainDamageCriterion damage_crit{EPS_YIELD};
+    solve::MaxStrainDamageCriterion damage_crit{EPS_YIELD};
     FiberHysteresisRecorder<StructModel> hysteresis_rec{
         damage_crit, classify_table_fiber, {}, 5, 1};
     nl.set_observer(hysteresis_rec);
@@ -600,7 +600,7 @@ std::vector<StepRecord> run_case3(const std::string& out_dir,
         }
     });
 
-    auto scheme = fall_n::make_control(
+    auto scheme = solve::make_control(
         [&slab_corners, &cfg](double p, Vec /*f_full*/, Vec f_ext,
                               StructModel* m) {
             VecSet(f_ext, 0.0);

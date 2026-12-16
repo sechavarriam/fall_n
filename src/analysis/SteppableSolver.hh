@@ -36,7 +36,7 @@
 
 #include "StepDirector.hh"
 
-namespace fall_n {
+namespace fall_n::solve {
 
 
 template <typename S>
@@ -99,6 +99,6 @@ struct AnalysisState {
 };
 
 
-} // namespace fall_n
+}  // namespace fall_n::solve
 
 #endif // FALL_N_SRC_ANALYSIS_STEPPABLE_SOLVER_HH

@@ -283,7 +283,7 @@ constexpr int kLoadSteps = 2;
 using StructPolicy = SingleElementPolicy<elem::StructuralElement>;
 using StructModel = Model<mat::Timoshenko3D, kin::SmallStrain, kBeamDofs, StructPolicy>;
 using BeamElemT = elem::Beam<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
-using MacroSolver = fall_n::NonlinearAnalysis<mat::Timoshenko3D,
+using MacroSolver = NonlinearAnalysis<mat::Timoshenko3D,
                                               kin::SmallStrain,
                                               kBeamDofs,
                                               StructPolicy>;

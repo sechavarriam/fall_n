@@ -122,7 +122,7 @@ constexpr bool route_semantics_match_variational_slices()
 {
     for (const auto& row : variational_slice_matrix) {
         switch (row.audit_scope.route_kind) {
-            case fall_n::AnalysisRouteKind::linear_static:
+            case fall_n::solve::AnalysisRouteKind::linear_static:
                 if (row.audit_scope.global_residual_operator !=
                         fall_n::GlobalResidualOperatorKind::static_equilibrium ||
                     row.audit_scope.global_tangent_operator !=
@@ -137,7 +137,7 @@ constexpr bool route_semantics_match_variational_slices()
                 }
                 break;
 
-            case fall_n::AnalysisRouteKind::nonlinear_incremental_newton:
+            case fall_n::solve::AnalysisRouteKind::nonlinear_incremental_newton:
                 if (row.audit_scope.global_residual_operator !=
                         fall_n::GlobalResidualOperatorKind::incremental_static_equilibrium ||
                     row.audit_scope.global_tangent_operator !=
@@ -152,7 +152,7 @@ constexpr bool route_semantics_match_variational_slices()
                 }
                 break;
 
-            case fall_n::AnalysisRouteKind::implicit_second_order_dynamics:
+            case fall_n::solve::AnalysisRouteKind::implicit_second_order_dynamics:
                 if (row.audit_scope.global_residual_operator !=
                         fall_n::GlobalResidualOperatorKind::second_order_dynamic_equilibrium ||
                     row.audit_scope.global_tangent_operator !=
@@ -165,7 +165,7 @@ constexpr bool route_semantics_match_variational_slices()
                 }
                 break;
 
-            case fall_n::AnalysisRouteKind::arc_length_continuation:
+            case fall_n::solve::AnalysisRouteKind::arc_length_continuation:
                 if (row.audit_scope.global_residual_operator !=
                         fall_n::GlobalResidualOperatorKind::arc_length_augmented_equilibrium ||
                     row.audit_scope.global_tangent_operator !=
@@ -222,7 +222,7 @@ constexpr bool operator_injection_scope_is_honest()
             found_predictor_injection = true;
             if (row.audit_scope.element_family != fall_n::kin::ElementFamilyKind::beam_1d ||
                 row.audit_scope.route_kind !=
-                    fall_n::AnalysisRouteKind::nonlinear_incremental_newton ||
+                    fall_n::solve::AnalysisRouteKind::nonlinear_incremental_newton ||
                 !row.audit_scope.discrete_variational_semantics
                      .admits_effective_operator_injection) {
                 return false;

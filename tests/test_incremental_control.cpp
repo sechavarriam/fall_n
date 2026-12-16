@@ -86,7 +86,7 @@ TEST_CASE("explicit load control solves the load steps") {
 
     fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
 
-    bool ok = nl.solve_incremental(3, 4, fall_n::LoadControl{});
+    bool ok = nl.solve_incremental(3, 4, fall_n::solve::LoadControl{});
     CHECK(ok);
 
     PetscReal norm;
@@ -132,7 +132,7 @@ TEST_CASE("displacement control on a single dof") {
         CHECK(std::abs(imposed - expected) < 1e-10);
         CHECK(std::abs(total_state - expected) < 1e-10);
     });
-    bool ok = nl.solve_incremental(5, 4, fall_n::DisplacementControl{1, 0, target_disp});
+    bool ok = nl.solve_incremental(5, 4, fall_n::solve::DisplacementControl{1, 0, target_disp});
     CHECK(ok);
 
     // The state is non-trivial under displacement control.
@@ -183,7 +183,7 @@ TEST_CASE("displacement control on several dofs") {
     M.setup();
 
     const double target = 0.003;
-    fall_n::DisplacementControl dc{
+    fall_n::solve::DisplacementControl dc{
         {{1, 0, target}, {3, 0, target}},
         0.0  // no proportional load
     };
@@ -277,7 +277,7 @@ TEST_CASE("custom control from a lambda") {
     fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
 
     // Custom: sqrt ramping of the load
-    auto scheme = fall_n::make_control(
+    auto scheme = fall_n::solve::make_control(
         [](double p, Vec f_full, Vec f_ext, auto* /*model*/) {
             VecCopy(f_full, f_ext);
             VecScale(f_ext, std::sqrt(p));
@@ -345,7 +345,7 @@ TEST_CASE("trial residual and tangent evaluation") {
         M.add_load(id, f_per_node, 0.0, 0.0);
 
     fall_n::NonlinearAnalysis<Policy, fall_n::kin::SmallStrain> nl{&M};
-    nl.begin_incremental(4, 2, fall_n::LoadControl{});
+    nl.begin_incremental(4, 2, fall_n::solve::LoadControl{});
 
     auto trial_u = nl.clone_solution_vector();
     auto residual = nl.create_global_vector();
@@ -376,17 +376,17 @@ TEST_CASE("control schemes satisfy the incremental control concept") {
     using ModelT = fall_n::Model<Policy, fall_n::kin::SmallStrain, NDOF>;
 
     // LoadControl
-    static_assert(fall_n::IncrementalControlPolicy<fall_n::LoadControl, ModelT>,
+    static_assert(fall_n::solve::IncrementalControlPolicy<fall_n::solve::LoadControl, ModelT>,
                   "LoadControl must satisfy IncrementalControlPolicy");
 
     // DisplacementControl
-    static_assert(fall_n::IncrementalControlPolicy<fall_n::DisplacementControl, ModelT>,
+    static_assert(fall_n::solve::IncrementalControlPolicy<fall_n::solve::DisplacementControl, ModelT>,
                   "DisplacementControl must satisfy IncrementalControlPolicy");
 
     // CustomControl with lambda
     auto lam = [](double, Vec, Vec, auto*){};
-    using CC = fall_n::CustomControl<decltype(lam)>;
-    static_assert(fall_n::IncrementalControlPolicy<CC, ModelT>,
+    using CC = fall_n::solve::CustomControl<decltype(lam)>;
+    static_assert(fall_n::solve::IncrementalControlPolicy<CC, ModelT>,
                   "CustomControl<lambda> must satisfy IncrementalControlPolicy");
 
     // One runtime marker per static_assert above.

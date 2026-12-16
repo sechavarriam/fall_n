@@ -259,7 +259,7 @@ std::vector<StepRecord> run_case(
     PetscOptionsSetValue(nullptr, "-ksp_type",  "preonly");
     PetscOptionsSetValue(nullptr, "-pc_type",   "lu");
 
-    fall_n::NonlinearAnalysis<mat::Solid3D, kin::SmallStrain, 3,
+    NonlinearAnalysis<mat::Solid3D, kin::SmallStrain, 3,
                       ElemPolicyT> nl{&model};
 
     // Capture full imposed-solution snapshot
@@ -304,7 +304,7 @@ std::vector<StepRecord> run_case(
         });
 
     // Displacement control: scale imposed BCs by p
-    auto scheme = fall_n::make_control(
+    auto scheme = solve::make_control(
         [&u_full](double p, Vec /*f_full*/, Vec f_ext, auto* m) {
             VecSet(f_ext, 0.0);                         // no body forces
             VecCopy(u_full, m->prescribed());      // restore full BCs

@@ -30,9 +30,9 @@ struct RepresentativeAnalysisRouteAuditRow {
     std::string_view family_label{};
     std::string_view formulation_label{};
     std::string_view route_label{};
-    FamilyFormulationAnalysisRouteAuditScope audit_scope{};
+    solve::FamilyFormulationAnalysisRouteAuditScope audit_scope{};
 
-    [[nodiscard]] constexpr AnalysisRouteSupportLevel support_level() const noexcept {
+    [[nodiscard]] constexpr solve::AnalysisRouteSupportLevel support_level() const noexcept {
         return audit_scope.support_level;
     }
 };
@@ -44,14 +44,14 @@ make_representative_analysis_route_audit_row(
     std::string_view route_label,
     kin::ElementFamilyKind family,
     kin::FormulationKind formulation_kind,
-    AnalysisRouteKind route_kind) noexcept
+    solve::AnalysisRouteKind route_kind) noexcept
 {
     return {
         .family_label = family_label,
         .formulation_label = formulation_label,
         .route_label = route_label,
         .audit_scope =
-            canonical_family_formulation_analysis_route_audit_scope(
+            solve::canonical_family_formulation_analysis_route_audit_scope(
                 family, formulation_kind, route_kind)
     };
 }
@@ -69,63 +69,63 @@ canonical_representative_family_formulation_analysis_route_audit_table() noexcep
             "linear_static",
             kin::ElementFamilyKind::continuum_solid_3d,
             kin::FormulationKind::small_strain,
-            AnalysisRouteKind::linear_static),
+            solve::AnalysisRouteKind::linear_static),
         make_representative_analysis_route_audit_row(
             "continuum_solid_3d",
             "total_lagrangian",
             "nonlinear_incremental_newton",
             kin::ElementFamilyKind::continuum_solid_3d,
             kin::FormulationKind::total,
-            AnalysisRouteKind::nonlinear_incremental_newton),
+            solve::AnalysisRouteKind::nonlinear_incremental_newton),
         make_representative_analysis_route_audit_row(
             "continuum_solid_3d",
             "updated_lagrangian",
             "nonlinear_incremental_newton",
             kin::ElementFamilyKind::continuum_solid_3d,
             kin::FormulationKind::updated,
-            AnalysisRouteKind::nonlinear_incremental_newton),
+            solve::AnalysisRouteKind::nonlinear_incremental_newton),
         make_representative_analysis_route_audit_row(
             "continuum_solid_3d",
             "total_lagrangian",
             "implicit_second_order_dynamics",
             kin::ElementFamilyKind::continuum_solid_3d,
             kin::FormulationKind::total,
-            AnalysisRouteKind::implicit_second_order_dynamics),
+            solve::AnalysisRouteKind::implicit_second_order_dynamics),
         make_representative_analysis_route_audit_row(
             "continuum_solid_3d",
             "total_lagrangian",
             "arc_length_continuation",
             kin::ElementFamilyKind::continuum_solid_3d,
             kin::FormulationKind::total,
-            AnalysisRouteKind::arc_length_continuation),
+            solve::AnalysisRouteKind::arc_length_continuation),
         make_representative_analysis_route_audit_row(
             "beam_1d",
             "small_strain",
             "linear_static",
             kin::ElementFamilyKind::beam_1d,
             kin::FormulationKind::small_strain,
-            AnalysisRouteKind::linear_static),
+            solve::AnalysisRouteKind::linear_static),
         make_representative_analysis_route_audit_row(
             "beam_1d",
             "corotational",
             "nonlinear_incremental_newton",
             kin::ElementFamilyKind::beam_1d,
             kin::FormulationKind::corotational,
-            AnalysisRouteKind::nonlinear_incremental_newton),
+            solve::AnalysisRouteKind::nonlinear_incremental_newton),
         make_representative_analysis_route_audit_row(
             "shell_2d",
             "small_strain",
             "linear_static",
             kin::ElementFamilyKind::shell_2d,
             kin::FormulationKind::small_strain,
-            AnalysisRouteKind::linear_static),
+            solve::AnalysisRouteKind::linear_static),
         make_representative_analysis_route_audit_row(
             "shell_2d",
             "corotational",
             "nonlinear_incremental_newton",
             kin::ElementFamilyKind::shell_2d,
             kin::FormulationKind::corotational,
-            AnalysisRouteKind::nonlinear_incremental_newton)
+            solve::AnalysisRouteKind::nonlinear_incremental_newton)
     });
 }
 
@@ -137,7 +137,7 @@ template <std::size_t N>
 [[nodiscard]] constexpr std::size_t
 count_representative_analysis_route_support_level(
     const std::array<RepresentativeAnalysisRouteAuditRow, N>& rows,
-    AnalysisRouteSupportLevel level) noexcept
+    solve::AnalysisRouteSupportLevel level) noexcept
 {
     return std::ranges::count_if(
         rows, [&](const auto& row) { return row.support_level() == level; });
@@ -152,7 +152,7 @@ count_representative_analysis_routes_requiring_scope_disclaimer(
         rows, [&](const auto& row) { return row.audit_scope.requires_scope_disclaimer(); });
 }
 
-template <AnalysisRouteSupportLevel Level>
+template <solve::AnalysisRouteSupportLevel Level>
 inline constexpr std::size_t
     canonical_representative_analysis_route_support_count_v =
         count_representative_analysis_route_support_level(

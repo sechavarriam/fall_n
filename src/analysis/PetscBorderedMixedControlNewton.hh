@@ -46,7 +46,7 @@
 #include "../petsc/PetscRaii.hh"
 #include <fall_n/util/DomainError.hh>
 
-namespace fall_n {
+namespace fall_n::solve::bordered {
 
 struct PetscBorderedMixedControlState {
     Vec unknowns{nullptr};
@@ -779,6 +779,6 @@ solve_petsc_bordered_mixed_control_newton(
     return result;
 }
 
-} // namespace fall_n
+}  // namespace fall_n::solve::bordered
 
 #endif // FALL_N_SRC_ANALYSIS_PETSC_BORDERED_MIXED_CONTROL_NEWTON_HH

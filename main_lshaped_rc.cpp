@@ -157,7 +157,7 @@ static constexpr int MAX_EVOL_STEPS      = 50;  // cap evolution to keep runtime
 static constexpr std::size_t NDOF = 6;
 using StructPolicy = SingleElementPolicy<elem::StructuralElement>;
 using StructModel  = Model<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
-using DynSolver    = fall_n::DynamicAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
+using DynSolver    = DynamicAnalysis<mat::Timoshenko3D, kin::SmallStrain, NDOF, StructPolicy>;
 using BeamElemT    = elem::Beam<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
 using ShellElemT   = elem::MITC4<>;
 
@@ -412,11 +412,11 @@ int main(int argc, char* argv[]) {
     // =====================================================================
     std::println("\n[6] Setting up observers and transition director...");
 
-    MaxStrainDamageCriterion damage_crit{EPS_YIELD};
-    DamageTracker<StructModel> damage_tracker{damage_crit, 1, 10};
+    solve::MaxStrainDamageCriterion damage_crit{EPS_YIELD};
+    solve::DamageTracker<StructModel> damage_tracker{damage_crit, 1, 10};
 
     auto [director, transition_report] =
-        make_damage_threshold_director<StructModel>(damage_crit, 0.80);
+        solve::make_damage_threshold_director<StructModel>(damage_crit, 0.80);
 
     // NodeRecorder: record ux and uy at roof corner nodes
     // Roof = level NUM_STORIES.  Pick 4 corner nodes of the full plan.
@@ -438,7 +438,7 @@ int main(int argc, char* argv[]) {
     }, 1);  // every step
 
     // Composite observer: damage tracker + node recorder
-    auto composite_obs = make_composite_observer<StructModel>(
+    auto composite_obs = solve::make_composite_observer<StructModel>(
         std::move(damage_tracker), std::move(recorder));
 
     solver.set_observer(composite_obs);
@@ -483,10 +483,10 @@ int main(int argc, char* argv[]) {
     double peak_damage_global = 0.0;
     double peak_fiber_strain_global = 0.0;
 
-    fall_n::StepDirector<StructModel> diag_director =
+    solve::StepDirector<StructModel> diag_director =
         [&director, &peak_damage_global, &peak_fiber_strain_global,
          &damage_crit]
-        (const fall_n::StepEvent& ev, const StructModel& m) -> fall_n::StepVerdict
+        (const solve::StepEvent& ev, const StructModel& m) -> solve::StepVerdict
     {
         double max_d   = 0.0;
         double max_eps = 0.0;
@@ -536,7 +536,7 @@ int main(int argc, char* argv[]) {
     // =====================================================================
     std::println("\n[8] Ranking damaged elements...");
 
-    std::vector<ElementDamageInfo> current_damages;
+    std::vector<solve::ElementDamageInfo> current_damages;
     current_damages.reserve(model.elements().size());
     for (std::size_t i = 0; i < model.elements().size(); ++i) {
         auto info = damage_crit.evaluate_element(
@@ -721,8 +721,8 @@ int main(int argc, char* argv[]) {
         TSGetTime(solver.get_ts(), &t_current);
         if (static_cast<double>(t_current) >= T_MAX - 1e-14) break;
 
-        auto verdict = solver.step_n(1, fall_n::StepDirector<StructModel>{});
-        if (verdict == fall_n::StepVerdict::Stop) {
+        auto verdict = solver.step_n(1, solve::StepDirector<StructModel>{});
+        if (verdict == solve::StepVerdict::Stop) {
             std::println("  [!] Solver stopped at t={:.4f} s",
                          static_cast<double>(t_current));
             break;
