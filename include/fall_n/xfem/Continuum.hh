@@ -1,5 +1,11 @@
 #pragma once
 
+/// \file
+/// xfem::Continuum, the 3D solid element with shifted-Heaviside enrichment for one or more planar
+/// cohesive cracks [XFEM_Original_Moes1999], [XFEM_Moes2000], [FriesBelytschko2010_XFEMreview],
+/// [Wells2001_StrongDiscontinuityCohesive], with its options, its cut-cell report and the crack
+/// plane proposed by the largest principal strain. Experimental with nonlinear kinematics.
+
 #include <fall_n/xfem/CohesiveLaw.hh>
 #include <fall_n/xfem/Surface.hh>
 #include <fall_n/xfem/Formulation.hh>
@@ -29,24 +35,43 @@
 
 namespace fall_n::xfem {
 
+/// Tolerances and tangent choices of xfem::Continuum.
 struct ContinuumOptions {
+    /// Half-width of the band |φ| ≤ cut_atol taken as the plane [L], an absolute tolerance on φ.
+    /// The cut test, the Heaviside values and the side of each Gauss point use it.
     double cut_atol{1.0e-12};
+    /// Smallest area of a surface triangle that receives quadrature points [L²]. cut_report calls
+    /// a cut cell degenerate when its crack area does not exceed it.
     double min_area{1.0e-14};
+    /// How the cohesive tangent treats the dependence of the crack normal and area on u.
     enum class SurfaceTangent {
+        /// Normal and area frozen at their values at u. Complete for small strain.
         frozen,
+        /// Frozen part plus the Nanson derivatives of the normal and the area, for the total and
+        /// updated Lagrangian formulations with a current_spatial traction. The rotation of the
+        /// corotated normal is not differentiated.
         nanson,
+        /// Central differences of the cohesive force in every element DOF (see h_rel and min_h),
+        /// one-sided where one side fails, and the frozen tangent where both sides fail.
         fd
     };
+    /// Cohesive surface tangent of K_T (default frozen).
     SurfaceTangent surface_tangent{
         SurfaceTangent::frozen};
+    /// Measure in which the cohesive law evaluates the traction (default current_spatial).
     TractionMeasure
         traction{
             TractionMeasure::current_spatial};
+    /// Relative step of the fd surface tangent [-]. The step of DOF j is
+    /// h = max(min_h, h_rel · max(|u_j|, s, 10⁻¹²)) with s = max(1, |u_e|/√n).
     double h_rel{1.0e-6};
+    /// Absolute floor of the step of the fd surface tangent [L].
     double min_h{1.0e-9};
+    /// Step on the crack normal for ∂t/∂n in the nanson tangent [-], floored at 10⁻¹².
     double h_normal{1.0e-7};
 };
 
+/// Text labels of ContinuumOptions::SurfaceTangent, as written to output files.
 [[nodiscard]] constexpr std::array<util::Label<ContinuumOptions::SurfaceTangent>, 3> labels(ContinuumOptions::SurfaceTangent) noexcept
 {
     using enum ContinuumOptions::SurfaceTangent;
@@ -56,115 +81,193 @@ struct ContinuumOptions {
 }
 static_assert(util::is_complete(labels(ContinuumOptions::SurfaceTangent{})));
 
+/// Text label of `mode`.
 [[nodiscard]] constexpr std::string_view to_string(ContinuumOptions::SurfaceTangent mode) noexcept
 {
     return util::to_string(mode);
 }
 
+/// Crack plane proposed by the largest principal strain over the Gauss points of an element.
 struct CrackCandidate {
+    /// False when no Gauss point gave a finite principal strain.
     bool valid{false};
+    /// Largest principal value of the strain of the formulation at the chosen point [-].
     double principal_strain{0.0};
+    /// Reference position of the chosen Gauss point [L], a point of the proposed plane.
     Eigen::Vector3d point{Eigen::Vector3d::Zero()};
+    /// Unit principal direction of that strain [-], the normal of the proposed plane.
     Eigen::Vector3d normal{Eigen::Vector3d::UnitZ()};
 };
 
+/// Report on the cut-cell integration of one plane in one element: side volumes and crack area.
 struct CutCellReport {
+    /// Identifier of the plane, CrackPlane::id [-].
     int plane{0};
+    /// Activation order of the plane, CrackPlane::sequence [-].
     int sequence{0};
+    /// "cut", "uncut", "degenerated" (cut with area ≤ min_area), "inactive", "missing_plane" or
+    /// "unknown" (default).
     std::string_view status{"unknown"};
+    /// Uncorrected Gauss volume of the cell, Σ_g w_g det J_g [L³].
     double volume{0.0};
+    /// Volume of the positive side with the corrected Gauss weights [L³]. A Gauss point in the
+    /// band of the plane counts half to each side.
     double gauss_positive_volume{0.0};
+    /// Volume of the negative side with the corrected Gauss weights [L³].
     double gauss_negative_volume{0.0};
+    /// Volume of the positive side by midpoint sampling of the reference cell, 16³ points [L³].
     double reference_positive_volume{0.0};
+    /// Volume of the negative side by the same sampling [L³].
     double reference_negative_volume{0.0};
+    /// |gauss_positive_volume − reference_positive_volume| / volume [-].
     double error{0.0};
+    /// Crack surface area inside the cell, the sum of the surface quadrature weights [L²].
     double area{0.0};
+    /// Gauss points with φ > cut_atol [-].
     int positive_gauss_points{0};
+    /// Gauss points with φ < −cut_atol [-].
     int negative_gauss_points{0};
+    /// Gauss points with |φ| ≤ cut_atol [-].
     int interface_gauss_points{0};
 };
 
-// Small-strain solid XFEM element with shifted-Heaviside enrichment.
-//
-// Unknown layout per enriched host node:
-//   [u_x, u_y, u_z, a1_x, a1_y, a1_z, a2_x, ...]
-//
-// The regular volumetric operator uses
-//   u_h = sum_I N_I u_I
-//       + sum_p sum_I N_I (H_p(x) - H_p(x_I)) a_{pI},
-// while the cohesive crack surface receives the distributional part through
-//   [[u]]_p = 2 sum_I N_I a_{pI}.
-//
-// This class is intentionally separate from ContinuumElement so the standard
-// hot path remains compact and so XFEM-specific costs are paid only by XFEM
-// models.  It supports one or more planar shifted-Heaviside discontinuities
-// with arbitrary normals; each plane receives its own enriched vector block
-// and its own cohesive-surface state.
+/// Solid element with shifted-Heaviside enrichment for planar cohesive cracks.
+///
+/// It has the element protocol of elem::Continuum and can stand in its place in a model. Each
+/// plane p of the element has its own enriched vector a_{pI} at every node of the cell when the
+/// plane cuts the cell, so a node carries q_I = [u_x, u_y, u_z, a1_x, a1_y, a1_z, a2_x, …]. The
+/// bulk field is
+///     u_h = Σ_I N_I u_I + Σ_p Σ_I N_I (H_p(x) − H_p(x_I)) a_{pI},
+/// with H_p the signed Heaviside function of plane p, so that the standard DOFs keep their nodal
+/// values [FriesBelytschko2010_XFEMreview]. The crack surface of plane p sees the jump
+///     ⟦u⟧_p = 2 Σ_I N_I a_{pI}
+/// and carries a cohesive traction t(⟦u⟧_p, κ) with its own history per surface point
+/// [Wells2001_StrongDiscontinuityCohesive], [HillerborgModeerPetersson1976_FictitiousCrack]. The
+/// element integrates
+///     f   = Σ_g s_g w_g det J_g c_g Bᵀ σ̂_g + Σ_p Σ_q (A_q γ_q) G_qᵀ t_q,
+///     K_T = Σ_g s_g w_g det J_g c_g Bᵀ D̂_g B + K_c,
+/// where σ̂ and D̂ are the stress and tangent of the material point in the frame of assembly of
+/// the formulation, s_g scales the Gauss weights of a cut cell so that each side gets its
+/// sampled volume, c_g = det F for the updated Lagrangian formulation and 1 otherwise, A_q is
+/// the weight of surface point q, γ_q the area ratio of its traction frame, G_q maps the
+/// enriched DOFs to ⟦u⟧ and K_c is the cohesive tangent of ContinuumOptions::SurfaceTangent.
+/// The crack surface of a plane is the polygon where it cuts the cell edges, split into
+/// triangles from its centroid with three quadrature points of weight A/3 each. The cohesive
+/// states advance only in commit.
+///
+/// Experimental with nonlinear kinematics. K_T has no initial-stress stiffness K_σ under the
+/// total and updated Lagrangian formulations, and the frozen cohesive tangent omits the
+/// variation of the crack frame.
+///
+/// \tparam MaterialPolicy   continuum constitutive space of the bulk points, with
+///                          MaterialPolicy::dim = 3 (checked by the constructor at run time)
+/// \tparam KinematicPolicy  model of xfem::Formulation (default kin::SmallStrain)
 template <typename MaterialPolicy,
           typename KinematicPolicy = kin::SmallStrain>
     requires Formulation<KinematicPolicy>
 class Continuum {
 public:
+    /// Kinematic formulation of the element, KinematicPolicy.
     using kinematics_type = KinematicPolicy;
+    /// Material of the bulk points, Material<MaterialPolicy>.
     using material_type = Material<MaterialPolicy>;
+    /// Bulk material point, elem::MaterialPoint<MaterialPolicy>.
     using point_type = elem::MaterialPoint<MaterialPolicy>;
+    /// Strain type of the constitutive space.
     using strain_type = typename MaterialPolicy::StateVariableT;
 
+    /// Restorable state of the element: bulk points, cohesive states and planes.
     struct Checkpoint {
+        /// Bulk material points in rule order.
         std::vector<point_type> points{};
+        /// Cohesive states per plane, one per surface point in quadrature order.
         std::vector<std::vector<CohesiveCrackState>> cohesive{};
+        /// Plane descriptors, by which restore matches the cohesive states.
         std::vector<CrackPlane> planes{};
     };
 
+    /// Spatial dimension, 3.
     static constexpr std::size_t dim = 3;
+    /// Standard displacement DOFs per node, 3. The enriched DOFs follow them.
     static constexpr std::size_t ndof = dim;
+    /// Element family of the element, continuum_solid_3d, as the formulation registry knows it.
     static constexpr kin::ElementFamilyKind element_family_kind =
         kin::ElementFamilyKind::continuum_solid_3d;
+    /// Formulation kind of KinematicPolicy, from its traits.
     static constexpr kin::FormulationKind formulation_kind =
         kin::KinematicFormulationTraits<KinematicPolicy>::
             kind;
+    /// Support level of KinematicPolicy for the continuum_solid_3d family, from its traits.
     static constexpr kin::FamilyFormulationAuditScope
         family_formulation_audit_scope =
             kin::KinematicFormulationTraits<
                 KinematicPolicy>::family_audit_scope;
 
 private:
+    /// Column of the element vectors: one component of a node, standard or enriched for a plane.
     struct DofSlot {
+        /// Local index of the node in the cell [-].
         std::size_t node{0};
+        /// Displacement component, 0 to 2 [-].
         std::size_t component{0};
+        /// True for an enriched DOF a_{pI}, false for a standard DOF u_I.
         bool enriched{false};
+        /// Position p of the plane of an enriched DOF; no_plane_ for a standard DOF.
         std::size_t plane{std::numeric_limits<std::size_t>::max()};
+        /// H_p(x_I) of the node for an enriched DOF, 0 for a standard DOF [-].
         double node_heaviside{0.0};
     };
 
+    /// Quadrature point of a crack surface.
     struct SurfacePoint {
+        /// Natural coordinates (ξ, η, ζ) of the point in the cell [-].
         std::array<double, 3> xi{};
+        /// Quadrature weight, a third of the area of its triangle [L²].
         double weight_area{0.0};
     };
 
+    /// Plane position of a standard DOF slot.
     static constexpr std::size_t no_plane_ =
         std::numeric_limits<std::size_t>::max();
 
+    /// Cell of the element: nodes, DOFs, shape functions and quadrature rule. Not owned.
     mesh::Cell<dim>* geometry_{nullptr};
+    /// Bulk material points, one per Gauss point in rule order.
     std::vector<point_type> material_points_{};
+    /// Level sets of the planes, in the order of crack_planes_.
     std::vector<PlaneLevelSet> cracks_{};
+    /// Plane descriptors of the element.
     std::vector<CrackPlane> crack_planes_{};
+    /// Parameters of the cohesive law, shared by every plane.
     CohesiveParameters cohesive_{};
+    /// Tolerances and tangent choices of the element.
     ContinuumOptions options_{};
+    /// Enrichment mask per plane and node: 1 for every node when the active plane cuts the cell.
     std::vector<std::vector<std::uint8_t>> enriched_local_nodes_by_plane_{};
+    /// Committed cohesive state per plane and surface point, created at first use.
     std::vector<std::vector<CohesiveCrackState>> cohesive_state_by_plane_{};
 
+    /// Column descriptors node by node: the 3 standard slots, then 3 per enriching plane.
     std::vector<DofSlot> dof_slots_{};
+    /// Local PETSc indices of the columns, in slot order.
     std::vector<PetscInt> dof_indices_{};
+    /// True when dof_slots_ and dof_indices_ are filled.
     bool dofs_cached_{false};
+    /// Weight scales of every Gauss point per plane, filled on first use.
     mutable std::vector<std::vector<double>>
         plane_side_volume_scales_cache_{};
+    /// Weight scales s_g of the Gauss points, the product over the planes.
     mutable std::vector<double> bulk_weight_scales_cache_{};
+    /// True when bulk_weight_scales_cache_ is filled.
     mutable bool bulk_weight_scales_cached_{false};
-    // Densidad de masa [fuerza·s²/longitud⁴] para la dinamica; 0 = sin masa
-    // (misma convencion que ContinuumElement::density_).
+    /// Mass density ρ [F·T²/L⁴] for dynamics. Zero means that the element has no mass, as in
+    /// elem::Continuum.
     double density_{0.0};
 
+    /// True when the active plane at position `plane` cuts the cell.
+    ///
+    /// The test of xfem::is_cut with the band cut_atol. It is false for an inactive plane and
+    /// for a position past the last plane.
     [[nodiscard]] bool is_cut_by_plane_(std::size_t plane) const
     {
         if (plane >= cracks_.size()) {
@@ -195,6 +298,8 @@ private:
                (has_interface && (has_positive || has_negative));
     }
 
+    /// Descriptors of plain level sets: id = sequence = position + 1, unspecified source, active
+    /// from step 0.
     [[nodiscard]] static std::vector<CrackPlane>
     make_legacy_crack_planes_(const std::vector<PlaneLevelSet>& cracks)
     {
@@ -212,12 +317,14 @@ private:
         return planes;
     }
 
+    /// Reference position of local node i [L].
     [[nodiscard]] Eigen::Vector3d node_position_(std::size_t i) const
     {
         const auto& p = geometry_->node_point(i);
         return {p.coord(0), p.coord(1), p.coord(2)};
     }
 
+    /// One copy of `prototype` per Gauss point, each bound to its integration point.
     void initialize_material_sites_(material_type prototype)
     {
         material_points_.clear();
@@ -228,6 +335,7 @@ private:
         bind_points();
     }
 
+    /// Enriches every node of the cell for each active plane that cuts it.
     void initialize_enrichment_mask_()
     {
         enriched_local_nodes_by_plane_.assign(
@@ -242,6 +350,7 @@ private:
         }
     }
 
+    /// True when some plane enriches some node.
     [[nodiscard]] bool has_enrichment_() const noexcept
     {
         return std::ranges::any_of(
@@ -253,6 +362,7 @@ private:
             });
     }
 
+    /// True when some plane enriches local node `node`.
     [[nodiscard]] bool node_has_any_enrichment_(
         std::size_t node) const noexcept
     {
@@ -263,6 +373,7 @@ private:
             });
     }
 
+    /// True when the plane at position `plane` enriches local node `node`.
     [[nodiscard]] bool node_has_plane_enrichment_(
         std::size_t plane,
         std::size_t node) const noexcept
@@ -272,6 +383,13 @@ private:
                enriched_local_nodes_by_plane_[plane][node] != 0;
     }
 
+    /// Fills dof_slots_ and dof_indices_ node by node.
+    ///
+    /// Each node gives its 3 displacement DOFs, then, for each plane p that enriches it, the
+    /// DOFs 3(1 + p) to 3(1 + p) + 2 with the nodal value H_p(x_I).
+    ///
+    /// \throws std::runtime_error when a node has fewer than 3 DOFs, or an enriched node fewer
+    ///         than 3(1 + number of planes)
     void collect_dof_indices_()
     {
         dof_slots_.clear();
@@ -316,6 +434,7 @@ private:
         dofs_cached_ = true;
     }
 
+    /// Fills the DOF cache when it is not filled yet.
     void ensure_dof_cache_()
     {
         if (!dofs_cached_) {
@@ -323,6 +442,7 @@ private:
         }
     }
 
+    /// Material gradients ∂N/∂X at ξ, one row per node [1/L].
     [[nodiscard]] Eigen::Matrix<double, Eigen::Dynamic, 3>
     physical_gradients_(const std::array<double, 3>& xi) const
     {
@@ -332,6 +452,7 @@ private:
             xi);
     }
 
+    /// Small-strain operator B₀ of the enriched field at ξ, from ∂N/∂X [1/L]. No member calls it.
     [[nodiscard]] Eigen::Matrix<double, 6, Eigen::Dynamic>
     shifted_heaviside_B_(const std::array<double, 3>& xi) const
     {
@@ -357,6 +478,7 @@ private:
             slot_at);
     }
 
+    /// Kinematic state of the enriched field at ξ for the element DOFs u_e, under KinematicPolicy.
     [[nodiscard]] kin::Evaluation<dim> shifted_heaviside_kinematics_(
         const std::array<double, 3>& xi,
         const Eigen::VectorXd& u_e) const
@@ -386,6 +508,9 @@ private:
             u_e);
     }
 
+    /// ∂F/∂u_j at ξ, the derivative of F along column j: scale_j e_k ⊗ ∂N_I/∂X [1/L].
+    ///
+    /// Zero when j is not a column of the element.
     [[nodiscard]] Eigen::Matrix3d
     shifted_heaviside_deformation_gradient_direction_(
         const std::array<double, 3>& xi,
@@ -416,6 +541,7 @@ private:
         return dF;
     }
 
+    /// Reference position x(ξ) of natural coordinates ξ [L].
     [[nodiscard]] Eigen::Vector3d mapped_point_(
         const std::array<double, 3>& xi) const
     {
@@ -424,6 +550,15 @@ private:
         return {p[0], p[1], p[2]};
     }
 
+    /// Natural coordinates ξ of a reference position, by Newton iteration from ξ = 0.
+    ///
+    /// At most 12 steps, each clamping ξ to [−1.25, 1.25]³. The iteration stops when
+    /// |x(ξ) − target| < 10⁻¹¹ [L], and after the last step it accepts |x(ξ) − target| < 10⁻⁸
+    /// [L]. Both tolerances are absolute lengths. The start ξ = 0 and the clamp suit the natural
+    /// cube [−1, 1]³ of a hexahedron.
+    ///
+    /// \return ξ, or nullopt when the residual stays above the tolerance, the Jacobian is not
+    ///         3 × 3 or a Newton step is not finite
     [[nodiscard]] std::optional<std::array<double, 3>>
     reference_coordinates_for_physical_(const Eigen::Vector3d& target) const
     {
@@ -461,6 +596,13 @@ private:
         return std::nullopt;
     }
 
+    /// Edges of the cell, as pairs of local nodes, along which the crack polygon is sought.
+    ///
+    /// For each face, the nodes farther than a quarter of the largest centroid distance from the
+    /// face centroid are sorted by angle around it, and consecutive ones pair up into the
+    /// perimeter of the face: the edges of a hex8, the corner–midside halves of a hex27. When
+    /// the faces give no edge and the cell has 8 nodes, the 12 edges of a hex8 in tensor
+    /// numbering are used.
     [[nodiscard]] std::vector<std::pair<std::size_t, std::size_t>>
     candidate_edges_() const
     {
@@ -478,15 +620,11 @@ private:
             }
         };
 
-        // Perimetro GEOMETRICO por cara. face_node_indices entrega los
-        // nodos en orden tensorial (no de perimetro): emparejar
-        // consecutivos en ese orden fabricaba DIAGONALES de cara y omitia
-        // aristas reales, de modo que el poligono de traza quedaba
-        // inscrito (p. ej. el rombo de area 1/2 en el corte horizontal de
-        // un hex8). Aqui se excluyen los nodos interiores de la cara y el
-        // resto se ordena por angulo alrededor del centroide de la cara;
-        // los pares consecutivos son cuerdas del perimetro verdadero
-        // (aristas en hex8; semi-aristas corner-mid en hex27).
+        // Geometric perimeter of each face. face_nodes lists the nodes in tensor order, not in
+        // perimeter order, and pairing consecutive nodes in that order would give face
+        // diagonals instead of edges. So the nodes inside the face are left out, the others are
+        // sorted by angle around the face centroid, and consecutive pairs are chords of the
+        // true perimeter (edges of a hex8, corner–midside halves of a hex27).
         const std::size_t nf = geometry_->num_faces();
         for (std::size_t f = 0; f < nf; ++f) {
             const auto face_nodes = geometry_->face_nodes(f);
@@ -534,7 +672,7 @@ private:
             for (const auto n : face_nodes) {
                 const Eigen::Vector3d r = node_position_(n) - fc;
                 if (r.norm() <= 0.25 * rmax) {
-                    continue;  // nodo interior de la cara (p. ej. centro)
+                    continue;  // node inside the face, such as its center
                 }
                 ring.emplace_back(std::atan2(r.dot(t2), r.dot(t1)), n);
             }
@@ -571,6 +709,18 @@ private:
         return edges;
     }
 
+    /// Quadrature points of the crack surface of the plane at position `plane` in the cell.
+    ///
+    /// The plane cuts each candidate edge with ends on opposite sides at x_a + t(x_b − x_a),
+    /// t = φ_a/(φ_a − φ_b), and every node with |φ| ≤ cut_atol joins the polygon. Points closer
+    /// than 10⁻⁹ [L] merge. The polygon, sorted by angle around its centroid c in the plane, is
+    /// split into the n triangles (c, p_i, p_{i+1}), and each triangle of area A > min_area gets
+    /// the three points of barycentric coordinates (2/3, 1/6, 1/6) and their permutations, with
+    /// weight A/3 [Wells2001_StrongDiscontinuityCohesive]. A point whose natural coordinates
+    /// reference_coordinates_for_physical_ does not find is dropped with its weight.
+    ///
+    /// \return the points, empty when the position is out of range, the plane enriches no
+    ///         node, the cell gives no candidate edge or the polygon has fewer than 3 vertices
     [[nodiscard]] std::vector<SurfacePoint> crack_surface_points_(
         std::size_t plane) const
     {
@@ -660,10 +810,8 @@ private:
             {1.0 / 6.0, 2.0 / 3.0, 1.0 / 6.0},
             {1.0 / 6.0, 1.0 / 6.0, 2.0 / 3.0},
         }};
-        // Abanico centroidal completo: n cuñas (c, p_i, p_{i+1 mod n}).
-        // El lazo previo (i = 1 .. n-2 con apice centroidal) heredaba los
-        // limites del abanico por vertice y omitia dos cuñas, de modo que
-        // la superficie cohesiva integraba (n-2)/n del poligono de traza.
+        // Full fan from the centroid: the n triangles (c, p_i, p_{i+1 mod n}) cover the whole
+        // polygon.
         for (std::size_t i = 0; i < polygon.size(); ++i) {
             const Eigen::Vector3d p0 = centroid;
             const Eigen::Vector3d p1 = polygon[i];
@@ -683,6 +831,20 @@ private:
         return surface;
     }
 
+    /// Adds the cohesive force and tangent of every plane with a frozen frame, and advances the
+    /// cohesive states on request.
+    ///
+    /// At surface point q of plane p: ⟦u⟧ = Σ_I c_I a_{pI} with c_I = 2N_I(ξ_q), the traction
+    /// frame of select_frame(map_area(N_p, kinematic state at ξ_q)), the weight A_q γ_q and the
+    /// response t, ∂t/∂⟦u⟧ of the cohesive law at the stored state. Then
+    ///     f_a += A_q γ_q c_a t_{k_a},   K_ab += A_q γ_q c_a c_b (∂t/∂⟦u⟧)_{k_a k_b}
+    /// over the enriched slots a, b of plane p. The normal and the area ratio are frozen, so
+    /// their dependence on u is not differentiated.
+    ///
+    /// \param u_e            element DOFs in slot order [L]
+    /// \param f_e            force to add to [F], or nullptr
+    /// \param K_e            tangent to add to [F/L], or nullptr
+    /// \param advance_state  when true, stores the updated cohesive state of every point
     void add_cohesive_terms_frozen_surface_frame_(
         const Eigen::VectorXd& u_e,
         Eigen::VectorXd* f_e,
@@ -839,6 +1001,9 @@ private:
         }
     }
 
+    /// ∂t/∂n at a fixed jump and state, by central differences on the normal [F/L²].
+    ///
+    /// Each perturbed normal n ± h e_j is normalized again, with h = max(h_normal, 10⁻¹²).
     [[nodiscard]] Eigen::Matrix3d cohesive_traction_normal_tangent_(
         const Eigen::Vector3d& normal,
         const Eigen::Vector3d& jump,
@@ -880,6 +1045,7 @@ private:
         return tangent;
     }
 
+    /// Cohesive force alone at u_e [F], without advancing the states.
     [[nodiscard]] Eigen::VectorXd cohesive_internal_force_vector_(
         const Eigen::VectorXd& u_e)
     {
@@ -893,6 +1059,7 @@ private:
         return f_e;
     }
 
+    /// Cohesive tangent alone at u_e with a frozen frame [F/L].
     [[nodiscard]] Eigen::MatrixXd cohesive_frozen_surface_tangent_(
         const Eigen::VectorXd& u_e)
     {
@@ -907,6 +1074,13 @@ private:
         return K_e;
     }
 
+    /// Cohesive tangent with the frozen frame plus the derivative of the surface measure [F/L].
+    ///
+    /// For every column b, with dn_b and dγ_b the derivatives of the normal and area ratio
+    /// along ∂F/∂u_b (nanson_derivative) and ∂t/∂n from cohesive_traction_normal_tangent_,
+    ///     K_ab += A_q c_a (dγ_b t_{k_a} + γ_q (∂t/∂n dn_b)_{k_a}).
+    /// It adds nothing for a traction frame on the reference surface or for a formulation
+    /// without a surface derivative (small strain, corotational) [BonetWood2008].
     [[nodiscard]] Eigen::MatrixXd cohesive_nanson_geometric_surface_tangent_(
         const Eigen::VectorXd& u_e)
     {
@@ -1039,6 +1213,12 @@ private:
         return K_e;
     }
 
+    /// Cohesive tangent by finite differences of the cohesive force over every element DOF [F/L].
+    ///
+    /// The step of DOF j is the one of ContinuumOptions::h_rel. A column takes the central
+    /// difference when both perturbed forces exist, a one-sided difference when one exists, and
+    /// keeps the frozen-frame column when none does. When the force at u_e itself fails, the
+    /// result is the frozen-frame tangent.
     [[nodiscard]] Eigen::MatrixXd cohesive_finite_difference_surface_tangent_(
         const Eigen::VectorXd& u_e)
     {
@@ -1100,6 +1280,11 @@ private:
         return K_e;
     }
 
+    /// Adds the cohesive force and the tangent of options_.surface_tangent, and advances the
+    /// states on request.
+    ///
+    /// With the nanson or fd tangent, the force and the state update come from the frozen-frame
+    /// pass and the tangent from the selected one.
     void add_cohesive_terms_(
         const Eigen::VectorXd& u_e,
         Eigen::VectorXd* f_e,
@@ -1139,8 +1324,14 @@ private:
             advance_state);
     }
 
-    // Stiffness at u_e with the bulk tangent bulk_tangent(gp, strain) and the
-    // cohesive planes at their stored states.
+    /// Element stiffness at u_e with the bulk tangent bulk_tangent(gp, strain) and the cohesive
+    /// planes at their stored states [F/L].
+    ///
+    /// K = Σ_g s_g w_g det J_g c_g Bᵀ D̂_g B + K_c, with D̂_g the tangent in the frame of
+    /// assembly of the formulation. It has no initial-stress stiffness K_σ.
+    ///
+    /// \tparam BulkTangent  callable (std::size_t gp, const strain_type&) returning the
+    ///                      constitutive tangent D of Gauss point gp
     template <typename BulkTangent>
     [[nodiscard]] Eigen::MatrixXd assemble_tangent_(
         const Eigen::VectorXd& u_e,
@@ -1174,6 +1365,7 @@ private:
         return K_e;
     }
 
+    /// Strain object of the constitutive space from a Voigt vector [-].
     [[nodiscard]] strain_type strain_state_(
         const Eigen::Matrix<double, 6, 1>& strain) const
     {
@@ -1182,6 +1374,7 @@ private:
         return out;
     }
 
+    /// Symmetric tensor of an engineering-shear Voigt strain {11, 22, 33, 23, 13, 12} [-].
     [[nodiscard]] static Eigen::Matrix3d strain_tensor_from_voigt_(
         const Eigen::Matrix<double, 6, 1>& strain) noexcept
     {
@@ -1195,6 +1388,13 @@ private:
         return eps;
     }
 
+    /// Volume of one side of a plane inside the cell, by midpoint sampling [L³].
+    ///
+    /// The natural cube [−1, 1]³ is split into samples_per_axis³ cells, and each midpoint on the
+    /// requested side adds h³ det J. A point with φ ≥ 0 counts as positive, with no band. The
+    /// cube is the natural cell of a hexahedron, so the result is meaningful for hexahedra only.
+    ///
+    /// \return 0 when the plane position is out of range or samples_per_axis ≤ 0
     [[nodiscard]] double reference_side_volume_by_sampling_(
         std::size_t plane,
         bool positive_side,
@@ -1228,6 +1428,13 @@ private:
         return volume;
     }
 
+    /// Gauss weight scales of one plane, cached per plane [-].
+    ///
+    /// A Gauss point on the positive side gets V⁺_ref/V⁺_gauss, one on the negative side
+    /// V⁻_ref/V⁻_gauss, and one in the band the mean of the two, so that the corrected weights
+    /// give each side its sampled volume. All scales are 1 when the plane is inactive or does
+    /// not cut the cell, when a side has no Gauss volume (≤ max(10⁻¹⁴, 10⁻¹⁰ V_ref)) or when a
+    /// ratio is not finite and positive.
     [[nodiscard]] std::vector<double> plane_side_volume_scales_(
         std::size_t plane) const
     {
@@ -1311,6 +1518,9 @@ private:
         return scales;
     }
 
+    /// Weight scales s_g of the Gauss points, the product of the scales of every plane [-].
+    ///
+    /// All 1 when no node is enriched. Cached on first use.
     [[nodiscard]] std::vector<double>
     corrected_bulk_weight_scales_() const
     {
@@ -1336,8 +1546,17 @@ private:
     }
 
 public:
+    /// An element needs a cell, a material and at least one plane.
     Continuum() = delete;
 
+    /// Element with one crack plane given as a level set (id 1, sequence 1, unspecified source).
+    ///
+    /// \param geometry  cell of the element, not owned; it must outlive the element
+    /// \param material  prototype material, copied to every Gauss point
+    /// \param crack     level set of the plane
+    /// \param cohesive  parameters of the cohesive law
+    /// \param options   tolerances and tangent choices
+    /// \throws std::invalid_argument as the descriptor constructor
     Continuum(
         mesh::Cell<dim>* geometry,
         material_type material,
@@ -1353,6 +1572,10 @@ public:
     {
     }
 
+    /// Element with several crack planes given as level sets; plane i gets id = sequence = i + 1.
+    ///
+    /// \param cracks  level sets of the planes; the other parameters as in the one-plane form
+    /// \throws std::invalid_argument as the descriptor constructor
     Continuum(
         mesh::Cell<dim>* geometry,
         material_type material,
@@ -1368,6 +1591,18 @@ public:
     {
     }
 
+    /// Element with the given plane descriptors.
+    ///
+    /// A descriptor with id ≤ 0 gets id = position + 1, and one with sequence ≤ 0 gets
+    /// sequence = id. Every node of the cell is enriched for each active plane that cuts it.
+    ///
+    /// \param geometry      cell of the element, not owned; it must outlive the element
+    /// \param material      prototype material, copied to every Gauss point
+    /// \param crack_planes  plane descriptors, at least one
+    /// \param cohesive      parameters of the cohesive law, shared by every plane
+    /// \param options       tolerances and tangent choices
+    /// \throws std::invalid_argument when geometry is null, when MaterialPolicy::dim ≠ 3 or when
+    ///         crack_planes is empty
     Continuum(
         mesh::Cell<dim>* geometry,
         material_type material,
@@ -1406,39 +1641,53 @@ public:
         initialize_enrichment_mask_();
     }
 
+    /// Bulk material points, one per Gauss point in rule order.
     constexpr const auto& material_points() const noexcept
     {
         return material_points_;
     }
+    /// Bulk material points, one per Gauss point in rule order.
     constexpr auto& material_points() noexcept { return material_points_; }
 
+    /// Cell of the element, not owned.
     [[nodiscard]] mesh::Cell<dim>* cell() const noexcept
     {
         return geometry_;
     }
 
+    /// Number of nodes of the cell.
     [[nodiscard]] constexpr std::size_t num_nodes() const noexcept
     {
         return geometry_->num_nodes();
     }
 
+    /// Number of Gauss points of the bulk rule. The crack-surface points are not counted.
     [[nodiscard]] constexpr std::size_t num_points() const noexcept
     {
         return geometry_->num_points();
     }
 
+    /// DMPlex point id of the cell.
     [[nodiscard]] constexpr PetscInt plex_id() const noexcept
     {
         return geometry_->plex_id();
     }
 
+    /// True when some plane enriches some node of the element.
     [[nodiscard]] bool is_cut() const { return has_enrichment_(); }
 
+    /// True when the plane at position `plane` has crack-surface quadrature points in the cell.
     [[nodiscard]] bool has_surface(std::size_t plane) const
     {
         return plane < cracks_.size() && !crack_surface_points_(plane).empty();
     }
 
+    /// Report on the cut-cell integration of the plane at position `plane`.
+    ///
+    /// The status is "missing_plane" when the position is out of range and "inactive" for an
+    /// inactive plane, with the volumes left at 0 in both cases. Otherwise the volumes, the
+    /// area and the counts are filled and the status is "uncut", "degenerated" (cut, with area
+    /// ≤ min_area) or "cut".
     [[nodiscard]] CutCellReport
     cut_report(std::size_t plane) const
     {
@@ -1504,12 +1753,14 @@ public:
         return audit;
     }
 
+    /// Plane descriptors of the element.
     [[nodiscard]] const std::vector<CrackPlane>& planes()
         const noexcept
     {
         return crack_planes_;
     }
 
+    /// Copy of the restorable state: bulk points, cohesive states and planes.
     [[nodiscard]] Checkpoint checkpoint() const
     {
         return Checkpoint{
@@ -1518,6 +1769,12 @@ public:
             .planes = crack_planes_};
     }
 
+    /// Restores a checkpoint, matching the cohesive states of each plane by plane id.
+    ///
+    /// The bulk points are restored and bound again when their count matches, and kept
+    /// unchanged otherwise. Each plane of the element takes the cohesive states of the
+    /// checkpoint plane with the same id. A plane without a match gets no state, that is, a
+    /// crack without history.
     void restore(const Checkpoint& state)
     {
         if (state.points.size() == material_points_.size()) {
@@ -1546,6 +1803,7 @@ public:
         cohesive_state_by_plane_ = std::move(restored);
     }
 
+    /// Number of active planes of the element.
     [[nodiscard]] std::size_t num_active_planes() const noexcept
     {
         return static_cast<std::size_t>(std::ranges::count_if(
@@ -1553,6 +1811,8 @@ public:
             [](const CrackPlane& plane) { return plane.active; }));
     }
 
+    /// Id of the active plane with the largest sequence, the later one on a tie; 0 when none
+    /// is active.
     [[nodiscard]] int last_active_crack_plane_id() const noexcept
     {
         int last = 0;
@@ -1569,6 +1829,18 @@ public:
         return last;
     }
 
+    /// One mat::CrackRecord per crack-surface point of every plane, at the displacements of
+    /// u_local and the stored cohesive states.
+    ///
+    /// Each record has the reference position of the point, the jump ⟦u⟧ as `displacement`, the
+    /// plane id, sequence, activation data and source_id, num_cracks = 1, the normal of the
+    /// traction frame, the opening δ_n, `opening_max_1` = |δ_n| (the current value, not the
+    /// largest reached), closed_1 = (δ_n ≤ 0), the damage of the law at the current jump, and
+    /// peak_normal = t · n and peak_shear = |t − (t · n) n| of the current traction. The states
+    /// do not advance, though they are created at first use.
+    ///
+    /// \param u_local  local PETSc vector of the model DOFs, not owned
+    /// \return the records, empty when no node is enriched
     [[nodiscard]] std::vector<mat::CrackRecord>
     crack_records(Vec u_local)
     {
@@ -1682,6 +1954,7 @@ public:
         return records;
     }
 
+    /// Binds every bulk material point to its integration point of the cell.
     void bind_points()
     {
         std::size_t count = 0;
@@ -1690,6 +1963,8 @@ public:
         }
     }
 
+    /// Declares the DOFs of the nodes: 3(1 + number of planes) for a node that some plane
+    /// enriches, 3 for the others. A count is raised, never lowered.
     void declare_dofs() noexcept
     {
         for (std::size_t i = 0; i < num_nodes(); ++i) {
@@ -1704,6 +1979,9 @@ public:
         }
     }
 
+    /// Element DOFs u_e read from a local PETSc vector, in slot order [L].
+    ///
+    /// \param u_local  local PETSc vector of the model DOFs, not owned
     [[nodiscard]] Eigen::VectorXd gather(Vec u_local)
     {
         ensure_dof_cache_();
@@ -1716,6 +1994,12 @@ public:
         return u_e;
     }
 
+    /// Internal force f(u_e) of the bulk and the cohesive planes [F], in slot order.
+    ///
+    /// The bulk part is Σ_g s_g w_g det J_g c_g Bᵀ σ̂_g with the stress of each material point
+    /// at its strain. The cohesive part uses the stored states. No state advances.
+    ///
+    /// \param u_e  element DOFs in slot order [L]
     [[nodiscard]] Eigen::VectorXd internal_force(
         const Eigen::VectorXd& u_e)
     {
@@ -1746,6 +2030,10 @@ public:
         return f_e;
     }
 
+    /// Tangent stiffness K_T(u_e) [F/L] with the material tangents at the current strains and
+    /// the cohesive tangent of options_.surface_tangent. It has no initial-stress stiffness K_σ.
+    ///
+    /// \param u_e  element DOFs in slot order [L]
     [[nodiscard]] Eigen::MatrixXd K_T(
         const Eigen::VectorXd& u_e)
     {
@@ -1756,8 +2044,8 @@ public:
             });
     }
 
-    // Stiffness before any history, at u = 0: virgin bulk material and
-    // cohesive planes that have not opened. The committed states are kept.
+    /// Stiffness before any history, at u = 0 [F/L]: virgin bulk material and cohesive planes
+    /// that have not opened. The committed states are kept.
     [[nodiscard]] Eigen::MatrixXd initial_stiffness_matrix()
     {
         ensure_dof_cache_();
@@ -1778,6 +2066,7 @@ public:
             });
     }
 
+    /// Cohesive part of the internal force at u_e [F], in slot order; no state advances.
     [[nodiscard]] Eigen::VectorXd cohesive_force(
         const Eigen::VectorXd& u_e)
     {
@@ -1785,6 +2074,7 @@ public:
         return cohesive_internal_force_vector_(u_e);
     }
 
+    /// Cohesive part of K_T at u_e for options_.surface_tangent [F/L].
     [[nodiscard]] Eigen::MatrixXd cohesive_K_T(
         const Eigen::VectorXd& u_e)
     {
@@ -1802,6 +2092,10 @@ public:
         return cohesive_frozen_surface_tangent_(u_e);
     }
 
+    /// Adds f(u_e) to the local vector f_local at the element DOFs (ADD_VALUES).
+    ///
+    /// \param u_local  local PETSc vector of the model DOFs, read only
+    /// \param f_local  local PETSc force vector, added to
     void add_internal_force(Vec u_local, Vec f_local)
     {
         auto u_e = gather(u_local);
@@ -1814,6 +2108,10 @@ public:
             ADD_VALUES);
     }
 
+    /// Adds K_T(u_e) to J_mat with local indices (MatSetValuesLocal, ADD_VALUES).
+    ///
+    /// \param u_local  local PETSc vector of the model DOFs, read only
+    /// \param J_mat    tangent matrix of the model, added to
     void add_K_T(Vec u_local, Mat J_mat)
     {
         auto u_e = gather(u_local);
@@ -1833,6 +2131,7 @@ public:
             ADD_VALUES);
     }
 
+    /// Adds the initial stiffness to K with local indices (MatSetValuesLocal, ADD_VALUES).
     void add_K(Mat K)
     {
         auto K_e = initial_stiffness_matrix();
@@ -1851,17 +2150,21 @@ public:
             ADD_VALUES);
     }
 
-    // ── Masa consistente (dinamica) ──────────────────────────────────────
-    //  M_e = rho · Σ_gp s_gp · w · |J| · ψᵀψ, con ψ la MISMA interpolacion por
-    //  ranura que usa la cinematica del elemento (N_a para las ranuras
-    //  estandar y N_a·(H(x) − H(x_a)) para las enriquecidas) y los mismos
-    //  pesos de celda cortada s_gp que la rigidez tangente. Solo se acoplan
-    //  ranuras de la misma componente. Sin densidad (rho <= 0) el elemento no
-    //  aporta masa, como ContinuumElement. Permite usar el solido XFEM (y el
-    //  modo continuo puro, con plano lejano) dentro de DynamicAnalysis.
+    // ── Consistent mass, for dynamics ───────────────────────────────────
+
+    /// Sets the mass density ρ [F·T²/L⁴]; ρ ≤ 0 gives an element without mass.
     void set_density(double rho) noexcept { density_ = rho; }
+    /// Mass density ρ [F·T²/L⁴].
     [[nodiscard]] double density() const noexcept { return density_; }
 
+    /// Consistent mass matrix M_e with the cut-cell weights [F·T²/L].
+    ///
+    ///     M_ab = ρ Σ_g s_g w_g det J_g ψ_a ψ_b   for slots a, b of the same component,
+    /// with ψ the interpolation of each slot that the kinematics uses (N_I for a standard slot,
+    /// N_I (H_p(x) − H_p(x_I)) for an enriched one) and the weight scales s_g of the stiffness.
+    /// Slots of different components do not couple. With ρ ≤ 0 the matrix is zero, as in
+    /// elem::Continuum. This lets the XFEM solid, also with a plane that does not cut it, run in
+    /// a dynamic analysis.
     [[nodiscard]] Eigen::MatrixXd consistent_mass()
     {
         ensure_dof_cache_();
@@ -1907,6 +2210,7 @@ public:
         return M_e;
     }
 
+    /// Adds M_e to M with local indices; adds nothing when M_e is zero.
     void add_mass(Mat M)
     {
         const auto M_e = consistent_mass();
@@ -1928,6 +2232,8 @@ public:
             ADD_VALUES);
     }
 
+    /// Commits the bulk material points at the strains of u_local and advances the cohesive
+    /// state of every surface point to κ' = max(κ, δ_eff).
     void commit(Vec u_local)
     {
         auto u_e = gather(u_local);
@@ -1942,6 +2248,8 @@ public:
         add_cohesive_terms_(u_e, nullptr, nullptr, true);
     }
 
+    /// Reverts the bulk material points to their committed state. The cohesive states change
+    /// only in commit, so they hold their committed values already.
     void revert()
     {
         for (auto& mp : material_points_) {
@@ -1949,12 +2257,18 @@ public:
         }
     }
 
+    /// Local PETSc indices of the element DOFs, in slot order.
     [[nodiscard]] const std::vector<PetscInt>& dofs()
     {
         ensure_dof_cache_();
         return dof_indices_;
     }
 
+    /// Crack plane proposed by the largest principal strain over the Gauss points at u_local.
+    ///
+    /// The strain is the one of the formulation, with the shears halved into a tensor. The
+    /// plane passes through the Gauss point with the largest eigenvalue, normal to its
+    /// eigenvector.
     [[nodiscard]] CrackCandidate
     max_principal_strain_plane_candidate(Vec u_local)
     {
