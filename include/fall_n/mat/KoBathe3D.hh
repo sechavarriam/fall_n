@@ -497,8 +497,16 @@ private:
     /// Shape coefficients of the uniaxial and biaxial failure curves: m₂, c₂, m₃, c₃ [-].
     struct FailureCurve { double m2, c2, m3, c3; };
 
-    /// Shape coefficients at a hydrostatic plastic strain, as
-    /// KoBathePlaneStress::failure_coefficients [Ko-Bathe2026_NewConcreteMaterialModel].
+    /// Shape coefficients at a hydrostatic plastic strain [Ko-Bathe2026_NewConcreteMaterialModel,
+    /// Eqs. (C.1) and (C.2)].
+    ///
+    /// With e_cp2 = max(0, K_e·ê_p1 − 0.45) and e_cp3 = max(0, K_e·ê_p1 − 2.17), K_e in MPa:
+    ///   α₂ = 1 + 0.575·e_cp2^0.315,  β₂ = 1 + 8.4·e_cp2^0.25,
+    ///   α₃ = 1 + 0.389·e_cp3^0.315,  β₃ = 1 + 5.95·e_cp3^0.25,
+    ///   m₂ = 1/ln(√(2/3)·α₂/(β₂·ε̂_p2)),  m₃ = 1/ln((1.15/√2)·α₃/(β₃·ε̂_p3)),
+    ///   c₂ = β₂·ε̂_p2·m₂^(1/m₂),  c₃ = β₃·ε̂_p3·m₃^(1/m₃).
+    /// atol is added to e_cp before the powers and each logarithm argument is floored at 1.001,
+    /// guards that keep m₂ and m₃ finite.
     ///
     /// \param ep1 ê_p1 [-].
     /// \return m₂, c₂, m₃, c₃ [-].

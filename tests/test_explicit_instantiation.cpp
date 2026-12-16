@@ -17,6 +17,8 @@
 
 #include "header_files.hh"
 
+#include <fall_n/mat/KoBathePlaneStress.hh>
+
 // The 1D continuum element is not instantiated whole: its internal force passes a scalar
 // stress to kin::assembly_stress_voigt, which takes a Voigt vector (known limitation; the
 // bar element covers 1D). Its interpolation matrix and mass are checked below.
