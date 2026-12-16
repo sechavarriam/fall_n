@@ -308,6 +308,21 @@ fall_n_add_test(TARGET fall_n_condensed_tangent_length_scaling_test
     SOURCE tests/test_condensed_tangent_length_scaling.cpp
     LIBS FULL  LABEL integration  DOCTEST)
 
+# Downscaling wrapper of the local model (CAMP-F1.7, T1, T3 and T4). No
+# precompiled header: the first include of the test is the new header.
+fall_n_add_test(TARGET fall_n_conjugate_downscaling_local_model_test
+    NAME conjugate_downscaling_local_model
+    SOURCE tests/test_conjugate_downscaling_local_model.cpp
+    LIBS FULL  LABEL unit)
+set_target_properties(fall_n_conjugate_downscaling_local_model_test PROPERTIES
+    DISABLE_PRECOMPILE_HEADERS ON)
+
+# Dual half of test T2: the same wrapper on the real evolver.
+fall_n_add_test(TARGET fall_n_conjugate_downscaling_evolver_test
+    NAME conjugate_downscaling_evolver
+    SOURCE tests/test_conjugate_downscaling_evolver.cpp
+    LIBS FULL  LABEL integration)
+
 fall_n_add_test(TARGET fall_n_coupling_residual_benchmark_test
     NAME coupling_residual_benchmark
     SOURCE tests/test_coupling_residual_benchmark.cpp
