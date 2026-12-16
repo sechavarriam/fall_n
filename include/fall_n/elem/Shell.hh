@@ -1,33 +1,10 @@
 #pragma once
 
-// =============================================================================
-//  MITCShellElement<NNodes, ShellPolicy, MITCPolicy, KinematicPolicy, AsmPolicy>
-// =============================================================================
-//
-//  Generalized Mindlin-Reissner shell element with:
-//    - Variable node count (4, 9, 16) via NNodes template parameter
-//    - MITC assumed-strain policies (MITC4, MITC9, MITC16)
-//    - Kinematic policies (SmallRotation, Corotational)
-//    - Assembly policies (DirectAssembly)
-//
-//  This element unifies the MITC4, MITC9, and MITC16 formulations under
-//  a single class template.  Shape functions are delegated to the
-//  ElementGeometry (which wraps LagrangeElement<3, n, n>).
-//
-//  Kinematics (local coordinates):
-//    Membrane:  ε₁₁, ε₂₂, γ₁₂       (from u₁, u₂)
-//    Bending:   κ₁₁, κ₂₂, κ₁₂       (from θ₁, θ₂ via β₁=θ₂, β₂=−θ₁)
-//    Shear:     γ₁₃, γ₂₃             (MITC assumed strain)
-//
-//  DOFs per node: 6 (u, v, w, θ_x, θ_y, θ_z) in global coordinates.
-//  The drilling DOF θ₃ is stabilized with a small penalty stiffness.
-//
-//  References:
-//    Bathe & Dvorkin (1986) — MITC4
-//    Bucalem & Bathe (1993) — MITC9, MITC16
-//    Felippa & Haugen (2005) — Corotational shells
-//
-// =============================================================================
+/// \file
+/// elem::Shell, the flat Mindlin–Reissner shell element with 4, 9 or 16 nodes, assumed transverse
+/// shear of the MITC family (Dvorkin and Bathe 1984, Bathe and Dvorkin 1986, Bucalem and Bathe
+/// 1993) [bathe2014_FiniteElementProcedures], a drilling penalty and one MaterialSection per
+/// integration point, with the aliases MITC4, MITC9 and MITC16.
 
 #include <array>
 #include <cstddef>
@@ -49,6 +26,34 @@
 
 namespace fall_n::elem {
 
+/// Flat Mindlin–Reissner shell element with NNodes nodes and MITC transverse shear; models
+/// FiniteElement.
+///
+/// The element works in its frame R (rows e₁, e₂ in the plane and the normal e₃), which
+/// KinematicPolicy builds at the center of the cell. Every node has the global DOFs
+/// (u_x, u_y, u_z, θ_x, θ_y, θ_z) and, in the frame, (u₁, u₂, u₃, θ₁, θ₂, θ₃). With the
+/// rotations of the director β₁ = θ₂, β₂ = −θ₁ and the local Cartesian coordinates x₁, x₂,
+/// the eight generalized strains are
+///     membrane:          ε₁₁ = ∂u₁/∂x₁,  ε₂₂ = ∂u₂/∂x₂,  γ₁₂ = ∂u₁/∂x₂ + ∂u₂/∂x₁
+///     bending:           κ₁₁ = ∂β₁/∂x₁,  κ₂₂ = ∂β₂/∂x₂,  κ₁₂ = ∂β₁/∂x₂ + ∂β₂/∂x₁
+///     transverse shear:  γ₁₃, γ₂₃ from the assumed covariant strains of MITCPolicy,
+/// so membrane and bending are uncoupled. With det J = ‖J₁ × J₂‖ the area density of the cell,
+///     f   = Tᵀ (Σ_g w_g det J_g B_gᵀ s_g + f_drill),
+///     K_T = Tᵀ (Σ_g w_g det J_g B_gᵀ D_g B_g + K_drill) T.
+/// The drilling rotation θ₃ has no stiffness in the theory; a linear spring on θ₃ of every node
+/// (see drill_factor) removes the zero pivot. Mindlin–Reissner sections [zienkiewicz2],
+/// [Oñate2013_StructuralFEM2]; MITC interpolation, see the kin::shell MITC policies.
+///
+/// \tparam NNodes           number of nodes, 4, 9 or 16, the node count of the cell and of
+///                          MITCPolicy
+/// \tparam ShellPolicy      section constitutive space with eight generalized strains, such as
+///                          mat::Shell3D
+/// \tparam MITCPolicy       assumed transverse shear interpolation with compute_assumed_shear:
+///                          kin::shell::MITC4Shear, MITC9Shear or MITC16Shear
+/// \tparam KinematicPolicy  shell formulation that models kin::shell::Formulation and is
+///                          registered as supported for the shell_2d family (default
+///                          kin::shell::SmallRotation)
+/// \tparam AsmPolicy        assembly policy; the element stores an instance and does not call it
 template <
     std::size_t       NNodes,
     typename          ShellPolicy,
@@ -61,6 +66,8 @@ requires fall_n::kin::shell::Formulation<KinematicPolicy> &&
              KinematicPolicy>
 class Shell {
 
+    // The public tag kin::shell::Corotational is rejected (known limitation T2); the
+    // implementation kin::shell::detail::Corotational stays usable for tests.
     static_assert(!std::same_as<KinematicPolicy, fall_n::kin::shell::Corotational>,
         "kin::shell::Corotational is not available in fall_n 0.1 (known limitation T2, "
         "docs/known-limitations): its tension stiffness is a tension-only heuristic whose "
@@ -69,66 +76,97 @@ class Shell {
     // ========================= Constants & Types =============================
 
 public:
+    /// Kinematic formulation of the element, KinematicPolicy.
     using kinematics_type = KinematicPolicy;
+    /// Element family of the element, shell_2d, as the formulation registry knows it.
     static constexpr fall_n::kin::ElementFamilyKind element_family_kind =
         fall_n::kin::ElementFamilyKind::shell_2d;
+    /// Formulation kind of KinematicPolicy, from its traits.
     static constexpr fall_n::kin::FormulationKind formulation_kind =
         fall_n::kin::shell::ShellKinematicFormulationTraits<KinematicPolicy>::formulation_kind;
+    /// Support level and test evidence of KinematicPolicy for the shell_2d family, from its
+    /// traits.
     static constexpr fall_n::kin::FamilyFormulationAuditScope family_formulation_audit_scope =
         fall_n::kin::shell::ShellKinematicFormulationTraits<KinematicPolicy>::audit_scope;
 
 private:
+    /// Spatial dimension, always 3.
     static constexpr std::size_t dim         = 3;
-    static constexpr std::size_t num_components = ShellPolicy::strain_type::num_components; // 8
+    /// Generalized strain components per section, 8.
+    static constexpr std::size_t num_components = ShellPolicy::strain_type::num_components;
 
+    /// Generalized strain (ε₁₁, ε₂₂, γ₁₂, κ₁₁, κ₂₂, κ₁₂, γ₁₃, γ₂₃) of the section.
     using strain_type   = typename ShellPolicy::StateVariableT;
+    /// Owning type-erased section law.
     using material_type        = fall_n::Material<ShellPolicy>;
+    /// Constitutive site of one integration point.
     using section_type = MaterialSection<ShellPolicy, dim>;
 
+    /// DOFs per node, 6: three translations and three rotations.
     static constexpr std::size_t ndof = 6;
+    /// Number of nodes NNodes.
     static constexpr std::size_t n_nodes       = NNodes;
 
 public:
+    /// DOFs of the element, 6 · NNodes.
     static constexpr std::size_t num_dofs    = ndof * n_nodes;
 private:
 
+    /// Strain–displacement matrix B, 8 × num_dofs.
     using BMatrixT = Eigen::Matrix<double, num_components, num_dofs>;
+    /// Element stiffness or mass matrix, num_dofs × num_dofs.
     using KMatrixT = Eigen::Matrix<double, num_dofs,  num_dofs>;
+    /// Element transformation matrix T, num_dofs × num_dofs.
     using TMatrixT = Eigen::Matrix<double, num_dofs,  num_dofs>;
+    /// Element force vector, num_dofs entries.
     using FVectorT = Eigen::Vector<double, num_dofs>;
+    /// Rows of B for the transverse shear strains γ₁₃ and γ₂₃, 2 × num_dofs.
     using BShearT  = Eigen::Matrix<double, 2, num_dofs>;
 
     // ========================= Data ==========================================
 
+    /// Cell of the element (a surface with NNodes nodes): nodes, DOFs and quadrature rule.
+    /// Non-owning.
     fall_n::mesh::Cell<dim>*          geometry_;
+    /// One constitutive site per integration point of the cell, in rule order.
     std::vector<section_type>  sections_{};
 
+    /// Instance of the assembly policy; no member uses it.
     [[no_unique_address]] AsmPolicy assembly_;
 
+    /// Mass density ρ of the shell material [F·T²/L⁴]; zero means that the element has no
+    /// mass.
     double density_{0.0};
 
-    // Element-level local frame
-    Eigen::Matrix3d R_ref_ = Eigen::Matrix3d::Identity();  // Reference frame
-    Eigen::Matrix3d R_     = Eigen::Matrix3d::Identity();   // Current frame (= R_ref for small rotation)
+    /// Reference frame R₀; its rows are e₁, e₂, e₃ in global components.
+    Eigen::Matrix3d R_ref_ = Eigen::Matrix3d::Identity();
+    /// Frame of the last evaluation; equal to R_ref_ for a linear policy.
+    Eigen::Matrix3d R_     = Eigen::Matrix3d::Identity();
 
-    // Drilling DOF penalty factor
+    /// Ratio α of the drilling stiffness to the largest diagonal entry of the reference local
+    /// stiffness, a small fraction so that the spring removes the zero pivot of θ₃ with little
+    /// effect on the response [-].
     static constexpr double drill_factor = 1.0e-3;
 
-    // Drilling penalty stiffness, fixed at construction from the reference
-    // elastic stiffness.  Being a constant linear spring on θ₃_local, the same
-    // value enters K(), the tangent and the internal force.
+    /// Drilling spring stiffness k_drill, fixed at construction from the reference
+    /// elastic stiffness. Being a constant linear spring on the local θ₃, the same
+    /// value enters K(), the tangent and the internal force.
     double k_drill_{0.0};
 
-    // ── DOF index cache ─────────────────────────────────────────────────
+    // DOF index cache, mutable so that const queries can read element displacements.
 
+    /// Global DOF indices of the element in node order, filled on first use.
     mutable std::vector<PetscInt> dof_indices_;
+    /// True when dof_indices_ is filled.
     mutable bool                  dofs_cached_{false};
 
+    /// Fills dof_indices_ when it is not filled yet.
     void ensure_dof_cache() const noexcept {
         if (dofs_cached_) return;
         collect_dof_indices();
     }
 
+    /// Fills dof_indices_ with the DOF indices of every node, in node order.
     void collect_dof_indices() const noexcept {
         const auto total = ndof * num_nodes();
         dof_indices_.clear();
@@ -139,15 +177,20 @@ private:
         dofs_cached_ = true;
     }
 
+    /// Marks dof_indices_ stale so that the next use refills it; no member calls it.
     void invalidate_dof_cache() noexcept { dofs_cached_ = false; }
 
     // ========================= Local frame ===================================
 
+    /// Builds the reference frame R₀ from the cell with KinematicPolicy::make_axes and copies
+    /// it to R_.
     void compute_frame() noexcept {
         R_ref_ = KinematicPolicy::make_axes(geometry_);
         R_     = R_ref_;
     }
 
+    /// Rebuilds R_ from the global element DOFs under a nonlinear policy; no effect under a
+    /// linear one.
     void update_frame(const Eigen::VectorXd& u_global) {
         if constexpr (!KinematicPolicy::is_linear) {
             R_ = KinematicPolicy::update_frame(R_ref_, geometry_, u_global);
@@ -156,6 +199,8 @@ private:
 
     // ========================= Local DOF extraction ==========================
 
+    /// Local DOFs of the global element DOFs u_e: T u_e under a linear policy, and the
+    /// deformational DOFs with the rigid motion removed (from R_ and R₀) under a nonlinear one.
     Eigen::Vector<double, num_dofs> extract_local(
         const Eigen::Vector<double, num_dofs>& u_e,
         const TMatrixT& T) const
@@ -170,10 +215,13 @@ private:
 
     // ========================= Transformation matrix =========================
 
+    /// Transformation T built from the frame R_ of the last evaluation.
     TMatrixT transformation_matrix() const {
         return transformation_matrix_from(R_);
     }
 
+    /// Transformation T = blkdiag(T_node, ..., T_node) with T_node = blkdiag(R, R), so that
+    /// u_loc = T u for translations and rotations.
     TMatrixT transformation_matrix_from(const Eigen::Matrix3d& R) const {
         TMatrixT T = TMatrixT::Zero();
 
@@ -192,17 +240,23 @@ private:
 
     // ========================= Shape function derivatives ====================
 
+    /// Shape functions and their derivatives in the local Cartesian coordinates at one point.
     struct ShapeDerivs {
+        /// Shape functions N_I [-].
         std::array<double, n_nodes>  N;
+        /// ∂N_I/∂x₁ [1/L].
         std::array<double, n_nodes>  dN_dx1;
+        /// ∂N_I/∂x₂ [1/L].
         std::array<double, n_nodes>  dN_dx2;
     };
 
+    /// Shape functions and local derivatives at (ξ, η): with the in-plane Jacobian
+    /// j = [e₁, e₂]ᵀ J (2 × 2), ∂N/∂x = j⁻ᵀ ∂N/∂ξ.
     ShapeDerivs compute_shape_derivs(double xi, double eta) const {
         ShapeDerivs sd{};
         const std::array<double, 2> pt = {xi, eta};
 
-        // Evaluate shape functions from the type-erased geometry
+        // Shape functions of the cell.
         for (std::size_t I = 0; I < n_nodes; ++I) {
             sd.N[I] = geometry_->shape(I, pt);
         }
@@ -230,6 +284,8 @@ private:
 
     // ========================= B matrix ======================================
 
+    /// Local strain–displacement matrix B(ξ, η), 8 × num_dofs: membrane rows 0–2 and bending
+    /// rows 3–5 from the displacement interpolation, transverse shear rows 6–7 from MITCPolicy.
     BMatrixT B_local(double xi, double eta) const {
         BMatrixT B = BMatrixT::Zero();
         auto sd = compute_shape_derivs(xi, eta);
@@ -250,7 +306,7 @@ private:
             B(5, c + 4) =  sd.dN_dx2[I];
         }
 
-        // --- Transverse shear (rows 6..7) — MITC assumed strain ---
+        // --- Transverse shear (rows 6..7): assumed strains of MITCPolicy ---
         BShearT B_shear;
         MITCPolicy::template compute_assumed_shear<num_dofs>(
             xi, eta, geometry_, R_, ndof, B_shear);
@@ -262,8 +318,11 @@ private:
 
     // ========================= Drilling DOF stabilization ====================
 
-    // k_drill = α · max(diag(K_local)) of the elastic stiffness in the
-    // reference frame (sections at zero strain).
+    /// Sets k_drill = α max_i |K_loc,ii| from the elastic local stiffness
+    /// K_loc = Σ_g w_g det J_g B_gᵀ D₀ B_g in the reference frame (virgin sections).
+    ///
+    /// The maximum runs over translational [F/L] and rotational [F·L] diagonal entries alike,
+    /// so k_drill depends on the unit of length.
     void set_drilling_stiffness() {
         KMatrixT K_loc = KMatrixT::Zero();
         const auto ngp = geometry_->num_points();
@@ -286,6 +345,7 @@ private:
         k_drill_ = drill_factor * k_ref;
     }
 
+    /// Adds k_drill to the diagonal entry of the local θ₃ of every node of K_loc.
     void add_drilling_penalty(KMatrixT& K_loc) const {
         for (std::size_t nd = 0; nd < n_nodes; ++nd) {
             const auto idx = nd * ndof + 5; // θ₃_local
@@ -293,8 +353,8 @@ private:
         }
     }
 
-    // Internal force of the drilling spring: f(θ₃_I) = k_drill · θ₃_I, with
-    // θ₃ the local drilling rotation that the kinematic policy extracts.
+    /// Adds the internal force of the drilling spring, f(θ₃,I) = k_drill θ₃,I, with
+    /// θ₃ the local drilling rotation that the kinematic policy extracts.
     void add_drilling_force(FVectorT& f_loc,
                             const Eigen::Vector<double, num_dofs>& u_loc) const {
         for (std::size_t nd = 0; nd < n_nodes; ++nd) {
@@ -305,8 +365,9 @@ private:
 
 public:
 
-    // ========================= Extract element DOFs ==========================
-
+    /// Global element DOFs u_e [L, rad] read from a local PETSc vector, in node order.
+    ///
+    /// \param u_local  local (ghosted) PETSc vector of the model DOFs, not owned
     Eigen::VectorXd gather(Vec u_local) const {
         ensure_dof_cache();
         const auto n = static_cast<PetscInt>(dof_indices_.size());
@@ -317,10 +378,14 @@ public:
 
     // ── Topology queries (FiniteElement interface) ───────────────────────
 
+    /// Number of nodes of the cell.
     constexpr auto num_nodes()              const noexcept { return geometry_->num_nodes(); }
+    /// Number of integration points (sections) of the cell's rule.
     constexpr auto num_points() const noexcept -> std::size_t { return geometry_->num_points(); }
+    /// DMPlex point id of the cell.
     constexpr auto plex_id()               const noexcept { return geometry_->plex_id(); }
 
+    /// Declares 6 DOFs at every node of the cell, before the model numbers the DOFs.
     constexpr void declare_dofs() noexcept {
         for (std::size_t i = 0; i < num_nodes(); ++i)
             geometry_->node(i).set_num_dof(ndof);
@@ -328,11 +393,17 @@ public:
 
     // ── Access ──────────────────────────────────────────────────────────
 
+    /// Constitutive sites, one per integration point in rule order.
     auto& sections() noexcept { return sections_; }
+    /// Constitutive sites, one per integration point in rule order.
     const auto& sections() const noexcept { return sections_; }
+    /// Cell of the element.
     const auto& geometry() const noexcept { return *geometry_; }
+    /// Frame R of the last evaluation; row i is the local axis e_i in global components [-].
     const auto& rotation() const noexcept { return R_; }
 
+    /// Local DOFs of the configuration in u_local [L, rad], extracted with the frame of the
+    /// last evaluation.
     auto local_dofs(Vec u_local) const {
         Eigen::VectorXd u_e = gather(u_local);
         auto T = transformation_matrix();
@@ -340,6 +411,8 @@ public:
             static_cast<Eigen::Vector<double, num_dofs>>(u_e), T);
     }
 
+    /// Generalized strain B(ξ, η) u_loc at the natural coordinates xi = (ξ, η) for the local
+    /// DOFs u_loc.
     strain_type strain_at(
         const std::array<double, 2>& xi,
         const Eigen::Vector<double, num_dofs>& u_loc) const
@@ -349,6 +422,7 @@ public:
         return strain;
     }
 
+    /// Generalized strain at integration point gp for the local DOFs u_loc.
     strain_type point_strain(
         std::size_t gp,
         const Eigen::Vector<double, num_dofs>& u_loc) const
@@ -357,6 +431,8 @@ public:
         return strain_at({xi[0], xi[1]}, u_loc);
     }
 
+    /// Section resultants at integration point gp for the local DOFs u_loc, with the committed
+    /// internal variables and the active overrides; nothing changes.
     auto point_resultants(
         std::size_t gp,
         const Eigen::Vector<double, num_dofs>& u_loc) const
@@ -364,6 +440,8 @@ public:
         return sections_[gp].stress(point_strain(gp, u_loc));
     }
 
+    /// Local translation of the mid-surface at (ξ, η), Σ_I N_I u_I of the local nodal
+    /// translations [L].
     Eigen::Vector3d local_translation(
         const std::array<double, 2>& xi,
         const Eigen::Vector<double, num_dofs>& u_loc) const
@@ -380,13 +458,14 @@ public:
         return u;
     }
 
-    /// Total global displacement at parametric point (xi, eta).
+    /// Total global displacement of the mid-surface at (ξ, η) [L].
     ///
-    /// Interpolates directly from the PETSc local vector (global DOFs),
-    /// bypassing the corotational/local extraction.  This ensures VTK
-    /// WarpByVector gives the correct deformed shape even for
-    /// corotational elements (where local_state_vector strips rigid
-    /// body motion).
+    /// It interpolates the global nodal translations of the PETSc vector directly, without the
+    /// local extraction, so warped output shows the full deformed shape also when a nonlinear
+    /// policy removes the rigid motion from local_dofs.
+    ///
+    /// \param xi             natural coordinates (ξ, η) [-]
+    /// \param u_petsc_local  local PETSc vector of the model DOFs, not owned
     Eigen::Vector3d global_displacement(
         const std::array<double, 2>& xi,
         Vec u_petsc_local) const
@@ -407,6 +486,7 @@ public:
         return u_glob;
     }
 
+    /// Local rotation at (ξ, η), Σ_I N_I θ_I of the local nodal rotations [rad].
     Eigen::Vector3d local_rotation(
         const std::array<double, 2>& xi,
         const Eigen::Vector<double, num_dofs>& u_loc) const
@@ -423,12 +503,13 @@ public:
         return theta;
     }
 
-    // ── Element stiffness matrix ─────────────────────────────────────────
-    //
-    //  Virgin sections in the reference frame. Every evaluation of a
-    //  corotational element leaves R_ at its displacements, so K() works in
-    //  R_ref_ and then gives the current frame back.
+    // ── Linear stiffness ────────────────────────────────────────────────
 
+    /// Linear element stiffness K = Tᵀ (Σ_g w_g det J_g B_gᵀ D₀ B_g + K_drill) T in the
+    /// reference frame, with the tangent D₀ of the virgin sections.
+    ///
+    /// Every evaluation of a nonlinear element leaves R_ at its displacements, so K() works
+    /// in R₀ and then restores the frame of the last evaluation.
     KMatrixT K() {
         const Eigen::Matrix3d current_frame = std::exchange(R_, R_ref_);
         KMatrixT K_loc = KMatrixT::Zero();
@@ -454,21 +535,29 @@ public:
         return T.transpose() * K_loc * T;
     }
 
+    /// Adds K() into the global matrix model_K at the DOFs of the element.
+    ///
+    /// \param model_K  assembled PETSc matrix, not owned
     void add_K(Mat& model_K) {
         ensure_dof_cache();
         auto K_e = K();
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(model_K, dof_indices_, K_e));
     }
 
-    // ── Standalone-vector interface (for DynamicAnalysis parallel assembly) ──
+    // ── Element vectors and matrices without PETSc writes ───────────────
 
+    /// Global DOF indices of the element in node order, for callers that assemble the results
+    /// of internal_force and K_T themselves.
     const std::vector<PetscInt>& dofs() {
         ensure_dof_cache();
         return dof_indices_;
     }
 
+    /// Global internal force f = Tᵀ (Σ_g w_g det J_g B_gᵀ s(B_g u_loc) + f_drill) for the
+    /// global element DOFs u_e [F, F·L], with the committed internal variables of the
+    /// sections. A nonlinear policy first moves the frame to u_e.
     Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e) {
-        // Update frame for corotational
+        // Frame of u_e under a nonlinear policy.
         if constexpr (!KinematicPolicy::is_linear) {
             update_frame(u_e);
         }
@@ -502,6 +591,11 @@ public:
         return (T.transpose() * f_loc).eval();
     }
 
+    /// Global tangent K_T = Tᵀ (Σ_g w_g det J_g B_gᵀ D_g B_g + K_drill) T for the global
+    /// element DOFs u_e, with the section tangents D_g at the strains of u_e.
+    ///
+    /// A nonlinear policy first moves the frame to u_e and then adds its tension_stiffness,
+    /// built from the local internal force, in place of a consistent geometric stiffness.
     Eigen::MatrixXd K_T(const Eigen::VectorXd& u_e) {
         if constexpr (!KinematicPolicy::is_linear) {
             update_frame(u_e);
@@ -540,7 +634,7 @@ public:
         add_drilling_penalty(K_loc);
         KMatrixT K_glob = T.transpose() * K_loc * T;
 
-        // Add geometric stiffness for corotational
+        // Stiffness of the nonlinear policy from the local internal force.
         if constexpr (!KinematicPolicy::is_linear) {
             K_glob += KinematicPolicy::template tension_stiffness<num_dofs>(
                 f_loc, T, geometry_, R_);
@@ -549,8 +643,12 @@ public:
         return K_glob;
     }
 
-    // ── Nonlinear element operations (PETSc Vec interface) ──────────────
+    // ── Nonlinear element operations (FiniteElement interface) ──────────
 
+    /// Adds internal_force(u_e) into f_local at the DOFs of the element.
+    ///
+    /// \param u_local  local PETSc vector of the model DOFs, not owned
+    /// \param f_local  local PETSc vector of the internal forces, not owned
     void add_internal_force(Vec u_local, Vec f_local) {
         Eigen::VectorXd u_e = gather(u_local);
         Eigen::VectorXd f_glob = internal_force(u_e);
@@ -560,6 +658,10 @@ public:
                      dof_indices_.data(), f_glob.data(), ADD_VALUES);
     }
 
+    /// Adds K_T(u_e) into J_mat at the DOFs of the element.
+    ///
+    /// \param u_local  local PETSc vector of the model DOFs, not owned
+    /// \param J_mat    assembled tangent (Jacobian) matrix, not owned
     void add_K_T(Vec u_local, Mat J_mat) {
         Eigen::VectorXd u_e = gather(u_local);
         auto K_glob = K_T(u_e);
@@ -568,6 +670,8 @@ public:
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(J_mat, dof_indices_, K_glob));
     }
 
+    /// Commits the converged configuration in u_local: a nonlinear policy moves the frame to
+    /// it, and every section commits and stores its generalized strain.
     void commit(Vec u_local) {
         Eigen::VectorXd u_e = gather(u_local);
 
@@ -593,16 +697,27 @@ public:
         }
     }
 
+    /// Restores the last committed state of every section.
     void revert() {
         for (auto& section : sections_) {
             section.revert();
         }
     }
 
-    // ── Constructors ────────────────────────────────────────────────────
+    // ── Construction ────────────────────────────────────────────────────
 
+    /// A shell needs a cell and a section law.
     Shell() = delete;
 
+    /// Builds the element on a surface cell with one copy of section_material per integration
+    /// point, the reference frame and the drilling stiffness.
+    ///
+    /// Places the integration points of the cell (ids from 0) when the cell has not placed
+    /// them yet, and binds each section to its point.
+    ///
+    /// \param geometry          cell of the element with NNodes nodes, not owned; it must
+    ///                          outlive the element
+    /// \param section_material  section law copied into every section
     Shell(fall_n::mesh::Cell<dim>* geometry, material_type section_material)
         : geometry_{geometry}
     {
@@ -620,13 +735,22 @@ public:
         set_drilling_stiffness();
     }
 
+    /// Destroys the sections; the cell is not touched.
     ~Shell() = default;
 
-    // ── Mass matrix ─────────────────────────────────────────────────────
+    // ── Mass (dynamic analysis) ─────────────────────────────────────────
 
+    /// Sets the mass density ρ of the shell material [F·T²/L⁴].
     void set_density(double rho) noexcept { density_ = rho; }
+    /// Mass density ρ of the shell material [F·T²/L⁴].
     [[nodiscard]] double density() const noexcept { return density_; }
 
+    /// Consistent translational mass matrix of the element in global components.
+    ///
+    ///     M = Tᵀ (Σ_g ρ t w_g det J_g N_gᵀ N_g) T
+    /// where N_g interpolates the nodal translations and t is the thickness that the first
+    /// section reports. The rotational DOFs carry no inertia. The result is zero when ρ ≤ 0
+    /// or the section reports no thickness.
     KMatrixT consistent_mass() const {
         KMatrixT M_e = KMatrixT::Zero();
         if (density_ <= 0.0) return M_e;
@@ -658,6 +782,9 @@ public:
         return T.transpose() * M_e * T;
     }
 
+    /// Adds consistent_mass() into the global mass matrix M; nothing when it is zero.
+    ///
+    /// \param M  assembled PETSc mass matrix, not owned
     void add_mass(Mat M) {
         ensure_dof_cache();
         auto M_e = consistent_mass();
@@ -665,30 +792,40 @@ public:
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(M, dof_indices_, M_e));
     }
 
-}; // MITCShellElement
+};
 
 
 // =============================================================================
-//  Convenient type aliases
+//  Element aliases
 // =============================================================================
 
-// MITC4: 4-node bilinear (backward-compatible with original ShellElement)
+/// Four-node bilinear flat shell with the MITC4 assumed transverse shear.
+///
+/// \tparam ShellPolicy  section constitutive space (default mat::Shell3D)
+/// \tparam KinPolicy    shell formulation (default kin::shell::SmallRotation)
 template <typename ShellPolicy = fall_n::mat::Shell3D,
           typename KinPolicy   = fall_n::kin::shell::SmallRotation>
 using MITC4 = Shell<4, ShellPolicy, fall_n::kin::shell::MITC4Shear, KinPolicy>;
 
-// MITC9: 9-node biquadratic
+/// Nine-node biquadratic flat shell with the MITC9 assumed transverse shear.
+///
+/// \tparam ShellPolicy  section constitutive space (default mat::Shell3D)
+/// \tparam KinPolicy    shell formulation (default kin::shell::SmallRotation)
 template <typename ShellPolicy = fall_n::mat::Shell3D,
           typename KinPolicy   = fall_n::kin::shell::SmallRotation>
 using MITC9 = Shell<9, ShellPolicy, fall_n::kin::shell::MITC9Shear, KinPolicy>;
 
-// MITC16: 16-node bicubic
+/// Sixteen-node bicubic flat shell with the MITC16 assumed transverse shear.
+///
+/// \tparam ShellPolicy  section constitutive space (default mat::Shell3D)
+/// \tparam KinPolicy    shell formulation (default kin::shell::SmallRotation)
 template <typename ShellPolicy = fall_n::mat::Shell3D,
           typename KinPolicy   = fall_n::kin::shell::SmallRotation>
 using MITC16 = Shell<16, ShellPolicy, fall_n::kin::shell::MITC16Shear, KinPolicy>;
 
 // =============================================================================
-//  FiniteElement concept verification
+//  FiniteElement checks: the three aliases with their defaults, and MITC4 with the
+//  corotational implementation kin::shell::detail::Corotational.
 // =============================================================================
 
 static_assert(FiniteElement<MITC4<>>,
