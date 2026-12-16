@@ -93,27 +93,11 @@ struct FieldSnapshot {
     /// Path taken by the last stress update of the Ko–Bathe 3D law
     /// [Ko-Bathe2026_NewConcreteMaterialModel].
     std::optional<KoBathe3DSolutionMode> solution_mode{};
-    /// Octahedral normal stress σ_o of the uncracked secant stress with which the last Ko–Bathe
-    /// 3D update chose its path, before the crack and plastic corrections [F/L²].
+    /// σ_o − σ_id of the trial stress of the last Ko–Bathe 3D update, before its plastic return;
+    /// its sign gives the solution mode [F/L²].
     std::optional<double> trial_sigma_o{};
     /// Octahedral shear stress τ_o of that same stress [F/L²].
     std::optional<double> trial_tau_o{};
-    /// Norm of the change of the plastic strain vector made by the last no-flow update
-    /// (tension or unloading path) of the Ko–Bathe 3D law [-]; zero after a flow update.
-    std::optional<double> no_flow_coupling_update_norm{};
-    /// Relative residual ‖D εᵉ − σ‖ / ‖σ‖ of the elastic strain εᵉ that the last no-flow
-    /// update recovered from the stress σ with the no-flow tangent D [-].
-    std::optional<double> no_flow_recovery_residual{};
-    /// Iterations of the last no-flow update over the crack state (one per evaluation of the
-    /// crack state).
-    std::optional<int> no_flow_stabilization_iterations{};
-    /// Iterations of the last no-flow update in which the crack state (number of cracks or an
-    /// open or closed flag) changed.
-    std::optional<int> no_flow_crack_state_switches{};
-    /// True when the crack state of the last no-flow update stopped changing within the
-    /// iteration limit and the result was finite.
-    std::optional<bool> no_flow_stabilized{};
-
     /// Branch of the Kent–Park uniaxial concrete law after the last commit
     /// [KentPark1971_FlexuralMembersConfinedConcrete].
     std::optional<KentParkBranch> kent_park_branch{};
@@ -145,11 +129,6 @@ struct FieldSnapshot {
     [[nodiscard]] bool has_cracks()                     const noexcept { return num_cracks.has_value(); }
     /// True if the fracturing history invariants are present.
     [[nodiscard]] bool has_fracture_history()            const noexcept { return peak_normal.has_value(); }
-    /// True if the report of a Ko–Bathe 3D no-flow update is present.
-    [[nodiscard]] bool has_report()         const noexcept {
-        return no_flow_stabilization_iterations.has_value()
-            || no_flow_stabilized.has_value();
-    }
     /// True if any field of the uniaxial concrete history is present.
     [[nodiscard]] bool has_uniaxial()    const noexcept {
         return kent_park_branch.has_value()

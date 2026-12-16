@@ -83,8 +83,9 @@ TEST_CASE("Ko-Bathe 3D concrete state round trip") {
 
     const auto state = concrete.state();
 
-    // The committed strain is nonzero.
-    CHECK(std::abs(state.eps_committed[0]) > 1e-10);
+    // The path left plastic strain and damage behind.
+    CHECK(state.eps_bar_p() > 0.0);
+    CHECK(state.tau_o_peak > 0.0);
 
     fall_n::mat::KoBathe3D concrete2(30.0);
     concrete2.set_state(state);

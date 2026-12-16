@@ -146,13 +146,8 @@ struct SubModelSolverResult {
     double failed_step_fraction{0.0};
     double minimum_step_fraction{0.0};
     int failed_substep_index{0};
-    int max_no_flow_stabilization_iterations{0};
-    int total_no_flow_crack_state_switches{0};
-    bool no_flow_unstabilized_detected{false};
     int material_points_with_active_cracks{0};
     int max_num_cracks_at_point{0};
-    double max_material_no_flow_recovery_residual{0.0};
-    double max_material_no_flow_coupling_update_norm{0.0};
 
     /// Maximum absolute value of any displacement DOF in the state vector.
     double max_displacement{0.0};

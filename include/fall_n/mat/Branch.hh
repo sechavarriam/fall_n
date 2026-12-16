@@ -38,26 +38,22 @@ labels(KentParkBranch) noexcept
 }
 static_assert(fall_n::util::is_complete(labels(KentParkBranch{})));
 
-/// Path taken by the last stress update of the Ko–Bathe 3D law
-/// [Ko-Bathe2026_NewConcreteMaterialModel].
-///
-/// The update computes the octahedral stresses σ_o and τ_o of the uncracked secant stress and
-/// chooses the path from them; the tension and unloading paths are the no-flow updates.
+/// Regime of the last stress update of the Ko–Bathe 3D law
+/// [Ko-Bathe2026_NewConcreteMaterialModel, Table 1], from the sign of the octahedral normal
+/// stress σ_o less the confinement stress σ_id of the trial.
 enum class KoBathe3DSolutionMode {
-    /// Elastic predictor only: the value before any update.
+    /// The value before any update.
     predictor,
-    /// No-flow update in a tensile state, σ_o ≥ 0.
+    /// Tensile state, σ_o − σ_id ≥ 0.
     tension,
-    /// No-flow update in compression without loading: σ_o < 0 and τ_o not above its
-    /// committed peak.
+    /// Compression below both octahedral peaks and inside the three surfaces.
     unloading,
-    /// Compressive loading, σ_o < 0 and τ_o above its committed peak: the plastic
-    /// correction runs.
+    /// Compression that flows or moves an octahedral peak.
     flow
 };
 
-/// Text of each KoBathe3DSolutionMode written to output files: predictor_only,
-/// no_flow_tension, no_flow_compression_unloading and compressive_flow.
+/// Text of each KoBathe3DSolutionMode written to output files: predictor_only, tension,
+/// compression_unloading and compressive_flow.
 ///
 /// A static assertion checks that the table covers every enumerator.
 [[nodiscard]] constexpr std::array<fall_n::util::Label<KoBathe3DSolutionMode>, 4>
@@ -65,8 +61,8 @@ labels(KoBathe3DSolutionMode) noexcept
 {
     using enum KoBathe3DSolutionMode;
     return {{{predictor, "predictor_only"},
-             {tension, "no_flow_tension"},
-             {unloading, "no_flow_compression_unloading"},
+             {tension, "tension"},
+             {unloading, "compression_unloading"},
              {flow, "compressive_flow"}}};
 }
 static_assert(fall_n::util::is_complete(labels(KoBathe3DSolutionMode{})));

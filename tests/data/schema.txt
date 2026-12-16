@@ -36,8 +36,8 @@ enum	KentParkBranch	compression_envelope
 enum	KentParkBranch	compression_unload_reload
 enum	KentParkBranch	tension
 enum	KoBathe3DSolutionMode	predictor_only
-enum	KoBathe3DSolutionMode	no_flow_tension
-enum	KoBathe3DSolutionMode	no_flow_compression_unloading
+enum	KoBathe3DSolutionMode	tension
+enum	KoBathe3DSolutionMode	compression_unloading
 enum	KoBathe3DSolutionMode	compressive_flow
 enum	continuum::FormulationKind	small_strain
 enum	continuum::FormulationKind	total_lagrangian

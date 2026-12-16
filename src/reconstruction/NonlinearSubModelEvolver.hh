@@ -536,11 +536,6 @@ class BasicNonlinearSubModelEvolver {
     struct MaterialSolveDiagnostics {
         int active_cracked_points{0};
         int max_num_cracks_at_point{0};
-        int max_no_flow_stabilization_iterations{0};
-        int total_no_flow_crack_state_switches{0};
-        bool no_flow_unstabilized_detected{false};
-        double max_no_flow_recovery_residual{0.0};
-        double max_no_flow_coupling_update_norm{0.0};
     };
 
     struct AdaptiveRampSolveStats {
@@ -582,16 +577,6 @@ class BasicNonlinearSubModelEvolver {
             diagnostics.active_cracked_points;
         result.max_num_cracks_at_point =
             diagnostics.max_num_cracks_at_point;
-        result.max_no_flow_stabilization_iterations =
-            diagnostics.max_no_flow_stabilization_iterations;
-        result.total_no_flow_crack_state_switches =
-            diagnostics.total_no_flow_crack_state_switches;
-        result.no_flow_unstabilized_detected =
-            diagnostics.no_flow_unstabilized_detected;
-        result.max_material_no_flow_recovery_residual =
-            diagnostics.max_no_flow_recovery_residual;
-        result.max_material_no_flow_coupling_update_norm =
-            diagnostics.max_no_flow_coupling_update_norm;
     }
 
     [[nodiscard]] MaterialSolveDiagnostics collect_material_diagnostics_() const
@@ -610,20 +595,6 @@ class BasicNonlinearSubModelEvolver {
                 diagnostics.max_num_cracks_at_point = std::max(
                     diagnostics.max_num_cracks_at_point,
                     snap.num_cracks.value_or(0));
-                diagnostics.max_no_flow_stabilization_iterations = std::max(
-                    diagnostics.max_no_flow_stabilization_iterations,
-                    snap.no_flow_stabilization_iterations.value_or(0));
-                diagnostics.total_no_flow_crack_state_switches +=
-                    snap.no_flow_crack_state_switches.value_or(0);
-                diagnostics.no_flow_unstabilized_detected =
-                    diagnostics.no_flow_unstabilized_detected
-                    || !snap.no_flow_stabilized.value_or(true);
-                diagnostics.max_no_flow_recovery_residual = std::max(
-                    diagnostics.max_no_flow_recovery_residual,
-                    snap.no_flow_recovery_residual.value_or(0.0));
-                diagnostics.max_no_flow_coupling_update_norm = std::max(
-                    diagnostics.max_no_flow_coupling_update_norm,
-                    snap.no_flow_coupling_update_norm.value_or(0.0));
             }
         }
 

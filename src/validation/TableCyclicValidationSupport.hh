@@ -247,11 +247,6 @@ inline void write_fe2_solver_diagnostics_header(
            << ",sub" << i << "_failed_substep_index"
            << ",sub" << i << "_active_cracked_points"
            << ",sub" << i << "_max_num_cracks_at_point"
-           << ",sub" << i << "_max_no_flow_iters"
-           << ",sub" << i << "_total_no_flow_switches"
-           << ",sub" << i << "_no_flow_unstabilized"
-           << ",sub" << i << "_max_no_flow_recovery_residual"
-           << ",sub" << i << "_max_no_flow_coupling_update_norm"
            << ",sub" << i << "_max_displacement"
            << ",sub" << i << "_max_stress_vm";
     }
@@ -341,11 +336,6 @@ inline void write_fe2_solver_diagnostics_row(
            << solve.failed_substep_index << ","
            << solve.material_points_with_active_cracks << ","
            << solve.max_num_cracks_at_point << ","
-           << solve.max_no_flow_stabilization_iterations << ","
-           << solve.total_no_flow_crack_state_switches << ","
-           << (solve.no_flow_unstabilized_detected ? 1 : 0) << ","
-           << solve.max_material_no_flow_recovery_residual << ","
-           << solve.max_material_no_flow_coupling_update_norm << ","
            << solve.max_displacement << ","
            << solve.max_stress_vm;
     }

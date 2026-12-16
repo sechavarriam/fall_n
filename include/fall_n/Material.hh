@@ -220,9 +220,7 @@ public:
 /// Internal fields of an instance for output.
 ///
 /// When material.state() exists and its type models FieldSource, the state writes its own
-/// fields through fields(state, snapshot). When the instance offers last_evaluation_diagnostics()
-/// (the Ko–Bathe 3D concrete), its solution mode, trial octahedral stresses and no-flow
-/// stabilization counters are copied too.
+/// fields through fields(state, snapshot).
 ///
 /// \tparam MaterialType  instance type
 /// \param material  instance to read
@@ -236,20 +234,6 @@ FieldSnapshot field_snapshot(const MaterialType& material) {
       if constexpr (FieldSource<State>) {
          fields(material.state(), snap);
       }
-   }
-
-   if constexpr (requires { material.last_evaluation_diagnostics(); }) {
-      const auto& diag = material.last_evaluation_diagnostics();
-      snap.solution_mode = diag.solution_mode;
-      snap.trial_sigma_o = diag.trial_sigma_o;
-      snap.trial_tau_o = diag.trial_tau_o;
-      snap.no_flow_coupling_update_norm = diag.no_flow_coupling_update_norm;
-      snap.no_flow_recovery_residual = diag.no_flow_recovery_residual;
-      snap.no_flow_stabilization_iterations =
-         diag.no_flow_stabilization_iterations;
-      snap.no_flow_crack_state_switches =
-         diag.no_flow_crack_state_switches;
-      snap.no_flow_stabilized = diag.no_flow_stabilized;
    }
 
    return snap;
