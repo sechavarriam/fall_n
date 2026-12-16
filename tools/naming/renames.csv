@@ -1652,8 +1652,6 @@ io:124,B11w,function,build_curve_table,fall_n::io::vtk::detail::build_curve_tabl
 io:124,B11,function,build_curve_table,fall_n::io::vtk::detail::curve_table,fall_n::io::vtk::detail,code,rename,yes
 io:126,B11w,function,write_curve_csv,fall_n::io::vtk::detail::write_curve_csv,fall_n::vtk::detail,code,no format name in function name,yes
 io:126,B11,function,write_curve_csv,fall_n::io::vtk::detail::write_table,fall_n::io::vtk::detail,code,no format name in function name,yes
-io:127,B11w,function,write_curve_manifest_csv,fall_n::io::vtk::detail::write_curve_manifest_csv,fall_n::vtk::detail,code,manifest is reserved for io::Manifest,yes
-io:127,B11,function,write_curve_manifest_csv,fall_n::io::vtk::detail::write_listing,fall_n::io::vtk::detail,code,manifest is reserved for io::Manifest,yes
 io:128,B11w,function,write_paraview_chart_script,fall_n::io::vtk::detail::write_paraview_chart_script,fall_n::vtk::detail,code,rename,yes
 io:128,B11,function,write_paraview_chart_script,fall_n::io::vtk::detail::write_chart,fall_n::io::vtk::detail,code,rename,yes
 io:129,B11w,type,VTKConstitutiveCurveWriter,fall_n::io::vtk::VTKConstitutiveCurveWriter,fall_n::vtk,code,no VTK stutter,yes
@@ -3497,7 +3495,7 @@ solve-core:453,B10a,member,steel_yield_strain_,yield_strain_,class:FirstMaterial
 solve-core:454,B10a,member,fiber_index,fiber_demand,class:FirstMaterialNonlinearityCriterion,code,"returns (ratio, label), not an index",yes
 solve-core:455,B10aw,type,CallableDamageCriterion,fall_n::solve::CallableDamageCriterion,fall_n,code,parallels CustomControl,yes
 solve-core:455,B10a,type,CallableDamageCriterion,fall_n::solve::CustomCriterion,fall_n::solve,code,parallels CustomControl,yes
-solve-core:457,B11w,type,DamageTracker,fall_n::io::DamageTracker,fall_n,code,[R52] observer that prints; io layer,yes
+solve-core:457,B11w,type,DamageTracker,fall_n::io::DamageTracker,fall_n::solve,code,[R52] observer that prints; io layer; readiness: cov:B10aw:22 moves DamageTracker to fall_n::solve before B11w; keep scope fall_n only if cov:B10aw:22 goes,yes
 solve-core:459,B10a,member,on_analysis_start,on_start,class:DamageTracker,code,"[R52] prints through util::Log (interface) [readiness B10: moved from B11; ObserverBase (B10a) renames its virtuals, the `override` in this class breaks otherwise and CompositeObserver and make_observer_callback dispatch to every observer; same move as B11-rows.csv: apply once]",yes
 solve-core:460,B10a,member,on_analysis_end,on_end,class:DamageTracker,code,"[R52] prints through util::Log (interface) [readiness B10: moved from B11; ObserverBase (B10a) renames its virtuals, the `override` in this class breaks otherwise and CompositeObserver and make_observer_callback dispatch to every observer; same move as B11-rows.csv: apply once]",yes
 solve-core:461,B11,member,top_damaged_elements,top_elements,class:DamageTracker,code,[R52] indices of the top-N peak elements,yes
@@ -3764,11 +3762,11 @@ fe2-local:319,B12bw,adl,to_string(DualForm),fall_n::fe2::to_string,fall_n,code,[
 fe2-local:322,B12bw,adl,to_string(DualAnchor),fall_n::fe2::to_string,fall_n,code,[w9 a] adl overload; moves with its enum (N8),yes
 fe2-local:408,B12bw,adl,to_string(ReducedRCManagedXfemLocalModelAdapterOptions::DownscalingMode),fall_n::fe2::to_string,fall_n,code,[w9 a] adl overload; moves with its enum (N8),yes
 fe2-local:603,B12bw,adl,to_string(ReducedRCManagedLocalMultiplaneMode),fall_n::fe2::to_string,fall_n,code,[w9 a] adl overload; moves with its enum (N8),yes
-io:61,B11w,adl,to_string(LocalVTKOutputProfile),fall_n::io::vtk::to_string,fall_n,code,[w9 a] adl overload; moves with its enum (N8) generated from one constexpr label table per enum,yes
-io:61,B11w,adl,to_string(LocalVTKCrackFilterMode),fall_n::io::vtk::to_string,fall_n,code,[w9 a] adl overload; moves with its enum (N8) generated from one constexpr label table per enum,yes
-io:61,B11w,adl,to_string(LocalVTKGaussFieldProfile),fall_n::io::vtk::to_string,fall_n,code,[w9 a] adl overload; moves with its enum (N8) generated from one constexpr label table per enum,yes
-io:61,B11w,adl,to_string(LocalVTKPlacementFrame),fall_n::io::vtk::to_string,fall_n,code,[w9 a] adl overload; moves with its enum (N8) generated from one constexpr label table per enum,yes
-io:70,B11w,adl,to_string(MaterialFieldProjection),fall_n::io::vtk::to_string,fall_n::vtk,code,[w9 a] adl overload; moves with its enum (N8) labels from table; 0 readers today,yes
+io:61,B11w,adl,to_string(LocalVTKOutputProfile),fall_n::io::vtk::to_string,fall_n,code,[adl] [w9 a] adl overload; moves with its enum (N8) generated from one constexpr label table per enum; FM10 readiness: without the marker apply.py qualifies 160 uses (util/Label.hh included),yes
+io:61,B11w,adl,to_string(LocalVTKCrackFilterMode),fall_n::io::vtk::to_string,fall_n,code,[adl] [w9 a] adl overload; moves with its enum (N8) generated from one constexpr label table per enum; FM10 readiness: without the marker apply.py qualifies 160 uses (util/Label.hh included),yes
+io:61,B11w,adl,to_string(LocalVTKGaussFieldProfile),fall_n::io::vtk::to_string,fall_n,code,[adl] [w9 a] adl overload; moves with its enum (N8) generated from one constexpr label table per enum; FM10 readiness: without the marker apply.py qualifies 160 uses (util/Label.hh included),yes
+io:61,B11w,adl,to_string(LocalVTKPlacementFrame),fall_n::io::vtk::to_string,fall_n,code,[adl] [w9 a] adl overload; moves with its enum (N8) generated from one constexpr label table per enum; FM10 readiness: without the marker apply.py qualifies 160 uses (util/Label.hh included),yes
+io:70,B11w,adl,to_string(MaterialFieldProjection),fall_n::io::vtk::to_string,fall_n::vtk,code,[adl] [w9 a] adl overload; moves with its enum (N8) labels from table; 0 readers today; FM10 readiness: without the marker apply.py qualifies 160 uses (util/Label.hh included),yes
 mat-core:373,B6aw,adl,to_string(FiberSectionMaterialRole),fall_n::mat::to_string,,code,[adl] [w9 a] adl overload; moves with its enum (N8) lives in its enum's namespace (N8),yes
 mat-laws:359,B6aw,adl,to_string(CrackShearTransferLawKind),fall_n::mat::to_string,fall_n::fracture,code,"[adl] [w9 a] adl overload; moves with its enum (N8) fallback label becomes unknown (N0, declared)",yes
 rc:30,B7w,adl,to_string(RCSectionZoneKind),fall_n::rc::to_string,fall_n,code,[adl] [w9 a] adl overload; moves with its enum (N8) frozen schema strings unchanged | [readiness B7] mode 10: the note starts with [adl] so that apply.py leaves the uses unqualified; without it B7w rewrites 163 to_string calls of other enums to fall_n::rc::to_string (simulated on main),yes
@@ -3833,14 +3831,6 @@ solve-core:276,B10a,enumerator,Spherical,spherical,enum:ArcLengthVariant,code,"[
 io:36,B11,member,capture_state,snapshot,class:Model,code,"[w9 open] row io:36; interface: src/model/Model.hh:565 becomes the free function io::snapshot(model) (S2, plan A1); callers tests/test_boundary_conditions.cpp:565, 5 in src/validation and main_reduced_rc_beam_three_point_benchmark.cpp:1943 (leave); RegularizedNewtonContinuation.hh:553 is an unrelated member",yes
 io:38,B11w,type,LocalModelVTKSnapshot,fall_n::fe2::LocalModelVTKSnapshot,fall_n,code,"[w9 open] row io:38; src/reconstruction/LocalModelVTKSnapshot.hh:21; reports written files, not a snapshot (B2 Report); S12",yes
 io:38,B11,type,LocalModelVTKSnapshot,fall_n::fe2::VtkReport,fall_n::fe2,code,"[w9 open] row io:38; src/reconstruction/LocalModelVTKSnapshot.hh:21; reports written files, not a snapshot (B2 Report); S12",yes
-io:40,B11,member,mesh_path,files.mesh,class:LocalModelVTKSnapshot,code,[w9 open] row io:40; interface: LocalModelVTKSnapshot.hh:23; the eight *_path fields become the sub-struct files (N11),yes
-io:41,B11,member,gauss_path,files.points,class:LocalModelVTKSnapshot,code,[w9 open] row io:41; interface: LocalModelVTKSnapshot.hh:24; quadrature-point cloud; B2 point,yes
-io:42,B11,member,cracks_path,files.cracks,class:LocalModelVTKSnapshot,code,[w9 open] row io:42; interface: LocalModelVTKSnapshot.hh:25,yes
-io:43,B11,member,cracks_visible_path,files.visible_cracks,class:LocalModelVTKSnapshot,code,[w9 open] row io:43; interface: LocalModelVTKSnapshot.hh:26,yes
-io:44,B11,member,rebar_path,files.rebar,class:LocalModelVTKSnapshot,code,[w9 open] row io:44; interface: LocalModelVTKSnapshot.hh:27,yes
-io:45,B11,member,current_rebar_path,files.rebar_current,class:LocalModelVTKSnapshot,code,[w9 open] row io:45; interface: LocalModelVTKSnapshot.hh:28,yes
-io:46,B11,member,rebar_tubes_path,files.tubes,class:LocalModelVTKSnapshot,code,[w9 open] row io:46; interface: LocalModelVTKSnapshot.hh:29,yes
-io:47,B11,member,current_rebar_tubes_path,files.tubes_current,class:LocalModelVTKSnapshot,code,[w9 open] row io:47; interface: LocalModelVTKSnapshot.hh:30,yes
 io:48,B11,member,crack_record_count,num_cracks,class:LocalModelVTKSnapshot,code,[w9 open] row io:48; LocalModelVTKSnapshot.hh:31; N10,yes
 io:49,B11,member,visible_crack_record_count,num_visible,class:LocalModelVTKSnapshot,code,[w9 open] row io:49; LocalModelVTKSnapshot.hh:32; N10,yes
 io:50,B11,member,active_crack_plane_count,num_planes,class:LocalModelVTKSnapshot,code,[w9 open] row io:50; LocalModelVTKSnapshot.hh:33; N10,yes
@@ -4143,7 +4133,7 @@ cov:B10aw:39,B10aw,function,configure_bordered_ksp,fall_n::solve::bordered::deta
 cov:B10aw:40,B10aw,function,inject_dynamic_state,fall_n::solve::inject_dynamic_state,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge [readiness B10: regenerated; ids renumbered],yes
 cov:B11w:1,B11w,type,FiberMaterialClass,fall_n::io::FiberMaterialClass,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status merge,yes
 cov:B11w:2,B11w,function,labels,fall_n::io::labels,fall_n,code,"[adl] label table of an enum, found by argument-dependent lookup; [coverage] leaf kept; namespace from the file's rows and destinations.csv",yes
-cov:B11w:3,B11w,function,to_string,fall_n::io::to_string,fall_n,code,"[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete, status leaves, status merge, status open",yes
+cov:B11w:3,B11w,function,to_string,fall_n::io::to_string,fall_n,code,"[adl] [coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete, status leaves, status merge, status open; FM10 readiness: without the marker apply.py qualifies 160 uses (util/Label.hh included)",yes
 cov:B11w:4,B11w,alias,FiberClassifier,fall_n::io::FiberClassifier,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
 cov:B11w:5,B11w,type,ConsoleProgressObserver,fall_n::io::ConsoleProgressObserver,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
 cov:B11w:6,B11w,function,make_vtk_observer,fall_n::io::make_vtk_observer,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete,yes
@@ -4171,7 +4161,7 @@ cov:B11w:27,B11w,function,make_code_array,fall_n::io::vtk::make_code_array,fall_
 cov:B11w:28,B11w,function,push_code,fall_n::io::vtk::push_code,fall_n::vtk,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 cov:B11w:29,B11w,function,add_legend,fall_n::io::vtk::add_legend,fall_n::vtk,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
 cov:B11w:30,B11w,function,add_schema,fall_n::io::vtk::add_schema,fall_n::vtk,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv,yes
-cov:B11w:31,B11w,function,to_string,fall_n::io::vtk::to_string,fall_n::vtk,code,"[coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete, status leaves, status merge, status open",yes
+cov:B11w:31,B11w,function,to_string,fall_n::io::vtk::to_string,fall_n::vtk,code,"[adl] [coverage] leaf kept; namespace from the file's rows and destinations.csv; status delete, status leaves, status merge, status open; FM10 readiness: without the marker apply.py qualifies 160 uses (util/Label.hh included)",yes
 cov:B11w:32,B11w,function,lumped_projection_weights_into,fall_n::io::vtk::lumped_projection_weights_into,fall_n::vtk,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
 cov:B11w:33,B11w,function,fill_patch_basis,fall_n::io::vtk::fill_patch_basis,fall_n::vtk,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
 cov:B11w:34,B11w,function,polynomial_patch_recover_to_point,fall_n::io::vtk::polynomial_patch_recover_to_point,fall_n::vtk,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; interface change,yes
@@ -5002,3 +4992,27 @@ rdy-b10:arc,B10b,member,commit_state,commit_materials,class:ArcLengthSolver,code
 rdy-b10:arc,B10b,member,revert_state,revert_materials,class:ArcLengthSolver,code,"readiness B10: same entity as NonlinearAnalysis/DynamicAnalysis (solve-core:192/193, 242); not blocking",yes
 rdy-b10:arc,B10b,member,U_,u_,class:ArcLengthSolver,code,"readiness B10: same entity as NonlinearAnalysis/DynamicAnalysis (solve-core:192/193, 242); not blocking",yes
 rdy-b10:arc-step,B10b,local,step,i,file:src/analysis/ArcLengthSolver.hh,code,NAME NEEDED (suggestion i): readiness B10: the loop index `for (int step ...)` at ArcLengthSolver.hh:534 hides the renamed member step() (solve-continuation:29): `auto r = solve_step();` at :535 becomes a call on an int,yes
+cov:B11w:44,B11w,constant,fiber_csv_schema_id,fall_n::io::fiber_csv_schema_id,fall_n,code,"[coverage] leaf kept; namespace from the file's rows and destinations.csv; FM1 readiness: left behind on main; name needed (four words, N7 WORDS)",yes
+cov:B11w:45,B11w,constant,fiber_csv_columns,fall_n::io::fiber_csv_columns,fall_n,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; FM1 readiness: left behind on main,yes
+cov:B11w:46,B11w,constant,recorder_csv_schema_id,fall_n::io::recorder_csv_schema_id,fall_n,code,"[coverage] leaf kept; namespace from the file's rows and destinations.csv; FM1 readiness: left behind on main; name needed (four words, N7 WORDS)",yes
+cov:B11w:47,B11w,constant,curve_csv_schema_id,fall_n::io::vtk::curve_csv_schema_id,fall_n::vtk,code,"[coverage] leaf kept; namespace from the file's rows and destinations.csv; FM1 readiness: left behind on main; name needed (four words, N7 WORDS)",yes
+cov:B11w:48,B11w,constant,model_schema_id,fall_n::io::vtk::model_schema_id,fall_n::vtk,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; FM1 readiness: left behind on main,yes
+cov:B11w:49,B11w,constant,frame_schema_id,fall_n::io::vtk::frame_schema_id,fall_n::vtk,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; FM1 readiness: left behind on main,yes
+cov:B11w:50,B11w,constant,curve_schema_id,fall_n::io::vtk::curve_schema_id,fall_n::vtk,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; FM1 readiness: left behind on main,yes
+cov:B11w:51,B11w,constant,local_schema_id,fall_n::io::vtk::local_schema_id,fall_n::vtk,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; FM1 readiness: left behind on main,yes
+cov:B11w:52,B11w,constant,schema_ids,fall_n::io::vtk::schema_ids,fall_n::vtk,code,[coverage] leaf kept; namespace from the file's rows and destinations.csv; FM1 readiness: left behind on main,yes
+dec:B11:ConsoleProgressObserver,B11,type,ConsoleProgressObserver,fall_n::io::Progress,fall_n::io,code,author decision 2026-12-14: name of the plan (B5 family table); FM8 readiness: decision without a row,yes
+dec:B11:write_curve_index_csv,B11,function,write_curve_index_csv,fall_n::io::vtk::detail::write_curve_index,fall_n::io::vtk::detail,code,author decision 2026-12-14: three words (N7); FM8 readiness: decision without a row,yes
+dec:B11:lumped_projection_weights_into,B11,function,lumped_projection_weights_into,fall_n::io::vtk::lumped_weights,fall_n::io::vtk,code,author decision 2026-12-14: returns the weights instead of filling a buffer (I3); FM8 readiness: decision without a row,yes
+dec:B11:polynomial_patch_recover_to_point,B11,function,polynomial_patch_recover_to_point,fall_n::io::vtk::patch_recover,fall_n::io::vtk,code,author decision 2026-12-14: returns std::optional instead of bool and an output pointer (I3); FM8 readiness: decision without a row,yes
+dec:B11:deviatoric_norm_sq_from_voigt,B11,function,deviatoric_norm_sq_from_voigt,fall_n::io::vtk::detail::squared_deviator_norm,fall_n::io::vtk::detail,code,author decision 2026-12-14: no _from_ phrase (N7); FM8 readiness: decision without a row,yes
+dec:B11:parse_local_vtk_label,B11,function,parse_local_vtk_label,fall_n::io::vtk::detail::parse_label,fall_n::io::vtk::detail,code,author decision 2026-12-14: no backend name and three words (N7); FM8 readiness: decision without a row,yes
+io:272,B11,member,time_axis,times,class:ElementRecorder,code,"FM3 readiness: same accessor as NodeRecorder::time_axis (io:227), Observers.hh:413",yes
+io:273,B11,member,write_with_local_states,write,class:StructuralVTMExporterImpl,code,"FM3 readiness: the primary StructuralVTMExporter inherits it from detail::StructuralVTMExporterImpl (StructuralVTMExporter.hh:377); without the row exporter.write(path, accessor) resolves to the one-argument Impl::write",yes
+io:274,B11,member,num_boundary_points,num_points,class:CircularSectionProfile,code,FM3/FM9 readiness: BeamSectionProfileLike requires it (SectionProfile.hh:14); with every owner covered apply.py renames the requirement too,yes
+io:274,B11,member,boundary_point,point,class:CircularSectionProfile,code,FM3/FM9 readiness: BeamSectionProfileLike requires it (SectionProfile.hh:15),yes
+cov:B11w:53,B11w,constant,gauss_state_schema_id,fall_n::io::vtk::gauss_state_schema_id,fall_n::vtk,code,"readiness fallback: only if GaussStateVtuWriter.hh (status delete, no includer) is not deleted before B11w; it keeps fall_n::vtk alive and the seven 'using namespace fall_n::vtk;' of the tests stay unresolved",yes
+cov:B11w:54,B11w,function,write_gauss_state_vtu,fall_n::io::vtk::write_gauss_state_vtu,fall_n::vtk,code,readiness fallback: as cov:B11w:53,yes
+q21:1,B11,constant,fiber_csv_schema_id,fall_n::io::fiber_schema,fall_n::io,code,question 21 (2026-12-15): schema id of the fiber CSV; the value stays frozen,yes
+q21:2,B11,constant,recorder_csv_schema_id,fall_n::io::recorder_schema,fall_n::io,code,question 21 (2026-12-15): schema id of the recorder CSV; the value stays frozen,yes
+t17:1,B11,function,write_gauss_state_vtu,fall_n::io::vtk::write_point_fields,fall_n::io::vtk,code,decision T17 (2026-12-13): writes the fields of every integration point to a VTU file,yes

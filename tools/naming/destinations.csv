@@ -231,7 +231,7 @@ petsc/OwnedVec.hh,petsc/OwnedHandle.hh,petsc,merge
 petsc/PetscRaii.hh,-,-,delete
 petsc/check.hh,petsc/check.hh,petsc,public
 post-processing/StateQuery.hh,io/query.hh,io,public
-post-processing/VTK/GaussStateVtuWriter.hh,-,-,delete
+post-processing/VTK/GaussStateVtuWriter.hh,io/vtk/point_fields.hh,io,public
 post-processing/VTK/PVDWriter.hh,io/vtk/PvdWriter.hh,io,public
 post-processing/VTK/StructuralVTMExporter.hh,io/vtk/FrameExporter.hh,io,public
 post-processing/VTK/VTKCellTraits.hh,io/vtk/cells.hh,io,public
