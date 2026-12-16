@@ -102,6 +102,14 @@ File: `tests/test_orthotropic_bilinear_concrete_proxy.cpp`.
 
 **Theory.** A bimodular material (Ambartsumyan) has distinct moduli in tension and compression, $E_t\neq E_c$, selected by the sign of the axial strain. The bilinear extension adds a second slope past each yield surrogate: $\sigma=f_t+h_tE_c(\varepsilon-\varepsilon_{yt})$ in tension and $\sigma=-f_c+h_cE_c(\varepsilon+\varepsilon_{yc})$ in compression. Because the law is a single-valued function of current strain with no internal variable, cyclic excursions return to the same stress — path-independence — distinguishing this cheap proxy from the damage/plasticity crack-band models above.
 
+## crack_report
+
+File: `tests/test_crack_report.cpp`.
+
+**Implementation.** Adds crack records to a `CrackReport` with `mat::accumulate` and checks the counts, the largest current opening against the largest opening reached, the cracks beyond `num_cracks` that must not be read, and that damage and fracture history count only for records that carry them.
+
+**Motivation.** The continuum and the XFEM collectors summarized openings with different meanings, and no collector wrote the current opening.
+
 ## test_crack_shear_transfer_law
 
 File: `tests/test_crack_shear_transfer_law.cpp`.

@@ -10,6 +10,14 @@ This group verifies the fall_n visualization layer: the writers that turn analys
 
 **Theory.** The exporter reconstructs a 3D visual proxy from reduced structural kinematics. Timoshenko beam theory keeps cross-sections plane but not normal to the axis (first-order shear deformation), so a surface point is the axis displacement plus a rotation acting on the section offset, $\mathbf{u}(s,\boldsymbol{\xi}) = \mathbf{u}_{\text{axis}}(s) + \boldsymbol{\theta}(s)\times\mathbf{r}(\boldsymbol{\xi})$. Mindlin-Reissner shells apply the analogous director kinematics about the mid-surface. The `material_sites` block carries generalized section resultants (axial force $N$, membrane force $N_{11}$) that are work-conjugate to the generalized strains reported on the axis, in the sense of the sectional virtual-work pairing used throughout structural FE (Bathe 2014).
 
+## structural_vtm_beam_section_displacement
+
+File: `tests/test_structural_vtm_beam_section_displacement.cpp`.
+
+**Implementation.** Imposes a rigid motion $u(x) = t + w \times (x - x_0)$ on an inclined four-node `TimoshenkoBeamN` with three Gauss–Lobatto sections and reads back the `displacement` array of the axis, surface and sections blocks, which must equal the motion at every point; a zero state must give zero.
+
+**Motivation.** The exporter evaluated an Eigen expression over temporaries that had already died, and the surface and section rings carried garbage of up to 1 m.
+
 ## structural_mixed_vtm_export
 
 **Implementation.** File `tests/test_structural_mixed_vtm_export.cpp`. A single test packs a beam and a shell into one `MockMixedModel` whose `element_type` is the type-erased `StructuralElement`. The exporter is constructed with both a `RectangularSectionProfile<2>` and a `ShellThicknessProfile<5>`, and the per-element state lambda dispatches with `if constexpr` on the concrete element type (beam variants, `is_beam_element`, or a generic shell branch keyed on `ElementT::total_dofs`) to return a correctly sized zero/nonzero displacement vector. After the `.vtm` round trip it re-checks the four-block layout, then asserts that the merged `axis` block exposes both `"axial_strain"` and `"structural_family"`, the `surface` block exposes `"elastic_stress_xx"`, `"thickness_offset"` and one `"gamma_xy"`/`"gamma_xz"` pair shared by beams and shells, and `material_sites` exposes both `"axial_force"` and `"membrane_11"`. Finally it reads the Int32 `structural_family` array range and asserts it spans exactly `[0.0, 1.0]`, checks the legends `structural_family_labels = [beam, shell]`, `station_role_labels` and `section_role_labels`, asserts that `station_role` spans `[0, 2]` (shell outline points carry `none`), and that every block carries `schema = fall_n.vtk.frame/1`.

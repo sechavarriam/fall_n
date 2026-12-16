@@ -82,6 +82,14 @@ File: `tests/test_element_heterogeneity.cpp`.
 
 **Theory.** The wrappers use external-polymorphism type erasure to give value-semantic, uniform storage over distinct element types behind a single interface. The commit/revert pair implements the trial-versus-committed state pattern required for path-dependent (inelastic) materials: a rejected Newton or line-search step must restore the last committed state to preserve solution consistency, whereas for a state-independent elastic material revert is necessarily a no-op. See the external-polymorphism idiom (Sutter & Alexandrescu) and Simo & Hughes for computational plasticity state management.
 
+## kent_park_tension
+
+File: `tests/test_kent_park_tension.cpp`.
+
+**Implementation.** Drives `KentPark` through tension paths: compression to −0.001, −0.002 and −0.003 followed by strains in the open gap, which must carry zero stress; a crack opened past $f_t$ and then unloaded and reloaded, which must follow the chord from the origin to the point of its largest tensile strain and recover no stress it has shed; the rounded peak for several softening lengths, whose largest stress must be $f_t$ and whose zero-stress strain must not move; and the analytic tangent along the rounded peak against central differences. The energy under the envelope is integrated with a node at the corner $\varepsilon = 0$.
+
+**Motivation.** Before the correction a fiber that had been compressed carried up to 6.9 MPa in the open gap, the rounded peak rose up to 66 % above $f_t$, and under the default cut-off a cracked fiber recovered $f_t$ at every reload. Fibers of columns and of the building go through these paths at every reversal.
+
 ## uniaxial_fiber
 
 File: `tests/test_uniaxial_fiber.cpp`.
