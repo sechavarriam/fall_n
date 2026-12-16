@@ -30,8 +30,8 @@ namespace fall_n::geom {
 /// mesh::Cell::setup_integration_points fills the object with
 /// - coord(): the physical position x_g ∈ ℝ^Dim [L]. The natural coordinates ξ_g are not
 ///   stored; mesh::Cell::xi(g) returns them;
-/// - weight(): the weight w_g [-] of the rule on Ω̂, not the mass w_g J_e(ξ_g). A client
-///   multiplies it by mesh::Cell::measure_density(ξ_g) to integrate over Ω_e;
+/// - reference_weight(): the weight w_g [-] of the rule on Ω̂, not the mass w_g J_e(ξ_g). A
+///   client multiplies it by mesh::Cell::measure_density(ξ_g) to integrate over Ω_e;
 /// - id(): the index of the point, consecutive over the cells of a Domain.
 ///
 /// An integration point is not a node, even where both sit at the same position, as at the end
@@ -83,6 +83,9 @@ public:
      /// Pointer to the Dim contiguous coordinates of x_g. Writing through it moves the point.
      inline constexpr double* data() noexcept { return coord_.data(); }
      /// Weight w_g [-] of the rule on the reference cell, without the measure density J_e(ξ_g).
+     ///
+     /// It is the reference weight w_g and not w_g det J: the integrand still needs the factor
+     /// J_e(ξ_g) of mesh::Cell::measure_density. set_weight stores it.
      inline constexpr auto reference_weight() const noexcept { return weight_; }
 
      /// Sets the physical position x_g from one coordinate per axis.

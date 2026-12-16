@@ -1,11 +1,11 @@
 #pragma once
 
 /// \file
-/// Tensor-product Lagrange reference cells on [−1, 1]^d. geom::LagrangeCell<n...> has n_k
-/// equispaced nodes along axis k and the basis geom::LagrangeBasis. detail::Subentities gives the
-/// compile-time topology of its faces, edges and vertices. Nodes are numbered with the first axis
-/// fastest (util::unflatten). Line2, Quad4, Quad9, Hex8 and Hex27 are LagrangeCell<2>, <2, 2>,
-/// <3, 3>, <2, 2, 2> and <3, 3, 3> [Hughes2000_FEMlinearStaticDynamic].
+/// Tensor-product Lagrange reference cells on [−1, 1]^d. geom::LagrangeCell<n...> has the n_k
+/// nodes of detail::equispaced_nodes along axis k and the basis geom::LagrangeBasis.
+/// detail::Subentities gives the compile-time topology of its faces, edges and corners. Nodes are
+/// numbered with the first axis fastest (util::unflatten). Line2, Quad4, Quad9, Hex8 and Hex27 are
+/// LagrangeCell<2>, <2, 2>, <3, 3>, <2, 2, 2> and <3, 3, 3> [Hughes2000_FEMlinearStaticDynamic].
 
 #include <array>
 #include <concepts>
@@ -66,11 +66,11 @@ node_xi(std::array<std::size_t, sizeof...(dimensions)> index_ijk)
 
 /// The Ni equispaced nodes ξ_i = −1 + i Δ, i = 0, …, Ni − 1, of the interval [−1, 1].
 ///
-/// LagrangeCell builds the one-dimensional Lagrange basis of each axis on these nodes. Known
-/// limitation: the node placement is fixed. Gauss–Lobatto or other node families cannot be
-/// chosen.
+/// Δ = 2/(Ni − 1), so the first node is −1 and the last +1 (Ni ≥ 2). LagrangeCell builds the
+/// one-dimensional Lagrange basis of each axis on these nodes. Known limitation: the node
+/// placement is fixed. Gauss–Lobatto or other node families cannot be chosen.
 ///
-/// \tparam Ni  number of nodes, Ni ≥ 1. For Ni = 1 the single node is ξ = −1.
+/// \tparam Ni  number of nodes, Ni ≥ 1 (not checked). For Ni = 1 the single node is ξ = −1.
 /// \return the Ni node coordinates in increasing order [-]
 template <std::size_t Ni>
 static inline constexpr auto equispaced_nodes() 
@@ -166,7 +166,8 @@ static inline constexpr Point<sizeof...(n)> lattice_point(std::array<std::size_t
         static constexpr std::size_t codim      = top_dim - sub_dim;
         /// Number of axes of the parent cell, equal to top_dim.
         static constexpr std::size_t num_axes   = top_dim;
-        /// Number of nodes N_k along each axis k of the parent cell (node counts, not dimensions).
+        /// Extents of the node lattice of the parent cell: N_k nodes along axis k [-]. These are
+        /// node counts, not dimensions.
         static constexpr auto        extents       = std::array<std::size_t, top_dim>{N...};
         /// Number of nodes of the parent cell, ∏ N_k.
         static constexpr std::size_t total_nodes = (N * ...);
@@ -176,8 +177,9 @@ static inline constexpr Point<sizeof...(n)> lattice_point(std::array<std::size_t
 
         /// Largest node count among the subentities, the value stored in max_nodes.
         ///
-        /// When all N_k are equal every subentity of one dimension has the same node count.
-        /// Otherwise the count varies, and the maximum sizes static arrays.
+        /// When all N_k are equal every subentity of one dimension has the same node count;
+        /// otherwise the count varies. NodeIndices does not use it: its capacity is
+        /// total_nodes.
         static consteval std::size_t compute_max_nodes() {
             // The subentity with the most nodes fixes the axes with the smallest N_k and keeps
             // the largest product on its free axes. All counts are computed and the largest kept.
@@ -275,7 +277,7 @@ static inline constexpr Point<sizeof...(n)> lattice_point(std::array<std::size_t
         ///
         /// The nodes are listed with the first free axis fastest. That is the node order of
         /// LagrangeCell<N_{a_0}, N_{a_1}, …> over the free axes a_0 < a_1 < …, so a face can be
-        /// bound to the lower-dimensional cell that free_dims gives. The order does not fix an
+        /// bound to the lower-dimensional cell that free_extents gives. The order does not fix an
         /// orientation.
         ///
         /// \param subentity_idx  subentity index, < count (assumed, not checked)
@@ -334,20 +336,22 @@ static inline constexpr Point<sizeof...(n)> lattice_point(std::array<std::size_t
             return result;
         }
 
-        /// Node counts along the free axes of one subentity.
+        /// Node counts along the free axes of one subentity, the extents of its own node lattice.
         struct FreeExtents {
-            /// N_k of the free axes in increasing axis order. Entries [0, num_free) are used.
+            /// N_k of the free axes in increasing axis order [-]. Entries [0, num_free) are used;
+            /// the rest are 0.
             std::array<std::size_t, top_dim> free_extents{};
             /// Number of free axes, equal to sub_dim.
             std::size_t num_free = 0;
         };
 
-        /// Node counts along the free axes of subentity subentity_idx.
+        /// Node counts along the free axes of subentity subentity_idx, as a FreeExtents.
         ///
         /// They are the template arguments of the LagrangeCell of the subentity. mesh::Cell
         /// builds the cell of a face and its Gauss–Legendre rule from them.
         ///
         /// \param subentity_idx  subentity index, < count (assumed, not checked)
+        /// \return the counts N_k of the free axes in increasing axis order and their number
         static consteval FreeExtents free_extents(std::size_t subentity_idx) {
             FreeExtents result{};
             auto spec = decode(subentity_idx);
@@ -412,7 +416,7 @@ public:
   }();
   
   /// Shape functions of the cell: the tensor product of one Lagrange basis per axis, each on
-  /// the nodes even_nodes<n_k>(). Shared by every mesh cell of this type.
+  /// the nodes detail::equispaced_nodes<n_k>(). Shared by every mesh cell of this type.
   static constexpr basis_type<n...> basis{detail::equispaced_nodes<n>()...};
 
   // ── Subentity topology (compile-time) ──────────────────────────────
@@ -427,12 +431,14 @@ public:
   ///
   /// Face 2a + s lies on ξ_a = −1 for s = 0 and on ξ_a = +1 for s = 1.
   using faces_type    = subentity_type<dim - 1>;
-  /// Vertices, the 2^d corners. Vertex s_0 + 2 s_1 + 4 s_2 lies at ξ_k = −1 + 2 s_k.
+  /// Corners of the cell, its 2^d subentities of dimension 0. Corner s_0 + 2 s_1 + 4 s_2 lies at
+  /// ξ_k = −1 + 2 s_k. They are called corners because geom::Vertex denotes any geometric
+  /// node, mid-edge and interior nodes included.
   using corners_type = subentity_type<0>;
 
   /// Number of faces, 2d.
   static constexpr std::size_t num_faces    = faces_type::count;
-  /// Number of vertices, 2^d.
+  /// Number of corners, 2^d (corners_type::count).
   static constexpr std::size_t num_corners = corners_type::count;
 
   /// Local node indices of face f, in the node order of the LagrangeCell of the face.
@@ -446,7 +452,7 @@ public:
   /// Node counts along the free axes of face f, the template arguments of the face's own cell.
   ///
   /// \param f  face index, f < num_faces (assumed, not checked)
-  /// \return faces_type::free_dims(f), the counts and their number d − 1
+  /// \return faces_type::free_extents(f), the counts and their number d − 1
   static consteval auto face_extents(std::size_t f) { return faces_type::free_extents(f); }
 
   /// Stateless cell, constructible only in constant expressions.

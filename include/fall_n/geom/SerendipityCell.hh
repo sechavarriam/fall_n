@@ -5,7 +5,7 @@
 /// geom::SerendipityBasis and the cell geom::SerendipityCell with its faces. Degree 2 keeps the
 /// corner and mid-edge nodes of the quadratic Lagrange cell and drops its face and interior
 /// nodes, so Quad8 has 8 nodes and Hex20 has 20 [Arnold2011_Serendipity]. The shape functions
-/// follow the corner and mid-edge construction of [Bathe2014].
+/// follow the corner and mid-edge construction of [bathe2014_FiniteElementProcedures].
 
 #include <array>
 #include <cstddef>
@@ -110,14 +110,16 @@ namespace fall_n::geom {
 /// Serendipity shape functions N_i(ξ) of degree 1 or 2 on the reference cell Ω̂ = [−1, 1]^d.
 ///
 /// With ξ̂_i ∈ {−1, 0, 1}^d the natural coordinates of node i, the shape functions are
-/// [Bathe2014]
+/// [bathe2014_FiniteElementProcedures]
 /// - degree 1: N_i(ξ) = 2^{−d} ∏_k (1 + ξ̂_ik ξ_k), the multilinear Lagrange functions;
 /// - degree 2, corner node: N_i(ξ) = 2^{−d} ∏_k (1 + ξ̂_ik ξ_k) · (Σ_k ξ̂_ik ξ_k − d + 1);
 /// - degree 2, midpoint of an edge parallel to axis a (ξ̂_ia = 0):
 ///   N_i(ξ) = 2^{−(d−1)} (1 − ξ_a²) ∏_{k≠a} (1 + ξ̂_ik ξ_k).
 /// The corner function equals the multilinear function minus half the mid-edge functions of
 /// the d edges that meet at the corner. The functions satisfy N_i(ξ̂_j) = δ_ij and Σ_i N_i = 1.
-/// All members are static or constexpr; the object holds no state.
+/// All members are static or constexpr; the object holds no state. The pair shape_function and
+/// shape_derivative has the names of LagrangeBasis and SimplexBasis; here both take ξ and return
+/// the value, where those two return a callable.
 ///
 /// \tparam TopDim  topological dimension d, 1 ≤ d ≤ 3 (models math::Embeddable)
 /// \tparam Order   polynomial degree p, 1 or 2 (checked by the requires clause)
@@ -163,10 +165,10 @@ private:
         return TopDim;
     }
 
-    /// Degree-1 shape function 2^{−d} ∏_k (1 + r_k ξ_k) of the node at r, evaluated at ξ = x.
+    /// Degree-1 shape function 2^{−d} ∏_k (1 + r_k ξ_k) of the node at r, evaluated at ξ.
     ///
-    /// \param r  natural coordinates ξ̂_i of the node
-    /// \param x  natural coordinates ξ of the evaluation point
+    /// \param r   natural coordinates ξ̂_i of the node
+    /// \param xi  natural coordinates ξ of the evaluation point
     static constexpr double multilinear_shape(const xi_type& r,
                                               const xi_type& xi) noexcept {
         double value = inv_pow2(TopDim);
@@ -180,7 +182,7 @@ private:
     ///
     /// \param r          natural coordinates ξ̂_i of the node
     /// \param deriv_dir  axis k of the derivative, k < d (assumed, not checked)
-    /// \param x          natural coordinates ξ of the evaluation point
+    /// \param xi         natural coordinates ξ of the evaluation point
     static constexpr double multilinear_derivative(const xi_type& r,
                                                    std::size_t deriv_dir,
                                                    const xi_type& xi) noexcept {
@@ -194,10 +196,10 @@ private:
         return value;
     }
 
-    /// Degree-2 corner function 2^{−d} ∏_k (1 + r_k ξ_k) · (Σ_k r_k ξ_k − d + 1) at ξ = x.
+    /// Degree-2 corner function 2^{−d} ∏_k (1 + r_k ξ_k) · (Σ_k r_k ξ_k − d + 1) at ξ.
     ///
-    /// \param r  natural coordinates ξ̂_i of the corner, every entry ±1
-    /// \param x  natural coordinates ξ of the evaluation point
+    /// \param r   natural coordinates ξ̂_i of the corner, every entry ±1
+    /// \param xi  natural coordinates ξ of the evaluation point
     static constexpr double corner_shape(const xi_type& r,
                                          const xi_type& xi) noexcept {
         double prod = 1.0;
@@ -215,7 +217,7 @@ private:
     ///
     /// \param r          natural coordinates ξ̂_i of the corner, every entry ±1
     /// \param deriv_dir  axis k of the derivative, k < d (assumed, not checked)
-    /// \param x          natural coordinates ξ of the evaluation point
+    /// \param xi         natural coordinates ξ of the evaluation point
     static constexpr double corner_derivative(const xi_type& r,
                                               std::size_t deriv_dir,
                                               const xi_type& xi) noexcept {
@@ -235,11 +237,11 @@ private:
         return inv_pow2(TopDim) * signed_dir * (prod_except * tail + prod);
     }
 
-    /// Degree-2 mid-edge function 2^{−(d−1)} (1 − ξ_a²) ∏_{k≠a} (1 + r_k ξ_k) at ξ = x.
+    /// Degree-2 mid-edge function 2^{−(d−1)} (1 − ξ_a²) ∏_{k≠a} (1 + r_k ξ_k) at ξ.
     ///
     /// \param r     natural coordinates ξ̂_i of the midpoint, with r_a = 0
     /// \param axis  axis a parallel to the edge, the zero_axis of r
-    /// \param x     natural coordinates ξ of the evaluation point
+    /// \param xi    natural coordinates ξ of the evaluation point
     static constexpr double edge_shape(const xi_type& r,
                                        std::size_t axis,
                                        const xi_type& xi) noexcept {
@@ -261,7 +263,7 @@ private:
     /// \param r          natural coordinates ξ̂_i of the midpoint, with r_a = 0
     /// \param axis       axis a parallel to the edge, the zero_axis of r
     /// \param deriv_dir  axis k of the derivative, k < d (assumed, not checked)
-    /// \param x          natural coordinates ξ of the evaluation point
+    /// \param xi         natural coordinates ξ of the evaluation point
     static constexpr double edge_derivative(const xi_type& r,
                                             std::size_t axis,
                                             std::size_t deriv_dir,
@@ -291,10 +293,10 @@ private:
     }
 
 public:
-    /// Value N_i(ξ) [-] of shape function i at the natural coordinates ξ = x.
+    /// Value N_i(ξ) [-] of shape function i at the natural coordinates ξ.
     ///
-    /// \param i  node index
-    /// \param x  natural coordinates ξ of the evaluation point [-]
+    /// \param i   node index
+    /// \param xi  natural coordinates ξ of the evaluation point [-]
     /// \pre   i < num_nodes (assumed, not checked)
     constexpr double shape_function(std::size_t i, const xi_type& xi) const noexcept {
         const auto r = reference_nodes_[i].coord();
@@ -317,7 +319,7 @@ public:
     ///
     /// \param i          node index
     /// \param deriv_dir  axis k of the derivative
-    /// \param x          natural coordinates ξ of the evaluation point [-]
+    /// \param xi         natural coordinates ξ of the evaluation point [-]
     /// \pre   i < num_nodes and deriv_dir < d (assumed, not checked)
     constexpr double shape_derivative(std::size_t i, std::size_t deriv_dir,
                                       const xi_type& xi) const noexcept {
@@ -334,11 +336,11 @@ public:
         }
     }
 
-    /// Value Σ_i F[i] N_i(ξ) of the interpolant of the nodal values F at ξ = x.
+    /// Value Σ_i F[i] N_i(ξ) of the interpolant of the nodal values F at ξ.
     ///
-    /// \param F  nodal values in node order, indexable by i < num_nodes, entries convertible
-    ///           to double; read only
-    /// \param x  natural coordinates ξ of the evaluation point [-]
+    /// \param F   nodal values in node order, indexable by i < num_nodes, entries convertible
+    ///            to double; read only
+    /// \param xi  natural coordinates ξ of the evaluation point [-]
     /// \return the interpolated value, in the units of F
     constexpr double interpolate(const auto& F,
                                  const xi_type& xi) const noexcept {

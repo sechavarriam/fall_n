@@ -102,8 +102,9 @@ namespace fall_n::geom {
 /// - degree 1: N_i = λ_i for vertex i;
 /// - degree 2: N_i = λ_i (2λ_i − 1) for vertex i and N_ab = 4 λ_a λ_b for the midpoint of edge
 ///   a–b, a < b, in the node order of detail::simplex_nodes.
-/// They satisfy N_i(ξ̂_j) = δ_ij and Σ_i N_i = 1. shape_function and shape_function_derivative
-/// return callables that capture only indices, so the callables may outlive the basis.
+/// They satisfy N_i(ξ̂_j) = δ_ij and Σ_i N_i = 1. shape_function and shape_derivative, the pair
+/// of names that every basis of fall_n::geom uses, return callables that capture only indices,
+/// so the callables may outlive the basis.
 ///
 /// \tparam D      dimension of the simplex, 1 ≤ D ≤ 3. SimplexBasis does not check it;
 ///                SimplexCell does, through Point<D>.
@@ -290,7 +291,7 @@ public:
 
     /// Number of faces, D + 1. Face f is the subsimplex opposite vertex f.
     static constexpr std::size_t num_faces    = D + 1;
-    /// Number of vertices, D + 1.
+    /// Number of corners, the D + 1 vertices v_0, …, v_D of the simplex.
     static constexpr std::size_t num_corners = D + 1;
 
     /// Number of nodes of each face, C(D − 1 + p, D − 1): D for degree 1 and D(D + 1)/2 for
