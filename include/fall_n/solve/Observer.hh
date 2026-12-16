@@ -1,43 +1,11 @@
 #pragma once
 
-// =============================================================================
-//  AnalysisObserver — Composable observation/recording for analysis solvers
-// =============================================================================
-//
-//  Design goals:
-//    1. Open/Closed principle: adding a new observer never modifies existing
-//       code in DynamicAnalysis or any sibling observers.
-//    2. Single Responsibility: each observer handles one concern (progress
-//       printing, VTK output, node recording, fiber inspection…).
-//    3. Compile-time efficiency: the CompositeObserver stores observers in a
-//       std::tuple (heterogeneous, inline, no heap / no virtual dispatch)
-//       when the observer set is known at compile time.  A type-erased
-//       DynamicObserverList is provided for runtime composition.
-//    4. Non-intrusive: observers receive a const model reference and read
-//       data through existing accessors.
-//
-//  Two flavours:
-//
-//    ┌───────────────────────────────────────────────────────────┐
-//    │  STATIC  (compile-time)                                  │
-//    │  CompositeObserver<ModelT, Obs1, Obs2, …>                │
-//    │  → zero overhead, all calls inlined                      │
-//    │  → observers are value members in a std::tuple           │
-//    └───────────────────────────────────────────────────────────┘
-//
-//    ┌───────────────────────────────────────────────────────────┐
-//    │  DYNAMIC  (runtime)                                      │
-//    │  DynamicObserverList<ModelT>                              │
-//    │  → each observer behind unique_ptr<ObserverBase<ModelT>> │
-//    │  → observers can be added/removed at runtime             │
-//    └───────────────────────────────────────────────────────────┘
-//
-//  Integration:
-//    DynamicAnalysis::set_observer(obs)  — stores a reference/pointer to
-//    either flavour through a type-erased callback.  The PETSc TSMonitor
-//    callback delegates to the observer on every converged step.
-//
-// =============================================================================
+/// \file
+/// Observer protocol of the analyses: StepEvent, the state handed to observers after each
+/// converged step; Observer, the virtual base; ObserverList, a run-time list that owns its
+/// observers; Observers, a composite fixed at compile time; and detail::Callbacks, the
+/// type-erased triple of on_start, on_step and on_end that an analysis stores. Observer and
+/// Composite patterns of [Gamma1995_GoFDesignPatterns].
 
 #include <cstddef>
 #include <functional>
@@ -52,55 +20,78 @@
 
 namespace fall_n::solve {
 
-// ─────────────────────────────────────────────────────────────────────────────
-//  AnalysisEvent — data passed to every observer on each step
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// Lightweight value carrying the per-step state.  Passed by value (cheap:
-/// two ints + two PETSc handles) so observers never hold dangling references.
+/// State of one converged step, handed by value to every observer and step director.
+///
+/// The two vectors are borrowed PETSc handles of the engine, valid only during the call that
+/// receives the event; an observer that keeps them past the call copies them (VecDuplicate and
+/// VecCopy). The engine builds the event after it has written the converged step into the
+/// model, and after the commit of the material state when its commit rule is on.
 struct StepEvent {
-    PetscInt step;
+    PetscInt step;           ///< number of the step as the engine counts it [-]
+    /// Position after the step: physical time [T] for DynamicAnalysis, load parameter [-] for
+    /// NonlinearAnalysis.
     double   time;
-    Vec      displacement;   // PETSc global Vec — valid only during the call
-    Vec      velocity;       // PETSc global Vec — valid only during the call
+    /// Global displacement vector u of the engine, displacements [L] and rotations [rad];
+    /// prescribed values are not in it. Borrowed, valid only during the call.
+    Vec      displacement;
+    /// Global velocity vector u̇ [L/T], [rad/T] of DynamicAnalysis; null for a static engine.
+    /// Borrowed, valid only during the call.
+    Vec      velocity;
 };
 
 
-// ─────────────────────────────────────────────────────────────────────────────
-//  ObserverBase<ModelT> — abstract base for DYNAMIC (runtime) composition
-// ─────────────────────────────────────────────────────────────────────────────
-
+/// Virtual base of an observer held by an ObserverList.
+///
+/// An analysis calls on_step after every converged step. The batch entry points
+/// (DynamicAnalysis::solve, NonlinearAnalysis::solve_incremental) also call on_start once
+/// before the first step and on_end once when the run ends; the single-step API (step,
+/// step_to, step_n) calls only on_step. The observer reads the model through its const
+/// accessors and changes nothing in it.
+///
+/// \tparam ModelT  model type of the analysis, such as fall_n::Model
 template <typename ModelT>
 class Observer {
 public:
+    /// Virtual, so that a list deletes each observer through the base.
     virtual ~Observer() = default;
 
-    /// Called once, right before the first time step.
+    /// Called once before the first step; does nothing by default.
+    ///
+    /// \param model  the model of the analysis, read only
     virtual void on_start([[maybe_unused]] const ModelT& model) {}
 
-    /// Called after every converged time step.
+    /// Called after every converged step, once the model holds the converged state.
+    ///
+    /// \param event  step number, time and borrowed vectors of the step
+    /// \param model  the model of the analysis, read only, at the converged state
     virtual void on_step(const StepEvent& event, const ModelT& model) = 0;
 
-    /// Called once, after the last time step (or on divergence).
+    /// Called once when a batch run ends, also when it ends on a failed step and the engine
+    /// returns normally; not called when the run throws. Does nothing by default.
+    ///
+    /// \param model  the model of the analysis, read only
     virtual void on_end([[maybe_unused]] const ModelT& model) {}
 };
 
 
-// ─────────────────────────────────────────────────────────────────────────────
-//  DynamicObserverList<ModelT> — runtime-polymorphic observer container
-// ─────────────────────────────────────────────────────────────────────────────
-//
-//  Use when observers are created/configured at runtime (e.g. from input
-//  files or user scripts).  Virtual dispatch cost is negligible: one
-//  indirect call per observer per step, dwarfed by constitutive evaluation.
-
+/// Run-time list of observers, each owned through std::unique_ptr<Observer<ModelT>>.
+///
+/// For observers chosen while the program runs, such as from an input file. Each call goes
+/// through one virtual dispatch per observer, in insertion order.
+///
+/// \tparam ModelT  model type of the analysis
 template <typename ModelT>
 class ObserverList {
+    /// Owned observers, in insertion order.
     std::vector<std::unique_ptr<Observer<ModelT>>> children_;
 
 public:
-    /// Add an observer by constructing it in-place.  Returns a reference
-    /// for further configuration.
+    /// Constructs an observer of type ObsT in the list and returns it for further setup.
+    ///
+    /// \tparam ObsT  observer type, derived from Observer<ModelT> (checked by the constraint)
+    /// \param args   arguments forwarded to the constructor of ObsT
+    /// \return the constructed observer; the list owns it, and the reference stays valid while the
+    ///         list lives
     template <typename ObsT, typename... Args>
         requires std::derived_from<ObsT, Observer<ModelT>>
     ObsT& add(Args&&... args) {
@@ -110,7 +101,12 @@ public:
         return ref;
     }
 
-    /// Add a pre-constructed observer.
+    /// Takes ownership of an observer built by the caller.
+    ///
+    /// \tparam ObsT  observer type, derived from Observer<ModelT> (checked by the constraint)
+    /// \param p      the observer; the list takes ownership
+    /// \return the observer, owned by the list
+    /// \pre p is not null (not checked)
     template <typename ObsT>
         requires std::derived_from<ObsT, Observer<ModelT>>
     ObsT& add(std::unique_ptr<ObsT> p) {
@@ -119,109 +115,130 @@ public:
         return ref;
     }
 
+    /// Calls on_start of every observer, in insertion order.
     void on_start(const ModelT& m) {
         for (auto& c : children_) c->on_start(m);
     }
 
+    /// Calls on_step of every observer, in insertion order.
     void on_step(const StepEvent& ev, const ModelT& m) {
         for (auto& c : children_) c->on_step(ev, m);
     }
 
+    /// Calls on_end of every observer, in insertion order.
     void on_end(const ModelT& m) {
         for (auto& c : children_) c->on_end(m);
     }
 
+    /// Number of observers in the list.
     [[nodiscard]] std::size_t num_observers() const noexcept { return children_.size(); }
+    /// True when the list holds no observer.
     [[nodiscard]] bool is_empty()      const noexcept { return children_.empty(); }
 };
 
 
-// ─────────────────────────────────────────────────────────────────────────────
-//  CompositeObserver<ModelT, Parts...> — compile-time observer pipeline
-// ─────────────────────────────────────────────────────────────────────────────
-//
-//  Stores all observers in a std::tuple (no heap, no virtual).  Each call
-//  is expanded at compile time via fold expressions → zero dispatch overhead.
-//
-//  Usage:
-//    auto obs = make_composite_observer<MyModel>(
-//        ConsoleProgressObserver<MyModel>{10},
-//        VTKSnapshotObserver<MyModel>{dir, 100, profile, thickness},
-//        NodeRecorder<MyModel>{{node_ids}, {dofs}, interval}
-//    );
-//    solver.set_observer(obs);
-
+/// Composite observer fixed at compile time: the parts are values in a std::tuple.
+///
+/// Each call is expanded by a fold expression into one direct call per part, in the order of
+/// the parts, with no heap allocation and no virtual dispatch. The parts need not derive from
+/// Observer; each needs on_start, on_step and on_end with the signatures of Observer.
+///
+/// \code
+/// auto obs = fall_n::solve::make_composite_observer<ModelT>(progress, recorder);
+/// analysis.set_observer(obs);  // obs must outlive the analysis run
+/// \endcode
+///
+/// \tparam ModelT  model type of the analysis
+/// \tparam Parts   observer types, each with on_start(const ModelT&),
+///                 on_step(const StepEvent&, const ModelT&) and on_end(const ModelT&)
 template <typename ModelT, typename... Parts>
 class Observers {
-    std::tuple<Parts...> observers_;
+    std::tuple<Parts...> observers_;  ///< the parts, owned by value
 
 public:
+    /// Takes the parts by value.
     explicit Observers(Parts... obs)
         : observers_(std::move(obs)...) {}
 
+    /// Calls on_start of every part, in order.
     void on_start(const ModelT& m) {
         std::apply([&m](auto&... obs) {
             (obs.on_start(m), ...);
         }, observers_);
     }
 
+    /// Calls on_step of every part, in order.
     void on_step(const StepEvent& ev, const ModelT& m) {
         std::apply([&ev, &m](auto&... obs) {
             (obs.on_step(ev, m), ...);
         }, observers_);
     }
 
+    /// Calls on_end of every part, in order.
     void on_end(const ModelT& m) {
         std::apply([&m](auto&... obs) {
             (obs.on_end(m), ...);
         }, observers_);
     }
 
-    /// Access the N-th observer (compile-time index).
+    /// Part number N, counted from 0 in the order of Parts.
     template <std::size_t N>
     auto& get() noexcept { return std::get<N>(observers_); }
 
+    /// Part number N, read only.
     template <std::size_t N>
     const auto& get() const noexcept { return std::get<N>(observers_); }
 
-    /// Access observer by type (must be unique in the pack).
+    /// The part of type T; T must occur once in Parts (checked at compile time).
     template <typename T>
     T& get() noexcept { return std::get<T>(observers_); }
 
+    /// The part of type T, read only.
     template <typename T>
     const T& get() const noexcept { return std::get<T>(observers_); }
 };
 
 
-/// Factory: deduces template arguments from constructor arguments.
+/// Builds an Observers from its parts, deducing Parts from the arguments.
+///
+/// \tparam ModelT  model type of the analysis, given explicitly
+/// \tparam Parts   deduced; the stored types are std::remove_cvref_t<Parts>
+/// \param obs      the parts, copied or moved into the composite
+/// \return the composite observer
 template <typename ModelT, typename... Parts>
 auto make_composite_observer(Parts&&... obs) {
     return Observers<ModelT, std::remove_cvref_t<Parts>...>(
         std::forward<Parts>(obs)...);
 }
 
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  ObserverCallback — type-erased trampoline for DynamicAnalysis integration
-// ─────────────────────────────────────────────────────────────────────────────
-//
-//  DynamicAnalysis stores one ObserverCallback.  Both CompositeObserver and
-//  DynamicObserverList (and the legacy MonitorCallback lambda) are convertible
-//  to this via make_observer_callback().
-
 }  // namespace fall_n::solve
 
 namespace fall_n::solve::detail {
 
+/// Type-erased observer that an analysis stores: one std::function per protocol call.
+///
+/// An empty member is skipped by the analysis. make_callbacks fills the three members from any
+/// object with the protocol.
+///
+/// \tparam ModelT  model type of the analysis
 template <typename ModelT>
 struct Callbacks {
+    /// Called before the first step.
     std::function<void(const ModelT&)>                   on_start;
+    /// Called after each converged step.
     std::function<void(const StepEvent&, const ModelT&)> on_step;
-    std::function<void(const ModelT&)>                   on_end;
+    std::function<void(const ModelT&)>                   on_end;    ///< called after the last step
 };
 
 
-/// Wrap any observer-like object (duck-typed) into an ObserverCallback.
+/// Wraps an object with on_start, on_step and on_end into Callbacks that call it.
+///
+/// \tparam ModelT  model type of the analysis, given explicitly
+/// \tparam Obs     any type with the three members of the protocol, such as an Observers, an
+///                 ObserverList or an Observer subclass
+/// \param obs      the observer; the callbacks keep a reference to it
+/// \return the three callbacks
+/// \pre obs outlives every use of the returned callbacks (not checked)
 template <typename ModelT, typename Obs>
 Callbacks<ModelT> make_callbacks(Obs& obs) {
     return Callbacks<ModelT>{
