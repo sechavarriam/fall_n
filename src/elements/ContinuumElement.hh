@@ -23,6 +23,7 @@
 #include <fall_n/Material.hh>
 #include <fall_n/mat/DeformationLaw.hh>
 #include <fall_n/kin.hh>
+#include <fall_n/elem/PointRecord.hh>
 
 namespace fall_n::elem {
 

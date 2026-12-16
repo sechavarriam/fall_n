@@ -36,6 +36,7 @@
 #include "FiniteElementConcept.hh"
 #include "StructuralMassPolicy.hh"
 #include <fall_n/mat/FieldSnapshot.hh>
+#include <fall_n/elem/PointRecord.hh>
 
 
 // =============================================================================

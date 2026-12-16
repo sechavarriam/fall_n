@@ -2,6 +2,7 @@
 // the record was copied or moved.
 
 #include <fall_n/mat/FieldSnapshot.hh>
+#include <fall_n/elem/PointRecord.hh>
 
 #include "doctest.h"
 

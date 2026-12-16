@@ -7,6 +7,7 @@
 #include <fall_n/kin.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
+#include <fall_n/elem/PointRecord.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/mat/ConstitutiveSpace.hh>
 
