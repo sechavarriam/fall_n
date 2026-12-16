@@ -71,7 +71,7 @@ namespace fall_n::mesh::msh::detail {
         /// Section keywords of the MSH 4.1 format: each opening keyword at an even index N is
         /// followed by its end keyword at N + 1.
         ///
-        /// view_keyword_info<N> and required_section<N> take N from this table: 0 is
+        /// section_text<N> and required_section<N> take N from this table: 0 is
         /// $MeshFormat, 2 $PhysicalNames, 4 $Entities, 8 $Nodes and 10 $Elements.
         static constexpr std::array keywords{
             "$MeshFormat",             // 0, required
@@ -158,8 +158,8 @@ namespace fall_n::mesh::msh::detail {
         /// Text of the required section N.
         ///
         /// \tparam N  index of an opening keyword in keywords
-        /// \return the view that view_keyword_info<N> returns
-        /// \throws std::runtime_error when view_keyword_info<N> returns std::nullopt, that is
+        /// \return the view that section_text<N> returns
+        /// \throws std::runtime_error when section_text<N> returns std::nullopt, that is
         ///         when the file lacks keyword N or its end keyword N + 1. The message names
         ///         the keyword and the file.
         template <std::size_t N>
@@ -177,9 +177,11 @@ namespace fall_n::mesh::msh::detail {
         /// \post format, nodes and elements hold the parsed sections; names and entities hold
         ///       theirs when the file has them and std::nullopt otherwise.
         /// \throws std::runtime_error when the file cannot be opened; when $MeshFormat, $Nodes
-        ///         or $Elements, or its end keyword, is missing; and when a section parser
-        ///         meets a malformed number (read_number). msh::MeshFormatInfo does not throw;
-        ///         it reports its problems on std::cerr.
+        ///         or $Elements, or its end keyword, is missing; when a section parser meets a
+        ///         malformed number (read_number); when msh::MeshFormatInfo meets a version
+        ///         other than 4.x with x ≥ 1 or a binary file; when msh::detail::NodeSection
+        ///         meets a parametric block; and when msh::detail::NameSection meets a record
+        ///         without a quoted name.
         Reader(std::string_view filename) : path_(filename)
         {
             std::ifstream in(path_);

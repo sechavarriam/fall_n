@@ -2,9 +2,9 @@
 
 /// \file
 /// mesh::Plex, the owner of the PETSc DMPlex that stores the incidence graph of the mesh
-/// entities of a Domain [KnepleyKarpeev2009_DMPlex; PETSc]. The plex holds topology and
-/// labels only; the coordinates stay in the Domain. Domain::build fills it, and Model lays the
-/// degrees of freedom out on it with a PetscSection.
+/// entities of a Domain [KnepleyKarpeev2009_DMPlex], [PETScUsersManual2026]. The plex holds
+/// topology and labels only; the coordinates stay in the Domain. Domain::build fills it, and
+/// Model lays the degrees of freedom out on it with a PetscSection.
 
 #include <cstddef>
 #include <string>
@@ -25,7 +25,7 @@ namespace fall_n::mesh {
 ///
 /// Domain::build makes a non-interpolated plex: the cone of a cell lists its vertices and the
 /// plex has no edge or face entities. The members below follow the order of that assembly:
-/// set_dim, set_chart, set_cone_size for every cell, set_up, set_sieve_cone for every cell,
+/// set_dim, set_chart, set_cone_size for every cell, set_up, set_cone for every cell,
 /// symmetrize, then set_label.
 ///
 /// The DM is created on first use by any member, so a Domain that holds geometry only can
@@ -48,7 +48,7 @@ public:
     ///
     /// The DM uses the finite-element adjacency of PETSc (DMSetBasicAdjacency with
     /// useCone = false and useClosure = true): entity q is adjacent to p when q lies in the
-    /// closure of the star of p, that is, when both belong to a common cell [PETSc].
+    /// closure of the star of p, that is, when both belong to a common cell [PETScUsersManual2026].
     ///
     /// \pre PetscInitialize has run (not checked)
     /// \post dm is not null
@@ -99,6 +99,9 @@ public:
     }
 
     /// Sets the cone of one entity, the plex ids of the entities that cover it (DMPlexSetCone).
+    ///
+    /// For a cell of the non-interpolated plex of Domain::build the cone lists the plex ids of
+    /// its nodes in the local node order of the cell.
     ///
     /// \param point_idx  plex id of the entity
     /// \param cone_idx   array of as many plex ids as the cone size of point_idx; read and

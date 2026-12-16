@@ -50,8 +50,8 @@ namespace fall_n::mesh::msh {
         /// Reads the version, the file type and the data size with read_number, so each field
         /// must be one number followed by one separator.
         ///
-        /// \param keword_info  text of the section, from the line after the $MeshFormat keyword
-        ///                     to the $EndMeshFormat keyword
+        /// \param text  text of the section, from the line after the $MeshFormat keyword
+        ///              to the $EndMeshFormat keyword
         /// \throws std::runtime_error from read_number when a field is not a number; when the
         ///         version is not 4.x with x ≥ 1 (the reader reads MSH 4.1); when file_type is not
         ///         0, because the reader reads only the ASCII form of the format.

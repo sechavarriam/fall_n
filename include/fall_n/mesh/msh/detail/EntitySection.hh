@@ -2,9 +2,10 @@
 
 /// \file
 /// msh::detail::EntitySection, the parser of the optional $Entities section of an MSH 4.1
-/// file, with its records msh::detail::EntityPoint (points) and msh::detail::Entity (curves,
-/// surfaces and volumes). Each record gives an entity tag and the physical tags of the
-/// physical groups that contain the entity; msh::GmshDomainBuilder uses them to name groups.
+/// file, with its records msh::detail::EntityPoint (points) and msh::detail::BoundedEntity
+/// (curves, surfaces and volumes, which have a bounding box and bounding entities). Each record
+/// gives an entity tag and the physical tags of the physical groups that contain the entity;
+/// msh::GmshDomainBuilder uses them to name groups.
 
 #include <string>
 #include <fstream>
@@ -43,7 +44,8 @@ namespace fall_n::mesh::msh::detail {
         std::vector<int> physical_tags;
     };
 
-    /// One curve, surface or volume entity of the $Entities section.
+    /// One curve, surface or volume entity of the $Entities section: an entity of dimension 1
+    /// to 3, bounded by a bounding box and by bounding entities. Point entities use EntityPoint.
     ///
     /// Holds the record entityTag minX minY minZ maxX maxY maxZ numPhysicalTags physicalTag ...
     /// numBounding... boundingTag ... of the format. The entity dimension (1 for a curve, 2
@@ -133,8 +135,8 @@ namespace fall_n::mesh::msh::detail {
         /// Reads the four counts, then each record field by field with read_number, and skips
         /// whatever follows the last field of a record up to the end of its line.
         ///
-        /// \param keword_info  text of the section, from the line after the $Entities keyword
-        ///                     to the $EndEntities keyword
+        /// \param text  text of the section, from the line after the $Entities keyword
+        ///              to the $EndEntities keyword
         /// \pre the counts match the records that follow, and each record sits on one line.
         ///      Assumed, not checked.
         /// \throws std::runtime_error from read_number when a count or a field of a record is

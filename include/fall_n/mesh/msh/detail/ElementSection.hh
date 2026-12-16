@@ -87,8 +87,8 @@ namespace fall_n::mesh::msh::detail {
         /// that follow its elementTag up to the end of its line, so their count is taken from
         /// the line and not from elementType.
         ///
-        /// \param keword_info  text of the section, from the line after the $Elements keyword
-        ///                     to the $EndElements keyword
+        /// \param text  text of the section, from the line after the $Elements keyword
+        ///              to the $EndElements keyword
         /// \pre each element record sits on one line and has at least one node tag; the
         ///      section has numEntityBlocks blocks. Assumed, not checked.
         /// \throws std::runtime_error from read_number when a field is not a number of its

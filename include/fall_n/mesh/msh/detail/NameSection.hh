@@ -56,8 +56,8 @@ namespace fall_n::mesh::msh::detail {
         /// read_number, takes the name between the double quote that follows physicalTag and
         /// the next double quote, and skips to the next line.
         ///
-        /// \param keword_info  text of the section, from the line after the $PhysicalNames
-        ///                     keyword to the $EndPhysicalNames keyword
+        /// \param text  text of the section, from the line after the $PhysicalNames
+        ///              keyword to the $EndPhysicalNames keyword
         /// \pre the section has numPhysicalNames records, one per line, and a name contains no
         ///      double quote. Assumed, not checked.
         /// \throws std::runtime_error from read_number when numPhysicalNames, a dimension or a

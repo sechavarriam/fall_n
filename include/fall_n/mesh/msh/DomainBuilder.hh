@@ -54,7 +54,7 @@ class GmshDomainBuilder
     /// Reader of the MSH file, msh::detail::Reader.
     using reader_type = detail::Reader;
 
-    /// The parsed MSH file, read by the constructor.
+    /// Reader that holds the parsed MSH file, one object per section; the constructor reads it.
     reader_type  reader_;
     /// The domain being filled; not owned. Set by the constructor from its domain argument.
     Domain3D* domain_;
@@ -139,9 +139,9 @@ public:
 
     /// Builds one cell per element of the 3- and 2-dimensional blocks of $Elements.
     ///
-    /// A 3-dimensional block gives volume cells (Domain::make_element) with id elementTag and,
+    /// A 3-dimensional block gives volume cells (Domain::add_cell) with id elementTag and,
     /// when its volume entity has a name in groups_, that group label (mesh::Cell::set_group).
-    /// A 2-dimensional block gives boundary cells (Domain::make_boundary_element) in the face
+    /// A 2-dimensional block gives boundary cells (Domain::add_face) in the face
     /// group named after the physical group of its surface entity, or "surface_<entityTag>"
     /// when it has none. Blocks of dimension 0 and 1 are skipped. The cell connectivity holds
     /// node ids nodeTag − 1, the ids that add_nodes gives the vertices.
@@ -174,7 +174,8 @@ public:
     void add_cells()
     { // Processes both 3-dimensional (volume cells) and 2-dimensional (boundary cells) blocks.
         // Connectivity of a fall_n cell: entry k is the node id (nodeTag − 1) of the node that
-        // Gmsh lists at local position i_k of the element.
+        // Gmsh lists at local position i_k of the element. It throws std::runtime_error when the
+        // record does not hold one node tag per index i_k, or holds the node tag 0.
         auto connectivity = [&](auto& tags, std::integral auto... i) {
             if (tags.size() != sizeof...(i))
                 throw std::runtime_error("mesh::msh::DomainBuilder: element with "
@@ -397,9 +398,10 @@ public:
     ///       points of the volume cells, built the DMPlex of the volume cells and the nodes,
     ///       and stored an integer id of the group of each labeled volume cell in the DMPlex
     ///       label Domain::group_label.
-    /// \throws std::runtime_error from msh::detail::Reader when the file cannot be opened,
-    ///         lacks $MeshFormat, $Nodes or $Elements, or holds a malformed number; and from
-    ///         add_cells for an element type that it does not support.
+    /// \throws std::runtime_error from msh::detail::Reader when the file cannot be opened or a
+    ///         section is missing or malformed; from add_nodes for a node tag that is not
+    ///         positive; and from add_cells for a malformed element record or an element type
+    ///         that it does not support.
     GmshDomainBuilder(std::string_view filename, Domain3D &domain) : reader_(filename), domain_(std::addressof(domain))
     {
         map_groups();   // entity → physical-group name

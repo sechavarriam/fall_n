@@ -95,8 +95,8 @@ namespace fall_n::mesh::msh::detail {
         /// coordinate triples x y z. Every field is read with read_number, so outside the
         /// first line one space and one newline separate fields alike.
         ///
-        /// \param keword_info  text of the section, from the line after the $Nodes keyword
-        ///                     to the $EndNodes keyword
+        /// \param text  text of the section, from the line after the $Nodes keyword
+        ///              to the $EndNodes keyword
         /// \pre the section has numEntityBlocks blocks. Assumed, not checked.
         /// \throws std::runtime_error when a block has parametric ≠ 0, because parametric
         ///         coordinates are not read.
