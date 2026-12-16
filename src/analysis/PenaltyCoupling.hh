@@ -14,6 +14,8 @@
 #include <petscmat.h>
 #include <petscvec.h>
 
+#include <fall_n/petsc/dof.hh>
+
 #include "../model/ReinforcedDomainBuilder.hh"
 
 namespace fall_n {
@@ -239,48 +241,6 @@ struct PenaltyDofTieEntry {
 };
 
 }  // namespace fall_n
-
-namespace fall_n::petsc {
-
-inline PetscInt local_dof(
-    PetscSection local_section,
-    PetscInt sieve_point,
-    int component) noexcept
-{
-    PetscInt local_dof = 0;
-    PetscSectionGetDof(local_section, sieve_point, &local_dof);
-    if (component < 0 || component >= local_dof) {
-        return -1;
-    }
-
-    PetscInt local_offset = 0;
-    PetscSectionGetOffset(local_section, sieve_point, &local_offset);
-    if (local_offset < 0) {
-        return -1;
-    }
-
-    return local_offset + component;
-}
-
-inline PetscInt global_dof(
-    PetscSection local_section,
-    ISLocalToGlobalMapping local_to_global,
-    PetscInt sieve_point,
-    int component) noexcept
-{
-    const PetscInt local_index = local_dof(
-        local_section, sieve_point, component);
-    if (local_index < 0) {
-        return -1;
-    }
-
-    PetscInt global_index = -1;
-    ISLocalToGlobalMappingApply(
-        local_to_global, 1, &local_index, &global_index);
-    return global_index;
-}
-
-}  // namespace fall_n::petsc
 
 namespace fall_n {
 
