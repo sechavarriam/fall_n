@@ -14,7 +14,7 @@
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/mat/Newton.hh>
-#include "src/model/MaterialPoint.hh"
+#include <fall_n/elem/MaterialPoint.hh>
 
 using namespace fall_n::mat;
 

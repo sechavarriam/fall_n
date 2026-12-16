@@ -19,9 +19,9 @@
 //
 // =============================================================================
 
-#include "../elements/BeamElement.hh"
+#include <fall_n/elem/Beam.hh>
 #include <fall_n/Node.hh>
-#include "../elements/TimoshenkoBeamN.hh"
+#include <fall_n/elem/TimoshenkoBeam.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/geom/Vertex.hh>

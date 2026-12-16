@@ -1,5 +1,4 @@
-#ifndef FALL_N_STRUCTURAL_MASS_POLICY_HH
-#define FALL_N_STRUCTURAL_MASS_POLICY_HH
+#pragma once
 
 #include <string_view>
 
@@ -40,5 +39,3 @@ is_lumped(Lumping policy) noexcept
 }
 
 }  // namespace fall_n::elem
-
-#endif // FALL_N_STRUCTURAL_MASS_POLICY_HH

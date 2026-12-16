@@ -1,8 +1,8 @@
 #include "src/validation/ReducedRCColumnContinuumBaseline.hh"
 #include <fall_n/rc/BondSlip.hh>
-#include "src/elements/TrussElement.hh"
-#include "src/elements/ContinuumElement.hh"
-#include "src/elements/FEM_Element.hh"
+#include <fall_n/elem/Truss.hh>
+#include <fall_n/elem/Continuum.hh>
+#include <fall_n/Element.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/mat/ConstitutiveSpace.hh>
 #include <fall_n/mat/Instance.hh>
@@ -10,7 +10,7 @@
 #include <fall_n/mat/MenegottoPinto.hh>
 #include <fall_n/rc/ColumnSpec.hh>
 #include <fall_n/rc/reinforced_box.hh>
-#include "src/model/Model.hh"
+#include <fall_n/Model.hh>
 #include "src/petsc/PetscRaii.hh"
 
 #include <petsc.h>

@@ -1,5 +1,4 @@
-#ifndef FALL_N_MATERIAL_POINT_HH
-#define FALL_N_MATERIAL_POINT_HH
+#pragma once
 
 #include <optional> 
 #include <memory>
@@ -134,5 +133,3 @@ template<class ConstitutiveSpace>
 using ContinuumConstitutiveSite = MaterialPoint<ConstitutiveSpace>;
 
 }  // namespace fall_n::elem
-
-#endif // FALL_N_MATERIAL_POINT_HH

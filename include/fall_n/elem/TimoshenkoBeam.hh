@@ -1,5 +1,4 @@
-#ifndef FALL_N_TIMOSHENKO_BEAM_N_HH
-#define FALL_N_TIMOSHENKO_BEAM_N_HH
+#pragma once
 
 // =============================================================================
 //  TimoshenkoBeamN<N, BeamPolicy, AsmPolicy>  — N-node Timoshenko beam
@@ -63,10 +62,10 @@
 #include <fall_n/petsc/element_matrix.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/mesh/Cell.hh>
-#include "section/MaterialSection.hh"
-#include "assembly/AssemblyPolicy.hh"
-#include "StructuralMassPolicy.hh"
-#include "FiniteElementConcept.hh"
+#include <fall_n/elem/MaterialSection.hh>
+#include "src/elements/assembly/AssemblyPolicy.hh"
+#include <fall_n/elem/Mass.hh>
+#include <fall_n/FiniteElement.hh>
 
 #include <fall_n/Material.hh>
 #include <fall_n/geom/LagrangeBasis.hh>
@@ -696,6 +695,3 @@ static_assert(FiniteElement<TimoshenkoBeam<4>>,
     "TimoshenkoBeamN<4> must satisfy FiniteElement");
 
 }  // namespace fall_n::elem
-
-
-#endif // FALL_N_TIMOSHENKO_BEAM_N_HH

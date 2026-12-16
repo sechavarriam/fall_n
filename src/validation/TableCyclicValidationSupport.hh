@@ -5,7 +5,7 @@
 #include "src/validation/TableCyclicValidationDeps.hh"
 
 #include <fall_n/rc/BondSlip.hh>
-#include "src/elements/TrussElement.hh"
+#include <fall_n/elem/Truss.hh>
 
 #include <Eigen/Dense>
 

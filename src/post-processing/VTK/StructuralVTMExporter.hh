@@ -37,7 +37,7 @@
 
 #include "../../reconstruction/SectionProfile.hh"
 #include "../../reconstruction/StructuralFieldReconstruction.hh"
-#include "../../elements/StructuralElement.hh"
+#include <fall_n/Element.hh>
 #include "VTKLabelArrays.hh"
 
 namespace fall_n::vtk {

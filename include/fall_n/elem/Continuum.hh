@@ -1,5 +1,4 @@
-#ifndef FN_CONTINUUM_ELEMENT
-#define FN_CONTINUUM_ELEMENT
+#pragma once
 
 #include <memory>
 #include <array>
@@ -19,7 +18,7 @@
 #include <fall_n/petsc/check.hh>
 #include <fall_n/mesh/Cell.hh>
 
-#include "../model/MaterialPoint.hh"
+#include <fall_n/elem/MaterialPoint.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/mat/DeformationLaw.hh>
 #include <fall_n/kin.hh>
@@ -606,6 +605,3 @@ public:
 }; // ContinuumElement
 
 }  // namespace fall_n::elem
-
-
-#endif // FN_CONTINUUM_ELEMENT

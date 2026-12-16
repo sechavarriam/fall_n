@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <petscksp.h>
 
-#include "../model/Model.hh"
+#include <fall_n/Model.hh>
 #include <fall_n/petsc/ksp.hh>
 #include "../petsc/PetscRaii.hh"
 #include <fall_n/util/Timer.hh>

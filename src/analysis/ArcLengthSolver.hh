@@ -44,7 +44,7 @@
 #include <petscmat.h>
 #include <petscvec.h>
 
-#include "../model/Model.hh"
+#include <fall_n/Model.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/util/DomainError.hh>
 #include "AnalysisRouteAudit.hh"

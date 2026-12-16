@@ -85,7 +85,7 @@
 #include <petscts.h>
 
 #include <fall_n/petsc/element_matrix.hh>
-#include "../model/Model.hh"
+#include <fall_n/Model.hh>
 #include <fall_n/bc/Pattern.hh>
 #include "../petsc/PetscRaii.hh"
 #include <fall_n/petsc/check.hh>

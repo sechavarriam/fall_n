@@ -12,7 +12,7 @@
 #include <petscsnes.h>
 
 #include <fall_n/petsc/element_matrix.hh>
-#include "../model/Model.hh"
+#include <fall_n/Model.hh>
 #include "../petsc/PetscRaii.hh"
 #include <fall_n/petsc/check.hh>
 #include <fall_n/util/Timer.hh>

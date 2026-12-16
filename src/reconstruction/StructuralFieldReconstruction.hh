@@ -10,10 +10,10 @@
 #include <Eigen/Dense>
 #include <petsc.h>
 
-#include "../elements/BeamElement.hh"
-#include "../elements/TimoshenkoBeamN.hh"
+#include <fall_n/elem/Beam.hh>
+#include <fall_n/elem/TimoshenkoBeam.hh>
 #include "../elements/ShellElement.hh"
-#include "../elements/MITCShellElement.hh"
+#include <fall_n/elem/Shell.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
 
 namespace fall_n::reconstruction {

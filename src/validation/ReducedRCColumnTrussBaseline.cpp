@@ -1,7 +1,7 @@
 #include "src/validation/ReducedRCColumnTrussBaseline.hh"
 
 #include <fall_n/Domain.hh>
-#include "src/elements/TrussElement.hh"
+#include <fall_n/elem/Truss.hh>
 #include <fall_n/rc/sections.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/util/Timer.hh>

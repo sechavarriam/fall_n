@@ -37,9 +37,8 @@
 #include <vector>
 #include <concepts>
 
-#include "FiniteElementConcept.hh"
-#include "FEM_Element.hh"
-#include "StructuralElement.hh"
+#include <fall_n/FiniteElement.hh>
+#include <fall_n/Element.hh>
 
 
 // ── Concept for element policies ─────────────────────────────────────────────

@@ -6,8 +6,8 @@
 
 #include <fall_n/geom/Point.hh>
 #include <fall_n/geom/IntegrationPoint.hh>
-#include "src/model/MaterialPoint.hh"
-#include "src/elements/section/MaterialSection.hh"
+#include <fall_n/elem/MaterialPoint.hh>
+#include <fall_n/elem/MaterialSection.hh>
 #include <fall_n/mat/Instance.hh>
 #include "src/materials/update_strategy/IntegrationStrategy.hh"
 

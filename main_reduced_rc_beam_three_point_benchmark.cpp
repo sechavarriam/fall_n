@@ -27,9 +27,9 @@
 #include "src/xfem/XFEMDofManager.hh"
 #include "src/xfem/XFEMEnrichment.hh"
 #include "src/elements/ElementPolicy.hh"
-#include "src/elements/TimoshenkoBeamN.hh"
-#include "src/elements/TrussElement.hh"
-#include "src/model/Model.hh"
+#include <fall_n/elem/TimoshenkoBeam.hh>
+#include <fall_n/elem/Truss.hh>
+#include <fall_n/Model.hh>
 #include <fall_n/rc/reinforced_box.hh>
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/Material.hh>

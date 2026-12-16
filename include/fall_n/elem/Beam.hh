@@ -1,5 +1,4 @@
-#ifndef FALL_N_BEAM_ELEMENT_HH
-#define FALL_N_BEAM_ELEMENT_HH
+#pragma once
 
 // =============================================================================
 //  BeamElement<BeamPolicy, Dim, AsmPolicy>
@@ -48,10 +47,10 @@
 #include <fall_n/petsc/element_matrix.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/mesh/Cell.hh>
-#include "section/MaterialSection.hh"
+#include <fall_n/elem/MaterialSection.hh>
 #include <fall_n/geom/SectionShape.hh>
-#include "assembly/AssemblyPolicy.hh"
-#include "FiniteElementConcept.hh"
+#include "src/elements/assembly/AssemblyPolicy.hh"
+#include <fall_n/FiniteElement.hh>
 #include <fall_n/kin.hh>
 
 #include <fall_n/Material.hh>
@@ -633,6 +632,3 @@ static_assert(FiniteElement<Beam<fall_n::mat::Timoshenko3D, 3>>,
     "BeamElement<TimoshenkoBeam3D, 3> must satisfy FiniteElement");
 
 }  // namespace fall_n::elem
-
-
-#endif // FALL_N_BEAM_ELEMENT_HH

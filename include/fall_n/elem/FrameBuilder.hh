@@ -1,5 +1,4 @@
-#ifndef STRUCTURAL_MODEL_BUILDER_HH
-#define STRUCTURAL_MODEL_BUILDER_HH
+#pragma once
 
 // ═══════════════════════════════════════════════════════════════════════
 //  StructuralModelBuilder — physical-group → element material mapping
@@ -34,10 +33,10 @@
 #include <vector>
 
 #include <fall_n/Domain.hh>
-#include "../elements/BeamElement.hh"
-#include "../elements/ElementPolicy.hh"
-#include "../elements/ShellElement.hh"
-#include "../elements/StructuralElement.hh"
+#include <fall_n/elem/Beam.hh>
+#include "src/elements/ElementPolicy.hh"
+#include "src/elements/ShellElement.hh"
+#include <fall_n/Element.hh>
 #include <fall_n/Material.hh>
 
 namespace fall_n::elem {
@@ -120,5 +119,3 @@ private:
 };
 
 }  // namespace fall_n::elem
-
-#endif // STRUCTURAL_MODEL_BUILDER_HH

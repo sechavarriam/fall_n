@@ -1,5 +1,4 @@
-#ifndef FALL_N_FINITE_ELEMENT_CONCEPT_HH
-#define FALL_N_FINITE_ELEMENT_CONCEPT_HH
+#pragma once
 
 // =============================================================================
 //  FiniteElement — Assembly-level concept for all finite element types
@@ -56,5 +55,3 @@ concept FiniteElement = requires(E e, E const ce, Mat K, Vec u, Vec f) {
 };
 
 }  // namespace fall_n
-
-#endif // FALL_N_FINITE_ELEMENT_CONCEPT_HH

@@ -34,9 +34,9 @@
 #include <fall_n/petsc/element_matrix.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/mesh/Cell.hh>
-#include "section/MaterialSection.hh"
+#include <fall_n/elem/MaterialSection.hh>
 #include "assembly/AssemblyPolicy.hh"
-#include "FiniteElementConcept.hh"
+#include <fall_n/FiniteElement.hh>
 #include <fall_n/Material.hh>
 
 template <typename ShellPolicy,

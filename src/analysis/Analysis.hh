@@ -21,7 +21,7 @@
 #include <petsc.h>
 
 // ── 1. Model (prerequisite) ─────────────────────────────────────────────
-#include "../model/Model.hh"
+#include <fall_n/Model.hh>
 
 // ── 2. Concepts and value types ─────────────────────────────────────────
 #include "AnalysisRouteAudit.hh"

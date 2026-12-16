@@ -1,5 +1,4 @@
-#ifndef FALL_N_MITC_SHELL_ELEMENT_HH
-#define FALL_N_MITC_SHELL_ELEMENT_HH
+#pragma once
 
 // =============================================================================
 //  MITCShellElement<NNodes, ShellPolicy, MITCPolicy, KinematicPolicy, AsmPolicy>
@@ -42,9 +41,9 @@
 #include <fall_n/petsc/element_matrix.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/mesh/Cell.hh>
-#include "section/MaterialSection.hh"
-#include "assembly/AssemblyPolicy.hh"
-#include "FiniteElementConcept.hh"
+#include <fall_n/elem/MaterialSection.hh>
+#include "src/elements/assembly/AssemblyPolicy.hh"
+#include <fall_n/FiniteElement.hh>
 #include <fall_n/kin.hh>
 #include <fall_n/Material.hh>
 
@@ -705,6 +704,3 @@ static_assert(FiniteElement<MITC4<fall_n::mat::Shell3D, fall_n::kin::shell::deta
     "MITC4Shell with the corotational shell implementation must satisfy FiniteElement");
 
 }  // namespace fall_n::elem
-
-
-#endif // FALL_N_MITC_SHELL_ELEMENT_HH

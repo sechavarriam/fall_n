@@ -9,7 +9,7 @@
 #include "src/xfem/XFEMEnrichedApproximation.hh"
 #include "src/xfem/XFEMEnrichment.hh"
 #include <fall_n/Domain.hh>
-#include "src/elements/ContinuumElement.hh"
+#include <fall_n/elem/Continuum.hh>
 #include "src/elements/ElementPolicy.hh"
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/mat/Instance.hh>
@@ -17,7 +17,7 @@
 #include <fall_n/mat/ConstitutiveSpace.hh>
 #include "src/analysis/IncrementalControl.hh"
 #include "src/analysis/NLAnalysis.hh"
-#include "src/model/Model.hh"
+#include <fall_n/Model.hh>
 #include <fall_n/gauss/Legendre.hh>
 
 #include <Eigen/Dense>

@@ -15,7 +15,7 @@
 // LinearAnalysis.
 
 #include "header_files.hh"
-#include "src/elements/TrussElement.hh"
+#include <fall_n/elem/Truss.hh>
 
 #include "doctest.h"
 

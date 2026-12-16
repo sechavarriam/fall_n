@@ -1,5 +1,4 @@
-#ifndef FALL_N_TRUSS_ELEMENT_HH
-#define FALL_N_TRUSS_ELEMENT_HH
+#pragma once
 
 #include <algorithm>
 #include <array>
@@ -14,7 +13,7 @@
 
 #include <fall_n/petsc/element_matrix.hh>
 #include <fall_n/petsc/check.hh>
-#include "FiniteElementConcept.hh"
+#include <fall_n/FiniteElement.hh>
 #include <fall_n/mesh/Cell.hh>
 
 #include <fall_n/mat/FieldSnapshot.hh>
@@ -549,5 +548,3 @@ static_assert(
     "TrussElement<3,3> must satisfy the FiniteElement concept");
 
 }  // namespace fall_n::elem
-
-#endif // FALL_N_TRUSS_ELEMENT_HH

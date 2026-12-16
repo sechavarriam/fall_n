@@ -13,9 +13,9 @@
 
 #include "header_files.hh"
 
-#include "src/elements/TrussElement.hh"
-#include "src/elements/FEM_Element.hh"
-#include "src/elements/FiniteElementConcept.hh"
+#include <fall_n/elem/Truss.hh>
+#include <fall_n/Element.hh>
+#include <fall_n/FiniteElement.hh>
 
 #include <fall_n/mat/ConstitutiveSpace.hh>
 #include <fall_n/Material.hh>

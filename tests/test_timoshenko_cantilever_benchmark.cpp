@@ -106,8 +106,8 @@
 // ── Project headers ─────────────────────────────────────────────────────────
 
 #include "header_files.hh"
-#include "src/elements/TimoshenkoBeamN.hh"
-#include "src/elements/BeamElement.hh"
+#include <fall_n/elem/TimoshenkoBeam.hh>
+#include <fall_n/elem/Beam.hh>
 
 // =============================================================================
 //  Constants & analytical solutions

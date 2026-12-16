@@ -58,14 +58,13 @@
 
 #include <fall_n/Node.hh>
 
-#include "src/elements/FEM_Element.hh"
-#include "src/elements/ContinuumElement.hh"
-#include "src/elements/StructuralElement.hh"
-#include "src/elements/BeamElement.hh"
-#include "src/elements/TimoshenkoBeamN.hh"
+#include <fall_n/Element.hh>
+#include <fall_n/elem/Continuum.hh>
+#include <fall_n/elem/Beam.hh>
+#include <fall_n/elem/TimoshenkoBeam.hh>
 #include "src/elements/ShellElement.hh"
 #include <fall_n/kin.hh>
-#include "src/elements/MITCShellElement.hh"
+#include <fall_n/elem/Shell.hh>
 #include "src/elements/ElementPolicy.hh"
 
 #include <fall_n/mesh/Cell.hh>
@@ -176,16 +175,14 @@
 
 #include <fall_n/mesh/DofStorage.hh>
 #include <fall_n/bc/Selector.hh>
-#include "src/model/ModelCheckpoint.hh"
-#include "src/model/ModelState.hh"
-#include "src/model/Model.hh"
+#include <fall_n/Model.hh>
 #include <fall_n/bc/Pattern.hh>
 
 // --- Load application utilities ---
 
 // --- Building domain + structural model builders (Phase 3) ---
 #include <fall_n/mesh/building.hh>
-#include "src/model/StructuralModelBuilder.hh"
+#include <fall_n/elem/FrameBuilder.hh>
 
 // --- Prismatic hex mesh builder (Phase 3) ---
 #include <fall_n/mesh/box.hh>

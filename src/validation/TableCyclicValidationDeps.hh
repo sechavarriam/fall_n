@@ -19,14 +19,13 @@
 
 #include <fall_n/Domain.hh>
 
-#include "src/elements/BeamElement.hh"
-#include "src/elements/ContinuumElement.hh"
+#include <fall_n/elem/Beam.hh>
+#include <fall_n/elem/Continuum.hh>
 #include "src/elements/ElementPolicy.hh"
-#include "src/elements/FEM_Element.hh"
-#include "src/elements/MITCShellElement.hh"
-#include "src/elements/StructuralElement.hh"
-#include "src/elements/TimoshenkoBeamN.hh"
-#include "src/elements/TrussElement.hh"
+#include <fall_n/Element.hh>
+#include <fall_n/elem/Shell.hh>
+#include <fall_n/elem/TimoshenkoBeam.hh>
+#include <fall_n/elem/Truss.hh>
 #include <fall_n/mesh/Lagrange.hh>
 
 #include <fall_n/mat/Instance.hh>
@@ -37,9 +36,9 @@
 #include <fall_n/mat/MenegottoPinto.hh>
 #include "src/materials/update_strategy/IntegrationStrategy.hh"
 
-#include "src/model/Model.hh"
+#include <fall_n/Model.hh>
 #include <fall_n/mesh/box.hh>
-#include "src/model/StructuralModelBuilder.hh"
+#include <fall_n/elem/FrameBuilder.hh>
 
 #include <fall_n/gauss/Legendre.hh>
 

@@ -1,5 +1,4 @@
-#ifndef FALL_N_MATERIAL_SECTION_HH
-#define FALL_N_MATERIAL_SECTION_HH
+#pragma once
 
 // ============================================================================
 //  MaterialSection<MaterialPolicy>  —  section constitutive point
@@ -211,5 +210,3 @@ template <class ConstitutiveSpace, std::size_t PointDim = ConstitutiveSpace::dim
 using SectionConstitutiveSite = MaterialSection<ConstitutiveSpace, PointDim>;
 
 }  // namespace fall_n::elem
-
-#endif // FALL_N_MATERIAL_SECTION_HH

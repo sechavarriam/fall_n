@@ -6,11 +6,10 @@
 
 #include "doctest.h"
 
-#include "src/elements/FiniteElementConcept.hh"
-#include "src/elements/FEM_Element.hh"
+#include <fall_n/FiniteElement.hh>
+#include <fall_n/Element.hh>
 #include "src/elements/ElementPolicy.hh"
-#include "src/elements/ContinuumElement.hh"
-#include "src/elements/StructuralElement.hh"
+#include <fall_n/elem/Continuum.hh>
 #include <fall_n/mat/ConstitutiveSpace.hh>
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

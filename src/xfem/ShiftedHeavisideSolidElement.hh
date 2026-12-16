@@ -11,7 +11,7 @@
 #include <fall_n/kin.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/Material.hh>
-#include "../model/MaterialPoint.hh"
+#include <fall_n/elem/MaterialPoint.hh>
 #include <fall_n/mat/CrackRecord.hh>
 
 #include <Eigen/Dense>

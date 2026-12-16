@@ -8,7 +8,7 @@
 #include "doctest.h"
 
 #include <fall_n/geom/SectionShape.hh>
-#include "src/elements/section/MaterialSection.hh"
+#include <fall_n/elem/MaterialSection.hh>
 #include <fall_n/rc/SectionProperties.hh>
 
 // For the MaterialSection tests we need a concrete material

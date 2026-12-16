@@ -8,7 +8,7 @@
 #include "header_files.hh"
 
 #include <fall_n/bc/Selector.hh>
-#include "src/model/ModelState.hh"
+#include <fall_n/Model.hh>
 #include <fall_n/mesh/box.hh>
 
 #include "doctest.h"

@@ -4,9 +4,9 @@
 #include "src/analysis/NLAnalysis.hh"
 #include <fall_n/Domain.hh>
 #include "src/elements/ElementPolicy.hh"
-#include "src/elements/TimoshenkoBeamN.hh"
+#include <fall_n/elem/TimoshenkoBeam.hh>
 #include <fall_n/mesh/Lagrange.hh>
-#include "src/model/Model.hh"
+#include <fall_n/Model.hh>
 #include "src/post-processing/StateQuery.hh"
 #include "src/post-processing/VTK/PVDWriter.hh"
 #include "src/post-processing/VTK/StructuralVTMExporter.hh"

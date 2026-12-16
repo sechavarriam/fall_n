@@ -19,12 +19,12 @@
 #include <array>
 #include <cstddef>
 
-#include "../elements/BeamElement.hh"
-#include "../elements/MITCShellElement.hh"
-#include "../elements/TimoshenkoBeamN.hh"
+#include <fall_n/elem/Beam.hh>
+#include <fall_n/elem/Shell.hh>
+#include <fall_n/elem/TimoshenkoBeam.hh>
 #include "../elements/ElementPolicy.hh"
 #include <fall_n/mat/ConstitutiveSpace.hh>
-#include "../model/Model.hh"
+#include <fall_n/Model.hh>
 #include "ArcLengthSolver.hh"
 #include "ComputationalModelSliceAudit.hh"
 #include "DynamicAnalysis.hh"

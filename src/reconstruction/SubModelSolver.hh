@@ -58,12 +58,12 @@
 #include "../materials/SubmodelMaterialFactory.hh"
 #include "../materials/SubmodelMaterialFactoryDefaults.hh"
 
-#include "../model/Model.hh"
+#include <fall_n/Model.hh>
 #include <fall_n/rc/reinforced_box.hh>   // RebarElementRange
 #include <fall_n/kin.hh>
-#include "../elements/ContinuumElement.hh"
-#include "../elements/TrussElement.hh"
-#include "../elements/FEM_Element.hh"
+#include <fall_n/elem/Continuum.hh>
+#include <fall_n/elem/Truss.hh>
+#include <fall_n/Element.hh>
 #include "../elements/ElementPolicy.hh"
 
 #include "../analysis/NLAnalysis.hh"

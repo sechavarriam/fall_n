@@ -31,7 +31,7 @@
 
 #include "AnalysisObserver.hh"
 #include "DamageCriterion.hh"
-#include "../elements/StructuralElement.hh"
+#include <fall_n/Element.hh>
 #include <fall_n/util/Label.hh>
 
 namespace fall_n {

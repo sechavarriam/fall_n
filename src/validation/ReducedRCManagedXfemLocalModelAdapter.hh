@@ -38,13 +38,13 @@
 #include <Eigen/Dense>
 
 #include "src/analysis/NLAnalysis.hh"
-#include "src/elements/ContinuumElement.hh"
+#include <fall_n/elem/Continuum.hh>
 #include "src/elements/ElementPolicy.hh"
 #include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/mat/ConstitutiveSpace.hh>
-#include "src/model/Model.hh"
+#include <fall_n/Model.hh>
 #include <fall_n/mesh/box.hh>
 #include "src/post-processing/VTK/VTKModelExporter.hh"
 #include <fall_n/mat/CrackRecord.hh>
