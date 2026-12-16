@@ -703,7 +703,7 @@ public:
     {
         if (!is_setup_) {
             throw std::runtime_error(
-                "refresh_inertial_operators_after_mass_edit() requires setup().");
+                "refresh_mass_terms() requires setup().");
         }
         if (damping_) {
             if (!K0_) {
@@ -1240,10 +1240,8 @@ public:
 
     /// Integrates from t_start to t_final with step dt, without printing or timing.
     ///
-    /// Same sequence as solve(t_final, dt) after setting the TS time to t_start. The final
-    /// update of the model, meant to add the prescribed values as solve(t_final, dt) does with
-    /// Model::prescribed(), calls an accessor that Model does not declare, so this overload
-    /// compiles only for a model type that provides it.
+    /// Same sequence as solve(t_final, dt) after setting the TS time to t_start, including the
+    /// final update of the model that adds the prescribed values of Model::prescribed().
     ///
     /// \param t_start  initial time [T]
     /// \param t_final  final time [T]
@@ -1272,7 +1270,7 @@ public:
             VecSet(model_->displacement(), 0.0);
             FALL_N_PETSC_CHECK(DMGlobalToLocalBegin(dm, u_, INSERT_VALUES, model_->displacement()));
             FALL_N_PETSC_CHECK(DMGlobalToLocalEnd(dm, u_, INSERT_VALUES, model_->displacement()));
-            VecAXPY(model_->displacement(), 1.0, model_->imposed_solution());
+            VecAXPY(model_->displacement(), 1.0, model_->prescribed());
         }
 
         // ── Observer: on_end ─────────────────────────────────────────

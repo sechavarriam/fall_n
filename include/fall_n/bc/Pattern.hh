@@ -361,7 +361,7 @@ class Pattern {
     ///
     /// \throws petsc::Error when a PETSc call fails
     ///
-    /// \tparam ModelT  model type whose get_domain().node(id) returns a Node, such as Model; no
+    /// \tparam ModelT  model type whose domain().node(id) returns a Node, such as Model; no
     ///                 concept constrains it
     /// \param t        time [T]
     /// \param f_local  local vector of the DM of the model, overwritten with forces [F]; not owned
@@ -381,7 +381,7 @@ class Pattern {
     }
 
 
-    /// Writes the prescribed values at time t into the imposed-solution vector of the model.
+    /// Writes the prescribed values at time t into the vector of Model::prescribed().
     ///
     /// Sets every entry of u_imposed to zero, inserts u_D(t) of each prescribed value at the
     /// index of its degree of freedom (INSERT_VALUES) and assembles the vector. The analysis
@@ -389,9 +389,9 @@ class Pattern {
     /// the reset, an imposed value set by other means, such as Model::constrain_dof with a
     /// nonzero value, is lost: every nonzero imposed value must come from this pattern.
     ///
-    /// \tparam ModelT    model type whose get_domain().node(id) returns a Node, such as Model
+    /// \tparam ModelT    model type whose domain().node(id) returns a Node, such as Model
     /// \param t          time [T]
-    /// \param u_imposed  Model::imposed_solution(), a local vector of the DM of the model,
+    /// \param u_imposed  Model::prescribed(), a local vector of the DM of the model,
     ///                   overwritten with displacements [L] and rotations [rad]; not owned
     /// \param model      the model whose nodes the values name; only read
     /// \pre every entry names an existing node, and a dof below its num_dofs() that the Model
@@ -420,7 +420,7 @@ class Pattern {
     /// of each node and assembles the vector. Entries of other nodes keep their values; the
     /// caller zeroes the vector first.
     ///
-    /// \tparam ModelT   model type whose get_domain().node(id) returns a Node, such as Model
+    /// \tparam ModelT   model type whose domain().node(id) returns a Node, such as Model
     /// \param u_local  local vector of the DM of the model [L]; modified, not owned
     /// \param model    the model whose nodes the conditions name; only read
     /// \pre every condition names an existing node (not checked)
@@ -440,7 +440,7 @@ class Pattern {
     ///
     /// Same behavior as apply_initial_displacement.
     ///
-    /// \tparam ModelT   model type whose get_domain().node(id) returns a Node, such as Model
+    /// \tparam ModelT   model type whose domain().node(id) returns a Node, such as Model
     /// \param v_local  local vector of the DM of the model [L/T]; modified, not owned
     /// \param model    the model whose nodes the conditions name; only read
     /// \pre every condition names an existing node (not checked)

@@ -594,8 +594,6 @@ public:
     /// Runs up to n_steps calls of step(), printing one line per step, and stops at the first
     /// step that does not converge.
     ///
-    /// Known defect: the body reads r.iterations, which ArcReport does not have (the count is
-    /// num_iter), so instantiating this member does not compile. Call step() in a loop instead.
     /// \param n_steps  number of steps to attempt
     /// \return the reports of the attempted steps, the failed one included
     std::vector<ArcReport> solve_n_steps(int n_steps) {
@@ -610,7 +608,7 @@ public:
             std::println("  Arc-length step {}/{}: λ={:.6f}  Δλ={:.3e}  "
                          "iter={}  converged={}",
                          i + 1, n_steps, r.lambda, r.dlambda,
-                         r.iterations, r.converged ? "yes" : "no");
+                         r.num_iter, r.converged ? "yes" : "no");
 
             if (!r.converged) {
                 std::println("  [!] Arc-length diverged at step {} — stopping.", i + 1);
