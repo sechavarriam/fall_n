@@ -18,9 +18,8 @@ namespace fall_n::bc {
 ///
 /// The four levels are 2.5, 5, 10 and 20 mm, each twice the one before. They ascend, so every
 /// cycle goes past the peak of the cycle before it. The table holds the first four levels of
-/// kExtendedValidationAmplitudesM and of kExtended100ValidationAmplitudesM, so a run under a
-/// longer table repeats this protocol before it goes further, and the runs compare on the
-/// shared levels.
+/// cyclic_amplitudes_50mm and of cyclic_amplitudes_100mm, so a run under a longer table
+/// repeats this protocol before it goes further, and the runs compare on the shared levels.
 inline constexpr std::array<double, 4> cyclic_amplitudes_20mm{
     0.0025, 0.0050, 0.0100, 0.0200
 };
@@ -29,7 +28,7 @@ inline constexpr std::array<double, 4> cyclic_amplitudes_20mm{
 ///
 /// The six levels are 2.5, 5, 10, 20, 35 and 50 mm: the four levels of the 20 mm table above,
 /// then two steps of 15 mm. They ascend for the same reason, and the table holds the first six
-/// levels of kExtended100ValidationAmplitudesM.
+/// levels of cyclic_amplitudes_100mm.
 inline constexpr std::array<double, 6> cyclic_amplitudes_50mm{
     0.0025, 0.0050, 0.0100, 0.0200, 0.0350, 0.0500
 };
@@ -37,7 +36,7 @@ inline constexpr std::array<double, 6> cyclic_amplitudes_50mm{
 /// Amplitude levels of the cyclic protocol with a peak of 100 mm, in meters [L].
 ///
 /// The nine levels are 2.5, 5, 10, 20, 35, 50, 65, 80 and 100 mm: the six levels of
-/// kExtendedValidationAmplitudesM, two more steps of 15 mm and a last step of 20 mm.
+/// cyclic_amplitudes_50mm, two more steps of 15 mm and a last step of 20 mm.
 inline constexpr std::array<double, 9> cyclic_amplitudes_100mm{
     0.0025, 0.0050, 0.0100, 0.0200, 0.0350, 0.0500, 0.0650, 0.0800, 0.1000
 };

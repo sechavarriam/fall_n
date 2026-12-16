@@ -221,7 +221,7 @@ struct Prescribed {
 struct UniformExcitation {
     std::size_t  axis;  ///< index of the global axis of the motion: 0 = x, 1 = y, 2 = z
     /// Ground acceleration a_g(t) along `axis` [L/T²], in the units of the model; a record in g
-    /// or in cm/s² is scaled by the factor of Pattern::add_ground_motion or of the
+    /// or in cm/s² is scaled by the factor of Pattern::add_excitation or of the
     /// Accelerogram factories. It must not be empty: DynamicAnalysis calls it without a test.
     TimeFunction acceleration;
 };
@@ -259,7 +259,7 @@ struct InitialCondition {
 /// fall_n::bc::Pattern<3> pattern;
 /// pattern.add_load({.node = 10, .components = {fall_n::bc::constant(5.0e3), {}, {}}});
 /// // record: an Accelerogram in g; the factor 9.81 gives m/s²
-/// pattern.add_ground_motion({.axis = 0, .acceleration = record.as_time_function()}, 9.81);
+/// pattern.add_excitation({.axis = 0, .acceleration = record.as_time_function()}, 9.81);
 /// pattern.add_initial_condition({.node = 7, .displacement = {0.01, 0.0, 0.0}});
 /// analysis.set_boundary_conditions(pattern);  // analysis: a DynamicAnalysis
 /// analysis.set_initial_conditions(pattern);
@@ -317,7 +317,7 @@ class Pattern {
     const auto& loads()             const noexcept { return loads_; }
     /// Prescribed values, in insertion order.
     const auto& prescribed()         const noexcept { return prescribed_; }
-    /// Uniform base excitations, in insertion order, with the factor of add_ground_motion
+    /// Uniform base excitations, in insertion order, with the factor of add_excitation
     /// already applied to each acceleration.
     const auto& excitations()     const noexcept { return excitations_; }
     /// Initial conditions, in insertion order.

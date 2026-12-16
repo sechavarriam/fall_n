@@ -49,7 +49,7 @@ namespace fall_n::bc {
 /// // "t a" lines with a in g; the scale 9.81 gives a record in m/s²
 /// auto record = fall_n::bc::Accelerogram::from_file("record.dat", 9.81);
 /// auto window = record.trim(2.0, 8.0);  // the 6 s from t = 2 s, shifted to start at 0
-/// pattern.add_ground_motion({.axis = 0, .acceleration = window.as_time_function()});
+/// pattern.add_excitation({.axis = 0, .acceleration = window.as_time_function()});
 /// \endcode
 /// How from_knet removes the constant offset that K-NET and KiK-net counts carry.
 enum class KnetBaseline {
