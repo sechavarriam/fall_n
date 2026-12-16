@@ -278,6 +278,10 @@ make_metre_jump_crack_band_consistent_cohesive_law_from_mpa_n_per_mm(
         residual_shear_fraction);
 }
 
+}  // namespace fall_n::xfem
+
+namespace fall_n::xfem::detail {
+
 struct RetainedShearRatioDifferential {
     double ratio{0.0};
     Eigen::Vector3d gradient = Eigen::Vector3d::Zero();
@@ -404,6 +408,10 @@ retained_crack_shear_ratio_differential(
     return {.ratio = intact_ratio, .gradient = intact_gradient};
 }
 
+}  // namespace fall_n::xfem::detail
+
+namespace fall_n::xfem {
+
 [[nodiscard]] inline CohesiveCrackResponse evaluate_bilinear_cohesive_law(
     const BilinearCohesiveLawParameters& p,
     const CohesiveCrackState& state,
@@ -414,7 +422,7 @@ retained_crack_shear_ratio_differential(
     validate_bilinear_cohesive_law(p);
     const auto split = split_crack_jump(
         crack_normal,
-        normal_opening * normalized_crack_normal(crack_normal) +
+        normal_opening * detail::normalized_crack_normal(crack_normal) +
             tangential_jump);
     const Eigen::Vector3d& n = split.normal;
 
@@ -513,7 +521,7 @@ retained_crack_shear_ratio_differential(
                      split.tangential_jump.transpose());
         } else {
             const auto shear_differential =
-                retained_crack_shear_ratio_differential(
+                detail::retained_crack_shear_ratio_differential(
                     p,
                     split,
                     out.damage,

@@ -34,6 +34,10 @@ enum class HeavisideSide {
     return 0.0;
 }
 
+}  // namespace fall_n::xfem
+
+namespace fall_n::xfem::detail {
+
 [[nodiscard]] constexpr HeavisideSide side_of(
     double phi,
     double tolerance = 1.0e-12) noexcept
@@ -46,6 +50,10 @@ enum class HeavisideSide {
     }
     return HeavisideSide::on_interface;
 }
+
+}  // namespace fall_n::xfem::detail
+
+namespace fall_n::xfem {
 
 struct PlaneCrackLevelSet {
     Eigen::Vector3d point = Eigen::Vector3d::Zero();
@@ -75,7 +83,7 @@ struct PlaneCrackLevelSet {
         const Eigen::Vector3d& x,
         double tolerance = 1.0e-12) const noexcept
     {
-        return side_of(signed_distance(x), tolerance);
+        return detail::side_of(signed_distance(x), tolerance);
     }
 };
 

@@ -352,7 +352,7 @@ private:
                 .component = slot.component,
                 .enrichment_scale = scale};
         };
-        return compute_shifted_heaviside_B_from_slot_provider<dim>(
+        return detail::compute_shifted_heaviside_B_from_slot_provider<dim>(
             grad,
             dof_slots_.size(),
             slot_at);
@@ -378,7 +378,7 @@ private:
                 .component = slot.component,
                 .enrichment_scale = scale};
         };
-        return evaluate_shifted_heaviside_kinematics_from_slot_provider<
+        return detail::evaluate_shifted_heaviside_kinematics_from_slot_provider<
             KinematicPolicy,
             dim>(
             grad,

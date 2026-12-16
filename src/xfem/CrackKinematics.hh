@@ -34,6 +34,10 @@ struct CrackJumpKinematics {
     Eigen::Vector3d tangential_jump = Eigen::Vector3d::Zero();
 };
 
+}  // namespace fall_n::xfem
+
+namespace fall_n::xfem::detail {
+
 [[nodiscard]] inline Eigen::Vector3d normalized_crack_normal(
     const Eigen::Vector3d& crack_normal)
 {
@@ -44,12 +48,16 @@ struct CrackJumpKinematics {
     return crack_normal / n_norm;
 }
 
+}  // namespace fall_n::xfem::detail
+
+namespace fall_n::xfem {
+
 [[nodiscard]] inline CrackJumpKinematics split_crack_jump(
     const Eigen::Vector3d& crack_normal,
     const Eigen::Vector3d& jump)
 {
     CrackJumpKinematics out{};
-    out.normal = normalized_crack_normal(crack_normal);
+    out.normal = detail::normalized_crack_normal(crack_normal);
     out.jump = jump;
     out.normal_opening = out.normal.dot(jump);
     out.tangential_jump = jump - out.normal_opening * out.normal;

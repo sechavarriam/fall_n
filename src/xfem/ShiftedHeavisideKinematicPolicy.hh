@@ -84,6 +84,10 @@ concept ShiftedHeavisideKinematicPolicy =
 template <typename>
 inline constexpr bool dependent_false_v = false;
 
+}  // namespace fall_n::xfem
+
+namespace fall_n::xfem::detail {
+
 template <std::size_t dim, typename SlotProvider>
 [[nodiscard]] inline auto compute_shifted_heaviside_B_from_slot_provider(
     const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
@@ -143,6 +147,10 @@ template <std::size_t dim, typename SlotProvider>
     return B;
 }
 
+}  // namespace fall_n::xfem::detail
+
+namespace fall_n::xfem {
+
 template <std::size_t dim>
 [[nodiscard]] inline auto compute_shifted_heaviside_B_from_gradients(
     const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
@@ -151,7 +159,7 @@ template <std::size_t dim>
                      static_cast<int>(math::voigt_size<dim>()),
                      Eigen::Dynamic>
 {
-    return compute_shifted_heaviside_B_from_slot_provider<dim>(
+    return detail::compute_shifted_heaviside_B_from_slot_provider<dim>(
         grad,
         slots.size(),
         [&](std::size_t i) -> ShiftedHeavisideKinematicSlot {
@@ -213,6 +221,10 @@ compute_shifted_heaviside_total_lagrangian_B_from_slot_provider(
     return B;
 }
 
+}  // namespace fall_n::xfem
+
+namespace fall_n::xfem::detail {
+
 template <std::size_t dim, typename SlotProvider>
 [[nodiscard]] inline math::Tensor2<dim>
 compute_shifted_heaviside_deformation_gradient_from_slot_provider(
@@ -239,6 +251,10 @@ compute_shifted_heaviside_deformation_gradient_from_slot_provider(
     return math::Tensor2<dim>{F};
 }
 
+}  // namespace fall_n::xfem::detail
+
+namespace fall_n::xfem {
+
 template <std::size_t dim>
 [[nodiscard]] inline math::Tensor2<dim>
 compute_shifted_heaviside_deformation_gradient_from_gradients(
@@ -246,7 +262,7 @@ compute_shifted_heaviside_deformation_gradient_from_gradients(
     std::span<const ShiftedHeavisideKinematicSlot> slots,
     const Eigen::VectorXd& u_e)
 {
-    return compute_shifted_heaviside_deformation_gradient_from_slot_provider<
+    return detail::compute_shifted_heaviside_deformation_gradient_from_slot_provider<
         dim>(
         grad,
         slots.size(),
@@ -255,6 +271,10 @@ compute_shifted_heaviside_deformation_gradient_from_gradients(
         },
         u_e);
 }
+
+}  // namespace fall_n::xfem
+
+namespace fall_n::xfem::detail {
 
 template <typename KinematicPolicy, std::size_t dim, typename SlotProvider>
     requires ShiftedHeavisideKinematicPolicy<KinematicPolicy>
@@ -348,6 +368,10 @@ evaluate_shifted_heaviside_kinematics_from_slot_provider(
     }
 }
 
+}  // namespace fall_n::xfem::detail
+
+namespace fall_n::xfem {
+
 template <typename KinematicPolicy, std::size_t dim>
     requires ShiftedHeavisideKinematicPolicy<KinematicPolicy>
 [[nodiscard]] inline kin::Evaluation<dim>
@@ -356,7 +380,7 @@ evaluate_shifted_heaviside_kinematics_from_gradients(
     std::span<const ShiftedHeavisideKinematicSlot> slots,
     const Eigen::VectorXd& u_e)
 {
-    return evaluate_shifted_heaviside_kinematics_from_slot_provider<
+    return detail::evaluate_shifted_heaviside_kinematics_from_slot_provider<
         KinematicPolicy,
         dim>(
         grad,
