@@ -9,6 +9,12 @@ endif()
 find_package(PkgConfig REQUIRED)
 pkg_search_module(PETSC REQUIRED IMPORTED_TARGET PETSc petsc petsc-dmo petsc-dso)
 
+# PETSc 3.22 gave PETSC_DETERMINE and PETSC_UNLIMITED the meaning the solver profiles use
+# for tolerances. Older releases read them differently, so they are rejected here.
+if(PETSC_VERSION VERSION_LESS 3.22)
+  message(FATAL_ERROR "fall_n needs PETSc 3.22 or newer; found ${PETSC_VERSION}")
+endif()
+
 # A PETSc built with PETSC_CLANGUAGE_C, as the MSYS2 one, lacks two C++ macros.
 include(CheckSymbolExists)
 set(CMAKE_REQUIRED_INCLUDES ${PETSC_INCLUDE_DIRS})

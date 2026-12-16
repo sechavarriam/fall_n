@@ -11,7 +11,7 @@ executable drivers and the test suite.
 | CMake ≥ 3.25 | Ninja is the reference generator |
 | C++23 compiler | GCC 14+ is the reference toolchain |
 | MPI | MS-MPI on Windows, OpenMPI/MPICH on Linux |
-| [PETSc](https://petsc.org) | with TAO (used by the energy-continuation solver) |
+| [PETSc](https://petsc.org) ≥ 3.22 | with TAO (used by the energy-continuation solver) |
 | [Eigen3](https://eigen.tuxfamily.org) | dense linear algebra |
 | [VTK](https://vtk.org) | IO/XML and filter modules, for post-processing |
 | OpenMP | optional; used when available |
