@@ -130,7 +130,6 @@ public:
   constexpr auto get_geometry() const noexcept { return geometry_; };
 
   constexpr auto sieve_id() const noexcept { return geometry_->plex_id(); };
-  constexpr auto node_p(std::size_t i) const noexcept { return geometry_->node(i); };
 
   const std::string& physical_group() const noexcept { return geometry_->group(); }
   bool has_physical_group() const noexcept { return geometry_->has_group(); }
