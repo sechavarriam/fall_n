@@ -546,8 +546,9 @@ private:
         FALL_N_PETSC_CHECK(MatSetOption(K0_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
         FALL_N_PETSC_CHECK(MatZeroEntries(K0_));
 
-        // For initial stiffness, evaluate at u = 0
-        model_->inject_K(K0_);  // uses linear K() method
+        // The elements assemble the stiffness of the virgin material at u = 0,
+        // so a preload committed before setup() does not change K₀.
+        model_->inject_K(K0_);
     }
 
 

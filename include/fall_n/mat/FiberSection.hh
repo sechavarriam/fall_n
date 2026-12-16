@@ -178,6 +178,57 @@ private:
     }
 
 
+    /// Adds to D the term E_f A_f bᵀb of one fiber.
+    ///
+    /// D_ij = Σ E_f (∂ε_f/∂e_i)(∂ε_f/∂e_j) A_f, with b = ∂ε_f/∂e = [1, −z, y, 0, 0, 0] in 3D,
+    /// [1, y, 0] in 2D and [1, y] for two components.
+    ///
+    /// \param fiber  the fiber, whose position and area enter
+    /// \param Et     tangent modulus E_f of the fiber [F/L²]
+    /// \param D      section tangent, updated in place
+    static void add_fiber_tangent(const Fiber& fiber, double Et, tangent_type& D) {
+        const double A = fiber.A;
+        const double y = fiber.y;
+        const double z = fiber.z;
+        if constexpr (num_components == 6) {
+            double EtA  = Et * A;
+            double EtAz = Et * A * z;
+            double EtAy = Et * A * y;
+
+            D(0, 0) +=  EtA;             // Σ Et·A
+            D(0, 1) += -EtAz;            // Σ Et·(-z)·A
+            D(0, 2) +=  EtAy;            // Σ Et·y·A
+            D(1, 0) += -EtAz;            // symmetric
+            D(1, 1) +=  EtAz * z;        // Σ Et·z²·A
+            D(1, 2) += -EtAy * z;        // Σ Et·(-yz)·A
+            D(2, 0) +=  EtAy;            // symmetric
+            D(2, 1) += -EtAy * z;        // symmetric
+            D(2, 2) +=  EtAy * y;        // Σ Et·y²·A
+        } else {
+            double EtA  = Et * A;
+            double EtAy = Et * A * y;
+
+            D(0, 0) +=  EtA;             // Σ Et·A
+            D(0, 1) +=  EtAy;            // Σ Et·y·A
+            D(1, 0) +=  EtAy;            // symmetric
+            D(1, 1) +=  EtAy * y;        // Σ Et·y²·A
+        }
+    }
+
+    /// Writes into D the elastic shear and torsion closure. The two-component space has none.
+    ///
+    /// \param D  section tangent, updated in place
+    void add_closure_tangent(tangent_type& D) const {
+        if constexpr (num_components == 6) {
+            const double GA = G_ * A_total_;
+            D(3, 3) = ky_ * GA;
+            D(4, 4) = kz_ * GA;
+            D(5, 5) = G_ * J_;
+        } else if constexpr (num_components == 3) {
+            D(2, 2) = ky_ * G_ * A_total_;
+        }
+    }
+
     /// Integrates all fibers at the section strain e into the resultants and the tangent.
     ///
     /// For each fiber: ε_f from e, then σ_f and E_f from the fiber law (const calls, trial
@@ -232,38 +283,7 @@ private:
                 f[1] += sig_f * y * A;        // M
             }
 
-            // Tangent D_ij = Σ E_f (∂ε_f/∂e_i)(∂ε_f/∂e_j) A_f, with ∂ε_f/∂e = [1, −z, y, 0, 0, 0]
-            // in 3D, [1, y, 0] in 2D and [1, y] for two components.
-            if constexpr (num_components == 6) {
-                double EtA  = Et * A;
-                double EtAz = Et * A * z;
-                double EtAy = Et * A * y;
-
-                D(0, 0) +=  EtA;             // Σ Et·A
-                D(0, 1) += -EtAz;            // Σ Et·(-z)·A
-                D(0, 2) +=  EtAy;            // Σ Et·y·A
-                D(1, 0) += -EtAz;            // symmetric
-                D(1, 1) +=  EtAz * z;        // Σ Et·z²·A
-                D(1, 2) += -EtAy * z;        // Σ Et·(-yz)·A
-                D(2, 0) +=  EtAy;            // symmetric
-                D(2, 1) += -EtAy * z;        // symmetric
-                D(2, 2) +=  EtAy * y;        // Σ Et·y²·A
-            } else if constexpr (num_components == 3) {
-                double EtA  = Et * A;
-                double EtAy = Et * A * y;
-
-                D(0, 0) +=  EtA;             // Σ Et·A
-                D(0, 1) +=  EtAy;            // Σ Et·y·A
-                D(1, 0) +=  EtAy;            // symmetric
-                D(1, 1) +=  EtAy * y;        // Σ Et·y²·A
-            } else {
-                double EtA  = Et * A;
-                double EtAy = Et * A * y;
-                D(0, 0) += EtA;
-                D(0, 1) += EtAy;
-                D(1, 0) += EtAy;
-                D(1, 1) += EtAy * y;
-            }
+            add_fiber_tangent(fiber, Et, D);
         }
 
         // Elastic shear and torsion closure.
@@ -272,17 +292,12 @@ private:
             f[3] = ky_ * GA * e[3];   // V_y = k_y·GA·γ_y
             f[4] = kz_ * GA * e[4];   // V_z = k_z·GA·γ_z
             f[5] = G_ * J_ * e[5];    // T   = GJ·θ'
-
-            D(3, 3) = ky_ * GA;
-            D(4, 4) = kz_ * GA;
-            D(5, 5) = G_ * J_;
         } else if constexpr (num_components == 3) {
             double kGA = ky_ * G_ * A_total_;
             f[2] = kGA * e[2];        // V = k·GA·γ
-
-            D(2, 2) = kGA;
         }
         // Two components (Euler–Bernoulli): no shear component.
+        add_closure_tangent(D);
 
         forces.set_components(f);
 
@@ -326,6 +341,23 @@ public:
         stress_type forces;
         tangent_type   D;
         integrate_fibers(e, forces, D);
+        return D;
+    }
+
+
+    /// Section tangent before any history, D₀ = Σ E_f A_f bᵀb with the elastic closure, where E_f
+    /// is the tangent of the law of fiber f at its virgin point.
+    ///
+    /// mat::initial_tangent reads it, because the section keeps its history in the fibers. The
+    /// committed histories do not enter, and the SectionReport is left alone.
+    ///
+    /// \return   N × N section tangent at zero strain
+    [[nodiscard]] tangent_type initial_tangent() const {
+        tangent_type D = tangent_type::Zero();
+        for (const auto& fiber : fibers_) {
+            add_fiber_tangent(fiber, fiber.material.tangent()(0, 0), D);
+        }
+        add_closure_tangent(D);
         return D;
     }
 

@@ -155,7 +155,9 @@ public:
         material_.revert();
     }
 
-    // ── Section stiffness matrix (legacy interface) ─────────────────────
+    // ── Initial section stiffness ───────────────────────────────────────
+    // Tangent of the virgin section. Neither the committed history nor an
+    // FE² override enters.
 
     auto tangent() { return material_.tangent(); }
 

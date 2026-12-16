@@ -355,7 +355,7 @@ drive_moment_curvature(Material<mat::Timoshenko3D>& section_material,
     // Elastic tangent for yield detection
     mat::BeamStrain<6, 3> zero_strain;
     section_material.set_strain(zero_strain);
-    double EI_elastic = section_material.tangent(zero_strain)(bending_axis, bending_axis);
+    double EI_elastic = section_material.tangent()(bending_axis, bending_axis);
     section_material.revert();
 
     for (const auto& pt : curvature_protocol) {

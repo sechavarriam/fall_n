@@ -1140,6 +1140,41 @@ private:
             advance_state);
     }
 
+    // Stiffness at u_e with the bulk tangent bulk_tangent(gp, strain) and the
+    // cohesive planes at their stored states.
+    template <typename BulkTangent>
+    [[nodiscard]] Eigen::MatrixXd assemble_tangent_(
+        const Eigen::VectorXd& u_e,
+        BulkTangent&& bulk_tangent)
+    {
+        ensure_dof_cache_();
+        Eigen::MatrixXd K_e = Eigen::MatrixXd::Zero(
+            static_cast<Eigen::Index>(dof_indices_.size()),
+            static_cast<Eigen::Index>(dof_indices_.size()));
+        const auto bulk_weight_scales = corrected_bulk_weight_scales_();
+
+        for (std::size_t gp = 0; gp < num_integration_points(); ++gp) {
+            const auto ref_pt = geometry_->xi(gp);
+            std::array<double, 3> xi{ref_pt[0], ref_pt[1], ref_pt[2]};
+            const double w = geometry_->weight(gp);
+            const double Jdet = geometry_->measure_density(ref_pt);
+            const auto kin = shifted_heaviside_kinematics_(xi, u_e);
+            const auto strain = strain_state_(kin.strain);
+            const auto C = bulk_tangent(gp, strain);
+            const auto C_assembly =
+                kin::assembly_tangent_matrix<KinematicPolicy, dim>(
+                    C,
+                    kin);
+            const double volume_factor =
+                KinematicPolicy::is_spatial ? kin.detF : 1.0;
+            K_e += bulk_weight_scales[gp] * w * Jdet * volume_factor *
+                   (kin.B.transpose() * C_assembly * kin.B);
+        }
+
+        add_cohesive_terms_(u_e, nullptr, &K_e, false);
+        return K_e;
+    }
+
     [[nodiscard]] StateVariableT strain_state_(
         const Eigen::Matrix<double, 6, 1>& strain) const
     {
@@ -1715,32 +1750,33 @@ public:
     [[nodiscard]] Eigen::MatrixXd compute_tangent_stiffness_matrix(
         const Eigen::VectorXd& u_e)
     {
+        return assemble_tangent_(
+            u_e,
+            [this](std::size_t gp, const StateVariableT& strain) {
+                return material_points_[gp].tangent(strain);
+            });
+    }
+
+    // Stiffness before any history, at u = 0: virgin bulk material and
+    // cohesive planes that have not opened. The committed states are kept.
+    [[nodiscard]] Eigen::MatrixXd initial_stiffness_matrix()
+    {
         ensure_dof_cache_();
-        Eigen::MatrixXd K_e = Eigen::MatrixXd::Zero(
-            static_cast<Eigen::Index>(dof_indices_.size()),
+        // The cohesive states are created at first use, so an empty set stands
+        // for planes without history.
+        struct RestoreStates {
+            std::vector<std::vector<CohesiveCrackState>>& target;
+            std::vector<std::vector<CohesiveCrackState>> committed;
+            ~RestoreStates() { target = std::move(committed); }
+        } restore{cohesive_state_by_plane_,
+                  std::exchange(cohesive_state_by_plane_, {})};
+        const Eigen::VectorXd u_zero = Eigen::VectorXd::Zero(
             static_cast<Eigen::Index>(dof_indices_.size()));
-        const auto bulk_weight_scales = corrected_bulk_weight_scales_();
-
-        for (std::size_t gp = 0; gp < num_integration_points(); ++gp) {
-            const auto ref_pt = geometry_->xi(gp);
-            std::array<double, 3> xi{ref_pt[0], ref_pt[1], ref_pt[2]};
-            const double w = geometry_->weight(gp);
-            const double Jdet = geometry_->measure_density(ref_pt);
-            const auto kin = shifted_heaviside_kinematics_(xi, u_e);
-            const auto strain = strain_state_(kin.strain);
-            const auto C = material_points_[gp].tangent(strain);
-            const auto C_assembly =
-                kin::assembly_tangent_matrix<KinematicPolicy, dim>(
-                    C,
-                    kin);
-            const double volume_factor =
-                KinematicPolicy::is_spatial ? kin.detF : 1.0;
-            K_e += bulk_weight_scales[gp] * w * Jdet * volume_factor *
-                   (kin.B.transpose() * C_assembly * kin.B);
-        }
-
-        add_cohesive_terms_(u_e, nullptr, &K_e, false);
-        return K_e;
+        return assemble_tangent_(
+            u_zero,
+            [this](std::size_t gp, const StateVariableT&) {
+                return material_points_[gp].tangent();
+            });
     }
 
     [[nodiscard]] Eigen::VectorXd compute_cohesive_internal_force_vector(
@@ -1800,10 +1836,7 @@ public:
 
     void inject_K(Mat K)
     {
-        ensure_dof_cache_();
-        const auto u_zero = Eigen::VectorXd::Zero(
-            static_cast<Eigen::Index>(dof_indices_.size()));
-        auto K_e = compute_tangent_stiffness_matrix(u_zero);
+        auto K_e = initial_stiffness_matrix();
         const Eigen::Matrix<double,
                             Eigen::Dynamic,
                             Eigen::Dynamic,

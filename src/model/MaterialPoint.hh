@@ -116,6 +116,7 @@ class MaterialPoint{// Legacy name for a continuum constitutive site.
         [[nodiscard]] const fall_n::geom::IntegrationPoint<dim>* integration_point() const noexcept { return gauss_point_; }
 
 
+        // Tangent of the virgin point. The committed history does not enter.
         Eigen::Matrix<double, strain_type::num_components, strain_type::num_components> tangent() {return material_.tangent();}; 
         //C() const {return material_.C();}; 
 

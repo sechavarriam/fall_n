@@ -130,14 +130,11 @@ public:
    ///       (not checked)
    virtual void clone_const_ref(void* memory) const noexcept = 0;
 
-   /// Tangent D at zero strain with the stored internal variables.
+   /// Tangent D₀ of the virgin point, at zero strain and before any commit.
    ///
-   /// For a linear law this is the constant D. For an inelastic law it is the tangent at ε = 0
-   /// with the committed α, which is the initial elastic stiffness only before the first commit.
-   /// After a commit it is neither that stiffness nor tangent(strain()). A KentPark fiber that
-   /// committed a compressive strain, for example, returns 10⁻⁶ E_c. The elements assemble their
-   /// linear stiffness from it, so that matrix is the initial one only when it is assembled
-   /// before any commit.
+   /// It is the initial stiffness of the law (mat::initial_tangent) and does not change when the
+   /// point commits. The elements assemble their linear stiffness from it, so that stiffness is
+   /// the same before and after a preload. The current tangent is tangent(strain()).
    virtual tangent_type tangent() const = 0;
    /// Strain stored in the instance by the last set_strain or commit.
    virtual const strain_type& strain() const = 0;
@@ -425,7 +422,7 @@ void dispatch_commit(
 /// Material keeps one Holder on the heap.
 ///
 /// \tparam MaterialType  instance type, normally mat::Instance<Law, Storage>. It provides
-///                       MaterialPolicy, strain(), set_strain() and law()
+///                       MaterialPolicy, strain(), set_strain(), initial_tangent() and law()
 /// \tparam ConstitutiveIntegratorT  stress update modeling StressUpdate for MaterialType
 template <typename MaterialType, typename ConstitutiveIntegratorT>
 class Holder : public Interface<typename MaterialType::MaterialPolicy> {
@@ -450,10 +447,9 @@ public:
       , integrator_{std::move(integrator)}
    {}
 
-   /// Tangent of the update at a zero strain, see ConstInterface::tangent().
+   /// Initial tangent of the instance, see ConstInterface::tangent().
    tangent_type tangent() const override {
-      strain_type zero_state{};
-      return integrator_.tangent(material_, zero_state);
+      return material_.initial_tangent();
    }
 
    /// Strain stored in the instance.
@@ -616,10 +612,9 @@ public:
                     "ConstRefHolder needs more alignment than the buffer of MaterialConstRef has");
    }
 
-   /// Tangent of the update at a zero strain, see ConstInterface::tangent().
+   /// Initial tangent of the viewed instance, see ConstInterface::tangent().
    tangent_type tangent() const override {
-      strain_type zero_state{};
-      return integrator_->tangent(*material_, zero_state);
+      return material_->initial_tangent();
    }
 
    /// Strain stored in the viewed instance.
@@ -710,10 +705,9 @@ public:
                     "RefHolder needs more alignment than the buffer of MaterialRef has");
    }
 
-   /// Tangent of the update at a zero strain, see ConstInterface::tangent().
+   /// Initial tangent of the viewed instance, see ConstInterface::tangent().
    tangent_type tangent() const override {
-      strain_type zero_state{};
-      return integrator_->tangent(*material_, zero_state);
+      return material_->initial_tangent();
    }
 
    /// Strain stored in the viewed instance.
@@ -913,7 +907,8 @@ public:
       std::destroy_at(pimpl());
    }
 
-   /// Tangent at a zero strain, see mat::detail::ConstInterface::tangent().
+   /// Tangent D₀ of the virgin point, whatever the committed history. See
+   /// mat::detail::ConstInterface::tangent().
    [[nodiscard]] tangent_type tangent() const { return pimpl()->tangent(); }
    /// Strain stored in the instance.
    [[nodiscard]] const strain_type& strain() const { return pimpl()->strain(); }
@@ -1016,7 +1011,8 @@ public:
       std::destroy_at(pimpl());
    }
 
-   /// Tangent at a zero strain, see mat::detail::ConstInterface::tangent().
+   /// Tangent D₀ of the virgin point, whatever the committed history. See
+   /// mat::detail::ConstInterface::tangent().
    [[nodiscard]] tangent_type tangent() const { return pimpl()->tangent(); }
    /// Strain stored in the instance.
    [[nodiscard]] const strain_type& strain() const { return pimpl()->strain(); }
@@ -1127,7 +1123,8 @@ public:
       return *this;
    }
 
-   /// Tangent at a zero strain, see mat::detail::ConstInterface::tangent().
+   /// Tangent D₀ of the virgin point, whatever the committed history. See
+   /// mat::detail::ConstInterface::tangent().
    [[nodiscard]] tangent_type tangent() const { return holder_->tangent(); }
    /// Strain stored in the instance by the last set_strain or commit.
    [[nodiscard]] const strain_type& strain() const { return holder_->strain(); }

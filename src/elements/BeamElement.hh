@@ -452,10 +452,14 @@ public:
     // ── Element stiffness matrix (elastic) ──────────────────────────────
     //
     //  K = ∫ Bᵀ C B ds in the local frame, mapped to global by the kinematic
-    //  policy at the reference configuration (u = 0).
+    //  policy at the reference configuration (u = 0). C is the tangent of the
+    //  virgin sections, and the nodal rotations of earlier commits do not enter.
 
     KMatrixT K() {
-        const auto k = kinematics_of(Eigen::VectorXd::Zero(total_dofs));
+        const auto [x0, x1] = node_coords();
+        const auto k = KinematicPolicy::template evaluate<Dim>(
+            frame0_, typename KinematicPolicy::template State<Dim>{}, x0, x1,
+            LocalVectorT::Zero().eval());
         KMatrixT K_loc = KMatrixT::Zero();
         const auto ngp = geometry_->num_points();
         for (std::size_t gp = 0; gp < ngp; ++gp) {

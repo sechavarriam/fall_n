@@ -587,6 +587,24 @@ public:
         return K;
     }
 
+    // Stiffness before any history, at u = 0: virgin bar, or a bond that has
+    // not slipped. The bridge carries no force there, so the rotation of the
+    // host axis adds nothing.
+    [[nodiscard]] Eigen::MatrixXd initial_stiffness_matrix()
+    {
+        ensure_dof_cache_();
+        const double stiffness_mn_per_m =
+            law_kind_ == CrackCrossingRebarBridgeLawKind::bounded_slip
+                ? evaluate_bounded_slip_bridge_law(
+                      bounded_slip_parameters_, BoundedSlipBridgeState{}, 0.0)
+                      .tangent_mn_per_m
+                : area_ * material_.value().tangent()(0, 0) / gauge_length_;
+        const Eigen::VectorXd u_zero = Eigen::VectorXd::Zero(
+            static_cast<Eigen::Index>(dof_indices_.size()));
+        const Eigen::VectorXd G = slip_gradient_(u_zero);
+        return stiffness_mn_per_m * (G * G.transpose());
+    }
+
     void compute_internal_forces(Vec u_local, Vec f_local)
     {
         const auto u_e = extract_element_dofs(u_local);
@@ -624,10 +642,7 @@ public:
 
     void inject_K(Mat K)
     {
-        ensure_dof_cache_();
-        const auto u_zero = Eigen::VectorXd::Zero(
-            static_cast<Eigen::Index>(dof_indices_.size()));
-        const auto K_e = compute_tangent_stiffness_matrix(u_zero);
+        const auto K_e = initial_stiffness_matrix();
         if (!dof_indices_.empty()) {
             const Eigen::Matrix<double,
                                 Eigen::Dynamic,

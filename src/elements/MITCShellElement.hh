@@ -33,6 +33,7 @@
 #include <array>
 #include <cstddef>
 #include <cmath>
+#include <utility>
 #include <vector>
 
 #include <Eigen/Dense>
@@ -421,8 +422,13 @@ public:
     }
 
     // ── Element stiffness matrix ─────────────────────────────────────────
+    //
+    //  Virgin sections in the reference frame. Every evaluation of a
+    //  corotational element leaves R_ at its displacements, so K() works in
+    //  R_ref_ and then gives the current frame back.
 
     KMatrixT K() {
+        const Eigen::Matrix3d current_frame = std::exchange(R_, R_ref_);
         KMatrixT K_loc = KMatrixT::Zero();
         const auto ngp = geometry_->num_points();
 
@@ -442,6 +448,7 @@ public:
         add_drilling_penalty(K_loc);
 
         auto T = transformation_matrix();
+        R_ = current_frame;
         return T.transpose() * K_loc * T;
     }
 

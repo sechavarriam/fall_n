@@ -73,8 +73,8 @@ struct StateHolder<Relation, true> {
 /// inside the law object is not read on that path. Any other inelastic law keeps α inside the
 /// law object.
 ///
-/// The members depend on the tier of the law. stress(k) and tangent(k) exist always, tangent()
-/// and C() for a LinearLaw, commit(k) and state() for an InelasticLaw, algorithmic_state() for a
+/// The members depend on the tier of the law. stress(k), tangent(k) and initial_tangent() exist
+/// always, tangent() and C() for a LinearLaw, commit(k) and state() for an InelasticLaw, algorithmic_state() for a
 /// DrivenLaw. Here σ and ε are the generalized stress and strain of the law's space and
 /// D = ∂σ/∂ε the tangent.
 ///
@@ -142,6 +142,14 @@ public:
         } else {
             return law_->tangent(k);
         }
+    }
+
+    /// Tangent D₀ of the virgin point, at zero strain and before any commit. The stored α and
+    /// strain do not enter. See mat::initial_tangent.
+    ///
+    /// \pre  the instance was not moved from (not checked)
+    [[nodiscard]] tangent_type initial_tangent() const {
+        return fall_n::mat::initial_tangent(*law_);
     }
 
     /// Constant tangent D of a linear law. Same as tangent().

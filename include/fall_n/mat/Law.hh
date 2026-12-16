@@ -4,7 +4,8 @@
 /// The concepts of a constitutive law. KinematicMeasure and ConjugateStress describe a strain
 /// and its work-conjugate stress, and ConjugatePair binds them. Law, LinearLaw, InelasticLaw,
 /// DrivenLaw and InjectableLaw are the law tiers, and ShareableLaw tells whether one law object
-/// can serve several instances. TangentMatrix names the tangent type of a pair, and
+/// can serve several instances. initial_tangent is the tangent of a law before any history.
+/// TangentMatrix names the tangent type of a pair, and
 /// InternalStateOf the internal-variable type of a law. Work-conjugate pairs follow
 /// [BonetWood2008] and the commit protocol [SimoHughes1998_ComputationalInelasticity].
 
@@ -160,6 +161,34 @@ concept ShareableLaw =
     Law<R> &&
     (DrivenLaw<R> ||
      !requires(R& r, const typename R::strain_type& k) { r.commit(k); });
+
+
+/// Tangent D₀ of the virgin point, at zero strain and before any commit.
+///
+/// A driven law answers with the value-initialized state_type, the α of a new mat::Instance. A
+/// law with a member initial_tangent() answers through it. An inelastic law that keeps α inside
+/// itself has to provide that member (checked at compile time), because nothing outside it can
+/// evaluate the law without its history. Any other law has no history.
+///
+/// \tparam R  law type
+/// \param law  the law. Its own α is not read
+/// \return  D₀ [F/L² for a solid, section stiffnesses for a beam or a shell]
+template <Law R>
+[[nodiscard]] typename R::tangent_type initial_tangent(const R& law)
+{
+    using strain_type = typename R::strain_type;
+    if constexpr (requires {
+                      { law.initial_tangent() } -> std::same_as<typename R::tangent_type>;
+                  }) {
+        return law.initial_tangent();
+    } else if constexpr (DrivenLaw<R>) {
+        return law.tangent(strain_type{}, typename R::state_type{});
+    } else {
+        static_assert(ShareableLaw<R>,
+                      "A law that keeps its history inside itself needs initial_tangent().");
+        return law.tangent(strain_type{});
+    }
+}
 
 
 /// An inelastic law whose internal variables can be replaced wholesale through r.set_state(α).
