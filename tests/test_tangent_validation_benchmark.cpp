@@ -19,6 +19,26 @@ using namespace fall_n;
 
 namespace {
 
+/// Linear elastic host for the local model, so that a tangent comparison sees only the
+/// coupling law and not the nonlinearity of the concrete.
+class ElasticConcreteFactory final : public ConcreteMaterialFactory {
+    double E_;   ///< Young's modulus [F/L²]
+    double nu_;  ///< Poisson's ratio [-]
+public:
+    ElasticConcreteFactory(double E, double nu) : E_{E}, nu_{nu} {}
+
+    Material<mat::Solid3D> create() const override
+    {
+        mat::ContinuumIsotropicElasticMaterial law{E_, nu_};
+        return Material<mat::Solid3D>{law, mat::ElasticUpdate{}};
+    }
+
+    std::unique_ptr<ConcreteMaterialFactory> clone() const override
+    {
+        return std::make_unique<ElasticConcreteFactory>(*this);
+    }
+};
+
 [[nodiscard]] ElementKinematics make_ek(
     std::size_t id,
     const Eigen::Vector3d& u_B,
@@ -166,8 +186,10 @@ template <typename Fn>
 
 // With bond slip the rebar-host couplings soften. The condensed tangent must
 // linearize the same coupling law as the residual, so switching bond slip on must
-// change it about as much as it changes the finite-difference tangent. Comparing
-// the changes cancels most of the gap the two tangents share without bond slip.
+// change it about as much as it changes the finite-difference tangent. The host is
+// linear elastic: with the Ko-Bathe concrete its secant tangent differs from the
+// finite-difference one by more than the bond-slip change, and comparing the
+// changes no longer cancels that gap.
 TEST_CASE("the condensed tangent follows the bond-slip coupling law")
 {
     constexpr double width = 0.30;
@@ -187,7 +209,9 @@ TEST_CASE("the condensed tangent follows the bond-slip coupling law")
     // the coupling gaps, so every coupling sits on the softened branch, where the
     // tangent of the law is zero.
     auto tangent = [&](bool bond_slip, TangentComputationMode mode) {
-        NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0, ".", 9999);
+        NonlinearSubModelEvolver ev(coord.sub_models()[0], 30.0,
+                                    std::make_unique<ElasticConcreteFactory>(25742.96, 0.2),
+                                    make_default_submodel_rebar_factory(), ".", 9999);
         ev.set_regularization_policy(RegularizationPolicyKind::None, 0.0);
         ev.set_penalty_alpha(1.0e3);
         ev.set_penalty_bond_slip_regularization(bond_slip, 1.0e-12, 0.0);
@@ -205,7 +229,8 @@ TEST_CASE("the condensed tangent follows the bond-slip coupling law")
             << " of the tangent, condensed minus finite difference "
             << (d_cond - d_fd).norm() / d_fd.norm() << " of that change");
     REQUIRE(d_fd.norm() > 1.0e-3 * K_fd.norm());
-    CHECK((d_cond - d_fd).norm() < 0.5 * d_fd.norm());
+    // With a linear host the two changes agree to the finite-difference error.
+    CHECK((d_cond - d_fd).norm() < 1.0e-6 * d_fd.norm());
 }
 
 TEST_CASE("state-weighted and dual-energy norms do not degrade on plain Frobenius")
