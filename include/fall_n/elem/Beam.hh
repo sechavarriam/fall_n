@@ -1,40 +1,11 @@
 #pragma once
 
-// =============================================================================
-//  BeamElement<BeamPolicy, Dim, AsmPolicy>
-// =============================================================================
-//
-//  Timoshenko beam finite element satisfying the FiniteElement concept.
-//
-//  Template parameters:
-//    BeamPolicy  — BeamMaterial<N, Dim>  (e.g. TimoshenkoBeam2D, TimoshenkoBeam3D)
-//    Dim         — spatial dimension (2 or 3)
-//    AsmPolicy   — assembly::DirectAssembly or assembly::CondensedAssembly
-//
-//  Kinematics (2-node linear, LOCAL coordinates):
-//
-//    2D Timoshenko beam (3 DOFs/node: u, v, θ):
-//      ε  = du/ds          — axial strain
-//      κ  = dθ/ds          — curvature
-//      γ  = dv/ds − θ      — shear strain
-//
-//    3D Timoshenko beam (6 DOFs/node: u,v,w,θx,θy,θz):
-//      ε   = du_x/ds       — axial strain
-//      κ_y = dθ_y/ds       — curvature about y
-//      κ_z = dθ_z/ds       — curvature about z
-//      γ_y = du_y/ds − θ_z — shear strain y
-//      γ_z = du_z/ds + θ_y — shear strain z
-//      φ'  = dθ_x/ds       — twist rate
-//
-//  The element:
-//    1. Computes the local frame R from node coordinates
-//    2. Transforms global DOFs → local DOFs via T = blkdiag(R, R, …)
-//    3. Applies B operator in local coordinates
-//    4. Assembles K_global = Tᵀ · K_local · T into PETSc
-//
-//  Satisfies FiniteElement for use with Model and NLAnalysis.
-//
-// =============================================================================
+/// \file
+/// elem::Beam, the 2-node Timoshenko beam element in 2D and 3D: a linear element on the
+/// reference length in a local frame, one MaterialSection per integration point, and a
+/// kinematic policy (kin::beam::SmallRotation or kin::beam::Corotational) that relates local
+/// and global quantities [Timoshenko1921], [bathe2014_FiniteElementProcedures],
+/// [Crisfield1991_NLFEA_Vol1, Sec. 7.3].
 
 #include <array>
 #include <cstddef>
@@ -58,6 +29,30 @@
 
 namespace fall_n::elem {
 
+/// Two-node Timoshenko beam element of a Dim-dimensional frame model; models FiniteElement.
+///
+/// The element evaluates a linear element of reference length L₀ in a local frame with axes
+/// e₁ (along the chord), e₂, e₃, and lets KinematicPolicy relate it to the global DOFs.
+/// SmallRotation rotates the global DOFs into the fixed reference frame, u_loc = T u with
+/// T = blkdiag(R₀, R₀, ...). Corotational removes the rigid motion of the chord and adds the
+/// geometric stiffness K_σ to the tangent [Crisfield1991_NLFEA_Vol1, Sec. 7.3]. With
+/// (·)' = d(·)/ds along the axis, the local generalized strains are [Timoshenko1921]
+///     2D, DOFs (u, v, θ) per node:                ε = u',  κ = θ',  γ = v' − θ
+///     3D, DOFs (u, v, w, θ_x, θ_y, θ_z) per node: ε = u',  κ_y = θ_y',  κ_z = θ_z',
+///                                                 γ_y = v' − θ_z,  γ_z = w' + θ_y,  θ_x'
+/// and, with B the strain–displacement matrix of B_local and s the section resultants,
+///     f_loc = Σ_g w_g det J_g B_gᵀ s(B_g u_loc),   K_T,loc = Σ_g w_g det J_g B_gᵀ D_g B_g,
+/// over the integration points of the cell. The element uses the quadrature rule of its cell;
+/// a one-point rule integrates the shear energy of the linear interpolation reduced and avoids
+/// shear locking [bathe2014_FiniteElementProcedures].
+///
+/// \tparam BeamPolicy       section constitutive space mat::Timoshenko2D or mat::Timoshenko3D
+///                          (a mat::BeamSpace)
+/// \tparam Dim              spatial dimension, 2 or 3 (default BeamPolicy::dim)
+/// \tparam KinematicPolicy  beam formulation that models kin::beam::Formulation and is
+///                          registered as supported for the beam_1d family (default
+///                          kin::beam::SmallRotation)
+/// \tparam AsmPolicy        assembly policy; the element stores an instance and does not call it
 template <typename BeamPolicy,
           std::size_t Dim = BeamPolicy::dim,
           typename KinematicPolicy = fall_n::kin::beam::SmallRotation,
@@ -71,60 +66,89 @@ class Beam {
     // ========================= Types =========================================
 
 public:
+    /// Kinematic formulation of the element, KinematicPolicy.
     using kinematics_type = KinematicPolicy;
+    /// Element family of the element, beam_1d, as the formulation registry knows it.
     static constexpr fall_n::kin::ElementFamilyKind element_family_kind =
         fall_n::kin::ElementFamilyKind::beam_1d;
+    /// Formulation kind of KinematicPolicy (small_strain for SmallRotation, corotational for
+    /// Corotational), from its traits.
     static constexpr fall_n::kin::FormulationKind formulation_kind =
         fall_n::kin::beam::BeamKinematicFormulationTraits<KinematicPolicy>::formulation_kind;
+    /// Support level and test evidence of KinematicPolicy for the beam_1d family, from its
+    /// traits.
     static constexpr fall_n::kin::FamilyFormulationAuditScope family_formulation_audit_scope =
         fall_n::kin::beam::BeamKinematicFormulationTraits<KinematicPolicy>::audit_scope;
 
 private:
+    /// Spatial dimension Dim.
     static constexpr auto dim          = Dim;
+    /// Generalized strain components per section: 3 in 2D, 6 in 3D.
     static constexpr auto num_components  = BeamPolicy::strain_type::num_components;
-    static constexpr auto topological_dim = 1; // beam = 1D topology
+    /// Topological dimension of the element, 1 (a line).
+    static constexpr auto topological_dim = 1;
 
+    /// Generalized strain of the section: (ε, κ, γ) in 2D, (ε, κ_y, κ_z, γ_y, γ_z, θ_x') in 3D.
     using strain_type  = typename BeamPolicy::StateVariableT;
+    /// Owning type-erased section law.
     using material_type       = fall_n::Material<BeamPolicy>;
+    /// Constitutive site of one integration point.
     using section_type = MaterialSection<BeamPolicy, Dim>;
 
-    // DOFs per node: in 2D = 3 (u,v,θ), in 3D = 6 (u,v,w,θx,θy,θz)
+    /// DOFs per node: 3 in 2D (u, v, θ) and 6 in 3D (u, v, w, θ_x, θ_y, θ_z).
     static constexpr std::size_t ndof = (Dim == 2) ? 3 : 6;
-    static constexpr std::size_t num_dofs    = ndof * 2; // always 2-node
+    /// DOFs of the element, ndof per node times 2 nodes.
+    static constexpr std::size_t num_dofs    = ndof * 2;
 
+    /// Strain–displacement matrix B, num_components × num_dofs.
     using BMatrixT = Eigen::Matrix<double, num_components, num_dofs>;
+    /// Element stiffness or mass matrix, num_dofs × num_dofs.
     using KMatrixT = Eigen::Matrix<double, num_dofs,  num_dofs>;
+    /// Element transformation matrix, num_dofs × num_dofs; no member uses it.
     using TMatrixT = Eigen::Matrix<double, num_dofs,  num_dofs>;
 
     // ========================= Data ==========================================
 
+    /// Cell of the element (a 2-node line): nodes, DOFs and quadrature rule. Non-owning.
     fall_n::mesh::Cell<Dim>*          geometry_;
+    /// One constitutive site per integration point of the cell, in rule order.
     std::vector<section_type>  sections_{};
 
+    /// Instance of the assembly policy; no member uses it.
     [[no_unique_address]] AsmPolicy assembly_;
 
-    double density_{0.0};  ///< Mass density ρ [force·s²/length⁴] for dynamics
+    /// Mass density ρ [F·T²/L⁴]; zero means that the element has no mass.
+    double density_{0.0};
 
-    // Element frame (rotation matrix: local → global is Rᵀ)
-    fall_n::kin::beam::Axes<Dim> frame0_{};  ///< Reference-configuration frame
-    fall_n::kin::beam::Axes<Dim> frame_n_{}; ///< Frame of the last evaluated configuration
+    /// Reference frame: rows of R₀ are the local axes in global components; length is L₀.
+    fall_n::kin::beam::Axes<Dim> frame0_{};
+    /// Frame of the last evaluated configuration; the same as frame0_ under SmallRotation.
+    fall_n::kin::beam::Axes<Dim> frame_n_{};
 
+    /// Result of KinematicPolicy::evaluate: current frame, local DOFs and the data of the
+    /// global force and tangent.
     using KinematicsT = typename KinematicPolicy::template Kinematics<Dim>;
+    /// Vector of the num_dofs local or global element DOFs.
     using LocalVectorT = Eigen::Vector<double, num_dofs>;
 
     /// History of the kinematic policy (committed nodal rotations of the 3D
     /// corotational beam); copied with the element by model checkpoints.
     typename KinematicPolicy::template State<Dim> kinematic_state_{};
 
-    // ── DOF index cache ─────────────────────────────────────────────────
+    // DOF index cache, mutable so that const queries can read element displacements.
+
+    /// Global DOF indices of the element in node order, filled on first use.
     mutable std::vector<PetscInt> dof_indices_;
+    /// True when dof_indices_ is filled.
     mutable bool                  dofs_cached_{false};
 
+    /// Fills dof_indices_ when it is not filled yet.
     void ensure_dof_cache() const noexcept {
         if (dofs_cached_) return;
         collect_dof_indices();
     }
 
+    /// Fills dof_indices_ with the DOF indices of every node, in node order.
     void collect_dof_indices() const noexcept {
         const auto total = ndof * num_nodes();
         dof_indices_.clear();
@@ -135,11 +159,12 @@ private:
         dofs_cached_ = true;
     }
 
+    /// Marks dof_indices_ stale so that the next use refills it; no member calls it.
     void invalidate_dof_cache() noexcept { dofs_cached_ = false; }
 
     // ── Element-level computations ──────────────────────────────────────
 
-    // Reference-configuration node coordinates.
+    /// Reference positions x₀ and x₁ of the two nodes [L].
     auto node_coords() const {
         const auto& x0_ref = geometry_->node_point(0).coord();
         const auto& x1_ref = geometry_->node_point(1).coord();
@@ -152,29 +177,30 @@ private:
         return std::make_pair(x0, x1);
     }
 
-    // Compute element frame from reference configuration.
+    /// Builds the reference frame frame0_ from the node positions and copies it to frame_n_.
     void compute_frame() noexcept {
         auto [x0, x1] = node_coords();
         frame0_ = KinematicPolicy::template make_axes<Dim>(x0, x1);
         frame_n_ = frame0_;
     }
 
-    // Kinematics for the global element DOFs u_e: current frame and local DOFs
-    // of the linear element on the reference length.
+    /// Kinematics of the policy for the global element DOFs u_e at the committed kinematic
+    /// state: the current frame and the local DOFs of the linear element on L₀.
     KinematicsT kinematics_of(const Eigen::VectorXd& u_e) const {
         auto [x0, x1] = node_coords();
         const LocalVectorT u = u_e.template head<num_dofs>();
         return KinematicPolicy::template evaluate<Dim>(frame0_, kinematic_state_, x0, x1, u);
     }
 
-    // As kinematics_of, also keeping the current frame for rotation_matrix().
+    /// As kinematics_of, and stores the current frame in frame_n_ for rotation() and length().
     KinematicsT kinematics(const Eigen::VectorXd& u_e) {
         auto k = kinematics_of(u_e);
         frame_n_ = k.frame;
         return k;
     }
 
-    // Local internal force f = ∫ Bᵀ σ ds for local DOFs u_loc.
+    /// Local internal force f_loc = Σ_g w_g det J_g B_gᵀ s(B_g u_loc) for the local DOFs u_loc,
+    /// with the committed internal variables of the sections.
     LocalVectorT local_force(const LocalVectorT& u_loc) {
         LocalVectorT f = LocalVectorT::Zero();
         const auto ngp = geometry_->num_points();
@@ -191,8 +217,9 @@ private:
         return f;
     }
 
-    // Local tangent ∫ Bᵀ C_t B ds and, for geometrically nonlinear kinematics,
-    // the local internal force the global tangent needs.
+    /// Local tangent K_T,loc = Σ_g w_g det J_g B_gᵀ D_g B_g at u_loc and, for a geometrically
+    /// nonlinear policy, the local internal force that its global tangent needs for K_σ. Under
+    /// a linear policy the returned force is zero.
     std::pair<KMatrixT, LocalVectorT> local_K_T(const LocalVectorT& u_loc) {
         KMatrixT K = KMatrixT::Zero();
         LocalVectorT f = LocalVectorT::Zero();
@@ -213,39 +240,40 @@ private:
         return {K, f};
     }
 
-    // 1D shape functions on [-1, 1].
-    // N₁(ξ) = (1−ξ)/2,  N₂(ξ) = (1+ξ)/2
+    /// Linear shape function of node 1 on [−1, 1], N₁(ξ) = (1 − ξ)/2 [-].
     static double N1(double xi) { return 0.5 * (1.0 - xi); }
+    /// Linear shape function of node 2 on [−1, 1], N₂(ξ) = (1 + ξ)/2 [-].
     static double N2(double xi) { return 0.5 * (1.0 + xi); }
 
-    // dN/dξ
+    /// dN₁/dξ = −1/2 [-].
     static constexpr double dN1_dxi() { return -0.5; }
+    /// dN₂/dξ = +1/2 [-].
     static constexpr double dN2_dxi() { return  0.5; }
 
-    // dN/ds = (dN/dξ) / (ds/dξ) = (dN/dξ) · (2/L₀): the local linear element is
-    // defined on the reference length, also in the corotational formulation.
+    /// dN₁/ds = (dN₁/dξ)(2/L₀) [1/L]. The local linear element is defined on the reference
+    /// length, also in the corotational formulation.
     double dN1_ds() const { return dN1_dxi() * 2.0 / frame0_.length; }
+    /// dN₂/ds = (dN₂/dξ)(2/L₀) [1/L].
     double dN2_ds() const { return dN2_dxi() * 2.0 / frame0_.length; }
 
 
-    // ── B matrix (LOCAL coordinates) ────────────────────────────────────
-    //
-    // Maps local DOFs → generalized strains at parametric coordinate ξ.
-    //
-    // 2D (3 strains × 6 DOFs):
-    //   [ dN₁/ds    0      0    dN₂/ds    0      0   ]  ε  = du/ds
-    //   [   0        0    dN₁/ds   0       0    dN₂/ds]  κ  = dθ/ds
-    //   [   0      dN₁/ds  -N₁    0     dN₂/ds  -N₂  ]  γ  = dv/ds − θ
-    //
-    // 3D (6 strains × 12 DOFs):
-    //     ux₁  uy₁  uz₁  θx₁   θy₁   θz₁  ux₂  uy₂  uz₂  θx₂   θy₂   θz₂
-    // ε : dN₁   0    0    0     0     0      dN₂   0    0    0     0     0
-    // κy:  0    0    0    0    dN₁    0       0    0    0    0    dN₂    0
-    // κz:  0    0    0    0     0    dN₁      0    0    0    0     0    dN₂
-    // γy:  0   dN₁   0    0     0   -N₁      0   dN₂   0    0     0   -N₂
-    // γz:  0    0   dN₁   0    N₁    0       0    0   dN₂   0    N₂    0
-    // φ':  0    0    0   dN₁    0     0       0    0    0   dN₂    0     0
-
+    /// Local strain–displacement matrix B(ξ), mapping the local DOFs to the generalized
+    /// strains at the natural coordinate ξ; entries [1/L] and [-].
+    ///
+    /// 2D (3 strains × 6 DOFs):
+    ///   [ dN₁/ds    0      0    dN₂/ds    0      0   ]  ε  = du/ds
+    ///   [   0        0    dN₁/ds   0       0    dN₂/ds]  κ  = dθ/ds
+    ///   [   0      dN₁/ds  -N₁    0     dN₂/ds  -N₂  ]  γ  = dv/ds − θ
+    ///
+    /// 3D (6 strains × 12 DOFs):
+    ///       ux₁  uy₁  uz₁  θx₁   θy₁   θz₁  ux₂  uy₂  uz₂  θx₂   θy₂   θz₂
+    ///   ε : dN₁   0    0    0     0     0      dN₂   0    0    0     0     0
+    ///   κy:  0    0    0    0    dN₁    0       0    0    0    0    dN₂    0
+    ///   κz:  0    0    0    0     0    dN₁      0    0    0    0     0    dN₂
+    ///   γy:  0   dN₁   0    0     0   -N₁      0   dN₂   0    0     0   -N₂
+    ///   γz:  0    0   dN₁   0    N₁    0       0    0   dN₂   0    N₂    0
+    ///   θx':  0    0    0   dN₁    0     0       0    0    0   dN₂    0     0
+    /// where dN_I stands for dN_I/ds.
     BMatrixT B_local(double xi) const {
         BMatrixT B = BMatrixT::Zero();
 
@@ -270,7 +298,7 @@ private:
             B(2, 5) = dn1;                             // κ_z = dθ_z/ds
             B(3, 1) = dn1;  B(3, 5) = -n1;            // γ_y = du_y/ds − θ_z
             B(4, 2) = dn1;  B(4, 4) =  n1;            // γ_z = du_z/ds + θ_y
-            B(5, 3) = dn1;                             // φ'  = dθ_x/ds
+            B(5, 3) = dn1;                             // θ_x' = dθ_x/ds
 
             // Node 2 block (cols 6..11)
             B(0, 6)  = dn2;
@@ -285,8 +313,9 @@ private:
 
 public:
 
-    // ── Extract element DOFs from PETSc vector ──────────────────────────
-
+    /// Global element DOFs u_e [L, rad] read from a local PETSc vector, in node order.
+    ///
+    /// \param u_local  local (ghosted) PETSc vector of the model DOFs, not owned
     Eigen::VectorXd gather(Vec u_local) const {
         ensure_dof_cache();
         const auto n = static_cast<PetscInt>(dof_indices_.size());
@@ -297,29 +326,46 @@ public:
 
     // ── Topology queries (FiniteElement interface) ───────────────────────
 
+    /// Number of nodes of the cell, 2.
     constexpr auto num_nodes()              const noexcept { return geometry_->num_nodes(); }
+    /// Number of integration points (sections) of the cell's rule.
     constexpr auto num_points() const noexcept -> std::size_t { return geometry_->num_points(); }
+    /// DMPlex point id of the cell.
     constexpr auto plex_id()               const noexcept { return geometry_->plex_id(); }
 
+    /// Declares ndof DOFs at every node of the cell, before the model numbers the DOFs.
     constexpr void declare_dofs() noexcept {
         for (std::size_t i = 0; i < num_nodes(); ++i)
             geometry_->node(i).set_num_dof(ndof);
     }
 
-    // ── Section access ──────────────────────────────────────────────────
+    // ── Section and frame access ────────────────────────────────────────
 
+    /// Constitutive sites, one per integration point in rule order.
     auto& sections() noexcept { return sections_; }
+    /// Constitutive sites, one per integration point in rule order.
     const auto& sections() const noexcept { return sections_; }
+    /// Cell of the element.
     const auto& geometry() const noexcept { return *geometry_; }
 
+    /// Chord length of the last evaluated configuration [L]: L₀ under SmallRotation, the
+    /// current chord length under Corotational. internal_force, K_T and commit update it,
+    /// also at trial configurations.
     double length() const noexcept { return frame_n_.length; }
+    /// Rotation R of the last evaluated configuration; row i is the local axis e_i in global
+    /// components [-].
     const auto& rotation() const noexcept { return frame_n_.R; }
+    /// Reference frame (R₀, L₀).
     const auto& reference_frame() const noexcept { return frame0_; }
+    /// Frame of the last evaluated configuration (R, length).
     const auto& current_frame()   const noexcept { return frame_n_; }
 
-    // ── FE² coupling: homogenized tangent injection ─────────────────
+    // ── FE² coupling: homogenized section response ──────────────────
 
-    /// Override a single section integration point tangent.
+    /// Sets the homogenized tangent D_hom of the section at integration point gp, see
+    /// MaterialSection::override_tangent.
+    ///
+    /// \throws std::out_of_range  when gp ≥ num_points()
     void override_tangent(
         std::size_t gp,
         const Eigen::Matrix<double, num_components, num_components>& D_hom)
@@ -327,7 +373,11 @@ public:
         sections_.at(gp).override_tangent(D_hom);
     }
 
-    /// Override section forces at a single integration point with reference strain.
+    /// Sets the homogenized resultants f_hom of the section at integration point gp and the
+    /// generalized strain strain_ref at which they were computed, see
+    /// MaterialSection::override_forces.
+    ///
+    /// \throws std::out_of_range  when gp ≥ num_points()
     void override_forces(
         std::size_t gp,
         const Eigen::Vector<double, num_components>& f_hom,
@@ -336,19 +386,29 @@ public:
         sections_.at(gp).override_forces(f_hom, strain_ref);
     }
 
+    /// Removes the homogenized overrides of the section at integration point gp.
+    ///
+    /// \pre gp < num_points() (checked by at(); a failure terminates, since the function is
+    ///      noexcept)
     void clear_overrides(std::size_t gp) noexcept {
         sections_.at(gp).clear_overrides();
     }
 
+    /// True when the section at integration point gp has a homogenized tangent override.
+    ///
+    /// \pre gp < num_points() (checked by at(); a failure terminates, since the function is
+    ///      noexcept)
     [[nodiscard]] bool has_override(std::size_t gp) const noexcept {
         return sections_.at(gp).has_override();
     }
 
+    /// Natural coordinate ξ_g ∈ [−1, 1] of integration point gp [-].
     [[nodiscard]] double xi(std::size_t gp) const {
         return geometry_->xi(gp)[0];
     }
 
-    /// Average generalized strain (midpoint ξ=0) from global DOF vector.
+    /// Generalized strain at ξ = 0 for the configuration in u_local, which is the element
+    /// average of the linear interpolation.
     [[nodiscard]] Eigen::Vector<double, num_components>
     midpoint_strain(Vec u_local) const {
         auto u_loc = local_dofs(u_local);
@@ -356,12 +416,14 @@ public:
         return sv.components();
     }
 
-    // Local DOFs of the configuration in u_local (the frame is computed from
-    // it, so the result does not depend on the last evaluation).
+    /// Local DOFs u_loc of the configuration in u_local [L, rad]. The frame is computed from
+    /// u_local at the committed kinematic state, so the result does not depend on the last
+    /// evaluation.
     LocalVectorT local_dofs(Vec u_local) const {
         return kinematics_of(gather(u_local)).local;
     }
 
+    /// Generalized strain B(ξ) u_loc at the natural coordinate ξ for the local DOFs u_loc.
     strain_type strain_at(
         double xi,
         const Eigen::Vector<double, num_dofs>& u_loc) const
@@ -371,6 +433,7 @@ public:
         return strain;
     }
 
+    /// Generalized strain at integration point gp for the local DOFs u_loc.
     strain_type point_strain(
         std::size_t gp,
         const Eigen::Vector<double, num_dofs>& u_loc) const
@@ -379,6 +442,8 @@ public:
         return strain_at(xi[0], u_loc);
     }
 
+    /// Section resultants at integration point gp for the local DOFs u_loc, with the committed
+    /// internal variables and the active overrides; nothing changes.
     auto point_resultants(
         std::size_t gp,
         const Eigen::Vector<double, num_dofs>& u_loc) const
@@ -386,6 +451,7 @@ public:
         return sections_[gp].stress(point_strain(gp, u_loc));
     }
 
+    /// Local translation of the axis at ξ, N₁ u₁ + N₂ u₂ of the local nodal translations [L].
     Eigen::Vector<double, Dim> local_translation(
         double xi,
         const Eigen::Vector<double, num_dofs>& u_loc) const
@@ -406,13 +472,15 @@ public:
         return u;
     }
 
-    /// Global displacement at parametric coordinate xi.
+    /// Global displacement of the axis at ξ, the linear interpolation of the global nodal
+    /// translations [L]; the third component is zero in 2D.
     ///
-    /// For small-rotation kinematic policy this equals R^T · u_local(xi).
-    /// For corotational policy this reconstructs the total displacement
-    /// (rigid + deformational) from the global element DOFs stored in
-    /// the PETSc local vector, so that elements remain connected in VTK
-    /// warp visualization.
+    /// Under SmallRotation it equals R₀ᵀ local_translation(ξ). Under Corotational it is the
+    /// total displacement (rigid and deformational), so that warped output of adjacent
+    /// elements stays connected.
+    ///
+    /// \param xi             natural coordinate ξ [-]
+    /// \param u_petsc_local  local PETSc vector of the model DOFs, not owned
     Eigen::Vector3d global_displacement(
         double xi,
         Vec u_petsc_local) const
@@ -432,6 +500,8 @@ public:
         return u_glob;
     }
 
+    /// Local rotation at ξ, the linear interpolation of the local nodal rotations [rad]; in 2D
+    /// only the component about the out-of-plane axis is nonzero.
     Eigen::Vector3d local_rotation(
         double xi,
         const Eigen::Vector<double, num_dofs>& u_loc) const
@@ -451,12 +521,13 @@ public:
         return theta;
     }
 
-    // ── Element stiffness matrix (elastic) ──────────────────────────────
-    //
-    //  K = ∫ Bᵀ C B ds in the local frame, mapped to global by the kinematic
-    //  policy at the reference configuration (u = 0). C is the tangent of the
-    //  virgin sections, and the nodal rotations of earlier commits do not enter.
+    // ── Linear stiffness ────────────────────────────────────────────────
 
+    /// Linear element stiffness K in global components.
+    ///
+    /// K_loc = Σ_g w_g det J_g B_gᵀ D₀ B_g uses the tangent D₀ of the virgin sections, and the
+    /// policy maps it to global components at the reference configuration (u = 0) with an
+    /// empty kinematic state, so the nodal rotations of earlier commits do not enter.
     KMatrixT K() {
         const auto [x0, x1] = node_coords();
         const auto k = KinematicPolicy::template evaluate<Dim>(
@@ -474,32 +545,49 @@ public:
         return KinematicPolicy::template global_tangent<Dim>(k, K_loc, LocalVectorT::Zero());
     }
 
+    /// Adds K() into the global matrix model_K at the DOFs of the element.
+    ///
+    /// \param model_K  assembled PETSc matrix, not owned
     void add_K(Mat& model_K) {
         ensure_dof_cache();
         auto K_e = K();
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(model_K, dof_indices_, K_e));
     }
 
-    // ── Standalone-vector interface (for DynamicAnalysis parallel assembly) ──
+    // ── Element vectors and matrices without PETSc writes ───────────────
 
+    /// Global DOF indices of the element in node order, for callers that assemble the results
+    /// of internal_force and K_T themselves.
     const std::vector<PetscInt>& dofs() {
         ensure_dof_cache();
         return dof_indices_;
     }
 
+    /// Global internal force f of the element for the global element DOFs u_e [F, F·L].
+    ///
+    /// The policy maps f_loc to global components. The frame of u_e becomes the current
+    /// frame.
     Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e) {
         const auto k = kinematics(u_e);
         return KinematicPolicy::template global_force<Dim>(k, local_force(k.local));
     }
 
+    /// Global tangent K_T of the element for the global element DOFs u_e.
+    ///
+    /// The policy maps K_T,loc to global components and, when it is geometrically nonlinear,
+    /// adds K_σ from f_loc. The frame of u_e becomes the current frame.
     Eigen::MatrixXd K_T(const Eigen::VectorXd& u_e) {
         const auto k = kinematics(u_e);
         const auto [K_loc, f_loc] = local_K_T(k.local);
         return KinematicPolicy::template global_tangent<Dim>(k, K_loc, f_loc);
     }
 
-    // ── Nonlinear element operations ────────────────────────────────────
+    // ── Nonlinear element operations (FiniteElement interface) ──────────
 
+    /// Adds internal_force(u_e) into f_local at the DOFs of the element.
+    ///
+    /// \param u_local  local PETSc vector of the model DOFs, not owned
+    /// \param f_local  local PETSc vector of the internal forces, not owned
     void add_internal_force(Vec u_local, Vec f_local) {
         const LocalVectorT f = internal_force(gather(u_local));
         ensure_dof_cache();
@@ -507,14 +595,18 @@ public:
                                         dof_indices_.data(), f.data(), ADD_VALUES));
     }
 
+    /// Adds K_T(u_e) into J_mat at the DOFs of the element.
+    ///
+    /// \param u_local  local PETSc vector of the model DOFs, not owned
+    /// \param J_mat    assembled tangent (Jacobian) matrix, not owned
     void add_K_T(Vec u_local, Mat J_mat) {
         const KMatrixT K_e = K_T(gather(u_local));
         ensure_dof_cache();
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(J_mat, dof_indices_, K_e));
     }
 
-    // Commits the section states at the converged configuration and then the
-    // history of the kinematic policy.
+    /// Commits the converged configuration in u_local: every section commits and stores its
+    /// generalized strain, and then the kinematic policy commits its history.
     void commit(Vec u_local) {
         const Eigen::VectorXd u_e = gather(u_local);
         const auto k = kinematics(u_e);
@@ -530,28 +622,34 @@ public:
         KinematicPolicy::template commit<Dim>(kinematic_state_, u);
     }
 
+    /// Restores the last committed state of every section. The kinematic history changes only
+    /// in commit, so it needs no restore.
     void revert() {
         for (auto& section : sections_) {
             section.revert();
         }
     }
 
-    // ── Mass matrix (for dynamic analysis) ───────────────────────────
+    // ── Mass (dynamic analysis) ─────────────────────────────────────────
 
+    /// Sets the mass density ρ [F·T²/L⁴].
     void set_density(double rho) noexcept { density_ = rho; }
+    /// Mass density ρ [F·T²/L⁴].
     [[nodiscard]] double density() const noexcept { return density_; }
 
-    /// Consistent mass matrix for a 2-node beam.
-    /// M_e = ρA·L · ∫₀¹ Nᵀ N ds  (translational DOFs)
-    ///     + ρI·L · ∫₀¹ Nᵀ N ds  (rotational DOFs, lumped as ρA·L·r²)
+    /// Consistent translational mass matrix of the element in global components.
     ///
-    /// Simplified: lumped translational mass (1/2 ρAL per node) with
-    /// a consistent interpolation for off-diagonal coupling.
+    ///     M = Tᵀ (Σ_g ρ A w_g det J_g N_gᵀ N_g) T,   T = blkdiag(R₀, R₀, ...),
+    /// where N_g interpolates the nodal translations at ξ_g and A is the area that the first
+    /// section reports. The rotational DOFs carry no inertia. The result is zero when ρ ≤ 0 or
+    /// the section reports no area. The sum uses the rule of the cell, which integrates NᵀN
+    /// exactly only with two or more points; a one-point rule gives ρ A L₀/4 for every pair of
+    /// nodes in each direction, a singular matrix.
     KMatrixT consistent_mass() const {
         KMatrixT M_e = KMatrixT::Zero();
         if (density_ <= 0.0) return M_e;
 
-        // Cross-section area from the section constitutive model
+        // Area of the cross section from the first section law.
         const auto snap = sections_[0].snapshot();
         const double A = snap.beam ? snap.beam->area : 0.0;
         if (A <= 0.0) return M_e;
@@ -567,8 +665,7 @@ public:
             const double n1 = N1(xi);
             const double n2 = N2(xi);
 
-            // Build N matrix: maps nodal DOFs to translational velocities
-            // For beam mass, we consider translational inertia only.
+            // Interpolation of the nodal translations; the rotational columns stay zero.
             Eigen::Matrix<double, Dim, num_dofs> N_mat =
                 Eigen::Matrix<double, Dim, num_dofs>::Zero();
 
@@ -584,11 +681,14 @@ public:
             M_e += density_ * A * w * dm * (N_mat.transpose() * N_mat);
         }
 
-        // Transform to global coordinates
+        // Rotation to global components with the reference frame.
         auto T = fall_n::kin::beam::SmallRotation::transformation<Dim>(frame0_.R);
         return T.transpose() * M_e * T;
     }
 
+    /// Adds consistent_mass() into the global mass matrix M; nothing when it is zero.
+    ///
+    /// \param M  assembled PETSc mass matrix, not owned
     void add_mass(Mat M) {
         ensure_dof_cache();
         auto M_e = consistent_mass();
@@ -596,10 +696,19 @@ public:
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(M, dof_indices_, M_e));
     }
 
-    // ── Constructors ────────────────────────────────────────────────────
+    // ── Construction ────────────────────────────────────────────────────
 
+    /// A beam needs a cell and a section law.
     Beam() = delete;
 
+    /// Builds the element on a 2-node line cell with one copy of section_material per
+    /// integration point, and computes the reference frame.
+    ///
+    /// Places the integration points of the cell (ids from 0) when the cell has not placed
+    /// them yet, and binds each section to its point.
+    ///
+    /// \param geometry          cell of the element, not owned; it must outlive the element
+    /// \param section_material  section law copied into every section
     Beam(fall_n::mesh::Cell<Dim>* geometry, material_type section_material)
         : geometry_{geometry}
     {
@@ -616,18 +725,17 @@ public:
         compute_frame();
     }
 
+    /// Destroys the sections; the cell is not touched.
     ~Beam() = default;
 
-}; // BeamElement
+};
 
 
-// ── FiniteElement concept verification ──────────────────────────────────────
+// The 2D and 3D Timoshenko beams with the default kinematics model FiniteElement.
 
-// 2D Timoshenko beam
 static_assert(FiniteElement<Beam<fall_n::mat::Timoshenko2D, 2>>,
     "BeamElement<TimoshenkoBeam2D, 2> must satisfy FiniteElement");
 
-// 3D Timoshenko beam
 static_assert(FiniteElement<Beam<fall_n::mat::Timoshenko3D, 3>>,
     "BeamElement<TimoshenkoBeam3D, 3> must satisfy FiniteElement");
 

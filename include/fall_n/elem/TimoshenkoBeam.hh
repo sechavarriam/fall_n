@@ -1,54 +1,11 @@
 #pragma once
 
-// =============================================================================
-//  TimoshenkoBeamN<N, BeamPolicy, AsmPolicy>  — N-node Timoshenko beam
-// =============================================================================
-//
-//  N-node isoparametric Timoshenko beam with mixed interpolation:
-//  the transverse shear strains are interpolated with a REDUCED Lagrange
-//  basis (order p-1) evaluated at the (N-1) section stations supplied by the
-//  bound 1D quadrature rule, while
-//  all other generalized strains (axial, bending, torsion) use the FULL
-//  N-node Lagrange basis (order p = N-1).
-//
-//  This is the 1D analogue of MITC for shells (Bathe, Finite Element
-//  Procedures, §5.4.2): the assumed-strain field for shear avoids locking
-//  as the element becomes slender.
-//
-//  Template parameters:
-//    N           — number of element nodes (≥ 2)
-//    BeamPolicy  — TimoshenkoBeam3D  (BeamMaterial<6, 3>)
-//    AsmPolicy   — assembly::DirectAssembly or assembly::CondensedAssembly
-//
-//  Geometry:
-//    - Supports curved beams: the isoparametric mapping and Jacobian come
-//      from ElementGeometry<3> with LagrangeElement<3, N>.
-//    - Integration: (N-1) beam-axis stations supplied by the geometry
-//      quadrature. The current reference path uses Gauss-Legendre, but
-//      Lobatto and Radau families are admissible as long as the geometry
-//      exposes exactly N-1 stations.
-//
-//  DOFs per node: 6  (u, v, w, θx, θy, θz) — always 3D.
-//
-//  Generalized strains (6 components, LOCAL coordinates):
-//    [0]  ε    = du_x/ds        — axial strain
-//    [1]  κ_y  = dθ_y/ds        — curvature about local y
-//    [2]  κ_z  = dθ_z/ds        — curvature about local z
-//    [3]  γ_y  = du_y/ds − θ_z  — shear strain y  (REDUCED interpolation)
-//    [4]  γ_z  = du_z/ds + θ_y  — shear strain z  (REDUCED interpolation)
-//    [5]  φ'   = dθ_x/ds        — twist rate
-//
-//  Mixed interpolation strategy:
-//    - ε, κ_y, κ_z, φ' : standard N-node shape functions h_i(ξ)
-//       → dh_i/ds = (dh_i/dξ) / (ds/dξ)    where ds/dξ = ‖J(ξ)‖
-//    - γ_y, γ_z : evaluated at the (N-1) tying points delivered by the
-//      active beam-axis quadrature, then
-//       interpolated using the reduced (N-2)-order Lagrange basis h̄_j(ξ)
-//       built on those station coordinates.
-//
-//  The element satisfies the FiniteElement concept for Model and NLAnalysis.
-//
-// =============================================================================
+/// \file
+/// elem::TimoshenkoBeam, the N-node isoparametric Timoshenko beam element in 3D with mixed
+/// interpolation: full Lagrange basis for axial strain, curvatures and twist, and transverse
+/// shear tied at the N − 1 integration stations and interpolated with the reduced basis, one
+/// MaterialSection per station, small rotations, consistent or lumped mass [Timoshenko1921],
+/// [bathe2014_FiniteElementProcedures], [Hughes2000_FEMlinearStaticDynamic].
 
 #include <array>
 #include <cstddef>
@@ -73,6 +30,34 @@
 
 namespace fall_n::elem {
 
+/// N-node isoparametric Timoshenko beam element in 3D with mixed interpolation of the
+/// transverse shear; models FiniteElement.
+///
+/// The axis is the isoparametric map of an N-node Lagrange line cell, so ds/dξ = ‖J(ξ)‖ may
+/// vary along the element. Every node has the DOFs (u, v, w, θ_x, θ_y, θ_z). In the element
+/// frame, with (·)' = d(·)/ds, the generalized strains are [Timoshenko1921]
+///     [0] ε = u_x',  [1] κ_y = θ_y',  [2] κ_z = θ_z',
+///     [3] γ_y = u_y' − θ_z,  [4] γ_z = u_z' + θ_y,  [5] θ_x'.
+/// ε, κ_y, κ_z and θ_x' use the full basis h_I of order p = N − 1, h_I' = (dh_I/dξ)/(ds/dξ).
+/// γ_y and γ_z are evaluated at the N − 1 stations ξ_j of the cell's quadrature rule (the
+/// tying points) and interpolated with the Lagrange basis h̄_j of order N − 2 built on them,
+///     γ(ξ) = Σ_j h̄_j(ξ) γ(ξ_j),
+/// the one-dimensional counterpart of the MITC shells, which removes shear locking as the
+/// element becomes slender [bathe2014_FiniteElementProcedures],
+/// [Hughes2000_FEMlinearStaticDynamic].
+/// Since the element integrates at the same stations and h̄_j(ξ_k) = δ_jk, its stiffness equals
+/// that of the displacement-based element integrated with N − 1 points. The rule may be
+/// Gauss–Legendre, Gauss–Lobatto or Gauss–Radau, provided it has exactly N − 1 points.
+///
+/// Kinematics are small rotations: the frame R is computed once at the element center and the
+/// local DOFs are u_loc = T u, with no geometric stiffness. Known limitation: for a curved cell
+/// the strains are taken in the single frame of the center, so the split into axial and
+/// transverse components is exact only where the axis is parallel to e₁.
+///
+/// \tparam N           number of nodes, N ≥ 2
+/// \tparam BeamPolicy  section constitutive space with six generalized strains (default
+///                     mat::Timoshenko3D)
+/// \tparam AsmPolicy   assembly policy; the element stores an instance and does not call it
 template <std::size_t N,
           typename BeamPolicy  = fall_n::mat::Timoshenko3D,
           typename AsmPolicy   = assembly::DirectAssembly>
@@ -81,49 +66,70 @@ class TimoshenkoBeam {
 
     // ========================= Constants & Types =============================
 
-    static constexpr std::size_t dim           = 3; // always 3D
-    static constexpr std::size_t num_components   = BeamPolicy::strain_type::num_components; // 6
+    /// Spatial dimension, always 3.
+    static constexpr std::size_t dim           = 3;
+    /// Generalized strain components per section, 6.
+    static constexpr std::size_t num_components   = BeamPolicy::strain_type::num_components;
+    /// DOFs per node, 6: (u, v, w, θ_x, θ_y, θ_z).
     static constexpr std::size_t ndof = 6;
+    /// Number of nodes N.
     static constexpr std::size_t n_nodes       = N;
+    /// DOFs of the element, 6N.
     static constexpr std::size_t num_dofs    = ndof * N;
-    static constexpr std::size_t n_gp          = N - 1; // section stations / tying points
+    /// Number of integration stations and shear tying points, N − 1.
+    static constexpr std::size_t n_gp          = N - 1;
 
+    /// Generalized strain of the section, (ε, κ_y, κ_z, γ_y, γ_z, θ_x').
     using strain_type   = typename BeamPolicy::StateVariableT;
+    /// Owning type-erased section law.
     using material_type        = fall_n::Material<BeamPolicy>;
+    /// Constitutive site of one station.
     using section_type = MaterialSection<BeamPolicy, dim>;
 
+    /// Strain–displacement matrix B, 6 × 6N.
     using BMatrixT = Eigen::Matrix<double, num_components, num_dofs>;
+    /// Element stiffness or mass matrix, 6N × 6N.
     using KMatrixT = Eigen::Matrix<double, num_dofs,  num_dofs>;
+    /// Element transformation matrix T, 6N × 6N.
     using TMatrixT = Eigen::Matrix<double, num_dofs,  num_dofs>;
 
-    // Reduced Lagrange basis for transverse shear — (N-1) points, order (N-2)
+    /// Reduced Lagrange basis of the transverse shear: N − 1 points, order N − 2.
     using ShearBasis = fall_n::math::LagrangeBasis1D<n_gp>;
 
     // ========================= Data ==========================================
 
+    /// Cell of the element (an N-node line): nodes, DOFs and quadrature rule. Non-owning.
     fall_n::mesh::Cell<dim>*          geometry_;
+    /// One constitutive site per station, in rule order.
     std::vector<section_type>  sections_{};
 
+    /// Instance of the assembly policy; no member uses it.
     [[no_unique_address]] AsmPolicy assembly_;
 
-    // Element local frame (rotation matrix: rows = e₁, e₂, e₃)
+    /// Element frame R; its rows are the local axes e₁, e₂, e₃ in global components.
     Eigen::Matrix3d R_ = Eigen::Matrix3d::Identity();
 
-    // Reduced basis for transverse shear (built on the active section stations)
+    /// Reduced basis h̄_j of the transverse shear, built on the stations of the cell's rule.
     ShearBasis shear_basis_{};
 
-    // ── DOF index cache ─────────────────────────────────────────────────
+    // DOF index cache, mutable so that const queries can read element displacements.
 
+    /// Global DOF indices of the element in node order, filled on first use.
     mutable std::vector<PetscInt> dof_indices_;
+    /// True when dof_indices_ is filled.
     mutable bool                  dofs_cached_{false};
+    /// Mass density ρ [F·T²/L⁴]; zero means that the element has no mass.
     double                        density_{0.0};
+    /// Mass representation that mass_matrix() and add_mass() use.
     Lumping  lumping_{Lumping::consistent};
 
+    /// Fills dof_indices_ when it is not filled yet.
     void ensure_dof_cache() const noexcept {
         if (dofs_cached_) return;
         collect_dof_indices();
     }
 
+    /// Fills dof_indices_ with the DOF indices of every node, in node order.
     void collect_dof_indices() const noexcept {
         dof_indices_.clear();
         dof_indices_.reserve(num_dofs);
@@ -133,21 +139,23 @@ class TimoshenkoBeam {
         dofs_cached_ = true;
     }
 
+    /// Marks dof_indices_ stale so that the next use refills it; no member calls it.
     void invalidate_dof_cache() noexcept { dofs_cached_ = false; }
 
     // ========================= Local frame ===================================
-    //
-    // For curved beams, the local frame is computed at the element center
-    // (ξ = 0). The tangent e₁ follows the curve, e₃ is chosen from a
-    // reference direction, and e₂ completes the right-hand triad.
 
+    /// Computes the element frame R at the center ξ = 0 of the reference configuration.
+    ///
+    /// e₁ = J(0)/‖J(0)‖ is the tangent of the axis, e₂ = (r × e₁)/‖r × e₁‖ with the reference
+    /// vector r = global Z, or global X when |e₁ · Z| > 0.99, and e₃ = e₁ × e₂, so e₃ lies in
+    /// the plane of e₁ and r.
     void compute_frame() noexcept {
         const std::array<double, 1> center = {0.0};
         auto J = geometry_->jacobian(center); // 3×1
 
         Eigen::Vector3d e1 = J.col(0).normalized();
 
-        // Reference vector: global Z unless beam is nearly vertical
+        // Reference vector: global Z unless the axis is nearly vertical.
         Eigen::Vector3d ref_vec = Eigen::Vector3d::UnitZ();
         if (std::abs(e1.dot(ref_vec)) > 0.99)
             ref_vec = Eigen::Vector3d::UnitX();
@@ -161,10 +169,9 @@ class TimoshenkoBeam {
     }
 
     // ========================= Transformation matrix =========================
-    //
-    //  T = blkdiag(T_node, T_node, …, T_node)   (N blocks)
-    //  T_node = blkdiag(R, R)  (6×6: translations + rotations)
 
+    /// Transformation T = blkdiag(T_node, ..., T_node) with T_node = blkdiag(R, R) (N blocks of
+    /// 6 × 6), so that u_loc = T u for translations and rotations.
     TMatrixT transformation_matrix() const {
         TMatrixT T = TMatrixT::Zero();
 
@@ -182,24 +189,18 @@ class TimoshenkoBeam {
     }
 
     // ========================= B matrix ======================================
-    //
-    //  6 × (6·N) matrix at parametric coordinate ξ.
-    //
-    //  Rows 0 (ε), 1 (κ_y), 2 (κ_z), 5 (φ'):
-    //    use FULL basis dh_i/ds = geometry_->dH_dx(i, 0, ξ) / ds_dxi
-    //
-    //  Rows 3 (γ_y), 4 (γ_z):
-    //    use REDUCED basis — the shear strain at ξ is interpolated from
-    //    values at Gauss tying points:
-    //      γ_y(ξ) = Σ_j  h̄_j(ξ) · γ_y(ξ_j)
-    //    where γ_y(ξ_j) = Σ_i [ dh_i/ds(ξ_j) · u_y_i  −  h_i(ξ_j) · θ_z_i ]
-    //
-    //    So the B matrix rows for shear at ξ are:
-    //      B_shear_y(c+1) = Σ_j h̄_j(ξ) · dh_i/ds(ξ_j)     (u_y)
-    //      B_shear_y(c+5) = Σ_j h̄_j(ξ) · (−h_i(ξ_j))      (θ_z)
-    //
-    //    Similarly for γ_z.
 
+    /// Local strain–displacement matrix B(ξ), 6 × 6N, with the mixed interpolation.
+    ///
+    /// Rows 0 (ε), 1 (κ_y), 2 (κ_z) and 5 (θ_x') use the full basis, h_I' = (dh_I/dξ)/(ds/dξ).
+    /// Rows 3 (γ_y) and 4 (γ_z) interpolate the values at the tying points ξ_j:
+    ///     γ_y(ξ) = Σ_j h̄_j(ξ) Σ_I [h_I'(ξ_j) u_y,I − h_I(ξ_j) θ_z,I]
+    ///     γ_z(ξ) = Σ_j h̄_j(ξ) Σ_I [h_I'(ξ_j) u_z,I + h_I(ξ_j) θ_y,I]
+    /// so the entries of node I in row 3 are Σ_j h̄_j(ξ) h_I'(ξ_j) (column of u_y) and
+    /// −Σ_j h̄_j(ξ) h_I(ξ_j) (column of θ_z), and similarly in row 4.
+    ///
+    /// \param xi      natural coordinate ξ [-]
+    /// \param ds_dxi  ds/dξ = ‖J(ξ)‖ at xi [L]
     BMatrixT B_local(double xi, double ds_dxi) const {
         BMatrixT B = BMatrixT::Zero();
 
@@ -219,13 +220,12 @@ class TimoshenkoBeam {
             B(1, c + 4) = dh_ds;
             // [2] κ_z = dθ_z/ds
             B(2, c + 5) = dh_ds;
-            // [5] φ'  = dθ_x/ds
+            // [5] θ_x' = dθ_x/ds
             B(5, c + 3) = dh_ds;
 
-            // For the full-basis part of shear, we also need h_I for the
-            // rotation coupling terms — but these are assembled below via
-            // the reduced interpolation.
-            (void)h_I; // used below
+            // h_I at ξ is not needed: the rotation terms of the shear rows use h_I at the
+            // tying points, in the loop below.
+            (void)h_I;
         }
 
         // ── Reduced-basis rows (transverse shear) ────────────────────────
@@ -263,8 +263,9 @@ class TimoshenkoBeam {
 
 public:
 
-    // ── Extract element DOFs from PETSc vector ──────────────────────────
-
+    /// Global element DOFs u_e [L, rad] read from a local PETSc vector, in node order.
+    ///
+    /// \param u_local  local (ghosted) PETSc vector of the model DOFs, not owned
     Eigen::VectorXd gather(Vec u_local) const {
         ensure_dof_cache();
         const auto n = static_cast<PetscInt>(dof_indices_.size());
@@ -275,24 +276,40 @@ public:
 
     // ── Topology queries (FiniteElement interface) ───────────────────────
 
+    /// Number of nodes of the cell, N.
     constexpr auto num_nodes()              const noexcept { return geometry_->num_nodes(); }
+    /// Number of stations (sections), N − 1; the constructor checks that the cell's rule has
+    /// as many points.
     constexpr auto num_points() const noexcept -> std::size_t { return n_gp; }
+    /// DMPlex point id of the cell.
     constexpr auto plex_id()               const noexcept { return geometry_->plex_id(); }
 
+    /// Declares 6 DOFs at every node of the cell, before the model numbers the DOFs.
     constexpr void declare_dofs() noexcept {
         for (std::size_t i = 0; i < num_nodes(); ++i)
             geometry_->node(i).set_num_dof(ndof);
     }
 
-    // ── Section access ──────────────────────────────────────────────────
+    // ── Section and frame access ────────────────────────────────────────
 
+    /// Constitutive sites, one per station in rule order.
     auto& sections() noexcept { return sections_; }
+    /// Constitutive sites, one per station in rule order.
     const auto& sections() const noexcept { return sections_; }
+    /// Cell of the element.
     const auto& geometry() const noexcept { return *geometry_; }
 
+    /// Element frame R; row i is the local axis e_i in global components [-].
     const auto& rotation() const noexcept { return R_; }
+    /// Reduced basis h̄_j of the transverse shear on the stations.
     const auto& shear_basis() const noexcept { return shear_basis_; }
 
+    // ── FE² coupling: homogenized section response ──────────────────
+
+    /// Sets the homogenized tangent D_hom of the section at station gp, see
+    /// MaterialSection::override_tangent.
+    ///
+    /// \throws std::out_of_range  when gp ≥ N − 1
     void override_tangent(
         std::size_t gp,
         const Eigen::Matrix<double, num_components, num_components>& D_hom)
@@ -300,6 +317,10 @@ public:
         sections_.at(gp).override_tangent(D_hom);
     }
 
+    /// Sets the homogenized resultants f_hom of the section at station gp and the generalized
+    /// strain strain_ref at which they were computed, see MaterialSection::override_forces.
+    ///
+    /// \throws std::out_of_range  when gp ≥ N − 1
     void override_forces(
         std::size_t gp,
         const Eigen::Vector<double, num_components>& f_hom,
@@ -308,24 +329,33 @@ public:
         sections_.at(gp).override_forces(f_hom, strain_ref);
     }
 
+    /// Removes the homogenized overrides of the section at station gp.
+    ///
+    /// \pre gp < N − 1 (checked by at(); a failure terminates, since the function is noexcept)
     void clear_overrides(std::size_t gp) noexcept {
         sections_.at(gp).clear_overrides();
     }
 
+    /// True when the section at station gp has a homogenized tangent override.
+    ///
+    /// \throws std::out_of_range  when gp ≥ N − 1
     [[nodiscard]] bool has_override(std::size_t gp) const {
         return sections_.at(gp).has_override();
     }
 
+    /// Natural coordinate ξ_g ∈ [−1, 1] of station gp [-].
     [[nodiscard]] double xi(std::size_t gp) const {
         return geometry_->xi(gp)[0];
     }
 
+    /// Local DOFs u_loc = T u_e of the configuration in u_local [L, rad].
     auto local_dofs(Vec u_local) const {
         Eigen::VectorXd u_e = gather(u_local);
         auto T = transformation_matrix();
         return (T * u_e).eval();
     }
 
+    /// Generalized strain B(ξ) u_loc at the natural coordinate ξ for the local DOFs u_loc.
     strain_type strain_at(
         double xi,
         const Eigen::Vector<double, num_dofs>& u_loc) const
@@ -337,6 +367,7 @@ public:
         return strain;
     }
 
+    /// Generalized strain at station gp for the local DOFs u_loc.
     strain_type point_strain(
         std::size_t gp,
         const Eigen::Vector<double, num_dofs>& u_loc) const
@@ -345,6 +376,8 @@ public:
         return strain_at(xi[0], u_loc);
     }
 
+    /// Section resultants at station gp for the local DOFs u_loc, with the committed internal
+    /// variables and the active overrides; nothing changes.
     auto point_resultants(
         std::size_t gp,
         const Eigen::Vector<double, num_dofs>& u_loc) const
@@ -352,6 +385,7 @@ public:
         return sections_[gp].stress(point_strain(gp, u_loc));
     }
 
+    /// Local translation of the axis at ξ, Σ_I h_I(ξ) u_I of the local nodal translations [L].
     Eigen::Vector3d local_translation(
         double xi,
         const Eigen::Vector<double, num_dofs>& u_loc) const
@@ -368,6 +402,7 @@ public:
         return u;
     }
 
+    /// Local rotation at ξ, Σ_I h_I(ξ) θ_I of the local nodal rotations [rad].
     Eigen::Vector3d local_rotation(
         double xi,
         const Eigen::Vector<double, num_dofs>& u_loc) const
@@ -384,11 +419,11 @@ public:
         return theta;
     }
 
-    // ── Element stiffness matrix ─────────────────────────────────────────
-    //
-    //  K_local = Σ_gp w · ‖J(ξ)‖ · Bᵀ(ξ) · D · B(ξ)
-    //  K_global = Tᵀ · K_local · T
+    // ── Linear stiffness ────────────────────────────────────────────────
 
+    /// Linear element stiffness K = Tᵀ K_loc T in global components, with
+    ///     K_loc = Σ_g w_g ‖J(ξ_g)‖ B(ξ_g)ᵀ D₀ B(ξ_g)
+    /// and the tangent D₀ of the virgin sections.
     KMatrixT K() {
         KMatrixT K_loc = KMatrixT::Zero();
 
@@ -407,16 +442,19 @@ public:
         return T.transpose() * K_loc * T;
     }
 
+    /// Adds K() into the global matrix model_K at the DOFs of the element.
+    ///
+    /// \param model_K  assembled PETSc matrix, not owned
     void add_K(Mat& model_K) {
         ensure_dof_cache();
         auto K_e = K();
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(model_K, dof_indices_, K_e));
     }
 
-    // ── Nonlinear element operations ─────────────────────────────────────
+    // ── Element vectors and matrices without PETSc writes ───────────────
 
-    // ── Standalone-vector interface (parallel assembly in NLAnalysis) ───
-
+    /// Global internal force f = Tᵀ Σ_g w_g ‖J(ξ_g)‖ B_gᵀ s(B_g T u_e) for the global element
+    /// DOFs u_e [F, F·L], with the committed internal variables of the sections.
     Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e) const {
         auto T = transformation_matrix();
         Eigen::Vector<double, num_dofs> u_loc = T * u_e;
@@ -440,6 +478,10 @@ public:
         return (T.transpose() * f_loc).eval();
     }
 
+    /// Global tangent K_T = Tᵀ (Σ_g w_g ‖J(ξ_g)‖ B_gᵀ D_g B_g) T for the global element DOFs
+    /// u_e, with the section tangents D_g at the strains of u_e; no geometric stiffness.
+    ///
+    /// \pre u_e.size() == 6N (checked by assert in debug builds)
     Eigen::MatrixXd K_T(const Eigen::VectorXd& u_e) const {
         assert(u_e.size() == num_dofs && "compute_tangent_stiffness_matrix: u_e size mismatch");
         auto T = transformation_matrix();
@@ -464,13 +506,19 @@ public:
         return (T.transpose() * K_loc * T).eval();
     }
 
+    /// Global DOF indices of the element in node order, for callers that assemble the results
+    /// of internal_force and K_T themselves.
     const std::vector<PetscInt>& dofs() {
         ensure_dof_cache();
         return dof_indices_;
     }
 
-    // ── PETSc-vector interface (direct assembly) ────────────────────────
+    // ── Nonlinear element operations (FiniteElement interface) ──────────
 
+    /// Adds internal_force(u_e) into f_local at the DOFs of the element.
+    ///
+    /// \param u_local  local PETSc vector of the model DOFs, not owned
+    /// \param f_local  local PETSc vector of the internal forces, not owned
     void add_internal_force(Vec u_local, Vec f_local) {
         Eigen::VectorXd u_e = gather(u_local);
         Eigen::VectorXd f_glob = internal_force(u_e);
@@ -480,6 +528,10 @@ public:
                      dof_indices_.data(), f_glob.data(), ADD_VALUES);
     }
 
+    /// Adds K_T(u_e) into J_mat at the DOFs of the element.
+    ///
+    /// \param u_local  local PETSc vector of the model DOFs, not owned
+    /// \param J_mat    assembled tangent (Jacobian) matrix, not owned
     void add_K_T(Vec u_local, Mat J_mat) {
         Eigen::VectorXd u_e = gather(u_local);
         Eigen::MatrixXd K_glob = K_T(u_e);
@@ -488,6 +540,8 @@ public:
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(J_mat, dof_indices_, K_glob));
     }
 
+    /// Commits the converged configuration in u_local: every section commits and stores its
+    /// generalized strain.
     void commit(Vec u_local) {
         Eigen::VectorXd u_e = gather(u_local);
         auto T = transformation_matrix();
@@ -507,27 +561,40 @@ public:
         }
     }
 
+    /// Restores the last committed state of every section.
     void revert() {
         for (auto& section : sections_) {
             section.revert();
         }
     }
 
-    // ── Constructors ────────────────────────────────────────────────────
+    // ── Mass (dynamic analysis) ─────────────────────────────────────────
 
+    /// Sets the mass density ρ [F·T²/L⁴].
     void set_density(double rho) noexcept { density_ = rho; }
+    /// Mass density ρ [F·T²/L⁴].
     [[nodiscard]] double density() const noexcept { return density_; }
 
+    /// Selects the mass representation of mass_matrix() and add_mass().
     void set_lumping(Lumping policy) noexcept
     {
         lumping_ = policy;
     }
 
+    /// Mass representation of mass_matrix() and add_mass(); consistent by default.
     [[nodiscard]] Lumping lumping() const noexcept
     {
         return lumping_;
     }
 
+    /// Consistent translational mass matrix of the element in global components.
+    ///
+    ///     M = Tᵀ (Σ_g ρ A w_g ‖J(ξ_g)‖ N_gᵀ N_g) T
+    /// where N_g interpolates the nodal translations with h_I(ξ_g) and A is the area that the
+    /// first section reports. The rotational DOFs carry no inertia. The result is zero when
+    /// ρ ≤ 0, there is no section or the section reports no area. The sum runs over the N − 1
+    /// stations, which does not integrate NᵀN exactly: in each direction the N × N block is a
+    /// sum of N − 1 rank-one terms, so the matrix is singular for every N.
     [[nodiscard]] KMatrixT consistent_mass() const {
         KMatrixT M_loc = KMatrixT::Zero();
         if (!(density_ > 0.0) || sections_.empty()) {
@@ -561,6 +628,10 @@ public:
         return T.transpose() * M_loc * T;
     }
 
+    /// Row-sum lumped mass: the diagonal matrix with M_ii = Σ_j M_ij of consistent_mass().
+    ///
+    /// Each translational entry is ρ A Σ_g w_g ‖J(ξ_g)‖ h_I(ξ_g), and the rotational entries
+    /// are zero.
     [[nodiscard]] KMatrixT row_sum_mass() const
     {
         const KMatrixT M_consistent = consistent_mass();
@@ -571,6 +642,14 @@ public:
         return M_lumped;
     }
 
+    /// Positive nodal lumped mass: the total mass ρ A L split among the nodes with trapezoidal
+    /// weights, on the three translational DOFs of each node.
+    ///
+    /// L = Σ_g w_g ‖J(ξ_g)‖ is the length of the axis by the rule of the cell. The weights are
+    /// 1/2 and 1/2 for N = 2; for N > 2 they are h/4 for nodes 0 and N − 1 and h/2 for the
+    /// others, h = 2/(N − 1), the trapezoidal rule on equally spaced nodes with nodes 0 and
+    /// N − 1 at the ends. Every nodal mass is positive. The rotational DOFs carry no inertia,
+    /// and the result is zero when ρ ≤ 0 or the section reports no area.
     [[nodiscard]] KMatrixT nodal_mass() const
     {
         KMatrixT M_lumped = KMatrixT::Zero();
@@ -626,6 +705,8 @@ public:
         return M_lumped;
     }
 
+    /// Mass matrix of the selected representation: consistent_mass(), row_sum_mass() or
+    /// nodal_mass() for Lumping::consistent, row_sum or nodal.
     [[nodiscard]] KMatrixT mass_matrix() const
     {
         switch (lumping_) {
@@ -639,6 +720,9 @@ public:
         return consistent_mass();
     }
 
+    /// Adds mass_matrix() into the global mass matrix M; nothing when it is zero.
+    ///
+    /// \param M  assembled PETSc mass matrix, not owned
     void add_mass(Mat M) {
         ensure_dof_cache();
         const auto M_e = mass_matrix();
@@ -648,8 +732,20 @@ public:
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(M, dof_indices_, M_e));
     }
 
+    // ── Construction ────────────────────────────────────────────────────
+
+    /// A beam needs a cell and a section law.
     TimoshenkoBeam() = delete;
 
+    /// Builds the element on an N-node line cell with one copy of section_material per
+    /// station, the reduced shear basis on the stations and the element frame.
+    ///
+    /// Places the integration points of the cell (ids from 0) when the cell has not placed
+    /// them yet, and binds each section to its point.
+    ///
+    /// \param geometry          cell of the element, not owned; it must outlive the element
+    /// \param section_material  section law copied into every section
+    /// \throws std::invalid_argument  when the rule of the cell does not have N − 1 points
     TimoshenkoBeam(fall_n::mesh::Cell<dim>* geometry, material_type section_material)
         : geometry_{geometry}
     {
@@ -658,14 +754,14 @@ public:
                 "TimoshenkoBeamN: geometry quadrature must use exactly N-1 integration points.");
         }
 
-        // Build reduced basis from the active beam-axis station coordinates.
+        // Reduced basis on the station coordinates of the rule.
         std::array<double, n_gp> gp_coords;
         for (std::size_t j = 0; j < n_gp; ++j)
             gp_coords[j] = geometry_->xi(j)[0];
 
         shear_basis_ = ShearBasis{gp_coords};
 
-        // Create one material section per active beam-axis station.
+        // One section per station.
         if (geometry_->integration_points().size() != n_gp) {
             geometry_->setup_integration_points(0);
         }
@@ -678,12 +774,13 @@ public:
         compute_frame();
     }
 
+    /// Destroys the sections; the cell is not touched.
     ~TimoshenkoBeam() = default;
 
-}; // TimoshenkoBeamN
+};
 
 
-// ── FiniteElement concept verification ──────────────────────────────────────
+// The 2-, 3- and 4-node elements with the default section model FiniteElement.
 
 static_assert(FiniteElement<TimoshenkoBeam<2>>,
     "TimoshenkoBeamN<2> must satisfy FiniteElement");
