@@ -950,7 +950,7 @@ run_reduced_rc_column_small_strain_continuum_case_result(
 
 [[nodiscard]] ReducedRCColumnContinuumConcreteProfileDetails
 describe_reduced_rc_column_continuum_concrete_profile(
-    const ReducedRCColumnContinuumRunSpec& spec) noexcept;
+    const ReducedRCColumnContinuumRunSpec& spec);
 
 [[nodiscard]] std::vector<table_cyclic_validation::StepRecord>
 run_reduced_rc_column_small_strain_continuum_case(

@@ -2180,7 +2180,7 @@ void write_host_probe_csv(
 [[nodiscard]] ReducedRCColumnContinuumConcreteProfileDetails
 make_concrete_profile_details(
     const ReducedRCColumnContinuumRunSpec& spec,
-    const mesh::BoxGrid* grid = nullptr) noexcept
+    const mesh::BoxGrid* grid = nullptr)
 {
     const auto host_mean_longitudinal_edge_mm =
         1.0e3 * spec.reference_spec.column_height_m /
@@ -2901,7 +2901,7 @@ extract_host_probe_records(
 
 ReducedRCColumnContinuumConcreteProfileDetails
 describe_reduced_rc_column_continuum_concrete_profile(
-    const ReducedRCColumnContinuumRunSpec& spec) noexcept
+    const ReducedRCColumnContinuumRunSpec& spec)
 {
     return make_concrete_profile_details(spec);
 }
