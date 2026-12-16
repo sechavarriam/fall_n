@@ -254,7 +254,7 @@ TEST_CASE("Timoshenko N=4 frame domain with Lobatto stations") {
         .num_stories  = 1,
         .story_height = 3.2,
         .slab_group   = "",
-        .frame        = fall_n::FrameCell::line4,
+        .frame        = fall_n::mesh::FrameCell::line4,
     });
 
     const std::size_t frame_elements =

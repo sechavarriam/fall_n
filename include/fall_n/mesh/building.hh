@@ -174,7 +174,7 @@ struct BuildingGrid {
 
 }  // namespace fall_n::mesh
 
-namespace fall_n {
+namespace fall_n::mesh {
 
 /// Line cell of the columns and beams that make_building creates.
 ///
@@ -184,7 +184,7 @@ namespace fall_n {
 /// the midpoint, for four-node Timoshenko beam elements.
 enum class FrameCell { line2, line4 };
 
-}  // namespace fall_n
+}  // namespace fall_n::mesh
 
 namespace fall_n::mesh {
 

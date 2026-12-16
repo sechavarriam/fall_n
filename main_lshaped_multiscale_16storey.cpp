@@ -2992,7 +2992,7 @@ int main(int argc, char* argv[]) {
         .cutout_y_start  = CUTOUT_Y_START,
         .cutout_y_end    = CUTOUT_Y_END,
         .cutout_above_story = CUTOUT_ABOVE,
-        .frame           = FrameCell::line4,
+        .frame           = mesh::FrameCell::line4,
     });
 
     std::println("  Plan          : {} bays X × {} bays Y, L-shape with cutout",
