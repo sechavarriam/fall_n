@@ -1,5 +1,12 @@
 #pragma once
 
+/// \file
+/// fall_n::NonlinearAnalysis, the nonlinear static analysis of a Model: it solves
+/// R(u) = f_int(u) − f_ext = 0 with a PETSc SNES, in one step or in increments of a control
+/// parameter p ∈ [0, 1], with bisection, adaptive increments, predictors and a list of solver
+/// profiles, and records each step in a StepReport [PETScUsersManual2026],
+/// [Crisfield1991_NLFEA_Vol1].
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -23,73 +30,103 @@
 #include <fall_n/solve/StepDirector.hh>
 #include <fall_n/solve/Steppable.hh>
 
-// =============================================================================
-//  NonlinearAnalysis — PETSc SNES-driven Newton-Raphson solver
-// =============================================================================
-//
-//  Solves the nonlinear equilibrium equation:
-//
-//      R(u) = f_int(u) − f_ext = 0
-//
-//  using PETSc's SNES (Scalable Nonlinear Equations Solver).
-//
-//  SNES handles:
-//    - Newton with line-search   (-snes_type newtonls)   [default]
-//    - Newton with trust-region  (-snes_type newtontr)
-//    - Convergence monitoring    (-snes_monitor -snes_converged_reason)
-//    - Jacobian verification     (-snes_test_jacobian)
-//    - Finite-difference Jacobian (-snes_fd)   [debugging only]
-//
-//  This class provides:
-//    - FormResidual:  R(u) = f_int(u) − f_ext
-//    - FormJacobian:  J(u) = K_t(u)  (tangent stiffness)
-//    - Incremental load stepping with convergence checking and
-//      automatic bisection on diverged steps
-//
-//  The constitutive response flows through the Strategy injected in
-//  each Material<>:
-//    element → material_point → Material<> → Strategy → relation
-//
-//  CONVERGENCE SAFETY:
-//    - solve() and solve_incremental() NEVER commit material state
-//      when SNES diverges.  This prevents corrupted internal variables
-//      from propagating to subsequent load steps.
-//    - solve_incremental() implements automatic bisection: when a load
-//      step diverges, the step is split into two half-steps and retried,
-//      up to a configurable maximum bisection depth.
-//    - Both functions return bool (true = all converged).
-//
-// =============================================================================
-
 namespace fall_n {
 
+/// Nonlinear static analysis of a Model, solved with a PETSc SNES.
+///
+/// Equilibrium. The unknown u holds the free degrees of freedom (a global vector of the DM);
+/// the local field that the elements see adds the prescribed values. The analysis solves
+///
+///     R(u) = f_int(u) − f_ext = 0 ,   with the Jacobian K_T(u) = ∂R/∂u ,
+///
+/// both assembled element by element [Crisfield1991_NLFEA_Vol1]. Each element computes its
+/// internal force from the stress σ of its material points and its tangent K_T,e from the
+/// material tangent D, which an inelastic law gives as its algorithmic consistent tangent
+/// [SimoTaylor1985_ConsistentTangent]. Optional hooks add coupling terms to R and K_T (the
+/// penalty ties of embedded bars, for one).
+///
+/// Solver profiles. Before each SNES attempt the analysis writes a solve::Profile into its
+/// SNES; the default is Newton with backtracking line search and a direct LU solve. An
+/// attempt is accepted when SNES converges, or when the solve::ResidualAcceptance rule of the
+/// profile admits it; otherwise the next profile of the list is tried, in the incremental
+/// path from the same start. The PETSc options database is read once, at construction, so
+/// its settings for the method, the tolerances, the KSP and PC types and the line search are
+/// replaced by the profiles.
+///
+/// Use. solve() takes the whole load in one step from u = 0. The incremental path
+/// (begin_incremental, then step, step_to or step_n; or solve_incremental) advances p from 0
+/// to 1 through a control law that models solve::Control (load control by default) and sets
+/// f_ext and the prescribed values for each p. A sub-increment whose profiles all fail is
+/// bisected up to max_bisections levels; with StepOptions on, a requested step is also cut
+/// back; a requested step that still fails is undone as a whole. Continuation kernels outside
+/// SNES (regularized Newton, energy minimization, bordered Newton) reuse the assembly through
+/// apply_control, assemble_residual, assemble_K_T, revert and accept.
+///
+/// Material history. With commit_rule() true, an accepted step commits the material state of
+/// every element. With false, it only copies the solution into the model, leaves the trial
+/// state, and the caller commits it with commit(). Every attempt of the incremental path
+/// starts by reverting the trial state to the committed one, so no trial state of a failed
+/// attempt survives.
+///
+/// Known limitations. An attempt that the small-residual rule accepts is committed and
+/// reported as converged although SNES reported divergence (StepReport::by_residual tells it
+/// apart). accept() commits the state an external kernel hands it and reports it as converged
+/// without checking its residual; see accept().
+///
+/// The analysis keeps a pointer to the model, which must outlive it (not checked). It is built
+/// in place and is neither copyable nor movable.
+///
+/// \tparam MaterialPolicy   constitutive space of the material; it fixes dim
+/// \tparam KinematicPolicy  kinematic formulation of the elements, kin::SmallStrain by default
+/// \tparam ndofs            degrees of freedom per node, MaterialPolicy::dim by default
+/// \tparam ElemPolicy       element storage policy of the Model, SingleElementPolicy or
+///                          MultiElementPolicy; by default a std::vector of elem::Continuum
 template <typename MaterialPolicy,
           typename KinematicPolicy = kin::SmallStrain,
           std::size_t ndofs = MaterialPolicy::dim,
           typename ElemPolicy = SingleElementPolicy<elem::Continuum<MaterialPolicy, ndofs, KinematicPolicy>>>
 class NonlinearAnalysis {
 public:
+    /// Compile-time tag of the solution route of this analysis, the incremental Newton route.
     using analysis_route_tag =
         solve::AnalysisRouteTag<solve::AnalysisRouteKind::nonlinear_incremental_newton>;
+    /// Solution route of this analysis, AnalysisRouteKind::nonlinear_incremental_newton.
     static constexpr solve::AnalysisRouteKind analysis_route_kind =
         solve::AnalysisRouteKind::nonlinear_incremental_newton;
+    /// Support record of the incremental Newton route, as solve/Route.hh declares it.
+    ///
+    /// It lists the support level, the evidence and the step-control capabilities.
     static constexpr solve::AnalysisRouteAuditScope analysis_route_audit_scope =
         solve::canonical_analysis_route_audit_scope(analysis_route_kind);
 
 private:
+    /// Model type that the analysis solves.
     using ModelT = Model<MaterialPolicy, KinematicPolicy, ndofs, ElemPolicy>;
+    /// Element type stored by the model.
     using ElementT = typename ModelT::element_type;
+    /// Spatial dimension of the material, MaterialPolicy::dim.
     static constexpr auto dim = MaterialPolicy::dim;
 
 public:
+    /// Model type that the analysis solves.
     using model_type = ModelT;
+    /// Element type stored by the model.
     using element_type = ElementT;
+    /// Solver profile type, solve::Profile.
     using NonlinearSolveProfile = solve::Profile;
+    /// Predictor kind, solve::Predictor.
     using IncrementPredictorKind = solve::Predictor;
+    /// Predictor settings, solve::PredictorOptions.
     using IncrementPredictorSettings = solve::PredictorOptions;
 
 private:
 
+    /// True when the element type offers the local kernel of the parallel assembly.
+    ///
+    /// The kernel is gather(u_local), which gives u_e, internal_force(u_e), which gives f_e,
+    /// K_T(u_e), which gives K_e, and dofs(), the global indices. The assembly then evaluates
+    /// the elements in parallel (util::parallel_for); otherwise it calls add_internal_force
+    /// and add_K_T of each element, one after the other.
     static constexpr bool has_local_kernel =
         requires (ElementT& elem, Vec u_local, const Eigen::VectorXd& u_e) {
             { elem.gather(u_local) } -> std::same_as<Eigen::VectorXd>;
@@ -98,149 +135,210 @@ private:
             elem.dofs();
         };
 
-    ModelT* model_{nullptr};
-    petsc::OwnedSNES snes_{};
+    ModelT* model_{nullptr};    ///< model being solved; not owned
+    petsc::OwnedSNES snes_{};   ///< nonlinear solver, created by the constructor
 
-    petsc::OwnedVec u_{};       // Global solution
-    petsc::OwnedVec r_{};   // Residual vector
-    petsc::OwnedVec f_ext_{};   // External forces (current load level)
-    petsc::OwnedMat K_{};       // Jacobian (tangent stiffness)
+    petsc::OwnedVec u_{};       ///< unknown u on the free degrees of freedom [L] (rotations [rad])
+    petsc::OwnedVec r_{};       ///< residual R that SNES evaluates into, in the units of R
+    petsc::OwnedVec f_ext_{};   ///< external force f_ext at the current p [F] (moments [F·L])
+    /// Global tangent stiffness K_T; SNES uses it as Jacobian and as preconditioning matrix.
+    petsc::OwnedMat K_{};
 
+    /// setup() has created the vectors, the matrix and the SNES callbacks.
     bool is_setup_{false};
 
-    // ─── Performance timing ───────────────────────────────────────
+    /// Wall-clock time of the stages "setup", "solve" and "commit" of solve().
     util::Timer timer_;
 
 public:
 
-    // ─── Step callback (optional) ─────────────────────────────────
-    //  Invoked after each converged load step in solve_incremental().
-    //  Arguments: (step_number, lambda, model_ref)
+    /// Record of one requested step, of solve() or of accept().
+    ///
+    /// It holds the interval, the work the step took, and the settings and outcome of its
+    /// last attempt.
+    ///
+    /// step(), step_to() and solve_incremental() reset it at the start of every requested step,
+    /// solve() at its start, and accept() replaces it. The last_solver_* fields copy the
+    /// profile of the last attempt and are not read back from PETSc, except the KSP reason and
+    /// iteration count, which come from the KSP of the SNES.
     struct StepReport {
-        double time_start{0.0};
-        double time_target{0.0};
-        double last_attempt_p_start{0.0};
-        double last_attempt_p_target{0.0};
-        int num_substeps{0};
-        int bisection_depth{0};
-        int num_iter{0};
-        int num_failures{0};
-        int num_attempts{0};
-        int last_snes_reason{0};
-        double last_function_norm{0.0};
-        std::string last_solver_profile_label{};
-        std::string last_solver_snes_type{};
+        double time_start{0.0};            ///< p at the start of the requested step [-]
+        double time_target{0.0};           ///< p requested for the step [-]
+        double last_attempt_p_start{0.0};  ///< start of the interval of the last attempt [-]
+        double last_attempt_p_target{0.0}; ///< end of the interval of the last attempt [-]
+        int num_substeps{0};      ///< accepted sub-increments (bisection halves, cut pieces)
+        int bisection_depth{0};   ///< deepest bisection level of any attempt; 0 without bisection
+        int num_iter{0};          ///< SNES iterations summed over the accepted sub-increments
+        int num_failures{0};      ///< sub-increments on which every profile failed
+        int num_attempts{0};      ///< profile attempts, accepted or not
+        int last_snes_reason{0};  ///< SNESConvergedReason of the last attempt
+        double last_function_norm{0.0}; ///< ‖R‖₂ at the end of the last attempt, units of R
+        std::string last_solver_profile_label{};   ///< Profile::label of the last attempt
+        std::string last_solver_snes_type{};       ///< SNES type of the last attempt
+        /// Line-search type of the last attempt; empty when the profile set none.
         std::string last_solver_linesearch_type{};
-        std::string last_solver_ksp_type{};
-        std::string last_solver_pc_type{};
+        std::string last_solver_ksp_type{};        ///< KSP type of the last attempt
+        std::string last_solver_pc_type{};         ///< PC type of the last attempt
+        /// KSP relative tolerance of the profile [-]; PETSC_DETERMINE: the PETSc default.
         double last_solver_ksp_rtol{PETSC_DETERMINE};
+        /// KSP absolute tolerance of the profile; PETSC_DETERMINE: the PETSc default.
         double last_solver_ksp_atol{PETSC_DETERMINE};
+        /// KSP divergence tolerance of the profile [-]; PETSC_DETERMINE: the PETSc default.
         double last_solver_ksp_dtol{PETSC_DETERMINE};
+        /// KSP iteration cap of the profile; PETSC_DETERMINE: the PETSc default.
         int last_solver_ksp_max_iterations{PETSC_DETERMINE};
+        /// KSPConvergedReason of the last linear solve of the last attempt.
         int last_solver_ksp_reason{0};
+        /// Iterations of the last linear solve of the last attempt.
         int last_solver_ksp_iterations{0};
+        /// Factorization ordering of the profile; empty: the PETSc choice.
         std::string last_solver_factor_mat_ordering_type{};
-        int last_solver_factor_levels{-1};
-        bool last_solver_factor_reuse_ordering{false};
-        bool last_solver_factor_reuse_fill{false};
-        int last_solver_pc_asm_overlap{-1};
+        int last_solver_factor_levels{-1};          ///< ILU/ICC fill levels; -1: the PETSc choice
+        bool last_solver_factor_reuse_ordering{false}; ///< profile reuses the ordering
+        bool last_solver_factor_reuse_fill{false};     ///< profile reuses the fill ratio
+        int last_solver_pc_asm_overlap{-1};          ///< ASM overlap; -1: the PETSc choice
+        /// Label of the ASM variant when the profile writes one; empty otherwise.
         std::string last_solver_pc_asm_type{};
-        std::string last_solver_petsc_options_prefix{};
-        std::string last_solver_pc_sub_ksp_type{};
-        std::string last_solver_pc_sub_pc_type{};
-        bool last_solver_ksp_reuse_preconditioner{false};
-        int last_solver_snes_lag_preconditioner{0};
-        int last_solver_snes_lag_jacobian{0};
+        std::string last_solver_petsc_options_prefix{}; ///< options prefix of the KSP
+        std::string last_solver_pc_sub_ksp_type{};   ///< KSP type of the ASM subdomains
+        std::string last_solver_pc_sub_pc_type{};    ///< PC type of the ASM subdomains
+        bool last_solver_ksp_reuse_preconditioner{false}; ///< profile reuses the preconditioner
+        int last_solver_snes_lag_preconditioner{0};  ///< preconditioner lag; 0: the PETSc setting
+        int last_solver_snes_lag_jacobian{0};        ///< Jacobian lag; 0: the PETSc setting
+        /// The step reached its target, also by small-residual acceptance or by accept().
         bool converged{false};
+        /// The last attempt was accepted by the small-residual rule (earlier ones not recorded).
         bool by_residual{false};
+        /// Limit on ‖R‖₂ that accepted the last attempt, units of R; 0 unless by_residual.
         double residual_limit{0.0};
     };
 
+    /// Settings of the adaptive increment of the incremental path.
+    ///
+    /// Off by default: a requested step is then tried whole, with bisection only. When on, a
+    /// requested step is split into sub-increments of size Δp (time_step()), clamped to
+    /// [min_dt, max_dt]. A sub-increment that fails after bisection is retried with its size
+    /// times cut_factor, at most max_cuts times per requested step. After a step, Δp grows by
+    /// grow_factor once easy_steps easy steps have come in a row, and after a hard step it
+    /// becomes the size of the last sub-increment. A step is easy when its SNES iterations per
+    /// accepted sub-increment are at most easy_iter, and hard when they are at least hard_iter
+    /// or when it needed a cut or a bisection.
     struct StepOptions {
-        bool enabled{false};
+        bool enabled{false};      ///< switch of the adaptive increment
+        /// Smallest Δp [-]; 0 selects Δp₀ · 2^−(max_bisections+3), and at least 1e-12.
         double min_dt{0.0};
-        double max_dt{0.0};
-        double cut_factor{0.5};
-        double grow_factor{1.25};
-        int max_cuts{8};
-        int easy_iter{6};
-        int hard_iter{12};
-        int easy_steps{2};
+        double max_dt{0.0};       ///< largest Δp [-]; 0 selects Δp₀ = 1 / num_steps
+        double cut_factor{0.5};   ///< factor on Δp after a failed sub-increment [-], in (0, 1)
+        double grow_factor{1.25}; ///< factor on Δp after easy_steps easy steps [-], above 1
+        int max_cuts{8};          ///< cutbacks allowed per requested step
+        int easy_iter{6};         ///< iterations per sub-increment at or below which a step is easy
+        int hard_iter{12};        ///< iterations per sub-increment at or above which it is hard
+        int easy_steps{2};        ///< easy steps in a row before Δp grows (at least 1 is used)
     };
 
 private:
 
+    /// Step callback: (number of steps taken, p, model), after every accepted requested step.
     using StepCallback = std::function<void(int, double, const ModelT&)>;
-    StepCallback step_callback_{};
+    StepCallback step_callback_{};   ///< step callback; empty for none
+    /// Failure callback, run when every profile failed on a sub-increment.
+    ///
+    /// Arguments: the model holding the failed iterate and the report so far.
     using FailureCallback =
         std::function<void(const ModelT&, const StepReport&)>;
-    FailureCallback failure_callback_{};
+    FailureCallback failure_callback_{};  ///< failure callback; empty for none
 
-    // ─── Observer protocol (optional) ─────────────────────────────
-    //  Structured alternative to StepCallback, supporting start/step/end
-    //  lifecycle events via the AnalysisObserver protocol.
+    /// Observer callbacks; each of on_start, on_step and on_end may be empty.
+    ///
+    /// on_start and on_end run around solve_incremental, on_step after every accepted step.
     solve::detail::Callbacks<ModelT> observer_{};
 
-    // ─── Single-step (incremental) state ──────────────────────────
-    //  Persisted between begin_incremental() and subsequent step() calls.
+    /// Type-erased control law (p, f_ref, f_ext, model).
+    ///
+    /// It sets f_ext and the prescribed values of the model for the control parameter p.
     using control_type = std::function<void(double, Vec, Vec, ModelT*)>;
-    control_type       apply_fn_{};
+    control_type       apply_fn_{};   ///< control law of begin_incremental; empty before
+    /// Reference external force f_ref [F] (moments [F·L]), copied by begin_incremental.
     petsc::OwnedVec f_ref_{};
-    double        time_{0.0};
-    int           step_{0};
-    double        dt_{0.0};
-    int           max_bisections_{4};
-    bool          active_{false};
+    double        time_{0.0};          ///< control parameter p reached [-]
+    int           step_{0};            ///< steps taken since begin_incremental
+    double        dt_{0.0};            ///< increment Δp of the next requested step [-]
+    int           max_bisections_{4};  ///< bisection levels allowed per sub-increment
+    bool          active_{false};      ///< begin_incremental has run
+    /// true: accepted steps commit the material state; false: they only update the model.
     bool          commit_rule_{true};
-    bool          log_{true};
-    StepOptions step_options_{};
-    double        dt0_{0.0};
-    int           easy_streak_{0};
+    bool          log_{true};          ///< print the step trace
+    StepOptions step_options_{};       ///< adaptive increment settings
+    double        dt0_{0.0};           ///< increment set by begin_incremental, Δp₀ [-]
+    int           easy_streak_{0};     ///< easy steps in a row
+    /// Persistent director of step_to and step_n; empty for none.
     solve::StepDirector<ModelT> director_{};
+    /// Profiles in the order they are tried; empty selects the default list.
     std::vector<NonlinearSolveProfile> profiles_{};
-    IncrementPredictorSettings predictor_{};
+    IncrementPredictorSettings predictor_{};  ///< predictor settings
+    /// u_prior: the solution at the start of the last accepted sub-increment.
     petsc::OwnedVec u_prior_{};
-    petsc::OwnedVec du_pred_{};
+    petsc::OwnedVec du_pred_{};  ///< work vector of the secant predictor, u_n − u_prior
+    /// Work vector of the tangent predictor: R(u_n), then the solution Δu.
     petsc::OwnedVec r_pred_{};
+    /// Work vector of the tangent predictor: the right-hand side −R(u_n).
     petsc::OwnedVec du_lin_{};
+    /// KSP of the tangent predictor, configured with the profile of the attempt.
     petsc::OwnedKSP ksp_pred_{};
-    double time_prior_{0.0};
-    bool has_previous_converged_u_{false};
+    double time_prior_{0.0};     ///< p_prior, the control parameter of u_prior [-]
+    bool has_previous_converged_u_{false};  ///< u_prior holds an accepted state
+    /// Report of the previous requested step, read by the adaptive-secant predictor.
     StepReport prior_report_{};
 
 public:
+    /// Copy of the state of the analysis and its model, for checkpoint() and restore().
+    ///
+    /// Every member is an owned copy. It does not hold the configuration (profiles,
+    /// predictor, step options, commit rule, callbacks, hooks, director), the control law and
+    /// f_ref, the initial increment Δp₀ or the easy-step streak: restore() leaves those as
+    /// they are.
     struct Checkpoint {
+        /// Model::checkpoint: displacement, prescribed values, loads, elements and materials.
         typename ModelT::checkpoint_type model{};
-        petsc::OwnedVec displacement{};
-        petsc::OwnedVec external_force{};
+        petsc::OwnedVec displacement{};       ///< copy of u; empty before setup()
+        petsc::OwnedVec external_force{};     ///< copy of f_ext; empty before setup()
+        /// Copy of u_prior; empty without secant history.
         petsc::OwnedVec prior_displacement{};
-        double time{0.0};
-        double prior_time{0.0};
-        int    num_steps{0};
-        double time_step{0.0};
-        int    max_bisections{0};
-        bool   active{false};
+        double time{0.0};          ///< control parameter p reached [-]
+        double prior_time{0.0};    ///< p of prior_displacement [-]
+        int    num_steps{0};       ///< steps taken since begin_incremental
+        double time_step{0.0};     ///< increment Δp of the next requested step [-]
+        int    max_bisections{0};  ///< bisection levels allowed per sub-increment
+        bool   active{false};      ///< begin_incremental had run
+        /// prior_displacement holds an accepted state.
         bool   has_previous_converged_displacement{false};
-        StepReport prior_report{};
+        StepReport prior_report{}; ///< report of the previous requested step
     };
 
+    /// Checkpoint type of the solve::Checkpointable concept.
     using checkpoint_type = Checkpoint;
 
 private:
 
-    // ─── Penalty coupling hooks (optional) ────────────────────────
-    //  Called after standard element assembly in FormResidual / FormJacobian
-    //  to inject additional coupling terms (e.g. penalty rebar coupling).
-    //    residual_hook_(u_local, f_int_local, dm)
-    //    jacobian_hook_(u_local, J_mat, dm)
+    /// Residual hook (u_local, f_int_local, dm), which adds coupling forces to f_int.
+    ///
+    /// It adds into the local internal-force vector after the elements and before the
+    /// scatter to the global residual.
     using ResidualHook = std::function<void(Vec, Vec, DM)>;
+    /// Global residual hook (u_local, R, dm), which adds terms to the global residual.
+    ///
+    /// It adds with ADD_VALUES, after the scatter and before f_ext is subtracted, for terms
+    /// whose scatter through the constraints is simpler on the free degrees of freedom. No
+    /// tangent hook matches it; the Jacobian hook adds its stiffness when there is one.
     using GlobalResidualHook = std::function<void(Vec, Vec, DM)>;
+    /// Jacobian hook (u_local, K_T, dm), which adds coupling stiffness before the assembly.
     using JacobianHook = std::function<void(Vec, Mat, DM)>;
-    ResidualHook residual_hook_{};
-    GlobalResidualHook global_residual_hook_{};
-    JacobianHook jacobian_hook_{};
-    StepReport report_{};
+    ResidualHook residual_hook_{};              ///< residual hook; empty for none
+    GlobalResidualHook global_residual_hook_{}; ///< global residual hook; empty for none
+    JacobianHook jacobian_hook_{};              ///< Jacobian hook; empty for none
+    StepReport report_{};                       ///< report of the current or last step
 
+    /// Prints a formatted trace on PETSC_COMM_WORLD (PetscPrintf) when the log is on.
     template <typename... Args>
     void trace(const char* format, Args&&... args) const
     {
@@ -252,6 +350,10 @@ private:
         }
     }
 
+    /// Smallest increment Δp [-] of the adaptive increment.
+    ///
+    /// 0 without StepOptions; min_dt when positive; otherwise Δp₀ · 2^−(max_bisections+3),
+    /// three halvings finer than bisection alone reaches, and at least 1e-12.
     [[nodiscard]] double min_time_step() const noexcept
     {
         if (!step_options_.enabled) {
@@ -266,6 +368,10 @@ private:
         return std::max(bisection_floor, 1.0e-12);
     }
 
+    /// Largest increment Δp [-] of the adaptive increment.
+    ///
+    /// 1 without StepOptions; max_dt when positive; otherwise Δp₀, or 1 before
+    /// begin_incremental.
     [[nodiscard]] double max_time_step() const noexcept
     {
         if (!step_options_.enabled) {
@@ -277,6 +383,11 @@ private:
         return dt0_ > 0.0 ? dt0_ : 1.0;
     }
 
+    /// Clamps an increment to [min_time_step(), max_time_step()] when StepOptions are on.
+    ///
+    /// Without StepOptions it returns the value unchanged.
+    ///
+    /// \pre min_time_step() ≤ max_time_step(), for std::clamp (not checked)
     [[nodiscard]] double clamp_time_step(double value) const noexcept
     {
         if (!step_options_.enabled) {
@@ -288,6 +399,9 @@ private:
             max_time_step());
     }
 
+    /// Forgets the predictor history and releases the predictor work vectors and KSP.
+    ///
+    /// The secant history and the previous report are cleared.
     void reset_predictor()
     {
         u_prior_ = petsc::OwnedVec{};
@@ -300,6 +414,10 @@ private:
         prior_report_ = StepReport{};
     }
 
+    /// Stores the start of an accepted sub-increment as the secant history (u_prior, p_prior).
+    ///
+    /// \param u_previous  solution at the start of the sub-increment; nothing happens when null
+    /// \param p_previous  its control parameter [-]
     void store_prior(Vec u_previous, double p_previous)
     {
         if (!u_previous) {
@@ -313,6 +431,16 @@ private:
         has_previous_converged_u_ = true;
     }
 
+    /// Tangent predictor: u = u_n + Δu with K_T(u_n) Δu = −R(u_n), R at the current f_ext.
+    ///
+    /// The residual and the tangent are evaluated through the SNES callbacks, so the hooks act
+    /// and the materials see u_n as a trial state; the linear solve uses the linear part of
+    /// the profile on a KSP of its own.
+    ///
+    /// \param current_state  u_n; nothing happens when null
+    /// \param profile        profile whose linear solver is used
+    /// \return true when u holds the prediction; false, with u = u_n, when R is zero or not
+    ///         finite (a domain error), the KSP diverged or Δu is zero
     bool predict_tangent(
         Vec current_state,
         const NonlinearSolveProfile& profile)
@@ -349,6 +477,7 @@ private:
         FALL_N_PETSC_CHECK(
             KSPSetOperators(ksp_pred_.get(), K_.get(), K_.get()));
 
+        // du_lin_ = −R(u_n) is the right-hand side; the solution Δu goes into r_pred_.
         FALL_N_PETSC_CHECK(VecCopy(r_pred_.get(), du_lin_.get()));
         FALL_N_PETSC_CHECK(VecScale(du_lin_.get(), -1.0));
         FALL_N_PETSC_CHECK(VecSet(r_pred_.get(), 0.0));
@@ -376,6 +505,25 @@ private:
         return true;
     }
 
+    /// Sets the initial guess u of an attempt over [p_current, p_target].
+    ///
+    /// The guess is u_n or the prediction that predictor() selects (solve::Predictor).
+    ///
+    /// The secant prediction is u = u_n + s (u_n − u_prior) with
+    /// s = min(clamp((p_target − p_n)/(p_n − p_prior), 0, max_scale), max_relative_increment_norm)
+    /// [Crisfield1991_NLFEA_Vol1]. No prediction is made when the predictor is off or none;
+    /// inside a bisection level with skip_bisection; for the secant kinds without secant
+    /// history (secant_tangent then uses the tangent); for adaptive_secant after a step that
+    /// had a failure or a bisection (skip_cutback) or more than hard_iter iterations per
+    /// accepted sub-increment; when either increment of p is at most 1e-14; or when s or
+    /// ‖u_n − u_prior‖ is zero.
+    ///
+    /// \param current_state    u_n, the solution at the start of the attempt
+    /// \param p_current        p_n [-]
+    /// \param p_target         end of the interval of the attempt [-]
+    /// \param bisection_level  bisection level of the attempt; 0 for a whole sub-increment
+    /// \param profile          profile of the attempt, for the linear solve of the tangent
+    /// \return true when u holds a prediction, false when u = u_n
     bool predict(Vec current_state,
                                     double p_current,
                                     double p_target,
@@ -477,6 +625,18 @@ private:
         return true;
     }
 
+    /// Sets Δp for the next requested step from the work of the one just accepted.
+    ///
+    /// Only with StepOptions on. The iterations per sub-increment are
+    /// num_iter / max(num_substeps, 1) of report(). A hard step (a cutback, a bisection, or at
+    /// least hard_iter iterations) sets Δp to the clamped size of its last sub-increment and
+    /// resets the streak. An easy step (at most easy_iter iterations) extends the streak; when
+    /// the streak reaches easy_steps, Δp becomes max(Δp, last) · grow_factor and the streak
+    /// restarts. Otherwise Δp becomes max(Δp, last). The result is always clamped.
+    ///
+    /// \param final_substep_size  size of the last accepted sub-increment [-]; it can be the
+    ///                            remainder up to the target, shorter than Δp
+    /// \param used_cutback        the step needed a cutback
     void adapt_time_step(
         double final_substep_size,
         bool used_cutback)
@@ -522,17 +682,28 @@ private:
         dt_ = clamp_time_step(std::max(dt_, final_substep_size));
     }
 
+    /// Profiles to try: profiles_, or the default list when it is empty.
     [[nodiscard]] const std::vector<NonlinearSolveProfile>&
     active_profiles() const noexcept
     {
         return solve::detail::active_profiles(profiles_);
     }
 
+    /// Writes a profile into the SNES (fall_n::apply_nonlinear_solve_profile).
     void apply_solve_profile_(const NonlinearSolveProfile& profile)
     {
         fall_n::apply_nonlinear_solve_profile(snes_.get(), profile);
     }
 
+    /// Records one attempt in report_.
+    ///
+    /// It counts the attempt and copies the settings of its profile, the reason and
+    /// iterations of the last KSP solve, the SNES reason, ‖R‖₂ and the verdict.
+    ///
+    /// \param profile     profile of the attempt
+    /// \param reason      SNES reason at the end of the attempt
+    /// \param norm        ‖R‖₂ at the end of the attempt, units of R
+    /// \param acceptance  verdict of assess_nonlinear_solve_attempt
     void record_attempt(
         const NonlinearSolveProfile& profile,
         SNESConvergedReason reason,
@@ -595,39 +766,36 @@ private:
             acceptance.residual_limit;
     }
 
-    // ─── SNES callback context ────────────────────────────────────
-
+    /// Context that SNES passes to FormResidual and FormJacobian; setup() fills it.
+    ///
+    /// It points into this analysis, which is why the analysis cannot be copied or moved.
     struct Context {
-        ModelT* model;
-        Vec     f_ext;
-        ResidualHook* residual_hook;
-        GlobalResidualHook* global_residual_hook;
-        JacobianHook* jacobian_hook;
+        ModelT* model;                            ///< model being solved; not owned
+        Vec     f_ext;                            ///< f_ext of the analysis; borrowed handle
+        ResidualHook* residual_hook;              ///< residual hook of the analysis
+        GlobalResidualHook* global_residual_hook; ///< global residual hook of the analysis
+        JacobianHook* jacobian_hook;              ///< Jacobian hook of the analysis
 
-        // Reusable scratch buffers for the local-vector assembly fast path
-        // (FormResidual / FormJacobian). Resized lazily on first use; capacity
-        // is preserved across SNES iterations to avoid heap thrash in the
-        // Newton hot path.
-        std::vector<Eigen::VectorXd> u_e{};
-        std::vector<Eigen::VectorXd> f_e{};
-        std::vector<Eigen::MatrixXd> K_e{};
-    } ctx_{};
+        // Scratch per element for the local-kernel assembly, resized on first use. The
+        // capacity is kept across SNES iterations, so the Newton loop does not reallocate.
+        std::vector<Eigen::VectorXd> u_e{};  ///< element displacements u_e
+        std::vector<Eigen::VectorXd> f_e{};  ///< element internal forces f_e
+        std::vector<Eigen::MatrixXd> K_e{};  ///< element tangents K_T,e
+    } ctx_{};  ///< context of the SNES callbacks
 
-    // ─── SNES callback: Residual  R(u) = f_int(u) − f_ext ────────
-    //
-    //  Called by SNES at each Newton iteration to evaluate the residual.
-    //  Internal forces f_int are assembled element-by-element, where
-    //  each element evaluates σ(ε) through the material's Strategy.
-    //
-    //  Assembly is parallelised in two phases:
-    //    Phase 1 — Extract element DOFs + compute f_e  (parallel, thread-safe)
-    //    Phase 2 — Inject f_e into PETSc local vector  (sequential, PETSc API)
-    //
-    //  A trial state outside a material's domain (fall_n::DomainError) is
-    //  reported to SNES as a domain error, so the line search shortens the
-    //  step. Called directly with snes == nullptr (evaluate_residual_at), the
-    //  DomainError reaches the caller.
-
+    /// SNES residual callback: R(u) = f_int(u) − f_ext into R_out (assemble_residual_).
+    ///
+    /// The body runs inside petsc::guard, so no exception unwinds through PETSc. A trial state
+    /// outside a material's domain (util::DomainError) is reported to SNES as a function domain
+    /// error, so the line search shortens the step or SNESSolve stops with
+    /// SNES_DIVERGED_FUNCTION_DOMAIN. Called with snes == nullptr (from assemble_residual), the
+    /// DomainError is kept, and the FALL_N_PETSC_CHECK of the caller raises it.
+    ///
+    /// \param snes      solver that receives a domain error; null when called directly
+    /// \param u_global  unknown u on the free degrees of freedom; not owned
+    /// \param R_out     residual, with the layout of u; not owned
+    /// \param ctx_ptr   the Context of this analysis
+    /// \return PETSC_SUCCESS, or PETSC_ERR_LIB when the body threw anything else
     static PetscErrorCode FormResidual(
         SNES snes, Vec u_global, Vec R_out, void* ctx_ptr)
     {
@@ -638,6 +806,16 @@ private:
         PetscFunctionReturn(status);
     }
 
+    /// Assembles R(u) = f_int(u) − f_ext into R_out.
+    ///
+    /// Stages: the local field, u scattered to the local vector plus the prescribed values;
+    /// the internal forces f_e of the elements into a local vector (in parallel with the local
+    /// kernel, one element at a time otherwise); the residual hook; the scatter to the global
+    /// vector; the global residual hook; the assembly of R_out; the subtraction of f_ext.
+    /// The local vectors go back to the DM also when an element throws.
+    ///
+    /// \throws util::DomainError or any other exception of an element or a hook, and
+    ///         petsc::Error when a PETSc call fails
     static void assemble_residual_(Context* ctx, Vec u_global, Vec R_out)
     {
         auto* model = ctx->model;
@@ -710,20 +888,21 @@ private:
           FALL_N_PETSC_CHECK(VecAXPY(R_out, -1.0, ctx->f_ext));
     }
 
-    // ─── SNES callback: Jacobian  J(u) = K_t(u) ──────────────────
-    //
-    //  Called by SNES to assemble the tangent stiffness matrix.
-    //  Each element evaluates C_t(ε) through the material's Strategy:
-    //    - ElasticUpdate: C_t = C_e (constant)
-    //    - InelasticUpdate: C_t = C_ep (algorithmic consistent tangent)
-    //
-    //  Assembly is parallelised in two phases:
-    //    Phase 1 — Extract DOFs + compute K_e  (parallel, thread-safe)
-    //    Phase 2 — Inject K_e into PETSc Mat   (sequential, PETSc API)
-    //
-    //  A fall_n::DomainError is reported as a SNES Jacobian domain error, as
-    //  for the residual.
-
+    /// SNES Jacobian callback: K_T(u) into J_mat (assemble_jacobian_).
+    ///
+    /// The body runs inside petsc::guard. A util::DomainError is reported to SNES as a
+    /// Jacobian domain error, after the matrix is assembled with what was inserted, so
+    /// SNESSolve stops with SNES_DIVERGED_JACOBIAN_DOMAIN. Only J_mat is filled: setup()
+    /// registers K_ as both the Jacobian and the preconditioning matrix, so P_mat is the same
+    /// matrix. Called with snes == nullptr (from assemble_K_T), the DomainError is kept, and
+    /// the FALL_N_PETSC_CHECK of the caller raises it.
+    ///
+    /// \param snes      solver that receives a domain error; null when called directly
+    /// \param u_global  unknown u on the free degrees of freedom; not owned
+    /// \param J_mat     tangent K_T to fill, with the layout of the DM; not owned
+    /// \param P_mat     preconditioning matrix; only assembled by the guard on a domain error
+    /// \param ctx_ptr   the Context of this analysis
+    /// \return PETSC_SUCCESS, or PETSC_ERR_LIB when the body threw anything else
     static PetscErrorCode FormJacobian(
         SNES snes, Vec u_global, Mat J_mat, Mat P_mat, void* ctx_ptr)
     {
@@ -734,6 +913,16 @@ private:
         PetscFunctionReturn(status);
     }
 
+    /// Assembles the tangent stiffness K_T(u) = ∂R/∂u into J_mat.
+    ///
+    /// The matrix is zeroed; each element adds its K_T,e, which it builds from the material
+    /// tangent D of its points (the elastic D with mat::ElasticUpdate, the algorithmic
+    /// consistent tangent with mat::InelasticUpdate) [SimoTaylor1985_ConsistentTangent]; the
+    /// Jacobian hook adds its terms; the matrix is assembled (MAT_FINAL_ASSEMBLY). Elements
+    /// with the local kernel are evaluated in parallel and inserted one after the other.
+    ///
+    /// \throws util::DomainError or any other exception of an element or a hook, and
+    ///         petsc::Error when a PETSc call fails
     static void assemble_jacobian_(Context* ctx, Vec u_global, Mat J_mat)
     {
         auto* model = ctx->model;
@@ -783,8 +972,13 @@ private:
         FALL_N_PETSC_CHECK(MatAssemblyEnd(J_mat, MAT_FINAL_ASSEMBLY));
     }
 
-    // ─── Commit material state after global convergence ─────────
-
+    /// Copies u into the model, adding the prescribed values.
+    ///
+    /// The displacement of the model becomes u scattered to the local vector plus the
+    /// prescribed values.
+    ///
+    /// It commits no material state and does not update the strains. The PETSc calls are not
+    /// checked.
     void sync_model() {
         DM dm = model_->dm();
 
@@ -800,6 +994,11 @@ private:
         DMRestoreLocalVector(dm, &u_local);
     }
 
+    /// Commits the material state of every element at u and copies u into the model.
+    ///
+    /// Each element receives the local field (u plus the prescribed values) in its commit().
+    /// The PETSc calls are not checked, and the local vector is not returned to the DM when
+    /// an element throws.
     void commit_materials() {
         DM dm = model_->dm();
 
@@ -818,15 +1017,11 @@ private:
         DMRestoreLocalVector(dm, &u_local);
     }
 
-    // ─── Revert material state after diverged step ───────────────
-    //
-    //  Explicitly reverts all element material states to the last
-    //  committed values.  Called when the bisection engine detects
-    //  SNES divergence.  This is a safety measure: constitutive
-    //  evaluations during failed Newton iterations may leave
-    //  trial-state buffers in an inconsistent state; revert
-    //  guarantees a clean slate for the next attempt.
-
+    /// Reverts the material state of every element to its last committed values.
+    ///
+    /// Constitutive evaluations of a failed Newton iteration can leave trial buffers in any
+    /// state; bisect_step calls this before every attempt and after a failed sub-increment,
+    /// and solve() after a failed solve, so that each attempt starts from the committed state.
     void revert_materials() {
         for (auto& element : model_->elements()) {
             element.revert();
@@ -835,15 +1030,34 @@ private:
 
 public:
 
+    /// Model that the analysis solves, as a non-owning pointer.
     auto model() const { return model_; }
+
+    /// Chooses whether accepted steps commit the material state.
+    ///
+    /// \param enabled  true (the default): every accepted step commits the material state of
+    ///                 every element and calls the step callbacks. false: an accepted step only
+    ///                 copies its solution into the model, the trial state stays uncommitted,
+    ///                 no step callback or observer on_step runs, and the caller commits with
+    ///                 commit(). As every attempt of the incremental path first reverts the
+    ///                 trial state, the sub-increments of a requested step are then not
+    ///                 committed between one another, and the material update of the step
+    ///                 spans it whole from the last committed state.
     void set_commit_rule(bool enabled) { commit_rule_ = enabled; }
+    /// True when accepted steps commit the material state; see set_commit_rule.
     [[nodiscard]] bool commit_rule() const noexcept { return commit_rule_; }
 
+    /// Commits the trial state of the materials at u; the manual commit of set_commit_rule(false).
+    ///
+    /// It also recomputes the strains of the material points.
     void commit() {
         commit_materials();
         model_->update_strains();
     }
 
+    /// Copy of the state of the analysis and of its model (see Checkpoint for what it holds).
+    ///
+    /// \return owned copies, independent of the analysis once the call returns
     [[nodiscard]] checkpoint_type checkpoint() const {
         checkpoint_type checkpoint;
 
@@ -883,6 +1097,15 @@ public:
         return checkpoint;
     }
 
+    /// Puts back a state made by checkpoint().
+    ///
+    /// It sets the analysis up if needed, reverts the trial state of the materials, copies
+    /// the vectors of the checkpoint (each one that exists on both sides), restores the step
+    /// counters, Δp, the secant history and the previous report, and finally the model
+    /// (Model::restore, which also recomputes the strains). The configuration is kept.
+    ///
+    /// \param checkpoint  copy taken from this analysis, or from one on the same model layout
+    ///                    (not checked)
     void restore(const checkpoint_type& checkpoint) {
         setup();
         revert_materials();
@@ -919,51 +1142,73 @@ public:
         model_->restore(checkpoint.model);
     }
 
-    /// Register a callback invoked after each converged load step.
-    /// Signature: void(int step, double lambda, const ModelT& model).
+    /// Sets the step callback; an empty function removes it.
+    ///
+    /// It runs after every accepted requested step when commit_rule() is true, with the steps
+    /// taken, the p reached and the model.
     void set_step_callback(StepCallback cb) { step_callback_ = std::move(cb); }
+    /// Sets the failure callback; an empty function removes it.
+    ///
+    /// It runs when every profile failed on a sub-increment, before the rollback, with the
+    /// model holding the failed iterate and the report so far.
     void set_failure_callback(FailureCallback cb) {
         failure_callback_ = std::move(cb);
     }
 
-    /// Register penalty coupling hooks called after standard element assembly.
+    /// Sets the residual hook (see ResidualHook); an empty function removes it.
     void set_residual_hook(ResidualHook hook) { residual_hook_ = std::move(hook); }
+    /// Sets the global residual hook (see GlobalResidualHook); an empty function removes it.
     void set_global_hook(GlobalResidualHook hook) {
         global_residual_hook_ = std::move(hook);
     }
+    /// Sets the Jacobian hook (see JacobianHook); an empty function removes it.
     void set_jacobian_hook(JacobianHook hook) { jacobian_hook_ = std::move(hook); }
 
-    /// Register a structured observer (start/step/end lifecycle).
-    /// Accepts any observer-like object (CompositeObserver, DynamicObserverList, etc.)
+    /// Sets an observer of the incremental path.
+    ///
+    /// on_start and on_end run around solve_incremental, and on_step after every accepted
+    /// step when commit_rule() is true.
+    ///
+    /// \tparam Obs  type with on_start(const ModelT&), on_step(const solve::StepEvent&,
+    ///              const ModelT&) and on_end(const ModelT&), such as solve::CompositeObserver
+    ///              or solve::DynamicObserverList (checked at compile time)
+    /// \param obs   observer, kept by reference; it must outlive the analysis or the next
+    ///              set_observer call (not checked)
     template <typename Obs>
     void set_observer(Obs& obs) {
         observer_ = solve::detail::make_callbacks<ModelT>(obs);
     }
 
-    /// Register an ObserverCallback directly.
+    /// Sets the observer callbacks directly; each of the three may be empty.
     void set_observer(solve::detail::Callbacks<ModelT> cb) {
         observer_ = std::move(cb);
     }
 
-    /// Raw SNES handle (non-owning). Exposed for tests that inspect the
-    /// solver object itself, for example its communicator.
+    /// Raw SNES handle, not owned by the caller.
+    ///
+    /// Exposed for tests that inspect the solver object itself, for example its communicator.
     SNES snes() const noexcept { return snes_.get(); }
 
-    /// Query SNES convergence reason after solve (positive = converged).
+    /// SNES reason of the last SNESSolve (positive: converged). The PETSc call is not checked.
     SNESConvergedReason converged_reason() const {
         SNESConvergedReason reason;
         SNESGetConvergedReason(snes_, &reason);
         return reason;
     }
 
-    /// Number of SNES iterations from the last solve.
+    /// SNES iterations of the last SNESSolve, of one attempt only.
+    ///
+    /// StepReport::num_iter sums the accepted sub-increments instead. The PETSc call is not
+    /// checked.
     PetscInt num_iter() const {
         PetscInt its;
         SNESGetIterationNumber(snes_, &its);
         return its;
     }
 
-    /// Euclidean norm of the last SNES residual vector, when available.
+    /// ‖R‖₂ of the residual vector that SNES holds, R at its last iterate, in the units of R.
+    ///
+    /// \return 0 before setup(); the PETSc calls are not checked
     double residual_norm() const {
         if (!snes_ || !r_) {
             return 0.0;
@@ -980,33 +1225,31 @@ public:
         return static_cast<double>(norm);
     }
 
-    /// Borrowed view of the current global unknown vector.
+    /// Borrowed handle of the unknown u, the global vector that SNES updates.
     ///
-    /// This is a solver-extension seam: second-generation continuation
-    /// policies can seed their own algebra from the exact vector that SNES
-    /// would otherwise update. The returned handle is non-owning and remains
-    /// valid only while this analysis object owns its PETSc storage.
+    /// Continuation kernels outside SNES seed their own algebra from it. The handle is not
+    /// owned and stays valid while the analysis lives. It sets the analysis up if needed.
     [[nodiscard]] Vec solution()
     {
         setup();
         return u_.get();
     }
 
-    /// Borrowed view of the current external-force vector in global algebra.
+    /// Borrowed handle of the external force f_ext at the current p, a global vector [F].
     [[nodiscard]] Vec external_force()
     {
         setup();
         return f_ext_.get();
     }
 
-    /// Borrowed view of the reusable tangent matrix used by SNES.
+    /// Borrowed handle of the tangent K_T that SNES fills and solves with.
     [[nodiscard]] Mat K_T()
     {
         setup();
         return K_.get();
     }
 
-    /// Clone the current global unknown vector.
+    /// Owned copy of the unknown u.
     [[nodiscard]] petsc::OwnedVec copy_solution()
     {
         setup();
@@ -1016,7 +1259,7 @@ public:
         return out;
     }
 
-    /// Allocate a global vector compatible with the SNES residual/unknowns.
+    /// Owned global vector with the layout of u, zero.
     [[nodiscard]] petsc::OwnedVec make_vector()
     {
         setup();
@@ -1026,7 +1269,9 @@ public:
         return out;
     }
 
-    /// Allocate a tangent matrix compatible with the active DMPlex layout.
+    /// Owned matrix with the layout of K_T (DMCreateMatrix), not assembled.
+    ///
+    /// It accepts nonzeros outside its preallocation.
     [[nodiscard]] petsc::OwnedMat make_K_T()
     {
         setup();
@@ -1037,9 +1282,12 @@ public:
         return out;
     }
 
-    /// Replace the current global unknown vector without committing material
-    /// state. This is useful when an external continuation kernel accepts a
-    /// correction and wants the standard analysis/model state to observe it.
+    /// Replaces u and copies it into the model, without commit or strain update.
+    ///
+    /// For an external continuation kernel that wants the model to show a correction it has
+    /// not accepted yet.
+    ///
+    /// \param source  global vector with the layout of u; not owned
     void set_solution(Vec source)
     {
         setup();
@@ -1047,13 +1295,16 @@ public:
         sync_model();
     }
 
-    /// Apply the stored incremental control law at a trial parameter value
-    /// without advancing p_done_ or committing constitutive history.
+    /// Applies the control law of begin_incremental at a trial p.
     ///
-    /// The control law is the same absolute law installed by
-    /// begin_incremental(...). For the XFEM reduced-column benchmark this means
-    /// the top-face Dirichlet drift and axial force split are evaluated exactly
-    /// as in the SNES path. This method deliberately does not call SNESSolve().
+    /// f_ext and the prescribed values of the model take their values at p.
+    ///
+    /// time() does not change, nothing is committed and SNESSolve is not called. The law is
+    /// the same absolute law the SNES path applies, so a kernel that calls this sees exactly
+    /// the loads and imposed displacements of the incremental path.
+    ///
+    /// \param p  control parameter [-]
+    /// \throws std::logic_error when begin_incremental has not run (checked)
     void apply_control(double p)
     {
         setup();
@@ -1066,14 +1317,16 @@ public:
         ctx_.f_ext = f_ext_;
     }
 
-    /// Evaluate R(u, p) with the same assembly path used by PETSc SNES.
+    /// Evaluates R(u) = f_int(u) − f_ext with the assembly that SNES uses.
     ///
-    /// The caller controls the current load/control parameter through
-    /// apply_incremental_control_parameter(...). No material state is committed
-    /// here; callers implementing trial continuation should checkpoint/rollback
-    /// around rejected states just as solve_incremental() does internally.
-    /// A trial state outside a material's domain throws fall_n::DomainError;
-    /// the continuation engines treat it as a failed step.
+    /// f_ext and the prescribed values are those that apply_control left. Nothing is
+    /// committed: a kernel that tries states checkpoints and restores around the ones it
+    /// rejects, as the incremental path does.
+    ///
+    /// \param u_global      unknown with the layout of u; not owned
+    /// \param residual_out  residual, same layout; not owned
+    /// \throws util::DomainError for a trial state outside a material's domain, which the
+    ///         continuation kernels treat as a failed step; petsc::Error when PETSc fails
     void assemble_residual(Vec u_global, Vec residual_out)
     {
         setup();
@@ -1081,8 +1334,11 @@ public:
             FormResidual(nullptr, u_global, residual_out, &ctx_));
     }
 
-    /// Evaluate K_t(u, p) with the same tangent assembly path used by SNES.
-    /// Throws fall_n::DomainError as evaluate_residual_at() does.
+    /// Evaluates K_T(u) with the assembly that SNES uses.
+    ///
+    /// \param u_global     unknown with the layout of u; not owned
+    /// \param tangent_out  matrix with the layout of K_T (make_K_T); not owned
+    /// \throws util::DomainError as assemble_residual does; petsc::Error when PETSc fails
     void assemble_K_T(Vec u_global, Mat tangent_out)
     {
         setup();
@@ -1090,20 +1346,37 @@ public:
             FormJacobian(nullptr, u_global, tangent_out, tangent_out, &ctx_));
     }
 
-    /// Expose rollback of non-committed trial material buffers to external
-    /// continuation drivers. This mirrors the safety step used after failed
-    /// SNES attempts.
+    /// Reverts the trial state of the materials to the last committed one.
+    ///
+    /// For external continuation kernels; the incremental path takes the same step after a
+    /// failed attempt.
     void revert()
     {
         revert_materials();
     }
 
-    /// Accept a solution produced by an external nonlinear kernel.
+    /// Accepts a solution that an external kernel computed, as the end of one step at p.
     ///
-    /// This is the commit seam used by bordered/mixed-control solvers that
-    /// reuse NonlinearAnalysis assembly but do not call SNESSolve(). The caller
-    /// is responsible for having applied the corresponding incremental control
-    /// parameter before acceptance.
+    /// The seam of the continuation kernels that reuse this assembly without SNESSolve:
+    /// solve::RegularizedNewton and the energy minimizer call it through their adapters. It
+    /// copies the solution into u and into the model, commits the material state when
+    /// commit_rule() is true, sets time() to accepted_p, counts one step, stores diagnostics
+    /// as report() and as the previous report, recomputes the strains and calls the step
+    /// callbacks (when commit_rule() is true).
+    ///
+    /// Known limitation: it checks neither the residual of accepted_solution nor
+    /// diagnostics.converged, and it sets converged to true. The regularized Newton
+    /// continuation also calls it for a state whose residual is only below its acceptance
+    /// floor (RegularizedOptions::accept_atol) and did not meet its convergence tolerances;
+    /// that state is committed and reported as converged. The secant history of the
+    /// predictor and the increment Δp do not change.
+    ///
+    /// \param accepted_solution  global vector with the layout of u; not owned
+    /// \param accepted_p         control parameter of the solution [-]
+    /// \param diagnostics        report of the kernel; time_target, last_attempt_p_target,
+    ///                           num_substeps (at least 1) and converged are overwritten
+    /// \pre the control law was applied at accepted_p (apply_control), so f_ext and the
+    ///      prescribed values match the solution (not checked)
     void accept(
         Vec accepted_solution,
         double accepted_p,
@@ -1128,8 +1401,15 @@ public:
         notify_step();
     }
 
-    // ─── Setup (call before solve, or called automatically) ──────
-
+    /// Creates the vectors and the matrix, assembles f_ext and registers the SNES callbacks.
+    ///
+    /// It runs once; each further call returns at once.
+    ///
+    /// f_ext is assembled here from Model::loads(), once: loads added to the model after the
+    /// first setup() do not reach f_ext, which from then on changes only through the control
+    /// law and restore(). Every public operation that needs the vectors calls it.
+    ///
+    /// \pre the model is set up (Model::setup) (not checked)
     void setup() {
         if (is_setup_) return;
 
@@ -1156,51 +1436,62 @@ public:
         is_setup_ = true;
     }
 
-    // ─── Single load step solve ─────────────────────────────────
-    //
-    //  Solves the nonlinear equilibrium R(u) = f_int(u) - f_ext = 0
-    //  in a single step from u = 0.
-    //
-    //  Returns:
-    //    true  — SNES converged; material state committed, model updated.
-    //    false — SNES diverged; u is left at the SNES output but material
-    //            state is NOT committed (prevents corruption).
-    //
-    //  After calling solve(), you can always query converged_reason()
-    //  and num_iterations() for diagnostics.
-
+    /// Report of the last solve(), requested step or accept().
     [[nodiscard]] const StepReport&
     report() const noexcept
     {
         return report_;
     }
 
+    /// Sets the solver profiles, tried in this order; an empty list selects the default.
+    ///
+    /// The default is Newton with backtracking line search and a direct LU solve.
     void set_profiles(std::vector<NonlinearSolveProfile> profiles)
     {
         profiles_ = std::move(profiles);
     }
 
+    /// Solver profiles as set; empty when the default list is in use.
     [[nodiscard]] const std::vector<NonlinearSolveProfile>&
     profiles() const noexcept
     {
         return profiles_;
     }
 
+    /// Sets the predictor of the incremental path (solve::PredictorOptions).
     void set_predictor(IncrementPredictorSettings settings)
     {
         predictor_ = settings;
     }
 
+    /// Predictor settings of the incremental path.
     [[nodiscard]] const IncrementPredictorSettings&
     predictor() const noexcept
     {
         return predictor_;
     }
 
-    /// Access the performance timer (read timing data after solve).
+    /// Timer of the stages "setup", "solve" and "commit" of solve().
+    ///
+    /// The incremental path does not time.
     const util::Timer& timer() const { return timer_; }
+    /// Timer of the stages of solve(), writable.
           util::Timer& timer()       { return timer_; }
 
+    /// Solves R(u) = 0 for the whole load in one step, starting from u = 0.
+    ///
+    /// The profiles are tried in order until one attempt is accepted. The first starts from
+    /// u = 0, and each following one starts from the iterate where the previous one stopped,
+    /// without reverting the material trial state in between. An accepted attempt commits the
+    /// material state (or only copies the solution, with commit_rule() false) and recomputes
+    /// the strains. When every profile fails, the material trial state is reverted, u keeps
+    /// the last SNES iterate, the displacement of the model is left as it was, and its
+    /// strains are recomputed from it. time(), num_steps(), the callbacks and the observer
+    /// are not involved. f_ext is used as it stands: the loads assembled by the first
+    /// setup(), or what an incremental run or apply_control left in it.
+    ///
+    /// \return true when an attempt was accepted, also by the small-residual rule (see
+    ///         report().by_residual); false otherwise
     bool solve() {
         timer_.start("setup");
         setup();
@@ -1230,7 +1521,7 @@ public:
         timer_.stop("solve");
 
         if (acceptance.accepted) {
-            // Converged — safe to commit
+            // Accepted (converged, or by the small-residual rule): commit
             timer_.start("commit");
             if (commit_rule_)
                 commit_materials();
@@ -1250,57 +1541,39 @@ public:
             return true;
         }
 
-        // Diverged — revert material state and do NOT commit
+        // Every profile failed: revert the material state, commit nothing
         revert_materials();
         trace(
             "  *** NonlinearAnalysis::solve() DIVERGED (reason=%d) ***\n",
             static_cast<int>(reason));
-        model_->update_strains();  // update for post-processing (u may be garbage)
+        model_->update_strains();  // strains of the displacement the model kept
         return false;
     }
 
-    // ─── Incremental stepping with automatic bisection ─────────
-    //
-    //  Advances the control parameter p from 0 to 1 in N equal steps.
-    //  The actual system state at each step is determined by the
-    //  injected IncrementalControlPolicy (default: LoadControl).
-    //
-    //    step k:  p = k/N      k = 1, ..., N
-    //             scheme.apply(p, f_full, f_ext, model)
-    //
-    //  At each step, SNES solves R(u) = f_int(u) - f_ext = 0 with the
-    //  previous converged u as the initial guess.
-    //
-    //  AUTOMATIC BISECTION (adaptive step-cutting):
-    //    When a step [p_prev → p_target] diverges, the algorithm:
-    //      1. Reverts u to the last converged state.
-    //      2. Restores the scheme to p_prev (absolute apply).
-    //      3. Splits the step into two half-steps:
-    //            [p_prev → p_mid]  then  [p_mid → p_target]
-    //      4. Retries each half, recursively up to max_bisections levels.
-    //
-    //  Returns:
-    //    true  — all steps converged (possibly after bisection).
-    //    false — at least one step failed even after max bisections.
-    //
-    //  Usage:
-    //    nl.solve_incremental(10);                     // LoadControl (default)
-    //    nl.solve_incremental(20, 4, LoadControl{});   // explicit
-    //    nl.solve_incremental(20, 4, DisplacementControl{42, 0, 0.01});
-    //    nl.solve_incremental(10, 4, make_control(my_lambda));
-
-    /// Backward-compatible overload (pure load control).
+    /// Incremental solve under load control, with solve::LoadControl.
     bool solve_incremental(int num_steps, int max_bisections = 4) {
         return solve_incremental(num_steps, max_bisections, solve::LoadControl{});
     }
 
-    /// Incremental solve with injectable control scheme.
+    /// Incremental solve of p from 0 to 1 in num_steps requested steps under a control law.
     ///
-    /// The control parameter p advances from 0 to 1 in num_steps equal
-    /// increments.  At each sub-step, scheme.apply(p, f_full, f_ext, model)
-    /// sets the system state (external forces, imposed displacements, etc.).
+    /// It calls begin_incremental, then the observer's on_start, then advances to
+    /// p_k = k / num_steps for k = 1, …, num_steps, and calls on_end. At each p the law sets
+    /// f_ext and the prescribed values, and SNES solves R(u) = 0 from the previous accepted
+    /// u [Crisfield1991_NLFEA_Vol1]. A sub-increment [p_a, p_b] whose profiles all fail is
+    /// undone and split into [p_a, p_m] and [p_m, p_b], p_m = (p_a + p_b)/2, recursively up to
+    /// max_bisections levels; with StepOptions on, the step is also cut back. The run stops at
+    /// the first requested step that still fails, which is undone as a whole.
     ///
-    /// CS must satisfy IncrementalControlPolicy<CS, ModelT>.
+    /// Examples: `solve_incremental(10)`; `solve_incremental(20, 4, solve::LoadControl{})`;
+    /// `solve_incremental(20, 4, solve::DisplacementControl{...})`;
+    /// `solve_incremental(10, 4, solve::make_control(law))`.
+    ///
+    /// \tparam CS            control law modeling solve::Control<CS, ModelT> (checked)
+    /// \param num_steps      number of requested steps; positive (not checked)
+    /// \param max_bisections bisection levels allowed per sub-increment
+    /// \param scheme         control law, moved into the analysis
+    /// \return true when every requested step was accepted
     template <typename CS>
     bool solve_incremental(int num_steps, int max_bisections, CS scheme) {
         static_assert(solve::Control<CS, ModelT>,
@@ -1348,25 +1621,22 @@ public:
 
 private:
 
-    // ─── Bisection engine (type-erased, single engine) ──────────
-    //
-    //  Attempts to advance the solution from p_current to p_target
-    //  using the stored apply_fn_ and f_full_ members (set by
-    //  begin_incremental). Both solve_incremental() and the single-step
-    //  API go through this one engine.
-    //
-    //  Algorithm:
-    //    1. Snapshot u.
-    //    2. apply_fn_(p_target, ...) → set system state, SNESSolve
-    //       through the profile cascade.
-    //    3. Converged → commit, record diagnostics, return true.
-    //    4. Diverged → revert u, revert material, apply_fn_(p_current).
-    //       Bisect: p_mid = (p_current + p_target) / 2, recurse.
-    //    5. budget == 0 → give up, return false.
-    //
-    //  The scheme's apply() is ABSOLUTE: no save/restore is needed
-    //  in the scheme itself — only p determines the system state.
-
+    /// Advances from p_current to p_target through the profile list, bisecting on failure.
+    ///
+    /// For each profile: revert the trial state, apply the control law at p_target, set the
+    /// initial guess (predict), write the profile, run SNESSolve, record the attempt. The first
+    /// accepted attempt commits (or only syncs, with commit_rule() false), stores the secant
+    /// history and adds its iterations to the report. When all fail: the failed iterate goes
+    /// into the model for the failure callback; then u, the trial state and the control law
+    /// return to p_current. With budget left, [p_current, p_target] is split at its midpoint
+    /// and each half is advanced with one level less; a failed first half stops the recursion.
+    /// The halves already accepted stay committed; advance_to undoes them on failure.
+    ///
+    /// \param p_current        start of the interval; the analysis is at this p [-]
+    /// \param p_target         end of the interval [-]
+    /// \param bisections_left  bisection levels still allowed
+    /// \param bisection_level  depth of this call; 0 for a whole sub-increment
+    /// \return true when the whole interval was accepted
     bool bisect_step(double p_current, double p_target,
                             int bisections_left,
                             int bisection_level = 0)
@@ -1433,9 +1703,9 @@ private:
             }
         }
 
-        // Capture the failed trial state before rollback so validation audits
-        // can inspect the exact section/fiber configuration that exhausted
-        // the current continuation slice.
+        // Put the failed trial state into the model before the rollback, so that the
+        // failure callback can inspect the section and fiber state that exhausted this
+        // sub-increment.
         sync_model();
         if (failure_callback_) {
             failure_callback_(*model_, report_);
@@ -1485,6 +1755,9 @@ private:
         return true;
     }
 
+    /// Calls the step callback and the observer's on_step, when commit_rule() is true.
+    ///
+    /// They receive the step count, p and u.
     void notify_step()
     {
         if (commit_rule_ && step_callback_) {
@@ -1500,6 +1773,19 @@ private:
         }
     }
 
+    /// Advances one requested step, from time() to requested_target clamped to [time(), 1].
+    ///
+    /// It takes a checkpoint first. Without StepOptions the whole interval goes to
+    /// bisect_step. With them, it advances in sub-increments of the clamped Δp and, when one
+    /// fails, retries it with its size times cut_factor (at most max_cuts times, never below
+    /// min_time_step, and only while the clamped size still shrinks). A step that still
+    /// fails is undone as a whole (restore) and reported not converged. A step that succeeds
+    /// counts one step, adapts Δp (adapt_time_step), becomes the previous report, calls the
+    /// step callbacks and recomputes the strains.
+    ///
+    /// \param requested_target  p to reach [-]
+    /// \return true when the step was accepted; false when it failed or when the clamped
+    ///         target is not more than 1e-14 past time()
     bool advance_to(double requested_target)
     {
         constexpr double tol = 1.0e-14;
@@ -1571,22 +1857,24 @@ private:
 
 public:
 
-    // =================================================================
-    //  Single-Step API (incremental)
-    // =================================================================
-
-    /// Initialize the incremental stepping state.
-    ///
-    /// Must be called before step() / step_to() / step_n().
-    /// Sets up the SNES solver, zeroes the solution, captures the
-    /// reference force vector, and stores the control scheme.
-    ///
-    /// After begin_incremental(), call step() or step_to(p) to advance.
+    /// Starts the incremental path under load control, with solve::LoadControl.
     void begin_incremental(int num_steps, int max_bisections = 4) {
         begin_incremental(num_steps, max_bisections, solve::LoadControl{});
     }
 
-    /// Initialize incremental stepping with an injectable control scheme.
+    /// Starts the incremental path: p = 0, Δp = 1 / num_steps, and the control law installed.
+    ///
+    /// It sets the analysis up, sets u = 0, copies f_ext into f_ref (the reference load that
+    /// the law scales), resets the step counter, the easy-step streak, the report and the
+    /// predictor history, and stores the law. It does not reset the model, its committed
+    /// material state or the configuration, and it does not apply the law at p = 0. f_ref is
+    /// the f_ext found at the call: after the first setup() that is Model::loads(), but after
+    /// an earlier incremental run it is what the control law of that run left in f_ext.
+    ///
+    /// \tparam CS            control law modeling solve::Control<CS, ModelT> (checked)
+    /// \param num_steps      number of requested steps of the run; positive (not checked)
+    /// \param max_bisections bisection levels allowed per sub-increment
+    /// \param scheme         control law, moved into the analysis
     template <typename CS>
     void begin_incremental(int num_steps, int max_bisections, CS scheme) {
         static_assert(solve::Control<CS, ModelT>,
@@ -1623,10 +1911,10 @@ public:
             num_steps, dt_, max_bisections_);
     }
 
-    /// Advance exactly one load increment.
+    /// Advances one requested step of size Δp, to min(time() + Δp, 1).
     ///
-    /// Requires a prior call to begin_incremental().
-    /// Returns true if the step converged (possibly after bisection).
+    /// \pre begin_incremental has run (checked by assert in debug builds only)
+    /// \return true when the step was accepted; false when it failed or p was already 1
     bool step() {
         assert(active_ &&
             "call begin_incremental() before step()");
@@ -1649,17 +1937,24 @@ public:
         return advance_to(p_target);
     }
 
-    /// Advance until p >= p_target, respecting the StepDirector.
+    /// Advances in steps of Δp until p reaches p_target, under the persistent director.
     ///
-    /// Returns the StepVerdict that caused the loop to exit:
-    ///   - Continue — reached p_target normally
-    ///   - Pause    — a director condition fired before p_target
-    ///   - Stop     — divergence or director requested termination
+    /// \return StepVerdict::proceed when p_target was reached; the verdict of the director
+    ///         when it returned pause or stop after a step; StepVerdict::stop when a step
+    ///         failed, which also happens once p = 1 when p_target is above 1, or when Δp ≤ 0
     solve::StepVerdict step_to(double p_target) {
         return step_to(p_target, director_);
     }
 
-    /// Advance until p >= p_target with an explicit director.
+    /// Advances in requested steps of Δp until p reaches p_target, under the given director.
+    ///
+    /// After each accepted step the director, when not empty, receives a StepEvent (steps
+    /// taken, p, u, no velocity) and the model; a verdict other than proceed ends the call.
+    ///
+    /// \param p_target  control parameter to reach [-]; the last step is shortened to it
+    /// \param director  director evaluated after every step; empty for none
+    /// \pre begin_incremental has run (checked by assert in debug builds only)
+    /// \return as step_to(double)
     solve::StepVerdict step_to(double p_target,
                                 const solve::StepDirector<ModelT>& director)
     {
@@ -1695,12 +1990,18 @@ public:
         return solve::StepVerdict::proceed;
     }
 
-    /// Advance exactly n load increments, respecting the StepDirector.
+    /// Advances n requested steps (step()) under the persistent director.
+    ///
+    /// \return StepVerdict::proceed after n steps; the verdict of the director when it
+    ///         returned pause or stop; StepVerdict::stop when a step failed or p was already 1
     solve::StepVerdict step_n(int n) {
         return step_n(n, director_);
     }
 
-    /// Advance exactly n load increments with an explicit director.
+    /// Advances n requested steps (step()) under the given director; empty for none.
+    ///
+    /// \pre begin_incremental has run (checked by assert in debug builds only)
+    /// \return as step_n(int)
     solve::StepVerdict step_n(int n,
                                const solve::StepDirector<ModelT>& director)
     {
@@ -1730,13 +2031,13 @@ public:
 
 
     // =================================================================
-    //  Accessors for SteppableSolver concept
+    //  Accessors of the solve::Steppable concept
     // =================================================================
 
-    /// Current control parameter (0 = unloaded, 1 = full load).
+    /// Control parameter p reached [-]: 0 unloaded, 1 the full load of the control law.
     double time() const { return time_; }
 
-    /// Current step count since begin_incremental().
+    /// Steps taken since begin_incremental, counting the steps of accept().
     PetscInt num_steps() const { return static_cast<PetscInt>(step_); }
 
 
@@ -1744,32 +2045,36 @@ public:
     //  Runtime reconfiguration
     // =================================================================
 
-    /// Set a persistent StepDirector for step_to() / step_n() calls.
+    /// Sets the persistent director of step_to(double) and step_n(int); empty for none.
     void set_director(solve::StepDirector<ModelT> dir) {
         director_ = std::move(dir);
     }
 
-    /// Get the current increment size dp.
+    /// Increment Δp of the next requested step [-].
     double time_step() const { return dt_; }
 
-    /// Change the increment size at runtime.
+    /// Sets the increment Δp of the next requested step [-].
+    ///
+    /// The value is not checked; with StepOptions on it is clamped when used.
     void set_time_step(double dp) { dt_ = dp; }
 
+    /// Sets the adaptive increment settings (StepOptions).
     void set_step_options(StepOptions settings)
     {
         step_options_ = std::move(settings);
     }
 
+    /// Adaptive increment settings.
     [[nodiscard]] const StepOptions&
     step_options() const noexcept
     {
         return step_options_;
     }
 
-    /// Enable or silence the incremental-step trace emitted by this solver.
+    /// Switches the step trace that this analysis prints on or off.
     ///
-    /// This only affects the solver's own progress messages; higher-level
-    /// observers and validation summaries remain under their own control.
+    /// It affects only the messages of this analysis; observers and summaries keep their own
+    /// control.
     void set_log(bool enabled) noexcept
     {
         log_ = enabled;
@@ -1780,8 +2085,10 @@ public:
     //  State transfer
     // =================================================================
 
-    /// Get a snapshot of the current analysis state.
-    /// The returned Vecs are borrowed — valid only while this object lives.
+    /// Borrowed state for the next engine: u, no velocity, p and the step count.
+    ///
+    /// The vector is not owned and stays valid while this analysis lives; its next step
+    /// overwrites it.
     solve::Handoff handoff() const {
         return solve::Handoff{
             .displacement = u_,
@@ -1792,16 +2099,22 @@ public:
     }
 
 
-    // ─── Constructor / Destructor ─────────────────────────────────
-
+    /// Creates the SNES on PETSC_COMM_WORLD, reads the options database and attaches the DM.
+    ///
+    /// \param model  model to solve; not owned, must outlive the analysis and be set up
+    ///               (Model::setup) before the first solve (not checked)
     explicit NonlinearAnalysis(ModelT* model) : model_{model} {
         FALL_N_PETSC_CHECK(SNESCreate(PETSC_COMM_WORLD, snes_.ptr()));
         FALL_N_PETSC_CHECK(SNESSetFromOptions(snes_.get()));
         FALL_N_PETSC_CHECK(SNESSetDM(snes_.get(), model_->dm()));
     }
 
+    /// Empty analysis without model or SNES.
+    ///
+    /// No operation is valid on it except its destruction (not checked).
     NonlinearAnalysis() = default;
 
+    /// Releases the SNES, the predictor KSP, the vectors and the matrix.
     ~NonlinearAnalysis() = default;
 
     // Neither copyable nor movable.  setup() hands SNES the address of ctx_
