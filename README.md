@@ -186,7 +186,9 @@ rewritten before the first release.
 
 Copyright (C) 2022–2026 Sebastián Echavarría Montaña.
 
-`fall_n` is free software, released under the GNU General Public License,
-version 3 or (at your option) any later version — see [LICENSE](LICENSE).
-It is distributed WITHOUT ANY WARRANTY. PETSc, Eigen, and VTK are used under
-their respective GPL-compatible licenses.
+`fall_n` is distributed under the Mozilla Public License, version 2.0
+(MPL-2.0) — see [LICENSE](LICENSE). It is distributed WITHOUT ANY WARRANTY.
+The versions published before this license change (the `master` branch and
+the tag `campaigns-2026-09`) remain available under the GNU General Public
+License, version 3 or later. PETSc (BSD-2-Clause), Eigen (MPL-2.0) and VTK
+(BSD-3-Clause) are used under their own licenses.

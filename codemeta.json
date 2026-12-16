@@ -5,7 +5,7 @@
   "description": "fall_n is a C++23 finite-element research library for nonlinear structural analysis, with a focus on reinforced-concrete structures and beam-to-continuum multiscale (FE2) coupling. It provides Timoshenko beams, MITC shells, trusses, fibre sections and 3D continuum elements, a Ko-Bathe concrete model with crack-band regularization, Menegotto-Pinto steel, PETSc-backed nonlinear statics and implicit dynamics, one-way and two-way FE2 coupling with embedded reinforcement and XFEM-like local enrichment, and a compile-time audit layer that rejects unsupported element, formulation and route combinations.",
   "codeRepository": "https://github.com/sechavarriam/fall_n",
   "url": "https://github.com/sechavarriam/fall_n",
-  "license": "https://spdx.org/licenses/GPL-3.0-or-later",
+  "license": "https://spdx.org/licenses/MPL-2.0",
   "version": "0.1.0-rc",
   "datePublished": "2026-09-29",
   "developmentStatus": "active",

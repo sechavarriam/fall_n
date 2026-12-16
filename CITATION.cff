@@ -27,7 +27,7 @@ authors:
     given-names: "Mauricio A."
     affiliation: "Universidad Nacional de Colombia"
     website: "https://mathscinet.ams.org/mathscinet/MRAuthorID/967371"
-license: GPL-3.0-or-later
+license: MPL-2.0
 repository-code: "https://github.com/sechavarriam/fall_n"
 url: "https://github.com/sechavarriam/fall_n"
 version: "0.1.0-rc"          # [author] replace with the semantic version of the tagged release

@@ -69,8 +69,8 @@ messages state what changed and why, in the imperative mood.
 
 ## Licence
 
-Contributions are accepted under the GNU General Public License, version 3
-or (at your option) any later version, as stated in [LICENSE](LICENSE).
+Contributions are accepted under the Mozilla Public License, version 2.0, as
+stated in [LICENSE](LICENSE).
 
 ## Assertions in optimized builds
 
