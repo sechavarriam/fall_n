@@ -1,33 +1,11 @@
 #pragma once
 
-// =============================================================================
-//  SteppableSolver — concept for analysis engines with single-step control
-// =============================================================================
-//
-//  Both NonlinearAnalysis (quasi-static, SNES) and DynamicAnalysis (transient,
-//  TS) expose a common single-step API that enables:
-//
-//    - Manual step-by-step control
-//    - Pausing at runtime-defined conditions (via StepDirector)
-//    - Inspecting/modifying the model between steps
-//    - Switching analysis parameters mid-run
-//    - Coupling between analysis engines
-//
-//  The "time" axis has engine-specific semantics:
-//    - DynamicAnalysis:     physical time (seconds)
-//    - NonlinearAnalysis:   control parameter p ∈ [0, 1]
-//
-//  Both engines advance monotonically along their time axis.
-//
-//  Minimal requirements:
-//
-//    bool   step()              — advance one step, return converged?
-//    Verdict step_to(double)    — advance to target, return verdict
-//    Verdict step_n(int)        — advance n steps, return verdict
-//    double  current_time()     — position on time axis
-//    PetscInt current_step()    — step counter
-//
-// =============================================================================
+/// \file
+/// Concepts of the analysis engines that advance one step at a time: solve::Steppable,
+/// solve::Checkpointable and solve::TrialControllable. Also solve::Handoff, the borrowed
+/// state that one engine passes to the next. NonlinearAnalysis, whose time axis is the
+/// control parameter p, and DynamicAnalysis, whose time axis is the physical time t, model
+/// the three concepts.
 
 #include <concepts>
 #include <petsc.h>
@@ -38,6 +16,23 @@
 namespace fall_n::solve {
 
 
+/// Analysis engine that advances its solution one step at a time along a time axis.
+///
+/// The time axis is the control parameter p ∈ [0, 1] of NonlinearAnalysis [-] or the
+/// physical time t of DynamicAnalysis [T]. step, step_to and step_n only move forward along
+/// it. Between two calls the caller can read the model, change parameters of the engine, or
+/// hand its state to another engine (Handoff).
+///
+/// Requirements, checked at compile time:
+/// - `step()` advances one step and returns a value convertible to bool, true when the step
+///   converged;
+/// - `step_to(target)` advances until the time reaches target, or until the StepDirector of
+///   the engine returns a verdict other than StepVerdict::proceed, and returns the verdict;
+/// - `step_n(n)` advances n steps under the same director and returns the verdict;
+/// - `time()`, on a const engine, returns the position on the time axis;
+/// - `num_steps()`, on a const engine, returns the number of steps taken.
+///
+/// \tparam S  engine type
 template <typename S>
 concept Steppable = requires(S& solver, const S& csolver,
                                    double target, int n)
@@ -49,6 +44,19 @@ concept Steppable = requires(S& solver, const S& csolver,
     { csolver.num_steps() } -> std::convertible_to<PetscInt>;
 };
 
+/// Steppable engine whose state can be copied and put back, so that a caller can undo a step.
+///
+/// Requirements, checked at compile time:
+/// - Steppable<S>;
+/// - a nested type `checkpoint_type`, the copy of the state of the engine and its model;
+/// - `checkpoint()`, on a const engine, returns a `checkpoint_type`;
+/// - `restore(checkpoint)` takes a `const checkpoint_type&`, puts that state back and
+///   returns void.
+///
+/// solve::adapt_steps requires it to undo a step, failed or too long, and retry it shorter.
+///
+/// \tparam S  engine type; cv-qualifiers and references are removed before the nested type
+///            is looked up
 template <typename S>
 concept Checkpointable =
     Steppable<S> &&
@@ -63,6 +71,17 @@ concept Checkpointable =
     { solver.restore(checkpoint) } -> std::same_as<void>;
 };
 
+/// Engine whose accepted steps can be left as trial states, to be committed by the caller.
+///
+/// Requirements, checked at compile time:
+/// - `set_commit_rule(enabled)` takes a bool and returns void. With true, every accepted
+///   step commits the material state of the model. With false, an accepted step only copies
+///   its solution into the model and leaves the material state as a trial state;
+/// - `commit()` returns void and commits the current trial state.
+///
+/// The concept does not require Steppable.
+///
+/// \tparam S  engine type
 template <typename S>
 concept TrialControllable =
     requires(S& solver, bool enabled)
@@ -72,29 +91,17 @@ concept TrialControllable =
 };
 
 
-// =============================================================================
-//  AnalysisState — portable snapshot for cross-engine state transfer
-// =============================================================================
-//
-//  Captures the minimal state needed to hand off a solution between
-//  analysis engines (e.g. static preload → dynamic excitation).
-//
-//  The Vecs are BORROWED references valid only during the lifetime of
-//  the analysis object that produced them.  Copy with VecDuplicate +
-//  VecCopy if you need to persist beyond the analysis scope.
-//
-//  Usage:
-//
-//    auto state = nl.get_analysis_state();
-//    dynamic.set_initial_displacement(state.displacement);
-//
-// =============================================================================
-
+/// State that one analysis engine hands to the next, such as a preload to a dynamic run.
+///
+/// The vectors are borrowed. They belong to the engine that made the Handoff and stay valid
+/// while that engine lives; its next step overwrites them. A caller that keeps the state
+/// longer copies the vectors (VecDuplicate, then VecCopy). Both vectors are global vectors
+/// of the DM of the model, so they hold the free degrees of freedom only.
 struct Handoff {
-    Vec      displacement{nullptr};   ///< Global displacement vector (borrowed)
-    Vec      velocity{nullptr};       ///< Global velocity vector (nullptr for static)
-    double   time{0.0};               ///< Physical time or control parameter
-    PetscInt step{0};                 ///< Step count
+    Vec      displacement{nullptr};   ///< displacement u [L] (rotations in [rad]); borrowed
+    Vec      velocity{nullptr};       ///< velocity [L/T]; borrowed; null for a static engine
+    double   time{0.0};               ///< control parameter p [-] or physical time t [T]
+    PetscInt step{0};                 ///< number of steps the engine had taken
 };
 
 
